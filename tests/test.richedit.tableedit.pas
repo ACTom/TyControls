@@ -82,6 +82,7 @@ type
     procedure TestSeveralColumnsGoFromTheirOwnTable;
     procedure TestWholeRowsOfTablesThatTouch;
     procedure TestTheAnswersHoldNoTableOfAnOldContent;
+    procedure TestEnterAtTheStartOfAFirstTableMakesAParagraphBeforeIt;
   end;
 
 implementation
@@ -2536,6 +2537,103 @@ begin
     AssertEquals(Format('%d: no table alive', [n]), 0, TCountedTable.Live);
   end;
 end;
+
+{ A table that is the first thing in the document: nothing can be typed before it, so Enter with
+  the caret at the very start of its first cell puts an empty paragraph before the table (Word's
+  way, whatever that cell holds), the caret goes into it, one undo step. Anywhere else Enter
+  does what it did. }
+procedure TTyRichTableEditTest.TestEnterAtTheStartOfAFirstTableMakesAParagraphBeforeIt;
+var
+  d: TTyRichDocument;
+  t: TTyRichText;
+  n, steps: Integer;
+begin
+  // a new document, a table put in at once (the user's way: the action)
+  FRich.Lines.Text := '';
+  AssertTrue('a table', FRich.InsertTable(2, 2));
+  d := FRich.Document;
+  t := d.Text;
+  AssertEquals('the table begins the document', 0, FirstTablePara(d));
+  // the first cell holds text: Word does it all the same
+  d.Execute(TTyRichInsertText.Create(0, 'ab'));
+  d.ClearUndo;
+  n := t.ParaCount;
+  FRich.SelStart := 0;
+  FRich.SelLength := 0;
+  // (not at the start of the cell: the cell's own paragraph, as before)
+  FRich.SelStart := 1;
+  Press(VK_RETURN);
+  AssertEquals('inside the cell: a paragraph of the cell', n + 1, t.ParaCount);
+  AssertEquals('the table still begins it', 0, FirstTablePara(d));
+  FRich.Undo;
+  AssertEquals('undone', n, t.ParaCount);
+  d.ClearUndo;
+  // the second cell's start: as before
+  FRich.SelStart := t.ParaStart(1);
+  Press(VK_RETURN);
+  AssertEquals('the second cell: a paragraph of the cell', n + 1, t.ParaCount);
+  AssertEquals('the table still begins it', 0, FirstTablePara(d));
+  FRich.Undo;
+  d.ClearUndo;
+  // Shift+Enter is a line break in the cell, as before
+  FRich.SelStart := 0;
+  Press(VK_RETURN, [ssShift]);
+  AssertEquals('no paragraph', n, t.ParaCount);
+  AssertEquals('the table still begins it', 0, FirstTablePara(d));
+  FRich.Undo;
+  d.ClearUndo;
+  // read-only refuses as every edit does
+  FRich.ReadOnly := True;
+  FRich.SelStart := 0;
+  Press(VK_RETURN);
+  AssertEquals('read-only: nothing', n, t.ParaCount);
+  AssertEquals('read-only: the table still begins it', 0, FirstTablePara(d));
+  FRich.ReadOnly := False;
+  // a selection: the selection's rule, not this
+  FRich.SelStart := 0;
+  FRich.SelLength := 1;
+  FRich.SelLength := 0;
+  // the start of the first cell
+  FRich.SelStart := 0;
+  FRich.SelLength := 0;
+  Press(VK_RETURN);
+  AssertEquals('one paragraph more', n + 1, t.ParaCount);
+  AssertEquals('it is before the table', 1, FirstTablePara(d));
+  AssertTrue('it is in no table', d.CellAt(0) = nil);
+  AssertEquals('it is empty', '', ParaText(d, 0));
+  AssertEquals('the cell keeps its text', 'ab', ParaText(d, 1));
+  CheckSel('the caret in it', 0, 0);
+  AssertEquals('one step', 1, d.UndoDepth);
+  AssertEquals('the shape is the table''s', 'ab|/|', Shape(d, 1));
+  FRich.Undo;
+  AssertEquals('undone', n, t.ParaCount);
+  AssertEquals('undone: the table begins it', 0, FirstTablePara(d));
+  AssertEquals('undone: the text', 'ab', ParaText(d, 0));
+  FRich.Redo;
+  AssertEquals('redone', 1, FirstTablePara(d));
+  CheckSel('redone: the caret', 0, 0);
+  // the paragraph is there now: Enter at the first cell's start is the cell's own again
+  FRich.SelStart := t.ParaStart(1);
+  Press(VK_RETURN);
+  AssertEquals('a paragraph of the cell', n + 2, t.ParaCount);
+  AssertEquals('the table where it was', 1, FirstTablePara(d));
+  // a table that does not begin the text: Enter at its first cell's start is the cell's
+  FRich.Lines.Text := 'before';
+  d := FRich.Document;
+  t := d.Text;
+  AssertTrue('a table after', d.Execute(TTyRichInsertTable.Create(t.Length, 1, 1)));
+  AssertTrue('after the text', FirstTablePara(d) > 0);
+  FRich.SelStart := t.ParaStart(FirstTablePara(d));
+  n := t.ParaCount;
+  d.ClearUndo;
+  Press(VK_RETURN);
+  AssertEquals('a paragraph of the cell', n + 1, t.ParaCount);
+  AssertTrue('the first paragraph is the text''s', d.CellAt(0) = nil);
+  AssertEquals('before it', 'before', ParaText(d, 0));
+  steps := d.UndoDepth;
+  AssertEquals('one step', 1, steps);
+end;
+
 
 initialization
   RegisterTest(TTyRichTableEditTest);

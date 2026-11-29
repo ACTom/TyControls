@@ -745,11 +745,13 @@ type
     (a table object does not outlive a change of its structure); rows are counted over the
     rows that have paragraphs, in text order, from 0; cells by their index in the row. }
   TTyRichTableEditKind = (rtkInsertTable, rtkInsertRow, rtkDeleteRow, rtkInsertColumn,
-    rtkDeleteColumn, rtkMergeCells, rtkSplitCell, rtkInsertGridColumn, rtkDeleteGridColumns);
+    rtkDeleteColumn, rtkMergeCells, rtkSplitCell, rtkInsertGridColumn, rtkDeleteGridColumns,
+    rtkInsertParaBefore);
 
   TTyRichTableEdit = record
     Kind: TTyRichTableEditKind;
-    { rtkInsertTable: where the table goes; the others: any position in the table. }
+    { rtkInsertTable: where the table goes; rtkInsertParaBefore: 0; the others: any position
+      in the table. }
     Pos: TTyRichPos;
     { The row (rtkInsertRow 0 .. row count: the new row's index, or CRichRowAbove /
       CRichRowBelow) or the cell index (rtkInsertColumn 0 .. cell count; the delete kinds:
@@ -1840,6 +1842,9 @@ type
       given a format of their own: single lines of 10 twips on every side of every cell,
       Word's half gap (TyRtfGridRowFormat), so it looks the same here, in a file and in
       other programs.
+        rtkInsertParaBefore: the text starts in a table: a paragraph in no table is put before it,
+      empty, in the format of the first cell's first paragraph - the one place a paragraph can be
+      put before a table that begins the text (Pos must be 0, a table must be there).
         rtkInsertRow: the new row is the row beside it (the one above; for index 0 the one
       below) again: its cells, edges and format; each cell one empty paragraph in the
       formats of the first paragraph of the matching cell there.
@@ -7358,6 +7363,7 @@ type
     procedure PlanSplit;
     procedure PlanGridColumns;
     procedure InsertTable(U: TTyRichUndoData);
+    procedure InsertParaBefore(U: TTyRichUndoData);
     procedure EditShape(U: TTyRichUndoData);
   public
     destructor Destroy; override;
@@ -8882,6 +8888,14 @@ begin
   U.AddPart(InsertParas(anchor, paras));
 end;
 
+{ A paragraph in no table before the table that begins the text: the first paragraph split at
+  its start (both parts are in the cell then), the new first part taken out of it. }
+procedure TTyRichTableEditor.InsertParaBefore(U: TTyRichUndoData);
+begin
+  U.AddPart(Doc.InsertText(0, #13#10));
+  U.AddPart(SetCells(0, [nil], [rckStructure]));
+end;
+
 procedure TTyRichTableEditor.EditShape(U: TTyRichUndoData);
 var
   t: TTyRichTable;
@@ -9077,7 +9091,9 @@ begin
   Doc.BeginRead;
   try
     try
-      if Edit.Kind = rtkInsertTable then InsertTable(Result) else EditShape(Result);
+      if Edit.Kind = rtkInsertTable then InsertTable(Result)
+      else if Edit.Kind = rtkInsertParaBefore then InsertParaBefore(Result)
+      else EditShape(Result);
       Result.SealParts;
     except
       // what was done goes back before the error travels on
@@ -9430,6 +9446,14 @@ begin
   if ADoc.FLoadingContent or ADoc.FIncomplete or (ADoc.FSaving > 0) then Exit(rtrReadOnly);
   if (AEdit.Pos < 0) or (AEdit.Pos > ADoc.FText.Length) then Exit(rtrOutOfRange);
   k := ADoc.FText.ParaOfPos(AEdit.Pos);
+  if AEdit.Kind = rtkInsertParaBefore then
+  begin
+    // (only the very start of the text: a table that begins it has no paragraph before it)
+    if AEdit.Pos <> 0 then Exit(rtrOutOfRange);
+    if ADoc.CellAt(0) = nil then Exit(rtrNoTable);
+    if ADoc.CellAt(0).FRow.HoldsNestedTable then Exit(rtrNestedTable);
+    Exit(rtrNone);
+  end;
   if AEdit.Kind = rtkInsertTable then
   begin
     if (AEdit.Rows < 1) or (AEdit.Cols < 1) or (AEdit.Rows > CRichMaxTableRows) or

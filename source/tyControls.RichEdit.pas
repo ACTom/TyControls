@@ -1841,6 +1841,8 @@ type
     function KeyDeleteAllowed(AFrom, ATo: TTyRichPos): Boolean;
     { Enter: a new paragraph, or on an empty list item the item out of the list. }
     procedure ParagraphKey;
+    function TableStartsText: Boolean;
+    function ParaBeforeFirstTable: Boolean;
     procedure CutSelection(AUser: Boolean);
     { What a copy puts on the clipboard, of [AStart, AStart + ALen): both flavours. }
     procedure CopyRange(AStart, ALen: TTyRichPos);
@@ -11858,12 +11860,43 @@ begin
   end;
 end;
 
+{ The text starts with a table: its first paragraph is in a cell. }
+function TTyCustomRichEdit.TableStartsText: Boolean;
+begin
+  Result := False;
+  if FDoc.Text.ParaCount = 0 then Exit;
+  FDoc.BeginRead;
+  try
+    Result := FDoc.CellAt(0) <> nil;
+  finally
+    FDoc.EndRead;
+  end;
+end;
+
+{ Enter with the caret at the very start of the text, in the first cell of a table that begins
+  it: nothing can be typed before such a table, so - as Word does, whatever that cell holds -
+  an empty paragraph is put before the table and the caret goes into it, one undo step.
+  True: it was done, or refused and told. }
+function TTyCustomRichEdit.ParaBeforeFirstTable: Boolean;
+var
+  place: TTyRichEditPlace;
+begin
+  Result := False;
+  if HasSelection or (FCaret <> 0) or not TableStartsText then Exit;
+  Result := True;
+  place := Default(TTyRichEditPlace);
+  place.Anchor := 0;
+  place.Caret := 0;
+  RunMade(TTyRichInsertParaBeforeTable.Create, place, True);
+end;
+
 procedure TTyCustomRichEdit.ParagraphKey;
 var
   t: TTyRichText;
   p: Integer;
   pf: TTyParaFormat;
 begin
+  if ParaBeforeFirstTable then Exit;
   if not HasSelection then
   begin
     t := FDoc.Text;

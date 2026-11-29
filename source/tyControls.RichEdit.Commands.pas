@@ -366,6 +366,15 @@ type
     function Description: string; override;
   end;
 
+  { An empty paragraph in no table before the table that begins the text (the one place a
+    paragraph can be put there: a table that is the first thing in a document). Refused
+    anywhere else. }
+  TTyRichInsertParaBeforeTable = class(TTyRichTableCommand)
+  public
+    constructor Create;
+    function Description: string; override;
+  end;
+
   { A row at AIndex (0 .. the row count) of the table ATablePos is in; CRichRowAbove /
     CRichRowBelow: right above / below the row ATablePos is in. }
   TTyRichInsertRow = class(TTyRichTableCommand)
@@ -1668,6 +1677,17 @@ end;
 function TTyRichInsertTable.Description: string;
 begin
   Result := rsRichUndoInsertTable;
+end;
+
+constructor TTyRichInsertParaBeforeTable.Create;
+begin
+  inherited Create;
+  FEdit := TyRichTableEdit(rtkInsertParaBefore, 0, 0);
+end;
+
+function TTyRichInsertParaBeforeTable.Description: string;
+begin
+  Result := rsRichUndoTyping;
 end;
 
 constructor TTyRichInsertRow.Create(ATablePos: TTyRichPos; AIndex: Integer);
