@@ -1777,6 +1777,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
       `--glyph-close` 也是 `TTyTag`、`TTyAlert`、`TTyNotification` 和页签上的关闭符号;
     - `--glyph-tab-close` — 只换页签上的关闭符号(§3.8),不设就用 `--glyph-close`;
     - `--glyph-arrow-up` / `--glyph-arrow-down` / `--glyph-arrow-left` / `--glyph-arrow-right` — SpinEdit / 滚动条箭头;
+      `-left` / `-right` / `-up` 也是文件对话框后退 / 前进 / 向上的箭头(见下「导航箭头」);
     - `--glyph-chevron-down` / `--glyph-chevron-right` / `--glyph-chevron-left` / `--glyph-chevron-up` — 展开/折叠
       chevron:树、Grid 树列、列表视图分组、ListGroupPanel、ExPanel、属性检查器(ValueListEditor /
       PropertyGrid)、菜单的子菜单标记、级联选择的分支行、Ribbon 折叠钮(`-up` / `-down`)。
@@ -1790,6 +1791,16 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
     默认 9),槽位只决定位置、不决定大小;`--glyph-chevron-alpha`(0..255,默认 200)把它画得比
     旁边的文字浅一些,设 255 即与文字同色。这组取值是对照 Windows 11、macOS、GNOME 同角色标记取的
     共同区间(墨迹约为旁边正文大写字母高度的 0.9 倍)。
+
+    **导航箭头**(#264,3.0.5):文件对话框的后退、前进、向上画的是带杆的箭头,和展开标记一样
+    大小固定——按钮多大它都是这个大小,按钮只决定它的位置。`--glyph-arrow-size` 是杆的长度
+    (默认 12,现代密度 14);头部向后、向两侧各伸出杆长的 5/12,两臂夹角 90°;线宽是杆长的 1/8
+    (12 时为 1.5);圆头圆角,箭尖和轴线对齐整像素。墨色同样由 `--glyph-chevron-alpha` 减淡,
+    所以一排字段和按钮上的标记是同一个深浅。`--glyph-arrow-left` / `-right` / `-up` 把它换成图标
+    字体里的字形。取值对照的是 Windows(主题里后退 / 前进是 12 × 12 的灰色箭头)、GNOME 和 KDE
+    (同样三个命令是 12、14 高的 V 形):它们都是固定大小、比文字浅、平时没有边框。
+    按钮上用 `GlyphKind := tgArrowLeft` 画出来的是另一种箭头:它铺满按钮的内容区,粗细和颜色
+    不随这两个令牌变。
 
     **下拉字段的按钮区**:组合框族、组合编辑框、日期选择(下拉模式)、树选择、级联的按钮区宽
     `--field-button-width` 加两侧各 `--field-drop-pad`(默认 5,即 18 + 10 = 28),下拉 V 在其中

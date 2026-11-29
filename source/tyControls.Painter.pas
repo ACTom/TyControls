@@ -147,6 +147,7 @@ type
     procedure DrawGlyphAt(const ARect: TRect; AGlyph: TTyGlyphKind; AColor: TTyColor; AThicknessLogical: Integer; APadLogical: Integer);
     procedure DrawDropChevronAt(const AZoneRect: TRect; AColor: TTyColor; ASizeLogical: Integer);
     procedure DrawChevronAt(const AZoneRect: TRect; AKind: TTyGlyphKind; AColor: TTyColor; ASizeLogical: Integer);
+    procedure DrawNavArrowAt(const AZoneRect: TRect; AKind: TTyGlyphKind; AColor: TTyColor; ASizeLogical: Integer);
     procedure FillCornerGapsAt(const ARect: TRect; const ACorners: TTyCorners; AColor: TTyColor);
     function CornerRadiusAt(const ARect: TRect; const ACorners: TTyCorners; out AOptions: TRoundRectangleOptions): Integer;
     procedure EraseRectAt(const ARect: TRect);
@@ -358,6 +359,15 @@ type
       on a whole device pixel, so the 45-degree arms cross a pixel centre on every row instead
       of smearing over two half-covered pixels. }
     procedure DrawChevron(const AZoneRect: TRect; AKind: TTyGlyphKind; AColor: TTyColor; ASizeLogical: Integer = TyDropChevronSize);
+    { THE navigation arrow (#264): Back, Forward, Up -- AKind = tgArrowLeft / Right / Up / Down
+      (anything else draws Left). Like the chevron it has a FIXED size, centred in AZoneRect: the
+      zone says where the arrow goes, never how big it is. ASizeLogical is the length of the
+      shaft; the head goes 5/12 of that back and as far out on each side, so its arms meet at
+      90 degrees as the chevron's do; the stroke is an eighth of the length (1.5 at 12), with
+      round ends and a round join. The tip and the axis land on whole device pixels.
+      DrawGlyph's tgArrow* is another arrow: it fills the box it is given, with a head wider
+      than it is deep, and belongs to the callers that size the box themselves. }
+    procedure DrawNavArrow(const AZoneRect: TRect; AKind: TTyGlyphKind; AColor: TTyColor; ASizeLogical: Integer = TyNavArrowSize);
     procedure NineSlice(const ARect: TRect; const AImagePath: string; const AInsets: TRect; ATile: Boolean = False);
     procedure DrawImageFill(const ARect: TRect; const AImagePath: string; AMode: TTyImageMode; ABlurLogical: Integer);
     procedure FillImageSlice(const ARect: TRect; ASrc: TBGRABitmap; const ASrcOffset: TPoint);
@@ -4680,6 +4690,76 @@ begin
     DrawChevronAt(R, AKind, AColor, ASizeLogical);
   finally
     RasterLeave;
+  end;
+end;
+
+procedure TTyPainter.DrawNavArrow(const AZoneRect: TRect; AKind: TTyGlyphKind; AColor: TTyColor; ASizeLogical: Integer);
+var
+  R: TRect;
+begin
+  if RasterEnter then R := Dev(AZoneRect) else R := AZoneRect;
+  try
+    DrawNavArrowAt(R, AKind, AColor, ASizeLogical);
+  finally
+    RasterLeave;
+  end;
+end;
+
+procedure TTyPainter.DrawNavArrowAt(const AZoneRect: TRect; AKind: TTyGlyphKind; AColor: TTyColor; ASizeLogical: Integer);
+var
+  len, head, th, zx, zy, tx, ty: Single;
+  dx, dy, m, ox, oy: Integer;
+  px, solid: TBGRAPixel;
+  layer: TBGRABitmap;
+begin
+  if FBmp = nil then Exit;
+  px := TyColorToBGRA(AColor);
+  if px.alpha = 0 then Exit;
+  len := Scale(ASizeLogical);
+  if len < 6 then len := 6;
+  { Whole pixels back and out, so the arms cross a pixel centre on every row, as the
+    chevron's do. }
+  head := Round(len * 5 / 12);
+  th := len / 8;
+  if th < 1 then th := 1;
+  case AKind of
+    tgArrowRight: begin dx := 1;  dy := 0;  end;
+    tgArrowUp:    begin dx := 0;  dy := -1; end;
+    tgArrowDown:  begin dx := 0;  dy := 1;  end;
+  else
+    begin dx := -1; dy := 0; end;
+  end;
+  { The zone's centre in BGRA's coordinates, where a pixel's CENTRE is the whole number (see
+    DrawChevronAt). The tip is half the length ahead of it, rounded onto a pixel centre the
+    same way on both sides of a .5; the axis lies on a pixel centre too, so the shaft is
+    one full row with the same fringe above and below, and the two arms are each other's
+    reflection. }
+  zx := (AZoneRect.Left + AZoneRect.Right - 1) / 2;
+  zy := (AZoneRect.Top + AZoneRect.Bottom - 1) / 2;
+  tx := Floor(zx + dx * len / 2 + 0.5);
+  ty := Floor(zy + dy * len / 2 + 0.5);
+  { Shaft and head are two strokes that share the tip. Drawn one over the other in an ink
+    that is not opaque -- and this mark's ink is the chevrons', which is not -- the tip would
+    be inked twice and stand out darker. So they are drawn solid on a layer of their own,
+    and the layer is laid down once at the ink's alpha. }
+  m := Ceil(th) + 2;
+  ox := Round(tx) - Round(len) - m;
+  oy := Round(ty) - Round(len) - m;
+  layer := TBGRABitmap.Create(2 * (Round(len) + m) + 1, 2 * (Round(len) + m) + 1);
+  try
+    solid := px;
+    solid.alpha := 255;
+    layer.JoinStyle := pjsRound;
+    layer.LineCap := pecRound;
+    layer.DrawPolyLineAntialias([PointF(tx - dx * len - ox, ty - dy * len - oy),
+      PointF(tx - ox, ty - oy)], solid, th, True);
+    layer.DrawPolyLineAntialias([
+      PointF(tx - dx * head - dy * head - ox, ty - dy * head + dx * head - oy),
+      PointF(tx - ox, ty - oy),
+      PointF(tx - dx * head + dy * head - ox, ty - dy * head - dx * head - oy)], solid, th, True);
+    FBmp.PutImage(ox, oy, layer, dmDrawWithTransparency, px.alpha);
+  finally
+    layer.Free;
   end;
 end;
 

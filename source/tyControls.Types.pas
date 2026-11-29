@@ -188,6 +188,11 @@ const
                              // the ink at ~0.9x the cap height of the 9pt body text, where
                              // Windows 11, macOS and GNOME all sit (0.6-0.93x); the old 9 was
                              // 1.22x, and the tree's slot-filling > was 1.33x
+  TyNavArrowSize     = 12;   // the length of a navigation arrow -- the open dialog's Back,
+                             // Forward and Up (--glyph-arrow-size, #264). Windows draws
+                             // these 12 px long; GNOME's and KDE's chevrons for the same
+                             // commands are 12 and 14 px tall. The arrow this replaced
+                             // filled its button: 17 px in a button of 30, 24 in one of 45
   TyChevronAlpha     = 200;  // a chevron's ink over its text colour's own alpha, 0..255
                              // (--glyph-chevron-alpha). Windows 11 draws drop and submenu
                              // marks in its secondary text colour (62%), GNOME dims trees and
