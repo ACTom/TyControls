@@ -168,6 +168,7 @@ uses
   test.shell.i18n,
   test.shell.rootname,
   test.grid.keptgdi,
+  test.grid.invalidatecell,
   test.fieldwidth,
   test.tabset,
   test.columns.compat,
