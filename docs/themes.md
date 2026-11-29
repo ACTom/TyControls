@@ -123,6 +123,48 @@ Controller.ThemeName := 'inline';
 
 `TyThemeNames` 返回当前注册表里的全部主题名(文件源 + CSS 源),可直接用来填主题下拉。
 
+## 不带 LCL 使用主题引擎
+
+主题引擎这一层——`.tycss` 的词法和语法分析、样式模型、主题注册表和内置主题——不依赖 LCL,也不依赖 BGRABitmap,只用 FPC 的运行库和 FCL。别的宿主(比如编译成 WebAssembly 跑在浏览器里)可以直接拿它来载入主题、解析样式,绘制由宿主自己做。
+
+不需要单独的包,也不需要编译开关:把 `source` 加进单元路径,只引用下面这些单元。
+
+| 做什么 | 单元 |
+|---|---|
+| 类型和常量 | `tyControls.Types`、`tyControls.StrConsts`、`tyControls.FontUnits` |
+| `.tycss` 语言 | `tyControls.Css.Tokens`、`Css.Lexer`、`Css.Parser`、`Css.Values`、`Css.Catalog`、`Css.AddOns`、`Css.Complete` |
+| 样式模型 | `tyControls.StyleModel`、`tyControls.DefaultTheme`、`tyControls.DensityPack` |
+| 主题 | `tyControls.ThemeRegistry`、`tyControls.BuiltinThemes`、`tyControls.BuiltinThemeData`、`tyControls.ThemeBundle`、`tyControls.ThemeLint` |
+| 系统外观 | `tyControls.SystemTheme` |
+
+```pascal
+uses tyControls.Types, tyControls.StyleModel, tyControls.BuiltinThemes;
+
+model := TTyStyleModel.Create;
+model.LoadFromCss(TyBuiltinThemeCss('win11'));
+model.SetMode('dark');
+s := model.ResolveStyle('TyButton', 'primary', [tysHover]);   // 和控件拿到的是同一份结果
+```
+
+**系统外观。** Windows 和 macOS 的浅色 / 深色探测不经过 LCL,照常工作。其余情况下,浅色 / 深色和强调色是从宿主的调色板读的:LCL 程序里由 `tyControls.PlatformWS` 接上(用了任何一个 Ty 控件就有),别的宿主给 `TyHostPaletteProbe` 赋一个函数;不赋就是「不知道」,主题停在自己的默认模式上。
+
+```pascal
+function MyPalette(out AWindow, AWindowText, AHighlight: TTyColor): Boolean;
+begin
+  AWindow := TyRGB($20, $20, $20);       // 窗口背景
+  AWindowText := TyRGB($F0, $F0, $F0);   // 背景上的文字:比背景亮就是深色
+  AHighlight := TyRGB($00, $78, $D7);    // 选中色,当作强调色
+  Result := True;                        // 说不准就返回 False
+end;
+
+TyHostPaletteProbe := @MyPalette;
+```
+
+`tests/nolcl/tyenginecheck.lpi` 是一个不依赖任何包的小程序,载入全部内置主题并解析样式,可以当起点。它和 `tests/test.engine.nolcl.pas` 一起保证上面这批单元以后也不会引进 LCL。
+
+> **从 3.x 升级:** `TyFontStylesOf` 和 `TyFontWeightWithStyle` 用到 LCL 的 `TFontStyles`,所以从 `tyControls.Types` 挪到了 `tyControls.Painter`。直接调用它们的代码要在 `uses` 里加上 `tyControls.Painter`。
+
 ## demo
+
 
 `examples/demo` 顶部演示了完整换肤 UI:主题下拉(12 套内置 + 「自定义…」文件选择)、外观三态(浅色 / 深色 / 跟随系统)、以及「随机换肤」按钮。

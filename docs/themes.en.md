@@ -66,6 +66,48 @@ Controller.ThemeName := 'inline';
 
 `TyThemeNames` returns every registered theme name (file-backed and CSS-backed) — ready to fill a theme dropdown.
 
+## The theme engine without the LCL
+
+The theme engine — the `.tycss` lexer and parser, the style model, the theme registry and the built-in themes — depends on neither the LCL nor BGRABitmap, only on FPC's run-time library and FCL. A host of another kind (a browser through WebAssembly, say) can load themes and resolve styles with it and do the drawing itself.
+
+There is no separate package and no compiler define: put `source` on the unit path and use only these units.
+
+| For | Units |
+|---|---|
+| Types and constants | `tyControls.Types`, `tyControls.StrConsts`, `tyControls.FontUnits` |
+| The `.tycss` language | `tyControls.Css.Tokens`, `Css.Lexer`, `Css.Parser`, `Css.Values`, `Css.Catalog`, `Css.AddOns`, `Css.Complete` |
+| The style model | `tyControls.StyleModel`, `tyControls.DefaultTheme`, `tyControls.DensityPack` |
+| Themes | `tyControls.ThemeRegistry`, `tyControls.BuiltinThemes`, `tyControls.BuiltinThemeData`, `tyControls.ThemeBundle`, `tyControls.ThemeLint` |
+| The system's appearance | `tyControls.SystemTheme` |
+
+```pascal
+uses tyControls.Types, tyControls.StyleModel, tyControls.BuiltinThemes;
+
+model := TTyStyleModel.Create;
+model.LoadFromCss(TyBuiltinThemeCss('win11'));
+model.SetMode('dark');
+s := model.ResolveStyle('TyButton', 'primary', [tysHover]);   // what a control gets
+```
+
+**The system's appearance.** Light / dark detection on Windows and macOS does not go through the LCL and works as before. Everywhere else, light / dark and the accent are read from the host's palette: in an LCL program `tyControls.PlatformWS` supplies it (any Ty control brings that unit in), and a host of another kind assigns a function to `TyHostPaletteProbe`. With none assigned the answer is "unknown" and a theme stays in its default mode.
+
+```pascal
+function MyPalette(out AWindow, AWindowText, AHighlight: TTyColor): Boolean;
+begin
+  AWindow := TyRGB($20, $20, $20);       // a window's background
+  AWindowText := TyRGB($F0, $F0, $F0);   // the text on it: lighter than the background means dark
+  AHighlight := TyRGB($00, $78, $D7);    // the selection colour, taken as the accent
+  Result := True;                        // False when the host cannot tell
+end;
+
+TyHostPaletteProbe := @MyPalette;
+```
+
+`tests/nolcl/tyenginecheck.lpi` is a small program with no package dependencies that loads every built-in theme and resolves styles; it is a starting point. Together with `tests/test.engine.nolcl.pas` it keeps the units above clear of the LCL.
+
+> **Upgrading from 3.x:** `TyFontStylesOf` and `TyFontWeightWithStyle` speak of the LCL's `TFontStyles`, so they moved from `tyControls.Types` to `tyControls.Painter`. Code that calls them adds `tyControls.Painter` to its `uses`.
+
 ## Demo
+
 
 The top of `examples/demo` is a complete theming UI: a theme dropdown (12 built-ins plus "Custom…" file picking), a three-state appearance switch (light / dark / follow system), and a random-theme button.
