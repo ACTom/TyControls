@@ -306,6 +306,8 @@ Delphi 的 "TreeView Items Editor" 体验——此前的标准集合编辑器（
 | `OnNodeDragOver` | `TTyTreeDragOverEvent` | 拖拽过程中的逐目标 / 逐模式否决；`Allowed` 入参为 `CanMoveNode(...)` 结果，handler **只能进一步收紧**（对无效移动设 `Allowed := True` 仍被 `MoveNode` 的硬闸拦下）。**此前叫 `OnDragOver`**，那个名字已还给 LCL 的拖放钩子 |
 | `OnNodeMoved` | `TTyTreeNodeEvent` | 一次成功放下后（`Node.Parent` 已是新父节点） |
 
+> **拖动带走整组选中的节点**（#253，3.0.5）：从一个已选中的节点开始拖，带走的是所有看得见的已选中节点，放下后保持它们原来的先后；选中节点里面的选中子节点跟着父节点走，不单独挪。`OnNodeDragOver` 的 `Src` 仍是按下的那个节点，`Allowed` 入参是「这次放下会不会挪动其中任何一个」；`OnNodeMoved` 为每个真正挪了位置的节点各触发一次，本来就在落点上的不触发。放在被拖的节点上或它们的子树里一律无效。从没选中的节点开始拖（比如 `Ctrl` 按下把它取消了选中），还是只带这一个节点。
+
 > 除上表外，`TTyTreeView` 还暴露**基线事件集**（Tier A 鼠标 / 通用 + Tier B 键盘 / 焦点事件，因其为可聚焦的 `TTyCustomControl`）。完整清单见 [../events.md](../events.md)。内部内嵌的两个滚动条（`VScroll` / `HScroll`）是私有子部件，不暴露其事件。
 
 ---
@@ -593,6 +595,8 @@ Tree.OnNodeMoved := @OnMoved;
 - **自绘 handler 借的是宿主画布，改了什么就要还回去**：`ACanvas` 是控件自己的画布，同一次绘制里后面每个单元格、以及下一次绘制，都继承你留下的 `Font.Color` / `Brush` / `Pen`。本库自带的 Owner-draw 示例就栽在这上面：叠加层把 `Font.Color` 留成了 `clWhite`，白底上的子行标题整片消失。
 - **`toCheckSupport` 是复选框总开关**：未加入 `Options` 时，即使给节点设了 `CheckType`，`ToggleCheck` 也直接返回、不绘制复选槽。三态自动传播还额外需要 `toAutoTristateTracking`。
 - **单选 vs 多选事件**：单选走 `OnChange`（`FSelectedNode` 变化）；多选走 `OnSelectionChanged`（每次手势后一次）。二者是不同的通道。
+- **多选时按在已选中的节点上**（#253，3.0.5）：选中不止一个节点时，不带 `Ctrl` / `Shift` 按在其中一个的标签或图标上（`toFullRowSelect` 时是整行），选择不变，只有焦点移到它上面；在原地松开，它才变成唯一选中的节点，`OnChange` / `OnSelectionChanged` 也在松开时才触发（`OnNodeClick` 仍在按下时）。所以从这次按下开始的拖动——树自己的节点拖放、LCL 拖动、宿主在 `OnMouseMove` 里自己发起的拖动——拿到的都是整组选中的节点。按在没选中的节点上，或者只选中了这一个，仍然是按下就选中。
+  下面这些情况松开时不再变成单选：按住后移动了 `Mouse.DragThreshold` 那么远，或者节点拖放、LCL 拖动已经开始；这期间选择被别的途径改了（键盘、`SelectAll`、`ClearSelection`、节点被删）；按了 `Esc`、别的鼠标键，转了滚轮；鼠标捕获被拿走；松开时指针不在按下的那个节点上。
 - **展开 / 折叠键**：小键盘的 `+` 展开、`-` 折叠、`*` 全部展开（和 LCL 一样只认小键盘）；按着 Ctrl 或 Alt 时不处理，留给程序。
 - **表头排序后再展开**：表头排过序时，之前折叠着的子树在展开时按同样的列和方向排好。
 - **选中被清掉后**：再点（或把 `FocusedNode` 设成）当前焦点节点，会重新选中它。

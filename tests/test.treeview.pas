@@ -7657,9 +7657,12 @@ begin
     TTyTreeViewAccess(t).MouseDown(mbLeft, [ssShift], 30, 90);   { row 4 }
     {$POP}
     AssertEquals('D1 plain: initial range count=5', 5, t.SelectedCount);
-    { Plain click on node[3] → collapse to 1 }
+    { Plain click on node[3] → collapse to 1. #253: a click is the press and the release;
+      on a selected node the press alone keeps the selection for a drag that may follow
+      (tests/test.select.presskeeps.pas). }
     {$PUSH}{$HINTS OFF}
     TTyTreeViewAccess(t).MouseDown(mbLeft, [], 30, 70);  { row 3 }
+    TTyTreeViewAccess(t).MouseUp(mbLeft, [], 30, 70);
     {$POP}
     AssertEquals('D1 plain: collapsed to count=1', 1, t.SelectedCount);
     AssertTrue('D1 plain: only node[3] selected', nsSelected in nodes[3]^.States);

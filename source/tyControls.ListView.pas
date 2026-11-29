@@ -27,7 +27,7 @@ unit tyControls.ListView;
   (GetStyleTypeKey = 'TyListView'); see that method for the part list. }
 interface
 uses
-  Classes, SysUtils, ImgList, Types, Math, DateUtils, Controls, Graphics, LCLType,
+  Classes, SysUtils, ImgList, Types, Math, DateUtils, Controls, Graphics, LCLType, LMessages,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller,
   tyControls.ScrollBar, tyControls.Columns, tyControls.ImageCollection, tyControls.ImageDraw,
@@ -315,6 +315,14 @@ type
     FMarquee:      Boolean;
     FMarqueeStart: TPoint;
     FMarqueeCur:   TPoint;
+    { #253: a plain press on a selected row of a multi-selection leaves the selection as it
+      is, so that a drag which begins with that press carries all of it; the row becomes the
+      only selected one when the button comes up where it went down -- a file manager's
+      click. FPressItem is that row (-1: no press has anything left to do), FPressPos where
+      the button went down, FPressSel the selection the press left. }
+    FPressItem:    Integer;
+    FPressPos:     TPoint;
+    FPressSel:     array of Boolean;
     { type-ahead }
     FSearchBuffer:  string;
     FSearchTime:    TDateTime;
@@ -486,6 +494,9 @@ type
 
     { mouse helpers }
     procedure ItemMouseSelect(AItem: Integer; Shift: TShiftState);
+    { #253: the left button came up at X, Y -- what the press put off, if it still holds. }
+    procedure PressReleased(X, Y: Integer);
+    procedure WMLButtonUp(var Message: TLMLButtonUp); message LM_LBUTTONUP;
     procedure ApplyMarquee;
     procedure EndInteractions;
     function  MeasureTextW(ABmp: TBGRABitmap; const AText: string;
@@ -640,6 +651,9 @@ type
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseLeave; override;
+    { #253: both end a press whose collapse to one row was put off to the release. }
+    procedure DoStartDrag(var DragObject: TDragObject); override;
+    procedure CaptureChanged; override;
     procedure DblClick; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure UTF8KeyPress(var UTF8Key: TUTF8Char); override;
@@ -1110,6 +1124,7 @@ begin
 
   FItemIndex := -1;
   FAnchor    := -1;
+  FPressItem := -1;
   FHeaderHot     := -1;   // #155
   FHeaderPressed := -1;
   FHot       := -1;
@@ -2080,7 +2095,13 @@ var
   cnt: Integer;
 begin
   if FUpdateCount > 0 then Exit;
-  if FOwnerData then SetLength(FRowItems, 0) else RemapRowsToItems;
+  if FOwnerData then
+  begin
+    SetLength(FRowItems, 0);
+    FPressItem := -1;   { #253: the app's rows changed, and nothing says which one was pressed }
+  end
+  else
+    RemapRowsToItems;
   cnt := GetItemCount;
   { Rule 5: if the row being edited vanished (Clear / shorter ItemCount / deletion), CANCEL the
     edit — never commit into a row that no longer exists. }
@@ -2170,6 +2191,7 @@ begin
     FItemIndex := NewRow(FItemIndex);
     FAnchor := NewRow(FAnchor);
     FHot := NewRow(FHot);
+    FPressItem := NewRow(FPressItem);   { #253: the pressed row is its item's, or nobody's }
   end;
   SetLength(FRowItems, n);
   for i := 0 to n - 1 do FRowItems[i] := FItems.Items[i];
@@ -3850,8 +3872,61 @@ begin
       which the old one-argument event could not express at all. }
     FireSelectionDelta(before);
   end
+  else if IsSelectedItem(AItem) and (SelCount > 1) then
+  begin
+    { #253: one of several selected rows. Making it the only one here, on the press, left
+      a drag that begins with this press one row to carry -- so the selection stays, the row
+      takes the focus, and PressReleased makes it the only one if this was a click. Nothing
+      is selected or unselected yet, so nothing is asked (OnChanging) or told. }
+    FItemIndex := AItem;
+    FPressItem := AItem;
+    FPressSel := Copy(FSelected);
+  end
   else
     SetSingleSelection(AItem);
+end;
+
+procedure TTyListView.PressReleased(X, Y: Integer);
+var
+  item, i: Integer;
+begin
+  item := FPressItem;
+  FPressItem := -1;
+  { A click is a release on the row that was pressed ... }
+  if (item < 0) or (GetItemAt(X, Y) <> item) then Exit;
+  { ... with the selection still what the press left. A key, SelectAll, Selected[], rows that
+    came or went: whatever changed it in between is newer than the click and stays. }
+  if Length(FSelected) <> Length(FPressSel) then Exit;
+  for i := 0 to High(FSelected) do
+    if FSelected[i] <> FPressSel[i] then Exit;
+  SetSingleSelection(item);   { asks OnChanging and reports, as the press used to }
+end;
+
+procedure TTyListView.WMLButtonUp(var Message: TLMLButtonUp);
+var
+  p: TPoint;
+begin
+  { #253: before LCL's handling, not in MouseUp. LCL lets go of the mouse capture first --
+    which reaches CaptureChanged and would call the click off -- and raises OnClick before
+    MouseUp, and a handler there has always found the clicked row the only selected one. }
+  p := GetMousePosFromMessage(Message.Pos);
+  PressReleased(p.X, p.Y);
+  inherited;
+end;
+
+procedure TTyListView.DoStartDrag(var DragObject: TDragObject);
+begin
+  FPressItem := -1;   { #253: the press was the start of a drag, which carries the selection }
+  inherited DoStartDrag(DragObject);
+end;
+
+procedure TTyListView.CaptureChanged;
+begin
+  inherited CaptureChanged;
+  { #253: the capture taken away with the button down -- another window, a modal dialog, a
+    drag session the host began with the system. The button-up may never come, or come
+    later and elsewhere; it is not this press's click. }
+  FPressItem := -1;
 end;
 
 procedure TTyListView.ApplyMarquee;
@@ -3942,6 +4017,9 @@ var
   cnt, pos, item, dividerCol, clickCol, g, idx: Integer;
   col: TTyColumn;
 begin
+  { #253: a press of any button ends what the one before it put off. }
+  FPressItem := -1;
+  FPressPos := Point(X, Y);
   if not IsEnabled then Exit;
   inherited MouseDown(Button, Shift, X, Y);
   { #165: a right-click puts the selection on the item under the pointer when it is not
@@ -4182,6 +4260,15 @@ var
 begin
   inherited MouseMove(Shift, X, Y);
 
+  { #253: a press that has travelled the drag threshold is a drag, whoever runs it. A host
+    that begins a drag of its own (from OnMouseMove, a native drag session) never says so,
+    and the selection it carries must not collapse under it when the button comes up. A
+    move with no button held: the button-up went to another window (#147). }
+  if (FPressItem >= 0) and (not (ssLeft in Shift)
+    or (Abs(X - FPressPos.X) >= Mouse.DragThreshold)
+    or (Abs(Y - FPressPos.Y) >= Mouse.DragThreshold)) then
+    FPressItem := -1;
+
   if FResizing then
   begin
     { A stolen MouseUp would otherwise leave us dragging forever. }
@@ -4253,6 +4340,9 @@ var
   upCol, target: Integer;
   col: TTyColumn;
 begin
+  { #253: before OnMouseUp, which has always found the clicked row the only selected one.
+    From a window message WMLButtonUp has done it already; this is a MouseUp called directly. }
+  if Button = mbLeft then PressReleased(X, Y);
   inherited MouseUp(Button, Shift, X, Y);
   if (Button = mbLeft) and (FHeaderPressed >= 0) then
   begin
@@ -4357,6 +4447,9 @@ var
 begin
   if not IsEnabled then Exit;
   inherited KeyDown(Key, Shift);
+  { #253: Escape with the button down calls the click off. The key is not taken: it goes on
+    to the form as it did. }
+  if Key = VK_ESCAPE then FPressItem := -1;
   cnt := GetItemCount;
   if cnt = 0 then Exit;
   SyncArrays;
@@ -4523,6 +4616,7 @@ var
   m: TTyListMetrics;
   step: Integer;
 begin
+  FPressItem := -1;   { #253: the wheel turned with the button down calls the click off }
   if not IsEnabled then Exit(False);
   if inherited DoMouseWheel(Shift, WheelDelta, MousePos) then Exit(True);
   EndEdit(True);   { rule 4: wheel scroll moves the edited cell — commit + close first }
@@ -4549,6 +4643,7 @@ end;
 function TTyListView.DoMouseWheelHorz(Shift: TShiftState; WheelDelta: Integer;
   MousePos: TPoint): Boolean;
 begin
+  FPressItem := -1;   { #253: as the wheel }
   if not IsEnabled then Exit(False);
   if inherited DoMouseWheelHorz(Shift, WheelDelta, MousePos) then Exit(True);
   Result := False;
