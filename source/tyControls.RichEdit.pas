@@ -25204,8 +25204,8 @@ begin
       case Key of
         VK_BACK: DeleteKey(False, byWord);
         VK_DELETE:
-          // as the memo: Shift+Delete cuts
-          if Shift = [ssShift] then CutSelection(True) else DeleteKey(True, byWord);
+          // as the memo: Shift+Delete cuts (as Cut does: selected cells too)
+          if Shift = [ssShift] then CutToClipboard else DeleteKey(True, byWord);
         VK_RETURN:
           { Shift+Enter: a line break in the paragraph - in a plain text document a paragraph,
             as Enter (a text file has no line break inside a line: a stored U+000B would be
@@ -25213,7 +25213,10 @@ begin
           if (ssShift in Shift) and not PlainTextDocument then TypeText(#11, False, True)
           else ParagraphKey;
         VK_TAB: TypeText(#9, True, True);
-        VK_X: CutSelection(True);
+        { Cut's own door (CutToClipboard): selected cells are copied as a small table and
+          emptied, as the menu's Cut does - not the stretch between the ends, which a cut
+          of text refuses across cells. }
+        VK_X: CutToClipboard;
         // Ctrl+Shift+Z redoes, as Ctrl+Y
         VK_Z: RunHistory(ssShift in Shift, True);
         VK_Y: RunHistory(True, True);

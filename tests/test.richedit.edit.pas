@@ -1484,14 +1484,14 @@ end;
 { Tables: a key does not cross a cell's edge (Backspace at a cell's start and Delete at its
   end do nothing, as in Word and WordPad); a selection across cells selects those cells
   (tyControls.RichEdit.TableSel): Delete clears them and typing replaces the first one's
-  content, each one step, no cell left without a paragraph; a cut across cells is still
-  refused and told. }
+  content, each one step, no cell left without a paragraph; Ctrl+X cuts them as Cut does (copied,
+  cleared, one step); a cut from them out of the table is refused and told. }
 procedure TTyRichEditEditTest.TestADeletionAcrossCellsLeavesAValidDocument;
 var
   d: TTyRichDocument;
   t: TTyRichText;
   k0, k1, k: Integer;
-  before: string;
+  before, c0, c1: string;
 begin
   LoadBytes(FixtureFile('re-zh-table.rtf'));
   FRich.FinishLoading;
@@ -1517,11 +1517,32 @@ begin
   AssertEquals('nothing changed', before, FRich.Lines.Text);
   AssertEquals('nothing on the history', 0, d.UndoDepth);
   AssertEquals('nothing refused', 0, FRich.Refused);
-  // across the cells: a cut is refused - told, nothing changed
+  // across the cells: Ctrl+X is Cut - the two cells copied and cleared, one step
+  c0 := t.GetText(t.ParaStart(k0), t.ParaLength(k0));
+  c1 := t.GetText(t.ParaStart(k1), t.ParaLength(k1));
   FRich.SelStart := t.ParaStart(k0) + 1;
   FRich.SelLength := t.ParaStart(k1) + 1 - (t.ParaStart(k0) + 1);
   ResetEvents;
   FRich.ClipWrites := 0;
+  Press(VK_X, [ssCtrl]);
+  AssertEquals('cut: nothing refused', 0, FRich.Refused);
+  AssertEquals('cut: copied once', 1, FRich.ClipWrites);
+  AssertTrue('cut: the first cell''s text copied', Pos(c0, FRich.ClipText) > 0);
+  AssertTrue('cut: the second cell''s text copied', Pos(c1, FRich.ClipText) > 0);
+  AssertEquals('cut: the cells cleared', Length(before) - Length(c0) - Length(c1),
+    Length(FRich.Lines.Text));
+  AssertEquals('cut: one step', 1, d.UndoDepth);
+  FRich.Undo;
+  AssertEquals('cut undone', before, FRich.Lines.Text);
+  // from the cells out of the table: a cut is refused - told, nothing changed
+  k := k1;
+  while (k < t.ParaCount - 1) and (d.CellAt(k) <> nil) do Inc(k);
+  AssertTrue('a paragraph after the table', d.CellAt(k) = nil);
+  FRich.SelStart := t.ParaStart(k0) + 1;
+  FRich.SelLength := t.ParaStart(k) + 1 - (t.ParaStart(k0) + 1);
+  ResetEvents;
+  FRich.ClipWrites := 0;
+  d.ClearUndo;
   Press(VK_X, [ssCtrl]);
   AssertEquals('cut: refused, before copying', 1, FRich.Refused);
   AssertEquals('why', rsRichEditRefusedCells, FRich.LastReason);
@@ -1529,7 +1550,10 @@ begin
   AssertEquals('nothing changed', before, FRich.Lines.Text);
   AssertEquals('nothing on the history', 0, d.UndoDepth);
   AssertEquals('no change event', 0, FChanges);
-  AssertEquals('the selection stays', t.ParaStart(k1) + 1 - (t.ParaStart(k0) + 1), FRich.SelLength);
+  AssertEquals('the selection stays', t.ParaStart(k) + 1 - (t.ParaStart(k0) + 1), FRich.SelLength);
+  FRich.SelStart := t.ParaStart(k0) + 1;
+  FRich.SelLength := t.ParaStart(k1) + 1 - (t.ParaStart(k0) + 1);
+  ResetEvents;
   // Delete: the two cells cleared, one step, every cell keeps its paragraph
   ResetEvents;
   Press(VK_DELETE);
@@ -2607,14 +2631,15 @@ begin
   FRich.Lines.Text := 'loaded by the handler';
 end;
 
-{ the across-cells refusal (a cut's, now that Delete clears the cells) is told after the read
+{ the across-cells refusal (a cut's from cells out of the table, now that Delete clears the
+  cells and Ctrl+X cuts them) is told after the read
   scope closed: a handler that loads a document there loads it (before: ETyRichModel out of
   the key). }
 procedure TTyRichEditEditTest.TestARefusalAcrossCellsIsToldOutsideTheReadScope;
 var
   d: TTyRichDocument;
   t: TTyRichText;
-  k: Integer;
+  k, e: Integer;
 begin
   LoadBytes(FixtureFile('re-zh-table.rtf'));
   FRich.FinishLoading;
@@ -2626,8 +2651,12 @@ begin
     if (d.CellAt(k) <> nil) and (d.CellAt(k + 1) <> nil) and (d.CellAt(k) <> d.CellAt(k + 1)) and
       (t.ParaLength(k + 1) > 0) then Break;
   AssertTrue('two cells side by side', (k >= 0) and (k < t.ParaCount - 1));
+  // from a cell out of the table (Ctrl+X over cells alone is Cut, which takes them)
+  e := k + 1;
+  while (e < t.ParaCount - 1) and (d.CellAt(e) <> nil) do Inc(e);
+  AssertTrue('a paragraph after the table', d.CellAt(e) = nil);
   FRich.SelStart := t.ParaStart(k);
-  FRich.SelLength := t.ParaStart(k + 1) + 1 - t.ParaStart(k);
+  FRich.SelLength := t.ParaStart(e) + 1 - t.ParaStart(k);
   FRefusedEvents := 0;
   FRich.OnEditRefused := @LoadOnRefusal;
   try

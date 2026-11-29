@@ -66,6 +66,7 @@ type
   published
     procedure TestDraggingOverCellsShowsWhatAFullRepaintDraws;
     procedure TestAPressBesideTheSelectedCellsSelectsAnew;
+    procedure TestCutAndPasteOfCellsByTheKeys;
   end;
 
 implementation
@@ -428,6 +429,58 @@ begin
   FRich.Release(a.X, a.Y);
   AssertEquals('let go: the caret there', 0, FRich.SelLength);
   CheckScreen('the click on B2');
+end;
+
+{ Ctrl+X over cells is Cut: the cells copied as a small table and emptied, one undo step; and
+  Ctrl+V into a cell fills cell by cell, a row added where the rows run out, one undo step
+  (#261: the key cut the stretch between the ends, which is refused across cells - nothing
+  changed and nothing was copied). Shift+Delete cuts as Ctrl+X. On the screen at every step. }
+procedure TTyRichTableScreenTest.TestCutAndPasteOfCellsByTheKeys;
+begin
+  MakeTable(3, 3);
+  FRich.SelStart := CellStart(0, 1);
+  FRich.SelLength := CellStart(1, 2) + 1 - CellStart(0, 1);
+  CheckRange('B1:C2', 0, 1, 1, 2);
+  CheckScreen('B1:C2 selected');
+  FRich.Key(VK_X, [ssCtrl]);
+  AssertEquals('copied as tabbed text', 'r0c1' + #9 + 'r0c2' + LineEnding + 'r1c1' + #9 + 'r1c2',
+    FRich.ClipText);
+  AssertEquals('B1 emptied', '', CellText(0, 1));
+  AssertEquals('C1 emptied', '', CellText(0, 2));
+  AssertEquals('B2 emptied', '', CellText(1, 1));
+  AssertEquals('C2 emptied', '', CellText(1, 2));
+  AssertEquals('A1 as it was', 'r0c0', CellText(0, 0));
+  AssertEquals('the rows stay', 3, RowCount);
+  AssertEquals('one undo step', 1, FRich.Document.UndoDepth);
+  CheckScreen('after Ctrl+X');
+  FRich.SelStart := CellStart(2, 1);
+  FRich.SelLength := 0;
+  CheckScreen('the caret in B3');
+  FRich.Key(VK_V, [ssCtrl]);
+  AssertEquals('B3', 'r0c1', CellText(2, 1));
+  AssertEquals('C3', 'r0c2', CellText(2, 2));
+  AssertEquals('B4 (a row added)', 'r1c1', CellText(3, 1));
+  AssertEquals('C4', 'r1c2', CellText(3, 2));
+  AssertEquals('A3 as it was', 'r2c0', CellText(2, 0));
+  AssertEquals('four rows', 4, RowCount);
+  AssertEquals('one more undo step', 2, FRich.Document.UndoDepth);
+  CheckScreen('after Ctrl+V');
+  FRich.Key(VK_Z, [ssCtrl]);
+  AssertEquals('the paste undone: three rows', 3, RowCount);
+  AssertEquals('the paste undone: B3', 'r2c1', CellText(2, 1));
+  CheckScreen('the paste undone');
+  FRich.Key(VK_Z, [ssCtrl]);
+  AssertEquals('the cut undone', 'r1c2', CellText(1, 2));
+  CheckScreen('the cut undone');
+  // Shift+Delete: the same cut
+  FRich.SelStart := CellStart(1, 0);
+  FRich.SelLength := CellStart(1, 1) + 1 - CellStart(1, 0);
+  CheckScreen('A2:B2 selected');
+  FRich.Key(VK_DELETE, [ssShift]);
+  AssertEquals('Shift+Delete copied', 'r1c0' + #9 + 'r1c1', FRich.ClipText);
+  AssertEquals('A2 emptied', '', CellText(1, 0));
+  AssertEquals('B2 emptied', '', CellText(1, 1));
+  CheckScreen('after Shift+Delete');
 end;
 
 initialization
