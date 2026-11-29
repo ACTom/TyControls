@@ -742,6 +742,7 @@ var
   a, z: TRect;
   cells: array[0..4, 0..3] of string;
   lines: string;
+  w0: Integer;
 
   procedure Edge(ARow, ACol: Integer);
   var
@@ -812,14 +813,18 @@ begin
       Break;
     end;
   AssertTrue('a table', t >= 0);
-  // (the narrow column breaks its longest text before the fit: the test can fail)
+  // (the column starts 2400 twips wide and the fit narrows it: a fit a pixel too narrow is
+  // what leaves the longest word wrapped)
   FRich.SelStart := FRich.Document.Text.ParaStart(t);
   y := (FRich.PositionRect(FRich.SelStart, False).Top + FRich.PositionRect(FRich.SelStart, False).Bottom) div 2;
   b2 := Bands(y);
   AssertTrue('the edges', Length(b2) >= 2);
+  w0 := FRich.Document.CellAt(t).Row.CellEdges[0];
   FRich.Press(b2[1], y, [ssDouble]);
   FRich.Release(b2[1], y);
   FRich.UpdateView;
+  AssertTrue(Format('the fit narrowed the column (%d to %d)', [w0,
+    FRich.Document.CellAt(t).Row.CellEdges[0]]), FRich.Document.CellAt(t).Row.CellEdges[0] < w0);
   lines := '';
   for r := 0 to 4 do
   begin
