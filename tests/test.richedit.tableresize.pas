@@ -18,6 +18,7 @@ uses
   tyControls.Controller, tyControls.RichEdit.Text, tyControls.RichEdit.Model,
   tyControls.RichEdit.Commands, tyControls.RichEdit.TableProps, tyControls.RichEdit.RtfRead,
   tyControls.RichEdit.Layout, tyControls.RichEdit, tyControls.RichEdit.Ruler,
+  tyControls.RichEdit.Builder,
   tyControls.StrConsts, test.richedit.layoutdevice;
 
 type
@@ -64,6 +65,7 @@ type
     function RowBottomY(ARow: Integer): Integer;
     procedure Sel(AAnchor, ACaret: TTyRichPos);
     procedure Drag(AX, AY, ADX, ADY: Integer; AShift: TShiftState = []);
+    function FitSampleColumn(const AItems: array of string; APPI, AZoom: Integer): string;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -79,6 +81,7 @@ type
     procedure TestARowsBottomAnswersOnlyNearTheTable;
     procedure TestMinimumWidth;
     procedure TestDoubleClickFitsTheColumn;
+    procedure TestTheSamplesFirstColumnFitsOnOneLine;
     procedure TestRowEdgeSetsAtLeast;
     procedure TestEscAndNoMoveChangeNothing;
     procedure TestIrregularRowsMoveBySharedEdges;
@@ -119,9 +122,14 @@ end;
 
 { ---- the control ---- }
 
+var
+  // True: the control a test makes measures with the real device, as a window's does
+  GRealDevice: Boolean = False;
+
 function TResizeRich.CreateDevice: TTyRichTextDevice;
 begin
-  Result := TTyRichTestDevice.Create;
+  if GRealDevice then Result := TTyRichBgraDevice.Create
+  else Result := TTyRichTestDevice.Create;
 end;
 
 destructor TResizeRich.Destroy;
@@ -715,6 +723,138 @@ begin
   FRich.SelStart := CellStart(1, 0);
   FRich.AutoFitColumn;
   AssertEquals('fitted already', e[0], EdgesOf(0)[0]);
+end;
+
+{ The example's price table (examples/richedit/utablesample.pas, AddPriceTable) built with the
+  same builder calls, in a document of its own, then the double click on the edge right of
+  the first column: every cell of that column is one line afterwards. AItems: the first
+  column's five texts (header, three items, total). }
+function TTyRichTableResizeTest.FitSampleColumn(const AItems: array of string; APPI,
+  AZoom: Integer): string;
+const
+  Outline = 30;
+  Shade = TColor($00F7EBDD);
+var
+  B: TTyRichBuilder;
+  r, c, k, t, f, l, i: Integer;
+  b2: TIntArray;
+  y: Integer;
+  a, z: TRect;
+  cells: array[0..4, 0..3] of string;
+  lines: string;
+
+  procedure Edge(ARow, ACol: Integer);
+  var
+    sides: TTyRowCellSides;
+  begin
+    sides := [];
+    if ARow = 0 then Include(sides, rcsTop);
+    if ARow = 4 then Include(sides, rcsBottom);
+    if ACol = 0 then Include(sides, rcsLeft);
+    if ACol = 3 then Include(sides, rcsRight);
+    if sides <> [] then B.CellBorders(sides, rbsSingle, Outline);
+  end;
+
+begin
+  { The real device: what a window measures with (the test device's advances are whole pixels
+    of a fixed share of the height, so it agrees with itself whatever the fit leaves out). }
+  FreeAndNil(FRich);
+  GRealDevice := True;
+  try
+    FRich := TResizeRich.Create(nil);
+  finally
+    GRealDevice := False;
+  end;
+  FRich.Refusals := TStringList.Create;
+  FRich.Controller := FCtl;
+  FRich.OnEditRefused := @FRich.Refused;
+  FRich.Font.PixelsPerInch := APPI;
+  FRich.Zoom := AZoom;
+  FRich.SetBounds(0, 0, 900, 500);
+  for r := 0 to 4 do cells[r, 0] := AItems[r];
+  cells[0, 1] := 'Count'; cells[0, 2] := 'Price'; cells[0, 3] := 'Amount';
+  cells[1, 1] := '12';    cells[1, 2] := '1.50';  cells[1, 3] := '18.00';
+  cells[2, 1] := '5';     cells[2, 2] := '2.00';  cells[2, 3] := '10.00';
+  cells[3, 1] := '3';     cells[3, 2] := '8.50';  cells[3, 3] := '25.50';
+  cells[4, 1] := '';      cells[4, 2] := '';      cells[4, 3] := '53.50';
+  B := FRich.NewBuilder;
+  try
+    B.Font('', 16).Bold.Text('A price list').Reset;
+    B.Paragraph.SpaceAfter(6).Text('The table below is centred.');
+    B.Table([2400, 1300, 1500, 1800]).TableAlign(rraCenter);
+    for r := 0 to 4 do
+    begin
+      if r = 4 then B.Row(480, True)
+      else if r > 0 then B.Row;
+      for c := 0 to 3 do
+      begin
+        B.Cell;
+        Edge(r, c);
+        if r = 0 then B.Shading(Shade).Bold;
+        if r = 4 then B.CellVAlign(rcvCenter).Bold;
+        if c > 0 then B.Align(paraRight);
+        B.Text(cells[r, c]).Reset;
+      end;
+    end;
+    B.EndTable;
+    B.Paragraph.SpaceBefore(6).Text('after');
+    FRich.SetContent(B);
+  finally
+    B.Free;
+  end;
+  FRich.UpdateView;
+  // the table's first paragraph
+  t := -1;
+  for k := 0 to FRich.Document.Text.ParaCount - 1 do
+    if FRich.Document.CellAt(k) <> nil then
+    begin
+      t := k;
+      Break;
+    end;
+  AssertTrue('a table', t >= 0);
+  // (the narrow column breaks its longest text before the fit: the test can fail)
+  FRich.SelStart := FRich.Document.Text.ParaStart(t);
+  y := (FRich.PositionRect(FRich.SelStart, False).Top + FRich.PositionRect(FRich.SelStart, False).Bottom) div 2;
+  b2 := Bands(y);
+  AssertTrue('the edges', Length(b2) >= 2);
+  FRich.Press(b2[1], y, [ssDouble]);
+  FRich.Release(b2[1], y);
+  FRich.UpdateView;
+  lines := '';
+  for r := 0 to 4 do
+  begin
+    AssertTrue('the cell', FRich.Document.TableCellParas(t, r, 0, f, l));
+    for i := f to l do
+    begin
+      a := FRich.PositionRect(FRich.Document.Text.ParaStart(i), False);
+      z := FRich.PositionRect(FRich.Document.Text.ParaStart(i) +
+        FRich.Document.Text.ParaLength(i) - 1, False);
+      if a.Top <> z.Top then lines := lines + Format(' [%s]', [AItems[r]]);
+    end;
+  end;
+  Result := lines;
+end;
+
+procedure TTyRichTableResizeTest.TestTheSamplesFirstColumnFitsOnOneLine;
+const
+  Ppis: array[0..6] of Integer = (96, 110, 120, 144, 168, 192, 96);
+  Zooms: array[0..6] of Integer = (100, 110, 125, 150, 175, 200, 80);
+var
+  i, j: Integer;
+  bad, r: string;
+begin
+  bad := '';
+  for i := 0 to High(Ppis) do
+    for j := 0 to High(Zooms) do
+    begin
+      r := FitSampleColumn(['Item', 'Pencil', 'Eraser', 'Notebook', 'Total'], Ppis[i], Zooms[j]);
+      if r <> '' then bad := bad + Format(' %d/%d:%s', [Ppis[i], Zooms[j], r]);
+      r := FitSampleColumn([#$E5#$93#$81#$E5#$90#$8D, #$E9#$93#$85#$E7#$AC#$94,
+        #$E6#$A9#$A1#$E7#$9A#$AE, #$E7#$AC#$94#$E8#$AE#$B0#$E6#$9C#$AC,
+        #$E5#$90#$88#$E8#$AE#$A1], Ppis[i], Zooms[j]);
+      if r <> '' then bad := bad + Format(' CJK %d/%d:%s', [Ppis[i], Zooms[j], r]);
+    end;
+  AssertEquals('wrapping after the fit', '', bad);
 end;
 
 { ---- rows ---- }

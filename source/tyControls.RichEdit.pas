@@ -2059,6 +2059,7 @@ type
     function SetColumnWidths(APara, ACol0: Integer; const AWidths: array of Integer;
       AKeepContent: Boolean = False): Boolean;
     function FitWidthOf(APara, ACell: Integer; out AWidth: Integer): Boolean;
+    function CellTwipsForText(ALeft, APadLeft, APadRight, ATextPx, AAtLeast: Integer): Integer;
     procedure TellSkipped;
     function EdgeRowsWhole(APara: Integer; out ATablePos: TTyRichPos;
       out ARow0, ARow1: Integer): Boolean;
@@ -23862,6 +23863,31 @@ begin
   end;
 end;
 
+{ The least width in twips, ATwips or more, of a cell whose left edge is at ALeft and whose
+  padding is APadLeft and APadRight, that lets its text stand ATextPx raster pixels wide on
+  one line. The layout rounds every length to pixels by itself - the cell's right edge, its
+  left edge, each padding - and takes the text's room from those pixels, so a width that is
+  the text plus the padding in twips can come out a pixel or two short, and the longest word
+  wraps: the width is found by the layout's own rule instead (TTyRichLayouter, the cell's
+  paragraphs). }
+function TTyCustomRichEdit.CellTwipsForText(ALeft, APadLeft, APadRight, ATextPx,
+  AAtLeast: Integer): Integer;
+var
+  tries, wpx, pl, pr: Integer;
+begin
+  Result := AAtLeast;
+  if (FLayoutPPI <= 0) or (FLayoutZoom <= 0) then Exit;
+  for tries := 0 to 400 do
+  begin
+    wpx := TyRichTwipsToPx(Int64(ALeft) + Result, FLayoutPPI, FLayoutZoom) -
+      TyRichTwipsToPx(ALeft, FLayoutPPI, FLayoutZoom);
+    pl := Math.Min(Math.Max(0, TyRichTwipsToPx(APadLeft, FLayoutPPI, FLayoutZoom)), wpx div 2);
+    pr := Math.Min(Math.Max(0, TyRichTwipsToPx(APadRight, FLayoutPPI, FLayoutZoom)), wpx div 2);
+    if wpx - pl - pr >= ATextPx then Exit;
+    Inc(Result);
+  end;
+end;
+
 { The column of cell ACell of the row paragraph APara is in takes the width of its widest
   content - the longest unbreakable run of its cells (in the selected rows, else every row)
   and their padding, at most the text's width - and the columns right of it shift. One step. }
@@ -23917,7 +23943,12 @@ begin
       else if ACell < cur.CellCount then n := cur.CellEdges[ACell] - cur.CellEdges[ACell - 1]
       else n := 1;
       p := TyRichEffectiveCellProps(cur.Format, Math.Min(ACell, cur.CellCount - 1), n);
-      w := TwipsOfRaster(w) + Math.Max(0, p.Pad[rcsLeft]) + Math.Max(0, p.Pad[rcsRight]);
+      if ACell = 0 then lft := cur.Format.Row.LeftTwips
+      else if ACell <= cur.CellCount then lft := cur.CellEdges[ACell - 1]
+      else lft := 0;
+      // (the twips the pixels come to, then as many more as the layout's own roundings need)
+      w := CellTwipsForText(lft, Math.Max(0, p.Pad[rcsLeft]), Math.Max(0, p.Pad[rcsRight]), w,
+        TwipsOfRaster(w) + Math.Max(0, p.Pad[rcsLeft]) + Math.Max(0, p.Pad[rcsRight]));
       if w > widest then widest := w;
     end;
     if ACell = 0 then lft := row.Format.Row.LeftTwips else lft := edges[ACell - 1];
