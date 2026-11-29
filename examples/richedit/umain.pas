@@ -55,7 +55,7 @@ interface
 
 uses
   Classes, SysUtils, StrUtils, LCLIntf, LCLType, Forms, Controls, Graphics, Dialogs, Menus,
-  ActnList, tyControls.Controller, tyControls.Form, tyControls.BuiltinThemes, tyControls.Menu,
+  ActnList, tyControls.Controller, tyControls.Types, tyControls.Form, tyControls.BuiltinThemes, tyControls.Menu,
   tyControls.ToolBar, tyControls.GlyphButtons, tyControls.IconFont, tyControls.Icons.Lucide,
   tyControls.ComboBox, tyControls.FontComboBox, tyControls.FontSizeComboBox,
   tyControls.Popover, tyControls.Panel, tyControls.Button, tyControls.ColorGrid,
@@ -66,6 +66,9 @@ uses
   ulinkform, ubookmarkform, uviewerform, upageform, utableform, utablesample, usplitform;
 
 type
+  { CurrentStyle is protected: the bar's ink is the button's resolved text color. }
+  TToolButtonCrack = class(TTyToolButton);
+
   TMainForm = class(TTyForm)
     Surface: TTyFormSurface;
     Bar: TTyTitleBar;
@@ -765,14 +768,13 @@ begin
   BtnShading.Invalidate;
 end;
 
-{ A bar under the glyph in the colour the button applies (Word's). Automatic text is the ink
-  that reads on the button's own ground; no highlight / shading is an outline. The tool button
+{ A bar under the glyph in the colour the button applies (Word's). Automatic text and the
+  outline are in the button's own text color (the theme's); no highlight / shading is an outline. The tool button
   has no colour bar of its own, so the bar is drawn in its OnPaint, after the button. }
 procedure TMainForm.ColorBarPaint(Sender: TObject);
 var
   b: TTyToolButton;
   c, ink: TColor;
-  ground: Integer;
   r: TRect;
   s, mainRight, barW, barH: Integer;
 begin
@@ -785,9 +787,8 @@ begin
   // the main area ends where the arrow zone begins
   mainRight := b.Width;
   while (mainRight > 0) and b.PointInArrow(mainRight - 1, b.Height div 2) do Dec(mainRight);
-  ground := ColorToRGB(b.Canvas.Pixels[b.Width div 4, 2]);
-  if (Red(ground) * 299 + Green(ground) * 587 + Blue(ground) * 114) > 128000 then ink := clBlack
-  else ink := clWhite;
+  // the ink is the button's own resolved text color: no read back from the screen
+  ink := TyColorToLCL(TToolButtonCrack(b).CurrentStyle.TextColor);
   r.Left := (mainRight - barW) div 2;
   r.Right := r.Left + barW;
   r.Bottom := b.Height - MulDiv(4, s, 96);

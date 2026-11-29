@@ -1979,13 +1979,13 @@ object MainForm: TMainForm
     Content = PnlColors
     Placement = ppBottom
     ShowArrow = False
-    Left = 680
+    Left = 760
     Top = 160
   end
   object PnlColors: TTyPanel
-    Left = 680
+    Left = 900
     Height = 132
-    Top = 200
+    Top = 586
     Width = 192
     Visible = False
     object BtnColorAuto: TTyButton
