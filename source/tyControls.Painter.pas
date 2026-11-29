@@ -476,12 +476,19 @@ procedure TyGdiTextForceConversionForTest(AOn: Boolean);
   TyKeptTextBySubpixels says how an entry made now is held. It follows a setting of the desktop's,
   so it belongs in the key of whatever keeps the entries. TyKeptTextBitmap makes the bitmap to draw
   on and says which ink to draw with, which is not always the one asked for. TyLayKeptText lays an
-  entry down for the ink it was made for; it keeps to ADest's ClipRect. }
+  entry down for the ink it was made for; it keeps to ADest's ClipRect.
+
+  WHAT IS KEPT IS NOT THAT BITMAP (#252). TyKeptTextOf gives the entry to keep: the pixels of the
+  bitmap the words were drawn on, in plain memory, and the caller frees the bitmap. On Windows a
+  TBGRABitmap is a DIB section, a GDI object, and a process may hold 10 000 of those. A grid
+  keeps up to 8192 texts; kept as bitmaps, two grids scrolled for half a minute left
+  CreateDIBSection nothing to give and the next paint raised EOutOfMemory, with memory to spare. }
 function TyKeptTextBySubpixels: Boolean;
 function TyKeptTextBitmap(AWidth, AHeight: Integer; AInk: TTyColor; ABySubpixels: Boolean;
   out ADrawWith: TTyColor): TBGRABitmap;
-procedure TyLayKeptText(ADest, AKept: TBGRABitmap; AX, AY: Integer; AInk: TTyColor;
-  ABySubpixels: Boolean);
+function TyKeptTextOf(ABitmap: TBGRABitmap): TBGRACustomBitmap;
+procedure TyLayKeptText(ADest: TBGRABitmap; AKept: TBGRACustomBitmap; AX, AY: Integer;
+  AInk: TTyColor; ABySubpixels: Boolean);
 
 // Resolves the concrete font name to use: the style's font-family if set,
 // otherwise the TyFallbackFontName (when non-empty). Both BGRA config and the
@@ -725,7 +732,7 @@ var
 implementation
 
 uses
-  LCLIntf, BGRAText, tyControls.PlatformWS, tyControls.CanvasText;
+  LCLIntf, BGRAText, BGRADefaultBitmap, tyControls.PlatformWS, tyControls.CanvasText;
 
 function TyEffectiveFontName(const AName: string): string;
 begin
@@ -1683,8 +1690,41 @@ begin
   end;
 end;
 
-procedure TyLayKeptText(ADest, AKept: TBGRABitmap; AX, AY: Integer; AInk: TTyColor;
-  ABySubpixels: Boolean);
+type
+  { A kept text: BGRA pixels in memory of its own, with no system object behind them (#252).
+    A pointer bitmap is BGRA's bitmap over memory somebody else holds -- here, this object. }
+  TTyKeptText = class(TBGRAPtrBitmap)
+  private
+    FPixels: Pointer;
+  public
+    constructor CreateCopyOf(ASource: TBGRACustomBitmap);
+    destructor Destroy; override;
+  end;
+
+constructor TTyKeptText.CreateCopyOf(ASource: TBGRACustomBitmap);
+var
+  y: Integer;
+begin
+  GetMem(FPixels, ASource.Width * ASource.Height * SizeOf(TBGRAPixel));
+  inherited Create(ASource.Width, ASource.Height, FPixels);
+  { Row by row through ScanLine on both sides: a DIB section is bottom-up, this is not. }
+  for y := 0 to ASource.Height - 1 do
+    Move(ASource.ScanLine[y]^, ScanLine[y]^, ASource.Width * SizeOf(TBGRAPixel));
+end;
+
+destructor TTyKeptText.Destroy;
+begin
+  inherited Destroy;
+  FreeMem(FPixels);
+end;
+
+function TyKeptTextOf(ABitmap: TBGRABitmap): TBGRACustomBitmap;
+begin
+  Result := TTyKeptText.CreateCopyOf(ABitmap);
+end;
+
+procedure TyLayKeptText(ADest: TBGRABitmap; AKept: TBGRACustomBitmap; AX, AY: Integer;
+  AInk: TTyColor; ABySubpixels: Boolean);
 const
   { An entry that is not held by subpixels is the ink with its coverage as alpha, and the blend is
     the one a run drawn straight on the surface gets. The renderers on Windows and Cocoa lay their
