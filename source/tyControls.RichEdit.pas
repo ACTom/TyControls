@@ -6549,7 +6549,9 @@ begin
   if FEdgeDrag = CEdgeRow then Exit(crSizeNS);
   if not ViewBehind and not FDragging and EdgeAt(X, Y, zone, zp, ek) then
     if zone = CEdgeColumn then Exit(crSizeWE) else Exit(crSizeNS);
-  // a table's zones: an arrow for a cell or a row, down for a column, the table's handle
+  { A table's zones: an arrow for a cell or a row; for a column the stock vertical arrow (it
+    points up - the LCL has no stock arrow that points down at the column on every
+    widgetset); the move cursor for the table's handle. }
   if not ViewBehind and not FDragging and TableZoneAt(X, Y, zone, zp) then
     case zone of
       3: Exit(crUpArrow);
