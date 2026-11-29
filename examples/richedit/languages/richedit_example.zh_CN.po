@@ -27,21 +27,9 @@ msgstr "字体"
 msgid "Font size"
 msgstr "字号"
 
-#: tmainform.textswatch.hint
-msgid "Choose the text color"
-msgstr "选择文字颜色"
-
-#: tmainform.highlightswatch.hint
-msgid "Choose the highlight color"
-msgstr "选择突出显示颜色"
-
 #: tmainform.btnspacing.hint
 msgid "Line spacing"
 msgstr "行距"
-
-#: tmainform.shadingswatch.hint
-msgid "Choose the shading color"
-msgstr "选择底色"
 
 #: tmainform.dlgopen.title
 msgid "Open a document"

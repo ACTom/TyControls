@@ -359,47 +359,31 @@ object MainForm: TMainForm
         Top = 4
         Width = 8
       end
-      object BtnTextColor: TTySpeedButton
+      object BtnTextColor: TTyToolButton
         Left = 424
         Top = 4
-        Width = 28
+        Width = 44
         Action = ActTextColor
         ShowHint = True
-        StyleClass = 'ghost'
+        Style = tbsDropDown
         IconFont = LucideFont
         GlyphName = 'baseline'
         ShowCaption = False
+        OnArrowClick = ColorArrowClick
+        OnPaint = ColorBarPaint
       end
-      object TextSwatch: TTyColorButton
-        Left = 454
+      object BtnHighlight: TTyToolButton
+        Left = 472
         Top = 4
-        Width = 16
-        Hint = 'Choose the text color'
-        ShowHint = True
-        TabStop = False
-        StyleClass = 'ghost'
-        OnColorChanged = SwatchColorChanged
-      end
-      object BtnHighlight: TTySpeedButton
-        Left = 484
-        Top = 4
-        Width = 28
+        Width = 44
         Action = ActHighlight
         ShowHint = True
-        StyleClass = 'ghost'
+        Style = tbsDropDown
         IconFont = LucideFont
         GlyphName = 'highlighter'
         ShowCaption = False
-      end
-      object HighlightSwatch: TTyColorButton
-        Left = 514
-        Top = 4
-        Width = 16
-        Hint = 'Choose the highlight color'
-        ShowHint = True
-        TabStop = False
-        StyleClass = 'ghost'
-        OnColorChanged = SwatchColorChanged
+        OnArrowClick = ColorArrowClick
+        OnPaint = ColorBarPaint
       end
       object Sep8: TTyToolSeparator
         Left = 544
@@ -555,26 +539,18 @@ object MainForm: TMainForm
         GlyphName = 'grid-2x2'
         ShowCaption = False
       end
-      object BtnShading: TTySpeedButton
+      object BtnShading: TTyToolButton
         Left = 960
         Top = 4
-        Width = 28
+        Width = 44
         Action = ActShading
         ShowHint = True
-        StyleClass = 'ghost'
+        Style = tbsDropDown
         IconFont = LucideFont
         GlyphName = 'paint-bucket'
         ShowCaption = False
-      end
-      object ShadingSwatch: TTyColorButton
-        Left = 990
-        Top = 4
-        Width = 16
-        Hint = 'Choose the shading color'
-        ShowHint = True
-        TabStop = False
-        StyleClass = 'ghost'
-        OnColorChanged = SwatchColorChanged
+        OnArrowClick = ColorArrowClick
+        OnPaint = ColorBarPaint
       end
       object BtnMergeCells: TTySpeedButton
         Left = 1020
@@ -1998,5 +1974,47 @@ object MainForm: TMainForm
     )
     Left = 680
     Top = 160
+  end
+  object PopColors: TTyPopover
+    Content = PnlColors
+    Placement = ppBottom
+    ShowArrow = False
+    Left = 680
+    Top = 160
+  end
+  object PnlColors: TTyPanel
+    Left = 680
+    Height = 132
+    Top = 200
+    Width = 192
+    Visible = False
+    object BtnColorAuto: TTyButton
+      Left = 8
+      Height = 28
+      Top = 8
+      Width = 176
+      TabOrder = 0
+      TabStop = False
+      OnClick = ColorAutoClick
+      StyleClass = 'ghost'
+    end
+    object GridColors: TTyColorGrid
+      Left = 8
+      Height = 44
+      Top = 44
+      Width = 176
+      TabStop = False
+      OnChange = ColorGridChange
+    end
+    object BtnColorMore: TTyButton
+      Left = 8
+      Height = 28
+      Top = 96
+      Width = 176
+      TabOrder = 1
+      TabStop = False
+      OnClick = ColorMoreClick
+      StyleClass = 'ghost'
+    end
   end
 end
