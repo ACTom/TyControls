@@ -21500,6 +21500,14 @@ end;
 
 function TTyCustomRichEdit.CellArea: TTyRichCellArea;
 begin
+  { While the document holds its changes back the view has no answer (none: no cells) - and
+    that answer is not kept: it is not the selection's, which the update's end puts right
+    without changing the positions or the content state it would be found again by. }
+  if ViewBehind then
+  begin
+    FCellAreaValid := False;
+    Exit(Default(TTyRichCellArea));
+  end;
   if not FCellAreaValid or (FCellAreaAnchor <> FSelAnchor) or (FCellAreaCaret <> FCaret) or
      (FCellAreaState <> FDoc.ContentState) then
   begin

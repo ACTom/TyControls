@@ -69,6 +69,7 @@ type
     procedure TestAPressBesideTheSelectedCellsSelectsAnew;
     procedure TestCutAndPasteOfCellsByTheKeys;
     procedure TestADragKeepsGoingWhenAnActionTurnsAButtonOff;
+    procedure TestCellsSelectedInsideAnEditBlock;
   end;
 
 implementation
@@ -545,6 +546,41 @@ begin
     FRich.Parent := nil;
     form.Free;
   end;
+end;
+
+{ The selection set over cells while the document holds its changes back (BeginEdit ..
+  EndEdit, the document's BeginUpdate .. EndUpdate) with no edit: after the end the cells are
+  selected - the rectangle answered and painted, Delete clears them - also when the cells were
+  asked for inside, where the view is behind and has no answer (that answer is not kept). }
+procedure TTyRichTableScreenTest.TestCellsSelectedInsideAnEditBlock;
+var
+  asked: TTyRichCellRange;
+begin
+  MakeTable(4, 3);
+  FRich.BeginEdit;
+  FRich.SelStart := CellStart(0, 0);
+  FRich.SelLength := CellStart(2, 2) + 1 - CellStart(0, 0);
+  FRich.EndEdit;
+  CheckRange('A1:C3 after EndEdit', 0, 0, 2, 2);
+  CheckScreen('A1:C3 set in an edit block');
+  FRich.SelStart := 0;
+  CheckScreen('let go');
+  // asked inside the update: no answer while the view is behind
+  FRich.Document.BeginUpdate;
+  FRich.SelStart := CellStart(1, 0);
+  FRich.SelLength := CellStart(3, 1) + 1 - CellStart(1, 0);
+  asked := FRich.SelectedCells;
+  AssertTrue('inside the update', FRich.Document.Updating);
+  AssertFalse('inside the update: no cells answered', asked.InTable);
+  FRich.Document.EndUpdate;
+  CheckRange('A2:B4 after EndUpdate', 1, 0, 3, 1);
+  CheckScreen('A2:B4 set and asked in an update');
+  FRich.Key(VK_DELETE);
+  AssertEquals('Delete cleared A2', '', CellText(1, 0));
+  AssertEquals('Delete cleared B4', '', CellText(3, 1));
+  AssertEquals('Delete left A1', 'r0c0', CellText(0, 0));
+  AssertEquals('Delete left C2', 'r1c2', CellText(1, 2));
+  CheckScreen('after Delete');
 end;
 
 initialization
