@@ -15,7 +15,8 @@ uses
   Classes, SysUtils, Math, Types, Graphics, Controls, LCLType, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes, tyControls.Controller, tyControls.RichEdit.Text,
   tyControls.RichEdit.Model, tyControls.RichEdit.Commands, tyControls.RichEdit.TableSel,
-  tyControls.RichEdit.Layout, tyControls.RichEdit, test.richedit.layoutdevice;
+  tyControls.RichEdit.Layout, tyControls.RichEdit, tyControls.RichEdit.Actions, Forms, ActnList,
+  LCLIntf, LMessages, tyControls.GlyphButtons, test.richedit.layoutdevice;
 
 type
   TScreenRich = class(TTyRichEdit)
@@ -67,6 +68,7 @@ type
     procedure TestDraggingOverCellsShowsWhatAFullRepaintDraws;
     procedure TestAPressBesideTheSelectedCellsSelectsAnew;
     procedure TestCutAndPasteOfCellsByTheKeys;
+    procedure TestADragKeepsGoingWhenAnActionTurnsAButtonOff;
   end;
 
 implementation
@@ -481,6 +483,68 @@ begin
   AssertEquals('A2 emptied', '', CellText(1, 0));
   AssertEquals('B2 emptied', '', CellText(1, 1));
   CheckScreen('after Shift+Delete');
+end;
+
+{ A press in a cell puts the caret in a table: at the next idle Insert Table's action turns its
+  tool button off, and Windows tells the button, as it is disabled, to cancel its modes. That is
+  the button's business: the rich edit keeps the mouse, and the drag goes on selecting
+  (#256: the capture went with the button's cancel, the drag stopped at the press or after
+  the first character - only where the document can be edited, as read-only never offers
+  Insert Table). Real windows: the press, the moves and the release are window messages. }
+procedure TTyRichTableScreenTest.TestADragKeepsGoingWhenAnActionTurnsAButtonOff;
+var
+  form: TForm;
+  al: TActionList;
+  act: TTyRichEditInsertTable;
+  btn: TTySpeedButton;
+  p: TPoint;
+
+  function LParamOf(const Q: TPoint): LPARAM;
+  begin
+    Result := LPARAM((Q.Y shl 16) or (Q.X and $FFFF));
+  end;
+
+begin
+  form := TForm.CreateNew(nil);
+  try
+    form.SetBounds(0, 0, 640, 480);
+    FRich.Parent := form;
+    al := TActionList.Create(form);
+    act := TTyRichEditInsertTable.Create(form);
+    act.ActionList := al;
+    act.RichEdit := FRich;
+    btn := TTySpeedButton.Create(form);
+    btn.Parent := form;
+    btn.SetBounds(610, 0, 24, 24);
+    btn.Action := act;
+    form.HandleNeeded;
+    FRich.HandleNeeded;
+    btn.HandleNeeded;
+    MakeTable(3, 3);
+    FRich.SelStart := 0;
+    act.Update;
+    AssertTrue('the caret before the table: Insert Table offered', btn.Enabled);
+    p := TextPoint(1, 1, 0);
+    SendMessage(FRich.Handle, LM_LBUTTONDOWN, MK_LBUTTON, LParamOf(p));
+    AssertTrue('the press took the mouse', GetCapture = FRich.Handle);
+    AssertEquals('the caret in B2', CellStart(1, 1), FRich.SelStart);
+    // what the application's idle does: the actions updated
+    act.Update;
+    AssertFalse('in the table: Insert Table not offered', btn.Enabled);
+    AssertTrue('the rich edit keeps the mouse', GetCapture = FRich.Handle);
+    p := TextPoint(1, 1, 3);
+    SendMessage(FRich.Handle, LM_MOUSEMOVE, MK_LBUTTON, LParamOf(p));
+    AssertEquals('the drag selects on: from B2''s start', CellStart(1, 1), FRich.SelStart);
+    AssertEquals('the drag selects on: three characters', 3, FRich.SelLength);
+    p := TextPoint(2, 2, 1);
+    SendMessage(FRich.Handle, LM_MOUSEMOVE, MK_LBUTTON, LParamOf(p));
+    CheckRange('on into C3', 1, 1, 2, 2);
+    SendMessage(FRich.Handle, LM_LBUTTONUP, 0, LParamOf(p));
+    AssertFalse('released: the mouse let go', GetCapture = FRich.Handle);
+  finally
+    FRich.Parent := nil;
+    form.Free;
+  end;
 end;
 
 initialization
