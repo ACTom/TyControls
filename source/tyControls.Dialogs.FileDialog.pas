@@ -272,13 +272,64 @@ function TySavePreviewDialog(var AFileName, ADefaultExt: string): Boolean;
 implementation
 
 uses
-  Math;
+  Math, LCLType, tyControls.Types, tyControls.Base;
 
 { The rsFd* / rsPvCannotPreview strings live in tyControls.StrConsts (already in uses)
   so they share the central package .po like every other user-facing string. }
 
 const
   Gap = 8;   { inter-control gap inside the content area }
+
+type
+  { Back, Forward, Up (#264). A speed button whose mark is the navigation arrow
+    (TyDrawNavArrow): one size whatever the button, in the ink of the dialog's other marks.
+    A plain speed button with GlyphKind draws an arrow that fills its box -- 17 px in the
+    30 px button of classic density, 24 in the 45 of modern -- two pixels thick in the full
+    text colour, next to a folder box whose drop mark is 7 px wide and lighter than text. }
+  TTyFileNavButton = class(TTySpeedButton)
+  protected
+    procedure DrawContent(APainter: TTyPainter; const AContentRect: TRect;
+      const AStyle: TTyStyleSet); override;
+    procedure CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
+      WithThemeSpace: Boolean); override;
+    function MeasureContentHeight(APPI: Integer): Integer; override;
+  end;
+
+function TTyFileNavButton.MeasureContentHeight(APPI: Integer): Integer;
+begin
+  { What stands in this button is the arrow. A button's floor is a line of its caption and
+    the padding, and with no caption that line was still counted: at modern density the
+    floor was 45 px in a row of 38, and the three stood taller than the folder box beside
+    them and reached into the tree below. }
+  Result := MulDiv(ActiveController.Metric('--glyph-arrow-size', TyNavArrowSize), APPI, 96);
+end;
+
+procedure TTyFileNavButton.DrawContent(APainter: TTyPainter; const AContentRect: TRect;
+  const AStyle: TTyStyleSet);
+begin
+  TyDrawNavArrow(APainter, ActiveController, AContentRect, GlyphKind, AStyle.TextColor);
+end;
+
+procedure TTyFileNavButton.CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
+  WithThemeSpace: Boolean);
+var
+  S: TTyStyleSet;
+  ppi: Integer;
+begin
+  { The width a glyph button asks for is its own HEIGHT, because its mark fills the box, and
+    that width is the floor LCL holds it to (TTyButton.DoUpdateSizeConstraints) -- measured at
+    whatever height the button had at the time: 32, as it is created. Laid out 30 square it
+    stayed 32 wide until something measured it again, which a change of Enabled does: after
+    the first navigation Back and Forward were 30 wide and Up still 32.
+    This mark has a size of its own, so the button asks for that and its padding, whatever
+    its height. No height is asked for, as in every button (see TTyButton). }
+  ppi := Font.PixelsPerInch;
+  if ppi <= 0 then ppi := 96;
+  S := CurrentStyle;
+  PreferredWidth := MulDiv(ActiveController.Metric('--glyph-arrow-size', TyNavArrowSize)
+    + S.Padding.Left + S.Padding.Right, ppi, 96);
+  PreferredHeight := 0;
+end;
 
 { ---------------------------------------------------------------------------
   The pure resolver
@@ -392,27 +443,32 @@ begin
   FNameEdit := TTyEdit.Create(Self);
   FNameEdit.Parent := Self;
 
-  { Navigation toolbar: three icon-only speed buttons drawn with painter vector glyphs (so no
-    bundled icon font is needed). Back/Forward drive the history stacks; Up goes to the parent.
+  { Navigation toolbar: three icon-only speed buttons drawn with the painter's navigation
+    arrow (so no bundled icon font is needed). Back/Forward drive the history stacks; Up goes to the parent.
     No "Look in:" label -- the arrows + address combo read as a nav bar (Vista+ / macOS idiom). }
   FHistBack := TStringList.Create;
   FHistFwd  := TStringList.Create;
 
-  FBtnBack := TTySpeedButton.Create(Self);
+  { #264: flat until the pointer is over them ('ghost'), as these three are on every desktop;
+    each had a frame of its own. }
+  FBtnBack := TTyFileNavButton.Create(Self);
   FBtnBack.Parent := Self;
   FBtnBack.ShowCaption := False;
+  FBtnBack.StyleClass := 'ghost';
   FBtnBack.GlyphKind := tgArrowLeft;
   FBtnBack.OnClick := @BtnBackClick;
 
-  FBtnFwd := TTySpeedButton.Create(Self);
+  FBtnFwd := TTyFileNavButton.Create(Self);
   FBtnFwd.Parent := Self;
   FBtnFwd.ShowCaption := False;
+  FBtnFwd.StyleClass := 'ghost';
   FBtnFwd.GlyphKind := tgArrowRight;
   FBtnFwd.OnClick := @BtnFwdClick;
 
-  FBtnUp := TTySpeedButton.Create(Self);
+  FBtnUp := TTyFileNavButton.Create(Self);
   FBtnUp.Parent := Self;
   FBtnUp.ShowCaption := False;
+  FBtnUp.StyleClass := 'ghost';
   FBtnUp.GlyphKind := tgArrowUp;
   FBtnUp.OnClick := @BtnUpClick;
 

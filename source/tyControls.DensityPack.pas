@@ -79,6 +79,7 @@ begin
     '  --gallery-cell-width: 78px;' + LineEnding +
     '  --gallery-glyph-pad: 6px;' + LineEnding +
     '  --gallery-grid-cell-height: 62px;' + LineEnding +
+    '  --glyph-arrow-size: 14px;' + LineEnding +
     '  --glyph-button-gap: 8px;' + LineEnding +
     '  --glyph-chevron-size: 8px;' + LineEnding +
     '  --grid-comment-mark-size: 9px;' + LineEnding +

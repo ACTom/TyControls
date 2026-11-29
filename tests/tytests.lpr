@@ -7,7 +7,7 @@ uses
   tyControls.Calendar,
   test.runnerstate,
   test.Types, test.Css.Tokens, test.Css.Lexer, test.Css.Parser,
-  test.Css.Values, test.StyleModel, test.accent, test.gradient, test.bevelborder, test.nineslice, test.metric, test.glyph, test.chevron, test.fieldpad, test.skins, test.fontcascade, test.controlfont, test.stylemetric, test.chrome.overlay, test.styletoken, test.listview.inset, test.treeview.inset, test.treeview.lines, test.darktext, test.painter, test.controller,
+  test.Css.Values, test.StyleModel, test.accent, test.gradient, test.bevelborder, test.nineslice, test.metric, test.glyph, test.chevron, test.navarrow, test.fieldpad, test.skins, test.fontcascade, test.controlfont, test.stylemetric, test.chrome.overlay, test.styletoken, test.listview.inset, test.treeview.inset, test.treeview.lines, test.darktext, test.painter, test.controller,
   test.controller.hotreload, test.base,
   test.baseevents,
   test.eventfiring,

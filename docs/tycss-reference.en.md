@@ -1668,6 +1668,8 @@ Engine-level limitations (each expanded in the sections above):
       `--glyph-close` is also the close mark of `TTyTag`, `TTyAlert`, `TTyNotification` and of tabs;
     - `--glyph-tab-close` — the close mark on tabs only (§3.8); without it tabs use `--glyph-close`;
     - `--glyph-arrow-up` / `--glyph-arrow-down` / `--glyph-arrow-left` / `--glyph-arrow-right` — SpinEdit / scroll bar arrows;
+      `-left` / `-right` / `-up` are also the arrows of the file dialog's Back / Forward / Up (see "The navigation
+      arrow" below);
     - `--glyph-chevron-down` / `--glyph-chevron-right` / `--glyph-chevron-left` / `--glyph-chevron-up` — expand/collapse
       chevrons: tree view, grid tree column, list view groups, ListGroupPanel, ExPanel, the inspector (ValueListEditor /
       PropertyGrid), a menu's submenu mark, a cascader's branch rows, the ribbon's collapse button (`-up` / `-down`).
@@ -1683,6 +1685,17 @@ Engine-level limitations (each expanded in the sections above):
     control reserves places the mark without sizing it. `--glyph-chevron-alpha` (0..255, default 200) draws it a
     little lighter than the text beside it; 255 gives the text colour. The values sit where Windows 11, macOS and
     GNOME draw the same marks (ink about 0.9x the cap height of the body text beside it).
+
+    **The navigation arrow** (#264, 3.0.5): the file dialog's Back, Forward and Up draw an arrow with a shaft, and
+    like the expand marks it has one size -- the button places it and does not size it. `--glyph-arrow-size` is the
+    length of the shaft (default 12, 14 at modern density); the head goes 5/12 of that back and as far out on each
+    side, so its arms meet at 90°; the stroke is an eighth of the length (1.5 at 12), with round ends and a round
+    join; the tip and the axis lie on whole pixels. Its ink is lightened by `--glyph-chevron-alpha` as well, so the
+    marks along a row of fields and buttons are one weight. `--glyph-arrow-left` / `-right` / `-up` replace it with
+    a glyph of an icon font. The values sit where Windows (its theme draws Back and Forward as a grey 12 x 12
+    arrow), GNOME and KDE (chevrons 12 and 14 px tall for the same three commands) draw these: one size, lighter
+    than text, no frame at rest. What a button draws for `GlyphKind := tgArrowLeft` is another arrow: it fills the
+    button's content box, and neither token changes its weight or colour.
 
     **The drop fields' button zone**: the combo box family, the combo edit, the date picker (drop-down mode), the tree
     select and the cascader reserve `--field-button-width` plus `--field-drop-pad` on each side (default 5, so

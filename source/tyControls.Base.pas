@@ -963,6 +963,13 @@ function TyDropZonePad(AController: TTyStyleController): Integer;
   --glyph-chevron-<direction> replaces it, as it does wherever that kind is drawn. }
 procedure TyDrawChevron(APainter: TTyPainter; AController: TTyStyleController;
   const AZoneRect: TRect; AKind: TTyGlyphKind; AColor: TTyColor);
+{ The navigation arrow -- Back, Forward, Up (#264) -- through one routine, as the chevrons go
+  through TyDrawChevron: TTyPainter.DrawNavArrow at --glyph-arrow-size (default
+  TyNavArrowSize), centred in AZoneRect, in the chevrons' ink (TyChevronInk), so the marks of
+  a row of fields and buttons are one weight. AKind = tgArrowLeft / Right / Up / Down. The
+  theme's --glyph-arrow-<direction> replaces it, as it does wherever that kind is drawn. }
+procedure TyDrawNavArrow(APainter: TTyPainter; AController: TTyStyleController;
+  const AZoneRect: TRect; AKind: TTyGlyphKind; AColor: TTyColor);
 { A chevron's ink: AColor with its alpha scaled by --glyph-chevron-alpha (0..255, default
   TyChevronAlpha). Every desktop draws these marks lighter than the text beside them. Pure. }
 function TyChevronInk(AController: TTyStyleController; AColor: TTyColor): TTyColor;
@@ -2491,6 +2498,19 @@ begin
   if TyTryDrawGlyphOverride(APainter, AController, AZoneRect, TyGlyphKindToken(AKind), ink) then Exit;
   APainter.DrawChevron(AZoneRect, AKind, ink,
     ctrl.Metric('--glyph-chevron-size', TyDropChevronSize));
+end;
+
+procedure TyDrawNavArrow(APainter: TTyPainter; AController: TTyStyleController;
+  const AZoneRect: TRect; AKind: TTyGlyphKind; AColor: TTyColor);
+var
+  ctrl: TTyStyleController;
+  ink: TTyColor;
+begin
+  if AController <> nil then ctrl := AController else ctrl := TyDefaultController;
+  ink := TyChevronInk(ctrl, AColor);
+  if TyTryDrawGlyphOverride(APainter, AController, AZoneRect, TyGlyphKindToken(AKind), ink) then Exit;
+  APainter.DrawNavArrow(AZoneRect, AKind, ink,
+    ctrl.Metric('--glyph-arrow-size', TyNavArrowSize));
 end;
 
 function TySquareGlyphBox(const ARect: TRect): TRect;
