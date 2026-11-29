@@ -5861,8 +5861,30 @@ begin
 end;
 
 procedure TTyCustomRichEdit.Select(AAnchor, ACaret: TTyRichPos; AAtEnd: Boolean);
+
+  // the same cells painted selected (none, or the same rectangle of the same table)
+  function SameCells(const A, B: TTyRichCellArea): Boolean;
+  begin
+    if A.Range.InTable <> B.Range.InTable then Exit(False);
+    if not A.Range.InTable then Exit(True);
+    Result := (A.Table = B.Table) and (A.FirstPara = B.FirstPara) and (A.LastPara = B.LastPara) and
+      (A.AllCells = B.AllCells) and (A.X0 = B.X0) and (A.X1 = B.X1);
+  end;
+
+  // the rows of a rectangle of cells, as bands
+  procedure RepaintCells(const A: TTyRichCellArea);
+  var
+    t: TTyRichText;
+  begin
+    if not A.Range.InTable or (A.FirstPara < 0) or (A.LastPara < A.FirstPara) then Exit;
+    t := FDoc.Text;
+    if A.LastPara >= t.ParaCount then Exit;
+    RepaintRange(t.ParaStart(A.FirstPara), t.ParaStart(A.LastPara) + t.ParaLength(A.LastPara) + 1);
+  end;
+
 var
   len, a0, a1, b0, b1: TTyRichPos;
+  oldCells, newCells: TTyRichCellArea;
 begin
   len := FDoc.Text.Length;
   if AAnchor < 0 then AAnchor := 0;
@@ -5894,6 +5916,12 @@ begin
   { The selection set again - also to the same place, and by an edit's own placing - ends a
     pending format (as on Windows' rich edit); a façade's write keeps the selection and it. }
   if FApiWrite = 0 then FHasPendingFmt := False;
+  { The cells the selection covers before: a rectangle of cells is not the stretch between
+    the ends (see the repaint below). Read while the ends are still the old ones. }
+  oldCells := Default(TTyRichCellArea);
+  if (FSelAnchor <> FCaret) and not ViewBehind and
+     (Math.Max(FSelAnchor, FCaret) <= FDoc.Text.Length) then
+    oldCells := CellArea;
   FSelAnchor := AAnchor;
   FCaret := ACaret;
   FCaretAtEnd := AAtEnd;
@@ -5923,6 +5951,18 @@ begin
   begin
     RepaintRange(Math.Min(a0, b0), Math.Max(a0, b0));
     RepaintRange(Math.Min(a1, b1), Math.Max(a1, b1));
+  end;
+  { Cells are painted selected as a rectangle - the rows between the ends, in each the cells
+    under the span - not as the stretch between the ends: a cell of a row above the caret's
+    joins or leaves with no character of the stretch changing (a drag from A1 down to B2, then
+    C3: B1 and C1, C2 join). The rows of the rectangle before and after are painted again, unless
+    it is the same rectangle. }
+  newCells := Default(TTyRichCellArea);
+  if AAnchor <> ACaret then newCells := CellArea;
+  if not SameCells(oldCells, newCells) then
+  begin
+    RepaintCells(oldCells);
+    RepaintCells(newCells);
   end;
   // a selected object's handles come or go: their place alone is painted again
   SyncObjectOverlay;
