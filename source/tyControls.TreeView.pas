@@ -2,7 +2,8 @@ unit tyControls.TreeView;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Math, Controls, Graphics, LCLType, LCLIntf, LazUTF8, ImgList,
+  Classes, SysUtils, Types, Math, Controls, Graphics, LCLType, LCLIntf, LMessages, LazUTF8,
+  ImgList,
   { StdCtrls: TScrollStyle, so ScrollBars means the same thing here as on TTyMemo and
     on LCL's own TCustomTreeView. ComCtrls: THitTests/THitTest — GetHitTestInfoAt has
     to return LCL's OWN set type or ported `htOnButton in Tree.GetHitTestInfoAt(X,Y)`
@@ -169,6 +170,10 @@ type
                  blocked by MoveNode's own guard — CanMoveNode is the hard gate).
     OnNodeMoved reuses TTyTreeNodeEvent (Sender; Node) — fired after a successful
                 drop (Node.Parent is the new parent; Index re-stamped).
+    #253: a drag that began on a selected node carries every selected node in view.
+    Src is still the node under the pointer when the button went down; Allowed enters
+    as "this drop would move one of them"; OnNodeMoved follows once for each node that
+    moved.
 
     BREAKING (parity): this event used to be published as `OnDragOver`, which is the
     name TControl already uses for the LCL drag-and-drop hook that the base class
@@ -541,6 +546,16 @@ type
     FDragStartPos:         TPoint;
     FDropTarget:           PTyTreeNode;
     FDropMode:             TTyTreeDropMode;
+    { #253, as TTyListView's: a plain press on a selected node of a multi-selection leaves
+      the selection as it is, so that a drag which begins with that press carries all of
+      it; the node becomes the only selected one when the button comes up where it went
+      down. FPressNode is that node (nil: no press has anything left to do), FPressPos
+      where the button went down, FPressSel the selected nodes the press left, in tree
+      order. FPressNode is only ever compared, never read through: a node freed in between
+      is not the one under the pointer at the release. }
+    FPressNode:            PTyTreeNode;
+    FPressPos:             TPoint;
+    FPressSel:             array of PTyTreeNode;
     { A15: both the drag feedback (crDrag/crNoDrop) and the column-divider hint
       (crHSplit) borrow Cursor for the duration of a gesture. They used to hand it
       back as crDefault, which quietly destroyed a caller's own Cursor setting --
@@ -730,6 +745,11 @@ type
     procedure MoveFocusOnly(AValue: PTyTreeNode);
     { #72: a keyboard or mouse move to ANode -- see the implementation. }
     procedure NavigateTo(ANode: PTyTreeNode; AExtend: Boolean);
+    { #253: see the implementations. }
+    procedure NotePressSelection;
+    procedure PressReleased(X, Y: Integer);
+    procedure WMLButtonUp(var Message: TLMLButtonUp); message LM_LBUTTONUP;
+    function  DropDragged(ATarget: PTyTreeNode; AMode: TTyTreeDropMode; ATry: Boolean): Boolean;
     { D1: Ctrl+Shift additive range extension — add anchor..target to current selection }
     procedure AddRangeToSelection(AAnchor, ATarget: PTyTreeNode);
     function  MakeNewNode: PTyTreeNode;
@@ -942,6 +962,9 @@ type
       docs/controls/scrollbar.md §7。 }
     procedure MouseEnter; override;
     procedure MouseLeave; override;
+    { #253: both end a press whose collapse to one node was put off to the release. }
+    procedure DoStartDrag(var DragObject: TDragObject); override;
+    procedure CaptureChanged; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     { ③d C1: LCL delivers printable chars here (after KeyDown). When
       toIncrementalSearch is set we accumulate them into FSearchBuffer and jump
@@ -2587,6 +2610,88 @@ begin
   if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
 end;
 
+{ #253. Notes the selected nodes in FPressSel: in tree order, those under a collapsed
+  parent too. }
+procedure TTyCustomTreeView.NotePressSelection;
+var
+  n: Integer;
+
+  procedure Walk(AParent: PTyTreeNode);
+  var
+    child: PTyTreeNode;
+  begin
+    child := AParent^.FirstChild;
+    while child <> nil do
+    begin
+      if nsSelected in child^.States then
+      begin
+        if n = Length(FPressSel) then SetLength(FPressSel, 2 * n + 8);
+        FPressSel[n] := child;
+        Inc(n);
+      end;
+      Walk(child);
+      child := child^.NextSibling;
+    end;
+  end;
+
+begin
+  FPressSel := nil;   { a list of its own: PressReleased holds on to the one noted before }
+  n := 0;
+  Walk(FRoot);
+  SetLength(FPressSel, n);
+end;
+
+{ #253. The left button came up at X, Y: the node a press kept the selection around becomes
+  the only selected one, if this was a click. NavigateTo is the plain click's own path, so
+  OnChange and OnSelectionChanged follow as they did on the press. }
+procedure TTyCustomTreeView.PressReleased(X, Y: Integer);
+var
+  node: PTyTreeNode;
+  part: TTyTreeHitPart;
+  was: array of PTyTreeNode;
+  i: Integer;
+begin
+  node := FPressNode;
+  FPressNode := nil;
+  { A click is a release on the node that was pressed ... }
+  if (node = nil) or (GetNodeAtPoint(X, Y, part) <> node) then Exit;
+  { ... with the selection still what the press left. A key, SelectAll, a node deleted:
+    whatever changed it in between is newer than the click and stays. }
+  was := FPressSel;
+  NotePressSelection;
+  if Length(FPressSel) <> Length(was) then Exit;
+  for i := 0 to High(FPressSel) do
+    if FPressSel[i] <> was[i] then Exit;
+  NavigateTo(node, False);
+end;
+
+procedure TTyCustomTreeView.WMLButtonUp(var Message: TLMLButtonUp);
+var
+  p: TPoint;
+begin
+  { #253: before LCL's handling, not in MouseUp. LCL lets go of the mouse capture first --
+    which reaches CaptureChanged and would call the click off -- and raises OnClick before
+    MouseUp, and a handler there has always found the clicked node the only selected one. }
+  p := GetMousePosFromMessage(Message.Pos);
+  PressReleased(p.X, p.Y);
+  inherited;
+end;
+
+procedure TTyCustomTreeView.DoStartDrag(var DragObject: TDragObject);
+begin
+  FPressNode := nil;   { #253: the press was the start of a drag, which carries the selection }
+  inherited DoStartDrag(DragObject);
+end;
+
+procedure TTyCustomTreeView.CaptureChanged;
+begin
+  inherited CaptureChanged;
+  { #253: the capture taken away with the button down -- another window, a modal dialog, a
+    drag session the host began with the system. The button-up may never come, or come
+    later and elsewhere; it is not this press's click. }
+  FPressNode := nil;
+end;
+
 { AddRangeToSelection — Ctrl+Shift additive extend: add every visible node
   from AAnchor to ATarget (inclusive, order-independent) to the EXISTING
   selection without clearing.  InternalSetSelected ignores already-selected nodes. }
@@ -3371,6 +3476,7 @@ function TTyCustomTreeView.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
 var
   Delta, step: Integer;
 begin
+  FPressNode := nil;   { #253: the wheel turned with the button down calls the click off }
   if not IsEnabled then Exit(False);
   if inherited DoMouseWheel(Shift, WheelDelta, MousePos) then Exit(True);
 
@@ -4468,6 +4574,89 @@ begin
   ItemsFollowNodeOrder;   { #141: a drag in Items mode moves the items too }
   InvalidateTreeLayout;
   Result := True;
+end;
+
+{ #253. What a node drag carries, dropped at ATarget; with ATry nothing moves, and the
+  answer is whether a drop there would move any of it.
+
+  A drag that began on a selected node carries every selected node in view, in their
+  order -- the press no longer collapses the selection to the node under the pointer, and a
+  drag that moved one node out of several selected ones would not be the drag the user
+  sees. A selected node inside another selected node travels in it. A drag that began on a
+  node that is not selected carries that node alone, as before.
+
+  The nodes land side by side in the order they had: the first at ATarget as a single node
+  would, each next one below the one before it (above ATarget: the last one first, each
+  earlier one above it). A node that is there already does not move and is not reported;
+  OnNodeMoved follows once for each that did, when all of them are in place. }
+function TTyCustomTreeView.DropDragged(ATarget: PTyTreeNode; AMode: TTyTreeDropMode;
+  ATry: Boolean): Boolean;
+var
+  nodes: array of PTyTreeNode;
+  moved: array of Boolean;
+  n, anc, ref: PTyTreeNode;
+  cnt, i, step: Integer;
+  mode: TTyTreeDropMode;
+begin
+  Result := False;
+  if (FDragNode = nil) or (ATarget = nil) or (AMode = dmNone) then Exit;
+
+  cnt := 0;
+  { With one node selected the drag carries the pressed node whichever way it is found:
+    the count keeps the usual drag from walking the tree on every move of the pointer. }
+  if (FSelectionCount > 1) and (nsSelected in FDragNode^.States) then
+  begin
+    n := GetFirstSelected;
+    while n <> nil do
+    begin
+      anc := n^.Parent;
+      while (anc <> FRoot) and not (nsSelected in anc^.States) do
+        anc := anc^.Parent;
+      if anc = FRoot then   { no selected node above it: it is carried itself }
+      begin
+        SetLength(nodes, cnt + 1);
+        nodes[cnt] := n;
+        Inc(cnt);
+      end;
+      n := GetNextSelected(n);
+    end;
+  end
+  else
+  begin
+    SetLength(nodes, 1);
+    nodes[0] := FDragNode;
+    cnt := 1;
+  end;
+
+  { Nothing is dropped on itself or into itself. }
+  for i := 0 to cnt - 1 do
+    if (nodes[i] = ATarget) or IsDescendant(ATarget, nodes[i]) then Exit;
+
+  SetLength(moved, cnt);
+  ref := ATarget;
+  mode := AMode;
+  for step := 0 to cnt - 1 do
+  begin
+    if AMode = dmAbove then i := cnt - 1 - step else i := step;
+    if ATry then
+    begin
+      { Up to the first node that would move, the tree is as it is now. }
+      if CanMoveNode(nodes[i], ref, mode) then Exit(True);
+    end
+    else
+      moved[i] := MoveNode(nodes[i], ref, mode);
+    ref := nodes[i];
+    if AMode <> dmAbove then mode := dmBelow;
+  end;
+
+  for i := 0 to cnt - 1 do
+    if moved[i] then
+    begin
+      if Assigned(FOnNodeMoved) then FOnNodeMoved(Self, nodes[i]);
+      { A handler that emptied the tree or freed the dragged node ended the drag, and the
+        nodes still to report may be gone with it. }
+      if not FDragActive then Break;
+    end;
 end;
 
 { ③f F2: end any in-progress node drag — clear all drag state + repaint (drops the
@@ -7017,6 +7206,9 @@ var
   col: TTyColumn;
   col2: Integer;   { E3: column under the cursor (out param of the hit-test) }
 begin
+  { #253: a press of any button ends what the one before it put off. }
+  FPressNode := nil;
+  FPressPos := Point(X, Y);
   inherited MouseDown(Button, Shift, X, Y);
 
   if not IsEnabled then Exit;
@@ -7125,6 +7317,16 @@ begin
             FRangeAnchor := node;
             MoveFocusOnly(node);
             if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
+          end
+          else if (nsSelected in node^.States) and (FSelectionCount > 1) then
+          begin
+            { #253: one of several selected nodes. Making it the only one here, on the
+              press, left a drag that begins with this press one node to carry -- so the
+              selection stays, the node takes the focus, and PressReleased makes it the
+              only one if this was a click. }
+            MoveFocusOnly(node);
+            FPressNode := node;
+            NotePressSelection;
           end
           else
           begin
@@ -7394,6 +7596,15 @@ begin
   targetPos := 0;
   inherited MouseMove(Shift, X, Y);
 
+  { #253: a press that has travelled the drag threshold is a drag, whoever runs it. A host
+    that begins a drag of its own (from OnMouseMove, a native drag session) never says so,
+    and the selection it carries must not collapse under it when the button comes up. A
+    move with no button held: the button-up went to another window (#147). }
+  if (FPressNode <> nil) and (not (ssLeft in Shift)
+    or (Abs(X - FPressPos.X) >= Mouse.DragThreshold)
+    or (Abs(Y - FPressPos.Y) >= Mouse.DragThreshold)) then
+    FPressNode := nil;
+
   { #155: hoHotTrack lights the header section under the pointer. }
   if (FHeader <> nil) and (hoHotTrack in FHeader.Options) then
   begin
@@ -7421,6 +7632,7 @@ begin
         (Abs(Y - FDragStartPos.Y) > MulDiv(4, Font.PixelsPerInch, 96))) then
     begin
       FDragActive := True;
+      FPressNode := nil;   { #253: the press was the start of this drag }
       { ③f FIX 5: capture the mouse for the duration of the node drag (mirrors the
         header/resize gestures) so a release OUTSIDE the control still reaches
         MouseUp → EndNodeDrag and clears FDragActive. The column drag is mutually
@@ -7437,7 +7649,7 @@ begin
       if FDropTarget <> nil then FDropMode := DropModeFromY(FDropTarget, Y)
       else                       FDropMode := dmNone;
 
-      allowed := CanMoveNode(FDragNode, FDropTarget, FDropMode);
+      allowed := DropDragged(FDropTarget, FDropMode, True);   { #253: all the drag carries }
       if Assigned(FOnDragOver) then
         FOnDragOver(Self, FDragNode, FDropTarget, FDropMode, allowed);
       { Note (by design): if an OnDragOver handler forces Allowed:=True on a move
@@ -7563,6 +7775,9 @@ var
   upPart: TTyTreeHitPart;
   upCol: Integer;
 begin
+  { #253: before OnMouseUp, which has always found the clicked node the only selected one.
+    From a window message WMLButtonUp has done it already; this is a MouseUp called directly. }
+  if Button = mbLeft then PressReleased(X, Y);
   inherited MouseUp(Button, Shift, X, Y);
 
   { ③f F2: commit an active node drag. MoveNode re-checks CanMoveNode, so an
@@ -7571,9 +7786,7 @@ begin
     Exit so the gesture doesn't fall through to the header paths below. }
   if FDragActive then
   begin
-    if (FDropTarget <> nil) and (FDropMode <> dmNone) and
-       MoveNode(FDragNode, FDropTarget, FDropMode) then
-      if Assigned(FOnNodeMoved) then FOnNodeMoved(Self, FDragNode);
+    DropDragged(FDropTarget, FDropMode, False);   { #253: every node the drag carries }
     EndNodeDrag;
     Exit;
   end;
@@ -7666,6 +7879,10 @@ var
   colIdx: Integer;   { E3: effective edit column for F2 }
 begin
   inherited KeyDown(Key, Shift);
+
+  { #253: Escape with the button down calls the click off. The key is not taken for that:
+    it goes on to the form as it did. }
+  if Key = VK_ESCAPE then FPressNode := nil;
 
   cur := FFocusedNode;
 
