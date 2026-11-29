@@ -4,8 +4,11 @@ unit tyControls.Types;
 
 interface
 
+{ #227: this unit and the rest of the theme engine take nothing from the LCL, so that a host
+  which is not the LCL can use them (tests/test.engine.nolcl.pas holds the list of units and
+  keeps it so). System.UITypes is FPC's own; it is named first so that it shadows nothing. }
 uses
-  Classes, SysUtils, Types, Graphics;
+  System.UITypes, Classes, SysUtils, Types;
 
 type
   TTyColor = type Cardinal;            // $AARRGGBB
@@ -241,7 +244,9 @@ const
     Font can be italic, underlined or struck out, which a CSS weight cannot say. So those three
     ride above the weight's range (1..1000) and only the two font set-ups in tyControls.Painter
     read them. Anything that wants the weight as a number takes TyFontWeightOf first; a bare
-    `FontWeight >= 600` would call an italic regular font bold (test.controlfont guards it). }
+    `FontWeight >= 600` would call an italic regular font bold (test.controlfont guards it).
+    TyFontStylesOf and TyFontWeightWithStyle, which turn the flags into an LCL font's style and
+    back, are in tyControls.Painter: TFontStyles is the LCL's (#227). }
   TyFontItalic     = $10000;
   TyFontUnderline  = $20000;
   TyFontStrikeOut  = $40000;
@@ -249,16 +254,13 @@ const
 
 { The CSS weight of a style's FontWeight, without the style flags. }
 function TyFontWeightOf(AWeight: Integer): Integer;
-{ The font style a style's FontWeight draws: bold from a weight of 600 and up, and the flags. }
-function TyFontStylesOf(AWeight: Integer): TFontStyles;
-{ AWeight with a font's style laid over it: bold makes the weight 700, no bold keeps AWeight's
-  own; italic, underline and strikeout set their flags. }
-function TyFontWeightWithStyle(AWeight: Integer; AStyle: TFontStyles): Integer;
 function TyAlphaOf(c: TTyColor): Byte;
 function TyRedOf(c: TTyColor): Byte;
 function TyGreenOf(c: TTyColor): Byte;
 function TyBlueOf(c: TTyColor): Byte;
-function TyColorToLCL(c: TTyColor): TColor;
+{ c as an LCL colour: $00BBGGRR, the alpha dropped. The result is System.UITypes.TColor, which
+  is the type the LCL's TColor is (or, before FPC 3.2.3, the same range of integer). }
+function TyColorToLCL(c: TTyColor): System.UITypes.TColor;
 function TyCorners(ATL, ATR, ABR, ABL: Integer): TTyCorners;
 function TyUniformCorners(R: Integer): TTyCorners;
 function TyEffectiveCorners(const AStyle: TTyStyleSet): TTyCorners;
@@ -421,29 +423,6 @@ begin
   Result := AWeight and TyFontWeightMask;
 end;
 
-function TyFontStylesOf(AWeight: Integer): TFontStyles;
-var
-  css: Integer;
-begin
-  css := AWeight and TyFontWeightMask;
-  Result := [];
-  if css >= 600 then Include(Result, fsBold);
-  if (AWeight and TyFontItalic) <> 0 then Include(Result, fsItalic);
-  if (AWeight and TyFontUnderline) <> 0 then Include(Result, fsUnderline);
-  if (AWeight and TyFontStrikeOut) <> 0 then Include(Result, fsStrikeOut);
-end;
-
-function TyFontWeightWithStyle(AWeight: Integer; AStyle: TFontStyles): Integer;
-begin
-  if fsBold in AStyle then
-    Result := 700
-  else
-    Result := AWeight and TyFontWeightMask;
-  if fsItalic in AStyle then Result := Result or TyFontItalic;
-  if fsUnderline in AStyle then Result := Result or TyFontUnderline;
-  if fsStrikeOut in AStyle then Result := Result or TyFontStrikeOut;
-end;
-
 function TyRGBA(R, G, B, A: Byte): TTyColor;
 begin
   Result := TTyColor((Cardinal(A) shl 24) or (Cardinal(R) shl 16) or
@@ -470,10 +449,10 @@ begin
   Result := Byte(Cardinal(c) and $FF);
 end;
 
-function TyColorToLCL(c: TTyColor): TColor;
+function TyColorToLCL(c: TTyColor): System.UITypes.TColor;
 begin
   // LCL TColor is $00BBGGRR (alpha-less); drop the TTyColor alpha channel.
-  Result := RGBToColor(TyRedOf(c), TyGreenOf(c), TyBlueOf(c));
+  Result := (Integer(TyBlueOf(c)) shl 16) or (Integer(TyGreenOf(c)) shl 8) or Integer(TyRedOf(c));
 end;
 
 function TyCorners(ATL, ATR, ABR, ABL: Integer): TTyCorners;

@@ -51,6 +51,12 @@ function TyPopupGrabsPointer: Boolean;
   probes of their own and never need this. So: Qt only. }
 function TySysColorsTrackDesktop: Boolean;
 
+{ The LCL's system colours for a window, the text on it and the selection, each opaque --
+  on any widgetset; TySysColorsTrackDesktop says whether they are the desktop's. Where they are,
+  this unit hands them to the theme engine: it puts the LCL's answer in tyControls.SystemTheme's
+  TyHostPaletteProbe, which that unit, having nothing of the LCL in it, cannot read itself (#227). }
+procedure TyLclSystemPalette(out AWindow, AWindowText, AHighlight: TTyColor);
+
 var
   { EXPERIMENT, default OFF. On a GTK3 build, opt a borderless popup into the native GTK_WINDOW_POPUP
     path via csNoFocus (see the long note kept with TyPreparePopupWindow's history). Inert off GTK3. }
@@ -253,6 +259,7 @@ uses
   {$IFDEF LCLGTK2}, tyControls.Gtk2WS {$ENDIF}
   {$IFDEF LCLGTK3}, tyControls.Gtk3WS {$ENDIF}
   {$IFDEF LCLCocoa}, tyControls.CocoaWS {$ENDIF}
+  , tyControls.SystemTheme
   ;
 
 function TyIsWayland: Boolean;
@@ -286,6 +293,32 @@ end;
 function TySysColorsTrackDesktop: Boolean;
 begin
   {$IF DEFINED(LCLQt5) OR DEFINED(LCLQt6)} Result := True; {$ELSE} Result := False; {$IFEND}
+end;
+
+{ One LCL system colour as a TTyColor with alpha forced FF. ColorToRGB resolves the clXxx index
+  through the widgetset; RedGreenBlue then splits the BGR-ordered TColor. }
+function SysColorAsTy(AColor: TColor): TTyColor;
+var r, g, b: Byte;
+begin
+  RedGreenBlue(ColorToRGB(AColor), r, g, b);
+  Result := TyRGBA(r, g, b, $FF);
+end;
+
+procedure TyLclSystemPalette(out AWindow, AWindowText, AHighlight: TTyColor);
+begin
+  AWindow := SysColorAsTy(clWindow);
+  AWindowText := SysColorAsTy(clWindowText);
+  AHighlight := SysColorAsTy(clHighlight);
+end;
+
+{ The LCL as the theme engine's host: its palette, where it follows the desktop. }
+function LclPaletteProbe(out AWindow, AWindowText, AHighlight: TTyColor): Boolean;
+begin
+  AWindow := 0;
+  AWindowText := 0;
+  AHighlight := 0;
+  Result := TySysColorsTrackDesktop;
+  if Result then TyLclSystemPalette(AWindow, AWindowText, AHighlight);
 end;
 
 procedure TyPreparePopupWindow(AForm: TCustomForm);
@@ -660,4 +693,6 @@ begin
     wasControl.SetFocus;
 end;
 
+initialization
+  TyHostPaletteProbe := @LclPaletteProbe;
 end.

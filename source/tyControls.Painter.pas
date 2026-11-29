@@ -754,6 +754,14 @@ procedure TyConfigureTextFont(ABmp: TBGRABitmap; const AFontName: string;
   weight with italic, underline and strikeout above it (TyFontItalic & co., #92); the two
   font set-ups decode it with TyFontStylesOf. }
 
+{ The font style a style's FontWeight draws: bold from a weight of 600 and up, and the flags.
+  (Here and not beside the flags in tyControls.Types: TFontStyles is the LCL's, and that unit
+  compiles without it -- #227.) }
+function TyFontStylesOf(AWeight: Integer): TFontStyles;
+{ AWeight with a font's style laid over it: bold makes the weight 700, no bold keeps AWeight's
+  own; italic, underline and strikeout set their flags. }
+function TyFontWeightWithStyle(AWeight: Integer; AStyle: TFontStyles): Integer;
+
 { How TEXT is rasterized on this widgetset -- the one answer, for every surface that draws
   words (the painter, the HTML label). Icons drawn from an icon font are pictures, not text,
   and keep their own supersampled quality. See the implementation for why each branch. }
@@ -2981,6 +2989,29 @@ begin
     if cache.IndexOf(key) < 0 then
       cache.AddObject(key, TObject(PtrInt(Result)));
   end;
+end;
+
+function TyFontStylesOf(AWeight: Integer): TFontStyles;
+var
+  css: Integer;
+begin
+  css := AWeight and TyFontWeightMask;
+  Result := [];
+  if css >= 600 then Include(Result, fsBold);
+  if (AWeight and TyFontItalic) <> 0 then Include(Result, fsItalic);
+  if (AWeight and TyFontUnderline) <> 0 then Include(Result, fsUnderline);
+  if (AWeight and TyFontStrikeOut) <> 0 then Include(Result, fsStrikeOut);
+end;
+
+function TyFontWeightWithStyle(AWeight: Integer; AStyle: TFontStyles): Integer;
+begin
+  if fsBold in AStyle then
+    Result := 700
+  else
+    Result := AWeight and TyFontWeightMask;
+  if fsItalic in AStyle then Result := Result or TyFontItalic;
+  if fsUnderline in AStyle then Result := Result or TyFontUnderline;
+  if fsStrikeOut in AStyle then Result := Result or TyFontStrikeOut;
 end;
 
 function TyColorToBGRA(c: TTyColor): TBGRAPixel;

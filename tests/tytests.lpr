@@ -59,6 +59,7 @@ uses
   test.themeregistry,
   test.themebundle,
   test.systemtheme,
+  test.engine.nolcl,
   test.themelint,
   test.menu,
   test.builtinthemes,

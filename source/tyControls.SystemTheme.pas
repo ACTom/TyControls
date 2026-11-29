@@ -18,13 +18,17 @@ unit tyControls.SystemTheme;
     - Linux on GTK2/GTK3: tssUnknown / False. GTK2 reads the real GTK style but freezes it
                at widgetset construction; GTK3 hardcodes several entries outright. A value
                that is wrong or stale is worse than admitting we do not know — see
-               TySysColorsTrackDesktop (tyControls.PlatformWS) for the whole reasoning. }
+               TySysColorsTrackDesktop (tyControls.PlatformWS) for the whole reasoning.
+
+  #227: this unit is part of the theme engine and takes nothing from the LCL. The widgetset
+  palette is the host's to read, so the two palette functions ask TyHostPaletteProbe, and the
+  LCL's answer is put there by tyControls.PlatformWS. With no host they are inert. }
 
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Graphics,
-  tyControls.Types, tyControls.Css.Values, tyControls.PlatformWS;
+  Classes, SysUtils,
+  tyControls.Types, tyControls.Css.Values;
 
 type
   { Detected OS appearance. tssUnknown = could not determine (key/API absent or the
@@ -53,12 +57,24 @@ function TyDetectSystemAccent(out AColor: TTyColor): Boolean;
   so the answer is tssUnknown. Pure — exposed so the decision is testable without a desktop. }
 function TySchemeFromPalette(ABg, AFg: TTyColor): TTySystemScheme;
 
-{ The desktop appearance as seen through the LCL system colours. Both answer "unknown" on every
-  widgetset whose system colours do not track the desktop (TySysColorsTrackDesktop), so on
-  Win32/GTK2/GTK3/Cocoa builds these are inert and the platform probes above stay in charge.
+{ The desktop appearance as seen through the host's system colours -- for the LCL, the
+  widgetset's. Both answer "unknown" where the host cannot tell: on every widgetset whose system
+  colours do not track the desktop (TySysColorsTrackDesktop), so on Win32/GTK2/GTK3/Cocoa builds
+  these are inert and the platform probes above stay in charge; and where there is no host.
   Never raise. }
 function TyPaletteScheme: TTySystemScheme;
 function TyPaletteAccent(out AColor: TTyColor): Boolean;
+
+type
+  { What a host knows of the desktop's colours: a window's background, the text painted on it
+    and the selection colour, each opaque. False when the host's colours do not follow the
+    desktop, and then the three are not read. }
+  TTyHostPaletteProbe = function(out AWindow, AWindowText, AHighlight: TTyColor): Boolean;
+
+var
+  { The host's palette, nil when there is none. An LCL program has the LCL's as soon as it uses
+    tyControls.PlatformWS, which every control does; a host of its own kind sets this. }
+  TyHostPaletteProbe: TTyHostPaletteProbe = nil;
 
 { Convenience: the scheme as the lowercase mode string a theme/Controller expects:
   tssLight->'light', tssDark->'dark', tssUnknown->'' (empty = no override). }
@@ -96,37 +112,33 @@ begin
   if TyLuminance(AFg) > TyLuminance(ABg) then Result := tssDark else Result := tssLight;
 end;
 
-{ Read one LCL system colour as a TTyColor with alpha forced FF. ColorToRGB resolves the
-  clXxx index through the widgetset; RedGreenBlue then splits the BGR-ordered TColor. }
-function SysColorAsTy(AColor: TColor): TTyColor;
-var r, g, b: Byte;
-begin
-  RedGreenBlue(ColorToRGB(AColor), r, g, b);
-  Result := TyRGBA(r, g, b, $FF);
-end;
-
 function TyPaletteScheme: TTySystemScheme;
+var bg, fg, hl: TTyColor;
 begin
   Result := tssUnknown;
-  if not TySysColorsTrackDesktop then Exit;
+  if not Assigned(TyHostPaletteProbe) then Exit;
   try
-    Result := TySchemeFromPalette(SysColorAsTy(clWindow), SysColorAsTy(clWindowText));
+    if TyHostPaletteProbe(bg, fg, hl) then
+      Result := TySchemeFromPalette(bg, fg);
   except
-    Result := tssUnknown;   // never raise
+    // never raise: a host that fails has told us nothing
   end;
 end;
 
 function TyPaletteAccent(out AColor: TTyColor): Boolean;
+var bg, fg, hl: TTyColor;
 begin
   AColor := TyDefaultAccent;
   Result := False;
-  if not TySysColorsTrackDesktop then Exit;
+  if not Assigned(TyHostPaletteProbe) then Exit;
   try
-    AColor := SysColorAsTy(clHighlight);
-    Result := True;
+    if TyHostPaletteProbe(bg, fg, hl) then
+    begin
+      AColor := hl;
+      Result := True;
+    end;
   except
-    AColor := TyDefaultAccent;   // never raise
-    Result := False;
+    // never raise: the fallback and False stand
   end;
 end;
 
