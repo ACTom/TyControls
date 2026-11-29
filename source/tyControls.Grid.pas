@@ -908,7 +908,7 @@ type
       每帧画的是**一模一样**的东西,所以按外观整体缓存成小位图直接 blit。
       键含文字/字体/字号/字重/颜色/尺寸/对齐 —— 任何一项变了都是新条目,
       因此换主题、改列宽、切深色都不需要显式失效。 }
-    FTextCache:        TStringList;   { Sorted;Objects 存 TBGRABitmap,自己拥有 }
+    FTextCache:        TStringList;   { Sorted;Objects 存 TyKeptTextOf 给的条目(普通内存,不占 GDI 对象,#252),自己拥有 }
     FTextCachePixels:  Int64;         { the pixels FTextCache holds (#83: S^2 per entry at S) }
     FTextCachePixelBudget: Int64;
     FBgTile:           TBGRABitmap;   { the background picture at FBgTileScale times (#83) }
@@ -6092,6 +6092,7 @@ var
   w, h, idx, sz, weight: Integer;
   key, fname, txt: string;
   bmp: TBGRABitmap;
+  kept: TBGRACustomBitmap;
   st: TTextStyle;
   bySubpixels: Boolean;
   drawWith: TTyColor;
@@ -6133,7 +6134,7 @@ begin
 
   idx := FTextCache.IndexOf(key);
   if idx >= 0 then
-    bmp := TBGRABitmap(FTextCache.Objects[idx])
+    kept := TBGRACustomBitmap(FTextCache.Objects[idx])
   else
   begin
     { 上限只是防失控(滚动久了键会一直增长);视口内的格数远小于它。
@@ -6145,57 +6146,65 @@ begin
       FTextCachePixels := 0;
     end;
 
+    { #252: the words are drawn on a bitmap and what is kept is their pixels, in plain memory
+      (TyKeptTextOf). Kept as it was, each text held a GDI object on Windows, and a process
+      has 10 000 of those for everything it does. }
     bmp := TyKeptTextBitmap(w, h, AColor, bySubpixels, drawWith);
-    TyConfigureTextFont(bmp, fname, sz, weight, P.RasterPPI);
+    try
+      TyConfigureTextFont(bmp, fname, sz, weight, P.RasterPPI);
 
-    txt := AText;
-    if (not AWordWrap) and (goCellEllipsis in Options) then
-    begin
-      { 省略号截断走 TyGridEllipsisFit —— 那里连"砍到几个字"都用 TTyPainter 的
-        TyEllipsisPrefix,两条路径排出来的字因此一模一样,而且砍的是字不是字节。
-        换行时**不截断** —— 放不下就往下一行走,这正是换行的意义。
-        goCellEllipsis 关掉时不截断,靠下面 st.Clipping 硬裁 —— 于是最后一个字
-        会被切成半个,这正是 LCL 关掉 goCellEllipsis 时的样子。 }
-      txt := TyGridEllipsisFit(bmp, txt, w);
-    end;
+      txt := AText;
+      if (not AWordWrap) and (goCellEllipsis in Options) then
+      begin
+        { 省略号截断走 TyGridEllipsisFit —— 那里连"砍到几个字"都用 TTyPainter 的
+          TyEllipsisPrefix,两条路径排出来的字因此一模一样,而且砍的是字不是字节。
+          换行时**不截断** —— 放不下就往下一行走,这正是换行的意义。
+          goCellEllipsis 关掉时不截断,靠下面 st.Clipping 硬裁 —— 于是最后一个字
+          会被切成半个,这正是 LCL 关掉 goCellEllipsis 时的样子。 }
+        txt := TyGridEllipsisFit(bmp, txt, w);
+      end;
 
-    { 双向文字的闸门,和 TTyPainter.DrawTextLine 用的是同一个:一次字节扫描,
-      ASCII 一比就否,CJK / 西里尔 / 希腊看首字节就否。问的是"这串**文字本身**
-      有没有右到左的码点",与上面那次 BidiFlipAlignment(问的是"这个**窗体**朝哪边读")
-      是两个独立的问题 —— 右到左窗体上的拉丁文照样不重排,左到右窗体上的阿拉伯文
-      照样重排。
-      排版发生在**缓存未命中的分支里**,这是有意的:TBidiTextLayout 建一次约 3.3ms,
-      每帧每格建一次正是当年 TTyMemo 每键半秒的那个形状,而网格一帧要画几百格。
-      键里含 AText,所以同一串文字全程只排一次。 }
-    if TyTextHasRTL(txt) then
-      DrawCellTextBidi(bmp, w, h, txt, drawWith, AHAlign, AVAlign, AWordWrap)
-    else
-    begin
-      st := Default(TTextStyle);
-      st.Alignment := AHAlign;
-      st.Layout := AVAlign;
-      st.SingleLine := not AWordWrap;
-      st.Wordbreak := AWordWrap;
-      st.Clipping := True;
-      bmp.TextRect(Rect(0, 0, w, h), 0, 0, txt, st, TyColorToBGRA(drawWith));
+      { 双向文字的闸门,和 TTyPainter.DrawTextLine 用的是同一个:一次字节扫描,
+        ASCII 一比就否,CJK / 西里尔 / 希腊看首字节就否。问的是"这串**文字本身**
+        有没有右到左的码点",与上面那次 BidiFlipAlignment(问的是"这个**窗体**朝哪边读")
+        是两个独立的问题 —— 右到左窗体上的拉丁文照样不重排,左到右窗体上的阿拉伯文
+        照样重排。
+        排版发生在**缓存未命中的分支里**,这是有意的:TBidiTextLayout 建一次约 3.3ms,
+        每帧每格建一次正是当年 TTyMemo 每键半秒的那个形状,而网格一帧要画几百格。
+        键里含 AText,所以同一串文字全程只排一次。 }
+      if TyTextHasRTL(txt) then
+        DrawCellTextBidi(bmp, w, h, txt, drawWith, AHAlign, AVAlign, AWordWrap)
+      else
+      begin
+        st := Default(TTextStyle);
+        st.Alignment := AHAlign;
+        st.Layout := AVAlign;
+        st.SingleLine := not AWordWrap;
+        st.Wordbreak := AWordWrap;
+        st.Clipping := True;
+        bmp.TextRect(Rect(0, 0, w, h), 0, 0, txt, st, TyColorToBGRA(drawWith));
+      end;
+      kept := TyKeptTextOf(bmp);
+    finally
+      bmp.Free;
     end;
 
     { 排序表 + dupIgnore:键重复时 AddObject **不会收下这个对象**,
       直接走人就把位图漏了(上面刚 IndexOf 过,理论上碰不到;但漏内存的代价
       是几百 MB,值得这三行)。 }
-    idx := FTextCache.AddObject(key, bmp);
+    idx := FTextCache.AddObject(key, kept);
     Inc(FTextCachePixels, Int64(w) * h);
-    if (idx < 0) or (FTextCache.Objects[idx] <> bmp) then
+    if (idx < 0) or (FTextCache.Objects[idx] <> kept) then
     begin
-      bmp.Free;
+      kept.Free;
       if idx < 0 then Exit;
-      bmp := TBGRABitmap(FTextCache.Objects[idx]);
+      kept := TBGRACustomBitmap(FTextCache.Objects[idx]);
     end;
   end;
 
   { Keeps to the ClipRect: a half-covered cell is cut, not squeezed. #198: and it is the ink the
     same words leave anywhere else, not a blend of its own. }
-  TyLayKeptText(P.Bitmap, bmp, P.Dev(ARect.Left), P.Dev(ARect.Top), AColor, bySubpixels);
+  TyLayKeptText(P.Bitmap, kept, P.Dev(ARect.Left), P.Dev(ARect.Top), AColor, bySubpixels);
 end;
 
 function TTyGridEditLink.HandleKey(var AKey: Word; AShift: TShiftState): Boolean;

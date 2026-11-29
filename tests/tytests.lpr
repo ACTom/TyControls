@@ -188,6 +188,7 @@ uses
   test.filedialog.places,
   test.shell.i18n,
   test.shell.rootname,
+  test.grid.keptgdi,
   test.fieldwidth,
   test.tabset,
   test.columns.compat,
