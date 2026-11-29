@@ -82,6 +82,7 @@ type
     procedure TestSeveralColumnsGoFromTheirOwnTable;
     procedure TestWholeRowsOfTablesThatTouch;
     procedure TestTheAnswersHoldNoTableOfAnOldContent;
+    procedure TestEnterBeforeAFirstTableWhenTheCellStartsWithMarks;
     procedure TestEnterAtTheStartOfAFirstTableMakesAParagraphBeforeIt;
   end;
 
@@ -2589,10 +2590,24 @@ begin
   AssertEquals('read-only: nothing', n, t.ParaCount);
   AssertEquals('read-only: the table still begins it', 0, FirstTablePara(d));
   FRich.ReadOnly := False;
-  // a selection: the selection's rule, not this
-  FRich.SelStart := 0;
-  FRich.SelLength := 1;
-  FRich.SelLength := 0;
+  // a selection at the start of the cell: Enter replaces it, as before - no paragraph before
+  // (backwards, so that the caret is at 0: the selection alone says this is not the key's case)
+  FRich.SelStart := 1;
+  Press(VK_LEFT, [ssShift]);
+  CheckSel('a backward selection', 0, 1);
+  AssertEquals('its caret at the start', 0, FRich.CaretIndex);
+  Press(VK_RETURN);
+  AssertEquals('a selection: a paragraph of the cell', n + 1, t.ParaCount);
+  AssertEquals('a selection: the table still begins it', 0, FirstTablePara(d));
+  AssertEquals('a selection: the first character went', 'b', ParaText(d, 1));
+  FRich.Undo;
+  AssertEquals('a selection: undone', 'ab', ParaText(d, 0));
+  CheckSel('a selection: undone, the selection back', 0, 1);
+  AssertEquals('a selection: undone, its caret at the start', 0, FRich.CaretIndex);
+  FRich.Redo;
+  CheckSel('a selection: redone, the caret after the break', t.ParaStart(1), 0);
+  FRich.Undo;
+  d.ClearUndo;
   // the start of the first cell
   FRich.SelStart := 0;
   FRich.SelLength := 0;
@@ -2609,6 +2624,7 @@ begin
   AssertEquals('undone', n, t.ParaCount);
   AssertEquals('undone: the table begins it', 0, FirstTablePara(d));
   AssertEquals('undone: the text', 'ab', ParaText(d, 0));
+  CheckSel('undone: the caret', 0, 0);
   FRich.Redo;
   AssertEquals('redone', 1, FirstTablePara(d));
   CheckSel('redone: the caret', 0, 0);
@@ -2634,6 +2650,44 @@ begin
   AssertEquals('one step', 1, steps);
 end;
 
+
+{ A bookmark's or a link's marks stand at the first cell's start: where the caret first rests
+  there is what "the start of the first cell" is (a bookmark's mark is passed: the caret rests
+  after it), and Enter there puts the paragraph before the table all the same. }
+procedure TTyRichTableEditTest.TestEnterBeforeAFirstTableWhenTheCellStartsWithMarks;
+var
+  d: TTyRichDocument;
+  t: TTyRichText;
+  k, n: Integer;
+begin
+  for k := 0 to 1 do
+  begin
+    FRich.Lines.Text := '';
+    AssertTrue('a table', FRich.InsertTable(2, 2));
+    d := FRich.Document;
+    t := d.Text;
+    d.Execute(TTyRichInsertText.Create(0, 'ab'));
+    FRich.SelStart := 0;
+    FRich.SelLength := 2;
+    if k = 0 then AssertTrue('a bookmark', FRich.AddBookmark('b1'))
+    else AssertTrue('a link', FRich.InsertLink('http://example.com/', ''));
+    d.ClearUndo;
+    AssertEquals('the table begins it', 0, FirstTablePara(d));
+    // the first place the caret rests in the cell: the user's start of it
+    FRich.SelStart := 0;
+    FRich.SelLength := 0;
+    n := t.ParaCount;
+    Press(VK_RETURN);
+    AssertEquals(Format('%d: one paragraph more', [k]), n + 1, t.ParaCount);
+    AssertEquals(Format('%d: before the table', [k]), 1, FirstTablePara(d));
+    AssertTrue(Format('%d: in no table', [k]), d.CellAt(0) = nil);
+    AssertEquals(Format('%d: empty', [k]), '', ParaText(d, 0));
+    CheckSel(Format('%d: the caret in it', [k]), 0, 0);
+    AssertEquals(Format('%d: one step', [k]), 1, d.UndoDepth);
+    FRich.Undo;
+    AssertEquals(Format('%d: undone', [k]), 0, FirstTablePara(d));
+  end;
+end;
 
 initialization
   RegisterTest(TTyRichTableEditTest);

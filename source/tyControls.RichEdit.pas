@@ -11949,7 +11949,9 @@ var
   place: TTyRichEditPlace;
 begin
   Result := False;
-  if HasSelection or (FCaret <> 0) or not TableStartsText then Exit;
+  if HasSelection or not TableStartsText then Exit;
+  // (the cell's start is where the caret first rests there: a bookmark's mark at 0 is passed)
+  if FCaret <> SnapPos(0) then Exit;
   Result := True;
   place := Default(TTyRichEditPlace);
   place.Anchor := 0;
