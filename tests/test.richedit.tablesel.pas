@@ -13,7 +13,7 @@ unit test.richedit.tablesel;
 interface
 
 uses
-  Classes, SysUtils, Graphics, Controls, LCLType, fpcunit, testregistry, BGRABitmap,
+  Classes, SysUtils, Graphics, Controls, LCLType, Math, fpcunit, testregistry, BGRABitmap,
   BGRABitmapTypes, tyControls.Controller,
   tyControls.RichEdit.Text, tyControls.RichEdit.Model, tyControls.RichEdit.Commands,
   tyControls.RichEdit.TableProps, tyControls.RichEdit.TableSel, tyControls.RichEdit.RtfRead,
@@ -44,6 +44,8 @@ type
     procedure Key(AKey: Word; AShift: TShiftState = []);
     procedure Typed(const S: string);
     function CursorAtPoint(X, Y: Integer): TCursor;
+    // the cursor the window shows now (what the widgetset asks for)
+    function CursorNow: TCursor;
   end;
 
   TTyRichTableSelTest = class(TTestCase)
@@ -63,6 +65,9 @@ type
     function RowCount: Integer;
     function ColCount: Integer;
     function HasTable: Boolean;
+    procedure FromInsideTable;
+    function PressOutcome(X, Y: Integer): string;
+    procedure CheckZonesAt(APPI: Integer);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -74,6 +79,8 @@ type
     procedure TestShiftArrowsGrowTheRectangle;
     procedure TestTheSelectMethods;
     procedure TestMouseZones;
+    procedure TestZoneCursorsArriveAtTheWindow;
+    procedure TestTheHandleIsOneSquareToCursorAndPress;
     procedure TestTheHandleCoversNoLetter;
     procedure TestDeleteClearsBackspaceRemovesRows;
     procedure TestTypingReplacesTheFirstCell;
@@ -247,6 +254,11 @@ end;
 function TSelRich.CursorAtPoint(X, Y: Integer): TCursor;
 begin
   Result := CursorAt(X, Y);
+end;
+
+function TSelRich.CursorNow: TCursor;
+begin
+  Result := GetCursor;
 end;
 
 { ---- the fixture ---- }
@@ -641,6 +653,151 @@ begin
   // away from the table: no handle
   FRich.MoveTo(300, 380, []);
   AssertTrue('no handle there', FRich.CursorAtPoint(hp.X, hp.Y) <> crSizeAll);
+end;
+
+// the pointer is over the table's first cell (the handle shows while it is over the table)
+procedure TTyRichTableSelTest.FromInsideTable;
+var
+  r: TRect;
+begin
+  r := FRich.PositionRect(CellStart(0, 0), False);
+  FRich.MoveTo(r.Left + 10, (r.Top + r.Bottom) div 2, []);
+end;
+
+{ What a left press at X, Y starts, as the window would get it: the pointer comes from inside
+  the table (the handle shows), moves to the point, presses and lets go. 'edge column',
+  'edge row', 'table', 'row', 'column', 'cell' or 'text'. The selection is put back. }
+function TTyRichTableSelTest.PressOutcome(X, Y: Integer): string;
+var
+  g: TTyRichCellRange;
+  c: TCursor;
+begin
+  Sel(0, 0);
+  FromInsideTable;
+  FRich.MoveTo(X, Y, []);
+  FRich.Press(X, Y);
+  // (an edge's drag shows in the cursor the press leaves)
+  c := FRich.CursorAtPoint(X, Y);
+  g := FRich.SelectedCells;
+  if c = crSizeWE then Result := 'edge column'
+  else if c = crSizeNS then Result := 'edge row'
+  else if not g.InTable then Result := 'text'
+  else if g.WholeTable then Result := 'table'
+  else if (g.Row0 = g.Row1) and (g.Col0 = 0) and (g.Col1 = ColCount - 1) then Result := 'row'
+  else if (g.Col0 = g.Col1) and (g.Row0 = 0) and (g.Row1 = RowCount - 1) then Result := 'column'
+  else if (g.Row0 = g.Row1) and (g.Col0 = g.Col1) then Result := 'cell'
+  else Result := 'text';
+  FRich.Release(X, Y);
+  Sel(0, 0);
+end;
+
+{ Every point around the table's top-left corner, along its left strip and over its first row's
+  top: the cursor the window shows says what a press there starts - one answer for both. }
+procedure TTyRichTableSelTest.CheckZonesAt(APPI: Integer);
+var
+  a: TRect;
+  x, y, y0: Integer;
+  want: TCursor;
+  oc, msg: string;
+  zones: Integer;
+
+  procedure Probe;
+  begin
+    oc := PressOutcome(x, y);
+    Sel(0, 0);
+    FromInsideTable;
+    FRich.MoveTo(x, y, []);
+    msg := Format('%d ppi, point %d,%d (a press: %s)', [APPI, x, y, oc]);
+    if oc = 'edge column' then want := crSizeWE
+    else if oc = 'edge row' then want := crSizeNS
+    else if oc = 'table' then want := crSizeAll
+    else if oc = 'column' then want := crUpArrow
+    else if (oc = 'row') or (oc = 'cell') then want := crArrow
+    else want := crIBeam;
+    if want = crIBeam then
+      AssertTrue(msg + ': text', not (FRich.CursorNow in [crSizeAll, crSizeWE, crSizeNS, crUpArrow]))
+    else
+    begin
+      Inc(zones);
+      AssertEquals(msg, Ord(want), Ord(FRich.CursorNow));
+    end;
+  end;
+
+begin
+  FRich.Font.PixelsPerInch := APPI;
+  FRich.SetBounds(0, 0, 600 * APPI div 96, 400 * APPI div 96);
+  MakeTable(3, 3);
+  FRich.UpdateView;
+  a := FRich.PositionRect(CellStart(0, 0), False);
+  zones := 0;
+  // the corner and the strip above the first row
+  for y := a.Top - 30 * APPI div 96 to a.Top + 6 * APPI div 96 do
+    for x := 0 to a.Left + 90 * APPI div 96 do
+      Probe;
+  // the strip left of the second row
+  y0 := FRich.PositionRect(CellStart(1, 0), False).Top + 5;
+  for y := y0 to y0 + 3 do
+    for x := 0 to a.Left + 12 * APPI div 96 do
+      Probe;
+  AssertTrue('zones were met', zones > 50);
+end;
+
+{ #258: the control means a cursor for the row's, the column's, the cell's zone and the handle
+  (CursorAt); the window must show it - the cursor it asks for after the pointer moved there. }
+procedure TTyRichTableSelTest.TestZoneCursorsArriveAtTheWindow;
+begin
+  CheckZonesAt(96);
+  CheckZonesAt(144);
+end;
+
+{ #259: the handle - the small box on the table's top-left corner - is the handle on every one
+  of its pixels: the cursor over it, the click on it. }
+procedure TTyRichTableSelTest.TestTheHandleIsOneSquareToCursorAndPress;
+var
+  k, x, y, x0, y1, y0, x1, ppi, n: Integer;
+  a: TRect;
+begin
+  for k := 0 to 1 do
+  begin
+    if k = 0 then ppi := 96 else ppi := 144;
+    FRich.Font.PixelsPerInch := ppi;
+    FRich.SetBounds(0, 0, 600 * ppi div 96, 400 * ppi div 96);
+    MakeTable(3, 3);
+    FRich.UpdateView;
+    a := FRich.PositionRect(CellStart(0, 0), False);
+    x0 := MaxInt;
+    y0 := MaxInt;
+    x1 := -1;
+    y1 := -1;
+    n := 0;
+    for y := a.Top - 30 * ppi div 96 to a.Top + 12 * ppi div 96 do
+      for x := 0 to a.Left + 12 * ppi div 96 do
+        if PressOutcome(x, y) = 'table' then
+        begin
+          Inc(n);
+          if x < x0 then x0 := x;
+          if x > x1 then x1 := x;
+          if y < y0 then y0 := y;
+          if y > y1 then y1 := y;
+        end;
+    AssertTrue(Format('%d: a handle was found', [ppi]), n > 0);
+    // the box is 9 device-independent pixels, as drawn
+    AssertTrue(Format('%d: as wide as it is drawn (%d)', [ppi, x1 - x0 + 1]),
+      x1 - x0 + 1 >= Max(5, MulDiv(9, ppi, 96)));
+    AssertTrue(Format('%d: as high as it is drawn (%d)', [ppi, y1 - y0 + 1]),
+      y1 - y0 + 1 >= Max(5, MulDiv(9, ppi, 96)));
+    // every pixel of it: a press selects the table, and the cursor is the handle's
+    AssertEquals(Format('%d: every pixel of the box is the handle', [ppi]),
+      (x1 - x0 + 1) * (y1 - y0 + 1), n);
+    for y := y0 to y1 do
+      for x := x0 to x1 do
+      begin
+        FromInsideTable;
+        FRich.MoveTo(x, y, []);
+        AssertEquals(Format('%d: the cursor at %d,%d', [ppi, x, y]), Ord(crSizeAll),
+          Ord(FRich.CursorNow));
+      end;
+  end;
 end;
 
 { The handle stands on the table's top-left corner: shown, the letters of the line above

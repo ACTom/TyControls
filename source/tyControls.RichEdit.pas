@@ -2096,6 +2096,10 @@ type
     function MakeCellsPaste(AOffer: TTyRichDropOffer; AHave: TTyRichClipFlavours; AAs: TTyRichPasteAs;
       APos: TTyRichPos; const AName: string; out ATarget: TTyRichPos): TTyRichCellsEdit;
     function TableZoneAt(X, Y: Integer; out AZone, APara: Integer): Boolean;
+    { The shown handle of a table under client point X, Y: the first of the pointer's zones,
+      before a table's edges and the zones round the cells - the cursor and the press both
+      ask it (CursorAt, EdgeAt). }
+    function TableHandleAt(X, Y: Integer; out APara: Integer): Boolean;
     { The zone left of row layout R, in the view's raster units: ALo .. AHi - 1. }
     procedure RowZoneSpan(R: TTyRowLayout; out ALo, AHi: Int64);
     function ZoneMinRaster: Int64;
@@ -7930,11 +7934,13 @@ begin
     again). }
   c := CursorAt(X, Y);
   FOverPadding := c = crDefault;
-  if (c = crSizeNWSE) or (c = crSizeNESW) or (c = crSizeNS) or (c = crSizeWE) or
-    (c = crDrag) or (c = crMultiDrag) or (c = crNoDrop) or (c = crHandPoint) then
-    FOverHandle := c
+  { Every cursor CursorAt names but the text's own and the padding's (which GetCursor
+    answers itself) is the one shown: a handle's, a table's edge, a drop's, the hand, a
+    table's zones. }
+  if (c = crIBeam) or (c = crDefault) then
+    FOverHandle := crDefault
   else
-    FOverHandle := crDefault;
+    FOverHandle := c;
   if inherited GetCursor = crIBeam then SetTempCursor(GetCursor);
   // a table edge's drag: its guide follows, nothing else
   if FEdgeDrag <> CEdgeNone then
@@ -22865,7 +22871,6 @@ var
   r: TTyRowLayout;
   first: Boolean;
   c: TTyRichCell;
-  hr: TRect;
   zlo, zhi, into, cl: Int64;
 begin
   AZone := 0;
@@ -22880,18 +22885,11 @@ begin
   // (the band an edge takes, beside the zones: TableZoneAt's zones start past it)
   e := EdgeBand;
   // the handle
-  if FHandlePara >= 0 then
-    for k := 0 to FBlockCount - 1 do
-      if (FBlocks[k].FirstPara = FHandlePara) and (FBlocks[k].Layout is TTyRowLayout) then
-      begin
-        hr := TableHandleRect(k);
-        if (rx >= hr.Left) and (rx < hr.Right) and (ry >= hr.Top) and (ry < hr.Bottom) then
-        begin
-          AZone := CZoneTable;
-          APara := FHandlePara;
-          Exit(True);
-        end;
-      end;
+  if TableHandleAt(X, Y, APara) then
+  begin
+    AZone := CZoneTable;
+    Exit(True);
+  end;
   k := 0;
   while (k < FBlockCount - 1) and (ry >= FBlocks[k].Top + FBlocks[k].Height) do Inc(k);
   if (ry >= FBlocks[k].Top) and (ry < FBlocks[k].Top + FBlocks[k].Height) and
@@ -22953,6 +22951,33 @@ begin
         end;
     end;
   end;
+end;
+
+function TTyCustomRichEdit.TableHandleAt(X, Y: Integer; out APara: Integer): Boolean;
+var
+  area: TRect;
+  rx, ry: Int64;
+  k: Integer;
+  hr: TRect;
+begin
+  APara := -1;
+  Result := False;
+  if (FHandlePara < 0) or ViewBehind or not SelectionAllowed or (FBlockCount = 0) or
+     (csDesigning in ComponentState) then
+    Exit;
+  area := TextArea(Rect(0, 0, Width, Height), ViewPPI);
+  rx := (Int64(X) - area.Left) * FScale + FScrollX;
+  ry := (Int64(Y) - area.Top) * FScale;
+  for k := 0 to FBlockCount - 1 do
+    if (FBlocks[k].FirstPara = FHandlePara) and (FBlocks[k].Layout is TTyRowLayout) then
+    begin
+      hr := TableHandleRect(k);
+      if (rx >= hr.Left) and (rx < hr.Right) and (ry >= hr.Top) and (ry < hr.Bottom) then
+      begin
+        APara := FHandlePara;
+        Exit(True);
+      end;
+    end;
 end;
 
 function TTyCustomRichEdit.TableZonePress(X, Y: Integer): Boolean;
@@ -23291,6 +23316,8 @@ begin
   AIndex := 0;
   Result := False;
   if not EdgesOpen then Exit;
+  // (the table's handle reaches over the left edge's band: the handle is first)
+  if TableHandleAt(X, Y, n) then Exit;
   area := TextArea(Rect(0, 0, Width, Height), ViewPPI);
   rx := (Int64(X) - area.Left) * FScale + FScrollX;
   ry := (Int64(Y) - area.Top) * FScale;
