@@ -491,7 +491,8 @@ end;
   the button's business: the rich edit keeps the mouse, and the drag goes on selecting
   (#256: the capture went with the button's cancel, the drag stopped at the press or after
   the first character - only where the document can be edited, as read-only never offers
-  Insert Table). Real windows: the press, the moves and the release are window messages. }
+  Insert Table). Real windows: the press, the moves and the release are window messages -
+  Win32 only (elsewhere disabling a window sends no such message). }
 procedure TTyRichTableScreenTest.TestADragKeepsGoingWhenAnActionTurnsAButtonOff;
 var
   form: TForm;
@@ -506,6 +507,9 @@ var
   end;
 
 begin
+  {$IFNDEF LCLWin32}
+  Ignore('Win32 only: Windows sends WM_CANCELMODE to a window it disables, and the capture is a window''s');
+  {$ENDIF}
   form := TForm.CreateNew(nil);
   try
     form.SetBounds(0, 0, 640, 480);

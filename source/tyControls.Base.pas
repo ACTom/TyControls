@@ -647,7 +647,11 @@ type
       tool button whose action an idle update turns off): the mouse capture is let go when this
       control or one inside it holds it. LCL's TControl.WMCancelMode lets go of whoever holds
       it, which ended another control's drag in the middle (#256: a drag that selects text in a
-      rich edit's table stopped when Insert Table's button was disabled). }
+      rich edit's table stopped when Insert Table's button was disabled). Themed controls
+      only: a plain LCL windowed control (a TButton, a TEdit with an action) disabled during
+      another control's drag still ends it through LCL's own handler. On GTK, Qt and Cocoa the
+      message comes only from LCL itself (ShowModal, HandleException), sent to the capture's
+      holder, so nothing changes there. }
     procedure LMCancelMode(var Message: TLMessage); message LM_CANCELMODE;
     { ITyChromeHost. A move or a resize on or off an ancestor's chrome repaints this control, whose
       pixels the OS may otherwise carry along with the old chrome on them. }
