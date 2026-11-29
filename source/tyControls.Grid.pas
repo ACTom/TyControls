@@ -943,6 +943,13 @@ type
     FSurface:          TBGRABitmap;
     FSurfaceFresh:     Boolean;
     FSurfacePendingDy: Integer;
+    { #255: the cells an application named to be painted again while the picture above was
+      still good. Ranges of columns and DATA rows, both ends counted; they become rectangles
+      when the paint comes, after a scroll has moved the picture. An Invalidate makes the
+      whole picture stale, and then these mean nothing. }
+    FDirtyCells:       TTyRectArray;
+    FCellPaintFrames:  Integer;
+    FCellPaintBands:   Integer;
     { 批量更新锁。宿主往表里灌数据时,每写一格都 Invalidate 一次:
       没有窗口句柄时几乎免费(headless 测试量不到它),真实窗口上却是一次
       失效调用 —— 灌 90 万格就是 90 万次,界面像死了一样。
@@ -1183,6 +1190,19 @@ type
       放 protected —— 测试经访问子类够得着,而它们不该成为对外支持的 API。 }
     property RealInvalidateCount: Integer read FRealInvalidates;
     property SurfaceFresh: Boolean read FSurfaceFresh;
+    { #255, for the tests like the two above: how many paints repainted named cells and no
+      more, and how many named places wait for the next paint. }
+    property CellPaintFrames: Integer read FCellPaintFrames;
+    property CellPaintBands: Integer read FCellPaintBands;   { rectangles those paints painted }
+    function PendingCellPaints: Integer;
+    { The window is asked to paint ARect of the grid again, the picture not being called stale.
+      Virtual for the tests, which have no window to ask and want to know what was asked. }
+    procedure AskToPaint(const ARect: TRect); virtual;
+    { Where the cells of ACells stand now, as rectangles in client coordinates: one for each
+      row in view that a range reaches, as wide as the range's cells that show there; rows
+      one under the other with the same sides are one rectangle. Empty when none of them is
+      in view. M is the frame's geometry, with no band set on it. }
+    function RectsOfNamedCells(const ACells: TTyRectArray; const M: TTyGridMetrics): TTyRectArray;
     { 第三个探针,同样只给测试用:文字缓存里有几条。
       双向文字要建 TBidiTextLayout,那是**每串一次**还是**每帧每格一次**,
       画面上看不出任何差别(缓存的位图和刚排好的位图一模一样),
@@ -1765,6 +1785,22 @@ type
     { 单元格**实际可见**的矩形 = CellRect ∩ 所属窗格。CellAt 正是它的逆:
       被冻结带盖住的部分本来就点不到,所以不变量必须以可见矩形表述,而非几何矩形。 }
     function CellVisibleRect(ACol, ARow: Integer): TRect;
+
+    { #255: PAINT THESE CELLS AGAIN, AND LEAVE THE REST OF THE PICTURE. LCL's four, by LCL's
+      names. ACol is a column's index and ARow a DATA row, as in CellRect and Cells[]; a
+      range counts both its ends (Left..Right columns, Top..Bottom rows). A name outside the
+      grid is passed over, and so is a cell that is not in view: nothing of it is shown.
+
+      For a host that changes what a cell shows without telling the grid any other way -- a
+      draw grid's host above all, whose data the grid never sees. Invalidate paints every
+      cell in view; these paint the ones named, into the picture the grid keeps between
+      paints, and what is on screen afterwards is pixel for pixel what Invalidate would have
+      left. While that picture is not good anyway -- before the first paint, after an
+      Invalidate, inside BeginUpdate -- they are an Invalidate. }
+    procedure InvalidateCell(ACol, ARow: Integer);
+    procedure InvalidateRow(ARow: Integer);
+    procedure InvalidateCol(ACol: Integer);
+    procedure InvalidateRange(const ARange: TRect);
 
     { --- 树形单元格的几何与查询 ---
       层级由宿主给(OnGetNodeLevel);控件只负责缩进、三角的几何、
@@ -3895,7 +3931,8 @@ function TyGridEllipsisFit(ABmp: TBGRABitmap; const AText: string;
 implementation
 
 uses
-  Forms;   { #168: THintWindow, HintWindowClass, Mouse }
+  Forms,   { #168: THintWindow, HintWindowClass, Mouse }
+  LCLIntf; { #255: InvalidateRect }
 
 const
   { "没设颜色"的哨兵:alpha = 0 的颜色在本库里恒不可见,拿来当"无"最省事,
@@ -6215,6 +6252,122 @@ end;
 function TTyCustomGrid.TextCachePixels: Int64;
 begin
   Result := FTextCachePixels;
+end;
+
+function TTyCustomGrid.PendingCellPaints: Integer;
+begin
+  Result := Length(FDirtyCells);
+end;
+
+procedure TTyCustomGrid.InvalidateCell(ACol, ARow: Integer);
+begin
+  InvalidateRange(Rect(ACol, ARow, ACol, ARow));
+end;
+
+procedure TTyCustomGrid.InvalidateRow(ARow: Integer);
+begin
+  InvalidateRange(Rect(0, ARow, MaxInt, ARow));
+end;
+
+procedure TTyCustomGrid.InvalidateCol(ACol: Integer);
+begin
+  InvalidateRange(Rect(ACol, 0, ACol, MaxInt));
+end;
+
+function TTyCustomGrid.RectsOfNamedCells(const ACells: TTyRectArray;
+  const M: TTyGridMetrics): TTyRectArray;
+var
+  firstSlot, lastSlot, slot, pos, dataRow, i, c, n: Integer;
+  cell, rowR: TRect;
+begin
+  Result := nil;
+  { The rows a paint walks: the fixed ones and the window of the body. A named row is a data
+    row, and where it stands on screen is the display order's to say (sorted, filtered,
+    grouped), so the rows in view are asked which of them is named, not the other way. }
+  if not TyGridDrawSlots(M, firstSlot, lastSlot) then Exit;
+  for i := 0 to High(ACells) do
+    for slot := firstSlot to lastSlot do
+    begin
+      pos := TyGridRowAtSlot(slot, M);
+      if pos < 0 then Continue;
+      dataRow := DisplayToData(pos);
+      if (dataRow < ACells[i].Top) or (dataRow > ACells[i].Bottom) then Continue;
+      rowR := Rect(0, 0, 0, 0);
+      for c := ACells[i].Left to ACells[i].Right do
+      begin
+        cell := CellVisibleRect(c, dataRow);
+        if IsRectEmpty(cell) then Continue;
+        if IsRectEmpty(rowR) then rowR := cell
+        else UnionRect(rowR, rowR, cell);
+      end;
+      if IsRectEmpty(rowR) then Continue;
+      n := Length(Result);
+      if (n > 0) and (Result[n - 1].Left = rowR.Left) and (Result[n - 1].Right = rowR.Right)
+         and (Result[n - 1].Bottom = rowR.Top) then
+        Result[n - 1].Bottom := rowR.Bottom
+      else
+      begin
+        SetLength(Result, n + 1);
+        Result[n] := rowR;
+      end;
+    end;
+end;
+
+procedure TTyCustomGrid.InvalidateRange(const ARange: TRect);
+const
+  { Past this many places waiting, one paint of everything is the cheaper answer. }
+  MaxWaiting = 64;
+var
+  r: TRect;
+  one, rects: TTyRectArray;
+  i, n: Integer;
+begin
+  { The range as it lies in the grid: either way round, and its columns no further than the
+    grid's first and last -- the loop over them is as long as the range says, and InvalidateRow
+    says every column there could be. }
+  r := Rect(Min(ARange.Left, ARange.Right), Min(ARange.Top, ARange.Bottom),
+    Max(ARange.Left, ARange.Right), Max(ARange.Top, ARange.Bottom));
+  if r.Left < 0 then r.Left := 0;
+  if r.Right > FHeader.Columns.Count - 1 then r.Right := FHeader.Columns.Count - 1;
+  if r.Left > r.Right then Exit;   { it names no column of this grid }
+  { Its rows need no such care: the rows in view are asked whether they are in it. }
+
+  { No picture to paint into, or one that is not to be trusted: the whole grid, as before.
+    A cell that spans rows is painted from the row it starts in, which a strip of a later
+    row does not reach (the scroll's strip takes MaxRowSpanHint rows more for the same
+    reason); a grid that has any is painted whole. }
+  if (not FSurfaceFresh) or (FUpdateCount > 0) or (Length(FDirtyCells) >= MaxWaiting)
+     or (MaxRowSpanHint > 1) then
+  begin
+    Invalidate;
+    Exit;
+  end;
+
+  { Is any of it in view? One reading of the geometry for all the cells asked about. }
+  SetLength(one, 1);
+  one[0] := r;
+  FMetricsCache := GridMetrics;
+  FMetricsCached := True;
+  try
+    rects := RectsOfNamedCells(one, FMetricsCache);
+  finally
+    FMetricsCached := False;
+  end;
+  if Length(rects) = 0 then Exit;   { nothing of it is shown: nothing to paint }
+
+  n := Length(FDirtyCells);
+  SetLength(FDirtyCells, n + 1);
+  FDirtyCells[n] := r;
+  { A paint, asked for without calling the picture stale -- past the override, as a scroll
+    asks for its own -- and of those rectangles only. }
+  for i := 0 to High(rects) do
+    AskToPaint(rects[i]);
+end;
+
+procedure TTyCustomGrid.AskToPaint(const ARect: TRect);
+begin
+  if HandleAllocated then
+    LCLIntf.InvalidateRect(Handle, @ARect, False);
 end;
 
 function TTyCustomGrid.TextCacheCount: Integer;
@@ -8635,7 +8788,7 @@ end;
 procedure TTyCustomGrid.RenderChrome(P: TTyPainter; const M: TTyGridMetrics);
 var
   headerH, indW, bandH, ind0, ind1, ruleW: Integer;
-  fixR: TRect;
+  fixR, shown: TRect;
 begin
   headerH := 0;
   if hoVisible in FHeader.Options then
@@ -8665,7 +8818,13 @@ begin
   if fixR.Right > fixR.Left then FillRegion(P, fixR, 'TyGridFixed');
 
   { 列头带:横跨整幅宽度,盖住左上角 —— 与 CellAt 里"列头优先"一致。 }
-  if headerH > 0 then
+  { #255: and only where the band being painted reaches it. A caption is drawn anew in every
+    frame -- nothing keeps it, as the cells' texts are kept -- and one the clip cuts away
+    whole still costs half of what it costs shown: with twelve columns that was most of the
+    time a paint of one cell took, and of the strip a scroll uncovers. Everything the header
+    draws lies inside this rectangle, so leaving it out changes no pixel. }
+  if (headerH > 0)
+     and IntersectRect(shown, P.Dev(Rect(0, 0, M.ClientW, headerH)), P.Bitmap.ClipRect) then
   begin
     FillRegion(P, Rect(0, 0, M.ClientW, headerH), 'TyGridHeader');
     { 分组带先画(在上),列头带画在它下面。 }
@@ -9003,6 +9162,7 @@ var
   seamR: TRect;
   canFast: Boolean;
   corners: TTyCorners;
+  named: TTyRectArray;
 
   { One pass of the whole frame, or of one band with the clip set: the same calls either way, so
     that what the fast path redraws is pixel for pixel what a full repaint would. }
@@ -9045,6 +9205,26 @@ var
     P.Bitmap.ClipRect := oldClip;
   end;
 
+  { #255: the cells the application named, where they stand in this frame. Each rectangle is
+    emptied first and then painted as a band: what a whole repaint does to the whole picture,
+    done to that rectangle, so the pixels come out the same whatever the theme lets through. }
+  procedure PaintNamedCells;
+  var
+    rects: TTyRectArray;
+    i: Integer;
+  begin
+    if Length(named) = 0 then Exit;
+    M.ClipTop := 0;      { a band painted before this one left its limits behind }
+    M.ClipBottom := 0;
+    rects := RectsOfNamedCells(named, M);
+    for i := 0 to High(rects) do
+    begin
+      FSurface.FillRect(P.Dev(rects[i]), BGRAPixelTransparent, dmSet);
+      PaintBand(rects[i]);
+      Inc(FCellPaintBands);
+    end;
+  end;
+
 begin
   { 持久表面:滚动时正文那一大块像素可以整体平移复用。尺寸变了就重建。
     The surface holds DEVICE pixels, DeviceScale times the layout size (#83); a change of the
@@ -9062,7 +9242,13 @@ begin
   { 取走本帧的快路径许可,并立刻熄灭它 —— 本帧画完了才重新点亮。
     这样中途 Exit(比如主题没给背景)不会留下一个"新鲜"却没画的表面。 }
   fastDy := 0;
-  if FSurfaceFresh then fastDy := FSurfacePendingDy;
+  named := nil;
+  if FSurfaceFresh then
+  begin
+    fastDy := FSurfacePendingDy;
+    named := FDirtyCells;   { #255: they mean something only while the picture is good }
+  end;
+  FDirtyCells := nil;
   FSurfaceFresh := False;
   FSurfacePendingDy := 0;
 
@@ -9160,6 +9346,13 @@ begin
         PaintBand(Rect(0, bodyTop, M.ClientW, edgeTop));
       if edgeBottom < M.ClientH - M.FrozenBottom then
         PaintBand(Rect(0, edgeBottom, M.ClientW, M.ClientH - M.FrozenBottom));
+      PaintNamedCells;   { #255: after the picture has moved, where the cells are now }
+    end
+    else if (fastDy = 0) and (Length(named) > 0) then
+    begin
+      { #255: the picture is good and stays; the named cells are painted into it. }
+      Inc(FCellPaintFrames);
+      PaintNamedCells;
     end
     else
     begin
@@ -9438,6 +9631,10 @@ begin
       dataRow := DisplayToData(row);
       vis := CellVisibleRect(colIdx, dataRow);
       if IsRectEmpty(vis) then Continue;
+      { #255: nor about a cell no pixel of which is being painted. A band is as tall as its
+        rows and may be as narrow as one cell; the other cells of those rows would be drawn
+        and clipped away, after the host had been asked for the text of each. }
+      if not IntersectRect(clipR, P.Dev(vis), P.Bitmap.ClipRect) then Continue;
 
       { 宿主完全接管这一格? }
       if DoDrawCell(P, colIdx, dataRow) then Continue;

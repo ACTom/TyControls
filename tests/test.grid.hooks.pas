@@ -664,7 +664,7 @@ const
 var
   src: TStringList;
   lines: TStringList;
-  i, j, p, q, depth: Integer;
+  i, j, p, q, depth, seen: Integer;
   ln, routine, bad, tail: string;
   inImpl, ok: Boolean;
 begin
@@ -675,6 +675,7 @@ begin
       + PathDelim + 'tyControls.Grid.pas');
     lines.Text := StripCode(src.Text);
     bad := '';
+    seen := 0;
     routine := '';
     inImpl := False;
     for i := 0 to lines.Count - 1 do
@@ -703,12 +704,16 @@ begin
           Inc(q);
         end;
         tail := TrimLeft(Copy(ln, q, MaxInt));
-        if AnsiStartsStr(':=', tail) then
+        { The property itself, alone or behind a dot. FDirtyCells[n] := (#255) is a field of
+          another name that ends the same way, and no write to the store. }
+        if AnsiStartsStr(':=', tail)
+           and not ((p > 1) and (ln[p - 1] in ['A'..'Z', 'a'..'z', '0'..'9', '_'])) then
         begin
           ok := False;
           for j := Low(ALLOWED) to High(ALLOWED) do
             if routine = ALLOWED[j] then ok := True;
-          if not ok then bad := bad + LineEnding + '  ' + routine + ': ' + Trim(ln);
+          if ok then Inc(seen)
+          else bad := bad + LineEnding + '  ' + routine + ': ' + Trim(ln);
         end;
         p := PosEx('Cells[', ln, q);
       end;
@@ -716,6 +721,7 @@ begin
     AssertEquals('user edits that write Cells[] instead of SetEditText:', '', bad);
     { The guard must see something, or it guards nothing. }
     AssertTrue('the guard found the routines it allows', Pos('ShiftCells', src.Text) > 0);
+    AssertTrue('and the writes in them: it reads Cells[] := where it stands', seen > 0);
   finally
     lines.Free;
     src.Free;
