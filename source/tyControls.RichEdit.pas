@@ -8366,6 +8366,9 @@ var
   a, b, start, stop: TTyRichPos;
   rs: TRectArray;
   t: TTyRichText;
+  cells: TTyRichCellArea;
+  rl: TTyRowLayout;
+  c: TTyRichCell;
 begin
   Result := False;
   if not HasSelection or not FViewValid or (FBlockCount = 0) then Exit;
@@ -8383,6 +8386,28 @@ begin
     start := t.ParaStart(FBlocks[k].FirstPara);
     stop := t.ParaStart(FBlocks[k].LastPara) + t.ParaLength(FBlocks[k].LastPara);
     if (b <= start) or (a > stop) then Exit;
+    { A row whose cells are selected is painted as those cells whole (PaintBlock): the point is
+      on the selection when the cell under it is one of them - not when it is only between
+      the ends (a rectangle A1:C4 leaves D1 .. D3 out, a press there selects anew). }
+    if FBlocks[k].Layout is TTyRowLayout then
+    begin
+      cells := CellArea;
+      if cells.Range.InTable and (FBlocks[k].FirstPara >= cells.FirstPara) and
+         (FBlocks[k].LastPara <= cells.LastPara) then
+      begin
+        rl := TTyRowLayout(FBlocks[k].Layout);
+        FDoc.BeginRead;
+        try
+          c := FDoc.CellAt(FBlocks[k].FirstPara);
+          for i := 0 to rl.CellCount - 1 do
+            if not rl.Cells[i].Hidden and (lx >= rl.Cells[i].Left) and (lx < rl.Cells[i].Right) then
+              Exit((c <> nil) and TyRichCellInArea(cells, c.Row, i));
+        finally
+          FDoc.EndRead;
+        end;
+        Exit;
+      end;
+    end;
     rs := FBlocks[k].Layout.SelectionRects(Math.Max(a - start, 0),
       Math.Min(b - start, stop - start + 1));
     ly := ly - FBlocks[k].Top;

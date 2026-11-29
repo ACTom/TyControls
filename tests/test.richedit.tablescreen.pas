@@ -65,6 +65,7 @@ type
     procedure TearDown; override;
   published
     procedure TestDraggingOverCellsShowsWhatAFullRepaintDraws;
+    procedure TestAPressBesideTheSelectedCellsSelectsAnew;
   end;
 
 implementation
@@ -387,6 +388,46 @@ begin
   CheckScreen('Shift+Up above the first row');
   FRich.Key(VK_LEFT);
   CheckScreen('the selection let go');
+end;
+
+{ With A1:C4 selected, a press in D2 - between the selection's ends, but not a selected cell
+  - is a new selection, as anywhere outside it: a drag over D2's text selects that text and
+  on into D3 the cells D2:D3 (#256: the press waited to drag A1:C4 away, nothing followed).
+  A press on a selected cell still waits for a drag of them. }
+procedure TTyRichTableScreenTest.TestAPressBesideTheSelectedCellsSelectsAnew;
+var
+  a, b: TPoint;
+begin
+  MakeTable(5, 4);
+  a := ZonePoint(0, 0);
+  b := TextPoint(3, 2, 2);
+  FRich.Press(a.X, a.Y);
+  FRich.MoveTo(b.X, b.Y);
+  FRich.Release(b.X, b.Y);
+  CheckRange('A1:C4', 0, 0, 3, 2);
+  CheckScreen('A1:C4 selected');
+  a := TextPoint(1, 3, 0);
+  FRich.Press(a.X, a.Y);
+  AssertFalse('a press in D2 waits for no drag', FRich.Pressed);
+  Walk('over D2''s text', a, TextPoint(1, 3, 3), 3);
+  AssertEquals('D2''s text selected: from', CellStart(1, 3), FRich.SelStart);
+  AssertEquals('D2''s text selected: three characters', 3, FRich.SelLength);
+  AssertFalse('a selection of text', FRich.SelectedCells.InTable);
+  Walk('into D3', TextPoint(1, 3, 3), TextPoint(2, 3, 2), 3);
+  CheckRange('D2:D3', 1, 3, 2, 3);
+  FRich.Release(TextPoint(2, 3, 2).X, TextPoint(2, 3, 2).Y);
+  CheckScreen('released');
+  // a press on a selected cell: a drag of the cells may begin
+  a := ZonePoint(0, 0);
+  FRich.Press(a.X, a.Y);
+  FRich.MoveTo(b.X, b.Y);
+  FRich.Release(b.X, b.Y);
+  a := TextPoint(1, 1, 1);
+  FRich.Press(a.X, a.Y);
+  AssertTrue('a press in B2 waits for a drag', FRich.Pressed);
+  FRich.Release(a.X, a.Y);
+  AssertEquals('let go: the caret there', 0, FRich.SelLength);
+  CheckScreen('the click on B2');
 end;
 
 initialization
