@@ -59,8 +59,9 @@ var
   cls: TPersistentClass;
   bad: TStringList;
   fn: string;
-  dot: Integer;
+  dot, itemDepth: Integer;
 begin
+  itemDepth := 0;
   fn := RepoRoot + 'examples' + PathDelim + 'grid' + PathDelim + 'umain.lfm';
   AssertTrue('示例 .lfm 存在:' + fn, FileExists(fn));
 
@@ -73,6 +74,20 @@ begin
     begin
       line := Trim(lfm[i]);
       if line = '' then Continue;
+
+      { A collection written into the form (`Header.Columns = < item ... end item ... end>`):
+        the lines of an item are the ITEM's properties, not the control's, and an item's
+        `end` does not close the control. Skipped whole -- this test checks controls. }
+      if line = 'item' then
+      begin
+        Inc(itemDepth);
+        Continue;
+      end;
+      if itemDepth > 0 then
+      begin
+        if (line = 'end') or (line = 'end>') then Dec(itemDepth);
+        Continue;
+      end;
 
       if (Pos('object ', line) = 1) then
       begin
