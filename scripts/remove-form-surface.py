@@ -11,15 +11,23 @@ form's context menu does in the IDE. Plain Python 3, no third-party modules.
 
 WHAT IT CHANGES
 ---------------
-For every .lfm given (directories are searched; directories named lib or backup are not):
+For every .lfm given (directories are searched, but not directories named lib or backup, not
+those whose name starts with a dot, and links and junctions are never followed):
   * `object <Name>: TTyFormSurface` directly under the form: its header line, its own property
     lines and its closing `end` are removed, and its controls move up one level (two spaces
     less indentation). Nothing else in the file changes.
   * In the unit beside it (same base name, .pas or .pp): the field line `<Name>: TTyFormSurface;`
-    is removed, and so is `tyControls.FormSurface` in a uses clause when nothing else in the unit
-    names TTyFormSurface or TTyCustomFormSurface.
+    is removed, with a whole-line comment directly above it that speaks of the Surface (any
+    other comment there stays, and the report says so). `tyControls.FormSurface` is removed
+    from the uses clause when nothing else in the unit names what that unit exports (read
+    from source/tyControls.FormSurface.pas next to this script, or a built-in list) -- and only
+    from a plain clause: one with a compiler directive in it, or with a comment on the lines the
+    cut would touch, is left as it is and the report says "remove tyControls.FormSurface by
+    hand" (the unit still compiles; the unit is merely unused).
 Files are read and written as bytes: line endings (CRLF or LF), encoding and a BOM are kept, and
-only the lines named above differ. A form without a Surface is left as it is, so a second run
+only the lines named above differ. A pair is written whole or not at all: both new files go to
+temporary files beside them first, and when replacing one fails, the other gets its bytes back
+and the pair is reported as FAILED. A form without a Surface is left as it is, so a second run
 changes nothing.
 
 WHAT IT LEAVES ALONE (reported as SKIPPED; the exit code is then 1)
@@ -37,15 +45,19 @@ source/tyControls.FormSurface.pas):
      beyond Left, Top, Width, Height, ClientWidth, ClientHeight, TabOrder and Align;
   7. it has an event handler (also any property of its own);
   8. the form file names the Surface anywhere else (ActiveControl, an anchor ...).
-And, for files: the Surface not directly on the form; no unit beside the form file, no field or
-several in it, or code in the unit that uses the Surface; mixed line endings.
+And, for files: the Surface not directly on the form; a Surface line indented with tabs; no unit
+beside the form file, no field or several in it, or code in the unit that uses the Surface;
+mixed line endings.
 
 --dry-run changes nothing and prints the same report. --self-test runs the built-in cases.
-Exit codes: 0 all done, 1 something was skipped, 2 bad arguments or a failed self-test.
+Exit codes: 0 all done, 1 something was skipped or a pair could not be written, 2 bad arguments
+(an unknown option, a path that does not exist) or a failed self-test.
 """
 
 import os
 import re
+import stat
+import subprocess
 import sys
 import tempfile
 
@@ -112,6 +124,12 @@ def convert_lfm(data):
         lines[0] = lines[0][3:]
     if not lines or not HEADER.match(lines[0]) or indent_of(lines[0]) != 0:
         raise Skip('not a form file (no root object on the first line)')
+    tabbed = re.compile(r'^[ \t]*\t[ \t]*(object|inherited|inline)\s+\w+\s*:\s*' + SURFACE_CLASS + r'\b',
+                        re.IGNORECASE)
+    for i, line in enumerate(lines):
+        if tabbed.match(line):
+            raise Skip('line %d: a Surface indented with tabs (this script reads space-indented '
+                       'form files, as the IDE writes them)' % (i + 1))
 
     surfaces = []
     for i, line in enumerate(lines):
@@ -277,8 +295,65 @@ def line_bounds(text, pos, eol):
     return start, end
 
 
-def convert_unit(data, name):
-    """(new_data, uses_removed)."""
+# What tyControls.FormSurface exports. Read from the unit's interface section when the source sits
+# where it does in the repository (../source next to this script); this list is the fallback, and
+# the self-test fails when the unit's interface names something the list lacks.
+EXPORTS_FALLBACK = ['TTyCustomFormSurface', 'TTyFormSurface', 'TTySurfaceDeleteEvent',
+                    'TyFindFormSurface', 'TyFormSurfaceDissolveProblem', 'TyDissolveFormSurface']
+
+
+def code_only(text):
+    """text with its comments blanked out and its strings emptied (positions kept)."""
+    out = []
+    for m in TOKEN.finditer(text):
+        k = m.lastgroup
+        if k == 'comment':
+            out.append(re.sub(r'[^\r\n]', ' ', m.group(0)))
+        elif k == 'string':
+            out.append("'" + ' ' * (len(m.group(0)) - 2) + "'")
+        else:
+            out.append(m.group(0))
+    return ''.join(out)
+
+
+def parse_exports(text):
+    """The names a unit's interface section declares at its top level: types, constants and
+    variables (`Name =` / `Name :` at the start of a line) and routines."""
+    code = code_only(text)
+    m = re.search(r'\binterface\b(.*?)\bimplementation\b', code, re.IGNORECASE | re.DOTALL)
+    if not m:
+        return []
+    sec = m.group(1)
+    names = re.findall(r'^  ([A-Za-z_]\w*)\s*=', sec, re.MULTILINE)
+    names += re.findall(r'^(?:function|procedure)\s+([A-Za-z_]\w*)', sec, re.MULTILINE | re.IGNORECASE)
+    return sorted(set(names))
+
+
+def unit_exports():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'source',
+                        'tyControls.FormSurface.pas')
+    try:
+        with open(path, 'rb') as f:
+            found = parse_exports(f.read().decode('utf-8', 'replace'))
+    except OSError:
+        found = []
+    return found or list(EXPORTS_FALLBACK)
+
+
+def is_whole_line_comment(line):
+    s = line.strip()
+    if s.startswith('//'):
+        return True
+    if s.startswith('{') and s.endswith('}') and s.count('}') == 1 and not s.startswith('{$'):
+        return True
+    return s.startswith('(*') and s.endswith('*)') and s.count('*)') == 1
+
+
+def convert_unit(data, name, exports=None):
+    """(new_data, notes): notes say what happened to the uses clause and a comment above the
+    field."""
+    if exports is None:
+        exports = unit_exports()
     lines, eol = split_lines(data)
     text = eol.join(lines)
     field = re.compile(r'^\s*' + re.escape(name) + r'\s*:\s*' + SURFACE_CLASS + r'\s*;\s*(//.*)?$',
@@ -293,29 +368,43 @@ def convert_unit(data, name):
     fend = fstart + len(lines[fl])
 
     toks = list(tokens(text))
-    names_class = False
+    exported = set(e.lower() for e in exports)
+    names_unit = False
     for kind, s, e, t in toks:
         if kind != 'ident' or fstart <= s < fend:
             continue
-        n = norm(t)
-        if name.lower() in n.split('.'):
+        parts = norm(t).split('.')
+        if name.lower() in parts:
             ln = text.count(eol, 0, s) + 1
             raise Skip('the unit uses %s in code (line %d)' % (name, ln))
-        if n in (SURFACE_CLASS.lower(), 'ttycustomformsurface') or \
-           n.endswith('.' + SURFACE_CLASS.lower()) or n.endswith('.ttycustomformsurface'):
-            names_class = True
+        if parts[-1] in exported:
+            names_unit = True
 
-    # Remove the field line (with its line ending).
-    del lines[fl]
+    notes = []
+    # A whole-line comment directly above the field that speaks of the Surface goes with it.
+    first = fl
+    if fl > 0 and re.search(r'surface|' + re.escape(name), lines[fl - 1], re.IGNORECASE) \
+       and ('//' in lines[fl - 1] or '{' in lines[fl - 1] or '}' in lines[fl - 1] or '(*' in lines[fl - 1]):
+        if is_whole_line_comment(lines[fl - 1]):
+            first = fl - 1
+            notes.append('the comment above it removed')
+        else:
+            notes.append('a comment above the field mentions the Surface: left as it is')
+    del lines[first:fl + 1]
     text = eol.join(lines)
-    uses_removed = False
-    if not names_class:
-        text, uses_removed = remove_from_uses(text, eol)
-    return text.encode('latin-1'), uses_removed
+    if names_unit:
+        notes.append('uses unchanged (the unit still names what %s exports)' % SURFACE_UNIT)
+    else:
+        text, how = remove_from_uses(text, eol)
+        notes.append({'removed': '%s removed from uses' % SURFACE_UNIT,
+                      'absent': 'uses unchanged',
+                      'left': 'uses clause left as it is: remove %s by hand' % SURFACE_UNIT}[how])
+    return text.encode('latin-1'), notes
 
 
 def remove_from_uses(text, eol):
-    """text without tyControls.FormSurface in its uses clauses; (text, removed)."""
+    """(text, how): how is 'removed', 'absent' (not in any uses clause) or 'left' (the clause
+    holds a compiler directive, or a comment sits next to the unit: left alone)."""
     toks = list(tokens(text))
     i = 0
     while i < len(toks):
@@ -343,48 +432,53 @@ def remove_from_uses(text, eol):
             for n, (a, b) in enumerate(items):
                 if norm(toks[a][3]) != SURFACE_UNIT.lower():
                     continue
-                return cut_item(text, eol, toks, i, items, n, semi), True
+                clause = text[s:toks[semi][2]]
+                if '{$' in clause or '(*$' in clause:
+                    return text, 'left'
+                cs, ce, repl = cut_span(text, eol, toks, i, items, n, semi)
+                # every line the cut touches must hold no comment: one there would end up next
+                # to another unit, or be cut in half
+                ls, _ = line_bounds(text, cs, eol)
+                _, le = line_bounds(text, max(cs, ce - 1), eol)
+                if re.search(r'\{|\(\*|//', strip_pascal_strings(text[ls:le])):
+                    return text, 'left'
+                return text[:cs] + repl + text[ce:], 'removed'
             i = semi + 1
             continue
         i += 1
-    return text, False
+    return text, 'absent'
 
 
-def cut_item(text, eol, toks, uses_i, items, n, semi):
+def strip_pascal_strings(text):
+    return re.sub(r"'(?:[^']|'')*'", "''", text)
+
+
+def cut_span(text, eol, toks, uses_i, items, n, semi):
+    """(start, end, replacement) of the cut that takes item n out of the clause."""
     a, b = items[n]
     name_s = toks[a][1]
-    item_e = toks[b - 1][2]
     if len(items) == 1:
-        # the only unit: the whole clause goes, and its line when nothing else is on it
+        # the only unit: the whole clause goes, and its lines when nothing else is on them
         s, e = toks[uses_i][1], toks[semi][2]
-        return drop_span(text, eol, s, e)
+        ls, _ = line_bounds(text, s, eol)
+        _, le = line_bounds(text, e, eol)
+        if text[ls:s].strip() == '' and text[e:le].strip() == '':
+            return ls, min(len(text), le + len(eol)), ''
+        return s, e, ''
     if n < len(items) - 1:
         comma_e = toks[b][2]                  # the comma after the item
         next_s = toks[items[n + 1][0]][1]
         ls, le = line_bounds(text, name_s, eol)
-        before = text[ls:name_s]
-        if text[comma_e:le].strip() == '' or text[comma_e:le].lstrip().startswith('//'):
-            # nothing else after it on its line (maybe a comment that goes with it)
-            if before.strip() == '':
-                return text[:ls] + text[le + len(eol):]          # the whole line
+        if text[comma_e:le].strip() == '':
+            # nothing else after it on its line
+            if text[ls:name_s].strip() == '':
+                return ls, le + len(eol), ''                     # the whole line
             prev_e = toks[items[n - 1][1]][2] if n > 0 else toks[uses_i][2]
-            return text[:prev_e] + text[le:]                    # back to the comma before it
-        return text[:name_s] + text[next_s:]                   # up to the next unit
-    # the last unit: from the comma before it to the ';'; a comment after the ';' on its line
-    # goes with it
+            return prev_e, le, ''                                # back to the comma before it
+        return name_s, next_s, ''                                # up to the next unit
+    # the last unit: from the comma before it to the ';'
     prev_comma_s = toks[items[n - 1][1]][1]
-    semi_s, semi_e = toks[semi][1], toks[semi][2]
-    _, le = line_bounds(text, semi_s, eol)
-    tail = le if text[semi_e:le].lstrip().startswith('//') else semi_e
-    return text[:prev_comma_s] + ';' + text[tail:]
-
-
-def drop_span(text, eol, s, e):
-    ls, _ = line_bounds(text, s, eol)
-    _, le = line_bounds(text, e, eol)
-    if text[ls:s].strip() == '' and text[e:le].strip() == '':
-        return text[:ls] + text[le + len(eol):]
-    return text[:s] + text[e:]
+    return prev_comma_s, toks[semi][2], ';'
 
 
 # ---------------------------------------------------------------------------------------------
@@ -398,8 +492,43 @@ def unit_for(lfm):
     return None
 
 
+def write_pair(pairs):
+    """Replace every (path, original_bytes, new_bytes) or none: each new content goes to a
+    temporary file in the same directory first, then the files are replaced one by one; when
+    one replacement fails, the files already replaced get their original bytes back and the
+    error goes on."""
+    temps = []
+    done = []
+    try:
+        for path, _, new in pairs:
+            fd, tmp = tempfile.mkstemp(prefix='.rfs-', suffix='.tmp', dir=os.path.dirname(os.path.abspath(path)))
+            with os.fdopen(fd, 'wb') as f:
+                f.write(new)
+            temps.append(tmp)
+        for (path, old, _), tmp in zip(pairs, temps):
+            os.replace(tmp, path)
+            done.append((path, old))
+    except BaseException:
+        for path, old in reversed(done):
+            try:
+                fd, back = tempfile.mkstemp(prefix='.rfs-', suffix='.tmp', dir=os.path.dirname(os.path.abspath(path)))
+                with os.fdopen(fd, 'wb') as f:
+                    f.write(old)
+                os.replace(back, path)
+            except OSError:
+                pass
+        raise
+    finally:
+        for tmp in temps:
+            if os.path.exists(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+
+
 def process(lfm, dry_run, report):
-    """'converted' / 'none' / 'skipped'."""
+    """'converted' / 'none' / 'skipped' / 'failed'."""
     try:
         with open(lfm, 'rb') as f:
             ldata = f.read()
@@ -412,57 +541,100 @@ def process(lfm, dry_run, report):
             raise Skip('no unit beside it (.pas or .pp)')
         with open(unit, 'rb') as f:
             udata = f.read()
-        new_unit, uses_removed = convert_unit(udata, name)
+        new_unit, notes = convert_unit(udata, name)
     except Skip as e:
         report('SKIPPED     %s: %s' % (lfm, e))
         return 'skipped'
     if not dry_run:
-        with open(lfm, 'wb') as f:
-            f.write(new_lfm)
-        with open(unit, 'wb') as f:
-            f.write(new_unit)
+        try:
+            write_pair([(lfm, ldata, new_lfm), (unit, udata, new_unit)])
+        except OSError as e:
+            report('FAILED      %s: could not write the pair (%s); both files are as they were'
+                   % (lfm, e))
+            return 'failed'
     report('%s %s: %d control(s) out of %s; %s: field removed, %s' % (
         'would convert' if dry_run else 'converted  ', lfm, count, name, os.path.basename(unit),
-        ('%s removed from uses' % SURFACE_UNIT) if uses_removed else 'uses unchanged'))
+        ', '.join(notes)))
     return 'converted'
+
+
+class Usage(Exception):
+    """A bad argument: exit code 2."""
+
+
+def is_link(path):
+    """A symbolic link or a Windows junction (any reparse point): never followed."""
+    if os.path.islink(path):
+        return True
+    isj = getattr(os.path, 'isjunction', None)
+    if isj is not None and isj(path):
+        return True
+    try:
+        st = os.stat(path, follow_symlinks=False)
+    except OSError:
+        return False
+    return bool(getattr(st, 'st_file_attributes', 0) & 0x400)   # FILE_ATTRIBUTE_REPARSE_POINT
 
 
 def collect(paths):
     out = []
     for p in paths:
         if os.path.isdir(p):
-            for root, dirs, files in os.walk(p):
-                dirs[:] = sorted(d for d in dirs if d.lower() not in SKIP_DIRS)
+            for root, dirs, files in os.walk(p, followlinks=False):
+                dirs[:] = sorted(d for d in dirs
+                                 if not d.startswith('.') and d.lower() not in SKIP_DIRS
+                                 and not is_link(os.path.join(root, d)))
                 out.extend(os.path.join(root, f) for f in sorted(files) if f.lower().endswith('.lfm'))
         elif os.path.isfile(p):
             out.append(p)
         else:
-            raise SystemExit('no such file or directory: %s' % p)
+            raise Usage('no such file or directory: %s' % p)
     return out
 
 
 def run(paths, dry_run, report=print):
-    counts = {'converted': 0, 'none': 0, 'skipped': 0}
+    counts = {'converted': 0, 'none': 0, 'skipped': 0, 'failed': 0}
     for lfm in collect(paths):
         counts[process(lfm, dry_run, report)] += 1
-    report('%s: %d converted, %d without a Surface, %d skipped' % (
-        'dry run' if dry_run else 'done', counts['converted'], counts['none'], counts['skipped']))
+    report('%s: %d converted, %d without a Surface, %d skipped, %d failed' % (
+        'dry run' if dry_run else 'done', counts['converted'], counts['none'], counts['skipped'],
+        counts['failed']))
     return counts
 
 
+def safe_output():
+    """A path the console cannot encode is printed escaped, never raises (output comes after a
+    pair is written, so it must not stop the run half-way)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors='backslashreplace')
+        except (AttributeError, ValueError):
+            pass
+
+
+def usage():
+    print(__doc__.strip().split('\n\n')[0])
+    print('usage: python scripts/remove-form-surface.py [--dry-run] <files or directories>...')
+    print('       python scripts/remove-form-surface.py --self-test')
+
+
 def main(argv):
+    safe_output()
     args = list(argv)
     if args == ['--self-test']:
         return self_test()
     dry = '--dry-run' in args
     args = [a for a in args if a != '--dry-run']
     if not args or any(a.startswith('-') for a in args):
-        print(__doc__.strip().split('\n\n')[0])
-        print('usage: python scripts/remove-form-surface.py [--dry-run] <files or directories>...')
-        print('       python scripts/remove-form-surface.py --self-test')
+        usage()
         return 2
-    counts = run(args, dry)
-    return 1 if counts['skipped'] else 0
+    try:
+        counts = run(args, dry)
+    except Usage as e:
+        print(e)
+        usage()
+        return 2
+    return 1 if counts['skipped'] or counts['failed'] else 0
 
 
 # ---------------------------------------------------------------------------------------------
@@ -631,17 +803,35 @@ def self_test():
     check('LF: form file', read(lp) == b'\xef\xbb\xbf' + LFM_PLAIN_AFTER.encode())
     pas = read(pp).decode()
     check('LF: first in uses', '\nuses\n  Classes;\n' in pas and '\r' not in pas)
-    # 4. last in uses, with a trailing comment; only unit in uses
-    d, lp, pp, c, log = convert_pair(LFM_PLAIN, 'Classes,\n  tyControls.FormSurface;  // the content host')
-    pas = read(pp).decode()
-    check('last in uses, comment goes with it', '\r\nuses\r\n  Classes;\r\n\r\ntype' in pas)
-    d, lp, pp, c, log = convert_pair(LFM_PLAIN, 'Classes, tyControls.Form,\n  tyControls.FormSurface, // the content host\n  tyControls.TyLabel;')
-    pas = read(pp).decode()
-    check('own line in the middle, comment goes with it',
-          'Classes, tyControls.Form,\r\n  tyControls.TyLabel;' in pas and 'content host' not in pas)
-    d, lp, pp, c, log = convert_pair(LFM_PLAIN, 'Classes, tyControls.Form, tyControls.FormSurface, // why\n  tyControls.TyLabel;')
-    pas = read(pp).decode()
-    check('end of a shared line', 'Classes, tyControls.Form,\r\n  tyControls.TyLabel;' in pas)
+    # 4. the uses clause: removed only from a plain clause, and only where no comment sits on the
+    #    lines the cut touches; otherwise left as it is (the unit still compiles, the unit merely
+    #    unused), the field still removed, and the report says so
+    d, lp, pp, c, log = convert_pair(LFM_PLAIN, 'Classes,\n  tyControls.FormSurface;')
+    check('last in uses', '\r\nuses\r\n  Classes;\r\n\r\ntype' in read(pp).decode())
+    d, lp, pp, c, log = convert_pair(LFM_PLAIN, 'Classes, tyControls.Form,\n  tyControls.FormSurface,\n  tyControls.TyLabel;')
+    check('own line in the middle', 'Classes, tyControls.Form,\r\n  tyControls.TyLabel;' in read(pp).decode())
+    d, lp, pp, c, log = convert_pair(LFM_PLAIN, 'Classes, tyControls.Form, tyControls.FormSurface,\n  tyControls.TyLabel;')
+    check('end of a shared line', 'Classes, tyControls.Form,\r\n  tyControls.TyLabel;' in read(pp).decode())
+    d, lp, pp, c, log = convert_pair(LFM_PLAIN, '{ the units }\n  Classes,\n  tyControls.FormSurface,\n  tyControls.Form;')
+    check('a comment elsewhere in the clause stays where it is',
+          '{ the units }\r\n  Classes,\r\n  tyControls.Form;' in read(pp).decode())
+    left_cases = [
+        ('a directive before it', 'Classes, {$IFDEF WINDOWS}Windows,{$ENDIF} tyControls.FormSurface;'),
+        ('a directive after it', 'Classes, tyControls.FormSurface, {$IFDEF WINDOWS}Windows{$ENDIF};'),
+        ('a directive around it', 'Classes{$IFDEF X}, tyControls.FormSurface{$ENDIF};'),
+        ('a directive elsewhere in the clause', '{$IFDEF X}Windows,{$ENDIF}\n  Classes,\n  tyControls.FormSurface;'),
+        ('a // comment after it', 'Classes,\n  tyControls.FormSurface;  // the content host'),
+        ('a // comment after its comma', 'Classes, tyControls.FormSurface, // why\n  tyControls.Form;'),
+        ('a { } comment before it on its line', 'Classes,\n  { host } tyControls.FormSurface,\n  tyControls.Form;'),
+        ('a { } comment after it on its line', 'Classes,\n  tyControls.FormSurface { host },\n  tyControls.Form;'),
+        ('a (* *) comment on its line', 'Classes,\n  tyControls.FormSurface, (* host *)\n  tyControls.Form;'),
+    ]
+    for what, uses in left_cases:
+        d, lp, pp, c, log = convert_pair(LFM_PLAIN, uses)
+        pas = read(pp).decode()
+        check('uses left, %s: the clause as it was' % what, ('uses\r\n  ' + uses.replace('\n', '\r\n') + '\r\n') in pas)
+        check('uses left, %s: the field removed' % what, 'Surface: TTyFormSurface' not in pas)
+        check('uses left, %s: reported' % what, c['converted'] == 1 and 'remove tyControls.FormSurface by hand' in log[0])
     only = PAS.replace('uses\n  %s\n', 'uses\n  Classes;\n') .replace('implementation\n', 'implementation\n\nuses\n  tyControls.FormSurface;\n')
     d, lp, pp, c, log = convert_pair(LFM_PLAIN, None, pas_text=only)
     pas = read(pp).decode()
@@ -652,6 +842,24 @@ def self_test():
     keep = keep.replace('  private\n', '  private\n    FOther: TTyCustomFormSurface;\n')
     d, lp, pp, c, log = convert_pair(LFM_PLAIN, None, pas_text=keep)
     check('uses kept while the class is named', 'tyControls.FormSurface;' in read(pp).decode())
+    # 5b. ... and while it names anything else the unit exports (item 6)
+    keep = (PAS % 'Classes, tyControls.FormSurface;').replace(
+        '{$R *.lfm}\n', '{$R *.lfm}\n\nprocedure TMainForm.X;\nbegin\n  if TyFindFormSurface(Self) = nil then ;\nend;\n')
+    d, lp, pp, c, log = convert_pair(LFM_PLAIN, None, pas_text=keep)
+    check('uses kept while TyFindFormSurface is called', 'tyControls.FormSurface;' in read(pp).decode())
+    # 5c. the fallback list of exports is the unit's interface, when the source is here
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'source', 'tyControls.FormSurface.pas')
+    if os.path.isfile(src):
+        check('the export list is the unit\'s interface (update EXPORTS_FALLBACK)',
+              unit_exports() == sorted(EXPORTS_FALLBACK))
+    # 5d. a whole-line comment above the field that speaks of the Surface goes with it; any other
+    #     comment stays, and is reported
+    above = (PAS % 'Classes;').replace('    Surface: TTyFormSurface;\n', '    // the content host (Surface)\n    Surface: TTyFormSurface;\n')
+    d, lp, pp, c, log = convert_pair(LFM_PLAIN, None, pas_text=above)
+    check('a whole-line comment above the field goes', 'content host' not in read(pp).decode())
+    above = (PAS % 'Classes;').replace('    Surface: TTyFormSurface;\n', '    { the content host:\n      the Surface }\n    Surface: TTyFormSurface;\n')
+    d, lp, pp, c, log = convert_pair(LFM_PLAIN, None, pas_text=above)
+    check('a comment over several lines stays', 'the Surface }' in read(pp).decode() and 'left as it is' in log[0])
     # 6. a file without a Surface is untouched, byte for byte
     d = tempfile.mkdtemp(prefix='rfs-')
     lp = write(d, 'umain.lfm', LFM_PLAIN_AFTER)
@@ -727,6 +935,63 @@ def self_test():
     os.makedirs(os.path.join(d, 'lib', 'x86_64-win64'))
     write(os.path.join(d, 'lib', 'x86_64-win64'), 'umain.lfm', LFM_PLAIN)
     check('lib not searched', sum(run([d], True, quiet).values()) == 0)
+    # 10. nor a directory whose name starts with a dot, nor a link or junction
+    d = tempfile.mkdtemp(prefix='rfs-')
+    os.makedirs(os.path.join(d, '.claude', 'x'))
+    write(os.path.join(d, '.claude', 'x'), 'umain.lfm', LFM_PLAIN)
+    check('dot directories not searched', sum(run([d], True, quiet).values()) == 0)
+    target = tempfile.mkdtemp(prefix='rfs-')
+    write(target, 'umain.lfm', LFM_PLAIN)
+    write(target, 'umain.pas', PAS % 'Classes;')
+    d = tempfile.mkdtemp(prefix='rfs-')
+    link = os.path.join(d, 'linked')
+    made = False
+    if os.name == 'nt':
+        made = subprocess.run(['cmd', '/c', 'mklink', '/J', link, target], capture_output=True).returncode == 0
+    if not made:
+        try:
+            os.symlink(target, link, target_is_directory=True)
+            made = True
+        except (OSError, NotImplementedError):
+            pass
+    check('a link could be made for the test', made)
+    if made:
+        check('links and junctions not followed', sum(run([d], True, quiet).values()) == 0)
+        os.rmdir(link) if os.name == 'nt' else os.remove(link)
+    # 11. a tab-indented form file is skipped, not reported as having no Surface
+    d, lp, pp, c, log = convert_pair(LFM_PLAIN.replace('  object Surface: TTyFormSurface', '\tobject Surface: TTyFormSurface'), 'Classes;')
+    check('tabs: skipped', c['skipped'] == 1 and 'tabs' in log[0])
+    # 12. a bad path is a usage error: exit code 2, as the usage says
+    check('a bad path: exit code 2', main([os.path.join(tempfile.mkdtemp(prefix='rfs-'), 'nothing-here')]) == 2)
+    # 13. a pair is written whole or not at all: a unit that cannot be written leaves the form
+    #     file as it was, the pair is reported as failed, exit code 1
+    d = tempfile.mkdtemp(prefix='rfs-')
+    lp = write(d, 'umain.lfm', LFM_PLAIN)
+    pp = write(d, 'umain.pas', PAS % 'Classes;')
+    before = (read(lp), read(pp))
+    os.chmod(pp, stat.S_IREAD)
+    try:
+        log = []
+        c = run([d], False, log.append)
+        check('a read-only unit: failed', c['failed'] == 1 and log[0].startswith('FAILED'))
+        check('a read-only unit: both files as they were', (read(lp), read(pp)) == before)
+        check('a read-only unit: no temporary file left', sorted(os.listdir(d)) == ['umain.lfm', 'umain.pas'])
+        check('a read-only unit: exit code 1', main([d]) == 1)
+    finally:
+        os.chmod(pp, stat.S_IREAD | stat.S_IWRITE)
+    # 14. a console that cannot print a path does not stop the run
+    d = tempfile.mkdtemp(prefix='rfs-')
+    sub = os.path.join(d, 'формы-表单')
+    os.makedirs(sub)
+    lp = write(sub, 'umain.lfm', LFM_PLAIN)
+    pp = write(sub, 'umain.pas', PAS % 'Classes;')
+    env = dict(os.environ, PYTHONIOENCODING='ascii')
+    # not -I: isolated mode would ignore PYTHONIOENCODING
+    r = subprocess.run([sys.executable, os.path.abspath(__file__), d], capture_output=True, env=env)
+    check('an ASCII console: no traceback', b'Traceback' not in r.stderr and r.returncode == 0)
+    check('an ASCII console: the pair converted', read(lp) == LFM_PLAIN_AFTER.replace('\n', '\r\n').encode()
+          and b'Surface: TTyFormSurface' not in read(pp))
+    check('an ASCII console: the summary printed', b'1 converted' in r.stdout)
 
     for f in failures:
         print('FAIL', f)
