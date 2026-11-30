@@ -54,6 +54,8 @@ type
     procedure ScrollBy(ADy: Integer);       { the fast path's way down }
     procedure Forget;                       { the next frame is painted whole }
     function  FastFrames: Integer;
+    function  BodyHeight: Integer;          { GridMetrics.ClientH: where the footer band starts }
+    function  FooterH: Integer;
   end;
 
   TGroupHostForm = class(TForm)
@@ -144,6 +146,17 @@ type
     procedure HookDropSubtotals(Sender: TObject; AGroupIndex: Integer; var AText: string);
     { column 0's date as the name of its month }
     procedure HookMonthName(Sender: TObject; ACol, ARow: Integer; var AKey: string);
+  private
+    FVariant: string;          { the text HookVariant* give every group but group 0 }
+    procedure HookVariantText(Sender: TObject; AGroupIndex: Integer; var AText: string);
+    procedure HookVariantFooter(Sender: TObject; ACol, AGroupIndex: Integer;
+      var AText: string);
+    { 30 rows in groups of three ('K00'..'K09') with 1..30 in column 1 summed; ShowFooter,
+      GroupFooters, FixedRows/Bottom as the caller sets them }
+    function  NewTallGroupGrid: TGroupGrid;
+    { the pixels of AArea in two renders that differ only in FVariant (and in AToggle's
+      group being collapsed, when AToggle >= 0) }
+    function  AreaDiff(G: TGroupGrid; const AArea: TRect; AToggle: Integer = -1): Integer;
   private
     FJunk: array[0..63] of string;   { strings made to take the place of freed ones }
     FVirt: array of string;      { HookVirtText's column 1 }
@@ -251,6 +264,10 @@ type
     procedure TestNoVerticalLineCrossesTheCaption;
     procedure TestTheCaptionGapIsMirroredAndKeepsTheFrozenEdge;
     procedure TestAScrolledFrameWithHeadingsEqualsARepaint;
+    procedure TestAHeadingCutByTheFooterBandStaysOutOfIt;
+    procedure TestAFooterRowCutByTheFooterBandStaysOutOfIt;
+    procedure TestSyntheticRowsStayOutOfTheFrozenRows;
+    procedure TestSyntheticRowsStayOutOfTheBottomFrozenRows;
   end;
 
 implementation
@@ -388,6 +405,16 @@ end;
 function TGroupGrid.FastFrames: Integer;
 begin
   Result := FastScrollFrames;
+end;
+
+function TGroupGrid.BodyHeight: Integer;
+begin
+  Result := GridMetrics.ClientH;
+end;
+
+function TGroupGrid.FooterH: Integer;
+begin
+  Result := FooterHeightPx;
 end;
 
 { ---- helpers ---- }
@@ -3076,6 +3103,135 @@ begin
     a.Free;
     b.Free;
   end;
+end;
+
+procedure TTyGridGroupsTest.HookVariantText(Sender: TObject; AGroupIndex: Integer;
+  var AText: string);
+begin
+  if AGroupIndex > 0 then AText := FVariant;
+end;
+
+procedure TTyGridGroupsTest.HookVariantFooter(Sender: TObject; ACol, AGroupIndex: Integer;
+  var AText: string);
+begin
+  if (AGroupIndex > 0) and (ACol = 1) then AText := FVariant;
+end;
+
+function TTyGridGroupsTest.NewTallGroupGrid: TGroupGrid;
+var
+  i: Integer;
+begin
+  Result := NewGrid;
+  Result.RowCount := 30;
+  for i := 0 to 29 do
+  begin
+    Result.Cells[0, i] := Format('K%.2d', [i div 3]);
+    Result.Cells[1, i] := IntToStr(i + 1);
+  end;
+  Result.SetColumnAggregate(1, gagSum);
+  Result.GroupByColumn(0);
+  Result.OnGetGroupText := @HookVariantText;
+  Result.OnGetGroupFooterText := @HookVariantFooter;
+end;
+
+function TTyGridGroupsTest.AreaDiff(G: TGroupGrid; const AArea: TRect; AToggle: Integer): Integer;
+var
+  a, b: TBGRABitmap;
+  x, y: Integer;
+begin
+  FVariant := 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW';
+  G.Forget;
+  a := G.Render;
+  FVariant := '|||||||||||||||||||||||||||||||||||||||';
+  if AToggle >= 0 then G.ToggleGroup(AToggle);
+  G.Forget;
+  b := G.Render;
+  try
+    Result := 0;
+    for y := AArea.Top to AArea.Bottom - 1 do
+      for x := AArea.Left to AArea.Right - 1 do
+        if a.GetPixel(x, y) <> b.GetPixel(x, y) then Inc(Result);
+  finally
+    a.Free;
+    b.Free;
+    if AToggle >= 0 then G.ToggleGroup(AToggle);
+  end;
+end;
+
+{ #274: Red if a heading row cut by the footer band (ShowFooter) is drawn into the band:
+  the band is compared between two renders whose only difference is the cut heading's
+  caption (and then its collapse mark) -- the band's own pixels may not change. }
+procedure TTyGridGroupsTest.TestAHeadingCutByTheFooterBandStaysOutOfIt;
+var
+  G: TGroupGrid;
+  gi: Integer;
+  band: TRect;
+begin
+  G := NewTallGroupGrid;                  { G d d d G d d d ...: headings at 0, 4, 8, 12 }
+  G.ShowFooter := True;
+  G.Height := G.Height + (250 - G.BodyHeight);
+  AssertEquals('precondition: the band starts at 250', 250, G.BodyHeight);
+  AssertTrue('precondition: position 12 (240..260) is a heading', G.IsGroupRow(12, gi));
+  band := Rect(0, 250, G.Width, 250 + G.FooterH);
+  AssertTrue('precondition: the caption changes the row',
+    AreaDiff(G, Rect(0, 240, G.Width, 250)) > 0);
+  AssertEquals('the band is not drawn into by the caption', 0, AreaDiff(G, band));
+  AssertEquals('nor by the mark', 0, AreaDiff(G, band, gi));
+end;
+
+{ #274: Red if a footer row cut by the footer band is drawn into the band (compared as
+  above, the footer row's subtotal text being the difference). }
+procedure TTyGridGroupsTest.TestAFooterRowCutByTheFooterBandStaysOutOfIt;
+var
+  G: TGroupGrid;
+  gi: Integer;
+  band: TRect;
+begin
+  G := NewTallGroupGrid;
+  G.GroupFooters := gfWhenExpanded;       { G d d d F ...: footers at 4, 9, 14 }
+  G.ShowFooter := True;
+  G.Height := G.Height + (290 - G.BodyHeight);
+  AssertEquals('precondition: the band starts at 290', 290, G.BodyHeight);
+  AssertTrue('precondition: position 14 (280..300) is a footer', G.IsGroupFooterRow(14, gi));
+  band := Rect(0, 290, G.Width, 290 + G.FooterH);
+  AssertTrue('precondition: the subtotal changes the row',
+    AreaDiff(G, Rect(0, 280, G.Width, 290)) > 0);
+  AssertEquals('the band is not drawn into', 0, AreaDiff(G, band));
+end;
+
+{ #274: Red if a heading row scrolled under the top frozen rows (FixedRows) is drawn over
+  them: the frozen band compared as above. }
+procedure TTyGridGroupsTest.TestSyntheticRowsStayOutOfTheFrozenRows;
+var
+  G: TGroupGrid;
+  gi: Integer;
+begin
+  G := NewTallGroupGrid;
+  G.FixedRows := 1;                       { position 0, group 0's heading, stays on top }
+  G.ScrollBy(70);                         { position 4 (80..100) now at 10..30 }
+  AssertTrue('precondition: position 4 is a heading', G.IsGroupRow(4, gi));
+  AssertEquals('precondition: under the band''s edge', 10, G.RowRectAt(4).Top);
+  AssertTrue('precondition: the caption changes the row',
+    AreaDiff(G, Rect(0, 20, G.Width, 30)) > 0);
+  AssertEquals('the top frozen band is not drawn into', 0, AreaDiff(G, Rect(0, 0, G.Width, 20)));
+end;
+
+{ #274: the same under the bottom frozen rows (FixedRowsBottom). }
+procedure TTyGridGroupsTest.TestSyntheticRowsStayOutOfTheBottomFrozenRows;
+var
+  G: TGroupGrid;
+  gi: Integer;
+begin
+  G := NewTallGroupGrid;
+  G.FixedRowsBottom := 1;                 { the last data row stays at the bottom: 280..300 }
+  G.Height := G.Height + (300 - G.BodyHeight);
+  G.ScrollBy(50);                         { position 16 (320..340) now at 270..290 }
+  AssertTrue('precondition: position 16 is a heading', G.IsGroupRow(16, gi));
+  AssertEquals('precondition: across the band''s edge', 270, G.RowRectAt(16).Top);
+  AssertTrue('precondition: the caption changes the row',
+    AreaDiff(G, Rect(0, 270, G.Width, 280)) > 0);
+  AssertEquals('the bottom frozen band is not drawn into', 0,
+    AreaDiff(G, Rect(0, 280, G.Width, 300)));
 end;
 
 initialization
