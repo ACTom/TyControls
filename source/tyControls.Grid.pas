@@ -2929,7 +2929,11 @@ type
       without an event; the others are asked (OnGroupExpanding / OnGroupCollapsing) one by
       one, a refused one keeps its state; then the order is rebuilt once, and the done
       events fire with each changed group's index in it. }
-    procedure ChangeGroups(const APaths: array of string; const ACollapse: array of Boolean);
+    { AHints[i]: the index APaths[i]'s group had when the caller took the path, so that it
+      is found without a scan while nothing has moved (#289: it used to be handed the
+      position in APaths) }
+    procedure ChangeGroups(const APaths: array of string; const ACollapse: array of Boolean;
+      const AHints: array of Integer);
     function  GroupIndexOfPath(const APath: string; AHint: Integer = -1): Integer;
     { #278: with OnGetGroupKey, ask each displayed row's key once per level and order the
       rows by them, stably, so the user's own order stays inside equal keys. Nothing without
@@ -12759,7 +12763,7 @@ end;
 
 procedure TTyStringGrid.RevealRow(ARow: Integer);
 var
-  chain: array of Integer;
+  chain, hints: array of Integer;
   paths: array of string;
   states: array of Boolean;
   i, j, n, p, guard: Integer;
@@ -12808,7 +12812,9 @@ begin
         if FGroups[i].Rows[j] = ARow then
         begin
           SetLength(paths, n + 1);
+          SetLength(hints, n + 1);
           paths[n] := FGroups[i].Path;
+          hints[n] := i;
           Inc(n);
           Break;
         end;
@@ -12817,7 +12823,7 @@ begin
     begin
       SetLength(states, n);
       for i := 0 to n - 1 do states[i] := False;
-      ChangeGroups(paths, states);
+      ChangeGroups(paths, states, hints);
     end;
   end;
 end;
@@ -16389,7 +16395,7 @@ begin
 end;
 
 procedure TTyStringGrid.ChangeGroups(const APaths: array of string;
-  const ACollapse: array of Boolean);
+  const ACollapse: array of Boolean; const AHints: array of Integer);
 var
   i, g, k, n: Integer;
   allow, isCollapsed: Boolean;
@@ -16418,7 +16424,8 @@ begin
     k := FCollapsed.IndexOf(paths[i]);
     isCollapsed := k >= 0;
     if isCollapsed = ACollapse[i] then Continue;
-    g := GroupIndexOfPath(paths[i], i);
+    if i <= High(AHints) then g := GroupIndexOfPath(paths[i], AHints[i])
+    else g := GroupIndexOfPath(paths[i]);
     if g < 0 then Continue;
     allow := True;
     if ACollapse[i] then
@@ -16475,14 +16482,14 @@ procedure TTyStringGrid.ExpandGroup(AIndex: Integer);
 begin
   EnsureOrder;
   if (AIndex < 0) or (AIndex > High(FGroups)) then Exit;
-  ChangeGroups([FGroups[AIndex].Path], [False]);
+  ChangeGroups([FGroups[AIndex].Path], [False], [AIndex]);
 end;
 
 procedure TTyStringGrid.CollapseGroup(AIndex: Integer);
 begin
   EnsureOrder;
   if (AIndex < 0) or (AIndex > High(FGroups)) then Exit;
-  ChangeGroups([FGroups[AIndex].Path], [True]);
+  ChangeGroups([FGroups[AIndex].Path], [True], [AIndex]);
 end;
 
 procedure TTyStringGrid.ExpandGroupsToLevel(ALevel: Integer);
@@ -16490,16 +16497,19 @@ var
   i: Integer;
   paths: array of string;
   states: array of Boolean;
+  hints: array of Integer;
 begin
   EnsureOrder;
   SetLength(paths, Length(FGroups));
   SetLength(states, Length(FGroups));
+  SetLength(hints, Length(FGroups));
   for i := 0 to High(FGroups) do
   begin
     paths[i] := FGroups[i].Path;
     states[i] := FGroups[i].Level >= ALevel;
+    hints[i] := i;
   end;
-  ChangeGroups(paths, states);
+  ChangeGroups(paths, states, hints);
 end;
 
 procedure TTyStringGrid.OrderByGroupKeys;
@@ -16709,7 +16719,7 @@ begin
     也不是按单个键 —— 按单个键的话,"华东/上海"和"华北/上海"会被一起折叠。 }
   key := FGroups[AIndex].Path;
   { #279: through ChangeGroups, so a toggle (and the click that toggles) has its events. }
-  ChangeGroups([key], [FCollapsed.IndexOf(key) < 0]);
+  ChangeGroups([key], [FCollapsed.IndexOf(key) < 0], [AIndex]);
 end;
 
 function TTyStringGrid.GroupToggleRect(APos: Integer): TRect;
@@ -17023,12 +17033,14 @@ var
   gen: Cardinal;
 begin
   Result := '';
+  { #289: a group the grid does not have (an ungrouped grid has none) has no subtotal }
+  EnsureOrder;
+  if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
   kind := ColumnAggregate(ACol);
   if (kind = gagCustom) and not Assigned(FOnAggregate) then
     kind := gagNone;                       { #276: nobody to compute it }
   if kind <> gagNone then
   begin
-    EnsureOrder;
     gen := FGroupsGen;
     v := GroupAggregate(AGroupIndex, ACol, txt);
     { #276: OnAggregate's host regrouped: AGroupIndex names no group of the grid's now, and
@@ -17725,6 +17737,15 @@ begin
   { a group index or a path taken before this names nothing now }
   Inc(FGroupingGen);
   Inc(FGroupsGen);
+  { #289: an ungrouped grid has no groups. The order of an ungrouped grid is built without
+    BuildGroups, so the old groups would stay: GroupCount answered the old number, and the
+    calls that go over every group found them and fired their events. }
+  if n = 0 then
+  begin
+    SetLength(FGroups, 0);
+    SetLength(FGroupKeys, 0);
+    FGroupFooterCount := 0;
+  end;
   InvalidateOrder;
   UpdateScrollBars;
   Invalidate;
