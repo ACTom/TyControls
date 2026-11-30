@@ -68,8 +68,10 @@ procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
   reports HTTRANSPARENT inside the AZone band, which per MSDN makes the system keep hit-testing
   the windows underneath -- i.e. the form -- so the mapper runs and the pixels stay ours to
   paint. Nothing moves and nothing is inset; only the hit test changes. (This is for a form that
-  has a Surface. A form without one has no host to do this; it insets its client rect by the
-  zone in this mode instead -- TTyForm.AdjustClientRect, #301.)
+  has a Surface, which covers every pixel. A form without one needs nothing: wherever no child
+  window covers its edge, the form itself is under the mouse and its own WM_NCHITTEST answers --
+  the same points a Surface lets through; where a child does cover the edge, the child takes
+  the mouse on both kinds of form.)
 
   A control of the surface's own that sits flush in the band still takes the hit, because a child
   is above its parent in the search. That matches the shadow-on mode, where those pixels are OS
@@ -295,11 +297,11 @@ begin
           // band too, and a mouse over the edge is routed to the CHILD -- this window is never
           // hit-tested at all (measured with an alClient TTyFormSurface: hovering the
           // bottom-right corner produced 13 WM_NCHITTEST + 13 WM_NCMOUSEMOVE(HTBOTTOMRIGHT) with
-          // the shadow on, and 0 of each with it off). What keeps the mapper reachable: a
-          // TTyFormSurface answers HTTRANSPARENT in the band (TyWin32SetEdgePassthrough) and
-          // keeps its size; a form without a Surface insets its client rect by the border zone in
-          // this mode (TTyForm.AdjustClientRect, #301), so its children stop short of the band
-          // and the band's pixels belong to this window.
+          // the shadow on, and 0 of each with it off). What keeps the mapper reachable on such a
+          // form: the TTyFormSurface answers HTTRANSPARENT in the band
+          // (TyWin32SetEdgePassthrough). A form without a Surface is hit-tested itself wherever
+          // no child window covers its edge, so the mapper answers there with nothing added;
+          // where a child covers the edge the child takes the mouse, on both kinds of form.
           Result := 0;
           Exit;
         end;

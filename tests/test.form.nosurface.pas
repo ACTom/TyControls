@@ -4,11 +4,14 @@ unit test.form.nosurface;
 { #301: a TTyForm that holds its controls directly, without a TTyFormSurface.
 
   WHAT THE SURFACE DID BESIDES REACHING THE EDGE (#300 does that now). With window-shadow:false
-  the client is the whole window, so the resize band is client area. The Surface stays edge to
-  edge and answers HTTRANSPARENT there (TyWin32SetEdgePassthrough); a form without one insets its
-  client rect by the border zone in that mode, so its aligned children stop short of the band,
-  the band is the form's (hit-tested by its WM_NCHITTEST zone mapper) and shows its background.
-  The Win32-only part is under LCLWin32; the pictures and the erase colour hold everywhere.
+  the client is the whole window, so the resize band is client area. A Surface covers every pixel
+  of it, so it answers HTTRANSPARENT there (TyWin32SetEdgePassthrough) to let the form's own
+  WM_NCHITTEST answer. A form without a Surface needs nothing of the kind: wherever no child
+  window covers its edge, the form itself is under the mouse; where a child covers it, the child
+  takes the mouse -- as a child at the edge of a Surface does. Nothing is inset, in any mode, as
+  at c9b89401 (an inset tried here moved aligned controls and not the others, and moved the
+  resizable dialogs that never had a Surface). The Win32-only part is under LCLWin32; the
+  pictures and the erase colour hold everywhere.
 
   HOW. Forms shown off screen (-4000,-4000), as the other suites do: real windows, real
   alignment, real WM_NCHITTEST sent to the form's subclass procedure. Pictures are taken with
@@ -32,11 +35,11 @@ type
     procedure TearDown; override;
   published
     {$IFDEF LCLWin32}
-    procedure TestNoShadowInsetsTheClientByTheZone;
-    procedure TestNoShadowBandBelongsToTheFormAndResizes;
-    procedure TestWithTheShadowNothingIsInset;
+    procedure TestNothingIsInsetInEitherMode;
+    procedure TestNoShadowUncoveredEdgesAnswerTheResizeCodes;
+    procedure TestNoShadowAChildAtTheEdgeTakesTheMouse;
     procedure TestASurfaceFormIsNotInsetAndKeepsThePassthrough;
-    procedure TestTurningTheShadowBackOnDropsTheInset;
+    procedure TestAResizableDialogIsLaidOutEdgeToEdgeInEitherMode;
     {$ENDIF}
     procedure TestTheSolidBackgroundPicturesAreTheSame;
     procedure TestTheGradientBackgroundPicturesAreTheSame;
@@ -49,7 +52,7 @@ uses
   {$IFDEF LCLWin32}Windows,{$ENDIF}
   Types, Controls, Forms, Graphics, ExtCtrls, LCLType, LCLIntf, LMessages,
   tyControls.Types, tyControls.Base, tyControls.Controller, tyControls.Form, tyControls.FormSurface,
-  tyControls.Panel, tyControls.Button;
+  tyControls.Panel, tyControls.Button, tyControls.Dialogs.Font;
 
 const
   cSolidCss = 'TyForm { background: #2060A0; }';
@@ -141,45 +144,58 @@ begin
   Result := LPARAM(DWORD(Word(SmallInt(p.X))) or (DWORD(Word(SmallInt(p.Y))) shl 16));
 end;
 
-procedure TFormNoSurfaceTest.TestNoShadowInsetsTheClientByTheZone;
-var
-  f: TNsForm;
-  z: Integer;
+function ChildAt(f: TNsForm; AX, AY: Integer): HWND;
+var cp: Windows.POINT;
 begin
-  // Red without TTyForm.AdjustClientRect on Win32: the panel then covers the whole client.
-  f := TNsForm(NewForm(False, False));
-  AddPanel(f);
-  z := f.Zone;
-  AssertTrue('setup: a zone', z > 0);
-  AssertEquals('left', z, f.Panel.Left);
-  AssertEquals('top', z, f.Panel.Top);
-  AssertEquals('right', f.ClientWidth - z, f.Panel.Left + f.Panel.Width);
-  AssertEquals('bottom', f.ClientHeight - z, f.Panel.Top + f.Panel.Height);
+  cp.X := AX;
+  cp.Y := AY;
+  Result := ChildWindowFromPointEx(f.Handle, cp, CWP_SKIPINVISIBLE);
 end;
 
-procedure TFormNoSurfaceTest.TestNoShadowBandBelongsToTheFormAndResizes;
+procedure TFormNoSurfaceTest.TestNothingIsInsetInEitherMode;
+var
+  f: TNsForm;
+  bar: TTyTitleBar;
+  shadow: Boolean;
+begin
+  // Red if a client inset comes back in either mode (the title bar then leaves 0,0).
+  for shadow := False to True do
+  begin
+    f := TNsForm(NewForm(shadow, False));
+    bar := TTyTitleBar.Create(f);
+    bar.Parent := f;
+    bar.Align := alTop;
+    f.TitleBar := bar;
+    AddPanel(f);
+    Pump;
+    AssertEquals(BoolToStr(shadow, 'shadow', 'no shadow') + ': title bar left', 0, bar.Left);
+    AssertEquals('title bar top', 0, bar.Top);
+    AssertEquals('title bar width', f.ClientWidth, bar.Width);
+    AssertEquals('panel left', 0, f.Panel.Left);
+    AssertEquals('panel top', bar.Height, f.Panel.Top);
+    AssertEquals('panel right', f.ClientWidth, f.Panel.Left + f.Panel.Width);
+    AssertEquals('panel bottom', f.ClientHeight, f.Panel.Top + f.Panel.Height);
+  end;
+end;
+
+procedure TFormNoSurfaceTest.TestNoShadowUncoveredEdgesAnswerTheResizeCodes;
 var
   f: TNsForm;
   w, h: Integer;
-  mid: Windows.POINT;
 
   procedure Check(const AName: string; AX, AY: Integer; AHit: LRESULT);
-  var cp: Windows.POINT;
   begin
-    cp.X := AX;
-    cp.Y := AY;
-    AssertTrue(AName + ': no child under the band',
-      ChildWindowFromPointEx(f.Handle, cp, CWP_SKIPINVISIBLE) = f.Handle);
+    AssertTrue(AName + ': no child window there', ChildAt(f, AX, AY) = f.Handle);
     AssertEquals(AName + ': the form''s hit test', AHit,
       SendMessage(f.Handle, WM_NCHITTEST, 0, ScreenLParam(f, AX, AY)));
   end;
 
 begin
-  // Red without the inset: the panel's window is then under every one of these points.
+  // Red if the form's subclass stops mapping its edge zone (WM_NCHITTEST) in the no-shadow mode.
   f := TNsForm(NewForm(False, False));
-  AddPanel(f);
   w := f.ClientWidth;
   h := f.ClientHeight;
+  AssertEquals('setup: no shadow, the client is the whole window', f.Width, w);
   Check('left', 1, h div 2, HTLEFT);
   Check('right', w - 2, h div 2, HTRIGHT);
   Check('top', w div 2, 1, HTTOP);
@@ -188,23 +204,20 @@ begin
   Check('top-right', w - 2, 1, HTTOPRIGHT);
   Check('bottom-left', 1, h - 2, HTBOTTOMLEFT);
   Check('bottom-right', w - 2, h - 2, HTBOTTOMRIGHT);
-  mid.X := w div 2;
-  mid.Y := h div 2;
-  AssertTrue('the middle is the panel''s',
-    ChildWindowFromPointEx(f.Handle, mid, CWP_SKIPINVISIBLE) = f.Panel.Handle);
+  AssertEquals('the middle is client', HTCLIENT,
+    SendMessage(f.Handle, WM_NCHITTEST, 0, ScreenLParam(f, w div 2, h div 2)));
 end;
 
-procedure TFormNoSurfaceTest.TestWithTheShadowNothingIsInset;
+procedure TFormNoSurfaceTest.TestNoShadowAChildAtTheEdgeTakesTheMouse;
 var
   f: TNsForm;
 begin
-  // Red if the inset also applies with the shadow on (the band is OS frame then).
-  f := TNsForm(NewForm(True, False));
+  // Red if the form's client is inset (the panel then no longer reaches the edge).
+  f := TNsForm(NewForm(False, False));
   AddPanel(f);
-  AssertEquals('left', 0, f.Panel.Left);
-  AssertEquals('top', 0, f.Panel.Top);
-  AssertEquals('width', f.ClientWidth, f.Panel.Width);
-  AssertEquals('height', f.ClientHeight, f.Panel.Height);
+  AssertTrue('the panel is under the left edge', ChildAt(f, 1, f.ClientHeight div 2) = f.Panel.Handle);
+  AssertTrue('and under the bottom-right corner',
+    ChildAt(f, f.ClientWidth - 2, f.ClientHeight - 2) = f.Panel.Handle);
 end;
 
 procedure TFormNoSurfaceTest.TestASurfaceFormIsNotInsetAndKeepsThePassthrough;
@@ -224,21 +237,48 @@ begin
     SendMessage(f.Host.Handle, WM_NCHITTEST, 0, ScreenLParam(f, f.ClientWidth div 2, f.ClientHeight div 2)));
 end;
 
-procedure TFormNoSurfaceTest.TestTurningTheShadowBackOnDropsTheInset;
+procedure TFormNoSurfaceTest.TestAResizableDialogIsLaidOutEdgeToEdgeInEitherMode;
 var
-  f: TNsForm;
+  d: TTyFontForm;
+  i: Integer;
+  c: TControl;
+  shadow, top, bottom: Boolean;
 begin
-  // Red without the ReAlign when the mode changes: the panel keeps the old inset.
-  f := TNsForm(NewForm(False, False));
-  AddPanel(f);
-  AssertTrue('setup: inset', f.Panel.Left > 0);
-  f.StyleOverride := '';
-  Pump;
-  AssertEquals('left', 0, f.Panel.Left);
-  AssertEquals('width', f.ClientWidth, f.Panel.Width);
-  f.StyleOverride := 'window-shadow: false';
-  Pump;
-  AssertEquals('and back', f.Zone, f.Panel.Left);
+  // Red if a resizable TTyDialog (which never had a Surface) is inset in either mode, as it was
+  // not at c9b89401: its title bar at 0,0, its button bar on the bottom edge, both full width.
+  for shadow := False to True do
+  begin
+    d := TTyFontForm.CreateNew(nil);
+    FForms.Add(d);
+    AssertTrue('setup: resizable', d.Resizable);
+    if not shadow then d.StyleOverride := 'window-shadow: false';
+    d.SetBounds(-4000, -4000, 520, 420);
+    d.Visible := True;
+    Pump;
+    top := False;
+    bottom := False;
+    for i := 0 to d.ControlCount - 1 do
+    begin
+      c := d.Controls[i];
+      if not c.Visible then Continue;
+      if c.Align = alTop then
+      begin
+        AssertEquals(BoolToStr(shadow, 'shadow', 'no shadow') + ': ' + c.ClassName + ' left', 0, c.Left);
+        AssertEquals(c.ClassName + ' width', d.ClientWidth, c.Width);
+        if c.Top = 0 then top := True;
+      end;
+      if c.Align = alBottom then
+      begin
+        AssertEquals(c.ClassName + ' left', 0, c.Left);
+        AssertEquals(c.ClassName + ' width', d.ClientWidth, c.Width);
+        // its own BorderSpacing below it, and nothing else
+        if c.Top + c.Height + c.BorderSpacing.Around + c.BorderSpacing.Bottom = d.ClientHeight then
+          bottom := True;
+      end;
+    end;
+    AssertTrue(BoolToStr(shadow, 'shadow', 'no shadow') + ': something at the top edge', top);
+    AssertTrue(BoolToStr(shadow, 'shadow', 'no shadow') + ': something at the bottom edge', bottom);
+  end;
 end;
 {$ENDIF}
 
