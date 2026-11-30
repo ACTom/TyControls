@@ -88,6 +88,7 @@ type
     procedure TestTheSamplesFirstColumnFitsOnOneLine;
     procedure TestAFittedColumnTakesItsCellsLongestLine;
     procedure TestTheFitMeasuresTheRowsItChanges;
+    procedure TestTheFitIsTheSameWhateverTheAlignment;
     procedure TestRowEdgeSetsAtLeast;
     procedure TestTheRowBandIsItsLineAndJustBelowIt;
     procedure TestEscAndNoMoveChangeNothing;
@@ -894,6 +895,7 @@ var
   a: TRect;
   seen: array of Integer;
   found, indented: Boolean;
+  al: TTyParaAlign;
 begin
   FreeAndNil(FRich);
   GRealDevice := True;
@@ -919,8 +921,18 @@ begin
       if r > 0 then B.Row;
       B.Cell;
       s := AItems[r];
-      indented := (s <> '') and (s[1] = '>');
-      if (s <> '') and (s[1] in ['!', '>']) then Delete(s, 1, 1);
+      indented := False;
+      al := paraLeft;
+      while (s <> '') and (s[1] in ['!', '>', '^', '}', '=']) do
+      begin
+        case s[1] of
+          '>': indented := True;
+          '^': al := paraCenter;
+          '}': al := paraRight;
+          '=': al := paraJustify;
+        end;
+        Delete(s, 1, 1);
+      end;
       parts.Delimiter := '|';
       parts.StrictDelimiter := True;
       parts.DelimitedText := s;
@@ -928,6 +940,7 @@ begin
       begin
         if k > 0 then B.Paragraph;
         if indented then B.Indent(18, 0, 9);
+        if al <> paraLeft then B.Align(al);
         B.Text(parts[k]);
       end;
       B.Cell.Text('x');
@@ -1058,6 +1071,48 @@ begin
     StringOfChar('o', 12) + ' ' + StringOfChar('n', 12) + ' ' + StringOfChar('m', 12) + ' ' +
     StringOfChar('l', 12), 'Total'], 96, 100, 0, e0);
   AssertEquals('the short cells stay on a line', '', r);
+end;
+
+{ The fit does not depend on the alignment: a column of centred, right-aligned or justified
+  cells (one word, several words, Chinese and English, with and without an indent) is as wide
+  as the same column left-aligned, and no cell of it wraps. }
+procedure TTyRichTableResizeTest.TestTheFitIsTheSameWhateverTheAlignment;
+const
+  Marks: array[0..2] of string = ('^', '}', '=');
+  Texts: array[0..8] of string = ('Item', 'The quick brown fox', 'ab|jumps over the lazy dog',
+    'one two' + #11 + 'three four five six', 'indented words of a cell',
+    #$E5#$93#$81#$E5#$90#$8D, #$E7#$AC#$94#$E8#$AE#$B0#$E6#$9C#$AC#$E5#$92#$8C#$E9#$93#$85#$E7#$AC#$94,
+    #$E6#$A9#$A1 + ' ' + #$E7#$9A#$AE + ' ' + #$E7#$AC#$94#$E8#$AE#$B0#$E6#$9C#$AC, 'Total');
+  Ppis: array[0..1] of Integer = (96, 144);
+  Zooms: array[0..1] of Integer = (100, 175);
+var
+  m, i, p, z, k, eLeft, e: Integer;
+  items, plain: array of string;
+  r, bad: string;
+begin
+  bad := '';
+  for p := 0 to High(Ppis) do
+    for z := 0 to High(Zooms) do
+      for i := 0 to 1 do
+      begin
+        // i = 1: every cell with an indent
+        SetLength(plain, Length(Texts));
+        for k := 0 to High(Texts) do
+          if i = 1 then plain[k] := '>' + Texts[k] else plain[k] := Texts[k];
+        r := FitLongestLine(plain, Ppis[p], Zooms[z], 0, eLeft);
+        if r <> '' then bad := bad + Format(' left %d/%d/%d:%s', [Ppis[p], Zooms[z], i, r]);
+        for m := 0 to High(Marks) do
+        begin
+          SetLength(items, Length(Texts));
+          for k := 0 to High(Texts) do
+            if i = 1 then items[k] := '>' + Marks[m] + Texts[k] else items[k] := Marks[m] + Texts[k];
+          r := FitLongestLine(items, Ppis[p], Zooms[z], 0, e);
+          if r <> '' then bad := bad + Format(' %s %d/%d/%d:%s', [Marks[m], Ppis[p], Zooms[z], i, r]);
+          if e <> eLeft then bad := bad + Format(' %s %d/%d/%d: edge %d, left-aligned %d',
+            [Marks[m], Ppis[p], Zooms[z], i, e, eLeft]);
+        end;
+      end;
+  AssertEquals('the fit by alignment', '', bad);
 end;
 
 { The rows the fit measures are the rows that get the width: with the first two cells selected,
