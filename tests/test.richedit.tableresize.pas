@@ -68,6 +68,8 @@ type
     procedure Sel(AAnchor, ACaret: TTyRichPos);
     procedure Drag(AX, AY, ADX, ADY: Integer; AShift: TShiftState = []);
     function FitSampleColumn(const AItems: array of string; APPI, AZoom: Integer): string;
+    function FitLongestLine(const AItems: array of string; APPI, AZoom: Integer;
+      AState: Integer; out AEdge0: Integer): string;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -84,6 +86,8 @@ type
     procedure TestMinimumWidth;
     procedure TestDoubleClickFitsTheColumn;
     procedure TestTheSamplesFirstColumnFitsOnOneLine;
+    procedure TestAFittedColumnTakesItsCellsLongestLine;
+    procedure TestTheFitMeasuresTheRowsItChanges;
     procedure TestRowEdgeSetsAtLeast;
     procedure TestTheRowBandIsItsLineAndJustBelowIt;
     procedure TestEscAndNoMoveChangeNothing;
@@ -868,6 +872,205 @@ begin
       if r <> '' then bad := bad + Format(' CJK %d/%d:%s', [Ppis[i], Zooms[j], r]);
     end;
   AssertEquals('wrapping after the fit', '', bad);
+end;
+
+{ A table of AItems.Length rows and two columns, the first 2400 twips wide, the cells of the first
+  column AItems (a '|' starts a paragraph in the cell; a line break is #11), the second 'x'; the
+  real device, at APPI and AZoom. The first column's edge double clicked in the state AState
+  (0: the caret in the first cell; 1: the first cell selected; 2: the first two cells selected).
+  Answers '' or what wrapped: every cell paragraph must stand on as many lines as it has line
+  breaks plus one - except a cell of AItems that begins with '!' (its text is too long for the
+  text's width: it may wrap, and the others must not). AEdge0 is the first row's first edge
+  after the fit. }
+function TTyRichTableResizeTest.FitLongestLine(const AItems: array of string; APPI, AZoom: Integer;
+  AState: Integer; out AEdge0: Integer): string;
+var
+  B: TTyRichBuilder;
+  r, k, t, f, l, i, j, n, expect, tops: Integer;
+  parts: TStringList;
+  s: string;
+  b2: TIntArray;
+  y: Integer;
+  a: TRect;
+  seen: array of Integer;
+  found, indented: Boolean;
+begin
+  FreeAndNil(FRich);
+  GRealDevice := True;
+  try
+    FRich := TResizeRich.Create(nil);
+  finally
+    GRealDevice := False;
+  end;
+  FRich.Refusals := TStringList.Create;
+  FRich.Controller := FCtl;
+  FRich.OnEditRefused := @FRich.Refused;
+  FRich.Font.PixelsPerInch := APPI;
+  FRich.WrapMode := rwmWindow;
+  FRich.Zoom := AZoom;
+  FRich.SetBounds(0, 0, 1400, 500);
+  parts := TStringList.Create;
+  B := FRich.NewBuilder;
+  try
+    B.Text('before');
+    B.Table([2400, 1500]);
+    for r := 0 to High(AItems) do
+    begin
+      if r > 0 then B.Row;
+      B.Cell;
+      s := AItems[r];
+      indented := (s <> '') and (s[1] = '>');
+      if (s <> '') and (s[1] in ['!', '>']) then Delete(s, 1, 1);
+      parts.Delimiter := '|';
+      parts.StrictDelimiter := True;
+      parts.DelimitedText := s;
+      for k := 0 to parts.Count - 1 do
+      begin
+        if k > 0 then B.Paragraph;
+        if indented then B.Indent(18, 0, 9);
+        B.Text(parts[k]);
+      end;
+      B.Cell.Text('x');
+    end;
+    B.EndTable;
+    B.Paragraph.Text('after');
+    FRich.SetContent(B);
+  finally
+    B.Free;
+    parts.Free;
+  end;
+  FRich.UpdateView;
+  t := -1;
+  for k := 0 to FRich.Document.Text.ParaCount - 1 do
+    if FRich.Document.CellAt(k) <> nil then
+    begin
+      t := k;
+      Break;
+    end;
+  AssertTrue('a table', t >= 0);
+  FRich.Document.TableCellParas(t, 0, 0, f, l);
+  case AState of
+    0: FRich.SelStart := FRich.Document.Text.ParaStart(f);
+    1:
+      begin
+        FRich.SelStart := FRich.Document.Text.ParaStart(f);
+        FRich.SelLength := FRich.Document.Text.ParaStart(l) + FRich.Document.Text.ParaLength(l) + 1 -
+          FRich.SelStart;
+      end;
+    2:
+      begin
+        FRich.SelStart := FRich.Document.Text.ParaStart(f);
+        FRich.Document.TableCellParas(t, 1, 0, f, l);
+        FRich.SelLength := FRich.Document.Text.ParaStart(l) + FRich.Document.Text.ParaLength(l) + 1 -
+          FRich.SelStart;
+      end;
+  end;
+  FRich.UpdateView;
+  FRich.Document.TableCellParas(t, 0, 0, f, l);
+  a := FRich.PositionRect(FRich.Document.Text.ParaStart(f), False);
+  y := (a.Top + a.Bottom) div 2;
+  b2 := Bands(y);
+  AssertTrue('the edges', Length(b2) >= 2);
+  FRich.Press(b2[1], y);
+  FRich.Release(b2[1], y);
+  FRich.Press(b2[1], y, [ssDouble]);
+  FRich.Release(b2[1], y);
+  FRich.UpdateView;
+  FRich.Document.TableCellParas(t, 0, 0, f, l);
+  AEdge0 := FRich.Document.CellAt(f).Row.CellEdges[0];
+  Result := '';
+  for r := 0 to High(AItems) do
+  begin
+    if (AItems[r] <> '') and (AItems[r][1] = '!') then Continue;
+    if (AState > 0) and (r >= AState) then Continue;
+    AssertTrue('the cell', FRich.Document.TableCellParas(t, r, 0, f, l));
+    for i := f to l do
+    begin
+      n := FRich.Document.Text.ParaLength(i);
+      expect := 1;
+      for j := 0 to n - 1 do
+        if FRich.Document.Text.GetText(FRich.Document.Text.ParaStart(i) + j, 1) = #11 then Inc(expect);
+      seen := nil;
+      for j := 0 to n - 1 do
+      begin
+        a := FRich.PositionRect(FRich.Document.Text.ParaStart(i) + j, False);
+        found := False;
+        for tops := 0 to High(seen) do
+          if seen[tops] = a.Top then found := True;
+        if not found then
+        begin
+          SetLength(seen, Length(seen) + 1);
+          seen[High(seen)] := a.Top;
+        end;
+      end;
+      if (n > 0) and (Length(seen) > expect) then
+        Result := Result + Format(' [row %d para %d: %d lines for %d]', [r, i - f, Length(seen), expect]);
+    end;
+  end;
+end;
+
+procedure TTyRichTableResizeTest.TestAFittedColumnTakesItsCellsLongestLine;
+const
+  Ppis: array[0..3] of Integer = (96, 120, 144, 168);
+  Zooms: array[0..2] of Integer = (100, 125, 175);
+var
+  i, j, e0: Integer;
+  bad, r: string;
+  cjk, en: array of string;
+begin
+  // several words per cell, two paragraphs in a cell (the longer one decides), a line break
+  // inside a paragraph ends a line (the longer line decides)
+  SetLength(en, 9);
+  en[0] := 'Item';
+  en[1] := 'The quick brown fox';
+  en[2] := 'ab|jumps over the lazy dog';
+  en[3] := 'one two' + #11 + 'three four five six';
+  en[4] := 'Notebook';
+  en[5] := 'Total';
+  en[6] := '>indented text of a cell';
+  en[7] := 'tab' + #9 + 'separated words';
+  en[8] := '>' + 'two' + '|' + 'paragraphs in an indent';
+  SetLength(cjk, 7);
+  cjk[0] := #$E5#$93#$81#$E5#$90#$8D;
+  cjk[1] := #$E7#$AC#$94#$E8#$AE#$B0#$E6#$9C#$AC#$E5#$92#$8C#$E9#$93#$85#$E7#$AC#$94;
+  cjk[2] := #$E6#$A9#$A1#$E7#$9A#$AE + '|' + #$E7#$AC#$94#$E8#$AE#$B0#$E6#$9C#$AC#$E5#$92#$8C#$E6#$A9#$A1#$E7#$9A#$AE#$E5#$85#$A8#$E9#$83#$A8;
+  cjk[3] := #$E5#$90#$88#$E8#$AE#$A1 + #11 + #$E7#$AC#$94#$E8#$AE#$B0#$E6#$9C#$AC#$E5#$92#$8C;
+  cjk[4] := #$E6#$A9#$A1#$E7#$9A#$AE + ' ' + #$E7#$AC#$94 + ' ' + #$E7#$AC#$94#$E8#$AE#$B0#$E6#$9C#$AC;
+  cjk[5] := #$E5#$90#$88#$E8#$AE#$A1;
+  cjk[6] := '>' + #$E7#$AC#$94#$E8#$AE#$B0#$E6#$9C#$AC#$E5#$92#$8C#$E9#$93#$85#$E7#$AC#$94;
+  bad := '';
+  for i := 0 to High(Ppis) do
+    for j := 0 to High(Zooms) do
+    begin
+      r := FitLongestLine(en, Ppis[i], Zooms[j], 0, e0);
+      if r <> '' then bad := bad + Format(' EN %d/%d:%s', [Ppis[i], Zooms[j], r]);
+      r := FitLongestLine(cjk, Ppis[i], Zooms[j], 0, e0);
+      if r <> '' then bad := bad + Format(' CJK %d/%d:%s', [Ppis[i], Zooms[j], r]);
+    end;
+  AssertEquals('a cell wraps after the fit', '', bad);
+  // a column of short words is narrower than its start
+  FitLongestLine(['Item', 'Total'], 96, 100, 0, e0);
+  AssertTrue(Format('narrowed (%d)', [e0]), e0 < 1200);
+  // a text too long for the text's width wraps; the others stay on a line
+  r := FitLongestLine(['Item', '!' + StringOfChar('w', 12) + ' ' + StringOfChar('v', 12) + ' ' +
+    StringOfChar('u', 12) + ' ' + StringOfChar('t', 12) + ' ' + StringOfChar('s', 12) + ' ' +
+    StringOfChar('r', 12) + ' ' + StringOfChar('q', 12) + ' ' + StringOfChar('p', 12) + ' ' +
+    StringOfChar('o', 12) + ' ' + StringOfChar('n', 12) + ' ' + StringOfChar('m', 12) + ' ' +
+    StringOfChar('l', 12), 'Total'], 96, 100, 0, e0);
+  AssertEquals('the short cells stay on a line', '', r);
+end;
+
+{ The rows the fit measures are the rows that get the width: with the first two cells selected,
+  the third row's long text neither widens the column nor is measured. }
+procedure TTyRichTableResizeTest.TestTheFitMeasuresTheRowsItChanges;
+var
+  r: string;
+  e0, e1: Integer;
+begin
+  r := FitLongestLine(['Item', 'Pencil', 'A much longer cell on a single line'], 96, 100, 2, e0);
+  AssertEquals('the selected rows stand on a line', '', r);
+  FitLongestLine(['Item', 'Pencil', 'A much longer cell on a single line'], 96, 100, 0, e1);
+  AssertTrue(Format('every row measured: wider (%d, %d)', [e0, e1]), e1 > e0);
 end;
 
 { ---- rows ---- }

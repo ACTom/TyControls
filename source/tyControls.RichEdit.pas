@@ -2043,7 +2043,7 @@ type
     procedure EdgeMove(X, Y: Integer; AShift: TShiftState);
     procedure CancelEdgeDrag;
     procedure EdgeRelease(X, Y: Integer; AShift: TShiftState);
-    function WidestRun(APara: Integer): Integer;
+    function WidestLine(APara: Integer): Integer;
     function FitColumnAt(APara, ACell: Integer): Boolean;
     function CaretEdgePara(out APara, ACell: Integer; ATell: Boolean): Boolean;
     function CellTarget(out ATablePos: TTyRichPos; out ARow0, ACol0, ARow1, ACol1: Integer;
@@ -24018,27 +24018,29 @@ begin
   end;
 end;
 
-{ The widest unbreakable run of paragraph APara (raster pixels): its fragments laid out on one
-  line, the widths between spaces, tabs and breaks added up. }
-function TTyCustomRichEdit.WidestRun(APara: Integer): Integer;
+{ The width paragraph APara asks to stand on lines of its own (raster pixels): laid out
+  without wrapping, each of its lines - a forced line break ends one - from the left of the
+  text area to the end of its last character (the indents, tabs and the spaces between words
+  count, the spaces at the end of a line do not), the widest of them, and the right indent. }
+function TTyCustomRichEdit.WidestLine(APara: Integer): Integer;
 var
   L: TTyParaLayout;
-  i, run: Integer;
-  f: TTyRichFragment;
+  i, w, ri: Integer;
+  ln: TTyRichLine;
 begin
   Result := 0;
   L := FLayouter.LayoutPara(FDoc, APara, CRichNoWrap, FLayoutPPI, FLayoutZoom);
   try
-    run := 0;
-    for i := 0 to L.FragmentCount - 1 do
+    for i := 0 to L.LineCount - 1 do
     begin
-      f := L.Fragments[i];
-      if f.Kind in [rfkSpace, rfkTab, rfkBreak] then run := 0
-      else
-      begin
-        Inc(run, f.Natural);
-        if run > Result then Result := run;
-      end;
+      ln := L.Lines[i];
+      w := ln.Left + ln.ContentWidth;
+      if w > Result then Result := w;
+    end;
+    if Result > 0 then
+    begin
+      ri := FDoc.Formats.ParaFormat(FDoc.ParaFormatOf(APara)).RightIndent;
+      if ri > 0 then Inc(Result, TyRichTwipsToPx(ri, FLayoutPPI, FLayoutZoom));
     end;
   finally
     L.Release;
@@ -24071,7 +24073,7 @@ begin
 end;
 
 { The column of cell ACell of the row paragraph APara is in takes the width of its widest
-  content - the longest unbreakable run of its cells (in the selected rows, else every row)
+  content - the longest line of its cells (in the selected rows, else every row)
   and their padding, at most the text's width - and the columns right of it shift. One step. }
 function TTyCustomRichEdit.FitColumnAt(APara, ACell: Integer): Boolean;
 var
@@ -24120,7 +24122,7 @@ begin
       if ri < r0 then Continue;
       if ri > r1 then Break;
       if rc.Index <> ACell then Continue;
-      w := WidestRun(k);
+      w := WidestLine(k);
       if ACell = 0 then n := cur.CellEdges[0] - cur.Format.Row.LeftTwips
       else if ACell < cur.CellCount then n := cur.CellEdges[ACell] - cur.CellEdges[ACell - 1]
       else n := 1;
@@ -24323,7 +24325,9 @@ var
       n := e[j] - l;
       if j > 0 then Inc(l, AShift);
       p := TyRichEffectiveCellProps(cur.Format, j, Math.Max(1, n));
-      wc := TwipsOfRaster(WidestRun(k)) + Math.Max(0, p.Pad[rcsLeft]) + Math.Max(0, p.Pad[rcsRight]);
+      wc := TwipsOfRaster(WidestLine(k)) + Math.Max(0, p.Pad[rcsLeft]) + Math.Max(0, p.Pad[rcsRight]);
+      // (no more than the text's width, as the fit's: a longer line wraps)
+      if (FLayoutWidth > 0) and (wc > TwipsOfRaster(FLayoutWidth)) then wc := TwipsOfRaster(FLayoutWidth);
       Result := Math.Max(Result, l + wc);
     end;
   end;
