@@ -9743,6 +9743,7 @@ var
   txt: string;
   padL, padR: Integer;
   ap: TTyGridCellAppearance;
+  isTree: Boolean;
 begin
   { 只遍历可视窗口 —— 一百万行的表在这里也只走几十行。这是虚拟化的全部实现:
     控件从不持有数据,也从不遍历全部行。 }
@@ -9783,15 +9784,29 @@ begin
       if not ShouldDrawCellText(colIdx, dataRow) then Continue;
 
       { #280: the tree lines, under the text -- on an empty cell too, or they would break }
-      if (FTreeColumn >= 0) and (colIdx = FTreeColumn) then
+      isTree := (FTreeColumn >= 0) and (colIdx = FTreeColumn);
+      if isTree then
+      begin
         DrawTreeLines(P, dataRow, AFrame);
+        { the mark too, text or no text: it was drawn after the check for an empty cell, so
+          a node whose cell was empty had its lines (and the gap for its box) and a mark
+          that could be clicked, but no mark to see (#280) }
+        ap := CellAppearance(colIdx, dataRow, row, AFrame);
+        { #287: the whole mark, laid out in the whole cell; DrawTreeMark cuts it to the part
+          in view, which is what TreeToggleRect answers for a click }
+        treeTg := TreeMarkRect(dataRow);
+        if not IsRectEmpty(treeTg) then
+          { 展开时朝下、折叠时朝阅读前进的方向 —— 与分组行的三角同一个约定,
+            也确实是同一个函数(见 DrawToggleGlyph)。 }
+          DrawTreeMark(P, dataRow, treeTg, NodeCollapsedOf(dataRow), ap.TextColor, AFrame);
+      end;
 
       txt := DisplayCellText(colIdx, dataRow);
       if txt = '' then Continue;
 
       { 先让开格线(线压在边界上、两侧各一半),再上左右内边距。
         线宽 <= 1 时 TyGridCellContentRect 是恒等的,与从前逐像素一致。 }
-      ap := CellAppearance(colIdx, dataRow, row, AFrame);
+      if not isTree then ap := CellAppearance(colIdx, dataRow, row, AFrame);
       cell := TyGridCellContentRect(CellRect(colIdx, dataRow), M);
       { 内边距与缩进都在**格子的阅读空间**里加,最后整块反射回屏幕。
         padL/padR 是主题给的左右内边距,RTL 下"起点那一侧"是右 ——
@@ -9803,18 +9818,6 @@ begin
       if (FTreeColumn >= 0) and (colIdx = FTreeColumn) then
         Inc(textR.Left, TreeContentLeft(colIdx, dataRow));
       textR := ToScreenRect(textR);
-      if (FTreeColumn >= 0) and (colIdx = FTreeColumn) then
-      begin
-        { #287: the whole mark, laid out in the whole cell; DrawTreeMark cuts it to the part
-          in view, which is what TreeToggleRect answers for a click }
-        treeTg := TreeMarkRect(dataRow);
-        if not IsRectEmpty(treeTg) then
-        begin
-          { 展开时朝下、折叠时朝阅读前进的方向 —— 与分组行的三角同一个约定,
-            也确实是同一个函数(见 DrawToggleGlyph)。 }
-          DrawTreeMark(P, dataRow, treeTg, NodeCollapsedOf(dataRow), ap.TextColor, AFrame);
-        end;
-      end;
       if textR.Right <= textR.Left then Continue;
 
       { 文字按**完整**单元格排版,再裁到可见部分 —— 半掩的单元格应当被裁掉一截,
