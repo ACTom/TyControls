@@ -54,6 +54,10 @@ type
     FKeyCalls: Integer;
     FKeyLog: string;           { 'col:row' of every OnGetGroupKey call }
     FKeyUpper: Boolean;        { HookGroupKey upper-cases column 2's key }
+    FGroupLog: string;
+    FRefuseKey: string;
+    FEdCheck: string;
+    FInsertOnExpand: Boolean;
     function  NewGrid: TGroupGrid;
     { A, B, A, B, A in column 0; 10, 1, 20, 2, 30 in column 1. }
     function  NewRegionGrid: TGroupGrid;
@@ -76,6 +80,15 @@ type
     function  NewDateGrid: TGroupGrid;
     function  KeysOf(G: TGroupGrid): string;
     function  DataOrder(G: TGroupGrid): string;
+    { Group events, logged as E?g / C?g (asked) and E!g / C!g (done); FRefuseKey's group is
+      refused. FEdCheck: in the done events, record whether the grid already shows the new
+      state. FInsertOnExpand: the expanding event adds a row whose key sorts first. }
+    procedure HookGroupExpanding(Sender: TObject; AGroupIndex: Integer; var AAllow: Boolean);
+    procedure HookGroupCollapsing(Sender: TObject; AGroupIndex: Integer; var AAllow: Boolean);
+    procedure HookGroupExpanded(Sender: TObject; AGroupIndex: Integer);
+    procedure HookGroupCollapsed(Sender: TObject; AGroupIndex: Integer);
+    procedure WatchGroups(G: TGroupGrid);
+    function  CollapsedKeys(G: TGroupGrid): string;
     { One letter per display position: G heading, F footer, d data. }
     function  Kinds(G: TGroupGrid): string;
     function  FirstPosOf(G: TGroupGrid; AKind: TTyGridRowKind; AGroup: Integer = -1): Integer;
@@ -136,6 +149,18 @@ type
     procedure TestTheUsersSortStillOrdersInsideAGroup;
     procedure TestTheKeyIsAskedOncePerRow;
     procedure TestWithoutTheEventNothingChanges;
+    { --- G6: expanding and collapsing groups from code, with events (#279) --- }
+    procedure TestExpandGroupExpandsOnlyThatGroup;
+    procedure TestCollapseGroupCollapsesOnlyThatGroup;
+    procedure TestExpandGroupsToLevel;
+    procedure TestExpandingCanBeRefused;
+    procedure TestCollapsingCanBeRefused;
+    procedure TestEventsFireOncePerChangedGroup;
+    procedure TestNoEventWhenNothingChanges;
+    procedure TestDoneEventsComeAfterTheRebuild;
+    procedure TestAClickOnAGroupRowFiresTheEvents;
+    procedure TestToggleGroupFiresTheEvents;
+    procedure TestTheIndexInTheEventIsTheGroupsNewIndex;
   end;
 
 implementation
@@ -1660,6 +1685,264 @@ begin
   AssertEquals('order', '|4|1|3|2|0', DataOrder(G));
   G.SortByColumn(1, sdDescending);
   AssertEquals('the grid''s direction orders the groups', '|0|2|3|1|4', DataOrder(G));
+end;
+
+{ ==== G6: expanding and collapsing groups from code, with events (#279) ==== }
+
+procedure TTyGridGroupsTest.HookGroupExpanding(Sender: TObject; AGroupIndex: Integer;
+  var AAllow: Boolean);
+var
+  G: TGroupGrid;
+begin
+  G := Sender as TGroupGrid;
+  FGroupLog := FGroupLog + 'E?' + G.GroupInfo(AGroupIndex).Key + ';';
+  if G.GroupInfo(AGroupIndex).Key = FRefuseKey then AAllow := False;
+  if FInsertOnExpand then
+  begin
+    FInsertOnExpand := False;
+    G.RowCount := G.RowCount + 1;
+    G.Cells[0, G.RowCount - 1] := '0';   { sorts before every other key }
+  end;
+end;
+
+procedure TTyGridGroupsTest.HookGroupCollapsing(Sender: TObject; AGroupIndex: Integer;
+  var AAllow: Boolean);
+var
+  G: TGroupGrid;
+begin
+  G := Sender as TGroupGrid;
+  FGroupLog := FGroupLog + 'C?' + G.GroupInfo(AGroupIndex).Key + ';';
+  if G.GroupInfo(AGroupIndex).Key = FRefuseKey then AAllow := False;
+end;
+
+procedure TTyGridGroupsTest.HookGroupExpanded(Sender: TObject; AGroupIndex: Integer);
+var
+  G: TGroupGrid;
+begin
+  G := Sender as TGroupGrid;
+  FGroupLog := FGroupLog + 'E!' + G.GroupInfo(AGroupIndex).Key + ';';
+  if G.GroupInfo(AGroupIndex).Collapsed then FEdCheck := FEdCheck + 'stale;';
+  FEdCheck := FEdCheck + IntToStr(AGroupIndex) + '@' + IntToStr(G.DisplayRowCount) + ';';
+end;
+
+procedure TTyGridGroupsTest.HookGroupCollapsed(Sender: TObject; AGroupIndex: Integer);
+var
+  G: TGroupGrid;
+begin
+  G := Sender as TGroupGrid;
+  FGroupLog := FGroupLog + 'C!' + G.GroupInfo(AGroupIndex).Key + ';';
+  if not G.GroupInfo(AGroupIndex).Collapsed then FEdCheck := FEdCheck + 'stale;';
+  FEdCheck := FEdCheck + IntToStr(AGroupIndex) + '@' + IntToStr(G.DisplayRowCount) + ';';
+end;
+
+procedure TTyGridGroupsTest.WatchGroups(G: TGroupGrid);
+begin
+  G.OnGroupExpanding := @HookGroupExpanding;
+  G.OnGroupCollapsing := @HookGroupCollapsing;
+  G.OnGroupExpanded := @HookGroupExpanded;
+  G.OnGroupCollapsed := @HookGroupCollapsed;
+  FGroupLog := '';
+  FEdCheck := '';
+  FRefuseKey := #1;
+  FInsertOnExpand := False;
+end;
+
+{ The paths of the collapsed groups, in group order, '/' between levels. }
+function TTyGridGroupsTest.CollapsedKeys(G: TGroupGrid): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to G.GroupCount - 1 do
+    if G.GroupInfo(i).Collapsed then
+      Result := Result + StringReplace(G.GroupInfo(i).Path, #1, '/', [rfReplaceAll]) + ' ';
+end;
+
+{ Red if ExpandGroup does nothing, or expands more than the one group. }
+procedure TTyGridGroupsTest.TestExpandGroupExpandsOnlyThatGroup;
+var
+  G: TGroupGrid;
+begin
+  G := NewTwoLevelGrid;                 { groups: 0 E, 1 E/X, 2 E/Y, 3 N, 4 N/X }
+  G.GroupByColumns([0, 2]);
+  G.CollapseAllGroups;
+  AssertEquals('precondition', 'E E/X E/Y N N/X ', CollapsedKeys(G));
+  G.ExpandGroup(0);
+  AssertEquals('only E', 'E/X E/Y N N/X ', CollapsedKeys(G));
+  AssertEquals('E shows its two collapsed groups', 'GGGG', Kinds(G));
+  G.ExpandGroup(-1);
+  G.ExpandGroup(99);
+  AssertEquals('out of range: nothing', 'E/X E/Y N N/X ', CollapsedKeys(G));
+end;
+
+{ Red if CollapseGroup does nothing, or collapses more than the one group. }
+procedure TTyGridGroupsTest.TestCollapseGroupCollapsesOnlyThatGroup;
+var
+  G: TGroupGrid;
+begin
+  G := NewTwoLevelGrid;
+  G.GroupByColumns([0, 2]);
+  G.CollapseGroup(2);
+  AssertEquals('only E/Y', 'E/Y ', CollapsedKeys(G));
+  G.CollapseGroup(2);
+  AssertEquals('again: still collapsed, not toggled', 'E/Y ', CollapsedKeys(G));
+end;
+
+{ Red if ExpandGroupsToLevel does not leave the groups below ALevel expanded and the rest
+  collapsed. }
+procedure TTyGridGroupsTest.TestExpandGroupsToLevel;
+var
+  G: TGroupGrid;
+begin
+  G := NewTwoLevelGrid;
+  G.GroupByColumns([0, 2]);
+  G.ExpandGroupsToLevel(0);
+  AssertEquals('0: every group collapsed', 'E E/X E/Y N N/X ', CollapsedKeys(G));
+  AssertEquals('0: two headings', 'GG', Kinds(G));
+  G.ExpandGroupsToLevel(1);
+  AssertEquals('1: the outer level open', 'E/X E/Y N/X ', CollapsedKeys(G));
+  AssertEquals('1: every heading, no row', 'GGGGG', Kinds(G));
+  G.ExpandGroupsToLevel(2);
+  AssertEquals('2: everything open', '', CollapsedKeys(G));
+  G.ExpandGroupsToLevel(1);
+  AssertEquals('back to 1 collapses the inner level', 'E/X E/Y N/X ', CollapsedKeys(G));
+end;
+
+{ Red if a refused expansion still expands, or stops the others in the same call. }
+procedure TTyGridGroupsTest.TestExpandingCanBeRefused;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.CollapseAllGroups;
+  WatchGroups(G);
+  FRefuseKey := 'A';
+  G.ExpandAllGroups;
+  AssertEquals('A refused, B expanded', 'A ', CollapsedKeys(G));
+  AssertEquals('A asked, B asked and done', 'E?A;E?B;E!B;', FGroupLog);
+end;
+
+{ Red if a refused collapse still collapses, or stops the others in the same call. }
+procedure TTyGridGroupsTest.TestCollapsingCanBeRefused;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  WatchGroups(G);
+  FRefuseKey := 'A';
+  G.CollapseAllGroups;
+  AssertEquals('B collapsed, A not', 'B ', CollapsedKeys(G));
+  AssertEquals('A asked, B asked and done', 'C?A;C?B;C!B;', FGroupLog);
+  FGroupLog := '';
+  G.CollapseGroup(0);
+  AssertEquals('a single refused one stays', 'B ', CollapsedKeys(G));
+  AssertEquals('asked, not done', 'C?A;', FGroupLog);
+end;
+
+{ Red if a group that does not change gets events, or a changed one gets them twice. }
+procedure TTyGridGroupsTest.TestEventsFireOncePerChangedGroup;
+var
+  G: TGroupGrid;
+begin
+  G := NewTwoLevelGrid;
+  G.GroupByColumns([0, 2]);
+  G.CollapseGroup(1);
+  G.CollapseGroup(3);
+  G.CollapseGroup(4);
+  WatchGroups(G);
+  G.ExpandAllGroups;
+  AssertEquals('three pairs', 'E?X;E?N;E?X;E!X;E!N;E!X;', FGroupLog);
+  AssertEquals('all open', '', CollapsedKeys(G));
+end;
+
+{ Red if a call that changes nothing fires an event. }
+procedure TTyGridGroupsTest.TestNoEventWhenNothingChanges;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  WatchGroups(G);
+  G.ExpandGroup(0);
+  G.ExpandAllGroups;
+  G.ExpandGroupsToLevel(5);
+  AssertEquals('nothing was collapsed: no event', '', FGroupLog);
+  G.CollapseAllGroups;
+  FGroupLog := '';
+  G.CollapseGroup(1);
+  G.CollapseAllGroups;
+  G.ExpandGroupsToLevel(0);
+  AssertEquals('everything was collapsed: no event', '', FGroupLog);
+end;
+
+{ Red if a done event fires before the order is rebuilt for the whole call (the grid would
+  still show the old state), or between the asks. }
+procedure TTyGridGroupsTest.TestDoneEventsComeAfterTheRebuild;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  WatchGroups(G);
+  G.CollapseAllGroups;
+  AssertEquals('both asked, then both done', 'C?A;C?B;C!A;C!B;', FGroupLog);
+  AssertEquals('each done event sees both collapsed: 2 positions', '0@2;1@2;', FEdCheck);
+end;
+
+{ Red if a click on a heading toggles it without the events. }
+procedure TTyGridGroupsTest.TestAClickOnAGroupRowFiresTheEvents;
+var
+  G: TGroupGrid;
+  r: TRect;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  WatchGroups(G);
+  r := G.RowRectAt(0);
+  G.ClickAt(100, (r.Top + r.Bottom) div 2);
+  AssertEquals('collapsed with its events', 'C?A;C!A;', FGroupLog);
+  AssertEquals('A collapsed', 'A ', CollapsedKeys(G));
+  FRefuseKey := 'A';
+  FGroupLog := '';
+  G.ClickAt(100, (r.Top + r.Bottom) div 2);
+  AssertEquals('a refused click', 'E?A;', FGroupLog);
+  AssertEquals('A still collapsed', 'A ', CollapsedKeys(G));
+end;
+
+{ Red if ToggleGroup changes the state without the events. }
+procedure TTyGridGroupsTest.TestToggleGroupFiresTheEvents;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  WatchGroups(G);
+  G.ToggleGroup(1);
+  G.ToggleGroup(1);
+  AssertEquals('collapsed then expanded', 'C?B;C!B;E?B;E!B;', FGroupLog);
+end;
+
+{ Red if the done event is given the group's index from before the rebuild: here the
+  expanding event adds a row whose key sorts first, so a new group 0 comes in and B moves
+  from 1 to 2. (Collapsing alone renumbers nothing in this grid -- every group keeps its
+  index whatever is collapsed -- so a host's change is what moves them.) }
+procedure TTyGridGroupsTest.TestTheIndexInTheEventIsTheGroupsNewIndex;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.CollapseGroup(1);
+  WatchGroups(G);
+  FInsertOnExpand := True;
+  G.ExpandGroup(1);
+  AssertEquals('three groups now', 3, G.GroupCount);
+  AssertEquals('B is group 2', 'B', G.GroupInfo(2).Key);
+  AssertEquals('asked for B, done for B', 'E?B;E!B;', FGroupLog);
+  AssertEquals('done with B''s new index', '2@', Copy(FEdCheck, 1, 2));
+  AssertFalse('and B is expanded', G.GroupInfo(2).Collapsed);
 end;
 
 initialization

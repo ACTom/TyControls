@@ -2198,6 +2198,13 @@ type
   TTyGridGroupKeyEvent = procedure(Sender: TObject; ACol, ARow: Integer;
     var AKey: string) of object;
 
+  { #279: a group is about to expand or collapse; AAllow := False keeps it as it is. }
+  TTyGridGroupAllowEvent = procedure(Sender: TObject; AGroupIndex: Integer;
+    var AAllow: Boolean) of object;
+  { #279: a group has expanded or collapsed. AGroupIndex is its index in the order rebuilt
+    for the change. }
+  TTyGridGroupEvent = procedure(Sender: TObject; AGroupIndex: Integer) of object;
+
   TTyGridCompareEvent = procedure(Sender: TObject; ACol, ARow1, ARow2: Integer;
     var AResult: Integer) of object;
 
@@ -2406,6 +2413,8 @@ type
     FOnGetGroupFooterText: TTyGridGroupFooterTextEvent;
     FOnAggregate: TTyGridAggregateEvent;
     FOnGetGroupKey: TTyGridGroupKeyEvent;
+    FOnGroupExpanding, FOnGroupCollapsing: TTyGridGroupAllowEvent;
+    FOnGroupExpanded, FOnGroupCollapsed: TTyGridGroupEvent;
     { #278: OnGetGroupKey's answers of the last rebuild, [level][data row]; empty without
       the event. Asked once per row and level, read by the sort and by BuildGroups. }
     FGroupKeys: array of array of string;
@@ -2847,6 +2856,13 @@ type
     function  ShowsRowNumber(APos: Integer): Boolean; override;
     procedure SetGroupFooters(AValue: TTyGridGroupFooters);
     procedure SetOnGetGroupKey(AValue: TTyGridGroupKeyEvent);
+    { #279: the one way a group's collapsed state changes. APaths / ACollapse: each group
+      (by path) and the state it is to end in. A group already in that state is skipped
+      without an event; the others are asked (OnGroupExpanding / OnGroupCollapsing) one by
+      one, a refused one keeps its state; then the order is rebuilt once, and the done
+      events fire with each changed group's index in it. }
+    procedure ChangeGroups(const APaths: array of string; const ACollapse: array of Boolean);
+    function  GroupIndexOfPath(const APath: string; AHint: Integer = -1): Integer;
     { #278: with OnGetGroupKey, ask each displayed row's key once per level and order the
       rows by them, stably, so the user's own order stays inside equal keys. Nothing without
       the event or the grouping. Called from RebuildOrder between the sort and BuildGroups. }
@@ -3274,6 +3290,12 @@ type
     function  GroupInfo(AIndex: Integer): TTyGridGroupInfo;
     function  GroupCount: Integer;
     procedure ToggleGroup(AIndex: Integer);
+    { #279: expand / collapse one group (nothing when it already is, or out of range). }
+    procedure ExpandGroup(AIndex: Integer);
+    procedure CollapseGroup(AIndex: Integer);
+    { #279: the groups of a level below ALevel end expanded, the others collapsed;
+      0 collapses all. }
+    procedure ExpandGroupsToLevel(ALevel: Integer);
 
     { --- 汇总 ---
       聚合只统计**通过过滤的行**,所以筛完总计会跟着变(这才是用户要的)。 }
@@ -3656,6 +3678,16 @@ type
       grouped column that is also one of the user's sort keys orders the rows inside a group
       by their real value. The caption shows the key. }
     property OnGetGroupKey: TTyGridGroupKeyEvent read FOnGetGroupKey write SetOnGetGroupKey;
+    { #279: every group whose state really changes gets its two events, whichever call or
+      click changed it (ToggleGroup, a click on the heading, ExpandGroup, CollapseGroup,
+      ExpandGroupsToLevel, ExpandAllGroups, CollapseAllGroups). The ...ing events may refuse;
+      the ...ed ones fire once the order has been rebuilt for the whole call. }
+    property OnGroupExpanding: TTyGridGroupAllowEvent
+      read FOnGroupExpanding write FOnGroupExpanding;
+    property OnGroupCollapsing: TTyGridGroupAllowEvent
+      read FOnGroupCollapsing write FOnGroupCollapsing;
+    property OnGroupExpanded: TTyGridGroupEvent read FOnGroupExpanded write FOnGroupExpanded;
+    property OnGroupCollapsed: TTyGridGroupEvent read FOnGroupCollapsed write FOnGroupCollapsed;
     { 单元格显示方式(与编辑方式正交)。 }
     property DefaultCellDisplay: TTyGridCellDisplay
       read FDefaultCellDisplay write FDefaultCellDisplay default gcdText;
@@ -15796,6 +15828,109 @@ begin
   Invalidate;
 end;
 
+procedure TTyStringGrid.ChangeGroups(const APaths: array of string;
+  const ACollapse: array of Boolean);
+var
+  i, g, k, n: Integer;
+  allow, isCollapsed: Boolean;
+  done: array of string;
+  doneCollapse: array of Boolean;
+  doneHint: array of Integer;
+begin
+  SetLength(done, Length(APaths));
+  SetLength(doneCollapse, Length(APaths));
+  SetLength(doneHint, Length(APaths));
+  n := 0;
+  for i := 0 to High(APaths) do
+  begin
+    { The state is read from FCollapsed, not from a group record: an earlier group of this
+      very call has already changed it, and a host's ...ing event may have dropped the
+      order (rows added under a group it opens). Each group is found again by its path. }
+    k := FCollapsed.IndexOf(APaths[i]);
+    isCollapsed := k >= 0;
+    if isCollapsed = ACollapse[i] then Continue;
+    g := GroupIndexOfPath(APaths[i], i);
+    if g < 0 then Continue;
+    allow := True;
+    if ACollapse[i] then
+    begin
+      if Assigned(FOnGroupCollapsing) then FOnGroupCollapsing(Self, g, allow);
+    end
+    else if Assigned(FOnGroupExpanding) then FOnGroupExpanding(Self, g, allow);
+    if not allow then Continue;
+    k := FCollapsed.IndexOf(APaths[i]);     { the event may have changed the list }
+    if ACollapse[i] then
+    begin
+      if k < 0 then FCollapsed.Add(APaths[i]);
+    end
+    else if k >= 0 then FCollapsed.Delete(k);
+    done[n] := APaths[i];
+    doneCollapse[n] := ACollapse[i];
+    doneHint[n] := g;
+    Inc(n);
+  end;
+  if n = 0 then Exit;
+  { One rebuild for the whole call, then the done events with the groups' new indexes. }
+  InvalidateOrder;
+  UpdateScrollBars;
+  Invalidate;
+  EnsureOrder;
+  for i := 0 to n - 1 do
+  begin
+    g := GroupIndexOfPath(done[i], doneHint[i]);
+    if g < 0 then Continue;
+    if doneCollapse[i] then
+    begin
+      if Assigned(FOnGroupCollapsed) then FOnGroupCollapsed(Self, g);
+    end
+    else if Assigned(FOnGroupExpanded) then FOnGroupExpanded(Self, g);
+  end;
+end;
+
+function TTyStringGrid.GroupIndexOfPath(const APath: string; AHint: Integer): Integer;
+var
+  i: Integer;
+begin
+  EnsureOrder;
+  { The callers that go over every group pass its index: found at once, not in a scan. }
+  if (AHint >= 0) and (AHint <= High(FGroups)) and (FGroups[AHint].Path = APath) then
+    Exit(AHint);
+  for i := 0 to High(FGroups) do
+    if FGroups[i].Path = APath then Exit(i);
+  Result := -1;
+end;
+
+procedure TTyStringGrid.ExpandGroup(AIndex: Integer);
+begin
+  EnsureOrder;
+  if (AIndex < 0) or (AIndex > High(FGroups)) then Exit;
+  ChangeGroups([FGroups[AIndex].Path], [False]);
+end;
+
+procedure TTyStringGrid.CollapseGroup(AIndex: Integer);
+begin
+  EnsureOrder;
+  if (AIndex < 0) or (AIndex > High(FGroups)) then Exit;
+  ChangeGroups([FGroups[AIndex].Path], [True]);
+end;
+
+procedure TTyStringGrid.ExpandGroupsToLevel(ALevel: Integer);
+var
+  i: Integer;
+  paths: array of string;
+  states: array of Boolean;
+begin
+  EnsureOrder;
+  SetLength(paths, Length(FGroups));
+  SetLength(states, Length(FGroups));
+  for i := 0 to High(FGroups) do
+  begin
+    paths[i] := FGroups[i].Path;
+    states[i] := FGroups[i].Level >= ALevel;
+  end;
+  ChangeGroups(paths, states);
+end;
+
 procedure TTyStringGrid.OrderByGroupKeys;
 var
   depth, lvl, i, n: Integer;
@@ -15948,17 +16083,14 @@ end;
 procedure TTyStringGrid.ToggleGroup(AIndex: Integer);
 var
   key: string;
-  i: Integer;
 begin
+  EnsureOrder;
   if (AIndex < 0) or (AIndex >= Length(FGroups)) then Exit;
   { 折叠状态按**层级路径**记账,而不是按组号(重排/筛选后组号会变),
     也不是按单个键 —— 按单个键的话,"华东/上海"和"华北/上海"会被一起折叠。 }
   key := FGroups[AIndex].Path;
-  i := FCollapsed.IndexOf(key);
-  if i >= 0 then FCollapsed.Delete(i) else FCollapsed.Add(key);
-  InvalidateOrder;
-  UpdateScrollBars;
-  Invalidate;
+  { #279: through ChangeGroups, so a toggle (and the click that toggles) has its events. }
+  ChangeGroups([key], [FCollapsed.IndexOf(key) < 0]);
 end;
 
 function TTyStringGrid.GroupToggleRect(APos: Integer): TRect;
@@ -18355,25 +18487,26 @@ begin
 end;
 
 procedure TTyStringGrid.ExpandAllGroups;
+var
+  i: Integer;
 begin
-  FCollapsed.Clear;
+  { #279: each collapsed group through ChangeGroups (its events, and it may refuse). }
+  ExpandGroupsToLevel(MaxInt);
+  { What it always did besides: forget the collapsed paths of groups the grid does not
+    have now (filtered out), so they do not come back collapsed. They have no group to ask. }
+  for i := FCollapsed.Count - 1 downto 0 do
+    if GroupIndexOfPath(FCollapsed[i]) < 0 then FCollapsed.Delete(i);
   InvalidateOrder;
   UpdateScrollBars;
   Invalidate;
 end;
 
 procedure TTyStringGrid.CollapseAllGroups;
-var
-  i: Integer;
 begin
   { 先确保分组已经切好,再把每个组的**值**记进折叠表
-    (折叠按值记账,重排/筛选后组号会变、值不会)。 }
-  EnsureOrder;
-  for i := 0 to High(FGroups) do
-    if FCollapsed.IndexOf(FGroups[i].Path) < 0 then FCollapsed.Add(FGroups[i].Path);
-  InvalidateOrder;
-  UpdateScrollBars;
-  Invalidate;
+    (折叠按值记账,重排/筛选后组号会变、值不会)。
+    #279: through ChangeGroups -- its events, and a group may refuse. }
+  ExpandGroupsToLevel(0);
 end;
 
 procedure TTyStringGrid.ToggleSortColumn(ACol: Integer);
