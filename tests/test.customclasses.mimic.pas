@@ -9588,6 +9588,8 @@ type
     property ShowCaption;
     property GroupIndex;
     property AllowAllUp;
+    property ShowColorBar;
+    property ColorBarColor;
   end;
 
   TGenSpinEdit = class(TTyCustomSpinEdit)
@@ -10727,6 +10729,8 @@ type
     property ImageIndex;
     property DropdownMenu;
     property OnArrowClick;
+    property ShowColorBar;
+    property ColorBarColor;
   end;
 
   TGenToolGroupPanel = class(TTyCustomToolGroupPanel)

@@ -284,6 +284,8 @@
   --chart-tooltip-swatch-gap: 5px;
   --checkbox-gap: 6px;
   --checkbox-size: 16px;
+  --colorbar-gap: 1px;
+  --colorbar-height: 3px;
   --dialog-edit-width: 320px;
   --dialog-padding: 16px;
   --drop-arrow-width: 18px;

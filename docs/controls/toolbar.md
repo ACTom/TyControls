@@ -310,6 +310,8 @@ TTyToolButtonStyle = (tbsButton, tbsCheck, tbsDropDown, tbsSeparator, tbsDivider
 | `OnArrowClick` | `TNotifyEvent` | — | `tbsDropDown` 箭头区被点击**且没有弹出菜单**时触发（照抄 LCL 的抑制规则：这个事件是菜单的**替代品**，不是菜单**前面**的钩子）。要在菜单弹出**之前**跑代码（比如现场构建菜单），用 `TTyDropDownButton.OnDropDown`。 |
 | `Down` | `Boolean` | `False` | 继承自 `TTyCustomButton`。在 `tbsCheck` 上它就是点击翻转的"选中"状态，并由 `Grouped` 维持互斥；其它样式上只是 `:selected` 外观。 |
 | `TabStop` | `Boolean` | `False` | 工具按钮**不取焦点**——工具条的意义就是点它之后光标还留在编辑器里。与 `TTySpeedButton` 同。 |
+| `ShowColorBar` | `Boolean` | `False` | 在图标下面画一条色条，显示这个按钮要应用的颜色(字体颜色、高亮)。见 [第 3.2.6 节](#326-色条showcolorbar--colorbarcolor) |
+| `ColorBarColor` | `TColor` | `clDefault` | 色条的颜色。`clDefault` 是「自动」,`clNone` 是「无颜色」。见 [第 3.2.6 节](#326-色条showcolorbar--colorbarcolor) |
 
 #### 只读公开成员
 
@@ -324,6 +326,8 @@ TTyToolButtonStyle = (tbsButton, tbsCheck, tbsDropDown, tbsSeparator, tbsDivider
 | `GroupAllUpAllowed` | 整组是否可以全部弹起 |
 | `RequestedPopup` | 上一次 `CheckMenuDropdown` 是否有菜单可弹（测试缝） |
 | `DropDownForTest` | 无 GUI 地跑一遍下拉决定（测试缝，镜像 `TTyDropDownButton.DropDownForTest`） |
+| `ColorBarRect` | 色条画在哪(客户区像素);没有色条时是空矩形 |
+| `GlyphDrawRect` | 图标画在哪(客户区像素);没有图标时是空矩形。色条和它一样宽、紧贴在它下面 |
 
 #### 3.2.3 `ImageIndex`：是 `ImageName` 的另一种拼法
 
@@ -384,6 +388,30 @@ function TyToolWrapToBreakBefore(const AWrapAfter: array of Boolean): TBooleanDy
 > 需要编号分组时就用速度按钮。两者**可以精确互译**：把每一段极大的 `Grouped` 连续段各给一个 `GroupIndex` 即可。
 > 这条决定由 `TToolButtonApiParityTest.TestGroupedIsTheOneGroupingModel` 双向钉住（`TTyToolButton` 上没有
 > `GroupIndex`，`TTySpeedButton` 上没有 `Grouped`）。
+
+#### 3.2.6 色条：`ShowColorBar` / `ColorBarColor`
+
+字体颜色、高亮这类按钮,习惯在图标下面用一条色条显示「点一下会应用什么颜色」。`ShowColorBar = True` 就画这条色条:
+
+- **位置**:和图标一样宽,紧贴在图标下面。图标、间距、色条作为一个整体放在原来图标的位置上(图标因此上移半个色条的高度),
+  所以不管图标在左、在右、在上、在下、只有图标,还是 `tbsDropDown` 带箭头区,色条都对准图标正中,不会对准整个按钮。
+  从右到左时跟着图标走。按钮**没有图标**时,色条画在标题文字下面,和文字一样宽。
+- **颜色**:`ColorBarColor` 是普通颜色就照画(系统颜色按当前系统解析);`clDefault`(默认)表示「自动」,用按钮**当前状态**的主题文字色画,
+  悬停、按下、禁用时跟图标一起变;`clNone` 表示「无颜色」,画成一个 1px 的空心框。禁用的按钮整体变淡,色条跟着变淡。
+- **尺寸**:高度和离图标的距离是主题令牌 `--colorbar-height`(默认 3px)、`--colorbar-gap`(默认 1px),也能写在按钮自己的
+  `StyleOverride` 里(`--colorbar-gap: -2px;`)。间距可以是负数,让色条压进图标底部的空白行。按钮的最小高度把色条算进去,
+  所以工具条的行会为它变高,不会把色条挤出按钮。
+- 不开 `ShowColorBar` 的按钮,绘制和尺寸与没有这个功能时一模一样。
+
+公开函数 `ColorBarRect` / `GlyphDrawRect` 给出色条和图标在客户区里的位置,宿主要对齐别的东西时可以用。
+
+```pascal
+BtnTextColor.Style := tbsDropDown;
+BtnTextColor.ShowColorBar := True;
+BtnTextColor.ColorBarColor := clRed;      // 「字体颜色:红」
+BtnHighlight.ShowColorBar := True;
+BtnHighlight.ColorBarColor := clNone;     // 「无高亮」:空心框
+```
 
 ### 3.3 继承的通用成员
 

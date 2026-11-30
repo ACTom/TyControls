@@ -173,6 +173,7 @@ uses
   test.imagecollection,
   test.imagecollection.streaming,
   test.glyphbuttons,
+  test.colorbar,
   test.dropbuttons,
   test.colorbutton,
   test.buttongroup,

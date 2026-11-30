@@ -317,6 +317,8 @@ begin
     '  --chart-tooltip-swatch-gap: 5px;' + LineEnding +
     '  --checkbox-gap: 6px;' + LineEnding +
     '  --checkbox-size: 16px;' + LineEnding +
+    '  --colorbar-gap: 1px;' + LineEnding +
+    '  --colorbar-height: 3px;' + LineEnding +
     '  --dialog-edit-width: 320px;' + LineEnding +
     '  --dialog-padding: 16px;' + LineEnding +
     '  --drop-arrow-width: 18px;' + LineEnding +

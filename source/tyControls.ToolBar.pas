@@ -238,6 +238,10 @@ type
       second hit zone starts; tbsButtonDrop does NOT (LCL: "not separated from each other"). }
     procedure DrawContent(APainter: TTyPainter; const AContentRect: TRect;
       const AStyle: TTyStyleSet); override;
+    { #295. The content box less the arrow zone of a tbsDropDown / tbsButtonDrop: where the
+      glyph, the caption and the colour bar are laid out. DrawContent draws them in exactly
+      this rect, so a bar is centred under its glyph and not under the whole button. }
+    function GlyphArea(const AContentBox: TRect; APPI: Integer): TRect; override;
     { Substitute the bar's HotImages / DisabledImages for the bar's Images when this tool is
       hovered / disabled. A SWAP of the collection only — same ImageName, same slot — so the
       base's contract (a different picture, never a different presence or size) holds by
@@ -476,6 +480,8 @@ type
     property ImageIndex;
     property DropdownMenu;
     property OnArrowClick;
+    property ShowColorBar;
+    property ColorBarColor;
   end;
 
   { LCL's TToolBarOnPaintButton (comctrls.pp:2253), member for member: the button, and the
@@ -1763,7 +1769,7 @@ begin
   end;
 
   arrowRect := Rect(zoneLeft, AContentRect.Top, AContentRect.Right, AContentRect.Bottom);
-  mainRect := Rect(AContentRect.Left, AContentRect.Top, zoneLeft, AContentRect.Bottom);
+  mainRect := GlyphArea(AContentRect, APainter.PPI);   // ends at zoneLeft: the same rule
 
   inherited DrawContent(APainter, mainRect, AStyle);   // glyph + caption in what is left
 
@@ -1785,6 +1791,19 @@ begin
         ActiveController.Metric(TyToolRuleAlphaVar, TyToolRuleGhostAlpha))), 0);
   end;
   TyDrawDropChevron(APainter, ActiveController, arrowRect, AStyle.TextColor);
+end;
+
+function TTyCustomToolButton.GlyphArea(const AContentBox: TRect; APPI: Integer): TRect;
+var
+  zoneLeft: Integer;
+begin
+  Result := AContentBox;
+  if not (FStyle in [tbsDropDown, tbsButtonDrop]) then Exit;
+  // DrawContent's own rule: TyDropArrowZoneLeft over the content box, the arbitrated width.
+  zoneLeft := TyDropArrowZoneLeft(AContentBox.Left, AContentBox.Right,
+    MulDiv(DropArrowLogicalWidth, APPI, 96));
+  if zoneLeft < 0 then Exit;   // no room for an arrow: the whole box
+  Result.Right := zoneLeft;
 end;
 
 procedure TTyCustomToolButton.RenderSpaceHolder(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);

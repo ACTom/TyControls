@@ -74,6 +74,14 @@ const
     nothing gave it a size. An icon sized from its box alone left the caption no room. }
   TyGlyphStackedMin = 16;
 
+  { #295. The colour bar under a glyph (ShowColorBar): its height and its distance from the
+    glyph, in logical px, when the theme states neither '--colorbar-height' nor
+    '--colorbar-gap'. }
+  TyColorBarHeight = 3;
+  TyColorBarGap = 1;
+  TyColorBarHeightVar = '--colorbar-height';
+  TyColorBarGapVar = '--colorbar-gap';
+
 type
   { Glyph placement relative to the caption — LCL's TButtonLayout, four ways
     (buttons.pp:42-48: blGlyphLeft, blGlyphRight, blGlyphTop, blGlyphBottom).
@@ -145,6 +153,12 @@ type
       (AdoptCaptionRow): a stacked button then keeps the caption's line whether or not it
       draws a caption, so its icon is its neighbours' size, at its neighbours' place. }
     FCaptionRow: Boolean;
+    { #295. The colour bar: shown or not, and the colour it shows (clDefault = the text
+      colour of the state being painted, clNone = an empty outline). }
+    FShowColorBar: Boolean;
+    FColorBarColor: TColor;
+    procedure SetShowColorBar(AValue: Boolean);
+    procedure SetColorBarColor(AValue: TColor);
     procedure SetSpacing(AValue: Integer);
     procedure SetIconFont(AValue: TTyCustomIconFont);
     procedure SetGlyphName(const AValue: string);
@@ -207,6 +221,45 @@ type
     { True for a glyph stacked above or below a caption's line that nothing gave a size: it
       takes what the box leaves over that line, and never under TyGlyphStackedMin (#229). }
     function StackedAutoGlyph: Boolean;
+    { #295. The colour bar's height and its gap to the glyph (or the caption) in DEVICE px at
+      APPI, from '--colorbar-height' / '--colorbar-gap' as this button reads them (its own
+      StyleOverride first). The gap may be negative: the bar then rises into the icon's empty
+      bottom rows. Both 0 while ShowColorBar is off. }
+    procedure ColorBarMetrics(APPI: Integer; out AHeight, AGap: Integer);
+    { #295. What the bar adds to the height of the glyph (or the caption) it sits under, in
+      DEVICE px: its height plus its gap, never less than 0. 0 while ShowColorBar is off, which
+      is what keeps a button without a bar measuring and painting as it always did. }
+    function ColorBarReservePx(APPI: Integer): Integer;
+    { #295. THE geometry of the content, the one routine DrawContent paints from, GlyphDrawRect
+      and ColorBarRect report and the measurements mirror: inside ABox (the box the glyph and
+      caption share, device px at APPI, read right to left when ARightToLeft) AGlyphSlot is the
+      rect the glyph is drawn into (empty: no glyph), AGlyphInk the square the glyph's picture
+      takes in it, ACaption the caption's rect (empty: no caption) and ABar the colour bar
+      (empty: no bar). With a glyph the bar is as wide as AGlyphInk and right under it, and
+      glyph, gap and bar are placed as one unit where the glyph alone would be; without one it
+      is as wide as the caption's text and under it. }
+    procedure LayoutContent(const ABox: TRect; APPI: Integer; ARightToLeft: Boolean;
+      out AGlyphSlot, AGlyphInk, ACaption, ABar: TRect);
+    { #295. The box RenderTo hands DrawContent for the button's present size, at APPI: the
+      client rect inset by the style's padding, the vertical padding given way as RenderTo
+      gives it way. }
+    function PaintContentBox(APPI: Integer; const AStyle: TTyStyleSet): TRect;
+    { #295. The part of the content box the glyph and the caption are laid out in. The whole
+      box here; a tool button keeps its arrow zone out of it. DrawContent's callers hand it
+      exactly this rect, so GlyphDrawRect and ColorBarRect lay out in the same one. }
+    function GlyphArea(const AContentBox: TRect; APPI: Integer): TRect; virtual;
+    { #295. Paint the colour bar into ABar in the state's AStyle. }
+    procedure DrawColorBar(APainter: TTyPainter; const ABar: TRect; const AStyle: TTyStyleSet);
+    { #295. A bar under the glyph in the colour the button applies (a font colour, a
+      highlight): off by default. Its height and its gap to the glyph are the theme's
+      '--colorbar-height' and '--colorbar-gap'. A button that never shows it measures and
+      paints exactly as before. Published by TTyToolButton and TTySpeedButton. }
+    property ShowColorBar: Boolean read FShowColorBar write SetShowColorBar default False;
+    { #295. The bar's colour. clDefault ("automatic") is the text colour of the state being
+      painted, so it follows hover, pressed and disabled as the glyph does; clNone ("no
+      colour") is a 1px outline in that colour, empty inside; any other colour is filled as
+      given (a system colour is resolved). Neither sentinel is ever drawn as a colour. }
+    property ColorBarColor: TColor read FColorBarColor write SetColorBarColor default clDefault;
     { #232. A caption that is not drawn serves as the hint when the button has none. }
     procedure CMHintShow(var Message: TLMessage); message CM_HINTSHOW;
     { Draw the glyph (if any) then the inherited caption in the leftover rect. }
@@ -266,6 +319,13 @@ type
       #234: False as well on a container that shows captions only (a tool bar under
       --toolbar-display: text), for a button whose caption is drawn. }
     function CanShowGlyph: Boolean;
+    { #295. Where the colour bar is painted, in client px at the button's present size; an
+      empty rect when it is not shown (ShowColorBar off, or nothing to put it under). For tests
+      and for hosts that line something up with it. }
+    function ColorBarRect: TRect;
+    { #295. The square the glyph's picture is painted in, in client px; an empty rect when no
+      glyph is drawn. The colour bar is as wide as this and right under it. }
+    function GlyphDrawRect: TRect;
     { Container DEFAULT for ShowCaption (TTyToolBar.ShowCaptions calls this on every
       tool it hosts). A no-op once the host has written ShowCaption on this button
       itself: a container re-applies its defaults whenever a tool joins or the flag
@@ -701,6 +761,8 @@ type
     property ShowCaption;
     property GroupIndex;
     property AllowAllUp;
+    property ShowColorBar;
+    property ColorBarColor;
   end;
 
 { Pure helper: split a content rect (device px) into a glyph rect + a caption rect
@@ -850,6 +912,242 @@ begin
   FShowCaption := True;
   FShowCaptionExplicit := False;
   FGlyphKind := tgNone;   // #129
+  FShowColorBar := False;      // #295
+  FColorBarColor := clDefault;
+end;
+
+{ A solid fill of one colour. A function of the unit because `Default(TTyFill)` cannot be
+  written inside a button's method: TTyCustomButton's `Default` property shadows the
+  intrinsic there (TyToolRuleFill in tyControls.ToolBar says the same). }
+function ColorBarFill(AColor: TTyColor): TTyFill;
+begin
+  Result := Default(TTyFill);
+  Result.Kind := tfkSolid;
+  Result.Color := AColor;
+end;
+
+procedure TTyGlyphButtonBase.SetShowColorBar(AValue: Boolean);
+begin
+  if FShowColorBar = AValue then Exit;
+  FShowColorBar := AValue;
+  Invalidate;   // the bar is part of the height floor: TTyButton.Invalidate re-fits
+end;
+
+procedure TTyGlyphButtonBase.SetColorBarColor(AValue: TColor);
+begin
+  if FColorBarColor = AValue then Exit;
+  FColorBarColor := AValue;
+  Invalidate;
+end;
+
+procedure TTyGlyphButtonBase.ColorBarMetrics(APPI: Integer; out AHeight, AGap: Integer);
+begin
+  AHeight := 0;
+  AGap := 0;
+  if not FShowColorBar then Exit;
+  AHeight := MulDiv(StyleMetric(TyColorBarHeightVar, TyColorBarHeight), APPI, 96);
+  if AHeight < 0 then AHeight := 0;
+  AGap := MulDiv(StyleMetric(TyColorBarGapVar, TyColorBarGap), APPI, 96);
+end;
+
+function TTyGlyphButtonBase.ColorBarReservePx(APPI: Integer): Integer;
+var
+  h, g: Integer;
+begin
+  ColorBarMetrics(APPI, h, g);
+  if h <= 0 then Exit(0);   // no bar to make room for
+  Result := h + g;
+  if Result < 0 then Result := 0;
+end;
+
+function TTyGlyphButtonBase.PaintContentBox(APPI: Integer; const AStyle: TTyStyleSet): TRect;
+var
+  padTop, padBottom: Integer;
+begin
+  // RenderTo's own inset, step by step: the padding, the top and bottom given way (#241).
+  padTop := MulDiv(AStyle.Padding.Top, APPI, 96);
+  padBottom := MulDiv(AStyle.Padding.Bottom, APPI, 96);
+  FitPaddingV(ClientHeight, APPI, AStyle, padTop, padBottom);
+  Result := Rect(MulDiv(AStyle.Padding.Left, APPI, 96), padTop,
+    ClientWidth - MulDiv(AStyle.Padding.Right, APPI, 96), ClientHeight - padBottom);
+end;
+
+function TTyGlyphButtonBase.GlyphArea(const AContentBox: TRect; APPI: Integer): TRect;
+begin
+  Result := AContentBox;
+end;
+
+procedure TTyGlyphButtonBase.LayoutContent(const ABox: TRect; APPI: Integer;
+  ARightToLeft: Boolean; out AGlyphSlot, AGlyphInk, ACaption, ABar: TRect);
+var
+  cw, ch, scaledSize, autoPx, glyphPx, gapPx, reserve, barH, barGap, inkPx, unitTop, shift,
+    tw, th, x, mp: Integer;
+  disp: string;
+  al: TAlignment;
+begin
+  AGlyphSlot := Rect(ABox.Left, ABox.Top, ABox.Left, ABox.Top);
+  AGlyphInk := AGlyphSlot;
+  ACaption := ABox;
+  ABar := AGlyphSlot;
+  cw := ABox.Right - ABox.Left;
+  ch := ABox.Bottom - ABox.Top;
+  if (cw <= 0) or (ch <= 0) then Exit;
+  ColorBarMetrics(APPI, barH, barGap);
+  reserve := ColorBarReservePx(APPI);
+
+  { The glyph's size: a size the button was given (its own GlyphSize, or its container's)
+    wins; else auto-fit from the box -- the short side for the STACKED layouts, the box height
+    for the SIDE-BY-SIDE ones -- less the bar that has to fit under it. MeasureGlyphSlot
+    mirrors this choice; the two must not drift. }
+  glyphPx := 0;
+  gapPx := 0;
+  if CanShowGlyph then
+  begin
+    gapPx := EffectiveGapPx(APPI);
+    scaledSize := MulDiv(GivenGlyphSize, APPI, 96);
+    if scaledSize > 0 then
+      glyphPx := scaledSize
+    else
+    begin
+      autoPx := ch - reserve;
+      if FGlyphLayout in [glTop, glBottom] then
+      begin
+        { #229: stacked on a caption that is drawn, the glyph takes what the gap and the
+          caption's line leave, and never under TyGlyphStackedMin (see MeasureGlyphSlot). }
+        if StackedAutoGlyph then
+        begin
+          Dec(autoPx, gapPx + inherited MeasureContentHeight(APPI));
+          if autoPx < MulDiv(TyGlyphStackedMin, APPI, 96) then
+            autoPx := MulDiv(TyGlyphStackedMin, APPI, 96);
+        end;
+        if cw < autoPx then autoPx := cw;
+      end;
+      glyphPx := autoPx;
+    end;
+  end;
+
+  if glyphPx < 1 then
+  begin
+    { No glyph: the caption has the box. A bar goes under the caption's text, as wide as the
+      text, and the caption and the bar are centred in the box as one. }
+    if (reserve <= 0) or (barH <= 0) then Exit;
+    ResolveCaptionText(disp, mp);
+    if disp = '' then Exit;   // nothing to put a bar under
+    MeasureCaption(APPI, tw, th);
+    if tw > cw then tw := cw;
+    if th > ch then th := ch;
+    unitTop := ABox.Top + (ch - (th + reserve)) div 2;
+    if unitTop < ABox.Top then unitTop := ABox.Top;
+    ACaption := Rect(ABox.Left, unitTop, ABox.Right, unitTop + th);
+    al := BidiFlipAlignment(Alignment, ARightToLeft);
+    case al of
+      taLeftJustify: x := ABox.Left;
+      taRightJustify: x := ABox.Right - tw;
+    else
+      x := ABox.Left + (cw - tw) div 2;
+    end;
+    ABar := Rect(x, ACaption.Bottom + barGap, x + tw, ACaption.Bottom + barGap + barH);
+    Exit;
+  end;
+
+  { MIRRORING: glyph-left becomes glyph-right, so the icon stays on the side the caption
+    STARTS at. Only the split needs it -- the size decision above reads glTop/glBottom, which
+    the flip never produces from a side layout and never turns into one.
+    #238: a stacked button that keeps a caption's line it does not draw is split like its
+    neighbours, so its icon sits over where the caption would be and not mid-button. }
+  if FShowCaption or StackedOverCaptionLine then
+    TyGlyphButtonSplit(ABox, glyphPx, gapPx,
+      TyBidiFlipGlyphLayout(FGlyphLayout, ARightToLeft), AGlyphSlot, ACaption)
+  else
+  begin
+    // Icon-only: the glyph owns the whole content box (centred), no caption rect at all.
+    AGlyphSlot := TyGlyphButtonIconOnlyRect(ABox, glyphPx);
+    ACaption := Rect(ABox.Left, ABox.Top, ABox.Left, ABox.Top);
+  end;
+
+  { The picture is rendered at the slot's SHORT side and centred in it (DrawGlyphBitmap), so
+    that square is where the glyph is. }
+  inkPx := AGlyphSlot.Right - AGlyphSlot.Left;
+  if (AGlyphSlot.Bottom - AGlyphSlot.Top) < inkPx then inkPx := AGlyphSlot.Bottom - AGlyphSlot.Top;
+  if inkPx < 1 then inkPx := 1;
+  AGlyphInk.Left := AGlyphSlot.Left + ((AGlyphSlot.Right - AGlyphSlot.Left) - inkPx) div 2;
+  AGlyphInk.Top := AGlyphSlot.Top + ((AGlyphSlot.Bottom - AGlyphSlot.Top) - inkPx) div 2;
+  AGlyphInk.Right := AGlyphInk.Left + inkPx;
+  AGlyphInk.Bottom := AGlyphInk.Top + inkPx;
+
+  if (reserve <= 0) or (barH <= 0) then Exit;
+
+  { The bar is room the glyph takes with it. Stacked over or under a caption, the glyph keeps
+    its end of the box and the caption gives up the room; anywhere else, glyph, gap and bar are
+    one unit centred where the glyph alone was centred. }
+  shift := 0;
+  if (FShowCaption or StackedOverCaptionLine) and (FGlyphLayout = glTop) then
+  begin
+    Inc(ACaption.Top, reserve);
+    if ACaption.Top > ACaption.Bottom then ACaption.Top := ACaption.Bottom;
+  end
+  else if (FShowCaption or StackedOverCaptionLine) and (FGlyphLayout = glBottom) then
+  begin
+    shift := -reserve;
+    Dec(ACaption.Bottom, reserve);
+    if ACaption.Bottom < ACaption.Top then ACaption.Bottom := ACaption.Top;
+  end
+  else
+  begin
+    unitTop := ABox.Top + (ch - (inkPx + reserve)) div 2;
+    shift := unitTop - AGlyphInk.Top;
+  end;
+  OffsetRect(AGlyphSlot, 0, shift);
+  OffsetRect(AGlyphInk, 0, shift);
+  ABar := Rect(AGlyphInk.Left, AGlyphInk.Bottom + barGap,
+    AGlyphInk.Right, AGlyphInk.Bottom + barGap + barH);
+end;
+
+procedure TTyGlyphButtonBase.DrawColorBar(APainter: TTyPainter; const ABar: TRect;
+  const AStyle: TTyStyleSet);
+var
+  r, g, b: Byte;
+begin
+  if (ABar.Right <= ABar.Left) or (ABar.Bottom <= ABar.Top) then Exit;
+  { The two sentinels are answered here and never reach a colour conversion: ColorToRGB would
+    read clDefault and clNone as system colours, and "automatic" or "no colour" would come out
+    as some colour of the operating system's. }
+  if FColorBarColor = clDefault then
+    APainter.FillBackground(ABar, ColorBarFill(AStyle.TextColor), 0)
+  else if FColorBarColor = clNone then
+    APainter.StrokeBorder(ABar, 0, 1, AStyle.TextColor)
+  else
+  begin
+    RedGreenBlue(ColorToRGB(FColorBarColor), r, g, b);
+    // A disabled button dims its whole layer (its :disabled opacity), the bar with the glyph.
+    APainter.FillBackground(ABar, ColorBarFill(TyRGBA(r, g, b, 255)), 0);
+  end;
+end;
+
+function TTyGlyphButtonBase.ColorBarRect: TRect;
+var
+  ppi: Integer;
+  slot, ink, cap: TRect;
+begin
+  ppi := Font.PixelsPerInch;
+  if ppi <= 0 then ppi := 96;
+  LayoutContent(GlyphArea(PaintContentBox(ppi, CurrentStyle), ppi), ppi, IsRightToLeft,
+    slot, ink, cap, Result);
+  if (Result.Right <= Result.Left) or (Result.Bottom <= Result.Top) then
+    Result := Rect(0, 0, 0, 0);
+end;
+
+function TTyGlyphButtonBase.GlyphDrawRect: TRect;
+var
+  ppi: Integer;
+  slot, cap, bar: TRect;
+begin
+  ppi := Font.PixelsPerInch;
+  if ppi <= 0 then ppi := 96;
+  LayoutContent(GlyphArea(PaintContentBox(ppi, CurrentStyle), ppi), ppi, IsRightToLeft,
+    slot, Result, cap, bar);
+  if slot.Right <= slot.Left then
+    Result := Rect(0, 0, 0, 0);
 end;
 
 procedure TTyGlyphButtonBase.SetIconFont(AValue: TTyCustomIconFont);
@@ -1034,6 +1332,8 @@ begin
       that min settles on the same number. One expression is therefore honest for both
       layouts. Height is used, not proposed: it stays whatever the layout gave us. }
     Result := ContentBoxHeight(ClientHeight, APPI, AStyle);   // #241: as RenderTo insets it
+    { #295: a colour bar under the glyph takes its room out of the glyph's (LayoutContent). }
+    Dec(Result, ColorBarReservePx(APPI));
     { #229. Stacked on a caption that IS drawn, the box is shared: the glyph takes what the
       gap and the caption's line leave, and never less than TyGlyphStackedMin. It used to
       take the whole box, and the caption was left with nothing to be drawn in. }
@@ -1111,10 +1411,13 @@ end;
 
 function TTyGlyphButtonBase.MeasureContentHeight(APPI: Integer): Integer;
 var
-  gpx, lineH, gapPx: Integer;
+  gpx, lineH, gapPx, reserve: Integer;
 begin
   lineH := inherited MeasureContentHeight(APPI);   // the caption's own line
   gpx := FixedGlyphPx(APPI);
+  { #295: the colour bar and its gap, stacked under the glyph -- or under the caption when
+    there is no glyph. 0 without a bar, so a button that shows none measures as before. }
+  reserve := ColorBarReservePx(APPI);
   { glTop and glBottom are the two layouts that stack the glyph on the CAPTION's axis, so
     both owe the same height. glLeft/glRight displace the caption sideways and that cost
     already lives in the preferred WIDTH; counting it as height too would quietly grow every
@@ -1135,9 +1438,18 @@ begin
       else if gpx > Result then
         Result := gpx;                // beside its caption: the taller of the two
     end;
+    if reserve > 0 then
+    begin
+      if not CanShowGlyph then
+      begin
+        if Caption <> '' then Inc(Result, reserve);   // the bar under the caption's line
+      end
+      else if gpx + reserve > Result then
+        Result := gpx + reserve;      // glyph and bar, one unit (an auto glyph gives way)
+    end;
     Exit;
   end;
-  Result := gpx;
+  Result := gpx + reserve;
   { The gap — and the caption's line beside it — are only paid for when a caption is really
     drawn: DrawContent skips the caption rect entirely when Caption is empty, exactly as the
     preferred WIDTH refuses to pay a gap to nothing. Same EffectiveGapPx the paint uses, so
@@ -1215,80 +1527,29 @@ end;
 procedure TTyGlyphButtonBase.DrawContent(APainter: TTyPainter;
   const AContentRect: TRect; const AStyle: TTyStyleSet);
 var
-  cw, ch, scaledSize, autoPx, glyphPx, gapPx, gx, gy, renderPx: Integer;
+  renderPx: Integer;
   glyphCol: TTyColor;
-  glyphRect, captionRect: TRect;
+  glyphRect, inkRect, captionRect, barRect: TRect;
   glyph: TBGRABitmap;
 begin
-  cw := AContentRect.Right - AContentRect.Left;
-  ch := AContentRect.Bottom - AContentRect.Top;
-  { No glyph source (neither an image nor a font glyph) / degenerate box: fall straight
-    through to the inherited centered caption over the whole content rect (plain button).
-    This asks CanShowGlyph rather than re-spelling its condition: the two used to be the
-    same boolean written out twice, one of the paint/query splits this file exists to not
-    have. Whether a glyph EXISTS is decided by the published fields here, never by the
-    per-state seam below — see GetGlyphSource's contract. }
-  if not CanShowGlyph or (cw <= 0) or (ch <= 0) then
+  { WHERE everything goes is LayoutContent's answer, the one GlyphDrawRect and ColorBarRect
+    report (#295). Painter PPI, so a per-instance Spacing scales exactly as the theme metric
+    did; the direction asked of the PAINTER rather than of Self: DrawContent is handed a
+    painter that was armed once in RenderTo, and taking the direction from the same place the
+    text did is what stops a slot and its caption from disagreeing about which way this frame
+    reads. }
+  LayoutContent(AContentRect, APainter.PPI, APainter.RightToLeft, glyphRect, inkRect,
+    captionRect, barRect);
+  { No glyph source (neither an image nor a font glyph), a degenerate box, or a slot that
+    scales away to nothing: the inherited caption, over the whole content rect (plain button)
+    or -- with a colour bar -- over the rect the bar leaves it. Whether a glyph EXISTS is
+    decided by the published fields (CanShowGlyph, in LayoutContent), never by the per-state
+    seam below -- see GetGlyphSource's contract. }
+  if glyphRect.Right <= glyphRect.Left then
   begin
-    inherited DrawContent(APainter, AContentRect, AStyle);
+    inherited DrawContent(APainter, captionRect, AStyle);
+    DrawColorBar(APainter, barRect, AStyle);
     Exit;
-  end;
-
-  // Painter PPI, so a per-instance Spacing scales exactly as the theme metric did.
-  gapPx := EffectiveGapPx(APainter.PPI);
-  // Device-px glyph size: a size the button was given (its own GlyphSize, or its
-  // container's, scaled) wins; else auto-fit from the content box — the short side for the
-  // STACKED layouts (a big square icon over or under the caption), the box height for the
-  // SIDE-BY-SIDE ones (a caption-height icon beside the text). MeasureGlyphSlot mirrors
-  // this choice; the two must not drift.
-  scaledSize := APainter.Scale(GivenGlyphSize);
-  if scaledSize > 0 then
-    glyphPx := scaledSize
-  else
-  begin
-    if FGlyphLayout in [glTop, glBottom] then
-    begin
-      autoPx := ch;
-      { #229: stacked on a caption that is drawn, the glyph takes what the gap and the
-        caption's line leave, and never under TyGlyphStackedMin (see MeasureGlyphSlot). }
-      if StackedAutoGlyph then
-      begin
-        Dec(autoPx, gapPx + inherited MeasureContentHeight(APainter.PPI));
-        if autoPx < APainter.Scale(TyGlyphStackedMin) then
-          autoPx := APainter.Scale(TyGlyphStackedMin);
-      end;
-      if cw < autoPx then autoPx := cw;
-    end
-    else
-      autoPx := ch;
-    glyphPx := autoPx;
-  end;
-  if glyphPx < 1 then
-  begin
-    inherited DrawContent(APainter, AContentRect, AStyle);
-    Exit;
-  end;
-
-  { MIRRORING: glyph-left becomes glyph-right, so the icon stays on the side the caption
-    STARTS at. Only the split needs it — the size decision above reads glTop/glBottom, which
-    the flip never produces from a side layout and never turns into one, so MeasureGlyphSlot
-    and the icon-only path stay identical and AutoSize cannot drift from what is drawn.
-    Asked of the PAINTER rather than of Self: DrawContent is handed a painter that was armed
-    once in RenderTo, and taking the direction from the same place the text did is what stops
-    a slot and its caption from disagreeing about which way this frame reads. }
-  { #238: a stacked button that keeps a caption's line it does not draw is split like its
-    neighbours, so its icon sits over where the caption would be and not mid-button. }
-  if FShowCaption or StackedOverCaptionLine then
-    TyGlyphButtonSplit(AContentRect, glyphPx, gapPx,
-      TyBidiFlipGlyphLayout(FGlyphLayout, APainter.RightToLeft), glyphRect, captionRect)
-  else
-  begin
-    // Icon-only: the glyph owns the whole content box (centred) and there is no caption
-    // rect at all. Only reachable once a glyph HAS resolved — the no-glyph-source and
-    // degenerate-size early-exits above already returned a plain caption button, which
-    // is what keeps ShowCaption from ever painting an empty control.
-    glyphRect := TyGlyphButtonIconOnlyRect(AContentRect, glyphPx);
-    captionRect := Rect(AContentRect.Left, AContentRect.Top, AContentRect.Left, AContentRect.Top);
   end;
 
   // Glyph color: sentinel -> the theme's TextColor (matches the caption); else override.
@@ -1334,6 +1595,8 @@ begin
   if FShowCaption and (Caption <> '') and (captionRect.Right > captionRect.Left)
      and (captionRect.Bottom > captionRect.Top) then
     inherited DrawContent(APainter, captionRect, AStyle);
+  // Last, so a negative '--colorbar-gap' lays the bar over the icon's empty bottom rows.
+  DrawColorBar(APainter, barRect, AStyle);
 end;
 
 { TTyCustomGlyphButton }
