@@ -769,6 +769,14 @@ msgstr "最大 "
 msgid "yes"
 msgstr "是"
 
+#: tycontrols.strconsts.rsgridcountdistinctprefix
+msgid "Distinct "
+msgstr "不重复 "
+
+#: tycontrols.strconsts.rsgridcountfilledprefix
+msgid "Filled "
+msgstr "非空 "
+
 #: tycontrols.strconsts.rsgridcountprefix
 msgid "Count "
 msgstr "计数 "
@@ -798,6 +806,10 @@ msgstr "搜索"
 #: tycontrols.strconsts.rsgridfilterselectall
 msgid "(Select all)"
 msgstr "(全选)"
+
+#: tycontrols.strconsts.rsgridgroupblank
+msgid "(blank)"
+msgstr "(空)"
 
 #: tycontrols.strconsts.rsterminalmenuclear
 msgctxt "tycontrols.strconsts.rsterminalmenuclear"
