@@ -12,6 +12,13 @@ type
     procedure TestAChangedSetRoundTripsThroughAForm;
     procedure TestAddColorAfterLoadingAppends;
     procedure TestTheItemsHintIsTheCellsHint;
+    { the selection belongs to the item, not to the index }
+    procedure TestDeletingTheSelectedCellSelectsNothing;
+    procedure TestDeletingAnEarlierCellKeepsTheSelection;
+    procedure TestInsertingAnEarlierCellKeepsTheSelection;
+    procedure TestMovingCellsKeepsTheSelection;
+    procedure TestClearColorsAndAssignDropTheSelection;
+    procedure TestLoadingAFormReplacesTheSelection;
     procedure TestDefaultPalette;
     procedure TestColumnsDefault;
     procedure TestSetColumns;
@@ -266,6 +273,134 @@ begin
     g.SetColorAt(5, clGreen);   // ignored
     AssertEquals('no cell added', 2, g.ColorCount);
   finally g.Free; end;
+end;
+
+{ Red when the selection is kept as an index: deleting the selected cell selected the next
+  colour. }
+procedure TColorGridTest.TestDeletingTheSelectedCellSelectsNothing;
+var g: TTyColorGrid;
+begin
+  g := TTyColorGrid.Create(nil);
+  try
+    g.Selected := g.ColorAt(3);
+    g.Items.Delete(3);
+    AssertTrue('nothing selected', g.Selected = clNone);
+    g.Items.Add(clMaroon);
+    AssertTrue('still nothing after an add', g.Selected = clNone);
+  finally
+    g.Free;
+  end;
+end;
+
+{ Red when deleting a cell before the selected one moves the selection to another colour. }
+procedure TColorGridTest.TestDeletingAnEarlierCellKeepsTheSelection;
+var g: TTyColorGrid; c: TColor;
+begin
+  g := TTyColorGrid.Create(nil);
+  try
+    c := g.ColorAt(5);
+    g.Selected := c;
+    g.Items.Delete(0);
+    AssertTrue('the same colour', g.Selected = c);
+    g.Items.Delete(g.ColorCount - 1);
+    AssertTrue('a later delete changes nothing', g.Selected = c);
+  finally
+    g.Free;
+  end;
+end;
+
+{ Red when an insert before the selected cell moves the selection to its neighbour. }
+procedure TColorGridTest.TestInsertingAnEarlierCellKeepsTheSelection;
+var g: TTyColorGrid; c: TColor;
+begin
+  g := TTyColorGrid.Create(nil);
+  try
+    c := g.ColorAt(5);
+    g.Selected := c;
+    TTyColorItem(g.Items.Insert(0)).Color := clMaroon;
+    AssertTrue('the same colour', g.Selected = c);
+    AssertTrue('now in cell 6', g.ColorAt(6) = c);
+  finally
+    g.Free;
+  end;
+end;
+
+{ Red when moving items around leaves the selection on the old index. }
+procedure TColorGridTest.TestMovingCellsKeepsTheSelection;
+var g: TTyColorGrid; c: TColor;
+begin
+  g := TTyColorGrid.Create(nil);
+  try
+    c := g.ColorAt(5);
+    g.Selected := c;
+    g.Items[5].Index := 0;
+    AssertTrue('moved itself: still selected', g.Selected = c);
+    g.Items[9].Index := 0;
+    AssertTrue('another moved before it: still selected', g.Selected = c);
+    { Selected := colour still means the first cell of that colour. }
+    g.Items[3].Color := clMaroon;
+    g.Items[7].Color := clMaroon;
+    g.Selected := clMaroon;
+    g.Items[3].Color := clNavy;
+    AssertTrue('the selected cell is cell 3, now navy', g.Selected = clNavy);
+  finally
+    g.Free;
+  end;
+end;
+
+{ Red when ClearColors or a whole new set keeps a selection that pointed into the old one. }
+procedure TColorGridTest.TestClearColorsAndAssignDropTheSelection;
+var g: TTyColorGrid; other: TTyColorItems;
+begin
+  g := TTyColorGrid.Create(nil);
+  other := TTyColorItems.Create(nil);
+  try
+    g.Selected := g.ColorAt(2);
+    g.ClearColors;
+    AssertTrue('cleared', g.Selected = clNone);
+    g.Items.AssignColors([clRed, clLime]);
+    g.Selected := clLime;
+    other.AssignColors([clLime, clBlue, clRed]);
+    g.Items.Assign(other);
+    AssertTrue('a whole new set: nothing selected', g.Selected = clNone);
+    g.Selected := clRed;
+    g.Items.AssignColors([clAqua, clRed]);
+    AssertTrue('AssignColors: nothing selected', g.Selected = clNone);
+  finally
+    other.Free;
+    g.Free;
+  end;
+end;
+
+{ Red when a stream read into a grid that has a selection leaves that selection pointing at
+  a cell of the loaded colours (the grid read as the root, as a form reads its own state). }
+procedure TColorGridTest.TestLoadingAFormReplacesTheSelection;
+var g, g2: TTyColorGrid; bin: TMemoryStream;
+begin
+  g := TTyColorGrid.Create(nil);
+  g2 := TTyColorGrid.Create(nil);
+  bin := TMemoryStream.Create;
+  try
+    g.Items.AssignColors([clRed, clBlue, clLime]);
+    g.Selected := clNone;
+    bin.WriteComponent(g);
+    g2.Selected := g2.ColorAt(1);
+    bin.Position := 0;
+    bin.ReadComponent(g2);
+    AssertEquals('the loaded colours', 3, g2.ColorCount);
+    AssertTrue('the file said nothing is selected', g2.Selected = clNone);
+    g.Selected := clBlue;
+    bin.Clear;
+    bin.WriteComponent(g);
+    g2.Selected := g2.ColorAt(0);
+    bin.Position := 0;
+    bin.ReadComponent(g2);
+    AssertTrue('the file''s selection', g2.Selected = clBlue);
+  finally
+    bin.Free;
+    g2.Free;
+    g.Free;
+  end;
 end;
 
 initialization

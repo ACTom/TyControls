@@ -32,13 +32,19 @@ type
   { A set of colours a host shows as swatches (TTyColorPalette's theme and standard colours,
     TTyColorGrid's cells), edited in the Object Inspector and stored in the form file. The
     owner hears of every change through OnChange. }
+  TTyColorItems = class;
+  TTyColorItemEvent = procedure(ASender: TTyColorItems; AItem: TTyColorItem) of object;
+
   TTyColorItems = class(TOwnedCollection)
   private
     FOnChange: TNotifyEvent;
+    FOnRemoving: TTyColorItemEvent;
     function GetItem(AIndex: Integer): TTyColorItem;
     procedure SetItem(AIndex: Integer; AValue: TTyColorItem);
   protected
     procedure Update(Item: TCollectionItem); override;
+    { Tells OnRemoving of an item leaving the set (deleted, freed, cleared), before it goes. }
+    procedure Notify(Item: TCollectionItem; Action: TCollectionNotification); override;
   public
     constructor Create(AOwner: TPersistent);
     { Append AColor with AHint. }
@@ -52,6 +58,8 @@ type
     function SameColors(const AColors: array of TColor): Boolean;
     property Items[AIndex: Integer]: TTyColorItem read GetItem write SetItem; default;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
+    { An item is about to leave the set: a host that keeps a reference to one lets go of it. }
+    property OnRemoving: TTyColorItemEvent read FOnRemoving write FOnRemoving;
   end;
 
   { A grid of colour swatches: click a cell to select its colour. The colours are Items, a
@@ -63,9 +71,14 @@ type
   private
     FItems: TTyColorItems;
     FColumns: Integer;
-    FSelectedIndex: Integer;   // -1 = none; identifies the CELL, not a colour value (a palette
-                               // may hold the same colour twice — only the clicked cell rings)
+    { The selected cell's ITEM, nil for none: the selection belongs to the item, so it
+      follows it when other items are inserted, deleted or moved, and goes away with it
+      (OnRemoving). Not a colour value: a set may hold the same colour twice, and only the
+      clicked cell rings. }
+    FSelectedItem: TTyColorItem;
     FOnChange: TNotifyEvent;
+    procedure ItemRemoving(ASender: TTyColorItems; AItem: TTyColorItem);
+    function SelectedIndex: Integer;
     procedure SetColumns(AValue: Integer);
     function GetSelected: TColor;
     procedure SetSelected(const AValue: TColor);
@@ -249,6 +262,13 @@ begin
   if Assigned(FOnChange) then FOnChange(Self);
 end;
 
+procedure TTyColorItems.Notify(Item: TCollectionItem; Action: TCollectionNotification);
+begin
+  if (Action in [cnExtracting, cnDeleting]) and Assigned(FOnRemoving) then
+    FOnRemoving(Self, TTyColorItem(Item));
+  inherited Notify(Item, Action);
+end;
+
 function TTyColorItems.Add(AColor: TColor; const AHint: string): TTyColorItem;
 begin
   BeginUpdate;
@@ -304,7 +324,7 @@ begin
   // Tab has to be able to reach it.
   TabStop := True;
   FColumns := 8;
-  FSelectedIndex := -1;
+  FSelectedItem := nil;
   FItems := TTyColorItems.Create(Self);
   // Seed the classic 16-colour VGA palette, from the shared ColorBox helper (which fills a
   // TStrings with the colours in Objects[]) -- we keep no names, just the swatch colours.
@@ -322,6 +342,7 @@ begin
     sl.Free;
   end;
   FItems.OnChange := @ItemsChanged;
+  FItems.OnRemoving := @ItemRemoving;
   Width := 160;
   Height := 120;
 end;
@@ -329,8 +350,20 @@ end;
 destructor TTyCustomColorGrid.Destroy;
 begin
   FItems.OnChange := nil;
+  FItems.OnRemoving := nil;
+  FSelectedItem := nil;
   FreeAndNil(FItems);
   inherited Destroy;
+end;
+
+procedure TTyCustomColorGrid.ItemRemoving(ASender: TTyColorItems; AItem: TTyColorItem);
+begin
+  if AItem = FSelectedItem then FSelectedItem := nil;
+end;
+
+function TTyCustomColorGrid.SelectedIndex: Integer;
+begin
+  if FSelectedItem = nil then Result := -1 else Result := FSelectedItem.Index;
 end;
 
 { The sixteen colours a new grid starts with. }
@@ -363,8 +396,8 @@ end;
 
 procedure TTyCustomColorGrid.ItemsChanged(Sender: TObject);
 begin
-  { An item taken away with the selected cell takes the selection with it. }
-  if FSelectedIndex >= FItems.Count then FSelectedIndex := -1;
+  { The selection needs no fixing here: it is an item, and ItemRemoving drops it when its
+    item goes. }
   Invalidate;
 end;
 
@@ -429,8 +462,8 @@ end;
 
 function TTyCustomColorGrid.GetSelected: TColor;
 begin
-  if (FSelectedIndex >= 0) and (FSelectedIndex < FItems.Count) then
-    Result := FItems[FSelectedIndex].Color
+  if FSelectedItem <> nil then
+    Result := FSelectedItem.Color
   else
     Result := clNone;
 end;
@@ -438,11 +471,13 @@ end;
 procedure TTyCustomColorGrid.SetSelected(const AValue: TColor);
 var
   idx: Integer;
+  it: TTyColorItem;
 begin
   // Map the colour to the FIRST cell holding it (clNone / not-present -> deselect).
   idx := FItems.IndexOfColor(AValue);
-  if idx = FSelectedIndex then Exit;
-  FSelectedIndex := idx;
+  if idx >= 0 then it := FItems[idx] else it := nil;
+  if it = FSelectedItem then Exit;
+  FSelectedItem := it;
   Invalidate;   // programmatic set: repaint only, no OnChange
 end;
 
@@ -453,7 +488,7 @@ end;
 
 procedure TTyCustomColorGrid.ClearColors;
 begin
-  FSelectedIndex := -1;
+  FSelectedItem := nil;
   FItems.Clear;
   Invalidate;
 end;
@@ -541,7 +576,7 @@ begin
             // 1px cell outline in the theme border colour (so light swatches still show).
             P.StrokeBorder(cellR, 0, 1, outline);
             // Selection ring: a thicker inset outline in the same theme colour.
-            if i = FSelectedIndex then
+            if i = SelectedIndex then
               P.StrokeBorder(cellR, 0, ringW, outline);
           end;
         end;
@@ -562,9 +597,9 @@ begin
   if Button = mbLeft then
   begin
     idx := CellAt(X, Y);
-    if (idx >= 0) and (idx <> FSelectedIndex) then
+    if (idx >= 0) and (FItems[idx] <> FSelectedItem) then
     begin
-      FSelectedIndex := idx;
+      FSelectedItem := FItems[idx];
       Invalidate;
       if Assigned(FOnChange) then FOnChange(Self);
     end;
