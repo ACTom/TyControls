@@ -234,6 +234,7 @@ type
     procedure TestAMalformedFormatFallsBackToKeyAndCount;
     { --- review fixes: aggregates (#276, #274) --- }
     procedure TestCountDistinctCostsLikeASum;
+    procedure TestACustomColumnNobodyComputesBringsNoFooters;
   end;
 
 implementation
@@ -2756,6 +2757,24 @@ begin
   AssertTrue(Format('distinct %d ms against a sum''s %d ms', [distinctMs, sumMs]),
     distinctMs <= 8 * sumMs + 100);
   SetLength(FVirt, 0);
+end;
+
+{ Red if a gagCustom column with no OnAggregate counts as an aggregate (an empty footer row
+  after every group), or if assigning or clearing OnAggregate leaves the footers as they
+  were. }
+procedure TTyGridGroupsTest.TestACustomColumnNobodyComputesBringsNoFooters;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagCustom);     { no OnAggregate }
+  G.GroupByColumn(0);
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('no footers', 'GdddGdd', Kinds(G));
+  G.OnAggregate := @HookCustomValue;
+  AssertEquals('a handler brings them', 'GdddFGddF', Kinds(G));
+  G.OnAggregate := nil;
+  AssertEquals('and taking it away removes them', 'GdddGdd', Kinds(G));
 end;
 
 initialization

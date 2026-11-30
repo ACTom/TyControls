@@ -3138,6 +3138,8 @@ type
     function  ShowsRowNumber(APos: Integer): Boolean; override;
     procedure SetGroupFooters(AValue: TTyGridGroupFooters);
     procedure SetOnGetGroupKey(AValue: TTyGridGroupKeyEvent);
+    { #274: whether a gagCustom column has an aggregate at all depends on it }
+    procedure SetOnAggregate(AValue: TTyGridAggregateEvent);
     { #279: the one way a group's collapsed state changes. APaths / ACollapse: each group
       (by path) and the state it is to end in. A group already in that state is skipped
       without an event; the others are asked (OnGroupExpanding / OnGroupCollapsing) one by
@@ -3976,7 +3978,7 @@ type
     property OnGetGroupFooterText: TTyGridGroupFooterTextEvent
       read FOnGetGroupFooterText write FOnGetGroupFooterText;
     { #276: computes the gagCustom columns' aggregates. }
-    property OnAggregate: TTyGridAggregateEvent read FOnAggregate write FOnAggregate;
+    property OnAggregate: TTyGridAggregateEvent read FOnAggregate write SetOnAggregate;
     { #278: groups by a key of the host's choosing instead of the cell's text. The rows are
       ordered by the keys (as text, honouring SortIgnoreCase and the grid's sort direction)
       before the user's sort keys, so equal keys are adjacent whatever the cells hold; a
@@ -17299,7 +17301,22 @@ var
 begin
   Result := False;
   for i := 0 to Header.Columns.Count - 1 do
-    if ColumnAggregate(i) <> gagNone then Exit(True);
+    case ColumnAggregate(i) of
+      gagNone: ;
+      { #274: nobody computes it -- an empty footer row after every group otherwise }
+      gagCustom: if Assigned(FOnAggregate) then Exit(True);
+    else
+      Exit(True);
+    end;
+end;
+
+procedure TTyCustomStringGrid.SetOnAggregate(AValue: TTyGridAggregateEvent);
+begin
+  if (TMethod(FOnAggregate).Code = TMethod(AValue).Code)
+     and (TMethod(FOnAggregate).Data = TMethod(AValue).Data) then Exit;
+  FOnAggregate := AValue;
+  AggregatesChanged;
+  Invalidate;
 end;
 
 procedure TTyCustomStringGrid.AggregatesChanged;
