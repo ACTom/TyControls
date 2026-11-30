@@ -70,6 +70,8 @@ type
     function FitSampleColumn(const AItems: array of string; APPI, AZoom: Integer): string;
     function FitLongestLine(const AItems: array of string; APPI, AZoom: Integer;
       AState: Integer; out AEdge0: Integer): string;
+    procedure CheckRowBand(const AWhat: string; const ARtf: RawByteString;
+      APPI, AZoom, AScroll, ACol, ALine: Integer);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -1175,29 +1177,73 @@ end;
   a press begins the drag; the first pixel past the band is text again. A drag begun at the
   band's last pixel moves the line by as much as the pointer moved. }
 procedure TTyRichTableResizeTest.TestTheRowBandIsItsLineAndJustBelowIt;
-var
-  k, ppi, x, y, lo, hi, below, lo2, hi2, d, lo0, hi0: Integer;
-  thick: Boolean;
-  tr, tr2: TRect;
-  msg: string;
 
-  function RowRtf(ATopTw, ABottomTw: Integer; const A, B: string): string;
-  var
-    c: Integer;
+  { Three rows of two one-line cells. ATop: every cell's top line (twips, 0 none); AB0, AB1:
+    the bottom lines of cell 0 and cell 1 (the line under row 1 is the test's). AAfter twips
+    of space between the paragraph before the table and the table, and after the table. }
+  function Table(ATop, AB0, AB1, AAfter: Integer): string;
+
+    function RowRtf(ATopTw, ABot0, ABot1: Integer; const A, B: string): string;
+    var
+      c, bt: Integer;
+    begin
+      Result := '\trowd\trgaph108';
+      for c := 0 to 1 do
+      begin
+        if c = 0 then bt := ABot0 else bt := ABot1;
+        if ATopTw > 0 then Result := Result + Format('\clbrdrt\brdrs\brdrw%d', [ATopTw]);
+        if bt > 0 then Result := Result + Format('\clbrdrb\brdrs\brdrw%d', [bt]);
+        if ATopTw > 0 then Result := Result + '\clbrdrl\brdrs\brdrw10\clbrdrr\brdrs\brdrw10';
+        Result := Result + Format('\cellx%d', [2400 * (c + 1)]);
+      end;
+      Result := Result + '\pard\intbl ' + A + '\cell ' + B + '\cell\row ';
+    end;
+
   begin
-    Result := '\trowd\trgaph108';
-    for c := 1 to 2 do
-      Result := Result + Format('\clbrdrt\brdrs\brdrw%d\clbrdrl\brdrs\brdrw10' +
-        '\clbrdrb\brdrs\brdrw%d\clbrdrr\brdrs\brdrw10\cellx%d', [ATopTw, ABottomTw, 2400 * c]);
-    Result := Result + '\pard\intbl ' + A + '\cell ' + B + '\cell\row ';
+    Result := Format('{\rtf1\ansi{\fonttbl{\f0 Arial;}}\pard\sa%d before\par ', [AAfter]) +
+      RowRtf(ATop, ATop, ATop, 'ab', 'cd') + RowRtf(ATop, AB0, AB1, 'gy', 'jp') +
+      RowRtf(ATop, ATop, ATop, 'qg', 'yj') + Format('\pard\sb%d after\par}', [AAfter]);
   end;
 
-  // the line under row 1 at x, as painted: its first and past-last pixel rows, from AFrom down
-  procedure FindLine(AFrom: Integer; out ALo, AHi: Integer);
+begin
+  // the line's thickness, the screen's PPI (the line under row 1: row 0's top is the columns' zone)
+  CheckRowBand('96 ppi, a thin line', Table(10, 10, 10, 0), 96, 100, 0, 0, 1);
+  CheckRowBand('168 ppi, a thin line', Table(10, 10, 10, 0), 168, 100, 0, 0, 1);
+  CheckRowBand('96 ppi, a thick line', Table(10, 30, 30, 0), 96, 100, 0, 0, 2);
+  CheckRowBand('168 ppi, a thick line', Table(10, 30, 30, 0), 168, 100, 0, 0, 2);
+  // no lines: the band is the 3 pixels below the row's bottom
+  CheckRowBand('96 ppi, no lines', Table(0, 0, 0, 0), 96, 100, 0, 0, 0);
+  CheckRowBand('168 ppi, no lines', Table(0, 0, 0, 0), 168, 100, 0, 0, 0);
+  // the editor's zoom: the line drawn thicker, the band below the same 3 screen pixels
+  CheckRowBand('96 ppi, zoom 175, a thin line', Table(10, 10, 10, 0), 96, 175, 0, 0, 1);
+  CheckRowBand('96 ppi, zoom 175, a thick line', Table(10, 30, 30, 0), 96, 175, 0, 0, 2);
+  // the view scrolled: the rows are not where they stand unscrolled
+  CheckRowBand('96 ppi, scrolled', Table(10, 10, 10, 9000), 96, 100, 1, 0, 1);
+  CheckRowBand('168 ppi, scrolled, thick', Table(10, 30, 30, 9000), 168, 100, 1, 0, 2);
+  // one row, two lines: thin under its first cell, thick under its second - each x its own
+  CheckRowBand('96 ppi, thin under cell 0', Table(10, 10, 30, 0), 96, 100, 0, 0, 1);
+  CheckRowBand('96 ppi, thick under cell 1', Table(10, 10, 30, 0), 96, 100, 0, 1, 2);
+  CheckRowBand('168 ppi, thin under cell 0', Table(10, 10, 30, 0), 168, 100, 0, 0, 1);
+  CheckRowBand('168 ppi, thick under cell 1', Table(10, 10, 30, 0), 168, 100, 0, 1, 2);
+end;
+
+{ The checks of TestTheRowBandIsItsLineAndJustBelowIt for the line under row 1, at a point of
+  cell ACol right of its text: ARtf loaded at APPI, AZoom, the view scrolled (AScroll <> 0) so
+  that row 1, below the view unscrolled, stands in its upper third; ALine
+  what the line is: 0 none, 1 one pixel, 2 two pixels or more. }
+procedure TTyRichTableResizeTest.CheckRowBand(const AWhat: string; const ARtf: RawByteString;
+  APPI, AZoom, AScroll, ACol, ALine: Integer);
+var
+  x, y, lo, hi, below, lo2, hi2, d, hi0, ppi: Integer;
+  tr: TRect;
+  msg: string;
+
+  // the line under row ARow at x, as painted: its first and past-last pixel rows
+  procedure FindLine(ARow: Integer; out ALo, AHi: Integer);
   var
     bmp: TBGRABitmap;
     ground: TBGRAPixel;
-    yy: Integer;
+    yy, from: Integer;
 
     function Differs(P: TBGRAPixel): Boolean;
     begin
@@ -1205,13 +1251,21 @@ var
     end;
 
   begin
+    if ALine = 0 then
+    begin
+      // no line: the row's bottom, where the next row's text starts (no padding above it)
+      ALo := FRich.PositionRect(CellStart(ARow + 1, ACol), False).Top;
+      AHi := ALo;
+      Exit;
+    end;
+    from := FRich.PositionRect(CellStart(ARow, ACol), False).Top + 1;
     bmp := TBGRABitmap.Create(FRich.Width, FRich.Height, BGRA(255, 0, 255));
     try
       FRich.PaintInto(bmp);
-      ground := bmp.GetPixel(x, AFrom);
+      ground := bmp.GetPixel(x, from);
       ALo := -1;
       AHi := -1;
-      for yy := AFrom to bmp.Height - 1 do
+      for yy := from to bmp.Height - 1 do
         if Differs(bmp.GetPixel(x, yy)) then
         begin
           if ALo < 0 then ALo := yy;
@@ -1224,41 +1278,46 @@ var
     finally
       bmp.Free;
     end;
-    AssertTrue(msg + ': the line is painted', (ALo > AFrom) and (AHi > ALo));
+    AssertTrue(msg + ': the line is painted', (ALo > from) and (AHi > ALo));
   end;
 
 begin
-  for k := 0 to 3 do
+  ppi := APPI;
+  msg := AWhat;
+  FRich.Zoom := 100;
+  FRich.Font.PixelsPerInch := ppi;
+  FRich.SetBounds(0, 0, 700 * ppi div 96, 400 * ppi div 96);
+  LoadRtf(ARtf);
+  FRich.Zoom := AZoom;
+  FRich.UpdateView;
+  if AScroll > 0 then
   begin
-    if k mod 2 = 0 then ppi := 96 else ppi := 168;
-    thick := k >= 2;
-    FRich.Font.PixelsPerInch := ppi;
-    FRich.SetBounds(0, 0, 700 * ppi div 96, 400 * ppi div 96);
-    // (the line under row 1: row 0's top is the columns' zone)
-    if thick then
-      LoadRtf('{\rtf1\ansi{\fonttbl{\f0 Arial;}}\pard before\par ' + RowRtf(10, 10, 'ab', 'cd') +
-        RowRtf(10, 30, 'gy', 'jp') + RowRtf(10, 10, 'qg', 'yj') + '\pard after\par}')
-    else
-      LoadRtf('{\rtf1\ansi{\fonttbl{\f0 Arial;}}\pard before\par ' + RowRtf(10, 10, 'ab', 'cd') +
-        RowRtf(10, 10, 'gy', 'jp') + RowRtf(10, 10, 'qg', 'yj') + '\pard after\par}');
-    msg := Format('%d ppi, a %s line', [ppi, BoolToStr(thick, 'thick', 'thin')]);
-    // row 1's text line, and a point of its cell right of the text (no column's edge near)
-    tr := FRich.PositionRect(CellStart(1, 0), False);
-    x := tr.Left + 60 * ppi div 96;
-    FindLine(tr.Top + 1, lo, hi);
-    msg := Format('%s (drawn %d..%d, text %d..%d)', [msg, lo, hi - 1, tr.Top, tr.Bottom - 1]);
-    if thick then
-      AssertTrue(msg + ': thick', hi - lo >= 2)
-    else
-      AssertEquals(msg + ': thin', 1, hi - lo);
-    below := Max(1, MulDiv(3, ppi, 96));
-    { the text line above the line: text, to the cursor and the press - from where the band of
-      the line above it ends (its top pixels lie under that band: a cell has no padding above
-      its text, and the ink of a letter starts lower) }
-    tr2 := FRich.PositionRect(CellStart(0, 0), False);
-    FindLine(tr2.Top + 1, lo0, hi0);
-    AssertTrue(msg + ': the line above', hi0 <= tr.Top + 1);
-    for y := Max(tr.Top, hi0 + below) to lo - 1 do
+    // row 1 from below the view's bottom up to its upper third
+    y := FRich.PositionRect(CellStart(1, ACol), False).Top;
+    AssertTrue(Format('%s: below the view unscrolled (%d)', [msg, y]), y > FRich.Height);
+    FRich.ScrollY := y - FRich.Height div 3;
+    FRich.UpdateView;
+    AssertTrue(msg + ': scrolled', FRich.ScrollY > 0);
+  end;
+  // row 1's text line, and a point of its cell right of the text (no column's edge near)
+  tr := FRich.PositionRect(CellStart(1, ACol), False);
+  AssertTrue(Format('%s: row 1 in view (%d)', [msg, tr.Top]), (tr.Top > 0) and (tr.Bottom < FRich.Height - 40));
+  x := tr.Left + MulDiv(60 * ppi div 96, AZoom, 100);
+  FindLine(1, lo, hi);
+  msg := Format('%s (drawn %d..%d, text %d..%d, x %d)', [msg, lo, hi - 1, tr.Top, tr.Bottom - 1, x]);
+  case ALine of
+    0: AssertEquals(msg + ': no line', 0, hi - lo);
+    1: AssertEquals(msg + ': thin', 1, hi - lo);
+  else
+    AssertTrue(msg + ': thick', hi - lo >= 2);
+  end;
+  below := Max(1, MulDiv(3, ppi, 96));
+  { the text line above the line: text, to the cursor and the press - from where the band of
+    the line above it ends (its top pixels lie under that band: a cell has no padding above
+    its text, and the ink of a letter starts lower) }
+  FindLine(0, y, hi0);
+  AssertTrue(msg + ': the line above', hi0 <= tr.Top + 1);
+  for y := Max(tr.Top, hi0 + below) to lo - 1 do
     begin
       AssertEquals(Format('%s: %d, above the line: the text cursor', [msg, y]), Ord(crIBeam),
         Ord(FRich.CursorAtPoint(x, y)));
@@ -1267,29 +1326,28 @@ begin
       FRich.Release(x, y);
       AssertEquals(Format('%s: %d: a caret', [msg, y]), 0, FRich.SelLength);
       AssertTrue(Format('%s: %d: in the cell above', [msg, y]),
-        (FRich.SelStart >= CellStart(1, 0)) and (FRich.SelStart < CellEnd(1, 0)));
-    end;
-    // the line and the band below it: the row's
-    for y := lo to hi + below - 1 do
-    begin
-      AssertEquals(Format('%s: %d: the row''s cursor', [msg, y]), Ord(crSizeNS),
-        Ord(FRich.CursorAtPoint(x, y)));
-      FRich.Press(x, y);
-      AssertTrue(Format('%s: %d: a press begins the drag', [msg, y]), FRich.EdgeDragging);
-      FRich.Release(x, y);
-    end;
-    AssertEquals(msg + ': nothing changed', 0, FRich.Document.UndoDepth);
-    AssertEquals(Format('%s: %d, past the band: text again', [msg, hi + below]), Ord(crIBeam),
-      Ord(FRich.CursorAtPoint(x, hi + below)));
-    // a drag from the band's last pixel: the line follows the pointer's movement
-    d := 20 * ppi div 96;
-    Drag(x, hi + below - 1, 0, d);
-    AssertEquals(msg + ': one step', 1, FRich.Document.UndoDepth);
-    FRich.UpdateView;
-    FindLine(tr.Top + 1, lo2, hi2);
-    AssertTrue(Format('%s: the line moved by %d (%d to %d)', [msg, d, lo, lo2]),
-      Abs(lo2 - (lo + d)) <= 1);
+        (FRich.SelStart >= CellStart(1, ACol)) and (FRich.SelStart < CellEnd(1, ACol)));
   end;
+  // the line and the band below it: the row's
+  for y := lo to hi + below - 1 do
+  begin
+    AssertEquals(Format('%s: %d: the row''s cursor', [msg, y]), Ord(crSizeNS),
+      Ord(FRich.CursorAtPoint(x, y)));
+    FRich.Press(x, y);
+    AssertTrue(Format('%s: %d: a press begins the drag', [msg, y]), FRich.EdgeDragging);
+    FRich.Release(x, y);
+  end;
+  AssertEquals(msg + ': nothing changed', 0, FRich.Document.UndoDepth);
+  AssertEquals(Format('%s: %d, past the band: text again', [msg, hi + below]), Ord(crIBeam),
+    Ord(FRich.CursorAtPoint(x, hi + below)));
+  // a drag from the band's last pixel: the line follows the pointer's movement
+  d := 20 * ppi div 96;
+  Drag(x, hi + below - 1, 0, d);
+  AssertEquals(msg + ': one step', 1, FRich.Document.UndoDepth);
+  FRich.UpdateView;
+  FindLine(1, lo2, hi2);
+  AssertTrue(Format('%s: the line moved by %d (%d to %d)', [msg, d, lo, lo2]),
+    Abs(lo2 - (lo + d)) <= 1);
 end;
 
 procedure TTyRichTableResizeTest.TestEscAndNoMoveChangeNothing;
@@ -1551,8 +1609,9 @@ begin
   misses := FRich.Layouter.CacheMisses;
   // (the guide on the line, wherever in the band the press was: it moves as the pointer does)
   g := FRich.GuideRow;
+  // (the band: the one-pixel line and 3 pixels at 96 PPI below it)
   AssertTrue(Format('the guide on the line, at or above the press (%d, %d)', [g, y]),
-    (g <= y) and (g >= y - 4));
+    (g <= y) and (y - g < 1 + Max(1, MulDiv(3, FRich.Font.PixelsPerInch, 96))));
   for i := 1 to 20 do
   begin
     FRich.MoveTo(b[0] + 30, y + i);
