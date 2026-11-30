@@ -2959,18 +2959,22 @@ type
       const AHints: array of Integer);
     function  GroupIndexOfPath(const APath: string; AHint: Integer = -1): Integer;
     { #278: with OnGetGroupKey, ask each displayed row's key once per level and order the
-      rows by them, stably, so the user's own order stays inside equal keys. Nothing without
-      the event or the grouping. Called from RebuildOrder between the sort and BuildGroups. }
+      rows by them, stably, so the user's own order stays inside equal keys. Without the
+      event, #289: only the ties of the grouped columns are ordered by their text. Nothing
+      without grouping. Called from RebuildOrder between the sort and BuildGroups. }
     procedure OrderByGroupKeys;
     { The key of data row ARow at grouping level ALevel: the event's answer of the last
       rebuild, or the cell's text. }
     function  GroupKeyOf(ALevel, ARow: Integer): string;
-    { #289: how two data rows' keys at grouping level ALevel compare, ascending -- the very
-      comparison the rows were sorted with, so that the rows it calls equal are one group.
-      With OnGetGroupKey the keys the host answered; else the grouped column as the sort
+    { #289: how two data rows' keys at grouping level ALevel compare in ADir -- the
+      comparison the rows are sorted with (its ties are then ordered by the key text,
+      CompareGroupKeyTexts, which is what cuts the groups). With OnGetGroupKey the keys the host answered; else the grouped column as the sort
       compares it (SortKind, SortIgnoreCase, blanks, OnCompareCells). }
     function  CompareGroupKeys(ALevel, ARowA, ARowB: Integer;
       ADir: TTySortDirection = sdAscending): Integer;
+    { #289: the two rows' key texts at ALevel, exactly or ignoring case with SortIgnoreCase.
+      0 = one group. }
+    function  CompareGroupKeyTexts(ALevel, ARowA, ARowB: Integer): Integer;
     { #289: one level's part of a group's path (the name its collapsed state is kept by):
       the key's length, a colon and the key, so that the parts of a path can be told apart
       whatever the keys hold and each level is a part of its own (an empty outer key is
@@ -12262,7 +12266,7 @@ begin
     第二遍会把第一遍的结果整个盖掉,用户的排序列就这么没了。 }
   keys := EffectiveSortKeys;
   if Length(keys) > 0 then MergeSortOrderByKeys(keys);
-  OrderByGroupKeys;       { #278: a no-op unless OnGetGroupKey groups the rows }
+  OrderByGroupKeys;       { #278, #289: the grouping's own order of its keys }
 
   { 分组:在排好序的显示序上,按分组列的值切段并插入合成分组行。
     必须在排序**之后** —— 否则同组的行不相邻,切不出段。 }
@@ -12383,16 +12387,16 @@ begin
   begin
     { 从最外层往里比:第一处不同的那一级起,后面每一级都要开新组。
       (只比本级的话,"华东/上海"换成"华北/上海"时上海那一级不会重开。)
-      #289: "different" is what the sort calls different -- the row is compared with the
-      first row of the group open at that level, with the comparison the rows were sorted
-      by. Cut by exact text, keys the sort keeps together as equal (a, A, a) gave a group
-      for each change of spelling. }
+      #289: a group is the rows of one key text -- exactly, or ignoring case with
+      SortIgnoreCase (then a, A, a are one group, named by the first key met). Nothing
+      coarser: '1' and '1.0' in a number column, which the sort ties on, are two groups.
+      OrderByGroupKeys breaks such ties by the text, so each text's rows stand together. }
     firstDiff := depth;
     for lvl := 0 to depth - 1 do
     begin
       keys[lvl] := GroupKeyOf(lvl, src[i]);    { #278 }
       if (firstDiff = depth)
-         and ((prevRow[lvl] < 0) or (CompareGroupKeys(lvl, prevRow[lvl], src[i]) <> 0)) then
+         and ((prevRow[lvl] < 0) or (CompareGroupKeyTexts(lvl, prevRow[lvl], src[i]) <> 0)) then
         firstDiff := lvl;
     end;
     { #274: the groups that end here end innermost first, so their footers come in that
@@ -16754,8 +16758,15 @@ var
     Result := 0;
     for l := 0 to depth - 1 do
     begin
-      { #289: the comparison the groups are cut by; #278: in the grid's direction }
+      { #278: the column's comparison, in the grid's direction; #289: where it ties on two
+        different texts ('1' and '1.0', two non-numbers in a number column), the text itself
+        -- a group is the rows of one key text, and they must stand together }
       Result := CompareGroupKeys(l, A, B, FSortDir);
+      if Result = 0 then
+      begin
+        Result := CompareGroupKeyTexts(l, A, B);
+        if FSortDir = sdDescending then Result := -Result;
+      end;
       if Result <> 0 then Break;
     end;
   end;
@@ -16781,9 +16792,27 @@ var
 
 begin
   depth := Length(FGroupCols);
-  if (depth = 0) or not Assigned(FOnGetGroupKey) then
+  if depth = 0 then
   begin
     SetLength(FGroupKeys, 0);
+    Exit;
+  end;
+  if not Assigned(FOnGetGroupKey) then
+  begin
+    { #289: the rows are sorted by the grouped columns already (EffectiveSortKeys); this
+      pass only orders their ties by text, stably, so that each text's rows stand together.
+      A column of gskAuto is judged once for the pass, as for a sort. }
+    SetLength(FGroupKeys, 0);
+    SetLength(FGroupKeyKinds, 0);
+    SetLength(buf, Length(FOrder));
+    SetLength(FAutoKinds, Header.Columns.Count);
+    for i := 0 to High(FAutoKinds) do FAutoKinds[i] := gskAuto;
+    FAutoKindsValid := True;
+    try
+      Sort(0, High(FOrder));
+    finally
+      FAutoKindsValid := False;
+    end;
     Exit;
   end;
   { Asked once per displayed row and level -- the sort and BuildGroups read the answers.
@@ -16863,6 +16892,15 @@ begin
   key[0].Col := FGroupCols[ALevel];
   key[0].Dir := ADir;
   Result := CompareRowsByKeys(key, ARowA, ARowB);
+end;
+
+function TTyStringGrid.CompareGroupKeyTexts(ALevel, ARowA, ARowB: Integer): Integer;
+begin
+  { CompareText folds ASCII case only, as GroupPathPart's LowerCase does }
+  if FSortIgnoreCase then
+    Result := CompareText(GroupKeyOf(ALevel, ARowA), GroupKeyOf(ALevel, ARowB))
+  else
+    Result := CompareStr(GroupKeyOf(ALevel, ARowA), GroupKeyOf(ALevel, ARowB));
 end;
 
 function TTyStringGrid.GroupPathPart(const AKey: string): string;
