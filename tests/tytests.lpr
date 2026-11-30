@@ -150,6 +150,7 @@ uses
   test.capturelost,
   test.hiddentimers,
   test.cursorloan,
+  test.cursors,
   test.enteresc,
   test.keyrepeat,
   test.loadevents,

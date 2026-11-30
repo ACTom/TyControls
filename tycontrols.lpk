@@ -74,6 +74,10 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <UnitName Value="tyControls.Painter"/>
       </Item>
       <Item>
+        <Filename Value="source/tyControls.Cursors.pas"/>
+        <UnitName Value="tyControls.Cursors"/>
+      </Item>
+      <Item>
         <Filename Value="source/tyControls.CanvasText.pas"/>
         <UnitName Value="tyControls.CanvasText"/>
       </Item>

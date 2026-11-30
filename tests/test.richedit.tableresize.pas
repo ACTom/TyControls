@@ -18,7 +18,7 @@ uses
   tyControls.Controller, tyControls.RichEdit.Text, tyControls.RichEdit.Model,
   tyControls.RichEdit.Commands, tyControls.RichEdit.TableProps, tyControls.RichEdit.RtfRead,
   tyControls.RichEdit.Layout, tyControls.RichEdit, tyControls.RichEdit.Ruler,
-  tyControls.RichEdit.Builder,
+  tyControls.RichEdit.Builder, tyControls.Cursors,
   tyControls.StrConsts, test.richedit.layoutdevice;
 
 type
@@ -1380,7 +1380,9 @@ begin
     for x := 0 to r.Left + 20 do
     begin
       c := FRich.CursorAtPoint(x, yy);
-      if (c = crSizeAll) or (c = crSizeNS) or (c = crSizeWE) or (c = crUpArrow) then seen := True;
+      if (c = crSizeAll) or (c = crSizeNS) or (c = crSizeWE) or (c = crTySelectRow) or
+         (c = crTySelectColumn) or (c = crTySelectCell) or (c = crUpArrow) then
+        seen := True;
     end;
   AssertFalse('a display page: no handle, no zone', seen);
   FRich.AllowSelection := True;

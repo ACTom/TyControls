@@ -4015,7 +4015,7 @@ uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}
   RTLConsts, Clipbrd, InterfaceBase, LazUTF8, FPImage, BGRAReadPng, BGRAReadBMP, BGRAReadTiff,
   BGRAReadJpeg, BGRAWritePNG, tyControls.StrConsts, tyControls.FontUnits,
-  tyControls.PlatformWS, tyControls.Animation
+  tyControls.PlatformWS, tyControls.Animation, tyControls.Cursors
   {$IFDEF LCLCocoa}, tyControls.CocoaWS{$ENDIF}
   {$IFDEF LCLWin32}, tyControls.RichEdit.OleDrop{$ENDIF};
 
@@ -6549,15 +6549,17 @@ begin
   if FEdgeDrag = CEdgeRow then Exit(crSizeNS);
   if not ViewBehind and not FDragging and EdgeAt(X, Y, zone, zp, ek) then
     if zone = CEdgeColumn then Exit(crSizeWE) else Exit(crSizeNS);
-  { A table's zones: an arrow for a cell or a row; for a column the stock vertical arrow (it
-    points up - the LCL has no stock arrow that points down at the column on every
-    widgetset); the move cursor for the table's handle. }
+  { A table's zones, as Word: the package's own arrows (tyControls.Cursors) - for a row the
+    ordinary arrow mirrored, pointing up and to the right at the row; for a column a small
+    dark arrow pointing down; for a cell a small dark arrow pointing up and to the right; the
+    move cursor for the table's handle. (The zones by number: CZoneCell .. CZoneTable.) }
   if not ViewBehind and not FDragging and TableZoneAt(X, Y, zone, zp) then
     case zone of
-      3: Exit(crUpArrow);
+      2: Exit(TyCursor(tckSelectRow));
+      3: Exit(TyCursor(tckSelectColumn));
       4: Exit(crSizeAll);
     else
-      Exit(crArrow);
+      Exit(TyCursor(tckSelectCell));
     end;
   if PtInRect(TextArea(Rect(0, 0, Width, Height), ViewPPI), Point(X, Y)) then
   begin

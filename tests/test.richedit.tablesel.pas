@@ -18,7 +18,8 @@ uses
   tyControls.RichEdit.Text, tyControls.RichEdit.Model, tyControls.RichEdit.Commands,
   tyControls.RichEdit.TableProps, tyControls.RichEdit.TableSel, tyControls.RichEdit.RtfRead,
   tyControls.RichEdit.Layout, tyControls.RichEdit, tyControls.RichEdit.Builder,
-  tyControls.RichEdit.Bookmarks, tyControls.StrConsts, test.richedit.layoutdevice;
+  tyControls.RichEdit.Bookmarks, tyControls.StrConsts, tyControls.Cursors,
+  test.richedit.layoutdevice;
 
 type
   TSelRich = class(TTyRichEdit)
@@ -606,7 +607,7 @@ begin
   // just inside the cell's left edge: the cell; dragged to the next one: both
   // (past the band of the cell's edge, which resizes the column)
   AssertEquals('the cell''s edge', crSizeWE, FRich.CursorAtPoint(a.Left + 1, a.Top + 5));
-  AssertEquals('the cell''s zone', crArrow, FRich.CursorAtPoint(a.Left + 4, a.Top + 5));
+  AssertEquals('the cell''s zone', crTySelectCell, FRich.CursorAtPoint(a.Left + 4, a.Top + 5));
   AssertEquals('the text beside it', crIBeam, FRich.CursorAtPoint(a.Left + 12, a.Top + 5));
   FRich.Press(a.Left + 4, a.Top + 5);
   FRich.Release(a.Left + 4, a.Top + 5);
@@ -618,6 +619,7 @@ begin
   CheckRange('a drag from it', 1, 1, 2, 2);
   // the table's left margin: the row; dragged up: two rows
   a := CellRect(1, 0);
+  AssertEquals('the row''s zone', crTySelectRow, FRich.CursorAtPoint(a.Left - 3, a.Top + 5));
   FRich.Press(a.Left - 3, a.Top + 5);
   FRich.Release(a.Left - 3, a.Top + 5);
   CheckRange('a click left of the row', 1, 0, 1, 2);
@@ -627,7 +629,7 @@ begin
   CheckRange('a drag of rows', 0, 0, 1, 2);
   // just above a column: the column; dragged right: two columns
   a := CellRect(0, 1);
-  AssertEquals('the column''s zone', crUpArrow, FRich.CursorAtPoint(a.Left + 30, a.Top - 2));
+  AssertEquals('the column''s zone', crTySelectColumn, FRich.CursorAtPoint(a.Left + 30, a.Top - 2));
   FRich.Press(a.Left + 30, a.Top - 2);
   FRich.Release(a.Left + 30, a.Top - 2);
   CheckRange('a click above the column', 0, 1, 2, 1);
@@ -711,11 +713,13 @@ var
     if oc = 'edge column' then want := crSizeWE
     else if oc = 'edge row' then want := crSizeNS
     else if oc = 'table' then want := crSizeAll
-    else if oc = 'column' then want := crUpArrow
-    else if (oc = 'row') or (oc = 'cell') then want := crArrow
+    else if oc = 'column' then want := crTySelectColumn
+    else if oc = 'row' then want := crTySelectRow
+    else if oc = 'cell' then want := crTySelectCell
     else want := crIBeam;
     if want = crIBeam then
-      AssertTrue(msg + ': text', not (FRich.CursorNow in [crSizeAll, crSizeWE, crSizeNS, crUpArrow]))
+      AssertTrue(msg + ': text', not (FRich.CursorNow in [crSizeAll, crSizeWE, crSizeNS,
+        crTySelectRow, crTySelectColumn, crTySelectCell]))
     else
     begin
       Inc(zones);
@@ -1641,7 +1645,7 @@ var
     Result := -1;
     a := CellRect(ARow, 0);
     for i := 0 to a.Left + 20 do
-      if FRich.CursorAtPoint(i, a.Top + 5) = crArrow then
+      if FRich.CursorAtPoint(i, a.Top + 5) = crTySelectRow then
       begin
         Sel(CellStart(ARow, 1) + 1, CellStart(ARow, 1) + 1);
         FRich.Press(i, a.Top + 5);
@@ -1665,7 +1669,7 @@ begin
   // a column: from the anchor's
   Sel(CellStart(1, 1) + 1, CellStart(1, 1) + 1);
   a := CellRect(0, 2);
-  AssertEquals('the column''s zone', crUpArrow, FRich.CursorAtPoint(a.Left + 30, a.Top - 2));
+  AssertEquals('the column''s zone', crTySelectColumn, FRich.CursorAtPoint(a.Left + 30, a.Top - 2));
   FRich.Press(a.Left + 30, a.Top - 2, [ssShift]);
   FRich.Release(a.Left + 30, a.Top - 2);
   CheckRange('Shift+click on column 2''s zone', 0, 1, 3, 2);
@@ -1707,7 +1711,7 @@ begin
     y := a.Top + 5 * ppi div 96;
     n := 0;
     for x := 0 to FRich.Width div 4 do
-      if FRich.CursorAtPoint(x, y) = crArrow then
+      if FRich.CursorAtPoint(x, y) = crTySelectRow then
       begin
         Sel(CellStart(0, 0) + 1, CellStart(0, 0) + 1);
         FRich.Press(x, y);
@@ -1722,7 +1726,7 @@ begin
     a := CellRect(0, 1);
     n := 0;
     for y := a.Top - 12 * ppi div 96 to a.Top + 4 * ppi div 96 do
-      if FRich.CursorAtPoint(a.Left + 30, y) = crUpArrow then
+      if FRich.CursorAtPoint(a.Left + 30, y) = crTySelectColumn then
       begin
         Sel(CellStart(1, 0) + 1, CellStart(1, 0) + 1);
         FRich.Press(a.Left + 30, y);
