@@ -30,6 +30,12 @@ type
     function  Render: TBGRABitmap;
   end;
 
+  { a streamable root for the round trips }
+  TTreeHostForm = class(TForm)
+  published
+    Grid: TTyStringGrid;
+  end;
+
   TTyGridTreeTest = class(TTestCase)
   private
     FForm: TForm;
@@ -50,6 +56,15 @@ type
     function  MakeTree(const ALevels: array of Integer): TTreeGrid;
     function  RowOfText(const AText: string): Integer;
     function  CollapsedRows: string;
+    { the data rows in display order, comma separated }
+    function  Shown: string;
+    { A B C with children and grandchildren; column 2 a two-digit value to sort by,
+      column 3 empty (for tags to filter by):
+        0 A 30 | 1 A1 20 | 2 A1a 12 | 3 A1b 11 | 4 A2 10
+        5 B 10 | 6 B1 40 | 7 B2 35 | 8 B2a 22 | 9 C 20 }
+    procedure MakeThreeLevelTree;
+    { every shown row's parent is the nearest earlier shown row of a lower level }
+    procedure AssertParentsPrecedeChildren(const AWhat: string);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -69,6 +84,12 @@ type
     procedure TestTreeChangedRereadsTheLevels;
     procedure TestAssigningTheLevelEventRereadsTheLevels;
     procedure TestEditingALevelCellRereadsTheLevels;
+    { T2: sorting that knows the tree (#269) }
+    procedure TestSortKeepsEveryRowUnderItsParent;
+    procedure TestSortIsStableAmongEqualSiblings;
+    procedure TestSortWithoutATreeIsUnchanged;
+    procedure TestPhysicalSortKeepsTheTree;
+    procedure TestGroupedGridKeepsItsFlatOrder;
   end;
 
 implementation
@@ -477,6 +498,125 @@ begin
   AssertEquals(1, FG.NodeParent(2));
 end;
 
+{ ---- T2 ---- }
+
+function TTyGridTreeTest.Shown: string;
+var p: Integer;
+begin
+  Result := '';
+  for p := 0 to FG.DisplayRowCount - 1 do
+  begin
+    if Result <> '' then Result := Result + ',';
+    Result := Result + IntToStr(FG.DisplayRow(p));
+  end;
+end;
+
+procedure TTyGridTreeTest.MakeThreeLevelTree;
+const
+  VAL: array[0..9] of Integer = (30, 20, 12, 11, 10, 10, 40, 35, 22, 20);
+var r: Integer;
+begin
+  MakeTree([0, 1, 2, 2, 1, 0, 1, 1, 2, 0]);
+  for r := 0 to 9 do FG.Cells[2, r] := IntToStr(VAL[r]);
+end;
+
+procedure TTyGridTreeTest.AssertParentsPrecedeChildren(const AWhat: string);
+var
+  p, q, r, lv, found: Integer;
+begin
+  for p := 0 to FG.DisplayRowCount - 1 do
+  begin
+    r := FG.DisplayRow(p);
+    lv := FG.NodeLevelOf(r);
+    if lv = 0 then Continue;
+    found := -1;
+    for q := p - 1 downto 0 do
+      if FG.NodeLevelOf(FG.DisplayRow(q)) < lv then
+      begin
+        found := FG.DisplayRow(q);
+        Break;
+      end;
+    AssertEquals(AWhat + ': the row above row ' + IntToStr(r) + ' of a lower level is its parent',
+      FG.NodeParent(r), found);
+  end;
+end;
+
+{ Breaks when the tree's order is not used for a sorted tree (the flat sort scatters the
+  children), or when siblings are not sorted among themselves. }
+procedure TTyGridTreeTest.TestSortKeepsEveryRowUnderItsParent;
+begin
+  MakeThreeLevelTree;
+  FG.SortByColumn(2, sdAscending);
+  AssertEquals('ascending: B(10) [B2 35 [B2a], B1 40], C(20), A(30) [A2 10, A1 20 [A1b 11, A1a 12]]',
+    '5,7,8,6,9,0,4,1,3,2', Shown);
+  AssertParentsPrecedeChildren('ascending');
+  FG.SortByColumn(2, sdDescending);
+  AssertEquals('descending', '0,1,2,3,4,9,5,6,7,8', Shown);
+  AssertParentsPrecedeChildren('descending');
+  FG.ClearSortColumns;
+  AssertEquals('no sort key: the data order, as before', '0,1,2,3,4,5,6,7,8,9', Shown);
+end;
+
+{ Breaks when equal siblings do not keep their data order (an unstable sort). }
+procedure TTyGridTreeTest.TestSortIsStableAmongEqualSiblings;
+begin
+  { five roots, the first and last two of them equal; a child under root 0 }
+  MakeTree([0, 1, 0, 0, 0, 0]);
+  FG.Cells[2, 0] := '20'; FG.Cells[2, 1] := '99'; FG.Cells[2, 2] := '20';
+  FG.Cells[2, 3] := '10'; FG.Cells[2, 4] := '20'; FG.Cells[2, 5] := '20';
+  FG.SortByColumn(2, sdAscending);
+  AssertEquals('3,0,1,2,4,5', Shown);
+  FG.SortByColumn(2, sdDescending);
+  AssertEquals('0,1,2,4,5,3', Shown);
+end;
+
+{ Breaks when the tree-aware order is applied to a grid without a tree column. }
+procedure TTyGridTreeTest.TestSortWithoutATreeIsUnchanged;
+begin
+  MakeThreeLevelTree;
+  FG.TreeColumn := -1;
+  FG.SortByColumn(2, sdAscending);
+  { one flat list, stable: 10 10 11 12 20 20 22 30 35 40 }
+  AssertEquals('4,5,3,2,1,9,8,0,7,6', Shown);
+end;
+
+{ Breaks when a sort that moves the data with a tree does not move it in the tree's order. }
+procedure TTyGridTreeTest.TestPhysicalSortKeepsTheTree;
+begin
+  MakeThreeLevelTree;
+  FG.SortMode := gsmData;
+  FG.SortByColumn(2, sdAscending);
+  { the data is now in the order the display showed: B B2 B2a B1 C A A2 A1 A1b A1a }
+  AssertEquals('n5', FG.Cells[0, 0]);
+  AssertEquals('n7', FG.Cells[0, 1]);
+  AssertEquals('n8', FG.Cells[0, 2]);
+  AssertEquals('n2', FG.Cells[0, 9]);
+  AssertEquals('shown in data order', '0,1,2,3,4,5,6,7,8,9', Shown);
+  AssertEquals('n8 (B2a) is still under n7 (B2)', 1, FG.NodeParent(2));
+  AssertParentsPrecedeChildren('after the move');
+end;
+
+{ Breaks when the tree-aware order is applied to a grouped grid. }
+procedure TTyGridTreeTest.TestGroupedGridKeepsItsFlatOrder;
+var
+  withTree, withoutTree: string;
+  r: Integer;
+begin
+  MakeThreeLevelTree;
+  for r := 0 to 9 do
+    if r mod 2 = 0 then FG.Cells[3, r] := 'g1' else FG.Cells[3, r] := 'g2';
+  FG.GroupByColumn(3);
+  FG.SortByColumn(2, sdAscending);
+  withTree := '';
+  for r := 0 to FG.DisplayRowCount - 1 do withTree := withTree + IntToStr(FG.DisplayRow(r)) + ',';
+  FG.TreeColumn := -1;
+  withoutTree := '';
+  for r := 0 to FG.DisplayRowCount - 1 do withoutTree := withoutTree + IntToStr(FG.DisplayRow(r)) + ',';
+  AssertTrue('there are group rows', Pos('-1,', withoutTree) > 0);
+  AssertEquals('grouping wins the order', withoutTree, withTree);
+end;
+
 initialization
+  RegisterClass(TTyStringGrid);
   RegisterTest(TTyGridTreeTest);
 end.
