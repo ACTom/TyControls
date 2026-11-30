@@ -1180,6 +1180,9 @@ type
     { Does display position APos get a number in the row header? Every position does here;
       the string grid leaves its group footer rows (#274) without one. }
     function  ShowsRowNumber(APos: Integer): Boolean; virtual;
+    { The number display position APos shows in the row header: APos + 1 here; the string
+      grid's group footer rows (#274) use up none. }
+    function  RowNumberAt(APos: Integer): Integer; virtual;
     procedure SetWordWrap(AValue: Boolean);
     function  GetRowHeights(ARow: Integer): Integer;
     procedure SetRowHeights(ARow, AValue: Integer); virtual;
@@ -2468,6 +2471,7 @@ type
       every heading code -(group + 1); FGroupFooterCount is how many FOrder holds. }
     FGroupFooters: TTyGridGroupFooters;
     FGroupFooterCount: Integer;
+    FFooterPos: array of Integer;   { the footers' display positions, ascending }
     FOnGetGroupText: TTyGridGroupTextEvent;
     FOnGetGroupFooterText: TTyGridGroupFooterTextEvent;
     FOnAggregate: TTyGridAggregateEvent;
@@ -2922,6 +2926,7 @@ type
       on there being an aggregate at all. }
     procedure AggregatesChanged;
     function  ShowsRowNumber(APos: Integer): Boolean; override;
+    function  RowNumberAt(APos: Integer): Integer; override;
     procedure SetGroupFooters(AValue: TTyGridGroupFooters);
     procedure SetOnGetGroupKey(AValue: TTyGridGroupKeyEvent);
     { #274: whether a gagCustom column has an aggregate at all depends on it }
@@ -6841,7 +6846,7 @@ var
     end;
     Dec(slot.Right, ScaleI(4));
     DrawCellText(P, ToScreenRect(slot),
-      IntToStr(pos + 1), numS.FontName, ResolveFontSize(numS), numS.FontWeight,
+      IntToStr(RowNumberAt(pos)), numS.FontName, ResolveFontSize(numS), numS.FontWeight,
       numInk, taRightJustify, tlCenter);
   end;
 
@@ -6875,6 +6880,11 @@ end;
 function TTyCustomGrid.ShowsRowNumber(APos: Integer): Boolean;
 begin
   Result := True;
+end;
+
+function TTyCustomGrid.RowNumberAt(APos: Integer): Integer;
+begin
+  Result := APos + 1;
 end;
 
 procedure TTyCustomGrid.DoGetCellStyle(ACol, ARow: Integer;
@@ -12357,6 +12367,7 @@ begin
   for i := 0 to nFoot - 1 do
     dst[footPos[i]] := dst[footPos[i]] - Length(FGroups);
   FGroupFooterCount := nFoot;
+  FFooterPos := Copy(footPos, 0, nFoot);    { #274: for RowNumberAt }
   SetLength(dst, n);
   FOrder := dst;
 end;
@@ -16248,6 +16259,25 @@ begin
   { A footer row is not a row of the table: it has no number. (A heading row keeps the one
     it always had.) }
   Result := (FGroupFooterCount = 0) or not IsGroupFooterRow(APos, gi);
+end;
+
+function TTyStringGrid.RowNumberAt(APos: Integer): Integer;
+var
+  lo, hi, mid: Integer;
+begin
+  Result := inherited RowNumberAt(APos);
+  EnsureOrder;
+  if FGroupFooterCount = 0 then Exit;
+  { #274: a footer uses up no number -- less one for every footer above APos (FFooterPos is
+    in display order) }
+  lo := 0;
+  hi := High(FFooterPos) + 1;
+  while lo < hi do
+  begin
+    mid := (lo + hi) div 2;
+    if FFooterPos[mid] < APos then lo := mid + 1 else hi := mid;
+  end;
+  Dec(Result, lo);
 end;
 
 procedure TTyStringGrid.SetGroupFooters(AValue: TTyGridGroupFooters);

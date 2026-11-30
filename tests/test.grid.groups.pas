@@ -32,6 +32,8 @@ type
     OverCol, OverRow: Integer;
     OverText: string;
     function  GetCellText(ACol, ARow: Integer): string; override;
+    function  NumberAt(APos: Integer): Integer;
+    function  ShowsNumber(APos: Integer): Boolean;
     procedure ClickAt(X, Y: Integer);
     function  PressKey(AKey: Word): Boolean;
     function  RowRectAt(APos: Integer): TRect;
@@ -235,6 +237,7 @@ type
     { --- review fixes: aggregates (#276, #274) --- }
     procedure TestCountDistinctCostsLikeASum;
     procedure TestACustomColumnNobodyComputesBringsNoFooters;
+    procedure TestAFooterUsesUpNoRowNumber;
   end;
 
 implementation
@@ -247,6 +250,16 @@ begin
   if Assigned(ReadHook) then ReadHook(Self, ACol, ARow);
   if HasOver and (ACol = OverCol) and (ARow = OverRow) then Exit(OverText);
   Result := inherited GetCellText(ACol, ARow);
+end;
+
+function TGroupGrid.NumberAt(APos: Integer): Integer;
+begin
+  Result := RowNumberAt(APos);
+end;
+
+function TGroupGrid.ShowsNumber(APos: Integer): Boolean;
+begin
+  Result := ShowsRowNumber(APos);
 end;
 
 procedure TGroupGrid.ClickAt(X, Y: Integer);
@@ -2775,6 +2788,70 @@ begin
   AssertEquals('a handler brings them', 'GdddFGddF', Kinds(G));
   G.OnAggregate := nil;
   AssertEquals('and taking it away removes them', 'GdddGdd', Kinds(G));
+end;
+
+{ Red if a footer row still uses up a number (the numbers on the rows after it skipped one),
+  or if the row-number column does not draw the number RowNumberAt gives. }
+procedure TTyGridGroupsTest.TestAFooterUsesUpNoRowNumber;
+const
+  Css = ':root { --grid-group-footer-rule-width: 0px; }' +
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridIndicator { background: #FFFFFF; color: #000000; }' +
+    'TyGridGroupRow { background: #FFFFFF; color: #000000; }' +
+    'TyGridGroupFooter { background: none; color: #000000; }';
+var
+  G, Plain: TGroupGrid;
+  B, BP: TBGRABitmap;
+  r, rp: TRect;
+  x, y, diff: Integer;
+
+  function Numbers(AGrid: TGroupGrid): string;
+  var p: Integer;
+  begin
+    Result := '';
+    for p := 0 to AGrid.DisplayRowCount - 1 do
+      if AGrid.ShowsNumber(p) then Result := Result + IntToStr(AGrid.NumberAt(p)) + ' '
+      else Result := Result + '- ';
+  end;
+
+begin
+  FCtl.LoadThemeCss(Css);
+  G := NewTwoLevelGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumns([0, 2]);
+  AssertEquals('without footers: the positions', '1 2 3 4 5 6 7 8 9 ', Numbers(G));
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('precondition', 'GGddFGdFFGGdFF', Kinds(G));
+  AssertEquals('footers use up no number', '1 2 3 4 - 5 6 - - 7 8 9 - - ', Numbers(G));
+
+  { the column draws that number: N/X's data row (position 11, number 9) looks like
+    position 8 of a grid that has no footers -- the same row, number 9 -- across the row }
+  G.ShowIndicator := True;
+  G.IndicatorWidth := 40;
+  G.ShowRowNumbers := True;
+  Plain := NewTwoLevelGrid;
+  Plain.SetColumnAggregate(1, gagSum);
+  Plain.GroupByColumns([0, 2]);
+  Plain.ShowIndicator := True;
+  Plain.IndicatorWidth := 40;
+  Plain.ShowRowNumbers := True;
+  Plain.Top := 0;
+  B := G.Render;
+  BP := Plain.Render;
+  try
+    r := G.RowRectAt(11);
+    rp := Plain.RowRectAt(8);
+    AssertTrue('precondition: a number is drawn', InkIn(B, Rect(0, r.Top, 40, r.Bottom)) > 0);
+    diff := 0;
+    for y := 0 to r.Bottom - r.Top - 1 do
+      for x := 0 to B.Width - 1 do
+        if B.GetPixel(x, r.Top + y) <> BP.GetPixel(x, rp.Top + y) then Inc(diff);
+    AssertEquals('the same digits as number 9', 0, diff);
+  finally
+    B.Free;
+    BP.Free;
+  end;
 end;
 
 initialization
