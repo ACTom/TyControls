@@ -34,7 +34,7 @@ uses tyControls.ColorGrid;
 |------|------|
 | `Columns: Integer` | 列数,默认 `8`,写入时下限夹到 `1`。 |
 | `Items: TTyColorItems` | 网格的颜色,每项有 `Color` 和 `Hint`。默认是 16 色 VGA 调色板,不改就不写进窗体文件;改了(加一色、删一色、换一色、给某项写了 `Hint`)整份写进去。窗体文件里它排在 `Selected` 前面,所以读回来时选中的是新颜色里的那一格。`TTyColorPalette` 的两套颜色用的是同一个集合类型。 |
-| `CellHint(AIndex): string` | 第 `AIndex` 格的提示:该项的 `Hint`;没写 `Hint` 或越界返回空串,这时显示控件自己的 `Hint`。鼠标停在格子上时显示的就是它(控件要能显示提示,即 `ShowHint`)。 |
+| `CellHint(AIndex): string` | 第 `AIndex` 格的提示:该项的 `Hint`;没写 `Hint` 或越界返回空串,这时显示控件自己的 `Hint`。鼠标停在格子上时显示的就是它(控件要能显示提示,即 `ShowHint`)。没有一项写了 `Hint` 时,整个网格只显示控件自己的 `Hint`,和以前一样。 |
 | `Selected: TColor` | 当前选中的颜色。**读**返回选中色;**写**仅存值 + 重绘(不触发 `OnChange`)。 |
 | `AddColor(AColor: TColor)` | 追加一个颜色格并重绘。 |
 | `ClearColors` | 清空所有颜色格(构造时填的 VGA 调色板也清掉)并取消选中。要一套完全自己的色板时先调它。 |

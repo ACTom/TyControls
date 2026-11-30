@@ -461,15 +461,31 @@ end;
 procedure TTyCustomColorGrid.CMHintShow(var Message: TLMessage);
 var
   info: PHintInfo;
-  idx, cw, ch, rows: Integer;
+  idx, cw, ch, rows, k: Integer;
+  any: Boolean;
 begin
   inherited;
   info := PHintInfo(Message.LParam);
   if info = nil then Exit;
+  { No item has a hint: the grid's own Hint over the whole grid, exactly as before items
+    could carry one -- a per-cell rectangle would pop that same hint again at every cell
+    boundary. }
+  any := False;
+  for k := 0 to FItems.Count - 1 do
+    if FItems[k].Hint <> '' then
+    begin
+      any := True;
+      Break;
+    end;
+  if not any then Exit;
   idx := CellAt(info^.CursorPos.X, info^.CursorPos.Y);
   if CellHint(idx) <> '' then info^.HintStr := CellHint(idx);
-  { Leaving the cell asks again, so the next cell shows its own. }
-  if idx >= 0 then
+  { Leaving the cell asks again, so the next cell shows its own; off the cells (the trailing
+    gap of the last row) the pointer's own pixel. }
+  if idx < 0 then
+    info^.CursorRect := Rect(info^.CursorPos.X, info^.CursorPos.Y,
+      info^.CursorPos.X + 1, info^.CursorPos.Y + 1)
+  else
   begin
     cw := ClientWidth div FColumns;
     rows := RowCount;

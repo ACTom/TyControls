@@ -169,8 +169,10 @@ type
       More Colors (which reports what the dialog gives). }
     function EntryColor(AIndex: Integer): TColor;
     function EntryKind(AIndex: Integer): TTyColorPaletteSection;
-    { The hint the entry's swatch shows (its item's Hint, else '#RRGGBB'; a variant adds its
-      name). '' for the text rows, which show their caption, and when ShowSwatchHints is off. }
+    { The hint the entry's swatch shows: its item's Hint, else its '#RRGGBB' (clDefault /
+      clNone: the Automatic / No Color caption); a variant shows its BASE colour's text and
+      the row's name ('#156082, Lighter 80%'). '' for the text rows, which show their
+      caption, and when ShowSwatchHints is off. }
     function EntryHint(AIndex: Integer): string;
     { The entry SelectedColor marks: the first match in reading order; -1 when none. }
     function SelectedEntry: Integer;
@@ -933,8 +935,10 @@ begin
   case e[AIndex].Kind of
     cpsTheme:
       begin
+        { What the swatch IS: its base colour (the item's Hint, or the base's #RRGGBB), and
+          for a variant the row -- "Blue, Accent 1, Lighter 40%", as office programs say. }
         Result := FThemeColors[e[AIndex].ItemIndex].Hint;
-        if Result = '' then Result := ColorText(e[AIndex].Color);
+        if Result = '' then Result := ColorText(FThemeColors[e[AIndex].ItemIndex].Color);
         if (e[AIndex].VariantRow > 0) and
           (TyColorVariantName(FThemeColors[e[AIndex].ItemIndex].Color, e[AIndex].VariantRow) <> '') then
           Result := Result + ', ' +
@@ -1106,8 +1110,14 @@ begin
   txt := EntryHint(idx);
   inherited;
   if txt <> '' then info^.HintStr := txt;
-  { Leaving the entry (or the gap) asks again. }
-  if idx >= 0 then info^.CursorRect := EntryRect(idx);
+  { The rectangle ends where the answer would change, so moving onto another entry asks
+    again: the entry's own rectangle over an entry; over a gap (the padding, between
+    sections or swatches) the pointer's own pixel, which holds no entry. }
+  if idx >= 0 then
+    info^.CursorRect := EntryRect(idx)
+  else
+    info^.CursorRect := Rect(info^.CursorPos.X, info^.CursorPos.Y,
+      info^.CursorPos.X + 1, info^.CursorPos.Y + 1);
 end;
 
 { ---- keyboard ---- }

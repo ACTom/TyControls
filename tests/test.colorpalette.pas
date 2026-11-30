@@ -11,7 +11,7 @@ unit test.colorpalette;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Graphics, Controls, LCLType, Forms,
+  Classes, SysUtils, Types, Math, Graphics, Controls, LCLType, LMessages, Forms,
   fpcunit, testregistry, BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.ColorMath, tyControls.ColorGrid, tyControls.ColorPalette;
 
@@ -85,6 +85,11 @@ type
     procedure TestTheColumnSticksThroughANarrowRow;
     procedure TestTheColumnSticksThroughATextRow;
     procedure TestTheColumnSticksThroughAWrappedThemeSection;
+    { CM_HINTSHOW as LCL sends it }
+    procedure TestTheHintMessageOverASwatch;
+    procedure TestTheHintMessageOverAGap;
+    procedure TestTheHintMessageOverAVariant;
+    procedure TestTheHintMessageOverATextRow;
   end;
 
 implementation
@@ -784,8 +789,8 @@ begin
   p := NewPal;
   try
     AssertEquals('theme base, no hint', '#FFFFFF', p.EntryHint(1));
-    v := TyColorVariant(p.ThemeColors[4].Color, 1);
-    AssertEquals('variant: own hex and the row name',
+    v := p.ThemeColors[4].Color;
+    AssertEquals('variant: the base''s hex and the row name',
       Format('#%.2X%.2X%.2X, Lighter 80%%', [Red(v), Green(v), Blue(v)]), p.EntryHint(15));
     p.ThemeColors[4].Hint := 'Blue, Accent 1';
     AssertEquals('item hint', 'Blue, Accent 1', p.EntryHint(5));
@@ -1295,6 +1300,107 @@ begin
     AssertEquals('the next chunk has one colour: item 10', ThemeEntry(10, 0, 10, 5, 11), p.FocusedEntry);
     p.Key(VK_UP);
     AssertEquals('back to item 7 row 5', ThemeEntry(7, 5, 10, 5, 11), p.FocusedEntry);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Sends CM_HINTSHOW for the point (X, Y) as LCL's hint machinery does; the text and the
+  rectangle the control answers with. }
+procedure AskHint(AControl: TControl; X, Y: Integer; out AText: string; out ARect: TRect);
+var info: THintInfo; msg: TLMessage;
+begin
+  info := Default(THintInfo);
+  info.HintControl := AControl;
+  info.CursorPos := Point(X, Y);
+  info.HintStr := AControl.Hint;
+  info.CursorRect := AControl.ClientRect;
+  msg := Default(TLMessage);
+  msg.Msg := CM_HINTSHOW;
+  msg.LParam := PtrInt(@info);
+  AControl.Dispatch(msg);
+  AText := info.HintStr;
+  ARect := info.CursorRect;
+end;
+
+{ Red when a swatch's answer is not its hint, or not bounded by its own rectangle. }
+procedure TColorPaletteTest.TestTheHintMessageOverASwatch;
+var p: TPalProbe; t: string; r, e: TRect;
+begin
+  p := NewPal;
+  try
+    p.Hint := 'card';
+    e := p.EntryRect(61);
+    AskHint(p, e.Left + 2, e.Top + 2, t, r);
+    AssertEquals('the swatch''s hint', '#C00000', t);
+    AssertTrue('bounded by the swatch', EqualRect(r, e));
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when a gap answers with the whole control: the hint asked there is then not asked again
+  when the pointer moves onto a swatch. }
+procedure TColorPaletteTest.TestTheHintMessageOverAGap;
+var p: TPalProbe; t: string; r, e: TRect; x, y, i: Integer;
+
+  procedure CheckGap(const AWhat: string; AX, AY: Integer);
+  var k: Integer;
+  begin
+    AssertEquals(AWhat + ': no entry there', -1, p.EntryAt(AX, AY));
+    AskHint(p, AX, AY, t, r);
+    AssertEquals(AWhat + ': the control''s hint', 'card', t);
+    AssertTrue(AWhat + ': the rectangle holds the pointer', PtInRect(r, Point(AX, AY)));
+    for k := 0 to p.EntryCount - 1 do
+      AssertFalse(AWhat + ': and no entry', IntersectRect(e, r, p.EntryRect(k)));
+  end;
+
+begin
+  p := NewPal;
+  try
+    p.Hint := 'card';
+    CheckGap('between two swatches', p.EntryRect(61).Right + 1, p.EntryRect(61).Top + 3);
+    CheckGap('the padding', 2, 2);
+    x := p.EntryRect(61).Left + 2;
+    y := p.EntryRect(61).Top - 3;   // between the standard caption and its swatches
+    i := p.EntryAt(x, y);
+    if i < 0 then CheckGap('above the standard row', x, y);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when a variant's hint names its own colour and then its base's variation ("#FF9999,
+  Lighter 40%" reads as #FF9999 lightened again), instead of what the swatch is: the base
+  colour, lighter or darker. }
+procedure TColorPaletteTest.TestTheHintMessageOverAVariant;
+var p: TPalProbe; t: string; r, e: TRect;
+begin
+  p := NewPal;
+  try
+    e := p.EntryRect(15);   // item 4 (#156082), row 1
+    AskHint(p, e.Left + 2, e.Top + 2, t, r);
+    AssertEquals('the base and the row', '#156082, Lighter 80%', t);
+    AssertTrue('bounded by the variant swatch', EqualRect(r, e));
+    p.ThemeColors[4].Hint := 'Blue, Accent 1';
+    AskHint(p, e.Left + 2, e.Top + 2, t, r);
+    AssertEquals('the base''s hint and the row', 'Blue, Accent 1, Lighter 80%', t);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when a text row answers with nothing of its own and an unbounded rectangle. }
+procedure TColorPaletteTest.TestTheHintMessageOverATextRow;
+var p: TPalProbe; t: string; r, e: TRect;
+begin
+  p := NewPal;
+  try
+    p.Hint := 'card';
+    e := p.EntryRect(0);
+    AskHint(p, e.Right - 3, e.Top + 3, t, r);
+    AssertEquals('the control''s hint', 'card', t);
+    AssertTrue('bounded by the row', EqualRect(r, e));
   finally
     p.Free;
   end;

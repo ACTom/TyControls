@@ -1,7 +1,7 @@
 unit test.colorgrid;
 {$mode objfpc}{$H+}
 interface
-uses Classes, SysUtils, Math, Graphics, Forms, fpcunit, testregistry, BGRABitmap, BGRABitmapTypes,
+uses Classes, SysUtils, Types, Math, Graphics, Controls, LMessages, Forms, fpcunit, testregistry, BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.ColorGrid;
 type
   TColorGridTest = class(TTestCase)
@@ -21,6 +21,9 @@ type
     procedure TestLoadingAFormReplacesTheSelection;
     { clDefault / clNone cells }
     procedure TestSentinelCellsDrawAsAutomaticAndNoColor;
+    { CM_HINTSHOW as LCL sends it }
+    procedure TestWithoutItemHintsTheHintMessageIsAsBefore;
+    procedure TestWithItemHintsEachCellAnswersForItself;
     procedure TestDefaultPalette;
     procedure TestColumnsDefault;
     procedure TestSetColumns;
@@ -435,6 +438,59 @@ begin
   finally
     bmp.Free;
     host.Free;
+    g.Free;
+  end;
+end;
+
+procedure AskHint(AControl: TControl; X, Y: Integer; out AText: string; out ARect: TRect);
+var info: THintInfo; msg: TLMessage;
+begin
+  info := Default(THintInfo);
+  info.HintControl := AControl;
+  info.CursorPos := Point(X, Y);
+  info.HintStr := AControl.Hint;
+  info.CursorRect := AControl.ClientRect;
+  msg := Default(TLMessage);
+  msg.Msg := CM_HINTSHOW;
+  msg.LParam := PtrInt(@info);
+  AControl.Dispatch(msg);
+  AText := info.HintStr;
+  ARect := info.CursorRect;
+end;
+
+{ Red when a grid none of whose items has a hint answers with a per-cell rectangle: its own
+  Hint then pops up again at every cell boundary, which it never did. }
+procedure TColorGridTest.TestWithoutItemHintsTheHintMessageIsAsBefore;
+var g: TTyColorGrid; t: string; r: TRect;
+begin
+  g := TTyColorGrid.Create(nil);
+  try
+    g.SetBounds(0, 0, 160, 40);
+    g.Hint := 'Pick a colour';
+    AskHint(g, 25, 5, t, r);
+    AssertEquals('the grid''s hint', 'Pick a colour', t);
+    AssertTrue('the whole grid', EqualRect(r, Rect(0, 0, 160, 40)));
+  finally
+    g.Free;
+  end;
+end;
+
+{ Red when a cell with a hint does not show it, or a cell answers past its own edges. }
+procedure TColorGridTest.TestWithItemHintsEachCellAnswersForItself;
+var g: TTyColorGrid; t: string; r: TRect;
+begin
+  g := TTyColorGrid.Create(nil);
+  try
+    g.SetBounds(0, 0, 160, 40);   // 8 columns of 20, 2 rows of 20
+    g.Hint := 'Pick a colour';
+    g.Items[2].Hint := 'Olive';
+    AskHint(g, 45, 5, t, r);
+    AssertEquals('cell 2''s hint', 'Olive', t);
+    AssertTrue('cell 2''s rectangle', EqualRect(r, Rect(40, 0, 60, 20)));
+    AskHint(g, 65, 5, t, r);
+    AssertEquals('cell 3: the grid''s hint', 'Pick a colour', t);
+    AssertTrue('cell 3''s rectangle', EqualRect(r, Rect(60, 0, 80, 20)));
+  finally
     g.Free;
   end;
 end;
