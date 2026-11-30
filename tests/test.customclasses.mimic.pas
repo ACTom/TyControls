@@ -4285,6 +4285,7 @@ type
     property Align;
     property Anchors;
     property OnGetCellText;
+    property OnDrawCell;
   end;
 
   TGenDropDownButton = class(TTyCustomDropDownButton)

@@ -191,6 +191,7 @@ uses
   test.shell.rootname,
   test.grid.keptgdi,
   test.grid.invalidatecell,
+  test.grid.drawcell,
   test.fieldwidth,
   test.tabset,
   test.columns.compat,

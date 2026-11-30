@@ -2068,6 +2068,7 @@ type
   TTyCustomDrawGrid = class(TTyCustomGrid)
   private
     FOnGetCellText: TTyGridGetCellTextEvent;
+    FOnDrawCell: TTyGridDrawCellEvent;
   protected
     { #109: a draw grid has no cursor, so a click on it is only reported -- OnClickCell,
       OnRightClickCell, OnHeaderRightClick, OnCellButtonClick, by TTyStringGrid's rules.
@@ -2092,7 +2093,7 @@ type
     function DisplayCellText(ACol, ARow: Integer): string; virtual;
     { 该格要不要画文字。自己画图形的格返回 False。 }
     function ShouldDrawCellText(ACol, ARow: Integer): Boolean; virtual;
-    { 给宿主一次完全接管该格绘制的机会;返回 True 表示已被接管。 }
+    { 给宿主一次完全接管该格绘制的机会(问 OnDrawCell);返回 True 表示已被接管。 }
     function DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean; virtual;
     procedure RenderCells(P: TTyPainter; const M: TTyGridMetrics;
       const AFrame: TTyStyleSet); override;
@@ -2116,6 +2117,10 @@ type
     property OnHeaderClick;
     property OnGetCellText: TTyGridGetCellTextEvent
       read FOnGetCellText write FOnGetCellText;
+    { #266: the host paints a cell itself. Asked once for each cell being painted, after the
+      cell's ground is laid; AHandled := True and the grid draws nothing more in that cell.
+      Declared here for both grids; TTyDrawGrid and TTyStringGrid publish it. }
+    property OnDrawCell: TTyGridDrawCellEvent read FOnDrawCell write FOnDrawCell;
   end;
 
   { TTyDrawGrid publishes TTyCustomDrawGrid's properties; everything lives in TTyCustomDrawGrid. }
@@ -2230,6 +2235,7 @@ type
     property Align;
     property Anchors;
     property OnGetCellText;
+    property OnDrawCell;
   end;
 
   TTyGridSelectCellEvent = procedure(Sender: TObject; ACol, ARow: Integer;
@@ -2378,7 +2384,6 @@ type
     FOnGetCellDisplay: TTyGridGetCellDisplayEvent;
     FDefaultCellDisplay: TTyGridCellDisplay;
     FOnGetRowHeight: TTyGridGetRowHeightEvent;
-    FOnDrawCell: TTyGridDrawCellEvent;
     FOnGetCellHint: TTyGridGetCellHintEvent;
     FHintCol: Integer;
     FHintRow: Integer;
@@ -2814,7 +2819,6 @@ type
     function  CursorStandsOut(ACol, ARow: Integer): Boolean;
     procedure EditorFollowCell; override;
     function  HoverIsHyperlink(X, Y: Integer): Boolean; override;
-    function  DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean; override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     { #154: the borrowed Hint and ShowHint given back. }
     procedure MouseLeave; override;
@@ -3603,8 +3607,6 @@ type
     { 逐行行高。接了它即启用可变行高;不接则全表等高(走整除快路径)。 }
     property OnGetRowHeight: TTyGridGetRowHeightEvent
       read FOnGetRowHeight write FOnGetRowHeight;
-    { 完全自绘某个单元格(置 AHandled 即接管)。 }
-    property OnDrawCell: TTyGridDrawCellEvent read FOnDrawCell write FOnDrawCell;
     { 列头上显示筛选按钮(点它弹出去重值的勾选下拉)。 }
     property ShowFilterButtons: Boolean
       read FShowFilterButtons write SetShowFilterButtons default False;
@@ -9586,8 +9588,17 @@ begin
 end;
 
 function TTyCustomDrawGrid.DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean;
+var
+  r: TRect;
 begin
-  Result := False;      { 基类不提供自绘钩子;TTyStringGrid 接 OnDrawCell }
+  { #266: asked here, for both grids. The event was TTyStringGrid's and this returned False:
+    a draw grid's host could give a cell its text and its style, and could not paint it. }
+  Result := False;
+  if not Assigned(FOnDrawCell) then Exit;
+  r := CellVisibleRect(ACol, ARow);
+  if IsRectEmpty(r) then Exit;
+  { 背景与选中底色已由控件铺好,宿主只需画自己那部分。 }
+  FOnDrawCell(Self, ACol, ARow, r, P, Result);
 end;
 
 procedure TTyCustomDrawGrid.RenderCells(P: TTyPainter; const M: TTyGridMetrics;
@@ -12989,18 +13000,6 @@ begin
     a := FAttrs.Find(CellKey(ACol, ARow));
     if (a <> nil) and a.HasCellDisplay then Result := a.CellDisplay;
   end;
-end;
-
-function TTyCustomStringGrid.DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean;
-var
-  r: TRect;
-begin
-  Result := False;
-  if not Assigned(FOnDrawCell) then Exit;
-  r := CellVisibleRect(ACol, ARow);
-  if IsRectEmpty(r) then Exit;
-  { 背景与选中底色已由控件铺好,宿主只需画自己那部分。 }
-  FOnDrawCell(Self, ACol, ARow, r, P, Result);
 end;
 
 procedure TTyCustomStringGrid.MouseLeave;
