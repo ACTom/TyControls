@@ -505,6 +505,15 @@ type
     物理排序是可撤销的 —— 这也是它必须排在撤销功能之后做的原因。 }
   TTyGridSortMode = (gsmDisplay, gsmData);
 
+  { #270: which rows a filter shows in a grid with a tree column.
+    tfmWithAncestors: a row that matches, and every ancestor of one (shown though they do
+                      not match) -- the default;
+    tfmMatchOnly:     the rows that match, each on its own;
+    tfmFullBranch:    a row that matches, its ancestors and all its descendants.
+    A row hidden with HideRow stays hidden in every mode, and a collapsed node still hides
+    what is under it. }
+  TTyGridTreeFilterMode = (tfmWithAncestors, tfmMatchOnly, tfmFullBranch);
+
   TTyGridUndoKind = (gukCell, gukRowCount, gukCellAttr, gukRowHeight,
                      gukRowHidden,
                      { 列结构。删列记 gukColDelete(带整列的快照,撤销 = 插回去),
@@ -2511,6 +2520,7 @@ type
     FTreeCollapsedCount: Integer;
     { set while a physical sort takes the order of every row, collapsed or not }
     FTreeOrderIgnoresCollapse: Boolean;
+    FTreeFilterMode: TTyGridTreeFilterMode;
     FFilterText: TStringList;
     FColFilters: TStringList;     { 列索引 -> 过滤文本(包含匹配,不区分大小写) }
     FValFilters: TStringList;     { 列索引 -> 允许值集合(换行分隔);空 = 该列不按值过滤 }
@@ -2621,12 +2631,13 @@ type
     procedure InvalidateOrder;
     procedure RebuildOrder;
     procedure BuildGroups;
-    { #269: a tree column and no grouping -- the order is the tree's own. }
+    { #269, #270: a tree column and no grouping -- the order is the tree's own. }
     function  TreeOrderApplies: Boolean;
-    { The display order of a tree: the rows the filter shows, less those under a
+    { The display order of a tree: the rows TreeFilterMode shows, less those under a
       collapsed node, in a pre-order walk where the children of each parent are sorted among
       themselves by the sort keys (stable; none = the data order). Fills FOrder. }
     procedure BuildTreeOrder(const AKeys: TTyGridSortKeys);
+    procedure SetTreeFilterMode(AValue: TTyGridTreeFilterMode);
     function  AnyAncestorCollapsed(const AOpen: array of Integer;
       ALevel: Integer): Boolean;
     function  GetGroupCol: Integer;
@@ -3670,6 +3681,9 @@ type
       read FOnGetNodeLevel write SetOnGetNodeLevel;
     property OnGetHasChildren: TTyGridHasChildrenEvent
       read FOnGetHasChildren write SetOnGetHasChildren;
+    { #270: which rows a filter shows when there is a tree column. See TTyGridTreeFilterMode. }
+    property TreeFilterMode: TTyGridTreeFilterMode
+      read FTreeFilterMode write SetTreeFilterMode default tfmWithAncestors;
     { 列头下面一条**内嵌筛选行**:每列一个输入位,打进去就按那一列筛。
       支持 `>100` `<=5` `<>x` `a..b`,`;` 分隔的多个条件之间是 OR。
       它是自己一条带,不是数据行 —— 行数、寻址、导出都不受影响。 }
@@ -3867,6 +3881,7 @@ type
     property TreeIndent;
     property OnGetNodeLevel;
     property OnGetHasChildren;
+    property TreeFilterMode;
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;
@@ -11913,7 +11928,8 @@ begin
   SetLength(FRank, RowCount);
   for i := 0 to RowCount - 1 do FRank[i] := -1;   { 默认"不显示" }
 
-  { #269: a tree has an order of its own -- sorted among siblings. The flat path below is left unindented inside the else so that
+  { #269, #270: a tree has an order of its own -- filtered with its ancestors in mind,
+    sorted among siblings. The flat path below is left unindented inside the else so that
     its lines stay as they were. }
   if TreeOrderApplies then
     BuildTreeOrder(EffectiveSortKeys)
@@ -12069,7 +12085,7 @@ end;
 procedure TTyCustomStringGrid.BuildTreeOrder(const AKeys: TTyGridSortKeys);
 var
   cnt, i, p, n, cur, sp: Integer;
-  match: array of Boolean;
+  match, hidden, below, above: array of Boolean;
   { children lists in data order, slot p + 1 for parent p (slot 0: the roots) }
   firstKid, lastKid, nextSib: array of Integer;
   kids, buf, stack: array of Integer;
@@ -12077,6 +12093,13 @@ var
   function Shows(ARow: Integer): Boolean;
   begin
     Result := match[ARow];
+    if Result or hidden[ARow] then Exit;
+    case FTreeFilterMode of
+      tfmWithAncestors: Result := below[ARow];
+      tfmFullBranch:    Result := below[ARow] or above[ARow];
+    else
+      Result := False;
+    end;
   end;
 
   function Opens(ARow: Integer): Boolean;
@@ -12128,6 +12151,9 @@ begin
   cnt := RowCount;
   EnsureTreeIndex;
   SetLength(match, cnt);
+  SetLength(hidden, cnt);
+  SetLength(below, cnt);
+  SetLength(above, cnt);
   SetLength(firstKid, cnt + 1);
   SetLength(lastKid, cnt + 1);
   SetLength(nextSib, cnt);
@@ -12137,10 +12163,26 @@ begin
   for i := 0 to cnt - 1 do
   begin
     match[i] := RowPassesFilter(i);
+    hidden[i] := (not match[i]) and IsHiddenRow(i);
+    below[i] := False;
     nextSib[i] := -1;
     p := NodeParent(i) + 1;
     if lastKid[p] < 0 then firstKid[p] := i else nextSib[lastKid[p]] := i;
     lastKid[p] := i;
+  end;
+  { a descendant matches: children come after their parent, so one pass upwards }
+  if FTreeFilterMode <> tfmMatchOnly then
+    for i := cnt - 1 downto 0 do
+    begin
+      p := NodeParent(i);
+      if (p >= 0) and (match[i] or below[i]) then below[p] := True;
+    end;
+  { an ancestor matches: one pass downwards }
+  for i := 0 to cnt - 1 do
+  begin
+    p := NodeParent(i);
+    above[i] := (FTreeFilterMode = tfmFullBranch) and (p >= 0)
+      and (match[p] or above[p]);
   end;
 
   { #269: the children of each parent sorted among themselves. A collapsed node's are not
@@ -12190,6 +12232,16 @@ begin
     cur := stack[sp];
   until False;
   SetLength(FOrder, n);
+end;
+
+procedure TTyCustomStringGrid.SetTreeFilterMode(AValue: TTyGridTreeFilterMode);
+begin
+  if FTreeFilterMode = AValue then Exit;
+  FTreeFilterMode := AValue;
+  if TreeColumn < 0 then Exit;
+  InvalidateOrder;
+  UpdateScrollBars;
+  Invalidate;
 end;
 
 procedure TTyCustomStringGrid.EnsureOrder;

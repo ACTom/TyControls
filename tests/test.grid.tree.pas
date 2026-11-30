@@ -84,12 +84,17 @@ type
     procedure TestTreeChangedRereadsTheLevels;
     procedure TestAssigningTheLevelEventRereadsTheLevels;
     procedure TestEditingALevelCellRereadsTheLevels;
-    { T2: sorting that knows the tree (#269) }
+    { T2: sorting (#269) and filtering (#270) that know the tree }
     procedure TestSortKeepsEveryRowUnderItsParent;
     procedure TestSortIsStableAmongEqualSiblings;
     procedure TestSortWithoutATreeIsUnchanged;
     procedure TestPhysicalSortKeepsTheTree;
+    procedure TestFilterKeepsTheAncestorsOfAMatch;
+    procedure TestFilterMatchOnly;
+    procedure TestFilterFullBranch;
+    procedure TestFilterUnderACollapsedNodeStaysHidden;
     procedure TestGroupedGridKeepsItsFlatOrder;
+    procedure TestTreeFilterModeStreams;
   end;
 
 implementation
@@ -596,6 +601,58 @@ begin
   AssertParentsPrecedeChildren('after the move');
 end;
 
+{ Breaks when the filter shows a match without its ancestors (the default mode), or shows
+  a row hidden with HideRow because it is an ancestor. }
+procedure TTyGridTreeTest.TestFilterKeepsTheAncestorsOfAMatch;
+begin
+  MakeThreeLevelTree;
+  AssertEquals('the default', Ord(tfmWithAncestors), Ord(FG.TreeFilterMode));
+  FG.Cells[3, 8] := 'x';         { B2a }
+  FG.SetColumnFilter(3, 'x');
+  AssertEquals('B, B2 and the match B2a', '5,7,8', Shown);
+  FG.Cells[3, 2] := 'x';         { and A1a }
+  FG.SetColumnFilter(3, 'x');
+  AssertEquals('A, A1, A1a too', '0,1,2,5,7,8', Shown);
+  FG.HideRow(7);
+  AssertEquals('a row hidden by HideRow stays hidden, even as an ancestor', '0,1,2,5,8', Shown);
+end;
+
+{ Breaks when tfmMatchOnly shows anything but the matches. }
+procedure TTyGridTreeTest.TestFilterMatchOnly;
+begin
+  MakeThreeLevelTree;
+  FG.TreeFilterMode := tfmMatchOnly;
+  FG.Cells[3, 8] := 'x';
+  FG.Cells[3, 1] := 'x';
+  FG.SetColumnFilter(3, 'x');
+  AssertEquals('what a filter did before', '1,8', Shown);
+end;
+
+{ Breaks when tfmFullBranch leaves out the descendants of a match or its ancestors. }
+procedure TTyGridTreeTest.TestFilterFullBranch;
+begin
+  MakeThreeLevelTree;
+  FG.TreeFilterMode := tfmFullBranch;
+  FG.Cells[3, 1] := 'x';         { A1, which has two children }
+  FG.SetColumnFilter(3, 'x');
+  AssertEquals('A above, A1 and all below it; not its sibling A2', '0,1,2,3', Shown);
+  FG.TreeFilterMode := tfmWithAncestors;
+  AssertEquals('changing the mode rebuilds the order', '0,1', Shown);
+end;
+
+{ Breaks when the filter's ancestors override a collapsed node (it must still hide what is
+  under it). }
+procedure TTyGridTreeTest.TestFilterUnderACollapsedNodeStaysHidden;
+begin
+  MakeThreeLevelTree;
+  FG.ToggleNode(5);              { B collapsed }
+  FG.Cells[3, 8] := 'x';
+  FG.SetColumnFilter(3, 'x');
+  AssertEquals('B is shown for its match, which it hides', '5', Shown);
+  FG.ToggleNode(5);
+  AssertEquals('opened, the branch to the match shows', '5,7,8', Shown);
+end;
+
 { Breaks when the tree-aware order is applied to a grouped grid. }
 procedure TTyGridTreeTest.TestGroupedGridKeepsItsFlatOrder;
 var
@@ -614,6 +671,42 @@ begin
   for r := 0 to FG.DisplayRowCount - 1 do withoutTree := withoutTree + IntToStr(FG.DisplayRow(r)) + ',';
   AssertTrue('there are group rows', Pos('-1,', withoutTree) > 0);
   AssertEquals('grouping wins the order', withoutTree, withTree);
+end;
+
+{ Breaks when TreeFilterMode is not published, or its default is not the constructor's. }
+procedure TTyGridTreeTest.TestTreeFilterModeStreams;
+var
+  ms: TMemoryStream;
+  src, dst: TTreeHostForm;
+  txt: TStringStream;
+begin
+  ms := TMemoryStream.Create;
+  txt := TStringStream.Create('');
+  src := TTreeHostForm.CreateNew(nil);
+  dst := TTreeHostForm.CreateNew(nil);
+  try
+    src.Name := 'TreeHost1';
+    src.Grid := TTyStringGrid.Create(src);
+    src.Grid.Name := 'Grid';
+    src.Grid.Parent := src;
+    AssertEquals('constructor', Ord(tfmWithAncestors), Ord(src.Grid.TreeFilterMode));
+    ms.WriteComponent(src);
+    ms.Position := 0;
+    ObjectBinaryToText(ms, txt);
+    AssertEquals('the default is not written', 0, Pos('TreeFilterMode', txt.DataString));
+    src.Grid.TreeFilterMode := tfmFullBranch;
+    ms.Clear;
+    ms.WriteComponent(src);
+    ms.Position := 0;
+    ms.ReadComponent(dst);
+    AssertNotNull(dst.Grid);
+    AssertEquals('round trip', Ord(tfmFullBranch), Ord(dst.Grid.TreeFilterMode));
+  finally
+    dst.Free;
+    src.Free;
+    txt.Free;
+    ms.Free;
+  end;
 end;
 
 initialization
