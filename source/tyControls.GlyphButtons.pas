@@ -57,7 +57,8 @@ uses
   Classes, SysUtils, Types, Controls, Graphics, LCLType, LMessages,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Button, tyControls.Controller, tyControls.IconFont,
-  tyControls.ImageCollection, tyControls.Base;
+  tyControls.ImageCollection, tyControls.Base,
+  tyControls.Css.Values;   // TyMix: a disabled colour bar faded toward the background (#295)
 
 const
   { Sentinel GlyphColor meaning "use the resolved theme TextColor". A fully
@@ -1112,6 +1113,7 @@ procedure TTyGlyphButtonBase.DrawColorBar(APainter: TTyPainter; const ABar: TRec
   const AStyle: TTyStyleSet);
 var
   r, g, b: Byte;
+  c: TTyColor;
 begin
   if (ABar.Right <= ABar.Left) or (ABar.Bottom <= ABar.Top) then Exit;
   { The two sentinels are answered here and never reach a colour conversion: ColorToRGB would
@@ -1124,8 +1126,19 @@ begin
   else
   begin
     RedGreenBlue(ColorToRGB(FColorBarColor), r, g, b);
-    // A disabled button dims its whole layer (its :disabled opacity), the bar with the glyph.
-    APainter.FillBackground(ABar, ColorBarFill(TyRGBA(r, g, b, 255)), 0);
+    c := TyRGBA(r, g, b, 255);
+    { Disabled. A style that dims the whole layer (its :disabled opacity) dims the bar with the
+      glyph, and that is all. A style that greys its ink instead (opacity 1 -- classic,
+      adwaita...) would leave the bar in full colour beside a grey glyph: the colour is faded
+      half way toward the button's background (toward transparent when it has none). }
+    if not IsEnabled and not ((tpOpacity in AStyle.Present) and (AStyle.Opacity < 1)) then
+    begin
+      if (AStyle.Background.Kind = tfkSolid) and (TyAlphaOf(AStyle.Background.Color) > 0) then
+        c := TyMix(c, AStyle.Background.Color, 50)
+      else
+        c := TyMix(c, TyRGBA(r, g, b, 0), 50);
+    end;
+    APainter.FillBackground(ABar, ColorBarFill(c), 0);
   end;
 end;
 

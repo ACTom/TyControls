@@ -50,6 +50,7 @@ type
     procedure TestNoColourIsAnOutline;
     procedure TestAColourIsDrawnAsGiven;
     procedure TestDisabledBarDimsWithTheButton;
+    procedure TestDisabledBarFadesWhereTheSkinGreysItsInk;
     procedure TestNoBarPaintsAndMeasuresAsBefore;
     procedure TestNoBarLeavesTheGlyphWhereTheSplitPutsIt;
     procedure TestFloorGrowsByTheBarAndItsGap;
@@ -615,9 +616,59 @@ begin
     try
       br := B.ColorBarRect;
       p := img.GetPixel(br.Left + 1, br.Top + 1);
-      // Half of red over the fuchsia the button was painted on: not full red, not untouched.
+      // Half of red over the fuchsia the button was painted on: not full red, not untouched --
+      // and not faded a second time on top of the layer's opacity (green stays 0).
       AssertTrue(Format('dimmed red (%d,%d,%d)', [p.red, p.green, p.blue]),
-        (p.red > 200) and (p.blue > 60) and (p.blue < 200));
+        (p.red > 200) and (p.green < 10) and (p.blue > 100) and (p.blue < 160));
+    finally
+      img.Free;
+    end;
+  finally
+    B.Free;
+  end;
+end;
+
+{ Turns red when a disabled button's bar stays in full colour in a skin that greys its ink
+  instead of dimming the layer (no :disabled opacity -- classic, adwaita, antdesign, breeze):
+  the colour must be faded halfway toward the button's background. }
+procedure TTyColorBarTest.TestDisabledBarFadesWhereTheSkinGreysItsInk;
+var
+  B: TTyToolButton;
+  img: TBGRABitmap;
+  br: TRect;
+  p: TBGRAPixel;
+begin
+  // CTheme's :disabled greys the ink and keeps opacity 1.
+  B := NewTool(96);
+  try
+    UseIcon(B);
+    B.ShowCaption := False;
+    B.ShowColorBar := True;
+    B.ColorBarColor := BarRed;
+    img := Paint(B, 30, 30);
+    try
+      br := B.ColorBarRect;
+      p := img.GetPixel(br.Left + 1, br.Top + 1);
+      AssertTrue('enabled: full red', SameRGB(p, 255, 0, 0));
+    finally
+      img.Free;
+    end;
+    B.Enabled := False;
+    img := PaintedAt(B);
+    try
+      p := img.GetPixel(br.Left + 1, br.Top + 1);
+      AssertTrue(Format('disabled: half way from red to the white background (%d,%d,%d)',
+        [p.red, p.green, p.blue]),
+        (p.red = 255) and (Abs(p.green - 128) <= 1) and (Abs(p.blue - 128) <= 1));
+    finally
+      img.Free;
+    end;
+    // The two sentinels follow the ink and are not faded again.
+    B.ColorBarColor := clDefault;
+    img := PaintedAt(B);
+    try
+      AssertTrue('automatic: the disabled ink itself',
+        SameRGB(img.GetPixel(br.Left + 1, br.Top + 1), $20, $A0, $50));
     finally
       img.Free;
     end;
