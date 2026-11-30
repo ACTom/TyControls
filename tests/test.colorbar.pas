@@ -51,7 +51,8 @@ type
     procedure TestAColourIsDrawnAsGiven;
     procedure TestDisabledBarDimsWithTheButton;
     procedure TestDisabledBarFadesWhereTheSkinGreysItsInk;
-    procedure TestNoBarPaintsAndMeasuresAsBefore;
+    procedure TestSwitchedOffIsTheSameAsNeverTouched;
+    procedure TestAGivenIconSizeIsKeptBesideABar;
     procedure TestNoBarLeavesTheGlyphWhereTheSplitPutsIt;
     procedure TestFloorGrowsByTheBarAndItsGap;
     procedure TestTokensComeFromTheStyleOverride;
@@ -677,11 +678,65 @@ begin
   end;
 end;
 
+{ Turns red when a bar button with a GIVEN icon size (its own GlyphSize, or a tool bar's
+  IconSize) draws its glyph smaller than a neighbour's without a bar: only an auto-sized glyph
+  gives the bar its room (documented in toolbar.md / glyphbuttons.md). }
+procedure TTyColorBarTest.TestAGivenIconSizeIsKeptBesideABar;
+var
+  f: TForm;
+  bar: TTyToolBar;
+  a, b: TTyToolButton;
+  ga, gb: TRect;
+  k: Integer;
+begin
+  for k := 0 to 1 do
+  begin
+    f := TForm.CreateNew(nil);
+    try
+      f.SetBounds(0, 0, 400, 200);
+      bar := TTyToolBar.Create(f);
+      bar.Parent := f;
+      bar.Controller := FCtl;
+      a := TTyToolButton.Create(f);
+      a.Parent := bar;
+      b := TTyToolButton.Create(f);
+      b.Parent := bar;
+      UseIcon(a);
+      UseIcon(b);
+      if k = 1 then
+      begin
+        // The bar's icon size instead of the buttons' own.
+        a.GlyphSize := 0;
+        b.GlyphSize := 0;
+        bar.IconSize := 20;
+      end;
+      b.ShowColorBar := True;
+      a.SetBounds(0, 0, 30, 34);
+      b.SetBounds(30, 0, 30, 34);
+      ga := a.GlyphDrawRect;
+      gb := b.GlyphDrawRect;
+      AssertEquals(Format('case %d: as wide as the neighbour''s', [k]), ga.Right - ga.Left, gb.Right - gb.Left);
+      AssertEquals(Format('case %d: as tall', [k]), ga.Bottom - ga.Top, gb.Bottom - gb.Top);
+      if k = 0 then
+        AssertEquals('the size it was given', 16, gb.Right - gb.Left)
+      else
+        AssertEquals('the size the bar gave', 20, gb.Right - gb.Left);
+      AssertFalse(Format('case %d: and the bar is under it', [k]), IsRectEmpty(b.ColorBarRect));
+    finally
+      f.Free;
+    end;
+  end;
+end;
+
 { ---- nothing else moves ---- }
 
-{ Turns red when a button that does not show the bar paints or measures differently from one
-  whose bar was never touched. }
-procedure TTyColorBarTest.TestNoBarPaintsAndMeasuresAsBefore;
+{ Turns red when a button whose bar was switched on and off again (and coloured meanwhile)
+  paints or measures differently from one whose bar was never touched. What it guards is
+  "ShowColorBar = False is the same as never touching it" within one build -- not "the same as
+  before the feature": that was checked once, across commits, by the review (7776
+  configurations identical); TestNoBarLeavesTheGlyphWhereTheSplitPutsIt keeps the geometry half
+  of it. }
+procedure TTyColorBarTest.TestSwitchedOffIsTheSameAsNeverTouched;
 
   procedure Configure(B: TTyGlyphButtonBase; ACase: Integer);
   begin

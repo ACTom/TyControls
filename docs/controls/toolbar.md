@@ -404,6 +404,8 @@ function TyToolWrapToBreakBefore(const AWrapAfter: array of Boolean): TBooleanDy
   `StyleOverride` 里(`--colorbar-gap: -2px;`)。间距可以是负数,让色条压进图标底部的空白行。按钮的最小高度把色条算进去,
   所以工具条的行会为它变高,不会把色条挤出按钮。
 - 不开 `ShowColorBar` 的按钮,绘制和尺寸与没有这个功能时一模一样。
+- 图标是**自动大小**(按钮没设 `GlyphSize`、工具条也没设 `IconSize`)时,图标会缩小把位置让给色条,于是比旁边没有色条的按钮的图标小一点;
+  给按钮设 `GlyphSize`,或者给工具条设 `IconSize`,图标就保持那个大小,色条放在它下面(按钮的最小高度会为色条长高)。
 
 公开函数 `ColorBarRect` / `GlyphDrawRect` 给出色条和图标在客户区里的位置,宿主要对齐别的东西时可以用。
 

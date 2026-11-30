@@ -39,6 +39,7 @@ type
     { The click that was let through is over (what a running application does by itself). }
     procedure Settle;
     function PressWaiting: Boolean;
+    function Win: TForm;
   end;
 
   { The tool button with its popover shown headlessly, and its protected input reachable. }
@@ -104,6 +105,7 @@ type
     procedure TestPressDecidedAtMouseDown;
     procedure TestKeyboardToggles;
     procedure TestAltDownDoesWhatTheArrowDoes;
+    procedure TestRealShowForPathWithAHandle;
     procedure TestShownForIsWhomItIsUpFor;
     procedure TestSharedPopoverMovesToTheButtonPressed;
     procedure TestSharedPopoverMovesByKeyboard;
@@ -173,6 +175,11 @@ end;
 procedure TPopHeadless.Settle;
 begin
   SettleTargetPress;
+end;
+
+function TPopHeadless.Win: TForm;
+begin
+  Result := PopupWindow;
 end;
 
 function TPopHeadless.PressWaiting: Boolean;
@@ -245,6 +252,33 @@ begin
   FPop.Content := nil;
   FPop.AnimationsEnabled := False;
   FBtn.DropdownPopover := FPop;
+end;
+
+{ Turns red when the button's own ShowDropdownPopover (the drop-down tests override it) does
+  not show the popover for the button once it has a window, or shows one before it has. The
+  popover is TPopHeadless only in that its window is not put on the desktop (ShowPopupWindow);
+  the form is never shown. }
+procedure TToolButtonDropdownPopoverTest.TestRealShowForPathWithAHandle;
+var
+  b: TTyToolButton;
+  ppos: TPoint;
+begin
+  b := TTyToolButton.Create(FForm);
+  b.Parent := FForm;
+  b.Style := tbsButtonDrop;
+  b.SetBounds(120, 40, BtnW, BtnH);
+  b.DropdownPopover := FPop;
+  AssertTrue('no window yet: the decision is made', b.CheckDropdown);
+  AssertFalse('and nothing is shown', FPop.Showing);
+  b.HandleNeeded;
+  AssertTrue('with a window it drops', b.CheckDropdown);
+  AssertTrue('the popover is up', FPop.Showing);
+  AssertTrue('for the button', FPop.ShownFor = b);
+  ppos := b.ClientToScreen(Point(0, b.Height));
+  AssertTrue(Format('placed under the button (%d,%d) / window at (%d,%d)',
+    [ppos.X, ppos.Y, FPop.Win.Left, FPop.Win.Top]),
+    (FPop.Win.Top >= ppos.Y) and (Abs(FPop.Win.Left + FPop.Win.Width div 2 - (ppos.X + BtnW div 2)) <= 2));
+  FPop.Hide;
 end;
 
 { Turns red when the popover does not say whom it is up for: ShowFor's control while Showing,
