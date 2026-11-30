@@ -9,2232 +9,2225 @@ object MainForm: TMainForm
   TitleBar = Bar
   OnCreate = FormCreate
   LCLVersion = '3.4.0.0'
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 760
+    Height = 34
     Top = 0
     Width = 1210
+    Align = alTop
+    Caption = 'TTyStringGrid  · custom-drawn data grid · TyControls'
+    object BtnAccent: TTyButton
+      Left = 710
+      Height = 26
+      Top = 4
+      Width = 70
+      Anchors = [akTop, akRight]
+      Caption = 'Accent'
+      OnClick = BtnAccentClick
+    end
+    object DarkSwitch: TTyToggleSwitch
+      Left = 788
+      Height = 22
+      Top = 6
+      Width = 88
+      Anchors = [akTop, akRight]
+      Caption = 'Dark'
+      OnChange = DarkSwitchChange
+    end
+    object ThemeCombo: TTyComboBox
+      Left = 884
+      Height = 24
+      Top = 5
+      Width = 150
+      Anchors = [akTop, akRight]
+      OnChange = ThemeComboChange
+    end
+  end
+  object LblStatus: TTyLabel
+    Left = 8
+    Height = 20
+    Top = 734
+    Width = 1194
+    Caption = 'Ready'
+    Align = alBottom
+  end
+  object Pages: TTyPageControl
+    Left = 0
+    Height = 700
+    Top = 34
+    Width = 1210
     Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 1210
-      Align = alTop
-      Caption = 'TTyStringGrid  · custom-drawn data grid · TyControls'
-      object BtnAccent: TTyButton
-        Left = 710
-        Height = 26
+    ActivePageIndex = 0
+    object PgBasic: TTyTabSheet
+      Caption = 'Basics && virtualization'
+      object LblBasicHint: TTyLabel
+        Left = 8
+        Height = 34
         Top = 4
-        Width = 70
-        Anchors = [akTop, akRight]
-        Caption = 'Accent'
-        OnClick = BtnAccentClick
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = 'Hover a cell for the hover highlight · drag the bottom horizontal scrollbar, the left two columns stay pinned (frozen columns) · arrow keys / Home/End / PageUp/PageDown to navigate · tick "Pin 1 row" then click a header to sort: the frozen band shows the top-ranked row, content still drawn with no blank'
       end
-      object DarkSwitch: TTyToggleSwitch
-        Left = 788
-        Height = 22
-        Top = 6
-        Width = 88
-        Anchors = [akTop, akRight]
-        Caption = 'Dark'
-        OnChange = DarkSwitchChange
+      object TbBasic: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object BtnRows1W: TTyButton
+          Left = 8
+          Height = 26
+          Top = 6
+          Width = 84
+          Caption = '10k rows'
+          OnClick = BtnRows1WClick
+        end
+        object BtnRows10W: TTyButton
+          Left = 98
+          Height = 26
+          Top = 6
+          Width = 84
+          Caption = '100k rows'
+          OnClick = BtnRows10WClick
+        end
+        object BtnRows100W: TTyButton
+          Left = 188
+          Height = 26
+          Top = 6
+          Width = 84
+          Caption = '1M rows'
+          OnClick = BtnRows100WClick
+        end
+        object BtnRowsReset: TTyButton
+          Left = 278
+          Height = 26
+          Top = 6
+          Width = 96
+          Caption = 'Reset 200'
+          OnClick = BtnRowsResetClick
+        end
+        object BtnGoto: TTyButton
+          Left = 384
+          Height = 26
+          Top = 6
+          Width = 121
+          Caption = 'Go to (2, 5000)'
+          OnClick = BtnGotoClick
+        end
+        object ChkFrozenCols: TTyCheckBox
+          Left = 515
+          Height = 22
+          Top = 8
+          Width = 96
+          Caption = 'Pin 2 cols'
+          Checked = True
+          OnChange = ChkBasicChange
+        end
+        object ChkFixedRow: TTyCheckBox
+          Left = 617
+          Height = 22
+          Top = 8
+          Width = 96
+          Caption = 'Pin 1 row'
+          OnChange = ChkBasicChange
+        end
+        object ChkIndicator: TTyCheckBox
+          Left = 719
+          Height = 22
+          Top = 8
+          Width = 84
+          Caption = 'Row No.'
+          Checked = True
+          OnChange = ChkBasicChange
+        end
+        object ChkFooter: TTyCheckBox
+          Left = 807
+          Height = 22
+          Top = 8
+          Width = 84
+          Caption = 'Summary'
+          Checked = True
+          OnChange = ChkBasicChange
+        end
+        object BtnSaveLayout: TTyButton
+          Left = 901
+          Height = 26
+          Top = 6
+          Width = 121
+          Caption = 'Remember layout'
+          OnClick = BtnSaveLayoutClick
+        end
+        object BtnLoadLayout: TTyButton
+          Left = 1028
+          Height = 26
+          Top = 6
+          Width = 114
+          Caption = 'Restore layout'
+          OnClick = BtnLoadLayoutClick
+        end
       end
-      object ThemeCombo: TTyComboBox
-        Left = 884
-        Height = 24
-        Top = 5
-        Width = 150
-        Anchors = [akTop, akRight]
-        OnChange = ThemeComboChange
+      object GridBasic: TTyStringGrid
+        Left = 0
+        Height = 570
+        Top = 0
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 24
+        ShowIndicator = True
+        IndicatorWidth = 56
+        ShowFooter = True
+        FooterHeight = 26
+        FixedCols = 2
+        OnSelectionChanged = AnyGridSelectionChanged
       end
     end
-    object LblStatus: TTyLabel
-      Left = 8
-      Height = 20
-      Top = 734
-      Width = 1194
-      Caption = 'Ready'
-      Align = alBottom
+    object PgLook: TTyTabSheet
+      Caption = 'Appearance'
+      object LblLookHint: TTyLabel
+        Left = 8
+        Height = 34
+        Top = 4
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = '"Colour rule" marks negative amounts red and overdue rows yellow (OnGetCellStyle, judged per data row, follows the record after sorting) · "Cell border" thickens the subtotal row''s top line · thickening grid lines does **not** change column width, it only insets the content'
+      end
+      object TbLook1: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object ChkZebra: TTyCheckBox
+          Left = 8
+          Height = 22
+          Top = 8
+          Width = 84
+          Caption = 'Zebra'
+          Checked = True
+          OnChange = ChkLookChange
+        end
+        object LblLines: TTyLabel
+          Left = 100
+          Height = 20
+          Top = 10
+          Width = 48
+          Caption = 'Lines:'
+        end
+        object CbLines: TTyComboBox
+          Left = 146
+          Height = 26
+          Top = 6
+          Width = 96
+          Items.Strings = (
+            'None'
+            'Horizontal lines only'
+            'Vertical lines only'
+            'Both horizontal and vertical'
+          )
+          ItemIndex = 3
+          OnChange = CbLinesChange
+        end
+        object LblLineW: TTyLabel
+          Left = 252
+          Height = 20
+          Top = 10
+          Width = 48
+          Caption = 'Width:'
+        end
+        object SpLineWidth: TTySpinEdit
+          Left = 298
+          Height = 26
+          Top = 6
+          Width = 62
+          MinValue = 1
+          MaxValue = 6
+          Value = 1
+          OnChange = SpLineWidthChange
+        end
+        object ChkCondColor: TTyCheckBox
+          Left = 372
+          Height = 22
+          Top = 8
+          Width = 108
+          Caption = 'Colour rule'
+          OnChange = ChkLookChange
+        end
+        object ChkCellBorder: TTyCheckBox
+          Left = 486
+          Height = 22
+          Top = 8
+          Width = 108
+          Caption = 'Cell border'
+          OnChange = ChkLookChange
+        end
+        object ChkHdrHilite: TTyCheckBox
+          Left = 600
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Sorted headers'
+          OnChange = ChkLookChange
+        end
+        object ChkHdrIcons: TTyCheckBox
+          Left = 738
+          Height = 22
+          Top = 8
+          Width = 108
+          Caption = 'Header icon'
+          OnChange = ChkLookChange
+        end
+      end
+      object TbLook2: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 78
+        Width = 1172
+        Align = alTop
+        object BtnCellColor: TTyButton
+          Left = 8
+          Height = 26
+          Top = 6
+          Width = 128
+          Caption = 'Colour this cell'
+          OnClick = BtnCellColorClick
+        end
+        object BtnCellUncolor: TTyButton
+          Left = 142
+          Height = 26
+          Top = 6
+          Width = 108
+          Caption = 'Uncolour cell'
+          OnClick = BtnCellUncolorClick
+        end
+        object BtnRowColor: TTyButton
+          Left = 256
+          Height = 26
+          Top = 6
+          Width = 128
+          Caption = 'Colour whole row'
+          OnClick = BtnRowColorClick
+        end
+        object ChkWordWrap: TTyCheckBox
+          Left = 396
+          Height = 22
+          Top = 8
+          Width = 84
+          Caption = 'Word wrap'
+          OnChange = ChkLookChange
+        end
+        object BtnAutoFitRows: TTyButton
+          Left = 486
+          Height = 26
+          Top = 6
+          Width = 121
+          Caption = 'Auto row height'
+          OnClick = BtnAutoFitRowsClick
+        end
+        object BtnResetRows: TTyButton
+          Left = 613
+          Height = 26
+          Top = 6
+          Width = 128
+          Caption = 'Reset row height'
+          OnClick = BtnResetRowsClick
+        end
+        object LblLookTip: TTyLabel
+          Left = 741
+          Height = 20
+          Top = 10
+          Width = 460
+          Caption = 'The "Notes" column is long — tick word wrap first, then auto row height'
+        end
+      end
+      object GridLook: TTyStringGrid
+        Left = 0
+        Height = 530
+        Top = 0
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 24
+        ShowIndicator = True
+        IndicatorWidth = 56
+        AlternateRows = True
+        MinRowHeight = 20
+        MaxRowHeight = 90
+        OnSelectionChanged = AnyGridSelectionChanged
+      end
     end
-    object Pages: TTyPageControl
-      Left = 0
-      Height = 700
-      Top = 34
-      Width = 1210
-      Align = alClient
-      ActivePageIndex = 0
-      object PgBasic: TTyTabSheet
-        Caption = 'Basics && virtualization'
-        object LblBasicHint: TTyLabel
+    object PgSort: TTyTabSheet
+      Caption = 'Sort · filter'
+      object LblSortHint: TTyLabel
+        Left = 8
+        Height = 34
+        Top = 4
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = 'Click a header to sort (asc → desc → clear) · **Shift+click** a header to add a secondary sort column, the header shows 1/2/3 order badges · "Qty" and "Amount" sort numerically, "Date" sorts by date (column-level SortKind) · the funnel lights up on a column being filtered'
+      end
+      object TbSort1: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object BtnSortQty: TTyButton
           Left = 8
-          Height = 34
-          Top = 4
-          Width = 1150
-          Align = alTop
-          BorderSpacing.Left = 8
-          BorderSpacing.Top = 4
-          BorderSpacing.Right = 8
-          WordWrap = True
-          Caption = 'Hover a cell for the hover highlight · drag the bottom horizontal scrollbar, the left two columns stay pinned (frozen columns) · arrow keys / Home/End / PageUp/PageDown to navigate · tick "Pin 1 row" then click a header to sort: the frozen band shows the top-ranked row, content still drawn with no blank'
+          Height = 26
+          Top = 6
+          Width = 110
+          Caption = 'Qty ↑'
+          OnClick = BtnSortQtyClick
         end
-        object TbBasic: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 38
-          Width = 1172
-          Align = alTop
-          object BtnRows1W: TTyButton
-            Left = 8
-            Height = 26
-            Top = 6
-            Width = 84
-            Caption = '10k rows'
-            OnClick = BtnRows1WClick
-          end
-          object BtnRows10W: TTyButton
-            Left = 98
-            Height = 26
-            Top = 6
-            Width = 84
-            Caption = '100k rows'
-            OnClick = BtnRows10WClick
-          end
-          object BtnRows100W: TTyButton
-            Left = 188
-            Height = 26
-            Top = 6
-            Width = 84
-            Caption = '1M rows'
-            OnClick = BtnRows100WClick
-          end
-          object BtnRowsReset: TTyButton
-            Left = 278
-            Height = 26
-            Top = 6
-            Width = 96
-            Caption = 'Reset 200'
-            OnClick = BtnRowsResetClick
-          end
-          object BtnGoto: TTyButton
-            Left = 384
-            Height = 26
-            Top = 6
-            Width = 121
-            Caption = 'Go to (2, 5000)'
-            OnClick = BtnGotoClick
-          end
-          object ChkFrozenCols: TTyCheckBox
-            Left = 515
-            Height = 22
-            Top = 8
-            Width = 96
-            Caption = 'Pin 2 cols'
-            Checked = True
-            OnChange = ChkBasicChange
-          end
-          object ChkFixedRow: TTyCheckBox
-            Left = 617
-            Height = 22
-            Top = 8
-            Width = 96
-            Caption = 'Pin 1 row'
-            OnChange = ChkBasicChange
-          end
-          object ChkIndicator: TTyCheckBox
-            Left = 719
-            Height = 22
-            Top = 8
-            Width = 84
-            Caption = 'Row No.'
-            Checked = True
-            OnChange = ChkBasicChange
-          end
-          object ChkFooter: TTyCheckBox
-            Left = 807
-            Height = 22
-            Top = 8
-            Width = 84
-            Caption = 'Summary'
-            Checked = True
-            OnChange = ChkBasicChange
-          end
-          object BtnSaveLayout: TTyButton
-            Left = 901
-            Height = 26
-            Top = 6
-            Width = 121
-            Caption = 'Remember layout'
-            OnClick = BtnSaveLayoutClick
-          end
-          object BtnLoadLayout: TTyButton
-            Left = 1028
-            Height = 26
-            Top = 6
-            Width = 114
-            Caption = 'Restore layout'
-            OnClick = BtnLoadLayoutClick
-          end
+        object BtnSortQtyD: TTyButton
+          Left = 124
+          Height = 26
+          Top = 6
+          Width = 110
+          Caption = 'Qty ↓'
+          OnClick = BtnSortQtyDClick
         end
-        object GridBasic: TTyStringGrid
-          Left = 0
-          Height = 570
-          Top = 0
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 24
-          ShowIndicator = True
-          IndicatorWidth = 56
-          ShowFooter = True
-          FooterHeight = 26
-          FixedCols = 2
-          OnSelectionChanged = AnyGridSelectionChanged
+        object BtnSortAdd: TTyButton
+          Left = 240
+          Height = 26
+          Top = 6
+          Width = 132
+          Caption = 'Append: region'
+          OnClick = BtnSortAddClick
+        end
+        object BtnSortClear: TTyButton
+          Left = 378
+          Height = 26
+          Top = 6
+          Width = 110
+          Caption = 'Clear sort'
+          OnClick = BtnSortClearClick
+        end
+        object ChkBlanksFirst: TTyCheckBox
+          Left = 500
+          Height = 22
+          Top = 8
+          Width = 120
+          Caption = 'Nulls first'
+          OnChange = ChkSortChange
+        end
+        object ChkCaseSens: TTyCheckBox
+          Left = 626
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Case-sensitive'
+          OnChange = ChkSortChange
+        end
+        object ChkPhysicalSort: TTyCheckBox
+          Left = 980
+          Height = 22
+          Top = 8
+          Width = 148
+          Caption = 'Sort moves the data'
+          OnChange = ChkPhysicalSortChange
         end
       end
-      object PgLook: TTyTabSheet
-        Caption = 'Appearance'
-        object LblLookHint: TTyLabel
+      object TbSort2: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 78
+        Width = 1172
+        Align = alTop
+        object LblFilterCol: TTyLabel
           Left = 8
-          Height = 34
-          Top = 4
-          Width = 1150
-          Align = alTop
-          BorderSpacing.Left = 8
-          BorderSpacing.Top = 4
-          BorderSpacing.Right = 8
-          WordWrap = True
-          Caption = '"Colour rule" marks negative amounts red and overdue rows yellow (OnGetCellStyle, judged per data row, follows the record after sorting) · "Cell border" thickens the subtotal row''s top line · thickening grid lines does **not** change column width, it only insets the content'
+          Height = 20
+          Top = 10
+          Width = 48
+          Caption = 'Filter:'
         end
-        object TbLook1: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 38
-          Width = 1172
-          Align = alTop
-          object ChkZebra: TTyCheckBox
-            Left = 8
-            Height = 22
-            Top = 8
-            Width = 84
-            Caption = 'Zebra'
-            Checked = True
-            OnChange = ChkLookChange
-          end
-          object LblLines: TTyLabel
-            Left = 100
-            Height = 20
-            Top = 10
-            Width = 48
-            Caption = 'Lines:'
-          end
-          object CbLines: TTyComboBox
-            Left = 146
-            Height = 26
-            Top = 6
-            Width = 96
-            Items.Strings = (
-              'None'
-              'Horizontal lines only'
-              'Vertical lines only'
-              'Both horizontal and vertical'
-            )
-            ItemIndex = 3
-            OnChange = CbLinesChange
-          end
-          object LblLineW: TTyLabel
-            Left = 252
-            Height = 20
-            Top = 10
-            Width = 48
-            Caption = 'Width:'
-          end
-          object SpLineWidth: TTySpinEdit
-            Left = 298
-            Height = 26
-            Top = 6
-            Width = 62
-            MinValue = 1
-            MaxValue = 6
-            Value = 1
-            OnChange = SpLineWidthChange
-          end
-          object ChkCondColor: TTyCheckBox
-            Left = 372
-            Height = 22
-            Top = 8
-            Width = 108
-            Caption = 'Colour rule'
-            OnChange = ChkLookChange
-          end
-          object ChkCellBorder: TTyCheckBox
-            Left = 486
-            Height = 22
-            Top = 8
-            Width = 108
-            Caption = 'Cell border'
-            OnChange = ChkLookChange
-          end
-          object ChkHdrHilite: TTyCheckBox
-            Left = 600
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Sorted headers'
-            OnChange = ChkLookChange
-          end
-          object ChkHdrIcons: TTyCheckBox
-            Left = 738
-            Height = 22
-            Top = 8
-            Width = 108
-            Caption = 'Header icon'
-            OnChange = ChkLookChange
-          end
+        object CbFilterCol: TTyComboBox
+          Left = 56
+          Height = 26
+          Top = 6
+          Width = 110
+          Items.Strings = (
+            'Order No.'
+            'Region'
+            'Product'
+            'Quantity'
+            'Amount'
+            'Date'
+          )
+          ItemIndex = 3
+          OnChange = CbFilterChange
         end
-        object TbLook2: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 78
-          Width = 1172
-          Align = alTop
-          object BtnCellColor: TTyButton
-            Left = 8
-            Height = 26
-            Top = 6
-            Width = 128
-            Caption = 'Colour this cell'
-            OnClick = BtnCellColorClick
-          end
-          object BtnCellUncolor: TTyButton
-            Left = 142
-            Height = 26
-            Top = 6
-            Width = 108
-            Caption = 'Uncolour cell'
-            OnClick = BtnCellUncolorClick
-          end
-          object BtnRowColor: TTyButton
-            Left = 256
-            Height = 26
-            Top = 6
-            Width = 128
-            Caption = 'Colour whole row'
-            OnClick = BtnRowColorClick
-          end
-          object ChkWordWrap: TTyCheckBox
-            Left = 396
-            Height = 22
-            Top = 8
-            Width = 84
-            Caption = 'Word wrap'
-            OnChange = ChkLookChange
-          end
-          object BtnAutoFitRows: TTyButton
-            Left = 486
-            Height = 26
-            Top = 6
-            Width = 121
-            Caption = 'Auto row height'
-            OnClick = BtnAutoFitRowsClick
-          end
-          object BtnResetRows: TTyButton
-            Left = 613
-            Height = 26
-            Top = 6
-            Width = 128
-            Caption = 'Reset row height'
-            OnClick = BtnResetRowsClick
-          end
-          object LblLookTip: TTyLabel
-            Left = 741
-            Height = 20
-            Top = 10
-            Width = 460
-            Caption = 'The "Notes" column is long — tick word wrap first, then auto row height'
-          end
+        object CbFilterOp: TTyComboBox
+          Left = 174
+          Height = 26
+          Top = 6
+          Width = 110
+          Items.Strings = (
+            'contains'
+            'equal'
+            'not equal'
+            'starts with'
+            'ends with'
+            'greater than'
+            'greater than or equal'
+            'less than'
+            'less than or equal'
+          )
+          ItemIndex = 5
+          OnChange = CbFilterChange
         end
-        object GridLook: TTyStringGrid
-          Left = 0
-          Height = 530
-          Top = 0
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 24
-          ShowIndicator = True
-          IndicatorWidth = 56
-          AlternateRows = True
-          MinRowHeight = 20
-          MaxRowHeight = 90
-          OnSelectionChanged = AnyGridSelectionChanged
+        object EdFilterVal: TTyEdit
+          Left = 292
+          Height = 26
+          Top = 6
+          Width = 130
+          Text = '20'
+          OnChange = CbFilterChange
+        end
+        object BtnFilterClear: TTyButton
+          Left = 430
+          Height = 26
+          Top = 6
+          Width = 100
+          Caption = 'Clear filter'
+          OnClick = BtnFilterClearClick
+        end
+        object ChkFilterRow: TTyCheckBox
+          Left = 544
+          Height = 22
+          Top = 8
+          Width = 84
+          Caption = 'Filter'
+          OnChange = ChkFilterRowChange
         end
       end
-      object PgSort: TTyTabSheet
-        Caption = 'Sort · filter'
-        object LblSortHint: TTyLabel
+      object GridSort: TTyStringGrid
+        Left = 0
+        Height = 530
+        Top = 0
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 24
+        ShowIndicator = True
+        IndicatorWidth = 56
+        ShowFilterButtons = True
+        ShowFooter = True
+        FooterHeight = 26
+        OnSelectionChanged = AnyGridSelectionChanged
+      end
+    end
+    object PgTree: TTyTabSheet
+      Caption = 'Tree column'
+      object LblTreeHint: TTyLabel
+        Left = 8
+        Height = 34
+        Top = 4
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = 'The levels come from OnGetNodeLevel, the grid holds no tree · click a header to sort: every row stays under its parent · type in the filter row: a match keeps its ancestors · Alt+Right / Alt+Left expand and collapse the node under the cursor, a double-click toggles it · the switches only write --grid-tree-* tokens into the grid''s StyleOverride (the line below shows them)'
+      end
+      object TbTree1: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object LblTreeLines: TTyLabel
           Left = 8
-          Height = 34
-          Top = 4
-          Width = 1150
-          Align = alTop
-          BorderSpacing.Left = 8
-          BorderSpacing.Top = 4
-          BorderSpacing.Right = 8
-          WordWrap = True
-          Caption = 'Click a header to sort (asc → desc → clear) · **Shift+click** a header to add a secondary sort column, the header shows 1/2/3 order badges · "Qty" and "Amount" sort numerically, "Date" sorts by date (column-level SortKind) · the funnel lights up on a column being filtered'
+          Height = 20
+          Top = 10
+          Width = 76
+          Caption = 'Tree lines:'
         end
-        object TbSort1: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 38
-          Width = 1172
-          Align = alTop
-          object BtnSortQty: TTyButton
-            Left = 8
-            Height = 26
-            Top = 6
-            Width = 110
-            Caption = 'Qty ↑'
-            OnClick = BtnSortQtyClick
-          end
-          object BtnSortQtyD: TTyButton
-            Left = 124
-            Height = 26
-            Top = 6
-            Width = 110
-            Caption = 'Qty ↓'
-            OnClick = BtnSortQtyDClick
-          end
-          object BtnSortAdd: TTyButton
-            Left = 240
-            Height = 26
-            Top = 6
-            Width = 132
-            Caption = 'Append: region'
-            OnClick = BtnSortAddClick
-          end
-          object BtnSortClear: TTyButton
-            Left = 378
-            Height = 26
-            Top = 6
-            Width = 110
-            Caption = 'Clear sort'
-            OnClick = BtnSortClearClick
-          end
-          object ChkBlanksFirst: TTyCheckBox
-            Left = 500
-            Height = 22
-            Top = 8
-            Width = 120
-            Caption = 'Nulls first'
-            OnChange = ChkSortChange
-          end
-          object ChkCaseSens: TTyCheckBox
-            Left = 626
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Case-sensitive'
-            OnChange = ChkSortChange
-          end
-          object ChkPhysicalSort: TTyCheckBox
-            Left = 980
-            Height = 22
-            Top = 8
-            Width = 148
-            Caption = 'Sort moves the data'
-            OnChange = ChkPhysicalSortChange
-          end
+        object CbTreeLines: TTyComboBox
+          Left = 86
+          Height = 26
+          Top = 6
+          Width = 100
+          Items.Strings = (
+            'none'
+            'guides'
+            'classic'
+          )
+          ItemIndex = 2
+          OnChange = TreeLookChange
         end
-        object TbSort2: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 78
-          Width = 1172
-          Align = alTop
-          object LblFilterCol: TTyLabel
-            Left = 8
-            Height = 20
-            Top = 10
-            Width = 48
-            Caption = 'Filter:'
-          end
-          object CbFilterCol: TTyComboBox
-            Left = 56
-            Height = 26
-            Top = 6
-            Width = 110
-            Items.Strings = (
-              'Order No.'
-              'Region'
-              'Product'
-              'Quantity'
-              'Amount'
-              'Date'
-            )
-            ItemIndex = 3
-            OnChange = CbFilterChange
-          end
-          object CbFilterOp: TTyComboBox
-            Left = 174
-            Height = 26
-            Top = 6
-            Width = 110
-            Items.Strings = (
-              'contains'
-              'equal'
-              'not equal'
-              'starts with'
-              'ends with'
-              'greater than'
-              'greater than or equal'
-              'less than'
-              'less than or equal'
-            )
-            ItemIndex = 5
-            OnChange = CbFilterChange
-          end
-          object EdFilterVal: TTyEdit
-            Left = 292
-            Height = 26
-            Top = 6
-            Width = 130
-            Text = '20'
-            OnChange = CbFilterChange
-          end
-          object BtnFilterClear: TTyButton
-            Left = 430
-            Height = 26
-            Top = 6
-            Width = 100
-            Caption = 'Clear filter'
-            OnClick = BtnFilterClearClick
-          end
-          object ChkFilterRow: TTyCheckBox
-            Left = 544
-            Height = 22
-            Top = 8
-            Width = 84
-            Caption = 'Filter'
-            OnChange = ChkFilterRowChange
-          end
+        object LblTreeStyle: TTyLabel
+          Left = 200
+          Height = 20
+          Top = 10
+          Width = 48
+          Caption = 'Style:'
         end
-        object GridSort: TTyStringGrid
-          Left = 0
-          Height = 530
-          Top = 0
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 24
-          ShowIndicator = True
-          IndicatorWidth = 56
-          ShowFilterButtons = True
-          ShowFooter = True
-          FooterHeight = 26
-          OnSelectionChanged = AnyGridSelectionChanged
+        object CbTreeStyle: TTyComboBox
+          Left = 248
+          Height = 26
+          Top = 6
+          Width = 100
+          Items.Strings = (
+            'solid'
+            'dotted'
+            'dashed'
+          )
+          ItemIndex = 0
+          OnChange = TreeLookChange
+        end
+        object LblTreeMark: TTyLabel
+          Left = 362
+          Height = 20
+          Top = 10
+          Width = 48
+          Caption = 'Mark:'
+        end
+        object CbTreeMark: TTyComboBox
+          Left = 410
+          Height = 26
+          Top = 6
+          Width = 120
+          Items.Strings = (
+            'chevron'
+            'plus-minus'
+          )
+          ItemIndex = 0
+          OnChange = TreeLookChange
+        end
+        object ChkTreeRoot: TTyCheckBox
+          Left = 546
+          Height = 22
+          Top = 8
+          Width = 140
+          Caption = 'Show root level'
+          Checked = True
+          OnChange = TreeLookChange
+        end
+        object ChkTreeFilter: TTyCheckBox
+          Left = 696
+          Height = 22
+          Top = 8
+          Width = 100
+          Caption = 'Filter row'
+          Checked = True
+          OnChange = ChkTreeFilterChange
         end
       end
-      object PgTree: TTyTabSheet
-        Caption = 'Tree column'
-        object LblTreeHint: TTyLabel
+      object TbTree2: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 78
+        Width = 1172
+        Align = alTop
+        object BtnTreeExpand: TTyButton
           Left = 8
-          Height = 34
-          Top = 4
-          Width = 1150
-          Align = alTop
-          BorderSpacing.Left = 8
-          BorderSpacing.Top = 4
-          BorderSpacing.Right = 8
-          WordWrap = True
-          Caption = 'The levels come from OnGetNodeLevel, the grid holds no tree · click a header to sort: every row stays under its parent · type in the filter row: a match keeps its ancestors · Alt+Right / Alt+Left expand and collapse the node under the cursor, a double-click toggles it · the switches only write --grid-tree-* tokens into the grid''s StyleOverride (the line below shows them)'
+          Height = 26
+          Top = 6
+          Width = 100
+          Caption = 'Expand all'
+          OnClick = BtnTreeExpandClick
         end
-        object TbTree1: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 38
-          Width = 1172
-          Align = alTop
-          object LblTreeLines: TTyLabel
-            Left = 8
-            Height = 20
-            Top = 10
-            Width = 76
-            Caption = 'Tree lines:'
-          end
-          object CbTreeLines: TTyComboBox
-            Left = 86
-            Height = 26
-            Top = 6
-            Width = 100
-            Items.Strings = (
-              'none'
-              'guides'
-              'classic'
-            )
-            ItemIndex = 2
-            OnChange = TreeLookChange
-          end
-          object LblTreeStyle: TTyLabel
-            Left = 200
-            Height = 20
-            Top = 10
-            Width = 48
-            Caption = 'Style:'
-          end
-          object CbTreeStyle: TTyComboBox
-            Left = 248
-            Height = 26
-            Top = 6
-            Width = 100
-            Items.Strings = (
-              'solid'
-              'dotted'
-              'dashed'
-            )
-            ItemIndex = 0
-            OnChange = TreeLookChange
-          end
-          object LblTreeMark: TTyLabel
-            Left = 362
-            Height = 20
-            Top = 10
-            Width = 48
-            Caption = 'Mark:'
-          end
-          object CbTreeMark: TTyComboBox
-            Left = 410
-            Height = 26
-            Top = 6
-            Width = 120
-            Items.Strings = (
-              'chevron'
-              'plus-minus'
-            )
-            ItemIndex = 0
-            OnChange = TreeLookChange
-          end
-          object ChkTreeRoot: TTyCheckBox
-            Left = 546
-            Height = 22
-            Top = 8
-            Width = 140
-            Caption = 'Show root level'
-            Checked = True
-            OnChange = TreeLookChange
-          end
-          object ChkTreeFilter: TTyCheckBox
-            Left = 696
-            Height = 22
-            Top = 8
-            Width = 100
-            Caption = 'Filter row'
-            Checked = True
-            OnChange = ChkTreeFilterChange
-          end
+        object BtnTreeCollapse: TTyButton
+          Left = 114
+          Height = 26
+          Top = 6
+          Width = 104
+          Caption = 'Collapse all'
+          OnClick = BtnTreeCollapseClick
         end
-        object TbTree2: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 78
-          Width = 1172
-          Align = alTop
-          object BtnTreeExpand: TTyButton
-            Left = 8
-            Height = 26
-            Top = 6
-            Width = 100
-            Caption = 'Expand all'
-            OnClick = BtnTreeExpandClick
-          end
-          object BtnTreeCollapse: TTyButton
-            Left = 114
-            Height = 26
-            Top = 6
-            Width = 104
-            Caption = 'Collapse all'
-            OnClick = BtnTreeCollapseClick
-          end
-          object LblTreeTo: TTyLabel
-            Left = 232
-            Height = 20
-            Top = 10
-            Width = 104
-            Caption = 'Show down to:'
-          end
-          object BtnTreeLevel1: TTyButton
-            Tag = 1
-            Left = 336
-            Height = 26
-            Top = 6
-            Width = 90
-            Caption = 'Countries'
-            OnClick = BtnTreeLevelClick
-          end
-          object BtnTreeLevel2: TTyButton
-            Tag = 2
-            Left = 432
-            Height = 26
-            Top = 6
-            Width = 90
-            Caption = 'Cities'
-            OnClick = BtnTreeLevelClick
-          end
-          object BtnTreeLevel3: TTyButton
-            Tag = 3
-            Left = 528
-            Height = 26
-            Top = 6
-            Width = 90
-            Caption = 'Shops'
-            OnClick = BtnTreeLevelClick
-          end
-          object LblTreeEvent: TTyLabel
-            Left = 634
-            Height = 20
-            Top = 10
-            Width = 530
-            Caption = 'Expand or collapse a node: OnNodeExpanded / OnNodeCollapsed say so here'
-          end
+        object LblTreeTo: TTyLabel
+          Left = 232
+          Height = 20
+          Top = 10
+          Width = 104
+          Caption = 'Show down to:'
         end
-        object TbTree3: TTyPanel
-          Left = 0
-          Height = 28
-          Top = 118
-          Width = 1172
-          Align = alTop
-          object LblTreeCss: TTyLabel
-            Left = 8
-            Height = 20
-            Top = 4
-            Width = 1150
-            Caption = 'GridTree.StyleOverride'
-          end
+        object BtnTreeLevel1: TTyButton
+          Tag = 1
+          Left = 336
+          Height = 26
+          Top = 6
+          Width = 90
+          Caption = 'Countries'
+          OnClick = BtnTreeLevelClick
         end
-        object GridTree: TTyStringGrid
-          Left = 0
-          Height = 504
-          Top = 146
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 24
-          ReadOnly = True
-          ShowFilterRow = True
-          TreeColumn = 0
-          TreeIndent = 18
-          StyleOverride = '--grid-tree-lines: classic; --grid-tree-lines-style: solid; --grid-tree-expander: chevron; --grid-tree-root: 1'
-          Header.Columns = <
-            item
-              Text = 'Name'
-              Width = 260
-              Alignment = taLeftJustify
-            end
-            item
-              Text = 'Staff'
-              Width = 80
-              Alignment = taRightJustify
-              SortKind = gskNumber
-            end
-            item
-              Text = 'Orders'
-              Width = 90
-              Alignment = taRightJustify
-              SortKind = gskNumber
-            end
-            item
-              Text = 'Revenue'
-              Width = 120
-              Alignment = taRightJustify
-              SortKind = gskNumber
-            end
-            item
-              Text = 'Avg order'
-              Width = 110
-              Alignment = taRightJustify
-              SortKind = gskNumber
-            end
-            item
-              Text = 'Opened'
-              Width = 110
-              Alignment = taLeftJustify
-              SortKind = gskDate
-            end>
-          OnGetNodeLevel = GridTreeGetNodeLevel
-          OnNodeExpanded = GridTreeNodeExpanded
-          OnNodeCollapsed = GridTreeNodeCollapsed
-          OnSelectionChanged = AnyGridSelectionChanged
+        object BtnTreeLevel2: TTyButton
+          Tag = 2
+          Left = 432
+          Height = 26
+          Top = 6
+          Width = 90
+          Caption = 'Cities'
+          OnClick = BtnTreeLevelClick
+        end
+        object BtnTreeLevel3: TTyButton
+          Tag = 3
+          Left = 528
+          Height = 26
+          Top = 6
+          Width = 90
+          Caption = 'Shops'
+          OnClick = BtnTreeLevelClick
+        end
+        object LblTreeEvent: TTyLabel
+          Left = 634
+          Height = 20
+          Top = 10
+          Width = 530
+          Caption = 'Expand or collapse a node: OnNodeExpanded / OnNodeCollapsed say so here'
         end
       end
-      object PgGroup: TTyTabSheet
-        Caption = 'Grouping'
-        object LblGroupHint: TTyLabel
+      object TbTree3: TTyPanel
+        Left = 0
+        Height = 28
+        Top = 118
+        Width = 1172
+        Align = alTop
+        object LblTreeCss: TTyLabel
           Left = 8
-          Height = 34
+          Height = 20
           Top = 4
           Width = 1150
-          Align = alTop
-          BorderSpacing.Left = 8
-          BorderSpacing.Top = 4
-          BorderSpacing.Right = 8
-          WordWrap = True
-          Caption = 'GroupRowFormat ''%2:s: %0:s (%1:d)'' names the column · "Customer" counts distinct customers (gagCountDistinct) · "Unit price" is gagCustom: OnAggregate averages it weighted by quantity · the AggregateFormat ''#,##0.00'' of "Amount" writes its subtotals and total · "By month" groups the dates by the month OnGetGroupKey answers · Footers and Subtotals switch between the three looks'
-        end
-        object TbGroup1: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 38
-          Width = 1172
-          Align = alTop
-          object BtnGrpRegion: TTyButton
-            Tag = 1
-            Left = 8
-            Height = 26
-            Top = 6
-            Width = 96
-            Caption = 'By region'
-            OnClick = BtnGrpByClick
-          end
-          object BtnGrpRep: TTyButton
-            Tag = 2
-            Left = 110
-            Height = 26
-            Top = 6
-            Width = 116
-            Caption = 'Region + rep'
-            OnClick = BtnGrpByClick
-          end
-          object BtnGrpMonth: TTyButton
-            Tag = 3
-            Left = 232
-            Height = 26
-            Top = 6
-            Width = 96
-            Caption = 'By month'
-            OnClick = BtnGrpByClick
-          end
-          object BtnGrpNone: TTyButton
-            Left = 334
-            Height = 26
-            Top = 6
-            Width = 90
-            Caption = 'Ungroup'
-            OnClick = BtnGrpByClick
-          end
-          object LblGrpFooters: TTyLabel
-            Left = 440
-            Height = 20
-            Top = 10
-            Width = 64
-            Caption = 'Footers:'
-          end
-          object CbGrpFooters: TTyComboBox
-            Left = 504
-            Height = 26
-            Top = 6
-            Width = 140
-            Items.Strings = (
-              'gfNone'
-              'gfWhenExpanded'
-              'gfAlways'
-            )
-            ItemIndex = 0
-            OnChange = GroupLookChange
-          end
-          object ChkGrpSubtotals: TTyCheckBox
-            Left = 658
-            Height = 22
-            Top = 8
-            Width = 210
-            Caption = 'Subtotals on the group row'
-            Checked = True
-            OnChange = GroupLookChange
-          end
-        end
-        object TbGroup2: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 78
-          Width = 1172
-          Align = alTop
-          object BtnGrpExpand: TTyButton
-            Left = 8
-            Height = 26
-            Top = 6
-            Width = 100
-            Caption = 'Expand all'
-            OnClick = BtnGrpExpandClick
-          end
-          object BtnGrpCollapse: TTyButton
-            Left = 114
-            Height = 26
-            Top = 6
-            Width = 104
-            Caption = 'Collapse all'
-            OnClick = BtnGrpCollapseClick
-          end
-          object BtnGrpLevel1: TTyButton
-            Left = 224
-            Height = 26
-            Top = 6
-            Width = 166
-            Caption = 'Open the outer level'
-            OnClick = BtnGrpLevel1Click
-          end
-          object LblGroupEvent: TTyLabel
-            Left = 404
-            Height = 20
-            Top = 10
-            Width = 760
-            Caption = 'Expand or collapse a group: OnGroupExpanded / OnGroupCollapsed say so here'
-          end
-        end
-        object GridGroup: TTyStringGrid
-          Left = 0
-          Height = 532
-          Top = 118
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 24
-          ReadOnly = True
-          ShowFooter = True
-          FooterHeight = 26
-          GroupRowFormat = '%2:s: %0:s (%1:d)'
-          Header.Columns = <
-            item
-              Text = 'Order No.'
-              Width = 110
-              Alignment = taLeftJustify
-            end
-            item
-              Text = 'Region'
-              Width = 110
-              Alignment = taLeftJustify
-            end
-            item
-              Text = 'Sales rep'
-              Width = 100
-              Alignment = taLeftJustify
-            end
-            item
-              Text = 'Customer'
-              Width = 110
-              Alignment = taLeftJustify
-              Aggregate = gagCountDistinct
-            end
-            item
-              Text = 'Product'
-              Width = 120
-              Alignment = taLeftJustify
-            end
-            item
-              Text = 'Date'
-              Width = 100
-              Alignment = taLeftJustify
-              SortKind = gskDate
-            end
-            item
-              Text = 'Qty'
-              Width = 90
-              Alignment = taRightJustify
-              SortKind = gskNumber
-              Aggregate = gagSum
-            end
-            item
-              Text = 'Unit price'
-              Width = 120
-              Alignment = taRightJustify
-              SortKind = gskNumber
-              Aggregate = gagCustom
-            end
-            item
-              Text = 'Amount'
-              Width = 130
-              Alignment = taRightJustify
-              SortKind = gskNumber
-              Aggregate = gagSum
-              AggregateFormat = '#,##0.00'
-            end>
-          OnAggregate = GridGroupAggregate
-          OnGetGroupKey = GridGroupGetGroupKey
-          OnGroupExpanded = GridGroupExpanded
-          OnGroupCollapsed = GridGroupCollapsed
-          OnSelectionChanged = AnyGridSelectionChanged
+          Caption = 'GridTree.StyleOverride'
         end
       end
-      object PgEdit: TTyTabSheet
-        Caption = 'Editing && cell types'
-        object LblEditHint: TTyLabel
-          Left = 8
-          Height = 34
-          Top = 4
-          Width = 1150
-          Align = alTop
-          BorderSpacing.Left = 8
-          BorderSpacing.Top = 4
-          BorderSpacing.Right = 8
-          WordWrap = True
-          Caption = '**Just start typing** to edit (that keystroke is the first character) · Enter moves down · Tab advances by cell and wraps · F2 works too · "Qty" spinner · "Amount" slider · "Order No." mask · "Region" dropdown · "Date" calendar · "Rating" star click · "Notes" multiline — all declared **on the columns**, no events wired'
-        end
-        object TbEdit: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 38
-          Width = 1172
-          Align = alTop
-          object ChkSkipRO: TTyCheckBox
-            Left = 8
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Skip read-only'
-            OnChange = ChkEditChange
-          end
-          object BtnCellRO: TTyButton
-            Left = 150
-            Height = 26
-            Top = 6
-            Width = 120
-            Caption = 'Cell read-only'
-            OnClick = BtnCellROClick
-          end
-          object BtnCellRW: TTyButton
-            Left = 276
-            Height = 26
-            Top = 6
-            Width = 120
-            Caption = 'Cell editable'
-            OnClick = BtnCellRWClick
-          end
-          object ChkEditLink: TTyCheckBox
-            Left = 408
-            Height = 22
-            Top = 8
-            Width = 168
-            Caption = 'Custom editor for notes'
-            OnChange = ChkEditChange
-          end
-          object LblEditTip: TTyLabel
-            Left = 590
-            Height = 20
-            Top = 10
-            Width = 550
-            Caption = '"Completion" bar · "Rating" stars · "Settled" tick · "Mark colour" pick · "Actions"'
-          end
-        end
-        object TbEdit2: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 78
-          Width = 1172
-          Align = alTop
-          object ChkEditByRow: TTyCheckBox
-            Left = 8
-            Height = 22
-            Top = 8
-            Width = 210
-            Caption = 'Editor kind depends on the row'
-            OnChange = ChkEditChange
-          end
-          object LblEditTip2: TTyLabel
-            Left = 226
-            Height = 20
-            Top = 10
-            Width = 930
-            Caption = 'OnGetEditorKind is asked per cell and beats the kind declared on the column — the same column can edit differently row by row'
-          end
-        end
-        object GridEdit: TTyStringGrid
-          Left = 0
-          Height = 530
-          Top = 0
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 26
-          ShowIndicator = True
-          IndicatorWidth = 56
-          OnSelectionChanged = AnyGridSelectionChanged
-        end
-      end
-      object PgData: TTyTabSheet
-        Caption = 'Selection · data · clipboard'
-        object LblDataHint: TTyLabel
-          Left = 8
-          Height = 34
-          Top = 4
-          Width = 1150
-          Align = alTop
-          BorderSpacing.Left = 8
-          BorderSpacing.Top = 4
-          BorderSpacing.Right = 8
-          WordWrap = True
-          Caption = 'Drag to marquee-select · **Ctrl+click** to add non-adjacent blocks (discrete multi-select) · Ctrl+A select all · Ctrl+C/V interops with Excel, missing rows/columns are filled on paste · undo covers more than text: after move up/down, Ctrl+Z brings back background colour, row height and merge span too'
-        end
-        object TbData1: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 38
-          Width = 1172
-          Align = alTop
-          object LblSelMode: TTyLabel
-            Left = 8
-            Height = 20
-            Top = 10
-            Width = 62
-            Caption = 'Select:'
-          end
-          object CbSelMode: TTyComboBox
-            Left = 70
-            Height = 26
-            Top = 6
-            Width = 110
-            Items.Strings = (
-              'Cell'
-              'Whole row'
-              'Whole column'
-            )
-            ItemIndex = 0
-            OnChange = CbSelModeChange
-          end
-          object BtnSelAll: TTyButton
-            Left = 188
-            Height = 26
-            Top = 6
-            Width = 86
-            Caption = 'Select all'
-            OnClick = BtnSelAllClick
-          end
-          object BtnSelNone: TTyButton
-            Left = 280
-            Height = 26
-            Top = 6
-            Width = 100
-            Caption = 'Deselect all'
-            OnClick = BtnSelNoneClick
-          end
-          object BtnMerge: TTyButton
-            Left = 390
-            Height = 26
-            Top = 6
-            Width = 121
-            Caption = 'Merge selection'
-            OnClick = BtnMergeClick
-          end
-          object BtnUnmerge: TTyButton
-            Left = 517
-            Height = 26
-            Top = 6
-            Width = 108
-            Caption = 'Unmerge'
-            OnClick = BtnUnmergeClick
-          end
-          object BtnCopy: TTyButton
-            Left = 637
-            Height = 26
-            Top = 6
-            Width = 84
-            Caption = 'Copy'
-            OnClick = BtnCopyClick
-          end
-          object BtnCut: TTyButton
-            Left = 727
-            Height = 26
-            Top = 6
-            Width = 84
-            Caption = 'Cut'
-            OnClick = BtnCutClick
-          end
-          object BtnPaste: TTyButton
-            Left = 817
-            Height = 26
-            Top = 6
-            Width = 84
-            Caption = 'Paste'
-            OnClick = BtnPasteClick
-          end
-          object ChkAutoGrow: TTyCheckBox
-            Left = 913
-            Height = 22
-            Top = 8
-            Width = 142
-            Caption = 'Auto-grow on paste'
-            Checked = True
-            OnChange = ChkDataChange
-          end
-        end
-        object TbData2: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 78
-          Width = 1172
-          Align = alTop
-          object BtnInsRow: TTyButton
-            Left = 8
-            Height = 26
-            Top = 6
-            Width = 96
-            Caption = 'Insert row'
-            OnClick = BtnInsRowClick
-          end
-          object BtnDelRow: TTyButton
-            Left = 110
-            Height = 26
-            Top = 6
-            Width = 96
-            Caption = 'Delete row'
-            OnClick = BtnDelRowClick
-          end
-          object BtnRowUp: TTyButton
-            Left = 212
-            Height = 26
-            Top = 6
-            Width = 84
-            Caption = 'Move up'
-            OnClick = BtnRowUpClick
-          end
-          object BtnRowDown: TTyButton
-            Left = 302
-            Height = 26
-            Top = 6
-            Width = 84
-            Caption = 'Move down'
-            OnClick = BtnRowDownClick
-          end
-          object BtnHideRow: TTyButton
-            Left = 400
-            Height = 26
-            Top = 6
-            Width = 108
-            Caption = 'Hide this row'
-            OnClick = BtnHideRowClick
-          end
-          object BtnUnhideAll: TTyButton
-            Left = 514
-            Height = 26
-            Top = 6
-            Width = 120
-            Caption = 'Unhide all'
-            OnClick = BtnUnhideAllClick
-          end
-          object BtnExportCsv: TTyButton
-            Left = 646
-            Height = 26
-            Top = 6
-            Width = 108
-            Caption = 'Export CSV'
-            OnClick = BtnExportCsvClick
-          end
-          object BtnExportHtml: TTyButton
-            Left = 760
-            Height = 26
-            Top = 6
-            Width = 108
-            Caption = 'Export HTML'
-            OnClick = BtnExportHtmlClick
-          end
-          object BtnUndo: TTyButton
-            Left = 884
-            Height = 26
-            Top = 6
-            Width = 92
-            Caption = 'Undo'
-            OnClick = BtnUndoClick
-          end
-          object BtnRedo: TTyButton
-            Left = 982
-            Height = 26
-            Top = 6
-            Width = 92
-            Caption = 'Redo'
-            OnClick = BtnRedoClick
-          end
-          object LblDataTip: TTyLabel
-            Left = 1082
-            Height = 20
-            Top = 10
-            Width = 90
-            Caption = 'Ctrl+Z / Ctrl+Y'
-          end
-        end
-        object TbData3: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 118
-          Width = 1172
-          Align = alTop
-          object BtnInsCol: TTyButton
-            Left = 8
-            Height = 26
-            Top = 6
-            Width = 121
-            Caption = 'Insert a column'
-            OnClick = BtnInsColClick
-          end
-          object BtnDelCol: TTyButton
-            Left = 135
-            Height = 26
-            Top = 6
-            Width = 108
-            Caption = 'Delete column'
-            OnClick = BtnDelColClick
-          end
-          object BtnMoveCol: TTyButton
-            Left = 249
-            Height = 26
-            Top = 6
-            Width = 132
-            Caption = 'Swap with right'
-            OnClick = BtnMoveColClick
-          end
-          object LblColTip: TTyLabel
-            Left = 397
-            Height = 20
-            Top = 10
-            Width = 640
-            Caption = 'Adding/moving columns is undoable — width, title, editor kind, read-only and filter all return'
-          end
-          object ChkFillSeries: TTyCheckBox
-            Left = 1041
-            Height = 22
-            Top = 8
-            Width = 130
-            Caption = 'Fill: weekdays'
-            OnChange = ChkDataChange
-          end
-        end
-        object GridData: TTyStringGrid
-          Left = 0
-          Height = 490
-          Top = 0
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 24
-          ShowIndicator = True
-          IndicatorWidth = 56
-          OnSelectionChanged = AnyGridSelectionChanged
-        end
-      end
-      object PgEvents: TTyTabSheet
-        Caption = 'Events && hooks'
-        object LblEvHint: TTyLabel
-          Left = 8
-          Height = 34
-          Top = 4
-          Width = 1150
-          Align = alTop
-          BorderSpacing.Left = 8
-          BorderSpacing.Top = 4
-          BorderSpacing.Right = 8
-          WordWrap = True
-          Caption = 'Each switch maps to a hook — tick it, then act, and the status bar tells you what it intervened in · "No clicking row 3" makes the whole row unclickable (the cursor does not even move), which is OnCanClickCell showing restraint'
-        end
-        object TbEv1: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 38
-          Width = 1172
-          Align = alTop
-          object ChkEvHint: TTyCheckBox
-            Left = 8
-            Height = 22
-            Top = 8
-            Width = 120
-            Caption = 'Hover hint'
-            OnChange = ChkEvChange
-          end
-          object ChkEvLockRow: TTyCheckBox
-            Left = 134
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'No clicking row 3'
-            OnChange = ChkEvChange
-          end
-          object ChkEvRightClick: TTyCheckBox
-            Left = 272
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Right-click logs'
-            Checked = True
-            OnChange = ChkEvChange
-          end
-          object ChkEvHeader: TTyCheckBox
-            Left = 410
-            Height = 22
-            Top = 8
-            Width = 144
-            Caption = 'Header clicks (L/R)'
-            Checked = True
-            OnChange = ChkEvChange
-          end
-          object ChkEvSize: TTyCheckBox
-            Left = 560
-            Height = 22
-            Top = 8
-            Width = 156
-            Caption = 'Col/row size events'
-            Checked = True
-            OnChange = ChkEvChange
-          end
-          object ChkEvColMove: TTyCheckBox
-            Left = 722
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Pin column 0'
-            OnChange = ChkEvChange
-          end
-          object ChkEvDrawCell: TTyCheckBox
-            Left = 860
-            Height = 22
-            Top = 8
-            Width = 220
-            Caption = 'Paint the amount cells myself'
-            OnChange = ChkEvChange
-          end
-        end
-        object TbEv2: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 78
-          Width = 1172
-          Align = alTop
-          object ChkEvCheck: TTyCheckBox
-            Left = 8
-            Height = 22
-            Top = 8
-            Width = 156
-            Caption = 'Checkbox event/veto'
-            Checked = True
-            OnChange = ChkEvChange
-          end
-          object ChkEvClip: TTyCheckBox
-            Left = 170
-            Height = 22
-            Top = 8
-            Width = 156
-            Caption = 'Clipboard hooks'
-            OnChange = ChkEvChange
-          end
-          object BtnEvFind: TTyButton
-            Left = 338
-            Height = 26
-            Top = 6
-            Width = 96
-            Caption = 'Find next'
-            OnClick = BtnEvFindClick
-          end
-          object EdEvFind: TTyEdit
-            Left = 440
-            Height = 26
-            Top = 6
-            Width = 120
-            Text = 'Cloud host'
-          end
-          object BtnEvReplace: TTyButton
-            Left = 570
-            Height = 26
-            Top = 6
-            Width = 128
-            Caption = 'Replace all with'
-            OnClick = BtnEvReplaceClick
-          end
-          object EdEvRepl: TTyEdit
-            Left = 704
-            Height = 26
-            Top = 6
-            Width = 120
-            Text = 'Cloud server'
-          end
-          object BtnEvImportCsv: TTyButton
-            Left = 836
-            Height = 26
-            Top = 6
-            Width = 108
-            Caption = 'Import CSV'
-            OnClick = BtnEvImportCsvClick
-          end
-          object ChkEvRowMove: TTyCheckBox
-            Left = 946
-            Height = 22
-            Top = 8
-            Width = 118
-            Caption = 'No drag to 1'
-            OnChange = ChkEvChange
-          end
-          object ChkEvEditorProp: TTyCheckBox
-            Left = 1068
-            Height = 22
-            Top = 8
-            Width = 108
-            Caption = 'Editor red'
-            OnChange = ChkEvChange
-          end
-        end
-        object TbEv3: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 118
-          Width = 1172
-          Align = alTop
-          object ChkEvReturn: TTyCheckBox
-            Left = 8
-            Height = 22
-            Top = 8
-            Width = 144
-            Caption = 'Enter opens detail'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvScrollHint: TTyCheckBox
-            Left = 158
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Scrollbar hint'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvCanEdit: TTyCheckBox
-            Left = 296
-            Height = 22
-            Top = 8
-            Width = 156
-            Caption = 'Row 2 read-only'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvEditChange: TTyCheckBox
-            Left = 458
-            Height = 22
-            Top = 8
-            Width = 144
-            Caption = 'Validate typing'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvCellEdited: TTyCheckBox
-            Left = 608
-            Height = 22
-            Top = 8
-            Width = 156
-            Caption = 'Veto empty commit'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvRowVeto: TTyCheckBox
-            Left = 770
-            Height = 22
-            Top = 8
-            Width = 156
-            Caption = 'No add/remove rows'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvSelectCell: TTyCheckBox
-            Left = 932
-            Height = 22
-            Top = 8
-            Width = 144
-            Caption = 'Cursor skips col 0'
-            OnChange = ChkEv3Change
-          end
-        end
-        object TbEv4: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 158
-          Width = 1172
-          Align = alTop
-          object ChkEvClick: TTyCheckBox
-            Left = 8
-            Height = 22
-            Top = 8
-            Width = 156
-            Caption = 'Single/double click'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvRating: TTyCheckBox
-            Left = 170
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Rating event'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvCanSort: TTyCheckBox
-            Left = 308
-            Height = 22
-            Top = 8
-            Width = 156
-            Caption = 'Region: no sort'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvCompare: TTyCheckBox
-            Left = 470
-            Height = 22
-            Top = 8
-            Width = 168
-            Caption = 'Region business order'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvFilterRow: TTyCheckBox
-            Left = 644
-            Height = 22
-            Top = 8
-            Width = 144
-            Caption = 'Keep negatives only'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvFilterVals: TTyCheckBox
-            Left = 794
-            Height = 22
-            Top = 8
-            Width = 168
-            Caption = 'Filter values takeover'
-            OnChange = ChkEv3Change
-          end
-          object ChkEvPickList: TTyCheckBox
-            Left = 968
-            Height = 22
-            Top = 8
-            Width = 142
-            Caption = 'Dynamic candidates'
-            OnChange = ChkEv3Change
-          end
-        end
-        object TbEv5: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 198
-          Width = 1172
-          Align = alTop
-          object ChkEvValidate: TTyCheckBox
-            Left = 8
-            Height = 22
-            Top = 8
-            Width = 220
-            Caption = 'Qty must be a positive integer'
-            OnChange = ChkEv3Change
-          end
-          object LblEvValidateTip: TTyLabel
-            Left = 236
-            Height = 20
-            Top = 10
-            Width = 930
-            Caption = 'Type 0 or abc in Qty, then Enter / Tab / arrow / another cell: the editor stays until fixed or Esc. Clicking outside the grid abandons'
-          end
-        end
-        object GridEvents: TTyStringGrid
-          Left = 0
-          Height = 450
-          Top = 0
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 24
-          ShowIndicator = True
-          IndicatorWidth = 56
-          MinColWidth = 50
-          MaxColWidth = 260
-          MinRowHeight = 20
-          MaxRowHeight = 70
-          OnSelectionChanged = AnyGridSelectionChanged
-        end
-      end
-      object PgView: TTyTabSheet
-        Caption = 'Rendering && headers'
-        object LblViewHint: TTyLabel
-          Left = 8
-          Height = 34
-          Top = 4
-          Width = 1150
-          Align = alTop
-          BorderSpacing.Left = 8
-          BorderSpacing.Top = 4
-          BorderSpacing.Right = 8
-          WordWrap = True
-          Caption = 'The scrollbar "hidden" only means it is not shown — the wheel and arrow keys still reach the bottom · "Selection dims on blur" only shows when you click onto another control · click "Long column title" first, then tick header wrap and auto height · each extra grouping level adds a band of height'
-        end
-        object TbView1: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 38
-          Width = 1172
-          Align = alTop
-          object LblVScroll: TTyLabel
-            Left = 8
-            Height = 20
-            Top = 9
-            Width = 60
-            Caption = 'V-scroll:'
-          end
-          object CbVScroll: TTyComboBox
-            Left = 72
-            Height = 26
-            Top = 6
-            Width = 100
-            Items.Strings = (
-              'On demand'
-              'Always shown'
-              'Hide'
-            )
-            ItemIndex = 0
-            OnChange = CbScrollChange
-          end
-          object LblHScroll: TTyLabel
-            Left = 182
-            Height = 20
-            Top = 9
-            Width = 60
-            Caption = 'H-scroll:'
-          end
-          object CbHScroll: TTyComboBox
-            Left = 246
-            Height = 26
-            Top = 6
-            Width = 100
-            Items.Strings = (
-              'On demand'
-              'Always shown'
-              'Hide'
-            )
-            ItemIndex = 0
-            OnChange = CbScrollChange
-          end
-          object ChkBackImage: TTyCheckBox
-            Left = 356
-            Height = 22
-            Top = 8
-            Width = 120
-            Caption = 'Backdrop'
-            OnChange = ChkViewChange
-          end
-          object CbBackMode: TTyComboBox
-            Left = 482
-            Height = 26
-            Top = 6
-            Width = 100
-            Items.Strings = (
-              'Tile'
-              'Stretch'
-              'Center'
-            )
-            ItemIndex = 1
-            OnChange = CbBackChange
-          end
-          object CbBackScope: TTyComboBox
-            Left = 588
-            Height = 26
-            Top = 6
-            Width = 132
-            Items.Strings = (
-              'Whole table'
-              'Text pane only'
-            )
-            ItemIndex = 0
-            OnChange = CbBackChange
-          end
-          object ChkFocusCell: TTyCheckBox
-            Left = 730
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Focus outline'
-            Checked = True
-            OnChange = ChkViewChange
-          end
-          object ChkDimInactive: TTyCheckBox
-            Left = 868
-            Height = 22
-            Top = 8
-            Width = 166
-            Caption = 'Selection dims on blur'
-            OnChange = ChkViewChange
-          end
-        end
-        object TbView2: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 78
-          Width = 1172
-          Align = alTop
-          object ChkHdrWrap: TTyCheckBox
-            Left = 8
-            Height = 22
-            Top = 8
-            Width = 120
-            Caption = 'Header wrap'
-            OnChange = ChkViewChange
-          end
-          object ChkHdrAuto: TTyCheckBox
-            Left = 134
-            Height = 22
-            Top = 8
-            Width = 144
-            Caption = 'Auto header height'
-            OnChange = ChkViewChange
-          end
-          object ChkHdrGroups: TTyCheckBox
-            Left = 284
-            Height = 22
-            Top = 8
-            Width = 120
-            Caption = 'Header grouping'
-            OnChange = ChkViewChange
-          end
-          object ChkHdrGroups2: TTyCheckBox
-            Left = 410
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Add a group level'
-            OnChange = ChkViewChange
-          end
-          object ChkFixBottom: TTyCheckBox
-            Left = 548
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Freeze bottom row'
-            OnChange = ChkViewChange
-          end
-          object ChkFixRight: TTyCheckBox
-            Left = 686
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Freeze right col'
-            OnChange = ChkViewChange
-          end
-          object BtnLongCaption: TTyButton
-            Left = 824
-            Height = 26
-            Top = 6
-            Width = 135
-            Caption = 'Long column title'
-            OnClick = BtnLongCaptionClick
-          end
-        end
-        object GridView: TTyStringGrid
-          Left = 0
-          Height = 490
-          Top = 0
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 26
-          ShowIndicator = True
-          IndicatorWidth = 56
-          MinColWidth = 50
-          MaxColWidth = 260
-          MinRowHeight = 20
-          MaxRowHeight = 70
-          OnSelectionChanged = AnyGridSelectionChanged
-        end
-      end
-      object PgIo: TTyTabSheet
-        Caption = 'Data in/out'
-        object LblIoHint: TTyLabel
-          Left = 8
-          Height = 34
-          Top = 4
-          Width = 1150
-          Align = alTop
-          BorderSpacing.Left = 8
-          BorderSpacing.Top = 4
-          BorderSpacing.Right = 8
-          WordWrap = True
-          Caption = 'Export **only exports visible rows**: after sorting, filtering and collapsing, what you export is what is on screen · "Export selection only" uses the same method''s row/column range arguments · "Append import" does not touch column titles, it only appends data · host-managed footer values are not cached — the control is not notified when the external data changes'
-        end
-        object TbIo1: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 38
-          Width = 1172
-          Align = alTop
-          object BtnIoJson: TTyButton
-            Left = 8
-            Height = 26
-            Top = 6
-            Width = 108
-            Caption = 'Export JSON'
-            OnClick = BtnIoJsonClick
-          end
-          object BtnIoHtml: TTyButton
-            Left = 122
-            Height = 26
-            Top = 6
-            Width = 108
-            Caption = 'Export HTML'
-            OnClick = BtnIoHtmlClick
-          end
-          object BtnIoCsvSel: TTyButton
-            Left = 236
-            Height = 26
-            Top = 6
-            Width = 132
-            Caption = 'Selection to CSV'
-            OnClick = BtnIoCsvSelClick
-          end
-          object BtnIoStream: TTyButton
-            Left = 374
-            Height = 26
-            Top = 6
-            Width = 135
-            Caption = 'Stream round trip'
-            OnClick = BtnIoStreamClick
-          end
-          object BtnIoSelText: TTyButton
-            Left = 515
-            Height = 26
-            Top = 6
-            Width = 120
-            Caption = 'Selection text'
-            OnClick = BtnIoSelTextClick
-          end
-          object BtnIoPasteText: TTyButton
-            Left = 641
-            Height = 26
-            Top = 6
-            Width = 132
-            Caption = 'Paste text block'
-            OnClick = BtnIoPasteTextClick
-          end
-          object BtnIoClearRows: TTyButton
-            Left = 779
-            Height = 26
-            Top = 6
-            Width = 135
-            Caption = 'Clear chosen rows'
-            OnClick = BtnIoClearRowsClick
-          end
-          object BtnIoClearCols: TTyButton
-            Left = 914
-            Height = 26
-            Top = 6
-            Width = 135
-            Caption = 'Clear this column'
-            OnClick = BtnIoClearColsClick
-          end
-        end
-        object TbIo2: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 78
-          Width = 1172
-          Align = alTop
-          object ChkIoAppend: TTyCheckBox
-            Left = 8
-            Height = 22
-            Top = 8
-            Width = 108
-            Caption = 'Append import'
-            OnChange = ChkIoChange
-          end
-          object LblIoMax: TTyLabel
-            Left = 122
-            Height = 20
-            Top = 9
-            Width = 72
-            Caption = 'Read up to:'
-          end
-          object SpIoMax: TTySpinEdit
-            Left = 196
-            Height = 26
-            Top = 6
-            Width = 76
-            MinValue = 0
-            MaxValue = 999
-            Value = 0
-          end
-          object LblIoSkip: TTyLabel
-            Left = 280
-            Height = 20
-            Top = 9
-            Width = 84
-            Caption = 'Skip rows:'
-          end
-          object SpIoSkip: TTySpinEdit
-            Left = 368
-            Height = 26
-            Top = 6
-            Width = 76
-            MinValue = 0
-            MaxValue = 99
-            Value = 0
-          end
-          object BtnIoImport: TTyButton
-            Left = 452
-            Height = 26
-            Top = 6
-            Width = 108
-            Caption = 'Import CSV'
-            OnClick = BtnIoImportClick
-          end
-          object ChkIoFooterHook: TTyCheckBox
-            Left = 570
-            Height = 22
-            Top = 8
-            Width = 156
-            Caption = 'Footer text hook'
-            OnChange = ChkIoChange
-          end
-          object ChkIoColCalc: TTyCheckBox
-            Left = 732
-            Height = 22
-            Top = 8
-            Width = 168
-            Caption = 'Amount column: median'
-            OnChange = ChkIoChange
-          end
-          object BtnIoRecalc: TTyButton
-            Left = 908
-            Height = 26
-            Top = 6
-            Width = 121
-            Caption = 'Force recompute'
-            OnClick = BtnIoRecalcClick
-          end
-        end
-        object GridIo: TTyStringGrid
-          Left = 0
-          Height = 490
-          Top = 0
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 26
-          ShowIndicator = True
-          IndicatorWidth = 56
-          ShowFooter = True
-          FooterHeight = 26
-          MinColWidth = 50
-          MaxColWidth = 260
-          MinRowHeight = 20
-          MaxRowHeight = 70
-          OnSelectionChanged = AnyGridSelectionChanged
-        end
-      end
-      object PgCells: TTyTabSheet
-        Caption = 'Cell abilities'
-        object LblCellsHint: TTyLabel
-          Left = 8
-          Height = 34
-          Top = 4
-          Width = 1150
-          Align = alTop
-          BorderSpacing.Left = 8
-          BorderSpacing.Top = 4
-          BorderSpacing.Right = 8
-          WordWrap = True
-          Caption = 'Everything on this page **hangs on the cells or the columns**, no paint events · a comment leaves a small triangle in the cell''s top-right, shown only on hover · "Currency on amount" changes display only: double-clicking into edit, and exporting, still show the raw value · the tri-state checkbox cycles unchecked→checked→grayed, consistent with TTyCheckBox'
-        end
-        object TbCells1: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 38
-          Width = 1172
-          Align = alTop
-          object ChkTriState: TTyCheckBox
-            Left = 8
-            Height = 22
-            Top = 8
-            Width = 132
-            Caption = 'Tri-state'
-            OnChange = ChkCellsChange
-          end
-          object BtnComment: TTyButton
-            Left = 146
-            Height = 26
-            Top = 6
-            Width = 108
-            Caption = 'Add comment'
-            OnClick = BtnCommentClick
-          end
-          object BtnCommentClear: TTyButton
-            Left = 260
-            Height = 26
-            Top = 6
-            Width = 107
-            Caption = 'Clear comment'
-            OnClick = BtnCommentClearClick
-          end
-          object BtnBold: TTyButton
-            Left = 373
-            Height = 26
-            Top = 6
-            Width = 114
-            Caption = 'Bold this cell'
-            OnClick = BtnBoldClick
-          end
-          object BtnBoldClear: TTyButton
-            Left = 493
-            Height = 26
-            Top = 6
-            Width = 96
-            Caption = 'Unbold'
-            OnClick = BtnBoldClearClick
-          end
-          object ChkFormat: TTyCheckBox
-            Left = 597
-            Height = 22
-            Top = 8
-            Width = 144
-            Caption = 'Currency on amount'
-            OnChange = ChkCellsChange
-          end
-          object ChkLinkCol: TTyCheckBox
-            Left = 747
-            Height = 22
-            Top = 8
-            Width = 148
-            Caption = 'Order No. as a link'
-            OnChange = ChkCellsChange
-          end
-        end
-        object TbCells2: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 78
-          Width = 1172
-          Align = alTop
-          object LblCellDisp: TTyLabel
-            Left = 8
-            Height = 20
-            Top = 9
-            Width = 76
-            Caption = 'Cell shows:'
-          end
-          object CbCellDisp: TTyComboBox
-            Left = 88
-            Height = 26
-            Top = 6
-            Width = 120
-            Items.Strings = (
-              'Text'
-              'Progress bar'
-              'Rating'
-              'Hyperlink'
-              'Colour block'
-              'Image'
-            )
-            ItemIndex = 0
-            OnChange = CbCellDispChange
-          end
-          object ChkColProgress: TTyCheckBox
-            Left = 218
-            Height = 22
-            Top = 8
-            Width = 168
-            Caption = 'Column-level progress'
-            OnChange = ChkCellsChange
-          end
-          object LblCase: TTyLabel
-            Left = 394
-            Height = 20
-            Top = 9
-            Width = 72
-            Caption = 'Order No.:'
-          end
-          object CbCase: TTyComboBox
-            Left = 470
-            Height = 26
-            Top = 6
-            Width = 110
-            Items.Strings = (
-              'As-is'
-              'Uppercase'
-              'Lowercase'
-            )
-            ItemIndex = 0
-            OnChange = CbCaseChange
-          end
-          object ChkDigitsOnly: TTyCheckBox
-            Left = 590
-            Height = 22
-            Top = 8
-            Width = 156
-            Caption = 'Qty digits only'
-            OnChange = ChkCellsChange
-          end
-          object LblMaxLen: TTyLabel
-            Left = 754
-            Height = 20
-            Top = 9
-            Width = 84
-            Caption = 'Notes limit:'
-          end
-          object SpMaxLen: TTySpinEdit
-            Left = 842
-            Height = 26
-            Top = 6
+      object GridTree: TTyStringGrid
+        Left = 0
+        Height = 504
+        Top = 146
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 24
+        ReadOnly = True
+        ShowFilterRow = True
+        TreeColumn = 0
+        TreeIndent = 18
+        StyleOverride = '--grid-tree-lines: classic; --grid-tree-lines-style: solid; --grid-tree-expander: chevron; --grid-tree-root: 1'
+        Header.Columns = <
+          item
+            Text = 'Name'
+            Width = 260
+            Alignment = taLeftJustify
+          end
+          item
+            Text = 'Staff'
             Width = 80
-            MinValue = 0
-            MaxValue = 200
-            Value = 0
-            OnChange = SpMaxLenChange
+            Alignment = taRightJustify
+            SortKind = gskNumber
           end
-          object ChkColImage: TTyCheckBox
-            Left = 930
-            Height = 22
-            Top = 8
-            Width = 200
-            Caption = 'Mark column shows an icon'
-            OnChange = ChkCellsChange
+          item
+            Text = 'Orders'
+            Width = 90
+            Alignment = taRightJustify
+            SortKind = gskNumber
           end
+          item
+            Text = 'Revenue'
+            Width = 120
+            Alignment = taRightJustify
+            SortKind = gskNumber
+          end
+          item
+            Text = 'Avg order'
+            Width = 110
+            Alignment = taRightJustify
+            SortKind = gskNumber
+          end
+          item
+            Text = 'Opened'
+            Width = 110
+            Alignment = taLeftJustify
+            SortKind = gskDate
+          end>
+        OnGetNodeLevel = GridTreeGetNodeLevel
+        OnNodeExpanded = GridTreeNodeExpanded
+        OnNodeCollapsed = GridTreeNodeCollapsed
+        OnSelectionChanged = AnyGridSelectionChanged
+      end
+    end
+    object PgGroup: TTyTabSheet
+      Caption = 'Grouping'
+      object LblGroupHint: TTyLabel
+        Left = 8
+        Height = 34
+        Top = 4
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = 'GroupRowFormat ''%2:s: %0:s (%1:d)'' names the column · "Customer" counts distinct customers (gagCountDistinct) · "Unit price" is gagCustom: OnAggregate averages it weighted by quantity · the AggregateFormat ''#,##0.00'' of "Amount" writes its subtotals and total · "By month" groups the dates by the month OnGetGroupKey answers · Footers and Subtotals switch between the three looks'
+      end
+      object TbGroup1: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object BtnGrpRegion: TTyButton
+          Tag = 1
+          Left = 8
+          Height = 26
+          Top = 6
+          Width = 96
+          Caption = 'By region'
+          OnClick = BtnGrpByClick
         end
-        object GridCells: TTyStringGrid
-          Left = 0
-          Height = 490
-          Top = 0
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 26
-          ShowIndicator = True
-          IndicatorWidth = 56
-          MinColWidth = 50
-          MaxColWidth = 260
-          MinRowHeight = 20
-          MaxRowHeight = 70
-          OnSelectionChanged = AnyGridSelectionChanged
+        object BtnGrpRep: TTyButton
+          Tag = 2
+          Left = 110
+          Height = 26
+          Top = 6
+          Width = 116
+          Caption = 'Region + rep'
+          OnClick = BtnGrpByClick
+        end
+        object BtnGrpMonth: TTyButton
+          Tag = 3
+          Left = 232
+          Height = 26
+          Top = 6
+          Width = 96
+          Caption = 'By month'
+          OnClick = BtnGrpByClick
+        end
+        object BtnGrpNone: TTyButton
+          Left = 334
+          Height = 26
+          Top = 6
+          Width = 90
+          Caption = 'Ungroup'
+          OnClick = BtnGrpByClick
+        end
+        object LblGrpFooters: TTyLabel
+          Left = 440
+          Height = 20
+          Top = 10
+          Width = 64
+          Caption = 'Footers:'
+        end
+        object CbGrpFooters: TTyComboBox
+          Left = 504
+          Height = 26
+          Top = 6
+          Width = 140
+          Items.Strings = (
+            'gfNone'
+            'gfWhenExpanded'
+            'gfAlways'
+          )
+          ItemIndex = 0
+          OnChange = GroupLookChange
+        end
+        object ChkGrpSubtotals: TTyCheckBox
+          Left = 658
+          Height = 22
+          Top = 8
+          Width = 210
+          Caption = 'Subtotals on the group row'
+          Checked = True
+          OnChange = GroupLookChange
         end
       end
-      object PgDraw: TTyTabSheet
-        Caption = 'Draw grid'
-        object TbDraw: TTyPanel
-          Left = 0
-          Height = 40
-          Top = 0
-          Width = 1172
-          Align = alTop
-          object BtnDrawEnd: TTyButton
-            Left = 8
-            Height = 26
-            Top = 6
-            Width = 156
-            Caption = 'Jump to the last row'
-            OnClick = BtnDrawEndClick
-          end
-          object BtnDrawTop: TTyButton
-            Left = 170
-            Height = 26
-            Top = 6
-            Width = 121
-            Caption = 'Back to the top'
-            OnClick = BtnDrawTopClick
-          end
-          object LblDrawTip: TTyLabel
-            Left = 301
-            Height = 20
-            Top = 10
-            Width = 886
-            Caption = 'TTyDrawGrid stores nothing at all: every cell comes from OnGetCellText, so a million rows cost no memory'
-          end
+      object TbGroup2: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 78
+        Width = 1172
+        Align = alTop
+        object BtnGrpExpand: TTyButton
+          Left = 8
+          Height = 26
+          Top = 6
+          Width = 100
+          Caption = 'Expand all'
+          OnClick = BtnGrpExpandClick
         end
-        object GridDraw: TTyDrawGrid
-          Left = 0
-          Height = 610
-          Top = 40
-          Width = 1172
-          Align = alClient
-          DefaultRowHeight = 24
-          ShowIndicator = True
-          ShowRowNumbers = True
-          IndicatorWidth = 84
-          AlternateRows = True
-          FixedCols = 1
-          OnGetCellText = DrawGridCellText
+        object BtnGrpCollapse: TTyButton
+          Left = 114
+          Height = 26
+          Top = 6
+          Width = 104
+          Caption = 'Collapse all'
+          OnClick = BtnGrpCollapseClick
         end
+        object BtnGrpLevel1: TTyButton
+          Left = 224
+          Height = 26
+          Top = 6
+          Width = 166
+          Caption = 'Open the outer level'
+          OnClick = BtnGrpLevel1Click
+        end
+        object LblGroupEvent: TTyLabel
+          Left = 404
+          Height = 20
+          Top = 10
+          Width = 760
+          Caption = 'Expand or collapse a group: OnGroupExpanded / OnGroupCollapsed say so here'
+        end
+      end
+      object GridGroup: TTyStringGrid
+        Left = 0
+        Height = 532
+        Top = 118
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 24
+        ReadOnly = True
+        ShowFooter = True
+        FooterHeight = 26
+        GroupRowFormat = '%2:s: %0:s (%1:d)'
+        Header.Columns = <
+          item
+            Text = 'Order No.'
+            Width = 110
+            Alignment = taLeftJustify
+          end
+          item
+            Text = 'Region'
+            Width = 110
+            Alignment = taLeftJustify
+          end
+          item
+            Text = 'Sales rep'
+            Width = 100
+            Alignment = taLeftJustify
+          end
+          item
+            Text = 'Customer'
+            Width = 110
+            Alignment = taLeftJustify
+            Aggregate = gagCountDistinct
+          end
+          item
+            Text = 'Product'
+            Width = 120
+            Alignment = taLeftJustify
+          end
+          item
+            Text = 'Date'
+            Width = 100
+            Alignment = taLeftJustify
+            SortKind = gskDate
+          end
+          item
+            Text = 'Qty'
+            Width = 90
+            Alignment = taRightJustify
+            SortKind = gskNumber
+            Aggregate = gagSum
+          end
+          item
+            Text = 'Unit price'
+            Width = 120
+            Alignment = taRightJustify
+            SortKind = gskNumber
+            Aggregate = gagCustom
+          end
+          item
+            Text = 'Amount'
+            Width = 130
+            Alignment = taRightJustify
+            SortKind = gskNumber
+            Aggregate = gagSum
+            AggregateFormat = '#,##0.00'
+          end>
+        OnAggregate = GridGroupAggregate
+        OnGetGroupKey = GridGroupGetGroupKey
+        OnGroupExpanded = GridGroupExpanded
+        OnGroupCollapsed = GridGroupCollapsed
+        OnSelectionChanged = AnyGridSelectionChanged
+      end
+    end
+    object PgEdit: TTyTabSheet
+      Caption = 'Editing && cell types'
+      object LblEditHint: TTyLabel
+        Left = 8
+        Height = 34
+        Top = 4
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = '**Just start typing** to edit (that keystroke is the first character) · Enter moves down · Tab advances by cell and wraps · F2 works too · "Qty" spinner · "Amount" slider · "Order No." mask · "Region" dropdown · "Date" calendar · "Rating" star click · "Notes" multiline — all declared **on the columns**, no events wired'
+      end
+      object TbEdit: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object ChkSkipRO: TTyCheckBox
+          Left = 8
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Skip read-only'
+          OnChange = ChkEditChange
+        end
+        object BtnCellRO: TTyButton
+          Left = 150
+          Height = 26
+          Top = 6
+          Width = 120
+          Caption = 'Cell read-only'
+          OnClick = BtnCellROClick
+        end
+        object BtnCellRW: TTyButton
+          Left = 276
+          Height = 26
+          Top = 6
+          Width = 120
+          Caption = 'Cell editable'
+          OnClick = BtnCellRWClick
+        end
+        object ChkEditLink: TTyCheckBox
+          Left = 408
+          Height = 22
+          Top = 8
+          Width = 168
+          Caption = 'Custom editor for notes'
+          OnChange = ChkEditChange
+        end
+        object LblEditTip: TTyLabel
+          Left = 590
+          Height = 20
+          Top = 10
+          Width = 550
+          Caption = '"Completion" bar · "Rating" stars · "Settled" tick · "Mark colour" pick · "Actions"'
+        end
+      end
+      object TbEdit2: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 78
+        Width = 1172
+        Align = alTop
+        object ChkEditByRow: TTyCheckBox
+          Left = 8
+          Height = 22
+          Top = 8
+          Width = 210
+          Caption = 'Editor kind depends on the row'
+          OnChange = ChkEditChange
+        end
+        object LblEditTip2: TTyLabel
+          Left = 226
+          Height = 20
+          Top = 10
+          Width = 930
+          Caption = 'OnGetEditorKind is asked per cell and beats the kind declared on the column — the same column can edit differently row by row'
+        end
+      end
+      object GridEdit: TTyStringGrid
+        Left = 0
+        Height = 530
+        Top = 0
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 26
+        ShowIndicator = True
+        IndicatorWidth = 56
+        OnSelectionChanged = AnyGridSelectionChanged
+      end
+    end
+    object PgData: TTyTabSheet
+      Caption = 'Selection · data · clipboard'
+      object LblDataHint: TTyLabel
+        Left = 8
+        Height = 34
+        Top = 4
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = 'Drag to marquee-select · **Ctrl+click** to add non-adjacent blocks (discrete multi-select) · Ctrl+A select all · Ctrl+C/V interops with Excel, missing rows/columns are filled on paste · undo covers more than text: after move up/down, Ctrl+Z brings back background colour, row height and merge span too'
+      end
+      object TbData1: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object LblSelMode: TTyLabel
+          Left = 8
+          Height = 20
+          Top = 10
+          Width = 62
+          Caption = 'Select:'
+        end
+        object CbSelMode: TTyComboBox
+          Left = 70
+          Height = 26
+          Top = 6
+          Width = 110
+          Items.Strings = (
+            'Cell'
+            'Whole row'
+            'Whole column'
+          )
+          ItemIndex = 0
+          OnChange = CbSelModeChange
+        end
+        object BtnSelAll: TTyButton
+          Left = 188
+          Height = 26
+          Top = 6
+          Width = 86
+          Caption = 'Select all'
+          OnClick = BtnSelAllClick
+        end
+        object BtnSelNone: TTyButton
+          Left = 280
+          Height = 26
+          Top = 6
+          Width = 100
+          Caption = 'Deselect all'
+          OnClick = BtnSelNoneClick
+        end
+        object BtnMerge: TTyButton
+          Left = 390
+          Height = 26
+          Top = 6
+          Width = 121
+          Caption = 'Merge selection'
+          OnClick = BtnMergeClick
+        end
+        object BtnUnmerge: TTyButton
+          Left = 517
+          Height = 26
+          Top = 6
+          Width = 108
+          Caption = 'Unmerge'
+          OnClick = BtnUnmergeClick
+        end
+        object BtnCopy: TTyButton
+          Left = 637
+          Height = 26
+          Top = 6
+          Width = 84
+          Caption = 'Copy'
+          OnClick = BtnCopyClick
+        end
+        object BtnCut: TTyButton
+          Left = 727
+          Height = 26
+          Top = 6
+          Width = 84
+          Caption = 'Cut'
+          OnClick = BtnCutClick
+        end
+        object BtnPaste: TTyButton
+          Left = 817
+          Height = 26
+          Top = 6
+          Width = 84
+          Caption = 'Paste'
+          OnClick = BtnPasteClick
+        end
+        object ChkAutoGrow: TTyCheckBox
+          Left = 913
+          Height = 22
+          Top = 8
+          Width = 142
+          Caption = 'Auto-grow on paste'
+          Checked = True
+          OnChange = ChkDataChange
+        end
+      end
+      object TbData2: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 78
+        Width = 1172
+        Align = alTop
+        object BtnInsRow: TTyButton
+          Left = 8
+          Height = 26
+          Top = 6
+          Width = 96
+          Caption = 'Insert row'
+          OnClick = BtnInsRowClick
+        end
+        object BtnDelRow: TTyButton
+          Left = 110
+          Height = 26
+          Top = 6
+          Width = 96
+          Caption = 'Delete row'
+          OnClick = BtnDelRowClick
+        end
+        object BtnRowUp: TTyButton
+          Left = 212
+          Height = 26
+          Top = 6
+          Width = 84
+          Caption = 'Move up'
+          OnClick = BtnRowUpClick
+        end
+        object BtnRowDown: TTyButton
+          Left = 302
+          Height = 26
+          Top = 6
+          Width = 84
+          Caption = 'Move down'
+          OnClick = BtnRowDownClick
+        end
+        object BtnHideRow: TTyButton
+          Left = 400
+          Height = 26
+          Top = 6
+          Width = 108
+          Caption = 'Hide this row'
+          OnClick = BtnHideRowClick
+        end
+        object BtnUnhideAll: TTyButton
+          Left = 514
+          Height = 26
+          Top = 6
+          Width = 120
+          Caption = 'Unhide all'
+          OnClick = BtnUnhideAllClick
+        end
+        object BtnExportCsv: TTyButton
+          Left = 646
+          Height = 26
+          Top = 6
+          Width = 108
+          Caption = 'Export CSV'
+          OnClick = BtnExportCsvClick
+        end
+        object BtnExportHtml: TTyButton
+          Left = 760
+          Height = 26
+          Top = 6
+          Width = 108
+          Caption = 'Export HTML'
+          OnClick = BtnExportHtmlClick
+        end
+        object BtnUndo: TTyButton
+          Left = 884
+          Height = 26
+          Top = 6
+          Width = 92
+          Caption = 'Undo'
+          OnClick = BtnUndoClick
+        end
+        object BtnRedo: TTyButton
+          Left = 982
+          Height = 26
+          Top = 6
+          Width = 92
+          Caption = 'Redo'
+          OnClick = BtnRedoClick
+        end
+        object LblDataTip: TTyLabel
+          Left = 1082
+          Height = 20
+          Top = 10
+          Width = 90
+          Caption = 'Ctrl+Z / Ctrl+Y'
+        end
+      end
+      object TbData3: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 118
+        Width = 1172
+        Align = alTop
+        object BtnInsCol: TTyButton
+          Left = 8
+          Height = 26
+          Top = 6
+          Width = 121
+          Caption = 'Insert a column'
+          OnClick = BtnInsColClick
+        end
+        object BtnDelCol: TTyButton
+          Left = 135
+          Height = 26
+          Top = 6
+          Width = 108
+          Caption = 'Delete column'
+          OnClick = BtnDelColClick
+        end
+        object BtnMoveCol: TTyButton
+          Left = 249
+          Height = 26
+          Top = 6
+          Width = 132
+          Caption = 'Swap with right'
+          OnClick = BtnMoveColClick
+        end
+        object LblColTip: TTyLabel
+          Left = 397
+          Height = 20
+          Top = 10
+          Width = 640
+          Caption = 'Adding/moving columns is undoable — width, title, editor kind, read-only and filter all return'
+        end
+        object ChkFillSeries: TTyCheckBox
+          Left = 1041
+          Height = 22
+          Top = 8
+          Width = 130
+          Caption = 'Fill: weekdays'
+          OnChange = ChkDataChange
+        end
+      end
+      object GridData: TTyStringGrid
+        Left = 0
+        Height = 490
+        Top = 0
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 24
+        ShowIndicator = True
+        IndicatorWidth = 56
+        OnSelectionChanged = AnyGridSelectionChanged
+      end
+    end
+    object PgEvents: TTyTabSheet
+      Caption = 'Events && hooks'
+      object LblEvHint: TTyLabel
+        Left = 8
+        Height = 34
+        Top = 4
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = 'Each switch maps to a hook — tick it, then act, and the status bar tells you what it intervened in · "No clicking row 3" makes the whole row unclickable (the cursor does not even move), which is OnCanClickCell showing restraint'
+      end
+      object TbEv1: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object ChkEvHint: TTyCheckBox
+          Left = 8
+          Height = 22
+          Top = 8
+          Width = 120
+          Caption = 'Hover hint'
+          OnChange = ChkEvChange
+        end
+        object ChkEvLockRow: TTyCheckBox
+          Left = 134
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'No clicking row 3'
+          OnChange = ChkEvChange
+        end
+        object ChkEvRightClick: TTyCheckBox
+          Left = 272
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Right-click logs'
+          Checked = True
+          OnChange = ChkEvChange
+        end
+        object ChkEvHeader: TTyCheckBox
+          Left = 410
+          Height = 22
+          Top = 8
+          Width = 144
+          Caption = 'Header clicks (L/R)'
+          Checked = True
+          OnChange = ChkEvChange
+        end
+        object ChkEvSize: TTyCheckBox
+          Left = 560
+          Height = 22
+          Top = 8
+          Width = 156
+          Caption = 'Col/row size events'
+          Checked = True
+          OnChange = ChkEvChange
+        end
+        object ChkEvColMove: TTyCheckBox
+          Left = 722
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Pin column 0'
+          OnChange = ChkEvChange
+        end
+        object ChkEvDrawCell: TTyCheckBox
+          Left = 860
+          Height = 22
+          Top = 8
+          Width = 220
+          Caption = 'Paint the amount cells myself'
+          OnChange = ChkEvChange
+        end
+      end
+      object TbEv2: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 78
+        Width = 1172
+        Align = alTop
+        object ChkEvCheck: TTyCheckBox
+          Left = 8
+          Height = 22
+          Top = 8
+          Width = 156
+          Caption = 'Checkbox event/veto'
+          Checked = True
+          OnChange = ChkEvChange
+        end
+        object ChkEvClip: TTyCheckBox
+          Left = 170
+          Height = 22
+          Top = 8
+          Width = 156
+          Caption = 'Clipboard hooks'
+          OnChange = ChkEvChange
+        end
+        object BtnEvFind: TTyButton
+          Left = 338
+          Height = 26
+          Top = 6
+          Width = 96
+          Caption = 'Find next'
+          OnClick = BtnEvFindClick
+        end
+        object EdEvFind: TTyEdit
+          Left = 440
+          Height = 26
+          Top = 6
+          Width = 120
+          Text = 'Cloud host'
+        end
+        object BtnEvReplace: TTyButton
+          Left = 570
+          Height = 26
+          Top = 6
+          Width = 128
+          Caption = 'Replace all with'
+          OnClick = BtnEvReplaceClick
+        end
+        object EdEvRepl: TTyEdit
+          Left = 704
+          Height = 26
+          Top = 6
+          Width = 120
+          Text = 'Cloud server'
+        end
+        object BtnEvImportCsv: TTyButton
+          Left = 836
+          Height = 26
+          Top = 6
+          Width = 108
+          Caption = 'Import CSV'
+          OnClick = BtnEvImportCsvClick
+        end
+        object ChkEvRowMove: TTyCheckBox
+          Left = 946
+          Height = 22
+          Top = 8
+          Width = 118
+          Caption = 'No drag to 1'
+          OnChange = ChkEvChange
+        end
+        object ChkEvEditorProp: TTyCheckBox
+          Left = 1068
+          Height = 22
+          Top = 8
+          Width = 108
+          Caption = 'Editor red'
+          OnChange = ChkEvChange
+        end
+      end
+      object TbEv3: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 118
+        Width = 1172
+        Align = alTop
+        object ChkEvReturn: TTyCheckBox
+          Left = 8
+          Height = 22
+          Top = 8
+          Width = 144
+          Caption = 'Enter opens detail'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvScrollHint: TTyCheckBox
+          Left = 158
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Scrollbar hint'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvCanEdit: TTyCheckBox
+          Left = 296
+          Height = 22
+          Top = 8
+          Width = 156
+          Caption = 'Row 2 read-only'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvEditChange: TTyCheckBox
+          Left = 458
+          Height = 22
+          Top = 8
+          Width = 144
+          Caption = 'Validate typing'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvCellEdited: TTyCheckBox
+          Left = 608
+          Height = 22
+          Top = 8
+          Width = 156
+          Caption = 'Veto empty commit'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvRowVeto: TTyCheckBox
+          Left = 770
+          Height = 22
+          Top = 8
+          Width = 156
+          Caption = 'No add/remove rows'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvSelectCell: TTyCheckBox
+          Left = 932
+          Height = 22
+          Top = 8
+          Width = 144
+          Caption = 'Cursor skips col 0'
+          OnChange = ChkEv3Change
+        end
+      end
+      object TbEv4: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 158
+        Width = 1172
+        Align = alTop
+        object ChkEvClick: TTyCheckBox
+          Left = 8
+          Height = 22
+          Top = 8
+          Width = 156
+          Caption = 'Single/double click'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvRating: TTyCheckBox
+          Left = 170
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Rating event'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvCanSort: TTyCheckBox
+          Left = 308
+          Height = 22
+          Top = 8
+          Width = 156
+          Caption = 'Region: no sort'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvCompare: TTyCheckBox
+          Left = 470
+          Height = 22
+          Top = 8
+          Width = 168
+          Caption = 'Region business order'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvFilterRow: TTyCheckBox
+          Left = 644
+          Height = 22
+          Top = 8
+          Width = 144
+          Caption = 'Keep negatives only'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvFilterVals: TTyCheckBox
+          Left = 794
+          Height = 22
+          Top = 8
+          Width = 168
+          Caption = 'Filter values takeover'
+          OnChange = ChkEv3Change
+        end
+        object ChkEvPickList: TTyCheckBox
+          Left = 968
+          Height = 22
+          Top = 8
+          Width = 142
+          Caption = 'Dynamic candidates'
+          OnChange = ChkEv3Change
+        end
+      end
+      object TbEv5: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 198
+        Width = 1172
+        Align = alTop
+        object ChkEvValidate: TTyCheckBox
+          Left = 8
+          Height = 22
+          Top = 8
+          Width = 220
+          Caption = 'Qty must be a positive integer'
+          OnChange = ChkEv3Change
+        end
+        object LblEvValidateTip: TTyLabel
+          Left = 236
+          Height = 20
+          Top = 10
+          Width = 930
+          Caption = 'Type 0 or abc in Qty, then Enter / Tab / arrow / another cell: the editor stays until fixed or Esc. Clicking outside the grid abandons'
+        end
+      end
+      object GridEvents: TTyStringGrid
+        Left = 0
+        Height = 450
+        Top = 0
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 24
+        ShowIndicator = True
+        IndicatorWidth = 56
+        MinColWidth = 50
+        MaxColWidth = 260
+        MinRowHeight = 20
+        MaxRowHeight = 70
+        OnSelectionChanged = AnyGridSelectionChanged
+      end
+    end
+    object PgView: TTyTabSheet
+      Caption = 'Rendering && headers'
+      object LblViewHint: TTyLabel
+        Left = 8
+        Height = 34
+        Top = 4
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = 'The scrollbar "hidden" only means it is not shown — the wheel and arrow keys still reach the bottom · "Selection dims on blur" only shows when you click onto another control · click "Long column title" first, then tick header wrap and auto height · each extra grouping level adds a band of height'
+      end
+      object TbView1: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object LblVScroll: TTyLabel
+          Left = 8
+          Height = 20
+          Top = 9
+          Width = 60
+          Caption = 'V-scroll:'
+        end
+        object CbVScroll: TTyComboBox
+          Left = 72
+          Height = 26
+          Top = 6
+          Width = 100
+          Items.Strings = (
+            'On demand'
+            'Always shown'
+            'Hide'
+          )
+          ItemIndex = 0
+          OnChange = CbScrollChange
+        end
+        object LblHScroll: TTyLabel
+          Left = 182
+          Height = 20
+          Top = 9
+          Width = 60
+          Caption = 'H-scroll:'
+        end
+        object CbHScroll: TTyComboBox
+          Left = 246
+          Height = 26
+          Top = 6
+          Width = 100
+          Items.Strings = (
+            'On demand'
+            'Always shown'
+            'Hide'
+          )
+          ItemIndex = 0
+          OnChange = CbScrollChange
+        end
+        object ChkBackImage: TTyCheckBox
+          Left = 356
+          Height = 22
+          Top = 8
+          Width = 120
+          Caption = 'Backdrop'
+          OnChange = ChkViewChange
+        end
+        object CbBackMode: TTyComboBox
+          Left = 482
+          Height = 26
+          Top = 6
+          Width = 100
+          Items.Strings = (
+            'Tile'
+            'Stretch'
+            'Center'
+          )
+          ItemIndex = 1
+          OnChange = CbBackChange
+        end
+        object CbBackScope: TTyComboBox
+          Left = 588
+          Height = 26
+          Top = 6
+          Width = 132
+          Items.Strings = (
+            'Whole table'
+            'Text pane only'
+          )
+          ItemIndex = 0
+          OnChange = CbBackChange
+        end
+        object ChkFocusCell: TTyCheckBox
+          Left = 730
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Focus outline'
+          Checked = True
+          OnChange = ChkViewChange
+        end
+        object ChkDimInactive: TTyCheckBox
+          Left = 868
+          Height = 22
+          Top = 8
+          Width = 166
+          Caption = 'Selection dims on blur'
+          OnChange = ChkViewChange
+        end
+      end
+      object TbView2: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 78
+        Width = 1172
+        Align = alTop
+        object ChkHdrWrap: TTyCheckBox
+          Left = 8
+          Height = 22
+          Top = 8
+          Width = 120
+          Caption = 'Header wrap'
+          OnChange = ChkViewChange
+        end
+        object ChkHdrAuto: TTyCheckBox
+          Left = 134
+          Height = 22
+          Top = 8
+          Width = 144
+          Caption = 'Auto header height'
+          OnChange = ChkViewChange
+        end
+        object ChkHdrGroups: TTyCheckBox
+          Left = 284
+          Height = 22
+          Top = 8
+          Width = 120
+          Caption = 'Header grouping'
+          OnChange = ChkViewChange
+        end
+        object ChkHdrGroups2: TTyCheckBox
+          Left = 410
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Add a group level'
+          OnChange = ChkViewChange
+        end
+        object ChkFixBottom: TTyCheckBox
+          Left = 548
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Freeze bottom row'
+          OnChange = ChkViewChange
+        end
+        object ChkFixRight: TTyCheckBox
+          Left = 686
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Freeze right col'
+          OnChange = ChkViewChange
+        end
+        object BtnLongCaption: TTyButton
+          Left = 824
+          Height = 26
+          Top = 6
+          Width = 135
+          Caption = 'Long column title'
+          OnClick = BtnLongCaptionClick
+        end
+      end
+      object GridView: TTyStringGrid
+        Left = 0
+        Height = 490
+        Top = 0
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 26
+        ShowIndicator = True
+        IndicatorWidth = 56
+        MinColWidth = 50
+        MaxColWidth = 260
+        MinRowHeight = 20
+        MaxRowHeight = 70
+        OnSelectionChanged = AnyGridSelectionChanged
+      end
+    end
+    object PgIo: TTyTabSheet
+      Caption = 'Data in/out'
+      object LblIoHint: TTyLabel
+        Left = 8
+        Height = 34
+        Top = 4
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = 'Export **only exports visible rows**: after sorting, filtering and collapsing, what you export is what is on screen · "Export selection only" uses the same method''s row/column range arguments · "Append import" does not touch column titles, it only appends data · host-managed footer values are not cached — the control is not notified when the external data changes'
+      end
+      object TbIo1: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object BtnIoJson: TTyButton
+          Left = 8
+          Height = 26
+          Top = 6
+          Width = 108
+          Caption = 'Export JSON'
+          OnClick = BtnIoJsonClick
+        end
+        object BtnIoHtml: TTyButton
+          Left = 122
+          Height = 26
+          Top = 6
+          Width = 108
+          Caption = 'Export HTML'
+          OnClick = BtnIoHtmlClick
+        end
+        object BtnIoCsvSel: TTyButton
+          Left = 236
+          Height = 26
+          Top = 6
+          Width = 132
+          Caption = 'Selection to CSV'
+          OnClick = BtnIoCsvSelClick
+        end
+        object BtnIoStream: TTyButton
+          Left = 374
+          Height = 26
+          Top = 6
+          Width = 135
+          Caption = 'Stream round trip'
+          OnClick = BtnIoStreamClick
+        end
+        object BtnIoSelText: TTyButton
+          Left = 515
+          Height = 26
+          Top = 6
+          Width = 120
+          Caption = 'Selection text'
+          OnClick = BtnIoSelTextClick
+        end
+        object BtnIoPasteText: TTyButton
+          Left = 641
+          Height = 26
+          Top = 6
+          Width = 132
+          Caption = 'Paste text block'
+          OnClick = BtnIoPasteTextClick
+        end
+        object BtnIoClearRows: TTyButton
+          Left = 779
+          Height = 26
+          Top = 6
+          Width = 135
+          Caption = 'Clear chosen rows'
+          OnClick = BtnIoClearRowsClick
+        end
+        object BtnIoClearCols: TTyButton
+          Left = 914
+          Height = 26
+          Top = 6
+          Width = 135
+          Caption = 'Clear this column'
+          OnClick = BtnIoClearColsClick
+        end
+      end
+      object TbIo2: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 78
+        Width = 1172
+        Align = alTop
+        object ChkIoAppend: TTyCheckBox
+          Left = 8
+          Height = 22
+          Top = 8
+          Width = 108
+          Caption = 'Append import'
+          OnChange = ChkIoChange
+        end
+        object LblIoMax: TTyLabel
+          Left = 122
+          Height = 20
+          Top = 9
+          Width = 72
+          Caption = 'Read up to:'
+        end
+        object SpIoMax: TTySpinEdit
+          Left = 196
+          Height = 26
+          Top = 6
+          Width = 76
+          MinValue = 0
+          MaxValue = 999
+          Value = 0
+        end
+        object LblIoSkip: TTyLabel
+          Left = 280
+          Height = 20
+          Top = 9
+          Width = 84
+          Caption = 'Skip rows:'
+        end
+        object SpIoSkip: TTySpinEdit
+          Left = 368
+          Height = 26
+          Top = 6
+          Width = 76
+          MinValue = 0
+          MaxValue = 99
+          Value = 0
+        end
+        object BtnIoImport: TTyButton
+          Left = 452
+          Height = 26
+          Top = 6
+          Width = 108
+          Caption = 'Import CSV'
+          OnClick = BtnIoImportClick
+        end
+        object ChkIoFooterHook: TTyCheckBox
+          Left = 570
+          Height = 22
+          Top = 8
+          Width = 156
+          Caption = 'Footer text hook'
+          OnChange = ChkIoChange
+        end
+        object ChkIoColCalc: TTyCheckBox
+          Left = 732
+          Height = 22
+          Top = 8
+          Width = 168
+          Caption = 'Amount column: median'
+          OnChange = ChkIoChange
+        end
+        object BtnIoRecalc: TTyButton
+          Left = 908
+          Height = 26
+          Top = 6
+          Width = 121
+          Caption = 'Force recompute'
+          OnClick = BtnIoRecalcClick
+        end
+      end
+      object GridIo: TTyStringGrid
+        Left = 0
+        Height = 490
+        Top = 0
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 26
+        ShowIndicator = True
+        IndicatorWidth = 56
+        ShowFooter = True
+        FooterHeight = 26
+        MinColWidth = 50
+        MaxColWidth = 260
+        MinRowHeight = 20
+        MaxRowHeight = 70
+        OnSelectionChanged = AnyGridSelectionChanged
+      end
+    end
+    object PgCells: TTyTabSheet
+      Caption = 'Cell abilities'
+      object LblCellsHint: TTyLabel
+        Left = 8
+        Height = 34
+        Top = 4
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = 'Everything on this page **hangs on the cells or the columns**, no paint events · a comment leaves a small triangle in the cell''s top-right, shown only on hover · "Currency on amount" changes display only: double-clicking into edit, and exporting, still show the raw value · the tri-state checkbox cycles unchecked→checked→grayed, consistent with TTyCheckBox'
+      end
+      object TbCells1: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object ChkTriState: TTyCheckBox
+          Left = 8
+          Height = 22
+          Top = 8
+          Width = 132
+          Caption = 'Tri-state'
+          OnChange = ChkCellsChange
+        end
+        object BtnComment: TTyButton
+          Left = 146
+          Height = 26
+          Top = 6
+          Width = 108
+          Caption = 'Add comment'
+          OnClick = BtnCommentClick
+        end
+        object BtnCommentClear: TTyButton
+          Left = 260
+          Height = 26
+          Top = 6
+          Width = 107
+          Caption = 'Clear comment'
+          OnClick = BtnCommentClearClick
+        end
+        object BtnBold: TTyButton
+          Left = 373
+          Height = 26
+          Top = 6
+          Width = 114
+          Caption = 'Bold this cell'
+          OnClick = BtnBoldClick
+        end
+        object BtnBoldClear: TTyButton
+          Left = 493
+          Height = 26
+          Top = 6
+          Width = 96
+          Caption = 'Unbold'
+          OnClick = BtnBoldClearClick
+        end
+        object ChkFormat: TTyCheckBox
+          Left = 597
+          Height = 22
+          Top = 8
+          Width = 144
+          Caption = 'Currency on amount'
+          OnChange = ChkCellsChange
+        end
+        object ChkLinkCol: TTyCheckBox
+          Left = 747
+          Height = 22
+          Top = 8
+          Width = 148
+          Caption = 'Order No. as a link'
+          OnChange = ChkCellsChange
+        end
+      end
+      object TbCells2: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 78
+        Width = 1172
+        Align = alTop
+        object LblCellDisp: TTyLabel
+          Left = 8
+          Height = 20
+          Top = 9
+          Width = 76
+          Caption = 'Cell shows:'
+        end
+        object CbCellDisp: TTyComboBox
+          Left = 88
+          Height = 26
+          Top = 6
+          Width = 120
+          Items.Strings = (
+            'Text'
+            'Progress bar'
+            'Rating'
+            'Hyperlink'
+            'Colour block'
+            'Image'
+          )
+          ItemIndex = 0
+          OnChange = CbCellDispChange
+        end
+        object ChkColProgress: TTyCheckBox
+          Left = 218
+          Height = 22
+          Top = 8
+          Width = 168
+          Caption = 'Column-level progress'
+          OnChange = ChkCellsChange
+        end
+        object LblCase: TTyLabel
+          Left = 394
+          Height = 20
+          Top = 9
+          Width = 72
+          Caption = 'Order No.:'
+        end
+        object CbCase: TTyComboBox
+          Left = 470
+          Height = 26
+          Top = 6
+          Width = 110
+          Items.Strings = (
+            'As-is'
+            'Uppercase'
+            'Lowercase'
+          )
+          ItemIndex = 0
+          OnChange = CbCaseChange
+        end
+        object ChkDigitsOnly: TTyCheckBox
+          Left = 590
+          Height = 22
+          Top = 8
+          Width = 156
+          Caption = 'Qty digits only'
+          OnChange = ChkCellsChange
+        end
+        object LblMaxLen: TTyLabel
+          Left = 754
+          Height = 20
+          Top = 9
+          Width = 84
+          Caption = 'Notes limit:'
+        end
+        object SpMaxLen: TTySpinEdit
+          Left = 842
+          Height = 26
+          Top = 6
+          Width = 80
+          MinValue = 0
+          MaxValue = 200
+          Value = 0
+          OnChange = SpMaxLenChange
+        end
+        object ChkColImage: TTyCheckBox
+          Left = 930
+          Height = 22
+          Top = 8
+          Width = 200
+          Caption = 'Mark column shows an icon'
+          OnChange = ChkCellsChange
+        end
+      end
+      object GridCells: TTyStringGrid
+        Left = 0
+        Height = 490
+        Top = 0
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 26
+        ShowIndicator = True
+        IndicatorWidth = 56
+        MinColWidth = 50
+        MaxColWidth = 260
+        MinRowHeight = 20
+        MaxRowHeight = 70
+        OnSelectionChanged = AnyGridSelectionChanged
+      end
+    end
+    object PgDraw: TTyTabSheet
+      Caption = 'Draw grid'
+      object TbDraw: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 0
+        Width = 1172
+        Align = alTop
+        object BtnDrawEnd: TTyButton
+          Left = 8
+          Height = 26
+          Top = 6
+          Width = 156
+          Caption = 'Jump to the last row'
+          OnClick = BtnDrawEndClick
+        end
+        object BtnDrawTop: TTyButton
+          Left = 170
+          Height = 26
+          Top = 6
+          Width = 121
+          Caption = 'Back to the top'
+          OnClick = BtnDrawTopClick
+        end
+        object LblDrawTip: TTyLabel
+          Left = 301
+          Height = 20
+          Top = 10
+          Width = 886
+          Caption = 'TTyDrawGrid stores nothing at all: every cell comes from OnGetCellText, so a million rows cost no memory'
+        end
+      end
+      object GridDraw: TTyDrawGrid
+        Left = 0
+        Height = 610
+        Top = 40
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 24
+        ShowIndicator = True
+        ShowRowNumbers = True
+        IndicatorWidth = 84
+        AlternateRows = True
+        FixedCols = 1
+        OnGetCellText = DrawGridCellText
       end
     end
   end

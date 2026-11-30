@@ -10,1138 +10,1130 @@ object DemoMainForm: TDemoMainForm
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
   TitleBar = TyTitleBar1
-  object Surface: TTyFormSurface
+  object TyTitleBar1: TTyTitleBar
     Left = 0
-    Height = 820
+    Height = 32
     Top = 0
     Width = 798
     TabOrder = 0
-    Align = alClient
-    object TyTitleBar1: TTyTitleBar
-      Left = 0
-      Height = 32
-      Top = 0
-      Width = 798
-      TabOrder = 0
-      PopupMenu = PopupCtx
-      Caption = 'TyControls Demo'
-      TitleAlignment = taRightJustify
-      Align = alTop
-      object TyMenuBar1: TTyMenuBar
-        Left = 4
-        Height = 24
-        Top = 4
-        Width = 98
-        TabOrder = 3
-        Controller = TyController
-        Menu = MainMenu1
-        AutoSizeWidth = True
-      end
-      object ThemeCombo: TTyComboBox
-        Left = 160
-        Height = 28
-        Top = 4
-        Width = 104
-        TabOrder = 4
-        Anchors = [akTop, akRight]
-        Controller = TyController
-        ItemIndex = -1
-        OnChange = ThemeComboChange
-      end
-      object BtnApLight: TTyButton
-        Left = 272
-        Height = 28
-        Top = 4
-        Width = 54
-        TabOrder = 5
-        Anchors = [akTop, akRight]
-        OnClick = ApLightClick
-        StyleClass = 'ghost'
-        Controller = TyController
-        Caption = 'Light'
-      end
-      object BtnApDark: TTyButton
-        Left = 324
-        Height = 28
-        Top = 4
-        Width = 48
-        TabOrder = 6
-        Anchors = [akTop, akRight]
-        OnClick = ApDarkClick
-        StyleClass = 'ghost'
-        Controller = TyController
-        Caption = 'Dark'
-      end
-      object BtnApAuto: TTyButton
-        Left = 374
-        Height = 28
-        Top = 4
-        Width = 48
-        TabOrder = 9
-        Anchors = [akTop, akRight]
-        OnClick = ApAutoClick
-        StyleClass = 'ghost'
-        Controller = TyController
-        Caption = 'Auto'
-      end
-      object BtnAccent: TTyButton
-        Left = 431
-        Height = 28
-        Top = 4
-        Width = 64
-        TabOrder = 7
-        Anchors = [akTop, akRight]
-        OnClick = PickAccent
-        StyleClass = 'ghost'
-        Controller = TyController
-        Caption = 'Accent'
-      end
-      object BtnAccentReset: TTyButton
-        Left = 499
-        Height = 28
-        Top = 4
-        Width = 54
-        Enabled = False
-        TabOrder = 8
-        Anchors = [akTop, akRight]
-        OnClick = ResetAccentClick
-        StyleClass = 'ghost'
-        Controller = TyController
-        Caption = 'Reset'
-      end
+    PopupMenu = PopupCtx
+    Caption = 'TyControls Demo'
+    TitleAlignment = taRightJustify
+    Align = alTop
+    object TyMenuBar1: TTyMenuBar
+      Left = 4
+      Height = 24
+      Top = 4
+      Width = 98
+      TabOrder = 3
+      Controller = TyController
+      Menu = MainMenu1
+      AutoSizeWidth = True
     end
-    object ToolBar1: TTyToolBar
-      Left = 0
-      Height = 32
-      Top = 32
-      Width = 798
+    object ThemeCombo: TTyComboBox
+      Left = 160
+      Height = 28
+      Top = 4
+      Width = 104
       TabOrder = 4
+      Anchors = [akTop, akRight]
       Controller = TyController
-      object TbBtnNew: TTyButton
-        Left = 4
-        Height = 24
-        Top = 4
-        Width = 38
-        TabOrder = 0
-        StyleClass = 'ghost'
-        Controller = TyController
-        AutoSize = True
-        Caption = '&New'
-      end
-      object TbSep1: TTyToolSeparator
-        Left = 44
-        Height = 24
-        Top = 4
-        Width = 8
-        TabOrder = 2
-        Controller = TyController
-      end
-      object TbBtnOpen: TTyButton
-        Left = 54
-        Height = 24
-        Top = 4
-        Width = 44
-        TabOrder = 1
-        StyleClass = 'ghost'
-        Controller = TyController
-        AutoSize = True
-        Caption = '&Open'
-      end
-      object TbSep2: TTyToolSeparator
-        Left = 100
-        Height = 24
-        Top = 4
-        Width = 8
-        TabOrder = 3
-        Controller = TyController
-      end
-      object LblDensity: TTyLabel
-        Left = 110
-        Height = 24
-        Top = 4
-        Width = 56
-        Controller = TyController
-        Caption = 'Density'
-      end
-      object DensityCombo: TTyComboBox
-        Left = 168
-        Height = 24
-        Top = 4
-        Width = 104
-        TabOrder = 4
-        Controller = TyController
-        Items.Strings = (
-          'Classic'
-          'Modern'
-        )
-        ItemIndex = 0
-        Text = 'Classic'
-        OnChange = DensityComboChange
-      end
-      object TbSep3: TTyToolSeparator
-        Left = 274
-        Height = 24
-        Top = 4
-        Width = 8
-        TabOrder = 5
-        Controller = TyController
-      end
-      object ChkHotReload: TTyCheckBox
-        Left = 284
-        Height = 24
-        Hint = 'TTyStyleController.HotReload — it watches a theme FILE, so it only arms after the theme box loads one via Custom…'
-        Top = 4
-        Width = 150
-        Enabled = False
-        ShowHint = True
-        TabOrder = 6
-        ParentShowHint = False
-        Controller = TyController
-        Caption = 'Watch theme file'
-        OnChange = ChkHotReloadChange
-      end
+      ItemIndex = -1
+      OnChange = ThemeComboChange
     end
-    object StatusBar1: TTyStatusBar
-      Left = 0
-      Height = 22
-      Top = 798
-      Width = 798
-      TabOrder = 1
+    object BtnApLight: TTyButton
+      Left = 272
+      Height = 28
+      Top = 4
+      Width = 54
+      TabOrder = 5
+      Anchors = [akTop, akRight]
+      OnClick = ApLightClick
+      StyleClass = 'ghost'
       Controller = TyController
-      Panels = <      
-        item
-          Text = 'Ready'
-          Width = 140
-        end      
-        item
-          Text = 'TyControls demo'
-          Width = 0
-          Alignment = taRightJustify
-        end>
+      Caption = 'Light'
     end
-    object SidePanel: TTyPanel
-      Left = 0
-      Height = 734
-      Top = 64
-      Width = 165
+    object BtnApDark: TTyButton
+      Left = 324
+      Height = 28
+      Top = 4
+      Width = 48
+      TabOrder = 6
+      Anchors = [akTop, akRight]
+      OnClick = ApDarkClick
+      StyleClass = 'ghost'
+      Controller = TyController
+      Caption = 'Dark'
+    end
+    object BtnApAuto: TTyButton
+      Left = 374
+      Height = 28
+      Top = 4
+      Width = 48
+      TabOrder = 9
+      Anchors = [akTop, akRight]
+      OnClick = ApAutoClick
+      StyleClass = 'ghost'
+      Controller = TyController
+      Caption = 'Auto'
+    end
+    object BtnAccent: TTyButton
+      Left = 431
+      Height = 28
+      Top = 4
+      Width = 64
+      TabOrder = 7
+      Anchors = [akTop, akRight]
+      OnClick = PickAccent
+      StyleClass = 'ghost'
+      Controller = TyController
+      Caption = 'Accent'
+    end
+    object BtnAccentReset: TTyButton
+      Left = 499
+      Height = 28
+      Top = 4
+      Width = 54
+      Enabled = False
+      TabOrder = 8
+      Anchors = [akTop, akRight]
+      OnClick = ResetAccentClick
+      StyleClass = 'ghost'
+      Controller = TyController
+      Caption = 'Reset'
+    end
+  end
+  object ToolBar1: TTyToolBar
+    Left = 0
+    Height = 32
+    Top = 32
+    Width = 798
+    TabOrder = 4
+    Controller = TyController
+    object TbBtnNew: TTyButton
+      Left = 4
+      Height = 24
+      Top = 4
+      Width = 38
+      TabOrder = 0
+      StyleClass = 'ghost'
+      Controller = TyController
+      AutoSize = True
+      Caption = '&New'
+    end
+    object TbSep1: TTyToolSeparator
+      Left = 44
+      Height = 24
+      Top = 4
+      Width = 8
       TabOrder = 2
       Controller = TyController
-      Caption = 'Side'
-      Align = alLeft
-      object TyTree1: TTyTreeView
-        Left = 0
-        Height = 734
-        Top = 0
-        Width = 165
-        TabOrder = 0
-        Controller = TyController
-        Header.Options = [hoVisible, hoColumnResize, hoShowSortGlyphs, hoHeaderClickAutoSort, hoDrag]
-        NodeDataSize = 0
-        RootNodeCount = 100000
-        Align = alClient
-        OnInitNode = TyTree1InitNode
-        OnInitChildren = TyTree1InitChildren
-        OnGetText = TyTree1GetText
-      end
     end
-    object Splitter1: TTySplitter
-      Cursor = crHSplit
-      Left = 165
-      Height = 734
-      Top = 64
-      Width = 5
+    object TbBtnOpen: TTyButton
+      Left = 54
+      Height = 24
+      Top = 4
+      Width = 44
+      TabOrder = 1
+      StyleClass = 'ghost'
+      Controller = TyController
+      AutoSize = True
+      Caption = '&Open'
+    end
+    object TbSep2: TTyToolSeparator
+      Left = 100
+      Height = 24
+      Top = 4
+      Width = 8
       TabOrder = 3
       Controller = TyController
     end
-    object TyPanel1: TTyPanel
-      Left = 170
-      Height = 734
-      Top = 64
-      Width = 628
+    object LblDensity: TTyLabel
+      Left = 110
+      Height = 24
+      Top = 4
+      Width = 56
+      Controller = TyController
+      Caption = 'Density'
+    end
+    object DensityCombo: TTyComboBox
+      Left = 168
+      Height = 24
+      Top = 4
+      Width = 104
+      TabOrder = 4
+      Controller = TyController
+      Items.Strings = (
+        'Classic'
+        'Modern'
+      )
+      ItemIndex = 0
+      Text = 'Classic'
+      OnChange = DensityComboChange
+    end
+    object TbSep3: TTyToolSeparator
+      Left = 274
+      Height = 24
+      Top = 4
+      Width = 8
       TabOrder = 5
       Controller = TyController
+    end
+    object ChkHotReload: TTyCheckBox
+      Left = 284
+      Height = 24
+      Hint = 'TTyStyleController.HotReload — it watches a theme FILE, so it only arms after the theme box loads one via Custom…'
+      Top = 4
+      Width = 150
+      Enabled = False
+      ShowHint = True
+      TabOrder = 6
+      ParentShowHint = False
+      Controller = TyController
+      Caption = 'Watch theme file'
+      OnChange = ChkHotReloadChange
+    end
+  end
+  object StatusBar1: TTyStatusBar
+    Left = 0
+    Height = 22
+    Top = 798
+    Width = 798
+    TabOrder = 1
+    Controller = TyController
+    Panels = <      
+      item
+        Text = 'Ready'
+        Width = 140
+      end      
+      item
+        Text = 'TyControls demo'
+        Width = 0
+        Alignment = taRightJustify
+      end>
+  end
+  object SidePanel: TTyPanel
+    Left = 0
+    Height = 734
+    Top = 64
+    Width = 165
+    TabOrder = 2
+    Controller = TyController
+    Caption = 'Side'
+    Align = alLeft
+    object TyTree1: TTyTreeView
+      Left = 0
+      Height = 734
+      Top = 0
+      Width = 165
+      TabOrder = 0
+      Controller = TyController
+      Header.Options = [hoVisible, hoColumnResize, hoShowSortGlyphs, hoHeaderClickAutoSort, hoDrag]
+      NodeDataSize = 0
+      RootNodeCount = 100000
       Align = alClient
-      object BtnPrimary: TTyButton
-        Left = 16
-        Height = 30
-        Top = 25
-        Width = 110
+      OnInitNode = TyTree1InitNode
+      OnInitChildren = TyTree1InitChildren
+      OnGetText = TyTree1GetText
+    end
+  end
+  object Splitter1: TTySplitter
+    Cursor = crHSplit
+    Left = 165
+    Height = 734
+    Top = 64
+    Width = 5
+    TabOrder = 3
+    Controller = TyController
+  end
+  object TyPanel1: TTyPanel
+    Left = 170
+    Height = 734
+    Top = 64
+    Width = 628
+    TabOrder = 5
+    Controller = TyController
+    Align = alClient
+    object BtnPrimary: TTyButton
+      Left = 16
+      Height = 30
+      Top = 25
+      Width = 110
+      TabOrder = 0
+      StyleClass = 'primary'
+      Controller = TyController
+      Caption = 'Primary'
+    end
+    object BtnDanger: TTyButton
+      Left = 134
+      Height = 30
+      Top = 25
+      Width = 110
+      TabOrder = 1
+      StyleClass = 'danger'
+      Controller = TyController
+      Caption = 'Danger'
+    end
+    object LblHello: TTyLabel
+      Left = 16
+      Height = 20
+      Top = 70
+      Width = 120
+      Controller = TyController
+      Caption = 'Hello TyControls'
+    end
+    object EditName: TTyEdit
+      Cursor = crIBeam
+      Left = 16
+      Height = 26
+      Top = 98
+      Width = 200
+      TabOrder = 2
+      PopupMenu = PopupCtx
+      Controller = TyController
+    end
+    object ChkAgree: TTyCheckBox
+      Left = 16
+      Height = 22
+      Top = 134
+      Width = 120
+      TabOrder = 3
+      Controller = TyController
+      Caption = '&Agree'
+    end
+    object RadOne: TTyRadioButton
+      Left = 16
+      Height = 22
+      Top = 163
+      Width = 120
+      TabOrder = 4
+      Controller = TyController
+      Caption = 'Option &One'
+    end
+    object PanelBox: TTyPanel
+      Left = 256
+      Height = 176
+      Top = 25
+      Width = 328
+      TabOrder = 5
+      Controller = TyController
+      object TyButton1: TTyButton
+        Left = 24
+        Height = 28
+        Top = 16
+        Width = 96
         TabOrder = 0
-        StyleClass = 'primary'
+        OnClick = TyButton1Click
         Controller = TyController
-        Caption = 'Primary'
+        Caption = 'MessageBox'
       end
-      object BtnDanger: TTyButton
-        Left = 134
-        Height = 30
-        Top = 25
-        Width = 110
+      object TyButton4: TTyButton
+        Left = 24
+        Height = 28
+        Hint = 'The one button on this form with StyleOverride = border-radius: 14px — a per-instance CSS patch layered on the resolved theme. It still recolours with every skin.'
+        Top = 48
+        Width = 96
+        ShowHint = True
         TabOrder = 1
-        StyleClass = 'danger'
+        OnClick = TyButton4Click
+        ParentShowHint = False
+        StyleOverride = 'border-radius: 14px;'
         Controller = TyController
-        Caption = 'Danger'
+        Caption = 'SelectPath'
       end
-      object LblHello: TTyLabel
-        Left = 16
-        Height = 20
-        Top = 70
-        Width = 120
-        Controller = TyController
-        Caption = 'Hello TyControls'
-      end
-      object EditName: TTyEdit
-        Cursor = crIBeam
-        Left = 16
-        Height = 26
-        Top = 98
-        Width = 200
+      object BtnDlgInput: TTyButton
+        Left = 24
+        Height = 28
+        Top = 80
+        Width = 96
         TabOrder = 2
-        PopupMenu = PopupCtx
+        OnClick = BtnDlgInputClick
+        Controller = TyController
+        Caption = 'Input'
+      end
+      object BtnDlgPassword: TTyButton
+        Left = 24
+        Height = 28
+        Top = 112
+        Width = 96
+        TabOrder = 3
+        OnClick = BtnDlgPasswordClick
+        Controller = TyController
+        Caption = 'Password'
+      end
+      object BtnDlgText: TTyButton
+        Left = 126
+        Height = 28
+        Top = 16
+        Width = 96
+        TabOrder = 4
+        OnClick = BtnDlgTextClick
+        Controller = TyController
+        Caption = 'Text'
+      end
+      object BtnDlgSelValue: TTyButton
+        Left = 126
+        Height = 28
+        Top = 48
+        Width = 96
+        TabOrder = 5
+        OnClick = BtnDlgSelValueClick
+        Controller = TyController
+        Caption = 'SelValue'
+      end
+      object BtnDlgColor: TTyButton
+        Left = 126
+        Height = 28
+        Top = 80
+        Width = 96
+        TabOrder = 6
+        OnClick = BtnDlgColorClick
+        Controller = TyController
+        Caption = 'Color'
+      end
+      object BtnDlgFont: TTyButton
+        Left = 126
+        Height = 28
+        Top = 112
+        Width = 96
+        TabOrder = 7
+        OnClick = BtnDlgFontClick
+        Controller = TyController
+        Caption = 'Font'
+      end
+      object BtnDlgFind: TTyButton
+        Left = 228
+        Height = 28
+        Top = 16
+        Width = 96
+        TabOrder = 8
+        OnClick = BtnDlgFindClick
+        Controller = TyController
+        Caption = 'Find'
+      end
+      object BtnDlgReplace: TTyButton
+        Left = 228
+        Height = 28
+        Top = 48
+        Width = 96
+        TabOrder = 9
+        OnClick = BtnDlgReplaceClick
+        Controller = TyController
+        Caption = 'Replace'
+      end
+      object BtnDlgProgress: TTyButton
+        Left = 228
+        Height = 28
+        Top = 80
+        Width = 96
+        TabOrder = 10
+        OnClick = BtnDlgProgressClick
+        Controller = TyController
+        Caption = 'Progress'
+      end
+      object BtnDlgAbout: TTyButton
+        Left = 228
+        Height = 28
+        Top = 112
+        Width = 96
+        TabOrder = 11
+        OnClick = BtnDlgAboutClick
+        Controller = TyController
+        Caption = 'About'
+      end
+      object BtnMsgWarn: TTyButton
+        Left = 24
+        Height = 28
+        Top = 144
+        Width = 96
+        TabOrder = 12
+        OnClick = BtnMsgWarnClick
+        Controller = TyController
+        Caption = 'Warning'
+      end
+      object BtnMsgError: TTyButton
+        Left = 126
+        Height = 28
+        Top = 144
+        Width = 96
+        TabOrder = 13
+        OnClick = BtnMsgErrorClick
+        Controller = TyController
+        Caption = 'Error'
+      end
+      object BtnMsgConfirm: TTyButton
+        Left = 228
+        Height = 28
+        Top = 144
+        Width = 96
+        TabOrder = 14
+        OnClick = BtnMsgConfirmClick
+        Controller = TyController
+        Caption = 'Yes / No'
+      end
+    end
+    object ComboKind: TTyComboBox
+      Left = 16
+      Height = 26
+      Top = 194
+      Width = 200
+      TabOrder = 6
+      Controller = TyController
+      Items.Strings = (
+        'Alpha'
+        'Beta'
+        'Gamma'
+        'Delta'
+      )
+      ItemIndex = 0
+      Text = 'Alpha'
+    end
+    object TriCheck: TTyCheckBox
+      Left = 240
+      Height = 22
+      Top = 322
+      Width = 120
+      TabOrder = 14
+      Controller = TyController
+      State = cbGrayed
+      AllowGrayed = True
+      Caption = 'Tri-state'
+    end
+    object EditCombo: TTyComboBox
+      Left = 336
+      Height = 26
+      Top = 322
+      Width = 120
+      TabOrder = 15
+      Controller = TyController
+      Items.Strings = (
+        'Alpha'
+        'Beta'
+        'Gamma'
+      )
+      ItemIndex = -1
+      Style = csDropDown
+    end
+    object TabSet1: TTyTabSet
+      Left = 460
+      Height = 28
+      Top = 320
+      Width = 144
+      TabOrder = 16
+      Controller = TyController
+      Tabs.Strings = (
+        'Tab 1'
+        'Tab 2'
+        'Tab 3'
+      )
+    end
+    object ScrollV: TTyScrollBar
+      Left = 600
+      Height = 161
+      Top = 25
+      Width = 18
+      TabOrder = 7
+      Controller = TyController
+    end
+    object GroupBox1: TTyGroupBox
+      Left = 444
+      Height = 110
+      Top = 207
+      Width = 144
+      TabOrder = 8
+      OnClick = GroupBox1Click
+      Controller = TyController
+      Caption = 'Options'
+      object TyEdit1: TTyEdit
+        Cursor = crIBeam
+        Left = 22
+        Height = 32
+        Top = 24
+        Width = 98
+        TabOrder = 0
         Controller = TyController
       end
-      object ChkAgree: TTyCheckBox
-        Left = 16
-        Height = 22
-        Top = 134
-        Width = 120
+    end
+    object ListBox1: TTyListBox
+      Left = 16
+      Height = 110
+      Top = 236
+      Width = 200
+      TabOrder = 9
+      Controller = TyController
+      Items.Strings = (
+        'Alpha'
+        'Beta'
+        'Gamma'
+        'Delta'
+        'Follow'
+      )
+      ItemIndex = 0
+    end
+    object Progress1: TTyProgressBar
+      Left = 240
+      Height = 22
+      Top = 207
+      Width = 200
+      Controller = TyController
+      Position = 60
+    end
+    object TrackBar1: TTyTrackBar
+      Left = 240
+      Height = 30
+      Top = 245
+      Width = 200
+      TabOrder = 10
+      Controller = TyController
+      Position = 60
+      OnChange = TrackBar1Change
+    end
+    object Toggle1: TTyToggleSwitch
+      Left = 240
+      Height = 28
+      Top = 291
+      Width = 56
+      TabOrder = 11
+      Controller = TyController
+      Checked = True
+    end
+    object SpinKind: TTySpinEdit
+      Cursor = crIBeam
+      Left = 328
+      Height = 28
+      Top = 291
+      Width = 120
+      TabOrder = 12
+      Controller = TyController
+      MaxValue = 10
+      Value = 3
+    end
+    object TabCtrl1: TTyPageControl
+      Left = 16
+      Height = 362
+      Top = 359
+      Width = 604
+      TabOrder = 13
+      Controller = TyController
+      ActivePageIndex = 0
+      object TyTabSheet1: TTyTabSheet
+        Left = 0
+        Height = 334
+        Top = 28
+        Width = 604
+        TabOrder = 0
+        Controller = TyController
+        Caption = 'Tab 1'
+        object TyButton2: TTyButton
+          Left = 228
+          Height = 37
+          Top = 24
+          Width = 81
+          TabOrder = 0
+          StyleClass = 'ghost'
+          Controller = TyController
+          ShowBadge = True
+          BadgeValue = 59
+          Caption = 'TyButton2'
+        end
+        object TyButton3: TTyButton
+          Left = 40
+          Height = 30
+          Top = 32
+          Width = 139
+          TabOrder = 1
+          OnClick = TyButton3Click
+          Controller = TyController
+          Caption = '&TyButton3'
+        end
+        object TabSet2: TTyTabSet
+          Left = 16
+          Height = 28
+          Top = 128
+          Width = 196
+          TabOrder = 2
+          Controller = TyController
+          Tabs.Strings = (
+            'Tab 1'
+            'Tab 2'
+            'Tab 3'
+          )
+        end
+      end
+      object TyTabSheet2: TTyTabSheet
+        Left = 0
+        Height = 334
+        Top = 28
+        Width = 604
+        TabOrder = 1
+        Controller = TyController
+        Caption = 'Tab 2'
+        object Calendar1: TTyCalendar
+          Left = 16
+          Height = 230
+          Top = 8
+          Width = 240
+          TabOrder = 0
+          Controller = TyController
+          Date = 46200
+        end
+        object DateField1: TTyDateTimePicker
+          Cursor = crArrow
+          Left = 272
+          Height = 30
+          Top = 8
+          Width = 200
+          TabOrder = 1
+          Controller = TyController
+          DateTime = 46200.4859845718
+          ShowCheckBox = True
+          DroppedDown = False
+        end
+        object TimeField1: TTyDateTimePicker
+          Cursor = crArrow
+          Left = 272
+          Height = 30
+          Top = 46
+          Width = 200
+          TabOrder = 2
+          Controller = TyController
+          DateTime = 46200.4859845833
+          Kind = dtkTime
+          TimeFormat = 'HH:mm:ss'
+          DroppedDown = False
+        end
+      end
+      object TyTabSheet3: TTyTabSheet
+        Left = 0
+        Height = 334
+        Top = 28
+        Width = 604
+        TabOrder = 2
+        Controller = TyController
+        Caption = 'Tab 3'
+        object Memo1: TTyMemo
+          Cursor = crIBeam
+          Left = 0
+          Height = 334
+          Top = 0
+          Width = 604
+          TabOrder = 0
+          Controller = TyController
+          Lines.Strings = (
+            'TTyMemo multi-line editor'
+            'Enter splits a line; Backspace/Delete merge across lines.'
+            'Arrows / Home / End move the caret; the wheel scrolls'
+            'when the text overflows the visible rows.'
+          )
+          Text = 'TTyMemo multi-line editor'#13#10'Enter splits a line; Backspace/Delete merge across lines.'#13#10'Arrows / Home / End move the caret; the wheel scrolls'#13#10'when the text overflows the visible rows.'#13#10
+          Align = alClient
+        end
+      end
+      object TyTabSheet4: TTyTabSheet
+        Left = 0
+        Height = 334
+        Top = 28
+        Width = 604
         TabOrder = 3
         Controller = TyController
-        Caption = '&Agree'
+        Caption = 'Tree'
+        object TyColTree: TTyTreeView
+          Left = 0
+          Height = 334
+          Top = 0
+          Width = 604
+          TabOrder = 0
+          Controller = TyController
+          Header.Options = [hoVisible, hoColumnResize, hoShowSortGlyphs, hoHeaderClickAutoSort, hoDrag]
+          NodeDataSize = 0
+          ShowRoot = False
+          Align = alClient
+          OnInitNode = TyColTreeInitNode
+          OnInitChildren = TyColTreeInitChildren
+          OnGetTextWithType = TyColTreeGetText
+          OnCompareNodes = TyColTreeCompareNodes
+        end
       end
-      object RadOne: TTyRadioButton
-        Left = 16
-        Height = 22
-        Top = 163
-        Width = 120
+      object TyTabSheet5: TTyTabSheet
+        Left = 0
+        Height = 334
+        Top = 28
+        Width = 604
         TabOrder = 4
         Controller = TyController
-        Caption = 'Option &One'
+        Caption = 'Native'
+        object ChkNativeFontName: TTyCheckBox
+          Left = 0
+          Height = 24
+          Top = 0
+          Width = 604
+          TabOrder = 1
+          Controller = TyController
+          Caption = 'Apply the theme font NAME to native controls (ApplyFontName)'
+          Align = alTop
+          OnChange = ChkNativeFontChange
+        end
+        object ChkNativeFontSize: TTyCheckBox
+          Left = 0
+          Height = 24
+          Top = 24
+          Width = 604
+          TabOrder = 2
+          Controller = TyController
+          Caption = 'Apply the theme font SIZE to native controls (ApplyFontSize)'
+          Align = alTop
+          OnChange = ChkNativeFontChange
+        end
+        object ChkNativeSkipTree: TTyCheckBox
+          Left = 0
+          Height = 24
+          Top = 48
+          Width = 604
+          TabOrder = 3
+          Controller = TyController
+          Caption = 'Opt this tree out in OnStyleControl — switch theme and it stays put'
+          Align = alTop
+          OnChange = ChkNativeSkipTreeChange
+        end
+        object TreeView1: TTreeView
+          Left = 0
+          Height = 262
+          Top = 72
+          Width = 604
+          Align = alClient
+          ScrollBars = ssAutoBoth
+          TabOrder = 0
+        end
       end
-      object PanelBox: TTyPanel
-        Left = 256
-        Height = 176
-        Top = 25
-        Width = 328
+      object TyTabSheet6: TTyTabSheet
+        Left = 0
+        Height = 334
+        Top = 28
+        Width = 604
         TabOrder = 5
         Controller = TyController
-        object TyButton1: TTyButton
-          Left = 24
-          Height = 28
+        Caption = 'Command buttons'
+        object DemoGlyphBtn: TTyGlyphButton
+          Left = 16
+          Height = 34
           Top = 16
-          Width = 96
+          Width = 120
           TabOrder = 0
-          OnClick = TyButton1Click
           Controller = TyController
-          Caption = 'MessageBox'
+          Caption = 'New'
+          IconFont = DemoIconFont
+          GlyphName = 'star'
         end
-        object TyButton4: TTyButton
-          Left = 24
-          Height = 28
-          Hint = 'The one button on this form with StyleOverride = border-radius: 14px — a per-instance CSS patch layered on the resolved theme. It still recolours with every skin.'
-          Top = 48
-          Width = 96
-          ShowHint = True
+        object DemoGlyphContainer: TTyGlyphContainerButton
+          Left = 148
+          Height = 64
+          Top = 16
+          Width = 84
           TabOrder = 1
-          OnClick = TyButton4Click
-          ParentShowHint = False
-          StyleOverride = 'border-radius: 14px;'
           Controller = TyController
-          Caption = 'SelectPath'
+          Caption = 'Open'
+          IconFont = DemoIconFont
+          GlyphName = 'star'
+          GlyphSize = 24
         end
-        object BtnDlgInput: TTyButton
-          Left = 24
-          Height = 28
-          Top = 80
-          Width = 96
+        object DemoSpeed1: TTySpeedButton
+          Left = 248
+          Height = 34
+          Top = 16
+          Width = 48
           TabOrder = 2
-          OnClick = BtnDlgInputClick
+          StyleClass = 'ghost'
           Controller = TyController
-          Caption = 'Input'
+          Down = True
+          Caption = 'Left'
+          GroupIndex = 1
         end
-        object BtnDlgPassword: TTyButton
-          Left = 24
-          Height = 28
-          Top = 112
-          Width = 96
+        object DemoSpeed2: TTySpeedButton
+          Left = 300
+          Height = 34
+          Top = 16
+          Width = 60
           TabOrder = 3
-          OnClick = BtnDlgPasswordClick
+          StyleClass = 'ghost'
           Controller = TyController
-          Caption = 'Password'
+          Caption = 'Centre'
+          GroupIndex = 1
         end
-        object BtnDlgText: TTyButton
-          Left = 126
-          Height = 28
+        object DemoSpeed3: TTySpeedButton
+          Left = 364
+          Height = 34
           Top = 16
-          Width = 96
+          Width = 54
           TabOrder = 4
-          OnClick = BtnDlgTextClick
+          StyleClass = 'ghost'
           Controller = TyController
-          Caption = 'Text'
+          Caption = 'Right'
+          GroupIndex = 1
         end
-        object BtnDlgSelValue: TTyButton
-          Left = 126
-          Height = 28
-          Top = 48
-          Width = 96
+        object DemoDropBtn: TTyDropDownButton
+          Left = 16
+          Height = 34
+          Top = 100
+          Width = 130
           TabOrder = 5
-          OnClick = BtnDlgSelValueClick
           Controller = TyController
-          Caption = 'SelValue'
+          Caption = 'Save'
+          DropDownMenu = PopupCtx
         end
-        object BtnDlgColor: TTyButton
-          Left = 126
-          Height = 28
-          Top = 80
-          Width = 96
+        object DemoMenuBtn: TTyMenuButton
+          Left = 158
+          Height = 34
+          Top = 100
+          Width = 110
           TabOrder = 6
-          OnClick = BtnDlgColorClick
           Controller = TyController
-          Caption = 'Color'
+          Caption = 'More'
+          DropDownMenu = PopupCtx
         end
-        object BtnDlgFont: TTyButton
-          Left = 126
-          Height = 28
-          Top = 112
-          Width = 96
+        object DemoColorBtn: TTyColorButton
+          Left = 16
+          Height = 34
+          Top = 150
+          Width = 150
           TabOrder = 7
-          OnClick = BtnDlgFontClick
           Controller = TyController
-          Caption = 'Font'
+          ShowText = True
+          DialogCaption = 'Select Color'
         end
-        object BtnDlgFind: TTyButton
-          Left = 228
-          Height = 28
-          Top = 16
-          Width = 96
+        object DemoBtnGroup: TTyButtonGroup
+          Left = 190
+          Height = 34
+          Top = 150
+          Width = 210
           TabOrder = 8
-          OnClick = BtnDlgFindClick
+          StyleClass = 'ghost'
           Controller = TyController
-          Caption = 'Find'
-        end
-        object BtnDlgReplace: TTyButton
-          Left = 228
-          Height = 28
-          Top = 48
-          Width = 96
-          TabOrder = 9
-          OnClick = BtnDlgReplaceClick
-          Controller = TyController
-          Caption = 'Replace'
-        end
-        object BtnDlgProgress: TTyButton
-          Left = 228
-          Height = 28
-          Top = 80
-          Width = 96
-          TabOrder = 10
-          OnClick = BtnDlgProgressClick
-          Controller = TyController
-          Caption = 'Progress'
-        end
-        object BtnDlgAbout: TTyButton
-          Left = 228
-          Height = 28
-          Top = 112
-          Width = 96
-          TabOrder = 11
-          OnClick = BtnDlgAboutClick
-          Controller = TyController
-          Caption = 'About'
-        end
-        object BtnMsgWarn: TTyButton
-          Left = 24
-          Height = 28
-          Top = 144
-          Width = 96
-          TabOrder = 12
-          OnClick = BtnMsgWarnClick
-          Controller = TyController
-          Caption = 'Warning'
-        end
-        object BtnMsgError: TTyButton
-          Left = 126
-          Height = 28
-          Top = 144
-          Width = 96
-          TabOrder = 13
-          OnClick = BtnMsgErrorClick
-          Controller = TyController
-          Caption = 'Error'
-        end
-        object BtnMsgConfirm: TTyButton
-          Left = 228
-          Height = 28
-          Top = 144
-          Width = 96
-          TabOrder = 14
-          OnClick = BtnMsgConfirmClick
-          Controller = TyController
-          Caption = 'Yes / No'
+          Items.Strings = (
+            'Day'
+            'Week'
+            'Month'
+          )
+          ItemIndex = 0
         end
       end
-      object ComboKind: TTyComboBox
-        Left = 16
-        Height = 26
-        Top = 194
-        Width = 200
+      object TyTabSheet7: TTyTabSheet
+        Left = 0
+        Height = 334
+        Top = 28
+        Width = 604
         TabOrder = 6
         Controller = TyController
-        Items.Strings = (
-          'Alpha'
-          'Beta'
-          'Gamma'
-          'Delta'
-        )
-        ItemIndex = 0
-        Text = 'Alpha'
+        Caption = 'Icons · text'
+        object DemoLinkLabel: TTyLinkLabel
+          Cursor = crHandPoint
+          Left = 16
+          Height = 20
+          Top = 20
+          Width = 220
+          Controller = TyController
+          Caption = 'Visit the project home page'
+          URL = 'https://github.com/ACTom/TyControls'
+        end
+        object DemoShadowLabel: TTyShadowLabel
+          Left = 16
+          Height = 26
+          Top = 56
+          Width = 240
+          Controller = TyController
+          Caption = 'Shadowed text (ShadowLabel)'
+          ShadowColor = 2013265920
+        end
+        object DemoGlowLabel: TTyGlowLabel
+          Left = 16
+          Height = 28
+          Top = 92
+          Width = 240
+          Controller = TyController
+          Caption = 'Glowing text (GlowLabel)'
+          GlowColor = -922746881
+        end
+        object DemoCharImage: TTyCharImage
+          Left = 16
+          Height = 40
+          Top = 132
+          Width = 40
+          Controller = TyController
+          IconFont = DemoIconFont
+          GlyphName = 'star'
+        end
+        object HintNote: TTyLabel
+          Left = 68
+          Height = 40
+          Hint = 'This is the themed balloon hint (TTyHint) — hover any control with a Hint to see it.'
+          Top = 132
+          Width = 380
+          ShowHint = True
+          ParentShowHint = False
+          Controller = TyController
+          Caption = '← CharImage (an icon-font glyph). Hover this line to see the themed tooltip.'
+          WordWrap = True
+        end
       end
-      object TriCheck: TTyCheckBox
-        Left = 240
-        Height = 22
-        Top = 322
-        Width = 120
-        TabOrder = 14
-        Controller = TyController
-        State = cbGrayed
-        AllowGrayed = True
-        Caption = 'Tri-state'
-      end
-      object EditCombo: TTyComboBox
-        Left = 336
-        Height = 26
-        Top = 322
-        Width = 120
-        TabOrder = 15
-        Controller = TyController
-        Items.Strings = (
-          'Alpha'
-          'Beta'
-          'Gamma'
-        )
-        ItemIndex = -1
-        Style = csDropDown
-      end
-      object TabSet1: TTyTabSet
-        Left = 460
-        Height = 28
-        Top = 320
-        Width = 144
-        TabOrder = 16
-        Controller = TyController
-        Tabs.Strings = (
-          'Tab 1'
-          'Tab 2'
-          'Tab 3'
-        )
-      end
-      object ScrollV: TTyScrollBar
-        Left = 600
-        Height = 161
-        Top = 25
-        Width = 18
+      object TyTabSheetGauges: TTyTabSheet
+        Left = 0
+        Height = 334
+        Top = 28
+        Width = 604
         TabOrder = 7
         Controller = TyController
-      end
-      object GroupBox1: TTyGroupBox
-        Left = 444
-        Height = 110
-        Top = 207
-        Width = 144
-        TabOrder = 8
-        OnClick = GroupBox1Click
-        Controller = TyController
-        Caption = 'Options'
-        object TyEdit1: TTyEdit
-          Cursor = crIBeam
-          Left = 22
-          Height = 32
-          Top = 24
-          Width = 98
+        Caption = 'Gauges'
+        object LblGauge: TTyLabel
+          Left = 16
+          Height = 18
+          Top = 8
+          Width = 132
+          Controller = TyController
+          Caption = 'Gauge (gsArc)'
+        end
+        object DemoGauge: TTyGauge
+          Left = 16
+          Height = 100
+          Top = 28
+          Width = 132
+          Controller = TyController
+          Max = 100
+          Value = 62
+          ValueFormat = '%.0f%%'
+        end
+        object LblMeter: TTyLabel
+          Left = 160
+          Height = 18
+          Top = 8
+          Width = 148
+          Controller = TyController
+          Caption = 'Meter'
+        end
+        object DemoMeter: TTyMeter
+          Left = 160
+          Height = 100
+          Top = 28
+          Width = 148
+          Controller = TyController
+          Max = 100
+          Value = 72
+          Ticks = 6
+          ValueFormat = '%.0f'
+        end
+        object LblCircular: TTyLabel
+          Left = 320
+          Height = 18
+          Top = 8
+          Width = 104
+          Controller = TyController
+          Caption = 'Circular'
+        end
+        object DemoCircular: TTyCircularProgress
+          Left = 320
+          Height = 100
+          Top = 28
+          Width = 100
+          Controller = TyController
+          Position = 40
+          ValueFormat = '%.0f%%'
+        end
+        object LblActivity: TTyLabel
+          Left = 436
+          Height = 18
+          Top = 8
+          Width = 152
+          Controller = TyController
+          Caption = 'Activity + rating'
+        end
+        object DemoActivity: TTyActivityIndicator
+          Left = 436
+          Height = 36
+          Top = 28
+          Width = 36
+          Controller = TyController
+          Thickness = 5
+        end
+        object DemoRating: TTyRating
+          Left = 436
+          Height = 28
+          Top = 76
+          Width = 152
           TabOrder = 0
           Controller = TyController
+          Value = 3
+        end
+        object LblSpark: TTyLabel
+          Left = 16
+          Height = 18
+          Top = 136
+          Width = 132
+          Controller = TyController
+          Caption = 'Sparkline (code-fed)'
+        end
+        object DemoSpark: TTySparkline
+          Left = 160
+          Height = 24
+          Top = 134
+          Width = 264
+          Controller = TyController
+          MaxValue = 100
+        end
+        object DemoChart: TTyChart
+          Left = 16
+          Height = 160
+          Top = 166
+          Width = 572
+          Controller = TyController
+          Series = <            
+            item
+              Name = 'Requests'
+              Values = '18, 24, 21, 30, 27'
+            end            
+            item
+              Name = 'Errors'
+              Values = '3, 5, 2, 7, 4'
+            end>
+          Categories.Strings = (
+            'Mon'
+            'Tue'
+            'Wed'
+            'Thu'
+            'Fri'
+          )
+          Title = 'Weekly load'
         end
       end
-      object ListBox1: TTyListBox
-        Left = 16
-        Height = 110
-        Top = 236
-        Width = 200
-        TabOrder = 9
-        Controller = TyController
-        Items.Strings = (
-          'Alpha'
-          'Beta'
-          'Gamma'
-          'Delta'
-          'Follow'
-        )
-        ItemIndex = 0
-      end
-      object Progress1: TTyProgressBar
-        Left = 240
-        Height = 22
-        Top = 207
-        Width = 200
-        Controller = TyController
-        Position = 60
-      end
-      object TrackBar1: TTyTrackBar
-        Left = 240
-        Height = 30
-        Top = 245
-        Width = 200
-        TabOrder = 10
-        Controller = TyController
-        Position = 60
-        OnChange = TrackBar1Change
-      end
-      object Toggle1: TTyToggleSwitch
-        Left = 240
-        Height = 28
-        Top = 291
-        Width = 56
-        TabOrder = 11
-        Controller = TyController
-        Checked = True
-      end
-      object SpinKind: TTySpinEdit
-        Cursor = crIBeam
-        Left = 328
-        Height = 28
-        Top = 291
-        Width = 120
-        TabOrder = 12
-        Controller = TyController
-        MaxValue = 10
-        Value = 3
-      end
-      object TabCtrl1: TTyPageControl
-        Left = 16
-        Height = 362
-        Top = 359
+      object TyTabSheetGrid: TTyTabSheet
+        Left = 0
+        Height = 334
+        Top = 28
         Width = 604
-        TabOrder = 13
+        TabOrder = 8
         Controller = TyController
-        ActivePageIndex = 0
-        object TyTabSheet1: TTyTabSheet
+        Caption = 'Grid'
+        object LblGridHint: TTyLabel
           Left = 0
-          Height = 334
-          Top = 28
+          Height = 20
+          Top = 0
+          Width = 604
+          Controller = TyController
+          Caption = 'Click a column header to sort; the funnel button filters that column.'
+          Align = alTop
+        end
+        object DemoGrid: TTyStringGrid
+          Left = 0
+          Height = 314
+          Top = 20
           Width = 604
           TabOrder = 0
           Controller = TyController
-          Caption = 'Tab 1'
-          object TyButton2: TTyButton
-            Left = 228
-            Height = 37
-            Top = 24
-            Width = 81
-            TabOrder = 0
-            StyleClass = 'ghost'
-            Controller = TyController
-            ShowBadge = True
-            BadgeValue = 59
-            Caption = 'TyButton2'
-          end
-          object TyButton3: TTyButton
-            Left = 40
-            Height = 30
-            Top = 32
-            Width = 139
-            TabOrder = 1
-            OnClick = TyButton3Click
-            Controller = TyController
-            Caption = '&TyButton3'
-          end
-          object TabSet2: TTyTabSet
-            Left = 16
-            Height = 28
-            Top = 128
-            Width = 196
-            TabOrder = 2
-            Controller = TyController
-            Tabs.Strings = (
-              'Tab 1'
-              'Tab 2'
-              'Tab 3'
-            )
-          end
-        end
-        object TyTabSheet2: TTyTabSheet
-          Left = 0
-          Height = 334
-          Top = 28
-          Width = 604
-          TabOrder = 1
-          Controller = TyController
-          Caption = 'Tab 2'
-          object Calendar1: TTyCalendar
-            Left = 16
-            Height = 230
-            Top = 8
-            Width = 240
-            TabOrder = 0
-            Controller = TyController
-            Date = 46200
-          end
-          object DateField1: TTyDateTimePicker
-            Cursor = crArrow
-            Left = 272
-            Height = 30
-            Top = 8
-            Width = 200
-            TabOrder = 1
-            Controller = TyController
-            DateTime = 46200.4859845718
-            ShowCheckBox = True
-            DroppedDown = False
-          end
-          object TimeField1: TTyDateTimePicker
-            Cursor = crArrow
-            Left = 272
-            Height = 30
-            Top = 46
-            Width = 200
-            TabOrder = 2
-            Controller = TyController
-            DateTime = 46200.4859845833
-            Kind = dtkTime
-            TimeFormat = 'HH:mm:ss'
-            DroppedDown = False
-          end
-        end
-        object TyTabSheet3: TTyTabSheet
-          Left = 0
-          Height = 334
-          Top = 28
-          Width = 604
-          TabOrder = 2
-          Controller = TyController
-          Caption = 'Tab 3'
-          object Memo1: TTyMemo
-            Cursor = crIBeam
-            Left = 0
-            Height = 334
-            Top = 0
-            Width = 604
-            TabOrder = 0
-            Controller = TyController
-            Lines.Strings = (
-              'TTyMemo multi-line editor'
-              'Enter splits a line; Backspace/Delete merge across lines.'
-              'Arrows / Home / End move the caret; the wheel scrolls'
-              'when the text overflows the visible rows.'
-            )
-            Text = 'TTyMemo multi-line editor'#13#10'Enter splits a line; Backspace/Delete merge across lines.'#13#10'Arrows / Home / End move the caret; the wheel scrolls'#13#10'when the text overflows the visible rows.'#13#10
-            Align = alClient
-          end
-        end
-        object TyTabSheet4: TTyTabSheet
-          Left = 0
-          Height = 334
-          Top = 28
-          Width = 604
-          TabOrder = 3
-          Controller = TyController
-          Caption = 'Tree'
-          object TyColTree: TTyTreeView
-            Left = 0
-            Height = 334
-            Top = 0
-            Width = 604
-            TabOrder = 0
-            Controller = TyController
-            Header.Options = [hoVisible, hoColumnResize, hoShowSortGlyphs, hoHeaderClickAutoSort, hoDrag]
-            NodeDataSize = 0
-            ShowRoot = False
-            Align = alClient
-            OnInitNode = TyColTreeInitNode
-            OnInitChildren = TyColTreeInitChildren
-            OnGetTextWithType = TyColTreeGetText
-            OnCompareNodes = TyColTreeCompareNodes
-          end
-        end
-        object TyTabSheet5: TTyTabSheet
-          Left = 0
-          Height = 334
-          Top = 28
-          Width = 604
-          TabOrder = 4
-          Controller = TyController
-          Caption = 'Native'
-          object ChkNativeFontName: TTyCheckBox
-            Left = 0
-            Height = 24
-            Top = 0
-            Width = 604
-            TabOrder = 1
-            Controller = TyController
-            Caption = 'Apply the theme font NAME to native controls (ApplyFontName)'
-            Align = alTop
-            OnChange = ChkNativeFontChange
-          end
-          object ChkNativeFontSize: TTyCheckBox
-            Left = 0
-            Height = 24
-            Top = 24
-            Width = 604
-            TabOrder = 2
-            Controller = TyController
-            Caption = 'Apply the theme font SIZE to native controls (ApplyFontSize)'
-            Align = alTop
-            OnChange = ChkNativeFontChange
-          end
-          object ChkNativeSkipTree: TTyCheckBox
-            Left = 0
-            Height = 24
-            Top = 48
-            Width = 604
-            TabOrder = 3
-            Controller = TyController
-            Caption = 'Opt this tree out in OnStyleControl — switch theme and it stays put'
-            Align = alTop
-            OnChange = ChkNativeSkipTreeChange
-          end
-          object TreeView1: TTreeView
-            Left = 0
-            Height = 262
-            Top = 72
-            Width = 604
-            Align = alClient
-            ScrollBars = ssAutoBoth
-            TabOrder = 0
-          end
-        end
-        object TyTabSheet6: TTyTabSheet
-          Left = 0
-          Height = 334
-          Top = 28
-          Width = 604
-          TabOrder = 5
-          Controller = TyController
-          Caption = 'Command buttons'
-          object DemoGlyphBtn: TTyGlyphButton
-            Left = 16
-            Height = 34
-            Top = 16
-            Width = 120
-            TabOrder = 0
-            Controller = TyController
-            Caption = 'New'
-            IconFont = DemoIconFont
-            GlyphName = 'star'
-          end
-          object DemoGlyphContainer: TTyGlyphContainerButton
-            Left = 148
-            Height = 64
-            Top = 16
-            Width = 84
-            TabOrder = 1
-            Controller = TyController
-            Caption = 'Open'
-            IconFont = DemoIconFont
-            GlyphName = 'star'
-            GlyphSize = 24
-          end
-          object DemoSpeed1: TTySpeedButton
-            Left = 248
-            Height = 34
-            Top = 16
-            Width = 48
-            TabOrder = 2
-            StyleClass = 'ghost'
-            Controller = TyController
-            Down = True
-            Caption = 'Left'
-            GroupIndex = 1
-          end
-          object DemoSpeed2: TTySpeedButton
-            Left = 300
-            Height = 34
-            Top = 16
-            Width = 60
-            TabOrder = 3
-            StyleClass = 'ghost'
-            Controller = TyController
-            Caption = 'Centre'
-            GroupIndex = 1
-          end
-          object DemoSpeed3: TTySpeedButton
-            Left = 364
-            Height = 34
-            Top = 16
-            Width = 54
-            TabOrder = 4
-            StyleClass = 'ghost'
-            Controller = TyController
-            Caption = 'Right'
-            GroupIndex = 1
-          end
-          object DemoDropBtn: TTyDropDownButton
-            Left = 16
-            Height = 34
-            Top = 100
-            Width = 130
-            TabOrder = 5
-            Controller = TyController
-            Caption = 'Save'
-            DropDownMenu = PopupCtx
-          end
-          object DemoMenuBtn: TTyMenuButton
-            Left = 158
-            Height = 34
-            Top = 100
-            Width = 110
-            TabOrder = 6
-            Controller = TyController
-            Caption = 'More'
-            DropDownMenu = PopupCtx
-          end
-          object DemoColorBtn: TTyColorButton
-            Left = 16
-            Height = 34
-            Top = 150
-            Width = 150
-            TabOrder = 7
-            Controller = TyController
-            ShowText = True
-            DialogCaption = 'Select Color'
-          end
-          object DemoBtnGroup: TTyButtonGroup
-            Left = 190
-            Height = 34
-            Top = 150
-            Width = 210
-            TabOrder = 8
-            StyleClass = 'ghost'
-            Controller = TyController
-            Items.Strings = (
-              'Day'
-              'Week'
-              'Month'
-            )
-            ItemIndex = 0
-          end
-        end
-        object TyTabSheet7: TTyTabSheet
-          Left = 0
-          Height = 334
-          Top = 28
-          Width = 604
-          TabOrder = 6
-          Controller = TyController
-          Caption = 'Icons · text'
-          object DemoLinkLabel: TTyLinkLabel
-            Cursor = crHandPoint
-            Left = 16
-            Height = 20
-            Top = 20
-            Width = 220
-            Controller = TyController
-            Caption = 'Visit the project home page'
-            URL = 'https://github.com/ACTom/TyControls'
-          end
-          object DemoShadowLabel: TTyShadowLabel
-            Left = 16
-            Height = 26
-            Top = 56
-            Width = 240
-            Controller = TyController
-            Caption = 'Shadowed text (ShadowLabel)'
-            ShadowColor = 2013265920
-          end
-          object DemoGlowLabel: TTyGlowLabel
-            Left = 16
-            Height = 28
-            Top = 92
-            Width = 240
-            Controller = TyController
-            Caption = 'Glowing text (GlowLabel)'
-            GlowColor = -922746881
-          end
-          object DemoCharImage: TTyCharImage
-            Left = 16
-            Height = 40
-            Top = 132
-            Width = 40
-            Controller = TyController
-            IconFont = DemoIconFont
-            GlyphName = 'star'
-          end
-          object HintNote: TTyLabel
-            Left = 68
-            Height = 40
-            Hint = 'This is the themed balloon hint (TTyHint) — hover any control with a Hint to see it.'
-            Top = 132
-            Width = 380
-            ShowHint = True
-            ParentShowHint = False
-            Controller = TyController
-            Caption = '← CharImage (an icon-font glyph). Hover this line to see the themed tooltip.'
-            WordWrap = True
-          end
-        end
-        object TyTabSheetGauges: TTyTabSheet
-          Left = 0
-          Height = 334
-          Top = 28
-          Width = 604
-          TabOrder = 7
-          Controller = TyController
-          Caption = 'Gauges'
-          object LblGauge: TTyLabel
-            Left = 16
-            Height = 18
-            Top = 8
-            Width = 132
-            Controller = TyController
-            Caption = 'Gauge (gsArc)'
-          end
-          object DemoGauge: TTyGauge
-            Left = 16
-            Height = 100
-            Top = 28
-            Width = 132
-            Controller = TyController
-            Max = 100
-            Value = 62
-            ValueFormat = '%.0f%%'
-          end
-          object LblMeter: TTyLabel
-            Left = 160
-            Height = 18
-            Top = 8
-            Width = 148
-            Controller = TyController
-            Caption = 'Meter'
-          end
-          object DemoMeter: TTyMeter
-            Left = 160
-            Height = 100
-            Top = 28
-            Width = 148
-            Controller = TyController
-            Max = 100
-            Value = 72
-            Ticks = 6
-            ValueFormat = '%.0f'
-          end
-          object LblCircular: TTyLabel
-            Left = 320
-            Height = 18
-            Top = 8
-            Width = 104
-            Controller = TyController
-            Caption = 'Circular'
-          end
-          object DemoCircular: TTyCircularProgress
-            Left = 320
-            Height = 100
-            Top = 28
-            Width = 100
-            Controller = TyController
-            Position = 40
-            ValueFormat = '%.0f%%'
-          end
-          object LblActivity: TTyLabel
-            Left = 436
-            Height = 18
-            Top = 8
-            Width = 152
-            Controller = TyController
-            Caption = 'Activity + rating'
-          end
-          object DemoActivity: TTyActivityIndicator
-            Left = 436
-            Height = 36
-            Top = 28
-            Width = 36
-            Controller = TyController
-            Thickness = 5
-          end
-          object DemoRating: TTyRating
-            Left = 436
-            Height = 28
-            Top = 76
-            Width = 152
-            TabOrder = 0
-            Controller = TyController
-            Value = 3
-          end
-          object LblSpark: TTyLabel
-            Left = 16
-            Height = 18
-            Top = 136
-            Width = 132
-            Controller = TyController
-            Caption = 'Sparkline (code-fed)'
-          end
-          object DemoSpark: TTySparkline
-            Left = 160
-            Height = 24
-            Top = 134
-            Width = 264
-            Controller = TyController
-            MaxValue = 100
-          end
-          object DemoChart: TTyChart
-            Left = 16
-            Height = 160
-            Top = 166
-            Width = 572
-            Controller = TyController
-            Series = <            
-              item
-                Name = 'Requests'
-                Values = '18, 24, 21, 30, 27'
-              end            
-              item
-                Name = 'Errors'
-                Values = '3, 5, 2, 7, 4'
-              end>
-            Categories.Strings = (
-              'Mon'
-              'Tue'
-              'Wed'
-              'Thu'
-              'Fri'
-            )
-            Title = 'Weekly load'
-          end
-        end
-        object TyTabSheetGrid: TTyTabSheet
-          Left = 0
-          Height = 334
-          Top = 28
-          Width = 604
-          TabOrder = 8
-          Controller = TyController
-          Caption = 'Grid'
-          object LblGridHint: TTyLabel
-            Left = 0
-            Height = 20
-            Top = 0
-            Width = 604
-            Controller = TyController
-            Caption = 'Click a column header to sort; the funnel button filters that column.'
-            Align = alTop
-          end
-          object DemoGrid: TTyStringGrid
-            Left = 0
-            Height = 314
-            Top = 20
-            Width = 604
-            TabOrder = 0
-            Controller = TyController
-            Header.Options = [hoVisible, hoColumnResize, hoShowSortGlyphs, hoHeaderClickAutoSort, hoDrag]
-            ShowIndicator = True
-            ShowRowNumbers = True
-            HeaderGroups = <>
-            AlternateRows = True
-            Align = alClient
-            GroupRowFormat = '%s  (%d)'
-            ShowFilterButtons = True
-          end
+          Header.Options = [hoVisible, hoColumnResize, hoShowSortGlyphs, hoHeaderClickAutoSort, hoDrag]
+          ShowIndicator = True
+          ShowRowNumbers = True
+          HeaderGroups = <>
+          AlternateRows = True
+          Align = alClient
+          GroupRowFormat = '%s  (%d)'
+          ShowFilterButtons = True
         end
       end
     end

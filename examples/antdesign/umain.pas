@@ -66,7 +66,6 @@ type
     Crumb: TTyBreadcrumb;
     DarkSwitch: TTyToggleSwitch;
     ThemeCombo: TTyComboBox;
-    Surface: TTyFormSurface;
     { 标题栏右上角的用户菜单(对标 Ant Design Pro 头像下拉):菜单与菜单项都在 .lfm 里。 }
     UserMenu: TTyPopupMenu;
     MnuUserProfile: TMenuItem;
@@ -78,8 +77,7 @@ type
     Content: TTyPanel;
     PageHost: TTyPageControl;
     MainMenu1: TMainMenu;
-    { 非可视组件:toast 和浮层都是"由代码弹出来"的,不占版面(项目铁律:
-      非可视组件留在窗体上,可视控件一律进 Surface)。 }
+    { 非可视组件:toast 和浮层都是"由代码弹出来"的,不占版面。 }
     Toast: TTyNotification;
     ToastErr: TTyNotification;
     Pop: TTyPopover;

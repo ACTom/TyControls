@@ -119,7 +119,6 @@ type
   TMainForm = class(TTyForm)
     Bar: TTyTitleBar;
     DarkSwitch: TTyToggleSwitch;
-    Surface: TTyFormSurface;
     ThemeCombo: TTyComboBox;
     Tools1: TTyPanel;
     CmbMode: TTyComboBox;

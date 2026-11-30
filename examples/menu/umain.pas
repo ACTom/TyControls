@@ -26,7 +26,6 @@ type
   TMainForm = class(TTyForm)
     Bar: TTyTitleBar;
     DarkSwitch: TTyToggleSwitch;
-    Surface: TTyFormSurface;
     ThemeCombo: TTyComboBox;
     TyMenuBar1: TTyMenuBar;
     TyMenuBar2: TTyMenuBar;        // AutoSizeWidth=True, Align=alNone: shrinks to fit its tops

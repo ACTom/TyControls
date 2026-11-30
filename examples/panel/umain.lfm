@@ -10,194 +10,187 @@ object MainForm: TMainForm
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
   TitleBar = Bar
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 636
+    Height = 34
     Top = 0
     Width = 560
-    Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 560
-      Align = alTop
-      Caption = 'TTyPanel  ·  TyControls'
-      TitleAlignment = taLeftJustify
-      object DarkSwitch: TTyToggleSwitch
-        Left = 212
-        Height = 24
-        Top = 5
-        Width = 74
-        Anchors = [akTop, akRight]
-        Caption = 'Dark'
-        OnChange = DarkSwitchChange
-      end
-      object ThemeCombo: TTyComboBox
-        Left = 294
-        Height = 26
-        Top = 4
-        Width = 120
-        Anchors = [akTop, akRight]
-        OnChange = ThemeComboChange
-      end
-    end
-    object OuterPanel: TTyPanel
-      Left = 16
-      Height = 190
-      Top = 50
-      Width = 276
-      Caption = 'User info (Caption left-aligned)'
-      Alignment = taLeftJustify
-      VerticalAlignment = taAlignTop
-      object NameLabel: TTyLabel
-        Left = 12
-        Height = 24
-        Top = 40
-        Width = 64
-        Caption = 'Name:'
-      end
-      object NameEdit: TTyEdit
-        Left = 80
-        Height = 26
-        Top = 40
-        Width = 180
-      end
-      object GreetBtn: TTyButton
-        Left = 80
-        Height = 32
-        Top = 80
-        Width = 120
-        Caption = 'Say hello'
-        StyleClass = 'primary'
-        OnClick = GreetClicked
-      end
-      object InnerPanel: TTyPanel
-        Left = 12
-        Height = 52
-        Top = 124
-        Width = 252
-        Caption = 'Nested sub-panel (centered)'
-        Alignment = taCenter
-      end
-    end
-    object RightPanel: TTyPanel
-      Left = 308
-      Height = 190
-      Top = 50
-      Width = 220
-      Caption = 'Description'
-      object DescLabel: TTyLabel
-        Left = 12
-        Height = 76
-        Top = 104
-        Width = 196
-        Layout = tlTop
-        WordWrap = True
-        Caption = 'The panel''s background, border and corners all come from the theme''s TyPanel rule, no hand-written colours.'
-      end
-    end
-    object ResultLabel: TTyLabel
-      Left = 16
+    Align = alTop
+    Caption = 'TTyPanel  ·  TyControls'
+    TitleAlignment = taLeftJustify
+    object DarkSwitch: TTyToggleSwitch
+      Left = 212
       Height = 24
-      Top = 252
-      Width = 512
-      Caption = 'Click the "Say hello" button…'
+      Top = 5
+      Width = 74
+      Anchors = [akTop, akRight]
+      Caption = 'Dark'
+      OnChange = DarkSwitchChange
     end
-    object AlignHeader: TTyLabel
-      Left = 16
+    object ThemeCombo: TTyComboBox
+      Left = 294
+      Height = 26
+      Top = 4
+      Width = 120
+      Anchors = [akTop, akRight]
+      OnChange = ThemeComboChange
+    end
+  end
+  object OuterPanel: TTyPanel
+    Left = 16
+    Height = 190
+    Top = 50
+    Width = 276
+    Caption = 'User info (Caption left-aligned)'
+    Alignment = taLeftJustify
+    VerticalAlignment = taAlignTop
+    object NameLabel: TTyLabel
+      Left = 12
       Height = 24
-      Top = 288
-      Width = 512
-      Caption = 'Alignment — watch the caption slide from edge to edge across these three'
+      Top = 40
+      Width = 64
+      Caption = 'Name:'
     end
-    object AlignLeftPanel: TTyPanel
-      Left = 16
-      Height = 40
-      Top = 316
-      Width = 160
-      Caption = 'taLeftJustify'
-      Alignment = taLeftJustify
+    object NameEdit: TTyEdit
+      Left = 80
+      Height = 26
+      Top = 40
+      Width = 180
     end
-    object AlignCenterPanel: TTyPanel
-      Left = 192
-      Height = 40
-      Top = 316
-      Width = 160
-      Caption = 'taCenter (default)'
+    object GreetBtn: TTyButton
+      Left = 80
+      Height = 32
+      Top = 80
+      Width = 120
+      Caption = 'Say hello'
+      StyleClass = 'primary'
+      OnClick = GreetClicked
     end
-    object AlignRightPanel: TTyPanel
-      Left = 368
-      Height = 40
-      Top = 316
-      Width = 160
-      Caption = 'taRightJustify'
-      Alignment = taRightJustify
-    end
-    object OverrideHeader: TTyLabel
-      Left = 16
-      Height = 24
-      Top = 368
-      Width = 512
-      Caption = 'StyleOverride — only the left panel is restyled; switch skins, both still follow'
-    end
-    object AccentPanel: TTyPanel
-      Left = 16
+    object InnerPanel: TTyPanel
+      Left = 12
       Height = 52
-      Top = 396
+      Top = 124
       Width = 252
-      Caption = 'Accent tint, thicker edge, 12px corners'
-      StyleOverride = 'background: alpha(var(--accent), 0.14); border-color: var(--accent); border-width: 2px; border-radius: 12px;'
+      Caption = 'Nested sub-panel (centered)'
+      Alignment = taCenter
     end
-    object PlainPanel: TTyPanel
-      Left = 276
-      Height = 52
-      Top = 396
-      Width = 252
-      Caption = 'No override — plain theme values'
+  end
+  object RightPanel: TTyPanel
+    Left = 308
+    Height = 190
+    Top = 50
+    Width = 220
+    Caption = 'Description'
+    object DescLabel: TTyLabel
+      Left = 12
+      Height = 76
+      Top = 104
+      Width = 196
+      Layout = tlTop
+      WordWrap = True
+      Caption = 'The panel''s background, border and corners all come from the theme''s TyPanel rule, no hand-written colours.'
     end
-    object InteractHeader: TTyLabel
-      Left = 16
-      Height = 24
-      Top = 460
-      Width = 512
-      Caption = 'A panel is a real control — hover it for a Hint, click it, or switch it off'
-    end
-    object HotPanel: TTyPanel
-      Left = 16
-      Height = 52
-      Top = 488
-      Width = 276
-      Cursor = crHandPoint
-      Caption = 'Hover and click me'
-      Hint = 'ShowHint = True: panels carry hints like any other control'
-      ShowHint = True
-      OnClick = HotPanelClick
-      OnMouseEnter = HotPanelMouseEnter
-      OnMouseLeave = HotPanelMouseLeave
-    end
-    object DisabledPanel: TTyPanel
-      Left = 308
-      Height = 52
-      Top = 488
-      Width = 220
-      Caption = 'Enabled = False'
-      Enabled = False
-    end
-    object PanelEventLabel: TTyLabel
-      Left = 16
-      Height = 24
-      Top = 552
-      Width = 512
-      Caption = 'Panel mouse events show up here…'
-    end
-    object BottomPanel: TTyPanel
-      Left = 0
-      Height = 44
-      Top = 592
-      Width = 560
-      Align = alBottom
-      Caption = 'Align = alBottom'
-    end
+  end
+  object ResultLabel: TTyLabel
+    Left = 16
+    Height = 24
+    Top = 252
+    Width = 512
+    Caption = 'Click the "Say hello" button…'
+  end
+  object AlignHeader: TTyLabel
+    Left = 16
+    Height = 24
+    Top = 288
+    Width = 512
+    Caption = 'Alignment — watch the caption slide from edge to edge across these three'
+  end
+  object AlignLeftPanel: TTyPanel
+    Left = 16
+    Height = 40
+    Top = 316
+    Width = 160
+    Caption = 'taLeftJustify'
+    Alignment = taLeftJustify
+  end
+  object AlignCenterPanel: TTyPanel
+    Left = 192
+    Height = 40
+    Top = 316
+    Width = 160
+    Caption = 'taCenter (default)'
+  end
+  object AlignRightPanel: TTyPanel
+    Left = 368
+    Height = 40
+    Top = 316
+    Width = 160
+    Caption = 'taRightJustify'
+    Alignment = taRightJustify
+  end
+  object OverrideHeader: TTyLabel
+    Left = 16
+    Height = 24
+    Top = 368
+    Width = 512
+    Caption = 'StyleOverride — only the left panel is restyled; switch skins, both still follow'
+  end
+  object AccentPanel: TTyPanel
+    Left = 16
+    Height = 52
+    Top = 396
+    Width = 252
+    Caption = 'Accent tint, thicker edge, 12px corners'
+    StyleOverride = 'background: alpha(var(--accent), 0.14); border-color: var(--accent); border-width: 2px; border-radius: 12px;'
+  end
+  object PlainPanel: TTyPanel
+    Left = 276
+    Height = 52
+    Top = 396
+    Width = 252
+    Caption = 'No override — plain theme values'
+  end
+  object InteractHeader: TTyLabel
+    Left = 16
+    Height = 24
+    Top = 460
+    Width = 512
+    Caption = 'A panel is a real control — hover it for a Hint, click it, or switch it off'
+  end
+  object HotPanel: TTyPanel
+    Left = 16
+    Height = 52
+    Top = 488
+    Width = 276
+    Cursor = crHandPoint
+    Caption = 'Hover and click me'
+    Hint = 'ShowHint = True: panels carry hints like any other control'
+    ShowHint = True
+    OnClick = HotPanelClick
+    OnMouseEnter = HotPanelMouseEnter
+    OnMouseLeave = HotPanelMouseLeave
+  end
+  object DisabledPanel: TTyPanel
+    Left = 308
+    Height = 52
+    Top = 488
+    Width = 220
+    Caption = 'Enabled = False'
+    Enabled = False
+  end
+  object PanelEventLabel: TTyLabel
+    Left = 16
+    Height = 24
+    Top = 552
+    Width = 512
+    Caption = 'Panel mouse events show up here…'
+  end
+  object BottomPanel: TTyPanel
+    Left = 0
+    Height = 44
+    Top = 592
+    Width = 560
+    Align = alBottom
+    Caption = 'Align = alBottom'
   end
 end

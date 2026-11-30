@@ -18,7 +18,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, tyControls.Controller, tyControls.Form,
-  tyControls.FormSurface, tyControls.TyLabel, tyControls.SpinEdit, tyControls.Button,
+  tyControls.TyLabel, tyControls.SpinEdit, tyControls.Button,
   tyControls.RichEdit.Model;
 
 const
@@ -27,7 +27,6 @@ const
 
 type
   TSplitForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     LblColumns: TTyLabel;
     SpnColumns: TTySpinEdit;

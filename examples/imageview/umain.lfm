@@ -11,201 +11,194 @@ object MainForm: TMainForm
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
   TitleBar = TitleBar1
-  object Surface: TTyFormSurface
+  object TitleBar1: TTyTitleBar
     Left = 0
-    Height = 640
+    Height = 34
     Top = 0
     Width = 900
-    Align = alClient
-    object TitleBar1: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 900
-      Align = alTop
-      Caption = 'TTyImageView  ·  TyControls'
-      TitleAlignment = taLeftJustify
-      object DarkSwitch: TTyToggleSwitch
-        Left = 552
-        Height = 24
-        Top = 5
-        Width = 74
-        Anchors = [akTop, akRight]
-        Caption = 'Dark'
-        OnChange = DarkSwitchChange
-      end
-      object ThemeCombo: TTyComboBox
-        Left = 634
-        Height = 26
-        Top = 4
-        Width = 120
-        Anchors = [akTop, akRight]
-        OnChange = ThemeComboChange
-      end
+    Align = alTop
+    Caption = 'TTyImageView  ·  TyControls'
+    TitleAlignment = taLeftJustify
+    object DarkSwitch: TTyToggleSwitch
+      Left = 552
+      Height = 24
+      Top = 5
+      Width = 74
+      Anchors = [akTop, akRight]
+      Caption = 'Dark'
+      OnChange = DarkSwitchChange
     end
-    object BtnOpen: TTyButton
-      Left = 16
-      Height = 30
-      Top = 46
-      Width = 100
-      Caption = 'Open picture'
-      OnClick = BtnOpenClick
+    object ThemeCombo: TTyComboBox
+      Left = 634
+      Height = 26
+      Top = 4
+      Width = 120
+      Anchors = [akTop, akRight]
+      OnChange = ThemeComboChange
     end
-    object BtnZoomOut: TTyButton
-      Left = 132
-      Height = 30
-      Top = 46
-      Width = 44
-      Caption = '−'
-      OnClick = BtnZoomOutClick
-    end
-    object BtnZoomIn: TTyButton
-      Left = 180
-      Height = 30
-      Top = 46
-      Width = 44
-      Caption = '+'
-      OnClick = BtnZoomInClick
-    end
-    object BtnFit: TTyButton
-      Left = 236
-      Height = 30
-      Top = 46
-      Width = 72
-      Caption = 'Fit'
-      OnClick = BtnFitClick
-    end
-    object BtnActual: TTyButton
-      Left = 316
-      Height = 30
-      Top = 46
-      Width = 72
-      Caption = '100%'
-      OnClick = BtnActualClick
-    end
-    object BtnGenerated: TTyButton
-      Left = 396
-      Height = 30
-      Top = 46
-      Width = 130
-      Caption = 'Generated image'
-      OnClick = BtnGeneratedClick
-    end
-    object BtnClear: TTyButton
-      Left = 534
-      Height = 30
-      Top = 46
-      Width = 72
-      Caption = 'Clear'
-      OnClick = BtnClearClick
-    end
-    object LblZoom: TTyLabel
-      Left = 614
-      Height = 20
-      Top = 51
-      Width = 270
-      Caption = 'Zoom: —'
-    end
-    object Div1: TTyDivider
-      Left = 16
-      Height = 22
-      Top = 84
-      Width = 868
-      Anchors = [akTop, akLeft, akRight]
-      Caption = 'Non-destructive filters: grayscale · blur · sharpen · invert · tint (source image unchanged)'
-      Alignment = taLeftJustify
-    end
-    object ChkGray: TTyCheckBox
-      Left = 16
-      Height = 22
-      Top = 112
-      Width = 85
-      Caption = 'Grayscale'
-      OnChange = ChkGrayChange
-    end
-    object ChkSharpen: TTyCheckBox
-      Left = 104
-      Height = 22
-      Top = 112
-      Width = 80
-      Caption = 'Sharpen'
-      OnChange = ChkSharpenChange
-    end
-    object ChkInvert: TTyCheckBox
-      Left = 192
-      Height = 22
-      Top = 112
-      Width = 80
-      Caption = 'Invert'
-      OnChange = ChkInvertChange
-    end
-    object ChkBlur: TTyCheckBox
-      Left = 280
-      Height = 22
-      Top = 112
-      Width = 80
-      Caption = 'Blur'
-      OnChange = ChkBlurChange
-    end
-    object ChkTint: TTyCheckBox
-      Left = 368
-      Height = 22
-      Top = 112
-      Width = 80
-      Caption = 'Tint'
-      OnChange = ChkTintChange
-    end
-    object LblTint: TTyLabel
-      Left = 460
-      Height = 20
-      Top = 113
-      Width = 424
-      Caption = 'Tint is the last stage: TintColor washed over at TintAmount 35.'
-    end
-    object Div2: TTyDivider
-      Left = 16
-      Height = 22
-      Top = 144
-      Width = 868
-      Anchors = [akTop, akLeft, akRight]
-      Caption = 'View behaviour — wheel zoom stops at ZoomMin 10% and ZoomMax 800%'
-      Alignment = taLeftJustify
-    end
-    object ChkAnim: TTyCheckBox
-      Left = 16
-      Height = 22
-      Top = 172
-      Width = 130
-      Caption = 'Animate zoom'
-      Checked = True
-      State = cbChecked
-      OnChange = ChkAnimChange
-    end
-    object ChkAutoFit: TTyCheckBox
-      Left = 156
-      Height = 22
-      Top = 172
-      Width = 160
-      Caption = 'Auto-fit on resize'
-      Checked = True
-      State = cbChecked
-      OnChange = ChkAutoFitChange
-    end
-    object LblView: TTyLabel
-      Left = 330
-      Height = 20
-      Top = 173
-      Width = 554
-      Caption = 'Uncheck either one, then zoom or resize the window, and compare.'
-    end
-    object View: TTyImageView
-      Left = 16
-      Height = 424
-      Top = 204
-      Width = 868
-      Anchors = [akTop, akLeft, akRight, akBottom]
-      ZoomMin = 0.1
-      ZoomMax = 8
-    end
+  end
+  object BtnOpen: TTyButton
+    Left = 16
+    Height = 30
+    Top = 46
+    Width = 100
+    Caption = 'Open picture'
+    OnClick = BtnOpenClick
+  end
+  object BtnZoomOut: TTyButton
+    Left = 132
+    Height = 30
+    Top = 46
+    Width = 44
+    Caption = '−'
+    OnClick = BtnZoomOutClick
+  end
+  object BtnZoomIn: TTyButton
+    Left = 180
+    Height = 30
+    Top = 46
+    Width = 44
+    Caption = '+'
+    OnClick = BtnZoomInClick
+  end
+  object BtnFit: TTyButton
+    Left = 236
+    Height = 30
+    Top = 46
+    Width = 72
+    Caption = 'Fit'
+    OnClick = BtnFitClick
+  end
+  object BtnActual: TTyButton
+    Left = 316
+    Height = 30
+    Top = 46
+    Width = 72
+    Caption = '100%'
+    OnClick = BtnActualClick
+  end
+  object BtnGenerated: TTyButton
+    Left = 396
+    Height = 30
+    Top = 46
+    Width = 130
+    Caption = 'Generated image'
+    OnClick = BtnGeneratedClick
+  end
+  object BtnClear: TTyButton
+    Left = 534
+    Height = 30
+    Top = 46
+    Width = 72
+    Caption = 'Clear'
+    OnClick = BtnClearClick
+  end
+  object LblZoom: TTyLabel
+    Left = 614
+    Height = 20
+    Top = 51
+    Width = 270
+    Caption = 'Zoom: —'
+  end
+  object Div1: TTyDivider
+    Left = 16
+    Height = 22
+    Top = 84
+    Width = 868
+    Anchors = [akTop, akLeft, akRight]
+    Caption = 'Non-destructive filters: grayscale · blur · sharpen · invert · tint (source image unchanged)'
+    Alignment = taLeftJustify
+  end
+  object ChkGray: TTyCheckBox
+    Left = 16
+    Height = 22
+    Top = 112
+    Width = 85
+    Caption = 'Grayscale'
+    OnChange = ChkGrayChange
+  end
+  object ChkSharpen: TTyCheckBox
+    Left = 104
+    Height = 22
+    Top = 112
+    Width = 80
+    Caption = 'Sharpen'
+    OnChange = ChkSharpenChange
+  end
+  object ChkInvert: TTyCheckBox
+    Left = 192
+    Height = 22
+    Top = 112
+    Width = 80
+    Caption = 'Invert'
+    OnChange = ChkInvertChange
+  end
+  object ChkBlur: TTyCheckBox
+    Left = 280
+    Height = 22
+    Top = 112
+    Width = 80
+    Caption = 'Blur'
+    OnChange = ChkBlurChange
+  end
+  object ChkTint: TTyCheckBox
+    Left = 368
+    Height = 22
+    Top = 112
+    Width = 80
+    Caption = 'Tint'
+    OnChange = ChkTintChange
+  end
+  object LblTint: TTyLabel
+    Left = 460
+    Height = 20
+    Top = 113
+    Width = 424
+    Caption = 'Tint is the last stage: TintColor washed over at TintAmount 35.'
+  end
+  object Div2: TTyDivider
+    Left = 16
+    Height = 22
+    Top = 144
+    Width = 868
+    Anchors = [akTop, akLeft, akRight]
+    Caption = 'View behaviour — wheel zoom stops at ZoomMin 10% and ZoomMax 800%'
+    Alignment = taLeftJustify
+  end
+  object ChkAnim: TTyCheckBox
+    Left = 16
+    Height = 22
+    Top = 172
+    Width = 130
+    Caption = 'Animate zoom'
+    Checked = True
+    State = cbChecked
+    OnChange = ChkAnimChange
+  end
+  object ChkAutoFit: TTyCheckBox
+    Left = 156
+    Height = 22
+    Top = 172
+    Width = 160
+    Caption = 'Auto-fit on resize'
+    Checked = True
+    State = cbChecked
+    OnChange = ChkAutoFitChange
+  end
+  object LblView: TTyLabel
+    Left = 330
+    Height = 20
+    Top = 173
+    Width = 554
+    Caption = 'Uncheck either one, then zoom or resize the window, and compare.'
+  end
+  object View: TTyImageView
+    Left = 16
+    Height = 424
+    Top = 204
+    Width = 868
+    Anchors = [akTop, akLeft, akRight, akBottom]
+    ZoomMin = 0.1
+    ZoomMax = 8
   end
 end

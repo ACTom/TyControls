@@ -10,344 +10,336 @@ object MainForm: TMainForm
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
   TitleBar = Bar
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 900
+    Height = 34
     Top = 0
     Width = 540
-    TabOrder = 0
-    Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 540
-      Align = alTop
-      Caption = 'Gauge  · TyControls'
-      TitleAlignment = taLeftJustify
-      object DarkSwitch: TTyToggleSwitch
-        Left = 192
-        Height = 24
-        Top = 5
-        Width = 74
-        Anchors = [akTop, akRight]
-        Caption = 'Dark'
-        OnChange = DarkSwitchChange
-      end
-      object ThemeCombo: TTyComboBox
-        Left = 274
-        Height = 26
-        Top = 4
-        Width = 120
-        Anchors = [akTop, akRight]
-        OnChange = ThemeComboChange
-      end
-    end
-    object LblArc: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 46
-      Width = 160
-      Caption = 'Arc (gsArc):'
-    end
-    object Arc: TTyGauge
-      Left = 24
-      Height = 160
-      Top = 68
-      Width = 160
-      Style = gsArc
-      ValueFormat = '%.0f%%'
-      Value = 62
-    end
-    object LblRing: TTyLabel
-      Left = 210
-      Height = 20
-      Top = 46
-      Width = 160
-      Caption = 'Ring (gsRing):'
-    end
-    object Ring: TTyGauge
-      Left = 230
-      Height = 140
-      Top = 68
-      Width = 140
-      Style = gsRing
-      ValueFormat = '%.0f'
-      Thickness = 14
-      Value = 35
-    end
-    object LblCirc: TTyLabel
-      Left = 380
-      Height = 20
-      Top = 46
-      Width = 156
-      Caption = 'Ring progress (0..250):'
-    end
-    object Circ: TTyCircularProgress
-      Left = 400
-      Height = 110
-      Top = 72
-      Width = 110
-      Max = 250
-      Position = 170
-      Thickness = 12
-    end
-    object Spin: TTyActivityIndicator
-      Left = 430
-      Height = 40
-      Top = 196
-      Width = 40
-      Thickness = 5
-    end
-    object GearSpin: TTyGearActivityIndicator
-      Left = 480
-      Height = 40
-      Top = 196
-      Width = 40
-    end
-    object LblBars: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 244
-      Width = 200
-      Caption = 'Linear (gsLinearH / gsLinearV):'
-    end
-    object BarH: TTyGauge
-      Left = 24
+    Align = alTop
+    Caption = 'Gauge  · TyControls'
+    TitleAlignment = taLeftJustify
+    object DarkSwitch: TTyToggleSwitch
+      Left = 192
       Height = 24
-      Top = 268
-      Width = 300
-      Style = gsLinearH
-      ShowValue = False
-      Thickness = 1
-      Value = 62
+      Top = 5
+      Width = 74
+      Anchors = [akTop, akRight]
+      Caption = 'Dark'
+      OnChange = DarkSwitchChange
     end
-    object LblBusy: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 306
-      Width = 320
-      Caption = 'Indeterminate (TTyActivityBar):'
-    end
-    object Busy: TTyActivityBar
-      Left = 24
-      Height = 8
-      Top = 330
-      Width = 300
-    end
-    object UpDown: TTyUpDown
-      Left = 24
-      Height = 34
-      Top = 348
-      Width = 22
-      Min = 0
-      Max = 20
-      Position = 5
-      OnChange = UpDownChange
-    end
-    object UpDownLbl: TTyLabel
-      Left = 54
-      Height = 20
-      Top = 356
-      Width = 260
-      Caption = 'Spinner (TTyUpDown) = 5'
-    end
-    object Meter: TTyMeter
-      Left = 348
-      Height = 140
-      Top = 232
-      Width = 180
-      Min = 0
-      Max = 220
-      Ticks = 12
-      ValueFormat = '%.0f km/h'
-      Value = 88
-    end
-    object Level: TTyLevelMeter
-      Left = 24
+    object ThemeCombo: TTyComboBox
+      Left = 274
       Height = 26
-      Top = 396
-      Width = 300
-      Min = 0
-      Max = 100
-      Segments = 20
-      PeakHold = True
-      ShowValue = True
-      ValueFormat = '%.0f dB'
-      Value = 62
+      Top = 4
+      Width = 120
+      Anchors = [akTop, akRight]
+      OnChange = ThemeComboChange
     end
-    object Dial: TTyDial
-      Left = 348
-      Height = 76
-      Top = 388
-      Width = 76
-      Min = 0
-      Max = 100
-      Value = 40
-      Step = 5
-      OnChange = KnobChange
-    end
-    object Clock: TTyAnalogClock
-      Left = 436
-      Height = 90
-      Top = 388
-      Width = 90
-      Running = True
-    end
-    object Spark: TTySparkline
-      Left = 24
-      Height = 40
-      Top = 500
-      Width = 220
-    end
-    object Rating: TTyRating
-      Left = 24
-      Height = 28
-      Top = 552
-      Width = 160
-      AllowHalf = True
-      Value = 3.5
-      OnChange = KnobChange
-    end
-    object Gear: TTyGearDial
-      Left = 260
-      Height = 84
-      Top = 500
-      Width = 84
-      Min = 0
-      Max = 100
-      Value = 55
-      Teeth = 20
-      Step = 10
-      OnChange = KnobChange
-    end
-    object LblStatus: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 596
-      Width = 460
-      Caption = 'Random value every 1.2s; drag knob / gear / wheel, click stars — eased.'
-    end
-    object LblKnobs: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 624
-      Width = 492
-      Caption = 'Dial, gear and rating report here (wheel / arrows step by 5 and 10).'
-    end
-    object LblRowA: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 652
-      Width = 492
-      Caption = 'gsLinearV bar, loVertical meter, half arc (180/180), static clock:'
-    end
-    object BarV: TTyGauge
-      Left = 24
-      Height = 104
-      Top = 676
-      Width = 24
-      Style = gsLinearV
-      ShowValue = False
-      Thickness = 1
-      Value = 62
-    end
-    object LevelV: TTyLevelMeter
-      Left = 66
-      Height = 104
-      Top = 676
-      Width = 26
-      Min = 0
-      Max = 100
-      Orientation = loVertical
-      Segments = 20
-      PeakHold = True
-      Value = 62
-    end
-    object HalfArc: TTyGauge
-      Left = 112
-      Height = 104
-      Top = 676
-      Width = 160
-      Style = gsArc
-      ValueFormat = '%.0f%%'
-      StartAngle = 180
-      SweepAngle = 180
-      Value = 62
-    end
-    object ClockStatic: TTyAnalogClock
-      Left = 292
-      Height = 90
-      Top = 676
-      Width = 90
-      ShowSeconds = False
-      ShowTicks = False
-      Running = False
-      Time = 0.395833333333333
-    end
-    object LblBusySw: TTyLabel
-      Left = 400
-      Height = 20
-      Top = 676
-      Width = 116
-      Caption = 'Busy indicators:'
-    end
-    object BusySwitch: TTyToggleSwitch
-      Left = 400
-      Height = 24
-      Top = 700
-      Width = 96
-      Checked = True
-      Caption = 'Running'
-      OnChange = BusyChange
-    end
-    object LblRowB: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 792
-      Width = 492
-      Caption = 'ssBar sparkline, fixed range 0-20, no last dot / read-only 10-star rating:'
-    end
-    object SparkBar: TTySparkline
-      Left = 24
-      Height = 40
-      Top = 816
-      Width = 220
-      Style = ssBar
-      ShowLast = False
-      AutoRange = False
-      MinValue = 0
-      MaxValue = 20
-    end
-    object RatingRO: TTyRating
-      Left = 270
-      Height = 28
-      Top = 822
-      Width = 240
-      Count = 10
-      Value = 7
-      ReadOnly = True
-    end
-    object UpDownH: TTyUpDown
-      Left = 24
-      Height = 22
-      Top = 862
-      Width = 48
-      Min = 0
-      Max = 20
-      Position = 5
-      Increment = 5
-      Orientation = udoHorizontal
-      Wrap = True
-      OnChange = UpDownHChange
-    end
-    object LblUpDownH: TTyLabel
-      Left = 84
-      Height = 20
-      Top = 862
-      Width = 432
-      Caption = 'Horizontal spinner: Increment 5, Wrap 20 -> 0 (Position = 5)'
-    end
+  end
+  object LblArc: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 46
+    Width = 160
+    Caption = 'Arc (gsArc):'
+  end
+  object Arc: TTyGauge
+    Left = 24
+    Height = 160
+    Top = 68
+    Width = 160
+    Style = gsArc
+    ValueFormat = '%.0f%%'
+    Value = 62
+  end
+  object LblRing: TTyLabel
+    Left = 210
+    Height = 20
+    Top = 46
+    Width = 160
+    Caption = 'Ring (gsRing):'
+  end
+  object Ring: TTyGauge
+    Left = 230
+    Height = 140
+    Top = 68
+    Width = 140
+    Style = gsRing
+    ValueFormat = '%.0f'
+    Thickness = 14
+    Value = 35
+  end
+  object LblCirc: TTyLabel
+    Left = 380
+    Height = 20
+    Top = 46
+    Width = 156
+    Caption = 'Ring progress (0..250):'
+  end
+  object Circ: TTyCircularProgress
+    Left = 400
+    Height = 110
+    Top = 72
+    Width = 110
+    Max = 250
+    Position = 170
+    Thickness = 12
+  end
+  object Spin: TTyActivityIndicator
+    Left = 430
+    Height = 40
+    Top = 196
+    Width = 40
+    Thickness = 5
+  end
+  object GearSpin: TTyGearActivityIndicator
+    Left = 480
+    Height = 40
+    Top = 196
+    Width = 40
+  end
+  object LblBars: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 244
+    Width = 200
+    Caption = 'Linear (gsLinearH / gsLinearV):'
+  end
+  object BarH: TTyGauge
+    Left = 24
+    Height = 24
+    Top = 268
+    Width = 300
+    Style = gsLinearH
+    ShowValue = False
+    Thickness = 1
+    Value = 62
+  end
+  object LblBusy: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 306
+    Width = 320
+    Caption = 'Indeterminate (TTyActivityBar):'
+  end
+  object Busy: TTyActivityBar
+    Left = 24
+    Height = 8
+    Top = 330
+    Width = 300
+  end
+  object UpDown: TTyUpDown
+    Left = 24
+    Height = 34
+    Top = 348
+    Width = 22
+    Min = 0
+    Max = 20
+    Position = 5
+    OnChange = UpDownChange
+  end
+  object UpDownLbl: TTyLabel
+    Left = 54
+    Height = 20
+    Top = 356
+    Width = 260
+    Caption = 'Spinner (TTyUpDown) = 5'
+  end
+  object Meter: TTyMeter
+    Left = 348
+    Height = 140
+    Top = 232
+    Width = 180
+    Min = 0
+    Max = 220
+    Ticks = 12
+    ValueFormat = '%.0f km/h'
+    Value = 88
+  end
+  object Level: TTyLevelMeter
+    Left = 24
+    Height = 26
+    Top = 396
+    Width = 300
+    Min = 0
+    Max = 100
+    Segments = 20
+    PeakHold = True
+    ShowValue = True
+    ValueFormat = '%.0f dB'
+    Value = 62
+  end
+  object Dial: TTyDial
+    Left = 348
+    Height = 76
+    Top = 388
+    Width = 76
+    Min = 0
+    Max = 100
+    Value = 40
+    Step = 5
+    OnChange = KnobChange
+  end
+  object Clock: TTyAnalogClock
+    Left = 436
+    Height = 90
+    Top = 388
+    Width = 90
+    Running = True
+  end
+  object Spark: TTySparkline
+    Left = 24
+    Height = 40
+    Top = 500
+    Width = 220
+  end
+  object Rating: TTyRating
+    Left = 24
+    Height = 28
+    Top = 552
+    Width = 160
+    AllowHalf = True
+    Value = 3.5
+    OnChange = KnobChange
+  end
+  object Gear: TTyGearDial
+    Left = 260
+    Height = 84
+    Top = 500
+    Width = 84
+    Min = 0
+    Max = 100
+    Value = 55
+    Teeth = 20
+    Step = 10
+    OnChange = KnobChange
+  end
+  object LblStatus: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 596
+    Width = 460
+    Caption = 'Random value every 1.2s; drag knob / gear / wheel, click stars — eased.'
+  end
+  object LblKnobs: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 624
+    Width = 492
+    Caption = 'Dial, gear and rating report here (wheel / arrows step by 5 and 10).'
+  end
+  object LblRowA: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 652
+    Width = 492
+    Caption = 'gsLinearV bar, loVertical meter, half arc (180/180), static clock:'
+  end
+  object BarV: TTyGauge
+    Left = 24
+    Height = 104
+    Top = 676
+    Width = 24
+    Style = gsLinearV
+    ShowValue = False
+    Thickness = 1
+    Value = 62
+  end
+  object LevelV: TTyLevelMeter
+    Left = 66
+    Height = 104
+    Top = 676
+    Width = 26
+    Min = 0
+    Max = 100
+    Orientation = loVertical
+    Segments = 20
+    PeakHold = True
+    Value = 62
+  end
+  object HalfArc: TTyGauge
+    Left = 112
+    Height = 104
+    Top = 676
+    Width = 160
+    Style = gsArc
+    ValueFormat = '%.0f%%'
+    StartAngle = 180
+    SweepAngle = 180
+    Value = 62
+  end
+  object ClockStatic: TTyAnalogClock
+    Left = 292
+    Height = 90
+    Top = 676
+    Width = 90
+    ShowSeconds = False
+    ShowTicks = False
+    Running = False
+    Time = 0.395833333333333
+  end
+  object LblBusySw: TTyLabel
+    Left = 400
+    Height = 20
+    Top = 676
+    Width = 116
+    Caption = 'Busy indicators:'
+  end
+  object BusySwitch: TTyToggleSwitch
+    Left = 400
+    Height = 24
+    Top = 700
+    Width = 96
+    Checked = True
+    Caption = 'Running'
+    OnChange = BusyChange
+  end
+  object LblRowB: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 792
+    Width = 492
+    Caption = 'ssBar sparkline, fixed range 0-20, no last dot / read-only 10-star rating:'
+  end
+  object SparkBar: TTySparkline
+    Left = 24
+    Height = 40
+    Top = 816
+    Width = 220
+    Style = ssBar
+    ShowLast = False
+    AutoRange = False
+    MinValue = 0
+    MaxValue = 20
+  end
+  object RatingRO: TTyRating
+    Left = 270
+    Height = 28
+    Top = 822
+    Width = 240
+    Count = 10
+    Value = 7
+    ReadOnly = True
+  end
+  object UpDownH: TTyUpDown
+    Left = 24
+    Height = 22
+    Top = 862
+    Width = 48
+    Min = 0
+    Max = 20
+    Position = 5
+    Increment = 5
+    Orientation = udoHorizontal
+    Wrap = True
+    OnChange = UpDownHChange
+  end
+  object LblUpDownH: TTyLabel
+    Left = 84
+    Height = 20
+    Top = 862
+    Width = 432
+    Caption = 'Horizontal spinner: Increment 5, Wrap 20 -> 0 (Position = 5)'
   end
   object Timer: TTimer
     Interval = 1200

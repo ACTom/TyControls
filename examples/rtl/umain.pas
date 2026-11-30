@@ -167,7 +167,6 @@ type
 
 type
   TMainForm = class(TTyForm)
-    Surface: TTyFormSurface;
     TitleBar1: TTyTitleBar;
     DarkSwitch: TTyToggleSwitch;
     ThemeCombo: TTyComboBox;
@@ -1427,7 +1426,7 @@ begin
     { The form first: a TTyPopupMenu has no BiDiMode of its own and reads the control it was
       raised on, so the hosts have to be right before any popup opens. }
     BiDiMode := m;
-    SetBiDiDeep(Surface, m);
+    SetBiDiDeep(Self, m);
 
     RefreshDirectionText;
 

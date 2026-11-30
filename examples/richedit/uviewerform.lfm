@@ -12,28 +12,21 @@ object ViewerForm: TViewerForm
   OnCreate = FormCreate
   OnKeyDown = FormKeyDown
   TitleBar = Bar
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 400
+    Height = 34
     Top = 0
     Width = 600
+    Align = alTop
+    Caption = 'Picture'
+    ShowMinimize = False
+  end
+  object View: TTyImageView
+    Left = 0
+    Height = 366
+    Top = 34
+    Width = 600
     Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 600
-      Align = alTop
-      Caption = 'Picture'
-      ShowMinimize = False
-    end
-    object View: TTyImageView
-      Left = 0
-      Height = 366
-      Top = 34
-      Width = 600
-      Align = alClient
-      TabOrder = 0
-    end
+    TabOrder = 0
   end
 end

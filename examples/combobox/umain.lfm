@@ -10,113 +10,106 @@ object MainForm: TMainForm
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
   TitleBar = Bar
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 340
+    Height = 34
     Top = 0
     Width = 520
-    Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 520
-      Align = alTop
-      Caption = 'TTyComboBox  ·  TyControls'
-      TitleAlignment = taLeftJustify
-      object DarkSwitch: TTyToggleSwitch
-        Left = 172
-        Height = 24
-        Top = 5
-        Width = 74
-        Anchors = [akTop, akRight]
-        Caption = 'Dark'
-        OnChange = DarkSwitchChange
-      end
-      object ThemeCombo: TTyComboBox
-        Left = 254
-        Height = 26
-        Top = 4
-        Width = 120
-        Anchors = [akTop, akRight]
-        OnChange = ThemeComboChange
-      end
+    Align = alTop
+    Caption = 'TTyComboBox  ·  TyControls'
+    TitleAlignment = taLeftJustify
+    object DarkSwitch: TTyToggleSwitch
+      Left = 172
+      Height = 24
+      Top = 5
+      Width = 74
+      Anchors = [akTop, akRight]
+      Caption = 'Dark'
+      OnChange = DarkSwitchChange
     end
-    object LblList: TTyLabel
-      Left = 24
-      Height = 40
-      Top = 52
-      Width = 224
-      WordWrap = True
-      Caption = 'Read-only dropdown (Sorted, keyboard type-ahead):'
-    end
-    object ListCombo: TTyComboBox
-      Left = 24
+    object ThemeCombo: TTyComboBox
+      Left = 254
       Height = 26
-      Top = 96
-      Width = 224
-      Style = csDropDownList
-      Sorted = True
-      DropDownCount = 5
-      OnChange = ComboChange
-      OnSelect = ComboSelect
-      OnDropDown = ComboDropDown
-      OnCloseUp = ComboCloseUp
+      Top = 4
+      Width = 120
+      Anchors = [akTop, akRight]
+      OnChange = ThemeComboChange
     end
-    object LblEdit: TTyLabel
-      Left = 272
-      Height = 40
-      Top = 52
-      Width = 224
-      WordWrap = True
-      Caption = 'Editable (prefix autocomplete / uppercase / MaxLength 10):'
-    end
-    object EditCombo: TTyComboBox
-      Left = 272
-      Height = 26
-      Top = 96
-      Width = 224
-      Style = csDropDown
-      DropDownCount = 6
-      MaxLength = 10
-      CharCase = ecUppercase
-      Items.Strings = (
-        'APPLE'
-        'APRICOT'
-        'AVOCADO'
-        'BANANA'
-        'BLUEBERRY'
-        'CHERRY'
-        'GRAPE'
-        'MANGO'
-      )
-      Text = 'MANGO'
-      OnChange = ComboChange
-      OnSelect = ComboSelect
-      OnDropDown = ComboDropDown
-      OnCloseUp = ComboCloseUp
-    end
-    object LblStatus: TTyLabel
-      Left = 24
-      Height = 22
-      Top = 160
-      Width = 472
-      Caption = 'Event state: (awaiting action, try expanding or typing a prefix)'
-    end
-    object LblApi: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 200
-      Width = 472
-      Caption = 'Programmatic DropDown / CloseUp — watch the same events fire:'
-    end
-    object BtnToggleList: TTyButton
-      Left = 24
-      Height = 28
-      Top = 226
-      Width = 163
-      Caption = 'Open / close the list'
-      OnClick = BtnToggleListClick
-    end
+  end
+  object LblList: TTyLabel
+    Left = 24
+    Height = 40
+    Top = 52
+    Width = 224
+    WordWrap = True
+    Caption = 'Read-only dropdown (Sorted, keyboard type-ahead):'
+  end
+  object ListCombo: TTyComboBox
+    Left = 24
+    Height = 26
+    Top = 96
+    Width = 224
+    Style = csDropDownList
+    Sorted = True
+    DropDownCount = 5
+    OnChange = ComboChange
+    OnSelect = ComboSelect
+    OnDropDown = ComboDropDown
+    OnCloseUp = ComboCloseUp
+  end
+  object LblEdit: TTyLabel
+    Left = 272
+    Height = 40
+    Top = 52
+    Width = 224
+    WordWrap = True
+    Caption = 'Editable (prefix autocomplete / uppercase / MaxLength 10):'
+  end
+  object EditCombo: TTyComboBox
+    Left = 272
+    Height = 26
+    Top = 96
+    Width = 224
+    Style = csDropDown
+    DropDownCount = 6
+    MaxLength = 10
+    CharCase = ecUppercase
+    Items.Strings = (
+      'APPLE'
+      'APRICOT'
+      'AVOCADO'
+      'BANANA'
+      'BLUEBERRY'
+      'CHERRY'
+      'GRAPE'
+      'MANGO'
+    )
+    Text = 'MANGO'
+    OnChange = ComboChange
+    OnSelect = ComboSelect
+    OnDropDown = ComboDropDown
+    OnCloseUp = ComboCloseUp
+  end
+  object LblStatus: TTyLabel
+    Left = 24
+    Height = 22
+    Top = 160
+    Width = 472
+    Caption = 'Event state: (awaiting action, try expanding or typing a prefix)'
+  end
+  object LblApi: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 200
+    Width = 472
+    Caption = 'Programmatic DropDown / CloseUp — watch the same events fire:'
+  end
+  object BtnToggleList: TTyButton
+    Left = 24
+    Height = 28
+    Top = 226
+    Width = 163
+    Caption = 'Open / close the list'
+    OnClick = BtnToggleListClick
   end
 end

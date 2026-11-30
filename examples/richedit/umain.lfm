@@ -14,617 +14,610 @@ object MainForm: TMainForm
   TitleBar = Bar
   MenuBar = MainMenuBar
   ActiveControl = Editor
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 720
+    Height = 34
     Top = 0
     Width = 1100
+    Align = alTop
+    Caption = 'Rich edit  · TyControls'
+    TitleAlignment = taCenter
+    ShowIcon = True
+    object MainMenuBar: TTyMenuBar
+      Left = 30
+      Height = 26
+      Top = 4
+      Width = 300
+      BorderSpacing.Top = 4
+      BorderSpacing.Bottom = 4
+      Menu = MainMenu1
+      AutoSizeWidth = True
+      Align = alLeft
+    end
+  end
+  object ToolsStd: TTyToolBar
+    Left = 0
+    Height = 36
+    Top = 34
+    Width = 1100
+    Align = alTop
+    ButtonHeight = 28
+    ButtonSpacing = 2
+    Indent = 6
+    ShowHint = True
+    StyleOverride = '--toolbar-icon-size: 16px;'
+    object BtnNew: TTySpeedButton
+      Left = 6
+      Top = 4
+      Width = 28
+      Action = ActNew
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'file-plus'
+      ShowCaption = False
+    end
+    object BtnOpen: TTySpeedButton
+      Left = 36
+      Top = 4
+      Width = 28
+      Action = ActOpen
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'folder-open'
+      ShowCaption = False
+    end
+    object BtnSave: TTySpeedButton
+      Left = 66
+      Top = 4
+      Width = 28
+      Action = ActSave
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'save'
+      ShowCaption = False
+    end
+    object Sep1: TTyToolSeparator
+      Left = 96
+      Top = 4
+      Width = 8
+    end
+    object BtnCut: TTySpeedButton
+      Left = 106
+      Top = 4
+      Width = 28
+      Action = ActCut
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'scissors'
+      ShowCaption = False
+    end
+    object BtnCopy: TTySpeedButton
+      Left = 136
+      Top = 4
+      Width = 28
+      Action = ActCopy
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'copy'
+      ShowCaption = False
+    end
+    object BtnPaste: TTySpeedButton
+      Left = 166
+      Top = 4
+      Width = 28
+      Action = ActPaste
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'clipboard-paste'
+      ShowCaption = False
+    end
+    object Sep2: TTyToolSeparator
+      Left = 196
+      Top = 4
+      Width = 8
+    end
+    object BtnUndo: TTySpeedButton
+      Left = 206
+      Top = 4
+      Width = 28
+      Action = ActUndo
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'undo-2'
+      ShowCaption = False
+    end
+    object BtnRedo: TTySpeedButton
+      Left = 236
+      Top = 4
+      Width = 28
+      Action = ActRedo
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'redo-2'
+      ShowCaption = False
+    end
+    object Sep3: TTyToolSeparator
+      Left = 266
+      Top = 4
+      Width = 8
+    end
+    object BtnFind: TTySpeedButton
+      Left = 276
+      Top = 4
+      Width = 28
+      Action = ActFind
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'search'
+      ShowCaption = False
+    end
+    object BtnReplace: TTySpeedButton
+      Left = 306
+      Top = 4
+      Width = 28
+      Action = ActReplace
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'replace'
+      ShowCaption = False
+    end
+    object Sep4: TTyToolSeparator
+      Left = 336
+      Top = 4
+      Width = 8
+    end
+    object BtnInsertPicture: TTySpeedButton
+      Left = 346
+      Top = 4
+      Width = 28
+      Action = ActInsertPicture
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'image'
+      ShowCaption = False
+    end
+    object BtnInsertTable: TTySpeedButton
+      Left = 376
+      Top = 4
+      Width = 28
+      Action = ActInsertTable
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'table'
+      ShowCaption = False
+    end
+    object BtnInsertLink: TTySpeedButton
+      Left = 406
+      Top = 4
+      Width = 28
+      Action = ActInsertLink
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'link'
+      ShowCaption = False
+    end
+    object Sep5: TTyToolSeparator
+      Left = 406
+      Top = 4
+      Width = 8
+    end
+    object BtnZoomOut: TTySpeedButton
+      Left = 416
+      Top = 4
+      Width = 28
+      Action = ActZoomOut
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'zoom-out'
+      ShowCaption = False
+    end
+    object BtnZoomIn: TTySpeedButton
+      Left = 446
+      Top = 4
+      Width = 28
+      Action = ActZoomIn
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'zoom-in'
+      ShowCaption = False
+    end
+  end
+  object ToolsFmt: TTyToolBar
+    Left = 0
+    Height = 36
+    Top = 70
+    Width = 1100
+    Align = alTop
+    ButtonHeight = 28
+    ButtonSpacing = 2
+    Indent = 6
+    ShowHint = True
+    StyleOverride = '--toolbar-icon-size: 16px;'
+    object FontBox: TTyFontComboBox
+      Left = 6
+      Height = 28
+      Top = 4
+      Width = 150
+      Hint = 'Font'
+      ShowHint = True
+      Style = csDropDown
+      TabStop = False
+      OnKeyDown = FontBoxKeyDown
+      OnSelect = FontBoxSelect
+    end
+    object SizeBox: TTyFontSizeComboBox
+      Left = 158
+      Height = 28
+      Top = 4
+      Width = 64
+      Hint = 'Font size'
+      ShowHint = True
+      TabStop = False
+      OnKeyDown = SizeBoxKeyDown
+      OnSelect = SizeBoxSelect
+    end
+    object Sep6: TTyToolSeparator
+      Left = 224
+      Top = 4
+      Width = 8
+    end
+    object BtnBold: TTySpeedButton
+      Left = 234
+      Top = 4
+      Width = 28
+      Action = ActBold
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'bold'
+      ShowCaption = False
+    end
+    object BtnItalic: TTySpeedButton
+      Left = 264
+      Top = 4
+      Width = 28
+      Action = ActItalic
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'italic'
+      ShowCaption = False
+    end
+    object BtnUnderline: TTySpeedButton
+      Left = 294
+      Top = 4
+      Width = 28
+      Action = ActUnderline
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'underline'
+      ShowCaption = False
+    end
+    object BtnStrikeOut: TTySpeedButton
+      Left = 324
+      Top = 4
+      Width = 28
+      Action = ActStrikeOut
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'strikethrough'
+      ShowCaption = False
+    end
+    object BtnSuperscript: TTySpeedButton
+      Left = 354
+      Top = 4
+      Width = 28
+      Action = ActSuperscript
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'superscript'
+      ShowCaption = False
+    end
+    object BtnSubscript: TTySpeedButton
+      Left = 384
+      Top = 4
+      Width = 28
+      Action = ActSubscript
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'subscript'
+      ShowCaption = False
+    end
+    object Sep7: TTyToolSeparator
+      Left = 414
+      Top = 4
+      Width = 8
+    end
+    object BtnTextColor: TTyColorToolButton
+      Left = 424
+      Top = 4
+      Width = 42
+      Action = ActTextColor
+      ShowHint = True
+      IconFont = LucideFont
+      GlyphName = 'baseline'
+      ShowCaption = False
+      SelectedColor = clRed
+    end
+    object BtnHighlight: TTyColorToolButton
+      Left = 472
+      Top = 4
+      Width = 42
+      Action = ActHighlight
+      ShowHint = True
+      IconFont = LucideFont
+      GlyphName = 'highlighter'
+      ShowCaption = False
+      SelectedColor = clYellow
+      Palette.Sections = [cpsNoColor, cpsTheme, cpsStandard, cpsRecent, cpsMoreColors]
+    end
+    object Sep8: TTyToolSeparator
+      Left = 544
+      Top = 4
+      Width = 8
+    end
+    object BtnAlignLeft: TTySpeedButton
+      Left = 554
+      Top = 4
+      Width = 28
+      Action = ActAlignLeft
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'align-left'
+      ShowCaption = False
+    end
+    object BtnAlignCenter: TTySpeedButton
+      Left = 584
+      Top = 4
+      Width = 28
+      Action = ActAlignCenter
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'align-center'
+      ShowCaption = False
+    end
+    object BtnAlignRight: TTySpeedButton
+      Left = 614
+      Top = 4
+      Width = 28
+      Action = ActAlignRight
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'align-right'
+      ShowCaption = False
+    end
+    object BtnJustify: TTySpeedButton
+      Left = 644
+      Top = 4
+      Width = 28
+      Action = ActJustify
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'align-justify'
+      ShowCaption = False
+    end
+    object Sep9: TTyToolSeparator
+      Left = 674
+      Top = 4
+      Width = 8
+    end
+    object BtnBullets: TTySpeedButton
+      Left = 684
+      Top = 4
+      Width = 28
+      Action = ActBullets
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'list'
+      ShowCaption = False
+    end
+    object BtnNumbering: TTySpeedButton
+      Left = 714
+      Top = 4
+      Width = 28
+      Action = ActNumbering
+      AllowAllUp = True
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'list-ordered'
+      ShowCaption = False
+    end
+    object BtnIndentDecrease: TTySpeedButton
+      Left = 744
+      Top = 4
+      Width = 28
+      Action = ActIndentDecrease
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'indent-decrease'
+      ShowCaption = False
+    end
+    object BtnIndentIncrease: TTySpeedButton
+      Left = 774
+      Top = 4
+      Width = 28
+      Action = ActIndentIncrease
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'indent-increase'
+      ShowCaption = False
+    end
+    object Sep10: TTyToolSeparator
+      Left = 804
+      Top = 4
+      Width = 8
+    end
+    object BtnSpacing: TTyToolButton
+      Left = 814
+      Top = 4
+      Width = 40
+      Hint = 'Line spacing'
+      ShowHint = True
+      Style = tbsButtonDrop
+      DropdownMenu = PopSpacing
+      IconFont = LucideFont
+      GlyphName = 'unfold-vertical'
+      ShowCaption = False
+    end
+    object Sep11: TTyToolSeparator
+      Left = 862
+      Top = 4
+      Width = 8
+    end
+    object BtnClearFormat: TTySpeedButton
+      Left = 872
+      Top = 4
+      Width = 28
+      Action = ActClearFormat
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'remove-formatting'
+      ShowCaption = False
+    end
+    object Sep12: TTyToolSeparator
+      Left = 902
+      Top = 4
+      Width = 8
+    end
+    object BtnBorders: TTyToolButton
+      Left = 912
+      Top = 4
+      Width = 40
+      Action = ActBorderAll
+      ShowHint = True
+      Style = tbsButtonDrop
+      DropdownMenu = PopBorders
+      IconFont = LucideFont
+      GlyphName = 'grid-2x2'
+      ShowCaption = False
+    end
+    object BtnShading: TTyColorToolButton
+      Left = 960
+      Top = 4
+      Width = 42
+      Action = ActShading
+      ShowHint = True
+      IconFont = LucideFont
+      GlyphName = 'paint-bucket'
+      ShowCaption = False
+      SelectedColor = 14277081
+      Palette.Sections = [cpsNoColor, cpsTheme, cpsStandard, cpsRecent, cpsMoreColors]
+    end
+    object BtnMergeCells: TTySpeedButton
+      Left = 1020
+      Top = 4
+      Width = 28
+      Action = ActMergeCells
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'table-cells-merge'
+      ShowCaption = False
+    end
+    object BtnSplitCell: TTySpeedButton
+      Left = 1050
+      Top = 4
+      Width = 28
+      Action = ActSplitCell
+      ShowHint = True
+      StyleClass = 'ghost'
+      IconFont = LucideFont
+      GlyphName = 'table-cells-split'
+      ShowCaption = False
+    end
+  end
+  object Ruler: TTyRichEditRuler
+    Left = 0
+    Height = 33
+    Top = 106
+    Width = 1100
+    Align = alTop
+    RichEdit = Editor
+  end
+  object Status: TTyStatusBar
+    Left = 0
+    Height = 24
+    Top = 696
+    Width = 1100
+    Align = alBottom
+    Panels = <
+      item
+        Text = ''
+        Width = 0
+        Alignment = taLeftJustify
+      end
+      item
+        Text = ''
+        Width = 200
+        Alignment = taCenter
+      end
+      item
+        Text = ''
+        Width = 180
+        Alignment = taCenter
+      end
+      item
+        Text = ''
+        Width = 80
+        Alignment = taCenter
+      end>
+  end
+  object Editor: TTyRichEdit
+    Left = 0
+    Height = 557
+    Top = 139
+    Width = 1100
     Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 1100
-      Align = alTop
-      Caption = 'Rich edit  · TyControls'
-      TitleAlignment = taCenter
-      ShowIcon = True
-      object MainMenuBar: TTyMenuBar
-        Left = 30
-        Height = 26
-        Top = 4
-        Width = 300
-        BorderSpacing.Top = 4
-        BorderSpacing.Bottom = 4
-        Menu = MainMenu1
-        AutoSizeWidth = True
-        Align = alLeft
-      end
-    end
-    object ToolsStd: TTyToolBar
-      Left = 0
-      Height = 36
-      Top = 34
-      Width = 1100
-      Align = alTop
-      ButtonHeight = 28
-      ButtonSpacing = 2
-      Indent = 6
-      ShowHint = True
-      StyleOverride = '--toolbar-icon-size: 16px;'
-      object BtnNew: TTySpeedButton
-        Left = 6
-        Top = 4
-        Width = 28
-        Action = ActNew
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'file-plus'
-        ShowCaption = False
-      end
-      object BtnOpen: TTySpeedButton
-        Left = 36
-        Top = 4
-        Width = 28
-        Action = ActOpen
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'folder-open'
-        ShowCaption = False
-      end
-      object BtnSave: TTySpeedButton
-        Left = 66
-        Top = 4
-        Width = 28
-        Action = ActSave
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'save'
-        ShowCaption = False
-      end
-      object Sep1: TTyToolSeparator
-        Left = 96
-        Top = 4
-        Width = 8
-      end
-      object BtnCut: TTySpeedButton
-        Left = 106
-        Top = 4
-        Width = 28
-        Action = ActCut
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'scissors'
-        ShowCaption = False
-      end
-      object BtnCopy: TTySpeedButton
-        Left = 136
-        Top = 4
-        Width = 28
-        Action = ActCopy
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'copy'
-        ShowCaption = False
-      end
-      object BtnPaste: TTySpeedButton
-        Left = 166
-        Top = 4
-        Width = 28
-        Action = ActPaste
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'clipboard-paste'
-        ShowCaption = False
-      end
-      object Sep2: TTyToolSeparator
-        Left = 196
-        Top = 4
-        Width = 8
-      end
-      object BtnUndo: TTySpeedButton
-        Left = 206
-        Top = 4
-        Width = 28
-        Action = ActUndo
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'undo-2'
-        ShowCaption = False
-      end
-      object BtnRedo: TTySpeedButton
-        Left = 236
-        Top = 4
-        Width = 28
-        Action = ActRedo
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'redo-2'
-        ShowCaption = False
-      end
-      object Sep3: TTyToolSeparator
-        Left = 266
-        Top = 4
-        Width = 8
-      end
-      object BtnFind: TTySpeedButton
-        Left = 276
-        Top = 4
-        Width = 28
-        Action = ActFind
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'search'
-        ShowCaption = False
-      end
-      object BtnReplace: TTySpeedButton
-        Left = 306
-        Top = 4
-        Width = 28
-        Action = ActReplace
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'replace'
-        ShowCaption = False
-      end
-      object Sep4: TTyToolSeparator
-        Left = 336
-        Top = 4
-        Width = 8
-      end
-      object BtnInsertPicture: TTySpeedButton
-        Left = 346
-        Top = 4
-        Width = 28
-        Action = ActInsertPicture
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'image'
-        ShowCaption = False
-      end
-      object BtnInsertTable: TTySpeedButton
-        Left = 376
-        Top = 4
-        Width = 28
-        Action = ActInsertTable
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'table'
-        ShowCaption = False
-      end
-      object BtnInsertLink: TTySpeedButton
-        Left = 406
-        Top = 4
-        Width = 28
-        Action = ActInsertLink
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'link'
-        ShowCaption = False
-      end
-      object Sep5: TTyToolSeparator
-        Left = 406
-        Top = 4
-        Width = 8
-      end
-      object BtnZoomOut: TTySpeedButton
-        Left = 416
-        Top = 4
-        Width = 28
-        Action = ActZoomOut
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'zoom-out'
-        ShowCaption = False
-      end
-      object BtnZoomIn: TTySpeedButton
-        Left = 446
-        Top = 4
-        Width = 28
-        Action = ActZoomIn
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'zoom-in'
-        ShowCaption = False
-      end
-    end
-    object ToolsFmt: TTyToolBar
-      Left = 0
-      Height = 36
-      Top = 70
-      Width = 1100
-      Align = alTop
-      ButtonHeight = 28
-      ButtonSpacing = 2
-      Indent = 6
-      ShowHint = True
-      StyleOverride = '--toolbar-icon-size: 16px;'
-      object FontBox: TTyFontComboBox
-        Left = 6
-        Height = 28
-        Top = 4
-        Width = 150
-        Hint = 'Font'
-        ShowHint = True
-        Style = csDropDown
-        TabStop = False
-        OnKeyDown = FontBoxKeyDown
-        OnSelect = FontBoxSelect
-      end
-      object SizeBox: TTyFontSizeComboBox
-        Left = 158
-        Height = 28
-        Top = 4
-        Width = 64
-        Hint = 'Font size'
-        ShowHint = True
-        TabStop = False
-        OnKeyDown = SizeBoxKeyDown
-        OnSelect = SizeBoxSelect
-      end
-      object Sep6: TTyToolSeparator
-        Left = 224
-        Top = 4
-        Width = 8
-      end
-      object BtnBold: TTySpeedButton
-        Left = 234
-        Top = 4
-        Width = 28
-        Action = ActBold
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'bold'
-        ShowCaption = False
-      end
-      object BtnItalic: TTySpeedButton
-        Left = 264
-        Top = 4
-        Width = 28
-        Action = ActItalic
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'italic'
-        ShowCaption = False
-      end
-      object BtnUnderline: TTySpeedButton
-        Left = 294
-        Top = 4
-        Width = 28
-        Action = ActUnderline
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'underline'
-        ShowCaption = False
-      end
-      object BtnStrikeOut: TTySpeedButton
-        Left = 324
-        Top = 4
-        Width = 28
-        Action = ActStrikeOut
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'strikethrough'
-        ShowCaption = False
-      end
-      object BtnSuperscript: TTySpeedButton
-        Left = 354
-        Top = 4
-        Width = 28
-        Action = ActSuperscript
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'superscript'
-        ShowCaption = False
-      end
-      object BtnSubscript: TTySpeedButton
-        Left = 384
-        Top = 4
-        Width = 28
-        Action = ActSubscript
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'subscript'
-        ShowCaption = False
-      end
-      object Sep7: TTyToolSeparator
-        Left = 414
-        Top = 4
-        Width = 8
-      end
-      object BtnTextColor: TTyColorToolButton
-        Left = 424
-        Top = 4
-        Width = 42
-        Action = ActTextColor
-        ShowHint = True
-        IconFont = LucideFont
-        GlyphName = 'baseline'
-        ShowCaption = False
-        SelectedColor = clRed
-      end
-      object BtnHighlight: TTyColorToolButton
-        Left = 472
-        Top = 4
-        Width = 42
-        Action = ActHighlight
-        ShowHint = True
-        IconFont = LucideFont
-        GlyphName = 'highlighter'
-        ShowCaption = False
-        SelectedColor = clYellow
-        Palette.Sections = [cpsNoColor, cpsTheme, cpsStandard, cpsRecent, cpsMoreColors]
-      end
-      object Sep8: TTyToolSeparator
-        Left = 544
-        Top = 4
-        Width = 8
-      end
-      object BtnAlignLeft: TTySpeedButton
-        Left = 554
-        Top = 4
-        Width = 28
-        Action = ActAlignLeft
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'align-left'
-        ShowCaption = False
-      end
-      object BtnAlignCenter: TTySpeedButton
-        Left = 584
-        Top = 4
-        Width = 28
-        Action = ActAlignCenter
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'align-center'
-        ShowCaption = False
-      end
-      object BtnAlignRight: TTySpeedButton
-        Left = 614
-        Top = 4
-        Width = 28
-        Action = ActAlignRight
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'align-right'
-        ShowCaption = False
-      end
-      object BtnJustify: TTySpeedButton
-        Left = 644
-        Top = 4
-        Width = 28
-        Action = ActJustify
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'align-justify'
-        ShowCaption = False
-      end
-      object Sep9: TTyToolSeparator
-        Left = 674
-        Top = 4
-        Width = 8
-      end
-      object BtnBullets: TTySpeedButton
-        Left = 684
-        Top = 4
-        Width = 28
-        Action = ActBullets
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'list'
-        ShowCaption = False
-      end
-      object BtnNumbering: TTySpeedButton
-        Left = 714
-        Top = 4
-        Width = 28
-        Action = ActNumbering
-        AllowAllUp = True
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'list-ordered'
-        ShowCaption = False
-      end
-      object BtnIndentDecrease: TTySpeedButton
-        Left = 744
-        Top = 4
-        Width = 28
-        Action = ActIndentDecrease
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'indent-decrease'
-        ShowCaption = False
-      end
-      object BtnIndentIncrease: TTySpeedButton
-        Left = 774
-        Top = 4
-        Width = 28
-        Action = ActIndentIncrease
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'indent-increase'
-        ShowCaption = False
-      end
-      object Sep10: TTyToolSeparator
-        Left = 804
-        Top = 4
-        Width = 8
-      end
-      object BtnSpacing: TTyToolButton
-        Left = 814
-        Top = 4
-        Width = 40
-        Hint = 'Line spacing'
-        ShowHint = True
-        Style = tbsButtonDrop
-        DropdownMenu = PopSpacing
-        IconFont = LucideFont
-        GlyphName = 'unfold-vertical'
-        ShowCaption = False
-      end
-      object Sep11: TTyToolSeparator
-        Left = 862
-        Top = 4
-        Width = 8
-      end
-      object BtnClearFormat: TTySpeedButton
-        Left = 872
-        Top = 4
-        Width = 28
-        Action = ActClearFormat
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'remove-formatting'
-        ShowCaption = False
-      end
-      object Sep12: TTyToolSeparator
-        Left = 902
-        Top = 4
-        Width = 8
-      end
-      object BtnBorders: TTyToolButton
-        Left = 912
-        Top = 4
-        Width = 40
-        Action = ActBorderAll
-        ShowHint = True
-        Style = tbsButtonDrop
-        DropdownMenu = PopBorders
-        IconFont = LucideFont
-        GlyphName = 'grid-2x2'
-        ShowCaption = False
-      end
-      object BtnShading: TTyColorToolButton
-        Left = 960
-        Top = 4
-        Width = 42
-        Action = ActShading
-        ShowHint = True
-        IconFont = LucideFont
-        GlyphName = 'paint-bucket'
-        ShowCaption = False
-        SelectedColor = 14277081
-        Palette.Sections = [cpsNoColor, cpsTheme, cpsStandard, cpsRecent, cpsMoreColors]
-      end
-      object BtnMergeCells: TTySpeedButton
-        Left = 1020
-        Top = 4
-        Width = 28
-        Action = ActMergeCells
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'table-cells-merge'
-        ShowCaption = False
-      end
-      object BtnSplitCell: TTySpeedButton
-        Left = 1050
-        Top = 4
-        Width = 28
-        Action = ActSplitCell
-        ShowHint = True
-        StyleClass = 'ghost'
-        IconFont = LucideFont
-        GlyphName = 'table-cells-split'
-        ShowCaption = False
-      end
-    end
-    object Ruler: TTyRichEditRuler
-      Left = 0
-      Height = 33
-      Top = 106
-      Width = 1100
-      Align = alTop
-      RichEdit = Editor
-    end
-    object Status: TTyStatusBar
-      Left = 0
-      Height = 24
-      Top = 696
-      Width = 1100
-      Align = alBottom
-      Panels = <
-        item
-          Text = ''
-          Width = 0
-          Alignment = taLeftJustify
-        end
-        item
-          Text = ''
-          Width = 200
-          Alignment = taCenter
-        end
-        item
-          Text = ''
-          Width = 180
-          Alignment = taCenter
-        end
-        item
-          Text = ''
-          Width = 80
-          Alignment = taCenter
-        end>
-    end
-    object Editor: TTyRichEdit
-      Left = 0
-      Height = 557
-      Top = 139
-      Width = 1100
-      Align = alClient
-      PopupMenu = PopEditor
-      TabOrder = 0
-      WantTabs = True
-      WrapMode = rwmWindow
-      OnEditRefused = EditorEditRefused
-      OnLinkClick = EditorLinkClick
-      OnObjectDblClick = EditorObjectDblClick
-      OnLoadProgress = EditorLoadProgress
-      OnModifiedChange = EditorModifiedChange
-      OnSelectionChange = EditorSelectionChange
-      OnZoomChange = EditorZoomChange
-    end
+    PopupMenu = PopEditor
+    TabOrder = 0
+    WantTabs = True
+    WrapMode = rwmWindow
+    OnEditRefused = EditorEditRefused
+    OnLinkClick = EditorLinkClick
+    OnObjectDblClick = EditorObjectDblClick
+    OnLoadProgress = EditorLoadProgress
+    OnModifiedChange = EditorModifiedChange
+    OnSelectionChange = EditorSelectionChange
+    OnZoomChange = EditorZoomChange
   end
   object LucideFont: TTyLucideIconFont
     Left = 40

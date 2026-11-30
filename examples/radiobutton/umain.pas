@@ -22,7 +22,6 @@ type
   TMainForm = class(TTyForm)
     Bar: TTyTitleBar;
     DarkSwitch: TTyToggleSwitch;
-    Surface: TTyFormSurface;
     ThemeCombo: TTyComboBox;
     GroupA: TTyGroupBox;
     GroupB: TTyGroupBox;
@@ -98,7 +97,7 @@ begin
   FColorGreen.Checked := True;              // color: second item by default
   SizeMedium.Checked := True;               // GroupIndex 0 inside the shared box
   ShipStandard.Checked := True;             // GroupIndex 1 inside the SAME box
-  StyleRadioA.Checked := True;              // grouped by Parent (both sit on Surface)
+  StyleRadioA.Checked := True;              // grouped by Parent (both sit on the form)
   { Those defaults each fired OnChange; zero the tallies so the on-screen counters
     only count what the USER does. }
   FChangeCount := 0;

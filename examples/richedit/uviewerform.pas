@@ -11,11 +11,10 @@ interface
 
 uses
   Classes, SysUtils, Types, Math, Forms, Controls, Graphics, LCLType, tyControls.Controller,
-  tyControls.Form, tyControls.FormSurface, tyControls.ImageView;
+  tyControls.Form, tyControls.ImageView;
 
 type
   TViewerForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     View: TTyImageView;
     procedure FormCreate(Sender: TObject);

@@ -10,190 +10,183 @@ object MainForm: TMainForm
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
   TitleBar = Bar
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 500
+    Height = 34
     Top = 0
     Width = 420
-    Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 420
-      Align = alTop
-      Caption = 'TTyProgressBar  ·  TyControls'
-      TitleAlignment = taLeftJustify
-      object DarkSwitch: TTyToggleSwitch
-        Left = 72
-        Height = 24
-        Top = 5
-        Width = 74
-        Anchors = [akTop, akRight]
-        Caption = 'Dark'
-        OnChange = DarkSwitchChange
-      end
-      object ThemeCombo: TTyComboBox
-        Left = 154
-        Height = 26
-        Top = 4
-        Width = 120
-        Anchors = [akTop, akRight]
-        OnChange = ThemeComboChange
-      end
+    Align = alTop
+    Caption = 'TTyProgressBar  ·  TyControls'
+    TitleAlignment = taLeftJustify
+    object DarkSwitch: TTyToggleSwitch
+      Left = 72
+      Height = 24
+      Top = 5
+      Width = 74
+      Anchors = [akTop, akRight]
+      Caption = 'Dark'
+      OnChange = DarkSwitchChange
     end
-    object LblDesc: TTyLabel
-      Left = 20
-      Height = 20
-      Top = 50
-      Width = 380
-      Caption = 'Progress bar: Min=0  Max=100, Position driven by button / timer'
+    object ThemeCombo: TTyComboBox
+      Left = 154
+      Height = 26
+      Top = 4
+      Width = 120
+      Anchors = [akTop, akRight]
+      OnChange = ThemeComboChange
     end
-    object ProgBar: TTyProgressBar
-      Left = 20
-      Height = 22
-      Top = 78
-      Width = 380
-      Min = 0
-      Max = 100
-      Position = 0
-      AnimationsEnabled = True
-      OnChange = BarChange
-    end
-    object LblReadout: TTyLabel
-      Left = 20
-      Height = 20
-      Top = 108
-      Width = 380
-      Caption = 'Progress: 0 / 100  (0%)'
-    end
-    object AnimChk: TTyCheckBox
-      Left = 20
-      Height = 22
-      Top = 140
-      Width = 280
-      Caption = 'Enable fill animation (AnimationsEnabled)'
-      Checked = True
-      OnClick = AnimToggle
-    end
-    object BtnStart: TTyButton
-      Left = 20
-      Height = 34
-      Top = 180
-      Width = 110
-      Caption = 'Start / Pause'
-      OnClick = StartClick
-    end
-    object BtnStep: TTyButton
-      Left = 145
-      Height = 34
-      Top = 180
-      Width = 110
-      Caption = 'Forward +10'
-      OnClick = StepClick
-    end
-    object BtnReset: TTyButton
-      Left = 270
-      Height = 34
-      Top = 180
-      Width = 110
-      Caption = 'Reset to zero'
-      OnClick = ResetClick
-    end
-    object LblOrient: TTyLabel
-      Left = 20
-      Height = 20
-      Top = 224
-      Width = 380
-      Caption = 'Orientation = tpoVertical - fills bottom-up, same Position'
-    end
-    object VertBar: TTyProgressBar
-      Left = 20
-      Height = 120
-      Top = 250
-      Width = 28
-      Min = 0
-      Max = 100
-      Position = 0
-      Orientation = tpoVertical
-      Hint = 'Same Position as the wide bar, but the fill grows upward'
-      ShowHint = True
-    end
-    object LblRange: TTyLabel
-      Left = 68
-      Height = 20
-      Top = 250
-      Width = 332
-      Caption = 'Min / Max are free - this one runs 20..60'
-    end
-    object RangeBar: TTyProgressBar
-      Left = 68
-      Height = 22
-      Top = 276
-      Width = 332
-      Min = 20
-      Max = 60
-    end
-    object LblRangeReadout: TTyLabel
-      Left = 68
-      Height = 20
-      Top = 304
-      Width = 332
-      Caption = 'Position 20 in 20..60  (0%)'
-    end
-    object LblOverride: TTyLabel
-      Left = 68
-      Height = 20
-      Top = 332
-      Width = 332
-      Caption = 'StyleOverride - square accent track. Click to seek.'
-    end
-    object OverrideBar: TTyProgressBar
-      Left = 68
-      Height = 22
-      Top = 358
-      Width = 332
-      Cursor = crHandPoint
-      Min = 0
-      Max = 100
-      Position = 35
-      StyleOverride = 'border-radius: 0; border-width: 2px; border-color: var(--accent);'
-      OnMouseDown = OverrideBarMouseDown
-    end
-    object LblDisabled: TTyLabel
-      Left = 20
-      Height = 20
-      Top = 392
-      Width = 380
-      Caption = 'Enabled = False - the theme dims track and fill together'
-    end
-    object DisabledBar: TTyProgressBar
-      Left = 20
-      Height = 22
-      Top = 418
-      Width = 380
-      Min = 0
-      Max = 100
-      Position = 45
-      Enabled = False
-    end
-    object LblDock: TTyLabel
-      Left = 20
-      Height = 20
-      Top = 452
-      Width = 380
-      Caption = 'Align = alBottom - a strip that stretches with the window'
-    end
-    object DockBar: TTyProgressBar
-      Left = 0
-      Height = 12
-      Top = 488
-      Width = 420
-      Align = alBottom
-      Min = 0
-      Max = 100
-      Position = 0
-    end
+  end
+  object LblDesc: TTyLabel
+    Left = 20
+    Height = 20
+    Top = 50
+    Width = 380
+    Caption = 'Progress bar: Min=0  Max=100, Position driven by button / timer'
+  end
+  object ProgBar: TTyProgressBar
+    Left = 20
+    Height = 22
+    Top = 78
+    Width = 380
+    Min = 0
+    Max = 100
+    Position = 0
+    AnimationsEnabled = True
+    OnChange = BarChange
+  end
+  object LblReadout: TTyLabel
+    Left = 20
+    Height = 20
+    Top = 108
+    Width = 380
+    Caption = 'Progress: 0 / 100  (0%)'
+  end
+  object AnimChk: TTyCheckBox
+    Left = 20
+    Height = 22
+    Top = 140
+    Width = 280
+    Caption = 'Enable fill animation (AnimationsEnabled)'
+    Checked = True
+    OnClick = AnimToggle
+  end
+  object BtnStart: TTyButton
+    Left = 20
+    Height = 34
+    Top = 180
+    Width = 110
+    Caption = 'Start / Pause'
+    OnClick = StartClick
+  end
+  object BtnStep: TTyButton
+    Left = 145
+    Height = 34
+    Top = 180
+    Width = 110
+    Caption = 'Forward +10'
+    OnClick = StepClick
+  end
+  object BtnReset: TTyButton
+    Left = 270
+    Height = 34
+    Top = 180
+    Width = 110
+    Caption = 'Reset to zero'
+    OnClick = ResetClick
+  end
+  object LblOrient: TTyLabel
+    Left = 20
+    Height = 20
+    Top = 224
+    Width = 380
+    Caption = 'Orientation = tpoVertical - fills bottom-up, same Position'
+  end
+  object VertBar: TTyProgressBar
+    Left = 20
+    Height = 120
+    Top = 250
+    Width = 28
+    Min = 0
+    Max = 100
+    Position = 0
+    Orientation = tpoVertical
+    Hint = 'Same Position as the wide bar, but the fill grows upward'
+    ShowHint = True
+  end
+  object LblRange: TTyLabel
+    Left = 68
+    Height = 20
+    Top = 250
+    Width = 332
+    Caption = 'Min / Max are free - this one runs 20..60'
+  end
+  object RangeBar: TTyProgressBar
+    Left = 68
+    Height = 22
+    Top = 276
+    Width = 332
+    Min = 20
+    Max = 60
+  end
+  object LblRangeReadout: TTyLabel
+    Left = 68
+    Height = 20
+    Top = 304
+    Width = 332
+    Caption = 'Position 20 in 20..60  (0%)'
+  end
+  object LblOverride: TTyLabel
+    Left = 68
+    Height = 20
+    Top = 332
+    Width = 332
+    Caption = 'StyleOverride - square accent track. Click to seek.'
+  end
+  object OverrideBar: TTyProgressBar
+    Left = 68
+    Height = 22
+    Top = 358
+    Width = 332
+    Cursor = crHandPoint
+    Min = 0
+    Max = 100
+    Position = 35
+    StyleOverride = 'border-radius: 0; border-width: 2px; border-color: var(--accent);'
+    OnMouseDown = OverrideBarMouseDown
+  end
+  object LblDisabled: TTyLabel
+    Left = 20
+    Height = 20
+    Top = 392
+    Width = 380
+    Caption = 'Enabled = False - the theme dims track and fill together'
+  end
+  object DisabledBar: TTyProgressBar
+    Left = 20
+    Height = 22
+    Top = 418
+    Width = 380
+    Min = 0
+    Max = 100
+    Position = 45
+    Enabled = False
+  end
+  object LblDock: TTyLabel
+    Left = 20
+    Height = 20
+    Top = 452
+    Width = 380
+    Caption = 'Align = alBottom - a strip that stretches with the window'
+  end
+  object DockBar: TTyProgressBar
+    Left = 0
+    Height = 12
+    Top = 488
+    Width = 420
+    Align = alBottom
+    Min = 0
+    Max = 100
+    Position = 0
   end
   object Timer: TTimer
     Enabled = False

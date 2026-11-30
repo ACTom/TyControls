@@ -23,13 +23,12 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, tyControls.Controller, tyControls.Form,
-  tyControls.FormSurface, tyControls.TyLabel, tyControls.Edit, tyControls.ComboBox,
+  tyControls.TyLabel, tyControls.Edit, tyControls.ComboBox,
   tyControls.ColorBox, tyControls.GroupBox, tyControls.Button, tyControls.RichEdit.Text,
   tyControls.RichEdit;
 
 type
   TTableForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     GrpTable: TTyGroupBox;
     LblTableAlign: TTyLabel;

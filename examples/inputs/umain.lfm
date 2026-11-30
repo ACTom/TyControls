@@ -10,591 +10,583 @@ object MainForm: TMainForm
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
   TitleBar = Bar
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 1000
+    Height = 34
     Top = 0
     Width = 1300
-    TabOrder = 0
-    Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 1300
-      Align = alTop
-      Caption = 'Rich Inputs  · TyControls'
-      TitleAlignment = taLeftJustify
-      object DarkSwitch: TTyToggleSwitch
-        Left = 952
-        Height = 24
-        Top = 5
-        Width = 74
-        Anchors = [akTop, akRight]
-        Caption = 'Dark'
-        OnChange = DarkSwitchChange
-      end
-      object ThemeCombo: TTyComboBox
-        Left = 1034
-        Height = 26
-        Top = 4
-        Width = 120
-        Anchors = [akTop, akRight]
-        OnChange = ThemeComboChange
-      end
-    end
-    object L1: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 56
-      Width = 200
-      Caption = 'Quantity (integer, Decimals=0):'
-    end
-    object FQty: TTyNumericEdit
-      Left = 240
-      Height = 28
-      Top = 52
-      Width = 180
-      Decimals = 0
-    end
-    object L2: TTyLabel
-      Left = 24
-      Height = 36
-      Top = 100
-      Width = 208
-      Caption = 'Amount (2 decimals + thousands separator):'
-      WordWrap = True
-    end
-    object FPrice: TTyNumericEdit
-      Left = 240
-      Height = 28
-      Top = 96
-      Width = 180
-    end
-    object L3: TTyLabel
-      Left = 24
-      Height = 36
-      Top = 144
-      Width = 208
-      Caption = 'Clamp (MinValue=0 / MaxValue=100):'
-      WordWrap = True
-    end
-    object FRanged: TTyNumericEdit
-      Left = 240
-      Height = 28
-      Top = 140
-      Width = 180
-      MinValue = 0
-      MaxValue = 100
-    end
-    object L4: TTyLabel
-      Left = 24
-      Height = 36
-      Top = 188
-      Width = 208
-      Caption = 'Currency (TTyCurrencyEdit, ¥):'
-      WordWrap = True
-    end
-    object FMoney: TTyCurrencyEdit
-      Left = 240
-      Height = 28
-      Top = 184
-      Width = 180
-      CurrencySymbol = '¥'
-    end
-    object L5: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 232
-      Width = 200
-      Caption = 'Date mask (00/00/0000):'
-    end
-    object FDate: TTyMaskEdit
-      Left = 240
-      Height = 28
-      Top = 228
-      Width = 180
-      Mask = '00/00/0000'
-    end
-    object L6: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 276
-      Width = 200
-      Caption = 'URL (TTyURLEdit, click →):'
-    end
-    object FUrl: TTyURLEdit
-      Left = 240
-      Height = 28
-      Top = 272
-      Width = 180
-      Text = 'https://github.com/ACTom/TyControls'
-    end
-    object L7: TTyLabel
-      Left = 24
-      Height = 36
-      Top = 320
-      Width = 208
-      Caption = 'Dropdown (TTyComboEdit hosts any popup):'
-      WordWrap = True
-    end
-    object FCombo: TTyComboEdit
-      Left = 240
-      Height = 28
-      Top = 316
-      Width = 180
-      OnDropDown = ComboDrop
-    end
-    object L8: TTyLabel
-      Left = 24
-      Height = 36
-      Top = 364
-      Width = 208
-      Caption = 'Slider value (TTyTrackEdit, 0..255):'
-      WordWrap = True
-    end
-    object FTrack: TTyTrackEdit
-      Left = 240
-      Height = 28
-      Top = 360
-      Width = 180
-      MinValue = 0
-      MaxValue = 255
-      SliderWidth = 110
-    end
-    object L9: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 408
-      Width = 200
-      Caption = 'Colour (TTyColorBox):'
-    end
-    object FColor: TTyColorBox
-      Left = 240
-      Height = 28
-      Top = 404
-      Width = 180
-      OnChange = ShowPick
-    end
-    object L10: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 452
-      Width = 200
-      Caption = 'Font (TTyFontComboBox):'
-    end
-    object FFont: TTyFontComboBox
-      Left = 240
-      Height = 28
-      Top = 448
-      Width = 128
-      OnChange = FontPickChange
-    end
-    object FSize: TTyFontSizeComboBox
-      Left = 372
-      Height = 28
-      Top = 448
-      Width = 48
-      OnChange = FontPickChange
-    end
-    object L11: TTyLabel
-      Left = 440
-      Height = 20
-      Top = 52
-      Width = 190
-      Caption = 'Colour list (TTyColorListBox):'
-    end
-    object FColorList: TTyColorListBox
-      Left = 440
-      Height = 296
-      Top = 76
-      Width = 180
-      OnChange = ShowPick
-    end
-    object L12: TTyLabel
-      Left = 440
-      Height = 20
-      Top = 380
-      Width = 190
-      Caption = 'Font list (TTyFontListBox):'
-    end
-    object FFontList: TTyFontListBox
-      Left = 440
-      Height = 164
-      Top = 404
-      Width = 180
-      OnChange = FontPickChange
-    end
-    object L13: TTyLabel
-      Left = 640
-      Height = 20
-      Top = 52
-      Width = 190
-      Caption = 'Check list (TTyCheckListBox):'
-    end
-    object FCheckList: TTyCheckListBox
-      Left = 640
-      Height = 280
-      Top = 76
-      Width = 180
-      OnClickCheck = ChecksChanged
-    end
-    object L14: TTyLabel
-      Left = 640
-      Height = 32
-      Top = 368
-      Width = 190
-      Caption = 'Colour + more (TTyColorComboBox):'
-      WordWrap = True
-    end
-    object FColorCombo: TTyColorComboBox
-      Left = 640
-      Height = 28
-      Top = 404
-      Width = 180
-      MoreCaption = 'More colours…'
-      OnChange = ShowPick
-    end
-    object L23: TTyLabel
-      Left = 640
-      Height = 32
-      Top = 440
-      Width = 190
-      Caption = 'Checkable dropdown (TTyCheckComboBox):'
-      WordWrap = True
-    end
-    object FCheckCombo: TTyCheckComboBox
-      Left = 640
-      Height = 28
-      Top = 476
-      Width = 190
-      EmptyText = '(no style selected)'
-      OnChange = ChecksChanged
-    end
-    object L15: TTyLabel
-      Left = 840
-      Height = 20
-      Top = 52
-      Width = 200
-      AutoSize = True
-      Caption = 'Recently used (TTyMRUComboBox):'
-    end
-    object FMRU: TTyMRUComboBox
-      Left = 840
-      Height = 28
-      Top = 76
-      Width = 190
-      MaxItems = 6
-    end
-    object L16: TTyLabel
-      Left = 840
-      Height = 20
-      Top = 116
-      Width = 200
-      AutoSize = True
-      Caption = 'Image + text (TTyComboBoxEx):'
-    end
-    object FComboEx: TTyComboBoxEx
-      Left = 840
-      Height = 28
-      Top = 140
-      Width = 190
-    end
-    object L17: TTyLabel
-      Left = 840
-      Height = 20
-      Top = 180
-      Width = 200
-      AutoSize = True
-      Caption = 'Grouped combo (TTyOfficeComboBox):'
-    end
-    object FOfficeCombo: TTyOfficeComboBox
-      Left = 840
-      Height = 28
-      Top = 204
-      Width = 190
-    end
-    object L18: TTyLabel
-      Left = 840
-      Height = 20
-      Top = 244
-      Width = 200
-      AutoSize = True
-      Caption = 'Grouped list (TTyOfficeListBox):'
-    end
-    object FOfficeList: TTyOfficeListBox
-      Left = 840
-      Height = 150
-      Top = 268
-      Width = 190
-    end
-    object L19: TTyLabel
-      Left = 840
-      Height = 32
-      Top = 420
-      Width = 228
-      Caption = 'Swatch grid ColorGrid + lightness LColorPicker:'
-      WordWrap = True
-    end
-    object FColorGrid: TTyColorGrid
-      Left = 840
-      Height = 96
-      Top = 452
-      Width = 150
-      Columns = 8
-      Selected = clRed
-      OnChange = ShowPick
-    end
-    object FLColor: TTyLColorPicker
-      Left = 1000
-      Height = 96
-      Top = 452
-      Width = 28
-      Hue = 210
-      Sat = 0.8
-      Position = 0.6
-    end
-    object L20: TTyLabel
-      Left = 1080
-      Height = 20
-      Top = 52
-      Width = 220
-      AutoSize = True
-      Caption = 'HS square (TTyHSColorPicker):'
-    end
-    object FHS: TTyHSColorPicker
-      Left = 1080
-      Height = 130
-      Top = 76
-      Width = 180
-      Hue = 210
-      Sat = 0.8
-      Value = 0.6
-      OnChange = ShowPick
-    end
-    object L21: TTyLabel
-      Left = 1080
-      Height = 32
-      Top = 210
-      Width = 228
-      Caption = 'Rich-row list (TTyAdvancedListBox):'
-      WordWrap = True
-    end
-    object FAdvList: TTyAdvancedListBox
-      Left = 1080
-      Height = 150
-      Top = 242
-      Width = 200
-    end
-    object L22: TTyLabel
-      Left = 1080
-      Height = 32
-      Top = 394
-      Width = 228
-      Caption = 'Rich-row combo (TTyAdvancedComboBox):'
-      WordWrap = True
-    end
-    object FAdvCombo: TTyAdvancedComboBox
-      Left = 1080
-      Height = 28
-      Top = 428
-      Width = 200
-    end
-    object L24: TTyLabel
-      Left = 24
-      Height = 32
-      Top = 590
-      Width = 360
-      Caption = 'Name/value editor (TTyValueListEditor, click the value column / F2 to edit):'
-      WordWrap = True
-    end
-    object FVLE: TTyValueListEditor
-      Left = 24
-      Height = 160
-      Top = 624
-      Width = 360
-      KeyColumnWidth = 96
-    end
-    object L25: TTyLabel
-      Left = 410
-      Height = 20
-      Top = 600
-      Width = 260
-      AutoSize = True
-      Caption = 'Calculator value (TTyCalcEdit, click the end button):'
-    end
-    object FCalcEdit: TTyCalcEdit
-      Left = 410
-      Height = 28
-      Top = 624
-      Width = 200
-    end
-    object L26: TTyLabel
-      Left = 410
-      Height = 20
-      Top = 662
-      Width = 260
-      AutoSize = True
-      Caption = 'Calculator currency (SymbolBefore = False → 1,234.50 €):'
-    end
-    object FCalcCurr: TTyCalcCurrencyEdit
-      Left = 410
-      Height = 28
-      Top = 686
-      Width = 200
-      CurrencySymbol = ' €'
-      SymbolBefore = False
-    end
-    object FEcho: TTyLabel
-      Left = 24
-      Height = 20
-      Top = 496
-      Width = 400
-      Caption = 'Clamped value = 42.00'
-    end
-    object LHint: TTyLabel
-      Left = 24
-      Height = 40
-      Top = 536
-      Width = 400
-      Caption = 'Try: digits / minus / decimal point only; grouping drops on focus and returns on blur; >100 in the clamped field clamps back.'
-      WordWrap = True
-    end
-    object L27: TTyLabel
-      Left = 840
-      Height = 50
-      Top = 550
-      Width = 220
-      Caption = 'Every picker reports through OnChange — read Selected / SelectedColor:'
-      WordWrap = True
-    end
-    object PickPreview: TTyShape
-      Left = 840
-      Height = 40
-      Top = 602
-      Width = 40
-    end
-    object LblPick: TTyLabel
-      Left = 890
-      Height = 40
-      Top = 602
-      Width = 170
-      Caption = 'Picked: (click a swatch)'
-      WordWrap = True
-    end
-    object L28: TTyLabel
-      Left = 1080
-      Height = 36
-      Top = 470
-      Width = 228
-      Caption = 'SelectedFont + FontSize drive this preview (size capped at 28 to fit):'
-      WordWrap = True
-    end
-    object LblFontPreview: TTyLabel
-      Left = 1080
-      Height = 56
-      Top = 512
-      Width = 220
-      Caption = 'Handgloves'
-    end
-    object LblFontEcho: TTyLabel
-      Left = 1080
-      Height = 40
-      Top = 574
-      Width = 228
-      Caption = 'SelectedFont / FontSize land here'
-      WordWrap = True
-    end
-    object L29: TTyLabel
-      Left = 640
-      Height = 36
-      Top = 516
-      Width = 190
-      Caption = 'OnClickCheck / OnChange fire; read CheckedCount:'
-      WordWrap = True
-    end
-    object LblChecks: TTyLabel
-      Left = 640
-      Height = 40
-      Top = 554
-      Width = 190
-      Caption = 'CheckListBox: 0 · CheckComboBox: 0'
-      WordWrap = True
-    end
-    object ChkSheetLock: TTyCheckBox
-      Left = 24
+    Align = alTop
+    Caption = 'Rich Inputs  · TyControls'
+    TitleAlignment = taLeftJustify
+    object DarkSwitch: TTyToggleSwitch
+      Left = 952
       Height = 24
-      Top = 796
-      Width = 520
-      Caption = 'Lock the whole sheet — ValueListEditor.ReadOnly blocks every value cell'
-      OnChange = SheetLockChange
+      Top = 5
+      Width = 74
+      Anchors = [akTop, akRight]
+      Caption = 'Dark'
+      OnChange = DarkSwitchChange
     end
-    object L30: TTyLabel
-      Left = 800
-      Height = 20
-      Top = 652
-      Width = 220
-      Caption = 'Colour card (TTyColorPalette):'
+    object ThemeCombo: TTyComboBox
+      Left = 1034
+      Height = 26
+      Top = 4
+      Width = 120
+      Anchors = [akTop, akRight]
+      OnChange = ThemeComboChange
     end
-    object FPalette: TTyColorPalette
-      Left = 800
-      Height = 264
-      Top = 676
-      Width = 212
-      OnColorPicked = PaletteColorPicked
-    end
-    object L31: TTyLabel
-      Left = 1030
-      Height = 36
-      Top = 652
-      Width = 260
-      Caption = 'Colour tool buttons (TTyColorToolButton):'
-      WordWrap = True
-    end
-    object ToolsColor: TTyToolBar
-      Left = 1030
-      Height = 36
-      Top = 692
-      Width = 150
-      Align = alNone
-      ButtonHeight = 28
-      Indent = 4
+  end
+  object L1: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 56
+    Width = 200
+    Caption = 'Quantity (integer, Decimals=0):'
+  end
+  object FQty: TTyNumericEdit
+    Left = 240
+    Height = 28
+    Top = 52
+    Width = 180
+    Decimals = 0
+  end
+  object L2: TTyLabel
+    Left = 24
+    Height = 36
+    Top = 100
+    Width = 208
+    Caption = 'Amount (2 decimals + thousands separator):'
+    WordWrap = True
+  end
+  object FPrice: TTyNumericEdit
+    Left = 240
+    Height = 28
+    Top = 96
+    Width = 180
+  end
+  object L3: TTyLabel
+    Left = 24
+    Height = 36
+    Top = 144
+    Width = 208
+    Caption = 'Clamp (MinValue=0 / MaxValue=100):'
+    WordWrap = True
+  end
+  object FRanged: TTyNumericEdit
+    Left = 240
+    Height = 28
+    Top = 140
+    Width = 180
+    MinValue = 0
+    MaxValue = 100
+  end
+  object L4: TTyLabel
+    Left = 24
+    Height = 36
+    Top = 188
+    Width = 208
+    Caption = 'Currency (TTyCurrencyEdit, ¥):'
+    WordWrap = True
+  end
+  object FMoney: TTyCurrencyEdit
+    Left = 240
+    Height = 28
+    Top = 184
+    Width = 180
+    CurrencySymbol = '¥'
+  end
+  object L5: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 232
+    Width = 200
+    Caption = 'Date mask (00/00/0000):'
+  end
+  object FDate: TTyMaskEdit
+    Left = 240
+    Height = 28
+    Top = 228
+    Width = 180
+    Mask = '00/00/0000'
+  end
+  object L6: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 276
+    Width = 200
+    Caption = 'URL (TTyURLEdit, click →):'
+  end
+  object FUrl: TTyURLEdit
+    Left = 240
+    Height = 28
+    Top = 272
+    Width = 180
+    Text = 'https://github.com/ACTom/TyControls'
+  end
+  object L7: TTyLabel
+    Left = 24
+    Height = 36
+    Top = 320
+    Width = 208
+    Caption = 'Dropdown (TTyComboEdit hosts any popup):'
+    WordWrap = True
+  end
+  object FCombo: TTyComboEdit
+    Left = 240
+    Height = 28
+    Top = 316
+    Width = 180
+    OnDropDown = ComboDrop
+  end
+  object L8: TTyLabel
+    Left = 24
+    Height = 36
+    Top = 364
+    Width = 208
+    Caption = 'Slider value (TTyTrackEdit, 0..255):'
+    WordWrap = True
+  end
+  object FTrack: TTyTrackEdit
+    Left = 240
+    Height = 28
+    Top = 360
+    Width = 180
+    MinValue = 0
+    MaxValue = 255
+    SliderWidth = 110
+  end
+  object L9: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 408
+    Width = 200
+    Caption = 'Colour (TTyColorBox):'
+  end
+  object FColor: TTyColorBox
+    Left = 240
+    Height = 28
+    Top = 404
+    Width = 180
+    OnChange = ShowPick
+  end
+  object L10: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 452
+    Width = 200
+    Caption = 'Font (TTyFontComboBox):'
+  end
+  object FFont: TTyFontComboBox
+    Left = 240
+    Height = 28
+    Top = 448
+    Width = 128
+    OnChange = FontPickChange
+  end
+  object FSize: TTyFontSizeComboBox
+    Left = 372
+    Height = 28
+    Top = 448
+    Width = 48
+    OnChange = FontPickChange
+  end
+  object L11: TTyLabel
+    Left = 440
+    Height = 20
+    Top = 52
+    Width = 190
+    Caption = 'Colour list (TTyColorListBox):'
+  end
+  object FColorList: TTyColorListBox
+    Left = 440
+    Height = 296
+    Top = 76
+    Width = 180
+    OnChange = ShowPick
+  end
+  object L12: TTyLabel
+    Left = 440
+    Height = 20
+    Top = 380
+    Width = 190
+    Caption = 'Font list (TTyFontListBox):'
+  end
+  object FFontList: TTyFontListBox
+    Left = 440
+    Height = 164
+    Top = 404
+    Width = 180
+    OnChange = FontPickChange
+  end
+  object L13: TTyLabel
+    Left = 640
+    Height = 20
+    Top = 52
+    Width = 190
+    Caption = 'Check list (TTyCheckListBox):'
+  end
+  object FCheckList: TTyCheckListBox
+    Left = 640
+    Height = 280
+    Top = 76
+    Width = 180
+    OnClickCheck = ChecksChanged
+  end
+  object L14: TTyLabel
+    Left = 640
+    Height = 32
+    Top = 368
+    Width = 190
+    Caption = 'Colour + more (TTyColorComboBox):'
+    WordWrap = True
+  end
+  object FColorCombo: TTyColorComboBox
+    Left = 640
+    Height = 28
+    Top = 404
+    Width = 180
+    MoreCaption = 'More colours…'
+    OnChange = ShowPick
+  end
+  object L23: TTyLabel
+    Left = 640
+    Height = 32
+    Top = 440
+    Width = 190
+    Caption = 'Checkable dropdown (TTyCheckComboBox):'
+    WordWrap = True
+  end
+  object FCheckCombo: TTyCheckComboBox
+    Left = 640
+    Height = 28
+    Top = 476
+    Width = 190
+    EmptyText = '(no style selected)'
+    OnChange = ChecksChanged
+  end
+  object L15: TTyLabel
+    Left = 840
+    Height = 20
+    Top = 52
+    Width = 200
+    AutoSize = True
+    Caption = 'Recently used (TTyMRUComboBox):'
+  end
+  object FMRU: TTyMRUComboBox
+    Left = 840
+    Height = 28
+    Top = 76
+    Width = 190
+    MaxItems = 6
+  end
+  object L16: TTyLabel
+    Left = 840
+    Height = 20
+    Top = 116
+    Width = 200
+    AutoSize = True
+    Caption = 'Image + text (TTyComboBoxEx):'
+  end
+  object FComboEx: TTyComboBoxEx
+    Left = 840
+    Height = 28
+    Top = 140
+    Width = 190
+  end
+  object L17: TTyLabel
+    Left = 840
+    Height = 20
+    Top = 180
+    Width = 200
+    AutoSize = True
+    Caption = 'Grouped combo (TTyOfficeComboBox):'
+  end
+  object FOfficeCombo: TTyOfficeComboBox
+    Left = 840
+    Height = 28
+    Top = 204
+    Width = 190
+  end
+  object L18: TTyLabel
+    Left = 840
+    Height = 20
+    Top = 244
+    Width = 200
+    AutoSize = True
+    Caption = 'Grouped list (TTyOfficeListBox):'
+  end
+  object FOfficeList: TTyOfficeListBox
+    Left = 840
+    Height = 150
+    Top = 268
+    Width = 190
+  end
+  object L19: TTyLabel
+    Left = 840
+    Height = 32
+    Top = 420
+    Width = 228
+    Caption = 'Swatch grid ColorGrid + lightness LColorPicker:'
+    WordWrap = True
+  end
+  object FColorGrid: TTyColorGrid
+    Left = 840
+    Height = 96
+    Top = 452
+    Width = 150
+    Columns = 8
+    Selected = clRed
+    OnChange = ShowPick
+  end
+  object FLColor: TTyLColorPicker
+    Left = 1000
+    Height = 96
+    Top = 452
+    Width = 28
+    Hue = 210
+    Sat = 0.8
+    Position = 0.6
+  end
+  object L20: TTyLabel
+    Left = 1080
+    Height = 20
+    Top = 52
+    Width = 220
+    AutoSize = True
+    Caption = 'HS square (TTyHSColorPicker):'
+  end
+  object FHS: TTyHSColorPicker
+    Left = 1080
+    Height = 130
+    Top = 76
+    Width = 180
+    Hue = 210
+    Sat = 0.8
+    Value = 0.6
+    OnChange = ShowPick
+  end
+  object L21: TTyLabel
+    Left = 1080
+    Height = 32
+    Top = 210
+    Width = 228
+    Caption = 'Rich-row list (TTyAdvancedListBox):'
+    WordWrap = True
+  end
+  object FAdvList: TTyAdvancedListBox
+    Left = 1080
+    Height = 150
+    Top = 242
+    Width = 200
+  end
+  object L22: TTyLabel
+    Left = 1080
+    Height = 32
+    Top = 394
+    Width = 228
+    Caption = 'Rich-row combo (TTyAdvancedComboBox):'
+    WordWrap = True
+  end
+  object FAdvCombo: TTyAdvancedComboBox
+    Left = 1080
+    Height = 28
+    Top = 428
+    Width = 200
+  end
+  object L24: TTyLabel
+    Left = 24
+    Height = 32
+    Top = 590
+    Width = 360
+    Caption = 'Name/value editor (TTyValueListEditor, click the value column / F2 to edit):'
+    WordWrap = True
+  end
+  object FVLE: TTyValueListEditor
+    Left = 24
+    Height = 160
+    Top = 624
+    Width = 360
+    KeyColumnWidth = 96
+  end
+  object L25: TTyLabel
+    Left = 410
+    Height = 20
+    Top = 600
+    Width = 260
+    AutoSize = True
+    Caption = 'Calculator value (TTyCalcEdit, click the end button):'
+  end
+  object FCalcEdit: TTyCalcEdit
+    Left = 410
+    Height = 28
+    Top = 624
+    Width = 200
+  end
+  object L26: TTyLabel
+    Left = 410
+    Height = 20
+    Top = 662
+    Width = 260
+    AutoSize = True
+    Caption = 'Calculator currency (SymbolBefore = False → 1,234.50 €):'
+  end
+  object FCalcCurr: TTyCalcCurrencyEdit
+    Left = 410
+    Height = 28
+    Top = 686
+    Width = 200
+    CurrencySymbol = ' €'
+    SymbolBefore = False
+  end
+  object FEcho: TTyLabel
+    Left = 24
+    Height = 20
+    Top = 496
+    Width = 400
+    Caption = 'Clamped value = 42.00'
+  end
+  object LHint: TTyLabel
+    Left = 24
+    Height = 40
+    Top = 536
+    Width = 400
+    Caption = 'Try: digits / minus / decimal point only; grouping drops on focus and returns on blur; >100 in the clamped field clamps back.'
+    WordWrap = True
+  end
+  object L27: TTyLabel
+    Left = 840
+    Height = 50
+    Top = 550
+    Width = 220
+    Caption = 'Every picker reports through OnChange — read Selected / SelectedColor:'
+    WordWrap = True
+  end
+  object PickPreview: TTyShape
+    Left = 840
+    Height = 40
+    Top = 602
+    Width = 40
+  end
+  object LblPick: TTyLabel
+    Left = 890
+    Height = 40
+    Top = 602
+    Width = 170
+    Caption = 'Picked: (click a swatch)'
+    WordWrap = True
+  end
+  object L28: TTyLabel
+    Left = 1080
+    Height = 36
+    Top = 470
+    Width = 228
+    Caption = 'SelectedFont + FontSize drive this preview (size capped at 28 to fit):'
+    WordWrap = True
+  end
+  object LblFontPreview: TTyLabel
+    Left = 1080
+    Height = 56
+    Top = 512
+    Width = 220
+    Caption = 'Handgloves'
+  end
+  object LblFontEcho: TTyLabel
+    Left = 1080
+    Height = 40
+    Top = 574
+    Width = 228
+    Caption = 'SelectedFont / FontSize land here'
+    WordWrap = True
+  end
+  object L29: TTyLabel
+    Left = 640
+    Height = 36
+    Top = 516
+    Width = 190
+    Caption = 'OnClickCheck / OnChange fire; read CheckedCount:'
+    WordWrap = True
+  end
+  object LblChecks: TTyLabel
+    Left = 640
+    Height = 40
+    Top = 554
+    Width = 190
+    Caption = 'CheckListBox: 0 · CheckComboBox: 0'
+    WordWrap = True
+  end
+  object ChkSheetLock: TTyCheckBox
+    Left = 24
+    Height = 24
+    Top = 796
+    Width = 520
+    Caption = 'Lock the whole sheet — ValueListEditor.ReadOnly blocks every value cell'
+    OnChange = SheetLockChange
+  end
+  object L30: TTyLabel
+    Left = 800
+    Height = 20
+    Top = 652
+    Width = 220
+    Caption = 'Colour card (TTyColorPalette):'
+  end
+  object FPalette: TTyColorPalette
+    Left = 800
+    Height = 264
+    Top = 676
+    Width = 212
+    OnColorPicked = PaletteColorPicked
+  end
+  object L31: TTyLabel
+    Left = 1030
+    Height = 36
+    Top = 652
+    Width = 260
+    Caption = 'Colour tool buttons (TTyColorToolButton):'
+    WordWrap = True
+  end
+  object ToolsColor: TTyToolBar
+    Left = 1030
+    Height = 36
+    Top = 692
+    Width = 150
+    Align = alNone
+    ButtonHeight = 28
+    Indent = 4
+    ShowHint = True
+    StyleOverride = '--toolbar-icon-size: 16px;'
+    object BtnFontColor: TTyColorToolButton
+      Left = 4
+      Top = 4
+      Width = 42
+      Hint = 'Font colour'
       ShowHint = True
-      StyleOverride = '--toolbar-icon-size: 16px;'
-      object BtnFontColor: TTyColorToolButton
-        Left = 4
-        Top = 4
-        Width = 42
-        Hint = 'Font colour'
-        ShowHint = True
-        IconFont = LucideFont
-        GlyphName = 'baseline'
-        ShowCaption = False
-        SelectedColor = clRed
-        OnApplyColor = ColorApplied
-      end
-      object BtnFill: TTyColorToolButton
-        Left = 48
-        Top = 4
-        Width = 42
-        Hint = 'Fill colour'
-        ShowHint = True
-        IconFont = LucideFont
-        GlyphName = 'paint-bucket'
-        ShowCaption = False
-        SelectedColor = clYellow
-        Palette.Sections = [cpsNoColor, cpsTheme, cpsStandard, cpsRecent, cpsMoreColors]
-        OnApplyColor = ColorApplied
-      end
+      IconFont = LucideFont
+      GlyphName = 'baseline'
+      ShowCaption = False
+      SelectedColor = clRed
+      OnApplyColor = ColorApplied
     end
-    object LblColorEcho: TTyLabel
-      Left = 1030
-      Height = 60
-      Top = 736
-      Width = 260
-      Caption = 'Applied: (click a button, or pick in a card)'
-      WordWrap = True
+    object BtnFill: TTyColorToolButton
+      Left = 48
+      Top = 4
+      Width = 42
+      Hint = 'Fill colour'
+      ShowHint = True
+      IconFont = LucideFont
+      GlyphName = 'paint-bucket'
+      ShowCaption = False
+      SelectedColor = clYellow
+      Palette.Sections = [cpsNoColor, cpsTheme, cpsStandard, cpsRecent, cpsMoreColors]
+      OnApplyColor = ColorApplied
     end
+  end
+  object LblColorEcho: TTyLabel
+    Left = 1030
+    Height = 60
+    Top = 736
+    Width = 260
+    Caption = 'Applied: (click a button, or pick in a card)'
+    WordWrap = True
   end
   object LucideFont: TTyLucideIconFont
     Left = 40

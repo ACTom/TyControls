@@ -11,12 +11,11 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, LCLType, tyControls.Controller, tyControls.Form,
-  tyControls.FormSurface, tyControls.TyLabel, tyControls.Edit, tyControls.CheckBox, tyControls.ListBox,
+  tyControls.TyLabel, tyControls.Edit, tyControls.CheckBox, tyControls.ListBox,
   tyControls.Button, tyControls.RichEdit;
 
 type
   TLinkForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     LblAddress: TTyLabel;
     EdtAddress: TTyEdit;

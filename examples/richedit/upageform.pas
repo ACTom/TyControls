@@ -17,14 +17,13 @@ interface
 
 uses
   Classes, SysUtils, StrUtils, Types, LCLIntf, Forms, Controls, tyControls.Controller,
-  tyControls.Form, tyControls.FormSurface, tyControls.Button, tyControls.Panel,
+  tyControls.Form, tyControls.Button, tyControls.Panel,
   tyControls.PageControl, tyControls.TabSheet, tyControls.ScrollBox, tyControls.IconFont,
   tyControls.Icons.Lucide, tyControls.RichEdit.Text, tyControls.RichEdit.Builder,
   tyControls.RichEdit, upagesample;
 
 type
   TPageForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     Buttons: TTyPanel;
     BtnAppend: TTyButton;

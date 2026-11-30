@@ -11,155 +11,148 @@ object MainForm: TMainForm
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
   TitleBar = TitleBar1
-  object Surface: TTyFormSurface
+  object TitleBar1: TTyTitleBar
     Left = 0
-    Height = 560
+    Height = 34
     Top = 0
     Width = 720
-    Align = alClient
-    object TitleBar1: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 720
-      Align = alTop
-      Caption = 'Transitions  ·  TyControls'
-      object DarkSwitch: TTyToggleSwitch
-        Left = 370
-        Height = 24
-        Top = 5
-        Width = 74
-        Anchors = [akTop, akRight]
-        Caption = 'Dark'
-        OnChange = DarkSwitchChange
-      end
-      object ThemeCombo: TTyComboBox
-        Left = 454
-        Height = 26
-        Top = 4
-        Width = 120
-        Anchors = [akTop, akRight]
-        OnChange = ThemeComboChange
-      end
+    Align = alTop
+    Caption = 'Transitions  ·  TyControls'
+    object DarkSwitch: TTyToggleSwitch
+      Left = 370
+      Height = 24
+      Top = 5
+      Width = 74
+      Anchors = [akTop, akRight]
+      Caption = 'Dark'
+      OnChange = DarkSwitchChange
     end
-    object BtnFade: TTyButton
-      Left = 16
-      Height = 30
-      Top = 46
-      Width = 93
-      Caption = 'Fade window'
-      OnClick = BtnFadeClick
+    object ThemeCombo: TTyComboBox
+      Left = 454
+      Height = 26
+      Top = 4
+      Width = 120
+      Anchors = [akTop, akRight]
+      OnChange = ThemeComboChange
     end
-    object BtnUp: TTyButton
-      Left = 119
-      Height = 30
-      Top = 46
-      Width = 90
-      Caption = 'Slide top'
-      OnClick = BtnUpClick
+  end
+  object BtnFade: TTyButton
+    Left = 16
+    Height = 30
+    Top = 46
+    Width = 93
+    Caption = 'Fade window'
+    OnClick = BtnFadeClick
+  end
+  object BtnUp: TTyButton
+    Left = 119
+    Height = 30
+    Top = 46
+    Width = 90
+    Caption = 'Slide top'
+    OnClick = BtnUpClick
+  end
+  object BtnDown: TTyButton
+    Left = 219
+    Height = 30
+    Top = 46
+    Width = 90
+    Caption = 'Slide down'
+    OnClick = BtnDownClick
+  end
+  object BtnLeft: TTyButton
+    Left = 319
+    Height = 30
+    Top = 46
+    Width = 90
+    Caption = 'Slide left'
+    OnClick = BtnLeftClick
+  end
+  object BtnRight: TTyButton
+    Left = 419
+    Height = 30
+    Top = 46
+    Width = 93
+    Caption = 'Slide right'
+    OnClick = BtnRightClick
+  end
+  object BtnNone: TTyButton
+    Left = 522
+    Height = 30
+    Top = 46
+    Width = 93
+    Caption = 'None (snap)'
+    OnClick = BtnNoneClick
+  end
+  object BtnHide: TTyButton
+    Left = 625
+    Height = 30
+    Top = 46
+    Width = 90
+    Caption = 'Hide panel'
+    OnClick = BtnHideClick
+  end
+  object LblDuration: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 88
+    Width = 100
+    Caption = 'Duration (ms)'
+  end
+  object DurationBar: TTyTrackBar
+    Left = 122
+    Height = 28
+    Top = 84
+    Width = 210
+    Min = 0
+    Max = 1000
+    Position = 300
+    Frequency = 250
+    PageSize = 100
+    ShowValue = True
+  end
+  object LblDurationHint: TTyLabel
+    Left = 344
+    Height = 20
+    Top = 88
+    Width = 360
+    Caption = '0 = snap, no animation. API default: 200'
+  end
+  object LblFadeNote: TTyLabel
+    Left = 16
+    Height = 42
+    Top = 120
+    Width = 688
+    Caption = 'Watch the whole WINDOW, not the panel, on "Fade in (window)": ttFade animates a FORM''s AlphaBlend, is Windows-only, and degrades to a plain show on any other control.'
+    WordWrap = True
+  end
+  object LblCancelNote: TTyLabel
+    Left = 16
+    Height = 42
+    Top = 166
+    Width = 688
+    Caption = 'Set Duration to 1000, then click a second direction mid-slide: the in-flight transition is cancelled and replaced — one control never runs two at once.'
+    WordWrap = True
+  end
+  object Target: TTyPanel
+    Left = 160
+    Height = 330
+    Top = 216
+    Width = 400
+    object LblIn: TTyLabel
+      Left = 24
+      Height = 24
+      Top = 24
+      Width = 352
+      Caption = 'This panel reappears with the chosen transition'
     end
-    object BtnDown: TTyButton
-      Left = 219
-      Height = 30
-      Top = 46
-      Width = 90
-      Caption = 'Slide down'
-      OnClick = BtnDownClick
-    end
-    object BtnLeft: TTyButton
-      Left = 319
-      Height = 30
-      Top = 46
-      Width = 90
-      Caption = 'Slide left'
-      OnClick = BtnLeftClick
-    end
-    object BtnRight: TTyButton
-      Left = 419
-      Height = 30
-      Top = 46
-      Width = 93
-      Caption = 'Slide right'
-      OnClick = BtnRightClick
-    end
-    object BtnNone: TTyButton
-      Left = 522
-      Height = 30
-      Top = 46
-      Width = 93
-      Caption = 'None (snap)'
-      OnClick = BtnNoneClick
-    end
-    object BtnHide: TTyButton
-      Left = 625
-      Height = 30
-      Top = 46
-      Width = 90
-      Caption = 'Hide panel'
-      OnClick = BtnHideClick
-    end
-    object LblDuration: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 88
-      Width = 100
-      Caption = 'Duration (ms)'
-    end
-    object DurationBar: TTyTrackBar
-      Left = 122
-      Height = 28
-      Top = 84
-      Width = 210
-      Min = 0
-      Max = 1000
-      Position = 300
-      Frequency = 250
-      PageSize = 100
-      ShowValue = True
-    end
-    object LblDurationHint: TTyLabel
-      Left = 344
-      Height = 20
-      Top = 88
-      Width = 360
-      Caption = '0 = snap, no animation. API default: 200'
-    end
-    object LblFadeNote: TTyLabel
-      Left = 16
-      Height = 42
-      Top = 120
-      Width = 688
-      Caption = 'Watch the whole WINDOW, not the panel, on "Fade in (window)": ttFade animates a FORM''s AlphaBlend, is Windows-only, and degrades to a plain show on any other control.'
+    object LblHint: TTyLabel
+      Left = 24
+      Height = 72
+      Top = 60
+      Width = 352
+      Caption = 'Press "Hide panel", then any direction button: the panel is revealed from hidden. TyPlayTransition sets Visible itself.'
       WordWrap = True
-    end
-    object LblCancelNote: TTyLabel
-      Left = 16
-      Height = 42
-      Top = 166
-      Width = 688
-      Caption = 'Set Duration to 1000, then click a second direction mid-slide: the in-flight transition is cancelled and replaced — one control never runs two at once.'
-      WordWrap = True
-    end
-    object Target: TTyPanel
-      Left = 160
-      Height = 330
-      Top = 216
-      Width = 400
-      object LblIn: TTyLabel
-        Left = 24
-        Height = 24
-        Top = 24
-        Width = 352
-        Caption = 'This panel reappears with the chosen transition'
-      end
-      object LblHint: TTyLabel
-        Left = 24
-        Height = 72
-        Top = 60
-        Width = 352
-        Caption = 'Press "Hide panel", then any direction button: the panel is revealed from hidden. TyPlayTransition sets Visible itself.'
-        WordWrap = True
-      end
     end
   end
 end

@@ -69,7 +69,6 @@ uses
 
 type
   TMainForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     MainMenuBar: TTyMenuBar;
     ToolsStd: TTyToolBar;

@@ -12,145 +12,137 @@ object MainForm: TMainForm
   TitleBar = Bar
   MenuBar = TyMenuBar1
   CaptionAction = tcaRollUp
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 470
+    Height = 34
     Top = 0
     Width = 560
-    TabOrder = 0
-    Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 560
-      Align = alTop
-      Caption = 'Enhanced menu + double-click title bar to roll up  · TyControls'
-      TitleAlignment = taLeftJustify
-      object DarkSwitch: TTyToggleSwitch
-        Left = 212
-        Height = 24
-        Top = 5
-        Width = 74
-        Anchors = [akTop, akRight]
-        Caption = 'Dark'
-        OnChange = DarkSwitchChange
-      end
-      object ThemeCombo: TTyComboBox
-        Left = 294
-        Height = 26
-        Top = 4
-        Width = 120
-        Anchors = [akTop, akRight]
-        OnChange = ThemeComboChange
-      end
+    Align = alTop
+    Caption = 'Enhanced menu + double-click title bar to roll up  · TyControls'
+    TitleAlignment = taLeftJustify
+    object DarkSwitch: TTyToggleSwitch
+      Left = 212
+      Height = 24
+      Top = 5
+      Width = 74
+      Anchors = [akTop, akRight]
+      Caption = 'Dark'
+      OnChange = DarkSwitchChange
     end
-    object TyMenuBar1: TTyMenuBar
-      Left = 0
-      Height = 30
-      Top = 34
-      Width = 560
-      Align = alTop
-      Menu = MainMenu1
-    end
-    object LblMenuHint: TTyLabel
-      Left = 16
-      Height = 54
-      Top = 70
-      Width = 528
-      WordWrap = True
-      Caption = 'Menu bar: View has a Theme submenu (hover opens it; Right walks in, Left walks back out) and radio icon-size rows; Edit draws right-aligned shortcuts and greys out Redo.'
-    end
-    object LblPopupA: TTyLabel
-      Left = 16
-      Height = 54
-      Top = 130
-      Width = 260
-      WordWrap = True
-      Caption = 'TTyMenuEx: side banner, section headers, icon column, a check item, a "Send to" submenu and a bold Default row.'
-    end
-    object LblPopupB: TTyLabel
-      Left = 284
-      Height = 54
-      Top = 130
-      Width = 260
-      WordWrap = True
-      Caption = 'TTyPopupMenu: the same themed renderer with no images, no headers and no banner.'
-    end
-    object HintPanel: TTyPanel
-      Left = 16
-      Height = 64
-      Top = 190
-      Width = 260
-      Caption = 'Right-click: enhanced menu'
-      PopupMenu = Popup
-    end
-    object HintPanel2: TTyPanel
-      Left = 284
-      Height = 64
-      Top = 190
-      Width = 260
-      Caption = 'Right-click: plain themed menu'
-      PopupMenu = PlainPopup
-    end
-    object LblMiniBar: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 266
-      Width = 528
-      Caption = 'AutoSizeWidth = True shrinks a non-docked bar to fit its top items:'
-    end
-    object TyMenuBar2: TTyMenuBar
-      Left = 16
-      Height = 30
-      Top = 290
-      Width = 200
-      Menu = MiniMenu
-      AutoSizeWidth = True
-    end
-    object LblRollUp: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 330
-      Width = 528
-      Caption = 'Window roll-up: CaptionAction decides what a double-click on the title bar does.'
-    end
-    object BtnRollUp: TTyButton
-      Left = 16
-      Height = 32
-      Top = 354
-      Width = 140
-      Caption = 'Roll up / restore'
-      OnClick = RollUpClick
-    end
-    object LblCaptionAction: TTyLabel
-      Left = 170
-      Height = 32
-      Top = 354
-      Width = 110
-      Caption = 'CaptionAction:'
-    end
-    object CmbCaptionAction: TTyComboBox
-      Left = 286
+    object ThemeCombo: TTyComboBox
+      Left = 294
       Height = 26
-      Top = 357
-      Width = 150
-      Items.Strings = (
-        'tcaMaximize'
-        'tcaRollUp'
-        'tcaNone'
-      )
-      ItemIndex = 1
-      OnChange = CaptionActionChange
+      Top = 4
+      Width = 120
+      Anchors = [akTop, akRight]
+      OnChange = ThemeComboChange
     end
-    object StatusLabel: TTyLabel
-      Left = 16
-      Height = 54
-      Top = 398
-      Width = 528
-      WordWrap = True
-      Caption = 'Ready: shortcuts fire with the menu closed - press Ctrl+N. Submenus open on hover (Right walks in, Left walks back out). Greyed rows (Redo, Paste) are Enabled = False.'
-    end
+  end
+  object TyMenuBar1: TTyMenuBar
+    Left = 0
+    Height = 30
+    Top = 34
+    Width = 560
+    Align = alTop
+    Menu = MainMenu1
+  end
+  object LblMenuHint: TTyLabel
+    Left = 16
+    Height = 54
+    Top = 70
+    Width = 528
+    WordWrap = True
+    Caption = 'Menu bar: View has a Theme submenu (hover opens it; Right walks in, Left walks back out) and radio icon-size rows; Edit draws right-aligned shortcuts and greys out Redo.'
+  end
+  object LblPopupA: TTyLabel
+    Left = 16
+    Height = 54
+    Top = 130
+    Width = 260
+    WordWrap = True
+    Caption = 'TTyMenuEx: side banner, section headers, icon column, a check item, a "Send to" submenu and a bold Default row.'
+  end
+  object LblPopupB: TTyLabel
+    Left = 284
+    Height = 54
+    Top = 130
+    Width = 260
+    WordWrap = True
+    Caption = 'TTyPopupMenu: the same themed renderer with no images, no headers and no banner.'
+  end
+  object HintPanel: TTyPanel
+    Left = 16
+    Height = 64
+    Top = 190
+    Width = 260
+    Caption = 'Right-click: enhanced menu'
+    PopupMenu = Popup
+  end
+  object HintPanel2: TTyPanel
+    Left = 284
+    Height = 64
+    Top = 190
+    Width = 260
+    Caption = 'Right-click: plain themed menu'
+    PopupMenu = PlainPopup
+  end
+  object LblMiniBar: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 266
+    Width = 528
+    Caption = 'AutoSizeWidth = True shrinks a non-docked bar to fit its top items:'
+  end
+  object TyMenuBar2: TTyMenuBar
+    Left = 16
+    Height = 30
+    Top = 290
+    Width = 200
+    Menu = MiniMenu
+    AutoSizeWidth = True
+  end
+  object LblRollUp: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 330
+    Width = 528
+    Caption = 'Window roll-up: CaptionAction decides what a double-click on the title bar does.'
+  end
+  object BtnRollUp: TTyButton
+    Left = 16
+    Height = 32
+    Top = 354
+    Width = 140
+    Caption = 'Roll up / restore'
+    OnClick = RollUpClick
+  end
+  object LblCaptionAction: TTyLabel
+    Left = 170
+    Height = 32
+    Top = 354
+    Width = 110
+    Caption = 'CaptionAction:'
+  end
+  object CmbCaptionAction: TTyComboBox
+    Left = 286
+    Height = 26
+    Top = 357
+    Width = 150
+    Items.Strings = (
+      'tcaMaximize'
+      'tcaRollUp'
+      'tcaNone'
+    )
+    ItemIndex = 1
+    OnChange = CaptionActionChange
+  end
+  object StatusLabel: TTyLabel
+    Left = 16
+    Height = 54
+    Top = 398
+    Width = 528
+    WordWrap = True
+    Caption = 'Ready: shortcuts fire with the menu closed - press Ctrl+N. Submenus open on hover (Right walks in, Left walks back out). Greyed rows (Redo, Paste) are Enabled = False.'
   end
   object MainMenu1: TMainMenu
     object MnuFile: TMenuItem

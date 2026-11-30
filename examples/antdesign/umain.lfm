@@ -12,1509 +12,1501 @@ object MainForm: TMainForm
   OnResize = FormResize
   TitleBar = Bar
   TitleHeight = 48
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 660
+    Height = 48
     Top = 0
-    Width = 1023
+    Width = 1300
     TabOrder = 0
-    Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 48
-      Top = 0
-      Width = 1300
-      TabOrder = 0
-      Caption = 'TyControls Pro  ·  Ant Design Pro layout'
-      Align = alTop
-      object DarkSwitch: TTyToggleSwitch
-        Left = 718
-        Height = 28
-        Top = 10
-        Width = 114
-        TabOrder = 3
-        TabStop = True
-        Caption = 'Dark'
-        OnChange = DarkSwitchChange
-        Anchors = [akTop, akRight]
-      end
-      object ThemeCombo: TTyComboBox
-        Left = 846
-        Height = 38
-        Top = 5
-        Width = 150
-        TabOrder = 4
-        ItemIndex = -1
-        OnChange = ThemeComboChange
-        Anchors = [akTop, akRight]
-      end
-      object BtnUser: TTyMenuButton
-        Left = 526
-        Height = 38
-        Top = 5
-        Width = 184
-        TabOrder = 2
-        Caption = 'Administrator'
-        StyleClass = 'ghost'
-        Anchors = [akTop, akRight]
-        DropDownMenu = UserMenu
-      end
-    end
-    object Sider: TTyListGroupPanel
-      Left = 0
-      Height = 712
-      Top = 48
-      Width = 224
-      TabOrder = 1
-      ShowCollapseTrigger = True
-      HeaderHeight = 48
-      ItemHeight = 44
-      OnItemClick = SiderItemClick
-      Align = alLeft
-    end
-    object SiderSplit: TTySplitter
-      Cursor = crHSplit
-      Left = 216
-      Height = 712
-      Top = 48
-      Width = 5
-      TabOrder = 2
-      MinSize = 80
-    end
-    object Content: TTyPanel
-      Left = 221
-      Height = 712
-      Top = 48
-      Width = 899
+    Caption = 'TyControls Pro  ·  Ant Design Pro layout'
+    Align = alTop
+    object DarkSwitch: TTyToggleSwitch
+      Left = 718
+      Height = 28
+      Top = 10
+      Width = 114
       TabOrder = 3
+      TabStop = True
+      Caption = 'Dark'
+      OnChange = DarkSwitchChange
+      Anchors = [akTop, akRight]
+    end
+    object ThemeCombo: TTyComboBox
+      Left = 846
+      Height = 38
+      Top = 5
+      Width = 150
+      TabOrder = 4
+      ItemIndex = -1
+      OnChange = ThemeComboChange
+      Anchors = [akTop, akRight]
+    end
+    object BtnUser: TTyMenuButton
+      Left = 526
+      Height = 38
+      Top = 5
+      Width = 184
+      TabOrder = 2
+      Caption = 'Administrator'
+      StyleClass = 'ghost'
+      Anchors = [akTop, akRight]
+      DropDownMenu = UserMenu
+    end
+  end
+  object Sider: TTyListGroupPanel
+    Left = 0
+    Height = 712
+    Top = 48
+    Width = 224
+    TabOrder = 1
+    ShowCollapseTrigger = True
+    HeaderHeight = 48
+    ItemHeight = 44
+    OnItemClick = SiderItemClick
+    Align = alLeft
+  end
+  object SiderSplit: TTySplitter
+    Cursor = crHSplit
+    Left = 216
+    Height = 712
+    Top = 48
+    Width = 5
+    TabOrder = 2
+    MinSize = 80
+  end
+  object Content: TTyPanel
+    Left = 221
+    Height = 712
+    Top = 48
+    Width = 899
+    TabOrder = 3
+    Align = alClient
+    object TopBar: TTyPanel
+      Left = 0
+      Height = 56
+      Top = 0
+      Width = 899
+      TabOrder = 0
+      Align = alTop
+      object Crumb: TTyBreadcrumb
+        Left = 22
+        Height = 36
+        Top = 10
+        Width = 640
+        Items.Strings = (
+          'Home'
+          'Workbench'
+          'Dashboard'
+        )
+        OnCrumbClick = CrumbClick
+      end
+    end
+    object PageHost: TTyPageControl
+      Left = 0
+      Height = 670
+      Top = 56
+      Width = 899
+      TabOrder = 1
+      TabStop = False
+      TabHeight = 0
       Align = alClient
-      object TopBar: TTyPanel
+      ActivePageIndex = 0
+      object PgDashboard: TTyTabSheet
         Left = 0
-        Height = 56
+        Height = 770
         Top = 0
-        Width = 899
+        Width = 1065
         TabOrder = 0
-        Align = alTop
-        object Crumb: TTyBreadcrumb
-          Left = 22
-          Height = 36
-          Top = 10
-          Width = 640
-          Items.Strings = (
-            'Home'
-            'Workbench'
-            'Dashboard'
-          )
-          OnCrumbClick = CrumbClick
+        Caption = 'Dashboard'
+        object GridKPI: TTyGridPanel
+          Left = 24
+          Height = 196
+          Top = 16
+          Width = 1017
+          ColumnCount = 4
+          RowCount = 1
+          Spacing = 12
+          Anchors = [akLeft, akTop, akRight]
+          object KpiCell0: TTyGridCell
+            Col = 0
+            Row = 0
+            object CardVisits: TTyCard
+              Align = alClient
+              TabOrder = 0
+              Title = 'Visits today'
+              object SparkVisits: TTySparkline
+                Left = 16
+                Height = 112
+                Top = 74
+                Width = 200
+                MaxValue = 100
+                Align = alClient
+              end
+            end
+          end
+          object KpiCell1: TTyGridCell
+            Col = 1
+            Row = 0
+            object CardOrders: TTyCard
+              Align = alClient
+              TabOrder = 1
+              Title = 'Order volume'
+              object SparkOrders: TTySparkline
+                Left = 14
+                Height = 112
+                Top = 74
+                Width = 162
+                Style = ssBar
+                MaxValue = 100
+                Align = alClient
+              end
+            end
+          end
+          object KpiCell2: TTyGridCell
+            Col = 2
+            Row = 0
+            object CardCpu: TTyCard
+              Align = alClient
+              TabOrder = 2
+              Title = 'CPU usage'
+              object CircCpu: TTyCircularProgress
+                Left = 14
+                Height = 112
+                Top = 74
+                Width = 162
+                Position = 68
+                Thickness = 8
+                ValueFormat = '%.0f%%'
+                Align = alClient
+              end
+            end
+          end
+          object KpiCell3: TTyGridCell
+            Col = 3
+            Row = 0
+            object CardHealth: TTyCard
+              Align = alClient
+              TabOrder = 3
+              Title = 'Service health'
+              object MeterHealth: TTyMeter
+                Left = 14
+                Height = 112
+                Top = 74
+                Width = 162
+                Max = 100
+                Value = 86
+                ValueFormat = '%.0f'
+                Align = alClient
+              end
+            end
+          end
+        end
+        object GridMain: TTyGridPanel
+          Left = 24
+          Height = 384
+          Top = 228
+          Width = 1017
+          ColumnCount = 2
+          RowCount = 1
+          ColumnSizes = '2*, *'
+          Spacing = 12
+          Anchors = [akLeft, akTop, akRight]
+          object MainCell0: TTyGridCell
+            Col = 0
+            Row = 0
+            object CardChart: TTyCard
+              Align = alClient
+              TabOrder = 4
+              Title = 'Turnover / refunds, last six months'
+              object ChartSales: TTyChart
+                Left = 16
+                Height = 306
+                Top = 74
+                Width = 628
+                ChartType = ctBar
+                Series = <              
+                  item
+                    Name = 'Turnover'
+                    Values = '820,932,901,934,1290,1330'
+                  end              
+                  item
+                    Name = 'Refund'
+                    Values = '120,132,101,134,90,230'
+                  end>
+                Categories.Strings = (
+                  'Jan'
+                  'Feb'
+                  'Mar'
+                  'Apr'
+                  'May'
+                  'Jun'
+                )
+                Align = alClient
+              end
+            end
+          end
+          object MainCell1: TTyGridCell
+            Col = 1
+            Row = 0
+            object CardStatus: TTyCard
+              Align = alClient
+              TabOrder = 5
+              Title = 'System status'
+              ShowActions = True
+              object TagOnline: TTyTag
+                Left = 16
+                Height = 30
+                Top = 74
+                Width = 104
+                StyleClass = 'accent'
+                Caption = 'Running'
+              end
+              object TagBeta: TTyTag
+                Left = 126
+                Height = 30
+                Top = 74
+                Width = 82
+                Caption = 'Beta'
+                Closable = True
+                OnClose = TagClosed
+              end
+              object TagRisk: TTyTag
+                Left = 214
+                Height = 30
+                Top = 74
+                Width = 104
+                StyleClass = 'danger'
+                Caption = 'Pending'
+              end
+              object LblQueue: TTyLabel
+                Left = 16
+                Height = 58
+                Top = 114
+                Width = 288
+                WordWrap = True
+                Caption = 'Backlog tasks — the badge is attached, not built in'
+              end
+              object BtnQueue: TTyButton
+                Left = 16
+                Height = 38
+                Top = 182
+                Width = 200
+                TabOrder = 0
+                OnClick = QueueClick
+                StyleClass = 'ghost'
+                Caption = 'Task queue'
+                object BadgeQueue: TTyBadge
+                  Left = 76
+                  Height = 16
+                  Top = 2
+                  Width = 32
+                  Target = BtnQueue
+                  Value = 128
+                  Position = bpTopRight
+                end
+              end
+              object LblStatusNote: TTyLabel
+                Left = 16
+                Height = 92
+                Top = 232
+                Width = 288
+                WordWrap = True
+                Caption = 'TTyCard / TTyTag / TTyBadge landed in batch 1 — checked out on this page.'
+                Layout = tlTop
+                WordWrap = True
+              end
+              object BtnStatusDetail: TTyButton
+                Left = 16
+                Height = 38
+                Top = 336
+                Width = 132
+                TabOrder = 1
+                OnClick = StatusDetailClick
+                StyleClass = 'primary'
+                Caption = 'View details'
+              end
+            end
+          end
+        end
+        object LblDashNote: TTyLabel
+          Left = 20
+          Height = 48
+          Top = 628
+          Width = 1020
+          WordWrap = True
+          Caption = 'Dashboard: card content blocks · mini trend charts · ring progress · gauge dials · bar charts — all driven by theme tokens, they change with the skin.'
+          Anchors = [akTop, akLeft, akRight]
         end
       end
-      object PageHost: TTyPageControl
+      object PgList: TTyTabSheet
         Left = 0
-        Height = 670
-        Top = 56
-        Width = 899
+        Height = 770
+        Top = 1
+        Width = 1065
         TabOrder = 1
-        TabStop = False
-        TabHeight = 0
-        Align = alClient
-        ActivePageIndex = 0
-        object PgDashboard: TTyTabSheet
-          Left = 0
-          Height = 770
-          Top = 0
-          Width = 1065
-          TabOrder = 0
-          Caption = 'Dashboard'
-          object GridKPI: TTyGridPanel
-            Left = 24
-            Height = 196
-            Top = 16
-            Width = 1017
-            ColumnCount = 4
-            RowCount = 1
-            Spacing = 12
-            Anchors = [akLeft, akTop, akRight]
-            object KpiCell0: TTyGridCell
-              Col = 0
-              Row = 0
-              object CardVisits: TTyCard
-                Align = alClient
-                TabOrder = 0
-                Title = 'Visits today'
-                object SparkVisits: TTySparkline
-                  Left = 16
-                  Height = 112
-                  Top = 74
-                  Width = 200
-                  MaxValue = 100
-                  Align = alClient
-                end
-              end
-            end
-            object KpiCell1: TTyGridCell
-              Col = 1
-              Row = 0
-              object CardOrders: TTyCard
-                Align = alClient
-                TabOrder = 1
-                Title = 'Order volume'
-                object SparkOrders: TTySparkline
-                  Left = 14
-                  Height = 112
-                  Top = 74
-                  Width = 162
-                  Style = ssBar
-                  MaxValue = 100
-                  Align = alClient
-                end
-              end
-            end
-            object KpiCell2: TTyGridCell
-              Col = 2
-              Row = 0
-              object CardCpu: TTyCard
-                Align = alClient
-                TabOrder = 2
-                Title = 'CPU usage'
-                object CircCpu: TTyCircularProgress
-                  Left = 14
-                  Height = 112
-                  Top = 74
-                  Width = 162
-                  Position = 68
-                  Thickness = 8
-                  ValueFormat = '%.0f%%'
-                  Align = alClient
-                end
-              end
-            end
-            object KpiCell3: TTyGridCell
-              Col = 3
-              Row = 0
-              object CardHealth: TTyCard
-                Align = alClient
-                TabOrder = 3
-                Title = 'Service health'
-                object MeterHealth: TTyMeter
-                  Left = 14
-                  Height = 112
-                  Top = 74
-                  Width = 162
-                  Max = 100
-                  Value = 86
-                  ValueFormat = '%.0f'
-                  Align = alClient
-                end
-              end
-            end
-          end
-          object GridMain: TTyGridPanel
-            Left = 24
-            Height = 384
-            Top = 228
-            Width = 1017
-            ColumnCount = 2
-            RowCount = 1
-            ColumnSizes = '2*, *'
-            Spacing = 12
-            Anchors = [akLeft, akTop, akRight]
-            object MainCell0: TTyGridCell
-              Col = 0
-              Row = 0
-              object CardChart: TTyCard
-                Align = alClient
-                TabOrder = 4
-                Title = 'Turnover / refunds, last six months'
-                object ChartSales: TTyChart
-                  Left = 16
-                  Height = 306
-                  Top = 74
-                  Width = 628
-                  ChartType = ctBar
-                  Series = <              
-                    item
-                      Name = 'Turnover'
-                      Values = '820,932,901,934,1290,1330'
-                    end              
-                    item
-                      Name = 'Refund'
-                      Values = '120,132,101,134,90,230'
-                    end>
-                  Categories.Strings = (
-                    'Jan'
-                    'Feb'
-                    'Mar'
-                    'Apr'
-                    'May'
-                    'Jun'
-                  )
-                  Align = alClient
-                end
-              end
-            end
-            object MainCell1: TTyGridCell
-              Col = 1
-              Row = 0
-              object CardStatus: TTyCard
-                Align = alClient
-                TabOrder = 5
-                Title = 'System status'
-                ShowActions = True
-                object TagOnline: TTyTag
-                  Left = 16
-                  Height = 30
-                  Top = 74
-                  Width = 104
-                  StyleClass = 'accent'
-                  Caption = 'Running'
-                end
-                object TagBeta: TTyTag
-                  Left = 126
-                  Height = 30
-                  Top = 74
-                  Width = 82
-                  Caption = 'Beta'
-                  Closable = True
-                  OnClose = TagClosed
-                end
-                object TagRisk: TTyTag
-                  Left = 214
-                  Height = 30
-                  Top = 74
-                  Width = 104
-                  StyleClass = 'danger'
-                  Caption = 'Pending'
-                end
-                object LblQueue: TTyLabel
-                  Left = 16
-                  Height = 58
-                  Top = 114
-                  Width = 288
-                  WordWrap = True
-                  Caption = 'Backlog tasks — the badge is attached, not built in'
-                end
-                object BtnQueue: TTyButton
-                  Left = 16
-                  Height = 38
-                  Top = 182
-                  Width = 200
-                  TabOrder = 0
-                  OnClick = QueueClick
-                  StyleClass = 'ghost'
-                  Caption = 'Task queue'
-                  object BadgeQueue: TTyBadge
-                    Left = 76
-                    Height = 16
-                    Top = 2
-                    Width = 32
-                    Target = BtnQueue
-                    Value = 128
-                    Position = bpTopRight
-                  end
-                end
-                object LblStatusNote: TTyLabel
-                  Left = 16
-                  Height = 92
-                  Top = 232
-                  Width = 288
-                  WordWrap = True
-                  Caption = 'TTyCard / TTyTag / TTyBadge landed in batch 1 — checked out on this page.'
-                  Layout = tlTop
-                  WordWrap = True
-                end
-                object BtnStatusDetail: TTyButton
-                  Left = 16
-                  Height = 38
-                  Top = 336
-                  Width = 132
-                  TabOrder = 1
-                  OnClick = StatusDetailClick
-                  StyleClass = 'primary'
-                  Caption = 'View details'
-                end
-              end
-            end
-          end
-          object LblDashNote: TTyLabel
-            Left = 20
-            Height = 48
-            Top = 628
-            Width = 1020
-            WordWrap = True
-            Caption = 'Dashboard: card content blocks · mini trend charts · ring progress · gauge dials · bar charts — all driven by theme tokens, they change with the skin.'
-            Anchors = [akTop, akLeft, akRight]
+        Caption = 'List / grid'
+        object TagFilterAll: TTyTag
+          Left = 12
+          Height = 30
+          Top = 13
+          Width = 72
+          StyleClass = 'accent'
+          Caption = 'All'
+          OnClick = TagFilterClick
+        end
+        object TagFilterPub: TTyTag
+          Left = 92
+          Height = 30
+          Top = 13
+          Width = 112
+          Caption = 'Published'
+          Closable = True
+          OnClose = TagClosed
+          OnClick = TagFilterClick
+        end
+        object TagFilterDraft: TTyTag
+          Left = 212
+          Height = 30
+          Top = 13
+          Width = 100
+          Caption = 'Draft'
+          Closable = True
+          OnClose = TagClosed
+          OnClick = TagFilterClick
+        end
+        object BtnSelCount: TTyButton
+          Left = 763
+          Height = 38
+          Top = 10
+          Width = 168
+          TabOrder = 1
+          StyleClass = 'ghost'
+          Caption = 'Selected record'
+          Anchors = [akTop, akRight]
+          object BadgeSel: TTyBadge
+            Left = 112
+            Height = 16
+            Top = 2
+            Width = 16
+            Target = BtnSelCount
+            Position = bpTopRight
           end
         end
-        object PgList: TTyTabSheet
-          Left = 0
-          Height = 770
-          Top = 1
-          Width = 1065
+        object BtnToggleEmpty: TTyButton
+          Left = 943
+          Height = 38
+          Top = 10
+          Width = 110
+          TabOrder = 2
+          OnClick = ToggleEmptyClick
+          StyleClass = 'ghost'
+          Caption = 'Toggle empty'
+          Anchors = [akTop, akRight]
+        end
+        object GridOrders: TTyStringGrid
+          Left = 12
+          Height = 598
+          Top = 58
+          Width = 1041
+          TabOrder = 0
+          ReadOnly = True
+          SelectionMode = gsmRow
+          GridLineStyle = glsHorizontal
+          OnSelectionChanged = GridSelectionChanged
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object EmptyOrders: TTyEmpty
+          Left = 12
+          Height = 598
+          Top = 58
+          Width = 1041
+          TabOrder = 3
+          Description = 'No work orders — try a different filter, or create a new one'
+          ShowAction = True
+          Anchors = [akTop, akLeft, akRight]
+          object BtnEmptyNew: TTyButton
+            Left = 460
+            Height = 38
+            Top = 300
+            Width = 120
+            TabOrder = 0
+            OnClick = EmptyNewClick
+            StyleClass = 'primary'
+            Caption = 'New work order'
+          end
+        end
+        object LblPageInfo: TTyLabel
+          Left = 12
+          Height = 22
+          Top = 672
+          Width = 300
+          Caption = 'Page 1 / 195 · 3900 total'
+        end
+        object PagOrders: TTyPagination
+          Left = 493
+          Height = 40
+          Top = 666
+          Width = 560
+          TabOrder = 4
+          PageCount = 195
+          OnChange = PageChange
+          Anchors = [akTop, akRight]
+        end
+        object LblListNote: TTyLabel
+          Left = 12
+          Height = 40
+          Top = 712
+          Width = 1041
+          Caption = 'A real data table with TTyStringGrid: TTyTag filters on top, the grid in the middle, TTyPagination below — the web three-section layout. The status column is coloured by meaning, whole-row selection uses TTyBadge.'
+          Layout = tlTop
+          WordWrap = True
+          Anchors = [akTop, akLeft, akRight]
+        end
+      end
+      object PgForm: TTyTabSheet
+        Left = 0
+        Height = 770
+        Top = 1
+        Width = 1065
+        TabOrder = 2
+        Caption = 'Form / entry'
+        object CardForm: TTyCard
+          Left = 12
+          Height = 708
+          Top = 12
+          Width = 514
+          TabOrder = 0
+          Title = 'New work order'
+          ShowActions = True
+          object LblName: TTyLabel
+            Left = 12
+            Height = 22
+            Top = 76
+            Width = 84
+            Caption = 'Title'
+          end
+          object EdName: TTyEdit
+            Cursor = crIBeam
+            Left = 104
+            Height = 38
+            Top = 74
+            Width = 386
+            TabOrder = 0
+            TabStop = True
+            TextHint = 'Enter the work order title'
+          end
+          object LblAmount: TTyLabel
+            Left = 12
+            Height = 22
+            Top = 128
+            Width = 84
+            Caption = 'Amount'
+          end
+          object EdAmount: TTyNumericEdit
+            Cursor = crIBeam
+            Left = 104
+            Height = 38
+            Top = 126
+            Width = 386
+            TabOrder = 1
+            TabStop = True
+            Text = '1280.00'
+            Alignment = taRightJustify
+          end
+          object LblKind: TTyLabel
+            Left = 12
+            Height = 22
+            Top = 180
+            Width = 84
+            Caption = 'Type'
+          end
+          object CbKind: TTyComboBox
+            Left = 104
+            Height = 38
+            Top = 178
+            Width = 386
+            TabOrder = 2
+            Items.Strings = (
+              'Feature request'
+              'Defect'
+              'Consulting'
+              'Other'
+            )
+            ItemIndex = 0
+            Text = 'Feature request'
+          end
+          object LblDue: TTyLabel
+            Left = 12
+            Height = 22
+            Top = 232
+            Width = 84
+            Caption = 'Due date'
+          end
+          object DtDue: TTyDateTimePicker
+            Cursor = crArrow
+            Left = 104
+            Height = 38
+            Top = 230
+            Width = 386
+            TabOrder = 3
+            DateTime = 46220.9360946528
+            DroppedDown = False
+          end
+          object LblUrgent: TTyLabel
+            Left = 12
+            Height = 22
+            Top = 285
+            Width = 84
+            Caption = 'Urgent'
+          end
+          object SwUrgent: TTyToggleSwitch
+            Left = 104
+            Height = 28
+            Top = 283
+            Width = 90
+            TabOrder = 4
+            TabStop = True
+            Caption = 'On'
+          end
+          object LblWeight: TTyLabel
+            Left = 12
+            Height = 22
+            Top = 336
+            Width = 84
+            Caption = 'Weight'
+          end
+          object TrkWeight: TTyTrackBar
+            Left = 104
+            Height = 32
+            Top = 334
+            Width = 386
+            TabOrder = 5
+            Position = 60
+          end
+          object LblScore: TTyLabel
+            Left = 12
+            Height = 22
+            Top = 388
+            Width = 84
+            Caption = 'Satisfaction'
+          end
+          object RateScore: TTyRating
+            Left = 104
+            Height = 32
+            Top = 386
+            Width = 150
+            TabOrder = 6
+            Value = 4
+            AllowHalf = True
+          end
+          object ChkNotify: TTyCheckBox
+            Left = 104
+            Height = 26
+            Top = 438
+            Width = 180
+            TabOrder = 7
+            TabStop = True
+            State = cbChecked
+            Checked = True
+            Caption = 'Notify me when done'
+          end
+          object RgChannel: TTyRadioGroup
+            Left = 12
+            Height = 80
+            Top = 486
+            Width = 478
+            TabOrder = 8
+            Caption = 'Notification channel'
+            Items.Strings = (
+              'Email'
+              'SMS'
+              'Internal message'
+            )
+            Columns = 3
+            ItemIndex = 0
+          end
+          object LblColor: TTyLabel
+            Left = 12
+            Height = 22
+            Top = 592
+            Width = 84
+            Caption = 'Mark colour'
+          end
+          object BtnColor: TTyColorButton
+            Left = 104
+            Height = 38
+            Top = 590
+            Width = 152
+            TabOrder = 9
+            ShowText = True
+            DialogCaption = 'Choose mark colour'
+          end
+          object BtnSubmit: TTyButton
+            Left = 12
+            Height = 40
+            Top = 657
+            Width = 88
+            TabOrder = 10
+            OnClick = SubmitClick
+            StyleClass = 'primary'
+            Caption = '&Submit'
+          end
+          object BtnReset: TTyButton
+            Left = 108
+            Height = 40
+            Top = 657
+            Width = 88
+            TabOrder = 11
+            OnClick = ResetClick
+            Caption = '&Reset'
+          end
+        end
+        object CardFormTodo: TTyCard
+          Left = 538
+          Height = 690
+          Top = 12
+          Width = 515
           TabOrder = 1
-          Caption = 'List / grid'
-          object TagFilterAll: TTyTag
+          Title = 'Advanced entry'
+          object LblDept: TTyLabel
+            Left = 12
+            Height = 22
+            Top = 74
+            Width = 200
+            Caption = 'Owning department (tree dropdown)'
+          end
+          object TsDept: TTyTreeSelect
+            Left = 12
+            Height = 38
+            Top = 102
+            Width = 491
+            TabOrder = 0
+            TextHint = 'Please choose an owning department'
+            OnChange = AdvancedPickChange
+          end
+          object LblRegion: TTyLabel
+            Left = 12
+            Height = 22
+            Top = 154
+            Width = 200
+            Caption = 'Location (cascading select)'
+          end
+          object CasRegion: TTyCascader
+            Left = 12
+            Height = 38
+            Top = 182
+            Width = 491
+            TabOrder = 1
+            Nodes = <              
+              item
+                Caption = 'East China'
+                Children = <                  
+                  item
+                    Caption = 'Zhejiang'
+                    Children = <                      
+                      item
+                        Caption = 'Hangzhou'
+                        Children = <>
+                      end                      
+                      item
+                        Caption = 'Ningbo'
+                        Children = <>
+                      end>
+                  end                  
+                  item
+                    Caption = 'Jiangsu'
+                    Enabled = False
+                    Children = <                      
+                      item
+                        Caption = 'Nanjing'
+                        Children = <>
+                      end                      
+                      item
+                        Caption = 'Suzhou'
+                        Children = <>
+                      end>
+                  end>
+              end              
+              item
+                Caption = 'North China'
+                Children = <                  
+                  item
+                    Caption = 'Beijing'
+                    Children = <                      
+                      item
+                        Caption = 'Chaoyang District'
+                        Children = <>
+                      end                      
+                      item
+                        Caption = 'Haidian District'
+                        Children = <>
+                      end>
+                  end>
+              end              
+              item
+                Caption = 'South China'
+                Children = <                  
+                  item
+                    Caption = 'Guangdong'
+                    Children = <                      
+                      item
+                        Caption = 'Guangzhou'
+                        Children = <>
+                      end                      
+                      item
+                        Caption = 'Shenzhen'
+                        Children = <>
+                      end>
+                  end>
+              end>
+            Separator = ' / '
+            OnChange = AdvancedPickChange
+          end
+          object LblMembers: TTyLabel
+            Left = 12
+            Height = 22
+            Top = 234
+            Width = 200
+            Caption = 'Notify (transfer box)'
+          end
+          object TrfMembers: TTyTransfer
+            Left = 12
+            Height = 230
+            Top = 262
+            Width = 491
+            TabOrder = 2
+            Items.Strings = (
+              'Zhang San'
+              'Li Si'
+              'Wang Wu'
+              'Zhao Liu'
+              'Qian Qi'
+              'Sun Ba'
+            )
+            Selected.Strings = (
+              'Zhou Jiu'
+            )
+            OnChange = AdvancedPickChange
+            LeftTitle = 'candidate'
+            RightTitle = 'Selected'
+          end
+          object LblAdvPick: TTyLabel
+            Left = 12
+            Height = 54
+            Top = 516
+            Width = 491
+            Caption = 'The current selection will show here.'
+            Layout = tlTop
+            WordWrap = True
+          end
+          object LblFormTodoNote: TTyLabel
+            Left = 12
+            Height = 96
+            Top = 576
+            Width = 491
+            Caption = 'The tree dropdown''s hierarchy is built in code (a virtual tree''s nodes are pointers, the .lfm cannot hold them); the cascader''s option tree is a nested collection in the .lfm. One region in it is disabled: you can see Jiangsu but not pick it, and the column it would have opened never appears.'
+            Layout = tlTop
+            WordWrap = True
+          end
+        end
+      end
+      object PgFeedback: TTyTabSheet
+        Left = 0
+        Height = 770
+        Top = 1
+        Width = 1065
+        TabOrder = 3
+        Caption = 'Feedback'
+        object CardModal: TTyCard
+          Left = 12
+          Height = 270
+          Top = 12
+          Width = 514
+          TabOrder = 0
+          Title = 'Modal feedback (existing)'
+          object BtnMsg: TTyButton
+            Left = 12
+            Height = 38
+            Top = 74
+            Width = 114
+            TabOrder = 0
+            OnClick = MsgClick
+            Caption = 'Message prompt'
+          end
+          object BtnConfirm: TTyButton
+            Left = 134
+            Height = 38
+            Top = 74
+            Width = 114
+            TabOrder = 1
+            OnClick = ConfirmClick
+            Caption = 'Confirm dialog'
+          end
+          object BtnInput: TTyButton
+            Left = 256
+            Height = 38
+            Top = 74
+            Width = 110
+            TabOrder = 2
+            OnClick = InputClick
+            Caption = 'Input dialog'
+          end
+          object LblFeedback: TTyLabel
+            Left = 12
+            Height = 76
+            Top = 118
+            Width = 490
+            Caption = 'The dialog result will show here.'
+            Layout = tlTop
+            WordWrap = True
+          end
+        end
+        object CardProgress: TTyCard
+          Left = 538
+          Height = 270
+          Top = 12
+          Width = 515
+          TabOrder = 1
+          Title = 'Progress & busy'
+          object LblProgress: TTyLabel
+            Left = 12
+            Height = 20
+            Top = 74
+            Width = 380
+            Caption = 'Task progress: 45%'
+          end
+          object PbTask: TTyProgressBar
+            Left = 12
+            Height = 18
+            Top = 100
+            Width = 380
+            Position = 45
+          end
+          object BtnStep: TTyButton
+            Left = 12
+            Height = 38
+            Top = 128
+            Width = 88
+            TabOrder = 0
+            OnClick = StepClick
+            Caption = '+10%'
+          end
+          object Spinner: TTyActivityIndicator
+            Left = 440
+            Height = 56
+            Top = 82
+            Width = 56
+          end
+          object LblSpinner: TTyLabel
+            Left = 12
+            Height = 84
+            Top = 168
+            Width = 491
+            Caption = 'TTyActivityIndicator means "busy but no definite progress"; TTyProgressBar means definite progress.'
+            Layout = tlTop
+            WordWrap = True
+          end
+        end
+        object CardInline: TTyCard
+          Left = 12
+          Height = 468
+          Top = 294
+          Width = 514
+          TabOrder = 2
+          Title = 'Inline alert bar (TTyAlert)'
+          object AlertInfo: TTyAlert
+            Left = 12
+            Height = 57
+            Top = 74
+            AutoSize = True
+            Width = 490
+            Message = 'The system will undergo routine maintenance tonight from 23:00 to 23:30.'
+          end
+          object AlertSuccess: TTyAlert
+            Left = 12
+            Height = 57
+            Top = 141
+            AutoSize = True
+            Width = 490
+            AlertType = atSuccess
+            Message = 'Work order TY-2041 published.'
+            Closable = True
+            OnClose = AlertClosed
+          end
+          object AlertWarning: TTyAlert
+            Left = 12
+            Height = 93
+            Top = 208
+            AutoSize = True
+            Width = 490
+            AlertType = atWarning
+            Message = 'Archive disk usage has reached 86%'
+            Description = 'Above 90% will stop writing; please clean up in time.'
+          end
+          object AlertError: TTyAlert
+            Left = 12
+            Height = 57
+            Top = 311
+            AutoSize = True
+            Width = 490
+            AlertType = atError
+            Message = 'The connection to the settlement service has been lost.'
+            Closable = True
+            OnClose = AlertClosed
+          end
+          object LblAlertNote: TTyLabel
+            Left = 12
+            Height = 66
+            Top = 378
+            Width = 490
+            Caption = 'The alert bar stays on the page without interrupting; each of the four meanings picks its own icon + theme variant. Clicking × fires OnClose first, and it only hides if not vetoed.'
+            Layout = tlTop
+            WordWrap = True
+          end
+        end
+        object CardFloat: TTyCard
+          Left = 538
+          Height = 468
+          Top = 294
+          Width = 515
+          TabOrder = 3
+          Title = 'Popover feedback'
+          object BtnToast: TTyButton
+            Left = 12
+            Height = 38
+            Top = 74
+            Width = 135
+            TabOrder = 0
+            OnClick = ToastClick
+            Caption = 'Show notification'
+          end
+          object BtnToastErr: TTyButton
+            Left = 158
+            Height = 38
+            Top = 74
+            Width = 150
+            TabOrder = 1
+            OnClick = ToastErrClick
+            Caption = 'Sticky error toast'
+          end
+          object BtnPopover: TTyButton
+            Left = 12
+            Height = 38
+            Top = 124
+            Width = 125
+            TabOrder = 2
+            OnClick = PopoverClick
+            StyleClass = 'primary'
+            Caption = 'Open popover'
+          end
+          object SegPopPlace: TTySegmented
+            Left = 148
+            Height = 44
+            Top = 121
+            Width = 352
+            TabOrder = 4
+            Items.Strings = (
+              'Top'
+              'Right'
+              'Bottom'
+              'Left'
+            )
+            ItemIndex = 1
+            OnChange = SegPopPlaceChange
+          end
+          object LblFloatNote: TTyLabel
+            Left = 12
+            Height = 116
+            Top = 174
+            Width = 491
+            Caption = 'TTyNotification is a corner toast: non-intrusive, dismisses itself (the Duration=0 one stays until you close it, and it sits in the bottom-right corner — toasts sharing a corner stack in it). TTyPopover is an overlay that can host controls: the two buttons inside it are real, and it stays open when you click away because its content is a question.'
+            Layout = tlTop
+            WordWrap = True
+          end
+          object ChkPopAnim: TTyCheckBox
+            Left = 12
+            Height = 26
+            Top = 300
+            Width = 220
+            TabOrder = 5
+            TabStop = True
+            State = cbChecked
+            Checked = True
+            OnChange = PopAnimChange
+            Caption = 'Animate the popovers'
+          end
+          object BtnPopAccent: TTyButton
+            Left = 12
+            Height = 38
+            Top = 336
+            Width = 150
+            TabOrder = 6
+            OnClick = PopAccentClick
+            Caption = 'Accent popover'
+          end
+          object BtnPopFlyout: TTyButton
+            Left = 172
+            Height = 38
+            Top = 336
+            Width = 150
+            TabOrder = 7
+            OnClick = PopFlyoutClick
+            Caption = 'Flyout panel'
+          end
+          object LblPopMore: TTyLabel
+            Left = 12
+            Height = 66
+            Top = 384
+            Width = 491
+            Caption = 'The accent popover differs from the others only by its StyleOverride. The flyout panel has no arrow: it lies inside this card along its bottom edge, as long as that edge. Untick the box and both appear and go at once.'
+            Layout = tlTop
+            WordWrap = True
+          end
+          object PopAccentBox: TTyPanel
+            Left = 220
+            Height = 60
+            Top = 300
+            Width = 280
+            TabOrder = 8
+            StyleOverride = 'background: var(--accent); border-width: 0;'
+            object LblPopAccent: TTyLabel
+              Left = 10
+              Height = 44
+              Top = 8
+              Width = 260
+              Caption = 'Fill, ink and square corners come from this popover''s own StyleOverride.'
+              Layout = tlTop
+              WordWrap = True
+              StyleOverride = 'color: var(--on-accent);'
+            end
+          end
+          object FlyBox: TTyPanel
+            Left = 12
+            Height = 46
+            Top = 384
+            Width = 420
+            TabOrder = 9
+            object LblFly: TTyLabel
+              Left = 10
+              Height = 24
+              Top = 12
+              Width = 300
+              Caption = 'A flyout panel: no arrow, the width of its edge.'
+            end
+            object BtnFlyClose: TTyButton
+              Left = 320
+              Height = 32
+              Top = 6
+              Width = 80
+              TabOrder = 0
+              OnClick = FlyCloseClick
+              Caption = 'Close'
+            end
+          end
+          object PopBox: TTyPanel
+            Left = 12
+            Height = 116
+            Top = 250
+            Width = 360
+            TabOrder = 3
+            object LblPopBody: TTyLabel
+              Left = 10
+              Height = 48
+              Top = 8
+              Width = 336
+              Caption = 'All subscribers will be notified after publishing. Continue?'
+              Layout = tlTop
+              WordWrap = True
+            end
+            object BtnPopOk: TTyButton
+              Left = 10
+              Height = 38
+              Top = 70
+              Width = 121
+              TabOrder = 0
+              OnClick = PopOkClick
+              StyleClass = 'primary'
+              Caption = 'Confirm publish'
+            end
+            object BtnPopCancel: TTyButton
+              Left = 141
+              Height = 38
+              Top = 70
+              Width = 96
+              TabOrder = 1
+              OnClick = PopCancelClick
+              Caption = 'Reconsider'
+            end
+          end
+        end
+      end
+      object PgNav: TTyTabSheet
+        Left = 0
+        Height = 770
+        Top = 1
+        Width = 1065
+        TabOrder = 4
+        Caption = 'Navigation'
+        object NavMenuBar: TTyMenuBar
+          Left = 0
+          Height = 38
+          Top = 0
+          Width = 805
+          TabOrder = 0
+          TabStop = True
+          Menu = MainMenu1
+          Align = alTop
+        end
+        object NavToolBar: TTyToolBar
+          Left = 0
+          Height = 54
+          Top = 38
+          Width = 805
+          TabOrder = 1
+          ButtonHeight = 38
+          ButtonSpacing = 6
+          Indent = 8
+          object BtnNavNew: TTyButton
+            Left = 8
+            Height = 38
+            Top = 4
+            Width = 72
+            TabOrder = 0
+            OnClick = NavToolClick
+            Caption = 'New'
+          end
+          object BtnNavOpen: TTyButton
+            Left = 86
+            Height = 38
+            Top = 4
+            Width = 72
+            TabOrder = 1
+            OnClick = NavToolClick
+            Caption = 'Open'
+          end
+          object SepNav: TTyToolSeparator
+            Left = 164
+            Height = 28
+            Top = 8
+            Width = 8
+            TabOrder = 2
+          end
+          object BtnNavSave: TTyButton
+            Left = 178
+            Height = 38
+            Top = 4
+            Width = 72
+            TabOrder = 3
+            OnClick = NavToolClick
+            Caption = 'Save'
+          end
+        end
+        object CardTabs: TTyCard
+          Left = 12
+          Height = 252
+          Top = 104
+          Width = 514
+          TabOrder = 2
+          Title = 'Tab strip (TTyTabSet)'
+          object TabsDemo: TTyTabSet
+            Left = 16
+            Height = 38
+            Top = 74
+            Width = 482
+            TabOrder = 0
+            OnChange = TabsDemoChange
+            Tabs.Strings = (
+              'Overview'
+              'Detail'
+              'Log'
+            )
+          end
+          object TabsBody: TTyPanel
+            Left = 16
+            Height = 104
+            Top = 124
+            Width = 482
+            TabOrder = 1
+            object LblTabsBody: TTyLabel
+              Left = 14
+              Height = 84
+              Top = 12
+              Width = 454
+              Caption = 'Overview'#13#10'1,330 transactions this month · 230 refunds · fulfilment rate 82.7%'#13#10'vs last month +12.4%, mainly from the "Channel" group.'
+              Layout = tlTop
+              WordWrap = True
+            end
+          end
+        end
+        object CardSeg: TTyCard
+          Left = 538
+          Height = 252
+          Top = 104
+          Width = 515
+          TabOrder = 3
+          Title = 'Segmented control (TTySegmented)'
+          object SegRange: TTySegmented
+            Left = 16
+            Height = 44
+            Top = 74
+            Width = 280
+            TabOrder = 0
+            Items.Strings = (
+              'Day'
+              'Week'
+              'Month'
+            )
+            ItemIndex = 0
+            OnChange = SegRangeChange
+          end
+          object LblSegValue: TTyLabel
+            Left = 16
+            Height = 26
+            Top = 132
+            Width = 483
+            Caption = '1,330 transactions today · MoM +4.2%'
+          end
+          object LblSegTitle: TTyLabel
+            Left = 16
+            Height = 52
+            Top = 170
+            Width = 483
+            Caption = 'Switch a value, not a page — the segmented control "picks one", it hosts no page.'
+            Layout = tlTop
+            WordWrap = True
+          end
+        end
+        object CardSteps: TTyCard
+          Left = 12
+          Height = 210
+          Top = 368
+          Width = 514
+          TabOrder = 4
+          Title = 'Step bar (TTySteps)'
+          object StepsFlow: TTySteps
+            Left = 16
+            Height = 64
+            Top = 74
+            Width = 482
+            TabOrder = 0
+            Items.Strings = (
+              'Fill in the details'
+              'Confirm information'
+              'Done'
+            )
+            StepIndex = 1
+            ErrorIndex = 1
+            Clickable = True
+            OnChange = StepsFlowChange
+          end
+          object LblStepsTitle: TTyLabel
+            Left = 16
+            Height = 56
+            Top = 146
+            Width = 482
+            Caption = 'Clickable is on — click or use the arrow keys. Step 2 is marked failed (ErrorIndex): the error mark wins wherever it sits.'
+            Layout = tlTop
+            WordWrap = True
+          end
+        end
+        object CardCrumb: TTyCard
+          Left = 538
+          Height = 210
+          Top = 368
+          Width = 515
+          TabOrder = 5
+          Title = 'Breadcrumb (TTyBreadcrumb)'
+          object NavCrumb: TTyBreadcrumb
+            Left = 16
+            Height = 34
+            Top = 74
+            Width = 483
+            Items.Strings = (
+              'Home'
+              'Interaction'
+              'Navigation'
+            )
+            OnCrumbClick = NavCrumbClick
+          end
+          object LblCrumbTitle: TTyLabel
+            Left = 16
+            Height = 56
+            Top = 118
+            Width = 483
+            Caption = 'Same as the top bar; the last segment is "where you are", not a link, and does not respond to clicks.'
+            Layout = tlTop
+            WordWrap = True
+          end
+        end
+        object LblNavNote: TTyLabel
+          Left = 12
+          Height = 90
+          Top = 590
+          Width = 1041
+          Caption = 'TTyPageControl is this content area itself — the tab strip is hidden (TabHeight=0) and the page is switched by the selected item in the left Sider. TTyTabSet is different: it is a pure tab strip that hosts no page — the content panel above is swapped by the host itself according to TabIndex.'
+          Layout = tlTop
+          WordWrap = True
+        end
+      end
+      object PgData: TTyTabSheet
+        Left = 0
+        Height = 770
+        Top = 1
+        Width = 1065
+        TabOrder = 5
+        Caption = 'Data display'
+        object CardTree: TTyCard
+          Left = 12
+          Height = 340
+          Top = 12
+          Width = 339
+          TabOrder = 0
+          Title = 'Org tree'
+          object DataTree: TTyTreeView
+            Left = 12
+            Height = 240
+            Top = 74
+            Width = 231
+            TabOrder = 0
+            Header.Options = [hoVisible, hoColumnResize, hoShowSortGlyphs, hoHeaderClickAutoSort, hoDrag]
+            Indent = 14
+            Align = alClient
+            OnGetText = DataTreeGetText
+          end
+        end
+        object CardTags: TTyCard
+          Left = 363
+          Height = 340
+          Top = 12
+          Width = 339
+          TabOrder = 1
+          Title = 'Tags & badges'
+          object TagPublished: TTyTag
             Left = 12
             Height = 30
-            Top = 13
-            Width = 72
+            Top = 74
+            Width = 76
             StyleClass = 'accent'
-            Caption = 'All'
-            OnClick = TagFilterClick
-          end
-          object TagFilterPub: TTyTag
-            Left = 92
-            Height = 30
-            Top = 13
-            Width = 112
             Caption = 'Published'
-            Closable = True
-            OnClose = TagClosed
-            OnClick = TagFilterClick
           end
-          object TagFilterDraft: TTyTag
-            Left = 212
+          object TagDraft: TTyTag
+            Left = 96
             Height = 30
-            Top = 13
-            Width = 100
+            Top = 74
+            Width = 68
             Caption = 'Draft'
+          end
+          object TagBroken: TTyTag
+            Left = 172
+            Height = 30
+            Top = 74
+            Width = 68
+            StyleClass = 'danger'
+            Caption = 'Risk'
+          end
+          object TagRegion: TTyTag
+            Left = 12
+            Height = 30
+            Top = 106
+            Width = 110
+            Caption = 'East China region'
             Closable = True
             OnClose = TagClosed
-            OnClick = TagFilterClick
           end
-          object BtnSelCount: TTyButton
-            Left = 763
+          object TagOwner: TTyTag
+            Left = 130
+            Height = 30
+            Top = 106
+            Width = 106
+            Caption = 'I own'
+            Closable = True
+            OnClose = TagClosed
+          end
+          object LblBadgeHint: TTyLabel
+            Left = 12
+            Height = 20
+            Top = 140
+            Width = 230
+            Caption = 'Standalone badge (Target = nil):'
+          end
+          object BdgStandalone: TTyBadge
+            Left = 12
+            Height = 16
+            Top = 166
+            Width = 23
+            Value = 12
+          end
+          object BdgDot: TTyBadge
+            Left = 62
+            Height = 8
+            Top = 166
+            Width = 8
+            Value = 1
+            Dot = True
+          end
+          object BtnInbox: TTyButton
+            Left = 12
             Height = 38
-            Top = 10
-            Width = 168
-            TabOrder = 1
+            Top = 202
+            Width = 180
+            TabOrder = 0
             StyleClass = 'ghost'
-            Caption = 'Selected record'
-            Anchors = [akTop, akRight]
-            object BadgeSel: TTyBadge
-              Left = 112
+            Caption = 'Inbox'
+            object BdgInbox: TTyBadge
+              Left = 76
               Height = 16
               Top = 2
-              Width = 16
-              Target = BtnSelCount
+              Width = 32
+              Target = BtnInbox
+              Value = 128
               Position = bpTopRight
             end
           end
-          object BtnToggleEmpty: TTyButton
-            Left = 943
-            Height = 38
-            Top = 10
-            Width = 110
-            TabOrder = 2
-            OnClick = ToggleEmptyClick
-            StyleClass = 'ghost'
-            Caption = 'Toggle empty'
-            Anchors = [akTop, akRight]
-          end
-          object GridOrders: TTyStringGrid
+          object LblTagsNote: TTyLabel
             Left = 12
-            Height = 598
-            Top = 58
-            Width = 1041
-            TabOrder = 0
-            ReadOnly = True
-            SelectionMode = gsmRow
-            GridLineStyle = glsHorizontal
-            OnSelectionChanged = GridSelectionChanged
-            Anchors = [akTop, akLeft, akRight]
-          end
-          object EmptyOrders: TTyEmpty
-            Left = 12
-            Height = 598
-            Top = 58
-            Width = 1041
-            TabOrder = 3
-            Description = 'No work orders — try a different filter, or create a new one'
-            ShowAction = True
-            Anchors = [akTop, akLeft, akRight]
-            object BtnEmptyNew: TTyButton
-              Left = 460
-              Height = 38
-              Top = 300
-              Width = 120
-              TabOrder = 0
-              OnClick = EmptyNewClick
-              StyleClass = 'primary'
-              Caption = 'New work order'
-            end
-          end
-          object LblPageInfo: TTyLabel
-            Left = 12
-            Height = 22
-            Top = 672
-            Width = 300
-            Caption = 'Page 1 / 195 · 3900 total'
-          end
-          object PagOrders: TTyPagination
-            Left = 493
-            Height = 40
-            Top = 666
-            Width = 560
-            TabOrder = 4
-            PageCount = 195
-            OnChange = PageChange
-            Anchors = [akTop, akRight]
-          end
-          object LblListNote: TTyLabel
-            Left = 12
-            Height = 40
-            Top = 712
-            Width = 1041
-            Caption = 'A real data table with TTyStringGrid: TTyTag filters on top, the grid in the middle, TTyPagination below — the web three-section layout. The status column is coloured by meaning, whole-row selection uses TTyBadge.'
+            Height = 84
+            Top = 244
+            Width = 230
+            Caption = 'The variant is a StyleClass (accent / danger), not an enum; a badge > 99 shows 99+.'
             Layout = tlTop
             WordWrap = True
-            Anchors = [akTop, akLeft, akRight]
           end
         end
-        object PgForm: TTyTabSheet
-          Left = 0
-          Height = 770
-          Top = 1
-          Width = 1065
+        object CardImage: TTyCard
+          Left = 714
+          Height = 340
+          Top = 12
+          Width = 339
           TabOrder = 2
-          Caption = 'Form / entry'
-          object CardForm: TTyCard
+          Title = 'Picture'
+          object ImgView: TTyImageView
             Left = 12
-            Height = 708
-            Top = 12
-            Width = 514
+            Height = 240
+            Top = 74
+            Width = 223
             TabOrder = 0
-            Title = 'New work order'
-            ShowActions = True
-            object LblName: TTyLabel
-              Left = 12
-              Height = 22
-              Top = 76
-              Width = 84
-              Caption = 'Title'
-            end
-            object EdName: TTyEdit
-              Cursor = crIBeam
-              Left = 104
-              Height = 38
-              Top = 74
-              Width = 386
-              TabOrder = 0
-              TabStop = True
-              TextHint = 'Enter the work order title'
-            end
-            object LblAmount: TTyLabel
-              Left = 12
-              Height = 22
-              Top = 128
-              Width = 84
-              Caption = 'Amount'
-            end
-            object EdAmount: TTyNumericEdit
-              Cursor = crIBeam
-              Left = 104
-              Height = 38
-              Top = 126
-              Width = 386
-              TabOrder = 1
-              TabStop = True
-              Text = '1280.00'
-              Alignment = taRightJustify
-            end
-            object LblKind: TTyLabel
-              Left = 12
-              Height = 22
-              Top = 180
-              Width = 84
-              Caption = 'Type'
-            end
-            object CbKind: TTyComboBox
-              Left = 104
-              Height = 38
-              Top = 178
-              Width = 386
-              TabOrder = 2
-              Items.Strings = (
-                'Feature request'
-                'Defect'
-                'Consulting'
-                'Other'
-              )
-              ItemIndex = 0
-              Text = 'Feature request'
-            end
-            object LblDue: TTyLabel
-              Left = 12
-              Height = 22
-              Top = 232
-              Width = 84
-              Caption = 'Due date'
-            end
-            object DtDue: TTyDateTimePicker
-              Cursor = crArrow
-              Left = 104
-              Height = 38
-              Top = 230
-              Width = 386
-              TabOrder = 3
-              DateTime = 46220.9360946528
-              DroppedDown = False
-            end
-            object LblUrgent: TTyLabel
-              Left = 12
-              Height = 22
-              Top = 285
-              Width = 84
-              Caption = 'Urgent'
-            end
-            object SwUrgent: TTyToggleSwitch
-              Left = 104
-              Height = 28
-              Top = 283
-              Width = 90
-              TabOrder = 4
-              TabStop = True
-              Caption = 'On'
-            end
-            object LblWeight: TTyLabel
-              Left = 12
-              Height = 22
-              Top = 336
-              Width = 84
-              Caption = 'Weight'
-            end
-            object TrkWeight: TTyTrackBar
-              Left = 104
-              Height = 32
-              Top = 334
-              Width = 386
-              TabOrder = 5
-              Position = 60
-            end
-            object LblScore: TTyLabel
-              Left = 12
-              Height = 22
-              Top = 388
-              Width = 84
-              Caption = 'Satisfaction'
-            end
-            object RateScore: TTyRating
-              Left = 104
-              Height = 32
-              Top = 386
-              Width = 150
-              TabOrder = 6
-              Value = 4
-              AllowHalf = True
-            end
-            object ChkNotify: TTyCheckBox
-              Left = 104
-              Height = 26
-              Top = 438
-              Width = 180
-              TabOrder = 7
-              TabStop = True
-              State = cbChecked
-              Checked = True
-              Caption = 'Notify me when done'
-            end
-            object RgChannel: TTyRadioGroup
-              Left = 12
-              Height = 80
-              Top = 486
-              Width = 478
-              TabOrder = 8
-              Caption = 'Notification channel'
-              Items.Strings = (
-                'Email'
-                'SMS'
-                'Internal message'
-              )
-              Columns = 3
-              ItemIndex = 0
-            end
-            object LblColor: TTyLabel
-              Left = 12
-              Height = 22
-              Top = 592
-              Width = 84
-              Caption = 'Mark colour'
-            end
-            object BtnColor: TTyColorButton
-              Left = 104
-              Height = 38
-              Top = 590
-              Width = 152
-              TabOrder = 9
-              ShowText = True
-              DialogCaption = 'Choose mark colour'
-            end
-            object BtnSubmit: TTyButton
-              Left = 12
-              Height = 40
-              Top = 657
-              Width = 88
-              TabOrder = 10
-              OnClick = SubmitClick
-              StyleClass = 'primary'
-              Caption = '&Submit'
-            end
-            object BtnReset: TTyButton
-              Left = 108
-              Height = 40
-              Top = 657
-              Width = 88
-              TabOrder = 11
-              OnClick = ResetClick
-              Caption = '&Reset'
-            end
-          end
-          object CardFormTodo: TTyCard
-            Left = 538
-            Height = 690
-            Top = 12
-            Width = 515
-            TabOrder = 1
-            Title = 'Advanced entry'
-            object LblDept: TTyLabel
-              Left = 12
-              Height = 22
-              Top = 74
-              Width = 200
-              Caption = 'Owning department (tree dropdown)'
-            end
-            object TsDept: TTyTreeSelect
-              Left = 12
-              Height = 38
-              Top = 102
-              Width = 491
-              TabOrder = 0
-              TextHint = 'Please choose an owning department'
-              OnChange = AdvancedPickChange
-            end
-            object LblRegion: TTyLabel
-              Left = 12
-              Height = 22
-              Top = 154
-              Width = 200
-              Caption = 'Location (cascading select)'
-            end
-            object CasRegion: TTyCascader
-              Left = 12
-              Height = 38
-              Top = 182
-              Width = 491
-              TabOrder = 1
-              Nodes = <              
-                item
-                  Caption = 'East China'
-                  Children = <                  
-                    item
-                      Caption = 'Zhejiang'
-                      Children = <                      
-                        item
-                          Caption = 'Hangzhou'
-                          Children = <>
-                        end                      
-                        item
-                          Caption = 'Ningbo'
-                          Children = <>
-                        end>
-                    end                  
-                    item
-                      Caption = 'Jiangsu'
-                      Enabled = False
-                      Children = <                      
-                        item
-                          Caption = 'Nanjing'
-                          Children = <>
-                        end                      
-                        item
-                          Caption = 'Suzhou'
-                          Children = <>
-                        end>
-                    end>
-                end              
-                item
-                  Caption = 'North China'
-                  Children = <                  
-                    item
-                      Caption = 'Beijing'
-                      Children = <                      
-                        item
-                          Caption = 'Chaoyang District'
-                          Children = <>
-                        end                      
-                        item
-                          Caption = 'Haidian District'
-                          Children = <>
-                        end>
-                    end>
-                end              
-                item
-                  Caption = 'South China'
-                  Children = <                  
-                    item
-                      Caption = 'Guangdong'
-                      Children = <                      
-                        item
-                          Caption = 'Guangzhou'
-                          Children = <>
-                        end                      
-                        item
-                          Caption = 'Shenzhen'
-                          Children = <>
-                        end>
-                    end>
-                end>
-              Separator = ' / '
-              OnChange = AdvancedPickChange
-            end
-            object LblMembers: TTyLabel
-              Left = 12
-              Height = 22
-              Top = 234
-              Width = 200
-              Caption = 'Notify (transfer box)'
-            end
-            object TrfMembers: TTyTransfer
-              Left = 12
-              Height = 230
-              Top = 262
-              Width = 491
-              TabOrder = 2
-              Items.Strings = (
-                'Zhang San'
-                'Li Si'
-                'Wang Wu'
-                'Zhao Liu'
-                'Qian Qi'
-                'Sun Ba'
-              )
-              Selected.Strings = (
-                'Zhou Jiu'
-              )
-              OnChange = AdvancedPickChange
-              LeftTitle = 'candidate'
-              RightTitle = 'Selected'
-            end
-            object LblAdvPick: TTyLabel
-              Left = 12
-              Height = 54
-              Top = 516
-              Width = 491
-              Caption = 'The current selection will show here.'
-              Layout = tlTop
-              WordWrap = True
-            end
-            object LblFormTodoNote: TTyLabel
-              Left = 12
-              Height = 96
-              Top = 576
-              Width = 491
-              Caption = 'The tree dropdown''s hierarchy is built in code (a virtual tree''s nodes are pointers, the .lfm cannot hold them); the cascader''s option tree is a nested collection in the .lfm. One region in it is disabled: you can see Jiangsu but not pick it, and the column it would have opened never appears.'
-              Layout = tlTop
-              WordWrap = True
-            end
+            ZoomMin = 0.05
+            ZoomMax = 20
+            Align = alClient
           end
         end
-        object PgFeedback: TTyTabSheet
-          Left = 0
-          Height = 770
-          Top = 1
-          Width = 1065
+        object ExpData: TTyExPanel
+          Left = 12
+          Height = 128
+          Top = 364
+          Width = 1041
           TabOrder = 3
-          Caption = 'Feedback'
-          object CardModal: TTyCard
-            Left = 12
-            Height = 270
-            Top = 12
-            Width = 514
-            TabOrder = 0
-            Title = 'Modal feedback (existing)'
-            object BtnMsg: TTyButton
-              Left = 12
-              Height = 38
-              Top = 74
-              Width = 114
-              TabOrder = 0
-              OnClick = MsgClick
-              Caption = 'Message prompt'
-            end
-            object BtnConfirm: TTyButton
-              Left = 134
-              Height = 38
-              Top = 74
-              Width = 114
-              TabOrder = 1
-              OnClick = ConfirmClick
-              Caption = 'Confirm dialog'
-            end
-            object BtnInput: TTyButton
-              Left = 256
-              Height = 38
-              Top = 74
-              Width = 110
-              TabOrder = 2
-              OnClick = InputClick
-              Caption = 'Input dialog'
-            end
-            object LblFeedback: TTyLabel
-              Left = 12
-              Height = 76
-              Top = 118
-              Width = 490
-              Caption = 'The dialog result will show here.'
-              Layout = tlTop
-              WordWrap = True
-            end
-          end
-          object CardProgress: TTyCard
-            Left = 538
-            Height = 270
-            Top = 12
-            Width = 515
-            TabOrder = 1
-            Title = 'Progress & busy'
-            object LblProgress: TTyLabel
-              Left = 12
-              Height = 20
-              Top = 74
-              Width = 380
-              Caption = 'Task progress: 45%'
-            end
-            object PbTask: TTyProgressBar
-              Left = 12
-              Height = 18
-              Top = 100
-              Width = 380
-              Position = 45
-            end
-            object BtnStep: TTyButton
-              Left = 12
-              Height = 38
-              Top = 128
-              Width = 88
-              TabOrder = 0
-              OnClick = StepClick
-              Caption = '+10%'
-            end
-            object Spinner: TTyActivityIndicator
-              Left = 440
-              Height = 56
-              Top = 82
-              Width = 56
-            end
-            object LblSpinner: TTyLabel
-              Left = 12
-              Height = 84
-              Top = 168
-              Width = 491
-              Caption = 'TTyActivityIndicator means "busy but no definite progress"; TTyProgressBar means definite progress.'
-              Layout = tlTop
-              WordWrap = True
-            end
-          end
-          object CardInline: TTyCard
-            Left = 12
-            Height = 468
-            Top = 294
-            Width = 514
-            TabOrder = 2
-            Title = 'Inline alert bar (TTyAlert)'
-            object AlertInfo: TTyAlert
-              Left = 12
-              Height = 57
-              Top = 74
-              AutoSize = True
-              Width = 490
-              Message = 'The system will undergo routine maintenance tonight from 23:00 to 23:30.'
-            end
-            object AlertSuccess: TTyAlert
-              Left = 12
-              Height = 57
-              Top = 141
-              AutoSize = True
-              Width = 490
-              AlertType = atSuccess
-              Message = 'Work order TY-2041 published.'
-              Closable = True
-              OnClose = AlertClosed
-            end
-            object AlertWarning: TTyAlert
-              Left = 12
-              Height = 93
-              Top = 208
-              AutoSize = True
-              Width = 490
-              AlertType = atWarning
-              Message = 'Archive disk usage has reached 86%'
-              Description = 'Above 90% will stop writing; please clean up in time.'
-            end
-            object AlertError: TTyAlert
-              Left = 12
-              Height = 57
-              Top = 311
-              AutoSize = True
-              Width = 490
-              AlertType = atError
-              Message = 'The connection to the settlement service has been lost.'
-              Closable = True
-              OnClose = AlertClosed
-            end
-            object LblAlertNote: TTyLabel
-              Left = 12
-              Height = 66
-              Top = 378
-              Width = 490
-              Caption = 'The alert bar stays on the page without interrupting; each of the four meanings picks its own icon + theme variant. Clicking × fires OnClose first, and it only hides if not vetoed.'
-              Layout = tlTop
-              WordWrap = True
-            end
-          end
-          object CardFloat: TTyCard
-            Left = 538
-            Height = 468
-            Top = 294
-            Width = 515
-            TabOrder = 3
-            Title = 'Popover feedback'
-            object BtnToast: TTyButton
-              Left = 12
-              Height = 38
-              Top = 74
-              Width = 135
-              TabOrder = 0
-              OnClick = ToastClick
-              Caption = 'Show notification'
-            end
-            object BtnToastErr: TTyButton
-              Left = 158
-              Height = 38
-              Top = 74
-              Width = 150
-              TabOrder = 1
-              OnClick = ToastErrClick
-              Caption = 'Sticky error toast'
-            end
-            object BtnPopover: TTyButton
-              Left = 12
-              Height = 38
-              Top = 124
-              Width = 125
-              TabOrder = 2
-              OnClick = PopoverClick
-              StyleClass = 'primary'
-              Caption = 'Open popover'
-            end
-            object SegPopPlace: TTySegmented
-              Left = 148
-              Height = 44
-              Top = 121
-              Width = 352
-              TabOrder = 4
-              Items.Strings = (
-                'Top'
-                'Right'
-                'Bottom'
-                'Left'
-              )
-              ItemIndex = 1
-              OnChange = SegPopPlaceChange
-            end
-            object LblFloatNote: TTyLabel
-              Left = 12
-              Height = 116
-              Top = 174
-              Width = 491
-              Caption = 'TTyNotification is a corner toast: non-intrusive, dismisses itself (the Duration=0 one stays until you close it, and it sits in the bottom-right corner — toasts sharing a corner stack in it). TTyPopover is an overlay that can host controls: the two buttons inside it are real, and it stays open when you click away because its content is a question.'
-              Layout = tlTop
-              WordWrap = True
-            end
-            object ChkPopAnim: TTyCheckBox
-              Left = 12
-              Height = 26
-              Top = 300
-              Width = 220
-              TabOrder = 5
-              TabStop = True
-              State = cbChecked
-              Checked = True
-              OnChange = PopAnimChange
-              Caption = 'Animate the popovers'
-            end
-            object BtnPopAccent: TTyButton
-              Left = 12
-              Height = 38
-              Top = 336
-              Width = 150
-              TabOrder = 6
-              OnClick = PopAccentClick
-              Caption = 'Accent popover'
-            end
-            object BtnPopFlyout: TTyButton
-              Left = 172
-              Height = 38
-              Top = 336
-              Width = 150
-              TabOrder = 7
-              OnClick = PopFlyoutClick
-              Caption = 'Flyout panel'
-            end
-            object LblPopMore: TTyLabel
-              Left = 12
-              Height = 66
-              Top = 384
-              Width = 491
-              Caption = 'The accent popover differs from the others only by its StyleOverride. The flyout panel has no arrow: it lies inside this card along its bottom edge, as long as that edge. Untick the box and both appear and go at once.'
-              Layout = tlTop
-              WordWrap = True
-            end
-            object PopAccentBox: TTyPanel
-              Left = 220
-              Height = 60
-              Top = 300
-              Width = 280
-              TabOrder = 8
-              StyleOverride = 'background: var(--accent); border-width: 0;'
-              object LblPopAccent: TTyLabel
-                Left = 10
-                Height = 44
-                Top = 8
-                Width = 260
-                Caption = 'Fill, ink and square corners come from this popover''s own StyleOverride.'
-                Layout = tlTop
-                WordWrap = True
-                StyleOverride = 'color: var(--on-accent);'
-              end
-            end
-            object FlyBox: TTyPanel
-              Left = 12
-              Height = 46
-              Top = 384
-              Width = 420
-              TabOrder = 9
-              object LblFly: TTyLabel
-                Left = 10
-                Height = 24
-                Top = 12
-                Width = 300
-                Caption = 'A flyout panel: no arrow, the width of its edge.'
-              end
-              object BtnFlyClose: TTyButton
-                Left = 320
-                Height = 32
-                Top = 6
-                Width = 80
-                TabOrder = 0
-                OnClick = FlyCloseClick
-                Caption = 'Close'
-              end
-            end
-            object PopBox: TTyPanel
-              Left = 12
-              Height = 116
-              Top = 250
-              Width = 360
-              TabOrder = 3
-              object LblPopBody: TTyLabel
-                Left = 10
-                Height = 48
-                Top = 8
-                Width = 336
-                Caption = 'All subscribers will be notified after publishing. Continue?'
-                Layout = tlTop
-                WordWrap = True
-              end
-              object BtnPopOk: TTyButton
-                Left = 10
-                Height = 38
-                Top = 70
-                Width = 121
-                TabOrder = 0
-                OnClick = PopOkClick
-                StyleClass = 'primary'
-                Caption = 'Confirm publish'
-              end
-              object BtnPopCancel: TTyButton
-                Left = 141
-                Height = 38
-                Top = 70
-                Width = 96
-                TabOrder = 1
-                OnClick = PopCancelClick
-                Caption = 'Reconsider'
-              end
-            end
-          end
-        end
-        object PgNav: TTyTabSheet
-          Left = 0
-          Height = 770
-          Top = 1
-          Width = 1065
-          TabOrder = 4
-          Caption = 'Navigation'
-          object NavMenuBar: TTyMenuBar
-            Left = 0
-            Height = 38
-            Top = 0
-            Width = 805
-            TabOrder = 0
-            TabStop = True
-            Menu = MainMenu1
-            Align = alTop
-          end
-          object NavToolBar: TTyToolBar
-            Left = 0
-            Height = 54
-            Top = 38
-            Width = 805
-            TabOrder = 1
-            ButtonHeight = 38
-            ButtonSpacing = 6
-            Indent = 8
-            object BtnNavNew: TTyButton
-              Left = 8
-              Height = 38
-              Top = 4
-              Width = 72
-              TabOrder = 0
-              OnClick = NavToolClick
-              Caption = 'New'
-            end
-            object BtnNavOpen: TTyButton
-              Left = 86
-              Height = 38
-              Top = 4
-              Width = 72
-              TabOrder = 1
-              OnClick = NavToolClick
-              Caption = 'Open'
-            end
-            object SepNav: TTyToolSeparator
-              Left = 164
-              Height = 28
-              Top = 8
-              Width = 8
-              TabOrder = 2
-            end
-            object BtnNavSave: TTyButton
-              Left = 178
-              Height = 38
-              Top = 4
-              Width = 72
-              TabOrder = 3
-              OnClick = NavToolClick
-              Caption = 'Save'
-            end
-          end
-          object CardTabs: TTyCard
-            Left = 12
-            Height = 252
-            Top = 104
-            Width = 514
-            TabOrder = 2
-            Title = 'Tab strip (TTyTabSet)'
-            object TabsDemo: TTyTabSet
-              Left = 16
-              Height = 38
-              Top = 74
-              Width = 482
-              TabOrder = 0
-              OnChange = TabsDemoChange
-              Tabs.Strings = (
-                'Overview'
-                'Detail'
-                'Log'
-              )
-            end
-            object TabsBody: TTyPanel
-              Left = 16
-              Height = 104
-              Top = 124
-              Width = 482
-              TabOrder = 1
-              object LblTabsBody: TTyLabel
-                Left = 14
-                Height = 84
-                Top = 12
-                Width = 454
-                Caption = 'Overview'#13#10'1,330 transactions this month · 230 refunds · fulfilment rate 82.7%'#13#10'vs last month +12.4%, mainly from the "Channel" group.'
-                Layout = tlTop
-                WordWrap = True
-              end
-            end
-          end
-          object CardSeg: TTyCard
-            Left = 538
-            Height = 252
-            Top = 104
-            Width = 515
-            TabOrder = 3
-            Title = 'Segmented control (TTySegmented)'
-            object SegRange: TTySegmented
-              Left = 16
-              Height = 44
-              Top = 74
-              Width = 280
-              TabOrder = 0
-              Items.Strings = (
-                'Day'
-                'Week'
-                'Month'
-              )
-              ItemIndex = 0
-              OnChange = SegRangeChange
-            end
-            object LblSegValue: TTyLabel
-              Left = 16
-              Height = 26
-              Top = 132
-              Width = 483
-              Caption = '1,330 transactions today · MoM +4.2%'
-            end
-            object LblSegTitle: TTyLabel
-              Left = 16
-              Height = 52
-              Top = 170
-              Width = 483
-              Caption = 'Switch a value, not a page — the segmented control "picks one", it hosts no page.'
-              Layout = tlTop
-              WordWrap = True
-            end
-          end
-          object CardSteps: TTyCard
-            Left = 12
-            Height = 210
-            Top = 368
-            Width = 514
-            TabOrder = 4
-            Title = 'Step bar (TTySteps)'
-            object StepsFlow: TTySteps
-              Left = 16
-              Height = 64
-              Top = 74
-              Width = 482
-              TabOrder = 0
-              Items.Strings = (
-                'Fill in the details'
-                'Confirm information'
-                'Done'
-              )
-              StepIndex = 1
-              ErrorIndex = 1
-              Clickable = True
-              OnChange = StepsFlowChange
-            end
-            object LblStepsTitle: TTyLabel
-              Left = 16
-              Height = 56
-              Top = 146
-              Width = 482
-              Caption = 'Clickable is on — click or use the arrow keys. Step 2 is marked failed (ErrorIndex): the error mark wins wherever it sits.'
-              Layout = tlTop
-              WordWrap = True
-            end
-          end
-          object CardCrumb: TTyCard
-            Left = 538
-            Height = 210
-            Top = 368
-            Width = 515
-            TabOrder = 5
-            Title = 'Breadcrumb (TTyBreadcrumb)'
-            object NavCrumb: TTyBreadcrumb
-              Left = 16
-              Height = 34
-              Top = 74
-              Width = 483
-              Items.Strings = (
-                'Home'
-                'Interaction'
-                'Navigation'
-              )
-              OnCrumbClick = NavCrumbClick
-            end
-            object LblCrumbTitle: TTyLabel
-              Left = 16
-              Height = 56
-              Top = 118
-              Width = 483
-              Caption = 'Same as the top bar; the last segment is "where you are", not a link, and does not respond to clicks.'
-              Layout = tlTop
-              WordWrap = True
-            end
-          end
-          object LblNavNote: TTyLabel
-            Left = 12
-            Height = 90
-            Top = 590
-            Width = 1041
-            Caption = 'TTyPageControl is this content area itself — the tab strip is hidden (TabHeight=0) and the page is switched by the selected item in the left Sider. TTyTabSet is different: it is a pure tab strip that hosts no page — the content panel above is swapped by the host itself according to TabIndex.'
+          Caption = 'Collapse panel (≈ Ant Design''s Collapse)'
+          Anchors = [akTop, akLeft, akRight]
+          object LblExpBody: TTyLabel
+            Left = 16
+            Height = 60
+            Top = 54
+            Width = 1017
+            Caption = 'TTyExPanel carries the Collapse semantics: click the header to expand / collapse, the content area hosts child controls. We do not build a separate control for Ant Design''s Collapse.'
+            Anchors = [akTop, akLeft, akRight]
             Layout = tlTop
             WordWrap = True
-          end
-        end
-        object PgData: TTyTabSheet
-          Left = 0
-          Height = 770
-          Top = 1
-          Width = 1065
-          TabOrder = 5
-          Caption = 'Data display'
-          object CardTree: TTyCard
-            Left = 12
-            Height = 340
-            Top = 12
-            Width = 339
-            TabOrder = 0
-            Title = 'Org tree'
-            object DataTree: TTyTreeView
-              Left = 12
-              Height = 240
-              Top = 74
-              Width = 231
-              TabOrder = 0
-              Header.Options = [hoVisible, hoColumnResize, hoShowSortGlyphs, hoHeaderClickAutoSort, hoDrag]
-              Indent = 14
-              Align = alClient
-              OnGetText = DataTreeGetText
-            end
-          end
-          object CardTags: TTyCard
-            Left = 363
-            Height = 340
-            Top = 12
-            Width = 339
-            TabOrder = 1
-            Title = 'Tags & badges'
-            object TagPublished: TTyTag
-              Left = 12
-              Height = 30
-              Top = 74
-              Width = 76
-              StyleClass = 'accent'
-              Caption = 'Published'
-            end
-            object TagDraft: TTyTag
-              Left = 96
-              Height = 30
-              Top = 74
-              Width = 68
-              Caption = 'Draft'
-            end
-            object TagBroken: TTyTag
-              Left = 172
-              Height = 30
-              Top = 74
-              Width = 68
-              StyleClass = 'danger'
-              Caption = 'Risk'
-            end
-            object TagRegion: TTyTag
-              Left = 12
-              Height = 30
-              Top = 106
-              Width = 110
-              Caption = 'East China region'
-              Closable = True
-              OnClose = TagClosed
-            end
-            object TagOwner: TTyTag
-              Left = 130
-              Height = 30
-              Top = 106
-              Width = 106
-              Caption = 'I own'
-              Closable = True
-              OnClose = TagClosed
-            end
-            object LblBadgeHint: TTyLabel
-              Left = 12
-              Height = 20
-              Top = 140
-              Width = 230
-              Caption = 'Standalone badge (Target = nil):'
-            end
-            object BdgStandalone: TTyBadge
-              Left = 12
-              Height = 16
-              Top = 166
-              Width = 23
-              Value = 12
-            end
-            object BdgDot: TTyBadge
-              Left = 62
-              Height = 8
-              Top = 166
-              Width = 8
-              Value = 1
-              Dot = True
-            end
-            object BtnInbox: TTyButton
-              Left = 12
-              Height = 38
-              Top = 202
-              Width = 180
-              TabOrder = 0
-              StyleClass = 'ghost'
-              Caption = 'Inbox'
-              object BdgInbox: TTyBadge
-                Left = 76
-                Height = 16
-                Top = 2
-                Width = 32
-                Target = BtnInbox
-                Value = 128
-                Position = bpTopRight
-              end
-            end
-            object LblTagsNote: TTyLabel
-              Left = 12
-              Height = 84
-              Top = 244
-              Width = 230
-              Caption = 'The variant is a StyleClass (accent / danger), not an enum; a badge > 99 shows 99+.'
-              Layout = tlTop
-              WordWrap = True
-            end
-          end
-          object CardImage: TTyCard
-            Left = 714
-            Height = 340
-            Top = 12
-            Width = 339
-            TabOrder = 2
-            Title = 'Picture'
-            object ImgView: TTyImageView
-              Left = 12
-              Height = 240
-              Top = 74
-              Width = 223
-              TabOrder = 0
-              ZoomMin = 0.05
-              ZoomMax = 20
-              Align = alClient
-            end
-          end
-          object ExpData: TTyExPanel
-            Left = 12
-            Height = 128
-            Top = 364
-            Width = 1041
-            TabOrder = 3
-            Caption = 'Collapse panel (≈ Ant Design''s Collapse)'
-            Anchors = [akTop, akLeft, akRight]
-            object LblExpBody: TTyLabel
-              Left = 16
-              Height = 60
-              Top = 54
-              Width = 1017
-              Caption = 'TTyExPanel carries the Collapse semantics: click the header to expand / collapse, the content area hosts child controls. We do not build a separate control for Ant Design''s Collapse.'
-              Anchors = [akTop, akLeft, akRight]
-              Layout = tlTop
-              WordWrap = True
-            end
           end
         end
       end

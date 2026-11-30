@@ -53,7 +53,6 @@ type
 
   TMainForm = class(TTyForm)
     Bar: TTyTitleBar;
-    Surface: TTyFormSurface;
     DarkSwitch: TTyToggleSwitch;
     ThemeCombo: TTyComboBox;                   // title-bar built-in skin switcher
     AccentCombo: TTyComboBox;                  // Office-app accent presets (Word/Excel/PPT/…) + custom
@@ -1130,7 +1129,7 @@ begin
 
   // Status bar (bottom).
   FStatus := TTyStatusBar.Create(Self);
-  FStatus.Parent := Surface;
+  FStatus.Parent := Self;
   FStatus.Align := alBottom;
   FStatus.Panels.Add.Width := 320;
   FStatus.Panels.Add.Width := 140;
@@ -1192,7 +1191,7 @@ begin
 
   // The document tab area fills the middle (alClient).
   FDocPages := TTyPageControl.Create(Self);
-  FDocPages.Parent := Surface;
+  FDocPages.Parent := Self;
   FDocPages.Align := alClient;
   FDocPages.Controller := TyDefaultController;
   FDocPages.OnChange := @PageChanged;

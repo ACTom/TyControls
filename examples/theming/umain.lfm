@@ -11,252 +11,245 @@ object MainForm: TMainForm
   OnCreate = FormCreate
   OnDestroy = FormDestroy
   TitleBar = Bar
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 760
+    Height = 34
     Top = 0
     Width = 470
-    Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 470
-      Align = alTop
-      Caption = 'Theme system  · TyControls'
-      TitleAlignment = taLeftJustify
-      object ThemeCombo: TTyComboBox
-        Left = 202
-        Height = 26
-        Top = 4
-        Width = 120
-        Anchors = [akTop, akRight]
-        OnChange = ThemeComboChange
-      end
-    end
-    object BtnLight: TTyButton
-      Left = 16
-      Height = 34
-      Top = 52
-      Width = 116
-      Caption = 'Light'
-      StyleClass = 'primary'
-      OnClick = SwitchLight
-    end
-    object BtnDark: TTyButton
-      Left = 148
-      Height = 34
-      Top = 52
-      Width = 116
-      Caption = 'Dark'
-      OnClick = SwitchDark
-    end
-    object BtnGreen: TTyButton
-      Left = 280
-      Height = 34
-      Top = 52
-      Width = 116
-      Caption = 'Green'
-      OnClick = SwitchGreen
-    end
-    object BtnAccent: TTyButton
-      Left = 16
-      Height = 34
-      Top = 96
-      Width = 140
-      Caption = 'Accent colour…'
-      OnClick = PickAccent
-    end
-    object BtnAccentReset: TTyButton
-      Left = 164
-      Height = 34
-      Top = 96
-      Width = 128
-      Caption = 'Reset to default'
-      StyleClass = 'ghost'
-      Enabled = False
-      OnClick = ResetAccentClick
-    end
-    object LblStatus: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 144
-      Width = 430
-      Caption = 'Current theme: default'
-    end
-    object LblSample: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 176
-      Width = 300
-      Caption = 'Sample label TTyLabel'
-    end
-    object BtnSample: TTyButton
-      Left = 16
-      Height = 34
-      Top = 204
+    Align = alTop
+    Caption = 'Theme system  · TyControls'
+    TitleAlignment = taLeftJustify
+    object ThemeCombo: TTyComboBox
+      Left = 202
+      Height = 26
+      Top = 4
       Width = 120
-      Caption = 'Primary button'
-      StyleClass = 'primary'
+      Anchors = [akTop, akRight]
+      OnChange = ThemeComboChange
     end
-    object BtnGhost: TTyButton
-      Left = 148
-      Height = 34
-      Top = 204
-      Width = 100
-      Caption = 'Ghost button'
-      StyleClass = 'ghost'
-    end
-    object BtnDisabled: TTyButton
-      Left = 260
-      Height = 34
-      Top = 204
-      Width = 100
-      Caption = 'Disabled'
-      Enabled = False
-    end
-    object EdSample: TTyEdit
-      Left = 16
-      Height = 30
-      Top = 252
-      Width = 220
-      Text = 'Editable text box'
-    end
-    object ChkSample: TTyCheckBox
-      Left = 260
-      Height = 24
-      Top = 256
-      Width = 160
-      Caption = 'Checkbox example'
-      Checked = True
-    end
-    object ProgSample: TTyProgressBar
-      Left = 16
-      Height = 18
-      Top = 300
-      Width = 420
-      Min = 0
-      Max = 100
-      Position = 65
-    end
-    object LblAdvanced: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 330
-      Width = 438
-      Caption = 'Four more layers of the same theme system'
-    end
-    object BtnAuto: TTyButton
-      Left = 16
-      Height = 34
-      Top = 363
-      Width = 152
-      Caption = 'Auto (follow OS)'
-      StyleClass = 'ghost'
-      OnClick = SwitchAuto
-    end
-    object LblFollowHint: TTyLabel
-      Left = 180
-      Height = 48
-      Top = 356
-      Width = 274
-      AutoSize = False
-      WordWrap = True
-      Caption = 'Auto re-checks the OS scheme every 750 ms - flip Windows dark mode and the window follows.'
-    end
-    object SwitchDensity: TTyToggleSwitch
-      Left = 16
-      Height = 24
-      Top = 424
-      Width = 152
-      Caption = 'Modern density'
-      OnChange = DensityChange
-    end
-    object LblDensityHint: TTyLabel
-      Left = 180
-      Height = 48
-      Top = 412
-      Width = 274
-      AutoSize = False
-      WordWrap = True
-      Caption = 'Modern density keeps the skin colours but re-resolves radius, padding and control sizes.'
-    end
-    object ChkHotReload: TTyCheckBox
-      Left = 16
-      Height = 24
-      Top = 480
-      Width = 152
-      Caption = 'Hot-reload'
-      OnChange = HotReloadChange
-    end
-    object LblHotHint: TTyLabel
-      Left = 180
-      Height = 48
-      Top = 468
-      Width = 274
-      AutoSize = False
-      WordWrap = True
-      Caption = 'Watches ThemeFile only: ticking this loads green.tycss - edit and save it to see it reload.'
-    end
-    object BtnOverlay: TTyButton
-      Left = 16
-      Height = 34
-      Top = 531
-      Width = 152
-      Caption = 'Overlay a tweak'
-      OnClick = OverlayClick
-    end
-    object LblLayerHint: TTyLabel
-      Left = 180
-      Height = 48
-      Top = 524
-      Width = 274
-      AutoSize = False
-      WordWrap = True
-      Caption = 'Adds a CSS layer over the live theme: accent and radius change, the skin stays.'
-    end
-    object BtnCustom: TTyButton
-      Left = 16
-      Height = 34
-      Top = 587
-      Width = 152
-      Caption = 'Custom file'
-      OnClick = SwitchCustom
-    end
-    object LblCustomHint: TTyLabel
-      Left = 180
-      Height = 48
-      Top = 580
-      Width = 274
-      AutoSize = False
-      WordWrap = True
-      Caption = 'Loads custom.tycss from this example folder - the write-your-own-theme-file path.'
-    end
-    object BtnOverride: TTyButton
-      Left = 16
-      Height = 34
-      Top = 643
-      Width = 152
-      Caption = 'Overridden'
-      StyleOverride = 'background: var(--accent); color: #FFFFFF; border-radius: 14px;'
-    end
-    object LblOvrHint: TTyLabel
-      Left = 180
-      Height = 48
-      Top = 636
-      Width = 274
-      AutoSize = False
-      WordWrap = True
-      Caption = 'StyleOverride pins per-instance CSS above the theme; var(--accent) still tracks a skin switch.'
-    end
-    object LblListener: TTyLabel
-      Left = 16
-      Height = 44
-      Top = 692
-      Width = 438
-      AutoSize = False
-      WordWrap = True
-      Caption = 'Every theme, mode, accent, density or hot-reload change fires the change listeners on the controller - this window hooks one to re-skin its chrome.'
-    end
+  end
+  object BtnLight: TTyButton
+    Left = 16
+    Height = 34
+    Top = 52
+    Width = 116
+    Caption = 'Light'
+    StyleClass = 'primary'
+    OnClick = SwitchLight
+  end
+  object BtnDark: TTyButton
+    Left = 148
+    Height = 34
+    Top = 52
+    Width = 116
+    Caption = 'Dark'
+    OnClick = SwitchDark
+  end
+  object BtnGreen: TTyButton
+    Left = 280
+    Height = 34
+    Top = 52
+    Width = 116
+    Caption = 'Green'
+    OnClick = SwitchGreen
+  end
+  object BtnAccent: TTyButton
+    Left = 16
+    Height = 34
+    Top = 96
+    Width = 140
+    Caption = 'Accent colour…'
+    OnClick = PickAccent
+  end
+  object BtnAccentReset: TTyButton
+    Left = 164
+    Height = 34
+    Top = 96
+    Width = 128
+    Caption = 'Reset to default'
+    StyleClass = 'ghost'
+    Enabled = False
+    OnClick = ResetAccentClick
+  end
+  object LblStatus: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 144
+    Width = 430
+    Caption = 'Current theme: default'
+  end
+  object LblSample: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 176
+    Width = 300
+    Caption = 'Sample label TTyLabel'
+  end
+  object BtnSample: TTyButton
+    Left = 16
+    Height = 34
+    Top = 204
+    Width = 120
+    Caption = 'Primary button'
+    StyleClass = 'primary'
+  end
+  object BtnGhost: TTyButton
+    Left = 148
+    Height = 34
+    Top = 204
+    Width = 100
+    Caption = 'Ghost button'
+    StyleClass = 'ghost'
+  end
+  object BtnDisabled: TTyButton
+    Left = 260
+    Height = 34
+    Top = 204
+    Width = 100
+    Caption = 'Disabled'
+    Enabled = False
+  end
+  object EdSample: TTyEdit
+    Left = 16
+    Height = 30
+    Top = 252
+    Width = 220
+    Text = 'Editable text box'
+  end
+  object ChkSample: TTyCheckBox
+    Left = 260
+    Height = 24
+    Top = 256
+    Width = 160
+    Caption = 'Checkbox example'
+    Checked = True
+  end
+  object ProgSample: TTyProgressBar
+    Left = 16
+    Height = 18
+    Top = 300
+    Width = 420
+    Min = 0
+    Max = 100
+    Position = 65
+  end
+  object LblAdvanced: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 330
+    Width = 438
+    Caption = 'Four more layers of the same theme system'
+  end
+  object BtnAuto: TTyButton
+    Left = 16
+    Height = 34
+    Top = 363
+    Width = 152
+    Caption = 'Auto (follow OS)'
+    StyleClass = 'ghost'
+    OnClick = SwitchAuto
+  end
+  object LblFollowHint: TTyLabel
+    Left = 180
+    Height = 48
+    Top = 356
+    Width = 274
+    AutoSize = False
+    WordWrap = True
+    Caption = 'Auto re-checks the OS scheme every 750 ms - flip Windows dark mode and the window follows.'
+  end
+  object SwitchDensity: TTyToggleSwitch
+    Left = 16
+    Height = 24
+    Top = 424
+    Width = 152
+    Caption = 'Modern density'
+    OnChange = DensityChange
+  end
+  object LblDensityHint: TTyLabel
+    Left = 180
+    Height = 48
+    Top = 412
+    Width = 274
+    AutoSize = False
+    WordWrap = True
+    Caption = 'Modern density keeps the skin colours but re-resolves radius, padding and control sizes.'
+  end
+  object ChkHotReload: TTyCheckBox
+    Left = 16
+    Height = 24
+    Top = 480
+    Width = 152
+    Caption = 'Hot-reload'
+    OnChange = HotReloadChange
+  end
+  object LblHotHint: TTyLabel
+    Left = 180
+    Height = 48
+    Top = 468
+    Width = 274
+    AutoSize = False
+    WordWrap = True
+    Caption = 'Watches ThemeFile only: ticking this loads green.tycss - edit and save it to see it reload.'
+  end
+  object BtnOverlay: TTyButton
+    Left = 16
+    Height = 34
+    Top = 531
+    Width = 152
+    Caption = 'Overlay a tweak'
+    OnClick = OverlayClick
+  end
+  object LblLayerHint: TTyLabel
+    Left = 180
+    Height = 48
+    Top = 524
+    Width = 274
+    AutoSize = False
+    WordWrap = True
+    Caption = 'Adds a CSS layer over the live theme: accent and radius change, the skin stays.'
+  end
+  object BtnCustom: TTyButton
+    Left = 16
+    Height = 34
+    Top = 587
+    Width = 152
+    Caption = 'Custom file'
+    OnClick = SwitchCustom
+  end
+  object LblCustomHint: TTyLabel
+    Left = 180
+    Height = 48
+    Top = 580
+    Width = 274
+    AutoSize = False
+    WordWrap = True
+    Caption = 'Loads custom.tycss from this example folder - the write-your-own-theme-file path.'
+  end
+  object BtnOverride: TTyButton
+    Left = 16
+    Height = 34
+    Top = 643
+    Width = 152
+    Caption = 'Overridden'
+    StyleOverride = 'background: var(--accent); color: #FFFFFF; border-radius: 14px;'
+  end
+  object LblOvrHint: TTyLabel
+    Left = 180
+    Height = 48
+    Top = 636
+    Width = 274
+    AutoSize = False
+    WordWrap = True
+    Caption = 'StyleOverride pins per-instance CSS above the theme; var(--accent) still tracks a skin switch.'
+  end
+  object LblListener: TTyLabel
+    Left = 16
+    Height = 44
+    Top = 692
+    Width = 438
+    AutoSize = False
+    WordWrap = True
+    Caption = 'Every theme, mode, accent, density or hot-reload change fires the change listeners on the controller - this window hooks one to re-skin its chrome.'
   end
 end

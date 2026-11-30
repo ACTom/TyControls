@@ -62,7 +62,6 @@ type
 
   TMainForm = class(TTyForm)
     Bar: TTyTitleBar;
-    Surface: TTyFormSurface;
     Pages: TTyPageControl;
     LblStatus: TTyLabel;
     ThemeCombo: TTyComboBox;

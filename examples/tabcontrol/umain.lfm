@@ -10,253 +10,246 @@ object MainForm: TMainForm
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
   TitleBar = Bar
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 590
+    Height = 34
     Top = 0
     Width = 560
-    Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 560
-      Align = alTop
-      Caption = 'TTyPageControl  · TyControls'
-      TitleAlignment = taLeftJustify
-      object DarkSwitch: TTyToggleSwitch
-        Left = 212
-        Height = 24
-        Top = 5
-        Width = 74
-        Anchors = [akTop, akRight]
-        Caption = 'Dark'
-        OnChange = DarkSwitchChange
-      end
-      object ThemeCombo: TTyComboBox
-        Left = 294
-        Height = 26
-        Top = 4
-        Width = 120
-        Anchors = [akTop, akRight]
-        OnChange = ThemeComboChange
-      end
+    Align = alTop
+    Caption = 'TTyPageControl  · TyControls'
+    TitleAlignment = taLeftJustify
+    object DarkSwitch: TTyToggleSwitch
+      Left = 212
+      Height = 24
+      Top = 5
+      Width = 74
+      Anchors = [akTop, akRight]
+      Caption = 'Dark'
+      OnChange = DarkSwitchChange
     end
-    object PageCtrl: TTyPageControl
-      Left = 16
-      Height = 296
-      Top = 48
-      Width = 528
-      TabHeight = 32
-      TabsClosable = True
-      ActivePageIndex = 0
-      OnChange = PageChanged
-      OnChanging = PageChanging
-      OnTabClose = PageClosing
-      OnReorder = PagesReordered
-      object PgGeneral: TTyTabSheet
-        Left = 0
-        Height = 264
-        Top = 32
-        Width = 528
-        Caption = '&Normal'
-        object LblUser: TTyLabel
-          Left = 16
-          Height = 22
-          Top = 20
-          Width = 80
-          Caption = 'Username:'
-        end
-        object EdUser: TTyEdit
-          Left = 100
-          Height = 30
-          Top = 16
-          Width = 200
-          Text = 'admin'
-        end
-        object BtnOK1: TTyButton
-          Left = 16
-          Height = 30
-          Top = 60
-          Width = 90
-          Caption = 'OK'
-          StyleClass = 'primary'
-        end
-        object BtnCancel1: TTyButton
-          Left = 116
-          Height = 30
-          Top = 60
-          Width = 90
-          Caption = 'Cancel'
-        end
-      end
-      object PgAppearance: TTyTabSheet
-        Left = 0
-        Height = 264
-        Top = 32
-        Width = 528
-        Caption = 'A&ppearance'
-        object LblAppearance: TTyLabel
-          Left = 16
-          Height = 22
-          Top = 20
-          Width = 460
-          Caption = 'This is the "Appearance" page, where theme-related options can go.'
-        end
-        object BtnLight: TTyButton
-          Left = 16
-          Height = 30
-          Top = 56
-          Width = 90
-          Caption = 'Light'
-        end
-        object BtnDark: TTyButton
-          Left = 116
-          Height = 30
-          Top = 56
-          Width = 90
-          Caption = 'Dark'
-        end
-      end
-      object PgAbout: TTyTabSheet
-        Left = 0
-        Height = 264
-        Top = 32
-        Width = 528
-        Caption = 'A&bout'
-        object LblAboutTitle: TTyLabel
-          Left = 16
-          Height = 22
-          Top = 20
-          Width = 300
-          Caption = 'TyControls page-control example'
-        end
-        object LblAboutCopy: TTyLabel
-          Left = 16
-          Height = 22
-          Top = 48
-          Width = 300
-          Caption = 'Copyright © 2026 TyControls'
-        end
-        object BtnLicense: TTyButton
-          Left = 16
-          Height = 30
-          Top = 84
-          Width = 120
-          Caption = 'View licence'
-        end
-      end
-    end
-    object BtnGeneral: TTyButton
-      Left = 16
-      Height = 30
-      Top = 356
-      Width = 84
-      Caption = 'Normal'
-      OnClick = GotoGeneral
-    end
-    object BtnAppearance: TTyButton
-      Left = 108
-      Height = 30
-      Top = 356
-      Width = 86
-      Caption = 'Appearance'
-      OnClick = GotoAppearance
-    end
-    object BtnAbout: TTyButton
-      Left = 202
-      Height = 30
-      Top = 356
-      Width = 84
-      Caption = 'About'
-      OnClick = GotoAbout
-    end
-    object BtnAddPage: TTyButton
-      Left = 302
-      Height = 30
-      Top = 356
-      Width = 120
-      Caption = '＋ Add page'
-      StyleClass = 'primary'
-      OnClick = AddNewPage
-    end
-    object BtnRemovePage: TTyButton
-      Left = 430
-      Height = 30
-      Top = 356
-      Width = 116
-      Caption = 'Remove page'
-      OnClick = RemoveCurrentPage
-    end
-    object LblDir: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 576
-      Width = 80
-    end
-    object DirCombo: TTyComboBox
-      Left = 100
+    object ThemeCombo: TTyComboBox
+      Left = 294
       Height = 26
-      Top = 572
-      Width = 140
-      OnChange = DirComboChange
+      Top = 4
+      Width = 120
+      Anchors = [akTop, akRight]
+      OnChange = ThemeComboChange
     end
-    object LblStatus: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 394
+  end
+  object PageCtrl: TTyPageControl
+    Left = 16
+    Height = 296
+    Top = 48
+    Width = 528
+    TabHeight = 32
+    TabsClosable = True
+    ActivePageIndex = 0
+    OnChange = PageChanged
+    OnChanging = PageChanging
+    OnTabClose = PageClosing
+    OnReorder = PagesReordered
+    object PgGeneral: TTyTabSheet
+      Left = 0
+      Height = 264
+      Top = 32
       Width = 528
-      Caption = 'Current page: General (index 0 of 3 pages)'
+      Caption = '&Normal'
+      object LblUser: TTyLabel
+        Left = 16
+        Height = 22
+        Top = 20
+        Width = 80
+        Caption = 'Username:'
+      end
+      object EdUser: TTyEdit
+        Left = 100
+        Height = 30
+        Top = 16
+        Width = 200
+        Text = 'admin'
+      end
+      object BtnOK1: TTyButton
+        Left = 16
+        Height = 30
+        Top = 60
+        Width = 90
+        Caption = 'OK'
+        StyleClass = 'primary'
+      end
+      object BtnCancel1: TTyButton
+        Left = 116
+        Height = 30
+        Top = 60
+        Width = 90
+        Caption = 'Cancel'
+      end
     end
-    object LblHeaderSection: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 426
+    object PgAppearance: TTyTabSheet
+      Left = 0
+      Height = 264
+      Top = 32
       Width = 528
-      Caption = 'Tab-header features - all of them live in the strip above:'
+      Caption = 'A&ppearance'
+      object LblAppearance: TTyLabel
+        Left = 16
+        Height = 22
+        Top = 20
+        Width = 460
+        Caption = 'This is the "Appearance" page, where theme-related options can go.'
+      end
+      object BtnLight: TTyButton
+        Left = 16
+        Height = 30
+        Top = 56
+        Width = 90
+        Caption = 'Light'
+      end
+      object BtnDark: TTyButton
+        Left = 116
+        Height = 30
+        Top = 56
+        Width = 90
+        Caption = 'Dark'
+      end
     end
-    object BtnToggleStrip: TTyButton
-      Left = 16
-      Height = 30
-      Top = 450
-      Width = 140
-      Caption = 'Hide tab strip'
-      OnClick = ToggleStrip
-    end
-    object LblStripHint: TTyLabel
-      Left = 164
-      Height = 20
-      Top = 455
-      Width = 380
-      Caption = 'TabHeight = 0 removes the strip entirely.'
-    end
-    object LblCloseHint: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 488
+    object PgAbout: TTyTabSheet
+      Left = 0
+      Height = 264
+      Top = 32
       Width = 528
-      Caption = 'Click the x on a tab to close it; OnTabClose keeps the fixed pages.'
+      Caption = 'A&bout'
+      object LblAboutTitle: TTyLabel
+        Left = 16
+        Height = 22
+        Top = 20
+        Width = 300
+        Caption = 'TyControls page-control example'
+      end
+      object LblAboutCopy: TTyLabel
+        Left = 16
+        Height = 22
+        Top = 48
+        Width = 300
+        Caption = 'Copyright © 2026 TyControls'
+      end
+      object BtnLicense: TTyButton
+        Left = 16
+        Height = 30
+        Top = 84
+        Width = 120
+        Caption = 'View licence'
+      end
     end
-    object LblReorderHint: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 510
-      Width = 528
-      Caption = 'Drag a tab header sideways to reorder the pages (OnReorder reports it).'
-    end
-    object LblKeysHint: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 532
-      Width = 528
-      Caption = 'Alt+N / Alt+P / Alt+B jump to a page; Ctrl+Tab cycles; Home / End jump.'
-    end
-    object LblOverflowHint: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 554
-      Width = 528
-      Caption = 'Add pages until the headers overflow: arrows appear, the wheel scrolls.'
-    end
+  end
+  object BtnGeneral: TTyButton
+    Left = 16
+    Height = 30
+    Top = 356
+    Width = 84
+    Caption = 'Normal'
+    OnClick = GotoGeneral
+  end
+  object BtnAppearance: TTyButton
+    Left = 108
+    Height = 30
+    Top = 356
+    Width = 86
+    Caption = 'Appearance'
+    OnClick = GotoAppearance
+  end
+  object BtnAbout: TTyButton
+    Left = 202
+    Height = 30
+    Top = 356
+    Width = 84
+    Caption = 'About'
+    OnClick = GotoAbout
+  end
+  object BtnAddPage: TTyButton
+    Left = 302
+    Height = 30
+    Top = 356
+    Width = 120
+    Caption = '＋ Add page'
+    StyleClass = 'primary'
+    OnClick = AddNewPage
+  end
+  object BtnRemovePage: TTyButton
+    Left = 430
+    Height = 30
+    Top = 356
+    Width = 116
+    Caption = 'Remove page'
+    OnClick = RemoveCurrentPage
+  end
+  object LblDir: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 576
+    Width = 80
+  end
+  object DirCombo: TTyComboBox
+    Left = 100
+    Height = 26
+    Top = 572
+    Width = 140
+    OnChange = DirComboChange
+  end
+  object LblStatus: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 394
+    Width = 528
+    Caption = 'Current page: General (index 0 of 3 pages)'
+  end
+  object LblHeaderSection: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 426
+    Width = 528
+    Caption = 'Tab-header features - all of them live in the strip above:'
+  end
+  object BtnToggleStrip: TTyButton
+    Left = 16
+    Height = 30
+    Top = 450
+    Width = 140
+    Caption = 'Hide tab strip'
+    OnClick = ToggleStrip
+  end
+  object LblStripHint: TTyLabel
+    Left = 164
+    Height = 20
+    Top = 455
+    Width = 380
+    Caption = 'TabHeight = 0 removes the strip entirely.'
+  end
+  object LblCloseHint: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 488
+    Width = 528
+    Caption = 'Click the x on a tab to close it; OnTabClose keeps the fixed pages.'
+  end
+  object LblReorderHint: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 510
+    Width = 528
+    Caption = 'Drag a tab header sideways to reorder the pages (OnReorder reports it).'
+  end
+  object LblKeysHint: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 532
+    Width = 528
+    Caption = 'Alt+N / Alt+P / Alt+B jump to a page; Ctrl+Tab cycles; Home / End jump.'
+  end
+  object LblOverflowHint: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 554
+    Width = 528
+    Caption = 'Add pages until the headers overflow: arrows appear, the wheel scrolls.'
   end
 end

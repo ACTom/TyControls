@@ -11,91 +11,84 @@ object SplitForm: TSplitForm
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
   TitleBar = Bar
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 236
+    Height = 34
     Top = 0
     Width = 360
-    Align = alClient
-    object Bar: TTyTitleBar
-      Left = 0
-      Height = 34
-      Top = 0
-      Width = 360
-      Align = alTop
-      Caption = 'Split Cells'
-      ShowMinimize = False
-      ShowMaximize = False
-    end
-    object LblColumns: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 56
-      Width = 200
-      Caption = 'Number of &columns:'
-      FocusControl = SpnColumns
-    end
-    object SpnColumns: TTySpinEdit
-      Left = 232
-      Height = 28
-      Top = 52
-      Width = 112
-      MinValue = 1
-      MaxValue = 63
-      Value = 2
-      TabOrder = 0
-      OnChange = NumbersChanged
-    end
-    object LblRows: TTyLabel
-      Left = 16
-      Height = 20
-      Top = 92
-      Width = 200
-      Caption = 'Number of &rows:'
-      FocusControl = SpnRows
-    end
-    object SpnRows: TTySpinEdit
-      Left = 232
-      Height = 28
-      Top = 88
-      Width = 112
-      MinValue = 1
-      MaxValue = 100
-      Value = 1
-      TabOrder = 1
-      OnChange = NumbersChanged
-    end
-    object LblHint: TTyLabel
-      Left = 16
-      Height = 40
-      Top = 126
-      Width = 328
-      AutoSize = False
-      Layout = tlTop
-      WordWrap = True
-    end
-    object BtnOk: TTyButton
-      Left = 152
-      Height = 30
-      Top = 190
-      Width = 92
-      Anchors = [akRight, akBottom]
-      Default = True
-      ModalResult = 1
-      StyleClass = 'primary'
-      Caption = 'OK'
-      TabOrder = 2
-    end
-    object BtnCancel: TTyButton
-      Left = 252
-      Height = 30
-      Top = 190
-      Width = 92
-      Anchors = [akRight, akBottom]
-      Cancel = True
-      ModalResult = 2
-      Caption = 'Cancel'
-      TabOrder = 3
-    end
+    Align = alTop
+    Caption = 'Split Cells'
+    ShowMinimize = False
+    ShowMaximize = False
+  end
+  object LblColumns: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 56
+    Width = 200
+    Caption = 'Number of &columns:'
+    FocusControl = SpnColumns
+  end
+  object SpnColumns: TTySpinEdit
+    Left = 232
+    Height = 28
+    Top = 52
+    Width = 112
+    MinValue = 1
+    MaxValue = 63
+    Value = 2
+    TabOrder = 0
+    OnChange = NumbersChanged
+  end
+  object LblRows: TTyLabel
+    Left = 16
+    Height = 20
+    Top = 92
+    Width = 200
+    Caption = 'Number of &rows:'
+    FocusControl = SpnRows
+  end
+  object SpnRows: TTySpinEdit
+    Left = 232
+    Height = 28
+    Top = 88
+    Width = 112
+    MinValue = 1
+    MaxValue = 100
+    Value = 1
+    TabOrder = 1
+    OnChange = NumbersChanged
+  end
+  object LblHint: TTyLabel
+    Left = 16
+    Height = 40
+    Top = 126
+    Width = 328
+    AutoSize = False
+    Layout = tlTop
+    WordWrap = True
+  end
+  object BtnOk: TTyButton
+    Left = 152
+    Height = 30
+    Top = 190
+    Width = 92
+    Anchors = [akRight, akBottom]
+    Default = True
+    ModalResult = 1
+    StyleClass = 'primary'
+    Caption = 'OK'
+    TabOrder = 2
+  end
+  object BtnCancel: TTyButton
+    Left = 252
+    Height = 30
+    Top = 190
+    Width = 92
+    Anchors = [akRight, akBottom]
+    Cancel = True
+    ModalResult = 2
+    Caption = 'Cancel'
+    TabOrder = 3
   end
 end

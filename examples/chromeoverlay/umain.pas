@@ -32,7 +32,6 @@ type
     Bar: TTyTitleBar;
     DarkSwitch: TTyToggleSwitch;
     ThemeCombo: TTyComboBox;
-    Surface: TTyFormSurface;
     OverlaySwitch: TTyToggleSwitch;
     BtnMeasure: TTyButton;
     LblMeasure: TTyLabel;

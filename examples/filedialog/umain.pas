@@ -42,7 +42,6 @@ uses
 
 type
   TMainForm = class(TTyForm)
-    Surface: TTyFormSurface;
     TitleBar1: TTyTitleBar;
     DarkSwitch: TTyToggleSwitch;
     ThemeCombo: TTyComboBox;
