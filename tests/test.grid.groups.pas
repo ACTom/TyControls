@@ -215,6 +215,9 @@ type
     procedure TestOnGetGroupTextMayChangeTheGrid;
     procedure TestOnGetGroupKeyMayChangeTheGrid;
     procedure TestAGroupEventMayChangeTheGrid;
+    { --- review fixes: group identity (#289) --- }
+    procedure TestRowsTheSortTreatsAsEqualFormOneGroup;
+    procedure TestSortIgnoreCaseRegroupsAGridWithoutSortKeys;
   end;
 
 implementation
@@ -1783,17 +1786,14 @@ begin
   G.Cells[2, 0] := 'b'; G.Cells[2, 1] := 'A'; G.Cells[2, 2] := 'a'; G.Cells[2, 3] := 'B';
   FKeyUpper := False;
   G.OnGetGroupKey := @HookGroupKey;
-  { keys as they arrive: a, A, b, B -- four groups. (SortIgnoreCase changed on a grouped
-    grid with no sort key of the user's does not rebuild the order by itself -- reported,
-    not changed here -- so the order is dropped by hand after it.) }
+  { keys as they arrive: b, A, a, B -- four groups minding case. }
   G.SortIgnoreCase := False;
   G.GroupByColumn(2);
   AssertEquals('case-sensitive: capitals first', 'A=1 B=1 a=1 b=1 ', KeysOf(G));
+  { #289: ignoring case, a and A are one group (the sort treats them as equal), first key
+    met names it; b and B likewise, after it }
   G.SortIgnoreCase := True;
-  G.Reorder;
-  AssertTrue('ignoring case: a and A before b and B',
-    (Pos('a', LowerCase(Copy(KeysOf(G), 1, 8))) > 0) and
-    (Pos('b', LowerCase(Copy(KeysOf(G), 1, 8))) = 0));
+  AssertEquals('ignoring case: two groups, a before b', 'A=2 b=2 ', KeysOf(G));
   FKeyUpper := True;
   G.Reorder;
   AssertEquals('upper-cased keys: two groups', 'A=2 B=2 ', KeysOf(G));
@@ -2407,6 +2407,57 @@ begin
       'C?0;C?1;C!0;', FGroupLog);
     AssertEquals(Format('action %d: no stale index given', [a]), '', FStale);
   end;
+end;
+
+{ ==== review fixes: group identity (#289) ==== }
+
+{ Red if BuildGroups cuts groups by exact text while the sort treats keys that differ only in
+  case as equal (rows a, A, a gave three groups, two of them named a), or if a grid that
+  minds case puts a and A in one group. }
+procedure TTyGridGroupsTest.TestRowsTheSortTreatsAsEqualFormOneGroup;
+var
+  G: TGroupGrid;
+begin
+  G := NewGrid;
+  G.RowCount := 3;
+  G.Cells[0, 0] := 'a'; G.Cells[0, 1] := 'A'; G.Cells[0, 2] := 'a';
+  G.SetColumnAggregate(1, gagCount);
+  G.GroupByColumn(0);                    { SortIgnoreCase is on by default }
+  AssertEquals('one group, captioned with the first key met', 'a=3 ', KeysOf(G));
+  AssertEquals('its subtotal counts all three', 3, G.GroupAggregateValue(0, 1), 0);
+
+  G := NewGrid;
+  G.RowCount := 3;
+  G.SortIgnoreCase := False;
+  G.Cells[0, 0] := 'a'; G.Cells[0, 1] := 'A'; G.Cells[0, 2] := 'a';
+  G.GroupByColumn(0);
+  AssertEquals('minding case: two groups', 'A=1 a=2 ', KeysOf(G));
+
+  { with the host's keys, the same rule }
+  G := NewGrid;
+  G.RowCount := 3;
+  G.Cells[2, 0] := 'a'; G.Cells[2, 1] := 'A'; G.Cells[2, 2] := 'a';
+  FKeyUpper := False;
+  G.OnGetGroupKey := @HookGroupKey;
+  G.GroupByColumn(2);
+  AssertEquals('host keys ignoring case: one group', 'a=3 ', KeysOf(G));
+end;
+
+{ Red if SortIgnoreCase changed on a grouped grid that has no sort key of the user's leaves
+  the order (and so the groups) as they were (ReapplySort used to stop without keys). }
+procedure TTyGridGroupsTest.TestSortIgnoreCaseRegroupsAGridWithoutSortKeys;
+var
+  G: TGroupGrid;
+begin
+  G := NewGrid;
+  G.RowCount := 3;
+  G.Cells[0, 0] := 'a'; G.Cells[0, 1] := 'A'; G.Cells[0, 2] := 'a';
+  G.GroupByColumn(0);
+  AssertEquals('precondition: one group', 1, G.GroupCount);
+  G.SortIgnoreCase := False;
+  AssertEquals('minding case now: two groups', 'A=1 a=2 ', KeysOf(G));
+  G.SortIgnoreCase := True;
+  AssertEquals('and back to one', 1, G.GroupCount);
 end;
 
 initialization
