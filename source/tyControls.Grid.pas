@@ -2986,10 +2986,20 @@ type
     { The subtotals of one group, each right-aligned under its column inside ARow. The
       heading row and the footer row draw them with this one routine. }
     procedure DrawGroupSubtotals(P: TTyPainter; AGroupIndex: Integer; const ARow: TRect;
-      const M: TTyGridMetrics; const AStyle: TTyStyleSet; AInk: TTyColor);
+      const M: TTyGridMetrics; const AStyle: TTyStyleSet; AInk: TTyColor;
+      const ASkip: TBooleanDynArray);
     { #277: GroupRowFormat with its four arguments, the blank key named, then
       OnGetGroupText. }
     function  GroupBaseCaption(AGroupIndex: Integer): string;
+    { #273: a heading's caption and the columns whose subtotals it lies over. The caption
+      starts after the mark (GroupCaptionLeft, reading space) and is measured at its own
+      width; a column whose rectangle it reaches, plus a 6 px gap, does not draw its subtotal
+      -- that is appended to the caption in brackets instead, unless GroupRowFormat writes
+      the subtotals itself (argument 3). Worked out again until it settles: appending makes
+      the caption wider. Painting and GroupCaption both ask this. }
+    function  GroupCaptionLayout(AGroupIndex: Integer; const M: TTyGridMetrics;
+      const AStyle: TTyStyleSet; out ACovered: TBooleanDynArray): string;
+    function  GroupCaptionLeft(AGroupIndex: Integer): Integer;
     { The subtotals of a group's aggregated columns, in screen order, joined with ', '.
       AOnly limits them to the columns it marks (empty: all). }
     function  JoinedSubtotals(AGroupIndex: Integer; const AOnly: TBooleanDynArray): string;
@@ -3414,7 +3424,8 @@ type
     function  IsGroupFooterRow(APos: Integer; out AGroupIndex: Integer): Boolean;
     { #277: what the group's heading row writes -- GroupRowFormat with the key (an empty one
       named rsGridGroupBlank), the row count, the grouped column's caption and the
-      subtotals, then OnGetGroupText. }
+      subtotals, then OnGetGroupText; #273: then, in brackets, the subtotals of the columns
+      the caption lies over at the grid's current scroll position and widths. }
     function  GroupCaption(AGroupIndex: Integer): string;
     function  GroupInfo(AIndex: Integer): TTyGridGroupInfo;
     function  GroupCount: Integer;
@@ -16164,8 +16175,72 @@ begin
 end;
 
 function TTyCustomStringGrid.GroupCaption(AGroupIndex: Integer): string;
+var
+  covered: TBooleanDynArray;
 begin
-  Result := GroupBaseCaption(AGroupIndex);
+  EnsureOrder;
+  Result := GroupCaptionLayout(AGroupIndex, GridMetrics,
+    GridPart('TyGridGroupRow', CurrentStates), covered);
+end;
+
+function TTyCustomStringGrid.GroupCaptionLeft(AGroupIndex: Integer): Integer;
+var
+  lvl: Integer;
+begin
+  { The mark's slot (GroupToggleRect: 4 px in, one indent step per level, 12 px wide) and
+    a 6 px gap after it. }
+  lvl := 0;
+  if (AGroupIndex >= 0) and (AGroupIndex <= High(FGroups)) then lvl := FGroups[AGroupIndex].Level;
+  Result := ScaleI(4) + lvl * ScaleI(StyleMetric('--grid-group-indent', 14))
+    + ScaleI(12) + ScaleI(6);
+end;
+
+function TTyCustomStringGrid.GroupCaptionLayout(AGroupIndex: Integer;
+  const M: TTyGridMetrics; const AStyle: TTyStyleSet; out ACovered: TBooleanDynArray): string;
+var
+  base: string;
+  i, l, w, start, right, ppi: Integer;
+  colR: TRect;
+  appendable, grew, any: Boolean;
+begin
+  SetLength(ACovered, Header.Columns.Count);
+  for i := 0 to High(ACovered) do ACovered[i] := False;
+  base := GroupBaseCaption(AGroupIndex);
+  Result := base;
+  if not FShowGroupSubtotals then Exit;     { no subtotal under any column: nothing to cover }
+  if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
+  { A format that writes the subtotals itself (argument 3) gets nothing appended; the
+    subtotals it covers are still kept from being drawn under it. }
+  appendable := Pos('%3', FGroupRowFormat) = 0;
+  ppi := Font.PixelsPerInch;
+  if ppi <= 0 then ppi := 96;
+  start := GroupCaptionLeft(AGroupIndex);
+  any := False;
+  repeat
+    if any and appendable then
+      Result := base + ' (' + JoinedSubtotals(AGroupIndex, ACovered) + ')';
+    right := start + TyMeasureRenderedTextWidth(Result, AStyle.FontName,
+      ResolveFontSize(AStyle), AStyle.FontWeight, ppi) + ScaleI(6);
+    grew := False;
+    for i := 0 to Header.Columns.Count - 1 do
+    begin
+      if ACovered[i] then Continue;
+      if not (coVisible in TTyColumn(Header.Columns.Items[i]).Options) then Continue;
+      if GroupFooterText(AGroupIndex, i) = '' then Continue;
+      l := ColumnLeftPx(i);
+      w := ColumnWidthPx(i);
+      if not ClipColToBody(M, i, l, w) then Continue;
+      if (l >= M.ClientW) or (l + w <= 0) then Continue;
+      { The same rectangle the subtotal would be drawn in, in reading space. }
+      colR := ToReadingRect(Rect(l, 0, l + w, 0));
+      if (colR.Left < right) and (colR.Right > start) then
+      begin
+        ACovered[i] := True;
+        any := True;
+        grew := True;
+      end;
+    end;
+  until not grew;
 end;
 
 function TTyCustomStringGrid.GroupBaseCaption(AGroupIndex: Integer): string;
@@ -16260,11 +16335,12 @@ begin
       PutRule(P, Rect(band.Left, band.Top, band.Right, band.Top + w), True,
         TyColorToBGRA(StyleColor('--grid-group-footer-rule-color', AFrame.BorderColor)), 0, 0, 0);
   end;
-  DrawGroupSubtotals(P, AGroupIndex, r, M, fS, ink);
+  DrawGroupSubtotals(P, AGroupIndex, r, M, fS, ink, nil);
 end;
 
 procedure TTyCustomStringGrid.DrawGroupSubtotals(P: TTyPainter; AGroupIndex: Integer;
-  const ARow: TRect; const M: TTyGridMetrics; const AStyle: TTyStyleSet; AInk: TTyColor);
+  const ARow: TRect; const M: TTyGridMetrics; const AStyle: TTyStyleSet; AInk: TTyColor;
+  const ASkip: TBooleanDynArray);
 var
   i, l, w: Integer;
   cRef: TTyColumn;
@@ -16275,6 +16351,7 @@ begin
   begin
     cRef := TTyColumn(Header.Columns.Items[i]);
     if not (coVisible in cRef.Options) then Continue;
+    if (i <= High(ASkip)) and ASkip[i] then Continue;   { #273: in the caption instead }
     txt := GroupFooterText(AGroupIndex, i);
     if txt = '' then Continue;
     l := ColumnLeftPx(i);
@@ -16331,10 +16408,9 @@ var
   gS: TTyStyleSet;
   ink: TTyColor;
   info: TTyGridGroupInfo;
-  i, l, w, keyRight: Integer;
-  cRef: TTyColumn;
+  keyRight: Integer;
   txt: string;
-  sub, colR: TRect;
+  covered: TBooleanDynArray;
 begin
   r := TyGridRowRect(APos, M);
   if (r.Bottom <= M.FrozenTop) or (r.Top >= M.ClientH) then Exit;
@@ -16357,30 +16433,18 @@ begin
     "标题从三角之后一直铺到第一个小计之前"的规则,与方向无关;
     最后整条反射一次落到屏幕上。分开在两个空间里写就会出现
     "三角在右、标题往左量、小计在左"这种各说各话。 }
-  keyRight := ToReadingRect(Rect(0, 0, M.ClientW, 0)).Right - ScaleI(4);
+  { #273: the caption is laid out at its own width; the subtotals of the columns it lies
+    over go into it instead of under their column, so nothing overlaps and nothing is
+    lost. (It used to stop where the first subtotal column began -- a count on column 0
+    left no caption at all.) The rest are drawn under their columns as before. }
+  txt := GroupCaptionLayout(AGroupIndex, M, gS, covered);
   if FShowGroupSubtotals then
-    for i := 0 to Header.Columns.Count - 1 do
-    begin
-      cRef := TTyColumn(Header.Columns.Items[i]);
-      if not (coVisible in cRef.Options) then Continue;
-      txt := GroupFooterText(AGroupIndex, i);
-      if txt = '' then Continue;
-      l := ColumnLeftPx(i);
-      w := ColumnWidthPx(i);
-      if not ClipColToBody(M, i, l, w) then Continue;
-      if (l >= M.ClientW) or (l + w <= 0) then Continue;
-      { 组标题不能压到小计上 —— 让它在**阅读序上最靠前**的那个小计列之前收住。 }
-      colR := ToReadingRect(Rect(l, 0, l + w, 0));
-      if colR.Left - ScaleI(6) < keyRight then keyRight := colR.Left - ScaleI(6);
-      sub := Rect(l + ScaleI(4), r.Top, l + w - ScaleI(4), r.Bottom);
-      if sub.Right > sub.Left then
-        P.DrawText(sub, txt, gS.FontName, ResolveFontSize(gS), gS.FontWeight,
-          ink, taRightJustify, tlCenter, True);
-    end;
+    DrawGroupSubtotals(P, AGroupIndex, r, M, gS, ink, covered);
 
-  tr := ToScreenRect(Rect(ToReadingRect(tg).Right + ScaleI(6), r.Top, keyRight, r.Bottom));
+  keyRight := ToReadingRect(Rect(0, 0, M.ClientW, 0)).Right - ScaleI(4);
+  tr := ToScreenRect(Rect(GroupCaptionLeft(AGroupIndex), r.Top, keyRight, r.Bottom));
   if tr.Right > tr.Left then
-    P.DrawText(tr, GroupCaption(AGroupIndex),
+    P.DrawText(tr, txt,
       gS.FontName, ResolveFontSize(gS), gS.FontWeight, ink, taLeftJustify, tlCenter, True);
 end;
 
