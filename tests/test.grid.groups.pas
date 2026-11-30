@@ -15,10 +15,23 @@ uses
   tyControls.Grid.Layout, tyControls.StrConsts, tyControls.Painter;
 
 type
+  TGroupGrid = class;
+  { Called by TGroupGrid.GetCellText before it reads the cell. }
+  TGroupReadHook = procedure(G: TGroupGrid; ACol, ARow: Integer) of object;
+
   { Reaches the protected render entry and the input handlers. }
   TGroupGrid = class(TTyStringGrid)
   public
     CellTextCalls: array of Integer;   { OnGetCellText asks, per data row }
+    { Every read of a cell through the virtual GetCellText, per data row (stored cells
+      too), and a hook that may change the grid in the middle of a read. }
+    ReadsPerRow: array of Integer;
+    ReadHook: TGroupReadHook;
+    { data the grid is not told about: while HasOver, cell [OverCol, OverRow] reads OverText }
+    HasOver: Boolean;
+    OverCol, OverRow: Integer;
+    OverText: string;
+    function  GetCellText(ACol, ARow: Integer): string; override;
     procedure ClickAt(X, Y: Integer);
     function  PressKey(AKey: Word): Boolean;
     function  RowRectAt(APos: Integer): TRect;
@@ -97,6 +110,30 @@ type
     { 200 rows from OnGetCellText: column 0 'K0'..'K3' (r mod 4), column 1 the row number;
       every ask is counted per data row in TGroupGrid.CellTextCalls. }
     procedure HookCountedText(Sender: TObject; ACol, ARow: Integer; var AText: string);
+  private
+    { --- review fixes --- }
+    { What a host does to the grid from inside one of its events, once (FReenterDone):
+      1 writes a cell, 2 adds a row, 3 regroups by column 2, 4 ungroups, 5 asks for the
+      order (GroupCount), 6 writes '110' into cell [1, 0], 7 does that and then asks for
+      group 0's value of column 1 (which caches the new one), 8 filters column 0 to 'A'. }
+    FReenter: Integer;
+    FReenterIn: string;        { the hook that acts: agg, foot, text, key, ing, ed, read }
+    FReenterDone: Boolean;
+    FReenterRow: Integer;      { HookReenterRead acts on a read of this row of column 1 }
+    FStale: string;            { an event given a group index the grid does not have }
+    FRowsSeen: string;
+    procedure Reenter(AAction: Integer; const AIn: string);
+    procedure DoReenter(G: TGroupGrid; const AFrom: string);
+    procedure HookReenterAggregate(Sender: TObject; ACol, AGroupIndex: Integer;
+      const ARows: array of Integer; var AValue: Double; var AText: string);
+    procedure HookReenterFooterText(Sender: TObject; ACol, AGroupIndex: Integer;
+      var AText: string);
+    procedure HookReenterGroupText(Sender: TObject; AGroupIndex: Integer; var AText: string);
+    procedure HookReenterKey(Sender: TObject; ACol, ARow: Integer; var AKey: string);
+    procedure HookReenterCollapsing(Sender: TObject; AGroupIndex: Integer; var AAllow: Boolean);
+    procedure HookReenterCollapsed(Sender: TObject; AGroupIndex: Integer);
+    procedure HookReenterRead(G: TGroupGrid; ACol, ARow: Integer);
+    procedure CheckIndex(Sender: TObject; AGroupIndex: Integer);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -161,11 +198,26 @@ type
     procedure TestAClickOnAGroupRowFiresTheEvents;
     procedure TestToggleGroupFiresTheEvents;
     procedure TestTheIndexInTheEventIsTheGroupsNewIndex;
+    { --- review fixes: a host that changes the grid from inside an event (#276) --- }
+    procedure TestOnAggregateMayChangeTheGrid;
+    procedure TestACellReadThatChangesTheGridLeavesTheCacheAlone;
+    procedure TestOnGetGroupFooterTextIsNotGivenAStaleIndex;
+    procedure TestOnGetGroupTextMayChangeTheGrid;
+    procedure TestOnGetGroupKeyMayChangeTheGrid;
+    procedure TestAGroupEventMayChangeTheGrid;
   end;
 
 implementation
 
 { ---- TGroupGrid ---- }
+
+function TGroupGrid.GetCellText(ACol, ARow: Integer): string;
+begin
+  if (ARow >= 0) and (ARow <= High(ReadsPerRow)) then Inc(ReadsPerRow[ARow]);
+  if Assigned(ReadHook) then ReadHook(Self, ACol, ARow);
+  if HasOver and (ACol = OverCol) and (ARow = OverRow) then Exit(OverText);
+  Result := inherited GetCellText(ACol, ARow);
+end;
 
 procedure TGroupGrid.ClickAt(X, Y: Integer);
 begin
@@ -1943,6 +1995,301 @@ begin
   AssertEquals('asked for B, done for B', 'E?B;E!B;', FGroupLog);
   AssertEquals('done with B''s new index', '2@', Copy(FEdCheck, 1, 2));
   AssertFalse('and B is expanded', G.GroupInfo(2).Collapsed);
+end;
+
+{ ==== review fixes: a host that changes the grid from inside an event (#276) ==== }
+
+procedure TTyGridGroupsTest.Reenter(AAction: Integer; const AIn: string);
+begin
+  FReenter := AAction;
+  FReenterIn := AIn;
+  FReenterDone := False;
+  FStale := '';
+  FRowsSeen := '';
+  FGroupLog := '';
+end;
+
+procedure TTyGridGroupsTest.DoReenter(G: TGroupGrid; const AFrom: string);
+begin
+  if FReenterDone or (AFrom <> FReenterIn) then Exit;
+  FReenterDone := True;
+  case FReenter of
+    1: G.Cells[3, 0] := 'x';
+    2: G.RowCount := G.RowCount + 1;
+    3: G.GroupByColumn(2);
+    4: G.UngroupRows;
+    5: G.GroupCount;
+    6: G.Cells[1, 0] := '110';
+    7: begin
+         G.Cells[1, 0] := '110';
+         G.GroupAggregateValue(0, 1);
+       end;
+    8: G.SetColumnFilter(0, 'A');
+  end;
+end;
+
+procedure TTyGridGroupsTest.CheckIndex(Sender: TObject; AGroupIndex: Integer);
+var
+  G: TGroupGrid;
+begin
+  G := Sender as TGroupGrid;
+  { an ungrouped grid has no group at all; a grouped one only 0 .. GroupCount - 1 }
+  if (Length(G.GroupColumns) = 0) or (AGroupIndex < 0) or (AGroupIndex >= G.GroupCount) then
+    FStale := FStale + IntToStr(AGroupIndex) + ';';
+end;
+
+procedure TTyGridGroupsTest.HookReenterAggregate(Sender: TObject; ACol, AGroupIndex: Integer;
+  const ARows: array of Integer; var AValue: Double; var AText: string);
+var
+  i: Integer;
+  first: Boolean;
+begin
+  first := not FReenterDone;
+  DoReenter(Sender as TGroupGrid, 'agg');
+  { the rows are read after the change: they must still be the ones the grid passed }
+  if first then
+    for i := 0 to High(ARows) do FRowsSeen := FRowsSeen + IntToStr(ARows[i]) + ',';
+  AValue := 7;
+end;
+
+procedure TTyGridGroupsTest.HookReenterFooterText(Sender: TObject; ACol, AGroupIndex: Integer;
+  var AText: string);
+begin
+  CheckIndex(Sender, AGroupIndex);
+  DoReenter(Sender as TGroupGrid, 'foot');
+end;
+
+procedure TTyGridGroupsTest.HookReenterGroupText(Sender: TObject; AGroupIndex: Integer;
+  var AText: string);
+begin
+  CheckIndex(Sender, AGroupIndex);
+  DoReenter(Sender as TGroupGrid, 'text');
+  AText := 'host';
+end;
+
+procedure TTyGridGroupsTest.HookReenterKey(Sender: TObject; ACol, ARow: Integer;
+  var AKey: string);
+begin
+  Inc(FKeyCalls);
+  DoReenter(Sender as TGroupGrid, 'key');
+end;
+
+procedure TTyGridGroupsTest.HookReenterCollapsing(Sender: TObject; AGroupIndex: Integer;
+  var AAllow: Boolean);
+begin
+  FGroupLog := FGroupLog + 'C?' + IntToStr(AGroupIndex) + ';';
+  CheckIndex(Sender, AGroupIndex);
+  DoReenter(Sender as TGroupGrid, 'ing');
+end;
+
+procedure TTyGridGroupsTest.HookReenterCollapsed(Sender: TObject; AGroupIndex: Integer);
+begin
+  FGroupLog := FGroupLog + 'C!' + IntToStr(AGroupIndex) + ';';
+  CheckIndex(Sender, AGroupIndex);
+  DoReenter(Sender as TGroupGrid, 'ed');
+end;
+
+procedure TTyGridGroupsTest.HookReenterRead(G: TGroupGrid; ACol, ARow: Integer);
+begin
+  if (ACol = 1) and (ARow = FReenterRow) then DoReenter(G, 'read');
+end;
+
+{ Red if GroupAggregate writes its cache slot after OnAggregate without asking whether that
+  cache still exists (a cell write empties it: an access violation), or passes the host a
+  group's rows that a regrouping inside the event frees. }
+procedure TTyGridGroupsTest.TestOnAggregateMayChangeTheGrid;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  a: Integer;
+begin
+  for a := 1 to 5 do
+  begin
+    G := NewRegionGrid;
+    G.SetColumnAggregate(1, gagCustom);
+    G.OnAggregate := @HookReenterAggregate;
+    G.GroupByColumn(0);
+    AssertEquals('precondition: B is group 1', 'B', G.GroupInfo(1).Key);
+    Reenter(a, 'agg');
+    AssertEquals(Format('action %d: the value the host answered', [a]), 7,
+      G.GroupAggregateValue(1, 1), 0);
+    AssertEquals(Format('action %d: ARows are still B''s rows', [a]), '1,3,', FRowsSeen);
+    B := G.Render;
+    B.Free;
+  end;
+end;
+
+{ Red if a subtotal worked out while a read of a cell changed the grid is written into the
+  cache that change emptied (an access violation), or is kept after it (the next question
+  would not see the edit). }
+procedure TTyGridGroupsTest.TestACellReadThatChangesTheGridLeavesTheCacheAlone;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  a: Integer;
+begin
+  for a := 1 to 7 do
+  begin
+    G := NewRegionGrid;                  { A: rows 0, 2, 4 = 10, 20, 30 }
+    G.SetColumnAggregate(1, gagSum);
+    G.GroupByColumn(0);
+    Reenter(a, 'read');
+    FReenterRow := 4;                    { A's last row: rows 0 and 2 are read already }
+    G.ReadHook := @HookReenterRead;
+    AssertEquals(Format('action %d: worked out over the rows it read', [a]), 60,
+      G.GroupAggregateValue(0, 1), 0);
+    AssertTrue(Format('action %d: precondition: the change was made', [a]), FReenterDone);
+    G.ReadHook := nil;
+    { 7: the value the host's own question cached is not overwritten by the older one }
+    if a in [6, 7] then
+      AssertEquals(Format('action %d: the next question sees the edit made during the last',
+        [a]), 160, G.GroupAggregateValue(0, 1), 0);
+    B := G.Render;
+    B.Free;
+  end;
+end;
+
+{ Red if GroupFooterText calls OnGetGroupFooterText with a group index OnAggregate's host
+  has just unmade, or if a loop over the columns (joining, covering, drawing) goes on asking
+  with an index OnGetGroupFooterText's host has unmade. }
+procedure TTyGridGroupsTest.TestOnGetGroupFooterTextIsNotGivenAStaleIndex;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  a: Integer;
+begin
+  for a := 3 to 4 do
+  begin
+    G := NewRegionGrid;
+    G.SetColumnAggregate(1, gagCustom);
+    G.OnAggregate := @HookReenterAggregate;
+    G.OnGetGroupFooterText := @HookReenterFooterText;
+    G.GroupByColumn(0);
+    G.GroupCount;
+    Reenter(a, 'agg');
+    G.GroupFooterText(1, 1);
+    AssertEquals(Format('action %d in OnAggregate: no stale index given', [a]), '', FStale);
+  end;
+  for a := 3 to 4 do
+  begin
+    G := NewRegionGrid;
+    G.SetColumnAggregate(1, gagSum);
+    G.SetColumnAggregate(3, gagSum);
+    G.OnGetGroupFooterText := @HookReenterFooterText;
+    G.GroupByColumn(0);
+    G.GroupFooters := gfWhenExpanded;
+    G.GroupCount;
+    Reenter(a, 'foot');
+    B := G.Render;
+    B.Free;
+    AssertTrue('precondition: the change was made', FReenterDone);
+    AssertEquals(Format('action %d in OnGetGroupFooterText: no stale index given', [a]), '',
+      FStale);
+  end;
+end;
+
+{ Red if the caption's layout goes on asking for the subtotals of a group index
+  OnGetGroupText's host has just unmade, or raises. }
+procedure TTyGridGroupsTest.TestOnGetGroupTextMayChangeTheGrid;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  a: Integer;
+begin
+  for a := 1 to 5 do
+  begin
+    G := NewRegionGrid;
+    G.SetColumnAggregate(1, gagSum);
+    G.SetColumnAggregate(3, gagSum);
+    G.OnGetGroupText := @HookReenterGroupText;
+    G.OnGetGroupFooterText := @HookReenterFooterText;
+    G.GroupByColumn(0);
+    G.GroupCount;
+    Reenter(a, 'text');
+    AssertEquals(Format('action %d: the host''s text', [a]), 'host', G.GroupCaption(1));
+    AssertEquals(Format('action %d: no stale index given', [a]), '', FStale);
+    B := G.Render;
+    B.Free;
+    AssertEquals(Format('action %d: none in a paint either', [a]), '', FStale);
+  end;
+end;
+
+{ Red if OrderByGroupKeys stores the host's answer where a rebuild inside the event moved
+  the arrays, reads the grouped columns after the host changed them, lets a question for the
+  order inside the event start a second build, or keeps an order built before the change. }
+procedure TTyGridGroupsTest.TestOnGetGroupKeyMayChangeTheGrid;
+const
+  Want: array[1..8] of Integer = (7, 9, 6, 5, 7, 0, 0, 4);
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  a: Integer;
+begin
+  for a := 1 to 8 do
+  begin
+    if a in [6, 7] then Continue;
+    G := NewRegionGrid;
+    G.OnGetGroupKey := @HookReenterKey;
+    G.GroupByColumn(0);
+    G.GroupCount;
+    Reenter(a, 'key');
+    FKeyCalls := 0;
+    G.Reorder;
+    G.DisplayRowCount;
+    AssertTrue('precondition: the change was made', FReenterDone);
+    { a question for the order inside the event is answered without a second build: the
+      five rows are asked once, not once more by a build nested in the first }
+    if a = 5 then AssertEquals('asked once per row', 5, FKeyCalls);
+    AssertEquals(Format('action %d: the order the grid has after the change', [a]), Want[a],
+      G.DisplayRowCount);
+    B := G.Render;
+    B.Free;
+  end;
+end;
+
+{ Red if ChangeGroups goes on with paths of a grouping the host replaced inside an asking
+  event (the new group of the same name gets collapsed, and its events), or tells a done
+  event about a group after the host ungrouped. }
+procedure TTyGridGroupsTest.TestAGroupEventMayChangeTheGrid;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  a, i: Integer;
+begin
+  for a := 1 to 5 do
+  begin
+    G := NewRegionGrid;
+    for i := 0 to 4 do G.Cells[2, i] := 'A';    { regrouped by column 2: one group 'A' }
+    G.GroupByColumn(0);
+    G.OnGroupCollapsing := @HookReenterCollapsing;
+    G.OnGroupCollapsed := @HookReenterCollapsed;
+    G.GroupCount;
+    Reenter(a, 'ing');
+    G.CollapseAllGroups;
+    AssertEquals(Format('action %d in the asking event: no stale index given', [a]), '',
+      FStale);
+    if a in [3, 4] then
+      AssertEquals(Format('action %d: nothing more after the grouping changed', [a]),
+        'C?0;', FGroupLog);
+    if a = 3 then
+      AssertFalse('the new group A was not asked about: it stays open',
+        G.GroupInfo(0).Collapsed);
+    B := G.Render;
+    B.Free;
+  end;
+  for a := 3 to 4 do
+  begin
+    G := NewRegionGrid;
+    G.GroupByColumn(0);
+    G.OnGroupCollapsing := @HookReenterCollapsing;
+    G.OnGroupCollapsed := @HookReenterCollapsed;
+    G.GroupCount;
+    Reenter(a, 'ed');
+    G.CollapseAllGroups;
+    AssertEquals(Format('action %d in a done event: no more done events', [a]),
+      'C?0;C?1;C!0;', FGroupLog);
+    AssertEquals(Format('action %d: no stale index given', [a]), '', FStale);
+  end;
 end;
 
 initialization
