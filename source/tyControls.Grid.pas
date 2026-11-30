@@ -542,7 +542,19 @@ type
                      gukColDelete, gukColInsert, gukColMove,
                      { #268: a tree node's collapsed flag, written when rows are inserted,
                        deleted or moved (Row, OldHidden = the flag before). }
-                     gukTreeCollapsed);
+                     gukTreeCollapsed,
+                     { #268: the collapsed flags shifted as rows were inserted or deleted:
+                       Row = where, OldCount = +1 (a row went in) or -1 (one came out),
+                       OldHidden = the flag of the row that came out. Undone by the opposite
+                       shift of the flags as they are THEN, so a node toggled in between keeps
+                       its state, and one entry stands for any number of collapsed nodes. }
+                     gukTreeRowShift,
+                     { #268: the collapsed flags moved with rows that changed places (MoveRow,
+                       a physical sort): Rows = pairs (from, to) of the rows that moved. }
+                     gukTreeRowMove,
+                     { #268: the flags of rows an undo took away, given back when the redo
+                       brings the rows back (Rows = those rows). }
+                     gukTreeFlagsBack);
 
   { 逐格属性的**值快照**。撤销栈不能存 TTyGridCellAttr 的引用 ——
     那个对象会被后来的 MoveEntry 就地改写、被 Remove 释放。
@@ -622,6 +634,8 @@ type
     { 列结构:gukColDelete 用 Col(插回哪儿)+ ColSnap(整列的身份);
       gukColInsert 只用 Col;gukColMove 用 Col(哪一列)与 OldCount(它要回到的 Position)。 }
     ColSnap:   TTyGridColumnSnapshot;
+    { #268: gukTreeRowMove's pairs, gukTreeFlagsBack's rows }
+    Rows:      array of Integer;
   end;
 
   { 属性存储"某一条即将被改动"的通知 —— 撤销记录点挂在它上面。 }
@@ -2612,7 +2626,8 @@ type
       那边按层级路径记,这边按行,两者可以同时开着。
       #268: one flag per data row (the array may be shorter than RowCount: missing = not
       collapsed), moved with its row wherever row heights and hidden marks are moved
-      (ShiftRowStateWithUndo, PermuteRowState, TrimRowStateTo), through SetNodeCollapsedFlag. }
+      (ShiftRowStateWithUndo, PermuteRowState, TrimRowStateTo), through SetNodeCollapsedFlag
+      and ShiftTreeFlags. }
     FTreeCollapsedRows: array of Boolean;
     FTreeCollapsedCount: Integer;
     { set while a physical sort takes the order of every row, collapsed or not }
@@ -3153,6 +3168,13 @@ type
       rows (insert, delete, move, physical sort) and goes on the undo stack with them; a
       toggle by the user or from code is view state and is not recorded. }
     procedure SetNodeCollapsedFlag(ARow: Integer; AValue: Boolean; ARecord: Boolean);
+    { #268: the flags from AFrom on move by one row: ADelta = +1 opens a row at AFrom with
+      AFlag, -1 takes row AFrom's out and returns it. Only the flags at or after AFrom move,
+      and nothing is recorded: the caller records the shift itself. }
+    function  ShiftTreeFlags(AFrom, ADelta: Integer; AFlag: Boolean): Boolean;
+    { #268: the flags of the pairs (from, to) in APairs go from 'from' to 'to' (AInverse:
+      back from 'to' to 'from'). The pairs are a permutation of the rows they name. }
+    procedure MoveTreeFlags(const APairs: array of Integer; AInverse: Boolean);
     { the data rows whose flag is set, ascending }
     function  CollapsedNodeRows: TTyIntArray;
     { #279: one call that expands or collapses nodes runs between these two. SetNodeState
@@ -3186,6 +3208,8 @@ type
     procedure PushUndoStep(const AStep: TTyGridUndoStep);
     { 把一条记录逆着放回去,并返回它的"反记录"(供重做用)。 }
     function  ApplyUndoStep(const AStep: TTyGridUndoStep): TTyGridUndoStep;
+    { test seam: how many entries the step on top of the undo stack holds (0 = none) }
+    function  UndoTopStepSize: Integer;
     procedure SetShowFilterButtons(AValue: Boolean);
     function ShowsFilterButton(ACol: Integer): Boolean; override;
     function HasMergedCells: Boolean; override;
@@ -10498,6 +10522,12 @@ begin
   Result := Length(FUndoStack);
 end;
 
+function TTyCustomStringGrid.UndoTopStepSize: Integer;
+begin
+  Result := 0;
+  if Length(FUndoStack) > 0 then Result := Length(FUndoStack[High(FUndoStack)]);
+end;
+
 function TTyCustomStringGrid.CanUndo: Boolean;
 begin
   Result := Length(FUndoStack) > 0;
@@ -10537,7 +10567,8 @@ procedure TTyCustomStringGrid.PermuteRowState(const AMap: array of Integer);
 var
   heights: array of record R, H: Integer; end;
   hidden: array of Integer;
-  collapsed: TTyIntArray;
+  pairs: array of Integer;
+  e: TTyGridUndoEntry;
   i, n, dst: Integer;
 begin
   { 先把两张表都快照下来再动手 —— 边搬边写会覆盖尚未搬走的条目
@@ -10587,19 +10618,30 @@ begin
     InvalidateOrder;      { 显示序变了 }
   end;
 
-  { #268: a tree node's collapsed flag goes with its row as well. }
-  collapsed := CollapsedNodeRows;
-  if Length(collapsed) > 0 then
+  { #268: a tree node's collapsed flag goes with its row as well -- the flags of the rows
+    that move, and nothing else, recorded as that move (see ShiftRowStateWithUndo). }
+  n := 0;
+  SetLength(pairs, 0);
+  for i := 0 to High(AMap) do
+    if (AMap[i] >= 0) and (AMap[i] <> i) then
+    begin
+      if 2 * n + 1 >= Length(pairs) then SetLength(pairs, 4 * n + 8);
+      pairs[2 * n] := i;
+      pairs[2 * n + 1] := AMap[i];
+      Inc(n);
+    end;
+  if n > 0 then
   begin
-    for i := 0 to High(collapsed) do
-      SetNodeCollapsedFlag(collapsed[i], False, True);
-    for i := 0 to High(collapsed) do
-      if collapsed[i] <= High(AMap) then
-      begin
-        dst := AMap[collapsed[i]];
-        if dst >= 0 then SetNodeCollapsedFlag(dst, True, True);
-      end;
-    InvalidateOrder;
+    SetLength(pairs, 2 * n);
+    MoveTreeFlags(pairs, False);
+    if not FUndoBusy and (FUndoLimit <> 0) then
+    begin
+      e := Default(TTyGridUndoEntry);
+      e.Kind := gukTreeRowMove;
+      e.Rows := pairs;
+      RecordUndo(e);
+    end;
+    if FTreeCollapsedCount > 0 then InvalidateOrder;
   end;
 end;
 
@@ -10779,7 +10821,7 @@ procedure TTyCustomStringGrid.ShiftRowStateWithUndo(AFromIndex, ADelta: Integer)
 var
   heights: array of record R, H: Integer; end;
   hidden: array of Integer;
-  collapsed: TTyIntArray;
+  e: TTyGridUndoEntry;
   i, n, dst, hi: Integer;
 
   { 平移后的新下标;-1 = 这一条随着被删的行一起没了。 }
@@ -10838,14 +10880,74 @@ begin
     if dst >= 0 then SetRowHidden(dst, True);
   end;
 
-  { #268: a tree node's collapsed flag is kept by row too, and goes the same way. }
-  collapsed := CollapsedNodeRows;
-  for i := 0 to High(collapsed) do
-    SetNodeCollapsedFlag(collapsed[i], False, True);
-  for i := 0 to High(collapsed) do
+  { #268: a tree node's collapsed flag is kept by row too, and goes the same way -- but as one
+    shift of the flags from AFromIndex on, recorded as that shift. It was every flag cleared
+    and set again, each write recorded: with a hundred thousand collapsed nodes one InsertRow
+    put two hundred thousand entries on the undo step, which overflowed and wiped the undo
+    and redo stacks. And an undo that wrote the flags back by row number put a flag toggled
+    after the insert on whatever node then had that row. }
+  for i := 1 to Abs(ADelta) do
   begin
-    dst := Shifted(collapsed[i]);
-    if dst >= 0 then SetNodeCollapsedFlag(dst, True, True);
+    e := Default(TTyGridUndoEntry);
+    e.Kind := gukTreeRowShift;
+    e.Row := AFromIndex;
+    if ADelta > 0 then e.OldCount := 1 else e.OldCount := -1;
+    e.OldHidden := ShiftTreeFlags(AFromIndex, e.OldCount, False);
+    if not FUndoBusy and (FUndoLimit <> 0) then RecordUndo(e);
+  end;
+end;
+
+function TTyCustomStringGrid.ShiftTreeFlags(AFrom, ADelta: Integer; AFlag: Boolean): Boolean;
+var
+  len, i: Integer;
+begin
+  Result := False;
+  if AFrom < 0 then Exit;
+  len := Length(FTreeCollapsedRows);
+  if ADelta > 0 then
+  begin
+    if AFrom >= len then
+    begin
+      { nothing at or after AFrom: nothing moves; a flag for the new row is written }
+      if AFlag then SetNodeCollapsedFlag(AFrom, True, False);
+      Exit;
+    end;
+    SetLength(FTreeCollapsedRows, len + 1);
+    for i := len downto AFrom + 1 do
+      FTreeCollapsedRows[i] := FTreeCollapsedRows[i - 1];
+    FTreeCollapsedRows[AFrom] := AFlag;
+    if AFlag then Inc(FTreeCollapsedCount);
+  end
+  else
+  begin
+    if AFrom >= len then Exit;
+    Result := FTreeCollapsedRows[AFrom];
+    for i := AFrom to len - 2 do
+      FTreeCollapsedRows[i] := FTreeCollapsedRows[i + 1];
+    SetLength(FTreeCollapsedRows, len - 1);
+    if Result then Dec(FTreeCollapsedCount);
+  end;
+end;
+
+procedure TTyCustomStringGrid.MoveTreeFlags(const APairs: array of Integer;
+  AInverse: Boolean);
+var
+  vals: array of Boolean;
+  i, n, src, dst: Integer;
+begin
+  n := Length(APairs) div 2;
+  if n = 0 then Exit;
+  { read every flag first, then write: the rows that move are each other's destinations }
+  SetLength(vals, n);
+  for i := 0 to n - 1 do
+  begin
+    if AInverse then src := APairs[2 * i + 1] else src := APairs[2 * i];
+    vals[i] := NodeCollapsed(src);
+  end;
+  for i := 0 to n - 1 do
+  begin
+    if AInverse then dst := APairs[2 * i] else dst := APairs[2 * i + 1];
+    SetNodeCollapsedFlag(dst, vals[i], False);
   end;
 end;
 
@@ -10951,9 +11053,13 @@ begin
   end;
   for i := 0 to High(doomed) do
     SetRowHidden(doomed[i], False);       { 走记录点 → 可撤销 }
-  { #268: so do the collapsed flags of the rows that go }
-  for i := ANewCount to High(FTreeCollapsedRows) do
-    if FTreeCollapsedRows[i] then SetNodeCollapsedFlag(i, False, True);
+  { #268: so do the collapsed flags of the rows that go -- but not while an undo or a redo
+    runs: there the step may still shift rows back under the count (undoing an insert sets
+    the row count back before it shifts the flags back), and ApplyUndoStep takes the flags
+    left past the end once the whole step is done. }
+  if not FUndoBusy then
+    for i := ANewCount to High(FTreeCollapsedRows) do
+      if FTreeCollapsedRows[i] then SetNodeCollapsedFlag(i, False, True);
 end;
 
 procedure TTyCustomStringGrid.SetRowHidden(ARow: Integer; AHidden: Boolean);
@@ -11058,8 +11164,9 @@ end;
   条目要**倒着**走 —— 同一格被改过多次时,最早那次才是真正的原值。 }
 function TTyCustomStringGrid.ApplyUndoStep(const AStep: TTyGridUndoStep): TTyGridUndoStep;
 var
-  i, n: Integer;
+  i, n, i2: Integer;
   e: TTyGridUndoEntry;
+  gone: array of Integer;
 begin
   SetLength(Result, Length(AStep));
   n := 0;
@@ -11112,6 +11219,38 @@ begin
           SetNodeCollapsedFlag(e.Row, e.OldHidden, False);
           InvalidateOrder;
         end;
+      gukTreeRowShift:
+        begin
+          { the opposite shift, on the flags as they are now; its own opposite is the redo }
+          Result[n].Kind := gukTreeRowShift;
+          Result[n].Row := e.Row;
+          Result[n].OldCount := -e.OldCount;
+          if e.OldCount > 0 then
+            Result[n].OldHidden := ShiftTreeFlags(e.Row, -1, False)
+          else
+            ShiftTreeFlags(e.Row, 1, e.OldHidden);
+          InvalidateOrder;
+        end;
+      gukTreeRowMove:
+        begin
+          Result[n].Kind := gukTreeRowMove;
+          SetLength(Result[n].Rows, Length(e.Rows));
+          for i2 := 0 to High(e.Rows) div 2 do
+          begin
+            Result[n].Rows[2 * i2] := e.Rows[2 * i2 + 1];
+            Result[n].Rows[2 * i2 + 1] := e.Rows[2 * i2];
+          end;
+          MoveTreeFlags(e.Rows, True);
+          InvalidateOrder;
+        end;
+      gukTreeFlagsBack:
+        begin
+          { the redo brought the rows back: so their flags; the next undo takes them again
+            as it takes any row's (below), so there is nothing to record for it here }
+          for i2 := 0 to High(e.Rows) do SetNodeCollapsedFlag(e.Rows[i2], True, False);
+          InvalidateOrder;
+          Continue;
+        end;
       { --- 列结构。三种互为对方的反记录,所以重做自然成立。 --- }
       gukColDelete:
         begin
@@ -11145,6 +11284,27 @@ begin
     end;
     Inc(n);
   end;
+  SetLength(Result, n);
+  { #268: a flag still past the last row now belongs to a row this step took away (undoing an
+    insert, or a row count that grew). It goes with its row, and comes back with it: an entry
+    that the redo applies last -- the first of the opposite step, which runs backwards. }
+  SetLength(gone, 0);
+  for i2 := RowCount to High(FTreeCollapsedRows) do
+    if FTreeCollapsedRows[i2] then
+    begin
+      SetLength(gone, Length(gone) + 1);
+      gone[High(gone)] := i2;
+    end;
+  if Length(gone) > 0 then
+  begin
+    for i2 := 0 to High(gone) do SetNodeCollapsedFlag(gone[i2], False, False);
+    SetLength(Result, n + 1);
+    for i2 := n downto 1 do Result[i2] := Result[i2 - 1];
+    Result[0] := Default(TTyGridUndoEntry);
+    Result[0].Kind := gukTreeFlagsBack;
+    Result[0].Rows := gone;
+  end;
+  if Length(FTreeCollapsedRows) > RowCount then SetLength(FTreeCollapsedRows, RowCount);
   { 反记录也要倒着存,这样重做时再倒一次就回到原顺序。 }
 end;
 

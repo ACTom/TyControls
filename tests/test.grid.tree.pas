@@ -29,8 +29,19 @@ type
     function  RankOf(ARow: Integer): Integer;
     function  ContentLeft(ARow: Integer): Integer;
     function  Render: TBGRABitmap;
+    function  RenderAt(APPI: Integer): TBGRABitmap;
     procedure TypeChar(AChar: Char);
     function  EditorText: string;
+    { the undo step on top of the stack: how many entries it holds }
+    function  TopStepSize: Integer;
+    { a scroll as the scroll bar makes it: the kept picture moves, the strip that comes
+      into view is painted on the next frame }
+    procedure ScrollBy(ADy: Integer);
+    { the next frame is a full repaint }
+    procedure Forget;
+    function  FastFrames: Integer;
+    procedure SetScrollXPx(AValue: Integer);
+    function  Invalidates: Integer;
   end;
 
   TTvRenderAccess = class(TTyTreeView)
@@ -73,6 +84,7 @@ type
     FRefuse: Integer;         { the row the ...ing events refuse; -1 none }
     FLazyRow: Integer;        { the row whose OnNodeExpanding adds two children; -1 none }
     FShownAtEvent: string;    { DisplayRowCount seen by each ...ed event }
+    FModel, FModelUndo, FModelRedo, FModelCollapsed: TStringList;
     procedure NodeExpanding(Sender: TObject; ARow: Integer; var AAllow: Boolean);
     procedure NodeCollapsing(Sender: TObject; ARow: Integer; var AAllow: Boolean);
     procedure NodeExpanded(Sender: TObject; ARow: Integer);
@@ -109,6 +121,22 @@ type
     procedure MakeThreeLevelTree;
     { every shown row's parent is the nearest earlier shown row of a lower level }
     procedure AssertParentsPrecedeChildren(const AWhat: string);
+    { #268, review: a model of which node is where and which node is collapsed, walked
+      along with the grid through row operations, toggles, undo and redo. A node is its
+      text in column 0; FModelCollapsed holds the names of the collapsed ones and only a
+      toggle changes it -- an undo neither collapses nor expands anything. }
+    procedure ModelStart(const ALevels: array of Integer);
+    procedure ModelInsert(ARow: Integer; const AName: string; ALevel: Integer);
+    procedure ModelInsertTwo(ARow: Integer; const AName1, AName2: string;
+      ALevel1, ALevel2: Integer);
+    procedure ModelGrowBy(const AName1, AName2: string; ALevel1, ALevel2: Integer);
+    procedure ModelDelete(const AName: string);
+    procedure ModelMove(const AName: string; ATo: Integer);
+    procedure ModelToggle(const AName: string);
+    procedure ModelUndo;
+    procedure ModelRedo;
+    procedure ModelCheck(const AWhat: string);
+    procedure ModelSnap;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -120,6 +148,8 @@ type
     procedure TestCollapsedStateFollowsItsNodeThroughMoveRow;
     procedure TestCollapsedStateFollowsItsNodeThroughPhysicalSort;
     procedure TestCollapsedStateComesBackWithUndo;
+    procedure TestRowOperationsWithManyCollapsedNodesStayUndoable;
+    procedure TestUndoAndRedoKeepEachFlagOnItsNode;
     procedure TestParentChildCountAndSiblingsOfAFourLevelTree;
     procedure TestALevelThatSkipsCountsAsOneDeeper;
     procedure TestNegativeLevelIsRoot;
@@ -236,6 +266,52 @@ begin
   end;
 end;
 
+function TTreeGrid.RenderAt(APPI: Integer): TBGRABitmap;
+var bmp: TBitmap;
+begin
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(Width, Height);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(0, 0, bmp.Width, bmp.Height);
+    RenderTo(bmp.Canvas, Rect(0, 0, Width, Height), APPI);
+    Result := TBGRABitmap.Create(bmp);
+  finally
+    bmp.Free;
+  end;
+end;
+
+function TTreeGrid.TopStepSize: Integer;
+begin
+  Result := UndoTopStepSize;
+end;
+
+procedure TTreeGrid.ScrollBy(ADy: Integer);
+begin
+  ScrollVerticallyBy(ADy);
+end;
+
+procedure TTreeGrid.Forget;
+begin
+  InvalidateSurface;
+end;
+
+function TTreeGrid.FastFrames: Integer;
+begin
+  Result := FastScrollFrames;
+end;
+
+procedure TTreeGrid.SetScrollXPx(AValue: Integer);
+begin
+  ScrollX := AValue;
+end;
+
+function TTreeGrid.Invalidates: Integer;
+begin
+  Result := RealInvalidateCount;
+end;
+
 procedure TTreeGrid.TypeChar(AChar: Char);
 var c: Char;
 begin
@@ -260,12 +336,20 @@ begin
     'TyGridCell { color: #000000; }');
   FG := nil;
   FLevelCalls := 0;
+  FModel := TStringList.Create;
+  FModelUndo := TStringList.Create;
+  FModelRedo := TStringList.Create;
+  FModelCollapsed := TStringList.Create;
 end;
 
 procedure TTyGridTreeTest.TearDown;
 begin
   FreeAndNil(FForm);
   FreeAndNil(FCtl);
+  FreeAndNil(FModel);
+  FreeAndNil(FModelUndo);
+  FreeAndNil(FModelRedo);
+  FreeAndNil(FModelCollapsed);
 end;
 
 procedure TTyGridTreeTest.LevelFromCell(Sender: TObject; ARow: Integer;
@@ -448,6 +532,260 @@ begin
   AssertEquals('and so is its state', '5', CollapsedRows);
   FG.Redo;
   AssertEquals('redo', '6', CollapsedRows);
+end;
+
+{ Breaks when a row operation records one write per collapsed flag instead of the shift or
+  the move itself (ShiftRowStateWithUndo, PermuteRowState): the step grows with the number of
+  collapsed nodes, and past the undo's size limit wipes the undo and redo stacks. }
+procedure TTyGridTreeTest.TestRowOperationsWithManyCollapsedNodesStayUndoable;
+const N = 20000;
+var
+  i, cnt: Integer;
+  c: TTyColumn;
+begin
+  FG := TTreeGrid.Create(FForm);
+  FG.Parent := FForm;
+  FG.Controller := FCtl;
+  FG.SetBounds(0, 0, 400, 300);
+  for i := 0 to 3 do
+  begin
+    c := FG.Header.Columns.Add as TTyColumn;
+    c.Width := 80;
+  end;
+  FG.RowCount := N;
+  SetLength(FLevels, N + 10);
+  for i := 0 to High(FLevels) do FLevels[i] := i mod 2;
+  FG.OnGetNodeLevel := @LevelFromArray;
+  FG.TreeColumn := 0;
+  FG.Cells[3, 0] := 'a';
+  FG.CollapseAllNodes;
+  AssertEquals('precondition: only the roots are shown', N div 2, FG.DisplayRowCount);
+  FG.InsertRow(N - 1);
+  AssertTrue(Format('an insert where one flag follows: %d entries', [FG.TopStepSize]),
+    FG.TopStepSize <= 8);
+  FG.InsertRow(10);
+  AssertTrue(Format('an insert that moves ten thousand flags: %d entries', [FG.TopStepSize]),
+    FG.TopStepSize <= 8);
+  FG.DeleteRow(10);
+  AssertTrue(Format('a delete: %d entries', [FG.TopStepSize]), FG.TopStepSize <= 8);
+  FG.MoveRow(4, 14);
+  { ten swaps; each swaps the four cells of two rows }
+  AssertTrue(Format('a move over ten rows: %d entries', [FG.TopStepSize]),
+    FG.TopStepSize <= 10 * (2 * 4 + 2));
+  for i := 1 to 4 do
+  begin
+    AssertTrue('operation ' + IntToStr(i) + ' can be undone', FG.CanUndo);
+    FG.Undo;
+  end;
+  AssertTrue('and so can the edit before them', FG.CanUndo);
+  cnt := 0;
+  for i := 0 to FG.RowCount - 1 do
+    if FG.NodeCollapsed(i) then Inc(cnt);
+  AssertEquals('every flag is back on its node', N div 2, cnt);
+  AssertEquals('row 0 is one of them', True, FG.NodeCollapsed(0));
+  FG.Undo;
+  AssertEquals('the edit is undone', '', FG.Cells[3, 0]);
+end;
+
+procedure TTyGridTreeTest.ModelStart(const ALevels: array of Integer);
+var i: Integer;
+begin
+  MakeTree(ALevels);
+  FModel.Clear;
+  for i := 0 to High(ALevels) do FModel.Add('n' + IntToStr(i));
+  FModelUndo.Clear;
+  FModelRedo.Clear;
+  FModelCollapsed.Clear;
+end;
+
+procedure TTyGridTreeTest.ModelSnap;
+begin
+  FModelUndo.Add(FModel.CommaText);
+  FModelRedo.Clear;
+end;
+
+procedure TTyGridTreeTest.ModelInsert(ARow: Integer; const AName: string; ALevel: Integer);
+begin
+  ModelSnap;
+  FG.BeginUpdate;               { the insert and its two cells are one step }
+  try
+    FG.InsertRow(ARow);
+    FG.Cells[0, ARow] := AName;
+    FG.Cells[1, ARow] := IntToStr(ALevel);
+  finally
+    FG.EndUpdate;
+  end;
+  FModel.Insert(ARow, AName);
+end;
+
+procedure TTyGridTreeTest.ModelInsertTwo(ARow: Integer; const AName1, AName2: string;
+  ALevel1, ALevel2: Integer);
+begin
+  ModelSnap;
+  FG.BeginUpdate;
+  try
+    FG.InsertRows(ARow, 2);
+    FG.Cells[0, ARow] := AName1;
+    FG.Cells[1, ARow] := IntToStr(ALevel1);
+    FG.Cells[0, ARow + 1] := AName2;
+    FG.Cells[1, ARow + 1] := IntToStr(ALevel2);
+  finally
+    FG.EndUpdate;
+  end;
+  FModel.Insert(ARow, AName2);
+  FModel.Insert(ARow, AName1);
+end;
+
+procedure TTyGridTreeTest.ModelGrowBy(const AName1, AName2: string; ALevel1, ALevel2: Integer);
+var r: Integer;
+begin
+  ModelSnap;
+  r := FG.RowCount;
+  FG.BeginUpdate;
+  try
+    FG.RowCount := r + 2;
+    FG.Cells[0, r] := AName1;
+    FG.Cells[1, r] := IntToStr(ALevel1);
+    FG.Cells[0, r + 1] := AName2;
+    FG.Cells[1, r + 1] := IntToStr(ALevel2);
+  finally
+    FG.EndUpdate;
+  end;
+  FModel.Add(AName1);
+  FModel.Add(AName2);
+end;
+
+procedure TTyGridTreeTest.ModelDelete(const AName: string);
+var r: Integer;
+begin
+  r := RowOfText(AName);
+  AssertTrue('precondition: ' + AName + ' is in the grid', r >= 0);
+  ModelSnap;
+  FG.DeleteRow(r);
+  FModel.Delete(FModel.IndexOf(AName));
+end;
+
+procedure TTyGridTreeTest.ModelMove(const AName: string; ATo: Integer);
+var r: Integer;
+begin
+  r := RowOfText(AName);
+  AssertTrue('precondition: ' + AName + ' is in the grid', r >= 0);
+  ModelSnap;
+  FG.MoveRow(r, ATo);
+  FModel.Move(r, ATo);
+end;
+
+procedure TTyGridTreeTest.ModelToggle(const AName: string);
+var r, i: Integer;
+begin
+  r := RowOfText(AName);
+  AssertTrue('precondition: ' + AName + ' is in the grid', r >= 0);
+  AssertTrue('precondition: ' + AName + ' has children', FG.NodeHasChildren(r));
+  FG.ToggleNode(r);
+  i := FModelCollapsed.IndexOf(AName);
+  if i >= 0 then FModelCollapsed.Delete(i) else FModelCollapsed.Add(AName);
+  AssertEquals('the toggle took: ' + AName, FModelCollapsed.IndexOf(AName) >= 0,
+    FG.NodeCollapsed(r));
+end;
+
+procedure TTyGridTreeTest.ModelUndo;
+begin
+  AssertTrue('precondition: something to undo', FG.CanUndo);
+  FG.Undo;
+  FModelRedo.Add(FModel.CommaText);
+  FModel.CommaText := FModelUndo[FModelUndo.Count - 1];
+  FModelUndo.Delete(FModelUndo.Count - 1);
+end;
+
+procedure TTyGridTreeTest.ModelRedo;
+begin
+  AssertTrue('precondition: something to redo', FG.CanRedo);
+  FG.Redo;
+  FModelUndo.Add(FModel.CommaText);
+  FModel.CommaText := FModelRedo[FModelRedo.Count - 1];
+  FModelRedo.Delete(FModelRedo.Count - 1);
+end;
+
+procedure TTyGridTreeTest.ModelCheck(const AWhat: string);
+var r: Integer;
+begin
+  AssertEquals(AWhat + ': rows', FModel.Count, FG.RowCount);
+  for r := 0 to FG.RowCount - 1 do
+  begin
+    AssertEquals(AWhat + ': the node on row ' + IntToStr(r), FModel[r], FG.Cells[0, r]);
+    AssertEquals(AWhat + ': the flag of ' + FModel[r] + ' (row ' + IntToStr(r) + ')',
+      FModelCollapsed.IndexOf(FModel[r]) >= 0, FG.NodeCollapsed(r));
+  end;
+  for r := FG.RowCount to FG.RowCount + 4 do
+    AssertFalse(AWhat + ': no flag past the last row', FG.NodeCollapsed(r));
+end;
+
+{ Breaks when undo or redo puts a collapsed flag back by row number (ApplyUndoStep writing
+  the flags each row had) instead of undoing the shift or the move on the flags as they are
+  then, or when a row an undo takes away leaves its flag behind or comes back without it. }
+procedure TTyGridTreeTest.TestUndoAndRedoKeepEachFlagOnItsNode;
+begin
+  { n0 > n1 > n2 > n3, n4 > n5 n6, n7 > n8 }
+  ModelStart([0, 1, 2, 3, 0, 1, 1, 0, 1]);
+  { the reviewer's case: an insert, a toggle, undo }
+  ModelInsert(0, 'x0', 0);
+  ModelToggle('n1');
+  ModelCheck('insert, toggle');
+  ModelUndo;
+  ModelCheck('undo of the insert');
+  ModelRedo;
+  ModelCheck('redo of the insert');
+  ModelUndo;
+  ModelCheck('undo again');
+  { a collapsed node deleted, another toggled, the delete undone }
+  ModelToggle('n4');
+  ModelDelete('n4');
+  ModelCheck('delete of a collapsed node');
+  ModelToggle('n7');
+  ModelUndo;
+  ModelCheck('undo of the delete: n4 comes back collapsed');
+  ModelRedo;
+  ModelCheck('redo of the delete');
+  ModelUndo;
+  ModelCheck('undo of the delete again');
+  { a move, a toggle, undo and redo }
+  ModelMove('n0', 6);
+  ModelToggle('n4');
+  ModelCheck('move, toggle');
+  ModelUndo;
+  ModelCheck('undo of the move');
+  ModelRedo;
+  ModelCheck('redo of the move');
+  ModelUndo;
+  { two rows in one go }
+  ModelInsertTwo(2, 'y0', 'y1', 2, 3);
+  ModelToggle('n1');
+  ModelToggle('y0');
+  ModelCheck('insert two, toggles');
+  ModelUndo;
+  ModelCheck('undo of the two: y0 goes with its flag');
+  ModelRedo;
+  ModelCheck('redo of the two: y0 comes back collapsed');
+  { rows added at the end by the row count }
+  ModelGrowBy('z0', 'z1', 0, 1);
+  ModelToggle('z0');
+  ModelUndo;
+  ModelCheck('undo of the growth: z0 goes with its flag');
+  ModelRedo;
+  ModelCheck('redo of the growth: z0 comes back collapsed');
+  { several steps back and forth }
+  ModelInsert(1, 'w0', 1);
+  ModelMove('n7', 0);
+  ModelDelete('n2');
+  ModelToggle('n4');
+  ModelUndo;
+  ModelUndo;
+  ModelUndo;
+  ModelCheck('three undone');
+  ModelRedo;
+  ModelRedo;
+  ModelRedo;
+  ModelCheck('three redone');
 end;
 
 { Breaks when the index answers a wrong parent, child count or next sibling. }
