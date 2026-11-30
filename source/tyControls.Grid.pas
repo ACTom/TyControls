@@ -2658,6 +2658,9 @@ type
     { #278: OnGetGroupKey's answers of the last rebuild, [level][data row]; empty without
       the event. Asked once per row and level, read by the sort and by BuildGroups. }
     FGroupKeys: array of array of string;
+    { #278: per level, how its keys are compared: the column's kind when every key reads
+      as that kind, else text }
+    FGroupKeyKinds: array of TTyGridSortKind;
     { #277: the group GroupRowText is being asked for, so that its default can fill the
       column's caption and the subtotals in; -1 when a caller asks it directly. }
     FCaptionGroup: Integer;
@@ -2844,6 +2847,10 @@ type
     function  CompareRowsByKeys(const AKeys: TTyGridSortKeys;
       ARow1, ARow2: Integer): Integer;
     function  BlankVerdict(ACol, ARow1, ARow2: Integer;
+      out ACmp: Integer): Boolean;
+    { #278: the two above on texts rather than rows, for keys that are no cells }
+    function  CompareCellTexts(AKind: TTyGridSortKind; const a, b: string): Integer;
+    function  BlankVerdictOfTexts(AKind: TTyGridSortKind; const a, b: string;
       out ACmp: Integer): Boolean;
     { 实际生效的排序键 = (分组列,如果有) + 用户的排序键。
       **分组不再改写 FSortCol** —— 从前 BuildGroups 直接把 FSortCol 赋成分组列,
@@ -3167,7 +3174,8 @@ type
       comparison the rows were sorted with, so that the rows it calls equal are one group.
       With OnGetGroupKey the keys the host answered; else the grouped column as the sort
       compares it (SortKind, SortIgnoreCase, blanks, OnCompareCells). }
-    function  CompareGroupKeys(ALevel, ARowA, ARowB: Integer): Integer;
+    function  CompareGroupKeys(ALevel, ARowA, ARowB: Integer;
+      ADir: TTySortDirection = sdAscending): Integer;
     { #289: one level's part of a group's path (the name its collapsed state is kept by):
       the key's length, a colon and the key, so that the parts of a path can be told apart
       whatever the keys hold and each level is a part of its own (an empty outer key is
@@ -13807,11 +13815,6 @@ begin
 end;
 
 function TTyCustomStringGrid.CompareRows(ACol, ARow1, ARow2: Integer): Integer;
-var
-  a, b: string;
-  fa, fb: Double;
-  da, db: TDateTime;
-  kind: TTyGridSortKind;
 begin
   Result := 0;
   if Assigned(FOnCompareCells) then
@@ -13819,13 +13822,25 @@ begin
     FOnCompareCells(Self, ACol, ARow1, ARow2, Result);
     if Result <> 0 then Exit;
   end;
-  a := GetCellText(ACol, ARow1);
-  b := GetCellText(ACol, ARow2);
-
   { 排序方式**跟着列走**;列没配(gskAuto)才回落到网格的 SortKind。
     混合表里日期列按文本排会得到 '10/1' < '2/1' —— 这本来就该是列的属性,
     而不是全表一个开关。 }
-  kind := SortKindOf(ACol);
+  Result := CompareCellTexts(SortKindOf(ACol), GetCellText(ACol, ARow1),
+    GetCellText(ACol, ARow2));
+end;
+
+{ #278: the comparison of two cell texts of a column of AKind, as CompareRows makes it once
+  the host's OnCompareCells has had its say -- taken out so that keys that are no cells
+  (OnGetGroupKey's) are ordered by the same rules. }
+function TTyCustomStringGrid.CompareCellTexts(AKind: TTyGridSortKind;
+  const a, b: string): Integer;
+var
+  fa, fb: Double;
+  da, db: TDateTime;
+  kind: TTyGridSortKind;
+begin
+  Result := 0;
+  kind := AKind;
 
   if kind = gskDate then
   begin
@@ -13883,17 +13898,21 @@ end;
   把规则写在 CompareRows 里的话,一翻向空行就整块冒到最上面。 }
 function TTyCustomStringGrid.BlankVerdict(ACol, ARow1, ARow2: Integer;
   out ACmp: Integer): Boolean;
+begin
+  Result := BlankVerdictOfTexts(SortKindOf(ACol), GetCellText(ACol, ARow1),
+    GetCellText(ACol, ARow2), ACmp);
+end;
+
+{ #278: BlankVerdict on two texts of a column of AKind (see CompareCellTexts). }
+function TTyCustomStringGrid.BlankVerdictOfTexts(AKind: TTyGridSortKind; const a, b: string;
+  out ACmp: Integer): Boolean;
 var
-  a, b: string;
   kind: TTyGridSortKind;
   blankA, blankB: Boolean;
   va, vb: Double;
 begin
   ACmp := 0;
-  a := GetCellText(ACol, ARow1);
-  b := GetCellText(ACol, ARow2);
-
-  kind := SortKindOf(ACol);
+  kind := AKind;
 
   blankA := Trim(a) = '';
   blankB := Trim(b) = '';
@@ -17225,10 +17244,10 @@ var
     Result := 0;
     for l := 0 to depth - 1 do
     begin
-      Result := CompareGroupKeys(l, A, B);    { #289: the comparison the groups are cut by }
+      { #289: the comparison the groups are cut by; #278: in the grid's direction }
+      Result := CompareGroupKeys(l, A, B, FSortDir);
       if Result <> 0 then Break;
     end;
-    if FSortDir = sdDescending then Result := -Result;
   end;
 
   { Stable: a tie keeps the order the user's sort gave. }
@@ -17285,26 +17304,54 @@ begin
     FOrderChangedWhileBuilding := True;
     Exit;
   end;
+  { #278: each level's keys are ordered the way its column's cells are (number, date) when
+    every key reads as that kind -- a host that left them as they were -- and as text
+    otherwise (keys of its own making, a month's name). }
+  SetLength(FGroupKeyKinds, depth);
+  for lvl := 0 to depth - 1 do
+  begin
+    FGroupKeyKinds[lvl] := SortKindOf(keyCols[lvl]);
+    if FGroupKeyKinds[lvl] in [gskNumber, gskDate] then
+      for i := 0 to High(keyRows) do
+      begin
+        n := keyRows[i];
+        if (n < 0) or (n >= rc) then Continue;
+        key := Trim(asked[lvl][n]);
+        if key = '' then Continue;
+        if ((FGroupKeyKinds[lvl] = gskNumber) and IsNan(StrToFloatDef(key, NaN)))
+           or ((FGroupKeyKinds[lvl] = gskDate)
+               and (StrToDateTimeDef(key, NoDateSentinel) = NoDateSentinel)) then
+        begin
+          FGroupKeyKinds[lvl] := gskText;
+          Break;
+        end;
+      end;
+  end;
   SetLength(buf, Length(FOrder));
   Sort(0, High(FOrder));
 end;
 
-function TTyCustomStringGrid.CompareGroupKeys(ALevel, ARowA, ARowB: Integer): Integer;
+function TTyCustomStringGrid.CompareGroupKeys(ALevel, ARowA, ARowB: Integer;
+  ADir: TTySortDirection): Integer;
 var
   key: TTyGridSortKeys;
+  kind: TTyGridSortKind;
 begin
   if (ALevel <= High(FGroupKeys)) and (ARowA >= 0) and (ARowA <= High(FGroupKeys[ALevel]))
      and (ARowB >= 0) and (ARowB <= High(FGroupKeys[ALevel])) then
   begin
-    if FSortIgnoreCase then
-      Result := CompareText(FGroupKeys[ALevel][ARowA], FGroupKeys[ALevel][ARowB])
-    else
-      Result := CompareStr(FGroupKeys[ALevel][ARowA], FGroupKeys[ALevel][ARowB]);
+    { #278: the host's keys by the rules the column's cells are sorted by -- blanks placed
+      whatever the direction, as CompareRowsByKeys places them }
+    if ALevel <= High(FGroupKeyKinds) then kind := FGroupKeyKinds[ALevel] else kind := gskText;
+    if BlankVerdictOfTexts(kind, FGroupKeys[ALevel][ARowA], FGroupKeys[ALevel][ARowB],
+      Result) then Exit;
+    Result := CompareCellTexts(kind, FGroupKeys[ALevel][ARowA], FGroupKeys[ALevel][ARowB]);
+    if ADir = sdDescending then Result := -Result;
     Exit;
   end;
   SetLength(key, 1);
   key[0].Col := FGroupCols[ALevel];
-  key[0].Dir := sdAscending;
+  key[0].Dir := ADir;
   Result := CompareRowsByKeys(key, ARowA, ARowB);
 end;
 

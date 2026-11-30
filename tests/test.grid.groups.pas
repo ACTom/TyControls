@@ -139,6 +139,8 @@ type
     procedure HookRebuildOnExpanding(Sender: TObject; AGroupIndex: Integer;
       var AAllow: Boolean);
     procedure HookDropSubtotals(Sender: TObject; AGroupIndex: Integer; var AText: string);
+    { column 0's date as the name of its month }
+    procedure HookMonthName(Sender: TObject; ACol, ARow: Integer; var AKey: string);
   private
     FJunk: array[0..63] of string;   { strings made to take the place of freed ones }
     FVirt: array of string;      { HookVirtText's column 1 }
@@ -238,6 +240,8 @@ type
     procedure TestCountDistinctCostsLikeASum;
     procedure TestACustomColumnNobodyComputesBringsNoFooters;
     procedure TestAFooterUsesUpNoRowNumber;
+    { --- review fixes: the order of the host's keys (#278) --- }
+    procedure TestHostKeysAreOrderedLikeTheColumnsCells;
   end;
 
 implementation
@@ -2852,6 +2856,43 @@ begin
     B.Free;
     BP.Free;
   end;
+end;
+
+procedure TTyGridGroupsTest.HookMonthName(Sender: TObject; ACol, ARow: Integer;
+  var AKey: string);
+const
+  Names: array[1..3] of string = ('Jan', 'Feb', 'Mar');
+begin
+  if ACol = 0 then AKey := Names[StrToIntDef(Copy(AKey, 6, 2), 1)];
+end;
+
+{ Red if, with OnGetGroupKey assigned, every level is ordered as text: a numeric column whose
+  keys the host leaves as they are went 1, 10, 2. Keys of the column's kind are ordered as
+  its cells are (number, date); keys that are not are ordered as text. }
+procedure TTyGridGroupsTest.TestHostKeysAreOrderedLikeTheColumnsCells;
+var
+  G: TGroupGrid;
+begin
+  G := NewGrid;
+  G.RowCount := 3;
+  G.Cells[1, 0] := '10'; G.Cells[1, 1] := '2'; G.Cells[1, 2] := '1';
+  (G.Header.Columns.Items[1] as TTyGridColumn).SortKind := gskNumber;
+  G.GroupByColumn(1);
+  AssertEquals('precondition: without the event, by number', '1=1 2=1 10=1 ', KeysOf(G));
+  FKeyUpper := False;
+  G.OnGetGroupKey := @HookGroupKey;      { column 1's keys as they arrive }
+  AssertEquals('with it, a numeric column still by number', '1=1 2=1 10=1 ', KeysOf(G));
+  G.SortByColumn(3, sdDescending);
+  AssertEquals('and backwards', '10=1 2=1 1=1 ', KeysOf(G));
+
+  G := NewDateGrid;                      { 2026-03-05, -01-31, -03-01, -02-20, -01-10 }
+  (G.Header.Columns.Items[0] as TTyGridColumn).SortKind := gskDate;
+  G.OnGetGroupKey := @HookGroupKey;      { the month: '2026-03' }
+  G.GroupByColumn(0);
+  AssertEquals('keys that are no dates: by text', '2026-01=2 2026-02=1 2026-03=2 ',
+    KeysOf(G));
+  G.OnGetGroupKey := @HookMonthName;
+  AssertEquals('month names likewise', 'Feb=1 Jan=2 Mar=2 ', KeysOf(G));
 end;
 
 initialization
