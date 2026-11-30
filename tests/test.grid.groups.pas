@@ -136,6 +136,7 @@ type
     procedure CheckIndex(Sender: TObject; AGroupIndex: Integer);
     procedure HookRebuildOnExpanding(Sender: TObject; AGroupIndex: Integer;
       var AAllow: Boolean);
+    procedure HookDropSubtotals(Sender: TObject; AGroupIndex: Integer; var AText: string);
   private
     FJunk: array[0..63] of string;   { strings made to take the place of freed ones }
     FVirt: array of string;      { HookVirtText's column 1 }
@@ -226,6 +227,11 @@ type
     procedure TestAKeyWithTheSeparatorHasAPathOfItsOwn;
     procedure TestExpandGroupOutlivesARebuildInItsAskingEvent;
     procedure TestAnUngroupedGridHasNoGroups;
+    { --- review fixes: the caption's format (#273) --- }
+    procedure TestAWidthInTheFormatKeepsTheCoveredSubtotal;
+    procedure TestArgumentThreeIsFoundHoweverItIsReached;
+    procedure TestACoveredSubtotalTheCaptionLostIsAppended;
+    procedure TestAMalformedFormatFallsBackToKeyAndCount;
   end;
 
 implementation
@@ -2633,6 +2639,84 @@ begin
     G.GroupByColumn(0);
     AssertEquals(Format('way %d: regrouped, nothing collapsed', [way]), '', CollapsedKeys(G));
   end;
+end;
+
+{ ==== review fixes: the caption's format (#273) ==== }
+
+{ Red if a width in the format ('%3d', not argument 3) is taken for argument 3: the covered
+  subtotal was then neither appended nor drawn under its column. }
+procedure TTyGridGroupsTest.TestAWidthInTheFormatKeepsTheCoveredSubtotal;
+var
+  G: TGroupGrid;
+begin
+  G := NewLongKeyGrid;
+  G.SetColumnAggregate(0, gagCount);       { under the caption: always covered }
+  G.GroupByColumn(0);
+  G.GroupRowFormat := '%s (%3d)';
+  AssertEquals('the width is a width; the covered count is appended',
+    Format('%s (%3d)', ['Northern region', 5]) + ' (' + rsGridCountPrefix + '5)',
+    G.GroupCaption(0));
+end;
+
+{ Red if argument 3 is only recognised as '%3:' -- a format reaching it in sequence
+  ('%s %d %s %s') or after an index ('%2:s %s') writes the subtotals itself and gets nothing
+  appended -- or if a '%%3' (a literal percent sign) is taken for it. }
+procedure TTyGridGroupsTest.TestArgumentThreeIsFoundHoweverItIsReached;
+var
+  G: TGroupGrid;
+  cnt: string;
+begin
+  G := NewLongKeyGrid;
+  G.SetColumnAggregate(0, gagCount);
+  G.GroupByColumn(0);
+  TTyColumn(G.Header.Columns.Items[0]).Text := 'Region';
+  cnt := rsGridCountPrefix + '5';
+  G.GroupRowFormat := '%s %d %s [%s]';
+  AssertEquals('in sequence', 'Northern region 5 Region [' + cnt + ']', G.GroupCaption(0));
+  G.GroupRowFormat := '%s %2:s [%s]';
+  AssertEquals('after an index', 'Northern region Region [' + cnt + ']', G.GroupCaption(0));
+  G.GroupRowFormat := '%s 100%%3';
+  AssertEquals('a literal percent sign is not argument 3',
+    'Northern region 100%3 (' + cnt + ')', G.GroupCaption(0));
+end;
+
+procedure TTyGridGroupsTest.HookDropSubtotals(Sender: TObject; AGroupIndex: Integer;
+  var AText: string);
+begin
+  AText := 'only the key';
+end;
+
+{ Red if a covered subtotal is kept from being drawn because the format names argument 3
+  while the caption that comes out (here OnGetGroupText's) does not hold it: it vanished. }
+procedure TTyGridGroupsTest.TestACoveredSubtotalTheCaptionLostIsAppended;
+var
+  G: TGroupGrid;
+begin
+  G := NewLongKeyGrid;
+  G.SetColumnAggregate(0, gagCount);
+  G.GroupByColumn(0);
+  G.GroupRowFormat := '%0:s [%3:s]';
+  G.OnGetGroupText := @HookDropSubtotals;
+  AssertEquals('appended after all', 'only the key (' + rsGridCountPrefix + '5)',
+    G.GroupCaption(0));
+end;
+
+{ Red if a format Format raises on is formatted inside the paint unguarded: the caption is
+  the key and the count instead, and nothing raises. }
+procedure TTyGridGroupsTest.TestAMalformedFormatFallsBackToKeyAndCount;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.GroupRowFormat := '%d (%s)';         { the key is no number }
+  AssertEquals('key and count', Format(rsGridGroupRow, ['A', 3]), G.GroupCaption(0));
+  G.GroupRowFormat := '%s %d %s %s %s';  { a fifth argument there is not }
+  AssertEquals('also for a missing argument', Format(rsGridGroupRow, ['A', 3]),
+    G.GroupCaption(0));
+  B := G.Render;                          { must not raise }
+  B.Free;
 end;
 
 initialization
