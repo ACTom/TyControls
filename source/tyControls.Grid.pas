@@ -2209,7 +2209,9 @@ type
     { 第几级(0 = 最外层)。分组行按它缩进。 }
     Level:    Integer;
     { 从最外层到本级的键拼起来。折叠状态按**路径**记账 ——
-      按单个键记的话,不同地区下的同名城市会被一起折叠。 }
+      按单个键记的话,不同地区下的同名城市会被一起折叠。
+      #289: each level is written as the key's length, ':' and the key (folded to lower
+      case when the groups ignore case), so every group has a path of its own. }
     Path:     string;
   end;
 
@@ -2941,6 +2943,11 @@ type
       With OnGetGroupKey the keys the host answered; else the grouped column as the sort
       compares it (SortKind, SortIgnoreCase, blanks, OnCompareCells). }
     function  CompareGroupKeys(ALevel, ARowA, ARowB: Integer): Integer;
+    { #289: one level's part of a group's path (the name its collapsed state is kept by):
+      the key's length, a colon and the key, so that the parts of a path can be told apart
+      whatever the keys hold and each level is a part of its own (an empty outer key is
+      '0:'). Folded to lower case when the groups ignore case, as they then do. }
+    function  GroupPathPart(const AKey: string): string;
     { 分组行上的折叠三角槽。命中与绘制共用。 }
     function  GroupToggleRect(APos: Integer): TRect;
     function DisplayToData(APos: Integer): Integer; override;
@@ -10010,6 +10017,9 @@ begin
   FValFilters := TStringList.Create;
   FAggregates := TStringList.Create;
   FCollapsed := TStringList.Create;
+  { #289: a path names exactly one group -- it is folded already when the groups ignore
+    case, and the list must not fold it again when they do not }
+  FCollapsed.CaseSensitive := True;
   FAttrs := TTyGridCellAttrStore.Create;
   { 撤销的记录点。挂在存储上而不是挂在每个功能上 —— 收口一处、漏不掉。 }
   FAttrs.OnChanging := @HandleAttrChanging;
@@ -12309,7 +12319,7 @@ begin
       key := keys[lvl];
       { a group still open is named by its own first key, not by this row's spelling }
       if lvl < firstDiff then path := FGroups[openIdx[lvl]].Path
-      else if path = '' then path := key else path := path + #1 + key;
+      else path := path + GroupPathPart(key);
       if lvl >= firstDiff then
       begin
         OpenGroup(lvl, key, path);    { captioned with the first key met }
@@ -16581,6 +16591,15 @@ begin
   key[0].Col := FGroupCols[ALevel];
   key[0].Dir := sdAscending;
   Result := CompareRowsByKeys(key, ARowA, ARowB);
+end;
+
+function TTyStringGrid.GroupPathPart(const AKey: string): string;
+var
+  k: string;
+begin
+  { LowerCase folds ASCII only -- the letters CompareText ignores the case of }
+  if FSortIgnoreCase then k := LowerCase(AKey) else k := AKey;
+  Result := IntToStr(Length(k)) + ':' + k;
 end;
 
 function TTyStringGrid.GroupKeyOf(ALevel, ARow: Integer): string;

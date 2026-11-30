@@ -218,6 +218,9 @@ type
     { --- review fixes: group identity (#289) --- }
     procedure TestRowsTheSortTreatsAsEqualFormOneGroup;
     procedure TestSortIgnoreCaseRegroupsAGridWithoutSortKeys;
+    procedure TestGroupsThatDifferInCaseCollapseApart;
+    procedure TestABlankOuterKeyHasAPathOfItsOwn;
+    procedure TestAKeyWithTheSeparatorHasAPathOfItsOwn;
   end;
 
 implementation
@@ -1916,15 +1919,28 @@ begin
   FInsertOnExpand := False;
 end;
 
-{ The paths of the collapsed groups, in group order, '/' between levels. }
+{ The collapsed groups, in group order, each as its ancestors' keys and its own with '/'
+  between levels (an outer group comes before the groups inside it). }
 function TTyGridGroupsTest.CollapsedKeys(G: TGroupGrid): string;
 var
-  i: Integer;
+  i, j, lvl: Integer;
+  s: string;
 begin
   Result := '';
   for i := 0 to G.GroupCount - 1 do
     if G.GroupInfo(i).Collapsed then
-      Result := Result + StringReplace(G.GroupInfo(i).Path, #1, '/', [rfReplaceAll]) + ' ';
+    begin
+      s := G.GroupInfo(i).Key;
+      lvl := G.GroupInfo(i).Level;
+      for j := i - 1 downto 0 do
+        if G.GroupInfo(j).Level = lvl - 1 then
+        begin
+          s := G.GroupInfo(j).Key + '/' + s;
+          Dec(lvl);
+          if lvl = 0 then Break;
+        end;
+      Result := Result + s + ' ';
+    end;
 end;
 
 { Red if ExpandGroup does nothing, or expands more than the one group. }
@@ -2458,6 +2474,86 @@ begin
   AssertEquals('minding case now: two groups', 'A=1 a=2 ', KeysOf(G));
   G.SortIgnoreCase := True;
   AssertEquals('and back to one', 1, G.GroupCount);
+end;
+
+{ Red if the collapsed state is kept in a list that ignores case (a default TStringList)
+  while the groups mind it: collapsing A collapsed a too, and only A had events. }
+procedure TTyGridGroupsTest.TestGroupsThatDifferInCaseCollapseApart;
+var
+  G: TGroupGrid;
+begin
+  G := NewGrid;
+  G.RowCount := 4;
+  G.SortIgnoreCase := False;
+  G.Cells[0, 0] := 'A'; G.Cells[0, 1] := 'A'; G.Cells[0, 2] := 'a'; G.Cells[0, 3] := 'a';
+  G.GroupByColumn(0);
+  AssertEquals('precondition', 'A=2 a=2 ', KeysOf(G));
+  WatchGroups(G);
+  G.CollapseGroup(0);
+  AssertEquals('only A', 'A ', CollapsedKeys(G));
+  AssertEquals('A''s events', 'C?A;C!A;', FGroupLog);
+  FGroupLog := '';
+  G.ExpandAllGroups;
+  AssertEquals('expanding all expands A only: a was never collapsed', 'E?A;E!A;', FGroupLog);
+  { ignoring case, the two are one group and one state }
+  G.SortIgnoreCase := True;
+  G.CollapseGroup(0);
+  AssertEquals('one group', 'A=4 ', KeysOf(G));
+  AssertEquals('collapsed', 'A ', CollapsedKeys(G));
+end;
+
+{ Red if the path of the inner group X under an empty outer key is the same as the outer
+  group X's (path '' + X = X): collapsing either collapsed both. }
+procedure TTyGridGroupsTest.TestABlankOuterKeyHasAPathOfItsOwn;
+var
+  G: TGroupGrid;
+  i, gTop, gInner: Integer;
+begin
+  G := NewGrid;
+  G.RowCount := 3;
+  { row 0: outer '' / inner X; rows 1, 2: outer X / inner Y }
+  G.Cells[2, 0] := 'X';
+  G.Cells[0, 1] := 'X'; G.Cells[2, 1] := 'Y';
+  G.Cells[0, 2] := 'X'; G.Cells[2, 2] := 'Y';
+  G.GroupByColumns([0, 2]);
+  gTop := -1;
+  gInner := -1;
+  for i := 0 to G.GroupCount - 1 do
+  begin
+    if (G.GroupInfo(i).Level = 0) and (G.GroupInfo(i).Key = 'X') then gTop := i;
+    if (G.GroupInfo(i).Level = 1) and (G.GroupInfo(i).Key = 'X') then gInner := i;
+  end;
+  AssertTrue('precondition: both groups', (gTop >= 0) and (gInner >= 0));
+  AssertTrue('their paths differ', G.GroupInfo(gTop).Path <> G.GroupInfo(gInner).Path);
+  G.CollapseGroup(gTop);
+  AssertTrue('the outer X is collapsed', G.GroupInfo(gTop).Collapsed);
+  AssertFalse('the inner X under the blank key is not', G.GroupInfo(gInner).Collapsed);
+  G.ExpandAllGroups;
+  G.CollapseGroup(gInner);
+  AssertFalse('and the other way round', G.GroupInfo(gTop).Collapsed);
+end;
+
+{ Red if a key holding the separator character can give two groups one path: outer 'x'#1'y'
+  inner 'z' and outer 'x' inner 'y'#1'z' were both 'x'#1'y'#1'z'. }
+procedure TTyGridGroupsTest.TestAKeyWithTheSeparatorHasAPathOfItsOwn;
+var
+  G: TGroupGrid;
+  i, g1, g2: Integer;
+begin
+  G := NewGrid;
+  G.RowCount := 2;
+  G.Cells[0, 0] := 'x'#1'y'; G.Cells[2, 0] := 'z';
+  G.Cells[0, 1] := 'x';      G.Cells[2, 1] := 'y'#1'z';
+  G.GroupByColumns([0, 2]);
+  g1 := -1;
+  g2 := -1;
+  for i := 0 to G.GroupCount - 1 do
+    if G.GroupInfo(i).Level = 1 then
+      if G.GroupInfo(i).Key = 'z' then g1 := i else g2 := i;
+  AssertTrue('precondition: two inner groups', (g1 >= 0) and (g2 >= 0));
+  AssertTrue('their paths differ', G.GroupInfo(g1).Path <> G.GroupInfo(g2).Path);
+  G.CollapseGroup(g1);
+  AssertFalse('collapsing one leaves the other', G.GroupInfo(g2).Collapsed);
 end;
 
 initialization

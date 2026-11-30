@@ -9251,6 +9251,13 @@ var
   G: TStrGridAccess;
   i, gi, lvl0, lvl1: Integer;
   info: TTyGridGroupInfo;
+
+  { #289: a path is each level's key as its byte length, ':' and the key }
+  function PathOf(const AOuter, AInner: string): string;
+  begin
+    Result := IntToStr(Length(AOuter)) + ':' + AOuter + IntToStr(Length(AInner)) + ':' + AInner;
+  end;
+
 begin
   G := MakeStrGrid(FForm, FCtl);
   G.RowCount := 6;
@@ -9294,7 +9301,7 @@ begin
   { 折叠按**路径**记:折叠"华北/北京"之后,"华东/北京"必须还是展开的。 }
   gi := -1;
   for i := 0 to G.GroupCount - 1 do
-    if (G.GroupInfo(i).Level = 1) and (G.GroupInfo(i).Path = '华北'#1'北京') then
+    if (G.GroupInfo(i).Level = 1) and (G.GroupInfo(i).Path = PathOf('华北', '北京')) then
       gi := i;
   AssertTrue('找得到 华北/北京 这一组', gi >= 0);
   G.ToggleGroup(gi);
@@ -9303,12 +9310,12 @@ begin
   lvl0 := 0;
   for i := 0 to G.GroupCount - 1 do
   begin
-    if G.GroupInfo(i).Path = '华北'#1'北京' then
+    if G.GroupInfo(i).Path = PathOf('华北', '北京') then
     begin
       AssertTrue('点过的那一组确实折起来了', G.GroupInfo(i).Collapsed);
       Inc(lvl0);
     end;
-    if G.GroupInfo(i).Path = '华东'#1'北京' then
+    if G.GroupInfo(i).Path = PathOf('华东', '北京') then
     begin
       AssertTrue('折叠 华北/北京 不该把 华东/北京 一起折起来',
         not G.GroupInfo(i).Collapsed);
