@@ -1272,7 +1272,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | typeKey | 画什么 | 谁解析 | 状态 / 变体 |
 |---|---|---|---|
 | `TyForm` | 窗体背景;经 `ApplyChromeTheme` 写进窗体 `Color`。内置 `background: var(--form-bg)`,比内容表面略深。窗口圆角 `border-radius`、阴影 `window-shadow` 见 [ttyform.md](controls/ttyform.md) §8;macOS 上窗口圆角由系统决定,`border-radius` 不起作用,`window-shadow` 照样生效 | `TTyForm` | — |
-| `TyFormSurface` | **刻意不定义**(§8.4) | `TTyFormSurface` | — |
+| `TyFormSurface` | **刻意不定义**(§8.4) | `TTyFormSurface`(为 3.x 写的窗体才有,已废弃) | — |
 | `TyFrame` | **刻意不定义**(§8.4) | `TTyFrame` | — |
 | `TyTitleBar` | 自绘标题栏条带(与 `TyRibbonQuickAccess` 共用一个规则块) | `TTyTitleBar` | — |
 | `TyCaptionButton` | 标题栏系统按钮 | `TTyCaptionButton` | `:hover` `:active`;变体 `.close`(`:hover`/`:active`)、`.min`(`:hover`)、`.max`(`:hover`) |
@@ -1658,7 +1658,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 |---|---|---|
 | `TyGridPanel` | `TTyGridPanel` | **格子布局宿主不是一块面。**没有主题背景时 `DrawFrame` 走 `TyFillParentBg`,于是格子之间的间隔取父容器的颜色,而不是在承载它的东西上戳出一块白面板。`tests/test.gridpanel.pas` 断言**没有任何内置主题**给这个键背景。想要可见的网格面,自己写 `TyGridPanel { background: …; border: … }` 即可 |
 | `TyFrame` | `TTyFrame` | **可嵌入的视图是脚手架，不是一块面。**没有主题背景时它画宿主的背景（渐变宿主取它盖住的那一片），上面的控件透过它取色，见 [controls/frame.md](controls/frame.md)。`tests/test.frame.pas` 断言**没有任何内置主题**给这个键背景。想让视图自成一块面，写 `TyFrame { background: …; }`，或者给单个 frame 设 `StyleClass` / `StyleOverride` |
-| `TyFormSurface` | `TTyFormSurface` | **它没有自己的 CSS。**Surface 渲染的是宿主窗体的 `form` 背景(见其 `Paint`),并承载各自解析样式的子控件。中性键的意义是:不要让 `TyForm` 的 padding / border 意外套到 surface 自己的布局上 |
+| `TyFormSurface` | `TTyFormSurface` | 为 3.x 写的窗体里才有(已废弃,5.0 删除)。**它没有自己的 CSS。**Surface 渲染的是宿主窗体的 `form` 背景(见其 `Paint`),并承载各自解析样式的子控件。中性键的意义是:不要让 `TyForm` 的 padding / border 意外套到 surface 自己的布局上 |
 | `TyListViewLine` | `TTyListView` | `background` → 否则取列表视图外框的 `border-color` |
 | `TyListViewMarquee` | `TTyListView` | `background` → 否则取 `TyListViewItem:selected` 的背景(色相跟主题走、alpha 是常数) |
 | `TyValueListEditorKey` | `TTyValueListEditor` | `color` → 否则取**该行当前状态**下的行色 |
