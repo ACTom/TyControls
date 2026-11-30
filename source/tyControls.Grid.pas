@@ -4919,6 +4919,7 @@ begin
   TabStop := True;
   { 让表头造网格自己的列类。 }
   FHeader := TTyGridHeader.Create(ColumnClass, ColumnsClass);
+  FHeader.Host := Self;
   TTyGridHeader(FHeader).FGrid := Self;   { #169 }
   FHeader.Columns.NewColumnWidth := @NewColumnWidth;   { #127 }
   FHeader.OnChange := @HeaderChanged;

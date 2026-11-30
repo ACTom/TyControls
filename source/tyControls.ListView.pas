@@ -1246,6 +1246,7 @@ begin
 
   { Header sub-object; wire its change hook so column edits re-layout. }
   FHeader := TTyHeader.Create;
+  FHeader.Host := Self;
   FHeader.OnChange := @HeaderChanged;
   FHeader.SortStored := False;   // SortColumn / SortDirection stream under this control (#125)
 

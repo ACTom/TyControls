@@ -89,6 +89,7 @@ uses
   test.accel,
   test.accessible,
   test.fontunits,
+  test.i18n.columns,
   test.i18n, test.paintcost, test.measurecache, test.memo.linesadd, test.memo.tabs, test.parity, test.parity.valuelist, test.parity.splitter, test.parity.listview, test.parity.memo, test.parity.toolbar, test.parity.maskedit, test.parity.shelldivider, test.parity.grid, test.parity.ranges, test.parity.menu, test.parity.header, test.parity.onpaint, test.parity.spincheck,
   test.controller.changelistener,
   test.nativestyler,
