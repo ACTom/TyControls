@@ -15,17 +15,20 @@ uses
   tyControls.ToolBar, tyControls.Panel, tyControls.ColorPalette, tyControls.ColorToolButton;
 
 type
-  { The card with its desktop questions answered by the test. }
+  { The card with its desktop questions answered by the test. It takes every step of the
+    button's real ShowFor(Self) except putting its window on the desktop (ShowPopupWindow). }
   TCardHeadless = class(TTyPopover)
   protected
     function PointerPressedOn(AControl: TControl): Boolean; override;
     function WindowActive: Boolean; override;
     procedure ActivateWindow; override;
     function CanDriveAnimation: Boolean; override;
+    procedure ShowPopupWindow; override;
   public
     PressOn: TControl;
     Active: Boolean;
-    procedure ShowHeadless(AControl: TControl);
+    Shown: Integer;   // how often its window would have been put on the desktop
+    constructor Create(AOwner: TComponent); override;
     procedure Deactivate;
     { Where the card's window was placed, in screen px. }
     function FrameRect: TRect;
@@ -35,9 +38,8 @@ type
   TColorTool = class(TTyColorToolButton)
   protected
     function CreateCard: TTyCustomPopover; override;
-    procedure ShowDropdownPopover; override;
   public
-    Shown: Integer;
+    function Shown: Integer;
     procedure Press(AX, AY: Integer);
     procedure Release(AX, AY: Integer);
     function Bar: TColor;
@@ -105,10 +107,10 @@ implementation
 const
   BtnW = 44;
   BtnH = 28;
-  { Where the headless card puts the button on the screen: far enough from the work area's
-    left edge for a card wider than the button to open to either side. }
-  AnchorX = 600;
-  AnchorY = 100;
+  { Where the test form (never shown, but with a window) sits on the screen: far enough from
+    the work area's left edge for a card wider than the button to open to either side. }
+  FormX = 600;
+  FormY = 100;
 
 { ---- TCardHeadless ---- }
 
@@ -131,11 +133,16 @@ begin
   Result := False;
 end;
 
-procedure TCardHeadless.ShowHeadless(AControl: TControl);
+constructor TCardHeadless.Create(AOwner: TComponent);
 begin
-  BeginShowing(Rect(AnchorX, AnchorY, AnchorX + AControl.Width, AnchorY + AControl.Height),
-    Rect(0, 0, 1920, 1040), 96);
-  Active := True;
+  inherited Create(AOwner);
+  AnimationsEnabled := False;
+end;
+
+procedure TCardHeadless.ShowPopupWindow;
+begin
+  Inc(Shown);
+  Active := True;   // a shown popover has the activation
 end;
 
 procedure TCardHeadless.Deactivate;
@@ -156,11 +163,9 @@ begin
   Result := TCardHeadless.Create(Self);
 end;
 
-procedure TColorTool.ShowDropdownPopover;
+function TColorTool.Shown: Integer;
 begin
-  inherited ShowDropdownPopover;   // prepares the card; no window: nothing on screen
-  Inc(Shown);
-  TheCard.ShowHeadless(Self);
+  Result := TheCard.Shown;
 end;
 
 procedure TColorTool.Press(AX, AY: Integer);
@@ -194,11 +199,13 @@ begin
   FActionAtApply := clBlack;
   FExecColor := clBlack;
   FForm := TForm.CreateNew(nil);
-  FForm.SetBounds(0, 0, 400, 300);
+  FForm.BorderStyle := bsNone;
+  FForm.SetBounds(FormX, FormY, 400, 300);
   FBtn := TColorTool.Create(FForm);
   FBtn.Parent := FForm;
   FBtn.Caption := 'A';
   FBtn.SetBounds(10, 10, BtnW, BtnH);
+  FBtn.HandleNeeded;   // the button drops its card through ShowFor once it has a window
   FBtn.OnApplyColor := @LogApply;
   FBtn.OnChange := @LogChange;
   FBtn.OnClick := @LogClick;
@@ -356,9 +363,12 @@ end;
 procedure TColorToolButtonTest.TestArrowDropsTheCardUnderTheButton;
 var
   r: TRect;
+  tl: TPoint;
 begin
+  tl := FBtn.ClientToScreen(Point(0, 0));
   ClickAt(ArrowX);
   AssertTrue('dropped', FBtn.DroppedDown);
+  AssertTrue('through ShowFor: the card is up for the button', FBtn.TheCard.ShownFor = FBtn);
   AssertEquals('once', 1, FBtn.Shown);
   AssertEquals('nothing applied or clicked', '', FLog.CommaText);
   AssertTrue('the card is the palette', FBtn.TheCard.Content = FBtn.Palette);
@@ -366,8 +376,8 @@ begin
   AssertFalse('no arrow', FBtn.TheCard.ShowArrow);
   AssertTrue('under, from the left edge', FBtn.TheCard.Placement = ppBottomLeft);
   r := FBtn.TheCard.FrameRect;
-  AssertEquals('its left edge is the button''s', AnchorX, r.Left);
-  AssertTrue('below the button', r.Top >= AnchorY + BtnH);
+  AssertEquals('its left edge is the button''s', tl.X, r.Left);
+  AssertTrue('below the button', r.Top >= tl.Y + BtnH);
   FBtn.CloseUp;
   AssertFalse('CloseUp closes it', FBtn.DroppedDown);
   AssertTrue('the palette goes back to no parent', FBtn.Palette.Parent = nil);
@@ -583,6 +593,7 @@ begin
   bar.SetBounds(0, 100, 300, 36);
   FBtn.Parent := bar;
   FBtn.SetBounds(4, 4, BtnW, BtnH);
+  FBtn.HandleNeeded;   // a new parent: the button's window is made again
   ClickAt(ArrowX);
   AssertTrue('drops on a tool bar', FBtn.DroppedDown);
   FBtn.Palette.PickColor(clLime);
@@ -593,6 +604,7 @@ begin
   pnl.SetBounds(0, 150, 300, 60);
   FBtn.Parent := pnl;
   FBtn.SetBounds(4, 4, BtnW, BtnH);
+  FBtn.HandleNeeded;
   ClickAt(ArrowX);
   AssertTrue('drops on a panel', FBtn.DroppedDown);
   FBtn.Palette.PickColor(clFuchsia);
@@ -605,15 +617,16 @@ end;
 procedure TColorToolButtonTest.TestRightToLeftCardLinesUpWithTheRightEdge;
 var
   r: TRect;
+  tl: TPoint;
 begin
   FBtn.BiDiMode := bdRightToLeft;
-  ClickAt(BtnW - 3);
-  if not FBtn.DroppedDown then ClickAt(3);   // the arrow zone may sit on the left
+  tl := FBtn.ClientToScreen(Point(0, 0));
+  ClickAt(3);   // right to left, the arrow part is the button's left end (#299)
   AssertTrue('dropped', FBtn.DroppedDown);
   AssertTrue('placed from the right edge', FBtn.TheCard.Placement = ppBottomRight);
   r := FBtn.TheCard.FrameRect;
-  AssertEquals('its right edge is the button''s', AnchorX + BtnW, r.Right);
-  AssertTrue('so it reaches out to the left of the button', r.Left < AnchorX);
+  AssertEquals('its right edge is the button''s', tl.X + BtnW, r.Right);
+  AssertTrue('so it reaches out to the left of the button', r.Left < tl.X);
   FBtn.CloseUp;
   FBtn.BiDiMode := bdLeftToRight;
   FBtn.DropDown;
@@ -742,6 +755,7 @@ begin
   try
     b.Parent := FForm;
     b.SetBounds(10, 60, BtnW, BtnH);
+    b.HandleNeeded;
     b.DropDown;
     AssertTrue('dropped', b.DroppedDown);
     AssertTrue('the card has a window now', Screen.CustomFormCount > before);
@@ -785,6 +799,7 @@ begin
     { What a form designed at 96 leaves the palette with: it is no control of the form, so
       the form's scaling never reaches it. }
     b.Palette.Font.PixelsPerInch := 96;
+    b.HandleNeeded;
     b.DropDown;
     AssertEquals('the palette at the screen''s PPI', 144, b.Palette.Font.PixelsPerInch);
     AssertTrue(Format('wider at 144 (%d, %d at 96)', [b.Palette.Width, w96]),
