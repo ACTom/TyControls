@@ -10050,6 +10050,7 @@ type
     property OnGetFooterText;
     property OnGetGroupFooterText;
     property OnAggregate;
+    property OnGetGroupKey;
     property DefaultCellDisplay;
     property OnGetCellDisplay;
     property OnGetRowHeight;

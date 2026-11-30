@@ -51,6 +51,9 @@ type
     FTextSeen: string;
     FAggLog: string;           { one line per OnAggregate call: col/group/rows }
     FAggText: string;          { what HookAggregate answers in AText ('' = only a value) }
+    FKeyCalls: Integer;
+    FKeyLog: string;           { 'col:row' of every OnGetGroupKey call }
+    FKeyUpper: Boolean;        { HookGroupKey upper-cases column 2's key }
     function  NewGrid: TGroupGrid;
     { A, B, A, B, A in column 0; 10, 1, 20, 2, 30 in column 1. }
     function  NewRegionGrid: TGroupGrid;
@@ -66,6 +69,13 @@ type
       const ARows: array of Integer; var AValue: Double; var AText: string);
     procedure HookNodeLevel(Sender: TObject; ARow: Integer; var ALevel: Integer);
     procedure HookHasChildren(Sender: TObject; ARow: Integer; var AHas: Boolean);
+    { Column 0: the month of a date (its first seven characters); column 2: the text as it
+      arrives. Counts every ask in FKeyCalls. }
+    procedure HookGroupKey(Sender: TObject; ACol, ARow: Integer; var AKey: string);
+    { Five dates in column 0, not in date order; 1..5 in column 1. }
+    function  NewDateGrid: TGroupGrid;
+    function  KeysOf(G: TGroupGrid): string;
+    function  DataOrder(G: TGroupGrid): string;
     { One letter per display position: G heading, F footer, d data. }
     function  Kinds(G: TGroupGrid): string;
     function  FirstPosOf(G: TGroupGrid; AKind: TTyGridRowKind; AGroup: Integer = -1): Integer;
@@ -120,6 +130,12 @@ type
     procedure TestCustomAggregateValueIsFormattedLikeAnyOther;
     procedure TestNewKindsAreAppendedAndStream;
     procedure TestFooterBandTotalsWithCollapsedGroupsAndNodes;
+    { --- G5: a group key of the host's choosing (#278) --- }
+    procedure TestRowsWithTheSameKeyFormOneGroupThoughTheirCellsDiffer;
+    procedure TestGroupsAreOrderedByKey;
+    procedure TestTheUsersSortStillOrdersInsideAGroup;
+    procedure TestTheKeyIsAskedOncePerRow;
+    procedure TestWithoutTheEventNothingChanges;
   end;
 
 implementation
@@ -1497,6 +1513,153 @@ begin
   AssertEquals('tree expanded: every row', 150, G.AggregateValue(1), 0);
   G.ToggleNode(0);                        { hides rows 1 and 2 }
   AssertEquals('node 0 collapsed: its children are left out', 100, G.AggregateValue(1), 0);
+end;
+
+{ ==== G5: a group key of the host's choosing (#278) ==== }
+
+procedure TTyGridGroupsTest.HookGroupKey(Sender: TObject; ACol, ARow: Integer;
+  var AKey: string);
+begin
+  Inc(FKeyCalls);
+  FKeyLog := FKeyLog + Format('%d:%d,', [ACol, ARow]);
+  if ACol = 0 then AKey := Copy(AKey, 1, 7)
+  else if FKeyUpper then AKey := UpperCase(AKey);
+end;
+
+function TTyGridGroupsTest.NewDateGrid: TGroupGrid;
+const
+  D: array[0..4] of string = ('2026-03-05', '2026-01-31', '2026-03-01', '2026-02-20',
+    '2026-01-10');
+var
+  i: Integer;
+begin
+  Result := NewGrid;
+  Result.RowCount := 5;
+  for i := 0 to 4 do
+  begin
+    Result.Cells[0, i] := D[i];
+    Result.Cells[1, i] := IntToStr(i + 1);
+  end;
+end;
+
+function TTyGridGroupsTest.KeysOf(G: TGroupGrid): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to G.GroupCount - 1 do
+    Result := Result + G.GroupInfo(i).Key + '=' + IntToStr(G.GroupInfo(i).Count) + ' ';
+end;
+
+{ The data rows in display order, one digit each, headings as '|'. }
+function TTyGridGroupsTest.DataOrder(G: TGroupGrid): string;
+var
+  p, d: Integer;
+begin
+  Result := '';
+  for p := 0 to G.DisplayRowCount - 1 do
+  begin
+    d := G.DisplayRow(p);
+    if d >= 0 then Result := Result + IntToStr(d) else Result := Result + '|';
+  end;
+end;
+
+{ Red if the groups are cut by the cell's text and not by the key the event answers. }
+procedure TTyGridGroupsTest.TestRowsWithTheSameKeyFormOneGroupThoughTheirCellsDiffer;
+var
+  G: TGroupGrid;
+begin
+  G := NewDateGrid;
+  G.OnGetGroupKey := @HookGroupKey;
+  G.GroupByColumn(0);
+  AssertEquals('three months', '2026-01=2 2026-02=1 2026-03=2 ', KeysOf(G));
+  AssertEquals('each month''s rows together', '|14|3|02', DataOrder(G));
+  AssertEquals('the caption shows the key', Format(rsGridGroupRow, ['2026-01', 2]),
+    G.GroupCaption(0));
+end;
+
+{ Red if the groups are not ordered by key as text, honouring SortIgnoreCase and the
+  grid's sort direction. }
+procedure TTyGridGroupsTest.TestGroupsAreOrderedByKey;
+var
+  G: TGroupGrid;
+begin
+  G := NewGrid;
+  G.RowCount := 4;
+  G.Cells[2, 0] := 'b'; G.Cells[2, 1] := 'A'; G.Cells[2, 2] := 'a'; G.Cells[2, 3] := 'B';
+  FKeyUpper := False;
+  G.OnGetGroupKey := @HookGroupKey;
+  { keys as they arrive: a, A, b, B -- four groups. (SortIgnoreCase changed on a grouped
+    grid with no sort key of the user's does not rebuild the order by itself -- reported,
+    not changed here -- so the order is dropped by hand after it.) }
+  G.SortIgnoreCase := False;
+  G.GroupByColumn(2);
+  AssertEquals('case-sensitive: capitals first', 'A=1 B=1 a=1 b=1 ', KeysOf(G));
+  G.SortIgnoreCase := True;
+  G.Reorder;
+  AssertTrue('ignoring case: a and A before b and B',
+    (Pos('a', LowerCase(Copy(KeysOf(G), 1, 8))) > 0) and
+    (Pos('b', LowerCase(Copy(KeysOf(G), 1, 8))) = 0));
+  FKeyUpper := True;
+  G.Reorder;
+  AssertEquals('upper-cased keys: two groups', 'A=2 B=2 ', KeysOf(G));
+  G.SortByColumn(1, sdDescending);
+  AssertEquals('the grid''s direction orders the groups', 'B=2 A=2 ', KeysOf(G));
+end;
+
+{ Red if the user's sort keys are dropped, or if the grouped column, sorted by the user,
+  stops ordering the rows inside a group by their real value. }
+procedure TTyGridGroupsTest.TestTheUsersSortStillOrdersInsideAGroup;
+var
+  G: TGroupGrid;
+begin
+  G := NewDateGrid;          { rows: 0 03-05, 1 01-31, 2 03-01, 3 02-20, 4 01-10 }
+  G.OnGetGroupKey := @HookGroupKey;
+  G.GroupByColumn(0);
+  G.SortByColumn(0, sdAscending);
+  AssertEquals('ascending: by date inside each month', '|41|3|20', DataOrder(G));
+  G.SortByColumn(0, sdDescending);
+  AssertEquals('descending: months and dates both', '|02|3|14', DataOrder(G));
+  G.SortByColumn(1, sdDescending);     { the numbers: 1 2 3 4 5 }
+  AssertEquals('another column orders inside a group', '|20|3|41', DataOrder(G));
+end;
+
+{ Red if the key is asked more than once per row and level in a rebuild, or asked again
+  without one. }
+procedure TTyGridGroupsTest.TestTheKeyIsAskedOncePerRow;
+var
+  G: TGroupGrid;
+begin
+  G := NewDateGrid;
+  G.Cells[2, 0] := 'x'; G.Cells[2, 1] := 'y'; G.Cells[2, 2] := 'x';
+  G.Cells[2, 3] := 'y'; G.Cells[2, 4] := 'x';
+  G.OnGetGroupKey := @HookGroupKey;
+  G.GroupByColumns([0, 2]);
+  FKeyCalls := 0;
+  FKeyLog := '';
+  G.Reorder;
+  AssertEquals('display positions', 12, G.DisplayRowCount);
+  AssertEquals('five rows, two levels: ten asks', 10, FKeyCalls);
+  AssertTrue('each row asked for both columns',
+    (Pos('0:3,', FKeyLog) > 0) and (Pos('2:3,', FKeyLog) > 0));
+  FKeyCalls := 0;
+  G.DisplayRowCount;
+  G.GroupCaption(0);
+  AssertEquals('no rebuild, no ask', 0, FKeyCalls);
+end;
+
+{ Red if a grid without the event groups or orders differently than before. }
+procedure TTyGridGroupsTest.TestWithoutTheEventNothingChanges;
+var
+  G: TGroupGrid;
+begin
+  G := NewDateGrid;
+  G.GroupByColumn(0);
+  AssertEquals('one group per date, in date order',
+    '2026-01-10=1 2026-01-31=1 2026-02-20=1 2026-03-01=1 2026-03-05=1 ', KeysOf(G));
+  AssertEquals('order', '|4|1|3|2|0', DataOrder(G));
+  G.SortByColumn(1, sdDescending);
+  AssertEquals('the grid''s direction orders the groups', '|0|2|3|1|4', DataOrder(G));
 end;
 
 initialization
