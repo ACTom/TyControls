@@ -66,8 +66,11 @@ type
   with AInk (the control's text colour: an "Automatic" swatch); clNone left empty with a
   diagonal in AInk (a "No Color" swatch; mirrored when the painter reads right to left).
   No outline -- the caller strokes its own. Shared by TTyColorGrid and TTyColorPalette so a
-  sentinel in a colour set never comes out as black or white. }
-procedure TyDrawColorSwatch(P: TTyPainter; const ARect: TRect; AColor: TColor; AInk: TTyColor);
+  sentinel in a colour set never comes out as black or white. ADimToward, when not fully
+  transparent, mixes a colour fill halfway toward it (a disabled control's swatches, dimmed
+  toward its background as a skin without layer opacity dims content). }
+procedure TyDrawColorSwatch(P: TTyPainter; const ARect: TRect; AColor: TColor; AInk: TTyColor;
+  ADimToward: TTyColor = 0);
 
 type
   { A grid of colour swatches: click a cell to select its colour. The colours are Items, a
@@ -201,9 +204,10 @@ type
 
 implementation
 
-uses tyControls.StrConsts;
+uses tyControls.StrConsts, tyControls.Css.Values;
 
-procedure TyDrawColorSwatch(P: TTyPainter; const ARect: TRect; AColor: TColor; AInk: TTyColor);
+procedure TyDrawColorSwatch(P: TTyPainter; const ARect: TRect; AColor: TColor; AInk: TTyColor;
+  ADimToward: TTyColor);
 var
   fill: TTyFill;
   ctx: TBGRACanvas2D;
@@ -234,6 +238,8 @@ begin
     fill.Color := AInk
   else
     fill.Color := TyTColorToTy(AColor);
+  if TyAlphaOf(ADimToward) <> 0 then
+    fill.Color := TyMix(fill.Color, ADimToward or TTyColor($FF000000), 50);
   P.FillBackground(ARect, fill, 0);
 end;
 

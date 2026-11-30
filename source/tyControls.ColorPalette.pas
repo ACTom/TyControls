@@ -1245,7 +1245,7 @@ var
   l: TTyColorPaletteLabels;
   s: TTyColorPaletteStrips;
   h, i, w, sel, bold, fs, textX: Integer;
-  outline, ink, accent, hoverBg, focusInk: TTyColor;
+  outline, ink, accent, hoverBg, focusInk, dim: TTyColor;
   rtl: Boolean;
   sr: TRect;
 begin
@@ -1264,6 +1264,18 @@ begin
     accent := StyleColor('--accent', TyRGB(59, 130, 246));
     focusInk := StyleColor('--focus-ring', accent);
     hoverBg := StyleColor('--surface-hover', TyRGBA(0, 0, 0, 16));
+    { Disabled: the swatches mixed halfway toward the card's background (the theme's
+      disabled style only greys the text, and the colours are data, not ink), the selection
+      ring in the disabled text colour instead of the accent. }
+    dim := 0;
+    if not IsEnabled then
+    begin
+      if (st.Background.Kind = tfkSolid) and (TyAlphaOf(st.Background.Color) <> 0) then
+        dim := st.Background.Color
+      else
+        dim := StyleColor('--surface', TyRGB(255, 255, 255));
+      accent := ink;
+    end;
     fs := ResolveFontSize(st);
     { Section captions in the card's own weight, not bold: bold text of this length drawn on
       a 2x device canvas comes out narrower than the same text at twice the PPI (the
@@ -1306,7 +1318,7 @@ begin
           end;
       else
         { A set's clDefault / clNone item draws as the Automatic / No Color swatch does. }
-        TyDrawColorSwatch(P, e[i].Rect, e[i].Color, ink);
+        TyDrawColorSwatch(P, e[i].Rect, e[i].Color, ink, dim);
         { Base, standard and recent swatches have their own outline; the variants share
           their column's (below). }
         if e[i].VariantRow = 0 then
@@ -1336,7 +1348,7 @@ begin
         InflateRect(rr, P.Scale(2), P.Scale(2));
         P.StrokeBorder(rr, 0, 2, accent);
       end;
-      if (i = FFocusIndex) and Focused then
+      if (i = FFocusIndex) and Focused and IsEnabled then
       begin
         if e[i].Kind in [cpsAutomatic, cpsNoColor, cpsMoreColors] then
           rr := e[i].Rect

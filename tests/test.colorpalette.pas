@@ -90,6 +90,9 @@ type
     procedure TestTheHintMessageOverAGap;
     procedure TestTheHintMessageOverAVariant;
     procedure TestTheHintMessageOverATextRow;
+    { Enabled = False }
+    procedure TestADisabledCardTakesNoPointerNorKeys;
+    procedure TestADisabledCardDimsItsSwatchesAndRing;
   end;
 
 implementation
@@ -1402,6 +1405,54 @@ begin
     AssertEquals('the control''s hint', 'card', t);
     AssertTrue('bounded by the row', EqualRect(r, e));
   finally
+    p.Free;
+  end;
+end;
+
+{ Red when a disabled card lights up under the pointer, picks or walks. }
+procedure TColorPaletteTest.TestADisabledCardTakesNoPointerNorKeys;
+var p: TPalProbe; r: TRect;
+begin
+  p := NewPal;
+  try
+    p.OnColorPicked := @NotePicked;
+    p.OnChange := @NoteChange;
+    p.Enabled := False;
+    r := p.EntryRect(61);
+    p.HoverAt(r.Left + 2, r.Top + 2);
+    AssertEquals('nothing hot', -1, p.HotEntry);
+    p.ClickEntry(61);
+    AssertEquals('no pick, no change', '', FLog);
+    p.Key(VK_RIGHT);
+    p.Key(VK_RETURN);
+    AssertEquals('no keys', '', FLog);
+    AssertTrue('selection unchanged', p.SelectedColor = clDefault);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when a disabled card draws its swatches and its accent ring as an enabled one does. }
+procedure TColorPaletteTest.TestADisabledCardDimsItsSwatchesAndRing;
+var p: TPalProbe; bmp: TBGRABitmap; r: TRect; c: TBGRAPixel;
+begin
+  p := NewPal;
+  bmp := TBGRABitmap.Create;
+  try
+    p.SelectedColor := p.StandardColors[1].Color;   // FF0000
+    p.Enabled := False;
+    p.Shot(bmp);
+    r := p.EntryRect(61);                            // C00000
+    c := Px(bmp, (r.Left + r.Right) div 2, (r.Top + r.Bottom) div 2);
+    AssertTrue(Format('C00000 mixed halfway to the white card: (%d,%d,%d)', [c.red, c.green, c.blue]),
+      (Abs(c.red - $DF) <= 3) and (Abs(c.green - $80) <= 3) and (Abs(c.blue - $80) <= 3));
+    r := p.EntryRect(62);
+    AssertFalse('no accent ring around the selected swatch',
+      IsAccent(Px(bmp, (r.Left + r.Right) div 2, r.Top - 1)));
+    AssertFalse('but a ring is still there', SameInk(Px(bmp, (r.Left + r.Right) div 2, r.Top - 1),
+      clWhite, 4));
+  finally
+    bmp.Free;
     p.Free;
   end;
 end;
