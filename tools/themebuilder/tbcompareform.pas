@@ -19,7 +19,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, Graphics, LCLType,
   SynEdit, SynEditTypes, SynEditMiscClasses,
-  tyControls.Controller, tyControls.Form, tyControls.FormSurface, tyControls.TyLabel,
+  tyControls.Controller, tyControls.Form, tyControls.TyLabel,
   tyControls.Panel, tyControls.Button, tyControls.CheckBox, tyControls.ListBox,
   tyControls.Splitter, tyControls.Design.CssEditKit,
   tbeditorlook, tbdiff, tbaisession;
@@ -33,7 +33,6 @@ type
   TTbTrialEvent = procedure(Sender: TObject; AOn: Boolean; out AError: string) of object;
 
   TTbCompareForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     Summary: TTyLabel;
     Headers: TTyPanel;
@@ -141,8 +140,14 @@ begin
 end;
 
 procedure TTbCompareForm.FormResize(Sender: TObject);
+var
+  r: TRect;
 begin
-  LeftEdit.Width := (Surface.ClientWidth - Splitter.Width) div 2;
+  { the width the form lays its controls out in (its client, less what the platform keeps
+    for itself along the edge) }
+  r := ClientRect;
+  AdjustClientRect(r);
+  LeftEdit.Width := (r.Right - r.Left - Splitter.Width) div 2;
   LeftTitle.Width := LeftEdit.Width - LeftTitle.Left;
   RightTitle.Left := LeftEdit.Width + Splitter.Width + LeftTitle.Left;
   RightTitle.Width := Headers.ClientWidth - RightTitle.Left;

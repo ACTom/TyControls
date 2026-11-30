@@ -13,7 +13,7 @@ unit tbsnippetsform;
 interface
 uses
   Classes, SysUtils, Forms, Controls,
-  tyControls.Controller, tyControls.Form, tyControls.FormSurface, tyControls.TyLabel,
+  tyControls.Controller, tyControls.Form, tyControls.TyLabel,
   tyControls.Memo, tyControls.Button, tyControls.PageControl, tyControls.TabSheet;
 
 resourcestring
@@ -22,7 +22,6 @@ resourcestring
 
 type
   TTbSnippetsForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     Pages: TTyPageControl;
     TabFile: TTyTabSheet;

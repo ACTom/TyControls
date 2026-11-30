@@ -17,7 +17,7 @@ unit tbaisettingsform;
 interface
 uses
   Classes, SysUtils, Forms, Controls, Menus, Dialogs,
-  tyControls.Controller, tyControls.Form, tyControls.FormSurface, tyControls.TyLabel,
+  tyControls.Controller, tyControls.Form, tyControls.TyLabel,
   tyControls.Edit, tyControls.ComboBox, tyControls.SpinEdit, tyControls.ListBox,
   tyControls.Button, tyControls.DropButtons, tyControls.Panel, tyControls.Menu,
   tyControls.Alert,
@@ -38,7 +38,6 @@ resourcestring
 
 type
   TTbAiSettingsForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     BottomBar: TTyPanel;
     BtnCancel: TTyButton;

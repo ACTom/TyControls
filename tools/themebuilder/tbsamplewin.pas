@@ -6,12 +6,11 @@ unit tbsamplewin;
 interface
 uses
   Classes, SysUtils, Forms, Controls,
-  tyControls.Controller, tyControls.Form, tyControls.FormSurface, tyControls.TyLabel,
+  tyControls.Controller, tyControls.Form, tyControls.TyLabel,
   tyControls.Edit, tyControls.CheckBox, tyControls.Button;
 
 type
   TTbSampleForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     LblText: TTyLabel;
     EdtName: TTyEdit;
@@ -40,7 +39,7 @@ begin
     FListening.RemoveChangeListener(@ControllerChanged);
   FListening := nil;
   Controller := AController;
-  TbApplyController(Surface, AController);
+  TbApplyController(Self, AController);
   ApplyChromeTheme(AController);
   if AController <> nil then
   begin

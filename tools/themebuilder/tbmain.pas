@@ -34,7 +34,7 @@ interface
 uses
   Classes, SysUtils, Types, Forms, Controls, Graphics, Menus, ExtCtrls, Dialogs,
   SynEdit, SynEditTypes, SynEditMarks, SynEditMiscClasses,
-  tyControls.Controller, tyControls.Form, tyControls.FormSurface, tyControls.Menu,
+  tyControls.Controller, tyControls.Form, tyControls.Menu,
   tyControls.StatusBar, tyControls.ToolWindows, tyControls.ListBox, tyControls.Panel,
   tyControls.Splitter, tyControls.Icons.Lucide, tyControls.Dialogs.FileDialog,
   tyControls.ThemeLint, tyControls.Design.CssEditKit,
@@ -77,7 +77,6 @@ type
   TTbEditTarget = (etNone, etEditor, etText);
 
   TTbMainForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     MainMenuBar: TTyMenuBar;
     Status: TTyStatusBar;

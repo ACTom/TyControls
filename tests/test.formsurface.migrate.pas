@@ -19,6 +19,7 @@ type
     procedure TestTheFormTemplateStreamsWithItsBarOnTheForm;
     procedure TestA3xFormStillLoadsAndShowsItsControls;
     procedure TestTheLibraryNamesTheFinalClassOnlyWithTheWarningOff;
+    procedure TestNoFormOfTheLibraryHoldsASurface;
   end;
 
   { TyDissolveFormSurface: "Move controls out of the Surface". The layout is run by hand
@@ -188,7 +189,7 @@ begin
   end;
 end;
 
-{ Every place in source/, designtime/ and tools/painter-regress that names TTyFormSurface sits
+{ Every place in source/, designtime/ and tools/ that names TTyFormSurface sits
   where SYMBOL_DEPRECATED is switched off; elsewhere the library goes through
   TTyCustomFormSurface. Red when a reference to the final class is added without it (the
   package would then build with the deprecation warning of our own making). }
@@ -277,7 +278,7 @@ var
   end;
 
 begin
-  dirs := ['source', 'designtime', 'tools' + PathDelim + 'painter-regress'];
+  dirs := ['source', 'designtime', 'tools'];
   bad := '';
   hits := 0;
   seen := '';
@@ -294,6 +295,35 @@ begin
   end;
   AssertTrue('anti-vacuity: the scan found the registrations (' + seen + ')', hits >= 3);
   AssertEquals('TTyFormSurface named with the deprecation warning on:' + bad, '', bad);
+end;
+
+{ Red while a form of the examples or the tools still keeps its controls in a Surface (they were
+  converted with scripts/remove-form-surface.py). Build output (lib/) is not looked at. }
+procedure TFormSurfaceMigrateTest.TestNoFormOfTheLibraryHoldsASurface;
+var
+  files: TStringList;
+  d, bad: string;
+  i, n: Integer;
+begin
+  bad := '';
+  n := 0;
+  for d in ['examples', 'tools'] do
+  begin
+    files := FindAllFiles(RepoRoot + d, '*.lfm', True);
+    try
+      for i := 0 to files.Count - 1 do
+      begin
+        if Pos(PathDelim + 'lib' + PathDelim, files[i]) > 0 then Continue;
+        Inc(n);
+        if Pos('TTyFormSurface', FileText(files[i])) > 0 then
+          bad := bad + LineEnding + '  ' + ExtractRelativePath(RepoRoot, files[i]);
+      end;
+    finally
+      files.Free;
+    end;
+  end;
+  AssertTrue('anti-vacuity: the form files were found', n >= 60);
+  AssertEquals('form files with a Surface:' + bad, '', bad);
 end;
 
 { TDissolveSurfaceTest }

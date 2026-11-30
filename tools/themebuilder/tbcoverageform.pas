@@ -8,7 +8,7 @@ unit tbcoverageform;
 interface
 uses
   Classes, SysUtils, Forms, Controls,
-  tyControls.Controller, tyControls.Form, tyControls.FormSurface, tyControls.TyLabel,
+  tyControls.Controller, tyControls.Form, tyControls.TyLabel,
   tyControls.ListBox, tyControls.Button;
 
 resourcestring
@@ -16,7 +16,6 @@ resourcestring
 
 type
   TTbCoverageForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     LblNotShown: TTyLabel;
     LstNotShown: TTyListBox;

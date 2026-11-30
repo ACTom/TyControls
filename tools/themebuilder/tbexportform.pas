@@ -9,7 +9,7 @@ unit tbexportform;
 interface
 uses
   Classes, SysUtils, Forms, Controls, Dialogs,
-  tyControls.Controller, tyControls.Form, tyControls.FormSurface, tyControls.TyLabel,
+  tyControls.Controller, tyControls.Form, tyControls.TyLabel,
   tyControls.Edit, tyControls.CheckBox, tyControls.ListBox, tyControls.Button,
   tyControls.Dialogs.SelectPath, tyControls.Dialogs.FileDialog,
   tbexport, tbseedsframe;
@@ -20,7 +20,6 @@ resourcestring
 
 type
   TTbExportForm = class(TTyForm)
-    Surface: TTyFormSurface;
     Bar: TTyTitleBar;
     LblName: TTyLabel;
     EdtName: TTyEdit;

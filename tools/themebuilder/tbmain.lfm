@@ -13,127 +13,120 @@ object TbMainForm: TTbMainForm
   OnDestroy = FormDestroy
   TitleBar = Bar
   MenuBar = MainMenuBar
-  object Surface: TTyFormSurface
+  object Bar: TTyTitleBar
     Left = 0
-    Height = 680
+    Height = 34
     Top = 0
     Width = 1480
+    Align = alTop
+    Caption = 'Theme Builder  · TyControls'
+    TitleAlignment = taCenter
+    ShowIcon = True
+    object MainMenuBar: TTyMenuBar
+      Left = 30
+      Height = 26
+      Top = 4
+      Width = 160
+      BorderSpacing.Top = 4
+      BorderSpacing.Bottom = 4
+      Menu = MainMenu1
+      AutoSizeWidth = True
+      Align = alLeft
+    end
+  end
+  object Status: TTyStatusBar
+    Left = 0
+    Height = 24
+    Top = 656
+    Width = 1480
+    Panels = <
+      item
+        Width = 840
+      end
+      item
+        Width = 140
+      end
+      item
+        Width = 0
+      end>
+  end
+  object SideBar: TTyToolWindowBar
+    Left = 0
+    Height = 622
+    Top = 34
+    ExpandedSize = 280
+    Images = Icons
+    ShowHint = True
+    ActiveIndex = 0
+    object SeedsWin: TTyToolWindow
+      Caption = 'Seeds'
+      ImageName = 'palette'
+      StripHint = 'Seeds'
+      object SeedsHost: TTyPanel
+        Left = 0
+        Height = 400
+        Top = 34
+        Width = 240
+        Align = alClient
+      end
+    end
+    object ProblemsWin: TTyToolWindow
+      Caption = 'Problems'
+      ImageName = 'circle-alert'
+      StripHint = 'Problems'
+      ShowBadge = True
+      object ProblemsList: TTyListBox
+        Left = 0
+        Height = 400
+        Top = 34
+        Width = 240
+        Align = alClient
+        OnDblClick = ProblemsListDblClick
+      end
+    end
+    object AiWin: TTyToolWindow
+      Caption = 'AI'
+      ImageName = 'sparkles'
+      StripHint = 'AI'
+      object AiHost: TTyPanel
+        Left = 0
+        Height = 400
+        Top = 34
+        Width = 240
+        Align = alClient
+      end
+    end
+  end
+  object PreviewHost: TTyPanel
+    Left = 920
+    Height = 622
+    Top = 34
+    Width = 560
+    Align = alRight
+  end
+  object PreviewSplitter: TTySplitter
+    Left = 914
+    Height = 622
+    Top = 34
+    Width = 6
+    Align = alRight
+  end
+  object EditorHost: TTyPanel
+    Left = 280
+    Height = 622
+    Top = 34
+    Width = 634
     Align = alClient
-    object Bar: TTyTitleBar
+    object Editor: TSynEdit
       Left = 0
-      Height = 34
+      Height = 622
       Top = 0
-      Width = 1480
-      Align = alTop
-      Caption = 'Theme Builder  · TyControls'
-      TitleAlignment = taCenter
-      ShowIcon = True
-      object MainMenuBar: TTyMenuBar
-        Left = 30
-        Height = 26
-        Top = 4
-        Width = 160
-        BorderSpacing.Top = 4
-        BorderSpacing.Bottom = 4
-        Menu = MainMenu1
-        AutoSizeWidth = True
-        Align = alLeft
-      end
-    end
-    object Status: TTyStatusBar
-      Left = 0
-      Height = 24
-      Top = 656
-      Width = 1480
-      Panels = <
-        item
-          Width = 840
-        end
-        item
-          Width = 140
-        end
-        item
-          Width = 0
-        end>
-    end
-    object SideBar: TTyToolWindowBar
-      Left = 0
-      Height = 622
-      Top = 34
-      ExpandedSize = 280
-      Images = Icons
-      ShowHint = True
-      ActiveIndex = 0
-      object SeedsWin: TTyToolWindow
-        Caption = 'Seeds'
-        ImageName = 'palette'
-        StripHint = 'Seeds'
-        object SeedsHost: TTyPanel
-          Left = 0
-          Height = 400
-          Top = 34
-          Width = 240
-          Align = alClient
-        end
-      end
-      object ProblemsWin: TTyToolWindow
-        Caption = 'Problems'
-        ImageName = 'circle-alert'
-        StripHint = 'Problems'
-        ShowBadge = True
-        object ProblemsList: TTyListBox
-          Left = 0
-          Height = 400
-          Top = 34
-          Width = 240
-          Align = alClient
-          OnDblClick = ProblemsListDblClick
-        end
-      end
-      object AiWin: TTyToolWindow
-        Caption = 'AI'
-        ImageName = 'sparkles'
-        StripHint = 'AI'
-        object AiHost: TTyPanel
-          Left = 0
-          Height = 400
-          Top = 34
-          Width = 240
-          Align = alClient
-        end
-      end
-    end
-    object PreviewHost: TTyPanel
-      Left = 920
-      Height = 622
-      Top = 34
-      Width = 560
-      Align = alRight
-    end
-    object PreviewSplitter: TTySplitter
-      Left = 914
-      Height = 622
-      Top = 34
-      Width = 6
-      Align = alRight
-    end
-    object EditorHost: TTyPanel
-      Left = 280
-      Height = 622
-      Top = 34
       Width = 634
       Align = alClient
-      object Editor: TSynEdit
-        Left = 0
-        Height = 622
-        Top = 0
-        Width = 634
-        Align = alClient
-        Gutter.Visible = True
-        OnChange = EditorChange
-        OnStatusChange = EditorStatusChange
-        OnSpecialLineMarkup = EditorSpecialLineMarkup
-      end
+      Gutter.Visible = True
+      OnChange = EditorChange
+      OnStatusChange = EditorStatusChange
+      OnSpecialLineMarkup = EditorSpecialLineMarkup
     end
   end
   object Icons: TTyLucideImageList

@@ -678,7 +678,8 @@ begin
     TbBaseTypeKeys(base);
     Run(TbMinimalTemplate);
     AssertEquals('CV5: nothing styled is missing', 0, notShown.Count);
-    AssertTrue('CV5: TyFormSurface keeps its look', Has(def, 'TyFormSurface'));
+    { the preview's sample window holds no Surface since its form was moved off it (#302) }
+    AssertFalse('CV5: no TyFormSurface in the preview', Has(def, 'TyFormSurface'));
     AssertTrue('CV5: TyListViewLine keeps its look', Has(def, 'TyListViewLine'));
     AssertFalse('CV5: the base styles TyButton', Has(def, 'TyButton'));
     Run('TyRibbon { }');
