@@ -1376,34 +1376,11 @@ function TyTreeCaptionSlots(ACellLeft, ACellRight, APPI, AIndent, ALevel, AMargi
 implementation
 
 uses
-  tyControls.Css.Values;
+  tyControls.Css.Values,
+  tyControls.TreeLines;    { #280: the lines and the boxed +/-, shared with the grid }
 
 procedure SortTreeNode(Tree: TTyTreeView; Node: PTyTreeNode;
   Column: Integer; ADirection: TTySortDirection); forward;
-
-type
-  { #101. --treeview-lines }
-  TTyTreeLinesKind = (tlkGuides, tlkClassic, tlkNone);
-
-{ #101. --treeview-lines as a kind; anything else is the default, guides. }
-function TyTreeLinesKind(const AText: string): TTyTreeLinesKind;
-begin
-  if SameText(AText, 'classic') then
-    Result := tlkClassic
-  else if SameText(AText, 'none') then
-    Result := tlkNone
-  else
-    Result := tlkGuides;
-end;
-
-{ #101. --treeview-lines-style as a dash and a gap in logical px, both 0 for a solid line:
-  solid, dotted (1px 1px), dashed (3px 3px), or one or two lengths as in SVG's
-  stroke-dasharray -- one length is a gap as long as the dash. Anything else, or a dash or
-  gap under 1 px, is solid. }
-procedure TyTreeLineDash(const AText: string; out AOn, AOff: Integer);
-begin
-  TyParseLineDash(AText, AOn, AOff);
-end;
 
 { ===========================================================================
   TTyTreeNodeItem —— 一个条目
@@ -5481,12 +5458,10 @@ var
   savedClip, nodeClip: TRect;
   measW: Integer;
   { #101. How the lines and the expanders look, read once for the paint: the kind of line,
-    its dash and gap (0 = solid), its colour, the content origin a dash takes its phase
-    from, and whether an expander is a boxed +/- rather than a chevron. }
+    the pen (its dash and gap, 0 = solid, its colour, the content origin a dash takes its
+    phase from), and whether an expander is a boxed +/- rather than a chevron. }
   linesKind: TTyTreeLinesKind;
-  dashOn, dashOff: Integer;
-  linePx: TBGRAPixel;
-  lineOX, lineOY: Integer;
+  pen: TTyTreeLinePen;
   plusMinus: Boolean;
   contentLeft: Integer;
   gSz, slotBaseX: Integer;
@@ -5539,57 +5514,6 @@ var
       P.FillBackground(box, NodeStyle.Background, 0);
   end;
 
-  { #101. One tree line, the far end exclusive as DrawRule takes it, solid or dashed. A dash
-    takes its phase from the content origin through x + y, not from where the segment
-    starts: segments in consecutive rows run on as one line, a stub meets its vertical on
-    the same pattern (a dotted line is one checkerboard), and the pattern scrolls with the
-    content. }
-  procedure TreeRule(AX1, AY1, AX2, AY2: Integer);
-  var
-    lo, hi, c, ph, e, period: Integer;
-    vert: Boolean;
-  begin
-    if dashOn <= 0 then
-    begin
-      P.DrawRule(AX1, AY1, AX2, AY2, linePx);
-      Exit;
-    end;
-    vert := AX1 = AX2;
-    { the pixels DrawRule would fill, as [lo, hi) along the line }
-    if vert then
-    begin
-      if AY2 > AY1 then begin lo := AY1; hi := AY2; end
-      else begin lo := AY2 + 1; hi := AY1 + 1; end;
-    end
-    else
-    begin
-      if AX2 > AX1 then begin lo := AX1; hi := AX2; end
-      else begin lo := AX2 + 1; hi := AX1 + 1; end;
-    end;
-    period := dashOn + dashOff;
-    c := lo;
-    while c < hi do
-    begin
-      if vert then
-        ph := (AX1 - lineOX) + (c - lineOY)
-      else
-        ph := (c - lineOX) + (AY1 - lineOY);
-      ph := ph mod period;
-      if ph < 0 then Inc(ph, period);
-      if ph < dashOn then
-      begin
-        e := Math.Min(hi, c + dashOn - ph);
-        if vert then
-          P.DrawRule(AX1, c, AX1, e, linePx)
-        else
-          P.DrawRule(c, AY1, e, AY1, linePx);
-        c := e;
-      end
-      else
-        c := c + period - ph;
-    end;
-  end;
-
   { #101. The x of the current node's own line: the centre of its expander slot, in a main
     column whose cell runs from ABase to ARight (TreeLineX mirrors in it). }
   function OwnLineX(ABase, ARight: Integer): Integer;
@@ -5600,23 +5524,16 @@ var
                   - (slots.ButtonSlotW shr 1));
   end;
 
-  { #101. Half the boxed +/-: its side is 2 * BoxHalf + 1, odd so that its sign has a
-    centre -- 9 px at 96 dpi, smaller only when a row is too low for it. }
-  function BoxHalf: Integer;
-  begin
-    Result := P.Scale(9) div 2;
-    if Result * 2 + 1 > rowH - 2 then Result := Math.Max(2, (rowH - 3) div 2);
-  end;
-
   { #101. The tree lines through the current row. guides: a vertical under every ancestor's
     expander and nothing at the node's own level, so no line meets its expander. classic: an
     ancestor's vertical only while it has a sibling below, and the node's own elbow through
     the centre of its expander slot -- the junction a boxed +/- sits on, where the elbow
-    stops at the box's edges. }
+    stops at the box's edges. The strokes are tyControls.TreeLines' (#280); the geometry
+    -- which ancestors, where their slots are, how it mirrors -- is the tree's. }
   procedure PaintTreeLines(ABase, ARight: Integer);
   var
     a: PTyTreeNode;
-    x, midX, midY, stubEnd, half: Integer;
+    x, half: Integer;
   begin
     if (linesKind = tlkNone) or not FShowTreeLines or (level = 0) then Exit;
     a := node^.Parent;
@@ -5625,32 +5542,16 @@ var
       x := TreeLineX(ABase, ARight,
              ABase + P.Scale(MainColumnMargin + (GetNodeLevel(a) + Ord(FShowRoot)) * FIndent)
                    - (slots.ButtonSlotW shr 1));
-      if (linesKind = tlkGuides) or (a^.NextSibling <> nil) then
-        TreeRule(x, rowTop, x, rowTop + rowH);
+      TyTreeAncestorLine(pen, linesKind, x, rowTop, rowH, a^.NextSibling <> nil);
       a := a^.Parent;
     end;
     if linesKind <> tlkClassic then Exit;
-    midX := OwnLineX(ABase, ARight);
-    midY := rowTop + rowH div 2;
-    stubEnd := TreeLineX(ABase, ARight, ABase + slots.IndentPx);
     if plusMinus and FShowButtons and (nsHasChildren in node^.States) then
-    begin
-      half := BoxHalf;
-      TreeRule(midX, rowTop, midX, midY - half);
-      if stubEnd > midX + half + 1 then
-        TreeRule(midX + half + 1, midY, stubEnd, midY)
-      else if stubEnd < midX - half - 1 then
-        TreeRule(midX - half - 1, midY, stubEnd, midY);   // mirrored: the stub runs left
-      if node^.NextSibling <> nil then
-        TreeRule(midX, midY + half + 1, midX, rowTop + rowH);
-    end
+      half := TyTreeBoxHalf(P, rowH)
     else
-    begin
-      TreeRule(midX, rowTop, midX, midY);
-      TreeRule(midX, midY, stubEnd, midY);
-      if node^.NextSibling <> nil then
-        TreeRule(midX, midY, midX, rowTop + rowH);
-    end;
+      half := 0;
+    TyTreeOwnElbow(pen, OwnLineX(ABase, ARight), rowTop, rowH,
+      TreeLineX(ABase, ARight, ABase + slots.IndentPx), node^.NextSibling <> nil, half);
   end;
 
   { #101. The boxed +/- (--treeview-expander: plus-minus), centred on the node's own line,
@@ -5658,24 +5559,9 @@ var
     elbow stopping at its edges (PaintTreeLines). It sits in the expander slot the hit test
     answers for, so hitting it is unchanged. }
   procedure PaintExpanderBox(ABase, ARight: Integer; AInk: TTyColor);
-  var
-    cx, cy, half, inner: Integer;
-    box: TRect;
-    ink: TBGRAPixel;
   begin
-    cx := OwnLineX(ABase, ARight);
-    cy := rowTop + rowH div 2;
-    half := BoxHalf;
-    box := Rect(cx - half, cy - half, cx + half + 1, cy + half + 1);
-    P.DrawRule(box.Left, box.Top, box.Right, box.Top, linePx);
-    P.DrawRule(box.Left, box.Bottom - 1, box.Right, box.Bottom - 1, linePx);
-    P.DrawRule(box.Left, box.Top, box.Left, box.Bottom, linePx);
-    P.DrawRule(box.Right - 1, box.Top, box.Right - 1, box.Bottom, linePx);
-    inner := Math.Max(2, P.Scale(2));
-    ink := TyColorToBGRA(AInk);
-    P.DrawRule(box.Left + inner, cy, box.Right - inner, cy, ink);
-    if not (nsExpanded in node^.States) then
-      P.DrawRule(cx, box.Top + inner, cx, box.Bottom - inner, ink);
+    TyTreeExpanderBox(P, OwnLineX(ABase, ARight), rowTop + rowH div 2,
+      TyTreeBoxHalf(P, rowH), pen.Color, AInk, nsExpanded in node^.States);
   end;
 
 var
@@ -6022,15 +5908,10 @@ begin
     { #101. How the lines and the expanders look: the theme's choice, or this tree's own
       (StyleToken / StyleColor), read once for the paint. }
     linesKind := TyTreeLinesKind(StyleToken('--treeview-lines', 'guides'));
-    TyTreeLineDash(StyleToken('--treeview-lines-style', 'solid'), dashOn, dashOff);
-    if dashOn > 0 then
-    begin
-      dashOn := Math.Max(1, P.Scale(dashOn));
-      dashOff := Math.Max(1, P.Scale(dashOff));
-    end;
-    linePx := TyColorToBGRA(StyleColor('--treeview-lines-color', S.BorderColor));
+    { the pen's y origin is set below, once the first row's top is known }
+    pen := TyTreeLinePen(P, TyColorToBGRA(StyleColor('--treeview-lines-color', S.BorderColor)),
+      StyleToken('--treeview-lines-style', 'solid'), contentLeft, 0);
     plusMinus := SameText(StyleToken('--treeview-expander', 'chevron'), 'plus-minus');
-    lineOX := contentLeft;
 
     { ── First on-screen node ─────────────────────────────────────────────── }
     firstNodeY := -FOffsetY;
@@ -6056,7 +5937,7 @@ begin
       remainder (firstNodeY - firstTop) must be scaled to device pixels before
       subtracting from the device-pixel CR.Top. }
     rowTop := CR.Top - P.Scale(firstNodeY - firstTop);
-    lineOY := rowTop - P.Scale(firstTop);   // #101: where content y 0 is, for a dash's phase
+    pen.OriginY := rowTop - P.Scale(firstTop);   // #101: where content y 0 is, for a dash's phase
 
     rangeXNew := FRangeX;
 
