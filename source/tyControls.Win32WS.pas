@@ -67,7 +67,9 @@ procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
   left edge: 1px white, then 5px of 180-grey, in both activation states). Instead the SURFACE
   reports HTTRANSPARENT inside the AZone band, which per MSDN makes the system keep hit-testing
   the windows underneath -- i.e. the form -- so the mapper runs and the pixels stay ours to
-  paint. Nothing moves and nothing is inset; only the hit test changes.
+  paint. Nothing moves and nothing is inset; only the hit test changes. (This is for a form that
+  has a Surface. A form without one has no host to do this; it insets its client rect by the
+  zone in this mode instead -- TTyForm.AdjustClientRect, #301.)
 
   A control of the surface's own that sits flush in the band still takes the hit, because a child
   is above its parent in the search. That matches the shadow-on mode, where those pixels are OS
@@ -289,13 +291,15 @@ begin
           //
           // That has a consequence this comment used to get WRONG: it claimed "the in-window
           // WM_NCHITTEST zone mapper below keeps edge-resize alive". It does not, on its own.
-          // The client now covers the whole window, so the alClient TTyFormSurface child covers
-          // every pixel too, and a mouse over the edge is routed to the CHILD -- this window is
-          // never hit-tested at all (measured: hovering the bottom-right corner produced 13
-          // WM_NCHITTEST + 13 WM_NCMOUSEMOVE(HTBOTTOMRIGHT) with the shadow on, and 0 of each
-          // with it off). What keeps the mapper reachable is TTyForm insetting its CLIENT RECT
-          // by the border zone in this mode, so the surface stops short of the band and the
-          // band's pixels belong to this window. See TTyForm.AdjustClientRect.
+          // The client now covers the whole window, so a child aligned to the client covers the
+          // band too, and a mouse over the edge is routed to the CHILD -- this window is never
+          // hit-tested at all (measured with an alClient TTyFormSurface: hovering the
+          // bottom-right corner produced 13 WM_NCHITTEST + 13 WM_NCMOUSEMOVE(HTBOTTOMRIGHT) with
+          // the shadow on, and 0 of each with it off). What keeps the mapper reachable: a
+          // TTyFormSurface answers HTTRANSPARENT in the band (TyWin32SetEdgePassthrough) and
+          // keeps its size; a form without a Surface insets its client rect by the border zone in
+          // this mode (TTyForm.AdjustClientRect, #301), so its children stop short of the band
+          // and the band's pixels belong to this window.
           Result := 0;
           Exit;
         end;

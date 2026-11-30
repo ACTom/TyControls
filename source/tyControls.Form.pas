@@ -566,6 +566,13 @@ type
     FRolledUp: Boolean;               // window-shade state (rolled to the title bar)
     FFullScreen: Boolean;             // in the system's full screen, as the widgetset last reported (Resizing)
     FShowingUp: Boolean;              // #193: inside CMShowingChanged's show -- see EngineMaximizeChanged
+    {$IFDEF LCLWin32}
+    { #301: the window-shadow:false mode on a resizable window that is not maximized, as
+      ApplyResizeStrategy last set it, and the border zone it used. A form without a Surface
+      insets its client rect by that zone while it holds (AdjustClientRect). }
+    FNoFrameGutter: Boolean;
+    FNoFrameZone: Integer;
+    {$ENDIF}
     FUnrolledHeight: Integer;         // full height saved while rolled up
     FSavedMinHeight: Integer;         // Constraints.MinHeight saved while rolled up
     { A9 per-instance StyleOverride for the window chrome (the TyForm typeKey), mirroring
@@ -683,9 +690,23 @@ type
       covering. The hit flipped as the pointer moved, taking the cursor and the chrome's
       focus/hover rendering with it: the reported "flickers madly whenever the mouse moves,
       stops the moment it stops".
-      Windows (native NC border) and Cocoa (resizable styleMask) need no gutter — the
-      IFDEF leaves their build with inherited only. }
+      Cocoa (resizable styleMask) needs no gutter -- the IFDEF leaves its build with inherited
+      only. Windows has a native NC border, except in one mode: see the LCLWin32 declaration
+      below. }
     procedure AdjustClientRect(var ARect: TRect); override;
+    {$ENDIF}
+    {$IFDEF LCLWin32}
+    { #301. With window-shadow:false (and on XP) WM_NCCALCSIZE hands the client the whole
+      window, so the resize band is client area; a child covering it takes the mouse and the
+      form's WM_NCHITTEST zone mapper never runs. A form with a TTyFormSurface keeps the
+      Surface edge to edge and has it answer HTTRANSPARENT in the band
+      (TyWin32SetEdgePassthrough). A form WITHOUT a Surface insets its client rect by the
+      border zone in exactly that mode -- resizable, not maximized, not rolled up -- so aligned
+      children stop short of the band and the band shows the form's own background. Nothing is
+      inset with the shadow on, on a fixed-size or maximized window, or with a Surface. }
+    procedure AdjustClientRect(var ARect: TRect); override;
+    {$ENDIF}
+    {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
     { #15 candidate: after a popup menu closes, GTK/Qt deliver no mouse-move, so a border-
       resize cursor set while hovering the gutter sticks over the whole form. Both events
       DO arrive on menu-close — the pointer re-enters the form, and (for a modal/native menu)
@@ -3354,10 +3375,18 @@ begin
   end
   else if (Operation = opInsert) and (FSurface = nil) and (AComponent.Owner = Self)
      and (AComponent is TTyCustomFormSurface) then
-    FSurface := TTyCustomFormSurface(AComponent)   // wire the content host (streamed or designer-added)
+  begin
+    FSurface := TTyCustomFormSurface(AComponent);   // wire the content host (streamed or designer-added)
+    {$IFDEF LCLWin32}
+    if FNoFrameGutter then ReAlign;   // #301: a Surface takes the band back (no inset)
+    {$ENDIF}
+  end
   else if (Operation = opRemove) and (AComponent = FSurface) then
   begin
     FSurface := nil;   // dropped ref: the one-surface guard relaxes so undo can paste it back in
+    {$IFDEF LCLWin32}
+    if FNoFrameGutter and not (csDestroying in ComponentState) then ReAlign;   // #301: inset now
+    {$ENDIF}
     { Deleting the host takes every control it hosted with it, so say so — but NEVER from inside this
       notification (a modal loop there breaks the designer's delete/undo bookkeeping). Queue it to run
       once the delete has finished. Undo restores by PASTING, which fires opInsert, not opRemove, so
@@ -3559,6 +3588,17 @@ begin
 end;
 {$ENDIF}
 
+{$IFDEF LCLWin32}
+procedure TTyForm.AdjustClientRect(var ARect: TRect);
+begin
+  inherited AdjustClientRect(ARect);
+  // #301: see the declaration. FNoFrameGutter already says resizable, not maximized, not
+  // rolled up (ApplyResizeStrategy); a Surface keeps its own passthrough instead.
+  if FNoFrameGutter and (FSurface = nil) then
+    ARect := TyResizeGutterRect(ARect, FNoFrameZone, True, False, True);
+end;
+{$ENDIF}
+
 function TTyForm.GetTitleHeight: Integer;
 begin
   if FTitleBar <> nil then Result := FTitleBar.Height else Result := 0;
@@ -3717,7 +3757,7 @@ end;
 
 procedure TTyForm.ApplyResizeStrategy;
 {$IFDEF LCLWin32}
-var capH, zone: Integer; resiz, noFrame, maxed: Boolean; ctrl: TTyCustomStyleController;
+var capH, zone: Integer; resiz, noFrame, maxed, gutter: Boolean; ctrl: TTyCustomStyleController;
 {$ENDIF}
 begin
   if csDesigning in ComponentState then Exit;   // never poke the window on the design surface
@@ -3755,12 +3795,20 @@ begin
       maxed,                                    // engine (work-area) maximize -> no NC inset
       CanMaximize and not FRolledUp,            // allow native maximize (WS_MAXIMIZEBOX): the button's presence
       noFrame);
-    // The full-frame-eat above leaves the surface covering every pixel, so without this the
-    // form is never hit-tested and the window cannot be edge-resized with the mouse at all.
-    // See TyWin32SetEdgePassthrough for the measurements and for why the band is not simply
-    // handed back to the OS.
+    // The full-frame-eat above makes the resize band client area, so a child covering it would
+    // take the mouse and the form would never be hit-tested there: the window could not be
+    // edge-resized at all. A Surface stays edge to edge and lets the band through
+    // (TyWin32SetEdgePassthrough has the measurements); a form without one insets its client
+    // rect by the zone instead (#301, AdjustClientRect), re-aligned when that changes.
     if (FSurface <> nil) and FSurface.HandleAllocated then
       TyNcSetEdgePassthrough(FSurface, zone, noFrame and resiz and not maxed);
+    gutter := noFrame and resiz and not maxed;
+    if (gutter <> FNoFrameGutter) or (gutter and (zone <> FNoFrameZone)) then
+    begin
+      FNoFrameGutter := gutter;
+      FNoFrameZone := zone;
+      if FSurface = nil then ReAlign;
+    end;
   end;
   {$ENDIF}
   // Every platform: the frame the system draws, where it draws one for us -- on macOS a titled
