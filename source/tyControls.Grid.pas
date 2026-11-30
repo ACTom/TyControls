@@ -1684,6 +1684,12 @@ type
       in it, in screen coordinates; empty when the row has no mark. TreeToggleRect is this
       cut to the part of the cell in view. }
     function  TreeMarkRect(ARow: Integer): TRect;
+    { #280. The largest half a boxed +/- on row ARow's line can have and stay inside its mark
+      rectangle (its indent slot, cut by the cell's edge and the row's height); below 1 it
+      does not fit at all. }
+    function  TreeBoxLimit(ARow: Integer): Integer;
+    { the half of row ARow's boxed +/-: the default size, smaller when the slot is }
+    function  TreeBoxHalf(P: TTyPainter; ARow: Integer): Integer;
 
     { 单元格内容。基类不画任何内容(它不知道数据从哪来)——由派生类改写。
       在 chrome 之后、格线之前调用。 }
@@ -8952,7 +8958,11 @@ begin
     if (kind = tlkClassic) and (slot >= 0) then
     begin
       half := 0;
-      if TreeMarkBoxed and NodeHasChildren(ARow) then half := TyTreeBoxHalf(P, rowH);
+      if TreeMarkBoxed and NodeHasChildren(ARow) then
+      begin
+        half := TreeBoxHalf(P, ARow);     { the box as DrawTreeMark sizes it }
+        if half < 1 then half := 0;
+      end;
       TyTreeOwnElbow(pen, PX(TreeSlotLineX(cellR, slot, sz)), rowTop, rowH,
         PX(cellR.Left + TreeContentLeft(FTreeColumn, ARow)), NodeHasNextSibling(ARow), half);
     end;
@@ -8965,7 +8975,7 @@ procedure TTyCustomGrid.DrawTreeMark(P: TTyPainter; ARow: Integer; const ARect: 
   ACollapsed: Boolean; AColor: TTyColor; const AFrame: TTyStyleSet);
 var
   vis, cell, cellR, oldClip, clipR: TRect;
-  sz: Integer;
+  sz, half: Integer;
 begin
   { #287: laid out in the whole cell, drawn only where the cell is in view (and where this
     paint paints) }
@@ -8980,6 +8990,8 @@ begin
       Exit;
     end;
     { the box sits on the row's own line, where the classic elbow stops at its edges }
+    half := TreeBoxHalf(P, ARow);
+    if half < 1 then Exit;
     cell := CellRect(FTreeColumn, ARow);
     cellR := ToReadingRect(cell);
     sz := ScaleI(FTreeIndent);
@@ -8988,7 +9000,7 @@ begin
       ToScreenRect(Rect(TreeSlotLineX(cellR, TreeSlotLevel(ARow), sz), 0,
         TreeSlotLineX(cellR, TreeSlotLevel(ARow), sz) + 1, 1)).Left,
       cell.Top + (cell.Bottom - cell.Top) div 2,
-      TyTreeBoxHalf(P, cell.Bottom - cell.Top), TreeLineColor(AFrame), AColor, not ACollapsed);
+      half, TreeLineColor(AFrame), AColor, not ACollapsed);
   finally
     P.Bitmap.ClipRect := oldClip;
   end;
@@ -9033,7 +9045,49 @@ begin
   Result := Rect(cx, cy, cx + sz, cy + sz);
   if Result.Right > cellR.Right then Result.Right := cellR.Right;
   if Result.Right <= Result.Left then Exit(Rect(0, 0, 0, 0));
+  { #280: a boxed +/- that cannot be drawn inside the mark's rectangle is not drawn, and so
+    is not there to click either }
+  if TreeMarkBoxed and (TreeBoxLimit(ARow) < 1) then Exit(Rect(0, 0, 0, 0));
   Result := ToScreenRect(Result);
+end;
+
+function TTyCustomGrid.TreeBoxLimit(ARow: Integer): Integer;
+var
+  cell, cellR: TRect;
+  ind, sz, slot, slotL, slotR, markT, cx, cy: Integer;
+begin
+  Result := 0;
+  if FTreeColumn < 0 then Exit;
+  slot := TreeSlotLevel(ARow);
+  if slot < 0 then Exit;
+  cell := CellRect(FTreeColumn, ARow);
+  if IsRectEmpty(cell) then Exit;
+  { the geometry of TreeMarkRect, and the centre DrawTreeMark gives the box (the row's line),
+    in the cell's reading space; the box reaches Result px from the centre each way }
+  cellR := ToReadingRect(cell);
+  ind := ScaleI(FTreeIndent);
+  sz := ind;
+  if sz > cell.Bottom - cell.Top then sz := cell.Bottom - cell.Top;
+  slotL := cellR.Left + slot * ind;
+  slotR := slotL + sz;
+  { short of the cell's far edge by a pixel: the grid line between two columns lies on it }
+  if slotR > cellR.Right - 1 then slotR := cellR.Right - 1;
+  markT := cell.Top + ((cell.Bottom - cell.Top) - sz) div 2;
+  cx := TreeSlotLineX(cellR, slot, sz);
+  cy := cell.Top + (cell.Bottom - cell.Top) div 2;
+  Result := Math.Min(Math.Min(cx - slotL, slotR - 1 - cx),
+                     Math.Min(cy - markT, markT + sz - 1 - cy));
+end;
+
+function TTyCustomGrid.TreeBoxHalf(P: TTyPainter; ARow: Integer): Integer;
+var
+  cell: TRect;
+begin
+  { the tree view's size (TyTreeBoxHalf: 9 px at 96 dpi, less in a low row), but never more
+    than the slot holds: under a TreeIndent below 9 or in a column cut short it spilled into
+    the next slot or the text, and past the rectangle that is clicked }
+  cell := CellRect(FTreeColumn, ARow);
+  Result := Math.Min(TyTreeBoxHalf(P, cell.Bottom - cell.Top), TreeBoxLimit(ARow));
 end;
 
 procedure TTyCustomGrid.DrawToggleGlyph(P: TTyPainter; const ARect: TRect;
