@@ -247,6 +247,7 @@ uses
   test.grid.objects, test.grid.options, test.grid.hooks, test.grid.colmove,
   test.grid.tree,
   test.grid.groups,
+  test.grid.reveal,
   test.alert, test.notification, test.empty, test.segmented,
   test.pagination, test.steps, test.breadcrumb, test.transfer,
   test.treeselect, test.cascader, test.popover,

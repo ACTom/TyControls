@@ -3162,6 +3162,10 @@ type
     procedure BeginNodeChanges;
     procedure EndNodeChanges;
     function  SetNodeState(ARow: Integer; ACollapse: Boolean): Boolean;
+    { #285: opens what hides ARow -- every collapsed group it belongs to, every collapsed
+      node above it -- and nothing else. A row the filter hides is left hidden. The host is
+      asked and told as for any other expanding; a refusal leaves the row hidden. }
+    procedure RevealRow(ARow: Integer); virtual;
     { #281. The tree's keys on the cursor row, with a tree column: Alt+Right expands a
       collapsed node, Alt+Left collapses an expanded one and otherwise goes to the parent
       (neither moves sideways); numpad + - * do the same (* the whole subtree) where the
@@ -11594,6 +11598,11 @@ begin
     收口在这里之后,漏掉是不可能的:要拉长必须显式声明在扩选。 }
   if not FExtendingSelection then AnchorSelection;
 
+  { #285: a cursor sent to a row inside a collapsed group or under a collapsed node was
+    nowhere on screen. Only when the ROW changed: a step sideways on a row the user has just
+    collapsed away must not open it again. }
+  if FRow <> oldRow then RevealRow(FRow);
+
   { 光标走到哪,视口跟到哪 —— 除非这一次是被 goDontScrollPartCell 摁住的点击。 }
   if not FSuppressScrollIntoView then ScrollIntoView(FCol, FRow);
   Invalidate;
@@ -12894,6 +12903,71 @@ begin
   FNodeChanges[n].Collapsed := ACollapse;
   FNodeChangeCount := n + 1;
   Result := True;
+end;
+
+procedure TTyCustomStringGrid.RevealRow(ARow: Integer);
+var
+  chain: array of Integer;
+  paths: array of string;
+  states: array of Boolean;
+  i, j, n, p, guard: Integer;
+begin
+  if (ARow < 0) or (ARow >= RowCount) then Exit;
+  if DataToDisplay(ARow) >= 0 then Exit;        { shown already }
+  if not RowPassesFilter(ARow) then Exit;       { the user asked not to see it }
+
+  if TreeColumn >= 0 then
+  begin
+    { outermost first, so that a host that fills a node as it opens has filled the parent
+      before it is asked about the child }
+    SetLength(chain, 0);
+    n := 0;
+    guard := RowCount;
+    p := NodeParent(ARow);
+    while (p >= 0) and (guard > 0) do
+    begin
+      SetLength(chain, n + 1);
+      chain[n] := p;
+      Inc(n);
+      Dec(guard);
+      p := NodeParent(p);
+    end;
+    if n > 0 then
+    begin
+      BeginNodeChanges;
+      try
+        for i := n - 1 downto 0 do SetNodeState(chain[i], False);
+      finally
+        EndNodeChanges;
+      end;
+    end;
+  end;
+
+  if Length(FGroupCols) > 0 then
+  begin
+    EnsureOrder;
+    SetLength(paths, 0);
+    n := 0;
+    { FGroups lists an outer group before the groups inside it }
+    for i := 0 to High(FGroups) do
+    begin
+      if not FGroups[i].Collapsed then Continue;
+      for j := 0 to High(FGroups[i].Rows) do
+        if FGroups[i].Rows[j] = ARow then
+        begin
+          SetLength(paths, n + 1);
+          paths[n] := FGroups[i].Path;
+          Inc(n);
+          Break;
+        end;
+    end;
+    if n > 0 then
+    begin
+      SetLength(states, n);
+      for i := 0 to n - 1 do states[i] := False;
+      ChangeGroups(paths, states);
+    end;
+  end;
 end;
 
 procedure TTyCustomStringGrid.ExpandNode(ARow: Integer; ARecursive: Boolean);
