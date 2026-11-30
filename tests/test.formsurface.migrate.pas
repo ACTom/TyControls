@@ -787,10 +787,10 @@ begin
   begin
     f := NewFixture(k = 18);
     try
-      s := TSurfaceCrack(f.Surface);
+      s := TSurfaceCrack(TTyCustomFormSurface(f.Surface));
       want := '';
       case k of
-        0: begin TComponentCrack(s).SetAncestor(True); want := rsTySurfaceMoveInherited; end;
+        0: begin TComponentCrack(TComponent(s)).SetAncestor(True); want := rsTySurfaceMoveInherited; end;
         1: begin
              other := TTyFormSurface.Create(f);
              other.Parent := f;
