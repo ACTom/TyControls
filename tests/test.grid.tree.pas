@@ -54,7 +54,13 @@ type
     procedure SetUp; override;
     procedure TearDown; override;
   published
-    { T1: the tree index (#271) }
+    { T1: the tree index (#271) and a collapsed state that follows its node (#268) }
+    procedure TestCollapsedStateFollowsItsNodeThroughInsert;
+    procedure TestCollapsedStateFollowsItsNodeThroughInsertRows;
+    procedure TestCollapsedStateFollowsItsNodeThroughDelete;
+    procedure TestCollapsedStateFollowsItsNodeThroughMoveRow;
+    procedure TestCollapsedStateFollowsItsNodeThroughPhysicalSort;
+    procedure TestCollapsedStateComesBackWithUndo;
     procedure TestParentChildCountAndSiblingsOfAFourLevelTree;
     procedure TestALevelThatSkipsCountsAsOneDeeper;
     procedure TestNegativeLevelIsRoot;
@@ -237,6 +243,97 @@ begin
 end;
 
 { ---- T1 ---- }
+
+{ Breaks when InsertRow stops moving the collapsed state with the rows (ShiftRowStateWithUndo). }
+procedure TTyGridTreeTest.TestCollapsedStateFollowsItsNodeThroughInsert;
+begin
+  { 0 1 1 0 1 [0] 1 1 0 1: row 5 is a root with two children }
+  MakeTree([0, 1, 1, 0, 1, 0, 1, 1, 0, 1]);
+  FG.ToggleNode(5);
+  AssertEquals('precondition: row 5 collapsed', '5', CollapsedRows);
+  FG.InsertRow(2);
+  AssertEquals('the node that was row 5 is row 6 now, and it is the one collapsed',
+    '6', CollapsedRows);
+  AssertEquals('and it still holds the node', 'n5', FG.Cells[0, 6]);
+  AssertEquals('its two children are hidden, nothing else', 11 - 2, FG.DisplayRowCount);
+  AssertEquals('row 7 (its first child) is not shown', -1, FG.RankOf(7));
+end;
+
+{ Breaks when InsertRows stops moving the collapsed state with the rows. }
+procedure TTyGridTreeTest.TestCollapsedStateFollowsItsNodeThroughInsertRows;
+begin
+  MakeTree([0, 1, 1, 0, 1, 0, 1, 1, 0, 1]);
+  FG.ToggleNode(5);
+  FG.InsertRows(1, 3);
+  AssertEquals('three rows in front: the node is row 8', '8', CollapsedRows);
+  AssertEquals('n5', FG.Cells[0, 8]);
+end;
+
+{ Breaks when DeleteRow stops moving the collapsed state, or keeps the deleted row's. }
+procedure TTyGridTreeTest.TestCollapsedStateFollowsItsNodeThroughDelete;
+begin
+  MakeTree([0, 1, 1, 0, 1, 0, 1, 1, 0, 1]);
+  FG.ToggleNode(5);
+  FG.ToggleNode(3);
+  AssertEquals('precondition', '3,5', CollapsedRows);
+  FG.DeleteRow(2);
+  AssertEquals('both nodes moved up one', '2,4', CollapsedRows);
+  AssertEquals('n5', FG.Cells[0, 4]);
+  { the collapsed node itself goes: its state goes with it }
+  FG.DeleteRow(2);
+  AssertEquals('the deleted node takes its state along', '3', CollapsedRows);
+  AssertEquals('n5', FG.Cells[0, 3]);
+end;
+
+{ Breaks when MoveRow (through SwapRows / PermuteRowState) leaves the state behind. }
+procedure TTyGridTreeTest.TestCollapsedStateFollowsItsNodeThroughMoveRow;
+begin
+  MakeTree([0, 1, 1, 0, 1, 0, 1, 1, 0, 1]);
+  FG.ToggleNode(5);
+  FG.MoveRow(0, 9);
+  AssertEquals('row 0 went to the end: the node is row 4', '4', CollapsedRows);
+  AssertEquals('n5', FG.Cells[0, 4]);
+  FG.MoveRow(4, 1);
+  AssertEquals('and moved itself, the state goes with it', '1', CollapsedRows);
+  AssertEquals('n5', FG.Cells[0, 1]);
+end;
+
+{ Breaks when a sort that moves the data leaves the state on its row number, or when it
+  moves only the rows shown (the collapsed node's children are not shown and would be lost). }
+procedure TTyGridTreeTest.TestCollapsedStateFollowsItsNodeThroughPhysicalSort;
+var
+  r: Integer;
+begin
+  MakeTree([0, 1, 1, 0, 1, 0, 1, 1, 0, 1]);
+  { a key that turns the order round }
+  for r := 0 to 9 do FG.Cells[2, r] := IntToStr(50 - r);
+  FG.SortMode := gsmData;
+  FG.ToggleNode(5);
+  FG.SortByColumn(2, sdAscending);
+  AssertTrue('the data really moved: n0 is not first', FG.Cells[0, 0] <> 'n0');
+  r := RowOfText('n5');
+  AssertTrue('n5 is still in the grid', r >= 0);
+  AssertTrue('and it moved', r <> 5);
+  AssertEquals('the collapsed state sits on n5''s new row', IntToStr(r), CollapsedRows);
+  { no row was lost: every text is still there }
+  for r := 0 to 9 do
+    AssertTrue('n' + IntToStr(r) + ' is still there', RowOfText('n' + IntToStr(r)) >= 0);
+  AssertEquals('row count', 10, FG.RowCount);
+end;
+
+{ Breaks when the moves of the collapsed state are not recorded for undo. }
+procedure TTyGridTreeTest.TestCollapsedStateComesBackWithUndo;
+begin
+  MakeTree([0, 1, 1, 0, 1, 0, 1, 1, 0, 1]);
+  FG.ToggleNode(5);
+  FG.InsertRow(2);
+  AssertEquals('precondition', '6', CollapsedRows);
+  FG.Undo;
+  AssertEquals('the insert is undone: n5 is row 5 again', 'n5', FG.Cells[0, 5]);
+  AssertEquals('and so is its state', '5', CollapsedRows);
+  FG.Redo;
+  AssertEquals('redo', '6', CollapsedRows);
+end;
 
 { Breaks when the index answers a wrong parent, child count or next sibling. }
 procedure TTyGridTreeTest.TestParentChildCountAndSiblingsOfAFourLevelTree;

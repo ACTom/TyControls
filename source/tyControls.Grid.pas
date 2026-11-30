@@ -507,7 +507,10 @@ type
                      { 列结构。删列记 gukColDelete(带整列的快照,撤销 = 插回去),
                        插列记 gukColInsert(只需下标,撤销 = 删掉),
                        换位记 gukColMove。三者互为对方的反记录,所以重做也成立。 }
-                     gukColDelete, gukColInsert, gukColMove);
+                     gukColDelete, gukColInsert, gukColMove,
+                     { #268: a tree node's collapsed flag, written when rows are inserted,
+                       deleted or moved (Row, OldHidden = the flag before). }
+                     gukTreeCollapsed);
 
   { 逐格属性的**值快照**。撤销栈不能存 TTyGridCellAttr 的引用 ——
     那个对象会被后来的 MoveEntry 就地改写、被 Remove 释放。
@@ -2322,9 +2325,15 @@ type
     FOrderValid: Boolean;
     { 用户在筛选行里**打的原文**(列索引 -> 表达式)。与 FColFilters 分开存:
       那边是编码后的条件,回显给用户看的必须是他自己打的那一串。 }
-    { 树形:折叠了哪些**数据行**(存行号)。与分组的折叠分开 ——
-      那边按层级路径记,这边按行,两者可以同时开着。 }
-    FTreeCollapsed: TStringList;
+    { 树形:折叠了哪些**数据行**。与分组的折叠分开 ——
+      那边按层级路径记,这边按行,两者可以同时开着。
+      #268: one flag per data row (the array may be shorter than RowCount: missing = not
+      collapsed), moved with its row wherever row heights and hidden marks are moved
+      (ShiftRowStateWithUndo, PermuteRowState, TrimRowStateTo), through SetNodeCollapsedFlag. }
+    FTreeCollapsedRows: array of Boolean;
+    FTreeCollapsedCount: Integer;
+    { set while a physical sort takes the order of every row, collapsed or not }
+    FTreeOrderIgnoresCollapse: Boolean;
     FFilterText: TStringList;
     FColFilters: TStringList;     { 列索引 -> 过滤文本(包含匹配,不区分大小写) }
     FValFilters: TStringList;     { 列索引 -> 允许值集合(换行分隔);空 = 该列不按值过滤 }
@@ -2746,6 +2755,12 @@ type
     { 基类只清行高;隐藏标记在这里,补上。 }
     procedure TrimRowStateTo(ANewCount: Integer); override;
     procedure SetRowHidden(ARow: Integer; AHidden: Boolean);
+    { #268: the one writer of a node's collapsed flag. ARecord = the write is part of moving
+      rows (insert, delete, move, physical sort) and goes on the undo stack with them; a
+      toggle by the user or from code is view state and is not recorded. }
+    procedure SetNodeCollapsedFlag(ARow: Integer; AValue: Boolean; ARecord: Boolean);
+    { the data rows whose flag is set, ascending }
+    function  CollapsedNodeRows: TTyIntArray;
     procedure HandleAttrChanging(const AKey: string);
     function  SnapshotAttr(const AKey: string): TTyGridAttrSnapshot;
     procedure RestoreAttr(const AKey: string; const ASnap: TTyGridAttrSnapshot);
@@ -9370,7 +9385,6 @@ begin
   inherited Create(AOwner);
   FReportsClicks := False;   // its own MouseDown/MouseUp report, after moving the cursor (#109)
   FCells := TFPStringHashTable.Create;
-  FTreeCollapsed := TStringList.Create;
   FFilterText := TStringList.Create;
   FColFilters := TStringList.Create;
   FValFilters := TStringList.Create;
@@ -9531,7 +9545,6 @@ begin
   FFilterEditor.OnChange := nil;
   FFilterEditor.OnExit := nil;
   FCells.Free;
-  FTreeCollapsed.Free;
   FFilterText.Free;
   FColFilters.Free;
   FValFilters.Free;
@@ -9619,6 +9632,7 @@ procedure TTyStringGrid.PermuteRowState(const AMap: array of Integer);
 var
   heights: array of record R, H: Integer; end;
   hidden: array of Integer;
+  collapsed: TTyIntArray;
   i, n, dst: Integer;
 begin
   { 先把两张表都快照下来再动手 —— 边搬边写会覆盖尚未搬走的条目
@@ -9666,6 +9680,21 @@ begin
       if dst >= 0 then SetRowHidden(dst, True);
     end;
     InvalidateOrder;      { 显示序变了 }
+  end;
+
+  { #268: a tree node's collapsed flag goes with its row as well. }
+  collapsed := CollapsedNodeRows;
+  if Length(collapsed) > 0 then
+  begin
+    for i := 0 to High(collapsed) do
+      SetNodeCollapsedFlag(collapsed[i], False, True);
+    for i := 0 to High(collapsed) do
+      if collapsed[i] <= High(AMap) then
+      begin
+        dst := AMap[collapsed[i]];
+        if dst >= 0 then SetNodeCollapsedFlag(dst, True, True);
+      end;
+    InvalidateOrder;
   end;
 end;
 
@@ -9843,6 +9872,7 @@ procedure TTyStringGrid.ShiftRowStateWithUndo(AFromIndex, ADelta: Integer);
 var
   heights: array of record R, H: Integer; end;
   hidden: array of Integer;
+  collapsed: TTyIntArray;
   i, n, dst, hi: Integer;
 
   { 平移后的新下标;-1 = 这一条随着被删的行一起没了。 }
@@ -9899,6 +9929,16 @@ begin
   begin
     dst := Shifted(hidden[i]);
     if dst >= 0 then SetRowHidden(dst, True);
+  end;
+
+  { #268: a tree node's collapsed flag is kept by row too, and goes the same way. }
+  collapsed := CollapsedNodeRows;
+  for i := 0 to High(collapsed) do
+    SetNodeCollapsedFlag(collapsed[i], False, True);
+  for i := 0 to High(collapsed) do
+  begin
+    dst := Shifted(collapsed[i]);
+    if dst >= 0 then SetNodeCollapsedFlag(dst, True, True);
   end;
 end;
 
@@ -10004,6 +10044,9 @@ begin
   end;
   for i := 0 to High(doomed) do
     SetRowHidden(doomed[i], False);       { 走记录点 → 可撤销 }
+  { #268: so do the collapsed flags of the rows that go }
+  for i := ANewCount to High(FTreeCollapsedRows) do
+    if FTreeCollapsedRows[i] then SetNodeCollapsedFlag(i, False, True);
 end;
 
 procedure TTyStringGrid.SetRowHidden(ARow: Integer; AHidden: Boolean);
@@ -10153,6 +10196,14 @@ begin
           Result[n].Row := e.Row;
           Result[n].OldHidden := IsHiddenRow(e.Row);
           SetRowHidden(e.Row, e.OldHidden);
+        end;
+      gukTreeCollapsed:
+        begin
+          Result[n].Kind := gukTreeCollapsed;
+          Result[n].Row := e.Row;
+          Result[n].OldHidden := NodeCollapsed(e.Row);
+          SetNodeCollapsedFlag(e.Row, e.OldHidden, False);
+          InvalidateOrder;
         end;
       { --- 列结构。三种互为对方的反记录,所以重做自然成立。 --- }
       gukColDelete:
@@ -11306,7 +11357,8 @@ begin
   for i := 0 to RowCount - 1 do
     { 折叠只是**多一条准入判断** —— 复用现成的行序间接层,
       不给树另建一套显示序。 }
-    if RowPassesFilter(i) and not RowCollapsedByTree(i) then
+    if RowPassesFilter(i)
+       and (FTreeOrderIgnoresCollapse or not RowCollapsedByTree(i)) then
     begin
       FOrder[n] := i;
       Inc(n);
@@ -11522,20 +11574,20 @@ var
   p: Integer;
 begin
   Result := False;
-  if (TreeColumn < 0) or (FTreeCollapsed.Count = 0) or (ARow <= 0) then Exit;
+  if (TreeColumn < 0) or (FTreeCollapsedCount = 0) or (ARow <= 0) then Exit;
   { 只要祖先链上有任何一个是折叠的,这一行就不显示。#271: the chain comes from the tree
     index, not from an upward scan asking the host about every row above. }
   p := NodeParent(ARow);
   while p >= 0 do
   begin
-    if FTreeCollapsed.IndexOf(IntToStr(p)) >= 0 then Exit(True);
+    if NodeCollapsed(p) then Exit(True);
     p := NodeParent(p);
   end;
 end;
 
 function TTyStringGrid.NodeCollapsed(ARow: Integer): Boolean;
 begin
-  Result := FTreeCollapsed.IndexOf(IntToStr(ARow)) >= 0;
+  Result := (ARow >= 0) and (ARow < Length(FTreeCollapsedRows)) and FTreeCollapsedRows[ARow];
 end;
 
 function TTyStringGrid.NodeCollapsedOf(ARow: Integer): Boolean;
@@ -11543,15 +11595,52 @@ begin
   Result := NodeCollapsed(ARow);
 end;
 
-procedure TTyStringGrid.ToggleNode(ARow: Integer);
+procedure TTyStringGrid.SetNodeCollapsedFlag(ARow: Integer; AValue: Boolean;
+  ARecord: Boolean);
 var
-  i: Integer;
+  e: TTyGridUndoEntry;
+  n, i: Integer;
+begin
+  if ARow < 0 then Exit;
+  if NodeCollapsed(ARow) = AValue then Exit;
+  if ARecord and not FUndoBusy and (FUndoLimit <> 0) then
+  begin
+    e := Default(TTyGridUndoEntry);
+    e.Kind := gukTreeCollapsed;
+    e.Row := ARow;
+    e.OldHidden := not AValue;       { the state before this write }
+    RecordUndo(e);
+  end;
+  if ARow >= Length(FTreeCollapsedRows) then
+  begin
+    n := Length(FTreeCollapsedRows);
+    SetLength(FTreeCollapsedRows, ARow + 1);
+    for i := n to ARow do FTreeCollapsedRows[i] := False;
+  end;
+  FTreeCollapsedRows[ARow] := AValue;
+  if AValue then Inc(FTreeCollapsedCount) else Dec(FTreeCollapsedCount);
+end;
+
+function TTyStringGrid.CollapsedNodeRows: TTyIntArray;
+var
+  i, n: Integer;
+begin
+  SetLength(Result, FTreeCollapsedCount);
+  n := 0;
+  for i := 0 to High(FTreeCollapsedRows) do
+    if FTreeCollapsedRows[i] and (n < Length(Result)) then
+    begin
+      Result[n] := i;
+      Inc(n);
+    end;
+  SetLength(Result, n);
+end;
+
+procedure TTyStringGrid.ToggleNode(ARow: Integer);
 begin
   if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
   if not NodeHasChildren(ARow) then Exit;     { 没孩子的行没有折叠状态 }
-  i := FTreeCollapsed.IndexOf(IntToStr(ARow));
-  if i >= 0 then FTreeCollapsed.Delete(i)
-  else FTreeCollapsed.Add(IntToStr(ARow));
+  SetNodeCollapsedFlag(ARow, not NodeCollapsed(ARow), False);
   InvalidateOrder;
   UpdateScrollBars;
   Invalidate;
@@ -11559,8 +11648,9 @@ end;
 
 procedure TTyStringGrid.ExpandAllNodes;
 begin
-  if FTreeCollapsed.Count = 0 then Exit;
-  FTreeCollapsed.Clear;
+  if FTreeCollapsedCount = 0 then Exit;
+  SetLength(FTreeCollapsedRows, 0);
+  FTreeCollapsedCount := 0;
   InvalidateOrder;
   UpdateScrollBars;
   Invalidate;
@@ -11571,9 +11661,8 @@ var
   i: Integer;
 begin
   if TreeColumn < 0 then Exit;
-  FTreeCollapsed.Clear;
   for i := 0 to RowCount - 1 do
-    if NodeHasChildren(i) then FTreeCollapsed.Add(IntToStr(i));
+    SetNodeCollapsedFlag(i, NodeHasChildren(i), False);
   InvalidateOrder;
   UpdateScrollBars;
   Invalidate;
@@ -16678,7 +16767,25 @@ var
   k: string;
 begin
   EnsureOrder;
+  { #268: the rows a collapsed tree node hides are not in the display order, yet they move
+    with the others -- take the order they would have if every node were open. }
+  if (TreeColumn >= 0) and (FTreeCollapsedCount > 0) then
+  begin
+    FTreeOrderIgnoresCollapse := True;
+    try
+      RebuildOrder;
+    finally
+      FTreeOrderIgnoresCollapse := False;
+    end;
+  end;
   if Length(FRank) <> RowCount then Exit;
+  { a row the order leaves out would be written nowhere: move nothing rather than lose it }
+  for i := 0 to High(FRank) do
+    if FRank[i] < 0 then
+    begin
+      InvalidateOrder;
+      Exit;
+    end;
 
   { --- 快照 --- }
   keys := TStringList.Create;
