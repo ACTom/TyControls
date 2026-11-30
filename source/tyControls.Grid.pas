@@ -832,6 +832,16 @@ type
     FTreeIndent:       Integer;   { 每一级缩进多少逻辑像素 }
     FOnGetNodeLevel:   TTyGridNodeLevelEvent;
     FOnGetHasChildren: TTyGridHasChildrenEvent;
+    { The tree index (#271): each data row's level, parent, child count and whether a
+      sibling follows it, read in one pass over OnGetNodeLevel from row 0 down. Dropped by
+      DropTreeIndex whenever the row order, the row count, the data, the tree column or a
+      tree event changes, and by TreeChanged; rebuilt on the next question. }
+    FTreeIdxValid:     Boolean;
+    FTreeIdxBuilding:  Boolean;
+    FTreeLevels:       array of Integer;
+    FTreeParents:      array of Integer;
+    FTreeChildCounts:  array of Integer;
+    FTreeNextSibling:  array of Boolean;
     { 隔行底色。按**显示行号**取,不是数据行号 —— 否则排序筛选之后条纹会跟着
       数据行乱跳,看起来像随机涂色。 }
     FAlternateRows:    Boolean;
@@ -1612,6 +1622,11 @@ type
     function  NodeCollapsedOf(ARow: Integer): Boolean; virtual;
     procedure SetTreeColumn(AValue: Integer);
     procedure SetTreeIndent(AValue: Integer);
+    procedure SetOnGetNodeLevel(AValue: TTyGridNodeLevelEvent);
+    procedure SetOnGetHasChildren(AValue: TTyGridHasChildrenEvent);
+    { The tree index is stale: the next question rebuilds it. Cheap; call it freely. }
+    procedure DropTreeIndex;
+    procedure EnsureTreeIndex;
 
     { 单元格内容。基类不画任何内容(它不知道数据从哪来)——由派生类改写。
       在 chrome 之后、格线之前调用。 }
@@ -1809,7 +1824,18 @@ type
       以及把折叠翻译成显示序。**public**:宿主要自绘树形列、或者自己做命中,
       拿到的必须是控件正在用的那一份几何。 }
     function  NodeLevelOf(ARow: Integer): Integer;
+    { OnGetHasChildren when it is assigned (a node loaded on demand may say True with no
+      rows under it yet); otherwise whether the row has a child among the data rows. }
     function  NodeHasChildren(ARow: Integer): Boolean;
+    { From the tree index (#271). A level more than one deeper than the row above counts as
+      one deeper; a negative level counts as 0. NodeParent is -1 for a root, and for every
+      row when there is no tree. NodeChildCount counts direct children among the data rows. }
+    function  NodeParent(ARow: Integer): Integer;
+    function  NodeChildCount(ARow: Integer): Integer;
+    function  NodeHasNextSibling(ARow: Integer): Boolean;
+    { The host's levels changed without the grid knowing (a tree fed by OnGetNodeLevel
+      from data the grid does not hold): read them again, rebuild the order, repaint. }
+    procedure TreeChanged;
     { 这一格的内容左边界(树形列上要为缩进和三角让位)。 }
     function  TreeContentLeft(ACol, ARow: Integer): Integer;
     { 展开/折叠三角的矩形。**命中与绘制共用它** —— 分成两份迟早对不上
@@ -3620,9 +3646,9 @@ type
     { 每一级缩进多少(逻辑像素)。三角画在它自己那一级的缩进槽里。 }
     property TreeIndent: Integer read FTreeIndent write SetTreeIndent default 16;
     property OnGetNodeLevel: TTyGridNodeLevelEvent
-      read FOnGetNodeLevel write FOnGetNodeLevel;
+      read FOnGetNodeLevel write SetOnGetNodeLevel;
     property OnGetHasChildren: TTyGridHasChildrenEvent
-      read FOnGetHasChildren write FOnGetHasChildren;
+      read FOnGetHasChildren write SetOnGetHasChildren;
     { 列头下面一条**内嵌筛选行**:每列一个输入位,打进去就按那一列筛。
       支持 `>100` `<=5` `<>x` `a..b`,`;` 分隔的多个条件之间是 OR。
       它是自己一条带,不是数据行 —— 行数、寻址、导出都不受影响。 }
@@ -7454,7 +7480,8 @@ end;
 
 procedure TTyCustomGrid.InvalidateGridOrder;
 begin
-  { 基类没有间接层,什么都不用做。 }
+  { 基类没有间接层,什么都不用做。The tree index goes with the order. }
+  DropTreeIndex;
 end;
 
 function TTyCustomGrid.DisplayRowCount: Integer;
@@ -8861,21 +8888,121 @@ end;
 function TTyCustomGrid.NodeLevelOf(ARow: Integer): Integer;
 begin
   Result := 0;
-  if (FTreeColumn < 0) or (ARow < 0) then Exit;
-  if Assigned(FOnGetNodeLevel) then FOnGetNodeLevel(Self, ARow, Result);
-  if Result < 0 then Result := 0;
+  if (FTreeColumn < 0) or (ARow < 0) or (ARow >= FRowCount) then Exit;
+  { #271: from the index, read once for all rows -- not one host call per question }
+  EnsureTreeIndex;
+  if ARow < Length(FTreeLevels) then Result := FTreeLevels[ARow];
 end;
 
 function TTyCustomGrid.NodeHasChildren(ARow: Integer): Boolean;
 begin
   Result := False;
-  if (FTreeColumn < 0) or (ARow < 0) then Exit;
-  if Assigned(FOnGetHasChildren) then FOnGetHasChildren(Self, ARow, Result);
+  if (FTreeColumn < 0) or (ARow < 0) or (ARow >= FRowCount) then Exit;
+  if Assigned(FOnGetHasChildren) then FOnGetHasChildren(Self, ARow, Result)
+  else Result := NodeChildCount(ARow) > 0;
 end;
 
 function TTyCustomGrid.NodeCollapsedOf(ARow: Integer): Boolean;
 begin
   Result := False;
+end;
+
+procedure TTyCustomGrid.DropTreeIndex;
+begin
+  FTreeIdxValid := False;
+end;
+
+procedure TTyCustomGrid.EnsureTreeIndex;
+var
+  i, raw, lvl, prev, depth: Integer;
+  { last[d] = the latest row seen at depth d; only depths 0..depth-1 are live }
+  last: array of Integer;
+begin
+  if FTreeIdxValid and (Length(FTreeLevels) = FRowCount) then Exit;
+  if FTreeIdxBuilding then Exit;       { a host that asks inside OnGetNodeLevel }
+  FTreeIdxBuilding := True;
+  try
+    SetLength(FTreeLevels, FRowCount);
+    SetLength(FTreeParents, FRowCount);
+    SetLength(FTreeChildCounts, FRowCount);
+    SetLength(FTreeNextSibling, FRowCount);
+    SetLength(last, 16);
+    depth := 0;
+    prev := -1;
+    for i := 0 to FRowCount - 1 do
+    begin
+      raw := 0;
+      if Assigned(FOnGetNodeLevel) then FOnGetNodeLevel(Self, i, raw);
+      { a negative level is a root; a jump of more than one counts as one deeper }
+      lvl := raw;
+      if lvl < 0 then lvl := 0;
+      if lvl > prev + 1 then lvl := prev + 1;
+      prev := lvl;
+      FTreeLevels[i] := lvl;
+      FTreeChildCounts[i] := 0;
+      FTreeNextSibling[i] := False;
+      { live depths are 0..depth-1, so last[lvl] is this row's previous sibling when
+        lvl < depth; deeper ones belonged to that sibling's subtree and are closed }
+      if lvl < depth then FTreeNextSibling[last[lvl]] := True;
+      if lvl > 0 then
+      begin
+        FTreeParents[i] := last[lvl - 1];
+        Inc(FTreeChildCounts[last[lvl - 1]]);
+      end
+      else
+        FTreeParents[i] := -1;
+      if lvl >= Length(last) then SetLength(last, Length(last) * 2);
+      last[lvl] := i;
+      depth := lvl + 1;
+    end;
+    FTreeIdxValid := True;
+  finally
+    FTreeIdxBuilding := False;
+  end;
+end;
+
+function TTyCustomGrid.NodeParent(ARow: Integer): Integer;
+begin
+  Result := -1;
+  if (FTreeColumn < 0) or (ARow < 0) or (ARow >= FRowCount) then Exit;
+  EnsureTreeIndex;
+  if ARow < Length(FTreeParents) then Result := FTreeParents[ARow];
+end;
+
+function TTyCustomGrid.NodeChildCount(ARow: Integer): Integer;
+begin
+  Result := 0;
+  if (FTreeColumn < 0) or (ARow < 0) or (ARow >= FRowCount) then Exit;
+  EnsureTreeIndex;
+  if ARow < Length(FTreeChildCounts) then Result := FTreeChildCounts[ARow];
+end;
+
+function TTyCustomGrid.NodeHasNextSibling(ARow: Integer): Boolean;
+begin
+  Result := False;
+  if (FTreeColumn < 0) or (ARow < 0) or (ARow >= FRowCount) then Exit;
+  EnsureTreeIndex;
+  if ARow < Length(FTreeNextSibling) then Result := FTreeNextSibling[ARow];
+end;
+
+procedure TTyCustomGrid.TreeChanged;
+begin
+  DropTreeIndex;
+  InvalidateGridOrder;
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+procedure TTyCustomGrid.SetOnGetNodeLevel(AValue: TTyGridNodeLevelEvent);
+begin
+  FOnGetNodeLevel := AValue;
+  TreeChanged;
+end;
+
+procedure TTyCustomGrid.SetOnGetHasChildren(AValue: TTyGridHasChildrenEvent);
+begin
+  FOnGetHasChildren := AValue;
+  TreeChanged;
 end;
 
 function TTyCustomGrid.TreeContentLeft(ACol, ARow: Integer): Integer;
@@ -10631,6 +10758,9 @@ begin
   { 数据变了 → 汇总要重算。挂在这个收口点上,于是编辑、粘贴、填充、
     行置换、撤销全都自动失效 —— 与撤销的记录点是同一处口子。 }
   InvalidateAggregates;
+  { #271: a host may keep the levels in the cells: the tree is read again on the next
+    question (the order is not rebuilt for an edit, as before). }
+  DropTreeIndex;
   Invalidate;
   { #140: written while the user edits it, the cell's new value goes into the editor, as LCL's
     EditorDoSetValue does -- the commit used to write the user's draft over it. }
@@ -11609,6 +11739,7 @@ begin
   { 显示序变了 → 参与统计的行集合就变了。筛选、隐藏行、分组、行数增删
     最终都汇到这里,所以汇总的失效也挂在这一处。 }
   InvalidateAggregates;
+  DropTreeIndex;        { #271: rows came, went or moved -- the tree is read again }
   { 批量期间不重建 —— EndUpdateOrder 里统一来一次。 }
   if FUpdatingOrder > 0 then
   begin
@@ -11942,24 +12073,17 @@ end;
 
 function TTyCustomStringGrid.RowCollapsedByTree(ARow: Integer): Boolean;
 var
-  i, lv, mine: Integer;
+  p: Integer;
 begin
   Result := False;
   if (TreeColumn < 0) or (FTreeCollapsed.Count = 0) or (ARow <= 0) then Exit;
-
-  mine := NodeLevelOf(ARow);
-  if mine <= 0 then Exit;              { 根节点没有祖先,永远显示 }
-
-  { 往上找最近的**每一级**祖先:上一个层级更浅的行就是父,再往上是祖父……
-    只要链条上有任何一个是折叠的,这一行就不显示。
-    (逐行往上扫,不建树 —— 与"控件不持有树"是同一个决定。) }
-  for i := ARow - 1 downto 0 do
+  { 只要祖先链上有任何一个是折叠的,这一行就不显示。#271: the chain comes from the tree
+    index, not from an upward scan asking the host about every row above. }
+  p := NodeParent(ARow);
+  while p >= 0 do
   begin
-    lv := NodeLevelOf(i);
-    if lv >= mine then Continue;       { 同级或更深:不是祖先 }
-    if FTreeCollapsed.IndexOf(IntToStr(i)) >= 0 then Exit(True);
-    mine := lv;                        { 继续找更浅的那一级 }
-    if mine = 0 then Exit;             { 到根了 }
+    if FTreeCollapsed.IndexOf(IntToStr(p)) >= 0 then Exit(True);
+    p := NodeParent(p);
   end;
 end;
 
