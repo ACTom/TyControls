@@ -242,6 +242,8 @@ type
     procedure TestAFooterUsesUpNoRowNumber;
     { --- review fixes: the order of the host's keys (#278) --- }
     procedure TestHostKeysAreOrderedLikeTheColumnsCells;
+    { --- review fixes: small things (#282) --- }
+    procedure TestArgumentThreeLeavesHiddenColumnsOut;
   end;
 
 implementation
@@ -2893,6 +2895,24 @@ begin
     KeysOf(G));
   G.OnGetGroupKey := @HookMonthName;
   AssertEquals('month names likewise', 'Feb=1 Jan=2 Mar=2 ', KeysOf(G));
+end;
+
+{ Red if JoinedSubtotals (argument 3 of GroupRowFormat) joins the subtotal of a hidden
+  column, which drawing leaves out. }
+procedure TTyGridGroupsTest.TestArgumentThreeLeavesHiddenColumnsOut;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;                     { A: 10 20 30 }
+  G.Cells[3, 0] := '7';
+  G.SetColumnAggregate(1, gagSum);
+  G.SetColumnAggregate(3, gagSum);
+  G.GroupByColumn(0);
+  G.GroupRowFormat := '%0:s [%3:s]';
+  AssertEquals('precondition: both', 'A [' + rsGridSumPrefix + '60, ' + rsGridSumPrefix + '7]',
+    G.GroupCaption(0));
+  G.HideColumn(3);
+  AssertEquals('the hidden one is left out', 'A [' + rsGridSumPrefix + '60]', G.GroupCaption(0));
 end;
 
 initialization

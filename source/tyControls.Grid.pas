@@ -16507,6 +16507,8 @@ begin
   begin
     c := ColumnAtPlace(p);
     if (c < 0) or (c >= Header.Columns.Count) then Continue;
+    { #282: a hidden column's subtotal is not drawn, so it is not joined either }
+    if not (coVisible in TTyColumn(Header.Columns.Items[c]).Options) then Continue;
     if (Length(AOnly) > 0) and ((c > High(AOnly)) or not AOnly[c]) then Continue;
     txt := GroupFooterText(AGroupIndex, c);
     if gen <> FGroupsGen then Exit;      { #276: a host regrouped: the index is stale }
