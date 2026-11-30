@@ -2621,6 +2621,12 @@ type
     procedure InvalidateOrder;
     procedure RebuildOrder;
     procedure BuildGroups;
+    { #269: a tree column and no grouping -- the order is the tree's own. }
+    function  TreeOrderApplies: Boolean;
+    { The display order of a tree: the rows the filter shows, less those under a
+      collapsed node, in a pre-order walk where the children of each parent are sorted among
+      themselves by the sort keys (stable; none = the data order). Fills FOrder. }
+    procedure BuildTreeOrder(const AKeys: TTyGridSortKeys);
     function  AnyAncestorCollapsed(const AOpen: array of Integer;
       ALevel: Integer): Boolean;
     function  GetGroupCol: Integer;
@@ -11907,6 +11913,12 @@ begin
   SetLength(FRank, RowCount);
   for i := 0 to RowCount - 1 do FRank[i] := -1;   { 默认"不显示" }
 
+  { #269: a tree has an order of its own -- sorted among siblings. The flat path below is left unindented inside the else so that
+    its lines stay as they were. }
+  if TreeOrderApplies then
+    BuildTreeOrder(EffectiveSortKeys)
+  else
+  begin
   n := 0;
   for i := 0 to RowCount - 1 do
     { 折叠只是**多一条准入判断** —— 复用现成的行序间接层,
@@ -11929,6 +11941,7 @@ begin
     必须在排序**之后** —— 否则同组的行不相邻,切不出段。 }
   if GetGroupCol >= 0 then
     BuildGroups;
+  end;
 
   { 顺手记下"显示序是不是恒等"。合并、拖行都要问这件事,
     而每次现算是 O(n) —— 在这里算是顺路的。 }
@@ -12045,6 +12058,138 @@ begin
   Result := False;
   for lvl := 0 to ALevel - 1 do
     if (AOpen[lvl] >= 0) and FGroups[AOpen[lvl]].Collapsed then Exit(True);
+end;
+
+function TTyCustomStringGrid.TreeOrderApplies: Boolean;
+begin
+  { A grouped grid keeps the order it has always had: grouping wins. }
+  Result := (TreeColumn >= 0) and (GetGroupCol < 0);
+end;
+
+procedure TTyCustomStringGrid.BuildTreeOrder(const AKeys: TTyGridSortKeys);
+var
+  cnt, i, p, n, cur, sp: Integer;
+  match: array of Boolean;
+  { children lists in data order, slot p + 1 for parent p (slot 0: the roots) }
+  firstKid, lastKid, nextSib: array of Integer;
+  kids, buf, stack: array of Integer;
+
+  function Shows(ARow: Integer): Boolean;
+  begin
+    Result := match[ARow];
+  end;
+
+  function Opens(ARow: Integer): Boolean;
+  begin
+    Result := (firstKid[ARow + 1] >= 0)
+      and (FTreeOrderIgnoresCollapse or not NodeCollapsed(ARow));
+  end;
+
+  procedure MergeRun(lo, mid, hi: Integer);
+  var a, b, j: Integer;
+  begin
+    for j := lo to hi do buf[j] := kids[j];
+    a := lo; b := mid + 1;
+    for j := lo to hi do
+      if a > mid then begin kids[j] := buf[b]; Inc(b); end
+      else if b > hi then begin kids[j] := buf[a]; Inc(a); end
+      { <= 0 takes the left one: equal siblings keep their data order }
+      else if CompareRowsByKeys(AKeys, buf[a], buf[b]) <= 0 then
+        begin kids[j] := buf[a]; Inc(a); end
+      else begin kids[j] := buf[b]; Inc(b); end;
+  end;
+
+  procedure SortRun(lo, hi: Integer);
+  var mid: Integer;
+  begin
+    if lo >= hi then Exit;
+    mid := lo + (hi - lo) div 2;
+    SortRun(lo, mid);
+    SortRun(mid + 1, hi);
+    if CompareRowsByKeys(AKeys, kids[mid], kids[mid + 1]) <= 0 then Exit;
+    MergeRun(lo, mid, hi);
+  end;
+
+  procedure SortSiblings(ASlot: Integer);
+  var c, m: Integer;
+  begin
+    m := 0;
+    c := firstKid[ASlot];
+    while c >= 0 do begin kids[m] := c; Inc(m); c := nextSib[c]; end;
+    if m < 2 then Exit;
+    SortRun(0, m - 1);
+    firstKid[ASlot] := kids[0];
+    for c := 0 to m - 2 do nextSib[kids[c]] := kids[c + 1];
+    nextSib[kids[m - 1]] := -1;
+    lastKid[ASlot] := kids[m - 1];
+  end;
+
+begin
+  cnt := RowCount;
+  EnsureTreeIndex;
+  SetLength(match, cnt);
+  SetLength(firstKid, cnt + 1);
+  SetLength(lastKid, cnt + 1);
+  SetLength(nextSib, cnt);
+  for i := 0 to cnt do begin firstKid[i] := -1; lastKid[i] := -1; end;
+
+  { what the filter says of each row on its own, and the children lists }
+  for i := 0 to cnt - 1 do
+  begin
+    match[i] := RowPassesFilter(i);
+    nextSib[i] := -1;
+    p := NodeParent(i) + 1;
+    if lastKid[p] < 0 then firstKid[p] := i else nextSib[lastKid[p]] := i;
+    lastKid[p] := i;
+  end;
+
+  { #269: the children of each parent sorted among themselves. A collapsed node's are not
+    shown, so they are left as they are. }
+  if Length(AKeys) > 0 then
+  begin
+    SetLength(kids, cnt);
+    SetLength(buf, cnt);
+    SetLength(FAutoKinds, Header.Columns.Count);
+    for i := 0 to High(FAutoKinds) do FAutoKinds[i] := gskAuto;
+    FAutoKindsValid := True;
+    try
+      SortSiblings(0);
+      for i := 0 to cnt - 1 do
+        if Opens(i) then SortSiblings(i + 1);
+    finally
+      FAutoKindsValid := False;
+    end;
+  end;
+
+  { the pre-order walk: a row, then its subtree when it is open, then its next sibling }
+  SetLength(FOrder, cnt);
+  SetLength(stack, 16);
+  n := 0;
+  sp := 0;
+  cur := firstKid[0];
+  repeat
+    while cur >= 0 do
+    begin
+      if Shows(cur) then
+      begin
+        FOrder[n] := cur;
+        Inc(n);
+      end;
+      if Opens(cur) then
+      begin
+        if sp >= Length(stack) then SetLength(stack, Length(stack) * 2);
+        stack[sp] := nextSib[cur];
+        Inc(sp);
+        cur := firstKid[cur + 1];
+      end
+      else
+        cur := nextSib[cur];
+    end;
+    if sp = 0 then Break;
+    Dec(sp);
+    cur := stack[sp];
+  until False;
+  SetLength(FOrder, n);
 end;
 
 procedure TTyCustomStringGrid.EnsureOrder;
