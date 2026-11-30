@@ -127,7 +127,7 @@ type
     existing lend-Images / adopt-ShowCaptions machinery reaches it with no new code.
 
     NOT from TTySpeedButton, deliberately — see Grouped. }
-  TTyCustomToolButton = class(TTyGlyphButtonBase, ITyPopoverObserver)
+  TTyCustomToolButton = class(TTyGlyphButtonBase, ITyPopoverObserver, ITyComponentReferrer)
   private
     FStyle: TTyToolButtonStyle;
     { #296. The popover dropped instead of a menu, not owned; and whether it was up when the
@@ -287,6 +287,9 @@ type
       this button (a drop-down style) is the button's to answer, not a click outside. }
     procedure PopoverShowingChanged(APopover: TTyCustomPopover);
     function PopoverPressAnchor(APopover: TTyCustomPopover): TControl;
+    { #296. ITyComponentReferrer: True for the DropdownPopover and the DropdownMenu this
+      button holds (TyDropFreeNotificationLink asks before it cuts a link). }
+    function RefersTo(AComponent: TComponent): Boolean;
     { The space-holder paint. Its own path rather than a branch inside the button's, because a
       separator has no frame, no padding, no content box and no badge. }
     procedure RenderSpaceHolder(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
@@ -1360,21 +1363,32 @@ begin
 end;
 
 procedure TTyCustomToolButton.SetDropdownPopover(AValue: TTyCustomPopover);
+var
+  old: TTyCustomPopover;
 begin
   if FDropdownPopover = AValue then Exit;
-  if FDropdownPopover <> nil then
-  begin
-    FDropdownPopover.RemoveObserver(Self);
-    FDropdownPopover.RemoveFreeNotification(Self);
-  end;
+  old := FDropdownPopover;
   FDropdownPopover := AValue;
   FPopoverUpAtDown := False;
+  if old <> nil then
+  begin
+    old.RemoveObserver(Self);
+    { The link stays while the popover still refers to this button -- as its Target, say:
+      cutting it would leave the popover holding a freed button. }
+    TyDropFreeNotificationLink(old, Self);
+  end;
   if FDropdownPopover <> nil then
   begin
     FDropdownPopover.FreeNotification(Self);
     FDropdownPopover.AddObserver(Self);
   end;
   Invalidate;
+end;
+
+function TTyCustomToolButton.RefersTo(AComponent: TComponent): Boolean;
+begin
+  Result := (AComponent <> nil)
+    and ((AComponent = FDropdownPopover) or (AComponent = FDropdownMenu));
 end;
 
 function TTyCustomToolButton.PopoverDropped: Boolean;

@@ -282,6 +282,13 @@ type
     function PopoverPressAnchor(APopover: TTyCustomPopover): TControl;
   end;
 
+  { #296. A component that can say whether it still holds a reference to another one -- what
+    TyDropFreeNotificationLink asks both sides before it cuts the link between them. }
+  ITyComponentReferrer = interface
+    ['{8C2A61D4-3F57-4B9E-A0D2-71E5C93B4F18}']
+    function RefersTo(AComponent: TComponent): Boolean;
+  end;
+
   { DevExpress TdxCalloutPopupAnimationOptions, member for member: how a popover appears and
     goes away. Only consulted while the popover's AnimationsEnabled is True.
       FadeEffect           -- fade in on show, out on hide (where TyPopoverFadeSupported).
@@ -360,7 +367,7 @@ type
     constructor CreateNew(AOwner: TComponent; Num: Integer = 0); reintroduce;
   end;
 
-  TTyCustomPopover = class(TTyComponent)
+  TTyCustomPopover = class(TTyComponent, ITyComponentReferrer)
   private
     FTarget: TControl;
     FContent: TWinControl;
@@ -612,6 +619,9 @@ type
       stay the host's. Adding twice registers once; an observer that is freed is dropped. }
     procedure AddObserver(AObserver: TComponent);
     procedure RemoveObserver(AObserver: TComponent);
+    { #296. ITyComponentReferrer: True when this popover holds AComponent -- as its Target,
+      Content or Controller, or as a registered observer. }
+    function RefersTo(AComponent: TComponent): Boolean;
     { One line's height in device px at APPI in the TITLE's resolved font, from the stable
       reference glyph 'Ag' (so an empty title still measures a whole line). }
     function TitleHeightAt(APPI: Integer): Integer;
@@ -728,6 +738,14 @@ type
     property OnShow;
     property OnHide;
   end;
+
+{ #296. Cut the free-notification link between A and B -- unless one of them still refers to
+  the other (each is asked through ITyComponentReferrer; a component that does not implement it
+  refers to nothing). RemoveFreeNotification cuts the link in BOTH directions, so a setter that
+  lets go of one reference with it can take away the notice the other side still needs, and that
+  side is left holding a dangling pointer when the component is freed. Call it after the field
+  that held the reference has been changed. }
+procedure TyDropFreeNotificationLink(A, B: TComponent);
 
 implementation
 
@@ -1193,6 +1211,20 @@ begin
     inherited Assign(Source);
 end;
 
+function ReferrerRefersTo(A, B: TComponent): Boolean;
+var
+  r: ITyComponentReferrer;
+begin
+  Result := (A <> nil) and Supports(A, ITyComponentReferrer, r) and r.RefersTo(B);
+end;
+
+procedure TyDropFreeNotificationLink(A, B: TComponent);
+begin
+  if (A = nil) or (B = nil) or (A = B) then Exit;
+  if ReferrerRefersTo(A, B) or ReferrerRefersTo(B, A) then Exit;
+  A.RemoveFreeNotification(B);
+end;
+
 function TyPopoverFadeSupported: Boolean;
 begin
   {$IFDEF LCLGTK3}
@@ -1386,9 +1418,15 @@ procedure TTyCustomPopover.RemoveObserver(AObserver: TComponent);
 begin
   if (FObservers = nil) or (AObserver = nil) then Exit;
   FObservers.Remove(AObserver);
-  { The link stays when the component is also one this popover refers to otherwise. }
-  if (AObserver <> FTarget) and (AObserver <> FContent) and (AObserver <> FController) then
-    AObserver.RemoveFreeNotification(Self);
+  // The link stays while either side still refers to the other (its Target, say).
+  TyDropFreeNotificationLink(Self, AObserver);
+end;
+
+function TTyCustomPopover.RefersTo(AComponent: TComponent): Boolean;
+begin
+  Result := (AComponent <> nil)
+    and ((AComponent = FTarget) or (AComponent = FContent) or (AComponent = FController)
+         or ((FObservers <> nil) and (FObservers.IndexOf(AComponent) >= 0)));
 end;
 
 procedure TTyCustomPopover.NotifyObservers;
@@ -2316,14 +2354,20 @@ end;
 // Property setters
 // ---------------------------------------------------------------------------
 procedure TTyCustomPopover.SetTarget(AValue: TControl);
+var
+  old: TControl;
 begin
   if FTarget = AValue then Exit;
-  if FTarget <> nil then FTarget.RemoveFreeNotification(Self);
+  old := FTarget;
   FTarget := AValue;
+  // #296: not when the old target still refers to us (a tool button dropping this popover).
+  TyDropFreeNotificationLink(Self, old);
   if FTarget <> nil then FTarget.FreeNotification(Self);
 end;
 
 procedure TTyCustomPopover.SetContent(AValue: TWinControl);
+var
+  old: TWinControl;
 begin
   if FContent = AValue then Exit;
   // Swapping the content out from under a live popup would strand the old one in our window:
@@ -2331,8 +2375,9 @@ begin
   // finishes now, so the content it releases is the one it adopted.
   if FHiding then FinishHide;
   if FAdopted then Hide;
-  if FContent <> nil then FContent.RemoveFreeNotification(Self);
+  old := FContent;
   FContent := AValue;
+  TyDropFreeNotificationLink(Self, old);   // #296: the one rule for every reference
   if FContent <> nil then FContent.FreeNotification(Self);
 end;
 

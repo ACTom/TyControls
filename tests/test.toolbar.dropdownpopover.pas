@@ -53,6 +53,22 @@ type
     procedure PaintTo(ACanvas: TCanvas);
   end;
 
+  { The free-notification links between a tool button and the popover it drops, when the popover
+    ALSO refers to the button (its Target) or two buttons share one popover. Every free runs under
+    poisoned frees and is followed by a use of the survivor, so a dangling reference faults.
+    Nothing has an owner: an owner tells every component it owns of each one that goes, which
+    would hide a cut link. }
+  TToolButtonPopoverLinkTest = class(TTestCase)
+  published
+    procedure TestTargetThenDropdownClearedThenButtonFreed;
+    procedure TestTargetThenDropdownReassignedThenButtonFreed;
+    procedure TestDropdownThenTargetClearedThenPopoverFreed;
+    procedure TestDropdownThenTargetThenBothClearedThenEachFreed;
+    procedure TestPopoverFreedFirstWithBothReferences;
+    procedure TestButtonFreedFirstWithBothReferences;
+    procedure TestTwoButtonsShareOnePopover;
+  end;
+
   TToolButtonDropdownPopoverTest = class(TTestCase)
   private
     FForm: TForm;
@@ -126,8 +142,11 @@ end;
 
 procedure TPopHeadless.ShowHeadless(AControl: TControl);
 begin
-  BeginShowing(Rect(100, 100, 100 + AControl.Width, 100 + AControl.Height),
-    Rect(0, 0, 1920, 1040), 96);
+  if AControl = nil then
+    BeginShowing(Rect(100, 100, 140, 124), Rect(0, 0, 1920, 1040), 96)
+  else
+    BeginShowing(Rect(100, 100, 100 + AControl.Width, 100 + AControl.Height),
+      Rect(0, 0, 1920, 1040), 96);
   Active := True;   // a shown popover has the activation
 end;
 
@@ -605,6 +624,214 @@ begin
   end;
 end;
 
+{ ---- TToolButtonPopoverLinkTest ---- }
+
+{ Turns red when SetDropdownPopover cuts the link the popover's Target still needs: the
+  popover keeps a freed button as its Target. }
+procedure TToolButtonPopoverLinkTest.TestTargetThenDropdownClearedThenButtonFreed;
+var
+  pop: TPopHeadless;
+  btn: TTyToolButton;
+begin
+  pop := TPopHeadless.Create(nil);
+  try
+    btn := TTyToolButton.Create(nil);
+    pop.Target := btn;
+    btn.DropdownPopover := pop;
+    btn.DropdownPopover := nil;
+    BeginPoison;
+    try
+      btn.Free;
+      AssertTrue('the popover heard its Target go', pop.Target = nil);
+      pop.Show;   // inert without a Target; with a dangling one it would read the freed button
+    finally
+      EndPoison;
+    end;
+  finally
+    pop.Free;
+  end;
+end;
+
+{ Turns red when moving DropdownPopover to another popover cuts the old popover's Target link. }
+procedure TToolButtonPopoverLinkTest.TestTargetThenDropdownReassignedThenButtonFreed;
+var
+  pop, other: TPopHeadless;
+  btn: TTyToolButton;
+begin
+  pop := TPopHeadless.Create(nil);
+  other := TPopHeadless.Create(nil);
+  try
+    btn := TTyToolButton.Create(nil);
+    pop.Target := btn;
+    btn.DropdownPopover := pop;
+    btn.DropdownPopover := other;
+    BeginPoison;
+    try
+      btn.Free;
+      AssertTrue('the first popover heard its Target go', pop.Target = nil);
+      other.ShowHeadless(nil);
+      other.Hide;   // would call the freed button as an observer
+    finally
+      EndPoison;
+    end;
+  finally
+    other.Free;
+    pop.Free;
+  end;
+end;
+
+{ Turns red when SetTarget cuts the link the button's DropdownPopover still needs: the button
+  keeps a freed popover. }
+procedure TToolButtonPopoverLinkTest.TestDropdownThenTargetClearedThenPopoverFreed;
+var
+  pop: TPopHeadless;
+  btn: TDropTool;
+begin
+  btn := TDropTool.Create(nil);
+  try
+    btn.Style := tbsDropDown;
+    btn.SetBounds(0, 0, 60, 24);
+    pop := TPopHeadless.Create(nil);
+    btn.DropdownPopover := pop;
+    pop.Target := btn;
+    pop.Target := nil;
+    BeginPoison;
+    try
+      pop.Free;
+      AssertTrue('the button heard its popover go', btn.DropdownPopover = nil);
+      btn.Press(55, 10);
+      btn.Release(55, 10);   // would drop a freed popover
+      AssertEquals('nothing was shown', 0, btn.Shown);
+    finally
+      EndPoison;
+    end;
+  finally
+    btn.Free;
+  end;
+end;
+
+{ Turns red when letting go of both references leaves a link that points at a freed component
+  -- or when it cuts one too early, in either order of freeing. }
+procedure TToolButtonPopoverLinkTest.TestDropdownThenTargetThenBothClearedThenEachFreed;
+var
+  pop: TPopHeadless;
+  btn: TTyToolButton;
+  order: Integer;
+begin
+  for order := 0 to 1 do
+  begin
+    pop := TPopHeadless.Create(nil);
+    btn := TTyToolButton.Create(nil);
+    btn.DropdownPopover := pop;
+    pop.Target := btn;
+    if order = 0 then
+    begin
+      btn.DropdownPopover := nil;
+      pop.Target := nil;
+    end
+    else
+    begin
+      pop.Target := nil;
+      btn.DropdownPopover := nil;
+    end;
+    BeginPoison;
+    try
+      btn.Free;
+      pop.ShowHeadless(nil);
+      pop.Hide;
+      pop.Free;
+    finally
+      EndPoison;
+    end;
+    AssertTrue(Format('order %d: nothing faulted', [order]), True);
+  end;
+end;
+
+{ Turns red when a popover that is both dropped by and targeted at a button leaves the button
+  pointing at it when freed first. }
+procedure TToolButtonPopoverLinkTest.TestPopoverFreedFirstWithBothReferences;
+var
+  pop: TPopHeadless;
+  btn: TTyToolButton;
+begin
+  btn := TTyToolButton.Create(nil);
+  try
+    pop := TPopHeadless.Create(nil);
+    pop.Target := btn;
+    btn.DropdownPopover := pop;
+    BeginPoison;
+    try
+      pop.Free;
+      AssertTrue('cleared', btn.DropdownPopover = nil);
+      btn.Invalidate;
+    finally
+      EndPoison;
+    end;
+  finally
+    btn.Free;
+  end;
+end;
+
+{ Turns red when a button that is both the Target and an observer of a popover leaves either
+  reference behind when freed first. }
+procedure TToolButtonPopoverLinkTest.TestButtonFreedFirstWithBothReferences;
+var
+  pop: TPopHeadless;
+  btn: TTyToolButton;
+begin
+  pop := TPopHeadless.Create(nil);
+  try
+    btn := TTyToolButton.Create(nil);
+    btn.DropdownPopover := pop;
+    pop.Target := btn;
+    BeginPoison;
+    try
+      btn.Free;
+      AssertTrue('Target cleared', pop.Target = nil);
+      pop.ShowHeadless(nil);
+      pop.Hide;
+    finally
+      EndPoison;
+    end;
+  finally
+    pop.Free;
+  end;
+end;
+
+{ Turns red when one of two buttons sharing a popover, letting go of it, cuts the link the
+  other... or when the popover keeps calling a freed one. }
+procedure TToolButtonPopoverLinkTest.TestTwoButtonsShareOnePopover;
+var
+  pop: TPopHeadless;
+  a, b: TTyToolButton;
+begin
+  pop := TPopHeadless.Create(nil);
+  a := TTyToolButton.Create(nil);
+  b := TTyToolButton.Create(nil);
+  try
+    a.DropdownPopover := pop;
+    b.DropdownPopover := pop;
+    pop.Target := a;
+    a.DropdownPopover := nil;     // a is still the Target
+    BeginPoison;
+    try
+      FreeAndNil(a);
+      AssertTrue('the Target link survived a letting go', pop.Target = nil);
+      FreeAndNil(b);
+      pop.ShowHeadless(nil);
+      pop.Hide;
+      AssertFalse('the popover goes on working', pop.Showing);
+    finally
+      EndPoison;
+    end;
+  finally
+    a.Free;
+    b.Free;
+    pop.Free;
+  end;
+end;
+
 initialization
+  RegisterTest(TToolButtonPopoverLinkTest);
   RegisterTest(TToolButtonDropdownPopoverTest);
 end.
