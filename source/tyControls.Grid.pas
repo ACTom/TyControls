@@ -2402,6 +2402,10 @@ type
       it stands, and one that invalidates it leaves the order to be built again }
     FBuildingOrder: Boolean;
     FOrderChangedWhileBuilding: Boolean;
+    { #288: the data rows the footer band totals (FooterBandRows), kept until the
+      aggregates are dropped }
+    FBandRows: TTyIntArray;
+    FBandRowsValid: Boolean;
     { 逐格附加属性(合并跨度、以及留给后面几批的底色/字体/只读)。
       与 FCells 同一套键。**合并信息从前是自己一张表**,增删行时漏搬,已并进来。 }
     FAttrs: TTyGridCellAttrStore;
@@ -11998,6 +12002,7 @@ begin
   SetLength(FGroupAggValid, 0);    { #272 }
   SetLength(FGroupAggCache, 0);
   Inc(FGroupAggGen);
+  FBandRowsValid := False;    { #288 }
 end;
 
 procedure TTyStringGrid.InvalidateOrder;
@@ -16834,20 +16839,66 @@ begin
   end;
 end;
 
+{ #288: every data row that passes the filter (a row hidden with HideRow does not), whether
+  a collapsed group or tree node hides it or not -- the band totals the table, not the
+  screen. In display order where one is at hand: the order itself when nothing is
+  collapsed, the groups' rows one after the other when only groups are, the order a tree
+  would have with every node open; data order when a collapsed node hides rows of a flat or
+  grouped grid. }
 function TTyStringGrid.FooterBandRows: TTyIntArray;
 var
-  pos, d, n: Integer;
-begin
-  SetLength(Result, DisplayRowCount);
-  n := 0;
-  for pos := 0 to DisplayRowCount - 1 do
+  i, j, n: Integer;
+
+  procedure Add(ARow: Integer);
   begin
-    d := DisplayToData(pos);
-    if d < 0 then Continue;
-    Result[n] := d;
+    if n >= Length(Result) then SetLength(Result, 2 * n + 16);
+    Result[n] := ARow;
     Inc(n);
   end;
+
+  procedure TakeOrder;
+  var p: Integer;
+  begin
+    for p := 0 to High(FOrder) do
+      if FOrder[p] >= 0 then Add(FOrder[p]);
+  end;
+
+begin
+  EnsureOrder;
+  if FBandRowsValid then Exit(FBandRows);
+  SetLength(Result, 0);
+  n := 0;
+  if (TreeColumn >= 0) and (FTreeCollapsedCount > 0) then
+  begin
+    if TreeOrderApplies and not FBuildingOrder then
+    begin
+      { the tree's own order (filtered with its ancestors in mind) with every node open,
+        as a physical sort takes it (ApplyOrderToData); then the order on screen again }
+      FTreeOrderIgnoresCollapse := True;
+      try
+        RebuildOrder;
+        TakeOrder;
+      finally
+        FTreeOrderIgnoresCollapse := False;
+        RebuildOrder;
+      end;
+    end
+    else
+      for i := 0 to RowCount - 1 do
+        if RowPassesFilter(i) then Add(i);
+  end
+  else if (Length(FGroupCols) > 0) and (FCollapsed.Count > 0) then
+  begin
+    { a group's rows are all in it, collapsed or not; the outer level holds every row }
+    for i := 0 to High(FGroups) do
+      if FGroups[i].Level = 0 then
+        for j := 0 to High(FGroups[i].Rows) do Add(FGroups[i].Rows[j]);
+  end
+  else
+    TakeOrder;
   SetLength(Result, n);
+  FBandRows := Result;
+  FBandRowsValid := True;
 end;
 
 function TTyStringGrid.CountCellsOf(ACol: Integer; const ARows: array of Integer;
@@ -16953,6 +17004,7 @@ var
   kind: TTyGridAggregate;
   txt: string;
   started, cacheable, handled: Boolean;
+  bandRows: TTyIntArray;
 begin
   Result := 0;
 
@@ -16973,9 +17025,9 @@ begin
   { 只遍历**显示序** —— 被过滤掉的行不参与统计,筛完总计立刻跟着变。 }
   if kind = gagCount then
   begin
-    Result := DisplayRowCount;      { O(1),不必缓存 }
-    { #274: footer rows are not counted -- the count is what it was without them. }
-    if Length(FGroupCols) > 0 then Result := Result - FGroupFooterCount;
+    { #288: the data rows the band totals -- not the display positions, which hold heading
+      and footer rows and leave out what a collapsed group or node hides }
+    Result := Length(FooterBandRows);
     Exit;
   end;
 
@@ -17016,10 +17068,10 @@ begin
     acc := 0;
     n := 0;
     started := False;
-    for pos := 0 to DisplayRowCount - 1 do
+    bandRows := FooterBandRows;       { #288: every data row that passes the filter }
+    for pos := 0 to High(bandRows) do
     begin
-      dataRow := DisplayToData(pos);
-      if dataRow < 0 then Continue;
+      dataRow := bandRows[pos];
       { #169:started 只由 AccumulateCell 置 —— 从前这里每格都置,第一个显示的格子
         是空的或是文字时,Min/Max 就拿 0 去比。 }
       AccumulateCell(ACol, dataRow, kind, acc, n, started);

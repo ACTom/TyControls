@@ -1654,10 +1654,10 @@ begin
   end;
 end;
 
-{ Pins what the footer band totals TODAY with groups or tree nodes collapsed: the rows
-  still in the display order, so a collapsed group's or node's rows are left out, and a
-  count counts the group heading rows too. Every row that passes the filter is what it
-  should total (see the batch report); this is not fixed here. Red if that changes. }
+{ #288: the footer band totals every data row that passes the filter, whether a collapsed
+  group or node hides it or not, and counts data rows only; OnAggregate's ARows for the band
+  is that same set. Red if the band goes back to the rows on screen (FooterBandRows or
+  AggregateValue walking the display order), or if its count counts heading rows. }
 procedure TTyGridGroupsTest.TestFooterBandTotalsWithCollapsedGroupsAndNodes;
 var
   G: TGroupGrid;
@@ -1668,11 +1668,23 @@ begin
   G.SetColumnAggregate(2, gagCount);
   G.GroupByColumn(0);
   AssertEquals('expanded: every row', 63, G.AggregateValue(1), 0);
-  AssertEquals('expanded: the count counts the two headings too', 7, G.AggregateValue(2), 0);
+  AssertEquals('expanded: the five data rows, no heading', 5, G.AggregateValue(2), 0);
   G.IsGroupRow(0, gi);
   G.ToggleGroup(gi);                      { collapse A }
-  AssertEquals('A collapsed: only B''s rows are summed', 3, G.AggregateValue(1), 0);
-  AssertEquals('A collapsed: B''s two rows and two headings', 4, G.AggregateValue(2), 0);
+  AssertEquals('precondition: A is collapsed', 'GGdd', Kinds(G));
+  AssertEquals('A collapsed: its rows are summed all the same', 63, G.AggregateValue(1), 0);
+  AssertEquals('A collapsed: still five data rows', 5, G.AggregateValue(2), 0);
+  G.GroupFooters := gfAlways;
+  AssertEquals('footers do not count either', 5, G.AggregateValue(2), 0);
+  G.SetColumnAggregate(3, gagCustom);
+  G.OnAggregate := @HookAggregate;
+  FAggLog := '';
+  G.AggregateValue(3);
+  AssertEquals('OnAggregate is given the same rows', '3/-1:0,2,4,1,3,;', FAggLog);
+  G.HideRow(4);
+  AssertEquals('a hidden row stays out, as before', 33, G.AggregateValue(1), 0);
+  G.SetColumnFilter(0, 'B');
+  AssertEquals('so does a filtered one', 3, G.AggregateValue(1), 0);
 
   G := NewGrid;
   G.RowCount := 5;
@@ -1681,9 +1693,20 @@ begin
   G.OnGetHasChildren := @HookHasChildren;
   G.TreeColumn := 0;
   G.SetColumnAggregate(1, gagSum);
+  G.SetColumnAggregate(2, gagCount);
   AssertEquals('tree expanded: every row', 150, G.AggregateValue(1), 0);
   G.ToggleNode(0);                        { hides rows 1 and 2 }
-  AssertEquals('node 0 collapsed: its children are left out', 100, G.AggregateValue(1), 0);
+  AssertEquals('precondition: rows 1 and 2 are hidden', 3, G.DisplayRowCount);
+  AssertEquals('node 0 collapsed: its children are summed all the same', 150,
+    G.AggregateValue(1), 0);
+  AssertEquals('and counted', 5, G.AggregateValue(2), 0);
+  AssertEquals('the display order is left as it was', 3, G.DisplayRowCount);
+  AssertEquals('row 3 still at position 1', 1, G.DataPos(3));
+
+  { grouped and a tree column: grouping orders the rows, a collapsed node still hides }
+  G.GroupByColumn(3);
+  AssertEquals('grouped, node 0 collapsed: every row', 150, G.AggregateValue(1), 0);
+  AssertEquals('grouped: five data rows', 5, G.AggregateValue(2), 0);
 end;
 
 { ==== G5: a group key of the host's choosing (#278) ==== }
