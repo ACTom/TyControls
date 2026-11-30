@@ -96,7 +96,8 @@ const
     (U: 'tyControls.GlyphButtons'; K: 'TyGlyphContainerButton,TySpeedButton'),
     (U: 'tyControls.Grid'; K: 'TyGrid,TyGridActiveCell,TyGridButton,TyGridCell,TyGridCellAlt,' +
       'TyGridCellMarked,TyGridCellSelectedHover,TyGridCellSelectedInactive,TyGridCellSorted,' +
-      'TyGridCheckBox,TyGridCommentMark,TyGridFilterRow,TyGridFixed,TyGridGroupRow,TyGridHeader,' +
+      'TyGridCheckBox,TyGridCommentMark,TyGridFilterRow,TyGridFixed,TyGridGroupFooter,' +
+      'TyGridGroupRow,TyGridHeader,' +
       'TyGridHeaderFiltered,TyGridHeaderGroup,TyGridHeaderSection,TyGridHeaderSorted,' +
       'TyGridHyperlink,TyGridIndicator,TyGridIndicatorActive,TyGridLine,TyGridProgress,' +
       'TyGridProgressFill,TyGridRating,TyGridRatingEmpty,TyGridSelectionFrame,TyGridSummaryRow'),

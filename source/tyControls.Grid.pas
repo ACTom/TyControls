@@ -232,6 +232,14 @@ type
   { 列聚合方式(汇总带用)。一律只统计**通过过滤的行** —— 筛完总计要跟着变。 }
   TTyGridAggregate = (gagNone, gagSum, gagAvg, gagMin, gagMax, gagCount);
 
+  { What a display position of a grouped grid holds: a data row, a group's heading row, or
+    a group's footer row (#274). The last two are synthetic -- no data row behind them. }
+  TTyGridRowKind = (grkData, grkGroup, grkGroupFooter);
+  { When a group gets a footer row of its own, with its subtotals under their columns:
+    never (gfNone, the default), only while it is expanded, or also right under the heading
+    of a collapsed group. A group under a collapsed ancestor never shows one. }
+  TTyGridGroupFooters = (gfNone, gfWhenExpanded, gfAlways);
+
   { 宿主自带编辑器的扩展点。
 
     内建的三种编辑器(文本 / 下拉 / 日期)与两个模态动作(颜色 / 勾选)继续走
@@ -1154,6 +1162,9 @@ type
       那条槽与铺底色用的是同一个 IndicatorBandX。 }
     procedure RenderRowNumbers(P: TTyPainter; const M: TTyGridMetrics;
       AHeaderH, ASlotLeft, ASlotRight: Integer); virtual;
+    { Does display position APos get a number in the row header? Every position does here;
+      the string grid leaves its group footer rows (#274) without one. }
+    function  ShowsRowNumber(APos: Integer): Boolean; virtual;
     procedure SetWordWrap(AValue: Boolean);
     function  GetRowHeights(ARow: Integer): Integer;
     procedure SetRowHeights(ARow, AValue: Integer); virtual;
@@ -2523,6 +2534,10 @@ type
     FShowGroupSubtotals: Boolean;
     FSelectionMode: TTyGridSelectionMode;
     FGroups: array of TTyGridGroupInfo;
+    { #274: footer rows. A footer sits in FOrder as -(Length(FGroups) + group + 1), after
+      every heading code -(group + 1); FGroupFooterCount is how many FOrder holds. }
+    FGroupFooters: TTyGridGroupFooters;
+    FGroupFooterCount: Integer;
     FCollapsed: TStringList;                   { 记住哪些组被折叠(按分组值) }
     { 行序间接层。FOrder[显示序]=数据行(**只含通过过滤的行**);
       FRank[数据行]=显示序,被过滤掉的行为 -1。两者互为逆。
@@ -2951,6 +2966,20 @@ type
       const AFrame: TTyStyleSet); virtual;
     procedure RenderGroupRow(P: TTyPainter; APos, AGroupIndex: Integer;
       const M: TTyGridMetrics; const AFrame: TTyStyleSet); virtual;
+    { #274: a group's footer row -- its subtotals under their columns, in TyGridGroupFooter. }
+    procedure RenderGroupFooter(P: TTyPainter; APos, AGroupIndex: Integer;
+      const M: TTyGridMetrics; const AFrame: TTyStyleSet); virtual;
+    { The subtotals of one group, each right-aligned under its column inside ARow. The
+      heading row and the footer row draw them with this one routine. }
+    procedure DrawGroupSubtotals(P: TTyPainter; AGroupIndex: Integer; const ARow: TRect;
+      const M: TTyGridMetrics; const AStyle: TTyStyleSet; AInk: TTyColor);
+    { Does any column have an aggregate? No footer rows without one. }
+    function  HasAnyAggregate: Boolean;
+    { The aggregates changed: drop the cached values, and the order too when footers depend
+      on there being an aggregate at all. }
+    procedure AggregatesChanged;
+    function  ShowsRowNumber(APos: Integer): Boolean; override;
+    procedure SetGroupFooters(AValue: TTyGridGroupFooters);
     { 分组行上的折叠三角槽。命中与绘制共用。 }
     function  GroupToggleRect(APos: Integer): TRect;
     function DisplayToData(APos: Integer): Integer; override;
@@ -3358,6 +3387,11 @@ type
     procedure GroupByColumns(const ACols: array of Integer);
     { 该显示位置是不是分组行;是则给出组号。 }
     function  IsGroupRow(APos: Integer; out AGroupIndex: Integer): Boolean;
+    { #274: what display position APos holds, and for a heading or footer row, whose group
+      it is (-1 for a data row or a position out of range, which answers grkData). }
+    function  RowKindAt(APos: Integer; out AGroupIndex: Integer): TTyGridRowKind;
+    { Is APos a group's footer row? Then AGroupIndex is that group. }
+    function  IsGroupFooterRow(APos: Integer; out AGroupIndex: Integer): Boolean;
     function  GroupInfo(AIndex: Integer): TTyGridGroupInfo;
     function  GroupCount: Integer;
     procedure ToggleGroup(AIndex: Integer);
@@ -3762,6 +3796,11 @@ type
       与页脚汇总用的是同一份配置,不必再配一遍。 }
     property ShowGroupSubtotals: Boolean
       read FShowGroupSubtotals write SetShowGroupSubtotals default True;
+    { #274: a footer row at the end of each group with its subtotals under their columns.
+      Only when some column has an aggregate. With several levels each level has its own,
+      the inner ones first. gfNone (the default) is the grid as it always was. }
+    property GroupFooters: TTyGridGroupFooters
+      read FGroupFooters write SetGroupFooters default gfNone;
     { 撤销栈最多留多少条;超出丢最老的。0 = 不记录(彻底关掉撤销)。 }
     property UndoLimit: Integer read FUndoLimit write SetUndoLimit default 100;
     { 排序是只换显示序,还是像 Excel 那样真的换数据。见 TTyGridSortMode。 }
@@ -3955,6 +3994,7 @@ type
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;
+    property GroupFooters;
     property UndoLimit;
     property SortMode;
     property OnFillCells;
@@ -4494,11 +4534,18 @@ begin
 end;
 
 procedure TTyGridColumn.SetAggregate(AValue: TTyGridAggregate);
+var
+  g: TTyCustomGrid;
 begin
   if FAggregate = AValue then Exit;
   FAggregate := AValue;
   { #169:页脚重画;缓存里的数记着它是按什么口径算的,口径一变自己就不作数了。 }
   ColumnChanged;
+  { #274: group footers exist only while some column has an aggregate. }
+  g := nil;
+  if (Collection <> nil) and (Collection.Owner is TTyGridHeader) then
+    g := TTyGridHeader(Collection.Owner).FGrid;
+  if g is TTyCustomStringGrid then TTyCustomStringGrid(g).AggregatesChanged;
 end;
 
 procedure TTyGridColumn.Assign(ASource: TPersistent);
@@ -5817,6 +5864,7 @@ begin
   else if AKey = 'TyGridActiveCell' then Result := '--grid-active-cell'
   else if AKey = 'TyGridSelectionFrame' then Result := '--grid-selection-frame'
   else if AKey = 'TyGridGroupRow' then Result := '--grid-group'
+  else if AKey = 'TyGridGroupFooter' then Result := '--grid-group-footer'
   else if AKey = 'TyGridSummaryRow' then Result := '--grid-footer'
   else Result := '';
 end;
@@ -7013,12 +7061,18 @@ begin
   begin
     pos := TyGridRowAtSlot(slot, M);
     if pos < 0 then Continue;
+    if not ShowsRowNumber(pos) then Continue;
     r := TyGridRowRect(pos, M);
     { 裁到这一行**所属的那条带**。一把大裁剪会让正文行的行号漏进冻结带:
       滚到上冻结带底下的行会把号码画到固定行的槽位上,滚到下冻结带底下的
       画到底部固定行的槽位上。 }
     DrawInRowBand(P, pos, M, @DrawOneNumber);
   end;
+end;
+
+function TTyCustomGrid.ShowsRowNumber(APos: Integer): Boolean;
+begin
+  Result := True;
 end;
 
 procedure TTyCustomGrid.DoGetCellStyle(ACol, ARow: Integer;
@@ -10112,6 +10166,7 @@ begin
   FFilterCol := -1;
   FShowFilterButtons := False;
   FShowGroupSubtotals := True;
+  FGroupFooters := gfNone;
   FFilterAllValues := TStringList.Create;
   FFilterChecked := TStringList.Create;
   FFilterChecked.Sorted := True;
@@ -12164,8 +12219,36 @@ var
   { 当前这一串祖先组的下标(每级一个),以及它们的键。 }
   openIdx: array of Integer;
   prevKey: array of string;
+  keys: array of string;
   key, path: string;
-  same, anyCollapsed: Boolean;
+  anyCollapsed, footers: Boolean;
+  firstDiff: Integer;
+  { #274: where in dst the footers went; their codes are final only once the number of
+    groups is known (a footer is coded after every heading). }
+  footPos: array of Integer;
+  nFoot: Integer;
+
+  procedure Emit(AValue: Integer);
+  begin
+    if n >= Length(dst) then SetLength(dst, 2 * n + 16);
+    dst[n] := AValue;
+    Inc(n);
+  end;
+
+  { #274: the group open at ALevel ends here. Its footer goes in when footers are asked
+    for, no ancestor is collapsed, and it is expanded (or gfAlways shows it anyway). }
+  procedure CloseGroup(ALevel: Integer);
+  var g: Integer;
+  begin
+    g := openIdx[ALevel];
+    if (g < 0) or not footers then Exit;
+    if AnyAncestorCollapsed(openIdx, ALevel) then Exit;
+    if FGroups[g].Collapsed and (FGroupFooters <> gfAlways) then Exit;
+    if nFoot >= Length(footPos) then SetLength(footPos, 2 * nFoot + 8);
+    footPos[nFoot] := n;
+    Inc(nFoot);
+    Emit(-(g + 1));
+  end;
 
   procedure OpenGroup(ALevel: Integer; const AKey, APath: string);
   var g: Integer;
@@ -12181,17 +12264,17 @@ var
     openIdx[ALevel] := g;
     { 分组行进显示序 —— 但只有在**所有祖先都展开**时才看得见。 }
     if not AnyAncestorCollapsed(openIdx, ALevel) then
-    begin
-      SetLength(dst, n + 1);
-      dst[n] := -(g + 1);
-      Inc(n);
-    end;
+      Emit(-(g + 1));
   end;
 
 begin
   SetLength(FGroups, 0);
+  FGroupFooterCount := 0;
   depth := Length(FGroupCols);
   if (Length(FOrder) = 0) or (depth = 0) then Exit;
+  footers := (FGroupFooters <> gfNone) and HasAnyAggregate;
+  nFoot := 0;
+  SetLength(footPos, 0);
 
   { 这里**不再排序**。分组列已经由 EnsureOrder 通过 EffectiveSortKeys 排在最前面了,
     同值的行必然相邻。从前这里 `FSortCol := FGroupCol` 是个真 bug ——
@@ -12201,6 +12284,7 @@ begin
   SetLength(dst, 0);
   SetLength(openIdx, depth);
   SetLength(prevKey, depth);
+  SetLength(keys, depth);
   for lvl := 0 to depth - 1 do
   begin
     openIdx[lvl] := -1;
@@ -12212,14 +12296,22 @@ begin
   begin
     { 从最外层往里比:第一处不同的那一级起,后面每一级都要开新组。
       (只比本级的话,"华东/上海"换成"华北/上海"时上海那一级不会重开。) }
-    same := True;
+    firstDiff := depth;
+    for lvl := 0 to depth - 1 do
+    begin
+      keys[lvl] := GetCellText(FGroupCols[lvl], src[i]);
+      if (firstDiff = depth) and (keys[lvl] <> prevKey[lvl]) then firstDiff := lvl;
+    end;
+    { #274: the groups that end here end innermost first, so their footers come in that
+      order -- before the next group's heading. }
+    for lvl := depth - 1 downto firstDiff do
+      CloseGroup(lvl);
     path := '';
     for lvl := 0 to depth - 1 do
     begin
-      key := GetCellText(FGroupCols[lvl], src[i]);
+      key := keys[lvl];
       if path = '' then path := key else path := path + #1 + key;
-      if same and (key <> prevKey[lvl]) then same := False;
-      if not same then
+      if lvl >= firstDiff then
       begin
         OpenGroup(lvl, key, path);
         prevKey[lvl] := key;
@@ -12238,13 +12330,16 @@ begin
 
     { 任何一级折叠着,这一行就不进显示序。 }
     if not anyCollapsed then
-    begin
-      SetLength(dst, n + 1);
-      dst[n] := src[i];
-      Inc(n);
-    end;
+      Emit(src[i]);
   end;
+  for lvl := depth - 1 downto 0 do
+    CloseGroup(lvl);
 
+  { #274: a footer's code comes after every heading's: -(groups + g + 1). }
+  for i := 0 to nFoot - 1 do
+    dst[footPos[i]] := dst[footPos[i]] - Length(FGroups);
+  FGroupFooterCount := nFoot;
+  SetLength(dst, n);
   FOrder := dst;
 end;
 
@@ -15987,8 +16082,130 @@ function TTyCustomStringGrid.IsGroupRow(APos: Integer; out AGroupIndex: Integer)
 begin
   EnsureOrder;
   AGroupIndex := -1;
-  Result := (APos >= 0) and (APos < Length(FOrder)) and (FOrder[APos] < 0);
-  if Result then AGroupIndex := -FOrder[APos] - 1;
+  Result := RowKindAt(APos, AGroupIndex) = grkGroup;
+  if not Result then AGroupIndex := -1;
+end;
+
+function TTyCustomStringGrid.RowKindAt(APos: Integer; out AGroupIndex: Integer): TTyGridRowKind;
+var
+  v: Integer;
+begin
+  EnsureOrder;
+  AGroupIndex := -1;
+  Result := grkData;
+  if (APos < 0) or (APos >= Length(FOrder)) then Exit;
+  v := FOrder[APos];
+  if v >= 0 then Exit;
+  AGroupIndex := -v - 1;
+  Result := grkGroup;
+  if AGroupIndex >= Length(FGroups) then
+  begin
+    Dec(AGroupIndex, Length(FGroups));
+    Result := grkGroupFooter;
+  end;
+end;
+
+function TTyCustomStringGrid.IsGroupFooterRow(APos: Integer; out AGroupIndex: Integer): Boolean;
+begin
+  Result := RowKindAt(APos, AGroupIndex) = grkGroupFooter;
+  if not Result then AGroupIndex := -1;
+end;
+
+function TTyCustomStringGrid.ShowsRowNumber(APos: Integer): Boolean;
+var
+  gi: Integer;
+begin
+  { A footer row is not a row of the table: it has no number. (A heading row keeps the one
+    it always had.) }
+  Result := (FGroupFooterCount = 0) or not IsGroupFooterRow(APos, gi);
+end;
+
+procedure TTyCustomStringGrid.SetGroupFooters(AValue: TTyGridGroupFooters);
+begin
+  if FGroupFooters = AValue then Exit;
+  FGroupFooters := AValue;
+  if Length(FGroupCols) = 0 then Exit;
+  InvalidateOrder;
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.HasAnyAggregate: Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  for i := 0 to Header.Columns.Count - 1 do
+    if ColumnAggregate(i) <> gagNone then Exit(True);
+end;
+
+procedure TTyCustomStringGrid.AggregatesChanged;
+begin
+  InvalidateAggregates;
+  { Whether there are footer rows at all depends on there being an aggregate. }
+  if (FGroupFooters <> gfNone) and (Length(FGroupCols) > 0) then
+  begin
+    InvalidateOrder;
+    UpdateScrollBars;
+  end;
+end;
+
+procedure TTyCustomStringGrid.RenderGroupFooter(P: TTyPainter; APos, AGroupIndex: Integer;
+  const M: TTyGridMetrics; const AFrame: TTyStyleSet);
+var
+  r, band: TRect;
+  fS: TTyStyleSet;
+  ink: TTyColor;
+  ind, w: Integer;
+begin
+  r := TyGridRowRect(APos, M);
+  if (r.Bottom <= M.FrozenTop) or (r.Top >= M.ClientH) then Exit;
+  if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
+
+  fS := GridPart('TyGridGroupFooter', CurrentStates);
+  if tpTextColor in fS.Present then ink := fS.TextColor else ink := AFrame.TextColor;
+  { The footer's band starts where its heading's mark does, one indent step per level, so
+    the nesting reads the same at both ends of a group. Written in reading space, reflected
+    once. }
+  ind := FGroups[AGroupIndex].Level * ScaleI(StyleMetric('--grid-group-indent', 14));
+  band := ToReadingRect(r);
+  Inc(band.Left, ind);
+  band := ToScreenRect(band);
+  if band.Right > band.Left then
+  begin
+    if tpBackground in fS.Present then
+      P.FillBackground(band, fS.Background, 0);
+    w := ScaleI(StyleMetric('--grid-group-footer-rule-width', 1));
+    if w > 0 then
+      PutRule(P, Rect(band.Left, band.Top, band.Right, band.Top + w), True,
+        TyColorToBGRA(StyleColor('--grid-group-footer-rule-color', AFrame.BorderColor)), 0, 0, 0);
+  end;
+  DrawGroupSubtotals(P, AGroupIndex, r, M, fS, ink);
+end;
+
+procedure TTyCustomStringGrid.DrawGroupSubtotals(P: TTyPainter; AGroupIndex: Integer;
+  const ARow: TRect; const M: TTyGridMetrics; const AStyle: TTyStyleSet; AInk: TTyColor);
+var
+  i, l, w: Integer;
+  cRef: TTyColumn;
+  txt: string;
+  sub: TRect;
+begin
+  for i := 0 to Header.Columns.Count - 1 do
+  begin
+    cRef := TTyColumn(Header.Columns.Items[i]);
+    if not (coVisible in cRef.Options) then Continue;
+    txt := GroupFooterText(AGroupIndex, i);
+    if txt = '' then Continue;
+    l := ColumnLeftPx(i);
+    w := ColumnWidthPx(i);
+    if not ClipColToBody(M, i, l, w) then Continue;
+    if (l >= M.ClientW) or (l + w <= 0) then Continue;
+    sub := Rect(l + ScaleI(4), ARow.Top, l + w - ScaleI(4), ARow.Bottom);
+    if sub.Right > sub.Left then
+      P.DrawText(sub, txt, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
+        AInk, taRightJustify, tlCenter, True);
+  end;
 end;
 
 procedure TTyCustomStringGrid.ToggleGroup(AIndex: Integer);
@@ -16099,7 +16316,7 @@ begin
   if i >= 0 then FAggregates.Delete(i);
   { #169:gagNone 也记下 —— 不记的话就落回列的 Aggregate,关不掉。 }
   FAggregates.Add(k + '=' + IntToStr(Ord(AKind)));
-  InvalidateAggregates;      { 换了口径,缓存里那个数已经不是要的那个了 }
+  AggregatesChanged;         { 换了口径,缓存里那个数已经不是要的那个了 }
   Invalidate;
 end;
 
@@ -16217,6 +16434,8 @@ begin
   if kind = gagCount then
   begin
     Result := DisplayRowCount;      { O(1),不必缓存 }
+    { #274: footer rows are not counted -- the count is what it was without them. }
+    if Length(FGroupCols) > 0 then Result := Result - FGroupFooterCount;
     Exit;
   end;
 
@@ -19577,8 +19796,11 @@ begin
     for slot := firstRow to lastRow do
     begin
       pos := TyGridRowAtSlot(slot, M);
-      if (pos >= 0) and IsGroupRow(pos, gIdx) then
-        RenderGroupRow(P, pos, gIdx, M, AFrame);
+      if pos < 0 then Continue;
+      case RowKindAt(pos, gIdx) of
+        grkGroup:       RenderGroupRow(P, pos, gIdx, M, AFrame);
+        grkGroupFooter: RenderGroupFooter(P, pos, gIdx, M, AFrame);
+      end;
     end;
 
   { 勾选框列自己画方块 —— 基类只会画文字,而 '1'/'' 直接显示出来毫无意义。 }

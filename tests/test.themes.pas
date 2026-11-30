@@ -588,7 +588,7 @@ begin
 end;
 
 const
-  GGRID: array[0..257] of string = (
+  GGRID: array[0..258] of string = (
     'TyForm|', 'TyButton|', 'TyButton|primary', 'TyButton|danger', 'TyLabel|',
     'TyEdit|', 'TyCheckBox|', 'TyRadioButton|', 'TyPanel|', 'TyComboBox|',
     'TyScrollBar|', 'TyScrollThumb|', 'TyTitleBar|', 'TyCaptionButton|',
@@ -684,7 +684,7 @@ const
     'TyListViewLine|', 'TyListViewMarquee|',
     'TyValueListEditor|', 'TyValueListEditorRow|', 'TyValueListEditorKey|',
     'TyValueListEditorValue|', 'TyValueListEditorDivider|', 'TyValueListEditorExpander|',
-    'TyGridGroupRow|', 'TyGridSummaryRow|',
+    'TyGridGroupRow|', 'TyGridSummaryRow|', 'TyGridGroupFooter|',
     { TyToolWindow* —— IDE 工作台侧栏 / 底栏 }
     'TyToolWindowBar|', 'TyToolWindow|', 'TyToolWindowStrip|', 'TyToolWindowStripItem|',
     'TyToolWindowStripIndicator|', 'TyToolWindowEdge|', 'TyToolWindowHeader|',

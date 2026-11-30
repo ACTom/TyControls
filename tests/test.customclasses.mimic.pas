@@ -10060,6 +10060,7 @@ type
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;
+    property GroupFooters;
     property UndoLimit;
     property SortMode;
     property OnFillCells;

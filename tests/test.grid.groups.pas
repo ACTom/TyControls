@@ -1,0 +1,745 @@
+unit test.grid.groups;
+{ Row grouping in TTyStringGrid, batch 1: group footer rows (#274), subtotals computed once
+  (#272), the group's caption (#273, #277), aggregate formats and kinds (#275, #276), a group
+  key of the host's choosing (#278), and expanding / collapsing groups from code with events
+  (#279, the group half).
+
+  Every test names, in its comment, the change to the product code that must turn it red. }
+{$mode objfpc}{$H+}
+interface
+
+uses
+  Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType, fpcunit, testregistry,
+  BGRABitmap, BGRABitmapTypes,
+  tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid,
+  tyControls.Grid.Layout, tyControls.StrConsts;
+
+type
+  { Reaches the protected render entry and the input handlers. }
+  TGroupGrid = class(TTyStringGrid)
+  public
+    CellTextCalls: array of Integer;   { OnGetCellText asks, per data row }
+    procedure ClickAt(X, Y: Integer);
+    function  PressKey(AKey: Word): Boolean;
+    function  RowRectAt(APos: Integer): TRect;
+    function  ColLeft(ACol: Integer): Integer;
+    function  ColWidth(ACol: Integer): Integer;
+    function  Render: TBGRABitmap;
+    function  HitAt(X, Y: Integer): TTyGridHit;
+    function  DisplayRow(APos: Integer): Integer;
+    function  DataPos(ARow: Integer): Integer;
+    procedure PressMouseWithoutRelease(X, Y: Integer);
+    procedure MoveMouseTo(X, Y: Integer);
+    procedure ReleaseMouse(X, Y: Integer);
+    function  Scale(AValue: Integer): Integer;
+  end;
+
+  TGroupHostForm = class(TForm)
+  published
+    Grid: TTyStringGrid;
+  end;
+
+  TTyGridGroupsTest = class(TTestCase)
+  private
+    FForm: TForm;
+    FCtl: TTyStyleController;
+    FMinSizingRow: Integer;
+    function  NewGrid: TGroupGrid;
+    { A, B, A, B, A in column 0; 10, 1, 20, 2, 30 in column 1. }
+    function  NewRegionGrid: TGroupGrid;
+    { Two levels: (E, X), (E, Y), (N, X), (E, X) in columns 0 and 2, 1..4 in column 1. }
+    function  NewTwoLevelGrid: TGroupGrid;
+    { One letter per display position: G heading, F footer, d data. }
+    function  Kinds(G: TGroupGrid): string;
+    function  FirstPosOf(G: TGroupGrid; AKind: TTyGridRowKind; AGroup: Integer = -1): Integer;
+    procedure HookRowSizing(Sender: TObject; AIndex: Integer; var ANewSize: Integer;
+      var AAllow: Boolean);
+    { 200 rows from OnGetCellText: column 0 'K0'..'K3' (r mod 4), column 1 the row number;
+      every ask is counted per data row in TGroupGrid.CellTextCalls. }
+    procedure HookCountedText(Sender: TObject; ACol, ARow: Integer; var AText: string);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    { --- G1: footer rows (#274) --- }
+    procedure TestDefaultHasNoFooters;
+    procedure TestFootersFollowTheirGroups;
+    procedure TestNoFooterUnderACollapsedAncestor;
+    procedure TestAlwaysShowsAFooterUnderACollapsedGroup;
+    procedure TestNoFooterWithoutAnAggregate;
+    procedure TestAColumnsAggregateBringsTheFooters;
+    procedure TestAFooterShowsEachSubtotalUnderItsColumn;
+    procedure TestAFooterIsNotACell;
+    procedure TestAFilterThatEmptiesAGroupLeavesNoFooter;
+    procedure TestEveryGroupCollapsedUnderAlways;
+    procedure TestFootersWithFrozenRowsAndZebra;
+    procedure TestFootersDoNotChangeTheFooterBandCount;
+    procedure TestGroupFootersStreams;
+  end;
+
+implementation
+
+{ ---- TGroupGrid ---- }
+
+procedure TGroupGrid.ClickAt(X, Y: Integer);
+begin
+  MouseDown(mbLeft, [], X, Y);
+  MouseUp(mbLeft, [], X, Y);
+end;
+
+function TGroupGrid.PressKey(AKey: Word): Boolean;
+var
+  k: Word;
+begin
+  k := AKey;
+  KeyDown(k, []);
+  Result := k = 0;
+end;
+
+function TGroupGrid.RowRectAt(APos: Integer): TRect;
+begin
+  Result := TyGridRowRect(APos, GridMetrics);
+end;
+
+function TGroupGrid.ColLeft(ACol: Integer): Integer;
+begin
+  Result := ColumnLeftPx(ACol);
+end;
+
+function TGroupGrid.ColWidth(ACol: Integer): Integer;
+begin
+  Result := ColumnWidthPx(ACol);
+end;
+
+function TGroupGrid.Render: TBGRABitmap;
+var
+  bmp: TBitmap;
+begin
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(Width, Height);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(0, 0, bmp.Width, bmp.Height);
+    RenderTo(bmp.Canvas, Rect(0, 0, Width, Height), 96);
+    Result := TBGRABitmap.Create(bmp);
+  finally
+    bmp.Free;
+  end;
+end;
+
+function TGroupGrid.HitAt(X, Y: Integer): TTyGridHit;
+begin
+  Result := CellAt(X, Y);
+end;
+
+function TGroupGrid.DisplayRow(APos: Integer): Integer;
+begin
+  Result := DisplayToData(APos);
+end;
+
+function TGroupGrid.DataPos(ARow: Integer): Integer;
+begin
+  Result := DataToDisplay(ARow);
+end;
+
+procedure TGroupGrid.PressMouseWithoutRelease(X, Y: Integer);
+begin
+  MouseDown(mbLeft, [], X, Y);
+end;
+
+procedure TGroupGrid.MoveMouseTo(X, Y: Integer);
+begin
+  MouseMove([ssLeft], X, Y);
+end;
+
+procedure TGroupGrid.ReleaseMouse(X, Y: Integer);
+begin
+  MouseUp(mbLeft, [], X, Y);
+end;
+
+function TGroupGrid.Scale(AValue: Integer): Integer;
+begin
+  Result := ScaleI(AValue);
+end;
+
+{ ---- helpers ---- }
+
+function InkIn(B: TBGRABitmap; const R: TRect): Integer;
+var
+  x, y: Integer;
+  px: TBGRAPixel;
+begin
+  Result := 0;
+  for y := R.Top to R.Bottom - 1 do
+    for x := R.Left to R.Right - 1 do
+    begin
+      if (x < 0) or (y < 0) or (x >= B.Width) or (y >= B.Height) then Continue;
+      px := B.GetPixel(x, y);
+      if px.red + px.green + px.blue < 400 then Inc(Result);
+    end;
+end;
+
+{ Pixels of exactly this colour in R. }
+function ColourIn(B: TBGRABitmap; const R: TRect; AR, AG, AB: Byte): Integer;
+var
+  x, y: Integer;
+  px: TBGRAPixel;
+begin
+  Result := 0;
+  for y := R.Top to R.Bottom - 1 do
+    for x := R.Left to R.Right - 1 do
+    begin
+      if (x < 0) or (y < 0) or (x >= B.Width) or (y >= B.Height) then Continue;
+      px := B.GetPixel(x, y);
+      if (px.red = AR) and (px.green = AG) and (px.blue = AB) then Inc(Result);
+    end;
+end;
+
+procedure TTyGridGroupsTest.SetUp;
+begin
+  FForm := TForm.CreateNew(nil);
+  FForm.SetBounds(0, 0, 600, 400);
+  FCtl := TTyStyleController.Create(nil);
+  FCtl.LoadThemeCss(
+    ':root { --grid-group-footer-rule-width: 0px; }' +
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridGroupRow { background: #FFFFFF; color: #000000; }' +
+    'TyGridGroupFooter { background: #FFFFFF; color: #000000; }');
+end;
+
+procedure TTyGridGroupsTest.TearDown;
+begin
+  FreeAndNil(FForm);
+  FreeAndNil(FCtl);
+end;
+
+function TTyGridGroupsTest.NewGrid: TGroupGrid;
+var
+  i: Integer;
+  c: TTyColumn;
+begin
+  Result := TGroupGrid.Create(FForm);
+  Result.Parent := FForm;
+  Result.Controller := FCtl;
+  Result.Font.PixelsPerInch := 96;
+  Result.SetBounds(0, 0, 400, 300);
+  for i := 0 to 3 do
+  begin
+    c := Result.Header.Columns.Add as TTyColumn;
+    c.Width := 80;
+  end;
+  Result.Header.Options := Result.Header.Options - [hoVisible];
+  Result.DefaultRowHeight := 20;
+  Result.GridLines := False;
+  Result.RowCount := 10;
+end;
+
+function TTyGridGroupsTest.NewRegionGrid: TGroupGrid;
+const
+  K: array[0..4] of string = ('A', 'B', 'A', 'B', 'A');
+  V: array[0..4] of string = ('10', '1', '20', '2', '30');
+var
+  i: Integer;
+begin
+  Result := NewGrid;
+  Result.RowCount := 5;
+  for i := 0 to 4 do
+  begin
+    Result.Cells[0, i] := K[i];
+    Result.Cells[1, i] := V[i];
+  end;
+end;
+
+function TTyGridGroupsTest.NewTwoLevelGrid: TGroupGrid;
+const
+  K0: array[0..3] of string = ('E', 'E', 'N', 'E');
+  K2: array[0..3] of string = ('X', 'Y', 'X', 'X');
+var
+  i: Integer;
+begin
+  Result := NewGrid;
+  Result.RowCount := 4;
+  for i := 0 to 3 do
+  begin
+    Result.Cells[0, i] := K0[i];
+    Result.Cells[1, i] := IntToStr(i + 1);
+    Result.Cells[2, i] := K2[i];
+  end;
+end;
+
+function TTyGridGroupsTest.Kinds(G: TGroupGrid): string;
+var
+  p, gi: Integer;
+begin
+  Result := '';
+  for p := 0 to G.DisplayRowCount - 1 do
+    case G.RowKindAt(p, gi) of
+      grkData:        Result := Result + 'd';
+      grkGroup:       Result := Result + 'G';
+      grkGroupFooter: Result := Result + 'F';
+    end;
+end;
+
+function TTyGridGroupsTest.FirstPosOf(G: TGroupGrid; AKind: TTyGridRowKind;
+  AGroup: Integer): Integer;
+var
+  p, gi: Integer;
+begin
+  for p := 0 to G.DisplayRowCount - 1 do
+    if (G.RowKindAt(p, gi) = AKind) and ((AGroup < 0) or (gi = AGroup)) then Exit(p);
+  Result := -1;
+end;
+
+procedure TTyGridGroupsTest.HookRowSizing(Sender: TObject; AIndex: Integer;
+  var ANewSize: Integer; var AAllow: Boolean);
+begin
+  if AIndex < FMinSizingRow then FMinSizingRow := AIndex;
+end;
+
+procedure TTyGridGroupsTest.HookCountedText(Sender: TObject; ACol, ARow: Integer;
+  var AText: string);
+var
+  G: TGroupGrid;
+begin
+  G := Sender as TGroupGrid;
+  if (ARow >= 0) and (ARow <= High(G.CellTextCalls)) then Inc(G.CellTextCalls[ARow]);
+  case ACol of
+    0: AText := 'K' + IntToStr(ARow mod 4);
+    1: AText := IntToStr(ARow);
+  else AText := '';
+  end;
+end;
+
+{ ==== G1: footer rows (#274) ==== }
+
+{ Red if the footer kind is emitted whatever GroupFooters says, or if the default of
+  GroupFooters is not gfNone: a grid that never sets it keeps exactly its old order. }
+procedure TTyGridGroupsTest.TestDefaultHasNoFooters;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  AssertTrue('the default is gfNone', G.GroupFooters = gfNone);
+  AssertEquals('headings and rows only, as before', 'GdddGdd', Kinds(G));
+  AssertEquals('7 display positions, as before', 7, G.DisplayRowCount);
+  G := NewTwoLevelGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumns([0, 2]);
+  AssertEquals('two levels as before', 'GGddGdGGd', Kinds(G));
+end;
+
+{ Red if a footer is not emitted when its group closes, if the inner footer is not before
+  the outer one, or if gfWhenExpanded and gfAlways differ while everything is expanded. }
+procedure TTyGridGroupsTest.TestFootersFollowTheirGroups;
+var
+  G: TGroupGrid;
+  gi, p: Integer;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('one level, when expanded', 'GdddFGddF', Kinds(G));
+  p := FirstPosOf(G, grkGroupFooter);
+  AssertTrue('IsGroupFooterRow agrees with RowKindAt', G.IsGroupFooterRow(p, gi));
+  AssertEquals('the first footer is group A''s', 'A', G.GroupInfo(gi).Key);
+  AssertFalse('a footer is not a heading', G.IsGroupRow(p, gi));
+  AssertEquals('and IsGroupRow then gives no group', -1, gi);
+  AssertTrue('a footer has no data row', G.DisplayRow(p) < 0);
+  AssertTrue('the last footer is group B''s',
+    G.IsGroupFooterRow(G.DisplayRowCount - 1, gi) and (G.GroupInfo(gi).Key = 'B'));
+  G.GroupFooters := gfAlways;
+  AssertEquals('one level, always', 'GdddFGddF', Kinds(G));
+  G.GroupFooters := gfNone;
+  AssertEquals('back to none', 'GdddGdd', Kinds(G));
+
+  G := NewTwoLevelGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumns([0, 2]);
+  G.GroupFooters := gfWhenExpanded;
+  { E( X(0,3) Y(1) ) N( X(2) ) }
+  AssertEquals('two levels: inner footers first', 'GGddFGdFFGGdFF', Kinds(G));
+  G.GroupFooters := gfAlways;
+  AssertEquals('two levels, always', 'GGddFGdFFGGdFF', Kinds(G));
+  { The footer right after E/X's rows belongs to E/X (level 1), the one after E/Y's footer
+    to E (level 0). }
+  AssertTrue('E/X footer', G.IsGroupFooterRow(4, gi));
+  AssertEquals('E/X footer is level 1', 1, G.GroupInfo(gi).Level);
+  AssertEquals('E/X footer key', 'X', G.GroupInfo(gi).Key);
+  AssertTrue('E footer', G.IsGroupFooterRow(8, gi));
+  AssertEquals('E footer is level 0', 0, G.GroupInfo(gi).Level);
+  AssertEquals('E footer key', 'E', G.GroupInfo(gi).Key);
+end;
+
+{ Red if a footer is emitted for a group whose ancestor is collapsed. }
+procedure TTyGridGroupsTest.TestNoFooterUnderACollapsedAncestor;
+var
+  G: TGroupGrid;
+  gi: Integer;
+begin
+  G := NewTwoLevelGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumns([0, 2]);
+  G.GroupFooters := gfAlways;
+  AssertTrue('precondition: position 0 is E', G.IsGroupRow(0, gi));
+  G.ToggleGroup(gi);
+  AssertEquals('always: E collapsed shows its own footer only', 'GFGGdFF', Kinds(G));
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('when expanded: E collapsed has none', 'GGGdFF', Kinds(G));
+end;
+
+{ Red if gfAlways treats a collapsed group like gfWhenExpanded (no footer under it). }
+procedure TTyGridGroupsTest.TestAlwaysShowsAFooterUnderACollapsedGroup;
+var
+  G: TGroupGrid;
+  gi: Integer;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  G.GroupFooters := gfAlways;
+  G.IsGroupRow(0, gi);
+  G.ToggleGroup(gi);
+  AssertEquals('always: right under the collapsed heading', 'GFGddF', Kinds(G));
+  AssertTrue('and it is A''s', G.IsGroupFooterRow(1, gi) and (G.GroupInfo(gi).Key = 'A'));
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('when expanded: none under a collapsed group', 'GGddF', Kinds(G));
+end;
+
+{ Red if footers are emitted with no aggregate anywhere, or if SetColumnAggregate does not
+  rebuild the order when footers depend on it. }
+procedure TTyGridGroupsTest.TestNoFooterWithoutAnAggregate;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.GroupFooters := gfAlways;
+  AssertEquals('no aggregate, no footer', 'GdddGdd', Kinds(G));
+  G.SetColumnAggregate(1, gagSum);
+  AssertEquals('an aggregate brings them', 'GdddFGddF', Kinds(G));
+  G.SetColumnAggregate(1, gagNone);
+  AssertEquals('and taking it away removes them', 'GdddGdd', Kinds(G));
+end;
+
+{ Red if the column's own Aggregate property does not rebuild the order. }
+procedure TTyGridGroupsTest.TestAColumnsAggregateBringsTheFooters;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('precondition: none', 'GdddGdd', Kinds(G));
+  (G.Header.Columns.Items[1] as TTyGridColumn).Aggregate := gagSum;
+  AssertEquals('the column property brings them', 'GdddFGddF', Kinds(G));
+  (G.Header.Columns.Items[1] as TTyGridColumn).Aggregate := gagNone;
+  AssertEquals('and removes them', 'GdddGdd', Kinds(G));
+end;
+
+{ Red if RenderGroupFooter is not called from the cell renderer, or draws the subtotals
+  elsewhere than under their own column. }
+procedure TTyGridGroupsTest.TestAFooterShowsEachSubtotalUnderItsColumn;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  r: TRect;
+  p, c: Integer;
+
+  function ColRect(ACol: Integer): TRect;
+  begin
+    Result := Rect(G.ColLeft(ACol), r.Top, G.ColLeft(ACol) + G.ColWidth(ACol), r.Bottom);
+  end;
+
+begin
+  G := NewRegionGrid;
+  G.ShowGroupSubtotals := False;      { the heading draws no subtotal of its own }
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  G.GroupFooters := gfWhenExpanded;
+  p := FirstPosOf(G, grkGroupFooter);
+  r := G.RowRectAt(p);
+  B := G.Render;
+  try
+    AssertTrue('ink under column 1', InkIn(B, ColRect(1)) > 5);
+    for c in [0, 2, 3] do
+      AssertEquals('no ink under column ' + IntToStr(c), 0, InkIn(B, ColRect(c)));
+  finally
+    B.Free;
+  end;
+  { Move the aggregate: the ink moves with it. }
+  G.SetColumnAggregate(1, gagNone);
+  G.SetColumnAggregate(3, gagCount);
+  p := FirstPosOf(G, grkGroupFooter);
+  r := G.RowRectAt(p);
+  B := G.Render;
+  try
+    AssertTrue('ink under column 3', InkIn(B, ColRect(3)) > 5);
+    AssertEquals('none left under column 1', 0, InkIn(B, ColRect(1)));
+  finally
+    B.Free;
+  end;
+  { And with no footers the same row is a data row's: the ink came from the footer. }
+end;
+
+{ Red if any of the paths that skip a heading row today stops skipping a footer row:
+  the click, the cursor step, select all, find, the CSV export, the row number, the resize
+  gesture. }
+procedure TTyGridGroupsTest.TestAFooterIsNotACell;
+var
+  G: TGroupGrid;
+  r: TRect;
+  p, gi, c, rr, before: Integer;
+  hit: TTyGridHit;
+  sl: TStringList;
+  B: TBGRABitmap;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  G.GroupFooters := gfWhenExpanded;
+  p := FirstPosOf(G, grkGroupFooter);
+  AssertEquals('precondition: A''s footer at 4', 4, p);
+  r := G.RowRectAt(p);
+
+  { click }
+  hit := G.HitAt(100, (r.Top + r.Bottom) div 2);
+  AssertEquals('a footer is not a cell', Ord(ghpNowhere), Ord(hit.Part));
+  G.Row := 0;
+  before := G.DisplayRowCount;
+  G.ClickAt(100, (r.Top + r.Bottom) div 2);
+  AssertEquals('a click on a footer moves no cursor', 0, G.Row);
+  AssertEquals('and collapses nothing', before, G.DisplayRowCount);
+
+  { cursor step: from A's last row (data row 4, position 3) down lands on B's first row,
+    over the footer and B's heading }
+  G.Col := 1;
+  G.Row := 4;
+  G.PressKey(VK_DOWN);
+  AssertEquals('the cursor steps over the footer', 1, G.Row);
+  { from the very last data row, down stays: the last position is B's footer }
+  G.Row := 3;
+  G.PressKey(VK_DOWN);
+  AssertEquals('the cursor does not go onto the last footer', 3, G.Row);
+
+  { select all }
+  G.SelectAll;
+  AssertEquals('select all: the 5 rows x 4 columns', 20, G.SelectedCellCount);
+
+  { find: the footer's "60" is no cell's text }
+  AssertFalse('find does not find a footer''s subtotal',
+    G.FindCell('60', False, False, c, rr));
+
+  { export }
+  sl := TStringList.Create;
+  try
+    sl.Text := G.SaveToCSVText(',');
+    while (sl.Count > 0) and (sl[sl.Count - 1] = '') do sl.Delete(sl.Count - 1);
+    AssertEquals('CSV: header + 5 data rows', 6, sl.Count);
+  finally
+    sl.Free;
+  end;
+
+  { row number: the footer's slot stays blank, a data row's does not }
+  FCtl.LoadThemeCss(
+    ':root { --grid-group-footer-rule-width: 0px; }' +
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridIndicator { background: #FFFFFF; color: #000000; }' +
+    'TyGridGroupRow { background: #FFFFFF; color: #000000; }' +
+    'TyGridGroupFooter { background: none; color: #000000; }');
+  G.ShowIndicator := True;
+  G.IndicatorWidth := 40;
+  G.ShowRowNumbers := True;
+  r := G.RowRectAt(p);
+  B := G.Render;
+  try
+    AssertEquals('no number on a footer row', 0,
+      InkIn(B, Rect(0, r.Top, G.IndicatorWidth, r.Bottom)));
+    r := G.RowRectAt(1);
+    AssertTrue('a data row has its number', InkIn(B, Rect(0, r.Top, G.IndicatorWidth, r.Bottom)) > 0);
+  finally
+    B.Free;
+  end;
+
+  { row-resize gesture on the footer's lower edge, in the row header slot }
+  r := G.RowRectAt(p);
+  FMinSizingRow := MaxInt;
+  G.OnRowSizing := @HookRowSizing;
+  G.PressMouseWithoutRelease(4, r.Bottom - 1);
+  G.MoveMouseTo(4, r.Bottom + 40);
+  G.ReleaseMouse(4, r.Bottom + 40);
+  AssertTrue(Format('OnRowSizing never sees a negative row (saw %d)', [FMinSizingRow]),
+    FMinSizingRow >= 0);
+  AssertEquals('the footer keeps its height', r.Bottom - r.Top,
+    G.RowRectAt(p).Bottom - G.RowRectAt(p).Top);
+  AssertTrue('still a footer', G.IsGroupFooterRow(p, gi));
+end;
+
+{ Red if a footer is emitted for a group that no row reaches (it would point at a group
+  that does not exist), or if an empty display order raises. }
+procedure TTyGridGroupsTest.TestAFilterThatEmptiesAGroupLeavesNoFooter;
+var
+  G: TGroupGrid;
+  gi: Integer;
+  B: TBGRABitmap;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  G.GroupFooters := gfAlways;
+  G.SetColumnFilter(0, 'A');
+  AssertEquals('only A and its footer', 'GdddF', Kinds(G));
+  AssertTrue('the footer is A''s', G.IsGroupFooterRow(4, gi) and (G.GroupInfo(gi).Key = 'A'));
+  AssertEquals('one group', 1, G.GroupCount);
+  G.SetColumnFilter(0, 'nothing matches this');
+  AssertEquals('nothing at all', '', Kinds(G));
+  AssertEquals('no group', 0, G.GroupCount);
+  B := G.Render;     { must not raise }
+  B.Free;
+end;
+
+{ Red if gfAlways with every group collapsed drops a footer, shows one for an inner group,
+  or indexes outside FGroups. }
+procedure TTyGridGroupsTest.TestEveryGroupCollapsedUnderAlways;
+var
+  G: TGroupGrid;
+  gi, p: Integer;
+  B: TBGRABitmap;
+begin
+  G := NewTwoLevelGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumns([0, 2]);
+  G.GroupFooters := gfAlways;
+  G.CollapseAllGroups;
+  AssertEquals('two headings, two footers', 'GFGF', Kinds(G));
+  for p := 0 to G.DisplayRowCount - 1 do
+    if G.RowKindAt(p, gi) <> grkData then
+      AssertTrue('group index in range', (gi >= 0) and (gi < G.GroupCount));
+  AssertTrue('E''s footer under E',
+    G.IsGroupFooterRow(1, gi) and (G.GroupInfo(gi).Key = 'E'));
+  AssertTrue('N''s footer under N',
+    G.IsGroupFooterRow(3, gi) and (G.GroupInfo(gi).Key = 'N'));
+  AssertTrue('out of range is a data kind with no group',
+    (G.RowKindAt(G.DisplayRowCount, gi) = grkData) and (gi = -1));
+  AssertTrue('negative too', (G.RowKindAt(-1, gi) = grkData) and (gi = -1));
+  G.SelectAll;
+  AssertEquals('nothing to select', 0, G.SelectedCellCount);
+  G.PressKey(VK_DOWN);
+  B := G.Render;
+  B.Free;
+end;
+
+{ Red if the zebra fill reaches a footer row, or if a footer is not drawn when a frozen row
+  sits above it. }
+procedure TTyGridGroupsTest.TestFootersWithFrozenRowsAndZebra;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  r, d: TRect;
+  p, gi: Integer;
+begin
+  FCtl.LoadThemeCss(
+    ':root { --grid-group-footer-rule-width: 0px; }' +
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridCellAlt { background: #00FF00; }' +
+    'TyGridGroupRow { background: #FFFFFF; color: #000000; }' +
+    'TyGridGroupFooter { background: none; color: #000000; }');
+  G := NewRegionGrid;
+  G.AlternateRows := True;
+  G.FixedRows := 1;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('order', 'GdddFGddF', Kinds(G));
+  { footers at 4 and 8; the zebra paints odd positions: 1, 3, 5, 7 }
+  p := G.DisplayRowCount - 1;
+  AssertTrue('the last position is B''s footer', G.IsGroupFooterRow(p, gi));
+  B := G.Render;
+  try
+    d := G.RowRectAt(3);
+    d := Rect(G.ColLeft(2), d.Top, G.ColLeft(2) + G.ColWidth(2), d.Bottom);
+    AssertTrue('precondition: an odd data row is striped', ColourIn(B, d, 0, 255, 0) > 50);
+    r := G.RowRectAt(4);
+    AssertEquals('A''s footer (even) is not striped', 0,
+      ColourIn(B, Rect(0, r.Top, 400, r.Bottom), 0, 255, 0));
+    AssertTrue('and shows its sum', InkIn(B, Rect(G.ColLeft(1), r.Top,
+      G.ColLeft(1) + G.ColWidth(1), r.Bottom)) > 5);
+  finally
+    B.Free;
+  end;
+  { Now with a footer at an odd position: collapse A under gfAlways -> G F G d d F. }
+  G.GroupFooters := gfAlways;
+  G.IsGroupRow(0, gi);
+  G.ToggleGroup(gi);
+  AssertEquals('order after collapsing A', 'GFGddF', Kinds(G));
+  B := G.Render;
+  try
+    r := G.RowRectAt(1);
+    AssertEquals('an odd footer is not striped either', 0,
+      ColourIn(B, Rect(0, r.Top, 400, r.Bottom), 0, 255, 0));
+    AssertTrue('and shows A''s sum', InkIn(B, Rect(G.ColLeft(1), r.Top,
+      G.ColLeft(1) + G.ColWidth(1), r.Bottom)) > 5);
+  finally
+    B.Free;
+  end;
+end;
+
+{ Red if the footer band's count adds the footer rows (it counts display positions). }
+procedure TTyGridGroupsTest.TestFootersDoNotChangeTheFooterBandCount;
+var
+  G: TGroupGrid;
+  without: Double;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagCount);
+  G.GroupByColumn(0);
+  without := G.AggregateValue(1);
+  G.GroupFooters := gfAlways;
+  AssertEquals('precondition: footers are there', 'GdddFGddF', Kinds(G));
+  AssertEquals('the count is what it was without footers', without, G.AggregateValue(1), 0);
+end;
+
+{ Red if GroupFooters is not published, or its stored default is not gfNone. }
+procedure TTyGridGroupsTest.TestGroupFootersStreams;
+var
+  Src, Dst: TGroupHostForm;
+  MS: TMemoryStream;
+  Txt: TStringStream;
+begin
+  Src := TGroupHostForm.CreateNew(nil);
+  Dst := TGroupHostForm.CreateNew(nil);
+  MS := TMemoryStream.Create;
+  Txt := TStringStream.Create('');
+  try
+    Src.Name := 'GroupHost1';
+    Src.Grid := TTyStringGrid.Create(Src);
+    Src.Grid.Name := 'Grid';
+    Src.Grid.Parent := Src;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    ObjectBinaryToText(MS, Txt);
+    AssertEquals('the default is not written', 0, Pos('GroupFooters', Txt.DataString));
+
+    Src.Grid.GroupFooters := gfAlways;
+    MS.Clear;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    AssertTrue('read back', (Dst.FindComponent('Grid') as TTyStringGrid).GroupFooters = gfAlways);
+  finally
+    Txt.Free;
+    MS.Free;
+    Dst.Free;
+    Src.Free;
+  end;
+end;
+
+initialization
+  RegisterTest(TTyGridGroupsTest);
+end.

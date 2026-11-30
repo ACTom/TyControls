@@ -1193,6 +1193,11 @@ TyGridSummaryRow||1 => pres[0,1,] bg=k0 ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/
 TyGridSummaryRow||2 => pres[0,1,] bg=k0 ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
 TyGridSummaryRow||3 => pres[0,1,] bg=k0 ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
 TyGridSummaryRow||4 => pres[0,1,] bg=k0 ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
+TyGridGroupFooter||0 => pres[0,1,] bg=k0 ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
+TyGridGroupFooter||1 => pres[0,1,] bg=k0 ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
+TyGridGroupFooter||2 => pres[0,1,] bg=k0 ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
+TyGridGroupFooter||3 => pres[0,1,] bg=k0 ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
+TyGridGroupFooter||4 => pres[0,1,] bg=k0 ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
 TyToolWindowBar||0 => pres[0,1,7,] bg=k1/FFFFFFFF ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/9/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
 TyToolWindowBar||1 => pres[0,1,7,] bg=k1/FFFFFFFF ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/9/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
 TyToolWindowBar||2 => pres[0,1,7,] bg=k1/FFFFFFFF ut=0 txt=FF1F2937 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/9/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
