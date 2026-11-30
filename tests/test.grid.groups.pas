@@ -268,6 +268,7 @@ type
     procedure TestAFooterRowCutByTheFooterBandStaysOutOfIt;
     procedure TestSyntheticRowsStayOutOfTheFrozenRows;
     procedure TestSyntheticRowsStayOutOfTheBottomFrozenRows;
+    procedure TestAGroupIsTheRowsOfOneKeyText;
   end;
 
 implementation
@@ -3232,6 +3233,58 @@ begin
     AreaDiff(G, Rect(0, 270, G.Width, 280)) > 0);
   AssertEquals('the bottom frozen band is not drawn into', 0,
     AreaDiff(G, Rect(0, 280, G.Width, 300)));
+end;
+
+{ #289: Red if rows whose key texts differ form one group because the column's comparison
+  ties on them (two non-numbers in a number column, '1' and '1.0'), or if one text's rows
+  are split into two groups because the order did not keep them together. A group is the
+  rows of one key text -- exact, or ignoring case with SortIgnoreCase. }
+procedure TTyGridGroupsTest.TestAGroupIsTheRowsOfOneKeyText;
+const
+  K: array[0..5] of string = ('abc', '1', 'xyz', '1.0', 'abc', '1');
+var
+  G: TGroupGrid;
+  i, g1, g10, pass: Integer;
+  sl: TStringList;
+begin
+  for pass := 0 to 1 do
+  begin
+    G := NewGrid;
+    G.RowCount := 6;
+    for i := 0 to 5 do
+    begin
+      G.Cells[2, i] := K[i];
+      G.Cells[1, i] := IntToStr(i);
+    end;
+    (G.Header.Columns.Items[2] as TTyGridColumn).SortKind := gskNumber;
+    if pass = 1 then
+    begin
+      FKeyUpper := False;
+      G.OnGetGroupKey := @HookGroupKey;    { the host's keys: the texts as they are }
+    end;
+    G.GroupByColumn(2);
+    sl := TStringList.Create;
+    try
+      for i := 0 to G.GroupCount - 1 do
+        sl.Add(G.GroupInfo(i).Key + '=' + IntToStr(G.GroupInfo(i).Count));
+      sl.Sort;
+      AssertEquals(Format('pass %d: each text once, its rows together', [pass]),
+        '1.0=1,1=2,abc=2,xyz=1', StringReplace(Trim(sl.CommaText), '"', '', [rfReplaceAll]));
+    finally
+      sl.Free;
+    end;
+    g1 := -1;
+    g10 := -1;
+    for i := 0 to G.GroupCount - 1 do
+      if G.GroupInfo(i).Key = '1' then g1 := i
+      else if G.GroupInfo(i).Key = '1.0' then g10 := i;
+    G.CollapseGroup(g1);
+    AssertTrue(Format('pass %d: 1 collapsed', [pass]), G.GroupInfo(g1).Collapsed);
+    AssertFalse(Format('pass %d: 1.0 left open', [pass]), G.GroupInfo(g10).Collapsed);
+    { the numbers still before the non-numbers, as the column sorts them }
+    AssertTrue(Format('pass %d: numbers first', [pass]),
+      (Pos(G.GroupInfo(0).Key, '1 1.0') > 0) and (Pos(G.GroupInfo(1).Key, '1 1.0') > 0));
+  end;
 end;
 
 initialization
