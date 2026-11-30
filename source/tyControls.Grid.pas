@@ -11970,6 +11970,8 @@ begin
 end;
 
 procedure TTyStringGrid.CalcFooter(ACol: Integer);
+var
+  g, nCols: Integer;
 begin
   if ACol < 0 then
   begin
@@ -11978,6 +11980,11 @@ begin
   end;
   { 只掀掉这一列的有效位。数组长度不对(还没建过缓存)就什么都不用做。 }
   if (ACol <= High(FAggValid)) then FAggValid[ACol] := False;
+  { #272: "this column changed" is said of the groups' subtotals of it too }
+  nCols := Header.Columns.Count;
+  if (ACol < nCols) and (Length(FGroupAggValid) = Length(FGroups) * nCols) then
+    for g := 0 to High(FGroups) do FGroupAggValid[g * nCols + ACol] := False;
+  Inc(FGroupAggGen);
   Invalidate;
 end;
 
@@ -16782,7 +16789,11 @@ begin
     grid once per aggregated column. }
   nCols := Header.Columns.Count;
   slot := -1;
-  if (ACol >= 0) and (ACol < nCols) then
+  { #272: the footer band's rules exactly (AggregateValue): nothing is kept on a grid fed by
+    OnGetCellText -- its host's data changes without the grid being told -- nor for gagCustom,
+    which the host answers as it likes whenever it is asked. }
+  if (ACol >= 0) and (ACol < nCols) and not Assigned(FOnGetCellText)
+     and (kind <> gagCustom) then
   begin
     if Length(FGroupAggValid) <> Length(FGroups) * nCols then
     begin
