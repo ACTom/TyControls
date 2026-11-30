@@ -31,6 +31,7 @@ type
     procedure Reorder;     { InvalidateGridOrder, and nothing that would rebuild it }
     { GroupCaption(g) measured the way the heading row measures it. }
     function  CaptionWidth(AGroupIndex: Integer): Integer;
+    function  HeadingTextWidth(const AText: string): Integer;
     procedure PressMouseWithoutRelease(X, Y: Integer);
     procedure MoveMouseTo(X, Y: Integer);
     procedure ReleaseMouse(X, Y: Integer);
@@ -89,6 +90,10 @@ type
     procedure TestSubtotalFollowsAFilterAndAKind;
     procedure TestAGroupValueIsAskedOfTheCurrentGroups;
     { --- G3: the group's caption (#273, #277) --- }
+    procedure TestCaptionIsWholeWhenTheFirstColumnHasAnAggregate;
+    procedure TestACoveredSubtotalMovesIntoTheCaption;
+    procedure TestAnUncoveredSubtotalStaysUnderItsColumn;
+    procedure TestAnAppendedSubtotalCanCoverTheNextColumn;
     procedure TestOldTwoArgumentFormatStillWorks;
     procedure TestFormatCanNameTheColumn;
     procedure TestFormatWithArgumentThreeAppendsNothing;
@@ -168,12 +173,16 @@ begin
 end;
 
 function TGroupGrid.CaptionWidth(AGroupIndex: Integer): Integer;
+begin
+  Result := HeadingTextWidth(GroupCaption(AGroupIndex));
+end;
+
+function TGroupGrid.HeadingTextWidth(const AText: string): Integer;
 var
   S: TTyStyleSet;
 begin
   S := GridPart('TyGridGroupRow', []);
-  Result := TyMeasureRenderedTextWidth(GroupCaption(AGroupIndex), S.FontName,
-    ResolveFontSize(S), S.FontWeight, 96);
+  Result := TyMeasureRenderedTextWidth(AText, S.FontName, ResolveFontSize(S), S.FontWeight, 96);
 end;
 
 procedure TGroupGrid.PressMouseWithoutRelease(X, Y: Integer);
@@ -905,6 +914,126 @@ procedure TTyGridGroupsTest.HookGroupText(Sender: TObject; AGroupIndex: Integer;
 begin
   FTextSeen := AText;
   AText := 'X' + IntToStr(AGroupIndex);
+end;
+
+{ Red if the heading still stops its caption where the first subtotal column begins (with a
+  count on column 0 that is before the caption even starts: no caption at all). }
+procedure TTyGridGroupsTest.TestCaptionIsWholeWhenTheFirstColumnHasAnAggregate;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  r, box: TRect;
+  x, y, right, start, w: Integer;
+begin
+  G := NewLongKeyGrid;
+  G.SetColumnAggregate(0, gagCount);
+  G.GroupByColumn(0);
+  r := G.RowRectAt(0);
+  start := 4 + 12 + 6;          { the mark's indent, the mark, the gap: reading space }
+  w := G.CaptionWidth(0);
+  AssertTrue(Format('precondition: the caption (%d px) is wider than column 0', [w]),
+    start + w > G.ColLeft(1));
+  B := G.Render;
+  try
+    right := -1;
+    for y := r.Top to r.Bottom - 1 do
+      for x := start to G.ColLeft(3) - 1 do
+        if B.GetPixel(x, y).red + B.GetPixel(x, y).green + B.GetPixel(x, y).blue < 400 then
+          if x > right then right := x;
+    box := Rect(start, r.Top, right + 1, r.Bottom);
+    AssertTrue(Format('the caption''s ink goes past column 0 (to %d)', [box.Right]),
+      box.Right > G.ColLeft(1));
+    AssertTrue(Format('and ends where its measured width %d says (%d .. %d)',
+      [w, box.Right, start + w]), Abs(box.Right - (start + w)) <= 3);
+  finally
+    B.Free;
+  end;
+end;
+
+{ Red if a subtotal the caption lies over is still drawn under its column (it piles up on
+  the caption) or is not added to the caption. }
+procedure TTyGridGroupsTest.TestACoveredSubtotalMovesIntoTheCaption;
+var
+  G, Ref: TGroupGrid;
+  BG, BR: TBGRABitmap;
+  r: TRect;
+  x, y, diff: Integer;
+begin
+  G := NewLongKeyGrid;
+  G.SetColumnAggregate(0, gagCount);
+  G.SetColumnAggregate(3, gagSum);
+  G.GroupByColumn(0);
+  AssertEquals('the covered count is in the caption, the sum is not',
+    'Northern region  (5) (' + rsGridCountPrefix + '5)', G.GroupCaption(0));
+  { The same heading drawn from a grid whose column 0 has no aggregate and whose format
+    writes that text itself: pixel for pixel the same row, or something piled up. }
+  Ref := NewLongKeyGrid;
+  Ref.SetColumnAggregate(3, gagSum);
+  Ref.GroupRowFormat := '%s  (%d) (' + rsGridCountPrefix + '5)';
+  Ref.GroupByColumn(0);
+  AssertEquals('precondition: the same caption', G.GroupCaption(0), Ref.GroupCaption(0));
+  BG := G.Render;
+  BR := Ref.Render;
+  try
+    r := G.RowRectAt(0);
+    diff := 0;
+    for y := r.Top to r.Bottom - 1 do
+      for x := 0 to 399 do
+        if BG.GetPixel(x, y) <> BR.GetPixel(x, y) then Inc(diff);
+    AssertEquals('nothing drawn under the caption but the caption', 0, diff);
+    AssertTrue('the uncovered sum is still under column 3',
+      InkIn(BG, Rect(G.ColLeft(3), r.Top, G.ColLeft(3) + G.ColWidth(3), r.Bottom)) > 5);
+  finally
+    BG.Free;
+    BR.Free;
+  end;
+end;
+
+{ Red if a subtotal clear of the caption is moved into it, or not drawn under its column. }
+procedure TTyGridGroupsTest.TestAnUncoveredSubtotalStaysUnderItsColumn;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  r: TRect;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(2, gagSum);
+  G.Cells[2, 0] := '7';
+  G.GroupByColumn(0);
+  AssertEquals('nothing added', 'A  (3)', G.GroupCaption(0));
+  r := G.RowRectAt(0);
+  B := G.Render;
+  try
+    AssertTrue('the sum is under column 2',
+      InkIn(B, Rect(G.ColLeft(2), r.Top, G.ColLeft(2) + G.ColWidth(2), r.Bottom)) > 5);
+  finally
+    B.Free;
+  end;
+end;
+
+{ Red if the layout is not worked out again after appending: the appended count makes the
+  caption reach column 2, whose count must then join it (not be dropped, not be drawn). }
+procedure TTyGridGroupsTest.TestAnAppendedSubtotalCanCoverTheNextColumn;
+var
+  G: TGroupGrid;
+  start, wBase, wOne: Integer;
+  one: string;
+begin
+  G := NewLongKeyGrid;
+  G.SetColumnAggregate(0, gagCount);
+  G.SetColumnAggregate(2, gagCount);
+  G.GroupByColumn(0);
+  start := 4 + 12 + 6;
+  one := 'Northern region  (5) (' + rsGridCountPrefix + '5)';
+  wBase := G.HeadingTextWidth('Northern region  (5)');
+  wOne := G.HeadingTextWidth(one);
+  AssertTrue(Format('precondition: the bare caption (%d) stops short of column 2', [wBase]),
+    start + wBase + 6 <= G.ColLeft(2));
+  AssertTrue(Format('precondition: with one count appended (%d) it reaches column 2', [wOne]),
+    start + wOne + 6 > G.ColLeft(2));
+  AssertEquals('both counts end up in the caption',
+    'Northern region  (5) (' + rsGridCountPrefix + '5, ' + rsGridCountPrefix + '5)',
+    G.GroupCaption(0));
 end;
 
 { Red if GroupRowFormat stops taking the two arguments it always took. }
