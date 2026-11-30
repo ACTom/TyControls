@@ -20790,6 +20790,15 @@ var
   selS, markS, selHoverS: TTyStyleSet;
   vis: TRect;
   firstRow, lastRow, pos, dataRow, colIdx, gIdx: Integer;
+
+  procedure DrawSyntheticRow;
+  begin
+    case RowKindAt(pos, gIdx) of
+      grkGroup:       RenderGroupRow(P, pos, gIdx, M, AFrame);
+      grkGroupFooter: RenderGroupFooter(P, pos, gIdx, M, AFrame);
+    end;
+  end;
+
 begin
   { 先铺整个选区的底色,再让基类把文字画上去 —— 次序反了字会被底色盖掉。
     只遍历可视窗口内的行,所以选区再大也不影响绘制开销。 }
@@ -20833,15 +20842,16 @@ begin
       end;
   { 分组行:整行一条横带,画"值(计数)"和折叠三角。它不对应任何数据行,
     所以必须在普通单元格之前处理掉,否则基类会拿 -1 去取内容。 }
+  { #274: clipped to the band the row belongs to, as data cells are -- a heading or footer
+    row that has scrolled partly under the frozen rows, the bottom frozen rows or the footer
+    band used to be drawn into them (headings did so before footer rows existed). }
   if (GetGroupCol >= 0) and TyGridDrawSlots(M, firstRow, lastRow) then
     for slot := firstRow to lastRow do
     begin
       pos := TyGridRowAtSlot(slot, M);
       if pos < 0 then Continue;
-      case RowKindAt(pos, gIdx) of
-        grkGroup:       RenderGroupRow(P, pos, gIdx, M, AFrame);
-        grkGroupFooter: RenderGroupFooter(P, pos, gIdx, M, AFrame);
-      end;
+      if RowKindAt(pos, gIdx) <> grkData then
+        DrawInRowBand(P, pos, M, @DrawSyntheticRow);
     end;
 
   { 勾选框列自己画方块 —— 基类只会画文字,而 '1'/'' 直接显示出来毫无意义。 }
