@@ -2338,6 +2338,11 @@ type
   TTyGridGetFooterTextEvent = procedure(Sender: TObject; ACol: Integer;
     var AText: string) of object;
 
+  { #277: the last word on a group heading's caption. AText arrives formatted with
+    GroupRowFormat. }
+  TTyGridGroupTextEvent = procedure(Sender: TObject; AGroupIndex: Integer;
+    var AText: string) of object;
+
   TTyGridCompareEvent = procedure(Sender: TObject; ACol, ARow1, ARow2: Integer;
     var AResult: Integer) of object;
 
@@ -2543,6 +2548,10 @@ type
       every heading code -(group + 1); FGroupFooterCount is how many FOrder holds. }
     FGroupFooters: TTyGridGroupFooters;
     FGroupFooterCount: Integer;
+    FOnGetGroupText: TTyGridGroupTextEvent;
+    { #277: the group GroupRowText is being asked for, so that its default can fill the
+      column's caption and the subtotals in; -1 when a caller asks it directly. }
+    FCaptionGroup: Integer;
     FCollapsed: TStringList;                   { 记住哪些组被折叠(按分组值) }
     { 行序间接层。FOrder[显示序]=数据行(**只含通过过滤的行**);
       FRank[数据行]=显示序,被过滤掉的行为 -1。两者互为逆。
@@ -2978,6 +2987,12 @@ type
       heading row and the footer row draw them with this one routine. }
     procedure DrawGroupSubtotals(P: TTyPainter; AGroupIndex: Integer; const ARow: TRect;
       const M: TTyGridMetrics; const AStyle: TTyStyleSet; AInk: TTyColor);
+    { #277: GroupRowFormat with its four arguments, the blank key named, then
+      OnGetGroupText. }
+    function  GroupBaseCaption(AGroupIndex: Integer): string;
+    { The subtotals of a group's aggregated columns, in screen order, joined with ', '.
+      AOnly limits them to the columns it marks (empty: all). }
+    function  JoinedSubtotals(AGroupIndex: Integer; const AOnly: TBooleanDynArray): string;
     { Does any column have an aggregate? No footer rows without one. }
     function  HasAnyAggregate: Boolean;
     { The aggregates changed: drop the cached values, and the order too when footers depend
@@ -3397,6 +3412,10 @@ type
     function  RowKindAt(APos: Integer; out AGroupIndex: Integer): TTyGridRowKind;
     { Is APos a group's footer row? Then AGroupIndex is that group. }
     function  IsGroupFooterRow(APos: Integer; out AGroupIndex: Integer): Boolean;
+    { #277: what the group's heading row writes -- GroupRowFormat with the key (an empty one
+      named rsGridGroupBlank), the row count, the grouped column's caption and the
+      subtotals, then OnGetGroupText. }
+    function  GroupCaption(AGroupIndex: Integer): string;
     function  GroupInfo(AIndex: Integer): TTyGridGroupInfo;
     function  GroupCount: Integer;
     procedure ToggleGroup(AIndex: Integer);
@@ -3691,8 +3710,11 @@ type
       ReadOnly 管用户,不管宿主,与本库每个编辑控件的含义一致。
       `Options` 里的 goEditing 是它的反视图。 }
     property ReadOnly: Boolean read FReadOnly write SetReadOnly default False;
-    { 分组行的格式串:%s = 分组值,%d = 组内行数。 }
+    { 分组行的格式串:%s = 分组值,%d = 组内行数。
+      #277: two more arguments, %2:s the grouped column's caption and %3:s the subtotals of
+      every aggregated column joined with ', '. A format of the first two keeps working. }
     property GroupRowFormat: string read FGroupRowFormat write SetGroupRowFormat;
+    property OnGetGroupText: TTyGridGroupTextEvent read FOnGetGroupText write FOnGetGroupText;
     { 选择粒度:单元格矩形 / 整行 / 整列。 }
     property SelectionMode: TTyGridSelectionMode
       read FSelectionMode write SetSelectionMode default gsmCell;
@@ -3947,6 +3969,7 @@ type
     property OnSelectCell;
     property ReadOnly;
     property GroupRowFormat;
+    property OnGetGroupText;
     property SelectionMode;
     property RangeSelectMode;
     property OnSelectionChanged;
@@ -10172,6 +10195,7 @@ begin
   FShowFilterButtons := False;
   FShowGroupSubtotals := True;
   FGroupFooters := gfNone;
+  FCaptionGroup := -1;
   FFilterAllValues := TStringList.Create;
   FFilterChecked := TStringList.Create;
   FFilterChecked.Sorted := True;
@@ -16139,6 +16163,53 @@ begin
   Invalidate;
 end;
 
+function TTyCustomStringGrid.GroupCaption(AGroupIndex: Integer): string;
+begin
+  Result := GroupBaseCaption(AGroupIndex);
+end;
+
+function TTyCustomStringGrid.GroupBaseCaption(AGroupIndex: Integer): string;
+var
+  info: TTyGridGroupInfo;
+  key: string;
+  saved: Integer;
+begin
+  Result := '';
+  info := GroupInfo(AGroupIndex);    { brings the order up to date }
+  if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
+  key := info.Key;
+  if Trim(key) = '' then key := rsGridGroupBlank;
+  { GroupRowText stays the one place a caption is formatted (a subclass may override it);
+    FCaptionGroup lets its default reach the column's caption and the subtotals. }
+  saved := FCaptionGroup;
+  FCaptionGroup := AGroupIndex;
+  try
+    Result := GroupRowText(key, info.Count);
+  finally
+    FCaptionGroup := saved;
+  end;
+  if Assigned(FOnGetGroupText) then FOnGetGroupText(Self, AGroupIndex, Result);
+end;
+
+function TTyCustomStringGrid.JoinedSubtotals(AGroupIndex: Integer;
+  const AOnly: TBooleanDynArray): string;
+var
+  p, c: Integer;
+  txt: string;
+begin
+  Result := '';
+  for p := 0 to Header.Columns.Count - 1 do
+  begin
+    c := ColumnAtPlace(p);
+    if (c < 0) or (c >= Header.Columns.Count) then Continue;
+    if (Length(AOnly) > 0) and ((c > High(AOnly)) or not AOnly[c]) then Continue;
+    txt := GroupFooterText(AGroupIndex, c);
+    if txt = '' then Continue;
+    if Result <> '' then Result := Result + ', ';
+    Result := Result + txt;
+  end;
+end;
+
 function TTyCustomStringGrid.HasAnyAggregate: Boolean;
 var
   i: Integer;
@@ -16309,7 +16380,7 @@ begin
 
   tr := ToScreenRect(Rect(ToReadingRect(tg).Right + ScaleI(6), r.Top, keyRight, r.Bottom));
   if tr.Right > tr.Left then
-    P.DrawText(tr, GroupRowText(info.Key, info.Count),
+    P.DrawText(tr, GroupCaption(AGroupIndex),
       gS.FontName, ResolveFontSize(gS), gS.FontWeight, ink, taLeftJustify, tlCenter, True);
 end;
 
@@ -18477,8 +18548,26 @@ begin
 end;
 
 function TTyCustomStringGrid.GroupRowText(const AKey: string; ACount: Integer): string;
+var
+  colCaption, subs: string;
+  g, c: Integer;
 begin
-  Result := Format(FGroupRowFormat, [AKey, ACount]);
+  { #277: arguments 2 and 3 -- the grouped column's caption and the group's subtotals --
+    when the grid is captioning one of its groups; empty when called on its own. }
+  colCaption := '';
+  subs := '';
+  g := FCaptionGroup;
+  if (g >= 0) and (g <= High(FGroups)) then
+  begin
+    if FGroups[g].Level <= High(FGroupCols) then
+    begin
+      c := FGroupCols[FGroups[g].Level];
+      if (c >= 0) and (c < Header.Columns.Count) then
+        colCaption := TTyColumn(Header.Columns.Items[c]).Text;
+    end;
+    subs := JoinedSubtotals(g, nil);
+  end;
+  Result := Format(FGroupRowFormat, [AKey, ACount, colCaption, subs]);
 end;
 
 function TTyCustomStringGrid.SortDirectionOf(ACol: Integer): TTySortDirection;

@@ -597,6 +597,10 @@ msgstr ""
 msgid "(Select all)"
 msgstr ""
 
+#: tycontrols.strconsts.rsgridgroupblank
+msgid "(blank)"
+msgstr ""
+
 #: tycontrols.strconsts.rsgridgrouprow
 #, object-pascal-format
 msgid "%s  (%d)"

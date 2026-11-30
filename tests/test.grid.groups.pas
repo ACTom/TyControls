@@ -29,6 +29,8 @@ type
     function  DisplayRow(APos: Integer): Integer;
     function  DataPos(ARow: Integer): Integer;
     procedure Reorder;     { InvalidateGridOrder, and nothing that would rebuild it }
+    { GroupCaption(g) measured the way the heading row measures it. }
+    function  CaptionWidth(AGroupIndex: Integer): Integer;
     procedure PressMouseWithoutRelease(X, Y: Integer);
     procedure MoveMouseTo(X, Y: Integer);
     procedure ReleaseMouse(X, Y: Integer);
@@ -51,7 +53,10 @@ type
     function  NewRegionGrid: TGroupGrid;
     { Two levels: (E, X), (E, Y), (N, X), (E, X) in columns 0 and 2, 1..4 in column 1. }
     function  NewTwoLevelGrid: TGroupGrid;
-
+    { Five rows of 'Northern region' in column 0, 1..5 in column 3; columns 80, 80, 160, 80
+      wide, so column 3 starts at 320. }
+    function  NewLongKeyGrid: TGroupGrid;
+    procedure HookGroupText(Sender: TObject; AGroupIndex: Integer; var AText: string);
     { One letter per display position: G heading, F footer, d data. }
     function  Kinds(G: TGroupGrid): string;
     function  FirstPosOf(G: TGroupGrid; AKind: TTyGridRowKind; AGroup: Integer = -1): Integer;
@@ -83,7 +88,12 @@ type
     procedure TestSubtotalFollowsAnEdit;
     procedure TestSubtotalFollowsAFilterAndAKind;
     procedure TestAGroupValueIsAskedOfTheCurrentGroups;
-
+    { --- G3: the group's caption (#273, #277) --- }
+    procedure TestOldTwoArgumentFormatStillWorks;
+    procedure TestFormatCanNameTheColumn;
+    procedure TestFormatWithArgumentThreeAppendsNothing;
+    procedure TestBlankKeyHasAName;
+    procedure TestOnGetGroupTextHasTheLastWord;
   end;
 
 implementation
@@ -157,6 +167,14 @@ begin
   InvalidateGridOrder;
 end;
 
+function TGroupGrid.CaptionWidth(AGroupIndex: Integer): Integer;
+var
+  S: TTyStyleSet;
+begin
+  S := GridPart('TyGridGroupRow', []);
+  Result := TyMeasureRenderedTextWidth(GroupCaption(AGroupIndex), S.FontName,
+    ResolveFontSize(S), S.FontWeight, 96);
+end;
 
 procedure TGroupGrid.PressMouseWithoutRelease(X, Y: Integer);
 begin
@@ -864,6 +882,107 @@ begin
     (today both InvalidateOrder and BuildGroups drop them). }
   G.RowCount := 4;            { drops A's 30 }
   AssertEquals('after the row count shrinks', 31, G.GroupAggregateValue(0, 1), 0);
+end;
+
+{ ==== G3: the group's caption (#273, #277) ==== }
+
+function TTyGridGroupsTest.NewLongKeyGrid: TGroupGrid;
+var
+  i: Integer;
+begin
+  Result := NewGrid;
+  Result.Header.Columns.Items[2].Width := 160;
+  Result.RowCount := 5;
+  for i := 0 to 4 do
+  begin
+    Result.Cells[0, i] := 'Northern region';
+    Result.Cells[3, i] := IntToStr(i + 1);
+  end;
+end;
+
+procedure TTyGridGroupsTest.HookGroupText(Sender: TObject; AGroupIndex: Integer;
+  var AText: string);
+begin
+  FTextSeen := AText;
+  AText := 'X' + IntToStr(AGroupIndex);
+end;
+
+{ Red if GroupRowFormat stops taking the two arguments it always took. }
+procedure TTyGridGroupsTest.TestOldTwoArgumentFormatStillWorks;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  AssertEquals('the default', Format(rsGridGroupRow, ['A', 3]), G.GroupCaption(0));
+  G.GroupRowFormat := '%s has %d';
+  AssertEquals('a format of today', 'A has 3', G.GroupCaption(0));
+  AssertEquals('and B', 'B has 2', G.GroupCaption(1));
+  AssertEquals('GroupRowText says the same', 'A has 3', G.GroupRowText('A', 3));
+end;
+
+{ Red if argument 2 is not the grouped column's caption -- at each level its own column. }
+procedure TTyGridGroupsTest.TestFormatCanNameTheColumn;
+var
+  G: TGroupGrid;
+  gi: Integer;
+begin
+  G := NewTwoLevelGrid;
+  (G.Header.Columns.Items[0] as TTyColumn).Text := 'Region';
+  (G.Header.Columns.Items[2] as TTyColumn).Text := 'City';
+  G.GroupRowFormat := '%2:s: %0:s (%1:d)';
+  G.GroupByColumns([0, 2]);
+  AssertEquals('outer', 'Region: E (3)', G.GroupCaption(0));
+  AssertTrue('position 1 is E/X', G.IsGroupRow(1, gi));
+  AssertEquals('inner', 'City: X (2)', G.GroupCaption(gi));
+end;
+
+{ Red if argument 3 is not every aggregated column's subtotal joined with ', ', or if a
+  format that writes them itself still gets the covered ones appended. }
+procedure TTyGridGroupsTest.TestFormatWithArgumentThreeAppendsNothing;
+var
+  G: TGroupGrid;
+begin
+  G := NewLongKeyGrid;
+  G.SetColumnAggregate(0, gagCount);
+  G.SetColumnAggregate(3, gagSum);
+  G.GroupRowFormat := '%0:s [%3:s]';
+  G.GroupByColumn(0);
+  AssertEquals('all subtotals, nothing appended',
+    'Northern region [' + rsGridCountPrefix + '5, ' + rsGridSumPrefix + '15]',
+    G.GroupCaption(0));
+end;
+
+{ Red if the group of empty values keeps an empty caption. }
+procedure TTyGridGroupsTest.TestBlankKeyHasAName;
+var
+  G: TGroupGrid;
+  i, blank: Integer;
+begin
+  G := NewRegionGrid;
+  G.Cells[0, 1] := '';
+  G.Cells[0, 3] := '';
+  G.GroupByColumn(0);
+  blank := -1;
+  for i := 0 to G.GroupCount - 1 do
+    if G.GroupInfo(i).Key = '' then blank := i;
+  AssertTrue('there is a group of empty values', blank >= 0);
+  AssertEquals('its caption names it', Format(rsGridGroupRow, [rsGridGroupBlank, 2]),
+    G.GroupCaption(blank));
+  AssertTrue('the name is not empty', rsGridGroupBlank <> '');
+end;
+
+{ Red if OnGetGroupText is not called, is called before the format, or does not decide. }
+procedure TTyGridGroupsTest.TestOnGetGroupTextHasTheLastWord;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.OnGetGroupText := @HookGroupText;
+  FTextSeen := '';
+  AssertEquals('the event decides', 'X1', G.GroupCaption(1));
+  AssertEquals('and it saw the formatted text', 'B  (2)', FTextSeen);
 end;
 
 initialization

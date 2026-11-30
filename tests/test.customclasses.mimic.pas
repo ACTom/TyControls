@@ -10013,6 +10013,7 @@ type
     property OnSelectCell;
     property ReadOnly;
     property GroupRowFormat;
+    property OnGetGroupText;
     property SelectionMode;
     property RangeSelectMode;
     property OnSelectionChanged;

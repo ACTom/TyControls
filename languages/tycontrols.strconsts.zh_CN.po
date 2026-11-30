@@ -773,6 +773,10 @@ msgstr "是"
 msgid "Count "
 msgstr "计数 "
 
+#: tycontrols.strconsts.rsgridgroupblank
+msgid "(blank)"
+msgstr "(空)"
+
 #: tycontrols.strconsts.rsgridpickcolor
 msgid "Select colour"
 msgstr "选择颜色"
