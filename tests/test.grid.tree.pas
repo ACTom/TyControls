@@ -1,0 +1,385 @@
+unit test.grid.tree;
+{$mode objfpc}{$H+}
+{ The grid's tree column: the tree index (#271), a collapsed state that follows its node
+  (#268), sorting and filtering that know the tree (#269, #270), expanding and collapsing from
+  code with events (#279), tree lines and the expand mark (#280), keys and double-click (#281).
+
+  Most trees here take their levels from column 1 of the grid itself, so that a row's level
+  travels with its data when rows are inserted, deleted, moved or sorted -- which is what a
+  host that keeps its tree in its data sees. }
+interface
+uses
+  Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType,
+  fpcunit, testregistry,
+  BGRABitmap, BGRABitmapTypes,
+  tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid;
+
+type
+  { Opens the grid's protected gestures and painting to the tests. }
+  TTreeGrid = class(TTyStringGrid)
+  public
+    procedure ClickAt(X, Y: Integer);
+    procedure PressAt(X, Y: Integer; AShift: TShiftState);
+    { Both presses of a double-click with ssDouble on the second, then DblClick: the
+      sequence LCL delivers. }
+    procedure DoubleClickAt(X, Y: Integer);
+    function  PressKey(AKey: Word; AShift: TShiftState): Boolean;
+    function  DisplayRow(APos: Integer): Integer;
+    function  RankOf(ARow: Integer): Integer;
+    function  ContentLeft(ARow: Integer): Integer;
+    function  Render: TBGRABitmap;
+  end;
+
+  TTyGridTreeTest = class(TTestCase)
+  private
+    FForm: TForm;
+    FCtl: TTyStyleController;
+    FG: TTreeGrid;
+    FLevels: array of Integer;
+    FLevelCalls: Integer;
+    procedure LevelFromCell(Sender: TObject; ARow: Integer; var ALevel: Integer);
+    procedure LevelFromArray(Sender: TObject; ARow: Integer; var ALevel: Integer);
+    procedure LevelZero(Sender: TObject; ARow: Integer; var ALevel: Integer);
+    procedure HasChildrenWhenRoot(Sender: TObject; ARow: Integer; var AHas: Boolean);
+    procedure HasChildrenAlways(Sender: TObject; ARow: Integer; var AHas: Boolean);
+    { the next row is deeper -- what a host that has OnGetHasChildren would answer }
+    procedure HasChildrenFromCells(Sender: TObject; ARow: Integer; var AHas: Boolean);
+    { A grid of ALevels.Length rows: column 0 says 'n<row>', column 1 holds the level,
+      the tree is drawn in column 0 and its levels are read from column 1, and
+      OnGetHasChildren is HasChildrenFromCells. }
+    function  MakeTree(const ALevels: array of Integer): TTreeGrid;
+    function  RowOfText(const AText: string): Integer;
+    function  CollapsedRows: string;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    { T1: the tree index (#271) }
+    procedure TestParentChildCountAndSiblingsOfAFourLevelTree;
+    procedure TestALevelThatSkipsCountsAsOneDeeper;
+    procedure TestNegativeLevelIsRoot;
+    procedure TestRebuildingTheOrderAsksEachLevelOnce;
+    procedure TestWithoutHasChildrenEventParentsAreFound;
+    procedure TestTreeChangedRereadsTheLevels;
+    procedure TestAssigningTheLevelEventRereadsTheLevels;
+    procedure TestEditingALevelCellRereadsTheLevels;
+  end;
+
+implementation
+
+{ ---- TTreeGrid ---- }
+
+procedure TTreeGrid.ClickAt(X, Y: Integer);
+begin
+  MouseDown(mbLeft, [], X, Y);
+  MouseUp(mbLeft, [], X, Y);
+end;
+
+procedure TTreeGrid.PressAt(X, Y: Integer; AShift: TShiftState);
+begin
+  MouseDown(mbLeft, AShift, X, Y);
+  MouseUp(mbLeft, [], X, Y);
+end;
+
+procedure TTreeGrid.DoubleClickAt(X, Y: Integer);
+begin
+  PressAt(X, Y, []);
+  PressAt(X, Y, [ssDouble]);
+  DblClick;
+end;
+
+function TTreeGrid.PressKey(AKey: Word; AShift: TShiftState): Boolean;
+var k: Word;
+begin
+  k := AKey;
+  KeyDown(k, AShift);
+  Result := k = 0;
+end;
+
+function TTreeGrid.DisplayRow(APos: Integer): Integer;
+begin
+  Result := DisplayToData(APos);
+end;
+
+function TTreeGrid.RankOf(ARow: Integer): Integer;
+begin
+  Result := DataToDisplay(ARow);
+end;
+
+function TTreeGrid.ContentLeft(ARow: Integer): Integer;
+begin
+  Result := TreeContentLeft(TreeColumn, ARow);
+end;
+
+function TTreeGrid.Render: TBGRABitmap;
+var bmp: TBitmap;
+begin
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(Width, Height);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(0, 0, bmp.Width, bmp.Height);
+    RenderTo(bmp.Canvas, Rect(0, 0, Width, Height), 96);
+    Result := TBGRABitmap.Create(bmp);
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ ---- fixture ---- }
+
+procedure TTyGridTreeTest.SetUp;
+begin
+  FForm := TForm.CreateNew(nil);
+  FForm.SetBounds(0, 0, 600, 400);
+  FCtl := TTyStyleController.Create(nil);
+  FCtl.LoadThemeCss(
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { color: #000000; }');
+  FG := nil;
+  FLevelCalls := 0;
+end;
+
+procedure TTyGridTreeTest.TearDown;
+begin
+  FreeAndNil(FForm);
+  FreeAndNil(FCtl);
+end;
+
+procedure TTyGridTreeTest.LevelFromCell(Sender: TObject; ARow: Integer;
+  var ALevel: Integer);
+begin
+  Inc(FLevelCalls);
+  ALevel := StrToIntDef(TTyStringGrid(Sender).Cells[1, ARow], 0);
+end;
+
+procedure TTyGridTreeTest.LevelFromArray(Sender: TObject; ARow: Integer;
+  var ALevel: Integer);
+begin
+  Inc(FLevelCalls);
+  if (ARow >= 0) and (ARow < Length(FLevels)) then ALevel := FLevels[ARow];
+end;
+
+procedure TTyGridTreeTest.LevelZero(Sender: TObject; ARow: Integer; var ALevel: Integer);
+begin
+  ALevel := 0;
+end;
+
+procedure TTyGridTreeTest.HasChildrenWhenRoot(Sender: TObject; ARow: Integer;
+  var AHas: Boolean);
+begin
+  AHas := (ARow mod 51) = 0;
+end;
+
+procedure TTyGridTreeTest.HasChildrenFromCells(Sender: TObject; ARow: Integer;
+  var AHas: Boolean);
+var g: TTyStringGrid;
+begin
+  g := TTyStringGrid(Sender);
+  AHas := (ARow + 1 < g.RowCount)
+    and (StrToIntDef(g.Cells[1, ARow + 1], 0) > StrToIntDef(g.Cells[1, ARow], 0));
+end;
+
+procedure TTyGridTreeTest.HasChildrenAlways(Sender: TObject; ARow: Integer;
+  var AHas: Boolean);
+begin
+  AHas := True;
+end;
+
+function TTyGridTreeTest.MakeTree(const ALevels: array of Integer): TTreeGrid;
+var
+  i: Integer;
+  c: TTyColumn;
+begin
+  Result := TTreeGrid.Create(FForm);
+  Result.Parent := FForm;
+  Result.Controller := FCtl;
+  Result.Font.PixelsPerInch := 96;
+  Result.SetBounds(0, 0, 400, 300);
+  for i := 0 to 3 do
+  begin
+    c := Result.Header.Columns.Add as TTyColumn;
+    c.Width := 80;
+  end;
+  Result.Header.Options := Result.Header.Options - [hoVisible];
+  Result.DefaultRowHeight := 20;
+  Result.RowCount := Length(ALevels);
+  for i := 0 to High(ALevels) do
+  begin
+    Result.Cells[0, i] := 'n' + IntToStr(i);
+    Result.Cells[1, i] := IntToStr(ALevels[i]);
+  end;
+  Result.OnGetNodeLevel := @LevelFromCell;
+  Result.OnGetHasChildren := @HasChildrenFromCells;
+  Result.TreeColumn := 0;
+  FG := Result;
+end;
+
+function TTyGridTreeTest.RowOfText(const AText: string): Integer;
+var r: Integer;
+begin
+  for r := 0 to FG.RowCount - 1 do
+    if FG.Cells[0, r] = AText then Exit(r);
+  Result := -1;
+end;
+
+function TTyGridTreeTest.CollapsedRows: string;
+var r: Integer;
+begin
+  Result := '';
+  for r := 0 to FG.RowCount - 1 do
+    if FG.NodeCollapsed(r) then
+    begin
+      if Result <> '' then Result := Result + ',';
+      Result := Result + IntToStr(r);
+    end;
+end;
+
+{ ---- T1 ---- }
+
+{ Breaks when the index answers a wrong parent, child count or next sibling. }
+procedure TTyGridTreeTest.TestParentChildCountAndSiblingsOfAFourLevelTree;
+const
+  LV:   array[0..10] of Integer = (0, 1, 2, 3, 3, 2, 1, 0, 1, 2, 0);
+  PAR:  array[0..10] of Integer = (-1, 0, 1, 2, 2, 1, 0, -1, 7, 8, -1);
+  KIDS: array[0..10] of Integer = (2, 2, 2, 0, 0, 0, 0, 1, 1, 0, 0);
+  NEXT: array[0..10] of Boolean = (True, True, True, True, False, False, False,
+                                   True, False, False, False);
+var r: Integer;
+begin
+  MakeTree(LV);
+  for r := 0 to 10 do
+  begin
+    AssertEquals('level of ' + IntToStr(r), LV[r], FG.NodeLevelOf(r));
+    AssertEquals('parent of ' + IntToStr(r), PAR[r], FG.NodeParent(r));
+    AssertEquals('children of ' + IntToStr(r), KIDS[r], FG.NodeChildCount(r));
+    AssertEquals('next sibling of ' + IntToStr(r), NEXT[r], FG.NodeHasNextSibling(r));
+  end;
+  AssertEquals('out of range: no parent', -1, FG.NodeParent(11));
+  AssertEquals('out of range: no children', 0, FG.NodeChildCount(-1));
+  FG.TreeColumn := -1;
+  AssertEquals('no tree: no parent', -1, FG.NodeParent(1));
+  AssertEquals('no tree: no children', 0, FG.NodeChildCount(0));
+end;
+
+{ Breaks when a level that jumps (0 then 2) is taken as it is. }
+procedure TTyGridTreeTest.TestALevelThatSkipsCountsAsOneDeeper;
+begin
+  { raw 0 2 2 1 5 3 -> 0 1 2 1 2 3 }
+  MakeTree([0, 2, 2, 1, 5, 3]);
+  AssertEquals(1, FG.NodeLevelOf(1));
+  AssertEquals(2, FG.NodeLevelOf(2));
+  AssertEquals(1, FG.NodeLevelOf(3));
+  AssertEquals(2, FG.NodeLevelOf(4));
+  AssertEquals(3, FG.NodeLevelOf(5));
+  AssertEquals('the jump is one level under row 0', 0, FG.NodeParent(1));
+  AssertEquals(1, FG.NodeParent(2));
+  AssertEquals(3, FG.NodeParent(4));
+  AssertEquals(4, FG.NodeParent(5));
+  AssertEquals('the indent follows the counted level',
+    FG.ContentLeft(3), FG.ContentLeft(1));
+  { a first row deeper than 0 is a root }
+  MakeTree([2, 3, 0]);
+  AssertEquals(0, FG.NodeLevelOf(0));
+  AssertEquals(1, FG.NodeLevelOf(1));
+  AssertEquals(0, FG.NodeParent(1));
+end;
+
+{ Breaks when a negative level is not taken as a root. }
+procedure TTyGridTreeTest.TestNegativeLevelIsRoot;
+begin
+  MakeTree([0, 1, -3, 1]);
+  AssertEquals(0, FG.NodeLevelOf(2));
+  AssertEquals(-1, FG.NodeParent(2));
+  AssertEquals(2, FG.NodeParent(3));
+  AssertEquals(1, FG.NodeChildCount(0));
+  AssertFalse('row 1 is the last child of row 0', FG.NodeHasNextSibling(1));
+  AssertTrue('row 2 is a root after row 0', FG.NodeHasNextSibling(0));
+end;
+
+{ Breaks when the order asks the host for levels more than once per row (the old upward
+  walk asked about every row above, which on a wide tree is quadratic). }
+procedure TTyGridTreeTest.TestRebuildingTheOrderAsksEachLevelOnce;
+const N = 20000;
+var
+  i, cnt: Integer;
+  lv: array of Integer;
+begin
+  SetLength(lv, N);
+  { roots each with 50 leaf children }
+  for i := 0 to N - 1 do
+    if (i mod 51) = 0 then lv[i] := 0 else lv[i] := 1;
+  MakeTree(lv);
+  FG.OnGetHasChildren := @HasChildrenWhenRoot;
+  { counted from before the collapse: CollapseAllNodes already rebuilds the order (its
+    UpdateScrollBars asks for the row count) }
+  FLevelCalls := 0;
+  FG.CollapseAllNodes;
+  cnt := FG.DisplayRowCount;
+  AssertEquals('only the roots are shown', (N + 50) div 51, cnt);
+  AssertTrue(Format('levels asked %d times for %d rows', [FLevelCalls, N]),
+    FLevelCalls <= 2 * N + 16);
+end;
+
+{ Breaks when NodeHasChildren without OnGetHasChildren keeps answering False. }
+procedure TTyGridTreeTest.TestWithoutHasChildrenEventParentsAreFound;
+begin
+  MakeTree([0, 1, 1, 0]);
+  FG.OnGetHasChildren := nil;
+  AssertTrue('row 0 has children', FG.NodeHasChildren(0));
+  AssertFalse('row 1 has none', FG.NodeHasChildren(1));
+  AssertFalse('row 3 has none', FG.NodeHasChildren(3));
+  AssertFalse('so row 0 has a mark', IsRectEmpty(FG.TreeToggleRect(0)));
+  FG.ToggleNode(0);
+  AssertEquals('and collapses', 2, FG.DisplayRowCount);
+  { with the event the host decides, even for a node with no rows under it yet }
+  FG.OnGetHasChildren := @HasChildrenAlways;
+  AssertTrue('a node loaded on demand', FG.NodeHasChildren(3));
+end;
+
+{ Breaks when TreeChanged does not drop the index. }
+procedure TTyGridTreeTest.TestTreeChangedRereadsTheLevels;
+begin
+  MakeTree([0, 0, 0]);
+  SetLength(FLevels, 3);
+  FLevels[0] := 0; FLevels[1] := 1; FLevels[2] := 1;
+  FG.OnGetNodeLevel := @LevelFromArray;
+  FG.OnGetHasChildren := nil;
+  AssertEquals('precondition', 0, FG.NodeParent(2));
+  FLevels[2] := 2;      { the host's data changed behind the grid's back }
+  FG.TreeChanged;
+  AssertEquals('read again', 2, FG.NodeLevelOf(2));
+  AssertEquals(1, FG.NodeParent(2));
+  FG.ToggleNode(0);
+  AssertEquals('precondition: row 0 collapsed hides its two', 1, FG.DisplayRowCount);
+  FLevels[1] := 0; FLevels[2] := 0;    { a flat list now, behind the grid's back }
+  FG.TreeChanged;
+  AssertEquals('the order is rebuilt too: nothing is under row 0 any more',
+    3, FG.DisplayRowCount);
+end;
+
+{ Breaks when assigning OnGetNodeLevel does not drop the index. }
+procedure TTyGridTreeTest.TestAssigningTheLevelEventRereadsTheLevels;
+begin
+  MakeTree([0, 1, 1]);
+  AssertEquals('precondition', 0, FG.NodeParent(1));
+  FG.OnGetNodeLevel := @LevelZero;
+  AssertEquals('a flat list now', -1, FG.NodeParent(1));
+  AssertEquals(0, FG.NodeChildCount(0));
+end;
+
+{ Breaks when writing a cell does not drop the index (the level is read from a cell). }
+procedure TTyGridTreeTest.TestEditingALevelCellRereadsTheLevels;
+begin
+  MakeTree([0, 1, 1]);
+  AssertEquals('precondition', 1, FG.NodeLevelOf(2));
+  FG.Cells[1, 2] := '2';
+  AssertEquals('the new level shows at once, as it did before the index', 2,
+    FG.NodeLevelOf(2));
+  AssertEquals(1, FG.NodeParent(2));
+end;
+
+initialization
+  RegisterTest(TTyGridTreeTest);
+end.
