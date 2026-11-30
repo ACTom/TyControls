@@ -17653,34 +17653,66 @@ begin
   FBandRowsValid := True;
 end;
 
+{ #276: the first ACount strings of AItems in byte order (CompareStr), a merge sort -- equal
+  texts end up side by side and nothing else is asked of the order. }
+procedure SortStringsOrdinal(var AItems: array of string; ACount: Integer);
+var
+  buf: array of string;
+
+  procedure Run(ALo, AHi: Integer);
+  var mid, a, b, k: Integer;
+  begin
+    if ALo >= AHi then Exit;
+    mid := (ALo + AHi) div 2;
+    Run(ALo, mid);
+    Run(mid + 1, AHi);
+    if CompareStr(AItems[mid], AItems[mid + 1]) <= 0 then Exit;
+    for k := ALo to AHi do buf[k] := AItems[k];
+    a := ALo;
+    b := mid + 1;
+    for k := ALo to AHi do
+      if a > mid then begin AItems[k] := buf[b]; Inc(b); end
+      else if b > AHi then begin AItems[k] := buf[a]; Inc(a); end
+      else if CompareStr(buf[a], buf[b]) <= 0 then begin AItems[k] := buf[a]; Inc(a); end
+      else begin AItems[k] := buf[b]; Inc(b); end;
+  end;
+
+begin
+  if ACount < 2 then Exit;
+  SetLength(buf, ACount);
+  Run(0, ACount - 1);
+end;
+
 function TTyCustomStringGrid.CountCellsOf(ACol: Integer; const ARows: array of Integer;
   ADistinct: Boolean): Integer;
 var
-  i: Integer;
+  i, n: Integer;
   txt: string;
-  seen: TStringList;
+  seen: array of string;
 begin
   Result := 0;
-  seen := nil;
-  if ADistinct then
+  { #276: distinct texts are collected, sorted once and counted by runs -- a sorted list
+    that is inserted into shifts its tail on every insert (100 000 values took seconds) }
+  SetLength(seen, 0);
+  n := 0;
+  if ADistinct then SetLength(seen, Length(ARows));
+  for i := 0 to High(ARows) do
   begin
-    seen := TStringList.Create;
-    seen.Sorted := True;
-    seen.CaseSensitive := True;
-    seen.Duplicates := dupIgnore;
-  end;
-  try
-    for i := 0 to High(ARows) do
+    if ARows[i] < 0 then Continue;
+    txt := Trim(GetCellText(ACol, ARows[i]));
+    if txt = '' then Continue;
+    if ADistinct then
     begin
-      if ARows[i] < 0 then Continue;
-      txt := Trim(GetCellText(ACol, ARows[i]));
-      if txt = '' then Continue;
-      if ADistinct then seen.Add(txt) else Inc(Result);
-    end;
-    if ADistinct then Result := seen.Count;
-  finally
-    seen.Free;
+      seen[n] := txt;
+      Inc(n);
+    end
+    else Inc(Result);
   end;
+  if not ADistinct or (n = 0) then Exit;
+  SortStringsOrdinal(seen, n);
+  Result := 1;
+  for i := 1 to n - 1 do
+    if seen[i] <> seen[i - 1] then Inc(Result);
 end;
 
 procedure TTyCustomStringGrid.CustomAggregate(ACol, AGroupIndex: Integer;
