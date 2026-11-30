@@ -10,9 +10,18 @@ unit test.grid.drawcell;
   What is asked of the event here is what the string grid's has always done:
 
     the host is asked once about each cell being painted, and about no other;
-    it is handed the part of the cell that is in view, after the cell's ground is laid;
+    it is asked after the cell's ground is laid;
     a cell it takes gets nothing more from the grid, and what it drew there is in the picture;
     a cell it leaves is painted as if nobody had been asked.
+
+  #267: and it is handed the cell, not what is in view of it. The rectangle was the part of the
+  cell in view: a bar drawn as a share of its width grew shorter as the column went under the
+  fixed columns, and a mark in its middle moved. The grid lays its own text out in the whole
+  cell and cuts it to the part in view; a host's drawing is treated the same way now:
+
+    the rectangle is the whole cell, wherever it lies;
+    what the host draws is cut to the part of the cell that is in view, and to what is being
+    painted -- nothing of it reaches the fixed columns, a neighbour, or pixels a scroll moved.
 
   And where the event is declared: it is published on both grids. On the string grid it always
   was, and a form that names a handler there still loads. On the draw grid it is in the Object
@@ -39,6 +48,9 @@ type
     FTakeCol: Integer;          { the column the host takes; -1 = none }
     FTakeRow: Integer;          { and the row of it; -1 = every row }
     FFillTaken: Boolean;        { the host fills what it takes with HostInk }
+    FOverdraw: Integer;         { ... and this many pixels round it }
+    FTranslucent: Boolean;      { ... in an ink that lets through what is under it }
+    FMarkMiddle: Boolean;       { the host draws a line two pixels wide down the middle instead }
     FWrong: string;             { what a call was given that it should not have been }
     FClipped: Integer;          { calls about a cell partly out of view }
     FGroundSeen: TBGRAPixel;    { the middle of the first cell taken, as the host found it }
@@ -46,7 +58,7 @@ type
     procedure GiveText(Sender: TObject; ACol, ARow: Integer; var AText: string);
     procedure DrawCell(Sender: TObject; ACol, ARow: Integer; const ARect: TRect;
       APainter: TTyPainter; var AHandled: Boolean);
-    function NewDrawGrid(ARows: Integer): TTyDrawGrid;
+    function NewDrawGrid(ARows: Integer; ANarrow: Boolean = False): TTyDrawGrid;
     function NewStringGrid(ARows: Integer): TTyStringGrid;
     { What the grid has waiting to paint, painted. }
     function Paint(G: TTyCustomGrid): TBGRABitmap;
@@ -66,7 +78,12 @@ type
     procedure ACellItTakesGetsNoTextFromTheGrid;
     procedure ACellItLeavesIsPaintedAsIfNobodyWasAsked;
     procedure WhatItDrawsIsInThePictureOverTheCellsGround;
-    procedure ACellPartlyOutOfViewIsHandedThePartInView;
+    procedure ACellPartlyOutOfViewIsHandedTheWholeCell;
+    procedure WhatItLaysOutInAHalfHiddenCellIsWhereItIsInTheWholeOne;
+    procedure WhatItDrawsIsCutToThePartOfTheCellInView;
+    procedure WhatItDrawsRoundItsCellDoesNotReachTheNeighbours;
+    procedure WhatItDrawsStaysInsideAClipThatWasAlreadySet;
+    procedure AfterAScrollItPaintsTheStripThatCameIntoViewAndNoMore;
     procedure APaintOfOneCellAsksAboutThatCell;
     procedure AStringGridsHostIsAskedTheSameWay;
     procedure OnTheStringGridItIsStillPublished;
@@ -78,11 +95,37 @@ implementation
 type
   TGridAcc = class(TTyCustomGrid);
 
+  { A draw grid that paints less than the whole of one cell: the clip is narrowed to Narrow
+    before that cell's host is asked, as a grid derived from this one may narrow it. }
+  TNarrowGrid = class(TTyDrawGrid)
+  protected
+    function DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean; override;
+  public
+    NarrowCol, NarrowRow: Integer;
+    Narrow: TRect;
+  end;
+
 const
   CCols = 10;
   CColW = 80;
   CGridW = 500;
   CGridH = 300;
+
+function TNarrowGrid.DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean;
+var
+  old, c: TRect;
+begin
+  if (ACol <> NarrowCol) or (ARow <> NarrowRow) or IsRectEmpty(Narrow) then
+    Exit(inherited DoDrawCell(P, ACol, ARow));
+  old := P.Bitmap.ClipRect;
+  if not IntersectRect(c, old, P.Dev(Narrow)) then Exit(False);
+  P.Bitmap.ClipRect := c;
+  try
+    Result := inherited DoDrawCell(P, ACol, ARow);
+  finally
+    P.Bitmap.ClipRect := old;
+  end;
+end;
 
 function HostInk: TBGRAPixel;
 begin
@@ -107,6 +150,9 @@ begin
   FTakeCol := -1;
   FTakeRow := -1;
   FFillTaken := False;
+  FOverdraw := 0;
+  FTranslucent := False;
+  FMarkMiddle := False;
   FWrong := '';
   FClipped := 0;
   FGroundTaken := False;
@@ -128,7 +174,8 @@ end;
 procedure TDrawGridDrawCellTest.DrawCell(Sender: TObject; ACol, ARow: Integer; const ARect: TRect;
   APainter: TTyPainter; var AHandled: Boolean);
 var
-  vis, dev: TRect;
+  vis, full, dev, r: TRect;
+  cx: Integer;
 begin
   Inc(FCalls);
   FAsked := FAsked + Format(' %d,%d', [ACol, ARow]);
@@ -140,11 +187,12 @@ begin
     Exit;
   end;
   vis := TTyCustomGrid(Sender).CellVisibleRect(ACol, ARow);
-  if not SameRect(ARect, vis) then
-    FWrong := FWrong + Format(' rect(%d,%d: %d,%d-%d,%d, in view %d,%d-%d,%d)',
+  full := TGridAcc(Sender).CellRect(ACol, ARow);
+  if not SameRect(ARect, full) then
+    FWrong := FWrong + Format(' rect(%d,%d: %d,%d-%d,%d, the cell is %d,%d-%d,%d)',
       [ACol, ARow, ARect.Left, ARect.Top, ARect.Right, ARect.Bottom,
-       vis.Left, vis.Top, vis.Right, vis.Bottom]);
-  if not SameRect(vis, TGridAcc(Sender).CellRect(ACol, ARow)) then Inc(FClipped);
+       full.Left, full.Top, full.Right, full.Bottom]);
+  if not SameRect(vis, full) then Inc(FClipped);
 
   if ACol <> FTakeCol then Exit;
   if (FTakeRow >= 0) and (ARow <> FTakeRow) then Exit;
@@ -155,15 +203,29 @@ begin
     FGroundSeen := APainter.Bitmap.GetPixel((dev.Left + dev.Right) div 2, (dev.Top + dev.Bottom) div 2);
     FGroundTaken := True;
   end;
-  if FFillTaken then APainter.Bitmap.FillRect(dev, HostInk, dmSet);
+  if FMarkMiddle then
+  begin
+    cx := (ARect.Left + ARect.Right) div 2;
+    APainter.Bitmap.FillRect(APainter.Dev(Rect(cx - 1, ARect.Top, cx + 1, ARect.Bottom)), HostInk, dmSet);
+  end
+  else if FFillTaken then
+  begin
+    r := ARect;
+    InflateRect(r, FOverdraw, FOverdraw);
+    if FTranslucent then
+      APainter.Bitmap.FillRect(APainter.Dev(r), BGRA(200, 20, 20, 128), dmDrawWithTransparency)
+    else
+      APainter.Bitmap.FillRect(APainter.Dev(r), HostInk, dmSet);
+  end;
 end;
 
-function TDrawGridDrawCellTest.NewDrawGrid(ARows: Integer): TTyDrawGrid;
+function TDrawGridDrawCellTest.NewDrawGrid(ARows: Integer; ANarrow: Boolean): TTyDrawGrid;
 var
   c: Integer;
   col: TTyColumn;
 begin
-  Result := TTyDrawGrid.Create(FForm);
+  if ANarrow then Result := TNarrowGrid.Create(FForm)
+  else Result := TTyDrawGrid.Create(FForm);
   Result.Parent := FForm;
   Result.SetBounds(0, 0, CGridW, CGridH);
   for c := 0 to CCols - 1 do
@@ -405,13 +467,14 @@ begin
   end;
 end;
 
-procedure TDrawGridDrawCellTest.ACellPartlyOutOfViewIsHandedThePartInView;
+procedure TDrawGridDrawCellTest.ACellPartlyOutOfViewIsHandedTheWholeCell;
 var
   g: TTyDrawGrid;
   vis, full: TRect;
 begin
-  { A column that scrolls is cut by the columns that do not. The host is handed what is left
-    of its cells, and is not asked about one of which nothing is left. }
+  { A column that scrolls is cut by the columns that do not. The host is handed its cells
+    whole all the same (the handler compares), and is not asked about one of which nothing
+    is in view. }
   g := NewDrawGrid(200);
   g.FixedCols := 1;
   Whole(g).Free;
@@ -434,6 +497,197 @@ begin
   Whole(g).Free;
   AssertTrue('precondition: the host was asked about the cells in view', FCalls > 0);
   AssertEquals('calls about column 1 (' + Trim(FAsked) + ')', 0, Pos(' 1,', FAsked));
+end;
+
+procedure TDrawGridDrawCellTest.WhatItLaysOutInAHalfHiddenCellIsWhereItIsInTheWholeOne;
+var
+  g: TTyDrawGrid;
+  pic: TBGRABitmap;
+  vis, full: TRect;
+  cx, cy, squeezed: Integer;
+
+  function Inked(AX: Integer): Boolean;
+  var
+    px: TBGRAPixel;
+  begin
+    px := pic.GetPixel(AX, cy);
+    Result := (px.red = 200) and (px.green = 20) and (px.blue = 20);
+  end;
+
+begin
+  { A line down the middle of a cell is in the middle of the cell, however much of the cell
+    the fixed column covers -- not in the middle of what is left. }
+  g := NewDrawGrid(200);
+  g.FixedCols := 1;
+  Whole(g).Free;
+  TGridAcc(g).ScrollX := 30;
+  vis := g.CellVisibleRect(1, 3);
+  full := TGridAcc(g).CellRect(1, 3);
+  cx := (full.Left + full.Right) div 2;
+  squeezed := (vis.Left + vis.Right) div 2;
+  cy := (vis.Top + vis.Bottom) div 2;
+  AssertTrue(Format('precondition: the cell is cut (in view from %d, begins at %d) and its middle (%d) is in view',
+    [vis.Left, full.Left, cx]), (vis.Left > full.Left) and (cx - 1 >= vis.Left) and (cx + 1 <= vis.Right));
+  AssertTrue(Format('precondition: the middle of what is left (%d) is somewhere else', [squeezed]),
+    squeezed >= cx + 4);
+
+  FTakeCol := 1;
+  FMarkMiddle := True;
+  g.OnDrawCell := @DrawCell;
+  pic := Whole(g);
+  try
+    AssertTrue('precondition: the host took the cell', FGroundTaken);
+    AssertTrue(Format('the line is at the middle of the cell (x = %d)', [cx]), Inked(cx - 1) and Inked(cx));
+    AssertFalse(Format('and not at the middle of the part in view (x = %d)', [squeezed]), Inked(squeezed));
+  finally
+    pic.Free;
+  end;
+end;
+
+procedure TDrawGridDrawCellTest.WhatItDrawsIsCutToThePartOfTheCellInView;
+var
+  g: TTyDrawGrid;
+  base, pic: TBGRABitmap;
+  vis, full, fixed: TRect;
+  px: TBGRAPixel;
+begin
+  { The host fills the cell it was handed, and part of that cell is under the fixed column.
+    The fixed column is not painted over. }
+  g := NewDrawGrid(200);
+  g.FixedCols := 1;
+  Whole(g).Free;
+  TGridAcc(g).ScrollX := 30;
+  base := Whole(g);
+  pic := nil;
+  try
+    vis := g.CellVisibleRect(1, 3);
+    full := TGridAcc(g).CellRect(1, 3);
+    fixed := g.CellVisibleRect(0, 3);
+    AssertTrue(Format('precondition: the cell reaches under the fixed column (from %d; the fixed column ends at %d)',
+      [full.Left, fixed.Right]), (full.Left < fixed.Right) and (vis.Left >= fixed.Right));
+
+    FTakeCol := 1;
+    FFillTaken := True;
+    g.OnDrawCell := @DrawCell;
+    pic := Whole(g);
+    AssertEquals('what a call was given that it should not have been', '', Trim(FWrong));
+    px := pic.GetPixel((vis.Left + vis.Right) div 2, (vis.Top + vis.Bottom) div 2);
+    AssertTrue(Format('the part in view is what the host drew (#%.2x%.2x%.2x)', [px.red, px.green, px.blue]),
+      (px.red = 200) and (px.green = 20) and (px.blue = 20));
+    AssertEquals('pixels of the fixed column that differ from the picture before', 0,
+      Differ(pic, base, Rect(fixed.Left, 0, fixed.Right, pic.Height)));
+  finally
+    base.Free;
+    pic.Free;
+  end;
+end;
+
+procedure TDrawGridDrawCellTest.WhatItDrawsRoundItsCellDoesNotReachTheNeighbours;
+var
+  g: TTyDrawGrid;
+  base, pic: TBGRABitmap;
+  cell: TRect;
+  px: TBGRAPixel;
+begin
+  { A host that draws past the edges of the cell it was handed paints that cell. }
+  g := NewDrawGrid(200);
+  FEmptyCol := 2;
+  base := Whole(g);
+  pic := nil;
+  try
+    cell := g.CellVisibleRect(2, 3);
+    FTakeCol := 2;
+    FTakeRow := 3;
+    FFillTaken := True;
+    FOverdraw := 10;
+    g.OnDrawCell := @DrawCell;
+    pic := Whole(g);
+    px := pic.GetPixel(cell.Left + 3, cell.Top + 3);
+    AssertTrue(Format('precondition: the host drew in its cell (#%.2x%.2x%.2x)', [px.red, px.green, px.blue]),
+      (px.red = 200) and (px.green = 20) and (px.blue = 20));
+    AssertEquals('pixels outside the cell that differ from the picture before', 0,
+      DifferOutside(pic, base, cell));
+  finally
+    base.Free;
+    pic.Free;
+  end;
+end;
+
+procedure TDrawGridDrawCellTest.WhatItDrawsStaysInsideAClipThatWasAlreadySet;
+var
+  g: TNarrowGrid;
+  base, pic: TBGRABitmap;
+  cell, half: TRect;
+  px: TBGRAPixel;
+begin
+  { The clip in force when the host is asked may be less than the cell: a grid derived from
+    this one may set one, and so may a paint of part of the picture. The host's drawing is
+    cut to that as well -- the cell narrows the clip it finds, and does not replace it. }
+  g := NewDrawGrid(200, True) as TNarrowGrid;
+  FEmptyCol := 2;
+  base := Whole(g);
+  pic := nil;
+  try
+    cell := g.CellVisibleRect(2, 3);
+    half := Rect(cell.Left, cell.Top, (cell.Left + cell.Right) div 2, cell.Bottom);
+    g.NarrowCol := 2;
+    g.NarrowRow := 3;
+    g.Narrow := half;
+    FTakeCol := 2;
+    FTakeRow := 3;
+    FFillTaken := True;
+    g.OnDrawCell := @DrawCell;
+    pic := Whole(g);
+    px := pic.GetPixel(half.Left + 3, half.Top + 3);
+    AssertTrue(Format('precondition: the host drew in the half that is being painted (#%.2x%.2x%.2x)',
+      [px.red, px.green, px.blue]), (px.red = 200) and (px.green = 20) and (px.blue = 20));
+    AssertEquals('pixels outside that half that differ from the picture before', 0,
+      DifferOutside(pic, base, half));
+
+    { ... and a cell nothing of which is inside the clip is not asked about at all. }
+    g.Narrow := g.CellVisibleRect(4, 6);
+    FCalls := 0;
+    FAsked := '';
+    Whole(g).Free;
+    AssertTrue('precondition: the host was asked about the other cells', FCalls >= 40);
+    AssertEquals('calls about the cell with nothing to paint', 0, Pos(' 2,3 ', FAsked + ' '));
+  finally
+    base.Free;
+    pic.Free;
+  end;
+end;
+
+procedure TDrawGridDrawCellTest.AfterAScrollItPaintsTheStripThatCameIntoViewAndNoMore;
+var
+  g: TTyDrawGrid;
+  after, whole_: TBGRABitmap;
+  fast: Integer;
+begin
+  { A scroll moves the picture and paints the strip that came into view, in whole rows: the
+    row the edge of the grid had cut is emptied and painted again. With a host whose ink
+    lets the ground through -- laid twice it is darker -- the picture is still a whole
+    repaint's. }
+  g := NewDrawGrid(200);
+  FTakeCol := 2;
+  FFillTaken := True;
+  FTranslucent := True;
+  g.OnDrawCell := @DrawCell;
+  Whole(g).Free;
+  after := nil;
+  whole_ := nil;
+  try
+    fast := TGridAcc(g).FastScrollFrames;
+    g.TopRow := 1;
+    after := Paint(g);
+    AssertEquals('precondition: the scroll moved the picture and painted the strip that came into view',
+      fast + 1, TGridAcc(g).FastScrollFrames);
+    whole_ := Whole(g);
+    AssertEquals('pixels that differ from a whole repaint', 0,
+      Differ(after, whole_, Rect(0, 0, after.Width, after.Height)));
+  finally
+    after.Free;
+    whole_.Free;
+  end;
 end;
 
 procedure TDrawGridDrawCellTest.APaintOfOneCellAsksAboutThatCell;
