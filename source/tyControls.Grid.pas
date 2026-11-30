@@ -3643,7 +3643,8 @@ type
       聚合只统计**通过过滤的行**,所以筛完总计会跟着变(这才是用户要的)。 }
     procedure SetColumnAggregate(ACol: Integer; AKind: TTyGridAggregate);
     function  ColumnAggregate(ACol: Integer): TTyGridAggregate;
-    { 某列的聚合结果。gagCount 返回可见行数;其余按数值统计,非数值格跳过。 }
+    { 某列的聚合结果。gagCount 返回通过筛选的数据行数(折叠的组和节点里的行也算,#288);
+      其余按数值统计,非数值格跳过。 }
     function  AggregateValue(ACol: Integer): Double;
     { 某一组内、某一列的小计(按组的成员数据行算,折叠着也算得出来)。 }
     function  GroupAggregateValue(AGroupIndex, ACol: Integer): Double;
@@ -4006,8 +4007,9 @@ type
     { #276: computes the gagCustom columns' aggregates. }
     property OnAggregate: TTyGridAggregateEvent read FOnAggregate write SetOnAggregate;
     { #278: groups by a key of the host's choosing instead of the cell's text. The rows are
-      ordered by the keys (as text, honouring SortIgnoreCase and the grid's sort direction)
-      before the user's sort keys, so equal keys are adjacent whatever the cells hold; a
+      ordered by the keys (the way the column's cells are when every key of a level reads as
+      the column's kind, as text otherwise; honouring SortIgnoreCase and the grid's sort
+      direction) before the user's sort keys, so equal keys are adjacent whatever the cells hold; a
       grouped column that is also one of the user's sort keys orders the rows inside a group
       by their real value. The caption shows the key. }
     property OnGetGroupKey: TTyGridGroupKeyEvent read FOnGetGroupKey write SetOnGetGroupKey;
