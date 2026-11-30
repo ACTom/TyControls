@@ -248,10 +248,10 @@
     Left = 0
     Height = 22
     Top = 0
-    Width = 40
+    Width = 42
     TabOrder = 0
     Constraints.MinHeight = 14
-    Constraints.MinWidth = 30
+    Constraints.MinWidth = 26
   end
 # TTyComboBox
     Left = 0

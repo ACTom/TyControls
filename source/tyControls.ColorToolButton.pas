@@ -266,13 +266,21 @@ end;
 { TTyCustomColorToolButton }
 
 constructor TTyCustomColorToolButton.Create(AOwner: TComponent);
+const
+  { The icon a colour button is made for, logical px: the tool bars' usual 16. }
+  CDefaultIconSize = 16;
 var
   card: TTyCustomPopover;
+  S: TTyStyleSet;
 begin
   inherited Create(AOwner);
   TTyCustomToolButton(Self).Style := tbsDropDown;
-  { Room for the glyph and the arrow zone when dropped on a form; a tool bar sizes it. }
-  Width := 40;
+  { #299. What a colour button dropped on a form needs, computed from the theme: the main part
+    -- its padding on both sides round an icon of the tool bars' usual size -- and the arrow
+    part beside it (SplitParts' rule: padding + content + padding + the arrow part). A tool bar
+    sizes it anyway. }
+  S := CurrentStyle;
+  Width := S.Padding.Left + CDefaultIconSize + S.Padding.Right + ArrowZoneWidth(96);
   ShowColorBar := True;
   FSelectedColor := clDefault;
   ColorBarColor := clDefault;
