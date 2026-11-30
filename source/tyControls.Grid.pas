@@ -354,6 +354,7 @@ type
     FReadOnly:   Boolean;
     FPickList:   TStrings;
     FAggregate:  TTyGridAggregate;
+    FAggregateFormat: string;
     FValidChars: string;
     FMaxEditLength: Integer;
     FSortKind: TTyGridSortKind;
@@ -376,6 +377,7 @@ type
     procedure SetLayout(AValue: TTextLayout);
     procedure SetSortKind(AValue: TTyGridSortKind);
     procedure SetAggregate(AValue: TTyGridAggregate);
+    procedure SetAggregateFormat(const AValue: string);
   public
     constructor Create(ACollection: TCollection); override;
     destructor Destroy; override;
@@ -423,6 +425,11 @@ type
     { 汇总带上这一列显示什么统计。 }
     property Aggregate: TTyGridAggregate read FAggregate write SetAggregate
       default gagNone;
+    { #275: a FormatFloat mask for this column's total and subtotals, which may carry its own
+      text ('Total: #,##0.00'); it replaces the kind's prefix. Empty (the default) keeps the
+      prefix and '0.##' (a count: a whole number). The footer band, the group rows and the
+      group footers all write it. }
+    property AggregateFormat: string read FAggregateFormat write SetAggregateFormat;
     { 整列的单元格底色。TyColorNone(0,默认)= 不指定,走主题。
       对标 LCL TGridColumn.Color (grids.pas:613)。
 
@@ -580,6 +587,7 @@ type
     ReadOnly:         Boolean;
     PickList:         string;       { 换行分隔 }
     Aggregate:        TTyGridAggregate;
+    AggregateFormat:  string;
     ValidChars:       string;
     MaxEditLength:    Integer;
     SortKind:         TTyGridSortKind;
@@ -2168,6 +2176,11 @@ type
   TTyGridGroupTextEvent = procedure(Sender: TObject; AGroupIndex: Integer;
     var AText: string) of object;
 
+  { #275: the last word on a group's subtotal for one column -- the counterpart of
+    OnGetFooterText. AText arrives formatted (AggregateFormat, or prefix + value). }
+  TTyGridGroupFooterTextEvent = procedure(Sender: TObject; ACol, AGroupIndex: Integer;
+    var AText: string) of object;
+
   TTyGridCompareEvent = procedure(Sender: TObject; ACol, ARow1, ARow2: Integer;
     var AResult: Integer) of object;
 
@@ -2372,6 +2385,7 @@ type
     FGroupFooters: TTyGridGroupFooters;
     FGroupFooterCount: Integer;
     FOnGetGroupText: TTyGridGroupTextEvent;
+    FOnGetGroupFooterText: TTyGridGroupFooterTextEvent;
     { #277: the group GroupRowText is being asked for, so that its default can fill the
       column's caption and the subtotals in; -1 when a caller asks it directly. }
     FCaptionGroup: Integer;
@@ -2759,6 +2773,9 @@ type
     procedure AccumulateCell(ACol, ADataRow: Integer; AKind: TTyGridAggregate;
       var AAcc: Double; var ACount: Integer; var AStarted: Boolean); virtual;
     function  AggregatePrefix(AKind: TTyGridAggregate): string;
+    { #275: an aggregate's value as the band, a heading or a footer row writes it: the
+      column's AggregateFormat when it has one, otherwise the kind's prefix and '0.##'. }
+    function  AggregateText(ACol: Integer; AKind: TTyGridAggregate; AValue: Double): string;
     { 选区外框 + 填充柄,和焦点框。画在格线之上:外框的右缘和下缘就在格线那一像素上,
       画在格线之前会被盖掉。 }
     procedure RenderOverlay(P: TTyPainter; const M: TTyGridMetrics; const AFrame: TTyStyleSet); override;
@@ -3586,6 +3603,10 @@ type
       read FOnAfterPasteCell write FOnAfterPasteCell;
     property OnGetFooterText: TTyGridGetFooterTextEvent
       read FOnGetFooterText write FOnGetFooterText;
+    { #275: asked for each column of a group's subtotals (on the heading, on the footer row
+      and in the caption alike), after the text is computed. }
+    property OnGetGroupFooterText: TTyGridGroupFooterTextEvent
+      read FOnGetGroupFooterText write FOnGetGroupFooterText;
     { 单元格显示方式(与编辑方式正交)。 }
     property DefaultCellDisplay: TTyGridCellDisplay
       read FDefaultCellDisplay write FDefaultCellDisplay default gcdText;
@@ -4196,6 +4217,13 @@ begin
   if g is TTyStringGrid then TTyStringGrid(g).AggregatesChanged;
 end;
 
+procedure TTyGridColumn.SetAggregateFormat(const AValue: string);
+begin
+  if FAggregateFormat = AValue then Exit;
+  FAggregateFormat := AValue;
+  ColumnChanged;    { repaint: the values are kept, only their text changes }
+end;
+
 procedure TTyGridColumn.Assign(ASource: TPersistent);
 begin
   inherited Assign(ASource);
@@ -4210,6 +4238,7 @@ begin
     FReadOnly := TTyGridColumn(ASource).ReadOnly;
     FPickList.Assign(TTyGridColumn(ASource).PickList);
     FAggregate := TTyGridColumn(ASource).Aggregate;
+    FAggregateFormat := TTyGridColumn(ASource).AggregateFormat;
     FValidChars := TTyGridColumn(ASource).ValidChars;
     FMaxEditLength := TTyGridColumn(ASource).MaxEditLength;
     FSortKind := TTyGridColumn(ASource).SortKind;
@@ -10018,6 +10047,7 @@ begin
     Result.ReadOnly := c.ReadOnly;
     if c.PickList <> nil then Result.PickList := c.PickList.Text;
     Result.Aggregate := c.Aggregate;
+    Result.AggregateFormat := c.AggregateFormat;
     Result.ValidChars := c.ValidChars;
     Result.MaxEditLength := c.MaxEditLength;
     Result.SortKind := c.SortKind;
@@ -10077,6 +10107,7 @@ begin
     c.ReadOnly := ASnap.ReadOnly;
     if c.PickList <> nil then c.PickList.Text := ASnap.PickList;
     c.Aggregate := ASnap.Aggregate;
+    c.AggregateFormat := ASnap.AggregateFormat;
     c.ValidChars := ASnap.ValidChars;
     c.MaxEditLength := ASnap.MaxEditLength;
     c.SortKind := ASnap.SortKind;
@@ -15973,12 +16004,26 @@ var
 begin
   Result := '';
   kind := ColumnAggregate(ACol);
-  if kind = gagNone then Exit;
-  if kind = gagCount then
-    Result := AggregatePrefix(kind) + IntToStr(Round(GroupAggregateValue(AGroupIndex, ACol)))
+  if kind <> gagNone then
+    Result := AggregateText(ACol, kind, GroupAggregateValue(AGroupIndex, ACol));
+  { #275: the same last word the footer band has had (OnGetFooterText). }
+  if Assigned(FOnGetGroupFooterText) then
+    FOnGetGroupFooterText(Self, ACol, AGroupIndex, Result);
+end;
+
+function TTyStringGrid.AggregateText(ACol: Integer; AKind: TTyGridAggregate;
+  AValue: Double): string;
+var
+  c: TTyGridColumn;
+begin
+  { #275: the column's own mask, when it has one, writes the whole text. }
+  c := GridColumn(ACol);
+  if (c <> nil) and (c.AggregateFormat <> '') then
+    Exit(FormatFloat(c.AggregateFormat, AValue));
+  if AKind = gagCount then
+    Result := AggregatePrefix(AKind) + IntToStr(Round(AValue))
   else
-    Result := AggregatePrefix(kind)
-              + FormatFloat('0.##', GroupAggregateValue(AGroupIndex, ACol));
+    Result := AggregatePrefix(AKind) + FormatFloat('0.##', AValue);
 end;
 
 function TTyStringGrid.AggregatePrefix(AKind: TTyGridAggregate): string;
@@ -16075,18 +16120,11 @@ end;
 function TTyStringGrid.FooterText(ACol: Integer): string;
 var
   kind: TTyGridAggregate;
-  prefix: string;
 begin
   Result := '';
   kind := ColumnAggregate(ACol);
   if kind <> gagNone then
-  begin
-    prefix := AggregatePrefix(kind);
-    if kind = gagCount then
-      Result := prefix + IntToStr(Round(AggregateValue(ACol)))
-    else
-      Result := prefix + FormatFloat('0.##', AggregateValue(ACol));
-  end;
+    Result := AggregateText(ACol, kind, AggregateValue(ACol));
   if Assigned(FOnGetFooterText) then FOnGetFooterText(Self, ACol, Result);
 end;
 
