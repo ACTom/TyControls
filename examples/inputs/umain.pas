@@ -1,7 +1,8 @@
 unit umain;
 
 { Phase-4 rich-input & picker demo. Grows as each control lands; showcases the rich edits
-  (numeric / currency / mask / URL / combo-edit / track), the colour & font pickers, the
+  (numeric / currency / mask / URL / combo-edit / track), the colour & font pickers (the colour
+  card, and two colour tool buttons that drop it -- set up entirely in the .lfm), the
   grouped and rich list/combo boxes, the value-list editor and the calculator edits. The
   window, every control and the live theme switcher are designed in umain.lfm (a TTyForm +
   TTyTitleBar); the code here is theme setup, runtime item/value population and event handlers. }
@@ -24,7 +25,8 @@ uses
   tyControls.AdvancedListBox, tyControls.AdvancedComboBox, tyControls.ValueListEditor,
   tyControls.CalcEdit, tyControls.CalcCurrencyEdit, tyControls.TyLabel,
   tyControls.ComboBox, tyControls.CheckBox, tyControls.Shape, tyControls.Popup,
-  tyControls.ToggleSwitch, tyControls.Dialogs.SelectPath, tyControls.Dialogs.About, tyControls.Types;
+  tyControls.ToggleSwitch, tyControls.Dialogs.SelectPath, tyControls.Dialogs.About, tyControls.Types,
+  tyControls.Icons.Lucide, tyControls.ToolBar, tyControls.ColorPalette, tyControls.ColorToolButton;
 
 type
   TMainForm = class(TTyForm)
@@ -97,6 +99,14 @@ type
     LblFontEcho: TTyLabel;
     LblChecks: TTyLabel;
     ChkSheetLock: TTyCheckBox;    // drives FVLE.ReadOnly (whole-sheet lock)
+    L30: TTyLabel;
+    FPalette: TTyColorPalette;    // the colour card on its own
+    L31: TTyLabel;
+    ToolsColor: TTyToolBar;
+    BtnFontColor: TTyColorToolButton;   // the card in a tool button: Automatic, as a text colour
+    BtnFill: TTyColorToolButton;        // No Color instead of Automatic, as a fill
+    LblColorEcho: TTyLabel;
+    LucideFont: TTyLucideIconFont;
     procedure FormCreate(Sender: TObject);
     procedure ThemeComboChange(Sender: TObject);
     procedure DarkSwitchChange(Sender: TObject);
@@ -109,6 +119,8 @@ type
     procedure FontPickChange(Sender: TObject);
     procedure ChecksChanged(Sender: TObject);
     procedure SheetLockChange(Sender: TObject);
+    procedure PaletteColorPicked(Sender: TObject; AColor: TColor);
+    procedure ColorApplied(Sender: TObject; AColor: TColor);
   private
     { The popup FCombo (TTyComboEdit) drops. The control itself only FIRES OnDropDown —
       the HOST owns the window and writes the picked value back into the field. }
@@ -193,6 +205,8 @@ resourcestring
   rsChoosePath = 'Choose data path';
   rsPickedNone = 'Picked: (none)';
   rsPickedFmt  = 'Picked: %s = %s';
+  rsCardPickedFmt = 'Picked in the card: %s';
+  rsAppliedFmt    = 'Applied by %s: %s';
 
 procedure TMainForm.FormCreate(Sender: TObject);
 var
@@ -528,6 +542,20 @@ begin
   { Grid-level lock: no value cell can be edited at all. (A single row locks itself with its
     own ReadOnly — the 'Theme' row above does exactly that.) }
   FVLE.ReadOnly := ChkSheetLock.Checked;
+end;
+
+procedure TMainForm.PaletteColorPicked(Sender: TObject; AColor: TColor);
+begin
+  { The card reports a pick as a colour: clDefault for Automatic, clNone for No Color, else the
+    swatch's colour (ColorToString names all three). }
+  LblColorEcho.Caption := Format(rsCardPickedFmt, [ColorToString(AColor)]);
+end;
+
+procedure TMainForm.ColorApplied(Sender: TObject; AColor: TColor);
+begin
+  { A colour tool button applies on a click, and on a pick in its own card; the colour is the
+    button's SelectedColor, which is also what its bar shows. }
+  LblColorEcho.Caption := Format(rsAppliedFmt, [TComponent(Sender).Name, ColorToString(AColor)]);
 end;
 
 end.

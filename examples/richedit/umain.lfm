@@ -359,31 +359,28 @@ object MainForm: TMainForm
         Top = 4
         Width = 8
       end
-      object BtnTextColor: TTyToolButton
+      object BtnTextColor: TTyColorToolButton
         Left = 424
         Top = 4
         Width = 44
         Action = ActTextColor
         ShowHint = True
-        Style = tbsDropDown
         IconFont = LucideFont
         GlyphName = 'baseline'
         ShowCaption = False
-        OnArrowClick = ColorArrowClick
-        OnPaint = ColorBarPaint
+        SelectedColor = clRed
       end
-      object BtnHighlight: TTyToolButton
+      object BtnHighlight: TTyColorToolButton
         Left = 472
         Top = 4
         Width = 44
         Action = ActHighlight
         ShowHint = True
-        Style = tbsDropDown
         IconFont = LucideFont
         GlyphName = 'highlighter'
         ShowCaption = False
-        OnArrowClick = ColorArrowClick
-        OnPaint = ColorBarPaint
+        SelectedColor = clYellow
+        Palette.Sections = [cpsNoColor, cpsTheme, cpsStandard, cpsRecent, cpsMoreColors]
       end
       object Sep8: TTyToolSeparator
         Left = 544
@@ -539,18 +536,17 @@ object MainForm: TMainForm
         GlyphName = 'grid-2x2'
         ShowCaption = False
       end
-      object BtnShading: TTyToolButton
+      object BtnShading: TTyColorToolButton
         Left = 960
         Top = 4
         Width = 44
         Action = ActShading
         ShowHint = True
-        Style = tbsDropDown
         IconFont = LucideFont
         GlyphName = 'paint-bucket'
         ShowCaption = False
-        OnArrowClick = ColorArrowClick
-        OnPaint = ColorBarPaint
+        SelectedColor = 14277081
+        Palette.Sections = [cpsNoColor, cpsTheme, cpsStandard, cpsRecent, cpsMoreColors]
       end
       object BtnMergeCells: TTySpeedButton
         Left = 1020
@@ -1974,47 +1970,5 @@ object MainForm: TMainForm
     )
     Left = 680
     Top = 160
-  end
-  object PopColors: TTyPopover
-    Content = PnlColors
-    Placement = ppBottom
-    ShowArrow = False
-    Left = 760
-    Top = 160
-  end
-  object PnlColors: TTyPanel
-    Left = 900
-    Height = 132
-    Top = 586
-    Width = 192
-    Visible = False
-    object BtnColorAuto: TTyButton
-      Left = 8
-      Height = 28
-      Top = 8
-      Width = 176
-      TabOrder = 0
-      TabStop = False
-      OnClick = ColorAutoClick
-      StyleClass = 'ghost'
-    end
-    object GridColors: TTyColorGrid
-      Left = 8
-      Height = 44
-      Top = 44
-      Width = 176
-      TabStop = False
-      OnChange = ColorGridChange
-    end
-    object BtnColorMore: TTyButton
-      Left = 8
-      Height = 28
-      Top = 96
-      Width = 176
-      TabOrder = 1
-      TabStop = False
-      OnClick = ColorMoreClick
-      StyleClass = 'ghost'
-    end
   end
 end

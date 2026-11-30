@@ -657,18 +657,6 @@ msgstr "文档 (*.rtf;*.txt)|*.rtf;*.txt|RTF 文档 (*.rtf)|*.rtf|纯文本 (*.t
 msgid "Rich text (*.rtf)|*.rtf|Text (*.txt)|*.txt"
 msgstr "RTF 文档 (*.rtf)|*.rtf|纯文本 (*.txt)|*.txt"
 
-#: umain.rstextcolortitle
-msgid "Text color"
-msgstr "文字颜色"
-
-#: umain.rshighlighttitle
-msgid "Highlight color"
-msgstr "突出显示颜色"
-
-#: umain.rsshadingtitle
-msgid "Shading color"
-msgstr "底色"
-
 #: umain.rsbadsize
 msgid "Give the size in points, for example 11 or 10.5."
 msgstr "请用磅数填写字号，例如 11 或 10.5。"

@@ -1,10 +1,10 @@
 object MainForm: TMainForm
   Left = 0
-  Height = 840
+  Height = 1000
   Top = 0
   Width = 1316
   Caption = 'Rich Inputs example'
-  ClientHeight = 840
+  ClientHeight = 1000
   ClientWidth = 1316
   Position = poScreenCenter
   LCLVersion = '4.4.0.0'
@@ -12,7 +12,7 @@ object MainForm: TMainForm
   TitleBar = Bar
   object Surface: TTyFormSurface
     Left = 0
-    Height = 840
+    Height = 1000
     Top = 0
     Width = 1300
     TabOrder = 0
@@ -529,5 +529,75 @@ object MainForm: TMainForm
       Caption = 'Lock the whole sheet — ValueListEditor.ReadOnly blocks every value cell'
       OnChange = SheetLockChange
     end
+    object L30: TTyLabel
+      Left = 800
+      Height = 20
+      Top = 652
+      Width = 220
+      Caption = 'Colour card (TTyColorPalette):'
+    end
+    object FPalette: TTyColorPalette
+      Left = 800
+      Height = 264
+      Top = 676
+      Width = 212
+      OnColorPicked = PaletteColorPicked
+    end
+    object L31: TTyLabel
+      Left = 1030
+      Height = 36
+      Top = 652
+      Width = 260
+      Caption = 'Colour tool buttons (TTyColorToolButton):'
+      WordWrap = True
+    end
+    object ToolsColor: TTyToolBar
+      Left = 1030
+      Height = 36
+      Top = 692
+      Width = 150
+      Align = alNone
+      ButtonHeight = 28
+      Indent = 4
+      ShowHint = True
+      StyleOverride = '--toolbar-icon-size: 16px;'
+      object BtnFontColor: TTyColorToolButton
+        Left = 4
+        Top = 4
+        Width = 44
+        Hint = 'Font colour'
+        ShowHint = True
+        IconFont = LucideFont
+        GlyphName = 'baseline'
+        ShowCaption = False
+        SelectedColor = clRed
+        OnApplyColor = ColorApplied
+      end
+      object BtnFill: TTyColorToolButton
+        Left = 50
+        Top = 4
+        Width = 44
+        Hint = 'Fill colour'
+        ShowHint = True
+        IconFont = LucideFont
+        GlyphName = 'paint-bucket'
+        ShowCaption = False
+        SelectedColor = clYellow
+        Palette.Sections = [cpsNoColor, cpsTheme, cpsStandard, cpsRecent, cpsMoreColors]
+        OnApplyColor = ColorApplied
+      end
+    end
+    object LblColorEcho: TTyLabel
+      Left = 1030
+      Height = 60
+      Top = 736
+      Width = 260
+      Caption = 'Applied: (click a button, or pick in a card)'
+      WordWrap = True
+    end
+  end
+  object LucideFont: TTyLucideIconFont
+    Left = 40
+    Top = 880
   end
 end

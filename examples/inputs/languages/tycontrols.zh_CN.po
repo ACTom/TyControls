@@ -391,6 +391,40 @@ msgstr "选择颜色"
 msgid "More…"
 msgstr "更多…"
 
+#: tycontrols.strconsts.rscolorpaletteautomatic
+msgid "Automatic"
+msgstr "自动"
+
+#: tycontrols.strconsts.rscolorpalettenocolor
+msgid "No Color"
+msgstr "无颜色"
+
+#: tycontrols.strconsts.rscolorpalettetheme
+msgid "Theme Colors"
+msgstr "主题颜色"
+
+#: tycontrols.strconsts.rscolorpalettestandard
+msgid "Standard Colors"
+msgstr "标准色"
+
+#: tycontrols.strconsts.rscolorpaletterecent
+msgid "Recent Colors"
+msgstr "最近使用的颜色"
+
+#: tycontrols.strconsts.rscolorpalettemore
+msgid "More Colors…"
+msgstr "其他颜色…"
+
+#: tycontrols.strconsts.rscolorvariantlighter
+#, object-pascal-format
+msgid "Lighter %d%%"
+msgstr "较浅 %d%%"
+
+#: tycontrols.strconsts.rscolorvariantdarker
+#, object-pascal-format
+msgid "Darker %d%%"
+msgstr "较深 %d%%"
+
 #: tycontrols.strconsts.rsdlgfonttitle
 msgid "Font"
 msgstr "字体"

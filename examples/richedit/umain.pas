@@ -9,10 +9,12 @@ unit umain;
   - the font box and the size box show the selection's font and size (empty when it has
     several) and apply what is chosen or typed; they are refreshed when the application is
     idle after the rich edit changed (the record the actions read), never per key;
-  - text colour, highlight and shading are split tool buttons: the button applies the colour
-    it shows (a bar under its glyph), the arrow drops a small palette - automatic or none, the
-    standard colours, More Colors... which opens the package's colour dialog; a colour chosen
-    there is the button's colour from then on;
+  - text colour, highlight and shading are TTyColorToolButtons bound to the colour actions: the
+    button applies the colour it shows (a bar under its glyph), the arrow drops a colour card -
+    automatic (text) or no colour (highlight, shading), the theme colours with their lighter and
+    darker rows, the standard colours, the recent ones, More Colors... which opens the package's
+    colour dialog; a colour picked is the button's colour from then on. All set in umain.lfm;
+    the button gives the action its colour before the action runs;
   - a TTyRichEditRuler above the text shows the paragraph's indents and tab stops, and
     dragging them formats the paragraphs;
   - the Table menu, grouped as Word groups it: Insert (a table, rows, columns), Delete (the
@@ -47,7 +49,7 @@ unit umain;
     (upagesample), shown as a help page and as a home page;
   - View: zoom, wrap mode, read only, plain text, the ruler, the skins and their dark mode.
   The window, the menus, the tool bars and the actions are in umain.lfm; the code here is the
-  application's part: files, the boxes and colour bars, the status bar, the skin menu. }
+  application's part: files, the boxes, the status bar, the skin menu. }
 
 {$mode objfpc}{$H+}
 
@@ -58,17 +60,14 @@ uses
   ActnList, tyControls.Controller, tyControls.Types, tyControls.Form, tyControls.BuiltinThemes, tyControls.Menu,
   tyControls.ToolBar, tyControls.GlyphButtons, tyControls.IconFont, tyControls.Icons.Lucide,
   tyControls.ComboBox, tyControls.FontComboBox, tyControls.FontSizeComboBox,
-  tyControls.Popover, tyControls.Panel, tyControls.Button, tyControls.ColorGrid,
-  tyControls.StatusBar, tyControls.Dialogs, tyControls.Dialogs.Color,
+  tyControls.ColorToolButton,
+  tyControls.StatusBar, tyControls.Dialogs,
   tyControls.Dialogs.FileDialog, tyControls.RichEdit.Model, tyControls.RichEdit.Attrs,
   tyControls.RichEdit.Layout, tyControls.ImageCollection,
   tyControls.RichEdit, tyControls.RichEdit.Ruler, tyControls.RichEdit.Actions,
   ulinkform, ubookmarkform, uviewerform, upageform, utableform, utablesample, usplitform;
 
 type
-  { CurrentStyle is protected: the bar's ink is the button's resolved text color. }
-  TToolButtonCrack = class(TTyToolButton);
-
   TMainForm = class(TTyForm)
     Surface: TTyFormSurface;
     Bar: TTyTitleBar;
@@ -104,8 +103,8 @@ type
     BtnSuperscript: TTySpeedButton;
     BtnSubscript: TTySpeedButton;
     Sep7: TTyToolSeparator;
-    BtnTextColor: TTyToolButton;
-    BtnHighlight: TTyToolButton;
+    BtnTextColor: TTyColorToolButton;
+    BtnHighlight: TTyColorToolButton;
     Sep8: TTyToolSeparator;
     BtnAlignLeft: TTySpeedButton;
     BtnAlignCenter: TTySpeedButton;
@@ -350,12 +349,7 @@ type
     PopRemoveLink: TMenuItem;
     Sep12: TTyToolSeparator;
     BtnBorders: TTyToolButton;
-    BtnShading: TTyToolButton;
-    PopColors: TTyPopover;
-    PnlColors: TTyPanel;
-    BtnColorAuto: TTyButton;
-    GridColors: TTyColorGrid;
-    BtnColorMore: TTyButton;
+    BtnShading: TTyColorToolButton;
     BtnMergeCells: TTySpeedButton;
     BtnSplitCell: TTySpeedButton;
     ActMergeCells: TTyRichEditMergeCells;
@@ -496,11 +490,6 @@ type
     procedure FontBoxKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure SizeBoxSelect(Sender: TObject);
     procedure SizeBoxKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure ColorArrowClick(Sender: TObject);
-    procedure ColorBarPaint(Sender: TObject);
-    procedure ColorAutoClick(Sender: TObject);
-    procedure ColorMoreClick(Sender: TObject);
-    procedure ColorGridChange(Sender: TObject);
     procedure PopEditorPopup(Sender: TObject);
     procedure ActInsertLinkGetLink(Sender: TObject; var AURL, AText: string; var AAllow: Boolean);
     procedure ActEditLinkExecute(Sender: TObject);
@@ -528,8 +517,6 @@ type
     procedure TablePropertiesBeforeExecute(Sender: TObject; var AProps: TTyRichTableProperties;
       var AAllow: Boolean);
   private
-    { The split colour button whose palette is open. }
-    FColorTarget: TTyToolButton;
     { The actions' record of the rich edit, and how many times it had asked when the boxes
       were last filled from it. }
     FBoxesAt: Integer;
@@ -541,10 +528,6 @@ type
     procedure ShowFormatInBoxes;
     procedure ApplyFontName(const AName: string);
     procedure ApplyFontSize(const AText: string);
-    procedure ShowColorBars;
-    function ColorAction(AButton: TTyToolButton): TAction;
-    procedure ApplyColor(AButton: TTyToolButton; AColor: TColor);
-    procedure ChooseColor(AButton: TTyToolButton; const ATitle: string);
     procedure Tell(const AText: string);
     procedure ShowCaret;
     procedure ShowZoom;
@@ -582,10 +565,7 @@ resourcestring
   rsTableBadSize = 'Give the size as rows x columns, for example 3 x 4.';
   rsOpenFilter   = 'Documents (*.rtf;*.txt)|*.rtf;*.txt|Rich text (*.rtf)|*.rtf|Text (*.txt)|*.txt|All files|*';
   rsSaveFilter   = 'Rich text (*.rtf)|*.rtf|Text (*.txt)|*.txt';
-  rsTextColorTitle = 'Text color';
-  rsHighlightTitle = 'Highlight color';
-  rsShadingTitle = 'Shading color';
-  rsBadSize      = 'Give the size in points, for example 11 or 10.5.';
+  rsBadSize     = 'Give the size in points, for example 11 or 10.5.';
   rsPicture      = 'Picture';
 
 procedure TMainForm.FormCreate(Sender: TObject);
@@ -612,7 +592,6 @@ begin
   MnuWrapWindow.Checked := True;
   FBoxesAt := -1;
   FTableAt := -1;
-  ShowColorBars;
   Application.AddOnIdleHandler(@AppIdle);
   ShowCaret;
   ShowZoom;
@@ -744,165 +723,31 @@ end;
 
 { ---- the colours ---- }
 
-{ The colour a split button applies is its action's: clDefault (text) and clNone (highlight,
-  shading) are "automatic" / "none", which the bar shows as an outline or the text's own ink. }
-function TMainForm.ColorAction(AButton: TTyToolButton): TAction;
-begin
-  if AButton = BtnTextColor then Result := ActTextColor
-  else if AButton = BtnShading then Result := ActShading
-  else Result := ActHighlight;
-end;
-
-function ColorOf(AAction: TAction): TColor;
-begin
-  if AAction is TTyRichEditTextColor then Result := TTyRichEditTextColor(AAction).Color
-  else if AAction is TTyRichEditCellShading then Result := TTyRichEditCellShading(AAction).Color
-  else Result := TTyRichEditHighlightColor(AAction).Color;
-end;
-
-{ The bars under the glyphs follow the actions' colours. }
-procedure TMainForm.ShowColorBars;
-begin
-  BtnTextColor.Invalidate;
-  BtnHighlight.Invalidate;
-  BtnShading.Invalidate;
-end;
-
-{ A bar under the glyph in the colour the button applies (Word's). Automatic text and the
-  outline are in the button's own text color (the theme's); no highlight / shading is an outline. The tool button
-  has no colour bar of its own, so the bar is drawn in its OnPaint, after the button. }
-procedure TMainForm.ColorBarPaint(Sender: TObject);
-var
-  b: TTyToolButton;
-  c, ink: TColor;
-  r: TRect;
-  s, mainRight, barW, barH: Integer;
-begin
-  b := TTyToolButton(Sender);
-  c := ColorOf(ColorAction(b));
-  s := b.Font.PixelsPerInch;
-  if s <= 0 then s := 96;
-  barW := MulDiv(16, s, 96);
-  barH := MulDiv(3, s, 96);
-  // the main area ends where the arrow zone begins
-  mainRight := b.Width;
-  while (mainRight > 0) and b.PointInArrow(mainRight - 1, b.Height div 2) do Dec(mainRight);
-  // the ink is the button's own resolved text color: no read back from the screen
-  ink := TyColorToLCL(TToolButtonCrack(b).CurrentStyle.TextColor);
-  r.Left := (mainRight - barW) div 2;
-  r.Right := r.Left + barW;
-  r.Bottom := b.Height - MulDiv(4, s, 96);
-  r.Top := r.Bottom - barH;
-  if (c = clNone) and (b <> BtnTextColor) then
-  begin
-    b.Canvas.Brush.Color := ink;
-    b.Canvas.FrameRect(r);
-  end
-  else
-  begin
-    if (c = clDefault) or (c = clNone) then c := ink;
-    b.Canvas.Brush.Color := c;
-    b.Canvas.FillRect(r);
-  end;
-end;
-
-{ The arrow: the palette drops under the button, its two buttons named as that button's menu
-  items are. }
-procedure TMainForm.ColorArrowClick(Sender: TObject);
-begin
-  FColorTarget := TTyToolButton(Sender);
-  if FColorTarget = BtnTextColor then
-  begin
-    BtnColorAuto.Caption := ActTextAuto.Caption;
-    BtnColorMore.Caption := ActTextChoose.Caption;
-  end
-  else if FColorTarget = BtnShading then
-  begin
-    BtnColorAuto.Caption := ActShadingNone.Caption;
-    BtnColorMore.Caption := ActShadingChoose.Caption;
-  end
-  else
-  begin
-    BtnColorAuto.Caption := ActHighlightNone.Caption;
-    BtnColorMore.Caption := ActHighlightChoose.Caption;
-  end;
-  GridColors.Selected := clNone;
-  PopColors.ShowFor(FColorTarget);
-end;
-
-{ A colour from the palette or the dialog: the button's colour from now on, and applied. }
-procedure TMainForm.ApplyColor(AButton: TTyToolButton; AColor: TColor);
-var
-  act: TAction;
-begin
-  act := ColorAction(AButton);
-  if act is TTyRichEditTextColor then TTyRichEditTextColor(act).Color := AColor
-  else if act is TTyRichEditCellShading then TTyRichEditCellShading(act).Color := AColor
-  else TTyRichEditHighlightColor(act).Color := AColor;
-  act.Execute;
-  ShowColorBars;
-end;
-
-procedure TMainForm.ColorGridChange(Sender: TObject);
-var
-  c: TColor;
-begin
-  c := GridColors.Selected;
-  GridColors.Selected := clNone;   // a palette is a menu: the same colour may be taken again
-  PopColors.Hide;
-  ApplyColor(FColorTarget, c);
-end;
-
-procedure TMainForm.ColorAutoClick(Sender: TObject);
-begin
-  PopColors.Hide;
-  if FColorTarget = BtnTextColor then ActTextAuto.Execute
-  else if FColorTarget = BtnShading then ActShadingNone.Execute
-  else ActHighlightNone.Execute;
-end;
-
-procedure TMainForm.ColorMoreClick(Sender: TObject);
-begin
-  PopColors.Hide;
-  if FColorTarget = BtnTextColor then ActTextChoose.Execute
-  else if FColorTarget = BtnShading then ActShadingChoose.Execute
-  else ActHighlightChoose.Execute;
-end;
-
-{ More Colors...: the package's colour dialog, started from the colour the button has. }
-procedure TMainForm.ChooseColor(AButton: TTyToolButton; const ATitle: string);
-var
-  c: TColor;
-  alpha: Byte;
-begin
-  c := ColorOf(ColorAction(AButton));
-  if (c = clDefault) or (c = clNone) then
-  begin
-    if AButton = BtnTextColor then c := clWindowText else c := clWindow;
-  end;
-  alpha := 255;
-  if not TySelectColor(ATitle, c, alpha) then Exit;
-  ApplyColor(AButton, c);
-end;
+{ The three colour buttons are TTyColorToolButtons bound to the colour actions in umain.lfm:
+  a click applies the button's colour, the arrow drops its card, a pick applies at once, and the
+  button writes its colour into the action before the action runs - no code here. The Format
+  and Table menus' Automatic / No ... and More Colors... items act through the same buttons. }
 
 procedure TMainForm.ActTextAutoExecute(Sender: TObject);
 begin
-  ApplyColor(BtnTextColor, clDefault);
+  BtnTextColor.SelectedColor := clDefault;
+  BtnTextColor.ApplyColor;
 end;
 
 procedure TMainForm.ActTextChooseExecute(Sender: TObject);
 begin
-  ChooseColor(BtnTextColor, rsTextColorTitle);
+  BtnTextColor.Palette.ChooseMoreColors;
 end;
 
 procedure TMainForm.ActHighlightNoneExecute(Sender: TObject);
 begin
-  ApplyColor(BtnHighlight, clNone);
+  BtnHighlight.SelectedColor := clNone;
+  BtnHighlight.ApplyColor;
 end;
 
 procedure TMainForm.ActHighlightChooseExecute(Sender: TObject);
 begin
-  ChooseColor(BtnHighlight, rsHighlightTitle);
+  BtnHighlight.Palette.ChooseMoreColors;
 end;
 
 { ---- View ---- }
@@ -979,7 +824,8 @@ end;
 
 procedure TMainForm.ActShadingNoneExecute(Sender: TObject);
 begin
-  ApplyColor(BtnShading, clNone);
+  BtnShading.SelectedColor := clNone;
+  BtnShading.ApplyColor;
 end;
 
 procedure TMainForm.ActShadingNoneUpdate(Sender: TObject);
@@ -993,7 +839,7 @@ end;
 
 procedure TMainForm.ActShadingChooseExecute(Sender: TObject);
 begin
-  ChooseColor(BtnShading, rsShadingTitle);
+  BtnShading.Palette.ChooseMoreColors;
 end;
 
 { Table Properties: the example's form (utableform) asks; what it names as changed - the lines

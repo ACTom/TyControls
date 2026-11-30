@@ -167,6 +167,26 @@ msgstr "CheckListBox: 0 · CheckComboBox: 0"
 msgid "Lock the whole sheet — ValueListEditor.ReadOnly blocks every value cell"
 msgstr "锁定整张表 —— ValueListEditor.ReadOnly 禁掉所有值单元格"
 
+#: tmainform.l30.caption
+msgid "Colour card (TTyColorPalette):"
+msgstr "颜色卡片(TTyColorPalette):"
+
+#: tmainform.l31.caption
+msgid "Colour tool buttons (TTyColorToolButton):"
+msgstr "颜色工具按钮(TTyColorToolButton):"
+
+#: tmainform.btnfontcolor.hint
+msgid "Font colour"
+msgstr "字体颜色"
+
+#: tmainform.btnfill.hint
+msgid "Fill colour"
+msgstr "填充颜色"
+
+#: tmainform.lblcolorecho.caption
+msgid "Applied: (click a button, or pick in a card)"
+msgstr "已应用:(点按钮,或在卡片里选色)"
+
 #: tmainform.bar.caption
 msgid "Rich Inputs  · TyControls"
 msgstr "富输入  · TyControls"
@@ -220,6 +240,16 @@ msgstr "发送到打印机"
 #: umain.rsadvwritedisk
 msgid "Write to disk"
 msgstr "写入磁盘"
+
+#: umain.rsappliedfmt
+#, object-pascal-format
+msgid "Applied by %s: %s"
+msgstr "%s 应用了:%s"
+
+#: umain.rscardpickedfmt
+#, object-pascal-format
+msgid "Picked in the card: %s"
+msgstr "在卡片里选了:%s"
 
 #: umain.rschangedfmt
 #, object-pascal-format
