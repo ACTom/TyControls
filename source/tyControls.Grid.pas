@@ -1676,10 +1676,14 @@ type
     { The tree lines through row ARow's tree cell (--grid-tree-lines), clipped to it; drawn
       under its text. Nothing under the default, none. }
     procedure DrawTreeLines(P: TTyPainter; ARow: Integer; const AFrame: TTyStyleSet);
-    { Row ARow's mark in ARect (TreeToggleRect, the hit rectangle whatever it looks like):
-      the chevron, or under plus-minus the boxed +/- on the row's own line. }
+    { Row ARow's mark in ARect (TreeMarkRect): the chevron, or under plus-minus the boxed
+      +/- on the row's own line; clipped to the part of the cell in view. }
     procedure DrawTreeMark(P: TTyPainter; ARow: Integer; const ARect: TRect;
       ACollapsed: Boolean; AColor: TTyColor; const AFrame: TTyStyleSet);
+    { #287. The rectangle of row ARow's mark in the WHOLE tree cell, as its text is laid out
+      in it, in screen coordinates; empty when the row has no mark. TreeToggleRect is this
+      cut to the part of the cell in view. }
+    function  TreeMarkRect(ARow: Integer): TRect;
 
     { 单元格内容。基类不画任何内容(它不知道数据从哪来)——由派生类改写。
       在 chrome 之后、格线之前调用。 }
@@ -8898,7 +8902,7 @@ procedure TTyCustomGrid.DrawTreeLines(P: TTyPainter; ARow: Integer;
 var
   kind: TTyTreeLinesKind;
   pen: TTyTreeLinePen;
-  vis, cellR, oldClip, clipR: TRect;
+  vis, cell, cellR, oldClip, clipR: TRect;
   sz, slot, a, aSlot, half, rowTop, rowH: Integer;
 
   { a reading-space x on screen: one pixel reflected as ToScreenRect reflects a rect }
@@ -8913,10 +8917,12 @@ begin
   if kind = tlkNone then Exit;
   vis := CellVisibleRect(FTreeColumn, ARow);
   if IsRectEmpty(vis) then Exit;
-  { the geometry TreeToggleRect gives the mark, so that the lines meet it }
-  cellR := ToReadingRect(vis);
-  rowTop := vis.Top;
-  rowH := vis.Bottom - vis.Top;
+  { the geometry TreeMarkRect gives the mark, so that the lines meet it: laid out in the
+    whole cell (#287), as its text is, and cut below to the part in view }
+  cell := CellRect(FTreeColumn, ARow);
+  cellR := ToReadingRect(cell);
+  rowTop := cell.Top;
+  rowH := cell.Bottom - cell.Top;
   sz := ScaleI(FTreeIndent);
   if sz > rowH then sz := rowH;
   pen := TyTreeLinePen(P, TreeLineColor(AFrame),
@@ -8952,27 +8958,46 @@ end;
 procedure TTyCustomGrid.DrawTreeMark(P: TTyPainter; ARow: Integer; const ARect: TRect;
   ACollapsed: Boolean; AColor: TTyColor; const AFrame: TTyStyleSet);
 var
-  vis, cellR: TRect;
+  vis, cell, cellR, oldClip, clipR: TRect;
   sz: Integer;
 begin
-  if not TreeMarkBoxed then
-  begin
-    DrawToggleGlyph(P, ARect, ACollapsed, AColor);
-    Exit;
-  end;
-  { the box sits on the row's own line, where the classic elbow stops at its edges }
+  { #287: laid out in the whole cell, drawn only where the cell is in view (and where this
+    paint paints) }
   vis := CellVisibleRect(FTreeColumn, ARow);
-  cellR := ToReadingRect(vis);
-  sz := ScaleI(FTreeIndent);
-  if sz > vis.Bottom - vis.Top then sz := vis.Bottom - vis.Top;
-  TyTreeExpanderBox(P,
-    ToScreenRect(Rect(TreeSlotLineX(cellR, TreeSlotLevel(ARow), sz), 0,
-      TreeSlotLineX(cellR, TreeSlotLevel(ARow), sz) + 1, 1)).Left,
-    vis.Top + (vis.Bottom - vis.Top) div 2,
-    TyTreeBoxHalf(P, vis.Bottom - vis.Top), TreeLineColor(AFrame), AColor, not ACollapsed);
+  oldClip := P.Bitmap.ClipRect;
+  if not IntersectRect(clipR, oldClip, P.Dev(vis)) then Exit;
+  P.Bitmap.ClipRect := clipR;
+  try
+    if not TreeMarkBoxed then
+    begin
+      DrawToggleGlyph(P, ARect, ACollapsed, AColor);
+      Exit;
+    end;
+    { the box sits on the row's own line, where the classic elbow stops at its edges }
+    cell := CellRect(FTreeColumn, ARow);
+    cellR := ToReadingRect(cell);
+    sz := ScaleI(FTreeIndent);
+    if sz > cell.Bottom - cell.Top then sz := cell.Bottom - cell.Top;
+    TyTreeExpanderBox(P,
+      ToScreenRect(Rect(TreeSlotLineX(cellR, TreeSlotLevel(ARow), sz), 0,
+        TreeSlotLineX(cellR, TreeSlotLevel(ARow), sz) + 1, 1)).Left,
+      cell.Top + (cell.Bottom - cell.Top) div 2,
+      TyTreeBoxHalf(P, cell.Bottom - cell.Top), TreeLineColor(AFrame), AColor, not ACollapsed);
+  finally
+    P.Bitmap.ClipRect := oldClip;
+  end;
 end;
 
 function TTyCustomGrid.TreeToggleRect(ARow: Integer): TRect;
+begin
+  { #287: what is drawn of the mark, and so what can be clicked: the mark's rectangle in the
+    whole cell cut to the part of the cell in view. A click on the part of a mark that is
+    under the frozen columns or out of view hits nothing. }
+  if not IntersectRect(Result, TreeMarkRect(ARow), CellVisibleRect(FTreeColumn, ARow)) then
+    Result := Rect(0, 0, 0, 0);
+end;
+
+function TTyCustomGrid.TreeMarkRect(ARow: Integer): TRect;
 var
   cell, cellR: TRect;
   ind, sz, cx, cy, slot: Integer;
@@ -8983,7 +9008,9 @@ begin
   slot := TreeSlotLevel(ARow);
   if slot < 0 then Exit;                       { #280: --grid-tree-root: 0, a root }
 
-  cell := CellVisibleRect(FTreeColumn, ARow);
+  { #287: the whole cell, as the text is laid out in it -- not the part in view, which put the
+    mark of a cell half under the frozen columns 30 px further in, on top of its text }
+  cell := CellRect(FTreeColumn, ARow);
   if IsRectEmpty(cell) then Exit;
 
   ind := ScaleI(FTreeIndent);
@@ -9772,7 +9799,9 @@ begin
       textR := ToScreenRect(textR);
       if (FTreeColumn >= 0) and (colIdx = FTreeColumn) then
       begin
-        treeTg := TreeToggleRect(dataRow);
+        { #287: the whole mark, laid out in the whole cell; DrawTreeMark cuts it to the part
+          in view, which is what TreeToggleRect answers for a click }
+        treeTg := TreeMarkRect(dataRow);
         if not IsRectEmpty(treeTg) then
         begin
           { 展开时朝下、折叠时朝阅读前进的方向 —— 与分组行的三角同一个约定,

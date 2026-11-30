@@ -196,6 +196,8 @@ type
     procedure TestRootZeroStartsWhereAPlainCellsTextWould;
     procedure TestTheMarkIsHitWhereItIsDrawn;
     procedure TestRightToLeftMirrorsTheLines;
+    procedure TestTheMarkKeepsItsPlaceInACellUnderTheFrozenColumns;
+    procedure TestTheMarkKeepsItsPlaceInARowPartlyInView;
     { T5: keys and double-click (#281) }
     procedure TestAltRightExpandsACollapsedNode;
     procedure TestAltLeftCollapsesThenGoesToTheParent;
@@ -1786,6 +1788,113 @@ begin
       RedIn(bmp, Rect(band.Left, band.Top, band.Left + 16, band.Bottom)));
   finally
     bmp.Free;
+  end;
+end;
+
+var
+  GFirstDiff: string = '';    { where DiffShifted found its first difference, for the message }
+
+{ Pixels of AB in ARect that differ from AA's at the same place moved by (ADx, ADy). }
+function DiffShifted(AA, AB: TBGRABitmap; const ARect: TRect; ADx, ADy: Integer): Integer;
+var
+  x, y: Integer;
+  pa, pb: TBGRAPixel;
+begin
+  Result := 0;
+  for y := ARect.Top to ARect.Bottom - 1 do
+    for x := ARect.Left to ARect.Right - 1 do
+    begin
+      pa := AA.GetPixel(x + ADx, y + ADy);
+      pb := AB.GetPixel(x, y);
+      if (pa.red <> pb.red) or (pa.green <> pb.green) or (pa.blue <> pb.blue) then
+      begin
+        if Result = 0 then
+          GFirstDiff := Format(' first at (%d,%d): %d,%d,%d vs %d,%d,%d',
+            [x, y, pb.red, pb.green, pb.blue, pa.red, pa.green, pa.blue]);
+        Inc(Result);
+      end;
+    end;
+end;
+
+{ Breaks when the mark and the lines are laid out in the part of the tree cell in view
+  (CellVisibleRect in TreeMarkRect / DrawTreeLines / DrawTreeMark) instead of the whole cell. }
+procedure TTyGridTreeTest.TestTheMarkKeepsItsPlaceInACellUnderTheFrozenColumns;
+var
+  a, b: TBGRABitmap;
+  cell, vis, tg: TRect;
+  before, r, d: Integer;
+begin
+  MakeTree(FOUR);
+  FG.TreeColumn := 1;                     { not the first column, and not a frozen one }
+  TTyColumn(FG.Header.Columns.Items[1]).Width := 200;
+  FG.FixedCols := 1;
+  FG.SetBounds(0, 0, 300, 300);
+  FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-expander: plus-minus; ' +
+    '--grid-tree-lines-color: #ff0000';
+  before := FG.TreeToggleRect(2).Left - FG.CellRect(1, 2).Left;
+  a := FG.Render;
+  FG.SetScrollXPx(30);                    { the tree column now starts 30 px under column 0 }
+  b := FG.Render;
+  try
+    cell := FG.CellRect(1, 2);
+    AssertEquals('the level 2 mark keeps its offset from the cell''s own left edge',
+      before, FG.TreeToggleRect(2).Left - cell.Left);
+    { what is in view of the tree column is the unscrolled picture, 30 px along }
+    for r := 0 to 7 do
+    begin
+      vis := FG.CellVisibleRect(1, r);
+      cell := FG.CellRect(1, r);
+      vis.Right := cell.Left + FG.ContentLeft(r);
+      if vis.Right <= vis.Left then Continue;
+      d := DiffShifted(a, b, vis, 30, 0);
+      AssertEquals('row ' + IntToStr(r) + ': lines and mark moved with the cell', 0, d);
+    end;
+    { row 1's mark is half under column 0: only the part in view is clicked }
+    cell := FG.CellRect(1, 1);
+    vis := FG.CellVisibleRect(1, 1);
+    tg := FG.TreeToggleRect(1);
+    AssertEquals('the hit starts where the cell comes into view', vis.Left, tg.Left);
+    AssertEquals('and ends where the mark does', cell.Left + 2 * 16, tg.Right);
+    AssertTrue('row 0''s mark is all under column 0: nothing to hit',
+      IsRectEmpty(FG.TreeToggleRect(0)));
+    FG.ClickAt(tg.Left + 1, (tg.Top + tg.Bottom) div 2);
+    AssertTrue('a click on the part in view toggles it', FG.NodeCollapsed(1));
+  finally
+    a.Free;
+    b.Free;
+  end;
+end;
+
+{ Breaks as the test above, for the vertical: a row half out of view centred its mark and its
+  elbow on the part in view. }
+procedure TTyGridTreeTest.TestTheMarkKeepsItsPlaceInARowPartlyInView;
+var
+  a, b: TBGRABitmap;
+  cell, tg: TRect;
+  d: Integer;
+begin
+  MakeWideFour;
+  FG.SetBounds(0, 0, 400, 100);
+  FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-expander: plus-minus; ' +
+    '--grid-tree-lines-color: #ff0000';
+  a := FG.Render;
+  FG.ScrollBy(10);                        { row 0 is half out of view at the top }
+  FG.Forget;
+  b := FG.Render;
+  try
+    cell := FG.CellRect(0, 0);
+    AssertEquals('precondition: row 0 starts above the view', -10, cell.Top);
+    GFirstDiff := '';
+    { down to 60: below that the unscrolled picture reaches the bottom edge's scroll bar }
+    d := DiffShifted(a, b, Rect(cell.Left, 0, cell.Left + 16, 60), 0, 10);
+    AssertEquals('the slot of row 0 (its box, its elbow, its line through its children) ' +
+      'is the unscrolled picture 10 px up' + GFirstDiff, 0, d);
+    tg := FG.TreeToggleRect(0);
+    AssertEquals('the hit is the part of the mark in view', 0, tg.Top);
+    AssertEquals('and ends where the mark does', cell.Top + 2 + 16, tg.Bottom);
+  finally
+    a.Free;
+    b.Free;
   end;
 end;
 
