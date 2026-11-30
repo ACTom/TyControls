@@ -197,6 +197,7 @@ type
     procedure TestTheMarkIsHitWhereItIsDrawn;
     procedure TestRightToLeftMirrorsTheLines;
     procedure TestDashedLinesKeepTheirPlaceWhenTheGridScrolls;
+    procedure TestAnEmptyTreeCellShowsItsMark;
     procedure TestTheMarkKeepsItsPlaceInACellUnderTheFrozenColumns;
     procedure TestTheMarkKeepsItsPlaceInARowPartlyInView;
     { T5: keys and double-click (#281) }
@@ -1908,6 +1909,49 @@ begin
   finally
     a.Free;
     b.Free;
+  end;
+end;
+
+{ Breaks when the cell renderer skips the mark of a tree cell whose text is empty (the check
+  for an empty cell coming before the mark in RenderCells): the lines and the hit rectangle
+  stay, the mark is not drawn. }
+procedure TTyGridTreeTest.TestAnEmptyTreeCellShowsItsMark;
+var
+  pass, d, ink, x, y: Integer;
+  a, b: TBGRABitmap;
+  slot, tg: TRect;
+  p: TBGRAPixel;
+begin
+  for pass := 0 to 1 do
+  begin
+    MakeWideFour;
+    if pass = 1 then
+      FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-expander: plus-minus; ' +
+        '--grid-tree-lines-color: #ff0000';
+    slot := FG.CellRect(0, 1);
+    slot.Right := slot.Left + FG.ContentLeft(1);   { the indent, left of the text }
+    tg := FG.TreeToggleRect(1);
+    a := FG.Render;
+    FG.Cells[0, 1] := '';
+    b := FG.Render;
+    try
+      ink := 0;
+      for y := tg.Top to tg.Bottom - 1 do
+        for x := tg.Left to tg.Right - 1 do
+        begin
+          p := b.GetPixel(x, y);
+          if p.red + p.green + p.blue < 600 then Inc(ink);
+        end;
+      AssertTrue('pass ' + IntToStr(pass) + ': the empty cell''s mark has ink', ink > 3);
+      GFirstDiff := '';
+      d := DiffShifted(a, b, slot, 0, 0);
+      AssertEquals('pass ' + IntToStr(pass) + ': the indent looks as it did with text' +
+        GFirstDiff, 0, d);
+    finally
+      a.Free;
+      b.Free;
+    end;
+    FreeAndNil(FG);
   end;
 end;
 
