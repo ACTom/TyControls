@@ -9395,7 +9395,7 @@ var
   kind: TTyTreeLinesKind;
   pen: TTyTreeLinePen;
   vis, cell, cellR, oldClip, clipR: TRect;
-  sz, slot, a, aSlot, half, rowTop, rowH: Integer;
+  sz, slot, a, aSlot, half, rowTop, rowH, contentTop: Integer;
 
   { a reading-space x on screen: one pixel reflected as ToScreenRect reflects a rect }
   function PX(AX: Integer): Integer;
@@ -9417,8 +9417,14 @@ begin
   rowH := cell.Bottom - cell.Top;
   sz := ScaleI(FTreeIndent);
   if sz > rowH then sz := rowH;
+  { #280: the dash pattern is anchored to the content, as the tree view's is: its origin is
+    where the content's top and this cell's left edge are on screen. It was the screen's top
+    edge, and a grid keeps its picture when it scrolls and paints only the strip that comes
+    into view -- the dashes of that strip did not meet the ones kept unless the scroll was a
+    whole number of dash periods. }
+  TyGridRowExtent(DataToDisplay(ARow), GridMetrics, contentTop, a);
   pen := TyTreeLinePen(P, TreeLineColor(AFrame),
-    Trim(StyleToken('--grid-tree-lines-style', 'solid')), vis.Left, 0);
+    Trim(StyleToken('--grid-tree-lines-style', 'solid')), cell.Left, cell.Top - contentTop);
   oldClip := P.Bitmap.ClipRect;
   if not IntersectRect(clipR, oldClip, P.Dev(vis)) then Exit;
   P.Bitmap.ClipRect := clipR;

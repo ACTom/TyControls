@@ -196,6 +196,7 @@ type
     procedure TestRootZeroStartsWhereAPlainCellsTextWould;
     procedure TestTheMarkIsHitWhereItIsDrawn;
     procedure TestRightToLeftMirrorsTheLines;
+    procedure TestDashedLinesKeepTheirPlaceWhenTheGridScrolls;
     procedure TestTheMarkKeepsItsPlaceInACellUnderTheFrozenColumns;
     procedure TestTheMarkKeepsItsPlaceInARowPartlyInView;
     { T5: keys and double-click (#281) }
@@ -1814,6 +1815,100 @@ begin
         Inc(Result);
       end;
     end;
+end;
+
+{ Breaks when the dash pattern of the tree lines takes its phase from the screen (the pen's
+  origin in DrawTreeLines) rather than from the content: the grid keeps its picture when it
+  scrolls and paints only the strip that comes into view, and that strip's dashes then do not
+  meet the kept ones unless the scroll is a whole number of dash periods. }
+procedure TTyGridTreeTest.TestDashedLinesKeepTheirPlaceWhenTheGridScrolls;
+const
+  STYLES: array[0..2] of string = ('dotted', '6px 3px', 'solid');
+  STEPS: array[0..1] of Integer = (21, 1);
+var
+  lv: array of Integer;
+  i, s, k, before, d, y, maxRun, maxGap: Integer;
+  a, b: TBGRABitmap;
+  strip: TRect;
+  px: TBGRAPixel;
+begin
+  SetLength(lv, 100);
+  for i := 0 to 99 do if i = 0 then lv[i] := 0 else lv[i] := 1;
+  for s := 0 to High(STYLES) do
+    for k := 0 to High(STEPS) do
+    begin
+      MakeTree(lv);
+      FG.DefaultRowHeight := 21;            { not a whole number of either period }
+      TTyColumn(FG.Header.Columns.Items[0]).Width := 200;
+      FG.StyleOverride := '--grid-tree-lines: guides; --grid-tree-lines-style: ' + STYLES[s] +
+        '; --grid-tree-lines-color: #ff0000';
+      a := FG.Render;                       { a full frame: the picture to keep }
+      a.Free;
+      before := FG.FastFrames;
+      FG.ScrollBy(STEPS[k]);
+      a := FG.Render;
+      FG.Forget;
+      b := FG.Render;                       { the same content, painted whole }
+      try
+        AssertTrue('precondition: the scroll took the fast path', FG.FastFrames > before);
+        strip := FG.CellRect(0, 50);
+        strip := Rect(strip.Left, 0, strip.Left + 16, FG.Height);   { row 0's guide's slot }
+        GFirstDiff := '';
+        d := DiffShifted(b, a, strip, 0, 0);
+        AssertEquals(Format('%s, scrolled by %d: the fast frame is the full repaint%s',
+          [STYLES[s], STEPS[k], GFirstDiff]), 0, d);
+        if s = 1 then
+        begin
+          { and one pattern runs down through the rows, not one started again in each: every
+            pixel of the guide is what the pixel one period (9 px) further down is, across
+            the rows of 21 px (a grid line's pixel, neither red nor white, is passed over) }
+          maxRun := 0;
+          maxGap := 0;
+          for y := 0 to strip.Bottom - 40 do
+          begin
+            px := b.GetPixel(strip.Left + 8, y);
+            if not (IsRed(b, strip.Left + 8, y)
+                    or ((px.red = 255) and (px.green = 255) and (px.blue = 255))) then Continue;
+            px := b.GetPixel(strip.Left + 8, y + 9);
+            if not (IsRed(b, strip.Left + 8, y + 9)
+                    or ((px.red = 255) and (px.green = 255) and (px.blue = 255))) then Continue;
+            Inc(maxGap);
+            if IsRed(b, strip.Left + 8, y) <> IsRed(b, strip.Left + 8, y + 9) then Inc(maxRun);
+          end;
+          AssertTrue('precondition: pixels compared', maxGap > 100);
+          AssertEquals('pixels unlike the one a period below', 0, maxRun);
+        end;
+      finally
+        a.Free;
+        b.Free;
+      end;
+      FreeAndNil(FG);
+    end;
+  { across too: a tree column that scrolls under a frozen one keeps its dashes on its lines }
+  MakeTree(FOUR);
+  FG.TreeColumn := 1;
+  TTyColumn(FG.Header.Columns.Items[1]).Width := 200;
+  FG.FixedCols := 1;
+  FG.SetBounds(0, 0, 300, 300);
+  FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-lines-style: 6px 3px; ' +
+    '--grid-tree-lines-color: #ff0000';
+  a := FG.Render;
+  FG.SetScrollXPx(30);
+  b := FG.Render;
+  try
+    for i := 0 to 7 do
+    begin
+      strip := FG.CellVisibleRect(1, i);
+      strip.Right := FG.CellRect(1, i).Left + FG.ContentLeft(i);
+      if strip.Right <= strip.Left then Continue;
+      GFirstDiff := '';
+      d := DiffShifted(a, b, strip, 30, 0);
+      AssertEquals('row ' + IntToStr(i) + ', scrolled across by 30' + GFirstDiff, 0, d);
+    end;
+  finally
+    a.Free;
+    b.Free;
+  end;
 end;
 
 { Breaks when the mark and the lines are laid out in the part of the tree cell in view
