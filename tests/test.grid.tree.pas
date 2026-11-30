@@ -29,6 +29,8 @@ type
     function  RankOf(ARow: Integer): Integer;
     function  ContentLeft(ARow: Integer): Integer;
     function  Render: TBGRABitmap;
+    procedure TypeChar(AChar: Char);
+    function  EditorText: string;
   end;
 
   TTvRenderAccess = class(TTyTreeView)
@@ -160,6 +162,16 @@ type
     procedure TestRootZeroStartsWhereAPlainCellsTextWould;
     procedure TestTheMarkIsHitWhereItIsDrawn;
     procedure TestRightToLeftMirrorsTheLines;
+    { T5: keys and double-click (#281) }
+    procedure TestAltRightExpandsACollapsedNode;
+    procedure TestAltLeftCollapsesThenGoesToTheParent;
+    procedure TestAltArrowsDoNotMoveSidewaysInATree;
+    procedure TestAltArrowsMoveTheCursorWhenThereIsNoTree;
+    procedure TestNumpadKeysWorkInACellThatCannotBeEdited;
+    procedure TestNumpadPlusStillTypesInAnEditableCell;
+    procedure TestDoubleClickOnATreeCellThatCannotBeEditedTogglesIt;
+    procedure TestDoubleClickOnTheMarkTogglesNothingMore;
+    procedure TestDoubleClickOnAnEditableTreeCellStillEdits;
   end;
 
 implementation
@@ -222,6 +234,18 @@ begin
   finally
     bmp.Free;
   end;
+end;
+
+procedure TTreeGrid.TypeChar(AChar: Char);
+var c: Char;
+begin
+  c := AChar;
+  KeyPress(c);
+end;
+
+function TTreeGrid.EditorText: string;
+begin
+  Result := InlineEditor.Text;
 end;
 
 { ---- fixture ---- }
@@ -1390,6 +1414,157 @@ begin
   finally
     bmp.Free;
   end;
+end;
+
+{ ---- T5: keys and double-click ---- }
+
+{ Breaks when Alt+Right does not expand the cursor's node, or expands what it should not. }
+procedure TTyGridTreeTest.TestAltRightExpandsACollapsedNode;
+begin
+  MakeTree(FOUR);
+  FG.CollapseNode(1);
+  FG.Row := 1;
+  FG.Col := 0;
+  AssertTrue('consumed', FG.PressKey(VK_RIGHT, [ssAlt]));
+  AssertFalse('row 1 expanded', FG.NodeCollapsed(1));
+  FG.CollapseNode(2);
+  FG.Row := 3;
+  FG.PressKey(VK_RIGHT, [ssAlt]);
+  AssertEquals('a leaf: nothing happens to it or its parent', '2', CollapsedRows);
+  AssertEquals(3, FG.Row);
+  { right to left the arrows follow the eye, as the cursor's do: Left opens }
+  FG.BiDiMode := bdRightToLeft;
+  FG.Row := 2;
+  FG.PressKey(VK_LEFT, [ssAlt]);
+  AssertEquals('mirrored: Alt+Left expands', '', CollapsedRows);
+  FG.PressKey(VK_RIGHT, [ssAlt]);
+  AssertEquals('and Alt+Right collapses', '2', CollapsedRows);
+end;
+
+{ Breaks when Alt+Left does not collapse an expanded node, or does not go to the parent of a
+  collapsed node or a leaf. }
+procedure TTyGridTreeTest.TestAltLeftCollapsesThenGoesToTheParent;
+begin
+  MakeTree(FOUR);
+  FG.Row := 1;
+  FG.Col := 0;
+  AssertTrue('consumed', FG.PressKey(VK_LEFT, [ssAlt]));
+  AssertEquals('collapsed', '1', CollapsedRows);
+  AssertEquals('the cursor stays', 1, FG.Row);
+  FG.PressKey(VK_LEFT, [ssAlt]);
+  AssertEquals('already collapsed: to the parent', 0, FG.Row);
+  AssertEquals('nothing else changes', '1', CollapsedRows);
+  FG.Row := 4;
+  FG.PressKey(VK_LEFT, [ssAlt]);
+  AssertEquals('a leaf: to its parent', 1, FG.Row);
+  FG.Row := 6;
+  FG.CollapseNode(6);
+  FG.PressKey(VK_LEFT, [ssAlt]);
+  AssertEquals('a collapsed root has no parent: it stays', 6, FG.Row);
+end;
+
+{ Breaks when Alt+arrows move the cursor sideways while there is a tree. }
+procedure TTyGridTreeTest.TestAltArrowsDoNotMoveSidewaysInATree;
+begin
+  MakeTree(FOUR);
+  FG.Row := 3;
+  FG.Col := 1;
+  FG.PressKey(VK_RIGHT, [ssAlt]);
+  AssertEquals('Alt+Right', 1, FG.Col);
+  FG.Row := 5;
+  FG.PressKey(VK_LEFT, [ssAlt]);
+  AssertEquals('Alt+Left', 1, FG.Col);
+  AssertEquals('to the parent, from any column', 0, FG.Row);
+end;
+
+{ Breaks when the tree keys take Alt+arrows from a grid without a tree. }
+procedure TTyGridTreeTest.TestAltArrowsMoveTheCursorWhenThereIsNoTree;
+begin
+  MakeTree(FOUR);
+  FG.TreeColumn := -1;
+  FG.Row := 1;
+  FG.Col := 1;
+  FG.PressKey(VK_RIGHT, [ssAlt]);
+  AssertEquals('as before', 2, FG.Col);
+  FG.PressKey(VK_LEFT, [ssAlt]);
+  AssertEquals('as before', 1, FG.Col);
+end;
+
+{ Breaks when numpad + - * do nothing for the tree in a cell that cannot be edited. }
+procedure TTyGridTreeTest.TestNumpadKeysWorkInACellThatCannotBeEdited;
+begin
+  MakeTree(FOUR);
+  (FG.Header.Columns.Items[0] as TTyGridColumn).ReadOnly := True;
+  FG.Row := 1;
+  FG.Col := 0;
+  AssertTrue('- consumed', FG.PressKey(VK_SUBTRACT, []));
+  AssertEquals('- collapses', '1', CollapsedRows);
+  AssertTrue('+ consumed', FG.PressKey(VK_ADD, []));
+  AssertEquals('+ expands', '', CollapsedRows);
+  FG.PressKey(VK_SUBTRACT, []);
+  FG.PressKey(VK_SUBTRACT, []);
+  AssertEquals('- on a collapsed node: to the parent', 0, FG.Row);
+  FG.CollapseAllNodes;
+  AssertTrue('* consumed', FG.PressKey(VK_MULTIPLY, []));
+  AssertEquals('* expands everything below row 0, not row 6', '6', CollapsedRows);
+  FG.ReadOnly := True;
+  (FG.Header.Columns.Items[0] as TTyGridColumn).ReadOnly := False;
+  FG.PressKey(VK_SUBTRACT, []);
+  AssertEquals('a read-only grid cannot be edited either', '0,6', CollapsedRows);
+end;
+
+{ Breaks when the numpad keys are taken from a cell that can be edited. }
+procedure TTyGridTreeTest.TestNumpadPlusStillTypesInAnEditableCell;
+begin
+  MakeTree(FOUR);
+  FG.CollapseNode(1);
+  FG.Row := 1;
+  FG.Col := 0;
+  AssertFalse('not consumed', FG.PressKey(VK_ADD, []));
+  AssertEquals('the node is left alone', '1', CollapsedRows);
+  FG.TypeChar('+');
+  AssertTrue('it starts typing, as it did', FG.Editing);
+  AssertEquals('+', FG.EditorText);
+end;
+
+{ Breaks when a double-click on a tree cell that cannot be edited does not toggle its node. }
+procedure TTyGridTreeTest.TestDoubleClickOnATreeCellThatCannotBeEditedTogglesIt;
+var r: TRect;
+begin
+  MakeTree(FOUR);
+  (FG.Header.Columns.Items[0] as TTyGridColumn).ReadOnly := True;
+  r := FG.CellVisibleRect(0, 1);
+  FG.DoubleClickAt(r.Right - 5, (r.Top + r.Bottom) div 2);
+  AssertEquals('toggled', '1', CollapsedRows);
+  FG.DoubleClickAt(r.Right - 5, (r.Top + r.Bottom) div 2);
+  AssertEquals('and back', '', CollapsedRows);
+  r := FG.CellVisibleRect(1, 2);
+  FG.DoubleClickAt(r.Right - 5, (r.Top + r.Bottom) div 2);
+  AssertEquals('only on the tree column', '', CollapsedRows);
+end;
+
+{ Breaks when the double-click toggles once more after its two presses on the mark did. }
+procedure TTyGridTreeTest.TestDoubleClickOnTheMarkTogglesNothingMore;
+var r: TRect;
+begin
+  MakeTree(FOUR);
+  (FG.Header.Columns.Items[0] as TTyGridColumn).ReadOnly := True;
+  HookEvents;
+  r := FG.TreeToggleRect(1);
+  FG.DoubleClickAt((r.Left + r.Right) div 2, (r.Top + r.Bottom) div 2);
+  AssertEquals('one toggle per press, none for the double-click', 'C1 c1 E1 e1 ', FLog);
+  AssertEquals('', CollapsedRows);
+end;
+
+{ Breaks when a double-click on an editable tree cell toggles instead of editing. }
+procedure TTyGridTreeTest.TestDoubleClickOnAnEditableTreeCellStillEdits;
+var r: TRect;
+begin
+  MakeTree(FOUR);
+  r := FG.CellVisibleRect(0, 1);
+  FG.DoubleClickAt(r.Right - 5, (r.Top + r.Bottom) div 2);
+  AssertEquals('not toggled', '', CollapsedRows);
+  AssertTrue('edits, as before', FG.Editing);
 end;
 
 { ---- T4: the tree view keeps its look ---- }
