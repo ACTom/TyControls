@@ -85,6 +85,19 @@ procedure GOfficeListBox(b: TBGRABitmap); begin RRect(b,3,5,21,19,2,Ink); FillRR
 procedure GOfficeComboBox(b: TBGRABitmap); begin RRect(b,3,7,21,17,2,Ink); FillRRect(b,5,9,12,11,0.4,Faint); Line(b,5,13.4,12,13.4,Faint,1.1); PolyL(b,[PointF(15.5,10.8),PointF(17.5,13),PointF(19.5,10.8)],Ink,1.3); end;
 { TTyColorGrid: a 3x3 grid of colour swatches with one selected (accent ring) }
 procedure GColorGrid(b: TBGRABitmap); begin FillRRect(b,5,5,9.5,9.5,0.6,Acc); FillRRect(b,10.5,5,15,9.5,0.6,Faint); FillRRect(b,16,5,20.5,9.5,0.6,Ink); FillRRect(b,5,10.5,9.5,15,0.6,Faint); FillRRect(b,10.5,10.5,15,15,0.6,Ink); FillRRect(b,16,10.5,20.5,15,0.6,Acc); FillRRect(b,5,16,9.5,20.5,0.6,Ink); FillRRect(b,10.5,16,15,20.5,0.6,Acc); FillRRect(b,16,16,20.5,20.5,0.6,Faint); RRect(b,10,10,15.5,15.5,0.8,Acc,1.6); end;
+{ TTyColorPalette: a card -- an Automatic row (swatch + line), a row of base swatches, a
+  lighter/darker strip under each, a rule and the More Colors line; one base swatch selected }
+procedure GColorPalette(b: TBGRABitmap);
+begin
+  RRect(b,3,2.5,21,21.5,2,Ink);
+  FillRRect(b,5,4.5,7.5,7,0.3,Ink); Line(b,9,5.8,15,5.8,Faint,1.2);
+  FillRRect(b,5,9,7.5,11.5,0.3,Faint); FillRRect(b,8.5,9,11,11.5,0.3,Acc);
+  FillRRect(b,12,9,14.5,11.5,0.3,Ink); FillRRect(b,15.5,9,18,11.5,0.3,Faint);
+  RRect(b,8,8.5,11.5,12,0.6,Acc,1.0);
+  FillRRect(b,5,13,7.5,17,0.3,Faint); FillRRect(b,8.5,13,11,17,0.3,Acc);
+  FillRRect(b,12,13,14.5,17,0.3,Faint); FillRRect(b,15.5,13,18,17,0.3,Faint);
+  Line(b,5,18.5,19,18.5,Faint,0.8); Line(b,8,20.2,15,20.2,Faint,1.0);
+end;
 { TTyLColorPicker: a vertical brightness bar (light->accent->dark) + a marker triangle }
 procedure GLColorPicker(b: TBGRABitmap); begin RRect(b,8,3,16,21,1.5,Ink); FillRRect(b,9,4,15,8.5,0,Faint); FillRRect(b,9,8.5,15,14,0,Acc); FillRRect(b,9,14,15,20,0,Ink); Line(b,7,11,17,11,Ink,1.6); FillPolyG(b,[PointF(17.6,11),PointF(19,9.7),PointF(19,12.3)],Acc); end;
 { TTyHSColorPicker: a hue/sat square with an accent gradient corner + a crosshair marker }
@@ -1041,7 +1054,7 @@ begin
 end;
 
 const
-  Glyphs: array[0..197] of TGlyph = (
+  Glyphs: array[0..198] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1058,6 +1071,7 @@ const
     (Name:'TTyOfficeListBox';   Draw:@GOfficeListBox),
     (Name:'TTyOfficeComboBox';  Draw:@GOfficeComboBox),
     (Name:'TTyColorGrid';       Draw:@GColorGrid),
+    (Name:'TTyColorPalette';    Draw:@GColorPalette),
     (Name:'TTyLColorPicker';    Draw:@GLColorPicker),
     (Name:'TTyHSColorPicker';   Draw:@GHSColorPicker),
     (Name:'TTyAdvancedListBox'; Draw:@GAdvancedListBox),

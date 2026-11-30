@@ -117,6 +117,16 @@ resourcestring
     DialogCaption / MoreCaption are empty. }
   rsColorButtonDialogTitle = 'Select Color';
   rsColorComboMore     = 'More…';
+  { The colour palette card's rows and section captions while their own *Caption properties
+    are empty, and the names of the theme colours' lighter and darker rows (swatch hints). }
+  rsColorPaletteAutomatic = 'Automatic';
+  rsColorPaletteNoColor   = 'No Color';
+  rsColorPaletteTheme     = 'Theme Colors';
+  rsColorPaletteStandard  = 'Standard Colors';
+  rsColorPaletteRecent    = 'Recent Colors';
+  rsColorPaletteMore      = 'More Colors…';
+  rsColorVariantLighter   = 'Lighter %d%%';
+  rsColorVariantDarker    = 'Darker %d%%';
   rsDlgFontTitle       = 'Font';
   rsDlgFindTitle       = 'Find';
   rsDlgReplaceTitle    = 'Replace';

@@ -1216,7 +1216,7 @@ initialization
     'TTyCharImage', 'TTyImage', 'TTyPreviewBox', 'TTyImageView', 'TTyShape', 'TTyStarShape',
     'TTyArrow', 'TTyChart',
     // T24 colour pickers and terminal
-    'TTyColorGrid', 'TTyLColorPicker', 'TTyHSColorPicker', 'TTyTerminalView',
+    'TTyColorGrid', 'TTyColorPalette', 'TTyLColorPicker', 'TTyHSColorPicker', 'TTyTerminalView',
     // T25 tool windows
     'TTyToolWindowBar', 'TTyToolWindow', 'TTyToolWindowActions',
     // T27 controllers

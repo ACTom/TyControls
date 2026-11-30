@@ -9,7 +9,7 @@ uses
   tyControls.Base, tyControls.ScrollBar,
   { focusable side }
   tyControls.Button, tyControls.ColorButton, tyControls.DropButtons,
-  tyControls.GlyphButtons, tyControls.ButtonGroup, tyControls.ColorGrid,
+  tyControls.GlyphButtons, tyControls.ButtonGroup, tyControls.ColorGrid, tyControls.ColorPalette,
   tyControls.Calculator, tyControls.Grid, tyControls.HeaderControl, tyControls.HSColorPicker,
   tyControls.LColorPicker, tyControls.ImageView, tyControls.Edit, tyControls.Columns,
   tyControls.ListBox, tyControls.CheckBox, tyControls.Segmented,
@@ -229,6 +229,8 @@ begin
     { selection / picker / data controls fixed in this pass }
     TTyButtonGroup, TTyColorGrid, TTyDrawGrid, TTyStringGrid, TTyHeaderControl,
     TTyHSColorPicker, TTyLColorPicker, TTyImageView,
+    { the colour card: a click picks, the keyboard walks its swatches (#294) }
+    TTyColorPalette,
     { already focusable before this pass — listed so a regression shows up as a failure,
       and because several of them only got their DECLARED default fixed in it }
     TTyEdit, TTyListBox, TTyCheckBox, TTySegmented, TTyTreeView, TTyListView,

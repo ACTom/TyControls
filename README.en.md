@@ -179,6 +179,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyColorComboBox` | Color dropdown with a trailing More… entry opening the color dialog |
 | `TTyColorListBox` | Color list |
 | `TTyColorGrid` | Swatch grid palette |
+| `TTyColorPalette` | Office-style colour card |
 | `TTyLColorPicker` | Lightness bar picker |
 | `TTyHSColorPicker` | Hue / saturation picker |
 | `TTyFontComboBox` | Font dropdown; each item previews in its own typeface |

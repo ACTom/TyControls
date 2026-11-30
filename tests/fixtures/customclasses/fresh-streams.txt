@@ -237,6 +237,13 @@
     TabOrder = 0
     Selected = clBlack
   end
+# TTyColorPalette
+    Left = 0
+    Height = 264
+    Top = 0
+    Width = 212
+    TabOrder = 0
+  end
 # TTyComboBox
     Left = 0
     Height = 26

@@ -26,7 +26,7 @@ uses
   tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.CheckListBox,
   tyControls.ColorComboBox, tyControls.MRUComboBox, tyControls.ComboBoxEx,
   tyControls.OfficeListBox, tyControls.OfficeComboBox,
-  tyControls.ColorGrid, tyControls.LColorPicker, tyControls.HSColorPicker,
+  tyControls.ColorGrid, tyControls.ColorPalette, tyControls.LColorPicker, tyControls.HSColorPicker,
   tyControls.AdvancedListBox, tyControls.AdvancedComboBox, tyControls.CheckComboBox,
   tyControls.ValueListEditor, tyControls.PropertyGrid, tyControls.Calculator, tyControls.CalcEdit,
   tyControls.CalcCurrencyEdit,
@@ -166,7 +166,7 @@ begin
      TTyPropertyGrid, TTyTransfer, TTyTreeSelect, TTyCascader]);
   // Rich pickers: colour / font / filter / shell selectors.
   RegisterComponents('TyControls Pickers',
-    [TTyColorBox, TTyColorComboBox, TTyColorListBox, TTyColorGrid, TTyLColorPicker,
+    [TTyColorBox, TTyColorComboBox, TTyColorListBox, TTyColorGrid, TTyColorPalette, TTyLColorPicker,
      TTyHSColorPicker, TTyFontComboBox, TTyFontListBox, TTyFontSizeComboBox,
      TTyFilterComboBox, TTyShellComboBox]);
   // Instruments & indicators.

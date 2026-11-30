@@ -12,8 +12,23 @@ function  TyColorFromLCL(AColor: TColor; AAlpha: Byte = 255): TTyColor;
 function  TyHSVAreaToSV(const APoint: TPoint; const ARect: TRect): TPointF;
 function  TyHueBarToH(AY: Integer; const ARect: TRect): Single;
 
+{ The colour in row ARow (1..5) under a base colour in an Office-style theme block: hue and
+  saturation kept, HSL lightness moved toward white ("lighter p%": L + (1 - L) * p) or toward
+  black ("darker p%": L * (1 - p)). Which rows are lighter and which darker depends on the
+  base's lightness L:
+    L = 0 (black)          lighter 50, 35, 25, 15, 5
+    0 < L < 0.2            lighter 90, 75, 50, 25, 10
+    0.2 <= L <= 0.8        lighter 80, 60, 40; darker 25, 50
+    0.8 < L < 1            darker 10, 25, 50, 75, 90
+    L = 1 (white)          darker 5, 15, 25, 35, 50
+  Row 0, a row outside 1..5, clDefault, clNone and system colours come back unchanged. }
+function TyColorVariant(ABase: TColor; ARow: Integer): TColor;
+{ What that row is called, for a hint: 'Lighter 40%', 'Darker 25%' (resource strings). '' for
+  row 0, a row outside 1..5, and a colour TyColorVariant leaves unchanged. }
+function TyColorVariantName(ABase: TColor; ARow: Integer): string;
+
 implementation
-uses Math;
+uses Math, tyControls.StrConsts;
 
 function ClampF(X, Lo, Hi: Single): Single;
 begin
@@ -144,6 +159,103 @@ begin
   h := ARect.Bottom - ARect.Top;
   if h <= 0 then Result := 0
   else Result := ClampF((AY - ARect.Top) / h, 0, 1) * 360;
+end;
+
+{ ---- theme-colour variants ---- }
+
+const
+  { Percent per row; positive = lighter, negative = darker. }
+  CVariantBlack:     array[1..5] of Integer = (50, 35, 25, 15, 5);
+  CVariantVeryDark:  array[1..5] of Integer = (90, 75, 50, 25, 10);
+  CVariantMiddle:    array[1..5] of Integer = (80, 60, 40, -25, -50);
+  CVariantVeryLight: array[1..5] of Integer = (-10, -25, -50, -75, -90);
+  CVariantWhite:     array[1..5] of Integer = (-5, -15, -25, -35, -50);
+
+{ The row's percentage for ABase, 0 when the row has none (row 0, outside 1..5, not an RGB
+  colour). The case is chosen on max + min of the channels (HSL lightness times 510), in
+  integers, so 0.2 and 0.8 themselves fall in the middle exactly. }
+function VariantPercent(ABase: TColor; ARow: Integer): Integer;
+var
+  r, g, b: Byte;
+  l2: Integer;
+begin
+  Result := 0;
+  if (ARow < 1) or (ARow > 5) then Exit;
+  { clDefault, clNone, system colours: not a colour to vary. }
+  if (ABase and TColor($FF000000)) <> 0 then Exit;
+  RedGreenBlue(ABase, r, g, b);
+  l2 := Max(r, Max(g, b)) + Min(r, Min(g, b));
+  if l2 = 0 then Result := CVariantBlack[ARow]
+  else if l2 = 510 then Result := CVariantWhite[ARow]
+  else if l2 * 5 < 510 then Result := CVariantVeryDark[ARow]       // L < 0.2
+  else if l2 * 5 > 4 * 510 then Result := CVariantVeryLight[ARow]  // L > 0.8
+  else Result := CVariantMiddle[ARow];
+end;
+
+function TyColorVariant(ABase: TColor; ARow: Integer): TColor;
+var
+  pct: Integer;
+  r, g, b: Double;
+  mx, mn, d, h, s, l, c, x, m, hp: Double;
+  seg: Integer;
+  rb, gb, bb: Byte;
+begin
+  pct := VariantPercent(ABase, ARow);
+  if pct = 0 then Exit(ABase);
+  RedGreenBlue(ABase, rb, gb, bb);
+  r := rb / 255; g := gb / 255; b := bb / 255;
+  mx := Max(r, Max(g, b));
+  mn := Min(r, Min(g, b));
+  d := mx - mn;
+  l := (mx + mn) / 2;
+  if d = 0 then
+  begin
+    h := 0; s := 0;
+  end
+  else
+  begin
+    s := d / (1 - Abs(2 * l - 1));
+    if mx = r then h := 60 * ((g - b) / d)
+    else if mx = g then h := 60 * (((b - r) / d) + 2)
+    else h := 60 * (((r - g) / d) + 4);
+    if h < 0 then h := h + 360;
+  end;
+  if pct > 0 then
+    l := l + (1 - l) * (pct / 100)
+  else
+    l := l * (1 + pct / 100);
+  { HSL back to RGB. }
+  c := (1 - Abs(2 * l - 1)) * s;
+  hp := h / 60;
+  x := c * (1 - Abs(hp - 2 * Floor(hp / 2) - 1));
+  m := l - c / 2;
+  seg := Trunc(hp) mod 6;
+  case seg of
+    0: begin r := c; g := x; b := 0; end;
+    1: begin r := x; g := c; b := 0; end;
+    2: begin r := 0; g := c; b := x; end;
+    3: begin r := 0; g := x; b := c; end;
+    4: begin r := x; g := 0; b := c; end;
+  else
+    begin r := c; g := 0; b := x; end;
+  end;
+  Result := RGBToColor(
+    EnsureRange(Round((r + m) * 255), 0, 255),
+    EnsureRange(Round((g + m) * 255), 0, 255),
+    EnsureRange(Round((b + m) * 255), 0, 255));
+end;
+
+function TyColorVariantName(ABase: TColor; ARow: Integer): string;
+var
+  pct: Integer;
+begin
+  pct := VariantPercent(ABase, ARow);
+  if pct > 0 then
+    Result := Format(rsColorVariantLighter, [pct])
+  else if pct < 0 then
+    Result := Format(rsColorVariantDarker, [-pct])
+  else
+    Result := '';
 end;
 
 end.

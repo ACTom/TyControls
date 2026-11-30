@@ -2,11 +2,56 @@ unit tyControls.ColorGrid;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Math, Controls, Graphics,
+  Classes, SysUtils, Types, Math, Controls, Graphics, LCLType,
   BGRABitmapTypes, BGRACanvas2D,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.ColorBox;
 
 type
+  { One colour of a set (TTyColorItems): the colour, and what its swatch's hint says. }
+  TTyColorItem = class(TCollectionItem)
+  private
+    FColor: TColor;
+    FHint: TTranslateString;
+    procedure SetColor(AValue: TColor);
+    procedure SetHint(const AValue: TTranslateString);
+  protected
+    function GetDisplayName: string; override;
+  public
+    constructor Create(ACollection: TCollection); override;
+    procedure Assign(Source: TPersistent); override;
+    { What the swatch's hint shows: Hint, or the colour as '#RRGGBB' when Hint is empty. }
+    function DisplayHint: string;
+  published
+    property Color: TColor read FColor write SetColor default clBlack;
+    { '' = the colour's '#RRGGBB'. }
+    property Hint: TTranslateString read FHint write SetHint;
+  end;
+
+  { A set of colours a host shows as swatches (TTyColorPalette's theme and standard colours,
+    TTyColorGrid's cells), edited in the Object Inspector and stored in the form file. The
+    owner hears of every change through OnChange. }
+  TTyColorItems = class(TOwnedCollection)
+  private
+    FOnChange: TNotifyEvent;
+    function GetItem(AIndex: Integer): TTyColorItem;
+    procedure SetItem(AIndex: Integer; AValue: TTyColorItem);
+  protected
+    procedure Update(Item: TCollectionItem); override;
+  public
+    constructor Create(AOwner: TPersistent);
+    { Append AColor with AHint. }
+    function Add(AColor: TColor; const AHint: string = ''): TTyColorItem; overload;
+    { The index of the first item holding AColor, -1 when none does. }
+    function IndexOfColor(AColor: TColor): Integer;
+    { Replace the whole set with AColors, no hints; one change. }
+    procedure AssignColors(const AColors: array of TColor);
+    { The set holds exactly AColors, in that order, and no item has a hint. What a host's
+      "stored only when it differs from the default" test asks. }
+    function SameColors(const AColors: array of TColor): Boolean;
+    property Items[AIndex: Integer]: TTyColorItem read GetItem write SetItem; default;
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
   { A fixed grid of colour swatches: click a cell to select its colour. The colours live
     in a plain FColors array (a fixed palette — no Sorted, no per-item text — so an array
     is the natural store; there is no Items/Objects here). The grid surface, cell outlines
@@ -115,6 +160,120 @@ type
   end;
 
 implementation
+
+{ TTyColorItem }
+
+constructor TTyColorItem.Create(ACollection: TCollection);
+begin
+  { Before inherited: inherited Create adds the item to the collection, and the change it
+    reports must already see the default colour. }
+  FColor := clBlack;
+  inherited Create(ACollection);
+end;
+
+procedure TTyColorItem.Assign(Source: TPersistent);
+begin
+  if Source is TTyColorItem then
+  begin
+    FColor := TTyColorItem(Source).FColor;
+    FHint := TTyColorItem(Source).FHint;
+    Changed(False);
+  end
+  else
+    inherited Assign(Source);
+end;
+
+procedure TTyColorItem.SetColor(AValue: TColor);
+begin
+  if FColor = AValue then Exit;
+  FColor := AValue;
+  Changed(False);
+end;
+
+procedure TTyColorItem.SetHint(const AValue: TTranslateString);
+begin
+  if FHint = AValue then Exit;
+  FHint := AValue;
+  Changed(False);
+end;
+
+function TTyColorItem.DisplayHint: string;
+var r, g, b: Byte;
+begin
+  if FHint <> '' then Exit(FHint);
+  RedGreenBlue(ColorToRGB(FColor), r, g, b);
+  Result := Format('#%.2X%.2X%.2X', [r, g, b]);
+end;
+
+function TTyColorItem.GetDisplayName: string;
+begin
+  Result := DisplayHint;
+end;
+
+{ TTyColorItems }
+
+constructor TTyColorItems.Create(AOwner: TPersistent);
+begin
+  inherited Create(AOwner, TTyColorItem);
+end;
+
+function TTyColorItems.GetItem(AIndex: Integer): TTyColorItem;
+begin
+  Result := TTyColorItem(inherited Items[AIndex]);
+end;
+
+procedure TTyColorItems.SetItem(AIndex: Integer; AValue: TTyColorItem);
+begin
+  inherited Items[AIndex] := AValue;
+end;
+
+procedure TTyColorItems.Update(Item: TCollectionItem);
+begin
+  inherited Update(Item);
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+function TTyColorItems.Add(AColor: TColor; const AHint: string): TTyColorItem;
+begin
+  BeginUpdate;
+  try
+    Result := TTyColorItem(inherited Add);
+    Result.FColor := AColor;
+    Result.FHint := AHint;
+  finally
+    EndUpdate;
+  end;
+end;
+
+function TTyColorItems.IndexOfColor(AColor: TColor): Integer;
+var i: Integer;
+begin
+  for i := 0 to Count - 1 do
+    if Items[i].Color = AColor then Exit(i);
+  Result := -1;
+end;
+
+procedure TTyColorItems.AssignColors(const AColors: array of TColor);
+var i: Integer;
+begin
+  BeginUpdate;
+  try
+    Clear;
+    for i := 0 to High(AColors) do
+      Add(AColors[i]);
+  finally
+    EndUpdate;
+  end;
+end;
+
+function TTyColorItems.SameColors(const AColors: array of TColor): Boolean;
+var i: Integer;
+begin
+  if Count <> Length(AColors) then Exit(False);
+  for i := 0 to Count - 1 do
+    if (Items[i].Color <> AColors[i]) or (Items[i].Hint <> '') then Exit(False);
+  Result := True;
+end;
 
 { TTyCustomColorGrid }
 

@@ -68,6 +68,7 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | [TTyColorComboBox](colorcombobox.md) | ColorBox + “更多…”行开取色对话框 |
 | [TTyColorListBox](colorlistbox.md) | 命名颜色列表框（ColorBox 的列表版，每行色块+名） |
 | [TTyColorGrid](colorgrid.md) | 色板网格（网格排列色块，点格选色，16 色默认调色板） |
+| [TTyColorPalette](colorpalette.md) | 颜色卡片（自动、无颜色、主题颜色及其深浅变体、标准色、最近使用的颜色、其他颜色…） |
 | [TTyLColorPicker](lcolorpicker.md) | 明度取色竖条（固定色相/饱和度，拖动取明度值） |
 | [TTyHSColorPicker](hscolorpicker.md) | 色相×饱和度取色方块（2D，配 LColorPicker 成 HSL 取色器，拖动选色） |
 | [TTyFontComboBox](fontcombobox.md) | 字体族组合框（每项用自己的字体画，所见即所得） |

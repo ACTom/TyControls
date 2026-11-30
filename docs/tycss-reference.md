@@ -1377,6 +1377,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyControlBar` | 可停靠工具条容器与其装饰性握把 | `TTyControlBar` |
 | `TyCoolBar` | 可拖拽分带工具条(握把可交互) | `TTyCoolBar` |
 | `TyColorGrid` | 色块矩阵与选中环 | `TTyColorGrid` |
+| `TyColorPalette` | 颜色卡片的外框、底色、文字;在代码里挂到 `TyPanel` 下面,light.tycss 里没有它自己的规则,写了才用。选中环是 `--accent`,悬停的文字行是 `--surface-hover`,键盘焦点是 `--focus-ring`,尺寸见 §9 第 15 条的 `--colorpalette-*` | `TTyColorPalette` |
 | `TyShape` | 矢量图元(椭圆/矩形/三角/线) | `TTyShape` |
 | `TyStarShape` | 星形图元 | `TTyStarShape` |
 | `TyArrow` | 箭头图元 | `TTyArrow` |
@@ -1789,6 +1790,10 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
       这两组还可以只给一个控件设,见 §3.4。
     - `--memo-tab-size` — Memo 的制表位间距，写法同 CSS 的 `tab-size`:写数字是几个空格宽，写长度
       (如 `32px`)是像素(默认 8 个空格)。也可以只给一个 Memo 设，见 §3.4。
+    - `--colorpalette-swatch-size` / `--colorpalette-gap` / `--colorpalette-section-gap` /
+      `--colorpalette-padding` / `--colorpalette-row-height` — 颜色卡片(`TTyColorPalette`)的色块边长、
+      同一行色块之间和非变体行之间的间距、两段之间的间距、四周内边距、「自动」「无颜色」「其他颜色」
+      和各段标题的行高(默认 16 / 4 / 8 / 8 / 26)。也可以只给一张卡片设,见 §3.4。
     - `--popover-move-distance` / `--popover-show-duration` / `--popover-hide-duration` — 浮层移入
       走的距离(默认 8)、显示动画和淡出的毫秒数(默认 150 / 100,**不带单位**)。也可以只给一个
       浮层设,见 §3.4。

@@ -13,6 +13,40 @@ msgstr ""
 msgid "More…"
 msgstr ""
 
+#: tycontrols.strconsts.rscolorpaletteautomatic
+msgid "Automatic"
+msgstr ""
+
+#: tycontrols.strconsts.rscolorpalettemore
+msgid "More Colors…"
+msgstr ""
+
+#: tycontrols.strconsts.rscolorpalettenocolor
+msgid "No Color"
+msgstr ""
+
+#: tycontrols.strconsts.rscolorpaletterecent
+msgid "Recent Colors"
+msgstr ""
+
+#: tycontrols.strconsts.rscolorpalettestandard
+msgid "Standard Colors"
+msgstr ""
+
+#: tycontrols.strconsts.rscolorpalettetheme
+msgid "Theme Colors"
+msgstr ""
+
+#: tycontrols.strconsts.rscolorvariantdarker
+#, object-pascal-format
+msgid "Darker %d%%"
+msgstr ""
+
+#: tycontrols.strconsts.rscolorvariantlighter
+#, object-pascal-format
+msgid "Lighter %d%%"
+msgstr ""
+
 #: tycontrols.strconsts.rscsscannotevaluatecolor
 #, object-pascal-format
 msgid "Cannot evaluate color: %s"

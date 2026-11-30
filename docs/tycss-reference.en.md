@@ -1425,6 +1425,7 @@ in the application:
 | `TyControlBar` | Dockable toolbar container and its decorative grippers | `TTyControlBar` |
 | `TyCoolBar` | Draggable banded toolbar (grippers are interactive) | `TTyCoolBar` |
 | `TyColorGrid` | Color swatch matrix and selection ring | `TTyColorGrid` |
+| `TyColorPalette` | The colour card's frame, background and text; registered in code under `TyPanel`, with no rule of its own in light.tycss (one applies when a theme writes it). The selection ring is `--accent`, a hovered text row `--surface-hover`, the keyboard focus `--focus-ring`; sizes are the `--colorpalette-*` tokens in §9 item 15 | `TTyColorPalette` |
 | `TyShape` | Vector primitives (ellipse/rectangle/triangle/line) | `TTyShape` |
 | `TyStarShape` | Star primitive | `TTyStarShape` |
 | `TyArrow` | Arrow primitive | `TTyArrow` |
@@ -1845,6 +1846,12 @@ Engine-level limitations (each expanded in the sections above):
     - `--memo-tab-size` — the distance between a memo's tab stops, as CSS reads `tab-size`: a number is
       that many spaces, a length (such as `32px`) is pixels (default 8 spaces). It can also be set for
       one memo alone (§3.4).
+    - `--colorpalette-swatch-size` / `--colorpalette-gap` / `--colorpalette-section-gap` /
+      `--colorpalette-padding` / `--colorpalette-row-height` — the colour card (`TTyColorPalette`):
+      swatch side, the gap between swatches of a row and between rows that are not variants, the gap
+      between sections, the padding all round, and the height of the Automatic / No Color / More
+      Colors rows and of the section captions (defaults 16 / 4 / 8 / 8 / 26). Also settable on one
+      card, see §3.4.
     - `--popover-move-distance` / `--popover-show-duration` / `--popover-hide-duration` — how far a
       popover moves in (default 8), and its show and fade-out times in milliseconds (defaults 150 /
       100, **unitless**). They can also be set for one popover alone (§3.4).

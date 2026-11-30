@@ -12,7 +12,7 @@ uses
   tyControls.Card, tyControls.Cascader, tyControls.CharImage, tyControls.Chart,
   tyControls.CheckBox, tyControls.CheckComboBox, tyControls.CheckGroup,
   tyControls.CheckListBox, tyControls.CircularProgress, tyControls.ColorBox,
-  tyControls.ColorButton, tyControls.ColorComboBox, tyControls.ColorGrid,
+  tyControls.ColorButton, tyControls.ColorComboBox, tyControls.ColorGrid, tyControls.ColorPalette,
   tyControls.ColorListBox, tyControls.ComboBox, tyControls.ComboBoxEx, tyControls.ComboEdit,
   tyControls.ControlBar, tyControls.Controller, tyControls.CoolBar, tyControls.CurrencyEdit,
   tyControls.DateTimePicker, tyControls.Dial, tyControls.Dialogs, tyControls.Dialogs.About,
@@ -478,7 +478,7 @@ initialization
   Reg([
     TTyAdvancedComboBox, TTyCheckComboBox, TTyListBox, TTyCheckListBox, TTyOfficeListBox,
     TTyAdvancedListBox, TTyValueListEditor, TTyPropertyGrid, TTyTransfer, TTyTreeSelect, TTyCascader,
-    TTyColorBox, TTyColorComboBox, TTyColorListBox, TTyColorGrid, TTyLColorPicker,
+    TTyColorBox, TTyColorComboBox, TTyColorListBox, TTyColorGrid, TTyColorPalette, TTyLColorPicker,
     TTyHSColorPicker, TTyFontComboBox, TTyFontListBox, TTyFontSizeComboBox, TTyFilterComboBox,
     TTyShellComboBox, TTyGauge, TTyMeter, TTyLevelMeter, TTyDial, TTyGearDial, TTyAnalogClock,
     TTyCircularProgress, TTyActivityIndicator, TTyActivityBar, TTyGearActivityIndicator,

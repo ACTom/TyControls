@@ -179,6 +179,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyColorComboBox` | 颜色下拉框,末尾带「更多…」打开取色对话框 |
 | `TTyColorListBox` | 颜色列表 |
 | `TTyColorGrid` | 方格调色板 |
+| `TTyColorPalette` | 办公软件式的颜色卡片 |
 | `TTyLColorPicker` | 亮度条取色器 |
 | `TTyHSColorPicker` | 色相 / 饱和度取色器 |
 | `TTyFontComboBox` | 字体下拉框,逐项用自身字体预览 |
