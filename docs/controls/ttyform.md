@@ -32,7 +32,7 @@ File > New 的 *TyControls Form / Application* 模板已经放好标题栏，并
 
 - 这样的窗体在 4.x 里照常加载、照常工作。
 - 单元里还声明着 `Surface: TTyFormSurface;` 时，编译会有一条警告：`TTyFormSurface` 已废弃，5.0 删除。
-- 设计期迁移：在窗体或 `Surface` 上点右键，选「把控件移出 Surface」（英文界面是 *Move controls out of the Surface*）。控件变成窗体自己的，在 Windows 和 macOS 上位置和 Tab 顺序不变；`Surface` 随后删除，单元里的字段也一起去掉。`Surface` 没有正好铺满窗体时（比如 GTK、Qt 上窗体边上留了拖边区），这个命令不执行。
+- 设计期迁移：在窗体或 `Surface` 上点右键，选「把控件移出 Surface」（英文界面是 *Move controls out of the Surface*）。控件变成窗体自己的，在 Windows 和 macOS 上位置和 Tab 顺序不变；`Surface` 随后删除，单元里的字段也一起去掉。`Surface` 没有正好铺满窗体时（比如 GTK、Qt 上窗体边上留了拖边区），这个命令不执行。撤销（Ctrl+Z）不一定能恢复原来的 Tab 顺序，运行前先保存窗体。
 - 批量迁移：`python scripts/remove-form-surface.py [--dry-run] <文件或目录>...`，改 `.lfm` 和同名的单元。处理不了的窗体会列出原因，文件不动。
 - 两种办法遇到下面的情况都不动，并说明原因。先把它改回默认，或者手工移：
   - 窗体继承自别的窗体，或者 `Surface` 是继承来的；
