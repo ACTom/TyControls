@@ -97,6 +97,7 @@ uses
   test.statusbar,
   test.toolbar,
   test.toolbar.paintbutton,
+  test.toolbar.dropdownpopover,
   test.litetrio.events,
   test.datetime.events,
   test.popup,

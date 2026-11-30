@@ -10731,6 +10731,7 @@ type
     property OnArrowClick;
     property ShowColorBar;
     property ColorBarColor;
+    property DropdownPopover;
   end;
 
   TGenToolGroupPanel = class(TTyCustomToolGroupPanel)

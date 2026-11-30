@@ -266,6 +266,22 @@ type
   TTyPopover = class;
   TTyCustomPopover = class;
 
+  { #296. Something that drops a popover -- a tool button with a DropdownPopover -- and has to
+    know about it without taking the host's OnShow / OnHide: it draws itself pressed while the
+    popover is up, and a press on it is its own to answer, not a click outside. A component
+    implements this and registers with TTyCustomPopover.AddObserver. }
+  ITyPopoverObserver = interface
+    ['{5B8E0F1C-7A2D-4E63-9C41-2F6D8A3B1E70}']
+    { The popover went up or down: Showing has just changed (HideReason says why it went down).
+      Called as the change happens -- before OnShow, and as a dismissal starts, not when a
+      fade-out ends. }
+    procedure PopoverShowingChanged(APopover: TTyCustomPopover);
+    { The control a press on which the observer answers itself, as one on Target is answered
+      by Target's own handler: when the popup window loses the activation to a press there,
+      the popover stays up for that click (see CloseOnClickOutside). nil: none. }
+    function PopoverPressAnchor(APopover: TTyCustomPopover): TControl;
+  end;
+
   { DevExpress TdxCalloutPopupAnimationOptions, member for member: how a popover appears and
     goes away. Only consulted while the popover's AnimationsEnabled is True.
       FadeEffect           -- fade in on show, out on hide (where TyPopoverFadeSupported).
@@ -405,6 +421,14 @@ type
     FPressUpSeen: Boolean;
     FSettleQueued: Boolean;
     FPressTimer: TTimer;
+    { #296. The components that registered as ITyPopoverObserver (AddObserver), in the order
+      they did. Kept as components, each FreeNotification-tracked, so one that is freed leaves
+      the list by itself. }
+    FObservers: TFPList;
+    { Tell every observer that Showing changed. }
+    procedure NotifyObservers;
+    { True when the pointer is pressed on a control an observer answers presses on. }
+    function PressedOnObserverAnchor: Boolean;
     { The hide, with its reason: Hide is Dismiss(phrCode). The reason is recorded when the
       dismissal starts (Showing drops), not when a fade-out ends. }
     procedure Dismiss(AReason: TTyPopoverHideReason);
@@ -581,6 +605,13 @@ type
     { Put it away: release the content back to its own form, hide the window, fire OnHide.
       Idempotent — OnHide fires once per dismissal, never for a Hide on a hidden popover. }
     procedure Hide;
+    { #296. Register / unregister AObserver, a component implementing ITyPopoverObserver (one
+      that does not is ignored): it is told whenever Showing changes, and a press on the control
+      it names (PopoverPressAnchor) is not a click outside. For a component that drops this
+      popover -- TTyToolButton.DropdownPopover -- so it needs neither OnShow nor OnHide, which
+      stay the host's. Adding twice registers once; an observer that is freed is dropped. }
+    procedure AddObserver(AObserver: TComponent);
+    procedure RemoveObserver(AObserver: TComponent);
     { One line's height in device px at APPI in the TITLE's resolved font, from the stable
       reference glyph 'Ag' (so an empty title still measures a whole line). }
     function TitleHeightAt(APPI: Integer): Integer;
@@ -1316,6 +1347,8 @@ begin
 end;
 
 destructor TTyCustomPopover.Destroy;
+var
+  i: Integer;
 begin
   // Dismiss WITHOUT firing OnHide: a component being destroyed is not a popover the user
   // dismissed, and the handler's form may already be half torn down. The content still has
@@ -1331,7 +1364,60 @@ begin
   FreeAndNil(FWin);   // CreateNew(nil): owned by us, not by a form
   FreeAndNil(FAnimationOptions);
   FreeAndNil(FFlyoutPanel);
+  { #296. Every observer hears of this popover's end through its own Notification, even one
+    whose free-notification link another property's RemoveFreeNotification undid since. }
+  if FObservers <> nil then
+    for i := 0 to FObservers.Count - 1 do
+      FreeNotification(TComponent(FObservers[i]));
+  FreeAndNil(FObservers);
   inherited Destroy;
+end;
+
+procedure TTyCustomPopover.AddObserver(AObserver: TComponent);
+begin
+  if (AObserver = nil) or not Supports(AObserver, ITyPopoverObserver) then Exit;
+  if FObservers = nil then FObservers := TFPList.Create;
+  if FObservers.IndexOf(AObserver) >= 0 then Exit;
+  FObservers.Add(AObserver);
+  AObserver.FreeNotification(Self);
+end;
+
+procedure TTyCustomPopover.RemoveObserver(AObserver: TComponent);
+begin
+  if (FObservers = nil) or (AObserver = nil) then Exit;
+  FObservers.Remove(AObserver);
+  { The link stays when the component is also one this popover refers to otherwise. }
+  if (AObserver <> FTarget) and (AObserver <> FContent) and (AObserver <> FController) then
+    AObserver.RemoveFreeNotification(Self);
+end;
+
+procedure TTyCustomPopover.NotifyObservers;
+var
+  i: Integer;
+  obs: ITyPopoverObserver;
+begin
+  if FObservers = nil then Exit;
+  // Downwards: an observer may unregister itself from inside the call.
+  for i := FObservers.Count - 1 downto 0 do
+    if (i < FObservers.Count)
+       and Supports(TComponent(FObservers[i]), ITyPopoverObserver, obs) then
+      obs.PopoverShowingChanged(Self);
+end;
+
+function TTyCustomPopover.PressedOnObserverAnchor: Boolean;
+var
+  i: Integer;
+  obs: ITyPopoverObserver;
+  anchor: TControl;
+begin
+  Result := False;
+  if FObservers = nil then Exit;
+  for i := 0 to FObservers.Count - 1 do
+    if Supports(TComponent(FObservers[i]), ITyPopoverObserver, obs) then
+    begin
+      anchor := obs.PopoverPressAnchor(Self);
+      if (anchor <> nil) and PointerPressedOn(anchor) then Exit(True);
+    end;
 end;
 
 class function TTyCustomPopover.StyleTypeKey: string;
@@ -1660,6 +1746,7 @@ begin
       Lay.ContentRect.Bottom - Lay.ContentRect.Top);
   end;
   FShowing := True;
+  NotifyObservers;   // #296
 end;
 
 procedure TTyCustomPopover.Show;
@@ -1749,6 +1836,7 @@ begin
   FShowing := False;   // set FIRST: hiding the window can fire OnDeactivate straight back here
   FHideReason := AReason;
   DropTargetPress;     // whatever hid it has answered a press on Target that was waiting
+  NotifyObservers;     // #296: as the dismissal starts, like HideReason
   dur := HideDurationMs;
   if WantsFade and (dur > 0) and CanDriveAnimation
      and not (csDestroying in ComponentState) then
@@ -1787,8 +1875,9 @@ begin
   if not FCloseOnClickOutside then Exit;
   { A press on Target is the Target's to answer -- its handler may be this popover's toggle,
     and must find it still showing. Hold the dismissal until that click is over. }
-  if FShowing and (FTarget <> nil) and PointerPressedOn(FTarget) then
-    HoldForTargetPress
+  if FShowing and (((FTarget <> nil) and PointerPressedOn(FTarget))
+                   or PressedOnObserverAnchor) then
+    HoldForTargetPress   // #296: the same for a control that dropped it (an observer's anchor)
   else
     Dismiss(phrClickOutside);
 end;
@@ -1997,6 +2086,7 @@ begin
     FMoveAnim.Target := 1;   // a move the hide froze carries on in
     FAnimActive := True;
     StartAnimTimer;
+    NotifyObservers;   // #296: up again
     Exit(True);
   end;
   FinishHide;
@@ -2309,6 +2399,7 @@ procedure TTyCustomPopover.Notification(AComponent: TComponent; Operation: TOper
 begin
   inherited Notification(AComponent, Operation);
   if Operation <> opRemove then Exit;
+  if FObservers <> nil then FObservers.Remove(AComponent);   // #296: an observer going away
   if AComponent = FController then
     FController := nil          // fall back to TyDefaultController rather than dangle
   else if AComponent = FTarget then

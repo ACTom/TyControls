@@ -8,6 +8,7 @@ uses
   tyControls.GlyphButtons, tyControls.ImageCollection,
   tyControls.DropButtons,       // TyDropArrowHit — ONE arrow-zone hit rule for the whole library
   tyControls.Menu,              // TTyPopupMenu — the themed menu a tool button drops
+  tyControls.Popover,           // TTyCustomPopover — the card a tool button drops (#296)
   tyControls.Css.Parser,        // TyOverrideWith -- Display / IconSize write StyleOverride (#234)
   tyControls.Controller;
 
@@ -126,9 +127,13 @@ type
     existing lend-Images / adopt-ShowCaptions machinery reaches it with no new code.
 
     NOT from TTySpeedButton, deliberately — see Grouped. }
-  TTyCustomToolButton = class(TTyGlyphButtonBase)
+  TTyCustomToolButton = class(TTyGlyphButtonBase, ITyPopoverObserver)
   private
     FStyle: TTyToolButtonStyle;
+    { #296. The popover dropped instead of a menu, not owned; and whether it was up when the
+      left button went down -- the press that closes it must not open it again. }
+    FDropdownPopover: TTyCustomPopover;
+    FPopoverUpAtDown: Boolean;
     FGrouped: Boolean;
     FAllowAllUp: Boolean;
     FWrap: Boolean;
@@ -171,6 +176,9 @@ type
     procedure SetAllowAllUp(AValue: Boolean);
     procedure SetWrap(AValue: Boolean);
     procedure SetDropdownMenu(AValue: TTyPopupMenu);
+    procedure SetDropdownPopover(AValue: TTyCustomPopover);
+    { #296. DropdownPopover is up. }
+    function PopoverDropped: Boolean;
     function GetImageIndex: Integer;
     procedure SetImageIndex(AValue: Integer);
     function ImageIndexIsStored: Boolean;
@@ -265,12 +273,27 @@ type
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    { #296. Alt+Down drops (or, while it is up, closes) what a tbsDropDown / tbsButtonDrop drops,
+      as on a combo box. Space and Enter stay the button's click. }
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    { #296. A tbsButtonDrop is drawn pressed (:active) while its DropdownPopover is up; a
+      tbsDropDown only in its arrow zone (DrawContent). }
+    function CurrentStates: TTyStateSet; override;
+    { #296. Put DropdownPopover up for this button: DropdownPopover.ShowFor(Self), once the
+      button has a window -- the seam CheckMenuDropdown has, so a headless caller learns the
+      decision with nothing popped on a screen. Override to place it some other way. }
+    procedure ShowDropdownPopover; virtual;
+    { #296. ITyPopoverObserver: repaint when DropdownPopover goes up or down; and a press on
+      this button (a drop-down style) is the button's to answer, not a click outside. }
+    procedure PopoverShowingChanged(APopover: TTyCustomPopover);
+    function PopoverPressAnchor(APopover: TTyCustomPopover): TControl;
     { The space-holder paint. Its own path rather than a branch inside the button's, because a
       separator has no frame, no padding, no content box and no badge. }
     procedure RenderSpaceHolder(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure Paint; override;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure Loaded; override;
     { The click router. tbsSeparator/tbsDivider swallow it (LCL's CMHitTest declines the hit);
       tbsCheck flips Down first; tbsButtonDrop drops the menu; a click that STARTED in a
@@ -287,6 +310,11 @@ type
       ignore AutoPopup as well, so "a menu that is assigned is a menu that drops" is one rule
       across all three. }
     function CheckMenuDropdown: Boolean; virtual;
+    { #296. Drop what the arrow drops: DropdownMenu if there is one (CheckMenuDropdown), else
+      DropdownPopover (ShowDropdownPopover). True iff something was dropped -- False sends an
+      arrow click on to OnArrowClick. Like CheckMenuDropdown, a headless caller gets the
+      decision without anything on screen. }
+    function CheckDropdown: Boolean; virtual;
     { LCL's signature (toolbutton.inc:478). True iff (X, Y) is inside the arrow zone — which
       only a tbsDropDown has. Routed through TyDropArrowHit, the SAME pure rule
       TTyDropDownButton hit-tests with, so the two controls cannot disagree about where an
@@ -391,6 +419,14 @@ type
       ALTERNATIVE to a menu, not a hook in front of it. If you need to run code BEFORE the
       menu pops (to build it, say), TTyDropDownButton.OnDropDown is that hook. }
     property OnArrowClick: TNotifyEvent read FOnArrowClick write FOnArrowClick;
+    { #296. A popover dropped by a tbsDropDown's arrow zone or by any click on a tbsButtonDrop,
+      when there is no DropdownMenu (a menu still comes first; with neither, OnArrowClick
+      fires). It is shown for the button (ShowFor) with its own Placement -- ppBottomLeft with
+      ShowArrow off reads as a drop-down. A press on the button while it is up closes it and
+      does not open it again; Alt+Down toggles it from the keyboard. While it is up the button
+      is drawn pressed (a tbsDropDown in its arrow zone). Not owned: FreeNotification-tracked
+      both ways, and the popover's OnShow / OnHide stay the host's. A tbsButton ignores it. }
+    property DropdownPopover: TTyCustomPopover read FDropdownPopover write SetDropdownPopover;
   end;
 
   { TTyToolButton publishes TTyCustomToolButton's properties; everything lives in TTyCustomToolButton. }
@@ -482,6 +518,7 @@ type
     property OnArrowClick;
     property ShowColorBar;
     property ColorBarColor;
+    property DropdownPopover;
   end;
 
   { LCL's TToolBarOnPaintButton (comctrls.pp:2253), member for member: the button, and the
@@ -1306,6 +1343,95 @@ begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FDropdownMenu) then
     FDropdownMenu := nil;
+  if (Operation = opRemove) and (AComponent = FDropdownPopover) then
+  begin
+    FDropdownPopover := nil;
+    FPopoverUpAtDown := False;
+    if not (csDestroying in ComponentState) then Invalidate;   // no longer pressed
+  end;
+end;
+
+destructor TTyCustomToolButton.Destroy;
+begin
+  // #296: the popover must not call a button that is gone.
+  if FDropdownPopover <> nil then FDropdownPopover.RemoveObserver(Self);
+  FDropdownPopover := nil;
+  inherited Destroy;
+end;
+
+procedure TTyCustomToolButton.SetDropdownPopover(AValue: TTyCustomPopover);
+begin
+  if FDropdownPopover = AValue then Exit;
+  if FDropdownPopover <> nil then
+  begin
+    FDropdownPopover.RemoveObserver(Self);
+    FDropdownPopover.RemoveFreeNotification(Self);
+  end;
+  FDropdownPopover := AValue;
+  FPopoverUpAtDown := False;
+  if FDropdownPopover <> nil then
+  begin
+    FDropdownPopover.FreeNotification(Self);
+    FDropdownPopover.AddObserver(Self);
+  end;
+  Invalidate;
+end;
+
+function TTyCustomToolButton.PopoverDropped: Boolean;
+begin
+  Result := (FDropdownPopover <> nil) and FDropdownPopover.Showing;
+end;
+
+procedure TTyCustomToolButton.PopoverShowingChanged(APopover: TTyCustomPopover);
+begin
+  if (APopover = FDropdownPopover) and not (csDestroying in ComponentState) then
+    Invalidate;   // pressed while it is up
+end;
+
+function TTyCustomToolButton.PopoverPressAnchor(APopover: TTyCustomPopover): TControl;
+begin
+  { Only for the popover this button drops, and only when a press here can close it: the
+    two drop-down styles. Any other press on the button is a click outside like any other. }
+  if (APopover = FDropdownPopover) and (FStyle in [tbsDropDown, tbsButtonDrop]) and IsEnabled then
+    Result := Self
+  else
+    Result := nil;
+end;
+
+procedure TTyCustomToolButton.ShowDropdownPopover;
+begin
+  if FDropdownPopover = nil then Exit;
+  // A popover's window needs a live one under it to place against; headless callers stop at
+  // the decision (CheckDropdown's result), the way CheckMenuDropdown does.
+  if HandleAllocated then
+    FDropdownPopover.ShowFor(Self);
+end;
+
+function TTyCustomToolButton.CurrentStates: TTyStateSet;
+begin
+  Result := inherited CurrentStates;
+  if tysDisabled in Result then Exit;   // disabled is all a disabled button is
+  // A tbsButtonDrop -- one target -- while the popover it dropped is up.
+  if (FStyle = tbsButtonDrop) and PopoverDropped then
+  begin
+    Include(Result, tysActive);
+    Exclude(Result, tysNormal);
+  end;
+end;
+
+procedure TTyCustomToolButton.KeyDown(var Key: Word; Shift: TShiftState);
+begin
+  if (Key = VK_DOWN) and (ssAlt in Shift) and IsEnabled
+     and (FStyle in [tbsDropDown, tbsButtonDrop]) then
+  begin
+    Key := 0;
+    if PopoverDropped then
+      FDropdownPopover.Hide
+    else if not CheckDropdown then
+      ArrowClick;   // what the arrow does when it drops nothing
+    Exit;
+  end;
+  inherited KeyDown(Key, Shift);
 end;
 
 { ---- icon by position ----------------------------------------------------- }
@@ -1638,9 +1764,17 @@ begin
   if Assigned(FOnArrowClick) then FOnArrowClick(Self);
 end;
 
+function TTyCustomToolButton.CheckDropdown: Boolean;
+begin
+  Result := CheckMenuDropdown;   // a menu comes first, as it always did
+  if Result then Exit;
+  Result := (not (csDesigning in ComponentState)) and (FDropdownPopover <> nil);
+  if Result then ShowDropdownPopover;
+end;
+
 procedure TTyCustomToolButton.DropDownForTest;
 begin
-  CheckMenuDropdown;
+  CheckDropdown;
 end;
 
 { ---- clicking ------------------------------------------------------------- }
@@ -1651,6 +1785,10 @@ begin
   // route arrow-zone presses. A non-left button leaves the record cleared so it can never
   // spuriously drop. (TTyDropDownButton.MouseDown, same rule.)
   if Button = mbLeft then FDownX := X else FDownX := -1;
+  { #296. Whether the popover was up when this press began. The popup window loses the
+    activation before the press reaches the button; the popover holds itself up for a press
+    on this button (PopoverPressAnchor), so it is still showing here, and Click closes it. }
+  FPopoverUpAtDown := (Button = mbLeft) and PopoverDropped;
   inherited MouseDown(Button, Shift, X, Y);
 end;
 
@@ -1660,12 +1798,16 @@ begin
   // A release OUTSIDE the client suppresses the native Click that would otherwise consume
   // FDownX, so clear it here — else a later keyboard/mnemonic Click (which never sets FDownX
   // afresh) would misroute a stale arrow-zone press and swallow the primary OnClick.
-  if (X < 0) or (Y < 0) or (X >= Width) or (Y >= Height) then FDownX := -1;
+  if (X < 0) or (Y < 0) or (X >= Width) or (Y >= Height) then
+  begin
+    FDownX := -1;
+    FPopoverUpAtDown := False;   // no Click: the popover settles as after a click away
+  end;
 end;
 
 procedure TTyCustomToolButton.Click;
 var
-  inArrow: Boolean;
+  inArrow, fromMouse, wasUp: Boolean;
 begin
   if not IsEnabled then Exit;
   // A space holder is not a control surface. LCL declines the hit outright (CMHitTest,
@@ -1673,31 +1815,45 @@ begin
   if FStyle in [tbsSeparator, tbsDivider] then
   begin
     FDownX := -1;
+    FPopoverUpAtDown := False;
     Exit;
   end;
   // Decide from the mouse-DOWN position, then consume it: the next Click without a fresh
   // MouseDown (keyboard, mnemonic) is a primary click by definition.
-  inArrow := (FDownX >= 0) and IsInArrowZone(FDownX);
+  fromMouse := FDownX >= 0;
+  inArrow := fromMouse and IsInArrowZone(FDownX);
   FDownX := -1;
 
+  { #296. A click on a drop-down button while its popover is up closes it, and that is all it
+    does there: it never opens it again. A mouse click is judged by the state at mouse-down
+    (the popover may have gone down since, and the press was still meant to close it); a
+    keyboard click by the state now. On a split button a press on the MAIN area closes it and
+    still runs the main click below. }
+  if fromMouse then wasUp := FPopoverUpAtDown else wasUp := PopoverDropped;
+  FPopoverUpAtDown := False;
+  if wasUp and (FDropdownPopover <> nil) and (FStyle in [tbsDropDown, tbsButtonDrop]) then
+  begin
+    FDropdownPopover.Hide;
+    if not ((FStyle = tbsDropDown) and fromMouse and not inArrow) then Exit;
+  end
+  else if (FStyle = tbsButtonDrop) or ((FStyle = tbsButton) and (FDropdownMenu <> nil)) then
   { #176: a tbsButton with a DropdownMenu drops it on the whole face, as LCL's -- it dropped
     nothing. }
-  if (FStyle = tbsButtonDrop) or ((FStyle = tbsButton) and (FDropdownMenu <> nil)) then
   begin
     // The whole face drops (LCL routes tbsButtonDrop through CheckMenuDropdown on any press).
     // The menu first, then the ordinary OnClick — the order TTyMenuButton uses, and for its
     // reason: an OnClick handler that frees the button would leave the pop dereferencing
-    // freed memory if it ran last.
-    CheckMenuDropdown;
+    // freed memory if it ran last. A tbsButtonDrop drops its popover when it has no menu
+    // (#296); a tbsButton drops only a menu.
+    if FStyle = tbsButtonDrop then CheckDropdown else CheckMenuDropdown;
     inherited Click;
     Exit;
-  end;
-
-  if inArrow then
+  end
+  else if inArrow then
   begin
     // LCL toolbutton.inc:170-179: the arrow zone NEVER fires the primary OnClick, and
-    // OnArrowClick is suppressed when a menu was actually shown.
-    if not CheckMenuDropdown then ArrowClick;
+    // OnArrowClick is suppressed when a menu (or, #296, the popover) was actually shown.
+    if not CheckDropdown then ArrowClick;
     Exit;
   end;
 
@@ -1743,8 +1899,11 @@ end;
 procedure TTyCustomToolButton.DrawContent(APainter: TTyPainter; const AContentRect: TRect;
   const AStyle: TTyStyleSet);
 var
-  divX, zoneLeft: Integer;
+  divX, zoneLeft, bw: Integer;
   mainRect, arrowRect: TRect;
+  pressed: TTyStyleSet;
+  corners: TTyCorners;
+  arrowInk: TTyColor;
 begin
   if not (FStyle in [tbsDropDown, tbsButtonDrop]) then
   begin
@@ -1782,6 +1941,24 @@ begin
     transparent — so this line used to be drawn in nothing at all, and a tbsDropDown was
     pixel-identical to a tbsButtonDrop while routing clicks differently. A comment calling a
     rule "the visible half of the hit test" is a claim the paint has to actually keep. }
+  { #296. While the popover it dropped is up, a split button's ARROW ZONE is drawn pressed --
+    the half that dropped it -- in the style the button has when pressed, from the divider to
+    the frame's inner edge. The main area stays as it is. }
+  if (FStyle = tbsDropDown) and PopoverDropped and not (tysDisabled in CurrentStates) then
+  begin
+    pressed := StyleInState(CurrentStates + [tysActive] - [tysNormal]);
+    bw := 0;
+    if TyBorderVisible(AStyle) then bw := APainter.Scale(AStyle.BorderWidth);
+    corners := TyEffectiveCorners(AStyle);
+    corners.TL := 0;
+    corners.BL := 0;
+    if tpBackground in pressed.Present then
+      APainter.FillBackground(Rect(arrowRect.Left, bw, ClientWidth - bw, ClientHeight - bw),
+        pressed.Background, corners);
+    arrowInk := pressed.TextColor;
+  end
+  else
+    arrowInk := AStyle.TextColor;
   if FStyle = tbsDropDown then
   begin
     divX := arrowRect.Left;
@@ -1790,7 +1967,7 @@ begin
       TyToolRuleFill(TyToolRuleInk(AStyle,
         ActiveController.Metric(TyToolRuleAlphaVar, TyToolRuleGhostAlpha))), 0);
   end;
-  TyDrawDropChevron(APainter, ActiveController, arrowRect, AStyle.TextColor);
+  TyDrawDropChevron(APainter, ActiveController, arrowRect, arrowInk);
 end;
 
 function TTyCustomToolButton.GlyphArea(const AContentBox: TRect; APPI: Integer): TRect;

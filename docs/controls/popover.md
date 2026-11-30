@@ -183,6 +183,9 @@ procedure ShowAt(const AAnchorScreen: TRect);  // 在任意屏幕矩形旁弹出
 procedure Hide;                        // 收起:把内容还回它自己的窗体、隐藏窗口、触发 OnHide。
                                        // 幂等 —— OnHide 每次消失只触发一次,对已收起的 popover
                                        // 调 Hide 什么都不触发
+procedure AddObserver(AObserver: TComponent);    // 登记一个实现 ITyPopoverObserver 的组件:弹出/收起时
+procedure RemoveObserver(AObserver: TComponent); // 通知它;按在它指定的控件上不算点击别处。
+                                                 // OnShow / OnHide 仍归宿主
 
 function AdvanceAnimation(AMs: Integer): Boolean;   // 把动画往前推 AMs 毫秒(计时器每 16 ms 调一次;测试直接调)
 function TitleHeightAt(APPI: Integer): Integer;      // 标题解析字体下的一行高(设备像素)
@@ -195,6 +198,7 @@ function LayoutIn(AFrameW, AFrameH: Integer; ASide: TTyPopoverSide;
 - `TitleHeightAt` 用**稳定参照字形 `'Ag'`** 测量,所以**空标题也测得出整整一行**;它必须用 `TTyPainter` 而非 `TBitmap` 画布——标题是用 BGRA 文字度量绘制的,只有同一个测量者才能复现那些字形真正渲染出的高度。结果最小为 1。
 - `MeasureFrameAtPPI`:`Content` 的**设计期尺寸原样取用**(它是真实窗体上的真实控件,已经在那个窗体的像素里;**这里不做任何再缩放**——弹窗包住设计器搭出来的东西,不去揣测它)。`Content = nil` 只量出外壳——**没有内容的 popover 是合法的**(虽然没意义),绝不崩溃、也绝不猜一个尺寸。
 - `GeometryIn` 的**工作区是参数**(不是 `Screen.WorkAreaRect`),所以定位规则无屏幕可测;`ShowAt` 传真实的那个。
+- 当工具按钮的下拉:把它赋给 `TTyToolButton.DropdownPopover` 就行,开关、按下外观、「点按钮关掉不再弹出」都由按钮处理(它用的就是 `AddObserver`)。`Placement = ppBottomLeft`、`ShowArrow = False` 看起来就是一个下拉面板。见[工具条文档 3.2.7 节](toolbar.md#327-dropdownpopover弹出卡片当下拉)。
 
 ---
 

@@ -311,6 +311,7 @@ TTyToolButtonStyle = (tbsButton, tbsCheck, tbsDropDown, tbsSeparator, tbsDivider
 | `Down` | `Boolean` | `False` | 继承自 `TTyCustomButton`。在 `tbsCheck` 上它就是点击翻转的"选中"状态，并由 `Grouped` 维持互斥；其它样式上只是 `:selected` 外观。 |
 | `TabStop` | `Boolean` | `False` | 工具按钮**不取焦点**——工具条的意义就是点它之后光标还留在编辑器里。与 `TTySpeedButton` 同。 |
 | `ShowColorBar` | `Boolean` | `False` | 在图标下面画一条色条，显示这个按钮要应用的颜色(字体颜色、高亮)。见 [第 3.2.6 节](#326-色条showcolorbar--colorbarcolor) |
+| `DropdownPopover` | `TTyCustomPopover` | `nil` | 没有 `DropdownMenu` 时,`tbsDropDown` 箭头区 / `tbsButtonDrop` 整面弹出的卡片(`TTyPopover`)。见 [第 3.2.7 节](#327-dropdownpopover弹出卡片当下拉) |
 | `ColorBarColor` | `TColor` | `clDefault` | 色条的颜色。`clDefault` 是「自动」,`clNone` 是「无颜色」。见 [第 3.2.6 节](#326-色条showcolorbar--colorbarcolor) |
 
 #### 只读公开成员
@@ -326,6 +327,7 @@ TTyToolButtonStyle = (tbsButton, tbsCheck, tbsDropDown, tbsSeparator, tbsDivider
 | `GroupAllUpAllowed` | 整组是否可以全部弹起 |
 | `RequestedPopup` | 上一次 `CheckMenuDropdown` 是否有菜单可弹（测试缝） |
 | `DropDownForTest` | 无 GUI 地跑一遍下拉决定（测试缝，镜像 `TTyDropDownButton.DropDownForTest`） |
+| `CheckDropdown` | 弹出箭头该弹的东西:有 `DropdownMenu` 弹菜单,否则弹 `DropdownPopover`。返回「弹没弹」;`False` 时箭头点击交给 `OnArrowClick`。和 `CheckMenuDropdown` 一样,无窗口的调用方也拿得到这个决定 |
 | `ColorBarRect` | 色条画在哪(客户区像素);没有色条时是空矩形 |
 | `GlyphDrawRect` | 图标画在哪(客户区像素);没有图标时是空矩形。色条和它一样宽、紧贴在它下面 |
 
@@ -411,6 +413,30 @@ BtnTextColor.ShowColorBar := True;
 BtnTextColor.ColorBarColor := clRed;      // 「字体颜色:红」
 BtnHighlight.ShowColorBar := True;
 BtnHighlight.ColorBarColor := clNone;     // 「无高亮」:空心框
+```
+
+#### 3.2.7 `DropdownPopover`:弹出卡片当下拉
+
+下拉不一定是菜单。颜色卡片、一小块选项,放进一个 `TTyPopover`(内容是设计器里摆好的面板),赋给 `DropdownPopover`:
+
+- **谁弹**:`tbsDropDown` 点箭头区、`tbsButtonDrop` 点任何位置。`DropdownMenu` 有值时仍然弹菜单;两个都没有才触发 `OnArrowClick`。
+  `tbsButton` 不管它。卡片对着这个按钮弹出(`ShowFor`),位置用卡片自己的 `Placement`——`ppBottomLeft` 加 `ShowArrow = False` 看起来就是下拉。
+- **再点一下是关**:卡片开着时点按钮,卡片关掉,不会再弹一次。卡片本来会在「点别处」时自己关,而按钮就在卡片外面;
+  实际的事件顺序是卡片窗口先失去激活,然后按钮才收到按下、抬起、`Click`。卡片发现按下落在弹出它的按钮上,就先不关,
+  等按钮的 `Click` 来关。点在分裂按钮的**主区**上:卡片关掉,主区的 `OnClick` 照常执行。按下后拖出按钮再松开:没有 `Click`,
+  这一下就当点击别处,卡片关掉。
+- **键盘**:`Alt+↓` 开/关;`tbsButtonDrop` 上空格、回车也开/关;`tbsDropDown` 上空格、回车仍是主区的点击。卡片里的 Escape 归卡片。
+- **按下外观**:卡片开着时 `tbsButtonDrop` 整个按钮画成按下(`:active`),`tbsDropDown` 只有箭头区画成按下。
+- **不归按钮所有**:两边互相 `FreeNotification`,哪个先释放都不会留下悬空引用。卡片的 `OnShow` / `OnHide` 仍归你,按钮用的是卡片的
+  `AddObserver`。
+
+```pascal
+PopColors.Content := PnlColors;          // 设计器里摆好的面板,平时 Visible = False
+PopColors.Placement := ppBottomLeft;
+PopColors.ShowArrow := False;
+BtnTextColor.Style := tbsDropDown;
+BtnTextColor.DropdownPopover := PopColors;
+// 卡片里选了颜色:PopColors.Hide; 再应用
 ```
 
 ### 3.3 继承的通用成员
