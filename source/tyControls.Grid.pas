@@ -12459,11 +12459,17 @@ begin
   Invalidate;
   EnsureOrder;          { once for the whole call, before the host hears of it }
   for i := 0 to High(told) do
+  begin
+    { a host that changed the grid in an earlier event of this call (fewer rows, or the
+      node toggled back) is not told about a row that is gone or a state it no longer has }
+    if (told[i].Row >= RowCount) or (NodeCollapsed(told[i].Row) <> told[i].Collapsed) then
+      Continue;
     if told[i].Collapsed then
     begin
       if Assigned(FOnNodeCollapsed) then FOnNodeCollapsed(Self, told[i].Row);
     end
     else if Assigned(FOnNodeExpanded) then FOnNodeExpanded(Self, told[i].Row);
+  end;
 end;
 
 function TTyStringGrid.SetNodeState(ARow: Integer; ACollapse: Boolean): Boolean;

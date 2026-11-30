@@ -83,6 +83,9 @@ type
     FLog: string;
     FRefuse: Integer;         { the row the ...ing events refuse; -1 none }
     FLazyRow: Integer;        { the row whose OnNodeExpanding adds two children; -1 none }
+    { what the first OnNodeExpanded does to the grid: 0 nothing, 1 RowCount := 1,
+      2 collapses row 2 again }
+    FMeddle: Integer;
     FShownAtEvent: string;    { DisplayRowCount seen by each ...ed event }
     FModel, FModelUndo, FModelRedo, FModelCollapsed: TStringList;
     procedure NodeExpanding(Sender: TObject; ARow: Integer; var AAllow: Boolean);
@@ -181,6 +184,7 @@ type
     procedure TestTheEventsComeAfterTheOrderIsRebuilt;
     procedure TestRowsInsertedWhileExpandingLandUnderTheNode;
     procedure TestAClickOnTheMarkFiresTheEvents;
+    procedure TestNoEventForARowTheHostTookAwayOrTurnedBack;
     { T4: tree lines and the expand mark (#280) }
     procedure TestDefaultsDrawExactlyWhatTheyDrew;
     procedure TestGuidesInkTheAncestorsSlotsNotTheRowsOwn;
@@ -1163,9 +1167,16 @@ begin
 end;
 
 procedure TTyGridTreeTest.NodeExpanded(Sender: TObject; ARow: Integer);
+var m: Integer;
 begin
   FLog := FLog + 'e' + IntToStr(ARow) + ' ';
   FShownAtEvent := FShownAtEvent + IntToStr(FG.DisplayRowCount) + ' ';
+  m := FMeddle;
+  FMeddle := 0;            { once }
+  case m of
+    1: FG.RowCount := 1;
+    2: FG.CollapseNode(2);
+  end;
 end;
 
 procedure TTyGridTreeTest.NodeCollapsed(Sender: TObject; ARow: Integer);
@@ -1187,6 +1198,7 @@ begin
   FShownAtEvent := '';
   FRefuse := -1;
   FLazyRow := -1;
+  FMeddle := 0;
   FG.OnNodeExpanding := @NodeExpanding;
   FG.OnNodeCollapsing := @NodeCollapsing;
   FG.OnNodeExpanded := @NodeExpanded;
@@ -1348,6 +1360,29 @@ begin
   FG.ClickAt((r.Left + r.Right) div 2, (r.Top + r.Bottom) div 2);
   AssertEquals('collapsed by the click', '1', CollapsedRows);
   AssertEquals('C1 c1 ', FLog);
+end;
+
+{ Breaks when EndNodeChanges tells the host about every node it remembered, without asking
+  whether the row is still there and still in the state it reports. }
+procedure TTyGridTreeTest.TestNoEventForARowTheHostTookAwayOrTurnedBack;
+begin
+  MakeTree(FOUR);
+  FG.CollapseNode(0);
+  FG.CollapseNode(2);
+  FG.CollapseNode(6);
+  HookEvents;
+  FMeddle := 1;                 { the first OnNodeExpanded leaves one row }
+  FG.ExpandAllNodes;
+  AssertEquals('rows 2 and 6 are gone: no word of them', 'E0 E2 E6 e0 ', FLog);
+  MakeTree(FOUR);
+  FG.CollapseNode(0);
+  FG.CollapseNode(2);
+  FG.CollapseNode(6);
+  HookEvents;
+  FMeddle := 2;                 { the first OnNodeExpanded collapses row 2 again }
+  FG.ExpandAllNodes;
+  AssertEquals('row 2 is collapsed again: it is not told it expanded',
+    'E0 E2 E6 e0 C2 c2 e6 ', FLog);
 end;
 
 { ---- T4: the grid's tree lines and mark ---- }
