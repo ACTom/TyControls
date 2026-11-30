@@ -23415,14 +23415,78 @@ end;
 
 { An edge under client point X, Y of the rows the view holds: a column's (AKind CEdgeColumn;
   AIndex -1 the row's left, else the cell whose right edge it is) - the line between two cells
-  that are not one merged box - or a row's bottom (CEdgeRow), within EdgeBand of it. Only the
-  laid-out rows are asked: nothing is read for it. }
+  that are not one merged box -, within EdgeBand of it either way; or a row's bottom (CEdgeRow):
+  the line drawn there, as thick as it is drawn, and 3 pixels at 96 PPI below it - nothing
+  above it, where the row's last line of text is (Word's band, measured). Only the laid-out
+  rows are asked: nothing is read for it. }
 function TTyCustomRichEdit.EdgeAt(X, Y: Integer; out AKind, ABlock, AIndex: Integer): Boolean;
 var
   area: TRect;
-  rx, ry, e, best, d, zlo, zhi: Int64;
+  rx, ry, e, best, d, zlo, zhi, below, lineLo, lineHi: Int64;
   k, i, n: Integer;
   r: TTyRowLayout;
+
+  // the box of row layout ARow under rx (the one a merged cell is part of), the end ones beside it
+  function BoxAt(ARow: TTyRowLayout): Integer;
+  var
+    j: Integer;
+  begin
+    Result := ARow.CellCount - 1;
+    for j := 0 to ARow.CellCount - 1 do
+      if rx < ARow.Cells[j].Right then
+      begin
+        Result := j;
+        Break;
+      end;
+    if Result >= 0 then Result := ARow.Cells[Result].Owner;
+  end;
+
+  // a side's line drawn over rx: drawn on the side, over the part of it rx is in
+  function DrawnAt(const ABox: TTyRichCellBox; ASide: TTyRowCellSide): Boolean;
+  var
+    j: Integer;
+  begin
+    Result := False;
+    if not (ASide in ABox.Sides) or (ABox.LinePx[ASide] <= 0) then Exit;
+    if ASide = rcsTop then
+    begin
+      if System.Length(ABox.TopParts) = 0 then Exit(True);
+      for j := 0 to High(ABox.TopParts) do
+        if (rx >= ABox.TopParts[j].X) and (rx < ABox.TopParts[j].Y) then Exit(True);
+    end
+    else
+    begin
+      if System.Length(ABox.BottomParts) = 0 then Exit(True);
+      for j := 0 to High(ABox.BottomParts) do
+        if (rx >= ABox.BottomParts[j].X) and (rx < ABox.BottomParts[j].Y) then Exit(True);
+    end;
+  end;
+
+  { The line between block AB (a row) and what follows it, as painted (TTyRowLayout.PaintRow):
+    the row's bottom line inside its box, above its bottom, or the next row's top line inside
+    that one's, below it - whichever of the two cells declares the line that wins. No line:
+    an empty span at the row's bottom. }
+  procedure LineSpan(AB: Integer; out ALo, AHi: Int64);
+  var
+    b: Int64;
+    rr, nr: TTyRowLayout;
+    c: Integer;
+  begin
+    b := FBlocks[AB].Top + FBlocks[AB].Height;
+    ALo := b;
+    AHi := b;
+    rr := TTyRowLayout(FBlocks[AB].Layout);
+    c := BoxAt(rr);
+    if (c >= 0) and DrawnAt(rr.Cells[c], rcsBottom) then ALo := b - rr.Cells[c].LinePx[rcsBottom];
+    if (AB + 1 < FBlockCount) and (FBlocks[AB + 1].Layout is TTyRowLayout) and
+       (FBlocks[AB + 1].Top = b) then
+    begin
+      nr := TTyRowLayout(FBlocks[AB + 1].Layout);
+      c := BoxAt(nr);
+      if (c >= 0) and DrawnAt(nr.Cells[c], rcsTop) then AHi := b + nr.Cells[c].LinePx[rcsTop];
+    end;
+  end;
+
 begin
   AKind := CEdgeNone;
   ABlock := -1;
@@ -23469,9 +23533,14 @@ begin
       Exit(True);
     end;
   end;
-  // a row's bottom: the row it ends (the one above when the point is just below it)
+  { a row's bottom: the row it ends (the one above when the point is just below it) - its line
+    and the band below it, 3 pixels at 96 PPI, scaled as EdgeBand is }
+  below := Math.Max(1, MulDiv(3, ViewPPI, 96)) * Math.Max(1, FScale);
   for i := Math.Max(0, k - 1) to Math.Min(FBlockCount - 1, k + 1) do
-    if (Abs(ry - (FBlocks[i].Top + FBlocks[i].Height)) <= e) and (EdgeRowOf(i) <> nil) then
+  begin
+    if not (FBlocks[i].Layout is TTyRowLayout) then Continue;
+    LineSpan(i, lineLo, lineHi);
+    if (ry >= lineLo) and (ry < lineHi + below) and (EdgeRowOf(i) <> nil) then
     begin
       r := TTyRowLayout(FBlocks[i].Layout);
       // (not inside a cell merged over rows: the row's bottom there is no line)
@@ -23484,6 +23553,7 @@ begin
         Exit(True);
       end;
     end;
+  end;
 end;
 
 { The narrowest a cell may be: its padding on both sides and one average character of the

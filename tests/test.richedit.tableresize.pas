@@ -14,7 +14,8 @@ unit test.richedit.tableresize;
 interface
 
 uses
-  Classes, SysUtils, Graphics, Controls, Forms, LCLType, fpcunit, testregistry,
+  Classes, SysUtils, Math, Graphics, Controls, Forms, LCLType, fpcunit, testregistry,
+  BGRABitmap, BGRABitmapTypes,
   tyControls.Controller, tyControls.RichEdit.Text, tyControls.RichEdit.Model,
   tyControls.RichEdit.Commands, tyControls.RichEdit.TableProps, tyControls.RichEdit.RtfRead,
   tyControls.RichEdit.Layout, tyControls.RichEdit, tyControls.RichEdit.Ruler,
@@ -36,6 +37,7 @@ type
     procedure Release(X, Y: Integer; AShift: TShiftState = []);
     procedure Key(AKey: Word; AShift: TShiftState = []);
     function CursorAtPoint(X, Y: Integer): TCursor;
+    procedure PaintInto(B: TBGRABitmap);
   end;
 
   TResizeRuler = class(TTyRichEditRuler)
@@ -83,6 +85,7 @@ type
     procedure TestDoubleClickFitsTheColumn;
     procedure TestTheSamplesFirstColumnFitsOnOneLine;
     procedure TestRowEdgeSetsAtLeast;
+    procedure TestTheRowBandIsItsLineAndJustBelowIt;
     procedure TestEscAndNoMoveChangeNothing;
     procedure TestIrregularRowsMoveBySharedEdges;
     procedure TestOneUndoStepAndBytesBack;
@@ -166,6 +169,11 @@ end;
 function TResizeRich.CursorAtPoint(X, Y: Integer): TCursor;
 begin
   Result := CursorAt(X, Y);
+end;
+
+procedure TResizeRich.PaintInto(B: TBGRABitmap);
+begin
+  RenderTo(B.Canvas, Rect(0, 0, Width, Height), Font.PixelsPerInch);
 end;
 
 procedure TResizeRuler.Press(X, Y: Integer; AShift: TShiftState);
@@ -899,6 +907,133 @@ begin
   AssertEquals('one height for all', RowAt(0).Format.Row.HeightTwips, RowAt(2).Format.Row.HeightTwips);
 end;
 
+{ #292, as Word (measured at 96 PPI): the band that sizes a row is the line under it, as thick
+  as it is drawn, and 3 pixels at 96 PPI below it - nothing above the line, where the row's last
+  line of text is (a press on a letter's descender placed the caret there no more, it sized the
+  row). A table of one-line cells, at 96 and 168 PPI, with a thin line between the rows (drawn by
+  the lower row, below its top) and a thick one (the upper row's bottom, wider, drawn inside the
+  upper row): every pixel row of the text line above the line is text - the text cursor, a press
+  places the caret; every pixel of the line and of the band below it sizes the row - the cursor,
+  a press begins the drag; the first pixel past the band is text again. A drag begun at the
+  band's last pixel moves the line by as much as the pointer moved. }
+procedure TTyRichTableResizeTest.TestTheRowBandIsItsLineAndJustBelowIt;
+var
+  k, ppi, x, y, lo, hi, below, lo2, hi2, d, lo0, hi0: Integer;
+  thick: Boolean;
+  tr, tr2: TRect;
+  msg: string;
+
+  function RowRtf(ATopTw, ABottomTw: Integer; const A, B: string): string;
+  var
+    c: Integer;
+  begin
+    Result := '\trowd\trgaph108';
+    for c := 1 to 2 do
+      Result := Result + Format('\clbrdrt\brdrs\brdrw%d\clbrdrl\brdrs\brdrw10' +
+        '\clbrdrb\brdrs\brdrw%d\clbrdrr\brdrs\brdrw10\cellx%d', [ATopTw, ABottomTw, 2400 * c]);
+    Result := Result + '\pard\intbl ' + A + '\cell ' + B + '\cell\row ';
+  end;
+
+  // the line under row 1 at x, as painted: its first and past-last pixel rows, from AFrom down
+  procedure FindLine(AFrom: Integer; out ALo, AHi: Integer);
+  var
+    bmp: TBGRABitmap;
+    ground: TBGRAPixel;
+    yy: Integer;
+
+    function Differs(P: TBGRAPixel): Boolean;
+    begin
+      Result := (Abs(P.red - ground.red) + Abs(P.green - ground.green) + Abs(P.blue - ground.blue)) > 24;
+    end;
+
+  begin
+    bmp := TBGRABitmap.Create(FRich.Width, FRich.Height, BGRA(255, 0, 255));
+    try
+      FRich.PaintInto(bmp);
+      ground := bmp.GetPixel(x, AFrom);
+      ALo := -1;
+      AHi := -1;
+      for yy := AFrom to bmp.Height - 1 do
+        if Differs(bmp.GetPixel(x, yy)) then
+        begin
+          if ALo < 0 then ALo := yy;
+        end
+        else if ALo >= 0 then
+        begin
+          AHi := yy;
+          Break;
+        end;
+    finally
+      bmp.Free;
+    end;
+    AssertTrue(msg + ': the line is painted', (ALo > AFrom) and (AHi > ALo));
+  end;
+
+begin
+  for k := 0 to 3 do
+  begin
+    if k mod 2 = 0 then ppi := 96 else ppi := 168;
+    thick := k >= 2;
+    FRich.Font.PixelsPerInch := ppi;
+    FRich.SetBounds(0, 0, 700 * ppi div 96, 400 * ppi div 96);
+    // (the line under row 1: row 0's top is the columns' zone)
+    if thick then
+      LoadRtf('{\rtf1\ansi{\fonttbl{\f0 Arial;}}\pard before\par ' + RowRtf(10, 10, 'ab', 'cd') +
+        RowRtf(10, 30, 'gy', 'jp') + RowRtf(10, 10, 'qg', 'yj') + '\pard after\par}')
+    else
+      LoadRtf('{\rtf1\ansi{\fonttbl{\f0 Arial;}}\pard before\par ' + RowRtf(10, 10, 'ab', 'cd') +
+        RowRtf(10, 10, 'gy', 'jp') + RowRtf(10, 10, 'qg', 'yj') + '\pard after\par}');
+    msg := Format('%d ppi, a %s line', [ppi, BoolToStr(thick, 'thick', 'thin')]);
+    // row 1's text line, and a point of its cell right of the text (no column's edge near)
+    tr := FRich.PositionRect(CellStart(1, 0), False);
+    x := tr.Left + 60 * ppi div 96;
+    FindLine(tr.Top + 1, lo, hi);
+    msg := Format('%s (drawn %d..%d, text %d..%d)', [msg, lo, hi - 1, tr.Top, tr.Bottom - 1]);
+    if thick then
+      AssertTrue(msg + ': thick', hi - lo >= 2)
+    else
+      AssertEquals(msg + ': thin', 1, hi - lo);
+    below := Max(1, MulDiv(3, ppi, 96));
+    { the text line above the line: text, to the cursor and the press - from where the band of
+      the line above it ends (its top pixels lie under that band: a cell has no padding above
+      its text, and the ink of a letter starts lower) }
+    tr2 := FRich.PositionRect(CellStart(0, 0), False);
+    FindLine(tr2.Top + 1, lo0, hi0);
+    AssertTrue(msg + ': the line above', hi0 <= tr.Top + 1);
+    for y := Max(tr.Top, hi0 + below) to lo - 1 do
+    begin
+      AssertEquals(Format('%s: %d, above the line: the text cursor', [msg, y]), Ord(crIBeam),
+        Ord(FRich.CursorAtPoint(x, y)));
+      FRich.Press(x, y);
+      AssertFalse(Format('%s: %d, above the line: no drag', [msg, y]), FRich.EdgeDragging);
+      FRich.Release(x, y);
+      AssertEquals(Format('%s: %d: a caret', [msg, y]), 0, FRich.SelLength);
+      AssertTrue(Format('%s: %d: in the cell above', [msg, y]),
+        (FRich.SelStart >= CellStart(1, 0)) and (FRich.SelStart < CellEnd(1, 0)));
+    end;
+    // the line and the band below it: the row's
+    for y := lo to hi + below - 1 do
+    begin
+      AssertEquals(Format('%s: %d: the row''s cursor', [msg, y]), Ord(crSizeNS),
+        Ord(FRich.CursorAtPoint(x, y)));
+      FRich.Press(x, y);
+      AssertTrue(Format('%s: %d: a press begins the drag', [msg, y]), FRich.EdgeDragging);
+      FRich.Release(x, y);
+    end;
+    AssertEquals(msg + ': nothing changed', 0, FRich.Document.UndoDepth);
+    AssertEquals(Format('%s: %d, past the band: text again', [msg, hi + below]), Ord(crIBeam),
+      Ord(FRich.CursorAtPoint(x, hi + below)));
+    // a drag from the band's last pixel: the line follows the pointer's movement
+    d := 20 * ppi div 96;
+    Drag(x, hi + below - 1, 0, d);
+    AssertEquals(msg + ': one step', 1, FRich.Document.UndoDepth);
+    FRich.UpdateView;
+    FindLine(tr.Top + 1, lo2, hi2);
+    AssertTrue(Format('%s: the line moved by %d (%d to %d)', [msg, d, lo, lo2]),
+      Abs(lo2 - (lo + d)) <= 1);
+  end;
+end;
+
 procedure TTyRichTableResizeTest.TestEscAndNoMoveChangeNothing;
 var
   b: TIntArray;
@@ -1156,10 +1291,14 @@ begin
   y := RowBottomY(1);
   FRich.Press(b[0] + 30, y);
   misses := FRich.Layouter.CacheMisses;
+  // (the guide on the line, wherever in the band the press was: it moves as the pointer does)
+  g := FRich.GuideRow;
+  AssertTrue(Format('the guide on the line, at or above the press (%d, %d)', [g, y]),
+    (g <= y) and (g >= y - 4));
   for i := 1 to 20 do
   begin
     FRich.MoveTo(b[0] + 30, y + i);
-    AssertEquals(Format('row move %d: the guide follows', [i]), y + i, FRich.GuideRow);
+    AssertEquals(Format('row move %d: the guide follows', [i]), g + i, FRich.GuideRow);
   end;
   AssertEquals('a row: nothing laid out while it moves', misses, FRich.Layouter.CacheMisses);
   FRich.Release(b[0] + 30, y + 20);
