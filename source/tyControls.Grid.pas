@@ -16279,14 +16279,80 @@ begin
     + ScaleI(12) + ScaleI(6);
 end;
 
+{ #273: whether Format(AFormat, ...) reaches argument AIndex -- by an index ('%3:s') or in
+  sequence (the fourth conversion of '%s %d %s %s'), a '*' width or precision taking one as
+  well, as SysUtils.Format counts them. A width ('%3d') is no argument, nor '%%'. }
+function FormatUsesArgument(const AFormat: string; AIndex: Integer): Boolean;
+var
+  i, j, n, arg: Integer;
+
+  function Takes: Boolean;
+  begin
+    Result := arg = AIndex;
+    Inc(arg);
+  end;
+
+begin
+  Result := False;
+  n := Length(AFormat);
+  arg := 0;
+  i := 1;
+  while i <= n do
+  begin
+    if AFormat[i] <> '%' then begin Inc(i); Continue; end;
+    Inc(i);
+    if i > n then Break;
+    if AFormat[i] = '%' then begin Inc(i); Continue; end;
+    { an index: digits (or '*') and a colon }
+    j := i;
+    while (j <= n) and (AFormat[j] in ['0'..'9']) do Inc(j);
+    if (j <= n) and (j > i) and (AFormat[j] = ':') then
+    begin
+      arg := StrToIntDef(Copy(AFormat, i, j - i), 0);
+      i := j + 1;
+    end
+    else if (i < n) and (AFormat[i] = '*') and (AFormat[i + 1] = ':') then
+    begin
+      if Takes then Exit(True);
+      Inc(i, 2);
+    end;
+    if (i <= n) and (AFormat[i] = '-') then Inc(i);
+    { width }
+    if (i <= n) and (AFormat[i] = '*') then
+    begin
+      if Takes then Exit(True);
+      Inc(i);
+    end
+    else
+      while (i <= n) and (AFormat[i] in ['0'..'9']) do Inc(i);
+    { precision }
+    if (i <= n) and (AFormat[i] = '.') then
+    begin
+      Inc(i);
+      if (i <= n) and (AFormat[i] = '*') then
+      begin
+        if Takes then Exit(True);
+        Inc(i);
+      end
+      else
+        while (i <= n) and (AFormat[i] in ['0'..'9']) do Inc(i);
+    end;
+    { the conversion itself }
+    if i > n then Break;
+    if Takes then Exit(True);
+    Inc(i);
+  end;
+end;
+
 function TTyStringGrid.GroupCaptionLayout(AGroupIndex: Integer;
   const M: TTyGridMetrics; const AStyle: TTyStyleSet; out ACovered: TBooleanDynArray): string;
 var
   base: string;
   i, l, w, start, right, ppi: Integer;
   colR: TRect;
-  appendable, grew, any: Boolean;
+  appendable, grew, any, anyMissing: Boolean;
   gen: Cardinal;
+  missing: TBooleanDynArray;
 begin
   SetLength(ACovered, Header.Columns.Count);
   for i := 0 to High(ACovered) do ACovered[i] := False;
@@ -16299,15 +16365,31 @@ begin
   if gen <> FGroupsGen then Exit;
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
   { A format that writes the subtotals itself (argument 3) gets nothing appended; the
-    subtotals it covers are still kept from being drawn under it. }
-  appendable := Pos('%3', FGroupRowFormat) = 0;
+    subtotals it covers are still kept from being drawn under it.
+    #273: argument 3 is what Format reaches as its fourth argument -- '%3:s', or in
+    sequence -- not any '%3' ('%3d' is a width). And a covered subtotal never vanishes: one
+    the caption that comes out does not hold (OnGetGroupText may have rewritten it) is
+    appended all the same. }
+  appendable := not FormatUsesArgument(FGroupRowFormat, 3);
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   start := GroupCaptionLeft(AGroupIndex);
   any := False;
+  SetLength(missing, Length(ACovered));
   repeat
-    if any and appendable then
-      Result := base + ' (' + JoinedSubtotals(AGroupIndex, ACovered) + ')';
+    if any then
+    begin
+      anyMissing := False;
+      for i := 0 to High(ACovered) do
+      begin
+        missing[i] := ACovered[i]
+          and (appendable or (Pos(GroupFooterText(AGroupIndex, i), base) = 0));
+        if gen <> FGroupsGen then Exit;
+        if missing[i] then anyMissing := True;
+      end;
+      if anyMissing then
+        Result := base + ' (' + JoinedSubtotals(AGroupIndex, missing) + ')';
+    end;
     right := start + TyMeasureRenderedTextWidth(Result, AStyle.FontName,
       ResolveFontSize(AStyle), AStyle.FontWeight, ppi) + ScaleI(6);
     grew := False;
@@ -19184,7 +19266,18 @@ begin
     end;
     subs := JoinedSubtotals(g, nil);
   end;
-  Result := Format(FGroupRowFormat, [AKey, ACount, colCaption, subs]);
+  { #273: a format Format cannot follow ('%d' for the key, a fifth argument) is the host's
+    mistake, not a reason to raise inside a paint: the key and the count instead }
+  try
+    Result := Format(FGroupRowFormat, [AKey, ACount, colCaption, subs]);
+  except
+    on E: Exception do
+      try
+        Result := Format(rsGridGroupRow, [AKey, ACount]);
+      except
+        on E2: Exception do Result := AKey + ' (' + IntToStr(ACount) + ')';
+      end;
+  end;
 end;
 
 function TTyStringGrid.SortDirectionOf(ACol: Integer): TTySortDirection;
