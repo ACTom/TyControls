@@ -570,6 +570,11 @@ type
     FRolledUp: Boolean;               // window-shade state (rolled to the title bar)
     FFullScreen: Boolean;             // in the system's full screen, as the widgetset last reported (Resizing)
     FShowingUp: Boolean;              // #193: inside CMShowingChanged's show -- see EngineMaximizeChanged
+    { #301: the background as last rendered and what it was rendered from (PaintBackgroundCached).
+      One cache for the form, used by its own Paint and by a Surface's. }
+    FBgCache: TTyPaintCache;
+    FBgKey: string;
+    FBgRenders: Integer;              // renders, not blits (read by the tests)
     {$IFDEF LCLWin32}
     { #301: the window-shadow:false mode on a resizable window that is not maximized, as
       ApplyResizeStrategy last set it, and the border zone it used. A form without a Surface
@@ -768,6 +773,21 @@ type
       background when this changes: a change here need not Invalidate it -- one made on the
       controller's Model directly bumps the version and tells no control at all. }
     function BackgroundCacheKey: string;
+    { #301. The background over (0, 0, AWidth, AHeight) of ACanvas, rendered once and kept: a
+      windowless control's repaint damages its parent, and re-rendering the whole background
+      for every such repaint cost ~11 ms a paint on a 1200 x 800 gradient form. The kept
+      bitmap is rendered again when the size or the canvas's device scale changes, when
+      BackgroundCacheKey changes (a change made on the controller's Model directly tells no
+      control), and after DropBackgroundCache / Invalidate; otherwise only the canvas's clip box
+      is copied from it. A background with any translucent pixel is never kept: it is composited
+      onto whatever the window holds, which a snapshot cannot reproduce, so it is rendered every
+      time. Used by Paint and, through the form, by a TTyFormSurface: one cache per form. }
+    procedure PaintBackgroundCached(ACanvas: TCanvas; AWidth, AHeight: Integer);
+    { Marks the kept background stale (a Surface's Invalidate calls this too). }
+    procedure DropBackgroundCache;
+    procedure Invalidate; override;
+    { How many times PaintBackgroundCached has rendered (not copied) the background. }
+    property BackgroundRenders: Integer read FBgRenders;
     { Public trigger for RebuildBackdrop, so the surface can keep the glass snapshot current from its
       own paint cycle (the form's own Paint no longer fires once the surface covers the client). }
     procedure EnsureBackdrop;
@@ -3151,6 +3171,7 @@ begin
   FreeAndNil(FFollowTimer);   // disarm the OS-follow poll
   FreeAndNil(FSharpBackdrop);
   FreeAndNil(FGlassBackdrop);
+  FreeAndNil(FBgCache);       // nil: a Surface freed below drops it through DropBackgroundCache
   if FTitleBar <> nil then FTitleBar.FEngine := nil;
   // NIL it, don't just free it: the window is still alive until inherited Destroy, so a late
   // size message (-> Resizing -> the engine) must find no engine rather than a dangling one.
@@ -4033,11 +4054,70 @@ begin
     can't reach them and the themed background is still painted normally. The design-time background
     then comes from the form's ordinary LCL Color erase, which participates in child clipping. }
   if csDesigning in ComponentState then Exit;
-  // Keep the glass snapshot current and paint the themed background on the form's own DC. Once
-  // TTyFormSurface is installed it covers the client and repaints this SAME background edge-to-edge
-  // (via RenderBackgroundTo) so the form's own Paint becomes a harmless fallback behind it.
+  // Keep the glass snapshot current and paint the themed background on the form's own DC, from
+  // the kept copy when nothing it depends on changed (#301). A TTyFormSurface, where there is one,
+  // covers the client and paints the same background through the same cache.
   EnsureBackdrop;
-  RenderBackgroundTo(Canvas, ClientRect);
+  PaintBackgroundCached(Canvas, ClientWidth, ClientHeight);
+end;
+
+procedure TTyForm.DropBackgroundCache;
+begin
+  if FBgCache <> nil then FBgCache.Drop;
+end;
+
+procedure TTyForm.Invalidate;
+begin
+  DropBackgroundCache;   // as a container's own Invalidate does (TTyPanel)
+  inherited Invalidate;
+end;
+
+procedure TTyForm.PaintBackgroundCached(ACanvas: TCanvas; AWidth, AHeight: Integer);
+var
+  key: string;
+  bmp: TBGRABitmap;
+  themed: Boolean;
+  sc: TTyCanvasScale;
+begin
+  { The designer repaints rarely and streams while it does, so the cache is for run time only. }
+  if (csDesigning in ComponentState) or (AWidth <= 0) or (AHeight <= 0) then
+  begin
+    RenderBackgroundTo(ACanvas, Rect(0, 0, AWidth, AHeight));
+    Exit;
+  end;
+  key := BackgroundCacheKey;
+  if FBgCache = nil then FBgCache := TTyPaintCache.Create;
+  if key <> FBgKey then
+  begin
+    FBgCache.Drop;
+    FBgKey := key;
+  end;
+  { At the device scale of the canvas it is copied to the cache holds S times the pixels; a
+    change of S is a change of size and renders again (TTyPaintCache.NeedsRender, #83). }
+  sc := TyCanvasDeviceScale(ACanvas);
+  if sc.Scale < 1 then sc.Scale := 1;
+  if FBgCache.NeedsRender(AWidth, AHeight, sc) then
+  begin
+    Inc(FBgRenders);
+    bmp := TBGRABitmap.Create(AWidth * sc.Scale, AHeight * sc.Scale, BGRAPixelTransparent);
+    try
+      themed := PaintBackgroundInto(bmp, sc.Scale);
+      if themed and TyBitmapIsOpaque(bmp) then
+        bmp.Draw(FBgCache.Canvas, 0, 0, True)
+      else
+      begin
+        FBgCache.Drop;   // nothing to keep: this paint is rendered the way every paint was
+        if themed then
+          TyDrawRasterBitmap(ACanvas, Rect(0, 0, AWidth, AHeight), bmp, False)
+        else
+          RenderBackgroundTo(ACanvas, Rect(0, 0, AWidth, AHeight));
+        Exit;
+      end;
+    finally
+      bmp.Free;
+    end;
+  end;
+  FBgCache.BlitClipBox(ACanvas);
 end;
 
 function TTyForm.ThemedBgColor(out AColor: TTyColor): Boolean;

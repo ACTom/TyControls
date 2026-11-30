@@ -38,23 +38,20 @@ uses
 type
   TTyCustomFormSurface = class(TTyCustomControl)
   private
-    { The form's background as last rendered, and what it was rendered from (see
-      PaintFormBackground). }
-    FBgCache: TTyPaintCache;
-    FBgKey: string;
-    FBgRenders: Integer;   // FOR THE TESTS: renders, not blits
+    FBgRenders: Integer;   // FOR THE TESTS: renders (not copies) of the form's background for this surface
     function GetPurpose: string;
   protected
     function GetStyleTypeKey: string; override;
     procedure Paint; override;
-    { Paint's work, on any canvas: the owning form's background, from the cache when nothing
-      it depends on has changed. AForm is the form Paint found (a TTyForm). }
+    { Paint's work, on any canvas: the owning form's background, from the form's cache when
+      nothing it depends on has changed (TTyForm.PaintBackgroundCached). AForm is the form Paint
+      found (a TTyForm). }
     procedure PaintFormBackground(AForm: TCustomForm; ACanvas: TCanvas);
     property BgRenders: Integer read FBgRenders;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    { Drops the cached background, as a container's own Invalidate does (TTyPanel). }
+    { Drops the form's cached background, as a container's own Invalidate does (TTyPanel). }
     procedure Invalidate; override;
     { The Surface is no longer needed and will be removed in TyControls 5.0. Move its controls
       onto the form: "Move controls out of the Surface" on the form's context menu, or
@@ -181,13 +178,15 @@ end;
 
 destructor TTyCustomFormSurface.Destroy;
 begin
-  FBgCache.Free;
   inherited Destroy;
 end;
 
 procedure TTyCustomFormSurface.Invalidate;
+var
+  frm: TCustomForm;
 begin
-  if FBgCache <> nil then FBgCache.Drop;
+  frm := GetParentForm(Self);
+  if frm is TTyForm then TTyForm(frm).DropBackgroundCache;
   inherited Invalidate;
 end;
 
@@ -224,29 +223,14 @@ end;
 { THE FORM'S BACKGROUND IS RENDERED ONCE PER LOOK.
   A windowless control's repaint damages its parent, and for every control placed on a form
   the parent is this surface: a spinner turning on a 1200 x 800 form re-rendered the whole
-  form background for every frame: 14 ms each, most of it laying the bitmap down with its
-  transparency, which reads the canvas back to blend. This is TTyPanel's cache
-  (TTyPaintCache) with one addition. A panel's look changes only through its own
-  Invalidate; this surface paints the FORM's look, which also changes with what the form
-  holds -- its StyleOverride, Color, PPI, the controller's theme -- and a change there need
-  not reach the surface's Invalidate: one made on the controller's Model directly bumps the
-  theme version and tells no control, and the direct path still showed it on the next
-  paint. So the form's BackgroundCacheKey is compared on every paint, and a different key
-  drops the cache.
-
-  Only a background every pixel of which is opaque is kept: the cache is an opaque bitmap,
-  and a translucent one (a glass theme letting the window behind show) is composited onto
-  whatever the window holds, which a snapshot cannot reproduce -- that is rendered every
-  time, as it always was. A kept background is the same bytes the direct path lays down: an
-  opaque pixel drawn with transparency replaces the one under it. }
+  form background for every frame. The rendered background is kept by the FORM since #301
+  (TTyForm.PaintBackgroundCached: one cache, keyed on BackgroundCacheKey, opaque backgrounds
+  only), so that a form without a Surface keeps it too; the surface paints through it at its
+  own size. }
 procedure TTyCustomFormSurface.PaintFormBackground(AForm: TCustomForm; ACanvas: TCanvas);
 var
   frm: TTyForm;
-  w, h: Integer;
-  key: string;
-  bmp: TBGRABitmap;
-  themed: Boolean;
-  sc: TTyCanvasScale;
+  w, h, before: Integer;
 begin
   frm := AForm as TTyForm;
   w := ClientWidth;
@@ -257,39 +241,9 @@ begin
     frm.RenderBackgroundTo(ACanvas, ClientRect);
     Exit;
   end;
-  key := frm.BackgroundCacheKey;
-  if FBgCache = nil then FBgCache := TTyPaintCache.Create;
-  if key <> FBgKey then
-  begin
-    FBgCache.Drop;
-    FBgKey := key;
-  end;
-  { At the device scale of the canvas it is blitted to the cache holds S times the pixels; a
-    change of S is a change of size and renders again (TTyPaintCache.NeedsRender, #83). }
-  sc := TyCanvasDeviceScale(ACanvas);
-  if sc.Scale < 1 then sc.Scale := 1;
-  if FBgCache.NeedsRender(w, h, sc) then
-  begin
-    Inc(FBgRenders);
-    bmp := TBGRABitmap.Create(w * sc.Scale, h * sc.Scale, BGRAPixelTransparent);
-    try
-      themed := frm.PaintBackgroundInto(bmp, sc.Scale);
-      if themed and TyBitmapIsOpaque(bmp) then
-        bmp.Draw(FBgCache.Canvas, 0, 0, True)
-      else
-      begin
-        FBgCache.Drop;   // nothing to keep: this frame is painted the way every frame was
-        if themed then
-          TyDrawRasterBitmap(ACanvas, Rect(0, 0, w, h), bmp, False)
-        else
-          frm.RenderBackgroundTo(ACanvas, ClientRect);
-        Exit;
-      end;
-    finally
-      bmp.Free;
-    end;
-  end;
-  FBgCache.Blit(ACanvas);
+  before := frm.BackgroundRenders;
+  frm.PaintBackgroundCached(ACanvas, w, h);
+  Inc(FBgRenders, frm.BackgroundRenders - before);
 end;
 
 { ---- Moving the controls out of the Surface (#302) ---- }

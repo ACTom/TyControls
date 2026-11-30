@@ -155,6 +155,9 @@ type
       into it draws at S and lands 1:1. A change of S is a change of size (#83). }
     function NeedsRender(AW, AH: Integer; const AScale: TTyCanvasScale): Boolean; overload;
     procedure Blit(ACanvas: TCanvas);
+    { Blit, transferring only the canvas's clip box (the update box during a paint) rather than
+      leaving it to the DC to clip a whole-bitmap copy. The same bytes land. }
+    procedure BlitClipBox(ACanvas: TCanvas);
     function Canvas: TCanvas;
     { The bitmap's size in device pixels: S times the layout size; 0 before the first render. }
     function RasterWidth: Integer;
@@ -1795,6 +1798,22 @@ begin
     { A canvas in layout units -- a window on a Retina screen: the S-times bitmap goes into the
       layout rectangle, and the system puts each layout pixel back on S device pixels. }
     ACanvas.StretchDraw(Rect(0, 0, FLayoutW, FLayoutH), FBmp);
+end;
+
+procedure TTyPaintCache.BlitClipBox(ACanvas: TCanvas);
+var
+  r: TRect;
+begin
+  if FBmp = nil then Exit;
+  if (FScale <= 1) or TyCanvasDeviceScale(ACanvas).DeviceUnits then
+  begin
+    r := ACanvas.ClipRect;
+    if not IntersectRect(r, r, Rect(0, 0, FBmp.Width, FBmp.Height)) then Exit;
+    ACanvas.CopyMode := cmSrcCopy;
+    ACanvas.CopyRect(r, FBmp.Canvas, r);
+  end
+  else
+    Blit(ACanvas);   // a layout-unit canvas: the stretch maps the whole bitmap, clipped by the DC
 end;
 
 function TTyPaintCache.Canvas: TCanvas;
