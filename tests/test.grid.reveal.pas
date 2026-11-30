@@ -46,6 +46,9 @@ type
     procedure TestAStepSidewaysOnARowCollapsedAwayOpensNothing;
     procedure TestTheHostIsAskedAndItsRefusalLeavesTheRowHidden;
     procedure TestTheHostIsToldOfEveryNodeThatOpened;
+    { what a mutation round found unguarded }
+    procedure TestTheCursorOpensTheFirstGroup;
+    procedure TestARowTheFilterHidesOpensNoNodeAboveIt;
   end;
 
 implementation
@@ -255,6 +258,45 @@ begin
   FOpened := '';
   G.Row := 7;
   AssertEquals('the root, then its child; the other root not at all', '4 5 ', FOpened);
+end;
+
+{ Dies if RevealRow passes over the first of the groups (index 0) when it looks for the
+  collapsed groups that hold the row. }
+procedure TGridRevealTest.TestTheCursorOpensTheFirstGroup;
+var
+  G: TRevealGrid;
+  r: Integer;
+begin
+  G := MakeGrid(6);
+  for r := 0 to 5 do
+    if r < 3 then G.Cells[0, r] := 'east' else G.Cells[0, r] := 'west';
+  G.GroupByColumn(0);
+  G.CollapseAllGroups;
+  AssertFalse('collapsed: row 1 is not shown', G.Shown(1));
+  G.Row := 1;
+  AssertTrue('east, the first group, is open', G.Shown(1));
+  AssertFalse('west stays collapsed', G.Shown(4));
+end;
+
+{ Dies if RevealRow opens the nodes above a row the filter hides: the row stays hidden and
+  the nodes were opened for nothing. }
+procedure TGridRevealTest.TestARowTheFilterHidesOpensNoNodeAboveIt;
+var
+  G: TRevealGrid;
+  r: Integer;
+begin
+  G := MakeGrid(8);
+  for r := 0 to 7 do
+    if r = 6 then G.Cells[1, r] := 'drop' else G.Cells[1, r] := 'keep';
+  G.OnGetNodeLevel := @LevelOf;
+  G.OnGetHasChildren := @HasKids;
+  G.TreeColumn := 0;
+  G.CollapseAllNodes;
+  G.SetColumnFilter(1, 'keep');
+  G.Row := 6;
+  AssertFalse('the filter still hides it', G.Shown(6));
+  AssertTrue('its root stays collapsed', G.NodeCollapsed(4));
+  AssertTrue('so does its parent', G.NodeCollapsed(5));
 end;
 
 initialization

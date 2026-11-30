@@ -13,7 +13,7 @@ uses
   fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid,
-  tyControls.TreeView;
+  tyControls.TreeView, tyControls.Painter, tyControls.TreeLines;
 
 type
   { Opens the grid's protected gestures and painting to the tests. }
@@ -42,6 +42,40 @@ type
     function  FastFrames: Integer;
     procedure SetScrollXPx(AValue: Integer);
     function  Invalidates: Integer;
+    { the mark's rectangle in the whole cell (TreeMarkRect) }
+    function  MarkRect(ARow: Integer): TRect;
+  end;
+
+  { A draw grid with a tree column: the base grid's own tree code, without the string
+    grid's overrides. }
+  TDrawTree = class(TTyDrawGrid)
+  public
+    procedure SetTree(ACol: Integer);
+    procedure SetLevels(AEvent: TTyGridNodeLevelEvent);
+    procedure SetIndent(AValue: Integer);
+    function  Render: TBGRABitmap;
+  end;
+
+  { The drawing routines of tyControls.TreeLines, called directly. }
+  TTreeLinesTest = class(TTestCase)
+  private
+    FBmp: TBitmap;
+    FP: TTyPainter;
+    FRead: TBGRABitmap;
+    procedure StartPaint(APPI: Integer);
+    procedure EndPaint;
+    function  IsRed(X, Y: Integer): Boolean;
+    function  IsBlue(X, Y: Integer): Boolean;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestADashTakesItsPhaseFromAnOriginPastTheLinesStart;
+    procedure TestARuleDrawnUpwardsFillsWhatDrawRuleWould;
+    procedure TestThePenScalesTheGapAsWellAsTheDash;
+    procedure TestTheStubMeetsTheBoxOnEitherSide;
+    procedure TestTheBoxShrinksInALowRow;
+    procedure TestTheSignKeepsItsScaledMarginFromTheBox;
   end;
 
   TTvRenderAccess = class(TTyTreeView)
@@ -88,6 +122,18 @@ type
     FMeddle: Integer;
     FShownAtEvent: string;    { DisplayRowCount seen by each ...ed event }
     FModel, FModelUndo, FModelRedo, FModelCollapsed: TStringList;
+    { mutation round: what the hosts below do inside the events }
+    FAskInside: Boolean;      { LevelAsking asks the tree from inside OnGetNodeLevel }
+    FGrowOnce: Boolean;       { LevelGrowing adds a row the first time row 0 is asked }
+    FNestOnce: Boolean;       { NestExpanding expands row 2 from row 0's expanding, once }
+    FSelfOnce: Boolean;       { SelfExpanding expands its own node from its expanding, once }
+    FStateAtEvent: string;
+    procedure LevelAsking(Sender: TObject; ARow: Integer; var ALevel: Integer);
+    procedure LevelGrowing(Sender: TObject; ARow: Integer; var ALevel: Integer);
+    procedure NestExpanding(Sender: TObject; ARow: Integer; var AAllow: Boolean);
+    procedure NestExpanded(Sender: TObject; ARow: Integer);
+    procedure SelfExpanding(Sender: TObject; ARow: Integer; var AAllow: Boolean);
+    procedure HideRowOne(Sender: TObject; ARow: Integer; var AVisible: Boolean);
     procedure NodeExpanding(Sender: TObject; ARow: Integer; var AAllow: Boolean);
     procedure NodeCollapsing(Sender: TObject; ARow: Integer; var AAllow: Boolean);
     procedure NodeExpanded(Sender: TObject; ARow: Integer);
@@ -226,6 +272,27 @@ type
     procedure TestDoubleClickOnATreeCellThatCannotBeEditedTogglesIt;
     procedure TestDoubleClickOnTheMarkTogglesNothingMore;
     procedure TestDoubleClickOnAnEditableTreeCellStillEdits;
+    { what a mutation round found unguarded }
+    procedure TestAnIndexBuiltWhileTheHostAddsARowIsReadAgain;
+    procedure TestTheHostMayAskTheTreeFromItsLevelEvent;
+    procedure TestADrawGridReadsTheLevelsAgainWhenItsTreeComesBack;
+    procedure TestAssigningHasChildrenWithATreeRepaints;
+    procedure TestFullBranchShowsTheGrandchildrenOfAMatch;
+    procedure TestUndoingAMoveOverSeveralRowsPutsTheFlagBack;
+    procedure TestUndoingAShrunkRowCountBringsTheCollapsedNodeBack;
+    procedure TestMovingOpenRowsLeavesExpandAllWorking;
+    procedure TestAPhysicalSortWithARowOnFilterRowHidesMovesNothing;
+    procedure TestANestedCallTellsTheHostOnlyAfterTheOutermost;
+    procedure TestAFlagLeftOnALeafIsDropped;
+    procedure TestAHostThatExpandsTheNodeItselfIsToldOnce;
+    procedure TestRootZeroOpensACollapsedRootOfAGroupedTree;
+    procedure TestTheLinesMeetTheMarkWhenTheIndentIsTallerThanTheRow;
+    procedure TestADrawGridDrawsNothingAboveItsFirstRoot;
+    procedure TestABoxWithNoRoomIsNotThereToClick;
+    procedure TestARootUnderRootZeroHasNoMarkRect;
+    procedure TestAltWithAnotherModifierIsNoTreeKey;
+    procedure TestAltLeftStaysWhenTheParentIsFilteredOut;
+    procedure TestTreeKeysWaitWhileTheCellIsEdited;
   end;
 
 implementation
@@ -334,6 +401,44 @@ end;
 function TTreeGrid.Invalidates: Integer;
 begin
   Result := RealInvalidateCount;
+end;
+
+function TTreeGrid.MarkRect(ARow: Integer): TRect;
+begin
+  Result := TreeMarkRect(ARow);
+end;
+
+{ ---- TDrawTree ---- }
+
+procedure TDrawTree.SetTree(ACol: Integer);
+begin
+  SetTreeColumn(ACol);
+end;
+
+procedure TDrawTree.SetLevels(AEvent: TTyGridNodeLevelEvent);
+begin
+  SetOnGetNodeLevel(AEvent);
+end;
+
+procedure TDrawTree.SetIndent(AValue: Integer);
+begin
+  SetTreeIndent(AValue);
+end;
+
+function TDrawTree.Render: TBGRABitmap;
+var bmp: TBitmap;
+begin
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(Width, Height);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(0, 0, bmp.Width, bmp.Height);
+    RenderTo(bmp.Canvas, Rect(0, 0, Width, Height), 96);
+    Result := TBGRABitmap.Create(bmp);
+  finally
+    bmp.Free;
+  end;
 end;
 
 procedure TTreeGrid.TypeChar(AChar: Char);
@@ -2660,6 +2765,525 @@ begin
   AssertTrue('edits, as before', FG.Editing);
 end;
 
+{ ---- what a mutation round found unguarded ---- }
+
+procedure TTyGridTreeTest.LevelAsking(Sender: TObject; ARow: Integer; var ALevel: Integer);
+begin
+  ALevel := StrToIntDef(TTyStringGrid(Sender).Cells[1, ARow], 0);
+  if FAskInside and (ARow > 0) then FG.NodeParent(ARow - 1);
+end;
+
+procedure TTyGridTreeTest.LevelGrowing(Sender: TObject; ARow: Integer; var ALevel: Integer);
+begin
+  ALevel := StrToIntDef(FG.Cells[1, ARow], 0);
+  if FGrowOnce and (ARow = 0) then
+  begin
+    FGrowOnce := False;
+    FG.RowCount := 3;
+    FG.Cells[0, 2] := 'n2';
+    FG.Cells[1, 2] := '1';
+  end;
+end;
+
+procedure TTyGridTreeTest.NestExpanding(Sender: TObject; ARow: Integer; var AAllow: Boolean);
+begin
+  if FNestOnce and (ARow = 0) then
+  begin
+    FNestOnce := False;
+    FG.ExpandNode(2);
+  end;
+end;
+
+procedure TTyGridTreeTest.NestExpanded(Sender: TObject; ARow: Integer);
+begin
+  FStateAtEvent := FStateAtEvent + 'e' + IntToStr(ARow) + ':'
+    + IntToStr(Ord(FG.NodeCollapsed(0))) + ' ';
+end;
+
+procedure TTyGridTreeTest.SelfExpanding(Sender: TObject; ARow: Integer; var AAllow: Boolean);
+begin
+  FLog := FLog + 'E' + IntToStr(ARow) + ' ';
+  if FSelfOnce then
+  begin
+    FSelfOnce := False;
+    FG.ExpandNode(ARow);
+  end;
+end;
+
+procedure TTyGridTreeTest.HideRowOne(Sender: TObject; ARow: Integer; var AVisible: Boolean);
+begin
+  AVisible := ARow <> 1;
+end;
+
+{ Breaks when EnsureTreeIndex trusts its valid flag without checking the index covers every
+  row: a host that adds a row while its levels are read leaves an index one row short. }
+procedure TTyGridTreeTest.TestAnIndexBuiltWhileTheHostAddsARowIsReadAgain;
+begin
+  MakeTree([0, 1]);
+  FGrowOnce := False;
+  FG.OnGetNodeLevel := @LevelGrowing;
+  FGrowOnce := True;
+  FG.TreeChanged;
+  FG.NodeLevelOf(0);                 { the levels are read; row 2 comes in meanwhile }
+  AssertEquals('precondition: the host added a row', 3, FG.RowCount);
+  AssertEquals('the new row is read as row 0''s child', 0, FG.NodeParent(2));
+  AssertEquals('row 0 has two children', 2, FG.NodeChildCount(0));
+end;
+
+{ Breaks when EnsureTreeIndex drops its guard against a host that asks the tree from inside
+  OnGetNodeLevel (it recursed until the stack ran out). }
+procedure TTyGridTreeTest.TestTheHostMayAskTheTreeFromItsLevelEvent;
+begin
+  MakeTree([0, 1, 1]);
+  FAskInside := False;
+  FG.OnGetNodeLevel := @LevelAsking;
+  FAskInside := True;
+  try
+    FG.TreeChanged;
+    AssertEquals('row 2 is row 0''s child', 0, FG.NodeParent(2));
+    AssertEquals('0,1,2', Shown);
+  finally
+    FAskInside := False;
+  end;
+end;
+
+{ Breaks when TTyCustomGrid.InvalidateGridOrder no longer drops the tree index: a draw grid
+  whose tree column goes and comes back, with another level event assigned meanwhile (which
+  then reads nothing), kept the old levels. }
+procedure TTyGridTreeTest.TestADrawGridReadsTheLevelsAgainWhenItsTreeComesBack;
+var
+  D: TDrawTree;
+begin
+  D := TDrawTree.Create(FForm);
+  D.Parent := FForm;
+  D.Controller := FCtl;
+  D.SetBounds(0, 0, 300, 200);
+  D.Header.Columns.Add;
+  D.RowCount := 3;
+  SetLength(FLevels, 3);
+  FLevels[0] := 0; FLevels[1] := 1; FLevels[2] := 1;
+  D.SetLevels(@LevelFromArray);
+  D.SetTree(0);
+  AssertEquals('precondition: row 2 under row 0', 0, D.NodeParent(2));
+  D.SetTree(-1);
+  D.SetLevels(@LevelZero);
+  D.SetTree(0);
+  AssertEquals('the levels are read again: a flat list now', -1, D.NodeParent(2));
+end;
+
+{ Breaks when SetOnGetHasChildren stops telling a grid with a tree column (no repaint: the
+  marks it decides are not redrawn). }
+procedure TTyGridTreeTest.TestAssigningHasChildrenWithATreeRepaints;
+var n: Integer;
+begin
+  MakeTree([0, 1, 1]);
+  n := FG.Invalidates;
+  FG.OnGetHasChildren := @HasChildrenAlways;
+  AssertTrue('a change of the tree: repainted', FG.Invalidates > n);
+  AssertTrue('and the handler answers', FG.NodeHasChildren(2));
+end;
+
+{ Breaks when tfmFullBranch shows only the children of a match and not their children (above[]
+  taken from the parent's match alone). }
+procedure TTyGridTreeTest.TestFullBranchShowsTheGrandchildrenOfAMatch;
+begin
+  MakeThreeLevelTree;
+  FG.TreeFilterMode := tfmFullBranch;
+  FG.Cells[3, 0] := 'x';         { A: its children A1, A2 and A1's children A1a, A1b }
+  FG.SetColumnFilter(3, 'x');
+  AssertEquals('A and every row under it', '0,1,2,3,4', Shown);
+end;
+
+{ Breaks when undoing a physical sort applies the moved flags' pairs forwards again instead
+  of backwards (a swap of two rows cannot tell them apart; here B goes round a cycle of five
+  rows: 5 -> 6 -> 7 -> 8 -> 9 -> 5). }
+procedure TTyGridTreeTest.TestUndoingAMoveOverSeveralRowsPutsTheFlagBack;
+begin
+  MakeThreeLevelTree;
+  FG.CollapseNode(5);
+  FG.SortMode := gsmData;
+  FG.SortByColumn(2, sdDescending);
+  AssertEquals('precondition: B moved to row 6', 'n5', FG.Cells[0, 6]);
+  AssertEquals('precondition: its flag with it', '6', CollapsedRows);
+  FG.Undo;
+  AssertEquals('B is back at row 5', 'n5', FG.Cells[0, 5]);
+  AssertEquals('and so is its flag', '5', CollapsedRows);
+end;
+
+{ Breaks when the flag a smaller RowCount takes away is recorded with the wrong old state:
+  the undo then gives the row back expanded. }
+procedure TTyGridTreeTest.TestUndoingAShrunkRowCountBringsTheCollapsedNodeBack;
+begin
+  MakeTree([0, 0, 0, 1, 1]);
+  FG.CollapseNode(2);
+  FG.RowCount := 2;
+  AssertEquals('the node went with its row', '', CollapsedRows);
+  FG.Undo;
+  AssertEquals(5, FG.RowCount);
+  AssertEquals('it comes back collapsed', '2', CollapsedRows);
+  FG.Redo;
+  AssertEquals('redo takes it again', '', CollapsedRows);
+  FG.Undo;
+  AssertEquals('and undo gives it back once more', '2', CollapsedRows);
+end;
+
+{ Breaks when SetNodeCollapsedFlag counts a write that changes nothing: moving rows that are
+  all expanded wrote False over False, the count of collapsed nodes went below the real one
+  and ExpandAllNodes stopped before the collapsed node. }
+procedure TTyGridTreeTest.TestMovingOpenRowsLeavesExpandAllWorking;
+begin
+  MakeTree([0, 1, 0, 0, 0, 0]);
+  FG.CollapseNode(0);
+  FG.MoveRow(2, 4);
+  AssertEquals('precondition', '0', CollapsedRows);
+  FG.ExpandAllNodes;
+  AssertEquals('every node expanded', '', CollapsedRows);
+end;
+
+{ Breaks when ApplyOrderToData moves the data although the order leaves a row out (here
+  OnFilterRow's, which CanSortPhysically does not see): that row was written nowhere. }
+procedure TTyGridTreeTest.TestAPhysicalSortWithARowOnFilterRowHidesMovesNothing;
+var
+  i, r, n: Integer;
+begin
+  MakeTree([0, 0, 0, 0]);
+  FG.TreeColumn := -1;
+  FG.Cells[2, 0] := '3'; FG.Cells[2, 1] := '1'; FG.Cells[2, 2] := '2'; FG.Cells[2, 3] := '0';
+  FG.OnFilterRow := @HideRowOne;
+  FG.SortMode := gsmData;
+  FG.SortByColumn(2, sdAscending);
+  for i := 0 to 3 do
+  begin
+    n := 0;
+    for r := 0 to FG.RowCount - 1 do
+      if FG.Cells[0, r] = 'n' + IntToStr(i) then Inc(n);
+    AssertEquals('n' + IntToStr(i) + ' is still in the data, once', 1, n);
+  end;
+end;
+
+{ Breaks when an inner BeginNodeChanges / EndNodeChanges pair (a host that expands another
+  node from OnNodeExpanding) tells the host before the outermost call has finished: node 0 was
+  still collapsed when row 2's OnNodeExpanded came. }
+procedure TTyGridTreeTest.TestANestedCallTellsTheHostOnlyAfterTheOutermost;
+begin
+  MakeTree(FOUR);
+  FG.CollapseNode(0);
+  FG.CollapseNode(2);
+  FStateAtEvent := '';
+  FNestOnce := True;
+  FG.OnNodeExpanding := @NestExpanding;
+  FG.OnNodeExpanded := @NestExpanded;
+  FG.ExpandNode(0);
+  AssertEquals('both told once node 0 is open', 'e2:0 e0:0 ', FStateAtEvent);
+end;
+
+{ Breaks when ExpandNode (SetNodeState) or CollapseAllNodes leaves a collapsed flag on a row
+  that has no children any more. }
+procedure TTyGridTreeTest.TestAFlagLeftOnALeafIsDropped;
+begin
+  MakeTree([0, 1, 0]);
+  FG.CollapseNode(0);
+  FG.DeleteRow(1);
+  AssertEquals('precondition: the flag stayed on a row with no child now', '0', CollapsedRows);
+  AssertFalse('precondition: a leaf', FG.NodeHasChildren(0));
+  FG.ExpandNode(0);
+  AssertEquals('ExpandNode drops it', '', CollapsedRows);
+  MakeTree([0, 1, 0]);
+  FG.CollapseNode(0);
+  FG.DeleteRow(1);
+  AssertEquals('precondition', '0', CollapsedRows);
+  FG.CollapseAllNodes;
+  AssertEquals('CollapseAllNodes drops it too', '', CollapsedRows);
+end;
+
+{ Breaks when SetNodeState does not ask again, after OnNodeExpanding, whether the node is
+  still to change: a host that expanded it itself had it told twice. }
+procedure TTyGridTreeTest.TestAHostThatExpandsTheNodeItselfIsToldOnce;
+begin
+  MakeTree(FOUR);
+  FG.CollapseNode(0);
+  FLog := '';
+  FMeddle := 0;
+  FSelfOnce := True;
+  FG.OnNodeExpanding := @SelfExpanding;
+  FG.OnNodeExpanded := @NodeExpanded;
+  FG.ExpandNode(0);
+  AssertEquals('asked twice (the host''s own call), told once', 'E0 E0 e0 ', FLog);
+end;
+
+{ Breaks when RowCollapsedByTree (the order of a grouped grid with a tree column) lets a
+  root's flag hide its children under --grid-tree-root: 0. }
+procedure TTyGridTreeTest.TestRootZeroOpensACollapsedRootOfAGroupedTree;
+
+  function DataRowsShown: Integer;
+  var p: Integer;
+  begin
+    Result := 0;
+    for p := 0 to FG.DisplayRowCount - 1 do
+      if FG.DisplayRow(p) >= 0 then Inc(Result);
+  end;
+
+begin
+  MakeTree([0, 1, 1, 0]);
+  FG.CollapseNode(0);
+  FG.GroupByColumn(3);
+  AssertEquals('precondition: rows 1 and 2 hidden', 2, DataRowsShown);
+  FG.StyleOverride := '--grid-tree-root: 0';
+  AssertEquals('a root shows its children whatever its flag says', 4, DataRowsShown);
+end;
+
+{ Breaks when DrawTreeLines does not cut the slot's width to the row's height as
+  TreeMarkRect does: with an indent taller than the row the lines ran beside the marks. }
+procedure TTyGridTreeTest.TestTheLinesMeetTheMarkWhenTheIndentIsTallerThanTheRow;
+var
+  bmp: TBGRABitmap;
+  band, r: TRect;
+  x: Integer;
+begin
+  MakeWideFour;
+  FG.TreeIndent := 30;
+  FG.StyleOverride := '--grid-tree-lines: guides; --grid-tree-lines-color: #ff0000';
+  band := CellBand(0, 3);                 { row 3, level 3: row 0 is an ancestor }
+  r := FG.TreeToggleRect(0);
+  x := (r.Left + r.Right) div 2;
+  AssertEquals('precondition: the mark is 20 px (the row), centred 10 px in', band.Left + 10, x);
+  bmp := FG.Render;
+  try
+    AssertTrue('row 0''s guide runs through the middle of its mark', IsRed(bmp, x, band.Top + 2));
+    AssertFalse('not half an indent in', IsRed(bmp, band.Left + 15, band.Top + 2));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when TTyCustomGrid.TreeLineFromAbove says a line comes down to the first root (row
+  0) of a draw grid. }
+procedure TTyGridTreeTest.TestADrawGridDrawsNothingAboveItsFirstRoot;
+var
+  D: TDrawTree;
+  c: TTyColumn;
+  bmp: TBGRABitmap;
+  band0, band2: TRect;
+begin
+  D := TDrawTree.Create(FForm);
+  D.Parent := FForm;
+  D.Controller := FCtl;
+  D.Font.PixelsPerInch := 96;
+  D.SetBounds(0, 0, 300, 200);
+  c := D.Header.Columns.Add as TTyColumn;
+  c.Width := 200;
+  D.Header.Options := D.Header.Options - [hoVisible];
+  D.DefaultRowHeight := 20;
+  D.RowCount := 3;
+  SetLength(FLevels, 3);
+  FLevels[0] := 0; FLevels[1] := 1; FLevels[2] := 0;
+  D.SetLevels(@LevelFromArray);
+  D.SetTree(0);
+  D.SetIndent(16);
+  D.StyleOverride := '--grid-tree-lines: classic; --grid-tree-lines-color: #ff0000';
+  band0 := D.CellVisibleRect(0, 0);
+  band2 := D.CellVisibleRect(0, 2);
+  bmp := D.Render;
+  try
+    AssertTrue('precondition: a later root has its line from above',
+      IsRed(bmp, band2.Left + 8, band2.Top + 2));
+    AssertFalse('nothing comes down to the first root', IsRed(bmp, band0.Left + 8, band0.Top + 2));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when TreeMarkRect keeps a mark whose boxed +/- has no room at all (TreeBoxLimit 0):
+  nothing is drawn there, yet a click toggled. }
+procedure TTyGridTreeTest.TestABoxWithNoRoomIsNotThereToClick;
+var cell: TRect;
+begin
+  MakeTree(FOUR);
+  TTyColumn(FG.Header.Columns.Items[0]).Width := 10;
+  FG.StyleOverride := '--grid-tree-expander: plus-minus';
+  cell := FG.CellVisibleRect(0, 0);
+  AssertEquals('precondition: a 10 px cell', 10, cell.Right - cell.Left);
+  AssertTrue('no box, no mark to click', IsRectEmpty(FG.TreeToggleRect(0)));
+end;
+
+{ Breaks when TreeMarkRect gives a root under --grid-tree-root: 0 a rectangle (a slot before
+  the cell); a root there has no mark. }
+procedure TTyGridTreeTest.TestARootUnderRootZeroHasNoMarkRect;
+begin
+  MakeWideFour;
+  FG.StyleOverride := '--grid-tree-root: 0';
+  AssertFalse('precondition: a level 1 node has one', IsRectEmpty(FG.MarkRect(1)));
+  AssertTrue('a root has none', IsRectEmpty(FG.MarkRect(0)));
+end;
+
+{ Breaks when TreeKeyDown takes Alt+arrow with Shift or Ctrl held as well. }
+procedure TTyGridTreeTest.TestAltWithAnotherModifierIsNoTreeKey;
+begin
+  MakeTree(FOUR);
+  FG.CollapseNode(1);
+  FG.Row := 1;
+  FG.Col := 0;
+  FG.PressKey(VK_RIGHT, [ssAlt, ssShift]);
+  AssertEquals('Alt+Shift+Right expands nothing', '1', CollapsedRows);
+  FG.PressKey(VK_RIGHT, [ssAlt, ssCtrl]);
+  AssertEquals('Ctrl+Alt+Right expands nothing', '1', CollapsedRows);
+end;
+
+{ Breaks when Alt+Left goes to a parent that is not shown (tfmMatchOnly filtered it out): the
+  cursor was put on a row that is nowhere on screen. }
+procedure TTyGridTreeTest.TestAltLeftStaysWhenTheParentIsFilteredOut;
+begin
+  MakeThreeLevelTree;
+  FG.TreeFilterMode := tfmMatchOnly;
+  FG.Cells[3, 8] := 'x';
+  FG.SetColumnFilter(3, 'x');
+  AssertEquals('precondition: B2a alone', '8', Shown);
+  FG.Row := 8;
+  FG.Col := 0;
+  FG.PressKey(VK_LEFT, [ssAlt]);
+  AssertEquals('its parent is not shown: the cursor stays', 8, FG.Row);
+end;
+
+{ Breaks when TreeKeyDown acts while the cell is being edited. }
+procedure TTyGridTreeTest.TestTreeKeysWaitWhileTheCellIsEdited;
+begin
+  MakeTree(FOUR);
+  FG.CollapseNode(1);
+  FG.Row := 1;
+  FG.Col := 0;
+  FG.TypeChar('a');
+  AssertTrue('precondition: editing', FG.Editing);
+  FG.PressKey(VK_RIGHT, [ssAlt]);
+  AssertTrue('the node is left alone', FG.NodeCollapsed(1));
+end;
+
+{ ---- TTreeLinesTest ---- }
+
+procedure TTreeLinesTest.SetUp;
+begin
+  FBmp := TBitmap.Create;
+  FBmp.PixelFormat := pf32bit;
+  FBmp.SetSize(60, 60);
+  FP := TTyPainter.Create;
+  FRead := nil;
+end;
+
+procedure TTreeLinesTest.TearDown;
+begin
+  FreeAndNil(FRead);
+  FreeAndNil(FP);
+  FreeAndNil(FBmp);
+end;
+
+procedure TTreeLinesTest.StartPaint(APPI: Integer);
+begin
+  FBmp.Canvas.Brush.Color := clWhite;
+  FBmp.Canvas.FillRect(0, 0, FBmp.Width, FBmp.Height);
+  FP.BeginPaint(FBmp.Canvas, Rect(0, 0, FBmp.Width, FBmp.Height), APPI);
+end;
+
+procedure TTreeLinesTest.EndPaint;
+begin
+  FP.EndPaint;
+  FreeAndNil(FRead);
+  FRead := TBGRABitmap.Create(FBmp);
+end;
+
+function TTreeLinesTest.IsRed(X, Y: Integer): Boolean;
+var p: TBGRAPixel;
+begin
+  p := FRead.GetPixel(X, Y);
+  Result := (p.red > 200) and (p.green < 60) and (p.blue < 60);
+end;
+
+function TTreeLinesTest.IsBlue(X, Y: Integer): Boolean;
+var p: TBGRAPixel;
+begin
+  p := FRead.GetPixel(X, Y);
+  Result := (p.blue > 200) and (p.red < 60) and (p.green < 60);
+end;
+
+{ Breaks when TyTreeRule leaves a negative phase negative (a line that starts before the
+  pen's origin): its first dash ran on over the gap. Dash 3, gap 3, origin x = 5: x 0, 4-6
+  and 10-11 are inked. }
+procedure TTreeLinesTest.TestADashTakesItsPhaseFromAnOriginPastTheLinesStart;
+var pen: TTyTreeLinePen;
+begin
+  StartPaint(96);
+  pen := TyTreeLinePen(FP, BGRA(255, 0, 0), 'dashed', 5, 0);
+  AssertEquals('precondition: a 3 px dash', 3, pen.DashOn);
+  TyTreeRule(pen, 0, 1, 12, 1);
+  EndPaint;
+  AssertTrue('x 0 ends a dash', IsRed(0, 1));
+  AssertFalse('x 2 is in the gap', IsRed(2, 1));
+  AssertTrue('x 4 starts the next dash', IsRed(4, 1));
+  AssertFalse('x 8 is in the next gap', IsRed(8, 1));
+end;
+
+{ Breaks when TyTreeRule takes the pixels of a line drawn upwards other than DrawRule does
+  (the far end exclusive: y 1 .. 10 for 10 -> 0). }
+procedure TTreeLinesTest.TestARuleDrawnUpwardsFillsWhatDrawRuleWould;
+var pen: TTyTreeLinePen;
+begin
+  StartPaint(96);
+  pen := TyTreeLinePen(FP, BGRA(255, 0, 0), 'dashed', 2, -2);
+  TyTreeRule(pen, 2, 10, 2, 0);
+  EndPaint;
+  AssertTrue('y 10, its start, is inked', IsRed(2, 10));
+  AssertTrue('a dash in the middle', IsRed(2, 4));
+  AssertFalse('y 0, its far end, is not', IsRed(2, 0));
+end;
+
+{ Breaks when TyTreeLinePen scales the dash and not the gap to the painter's dpi. }
+procedure TTreeLinesTest.TestThePenScalesTheGapAsWellAsTheDash;
+var pen: TTyTreeLinePen;
+begin
+  StartPaint(192);
+  pen := TyTreeLinePen(FP, BGRA(255, 0, 0), 'dashed', 0, 0);
+  EndPaint;
+  AssertEquals('the dash at 192 dpi', 6, pen.DashOn);
+  AssertEquals('the gap at 192 dpi', 6, pen.DashOff);
+end;
+
+{ Breaks when TyTreeOwnElbow starts a stub away from the box's edge, on either side (the
+  mirrored stub runs left). Box half 4 on x 20: the edges are 16 and 24. }
+procedure TTreeLinesTest.TestTheStubMeetsTheBoxOnEitherSide;
+var pen: TTyTreeLinePen;
+begin
+  StartPaint(96);
+  pen := TyTreeLinePen(FP, BGRA(255, 0, 0), 'solid', 0, 0);
+  TyTreeOwnElbow(pen, 20, 0, 20, 5, False, 4, True);      { mirrored: the stub runs left }
+  TyTreeOwnElbow(pen, 20, 30, 20, 40, False, 4, True);    { the stub runs right }
+  EndPaint;
+  AssertTrue('left: the pixel next to the box''s edge', IsRed(15, 10));
+  AssertTrue('left: on to the stub''s end', IsRed(6, 10));
+  AssertFalse('left: not into the box', IsRed(16, 10));
+  AssertTrue('right: the pixel next to the box''s edge', IsRed(25, 40));
+  AssertFalse('right: not into the box', IsRed(24, 40));
+end;
+
+{ Breaks when TyTreeBoxHalf lets a 9 px box into a row less than 11 px high. }
+procedure TTreeLinesTest.TestTheBoxShrinksInALowRow;
+begin
+  StartPaint(96);
+  AssertEquals('a row of 11 px holds the 9 px box', 4, TyTreeBoxHalf(FP, 11));
+  AssertEquals('a row of 10 px does not', 3, TyTreeBoxHalf(FP, 10));
+  EndPaint;
+end;
+
+{ Breaks when TyTreeExpanderBox does not scale the sign's margin from the box: at 192 dpi the
+  minus of a box from x 21 to 39 runs from 25 to 35. }
+procedure TTreeLinesTest.TestTheSignKeepsItsScaledMarginFromTheBox;
+begin
+  StartPaint(192);
+  TyTreeExpanderBox(FP, 30, 30, 9, BGRA(255, 0, 0), TyRGB(0, 0, 255), True);
+  EndPaint;
+  AssertTrue('the minus starts 4 px in', IsBlue(25, 30));
+  AssertFalse('not 3 px in', IsBlue(24, 30));
+  AssertTrue('and ends 4 px in', IsBlue(35, 30));
+  AssertFalse('not 3 px in', IsBlue(36, 30));
+end;
+
 { ---- T4: the tree view keeps its look ---- }
 
 function TTvRenderAccess.RenderBmp: TBGRABitmap;
@@ -2817,4 +3441,5 @@ initialization
   RegisterClass(TTyStringGrid);
   RegisterTest(TTyGridTreeTest);
   RegisterTest(TTyTreeViewLinesKeptTest);
+  RegisterTest(TTreeLinesTest);
 end.
