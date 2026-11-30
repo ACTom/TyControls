@@ -243,7 +243,8 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 `TTyPopover` 的六个 `--popover-*` 令牌(它不是控件,但 `StyleOverride` 的规则相同);
 `TTyTabSet` 和 `TTyPageControl` 的关闭按钮令牌(§3.8);`TTyToolBar` 的 `--toolbar-icon-size`(§3.9);
 `TTyTrackBar` 的三个滑块令牌(§3.10);`TTyScrollBox`(含 `TTyScrollPanel`)的 `--scrollbox-bars`(§3.11);
-表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7)。
+`TTyToolButton`、`TTySpeedButton`、`TTyColorToolButton` 的 `--colorbar-height`、`--colorbar-gap`;
+`TTyColorPalette` 的五个 `--colorpalette-*` 令牌;表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7)。
 其他控件暂时只认主题里的值。另外,每个控件都认 §3.6 的 `--over-parent-chrome`。
 3.0.4 以前的版本会忽略控件 `StyleOverride` 里的 `--` 声明,用新版本保存的窗体在旧版本里照样能打开。
 
@@ -1796,6 +1797,9 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
       和各段标题的行高(默认 16 / 4 / 8 / 8 / 26)。也可以只给一张卡片设,见 §3.4。
     - `--colorpalette-caption-weight` — 颜色卡片各段标题的字重(`100`–`900`)。**没有内置值**:未设时
       用卡片自己的字重;写 `700` 标题就加粗,其余文字不变。
+    - `--colorbar-height` / `--colorbar-gap` — 工具按钮、快捷按钮(和 `TTyColorToolButton`)图标下面
+      色条的高度、离图标的距离(默认 3 / 1;距离可以是负数,色条压进图标底部的空白行)。也可以只给一个
+      按钮设,见 §3.4。
     - `--popover-move-distance` / `--popover-show-duration` / `--popover-hide-duration` — 浮层移入
       走的距离(默认 8)、显示动画和淡出的毫秒数(默认 150 / 100,**不带单位**)。也可以只给一个
       浮层设,见 §3.4。

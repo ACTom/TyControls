@@ -25,11 +25,11 @@ uses
   tyControls.CheckBox, tyControls.CheckComboBox, tyControls.CheckGroup, tyControls.CheckListBox,
   tyControls.CircularProgress, tyControls.ColorBox, tyControls.ColorButton,
   tyControls.ColorComboBox, tyControls.ColorGrid, tyControls.ColorListBox, tyControls.ColorPalette,
-  tyControls.ComboBox, tyControls.ComboBoxEx, tyControls.ComboEdit, tyControls.ControlBar,
-  tyControls.Controller, tyControls.CoolBar, tyControls.CurrencyEdit, tyControls.DB.Choices,
-  tyControls.DB.DateTime, tyControls.DB.Edits, tyControls.DB.Grid, tyControls.DB.Image,
-  tyControls.DB.Lists, tyControls.DB.Navigator, tyControls.DateTimePicker, tyControls.Dial,
-  tyControls.Dialogs, tyControls.Dialogs.About, tyControls.Dialogs.IconBrowser,
+  tyControls.ColorToolButton, tyControls.ComboBox, tyControls.ComboBoxEx, tyControls.ComboEdit,
+  tyControls.ControlBar, tyControls.Controller, tyControls.CoolBar, tyControls.CurrencyEdit,
+  tyControls.DB.Choices, tyControls.DB.DateTime, tyControls.DB.Edits, tyControls.DB.Grid,
+  tyControls.DB.Image, tyControls.DB.Lists, tyControls.DB.Navigator, tyControls.DateTimePicker,
+  tyControls.Dial, tyControls.Dialogs, tyControls.Dialogs.About, tyControls.Dialogs.IconBrowser,
   tyControls.Dialogs.Progress, tyControls.Divider, tyControls.DropButtons, tyControls.Edit,
   tyControls.Empty, tyControls.ExPanel, tyControls.FilterComboBox, tyControls.FloatSpinEdit,
   tyControls.FontComboBox, tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.Form,
@@ -2042,6 +2042,88 @@ type
     property OnChange;
     property OnColorPicked;
     property OnMoreColors;
+  end;
+
+  TGenColorToolButton = class(TTyCustomColorToolButton)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property AutoSize;
+    property BorderWidth;
+    property ChildSizing;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property Action;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property OnEditingDone;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property AnimationsEnabled;
+    property Alignment;
+    property ShowAccelChar;
+    property ShowBadge;
+    property BadgeValue;
+    property BadgePosition;
+    property OnBadgeDisplay;
+    property Caption;
+    property Align;
+    property Anchors;
+    property IconFont;
+    property GlyphName;
+    property GlyphKind;
+    property GlyphSize;
+    property GlyphColor;
+    property Images;
+    property ImageName;
+    property GlyphLayout;
+    property Spacing;
+    property ShowCaption;
+    property Style;
+    property Wrap;
+    property ImageIndex;
+    property ShowColorBar;
+    property SelectedColor;
+    property Palette;
+    property OnApplyColor;
+    property OnChange;
   end;
 
   TGenComboBox = class(TTyCustomComboBox)
@@ -11715,7 +11797,7 @@ type
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..188, 0..1] of TClass = (
+  CGenMimics: array[0..189, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -11750,6 +11832,7 @@ const
     (TGenColorGrid, TTyColorGrid),
     (TGenColorListBox, TTyColorListBox),
     (TGenColorPalette, TTyColorPalette),
+    (TGenColorToolButton, TTyColorToolButton),
     (TGenComboBox, TTyComboBox),
     (TGenComboBoxEx, TTyComboBoxEx),
     (TGenComboEdit, TTyComboEdit),

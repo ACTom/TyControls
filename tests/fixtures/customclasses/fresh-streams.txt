@@ -244,6 +244,15 @@
     Width = 212
     TabOrder = 0
   end
+# TTyColorToolButton
+    Left = 0
+    Height = 22
+    Top = 0
+    Width = 40
+    TabOrder = 0
+    Constraints.MinHeight = 14
+    Constraints.MinWidth = 30
+  end
 # TTyComboBox
     Left = 0
     Height = 26

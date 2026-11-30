@@ -417,6 +417,8 @@ BtnHighlight.ShowColorBar := True;
 BtnHighlight.ColorBarColor := clNone;     // 「无高亮」:空心框
 ```
 
+色条、弹出卡片和颜色卡片已经拼好的一个现成按钮是 [TTyColorToolButton](colortoolbutton.md)。
+
 #### 3.2.7 `DropdownPopover`:弹出卡片当下拉
 
 下拉不一定是菜单。颜色卡片、一小块选项,放进一个 `TTyPopover`(内容是设计器里摆好的面板),赋给 `DropdownPopover`:

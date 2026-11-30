@@ -356,6 +356,18 @@ begin
   FillPolyG(b,[PointF(16,10),PointF(19,10),PointF(17.5,12.6)],Ink);   // the arrow
 end;
 
+{ TTyColorToolButton: a split tool button whose glyph is a letter A with a colour bar under it,
+  the arrow beside them }
+procedure GColorToolButton(b: TBGRABitmap);
+begin
+  RRect(b,3,3,21,21,2.5,Ink);                                   // the button face
+  PolyL(b,[PointF(6.2,14.2),PointF(9,6),PointF(11.8,14.2)],Ink,1.4);   // the letter A
+  Line(b,7.2,11.4,10.8,11.4,Ink,1.2);
+  FillRRect(b,5.5,16,12.5,18.6,0.4,Acc);                        // the colour bar under it
+  Line(b,14.5,5.5,14.5,18.5,Faint,1.1);                         // the split divider
+  FillPolyG(b,[PointF(16,11),PointF(19,11),PointF(17.5,13.6)],Ink);   // the arrow
+end;
+
 { TTyToolSeparator: a single short vertical line centred in the icon }
 procedure GToolSeparator(b: TBGRABitmap);
 begin
@@ -1054,7 +1066,7 @@ begin
 end;
 
 const
-  Glyphs: array[0..198] of TGlyph = (
+  Glyphs: array[0..199] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1159,6 +1171,7 @@ const
     (Name:'TTyStatusBar';       Draw:@GStatusBar),
     (Name:'TTyToolBar';         Draw:@GToolBar),
     (Name:'TTyToolButton';      Draw:@GToolButton),
+    (Name:'TTyColorToolButton'; Draw:@GColorToolButton),
     (Name:'TTyToolSeparator';   Draw:@GToolSeparator),
     (Name:'TTyCalendar';        Draw:@GCalendar),
     (Name:'TTyDateTimePicker';  Draw:@GDateTimePicker),

@@ -16,7 +16,7 @@ $classes = @(
   'TTyMemo','TTyRichEdit','TTyRichEditRuler','TTyTerminalView','TTyTitleBar','TTyMenuBar','TTyStyleController','TTyPopupMenu','TTyImagesMenu','TTyMenuEx',
   'TTyNativeStyler','TTyHint','TTyBalloonHint',
   'TTyIconFont','TTyLucideIconFont','TTyLucideImageList','TTyCharImage','TTyGlyphImageList','TTyImage','TTyImageCollection','TTyVirtualImageList',
-  'TTySplitter','TTyStatusBar','TTyToolBar','TTyToolButton','TTyToolSeparator',
+  'TTySplitter','TTyStatusBar','TTyToolBar','TTyToolButton','TTyColorToolButton','TTyToolSeparator',
   'TTyCalendar','TTyDateTimePicker',
   'TTyTreeView',
   # Dialogs palette group (RegisterComponents('TyControls Dialogs', ...))

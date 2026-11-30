@@ -1,6 +1,6 @@
 # TyControls
 
-A custom-drawn component library for Lazarus. All 196 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
+A custom-drawn component library for Lazarus. All 200 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
 
 > **中文:** [README.md](README.md) · **Changelog:** [CHANGELOG.en.md](CHANGELOG.en.md)
 
@@ -36,7 +36,7 @@ Every example, every tab page, in light and dark: see the [gallery](docs/gallery
 
 ## Features
 
-- **196 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
+- **200 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
 - **Data-aware controls**: a separate package, `tycontrols_db`, with 22 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
 - **Property grid**: `TTyPropertyGrid` lists any object's published properties at run time and writes edits straight back, with multiselect, a name filter and categories
 - **Terminal**: `TTyTerminalView` parses output and encodes keys after xterm.js; in the example, hooked up to ConPTY / a PTY, it is a working shell window
@@ -84,7 +84,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 
 ## Control list
 
-196 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
+200 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
 
 ### Core · `TyControls` (2)
 
@@ -118,7 +118,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyTag` | Closable tag pill |
 | `TTyBadge` | Numeric / dot badge that can attach to any control |
 
-### Text & numeric input · `TyControls Edits` (15)
+### Text & numeric input · `TyControls Edits` (17)
 
 | Control | Description |
 |---|---|
@@ -171,7 +171,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyTreeSelect` | Selector whose dropdown is a tree |
 | `TTyCascader` | Cascading multi-column selector |
 
-### Color / font / file pickers · `TyControls Pickers` (11)
+### Color / font / file pickers · `TyControls Pickers` (12)
 
 | Control | Description |
 |---|---|
@@ -205,7 +205,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTySparkline` | Mini trend chart |
 | `TTyRating` | Star rating |
 
-### Bars · `TyControls Bars` (18)
+### Bars · `TyControls Bars` (19)
 
 | Control | Description |
 |---|---|
@@ -218,6 +218,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyStatusBar` | Status bar |
 | `TTyToolBar` | Toolbar |
 | `TTyToolButton` | Toolbar button: six styles (command / toggle / dropdown / grouped / separator, …) |
+| `TTyColorToolButton` | Colour tool button: a colour bar under the glyph, a click applies the colour, the arrow drops a colour card |
 | `TTyToolSeparator` | Toolbar separator |
 | `TTyToolBarEx` | Toolbar that folds overflow into a menu |
 | `TTyControlBar` | Container that wraps children into bands |

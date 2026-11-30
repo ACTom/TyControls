@@ -98,6 +98,7 @@ uses
   test.toolbar,
   test.toolbar.paintbutton,
   test.toolbar.dropdownpopover,
+  test.colortoolbutton,
   test.litetrio.events,
   test.datetime.events,
   test.popup,

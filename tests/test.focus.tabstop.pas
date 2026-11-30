@@ -35,7 +35,7 @@ uses
   tyControls.ListGroupPanel, tyControls.RibbonAppMenu,
   { non-focusable side }
   tyControls.Panel, tyControls.Card, tyControls.GroupBox, tyControls.TabSheet,
-  tyControls.FormSurface, tyControls.ToolBar, tyControls.StatusBar,
+  tyControls.FormSurface, tyControls.ToolBar, tyControls.ColorToolButton, tyControls.StatusBar,
   tyControls.Ribbon, tyControls.RibbonQuickAccess, tyControls.Empty,
   tyControls.Splitter, tyControls.ExPanel, tyControls.Accordion, tyControls.CheckGroup,
   tyControls.RadioGroup, tyControls.ToolGroupPanel, tyControls.ScrollBox,
@@ -370,6 +370,8 @@ begin
       which redeclares `TabStop default False` (tyControls.GlyphButtons.pas:369) precisely so
       the override streams. The separator is painted furniture with no behaviour at all. }
     TTyToolButton, TTyToolSeparator,
+    { The colour tool button is a tool button (#298): the same reason. }
+    TTyColorToolButton,
     { TTyHtmlLabel renders markup; it is a LABEL, so it stays out of the focus order like
       every other label (TTyLinkLabel and friends are graphic controls and cannot be here at
       all — this table only holds windowed classes). Its constructor says so explicitly,

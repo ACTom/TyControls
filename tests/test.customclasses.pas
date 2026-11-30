@@ -99,7 +99,7 @@ const
     intermediate classes. Columns: subject, expected parent, the class whose split activates
     the row. A final-class row checks Subject.ClassParent.ClassParent (the custom class's
     parent); an intermediate row (subject <> activator) checks Subject.ClassParent. }
-  CChain: array[0..65, 0..2] of string = (
+  CChain: array[0..66, 0..2] of string = (
     ('TTyDropDownButton', 'TTyCustomButton', 'TTyDropDownButton'),
     ('TTyMenuButton', 'TTyCustomButton', 'TTyMenuButton'),
     ('TTyColorButton', 'TTyCustomButton', 'TTyColorButton'),
@@ -107,6 +107,7 @@ const
     ('TTyGlyphContainerButton', 'TTyGlyphButtonBase', 'TTyGlyphContainerButton'),
     ('TTySpeedButton', 'TTyGlyphButtonBase', 'TTySpeedButton'),
     ('TTyToolButton', 'TTyGlyphButtonBase', 'TTyToolButton'),
+    ('TTyColorToolButton', 'TTyCustomToolButton', 'TTyColorToolButton'),
     ('TTyRibbonAppMenu', 'TTyCustomMenuButton', 'TTyRibbonAppMenu'),
     ('TTyNumericEdit', 'TTyCustomEdit', 'TTyNumericEdit'),
     ('TTyMaskEdit', 'TTyCustomEdit', 'TTyMaskEdit'),
@@ -1205,7 +1206,8 @@ initialization
     // T18 grids
     'TTyDrawGrid', 'TTyStringGrid',
     // T20 bars
-    'TTyStatusBar', 'TTyToolBar', 'TTyToolBarEx', 'TTyToolButton', 'TTyToolSeparator', 'TTyAlert',
+    'TTyStatusBar', 'TTyToolBar', 'TTyToolBarEx', 'TTyToolButton', 'TTyColorToolButton',
+    'TTyToolSeparator', 'TTyAlert',
     'TTyPagination', 'TTySteps', 'TTyBreadcrumb', 'TTyScrollBar',
     // T21 ribbon
     'TTyRibbon', 'TTyRibbonPage', 'TTyRibbonGroup', 'TTyRibbonAppMenu', 'TTyRibbonQuickAccess',

@@ -13,6 +13,7 @@ uses
   tyControls.CheckBox, tyControls.CheckComboBox, tyControls.CheckGroup,
   tyControls.CheckListBox, tyControls.CircularProgress, tyControls.ColorBox,
   tyControls.ColorButton, tyControls.ColorComboBox, tyControls.ColorGrid, tyControls.ColorPalette,
+  tyControls.ColorToolButton,
   tyControls.ColorListBox, tyControls.ComboBox, tyControls.ComboBoxEx, tyControls.ComboEdit,
   tyControls.ControlBar, tyControls.Controller, tyControls.CoolBar, tyControls.CurrencyEdit,
   tyControls.DateTimePicker, tyControls.Dial, tyControls.Dialogs, tyControls.Dialogs.About,
@@ -484,7 +485,7 @@ initialization
     TTyCircularProgress, TTyActivityIndicator, TTyActivityBar, TTyGearActivityIndicator,
     TTySparkline, TTyRating, TTyTrackBar, TTyRangeTrackBar, TTyMultiTrackBar,
     TTyGradientTrackBar, TTyProgressBar, TTyScrollBar, TTyStatusBar, TTyToolBar, TTyToolButton,
-    TTyToolSeparator, TTyToolBarEx]);
+    TTyColorToolButton, TTyToolSeparator, TTyToolBarEx]);
   Reg([
     TTyControlBar, TTyCoolBar, TTyAlert, TTyPagination, TTySteps, TTyBreadcrumb,
     TTyHeaderControl, TTyPanel, TTyGroupBox, TTyBevel, TTyDivider, TTySplitter, TTyPaintPanel,

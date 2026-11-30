@@ -53,7 +53,7 @@ uses
   tyControls.Terminal,
   tyControls.Menu,
   tyControls.NativeStyler,
-  tyControls.Splitter, tyControls.StatusBar, tyControls.ToolBar,
+  tyControls.Splitter, tyControls.StatusBar, tyControls.ToolBar, tyControls.ColorToolButton,
   tyControls.Calendar, tyControls.DateTimePicker, tyControls.TabSet,
   tyControls.TreeView, tyControls.Dialogs, tyControls.Dialogs.SelectPath,
   tyControls.Dialogs.IconBrowser,
@@ -177,7 +177,8 @@ begin
   // Bars: sliders / progress / scroll / status / tool bars + header.
   RegisterComponents('TyControls Bars',
     [TTyTrackBar, TTyRangeTrackBar, TTyMultiTrackBar, TTyGradientTrackBar, TTyProgressBar,
-     TTyScrollBar, TTyStatusBar, TTyToolBar, TTyToolButton, TTyToolSeparator, TTyToolBarEx, TTyControlBar,
+     TTyScrollBar, TTyStatusBar, TTyToolBar, TTyToolButton, TTyColorToolButton, TTyToolSeparator,
+     TTyToolBarEx, TTyControlBar,
      TTyCoolBar, TTyAlert, TTyPagination, TTySteps, TTyBreadcrumb, TTyHeaderControl]);
   // Containers & layout.
   RegisterComponents('TyControls Containers',

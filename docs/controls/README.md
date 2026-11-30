@@ -123,6 +123,7 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | [TTyToolWindowManager](toolwindows.md) | 工具窗口跨侧拖动、`MoveWindow`、布局保存 |
 | [TTySplitter](splitter.md) | 面板间可拖拽分隔条 |
 | [TTyToolBar](toolbar.md) | 工具条 + `TTyToolSeparator` 分隔符 |
+| [TTyColorToolButton](colortoolbutton.md) | 颜色工具按钮(图标下有色条,点按钮应用颜色,点箭头弹出颜色卡片) |
 | [TTyStatusBar](statusbar.md) | 底部多分区状态栏 |
 | [TTyBevel](bevel.md) | 装饰性 3D 线条 / 边框（凹槽 / 凸脊，主题驱动） |
 | [TTyDivider](divider.md) | 带标题的水平分割线（标题 + 细线，`Alignment` 决定标题左/中/右） |
