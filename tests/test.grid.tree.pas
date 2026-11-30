@@ -1427,8 +1427,9 @@ begin
   FG.Col := 0;
   AssertTrue('consumed', FG.PressKey(VK_RIGHT, [ssAlt]));
   AssertFalse('row 1 expanded', FG.NodeCollapsed(1));
-  FG.CollapseNode(2);
+  { the cursor first, the collapse after: a cursor SENT under a collapsed node opens it (#285) }
   FG.Row := 3;
+  FG.CollapseNode(2);
   FG.PressKey(VK_RIGHT, [ssAlt]);
   AssertEquals('a leaf: nothing happens to it or its parent', '2', CollapsedRows);
   AssertEquals(3, FG.Row);
