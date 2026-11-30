@@ -362,7 +362,7 @@ object MainForm: TMainForm
       object BtnTextColor: TTyColorToolButton
         Left = 424
         Top = 4
-        Width = 44
+        Width = 42
         Action = ActTextColor
         ShowHint = True
         IconFont = LucideFont
@@ -373,7 +373,7 @@ object MainForm: TMainForm
       object BtnHighlight: TTyColorToolButton
         Left = 472
         Top = 4
-        Width = 44
+        Width = 42
         Action = ActHighlight
         ShowHint = True
         IconFont = LucideFont
@@ -539,7 +539,7 @@ object MainForm: TMainForm
       object BtnShading: TTyColorToolButton
         Left = 960
         Top = 4
-        Width = 44
+        Width = 42
         Action = ActShading
         ShowHint = True
         IconFont = LucideFont

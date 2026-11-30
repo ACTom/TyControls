@@ -564,7 +564,7 @@ object MainForm: TMainForm
       object BtnFontColor: TTyColorToolButton
         Left = 4
         Top = 4
-        Width = 44
+        Width = 42
         Hint = 'Font colour'
         ShowHint = True
         IconFont = LucideFont
@@ -574,9 +574,9 @@ object MainForm: TMainForm
         OnApplyColor = ColorApplied
       end
       object BtnFill: TTyColorToolButton
-        Left = 50
+        Left = 48
         Top = 4
-        Width = 44
+        Width = 42
         Hint = 'Fill colour'
         ShowHint = True
         IconFont = LucideFont
