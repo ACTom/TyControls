@@ -8,7 +8,7 @@ unit test.formsurface.migrate;
   warning is off below. (Set after the last uses clause: compiling a used unit there resets it.) }
 interface
 uses
-  Classes, SysUtils, StrUtils, Controls, Forms, fpcunit, testregistry, FileUtil,
+  Classes, SysUtils, StrUtils, Controls, Forms, Graphics, Menus, fpcunit, testregistry, FileUtil,
   tyControls.Button, tyControls.TyLabel, tyControls.Edit, tyControls.Panel,
   tyControls.Controller, tyControls.Form, tyControls.FormSurface,
   tyControls.Design.FormTemplate;
@@ -41,6 +41,8 @@ type
     procedure TestASurfaceWithAnEventHandlerIsRefused;
     procedure TestAtDesignTimeTheMoveRaisesNoWarning;
     procedure TestASurfaceAwayFromTheClientOriginIsRefused;
+    procedure TestEveryEntryOfTheListIsRefused;
+    procedure TestAMoveThatRaisesPutsEverythingBack;
   end;
 
 implementation
@@ -349,17 +351,30 @@ end;
 
 type
   TWinControlAccess = class(TWinControl);
+  { the Surface's protected properties (the final class publishes few) }
+  TSurfaceCrack = class(TTyCustomFormSurface);
+  TComponentCrack = class(TComponent);
+
+  { A label that cannot be put on a form: moving it out of the Surface raises. }
+  TRaisingLabel = class(TTyLabel)
+  protected
+    procedure SetParent(NewParent: TWinControl); override;
+  end;
+
+procedure TRaisingLabel.SetParent(NewParent: TWinControl);
+begin
+  if NewParent is TCustomForm then
+    raise EInvalidOperation.Create('this label stays where it is');
+  inherited SetParent(NewParent);
+end;
 
 { The fixture, plus what it lacks for these tests: an alClient panel and a button on the
-  Surface, and a button directly on the form beside the Surface (later in the form's tab order
-  and above the Surface). With AAnchored the button on the Surface is anchored to the Surface's
-  left edge. (The layout tests leave that out: anchored to the form, a control is placed only
-  once the form is shown -- TAnchorSide.GetSidePosition skips a reference that is not
-  IsControlVisible -- and these forms never are.) }
+  Surface. With AAnchored the button is anchored to the Surface's left edge (a reference to the
+  Surface, which the move refuses). }
 function NewFixture(AAnchored: Boolean = False): TForm3x;
 var
   notes: TTyPanel;
-  pinned, extra: TTyButton;
+  pinned: TTyButton;
 begin
   Result := TForm3x.CreateNew(nil);
   ReadFormText(FileText(RepoRoot + 'tests' + PathDelim + 'fixtures' + PathDelim
@@ -378,10 +393,6 @@ begin
     pinned.AnchorSide[akLeft].Control := Result.Surface;
     pinned.AnchorSide[akLeft].Side := asrLeft;
   end;
-  extra := TTyButton.Create(Result);
-  extra.Name := 'Extra';
-  extra.Parent := Result;
-  extra.SetBounds(240, 140, 70, 26);
 end;
 
 procedure Layout(AControl: TWinControl);
@@ -533,8 +544,8 @@ begin
   end;
 end;
 
-{ Red if Tab visits the moved controls in another order, or the form's own control (Extra,
-  after the Surface) jumps ahead of them. }
+{ Red if Tab visits the moved controls in another order (joining the form appends each one to
+  its tab list, in z-order). }
 procedure TDissolveSurfaceTest.TestTheTabOrderIsTheSame;
 var
   a, b: TForm3x;
@@ -546,15 +557,14 @@ begin
     AssertTrue('dissolved', TyDissolveFormSurface(b, nil, problem));
     AssertEquals('Tab visits the same controls in the same order', TabSequence(a), TabSequence(b));
     AssertEquals('anti-vacuity: the fixture''s order is not its creation order',
-      'Bar    Ok Name1 Side SideButton Notes Pinned Extra ', TabSequence(b));
+      'Bar    Ok Name1 Side SideButton Notes Pinned ', TabSequence(b));
   finally
     a.Free;
     b.Free;
   end;
 end;
 
-{ Red if the moved controls are stacked in another order, or above a control of the form that
-  was above the Surface. }
+{ Red if the moved controls are stacked in another order. }
 procedure TDissolveSurfaceTest.TestTheZOrderIsTheSame;
 var
   a, b: TForm3x;
@@ -565,7 +575,7 @@ begin
   try
     AssertTrue('dissolved', TyDissolveFormSurface(b, nil, problem));
     AssertEquals('back to front as before', ZSequence(a), ZSequence(b));
-    AssertEquals('anti-vacuity', 'Bar Side Caption1 Name1 Ok Notes Pinned Extra ', ZSequence(b));
+    AssertEquals('anti-vacuity', 'Bar Side Caption1 Name1 Ok Notes Pinned ', ZSequence(b));
   finally
     a.Free;
     b.Free;
@@ -580,7 +590,7 @@ var
   problem: string;
   i: Integer;
 begin
-  f := NewFixture(True);
+  f := NewFixture;
   try
     FDeleted := 0;
     AssertTrue('dissolved', TyDissolveFormSurface(f, @CountAndFree, problem));
@@ -593,8 +603,6 @@ begin
     AssertTrue('and still its title bar', f.TitleBar = f.Bar);
     AssertTrue('the label is the form''s child', f.Caption1.Parent = f);
     AssertTrue('a nested control keeps its parent', f.SideButton.Parent = f.Side);
-    AssertTrue('the anchor to the Surface is an anchor to the form',
-      (f.FindComponent('Pinned') as TControl).AnchorSide[akLeft].Control = f);
   finally
     f.Free;
   end;
@@ -644,20 +652,35 @@ begin
   end;
 end;
 
-{ Red if a control aligned on the form beside the Surface does not stop the move. }
+{ Red if a control beside the Surface -- aligned and hidden (shown later it shrinks what the
+  Surface filled) or plain -- does not stop the move. }
 procedure TDissolveSurfaceTest.TestAnAlignedControlBesideTheSurfaceIsRefused;
 var
   f: TForm3x;
   problem: string;
+  extra: TControl;
+  k: Integer;
 begin
-  f := NewFixture;
-  try
-    (f.FindComponent('Extra') as TControl).Align := alBottom;
-    AssertFalse('refused', TyDissolveFormSurface(f, nil, problem));
-    AssertEquals('naming the control', Format(rsTySurfaceMoveAlignedSibling, ['Extra']), problem);
-    AssertTrue('nothing moved', f.Bar.Parent = f.Surface);
-  finally
-    f.Free;
+  for k := 0 to 1 do
+  begin
+    f := NewFixture;
+    try
+      if k = 0 then
+      begin
+        extra := TTyButton.Create(f);
+        extra.Align := alBottom;
+        extra.Visible := False;
+      end
+      else
+        extra := TTyLabel.Create(f);
+      extra.Name := 'Extra';
+      extra.Parent := f;
+      AssertFalse('refused, case ' + IntToStr(k), TyDissolveFormSurface(f, nil, problem));
+      AssertEquals('naming the control', Format(rsTySurfaceMoveSibling, ['Extra']), problem);
+      AssertTrue('nothing moved', f.Bar.Parent = f.Surface);
+    finally
+      f.Free;
+    end;
   end;
 end;
 
@@ -743,6 +766,111 @@ begin
     finally
       f.Free;
     end;
+  end;
+end;
+
+{ The refusal list of TyFormSurfaceDissolveProblem, one case per entry it names (entries 3 and
+  5 also have their own tests above). Red when an entry is dropped from the routine: the move
+  would then go ahead and lose, or change, what the case set. The same list is in
+  scripts/remove-form-surface.py, whose self-test has a case per entry. }
+procedure TDissolveSurfaceTest.TestEveryEntryOfTheListIsRefused;
+const
+  CCases = 19;
+var
+  f: TForm3x;
+  s: TSurfaceCrack;
+  problem, want: string;
+  k: Integer;
+  other: TTyFormSurface;
+begin
+  for k := 0 to CCases - 1 do
+  begin
+    f := NewFixture(k = 18);
+    try
+      s := TSurfaceCrack(f.Surface);
+      want := '';
+      case k of
+        0: begin TComponentCrack(s).SetAncestor(True); want := rsTySurfaceMoveInherited; end;
+        1: begin
+             other := TTyFormSurface.Create(f);
+             other.Parent := f;
+             want := rsTySurfaceMoveSeveral;
+           end;
+        2: begin s.Align := alNone; want := rsTySurfaceMoveNotFilling; end;
+        3: begin s.Visible := False; want := rsTySurfaceMoveHidden; end;
+        4: begin s.Enabled := False; want := rsTySurfaceMoveHidden; end;
+        5: begin s.Color := clRed; want := Format(rsTySurfaceMoveOwnSetting, ['Color']); end;
+        { ParentColor = False alone is no case: the theme itself gives a container a colour at
+          run time (KeepColorThemed), and that one is not the user's }
+        6: begin s.Constraints.MinWidth := 100; want := rsTySurfaceMoveNotFilling; end;
+        7: begin s.ParentFont := False; want := Format(rsTySurfaceMoveOwnSetting, ['Font']); end;
+        8: begin s.ParentShowHint := False; want := Format(rsTySurfaceMoveOwnSetting, ['ShowHint']); end;
+        9: begin s.ParentBiDiMode := False; want := Format(rsTySurfaceMoveOwnSetting, ['BiDiMode']); end;
+        10: begin s.Hint := 'x'; want := Format(rsTySurfaceMoveOwnSetting, ['Hint']); end;
+        11: begin s.TabStop := True; want := Format(rsTySurfaceMoveOwnSetting, ['TabStop']); end;
+        12: begin s.PopupMenu := TPopupMenu.Create(f); want := Format(rsTySurfaceMoveOwnSetting, ['PopupMenu']); end;
+        13: begin s.StyleClass := 'x'; want := Format(rsTySurfaceMoveOwnSetting, ['StyleClass']); end;
+        14: begin s.StyleOverride := 'padding: 2px;'; want := Format(rsTySurfaceMoveOwnSetting, ['StyleOverride']); end;
+        15: begin s.Cursor := crHandPoint; want := Format(rsTySurfaceMoveOwnSetting, ['Cursor']); end;
+        16: begin s.ChildSizing.LeftRightSpacing := 4; want := Format(rsTySurfaceMoveOwnSetting, ['ChildSizing']); end;
+        17: begin f.ActiveControl := s; want := Format(rsTySurfaceMoveReferenced, [f.Name + '.ActiveControl']); end;
+        18: want := Format(rsTySurfaceMoveReferenced, ['Pinned.AnchorSideLeft']);
+      end;
+      AssertFalse('refused, case ' + IntToStr(k), TyDissolveFormSurface(f, nil, problem));
+      AssertEquals('the reason, case ' + IntToStr(k), want, problem);
+      AssertTrue('nothing moved, case ' + IntToStr(k), f.Ok.Parent = s);
+    finally
+      f.Free;
+    end;
+  end;
+  { anti-vacuity: the plain fixture passes every entry }
+  f := NewFixture;
+  try
+    AssertEquals('the plain fixture is not refused', '', TyFormSurfaceDissolveProblem(f));
+  finally
+    f.Free;
+  end;
+end;
+
+{ Red when a move that fails part-way leaves controls on the form, at other bounds, in another
+  z-order or tab order, or the Surface gone, or swallows the error. The fourth control of the
+  Surface refuses to join the form. }
+procedure TDissolveSurfaceTest.TestAMoveThatRaisesPutsEverythingBack;
+var
+  f: TForm3x;
+  r: TRaisingLabel;
+  problem, geo, tabs, zs: string;
+  raised: Boolean;
+  i: Integer;
+begin
+  f := NewFixture;
+  try
+    r := TRaisingLabel.Create(f);
+    r.Name := 'Stuck';
+    r.Parent := f.Surface;
+    r.SetBounds(30, 300, 80, 20);
+    f.Surface.SetControlIndex(r, 3);
+    Layout(f);
+    geo := Geometry(f);
+    tabs := TabSequence(f);
+    zs := ZSequence(f);
+    raised := False;
+    try
+      TyDissolveFormSurface(f, nil, problem);
+    except
+      on E: EInvalidOperation do raised := True;
+    end;
+    AssertTrue('the error goes on', raised);
+    AssertTrue('the Surface is still there', TyFindFormSurface(f) = f.Surface);
+    for i := 0 to f.ControlCount - 1 do
+      AssertTrue('only the Surface is on the form: ' + f.Controls[i].Name, f.Controls[i] = f.Surface);
+    AssertEquals('every control back in its place', geo, Geometry(f));
+    AssertEquals('the same z-order', zs, ZSequence(f));
+    AssertEquals('the same tab order', tabs, TabSequence(f));
+    AssertFalse('the guard is down', f.MovingSurfaceControls);
+    AssertTrue('anti-vacuity: the stuck label sits in the middle', Pos('Caption1 Stuck Name1', zs) > 0);
+  finally
+    f.Free;
   end;
 end;
 

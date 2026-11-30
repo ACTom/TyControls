@@ -24,15 +24,21 @@ changes nothing.
 
 WHAT IT LEAVES ALONE (reported as SKIPPED; the exit code is then 1)
 -------------------------------------------------------------------
-A form that inherits from another form; a Surface that is inherited, not directly on the form,
-or not the only one; a Surface with a property other than Left = 0, Top = 0, Width, Height,
-ClientWidth, ClientHeight, TabOrder, TabStop and Align = alClient (an event, a font, a border
-spacing ... would be lost or would move the controls); a Surface whose size is not the form's
-ClientWidth / ClientHeight, or a form with its own BorderWidth, ChildSizing or scroll range (the
-Surface is then not at the client origin, and the controls would move); another control aligned on the form beside
-the Surface, or one in its tab order; a form file that names the Surface anywhere else; no unit
-beside the form file, no field or several in it, or code in the unit that uses the Surface; mixed
-line endings. Move those by hand, or in the IDE, which can handle some of them.
+The same list the IDE command refuses (TyFormSurfaceDissolveProblem in
+source/tyControls.FormSurface.pas):
+  1. the form inherits from another form, or the Surface is inherited;
+  2. the form holds more than one Surface;
+  3. the Surface does not fill the form exactly: not Align = alClient at Left = 0, Top = 0, a
+     Width / Height other than the form's ClientWidth / ClientHeight, or the form's own
+     BorderWidth, ChildSizing or scroll range;
+  4. it is hidden or disabled;
+  5. another control (aligned or not, visible or not) sits on the form beside it;
+  6. it has a setting its controls inherit or that shows -- here: any property of its own
+     beyond Left, Top, Width, Height, ClientWidth, ClientHeight, TabOrder and Align;
+  7. it has an event handler (also any property of its own);
+  8. the form file names the Surface anywhere else (ActiveControl, an anchor ...).
+And, for files: the Surface not directly on the form; no unit beside the form file, no field or
+several in it, or code in the unit that uses the Surface; mixed line endings.
 
 --dry-run changes nothing and prints the same report. --self-test runs the built-in cases.
 Exit codes: 0 all done, 1 something was skipped, 2 bad arguments or a failed self-test.
@@ -45,8 +51,15 @@ import tempfile
 
 SURFACE_CLASS = 'TTyFormSurface'
 SURFACE_UNIT = 'tyControls.FormSurface'
+# The Surface's own properties the move keeps the meaning of; any other one (Visible, Enabled,
+# Color, ParentColor, Font, ParentFont, ShowHint, ParentShowHint, BiDiMode, ParentBiDiMode,
+# Hint, TabStop, PopupMenu, StyleClass, StyleOverride, Cursor, ChildSizing, BorderSpacing,
+# BorderWidth, Constraints, AutoSize, an event ...) is in the refusal list of
+# TyFormSurfaceDissolveProblem, or is stricter than it.
 ALLOWED_PROPS = {'left', 'top', 'width', 'height', 'clientwidth', 'clientheight', 'taborder',
-                 'tabstop', 'align'}
+                 'align'}
+# Properties only a control writes: a root-level object with one is a control beside the Surface.
+CONTROL_PROPS = {'Width', 'Height', 'Align', 'Anchors', 'TabOrder', 'ClientWidth', 'ClientHeight'}
 SKIP_DIRS = {'lib', 'backup', '.git'}
 
 
@@ -207,11 +220,11 @@ def convert_lfm(data):
             depth_owner = None
             continue
         if depth_owner and indent_of(line) == 4:
+            # a control (not a non-visual component, which has only Left / Top): it would be laid
+            # out and ordered with the moved controls -- visible or not
             pm = PROP.match(line)
-            if pm and pm.group(2) == 'Align' and pm.group(3).strip() not in ('alNone', 'alCustom'):
-                raise Skip('%s is aligned on the form beside the Surface' % depth_owner)
-            if pm and pm.group(2) == 'TabOrder':
-                raise Skip('%s is on the form beside the Surface, in its tab order' % depth_owner)
+            if pm and pm.group(2) in CONTROL_PROPS:
+                raise Skip('another control, %s, sits on the form beside the Surface' % depth_owner)
 
     # Move the children up one level.
     moved = []
@@ -662,6 +675,33 @@ def self_test():
         ('the form\'s ChildSizing', LFM_PLAIN.replace("  TitleBar = Bar\n", "  ChildSizing.LeftRightSpacing = 8\n  TitleBar = Bar\n"), PAS % 'Classes;'),
         ('the form\'s scroll range', LFM_PLAIN.replace("  TitleBar = Bar\n", "  AutoScroll = True\n  VertScrollBar.Range = 2000\n  TitleBar = Bar\n"), PAS % 'Classes;'),
         ('not the client\'s size', LFM_PLAIN.replace("  TitleBar = Bar\n", "  ClientHeight = 280\n  ClientWidth = 400\n  TitleBar = Bar\n"), PAS % 'Classes;'),
+    ]
+    # The refusal list of TyFormSurfaceDissolveProblem, one case per entry (3: above).
+    surface_prop = lambda text: LFM_PLAIN.replace('    TabOrder = 0\n', '    TabOrder = 0\n' + text)
+    cases += [
+        ('1. an inherited Surface', LFM_PLAIN.replace('  object Surface: TTyFormSurface', '  inherited Surface: TTyFormSurface'), PAS % 'Classes;'),
+        ('2. two Surfaces', LFM_PLAIN.replace('  object Ctl: TTyStyleController\n    Left = 64\n    Top = 48\n  end\n',
+                                              '  object Surface2: TTyFormSurface\n    Align = alClient\n  end\n'), PAS % 'Classes;'),
+        ('4. hidden', surface_prop('    Visible = False\n'), PAS % 'Classes;'),
+        ('4. disabled', surface_prop('    Enabled = False\n'), PAS % 'Classes;'),
+        ('5. a hidden aligned control beside it', LFM_PLAIN.replace('  object Ctl: TTyStyleController\n    Left = 64\n',
+                                              '  object Ctl: TTyPanel\n    Visible = False\n    Align = alBottom\n'), PAS % 'Classes;'),
+        ('5. a plain control beside it', LFM_PLAIN.replace('  object Ctl: TTyStyleController\n    Left = 64\n',
+                                              '  object Ctl: TTyLabel\n    Left = 64\n    Width = 40\n'), PAS % 'Classes;'),
+        ('6. Color', surface_prop('    Color = clRed\n'), PAS % 'Classes;'),
+        ('6. ParentColor', surface_prop('    ParentColor = False\n'), PAS % 'Classes;'),
+        ('6. ParentFont', surface_prop('    Font.Height = -16\n    ParentFont = False\n'), PAS % 'Classes;'),
+        ('6. ParentShowHint', surface_prop('    ParentShowHint = False\n'), PAS % 'Classes;'),
+        ('6. ParentBiDiMode', surface_prop('    BiDiMode = bdRightToLeft\n    ParentBiDiMode = False\n'), PAS % 'Classes;'),
+        ('6. Hint', surface_prop("    Hint = 'x'\n"), PAS % 'Classes;'),
+        ('6. TabStop', surface_prop('    TabStop = True\n'), PAS % 'Classes;'),
+        ('6. PopupMenu', surface_prop('    PopupMenu = Menu1\n'), PAS % 'Classes;'),
+        ('6. StyleClass', surface_prop("    StyleClass = 'x'\n"), PAS % 'Classes;'),
+        ('6. StyleOverride', surface_prop("    StyleOverride = 'padding: 2px;'\n"), PAS % 'Classes;'),
+        ('6. Cursor', surface_prop('    Cursor = crHandPoint\n'), PAS % 'Classes;'),
+        ('6. ChildSizing', surface_prop('    ChildSizing.LeftRightSpacing = 4\n'), PAS % 'Classes;'),
+        ('8. an anchor to it', LFM_PLAIN.replace("      Left = 8\n      Caption = 'A long text '",
+                                                 "      Left = 8\n      AnchorSideLeft.Control = Surface\n      Caption = 'A long text '"), PAS % 'Classes;'),
     ]
     for what, lfm_text, pas_text in cases:
         d = tempfile.mkdtemp(prefix='rfs-')

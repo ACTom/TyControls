@@ -787,10 +787,19 @@ msgstr "这个 Surface 没有正好铺满窗体(它自己设置了 Align、Borde
 msgid "The Surface is hidden or disabled; moving its controls out would show or enable them."
 msgstr "这个 Surface 是隐藏或禁用的,把控件移出来会让它们显示出来或变成可用。"
 
-#: tycontrols.strconsts.rstysurfacemovealignedsibling
+#: tycontrols.strconsts.rstysurfacemoveseveral
+msgid "The form holds more than one Surface."
+msgstr "这个窗体上有不止一个 Surface。"
+
+#: tycontrols.strconsts.rstysurfacemovesibling
 #, object-pascal-format
-msgid "Another control on the form, %s, is aligned beside the Surface; the controls moved out would be laid out with it and could move."
-msgstr "窗体上还有一个控件 %s 和 Surface 并排对齐,移出来的控件会和它一起排布,位置可能变化。"
+msgid "Another control, %s, sits on the form beside the Surface; the controls moved out would be laid out and ordered with it and could move."
+msgstr "窗体上 Surface 旁边还有一个控件 %s,移出来的控件会和它一起排布、排序,位置可能变化。"
+
+#: tycontrols.strconsts.rstysurfacemovereferenced
+#, object-pascal-format
+msgid "%s names the Surface; that reference would be lost. Clear it first."
+msgstr "%s 指向这个 Surface,移出后这个引用就丢了。请先把它清掉。"
 
 #: tycontrols.strconsts.rstysurfacemoveownsetting
 #, object-pascal-format

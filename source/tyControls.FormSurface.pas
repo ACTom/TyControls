@@ -144,22 +144,32 @@ type
 function TyFindFormSurface(AForm: TCustomForm): TTyCustomFormSurface;
 
 { Why AForm's Surface cannot be taken away without changing how the form looks or behaves, as a
-  sentence for the user; '' when it can, and when the form has no Surface. It must fill the form
-  (alClient at the client's origin, nothing of its own around or inside its edge), be shown and
-  enabled, share the form's layout space with no other aligned control, carry nothing its
-  controls inherit (font, hints, right-to-left, child sizing, popup menu, style class or
-  override, cursor) and no event handler, and not come from an ancestor form. }
+  sentence for the user; '' when it can, and when the form has no Surface. The list, the same
+  one scripts/remove-form-surface.py applies to form files (each with a test on both sides):
+    1. the Surface comes from an ancestor form;
+    2. the form holds more than one Surface;
+    3. it does not fill the form exactly: Align is not alClient, its rectangle is not the form's
+       client rectangle, or its BorderSpacing, BorderWidth, Constraints or AutoSize, or the
+       form's ChildSizing or scroll range, is set;
+    4. it is hidden or disabled;
+    5. another control, visible or not, sits on the form beside it;
+    6. it has a setting its controls inherit or that shows: Color / ParentColor, ParentFont,
+       ParentShowHint, ParentBiDiMode, ChildSizing, Hint, PopupMenu, StyleClass, StyleOverride,
+       Cursor, TabStop;
+    7. it has an event handler;
+    8. a property of the form or of a component on it names the Surface (ActiveControl, an
+       AnchorSide, ...). }
 function TyFormSurfaceDissolveProblem(AForm: TCustomForm): string;
 
 { "Move controls out of the Surface": every control of AForm's Surface becomes the form's own
-  child, in the Surface's z-order and at the Surface's place among the form's controls, keeping
-  its bounds, Align, Anchors and BorderSpacing; an anchor to the Surface becomes an anchor to the
-  form; the form's tab order runs through the moved controls where it ran through the Surface.
-  Then the Surface is deleted: by ADelete, or freed when ADelete is nil. The form's TitleBar is
-  untouched (it names the bar, wherever the bar sits).
+  child, in the Surface's z-order, keeping its bounds, Align, Anchors, BorderSpacing and its
+  place in the tab order. Then the Surface is deleted: by ADelete, or freed when ADelete is nil.
+  The form's TitleBar is untouched (it names the bar, wherever the bar sits).
   Returns False with AProblem set (TyFormSurfaceDissolveProblem) and changes nothing when the
-  Surface cannot go; returns True and changes nothing when there is no Surface. Undo is the
-  designer's business, not this routine's. }
+  Surface cannot go; returns True and changes nothing when there is no Surface. Everything is
+  checked before anything moves; if moving a control raises, the controls already moved are put
+  back (parent, bounds, z-order, tab order) and the exception goes on. Undo is the designer's
+  business, not this routine's. }
 function TyDissolveFormSurface(AForm: TCustomForm; ADelete: TTySurfaceDeleteEvent;
   out AProblem: string): Boolean;
 
@@ -294,18 +304,85 @@ begin
   end;
 end;
 
+{ 'Owner.Property' for the first published object property, of AForm or of a component it owns
+  (and of the plain persistents they hold, such as an AnchorSide), whose value is ATarget; ''
+  when none is. ATarget's own properties do not count. }
+function ReferenceTo(AForm: TCustomForm; ATarget: TComponent): string;
+
+  function Scan(AObj: TObject; const APath: string; ADepth: Integer): string;
+  var
+    props: PPropList;
+    n, i: Integer;
+    v: TObject;
+  begin
+    Result := '';
+    if (AObj = nil) or (ADepth > 3) then Exit;
+    n := GetPropList(AObj, props);
+    try
+      for i := 0 to n - 1 do
+      begin
+        if props^[i]^.PropType^.Kind <> tkClass then Continue;
+        try
+          v := GetObjectProp(AObj, props^[i]);
+        except
+          v := nil;   // a getter that cannot answer now names nothing
+        end;
+        if v = ATarget then
+          Exit(APath + '.' + props^[i]^.Name);
+        { a component is scanned as itself, below; a plain persistent (AnchorSide, Font,
+          BorderSpacing ...) belongs to its holder }
+        if (v is TPersistent) and not (v is TComponent) then
+        begin
+          Result := Scan(v, APath + '.' + props^[i]^.Name, ADepth + 1);
+          if Result <> '' then Exit;
+        end;
+      end;
+    finally
+      if n > 0 then FreeMem(props);
+    end;
+  end;
+
+var
+  i: Integer;
+  side: TAnchorKind;
+  c: TComponent;
+begin
+  Result := Scan(AForm, AForm.Name, 0);
+  if Result <> '' then Exit;
+  for i := 0 to AForm.ComponentCount - 1 do
+  begin
+    c := AForm.Components[i];
+    if c = ATarget then Continue;
+    { the anchors, whether or not a control publishes them }
+    if c is TControl then
+      for side := Low(TAnchorKind) to High(TAnchorKind) do
+        if TControl(c).AnchorSide[side].Control = ATarget then
+          Exit(c.Name + '.AnchorSide' + Copy(GetEnumName(TypeInfo(TAnchorKind), Ord(side)), 3, 10));
+    Result := Scan(c, c.Name, 0);
+    if Result <> '' then Exit;
+  end;
+end;
+
 function TyFormSurfaceDissolveProblem(AForm: TCustomForm): string;
 var
   surf: TTyCustomFormSurface;
   c: TControl;
-  i: Integer;
+  i, n: Integer;
   what: string;
 begin
   Result := '';
   surf := TyFindFormSurface(AForm);
   if surf = nil then Exit;
-  if csAncestor in surf.ComponentState then
+  // 1. inherited
+  if (csAncestor in surf.ComponentState) or (csInline in surf.ComponentState) then
     Exit(rsTySurfaceMoveInherited);
+  // 2. more than one Surface
+  n := 0;
+  for i := 0 to AForm.ControlCount - 1 do
+    if AForm.Controls[i] is TTyCustomFormSurface then Inc(n);
+  if n > 1 then
+    Exit(rsTySurfaceMoveSeveral);
+  // 3. not filling the form exactly
   if (surf.Align <> alClient) or (surf.BorderWidth <> 0) or surf.AutoSize
      or (surf.BorderSpacing.Around <> 0) or (surf.BorderSpacing.Left <> 0)
      or (surf.BorderSpacing.Top <> 0) or (surf.BorderSpacing.Right <> 0)
@@ -324,23 +401,36 @@ begin
   if (surf.Left <> 0) or (surf.Top <> 0) or (surf.Width <> AForm.ClientWidth)
      or (surf.Height <> AForm.ClientHeight) then
     Exit(rsTySurfaceMoveNotFilling);
+  // 4. hidden or disabled
   if not (surf.Visible and surf.Enabled) then
     Exit(rsTySurfaceMoveHidden);
+  // 5. another control beside it: an aligned one, even hidden, would share the layout (shown
+  // later, it shrinks what the Surface filled); any other one would have to be merged into the
+  // moved controls' z-order and tab order
   for i := 0 to AForm.ControlCount - 1 do
   begin
     c := AForm.Controls[i];
-    if (c <> surf) and c.Visible and not (c.Align in [alNone, alCustom]) then
-      Exit(Format(rsTySurfaceMoveAlignedSibling, [c.Name]));
+    if c <> surf then
+      Exit(Format(rsTySurfaceMoveSibling, [c.Name]));
   end;
+  // 6. a setting its controls inherit, or one that shows on it; 7. an event handler
   what := '';
   if not ChildSizingIsDefault(surf.ChildSizing) then
     what := 'ChildSizing'
-  else if not surf.ParentFont and not surf.Font.IsEqual(AForm.Font) then
+  { a Color of its own: what the form file would store. The colour TTyCustomControl gives a
+    container from the theme at run time (KeepColorThemed) is derived and not counted. }
+  else if surf.ColorIsStored then
+    what := 'Color'
+  else if not surf.ParentFont then
     what := 'Font'
-  else if not surf.ParentShowHint and (surf.ShowHint <> AForm.ShowHint) then
+  else if not surf.ParentShowHint then
     what := 'ShowHint'
-  else if not surf.ParentBiDiMode and (surf.BiDiMode <> AForm.BiDiMode) then
+  else if not surf.ParentBiDiMode then
     what := 'BiDiMode'
+  else if surf.Hint <> '' then
+    what := 'Hint'
+  else if surf.TabStop then
+    what := 'TabStop'
   else if surf.PopupMenu <> nil then
     what := 'PopupMenu'
   else if surf.StyleClass <> '' then
@@ -352,7 +442,11 @@ begin
   else
     what := AssignedEvent(surf);
   if what <> '' then
-    Result := Format(rsTySurfaceMoveOwnSetting, [what]);
+    Exit(Format(rsTySurfaceMoveOwnSetting, [what]));
+  // 8. named by a property of the form or of a component on it
+  what := ReferenceTo(AForm, surf);
+  if what <> '' then
+    Result := Format(rsTySurfaceMoveReferenced, [what]);
 end;
 
 type
@@ -396,11 +490,9 @@ function TyDissolveFormSurface(AForm: TCustomForm; ADelete: TTySurfaceDeleteEven
 var
   surf: TTyCustomFormSurface;
   kids: array of TControl;
-  formTabs, surfTabs: TTabEntries;
-  order: array of TWinControl;
-  zAt, i, j, n: Integer;
-  side: TAnchorKind;
-  c: TControl;
+  bounds: array of TRect;
+  tabs: TTabEntries;
+  i, j, n, moved: Integer;
 begin
   AProblem := '';
   surf := TyFindFormSurface(AForm);
@@ -408,57 +500,54 @@ begin
   AProblem := TyFormSurfaceDissolveProblem(AForm);
   if AProblem <> '' then Exit(False);
 
-  { The form's tab order with the Surface's own sequence in the Surface's place. }
-  formTabs := TabChildren(AForm);
-  surfTabs := TabChildren(surf);
-  order := nil;
-  for i := 0 to High(formTabs) do
-    if formTabs[i].Ctl = surf then
-      for j := 0 to High(surfTabs) do
-      begin
-        SetLength(order, Length(order) + 1);
-        order[High(order)] := surfTabs[j].Ctl;
-      end
-    else
-    begin
-      SetLength(order, Length(order) + 1);
-      order[High(order)] := formTabs[i].Ctl;
-    end;
-
-  { The Surface's children in its z-order (Controls[] is back to front). }
+  { Everything the move changes, kept to put back: the Surface's children in its z-order
+    (Controls[] is back to front), their bounds, and its tab sequence. The Surface is the only
+    control on the form (checked), so these become the form's z-order and tab sequence. }
   n := surf.ControlCount;
   SetLength(kids, n);
+  SetLength(bounds, n);
   for i := 0 to n - 1 do
+  begin
     kids[i] := surf.Controls[i];
-  zAt := AForm.GetControlIndex(surf);
+    bounds[i] := kids[i].BoundsRect;
+  end;
+  tabs := TabChildren(surf);
 
   { The form's design-time warnings (a windowless control put beside the Surface, the Surface
     deleted with its controls) describe a user's mistake, not this move: keep them quiet. }
   if AForm is TTyForm then TTyForm(AForm).MovingSurfaceControls := True;
   AForm.DisableAlign;
   try
-    { The Surface fills the form's client from its origin (checked above), so a child's bounds
-      mean the same place on the form as on the Surface. }
-    for i := 0 to n - 1 do
-    begin
-      kids[i].Parent := AForm;
-      AForm.SetControlIndex(kids[i], zAt + i);
-    end;
-    { The Surface now sits above them; an anchor to it becomes an anchor to the form, whose
-      client edges are where the Surface's were. }
-    for i := 0 to AForm.ControlCount - 1 do
-    begin
-      c := AForm.Controls[i];
-      for side := Low(TAnchorKind) to High(TAnchorKind) do
-        if c.AnchorSide[side].Control = surf then
-          c.AnchorSide[side].Control := AForm;
+    { The Surface fills the form's client from its origin (checked), so a child's bounds mean
+      the same place on the form as on the Surface. }
+    moved := 0;
+    try
+      for i := 0 to n - 1 do
+      begin
+        kids[i].Parent := AForm;
+        AForm.SetControlIndex(kids[i], i);
+        moved := i + 1;
+      end;
+    except
+      { put back what moved, as it was, and let the error go on }
+      for i := moved - 1 downto 0 do
+        kids[i].Parent := surf;
+      for i := 0 to n - 1 do
+      begin
+        surf.SetControlIndex(kids[i], i);
+        kids[i].BoundsRect := bounds[i];
+      end;
+      for j := 0 to High(tabs) do
+        tabs[j].Ctl.TabOrder := tabs[j].Order;
+      raise;
     end;
     if Assigned(ADelete) then
       ADelete(surf)
     else
       surf.Free;
-    for i := 0 to High(order) do
-      order[i].TabOrder := i;
+    { joining the form appended each windowed control to its tab list: give the sequence back }
+    for j := 0 to High(tabs) do
+      tabs[j].Ctl.TabOrder := j;
   finally
     AForm.EnableAlign;
     if AForm is TTyForm then TTyForm(AForm).MovingSurfaceControls := False;

@@ -271,8 +271,11 @@ resourcestring
     'ChildSizing or scroll range is set), so its controls would move. Make it fill the form first.';
   rsTySurfaceMoveHidden = 'The Surface is hidden or disabled; moving its controls out would ' +
     'show or enable them.';
-  rsTySurfaceMoveAlignedSibling = 'Another control on the form, %s, is aligned beside the ' +
-    'Surface; the controls moved out would be laid out with it and could move.';
+  rsTySurfaceMoveSeveral = 'The form holds more than one Surface.';
+  rsTySurfaceMoveSibling = 'Another control, %s, sits on the form beside the Surface; the ' +
+    'controls moved out would be laid out and ordered with it and could move.';
+  rsTySurfaceMoveReferenced = '%s names the Surface; that reference would be lost. Clear it ' +
+    'first.';
   rsTySurfaceMoveOwnSetting = 'The Surface has its own %s, which its controls inherit or which ' +
     'runs on it; moving them out would lose it. Clear it first.';
 
