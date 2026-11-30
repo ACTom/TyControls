@@ -54,6 +54,8 @@ type
     procedure TestHidingOrMinimisingReleasesTheBitmap;
     procedure TestNothingIsKeptForAPaintWithNothingToPaint;
     procedure TestAnEmptyClientIsLeftToTheLcl;
+    procedure TestAWindowDestroyedByItsOwnPaintOnlyEndsThePaint;
+    procedure TestANestedPaintIsCompleteAndUnbuffered;
     procedure TestARecreatedWindowDropsItsBufferAndTheNewOnePaints;
     procedure TestOnlyTheUpdateBoxIsPainted;
     procedure TestAnEmptyUpdateRegionPaintsNothingAndStillEnds;
@@ -88,6 +90,8 @@ type
     PaintDC: HDC;            // the DC in the LM_PAINT the LCL delivers
     PaintRc: TRect;          // that message's PaintStruct^.rcPaint
     EraseDCs: array of HDC;  // every LM_ERASEBKGND's DC
+    PaintDCs: array of HDC;  // every LM_PAINT's DC, in order
+    RecreateInPaint: Boolean;   // the next Paint destroys this window (RecreateWnd)
   protected
     procedure Paint; override;
     procedure WMPaint(var Msg: TLMPaint); message LM_PAINT;
@@ -115,11 +119,44 @@ begin
   Inc(Paints);
   PaintClip := Canvas.ClipRect;
   inherited Paint;
+  if RecreateInPaint then
+  begin
+    RecreateInPaint := False;
+    RecreateWnd(Self);   // the window this paint is for is destroyed under it
+  end;
+end;
+
+type
+  { A windowless control that, once armed, makes its form paint again from inside its own Paint
+    (Invalidate + Update): a nested WM_PAINT for the form while the buffered one runs. }
+  TNestingShape = class(TGraphicControl)
+  public
+    Armed: Boolean;
+    Nested: Boolean;
+    Probe: Cardinal;   // the fake screen's bottom-right pixel right after the nested paint
+  protected
+    procedure Paint; override;
+  end;
+
+procedure TNestingShape.Paint;
+begin
+  Canvas.Brush.Color := clNavy;
+  Canvas.FillRect(ClientRect);
+  if Armed then
+  begin
+    Armed := False;
+    Nested := True;
+    Windows.InvalidateRect(Parent.Handle, nil, False);
+    Parent.Update;
+    Probe := GFakeBits[(GFakeH - 1) * GFakeW + GFakeW - 1] and $FFFFFF;
+  end;
 end;
 
 procedure TBufForm.WMPaint(var Msg: TLMPaint);
 begin
   PaintDC := Msg.DC;
+  SetLength(PaintDCs, Length(PaintDCs) + 1);
+  PaintDCs[High(PaintDCs)] := Msg.DC;
   if Msg.PaintStruct <> nil then
     PaintRc := Msg.PaintStruct^.rcPaint
   else
@@ -715,6 +752,59 @@ begin
   AssertTrue('the form painted', f.Paints > before);
   AssertTrue('straight onto the paint DC', f.PaintDC = GFakeDC);
   AssertEquals('to the last column', Hex(Rgb24(cBg)), Hex(FakePixel(GFakeW - 1, GFakeH - 1)));
+end;
+
+procedure TWin32ClientBufferTest.TestAWindowDestroyedByItsOwnPaintOnlyEndsThePaint;
+var
+  f: TBufForm;
+  old: HWND;
+begin
+  // Red if a paint whose window was destroyed under it still blits (or paints) onto it.
+  f := TBufForm(NewForm(True));
+  PaintNow(f);                      // a bitmap, a fake screen of the client's size
+  MakeFake(GFakeW, GFakeH);         // fresh marker
+  old := f.Handle;
+  GBegins := 0;
+  GEnds := 0;
+  f.RecreateInPaint := True;
+  RedrawWindow(old, nil, 0, RDW_INVALIDATE or RDW_INTERNALPAINT or RDW_UPDATENOW or RDW_NOCHILDREN);
+  AssertTrue('setup: the window was re-created in the paint', f.Handle <> old);
+  AssertEquals('the paint was begun once', 1, GBegins);
+  AssertEquals('and ended once', 1, GEnds);
+  AssertEquals('nothing was copied onto the destroyed window', Hex(cMarker),
+    Hex(FakePixel(GFakeW div 2, GFakeH div 2)));
+  AssertEquals('its bitmap is gone', 0, TyWin32PaintBufferSize(old).cx);
+end;
+
+procedure TWin32ClientBufferTest.TestANestedPaintIsCompleteAndUnbuffered;
+var
+  f: TBufForm;
+  s: TNestingShape;
+  mem: HDC;
+begin
+  // Red without the nested-paint branch (the re-entrancy guard handing the paint to the LCL, or
+  // no guard at all): the nested paint then does not reach the paint DC, or goes into the bitmap
+  // the outer paint is using.
+  f := TBufForm(NewForm(True));
+  s := TNestingShape.Create(f);
+  s.SetBounds(20, 20, 40, 40);
+  s.Parent := f;
+  Pump;
+  PaintNow(f);
+  MakeFake(GFakeW, GFakeH);         // fresh marker
+  SetLength(f.PaintDCs, 0);
+  GBegins := 0;
+  s.Armed := True;
+  RedrawWindow(f.Handle, nil, 0, RDW_INVALIDATE or RDW_INTERNALPAINT or RDW_UPDATENOW or RDW_NOCHILDREN);
+  AssertTrue('setup: the nested paint was asked for', s.Nested);
+  AssertEquals('two paints begun: the outer and the nested', 2, GBegins);
+  AssertEquals('the form painted twice', 2, Length(f.PaintDCs));
+  mem := f.PaintDCs[0];
+  AssertTrue('the outer paint went into the bitmap', (mem <> GFakeDC) and (GetObjectType(mem) = OBJ_MEMDC));
+  AssertTrue('the nested paint went straight onto the paint DC', f.PaintDCs[1] = GFakeDC);
+  AssertEquals('right after the nested paint, the bottom-right pixel is the form''s',
+    Hex(Rgb24(cBg)), Hex(s.Probe));
+  AssertEquals('and after the outer one', Hex(Rgb24(cBg)), Hex(FakePixel(GFakeW - 1, GFakeH - 1)));
 end;
 
 procedure TWin32ClientBufferTest.TestAWindowLaidOutRightToLeftIsNotMirroredTwice;

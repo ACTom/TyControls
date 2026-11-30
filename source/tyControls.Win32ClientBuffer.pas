@@ -48,8 +48,9 @@ uses
 
 { Paint Wnd's client through a buffer at least GetClientRect's size by handing APrevProc a
   WM_PAINT with a memory DC (see the unit comment). Returns False when it did not take the
-  paint -- no client area, a paint already running for Wnd, or a BeginPaint that gave no DC --
-  and then no BeginPaint is left open: the caller lets the message through unchanged. }
+  paint -- no client area, or a BeginPaint that gave no DC -- and then no BeginPaint is left
+  open: the caller lets the message through unchanged. A paint that arrives while one is running
+  for Wnd is painted straight onto its paint DC (see the implementation). }
 function TyWin32PaintBuffered(Wnd: HWND; APrevProc: WNDPROC): Boolean;
 { True when the LCL would double-buffer Wnd's WM_PAINT itself: the window belongs to a control
   whose widgetset class says GetDoubleBuffered (the question SendPaintMessage asks). }
@@ -255,7 +256,27 @@ begin
     SetLength(GBuffers, Length(GBuffers) + 1);
     GBuffers[High(GBuffers)] := st;
   end;
-  if st^.Painting then Exit;   // a paint inside our own paint: the LCL's way
+  if st^.Painting then
+  begin
+    { A paint inside our own paint (a control that calls Update or ProcessMessages from its
+      Paint). The bitmap is in use; handed back with wParam = 0 the LCL would paint it through
+      its own too-small buffer and leave the right and bottom rows. So: BeginPaint, the paint DC
+      itself to the LCL -- unbuffered but complete -- and EndPaint. }
+    st^.BeginningPaint := True;
+    try
+      target := TyWin32BufferBeginPaint(Wnd, ps);
+    finally
+      st^.BeginningPaint := False;
+    end;
+    if target = 0 then Exit;
+    Result := True;
+    try
+      CallWindowProc(APrevProc, Wnd, WM_PAINT, WPARAM(target), 0);
+    finally
+      TyWin32BufferEndPaint(Wnd, ps);
+    end;
+    Exit;
+  end;
 
   st^.Painting := True;
   try
@@ -286,12 +307,15 @@ begin
         finally
           RestoreDC(st^.DC, saved);
         end;
-        if (not st^.Released) and (st^.DC <> 0)
-           and BitBlt(target, dirty.Left, dirty.Top, dirty.Right - dirty.Left,
+        // The window was destroyed (or released) by its own paint: nothing to show, and the
+        // previous procedure must not be called for it again. Only the paint is ended.
+        if st^.Released then Exit;
+        if BitBlt(target, dirty.Left, dirty.Top, dirty.Right - dirty.Left,
              dirty.Bottom - dirty.Top, st^.DC, dirty.Left, dirty.Top, SRCCOPY) then
           Exit;
       end;
-      // No clip box or no copy: paint the update straight onto the screen, unbuffered.
+      if st^.Released then Exit;
+      // No clip box, no bitmap or no copy: paint the update straight onto the paint DC.
       CallWindowProc(APrevProc, Wnd, WM_PAINT, WPARAM(target), 0);
     finally
       TyWin32BufferEndPaint(Wnd, ps);
