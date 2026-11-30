@@ -4051,6 +4051,13 @@ begin
     RenderBackgroundTo(ACanvas, Rect(0, 0, AWidth, AHeight));
     Exit;
   end;
+  {$IFDEF LCLWin32}
+  { No pixel of the form is in this paint: its controls cover it, as they do on most forms at
+    every step of a resize. Rendering the background at the new size would be work nobody sees
+    (#303); the first paint that shows a part of the form renders it. Win32 only -- the one
+    widgetset whose clip box for a window's canvas has been checked. }
+  if IsRectEmpty(ACanvas.ClipRect) then Exit;
+  {$ENDIF}
   key := BackgroundCacheKey;
   if FBgCache = nil then FBgCache := TTyPaintCache.Create;
   if key <> FBgKey then

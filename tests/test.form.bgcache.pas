@@ -61,9 +61,11 @@ type
     procedure TestAtTheDeviceScaleTheBackgroundIsThePaintersFrame;
     procedure TestADeviceScaleChangeRendersAgain;
     procedure TestOnALayoutCanvasTheDirectBackgroundIsThePaintersFrame;
-    procedure TestOnlyTheClipBoxIsCopied;
     procedure TestASurfaceAndItsFormShareOneCache;
     {$IFDEF LCLWin32}
+    procedure TestOnlyTheClipBoxIsCopied;
+    procedure TestAPaintThatShowsNothingRendersNothing;
+    procedure TestTheFirstPaintThatShowsSomethingRenders;
     procedure TestThirtySmallRepaintsOfAShownFormRenderOnce;
     {$ENDIF}
   end;
@@ -479,6 +481,7 @@ begin
   Check(cGradientCss);
 end;
 
+{$IFDEF LCLWin32}
 procedure TFormBgCacheTest.TestOnlyTheClipBoxIsCopied;
 var
   host: Graphics.TBitmap;
@@ -515,6 +518,62 @@ begin
     direct.Free;
   end;
 end;
+
+{ A canvas none of whose pixels can be drawn: what the form is handed when its controls
+  cover all of it, which is every step of a resize on most forms. }
+procedure ShutClip(ACanvas: TCanvas);
+var
+  rgn: HRGN;
+begin
+  rgn := CreateRectRgn(0, 0, 0, 0);
+  SelectClipRgn(ACanvas.Handle, rgn);
+  DeleteObject(rgn);
+end;
+
+procedure TFormBgCacheTest.TestAPaintThatShowsNothingRendersNothing;
+var
+  host: Graphics.TBitmap;
+begin
+  // Red if the background is rendered for a paint in which no pixel of the form shows (#303).
+  MakeFixture(cGradientCss);
+  host := Ground(cW, cH);
+  try
+    ShutClip(host.Canvas);
+    FForm.PaintOn(host.Canvas);
+    AssertEquals('nothing to show: nothing rendered', 0, Renders);
+    FForm.SetBounds(0, 0, cW + 40, cH + 30);
+    FForm.PaintOn(host.Canvas);
+    AssertEquals('nor at the next size', 0, Renders);
+  finally
+    host.Free;
+  end;
+end;
+
+procedure TFormBgCacheTest.TestTheFirstPaintThatShowsSomethingRenders;
+var
+  host: Graphics.TBitmap;
+  a, direct: TBGRABitmap;
+begin
+  // Red if a paint that was skipped leaves the form believing its background is rendered.
+  MakeFixture(cGradientCss);
+  host := Ground(cW, cH);
+  try
+    ShutClip(host.Canvas);
+    FForm.PaintOn(host.Canvas);
+  finally
+    host.Free;
+  end;
+  a := Shot;
+  direct := DirectShot;
+  try
+    AssertEquals('the paint that shows the form renders it', 1, Renders);
+    AssertSameBytes('and lays down the background', direct, a);
+  finally
+    a.Free;
+    direct.Free;
+  end;
+end;
+{$ENDIF}
 
 type
   TSurfaceOn = class(TTyCustomFormSurface)

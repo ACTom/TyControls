@@ -1801,10 +1801,13 @@ begin
 end;
 
 procedure TTyPaintCache.BlitClipBox(ACanvas: TCanvas);
+{$IFDEF LCLWin32}
 var
   r: TRect;
+{$ENDIF}
 begin
   if FBmp = nil then Exit;
+  {$IFDEF LCLWin32}
   if (FScale <= 1) or TyCanvasDeviceScale(ACanvas).DeviceUnits then
   begin
     r := ACanvas.ClipRect;
@@ -1813,7 +1816,11 @@ begin
     ACanvas.CopyRect(r, FBmp.Canvas, r);
   end
   else
-    Blit(ACanvas);   // a layout-unit canvas: the stretch maps the whole bitmap, clipped by the DC
+  {$ENDIF}
+    { A layout-unit canvas: the stretch maps the whole bitmap, clipped by the DC. And every
+      widgetset but Win32: what a window's canvas reports as its clip box has not been checked
+      there, so the whole bitmap goes down, as it always did. }
+    Blit(ACanvas);
 end;
 
 function TTyPaintCache.Canvas: TCanvas;
