@@ -51,6 +51,9 @@ type
     procedure MoveMouseTo(X, Y: Integer);
     procedure ReleaseMouse(X, Y: Integer);
     function  Scale(AValue: Integer): Integer;
+    procedure ScrollBy(ADy: Integer);       { the fast path's way down }
+    procedure Forget;                       { the next frame is painted whole }
+    function  FastFrames: Integer;
   end;
 
   TGroupHostForm = class(TForm)
@@ -244,6 +247,10 @@ type
     procedure TestHostKeysAreOrderedLikeTheColumnsCells;
     { --- review fixes: small things (#282) --- }
     procedure TestArgumentThreeLeavesHiddenColumnsOut;
+    { --- rendered pictures: grid lines, clipping, group texts (#273, #274, #289) --- }
+    procedure TestNoVerticalLineCrossesTheCaption;
+    procedure TestTheCaptionGapIsMirroredAndKeepsTheFrozenEdge;
+    procedure TestAScrolledFrameWithHeadingsEqualsARepaint;
   end;
 
 implementation
@@ -366,6 +373,21 @@ end;
 function TGroupGrid.Scale(AValue: Integer): Integer;
 begin
   Result := ScaleI(AValue);
+end;
+
+procedure TGroupGrid.ScrollBy(ADy: Integer);
+begin
+  ScrollVerticallyBy(ADy);
+end;
+
+procedure TGroupGrid.Forget;
+begin
+  InvalidateSurface;
+end;
+
+function TGroupGrid.FastFrames: Integer;
+begin
+  Result := FastScrollFrames;
 end;
 
 { ---- helpers ---- }
@@ -2913,6 +2935,147 @@ begin
     G.GroupCaption(0));
   G.HideColumn(3);
   AssertEquals('the hidden one is left out', 'A [' + rsGridSumPrefix + '60]', G.GroupCaption(0));
+end;
+
+{ ==== rendered pictures: grid lines, clipping, group texts (#273, #274, #289) ==== }
+
+const
+  LineCss = '--grid-line-v-color: #ff0000; --grid-line-h-color: #0000ff; ' +
+    '--grid-frozen-line-width: 0px';
+
+{ Red pixels in the one-pixel column X across row R (its bottom line left out). }
+function RedAt(B: TBGRABitmap; X: Integer; const R: TRect): Integer;
+begin
+  Result := ColourIn(B, Rect(X, R.Top, X + 1, R.Bottom - 1), 255, 0, 0);
+end;
+
+{ #273: Red if RenderGridLines draws the vertical lines through a heading row's caption
+  (RowLineGap / HasRowLineGaps not asked, or the gap not taken from the caption's extent),
+  or leaves them out of a data or footer row, or past the caption. }
+procedure TTyGridGroupsTest.TestNoVerticalLineCrossesTheCaption;
+var
+  G: TGroupGrid;
+  B, B0: TBGRABitmap;
+  r: TRect;
+  right, x, y, diff: Integer;
+begin
+  G := NewLongKeyGrid;                    { columns 80, 80, 160, 80: edges at 80, 160, 320 }
+  G.SetColumnAggregate(3, gagSum);
+  G.GroupByColumn(0);
+  G.GroupFooters := gfWhenExpanded;
+  G.StyleOverride := LineCss;
+  AssertEquals('precondition', 'GdddddF', Kinds(G));
+  right := G.Scale(4) + G.Scale(12) + G.Scale(6) + G.CaptionWidth(0) + G.Scale(6);
+  AssertTrue('precondition: the caption ends between 80 and 320', (right > 80) and (right < 320));
+  G.GridLines := False;
+  B0 := G.Render;
+  G.GridLines := True;
+  B := G.Render;
+  try
+    r := G.RowRectAt(0);
+    AssertTrue('precondition: a horizontal line is drawn', ColourIn(B, r, 0, 0, 255) > 0);
+    AssertEquals('no line through the caption at the first column edge', 0, RedAt(B, 79, r));
+    AssertTrue('a line where the caption has ended', RedAt(B, 319, r) > 0);
+    { (position 1 holds the cursor, whose frame lies over its cell's edges) }
+    AssertTrue('a data row keeps its line at the first edge', RedAt(B, 79, G.RowRectAt(2)) > 0);
+    AssertTrue('so does a footer row', RedAt(B, 79, G.RowRectAt(6)) > 0);
+    { within the caption's extent the heading looks as it does with no grid lines at all }
+    diff := 0;
+    for y := r.Top to r.Bottom - 2 do
+      for x := 0 to right - 1 do
+        if B.GetPixel(x, y) <> B0.GetPixel(x, y) then Inc(diff);
+    AssertEquals('the caption''s extent is the picture without lines', 0, diff);
+    AssertEquals('without lines, nothing red anywhere', 0,
+      ColourIn(B0, Rect(0, 0, B0.Width, B0.Height), 255, 0, 0));
+  finally
+    B.Free;
+    B0.Free;
+  end;
+  { dashed lines are drawn row by row: the same gap }
+  G.StyleOverride := LineCss + '; --grid-line-v-style: dashed';
+  B := G.Render;
+  try
+    AssertEquals('dashed: no line through the caption', 0, RedAt(B, 79, G.RowRectAt(0)));
+    AssertTrue('dashed: a data row keeps it', RedAt(B, 79, G.RowRectAt(2)) > 0);
+  finally
+    B.Free;
+  end;
+end;
+
+{ #273: Red if the gap is not mirrored right to left (it stays at the left edge), or if it
+  also takes away the line at the edge of the frozen columns. }
+procedure TTyGridGroupsTest.TestTheCaptionGapIsMirroredAndKeepsTheFrozenEdge;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  x: Integer;
+begin
+  G := NewLongKeyGrid;
+  G.GroupByColumn(0);
+  G.StyleOverride := LineCss;
+  G.GridLines := True;
+  G.BiDiMode := bdRightToLeft;
+  B := G.Render;
+  try
+    x := G.ColLeft(0) - 1;                { column 1's edge with column 0, on the right }
+    AssertTrue('precondition: right to left', G.ColLeft(0) > G.ColLeft(1));
+    AssertEquals('mirrored: no line through the caption', 0, RedAt(B, x, G.RowRectAt(0)));
+    AssertTrue('a data row keeps it', RedAt(B, x, G.RowRectAt(1)) > 0);
+  finally
+    B.Free;
+  end;
+
+  G := NewLongKeyGrid;
+  G.GroupByColumn(0);
+  G.StyleOverride := LineCss;
+  G.GridLines := True;
+  G.FixedCols := 1;                       { column 0 frozen: its edge at 80 is the band's }
+  B := G.Render;
+  try
+    AssertTrue('the frozen band''s edge keeps its line', RedAt(B, 79, G.RowRectAt(0)) > 0);
+  finally
+    B.Free;
+  end;
+end;
+
+{ #273: Red if the fast path of a scroll draws the heading rows' lines otherwise than a full
+  repaint does (the gap asked of other rows than the ones painted). }
+procedure TTyGridGroupsTest.TestAScrolledFrameWithHeadingsEqualsARepaint;
+var
+  G: TGroupGrid;
+  a, b: TBGRABitmap;
+  i, before, x, y, diff: Integer;
+begin
+  G := NewGrid;
+  G.RowCount := 60;
+  for i := 0 to 59 do
+  begin
+    G.Cells[0, i] := 'Group number ' + IntToStr(i div 10);
+    G.Cells[1, i] := IntToStr(i);
+  end;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  G.GroupFooters := gfWhenExpanded;
+  G.StyleOverride := LineCss;
+  G.GridLines := True;
+  a := G.Render;
+  a.Free;
+  before := G.FastFrames;
+  G.ScrollBy(27);
+  a := G.Render;
+  G.Forget;
+  b := G.Render;
+  try
+    AssertTrue('precondition: the scroll took the fast path', G.FastFrames > before);
+    diff := 0;
+    for y := 0 to a.Height - 1 do
+      for x := 0 to a.Width - 1 do
+        if a.GetPixel(x, y) <> b.GetPixel(x, y) then Inc(diff);
+    AssertEquals('the fast frame is the full repaint', 0, diff);
+  finally
+    a.Free;
+    b.Free;
+  end;
 end;
 
 initialization
