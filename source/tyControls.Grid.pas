@@ -3150,6 +3150,11 @@ type
     { The key of data row ARow at grouping level ALevel: the event's answer of the last
       rebuild, or the cell's text. }
     function  GroupKeyOf(ALevel, ARow: Integer): string;
+    { #289: how two data rows' keys at grouping level ALevel compare, ascending -- the very
+      comparison the rows were sorted with, so that the rows it calls equal are one group.
+      With OnGetGroupKey the keys the host answered; else the grouped column as the sort
+      compares it (SortKind, SortIgnoreCase, blanks, OnCompareCells). }
+    function  CompareGroupKeys(ALevel, ARowA, ARowB: Integer): Integer;
     { 分组行上的折叠三角槽。命中与绘制共用。 }
     function  GroupToggleRect(APos: Integer): TRect;
     function DisplayToData(APos: Integer): Integer; override;
@@ -12761,7 +12766,7 @@ var
   src, dst: array of Integer;
   { 当前这一串祖先组的下标(每级一个),以及它们的键。 }
   openIdx: array of Integer;
-  prevKey: array of string;
+  prevRow: array of Integer;     { the first row of the group open at each level }
   keys: array of string;
   key, path: string;
   anyCollapsed, footers: Boolean;
@@ -12830,24 +12835,35 @@ begin
   src := FOrder;
   SetLength(dst, 0);
   SetLength(openIdx, depth);
-  SetLength(prevKey, depth);
+  SetLength(prevRow, depth);
   SetLength(keys, depth);
   for lvl := 0 to depth - 1 do
   begin
     openIdx[lvl] := -1;
-    prevKey[lvl] := #1'no-group'#1;   { 不可能与真实值相等 }
+    prevRow[lvl] := -1;               { no group open at this level yet }
   end;
   n := 0;
+  { a column of gskAuto is judged once for the whole cut, as for a sort }
+  SetLength(FAutoKinds, Header.Columns.Count);
+  for i := 0 to High(FAutoKinds) do FAutoKinds[i] := gskAuto;
+  FAutoKindsValid := True;
+  try
 
   for i := 0 to High(src) do
   begin
     { 从最外层往里比:第一处不同的那一级起,后面每一级都要开新组。
-      (只比本级的话,"华东/上海"换成"华北/上海"时上海那一级不会重开。) }
+      (只比本级的话,"华东/上海"换成"华北/上海"时上海那一级不会重开。)
+      #289: "different" is what the sort calls different -- the row is compared with the
+      first row of the group open at that level, with the comparison the rows were sorted
+      by. Cut by exact text, keys the sort keeps together as equal (a, A, a) gave a group
+      for each change of spelling. }
     firstDiff := depth;
     for lvl := 0 to depth - 1 do
     begin
       keys[lvl] := GroupKeyOf(lvl, src[i]);    { #278 }
-      if (firstDiff = depth) and (keys[lvl] <> prevKey[lvl]) then firstDiff := lvl;
+      if (firstDiff = depth)
+         and ((prevRow[lvl] < 0) or (CompareGroupKeys(lvl, prevRow[lvl], src[i]) <> 0)) then
+        firstDiff := lvl;
     end;
     { #274: the groups that end here end innermost first, so their footers come in that
       order -- before the next group's heading. }
@@ -12857,11 +12873,13 @@ begin
     for lvl := 0 to depth - 1 do
     begin
       key := keys[lvl];
-      if path = '' then path := key else path := path + #1 + key;
+      { a group still open is named by its own first key, not by this row's spelling }
+      if lvl < firstDiff then path := FGroups[openIdx[lvl]].Path
+      else if path = '' then path := key else path := path + #1 + key;
       if lvl >= firstDiff then
       begin
-        OpenGroup(lvl, key, path);
-        prevKey[lvl] := key;
+        OpenGroup(lvl, key, path);    { captioned with the first key met }
+        prevRow[lvl] := src[i];
       end;
     end;
 
@@ -12878,6 +12896,9 @@ begin
     { 任何一级折叠着,这一行就不进显示序。 }
     if not anyCollapsed then
       Emit(src[i]);
+  end;
+  finally
+    FAutoKindsValid := False;
   end;
   for lvl := depth - 1 downto 0 do
     CloseGroup(lvl);
@@ -14054,8 +14075,19 @@ end;
   only by the next click on a header. }
 procedure TTyCustomStringGrid.ReapplySort;
 begin
-  if Length(FSortKeys) = 0 then Exit;
   if [csLoading, csDestroying] * ComponentState <> [] then Exit;
+  if Length(FSortKeys) = 0 then
+  begin
+    { #289: a grouped grid is sorted by its grouped columns whatever the user's keys are,
+      and its groups are cut with the same comparison -- both change with it }
+    if Length(FGroupCols) > 0 then
+    begin
+      InvalidateOrder;
+      UpdateScrollBars;
+      Invalidate;
+    end;
+    Exit;
+  end;
   EndEdit(True);
   InvalidateOrder;
   EnsureOrder;
@@ -17054,8 +17086,7 @@ var
     Result := 0;
     for l := 0 to depth - 1 do
     begin
-      if FSortIgnoreCase then Result := CompareText(FGroupKeys[l][A], FGroupKeys[l][B])
-      else Result := CompareStr(FGroupKeys[l][A], FGroupKeys[l][B]);
+      Result := CompareGroupKeys(l, A, B);    { #289: the comparison the groups are cut by }
       if Result <> 0 then Break;
     end;
     if FSortDir = sdDescending then Result := -Result;
@@ -17117,6 +17148,25 @@ begin
   end;
   SetLength(buf, Length(FOrder));
   Sort(0, High(FOrder));
+end;
+
+function TTyCustomStringGrid.CompareGroupKeys(ALevel, ARowA, ARowB: Integer): Integer;
+var
+  key: TTyGridSortKeys;
+begin
+  if (ALevel <= High(FGroupKeys)) and (ARowA >= 0) and (ARowA <= High(FGroupKeys[ALevel]))
+     and (ARowB >= 0) and (ARowB <= High(FGroupKeys[ALevel])) then
+  begin
+    if FSortIgnoreCase then
+      Result := CompareText(FGroupKeys[ALevel][ARowA], FGroupKeys[ALevel][ARowB])
+    else
+      Result := CompareStr(FGroupKeys[ALevel][ARowA], FGroupKeys[ALevel][ARowB]);
+    Exit;
+  end;
+  SetLength(key, 1);
+  key[0].Col := FGroupCols[ALevel];
+  key[0].Dir := sdAscending;
+  Result := CompareRowsByKeys(key, ARowA, ARowB);
 end;
 
 function TTyCustomStringGrid.GroupKeyOf(ALevel, ARow: Integer): string;
