@@ -10051,6 +10051,10 @@ type
     property OnGetGroupFooterText;
     property OnAggregate;
     property OnGetGroupKey;
+    property OnGroupExpanding;
+    property OnGroupCollapsing;
+    property OnGroupExpanded;
+    property OnGroupCollapsed;
     property DefaultCellDisplay;
     property OnGetCellDisplay;
     property OnGetRowHeight;
