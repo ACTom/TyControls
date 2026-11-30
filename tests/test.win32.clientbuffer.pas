@@ -56,6 +56,8 @@ type
     procedure TestAnEmptyClientIsLeftToTheLcl;
     procedure TestAWindowDestroyedByItsOwnPaintOnlyEndsThePaint;
     procedure TestANestedPaintIsCompleteAndUnbuffered;
+    procedure TestOnlyTheUpdateRegionIsCopiedNotItsBox;
+    procedure TestARightToLeftFormPaintsWhatTheLclPaints;
     procedure TestARecreatedWindowDropsItsBufferAndTheNewOnePaints;
     procedure TestOnlyTheUpdateBoxIsPainted;
     procedure TestAnEmptyUpdateRegionPaintsNothingAndStillEnds;
@@ -174,12 +176,24 @@ end;
 { What BeginPaint gives on a screen, for a window that is not on one: the real BeginPaint runs
   (it validates the update region), the DC returned is the fake screen clipped to GClip. }
 function FakeBeginPaint(Wnd: HWND; var PS: Windows.TPaintStruct): HDC;
+var
+  rgn: HRGN;
 begin
   if GFakeDC = 0 then Exit(0);   // no fake screen yet: as a BeginPaint that failed
   Inc(GBegins);
+  // The update region as it is before BeginPaint validates it: a screen paint DC is clipped to
+  // the REGION, not to its bounding box. (A paint asked for with RDW_INTERNALPAINT alone has an
+  // empty one; then GClip alone stands for it.)
+  rgn := CreateRectRgn(0, 0, 0, 0);
+  if GetUpdateRgn(Wnd, rgn, False) <= NULLREGION then
+  begin
+    DeleteObject(rgn);
+    rgn := 0;
+  end;
   Windows.BeginPaint(Wnd, GRealPS);
   if GRtl then GdiSetLayout(GFakeDC, LAYOUT_RTL) else GdiSetLayout(GFakeDC, 0);
-  SelectClipRgn(GFakeDC, 0);
+  SelectClipRgn(GFakeDC, rgn);
+  if rgn <> 0 then DeleteObject(rgn);
   IntersectClipRect(GFakeDC, GClip.Left, GClip.Top, GClip.Right, GClip.Bottom);
   if GSendErase then
     // what BeginPaint does when the update region is marked for erasing
@@ -807,6 +821,79 @@ begin
   AssertEquals('and after the outer one', Hex(Rgb24(cBg)), Hex(FakePixel(GFakeW - 1, GFakeH - 1)));
 end;
 
+procedure TWin32ClientBufferTest.TestOnlyTheUpdateRegionIsCopiedNotItsBox;
+var
+  f: TBufForm;
+  r1, r2: Windows.RECT;
+begin
+  // Red if the blit ignores the paint DC's clip region (copies the whole bounding box), or if
+  // the memory DC is not painted over that box.
+  f := TBufForm(NewForm(True));
+  PaintNow(f);
+  MakeFake(GFakeW, GFakeH);         // fresh marker, GClip = the client
+  r1 := Classes.Rect(20, 30, 60, 70);
+  r2 := Classes.Rect(200, 150, 260, 190);
+  Windows.InvalidateRect(f.Handle, @r1, False);
+  Windows.InvalidateRect(f.Handle, @r2, False);
+  UpdateWindow(f.Handle);
+  AssertEquals('in the first rectangle: the background', Hex(Rgb24(cBg)), Hex(FakePixel(40, 50)));
+  AssertEquals('in the second', Hex(Rgb24(cBg)), Hex(FakePixel(230, 170)));
+  AssertEquals('in the box between them: untouched', Hex(cMarker), Hex(FakePixel(130, 100)));
+  AssertEquals('in the box, beside the first: untouched', Hex(cMarker), Hex(FakePixel(40, 170)));
+  AssertEquals('outside the box: untouched', Hex(cMarker), Hex(FakePixel(5, 5)));
+end;
+
+procedure TWin32ClientBufferTest.TestARightToLeftFormPaintsWhatTheLclPaints;
+var
+  f: TBufForm;
+  l: TShape;
+  t: TLabel;
+  dc: HDC;
+  old: HGDIOBJ;
+  bmp: HBITMAP;
+  bits: PCardinal;
+  x, y, diffs: Integer;
+begin
+  // Red if the buffered picture of a BiDiMode = bdRightToLeft form differs from the LCL's own
+  // painting of it (aligned and windowless controls, right-to-left text).
+  f := TBufForm(NewForm(True));
+  f.BiDiMode := bdRightToLeft;
+  l := TShape.Create(f);
+  l.Align := alLeft;
+  l.Width := 30;
+  l.Brush.Color := cLeft;
+  l.Pen.Color := cLeft;
+  l.Parent := f;
+  t := TLabel.Create(f);
+  t.Caption := 'FPL7 abc';
+  t.Font.Height := -24;
+  t.Font.Color := clBlack;
+  t.Align := alTop;
+  t.Parent := f;
+  Pump;
+  AssertTrue('setup: right to left', f.UseRightToLeftAlignment);
+  GBegins := 0;
+  PaintNow(f);
+  AssertEquals('setup: buffered', 1, GBegins);
+  bmp := NewDib(GFakeW, GFakeH, cMarker, dc, old, bits);
+  try
+    SendMessage(f.Handle, WM_PRINTCLIENT, WPARAM(dc), PRF_CLIENT);
+    diffs := 0;
+    for y := 0 to GFakeH - 1 do
+      for x := 0 to GFakeW - 1 do
+        if (bits[y * GFakeW + x] and $FFFFFF) <> FakePixel(x, y) then
+          Inc(diffs);
+    AssertEquals('the buffered picture = the LCL''s, pixels that differ', 0, diffs);
+  finally
+    SelectObject(dc, old);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+  end;
+end;
+
+{ A guard for a DC layout the LCL does not produce today: it gives a right-to-left form
+  WS_EX_RTLREADING / WS_EX_RIGHT, never WS_EX_LAYOUTRTL. A window that has it (set by an
+  application) gets a mirrored paint DC, and the memory DC must take that layout. }
 procedure TWin32ClientBufferTest.TestAWindowLaidOutRightToLeftIsNotMirroredTwice;
 var
   f: TBufForm;

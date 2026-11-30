@@ -98,7 +98,9 @@ end;
 function TFormNoSurfaceTest.NewForm(AShadow, ASurface: Boolean; ACss: string): TObject;
 var
   f: TNsForm;
+  {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302)
   s: TTyFormSurface;
+  {$POP}
 begin
   f := TNsForm.CreateNew(nil);
   FForms.Add(f);
@@ -115,7 +117,9 @@ begin
   f.Host := f;
   if ASurface then
   begin
+    {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302)
     s := TTyFormSurface.Create(f);
+    {$POP}
     s.Parent := f;
     s.Align := alClient;
     if ACss <> '' then s.Controller := TTyStyleController(FCtl);
