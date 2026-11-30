@@ -128,6 +128,7 @@ uses
   test.dial,
   test.valueformat,
   test.capturelost,
+  test.capturekept,
   test.hiddentimers,
   test.cursorloan,
   test.enteresc,

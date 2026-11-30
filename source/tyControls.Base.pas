@@ -640,6 +640,16 @@ type
       the chrome overlay: a host takes its chrome as it is now (CheckChromeChanged) and paints
       it over its graphic children; every control paints its ancestors' chrome over itself. }
     procedure WndProc(var TheMessage: TLMessage); override;
+    { The window is told to cancel its modes (Windows sends it to a window being disabled - a
+      tool button whose action an idle update turns off): the mouse capture is let go when this
+      control or one inside it holds it. LCL's TControl.WMCancelMode lets go of whoever holds
+      it, which ended another control's drag in the middle (#265: a slider stopped under the
+      pointer, a column's edge stayed where it was). Themed controls only: a plain LCL windowed
+      control (a TButton, a TEdit with an action) disabled during another control's drag still
+      ends it through LCL's own handler. On GTK, Qt and Cocoa the message comes only from LCL
+      itself (ShowModal, HandleException), sent to the capture's holder, so nothing changes
+      there. }
+    procedure LMCancelMode(var Message: TLMessage); message LM_CANCELMODE;
     { ITyChromeHost. A move or a resize on or off an ancestor's chrome repaints this control, whose
       pixels the OS may otherwise carry along with the old chrome on them. }
     procedure DoSetBounds(ALeft, ATop, AWidth, AHeight: Integer); override;
@@ -3976,6 +3986,14 @@ begin
        and TyReachesChrome(host, AHost, c.BoundsRect) and not TyOverParentChrome(c) then
       TyPaintHostChrome(host, AHost, ACanvas, APPI, Point(0, 0), c.BoundsRect);
   end;
+end;
+
+procedure TTyCustomControl.LMCancelMode(var Message: TLMessage);
+var
+  c: TControl;
+begin
+  c := GetCaptureControl;
+  if (c <> nil) and ((c = Self) or IsParentOf(c)) then inherited;
 end;
 
 procedure TTyCustomControl.WndProc(var TheMessage: TLMessage);
