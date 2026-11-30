@@ -186,6 +186,8 @@ procedure Hide;                        // 收起:把内容还回它自己的窗�
 procedure AddObserver(AObserver: TComponent);    // 登记一个实现 ITyPopoverObserver 的组件:弹出/收起时
 procedure RemoveObserver(AObserver: TComponent); // 通知它;按在它指定的控件上不算点击别处。
                                                  // OnShow / OnHide 仍归宿主
+property ShownFor: TControl;                     // 只读:弹窗正为哪个控件开着(ShowFor / Show 传的那个);
+                                                 // 没开、或用 ShowAt 开的时候是 nil
 
 function AdvanceAnimation(AMs: Integer): Boolean;   // 把动画往前推 AMs 毫秒(计时器每 16 ms 调一次;测试直接调)
 function TitleHeightAt(APPI: Integer): Integer;      // 标题解析字体下的一行高(设备像素)

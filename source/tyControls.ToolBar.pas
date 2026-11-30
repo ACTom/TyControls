@@ -179,7 +179,7 @@ type
     procedure SetWrap(AValue: Boolean);
     procedure SetDropdownMenu(AValue: TTyPopupMenu);
     procedure SetDropdownPopover(AValue: TTyCustomPopover);
-    { #296. DropdownPopover is up. }
+    { #296. DropdownPopover is up for this button (its ShownFor). }
     function PopoverDropped: Boolean;
     function GetImageIndex: Integer;
     procedure SetImageIndex(AValue: Integer);
@@ -1395,7 +1395,10 @@ end;
 
 function TTyCustomToolButton.PopoverDropped: Boolean;
 begin
-  Result := (FDropdownPopover <> nil) and FDropdownPopover.Showing;
+  { Up FOR THIS BUTTON: a popover shared by several buttons (or shown for another target) that
+    is up for another one is not this button's to close -- a press here moves it here. }
+  Result := (FDropdownPopover <> nil) and FDropdownPopover.Showing
+    and (FDropdownPopover.ShownFor = Self);
 end;
 
 procedure TTyCustomToolButton.PopoverShowingChanged(APopover: TTyCustomPopover);

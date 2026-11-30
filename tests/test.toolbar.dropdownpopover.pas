@@ -27,6 +27,8 @@ type
     function WindowActive: Boolean; override;
     procedure ActivateWindow; override;
     function CanDriveAnimation: Boolean; override;
+    { Everything a real ShowFor does except putting the window on the desktop. }
+    procedure ShowPopupWindow; override;
   public
     PressOn: TControl;   // the control the pointer is pressed on (nil: somewhere else)
     Active: Boolean;     // the popup window has the activation
@@ -102,6 +104,9 @@ type
     procedure TestPressDecidedAtMouseDown;
     procedure TestKeyboardToggles;
     procedure TestAltDownDoesWhatTheArrowDoes;
+    procedure TestShownForIsWhomItIsUpFor;
+    procedure TestSharedPopoverMovesToTheButtonPressed;
+    procedure TestSharedPopoverMovesByKeyboard;
     procedure TestPressedLookWhileUp;
     procedure TestArrowZoneDrawnPressedWhileUp;
     procedure TestFreeingThePopoverClearsTheProperty;
@@ -144,6 +149,11 @@ begin
   Result := False;   // no fade-out: a hide is over at once
 end;
 
+procedure TPopHeadless.ShowPopupWindow;
+begin
+  Active := True;   // what showing it would do: it takes the activation
+end;
+
 procedure TPopHeadless.ShowHeadless(AControl: TControl);
 begin
   if AControl = nil then
@@ -175,7 +185,8 @@ end;
 procedure TDropTool.ShowDropdownPopover;
 begin
   Inc(Shown);
-  TPopHeadless(DropdownPopover).ShowHeadless(Self);
+  // The real ShowFor; only the window's going on the desktop is left out (TPopHeadless).
+  DropdownPopover.ShowFor(Self);
 end;
 
 procedure TDropTool.Press(AX, AY: Integer);
@@ -232,7 +243,99 @@ begin
   FBtn.OnArrowClick := @CountArrowClick;
   FPop := TPopHeadless.Create(FForm);
   FPop.Content := nil;
+  FPop.AnimationsEnabled := False;
   FBtn.DropdownPopover := FPop;
+end;
+
+{ Turns red when the popover does not say whom it is up for: ShowFor's control while Showing,
+  nil when down or put up by ShowAt alone. }
+procedure TToolButtonDropdownPopoverTest.TestShownForIsWhomItIsUpFor;
+var
+  other: TDropTool;
+begin
+  other := TDropTool.Create(FForm);
+  other.Parent := FForm;
+  other.SetBounds(100, 10, BtnW, BtnH);
+  AssertTrue('down: nobody', FPop.ShownFor = nil);
+  FPop.ShowFor(FBtn);
+  AssertTrue('up for the button', FPop.ShownFor = FBtn);
+  FPop.ShowFor(other);
+  AssertTrue('moved to the other', FPop.ShownFor = other);
+  FPop.Hide;
+  AssertTrue('down: nobody again', FPop.ShownFor = nil);
+  FPop.ShowAt(Rect(0, 0, 10, 10));
+  AssertTrue('put up at a rect: nobody', FPop.ShownFor = nil);
+  FPop.Hide;
+  FPop.ShowFor(other);
+  FreeAndNil(other);
+  AssertTrue('a control freed while it is up for it is let go', FPop.ShownFor = nil);
+end;
+
+{ Turns red when a press on the second of two buttons sharing a popover, while it is up for the
+  first, only closes it (the second needed another press) -- or when the first keeps its
+  pressed look after the popover moved. }
+procedure TToolButtonDropdownPopoverTest.TestSharedPopoverMovesToTheButtonPressed;
+var
+  b: TDropTool;
+
+  procedure PressOn(T: TDropTool);
+  begin
+    if FPop.Showing then
+    begin
+      FPop.PressOn := T;
+      FPop.Deactivate;
+    end;
+    T.Press(T.Width - 3, BtnH div 2);
+    T.Release(T.Width - 3, BtnH div 2);
+    FPop.PressOn := nil;
+  end;
+
+begin
+  FBtn.Style := tbsButtonDrop;
+  b := TDropTool.Create(FForm);
+  b.Parent := FForm;
+  b.Style := tbsButtonDrop;
+  b.SetBounds(100, 10, BtnW, BtnH);
+  b.DropdownPopover := FPop;
+
+  PressOn(FBtn);
+  AssertTrue('A: up for A', FPop.Showing and (FPop.ShownFor = FBtn));
+  AssertTrue('A looks pressed', tysActive in FBtn.States);
+  AssertFalse('B does not', tysActive in b.States);
+
+  PressOn(b);
+  AssertTrue('B: up for B at the first press', FPop.Showing and (FPop.ShownFor = b));
+  AssertEquals('B showed it', 1, b.Shown);
+  AssertFalse('A''s pressed look went with it', tysActive in FBtn.States);
+  AssertTrue('B looks pressed', tysActive in b.States);
+
+  PressOn(FBtn);
+  AssertTrue('A again: up for A', FPop.Showing and (FPop.ShownFor = FBtn));
+  AssertEquals('A showed it twice', 2, FBtn.Shown);
+
+  PressOn(FBtn);
+  AssertFalse('A once more: closed', FPop.Showing);
+  AssertEquals('and not reopened', 2, FBtn.Shown);
+end;
+
+{ The same by keyboard: Alt+Down on the other button moves the popover to it. }
+procedure TToolButtonDropdownPopoverTest.TestSharedPopoverMovesByKeyboard;
+var
+  b: TDropTool;
+begin
+  b := TDropTool.Create(FForm);
+  b.Parent := FForm;
+  b.Style := tbsDropDown;
+  b.SetBounds(100, 10, BtnW, BtnH);
+  b.DropdownPopover := FPop;
+  FBtn.Key(VK_DOWN, [ssAlt]);
+  AssertTrue('up for A', FPop.ShownFor = FBtn);
+  b.Key(VK_DOWN, [ssAlt]);
+  AssertTrue('Alt+Down on B: up for B', FPop.Showing and (FPop.ShownFor = b));
+  FBtn.Key(VK_DOWN, [ssAlt]);
+  AssertTrue('Alt+Down on A: up for A', FPop.Showing and (FPop.ShownFor = FBtn));
+  FBtn.Key(VK_DOWN, [ssAlt]);
+  AssertFalse('Alt+Down on A again: closed', FPop.Showing);
 end;
 
 procedure TToolButtonDropdownPopoverTest.TearDown;

@@ -432,6 +432,12 @@ type
       they did. Kept as components, each FreeNotification-tracked, so one that is freed leaves
       the list by itself. }
     FObservers: TFPList;
+    { #296. The control ShowFor last put the popover up for (nil: shown by ShowAt alone), and
+      the one a ShowFor under way passes down to BeginShowing. }
+    FShownFor: TControl;
+    FPendingFor: TControl;
+    procedure SetShownFor(AValue: TControl);
+    function GetShownFor: TControl;
     { Tell every observer that Showing changed. }
     procedure NotifyObservers;
     { True when the pointer is pressed on a control an observer answers presses on. }
@@ -533,6 +539,10 @@ type
       Show, also of one that only turns a fade-out round. A popover that is up must have the
       activation, or no click away would ever reach CloseOnClickOutside. }
     procedure ActivateWindow; virtual;
+    { #296. Put the placed window on screen: raise it above a modal form it opens over, then
+      show it. The one step of ShowAt a headless caller cannot take; a test overrides it to
+      take every other step of a real ShowFor with no window on the desktop. }
+    procedure ShowPopupWindow; virtual;
     { Whether the pointer is pressed on AControl right now. The popover asks it about Target
       when its window loses the activation: a press there belongs to the Target, not to
       CloseOnClickOutside. The answer is by position -- the pointer is inside the control's
@@ -644,6 +654,10 @@ type
     { Whether the popup is currently up. False from the moment Hide is called, even while
       the window is still fading out. }
     property Showing: Boolean read FShowing;
+    { #296. The control the popover is up for: what ShowFor (or Show, for Target) was last
+      called with while it is Showing; nil while it is not, or when it was put up by ShowAt
+      alone. A component dropping a shared popover asks it whose it is. }
+    property ShownFor: TControl read GetShownFor;
     { True while a show or hide animation is running. }
     property Animating: Boolean read FAnimActive;
     { What took the popover down the last time. Set when the dismissal starts, so it is
@@ -1426,6 +1440,7 @@ function TTyCustomPopover.RefersTo(AComponent: TComponent): Boolean;
 begin
   Result := (AComponent <> nil)
     and ((AComponent = FTarget) or (AComponent = FContent) or (AComponent = FController)
+         or (AComponent = FShownFor)
          or ((FObservers <> nil) and (FObservers.IndexOf(AComponent) >= 0)));
 end;
 
@@ -1784,6 +1799,7 @@ begin
       Lay.ContentRect.Bottom - Lay.ContentRect.Top);
   end;
   FShowing := True;
+  SetShownFor(FPendingFor);   // #296: whom it is up for (nil from ShowAt alone)
   NotifyObservers;   // #296
 end;
 
@@ -1805,7 +1821,34 @@ end;
 procedure TTyCustomPopover.ShowFor(AControl: TControl);
 begin
   if AControl = nil then Exit;
-  ShowAt(ControlScreenRect(AControl));
+  FPendingFor := AControl;   // #296: ShownFor, set where the popover goes up
+  try
+    ShowAt(ControlScreenRect(AControl));
+  finally
+    FPendingFor := nil;
+  end;
+end;
+
+procedure TTyCustomPopover.SetShownFor(AValue: TControl);
+var
+  old: TControl;
+begin
+  if FShownFor = AValue then Exit;
+  old := FShownFor;
+  FShownFor := AValue;
+  TyDropFreeNotificationLink(Self, old);
+  if FShownFor <> nil then FShownFor.FreeNotification(Self);
+end;
+
+function TTyCustomPopover.GetShownFor: TControl;
+begin
+  if FShowing then Result := FShownFor else Result := nil;
+end;
+
+procedure TTyCustomPopover.ShowPopupWindow;
+begin
+  TyRaisePopupWindow(FWin);   // macOS: above a modal dialog it opens in (#104)
+  FWin.Show;
 end;
 
 procedure TTyCustomPopover.ShowAt(const AAnchorScreen: TRect);
@@ -1820,6 +1863,7 @@ begin
   // Still fading out from the last Hide: turn round in place, or finish that dismissal first.
   if FHiding and TurnBackHide(AAnchorScreen, TyPopupWorkArea(AAnchorScreen), ppi) then
   begin
+    SetShownFor(FPendingFor);   // #296
     { It never went away, but its window may have lost the activation before it began to
       fade -- a press on Target does that, and a quick second click on a toggle lands here.
       Up again, it must be a window a click away still reaches. }
@@ -1832,8 +1876,7 @@ begin
     ArmShowAnimation(geo, ppi)   // before Show: the first frame on screen is the animation's
   else if FAnimActive then
     FRestFrame := geo.Frame;     // re-placed mid-animation: it now settles HERE
-  TyRaisePopupWindow(FWin);   // macOS: above a modal dialog it opens in (#104)
-  FWin.Show;
+  ShowPopupWindow;
   ActivateWindow;
   // A bsNone form can be re-placed by the WM on show (TTyBalloonHint / TTyNotification re-set
   // for the same reason), so assert the rect again once it is up -- the animation's current
@@ -2445,6 +2488,7 @@ begin
   inherited Notification(AComponent, Operation);
   if Operation <> opRemove then Exit;
   if FObservers <> nil then FObservers.Remove(AComponent);   // #296: an observer going away
+  if AComponent = FShownFor then FShownFor := nil;
   if AComponent = FController then
     FController := nil          // fall back to TyDefaultController rather than dangle
   else if AComponent = FTarget then
