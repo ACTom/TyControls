@@ -19,7 +19,7 @@ unit test.colorbar;
     button's StyleOverride; the two properties stream on both classes. }
 interface
 uses
-  Classes, SysUtils, Types, fpcunit, testregistry, Forms, Controls, Graphics, LCLType,
+  Classes, SysUtils, Types, Math, fpcunit, testregistry, Forms, Controls, Graphics, LCLType,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Base, tyControls.Button, tyControls.ImageCollection,
   tyControls.GlyphButtons, tyControls.ToolBar, tyControls.Controller;
@@ -54,6 +54,7 @@ type
     procedure TestNoBarLeavesTheGlyphWhereTheSplitPutsIt;
     procedure TestFloorGrowsByTheBarAndItsGap;
     procedure TestTokensComeFromTheStyleOverride;
+    procedure TestATuckedBarIsStillDrawn;
     procedure TestBarStaysInsideALowButton;
     procedure TestAutoGlyphMeasuresAsItIsDrawn;
     procedure TestRectsAreEmptyWithoutABar;
@@ -815,6 +816,62 @@ begin
     br := B.ColorBarRect;
     AssertEquals('a negative gap tucks the bar into the icon', g.Bottom - 2, br.Top);
     AssertEquals('at the theme''s height', 3, br.Bottom - br.Top);
+  finally
+    B.Free;
+  end;
+end;
+
+{ Turns red when a bar tucked into the icon (a negative gap as deep as the bar or deeper, so it
+  reserves no room) is dropped instead of drawn: a reserve of 0 only means the glyph stays put. }
+procedure TTyColorBarTest.TestATuckedBarIsStillDrawn;
+const
+  GAPS: array[0..2] of Integer = (-1, -3, -5);
+var
+  B: TTyToolButton;
+  img: TBGRABitmap;
+  g, br, ink: TRect;
+  i: Integer;
+  what: string;
+begin
+  for i := 0 to High(GAPS) do
+  begin
+    B := NewTool(96);
+    try
+      UseIcon(B);
+      B.ShowCaption := False;
+      B.ShowColorBar := True;
+      B.ColorBarColor := BarRed;
+      B.StyleOverride := Format('--colorbar-height: 3px; --colorbar-gap: %dpx;', [GAPS[i]]);
+      what := Format('gap %d', [GAPS[i]]);
+      img := Paint(B, 30, 30);
+      try
+        g := B.GlyphDrawRect;
+        br := B.ColorBarRect;
+        ink := InkBox(img, 255, 0, 0);
+        AssertFalse(what + ': the bar is there', IsRectEmpty(br));
+        AssertRect(what + ': and painted where ColorBarRect says', br, ink);
+        AssertEquals(what + ': three px tall', 3, br.Bottom - br.Top);
+        AssertEquals(what + ': its top is the gap from the glyph''s bottom', g.Bottom + GAPS[i], br.Top);
+        AssertEquals(what + ': overlapping the glyph''s box by min(-gap, height) rows',
+          Min(-GAPS[i], 3), g.Bottom - br.Top - Max(0, g.Bottom - br.Bottom));
+        AssertEquals(what + ': as wide as the glyph', g.Right - g.Left, br.Right - br.Left);
+        AssertEquals(what + ': under its middle', g.Left + g.Right, br.Left + br.Right);
+        AssertTrue(what + ': inside the button', (br.Top >= 0) and (br.Bottom <= B.Height));
+      finally
+        img.Free;
+      end;
+    finally
+      B.Free;
+    end;
+  end;
+  // Under a caption the same: a bar tucked under the caption's line is still drawn.
+  B := NewTool(96);
+  try
+    B.Caption := 'Ab';
+    B.ShowColorBar := True;
+    B.StyleOverride := '--colorbar-height: 3px; --colorbar-gap: -3px;';
+    B.SetBounds(0, 0, 60, 30);
+    AssertFalse('caption only, gap -3: the bar is there', IsRectEmpty(B.ColorBarRect));
   finally
     B.Free;
   end;

@@ -1030,7 +1030,7 @@ begin
   begin
     { No glyph: the caption has the box. A bar goes under the caption's text, as wide as the
       text, and the caption and the bar are centred in the box as one. }
-    if (reserve <= 0) or (barH <= 0) then Exit;
+    if barH <= 0 then Exit;   // a reserve of 0 only means the caption does not move
     ResolveCaptionText(disp, mp);
     if disp = '' then Exit;   // nothing to put a bar under
     MeasureCaption(APPI, tw, th);
@@ -1075,13 +1075,18 @@ begin
   AGlyphInk.Right := AGlyphInk.Left + inkPx;
   AGlyphInk.Bottom := AGlyphInk.Top + inkPx;
 
-  if (reserve <= 0) or (barH <= 0) then Exit;
+  { The bar is drawn whenever it is shown and has a height. A reserve of 0 -- a gap as deep as
+    the bar or deeper, tucking it into the icon's empty bottom rows -- only means the glyph
+    does not move. }
+  if barH <= 0 then Exit;
 
   { The bar is room the glyph takes with it. Stacked over or under a caption, the glyph keeps
     its end of the box and the caption gives up the room; anywhere else, glyph, gap and bar are
     one unit centred where the glyph alone was centred. }
   shift := 0;
-  if (FShowCaption or StackedOverCaptionLine) and (FGlyphLayout = glTop) then
+  if reserve <= 0 then
+    // nothing to make room for
+  else if (FShowCaption or StackedOverCaptionLine) and (FGlyphLayout = glTop) then
   begin
     Inc(ACaption.Top, reserve);
     if ACaption.Top > ACaption.Bottom then ACaption.Top := ACaption.Bottom;
