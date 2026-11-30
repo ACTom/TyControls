@@ -252,6 +252,10 @@ resourcestring
   rsGridMinPrefix   = 'Min ';
   rsGridMaxPrefix   = 'Max ';
   rsGridCountPrefix = 'Count ';
+  { #276: gagCountDistinct (how many different values) and gagCountFilled (how many cells
+    are not empty). }
+  rsGridCountDistinctPrefix = 'Distinct ';
+  rsGridCountFilledPrefix   = 'Filled ';
   { #277: the caption of the group of rows whose grouped cell is empty. }
   rsGridGroupBlank  = '(blank)';
   rsGridPickColor   = 'Select colour';

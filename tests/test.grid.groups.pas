@@ -62,6 +62,10 @@ type
     procedure HookGroupText(Sender: TObject; AGroupIndex: Integer; var AText: string);
     procedure HookGroupFooterText(Sender: TObject; ACol, AGroupIndex: Integer;
       var AText: string);
+    procedure HookAggregate(Sender: TObject; ACol, AGroupIndex: Integer;
+      const ARows: array of Integer; var AValue: Double; var AText: string);
+    procedure HookNodeLevel(Sender: TObject; ARow: Integer; var ALevel: Integer);
+    procedure HookHasChildren(Sender: TObject; ARow: Integer; var AHas: Boolean);
     { One letter per display position: G heading, F footer, d data. }
     function  Kinds(G: TGroupGrid): string;
     function  FirstPosOf(G: TGroupGrid; AKind: TTyGridRowKind; AGroup: Integer = -1): Integer;
@@ -110,6 +114,12 @@ type
     procedure TestOnGetGroupFooterTextHasTheLastWord;
     procedure TestAggregateFormatStreamsAndIsAssigned;
     procedure TestAnUndoneColumnDeleteKeepsItsAggregateFormat;
+    procedure TestKindsDifferOnOneColumn;
+    procedure TestDistinctAndFilledHaveTheirPrefixes;
+    procedure TestCustomAggregateIsAskedForTheBandAndEachGroup;
+    procedure TestCustomAggregateValueIsFormattedLikeAnyOther;
+    procedure TestNewKindsAreAppendedAndStream;
+    procedure TestFooterBandTotalsWithCollapsedGroupsAndNodes;
   end;
 
 implementation
@@ -1135,6 +1145,33 @@ begin
   AText := '<' + AText + '>';
 end;
 
+procedure TTyGridGroupsTest.HookAggregate(Sender: TObject; ACol, AGroupIndex: Integer;
+  const ARows: array of Integer; var AValue: Double; var AText: string);
+var
+  i: Integer;
+  s: string;
+begin
+  s := '';
+  for i := 0 to High(ARows) do s := s + IntToStr(ARows[i]) + ',';
+  FAggLog := FAggLog + Format('%d/%d:%s;', [ACol, AGroupIndex, s]);
+  AValue := 1000 + Length(ARows) + 0.5;      { says which rows it was given }
+  AText := FAggText;
+end;
+
+procedure TTyGridGroupsTest.HookNodeLevel(Sender: TObject; ARow: Integer; var ALevel: Integer);
+begin
+  { 0: root, 1, 2: its children, 3: root, 4: its child }
+  case ARow of
+    1, 2, 4: ALevel := 1;
+  else ALevel := 0;
+  end;
+end;
+
+procedure TTyGridGroupsTest.HookHasChildren(Sender: TObject; ARow: Integer; var AHas: Boolean);
+begin
+  AHas := ARow in [0, 3];
+end;
+
 { Red if FooterText ignores the column's AggregateFormat, or keeps the prefix with it. }
 procedure TTyGridGroupsTest.TestAggregateFormatWritesTheFooterBand;
 var
@@ -1289,6 +1326,177 @@ begin
   AssertEquals('the column is back', 4, G.Header.Columns.Count);
   AssertEquals('with its format', '#,##0.0',
     (G.Header.Columns.Items[1] as TTyGridColumn).AggregateFormat);
+end;
+
+{ Red if gagCountDistinct or gagCountFilled count anything else than different trimmed
+  non-empty texts / non-empty cells -- in the band and in a group. }
+procedure TTyGridGroupsTest.TestKindsDifferOnOneColumn;
+const
+  V: array[0..5] of string = ('5', '5', 'x', '', '7', ' 5 ');
+var
+  G: TGroupGrid;
+  i: Integer;
+begin
+  G := NewGrid;
+  G.RowCount := 6;
+  for i := 0 to 5 do
+  begin
+    G.Cells[0, i] := 'A';
+    G.Cells[1, i] := V[i];
+  end;
+  G.Cells[0, 5] := 'B';
+  G.SetColumnAggregate(1, gagSum);
+  AssertEquals('sum', 22, G.AggregateValue(1), 0);
+  G.SetColumnAggregate(1, gagCount);
+  AssertEquals('count (rows)', 6, G.AggregateValue(1), 0);
+  G.SetColumnAggregate(1, gagCountDistinct);
+  AssertEquals('distinct: 5, x, 7', 3, G.AggregateValue(1), 0);
+  G.SetColumnAggregate(1, gagCountFilled);
+  AssertEquals('filled: all but the empty one', 5, G.AggregateValue(1), 0);
+
+  G.GroupByColumn(0);                    { A: 5 5 x '' 7    B: ' 5 ' }
+  G.SetColumnAggregate(1, gagCountDistinct);
+  AssertEquals('A distinct', 3, G.GroupAggregateValue(0, 1), 0);
+  AssertEquals('B distinct', 1, G.GroupAggregateValue(1, 1), 0);
+  G.SetColumnAggregate(1, gagCountFilled);
+  AssertEquals('A filled', 4, G.GroupAggregateValue(0, 1), 0);
+  AssertEquals('B filled', 1, G.GroupAggregateValue(1, 1), 0);
+  G.SetColumnAggregate(1, gagSum);
+  AssertEquals('A sum', 17, G.GroupAggregateValue(0, 1), 0);
+end;
+
+{ Red if the two counts have no prefix of their own, or format like a sum (0.##). }
+procedure TTyGridGroupsTest.TestDistinctAndFilledHaveTheirPrefixes;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(0, gagCountDistinct);
+  G.SetColumnAggregate(1, gagCountFilled);
+  AssertEquals('distinct', rsGridCountDistinctPrefix + '2', G.FooterText(0));
+  AssertEquals('filled', rsGridCountFilledPrefix + '5', G.FooterText(1));
+  AssertTrue('the prefixes differ', rsGridCountDistinctPrefix <> rsGridCountFilledPrefix);
+  G.GroupByColumn(0);
+  AssertEquals('group distinct', rsGridCountDistinctPrefix + '1', G.GroupFooterText(0, 0));
+  AssertEquals('group filled', rsGridCountFilledPrefix + '3', G.GroupFooterText(0, 1));
+end;
+
+{ Red if OnAggregate is not called once for the band (group -1, the rows the band totals)
+  and once per group with that group's rows, or if a non-empty AText is not shown as is. }
+procedure TTyGridGroupsTest.TestCustomAggregateIsAskedForTheBandAndEachGroup;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagCustom);
+  G.OnAggregate := @HookAggregate;
+  FAggLog := '';
+  FAggText := 'band!';
+  AssertEquals('the band shows AText as is', 'band!', G.FooterText(1));
+  AssertEquals('asked once, for -1, with every row', '1/-1:0,1,2,3,4,;', FAggLog);
+  FAggLog := '';
+  AssertEquals('AggregateValue is the value it answered', 1005.5, G.AggregateValue(1), 0);
+  AssertEquals('from the same rows', '1/-1:0,1,2,3,4,;', FAggLog);
+  G.GroupByColumn(0);
+  FAggLog := '';
+  FAggText := 'grp';
+  AssertEquals('a group shows AText as is', 'grp', G.GroupFooterText(0, 1));
+  AssertEquals('asked for group 0 with its rows', '1/0:0,2,4,;', FAggLog);
+  FAggLog := '';
+  G.GroupFooterText(1, 1);
+  AssertEquals('and for group 1 with its rows', '1/1:1,3,;', FAggLog);
+  AssertEquals('the value is what it answered', 1002.5, G.GroupAggregateValue(1, 1), 0);
+end;
+
+{ Red if an empty AText does not fall back to formatting AValue (no prefix of its own;
+  AggregateFormat applies). }
+procedure TTyGridGroupsTest.TestCustomAggregateValueIsFormattedLikeAnyOther;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagCustom);
+  G.OnAggregate := @HookAggregate;
+  FAggText := '';
+  AssertEquals('band, default format', FormatFloat('0.##', 1005.5), G.FooterText(1));
+  G.GroupByColumn(0);
+  AssertEquals('group, default format', FormatFloat('0.##', 1003.5), G.GroupFooterText(0, 1));
+  (G.Header.Columns.Items[1] as TTyGridColumn).AggregateFormat := '#,##0.000';
+  AssertEquals('band, the column''s format', FormatFloat('#,##0.000', 1005.5), G.FooterText(1));
+  AssertEquals('group, the column''s format', FormatFloat('#,##0.000', 1003.5),
+    G.GroupFooterText(0, 1));
+  G.OnAggregate := nil;
+  AssertEquals('no event: nothing to show', '', G.GroupFooterText(0, 1));
+end;
+
+{ Red if the new values are not at the end of the enum (an ordinal stored by number would
+  move), or a column's new kind does not survive streaming. }
+procedure TTyGridGroupsTest.TestNewKindsAreAppendedAndStream;
+var
+  Src, Dst: TGroupHostForm;
+  MS: TMemoryStream;
+  k: TTyGridAggregate;
+  c: TTyGridColumn;
+begin
+  AssertEquals('gagCount stays 5', 5, Ord(gagCount));
+  AssertEquals('distinct', 6, Ord(gagCountDistinct));
+  AssertEquals('filled', 7, Ord(gagCountFilled));
+  AssertEquals('custom', 8, Ord(gagCustom));
+  for k in [gagCountDistinct, gagCountFilled, gagCustom] do
+  begin
+    Src := TGroupHostForm.CreateNew(nil);
+    Dst := TGroupHostForm.CreateNew(nil);
+    MS := TMemoryStream.Create;
+    try
+      Src.Name := 'GroupHost3';
+      Src.Grid := TTyStringGrid.Create(Src);
+      Src.Grid.Name := 'Grid';
+      Src.Grid.Parent := Src;
+      c := Src.Grid.Header.Columns.Add as TTyGridColumn;
+      c.Aggregate := k;
+      MS.WriteComponent(Src);
+      MS.Position := 0;
+      MS.ReadComponent(Dst);
+      c := (Dst.FindComponent('Grid') as TTyStringGrid).Header.Columns.Items[0] as TTyGridColumn;
+      AssertTrue('read back ' + IntToStr(Ord(k)), c.Aggregate = k);
+    finally
+      MS.Free;
+      Dst.Free;
+      Src.Free;
+    end;
+  end;
+end;
+
+{ Pins what the footer band totals TODAY with groups or tree nodes collapsed: the rows
+  still in the display order, so a collapsed group's or node's rows are left out, and a
+  count counts the group heading rows too. Every row that passes the filter is what it
+  should total (see the batch report); this is not fixed here. Red if that changes. }
+procedure TTyGridGroupsTest.TestFooterBandTotalsWithCollapsedGroupsAndNodes;
+var
+  G: TGroupGrid;
+  gi, i: Integer;
+begin
+  G := NewRegionGrid;                     { A: 10 20 30   B: 1 2 }
+  G.SetColumnAggregate(1, gagSum);
+  G.SetColumnAggregate(2, gagCount);
+  G.GroupByColumn(0);
+  AssertEquals('expanded: every row', 63, G.AggregateValue(1), 0);
+  AssertEquals('expanded: the count counts the two headings too', 7, G.AggregateValue(2), 0);
+  G.IsGroupRow(0, gi);
+  G.ToggleGroup(gi);                      { collapse A }
+  AssertEquals('A collapsed: only B''s rows are summed', 3, G.AggregateValue(1), 0);
+  AssertEquals('A collapsed: B''s two rows and two headings', 4, G.AggregateValue(2), 0);
+
+  G := NewGrid;
+  G.RowCount := 5;
+  for i := 0 to 4 do G.Cells[1, i] := IntToStr((i + 1) * 10);    { 10 20 30 40 50 }
+  G.OnGetNodeLevel := @HookNodeLevel;
+  G.OnGetHasChildren := @HookHasChildren;
+  G.TreeColumn := 0;
+  G.SetColumnAggregate(1, gagSum);
+  AssertEquals('tree expanded: every row', 150, G.AggregateValue(1), 0);
+  G.ToggleNode(0);                        { hides rows 1 and 2 }
+  AssertEquals('node 0 collapsed: its children are left out', 100, G.AggregateValue(1), 0);
 end;
 
 initialization
