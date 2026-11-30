@@ -140,6 +140,12 @@ type
     procedure ModelRedo;
     procedure ModelCheck(const AWhat: string);
     procedure ModelSnap;
+    { #280: a row of the same parent as ANode is shown after display position APos }
+    function  ShownSiblingAfter(ANode, APos: Integer): Boolean;
+    { #280: renders FG (classic, red) and checks every shown row: its elbow goes on down
+      exactly when a sibling is shown after it, and an ancestor's line runs through it
+      exactly when a sibling of that ancestor is shown after it }
+    procedure AssertClassicFollowsShown(const AWhat: string);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -202,6 +208,7 @@ type
     procedure TestTheBoxFitsItsSlot;
     procedure TestRootZeroKeepsTheRootsOpen;
     procedure TestClassicDrawsNothingAboveTheFirstRoot;
+    procedure TestClassicLinesFollowTheRowsShown;
     { review gaps }
     procedure TestATreeInTheThirdColumn;
     procedure TestATreeInAFrozenColumnStaysPutWhenTheRestScrolls;
@@ -2090,6 +2097,111 @@ begin
     end;
     FreeAndNil(FG);
   end;
+end;
+
+function TTyGridTreeTest.ShownSiblingAfter(ANode, APos: Integer): Boolean;
+var q: Integer;
+begin
+  Result := False;
+  for q := APos + 1 to FG.DisplayRowCount - 1 do
+    if FG.NodeParent(FG.DisplayRow(q)) = FG.NodeParent(ANode) then Exit(True);
+end;
+
+procedure TTyGridTreeTest.AssertClassicFollowsShown(const AWhat: string);
+var
+  bmp: TBGRABitmap;
+  p, r, a, x: Integer;
+  band: TRect;
+begin
+  bmp := FG.Render;
+  try
+    for p := 0 to FG.DisplayRowCount - 1 do
+    begin
+      r := FG.DisplayRow(p);
+      band := CellBand(0, p);
+      if band.Bottom > FG.Height - 20 then Break;    { above the bottom scroll bar }
+      x := band.Left + FG.NodeLevelOf(r) * 16 + 8;
+      AssertEquals(Format('%s: %s (shown %d) goes on down (a ├, not a └)',
+        [AWhat, FG.Cells[0, r], p]), ShownSiblingAfter(r, p), IsRed(bmp, x, band.Bottom - 2));
+      a := FG.NodeParent(r);
+      while a >= 0 do
+      begin
+        x := band.Left + FG.NodeLevelOf(a) * 16 + 8;
+        AssertEquals(Format('%s: the line of %s through %s (shown %d)',
+          [AWhat, FG.Cells[0, a], FG.Cells[0, r], p]),
+          ShownSiblingAfter(a, p), IsRed(bmp, x, band.Top + 1));
+        a := FG.NodeParent(a);
+      end;
+    end;
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when classic asks the data whether a sibling follows (NodeHasNextSibling in
+  DrawTreeLines) instead of the rows shown (TreeLineContinues): after a sort, a filter or a
+  hidden row a level's line ran on below its last shown sibling, down to the bottom of the
+  grid, and that sibling had a ├ for a └. }
+procedure TTyGridTreeTest.TestClassicLinesFollowTheRowsShown;
+const
+  { region > country > city > shop, and a value to sort by }
+  LV:  array[0..13] of Integer = (0, 1, 2, 3, 3, 2, 3, 1, 2, 3, 0, 1, 2, 3);
+  VAL: array[0..13] of Integer = (50, 10, 30, 5, 9, 20, 7, 40, 15, 3, 60, 25, 35, 8);
+var
+  before, d: Integer;
+  a, b: TBGRABitmap;
+  strip: TRect;
+
+  procedure Make;
+  var i: Integer;
+  begin
+    MakeTree(LV);
+    TTyColumn(FG.Header.Columns.Items[0]).Width := 200;
+    FG.SetBounds(0, 0, 400, 340);
+    for i := 0 to 13 do FG.Cells[2, i] := IntToStr(VAL[i]);
+    FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-lines-color: #ff0000';
+  end;
+
+begin
+  Make;
+  AssertClassicFollowsShown('data order');
+  FG.SortByColumn(2, sdDescending);
+  AssertEquals('precondition: the sort moved the roots and the countries',
+    '10,11,12,13,0,7,8,9,1,2,4,3,5,6', Shown);
+  AssertClassicFollowsShown('sorted');
+  { the fast frame of a scroll still equals a full repaint }
+  FG.SetBounds(0, 0, 400, 150);
+  a := FG.Render;
+  a.Free;
+  before := FG.FastFrames;
+  FG.ScrollBy(27);
+  a := FG.Render;
+  FG.Forget;
+  b := FG.Render;
+  try
+    AssertTrue('precondition: the fast path', FG.FastFrames > before);
+    strip := Rect(0, 0, 4 * 16 + 16, FG.Height);
+    GFirstDiff := '';
+    d := DiffShifted(b, a, strip, 0, 0);
+    AssertEquals('sorted, scrolled: the fast frame is the full repaint' + GFirstDiff, 0, d);
+  finally
+    a.Free;
+    b.Free;
+  end;
+  FreeAndNil(FG);
+
+  Make;
+  FG.Cells[3, 6] := 'x';                  { shop s2 of city Ci1 }
+  FG.SetColumnFilter(3, 'x');
+  AssertEquals('precondition: one branch is left', '0,1,5,6', Shown);
+  AssertClassicFollowsShown('filtered to one branch');
+  FreeAndNil(FG);
+
+  Make;
+  FG.HideRow(7);                          { country C1, the last child of R0 }
+  AssertEquals('precondition: C1 is hidden, its city and shop are not',
+    '0,1,2,3,4,5,6,8,9,10,11,12,13', Shown);
+  AssertClassicFollowsShown('a hidden row');
 end;
 
 { Breaks when any of the tree's geometry assumes the tree is in column 0 (TreeMarkRect,
