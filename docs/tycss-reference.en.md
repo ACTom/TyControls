@@ -247,7 +247,7 @@ length token it reads -- `--listview-*`, `--row-height` and `--scrollbar-size`; 
 `TTyShellTreeView`), for `--treeview-margin`, `--treeview-icon-gap` and the four tree-line tokens of
 §3.5; `TTyMemo`, for `--memo-tab-size`; `TTyPopover`, for its six `--popover-*` tokens (it is not a
 control, but its `StyleOverride` follows the same rule); `TTyTabSet` and `TTyPageControl`, for the
-close-button tokens of §3.8; `TTyToolBar`, for `--toolbar-icon-size` (§3.9); `TTyTrackBar`, for the three thumb tokens of §3.10; `TTyScrollBox` (and `TTyScrollPanel`), for `--scrollbox-bars` (§3.11); `TTyToolButton`, `TTySpeedButton` and `TTyColorToolButton`, for `--colorbar-height` and `--colorbar-gap`; `TTyColorPalette`, for its five `--colorpalette-*` tokens; the grids, for their `--grid-*` tokens, the tree column's `--grid-tree-*` among them (§3.7). Other controls take the theme's values only,
+close-button tokens of §3.8; `TTyToolBar`, for `--toolbar-icon-size` (§3.9); `TTyTrackBar`, for the three thumb tokens of §3.10; `TTyScrollBox` (and `TTyScrollPanel`), for `--scrollbox-bars` (§3.11); `TTyToolButton`, `TTySpeedButton` and `TTyColorToolButton`, for `--colorbar-height` and `--colorbar-gap`; `TTyToolButton` and `TTyColorToolButton`, for `--toolbar-drop-arrow-width`; `TTyColorPalette`, for its five `--colorpalette-*` tokens; the grids, for their `--grid-*` tokens, the tree column's `--grid-tree-*` among them (§3.7). Other controls take the theme's values only,
 for now -- except for `--over-parent-chrome` (§3.6), which every control reads.
 Versions before 3.0.4 ignore `--`
 declarations in a control's `StyleOverride`, so a form saved with them still loads there.
@@ -1859,6 +1859,11 @@ Engine-level limitations (each expanded in the sections above):
       speed button (and of `TTyColorToolButton`): its height and its distance from the glyph
       (defaults 3 / 1; the distance may be negative, which tucks the bar into the icon's empty bottom
       rows). Also settable on one button, see §3.4.
+    - `--toolbar-drop-arrow-width` — the arrow part of a tool button with an arrow (`tbsDropDown`,
+      `tbsButtonDrop`, and `TTyColorToolButton`), measured from the button's edge with the trailing
+      padding inside it (default 14). The tool bar's `DropDownWidth`, when above 0, wins. Also
+      settable on one button, see §3.4. Menu buttons, drop-down buttons and combo boxes keep
+      `--drop-arrow-width`.
     - `--popover-move-distance` / `--popover-show-duration` / `--popover-hide-duration` — how far a
       popover moves in (default 8), and its show and fade-out times in milliseconds (defaults 150 /
       100, **unitless**). They can also be set for one popover alone (§3.4).

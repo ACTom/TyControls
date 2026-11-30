@@ -18,6 +18,10 @@ const
     does — a separator that kept a command button's width would leave a hole in the bar. }
   TyToolSeparatorWidth = 8;
   TyToolDividerWidth   = 5;
+  { #299: the arrow part of a tbsDropDown / tbsButtonDrop tool button, in logical px measured
+    from the button's edge, when neither the bar's DropDownWidth nor the token
+    '--toolbar-drop-arrow-width' says. }
+  TyDefaultToolDropArrowWidth = 14;
 
 type
   { LCL's TToolButtonStyle (comctrls.pp:2068), member for member AND in LCL's order.
@@ -206,12 +210,22 @@ type
     { True iff device-x AX is in the arrow zone. tbsDropDown only — every other style is one
       hit zone, which is what makes the split a property of the STYLE and not of the geometry. }
     function IsInArrowZone(AX: Integer): Boolean;
-    { The arrow zone's LOGICAL width — the ONE place the bar's DropDownWidth and the theme's
-      '--drop-arrow-width' are arbitrated, so the hit test (ArrowZoneWidth), the paint
-      (DrawContent) and the preferred width cannot disagree about how wide the zone is.
-      Bar's DropDownWidth > 0 pins it; 0 (or no bar) follows the token — the ImagesWidth
-      precedent from the tab strip. }
+    { The arrow part's LOGICAL width — the ONE place the bar's DropDownWidth and the theme's
+      '--toolbar-drop-arrow-width' are arbitrated, so the hit test, the paint and the preferred
+      width cannot disagree about how wide the part is. Bar's DropDownWidth > 0 pins it; 0 (or
+      no bar) follows the token — the ImagesWidth precedent from the tab strip. }
     function DropArrowLogicalWidth: Integer;
+    { #299. THE split of a tbsDropDown / tbsButtonDrop, the one routine the paint, the hit test,
+      the pressed look, GlyphArea and the preferred width read. For a button AWidth device px
+      wide at APPI whose left / right padding are APadL / APadR device px: AArrow is the arrow
+      part's x span -- the trailing ArrowZoneWidth px measured from the button's EDGE (its
+      border box, the trailing padding inside it, not added to it) -- and AMain the main part's
+      CONTENT span, between the leading padding and the arrow part's inner edge less the
+      trailing padding, so the main part keeps the padding on both its sides. Right to left the
+      two are reflected once (TyMirrorRectX): the arrow part is the leading px. False (and
+      AMain the whole content span) for another style, or when the arrow part leaves the main
+      part no room. Only the x of the rects means anything. }
+    function SplitParts(AWidth, APPI, APadL, APadR: Integer; out AArrow, AMain: TRect): Boolean;
     { The width the HOST owns, with the bar's imposed floor peeled off: Width, unless Width
       still equals what the bar lent (then the remembered natural width). See FBarLentWidth. }
     function BarNaturalWidth: Integer;
@@ -234,23 +248,25 @@ type
       toolbar look from the 'ghost' StyleClass the bar hands it when Flat is on, which is the
       one lever LCL's Flat pulls too. }
     function GetStyleTypeKey: string; override;
-    { The arrow zone in DEVICE px at APPI, 0 for a style that has none. The LOGICAL width is
-      DropArrowLogicalWidth's arbitration: the theme's '--drop-arrow-width' (same metric
-      TTyMenuButton reserves, so every trailing chevron in the library is one width) unless
-      the host bar pinned TTyToolBar.DropDownWidth — LCL puts that property on the TOOLBAR,
-      and here 0 keeps the token in charge, exactly as the tab strip's ImagesWidth does. }
+    { The arrow part in DEVICE px at APPI, 0 for a style that has none. The LOGICAL width is
+      DropArrowLogicalWidth's arbitration: '--toolbar-drop-arrow-width' (#299: a tool button's
+      own, narrower than the '--drop-arrow-width' a menu button, a drop-down button and a combo
+      box reserve) unless the host bar pinned TTyToolBar.DropDownWidth — LCL puts that property
+      on the TOOLBAR, and here 0 keeps the token in charge, exactly as the tab strip's
+      ImagesWidth does. }
     function ArrowZoneWidth(APPI: Integer): Integer;
     { The space-holder's logical width (0 for a real button) — the value SetStyle applies and
       CalculatePreferredSize reports, from one place so they cannot disagree. }
     function SpaceHolderWidth: Integer;
-    { Main area + arrow zone, then the inherited glyph/caption draw in the main area and a
-      chevron in the zone. tbsDropDown additionally gets the 1px divider that says where the
-      second hit zone starts; tbsButtonDrop does NOT (LCL: "not separated from each other"). }
+    { Main part + arrow part (SplitParts), then the inherited glyph/caption draw in the main
+      part and a chevron centred in the arrow part. tbsDropDown additionally gets the 1px
+      divider at the arrow part's inner edge that says where the second hit zone starts;
+      tbsButtonDrop does NOT (LCL: "not separated from each other"). }
     procedure DrawContent(APainter: TTyPainter; const AContentRect: TRect;
       const AStyle: TTyStyleSet); override;
-    { #295. The content box less the arrow zone of a tbsDropDown / tbsButtonDrop: where the
-      glyph, the caption and the colour bar are laid out. DrawContent draws them in exactly
-      this rect, so a bar is centred under its glyph and not under the whole button. }
+    { #295. The main part's content box of a tbsDropDown / tbsButtonDrop (SplitParts, #299):
+      where the glyph, the caption and the colour bar are laid out. DrawContent draws them in
+      exactly this rect, so a bar is centred under its glyph and not under the whole button. }
     function GlyphArea(const AContentBox: TRect; APPI: Integer): TRect; override;
     { Substitute the bar's HotImages / DisabledImages for the bar's Images when this tool is
       hovered / disabled. A SWAP of the collection only — same ImageName, same slot — so the
@@ -1735,9 +1751,13 @@ begin
   if (bar <> nil) and (bar.DropDownWidth > 0) then
     Result := bar.DropDownWidth
   else
-    // Same metric TTyMenuButton reserves, so a skin that retunes '--drop-arrow-width'
-    // moves every chevron in the library together — unless THIS bar pinned its own.
-    Result := ActiveController.Metric('--drop-arrow-width', TyDefaultDropArrowWidth);
+    { #299: a tool button's own metric, not '--drop-arrow-width'. That one is the width a
+      menu button, a drop-down button and a combo box reserve (18 px), and on a tool button
+      -- some 44 px wide with only an icon -- it left the button itself 26: the arrow looked
+      like half the control and took nearly half the clicks. The button is the control and
+      the arrow its accessory, so the zone is the chevron and a narrow margin. Read through
+      StyleMetric: one button's StyleOverride can set it too. }
+    Result := StyleMetric('--toolbar-drop-arrow-width', TyDefaultToolDropArrowWidth);
   if Result < 0 then Result := 0;
 end;
 
@@ -1750,23 +1770,43 @@ begin
   if Result < 0 then Result := 0;
 end;
 
+function TTyCustomToolButton.SplitParts(AWidth, APPI, APadL, APadR: Integer;
+  out AArrow, AMain: TRect): Boolean;
+var
+  aw: Integer;
+begin
+  AArrow := Rect(0, 0, 0, 0);
+  AMain := Rect(APadL, 0, AWidth - APadR, 0);
+  aw := ArrowZoneWidth(APPI);   // 0 for a style without an arrow
+  { The arrow part is measured from the EDGE; the main part keeps the leading padding and a
+    trailing padding of its own before the arrow part. A button too narrow for that has no
+    arrow at all: nothing drawn, nothing hit-tested as one. }
+  Result := (aw > 0) and (AWidth - aw - APadR > APadL);
+  if not Result then Exit;
+  AArrow := Rect(AWidth - aw, 0, AWidth, 0);
+  AMain := Rect(APadL, 0, AWidth - aw - APadR, 0);
+  if IsRightToLeft then
+  begin
+    AArrow := TyMirrorRectX(AArrow, AWidth);
+    AMain := TyMirrorRectX(AMain, AWidth);
+  end;
+end;
+
 function TTyCustomToolButton.IsInArrowZone(AX: Integer): Boolean;
 var
-  ppi, cl, cr, zoneLeft: Integer;
+  ppi, cl, cr: Integer;
+  arrow, main: TRect;
 begin
   // tbsButtonDrop draws an arrow but is ONE hit zone (LCL: "not separated from each other"),
   // so only tbsDropDown has a zone to be inside.
   if FStyle <> tbsDropDown then Exit(False);
-  { From the PADDED CONTENT box, through the same TyDropArrowZoneLeft DrawContent places the
-    divider with — so the divider a user can see is the first pixel that answers. Both this
-    control and TTyDropDownButton were previously measuring from the control's right edge
-    while drawing from the content box, which put the two a right-padding apart; the fix had
-    to land on both at once or they would stop sharing the one rule. }
+  { #299. SplitParts over the button's own width and padding -- the routine the paint reads
+    too, so the divider a user can see is the first pixel that answers, on either side. }
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   TyButtonContentSpanX(Width, ppi, CurrentStyle, cl, cr);
-  zoneLeft := TyDropArrowZoneLeft(cl, cr, ArrowZoneWidth(ppi));
-  Result := (zoneLeft >= 0) and (AX >= zoneLeft) and (AX < Width);
+  Result := SplitParts(Width, ppi, cl, Width - cr, arrow, main)
+    and (AX >= arrow.Left) and (AX < arrow.Right);
 end;
 
 function TTyCustomToolButton.PointInArrow(const X, Y: Integer): Boolean;
@@ -1928,9 +1968,10 @@ begin
   inherited CalculatePreferredSize(PreferredWidth, PreferredHeight, WithThemeSpace);
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
-  // DrawContent carves the arrow zone off the SAME content box, so the width has to carry it
-  // or AutoSize (and the size FLOOR that rides on this method) would report a fit while the
-  // chevron ate the caption. ArrowZoneWidth answers 0 for the styles that have no zone.
+  // #299: the arrow part is the trailing ArrowZoneWidth px from the edge and the main part
+  // keeps the padding on both its sides (SplitParts), so the width is padding + content +
+  // padding + the arrow part -- or AutoSize (and the size FLOOR that rides on this method)
+  // would report a fit while the chevron ate the caption. 0 for the styles without an arrow.
   Inc(PreferredWidth, ArrowZoneWidth(ppi));
   if PreferredWidth < 1 then PreferredWidth := 1;
 end;
@@ -1938,8 +1979,8 @@ end;
 procedure TTyCustomToolButton.DrawContent(APainter: TTyPainter; const AContentRect: TRect;
   const AStyle: TTyStyleSet);
 var
-  divX, zoneLeft, bw: Integer;
-  mainRect, arrowRect: TRect;
+  divX, bw, w: Integer;
+  mainRect, arrowRect, part, chevRect: TRect;
   pressed: TTyStyleSet;
   corners: TTyCorners;
   arrowInk: TTyColor;
@@ -1949,27 +1990,30 @@ begin
     inherited DrawContent(APainter, AContentRect, AStyle);
     Exit;
   end;
-  { The same ARBITRATED logical width ArrowZoneWidth converts (APainter.Scale IS that
-    MulDiv), so the drawn zone and the hit-tested zone are the same WIDTH — including when
-    the bar's DropDownWidth pins it away from the theme token — AND now at the same OFFSET:
-    both go through TyDropArrowZoneLeft over the padded content box. They used to differ,
-    this one measuring from the content box and IsInArrowZone from the control's right edge,
-    which left the divider and the first padding-width of drawn arrow beside it running the
-    PRIMARY action. Fixed on this control and TTyDropDownButton in the same change, because
-    the whole point of the shared rule is that they cannot disagree. }
-  zoneLeft := TyDropArrowZoneLeft(AContentRect.Left, AContentRect.Right,
-    APainter.Scale(DropArrowLogicalWidth));
-  if zoneLeft < 0 then
+  { #299. SplitParts over the box RenderTo painted: its width is the content box's right edge
+    plus the right padding RenderTo inset it by, its paddings the ones it inset (APainter.Scale
+    IS the MulDiv the hit test uses). The hit test reads the same routine, so the drawn
+    divider is the first pixel that answers, on either side. }
+  w := AContentRect.Right + APainter.Scale(AStyle.Padding.Right);
+  if not SplitParts(w, APainter.PPI, AContentRect.Left, APainter.Scale(AStyle.Padding.Right),
+    part, mainRect) then
   begin
     // No room for an arrow, so nothing hit-tests as one either: glyph + caption, full box.
     inherited DrawContent(APainter, AContentRect, AStyle);
     Exit;
   end;
+  arrowRect := Rect(part.Left, AContentRect.Top, part.Right, AContentRect.Bottom);
+  mainRect := GlyphArea(AContentRect, APainter.PPI);   // SplitParts' main part, as GlyphArea says
 
-  arrowRect := Rect(zoneLeft, AContentRect.Top, AContentRect.Right, AContentRect.Bottom);
-  mainRect := GlyphArea(AContentRect, APainter.PPI);   // ends at zoneLeft: the same rule
+  inherited DrawContent(APainter, mainRect, AStyle);   // glyph + caption in the main part
 
-  inherited DrawContent(APainter, mainRect, AStyle);   // glyph + caption in what is left
+  bw := 0;
+  if TyBorderVisible(AStyle) then bw := APainter.Scale(AStyle.BorderWidth);
+  { The chevron is centred in the arrow part inside the border: the part reaches the button's
+    edge, the border is the outer bw px of it. }
+  chevRect := arrowRect;
+  if chevRect.Left < bw then chevRect.Left := bw;
+  if chevRect.Right > w - bw then chevRect.Right := w - bw;
 
   { The DIVIDER is the visible half of the hit test: it is what tells a user that the right end
     of a tbsDropDown is a second target. tbsButtonDrop has one target, so it gets no divider —
@@ -1986,13 +2030,21 @@ begin
   if (FStyle = tbsDropDown) and PopoverDropped and not (tysDisabled in CurrentStates) then
   begin
     pressed := StyleInState(CurrentStates + [tysActive] - [tysNormal]);
-    bw := 0;
-    if TyBorderVisible(AStyle) then bw := APainter.Scale(AStyle.BorderWidth);
     corners := TyEffectiveCorners(AStyle);
-    corners.TL := 0;
-    corners.BL := 0;
+    { The arrow part, from its inner edge to the frame's inner edge; its corners at the
+      divider are square. }
+    if IsRightToLeft then
+    begin
+      corners.TR := 0;
+      corners.BR := 0;
+    end
+    else
+    begin
+      corners.TL := 0;
+      corners.BL := 0;
+    end;
     if tpBackground in pressed.Present then
-      APainter.FillBackground(Rect(arrowRect.Left, bw, ClientWidth - bw, ClientHeight - bw),
+      APainter.FillBackground(Rect(chevRect.Left, bw, chevRect.Right, ClientHeight - bw),
         pressed.Background, corners);
     arrowInk := pressed.TextColor;
   end
@@ -2000,26 +2052,30 @@ begin
     arrowInk := AStyle.TextColor;
   if FStyle = tbsDropDown then
   begin
-    divX := arrowRect.Left;
+    { The divider is the arrow part's inner edge: its first pixel from the main part. }
+    if IsRightToLeft then divX := arrowRect.Right - 1 else divX := arrowRect.Left;
     APainter.FillBackground(Rect(divX, arrowRect.Top + APainter.Scale(3),
       divX + 1, arrowRect.Bottom - APainter.Scale(3)),
       TyToolRuleFill(TyToolRuleInk(AStyle,
         ActiveController.Metric(TyToolRuleAlphaVar, TyToolRuleGhostAlpha))), 0);
   end;
-  TyDrawDropChevron(APainter, ActiveController, arrowRect, arrowInk);
+  TyDrawDropChevron(APainter, ActiveController, chevRect, arrowInk);
 end;
 
 function TTyCustomToolButton.GlyphArea(const AContentBox: TRect; APPI: Integer): TRect;
 var
-  zoneLeft: Integer;
+  padR: Integer;
+  arrow, main: TRect;
 begin
   Result := AContentBox;
   if not (FStyle in [tbsDropDown, tbsButtonDrop]) then Exit;
-  // DrawContent's own rule: TyDropArrowZoneLeft over the content box, the arbitrated width.
-  zoneLeft := TyDropArrowZoneLeft(AContentBox.Left, AContentBox.Right,
-    MulDiv(DropArrowLogicalWidth, APPI, 96));
-  if zoneLeft < 0 then Exit;   // no room for an arrow: the whole box
-  Result.Right := zoneLeft;
+  { #299. SplitParts' main part: the content box is the button inset by its padding, so the
+    button's width is its right edge plus the right padding. }
+  padR := MulDiv(CurrentStyle.Padding.Right, APPI, 96);
+  if not SplitParts(AContentBox.Right + padR, APPI, AContentBox.Left, padR, arrow, main) then
+    Exit;   // no room for an arrow: the whole box
+  Result.Left := main.Left;
+  Result.Right := main.Right;
 end;
 
 procedure TTyCustomToolButton.RenderSpaceHolder(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);

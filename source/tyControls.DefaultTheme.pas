@@ -442,6 +442,7 @@ begin
     '  --titlebar-icon-gap: 6px;' + LineEnding +
     '  --titlebar-icon-size: 16px;' + LineEnding +
     '  --titlebar-padding: 8px;' + LineEnding +
+    '  --toolbar-drop-arrow-width: 14px;' + LineEnding +
     '  --toolwindow-button-size: 22px;' + LineEnding +
     '  --toolwindow-content-min: 120px;' + LineEnding +
     '  --toolwindow-drop-size: 2px;' + LineEnding +

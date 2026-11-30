@@ -833,12 +833,14 @@ begin
     Render;
     AssertTrue('pinned 40: the split divider sits at x = W-40', ColumnHasDividerInk(W - 40));
     AssertFalse('...and not at the token''s inner edge',
-      ColumnHasDividerInk(W - TyDefaultDropArrowWidth));
+      ColumnHasDividerInk(W - TyDefaultToolDropArrowWidth));
 
+    { #299: a tool button's token is '--toolbar-drop-arrow-width' (default 14), measured from
+      the edge; it was '--drop-arrow-width' (18). }
     FBar.DropDownWidth := 0;
     Render;
     AssertTrue('token again: the divider is back at the token''s inner edge',
-      ColumnHasDividerInk(W - TyDefaultDropArrowWidth));
+      ColumnHasDividerInk(W - TyDefaultToolDropArrowWidth));
     AssertFalse('...and gone from W-40', ColumnHasDividerInk(W - 40));
     a.Free;   // before its controller
   finally
@@ -869,7 +871,7 @@ begin
   Ctl := TTyStyleController.Create(nil);
   img := nil;
   try
-    Ctl.LoadThemeCss(Format(':root { --drop-arrow-width: %dpx; }' +
+    Ctl.LoadThemeCss(Format(':root { --toolbar-drop-arrow-width: %dpx; }' +
       'TyButton { background: #000000; color: #FF0000; border-color: #00FF00; ' +
       'border-width: 0px; padding: 4px %dpx; font-size: 12px; }', [ArrowW, PadX]));
     a := TToolButtonAccess.Create(FForm);
@@ -907,11 +909,12 @@ begin
       if divX >= 0 then Break;
     end;
     AssertTrue('sanity: the tbsDropDown drew its split divider', divX >= 0);
-    { Stated as a number so the gap is visible in the source: the zone opens one arrow-width
-      in from the CONTENT edge (140-10-18 = 112). Measuring from the control edge would put
-      it at 122 — ten px of drawn arrow, divider included, that ran the primary action. }
-    AssertEquals('the divider sits one right-padding in from the control edge',
-      W - PadX - ArrowW, divX);
+    { Stated as a number so the rule is visible in the source. #299: a tool button's arrow part
+      is measured from the CONTROL edge, the right padding inside it (140-18 = 122); it used to
+      open one arrow-width in from the content edge (140-10-18 = 112). What this test is for is
+      unchanged: the drawn divider and the hit test meet at one pixel under a real padding. }
+    AssertEquals('the divider sits one arrow width in from the control edge',
+      W - ArrowW, divX);
 
     // THE EDGE PROBE: one px either side of the drawn boundary, never the middle.
     AssertTrue('the drawn divider IS the first pixel PointInArrow answers True for',
@@ -959,7 +962,7 @@ begin
   img := nil;
   try
     Ctl.LoadThemeCss(Format(
-      ':root { --drop-arrow-width: %dpx; }' +
+      ':root { --toolbar-drop-arrow-width: %dpx; }' +
       'TyButton { background: alpha(#FFFFFF, 0); color: #000000; border-color: #00FF00; ' +
       '  border-width: 0px; padding: 4px %dpx; font-size: 12px; }' +
       'TyButton.ghost { background: alpha(#FFFFFF, 0); color: #000000; ' +
@@ -984,7 +987,8 @@ begin
       + 'condition that used to make the divider invisible', 0, TyAlphaOf(a.CallBorderColor));
 
     padR := a.CallPadRight;
-    divX := W - padR - ArrowW;
+    AssertTrue('sanity: a real right padding', padR > 0);
+    divX := W - ArrowW;   // #299: the arrow part is measured from the edge, the padding inside it
 
     bmp := TBitmap.Create;
     try
@@ -1051,7 +1055,7 @@ begin
   img := nil;
   try
     Ctl.LoadThemeCss(Format(
-      ':root { --drop-arrow-width: %dpx; --tool-rule-alpha: 200; }' +
+      ':root { --toolbar-drop-arrow-width: %dpx; --tool-rule-alpha: 200; }' +
       'TyButton.ghost { background: alpha(#FFFFFF, 0); color: #000000; ' +
       '  border-color: alpha(#00FF00, 0); border-width: 0px; padding: 4px %dpx; ' +
       '  font-size: 12px; }', [ArrowW, PadX]));
@@ -1069,7 +1073,7 @@ begin
     a.SetBounds(0, 0, W, H);
     FBar.ForceLayout;
     AssertEquals('sanity: still the ghost variant', 'ghost', a.StyleClass);
-    divX := W - a.CallPadRight - ArrowW;
+    divX := W - ArrowW;   // #299: from the edge
 
     bmp := TBitmap.Create;
     try

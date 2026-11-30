@@ -62,7 +62,7 @@ uses tyControls.ToolBar, tyControls.Button;
 | `ButtonHeight` | `Integer` | 跟随密度轴 | 工具条的行高，也是按钮的统一逻辑高度：按钮（`TTyButton` 一族，含 `TTyToolButton`）和 `TTyToolSeparator` 排布时取这个高度；编辑框、下拉框等别的子控件保持自己的高度，在行里垂直居中。哪个工具需要的高度超过它（字号大、图标叠在标题上方、`--toolbar-icon-size` 给了大图标），整行按最高的那个算。3.0.5 以前这个值只决定行距，按钮保持各自的高度（#230）。**未显式赋值时跟随主题的 `--control-height`**（经典 24 / 现代 38），一经写入即固定并写进 `.lfm`。改值触发 `Relayout`。 |
 | `ButtonWidth` | `Integer` | 未设 = 无下限 | LCL 语义的**宽度下限**，不是统一宽度：比它窄的**真按钮**（`tbsButton` / `tbsCheck` / `tbsDropDown`——LCL 自己的样式集合，**不含** `tbsButtonDrop`）按此宽度排布，比它宽的保留自己的宽度。`AutoSize` 的按钮、占位样式、非 `TTyToolButton` 子控件一概不碰——四条豁免全是 LCL 的（`toolbar.inc` `CalculatePosition`）。**调低下限会还原各按钮自己的宽度**：工具条记着自己"借"出去的宽度（`FLentImages` 模式的宽度版），所以设计器里试一个值不会把 `.lfm` 里的宽度棘轮掉。与 `ButtonHeight` 同单位、同 `stored` 机制（写过才存）。**与 LCL 的差异**：LCL 未设时是主题化的 ~23px 下限（它的按钮宽度本来就逐次从内容推导）；这里按钮宽度是 `.lfm` 拥有的**设计值**，默认下限会悄悄改宽现存的每一条工具条，故未设 = 完全没有下限（读回 0）。 |
 | `ButtonSpacing` | `Integer` | `2` | 相邻工具项之间的水平间距（换行时也用作行间距）。改值触发 `Relayout`。 |
-| `DropDownWidth` | `Integer` | `0`（跟随令牌） | 两种下拉样式箭头区的**逻辑宽度**。`0`（默认）跟随主题令牌 `--drop-arrow-width`（全库尾随箭头共用的那一个）；正值则**钉住本条工具按钮**的箭头区——画出来的箭头区、`tbsDropDown` 的命中测试、首选宽度三者读的是**同一个**仲裁值（`DropArrowLogicalWidth`），一起动。这是标签条 `ImagesWidth` 的既有约定：0 = 跟令牌，非零 = 钉住。LCL 把 `tbsButtonDrop` 的箭头也钥在同一属性上（其 `ButtonDropWidth` 推导），这里两种样式读同一个值，有测试钉住。**碰不到**恰好摆在工具条上的 `TTyDropDownButton` / `TTyMenuButton`——那些不是工具按钮，箭头仍跟令牌。负值按 0 处理。 |
+| `DropDownWidth` | `Integer` | `0`（跟随令牌） | 两种下拉样式箭头区的**逻辑宽度**，从按钮边缘量起，右内边距算在里面。`0`（默认）跟随主题令牌 `--toolbar-drop-arrow-width`（缺省 14px）；正值钉住本条所有工具按钮的箭头区。画出来的箭头区、`tbsDropDown` 的命中测试、首选宽度读同一个值，一起动。0 跟令牌、非零钉住，和标签条的 `ImagesWidth` 一样。两种下拉样式读同一个值（LCL 的 `tbsButtonDrop` 也用这个属性）。摆在工具条上的 `TTyDropDownButton` / `TTyMenuButton` 不受影响，它们的箭头跟 `--drop-arrow-width`。负值按 0 处理。见下文「箭头区有多宽？」。 |
 | `List` | `Boolean` | `True`（**与 LCL 反向**） | LCL 的列表模式：`True` 图标在标题**旁边**（`glLeft`），`False` 图标叠在标题**上方**（`glTop`）。只下发给 `TTyToolButton`（LCL 的 `List` 也只够得着它的 `FButtons`），走 `AdoptGlyphLayout`——宿主自己写过 `GlyphLayout` 的工具项永远不碰（`AdoptShowCaption` 的同一契约）。**默认值与 LCL 反向，现在仍然保留**：`default` 指令决定省略了这个值的既有 `.lfm` 怎么读回，改掉它等于把现有的工具条全换成叠放。当初反向是因为叠放时没指定大小的图标会占满行高，标题没地方画；这一点 3.0.5 修了（#229）：这样的图标现在取行里除去标题那一行之后剩下的高度，最小 16，行高跟着长，所以 `List := False` 不必再配显式 `GlyphSize`。几种显示方式怎么搭配见 [第 3.1.3 节](#313-显示方式只显示图标图标配文字大图标)。另一处差异顺带记录：LCL 只在列表模式下承认逐按钮的 `ShowCaption=False`（"allow hide caption only in list mode"），这里**两种模式都承认**——既有机制本来就更强。 |
 | `Indent` | `Integer` | `4` | 工具条**前缘**（每行第一项之前）的留白，仅此而已。改值触发 `Relayout`。**曾经它还兼任上下内边距**，工具条自动增高时算的是 `Indent*2 + rows`，于是 `Indent := 24`（在 LCL 里是再普通不过的取值，用来给一个 logo 或前置标签让位）会静悄悄地把工具条撑高 48px、把所有工具往下推 24px——那不是任何 LCL 窗体设这个值时想要的。纵向留白现在是它自己的值（主题令牌 `--toolbar-pad-y`，缺省 4 = 原来 `Indent` 的缺省），两个旋钮各走各的。与 LCL 仍有一处不同：`TToolBar.Indent` 的缺省是 1，这里是 4。这一点是**有意保留**的——`default` 指令决定的是所有省略了该值的既有 `.lfm` 怎么被读回，改掉它等于给现存的每一条工具条重新缩进。从 LCL 移植、依赖缺省 1 的窗体请显式写 `Indent := 1`。 |
 | `Wrapable` | `Boolean` | `True` | 为 `True` 时，一行放不下的工具项自动折到下一行；`Align in [alTop, alBottom]` 时工具条随行数自动增高。改值触发 `Relayout`。**这只管"宽度不够时自动换行"这一条规则**，与"某一项强制另起一行"是两回事——后者走排布函数的 `ABreakBefore` 参数（见 [第 5.1 节](#51-排布函数-tytoolbarlayout)），且**两种模式下都生效**。 |
@@ -270,32 +270,23 @@ TTyToolButtonStyle = (tbsButton, tbsCheck, tbsDropDown, tbsSeparator, tbsDivider
 > `Style` 行掰回 8，设计值永远存不下来。交互式改 `Style` 照旧会吸附到 8 / 5——那正是这个属性在设计器里好用的原因。
 > 由 `TToolButtonTest.TestStreamedWidthOutranksTheStylesDefault` 钉住。
 
-> **箭头区有多宽？** 默认走主题度量 `--drop-arrow-width`（缺省 18px）——这正是 `TTyMenuButton` 用的
-> 同一个度量，所以全库的下拉箭头宽度是一个数、换肤一起动。宿主工具条可以用 `DropDownWidth`（LCL 把
-> 这个属性就放在**工具条**上）钉住本条的箭头区：`0`（默认）= 令牌做主，正值 = 本条工具按钮统一用这个
-> 逻辑宽度——标签条 `ImagesWidth` 的既有约定。三处读的是同一个仲裁值（按钮的 `DropArrowLogicalWidth`）：
-> 画出来的箭头区、命中测试、首选宽度，所以钉住之后三者一起动。
-> 命中测试与绘制走的是**同一个** `TyDropArrowZoneLeft`（`tyControls.DropButtons`）——和 `TTyDropDownButton`
-> 共用一条规则，两个控件不可能对"箭头区从哪开始"产生分歧。
+> **箭头区有多宽？** 按钮是主体，箭头是附件，所以箭头区窄。它是按钮**末端**的 W 个逻辑像素，
+> 从按钮**边缘**量起（边框盒）：右内边距算在 W 里面，不另加。W 取工具条的 `DropDownWidth`（大于 0 时），
+> 否则取主题令牌 `--toolbar-drop-arrow-width`，缺省 14px。单个按钮也能在自己的 `StyleOverride` 里写这个令牌。
 >
-> **原先那处偏差已修（两个控件在同一次改动里一起改）。** 从前命中区是从控件**右边缘**往回量的，
-> 而箭头画在**内容区**里——内容区已被主题的 `padding`（`--pad-button`，缺省 6px）内缩过。于是两者
-> 恰好错开一个右内边距：**画出来的那条分隔线、以及它右边那几像素画着箭头的地方，点下去走的是主操作**
-> ——用户按在写着"这里有菜单"的那条线上，得到的是一次保存。现在两边都过
-> `TyDropArrowZoneLeft(内容区左, 内容区右, 箭头设备宽)`，分隔线画在哪一列，哪一列就是第一个算命中的像素。
+> 剩下的是主体。主体两侧都保留按钮的内边距，图标、标题、色条排在里面，图标居中在主体里。
+> 44px 宽、只有图标的按钮：主体 30px，图标中心在 x = 15；箭头区 14px。箭头居中画在箭头区里，不压到边框。
+> `tbsDropDown` 的分隔线就是箭头区的内侧边，它所在那一列就是第一个算箭头的像素；`tbsButtonDrop` 没有分隔线。
 >
-> 命中区的**右**端是**控件边缘**而不是内容区右边缘：右内边距里没有墨，但它仍然是按钮的箭头那一头，
-> 排除掉只会把死区从箭头左边挪到右边。
+> 绘制、命中测试（`PointInArrow` 和点击路由）、弹出卡片时箭头区的按下外观、色条参照的主体区域、
+> 首选宽度和宽度下限，都读同一个例程（`SplitParts`）。首选宽度 = 内边距 + 内容 + 内边距 + W。
+> 从右到左时整个布局镜像一次：箭头区在左端。
 >
-> 钉住它的是**边缘探针**：`TToolBarMembersTest.TestDrawnDividerIsTheFirstHitPixelUnderRealPadding`
-> 先从真实渲染的像素里读出分隔线所在列，再断言 `PointInArrow` 在那一列为真、在它左边一列为假。
-> **中点探针抓不到这个 bug**——两个区在中间是重叠的，这正是它活了这么久的原因；同一节里的
-> `TestPinnedZoneMovesTheDrawnSplit` 为了算术干净把 padding 设成 0，而 padding 为 0 时两条规则**恰好重合**，
-> 所以它永远看不见这个问题。`TTyDropDownButton` 那边的对应探针在 `test.dropbuttons.pas` 的
-> `TDropArrowZoneEdgeTest`（含一个**真窗口**的点击验证）。
+> 主体装不下时（W 加两侧内边距已占满按钮）不画箭头，也不算命中，整个按钮面归主操作。
 >
-> 箭头装不下时（箭头宽 ≥ 内容区宽）**两边一起拒绝**：不画、也不算命中，整个按钮面归主操作。
-> 从前绘制那边是"折半"、命中那边是"拒绝"，在同一条规则下两者必须一致，取了更保守的那个。
+> `--drop-arrow-width`（缺省 18px）只管 `TTyMenuButton`、`TTyDropDownButton` 和下拉框，不再管工具按钮。
+> 钉住这些的测试在 `test.toolbar.arrowwidth.pas`，以及 `TToolBarMembersTest.TestDrawnDividerIsTheFirstHitPixelUnderRealPadding`
+> （从真实渲染里读出分隔线所在列，再断言 `PointInArrow` 在那一列为真、在它左边一列为假）。
 
 #### 3.2.2 自有 published 属性
 

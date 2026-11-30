@@ -368,8 +368,10 @@ begin
     AssertFalse('the glyph is left of the arrow zone',
       B.PointInArrow(B.GlyphDrawRect.Right - 1, 15));
     AssertTrue('which starts right after it', B.PointInArrow(B.Width - 1, 15));
-    AssertEquals('centred in the main area: content box 6..44 less an 18 px zone',
-      6 + (44 - 18), B.GlyphDrawRect.Left + B.GlyphDrawRect.Right);
+    { #299: the arrow part is the trailing 14 px from the edge, and the main part keeps its
+      6 px padding on both sides: content 6..(50 - 14 - 6) = 6..30. }
+    AssertEquals('centred in the main part: 6..30, beside a 14 px arrow part from the edge',
+      6 + (50 - 14 - 6), B.GlyphDrawRect.Left + B.GlyphDrawRect.Right);
   finally
     B.Free;
   end;
