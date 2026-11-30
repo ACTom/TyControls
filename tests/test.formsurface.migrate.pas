@@ -39,6 +39,7 @@ type
     procedure TestASurfaceThatDoesNotFillTheFormIsRefused;
     procedure TestAnAlignedControlBesideTheSurfaceIsRefused;
     procedure TestASurfaceWithAnEventHandlerIsRefused;
+    procedure TestAtDesignTimeTheMoveRaisesNoWarning;
   end;
 
 implementation
@@ -68,7 +69,24 @@ type
     Caption1: TTyLabel;
     Name1: TTyEdit;
     Ok: TTyButton;
+  protected
+    { the form's design-time warnings, counted instead of shown }
+    procedure ShowDesignWarning(const AText: string); override;
+  public
+    Warnings: Integer;
+    procedure Design;
   end;
+
+procedure TForm3x.ShowDesignWarning(const AText: string);
+begin
+  Inc(Warnings);
+end;
+
+{ The form and everything it owns as the designer holds them (csDesigning). }
+procedure TForm3x.Design;
+begin
+  SetDesigning(True, True);
+end;
 
 procedure ReadFormText(const AText: string; AForm: TComponent);
 var
@@ -657,6 +675,36 @@ begin
     f.Surface.Font.Size := 20;
     AssertFalse('a font of its own is refused too', TyDissolveFormSurface(f, nil, problem));
     AssertEquals('naming the font', Format(rsTySurfaceMoveOwnSetting, ['Font']), problem);
+  finally
+    f.Free;
+  end;
+end;
+
+{ Red while the move, in the designer, warns about each windowless control it puts on the form
+  ("a graphic control beside the Surface") or about the Surface it deletes ("and with it every
+  control it held"): neither is what happened. The form's warnings are counted, not shown. }
+procedure TDissolveSurfaceTest.TestAtDesignTimeTheMoveRaisesNoWarning;
+var
+  f: TForm3x;
+  lbl: TTyLabel;
+  problem: string;
+begin
+  f := NewFixture;
+  try
+    f.Design;
+    AssertTrue('the form is in the designer', csDesigning in f.ComponentState);
+    AssertTrue('and so is its label', csDesigning in f.Caption1.ComponentState);
+    { anti-vacuity: a label the user puts beside the Surface is warned about }
+    lbl := TTyLabel.Create(f);
+    lbl.Parent := f;
+    AssertEquals('anti-vacuity: the warning is counted', 1, f.Warnings);
+    lbl.Free;
+    f.Warnings := 0;
+    AssertTrue('dissolved', TyDissolveFormSurface(f, nil, problem));
+    Application.ProcessMessages;   // a queued "Surface deleted" warning would run here
+    AssertEquals('no warning while the controls move out', 0, f.Warnings);
+    AssertFalse('the guard is down again', f.MovingSurfaceControls);
+    AssertTrue('the label moved', f.Caption1.Parent = f);
   finally
     f.Free;
   end;

@@ -1239,10 +1239,8 @@ begin
   finally
     FMoved := nil;
   end;
-  { The form queues "you deleted the Surface and every control it held" when its Surface goes
-    at design time (TTyForm.Notification); here the controls are safe, so drop that message.
-    It is the only call a TTyForm queues. }
-  Application.RemoveAsyncCalls(form);
+  { No "you deleted the Surface" message follows: TyDissolveFormSurface holds the form's
+    MovingSurfaceControls up while it deletes the Surface. }
   Modified;
   if GetDesigner <> nil then
     GetDesigner.SelectOnlyThisComponent(form);

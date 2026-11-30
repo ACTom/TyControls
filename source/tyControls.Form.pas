@@ -556,6 +556,7 @@ type
       value and re-multiplying it per crossing is what made the bar grow without bound. }
     FTitleHeightLogical: Integer;
     FSurface: TTyCustomFormSurface;   // Phase 1: runtime child content-host (covers the WS_THICKFRAME dead band)
+    FMovingSurfaceControls: Boolean;  // see MovingSurfaceControls
     FMenuBar: TTyCustomMenuBar;       // the primary menu bar (shortcut dispatch / mac global bar)
     FTakenMenu: TMainMenu;            // #78: a menu taken out of Form.Menu; still serves its shortcuts
     FResizable: Boolean;              // window edge-resize opt-out (default True); see SetResizable
@@ -655,6 +656,9 @@ type
       Surface — is allowed, but a GRAPHIC (windowless) control there renders onto the form and is
       occluded by the Surface, so we warn the user to move it into the Surface. Runtime unaffected. }
     procedure InsertControl(AControl: TControl; Index: Integer); override;
+    { The form's design-time warnings (a graphic control beside the Surface, the Surface deleted)
+      as a modal message. Virtual so that a test can count them without a dialog. }
+    procedure ShowDesignWarning(const AText: string); virtual;
     { Non-mac: the associated menu bar owns shortcut dispatch — forward the key to
       its TMainMenu before the inherited (Form.Menu / action-list) handling. On mac
       the global Form.Menu already does this, so the override just calls inherited. }
@@ -788,6 +792,10 @@ type
       one honest query for tests and tooling. }
     function CurrentStyle: TTyStyleSet;
     function GetVersion: string;
+    { True while TyDissolveFormSurface moves the Surface's controls onto the form and deletes the
+      Surface (#302): what happens then is not the user placing a control beside the Surface or
+      deleting it with its controls, so the design-time warnings for those stay quiet. }
+    property MovingSurfaceControls: Boolean read FMovingSurfaceControls write FMovingSurfaceControls;
   published
     { Read-only library version (TyVersion); the design-time editor for this property opens
       the About dialog. }
@@ -3291,15 +3299,20 @@ begin
   // Surface-less form has no occlusion). The fired case is "form selected + double-click" — never a
   // live drag (which lands in the Surface), so a modal hint here is safe.
   if (csDesigning in ComponentState) and not (csLoading in ComponentState)
+     and not FMovingSurfaceControls
      and (FSurface <> nil) and (AControl <> nil) and (AControl <> FSurface)
      and (AControl is TGraphicControl) then
-    MessageDlg('TyControls',
-      Format(rsTyGraphicControlOnForm, [AControl.ClassName]), mtWarning, [mbOK], 0);
+    ShowDesignWarning(Format(rsTyGraphicControlOnForm, [AControl.ClassName]));
+end;
+
+procedure TTyForm.ShowDesignWarning(const AText: string);
+begin
+  MessageDlg('TyControls', AText, mtWarning, [mbOK], 0);
 end;
 
 procedure TTyForm.DoWarnSurfaceDeleted(Data: PtrInt);
 begin
-  MessageDlg('TyControls', rsTySurfaceDeleted, mtWarning, [mbOK], 0);
+  ShowDesignWarning(rsTySurfaceDeleted);
 end;
 
 procedure TTyForm.UpdateFollowWatch;
@@ -3388,7 +3401,7 @@ begin
       once the delete has finished. Undo restores by PASTING, which fires opInsert, not opRemove, so
       this cannot pop spuriously on Ctrl+Z. }
     if (csDesigning in ComponentState) and not (csDestroying in ComponentState)
-       and not (csLoading in ComponentState) then
+       and not (csLoading in ComponentState) and not FMovingSurfaceControls then
       Application.QueueAsyncCall(@DoWarnSurfaceDeleted, 0);
   end
   else if (Operation = opRemove) and (AComponent = FController) then

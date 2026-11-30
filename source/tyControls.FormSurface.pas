@@ -421,6 +421,9 @@ begin
     kids[i] := surf.Controls[i];
   zAt := AForm.GetControlIndex(surf);
 
+  { The form's design-time warnings (a windowless control put beside the Surface, the Surface
+    deleted with its controls) describe a user's mistake, not this move: keep them quiet. }
+  if AForm is TTyForm then TTyForm(AForm).MovingSurfaceControls := True;
   AForm.DisableAlign;
   try
     { The Surface fills the form's client from its origin (checked above), so a child's bounds
@@ -447,6 +450,7 @@ begin
       order[i].TabOrder := i;
   finally
     AForm.EnableAlign;
+    if AForm is TTyForm then TTyForm(AForm).MovingSurfaceControls := False;
   end;
   Result := True;
 end;
