@@ -425,7 +425,7 @@ BtnHighlight.ColorBarColor := clNone;     // 「无高亮」:空心框
   实际的事件顺序是卡片窗口先失去激活,然后按钮才收到按下、抬起、`Click`。卡片发现按下落在弹出它的按钮上,就先不关,
   等按钮的 `Click` 来关。点在分裂按钮的**主区**上:卡片关掉,主区的 `OnClick` 照常执行。按下后拖出按钮再松开:没有 `Click`,
   这一下就当点击别处,卡片关掉。
-- **键盘**:`Alt+↓` 开/关;`tbsButtonDrop` 上空格、回车也开/关;`tbsDropDown` 上空格、回车仍是主区的点击。卡片里的 Escape 归卡片。
+- **键盘**:`Alt+↓` 开/关——只在有东西可弹(`DropdownMenu` 或 `DropdownPopover`)的 `tbsDropDown` / `tbsButtonDrop` 上,做的事和鼠标点弹出区一样(`tbsButtonDrop` 也照常触发 `OnClick`);什么都没挂时按键原样交给 `OnKeyDown`;`tbsButtonDrop` 上空格、回车也开/关;`tbsDropDown` 上空格、回车仍是主区的点击。卡片里的 Escape 归卡片。
 - **按下外观**:卡片开着时 `tbsButtonDrop` 整个按钮画成按下(`:active`),`tbsDropDown` 只有箭头区画成按下。
 - **不归按钮所有**:两边互相 `FreeNotification`,哪个先释放都不会留下悬空引用。卡片的 `OnShow` / `OnHide` 仍归你,按钮用的是卡片的
   `AddObserver`。

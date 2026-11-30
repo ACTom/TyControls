@@ -49,6 +49,7 @@ type
     { Mouse up at (AX, AY); a release on the button is followed by its Click, as LCL does. }
     procedure Release(AX, AY: Integer);
     procedure Key(AKey: Word; AShift: TShiftState);
+    procedure KeyDownForTest(var AKey: Word; AShift: TShiftState);
     function States: TTyStateSet;
     procedure PaintTo(ACanvas: TCanvas);
   end;
@@ -76,6 +77,8 @@ type
     FPop: TPopHeadless;
     FClicks: Integer;
     FArrowClicks: Integer;
+    FKeyDowns: Integer;
+    procedure CountKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure CountClick(Sender: TObject);
     procedure CountArrowClick(Sender: TObject);
     { A whole press and release in the arrow zone / the main area, preceded -- when the popover
@@ -98,6 +101,7 @@ type
     procedure TestReleaseOffTheButtonDismissesWhenTheClickIsOver;
     procedure TestPressDecidedAtMouseDown;
     procedure TestKeyboardToggles;
+    procedure TestAltDownDoesWhatTheArrowDoes;
     procedure TestPressedLookWhileUp;
     procedure TestArrowZoneDrawnPressedWhileUp;
     procedure TestFreeingThePopoverClearsTheProperty;
@@ -194,6 +198,11 @@ begin
   KeyDown(k, AShift);
   k := AKey;
   KeyUp(k, AShift);
+end;
+
+procedure TDropTool.KeyDownForTest(var AKey: Word; AShift: TShiftState);
+begin
+  KeyDown(AKey, AShift);
 end;
 
 function TDropTool.States: TTyStateSet;
@@ -444,6 +453,77 @@ begin
   FBtn.Key(VK_RETURN, []);
   AssertFalse('Enter closes it', FPop.Showing);
   AssertEquals('shown twice by Alt+Down and Space', 2, FBtn.Shown);
+end;
+
+procedure TToolButtonDropdownPopoverTest.CountKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  Inc(FKeyDowns);
+end;
+
+{ Turns red when Alt+Down is taken on a button with nothing to drop (it fired OnArrowClick and
+  ate the key, which the host's OnKeyDown used to see), or when it does anything but what the
+  click in the drop zone does for that style -- OnArrowClick on a tbsButtonDrop, which a click
+  never fires, or no OnClick where a click fires one. Every style against a menu, a popover and
+  neither. }
+procedure TToolButtonDropdownPopoverTest.TestAltDownDoesWhatTheArrowDoes;
+const
+  STYLES: array[0..3] of TTyToolButtonStyle = (tbsButton, tbsCheck, tbsDropDown, tbsButtonDrop);
+var
+  si, what: Integer;
+  m: TTyPopupMenu;
+  k: Word;
+  mClicks, mArrows, mShown: Integer;
+  mMenu: Boolean;
+  tag: string;
+begin
+  m := TTyPopupMenu.Create(FForm);
+  FBtn.OnKeyDown := @CountKeyDown;
+  for si := 0 to High(STYLES) do
+    for what := 0 to 2 do   // 0 menu, 1 popover, 2 neither
+    begin
+      case what of
+        0: tag := 'menu';
+        1: tag := 'popover';
+      else
+        tag := 'neither';
+      end;
+      tag := Format('style %d, %s', [Ord(STYLES[si]), tag]);
+      FBtn.Style := STYLES[si];
+      FBtn.Down := False;
+      if what = 0 then FBtn.DropdownMenu := m else FBtn.DropdownMenu := nil;
+      if what = 1 then FBtn.DropdownPopover := FPop else FBtn.DropdownPopover := nil;
+      // What the mouse does in the drop zone (the arrow of a split button, else the face).
+      FClicks := 0; FArrowClicks := 0; FBtn.Shown := 0; FKeyDowns := 0;
+      ClickAt(ArrowX);
+      mClicks := FClicks; mArrows := FArrowClicks; mShown := FBtn.Shown;
+      mMenu := FBtn.RequestedPopup;
+      FPop.Hide;
+      FBtn.Down := False;
+      // And Alt+Down.
+      FClicks := 0; FArrowClicks := 0; FBtn.Shown := 0; FKeyDowns := 0;
+      k := VK_DOWN;
+      FBtn.KeyDownForTest(k, [ssAlt]);
+      if (STYLES[si] in [tbsDropDown, tbsButtonDrop]) and (what < 2) then
+      begin
+        AssertEquals(tag + ': handled, the key is taken', 0, k);
+        AssertEquals(tag + ': and the host''s OnKeyDown does not see it', 0, FKeyDowns);
+        AssertEquals(tag + ': OnClick as the click', mClicks, FClicks);
+        AssertEquals(tag + ': OnArrowClick as the click', mArrows, FArrowClicks);
+        AssertEquals(tag + ': the popover as the click', mShown, FBtn.Shown);
+        AssertEquals(tag + ': the menu as the click', mMenu, FBtn.RequestedPopup);
+        AssertTrue(tag + ': something dropped', (FBtn.Shown = 1) or FBtn.RequestedPopup);
+      end
+      else
+      begin
+        AssertEquals(tag + ': nothing to drop, the key is untouched', VK_DOWN, k);
+        AssertEquals(tag + ': the host''s OnKeyDown sees it', 1, FKeyDowns);
+        AssertEquals(tag + ': no OnArrowClick', 0, FArrowClicks);
+        AssertEquals(tag + ': no OnClick', 0, FClicks);
+        AssertEquals(tag + ': nothing shown', 0, FBtn.Shown);
+      end;
+      FPop.Hide;
+    end;
 end;
 
 { Turns red when a tbsButtonDrop is not drawn pressed (:active) while its popover is up, or

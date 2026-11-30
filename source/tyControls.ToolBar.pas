@@ -134,6 +134,8 @@ type
       left button went down -- the press that closes it must not open it again. }
     FDropdownPopover: TTyCustomPopover;
     FPopoverUpAtDown: Boolean;
+    { True while Alt+Down runs the click router as a click in the drop zone (KeyDown). }
+    FKeyArrow: Boolean;
     FGrouped: Boolean;
     FAllowAllUp: Boolean;
     FWrap: Boolean;
@@ -1435,14 +1437,22 @@ end;
 
 procedure TTyCustomToolButton.KeyDown(var Key: Word; Shift: TShiftState);
 begin
+  { Only when there is something to drop: a button with neither a menu nor a popover leaves the
+    key alone, for the host's OnKeyDown, as it always did. Then exactly what a click in the
+    drop zone does for this style -- the click router with the press counted as one in the
+    arrow (FKeyArrow): a tbsDropDown drops (or closes) and fires nothing else, a tbsButtonDrop
+    drops and fires OnClick, as its click does. }
   if (Key = VK_DOWN) and (ssAlt in Shift) and IsEnabled
-     and (FStyle in [tbsDropDown, tbsButtonDrop]) then
+     and (FStyle in [tbsDropDown, tbsButtonDrop])
+     and ((FDropdownMenu <> nil) or (FDropdownPopover <> nil)) then
   begin
     Key := 0;
-    if PopoverDropped then
-      FDropdownPopover.Hide
-    else if not CheckDropdown then
-      ArrowClick;   // what the arrow does when it drops nothing
+    FKeyArrow := True;
+    try
+      Click;
+    finally
+      FKeyArrow := False;
+    end;
     Exit;
   end;
   inherited KeyDown(Key, Shift);
@@ -1835,7 +1845,7 @@ begin
   // Decide from the mouse-DOWN position, then consume it: the next Click without a fresh
   // MouseDown (keyboard, mnemonic) is a primary click by definition.
   fromMouse := FDownX >= 0;
-  inArrow := fromMouse and IsInArrowZone(FDownX);
+  inArrow := (fromMouse and IsInArrowZone(FDownX)) or FKeyArrow;   // #296: Alt+Down
   FDownX := -1;
 
   { #296. A click on a drop-down button while its popover is up closes it, and that is all it
