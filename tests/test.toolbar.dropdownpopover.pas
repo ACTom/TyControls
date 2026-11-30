@@ -116,6 +116,16 @@ type
     procedure TestFreeingTheButtonUnregistersEvenAfterTargetCleared;
     procedure TestObserverHookLeavesOnShowAndOnHideToTheHost;
     procedure TestStreamsByNameInAForm;
+    procedure TestPrimaryClickIsTheOneOrdinaryClick;
+  end;
+
+  { A tool button that counts its ordinary clicks (PrimaryClick) and may swallow them. }
+  TPrimaryTool = class(TDropTool)
+  protected
+    procedure PrimaryClick; override;
+  public
+    Primary: Integer;
+    Swallow: Boolean;
   end;
 
 implementation
@@ -1046,6 +1056,47 @@ begin
     b.Free;
     pop.Free;
   end;
+end;
+
+{ ---- TPrimaryTool ---- }
+
+procedure TPrimaryTool.PrimaryClick;
+begin
+  Inc(Primary);
+  if not Swallow then inherited PrimaryClick;
+end;
+
+{ Turns red when the router does not run the ordinary click (OnClick, the action) through the
+  virtual PrimaryClick -- a descendant that acts on a click before OnClick (the colour tool
+  button) then has no place to do it -- or runs it for an arrow click. }
+procedure TToolButtonDropdownPopoverTest.TestPrimaryClickIsTheOneOrdinaryClick;
+var
+  b: TPrimaryTool;
+begin
+  b := TPrimaryTool.Create(FForm);
+  b.Parent := FForm;
+  b.Style := tbsDropDown;
+  b.Caption := 'B';
+  b.SetBounds(10, 50, BtnW, BtnH);
+  b.OnClick := @CountClick;
+  b.Press(5, BtnH div 2);
+  b.Release(5, BtnH div 2);
+  AssertEquals('a main-area click is one PrimaryClick', 1, b.Primary);
+  AssertEquals('which runs OnClick', 1, FClicks);
+  b.Press(BtnW - 3, BtnH div 2);
+  b.Release(BtnW - 3, BtnH div 2);
+  AssertEquals('an arrow click is not', 1, b.Primary);
+  b.Swallow := True;
+  b.Press(5, BtnH div 2);
+  b.Release(5, BtnH div 2);
+  AssertEquals('an override that does not call inherited', 2, b.Primary);
+  AssertEquals('keeps OnClick from running', 1, FClicks);
+  b.Swallow := False;
+  b.Style := tbsButtonDrop;
+  b.Press(5, BtnH div 2);
+  b.Release(5, BtnH div 2);
+  AssertEquals('a tbsButtonDrop click drops and then clicks', 3, b.Primary);
+  AssertEquals('OnClick as before', 2, FClicks);
 end;
 
 initialization

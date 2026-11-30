@@ -285,6 +285,13 @@ type
       button has a window -- the seam CheckMenuDropdown has, so a headless caller learns the
       decision with nothing popped on a screen. Override to place it some other way. }
     procedure ShowDropdownPopover; virtual;
+    { The ordinary click, once Click has routed a press to it: the inherited Click (the form's
+      ModalResult, OnClick, the action). Click calls it for a press on the main area (a
+      tbsCheck has flipped Down by then) and, after the drop, for any press on a
+      tbsButtonDrop; never for the arrow zone. Virtual: a descendant that acts on a click
+      before OnClick and the action runs -- the colour tool button applies its colour --
+      overrides it; one that does not call inherited swallows OnClick and the action. }
+    procedure PrimaryClick; virtual;
     { #296. ITyPopoverObserver: repaint when DropdownPopover goes up or down; and a press on
       this button (a drop-down style) is the button's to answer, not a click outside. }
     procedure PopoverShowingChanged(APopover: TTyCustomPopover);
@@ -1873,7 +1880,7 @@ begin
     // freed memory if it ran last. A tbsButtonDrop drops its popover when it has no menu
     // (#296); a tbsButton drops only a menu.
     if FStyle = tbsButtonDrop then CheckDropdown else CheckMenuDropdown;
-    inherited Click;
+    PrimaryClick;
     Exit;
   end
   else if inArrow then
@@ -1885,6 +1892,11 @@ begin
   end;
 
   if FStyle = tbsCheck then Down := not Down;   // SetDown releases the group
+  PrimaryClick;
+end;
+
+procedure TTyCustomToolButton.PrimaryClick;
+begin
   inherited Click;
 end;
 
