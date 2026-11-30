@@ -68,6 +68,7 @@ type
     procedure Sel(AAnchor, ACaret: TTyRichPos);
     procedure Drag(AX, AY, ADX, ADY: Integer; AShift: TShiftState = []);
     function FitSampleColumn(const AItems: array of string; APPI, AZoom: Integer): string;
+    procedure TitleRowFit(AMerged: Boolean);
     function FitLongestLine(const AItems: array of string; APPI, AZoom: Integer;
       AState: Integer; out AEdge0: Integer): string;
     procedure CheckRowBand(const AWhat: string; const ARtf: RawByteString;
@@ -91,6 +92,8 @@ type
     procedure TestAFittedColumnTakesItsCellsLongestLine;
     procedure TestTheFitMeasuresTheRowsItChanges;
     procedure TestTheFitIsTheSameWhateverTheAlignment;
+    procedure TestAWideTitleRowDoesNotWidenAColumn;
+    procedure TestAnEmptyIndentedParagraphAsksForNothing;
     procedure TestRowEdgeSetsAtLeast;
     procedure TestTheRowBandIsItsLineAndJustBelowIt;
     procedure TestEscAndNoMoveChangeNothing;
@@ -938,6 +941,7 @@ begin
       parts.Delimiter := '|';
       parts.StrictDelimiter := True;
       parts.DelimitedText := s;
+      if parts.Count = 0 then parts.Add('');
       for k := 0 to parts.Count - 1 do
       begin
         if k > 0 then B.Paragraph;
@@ -1115,6 +1119,98 @@ begin
         end;
       end;
   AssertEquals('the fit by alignment', '', bad);
+end;
+
+{ A fit measures the cells whose width it changes. Row 0 is a title in a cell of its own over
+  the whole table (one wide cell 0 .. 6000 twips, or - AMerged - two cells merged across, as
+  \clmgf / \clmrg store it), rows 1 and 2 have two cells (0 .. 2000 .. 4000). The edge at 2000 of
+  row 1 is double clicked: the first column of rows 1 and 2 is as wide as its own longest cell,
+  not as the title is long. }
+procedure TTyRichTableResizeTest.TitleRowFit(AMerged: Boolean);
+var
+  rtf: string;
+  t, f, l, r, i, y, e0, e1, e2: Integer;
+  b2: TIntArray;
+  a, z: TRect;
+begin
+  rtf := '{\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}\pard before\par ';
+  if AMerged then
+    rtf := rtf + '\trowd\trgaph108\clmgf\cellx2000\clmrg\cellx4000\cellx6000' +
+      '\pard\intbl Quarterly sales of the northern region, 2026\cell \cell \cell \row '
+  else
+    rtf := rtf + '\trowd\trgaph108\cellx6000\pard\intbl Quarterly sales of the northern ' +
+      'region, 2026\cell \row ';
+  rtf := rtf + '\trowd\trgaph108\cellx2000\cellx4000\pard\intbl Item\cell Count\cell \row ' +
+    '\trowd\trgaph108\cellx2000\cellx4000\pard\intbl Pencil\cell 12\cell \row \pard after\par}';
+  FreeAndNil(FRich);
+  GRealDevice := True;
+  try
+    FRich := TResizeRich.Create(nil);
+  finally
+    GRealDevice := False;
+  end;
+  FRich.Refusals := TStringList.Create;
+  FRich.Controller := FCtl;
+  FRich.OnEditRefused := @FRich.Refused;
+  FRich.Font.PixelsPerInch := 96;
+  FRich.WrapMode := rwmWindow;
+  FRich.SetBounds(0, 0, 1400, 500);
+  LoadRtf(rtf);
+  t := -1;
+  for i := 0 to FRich.Document.Text.ParaCount - 1 do
+    if FRich.Document.CellAt(i) <> nil then
+    begin
+      t := i;
+      Break;
+    end;
+  AssertTrue('a table', t >= 0);
+  AssertTrue('row 1', FRich.Document.TableCellParas(t, 1, 0, f, l));
+  a := FRich.PositionRect(FRich.Document.Text.ParaStart(f), False);
+  y := (a.Top + a.Bottom) div 2;
+  b2 := Bands(y);
+  AssertTrue('the edges', Length(b2) >= 2);
+  FRich.SelStart := 0;
+  FRich.Press(b2[1], y);
+  FRich.Release(b2[1], y);
+  FRich.Press(b2[1], y, [ssDouble]);
+  FRich.Release(b2[1], y);
+  FRich.UpdateView;
+  FRich.Document.TableCellParas(t, 1, 0, f, l);
+  e1 := FRich.Document.CellAt(f).Row.CellEdges[0];
+  FRich.Document.TableCellParas(t, 2, 0, f, l);
+  e2 := FRich.Document.CellAt(f).Row.CellEdges[0];
+  AssertTrue(Format('row 1: as wide as "Pencil" asks, not as the title (%d)', [e1]),
+    (e1 > 500) and (e1 < 1300));
+  AssertEquals('row 2 as row 1', e1, e2);
+  for r := 1 to 2 do
+  begin
+    FRich.Document.TableCellParas(t, r, 0, f, l);
+    a := FRich.PositionRect(FRich.Document.Text.ParaStart(f), False);
+    z := FRich.PositionRect(FRich.Document.Text.ParaStart(f) + FRich.Document.Text.ParaLength(f) - 1, False);
+    AssertEquals(Format('row %d on a line', [r]), a.Top, z.Top);
+  end;
+  if not AMerged then
+  begin
+    FRich.Document.TableCellParas(t, 0, 0, f, l);
+    e0 := FRich.Document.CellAt(f).Row.CellEdges[0];
+    AssertEquals('the title row keeps its wide cell', 6000, e0);
+  end;
+end;
+
+procedure TTyRichTableResizeTest.TestAWideTitleRowDoesNotWidenAColumn;
+begin
+  TitleRowFit(False);
+  TitleRowFit(True);
+end;
+
+{ An empty paragraph asks for nothing, with an indent or without. }
+procedure TTyRichTableResizeTest.TestAnEmptyIndentedParagraphAsksForNothing;
+var
+  e0, e1: Integer;
+begin
+  FitLongestLine(['a', 'b'], 96, 100, 0, e0);
+  FitLongestLine(['a', 'b', '>'], 96, 100, 0, e1);
+  AssertEquals('the empty cell with an indent', e0, e1);
 end;
 
 { The rows the fit measures are the rows that get the width: with the first two cells selected,

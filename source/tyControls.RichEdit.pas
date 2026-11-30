@@ -24018,6 +24018,31 @@ begin
   end;
 end;
 
+{ True: cell AIndex of ARow is the cell a fit of one column changes - the cell whose right edge
+  is at ARight (within CRichSharedEdgeTwips, as the edge command takes it) and whose left edge is
+  the column's ALeft, AFirst: the column is the row's first (it starts at the table's left) -
+  and it is no merged box over several columns (a cell merged across, as the file stores it
+  or one wide cell, is left out of a single column's fit, as Word does). }
+function TyFitCellOfColumn(ARow: TTyRichRow; AIndex, ARight, ALeft: Integer; AFirst: Boolean): Boolean;
+var
+  e: TTyRichEdges;
+  l: Integer;
+begin
+  Result := False;
+  e := ARow.CellEdges;
+  if (AIndex < 0) or (AIndex > High(e)) then Exit;
+  if Abs(e[AIndex] - ARight) > CRichSharedEdgeTwips then Exit;
+  if TyRichCellHMerge(ARow, AIndex) <> rcmNone then Exit;
+  if AIndex = 0 then
+  begin
+    if not AFirst then Exit;
+    Exit(True);
+  end;
+  if AFirst then Exit;
+  l := e[AIndex - 1];
+  Result := Abs(l - ALeft) <= CRichSharedEdgeTwips;
+end;
+
 { The width paragraph APara asks to stand on lines of its own (raster pixels): laid out
   without wrapping, each of its lines - a forced line break ends one - from the left of the
   text area to the end of its last character (the indents, tabs and the spaces between words
@@ -24090,7 +24115,8 @@ function TTyCustomRichEdit.FitWidthOf(APara, ACell: Integer; out AWidth: Integer
 var
   info: TTyRichTableInfo;
   pos: TTyRichPos;
-  r0, r1, k, ri, n, w, widest, lft, cap: Integer;
+  r0, r1, k, ri, n, w, widest, lft, cap, j, leftRef: Integer;
+  anyCell: Boolean;
   c, rc: TTyRichCell;
   row, cur: TTyRichRow;
   edges: TTyRichEdges;
@@ -24102,11 +24128,13 @@ begin
   if not EdgeRows(APara, True, pos, r0, r1) then Exit;
   if not FDoc.TableInfoAt(APara, info) then Exit;
   widest := 0;
+  anyCell := False;
   FDoc.BeginRead;
   try
     row := FDoc.CellAt(APara).Row;
     edges := row.CellEdges;
     if (ACell < 0) or (ACell >= Length(edges)) then Exit;
+    if ACell = 0 then leftRef := row.Format.Row.LeftTwips else leftRef := edges[ACell - 1];
     // the rows r0 .. r1 of the table, counted as its paragraphs go
     ri := -1;
     cur := nil;
@@ -24121,14 +24149,19 @@ begin
       end;
       if ri < r0 then Continue;
       if ri > r1 then Break;
-      if rc.Index <> ACell then Continue;
+      // (the cells whose width the fit changes: those the edge command moves the edge of)
+      j := rc.Index;
+      if not TyFitCellOfColumn(cur, j, edges[ACell], leftRef, ACell = 0) then Continue;
+      anyCell := True;
+      // (an empty paragraph asks for nothing)
+      if FDoc.Text.ParaLength(k) = 0 then Continue;
       w := WidestLine(k);
-      if ACell = 0 then n := cur.CellEdges[0] - cur.Format.Row.LeftTwips
-      else if ACell < cur.CellCount then n := cur.CellEdges[ACell] - cur.CellEdges[ACell - 1]
+      if j = 0 then n := cur.CellEdges[0] - cur.Format.Row.LeftTwips
+      else if j < cur.CellCount then n := cur.CellEdges[j] - cur.CellEdges[j - 1]
       else n := 1;
-      p := TyRichEffectiveCellProps(cur.Format, Math.Min(ACell, cur.CellCount - 1), n);
-      if ACell = 0 then lft := cur.Format.Row.LeftTwips
-      else if ACell <= cur.CellCount then lft := cur.CellEdges[ACell - 1]
+      p := TyRichEffectiveCellProps(cur.Format, Math.Min(j, cur.CellCount - 1), n);
+      if j = 0 then lft := cur.Format.Row.LeftTwips
+      else if j <= cur.CellCount then lft := cur.CellEdges[j - 1]
       else lft := 0;
       // (the twips the pixels come to, then as many more as the layout's own roundings need)
       w := CellTwipsForText(lft, Math.Max(0, p.Pad[rcsLeft]), Math.Max(0, p.Pad[rcsRight]), w,
@@ -24144,7 +24177,8 @@ begin
   finally
     FDoc.EndRead;
   end;
-  if c = nil then Exit;
+  // (no cell of the column to measure - the edge is a merged box's: nothing to fit)
+  if (c = nil) or not anyCell then Exit;
   AWidth := widest;
   Result := True;
 end;
@@ -24284,7 +24318,7 @@ var
     its narrowest - and its content's width, AKeepContent }
   function Floor(AOld, AShift: Integer): Integer;
   var
-    r, j, l, k, ri, wc, n: Integer;
+    r, j, l, k, ri, wc, n, leftRef: Integer;
     e: TTyRichEdges;
     rc: TTyRichCell;
     cur: TTyRichRow;
@@ -24303,6 +24337,7 @@ var
         end;
     end;
     if not AKeepContent or not haveInfo then Exit;
+    if c = 0 then leftRef := row.Format.Row.LeftTwips else leftRef := edges[c - 1];
     // (the content of each such cell: the table's paragraphs of rows r0 .. r1)
     ri := -1;
     cur := nil;
@@ -24319,7 +24354,7 @@ var
       if ri > r1 then Break;
       e := cur.CellEdges;
       j := rc.Index;
-      if (j > High(e)) or (Abs(e[j] - AOld) > CRichSharedEdgeTwips) then Continue;
+      if not TyFitCellOfColumn(cur, j, AOld, leftRef, c = 0) then Continue;
       if FDoc.Text.ParaLength(k) = 0 then Continue;
       if j = 0 then l := cur.Format.Row.LeftTwips else l := e[j - 1];
       n := e[j] - l;
