@@ -198,6 +198,7 @@ type
     procedure TestRightToLeftMirrorsTheLines;
     procedure TestDashedLinesKeepTheirPlaceWhenTheGridScrolls;
     procedure TestAnEmptyTreeCellShowsItsMark;
+    procedure TestTheBoxFitsItsSlot;
     procedure TestTheMarkKeepsItsPlaceInACellUnderTheFrozenColumns;
     procedure TestTheMarkKeepsItsPlaceInARowPartlyInView;
     { T5: keys and double-click (#281) }
@@ -1951,6 +1952,58 @@ begin
       a.Free;
       b.Free;
     end;
+    FreeAndNil(FG);
+  end;
+end;
+
+{ Breaks when the boxed +/- keeps its fixed 9 px (TyTreeBoxHalf alone, in DrawTreeMark) where
+  its slot is smaller: a TreeIndent below 9, or a slot cut short by a narrow column. }
+procedure TTyGridTreeTest.TestTheBoxFitsItsSlot;
+var
+  pass, x, y, n: Integer;
+  bmp: TBGRABitmap;
+  band, tg, box: TRect;
+begin
+  for pass := 0 to 2 do
+  begin
+    MakeWideFour;
+    FG.StyleOverride := '--grid-tree-expander: plus-minus; --grid-tree-lines-color: #ff0000';
+    case pass of
+      0: ;                                          { room: the default size }
+      1: FG.TreeIndent := 7;                        { a slot of 7 px }
+      2: TTyColumn(FG.Header.Columns.Items[0]).Width := 28;   { level 1's slot cut to 12 px }
+    end;
+    band := FG.CellVisibleRect(0, 1);             { row 1: a level 1 node }
+    tg := FG.TreeToggleRect(1);
+    bmp := FG.Render;
+    try
+      box := Rect(MaxInt, MaxInt, -1, -1);
+      n := 0;
+      for y := band.Top to band.Bottom - 1 do
+        for x := 0 to FG.Width - 1 do
+          if IsRed(bmp, x, y) then
+          begin
+            Inc(n);
+            if x < box.Left then box.Left := x;
+            if x >= box.Right then box.Right := x + 1;
+            if y < box.Top then box.Top := y;
+            if y >= box.Bottom then box.Bottom := y + 1;
+          end;
+    finally
+      bmp.Free;
+    end;
+    AssertTrue('pass ' + IntToStr(pass) + ': a box is drawn', n > 0);
+    AssertTrue(Format('pass %d: the box (%d,%d,%d,%d) is inside what is clicked (%d,%d,%d,%d)',
+      [pass, box.Left, box.Top, box.Right, box.Bottom, tg.Left, tg.Top, tg.Right, tg.Bottom]),
+      (box.Left >= tg.Left) and (box.Right <= tg.Right) and (box.Top >= tg.Top)
+      and (box.Bottom <= tg.Bottom));
+    case pass of
+      0: AssertEquals('pass 0: the default 9 px', 9, box.Right - box.Left);
+      1: AssertTrue('pass 1: no wider than the slot', box.Right - box.Left <= 7);
+      2: AssertTrue('pass 2: inside the column', box.Right <= band.Left + 28);
+    end;
+    AssertEquals('pass ' + IntToStr(pass) + ': square',
+      box.Right - box.Left, box.Bottom - box.Top);
     FreeAndNil(FG);
   end;
 end;
