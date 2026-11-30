@@ -134,6 +134,13 @@ type
     procedure HookReenterCollapsed(Sender: TObject; AGroupIndex: Integer);
     procedure HookReenterRead(G: TGroupGrid; ACol, ARow: Integer);
     procedure CheckIndex(Sender: TObject; AGroupIndex: Integer);
+  private
+    FVirt: array of string;      { HookVirtText's column 1 }
+    FCustomValue: Double;        { what HookCustomValue answers }
+    { column 0 'A' / 'B' by row parity, column 1 FVirt }
+    procedure HookVirtText(Sender: TObject; ACol, ARow: Integer; var AText: string);
+    procedure HookCustomValue(Sender: TObject; ACol, AGroupIndex: Integer;
+      const ARows: array of Integer; var AValue: Double; var AText: string);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -154,6 +161,9 @@ type
     procedure TestGroupFootersStreams;
     { --- G2: subtotals computed once (#272) --- }
     procedure TestASecondPaintAsksNoCellOutsideTheView;
+    procedure TestAVirtualGridKeepsNoSubtotal;
+    procedure TestACustomSubtotalIsNotKept;
+    procedure TestCalcFooterDropsTheColumnsSubtotals;
     procedure TestSubtotalFollowsAnEdit;
     procedure TestSubtotalFollowsAFilterAndAKind;
     procedure TestAGroupValueIsAskedOfTheCurrentGroups;
@@ -898,7 +908,9 @@ end;
 
 { ==== G2: subtotals computed once (#272) ==== }
 
-{ Red if GroupAggregateValue adds the group's rows up again on every paint (no cache). }
+{ Red if GroupAggregateValue adds the group's rows up again on every paint (no cache). The
+  cells are stored -- a grid fed by OnGetCellText keeps no subtotal (#272) -- and the reads
+  are counted through the virtual GetCellText. }
 procedure TTyGridGroupsTest.TestASecondPaintAsksNoCellOutsideTheView;
 var
   G: TGroupGrid;
@@ -907,8 +919,12 @@ var
 begin
   G := NewGrid;
   G.RowCount := 200;
-  SetLength(G.CellTextCalls, 200);
-  G.OnGetCellText := @HookCountedText;
+  for r := 0 to 199 do
+  begin
+    G.Cells[0, r] := 'K' + IntToStr(r mod 4);
+    G.Cells[1, r] := IntToStr(r);
+  end;
+  SetLength(G.ReadsPerRow, 200);
   G.SetColumnAggregate(1, gagSum);
   G.GroupByColumn(0);
   AssertEquals('four groups', 4, G.GroupCount);
@@ -916,19 +932,97 @@ begin
   AssertEquals('K0''s sum', 4900, G.GroupAggregateValue(0, 1), 0);
   B := G.Render;
   B.Free;
-  for r := 0 to 199 do G.CellTextCalls[r] := 0;
+  for r := 0 to 199 do G.ReadsPerRow[r] := 0;
   B := G.Render;
   B.Free;
   outside := 0;
   asked := 0;
   for r := 0 to 199 do
   begin
-    if G.CellTextCalls[r] > 0 then Inc(asked);
+    if G.ReadsPerRow[r] > 0 then Inc(asked);
     { 300 px of 20 px rows: positions 0..15 are in view }
-    if (G.DataPos(r) > 20) and (G.CellTextCalls[r] > 0) then Inc(outside);
+    if (G.DataPos(r) > 20) and (G.ReadsPerRow[r] > 0) then Inc(outside);
   end;
   AssertTrue('precondition: the second paint asks the rows in view', asked > 0);
   AssertEquals('the second paint asks no row outside the view', 0, outside);
+end;
+
+procedure TTyGridGroupsTest.HookVirtText(Sender: TObject; ACol, ARow: Integer;
+  var AText: string);
+begin
+  if ACol = 0 then AText := Chr(Ord('A') + ARow mod 2)
+  else if (ACol = 1) and (ARow <= High(FVirt)) then AText := FVirt[ARow]
+  else AText := '';
+end;
+
+procedure TTyGridGroupsTest.HookCustomValue(Sender: TObject; ACol, AGroupIndex: Integer;
+  const ARows: array of Integer; var AValue: Double; var AText: string);
+begin
+  AValue := FCustomValue;
+end;
+
+{ Red if a grid fed by OnGetCellText caches a group's subtotal: its host's data changes
+  without the grid being told, and the footer band (AggregateValue) never caches there. }
+procedure TTyGridGroupsTest.TestAVirtualGridKeepsNoSubtotal;
+var
+  G: TGroupGrid;
+  i: Integer;
+begin
+  G := NewGrid;
+  G.RowCount := 4;
+  SetLength(FVirt, 4);
+  for i := 0 to 3 do FVirt[i] := '1';
+  G.OnGetCellText := @HookVirtText;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  AssertEquals('A = rows 0 and 2', 2, G.GroupAggregateValue(0, 1), 0);
+  FVirt[0] := '100';                     { the host's data changed; the grid is not told }
+  AssertEquals('the band follows', 103, G.AggregateValue(1), 0);
+  AssertEquals('so does the group', 101, G.GroupAggregateValue(0, 1), 0);
+end;
+
+{ Red if a gagCustom subtotal is cached: the host answers what it likes whenever it is
+  asked, and the band never caches gagCustom. }
+procedure TTyGridGroupsTest.TestACustomSubtotalIsNotKept;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagCustom);
+  G.OnAggregate := @HookCustomValue;
+  G.GroupByColumn(0);
+  FCustomValue := 1;
+  AssertEquals('precondition', 1, G.GroupAggregateValue(0, 1), 0);
+  AssertEquals('precondition: band', FormatFloat('0.##', 1), G.FooterText(1));
+  FCustomValue := 2;
+  AssertEquals('the band asks again', FormatFloat('0.##', 2), G.FooterText(1));
+  AssertEquals('so does the group', 2, G.GroupAggregateValue(0, 1), 0);
+  AssertEquals('and its text', FormatFloat('0.##', 2), G.GroupFooterText(0, 1));
+end;
+
+{ Red if CalcFooter(ACol) drops only the band's value of that column and not the groups',
+  if CalcFooter(-1) leaves the groups', or if CalcFooter of another column drops them. }
+procedure TTyGridGroupsTest.TestCalcFooterDropsTheColumnsSubtotals;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;                    { A: rows 0, 2, 4 = 10, 20, 30 }
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  AssertEquals('precondition', 60, G.GroupAggregateValue(0, 1), 0);
+  G.HasOver := True;                     { row 0 now reads 110, and the grid is not told }
+  G.OverCol := 1;
+  G.OverRow := 0;
+  G.OverText := '110';
+  AssertEquals('precondition: kept until told', 60, G.GroupAggregateValue(0, 1), 0);
+  G.CalcFooter(2);
+  AssertEquals('another column: still kept', 60, G.GroupAggregateValue(0, 1), 0);
+  G.CalcFooter(1);
+  AssertEquals('CalcFooter(1) drops column 1''s subtotals', 160, G.GroupAggregateValue(0, 1), 0);
+  G.OverText := '210';
+  AssertEquals('precondition: kept again', 160, G.GroupAggregateValue(0, 1), 0);
+  G.CalcFooter(-1);
+  AssertEquals('CalcFooter(-1) drops them all', 260, G.GroupAggregateValue(0, 1), 0);
 end;
 
 { Red if the cache outlives an edit of a member cell (InvalidateAggregates does not drop
