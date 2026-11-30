@@ -12,7 +12,7 @@ uses
   Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid,
-  tyControls.Grid.Layout, tyControls.StrConsts;
+  tyControls.Grid.Layout, tyControls.StrConsts, tyControls.Painter;
 
 type
   { Reaches the protected render entry and the input handlers. }
@@ -28,6 +28,7 @@ type
     function  HitAt(X, Y: Integer): TTyGridHit;
     function  DisplayRow(APos: Integer): Integer;
     function  DataPos(ARow: Integer): Integer;
+    procedure Reorder;     { InvalidateGridOrder, and nothing that would rebuild it }
     procedure PressMouseWithoutRelease(X, Y: Integer);
     procedure MoveMouseTo(X, Y: Integer);
     procedure ReleaseMouse(X, Y: Integer);
@@ -44,11 +45,13 @@ type
     FForm: TForm;
     FCtl: TTyStyleController;
     FMinSizingRow: Integer;
+    FTextSeen: string;
     function  NewGrid: TGroupGrid;
     { A, B, A, B, A in column 0; 10, 1, 20, 2, 30 in column 1. }
     function  NewRegionGrid: TGroupGrid;
     { Two levels: (E, X), (E, Y), (N, X), (E, X) in columns 0 and 2, 1..4 in column 1. }
     function  NewTwoLevelGrid: TGroupGrid;
+
     { One letter per display position: G heading, F footer, d data. }
     function  Kinds(G: TGroupGrid): string;
     function  FirstPosOf(G: TGroupGrid; AKind: TTyGridRowKind; AGroup: Integer = -1): Integer;
@@ -75,6 +78,12 @@ type
     procedure TestFootersWithFrozenRowsAndZebra;
     procedure TestFootersDoNotChangeTheFooterBandCount;
     procedure TestGroupFootersStreams;
+    { --- G2: subtotals computed once (#272) --- }
+    procedure TestASecondPaintAsksNoCellOutsideTheView;
+    procedure TestSubtotalFollowsAnEdit;
+    procedure TestSubtotalFollowsAFilterAndAKind;
+    procedure TestAGroupValueIsAskedOfTheCurrentGroups;
+
   end;
 
 implementation
@@ -142,6 +151,12 @@ function TGroupGrid.DataPos(ARow: Integer): Integer;
 begin
   Result := DataToDisplay(ARow);
 end;
+
+procedure TGroupGrid.Reorder;
+begin
+  InvalidateGridOrder;
+end;
+
 
 procedure TGroupGrid.PressMouseWithoutRelease(X, Y: Integer);
 begin
@@ -738,6 +753,117 @@ begin
     Dst.Free;
     Src.Free;
   end;
+end;
+
+{ ==== G2: subtotals computed once (#272) ==== }
+
+{ Red if GroupAggregateValue adds the group's rows up again on every paint (no cache). }
+procedure TTyGridGroupsTest.TestASecondPaintAsksNoCellOutsideTheView;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  r, outside, asked: Integer;
+begin
+  G := NewGrid;
+  G.RowCount := 200;
+  SetLength(G.CellTextCalls, 200);
+  G.OnGetCellText := @HookCountedText;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  AssertEquals('four groups', 4, G.GroupCount);
+  { K0 = 0 + 4 + ... + 196 }
+  AssertEquals('K0''s sum', 4900, G.GroupAggregateValue(0, 1), 0);
+  B := G.Render;
+  B.Free;
+  for r := 0 to 199 do G.CellTextCalls[r] := 0;
+  B := G.Render;
+  B.Free;
+  outside := 0;
+  asked := 0;
+  for r := 0 to 199 do
+  begin
+    if G.CellTextCalls[r] > 0 then Inc(asked);
+    { 300 px of 20 px rows: positions 0..15 are in view }
+    if (G.DataPos(r) > 20) and (G.CellTextCalls[r] > 0) then Inc(outside);
+  end;
+  AssertTrue('precondition: the second paint asks the rows in view', asked > 0);
+  AssertEquals('the second paint asks no row outside the view', 0, outside);
+end;
+
+{ Red if the cache outlives an edit of a member cell (InvalidateAggregates does not drop
+  the group values). }
+procedure TTyGridGroupsTest.TestSubtotalFollowsAnEdit;
+var
+  G: TGroupGrid;
+  B1, B2: TBGRABitmap;
+  r: TRect;
+  x, y, diff: Integer;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  AssertEquals('A = 60', 60, G.GroupAggregateValue(0, 1), 0);
+  B1 := G.Render;
+  try
+    G.Cells[1, 0] := '110';
+    AssertEquals('A = 160 after the edit', 160, G.GroupAggregateValue(0, 1), 0);
+    AssertTrue('and the text says so', Pos('160', G.GroupFooterText(0, 1)) > 0);
+    B2 := G.Render;
+    try
+      r := G.RowRectAt(0);
+      diff := 0;
+      for y := r.Top to r.Bottom - 1 do
+        for x := G.ColLeft(1) to G.ColLeft(1) + G.ColWidth(1) - 1 do
+          if B1.GetPixel(x, y) <> B2.GetPixel(x, y) then Inc(diff);
+      AssertTrue('the next render shows the new sum', diff > 0);
+    finally
+      B2.Free;
+    end;
+  finally
+    B1.Free;
+  end;
+end;
+
+{ Red if the cache is kept across a rebuild of the groups (a hidden row) or a change of the
+  aggregate's kind, or if it is kept per group only (not per column). }
+procedure TTyGridGroupsTest.TestSubtotalFollowsAFilterAndAKind;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  AssertEquals('A = 60', 60, G.GroupAggregateValue(0, 1), 0);
+  G.HideRow(2);                         { A's 20 }
+  AssertEquals('A without its 20', 40, G.GroupAggregateValue(0, 1), 0);
+  G.SetColumnAggregate(1, gagMax);
+  AssertEquals('A''s max', 30, G.GroupAggregateValue(0, 1), 0);
+  (G.Header.Columns.Items[2] as TTyGridColumn).Aggregate := gagSum;
+  G.Cells[2, 0] := '5';
+  AssertEquals('a second column has its own value', 5, G.GroupAggregateValue(0, 2), 0);
+  AssertEquals('the first is still its max', 30, G.GroupAggregateValue(0, 1), 0);
+end;
+
+{ Red if GroupAggregateValue answers from the groups of an order that is no longer valid
+  (it did not call EnsureOrder): an edit keeps the groups as they are -- the order is not
+  rebuilt under the user's eyes -- but once the order is dropped the next value is asked of
+  the new groups. }
+procedure TTyGridGroupsTest.TestAGroupValueIsAskedOfTheCurrentGroups;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  AssertEquals('A = 60', 60, G.GroupAggregateValue(0, 1), 0);
+  G.Cells[0, 1] := 'A';       { B's 1 now says A }
+  AssertEquals('an edit does not regroup', 60, G.GroupAggregateValue(0, 1), 0);
+  G.Reorder;
+  AssertEquals('the rebuilt A holds the 1', 61, G.GroupAggregateValue(0, 1), 0);
+  { Fewer rows, the same two groups: red if a change of RowCount stops dropping the values
+    (today both InvalidateOrder and BuildGroups drop them). }
+  G.RowCount := 4;            { drops A's 30 }
+  AssertEquals('after the row count shrinks', 31, G.GroupAggregateValue(0, 1), 0);
 end;
 
 initialization
