@@ -9380,12 +9380,26 @@ end;
 procedure TTyCustomGrid.SetOnGetNodeLevel(AValue: TTyGridNodeLevelEvent);
 begin
   FOnGetNodeLevel := AValue;
+  { without a tree column nothing reads it (setting TreeColumn drops the index), and while a
+    form loads nothing is shown yet: no rebuild and no repaint then }
+  if FTreeColumn < 0 then Exit;
+  if csLoading in ComponentState then
+  begin
+    DropTreeIndex;
+    Exit;
+  end;
   TreeChanged;
 end;
 
 procedure TTyCustomGrid.SetOnGetHasChildren(AValue: TTyGridHasChildrenEvent);
 begin
   FOnGetHasChildren := AValue;
+  if FTreeColumn < 0 then Exit;       { as SetOnGetNodeLevel }
+  if csLoading in ComponentState then
+  begin
+    DropTreeIndex;
+    Exit;
+  end;
   TreeChanged;
 end;
 
