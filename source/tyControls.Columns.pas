@@ -374,6 +374,7 @@ type
     FOptions:       TTyHeaderOptions;
     FOnChange:      TNotifyEvent;
     FSortStored:    Boolean;
+    FHost:          TComponent;
 
     procedure SetHeight(AValue: Integer);
     procedure SetColumns(AValue: TTyColumns);
@@ -388,6 +389,10 @@ type
     { Forwarded from FColumns.OnChange }
     procedure ColumnsChanged(Sender: TObject);
     function IsSortStored: Boolean;
+  protected
+    { #290: the control that owns this header (nil until it sets Host). LCLTranslator walks
+      GetOwner from a column up to a component to find the form a caption belongs to. }
+    function GetOwner: TPersistent; override;
   public
     constructor Create; overload;
     { See TTyColumns.Create(AOwnerHeader, AItemClass). }
@@ -409,6 +414,9 @@ type
       with them -- TTyListView's SortColumn / SortDirection (#125) -- so a form file carries
       the sort once, under the names it always had. }
     property SortStored: Boolean read FSortStored write FSortStored;
+    { The control this header belongs to, set by that control right after it creates the header.
+      Not published: it is not streamed. }
+    property Host: TComponent read FHost write FHost;
   published
     { #152: saved whenever it was set, 22 included (the default, so it was never written). }
     property Height:        Integer              read FHeight        write SetHeight        stored FHeightExplicit nodefault;
@@ -1526,6 +1534,11 @@ begin
   FColumns       := TTyColumns.Create(Self, AColumnClass);
   FColumns.OnChange := @ColumnsChanged;
   FSortStored    := True;
+end;
+
+function TTyHeader.GetOwner: TPersistent;
+begin
+  Result := FHost;
 end;
 
 function TTyHeader.IsSortStored: Boolean;

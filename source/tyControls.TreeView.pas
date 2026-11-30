@@ -3500,6 +3500,7 @@ begin
   FHScroll.ControlStyle      := FHScroll.ControlStyle + [csNoDesignVisible];   // internal: hide in the designer
   { B (columns): create the header sub-object and wire its change notification }
   FHeader := TTyHeader.Create;
+  FHeader.Host := Self;
   FHeader.OnChange := @HeaderChanged;
   { ③e E1: the persistent inline editor — hidden, non-tab-stop, parented to the
     tree so it shares the tree's Controller (themed automatically) and lives in
