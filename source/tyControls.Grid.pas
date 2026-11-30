@@ -1198,6 +1198,12 @@ type
     { The number display position APos shows in the row header: APos + 1 here; the string
       grid's group footer rows (#274) use up none. }
     function  RowNumberAt(APos: Integer): Integer; virtual;
+    { #273: a row that is one band rather than cells (a group heading) can ask the vertical
+      grid lines to leave out [AFrom, ATo) in screen x. HasRowLineGaps says whether any row
+      may, so that a grid without such rows keeps drawing each line in one stroke. }
+    function  HasRowLineGaps: Boolean; virtual;
+    function  RowLineGap(APos: Integer; const M: TTyGridMetrics;
+      out AFrom, ATo: Integer): Boolean; virtual;
     procedure SetWordWrap(AValue: Boolean);
     function  GetRowHeights(ARow: Integer): Integer;
     procedure SetRowHeights(ARow, AValue: Integer); virtual;
@@ -3148,6 +3154,9 @@ type
     procedure AggregatesChanged;
     function  ShowsRowNumber(APos: Integer): Boolean; override;
     function  RowNumberAt(APos: Integer): Integer; override;
+    function  HasRowLineGaps: Boolean; override;
+    function  RowLineGap(APos: Integer; const M: TTyGridMetrics;
+      out AFrom, ATo: Integer): Boolean; override;
     procedure SetGroupFooters(AValue: TTyGridGroupFooters);
     procedure SetOnGetGroupKey(AValue: TTyGridGroupKeyEvent);
     { #274: whether a gagCustom column has an aggregate at all depends on it }
@@ -7372,6 +7381,19 @@ begin
   Result := APos + 1;
 end;
 
+function TTyCustomGrid.HasRowLineGaps: Boolean;
+begin
+  Result := False;
+end;
+
+function TTyCustomGrid.RowLineGap(APos: Integer; const M: TTyGridMetrics;
+  out AFrom, ATo: Integer): Boolean;
+begin
+  AFrom := 0;
+  ATo := 0;
+  Result := False;
+end;
+
 procedure TTyCustomGrid.DoGetCellStyle(ACol, ARow: Integer;
   var AAppearance: TTyGridCellAppearance);
 var
@@ -8394,12 +8416,13 @@ procedure TTyCustomGrid.RenderGridLines(P: TTyPainter; const M: TTyGridMetrics;
   const AFrame: TTyStyleSet);
 var
   slot: Integer;   { 绘制槽位 }
-  first, last, row, i, x, hw, vw, hHalf, vHalf, hOn, hOff, vOn, vOff, x0, x1, l: Integer;
+  first, last, row, i, x, hw, vw, hHalf, vHalf, hOn, hOff, vOn, vOff, x0, x1, l, y0: Integer;
   r: TRect;
   base: TTyColor;
   hLine, vLine: TBGRAPixel;
   col: TTyColumn;
-  merged: Boolean;
+  merged, gaps, keep: Boolean;
+  gapFrom, gapTo: array of Integer;   { #273: per slot, from first }
 
   { 一条横线。交给 DrawInRowBand 执行 —— 裁剪由它负责。 }
   procedure DrawOneRowLine;
@@ -8482,14 +8505,51 @@ begin
   { 竖线:每一可见列的右缘。位置走 ColumnLeftPx(列轴唯一出处),
     绝不另算 —— 否则线会和单元格边界差一像素。 }
   if vw <= 0 then Exit;
+  { #273: rows that are one band (group headings) leave a stretch without vertical lines;
+    the rows are then gone through one by one, as for merged cells. Asked once per row. }
+  gaps := HasRowLineGaps and TyGridDrawSlots(M, first, last);
+  if gaps then
+  begin
+    SetLength(gapFrom, last - first + 1);
+    SetLength(gapTo, last - first + 1);
+    for slot := first to last do
+    begin
+      gapFrom[slot - first] := 0;
+      gapTo[slot - first] := 0;
+      row := TyGridRowAtSlot(slot, M);
+      if row >= 0 then
+        RowLineGap(row, M, gapFrom[slot - first], gapTo[slot - first]);
+    end;
+  end;
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
     col := TTyColumn(FHeader.Columns.Items[i]);
     if not (coVisible in col.Options) then Continue;
     x := ColumnLeftPx(i) + ColumnWidthPx(i);
     if (x <= 0) or (x > M.ClientW) then Continue;
-    if (not merged) and (vOn <= 0) then
+    { the edge of a frozen band keeps its line across every row }
+    keep := (x = M.FrozenLeft) or (x = M.ClientW - M.FrozenRight);
+    if (not merged) and (vOn <= 0) and not gaps then
       PutRule(P, Rect(x - 1 - vHalf, M.FrozenTop, x - 1 - vHalf + vw, M.ClientH), False, vLine, 0, 0, 0)
+    else if (not merged) and (vOn <= 0) then
+    begin
+      { #273: the same one stroke, broken where a row's gap lies over it }
+      y0 := M.FrozenTop;
+      if not keep then
+        for slot := first to last do
+        begin
+          if not ((x - 1 - vHalf + vw > gapFrom[slot - first])
+                  and (x - 1 - vHalf < gapTo[slot - first])) then Continue;
+          row := TyGridRowAtSlot(slot, M);
+          if row < 0 then Continue;
+          r := TyGridRowRect(row, M);
+          if r.Top > y0 then
+            PutRule(P, Rect(x - 1 - vHalf, y0, x - 1 - vHalf + vw, r.Top), False, vLine, 0, 0, 0);
+          if r.Bottom > y0 then y0 := r.Bottom;
+        end;
+      if y0 < M.ClientH then
+        PutRule(P, Rect(x - 1 - vHalf, y0, x - 1 - vHalf + vw, M.ClientH), False, vLine, 0, 0, 0);
+    end
     else
       { 逐行分段:本列与右邻列在这一行上属于同一个合并区时,跳过这一段。
         A dash starts again at each row's top: it moves with the row, so a scroll that reuses the
@@ -8500,6 +8560,8 @@ begin
           row := TyGridRowAtSlot(slot, M);
           if row < 0 then Continue;
           if merged and SameMergedCell(i, DisplayToData(row), i + 1, DisplayToData(row)) then Continue;
+          if gaps and not keep and (x - 1 - vHalf + vw > gapFrom[slot - first])
+             and (x - 1 - vHalf < gapTo[slot - first]) then Continue;
           r := TyGridRowRect(row, M);
           if r.Top < M.FrozenTop then r.Top := M.FrozenTop;
           PutRule(P, Rect(x - 1 - vHalf, r.Top, x - 1 - vHalf + vw, r.Bottom), False, vLine, vOn, vOff,
@@ -16864,6 +16926,38 @@ begin
   { A footer row is not a row of the table: it has no number. (A heading row keeps the one
     it always had.) }
   Result := (FGroupFooterCount = 0) or not IsGroupFooterRow(APos, gi);
+end;
+
+function TTyCustomStringGrid.HasRowLineGaps: Boolean;
+begin
+  Result := GetGroupCol >= 0;
+end;
+
+{ #273: a heading row is one band: from its leading edge to where its caption ends (the gap
+  after it included -- the extent the covered columns are worked out from) no vertical grid
+  line crosses it. Further on, where subtotals sit under their columns, the lines stay. }
+function TTyCustomStringGrid.RowLineGap(APos: Integer; const M: TTyGridMetrics;
+  out AFrom, ATo: Integer): Boolean;
+var
+  g, ppi, right: Integer;
+  gS: TTyStyleSet;
+  covered: TBooleanDynArray;
+  txt: string;
+  r: TRect;
+begin
+  AFrom := 0;
+  ATo := 0;
+  Result := IsGroupRow(APos, g);
+  if not Result then Exit;
+  gS := GridPart('TyGridGroupRow', CurrentStates);
+  txt := GroupCaptionLayout(g, M, gS, covered);
+  ppi := Font.PixelsPerInch;
+  if ppi <= 0 then ppi := 96;
+  right := GroupCaptionLeft(g) + TyMeasureRenderedTextWidth(txt, gS.FontName,
+    ResolveFontSize(gS), gS.FontWeight, ppi) + ScaleI(6);
+  r := ToScreenRect(Rect(0, 0, right, 0));
+  AFrom := r.Left;
+  ATo := r.Right;
 end;
 
 function TTyCustomStringGrid.RowNumberAt(APos: Integer): Integer;
