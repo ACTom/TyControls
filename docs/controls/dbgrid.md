@@ -180,7 +180,7 @@ end;
 | `OnColExit` / `OnColEnter` | 当前列要变时（还在旧列上）/ 变了之后 | — |
 | `OnColumnMoved(Sender, FromIndex, ToIndex)` | 用户拖标题把一列换了位置之后 | 两个数是显示位置（列的 `Position`） |
 | `OnColumnSized` | 用户松开列分隔线时 | — |
-| `OnDrawColumnCell` | 画一格时，底色已铺好、文字还没画 | 多两个参数：画家 `APainter`、`var AHandled`（置 True 表格就不画自己的文字）；表格是用画家画的，没有 `Canvas` 可画 |
+| `OnDrawColumnCell` | 画一格时，底色已铺好、文字还没画 | 多两个参数：画家 `APainter`、`var AHandled`（置 True 表格就不画自己的文字）；表格是用画家画的，没有 `Canvas` 可画。`Rect` 是整个格子，不管它露出多少；调用期间绘制被裁到格子露出来的部分，所以按 `Rect` 排版就行，不用自己处理被边缘或固定列遮住的那一段 |
 | `OnDrawColumnTitle` | 画完一个标题之后 | 多一个画家参数 |
 | `OnPrepareCanvas` | 画一格之前 | **签名不同**：最后一个参数是 `var AStyle: TTyGridCellAppearance`（底色、文字色、字体、对齐），改它就改这一格的样子；LCL 是让你改 `Canvas` 的画笔和字体。标题不经过它，标题用 `OnGetHeaderStyle` |
 | `OnFieldEditMask` | 编辑器要掩码时 | — |

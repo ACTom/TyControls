@@ -42,6 +42,14 @@ type
 
   TDBGridEventProbe = class(TDBGridProbe)
   public
+    { #286: a grid derived from this one may narrow the clip before a cell's host is asked
+      (NarrowOn), as TNarrowGrid does in the draw grid's tests; Calls counts the cells
+      asked, ClipChanged the calls that came back with another clip than they were
+      given, also by an exception. }
+    NarrowOn: Boolean;
+    NarrowCol, NarrowRow: Integer;
+    Narrow: TRect;
+    Calls, ClipChanged: Integer;
     function Snapshot: TBGRABitmap;
     procedure IndicatorSlot(out ALeft, ARight: Integer);
     function IndicatorInk: TBGRAPixel;
@@ -54,6 +62,8 @@ type
     procedure DragTo(const APt: TPoint);
     procedure Release(const APt: TPoint);
     procedure Hover(ACol, ARow: Integer);
+  protected
+    function DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean; override;
   end;
 
   { What a row's indicator cell holds, against a row that shows nothing. }
@@ -69,6 +79,11 @@ type
     FLog: TStringList;
     FCount: Integer;
     FEditor: TEdit;
+    FTargetCol, FTargetRow: Integer;   { the cell PaintTargetCell is about }
+    FSeen: TRect;
+    FSeenCalls: Integer;
+    FOverdraw: Integer;
+    FFill, FRaise: Boolean;
     function DS: TDataSet;
     function ID: Integer;
     function ColOf(const AFieldName: string): Integer;
@@ -90,6 +105,17 @@ type
     procedure TakeNameCell(Sender: TObject; const Rect: TRect; DataCol: Integer;
       Column: TTyDBGridColumn; State: TGridDrawState; APainter: TTyPainter;
       var AHandled: Boolean);
+    { #286: notes the rectangle the target cell is handed, fills it (and FOverdraw pixels
+      round it) in HostInk, and raises when FRaise. }
+    procedure PaintTargetCell(Sender: TObject; const Rect: TRect; DataCol: Integer;
+      Column: TTyDBGridColumn; State: TGridDrawState; APainter: TTyPainter;
+      var AHandled: Boolean);
+    procedure ScrollTo(ADX: Integer);
+    { The rectangle the target cell is handed, found with the host above; the grid scrolled
+      ADX pixels to the left. }
+    function RectHandedAt(ADX: Integer): TRect;
+    { Pixels of HostInk inside and outside AVisible. }
+    procedure CountInk(B: TBGRABitmap; const AVisible: TRect; out AIn, AOut: Integer);
     procedure LogDrawTitle(Sender: TObject; const Rect: TRect; DataCol: Integer;
       Column: TTyDBGridColumn; State: TGridDrawState; APainter: TTyPainter);
     procedure PaintRowThreeRed(Sender: TObject; DataCol: Integer; Column: TTyDBGridColumn;
@@ -127,6 +153,11 @@ type
     procedure TestColExitThenColEnter;
     procedure TestDrawColumnCellSeesEachRowsRecord;
     procedure TestDrawColumnCellCanTakeTheText;
+    procedure TestDrawColumnCellIsHandedTheWholeOfACellPartlyOutOfView;
+    procedure TestDrawColumnCellInkStaysInTheVisiblePartOfTheCell;
+    procedure TestDrawColumnCellDoesNotWidenAClipAlreadySet;
+    procedure TestDrawColumnCellPutsTheClipBackAlsoWhenTheHostRaises;
+    procedure TestDrawColumnCellOfACellInViewIsHandedItsVisibleRect;
     procedure TestDrawColumnTitleForEachTitle;
     procedure TestPrepareCanvasStylesTheCell;
     procedure TestGetCellHintOnTheHoveredRecord;
@@ -147,8 +178,16 @@ implementation
 uses
   tyControls.StyleModel, test.db.edits;
 
+type
+  TGridAcc = class(TTyCustomGrid);
+
 const
   CInk = 90;   // the colour distance from the empty row's pixel that counts as ink
+
+function HostInk: TBGRAPixel;
+begin
+  Result := BGRA(200, 20, 20, 255);
+end;
 
 function Dist(const A, B: TBGRAPixel): Integer;
 begin
@@ -198,6 +237,26 @@ begin
     Result := TBGRABitmap.Create(bmp);
   finally
     bmp.Free;
+  end;
+end;
+
+function TDBGridEventProbe.DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean;
+var
+  old, given: TRect;
+begin
+  Inc(Calls);
+  old := P.Bitmap.ClipRect;
+  given := old;
+  try
+    if NarrowOn and (ACol = NarrowCol) and (ARow = NarrowRow) then
+    begin
+      if not IntersectRect(given, old, P.Dev(Narrow)) then Exit(False);
+      P.Bitmap.ClipRect := given;
+    end;
+    Result := inherited DoDrawCell(P, ACol, ARow);
+  finally
+    if not EqualRect(P.Bitmap.ClipRect, given) then Inc(ClipChanged);
+    P.Bitmap.ClipRect := old;
   end;
 end;
 
@@ -446,6 +505,64 @@ procedure TDBGridEventsTest.TakeNameCell(Sender: TObject; const Rect: TRect;
   var AHandled: Boolean);
 begin
   AHandled := Column.FieldName = 'Name';
+end;
+
+procedure TDBGridEventsTest.PaintTargetCell(Sender: TObject; const Rect: TRect;
+  DataCol: Integer; Column: TTyDBGridColumn; State: TGridDrawState; APainter: TTyPainter;
+  var AHandled: Boolean);
+var
+  r: TRect;
+begin
+  if (DataCol <> FTargetCol)
+    or (Column.Field.DataSet.FieldByName('ID').AsInteger - 1 <> FTargetRow) then Exit;
+  FSeen := Rect;
+  Inc(FSeenCalls);
+  if FFill then
+  begin
+    r := Rect;
+    InflateRect(r, FOverdraw, FOverdraw);
+    APainter.Bitmap.FillRect(APainter.Dev(r), HostInk, dmSet);
+  end;
+  if FRaise then raise Exception.Create('the host failed');
+end;
+
+procedure TDBGridEventsTest.ScrollTo(ADX: Integer);
+begin
+  { Narrow enough that the columns do not fit, so that there is something to scroll. }
+  FGrid.SetBounds(0, 0, 240, 260);
+  TGridAcc(FGrid).ScrollX := ADX;
+  AssertEquals('precondition: the grid scrolled', ADX, TGridAcc(FGrid).ScrollX);
+end;
+
+function TDBGridEventsTest.RectHandedAt(ADX: Integer): TRect;
+var
+  b: TBGRABitmap;
+begin
+  ScrollTo(ADX);
+  FGrid.OnDrawColumnCell := @PaintTargetCell;
+  FFill := False;
+  FSeenCalls := 0;
+  b := FGrid.Snapshot;
+  b.Free;
+  AssertTrue('precondition: the host was asked about the target cell', FSeenCalls > 0);
+  Result := FSeen;
+end;
+
+procedure TDBGridEventsTest.CountInk(B: TBGRABitmap; const AVisible: TRect;
+  out AIn, AOut: Integer);
+var
+  x, y: Integer;
+  p: TBGRAPixel;
+begin
+  AIn := 0;
+  AOut := 0;
+  for y := 0 to B.Height - 1 do
+    for x := 0 to B.Width - 1 do
+    begin
+      p := B.GetPixel(x, y);
+      if (p.red = 200) and (p.green = 20) and (p.blue = 20) then
+        if PtInRect(AVisible, Point(x, y)) then Inc(AIn) else Inc(AOut);
+    end;
 end;
 
 procedure TDBGridEventsTest.LogDrawTitle(Sender: TObject; const Rect: TRect;
@@ -884,6 +1001,124 @@ begin
     b.Free;
   end;
   AssertEquals('handled: no text of the grid''s', 0, after);
+end;
+
+procedure TDBGridEventsTest.TestDrawColumnCellIsHandedTheWholeOfACellPartlyOutOfView;
+var
+  whole, seen, vis, cell: TRect;
+begin
+  { Red while DoDrawCell hands the host CellVisibleRect instead of CellRect (#286). }
+  FTargetCol := 0;
+  FTargetRow := 2;
+  whole := RectHandedAt(0);
+  seen := RectHandedAt(30);
+  cell := FGrid.CellRect(0, 2);
+  vis := FGrid.CellVisibleRect(0, 2);
+  AssertTrue('precondition: the cell is partly under the indicator band',
+    (vis.Right - vis.Left) < (cell.Right - cell.Left));
+  AssertEquals('the width the cell has wholly in view', whole.Right - whole.Left,
+    seen.Right - seen.Left);
+  AssertEquals('left', cell.Left, seen.Left);
+  AssertEquals('right', cell.Right, seen.Right);
+  AssertEquals('top', cell.Top, seen.Top);
+  AssertEquals('bottom', cell.Bottom, seen.Bottom);
+end;
+
+procedure TDBGridEventsTest.TestDrawColumnCellInkStaysInTheVisiblePartOfTheCell;
+var
+  b: TBGRABitmap;
+  vis: TRect;
+  nIn, nOut: Integer;
+begin
+  { Red while DoDrawCell does not set the clip to the visible part of the cell (#286): the
+    host fills the whole Rect and three pixels round it. }
+  FTargetCol := 0;
+  FTargetRow := 2;
+  ScrollTo(30);
+  FGrid.OnDrawColumnCell := @PaintTargetCell;
+  FFill := True;
+  FOverdraw := 3;
+  b := FGrid.Snapshot;
+  try
+    vis := FGrid.CellVisibleRect(0, 2);
+    AssertTrue('precondition: the cell is partly out of view',
+      (vis.Right - vis.Left) < (FGrid.CellRect(0, 2).Right - FGrid.CellRect(0, 2).Left));
+    CountInk(b, vis, nIn, nOut);
+  finally
+    b.Free;
+  end;
+  AssertTrue('the host drew in the part in view', nIn > 0);
+  AssertEquals('pixels of the host''s ink outside the part of the cell in view', 0, nOut);
+end;
+
+procedure TDBGridEventsTest.TestDrawColumnCellDoesNotWidenAClipAlreadySet;
+var
+  b: TBGRABitmap;
+  vis, half: TRect;
+  nIn, nOut: Integer;
+begin
+  { Red while DoDrawCell sets the clip to the visible part instead of narrowing the one it
+    finds (#286). }
+  FTargetCol := 1;
+  FTargetRow := 2;
+  vis := FGrid.CellVisibleRect(1, 2);
+  half := Rect(vis.Left, vis.Top, (vis.Left + vis.Right) div 2, vis.Bottom);
+  FGrid.NarrowOn := True;
+  FGrid.NarrowCol := 1;
+  FGrid.NarrowRow := 2;
+  FGrid.Narrow := half;
+  FGrid.OnDrawColumnCell := @PaintTargetCell;
+  FFill := True;
+  FOverdraw := 0;
+  b := FGrid.Snapshot;
+  try
+    CountInk(b, half, nIn, nOut);
+  finally
+    b.Free;
+  end;
+  AssertTrue('the host drew in the half that is being painted', nIn > 0);
+  AssertEquals('pixels of the host''s ink outside that half', 0, nOut);
+end;
+
+procedure TDBGridEventsTest.TestDrawColumnCellPutsTheClipBackAlsoWhenTheHostRaises;
+var
+  b: TBGRABitmap;
+begin
+  { Red while DoDrawCell leaves its narrowed clip on the painter, or restores it only when
+    the host returns (#286). }
+  FTargetCol := 1;
+  FTargetRow := 2;
+  FGrid.OnDrawColumnCell := @PaintTargetCell;
+  FFill := True;
+  b := FGrid.Snapshot;
+  b.Free;
+  AssertTrue('precondition: cells were asked', FGrid.Calls > 0);
+  AssertEquals('calls that came back with another clip', 0, FGrid.ClipChanged);
+  FRaise := True;
+  FGrid.Calls := 0;
+  try
+    b := FGrid.Snapshot;
+    b.Free;
+  except
+    on E: Exception do ;
+  end;
+  AssertTrue('precondition: the host was asked, and raised', FSeenCalls > 0);
+  AssertEquals('after a raise: calls that came back with another clip', 0,
+    FGrid.ClipChanged);
+end;
+
+procedure TDBGridEventsTest.TestDrawColumnCellOfACellInViewIsHandedItsVisibleRect;
+var
+  seen: TRect;
+begin
+  { A guard: red if a cell wholly in view is handed anything but the rectangle it was
+    handed before (#286), such as the clip's device rectangle. }
+  FTargetCol := ColOf('Name');
+  FTargetRow := 2;
+  seen := RectHandedAt(0);
+  AssertTrue('precondition: the cell is wholly in view',
+    EqualRect(FGrid.CellRect(FTargetCol, 2), FGrid.CellVisibleRect(FTargetCol, 2)));
+  AssertTrue('the visible rect', EqualRect(seen, FGrid.CellVisibleRect(FTargetCol, 2)));
 end;
 
 procedure TDBGridEventsTest.TestDrawColumnTitleForEachTitle;

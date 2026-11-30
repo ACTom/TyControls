@@ -139,7 +139,9 @@ type
   { LCL's DBGrids event types, with this grid's column where LCL's take a TColumn. }
   TTyDBGridClickEvent = procedure(Column: TTyDBGridColumn) of object;
   { OnDrawColumnCell: the cell's background is painted, its text not yet. Draw with APainter
-    in Rect; AHandled := True and the grid draws no text of its own. }
+    in Rect; AHandled := True and the grid draws no text of its own. Rect is the whole cell,
+    however much of it is in view (#286); while the handler runs, drawing is cut to the part
+    in view, so a cell half under the edge needs no care from the host. }
   TTyDBGridDrawColumnCellEvent = procedure(Sender: TObject; const Rect: TRect;
     DataCol: Integer; Column: TTyDBGridColumn; State: TGridDrawState;
     APainter: TTyPainter; var AHandled: Boolean) of object;
@@ -2891,7 +2893,7 @@ end;
 
 function TTyCustomDBGrid.DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean;
 var
-  r: TRect;
+  vis, clip, oldClip: TRect;
   old: Integer;
 begin
   Result := False;
@@ -2899,15 +2901,24 @@ begin
     and (FDataLink <> nil) and FDataLink.Active and (ARow >= 0)
     and (ARow < FDataLink.RecordCount) then
   begin
-    r := CellVisibleRect(ACol, ARow);
-    if not IsRectEmpty(r) then
+    vis := CellVisibleRect(ACol, ARow);
+    { #286, as TTyCustomDrawGrid.DoDrawCell (#267): the host is handed the WHOLE cell, and
+      what it draws is cut to the part in view, narrowing the clip already set. }
+    oldClip := P.Bitmap.ClipRect;
+    if not IsRectEmpty(vis) and IntersectRect(clip, oldClip, P.Dev(vis)) then
     begin
-      old := FDataLink.ActiveRecord;
-      FDataLink.ActiveRecord := ARow;
+      P.Bitmap.ClipRect := clip;
       try
-        FOnDrawColumnCell(Self, r, ACol, DBColumn(ACol), DrawStateOf(ACol, ARow), P, Result);
+        old := FDataLink.ActiveRecord;
+        FDataLink.ActiveRecord := ARow;
+        try
+          FOnDrawColumnCell(Self, CellRect(ACol, ARow), ACol, DBColumn(ACol),
+            DrawStateOf(ACol, ARow), P, Result);
+        finally
+          FDataLink.ActiveRecord := old;
+        end;
       finally
-        FDataLink.ActiveRecord := old;
+        P.Bitmap.ClipRect := oldClip;
       end;
     end;
   end;
