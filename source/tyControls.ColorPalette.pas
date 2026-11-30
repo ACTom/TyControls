@@ -691,29 +691,27 @@ begin
   begin
     StartBlock;
     Caption(cpsTheme);
-    { The base row, then the variants under it: row by row in reading order, so the
-      keyboard and "first match" read across before down. }
+    { In chunks of Columns colours: a chunk's base row, the wider gap, its variant rows
+      packed tight; then the next chunk. Each variant sits under its own base colour, and the
+      keyboard and "first match" read across before down. Between two chunks: the section
+      gap when they have variants (it parts one block of strips from the next base row), the
+      row gap when they have none (base rows then read as one set). }
     n := FThemeColors.Count;
-    for i := 0 to n - 1 do
+    for r := 0 to (n - 1) div FColumns do
     begin
-      if (i > 0) and (i mod FColumns = 0) then
+      if r > 0 then
+        if FVariantRows > 0 then Inc(y, secGap) else Inc(y, gap);
+      for col := 0 to FColumns - 1 do
       begin
-        Inc(y, sw + gap);
-        Inc(navRow);
+        i := r * FColumns + col;
+        if i >= n then Break;
+        AddEntry(cpsTheme, FThemeColors[i].Color, SwatchAt(col), SwatchAt(col), col, 0, i);
       end;
-      AddEntry(cpsTheme, FThemeColors[i].Color, SwatchAt(i mod FColumns), SwatchAt(i mod FColumns),
-        i mod FColumns, 0, i);
-    end;
-    Inc(y, sw);
-    Inc(navRow);
-    if FVariantRows > 0 then
-    begin
-      { A wider gap, then the variant rows packed tight: one block of rows per row of base
-        colours. }
-      Inc(y, secGap);
-      for r := 0 to (n - 1) div FColumns do
+      Inc(y, sw);
+      Inc(navRow);
+      if FVariantRows > 0 then
       begin
-        if r > 0 then Inc(y, gap);
+        Inc(y, secGap);
         stripTop := y;
         for i := 1 to FVariantRows do
         begin

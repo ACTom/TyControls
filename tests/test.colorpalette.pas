@@ -11,7 +11,7 @@ unit test.colorpalette;
 interface
 
 uses
-  Classes, SysUtils, Types, Graphics, Controls, LCLType, Forms,
+  Classes, SysUtils, Types, Math, Graphics, Controls, LCLType, Forms,
   fpcunit, testregistry, BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.ColorMath, tyControls.ColorGrid, tyControls.ColorPalette;
 
@@ -70,6 +70,12 @@ type
     procedure TestStreamingRoundTrips;
     procedure TestANarrowOrEmptyCardDrawsNothingOutsideItself;
     procedure TestHoverFillsATextRow;
+    { the theme section wraps in chunks of Columns }
+    procedure TestElevenThemeColoursWrapInChunks;
+    procedure TestTwentyFiveThemeColoursWrapInChunks;
+    procedure TestAWrappedThemeSectionWithoutVariants;
+    procedure TestAWrappedThemeSectionRightToLeft;
+    procedure TestTheKeyboardWalksAWrappedThemeSection;
   end;
 
 implementation
@@ -715,9 +721,9 @@ begin
     p.Columns := 5;
     p.Pref(w, h);
     AssertTrue('narrower', w < w0);
-    { theme: one more base row (gap + 16), one more variant block (gap + 80);
-      standard: one more row (gap + 16) }
-    AssertEquals('taller by the extra rows', h0 + (4 + 16) + (4 + 80) + (4 + 16), h);
+    { theme: one more chunk -- the section gap, its base row, the wider gap, its five
+      variant rows; standard: one more row (gap + 16) }
+    AssertEquals('taller by the extra rows', h0 + (8 + 16 + 8 + 80) + (4 + 16), h);
     p.Columns := 10;
     p.AddRecentColor(clRed);
     p.Pref(w, h);
@@ -985,6 +991,132 @@ begin
     AssertEquals('between swatches: nothing hot', -1, p.HotEntry);
   finally
     bmp.Free;
+    p.Free;
+  end;
+end;
+
+{ A theme-only card with ACount theme colours (shades of grey) and AVariantRows rows. }
+function ThemeOnly(ACount, AVariantRows: Integer): TPalProbe;
+var i: Integer; cols: array of TColor;
+begin
+  Result := TPalProbe.Create(nil);
+  Result.Sections := [cpsTheme];
+  Result.VariantRows := AVariantRows;
+  SetLength(cols, ACount);
+  for i := 0 to ACount - 1 do cols[i] := RGBToColor(40 + i * 8, 90, 160 - i * 4);
+  Result.ThemeColors.AssignColors(cols);
+  Result.Lay;
+end;
+
+{ Entry index of theme item AItem's variant row ARow (0 = its base), for a card laid out in
+  chunks of AColumns with AVariantRows rows and ACount items. }
+function ThemeEntry(AItem, ARow, AColumns, AVariantRows, ACount: Integer): Integer;
+var chunk, chunkStart, chunkLen: Integer;
+begin
+  chunk := AItem div AColumns;
+  chunkStart := chunk * AColumns * (1 + AVariantRows);
+  chunkLen := Min(AColumns, ACount - chunk * AColumns);
+  Result := chunkStart + ARow * chunkLen + AItem mod AColumns;
+end;
+
+{ Red when the theme section lays all base rows first: item 10's swatch then sits between
+  item 0 and item 0's variants. }
+procedure TColorPaletteTest.TestElevenThemeColoursWrapInChunks;
+var p: TPalProbe; base0, base10, lastVar0, var10: TRect; r: Integer;
+begin
+  p := ThemeOnly(11, 5);
+  try
+    AssertEquals('11 bases and their five rows', 66, p.EntryCount);
+    for r := 0 to 5 do
+      AssertTrue('item 10 row ' + IntToStr(r),
+        p.EntryColor(ThemeEntry(10, r, 10, 5, 11)) = TyColorVariant(p.ThemeColors[10].Color, r));
+    AssertTrue('item 3 row 4', p.EntryColor(ThemeEntry(3, 4, 10, 5, 11)) =
+      TyColorVariant(p.ThemeColors[3].Color, 4));
+    base0 := p.EntryRect(ThemeEntry(0, 0, 10, 5, 11));
+    lastVar0 := p.EntryRect(ThemeEntry(0, 5, 10, 5, 11));
+    base10 := p.EntryRect(ThemeEntry(10, 0, 10, 5, 11));
+    var10 := p.EntryRect(ThemeEntry(10, 1, 10, 5, 11));
+    AssertEquals('item 10 in the first column', base0.Left, base10.Left);
+    AssertEquals('item 10 a section gap under item 0''s last variant', lastVar0.Bottom + 8, base10.Top);
+    AssertEquals('its variants a wider gap under it', base10.Bottom + 8, var10.Top);
+    AssertEquals('and in its column', base10.Left, var10.Left);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when a third, shorter chunk is laid out with the others' width or lost. }
+procedure TColorPaletteTest.TestTwentyFiveThemeColoursWrapInChunks;
+var p: TPalProbe; w, h: Integer; i: Integer;
+begin
+  p := ThemeOnly(25, 5);
+  try
+    AssertEquals('25 x 6 entries', 150, p.EntryCount);
+    for i := 0 to 24 do
+      AssertTrue('item ' + IntToStr(i) + ' row 2',
+        p.EntryColor(ThemeEntry(i, 2, 10, 5, 25)) = TyColorVariant(p.ThemeColors[i].Color, 2));
+    AssertEquals('item 24 in column 4', p.EntryRect(ThemeEntry(4, 0, 10, 5, 25)).Left,
+      p.EntryRect(ThemeEntry(24, 0, 10, 5, 25)).Left);
+    AssertTrue('chunk 3 under chunk 2', p.EntryRect(ThemeEntry(20, 0, 10, 5, 25)).Top >
+      p.EntryRect(ThemeEntry(19, 5, 10, 5, 25)).Bottom);
+    p.Pref(w, h);
+    { padding, caption, then three chunks of (base, wider gap, five rows) with two section gaps }
+    AssertEquals('height', 8 + 26 + 3 * (16 + 8 + 80) + 2 * 8 + 8, h);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when base rows without variants are parted by more than a row gap, or out of order. }
+procedure TColorPaletteTest.TestAWrappedThemeSectionWithoutVariants;
+var p: TPalProbe;
+begin
+  p := ThemeOnly(11, 0);
+  try
+    AssertEquals('11 entries', 11, p.EntryCount);
+    AssertEquals('item 10 a row gap under item 0', p.EntryRect(0).Bottom + 4, p.EntryRect(10).Top);
+    AssertEquals('first column', p.EntryRect(0).Left, p.EntryRect(10).Left);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when mirroring loses the chunk layout. }
+procedure TColorPaletteTest.TestAWrappedThemeSectionRightToLeft;
+var p: TPalProbe; b0, b10, v10: TRect;
+begin
+  p := ThemeOnly(11, 5);
+  try
+    p.BiDiMode := bdRightToLeft;
+    b0 := p.EntryRect(ThemeEntry(0, 0, 10, 5, 11));
+    b10 := p.EntryRect(ThemeEntry(10, 0, 10, 5, 11));
+    v10 := p.EntryRect(ThemeEntry(10, 3, 10, 5, 11));
+    AssertEquals('item 0 at the right edge', p.ClientWidth - 8, b0.Right);
+    AssertEquals('item 10 under it', b0.Right, b10.Right);
+    AssertEquals('its variant under it', b10.Right, v10.Right);
+    AssertTrue('below', v10.Top > b10.Bottom);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when Up / Down cross a chunk boundary to the wrong row. }
+procedure TColorPaletteTest.TestTheKeyboardWalksAWrappedThemeSection;
+var p: TPalProbe;
+begin
+  p := ThemeOnly(11, 5);
+  try
+    p.Enter;
+    AssertEquals('starts on item 0', 0, p.FocusedEntry);
+    p.Key(VK_DOWN); p.Key(VK_DOWN); p.Key(VK_DOWN); p.Key(VK_DOWN); p.Key(VK_DOWN);
+    AssertEquals('item 0 row 5', ThemeEntry(0, 5, 10, 5, 11), p.FocusedEntry);
+    p.Key(VK_DOWN);
+    AssertEquals('down into the next chunk: item 10', ThemeEntry(10, 0, 10, 5, 11), p.FocusedEntry);
+    p.Key(VK_DOWN);
+    AssertEquals('item 10 row 1', ThemeEntry(10, 1, 10, 5, 11), p.FocusedEntry);
+    p.Key(VK_UP); p.Key(VK_UP);
+    AssertEquals('back up to item 0 row 5', ThemeEntry(0, 5, 10, 5, 11), p.FocusedEntry);
+  finally
     p.Free;
   end;
 end;
