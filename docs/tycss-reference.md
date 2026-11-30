@@ -241,7 +241,8 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 `--listview-*`、`--row-height` 和 `--scrollbar-size`;`TTyTreeView`(含 `TTyShellTreeView`)的
 `--treeview-margin`、`--treeview-icon-gap` 和 §3.5 的四个树线令牌;`TTyMemo` 的 `--memo-tab-size`;
 `TTyTabSet` 和 `TTyPageControl` 的关闭按钮令牌(§3.8);`TTyToolBar` 的 `--toolbar-icon-size`(§3.9);
-`TTyTrackBar` 的三个滑块令牌(§3.10);`TTyScrollBox`(含 `TTyScrollPanel`)的 `--scrollbox-bars`(§3.11)。
+`TTyTrackBar` 的三个滑块令牌(§3.10);`TTyScrollBox`(含 `TTyScrollPanel`)的 `--scrollbox-bars`(§3.11);
+表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7)。
 其他控件暂时只认主题里的值。另外,每个控件都认 §3.6 的 `--over-parent-chrome`。
 3.0.4 以前的版本会忽略控件 `StyleOverride` 里的 `--` 声明,用新版本保存的窗体在旧版本里照样能打开。
 
@@ -399,6 +400,8 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--grid-filter-bg`、`--grid-filter-color` | 颜色 | `--surface`、`--on-surface` | 筛选行。 |
 | `--grid-group-bg`、`--grid-group-color` | 颜色或 `none` | `none`、`--on-surface` | 分组行。 |
 | `--grid-group-indent` | 长度 | `14px` | 每级分组的缩进。 |
+| `--grid-group-footer-bg`、`--grid-group-footer-color` | 颜色或 `none` | `none`、`--on-surface` | 组尾行(`GroupFooters`)。规则:`TyGridGroupFooter`。 |
+| `--grid-group-footer-rule-color`、`--grid-group-footer-rule-width` | 颜色、长度 | `--border`、`1px` | 组尾行顶上的线。`0` 去掉。 |
 | `--grid-footer-bg`、`--grid-footer-color` | 颜色或 `none` | `none`、`--on-surface` | 汇总行。 |
 | `--grid-footer-rule-color`、`--grid-footer-rule-width` | 颜色、长度 | `--border`、`1px` | 汇总行上方的线。`0` 去掉。 |
 
@@ -407,6 +410,31 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 
 行高是 `DefaultRowHeight`,程序没设时是 `--row-height`。行号槽宽度是 `IndicatorWidth`。滚动条和其他地方
 一样(`TyScrollBar`、`--scrollbar-size`)。
+
+**树形列**
+
+`TTyStringGrid` 的树形列(`TreeColumn`)画树线和展开符号,用的是 §3.5 那套画法,令牌一一对应
+(见 [§3.5 树线与展开符号](#35-树线与展开符号))。基础层和内置主题都没有设这几个令牌,下表的默认值是控件自己的。
+
+| 令牌 | 取值 | 默认 | 含义 |
+|---|---|---|---|
+| `--grid-tree-lines` | `none` / `guides` / `classic` | `none` | 同 `--treeview-lines`。注意默认是 `none`,树视图是 `guides`。 |
+| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / 一到两个长度 | `solid` | 同 `--treeview-lines-style`。 |
+| `--grid-tree-lines-color` | 颜色 | 表格线的颜色 | 线的颜色。 |
+| `--grid-tree-expander` | `chevron` / `plus-minus` | `chevron` | 同 `--treeview-expander`。`TreeIndent` 小于方框时,方框缩小到放得下。 |
+| `--grid-tree-root` | `1` / `0` | `1` | `0`:根节点不画展开符号,也不占缩进,永远展开。 |
+
+表格没有 `ShowTreeLines`、`ShowButtons` 这样的开关,线和展开符号只由令牌决定。
+
+```text
+--grid-tree-lines: classic; --grid-tree-lines-style: dotted; --grid-tree-expander: plus-minus;
+```
+
+组尾行改成色带、去掉顶上的线:
+
+```text
+--grid-group-footer-bg: var(--surface-chrome); --grid-group-footer-rule-width: 0;
+```
 
 ### 3.8 页签的关闭按钮
 
@@ -1290,6 +1318,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyGridHeaderGroup` | 分组表头带(横跨若干列的上层标题) | — |
 | `TyGridFilterRow` | 内嵌筛选行(底色跟表面走、边框跟输入框走,以示"这里能打字") | — |
 | `TyGridGroupRow` | 分组带。内置 `background: none` **是刻意的**当前观感;想要 chrome 底色自行声明 | — |
+| `TyGridGroupFooter` | 组尾行(`GroupFooters`),内置 `background: none` | — |
 | `TyGridSummaryRow` | 汇总/页脚带。**刻意没有 `border-color`** —— `RenderFooter` 不读,写了是死属性 | — |
 | `TyGridLine` | 格线,只读 `background`;设成透明即可去掉格子 | — |
 | `TyGridCheckBox` | 勾选框单元格 | `:selected` |

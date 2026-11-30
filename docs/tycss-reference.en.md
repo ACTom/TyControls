@@ -247,7 +247,8 @@ length token it reads -- `--listview-*`, `--row-height` and `--scrollbar-size`; 
 `TTyShellTreeView`), for `--treeview-margin`, `--treeview-icon-gap` and the four tree-line tokens of
 §3.5; `TTyMemo`, for `--memo-tab-size`; `TTyTabSet` and `TTyPageControl`, for the close-button
 tokens of §3.8; `TTyToolBar`, for `--toolbar-icon-size` (§3.9); `TTyTrackBar`, for the three thumb
-tokens of §3.10; `TTyScrollBox` (and `TTyScrollPanel`), for `--scrollbox-bars` (§3.11). Other
+tokens of §3.10; `TTyScrollBox` (and `TTyScrollPanel`), for `--scrollbox-bars` (§3.11); the grids,
+for their `--grid-*` tokens, the tree column's `--grid-tree-*` among them (§3.7). Other
 controls take the theme's values only, for now --
 except for `--over-parent-chrome` (§3.6), which every control reads.
 Versions before 3.0.4 ignore `--`
@@ -412,6 +413,8 @@ In a `StyleOverride`, `--grid-selection-frame-border-color` and `--grid-selectio
 | `--grid-filter-bg`, `--grid-filter-color` | a colour | `--surface`, `--on-surface` | The filter row. |
 | `--grid-group-bg`, `--grid-group-color` | a colour or `none` | `none`, `--on-surface` | A group row. |
 | `--grid-group-indent` | a length | `14px` | Per group level. |
+| `--grid-group-footer-bg`, `--grid-group-footer-color` | a colour or `none` | `none`, `--on-surface` | A group footer row (`GroupFooters`). Rule: `TyGridGroupFooter`. |
+| `--grid-group-footer-rule-color`, `--grid-group-footer-rule-width` | a colour, a length | `--border`, `1px` | The line along its top. `0` removes it. |
 | `--grid-footer-bg`, `--grid-footer-color` | a colour or `none` | `none`, `--on-surface` | The summary row. |
 | `--grid-footer-rule-color`, `--grid-footer-rule-width` | a colour, a length | `--border`, `1px` | The line above it. `0` removes it. |
 
@@ -420,6 +423,33 @@ Each part's `-bg`, `-color`, `-font-size` and `-font-weight` work in a `StyleOve
 
 The row height is `DefaultRowHeight`, or `--row-height` when the host did not set it. Row-number slot
 width is `IndicatorWidth`. Scroll bars are themed as everywhere else (`TyScrollBar`, `--scrollbar-size`).
+
+**The tree column**
+
+The tree column of `TTyStringGrid` (`TreeColumn`) draws its lines and expanders the way §3.5
+describes, with a token for each of the tree view's (see
+[§3.5 Tree lines and expanders](#35-tree-lines-and-expanders)). Neither the base layer nor a built-in
+theme sets them; the defaults below are the control's own.
+
+| Token | Values | Default | Meaning |
+|---|---|---|---|
+| `--grid-tree-lines` | `none` / `guides` / `classic` | `none` | As `--treeview-lines`. The default is `none`, where the tree view's is `guides`. |
+| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / one or two lengths | `solid` | As `--treeview-lines-style`. |
+| `--grid-tree-lines-color` | a colour | the grid lines' colour | The lines' colour. |
+| `--grid-tree-expander` | `chevron` / `plus-minus` | `chevron` | As `--treeview-expander`. With a `TreeIndent` too small for the box, the box shrinks to fit. |
+| `--grid-tree-root` | `1` / `0` | `1` | `0`: the roots get no expander and no indent, and always show their children. |
+
+A grid has no `ShowTreeLines` or `ShowButtons`: the tokens alone decide.
+
+```text
+--grid-tree-lines: classic; --grid-tree-lines-style: dotted; --grid-tree-expander: plus-minus;
+```
+
+Group footer rows on a chrome band, with no line on top:
+
+```text
+--grid-group-footer-bg: var(--surface-chrome); --grid-group-footer-rule-width: 0;
+```
 
 ### 3.8 The close button of a tab
 
@@ -1323,6 +1353,7 @@ ListView / ValueListEditor do not do this.
 | `TyGridHeaderGroup` | Grouped header band (an upper caption spanning several columns) | — |
 | `TyGridFilterRow` | The inline filter row (fill follows the surface, border follows inputs, signaling "you can type here") | — |
 | `TyGridGroupRow` | Group band. The built-in `background: none` **is the intended current look**; declare a chrome fill yourself if you want one | — |
+| `TyGridGroupFooter` | A group footer row (`GroupFooters`); built in with `background: none` | — |
 | `TyGridSummaryRow` | Summary/footer band. **Deliberately has no `border-color`**: `RenderFooter` never reads it, so writing one is a dead property | — |
 | `TyGridLine` | Grid lines, reads `background` only; set it transparent to remove the lines | — |
 | `TyGridCheckBox` | Check box cell | `:selected` |

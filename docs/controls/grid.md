@@ -53,7 +53,11 @@ end;
 | `FixedRowsBottom` | 冻结在**底部**的显示行数(与 `FixedRows` 对称)。常见用途是把合计行钉在视口下沿 |
 | `FixedColsRight` | 冻结在**右侧**的列数(与 `FixedCols` 对称) |
 | `ShowRowNumbers` | 在行头槽里画行号(按**显示序**,排序后屏幕第一行仍是 1)。需要 `ShowIndicator` 也打开 |
-| `ShowGroupSubtotals` | 分组行上按列显示小计(默认开)。哪些列有小计由 `SetColumnAggregate` 决定 —— 与汇总带同一份配置 |
+| `ShowGroupSubtotals` | 分组行上按列显示小计(默认开)。哪些列有小计,看列的汇总方式,和汇总带用同一份设置。见下面《分组与汇总》 |
+| `GroupFooters` | 每组末尾加不加一行组尾,把小计写在各自的列下面:`gfNone`(默认,不加)/ `gfWhenExpanded` / `gfAlways`。见下面《分组与汇总》 |
+| `GroupRowFormat` | 分组行标题的格式串,默认 `'%s  (%d)'`。见下面《分组与汇总》 |
+| `TreeColumn` / `TreeIndent` | 画成树的那一列(默认 -1,不画)和每级缩进(默认 16)。只有 `TTyStringGrid` 有。见下面《树形列》 |
+| `TreeFilterMode` | 有树形列时筛选显示哪些行,默认 `tfmWithAncestors`(连同祖先)。见下面《树形列》 |
 | `ShowFilterButtons` | 列头上显示筛选漏斗,点开是带搜索框与逐值计数的下拉 |
 | `MinEditorWidth` | 编辑器的最小宽度(逻辑像素)。0 = 完全跟着格走。设大于 0 后,窄列上的编辑器会向右加宽到这个宽度 —— 加宽的是**编辑器**,列宽一点没动,也不会越过网格右缘 |
 | `SelectionMode` | `gsmCell`(默认)/ `gsmRow` / `gsmColumn` |
@@ -137,7 +141,7 @@ end;
 - **排序**:列头选项加上 `hoHeaderClickAutoSort` 后,点列头即 升序 → 降序 → 取消。排序在**松开**时触发:按在分隔线上(改宽)、把列拖走、或松开在别的地方,都不算点了列头
 - **过滤**:`SetColumnFilter(列, 文本)` 做包含匹配(不区分大小写);`OnFilterRow` 可逐行否决
 - **剪贴板**:`Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+A`。制表符分隔 = Excel 剪贴板格式,可直接互粘。`ReadOnly` 下 `Ctrl+V` 被拒、`Ctrl+C` 照常、`Ctrl+X` 退化为复制(剪贴板照拿选区,表里一格不清);剪切一片 = 一条撤销记录
-- **汇总**:`SetColumnAggregate(列, gagSum/gagAvg/gagMin/gagMax/gagCount)`,`gagNone` 关掉(压过列的 `Aggregate`);运行时改列的 `Aggregate` 页脚立刻跟着变;**只统计筛选后可见的行**,空格和非数值格跳过
+- **汇总**:`ShowFooter` 打开底部汇总带。每列一种汇总方式,设在列的 `Aggregate` 上,或者 `SetColumnAggregate(列, 方式)`(压过列上的;`gagNone` 关掉);运行时改列的 `Aggregate` 汇总带立刻跟着变。统计的是通过筛选的全部数据行,折叠的组和节点里的也算。方式和写法见下面《分组与汇总》
 - **列头筛选**:`ShowFilterButtons := True` 后列头出现 ▾,点开是 Excel 式的下拉:
   搜索框 + 逐值行数 + `(全选)` + `(空白)` + 确定/取消。候选与计数都取自**全部数据行**
   (不受本列自身筛选影响,否则勾掉一个值它的计数变 0、就再也判断不出该不该勾回来)。
@@ -153,11 +157,8 @@ end;
   `Selection` 的 `Left` / `Right` 是屏幕两头那两列的下标(可能 `Left > Right`)。
   列只能在自己的冻结带(左固定 / 正文 / 右冻结)和自己的分组表头里换位,`MoveColumn` 同样;
   拖不过去的位置不触发 `OnColumnMove`。CSV / HTML 导出仍按下标顺序,保证 CSV 往返不变
-- **分组**:`GroupByColumn(列)` 在显示序里插入**合成分组行**(带成员计数),点分组行折叠/展开。折叠状态按**分组值**记账,重排后不会张冠李戴。
-  多级请用 `GroupByColumns([地区列, 城市列])`(从外到内),分组行按层级缩进;
-  折叠状态按**层级路径**记账 —— 按单个值记的话,不同地区下的同名城市会一起折叠。
-  分组行上还按列显示**小计**(`ShowGroupSubtotals`,默认开;`GroupAggregateValue` / `GroupFooterText` 取值)——
-  统计按组的**成员数据行**走而不是显示序,所以折叠着也算得出来
+- **分组**:`GroupByColumn(列)`,多级用 `GroupByColumns([地区列, 城市列])`(从外到内)。点分组行折叠/展开。见下面《分组与汇总》
+- **树形列**:`TreeColumn` 指定一列画成树,层级由 `OnGetNodeLevel` 给。见下面《树形列》
 - **版式持久化**:`SaveLayoutToString` / `LoadLayoutFromString` 把列宽、列序、
   可见性、排序键、四向冻结数存成一个字符串;存到哪由宿主决定。
   读回来是**全有或全无**:版本认不出、字段不是数字、列数对不上,一律返回 False
@@ -256,6 +257,7 @@ TyGridFilterRow             内嵌筛选行的底色与文字色
 TyGridLine                  格线(读 background)
 TyGridSelectionFrame        选区外框 + 填充柄(color: 是柄的描边色)
 TyGridGroupRow              分组行的底色与文字色(折叠三角也用这个文字色)
+TyGridGroupFooter           组尾行(GroupFooters)的底色与文字色
 TyGridSummaryRow            汇总带的文字色与字体(带底走 FillRegion 的同一个键)
 TyGridCheckBox              勾选框单元格(:selected = 已勾选)
 TyGridProgress / TyGridProgressFill   进度条单元格的槽与填充
@@ -269,7 +271,8 @@ TyGridButton                按钮单元格(:hover / :active)
 
 这些键的颜色和字体都来自 `--grid-*` 令牌,皮肤可以设令牌也可以直接写规则。单个表格在
 `StyleOverride` 里写同样的名字。表格线、表头分隔线、排序标记、悬停范围、焦点框、冻结线和阴影
-也都有令牌,完整列表见 [tycss 参考 §3.7](../tycss-reference.md)。
+也都有令牌,完整列表见 [tycss 参考 §3.7](../tycss-reference.md#37-数据表格)。树形列的线和展开符号用
+`--grid-tree-*`,组尾行用 `--grid-group-footer-*`,见下面《树形列》《分组与汇总》。
 
 基层(`themes/light.tycss`)已给全套键,所以**新皮肤一条网格规则都不写也能正常显示**。
 
@@ -327,8 +330,7 @@ TyGridButton                按钮单元格(:hover / :active)
   和列的 `SortKind` 改了,当前的排序立刻按新规则重排
 - 过滤:条件类型化(包含 / 等于 / 开头是 / 结尾是 / > >= < <=)
   `SetColumnFilterEx`;`ColumnIsFiltered` / `FilteredRowCount`
-- 分组:`GroupByColumn` + `ExpandAllGroups` / `CollapseAllGroups`,
-  分组行文本走可配的 `GroupRowFormat`
+- 分组、组小计、组尾行,按宿主给的键分组:见下面《分组与汇总》
 - **列**的显式隐藏 `HideColumn` / `ShowColumn` / `IsHiddenColumn`
   —— 隐藏列不占宽度、不被绘制、光标也不会停上去;藏起光标所在的列(或正在编辑的列)时,
   编辑先提交,光标移到右边下一个可见列,右边没有就移到左边
@@ -386,16 +388,10 @@ TyGridButton                按钮单元格(:hover / :active)
   让一个控件服务两种语义正是本控件出过事的地方
 
 ### 树形单元格
-- `TreeColumn` 指定哪一列画成树(-1 = 不画),`TreeIndent` 定每级缩进
-- **控件不持有树**:层级与"有没有孩子"由 `OnGetNodeLevel` / `OnGetHasChildren` 回答
-  —— 与虚拟数据源同一条道理,百万行的树不必先在控件里建起来
-- 折叠 = 把子行从**显示序**里去掉(复用行序间接层,不另建一套)
-- `ToggleNode` / `NodeCollapsed` / `ExpandAllNodes` / `CollapseAllNodes`
-- 几何是公开的(`TreeContentLeft` / `TreeToggleRect`)—— 宿主要自绘或自己做命中时,
-  拿到的必须是控件正在用的那一份;命中与绘制共用同一个矩形
+- 树形列:缩进、展开符号、树线,按树排序和筛选,按需加载子节点。见下面《树形列》
 
 ### 编辑
-- 列级声明:`EditorKind` / `ReadOnly` / `PickList` / `Aggregate` / `Format` /
+- 列级声明:`EditorKind` / `ReadOnly` / `PickList` / `Aggregate` / `AggregateFormat` / `Format` /
   `ValidChars` / `MaxEditLength` / `MinValue` / `MaxValue` / `EditMask`
   —— **设计期配好列,不用接任何事件**
 - 内建编辑器(`TTyGridEditorKind`):文本 / 数值 / **微调** / **滑动条** / 下拉 /
@@ -459,6 +455,363 @@ Grid.InvalidateRange(Rect(c1, r1, c2, r2));    // 一块,四个数都算在内,�
 表头(`OnHeaderClick` / `OnHeaderRightClick` / `OnColumnMove`;`OnHeaderClick` 在同一段列头上按下再松开时触发,拖列、点筛选按钮都不算,列去掉 `coAllowClick` 也不触发)、
 尺寸(`OnColumnSizing` / `OnEndColumnSize` / `OnRowSizing` / `OnEndRowSize`;`OnEnd…Size` 只在真的拖动过之后触发,在分隔线上点一下不算)、
 内建控件(`OnCanToggleCheck` / `OnCheckBoxChange` / `OnCellButtonClick`)。
+
+## 树形列
+
+`TTyStringGrid` 可以把一列画成树:每行按层级缩进,有孩子的行前面画展开符号,折叠的节点藏起它下面的行。
+树不存在表格里,每一行是第几级由宿主在 `OnGetNodeLevel` 里回答。
+
+```pascal
+Grid.TreeColumn := 0;
+Grid.OnGetNodeLevel := @GridGetNodeLevel;
+
+procedure TForm1.GridGetNodeLevel(Sender: TObject; ARow: Integer;
+  var ALevel: Integer);
+begin
+  ALevel := FLevels[ARow];      // 0 是根
+end;
+```
+
+### 层级怎么读
+
+- 表格把所有行的层级读一遍,建成一份树的索引,之后都从索引里答。行数、单元格内容、显示顺序、
+  `TreeColumn` 或两个树事件变了,索引作废,下次用到时再把每一行读一遍。所以 `OnGetNodeLevel` 要快,
+  别在里面查数据库。
+- 一行的父节点是它上面最近的、比它浅一级的行。比上一行深出不止一级的,按深一级算;负数按 0 算。
+- 层级在表格外面变了(数据不在表格里),调 `TreeChanged`:重读层级、重排、重画。
+- 没接 `OnGetHasChildren` 时,下面紧跟着更深一级的行就是有孩子,不用接这个事件也有展开符号。
+  接了它就全听它的,`AHas` 进来是 `False`。还没加载孩子的节点可以在这里答 `True`。
+
+### 属性和事件
+
+| 成员 | 类型 / 取值 | 默认 | 说明 |
+|---|---|---|---|
+| `TreeColumn` | `Integer` | `-1` | 画成树的列。-1 不画 |
+| `TreeIndent` | `Integer` | `16` | 每级缩进,逻辑像素。展开符号画在本级的那一格缩进里 |
+| `TreeFilterMode` | `tfmWithAncestors` / `tfmMatchOnly` / `tfmFullBranch` | `tfmWithAncestors` | 筛选时显示哪些行,见下面《排序和筛选》 |
+| `OnGetNodeLevel` | `(Sender: TObject; ARow: Integer; var ALevel: Integer)` | | 这一行的层级 |
+| `OnGetHasChildren` | `(Sender: TObject; ARow: Integer; var AHas: Boolean)` | | 这一行有没有孩子。可以不接 |
+| `OnNodeExpanding` / `OnNodeCollapsing` | `(Sender: TObject; ARow: Integer; var AAllow: Boolean)` | | 节点要展开 / 折叠了。`AAllow := False` 不让 |
+| `OnNodeExpanded` / `OnNodeCollapsed` | `(Sender: TObject; ARow: Integer)` | | 节点已经展开 / 折叠 |
+
+`ARow` 和下面方法里的行号都是数据行,和 `Cells[列, 行]` 的一样。
+
+### 方法
+
+| 方法 | 说明 |
+|---|---|
+| `NodeLevelOf(行)` | 索引里的层级(按上面的规则修正过) |
+| `NodeHasChildren(行)` | 有没有孩子 |
+| `NodeParent(行)` | 父节点的行号。根是 -1,没有树形列时每行都是 -1 |
+| `NodeChildCount(行)` | 直接孩子的个数(数据里的,不管显示没显示) |
+| `NodeHasNextSibling(行)` | 数据里后面还有没有同一个父节点的行 |
+| `TreeChanged` | 层级在表格外面变了:重读、重排、重画 |
+| `NodeCollapsed(行)` | 这个节点折叠着没有 |
+| `RowCollapsedByTree(行)` | 这一行是不是被某个祖先折叠藏起来了 |
+| `ToggleNode(行)` | 切换 |
+| `ExpandNode(行, ARecursive = False)` / `CollapseNode(行, ARecursive = False)` | 展开 / 折叠。`ARecursive` 连它下面的每个节点一起 |
+| `ExpandNodesToLevel(ALevel)` | 层级小于 `ALevel` 的节点展开,其余折叠。0 = 全部折叠 |
+| `ExpandAllNodes` / `CollapseAllNodes` | 全部展开 / 全部折叠 |
+| `TreeContentLeft(列, 行)` / `TreeToggleRect(行)` | 文字的左边界、展开符号的点击矩形。宿主自绘或自己做命中时用,和表格画的是同一份 |
+
+### 展开和折叠
+
+- 点展开符号,或者用下面的键。
+- 状态真的变了的节点,先问 `OnNodeExpanding` / `OnNodeCollapsing`,再发 `OnNodeExpanded` / `OnNodeCollapsed`。
+  不管是点的、按键、双击,还是调上面的方法,都一样。
+- 一次调用改好几个节点时(`ExpandNodesToLevel`、`CollapseAllNodes`、`ARecursive`),被拒的节点不变,其余照做。
+  `…ed` 事件在整次调用的显示顺序排好之后才发。
+- 折叠状态记在节点自己那一行上:`InsertRow`、`DeleteRow`、`MoveRow`、物理排序、撤销、重做之后还在原来那个节点上。
+- 代码把光标放到折叠的节点下面(`Row := …`)时,表格从外到内展开它上面折叠的节点,照常发事件;被拒的话这一行就还藏着。
+  被筛掉的行不会因此显示出来。
+- 展开符号和树线按整个格子排,和文字一样。格子被冻结列遮住一部分时,只画露出来的部分,点被遮住的那部分什么也点不到。
+
+| 键 | 作用 |
+|---|---|
+| `Alt+→` | 光标所在行的节点折叠着,就展开它 |
+| `Alt+←` | 展开着就折叠;不能折叠时光标移到父节点 |
+| 小键盘 `+` / `-` | 同 `Alt+→` / `Alt+←`。只在光标所在的格不能编辑时(表格 `ReadOnly`,或者这一格开不了编辑器)起作用,能编辑的格里照常输入 |
+| 小键盘 `*` | 展开这个节点和它下面的所有节点。条件同上 |
+| 双击树形格 | 格子不能编辑时折叠 / 展开;能编辑时照常进编辑 |
+
+光标在哪一列都行。从右往左的布局里 `Alt+←` 和 `Alt+→` 对调。
+
+### 按需加载
+
+一开始只放第一层,孩子在节点第一次展开时再加。`OnNodeExpanding` 里可以往节点下面插行,
+插完表格重读树,展开的还是这个节点。
+
+```pascal
+type
+  TNodeInfo = class
+    Level: Integer;
+    HasKids, Loaded: Boolean;
+  end;
+
+// 层级和"有没有孩子"都从挂在行上的对象里读,插行、排序时它跟着行走
+procedure TForm1.GridGetNodeLevel(Sender: TObject; ARow: Integer;
+  var ALevel: Integer);
+begin
+  if Grid.Objects[0, ARow] <> nil then
+    ALevel := TNodeInfo(Grid.Objects[0, ARow]).Level;
+end;
+
+procedure TForm1.GridGetHasChildren(Sender: TObject; ARow: Integer;
+  var AHas: Boolean);
+begin
+  if Grid.Objects[0, ARow] <> nil then
+    AHas := TNodeInfo(Grid.Objects[0, ARow]).HasKids;
+end;
+
+procedure TForm1.GridNodeExpanding(Sender: TObject; ARow: Integer;
+  var AAllow: Boolean);
+var
+  info: TNodeInfo;
+  kids: TStringList;
+  i: Integer;
+begin
+  info := TNodeInfo(Grid.Objects[0, ARow]);
+  if (info = nil) or info.Loaded then Exit;
+  info.Loaded := True;
+  kids := TStringList.Create;
+  try
+    LoadChildren(info, kids);     // 宿主自己的数据:名字 + TNodeInfo
+    for i := kids.Count - 1 downto 0 do
+    begin
+      Grid.InsertRow(ARow + 1);
+      Grid.Cells[0, ARow + 1] := kids[i];
+      Grid.Objects[0, ARow + 1] := kids.Objects[i];
+    end;
+  finally
+    kids.Free;
+  end;
+end;
+```
+
+第一层放好后调一次 `Grid.CollapseAllNodes`:表格里的节点默认是展开的,还没加载的节点要先折起来。
+`Objects` 不归表格管,`TNodeInfo` 由宿主释放。
+
+### 排序和筛选
+
+- 有树形列、没分组时,排序只在同一个父节点的孩子之间排(稳定排序),每个节点下面始终是它的整棵子树。
+  没有排序键时按数据顺序。`SortMode = gsmData` 按这个顺序搬数据,层级要是从格子或 `Objects` 里读的,搬完树不变。
+- 筛选时显示哪些行由 `TreeFilterMode` 决定:
+
+| 取值 | 显示 |
+|---|---|
+| `tfmWithAncestors`(默认) | 符合条件的行,加上它们的每一级祖先(祖先本身不符合也显示) |
+| `tfmMatchOnly` | 只有符合条件的行,各显示各的 |
+| `tfmFullBranch` | 符合条件的行、它的祖先,以及它下面的所有行 |
+
+  三种模式下,`HideRow` 藏起的行都不显示,折叠的节点照样藏着它下面的行。
+- 底部汇总带统计所有通过筛选的数据行,折叠的节点下面的也算。
+
+### 树线和展开符号
+
+这几个令牌写在表格的 `StyleOverride` 里只管这一个表格,写在主题的 `:root` 里管所有表格。
+内置主题都没有设它们,表格出厂只画缩进和三角。
+
+| 令牌 | 取值 | 默认 |
+|---|---|---|
+| `--grid-tree-lines` | `none` / `guides` / `classic` | `none` |
+| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / 一到两个长度 | `solid` |
+| `--grid-tree-lines-color` | 颜色 | 表格线的颜色 |
+| `--grid-tree-expander` | `chevron` / `plus-minus` | `chevron` |
+| `--grid-tree-root` | `1` / `0` | `1` |
+
+```text
+--grid-tree-lines: classic; --grid-tree-lines-style: dotted; --grid-tree-expander: plus-minus;
+```
+
+`--grid-tree-root: 0` 时根节点不画展开符号,也不占缩进,永远展开:代码、按键、双击都折不起来,也没有事件。
+各个取值的含义和树视图的 `--treeview-*` 一样,见 [tycss 参考 §3.7](../tycss-reference.md#37-数据表格)。
+
+### 不支持的
+
+- 分组和树形列不能同时用。分组时显示顺序按分组排,树的排序和 `TreeFilterMode` 都不起作用。
+- `TTyDrawGrid` 没有树形列。
+
+## 分组与汇总
+
+### 汇总方式
+
+每列一种汇总方式。设在列的 `Aggregate` 上(设计期就能设),或者运行时调 `SetColumnAggregate(列, 方式)`。
+运行时设的优先,`gagNone` 也算,用来关掉列上设的那个。底部汇总带(`ShowFooter`)、分组行上的小计、
+组尾行用的都是这一份设置。
+
+| 方式 | 算什么 | 默认写法(英文 / 中文目录) |
+|---|---|---|
+| `gagNone` | 不算 | |
+| `gagSum` | 和 | `Sum ` / `合计 ` + 数 |
+| `gagAvg` | 平均 | `Avg ` / `均值 ` + 数 |
+| `gagMin` / `gagMax` | 最小 / 最大 | `Min ` / `最小 `、`Max ` / `最大 ` + 数 |
+| `gagCount` | 行数 | `Count ` / `计数 ` + 整数 |
+| `gagCountDistinct` | 有几种不同的文字(去掉首尾空白,空格不算,区分大小写) | `Distinct ` / `不重复 ` + 整数 |
+| `gagCountFilled` | 有几格不是空的 | `Filled ` / `非空 ` + 整数 |
+| `gagCustom` | 宿主在 `OnAggregate` 里算 | 没有前缀 |
+
+- 和、平均、最小、最大只认数字,空格和不是数字的格跳过。两种计数也数文字格。
+- 列的 `AggregateFormat` 是一个 `FormatFloat` 格式串,设了就用它写出整段文字,不再加前缀,比如
+  `'#,##0.00'`、`'"合计 "#,##0.00'`。空(默认)时是前缀加 `'0.##'`,计数是整数。
+  汇总带、分组行、组尾行都用它。
+- `OnGetFooterText` 最后改一次汇总带上的文字,`OnGetGroupFooterText` 最后改一次每个组小计的文字
+  (分组行上、组尾行上、标题里的都经过它)。
+- 汇总带统计通过筛选的全部数据行:折叠的组和节点里的行也算,`HideRow` 藏起的行不算,分组行和组尾行不算。
+- 组小计按这一组的数据行算,组折叠着也照算。
+- 组小计算过一次就留着,数据、筛选、分组或汇总方式变了才重算。数据来自 `OnGetCellText` 的表格不留,
+  `gagCustom` 也不留(每次都问 `OnAggregate`)。宿主改了表格不知道的东西,调 `CalcFooter(列)`
+  重算这一列的汇总带和各组小计,`CalcFooter(-1)` 全部重算。
+
+`gagCustom` 的例子,按数量加权的平均单价:
+
+```pascal
+procedure TForm1.GridAggregate(Sender: TObject; ACol, AGroupIndex: Integer;
+  const ARows: array of Integer; var AValue: Double; var AText: string);
+var
+  i: Integer;
+  q, qty, amount: Double;
+begin
+  if ACol <> colPrice then Exit;
+  qty := 0;
+  amount := 0;
+  for i := 0 to High(ARows) do
+  begin
+    q := StrToFloatDef(Grid.Cells[colQty, ARows[i]], 0);
+    qty := qty + q;
+    amount := amount + q * StrToFloatDef(Grid.Cells[colPrice, ARows[i]], 0);
+  end;
+  if qty > 0 then AValue := amount / qty;
+end;
+```
+
+汇总带调它一次,`AGroupIndex` 是 -1,`ARows` 是汇总带统计的那些行;每个组各调一次,`ARows` 是这一组的行。
+`AText` 不是空的就原样显示,否则 `AValue` 按 `AggregateFormat`(或 `'0.##'`)写出来。
+没接 `OnAggregate` 时 `gagCustom` 列什么也不显示,也不会因为它多出组尾行。
+
+### 分组
+
+```pascal
+Grid.GroupByColumns([colRegion, colRep]);         // 先按地区,再按业务员
+Grid.GroupRowFormat := '%2:s: %0:s (%1:d)';       // 地区: 华东 (12)
+Grid.SetColumnAggregate(colAmount, gagSum);
+TTyGridColumn(Grid.Header.Columns.Items[colAmount]).AggregateFormat := '#,##0.00';
+```
+
+- 分组后行先按分组列排在一起(外层在前),组内按用户的排序键排。
+- 分组键文字相同的行是一组。`SortIgnoreCase` 开着(默认)时不分大小写,组的标题用这一组遇到的第一个键。
+- `OnGetGroupKey` 换掉分组键,比如日期按月、名字按首字母、金额按区间分。每次重排时,每一行、每个分组列各问一次,
+  `AKey` 进来是格子里的文字。键都能读成这一列的排序方式(数字、日期)时按它排,否则按文字排。
+
+```pascal
+// 日期列按月分组:2026-11-30 → 2026-11
+procedure TForm1.GridGetGroupKey(Sender: TObject; ACol, ARow: Integer;
+  var AKey: string);
+begin
+  if (ACol = colDate) and (Length(AKey) >= 7) then AKey := Copy(AKey, 1, 7);
+end;
+```
+
+- 没分组的表格没有组:`GroupCount` 是 0,`GroupFooterText` 返回空串。
+
+### 分组行的标题
+
+`GroupRowFormat` 是 `Format` 的格式串,有四个参数:
+
+| 参数 | 内容 |
+|---|---|
+| `%0:s` | 分组键。空的键写成 `(blank)`(资源串 `rsGridGroupBlank`,中文目录是 `(空)`) |
+| `%1:d` | 组里的行数 |
+| `%2:s` | 这一级分组列的列标题 |
+| `%3:s` | 各列的小计,按屏幕上的列序,用 `', '` 连起来;隐藏的列不算 |
+
+- 默认是 `'%s  (%d)'`,取自可翻译的资源串 `rsGridGroupRow`。只用前两个参数的格式串照旧能用。
+  `Format` 处理不了的格式串不会报错,退回写键和行数。
+- `OnGetGroupText(Sender: TObject; AGroupIndex: Integer; var AText: string)` 最后改一次标题。
+- 标题按自己的宽度整段画出来,到了行的尽头才截断。`ShowGroupSubtotals` 开着时,被标题盖住的那几列的小计
+  不画在列下面,改成加在标题后面的括号里。格式串用了 `%3:s`、而且标题里已经有这个小计的,不再加。
+- `GroupCaption(组号)` 返回分组行实际写的标题,括号里加上的也在内。
+- 分组行标题下面不画竖格线。
+
+### 三种样子
+
+| 样子 | `ShowGroupSubtotals` | `GroupFooters` |
+|---|---|---|
+| 小计写在分组行上,对齐在各自的列下(默认) | `True` | `gfNone` |
+| 分组行只写标题,小计写在每组末尾的组尾行 | `False` | `gfWhenExpanded` 或 `gfAlways` |
+| 两处都写 | `True` | `gfWhenExpanded` 或 `gfAlways` |
+
+`GroupFooters` 的取值:
+
+| 取值 | 组尾行 |
+|---|---|
+| `gfNone`(默认) | 不加 |
+| `gfWhenExpanded` | 展开的组末尾加一行 |
+| `gfAlways` | 也加在折叠的组的分组行下面 |
+
+- 多级分组时每一级各有组尾行,内层的在前。祖先折叠着的组没有组尾行。
+- 没有一列设了汇总方式时不加组尾行。
+- 组尾行按层级缩进,顶上一条细线。它不占行号;点击、光标、选区、查找、导出都跳过它。
+- 分组行和组尾行滚到冻结行、汇总带下面时,和数据行一样被盖住。
+
+显示位置上是哪种行,用 `RowKindAt(位置, out 组号)` 问:`grkData`(数据行)、`grkGroup`(分组行)、
+`grkGroupFooter`(组尾行)。`IsGroupRow` 只认分组行,`IsGroupFooterRow` 只认组尾行。
+
+### 展开和折叠
+
+- 点分组行任何地方都切换。
+- 每个组的折叠状态各记各的(按从外到内的键记),重新排序、筛选之后还在原来那个组上。
+- 状态真的变了的组,先问 `OnGroupExpanding` / `OnGroupCollapsing`,再发 `OnGroupExpanded` / `OnGroupCollapsed`,
+  不管是点的还是调的方法。一次调用改好几个组时,被拒的组不变,其余照做;`…ed` 事件在显示顺序排好之后才发,
+  `AGroupIndex` 是排好之后的组号。
+- 组号每次重排都可能变。要记住某个组,记 `GroupInfo(组号).Key` 或 `.Path`。
+- 代码把光标放到折叠的组里的行上(`Row := …`)时,表格展开包着它的每一级组,照常发事件;被拒的话这一行就还藏着。
+  被筛掉的行不会因此显示出来。
+
+### 成员
+
+| 成员 | 类型 / 取值 | 默认 | 说明 |
+|---|---|---|---|
+| `GroupRowFormat` | `string` | `'%s  (%d)'` | 分组行标题 |
+| `ShowGroupSubtotals` | `Boolean` | `True` | 分组行上画小计 |
+| `GroupFooters` | `gfNone` / `gfWhenExpanded` / `gfAlways` | `gfNone` | 组尾行 |
+| 列的 `Aggregate` | `TTyGridAggregate` | `gagNone` | 这一列的汇总方式 |
+| 列的 `AggregateFormat` | `string` | 空 | 汇总文字的 `FormatFloat` 格式串 |
+| `OnGetGroupKey` | `(Sender: TObject; ACol, ARow: Integer; var AKey: string)` | | 分组键 |
+| `OnGetGroupText` | `(Sender: TObject; AGroupIndex: Integer; var AText: string)` | | 分组行标题 |
+| `OnAggregate` | `(Sender: TObject; ACol, AGroupIndex: Integer; const ARows: array of Integer; var AValue: Double; var AText: string)` | | `gagCustom` 列的值 |
+| `OnGetFooterText` | `(Sender: TObject; ACol: Integer; var AText: string)` | | 汇总带上的文字 |
+| `OnGetGroupFooterText` | `(Sender: TObject; ACol, AGroupIndex: Integer; var AText: string)` | | 组小计的文字 |
+| `OnGroupExpanding` / `OnGroupCollapsing` | `(Sender: TObject; AGroupIndex: Integer; var AAllow: Boolean)` | | 组要展开 / 折叠了。`AAllow := False` 不让 |
+| `OnGroupExpanded` / `OnGroupCollapsed` | `(Sender: TObject; AGroupIndex: Integer)` | | 组已经展开 / 折叠 |
+
+| 方法 | 说明 |
+|---|---|
+| `GroupByColumn(列)` / `GroupByColumns([列, …])` | 分组。空数组 = 取消分组 |
+| `UngroupRows` | 取消分组 |
+| `GroupColumn` / `GroupColumns` | 第一级分组列(没分组时 -1)/ 全部分组列,从外到内 |
+| `GroupCount` / `GroupInfo(组号)` | 组的个数 / 一个组的 `Key`、`Count`、`Collapsed`、`Rows`(数据行)、`Level`(0 是最外层)、`Path` |
+| `GroupCaption(组号)` | 分组行实际写的标题 |
+| `RowKindAt(位置, out 组号)` / `IsGroupRow(位置, out 组号)` / `IsGroupFooterRow(位置, out 组号)` | 显示位置上是哪种行 |
+| `ToggleGroup(组号)` / `ExpandGroup(组号)` / `CollapseGroup(组号)` | 切换 / 展开 / 折叠一个组 |
+| `ExpandGroupsToLevel(ALevel)` | 层级小于 `ALevel` 的组展开,其余折叠。0 = 全部折叠 |
+| `ExpandAllGroups` / `CollapseAllGroups` | 全部展开 / 全部折叠 |
+| `SetColumnAggregate(列, 方式)` / `ColumnAggregate(列)` | 设 / 读一列的汇总方式 |
+| `AggregateValue(列)` / `FooterText(列)` | 汇总带上的值 / 文字 |
+| `GroupAggregateValue(组号, 列)` / `GroupFooterText(组号, 列)` | 一个组的小计的值 / 文字。注意参数顺序:组号在前 |
+| `CalcFooter(列)` | 重算一列的汇总带和各组小计;-1 = 全部 |
+
+### 主题
+
+分组行用 `TyGridGroupRow`,组尾行用 `TyGridGroupFooter`。令牌:`--grid-group-bg`、`--grid-group-color`、
+`--grid-group-indent`,`--grid-group-footer-bg`、`--grid-group-footer-color`、`--grid-group-footer-rule-color`、
+`--grid-group-footer-rule-width`。默认值见 [tycss 参考 §3.7](../tycss-reference.md#37-数据表格)。
+
+### 不支持的
+
+- 分组没有键盘操作:光标跳过分组行和组尾行,展开、折叠要用鼠标或代码。
+- 一列只有一种汇总方式。同一列又要和又要平均,用 `gagCustom` 自己写,或者再加一列。
+- 分组和树形列不能同时用,分组优先。
+- `TTyDrawGrid` 不分组。
 
 ## 对象槽与整行整列赋值
 
@@ -591,7 +944,7 @@ LTR 因此逐字节不变。**不要在控件里写第二组 `if RtlLayout then 
   **`ScrollX` 的语义一个字没变** —— 它恒是"正文列离开阅读起点多远",
   所以存下来的 `ScrollX` 换个方向重新加载仍然指着同一列
 - 拖宽抓的是列的**左**缘,往左拖是变宽
-- 表头文字、单元格文字、排序三角、筛选漏斗、树形三角与缩进、评分星、省略号按钮、
+- 表头文字、单元格文字、排序三角、筛选漏斗、树形三角、缩进与树线、评分星、省略号按钮、
   批注角标、下拉箭头、进度条填充方向、填充柄 —— 全部换边
 - `←`/`→` 跟着眼睛走(布局方向,不是文字方向);`Home`/`End` 仍是**逻辑**首尾;
   选区的锚点与对角存的是**列下标**,不镜像
@@ -771,4 +1124,4 @@ XLS 原生读写、PDF 导出与打印子系统、RichEdit / HTML 富文本单�
 - `OnCanEditCell`:除了打开编辑器,粘贴、剪切、填充柄、查找替换、点评分星改格子时也都会问它。
 - `OnCanSort`:`AddSortColumn`(Shift+点列头追加次级排序)也会问它。
 - `OnScrollHint`:拖纵向滚动条的滑块时,按滑块位置对应的顶行问宿主要提示文字,非空就在滑块旁边显示。
-- 双击:只有双击在光标所在的那一格上才进编辑;`OnSelectCell` 拦下的格、树形三角上的双击都不进编辑;勾选格双击就是两次切换,不会多切一次。`OnCanClickCell` 拦下的格不触发 `OnDblClickCell`。
+- 双击:只有双击在光标所在的那一格上才进编辑;`OnSelectCell` 拦下的格、树形三角上的双击都不进编辑;勾选格双击就是两次切换,不会多切一次。`OnCanClickCell` 拦下的格不触发 `OnDblClickCell`。不能编辑的树形格上双击是折叠/展开这个节点。
