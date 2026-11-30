@@ -38,6 +38,7 @@ type
     procedure MakeFake(AWidth, AHeight: Integer);
     procedure FreeFake;
     function FakePixel(AX, AY: Integer): Cardinal;
+    procedure CheckTheBufferCoversTheClient(AShadow: Boolean);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -48,6 +49,11 @@ type
     procedure TestTheLastColumnAndRowAreTheFormsBackground;
     procedure TestWindowlessControlsAtTheRightAndBottomEdgesArePainted;
     procedure TestTheBufferFollowsAResize;
+    procedure TestASmallResizeReusesTheBitmap;
+    procedure TestAMuchSmallerClientGivesTheMemoryBack;
+    procedure TestHidingOrMinimisingReleasesTheBitmap;
+    procedure TestNothingIsKeptForAPaintWithNothingToPaint;
+    procedure TestAnEmptyClientIsLeftToTheLcl;
     procedure TestARecreatedWindowDropsItsBufferAndTheNewOnePaints;
     procedure TestOnlyTheUpdateBoxIsPainted;
     procedure TestAnEmptyUpdateRegionPaintsNothingAndStillEnds;
@@ -305,35 +311,48 @@ end;
 
 { ---- size ---- }
 
-procedure TWin32ClientBufferTest.TestTheBufferIsTheRealClientSize;
+{ A full paint onto a fake screen 40 px larger than the client, clipped to the client as a screen
+  DC is: the bitmap kept is at least the client and more than the LCL's GetWindowSize, the last
+  column and row are the form's, and nothing beyond the client is touched. }
+procedure TWin32ClientBufferTest.CheckTheBufferCoversTheClient(AShadow: Boolean);
 var
   f: TBufForm;
   cr: Windows.RECT;
   sz: TSize;
+  w, h: Integer;
 begin
-  // Red without the WM_PAINT hook in Win32WS (no buffer is ever made: 0 x 0).
-  f := TBufForm(NewForm(True));
-  PaintNow(f);
+  f := TBufForm(NewForm(AShadow));
   Windows.GetClientRect(f.Handle, @cr);
+  LCLIntf.GetWindowSize(f.Handle, w, h);
+  MakeFake(cr.Right + 40, cr.Bottom + 40);
+  GClip := Rect(0, 0, cr.Right, cr.Bottom);
+  RedrawWindow(f.Handle, nil, 0, RDW_INVALIDATE or RDW_INTERNALPAINT or RDW_UPDATENOW or RDW_NOCHILDREN);
   sz := TyWin32PaintBufferSize(f.Handle);
   AssertEquals('one buffered paint', 1, GBegins);
-  AssertEquals('buffer width = client width', cr.Right, sz.cx);
-  AssertEquals('buffer height = client height', cr.Bottom, sz.cy);
+  AssertTrue(Format('bitmap %dx%d at least the client %dx%d', [sz.cx, sz.cy, cr.Right, cr.Bottom]),
+    (sz.cx >= cr.Right) and (sz.cy >= cr.Bottom));
+  AssertTrue(Format('bitmap height %d more than the LCL''s %d', [sz.cy, h]), sz.cy > h);
+  if not AShadow then
+    AssertTrue(Format('bitmap width %d more than the LCL''s %d', [sz.cx, w]), sz.cx > w);
+  AssertEquals('last column', Hex(Rgb24(cBg)), Hex(FakePixel(cr.Right - 1, cr.Bottom div 2)));
+  AssertEquals('last row', Hex(Rgb24(cBg)), Hex(FakePixel(cr.Right div 2, cr.Bottom - 1)));
+  AssertEquals('one past the last column: not blitted', Hex(cMarker),
+    Hex(FakePixel(cr.Right, cr.Bottom div 2)));
+  AssertEquals('one past the last row: not blitted', Hex(cMarker),
+    Hex(FakePixel(cr.Right div 2, cr.Bottom)));
+end;
+
+procedure TWin32ClientBufferTest.TestTheBufferIsTheRealClientSize;
+begin
+  // Red without the WM_PAINT hook in Win32WS (no buffer is ever made: 0 x 0), or with a blit
+  // of the bitmap's size instead of the update box.
+  CheckTheBufferCoversTheClient(True);
 end;
 
 procedure TWin32ClientBufferTest.TestTheBufferIsTheRealClientSizeWithoutTheShadow;
-var
-  f: TBufForm;
-  cr: Windows.RECT;
-  sz: TSize;
 begin
   // Red if the buffer is sized like the LCL's (GetWindowSize) instead of GetClientRect.
-  f := TBufForm(NewForm(False));
-  PaintNow(f);
-  Windows.GetClientRect(f.Handle, @cr);
-  sz := TyWin32PaintBufferSize(f.Handle);
-  AssertEquals('buffer width = client width', cr.Right, sz.cx);
-  AssertEquals('buffer height = client height', cr.Bottom, sz.cy);
+  CheckTheBufferCoversTheClient(False);
 end;
 
 { ---- the edge ---- }
@@ -392,7 +411,7 @@ var
   cr: Windows.RECT;
   before, after: TSize;
 begin
-  // Red if the buffer is kept at its first size (no re-creation on a size change).
+  // Red if the buffer is kept at its first size when the client outgrows it.
   f := TBufForm(NewForm(True));
   PaintNow(f);
   before := TyWin32PaintBufferSize(f.Handle);
@@ -401,11 +420,104 @@ begin
   PaintNow(f);
   after := TyWin32PaintBufferSize(f.Handle);
   Windows.GetClientRect(f.Handle, @cr);
-  AssertTrue('setup: the client changed', before.cy <> cr.Bottom);
-  AssertEquals('width follows', cr.Right, after.cx);
-  AssertEquals('height follows', cr.Bottom, after.cy);
+  AssertTrue('setup: the client outgrew the bitmap', before.cy < cr.Bottom);
+  AssertTrue('width follows', after.cx >= cr.Right);
+  AssertTrue('height follows', after.cy >= cr.Bottom);
   AssertEquals('and the new last row is painted', Hex(Rgb24(cBg)),
     Hex(FakePixel(GFakeW div 2, GFakeH - 1)));
+end;
+
+procedure TWin32ClientBufferTest.TestASmallResizeReusesTheBitmap;
+var
+  f: TBufForm;
+  cr: Windows.RECT;
+  before, after: TSize;
+begin
+  // Red if the bitmap is made again at every size change (each step of an edge drag).
+  f := TBufForm(NewForm(True));
+  PaintNow(f);
+  before := TyWin32PaintBufferSize(f.Handle);
+  Windows.GetClientRect(f.Handle, @cr);
+  AssertTrue(Format('setup: room to grow (%dx%d in %dx%d)', [cr.Right, cr.Bottom, before.cx, before.cy]),
+    (before.cx >= cr.Right + 3) and (before.cy >= cr.Bottom + 20));
+  f.SetBounds(-4000, -4000, f.Width + 3, f.Height + 20);
+  Pump;
+  PaintNow(f);
+  Windows.GetClientRect(f.Handle, @cr);
+  after := TyWin32PaintBufferSize(f.Handle);
+  AssertTrue('setup: the client grew', cr.Bottom > 292);
+  AssertEquals('the same bitmap: width', before.cx, after.cx);
+  AssertEquals('the same bitmap: height', before.cy, after.cy);
+  AssertEquals('and the new last row is painted', Hex(Rgb24(cBg)),
+    Hex(FakePixel(GFakeW div 2, GFakeH - 1)));
+end;
+
+procedure TWin32ClientBufferTest.TestAMuchSmallerClientGivesTheMemoryBack;
+var
+  f: TBufForm;
+  cr: Windows.RECT;
+  before, after: TSize;
+begin
+  // Red if a bitmap more than twice the client's area is kept.
+  f := TBufForm(NewForm(True));
+  PaintNow(f);
+  before := TyWin32PaintBufferSize(f.Handle);
+  f.SetBounds(-4000, -4000, 220, 140);
+  Pump;
+  PaintNow(f);
+  Windows.GetClientRect(f.Handle, @cr);
+  after := TyWin32PaintBufferSize(f.Handle);
+  AssertTrue(Format('smaller: %dx%d after %dx%d', [after.cx, after.cy, before.cx, before.cy]),
+    Int64(after.cx) * after.cy < Int64(before.cx) * before.cy);
+  AssertTrue('still the client', (after.cx >= cr.Right) and (after.cy >= cr.Bottom));
+end;
+
+procedure TWin32ClientBufferTest.TestHidingOrMinimisingReleasesTheBitmap;
+var
+  f: TBufForm;
+begin
+  // Red if a hidden or minimised window keeps its bitmap.
+  f := TBufForm(NewForm(True));
+  PaintNow(f);
+  AssertTrue('setup: a bitmap', TyWin32PaintBufferSize(f.Handle).cx > 0);
+  f.Visible := False;
+  Pump;
+  AssertEquals('hidden: none', 0, TyWin32PaintBufferSize(f.Handle).cx);
+  f.Visible := True;
+  Pump;
+  PaintNow(f);
+  AssertTrue('shown and painted: back', TyWin32PaintBufferSize(f.Handle).cx > 0);
+  SendMessage(f.Handle, WM_SIZE, SIZE_MINIMIZED, 0);
+  AssertEquals('minimised: none', 0, TyWin32PaintBufferSize(f.Handle).cx);
+end;
+
+procedure TWin32ClientBufferTest.TestNothingIsKeptForAPaintWithNothingToPaint;
+var
+  f: TBufForm;
+begin
+  // Red if the bitmap is made before BeginPaint has shown a non-empty clip: a form whose
+  // children cover it (a form with a Surface) would keep one it never draws into.
+  f := TBufForm(NewForm(True));
+  MakeFake(10, 10);
+  GClip := Rect(0, 0, 0, 0);
+  RedrawWindow(f.Handle, nil, 0, RDW_INVALIDATE or RDW_INTERNALPAINT or RDW_UPDATENOW or RDW_NOCHILDREN);
+  AssertEquals('a paint was begun', 1, GBegins);
+  AssertEquals('and no bitmap kept', 0, TyWin32PaintBufferSize(f.Handle).cx);
+end;
+
+procedure TWin32ClientBufferTest.TestAnEmptyClientIsLeftToTheLcl;
+var
+  w: HWND;
+begin
+  // Red if a window with no client area is taken (BeginPaint would be called for nothing).
+  w := CreateWindowEx(0, 'STATIC', nil, WS_POPUP, 0, 0, 0, 0, 0, 0, HInstance, nil);
+  try
+    MakeFake(10, 10);
+    AssertFalse('not taken', TyWin32PaintBuffered(w, WNDPROC(@DefWindowProc)));
+    AssertEquals('no BeginPaint', 0, GBegins);
+  finally
+    DestroyWindow(w);
+  end;
 end;
 
 procedure TWin32ClientBufferTest.TestARecreatedWindowDropsItsBufferAndTheNewOnePaints;
@@ -429,8 +541,8 @@ begin
   Windows.GetClientRect(f.Handle, @cr);
   sz := TyWin32PaintBufferSize(f.Handle);
   AssertEquals('the new window paints buffered', 1, GBegins);
-  AssertEquals('at its client width', cr.Right, sz.cx);
-  AssertEquals('at its client height', cr.Bottom, sz.cy);
+  AssertTrue('at least its client width', sz.cx >= cr.Right);
+  AssertTrue('at least its client height', sz.cy >= cr.Bottom);
 end;
 
 { ---- the update region ---- }
@@ -591,15 +703,18 @@ var
   f: TBufForm;
   before: Integer;
 begin
-  // Red if a failed allocation still calls BeginPaint (the LCL would then get an empty region)
-  // or raises.
+  // Red if a bitmap that cannot be made (after BeginPaint) leaves the update unpainted or raises:
+  // it is painted straight onto the paint DC, complete.
   f := TBufForm(NewForm(True));
   TyWin32BufferCreateBitmap := @FailingCreateBitmap;
   before := f.Paints;
   PaintNow(f);
-  AssertEquals('no buffered BeginPaint', 0, GBegins);
+  AssertEquals('the paint was begun', 1, GBegins);
+  AssertEquals('and ended', 1, GEnds);
   AssertEquals('no buffer kept', 0, TyWin32PaintBufferSize(f.Handle).cx);
-  AssertTrue('the LCL painted the form', f.Paints > before);
+  AssertTrue('the form painted', f.Paints > before);
+  AssertTrue('straight onto the paint DC', f.PaintDC = GFakeDC);
+  AssertEquals('to the last column', Hex(Rgb24(cBg)), Hex(FakePixel(GFakeW - 1, GFakeH - 1)));
 end;
 
 procedure TWin32ClientBufferTest.TestAWindowLaidOutRightToLeftIsNotMirroredTwice;

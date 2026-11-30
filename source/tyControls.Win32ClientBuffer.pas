@@ -16,10 +16,12 @@ unit tyControls.Win32ClientBuffer;
 
   TyWin32PaintBuffered takes over such a WM_PAINT in the form's subclass procedure and does what
   the LCL does, with the right size:
-    1. allocate (or reuse) a bitmap of GetClientRect's size, BEFORE BeginPaint, so that a failure
-       can still hand the message to the LCL untouched;
-    2. BeginPaint, with WM_ERASEBKGND swallowed while it runs: the class background must not
-       reach the screen before the picture does (TyWin32PaintBufferErasing);
+    1. BeginPaint, with WM_ERASEBKGND swallowed while it runs: the class background must not
+       reach the screen before the picture does (TyWin32PaintBufferErasing). An empty clip box
+       (a window whose children cover it -- a form with a TTyFormSurface) ends the paint here,
+       and no bitmap is made or kept for it;
+    2. make sure the bitmap kept for the window is at least the client's size (see EnsureBuffer
+       for the policy); if none can be had, the update is painted straight onto the paint DC;
     3. give the memory DC the paint DC's layout (a WS_EX_LAYOUTRTL window paints mirrored; with
        both DCs alike the blit copies straight), fill the update box with COLOR_BTNFACE as the
        LCL fills its own buffer, and clip it to that box;
@@ -31,8 +33,9 @@ unit tyControls.Win32ClientBuffer;
        painting is the clip set in step 3 and nothing else;
     5. BitBlt the update box to the paint DC (whose clip is the update region less the child
        windows, WS_CLIPCHILDREN) and EndPaint.
-  The buffer is kept per window and released on WM_NCDESTROY (TyWin32ReleasePaintBuffer); a
-  re-created window is a new HWND and starts with none. WM_PAINT with a DC already in wParam,
+  The buffer is kept per window and released when the window is hidden, minimised or destroyed
+  (TyWin32ReleasePaintBuffer, from Win32WS); the next paint makes it again. A re-created window
+  is a new HWND and starts with none. WM_PAINT with a DC already in wParam,
   WM_PRINT / WM_PRINTCLIENT (PaintTo) and a form the LCL would not double-buffer never come here.
 
   The whole unit is under LCLWin32: on every other widgetset it is empty. }
@@ -43,10 +46,10 @@ interface
 uses
   Windows, Types;
 
-{ Paint Wnd's client through a buffer of GetClientRect's size by handing APrevProc a WM_PAINT
-  with a memory DC (see the unit comment). Returns False when it did not take the paint -- no
-  client area, a paint already running for Wnd, or no buffer to be had -- and then BeginPaint has
-  not been called: the caller lets the message through unchanged. }
+{ Paint Wnd's client through a buffer at least GetClientRect's size by handing APrevProc a
+  WM_PAINT with a memory DC (see the unit comment). Returns False when it did not take the
+  paint -- no client area, a paint already running for Wnd, or a BeginPaint that gave no DC --
+  and then no BeginPaint is left open: the caller lets the message through unchanged. }
 function TyWin32PaintBuffered(Wnd: HWND; APrevProc: WNDPROC): Boolean;
 { True when the LCL would double-buffer Wnd's WM_PAINT itself: the window belongs to a control
   whose widgetset class says GetDoubleBuffered (the question SendPaintMessage asks). }
@@ -54,9 +57,11 @@ function TyWin32WantsPaintBuffer(Wnd: HWND): Boolean;
 { True while TyWin32PaintBuffered is inside BeginPaint for Wnd: the WM_ERASEBKGND that BeginPaint
   sends then carries the screen DC and is answered "erased" without reaching the LCL. }
 function TyWin32PaintBufferErasing(Wnd: HWND): Boolean;
-{ Forget and free what is kept for Wnd (WM_NCDESTROY). Safe for a window that has none. }
+{ Forget and free what is kept for Wnd (hidden, minimised, WM_NCDESTROY). Safe for a window
+  that has none. }
 procedure TyWin32ReleasePaintBuffer(Wnd: HWND);
-{ For tests: the size of the buffer kept for Wnd, (0,0) when none. }
+{ For tests: the size of the bitmap kept for Wnd (at least its client, see EnsureBuffer), (0,0)
+  when none. }
 function TyWin32PaintBufferSize(Wnd: HWND): TSize;
 
 type
@@ -154,54 +159,62 @@ begin
   Dispose(st);
 end;
 
-{ A bitmap of AWidth x AHeight at the screen's depth in st's memory DC. Re-created when the
-  size or the depth changed, never shrunk and reused. On failure everything kept is freed, so
-  that the size reported is the truth and the next paint tries again from nothing. }
-function EnsureBuffer(st: PBufState; AWidth, AHeight: Integer): Boolean;
+const
+  cBufferStep = 64;   // the bitmap's sides are rounded up to a multiple of this
+
+function RoundUpStep(AValue: Integer): Integer;
+begin
+  Result := ((AValue + cBufferStep - 1) div cBufferStep) * cBufferStep;
+end;
+
+{ A bitmap at least AWidth x AHeight, at the paint DC's depth, in st's memory DC. The policy:
+  kept while it is at least the client's size and the client's area is at least half its own;
+  otherwise made again with each side rounded up to a multiple of 64 px -- so an edge drag
+  re-creates it once every 64 px of growth, not at every step, and a window shrunk to less than
+  half the area gives the memory back. A change of the paint DC's depth (another monitor) makes
+  it again too. On failure everything kept is freed, so that the size reported is the truth and
+  the next paint tries again from nothing. }
+function EnsureBuffer(st: PBufState; AWidth, AHeight: Integer; ATarget: HDC): Boolean;
 var
-  sdc: HDC;
-  bits: Integer;
+  bits, w, h: Integer;
   bmp: HBITMAP;
   old: HGDIOBJ;
 begin
   Result := False;
-  sdc := GetDC(0);
-  if sdc = 0 then Exit;
-  try
-    bits := GetDeviceCaps(sdc, BITSPIXEL) * GetDeviceCaps(sdc, PLANES);
-    if (st^.Bitmap <> 0) and (st^.Width = AWidth) and (st^.Height = AHeight)
-       and (st^.Bits = bits) then
-      Exit(True);
-    if st^.DC = 0 then
-      st^.DC := CreateCompatibleDC(sdc);
-    if st^.DC <> 0 then
-      bmp := TyWin32BufferCreateBitmap(sdc, AWidth, AHeight)
-    else
-      bmp := 0;
-    if bmp = 0 then
-    begin
-      FreeGdi(st);
-      Exit;
-    end;
-    old := SelectObject(st^.DC, bmp);
-    if (old = 0) or (old = HGDIOBJ(PtrInt(-1))) then   // NULL or HGDI_ERROR
-    begin
-      DeleteObject(bmp);
-      FreeGdi(st);
-      Exit;
-    end;
-    if st^.Bitmap = 0 then
-      st^.OldBitmap := old
-    else
-      DeleteObject(st^.Bitmap);   // the previous size; `old` is that bitmap
-    st^.Bitmap := bmp;
-    st^.Width := AWidth;
-    st^.Height := AHeight;
-    st^.Bits := bits;
-    Result := True;
-  finally
-    ReleaseDC(0, sdc);
+  bits := GetDeviceCaps(ATarget, BITSPIXEL) * GetDeviceCaps(ATarget, PLANES);
+  if (st^.Bitmap <> 0) and (st^.Bits = bits)
+     and (st^.Width >= AWidth) and (st^.Height >= AHeight)
+     and (Int64(AWidth) * AHeight * 2 >= Int64(st^.Width) * st^.Height) then
+    Exit(True);
+  w := RoundUpStep(AWidth);
+  h := RoundUpStep(AHeight);
+  if st^.DC = 0 then
+    st^.DC := CreateCompatibleDC(ATarget);
+  if st^.DC <> 0 then
+    bmp := TyWin32BufferCreateBitmap(ATarget, w, h)
+  else
+    bmp := 0;
+  if bmp = 0 then
+  begin
+    FreeGdi(st);
+    Exit;
   end;
+  old := SelectObject(st^.DC, bmp);
+  if (old = 0) or (old = HGDIOBJ(PtrInt(-1))) then   // NULL or HGDI_ERROR
+  begin
+    DeleteObject(bmp);
+    FreeGdi(st);
+    Exit;
+  end;
+  if st^.Bitmap = 0 then
+    st^.OldBitmap := old
+  else
+    DeleteObject(st^.Bitmap);   // the previous one; `old` is that bitmap
+  st^.Bitmap := bmp;
+  st^.Width := w;
+  st^.Height := h;
+  st^.Bits := bits;
+  Result := True;
 end;
 
 function TyWin32WantsPaintBuffer(Wnd: HWND): Boolean;
@@ -243,7 +256,6 @@ begin
     GBuffers[High(GBuffers)] := st;
   end;
   if st^.Painting then Exit;   // a paint inside our own paint: the LCL's way
-  if not EnsureBuffer(st, client.Right, client.Bottom) then Exit;
 
   st^.Painting := True;
   try
@@ -257,8 +269,10 @@ begin
     Result := True;
     try
       kind := GetClipBox(target, @dirty);
-      if kind = NULLREGION then Exit;   // nothing of the window to paint
-      if kind <> ERROR then
+      if kind = NULLREGION then Exit;   // nothing of the window to paint: no bitmap either
+      // Only now, with something to paint, is a bitmap made or kept. Without one the update
+      // is painted straight onto the paint DC below.
+      if (kind <> ERROR) and EnsureBuffer(st, client.Right, client.Bottom, target) then
       begin
         layout := GdiGetLayout(target);
         if layout = GDI_ERROR then layout := 0;

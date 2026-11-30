@@ -380,6 +380,12 @@ begin
       // A DC in wParam is someone else's paint (and what the buffer itself sends): let it through.
       if (WP = 0) and TyWin32WantsPaintBuffer(Wnd) and TyWin32PaintBuffered(Wnd, orig) then
         Exit(0);
+    WM_SHOWWINDOW:
+      // Hidden: nothing is painted until it is shown again, so the bitmap goes (#300).
+      if WP = 0 then TyWin32ReleasePaintBuffer(Wnd);
+    WM_SIZE:
+      // Minimised: the same.
+      if WP = SIZE_MINIMIZED then TyWin32ReleasePaintBuffer(Wnd);
     WM_ERASEBKGND:
       // Sent by BeginPaint inside TyWin32PaintBuffered with the SCREEN DC: the background is
       // painted into the buffer, so report it erased instead of letting it reach the screen first.
