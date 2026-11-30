@@ -232,6 +232,8 @@ type
     procedure TestArgumentThreeIsFoundHoweverItIsReached;
     procedure TestACoveredSubtotalTheCaptionLostIsAppended;
     procedure TestAMalformedFormatFallsBackToKeyAndCount;
+    { --- review fixes: aggregates (#276, #274) --- }
+    procedure TestCountDistinctCostsLikeASum;
   end;
 
 implementation
@@ -2717,6 +2719,43 @@ begin
     G.GroupCaption(0));
   B := G.Render;                          { must not raise }
   B.Free;
+end;
+
+{ ==== review fixes: aggregates (#276, #274) ==== }
+
+{ Red if gagCountDistinct inserts into a sorted list (the tail shifts on every insert:
+  100 000 different values took some fifty times a sum's time). Measured against gagSum over
+  the same rows of the same virtual grid (nothing cached), with a wide margin. }
+procedure TTyGridGroupsTest.TestCountDistinctCostsLikeASum;
+const
+  N = 100000;
+var
+  G: TGroupGrid;
+  i: Integer;
+  t0: QWord;
+  sumMs, distinctMs: Int64;
+  v: Double;
+begin
+  G := NewGrid;
+  G.RowCount := N;
+  SetLength(FVirt, N);
+  RandSeed := 1;
+  for i := 0 to N - 1 do FVirt[i] := IntToStr(Random(1000000000));
+  G.OnGetCellText := @HookVirtText;
+  G.SetColumnAggregate(1, gagSum);
+  G.AggregateValue(1);                    { the order is built outside the measurement }
+  t0 := GetTickCount64;
+  G.AggregateValue(1);
+  sumMs := GetTickCount64 - t0;
+  G.SetColumnAggregate(1, gagCountDistinct);
+  G.DisplayRowCount;
+  t0 := GetTickCount64;
+  v := G.AggregateValue(1);
+  distinctMs := GetTickCount64 - t0;
+  AssertTrue('precondition: nearly all different', v > N * 0.99);
+  AssertTrue(Format('distinct %d ms against a sum''s %d ms', [distinctMs, sumMs]),
+    distinctMs <= 8 * sumMs + 100);
+  SetLength(FVirt, 0);
 end;
 
 initialization
