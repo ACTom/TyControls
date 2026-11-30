@@ -134,7 +134,10 @@ type
     procedure HookReenterCollapsed(Sender: TObject; AGroupIndex: Integer);
     procedure HookReenterRead(G: TGroupGrid; ACol, ARow: Integer);
     procedure CheckIndex(Sender: TObject; AGroupIndex: Integer);
+    procedure HookRebuildOnExpanding(Sender: TObject; AGroupIndex: Integer;
+      var AAllow: Boolean);
   private
+    FJunk: array[0..63] of string;   { strings made to take the place of freed ones }
     FVirt: array of string;      { HookVirtText's column 1 }
     FCustomValue: Double;        { what HookCustomValue answers }
     { column 0 'A' / 'B' by row parity, column 1 FVirt }
@@ -221,6 +224,7 @@ type
     procedure TestGroupsThatDifferInCaseCollapseApart;
     procedure TestABlankOuterKeyHasAPathOfItsOwn;
     procedure TestAKeyWithTheSeparatorHasAPathOfItsOwn;
+    procedure TestExpandGroupOutlivesARebuildInItsAskingEvent;
   end;
 
 implementation
@@ -2554,6 +2558,42 @@ begin
   AssertTrue('their paths differ', G.GroupInfo(g1).Path <> G.GroupInfo(g2).Path);
   G.CollapseGroup(g1);
   AssertFalse('collapsing one leaves the other', G.GroupInfo(g2).Collapsed);
+end;
+
+procedure TTyGridGroupsTest.HookRebuildOnExpanding(Sender: TObject; AGroupIndex: Integer;
+  var AAllow: Boolean);
+var
+  G: TGroupGrid;
+  i: Integer;
+begin
+  G := Sender as TGroupGrid;
+  { a row the host loads, and a question that rebuilds the groups -- freeing the old ones'
+    paths -- then strings of the same size that may take their memory }
+  G.RowCount := G.RowCount + 1;
+  G.Cells[0, G.RowCount - 1] := '0';
+  G.GroupCount;
+  for i := 0 to High(FJunk) do FJunk[i] := StringOfChar('Q', 3);
+end;
+
+{ #276: Red if ChangeGroups reads the path it was handed after a host event that rebuilt the
+  groups: ExpandGroup handed it the group record's own string, which the rebuild frees. }
+procedure TTyGridGroupsTest.TestExpandGroupOutlivesARebuildInItsAskingEvent;
+var
+  G: TGroupGrid;
+  i: Integer;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.CollapseGroup(1);
+  AssertEquals('precondition', 'B ', CollapsedKeys(G));
+  G.OnGroupExpanding := @HookRebuildOnExpanding;
+  G.OnGroupExpanded := @HookGroupExpanded;
+  FGroupLog := '';
+  FEdCheck := '';
+  G.ExpandGroup(1);
+  AssertEquals('B is expanded', '', CollapsedKeys(G));
+  AssertEquals('and told so', 'E!B;', FGroupLog);
+  for i := 0 to High(FJunk) do FJunk[i] := '';
 end;
 
 initialization

@@ -16983,7 +16983,12 @@ var
   doneCollapse: array of Boolean;
   doneHint: array of Integer;
   grouping: Cardinal;
+  paths: array of string;
 begin
+  { #276: references of our own -- a caller may hand a group record's own Path, and a host
+    event below that rebuilds the groups frees it }
+  SetLength(paths, Length(APaths));
+  for i := 0 to High(APaths) do paths[i] := APaths[i];
   SetLength(done, Length(APaths));
   SetLength(doneCollapse, Length(APaths));
   SetLength(doneHint, Length(APaths));
@@ -16996,10 +17001,10 @@ begin
     { The state is read from FCollapsed, not from a group record: an earlier group of this
       very call has already changed it, and a host's ...ing event may have dropped the
       order (rows added under a group it opens). Each group is found again by its path. }
-    k := FCollapsed.IndexOf(APaths[i]);
+    k := FCollapsed.IndexOf(paths[i]);
     isCollapsed := k >= 0;
     if isCollapsed = ACollapse[i] then Continue;
-    g := GroupIndexOfPath(APaths[i], i);
+    g := GroupIndexOfPath(paths[i], i);
     if g < 0 then Continue;
     allow := True;
     if ACollapse[i] then
@@ -17009,13 +17014,13 @@ begin
     else if Assigned(FOnGroupExpanding) then FOnGroupExpanding(Self, g, allow);
     if FGroupingGen <> grouping then Exit;
     if not allow then Continue;
-    k := FCollapsed.IndexOf(APaths[i]);     { the event may have changed the list }
+    k := FCollapsed.IndexOf(paths[i]);     { the event may have changed the list }
     if ACollapse[i] then
     begin
-      if k < 0 then FCollapsed.Add(APaths[i]);
+      if k < 0 then FCollapsed.Add(paths[i]);
     end
     else if k >= 0 then FCollapsed.Delete(k);
-    done[n] := APaths[i];
+    done[n] := paths[i];
     doneCollapse[n] := ACollapse[i];
     doneHint[n] := g;
     Inc(n);
