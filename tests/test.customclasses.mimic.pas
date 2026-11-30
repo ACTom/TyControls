@@ -10065,6 +10065,11 @@ type
     property TreeIndent;
     property OnGetNodeLevel;
     property OnGetHasChildren;
+    property TreeFilterMode;
+    property OnNodeExpanding;
+    property OnNodeCollapsing;
+    property OnNodeExpanded;
+    property OnNodeCollapsed;
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;
