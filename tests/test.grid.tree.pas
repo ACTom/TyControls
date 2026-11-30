@@ -161,6 +161,7 @@ type
     procedure TestTreeChangedRereadsTheLevels;
     procedure TestAssigningTheLevelEventRereadsTheLevels;
     procedure TestEditingALevelCellRereadsTheLevels;
+    procedure TestAssigningATreeEventWithoutATreeDoesNothingElse;
     { T2: sorting (#269) and filtering (#270) that know the tree }
     procedure TestSortKeepsEveryRowUnderItsParent;
     procedure TestSortIsStableAmongEqualSiblings;
@@ -930,6 +931,26 @@ begin
 end;
 
 { Breaks when writing a cell does not drop the index (the level is read from a cell). }
+{ Breaks when assigning OnGetNodeLevel or OnGetHasChildren runs TreeChanged (a rebuild of the
+  order and a repaint) on a grid that has no tree column. }
+procedure TTyGridTreeTest.TestAssigningATreeEventWithoutATreeDoesNothingElse;
+var n: Integer;
+begin
+  MakeTree([0, 1, 1]);
+  FG.TreeColumn := -1;
+  n := FG.Invalidates;
+  FG.OnGetNodeLevel := @LevelZero;
+  FG.OnGetHasChildren := @HasChildrenAlways;
+  AssertEquals('no repaint for a tree that is not there', n, FG.Invalidates);
+  FG.TreeColumn := 0;
+  AssertEquals('the handler was stored: a flat list now', -1, FG.NodeParent(1));
+  AssertTrue('and so was the other', FG.NodeHasChildren(2));
+  n := FG.Invalidates;
+  FG.OnGetNodeLevel := @LevelFromCell;
+  AssertTrue('with a tree column it is a change of the tree', FG.Invalidates > n);
+  AssertEquals(0, FG.NodeParent(1));
+end;
+
 procedure TTyGridTreeTest.TestEditingALevelCellRereadsTheLevels;
 begin
   MakeTree([0, 1, 1]);
@@ -1456,7 +1477,7 @@ end;
   hashes were taken before the tokens existed. }
 procedure TTyGridTreeTest.TestDefaultsDrawExactlyWhatTheyDrew;
 var
-  before, a, b: TBGRABitmap;
+  a, b: TBGRABitmap;
   x, y, diff: Integer;
   pa, pb: TBGRAPixel;
 begin
@@ -1468,7 +1489,6 @@ begin
   FG.StyleOverride := '--grid-tree-lines: none; --grid-tree-lines-style: solid; ' +
     '--grid-tree-expander: chevron; --grid-tree-root: 1';
   b := FG.Render;
-  before := nil;
   try
     diff := 0;
     for y := 0 to a.Height - 1 do
@@ -1479,7 +1499,6 @@ begin
       end;
     AssertEquals('the tokens set to their defaults draw the same', 0, diff);
   finally
-    before.Free;
     b.Free;
     a.Free;
   end;
@@ -1774,6 +1793,7 @@ procedure TTyGridTreeTest.TestRightToLeftMirrorsTheLines;
 var
   bmp: TBGRABitmap;
   band, t0, t2: TRect;
+  midY: Integer;
 begin
   MakeWideFour;
   FG.BiDiMode := bdRightToLeft;
@@ -1790,6 +1810,27 @@ begin
       RedIn(bmp, Rect(t2.Left, band.Top, t2.Right, band.Bottom)) >= band.Bottom - band.Top - 1);
     AssertEquals('nothing in the unmirrored place of row 0''s slot', 0,
       RedIn(bmp, Rect(band.Left, band.Top, band.Left + 16, band.Bottom)));
+  finally
+    bmp.Free;
+  end;
+  { classic elbows and boxed +/-: the elbow's stub runs from the node's line to its content,
+    which is on the left now, and the box sits in the mirrored slot }
+  FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-expander: plus-minus; ' +
+    '--grid-tree-lines-color: #ff0000';
+  band := CellBand(0, 4);                 { row 4: a level 2 leaf, its line 40 px in }
+  midY := band.Top + (band.Bottom - band.Top) div 2;
+  t2 := FG.TreeToggleRect(1);             { row 1's box }
+  bmp := FG.Render;
+  try
+    AssertTrue('row 4''s stub, mirrored: left of its line, towards its content',
+      RedIn(bmp, Rect(band.Right - 50, midY, band.Right - 38, midY + 1)) >= 6);
+    AssertEquals('and not where it would be left to right', 0,
+      RedIn(bmp, Rect(band.Left + 38, midY, band.Left + 50, midY + 1)));
+    AssertTrue('row 1''s box in its mirrored slot',
+      RedIn(bmp, t2) >= 4 * 7);
+    t0 := CellBand(0, 1);
+    AssertEquals('and nothing of it in the unmirrored slot', 0,
+      RedIn(bmp, Rect(t0.Left + 16, t0.Top, t0.Left + 32, t0.Bottom)));
   finally
     bmp.Free;
   end;
@@ -2395,9 +2436,23 @@ begin
   end;
 end;
 
+{ What the recorded hashes below stand for. Each is one row's FNV-1a hash (IndentHash) of the
+  pixels of that row outside its caption's hit part, so the text's font does not enter it.
+  The picture: a TTyTreeView of 300 x 200 px rendered at 96 dpi (RenderBmp, white ground) with
+  a TTyStyleController that loads no theme -- the built-in default theme, its colours, its
+  chevron glyphs and its --treeview-* defaults -- DefaultNodeHeight 18, ShowRoot, Indent left
+  at its default, and the six rows of SetUp: Alpha (expanded), A1 (expanded), A1a, A2
+  (collapsed, one child), Beta (expanded), B1.
+  They were recorded from the tree view's own drawing before it moved to tyControls.TreeLines
+  (#280). A change to the default theme's colours or glyphs, to the tree view's indent or
+  margins, or to BGRABitmap's raster turns them red without the move being at fault: look at
+  the picture first (render it, read the indent and the marks), and when it is right,
+  re-record by running this suite and copying the value the failure reports as "but was". }
+
 { Breaks when moving the drawing changes a pixel of the default look (guides, chevrons). }
 procedure TTyTreeViewLinesKeptTest.TestTheDefaultLooksAsBefore;
 begin
+  { the default tokens: guides, solid, chevrons }
   AssertEquals('E606B044 EC6EF58F 3E4A382F BF472357 E67F939B 6F181CA3 ', IndentHash);
 end;
 
@@ -2406,6 +2461,7 @@ procedure TTyTreeViewLinesKeptTest.TestClassicDottedPlusMinusLooksAsBefore;
 begin
   FTree.StyleOverride := '--treeview-lines: classic; --treeview-lines-style: dotted; ' +
     '--treeview-expander: plus-minus';
+  { classic elbows, dotted, boxed +/-; no columns, left to right }
   AssertEquals('2E59E278 FC88234B FD23264B 6097317B 5E8B2E1F 6E6B910F ', IndentHash);
 end;
 
@@ -2418,13 +2474,17 @@ begin
   c := FTree.Header.Columns.Add as TTyColumn;
   c.Text := 'Name';
   c.Width := 250;
+  { classic, dotted, boxed +/-, one header column 'Name' 250 px wide (the header band is
+    above the rows and not in the hash), left to right }
   AssertEquals('columns', '2A22F393 4F82630F 3A0AA53F BF26AF57 D859DFB3 917491C3 ', IndentHash);
   FTree.Header.Columns.Clear;
   FTree.BiDiMode := bdRightToLeft;
+  { the same tokens, no columns, BiDiMode right to left (mirrored) }
   AssertEquals('right to left', '8793FAC3 10FDFF89 CAEFB2E1 9F790349 AF4CD269 869D8F39 ', IndentHash);
   c := FTree.Header.Columns.Add as TTyColumn;
   c.Text := 'Name';
   c.Width := 250;
+  { the same tokens, the 'Name' column, right to left }
   AssertEquals('columns, right to left',
     '5B4EA239 A0EE1749 3608FDA9 54B96AB9 418995B1 2C3FE8D1 ', IndentHash);
 end;
