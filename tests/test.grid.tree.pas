@@ -201,6 +201,11 @@ type
     procedure TestAnEmptyTreeCellShowsItsMark;
     procedure TestTheBoxFitsItsSlot;
     procedure TestRootZeroKeepsTheRootsOpen;
+    { review gaps }
+    procedure TestATreeInTheThirdColumn;
+    procedure TestATreeInAFrozenColumnStaysPutWhenTheRestScrolls;
+    procedure TestRowsOfDifferentHeights;
+    procedure TestAt144DpiTheGeometryScales;
     procedure TestTheMarkKeepsItsPlaceInACellUnderTheFrozenColumns;
     procedure TestTheMarkKeepsItsPlaceInARowPartlyInView;
     { T5: keys and double-click (#281) }
@@ -2048,6 +2053,176 @@ begin
     'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
     'TyGridCell { color: #000000; }');
   AssertEquals('a theme that sets it', 8, FG.DisplayRowCount);
+end;
+
+{ Breaks when any of the tree's geometry assumes the tree is in column 0 (TreeMarkRect,
+  DrawTreeLines, TreeContentLeft, the click on the mark). }
+procedure TTyGridTreeTest.TestATreeInTheThirdColumn;
+var
+  bmp: TBGRABitmap;
+  band, tg: TRect;
+begin
+  MakeTree(FOUR);
+  TTyColumn(FG.Header.Columns.Items[2]).Width := 200;
+  FG.TreeColumn := 2;
+  FG.StyleOverride := '--grid-tree-lines: guides; --grid-tree-expander: plus-minus; ' +
+    '--grid-tree-lines-color: #ff0000';
+  band := FG.CellVisibleRect(2, 3);         { row 3, level 3 }
+  tg := FG.TreeToggleRect(2);
+  AssertEquals('the mark is in its slot of the third column',
+    FG.CellRect(2, 2).Left + 2 * 16, tg.Left);
+  AssertEquals('the text makes room in that column', 4 * 16, FG.ContentLeft(3));
+  bmp := FG.Render;
+  try
+    AssertTrue('the guides are in the third column',
+      RedIn(bmp, Rect(band.Left, band.Top, band.Left + 3 * 16, band.Bottom))
+        >= 3 * (band.Bottom - band.Top - 1));
+    AssertEquals('and nothing of the tree is drawn in the first two', 0,
+      RedIn(bmp, Rect(0, 0, band.Left, FG.Height)));
+  finally
+    bmp.Free;
+  end;
+  FG.ClickAt((tg.Left + tg.Right) div 2, (tg.Top + tg.Bottom) div 2);
+  AssertEquals('a click on the mark toggles it', '2', CollapsedRows);
+end;
+
+{ Breaks when a tree in a frozen column takes the scrolled columns' offset (ScrollX) into its
+  mark or its lines. }
+procedure TTyGridTreeTest.TestATreeInAFrozenColumnStaysPutWhenTheRestScrolls;
+var
+  a, b: TBGRABitmap;
+  tg: TRect;
+  r: Integer;
+  slot: TRect;
+begin
+  MakeWideFour;
+  FG.FixedCols := 1;
+  FG.SetBounds(0, 0, 300, 300);
+  FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-lines-style: dashed; ' +
+    '--grid-tree-expander: plus-minus; --grid-tree-lines-color: #ff0000';
+  tg := FG.TreeToggleRect(2);
+  a := FG.Render;
+  FG.SetScrollXPx(40);
+  b := FG.Render;
+  try
+    AssertTrue('precondition: the grid scrolled', FG.CellRect(1, 0).Left < 200);
+    AssertEquals('the mark did not move', tg.Left, FG.TreeToggleRect(2).Left);
+    for r := 0 to 7 do
+    begin
+      slot := FG.CellRect(0, r);
+      slot.Right := slot.Left + FG.ContentLeft(r);
+      GFirstDiff := '';
+      AssertEquals('row ' + IntToStr(r) + ': the indent looks the same' + GFirstDiff, 0,
+        DiffShifted(a, b, slot, 0, 0));
+    end;
+  finally
+    a.Free;
+    b.Free;
+  end;
+end;
+
+{ Breaks when the tree's geometry assumes every row is DefaultRowHeight tall (the mark's
+  centre, the lines' extent, the box's size). }
+procedure TTyGridTreeTest.TestRowsOfDifferentHeights;
+var
+  bmp: TBGRABitmap;
+  band, tg, box: TRect;
+  x, y: Integer;
+begin
+  MakeWideFour;
+  FG.RowHeights[1] := 36;
+  FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-expander: plus-minus; ' +
+    '--grid-tree-lines-color: #ff0000';
+  band := FG.CellVisibleRect(0, 1);
+  AssertEquals('precondition: row 1 is 36 px tall', 36, band.Bottom - band.Top);
+  tg := FG.TreeToggleRect(1);
+  AssertEquals('its mark is centred in it', band.Top + (36 - 16) div 2, tg.Top);
+  bmp := FG.Render;
+  try
+    { row 0's line runs down the whole tall row: row 6 is its sibling }
+    for y := band.Top to band.Bottom - 2 do
+      AssertTrue('row 0''s line at y ' + IntToStr(y), IsRed(bmp, band.Left + 8, y));
+    { the box: square, 9 px, centred on the row's middle }
+    box := Rect(MaxInt, MaxInt, -1, -1);
+    for y := tg.Top to tg.Bottom - 1 do
+      for x := tg.Left to tg.Right - 1 do
+        { not the elbow's stub, not the node's own line through the box's centre }
+        if IsRed(bmp, x, y) and (y <> band.Top + 18) and (x <> (tg.Left + tg.Right) div 2) then
+        begin
+          if x < box.Left then box.Left := x;
+          if x >= box.Right then box.Right := x + 1;
+          if y < box.Top then box.Top := y;
+          if y >= box.Bottom then box.Bottom := y + 1;
+        end;
+    AssertEquals('box height', 9, box.Bottom - box.Top);
+    AssertEquals('centred on the row', band.Top + 18, (box.Top + box.Bottom - 1) div 2);
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when a pixel size of the tree is not scaled with the grid's dpi (ScaleI for the
+  indent and the mark, the painter's scale for the box and the dashes). Compares ratios. }
+procedure TTyGridTreeTest.TestAt144DpiTheGeometryScales;
+
+  function BoxSide(ABmp: TBGRABitmap; const ATg: TRect): Integer;
+  var x, y, l, r: Integer;
+  begin
+    l := MaxInt; r := -1;
+    for y := ATg.Top to ATg.Bottom - 1 do
+      for x := ATg.Left to ATg.Right - 1 do
+        if IsRed(ABmp, x, y) then
+        begin
+          if x < l then l := x;
+          if x > r then r := x;
+        end;
+    Result := r - l + 1;
+  end;
+
+  function LineX(ABmp: TBGRABitmap; const ABand: TRect; AFrom, ATo: Integer): Integer;
+  var x: Integer;
+  begin
+    Result := -1;
+    for x := ABand.Left + AFrom to ABand.Left + ATo do
+      if IsRed(ABmp, x, ABand.Top + 1) then Exit(x - ABand.Left);
+  end;
+
+var
+  a, b: TBGRABitmap;
+  tg96, tg144, band96, band144: TRect;
+  side96, side144, line96, line144, cl96, cl144: Integer;
+begin
+  MakeWideFour;
+  FG.StyleOverride := '--grid-tree-lines: guides; --grid-tree-expander: plus-minus; ' +
+    '--grid-tree-lines-color: #ff0000';
+  tg96 := FG.TreeToggleRect(1);
+  cl96 := FG.ContentLeft(3);
+  band96 := FG.CellVisibleRect(0, 3);
+  a := FG.RenderAt(96);
+  FG.Font.PixelsPerInch := 144;
+  tg144 := FG.TreeToggleRect(1);
+  cl144 := FG.ContentLeft(3);
+  band144 := FG.CellVisibleRect(0, 3);
+  b := FG.RenderAt(144);
+  try
+    AssertEquals('the indent: one and a half times', cl96 * 3 div 2, cl144);
+    AssertEquals('the mark''s width', (tg96.Right - tg96.Left) * 3 div 2,
+      tg144.Right - tg144.Left);
+    AssertEquals('the mark''s offset in its cell',
+      (tg96.Left - band96.Left) * 3 div 2,
+      tg144.Left - band144.Left);
+    side96 := BoxSide(a, tg96);
+    side144 := BoxSide(b, tg144);
+    AssertTrue(Format('the box: %d px at 96 dpi, %d at 144', [side96, side144]),
+      Abs(side144 * 2 - side96 * 3) <= 3);
+    line96 := LineX(a, band96, 0, 15);
+    line144 := LineX(b, band144, 0, 23);
+    AssertTrue(Format('row 0''s guide: %d px in at 96 dpi, %d at 144', [line96, line144]),
+      (line96 >= 0) and (Abs(line144 * 2 - line96 * 3) <= 2));
+  finally
+    a.Free;
+    b.Free;
+  end;
 end;
 
 { Breaks when the boxed +/- keeps its fixed 9 px (TyTreeBoxHalf alone, in DrawTreeMark) where
