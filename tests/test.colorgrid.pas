@@ -1,7 +1,7 @@
 unit test.colorgrid;
 {$mode objfpc}{$H+}
 interface
-uses Classes, SysUtils, Graphics, Forms, fpcunit, testregistry,
+uses Classes, SysUtils, Math, Graphics, Forms, fpcunit, testregistry, BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.ColorGrid;
 type
   TColorGridTest = class(TTestCase)
@@ -19,6 +19,8 @@ type
     procedure TestMovingCellsKeepsTheSelection;
     procedure TestClearColorsAndAssignDropTheSelection;
     procedure TestLoadingAFormReplacesTheSelection;
+    { clDefault / clNone cells }
+    procedure TestSentinelCellsDrawAsAutomaticAndNoColor;
     procedure TestDefaultPalette;
     procedure TestColumnsDefault;
     procedure TestSetColumns;
@@ -399,6 +401,40 @@ begin
   finally
     bin.Free;
     g2.Free;
+    g.Free;
+  end;
+end;
+
+{ Red when a clDefault / clNone cell is filled through ColorToRGB (black / white). }
+procedure TColorGridTest.TestSentinelCellsDrawAsAutomaticAndNoColor;
+var g: TTyColorGrid; host: TBitmap; bmp: TBGRABitmap; px: TBGRAPixel;
+begin
+  g := TTyColorGrid.Create(nil);
+  host := TBitmap.Create;
+  bmp := TBGRABitmap.Create;
+  try
+    g.Items.AssignColors([clDefault, clNone, clRed]);
+    g.Columns := 3;
+    g.SetBounds(0, 0, 60, 20);
+    host.PixelFormat := pf32bit;
+    host.SetSize(60, 20);
+    host.Canvas.Brush.Color := clWhite;
+    host.Canvas.FillRect(0, 0, 60, 20);
+    g.RenderTo(host.Canvas, Rect(0, 0, 60, 20), 96);
+    bmp.Assign(host);
+    px := bmp.GetPixel(10, 10);
+    AssertFalse(Format('clDefault cell: the text colour, not black (%d,%d,%d)',
+      [px.red, px.green, px.blue]), (px.red = 0) and (px.green = 0) and (px.blue = 0));
+    AssertTrue('clDefault cell: dark ink', px.red < 100);
+    AssertTrue('clNone cell: the diagonal through the middle',
+      Min(Min(bmp.GetPixel(29, 10).red, bmp.GetPixel(30, 10).red),
+        Min(bmp.GetPixel(30, 9).red, bmp.GetPixel(29, 11).red)) < 160);
+    px := bmp.GetPixel(24, 4);
+    AssertTrue('clNone cell: empty away from it', px.red > 200);
+    AssertEquals('the item names it', 'Automatic', g.Items[0].DisplayHint);
+  finally
+    bmp.Free;
+    host.Free;
     g.Free;
   end;
 end;

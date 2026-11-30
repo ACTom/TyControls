@@ -76,6 +76,11 @@ type
     procedure TestAWrappedThemeSectionWithoutVariants;
     procedure TestAWrappedThemeSectionRightToLeft;
     procedure TestTheKeyboardWalksAWrappedThemeSection;
+    { a system colour and the sentinels in a colour set }
+    procedure TestASystemColourInASetIsMarked;
+    procedure TestTheSameRgbMarksASystemColourAndTheOtherWayRound;
+    procedure TestSentinelsInASetDrawAsTheirRows;
+    procedure TestSentinelsInASetReportThemselvesAndAreNamedAfterTheirRows;
   end;
 
 implementation
@@ -1116,6 +1121,106 @@ begin
     AssertEquals('item 10 row 1', ThemeEntry(10, 1, 10, 5, 11), p.FocusedEntry);
     p.Key(VK_UP); p.Key(VK_UP);
     AssertEquals('back up to item 0 row 5', ThemeEntry(0, 5, 10, 5, 11), p.FocusedEntry);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when a system colour selected is never compared with a set's system colour (the old
+  "real colours only" guard). }
+procedure TColorPaletteTest.TestASystemColourInASetIsMarked;
+var p: TPalProbe;
+begin
+  p := NewPal;
+  try
+    p.ThemeColors[0].Color := clBtnFace;
+    p.SelectedColor := clBtnFace;
+    AssertEquals('the clBtnFace swatch', 1, p.SelectedEntry);
+    p.StandardColors[2].Color := clBtnFace;
+    AssertEquals('still the first one', 1, p.SelectedEntry);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when only identical values match, so a system colour and the RGB it shows never mark
+  each other; or when an exact match loses to an earlier RGB match. }
+procedure TColorPaletteTest.TestTheSameRgbMarksASystemColourAndTheOtherWayRound;
+var p: TPalProbe; face: TColor;
+begin
+  p := NewPal;
+  try
+    face := ColorToRGB(clBtnFace);
+    p.StandardColors[4].Color := clBtnFace;
+    p.SelectedColor := face;
+    AssertEquals('RGB selected marks the system colour', 65, p.SelectedEntry);
+    p.StandardColors[4].Color := face;
+    p.SelectedColor := clBtnFace;
+    AssertEquals('system colour selected marks the RGB', 65, p.SelectedEntry);
+    p.StandardColors[6].Color := clBtnFace;
+    AssertEquals('the exact value wins over an earlier RGB match', 67, p.SelectedEntry);
+    p.SelectedColor := clDefault;
+    p.Sections := p.Sections - [cpsAutomatic];
+    AssertEquals('clDefault has no RGB to match (not black)', -1, p.SelectedEntry);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when a set's clDefault / clNone is drawn through ColorToRGB (black, white). }
+procedure TColorPaletteTest.TestSentinelsInASetDrawAsTheirRows;
+var p: TPalProbe; bmp: TBGRABitmap; a, n: TRect; ink, auto: TBGRAPixel;
+begin
+  p := NewPal;
+  bmp := TBGRABitmap.Create;
+  try
+    p.ThemeColors[2].Color := clDefault;
+    p.ThemeColors[3].Color := clNone;
+    p.Shot(bmp);
+    auto := Px(bmp, (p.EntryRect(0).Left + 4 + 8), (p.EntryRect(0).Top + p.EntryRect(0).Bottom) div 2);
+    a := p.EntryRect(3);
+    ink := Px(bmp, (a.Left + a.Right) div 2, (a.Top + a.Bottom) div 2);
+    AssertTrue(Format('clDefault item in the Automatic swatch''s ink (%d,%d,%d vs %d,%d,%d)',
+      [ink.red, ink.green, ink.blue, auto.red, auto.green, auto.blue]),
+      (Abs(ink.red - auto.red) < 8) and (Abs(ink.green - auto.green) < 8) and (Abs(ink.blue - auto.blue) < 8));
+    AssertFalse('not black', (ink.red = 0) and (ink.green = 0) and (ink.blue = 0));
+    n := p.EntryRect(4);
+    ink := Px(bmp, n.Left + 3, n.Top + 3);
+    AssertTrue('clNone item: empty away from the diagonal', (ink.red > 200) and (ink.green > 200));
+    AssertTrue('clNone item: the diagonal through the middle',
+      Min(Min(Px(bmp, (n.Left + n.Right) div 2, (n.Top + n.Bottom) div 2).red,
+        Px(bmp, (n.Left + n.Right) div 2 - 1, (n.Top + n.Bottom) div 2).red),
+        Min(Px(bmp, (n.Left + n.Right) div 2, (n.Top + n.Bottom) div 2 - 1).red,
+        Px(bmp, (n.Left + n.Right) div 2 - 1, (n.Top + n.Bottom) div 2 + 1).red)) < 160);
+    { Their variants are themselves too. }
+    a := p.EntryRect(13);
+    ink := Px(bmp, (a.Left + a.Right) div 2, (a.Top + a.Bottom) div 2);
+    AssertTrue('a clDefault variant drawn as Automatic', Abs(ink.red - auto.red) < 8);
+  finally
+    bmp.Free;
+    p.Free;
+  end;
+end;
+
+{ Red when a set's sentinel is picked as another colour or named by a hex of black. }
+procedure TColorPaletteTest.TestSentinelsInASetReportThemselvesAndAreNamedAfterTheirRows;
+var p: TPalProbe;
+begin
+  p := NewPal;
+  try
+    p.ThemeColors[2].Color := clDefault;
+    p.ThemeColors[3].Color := clNone;
+    p.OnColorPicked := @NotePicked;
+    p.ClickEntry(3);
+    AssertTrue('clDefault picked', FPicked = clDefault);
+    AssertEquals('Automatic still marks clDefault first', 0, p.SelectedEntry);
+    p.ClickEntry(4);
+    AssertTrue('clNone picked', FPicked = clNone);
+    AssertEquals('no No Color row: the item is the mark', 4, p.SelectedEntry);
+    AssertEquals('hint', 'Automatic', p.EntryHint(3));
+    AssertEquals('hint', 'No Color', p.EntryHint(4));
+    AssertEquals('a variant has no lighter / darker name', 'Automatic', p.EntryHint(13));
+    AssertEquals('item display name', 'No Color', p.ThemeColors[3].DisplayHint);
   finally
     p.Free;
   end;

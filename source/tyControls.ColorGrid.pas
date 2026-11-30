@@ -62,6 +62,14 @@ type
     property OnRemoving: TTyColorItemEvent read FOnRemoving write FOnRemoving;
   end;
 
+{ Fills ARect with the swatch of AColor: an RGB or system colour as that colour; clDefault
+  with AInk (the control's text colour: an "Automatic" swatch); clNone left empty with a
+  diagonal in AInk (a "No Color" swatch; mirrored when the painter reads right to left).
+  No outline -- the caller strokes its own. Shared by TTyColorGrid and TTyColorPalette so a
+  sentinel in a colour set never comes out as black or white. }
+procedure TyDrawColorSwatch(P: TTyPainter; const ARect: TRect; AColor: TColor; AInk: TTyColor);
+
+type
   { A grid of colour swatches: click a cell to select its colour. The colours are Items, a
     collection edited in the Object Inspector and stored in the form file when it differs
     from the sixteen default colours (#297); AddColor, ClearColors, ColorAt and SetColorAt
@@ -96,6 +104,9 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    { Draws the grid into ARect of ACanvas at APPI (what Paint does; also for off-screen
+      pictures and tests). }
+    procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     { The hint cell AIndex shows: its item's Hint; '' (the control's own hint) when the item
       has none or AIndex is outside the grid. }
     function CellHint(AIndex: Integer): string;
@@ -190,6 +201,42 @@ type
 
 implementation
 
+uses tyControls.StrConsts;
+
+procedure TyDrawColorSwatch(P: TTyPainter; const ARect: TRect; AColor: TColor; AInk: TTyColor);
+var
+  fill: TTyFill;
+  ctx: TBGRACanvas2D;
+begin
+  if IsRectEmpty(ARect) then Exit;
+  fill := Default(TTyFill);
+  fill.Kind := tfkSolid;
+  if AColor = clNone then
+  begin
+    ctx := P.Bitmap.Canvas2D;
+    ctx.strokeStyle(TyColorToBGRA(AInk));
+    ctx.lineWidth := Max(1, P.Dev(P.Scale(1)));
+    ctx.beginPath;
+    if P.RightToLeft then
+    begin
+      ctx.moveTo(P.Dev(ARect.Left), P.Dev(ARect.Top));
+      ctx.lineTo(P.Dev(ARect.Right), P.Dev(ARect.Bottom));
+    end
+    else
+    begin
+      ctx.moveTo(P.Dev(ARect.Left), P.Dev(ARect.Bottom));
+      ctx.lineTo(P.Dev(ARect.Right), P.Dev(ARect.Top));
+    end;
+    ctx.stroke;
+    Exit;
+  end;
+  if AColor = clDefault then
+    fill.Color := AInk
+  else
+    fill.Color := TyTColorToTy(AColor);
+  P.FillBackground(ARect, fill, 0);
+end;
+
 { TTyColorItem }
 
 constructor TTyColorItem.Create(ACollection: TCollection);
@@ -230,6 +277,8 @@ function TTyColorItem.DisplayHint: string;
 var r, g, b: Byte;
 begin
   if FHint <> '' then Exit(FHint);
+  if FColor = clDefault then Exit(rsColorPaletteAutomatic);
+  if FColor = clNone then Exit(rsColorPaletteNoColor);
   RedGreenBlue(ColorToRGB(FColor), r, g, b);
   Result := Format('#%.2X%.2X%.2X', [r, g, b]);
 end;
@@ -528,6 +577,11 @@ begin
 end;
 
 procedure TTyCustomColorGrid.Paint;
+begin
+  RenderTo(Canvas, ClientRect, Font.PixelsPerInch);
+end;
+
+procedure TTyCustomColorGrid.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
 var
   P: TTyPainter;
   st: TTyStyleSet;
@@ -539,7 +593,7 @@ begin
   P := TTyPainter.Create;
   try
     R := Rect(0, 0, ClientWidth, ClientHeight);
-    P.BeginPaint(Canvas, ClientRect, Font.PixelsPerInch);
+    P.BeginPaint(ACanvas, ARect, APPI);
     st := CurrentStyle;
     // Cell outline + selection ring colour: the theme border colour, but fall back to the
     // text colour when the theme leaves the border transparent (so light swatches and the
@@ -569,10 +623,17 @@ begin
             row := i div FColumns;
             cellR := Rect(col * cellW, row * cellH,
               (col + 1) * cellW, (row + 1) * cellH);
-            // Swatch fill (palette DATA colour — a literal is fine here).
-            ctx.fillStyle(TyColorToBGRA(TyTColorToTy(FItems[i].Color)));
-            ctx.fillRect(cellR.Left, cellR.Top,
-              cellR.Right - cellR.Left, cellR.Bottom - cellR.Top);
+            // Swatch fill (palette DATA colour — a literal is fine here). clDefault and clNone
+            // are meanings, not colours: drawn as the colour palette's Automatic and No Color
+            // swatches, never as the black and white ColorToRGB would make of them.
+            if (FItems[i].Color = clDefault) or (FItems[i].Color = clNone) then
+              TyDrawColorSwatch(P, cellR, FItems[i].Color, st.TextColor)
+            else
+            begin
+              ctx.fillStyle(TyColorToBGRA(TyTColorToTy(FItems[i].Color)));
+              ctx.fillRect(cellR.Left, cellR.Top,
+                cellR.Right - cellR.Left, cellR.Bottom - cellR.Top);
+            end;
             // 1px cell outline in the theme border colour (so light swatches still show).
             P.StrokeBorder(cellR, 0, 1, outline);
             // Selection ring: a thicker inset outline in the same theme colour.

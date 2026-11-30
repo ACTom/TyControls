@@ -333,15 +333,6 @@ begin
   Result := FromRGB(CDefaultStandard);
 end;
 
-{ A colour to draw: an RGB colour as it is; a system colour through ColorToRGB. clDefault
-  and clNone never get here (their rows draw a swatch of their own). }
-function SwatchInk(AColor: TColor): TTyColor;
-var r, g, b: Byte;
-begin
-  RedGreenBlue(ColorToRGB(AColor), r, g, b);
-  Result := TyRGB(r, g, b);
-end;
-
 function SolidFill(AColor: TTyColor): TTyFill;
 begin
   Result := Default(TTyFill);
@@ -352,6 +343,12 @@ end;
 function IsRealColor(AColor: TColor): Boolean;
 begin
   Result := (AColor and TColor($FF000000)) = 0;
+end;
+
+{ clDefault or clNone: a meaning, not a colour. }
+function IsSentinel(AColor: TColor): Boolean;
+begin
+  Result := (AColor = clDefault) or (AColor = clNone);
 end;
 
 { TTyCustomColorPalette }
@@ -911,7 +908,18 @@ end;
 
 function TTyCustomColorPalette.EntryHint(AIndex: Integer): string;
 var e: TTyColorPaletteEntries; l: TTyColorPaletteLabels; s: TTyColorPaletteStrips; h: Integer;
-  r, g, b: Byte;
+
+  { A colour without a hint of its own: '#RRGGBB', or for clDefault / clNone in a set the
+    name of the row that means the same (Automatic, No Color). }
+  function ColorText(AColor: TColor): string;
+  var r, g, b: Byte;
+  begin
+    if AColor = clDefault then Exit(CaptionText(cpsAutomatic));
+    if AColor = clNone then Exit(CaptionText(cpsNoColor));
+    RedGreenBlue(ColorToRGB(AColor), r, g, b);
+    Result := Format('#%.2X%.2X%.2X', [r, g, b]);
+  end;
+
 begin
   Result := '';
   if not FShowSwatchHints then Exit;
@@ -921,22 +929,19 @@ begin
     cpsTheme:
       begin
         Result := FThemeColors[e[AIndex].ItemIndex].Hint;
-        if Result = '' then
-        begin
-          RedGreenBlue(ColorToRGB(e[AIndex].Color), r, g, b);
-          Result := Format('#%.2X%.2X%.2X', [r, g, b]);
-        end;
-        if e[AIndex].VariantRow > 0 then
+        if Result = '' then Result := ColorText(e[AIndex].Color);
+        if (e[AIndex].VariantRow > 0) and
+          (TyColorVariantName(FThemeColors[e[AIndex].ItemIndex].Color, e[AIndex].VariantRow) <> '') then
           Result := Result + ', ' +
             TyColorVariantName(FThemeColors[e[AIndex].ItemIndex].Color, e[AIndex].VariantRow);
       end;
     cpsStandard:
-      Result := FStandardColors[e[AIndex].ItemIndex].DisplayHint;
-    cpsRecent:
       begin
-        RedGreenBlue(ColorToRGB(e[AIndex].Color), r, g, b);
-        Result := Format('#%.2X%.2X%.2X', [r, g, b]);
+        Result := FStandardColors[e[AIndex].ItemIndex].Hint;
+        if Result = '' then Result := ColorText(e[AIndex].Color);
       end;
+    cpsRecent:
+      Result := ColorText(e[AIndex].Color);
   else
     Result := '';
   end;
@@ -948,14 +953,17 @@ var e: TTyColorPaletteEntries; l: TTyColorPaletteLabels; s: TTyColorPaletteStrip
 begin
   Result := -1;
   BuildLayout(Font.PixelsPerInch, ClientWidth, IsRightToLeft, e, l, s, h);
+  { First the entry whose colour VALUE is SelectedColor: Automatic for clDefault, No Color for
+    clNone, a swatch for its own value (a system colour too, and a set's clDefault / clNone
+    item when the row of that name is off). More Colors is never marked. }
   for i := 0 to High(e) do
-    case e[i].Kind of
-      cpsAutomatic: if FSelectedColor = clDefault then Exit(i);
-      cpsNoColor:   if FSelectedColor = clNone then Exit(i);
-      cpsMoreColors: ;
-    else
-      if IsRealColor(FSelectedColor) and (e[i].Color = FSelectedColor) then Exit(i);
-    end;
+    if (e[i].Kind <> cpsMoreColors) and (e[i].Color = FSelectedColor) then Exit(i);
+  { Then, for a real or system colour, the first swatch that shows the same RGB: clBtnFace
+    selected marks an F0F0F0 swatch, and the other way round. The sentinels have no RGB. }
+  if not IsSentinel(FSelectedColor) then
+    for i := 0 to High(e) do
+      if (e[i].Kind in [cpsTheme, cpsStandard, cpsRecent]) and not IsSentinel(e[i].Color)
+        and (ColorToRGB(e[i].Color) = ColorToRGB(FSelectedColor)) then Exit(i);
 end;
 
 function TTyCustomColorPalette.FocusedEntry: Integer;
@@ -1210,7 +1218,6 @@ var
   h, i, w, sel, bold, fs, textX: Integer;
   outline, ink, accent, hoverBg, focusInk: TTyColor;
   rtl: Boolean;
-  ctx: TBGRACanvas2D;
   sr: TRect;
 begin
   w := ARect.Right - ARect.Left;
@@ -1255,27 +1262,10 @@ begin
             if (i = FHotIndex) and IsEnabled then
               P.FillBackground(e[i].Rect, SolidFill(hoverBg), 0);
             sr := e[i].Swatch;
-            if e[i].Kind = cpsAutomatic then
-              P.FillBackground(sr, SolidFill(ink), 0)
-            else if e[i].Kind = cpsNoColor then
-            begin
+            if e[i].Kind in [cpsAutomatic, cpsNoColor] then
+              TyDrawColorSwatch(P, sr, e[i].Color, ink);
+            if e[i].Kind = cpsNoColor then
               P.StrokeBorder(sr, 0, 1, outline);
-              ctx := P.Bitmap.Canvas2D;
-              ctx.strokeStyle(TyColorToBGRA(ink));
-              ctx.lineWidth := Max(1, P.Dev(P.Scale(1)));
-              ctx.beginPath;
-              if rtl then
-              begin
-                ctx.moveTo(P.Dev(sr.Left), P.Dev(sr.Top));
-                ctx.lineTo(P.Dev(sr.Right), P.Dev(sr.Bottom));
-              end
-              else
-              begin
-                ctx.moveTo(P.Dev(sr.Left), P.Dev(sr.Bottom));
-                ctx.lineTo(P.Dev(sr.Right), P.Dev(sr.Top));
-              end;
-              ctx.stroke;
-            end;
             { The text after the swatch slot, so the three rows line up. }
             textX := MulDiv(Max(0, StyleMetric('--colorpalette-gap', CGap)), APPI, 96);
             textX := 3 * textX + MulDiv(Max(1, StyleMetric('--colorpalette-swatch-size',
@@ -1286,7 +1276,8 @@ begin
               taLeftJustify, tlCenter, True);
           end;
       else
-        P.FillBackground(e[i].Rect, SolidFill(SwatchInk(e[i].Color)), 0);
+        { A set's clDefault / clNone item draws as the Automatic / No Color swatch does. }
+        TyDrawColorSwatch(P, e[i].Rect, e[i].Color, ink);
         { Base, standard and recent swatches have their own outline; the variants share
           their column's (below). }
         if e[i].VariantRow = 0 then
