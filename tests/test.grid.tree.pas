@@ -12,7 +12,8 @@ uses
   Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType,
   fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
-  tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid;
+  tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid,
+  tyControls.TreeView;
 
 type
   { Opens the grid's protected gestures and painting to the tests. }
@@ -28,6 +29,28 @@ type
     function  RankOf(ARow: Integer): Integer;
     function  ContentLeft(ARow: Integer): Integer;
     function  Render: TBGRABitmap;
+  end;
+
+  TTvRenderAccess = class(TTyTreeView)
+  public
+    function RenderBmp: TBGRABitmap;
+  end;
+
+  { T4 (#280) moves the tree view's line and +/- drawing into tyControls.TreeLines. The tree
+    view must draw pixel for pixel what it drew before: these record a hash of the indent
+    area of every row (left of the caption, so no text), taken from the code before the move. }
+  TTyTreeViewLinesKeptTest = class(TTestCase)
+  private
+    FCtl: TTyStyleController;
+    FTree: TTvRenderAccess;
+    function IndentHash: string;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestTheDefaultLooksAsBefore;
+    procedure TestClassicDottedPlusMinusLooksAsBefore;
+    procedure TestInColumnsAndRightToLeftLooksAsBefore;
   end;
 
   { a streamable root for the round trips }
@@ -54,6 +77,14 @@ type
     procedure NodeCollapsed(Sender: TObject; ARow: Integer);
     procedure HasChildrenLazy(Sender: TObject; ARow: Integer; var AHas: Boolean);
     procedure HookEvents;
+    { T4: the FOUR tree with column 0 wide enough for its four levels }
+    procedure MakeWideFour;
+    { the band of display row APos in column ACol, as rendered }
+    function  CellBand(ACol, APos: Integer): TRect;
+    function  IsRed(ABmp: TBGRABitmap; X, Y: Integer): Boolean;
+    function  RedIn(ABmp: TBGRABitmap; const R: TRect): Integer;
+    { an FNV-1a hash of column 0 left of where each row's text starts, per row }
+    function  TreeIndentHash: string;
     procedure LevelFromCell(Sender: TObject; ARow: Integer; var ALevel: Integer);
     procedure LevelFromArray(Sender: TObject; ARow: Integer; var ALevel: Integer);
     procedure LevelZero(Sender: TObject; ARow: Integer; var ALevel: Integer);
@@ -118,6 +149,17 @@ type
     procedure TestTheEventsComeAfterTheOrderIsRebuilt;
     procedure TestRowsInsertedWhileExpandingLandUnderTheNode;
     procedure TestAClickOnTheMarkFiresTheEvents;
+    { T4: tree lines and the expand mark (#280) }
+    procedure TestDefaultsDrawExactlyWhatTheyDrew;
+    procedure TestGuidesInkTheAncestorsSlotsNotTheRowsOwn;
+    procedure TestNoneDrawsNoLines;
+    procedure TestClassicRunsFromTheLineToTheContent;
+    procedure TestDottedLinesHaveGaps;
+    procedure TestPlusMinusIsASquareThatTurnsFromMinusToPlus;
+    procedure TestTheLineColourIsTheGridLinesUnlessSet;
+    procedure TestRootZeroStartsWhereAPlainCellsTextWould;
+    procedure TestTheMarkIsHitWhereItIsDrawn;
+    procedure TestRightToLeftMirrorsTheLines;
   end;
 
 implementation
@@ -946,7 +988,546 @@ begin
   AssertEquals('C1 c1 ', FLog);
 end;
 
+{ ---- T4: the grid's tree lines and mark ---- }
+
+procedure TTyGridTreeTest.MakeWideFour;
+begin
+  MakeTree(FOUR);
+  TTyColumn(FG.Header.Columns.Items[0]).Width := 200;
+end;
+
+function TTyGridTreeTest.CellBand(ACol, APos: Integer): TRect;
+begin
+  Result := FG.CellVisibleRect(ACol, FG.DisplayRow(APos));
+end;
+
+function TTyGridTreeTest.IsRed(ABmp: TBGRABitmap; X, Y: Integer): Boolean;
+var p: TBGRAPixel;
+begin
+  if (X < 0) or (Y < 0) or (X >= ABmp.Width) or (Y >= ABmp.Height) then Exit(False);
+  p := ABmp.GetPixel(X, Y);
+  Result := (p.red > 200) and (p.green < 60) and (p.blue < 60);
+end;
+
+function TTyGridTreeTest.RedIn(ABmp: TBGRABitmap; const R: TRect): Integer;
+var x, y: Integer;
+begin
+  Result := 0;
+  for y := R.Top to R.Bottom - 1 do
+    for x := R.Left to R.Right - 1 do
+      if IsRed(ABmp, x, y) then Inc(Result);
+end;
+
+function TTyGridTreeTest.TreeIndentHash: string;
+var
+  bmp: TBGRABitmap;
+  p, r, x, y: Integer;
+  cell: TRect;
+  h: LongWord;
+  px: TBGRAPixel;
+begin
+  Result := '';
+  bmp := FG.Render;
+  try
+    for p := 0 to FG.DisplayRowCount - 1 do
+    begin
+      r := FG.DisplayRow(p);
+      cell := FG.CellVisibleRect(0, r);
+      h := 2166136261;
+      for y := cell.Top to cell.Bottom - 1 do
+        for x := cell.Left to cell.Left + FG.ContentLeft(r) - 1 do
+        begin
+          px := bmp.GetPixel(x, y);
+          h := (h xor (LongWord(x - cell.Left) * 65599 + LongWord(y - cell.Top))) * 16777619;
+          h := (h xor ((LongWord(px.red) shl 16) or (LongWord(px.green) shl 8) or px.blue))
+            * 16777619;
+        end;
+      Result := Result + IntToHex(h, 8) + ' ';
+    end;
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when any new token changes the look of a tree column that sets none of them. The
+  hashes were taken before the tokens existed. }
+procedure TTyGridTreeTest.TestDefaultsDrawExactlyWhatTheyDrew;
+var
+  before, a, b: TBGRABitmap;
+  x, y, diff: Integer;
+  pa, pb: TBGRAPixel;
+begin
+  MakeWideFour;
+  FG.ToggleNode(6);
+  AssertEquals('as before the tokens',
+    '0B928812 7EC5FBA3 A0B7ACC3 36139545 3A9F76C5 5C5E4B85 3B4E86BF ', TreeIndentHash);
+  a := FG.Render;
+  FG.StyleOverride := '--grid-tree-lines: none; --grid-tree-lines-style: solid; ' +
+    '--grid-tree-expander: chevron; --grid-tree-root: 1';
+  b := FG.Render;
+  before := nil;
+  try
+    diff := 0;
+    for y := 0 to a.Height - 1 do
+      for x := 0 to a.Width - 1 do
+      begin
+        pa := a.GetPixel(x, y); pb := b.GetPixel(x, y);
+        if (pa.red <> pb.red) or (pa.green <> pb.green) or (pa.blue <> pb.blue) then Inc(diff);
+      end;
+    AssertEquals('the tokens set to their defaults draw the same', 0, diff);
+  finally
+    before.Free;
+    b.Free;
+    a.Free;
+  end;
+end;
+
+{ Breaks when guides miss an ancestor's slot, or draw in the row's own slot. }
+procedure TTyGridTreeTest.TestGuidesInkTheAncestorsSlotsNotTheRowsOwn;
+var
+  bmp: TBGRABitmap;
+  band, own: TRect;
+  lvl: Integer;
+  anc: array[0..2] of Integer;
+  i, n: Integer;
+begin
+  MakeWideFour;
+  FG.StyleOverride := '--grid-tree-lines: guides; --grid-tree-lines-color: #ff0000';
+  band := CellBand(0, 3);                 { row 3, level 3: ancestors rows 2, 1, 0 }
+  anc[0] := 0; anc[1] := 1; anc[2] := 2;
+  bmp := FG.Render;
+  try
+    { the whole height of the row but the grid line along its bottom }
+    for i := 0 to 2 do
+    begin
+      n := RedIn(bmp, Rect(FG.TreeToggleRect(anc[i]).Left, band.Top,
+          FG.TreeToggleRect(anc[i]).Right, band.Bottom));
+      AssertTrue(Format('a guide in ancestor row %d''s slot (%d px)', [anc[i], n]),
+        n >= band.Bottom - band.Top - 1);
+    end;
+    lvl := FG.NodeLevelOf(3);
+    own := Rect(band.Left + lvl * 16, band.Top, band.Left + (lvl + 1) * 16, band.Bottom);
+    AssertEquals('nothing in the row''s own slot', 0, RedIn(bmp, own));
+    AssertEquals('a root row has no line at all', 0, RedIn(bmp, CellBand(0, 0)));
+    own := CellBand(0, 7);                { row 7, under row 6: the last root }
+    AssertTrue('a guide runs under a last child''s parent too (classic would not)',
+      IsRed(bmp, own.Left + 8, own.Top + 1));
+  finally
+    bmp.Free;
+  end;
+  FG.Cells[0, 3] := '';
+  bmp := FG.Render;
+  try
+    AssertTrue('a cell with no text keeps its lines, or they would break',
+      RedIn(bmp, Rect(FG.TreeToggleRect(0).Left, band.Top, FG.TreeToggleRect(0).Right,
+        band.Bottom)) >= band.Bottom - band.Top - 1);
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when the default (none) draws a line. }
+procedure TTyGridTreeTest.TestNoneDrawsNoLines;
+var bmp: TBGRABitmap;
+begin
+  MakeWideFour;
+  FG.StyleOverride := '--grid-tree-lines-color: #ff0000';
+  bmp := FG.Render;
+  try
+    AssertEquals('no line without --grid-tree-lines', 0, RedIn(bmp, Rect(0, 0, 400, 300)));
+  finally
+    bmp.Free;
+  end;
+  FG.StyleOverride := '--grid-tree-lines: none; --grid-tree-lines-color: #ff0000';
+  bmp := FG.Render;
+  try
+    AssertEquals('none', 0, RedIn(bmp, Rect(0, 0, 400, 300)));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when classic draws no elbow from the node's line to its content. }
+procedure TTyGridTreeTest.TestClassicRunsFromTheLineToTheContent;
+var
+  bmp: TBGRABitmap;
+  band: TRect;
+  midY, x0, x1, reds: Integer;
+begin
+  MakeWideFour;
+  FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-lines-color: #ff0000';
+  band := CellBand(0, 4);                 { row 4: a level 2 leaf }
+  midY := band.Top + (band.Bottom - band.Top) div 2;
+  x0 := band.Left + 2 * 16 + 8;           { its own line }
+  x1 := band.Left + FG.ContentLeft(4);    { where its content starts }
+  bmp := FG.Render;
+  try
+    reds := RedIn(bmp, Rect(x0, midY, x1, midY + 1));
+    AssertEquals('a horizontal run from its line to its content', x1 - x0, reds);
+    AssertTrue('the line comes down to it from the row''s top',
+      IsRed(bmp, x0, band.Top) and IsRed(bmp, x0, midY - 1));
+    AssertFalse('and stops: no sibling below it', IsRed(bmp, x0, band.Bottom - 1));
+    AssertTrue('row 1''s line runs on through row 4: row 5 is its sibling',
+      IsRed(bmp, band.Left + 1 * 16 + 8, band.Top + 1));
+    AssertTrue('row 0''s line runs on through row 4: row 6 is its sibling',
+      IsRed(bmp, band.Left + 8, band.Top + 1));
+    band := CellBand(0, 7);               { row 7, under row 6, the last root }
+    AssertFalse('row 6 has no sibling below: classic runs no line of its through row 7',
+      IsRed(bmp, band.Left + 8, band.Top + 1));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when --grid-tree-lines-style is not read. }
+procedure TTyGridTreeTest.TestDottedLinesHaveGaps;
+var
+  bmp: TBGRABitmap;
+  band: TRect;
+  y, x, reds, gaps: Integer;
+begin
+  MakeWideFour;
+  FG.StyleOverride := '--grid-tree-lines: guides; --grid-tree-lines-style: dotted; ' +
+    '--grid-tree-lines-color: #ff0000';
+  band := CellBand(0, 3);
+  x := band.Left + 8;                     { row 0's guide }
+  bmp := FG.Render;
+  try
+    reds := 0; gaps := 0;
+    for y := band.Top to band.Bottom - 1 do
+      if IsRed(bmp, x, y) then Inc(reds) else Inc(gaps);
+    AssertTrue(Format('dots (%d) and gaps (%d) in turn', [reds, gaps]),
+      (reds > 3) and (gaps > 3));
+    for y := band.Top to band.Bottom - 2 do
+      AssertFalse('no two dots in a row', IsRed(bmp, x, y) and IsRed(bmp, x, y + 1));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when plus-minus draws a chevron, or the box does not change between - and +. }
+procedure TTyGridTreeTest.TestPlusMinusIsASquareThatTurnsFromMinusToPlus;
+var
+  a, b: TBGRABitmap;
+  tg, box: TRect;
+  x, y, cx, inkA, inkB: Integer;
+begin
+  MakeWideFour;
+  FG.StyleOverride := '--grid-tree-expander: plus-minus; --grid-tree-lines-color: #ff0000';
+  tg := FG.TreeToggleRect(1);
+  a := FG.Render;
+  FG.ToggleNode(1);
+  b := FG.Render;
+  try
+    box := Rect(MaxInt, MaxInt, -1, -1);
+    for y := tg.Top to tg.Bottom - 1 do
+      for x := tg.Left to tg.Right - 1 do
+        if IsRed(a, x, y) then
+        begin
+          if x < box.Left then box.Left := x;
+          if x >= box.Right then box.Right := x + 1;
+          if y < box.Top then box.Top := y;
+          if y >= box.Bottom then box.Bottom := y + 1;
+        end;
+    AssertTrue('a box in the line colour inside the mark''s rectangle', box.Right > box.Left);
+    AssertTrue(Format('square within 1 px (%d x %d)', [box.Right - box.Left, box.Bottom - box.Top]),
+      Abs((box.Right - box.Left) - (box.Bottom - box.Top)) <= 1);
+    AssertTrue('a box, not a chevron: 9 px at 96 dpi', box.Right - box.Left >= 7);
+    { the sign: dark ink down the box's centre column only when collapsed (+) }
+    cx := (box.Left + box.Right - 1) div 2;
+    inkA := 0; inkB := 0;
+    for y := box.Top + 1 to box.Bottom - 2 do
+    begin
+      if a.GetPixel(cx, y).red + a.GetPixel(cx, y).green + a.GetPixel(cx, y).blue < 300 then Inc(inkA);
+      if b.GetPixel(cx, y).red + b.GetPixel(cx, y).green + b.GetPixel(cx, y).blue < 300 then Inc(inkB);
+    end;
+    AssertTrue(Format('expanded: a minus, one dark pixel down the middle (%d)', [inkA]), inkA <= 1);
+    AssertTrue(Format('collapsed: a plus (%d)', [inkB]), inkB >= 3);
+  finally
+    b.Free;
+    a.Free;
+  end;
+end;
+
+{ Breaks when the lines ignore --grid-tree-lines-color, or default to anything but the
+  grid's line colour. }
+procedure TTyGridTreeTest.TestTheLineColourIsTheGridLinesUnlessSet;
+var
+  bmp: TBGRABitmap;
+  band: TRect;
+  p: TBGRAPixel;
+begin
+  FCtl.LoadThemeCss(
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { color: #000000; } TyGridLine { background: #0000FF; }');
+  MakeWideFour;
+  FG.StyleOverride := '--grid-tree-lines: guides';
+  band := CellBand(0, 3);
+  bmp := FG.Render;
+  try
+    p := bmp.GetPixel(band.Left + 8, band.Top + 2);
+    AssertTrue(Format('the grid''s line colour (%d,%d,%d)', [p.red, p.green, p.blue]),
+      (p.blue > 200) and (p.red < 60) and (p.green < 60));
+  finally
+    bmp.Free;
+  end;
+  FG.StyleOverride := '--grid-tree-lines: guides; --grid-tree-lines-color: #00ff00';
+  bmp := FG.Render;
+  try
+    p := bmp.GetPixel(band.Left + 8, band.Top + 2);
+    AssertTrue(Format('the token''s (%d,%d,%d)', [p.red, p.green, p.blue]),
+      (p.green > 200) and (p.red < 60) and (p.blue < 60));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when --grid-tree-root: 0 leaves the root its mark or its indent slot. }
+procedure TTyGridTreeTest.TestRootZeroStartsWhereAPlainCellsTextWould;
+var
+  bmp: TBGRABitmap;
+  cell0, cell2: TRect;
+  x, y, first0, first2: Integer;
+  r: TRect;
+begin
+  MakeWideFour;
+  TTyColumn(FG.Header.Columns.Items[2]).Width := 200;
+  FG.Cells[2, 0] := FG.Cells[0, 0];       { the same text in a plain column }
+  FG.StyleOverride := '--grid-tree-root: 0';
+  AssertEquals('a root has no indent', 0, FG.ContentLeft(0));
+  AssertTrue('nor a mark', IsRectEmpty(FG.TreeToggleRect(0)));
+  AssertEquals('every level one step less', 2 * 16, FG.ContentLeft(2));
+  r := FG.TreeToggleRect(1);
+  AssertEquals('level 1''s mark in the first slot', FG.CellVisibleRect(0, 1).Left, r.Left);
+  cell0 := FG.CellVisibleRect(0, 0);
+  cell2 := FG.CellVisibleRect(2, 0);
+  bmp := FG.Render;
+  try
+    first0 := -1; first2 := -1;
+    for x := cell0.Left + 3 to cell0.Right - 1 do
+    begin
+      for y := cell0.Top to cell0.Bottom - 1 do
+        if bmp.GetPixel(x, y).red + bmp.GetPixel(x, y).green + bmp.GetPixel(x, y).blue < 400 then
+        begin first0 := x - cell0.Left; Break; end;
+      if first0 >= 0 then Break;
+    end;
+    for x := cell2.Left + 3 to cell2.Right - 1 do
+    begin
+      for y := cell2.Top to cell2.Bottom - 1 do
+        if bmp.GetPixel(x, y).red + bmp.GetPixel(x, y).green + bmp.GetPixel(x, y).blue < 400 then
+        begin first2 := x - cell2.Left; Break; end;
+      if first2 >= 0 then Break;
+    end;
+  finally
+    bmp.Free;
+  end;
+  AssertTrue('precondition: text drawn', first2 > 0);
+  AssertEquals('the root''s text starts where the plain cell''s does', first2, first0);
+  { a click on a level 1 node's mark still toggles it }
+  FG.ClickAt((r.Left + r.Right) div 2, (r.Top + r.Bottom) div 2);
+  AssertTrue('the mark is where it is drawn', FG.NodeCollapsed(1));
+end;
+
+{ Breaks when the mark is drawn somewhere its hit rectangle is not. }
+procedure TTyGridTreeTest.TestTheMarkIsHitWhereItIsDrawn;
+var
+  pass: Integer;
+  bmp: TBGRABitmap;
+  tg, cellR: TRect;
+  x, y, inside, outside: Integer;
+  p: TBGRAPixel;
+begin
+  for pass := 0 to 1 do
+  begin
+    MakeWideFour;
+    if pass = 1 then
+      FG.StyleOverride := '--grid-tree-expander: plus-minus; --grid-tree-lines-color: #ff0000';
+    tg := FG.TreeToggleRect(2);
+    cellR := FG.CellVisibleRect(0, 2);
+    bmp := FG.Render;
+    try
+      inside := 0; outside := 0;
+      { the mark's ink: the cell's left part up to the content, row 2 being level 2 }
+      for y := cellR.Top + 1 to cellR.Bottom - 2 do
+        for x := cellR.Left + 2 * 16 - 4 to cellR.Left + FG.ContentLeft(2) - 1 do
+        begin
+          p := bmp.GetPixel(x, y);
+          if p.red + p.green + p.blue < 700 then
+            if PtInRect(tg, Point(x, y)) then Inc(inside) else Inc(outside);
+        end;
+    finally
+      bmp.Free;
+    end;
+    AssertTrue('pass ' + IntToStr(pass) + ': the mark has ink', inside > 3);
+    AssertEquals('pass ' + IntToStr(pass) + ': and none outside its rectangle', 0, outside);
+    FG.ClickAt((tg.Left + tg.Right) div 2, (tg.Top + tg.Bottom) div 2);
+    AssertTrue('pass ' + IntToStr(pass) + ': a click there toggles it', FG.NodeCollapsed(2));
+    FG.Free;
+  end;
+end;
+
+{ Breaks when the lines are not mirrored with the indent in right-to-left. }
+procedure TTyGridTreeTest.TestRightToLeftMirrorsTheLines;
+var
+  bmp: TBGRABitmap;
+  band, t0, t2: TRect;
+begin
+  MakeWideFour;
+  FG.BiDiMode := bdRightToLeft;
+  FG.StyleOverride := '--grid-tree-lines: guides; --grid-tree-lines-color: #ff0000';
+  band := CellBand(0, 3);
+  t0 := FG.TreeToggleRect(0);
+  t2 := FG.TreeToggleRect(2);
+  AssertTrue('precondition: mirrored, the deeper slot is left of the root''s', t2.Right <= t0.Left);
+  bmp := FG.Render;
+  try
+    AssertTrue('row 0''s guide in its mirrored slot',
+      RedIn(bmp, Rect(t0.Left, band.Top, t0.Right, band.Bottom)) >= band.Bottom - band.Top - 1);
+    AssertTrue('row 2''s guide in its mirrored slot',
+      RedIn(bmp, Rect(t2.Left, band.Top, t2.Right, band.Bottom)) >= band.Bottom - band.Top - 1);
+    AssertEquals('nothing in the unmirrored place of row 0''s slot', 0,
+      RedIn(bmp, Rect(band.Left, band.Top, band.Left + 16, band.Bottom)));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ ---- T4: the tree view keeps its look ---- }
+
+function TTvRenderAccess.RenderBmp: TBGRABitmap;
+var b: TBitmap;
+begin
+  b := TBitmap.Create;
+  try
+    b.PixelFormat := pf32bit;
+    b.SetSize(Width, Height);
+    b.Canvas.Brush.Color := clWhite;
+    b.Canvas.FillRect(0, 0, Width, Height);
+    RenderTo(b.Canvas, Rect(0, 0, Width, Height), 96);
+    Result := TBGRABitmap.Create(b);
+  finally
+    b.Free;
+  end;
+end;
+
+procedure TTyTreeViewLinesKeptTest.SetUp;
+var
+  alpha, a1, a2: TTyTreeNodeItem;
+begin
+  FCtl := TTyStyleController.Create(nil);
+  FTree := TTvRenderAccess.Create(nil);
+  FTree.Controller := FCtl;
+  FTree.Font.PixelsPerInch := 96;
+  FTree.SetBounds(0, 0, 300, 200);
+  FTree.DefaultNodeHeight := 18;
+  FTree.ShowRoot := True;
+  { rows: 0 Alpha, 1 A1, 2 A1a, 3 A2 (collapsed, has a child), 4 Beta, 5 B1 }
+  alpha := FTree.Items.AddChild(nil, 'Alpha');
+  a1 := FTree.Items.AddChild(alpha, 'A1');
+  FTree.Items.AddChild(a1, 'A1a');
+  a2 := FTree.Items.AddChild(alpha, 'A2');
+  FTree.Items.AddChild(a2, 'A2a');
+  FTree.Items.AddChild(FTree.Items.AddChild(nil, 'Beta'), 'B1');
+  alpha.Expanded := True;
+  a1.Expanded := True;
+  FTree.Items[FTree.Items.Count - 2].Expanded := True;
+end;
+
+procedure TTyTreeViewLinesKeptTest.TearDown;
+begin
+  FTree.Free;
+  FCtl.Free;
+end;
+
+{ Per row, an FNV-1a hash of the row's pixels outside the caption's hit part (the indent,
+  the lines and the marks), joined; 'blank' for a row with no ink there. }
+function TTyTreeViewLinesKeptTest.IndentHash: string;
+var
+  bmp: TBGRABitmap;
+  y, x, rowY, hi, inked: Integer;
+  h: LongWord;
+  px: TBGRAPixel;
+  n, last: PTyTreeNode;
+  part: TTyTreeHitPart;
+
+  procedure Mix(AValue: LongWord);
+  begin
+    h := (h xor AValue) * 16777619;
+  end;
+
+begin
+  Result := '';
+  bmp := FTree.RenderBmp;
+  try
+    last := nil;
+    rowY := 0;
+    while rowY < FTree.Height do
+    begin
+      n := FTree.GetNodeAtPoint(FTree.Width div 2, rowY, part);
+      if (n = nil) or (n = last) then begin Inc(rowY); Continue; end;
+      last := n;
+      h := 2166136261;
+      { the row's band: down to where the next node starts }
+      hi := rowY;
+      while (hi < FTree.Height) and (FTree.GetNodeAtPoint(FTree.Width div 2, hi, part) = n) do
+        Inc(hi);
+      inked := 0;
+      for y := rowY to hi - 1 do
+        for x := 0 to FTree.Width - 1 do
+        begin
+          { the caption's part of the row is left out: its text is the font's }
+          FTree.GetNodeAtPoint(x, rowY + 3, part);
+          if part = hpLabel then Continue;
+          px := bmp.GetPixel(x, y);
+          if px.red + px.green + px.blue < 700 then Inc(inked);
+          Mix(LongWord(x) * 65599 + LongWord(y));
+          Mix((LongWord(px.red) shl 16) or (LongWord(px.green) shl 8) or px.blue);
+        end;
+      if inked > 0 then Result := Result + IntToHex(h, 8) + ' '
+      else Result := Result + 'blank ';
+      rowY := hi;
+    end;
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when moving the drawing changes a pixel of the default look (guides, chevrons). }
+procedure TTyTreeViewLinesKeptTest.TestTheDefaultLooksAsBefore;
+begin
+  AssertEquals('E606B044 EC6EF58F 3E4A382F BF472357 E67F939B 6F181CA3 ', IndentHash);
+end;
+
+{ Breaks when moving the drawing changes a pixel of classic elbows, dots or the boxes. }
+procedure TTyTreeViewLinesKeptTest.TestClassicDottedPlusMinusLooksAsBefore;
+begin
+  FTree.StyleOverride := '--treeview-lines: classic; --treeview-lines-style: dotted; ' +
+    '--treeview-expander: plus-minus';
+  AssertEquals('2E59E278 FC88234B FD23264B 6097317B 5E8B2E1F 6E6B910F ', IndentHash);
+end;
+
+{ Breaks when the column path or the mirrored path draws differently after the move. }
+procedure TTyTreeViewLinesKeptTest.TestInColumnsAndRightToLeftLooksAsBefore;
+var c: TTyColumn;
+begin
+  FTree.StyleOverride := '--treeview-lines: classic; --treeview-lines-style: dotted; ' +
+    '--treeview-expander: plus-minus';
+  c := FTree.Header.Columns.Add as TTyColumn;
+  c.Text := 'Name';
+  c.Width := 250;
+  AssertEquals('columns', '2A22F393 4F82630F 3A0AA53F BF26AF57 D859DFB3 917491C3 ', IndentHash);
+  FTree.Header.Columns.Clear;
+  FTree.BiDiMode := bdRightToLeft;
+  AssertEquals('right to left', '8793FAC3 10FDFF89 CAEFB2E1 9F790349 AF4CD269 869D8F39 ', IndentHash);
+  c := FTree.Header.Columns.Add as TTyColumn;
+  c.Text := 'Name';
+  c.Width := 250;
+  AssertEquals('columns, right to left',
+    '5B4EA239 A0EE1749 3608FDA9 54B96AB9 418995B1 2C3FE8D1 ', IndentHash);
+end;
+
 initialization
   RegisterClass(TTyStringGrid);
   RegisterTest(TTyGridTreeTest);
+  RegisterTest(TTyTreeViewLinesKeptTest);
 end.

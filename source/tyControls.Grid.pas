@@ -1644,6 +1644,23 @@ type
     { The tree index is stale: the next question rebuilds it. Cheap; call it freely. }
     procedure DropTreeIndex;
     procedure EnsureTreeIndex;
+    { #280. The indent slot a row's mark and own line sit in: its level, one less under
+      --grid-tree-root: 0, where a root (-1) has neither mark nor slot. }
+    function  TreeSlotLevel(ARow: Integer): Integer;
+    { The x, in reading space of the cell ACellR, of the line through slot ALevel: the
+      centre of a mark ASize wide placed at the slot's start, as TreeToggleRect places it. }
+    function  TreeSlotLineX(const ACellR: TRect; ALevel, ASize: Integer): Integer;
+    { --grid-tree-expander: plus-minus }
+    function  TreeMarkBoxed: Boolean;
+    { --grid-tree-lines-color, or the grid's line colour }
+    function  TreeLineColor(const AFrame: TTyStyleSet): TBGRAPixel;
+    { The tree lines through row ARow's tree cell (--grid-tree-lines), clipped to it; drawn
+      under its text. Nothing under the default, none. }
+    procedure DrawTreeLines(P: TTyPainter; ARow: Integer; const AFrame: TTyStyleSet);
+    { Row ARow's mark in ARect (TreeToggleRect, the hit rectangle whatever it looks like):
+      the chevron, or under plus-minus the boxed +/- on the row's own line. }
+    procedure DrawTreeMark(P: TTyPainter; ARow: Integer; const ARect: TRect;
+      ACollapsed: Boolean; AColor: TTyColor; const AFrame: TTyStyleSet);
 
     { 单元格内容。基类不画任何内容(它不知道数据从哪来)——由派生类改写。
       在 chrome 之后、格线之前调用。 }
@@ -4041,7 +4058,8 @@ implementation
 
 uses
   Forms,   { #168: THintWindow, HintWindowClass, Mouse }
-  LCLIntf; { #255: InvalidateRect }
+  LCLIntf, { #255: InvalidateRect }
+  tyControls.TreeLines;   { #280: the tree view's lines and boxed +/- }
 
 const
   { "没设颜色"的哨兵:alpha = 0 的颜色在本库里恒不可见,拿来当"无"最省事,
@@ -9088,18 +9106,124 @@ begin
   Result := 0;
   if (FTreeColumn < 0) or (ACol <> FTreeColumn) then Exit;
   { 每一级缩进一格,再给三角留出一格宽 —— 有没有孩子都留,
-    否则同级的兄弟会因为"有没有孩子"而左右错开。 }
-  Result := (NodeLevelOf(ARow) + 1) * ScaleI(FTreeIndent);
+    否则同级的兄弟会因为"有没有孩子"而左右错开。
+    #280: under --grid-tree-root: 0 every level one step less -- a root none at all. }
+  Result := (TreeSlotLevel(ARow) + 1) * ScaleI(FTreeIndent);
+end;
+
+function TTyCustomGrid.TreeSlotLevel(ARow: Integer): Integer;
+begin
+  Result := NodeLevelOf(ARow);
+  if Trim(StyleToken('--grid-tree-root', '1')) = '0' then Dec(Result);
+end;
+
+function TTyCustomGrid.TreeSlotLineX(const ACellR: TRect; ALevel, ASize: Integer): Integer;
+begin
+  Result := ACellR.Left + ALevel * ScaleI(FTreeIndent) + ASize div 2;
+end;
+
+function TTyCustomGrid.TreeMarkBoxed: Boolean;
+begin
+  Result := SameText(Trim(StyleToken('--grid-tree-expander', 'chevron')), 'plus-minus');
+end;
+
+function TTyCustomGrid.TreeLineColor(const AFrame: TTyStyleSet): TBGRAPixel;
+begin
+  if StyleToken('--grid-tree-lines-color', '') <> '' then
+    Result := TyColorToBGRA(StyleColor('--grid-tree-lines-color', AFrame.BorderColor))
+  else
+    Result := GridLineColor(AFrame);
+end;
+
+procedure TTyCustomGrid.DrawTreeLines(P: TTyPainter; ARow: Integer;
+  const AFrame: TTyStyleSet);
+var
+  kind: TTyTreeLinesKind;
+  pen: TTyTreeLinePen;
+  vis, cellR, oldClip, clipR: TRect;
+  sz, slot, a, aSlot, half, rowTop, rowH: Integer;
+
+  { a reading-space x on screen: one pixel reflected as ToScreenRect reflects a rect }
+  function PX(AX: Integer): Integer;
+  begin
+    Result := ToScreenRect(Rect(AX, 0, AX + 1, 1)).Left;
+  end;
+
+begin
+  if FTreeColumn < 0 then Exit;
+  kind := TyTreeLinesKind(Trim(StyleToken('--grid-tree-lines', 'none')), tlkNone);
+  if kind = tlkNone then Exit;
+  vis := CellVisibleRect(FTreeColumn, ARow);
+  if IsRectEmpty(vis) then Exit;
+  { the geometry TreeToggleRect gives the mark, so that the lines meet it }
+  cellR := ToReadingRect(vis);
+  rowTop := vis.Top;
+  rowH := vis.Bottom - vis.Top;
+  sz := ScaleI(FTreeIndent);
+  if sz > rowH then sz := rowH;
+  pen := TyTreeLinePen(P, TreeLineColor(AFrame),
+    Trim(StyleToken('--grid-tree-lines-style', 'solid')), vis.Left, 0);
+  oldClip := P.Bitmap.ClipRect;
+  if not IntersectRect(clipR, oldClip, P.Dev(vis)) then Exit;
+  P.Bitmap.ClipRect := clipR;
+  try
+    { the ancestors' verticals: guides always, classic while the ancestor has a sibling below }
+    a := NodeParent(ARow);
+    while a >= 0 do
+    begin
+      aSlot := TreeSlotLevel(a);
+      if aSlot >= 0 then
+        TyTreeAncestorLine(pen, kind, PX(TreeSlotLineX(cellR, aSlot, sz)), rowTop, rowH,
+          NodeHasNextSibling(a));
+      a := NodeParent(a);
+    end;
+    { classic: the row's own elbow, to where its content starts }
+    slot := TreeSlotLevel(ARow);
+    if (kind = tlkClassic) and (slot >= 0) then
+    begin
+      half := 0;
+      if TreeMarkBoxed and NodeHasChildren(ARow) then half := TyTreeBoxHalf(P, rowH);
+      TyTreeOwnElbow(pen, PX(TreeSlotLineX(cellR, slot, sz)), rowTop, rowH,
+        PX(cellR.Left + TreeContentLeft(FTreeColumn, ARow)), NodeHasNextSibling(ARow), half);
+    end;
+  finally
+    P.Bitmap.ClipRect := oldClip;
+  end;
+end;
+
+procedure TTyCustomGrid.DrawTreeMark(P: TTyPainter; ARow: Integer; const ARect: TRect;
+  ACollapsed: Boolean; AColor: TTyColor; const AFrame: TTyStyleSet);
+var
+  vis, cellR: TRect;
+  sz: Integer;
+begin
+  if not TreeMarkBoxed then
+  begin
+    DrawToggleGlyph(P, ARect, ACollapsed, AColor);
+    Exit;
+  end;
+  { the box sits on the row's own line, where the classic elbow stops at its edges }
+  vis := CellVisibleRect(FTreeColumn, ARow);
+  cellR := ToReadingRect(vis);
+  sz := ScaleI(FTreeIndent);
+  if sz > vis.Bottom - vis.Top then sz := vis.Bottom - vis.Top;
+  TyTreeExpanderBox(P,
+    ToScreenRect(Rect(TreeSlotLineX(cellR, TreeSlotLevel(ARow), sz), 0,
+      TreeSlotLineX(cellR, TreeSlotLevel(ARow), sz) + 1, 1)).Left,
+    vis.Top + (vis.Bottom - vis.Top) div 2,
+    TyTreeBoxHalf(P, vis.Bottom - vis.Top), TreeLineColor(AFrame), AColor, not ACollapsed);
 end;
 
 function TTyCustomGrid.TreeToggleRect(ARow: Integer): TRect;
 var
   cell, cellR: TRect;
-  ind, sz, cx, cy: Integer;
+  ind, sz, cx, cy, slot: Integer;
 begin
   Result := Rect(0, 0, 0, 0);
   if FTreeColumn < 0 then Exit;
   if not NodeHasChildren(ARow) then Exit;      { 没孩子就没有三角可点 }
+  slot := TreeSlotLevel(ARow);
+  if slot < 0 then Exit;                       { #280: --grid-tree-root: 0, a root }
 
   cell := CellVisibleRect(FTreeColumn, ARow);
   if IsRectEmpty(cell) then Exit;
@@ -9113,7 +9237,7 @@ begin
     那一步于是同时换向,不会出现"缩进往右、三角在左"。
     绘制与命中读的都是这一个矩形,所以换边时点击面一定跟着。 }
   cellR := ToReadingRect(cell);
-  cx := cellR.Left + NodeLevelOf(ARow) * ind;
+  cx := cellR.Left + slot * ind;
   cy := cell.Top + ((cell.Bottom - cell.Top) - sz) div 2;
   Result := Rect(cx, cy, cx + sz, cy + sz);
   if Result.Right > cellR.Right then Result.Right := cellR.Right;
@@ -9875,6 +9999,10 @@ begin
       { 自己画图形的格(勾选框/进度条/评分)不该再叠一层文字。 }
       if not ShouldDrawCellText(colIdx, dataRow) then Continue;
 
+      { #280: the tree lines, under the text -- on an empty cell too, or they would break }
+      if (FTreeColumn >= 0) and (colIdx = FTreeColumn) then
+        DrawTreeLines(P, dataRow, AFrame);
+
       txt := DisplayCellText(colIdx, dataRow);
       if txt = '' then Continue;
 
@@ -9899,7 +10027,7 @@ begin
         begin
           { 展开时朝下、折叠时朝阅读前进的方向 —— 与分组行的三角同一个约定,
             也确实是同一个函数(见 DrawToggleGlyph)。 }
-          DrawToggleGlyph(P, treeTg, NodeCollapsedOf(dataRow), ap.TextColor);
+          DrawTreeMark(P, dataRow, treeTg, NodeCollapsedOf(dataRow), ap.TextColor, AFrame);
         end;
       end;
       if textR.Right <= textR.Left then Continue;
