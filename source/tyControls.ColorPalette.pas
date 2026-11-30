@@ -79,6 +79,10 @@ type
     FHotIndex: Integer;
     FDownIndex: Integer;
     FFocusIndex: Integer;
+    { The column the user last chose (Left, Right, Home, End, a click, entering the card);
+      Up and Down go back to it whenever a row is wide enough, and a narrower row they pass
+      through does not change it. -1 = take the focused entry's column. }
+    FWantCol: Integer;
     FOnChange: TNotifyEvent;
     FOnColorPicked: TTyColorPickedEvent;
     FOnMoreColors: TTyMoreColorsEvent;
@@ -366,6 +370,7 @@ begin
   FHotIndex := -1;
   FDownIndex := -1;
   FFocusIndex := -1;
+  FWantCol := -1;
   FThemeColors := TTyColorItems.Create(Self);
   FThemeColors.AssignColors(TyColorPaletteDefaultThemeColors);
   FThemeColors.OnChange := @ColorsChanged;
@@ -1048,7 +1053,11 @@ begin
   if Button = mbLeft then
   begin
     FDownIndex := EntryAt(X, Y);
-    if FDownIndex >= 0 then MoveFocus(FDownIndex);
+    if FDownIndex >= 0 then
+    begin
+      MoveFocus(FDownIndex);
+      FWantCol := -1;   // the clicked entry's column is the chosen one
+    end;
   end;
 end;
 
@@ -1117,6 +1126,7 @@ begin
   begin
     FFocusIndex := SelectedEntry;
     if (FFocusIndex < 0) and (EntryCount > 0) then FFocusIndex := 0;
+    FWantCol := -1;
   end;
   Invalidate;
 end;
@@ -1135,7 +1145,7 @@ var
   h, cur, i, target, wantRow, best: Integer;
   fwd: Boolean;
 
-  { The entry in row ARow nearest to column ACol (the last one when the row is shorter). }
+  { The entry in row ARow at column ACol (the last one when the row is shorter). }
   function InRow(ARow, ACol: Integer): Integer;
   var k: Integer;
   begin
@@ -1146,6 +1156,13 @@ var
         Result := k;
         if e[k].NavCol >= ACol then Exit;
       end;
+  end;
+
+  { Up / Down keep FWantCol; every other move makes the target's column the wanted one. }
+  procedure Choose(AIndex: Integer);
+  begin
+    target := AIndex;
+    if (AIndex >= 0) and (AIndex <= High(e)) then FWantCol := e[AIndex].NavCol;
   end;
 
 begin
@@ -1161,17 +1178,18 @@ begin
       begin
         { Reading order: Right moves on left to right, Left does right to left. }
         fwd := (Key = VK_RIGHT) <> IsRightToLeft;
-        if cur < 0 then target := 0
-        else if fwd then target := Min(cur + 1, High(e))
-        else target := Max(cur - 1, 0);
+        if cur < 0 then Choose(0)
+        else if fwd then Choose(Min(cur + 1, High(e)))
+        else Choose(Max(cur - 1, 0));
       end;
     VK_UP, VK_DOWN:
       begin
-        if cur < 0 then target := 0
+        if cur < 0 then Choose(0)
         else
         begin
+          if FWantCol < 0 then FWantCol := e[cur].NavCol;
           if Key = VK_DOWN then wantRow := e[cur].NavRow + 1 else wantRow := e[cur].NavRow - 1;
-          best := InRow(wantRow, e[cur].NavCol);
+          best := InRow(wantRow, FWantCol);
           if best >= 0 then target := best else target := cur;
         end;
       end;
@@ -1179,18 +1197,19 @@ begin
       begin
         if ssCtrl in Shift then
         begin
-          if Key = VK_HOME then target := 0 else target := High(e);
+          if Key = VK_HOME then Choose(0) else Choose(High(e));
         end
-        else if cur < 0 then target := 0
+        else if cur < 0 then Choose(0)
         else
         begin
-          target := cur;
+          best := cur;
           for i := 0 to High(e) do
             if e[i].NavRow = e[cur].NavRow then
             begin
-              if Key = VK_HOME then begin target := i; Break; end
-              else target := i;
+              if Key = VK_HOME then begin best := i; Break; end
+              else best := i;
             end;
+          Choose(best);
         end;
       end;
     VK_RETURN, VK_SPACE:

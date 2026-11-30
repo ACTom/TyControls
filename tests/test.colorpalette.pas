@@ -81,6 +81,10 @@ type
     procedure TestTheSameRgbMarksASystemColourAndTheOtherWayRound;
     procedure TestSentinelsInASetDrawAsTheirRows;
     procedure TestSentinelsInASetReportThemselvesAndAreNamedAfterTheirRows;
+    { the keyboard keeps the column the user chose }
+    procedure TestTheColumnSticksThroughANarrowRow;
+    procedure TestTheColumnSticksThroughATextRow;
+    procedure TestTheColumnSticksThroughAWrappedThemeSection;
   end;
 
 implementation
@@ -1221,6 +1225,76 @@ begin
     AssertEquals('hint', 'No Color', p.EntryHint(4));
     AssertEquals('a variant has no lighter / darker name', 'Automatic', p.EntryHint(13));
     AssertEquals('item display name', 'No Color', p.ThemeColors[3].DisplayHint);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when Up / Down take the column of the row they pass through: Standard column 7, Down
+  onto two recent colours (column 1), Down onto More Colors (column 0), Up, Up ended on
+  Standard column 0. }
+procedure TColorPaletteTest.TestTheColumnSticksThroughANarrowRow;
+var p: TPalProbe;
+begin
+  p := NewPal;
+  try
+    p.AddRecentColor(Hex($112233));
+    p.AddRecentColor(Hex($445566));
+    p.Lay;
+    p.ClickEntry(68);   // Standard column 7 (entries 61..70; recent 71, 72; More 73)
+    AssertEquals('on standard column 7', 68, p.FocusedEntry);
+    p.Key(VK_DOWN);
+    AssertEquals('the recent row is narrower: its last entry', 72, p.FocusedEntry);
+    p.Key(VK_DOWN);
+    AssertEquals('More Colors', 73, p.FocusedEntry);
+    p.Key(VK_UP);
+    AssertEquals('back on the recent row, its last entry', 72, p.FocusedEntry);
+    p.Key(VK_UP);
+    AssertEquals('back on standard column 7', 68, p.FocusedEntry);
+    { A Left / Right is a choice of column: it replaces the remembered one. }
+    p.Key(VK_DOWN);
+    p.Key(VK_LEFT);
+    AssertEquals('the first recent colour', 71, p.FocusedEntry);
+    p.Key(VK_UP);
+    AssertEquals('up from column 0', 61, p.FocusedEntry);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when a text row (Automatic) resets the column to 0. }
+procedure TColorPaletteTest.TestTheColumnSticksThroughATextRow;
+var p: TPalProbe;
+begin
+  p := NewPal;
+  try
+    p.Enter;
+    p.Key(VK_DOWN);
+    p.Key(VK_END);
+    AssertEquals('theme base column 9', 10, p.FocusedEntry);
+    p.Key(VK_UP);
+    AssertEquals('Automatic', 0, p.FocusedEntry);
+    p.Key(VK_DOWN);
+    AssertEquals('back on column 9', 10, p.FocusedEntry);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when the one-colour last chunk of a wrapped theme section makes the walk forget the
+  column. }
+procedure TColorPaletteTest.TestTheColumnSticksThroughAWrappedThemeSection;
+var p: TPalProbe; i: Integer;
+begin
+  p := ThemeOnly(11, 5);
+  try
+    p.ClickEntry(ThemeEntry(7, 0, 10, 5, 11));
+    for i := 1 to 5 do p.Key(VK_DOWN);
+    AssertEquals('item 7 row 5', ThemeEntry(7, 5, 10, 5, 11), p.FocusedEntry);
+    p.Key(VK_DOWN);
+    AssertEquals('the next chunk has one colour: item 10', ThemeEntry(10, 0, 10, 5, 11), p.FocusedEntry);
+    p.Key(VK_UP);
+    AssertEquals('back to item 7 row 5', ThemeEntry(7, 5, 10, 5, 11), p.FocusedEntry);
   finally
     p.Free;
   end;
