@@ -871,6 +871,9 @@ type
     { 树形列:哪一列画成树(-1 = 不画)。缩进与三角只出现在这一列。 }
     FTreeColumn:       Integer;
     FTreeIndent:       Integer;   { 每一级缩进多少逻辑像素 }
+    { #280: --grid-tree-root is 0 -- the roots are drawn flat and always show their children.
+      A style value, read once per style change (StyleLayoutChanged), not once per row. }
+    FTreeRootFlat:     Boolean;
     FOnGetNodeLevel:   TTyGridNodeLevelEvent;
     FOnGetHasChildren: TTyGridHasChildrenEvent;
     { The tree index (#271): each data row's level, parent, child count and whether a
@@ -1741,6 +1744,11 @@ type
     procedure SyncScrollBars; virtual;
     procedure Resize; override;
     procedure Loaded; override;   { #155 }
+    { #280: the style changed (a theme, StyleOverride, a controller): --grid-tree-root is read
+      again here, and the row order rebuilt when it changed }
+    procedure StyleLayoutChanged; override;
+    { #280: --grid-tree-root: 0 }
+    function  TreeRootFlat: Boolean;
     { An open in-place editor follows its cell after the layout moved: a scroll, a column
       or row size, the control's own size. Called where those settle (UpdateScrollBars,
       the two scroll setters) and again before every paint, so a path that changes the
@@ -5009,6 +5017,26 @@ procedure TTyCustomGrid.Loaded;
 begin
   inherited Loaded;
   FSpringW := UnscaleI(ClientWidth);   { #155:读进来的列宽是按这个宽度定的 }
+end;
+
+procedure TTyCustomGrid.StyleLayoutChanged;
+var
+  flat: Boolean;
+begin
+  inherited StyleLayoutChanged;
+  flat := Trim(StyleToken('--grid-tree-root', '1')) = '0';
+  if flat = FTreeRootFlat then Exit;
+  FTreeRootFlat := flat;
+  if FTreeColumn < 0 then Exit;
+  { a root's collapsed flag counts in the order again, or no longer }
+  InvalidateGridOrder;
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+function TTyCustomGrid.TreeRootFlat: Boolean;
+begin
+  Result := FTreeRootFlat;
 end;
 
 procedure TTyCustomGrid.EditorFollowCell;
@@ -8882,7 +8910,7 @@ end;
 function TTyCustomGrid.TreeSlotLevel(ARow: Integer): Integer;
 begin
   Result := NodeLevelOf(ARow);
-  if Trim(StyleToken('--grid-tree-root', '1')) = '0' then Dec(Result);
+  if FTreeRootFlat then Dec(Result);
 end;
 
 function TTyCustomGrid.TreeSlotLineX(const ACellR: TRect; ALevel, ASize: Integer): Integer;
@@ -12241,8 +12269,11 @@ var
 
   function Opens(ARow: Integer): Boolean;
   begin
+    { #280: under --grid-tree-root: 0 a root has no mark: it shows its children whatever
+      its flag says }
     Result := (firstKid[ARow + 1] >= 0)
-      and (FTreeOrderIgnoresCollapse or not NodeCollapsed(ARow));
+      and (FTreeOrderIgnoresCollapse or not NodeCollapsed(ARow)
+           or (TreeRootFlat and (NodeParent(ARow) < 0)));
   end;
 
   procedure MergeRun(lo, mid, hi: Integer);
@@ -12468,7 +12499,8 @@ begin
   p := NodeParent(ARow);
   while p >= 0 do
   begin
-    if NodeCollapsed(p) then Exit(True);
+    { #280: under --grid-tree-root: 0 a root shows its children whatever its flag says }
+    if NodeCollapsed(p) and not (TreeRootFlat and (NodeParent(p) < 0)) then Exit(True);
     p := NodeParent(p);
   end;
 end;
@@ -12572,6 +12604,9 @@ begin
   Result := False;
   if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
   if NodeCollapsed(ARow) = ACollapse then Exit;        { no change, no event }
+  { #280: under --grid-tree-root: 0 a root has no mark to open it again with, so nothing
+    collapses one -- not a call, a key or a double-click -- and no event says it did }
+  if ACollapse and TreeRootFlat and (NodeParent(ARow) < 0) then Exit;
   if not NodeHasChildren(ARow) then
   begin
     { a flag left on a row that has no children now: dropped without a word }
