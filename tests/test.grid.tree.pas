@@ -199,6 +199,7 @@ type
     procedure TestDashedLinesKeepTheirPlaceWhenTheGridScrolls;
     procedure TestAnEmptyTreeCellShowsItsMark;
     procedure TestTheBoxFitsItsSlot;
+    procedure TestRootZeroKeepsTheRootsOpen;
     procedure TestTheMarkKeepsItsPlaceInACellUnderTheFrozenColumns;
     procedure TestTheMarkKeepsItsPlaceInARowPartlyInView;
     { T5: keys and double-click (#281) }
@@ -1954,6 +1955,58 @@ begin
     end;
     FreeAndNil(FG);
   end;
+end;
+
+{ Breaks when, under --grid-tree-root: 0, a root's collapsed flag still hides its children
+  (RowCollapsedByTree / BuildTreeOrder), when a call, a key or a double-click still collapses a
+  root (SetNodeState), or when a change of the token is not seen (StyleLayoutChanged). }
+procedure TTyGridTreeTest.TestRootZeroKeepsTheRootsOpen;
+var r: TRect;
+begin
+  MakeTree(FOUR);                       { roots 0 and 6 }
+  (FG.Header.Columns.Items[0] as TTyGridColumn).ReadOnly := True;
+  FG.StyleOverride := '--grid-tree-root: 0';
+  HookEvents;
+  FG.CollapseAllNodes;
+  AssertEquals('the roots stay open, the others collapse', '1,2', CollapsedRows);
+  AssertEquals('and no word of the roots', 'C1 C2 c1 c2 ', FLog);
+  FG.ExpandAllNodes;
+  FLog := '';
+  FG.ExpandNodesToLevel(0);
+  AssertEquals('to level 0: the same', '1,2', CollapsedRows);
+  AssertEquals('C1 C2 c1 c2 ', FLog);
+  FG.ExpandAllNodes;
+  FLog := '';
+  FG.CollapseNode(0, True);
+  AssertEquals('a root''s subtree collapses, the root does not', '1,2', CollapsedRows);
+  FG.ExpandAllNodes;
+  FLog := '';
+  FG.Row := 0;
+  FG.Col := 0;
+  FG.PressKey(VK_LEFT, [ssAlt]);
+  FG.PressKey(VK_SUBTRACT, []);
+  r := FG.CellVisibleRect(0, 6);
+  FG.DoubleClickAt(r.Right - 5, (r.Top + r.Bottom) div 2);
+  FG.ToggleNode(6);
+  AssertEquals('Alt+Left, -, a double-click, ToggleNode: nothing collapses', '', CollapsedRows);
+  AssertEquals('and nothing is told', '', FLog);
+  AssertEquals('every row is shown', 8, FG.DisplayRowCount);
+  { a root collapsed while the roots had marks: its flag is kept, and does not count while
+    they have none }
+  FG.StyleOverride := '';
+  FG.CollapseNode(0);
+  AssertEquals('precondition: with marks, row 0 hides five', 3, FG.DisplayRowCount);
+  FG.StyleOverride := '--grid-tree-root: 0';
+  AssertEquals('without: it shows them', 8, FG.DisplayRowCount);
+  AssertTrue('its flag is kept', FG.NodeCollapsed(0));
+  FG.StyleOverride := '';
+  AssertEquals('with marks again: hidden again', 3, FG.DisplayRowCount);
+  { from a theme as well }
+  FCtl.LoadThemeCss(
+    ':root { --grid-tree-root: 0; }' +
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { color: #000000; }');
+  AssertEquals('a theme that sets it', 8, FG.DisplayRowCount);
 end;
 
 { Breaks when the boxed +/- keeps its fixed 9 px (TyTreeBoxHalf alone, in DrawTreeMark) where
