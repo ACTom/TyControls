@@ -19,6 +19,8 @@ unit tyControls.Win32WS;
     - WM_NCHITTEST: screen point -> window-relative -> TyResolveNcHit (the pure composer in
       Form.pas), which keeps DefWindowProc's answer for the real sizing frame and maps the rest
       itself -> HTLEFT..HTBOTTOMRIGHT / HTCAPTION / HTCLIENT, gated by Resizable + maximized.
+    - WM_PAINT / WM_ERASEBKGND: where the LCL would double-buffer, paint through a buffer of the
+      real client size instead of the LCL's (tyControls.Win32ClientBuffer, #300).
     - WM_NCDESTROY: restore the original proc and drop the per-window state.
   WS_THICKFRAME (stripped from a bsNone form) is (re)asserted per Resizable, and a resizable
   top-level window trades LCL's WS_POPUP for WS_CAPTION so the shell treats it as an ordinary
@@ -106,6 +108,7 @@ uses
   Windows,
   SysUtils,          // Win32MajorVersion / Win32MinorVersion (RTL globals) for the Vista/Win7 check
   Types,             // listed AFTER Windows so Types.Rect/Point (functions) shadow Windows' TYPES
+  tyControls.Win32ClientBuffer,   // WM_PAINT at the real client size (#300)
   tyControls.Form;   // TyResolveNcHit (pure hit-test composer) — implementation-section cycle, legal
 
 type
@@ -298,12 +301,14 @@ begin
         end;
         // Normal (non-maximized): the Windows Terminal / Chromium "top-only" custom-frame model.
         // DefWindowProc insets the client to the standard sizing frame on all four edges; restore ONLY
-        // the top so the flush title bar covers it. The TTyFormSurface child then covers this inset
-        // client edge-to-edge (no dead band). A ~1px OS window border remains (client sits ~1px inside
-        // the visible bounds) — it is DWM-owned NC and NOT removable on Win10 without losing the shadow:
-        // client=window ("full-frame-eat") drops the border but brings the transparent EDGE BAND back,
-        // because the child surface is ALSO clipped to the parent's WS_THICKFRAME redirection surface
-        // (~window-frame). So we accept the 1px, exactly as Chrome / VS Code / Windows Terminal do.
+        // the top so the flush title bar covers it. The form paints this client edge-to-edge through a
+        // buffer of its real size (WM_PAINT below, #300). A ~1px OS window border remains (client sits
+        // ~1px inside the visible bounds); it is DWM-owned non-client, as in Chrome / VS Code / Windows
+        // Terminal. (This comment used to say that client=window would bring an unpainted edge band
+        // back because a child is clipped to the parent's redirection surface. The unpainted band that
+        // was measured then came from the LCL's double buffer, which is sized from the window style
+        // rather than from this client (#300); whether client=window keeps the shadow is not settled
+        // here, and this model is kept as it is.)
         savedTop := ncp^.rgrc[0].Top;
         CallWindowProc(orig, Wnd, Msg, WP, LP);    // DefWindowProc: standard 4-edge sizing-frame inset
         // Win8+ (thin 1px frame): restore the TOP so the custom title bar is flush at y=0. Vista/Win7
@@ -362,11 +367,24 @@ begin
         DetachNativeMenu(Wnd);
         Exit;
       end;
+    WM_PAINT:
+      // #300: the LCL's own double buffer is sized from the window style, not from the client
+      // area this proc's WM_NCCALCSIZE makes, and leaves the right / bottom rows unpainted. Where
+      // the LCL would buffer, buffer here at the real client size (tyControls.Win32ClientBuffer).
+      // A DC in wParam is someone else's paint (and what the buffer itself sends): let it through.
+      if (WP = 0) and TyWin32WantsPaintBuffer(Wnd) and TyWin32PaintBuffered(Wnd, orig) then
+        Exit(0);
+    WM_ERASEBKGND:
+      // Sent by BeginPaint inside TyWin32PaintBuffered with the SCREEN DC: the background is
+      // painted into the buffer, so report it erased instead of letting it reach the screen first.
+      if TyWin32PaintBufferErasing(Wnd) then
+        Exit(1);
     WM_NCDESTROY:
       begin
         // Restore the original proc BEFORE the window dies, then chain so LCL cleans up.
         SetWindowLongPtr(Wnd, GWLP_WNDPROC, LONG_PTR(orig));
         DropState(Wnd);
+        TyWin32ReleasePaintBuffer(Wnd);   // a re-created window is a new HWND with a new buffer
         Exit(CallWindowProc(orig, Wnd, Msg, WP, LP));
       end;
   end;

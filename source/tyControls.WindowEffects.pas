@@ -252,13 +252,14 @@ begin
     begin
       // Canonical "borderless window WITH drop shadow": extend the frame a HAIRLINE — but ONLY on the
       // TOP. Any single non-zero margin re-enables the full native DWM drop shadow (it wraps all four
-      // sides regardless of which edge is extended), so 1px on top is enough. We must NOT extend the
-      // left/right/bottom: on a resizable WS_THICKFRAME form the client's BeginPaint SYSRGN stays inset
-      // a hairline short of the client edge, so the form's opaque paint canNOT cover that outermost
-      // pixel row/column — and any glass we extend there shows through as a ~1px light band (invisible
-      // in light themes, a faint line in dark ones: the reported edge). The top is covered flush by the
+      // sides regardless of which edge is extended), so 1px on top is enough. We do NOT extend the
+      // left/right/bottom: any glass extended there showed through as a ~1px light band (invisible in
+      // light themes, a faint line in dark ones: the reported edge). The top is covered flush by the
       // opaque title bar, so its 1px extension is always hidden. This pairs with the top-only
-      // WM_NCCALCSIZE in tyControls.Win32WS (left/right/bottom stay real OS frame).
+      // WM_NCCALCSIZE in tyControls.Win32WS (left/right/bottom stay real OS frame). (This comment
+      // used to put the band down to BeginPaint's region stopping a hairline short of the client
+      // edge. Measured since: the paint DC covers the whole client, and what stopped short was the
+      // LCL's double buffer, sized from the window style instead of the client -- #300.)
       //
       // We also deliberately do NOT use the {-1,-1,-1,-1} "sheet of glass": -1 turns the ENTIRE window
       // into glass that shows through wherever a pixel is alpha 0, an even worse version of the same

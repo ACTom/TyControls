@@ -1,0 +1,662 @@
+unit test.win32.clientbuffer;
+{$mode objfpc}{$H+}
+
+{ #300: on Win32 a TTyForm paints through a buffer of its REAL client size
+  (tyControls.Win32ClientBuffer, hooked in tyControls.Win32WS's subclass).
+
+  THE PREMISE. The LCL's own double buffer is sized with GetWindowSize, which takes a frame
+  worked out from the window style off the window rectangle; TyControls' WM_NCCALCSIZE makes the
+  client larger than that (with the shadow the caption is not taken, without it no frame is).
+  TestTheLclSizesItsBufferSmallerThanTheClient holds that the two differ for both modes -- if they
+  ever agree, every other test here passes without the feature and proves nothing.
+
+  HOW THE PAINTS ARE REAL. The forms are shown off screen (-4000,-4000, as the other suites do),
+  so their windows exist, are subclassed, are double-buffered (DoubleBuffered := True: this
+  machine's session may be remote, where the LCL's default is not to buffer) and get real
+  WM_PAINTs through RedrawWindow. An off-screen window's own paint DC clips everything away, so
+  the BeginPaint the buffer calls is replaced through the unit's seam: the real BeginPaint still
+  runs (it validates the update region and may send its erase), and the DC handed back is a 32-bit
+  DIB of the client's size, filled with a marker colour, clipped to the update box a test chooses
+  -- what BeginPaint gives on a screen. Everything after that is the production path: the buffer
+  allocation, the LCL painting the form and its windowless controls into the memory DC, the blit.
+  What is NOT covered here and is checked on a real desktop instead: that the screen DC's clip
+  keeps the blit off child windows (WS_CLIPCHILDREN), and the DWM shadow. }
+
+interface
+
+uses
+  Classes, SysUtils, fpcunit, testregistry;
+
+{$IFDEF LCLWin32}
+type
+  TWin32ClientBufferTest = class(TTestCase)
+  private
+    FForms: TList;
+    procedure Pump;
+    function NewForm(AShadow: Boolean; AWidth: Integer = 460; AHeight: Integer = 300): TObject;
+    procedure PaintNow(AForm: TObject);
+    procedure MakeFake(AWidth, AHeight: Integer);
+    procedure FreeFake;
+    function FakePixel(AX, AY: Integer): Cardinal;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestTheLclSizesItsBufferSmallerThanTheClient;
+    procedure TestTheBufferIsTheRealClientSize;
+    procedure TestTheBufferIsTheRealClientSizeWithoutTheShadow;
+    procedure TestTheLastColumnAndRowAreTheFormsBackground;
+    procedure TestWindowlessControlsAtTheRightAndBottomEdgesArePainted;
+    procedure TestTheBufferFollowsAResize;
+    procedure TestARecreatedWindowDropsItsBufferAndTheNewOnePaints;
+    procedure TestOnlyTheUpdateBoxIsPainted;
+    procedure TestAnEmptyUpdateRegionPaintsNothingAndStillEnds;
+    procedure TestANotDoubleBufferedFormPaintsTheLclWay;
+    procedure TestTheLclPaintsIntoTheBufferAndGetsNoPaintRect;
+    procedure TestNoEraseReachesTheScreenWhileBeginPaintRuns;
+    procedure TestPaintToIsLeftToTheLclAndPrintClientMatches;
+    procedure TestAnAllocationFailureLeavesThePaintToTheLcl;
+    procedure TestAWindowLaidOutRightToLeftIsNotMirroredTwice;
+  end;
+{$ENDIF}
+
+implementation
+
+{$IFDEF LCLWin32}
+uses
+  Windows, Types, Math, Controls, Forms, Graphics, ExtCtrls, StdCtrls, LCLType, LMessages, LCLIntf,
+  tyControls.Form, tyControls.Win32ClientBuffer;
+
+const
+  cBg = TColor($0050A030);        // the form's colour: not clBtnFace, which the LCL fills with
+  cMarker = $00FF00FF;            // the fake screen before a paint ($00RRGGBB as the DIB holds it)
+  cRight = TColor($00C04010);
+  cBottom = TColor($0010C0E0);
+  cLeft = TColor($00800080);
+
+type
+  TBufForm = class(TTyForm)
+  public
+    Paints: Integer;
+    PaintClip: TRect;        // Canvas.ClipRect in the form's Paint
+    PaintDC: HDC;            // the DC in the LM_PAINT the LCL delivers
+    PaintRc: TRect;          // that message's PaintStruct^.rcPaint
+    EraseDCs: array of HDC;  // every LM_ERASEBKGND's DC
+  protected
+    procedure Paint; override;
+    procedure WMPaint(var Msg: TLMPaint); message LM_PAINT;
+    procedure WMEraseBkgnd(var Msg: TLMEraseBkgnd); message LM_ERASEBKGND;
+  end;
+
+var
+  GFakeDC: HDC;
+  GFakeBmp: HBITMAP;
+  GFakeOld: HGDIOBJ;
+  GFakeBits: PCardinal;
+  GFakeW, GFakeH: Integer;
+  GClip: TRect;
+  GRtl, GSendErase: Boolean;
+  GBegins, GEnds: Integer;
+  GRealPS: Windows.TPaintStruct;
+  GSavedBegin: TTyWin32BeginPaintFn;
+  GSavedEnd: TTyWin32EndPaintFn;
+  GSavedCreate: TTyWin32CreateBitmapFn;
+
+function GdiSetLayout(ADC: HDC; ALayout: DWORD): DWORD; stdcall; external 'gdi32.dll' name 'SetLayout';
+
+procedure TBufForm.Paint;
+begin
+  Inc(Paints);
+  PaintClip := Canvas.ClipRect;
+  inherited Paint;
+end;
+
+procedure TBufForm.WMPaint(var Msg: TLMPaint);
+begin
+  PaintDC := Msg.DC;
+  if Msg.PaintStruct <> nil then
+    PaintRc := Msg.PaintStruct^.rcPaint
+  else
+    PaintRc := Rect(-1, -1, -1, -1);
+  inherited;
+end;
+
+procedure TBufForm.WMEraseBkgnd(var Msg: TLMEraseBkgnd);
+begin
+  SetLength(EraseDCs, Length(EraseDCs) + 1);
+  EraseDCs[High(EraseDCs)] := Msg.DC;
+  inherited;
+end;
+
+{ What BeginPaint gives on a screen, for a window that is not on one: the real BeginPaint runs
+  (it validates the update region), the DC returned is the fake screen clipped to GClip. }
+function FakeBeginPaint(Wnd: HWND; var PS: Windows.TPaintStruct): HDC;
+begin
+  if GFakeDC = 0 then Exit(0);   // no fake screen yet: as a BeginPaint that failed
+  Inc(GBegins);
+  Windows.BeginPaint(Wnd, GRealPS);
+  if GRtl then GdiSetLayout(GFakeDC, LAYOUT_RTL) else GdiSetLayout(GFakeDC, 0);
+  SelectClipRgn(GFakeDC, 0);
+  IntersectClipRect(GFakeDC, GClip.Left, GClip.Top, GClip.Right, GClip.Bottom);
+  if GSendErase then
+    // what BeginPaint does when the update region is marked for erasing
+    SendMessage(Wnd, WM_ERASEBKGND, WPARAM(GFakeDC), 0);
+  PS := GRealPS;
+  PS.hdc := GFakeDC;
+  Result := GFakeDC;
+end;
+
+procedure FakeEndPaint(Wnd: HWND; var PS: Windows.TPaintStruct);
+begin
+  Inc(GEnds);
+  Windows.EndPaint(Wnd, GRealPS);
+end;
+
+function FailingCreateBitmap(DC: HDC; AWidth, AHeight: Integer): HBITMAP;
+begin
+  Result := 0;
+end;
+
+{ A top-down 32-bit DIB of AWidth x AHeight in a memory DC, every pixel AFill. }
+function NewDib(AWidth, AHeight: Integer; AFill: Cardinal; out ADC: HDC; out AOld: HGDIOBJ;
+  out ABits: PCardinal): HBITMAP;
+var
+  bi: Windows.BITMAPINFO;
+  p: Pointer;
+  i: Integer;
+begin
+  FillChar(bi, SizeOf(bi), 0);
+  bi.bmiHeader.biSize := SizeOf(bi.bmiHeader);
+  bi.bmiHeader.biWidth := AWidth;
+  bi.bmiHeader.biHeight := -AHeight;
+  bi.bmiHeader.biPlanes := 1;
+  bi.bmiHeader.biBitCount := 32;
+  bi.bmiHeader.biCompression := BI_RGB;
+  ADC := CreateCompatibleDC(0);
+  p := nil;
+  Result := Windows.CreateDIBSection(ADC, bi, DIB_RGB_COLORS, p, 0, 0);
+  ABits := PCardinal(p);
+  AOld := SelectObject(ADC, Result);
+  for i := 0 to AWidth * AHeight - 1 do
+    ABits[i] := AFill;
+end;
+
+function Rgb24(AColor: TColor): Cardinal;
+var c: Cardinal;
+begin
+  c := Cardinal(ColorToRGB(AColor));
+  // TColor is $00BBGGRR, a DIB pixel $00RRGGBB
+  Result := ((c and $FF) shl 16) or (c and $FF00) or ((c shr 16) and $FF);
+end;
+
+function Hex(A: Cardinal): string;
+begin
+  Result := '$' + IntToHex(A and $FFFFFF, 6);
+end;
+
+procedure TWin32ClientBufferTest.Pump;
+begin
+  Application.ProcessMessages;
+  Application.ProcessMessages;
+end;
+
+procedure TWin32ClientBufferTest.SetUp;
+begin
+  FForms := TList.Create;
+  GSavedBegin := TyWin32BufferBeginPaint;
+  GSavedEnd := TyWin32BufferEndPaint;
+  GSavedCreate := TyWin32BufferCreateBitmap;
+  TyWin32BufferBeginPaint := @FakeBeginPaint;
+  TyWin32BufferEndPaint := @FakeEndPaint;
+  GBegins := 0;
+  GEnds := 0;
+  GRtl := False;
+  GSendErase := False;
+  GFakeDC := 0;
+end;
+
+procedure TWin32ClientBufferTest.TearDown;
+var i: Integer;
+begin
+  for i := FForms.Count - 1 downto 0 do
+    TObject(FForms[i]).Free;
+  FForms.Free;
+  Pump;
+  TyWin32BufferBeginPaint := GSavedBegin;
+  TyWin32BufferEndPaint := GSavedEnd;
+  TyWin32BufferCreateBitmap := GSavedCreate;
+  FreeFake;
+end;
+
+function TWin32ClientBufferTest.NewForm(AShadow: Boolean; AWidth, AHeight: Integer): TObject;
+var
+  f: TBufForm;
+begin
+  f := TBufForm.CreateNew(nil);
+  FForms.Add(f);
+  f.DoubleBuffered := True;
+  if not AShadow then f.StyleOverride := 'window-shadow: false';
+  f.Color := cBg;
+  f.SetBounds(-4000, -4000, AWidth, AHeight);
+  f.Visible := True;
+  Pump;
+  Result := f;
+end;
+
+procedure TWin32ClientBufferTest.MakeFake(AWidth, AHeight: Integer);
+begin
+  FreeFake;
+  GFakeW := AWidth;
+  GFakeH := AHeight;
+  GFakeBmp := NewDib(AWidth, AHeight, cMarker, GFakeDC, GFakeOld, GFakeBits);
+  GClip := Rect(0, 0, AWidth, AHeight);
+end;
+
+procedure TWin32ClientBufferTest.FreeFake;
+begin
+  if GFakeDC = 0 then Exit;
+  SelectObject(GFakeDC, GFakeOld);
+  DeleteObject(GFakeBmp);
+  DeleteDC(GFakeDC);
+  GFakeDC := 0;
+end;
+
+function TWin32ClientBufferTest.FakePixel(AX, AY: Integer): Cardinal;
+begin
+  Result := GFakeBits[AY * GFakeW + AX] and $FFFFFF;
+end;
+
+{ A fake screen of the client's size, then a real WM_PAINT. }
+procedure TWin32ClientBufferTest.PaintNow(AForm: TObject);
+var
+  f: TBufForm;
+  cr: Windows.RECT;
+begin
+  f := TBufForm(AForm);
+  Windows.GetClientRect(f.Handle, @cr);
+  if (GFakeDC = 0) or (GFakeW <> cr.Right) or (GFakeH <> cr.Bottom) then
+    MakeFake(cr.Right, cr.Bottom);
+  RedrawWindow(f.Handle, nil, 0, RDW_INVALIDATE or RDW_INTERNALPAINT or RDW_UPDATENOW or RDW_NOCHILDREN);
+end;
+
+{ ---- the premise ---- }
+
+procedure TWin32ClientBufferTest.TestTheLclSizesItsBufferSmallerThanTheClient;
+var
+  f: TBufForm;
+  cr: Windows.RECT;
+  w, h: Integer;
+begin
+  // Premise of every test below, not a product change: turns red if the frame model ever
+  // makes GetWindowSize agree with the client, and then the rest would prove nothing.
+  f := TBufForm(NewForm(True));
+  Windows.GetClientRect(f.Handle, @cr);
+  LCLIntf.GetWindowSize(f.Handle, w, h);
+  AssertTrue(Format('shadow: client %dx%d is taller than GetWindowSize %dx%d',
+    [cr.Right, cr.Bottom, w, h]), cr.Bottom > h);
+  f := TBufForm(NewForm(False));
+  Windows.GetClientRect(f.Handle, @cr);
+  LCLIntf.GetWindowSize(f.Handle, w, h);
+  AssertTrue(Format('no shadow: client %dx%d is wider than GetWindowSize %dx%d',
+    [cr.Right, cr.Bottom, w, h]), cr.Right > w);
+  AssertTrue(Format('no shadow: client %dx%d is taller than GetWindowSize %dx%d',
+    [cr.Right, cr.Bottom, w, h]), cr.Bottom > h);
+end;
+
+{ ---- size ---- }
+
+procedure TWin32ClientBufferTest.TestTheBufferIsTheRealClientSize;
+var
+  f: TBufForm;
+  cr: Windows.RECT;
+  sz: TSize;
+begin
+  // Red without the WM_PAINT hook in Win32WS (no buffer is ever made: 0 x 0).
+  f := TBufForm(NewForm(True));
+  PaintNow(f);
+  Windows.GetClientRect(f.Handle, @cr);
+  sz := TyWin32PaintBufferSize(f.Handle);
+  AssertEquals('one buffered paint', 1, GBegins);
+  AssertEquals('buffer width = client width', cr.Right, sz.cx);
+  AssertEquals('buffer height = client height', cr.Bottom, sz.cy);
+end;
+
+procedure TWin32ClientBufferTest.TestTheBufferIsTheRealClientSizeWithoutTheShadow;
+var
+  f: TBufForm;
+  cr: Windows.RECT;
+  sz: TSize;
+begin
+  // Red if the buffer is sized like the LCL's (GetWindowSize) instead of GetClientRect.
+  f := TBufForm(NewForm(False));
+  PaintNow(f);
+  Windows.GetClientRect(f.Handle, @cr);
+  sz := TyWin32PaintBufferSize(f.Handle);
+  AssertEquals('buffer width = client width', cr.Right, sz.cx);
+  AssertEquals('buffer height = client height', cr.Bottom, sz.cy);
+end;
+
+{ ---- the edge ---- }
+
+procedure TWin32ClientBufferTest.TestTheLastColumnAndRowAreTheFormsBackground;
+var
+  f: TBufForm;
+  shadow: Boolean;
+begin
+  // Red without the buffer (the fake screen keeps its marker), or with a buffer the LCL's size.
+  for shadow := False to True do
+  begin
+    f := TBufForm(NewForm(shadow));
+    PaintNow(f);
+    AssertEquals(Format('shadow=%s: last column', [BoolToStr(shadow, True)]),
+      Hex(Rgb24(cBg)), Hex(FakePixel(GFakeW - 1, GFakeH div 2)));
+    AssertEquals(Format('shadow=%s: last row', [BoolToStr(shadow, True)]),
+      Hex(Rgb24(cBg)), Hex(FakePixel(GFakeW div 2, GFakeH - 1)));
+    AssertEquals(Format('shadow=%s: corner', [BoolToStr(shadow, True)]),
+      Hex(Rgb24(cBg)), Hex(FakePixel(GFakeW - 1, GFakeH - 1)));
+    f.Free;
+    FForms.Remove(f);
+  end;
+end;
+
+procedure TWin32ClientBufferTest.TestWindowlessControlsAtTheRightAndBottomEdgesArePainted;
+var
+  f: TBufForm;
+  r, b: TShape;
+begin
+  // Red without the buffer: the windowless controls at the edge are what the Surface was for.
+  f := TBufForm(NewForm(True));
+  b := TShape.Create(f);
+  b.Align := alBottom;
+  b.Height := 20;
+  b.Brush.Color := cBottom;
+  b.Pen.Color := cBottom;
+  b.Parent := f;
+  r := TShape.Create(f);
+  r.Align := alRight;
+  r.Width := 30;
+  r.Brush.Color := cRight;
+  r.Pen.Color := cRight;
+  r.Parent := f;
+  Pump;
+  PaintNow(f);
+  AssertEquals('the label aligned right reaches the last column',
+    Hex(Rgb24(cRight)), Hex(FakePixel(GFakeW - 1, 40)));
+  AssertEquals('the label aligned bottom reaches the last row',
+    Hex(Rgb24(cBottom)), Hex(FakePixel(40, GFakeH - 1)));
+end;
+
+procedure TWin32ClientBufferTest.TestTheBufferFollowsAResize;
+var
+  f: TBufForm;
+  cr: Windows.RECT;
+  before, after: TSize;
+begin
+  // Red if the buffer is kept at its first size (no re-creation on a size change).
+  f := TBufForm(NewForm(True));
+  PaintNow(f);
+  before := TyWin32PaintBufferSize(f.Handle);
+  f.SetBounds(-4000, -4000, 520, 341);
+  Pump;
+  PaintNow(f);
+  after := TyWin32PaintBufferSize(f.Handle);
+  Windows.GetClientRect(f.Handle, @cr);
+  AssertTrue('setup: the client changed', before.cy <> cr.Bottom);
+  AssertEquals('width follows', cr.Right, after.cx);
+  AssertEquals('height follows', cr.Bottom, after.cy);
+  AssertEquals('and the new last row is painted', Hex(Rgb24(cBg)),
+    Hex(FakePixel(GFakeW div 2, GFakeH - 1)));
+end;
+
+procedure TWin32ClientBufferTest.TestARecreatedWindowDropsItsBufferAndTheNewOnePaints;
+var
+  f: TBufForm;
+  old: HWND;
+  cr: Windows.RECT;
+  sz: TSize;
+begin
+  // Red if WM_NCDESTROY does not release the buffer, or if the new HWND goes unbuffered.
+  f := TBufForm(NewForm(True));
+  PaintNow(f);
+  old := f.Handle;
+  AssertTrue('setup: the first window has a buffer', TyWin32PaintBufferSize(old).cx > 0);
+  RecreateWnd(f);
+  Pump;
+  AssertTrue('a new window', f.Handle <> old);
+  AssertEquals('the old window''s buffer is gone', 0, TyWin32PaintBufferSize(old).cx);
+  GBegins := 0;
+  PaintNow(f);
+  Windows.GetClientRect(f.Handle, @cr);
+  sz := TyWin32PaintBufferSize(f.Handle);
+  AssertEquals('the new window paints buffered', 1, GBegins);
+  AssertEquals('at its client width', cr.Right, sz.cx);
+  AssertEquals('at its client height', cr.Bottom, sz.cy);
+end;
+
+{ ---- the update region ---- }
+
+procedure TWin32ClientBufferTest.TestOnlyTheUpdateBoxIsPainted;
+var
+  f: TBufForm;
+  box: TRect;
+begin
+  // Red without the explicit clip on the memory DC: the LCL then paints the whole client.
+  f := TBufForm(NewForm(True));
+  PaintNow(f);                     // allocate the fake screen at the client size
+  MakeFake(GFakeW, GFakeH);        // fresh marker
+  box := Rect(100, 50, 200, 120);
+  GClip := box;
+  RedrawWindow(f.Handle, nil, 0, RDW_INVALIDATE or RDW_INTERNALPAINT or RDW_UPDATENOW or RDW_NOCHILDREN);
+  AssertEquals('the form painted the update box only: left', box.Left, f.PaintClip.Left);
+  AssertEquals('top', box.Top, f.PaintClip.Top);
+  AssertEquals('right', box.Right, f.PaintClip.Right);
+  AssertEquals('bottom', box.Bottom, f.PaintClip.Bottom);
+  AssertEquals('inside the box: the background', Hex(Rgb24(cBg)), Hex(FakePixel(150, 80)));
+  AssertEquals('outside: untouched', Hex(cMarker), Hex(FakePixel(10, 10)));
+  AssertEquals('outside, right edge: untouched', Hex(cMarker), Hex(FakePixel(GFakeW - 1, GFakeH - 1)));
+end;
+
+procedure TWin32ClientBufferTest.TestAnEmptyUpdateRegionPaintsNothingAndStillEnds;
+var
+  f: TBufForm;
+  before: Integer;
+begin
+  // Red if an empty region is still handed to the LCL, or if EndPaint is skipped on that path.
+  f := TBufForm(NewForm(True));
+  PaintNow(f);
+  before := f.Paints;
+  GBegins := 0;
+  GEnds := 0;
+  GClip := Rect(0, 0, 0, 0);
+  RedrawWindow(f.Handle, nil, 0, RDW_INVALIDATE or RDW_INTERNALPAINT or RDW_UPDATENOW or RDW_NOCHILDREN);
+  AssertEquals('BeginPaint once', 1, GBegins);
+  AssertEquals('EndPaint once', 1, GEnds);
+  AssertEquals('the form was not asked to paint', before, f.Paints);
+end;
+
+{ ---- what is not taken ---- }
+
+procedure TWin32ClientBufferTest.TestANotDoubleBufferedFormPaintsTheLclWay;
+var
+  f: TBufForm;
+  before: Integer;
+begin
+  // Red if the hook buffers a form the LCL would not buffer (the GetDoubleBuffered gate).
+  f := TBufForm(NewForm(True));
+  f.DoubleBuffered := False;
+  Pump;
+  before := f.Paints;
+  PaintNow(f);
+  AssertEquals('the buffer was not used', 0, GBegins);
+  AssertEquals('no buffer kept', 0, TyWin32PaintBufferSize(f.Handle).cx);
+  AssertTrue('the LCL painted the form itself', f.Paints > before);
+end;
+
+procedure TWin32ClientBufferTest.TestTheLclPaintsIntoTheBufferAndGetsNoPaintRect;
+var
+  f: TBufForm;
+begin
+  // Red without the hook (the LCL then delivers its own DC). The empty rcPaint is the LCL's
+  // reading of GetUpdateRect after BeginPaint: why the clip on the memory DC must be explicit.
+  f := TBufForm(NewForm(True));
+  PaintNow(f);
+  AssertTrue('the LCL painted into a memory DC', GetObjectType(f.PaintDC) = OBJ_MEMDC);
+  AssertTrue('not into the screen DC', f.PaintDC <> GFakeDC);
+  AssertTrue('the LCL''s rcPaint is empty: ' + Format('%d,%d,%d,%d',
+    [f.PaintRc.Left, f.PaintRc.Top, f.PaintRc.Right, f.PaintRc.Bottom]), IsRectEmpty(f.PaintRc));
+end;
+
+procedure TWin32ClientBufferTest.TestNoEraseReachesTheScreenWhileBeginPaintRuns;
+var
+  f: TBufForm;
+  i: Integer;
+  intoBuffer: Boolean;
+begin
+  // Red without the WM_ERASEBKGND answer in Win32WS: the LCL then erases the screen DC.
+  f := TBufForm(NewForm(True));
+  SetLength(f.EraseDCs, 0);
+  GSendErase := True;
+  PaintNow(f);
+  intoBuffer := False;
+  for i := 0 to High(f.EraseDCs) do
+  begin
+    AssertTrue('no erase on the screen DC', f.EraseDCs[i] <> GFakeDC);
+    if f.EraseDCs[i] = f.PaintDC then intoBuffer := True;
+  end;
+  AssertTrue('the form''s erase went into the buffer', intoBuffer);
+  AssertEquals('and the picture is complete', Hex(Rgb24(cBg)), Hex(FakePixel(GFakeW - 1, GFakeH - 1)));
+end;
+
+procedure TWin32ClientBufferTest.TestPaintToIsLeftToTheLclAndPrintClientMatches;
+var
+  f: TBufForm;
+  r, b: TShape;
+  wr: Windows.RECT;
+  dc: HDC;
+  old: HGDIOBJ;
+  bmp: HBITMAP;
+  bits: PCardinal;
+  x, y, diffs: Integer;
+begin
+  // Red if the buffer takes WM_PRINT / WM_PRINTCLIENT (PaintTo) or paints a different picture.
+  f := TBufForm(NewForm(True));
+  b := TShape.Create(f);
+  b.Align := alBottom;
+  b.Height := 20;
+  b.Brush.Color := cBottom;
+  b.Pen.Color := cBottom;
+  b.Parent := f;
+  r := TShape.Create(f);
+  r.Align := alRight;
+  r.Width := 30;
+  r.Brush.Color := cRight;
+  r.Pen.Color := cRight;
+  r.Parent := f;
+  Pump;
+  PaintNow(f);
+  // PaintTo itself (WM_PRINT with the non-client part) is left to the LCL and Windows. It places
+  // the client a caption's height low, because DefWindowProc lays the frame out from the style
+  // (WS_CAPTION) -- that is as it was before the buffer and is not compared here.
+  Windows.GetWindowRect(f.Handle, @wr);
+  bmp := NewDib(wr.Right - wr.Left, wr.Bottom - wr.Top, cMarker, dc, old, bits);
+  try
+    GBegins := 0;
+    f.PaintTo(dc, 0, 0);
+    AssertEquals('PaintTo does not go through the buffer', 0, GBegins);
+  finally
+    SelectObject(dc, old);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+  end;
+  // Its client part, WM_PRINTCLIENT, paints what the buffer paints.
+  bmp := NewDib(GFakeW, GFakeH, cMarker, dc, old, bits);
+  try
+    SendMessage(f.Handle, WM_PRINTCLIENT, WPARAM(dc), PRF_CLIENT);
+    AssertEquals('WM_PRINTCLIENT does not go through the buffer', 0, GBegins);
+    diffs := 0;
+    for y := 0 to GFakeH - 1 do
+      for x := 0 to GFakeW - 1 do
+        if (bits[y * GFakeW + x] and $FFFFFF) <> FakePixel(x, y) then
+          Inc(diffs);
+    AssertEquals('WM_PRINTCLIENT = the buffered picture, pixels that differ', 0, diffs);
+  finally
+    SelectObject(dc, old);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+  end;
+end;
+
+procedure TWin32ClientBufferTest.TestAnAllocationFailureLeavesThePaintToTheLcl;
+var
+  f: TBufForm;
+  before: Integer;
+begin
+  // Red if a failed allocation still calls BeginPaint (the LCL would then get an empty region)
+  // or raises.
+  f := TBufForm(NewForm(True));
+  TyWin32BufferCreateBitmap := @FailingCreateBitmap;
+  before := f.Paints;
+  PaintNow(f);
+  AssertEquals('no buffered BeginPaint', 0, GBegins);
+  AssertEquals('no buffer kept', 0, TyWin32PaintBufferSize(f.Handle).cx);
+  AssertTrue('the LCL painted the form', f.Paints > before);
+end;
+
+procedure TWin32ClientBufferTest.TestAWindowLaidOutRightToLeftIsNotMirroredTwice;
+var
+  f: TBufForm;
+  l: TShape;
+  t: TLabel;
+  dc: HDC;
+  old: HGDIOBJ;
+  bmp: HBITMAP;
+  bits: PCardinal;
+  x, y, diffs: Integer;
+begin
+  // Red if the memory DC does not take the paint DC's layout: the blit then mirrors the picture.
+  f := TBufForm(NewForm(True));
+  l := TShape.Create(f);
+  l.Align := alLeft;
+  l.Width := 30;
+  l.Brush.Color := cLeft;
+  l.Pen.Color := cLeft;
+  l.Parent := f;
+  // Text is what a mirrored DC draws differently from a mirrored copy of a plain one: the glyphs
+  // stay readable. A shape alone comes out the same either way.
+  t := TLabel.Create(f);
+  t.Caption := 'FPL7';
+  t.Font.Height := -28;
+  t.Font.Color := clBlack;
+  t.SetBounds(80, 60, 160, 40);
+  t.Parent := f;
+  SetWindowLong(f.Handle, GWL_EXSTYLE, GetWindowLong(f.Handle, GWL_EXSTYLE) or WS_EX_LAYOUTRTL);
+  Pump;
+  GRtl := True;
+  GBegins := 0;
+  PaintNow(f);
+  AssertEquals('setup: buffered', 1, GBegins);
+  // The reference: the LCL painting the same window straight into a mirrored DC.
+  bmp := NewDib(GFakeW, GFakeH, cMarker, dc, old, bits);
+  try
+    GdiSetLayout(dc, LAYOUT_RTL);
+    SendMessage(f.Handle, WM_PRINTCLIENT, WPARAM(dc), PRF_CLIENT);
+    AssertEquals('setup: the reference has the shape at the right', Hex(Rgb24(cLeft)),
+      Hex(bits[10 * GFakeW + GFakeW - 5] and $FFFFFF));
+    diffs := 0;
+    for y := 0 to GFakeH - 1 do
+      for x := 0 to GFakeW - 1 do
+        if (bits[y * GFakeW + x] and $FFFFFF) <> FakePixel(x, y) then
+          Inc(diffs);
+    AssertEquals('the buffered picture = the direct one, pixels that differ', 0, diffs);
+  finally
+    SelectObject(dc, old);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+  end;
+end;
+
+initialization
+  RegisterTest(TWin32ClientBufferTest);
+{$ENDIF}
+
+end.

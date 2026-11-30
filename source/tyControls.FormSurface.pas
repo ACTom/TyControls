@@ -4,10 +4,14 @@ unit tyControls.FormSurface;
 
 { TTyFormSurface — the content host for TTyForm.
 
-  A top-level WS_THICKFRAME window's OWN GDI client DC is clipped ~frame px short of its visible
-  edge (the DWM backing surface is only `windowHeight - 2*frame` tall), so painting the form
-  directly leaves an unpaintable "dead band" on the right/bottom. A CHILD window has no thick frame
-  and its backing surface spans its full rect, so it paints edge-to-edge.
+  Why it was needed: on Win32 a double-buffered resizable form left its right and bottom rows
+  unpainted. The cause was the LCL's double buffer, not the window manager: PrepareDoubleBuffer
+  sizes its bitmap with GetWindowSize, which takes a frame worked out from the window STYLE off the
+  window rectangle, while TTyForm's own WM_NCCALCSIZE gives the window a larger client (measured
+  for a 460 x 300 form: client 444 x 292, buffer 444 x 261). A CHILD window has no frame to take
+  off, so a child reached the edge. Since #300 the form paints through a buffer of its real client
+  size (tyControls.Win32ClientBuffer) and needs no child for that; a form may hold its controls
+  directly. This class stays so that forms written with it keep loading and looking the same.
 
   TTyFormSurface is that child: an alClient container that fills the form client, renders the themed
   `form` background (delegated back to the form so the theme/controller/backdrop logic stays in one
