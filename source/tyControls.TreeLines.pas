@@ -56,9 +56,11 @@ procedure TyTreeAncestorLine(const APen: TTyTreeLinePen; AKind: TTyTreeLinesKind
 { classic: the node's own elbow -- from the row's top down to its middle at AMidX, then a
   stub to AStubEnd (either side), and on down to the row's bottom when a sibling follows.
   ABoxHalf > 0: a boxed +/- of that half sits on the junction and the lines stop at its
-  edges. }
+  edges. AFromAbove = False: nothing comes down to the junction from the row's top (a first
+  root has nothing above it). }
 procedure TyTreeOwnElbow(const APen: TTyTreeLinePen; AMidX, ARowTop, ARowH,
-  AStubEnd: Integer; AHasNextSibling: Boolean; ABoxHalf: Integer);
+  AStubEnd: Integer; AHasNextSibling: Boolean; ABoxHalf: Integer;
+  AFromAbove: Boolean = True);
 
 { #101. Half the boxed +/-: its side is 2 * half + 1, odd so that its sign has a centre --
   9 px at 96 dpi, smaller only when a row is too low for it. }
@@ -162,14 +164,15 @@ begin
 end;
 
 procedure TyTreeOwnElbow(const APen: TTyTreeLinePen; AMidX, ARowTop, ARowH,
-  AStubEnd: Integer; AHasNextSibling: Boolean; ABoxHalf: Integer);
+  AStubEnd: Integer; AHasNextSibling: Boolean; ABoxHalf: Integer; AFromAbove: Boolean);
 var
   midY: Integer;
 begin
   midY := ARowTop + ARowH div 2;
   if ABoxHalf > 0 then
   begin
-    TyTreeRule(APen, AMidX, ARowTop, AMidX, midY - ABoxHalf);
+    if AFromAbove then
+      TyTreeRule(APen, AMidX, ARowTop, AMidX, midY - ABoxHalf);
     if AStubEnd > AMidX + ABoxHalf + 1 then
       TyTreeRule(APen, AMidX + ABoxHalf + 1, midY, AStubEnd, midY)
     else if AStubEnd < AMidX - ABoxHalf - 1 then
@@ -179,7 +182,8 @@ begin
   end
   else
   begin
-    TyTreeRule(APen, AMidX, ARowTop, AMidX, midY);
+    if AFromAbove then
+      TyTreeRule(APen, AMidX, ARowTop, AMidX, midY);
     TyTreeRule(APen, AMidX, midY, AStubEnd, midY);
     if AHasNextSibling then
       TyTreeRule(APen, AMidX, midY, AMidX, ARowTop + ARowH);

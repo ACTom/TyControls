@@ -1679,6 +1679,10 @@ type
     { The tree lines through row ARow's tree cell (--grid-tree-lines), clipped to it; drawn
       under its text. Nothing under the default, none. }
     procedure DrawTreeLines(P: TTyPainter; ARow: Integer; const AFrame: TTyStyleSet);
+    { #280. classic: whether row ARow, shown at display position APos, has a line coming
+      down to its elbow from the row's top -- a node always does (from its parent), a root
+      only when a root is shown before it. }
+    function  TreeLineFromAbove(ARow, APos: Integer): Boolean; virtual;
     { Row ARow's mark in ARect (TreeMarkRect): the chevron, or under plus-minus the boxed
       +/- on the row's own line; clipped to the part of the cell in view. }
     procedure DrawTreeMark(P: TTyPainter; ARow: Integer; const ARect: TRect;
@@ -2473,6 +2477,12 @@ type
     FTreeCollapsedCount: Integer;
     { set while a physical sort takes the order of every row, collapsed or not }
     FTreeOrderIgnoresCollapse: Boolean;
+    { #280: what the tree lines need to know about the rows SHOWN, worked out once per build
+      of the order (FOrderBuilds counts them; FTreeShownFor = the build it was worked out for,
+      plus one): the display position of the first root shown. }
+    FOrderBuilds:      Cardinal;
+    FTreeShownFor:     Cardinal;
+    FTreeFirstRootPos: Integer;
     FTreeFilterMode: TTyGridTreeFilterMode;
     { #279: the nodes one call changed, told after the order is rebuilt once for all }
     FOnNodeExpanding:  TTyGridNodeAllowEvent;
@@ -3003,6 +3013,10 @@ type
     function  TreeDblClick: Boolean;
     { the cursor's cell cannot be edited: a read-only grid, or CanEditCell says no }
     function  TreeCellIsReadOnly(ACol, ARow: Integer): Boolean;
+    { #280: the shown rows' facts for the tree lines, worked out again after the order was
+      rebuilt }
+    procedure EnsureTreeShown;
+    function  TreeLineFromAbove(ARow, APos: Integer): Boolean; override;
     procedure HandleAttrChanging(const AKey: string);
     function  SnapshotAttr(const AKey: string): TTyGridAttrSnapshot;
     procedure RestoreAttr(const AKey: string; const ASnap: TTyGridAttrSnapshot);
@@ -9006,11 +9020,18 @@ begin
         if half < 1 then half := 0;
       end;
       TyTreeOwnElbow(pen, PX(TreeSlotLineX(cellR, slot, sz)), rowTop, rowH,
-        PX(cellR.Left + TreeContentLeft(FTreeColumn, ARow)), NodeHasNextSibling(ARow), half);
+        PX(cellR.Left + TreeContentLeft(FTreeColumn, ARow)), NodeHasNextSibling(ARow), half,
+        TreeLineFromAbove(ARow, DataToDisplay(ARow)));
     end;
   finally
     P.Bitmap.ClipRect := oldClip;
   end;
+end;
+
+function TTyCustomGrid.TreeLineFromAbove(ARow, APos: Integer): Boolean;
+begin
+  { the base grid shows its rows in data order, all of them: row 0 is the first root }
+  Result := (NodeParent(ARow) >= 0) or (ARow > 0);
 end;
 
 procedure TTyCustomGrid.DrawTreeMark(P: TTyPainter; ARow: Integer; const ARect: TRect;
@@ -12110,6 +12131,7 @@ begin
     if FOrder[i] >= 0 then FRank[FOrder[i]] := i;
 
   FOrderValid := True;
+  Inc(FOrderBuilds);      { #280: what the tree lines worked out from the old order is stale }
 end;
 
 procedure TTyStringGrid.BuildGroups;
@@ -12781,6 +12803,35 @@ end;
 function TTyStringGrid.TreeCellIsReadOnly(ACol, ARow: Integer): Boolean;
 begin
   Result := FReadOnly or not CanEditCell(ACol, ARow);
+end;
+
+procedure TTyStringGrid.EnsureTreeShown;
+var
+  pos, r: Integer;
+begin
+  EnsureOrder;
+  if FTreeShownFor = FOrderBuilds + 1 then Exit;
+  FTreeFirstRootPos := -1;
+  for pos := 0 to High(FOrder) do
+  begin
+    r := FOrder[pos];
+    if r < 0 then Continue;               { a group row }
+    if NodeParent(r) < 0 then
+    begin
+      FTreeFirstRootPos := pos;
+      Break;
+    end;
+  end;
+  FTreeShownFor := FOrderBuilds + 1;
+end;
+
+function TTyStringGrid.TreeLineFromAbove(ARow, APos: Integer): Boolean;
+begin
+  if NodeParent(ARow) >= 0 then Exit(True);
+  { a root: only when another root is shown above it. The first root's line came down from
+    the row's top with nothing above it (#280). }
+  EnsureTreeShown;
+  Result := (FTreeFirstRootPos >= 0) and (FTreeFirstRootPos < APos);
 end;
 
 function TTyStringGrid.TreeKeyDown(var Key: Word; Shift: TShiftState): Boolean;
