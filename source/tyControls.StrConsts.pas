@@ -258,10 +258,23 @@ resourcestring
     'Move its controls onto the form: "Move controls out of the Surface" on the form''s context ' +
     'menu at design time, or scripts/remove-form-surface.py.';
   rsTySurfaceDeleted =
-    'You just deleted the form''s content host (Surface) — and with it every control it hosted.'#10#10 +
-    'Press Ctrl+Z to undo.'#10#10 +
-    'If undo does not restore it, close this form WITHOUT saving and reopen it — the Surface is not ' +
-    'on the component palette, so it cannot be dropped back.';
+    'You just deleted the form''s Surface, and with it every control it held.'#10#10 +
+    'Press Ctrl+Z to undo. If undo does not restore it, close this form WITHOUT saving and ' +
+    'reopen it.'#10#10 +
+    'To keep the controls, use "Move controls out of the Surface" on the form''s context menu ' +
+    'instead.';
+  // Why "Move controls out of the Surface" (TyDissolveFormSurface) leaves a Surface where it is.
+  rsTySurfaceMoveInherited = 'The Surface comes from the form this form inherits from. Move ' +
+    'the controls out of it in that form.';
+  rsTySurfaceMoveNotFilling = 'The Surface does not simply fill the form (its Align, ' +
+    'BorderSpacing, BorderWidth, Constraints or AutoSize is set), so its controls would move. ' +
+    'Make it fill the form first.';
+  rsTySurfaceMoveHidden = 'The Surface is hidden or disabled; moving its controls out would ' +
+    'show or enable them.';
+  rsTySurfaceMoveAlignedSibling = 'Another control on the form, %s, is aligned beside the ' +
+    'Surface; the controls moved out would be laid out with it and could move.';
+  rsTySurfaceMoveOwnSetting = 'The Surface has its own %s, which its controls inherit or which ' +
+    'runs on it; moving them out would lose it. Clear it first.';
 
   // --- Badge ---
   // What a count past 99 collapses to, shared by TTyButton's built-in badge and the

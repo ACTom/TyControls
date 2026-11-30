@@ -25,6 +25,8 @@ uses
   { Tool window bars / tool windows. Whether a verb applies, and the model half of each verb,
     live in the runtime unit DesignRules (testable headless); this unit only does the IDE half. }
   tyControls.ToolWindows, tyControls.ToolWindows.DesignRules,
+  { The form and its deprecated content host: "Move controls out of the Surface". }
+  tyControls.Form, tyControls.FormSurface,
   { AddUndoAction takes its old / new values as variants. }
   Variants,
   { rsDtIconNeedsFont is shared with the GlyphName property editor. }
@@ -229,6 +231,23 @@ type
     procedure ExecuteVerb(Index: Integer); override;
   end;
 
+  { "Move controls out of the Surface" (#302), on a form that holds a TTyFormSurface and on the
+    Surface itself; a form without one gets no verb. The work -- and every rule about when a
+    Surface may go -- is TyDissolveFormSurface's (tyControls.FormSurface, tested there); this is
+    the IDE half: the undo records, the delete through the designer (so that the IDE drops the
+    form's published Surface field), and the message when the Surface has to stay.
+    TDefaultComponentEditor: double-clicking a form still makes its default event handler. }
+  TTyFormSurfaceEditor = class(TDefaultComponentEditor)
+  private
+    FMoved: array of TControl;
+    function TheForm: TCustomForm;
+    procedure DeleteSurface(ASurface: TTyCustomFormSurface);
+  public
+    function GetVerbCount: Integer; override;
+    function GetVerb(Index: Integer): string; override;
+    procedure ExecuteVerb(Index: Integer); override;
+  end;
+
 { All RegisterComponentEditor calls of the package; called once from tyControls.Design.Register. }
 procedure RegisterComponentEditors;
 
@@ -271,6 +290,8 @@ resourcestring
   rsDtTermLight       = 'Light';
   rsDtTermDark        = 'Dark';
   rsDtTermUseScheme   = 'Use the custom colour scheme instead of the theme?';
+  { The deprecated form Surface (#302) }
+  rsDtSurfaceMoveOut  = 'Move controls out of the Surface';
 
 { TTyIconBrowserComponentEditor }
 
@@ -1139,6 +1160,94 @@ begin
   end;
 end;
 
+{ TTyFormSurfaceEditor }
+
+function TTyFormSurfaceEditor.TheForm: TCustomForm;
+begin
+  Result := nil;
+  if Component is TCustomForm then
+    Result := TCustomForm(Component)
+  else if (Component is TTyCustomFormSurface) and (Component.Owner is TCustomForm)
+     and (TControl(Component).Parent = Component.Owner) then
+    Result := TCustomForm(Component.Owner);
+end;
+
+function TTyFormSurfaceEditor.GetVerbCount: Integer;
+begin
+  if TyFindFormSurface(TheForm) <> nil then Result := 1 else Result := 0;
+end;
+
+function TTyFormSurfaceEditor.GetVerb(Index: Integer): string;
+begin
+  if (Index = 0) and (TyFindFormSurface(TheForm) <> nil) then Result := rsDtSurfaceMoveOut
+  else Result := inherited GetVerb(Index);
+end;
+
+{ TyDissolveFormSurface's delete, run once the controls are on the form. First one undo step
+  per moved control's Parent -- the record the component tree writes when it reparents
+  (TTyToolWindowEditor.RecordParentUndo) -- then the designer's own delete, which records its
+  undo, removes the Surface and the IDE's published field with it, and selects the form. }
+procedure TTyFormSurfaceEditor.DeleteSurface(ASurface: TTyCustomFormSurface);
+var
+  i: Integer;
+  form: TCustomForm;
+begin
+  form := TheForm;
+  if GetDesigner = nil then
+  begin
+    ASurface.Free;
+    Exit;
+  end;
+  for i := 0 to High(FMoved) do
+    if (FMoved[i].Owner = form) and (FMoved[i].Name <> '') and (ASurface.Name <> '')
+       and (form.Name <> '') then
+      GetDesigner.AddUndoAction(FMoved[i], uopChange, i = 0, 'Parent', ASurface.Name, form.Name);
+  GetDesigner.SelectOnlyThisComponent(ASurface);
+  GetDesigner.DeleteSelection;
+end;
+
+procedure TTyFormSurfaceEditor.ExecuteVerb(Index: Integer);
+var
+  form: TCustomForm;
+  surf: TTyCustomFormSurface;
+  problem: string;
+  i: Integer;
+begin
+  if Index <> 0 then
+  begin
+    inherited ExecuteVerb(Index);
+    Exit;
+  end;
+  form := TheForm;
+  surf := TyFindFormSurface(form);
+  if surf = nil then Exit;
+  problem := TyFormSurfaceDissolveProblem(form);
+  if problem <> '' then
+  begin
+    TyMessageDlg(problem, mtInformation, [mbOK]);
+    Exit;
+  end;
+  SetLength(FMoved, surf.ControlCount);
+  for i := 0 to surf.ControlCount - 1 do
+    FMoved[i] := surf.Controls[i];
+  try
+    if not TyDissolveFormSurface(form, @DeleteSurface, problem) then
+    begin
+      TyMessageDlg(problem, mtInformation, [mbOK]);
+      Exit;
+    end;
+  finally
+    FMoved := nil;
+  end;
+  { The form queues "you deleted the Surface and every control it held" when its Surface goes
+    at design time (TTyForm.Notification); here the controls are safe, so drop that message.
+    It is the only call a TTyForm queues. }
+  Application.RemoveAsyncCalls(form);
+  Modified;
+  if GetDesigner <> nil then
+    GetDesigner.SelectOnlyThisComponent(form);
+end;
+
 { ---- registration ---- }
 
 procedure RegisterComponentEditors;
@@ -1170,6 +1279,13 @@ begin
   RegisterComponentEditor(TTyTreeSelect, TTyTreeSelectComponentEditor);
   // Right-click a terminal: import / export a Windows Terminal colour scheme.
   RegisterComponentEditor(TTyTerminalView, TTyTerminalViewComponentEditor);
+  // Right-click a form that still holds a Surface, or the Surface: "Move controls out of the
+  // Surface" (#302). On the final classes, like every editor here; naming TTyFormSurface is
+  // naming a deprecated class, so the warning is off for that line.
+  RegisterComponentEditor(TTyForm, TTyFormSurfaceEditor);
+  {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}
+  RegisterComponentEditor(TTyFormSurface, TTyFormSurfaceEditor);
+  {$POP}
   // Double-click a dialog component in the designer to preview it (verb 0 = Preview),
   // mirroring LCL's TCommonDialogComponentEditor.
   RegisterComponentEditor(

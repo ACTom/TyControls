@@ -139,9 +139,37 @@ type
   { One literal: FPC takes nothing else after `deprecated` (no concatenation, no constant). }
   end deprecated 'TTyFormSurface is no longer needed and will be removed in TyControls 5.0. Move its controls onto the form: "Move controls out of the Surface" on the form''s context menu at design time, or scripts/remove-form-surface.py.';
 
+  { Deletes the Surface once its controls are out (TyDissolveFormSurface). The design-time command
+    deletes it through the designer, so that the IDE drops the form's published field. }
+  TTySurfaceDeleteEvent = procedure(ASurface: TTyCustomFormSurface) of object;
+
+{ The Surface AForm holds: a direct child of the form that the form owns; nil when there is none. }
+function TyFindFormSurface(AForm: TCustomForm): TTyCustomFormSurface;
+
+{ Why AForm's Surface cannot be taken away without changing how the form looks or behaves, as a
+  sentence for the user; '' when it can, and when the form has no Surface. It must fill the form
+  (alClient at the client's origin, nothing of its own around or inside its edge), be shown and
+  enabled, share the form's layout space with no other aligned control, carry nothing its
+  controls inherit (font, hints, right-to-left, child sizing, popup menu, style class or
+  override, cursor) and no event handler, and not come from an ancestor form. }
+function TyFormSurfaceDissolveProblem(AForm: TCustomForm): string;
+
+{ "Move controls out of the Surface": every control of AForm's Surface becomes the form's own
+  child, in the Surface's z-order and at the Surface's place among the form's controls, keeping
+  its bounds, Align, Anchors and BorderSpacing; an anchor to the Surface becomes an anchor to the
+  form; the form's tab order runs through the moved controls where it ran through the Surface.
+  Then the Surface is deleted: by ADelete, or freed when ADelete is nil. The form's TitleBar is
+  untouched (it names the bar, wherever the bar sits).
+  Returns False with AProblem set (TyFormSurfaceDissolveProblem) and changes nothing when the
+  Surface cannot go; returns True and changes nothing when there is no Surface. Undo is the
+  designer's business, not this routine's. }
+function TyDissolveFormSurface(AForm: TCustomForm; ADelete: TTySurfaceDeleteEvent;
+  out AProblem: string): Boolean;
+
 implementation
 
 uses
+  SysUtils, TypInfo,
   BGRABitmap, BGRABitmapTypes, tyControls.Painter,
   tyControls.Form;   // TTyForm (implementation-section cycle with Form.pas, legal)
 
@@ -262,6 +290,211 @@ begin
     end;
   end;
   FBgCache.Blit(ACanvas);
+end;
+
+{ ---- Moving the controls out of the Surface (#302) ---- }
+
+function TyFindFormSurface(AForm: TCustomForm): TTyCustomFormSurface;
+var
+  i: Integer;
+begin
+  Result := nil;
+  if AForm = nil then Exit;
+  for i := 0 to AForm.ControlCount - 1 do
+    if (AForm.Controls[i] is TTyCustomFormSurface) and (AForm.Controls[i].Owner = AForm) then
+      Exit(TTyCustomFormSurface(AForm.Controls[i]));
+end;
+
+{ A child sizing nobody touched: what a fresh container has. }
+function ChildSizingIsDefault(ASizing: TControlChildSizing): Boolean;
+var
+  fresh: TControlChildSizing;
+begin
+  fresh := TControlChildSizing.Create(nil);
+  try
+    Result := ASizing.IsEqual(fresh);
+  finally
+    fresh.Free;
+  end;
+end;
+
+{ The first event of ASurface that has a handler, '' when none has. }
+function AssignedEvent(ASurface: TControl): string;
+var
+  props: PPropList;
+  n, i: Integer;
+  m: TMethod;
+begin
+  Result := '';
+  n := GetPropList(ASurface, props);
+  try
+    for i := 0 to n - 1 do
+      if props^[i]^.PropType^.Kind = tkMethod then
+      begin
+        m := GetMethodProp(ASurface, props^[i]);
+        if (m.Code <> nil) or (m.Data <> nil) then
+          Exit(props^[i]^.Name);
+      end;
+  finally
+    if n > 0 then FreeMem(props);
+  end;
+end;
+
+function TyFormSurfaceDissolveProblem(AForm: TCustomForm): string;
+var
+  surf: TTyCustomFormSurface;
+  c: TControl;
+  i: Integer;
+  what: string;
+begin
+  Result := '';
+  surf := TyFindFormSurface(AForm);
+  if surf = nil then Exit;
+  if csAncestor in surf.ComponentState then
+    Exit(rsTySurfaceMoveInherited);
+  if (surf.Align <> alClient) or (surf.BorderWidth <> 0) or surf.AutoSize
+     or (surf.BorderSpacing.Around <> 0) or (surf.BorderSpacing.Left <> 0)
+     or (surf.BorderSpacing.Top <> 0) or (surf.BorderSpacing.Right <> 0)
+     or (surf.BorderSpacing.Bottom <> 0) or (surf.BorderSpacing.InnerBorder <> 0)
+     or (surf.Constraints.MinWidth <> 0) or (surf.Constraints.MinHeight <> 0)
+     or (surf.Constraints.MaxWidth <> 0) or (surf.Constraints.MaxHeight <> 0) then
+    Exit(rsTySurfaceMoveNotFilling);
+  if not (surf.Visible and surf.Enabled) then
+    Exit(rsTySurfaceMoveHidden);
+  for i := 0 to AForm.ControlCount - 1 do
+  begin
+    c := AForm.Controls[i];
+    if (c <> surf) and c.Visible and not (c.Align in [alNone, alCustom]) then
+      Exit(Format(rsTySurfaceMoveAlignedSibling, [c.Name]));
+  end;
+  what := '';
+  if not (ChildSizingIsDefault(surf.ChildSizing) and ChildSizingIsDefault(AForm.ChildSizing)) then
+    what := 'ChildSizing'
+  else if not surf.ParentFont and not surf.Font.IsEqual(AForm.Font) then
+    what := 'Font'
+  else if not surf.ParentShowHint and (surf.ShowHint <> AForm.ShowHint) then
+    what := 'ShowHint'
+  else if not surf.ParentBiDiMode and (surf.BiDiMode <> AForm.BiDiMode) then
+    what := 'BiDiMode'
+  else if surf.PopupMenu <> nil then
+    what := 'PopupMenu'
+  else if surf.StyleClass <> '' then
+    what := 'StyleClass'
+  else if surf.StyleOverride <> '' then
+    what := 'StyleOverride'
+  else if surf.Cursor <> crDefault then
+    what := 'Cursor'
+  else
+    what := AssignedEvent(surf);
+  if what <> '' then
+    Result := Format(rsTySurfaceMoveOwnSetting, [what]);
+end;
+
+type
+  { Remembers a control's tab position while the order is rebuilt. }
+  TTabEntry = record
+    Ctl: TWinControl;
+    Order: Integer;
+  end;
+  TTabEntries = array of TTabEntry;
+
+{ AParent's windowed children in tab order. }
+function TabChildren(AParent: TWinControl): TTabEntries;
+var
+  i, j: Integer;
+  e: TTabEntry;
+begin
+  Result := nil;
+  for i := 0 to AParent.ControlCount - 1 do
+    if AParent.Controls[i] is TWinControl then
+    begin
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)].Ctl := TWinControl(AParent.Controls[i]);
+      Result[High(Result)].Order := TWinControl(AParent.Controls[i]).TabOrder;
+    end;
+  { insertion sort by TabOrder; ties keep the list order }
+  for i := 1 to High(Result) do
+  begin
+    e := Result[i];
+    j := i - 1;
+    while (j >= 0) and (Result[j].Order > e.Order) do
+    begin
+      Result[j + 1] := Result[j];
+      Dec(j);
+    end;
+    Result[j + 1] := e;
+  end;
+end;
+
+function TyDissolveFormSurface(AForm: TCustomForm; ADelete: TTySurfaceDeleteEvent;
+  out AProblem: string): Boolean;
+var
+  surf: TTyCustomFormSurface;
+  kids: array of TControl;
+  formTabs, surfTabs: TTabEntries;
+  order: array of TWinControl;
+  zAt, i, j, n: Integer;
+  side: TAnchorKind;
+  c: TControl;
+begin
+  AProblem := '';
+  surf := TyFindFormSurface(AForm);
+  if surf = nil then Exit(True);
+  AProblem := TyFormSurfaceDissolveProblem(AForm);
+  if AProblem <> '' then Exit(False);
+
+  { The form's tab order with the Surface's own sequence in the Surface's place. }
+  formTabs := TabChildren(AForm);
+  surfTabs := TabChildren(surf);
+  order := nil;
+  for i := 0 to High(formTabs) do
+    if formTabs[i].Ctl = surf then
+      for j := 0 to High(surfTabs) do
+      begin
+        SetLength(order, Length(order) + 1);
+        order[High(order)] := surfTabs[j].Ctl;
+      end
+    else
+    begin
+      SetLength(order, Length(order) + 1);
+      order[High(order)] := formTabs[i].Ctl;
+    end;
+
+  { The Surface's children in its z-order (Controls[] is back to front). }
+  n := surf.ControlCount;
+  SetLength(kids, n);
+  for i := 0 to n - 1 do
+    kids[i] := surf.Controls[i];
+  zAt := AForm.GetControlIndex(surf);
+
+  AForm.DisableAlign;
+  try
+    { The Surface fills the form's client from its origin (checked above), so a child's bounds
+      mean the same place on the form as on the Surface. }
+    for i := 0 to n - 1 do
+    begin
+      kids[i].Parent := AForm;
+      AForm.SetControlIndex(kids[i], zAt + i);
+    end;
+    { The Surface now sits above them; an anchor to it becomes an anchor to the form, whose
+      client edges are where the Surface's were. }
+    for i := 0 to AForm.ControlCount - 1 do
+    begin
+      c := AForm.Controls[i];
+      for side := Low(TAnchorKind) to High(TAnchorKind) do
+        if c.AnchorSide[side].Control = surf then
+          c.AnchorSide[side].Control := AForm;
+    end;
+    if Assigned(ADelete) then
+      ADelete(surf)
+    else
+      surf.Free;
+    for i := 0 to High(order) do
+      order[i].TabOrder := i;
+  finally
+    AForm.EnableAlign;
+  end;
+  Result := True;
 end;
 
 initialization

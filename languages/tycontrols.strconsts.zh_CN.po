@@ -763,17 +763,39 @@ msgstr "TTyFormSurface 已经不需要了,TyControls 5.0 会删除它。请把�
 
 #: tycontrols.strconsts.rstysurfacedeleted
 msgid ""
-"You just deleted the form's content host (Surface) — and with it every control it hosted.\n"
+"You just deleted the form's Surface, and with it every control it held.\n"
 "\n"
-"Press Ctrl+Z to undo.\n"
+"Press Ctrl+Z to undo. If undo does not restore it, close this form WITHOUT saving and reopen it.\n"
 "\n"
-"If undo does not restore it, close this form WITHOUT saving and reopen it — the Surface is not on the component palette, so it cannot be dropped back."
+"To keep the controls, use \"Move controls out of the Surface\" on the form's context menu instead."
 msgstr ""
-"你刚刚删除了窗体的内容宿主(Surface)—— 它承载的所有控件也随之一起被删除了。\n"
+"你刚刚删除了窗体的 Surface,它里面的控件也一起删掉了。\n"
 "\n"
-"请按 Ctrl+Z 撤销。\n"
+"请按 Ctrl+Z 撤销。如果撤销没能恢复,请不要保存,直接关闭这个窗体再重新打开。\n"
 "\n"
-"如果撤销没能恢复,请不要保存、直接关闭这个窗体再重新打开 —— Surface 不在组件面板上,拖不回来。"
+"想保留这些控件,请改用窗体右键菜单里的「把控件移出 Surface」。"
+
+#: tycontrols.strconsts.rstysurfacemoveinherited
+msgid "The Surface comes from the form this form inherits from. Move the controls out of it in that form."
+msgstr "这个 Surface 来自本窗体所继承的窗体。请在那个窗体里把控件移出来。"
+
+#: tycontrols.strconsts.rstysurfacemovenotfilling
+msgid "The Surface does not simply fill the form (its Align, BorderSpacing, BorderWidth, Constraints or AutoSize is set), so its controls would move. Make it fill the form first."
+msgstr "这个 Surface 没有单纯地铺满窗体(设置了 Align、BorderSpacing、BorderWidth、Constraints 或 AutoSize),移出后控件的位置会变。请先让它铺满窗体。"
+
+#: tycontrols.strconsts.rstysurfacemovehidden
+msgid "The Surface is hidden or disabled; moving its controls out would show or enable them."
+msgstr "这个 Surface 是隐藏或禁用的,把控件移出来会让它们显示出来或变成可用。"
+
+#: tycontrols.strconsts.rstysurfacemovealignedsibling
+#, object-pascal-format
+msgid "Another control on the form, %s, is aligned beside the Surface; the controls moved out would be laid out with it and could move."
+msgstr "窗体上还有一个控件 %s 和 Surface 并排对齐,移出来的控件会和它一起排布,位置可能变化。"
+
+#: tycontrols.strconsts.rstysurfacemoveownsetting
+#, object-pascal-format
+msgid "The Surface has its own %s, which its controls inherit or which runs on it; moving them out would lose it. Clear it first."
+msgstr "这个 Surface 设置了自己的 %s,它里面的控件会继承它,或者它会在 Surface 上触发;移出后这个设置就丢了。请先把它清掉。"
 
 #: tycontrols.strconsts.rsbadgeoverflow
 msgid "99+"

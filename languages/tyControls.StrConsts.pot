@@ -2162,11 +2162,33 @@ msgstr ""
 
 #: tycontrols.strconsts.rstysurfacedeleted
 msgid ""
-"You just deleted the form's content host (Surface) — and with it every control it hosted.\n"
+"You just deleted the form's Surface, and with it every control it held.\n"
 "\n"
-"Press Ctrl+Z to undo.\n"
+"Press Ctrl+Z to undo. If undo does not restore it, close this form WITHOUT saving and reopen it.\n"
 "\n"
-"If undo does not restore it, close this form WITHOUT saving and reopen it — the Surface is not on the component palette, so it cannot be dropped back."
+"To keep the controls, use \"Move controls out of the Surface\" on the form's context menu instead."
+msgstr ""
+
+#: tycontrols.strconsts.rstysurfacemovealignedsibling
+#, object-pascal-format
+msgid "Another control on the form, %s, is aligned beside the Surface; the controls moved out would be laid out with it and could move."
+msgstr ""
+
+#: tycontrols.strconsts.rstysurfacemovehidden
+msgid "The Surface is hidden or disabled; moving its controls out would show or enable them."
+msgstr ""
+
+#: tycontrols.strconsts.rstysurfacemoveinherited
+msgid "The Surface comes from the form this form inherits from. Move the controls out of it in that form."
+msgstr ""
+
+#: tycontrols.strconsts.rstysurfacemovenotfilling
+msgid "The Surface does not simply fill the form (its Align, BorderSpacing, BorderWidth, Constraints or AutoSize is set), so its controls would move. Make it fill the form first."
+msgstr ""
+
+#: tycontrols.strconsts.rstysurfacemoveownsetting
+#, object-pascal-format
+msgid "The Surface has its own %s, which its controls inherit or which runs on it; moving them out would lose it. Clear it first."
 msgstr ""
 
 #: tycontrols.strconsts.rstysurfacepurpose

@@ -21,9 +21,29 @@ type
     procedure TestTheLibraryNamesTheFinalClassOnlyWithTheWarningOff;
   end;
 
+  { TyDissolveFormSurface: "Move controls out of the Surface". The layout is run by hand
+    (AlignControls down the tree): a form that is never shown is never laid out by the LCL. }
+  TDissolveSurfaceTest = class(TTestCase)
+  private
+    FDeleted: Integer;
+    procedure CountAndFree(ASurface: TTyCustomFormSurface);
+    procedure SurfaceClicked(Sender: TObject);
+  published
+    procedure TestEveryControlKeepsItsPlace;
+    procedure TestEveryControlKeepsItsPlaceWhenTheFormIsResized;
+    procedure TestTheTabOrderIsTheSame;
+    procedure TestTheZOrderIsTheSame;
+    procedure TestTheControlsAndTheBarBelongToTheFormAndTheSurfaceIsGone;
+    procedure TestAFormWithoutASurfaceIsLeftAlone;
+    procedure TestASurfaceThatDoesNotFillTheFormIsRefused;
+    procedure TestAnAlignedControlBesideTheSurfaceIsRefused;
+    procedure TestASurfaceWithAnEventHandlerIsRefused;
+  end;
+
 implementation
 
 uses
+  tyControls.StrConsts,
   test.designregistry;   // RepoRoot
 
 {$WARN SYMBOL_DEPRECATED OFF}
@@ -276,6 +296,343 @@ begin
   AssertEquals('TTyFormSurface named with the deprecation warning on:' + bad, '', bad);
 end;
 
+{ TDissolveSurfaceTest }
+
+type
+  TWinControlAccess = class(TWinControl);
+
+{ The fixture, plus what it lacks for these tests: an alClient panel and a button on the
+  Surface, and a button directly on the form beside the Surface (later in the form's tab order
+  and above the Surface). With AAnchored the button on the Surface is anchored to the Surface's
+  left edge. (The layout tests leave that out: anchored to the form, a control is placed only
+  once the form is shown -- TAnchorSide.GetSidePosition skips a reference that is not
+  IsControlVisible -- and these forms never are.) }
+function NewFixture(AAnchored: Boolean = False): TForm3x;
+var
+  notes: TTyPanel;
+  pinned, extra: TTyButton;
+begin
+  Result := TForm3x.CreateNew(nil);
+  ReadFormText(FileText(RepoRoot + 'tests' + PathDelim + 'fixtures' + PathDelim
+    + 'formsurface' + PathDelim + 'form3x.lfm'), Result);
+  notes := TTyPanel.Create(Result);
+  notes.Name := 'Notes';
+  notes.Parent := Result.Surface;
+  notes.Align := alClient;
+  pinned := TTyButton.Create(Result);
+  pinned.Name := 'Pinned';
+  pinned.Parent := Result.Surface;
+  pinned.SetBounds(24, 230, 90, 26);
+  if AAnchored then
+  begin
+    pinned.BorderSpacing.Left := 24;
+    pinned.AnchorSide[akLeft].Control := Result.Surface;
+    pinned.AnchorSide[akLeft].Side := asrLeft;
+  end;
+  extra := TTyButton.Create(Result);
+  extra.Name := 'Extra';
+  extra.Parent := Result;
+  extra.SetBounds(240, 140, 70, 26);
+end;
+
+procedure Layout(AControl: TWinControl);
+var
+  r: TRect;
+  i: Integer;
+begin
+  r := AControl.ClientRect;
+  TWinControlAccess(AControl).AlignControls(nil, r);
+  for i := 0 to AControl.ControlCount - 1 do
+    if AControl.Controls[i] is TWinControl then
+      Layout(TWinControl(AControl.Controls[i]));
+end;
+
+{ Every control under AForm but the Surface, with its rectangle in the form's client
+  coordinates, one line each, sorted by name. }
+function Geometry(AForm: TCustomForm): string;
+var
+  sl: TStringList;
+
+  procedure Walk(AParent: TWinControl; AX, AY: Integer);
+  var
+    i: Integer;
+    c: TControl;
+  begin
+    for i := 0 to AParent.ControlCount - 1 do
+    begin
+      c := AParent.Controls[i];
+      if not (c is TTyCustomFormSurface) then
+        sl.Add(Format('%s %d,%d %dx%d', [c.Name, AX + c.Left, AY + c.Top, c.Width, c.Height]));
+      if c is TWinControl then
+        Walk(TWinControl(c), AX + c.Left, AY + c.Top);
+    end;
+  end;
+
+begin
+  sl := TStringList.Create;
+  try
+    Walk(AForm, 0, 0);
+    sl.Sort;
+    Result := sl.Text;
+  finally
+    sl.Free;
+  end;
+end;
+
+{ The names of AForm's descendants in the order Tab visits them, the Surface left out. }
+function TabSequence(AForm: TCustomForm): string;
+var
+  l: TFPList;
+  i: Integer;
+begin
+  Result := '';
+  l := TFPList.Create;
+  try
+    AForm.GetTabOrderList(l);
+    for i := 0 to l.Count - 1 do
+      if not (TObject(l[i]) is TTyCustomFormSurface) then
+        Result := Result + TControl(l[i]).Name + ' ';   // the bar's own buttons have no name
+  finally
+    l.Free;
+  end;
+end;
+
+{ The form's controls back to front, the Surface's in its place. }
+function ZSequence(AForm: TCustomForm): string;
+
+  function Walk(AParent: TWinControl): string;
+  var
+    i: Integer;
+    c: TControl;
+  begin
+    Result := '';
+    for i := 0 to AParent.ControlCount - 1 do
+    begin
+      c := AParent.Controls[i];
+      if c is TTyCustomFormSurface then
+        Result := Result + Walk(TWinControl(c))
+      else
+        Result := Result + c.Name + ' ';
+    end;
+  end;
+
+begin
+  Result := Walk(AForm);
+end;
+
+procedure TDissolveSurfaceTest.CountAndFree(ASurface: TTyCustomFormSurface);
+begin
+  Inc(FDeleted);
+  AssertEquals('the Surface is empty when it is deleted', 0, ASurface.ControlCount);
+  ASurface.Free;
+end;
+
+procedure TDissolveSurfaceTest.SurfaceClicked(Sender: TObject);
+begin
+end;
+
+{ Red if a moved control lands anywhere else than it was on the Surface (bounds, Align,
+  anchors to the Surface, BorderSpacing) -- the layout is run on both forms. }
+procedure TDissolveSurfaceTest.TestEveryControlKeepsItsPlace;
+var
+  a, b: TForm3x;
+  problem: string;
+begin
+  a := NewFixture;
+  b := NewFixture;
+  try
+    Layout(a);
+    Layout(b);
+    AssertEquals('the two fixtures start alike', Geometry(a), Geometry(b));
+    AssertTrue('dissolved', TyDissolveFormSurface(b, nil, problem));
+    AssertEquals('no problem', '', problem);
+    Layout(b);
+    AssertEquals('every control where it was', Geometry(a), Geometry(b));
+    AssertTrue('anti-vacuity: the panel fills what the bar and the side leave',
+      Pos('Notes 0,32 400x328', Geometry(b)) > 0);
+  finally
+    a.Free;
+    b.Free;
+  end;
+end;
+
+{ Red if the anchors (right / bottom, to the Surface's edge) or the alignment differ once the
+  form changes size: the moved controls must follow the form as they followed the Surface. }
+procedure TDissolveSurfaceTest.TestEveryControlKeepsItsPlaceWhenTheFormIsResized;
+var
+  a, b: TForm3x;
+  problem: string;
+begin
+  a := NewFixture;
+  b := NewFixture;
+  try
+    Layout(a);
+    Layout(b);
+    AssertTrue('dissolved', TyDissolveFormSurface(b, nil, problem));
+    Layout(b);
+    a.SetBounds(a.Left, a.Top, 700, 480);
+    b.SetBounds(b.Left, b.Top, 700, 480);
+    a.Surface.SetBounds(0, 0, a.ClientWidth, a.ClientHeight);
+    Layout(a);
+    Layout(b);
+    AssertEquals('every control where it was, larger', Geometry(a), Geometry(b));
+    AssertTrue('anti-vacuity: the OK button followed the bottom-right corner',
+      Pos('Ok 476,436 92x32', Geometry(b)) > 0);
+  finally
+    a.Free;
+    b.Free;
+  end;
+end;
+
+{ Red if Tab visits the moved controls in another order, or the form's own control (Extra,
+  after the Surface) jumps ahead of them. }
+procedure TDissolveSurfaceTest.TestTheTabOrderIsTheSame;
+var
+  a, b: TForm3x;
+  problem: string;
+begin
+  a := NewFixture;
+  b := NewFixture;
+  try
+    AssertTrue('dissolved', TyDissolveFormSurface(b, nil, problem));
+    AssertEquals('Tab visits the same controls in the same order', TabSequence(a), TabSequence(b));
+    AssertEquals('anti-vacuity: the fixture''s order is not its creation order',
+      'Bar    Ok Name1 Side SideButton Notes Pinned Extra ', TabSequence(b));
+  finally
+    a.Free;
+    b.Free;
+  end;
+end;
+
+{ Red if the moved controls are stacked in another order, or above a control of the form that
+  was above the Surface. }
+procedure TDissolveSurfaceTest.TestTheZOrderIsTheSame;
+var
+  a, b: TForm3x;
+  problem: string;
+begin
+  a := NewFixture;
+  b := NewFixture;
+  try
+    AssertTrue('dissolved', TyDissolveFormSurface(b, nil, problem));
+    AssertEquals('back to front as before', ZSequence(a), ZSequence(b));
+    AssertEquals('anti-vacuity', 'Bar Side Caption1 Name1 Ok Notes Pinned Extra ', ZSequence(b));
+  finally
+    a.Free;
+    b.Free;
+  end;
+end;
+
+{ Red if a control stays on the Surface, the Surface survives, the delete callback is skipped,
+  or the form loses its title bar. }
+procedure TDissolveSurfaceTest.TestTheControlsAndTheBarBelongToTheFormAndTheSurfaceIsGone;
+var
+  f: TForm3x;
+  problem: string;
+  i: Integer;
+begin
+  f := NewFixture(True);
+  try
+    FDeleted := 0;
+    AssertTrue('dissolved', TyDissolveFormSurface(f, @CountAndFree, problem));
+    AssertEquals('deleted once, through the callback', 1, FDeleted);
+    AssertNull('the form''s field let go of it', f.Surface);
+    AssertNull('no Surface left', TyFindFormSurface(f));
+    for i := 0 to f.ComponentCount - 1 do
+      AssertFalse('no Surface among the components', f.Components[i] is TTyCustomFormSurface);
+    AssertTrue('the bar is the form''s child', f.Bar.Parent = f);
+    AssertTrue('and still its title bar', f.TitleBar = f.Bar);
+    AssertTrue('the label is the form''s child', f.Caption1.Parent = f);
+    AssertTrue('a nested control keeps its parent', f.SideButton.Parent = f.Side);
+    AssertTrue('the anchor to the Surface is an anchor to the form',
+      (f.FindComponent('Pinned') as TControl).AnchorSide[akLeft].Control = f);
+  finally
+    f.Free;
+  end;
+end;
+
+{ Red if a form without a Surface is touched or the call reports a problem. }
+procedure TDissolveSurfaceTest.TestAFormWithoutASurfaceIsLeftAlone;
+var
+  f: TTyForm;
+  b: TTyButton;
+  problem: string;
+begin
+  f := TTyForm.CreateNew(nil);
+  try
+    b := TTyButton.Create(f);
+    b.Parent := f;
+    b.SetBounds(10, 20, 80, 24);
+    FDeleted := 0;
+    AssertTrue('nothing to do is no failure', TyDissolveFormSurface(f, @CountAndFree, problem));
+    AssertEquals('no problem', '', problem);
+    AssertEquals('nothing deleted', 0, FDeleted);
+    AssertTrue('the button is where it was', (b.Parent = f) and (b.Left = 10) and (b.Top = 20));
+    AssertEquals('one control', 1, f.ControlCount);
+  finally
+    f.Free;
+  end;
+end;
+
+{ Red if a Surface that does not fill the form is taken away (its controls would move). }
+procedure TDissolveSurfaceTest.TestASurfaceThatDoesNotFillTheFormIsRefused;
+var
+  f: TForm3x;
+  problem: string;
+begin
+  f := NewFixture;
+  try
+    f.Surface.Align := alNone;
+    AssertFalse('refused', TyDissolveFormSurface(f, nil, problem));
+    AssertEquals('and says why', rsTySurfaceMoveNotFilling, problem);
+    AssertTrue('the Surface stays', TyFindFormSurface(f) = f.Surface);
+    AssertTrue('with its controls', f.Ok.Parent = f.Surface);
+    f.Surface.Align := alClient;
+    f.Surface.BorderSpacing.Left := 4;
+    AssertFalse('a border spacing is refused too', TyDissolveFormSurface(f, nil, problem));
+  finally
+    f.Free;
+  end;
+end;
+
+{ Red if a control aligned on the form beside the Surface does not stop the move. }
+procedure TDissolveSurfaceTest.TestAnAlignedControlBesideTheSurfaceIsRefused;
+var
+  f: TForm3x;
+  problem: string;
+begin
+  f := NewFixture;
+  try
+    (f.FindComponent('Extra') as TControl).Align := alBottom;
+    AssertFalse('refused', TyDissolveFormSurface(f, nil, problem));
+    AssertEquals('naming the control', Format(rsTySurfaceMoveAlignedSibling, ['Extra']), problem);
+    AssertTrue('nothing moved', f.Bar.Parent = f.Surface);
+  finally
+    f.Free;
+  end;
+end;
+
+{ Red if a Surface's own event handler is silently dropped. }
+procedure TDissolveSurfaceTest.TestASurfaceWithAnEventHandlerIsRefused;
+var
+  f: TForm3x;
+  problem: string;
+begin
+  f := NewFixture;
+  try
+    f.Surface.OnClick := @SurfaceClicked;
+    AssertFalse('refused', TyDissolveFormSurface(f, nil, problem));
+    AssertEquals('naming the event', Format(rsTySurfaceMoveOwnSetting, ['OnClick']), problem);
+    f.Surface.OnClick := nil;
+    f.Surface.Font.Size := 20;
+    AssertFalse('a font of its own is refused too', TyDissolveFormSurface(f, nil, problem));
+    AssertEquals('naming the font', Format(rsTySurfaceMoveOwnSetting, ['Font']), problem);
+  finally
+    f.Free;
+  end;
+end;
+
 initialization
+  RegisterTest(TDissolveSurfaceTest);
   RegisterTest(TFormSurfaceMigrateTest);
 end.

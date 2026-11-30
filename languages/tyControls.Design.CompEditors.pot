@@ -41,6 +41,10 @@ msgstr ""
 msgid "Show Previous Page"
 msgstr ""
 
+#: tycontrols.design.compeditors.rsdtsurfacemoveout
+msgid "Move controls out of the Surface"
+msgstr ""
+
 #: tycontrols.design.compeditors.rsdttermdark
 msgid "Dark"
 msgstr ""
