@@ -2815,6 +2815,17 @@ type
     procedure BeginNodeChanges;
     procedure EndNodeChanges;
     function  SetNodeState(ARow: Integer; ACollapse: Boolean): Boolean;
+    { #281. The tree's keys on the cursor row, with a tree column: Alt+Right expands a
+      collapsed node, Alt+Left collapses an expanded one and otherwise goes to the parent
+      (neither moves sideways); numpad + - * do the same (* the whole subtree) where the
+      cell under the cursor cannot be edited -- in one that can, they type. True = the key
+      was the tree's (Key is 0). }
+    function  TreeKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+    { #281. A double-click on a tree cell that cannot be edited toggles its node -- unless
+      its presses were on the mark, which toggled it already. True = it was the tree's. }
+    function  TreeDblClick: Boolean;
+    { the cursor's cell cannot be edited: a read-only grid, or CanEditCell says no }
+    function  TreeCellIsReadOnly(ACol, ARow: Integer): Boolean;
     procedure HandleAttrChanging(const AKey: string);
     function  SnapshotAttr(const AKey: string): TTyGridAttrSnapshot;
     procedure RestoreAttr(const AKey: string; const ASnap: TTyGridAttrSnapshot);
@@ -11268,6 +11279,7 @@ begin
   navKey := Key;
   inherited KeyDown(Key, Shift);
   if not IsEnabled then Exit;
+  if TreeKeyDown(Key, Shift) then Exit;     { #281: after the host's OnKeyDown }
 
   { 只有**导航键 + Shift** 才算扩选。Ctrl+A / Ctrl+C / Ctrl+V 都不该动锚点
     (Ctrl+A 尤其:从前末尾那句无差别的 AnchorSelection 会把刚拉满的选区
@@ -12130,6 +12142,63 @@ begin
   finally
     EndNodeChanges;
   end;
+end;
+
+function TTyStringGrid.TreeCellIsReadOnly(ACol, ARow: Integer): Boolean;
+begin
+  Result := FReadOnly or not CanEditCell(ACol, ARow);
+end;
+
+function TTyStringGrid.TreeKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+var
+  dr, p: Integer;
+  alt, pad: Boolean;
+begin
+  Result := False;
+  if (TreeColumn < 0) or FEditing then Exit;
+  alt := (Shift * [ssAlt, ssCtrl, ssShift] = [ssAlt]) and (Key in [VK_LEFT, VK_RIGHT]);
+  pad := (Shift * [ssAlt, ssCtrl] = []) and (Key in [VK_ADD, VK_SUBTRACT, VK_MULTIPLY]);
+  if not (alt or pad) then Exit;
+  dr := FRow;
+  if (dr < 0) or (dr >= RowCount) then Exit;
+  if pad and not TreeCellIsReadOnly(FCol, dr) then Exit;    { it types, as before }
+  Result := True;
+  if alt then
+  begin
+    { the arrows follow the eye, as the cursor's do: mirrored, Left opens }
+    if RtlLayout then
+      if Key = VK_LEFT then Key := VK_RIGHT else Key := VK_LEFT;
+    if Key = VK_RIGHT then Key := VK_ADD else Key := VK_SUBTRACT;
+  end;
+  case Key of
+    VK_ADD:
+      if NodeHasChildren(dr) and NodeCollapsed(dr) then ExpandNode(dr);
+    VK_MULTIPLY:
+      if NodeHasChildren(dr) then ExpandNode(dr, True);
+    VK_SUBTRACT:
+      if NodeHasChildren(dr) and not NodeCollapsed(dr) then
+        CollapseNode(dr)
+      else
+      begin
+        p := NodeParent(dr);
+        if (p >= 0) and (DataToDisplay(p) >= 0) then MoveCursor(FCol, p);
+      end;
+  end;
+  Key := 0;
+end;
+
+function TTyStringGrid.TreeDblClick: Boolean;
+var
+  dr: Integer;
+begin
+  Result := False;
+  if (TreeColumn < 0) or FPressOnToggle then Exit;     { the presses on the mark toggled it }
+  if (FLastDownHit.Part <> ghpCell) or (FLastDownHit.Col <> TreeColumn) then Exit;
+  dr := FLastDownHit.Row;
+  if (dr < 0) or (dr >= RowCount) or not NodeHasChildren(dr) then Exit;
+  if not TreeCellIsReadOnly(FLastDownHit.Col, dr) then Exit;   { it edits, as before }
+  ToggleNode(dr);
+  Result := True;
 end;
 
 procedure TTyStringGrid.ToggleNode(ARow: Integer);
@@ -18766,6 +18835,7 @@ procedure TTyStringGrid.DblClick;
 begin
   if FEditing and not TryEndEdit(True) then begin RefocusEditor; Exit; end;   { #48 }
   inherited DblClick;
+  if TreeDblClick then Exit;                { #281 }
   { 只有双击**单元格**才进编辑。行号槽、列头、末行以下的空白都不是格子 ——
     在那些地方双击时用户的手根本没碰当前光标格。
     #168:而且得是**光标已经在上面**的那一格 —— OnSelectCell 拦下的格、点在树形三角上
