@@ -213,6 +213,7 @@ uses
   test.grid.layout, test.grid, test.grid.tokens, test.grid.celltext, test.grid.streaming, test.grid.bidi,
   test.grid.objects, test.grid.options, test.grid.colmove,
   test.grid.tree,
+  test.grid.groups,
   test.alert, test.notification, test.empty, test.segmented,
   test.pagination, test.steps, test.breadcrumb, test.transfer,
   test.treeselect, test.cascader, test.popover,

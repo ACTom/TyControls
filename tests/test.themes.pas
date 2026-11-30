@@ -588,7 +588,7 @@ begin
 end;
 
 const
-  GGRID: array[0..204] of string = (
+  GGRID: array[0..205] of string = (
     'TyForm|', 'TyButton|', 'TyButton|primary', 'TyButton|danger', 'TyLabel|',
     'TyEdit|', 'TyCheckBox|', 'TyRadioButton|', 'TyPanel|', 'TyComboBox|',
     'TyScrollBar|', 'TyScrollThumb|', 'TyTitleBar|', 'TyCaptionButton|',
@@ -669,7 +669,7 @@ const
     'TyListViewLine|', 'TyListViewMarquee|',
     'TyValueListEditor|', 'TyValueListEditorRow|', 'TyValueListEditorKey|',
     'TyValueListEditorValue|', 'TyValueListEditorDivider|', 'TyValueListEditorExpander|',
-    'TyGridGroupRow|', 'TyGridSummaryRow|');
+    'TyGridGroupRow|', 'TyGridSummaryRow|', 'TyGridGroupFooter|');
 
   GMETRICS: array[0..110] of string = (
     '--alert-close-gap',

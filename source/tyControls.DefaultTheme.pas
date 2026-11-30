@@ -132,6 +132,9 @@ begin
     '  --grid-footer-bg:               none;' + LineEnding +
     '  --grid-footer-color:            var(--on-surface);' + LineEnding +
     '  --grid-footer-rule-color:       var(--border);' + LineEnding +
+    '  --grid-group-footer-bg:         none;' + LineEnding +
+    '  --grid-group-footer-color:      var(--on-surface);' + LineEnding +
+    '  --grid-group-footer-rule-color: var(--border);' + LineEnding +
     '  --scroll-handle:    var(--border);          /* resting scroll thumb/handle */' + LineEnding +
     '  --input-border-hover: var(--border-hover);  /* neutral inputs hover border */' + LineEnding +
     '  /* on-* declared here but WIRED only in the §3 bug-fix commit */' + LineEnding +
@@ -268,6 +271,7 @@ begin
     '  --grid-footer-rule-width: 1px;' + LineEnding +
     '  --grid-frozen-line-width: 1px;' + LineEnding +
     '  --grid-frozen-shadow-size: 0px;' + LineEnding +
+    '  --grid-group-footer-rule-width: 1px;' + LineEnding +
     '  --grid-group-indent: 14px;' + LineEnding +
     '  --grid-header-bevel: none;' + LineEnding +
     '  --grid-header-padding-end: 4px;' + LineEnding +
@@ -966,6 +970,9 @@ begin
     '   declaration here would be dead. A footer hairline needs a code change first. */' + LineEnding +
     'TyGridGroupRow   { background: var(--grid-group-bg); color: var(--grid-group-color); }' + LineEnding +
     'TyGridSummaryRow { background: var(--grid-footer-bg); color: var(--grid-footer-color); }' + LineEnding +
+    '/* A group''s footer row (GroupFooters, #274): its subtotals under their columns, with a' + LineEnding +
+    '   hairline along its top (--grid-group-footer-rule-color / -width, like the summary band''s). */' + LineEnding +
+    'TyGridGroupFooter { background: var(--grid-group-footer-bg); color: var(--grid-group-footer-color); }' + LineEnding +
     '/* 格线与选区。格线单独成键,皮肤想去掉格子只需把它设成透明。 */' + LineEnding +
     'TyGridLine      { background: var(--grid-line-color); }' + LineEnding +
     '/* 单元格图形。各自成键,不借复选框/进度条的键 —— 借来的键在外观层够不着,' + LineEnding +
