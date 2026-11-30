@@ -360,6 +360,8 @@ end;
 { TTyCustomColorPalette }
 
 constructor TTyCustomColorPalette.Create(AOwner: TComponent);
+var
+  w, h: Integer;
 begin
   inherited Create(AOwner);
   { A picker: Tab reaches it, a click focuses it. One tab stop for the whole card. }
@@ -379,9 +381,13 @@ begin
   FStandardColors := TTyColorItems.Create(Self);
   FStandardColors.AssignColors(TyColorPaletteDefaultStandardColors);
   FStandardColors.OnChange := @ColorsChanged;
-  { The default card at 96 PPI; AutoSize puts the real size on it once it has a parent. }
-  Width := 212;
-  Height := 264;
+  { The size a new card has before any layout pass: its preferred size at 96 PPI, computed
+    rather than written down, so a card dropped on a form does not jump when AutoSize first
+    runs (and the number follows the tokens and the captions). }
+  w := 0;
+  h := 0;
+  CalculatePreferredSize(w, h, False);
+  SetBounds(Left, Top, w, h);
   AutoSize := True;
 end;
 
@@ -851,7 +857,9 @@ var
   w, h: Integer;
 begin
   inherited DoAutoAdjustLayout(AMode, AXProportion, AYProportion);
-  if not AutoSize then Exit;
+  { Only a free-standing AutoSize card: without AutoSize the DPI pass has scaled the size
+    already, and an aligned card's size is its parent's to give. }
+  if not AutoSize or (Align <> alNone) then Exit;
   w := 0;
   h := 0;
   CalculatePreferredSize(w, h, True);

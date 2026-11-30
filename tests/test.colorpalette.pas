@@ -13,7 +13,8 @@ interface
 uses
   Classes, SysUtils, Types, Math, Graphics, Controls, LCLType, LMessages, Forms,
   fpcunit, testregistry, BGRABitmap, BGRABitmapTypes,
-  tyControls.Types, tyControls.ColorMath, tyControls.ColorGrid, tyControls.ColorPalette;
+  tyControls.Types, tyControls.Controller, tyControls.ColorMath, tyControls.ColorGrid,
+  tyControls.ColorPalette;
 
 type
   TPalProbe = class(TTyColorPalette)
@@ -93,6 +94,9 @@ type
     { Enabled = False }
     procedure TestADisabledCardTakesNoPointerNorKeys;
     procedure TestADisabledCardDimsItsSwatchesAndRing;
+    { the size a new card has }
+    procedure TestANewCardHasItsPreferredSize;
+    procedure TestTheDpiPassLeavesAFixedSizeAlone;
   end;
 
 implementation
@@ -1453,6 +1457,75 @@ begin
       clWhite, 4));
   finally
     bmp.Free;
+    p.Free;
+  end;
+end;
+
+{ Red when the constructor's size is a hard-coded guess rather than what AutoSize gives: a
+  card dropped on a form jumps on the first layout pass. }
+procedure TColorPaletteTest.TestANewCardHasItsPreferredSize;
+var p: TPalProbe; f: TForm; w, h, pw, ph: Integer;
+begin
+  p := TPalProbe.Create(nil);
+  try
+    w := p.Width;
+    h := p.Height;
+    p.Pref(pw, ph);
+    AssertEquals('width as AutoSize gives it', pw, w);
+    AssertEquals('height as AutoSize gives it', ph, h);
+    pw := 0; ph := 0;
+    p.GetPreferredSize(pw, ph);
+    AssertEquals('what LCL asks for: width', w, pw);
+    AssertEquals('what LCL asks for: height', h, ph);
+  finally
+    p.Free;
+  end;
+  { The tokens decide it, not a number in the constructor. }
+  TyDefaultController.StyleOverride := ':root { --colorpalette-padding: 12px; }';
+  p := TPalProbe.Create(nil);
+  try
+    p.Pref(pw, ph);
+    AssertEquals('wider padding: the new width', 10 * 16 + 9 * 4 + 24, p.Width);
+    AssertEquals('as AutoSize gives it', pw, p.Width);
+    AssertEquals('and the height', ph, p.Height);
+  finally
+    p.Free;
+    TyDefaultController.StyleOverride := '';
+  end;
+  f := TForm.CreateNew(nil);
+  try
+    p := TPalProbe.Create(f);
+    w := p.Width;
+    h := p.Height;
+    p.Parent := f;
+    f.HandleNeeded;
+    p.AdjustSize;
+    AssertEquals('on a form: the width stays', w, p.Width);
+    AssertEquals('on a form: the height stays', h, p.Height);
+  finally
+    f.Free;
+  end;
+end;
+
+{ Red when the DPI pass resizes a card whose size is not AutoSize's to decide. }
+procedure TColorPaletteTest.TestTheDpiPassLeavesAFixedSizeAlone;
+var p: TPalProbe; pw, ph: Integer;
+begin
+  p := TPalProbe.Create(nil);
+  try
+    p.AutoSize := False;
+    p.SetBounds(0, 0, 300, 100);
+    p.AutoAdjustLayout(lapAutoAdjustForDPI, 96, 192, 0, 0);
+    AssertEquals('AutoSize off: scaled as any control, width', 600, p.Width);
+    AssertEquals('AutoSize off: height', 200, p.Height);
+    p.AutoSize := True;
+    p.Align := alLeft;
+    p.SetBounds(0, 0, 300, 100);
+    p.AutoAdjustLayout(lapAutoAdjustForDPI, 96, 192, 0, 0);
+    p.Pref(pw, ph);
+    AssertTrue(Format('aligned: the height (%d) belongs to the parent, not the preferred %d',
+      [p.Height, ph]), p.Height <> ph);
+  finally
     p.Free;
   end;
 end;
