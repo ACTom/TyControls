@@ -49,6 +49,8 @@ type
     FCtl: TTyStyleController;
     FMinSizingRow: Integer;
     FTextSeen: string;
+    FAggLog: string;           { one line per OnAggregate call: col/group/rows }
+    FAggText: string;          { what HookAggregate answers in AText ('' = only a value) }
     function  NewGrid: TGroupGrid;
     { A, B, A, B, A in column 0; 10, 1, 20, 2, 30 in column 1. }
     function  NewRegionGrid: TGroupGrid;
@@ -58,6 +60,8 @@ type
       wide, so column 3 starts at 320. }
     function  NewLongKeyGrid: TGroupGrid;
     procedure HookGroupText(Sender: TObject; AGroupIndex: Integer; var AText: string);
+    procedure HookGroupFooterText(Sender: TObject; ACol, AGroupIndex: Integer;
+      var AText: string);
     { One letter per display position: G heading, F footer, d data. }
     function  Kinds(G: TGroupGrid): string;
     function  FirstPosOf(G: TGroupGrid; AKind: TTyGridRowKind; AGroup: Integer = -1): Integer;
@@ -99,6 +103,13 @@ type
     procedure TestFormatWithArgumentThreeAppendsNothing;
     procedure TestBlankKeyHasAName;
     procedure TestOnGetGroupTextHasTheLastWord;
+    { --- G4: formats (#275) and kinds (#276) of aggregate --- }
+    procedure TestAggregateFormatWritesTheFooterBand;
+    procedure TestAggregateFormatWritesGroupRowsAndFooters;
+    procedure TestEmptyAggregateFormatKeepsTodaysText;
+    procedure TestOnGetGroupFooterTextHasTheLastWord;
+    procedure TestAggregateFormatStreamsAndIsAssigned;
+    procedure TestAnUndoneColumnDeleteKeepsItsAggregateFormat;
   end;
 
 implementation
@@ -1112,6 +1123,172 @@ begin
   FTextSeen := '';
   AssertEquals('the event decides', 'X1', G.GroupCaption(1));
   AssertEquals('and it saw the formatted text', 'B  (2)', FTextSeen);
+end;
+
+{ ==== G4: formats (#275) and kinds (#276) of aggregate ==== }
+
+procedure TTyGridGroupsTest.HookGroupFooterText(Sender: TObject; ACol, AGroupIndex: Integer;
+  var AText: string);
+begin
+  if AText = '' then Exit;
+  FTextSeen := FTextSeen + Format('%d/%d=%s;', [ACol, AGroupIndex, AText]);
+  AText := '<' + AText + '>';
+end;
+
+{ Red if FooterText ignores the column's AggregateFormat, or keeps the prefix with it. }
+procedure TTyGridGroupsTest.TestAggregateFormatWritesTheFooterBand;
+var
+  G: TGroupGrid;
+  c: TTyGridColumn;
+begin
+  G := NewRegionGrid;
+  G.Cells[1, 0] := '1000.5';
+  c := G.Header.Columns.Items[1] as TTyGridColumn;
+  c.Aggregate := gagSum;
+  AssertEquals('precondition: today''s text', rsGridSumPrefix + FormatFloat('0.##', 1053.5),
+    G.FooterText(1));
+  c.AggregateFormat := 'Total: #,##0.00';
+  AssertEquals('the format writes it, without the prefix',
+    FormatFloat('Total: #,##0.00', 1053.5), G.FooterText(1));
+  c.Aggregate := gagCount;
+  c.AggregateFormat := '0 "rows"';
+  AssertEquals('a count too', FormatFloat('0 "rows"', 5), G.FooterText(1));
+end;
+
+{ Red if GroupFooterText ignores AggregateFormat (on the heading and on footer rows). }
+procedure TTyGridGroupsTest.TestAggregateFormatWritesGroupRowsAndFooters;
+var
+  G: TGroupGrid;
+  c: TTyGridColumn;
+  B: TBGRABitmap;
+  r: TRect;
+  plain, formatted: Integer;
+begin
+  G := NewRegionGrid;
+  c := G.Header.Columns.Items[1] as TTyGridColumn;
+  c.Aggregate := gagSum;
+  G.GroupByColumn(0);
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('precondition', rsGridSumPrefix + '60', G.GroupFooterText(0, 1));
+  r := G.RowRectAt(FirstPosOf(G, grkGroupFooter, 0));
+  B := G.Render;
+  try
+    plain := InkIn(B, Rect(G.ColLeft(1), r.Top, G.ColLeft(1) + G.ColWidth(1), r.Bottom));
+  finally
+    B.Free;
+  end;
+  c.AggregateFormat := '0.000';
+  AssertEquals('formatted', FormatFloat('0.000', 60), G.GroupFooterText(0, 1));
+  B := G.Render;
+  try
+    formatted := InkIn(B, Rect(G.ColLeft(1), r.Top, G.ColLeft(1) + G.ColWidth(1), r.Bottom));
+  finally
+    B.Free;
+  end;
+  AssertTrue(Format('the footer row draws the new text (%d vs %d)', [plain, formatted]),
+    plain <> formatted);
+end;
+
+{ Red if an empty AggregateFormat changes the text of today. }
+procedure TTyGridGroupsTest.TestEmptyAggregateFormatKeepsTodaysText;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.Cells[1, 0] := '10.256';
+  G.SetColumnAggregate(1, gagAvg);
+  G.SetColumnAggregate(2, gagCount);
+  G.GroupByColumn(0);
+  AssertEquals('band: prefix and 0.##', rsGridAvgPrefix + FormatFloat('0.##', 63.256 / 5),
+    G.FooterText(1));
+  AssertEquals('band count', rsGridCountPrefix + IntToStr(Round(G.AggregateValue(2))),
+    G.FooterText(2));
+  AssertEquals('group: prefix and 0.##', rsGridAvgPrefix + FormatFloat('0.##', 60.256 / 3),
+    G.GroupFooterText(0, 1));
+  AssertEquals('group count', rsGridCountPrefix + '3', G.GroupFooterText(0, 2));
+end;
+
+{ Red if OnGetGroupFooterText is not called with the computed text, the column and the
+  group, or is not the last word -- on the heading, in the caption's argument 3. }
+procedure TTyGridGroupsTest.TestOnGetGroupFooterTextHasTheLastWord;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  G.OnGetGroupFooterText := @HookGroupFooterText;
+  FTextSeen := '';
+  AssertEquals('the event decides', '<' + rsGridSumPrefix + '3>', G.GroupFooterText(1, 1));
+  AssertEquals('it saw column, group and the computed text',
+    '1/1=' + rsGridSumPrefix + '3;', FTextSeen);
+  G.GroupRowFormat := '%0:s %3:s';
+  AssertEquals('the caption''s subtotals are the event''s', 'A <' + rsGridSumPrefix + '60>',
+    G.GroupCaption(0));
+  AssertEquals('the footer band is not its business', rsGridSumPrefix + '63', G.FooterText(1));
+end;
+
+{ Red if AggregateFormat is not published, is written when empty, or is not copied by
+  Assign. }
+procedure TTyGridGroupsTest.TestAggregateFormatStreamsAndIsAssigned;
+var
+  Src, Dst: TGroupHostForm;
+  MS: TMemoryStream;
+  Txt: TStringStream;
+  c, d: TTyGridColumn;
+begin
+  Src := TGroupHostForm.CreateNew(nil);
+  Dst := TGroupHostForm.CreateNew(nil);
+  MS := TMemoryStream.Create;
+  Txt := TStringStream.Create('');
+  try
+    Src.Name := 'GroupHost2';
+    Src.Grid := TTyStringGrid.Create(Src);
+    Src.Grid.Name := 'Grid';
+    Src.Grid.Parent := Src;
+    Src.Grid.Header.Columns.Add;
+    c := Src.Grid.Header.Columns.Add as TTyGridColumn;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    ObjectBinaryToText(MS, Txt);
+    AssertEquals('empty is not written', 0, Pos('AggregateFormat', Txt.DataString));
+
+    c.AggregateFormat := '#,##0.00';
+    MS.Clear;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    d := (Dst.FindComponent('Grid') as TTyStringGrid).Header.Columns.Items[1] as TTyGridColumn;
+    AssertEquals('read back', '#,##0.00', d.AggregateFormat);
+
+    d := TTyGridColumn.Create(nil);
+    try
+      d.Assign(c);
+      AssertEquals('Assign copies it', '#,##0.00', d.AggregateFormat);
+    finally
+      d.Free;
+    end;
+  finally
+    Txt.Free;
+    MS.Free;
+    Dst.Free;
+    Src.Free;
+  end;
+end;
+
+{ Red if the column snapshot a delete keeps for its undo leaves AggregateFormat out. }
+procedure TTyGridGroupsTest.TestAnUndoneColumnDeleteKeepsItsAggregateFormat;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  (G.Header.Columns.Items[1] as TTyGridColumn).AggregateFormat := '#,##0.0';
+  G.DeleteColumn(1);
+  AssertEquals('precondition: three columns', 3, G.Header.Columns.Count);
+  G.Undo;
+  AssertEquals('the column is back', 4, G.Header.Columns.Count);
+  AssertEquals('with its format', '#,##0.0',
+    (G.Header.Columns.Items[1] as TTyGridColumn).AggregateFormat);
 end;
 
 initialization
