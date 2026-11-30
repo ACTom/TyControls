@@ -631,6 +631,11 @@ type
     var ALevel: Integer) of object;
   TTyGridHasChildrenEvent = procedure(Sender: TObject; ARow: Integer;
     var AHas: Boolean) of object;
+  { #279: a tree node is about to expand or collapse (AAllow := False keeps it as it is),
+    or has. ARow is a data row. }
+  TTyGridNodeAllowEvent = procedure(Sender: TObject; ARow: Integer;
+    var AAllow: Boolean) of object;
+  TTyGridNodeEvent = procedure(Sender: TObject; ARow: Integer) of object;
 
   { 拖填充柄产生的一次填充。宿主可以接管(自定义序列、跨列规则等):
     置 AHandled := True 之后控件就不再动数据了。 }
@@ -2521,6 +2526,14 @@ type
     { set while a physical sort takes the order of every row, collapsed or not }
     FTreeOrderIgnoresCollapse: Boolean;
     FTreeFilterMode: TTyGridTreeFilterMode;
+    { #279: the nodes one call changed, told after the order is rebuilt once for all }
+    FOnNodeExpanding:  TTyGridNodeAllowEvent;
+    FOnNodeCollapsing: TTyGridNodeAllowEvent;
+    FOnNodeExpanded:   TTyGridNodeEvent;
+    FOnNodeCollapsed:  TTyGridNodeEvent;
+    FNodeChangeDepth:  Integer;
+    FNodeChangeCount:  Integer;
+    FNodeChanges:      array of record Row: Integer; Collapsed: Boolean; end;
     FFilterText: TStringList;
     FColFilters: TStringList;     { 列索引 -> 过滤文本(包含匹配,不区分大小写) }
     FValFilters: TStringList;     { 列索引 -> 允许值集合(换行分隔);空 = 该列不按值过滤 }
@@ -2992,6 +3005,13 @@ type
     procedure SetNodeCollapsedFlag(ARow: Integer; AValue: Boolean; ARecord: Boolean);
     { the data rows whose flag is set, ascending }
     function  CollapsedNodeRows: TTyIntArray;
+    { #279: one call that expands or collapses nodes runs between these two. SetNodeState
+      asks the host and, when allowed and the state really changes, sets it and remembers
+      the node; the outermost EndNodeChanges rebuilds the order once and then tells the host
+      about every node it remembered. }
+    procedure BeginNodeChanges;
+    procedure EndNodeChanges;
+    function  SetNodeState(ARow: Integer; ACollapse: Boolean): Boolean;
     procedure HandleAttrChanging(const AKey: string);
     function  SnapshotAttr(const AKey: string): TTyGridAttrSnapshot;
     procedure RestoreAttr(const AKey: string; const ASnap: TTyGridAttrSnapshot);
@@ -3248,6 +3268,17 @@ type
     function  NodeCollapsedOf(ARow: Integer): Boolean; override;
     procedure ExpandAllNodes;
     procedure CollapseAllNodes;
+    { #279. Expand / collapse one node; ARecursive does the same to every node under it.
+      ExpandNodesToLevel: nodes of a level below ALevel end expanded, the rest collapsed
+      (0 collapses all). Every node whose state really changes -- whichever of these, the
+      toggle, the click, ExpandAllNodes or CollapseAllNodes changed it -- is asked first
+      (OnNodeExpanding / OnNodeCollapsing; a refused node keeps its state, the others go on)
+      and told after (OnNodeExpanded / OnNodeCollapsed), once the order has been rebuilt for
+      the whole call. A host may add a node's rows inside OnNodeExpanding, below the node:
+      the tree is read again and the node stays the one that expands. }
+    procedure ExpandNode(ARow: Integer; ARecursive: Boolean = False);
+    procedure CollapseNode(ARow: Integer; ARecursive: Boolean = False);
+    procedure ExpandNodesToLevel(ALevel: Integer);
 
     { --- 内嵌筛选行 ---
       在筛选行里打的**表达式**(`>100`、`a..b`、`x;y`……见 TyGridParseFilterExpr)。
@@ -3684,6 +3715,13 @@ type
     { #270: which rows a filter shows when there is a tree column. See TTyGridTreeFilterMode. }
     property TreeFilterMode: TTyGridTreeFilterMode
       read FTreeFilterMode write SetTreeFilterMode default tfmWithAncestors;
+    { #279: see ExpandNode. }
+    property OnNodeExpanding: TTyGridNodeAllowEvent
+      read FOnNodeExpanding write FOnNodeExpanding;
+    property OnNodeCollapsing: TTyGridNodeAllowEvent
+      read FOnNodeCollapsing write FOnNodeCollapsing;
+    property OnNodeExpanded: TTyGridNodeEvent read FOnNodeExpanded write FOnNodeExpanded;
+    property OnNodeCollapsed: TTyGridNodeEvent read FOnNodeCollapsed write FOnNodeCollapsed;
     { 列头下面一条**内嵌筛选行**:每列一个输入位,打进去就按那一列筛。
       支持 `>100` `<=5` `<>x` `a..b`,`;` 分隔的多个条件之间是 OR。
       它是自己一条带,不是数据行 —— 行数、寻址、导出都不受影响。 }
@@ -3882,6 +3920,10 @@ type
     property OnGetNodeLevel;
     property OnGetHasChildren;
     property TreeFilterMode;
+    property OnNodeExpanding;
+    property OnNodeCollapsing;
+    property OnNodeExpanded;
+    property OnNodeCollapsed;
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;
@@ -12387,36 +12429,189 @@ begin
   SetLength(Result, n);
 end;
 
+procedure TTyCustomStringGrid.BeginNodeChanges;
+begin
+  if FNodeChangeDepth = 0 then FNodeChangeCount := 0;
+  Inc(FNodeChangeDepth);
+end;
+
+procedure TTyCustomStringGrid.EndNodeChanges;
+var
+  told: array of record Row: Integer; Collapsed: Boolean; end;
+  i: Integer;
+begin
+  Dec(FNodeChangeDepth);
+  if FNodeChangeDepth > 0 then Exit;
+  if FNodeChangeCount = 0 then Exit;
+  { taken before telling: a host that changes nodes from the event starts a call of its own }
+  SetLength(told, FNodeChangeCount);
+  for i := 0 to FNodeChangeCount - 1 do
+  begin
+    told[i].Row := FNodeChanges[i].Row;
+    told[i].Collapsed := FNodeChanges[i].Collapsed;
+  end;
+  FNodeChangeCount := 0;
+  InvalidateOrder;
+  UpdateScrollBars;
+  Invalidate;
+  EnsureOrder;          { once for the whole call, before the host hears of it }
+  for i := 0 to High(told) do
+    if told[i].Collapsed then
+    begin
+      if Assigned(FOnNodeCollapsed) then FOnNodeCollapsed(Self, told[i].Row);
+    end
+    else if Assigned(FOnNodeExpanded) then FOnNodeExpanded(Self, told[i].Row);
+end;
+
+function TTyCustomStringGrid.SetNodeState(ARow: Integer; ACollapse: Boolean): Boolean;
+var
+  allow: Boolean;
+  n: Integer;
+begin
+  Result := False;
+  if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
+  if NodeCollapsed(ARow) = ACollapse then Exit;        { no change, no event }
+  if not NodeHasChildren(ARow) then
+  begin
+    { a flag left on a row that has no children now: dropped without a word }
+    if not ACollapse then SetNodeCollapsedFlag(ARow, False, False);
+    Exit;
+  end;
+  allow := True;
+  if ACollapse then
+  begin
+    if Assigned(FOnNodeCollapsing) then FOnNodeCollapsing(Self, ARow, allow);
+  end
+  else if Assigned(FOnNodeExpanding) then
+    { the host may add the node's rows here, below it: they move what is after ARow,
+      not ARow, and the tree index is read again on the next question }
+    FOnNodeExpanding(Self, ARow, allow);
+  if not allow then Exit;
+  if (ARow >= RowCount) or (NodeCollapsed(ARow) = ACollapse) then Exit;
+  SetNodeCollapsedFlag(ARow, ACollapse, False);
+  n := FNodeChangeCount;
+  if n >= Length(FNodeChanges) then SetLength(FNodeChanges, 2 * n + 8);
+  FNodeChanges[n].Row := ARow;
+  FNodeChanges[n].Collapsed := ACollapse;
+  FNodeChangeCount := n + 1;
+  Result := True;
+end;
+
+procedure TTyCustomStringGrid.ExpandNode(ARow: Integer; ARecursive: Boolean);
+var
+  r, lv: Integer;
+begin
+  if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
+  BeginNodeChanges;
+  try
+    SetNodeState(ARow, False);
+    if ARecursive then
+    begin
+      { the subtree is the rows after ARow that are deeper; asked again each step, since
+        an expanding node may add rows }
+      lv := NodeLevelOf(ARow);
+      r := ARow + 1;
+      while (r < RowCount) and (NodeLevelOf(r) > lv) do
+      begin
+        SetNodeState(r, False);
+        Inc(r);
+      end;
+    end;
+  finally
+    EndNodeChanges;
+  end;
+end;
+
+procedure TTyCustomStringGrid.CollapseNode(ARow: Integer; ARecursive: Boolean);
+var
+  r, lv: Integer;
+begin
+  if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
+  BeginNodeChanges;
+  try
+    SetNodeState(ARow, True);
+    if ARecursive then
+    begin
+      lv := NodeLevelOf(ARow);
+      r := ARow + 1;
+      while (r < RowCount) and (NodeLevelOf(r) > lv) do
+      begin
+        SetNodeState(r, True);
+        Inc(r);
+      end;
+    end;
+  finally
+    EndNodeChanges;
+  end;
+end;
+
+procedure TTyCustomStringGrid.ExpandNodesToLevel(ALevel: Integer);
+var
+  r: Integer;
+begin
+  if TreeColumn < 0 then Exit;
+  BeginNodeChanges;
+  try
+    r := 0;
+    while r < RowCount do
+    begin
+      if NodeHasChildren(r) then SetNodeState(r, NodeLevelOf(r) >= ALevel);
+      Inc(r);
+    end;
+  finally
+    EndNodeChanges;
+  end;
+end;
+
 procedure TTyCustomStringGrid.ToggleNode(ARow: Integer);
 begin
   if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
   if not NodeHasChildren(ARow) then Exit;     { 没孩子的行没有折叠状态 }
-  SetNodeCollapsedFlag(ARow, not NodeCollapsed(ARow), False);
-  InvalidateOrder;
-  UpdateScrollBars;
-  Invalidate;
+  BeginNodeChanges;
+  try
+    SetNodeState(ARow, not NodeCollapsed(ARow));
+  finally
+    EndNodeChanges;
+  end;
 end;
 
 procedure TTyCustomStringGrid.ExpandAllNodes;
+var
+  r: Integer;
 begin
   if FTreeCollapsedCount = 0 then Exit;
-  SetLength(FTreeCollapsedRows, 0);
-  FTreeCollapsedCount := 0;
-  InvalidateOrder;
-  UpdateScrollBars;
-  Invalidate;
+  BeginNodeChanges;
+  try
+    { row by row rather than from a list: a node that expands may add rows below it,
+      and the flags after it move with them }
+    r := 0;
+    while (r < Length(FTreeCollapsedRows)) and (FTreeCollapsedCount > 0) do
+    begin
+      if FTreeCollapsedRows[r] then SetNodeState(r, False);
+      Inc(r);
+    end;
+  finally
+    EndNodeChanges;
+  end;
 end;
 
 procedure TTyCustomStringGrid.CollapseAllNodes;
 var
-  i: Integer;
+  r: Integer;
 begin
   if TreeColumn < 0 then Exit;
-  for i := 0 to RowCount - 1 do
-    SetNodeCollapsedFlag(i, NodeHasChildren(i), False);
-  InvalidateOrder;
-  UpdateScrollBars;
-  Invalidate;
+  BeginNodeChanges;
+  try
+    r := 0;
+    while r < RowCount do
+    begin
+      if NodeHasChildren(r) then SetNodeState(r, True)
+      else if NodeCollapsed(r) then SetNodeCollapsedFlag(r, False, False);   { stale }
+      Inc(r);
+    end;
+  finally
+    EndNodeChanges;
+  end;
 end;
 
 procedure TTyCustomStringGrid.BeginFilterEdit(ACol: Integer);

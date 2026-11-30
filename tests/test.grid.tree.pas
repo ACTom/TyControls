@@ -43,6 +43,17 @@ type
     FG: TTreeGrid;
     FLevels: array of Integer;
     FLevelCalls: Integer;
+    { T3: what the node events saw }
+    FLog: string;
+    FRefuse: Integer;         { the row the ...ing events refuse; -1 none }
+    FLazyRow: Integer;        { the row whose OnNodeExpanding adds two children; -1 none }
+    FShownAtEvent: string;    { DisplayRowCount seen by each ...ed event }
+    procedure NodeExpanding(Sender: TObject; ARow: Integer; var AAllow: Boolean);
+    procedure NodeCollapsing(Sender: TObject; ARow: Integer; var AAllow: Boolean);
+    procedure NodeExpanded(Sender: TObject; ARow: Integer);
+    procedure NodeCollapsed(Sender: TObject; ARow: Integer);
+    procedure HasChildrenLazy(Sender: TObject; ARow: Integer; var AHas: Boolean);
+    procedure HookEvents;
     procedure LevelFromCell(Sender: TObject; ARow: Integer; var ALevel: Integer);
     procedure LevelFromArray(Sender: TObject; ARow: Integer; var ALevel: Integer);
     procedure LevelZero(Sender: TObject; ARow: Integer; var ALevel: Integer);
@@ -95,6 +106,18 @@ type
     procedure TestFilterUnderACollapsedNodeStaysHidden;
     procedure TestGroupedGridKeepsItsFlatOrder;
     procedure TestTreeFilterModeStreams;
+    { T3: expanding and collapsing from code, with events (#279) }
+    procedure TestExpandNodeExpandsOnlyThatNode;
+    procedure TestExpandNodeRecursiveExpandsTheSubtree;
+    procedure TestCollapseNodeRecursiveCollapsesTheSubtree;
+    procedure TestExpandToLevel;
+    procedure TestExpandingCanBeRefused;
+    procedure TestCollapsingCanBeRefused;
+    procedure TestEventsFireOncePerChangedNode;
+    procedure TestNoEventWhenNothingChanges;
+    procedure TestTheEventsComeAfterTheOrderIsRebuilt;
+    procedure TestRowsInsertedWhileExpandingLandUnderTheNode;
+    procedure TestAClickOnTheMarkFiresTheEvents;
   end;
 
 implementation
@@ -707,6 +730,220 @@ begin
     txt.Free;
     ms.Free;
   end;
+end;
+
+{ ---- T3 ---- }
+
+procedure TTyGridTreeTest.NodeExpanding(Sender: TObject; ARow: Integer; var AAllow: Boolean);
+var lv: Integer;
+begin
+  FLog := FLog + 'E' + IntToStr(ARow) + ' ';
+  if ARow = FRefuse then AAllow := False;
+  if ARow = FLazyRow then
+  begin
+    { a node loaded on demand: its two children are added now, below it }
+    lv := FG.NodeLevelOf(ARow);
+    FG.InsertRow(ARow + 1);
+    FG.InsertRow(ARow + 1);
+    FG.Cells[0, ARow + 1] := 'lazy1';
+    FG.Cells[1, ARow + 1] := IntToStr(lv + 1);
+    FG.Cells[0, ARow + 2] := 'lazy2';
+    FG.Cells[1, ARow + 2] := IntToStr(lv + 1);
+  end;
+end;
+
+procedure TTyGridTreeTest.NodeCollapsing(Sender: TObject; ARow: Integer; var AAllow: Boolean);
+begin
+  FLog := FLog + 'C' + IntToStr(ARow) + ' ';
+  if ARow = FRefuse then AAllow := False;
+end;
+
+procedure TTyGridTreeTest.NodeExpanded(Sender: TObject; ARow: Integer);
+begin
+  FLog := FLog + 'e' + IntToStr(ARow) + ' ';
+  FShownAtEvent := FShownAtEvent + IntToStr(FG.DisplayRowCount) + ' ';
+end;
+
+procedure TTyGridTreeTest.NodeCollapsed(Sender: TObject; ARow: Integer);
+begin
+  FLog := FLog + 'c' + IntToStr(ARow) + ' ';
+  FShownAtEvent := FShownAtEvent + IntToStr(FG.DisplayRowCount) + ' ';
+end;
+
+procedure TTyGridTreeTest.HasChildrenLazy(Sender: TObject; ARow: Integer; var AHas: Boolean);
+begin
+  { row FLazyRow says it has children though none are loaded yet }
+  HasChildrenFromCells(Sender, ARow, AHas);
+  if FG.Cells[0, ARow] = 'n2' then AHas := True;
+end;
+
+procedure TTyGridTreeTest.HookEvents;
+begin
+  FLog := '';
+  FShownAtEvent := '';
+  FRefuse := -1;
+  FLazyRow := -1;
+  FG.OnNodeExpanding := @NodeExpanding;
+  FG.OnNodeCollapsing := @NodeCollapsing;
+  FG.OnNodeExpanded := @NodeExpanded;
+  FG.OnNodeCollapsed := @NodeCollapsed;
+end;
+
+{ levels 0 1 2 3 2 1 0 1: nodes with children are 0 (level 0), 1 (1), 2 (2) and 6 (0) }
+const FOUR: array[0..7] of Integer = (0, 1, 2, 3, 2, 1, 0, 1);
+
+{ Breaks when ExpandNode does nothing, or opens more than the node. }
+procedure TTyGridTreeTest.TestExpandNodeExpandsOnlyThatNode;
+begin
+  MakeTree(FOUR);
+  FG.CollapseAllNodes;
+  FG.ExpandNode(0);
+  AssertEquals('only row 0 opened', '1,2,6', CollapsedRows);
+  AssertEquals('0,1,5,6', Shown);
+  FG.ExpandNode(3);      { a leaf: nothing }
+  AssertEquals('1,2,6', CollapsedRows);
+end;
+
+{ Breaks when ARecursive does not reach every node under the node. }
+procedure TTyGridTreeTest.TestExpandNodeRecursiveExpandsTheSubtree;
+begin
+  MakeTree(FOUR);
+  FG.CollapseAllNodes;
+  FG.ExpandNode(0, True);
+  AssertEquals('row 0 and all under it; row 6 is not under it', '6', CollapsedRows);
+end;
+
+{ Breaks when CollapseNode does nothing, or ARecursive does not reach the subtree. }
+procedure TTyGridTreeTest.TestCollapseNodeRecursiveCollapsesTheSubtree;
+begin
+  MakeTree(FOUR);
+  FG.CollapseNode(1);
+  AssertEquals('just row 1', '1', CollapsedRows);
+  FG.ExpandAllNodes;
+  FG.CollapseNode(0, True);
+  AssertEquals('row 0 and its subtree, not row 6', '0,1,2', CollapsedRows);
+  AssertEquals('0,6,7', Shown);
+end;
+
+{ Breaks when ExpandNodesToLevel takes the wrong side of ALevel. }
+procedure TTyGridTreeTest.TestExpandToLevel;
+begin
+  MakeTree(FOUR);
+  FG.ExpandNodesToLevel(0);
+  AssertEquals('0 collapses all', '0,1,2,6', CollapsedRows);
+  FG.ExpandNodesToLevel(1);
+  AssertEquals('level 0 open', '1,2', CollapsedRows);
+  AssertEquals('0,1,5,6,7', Shown);
+  FG.ExpandNodesToLevel(2);
+  AssertEquals('levels 0 and 1 open', '2', CollapsedRows);
+  FG.ExpandNodesToLevel(1);
+  AssertEquals('and back', '1,2', CollapsedRows);
+end;
+
+{ Breaks when OnNodeExpanding cannot refuse, or a refusal stops the other nodes. }
+procedure TTyGridTreeTest.TestExpandingCanBeRefused;
+begin
+  MakeTree(FOUR);
+  FG.CollapseAllNodes;
+  HookEvents;
+  FRefuse := 2;
+  FG.ExpandAllNodes;
+  AssertEquals('row 2 refused, the others opened', '2', CollapsedRows);
+  AssertTrue('the refused one is not told it expanded: ' + FLog, Pos('e2 ', FLog) = 0);
+  AssertTrue('the others are: ' + FLog, Pos('e6 ', FLog) > 0);
+  FLog := '';
+  FG.ToggleNode(2);
+  AssertEquals('the toggle is refused too', '2', CollapsedRows);
+  AssertEquals('E2 ', FLog);
+end;
+
+{ Breaks when OnNodeCollapsing cannot refuse. }
+procedure TTyGridTreeTest.TestCollapsingCanBeRefused;
+begin
+  MakeTree(FOUR);
+  HookEvents;
+  FRefuse := 0;
+  FG.CollapseAllNodes;
+  AssertEquals('row 0 refused', '1,2,6', CollapsedRows);
+  AssertTrue(FLog, Pos('c0 ', FLog) = 0);
+  FG.CollapseNode(0);
+  AssertEquals('still refused', '1,2,6', CollapsedRows);
+end;
+
+{ Breaks when ExpandAllNodes skips the events, or tells a node twice or one that did not change. }
+procedure TTyGridTreeTest.TestEventsFireOncePerChangedNode;
+begin
+  MakeTree(FOUR);
+  FG.CollapseNode(0);
+  FG.CollapseNode(2);
+  FG.CollapseNode(6);
+  HookEvents;
+  FG.ExpandAllNodes;
+  AssertEquals('three pairs, asked before and told after', 'E0 E2 E6 e0 e2 e6 ', FLog);
+  FLog := '';
+  FG.CollapseAllNodes;
+  AssertEquals('C0 C1 C2 C6 c0 c1 c2 c6 ', FLog);
+  FLog := '';
+  FG.ToggleNode(1);
+  AssertEquals('a toggle is one change', 'E1 e1 ', FLog);
+end;
+
+{ Breaks when an event fires for a node whose state does not change. }
+procedure TTyGridTreeTest.TestNoEventWhenNothingChanges;
+begin
+  MakeTree(FOUR);
+  HookEvents;
+  FG.ExpandNode(0);          { already open }
+  FG.ExpandAllNodes;         { all open }
+  FG.CollapseNode(3);        { a leaf }
+  FG.ExpandNodesToLevel(9);  { all open already }
+  AssertEquals('', FLog);
+  FG.CollapseAllNodes;
+  FLog := '';
+  FG.CollapseAllNodes;
+  FG.ExpandNodesToLevel(0);
+  AssertEquals('', FLog);
+end;
+
+{ Breaks when the ...ed events fire before the order is rebuilt. }
+procedure TTyGridTreeTest.TestTheEventsComeAfterTheOrderIsRebuilt;
+begin
+  MakeTree(FOUR);
+  HookEvents;
+  FG.CollapseAllNodes;
+  AssertEquals('each collapsed event sees the final order: rows 0 and 6',
+    '2 2 2 2 ', FShownAtEvent);
+end;
+
+{ Breaks when rows the host adds inside OnNodeExpanding are not read as the node's children,
+  or the node that ends expanded is another one. }
+procedure TTyGridTreeTest.TestRowsInsertedWhileExpandingLandUnderTheNode;
+begin
+  MakeTree([0, 1, 1, 0, 1]);
+  FG.OnGetHasChildren := @HasChildrenLazy;
+  FG.CollapseNode(2);        { 'n2' has no rows yet, but says it has children }
+  AssertEquals('precondition', '2', CollapsedRows);
+  HookEvents;
+  FLazyRow := 2;
+  FG.ExpandNode(2);
+  AssertEquals('n2 is still row 2 and open', '', CollapsedRows);
+  AssertEquals('n2', FG.Cells[0, 2]);
+  AssertEquals('its two new rows are its children', 2, FG.NodeChildCount(2));
+  AssertEquals(2, FG.NodeParent(4));
+  AssertEquals('shown under it', '0,1,2,3,4,5,6', Shown);
+  AssertEquals('told about row 2', 'E2 e2 ', FLog);
+end;
+
+{ Breaks when the mark's click does not go through the events. }
+procedure TTyGridTreeTest.TestAClickOnTheMarkFiresTheEvents;
+var r: TRect;
+begin
+  MakeTree(FOUR);
+  HookEvents;
+  r := FG.TreeToggleRect(1);
+  FG.ClickAt((r.Left + r.Right) div 2, (r.Top + r.Bottom) div 2);
+  AssertEquals('collapsed by the click', '1', CollapsedRows);
+  AssertEquals('C1 c1 ', FLog);
 end;
 
 initialization
