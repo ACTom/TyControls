@@ -148,8 +148,8 @@ msgid "The \"Notes\" column is long — tick word wrap first, then auto row heig
 msgstr "「备注」列内容很长 —— 先勾换行,再点自动行高"
 
 #: tmainform.pgsort.caption
-msgid "Sort · filter · group"
-msgstr "排序 · 筛选 · 分组"
+msgid "Sort · filter"
+msgstr "排序 · 筛选"
 
 #: tmainform.lblsorthint.caption
 msgid "Click a header to sort (asc → desc → clear) · **Shift+click** a header to add a secondary sort column, the header shows 1/2/3 order badges · \"Qty\" and \"Amount\" sort numerically, \"Date\" sorts by date (column-level SortKind) · the funnel lights up on a column being filtered"
@@ -191,29 +191,147 @@ msgstr "筛选:"
 msgid "Clear filter"
 msgstr "清除筛选"
 
-#: tmainform.btngroup.caption
-msgid "Group by region"
-msgstr "按大区分组"
-
-#: tmainform.btnexpandall.caption
-msgid "Expand all"
-msgstr "全部展开"
-
-#: tmainform.btncollapseall.caption
-msgid "Collapse"
-msgstr "全部折叠"
-
-#: tmainform.btngroup2.caption
-msgid "Group region+product"
-msgstr "按大区 + 产品分组"
-
 #: tmainform.chkfilterrow.caption
 msgid "Filter"
 msgstr "筛选行"
 
-#: tmainform.chktree.caption
+#: tmainform.pgtree.caption
 msgid "Tree column"
 msgstr "树形列"
+
+#: tmainform.lbltreehint.caption
+msgid "The levels come from OnGetNodeLevel, the grid holds no tree · click a header to sort: every row stays under its parent · type in the filter row: a match keeps its ancestors · Alt+Right / Alt+Left expand and collapse the node under the cursor, a double-click toggles it · the switches only write --grid-tree-* tokens into the grid's StyleOverride (the line below shows them)"
+msgstr "层级由 OnGetNodeLevel 回答,表格自己不持有树 · 点列头排序:每一行都留在它的父行下面 · 在筛选行里输入:匹配的行连同它的祖先一起留下 · Alt+→ / Alt+← 展开、折叠光标所在的节点,双击也能切换 · 这几个开关只是把 --grid-tree-* 令牌写进表格的 StyleOverride(下面一行就是写进去的内容)"
+
+#: tmainform.lbltreelines.caption
+msgid "Tree lines:"
+msgstr "树线:"
+
+#: tmainform.lbltreestyle.caption
+msgid "Style:"
+msgstr "线型:"
+
+#: tmainform.lbltreemark.caption
+msgid "Mark:"
+msgstr "符号:"
+
+#: tmainform.chktreeroot.caption
+msgid "Show root level"
+msgstr "根级显示符号"
+
+#: tmainform.chktreefilter.caption
+msgid "Filter row"
+msgstr "筛选行"
+
+#: tmainform.btntreeexpand.caption
+#: tmainform.btngrpexpand.caption
+msgid "Expand all"
+msgstr "全部展开"
+
+#: tmainform.btntreecollapse.caption
+#: tmainform.btngrpcollapse.caption
+msgid "Collapse all"
+msgstr "全部折叠"
+
+#: tmainform.lbltreeto.caption
+msgid "Show down to:"
+msgstr "展开到:"
+
+#: tmainform.btntreelevel1.caption
+msgid "Countries"
+msgstr "国家"
+
+#: tmainform.btntreelevel2.caption
+msgid "Cities"
+msgstr "城市"
+
+#: tmainform.btntreelevel3.caption
+msgid "Shops"
+msgstr "门店"
+
+#: tmainform.lbltreeevent.caption
+msgid "Expand or collapse a node: OnNodeExpanded / OnNodeCollapsed say so here"
+msgstr "展开或折叠一个节点:OnNodeExpanded / OnNodeCollapsed 会在这里报告"
+
+#: tmainform.gridtree.header.columns.name
+msgid "Name"
+msgstr "名称"
+
+#: tmainform.gridtree.header.columns.staff
+msgid "Staff"
+msgstr "人数"
+
+#: tmainform.gridtree.header.columns.orders
+msgid "Orders"
+msgstr "订单数"
+
+#: tmainform.gridtree.header.columns.revenue
+msgid "Revenue"
+msgstr "营业额"
+
+#: tmainform.gridtree.header.columns.avgorder
+msgid "Avg order"
+msgstr "客单价"
+
+#: tmainform.gridtree.header.columns.opened
+msgid "Opened"
+msgstr "开业日期"
+
+#: tmainform.pggroup.caption
+msgid "Grouping"
+msgstr "分组"
+
+#: tmainform.lblgrouphint.caption
+msgid "GroupRowFormat '%2:s: %0:s (%1:d)' names the column · \"Customer\" counts distinct customers (gagCountDistinct) · \"Unit price\" is gagCustom: OnAggregate averages it weighted by quantity · the AggregateFormat '#,##0.00' of \"Amount\" writes its subtotals and total · \"By month\" groups the dates by the month OnGetGroupKey answers · Footers and Subtotals switch between the three looks"
+msgstr "GroupRowFormat '%2:s: %0:s (%1:d)' 让分组行说出列名 · 「客户」数的是不同客户的个数(gagCountDistinct) · 「单价」是 gagCustom:OnAggregate 按数量加权求平均 · 「金额」的 AggregateFormat '#,##0.00' 决定它的小计和总计怎么写 · 「按月」按 OnGetGroupKey 给出的月份给日期分组 · 用「组尾」和「小计」两个开关对比三种样子"
+
+#: tmainform.btngrpregion.caption
+msgid "By region"
+msgstr "按大区"
+
+#: tmainform.btngrprep.caption
+msgid "Region + rep"
+msgstr "大区 + 销售"
+
+#: tmainform.btngrpmonth.caption
+msgid "By month"
+msgstr "按月"
+
+#: tmainform.btngrpnone.caption
+msgid "Ungroup"
+msgstr "取消分组"
+
+#: tmainform.lblgrpfooters.caption
+msgid "Footers:"
+msgstr "组尾:"
+
+#: tmainform.chkgrpsubtotals.caption
+msgid "Subtotals on the group row"
+msgstr "分组行上写小计"
+
+#: tmainform.btngrplevel1.caption
+msgid "Open the outer level"
+msgstr "只展开最外层"
+
+#: tmainform.lblgroupevent.caption
+msgid "Expand or collapse a group: OnGroupExpanded / OnGroupCollapsed say so here"
+msgstr "展开或折叠一个组:OnGroupExpanded / OnGroupCollapsed 会在这里报告"
+
+#: tmainform.gridgroup.header.columns.salesrep
+msgid "Sales rep"
+msgstr "销售"
+
+#: tmainform.gridgroup.header.columns.customer
+msgid "Customer"
+msgstr "客户"
+
+#: tmainform.gridgroup.header.columns.qty
+msgid "Qty"
+msgstr "数量"
+
+#: tmainform.gridgroup.header.columns.unitprice
+msgid "Unit price"
+msgstr "单价"
 
 #: tmainform.pgedit.caption
 msgid "Editing && cell types"
@@ -748,22 +866,6 @@ msgstr "(%d, %d) 已加粗 —— 逐格字体样式，同样进撤销栈"
 msgid "Button cell clicked: (col %d, row %d) — pressing then dragging off the button before releasing does not count"
 msgstr "按钮格被点击：(列 %d, 行 %d) —— 按下后拖出按钮再松手不算数"
 
-#: umain.rsbtngroup2
-msgid "Group region+product"
-msgstr "按大区 + 产品分组"
-
-#: umain.rsbtngroupregion
-msgid "Group by region"
-msgstr "按大区分组"
-
-#: umain.rsbtnungroup
-msgid "Ungroup"
-msgstr "取消分组"
-
-#: umain.rsbtnungroup2
-msgid "Remove grouping"
-msgstr "取消多级分组"
-
 #: umain.rscasechanged
 msgid "The case rule of the order-no. column changed — double-click into edit to see it"
 msgstr "订单号列的大小写规则变了 —— 双击进编辑看看"
@@ -866,10 +968,6 @@ msgstr "已结清"
 #: umain.rscoleta
 msgid "Lead time"
 msgstr "交期"
-
-#: umain.rscollapseall
-msgid "Collapse all — collapse state is kept by **group value**, so it still matches after reordering"
-msgstr "全部折叠 —— 折叠状态按**分组值**记，重排之后仍能对上"
 
 #: umain.rscolmark
 msgid "Mark colour"
@@ -993,10 +1091,6 @@ msgstr "OnGetEditorProp：把 (%d, %d) 的编辑器染成了红字"
 msgid "Enter: open the detail of row %d (Enter while editing still means \"commit and move down\", unchanged)"
 msgstr "Enter：打开第 %d 行的详情（编辑态里的 Enter 仍是「提交并下移」，没变）"
 
-#: umain.rsexpandall
-msgid "Expand all"
-msgstr "全部展开"
-
 #: umain.rsexportedcsvfmt
 #, object-pascal-format
 msgid "Exported %d rows to %s (display order: filtered-out rows do not appear)"
@@ -1059,20 +1153,6 @@ msgstr "周五"
 #, object-pascal-format
 msgid "(%d, %d) got a comment — a small triangle appears top-right, shown on hover; Ctrl+Z to undo"
 msgstr "(%d, %d) 有了批注 —— 右上角出现小三角，悬停显示；Ctrl+Z 可撤销"
-
-#: umain.rsgrouped2note
-msgid "Two-level grouping — subtotals are computed per level; collapse state is tracked by **path**, so the same-named product under different regions does not interfere"
-msgstr "两级分组 —— 小计按层级各算各的；折叠状态按**路径**记，不同大区下的同名产品互不影响"
-
-#: umain.rsgroupednote
-#, object-pascal-format
-msgid "Grouped by region — click a group row to collapse; note the sort column was not swallowed by grouping · the group row's caption comes from GroupRowFormat (%s = the group value, %d = how many rows are in it)"
-msgstr "已按大区分组 —— 点组行可折叠；注意排序列没有被分组吞掉 · 组行的抬头来自 GroupRowFormat（%s = 分组值，%d = 组内行数）"
-
-#: umain.rsgrouprowfmt
-#, object-pascal-format
-msgid "%s   —   %d orders"
-msgstr "%s   —   %d 单"
 
 #: umain.rshdrgroupamount
 msgid "Amount & progress"
@@ -1529,14 +1609,6 @@ msgstr "周日"
 msgid "Thu"
 msgstr "周四"
 
-#: umain.rstreeoff
-msgid "Tree column off"
-msgstr "树形列已关"
-
-#: umain.rstreeon
-msgid "Tree column on — click the triangle in the first column to collapse/expand; the hierarchy is supplied by the host; the control does not own the tree"
-msgstr "树形列已开 —— 点第一列的三角可折叠/展开；层级由宿主提供，控件不持有树"
-
 #: umain.rstue
 msgid "Tue"
 msgstr "周二"
@@ -1554,10 +1626,6 @@ msgstr "已取消加粗"
 msgid "Undone — background colour, row height and merge span come back with it"
 msgstr "已撤销 —— 底色、行高、合并跨度跟着一起回来"
 
-#: umain.rsungrouped
-msgid "Ungrouped"
-msgstr "已取消分组"
-
 #: umain.rsunmerged
 msgid "Unmerged (an existing background colour on the cells is not cleared by association)"
 msgstr "已取消合并（格上原有的底色不会被连带清掉）"
@@ -1574,3 +1642,237 @@ msgstr "周三"
 #: umain.rswelcome
 msgid "Each page demonstrates one feature set — read them left to right"
 msgstr "每页演示一组能力 —— 从左到右挨个看"
+
+#: umain.rstreeapac
+msgid "Asia Pacific"
+msgstr "亚太"
+
+#: umain.rstreeeurope
+msgid "Europe"
+msgstr "欧洲"
+
+#: umain.rstreeamericas
+msgid "Americas"
+msgstr "美洲"
+
+#: umain.rstreechina
+msgid "China"
+msgstr "中国"
+
+#: umain.rstreejapan
+msgid "Japan"
+msgstr "日本"
+
+#: umain.rstreesingapore
+msgid "Singapore"
+msgstr "新加坡"
+
+#: umain.rstreegermany
+msgid "Germany"
+msgstr "德国"
+
+#: umain.rstreefrance
+msgid "France"
+msgstr "法国"
+
+#: umain.rstreeuk
+msgid "United Kingdom"
+msgstr "英国"
+
+#: umain.rstreeusa
+msgid "United States"
+msgstr "美国"
+
+#: umain.rstreecanada
+msgid "Canada"
+msgstr "加拿大"
+
+#: umain.rstreebrazil
+msgid "Brazil"
+msgstr "巴西"
+
+#: umain.rstreeshanghai
+msgid "Shanghai"
+msgstr "上海"
+
+#: umain.rstreebeijing
+msgid "Beijing"
+msgstr "北京"
+
+#: umain.rstreeshenzhen
+msgid "Shenzhen"
+msgstr "深圳"
+
+#: umain.rstreetokyo
+msgid "Tokyo"
+msgstr "东京"
+
+#: umain.rstreeosaka
+msgid "Osaka"
+msgstr "大阪"
+
+#: umain.rstreesingaporecity
+msgid "Singapore City"
+msgstr "新加坡市"
+
+#: umain.rstreeberlin
+msgid "Berlin"
+msgstr "柏林"
+
+#: umain.rstreemunich
+msgid "Munich"
+msgstr "慕尼黑"
+
+#: umain.rstreeparis
+msgid "Paris"
+msgstr "巴黎"
+
+#: umain.rstreelyon
+msgid "Lyon"
+msgstr "里昂"
+
+#: umain.rstreelondon
+msgid "London"
+msgstr "伦敦"
+
+#: umain.rstreemanchester
+msgid "Manchester"
+msgstr "曼彻斯特"
+
+#: umain.rstreenewyork
+msgid "New York"
+msgstr "纽约"
+
+#: umain.rstreeseattle
+msgid "Seattle"
+msgstr "西雅图"
+
+#: umain.rstreechicago
+msgid "Chicago"
+msgstr "芝加哥"
+
+#: umain.rstreetoronto
+msgid "Toronto"
+msgstr "多伦多"
+
+#: umain.rstreevancouver
+msgid "Vancouver"
+msgstr "温哥华"
+
+#: umain.rstreesaopaulo
+msgid "São Paulo"
+msgstr "圣保罗"
+
+#: umain.rstreeshopfmt
+#, object-pascal-format
+msgid "%s shop %d"
+msgstr "%s %d 号店"
+
+#: umain.rsnodeexpandedfmt
+#, object-pascal-format
+msgid "Expanded: %s  (OnNodeExpanded)"
+msgstr "已展开:%s  (OnNodeExpanded)"
+
+#: umain.rsnodecollapsedfmt
+#, object-pascal-format
+msgid "Collapsed: %s  (OnNodeCollapsed)"
+msgstr "已折叠:%s  (OnNodeCollapsed)"
+
+#: umain.rsnodeschangedfmt
+#, object-pascal-format
+msgid "%d nodes changed, one event each — the last: %s"
+msgstr "变了 %d 个节点，每个各发一次事件 —— 最后一个:%s"
+
+#: umain.rsnonodechanged
+msgid "Nothing changed — every node already was that way, so no event fired"
+msgstr "没有变化 —— 每个节点本来就是这样，所以一个事件也没发"
+
+#: umain.rstreefilteron
+msgid "Filter row on — type Paris under Name, or <20000 under Revenue: the rows that match keep their ancestors (TreeFilterMode = tfmWithAncestors)"
+msgstr "筛选行已开 —— 在「名称」下输入 巴黎，或在「营业额」下输入 <20000:匹配的行连同祖先一起留下(TreeFilterMode = tfmWithAncestors)"
+
+#: umain.rstreefilteroff
+msgid "Filter row off"
+msgstr "筛选行已关"
+
+#: umain.rsrepwang
+msgid "Wang Fang"
+msgstr "王芳"
+
+#: umain.rsrepli
+msgid "Li Na"
+msgstr "李娜"
+
+#: umain.rsrepzhang
+msgid "Zhang Wei"
+msgstr "张伟"
+
+#: umain.rsrepliu
+msgid "Liu Yang"
+msgstr "刘洋"
+
+#: umain.rsrepchen
+msgid "Chen Jie"
+msgstr "陈杰"
+
+#: umain.rsrepyang
+msgid "Yang Min"
+msgstr "杨敏"
+
+#: umain.rsrepzhao
+msgid "Zhao Lei"
+msgstr "赵磊"
+
+#: umain.rsrephuang
+msgid "Huang Li"
+msgstr "黄丽"
+
+#: umain.rscustomerfmt
+#, object-pascal-format
+msgid "Customer %s"
+msgstr "客户 %s"
+
+#: umain.rsweightedavgfmt
+#, object-pascal-format
+msgid "avg %s"
+msgstr "均价 %s"
+
+#: umain.rsgroupedbyregion
+msgid "Grouped by region — GroupByColumns([Region])"
+msgstr "已按大区分组 —— GroupByColumns([大区])"
+
+#: umain.rsgroupedbyrep
+msgid "Grouped by region, then by rep — each level has its own subtotals (and footers)"
+msgstr "先按大区、再按销售分组 —— 每一级都有自己的小计(和组尾)"
+
+#: umain.rsgroupedbymonth
+msgid "Grouped by month — the date column is grouped by the key OnGetGroupKey returns (yyyy-mm), not by the day"
+msgstr "已按月分组 —— 日期列按 OnGetGroupKey 返回的键(yyyy-mm)分组，不是按天"
+
+#: umain.rsungroupednote
+msgid "Not grouped — the footer band at the bottom still totals every row"
+msgstr "未分组 —— 底部的汇总带照样合计所有行"
+
+#: umain.rsgrouplookfmt
+#, object-pascal-format
+msgid "GroupFooters = %s · ShowGroupSubtotals = %s"
+msgstr "组尾 GroupFooters = %s · 分组行小计 ShowGroupSubtotals = %s"
+
+#: umain.rsgroupexpandedfmt
+#, object-pascal-format
+msgid "Group expanded: %s  (OnGroupExpanded)"
+msgstr "组已展开:%s  (OnGroupExpanded)"
+
+#: umain.rsgroupcollapsedfmt
+#, object-pascal-format
+msgid "Group collapsed: %s  (OnGroupCollapsed)"
+msgstr "组已折叠:%s  (OnGroupCollapsed)"
+
+#: umain.rsgroupschangedfmt
+#, object-pascal-format
+msgid "%d groups changed — OnGroupExpanded / OnGroupCollapsed fired once for each"
+msgstr "变了 %d 个组 —— OnGroupExpanded / OnGroupCollapsed 每个组各发一次"
+
+#: umain.rsnogroupchanged
+msgid "Nothing changed — every group already was that way, so no event fired"
+msgstr "没有变化 —— 每个组本来就是这样，所以一个事件也没发"

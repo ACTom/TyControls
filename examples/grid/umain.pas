@@ -7,8 +7,13 @@ unit umain;
     1. 基础与虚拟化 —— 冻结列/固定行、行号槽、汇总带、百万行、稀疏存储、hover、导航
     2. 外观         —— 斑马纹、格线四态与线宽、逐格持久底色、逐格边框、条件着色钩子、
                         表头自绘钩子、列头图标、换行与自动行高
-    3. 排序·筛选·分组 —— 多列排序与顺位徽标、列级排序方式、空值位置、大小写、
-                        条件类型化过滤与漏斗激活态、分组与全展开/折叠
+    3. 排序·筛选   —— 多列排序与顺位徽标、列级排序方式、空值位置、大小写、
+                        条件类型化过滤与漏斗激活态、内嵌筛选行、物理排序
+       树形列       —— 四层的树(大区 › 国家 › 城市 › 门店)、树线三态与线型、
+                        展开符号、根级平铺(全是 StyleOverride 里的令牌)、
+                        展开到第几层、排序不拆树、筛选保留祖先、节点事件
+       分组         —— 单级/两级/按月(OnGetGroupKey)分组、组尾行、分组行小计、
+                        AggregateFormat、去重计数、自定义汇总(OnAggregate)、组事件
     4. 编辑         —— **列级声明**(不接事件)、各种单元格类型、逐格只读、
                         导航跳过只读格、宿主自定义编辑器(EditLink)
     5. 选择·数据·剪贴板 —— 选择模式、离散多选、选区聚合、行的隐藏、批量行操作、
@@ -87,12 +92,30 @@ type
     LblSortHint, LblFilterCol: TTyLabel;
     TbSort1, TbSort2: TTyPanel;
     GridSort: TTyStringGrid;
-    BtnSortQty, BtnSortQtyD, BtnSortAdd, BtnSortClear, BtnFilterClear,
-      BtnGroup, BtnExpandAll, BtnCollapseAll, BtnGroup2: TTyButton;
-    ChkPhysicalSort, ChkFilterRow, ChkTree: TTyCheckBox;
+    BtnSortQty, BtnSortQtyD, BtnSortAdd, BtnSortClear, BtnFilterClear: TTyButton;
+    ChkPhysicalSort, ChkFilterRow: TTyCheckBox;
     ChkBlanksFirst, ChkCaseSens: TTyCheckBox;
     CbFilterCol, CbFilterOp: TTyComboBox;
     EdFilterVal: TTyEdit;
+
+    PgTree: TTyTabSheet;
+    LblTreeHint, LblTreeLines, LblTreeStyle, LblTreeMark, LblTreeTo,
+      LblTreeEvent, LblTreeCss: TTyLabel;
+    TbTree1, TbTree2, TbTree3: TTyPanel;
+    CbTreeLines, CbTreeStyle, CbTreeMark: TTyComboBox;
+    ChkTreeRoot, ChkTreeFilter: TTyCheckBox;
+    BtnTreeExpand, BtnTreeCollapse, BtnTreeLevel1, BtnTreeLevel2,
+      BtnTreeLevel3: TTyButton;
+    GridTree: TTyStringGrid;
+
+    PgGroup: TTyTabSheet;
+    LblGroupHint, LblGrpFooters, LblGroupEvent: TTyLabel;
+    TbGroup1, TbGroup2: TTyPanel;
+    BtnGrpRegion, BtnGrpRep, BtnGrpMonth, BtnGrpNone, BtnGrpExpand,
+      BtnGrpCollapse, BtnGrpLevel1: TTyButton;
+    CbGrpFooters: TTyComboBox;
+    ChkGrpSubtotals: TTyCheckBox;
+    GridGroup: TTyStringGrid;
 
     PgEdit: TTyTabSheet;
     LblEditHint, LblEditTip, LblEditTip2: TTyLabel;
@@ -208,23 +231,38 @@ type
     procedure ChkSortChange(Sender: TObject);
     procedure CbFilterChange(Sender: TObject);
     procedure BtnFilterClearClick(Sender: TObject);
-    procedure BtnGroupClick(Sender: TObject);
-    procedure BtnGroup2Click(Sender: TObject);
     procedure ChkPhysicalSortChange(Sender: TObject);
     procedure ChkFilterRowChange(Sender: TObject);
-    procedure ChkTreeChange(Sender: TObject);
-    procedure TreeNodeLevel(Sender: TObject; ARow: Integer;
-      var ALevel: Integer);
-    procedure TreeHasChildren(Sender: TObject; ARow: Integer;
-      var AHas: Boolean);
     procedure BtnSaveLayoutClick(Sender: TObject);
     procedure BtnLoadLayoutClick(Sender: TObject);
     procedure HandleRowMoveVeto(Sender: TObject; AFrom, ATo: Integer;
       var AAllow: Boolean);
     procedure HandleEditorProp(Sender: TObject; ACol, ARow: Integer;
       AEditor: TControl);
-    procedure BtnExpandAllClick(Sender: TObject);
-    procedure BtnCollapseAllClick(Sender: TObject);
+
+    { 树形列页 }
+    procedure TreeLookChange(Sender: TObject);
+    procedure ChkTreeFilterChange(Sender: TObject);
+    procedure BtnTreeExpandClick(Sender: TObject);
+    procedure BtnTreeCollapseClick(Sender: TObject);
+    procedure BtnTreeLevelClick(Sender: TObject);
+    procedure GridTreeGetNodeLevel(Sender: TObject; ARow: Integer;
+      var ALevel: Integer);
+    procedure GridTreeNodeExpanded(Sender: TObject; ARow: Integer);
+    procedure GridTreeNodeCollapsed(Sender: TObject; ARow: Integer);
+
+    { 分组页 }
+    procedure BtnGrpByClick(Sender: TObject);
+    procedure GroupLookChange(Sender: TObject);
+    procedure BtnGrpExpandClick(Sender: TObject);
+    procedure BtnGrpCollapseClick(Sender: TObject);
+    procedure BtnGrpLevel1Click(Sender: TObject);
+    procedure GridGroupAggregate(Sender: TObject; ACol, AGroupIndex: Integer;
+      const ARows: array of Integer; var AValue: Double; var AText: string);
+    procedure GridGroupGetGroupKey(Sender: TObject; ACol, ARow: Integer;
+      var AKey: string);
+    procedure GridGroupExpanded(Sender: TObject; AGroupIndex: Integer);
+    procedure GridGroupCollapsed(Sender: TObject; AGroupIndex: Integer);
 
     { 页 4 }
     procedure ChkEditChange(Sender: TObject);
@@ -383,6 +421,13 @@ type
     { 「记住版式」存下来的那一串 —— 真实工程里进注册表或配置文件。
       **必须放 private**:表单类的字段区默认是 published,而字符串不能 published。 }
     FSavedLayout: string;
+    { 树形列页的数据:每个**数据行**的层级。树是宿主的 —— 控件只问 OnGetNodeLevel。 }
+    FTreeLevels: array of Integer;
+    { 一次"全部展开"会给每个变了的节点各发一次事件;按钮按这个数报总数。 }
+    FTreeEvents, FGroupEvents: Integer;
+    FTreeLastNode: string;
+    procedure ReportTreeBatch;
+    procedure ReportGroupBatch;
     function  ColorSelectedCells(AColor: TTyColor): Integer;
     procedure VirtualCellText(Sender: TObject; ACol, ARow: Integer;
       var AText: string);
@@ -393,6 +438,9 @@ type
     procedure SetupBasic;
     procedure SetupLook;
     procedure SetupSort;
+    procedure SetupTree;
+    procedure SetupGroup;
+    procedure SetGroupEvent(const AText: string);
     procedure SetupEdit;
     procedure SetupData;
     procedure SetupEvents;
@@ -474,7 +522,6 @@ resourcestring
   rsNeedWrapFirst  = 'Tick "word wrap" first, then click auto row height — without wrapping every row has a single line and there is nothing to expand';
   rsRowsAutoFit    = 'Row height auto-fitted to the wrapped content (bounded by MinRowHeight / MaxRowHeight)';
   rsRowHeightReset = 'Row height restored to default';
-  rsGroupRowFmt = '%s   —   %d orders';
   rsSortQtyAsc  = 'Sort "Qty" ascending — column-level SortKind = gskNumber, so 9 comes before 100';
   rsSortQtyDesc = 'Sort "Qty" descending';
   rsSortAddedFmt = 'Added a secondary sort column — there are now %d sort keys, the header shows order badges';
@@ -482,13 +529,6 @@ resourcestring
   rsNullPosNote  = 'The null position is **independent** of ascending/descending — flip the sort and the empty-date rows stay at the same end';
   rsFilteredFmt   = '%d rows after filtering / %d total — the column''s funnel is lit';
   rsFilterCleared = 'Filter cleared — the funnel goes dark';
-  rsBtnGroupRegion = 'Group by region';
-  rsUngrouped      = 'Ungrouped';
-  rsBtnUngroup     = 'Ungroup';
-  rsGroupedNote    = 'Grouped by region — click a group row to collapse; note the sort column was not swallowed by grouping · the group row''s caption comes from GroupRowFormat (%s = the group value, %d = how many rows are in it)';
-  rsBtnGroup2   = 'Group region+product';
-  rsBtnUngroup2 = 'Remove grouping';
-  rsGrouped2Note = 'Two-level grouping — subtotals are computed per level; collapse state is tracked by **path**, so the same-named product under different regions does not interfere';
   rsPhysicalOn  = 'Sorting really moves the data (undoable) — after sorting, merge and row-drag are no longer refused; attaching a filter or grouping falls back to ordinary sort automatically';
   rsPhysicalOff = 'Sort only changes the display order, the data does not move (default)';
   rsLayoutSaved    = 'Layout recorded — now drag column widths, reorder columns, change the freeze count, then click "Restore layout"';
@@ -499,10 +539,64 @@ resourcestring
   rsEditorPropFmt  = 'OnGetEditorProp: tinted the editor at (%d, %d) red';
   rsFilterRowOn  = 'Filter row on — try typing >20 in the "Qty" column, or East China;North China in the "Region" column (; means OR, a..b means a range)';
   rsFilterRowOff = 'Filter row off';
-  rsTreeOn  = 'Tree column on — click the triangle in the first column to collapse/expand; the hierarchy is supplied by the host; the control does not own the tree';
-  rsTreeOff = 'Tree column off';
-  rsExpandAll   = 'Expand all';
-  rsCollapseAll = 'Collapse all — collapse state is kept by **group value**, so it still matches after reordering';
+  { 树形列页的数据:大区 › 国家 › 城市 › 门店。 }
+  rsTreeApac     = 'Asia Pacific';
+  rsTreeEurope   = 'Europe';
+  rsTreeAmericas = 'Americas';
+  rsTreeChina    = 'China';
+  rsTreeJapan    = 'Japan';
+  rsTreeSingapore = 'Singapore';
+  rsTreeGermany  = 'Germany';
+  rsTreeFrance   = 'France';
+  rsTreeUK       = 'United Kingdom';
+  rsTreeUSA      = 'United States';
+  rsTreeCanada   = 'Canada';
+  rsTreeBrazil   = 'Brazil';
+  rsTreeShanghai = 'Shanghai';
+  rsTreeBeijing  = 'Beijing';
+  rsTreeShenzhen = 'Shenzhen';
+  rsTreeTokyo    = 'Tokyo';
+  rsTreeOsaka    = 'Osaka';
+  rsTreeSingaporeCity = 'Singapore City';
+  rsTreeBerlin   = 'Berlin';
+  rsTreeMunich   = 'Munich';
+  rsTreeParis    = 'Paris';
+  rsTreeLyon     = 'Lyon';
+  rsTreeLondon   = 'London';
+  rsTreeManchester = 'Manchester';
+  rsTreeNewYork  = 'New York';
+  rsTreeSeattle  = 'Seattle';
+  rsTreeChicago  = 'Chicago';
+  rsTreeToronto  = 'Toronto';
+  rsTreeVancouver = 'Vancouver';
+  rsTreeSaoPaulo = 'São Paulo';
+  rsTreeShopFmt  = '%s shop %d';
+  rsNodeExpandedFmt  = 'Expanded: %s  (OnNodeExpanded)';
+  rsNodeCollapsedFmt = 'Collapsed: %s  (OnNodeCollapsed)';
+  rsNodesChangedFmt  = '%d nodes changed, one event each — the last: %s';
+  rsNoNodeChanged    = 'Nothing changed — every node already was that way, so no event fired';
+  rsTreeFilterOn  = 'Filter row on — type Paris under Name, or <20000 under Revenue: the rows that match keep their ancestors (TreeFilterMode = tfmWithAncestors)';
+  rsTreeFilterOff = 'Filter row off';
+  { 分组页的数据。 }
+  rsRepWang  = 'Wang Fang';
+  rsRepLi    = 'Li Na';
+  rsRepZhang = 'Zhang Wei';
+  rsRepLiu   = 'Liu Yang';
+  rsRepChen  = 'Chen Jie';
+  rsRepYang  = 'Yang Min';
+  rsRepZhao  = 'Zhao Lei';
+  rsRepHuang = 'Huang Li';
+  rsCustomerFmt = 'Customer %s';
+  rsWeightedAvgFmt = 'avg %s';
+  rsGroupedByRegion = 'Grouped by region — GroupByColumns([Region])';
+  rsGroupedByRep    = 'Grouped by region, then by rep — each level has its own subtotals (and footers)';
+  rsGroupedByMonth  = 'Grouped by month — the date column is grouped by the key OnGetGroupKey returns (yyyy-mm), not by the day';
+  rsUngroupedNote   = 'Not grouped — the footer band at the bottom still totals every row';
+  rsGroupLookFmt    = 'GroupFooters = %s · ShowGroupSubtotals = %s';
+  rsGroupExpandedFmt  = 'Group expanded: %s  (OnGroupExpanded)';
+  rsGroupCollapsedFmt = 'Group collapsed: %s  (OnGroupCollapsed)';
+  rsGroupsChangedFmt  = '%d groups changed — OnGroupExpanded / OnGroupCollapsed fired once for each';
+  rsNoGroupChanged    = 'Nothing changed — every group already was that way, so no event fired';
   rsPickProduct    = 'Choose product';
   rsPickProductFmt = 'Product for row %d (available: %s)';
   rsBtnCellFmt   = 'Button cell clicked: (col %d, row %d) — pressing then dragging off the button before releasing does not count';
@@ -821,6 +915,8 @@ begin
   SetupBasic;
   SetupLook;
   SetupSort;
+  SetupTree;
+  SetupGroup;
   SetupEdit;
   SetupData;
   SetupEvents;
@@ -834,17 +930,17 @@ end;
 
 function TMainForm.ActiveGrid: TTyStringGrid;
 begin
-  case Pages.ActivePageIndex of
-    1: Result := GridLook;
-    2: Result := GridSort;
-    3: Result := GridEdit;
-    4: Result := GridData;
-    5: Result := GridEvents;
-    6: Result := GridCells;
-    7: Result := GridView;
-    8: Result := GridIo;
+  if Pages.ActivePage = PgLook then Result := GridLook
+  else if Pages.ActivePage = PgSort then Result := GridSort
+  else if Pages.ActivePage = PgTree then Result := GridTree
+  else if Pages.ActivePage = PgGroup then Result := GridGroup
+  else if Pages.ActivePage = PgEdit then Result := GridEdit
+  else if Pages.ActivePage = PgData then Result := GridData
+  else if Pages.ActivePage = PgEvents then Result := GridEvents
+  else if Pages.ActivePage = PgCells then Result := GridCells
+  else if Pages.ActivePage = PgView then Result := GridView
+  else if Pages.ActivePage = PgIo then Result := GridIo
   else Result := GridBasic;
-  end;
 end;
 
 procedure TMainForm.Status(const AText: string);
@@ -1169,9 +1265,6 @@ begin
   FillOrders(GridSort, 120, False);
   GridSort.SetColumnAggregate(cOrderNo, gagCount);
   GridSort.SetColumnAggregate(cAmount, gagSum);
-  { 分组行的抬头是一条格式串,不是写死的 '值 (行数)':%s = 分组值,%d = 组内行数。
-    留空就用控件自带的那条。 }
-  GridSort.GroupRowFormat := rsGroupRowFmt;
   CbFilterChange(nil);
 end;
 
@@ -1237,40 +1330,6 @@ begin
   GridSort.ClearFilters;
   EdFilterVal.Text := '';
   Status(rsFilterCleared);
-end;
-
-procedure TMainForm.BtnGroupClick(Sender: TObject);
-begin
-  if GridSort.GroupColumn >= 0 then
-  begin
-    GridSort.UngroupRows;
-    BtnGroup.Caption := rsBtnGroupRegion;
-    Status(rsUngrouped);
-  end
-  else
-  begin
-    GridSort.GroupByColumn(cRegion);
-    BtnGroup.Caption := rsBtnUngroup;
-    Status(rsGroupedNote);
-  end;
-end;
-
-{ 多级分组:先按大区、再按城市。关键在于**同名子组出现在不同父组下**时
-  互不影响 —— 折叠状态按层级路径记,不是按值记。 }
-procedure TMainForm.BtnGroup2Click(Sender: TObject);
-begin
-  if Length(GridSort.GroupColumns) > 1 then
-  begin
-    GridSort.UngroupRows;
-    BtnGroup2.Caption := rsBtnGroup2;
-    Status(rsUngrouped);
-  end
-  else
-  begin
-    GridSort.GroupByColumns([cRegion, cProduct]);
-    BtnGroup2.Caption := rsBtnUngroup2;
-    Status(rsGrouped2Note);
-  end;
 end;
 
 { 物理排序:点列头时真的把数据换位置(像 Excel)。排完显示序就等于数据序,
@@ -1350,48 +1409,376 @@ begin
     Status(rsFilterRowOff);
 end;
 
-{ 树形单元格:**控件不持有树** —— 层级和"有没有孩子"由这两个回调回答。
-  这里按大区分层:每个大区的第一条当父节点,同大区的其余条目当它的孩子。 }
-procedure TMainForm.TreeNodeLevel(Sender: TObject; ARow: Integer;
+{ ============ 树形列 ============ }
+
+const
+  { 树形列页的列 }
+  ctName = 0; ctStaff = 1; ctOrders = 2; ctRevenue = 3; ctAvg = 4; ctOpened = 5;
+
+{ 数据是一棵四层的树:大区 › 国家 › 城市 › 门店。只有门店有自己的数,上面三层是
+  孩子的合计(开业日期取最早的那家)。层级记在 FTreeLevels 里,按**数据行**下标 ——
+  点列头排序只改显示序,数据行不动,所以 OnGetNodeLevel 一直答得对。
+  树的形状、线和展开符号全在 umain.lfm 里(TreeColumn、TreeIndent、StyleOverride)。 }
+procedure TMainForm.SetupTree;
+type
+  TNodeSums = record
+    Staff, Orders: Integer;
+    Revenue: Double;
+    Opened: TDateTime;
+  end;
+var
+  rows, seed, r: Integer;
+  sums: array of TNodeSums;
+  stack: array[0..3] of Integer;
+
+  procedure Node(ALevel: Integer; const AName: string);
+  begin
+    GridTree.Cells[ctName, rows] := AName;
+    FTreeLevels[rows] := ALevel;
+    sums[rows].Staff := 0;
+    sums[rows].Orders := 0;
+    sums[rows].Revenue := 0;
+    sums[rows].Opened := 0;
+    stack[ALevel] := rows;
+    Inc(rows);
+  end;
+
+  procedure Shop(const ACity: string; ANo: Integer);
+  var
+    i, me: Integer;
+  begin
+    Inc(seed);
+    Node(3, Format(rsTreeShopFmt, [ACity, ANo]));
+    me := rows - 1;
+    sums[me].Staff := 6 + (seed * 7) mod 15;
+    sums[me].Orders := 300 + (seed * 137) mod 900;
+    sums[me].Revenue := sums[me].Orders * (38 + (seed * 13) mod 40);
+    sums[me].Opened := EncodeDate(2014 + (seed * 3) mod 11, 1 + (seed * 5) mod 12,
+      1 + (seed * 11) mod 28);
+    for i := 0 to 2 do
+      with sums[stack[i]] do
+      begin
+        Inc(Staff, sums[me].Staff);
+        Inc(Orders, sums[me].Orders);
+        Revenue := Revenue + sums[me].Revenue;
+        if (Opened = 0) or (sums[me].Opened < Opened) then Opened := sums[me].Opened;
+      end;
+  end;
+
+  procedure City(const AName: string; AShops: Integer);
+  var
+    n: Integer;
+  begin
+    Node(2, AName);
+    for n := 1 to AShops do Shop(AName, n);
+  end;
+
+begin
+  GridTree.BeginUpdate;
+  try
+    GridTree.RowCount := 64;
+    SetLength(FTreeLevels, 64);
+    SetLength(sums, 64);
+    rows := 0;
+    seed := 0;
+    Node(0, rsTreeApac);
+      Node(1, rsTreeChina);
+        City(rsTreeShanghai, 3); City(rsTreeBeijing, 2); City(rsTreeShenzhen, 2);
+      Node(1, rsTreeJapan);
+        City(rsTreeTokyo, 2); City(rsTreeOsaka, 1);
+      Node(1, rsTreeSingapore);
+        City(rsTreeSingaporeCity, 2);
+    Node(0, rsTreeEurope);
+      Node(1, rsTreeGermany);
+        City(rsTreeBerlin, 2); City(rsTreeMunich, 1);
+      Node(1, rsTreeFrance);
+        City(rsTreeParis, 2); City(rsTreeLyon, 1);
+      Node(1, rsTreeUK);
+        City(rsTreeLondon, 2); City(rsTreeManchester, 1);
+    Node(0, rsTreeAmericas);
+      Node(1, rsTreeUSA);
+        City(rsTreeNewYork, 2); City(rsTreeSeattle, 1); City(rsTreeChicago, 1);
+      Node(1, rsTreeCanada);
+        City(rsTreeToronto, 1); City(rsTreeVancouver, 1);
+      Node(1, rsTreeBrazil);
+        City(rsTreeSaoPaulo, 2);
+    GridTree.RowCount := rows;
+    SetLength(FTreeLevels, rows);
+    for r := 0 to rows - 1 do
+    begin
+      GridTree.Cells[ctStaff, r] := IntToStr(sums[r].Staff);
+      GridTree.Cells[ctOrders, r] := IntToStr(sums[r].Orders);
+      GridTree.Cells[ctRevenue, r] := Format('%.0f', [sums[r].Revenue]);
+      GridTree.Cells[ctAvg, r] := Format('%.2f', [sums[r].Revenue / sums[r].Orders]);
+      GridTree.Cells[ctOpened, r] := FormatDateTime('yyyy-mm-dd', sums[r].Opened);
+    end;
+  finally
+    GridTree.EndUpdate;
+  end;
+  { The levels live outside the grid: after changing them, say so. }
+  GridTree.TreeChanged;
+  TreeLookChange(nil);
+  ChkTreeFilterChange(nil);
+end;
+
+{ 四个开关只做一件事:把 --grid-tree-* 令牌写进这个表格的 StyleOverride。
+  用户代码也就是这么写 —— 线和符号是外观,外观走令牌,不是属性。 }
+procedure TMainForm.TreeLookChange(Sender: TObject);
+const
+  cLines: array[0..2] of string = ('none', 'guides', 'classic');
+  cStyles: array[0..2] of string = ('solid', 'dotted', 'dashed');
+  cMarks: array[0..1] of string = ('chevron', 'plus-minus');
+var
+  css: string;
+begin
+  if csLoading in ComponentState then Exit;   { the .lfm's ItemIndex fires this early }
+  css := Format('--grid-tree-lines: %s; --grid-tree-lines-style: %s; ' +
+    '--grid-tree-expander: %s; --grid-tree-root: %d',
+    [cLines[EnsureRange(CbTreeLines.ItemIndex, 0, 2)],
+     cStyles[EnsureRange(CbTreeStyle.ItemIndex, 0, 2)],
+     cMarks[EnsureRange(CbTreeMark.ItemIndex, 0, 1)],
+     Ord(ChkTreeRoot.Checked)]);
+  GridTree.StyleOverride := css;
+  LblTreeCss.Caption := 'GridTree.StyleOverride := ''' + css + ''';';
+end;
+
+procedure TMainForm.ChkTreeFilterChange(Sender: TObject);
+begin
+  if csLoading in ComponentState then Exit;
+  GridTree.ShowFilterRow := ChkTreeFilter.Checked;
+  if Sender = nil then Exit;
+  if ChkTreeFilter.Checked then
+    Status(rsTreeFilterOn)
+  else
+    Status(rsTreeFilterOff);
+end;
+
+{ 树是宿主的:控件问一行在第几层,其余(父行、孩子数、线怎么连)它自己从层级推出来。 }
+procedure TMainForm.GridTreeGetNodeLevel(Sender: TObject; ARow: Integer;
   var ALevel: Integer);
 begin
-  if (ARow mod 4) = 0 then ALevel := 0 else ALevel := 1;
+  if (ARow >= 0) and (ARow <= High(FTreeLevels)) then ALevel := FTreeLevels[ARow];
 end;
 
-procedure TMainForm.TreeHasChildren(Sender: TObject; ARow: Integer;
-  var AHas: Boolean);
+procedure TMainForm.GridTreeNodeExpanded(Sender: TObject; ARow: Integer);
 begin
-  AHas := (ARow mod 4) = 0;
+  Inc(FTreeEvents);
+  FTreeLastNode := GridTree.Cells[ctName, ARow];
+  LblTreeEvent.Caption := Format(rsNodeExpandedFmt, [FTreeLastNode]);
 end;
 
-procedure TMainForm.ChkTreeChange(Sender: TObject);
+procedure TMainForm.GridTreeNodeCollapsed(Sender: TObject; ARow: Integer);
 begin
-  if ChkTree.Checked then
-  begin
-    GridSort.OnGetNodeLevel := @TreeNodeLevel;
-    GridSort.OnGetHasChildren := @TreeHasChildren;
-    GridSort.TreeColumn := cOrderNo;
-    Status(rsTreeOn);
-  end
-  else
-  begin
-    GridSort.TreeColumn := -1;
-    GridSort.OnGetNodeLevel := nil;
-    GridSort.OnGetHasChildren := nil;
-    Status(rsTreeOff);
+  Inc(FTreeEvents);
+  FTreeLastNode := GridTree.Cells[ctName, ARow];
+  LblTreeEvent.Caption := Format(rsNodeCollapsedFmt, [FTreeLastNode]);
+end;
+
+{ 一次调用改了好几个节点:每个节点各有一次事件,这里报个总数。 }
+procedure TMainForm.ReportTreeBatch;
+begin
+  if FTreeEvents = 0 then
+    LblTreeEvent.Caption := rsNoNodeChanged
+  else if FTreeEvents > 1 then
+    LblTreeEvent.Caption := Format(rsNodesChangedFmt, [FTreeEvents, FTreeLastNode]);
+end;
+
+procedure TMainForm.BtnTreeExpandClick(Sender: TObject);
+begin
+  FTreeEvents := 0;
+  GridTree.ExpandAllNodes;
+  ReportTreeBatch;
+end;
+
+procedure TMainForm.BtnTreeCollapseClick(Sender: TObject);
+begin
+  FTreeEvents := 0;
+  GridTree.CollapseAllNodes;
+  ReportTreeBatch;
+end;
+
+{ 三个按钮共用:Tag 是要露出来的那一层(1 国家、2 城市、3 门店)。
+  ExpandNodesToLevel(n):第 n 层以上的节点展开,其余折叠。 }
+procedure TMainForm.BtnTreeLevelClick(Sender: TObject);
+begin
+  FTreeEvents := 0;
+  GridTree.ExpandNodesToLevel((Sender as TComponent).Tag);
+  ReportTreeBatch;
+end;
+
+{ ============ 分组 ============ }
+
+const
+  { 分组页的列 }
+  cgOrderNo = 0; cgRegion = 1; cgRep = 2; cgCustomer = 3; cgProduct = 4;
+  cgDate = 5; cgQty = 6; cgPrice = 7; cgAmount = 8;
+
+function RepName(AIndex: Integer): string;
+begin
+  case AIndex mod 8 of
+    0: Result := rsRepWang;
+    1: Result := rsRepLi;
+    2: Result := rsRepZhang;
+    3: Result := rsRepLiu;
+    4: Result := rsRepChen;
+    5: Result := rsRepYang;
+    6: Result := rsRepZhao;
+  else Result := rsRepHuang;
   end;
 end;
 
-procedure TMainForm.BtnExpandAllClick(Sender: TObject);
+{ 列、汇总方式(Aggregate)、汇总格式(AggregateFormat)、GroupRowFormat 和四个事件
+  全在 umain.lfm 里;这里只灌数据。四个大区、每区两名销售、7–10 月。 }
+procedure TMainForm.SetupGroup;
+const
+  cListPrice: array[0..4] of Double = (1280, 320, 2400, 150, 560);
+var
+  r, reg, qty: Integer;
+  price: Double;
 begin
-  GridSort.ExpandAllGroups;
-  Status(rsExpandAll);
+  GridGroup.BeginUpdate;
+  try
+    GridGroup.RowCount := 64;
+    for r := 0 to 63 do
+    begin
+      reg := r mod 4;
+      qty := 1 + (r * 5 + r div 3) mod 24;
+      price := cListPrice[r mod 5] * (0.9 + 0.05 * ((r div 5 * 3) mod 5));
+      GridGroup.Cells[cgOrderNo, r] := Format('SO-2026%.4d', [r + 1]);
+      GridGroup.Cells[cgRegion, r] := RegionName(reg);
+      GridGroup.Cells[cgRep, r] := RepName(reg * 2 + (r div 4) mod 2);
+      GridGroup.Cells[cgCustomer, r] :=
+        Format(rsCustomerFmt, [Chr(Ord('A') + (r * 7 + r div 4) mod 10)]);
+      GridGroup.Cells[cgProduct, r] := ProductName(r);
+      GridGroup.Cells[cgDate, r] := FormatDateTime('yyyy-mm-dd',
+        EncodeDate(2026, 7 + (r div 4) mod 4, 1 + (r * 11) mod 28));
+      GridGroup.Cells[cgQty, r] := IntToStr(qty);
+      GridGroup.Cells[cgPrice, r] := Format('%.2f', [price]);
+      GridGroup.Cells[cgAmount, r] := Format('%.2f', [qty * price]);
+    end;
+  finally
+    GridGroup.EndUpdate;
+  end;
+  GridGroup.GroupByColumns([cgRegion]);
+  GroupLookChange(nil);
+  SetGroupEvent(rsGroupedByRegion);
 end;
 
-procedure TMainForm.BtnCollapseAllClick(Sender: TObject);
+procedure TMainForm.SetGroupEvent(const AText: string);
 begin
-  GridSort.CollapseAllGroups;
-  Status(rsCollapseAll);
+  LblGroupEvent.Caption := AText;
+end;
+
+{ 四个按钮共用:Tag 1 大区、2 大区 + 销售、3 按月、0 取消分组。 }
+procedure TMainForm.BtnGrpByClick(Sender: TObject);
+begin
+  case (Sender as TComponent).Tag of
+    1: begin
+         GridGroup.GroupByColumns([cgRegion]);
+         SetGroupEvent(rsGroupedByRegion);
+       end;
+    2: begin
+         GridGroup.GroupByColumns([cgRegion, cgRep]);
+         SetGroupEvent(rsGroupedByRep);
+       end;
+    3: begin
+         { 按日期列分组,键由 OnGetGroupKey 给(年-月)—— 见 GridGroupGetGroupKey。 }
+         GridGroup.GroupByColumns([cgDate]);
+         SetGroupEvent(rsGroupedByMonth);
+       end;
+  else
+    GridGroup.UngroupRows;
+    SetGroupEvent(rsUngroupedNote);
+  end;
+end;
+
+{ 三种样子对比:小计写在分组行上(GroupFooters = gfNone)、分组行只写标题 + 组尾一行
+  小计(ShowGroupSubtotals 关、GroupFooters 开)、两处都写。 }
+procedure TMainForm.GroupLookChange(Sender: TObject);
+const
+  cFooterNames: array[TTyGridGroupFooters] of string =
+    ('gfNone', 'gfWhenExpanded', 'gfAlways');
+begin
+  if csLoading in ComponentState then Exit;   { the .lfm's ItemIndex fires this early }
+  case CbGrpFooters.ItemIndex of
+    1: GridGroup.GroupFooters := gfWhenExpanded;
+    2: GridGroup.GroupFooters := gfAlways;
+  else GridGroup.GroupFooters := gfNone;
+  end;
+  GridGroup.ShowGroupSubtotals := ChkGrpSubtotals.Checked;
+  if Sender <> nil then
+    SetGroupEvent(Format(rsGroupLookFmt, [cFooterNames[GridGroup.GroupFooters],
+      BoolToStr(GridGroup.ShowGroupSubtotals, True)]));
+end;
+
+procedure TMainForm.ReportGroupBatch;
+begin
+  if FGroupEvents = 0 then
+    SetGroupEvent(rsNoGroupChanged)
+  else if FGroupEvents > 1 then
+    SetGroupEvent(Format(rsGroupsChangedFmt, [FGroupEvents]));
+end;
+
+procedure TMainForm.BtnGrpExpandClick(Sender: TObject);
+begin
+  FGroupEvents := 0;
+  GridGroup.ExpandAllGroups;
+  ReportGroupBatch;
+end;
+
+procedure TMainForm.BtnGrpCollapseClick(Sender: TObject);
+begin
+  FGroupEvents := 0;
+  GridGroup.CollapseAllGroups;
+  ReportGroupBatch;
+end;
+
+{ ExpandGroupsToLevel(1):最外层的组展开,里层的折叠 —— 两级分组时最有用。 }
+procedure TMainForm.BtnGrpLevel1Click(Sender: TObject);
+begin
+  FGroupEvents := 0;
+  GridGroup.ExpandGroupsToLevel(1);
+  ReportGroupBatch;
+end;
+
+{ 「单价」列是 gagCustom:单价不能简单相加或平均 —— 1 台和 20 台各一单,
+  平均单价该按数量加权。控件把要算的数据行交过来(页脚带一次、每个组一次)。 }
+procedure TMainForm.GridGroupAggregate(Sender: TObject; ACol, AGroupIndex: Integer;
+  const ARows: array of Integer; var AValue: Double; var AText: string);
+var
+  i: Integer;
+  q, sumQty, sumAmount: Double;
+begin
+  if ACol <> cgPrice then Exit;
+  sumQty := 0;
+  sumAmount := 0;
+  for i := 0 to High(ARows) do
+  begin
+    q := StrToFloatDef(GridGroup.Cells[cgQty, ARows[i]], 0);
+    sumQty := sumQty + q;
+    sumAmount := sumAmount + q * StrToFloatDef(GridGroup.Cells[cgPrice, ARows[i]], 0);
+  end;
+  if sumQty > 0 then AValue := sumAmount / sumQty else AValue := 0;
+  AText := Format(rsWeightedAvgFmt, [FormatFloat('#,##0.00', AValue)]);
+end;
+
+{ 按月分组:日期列的组键取 yyyy-mm。其它列照旧按格子里的文字分。 }
+procedure TMainForm.GridGroupGetGroupKey(Sender: TObject; ACol, ARow: Integer;
+  var AKey: string);
+begin
+  if (ACol = cgDate) and (Length(AKey) >= 7) then AKey := Copy(AKey, 1, 7);
+end;
+
+procedure TMainForm.GridGroupExpanded(Sender: TObject; AGroupIndex: Integer);
+begin
+  Inc(FGroupEvents);
+  SetGroupEvent(Format(rsGroupExpandedFmt, [GridGroup.GroupInfo(AGroupIndex).Key]));
+end;
+
+procedure TMainForm.GridGroupCollapsed(Sender: TObject; AGroupIndex: Integer);
+begin
+  Inc(FGroupEvents);
+  SetGroupEvent(Format(rsGroupCollapsedFmt, [GridGroup.GroupInfo(AGroupIndex).Key]));
 end;
 
 { ============ 页 4:编辑与单元格类型 ============ }

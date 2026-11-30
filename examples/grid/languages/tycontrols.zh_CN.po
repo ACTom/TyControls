@@ -422,3 +422,35 @@ msgstr "最大化(&X)"
 #: tycontrols.strconsts.rstywindowmenuclose
 msgid "&Close"
 msgstr "关闭(&C)"
+
+#: tycontrols.strconsts.rsgridsumprefix
+msgid "Sum "
+msgstr "合计 "
+
+#: tycontrols.strconsts.rsgridavgprefix
+msgid "Avg "
+msgstr "均值 "
+
+#: tycontrols.strconsts.rsgridminprefix
+msgid "Min "
+msgstr "最小 "
+
+#: tycontrols.strconsts.rsgridmaxprefix
+msgid "Max "
+msgstr "最大 "
+
+#: tycontrols.strconsts.rsgridcountprefix
+msgid "Count "
+msgstr "计数 "
+
+#: tycontrols.strconsts.rsgridcountdistinctprefix
+msgid "Distinct "
+msgstr "不重复 "
+
+#: tycontrols.strconsts.rsgridcountfilledprefix
+msgid "Filled "
+msgstr "非空 "
+
+#: tycontrols.strconsts.rsgridgroupblank
+msgid "(blank)"
+msgstr "(空)"
