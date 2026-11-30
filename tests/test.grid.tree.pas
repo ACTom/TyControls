@@ -201,6 +201,7 @@ type
     procedure TestAnEmptyTreeCellShowsItsMark;
     procedure TestTheBoxFitsItsSlot;
     procedure TestRootZeroKeepsTheRootsOpen;
+    procedure TestClassicDrawsNothingAboveTheFirstRoot;
     { review gaps }
     procedure TestATreeInTheThirdColumn;
     procedure TestATreeInAFrozenColumnStaysPutWhenTheRestScrolls;
@@ -2053,6 +2054,42 @@ begin
     'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
     'TyGridCell { color: #000000; }');
   AssertEquals('a theme that sets it', 8, FG.DisplayRowCount);
+end;
+
+{ Breaks when classic draws a root's elbow from the row's top though no root is shown above
+  it (TreeLineFromAbove, the AFromAbove of TyTreeOwnElbow). }
+procedure TTyGridTreeTest.TestClassicDrawsNothingAboveTheFirstRoot;
+var
+  pass, midY, y: Integer;
+  bmp: TBGRABitmap;
+  band: TRect;
+begin
+  for pass := 0 to 1 do
+  begin
+    MakeWideFour;                         { roots: rows 0 and 6 }
+    if pass = 0 then
+      FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-lines-color: #ff0000'
+    else
+      FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-expander: plus-minus; ' +
+        '--grid-tree-lines-color: #ff0000';
+    bmp := FG.Render;
+    try
+      band := CellBand(0, 0);
+      midY := band.Top + (band.Bottom - band.Top) div 2;
+      for y := band.Top to midY - 6 do
+        AssertFalse(Format('pass %d: nothing above the first root''s elbow (y %d)', [pass, y]),
+          IsRed(bmp, band.Left + 8, y));
+      AssertTrue('pass ' + IntToStr(pass) + ': its line goes on down to row 6',
+        IsRed(bmp, band.Left + 8, band.Bottom - 2));
+      band := CellBand(0, 6);
+      for y := band.Top to band.Top + 3 do
+        AssertTrue(Format('pass %d: a later root''s line comes from above (y %d)', [pass, y]),
+          IsRed(bmp, band.Left + 8, y));
+    finally
+      bmp.Free;
+    end;
+    FreeAndNil(FG);
+  end;
 end;
 
 { Breaks when any of the tree's geometry assumes the tree is in column 0 (TreeMarkRect,
