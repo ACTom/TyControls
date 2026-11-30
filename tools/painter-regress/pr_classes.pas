@@ -441,7 +441,9 @@ begin
   Reg(TTyChromeEngine);
   Reg(TTyForm);
   Reg(TTyCustomFormSurface);
+  {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // deprecated since 4.0 (#302); still registered
   Reg(TTyFormSurface);
+  {$POP}
   Reg(TTyFrame);
   Reg(TTyCustomGauge);
   Reg(TTyGauge);

@@ -758,8 +758,8 @@ msgid "Edit %s"
 msgstr "编辑 %s"
 
 #: tycontrols.strconsts.rstysurfacepurpose
-msgid "TTyForm content host — click for details"
-msgstr "TTyForm 内容宿主 —— 点击查看说明"
+msgid "TTyFormSurface is no longer needed and will be removed in TyControls 5.0. Move its controls onto the form: \"Move controls out of the Surface\" on the form's context menu at design time, or scripts/remove-form-surface.py."
+msgstr "TTyFormSurface 已经不需要了,TyControls 5.0 会删除它。请把它里面的控件移到窗体上:设计期在窗体的右键菜单里选「把控件移出 Surface」,或者用 scripts/remove-form-surface.py。"
 
 #: tycontrols.strconsts.rstysurfacedeleted
 msgid ""

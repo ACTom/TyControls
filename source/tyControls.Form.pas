@@ -16,13 +16,17 @@ uses
   tyControls.FormSurface, tyControls.StrConsts;
 
 type
-  { Re-export the content-host class. The IDE adds a published `Surface: TTyFormSurface;` field to
-    every designed TTyForm (it hosts the controls), and a published field's class type must be
-    DIRECTLY visible — not merely reachable through this unit's own `uses`. Re-exporting it here means
-    a form unit only needs `tyControls.Form` (which every TTyForm descendant already uses); it never
-    has to add `tyControls.FormSurface` by hand (the IDE's field-sync does not add units). }
+  { Re-export the content-host class. A form written for 3.x declares a published
+    `Surface: TTyFormSurface;` field, and a published field's class type must be DIRECTLY visible —
+    not merely reachable through this unit's own `uses`. Re-exporting it here means such a form unit
+    only needs `tyControls.Form`. The class is deprecated (#302), and an alias does not carry the
+    hint of what it names: the alias says the same thing itself, so that a unit naming
+    TTyFormSurface through this unit gets the same warning. Declaring the alias names the class,
+    hence the warning switched off around it. }
   TTyCustomFormSurface = tyControls.FormSurface.TTyCustomFormSurface;
-  TTyFormSurface = tyControls.FormSurface.TTyFormSurface;
+  {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}
+  TTyFormSurface = tyControls.FormSurface.TTyFormSurface deprecated 'TTyFormSurface is no longer needed and will be removed in TyControls 5.0. Move its controls onto the form: "Move controls out of the Surface" on the form''s context menu at design time, or scripts/remove-form-surface.py.';
+  {$POP}
 
   TTyBorderHit = (bhNone, bhLeft, bhTop, bhRight, bhBottom,
                   bhTopLeft, bhTopRight, bhBottomLeft, bhBottomRight);

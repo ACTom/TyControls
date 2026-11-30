@@ -52,17 +52,15 @@ msgstr ""
 
 #: tycontrols.design.propeditors.rsdtsurfacepurposetext
 msgid ""
-"TyFormSurface is the content host of a TTyForm —the panel every control on the form lives on.\n"
+"TTyFormSurface is no longer needed and will be removed in TyControls 5.0.\n"
 "\n"
-"A borderless, resizable window cannot paint its own outermost pixels: the compositor gives it a backing surface smaller than the window, which leaves an unpainted band along the right and bottom edges. A CHILD window has no such limit and paints edge to edge, so TTyForm renders its themed background onto this surface instead of onto itself.\n"
+"A form now holds its title bar and controls itself. Forms written for TyControls 3.x keep their controls in a Surface; they still load and work.\n"
 "\n"
-"Your controls must live on the surface. Graphic (windowless) controls such as TTyLabel paint onto their parent, so one placed directly on the form is hidden behind the surface.\n"
-"\n"
-"Keep exactly one surface per form, leave it filling the form, and do not delete it."
+"To move off it, right-click the form and choose \"Move controls out of the Surface\": the controls become the form's own, in the same places and the same tab order, and the Surface is deleted. For many form files at once, use scripts/remove-form-surface.py."
 msgstr ""
 
 #: tycontrols.design.propeditors.rsdtsurfacepurposetitle
-msgid "Why this control exists"
+msgid "The Surface is deprecated"
 msgstr ""
 
 #: tycontrols.design.propeditors.rsdtthemefilefilter

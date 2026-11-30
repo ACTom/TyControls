@@ -507,9 +507,11 @@ initialization
     TTyProgressDialog, TTyAboutDialog, TTyOpenDialog, TTySaveDialog, TTyOpenPictureDialog,
     TTySavePictureDialog, TTyOpenPreviewDialog, TTySavePreviewDialog, TTyNotification,
     TTyIconBrowserDialog]);
+  {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302), still registered
   Reg([
     TTyGridCell, TTyFormSurface, TTyForm, TTyDialog, TTyFrame,
     TTyToolWindowBar, TTyToolWindowManager, TTyToolWindow, TTyToolWindowActions]);
+  {$POP}
   { The data-aware controls (tycontrols_db). }
   Reg([
     TTyDBNavigator, TTyDBText, TTyDBEdit, TTyDBMaskEdit, TTyDBNumericEdit, TTyDBCurrencyEdit,

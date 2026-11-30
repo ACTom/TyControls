@@ -1,0 +1,66 @@
+object Form3x: TForm3x
+  Left = 300
+  Height = 360
+  Top = 200
+  Width = 520
+  Caption = 'A form written for 3.x'
+  ClientHeight = 360
+  ClientWidth = 520
+  TitleBar = Bar
+  object Surface: TTyFormSurface
+    Left = 0
+    Height = 360
+    Top = 0
+    Width = 520
+    TabOrder = 0
+    Align = alClient
+    object Bar: TTyTitleBar
+      Left = 0
+      Height = 32
+      Top = 0
+      Width = 520
+      TabOrder = 0
+      Caption = 'A form written for 3.x'
+      Align = alTop
+    end
+    object Side: TTyPanel
+      Left = 400
+      Height = 328
+      Top = 32
+      Width = 120
+      Align = alRight
+      TabOrder = 3
+      object SideButton: TTyButton
+        Left = 8
+        Height = 30
+        Top = 8
+        Width = 100
+        TabOrder = 0
+        Caption = 'Inside'
+      end
+    end
+    object Caption1: TTyLabel
+      Left = 16
+      Height = 20
+      Top = 48
+      Width = 200
+      Caption = 'A windowless label'
+    end
+    object Name1: TTyEdit
+      Left = 16
+      Height = 28
+      Top = 76
+      Width = 200
+      TabOrder = 2
+    end
+    object Ok: TTyButton
+      Left = 296
+      Height = 32
+      Top = 316
+      Width = 92
+      Anchors = [akRight, akBottom]
+      TabOrder = 1
+      Caption = 'OK'
+    end
+  end
+end

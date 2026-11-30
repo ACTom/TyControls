@@ -2,7 +2,16 @@ unit tyControls.FormSurface;
 
 {$mode objfpc}{$H+}
 
-{ TTyFormSurface — the content host for TTyForm.
+{ TTyFormSurface — the content host forms written for TyControls 3.x keep their controls in.
+
+  DEPRECATED: a TTyForm holds its title bar and controls directly, and new forms have no Surface.
+  The class stays through 4.x so that a form file naming it still loads and works as before; it
+  goes in 5.0. The final class is marked `deprecated`, so a unit that still declares one gets a
+  compiler warning saying how to move off it: the "Move controls out of the Surface" command on
+  the form's context menu at design time (TyDissolveFormSurface below does the work), or
+  scripts/remove-form-surface.py for form files in bulk. The library itself refers to
+  TTyCustomFormSurface, and names the final class only where it registers it, with the warning
+  switched off there.
 
   Why it was needed: on Win32 a double-buffered resizable form left its right and bottom rows
   unpainted. The cause was the LCL's double buffer, not the window manager: PrepareDoubleBuffer
@@ -13,13 +22,13 @@ unit tyControls.FormSurface;
   size (tyControls.Win32ClientBuffer) and needs no child for that; a form may hold its controls
   directly. This class stays so that forms written with it keep loading and looking the same.
 
-  TTyFormSurface is that child: an alClient container that fills the form client, renders the themed
-  `form` background (delegated back to the form so the theme/controller/backdrop logic stays in one
-  place) and HOSTS every control. Because the controls are ITS children, graphic (windowless)
-  controls such as TTyLabel paint onto the surface's own canvas and stay visible — a plain back-most
-  layer would occlude them. It is streamed from the .lfm as `object Surface: TTyFormSurface` with the
-  controls nested under it; the designer treats it as an ordinary client-area panel (drops land in it;
-  it is visible/selectable in the Object Inspector). Harmless on every widgetset. }
+  What it does while it exists: an alClient container that fills the form client, renders the
+  themed `form` background (delegated back to the form so the theme/controller/backdrop logic stays
+  in one place) and hosts the controls. Being a child window it paints to the window's right and
+  bottom edge, which on Windows a form could not do itself before 4.0. Because the controls are
+  ITS children, graphic (windowless) controls such as TTyLabel paint onto the surface's own canvas
+  and stay visible — beside it, on the form, they would be hidden behind it. It is streamed from
+  the .lfm as `object Surface: TTyFormSurface` with the controls nested under it. }
 
 interface
 
@@ -47,26 +56,20 @@ type
     destructor Destroy; override;
     { Drops the cached background, as a container's own Invalidate does (TTyPanel). }
     procedure Invalidate; override;
-    { Why this control exists: TyFormSurface is the content host of a TTyForm — the panel every
-      control on the form lives on.
-
-      A borderless, resizable window cannot paint its own outermost pixels: the compositor gives it a
-      backing surface smaller than the window, which leaves an unpainted band along the right and
-      bottom edges. A CHILD window has no such limit and paints edge to edge, so TTyForm renders its
-      themed background onto this surface instead of onto itself.
-
-      Your controls must live on the surface. Graphic (windowless) controls such as TTyLabel paint
-      onto their parent, so one placed directly on the form is hidden behind the surface.
-
-      Keep exactly one surface per form, leave it filling the form, and do not delete it.
+    { The Surface is no longer needed and will be removed in TyControls 5.0. Move its controls
+      onto the form: "Move controls out of the Surface" on the form's context menu, or
+      scripts/remove-form-surface.py for form files in bulk.
 
       (This comment is what the Object Inspector shows in its description pane, so it is written for
       the user -- it sits on both declarations, TTyCustomFormSurface's and TTyFormSurface's -- and
-      mirrors the '...' dialog text in tyControls.Design / rsDtSurfacePurposeText.) }
+      says what rsTySurfacePurpose and the '...' dialog text in tyControls.Design.PropEditors /
+      rsDtSurfacePurposeText say.) }
     property Purpose: string read GetPurpose;
   end;
 
-  { TTyFormSurface publishes TTyCustomFormSurface's properties; everything lives in TTyCustomFormSurface. }
+  { TTyFormSurface publishes TTyCustomFormSurface's properties; everything lives in TTyCustomFormSurface.
+    Deprecated: the message below is what the compiler prints for every unit that names the class.
+    tyControls.Form re-exports it under the same name with the same message. }
   TTyFormSurface = class(TTyCustomFormSurface)
   published
     property Version;
@@ -119,29 +122,22 @@ type
     property StyleClass;
     property StyleOverride;
     property Controller;
-    { Why this control exists: TyFormSurface is the content host of a TTyForm — the panel every
-      control on the form lives on.
-
-      A borderless, resizable window cannot paint its own outermost pixels: the compositor gives it a
-      backing surface smaller than the window, which leaves an unpainted band along the right and
-      bottom edges. A CHILD window has no such limit and paints edge to edge, so TTyForm renders its
-      themed background onto this surface instead of onto itself.
-
-      Your controls must live on the surface. Graphic (windowless) controls such as TTyLabel paint
-      onto their parent, so one placed directly on the form is hidden behind the surface.
-
-      Keep exactly one surface per form, leave it filling the form, and do not delete it.
+    { The Surface is no longer needed and will be removed in TyControls 5.0. Move its controls
+      onto the form: "Move controls out of the Surface" on the form's context menu, or
+      scripts/remove-form-surface.py for form files in bulk.
 
       (This comment is what the Object Inspector shows in its description pane, so it is written for
       the user -- it sits on both declarations, TTyCustomFormSurface's and TTyFormSurface's -- and
-      mirrors the '...' dialog text in tyControls.Design / rsDtSurfacePurposeText.) }
+      says what rsTySurfacePurpose and the '...' dialog text in tyControls.Design.PropEditors /
+      rsDtSurfacePurposeText say.) }
     property Purpose;
     { A "custom" base (TTyCustomControl) does not publish these; the container needs them published so
       a streamed `object Surface` can carry `Align = alClient`. All three are HIDDEN in the Object
       Inspector by the design-time package (see tyControls.Design) — published for streaming only. }
     property Align;
     property Anchors;
-  end;
+  { One literal: FPC takes nothing else after `deprecated` (no concatenation, no constant). }
+  end deprecated 'TTyFormSurface is no longer needed and will be removed in TyControls 5.0. Move its controls onto the form: "Move controls out of the Surface" on the form''s context menu at design time, or scripts/remove-form-surface.py.';
 
 implementation
 
@@ -269,9 +265,11 @@ begin
 end;
 
 initialization
-  // Register for streaming so a .lfm `object Surface: TTyFormSurface` resolves. Not on the component
-  // palette (no RegisterComponents) — it is placed by the "TyControls Form" template and hosts the
-  // form's controls; users treat it as the form's client-area panel.
+  // Register for streaming so a .lfm `object Surface: TTyFormSurface` written for 3.x resolves. Not
+  // on the component palette (no RegisterComponents). Registering names the deprecated final class:
+  // the one place in this unit where that warning is ours to switch off.
+  {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}
   RegisterClass(TTyFormSurface);
+  {$POP}
 
 end.

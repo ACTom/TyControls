@@ -169,9 +169,9 @@ type
     procedure Edit; override;
   end;
 
-  { Read-only `Purpose` property on TTyFormSurface: the OI shows a one-line summary and the '...'
-    button explains WHY the surface exists and why it must not be deleted or re-laid-out. Together
-    with `Version` it is the only property left visible on the surface (see RegisterPropertyEditors). }
+  { Read-only `Purpose` property on TTyFormSurface: the OI shows that the class is deprecated and the
+    '...' button explains how to move off it. Together with `Version` it is the only property left
+    visible on the surface (see RegisterPropertyEditors). }
   TTySurfacePurposeEditor = class(TStringPropertyEditor)
   public
     function GetAttributes: TPropertyAttributes; override;
@@ -202,18 +202,15 @@ resourcestring
   rsDtAboutTagline = 'BGRABitmap-drawn, .tycss-themed LCL control library';
   rsDtAboutVersion = 'Version %s';
   rsDtAboutLicense = 'Modified LGPL (LCL-compatible linking exception)';
-  rsDtSurfacePurposeTitle = 'Why this control exists';
+  rsDtSurfacePurposeTitle = 'The Surface is deprecated';
   rsDtSurfacePurposeText =
-    'TyFormSurface is the content host of a TTyForm —the panel every control on the form lives on.' +
+    'TTyFormSurface is no longer needed and will be removed in TyControls 5.0.' +
     LineEnding + LineEnding +
-    'A borderless, resizable window cannot paint its own outermost pixels: the compositor gives it a ' +
-    'backing surface smaller than the window, which leaves an unpainted band along the right and ' +
-    'bottom edges. A CHILD window has no such limit and paints edge to edge, so TTyForm renders its ' +
-    'themed background onto this surface instead of onto itself.' + LineEnding + LineEnding +
-    'Your controls must live on the surface. Graphic (windowless) controls such as TTyLabel paint ' +
-    'onto their parent, so one placed directly on the form is hidden behind the surface.' +
-    LineEnding + LineEnding +
-    'Keep exactly one surface per form, leave it filling the form, and do not delete it.';
+    'A form now holds its title bar and controls itself. Forms written for TyControls 3.x keep ' +
+    'their controls in a Surface; they still load and work.' + LineEnding + LineEnding +
+    'To move off it, right-click the form and choose "Move controls out of the Surface": the ' +
+    'controls become the form''s own, in the same places and the same tab order, and the Surface ' +
+    'is deleted. For many form files at once, use scripts/remove-form-surface.py.';
   rsDtThemeFileFilter  = 'TyControls stylesheets (*.tycss)|*.tycss|All files|*';
   rsDtThemeFileTitle   = 'Select a .tycss stylesheet';
   rsDtFontFileFilter   = 'Font files (*.ttf;*.otf;*.ttc)|*.ttf;*.otf;*.ttc|All files|*';
@@ -848,7 +845,10 @@ begin
     ones. Mechanics: an empty PropertyName matches any property of that type on the class, and for
     tkClass the match follows inheritance —so TypeInfo(TPersistent) alone covers Font / Constraints /
     BorderSpacing / PopupMenu / Action / Controller / AnchorSide*. The two by-NAME registrations below
-    win over these blanket ones (a named match always beats an unnamed one, whatever the order). }
+    win over these blanket ones (a named match always beats an unnamed one, whatever the order).
+    These registrations name the deprecated final class (#302) on purpose -- a third party's
+    surface keeps its own properties -- so the warning is switched off around them. }
+  {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}
   RegisterPropertyEditor(TypeInfo(string), TTyFormSurface, '', THiddenPropertyEditor);
   RegisterPropertyEditor(TypeInfo(TTranslateString), TTyFormSurface, '', THiddenPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Boolean), TTyFormSurface, '', THiddenPropertyEditor);
@@ -896,6 +896,7 @@ begin
   // specificity —so they must be the LAST word: Version/Purpose are never in the hide list).
   RegisterPropertyEditor(TypeInfo(string), TTyFormSurface, 'Version', TTyVersionEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyFormSurface, 'Purpose', TTySurfacePurposeEditor);
+  {$POP}
   { #130: a pick-only combo box's Style lists only the styles that stay as chosen: an editable
     style is turned into its pick-only twin the moment it is set. (TTyCustomColorBox's Style is
     its palette, another type.) The properties that could never act on these controls --

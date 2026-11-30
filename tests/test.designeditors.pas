@@ -603,6 +603,7 @@ initialization
   { Name -> class, so a base parsed out of the registrations can be resolved. Not the list under
     test: TestEveryRegistrationTargetsARealProperty fails (with the name) when it falls behind
     designtime/tyControls.Design.pas. }
+  {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302), still registered
   RegisterClasses([
     TTyGraphicControl, TTyCustomControl, TTyComponent, TTyStyleController, TTyForm,
     TTyFrame,
@@ -625,6 +626,7 @@ initialization
       TTyImageItem so it applies inside the stock collection editor for
       TTyImageCollection.Images. GetClass needs it registered to resolve the name. }
     TTyImageItem]);
+  {$POP}
   RegisterTest(TDesignEditorsTest);
 
 end.

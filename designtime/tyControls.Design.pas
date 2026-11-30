@@ -240,8 +240,12 @@ begin
     through the SetParent a guard could hook, so the guards we tried only ever caught the form itself
     while every other container let one through —half a fence, so they were removed. Harmless in
     practice: the surface is not on the palette, so a stray one only appears if you deliberately copy
-    it, and a form ignores any surface that is not its own. }
+    it, and a form ignores any surface that is not its own.
+    Deprecated since 4.0 (#302) and gone in 5.0; registered until then so that 3.x forms keep
+    undo-of-delete. Registering names the final class, hence the warning switched off here. }
+  {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}
   RegisterNoIcon([TTyFormSurface]);
+  {$POP}
   { The rich edit's ready-made actions: the action list editor's "New Standard Action" lists them
     under their own category (no palette button - an action is no palette component). }
   RegisterActions('TyControls Rich Edit',

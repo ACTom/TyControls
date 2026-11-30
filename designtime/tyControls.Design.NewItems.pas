@@ -9,7 +9,7 @@ interface
 uses
   Classes, SysUtils, Controls, Forms,
   ProjectIntf, LazIDEIntf,
-  tyControls.Form, tyControls.Dialogs, tyControls.Frame;
+  tyControls.Form, tyControls.Dialogs, tyControls.Frame, tyControls.Design.FormTemplate;
 
 type
   { File > New entry that creates a unit whose form descends from TTyForm —a borderless
@@ -42,9 +42,8 @@ type
   { File > New entry that creates a unit whose form descends from TTyDialog —a themed, close-only,
     non-resizable modal dialog base, with BorderIcons = [biSystemMenu] (close button only), ready for
     the user to design content + buttons on and show modally.
-    The generated .lfm is BARE —no title bar, no content surface. TTyDialog builds its own title bar
-    and bottom button bar in CreateNew (emitting one here gave the dialog TWO stacked title bars), and
-    being non-resizable it has no WS_THICKFRAME edge band for a surface to cover. }
+    The generated .lfm is BARE —no title bar. TTyDialog builds its own title bar and bottom button
+    bar in CreateNew (emitting one here gave the dialog TWO stacked title bars). }
   TTyDialogFileDescriptor = class(TTyFormFileDescriptor)
   public
     constructor Create; override;
@@ -140,12 +139,8 @@ var
 begin
   // Declare the pre-placed components as published fields so the generated class matches the
   // .lfm GetResourceSource emits (the IDE binds streamed components to these fields by name).
-  // TTyFormSurface needs no extra unit: tyControls.Form re-exports it (see that unit) precisely so
-  // every designed form can carry this field with only `uses tyControls.Form`.
-  fields := '    Surface: TTyFormSurface;' + LE
-          + '    TyTitleBar1: TTyTitleBar;' + LE;
-  if FWithController then
-    fields := fields + '    TyStyleController1: TTyStyleController;' + LE;
+  // Both texts live in tyControls.Design.FormTemplate, where the tests can stream them.
+  fields := TyFormTemplateFields(FWithController);
   Result :=
      'type' + LE
     + '  T' + ResourceName + ' = class(TTyForm)' + LE
@@ -162,55 +157,11 @@ begin
 end;
 
 function TTyFormFileDescriptor.GetResourceSource(const ResourceName: string): string;
-const
-  LE = LineEnding;
-var
-  s: string;
 begin
   // A non-empty result OVERRIDES the IDE's automatic .lfm generation. The form class is
-  // T<ResourceName> (the convention GetInterfaceSource + the IDE both use). Modelled on a
-  // real IDE-generated TTyForm + title-bar .lfm (examples/demo/chromeform.lfm); the form-level
+  // T<ResourceName> (the convention GetInterfaceSource + the IDE both use); the form-level
   // `TitleBar =` / `Controller =` are forward refs the LFM reader resolves via fixups.
-  s :=
-     'object ' + ResourceName + ': T' + ResourceName + LE
-    + '  Left = 300' + LE
-    + '  Height = 320' + LE
-    + '  Top = 200' + LE
-    + '  Width = 480' + LE
-    + '  Caption = ''' + ResourceName + '''' + LE;
-  if FWithController then
-    s := s + '  Controller = TyStyleController1' + LE;
-  { The content host wraps ALL of the form's controls (title bar included): a borderless resizable
-    window cannot paint its outermost pixels, and graphic controls only render when hosted on it.
-    See TTyFormSurface.Purpose. }
-  s := s
-    + '  TitleBar = TyTitleBar1' + LE
-    + '  object Surface: TTyFormSurface' + LE
-    + '    Left = 0' + LE
-    + '    Height = 320' + LE
-    + '    Top = 0' + LE
-    + '    Width = 480' + LE
-    + '    Align = alClient' + LE
-    + '    object TyTitleBar1: TTyTitleBar' + LE
-    + '      Left = 0' + LE
-    + '      Height = 32' + LE
-    + '      Top = 0' + LE
-    + '      Width = 480' + LE
-    + '      Align = alTop' + LE
-    + '      Caption = ''' + ResourceName + '''' + LE;
-  if FWithController then
-    s := s + '      Controller = TyStyleController1' + LE;
-  s := s
-    + '    end' + LE
-    + '  end' + LE;
-  // The style controller is non-visual —it stays on the FORM, not inside the surface.
-  if FWithController then
-    s := s
-      + '  object TyStyleController1: TTyStyleController' + LE
-      + '    Left = 64' + LE
-      + '    Top = 48' + LE
-      + '  end' + LE;
-  Result := s + 'end' + LE;
+  Result := TyFormTemplateLfm(ResourceName, FWithController);
 end;
 
 function TTyFormFileDescriptor.GetLocalizedName: string;
@@ -264,7 +215,7 @@ const
   LE = LineEnding;
 begin
   { Full override (the base hard-codes TTyForm). No published fields: TTyDialog brings its own title
-    bar and button bar from CreateNew, and there is no surface (see GetResourceSource). }
+    bar and button bar from CreateNew (see GetResourceSource). }
   Result :=
      'type' + LE
     + '  T' + ResourceName + ' = class(TTyDialog)' + LE
@@ -283,12 +234,10 @@ function TTyDialogFileDescriptor.GetResourceSource(const ResourceName: string): 
 const
   LE = LineEnding;
 begin
-  { Full override (the base hard-codes TTyForm). Unlike the FORM template this emits NO title bar and
-    NO content surface, because TTyDialog is not TTyForm:
-      - TTyDialog.CreateNew already BUILDS and associates its own title bar (and a bottom button bar).
-        Emitting one here produced a second, stacked title bar and hijacked the `TitleBar =` binding.
-      - A dialog is Resizable=False, so it has no WS_THICKFRAME and none of the unpaintable edge band
-        the surface exists to cover —controls sit directly on the dialog, as they always have. }
+  { Full override (the base hard-codes TTyForm). Unlike the FORM template this emits NO title bar:
+    TTyDialog.CreateNew already BUILDS and associates its own title bar (and a bottom button bar).
+    Emitting one here produced a second, stacked title bar and hijacked the `TitleBar =` binding.
+    Controls sit directly on the dialog, as on any form. }
   Result :=
      'object ' + ResourceName + ': T' + ResourceName + LE
     + '  Left = 300' + LE

@@ -530,7 +530,8 @@ begin
           while k < lines.Count do
           begin
             line := Trim(lines[k]);
-            if SameText(line, 'end;') then Break;
+            { A deprecated final class (TTyFormSurface, #302) ends with `end deprecated '...';`. }
+            if SameText(line, 'end;') or AnsiStartsText('end deprecated ''', line) then Break;
             if not IsPropertyOnlyLine(line) then
               bad := bad + LineEnding + '  ' + cname + ': ' + line;
             Inc(k);

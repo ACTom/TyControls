@@ -41,6 +41,10 @@
         <Filename Value="designtime/tyControls.Design.NewItems.pas"/>
         <UnitName Value="tyControls.Design.NewItems"/>
       </Item>
+      <Item>
+        <Filename Value="designtime/tyControls.Design.FormTemplate.pas"/>
+        <UnitName Value="tyControls.Design.FormTemplate"/>
+      </Item>
     </Files>
     <i18n>
       <EnableI18N Value="True"/>

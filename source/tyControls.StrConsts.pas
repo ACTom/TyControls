@@ -252,8 +252,11 @@ resourcestring
   // --- Preview box ---
   rsPvCannotPreview  = 'Cannot preview this file';
 
-  // --- TTyFormSurface (content host) ---
-  rsTySurfacePurpose = 'TTyForm content host — click for details';
+  // --- TTyFormSurface (content host, deprecated) ---
+  // The Object Inspector's Purpose value: the class's deprecation message, in the user's language.
+  rsTySurfacePurpose = 'TTyFormSurface is no longer needed and will be removed in TyControls 5.0. ' +
+    'Move its controls onto the form: "Move controls out of the Surface" on the form''s context ' +
+    'menu at design time, or scripts/remove-form-surface.py.';
   rsTySurfaceDeleted =
     'You just deleted the form''s content host (Surface) — and with it every control it hosted.'#10#10 +
     'Press Ctrl+Z to undo.'#10#10 +

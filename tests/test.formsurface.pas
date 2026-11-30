@@ -15,6 +15,9 @@ type
 
 implementation
 
+{ A form written for 3.x: names the deprecated final class on purpose (#302). }
+{$WARN SYMBOL_DEPRECATED OFF}
+
 type
   THostForm = class(TTyForm)   // a streamable root; must be a TTyForm — the surface's parent always is
   published
