@@ -311,7 +311,18 @@ begin
      or (surf.BorderSpacing.Top <> 0) or (surf.BorderSpacing.Right <> 0)
      or (surf.BorderSpacing.Bottom <> 0) or (surf.BorderSpacing.InnerBorder <> 0)
      or (surf.Constraints.MinWidth <> 0) or (surf.Constraints.MinHeight <> 0)
-     or (surf.Constraints.MaxWidth <> 0) or (surf.Constraints.MaxHeight <> 0) then
+     or (surf.Constraints.MaxWidth <> 0) or (surf.Constraints.MaxHeight <> 0)
+     or not ChildSizingIsDefault(AForm.ChildSizing)
+     or (AForm.HorzScrollBar.Range <> 0) or (AForm.VertScrollBar.Range <> 0) then
+    Exit(rsTySurfaceMoveNotFilling);
+  { The move keeps every control's Left / Top, which mean the same place on the form only when
+    the Surface's top-left IS the form's client origin and it is the client's size -- checked on
+    the rectangles as they are now, not on the properties that usually make them so (a form's
+    BorderWidth puts an alClient Surface at (BorderWidth, BorderWidth)). On GTK2/3 and Qt5/6 the
+    form insets its alignment rectangle by a resize gutter, so the Surface does not sit at the
+    origin there and the move is refused. }
+  if (surf.Left <> 0) or (surf.Top <> 0) or (surf.Width <> AForm.ClientWidth)
+     or (surf.Height <> AForm.ClientHeight) then
     Exit(rsTySurfaceMoveNotFilling);
   if not (surf.Visible and surf.Enabled) then
     Exit(rsTySurfaceMoveHidden);
@@ -322,7 +333,7 @@ begin
       Exit(Format(rsTySurfaceMoveAlignedSibling, [c.Name]));
   end;
   what := '';
-  if not (ChildSizingIsDefault(surf.ChildSizing) and ChildSizingIsDefault(AForm.ChildSizing)) then
+  if not ChildSizingIsDefault(surf.ChildSizing) then
     what := 'ChildSizing'
   else if not surf.ParentFont and not surf.Font.IsEqual(AForm.Font) then
     what := 'Font'

@@ -27,7 +27,9 @@ WHAT IT LEAVES ALONE (reported as SKIPPED; the exit code is then 1)
 A form that inherits from another form; a Surface that is inherited, not directly on the form,
 or not the only one; a Surface with a property other than Left = 0, Top = 0, Width, Height,
 ClientWidth, ClientHeight, TabOrder, TabStop and Align = alClient (an event, a font, a border
-spacing ... would be lost or would move the controls); another control aligned on the form beside
+spacing ... would be lost or would move the controls); a Surface whose size is not the form's
+ClientWidth / ClientHeight, or a form with its own BorderWidth, ChildSizing or scroll range (the
+Surface is then not at the client origin, and the controls would move); another control aligned on the form beside
 the Surface, or one in its tab order; a form file that names the Surface anywhere else; no unit
 beside the form file, no field or several in it, or code in the unit that uses the Surface; mixed
 line endings. Move those by hand, or in the IDE, which can handle some of them.
@@ -160,6 +162,29 @@ def convert_lfm(data):
     for key in ('left', 'top'):
         if props.get(key, '0') != '0':
             raise Skip('the Surface %s is not at the form\'s origin (%s = %s)' % (name, key.capitalize(), props[key]))
+    # The form's own properties that move or shrink the area the Surface fills: then the Surface
+    # is not at the client origin, or not the client's size, and the controls would move.
+    root_props = {}
+    for k in range(1, len(lines)):
+        line = lines[k]
+        if indent_of(line) != 2:
+            continue
+        if HEADER.match(line) or line.strip() == 'end':
+            continue
+        pm = PROP.match(line)
+        if pm:
+            root_props[pm.group(2).lower()] = pm.group(3).strip()
+    for key, value in root_props.items():
+        if key == 'borderwidth' and value != '0':
+            raise Skip('the form has a BorderWidth (%s): the Surface is not at the client origin' % value)
+        if key.startswith('childsizing.'):
+            raise Skip('the form has its own ChildSizing (%s)' % key)
+        if key in ('horzscrollbar.range', 'vertscrollbar.range') and value != '0':
+            raise Skip('the form has a scroll range (%s)' % key)
+    for skey, fkey in (('width', 'clientwidth'), ('height', 'clientheight')):
+        if skey in props and fkey in root_props and props[skey] != root_props[fkey]:
+            raise Skip('the Surface %s is not the client\'s size (%s = %s, the form\'s %s = %s)'
+                       % (name, skey.capitalize(), props[skey], fkey, root_props[fkey]))
 
     # Everything else in the file: the Surface named anywhere is a reference that would dangle;
     # another control on the form that is aligned or in the tab order would change the layout.
@@ -633,6 +658,10 @@ def self_test():
         ('an aligned control beside it', LFM_PLAIN.replace('  object Ctl: TTyStyleController\n    Left = 64\n', '  object Ctl: TTyPanel\n    Align = alBottom\n'), PAS % 'Classes;'),
         ('named elsewhere', LFM_PLAIN.replace("  Caption = 'Main'\n  TitleBar", "  Caption = 'Main'\n  ActiveControl = Surface\n  TitleBar"), PAS % 'Classes;'),
         ('no field', LFM_PLAIN, (PAS % 'Classes;').replace('    Surface: TTyFormSurface;\n', '')),
+        ('the form\'s BorderWidth', LFM_PLAIN.replace("  TitleBar = Bar\n", "  BorderWidth = 10\n  TitleBar = Bar\n"), PAS % 'Classes;'),
+        ('the form\'s ChildSizing', LFM_PLAIN.replace("  TitleBar = Bar\n", "  ChildSizing.LeftRightSpacing = 8\n  TitleBar = Bar\n"), PAS % 'Classes;'),
+        ('the form\'s scroll range', LFM_PLAIN.replace("  TitleBar = Bar\n", "  AutoScroll = True\n  VertScrollBar.Range = 2000\n  TitleBar = Bar\n"), PAS % 'Classes;'),
+        ('not the client\'s size', LFM_PLAIN.replace("  TitleBar = Bar\n", "  ClientHeight = 280\n  ClientWidth = 400\n  TitleBar = Bar\n"), PAS % 'Classes;'),
     ]
     for what, lfm_text, pas_text in cases:
         d = tempfile.mkdtemp(prefix='rfs-')

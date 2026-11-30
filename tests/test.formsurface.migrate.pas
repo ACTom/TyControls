@@ -40,6 +40,7 @@ type
     procedure TestAnAlignedControlBesideTheSurfaceIsRefused;
     procedure TestASurfaceWithAnEventHandlerIsRefused;
     procedure TestAtDesignTimeTheMoveRaisesNoWarning;
+    procedure TestASurfaceAwayFromTheClientOriginIsRefused;
   end;
 
 implementation
@@ -707,6 +708,41 @@ begin
     AssertTrue('the label moved', f.Caption1.Parent = f);
   finally
     f.Free;
+  end;
+end;
+
+{ Red while only Align = alClient is checked: a form's BorderWidth puts the alClient Surface at
+  (10,10) and its controls would jump by 10 px; a form's ChildSizing or scroll range does the
+  same through the form's own layout. (On GTK/Qt the form's resize gutter does it too, and the
+  move is refused there; these tests run the Windows layout.) }
+procedure TDissolveSurfaceTest.TestASurfaceAwayFromTheClientOriginIsRefused;
+var
+  f: TForm3x;
+  problem: string;
+  k: Integer;
+begin
+  for k := 0 to 4 do
+  begin
+    f := NewFixture;
+    try
+      case k of
+        0: f.BorderWidth := 10;
+        1: f.ChildSizing.LeftRightSpacing := 8;
+        2: f.VertScrollBar.Range := 2000;
+      end;
+      if k <= 2 then Layout(f);
+      { 3, 4: an alClient Surface whose rectangle is not (yet) the client's -- the check reads
+        the rectangle, not Align }
+      if k = 3 then f.Surface.SetBounds(0, 0, f.ClientWidth, f.ClientHeight - 20);
+      if k = 4 then f.Surface.SetBounds(0, 6, f.ClientWidth, f.ClientHeight);
+      if k = 0 then
+        AssertEquals('anti-vacuity: the Surface sits at the border', 10, f.Surface.Left);
+      AssertFalse('refused, case ' + IntToStr(k), TyDissolveFormSurface(f, nil, problem));
+      AssertEquals('and says why, case ' + IntToStr(k), rsTySurfaceMoveNotFilling, problem);
+      AssertTrue('nothing moved, case ' + IntToStr(k), f.Ok.Parent = f.Surface);
+    finally
+      f.Free;
+    end;
   end;
 end;
 

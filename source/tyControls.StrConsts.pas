@@ -266,9 +266,9 @@ resourcestring
   // Why "Move controls out of the Surface" (TyDissolveFormSurface) leaves a Surface where it is.
   rsTySurfaceMoveInherited = 'The Surface comes from the form this form inherits from. Move ' +
     'the controls out of it in that form.';
-  rsTySurfaceMoveNotFilling = 'The Surface does not simply fill the form (its Align, ' +
-    'BorderSpacing, BorderWidth, Constraints or AutoSize is set), so its controls would move. ' +
-    'Make it fill the form first.';
+  rsTySurfaceMoveNotFilling = 'The Surface does not fill the form exactly (its own Align, ' +
+    'BorderSpacing, BorderWidth, Constraints or AutoSize, or the form''s BorderWidth, ' +
+    'ChildSizing or scroll range is set), so its controls would move. Make it fill the form first.';
   rsTySurfaceMoveHidden = 'The Surface is hidden or disabled; moving its controls out would ' +
     'show or enable them.';
   rsTySurfaceMoveAlignedSibling = 'Another control on the form, %s, is aligned beside the ' +

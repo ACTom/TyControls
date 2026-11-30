@@ -2183,7 +2183,7 @@ msgid "The Surface comes from the form this form inherits from. Move the control
 msgstr ""
 
 #: tycontrols.strconsts.rstysurfacemovenotfilling
-msgid "The Surface does not simply fill the form (its Align, BorderSpacing, BorderWidth, Constraints or AutoSize is set), so its controls would move. Make it fill the form first."
+msgid "The Surface does not fill the form exactly (its own Align, BorderSpacing, BorderWidth, Constraints or AutoSize, or the form's BorderWidth, ChildSizing or scroll range is set), so its controls would move. Make it fill the form first."
 msgstr ""
 
 #: tycontrols.strconsts.rstysurfacemoveownsetting

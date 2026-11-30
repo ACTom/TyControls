@@ -780,8 +780,8 @@ msgid "The Surface comes from the form this form inherits from. Move the control
 msgstr "这个 Surface 来自本窗体所继承的窗体。请在那个窗体里把控件移出来。"
 
 #: tycontrols.strconsts.rstysurfacemovenotfilling
-msgid "The Surface does not simply fill the form (its Align, BorderSpacing, BorderWidth, Constraints or AutoSize is set), so its controls would move. Make it fill the form first."
-msgstr "这个 Surface 没有单纯地铺满窗体(设置了 Align、BorderSpacing、BorderWidth、Constraints 或 AutoSize),移出后控件的位置会变。请先让它铺满窗体。"
+msgid "The Surface does not fill the form exactly (its own Align, BorderSpacing, BorderWidth, Constraints or AutoSize, or the form's BorderWidth, ChildSizing or scroll range is set), so its controls would move. Make it fill the form first."
+msgstr "这个 Surface 没有正好铺满窗体(它自己设置了 Align、BorderSpacing、BorderWidth、Constraints 或 AutoSize,或者窗体设置了 BorderWidth、ChildSizing 或滚动范围),移出后控件的位置会变。请先让它铺满窗体。"
 
 #: tycontrols.strconsts.rstysurfacemovehidden
 msgid "The Surface is hidden or disabled; moving its controls out would show or enable them."
