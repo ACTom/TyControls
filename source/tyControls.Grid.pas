@@ -2478,6 +2478,11 @@ type
     FAggCache: array of Double;
     FAggValid: array of Boolean;
     FAggKind: array of TTyGridAggregate;   { #169: what each cached value was counted as }
+    { #272: each group's subtotal per column, at [group * columns + column]. Dropped with
+      the footer band's (InvalidateAggregates) and whenever the groups are rebuilt; a length
+      that is not groups x columns means nothing is cached. }
+    FGroupAggCache: array of Double;
+    FGroupAggValid: array of Boolean;
     { 逐格附加属性(合并跨度、以及留给后面几批的底色/字体/只读)。
       与 FCells 同一套键。**合并信息从前是自己一张表**,增删行时漏搬,已并进来。 }
     FAttrs: TTyGridCellAttrStore;
@@ -12041,6 +12046,8 @@ begin
   SetLength(FAggValid, 0);
   SetLength(FAggCache, 0);
   SetLength(FAggKind, 0);
+  SetLength(FGroupAggValid, 0);    { #272 }
+  SetLength(FGroupAggCache, 0);
 end;
 
 procedure TTyCustomStringGrid.InvalidateOrder;
@@ -12269,6 +12276,8 @@ var
 
 begin
   SetLength(FGroups, 0);
+  SetLength(FGroupAggValid, 0);    { #272: the groups are new, so are their subtotals }
+  SetLength(FGroupAggCache, 0);
   FGroupFooterCount := 0;
   depth := Length(FGroupCols);
   if (Length(FOrder) = 0) or (depth = 0) then Exit;
@@ -16358,24 +16367,48 @@ end;
 { 某一组内、某一列的小计。按组的**成员数据行**统计,所以折叠着也算得出来。 }
 function TTyCustomStringGrid.GroupAggregateValue(AGroupIndex, ACol: Integer): Double;
 var
-  i, n: Integer;
+  i, n, slot, nCols: Integer;
   acc: Double;
   kind: TTyGridAggregate;
   started: Boolean;
 begin
   Result := 0;
+  EnsureOrder;    { the groups asked about are the current ones }
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
   kind := ColumnAggregate(ACol);
   if kind = gagNone then Exit;
   if kind = gagCount then Exit(FGroups[AGroupIndex].Count);
+
+  { #272: computed once, then read until the data, the filter, the grouping or the kind
+    changes -- the moments InvalidateAggregates and BuildGroups drop it. An outer group
+    holds every row of its inner ones, so without this each paint went over most of the
+    grid once per aggregated column. }
+  nCols := Header.Columns.Count;
+  slot := -1;
+  if (ACol >= 0) and (ACol < nCols) then
+  begin
+    if Length(FGroupAggValid) <> Length(FGroups) * nCols then
+    begin
+      SetLength(FGroupAggValid, Length(FGroups) * nCols);
+      SetLength(FGroupAggCache, Length(FGroups) * nCols);
+      for i := 0 to High(FGroupAggValid) do FGroupAggValid[i] := False;
+    end;
+    slot := AGroupIndex * nCols + ACol;
+    if FGroupAggValid[slot] then Exit(FGroupAggCache[slot]);
+  end;
 
   acc := 0;
   n := 0;
   started := False;
   for i := 0 to High(FGroups[AGroupIndex].Rows) do
     AccumulateCell(ACol, FGroups[AGroupIndex].Rows[i], kind, acc, n, started);
-  if n = 0 then Exit;
-  if kind = gagAvg then Result := acc / n else Result := acc;
+  if n > 0 then
+    if kind = gagAvg then Result := acc / n else Result := acc;
+  if slot >= 0 then
+  begin
+    FGroupAggCache[slot] := Result;
+    FGroupAggValid[slot] := True;
+  end;
 end;
 
 { 分组行上某列显示的小计文字。与页脚同一套前缀与格式 —— 同一个数在两处
