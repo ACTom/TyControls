@@ -289,7 +289,7 @@ const
 
 { The default theme colours (Office's current theme) and standard colours, as TColor. }
 type
-  TTyColorArray = array of TColor;
+  TTyColorArray = tyControls.ColorGrid.TTyColorArray;
 
 function TyColorPaletteDefaultThemeColors: TTyColorArray;
 function TyColorPaletteDefaultStandardColors: TTyColorArray;

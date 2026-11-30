@@ -1,11 +1,17 @@
 unit test.colorgrid;
 {$mode objfpc}{$H+}
 interface
-uses Classes, SysUtils, Graphics, fpcunit, testregistry,
+uses Classes, SysUtils, Graphics, Forms, fpcunit, testregistry,
   tyControls.Types, tyControls.ColorGrid;
 type
   TColorGridTest = class(TTestCase)
   published
+    { #297: the colours are a published collection }
+    procedure TestTheColoursAreTheItems;
+    procedure TestDefaultItemsAreNotStored;
+    procedure TestAChangedSetRoundTripsThroughAForm;
+    procedure TestAddColorAfterLoadingAppends;
+    procedure TestTheItemsHintIsTheCellsHint;
     procedure TestDefaultPalette;
     procedure TestColumnsDefault;
     procedure TestSetColumns;
@@ -16,6 +22,148 @@ type
     procedure TestColorAtAndSetColorAt;
   end;
 implementation
+
+function StreamText(AComp: TComponent): string;
+var bin, txt: TMemoryStream;
+begin
+  bin := TMemoryStream.Create;
+  txt := TMemoryStream.Create;
+  try
+    bin.WriteComponent(AComp);
+    bin.Position := 0;
+    ObjectBinaryToText(bin, txt);
+    SetLength(Result, txt.Size);
+    if txt.Size > 0 then Move(txt.Memory^, Result[1], txt.Size);
+  finally
+    bin.Free;
+    txt.Free;
+  end;
+end;
+
+{ A form holding one grid, written and read back into a fresh form; the grid read back. }
+function RoundTrip(AGrid: TTyColorGrid; out AForm: TForm): TTyColorGrid;
+var bin: TMemoryStream;
+begin
+  bin := TMemoryStream.Create;
+  try
+    bin.WriteComponent(AGrid.Owner);
+    bin.Position := 0;
+    AForm := TForm.CreateNew(nil);
+    bin.ReadComponent(AForm);
+    Result := AForm.FindComponent(AGrid.Name) as TTyColorGrid;
+  finally
+    bin.Free;
+  end;
+end;
+
+{ Red when the methods and the collection hold two copies of the colours. }
+procedure TColorGridTest.TestTheColoursAreTheItems;
+var g: TTyColorGrid;
+begin
+  g := TTyColorGrid.Create(nil);
+  try
+    AssertEquals('sixteen items', 16, g.Items.Count);
+    AssertTrue('the same first colour', g.Items[0].Color = g.ColorAt(0));
+    g.Items[3].Color := clFuchsia;
+    AssertTrue('an item written is the cell', g.ColorAt(3) = clFuchsia);
+    g.SetColorAt(4, clTeal);
+    AssertTrue('a cell written is the item', g.Items[4].Color = clTeal);
+    g.AddColor(clOlive);
+    AssertEquals('AddColor adds an item', 17, g.Items.Count);
+    g.Items.Add(clNavy);
+    AssertEquals('an item added is a cell', 18, g.ColorCount);
+    g.Selected := clNavy;
+    AssertTrue('selected', g.Selected = clNavy);
+    g.Items.Delete(17);
+    AssertTrue('the selected cell went with its item', g.Selected = clNone);
+    g.AddColor(clMaroon);
+    AssertTrue('a stale selection does not land on the next new cell', g.Selected = clNone);
+    g.ClearColors;
+    AssertEquals('ClearColors empties the items', 0, g.Items.Count);
+  finally
+    g.Free;
+  end;
+end;
+
+{ Red when a grid with the sixteen default colours writes them into every form file. }
+procedure TColorGridTest.TestDefaultItemsAreNotStored;
+var g: TTyColorGrid;
+begin
+  g := TTyColorGrid.Create(nil);
+  try
+    AssertEquals('default: no Items', 0, Pos('Items', StreamText(g)));
+    g.Items[0].Hint := 'Black';
+    AssertTrue('a hint is a difference', Pos('Items', StreamText(g)) > 0);
+    g.Items[0].Hint := '';
+    g.AddColor(clSkyBlue);
+    AssertTrue('a seventeenth colour is a difference', Pos('Items', StreamText(g)) > 0);
+  finally
+    g.Free;
+  end;
+end;
+
+{ Red when a changed set (and the selection in it) does not come back from the form file. }
+procedure TColorGridTest.TestAChangedSetRoundTripsThroughAForm;
+var frm, back: TForm; g, g2: TTyColorGrid;
+begin
+  frm := TForm.CreateNew(nil);
+  back := nil;
+  try
+    g := TTyColorGrid.Create(frm);
+    g.Name := 'Grid1';
+    g.Parent := frm;
+    g.Items.AssignColors([clRed, clBlue, clLime]);
+    g.Items[1].Hint := 'Blue';
+    g.Selected := clLime;
+    g2 := RoundTrip(g, back);
+    AssertNotNull('read back', g2);
+    AssertEquals('three colours', 3, g2.ColorCount);
+    AssertTrue('red', g2.ColorAt(0) = clRed);
+    AssertTrue('blue', g2.ColorAt(1) = clBlue);
+    AssertTrue('lime', g2.ColorAt(2) = clLime);
+    AssertEquals('hint', 'Blue', g2.Items[1].Hint);
+    AssertTrue('the selection in the loaded set', g2.Selected = clLime);
+  finally
+    back.Free;
+    frm.Free;
+  end;
+end;
+
+{ Red when loading leaves the default sixteen under the loaded set, so AddColor lands at 17. }
+procedure TColorGridTest.TestAddColorAfterLoadingAppends;
+var frm, back: TForm; g, g2: TTyColorGrid;
+begin
+  frm := TForm.CreateNew(nil);
+  back := nil;
+  try
+    g := TTyColorGrid.Create(frm);
+    g.Name := 'Grid1';
+    g.Parent := frm;
+    g.Items.AssignColors([clRed, clBlue]);
+    g2 := RoundTrip(g, back);
+    g2.AddColor(clYellow);
+    AssertEquals('appended to the loaded two', 3, g2.ColorCount);
+    AssertTrue('at the end', g2.ColorAt(2) = clYellow);
+  finally
+    back.Free;
+    frm.Free;
+  end;
+end;
+
+{ Red when an item's Hint is not what its cell shows. }
+procedure TColorGridTest.TestTheItemsHintIsTheCellsHint;
+var g: TTyColorGrid;
+begin
+  g := TTyColorGrid.Create(nil);
+  try
+    g.Items[2].Hint := 'Dark green';
+    AssertEquals('the item hint', 'Dark green', g.CellHint(2));
+    AssertEquals('no hint: the control''s own', '', g.CellHint(3));
+    AssertEquals('outside', '', g.CellHint(99));
+  finally
+    g.Free;
+  end;
+end;
 
 procedure TColorGridTest.TestDefaultPalette;
 var g: TTyColorGrid;
@@ -121,5 +269,6 @@ begin
 end;
 
 initialization
+  RegisterClass(TTyColorGrid);
   RegisterTest(TColorGridTest);
 end.

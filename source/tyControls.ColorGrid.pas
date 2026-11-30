@@ -2,11 +2,13 @@ unit tyControls.ColorGrid;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Math, Controls, Graphics, LCLType,
+  Classes, SysUtils, Types, Math, Controls, Graphics, LCLType, LMessages,
   BGRABitmapTypes, BGRACanvas2D,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.ColorBox;
 
 type
+  TTyColorArray = array of TColor;
+
   { One colour of a set (TTyColorItems): the colour, and what its swatch's hint says. }
   TTyColorItem = class(TCollectionItem)
   private
@@ -52,15 +54,14 @@ type
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
 
-  { A fixed grid of colour swatches: click a cell to select its colour. The colours live
-    in a plain FColors array (a fixed palette — no Sorted, no per-item text — so an array
-    is the natural store; there is no Items/Objects here). The grid surface, cell outlines
-    and the selection ring are all theme-driven (typeKey 'TyPanel' — reuses the panel
-    surface, so no new .tycss rule). Selecting fires OnChange; setting Selected in code
-    just repaints (no event). }
+  { A grid of colour swatches: click a cell to select its colour. The colours are Items, a
+    collection edited in the Object Inspector and stored in the form file when it differs
+    from the sixteen default colours (#297); AddColor, ClearColors, ColorAt and SetColorAt
+    work on the same items. The grid surface, cell outlines and the selection ring are all
+    theme-driven. Selecting fires OnChange; setting Selected in code just repaints (no event). }
   TTyCustomColorGrid = class(TTyCustomControl)
   private
-    FColors: array of TColor;
+    FItems: TTyColorItems;
     FColumns: Integer;
     FSelectedIndex: Integer;   // -1 = none; identifies the CELL, not a colour value (a palette
                                // may hold the same colour twice — only the clicked cell rings)
@@ -69,12 +70,25 @@ type
     function GetSelected: TColor;
     procedure SetSelected(const AValue: TColor);
     function RowCount: Integer;
+    procedure SetItems(AValue: TTyColorItems);
+    function IsItemsStored: Boolean;
+    procedure ItemsChanged(Sender: TObject);
   protected
-    function GetStyleTypeKey: string; override;   // 'TyPanel'
+    function GetStyleTypeKey: string; override;   // 'TyColorGrid'
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    { Over a cell whose item has a Hint, the hint is that item's; anywhere else the
+      control's own. }
+    procedure CMHintShow(var Message: TLMessage); message CM_HINTSHOW;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { The hint cell AIndex shows: its item's Hint; '' (the control's own hint) when the item
+      has none or AIndex is outside the grid. }
+    function CellHint(AIndex: Integer): string;
+    { The grid's colours. Default: the sixteen colours of TyAddDefaultColorPalette, not
+      stored while they are unchanged. }
+    property Items: TTyColorItems read FItems write SetItems stored IsItemsStored;
     // Append a colour to the grid and repaint.
     procedure AddColor(AColor: TColor);
     // Remove every colour (the built-in palette too) and the selection; repaint.
@@ -153,6 +167,8 @@ type
     property StyleOverride;
     property Controller;
     property Columns;
+    { Before Selected: a form file sets the colours first, then picks the cell in them. }
+    property Items;
     property Selected;
     property OnChange;
     property Align;
@@ -289,20 +305,99 @@ begin
   TabStop := True;
   FColumns := 8;
   FSelectedIndex := -1;
-  // Seed the classic 16-colour VGA palette. Build it through the shared ColorBox helper
-  // (populates a TStrings with the colours in Objects[]) then copy the colours out into
-  // our flat array — we keep no names, just the swatch colours.
+  FItems := TTyColorItems.Create(Self);
+  // Seed the classic 16-colour VGA palette, from the shared ColorBox helper (which fills a
+  // TStrings with the colours in Objects[]) -- we keep no names, just the swatch colours.
   sl := TStringList.Create;
   try
     TyAddDefaultColorPalette(sl);
-    SetLength(FColors, sl.Count);
-    for i := 0 to sl.Count - 1 do
-      FColors[i] := TyColorOfItem(sl, i);
+    FItems.BeginUpdate;
+    try
+      for i := 0 to sl.Count - 1 do
+        FItems.Add(TyColorOfItem(sl, i));
+    finally
+      FItems.EndUpdate;
+    end;
   finally
     sl.Free;
   end;
+  FItems.OnChange := @ItemsChanged;
   Width := 160;
   Height := 120;
+end;
+
+destructor TTyCustomColorGrid.Destroy;
+begin
+  FItems.OnChange := nil;
+  FreeAndNil(FItems);
+  inherited Destroy;
+end;
+
+{ The sixteen colours a new grid starts with. }
+function DefaultGridColors: TTyColorArray;
+var
+  sl: TStringList;
+  i: Integer;
+begin
+  Result := nil;
+  sl := TStringList.Create;
+  try
+    TyAddDefaultColorPalette(sl);
+    SetLength(Result, sl.Count);
+    for i := 0 to sl.Count - 1 do
+      Result[i] := TyColorOfItem(sl, i);
+  finally
+    sl.Free;
+  end;
+end;
+
+procedure TTyCustomColorGrid.SetItems(AValue: TTyColorItems);
+begin
+  FItems.Assign(AValue);
+end;
+
+function TTyCustomColorGrid.IsItemsStored: Boolean;
+begin
+  Result := not FItems.SameColors(DefaultGridColors);
+end;
+
+procedure TTyCustomColorGrid.ItemsChanged(Sender: TObject);
+begin
+  { An item taken away with the selected cell takes the selection with it. }
+  if FSelectedIndex >= FItems.Count then FSelectedIndex := -1;
+  Invalidate;
+end;
+
+function TTyCustomColorGrid.CellHint(AIndex: Integer): string;
+begin
+  if (AIndex >= 0) and (AIndex < FItems.Count) then
+    Result := FItems[AIndex].Hint
+  else
+    Result := '';
+end;
+
+procedure TTyCustomColorGrid.CMHintShow(var Message: TLMessage);
+var
+  info: PHintInfo;
+  idx, cw, ch, rows: Integer;
+begin
+  inherited;
+  info := PHintInfo(Message.LParam);
+  if info = nil then Exit;
+  idx := CellAt(info^.CursorPos.X, info^.CursorPos.Y);
+  if CellHint(idx) <> '' then info^.HintStr := CellHint(idx);
+  { Leaving the cell asks again, so the next cell shows its own. }
+  if idx >= 0 then
+  begin
+    cw := ClientWidth div FColumns;
+    rows := RowCount;
+    if rows > 0 then
+    begin
+      ch := ClientHeight div rows;
+      info^.CursorRect := Rect((idx mod FColumns) * cw, (idx div FColumns) * ch,
+        (idx mod FColumns + 1) * cw, (idx div FColumns + 1) * ch);
+    end;
+  end;
 end;
 
 function TTyCustomColorGrid.GetStyleTypeKey: string;
@@ -315,7 +410,7 @@ end;
 
 function TTyCustomColorGrid.ColorCount: Integer;
 begin
-  Result := Length(FColors);
+  Result := FItems.Count;
 end;
 
 function TTyCustomColorGrid.RowCount: Integer;
@@ -334,24 +429,18 @@ end;
 
 function TTyCustomColorGrid.GetSelected: TColor;
 begin
-  if (FSelectedIndex >= 0) and (FSelectedIndex <= High(FColors)) then
-    Result := FColors[FSelectedIndex]
+  if (FSelectedIndex >= 0) and (FSelectedIndex < FItems.Count) then
+    Result := FItems[FSelectedIndex].Color
   else
     Result := clNone;
 end;
 
 procedure TTyCustomColorGrid.SetSelected(const AValue: TColor);
 var
-  i, idx: Integer;
+  idx: Integer;
 begin
   // Map the colour to the FIRST cell holding it (clNone / not-present -> deselect).
-  idx := -1;
-  for i := 0 to High(FColors) do
-    if FColors[i] = AValue then
-    begin
-      idx := i;
-      Break;
-    end;
+  idx := FItems.IndexOfColor(AValue);
   if idx = FSelectedIndex then Exit;
   FSelectedIndex := idx;
   Invalidate;   // programmatic set: repaint only, no OnChange
@@ -359,31 +448,28 @@ end;
 
 procedure TTyCustomColorGrid.AddColor(AColor: TColor);
 begin
-  SetLength(FColors, Length(FColors) + 1);
-  FColors[High(FColors)] := AColor;
-  Invalidate;
+  FItems.Add(AColor);   // repaints through ItemsChanged
 end;
 
 procedure TTyCustomColorGrid.ClearColors;
 begin
-  FColors := nil;
   FSelectedIndex := -1;
+  FItems.Clear;
   Invalidate;
 end;
 
 function TTyCustomColorGrid.ColorAt(AIndex: Integer): TColor;
 begin
-  if (AIndex >= 0) and (AIndex <= High(FColors)) then
-    Result := FColors[AIndex]
+  if (AIndex >= 0) and (AIndex < FItems.Count) then
+    Result := FItems[AIndex].Color
   else
     Result := clNone;
 end;
 
 procedure TTyCustomColorGrid.SetColorAt(AIndex: Integer; AColor: TColor);
 begin
-  if (AIndex < 0) or (AIndex > High(FColors)) then Exit;
-  FColors[AIndex] := AColor;
-  Invalidate;
+  if (AIndex < 0) or (AIndex >= FItems.Count) then Exit;
+  FItems[AIndex].Color := AColor;
 end;
 
 function TTyCustomColorGrid.CellAt(AX, AY: Integer): Integer;
@@ -449,7 +535,7 @@ begin
             cellR := Rect(col * cellW, row * cellH,
               (col + 1) * cellW, (row + 1) * cellH);
             // Swatch fill (palette DATA colour — a literal is fine here).
-            ctx.fillStyle(TyColorToBGRA(TyTColorToTy(FColors[i])));
+            ctx.fillStyle(TyColorToBGRA(TyTColorToTy(FItems[i].Color)));
             ctx.fillRect(cellR.Left, cellR.Top,
               cellR.Right - cellR.Left, cellR.Bottom - cellR.Top);
             // 1px cell outline in the theme border colour (so light swatches still show).

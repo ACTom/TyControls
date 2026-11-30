@@ -1891,6 +1891,7 @@ type
     property StyleOverride;
     property Controller;
     property Columns;
+    property Items;
     property Selected;
     property OnChange;
     property Align;

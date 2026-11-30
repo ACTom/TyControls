@@ -2,7 +2,7 @@
 
 ## 1. 概述
 
-TTyColorGrid 是一个**颜色色块网格**:把一组颜色平铺成 `Columns` 列的方格,**点击某个方格即可选中该颜色**。颜色保存在内部的定长数组里(不是 `Items` / `Objects`——这是一份固定调色板,不排序、也没有每格文字,数组是最自然的存法)。构造时自动填入经典 16 色 VGA 调色板,可用 `AddColor` 追加。
+TTyColorGrid 是一个**颜色色块网格**:把一组颜色平铺成 `Columns` 列的方格,**点击某个方格即可选中该颜色**。颜色是 published 的集合 `Items`,可以在对象检查器里编辑;构造时填入经典 16 色 VGA 调色板,和这 16 色不同时才存进窗体文件。`AddColor`、`ClearColors`、`ColorAt`、`SetColorAt` 操作的是同一份颜色。
 
 网格底色、每格 1px 描边、以及选中格的高亮框全部来自主题(typeKey `'TyColorGrid'`,本控件自有的键)。点击选中会触发 `OnChange`;用代码写 `Selected` 只重绘、不触发事件。色块本身的 RGB 是**数据**,按字面值绘制。
 
@@ -33,6 +33,8 @@ uses tyControls.ColorGrid;
 | 成员 | 说明 |
 |------|------|
 | `Columns: Integer` | 列数,默认 `8`,写入时下限夹到 `1`。 |
+| `Items: TTyColorItems` | 网格的颜色,每项有 `Color` 和 `Hint`。默认是 16 色 VGA 调色板,不改就不写进窗体文件;改了(加一色、删一色、换一色、给某项写了 `Hint`)整份写进去。窗体文件里它排在 `Selected` 前面,所以读回来时选中的是新颜色里的那一格。`TTyColorPalette` 的两套颜色用的是同一个集合类型。 |
+| `CellHint(AIndex): string` | 第 `AIndex` 格的提示:该项的 `Hint`;没写 `Hint` 或越界返回空串,这时显示控件自己的 `Hint`。鼠标停在格子上时显示的就是它(控件要能显示提示,即 `ShowHint`)。 |
 | `Selected: TColor` | 当前选中的颜色。**读**返回选中色;**写**仅存值 + 重绘(不触发 `OnChange`)。 |
 | `AddColor(AColor: TColor)` | 追加一个颜色格并重绘。 |
 | `ClearColors` | 清空所有颜色格(构造时填的 VGA 调色板也清掉)并取消选中。要一套完全自己的色板时先调它。 |
@@ -64,6 +66,8 @@ CG.Parent := Self;
 CG.SetBounds(20, 20, 200, 120);
 CG.Columns := 8;               // 8 列
 CG.AddColor(clSkyBlue);        // 追加一格
+CG.Items[0].Hint := '黑色';     // 第一格的提示
+CG.Items.AssignColors([clRed, clGreen, clBlue]);   // 换成自己的一套(也可以在对象检查器里编辑 Items)
 CG.Selected := clRed;          // 代码选中(不触发 OnChange)
 CG.OnChange := @ColorPicked;   // 用户点击选中时回调
 ```
