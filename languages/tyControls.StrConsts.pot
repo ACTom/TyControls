@@ -571,6 +571,14 @@ msgstr ""
 msgid "yes"
 msgstr ""
 
+#: tycontrols.strconsts.rsgridcountdistinctprefix
+msgid "Distinct "
+msgstr ""
+
+#: tycontrols.strconsts.rsgridcountfilledprefix
+msgid "Filled "
+msgstr ""
+
 #: tycontrols.strconsts.rsgridcountprefix
 msgid "Count "
 msgstr ""

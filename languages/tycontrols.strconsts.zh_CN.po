@@ -773,6 +773,14 @@ msgstr "是"
 msgid "Count "
 msgstr "计数 "
 
+#: tycontrols.strconsts.rsgridcountdistinctprefix
+msgid "Distinct "
+msgstr "不重复 "
+
+#: tycontrols.strconsts.rsgridcountfilledprefix
+msgid "Filled "
+msgstr "非空 "
+
 #: tycontrols.strconsts.rsgridgroupblank
 msgid "(blank)"
 msgstr "(空)"

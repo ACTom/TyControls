@@ -230,7 +230,12 @@ const
 
 type
   { 列聚合方式(汇总带用)。一律只统计**通过过滤的行** —— 筛完总计要跟着变。 }
-  TTyGridAggregate = (gagNone, gagSum, gagAvg, gagMin, gagMax, gagCount);
+  { #276: three appended at the end -- the ordinals before them are stored by number
+    (SetColumnAggregate) and must not move. gagCountDistinct: how many different trimmed,
+    non-empty texts; gagCountFilled: how many non-empty cells (both count text cells too);
+    gagCustom: what OnAggregate answers. }
+  TTyGridAggregate = (gagNone, gagSum, gagAvg, gagMin, gagMax, gagCount,
+                      gagCountDistinct, gagCountFilled, gagCustom);
 
   { What a display position of a grouped grid holds: a data row, a group's heading row, or
     a group's footer row (#274). The last two are synthetic -- no data row behind them. }
@@ -2356,6 +2361,13 @@ type
   TTyGridGroupFooterTextEvent = procedure(Sender: TObject; ACol, AGroupIndex: Integer;
     var AText: string) of object;
 
+  { #276: a gagCustom column's aggregate, computed by the host: once for the footer band
+    (AGroupIndex = -1, ARows the data rows the band totals) and once per group (ARows its
+    data rows). A non-empty AText is shown as it is; otherwise AValue is written like any
+    other aggregate (AggregateFormat, or '0.##'). }
+  TTyGridAggregateEvent = procedure(Sender: TObject; ACol, AGroupIndex: Integer;
+    const ARows: array of Integer; var AValue: Double; var AText: string) of object;
+
   TTyGridCompareEvent = procedure(Sender: TObject; ACol, ARow1, ARow2: Integer;
     var AResult: Integer) of object;
 
@@ -2501,6 +2513,7 @@ type
       that is not groups x columns means nothing is cached. }
     FGroupAggCache: array of Double;
     FGroupAggValid: array of Boolean;
+    FGroupAggText: array of string;   { #276: a gagCustom value's text, as the host gave it }
     { 逐格附加属性(合并跨度、以及留给后面几批的底色/字体/只读)。
       与 FCells 同一套键。**合并信息从前是自己一张表**,增删行时漏搬,已并进来。 }
     FAttrs: TTyGridCellAttrStore;
@@ -2563,6 +2576,7 @@ type
     FGroupFooterCount: Integer;
     FOnGetGroupText: TTyGridGroupTextEvent;
     FOnGetGroupFooterText: TTyGridGroupFooterTextEvent;
+    FOnAggregate: TTyGridAggregateEvent;
     { #277: the group GroupRowText is being asked for, so that its default can fill the
       column's caption and the subtotals in; -1 when a caller asks it directly. }
     FCaptionGroup: Integer;
@@ -2990,6 +3004,16 @@ type
     { #275: an aggregate's value as the band, a heading or a footer row writes it: the
       column's AggregateFormat when it has one, otherwise the kind's prefix and '0.##'. }
     function  AggregateText(ACol: Integer; AKind: TTyGridAggregate; AValue: Double): string;
+    { #276: the rows the footer band totals -- the data rows of the display order. }
+    function  FooterBandRows: TTyIntArray;
+    { #276: gagCountFilled (ADistinct False) and gagCountDistinct over ARows. }
+    function  CountCellsOf(ACol: Integer; const ARows: array of Integer;
+      ADistinct: Boolean): Integer;
+    { #276: a gagCustom value and text from OnAggregate (0 and '' without it). }
+    procedure CustomAggregate(ACol, AGroupIndex: Integer; const ARows: array of Integer;
+      out AValue: Double; out AText: string);
+    { A group's value for a column, cached (#272), and for gagCustom the host's text. }
+    function  GroupAggregate(AGroupIndex, ACol: Integer; out AText: string): Double;
     { 选区外框 + 填充柄,和焦点框。画在格线之上:外框的右缘和下缘就在格线那一像素上,
       画在格线之前会被盖掉。 }
     procedure RenderOverlay(P: TTyPainter; const M: TTyGridMetrics; const AFrame: TTyStyleSet); override;
@@ -3812,6 +3836,8 @@ type
       and in the caption alike), after the text is computed. }
     property OnGetGroupFooterText: TTyGridGroupFooterTextEvent
       read FOnGetGroupFooterText write FOnGetGroupFooterText;
+    { #276: computes the gagCustom columns' aggregates. }
+    property OnAggregate: TTyGridAggregateEvent read FOnAggregate write FOnAggregate;
     { 单元格显示方式(与编辑方式正交)。 }
     property DefaultCellDisplay: TTyGridCellDisplay
       read FDefaultCellDisplay write FDefaultCellDisplay default gcdText;
@@ -4037,6 +4063,7 @@ type
     property OnAfterPasteCell;
     property OnGetFooterText;
     property OnGetGroupFooterText;
+    property OnAggregate;
     property DefaultCellDisplay;
     property OnGetCellDisplay;
     property OnGetRowHeight;
@@ -16534,12 +16561,21 @@ end;
 { 某一组内、某一列的小计。按组的**成员数据行**统计,所以折叠着也算得出来。 }
 function TTyCustomStringGrid.GroupAggregateValue(AGroupIndex, ACol: Integer): Double;
 var
+  txt: string;
+begin
+  Result := GroupAggregate(AGroupIndex, ACol, txt);
+end;
+
+function TTyCustomStringGrid.GroupAggregate(AGroupIndex, ACol: Integer;
+  out AText: string): Double;
+var
   i, n, slot, nCols: Integer;
   acc: Double;
   kind: TTyGridAggregate;
   started: Boolean;
 begin
   Result := 0;
+  AText := '';
   EnsureOrder;    { the groups asked about are the current ones }
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
   kind := ColumnAggregate(ACol);
@@ -16558,24 +16594,91 @@ begin
     begin
       SetLength(FGroupAggValid, Length(FGroups) * nCols);
       SetLength(FGroupAggCache, Length(FGroups) * nCols);
+      SetLength(FGroupAggText, Length(FGroups) * nCols);
       for i := 0 to High(FGroupAggValid) do FGroupAggValid[i] := False;
     end;
     slot := AGroupIndex * nCols + ACol;
-    if FGroupAggValid[slot] then Exit(FGroupAggCache[slot]);
+    if FGroupAggValid[slot] then
+    begin
+      AText := FGroupAggText[slot];
+      Exit(FGroupAggCache[slot]);
+    end;
   end;
 
-  acc := 0;
-  n := 0;
-  started := False;
-  for i := 0 to High(FGroups[AGroupIndex].Rows) do
-    AccumulateCell(ACol, FGroups[AGroupIndex].Rows[i], kind, acc, n, started);
-  if n > 0 then
-    if kind = gagAvg then Result := acc / n else Result := acc;
+  case kind of
+    gagCountDistinct: Result := CountCellsOf(ACol, FGroups[AGroupIndex].Rows, True);
+    gagCountFilled:   Result := CountCellsOf(ACol, FGroups[AGroupIndex].Rows, False);
+    gagCustom:        CustomAggregate(ACol, AGroupIndex, FGroups[AGroupIndex].Rows,
+                        Result, AText);
+  else
+    acc := 0;
+    n := 0;
+    started := False;
+    for i := 0 to High(FGroups[AGroupIndex].Rows) do
+      AccumulateCell(ACol, FGroups[AGroupIndex].Rows[i], kind, acc, n, started);
+    if n > 0 then
+      if kind = gagAvg then Result := acc / n else Result := acc;
+  end;
   if slot >= 0 then
   begin
     FGroupAggCache[slot] := Result;
+    FGroupAggText[slot] := AText;
     FGroupAggValid[slot] := True;
   end;
+end;
+
+function TTyCustomStringGrid.FooterBandRows: TTyIntArray;
+var
+  pos, d, n: Integer;
+begin
+  SetLength(Result, DisplayRowCount);
+  n := 0;
+  for pos := 0 to DisplayRowCount - 1 do
+  begin
+    d := DisplayToData(pos);
+    if d < 0 then Continue;
+    Result[n] := d;
+    Inc(n);
+  end;
+  SetLength(Result, n);
+end;
+
+function TTyCustomStringGrid.CountCellsOf(ACol: Integer; const ARows: array of Integer;
+  ADistinct: Boolean): Integer;
+var
+  i: Integer;
+  txt: string;
+  seen: TStringList;
+begin
+  Result := 0;
+  seen := nil;
+  if ADistinct then
+  begin
+    seen := TStringList.Create;
+    seen.Sorted := True;
+    seen.CaseSensitive := True;
+    seen.Duplicates := dupIgnore;
+  end;
+  try
+    for i := 0 to High(ARows) do
+    begin
+      if ARows[i] < 0 then Continue;
+      txt := Trim(GetCellText(ACol, ARows[i]));
+      if txt = '' then Continue;
+      if ADistinct then seen.Add(txt) else Inc(Result);
+    end;
+    if ADistinct then Result := seen.Count;
+  finally
+    seen.Free;
+  end;
+end;
+
+procedure TTyCustomStringGrid.CustomAggregate(ACol, AGroupIndex: Integer;
+  const ARows: array of Integer; out AValue: Double; out AText: string);
+begin
+  AValue := 0;
+  AText := '';
+  if Assigned(FOnAggregate) then FOnAggregate(Self, ACol, AGroupIndex, ARows, AValue, AText);
 end;
 
 { 分组行上某列显示的小计文字。与页脚同一套前缀与格式 —— 同一个数在两处
@@ -16583,11 +16686,19 @@ end;
 function TTyCustomStringGrid.GroupFooterText(AGroupIndex, ACol: Integer): string;
 var
   kind: TTyGridAggregate;
+  v: Double;
+  txt: string;
 begin
   Result := '';
   kind := ColumnAggregate(ACol);
+  if (kind = gagCustom) and not Assigned(FOnAggregate) then
+    kind := gagNone;                       { #276: nobody to compute it }
   if kind <> gagNone then
-    Result := AggregateText(ACol, kind, GroupAggregateValue(AGroupIndex, ACol));
+  begin
+    v := GroupAggregate(AGroupIndex, ACol, txt);
+    if txt <> '' then Result := txt        { #276: the host's text, as it is }
+    else Result := AggregateText(ACol, kind, v);
+  end;
   { #275: the same last word the footer band has had (OnGetFooterText). }
   if Assigned(FOnGetGroupFooterText) then
     FOnGetGroupFooterText(Self, ACol, AGroupIndex, Result);
@@ -16602,7 +16713,7 @@ begin
   c := GridColumn(ACol);
   if (c <> nil) and (c.AggregateFormat <> '') then
     Exit(FormatFloat(c.AggregateFormat, AValue));
-  if AKind = gagCount then
+  if AKind in [gagCount, gagCountDistinct, gagCountFilled] then
     Result := AggregatePrefix(AKind) + IntToStr(Round(AValue))
   else
     Result := AggregatePrefix(AKind) + FormatFloat('0.##', AValue);
@@ -16616,7 +16727,9 @@ begin
     gagMin:   Result := rsGridMinPrefix;
     gagMax:   Result := rsGridMaxPrefix;
     gagCount: Result := rsGridCountPrefix;
-  else        Result := '';
+    gagCountDistinct: Result := rsGridCountDistinctPrefix;   { #276 }
+    gagCountFilled:   Result := rsGridCountFilledPrefix;
+  else        Result := '';    { gagCustom: the host's value carries no prefix of ours }
   end;
 end;
 
@@ -16653,6 +16766,14 @@ begin
     Exit;
   end;
 
+  { #276: the host's own aggregate, over the rows the band totals. Not cached, for the
+    reason OnColumnCalc's value is not: the host may change it at any time. }
+  if kind = gagCustom then
+  begin
+    CustomAggregate(ACol, -1, FooterBandRows, Result, txt);
+    Exit;
+  end;
+
   { 页脚**每帧**都要问一次,而下面那一趟遍历的是全部显示行 ——
     百万行的表滚动时就是每帧一次 O(n)。缓存按列存,失效收口在
     InvalidateAggregates(数据改 / 显示序变 / 换聚合口径三处汇过去)。
@@ -16675,21 +16796,26 @@ begin
       Exit(FAggCache[ACol]);
   end;
 
-  acc := 0;
-  n := 0;
-  started := False;
-  for pos := 0 to DisplayRowCount - 1 do
+  if kind in [gagCountDistinct, gagCountFilled] then
+    Result := CountCellsOf(ACol, FooterBandRows, kind = gagCountDistinct)   { #276 }
+  else
   begin
-    dataRow := DisplayToData(pos);
-    if dataRow < 0 then Continue;
-    { #169:started 只由 AccumulateCell 置 —— 从前这里每格都置,第一个显示的格子
-      是空的或是文字时,Min/Max 就拿 0 去比。 }
-    AccumulateCell(ACol, dataRow, kind, acc, n, started);
-  end;
+    acc := 0;
+    n := 0;
+    started := False;
+    for pos := 0 to DisplayRowCount - 1 do
+    begin
+      dataRow := DisplayToData(pos);
+      if dataRow < 0 then Continue;
+      { #169:started 只由 AccumulateCell 置 —— 从前这里每格都置,第一个显示的格子
+        是空的或是文字时,Min/Max 就拿 0 去比。 }
+      AccumulateCell(ACol, dataRow, kind, acc, n, started);
+    end;
 
-  { n = 0(整列一格数值都没有)也要记进缓存,否则空列每帧照样白扫一遍全表。 }
-  if n > 0 then
-    if kind = gagAvg then Result := acc / n else Result := acc;
+    { n = 0(整列一格数值都没有)也要记进缓存,否则空列每帧照样白扫一遍全表。 }
+    if n > 0 then
+      if kind = gagAvg then Result := acc / n else Result := acc;
+  end;
 
   if cacheable and (ACol <= High(FAggValid)) then
   begin
@@ -16702,10 +16828,21 @@ end;
 function TTyCustomStringGrid.FooterText(ACol: Integer): string;
 var
   kind: TTyGridAggregate;
+  v: Double;
+  txt: string;
 begin
   Result := '';
   kind := ColumnAggregate(ACol);
-  if kind <> gagNone then
+  if kind = gagCustom then
+  begin
+    { #276: one call gives the value and the text; a non-empty text is shown as it is. }
+    if Assigned(FOnAggregate) then
+    begin
+      CustomAggregate(ACol, -1, FooterBandRows, v, txt);
+      if txt <> '' then Result := txt else Result := AggregateText(ACol, kind, v);
+    end;
+  end
+  else if kind <> gagNone then
     Result := AggregateText(ACol, kind, AggregateValue(ACol));
   if Assigned(FOnGetFooterText) then FOnGetFooterText(Self, ACol, Result);
 end;

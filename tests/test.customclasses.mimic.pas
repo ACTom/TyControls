@@ -10049,6 +10049,7 @@ type
     property OnAfterPasteCell;
     property OnGetFooterText;
     property OnGetGroupFooterText;
+    property OnAggregate;
     property DefaultCellDisplay;
     property OnGetCellDisplay;
     property OnGetRowHeight;
