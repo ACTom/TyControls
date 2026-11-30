@@ -2567,6 +2567,18 @@ type
     FGroupAggCache: array of Double;
     FGroupAggValid: array of Boolean;
     FGroupAggText: array of string;   { #276: a gagCustom value's text, as the host gave it }
+    { #276: bumped whenever the subtotal cache is dropped, so a value worked out across a
+      host event is written back only into the cache it was worked out for. }
+    FGroupAggGen: Cardinal;
+    { bumped whenever FGroups is rebuilt: a group index taken before a host event names
+      the same group after it only if this has not moved }
+    FGroupsGen: Cardinal;
+    { bumped whenever the grouped columns are set: a path from before names nothing after }
+    FGroupingGen: Cardinal;
+    { set while RebuildOrder runs: a host event inside it that asks for the order gets it as
+      it stands, and one that invalidates it leaves the order to be built again }
+    FBuildingOrder: Boolean;
+    FOrderChangedWhileBuilding: Boolean;
     { 逐格附加属性(合并跨度、以及留给后面几批的底色/字体/只读)。
       与 FCells 同一套键。**合并信息从前是自己一张表**,增删行时漏搬,已并进来。 }
     FAttrs: TTyGridCellAttrStore;
@@ -12544,6 +12556,7 @@ begin
   SetLength(FAggKind, 0);
   SetLength(FGroupAggValid, 0);    { #272 }
   SetLength(FGroupAggCache, 0);
+  Inc(FGroupAggGen);
 end;
 
 procedure TTyCustomStringGrid.InvalidateOrder;
@@ -12552,6 +12565,8 @@ begin
     最终都汇到这里,所以汇总的失效也挂在这一处。 }
   InvalidateAggregates;
   DropTreeIndex;        { #271: rows came, went or moved -- the tree is read again }
+  { a host event inside the build changed what the order is built from }
+  if FBuildingOrder then FOrderChangedWhileBuilding := True;
   { 批量期间不重建 —— EndUpdateOrder 里统一来一次。 }
   if FUpdatingOrder > 0 then
   begin
@@ -12664,6 +12679,14 @@ var
   i, n: Integer;
   keys: TTyGridSortKeys;
 begin
+  { #276: a host event called while the order is built (OnGetGroupKey, OnFilterRow, ...)
+    that asks for the order gets it as it stands -- a second build inside this one would
+    pull the arrays from under it. One that changes the grid leaves the order invalid, so
+    the next question builds it again. }
+  if FBuildingOrder then Exit;
+  FBuildingOrder := True;
+  FOrderChangedWhileBuilding := False;
+  try
   SetLength(FOrder, RowCount);
   SetLength(FRank, RowCount);
   for i := 0 to RowCount - 1 do FRank[i] := -1;   { 默认"不显示" }
@@ -12711,10 +12734,13 @@ begin
     end;
 
   for i := 0 to High(FOrder) do
-    if FOrder[i] >= 0 then FRank[FOrder[i]] := i;
+    if (FOrder[i] >= 0) and (FOrder[i] <= High(FRank)) then FRank[FOrder[i]] := i;
 
-  FOrderValid := True;
+  FOrderValid := not FOrderChangedWhileBuilding;
   Inc(FOrderBuilds);      { #280: what the tree lines worked out from the old order is stale }
+  finally
+    FBuildingOrder := False;
+  end;
 end;
 
 procedure TTyCustomStringGrid.BuildGroups;
@@ -12776,6 +12802,8 @@ begin
   SetLength(FGroups, 0);
   SetLength(FGroupAggValid, 0);    { #272: the groups are new, so are their subtotals }
   SetLength(FGroupAggCache, 0);
+  Inc(FGroupAggGen);
+  Inc(FGroupsGen);
   FGroupFooterCount := 0;
   depth := Length(FGroupCols);
   if (Length(FOrder) = 0) or (depth = 0) then Exit;
@@ -16784,12 +16812,17 @@ var
   i, l, w, start, right, ppi: Integer;
   colR: TRect;
   appendable, grew, any: Boolean;
+  gen: Cardinal;
 begin
   SetLength(ACovered, Header.Columns.Count);
   for i := 0 to High(ACovered) do ACovered[i] := False;
+  EnsureOrder;
+  gen := FGroupsGen;
   base := GroupBaseCaption(AGroupIndex);
   Result := base;
   if not FShowGroupSubtotals then Exit;     { no subtotal under any column: nothing to cover }
+  { #276: a host event in the caption regrouped -- AGroupIndex is no group of the grid's now }
+  if gen <> FGroupsGen then Exit;
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
   { A format that writes the subtotals itself (argument 3) gets nothing appended; the
     subtotals it covers are still kept from being drawn under it. }
@@ -16809,6 +16842,7 @@ begin
       if ACovered[i] then Continue;
       if not (coVisible in TTyColumn(Header.Columns.Items[i]).Options) then Continue;
       if GroupFooterText(AGroupIndex, i) = '' then Continue;
+      if gen <> FGroupsGen then Exit;
       l := ColumnLeftPx(i);
       w := ColumnWidthPx(i);
       if not ClipColToBody(M, i, l, w) then Continue;
@@ -16830,10 +16864,12 @@ var
   info: TTyGridGroupInfo;
   key: string;
   saved: Integer;
+  gen: Cardinal;
 begin
   Result := '';
   info := GroupInfo(AGroupIndex);    { brings the order up to date }
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
+  gen := FGroupsGen;
   key := info.Key;
   if Trim(key) = '' then key := rsGridGroupBlank;
   { GroupRowText stays the one place a caption is formatted (a subclass may override it);
@@ -16845,6 +16881,8 @@ begin
   finally
     FCaptionGroup := saved;
   end;
+  { #276: a subtotal's host regrouped meanwhile: the index is not handed on }
+  if gen <> FGroupsGen then Exit;
   if Assigned(FOnGetGroupText) then FOnGetGroupText(Self, AGroupIndex, Result);
 end;
 
@@ -16853,14 +16891,18 @@ function TTyCustomStringGrid.JoinedSubtotals(AGroupIndex: Integer;
 var
   p, c: Integer;
   txt: string;
+  gen: Cardinal;
 begin
   Result := '';
+  EnsureOrder;
+  gen := FGroupsGen;
   for p := 0 to Header.Columns.Count - 1 do
   begin
     c := ColumnAtPlace(p);
     if (c < 0) or (c >= Header.Columns.Count) then Continue;
     if (Length(AOnly) > 0) and ((c > High(AOnly)) or not AOnly[c]) then Continue;
     txt := GroupFooterText(AGroupIndex, c);
+    if gen <> FGroupsGen then Exit;      { #276: a host regrouped: the index is stale }
     if txt = '' then Continue;
     if Result <> '' then Result := Result + ', ';
     Result := Result + txt;
@@ -16886,11 +16928,15 @@ var
   done: array of string;
   doneCollapse: array of Boolean;
   doneHint: array of Integer;
+  grouping: Cardinal;
 begin
   SetLength(done, Length(APaths));
   SetLength(doneCollapse, Length(APaths));
   SetLength(doneHint, Length(APaths));
   n := 0;
+  { #276: a host that regroups or ungroups inside one of the events ends the call -- the
+    paths it was given are of groups that are gone (and the collapsed list went with them). }
+  grouping := FGroupingGen;
   for i := 0 to High(APaths) do
   begin
     { The state is read from FCollapsed, not from a group record: an earlier group of this
@@ -16907,6 +16953,7 @@ begin
       if Assigned(FOnGroupCollapsing) then FOnGroupCollapsing(Self, g, allow);
     end
     else if Assigned(FOnGroupExpanding) then FOnGroupExpanding(Self, g, allow);
+    if FGroupingGen <> grouping then Exit;
     if not allow then Continue;
     k := FCollapsed.IndexOf(APaths[i]);     { the event may have changed the list }
     if ACollapse[i] then
@@ -16927,6 +16974,7 @@ begin
   EnsureOrder;
   for i := 0 to n - 1 do
   begin
+    if FGroupingGen <> grouping then Exit;
     g := GroupIndexOfPath(done[i], doneHint[i]);
     if g < 0 then Continue;
     if doneCollapse[i] then
@@ -16983,8 +17031,10 @@ end;
 
 procedure TTyCustomStringGrid.OrderByGroupKeys;
 var
-  depth, lvl, i, n: Integer;
-  buf: array of Integer;
+  depth, lvl, i, n, rc: Integer;
+  buf, keyCols, keyRows: array of Integer;
+  asked: array of array of string;
+  key: string;
 
   function Cmp(A, B: Integer): Integer;
   var l: Integer;
@@ -17025,18 +17075,33 @@ begin
     SetLength(FGroupKeys, 0);
     Exit;
   end;
-  { Asked once per displayed row and level -- the sort and BuildGroups read the answers. }
-  SetLength(FGroupKeys, depth);
+  { Asked once per displayed row and level -- the sort and BuildGroups read the answers.
+    #276: into arrays of this call's own, over the columns and rows it started with: the
+    host may change the grid from inside the event. If it did, the answers are not kept
+    (the order is built again on the next question, see RebuildOrder). }
+  keyCols := Copy(FGroupCols, 0, depth);
+  keyRows := Copy(FOrder, 0, Length(FOrder));
+  rc := RowCount;
+  SetLength(asked, depth);
   for lvl := 0 to depth - 1 do
   begin
-    SetLength(FGroupKeys[lvl], 0);           { drop the last rebuild's answers }
-    SetLength(FGroupKeys[lvl], RowCount);
-    for i := 0 to High(FOrder) do
+    SetLength(asked[lvl], rc);
+    for i := 0 to High(keyRows) do
     begin
-      n := FOrder[i];
-      FGroupKeys[lvl][n] := GetCellText(FGroupCols[lvl], n);
-      FOnGetGroupKey(Self, FGroupCols[lvl], n, FGroupKeys[lvl][n]);
+      n := keyRows[i];
+      if (n < 0) or (n >= rc) then Continue;
+      key := GetCellText(keyCols[lvl], n);
+      if Assigned(FOnGetGroupKey) then FOnGetGroupKey(Self, keyCols[lvl], n, key);
+      asked[lvl][n] := key;
     end;
+  end;
+  FGroupKeys := asked;
+  if FOrderChangedWhileBuilding or (RowCount <> rc) or (Length(FGroupCols) <> depth)
+     or (Length(FOrder) <> Length(keyRows)) then
+  begin
+    SetLength(FGroupKeys, 0);
+    FOrderChangedWhileBuilding := True;
+    Exit;
   end;
   SetLength(buf, Length(FOrder));
   Sort(0, High(FOrder));
@@ -17111,13 +17176,17 @@ var
   cRef: TTyColumn;
   txt: string;
   sub: TRect;
+  gen: Cardinal;
 begin
+  EnsureOrder;
+  gen := FGroupsGen;
   for i := 0 to Header.Columns.Count - 1 do
   begin
     cRef := TTyColumn(Header.Columns.Items[i]);
     if not (coVisible in cRef.Options) then Continue;
     if (i <= High(ASkip)) and ASkip[i] then Continue;   { #273: in the caption instead }
     txt := GroupFooterText(AGroupIndex, i);
+    if gen <> FGroupsGen then Exit;      { #276: a host regrouped: the index is stale }
     if txt = '' then Continue;
     l := ColumnLeftPx(i);
     w := ColumnWidthPx(i);
@@ -17173,11 +17242,13 @@ var
   keyRight: Integer;
   txt: string;
   covered: TBooleanDynArray;
+  gen: Cardinal;
 begin
   r := TyGridRowRect(APos, M);
   if (r.Bottom <= M.FrozenTop) or (r.Top >= M.ClientH) then Exit;
 
   info := GroupInfo(AGroupIndex);
+  gen := FGroupsGen;
   gS := GridPart('TyGridGroupRow', CurrentStates);
   if tpBackground in gS.Present then
     P.FillBackground(r, gS.Background, 0);
@@ -17200,7 +17271,8 @@ begin
     lost. (It used to stop where the first subtotal column began -- a count on column 0
     left no caption at all.) The rest are drawn under their columns as before. }
   txt := GroupCaptionLayout(AGroupIndex, M, gS, covered);
-  if FShowGroupSubtotals then
+  { #276: drawn only while AGroupIndex is still the group this row was laid out for }
+  if FShowGroupSubtotals and (gen = FGroupsGen) then
     DrawGroupSubtotals(P, AGroupIndex, r, M, gS, ink, covered);
 
   keyRight := ToReadingRect(Rect(0, 0, M.ClientW, 0)).Right - ScaleI(4);
@@ -17276,6 +17348,8 @@ var
   acc: Double;
   kind: TTyGridAggregate;
   started: Boolean;
+  members: array of Integer;
+  gen: Cardinal;
 begin
   Result := 0;
   AText := '';
@@ -17284,6 +17358,9 @@ begin
   kind := ColumnAggregate(ACol);
   if kind = gagNone then Exit;
   if kind = gagCount then Exit(FGroups[AGroupIndex].Count);
+  { #276: a reference of our own -- a host that regroups while it is being asked (OnAggregate,
+    or a cell read that reaches it) frees FGroups, and the rows it was handed with it. }
+  members := FGroups[AGroupIndex].Rows;
 
   { #272: computed once, then read until the data, the filter, the grouping or the kind
     changes -- the moments InvalidateAggregates and BuildGroups drop it. An outer group
@@ -17308,21 +17385,23 @@ begin
     end;
   end;
 
+  gen := FGroupAggGen;
   case kind of
-    gagCountDistinct: Result := CountCellsOf(ACol, FGroups[AGroupIndex].Rows, True);
-    gagCountFilled:   Result := CountCellsOf(ACol, FGroups[AGroupIndex].Rows, False);
-    gagCustom:        CustomAggregate(ACol, AGroupIndex, FGroups[AGroupIndex].Rows,
-                        Result, AText);
+    gagCountDistinct: Result := CountCellsOf(ACol, members, True);
+    gagCountFilled:   Result := CountCellsOf(ACol, members, False);
+    gagCustom:        CustomAggregate(ACol, AGroupIndex, members, Result, AText);
   else
     acc := 0;
     n := 0;
     started := False;
-    for i := 0 to High(FGroups[AGroupIndex].Rows) do
-      AccumulateCell(ACol, FGroups[AGroupIndex].Rows[i], kind, acc, n, started);
+    for i := 0 to High(members) do
+      AccumulateCell(ACol, members[i], kind, acc, n, started);
     if n > 0 then
       if kind = gagAvg then Result := acc / n else Result := acc;
   end;
-  if slot >= 0 then
+  { #276: the host was asked in between. If it changed the grid, the cache was dropped (or
+    rebuilt for other groups): the value is the answer to this question, not a value to keep. }
+  if (slot >= 0) and (gen = FGroupAggGen) and (slot <= High(FGroupAggValid)) then
   begin
     FGroupAggCache[slot] := Result;
     FGroupAggText[slot] := AText;
@@ -17391,6 +17470,7 @@ var
   kind: TTyGridAggregate;
   v: Double;
   txt: string;
+  gen: Cardinal;
 begin
   Result := '';
   kind := ColumnAggregate(ACol);
@@ -17398,7 +17478,12 @@ begin
     kind := gagNone;                       { #276: nobody to compute it }
   if kind <> gagNone then
   begin
+    EnsureOrder;
+    gen := FGroupsGen;
     v := GroupAggregate(AGroupIndex, ACol, txt);
+    { #276: OnAggregate's host regrouped: AGroupIndex names no group of the grid's now, and
+      is not handed on to OnGetGroupFooterText. }
+    if gen <> FGroupsGen then Exit('');
     if txt <> '' then Result := txt        { #276: the host's text, as it is }
     else Result := AggregateText(ACol, kind, v);
   end;
@@ -18086,6 +18171,9 @@ begin
       Inc(n);
     end;
   FCollapsed.Clear;        { 层级变了,旧的折叠路径不再有意义 }
+  { a group index or a path taken before this names nothing now }
+  Inc(FGroupingGen);
+  Inc(FGroupsGen);
   InvalidateOrder;
   UpdateScrollBars;
   Invalidate;
