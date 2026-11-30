@@ -1852,6 +1852,9 @@ Engine-level limitations (each expanded in the sections above):
       between sections, the padding all round, and the height of the Automatic / No Color / More
       Colors rows and of the section captions (defaults 16 / 4 / 8 / 8 / 26). Also settable on one
       card, see §3.4.
+    - `--colorpalette-caption-weight` — the weight of the colour card's section captions
+      (`100`–`900`). **No built-in value**: unset, the captions take the card's own weight; `700`
+      makes them bold and leaves the other text as it is.
     - `--popover-move-distance` / `--popover-show-duration` / `--popover-hide-duration` — how far a
       popover moves in (default 8), and its show and fade-out times in milliseconds (defaults 150 /
       100, **unitless**). They can also be set for one popover alone (§3.4).

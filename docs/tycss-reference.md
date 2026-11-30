@@ -1794,6 +1794,8 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
       `--colorpalette-padding` / `--colorpalette-row-height` — 颜色卡片(`TTyColorPalette`)的色块边长、
       同一行色块之间和非变体行之间的间距、两段之间的间距、四周内边距、「自动」「无颜色」「其他颜色」
       和各段标题的行高(默认 16 / 4 / 8 / 8 / 26)。也可以只给一张卡片设,见 §3.4。
+    - `--colorpalette-caption-weight` — 颜色卡片各段标题的字重(`100`–`900`)。**没有内置值**:未设时
+      用卡片自己的字重;写 `700` 标题就加粗,其余文字不变。
     - `--popover-move-distance` / `--popover-show-duration` / `--popover-hide-duration` — 浮层移入
       走的距离(默认 8)、显示动画和淡出的毫秒数(默认 150 / 100,**不带单位**)。也可以只给一个
       浮层设,见 §3.4。

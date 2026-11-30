@@ -100,6 +100,8 @@ type
     { the layout is kept until something it depends on changes }
     procedure TestPointerMovesAndPaintsDoNotRebuildTheLayout;
     procedure TestEachInputOfTheLayoutRebuildsIt;
+    { --colorpalette-caption-weight }
+    procedure TestTheCaptionWeightTokenMakesCaptionsBold;
   end;
 
 implementation
@@ -1586,6 +1588,42 @@ begin
     p.StyleOverride := '--colorpalette-gap: 2px;';    Expect('the style');
     AssertEquals('and the new gap is in it', 18, Abs(p.EntryRect(1).Left - p.EntryRect(0).Left));
   finally
+    p.Free;
+  end;
+end;
+
+{ Red when the token is not read, or read where the captions are drawn but not where they
+  are measured (or the other way round). }
+procedure TColorPaletteTest.TestTheCaptionWeightTokenMakesCaptionsBold;
+var p: TPalProbe; w0, w1, h: Integer; bmp: TBGRABitmap; ink0, ink1: Integer;
+
+  function CaptionInk: Integer;
+  var xx, yy: Integer;
+  begin
+    Result := 0;
+    p.Shot(bmp);
+    { the theme caption row: between the Automatic row and the first base swatch }
+    for yy := p.EntryRect(0).Bottom + 8 to p.EntryRect(1).Top - 1 do
+      for xx := 8 to p.Width - 9 do
+        if bmp.GetPixel(xx, yy).red < 128 then Inc(Result);
+  end;
+
+begin
+  p := NewPal;
+  bmp := TBGRABitmap.Create;
+  try
+    p.ThemeCaption := 'A theme caption much wider than ten swatches are';
+    p.Lay;
+    p.Pref(w0, h);
+    ink0 := CaptionInk;
+    p.StyleOverride := '--colorpalette-caption-weight: 700;';
+    p.Pref(w1, h);
+    AssertTrue(Format('a bold caption is measured wider (%d -> %d)', [w0, w1]), w1 > w0);
+    p.Lay;
+    ink1 := CaptionInk;
+    AssertTrue(Format('and drawn heavier (%d -> %d dark pixels)', [ink0, ink1]), ink1 > ink0);
+  finally
+    bmp.Free;
     p.Free;
   end;
 end;

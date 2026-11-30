@@ -130,6 +130,11 @@ type
       out AStrips: TTyColorPaletteStrips; out AHeight: Integer);
     { The card's natural width at APPI: the swatch rows, or a caption when it is wider. }
     function NaturalWidth(APPI: Integer): Integer;
+    { The weight the section captions are drawn and measured with: the token
+      --colorpalette-caption-weight (100..900) when the theme or StyleOverride sets one, else
+      the card's own weight. Not bold by default: bold text of a caption's length drawn on a
+      2x device canvas comes out narrower than at twice the PPI (the device-scale sweep). }
+    function CaptionWeight(const AStyle: TTyStyleSet): Integer;
     procedure CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
       WithThemeSpace: Boolean); override;
     { The DPI pass leaves the axes AutoSize decides alone (ShouldAutoAdjust), counting on
@@ -835,6 +840,17 @@ begin
   end;
 end;
 
+function TTyCustomColorPalette.CaptionWeight(const AStyle: TTyStyleSet): Integer;
+var w: Integer;
+begin
+  w := StyleMetric('--colorpalette-caption-weight', 0);
+  if (w >= 100) and (w <= 1000) then
+    { The style's italic / underline flags stay; only the weight is the token's. }
+    Result := (AStyle.FontWeight and not TyFontWeightMask) or w
+  else
+    Result := AStyle.FontWeight;
+end;
+
 function TTyCustomColorPalette.NaturalWidth(APPI: Integer): Integer;
 var
   st: TTyStyleSet;
@@ -859,7 +875,7 @@ begin
   sw := Px(Max(1, StyleMetric('--colorpalette-swatch-size', CSwatchSize)));
   gap := Px(Max(0, StyleMetric('--colorpalette-gap', CGap)));
   pad := Px(Max(0, StyleMetric('--colorpalette-padding', CPadding))) + BorderInsetPx;
-  bold := st.FontWeight;   // as RenderTo draws the captions
+  bold := CaptionWeight(st);   // as RenderTo draws the captions
   w := FColumns * sw + (FColumns - 1) * gap;
   for s := Low(TTyColorPaletteSection) to High(TTyColorPaletteSection) do
   begin
@@ -1332,11 +1348,7 @@ begin
       accent := ink;
     end;
     fs := ResolveFontSize(st);
-    { Section captions in the card's own weight, not bold: bold text of this length drawn on
-      a 2x device canvas comes out narrower than the same text at twice the PPI (the
-      device-scale sweep measures it), so a bold caption would not draw the same at the
-      device scale. A theme can still make the card's text bold (font-weight). }
-    bold := st.FontWeight;
+    bold := CaptionWeight(st);
 
     { Captions and the rule. }
     for i := 0 to High(l) do

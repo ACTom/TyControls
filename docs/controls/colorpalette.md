@@ -34,6 +34,7 @@ TTyColorPalette 是一张**颜色卡片**,就是办公软件里字体颜色按�
 | `--colorpalette-section-gap` | 8px | 两段之间的间距;基础色行和变体之间也是这么宽 |
 | `--colorpalette-padding` | 8px | 四周内边距(`BorderWidth` 另加) |
 | `--colorpalette-row-height` | 26px | 「自动」「无颜色」「其他颜色」三行和各段标题的行高 |
+| `--colorpalette-caption-weight` | 不设 = 卡片自己的字重 | 各段标题(「主题颜色」「标准色」「最近使用的颜色」)的字重,`100`–`900`。想要标题加粗,写 `--colorpalette-caption-weight: 700;`;给 `TyColorPalette` 写 `font-weight` 会让卡片上所有文字一起变粗 |
 
 色块描边用卡片的 `border-color`(透明时退回文字色);选中环用 `--accent`;指针下的文字行用 `--surface-hover` 填底;键盘焦点框用 `--focus-ring`。这些令牌都可以写进单个控件的 `StyleOverride`,只改这一张卡片。
 

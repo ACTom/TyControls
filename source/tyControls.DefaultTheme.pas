@@ -977,7 +977,8 @@ begin
     '' + LineEnding +
     '/* 颜色卡片(TTyColorPalette)。它的类型键 TyColorPalette 在代码里挂到 TyPanel 下面,外框、底色、' + LineEnding +
     '   文字色都是面板的,这里没有它自己的规则,写了才用。色块大小、间距、内边距、文字行高是 :root 里的' + LineEnding +
-    '   --colorpalette-* 令牌;选中环用 --accent,悬停的文字行用 --surface-hover,键盘焦点用 --focus-ring。 */' + LineEnding +
+    '   --colorpalette-* 令牌;选中环用 --accent,悬停的文字行用 --surface-hover,键盘焦点用 --focus-ring。' + LineEnding +
+    '   各段标题的字重是 --colorpalette-caption-weight,这里不设(不设就是卡片自己的字重),写 700 就加粗。 */' + LineEnding +
     '' + LineEnding +
     '/* 富文本(TTyRichEdit)。它的类型键 TyRichEdit 在代码里挂到 TyMemo 下面,外框、内边距、底色、字体、' + LineEnding +
     '   :focus 都是 Memo 的,这里只有它自己的三个部件。选区:就是 Memo 的选区(--selection);:focus 那份' + LineEnding +
