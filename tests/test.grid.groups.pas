@@ -225,6 +225,7 @@ type
     procedure TestABlankOuterKeyHasAPathOfItsOwn;
     procedure TestAKeyWithTheSeparatorHasAPathOfItsOwn;
     procedure TestExpandGroupOutlivesARebuildInItsAskingEvent;
+    procedure TestAnUngroupedGridHasNoGroups;
   end;
 
 implementation
@@ -2594,6 +2595,44 @@ begin
   AssertEquals('B is expanded', '', CollapsedKeys(G));
   AssertEquals('and told so', 'E!B;', FGroupLog);
   for i := 0 to High(FJunk) do FJunk[i] := '';
+end;
+
+{ Red if UngroupRows / GroupByColumns([]) leave the old groups in FGroups: GroupCount gave the
+  old number, and CollapseAllGroups, ExpandGroupsToLevel and ExpandGroup(i) walked them,
+  fired their events and wrote their paths into the collapsed list. }
+procedure TTyGridGroupsTest.TestAnUngroupedGridHasNoGroups;
+var
+  G: TGroupGrid;
+  way: Integer;
+begin
+  for way := 0 to 2 do
+  begin
+    G := NewRegionGrid;
+    G.SetColumnAggregate(1, gagSum);
+    G.GroupFooters := gfAlways;
+    G.GroupByColumn(0);
+    AssertEquals('precondition: two groups', 2, G.GroupCount);
+    case way of
+      0: G.UngroupRows;
+      1: G.GroupByColumns([]);
+      2: G.GroupByColumn(99);              { no such column: ungrouped as well }
+    end;
+    AssertEquals(Format('way %d: no group', [way]), 0, G.GroupCount);
+    AssertEquals(Format('way %d: data rows only', [way]), 'ddddd', Kinds(G));
+    WatchGroups(G);
+    G.CollapseAllGroups;
+    G.ExpandGroupsToLevel(0);
+    G.ExpandGroup(0);
+    G.CollapseGroup(1);
+    G.ToggleGroup(0);
+    G.ExpandAllGroups;
+    AssertEquals(Format('way %d: no group event', [way]), '', FGroupLog);
+    AssertEquals(Format('way %d: GroupInfo has nothing', [way]), '', G.GroupInfo(0).Key);
+    AssertEquals(Format('way %d: no subtotal', [way]), '', G.GroupFooterText(0, 1));
+    { grouped again, nothing comes back collapsed }
+    G.GroupByColumn(0);
+    AssertEquals(Format('way %d: regrouped, nothing collapsed', [way]), '', CollapsedKeys(G));
+  end;
 end;
 
 initialization
