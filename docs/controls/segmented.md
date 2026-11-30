@@ -172,7 +172,7 @@ var Seg: TTySegmented;
 
 // 视图模式切换
 Seg := TTySegmented.Create(Self);
-Seg.Parent := Surface;
+Seg.Parent := Self;
 Seg.Items.Add('列表');
 Seg.Items.Add('网格');
 Seg.Items.Add('详情');

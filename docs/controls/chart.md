@@ -257,7 +257,7 @@ var C: TTyChart;
 
 // 分组柱状图 + tooltip（默认就开）
 C := TTyChart.Create(Self);
-C.Parent := Surface;
+C.Parent := Self;
 C.Align := alClient;
 C.ChartType := ctBar;
 C.Title := '季度销量';
@@ -268,7 +268,7 @@ with C.Series.Add do begin Name := '华南'; Values := '9, 14, 18, 16'; end;
 
 // 环形图
 C := TTyChart.Create(Self);
-C.Parent := Surface;
+C.Parent := Self;
 C.ChartType := ctDonut;
 C.Title := '流量来源';
 C.Categories.Text := '直接'#10'搜索'#10'社交'#10'其他';

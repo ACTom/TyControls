@@ -267,7 +267,7 @@ var A: TTyAlert;
 
 // 一行的警告条：贴着表单顶部
 A := TTyAlert.Create(Self);
-A.Parent := Surface;
+A.Parent := Self;
 A.Align := alTop;
 A.AutoSize := True;              // 高度贴合；宽度交给 alTop
 A.AlertType := atWarning;
@@ -275,7 +275,7 @@ A.Message := '证书将在 7 天后过期。';
 
 // 两行 + 可关闭的错误条
 A := TTyAlert.Create(Self);
-A.Parent := Surface;
+A.Parent := Self;
 A.Align := alTop;
 A.AutoSize := True;
 A.AlertType := atError;
@@ -289,7 +289,7 @@ A.OnClose := @HandleAlertClose;  // procedure(Sender: TObject; var AllowClose: B
 
 ```pascal
 A := TTyAlert.Create(Self);
-A.Parent := Surface;
+A.Parent := Self;
 A.Align := alTop;
 A.AutoSize := True;
 A.AlertType := atWarning;

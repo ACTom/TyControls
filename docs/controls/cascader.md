@@ -307,7 +307,7 @@ var
   East, ZJ: TTyCascaderNode;
 
 Cas := TTyCascader.Create(Self);
-Cas.Parent := Surface;
+Cas.Parent := Self;
 Cas.SetBounds(20, 20, 200, 26);
 Cas.DropDownRows := 10;
 Cas.OnChange := @HandleAreaChange;

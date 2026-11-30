@@ -245,7 +245,7 @@ TyDefaultController.LoadTheme('themes/light.tycss');
 var T: TTyTransfer;
 
 T := TTyTransfer.Create(Self);
-T.Parent := Surface;
+T.Parent := Self;
 T.SetBounds(20, 20, 480, 220);
 T.LeftTitle := '可选字段';
 T.RightTitle := '已显示';

@@ -269,7 +269,7 @@ var P: TTyPagination;
 
 // 列表页脚的翻页条
 P := TTyPagination.Create(Self);
-P.Parent := Surface;
+P.Parent := Self;
 P.PageCount := 195;              // 宿主自己算出来的总页数
 P.PageIndex := 0;                // 0-BASED：这画出来是「1」
 P.OnChange := @HandlePageChange;
@@ -277,7 +277,7 @@ P.Left := 16; P.Top := 400;
 
 // 窄页脚：把窗口收掉，只留首末页和当前页
 P := TTyPagination.Create(Self);
-P.Parent := Surface;
+P.Parent := Self;
 P.SiblingCount := 0;             // < 1 ... 98 ... 195 >
 P.AutoSize := True;
 P.PageCount := 195;

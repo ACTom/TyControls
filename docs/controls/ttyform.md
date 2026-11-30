@@ -15,25 +15,27 @@ type
 
 > **要原生 → 用 `TForm`；要自绘窗框 → 继承 `TTyForm`。**
 
-`TTyForm` 自出生即为无边框窗口（`BorderStyle = bsNone`）。窗体上有两样东西：
+`TTyForm` 自出生即为无边框窗口（`BorderStyle = bsNone`）。标题栏和控件都直接放在窗体上：
 
-- **`Surface: TTyFormSurface`**——铺满窗体（`alClient`）的内容承载容器，**每个窗体有且只有一个**，
-  固定名为 `Surface`。它**不是构造时创建的**，而是从 `.lfm` 流式化出来的：File > New 的
-  *TyControls Form / Application* 模板已经带好它，设计器里拖控件本来就落进它。
 - **`TitleBar: TTyCustomTitleBar`**——可关联的标题栏，走的是 `Form.Menu` 那种「属性指向一个组件」的模式，
-  不是硬塞的子组件。它本身也放在 `Surface` 里。
+  不是硬塞的子组件。它是窗体的子控件，`Align = alTop`。
+- **你的控件**放在标题栏下面，和普通窗体一样。`TTyLabel`、`TTyShape` 这类图形控件也直接放在窗体上。
+- **非可视组件**（样式控制器、定时器、对话框组件、图像列表、菜单）也在窗体上。
 
-**你的应用控件都放在 `Surface` 里。** 尤其是 `TTyLabel`、`TTyShape` 这类**无窗口的图形控件**——
-它们画在父控件身上，直接放在窗体上会被 `Surface` 挡住、**根本看不见**（设计器会提示）。
-非可视组件（样式控制器、定时器、对话框组件、图像列表、菜单）不受影响，仍留在窗体上。
-
-> **为什么需要 `Surface`：** 无边框可缩放窗口画不到自己最外圈的像素——合成器给的后备表面比窗口小，
-> 右边和下边会留一条没画上的细边。而**子窗口**能画到真正的边缘，所以窗体的主题背景改由 `Surface` 画。
-> 在设计器里选中它，`Purpose` 属性里有完整说明。
->
-> **`TTyDialog` 没有 `Surface`**：它不可缩放，不需要；控件照常直接放在对话框上。
+File > New 的 *TyControls Form / Application* 模板已经放好标题栏，并写好了 `TitleBar =`。
 
 > **历史变更：** 旧的窗框控制器 `TTyFormChrome`（挂在普通 `TForm` 上的非可视 `TComponent`）已被**移除**，由 `TTyForm` 取代。若你在迁移旧代码，请参见 [formchrome.md](formchrome.md)。
+
+### 从 3.x 过来：`Surface`
+
+3.x 的窗体把标题栏和控件都放在一个 `TTyFormSurface`（名叫 `Surface`）里。以前在 Windows 上，窗体画不到自己的右边缘和下边缘；现在能画到了，所以 4.x 不再需要它。
+
+- 这样的窗体在 4.x 里照常加载、照常工作。
+- 单元里还声明着 `Surface: TTyFormSurface;` 时，编译会有一条警告：`TTyFormSurface` 已废弃，5.0 删除。
+- 设计期迁移：在窗体或 `Surface` 上点右键，选「把控件移出 Surface」（英文界面是 *Move controls out of the Surface*）。控件变成窗体自己的，位置和 Tab 顺序不变；`Surface` 随后删除，单元里的字段也一起去掉。
+- 批量迁移：`python scripts/remove-form-surface.py [--dry-run] <文件或目录>...`，改 `.lfm` 和同名的单元。处理不了的窗体会列出原因，文件不动。
+- 两种办法都会拒绝会让界面变样的情况，比如 `Surface` 没有铺满窗体、带着自己的事件或字体。先把它改回默认，或者手工移。
+- `TTyFormSurface` 在 5.0 删除。
 
 ## 2. 单元
 
@@ -48,15 +50,11 @@ type
 
 ```
 TTyForm = class(TForm)                      // 构造时即 bsNone
-  ├─ TitleBar : TTyTitleBar  (alTop)        // 条带 0：标题栏
+  ├─ TitleBar : TTyTitleBar  (alTop)        // 条带 0：标题栏（由 Form.TitleBar 关联）
   │     ├─ 系统按钮（最小化/最大化/关闭）—— 代码持有，位于右侧空槽
   │     └─ 可定制内容区（左侧标题/图标 + AdjustClientRect 中间条）
-  └─ Surface : TTyFormSurface (alClient)     // 内容承载容器，从 .lfm 流式化
-        ├─ TitleBar : TTyTitleBar  (alTop)   // 条带 0：标题栏（由 Form.TitleBar 关联）
-        │     ├─ 系统按钮（最小化/最大化/关闭）—— 代码持有，位于右侧空槽
-        │     └─ 可定制内容区（左侧标题/图标 + AdjustClientRect 中间条）
-        ├─ （其他条带：菜单 / ribbon / 工具栏 —— alTop，按自上而下顺序创建）
-        └─ 你的控件放这里
+  ├─ （其他条带：菜单 / ribbon / 工具栏 —— alTop，按自上而下顺序创建）
+  └─ 你的控件放这里
 
 TTyChromeEngine（由 TTyForm 拥有/释放）     // 与窗体无关的窗口行为
   拖动移动 · 边缘缩放 + 悬停光标 · 自绘无边框最大化/还原 · 跨屏 DPI 重缩放
@@ -85,7 +83,6 @@ TTyChromeEngine（由 TTyForm 拥有/释放）     // 与窗体无关的窗口�
 |------|------|------|
 | `TitleBar` | `TTyCustomTitleBar` | **可关联**的标题栏——指向窗体上某个 `TTyTitleBar` 实例（`Form.Menu` 模式），不是构造时硬创建的子组件。4.0 起类型是 `TTyCustomTitleBar`：从它派生的第三方标题栏同样挂得上、放上窗体同样自动关联（`MenuBar` 同理是 `TTyCustomMenuBar`）。流式化的 `.lfm` **必须显式写 `TitleBar = <名字>`**，否则窗口拖不动。 |
 | `MenuBar` | `TTyCustomMenuBar` | 窗体的主菜单栏，指向窗体上某个 `TTyMenuBar`。设了之后，菜单项的快捷键（`ShortCut`）才会生效；macOS 上这个菜单交给系统，显示在屏幕顶端的全局菜单栏，窗口里的菜单栏隐藏。不设的话菜单栏照样显示、能点，只是快捷键不起作用。 |
-| `Surface` | `TTyFormSurface` | 内容承载容器（`alClient`，固定名 `Surface`）。由 `.lfm` 流式化，不在构造函数里创建。 |
 
 > **不用 `Menu`。** `TTyForm` 不把继承来的 `Menu` 当原生菜单栏用（macOS 上由 `MenuBar` 负责交给系统）。对象检查器里不显示它，往窗体上放 `TMainMenu` 时设计器也不会自动设它。从 `.lfm` 读进来的、或窗口创建前在代码里设的菜单，会被移出 `Menu`，没设 `MenuBar` 时它的快捷键照常有效。菜单请用 `TTyMenuBar` 加 `MenuBar`。
 
@@ -139,21 +136,19 @@ macOS 上默认显示的是窗口自己的红黄绿按钮（`TTyTitleBar.MacTraf
 
 - **原生窗口边角码。** `TyNcHitTest` / `TyResolveNcHit` 交给 OS 的 `HTBOTTOMLEFT` / `HTLEFT` 等命名的是**真实窗口边角**，与阅读方向无关，因此这两个纯函数根本没有方向参数。镜像窗口若从被抓那一角的镜像位置缩放，窗口会没法用。
 - **交给 OS 的标题拖拽带。** 它只是一个**高度**（`ACaptionHeight`），对 x 全程不敏感——整条顶栏一律回答 `HTCAPTION`。系统按钮是窗口化子控件，OS 按它们各自的 HWND 路由，所以按钮的 x **从来没有**报给过 OS，镜像按钮簇不需要同步任何第二份几何。
-- **`Surface` 里子控件的 `Align` / `Anchors` 布局。** LCL 自己的对齐引擎不认 BiDi（见 [../rtl.md](../rtl.md)）。
+- **窗体上子控件的 `Align` / `Anchors` 布局。** LCL 自己的对齐引擎不认 BiDi（见 [../rtl.md](../rtl.md)）。
 
 ## 6. 设计期行为（重要）
 
 `TTyForm` 在 Lazarus 设计器中是**布局级 WYSIWYG**：
 
-- **几何/布局是真实的**——标题栏占据顶部条带，内容面板填充其下方区域；你拖到内容面板上的控件在设计期就位于条带**下方**，与运行期一致。这正是用 `TTyForm` 取代控制器方案的核心收益。
+- **几何/布局是真实的**——标题栏占据顶部条带；你拖到窗体上的控件在设计期就位于条带**下方**，与运行期一致。这正是用 `TTyForm` 取代控制器方案的核心收益。
 - **标题栏皮肤在设计期是未换肤（unthemed）的**——和**所有**其它 tyControl 一样，设计器没有运行期主题上下文，因此标题栏的自绘**皮肤**在设计期以内置默认外观呈现，而非你运行时加载的 `.tycss` 主题。**这不是 bug**，请勿把设计期未换肤的标题栏当成缺陷。
 
-> **流式化（streaming）说明：** `Surface` 与标题栏都来自 `.lfm`，不是构造函数创建的。这一点很要紧：
+> **流式化（streaming）说明：** 标题栏来自 `.lfm`，不是构造函数创建的。这一点很要紧：
 > **`.lfm` 必须显式写 `TitleBar = <标题栏名字>`**——那是一个关联属性，不写则窗体没有标题栏可拖，
-> 窗口拖不动。新建窗体用 File > New 的模板即可，模板已经把两者写好。
->
-> **迁移既有窗体：** 把原本直接放在窗体上的控件移进 `Surface`（非可视组件不动）。
-> 参考 [examples/button/umain.lfm](../../examples/button/umain.lfm)。
+> 窗口拖不动。新建窗体用 File > New 的模板即可，模板已经写好。
+> 参考 [examples/button/umain.lfm](../../examples/button/umain.lfm)。3.x 的窗体见上面「从 3.x 过来」。
 
 ## 7. 状态与主题
 
@@ -162,7 +157,7 @@ macOS 上默认显示的是窗口自己的红黄绿按钮（`TTyTitleBar.MacTraf
 | typeKey | 子组件 | 内置默认 |
 |---------|--------|----------|
 | `TyTitleBar` | `TitleBar`（`TTyTitleBar`） | 略深于窗体背景的标题条 —— 详见 [titlebar.md](titlebar.md) |
-| `TyFormSurface` | `Surface`（`TTyFormSurface`） | **随库主题刻意不定义**——`Surface` 画的就是窗体自己的主题背景（`TyForm` 令牌），它自身不该再叠一层表面色。见 [tycss-reference §8.4](../tycss-reference.md) |
+| `TyFormSurface` | 3.x 窗体的 `Surface`（`TTyFormSurface`，已废弃） | **随库主题刻意不定义**——`Surface` 画的就是窗体自己的主题背景（`TyForm` 令牌），它自身不该再叠一层表面色。见 [tycss-reference §8.4](../tycss-reference.md) |
 | `TyCaptionButton` | 标题栏系统按钮 | 透明背景，hover/active 着色；`close` 变体 hover 变红 —— 详见 [captionbutton.md](captionbutton.md) |
 
 `TyForm` 令牌在内置主题中为 `background: darken(--surface, 4%)`（窗体背景）。
@@ -230,8 +225,8 @@ macOS 上 `TTyForm` 不是无边框窗口：LCL 照常创建窗口后，它被�
 
 `TTyForm` 的条带模型为**纯增量式（additive）**地添加菜单栏 / ribbon / 工具栏预留了清晰的接缝：
 
-1. **内容承载容器已存在**——`Surface`（由 `.lfm` 提供）。
-2. **条带就是 `Surface` 里停靠在顶部的 `alTop` 普通控件**，按自上而下的顺序创建，每个条带先占据自己的条带区，剩余区域留给内容。**标题栏是条带 0**；ribbon 只是其下方"又一条条带"。条带的创建/对齐顺序是**承重（load-bearing）**的。
+1. **内容区就是窗体本身**——条带下面剩下的区域。
+2. **条带就是窗体上停靠在顶部的 `alTop` 普通控件**，按自上而下的顺序创建，每个条带先占据自己的条带区，剩余区域留给内容。**标题栏是条带 0**；ribbon 只是其下方"又一条条带"。条带的创建/对齐顺序是**承重（load-bearing）**的。
 3. **预留主题 typeKey** `TyRibbon`、`TyRibbonTab`、`TyRibbonGroup`——**这是命名决策，请勿把这三个名字用于其它任何用途**。
 
 未来的 `TTyRibbon` 将是一个与窗框无关（chrome-agnostic）的、基于 `TTyCustomTabStrip` 的 `alTop` 控件，通过 `AdjustClientRect` 预留自身的主体区，docked 在内容面板之上、标题栏之下——**不**焊死在标题栏里。它在原生有边框的 `TForm` 上也能工作。
@@ -241,7 +236,7 @@ macOS 上 `TTyForm` 不是无边框窗口：LCL 照常创建窗口后，它被�
 ## 10. 注意事项
 
 1. **唯一自绘窗框路径：** 自绘窗框只通过继承 `TTyForm` 获得；普通 `TForm` 是原生（无窗框）路径。不存在"把窗框挂到既有 `TForm` 上"的控制器（旧 `TTyFormChrome` 已移除）。
-2. **控件放 `Surface` 里：** 设计器里拖控件本来就落进它。图形控件（`TTyLabel` / `TTyShape` 等）**必须**放进去——放在窗体上会被 `Surface` 挡住、看不见。
+2. **控件直接放在窗体上：** 图形控件（`TTyLabel` / `TTyShape` 等）也一样。3.x 带 `Surface` 的窗体见「从 3.x 过来」。
 3. **标题文本独立：** `TitleBar.Caption` 与窗体 `Caption` 是独立属性；修改窗体 `Caption` 不会自动更新标题栏，需手动 `TitleBar.Caption := Caption`。
 4. **背景来自主题：** 用 `ApplyChromeTheme` 让窗体背景取自 `TyForm` 令牌，不要在代码里写死颜色。
 5. **缩放最小尺寸：** 边缘缩放硬编码最小宽度 80px、高度 60px（在引擎中），不可经属性配置。

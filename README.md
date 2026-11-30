@@ -72,7 +72,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 
 **File → New… → Project → TyControls 应用程序**
 
-模板生成的主窗体已带自绘标题栏、内容容器 `Surface` 和样式控制器。控件放在 `Surface` 里(`TTyForm` 的可视控件都放它上面,图形控件必须放进去,详见 [TTyForm 文档](docs/controls/ttyform.md))。给已有工程加窗体用 **File → New… → Form → TyControls 窗体**;要做能嵌进别处的视图,用 **TyControls Frame**(`TTyFrame`,见 [frame.md](docs/controls/frame.md))。
+模板生成的主窗体已带自绘标题栏和样式控制器,控件直接放在窗体上。3.x 的窗体把控件放在 `Surface` 里,4.x 照常能用,迁移办法见 [TTyForm 文档](docs/controls/ttyform.md)。给已有工程加窗体用 **File → New… → Form → TyControls 窗体**;要做能嵌进别处的视图,用 **TyControls Frame**(`TTyFrame`,见 [frame.md](docs/controls/frame.md))。
 
 **3. 换主题**
 

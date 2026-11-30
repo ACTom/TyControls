@@ -225,7 +225,7 @@ var S: TTySteps;
 
 // 向导页眉：宿主驱动，用户点不动
 S := TTySteps.Create(Self);
-S.Parent := Surface;
+S.Parent := Self;
 S.Align := alTop;
 S.Items.Add('许可协议');
 S.Items.Add('选择组件');
@@ -253,7 +253,7 @@ end;
 
 ```pascal
 S := TTySteps.Create(Self);
-S.Parent := Surface;
+S.Parent := Self;
 S.Align := alLeft;
 S.Orientation := soVertical;
 S.AutoSize := True;          // 高度 = 每步一格，宽度 = 标记 + 间隙 + 最宽标题

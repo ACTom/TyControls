@@ -151,7 +151,7 @@ var T: TTyTag;
 
 // 状态标记：只读，用变体上色
 T := TTyTag.Create(Self);
-T.Parent := Surface;
+T.Parent := Self;
 T.Caption := '已发布';
 T.StyleClass := 'accent';       // 对应 TyTag.accent { ... }
 T.AutoSize := True;
@@ -159,7 +159,7 @@ T.Left := 16; T.Top := 16;
 
 // 可移除的筛选条件：点 x 移除，点本体切换筛选
 T := TTyTag.Create(Self);
-T.Parent := Surface;
+T.Parent := Self;
 T.Caption := 'region: 华东';
 T.Closable := True;
 T.AutoSize := True;

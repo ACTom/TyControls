@@ -72,7 +72,7 @@ Open `tycontrols_dt.lpk` in Lazarus and click **Use → Install**; the IDE rebui
 
 **File → New… → Project → TyControls Application**
 
-The template creates a main form with a custom-drawn title bar, the content container `Surface`, and a style controller already wired up. Put your controls on `Surface` — a `TTyForm`'s visual controls all live there, and graphic controls must (see the [TTyForm docs](docs/controls/ttyform.md)). To add a form to an existing project, use **File → New… → Form → TyControls Form**; for a view you embed elsewhere, use **TyControls Frame** (`TTyFrame`, see [frame.md](docs/controls/frame.md)).
+The template creates a main form with a custom-drawn title bar and a style controller already wired up; put your controls straight on the form. Forms from 3.x keep their controls in a `Surface`; they still work in 4.x, and the [TTyForm docs](docs/controls/ttyform.md) say how to move them off it. To add a form to an existing project, use **File → New… → Form → TyControls Form**; for a view you embed elsewhere, use **TyControls Frame** (`TTyFrame`, see [frame.md](docs/controls/frame.md)).
 
 **3. Switch themes**
 

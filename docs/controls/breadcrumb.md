@@ -271,7 +271,7 @@ var B: TTyBreadcrumb;
 
 // 贴在内容区顶部的路径条：宽度交给 alTop，高度自己贴合
 B := TTyBreadcrumb.Create(Self);
-B.Parent := Surface;
+B.Parent := Self;
 B.Align := alTop;
 B.AutoSize := True;              // 高度贴合；宽度由 alTop 给
 B.Items.Add('此电脑');           // 根
