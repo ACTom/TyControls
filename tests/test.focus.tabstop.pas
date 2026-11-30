@@ -332,7 +332,9 @@ begin
     { the one button that must not take focus — classic TSpeedButton behaviour }
     TTySpeedButton,
     { containers }
+    {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302)
     TTyPanel, TTyCard, TTyGroupBox, TTyTabSheet, TTyFormSurface, TTyScrollBox,
+    {$POP}
     TTyRelativePanel, TTyPaintPanel, TTyControlBar, TTyExPanel, TTyCheckGroup,
     TTyRadioGroup, TTyToolGroupPanel, TTyEmpty,
     { bars / chrome }

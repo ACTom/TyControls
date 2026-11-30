@@ -237,6 +237,7 @@ procedure TFormGradientBgTest.TestSurfaceHostedChildCornersFollowTheTranslatedCh
   rect TRANSLATED by the surface's offset. The surface here is deliberately pushed down
   as a title bar would (top=48): a reconstruction that loses the offset samples the ramp
   48 rows (12% of the sweep, ~30 RGB steps on the red channel) away and goes red. }
+{$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // a form written for 3.x: TTyFormSurface, deprecated (#302)
 var
   surf: TTyFormSurface;
   btn: TCornerBtnAccess;
@@ -247,6 +248,7 @@ var
 begin
   MakeFixture(cFormCss + cBtnCss);
   surf := TTyFormSurface.Create(FForm);
+  {$POP}
   surf.Parent := FForm;
   surf.Controller := FCtl;
   surf.SetBounds(0, 48, cFormW, cFormH - 48);

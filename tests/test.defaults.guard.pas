@@ -86,7 +86,9 @@ const
     TTyDivider, TTyDrawGrid, TTyDropDownButton, TTyEdit,
     TTyEmpty, TTyExPanel, TTyExPanelActions, TTyFilterComboBox, TTyFindDialog,
     TTyFloatSpinEdit, TTyFontComboBox, TTyFontDialog, TTyFontListBox,
+    {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302)
     TTyFontSizeComboBox, TTyFormSurface, TTyGauge, TTyGearActivityIndicator,
+    {$POP}
     TTyGearDial, TTyGlowLabel, TTyGlyphButton, TTyGlyphContainerButton,
     TTyGlyphImageList, TTyGradientTrackBar, TTyGridCell, TTyGridPanel,
     TTyGroupBox, TTyHeaderControl, TTyHSColorPicker, TTyHtmlLabel,

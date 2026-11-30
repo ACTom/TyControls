@@ -406,7 +406,9 @@ begin
   CheckPropType(TTyNotification, 'Controller', 'TTyCustomStyleController');
   CheckPropType(TTyPopupMenu, 'Controller', 'TTyCustomStyleController');
   CheckPropType(TTyForm, 'Controller', 'TTyCustomStyleController');
+  {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302)
   CheckPropType(TTyFormSurface, 'Controller', 'TTyCustomStyleController');
+  {$POP}
   CheckPropType(TTyToolWindow, 'Controller', 'TTyCustomStyleController');
   CheckPropType(TTyToolWindowActions, 'Controller', 'TTyCustomStyleController');
 

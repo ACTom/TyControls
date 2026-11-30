@@ -1248,6 +1248,7 @@ begin
 end;
 
 { Purpose is read-only (the designer's caption for the surface): published, never streamed. }
+{$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302)
 procedure TTyCustomClassesP3Test.TestThirdFormSurface;
 var
   third: TThirdFormSurface;
@@ -1263,6 +1264,7 @@ begin
   AssertEquals('the same purpose as the library''s surface', own.Purpose, third.Purpose);
   CheckSameTypeKey(third, own);
 end;
+{$POP}
 
 { C11-3 (Form.pas). A TTyForm wires a third party's surface as its content host: the form's
   controller reaches it. }
@@ -1338,8 +1340,10 @@ procedure TTyCustomClassesP3Test.TestReadFormFindsItsSurfaceByClassNotName;
   end;
 
 begin
+  {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302)
   RoundTrip(TTyFormSurface, 'Surface', False);
   RoundTrip(TTyFormSurface, 'Body', False);
+  {$POP}
   RoundTrip(TThirdFormSurface, 'Body', False);
   RoundTrip(TThirdFormSurface, 'Body', True);
 end;
