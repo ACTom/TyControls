@@ -83,6 +83,15 @@ type
       Up and Down go back to it whenever a row is wide enough, and a narrower row they pass
       through does not change it. -1 = take the focused entry's column. }
     FWantCol: Integer;
+    { The layout cache (BuildLayout) and how often it was computed (LayoutBuilds). }
+    FLayValid: Boolean;
+    FLayPPI, FLayWidth, FLayInset: Integer;
+    FLayRTL: Boolean;
+    FLayEntries: TTyColorPaletteEntries;
+    FLayLabels: TTyColorPaletteLabels;
+    FLayStrips: TTyColorPaletteStrips;
+    FLayHeight: Integer;
+    FLayoutBuilds: Integer;
     FOnChange: TNotifyEvent;
     FOnColorPicked: TTyColorPickedEvent;
     FOnMoreColors: TTyMoreColorsEvent;
@@ -110,6 +119,13 @@ type
     { Lays the card out at APPI for a client AWidth wide, left to right or mirrored: the
       entries, the captions and rules, the variant strips, and the height it all takes. }
     procedure BuildLayout(APPI, AWidth: Integer; ARightToLeft: Boolean;
+      out AEntries: TTyColorPaletteEntries; out ALabels: TTyColorPaletteLabels;
+      out AStrips: TTyColorPaletteStrips; out AHeight: Integer);
+    { What BuildLayout hands out: computed once, kept until something it reads changes --
+      the PPI, the width, the direction or the border inset it is asked for (the key), or
+      the sections, colours, columns, variant rows, captions, recent colours or style
+      (LayoutChanged, StyleLayoutChanged drop it). }
+    procedure ComputeLayout(APPI, AWidth: Integer; ARightToLeft: Boolean;
       out AEntries: TTyColorPaletteEntries; out ALabels: TTyColorPaletteLabels;
       out AStrips: TTyColorPaletteStrips; out AHeight: Integer);
     { The card's natural width at APPI: the swatch rows, or a caption when it is wider. }
@@ -180,6 +196,8 @@ type
     function FocusedEntry: Integer;
     { The entry under the pointer; -1 when none. }
     function HotEntry: Integer;
+    { How many times the layout has been computed (test seam for the cache). }
+    function LayoutBuilds: Integer;
     { The caption text a row or section shows: its property, or the library's text. }
     function CaptionText(ASection: TTyColorPaletteSection): string;
 
@@ -409,6 +427,7 @@ end;
 
 procedure TTyCustomColorPalette.LayoutChanged;
 begin
+  FLayValid := False;
   InvalidatePreferredSize;
   AdjustSize;
   Invalidate;
@@ -584,6 +603,32 @@ end;
 procedure TTyCustomColorPalette.BuildLayout(APPI, AWidth: Integer; ARightToLeft: Boolean;
   out AEntries: TTyColorPaletteEntries; out ALabels: TTyColorPaletteLabels;
   out AStrips: TTyColorPaletteStrips; out AHeight: Integer);
+begin
+  if not (FLayValid and (FLayPPI = APPI) and (FLayWidth = AWidth) and (FLayRTL = ARightToLeft)
+    and (FLayInset = BorderInsetPx)) then
+  begin
+    ComputeLayout(APPI, AWidth, ARightToLeft, FLayEntries, FLayLabels, FLayStrips, FLayHeight);
+    FLayPPI := APPI;
+    FLayWidth := AWidth;
+    FLayRTL := ARightToLeft;
+    FLayInset := BorderInsetPx;
+    FLayValid := True;
+  end;
+  { Dynamic arrays: handed out by reference count, so no copy is made. Callers only read. }
+  AEntries := FLayEntries;
+  ALabels := FLayLabels;
+  AStrips := FLayStrips;
+  AHeight := FLayHeight;
+end;
+
+function TTyCustomColorPalette.LayoutBuilds: Integer;
+begin
+  Result := FLayoutBuilds;
+end;
+
+procedure TTyCustomColorPalette.ComputeLayout(APPI, AWidth: Integer; ARightToLeft: Boolean;
+  out AEntries: TTyColorPaletteEntries; out ALabels: TTyColorPaletteLabels;
+  out AStrips: TTyColorPaletteStrips; out AHeight: Integer);
 var
   sw, gap, secGap, pad, rowH, y, x0, contentW, navRow, i, r, n, col, stripTop: Integer;
   anyBlock: Boolean;
@@ -672,6 +717,7 @@ var
   end;
 
 begin
+  Inc(FLayoutBuilds);
   AEntries := nil;
   ALabels := nil;
   AStrips := nil;
@@ -872,6 +918,7 @@ end;
 
 procedure TTyCustomColorPalette.StyleLayoutChanged;
 begin
+  FLayValid := False;
   inherited StyleLayoutChanged;
   InvalidatePreferredSize;
   AdjustSize;

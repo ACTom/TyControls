@@ -97,6 +97,9 @@ type
     { the size a new card has }
     procedure TestANewCardHasItsPreferredSize;
     procedure TestTheDpiPassLeavesAFixedSizeAlone;
+    { the layout is kept until something it depends on changes }
+    procedure TestPointerMovesAndPaintsDoNotRebuildTheLayout;
+    procedure TestEachInputOfTheLayoutRebuildsIt;
   end;
 
 implementation
@@ -1525,6 +1528,63 @@ begin
     p.Pref(pw, ph);
     AssertTrue(Format('aligned: the height (%d) belongs to the parent, not the preferred %d',
       [p.Height, ph]), p.Height <> ph);
+  finally
+    p.Free;
+  end;
+end;
+
+{ Red when the layout (and its 50 TyColorVariant calls) is rebuilt on every mouse move, paint
+  and hint. }
+procedure TColorPaletteTest.TestPointerMovesAndPaintsDoNotRebuildTheLayout;
+var p: TPalProbe; bmp: TBGRABitmap; i, n0: Integer; t: string; r: TRect;
+begin
+  p := NewPal;
+  bmp := TBGRABitmap.Create;
+  try
+    p.EntryCount;   // laid out at the card's own size
+    n0 := p.LayoutBuilds;
+    for i := 0 to 9 do
+      p.HoverAt(10 + i * 15, 60 + i * 10);
+    p.Shot(bmp);
+    p.Shot(bmp);
+    AskHint(p, p.EntryRect(5).Left + 1, p.EntryRect(5).Top + 1, t, r);
+    p.SelectedEntry;
+    AssertEquals('no rebuild over ten moves, two paints and a hint', n0, p.LayoutBuilds);
+  finally
+    bmp.Free;
+    p.Free;
+  end;
+end;
+
+{ Red when a cached layout outlives a change it depends on. }
+procedure TColorPaletteTest.TestEachInputOfTheLayoutRebuildsIt;
+var p: TPalProbe; n: Integer;
+
+  procedure Expect(const AWhat: string);
+  begin
+    p.EntryCount;
+    AssertTrue(AWhat + ' rebuilds', p.LayoutBuilds > n);
+    n := p.LayoutBuilds;
+  end;
+
+begin
+  p := NewPal;
+  try
+    p.EntryCount;
+    n := p.LayoutBuilds;
+    p.SetBounds(0, 0, p.Width + 10, p.Height);       Expect('the size');
+    p.Font.PixelsPerInch := 144;                      Expect('the PPI');
+    p.Font.PixelsPerInch := 96;                       Expect('the PPI back');
+    p.BiDiMode := bdRightToLeft;                      Expect('BiDi');
+    p.Sections := [cpsTheme];                         Expect('the sections');
+    p.Columns := 7;                                   Expect('the columns');
+    p.VariantRows := 2;                               Expect('the variant rows');
+    p.ThemeColors[0].Color := clRed;                  Expect('a colour');
+    p.ThemeCaption := 'Theme';                        Expect('a caption');
+    p.Sections := p.Sections + [cpsRecent];           Expect('the sections again');
+    p.AddRecentColor(clBlue);                         Expect('a recent colour');
+    p.StyleOverride := '--colorpalette-gap: 2px;';    Expect('the style');
+    AssertEquals('and the new gap is in it', 18, Abs(p.EntryRect(1).Left - p.EntryRect(0).Left));
   finally
     p.Free;
   end;
