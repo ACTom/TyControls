@@ -102,7 +102,9 @@ type
     var ADisplay: TTyGridCellDisplay) of object;
 
   { 完全自绘一个单元格。置 AHandled:=True 即接管该格,控件不再画它的内容
-    (背景与选中底色仍由控件先铺好,所以宿主只需画自己那部分)。 }
+    (背景与选中底色仍由控件先铺好,所以宿主只需画自己那部分)。
+    ARect 是**整格**的矩形(#267),不管它露出多少;调用期间绘制被裁到这一格可见的部分,
+    所以按 ARect 排版就行,不必自己处理被冻结带或边缘遮住的那一段。 }
   TTyGridDrawCellEvent = procedure(Sender: TObject; ACol, ARow: Integer;
     const ARect: TRect; APainter: TTyPainter; var AHandled: Boolean) of object;
 
@@ -2054,6 +2056,7 @@ type
     constructor Create(AOwner: TComponent); override;
     { #266: the host paints a cell itself. Asked once for each cell being painted, after the
       cell's ground is laid; AHandled := True and the grid draws nothing more in that cell.
+      ARect is the whole cell, and the drawing is cut to the part of it in view (#267).
       Public here, and assigned from code: the 3.0 line adds no published member, so that a
       form saved with it still loads with an earlier 3.0. TTyStringGrid publishes it, as it
       always did. }
@@ -9103,16 +9106,30 @@ end;
 
 function TTyDrawGrid.DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean;
 var
-  r: TRect;
+  vis, clip, oldClip: TRect;
 begin
   { #266: asked here, for both grids. The event was TTyStringGrid's and this returned False:
     a draw grid's host could give a cell its text and its style, and could not paint it. }
   Result := False;
   if not Assigned(FOnDrawCell) then Exit;
-  r := CellVisibleRect(ACol, ARow);
-  if IsRectEmpty(r) then Exit;
-  { 背景与选中底色已由控件铺好,宿主只需画自己那部分。 }
-  FOnDrawCell(Self, ACol, ARow, r, P, Result);
+  vis := CellVisibleRect(ACol, ARow);
+  if IsRectEmpty(vis) then Exit;
+  { #267: the host is handed the WHOLE cell, and what it draws is cut to the part in view --
+    as the grid's own text is (RenderCells). It was handed the part in view: a bar drawn as
+    a share of the rectangle's width grew shorter as its column went under the fixed
+    columns, and whatever stood in the middle moved. The cut is to what is being painted as
+    well: the clip that is already set may be the band of a cell that was named (#255) or
+    the strip a scroll uncovered, and ink laid outside it lands on pixels that are not being
+    painted again. }
+  oldClip := P.Bitmap.ClipRect;
+  if not IntersectRect(clip, oldClip, P.Dev(vis)) then Exit;
+  P.Bitmap.ClipRect := clip;
+  try
+    { 背景与选中底色已由控件铺好,宿主只需画自己那部分。 }
+    FOnDrawCell(Self, ACol, ARow, CellRect(ACol, ARow), P, Result);
+  finally
+    P.Bitmap.ClipRect := oldClip;
+  end;
 end;
 
 procedure TTyDrawGrid.RenderCells(P: TTyPainter; const M: TTyGridMetrics;
