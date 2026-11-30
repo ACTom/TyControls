@@ -2193,6 +2193,11 @@ type
   TTyGridAggregateEvent = procedure(Sender: TObject; ACol, AGroupIndex: Integer;
     const ARows: array of Integer; var AValue: Double; var AText: string) of object;
 
+  { #278: the key data row ARow is grouped by in grouped column ACol. AKey arrives as the
+    cell's text; a month of a date, a first letter or an amount's band go here. }
+  TTyGridGroupKeyEvent = procedure(Sender: TObject; ACol, ARow: Integer;
+    var AKey: string) of object;
+
   TTyGridCompareEvent = procedure(Sender: TObject; ACol, ARow1, ARow2: Integer;
     var AResult: Integer) of object;
 
@@ -2400,6 +2405,10 @@ type
     FOnGetGroupText: TTyGridGroupTextEvent;
     FOnGetGroupFooterText: TTyGridGroupFooterTextEvent;
     FOnAggregate: TTyGridAggregateEvent;
+    FOnGetGroupKey: TTyGridGroupKeyEvent;
+    { #278: OnGetGroupKey's answers of the last rebuild, [level][data row]; empty without
+      the event. Asked once per row and level, read by the sort and by BuildGroups. }
+    FGroupKeys: array of array of string;
     { #277: the group GroupRowText is being asked for, so that its default can fill the
       column's caption and the subtotals in; -1 when a caller asks it directly. }
     FCaptionGroup: Integer;
@@ -2837,6 +2846,14 @@ type
     procedure AggregatesChanged;
     function  ShowsRowNumber(APos: Integer): Boolean; override;
     procedure SetGroupFooters(AValue: TTyGridGroupFooters);
+    procedure SetOnGetGroupKey(AValue: TTyGridGroupKeyEvent);
+    { #278: with OnGetGroupKey, ask each displayed row's key once per level and order the
+      rows by them, stably, so the user's own order stays inside equal keys. Nothing without
+      the event or the grouping. Called from RebuildOrder between the sort and BuildGroups. }
+    procedure OrderByGroupKeys;
+    { The key of data row ARow at grouping level ALevel: the event's answer of the last
+      rebuild, or the cell's text. }
+    function  GroupKeyOf(ALevel, ARow: Integer): string;
     { 分组行上的折叠三角槽。命中与绘制共用。 }
     function  GroupToggleRect(APos: Integer): TRect;
     function DisplayToData(APos: Integer): Integer; override;
@@ -3633,6 +3650,12 @@ type
       read FOnGetGroupFooterText write FOnGetGroupFooterText;
     { #276: computes the gagCustom columns' aggregates. }
     property OnAggregate: TTyGridAggregateEvent read FOnAggregate write FOnAggregate;
+    { #278: groups by a key of the host's choosing instead of the cell's text. The rows are
+      ordered by the keys (as text, honouring SortIgnoreCase and the grid's sort direction)
+      before the user's sort keys, so equal keys are adjacent whatever the cells hold; a
+      grouped column that is also one of the user's sort keys orders the rows inside a group
+      by their real value. The caption shows the key. }
+    property OnGetGroupKey: TTyGridGroupKeyEvent read FOnGetGroupKey write SetOnGetGroupKey;
     { 单元格显示方式(与编辑方式正交)。 }
     property DefaultCellDisplay: TTyGridCellDisplay
       read FDefaultCellDisplay write FDefaultCellDisplay default gcdText;
@@ -11727,6 +11750,7 @@ begin
     第二遍会把第一遍的结果整个盖掉,用户的排序列就这么没了。 }
   keys := EffectiveSortKeys;
   if Length(keys) > 0 then MergeSortOrderByKeys(keys);
+  OrderByGroupKeys;       { #278: a no-op unless OnGetGroupKey groups the rows }
 
   { 分组:在排好序的显示序上,按分组列的值切段并插入合成分组行。
     必须在排序**之后** —— 否则同组的行不相邻,切不出段。 }
@@ -11839,7 +11863,7 @@ begin
     firstDiff := depth;
     for lvl := 0 to depth - 1 do
     begin
-      keys[lvl] := GetCellText(FGroupCols[lvl], src[i]);
+      keys[lvl] := GroupKeyOf(lvl, src[i]);    { #278 }
       if (firstDiff = depth) and (keys[lvl] <> prevKey[lvl]) then firstDiff := lvl;
     end;
     { #274: the groups that end here end innermost first, so their footers come in that
@@ -15761,6 +15785,86 @@ begin
   end;
 end;
 
+procedure TTyStringGrid.SetOnGetGroupKey(AValue: TTyGridGroupKeyEvent);
+begin
+  if (TMethod(FOnGetGroupKey).Code = TMethod(AValue).Code)
+     and (TMethod(FOnGetGroupKey).Data = TMethod(AValue).Data) then Exit;
+  FOnGetGroupKey := AValue;
+  if Length(FGroupCols) = 0 then Exit;
+  InvalidateOrder;     { the groups are cut by other keys now }
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+procedure TTyStringGrid.OrderByGroupKeys;
+var
+  depth, lvl, i, n: Integer;
+  buf: array of Integer;
+
+  function Cmp(A, B: Integer): Integer;
+  var l: Integer;
+  begin
+    Result := 0;
+    for l := 0 to depth - 1 do
+    begin
+      if FSortIgnoreCase then Result := CompareText(FGroupKeys[l][A], FGroupKeys[l][B])
+      else Result := CompareStr(FGroupKeys[l][A], FGroupKeys[l][B]);
+      if Result <> 0 then Break;
+    end;
+    if FSortDir = sdDescending then Result := -Result;
+  end;
+
+  { Stable: a tie keeps the order the user's sort gave. }
+  procedure Sort(ALo, AHi: Integer);
+  var mid, a, b, k: Integer;
+  begin
+    if ALo >= AHi then Exit;
+    mid := (ALo + AHi) div 2;
+    Sort(ALo, mid);
+    Sort(mid + 1, AHi);
+    if Cmp(FOrder[mid], FOrder[mid + 1]) <= 0 then Exit;
+    for k := ALo to AHi do buf[k] := FOrder[k];
+    a := ALo;
+    b := mid + 1;
+    for k := ALo to AHi do
+      if a > mid then begin FOrder[k] := buf[b]; Inc(b); end
+      else if b > AHi then begin FOrder[k] := buf[a]; Inc(a); end
+      else if Cmp(buf[a], buf[b]) <= 0 then begin FOrder[k] := buf[a]; Inc(a); end
+      else begin FOrder[k] := buf[b]; Inc(b); end;
+  end;
+
+begin
+  depth := Length(FGroupCols);
+  if (depth = 0) or not Assigned(FOnGetGroupKey) then
+  begin
+    SetLength(FGroupKeys, 0);
+    Exit;
+  end;
+  { Asked once per displayed row and level -- the sort and BuildGroups read the answers. }
+  SetLength(FGroupKeys, depth);
+  for lvl := 0 to depth - 1 do
+  begin
+    SetLength(FGroupKeys[lvl], 0);           { drop the last rebuild's answers }
+    SetLength(FGroupKeys[lvl], RowCount);
+    for i := 0 to High(FOrder) do
+    begin
+      n := FOrder[i];
+      FGroupKeys[lvl][n] := GetCellText(FGroupCols[lvl], n);
+      FOnGetGroupKey(Self, FGroupCols[lvl], n, FGroupKeys[lvl][n]);
+    end;
+  end;
+  SetLength(buf, Length(FOrder));
+  Sort(0, High(FOrder));
+end;
+
+function TTyStringGrid.GroupKeyOf(ALevel, ARow: Integer): string;
+begin
+  if (ALevel <= High(FGroupKeys)) and (ARow >= 0) and (ARow <= High(FGroupKeys[ALevel])) then
+    Result := FGroupKeys[ALevel][ARow]
+  else
+    Result := GetCellText(FGroupCols[ALevel], ARow);
+end;
+
 function TTyStringGrid.HasAnyAggregate: Boolean;
 var
   i: Integer;
@@ -18065,6 +18169,20 @@ begin
     但它只是"临时插在前面",绝不写回 FSortKeys:从前 BuildGroups 直接
     `FSortCol := FGroupCol`,一分组就把用户选的排序列**永久**抹掉了。 }
   SetLength(Result, 0);
+  { #278: with OnGetGroupKey the groups are ordered by their keys afterwards
+    (OrderByGroupKeys, a stable sort), so here only the user's keys -- the grouped columns
+    among them, which then order the rows inside a group by their real value. }
+  if Assigned(FOnGetGroupKey) and (Length(FGroupCols) > 0) then
+  begin
+    for i := 0 to High(FSortKeys) do
+    begin
+      if FSortKeys[i].Col < 0 then Continue;
+      n := Length(Result);
+      SetLength(Result, n + 1);
+      Result[n] := FSortKeys[i];
+    end;
+    Exit;
+  end;
   { **每一个**分组列都要按序排在最前面,不能只排最外层。
     BuildGroups 完全靠相邻性切段(见它自己的注释),只排第一列的话第二级的键
     不连续 —— 同一个子组标题会在列表里反复出现,还各带一份错的计数与小计。
