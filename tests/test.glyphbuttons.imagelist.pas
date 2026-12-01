@@ -8,7 +8,7 @@ unit test.glyphbuttons.imagelist;
     COLLECTION for one of these properties (reproduced first, on a class of the test's own),
     and the guard that keeps it out: nothing stored, nothing dangling, one message per form
     at design time.
-  * TGlyphImageListTest -- name and index through the list, the colours, the disabled fade,
+  * TGlyphButtonImageListTest -- name and index through the list, the colours, the disabled fade,
     the list's own change notification, an action's ImageIndex.
   * TToolBarImageListTest -- the bar's Hot / Disabled lists by name and by index.
   * TBackstageImageListTest -- a name the list lacks falls back to the icon font. }
@@ -33,7 +33,7 @@ type
     procedure TestARealListStillLoads;
   end;
 
-  TGlyphImageListTest = class(TTestCase)
+  TGlyphButtonImageListTest = class(TTestCase)
   published
     procedure TestTheNameSurvivesReorderingTheList;
     procedure TestAListWithoutNamesDrawsByIndex;
@@ -319,9 +319,9 @@ begin
   end;
 end;
 
-{ ---- TGlyphImageListTest --------------------------------------------------- }
+{ ---- TGlyphButtonImageListTest --------------------------------------------------- }
 
-procedure TGlyphImageListTest.TestTheNameSurvivesReorderingTheList;
+procedure TGlyphButtonImageListTest.TestTheNameSurvivesReorderingTheList;
 var
   list: TTyVirtualImageList;
   b: TTyGlyphButton;
@@ -345,7 +345,7 @@ begin
   end;
 end;
 
-procedure TGlyphImageListTest.TestAListWithoutNamesDrawsByIndex;
+procedure TGlyphButtonImageListTest.TestAListWithoutNamesDrawsByIndex;
 var
   il: TImageList;
   b: TCountingButton;
@@ -370,7 +370,7 @@ begin
   end;
 end;
 
-procedure TGlyphImageListTest.TestANameTheListLacksLeavesTheFont;
+procedure TGlyphButtonImageListTest.TestANameTheListLacksLeavesTheFont;
 var
   list: TTyVirtualImageList;
   b: TCountingButton;
@@ -447,7 +447,7 @@ const
 
 { The library's one rule: an image of a collection keeps its own colours; the button no longer
   flat-tints it to its text colour (it did until 4.0). Red with the 3.x tint. }
-procedure TGlyphImageListTest.TestTheImageKeepsItsOwnColours;
+procedure TGlyphButtonImageListTest.TestTheImageKeepsItsOwnColours;
 var
   ctl: TTyStyleController;
   list: TTyVirtualImageList;
@@ -477,7 +477,7 @@ end;
 
 { Disabled, the image is faded as a list control fades a disabled row (TyGhostedAlpha): on
   black the green comes out dark (about 110 of 200). Full green with no fade. }
-procedure TGlyphImageListTest.TestADisabledButtonFadesTheImage;
+procedure TGlyphButtonImageListTest.TestADisabledButtonFadesTheImage;
 var
   ctl: TTyStyleController;
   list: TTyVirtualImageList;
@@ -507,7 +507,7 @@ begin
   end;
 end;
 
-procedure TGlyphImageListTest.TestAChangedListRepaintsTheButton;
+procedure TGlyphButtonImageListTest.TestAChangedListRepaintsTheButton;
 var
   list: TTyVirtualImageList;
   b: TCountingButton;
@@ -530,7 +530,7 @@ begin
   end;
 end;
 
-procedure TGlyphImageListTest.TestAFreedListIsLetGo;
+procedure TGlyphButtonImageListTest.TestAFreedListIsLetGo;
 var
   list: TTyVirtualImageList;
   coll: TTyCustomImageCollection;
@@ -553,7 +553,7 @@ end;
 
 { LCL's TToolButton: an action assigned hands over its ImageIndex, and a later change of the
   action follows while the button still shows the action's image. }
-procedure TGlyphImageListTest.TestAnActionsImageIndexReachesTheButton;
+procedure TGlyphButtonImageListTest.TestAnActionsImageIndexReachesTheButton;
 var
   list: TTyVirtualImageList;
   b: TTySpeedButton;
@@ -582,7 +582,7 @@ end;
 
 { An index request a list has not served yet is superseded by a later name: the list arriving
   must not turn the older index into a name over it. }
-procedure TGlyphImageListTest.TestAnIndexWrittenThenANameTheNameWins;
+procedure TGlyphButtonImageListTest.TestAnIndexWrittenThenANameTheNameWins;
 var
   list: TTyVirtualImageList;
   b: TTyGlyphButton;
@@ -775,7 +775,7 @@ initialization
   RegisterClasses([TRawHost, TWarnForm, TTyImageCollection, TTyVirtualImageList,
     TTyGlyphButton, TTyToolButton, TTyToolBar, TTyRibbonBackstage]);
   RegisterTest(TWrongClassReferenceTest);
-  RegisterTest(TGlyphImageListTest);
+  RegisterTest(TGlyphButtonImageListTest);
   RegisterTest(TToolBarImageListTest);
   RegisterTest(TBackstageImageListTest);
 end.
