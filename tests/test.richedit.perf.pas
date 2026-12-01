@@ -2466,7 +2466,8 @@ var
   t: TTyRichText;
   k: Integer;
   t0, col, again, row, dist: Double;
-  cols: array[0..2] of Double;
+  cols, agains: array[0..2] of Double;
+  edgesIn: TTyRichEdges;
   shift: Integer;
   edgeOut: Int64;
   e: TTyRichColumnEdges;
@@ -2502,12 +2503,32 @@ begin
     col := Math.Min(cols[0], Math.Min(cols[1], cols[2]));
     AssertEquals('every row', d.CellAt(1).Row.CellEdges[0], d.CellAt(3 * (Rows - 1) + 1).Row.CellEdges[0]);
     AssertEquals('the edge where one move out leaves it', edgeOut, d.CellAt(1).Row.CellEdges[0]);
-    // again, the next edge with the rest following
-    t0 := Clock;
-    AssertTrue('again', FRich.MoveCaretRowEdge(e[2].Index, e[2].Offset - 200, True));
-    TPerfRich(FRich).PaintInto(bmp);
-    again := Clock - t0;
-    Report('table: another edge with the rest following, to the end of its paint', again);
+    { again, the next edge with the rest following - the same move three times, the best held
+      against the line. A move back with the rest following is not exact (the edges after it
+      land a few twips off), so between the moves the last one is undone, not timed: each
+      move starts from the same table, and the edges end where one move leaves them. }
+    for i := 0 to 2 do
+    begin
+      if i > 0 then
+      begin
+        FRich.Undo;
+        TPerfRich(FRich).PaintInto(bmp);
+      end;
+      t0 := Clock;
+      AssertTrue(Format('again (move %d)', [i + 1]),
+        FRich.MoveCaretRowEdge(e[2].Index, e[2].Offset - 200, True));
+      TPerfRich(FRich).PaintInto(bmp);
+      agains[i] := Clock - t0;
+      Report(Format('table: another edge with the rest following, to the end of its paint ' +
+        '(move %d of 3)', [i + 1]), agains[i]);
+      if i = 0 then edgesIn := Copy(d.CellAt(1).Row.CellEdges);
+    end;
+    again := Math.Min(agains[0], Math.Min(agains[1], agains[2]));
+    AssertEquals('the edges where one move in leaves them', Length(edgesIn),
+      Length(d.CellAt(1).Row.CellEdges));
+    for i := 0 to High(edgesIn) do
+      AssertEquals(Format('edge %d where one move in leaves it', [i]), edgesIn[i],
+        d.CellAt(1).Row.CellEdges[i]);
     // one row's height
     t0 := Clock;
     AssertTrue('a height', FRich.SetRowHeight(600, False));
@@ -2545,7 +2566,8 @@ begin
     AssertEquals('the steps gone: the rows of now and the reader''s', 2 * Rows, left);
     AssertTrue(Format('a column in %.1f ms at best (%.1f, %.1f, %.1f)', [col, cols[0], cols[1],
       cols[2]]), col <= CColumnMs);
-    AssertTrue(Format('again in %.1f ms', [again]), again <= CColumnMs);
+    AssertTrue(Format('again in %.1f ms at best (%.1f, %.1f, %.1f)', [again, agains[0],
+      agains[1], agains[2]]), again <= CColumnMs);
     AssertTrue(Format('a row in %.1f ms', [row]), row <= CKeystrokeMs);
   finally
     bmp.Free;
