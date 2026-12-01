@@ -103,7 +103,7 @@ TTyChromeEngine（由 TTyForm 拥有/释放）     // 与窗体无关的窗口�
 
 ### 继承的标准 TForm 生命周期事件
 
-`TTyForm` **就是**一个 `TForm`，因此 `OnCloseQuery`、`OnClose`、`OnShow`、`OnActivate`、`WindowState` 等都是标准的、已 published 的窗体事件，可在对象查看器里直接挂接。旧 `TTyFormChrome` 的自定义 `OnMinimize/OnMaximize/OnRestore` 事件**已废弃**——标准窗体生命周期已经覆盖这些需求（最大化由引擎处理，最小化即 `WindowState := wsMinimized`）。
+`TTyForm` **就是**一个 `TForm`，因此 `OnCloseQuery`、`OnClose`、`OnShow`、`OnActivate`、`WindowState` 等都是标准的、已 published 的窗体事件，可在对象查看器里直接挂接。`OnPaint` 在主题背景画完之后触发，每次绘制一次（4.0 起；之前 `TTyForm` 从不触发它）；设计期不触发。旧 `TTyFormChrome` 的自定义 `OnMinimize/OnMaximize/OnRestore` 事件**已废弃**——标准窗体生命周期已经覆盖这些需求（最大化由引擎处理，最小化即 `WindowState := wsMinimized`）。
 
 ## 5. 方法
 
@@ -261,7 +261,86 @@ macOS 上 `TTyForm` 不是无边框窗口：LCL 照常创建窗口后，它被�
 - **最小宽度**：窗口拖不到比标题栏内容更窄——左边是红黄绿槽位、起始内边距和固定在左边的控件，右边是固定在右边的控件（`alRight`，或只锚定右边），两组碰头就停住，否则右边的控件会被挤到左边的控件和红黄绿底下。两边都锚定的控件（比如占满空位的搜索框）会先缩到它自己的 `Constraints.MinWidth`。`Constraints.MinWidth` 更大时以它为准；`Constraints` 在 macOS 上拖动时直接停住，不再拖过头再弹回。
 - **系统按钮**：见 [titlebar.md](titlebar.md) 的「macOS 的系统按钮槽位」。没有关联标题栏的 `TTyForm` 不显示系统按钮；`BorderIcons`、`Resizable` 和标题栏的 `ShowMinimize` / `ShowMaximize` / `ShowClose` 关掉的按钮显示为灰色（macOS 的惯例），不隐藏。
 
-## 9. 未来条带（bands）与 ribbon —— 仅锁定命名/设计
+## 9. 把窗体放进页签或面板（嵌入）
+
+从 Delphi 迁过来的程序常把一个业务窗体放进页签里用，窗体自己的 `OnCreate`、`OnShow`、`OnClose` 和可视继承都照旧。`TTyForm` 支持这种用法，不需要设任何属性：运行时有父控件（`Parent`，或者 `ParentWindow`）的 `TTyForm` 就是一个带主题的容器，不再是窗口。
+
+### 怎么放
+
+先设 `Parent`，再 `Show`：
+
+```pascal
+procedure TMainForm.OpenCustomers;
+var
+  Sheet: TTyTabSheet;
+begin
+  Sheet := PageControl1.AddTabSheet;
+  Sheet.Caption := '客户';
+  FCustomers := TCustomerForm.Create(Self);
+  FCustomers.Parent := Sheet;
+  FCustomers.Align := alClient;
+  FCustomers.Show;
+end;
+```
+
+先 `Show` 再设 `Parent` 也行，只是窗体会先作为独立窗口出现一下，再被收进页签（换父控件时 LCL 会销毁窗口再重建）。
+
+不要用 `CreateParented(Sheet.Handle)`：那样得到的窗口虽然挂在页签的窗口句柄下，`Parent` 却是 `nil`，LCL 把它当成一个单独的窗体——点进去时它自己被激活，宿主在激活和失活之间来回切换，标题栏跟着闪。
+
+### 自动处理的事
+
+- **没有窗口外壳。** 没有边框、拖边区、阴影和圆角，窗口大小就是它的 `Bounds`（`alClient` 时正好是页签的客户区）。宿主边缘的拖边区照常能用：嵌入的窗体盖住宿主边缘时，按下去缩放的是宿主。
+- **不能最大化、最小化、卷起。** `WindowState` 始终是 `wsNormal`：嵌入期间赋别的值会被忽略（经 `TForm` 类型的变量赋值时 LCL 会先照做，窗体随即恢复原样，不触发 `OnWindowStateChange`）；`.lfm` 里设计成 `wsMaximized` 的窗体，嵌入显示时按 `wsNormal` 显示。
+- **背景跟主题。** 没设 `Controller` 时用默认控制器，和窗体上的 Ty 控件一样，换肤时一起变；窗体自己的 `Controller` 或 `StyleOverride` 优先。窗体的 LCL `Color` 也跟着主题，放在上面的普通 LCL 控件不会露出系统灰。
+- **标题栏只是一个标题条**（如果放了 `TTyTitleBar`）：拖不动、顶边不能缩放、双击没有反应，最小化和最大化按钮隐藏。关闭按钮保留，点它就是调用窗体的 `Close`：`OnCloseQuery` → `OnClose`（默认 `caHide`）→ 窗体在页签里隐藏。不要关闭按钮，就从 `BorderIcons` 去掉 `biSystemMenu`，或者把标题栏的 `ShowClose` 设成 `False`。右键标题栏的窗口菜单只剩「关闭」；Alt+Space 归宿主窗口。
+- **高 DPI。** 跟着宿主一起缩放，标题栏高度按宿主的 PPI。
+- **拿下来又是窗口。** `Parent := nil` 之后，它恢复成普通的顶层窗口：边框、拖边区、阴影、标题栏上的三个按钮都回来，和一开始就作为窗口创建的一样（可见的窗体立刻生效，隐藏的在下次 `Show` 时）。再放回页签，又变回容器。
+- **设计器不受影响。** 设计器里的窗体（不管设计器怎么承载它）不算嵌入，和以前一样。
+
+### 事件什么时候触发
+
+| 时机 | 嵌入窗体 | 宿主 |
+|------|----------|------|
+| `Create`，放上页签，`Show`（宿主还没显示） | `OnCreate`；`OnShow` 要等宿主显示 | — |
+| 宿主显示 | `OnShow`，然后 `OnResize` | `OnShow`、`OnActivate` |
+| 切换页签（切走、切回） | 无 | 无（PageControl 的 `OnChange`） |
+| 点进嵌入窗体里的控件 | 无 | 无 |
+| 激活另一个顶层窗口，再切回来 | 无 | `OnDeactivate`、`OnActivate` |
+| `Close`（或点它标题栏的关闭按钮） | `OnCloseQuery`、`OnClose`（`caHide`）、`OnHide`；窗体隐藏，仍在页签上 | — |
+| `Visible := False` / `True` | `OnHide` / `OnShow` | — |
+| `Free` | `OnHide`、`OnDestroy` | — |
+| 页签被释放 | 无。窗体离开页签、窗口销毁，对象还在，到它的 `Owner` 释放时才 `OnDestroy` | — |
+| 宿主被释放（宿主是 `Owner`） | `OnDestroy`，在宿主的 `OnDestroy` 之后 | `OnDestroy` |
+
+两点和 Delphi 不一样，都是 LCL 的规矩：
+
+- **嵌入的窗体不会收到 `OnActivate` / `OnDeactivate`。** 激活是顶层窗口的事，嵌入的窗体不是窗口；焦点在它里面时，激活的是宿主。
+- **切换页签不触发 `OnShow` / `OnHide`。** 窗体的 `Visible` 没有变，它只是随页签一起不显示。要在用户切到这个模块时做事（刷新数据、设焦点），用宿主 PageControl 的 `OnChange`，看 `ActivePage` 是哪一页。
+
+### 回车和 Esc 归宿主
+
+在嵌入窗体里按回车，按下的是**宿主**的默认按钮（`Default = True`），嵌入窗体里设了 `Default` 的按钮不起作用；Esc 和 `Cancel` 按钮也一样。LCL 找默认按钮时从获得焦点的控件往上找到最外层的窗体，也就是宿主。
+
+嵌入窗体要有自己的默认按钮，就给它开 `KeyPreview`，在它的 `OnKeyDown` 里自己处理回车，再把 `Key` 设成 0——嵌入窗体比宿主先看到这个键：
+
+```pascal
+procedure TCustomerForm.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if (Key = VK_RETURN) and (Shift = []) then
+  begin
+    BtnSave.Click;
+    Key := 0;   // 宿主的默认按钮就不会再收到
+  end;
+end;
+```
+
+### 什么时候用 `TTyFrame` 更合适
+
+- 只是一块要复用的界面，用不到窗体的 `OnCreate` / `OnShow` / `OnClose`，也不会单独作为窗口打开：用 [`TTyFrame`](frame.md)。frame 能在设计器里直接放到窗体上，所见即所得；嵌入的窗体只能在运行时放上去。
+- frame 默认透出宿主的背景，宿主是渐变时也看不出接缝；嵌入的窗体画的是自己的 `TyForm` 背景。
+- 已有的窗体（比如从 Delphi 迁过来的模块窗体），要用它自己的生命周期事件，或者有时还要单独弹出来：用嵌入的 `TTyForm`。
+
+## 10. 未来条带（bands）与 ribbon —— 仅锁定命名/设计
 
 `TTyForm` 的条带模型为**纯增量式（additive）**地添加菜单栏 / ribbon / 工具栏预留了清晰的接缝：
 
@@ -273,7 +352,7 @@ macOS 上 `TTyForm` 不是无边框窗口：LCL 照常创建窗口后，它被�
 
 > **增量保证：** 添加条带是未来的纯增量步骤——届时会扩展 `TTyForm` 以**注册条带**，使其堆叠在内容面板之上，并被排除在内容区 reparent 之外。本节记录这一意图，使后续 ribbon 工作保持纯增量、不需返工。
 
-## 10. 注意事项
+## 11. 注意事项
 
 1. **唯一自绘窗框路径：** 自绘窗框只通过继承 `TTyForm` 获得；普通 `TForm` 是原生（无窗框）路径。不存在"把窗框挂到既有 `TForm` 上"的控制器（旧 `TTyFormChrome` 已移除）。
 2. **控件直接放在窗体上：** 图形控件（`TTyLabel` / `TTyShape` 等）也一样。3.x 带 `Surface` 的窗体见「从 3.x 过来」。
@@ -287,7 +366,7 @@ macOS 上 `TTyForm` 不是无边框窗口：LCL 照常创建窗口后，它被�
 10. **最大化手势跟着按钮走：** 双击标题栏、Windows 的贴顶 / Win+↑（`WS_MAXIMIZEBOX`）能不能最大化，判据和最大化按钮在不在是同一个（`CanMaximize`）：`Resizable`，且 `BorderIcons` 含 `biMaximize`，且标题栏 `ShowMaximize`。三者任一为否，按钮消失，手势也一并关闭，与原生窗口去掉最大化框的语义一致；已经最大化的窗口仍可还原，不会卡死。
 11. **`WindowState` 如实反映最大化：** 不管是系统最大化的（贴顶、Win+↑），还是窗框自己最大化的（按钮、双击标题栏、首次显示时的 `wsMaximized`），`WindowState` 都是 `wsMaximized`，变化时触发 `OnWindowStateChange`，和 LCL 一样。代码里设 `WindowState := wsNormal` 会还原窗框的最大化，回到最大化之前的位置和大小；最小化着的窗口先恢复显示再还原。
 
-## 11. 相关文档
+## 12. 相关文档
 
 - [titlebar.md](titlebar.md) —— `TTyTitleBar` 标题栏子组件（可定制内容区、`AdjustClientRect`、`ButtonWidth`、右到左镜像）。
 - [../rtl.md](../rtl.md) —— 全库双向文本与右到左布局的真实状态。

@@ -26,6 +26,8 @@ FView.Align := alClient;
 - 放在它上面的控件透过它看到宿主。圆角按钮四个角外侧、透明的标签和分组框，取到的都是宿主的背景，不是 `clBtnFace`。
 - 想让它自己成为一块面，在主题里给 `TyFrame` 写规则，或者给这一个 frame 设 `StyleClass` / `StyleOverride`。
 
+已经写好的窗体（比如从 Delphi 迁过来、靠自己的 `OnCreate` / `OnShow` / `OnClose` 工作的模块窗体）不必改成 frame：`TTyForm` 可以直接放进页签或面板，见 [ttyform.md](ttyform.md)「把窗体放进页签或面板（嵌入）」，那里也说了两者各适合什么场合。
+
 普通的 `TFrame` 仍然可以用，只是它不参与主题：它画的是从容器继承来的 LCL 颜色(见 [../lcl-differences.md](../lcl-differences.md)「与普通 LCL 控件混用」)，上面的 TyControls 控件四角取到的也是这个颜色，渐变宿主上是一块平色。
 
 ## 2. 单元与 typeKey
@@ -100,6 +102,6 @@ TyFrame.side { background: var(--surface-chrome); border-width: 1px; border-colo
 
 ## 8. 相关文档
 
-- [ttyform.md](ttyform.md) —— 窗口的祖类
+- [ttyform.md](ttyform.md) —— 窗口的祖类；第 9 节讲把整个窗体放进页签（嵌入），事件何时触发
 - [../tycss-reference.md](../tycss-reference.md) §8.4 —— `TyFrame` 是基础层刻意不定义的键
 - [../lcl-differences.md](../lcl-differences.md) —— 与普通 LCL 控件混用
