@@ -625,9 +625,25 @@ type
       top-level. }
     FThemeListener: TTyCustomStyleController;
     FInEmbeddedTheme: Boolean;
-    FEmbeddedThemeVer: Cardinal;   // the default controller's ThemeVersion it was last themed from
+    { What an embedded form's colours were last themed from: the controller, its ThemeVersion and
+      the StyleOverride text -- every source of the background. }
+    FEmbeddedThemeKey: string;
+    { The form's and its title bar's LCL colours from before it was embedded, given back when it is
+      a window again unless something else set them meanwhile (FThemedColor / FThemedBarColor are
+      what KeepEmbeddedThemed last set). }
+    FPreEmbedColor, FPreEmbedBarColor: TColor;
+    FThemedColor, FThemedBarColor: TColor;
     FRestoringEmbedded: Boolean;   // #314: Resizing is putting an embedded window back to normal
+    FEmbedCheckQueued: Boolean;    // #314: CheckEmbeddedWindow is queued
     procedure RestoreEmbeddedWindow(Data: PtrInt);
+    { #314. ParentWindow set on a window that already exists only re-parents it (the LCL makes no
+      new window and tells the form nothing): it is still a top-level window under another one.
+      Seen from UpdateShowing, which that assignment does call; done once the message at hand is
+      over -- a new window (RecreateWnd: a child one, and SyncEmbedding from CreateWnd), or just
+      SyncEmbedding where the window is right but the chrome lags. }
+    procedure CheckEmbeddedWindow(Data: PtrInt);
+    { Queues CheckEmbeddedWindow when the window or the chrome does not match IsEmbedded. }
+    procedure QueueEmbeddedCheck;
     { #314. The controller the form's background and colours are resolved from: the Controller,
       else the default controller for an embedded form -- the way every Ty control on it resolves
       its own -- else nil (a top-level form without one paints its LCL Color, as it always did). }
@@ -638,9 +654,10 @@ type
     procedure SyncEmbedding;
     { #314. Register with ThemeController while embedded, unregister otherwise. }
     procedure UpdateThemeListener;
-    { #314. An embedded form without a Controller keeps its LCL Color, and its title bar's, on the
-      theme's TyForm / TyTitleBar background -- what ApplyChromeTheme does for a form with one.
-      From Invalidate, which is how a theme change reaches a registered styleable. }
+    { #314. An embedded form keeps its LCL Color, and its title bar's, on the background it paints:
+      ThemeController's TyForm / TyTitleBar style with the StyleOverride over it -- what
+      ApplyChromeTheme does for a top-level form, followed here whenever any of those moves. From
+      Invalidate, which is how a theme change reaches a registered styleable. }
     procedure KeepEmbeddedThemed(AForce: Boolean = False);
     { The colours and the bar height ApplyChromeTheme takes from ACtrl (runtime only). }
     procedure ThemeChromeColors(ACtrl: TTyCustomStyleController);
@@ -714,6 +731,14 @@ type
     procedure CreateWnd; override;
     { #314. Placed on a control or taken off one: the chrome follows (SyncEmbedding). }
     procedure SetParent(NewParent: TWinControl); override;
+    { #314: with AdjustSize, where a ParentWindow set on a live window is noticed: the LCL's
+      SetParentWindow ends in UpdateControlState, which calls one of the two (QueueEmbeddedCheck). }
+    procedure UpdateShowing; override;
+    { TCustomForm's, plus OnPaint once the whole Paint chain is done: after the themed background
+      and after whatever a descendant draws past its inherited Paint (TTyDialog's message icon, the
+      About and colour forms...), so a handler draws on top of the form, as on a TForm. Not at
+      design time (see Paint). }
+    procedure PaintWindow(DC: HDC); override;
     procedure TakeFormMenu;
     { DESIGN-TIME hint (not a block): a control dropped straight onto the form — bypassing the content
       Surface — is allowed, but a GRAPHIC (windowless) control there renders onto the form and is
@@ -831,6 +856,8 @@ type
     constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
     destructor Destroy; override;
     procedure ApplyChromeTheme(AController: TTyCustomStyleController);
+    { #314: see UpdateShowing. }
+    procedure AdjustSize; override;
     procedure ApplyWindowEffects;   // (re)apply OS rounded corners + native shadow from the TyForm style
     { Render the themed `form` background into ACanvas over ARect. Public so TTyFormSurface can paint
       the identical background onto its OWN (edge-reaching) canvas. Uses the form's controller (or the
@@ -3434,7 +3461,6 @@ destructor TTyForm.Destroy;
 begin
   // FSurface is owned by the form (streamed) — the inherited destructor frees it; just drop our ref.
   FSurface := nil;
-  if Application <> nil then Application.RemoveAsyncCalls(Self);   // #314: RestoreEmbeddedWindow
   if FThemeListener <> nil then   // #314: off the controller an embedded form listened to
   begin
     FThemeListener.UnregisterStyleable(Self);
@@ -3782,7 +3808,9 @@ procedure TTyForm.SyncEmbedding;
 var
   emb: Boolean;
 begin
-  if csDesigning in ComponentState then Exit;   // the designer's form is never embedded
+  { The designer's form is never embedded; and a form being destroyed is taken off its parent by
+    TControl.Destroy with half of itself already gone -- Destroy has let go of the listener. }
+  if [csDesigning, csDestroying] * ComponentState <> [] then Exit;
   emb := IsEmbedded;
   UpdateThemeListener;
   if emb <> FEmbeddedChrome then
@@ -3791,9 +3819,17 @@ begin
     if emb then
     begin
       { What a top-level window may have been left in has no meaning on a control: the engine's
-        maximize (its saved bounds are screen coordinates), a roll-up, a window state. }
+        maximize (its saved bounds are screen coordinates), a roll-up, a window state. A
+        maximized window is put back at the bounds it had before, first: those are the bounds
+        an Align on the page falls back to, and the ones it has when it is a window again --
+        not the work area's. }
       if FEngine <> nil then
       begin
+        if FEngine.Maximized and not FEngine.NativeMaximized then
+          BoundsRect := FEngine.SavedBounds
+        else if (FEngine.Maximized or (inherited WindowState = wsMaximized))
+                and (RestoredWidth > 0) and (RestoredHeight > 0) then
+          SetBounds(RestoredLeft, RestoredTop, RestoredWidth, RestoredHeight);   // the system's
         FEngine.Maximized := False;
         if (FTitleBar <> nil) and (FTitleBar.MaxButton <> nil) then
           FTitleBar.MaxButton.Kind := cbkMax;
@@ -3805,9 +3841,27 @@ begin
       end;
       FFullScreen := False;
       if inherited WindowState <> wsNormal then inherited WindowState := wsNormal;
+      FPreEmbedColor := Color;
+      FThemedColor := Color;
+      if FTitleBar <> nil then FPreEmbedBarColor := FTitleBar.Color else FPreEmbedBarColor := clDefault;
+      FThemedBarColor := FPreEmbedBarColor;
     end
-    else if FEngine <> nil then
-      FEngine.CaptureInstalledPPI;   // a window again: the monitor's PPI is the authority again
+    else
+    begin
+      if FEngine <> nil then
+        FEngine.CaptureInstalledPPI;   // a window again: the monitor's PPI is the authority again
+      { Its colours as a window: the Controller's, as ApplyChromeTheme gives them; without one,
+        the ones it had before it was embedded -- unless something else set them meanwhile. }
+      if FController <> nil then
+        ThemeChromeColors(FController)
+      else
+      begin
+        if Color = FThemedColor then Color := FPreEmbedColor;
+        if (FTitleBar <> nil) and (FTitleBar.Color = FThemedBarColor) then
+          FTitleBar.Color := FPreEmbedBarColor;
+      end;
+      FEmbeddedThemeKey := '';
+    end;
     SyncCaptionButtons;              // embedded: close only; a window: what BorderIcons offers
     if FTitleBar <> nil then FTitleBar.SyncSystemButtons;
     if not (csLoading in ComponentState) then KeepEmbeddedThemed(True);
@@ -3827,18 +3881,67 @@ begin
     want := ThemeController
   else
     want := nil;
-  if want = FThemeListener then Exit;
-  if FThemeListener <> nil then
+  if want <> FThemeListener then
   begin
-    FThemeListener.UnregisterStyleable(Self);
-    { the Controller's own notification stays: it is what drops FController }
-    if FThemeListener <> FController then FThemeListener.RemoveFreeNotification(Self);
+    if FThemeListener <> nil then
+    begin
+      FThemeListener.UnregisterStyleable(Self);
+      { the Controller's own notification stays: it is what drops FController }
+      if FThemeListener <> FController then FThemeListener.RemoveFreeNotification(Self);
+    end;
+    FThemeListener := want;
+    if want <> nil then want.RegisterStyleable(Self);
   end;
-  FThemeListener := want;
-  if want <> nil then
+  { The free notification is what clears FThemeListener if the controller goes first (the
+    default one too, at shutdown). Asked again even when nothing changed: SetController lets go
+    of the notification of the Controller it replaces, which can be the one still listened to. }
+  if FThemeListener <> nil then FThemeListener.FreeNotification(Self);
+end;
+
+procedure TTyForm.UpdateShowing;
+begin
+  inherited UpdateShowing;
+  QueueEmbeddedCheck;
+end;
+
+procedure TTyForm.AdjustSize;
+begin
+  inherited AdjustSize;
+  QueueEmbeddedCheck;
+end;
+
+procedure TTyForm.QueueEmbeddedCheck;
+begin
+  if ([csDesigning, csDestroying, csLoading] * ComponentState <> []) or FEmbedCheckQueued then Exit;
+  if (IsEmbedded <> FEmbeddedChrome)
+     or (HandleAllocated and IsEmbedded and not TyEmbeddedWindowIsChild(Self)) then
   begin
-    want.RegisterStyleable(Self);
-    want.FreeNotification(Self);   // the default controller too: it may go first at shutdown
+    FEmbedCheckQueued := True;
+    Application.QueueAsyncCall(@CheckEmbeddedWindow, 0);
+  end;
+end;
+
+procedure TTyForm.CheckEmbeddedWindow(Data: PtrInt);
+begin
+  FEmbedCheckQueued := False;
+  if [csDesigning, csDestroying] * ComponentState <> [] then Exit;
+  if HandleAllocated and IsEmbedded and not TyEmbeddedWindowIsChild(Self) then
+    RecreateWnd(Self)   // CreateWnd makes a child window and syncs the chrome to it
+  else
+    SyncEmbedding;
+end;
+
+procedure TTyForm.PaintWindow(DC: HDC);
+begin
+  { TCustomForm.PaintWindow, which calls no inherited either, with OnPaint after Paint. }
+  Canvas.Handle := DC;
+  try
+    Paint;
+    if (not (csDesigning in ComponentState)) and Assigned(OnPaint) then
+      OnPaint(Self);
+    if Designer <> nil then Designer.PaintGrid;
+  finally
+    Canvas.Handle := 0;
   end;
 end;
 
@@ -3879,21 +3982,26 @@ end;
 
 procedure TTyForm.KeepEmbeddedThemed(AForce: Boolean);
 var
-  ver: Cardinal;
+  ctrl: TTyCustomStyleController;
+  key: string;
 begin
-  { With a Controller, ApplyChromeTheme themes the form (SetController, Loaded, the app's own
-    calls); without one only an embedded form takes the default controller's theme. }
-  if (FController <> nil) or FInEmbeddedTheme or not IsEmbedded
-     or ([csLoading, csDestroying] * ComponentState <> []) then Exit;
-  { Only when the theme moved (or the form was just embedded): most Invalidates are not a theme
-    change, and re-deriving the bar's height on each would undo a TitleBar.Height set in code
-    long before the next theme switch would, as ApplyChromeTheme does for a top-level form. }
-  ver := TyDefaultController.Model.ThemeVersion;
-  if (ver = FEmbeddedThemeVer) and not AForce then Exit;
-  FEmbeddedThemeVer := ver;
+  if FInEmbeddedTheme or not IsEmbedded
+     or ([csLoading, csDestroying, csDesigning] * ComponentState <> []) then Exit;
+  { Only when what the background is resolved from moved (or the form was just embedded): the
+    controller -- its own, or the default one -- its theme, the StyleOverride. Most Invalidates
+    are none of these, and re-deriving the bar's height on each would undo a TitleBar.Height set
+    in code long before the next theme switch would, as ApplyChromeTheme does for a top-level
+    form. A theme change made on its own Controller reaches a top-level form only through
+    ApplyChromeTheme; an embedded one follows it here, as it follows the default theme. }
+  ctrl := ThemeController;
+  key := Format('%p|%u|%s', [Pointer(ctrl), ctrl.Model.ThemeVersion, FStyleOverride]);
+  if (key = FEmbeddedThemeKey) and not AForce then Exit;
+  FEmbeddedThemeKey := key;
   FInEmbeddedTheme := True;
   try
-    ThemeChromeColors(TyDefaultController);
+    ThemeChromeColors(ctrl);
+    FThemedColor := Color;
+    if FTitleBar <> nil then FThemedBarColor := FTitleBar.Color;
   finally
     FInEmbeddedTheme := False;
   end;
@@ -4221,7 +4329,15 @@ function TTyForm.GetBorderIconsTy: TBorderIcons;
 begin Result := inherited BorderIcons; end;
 
 function TTyForm.GetWindowStateTy: TWindowState;
-begin Result := inherited WindowState; end;
+begin
+  { #314: wsNormal for an embedded form, whatever the field holds -- TCustomForm's setter, which
+    a TForm reference reaches, writes it; a hidden form has no window to report it back
+    through, and the field is set right only at its show (AdoptInitialWindowState). }
+  if IsEmbedded then
+    Result := wsNormal
+  else
+    Result := inherited WindowState;
+end;
 
 procedure TTyForm.SetWindowStateTy(AValue: TWindowState);
 begin
@@ -4606,17 +4722,16 @@ begin
     up on main.) At run time children are separate HWNDs clipped out of the parent DC, so the fill
     can't reach them and the themed background is still painted normally. The design-time background
     then comes from the form's ordinary LCL Color erase, which participates in child clipping. }
-  { OnPaint is not fired there either, for the same reason: what a handler draws would land in
-    the same DC over the children the designer has just drawn. }
+  { OnPaint is not fired there either (PaintWindow), for the same reason: what a handler draws
+    would land in the same DC over the children the designer has just drawn. }
   if csDesigning in ComponentState then Exit;
   // Keep the glass snapshot current and paint the themed background on the form's own DC, from
   // the kept copy when nothing it depends on changed (#301). A TTyFormSurface, where there is one,
   // covers the client and paints the same background through the same cache.
   EnsureBackdrop;
   PaintBackgroundCached(Canvas, ClientWidth, ClientHeight);
-  { #314: then OnPaint, over the background, as TCustomControl.Paint fires it for a TForm. A
-    TTyForm never fired it before -- this method did not call inherited. }
-  inherited Paint;
+  { No inherited: TCustomControl.Paint would fire OnPaint here, under whatever a descendant draws
+    after calling this. #314: PaintWindow fires it once the whole Paint chain is done. }
 end;
 
 procedure TTyForm.DropBackgroundCache;
@@ -4771,7 +4886,10 @@ end;
 procedure TTyForm.SetController(AValue: TTyCustomStyleController);
 begin
   if FController = AValue then Exit;
-  if FController <> nil then RemoveFreeNotification(FController);
+  { #314: not the one an embedded form still listens to -- that notification is what clears
+    FThemeListener should the controller go first (UpdateThemeListener lets go of it once the
+    form stops listening). }
+  if (FController <> nil) and (FController <> FThemeListener) then RemoveFreeNotification(FController);
   FController := AValue;
   if AValue <> nil then FreeNotification(AValue);   // opRemove nils the ref if it's freed
   // During streaming the title bar / sub-components may not be assigned yet; Loaded re-applies
@@ -4908,7 +5026,10 @@ begin
   // clamps the window back onto its nearest visible monitor's work area; it no-ops if already
   // visible, so single-monitor / normal setups are unaffected. First show only (DoShow can re-fire,
   // and we must not yank a window the user has since dragged). Cocoa-gated -> Windows/Linux untouched.
-  if (not (csDesigning in ComponentState)) and HandleAllocated and (not FDidInitialClamp) then
+  { #314: not for an embedded form -- its Left / Top are its parent's, not the screen's, and the
+    clamp would move it inside its page. }
+  if (not (csDesigning in ComponentState)) and HandleAllocated and (not FDidInitialClamp)
+     and not IsEmbedded then
   begin
     FDidInitialClamp := True;
     MakeFullyVisible(nil);

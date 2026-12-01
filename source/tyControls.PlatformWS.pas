@@ -106,6 +106,11 @@ procedure TyNcApplyEmbedded(AForm: TCustomForm);
   TCustomForm reference) is shown normal again. Win32, where the LCL makes such a child an iconic
   MDI-style box or fills its parent with it; no-op elsewhere. }
 procedure TyRestoreEmbeddedWindow(AForm: TCustomForm);
+{ #314. Whether AForm's window is a child window, as an embedded form's must be. False only for a
+  window that is not -- on Win32 a top-level window re-parented by ParentWindow after it was made
+  (the LCL only calls SetParent on it); True without a window, and on every other widgetset, which
+  has no such half state to report. }
+function TyEmbeddedWindowIsChild(AForm: TCustomForm): Boolean;
 
 { #304. Give a borderless top-level form a resize zone AZone px wide along its window's edges,
   where neither GTK nor Qt draws a frame to hold them. The widgetset shows the resize cursor
@@ -473,6 +478,15 @@ end;
 procedure TyRestoreEmbeddedWindow(AForm: TCustomForm);
 begin
   {$IFDEF LCLWin32} TyWin32RestoreEmbedded(AForm); {$ENDIF}
+end;
+
+function TyEmbeddedWindowIsChild(AForm: TCustomForm): Boolean;
+begin
+  {$IFDEF LCLWin32}
+  Result := TyWin32IsChildWindow(AForm);
+  {$ELSE}
+  Result := True;
+  {$ENDIF}
 end;
 
 function TySetResizeEdges(AForm: TCustomForm; AZone: Integer;

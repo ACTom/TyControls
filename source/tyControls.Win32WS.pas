@@ -85,6 +85,8 @@ procedure TyWin32ApplyEmbedded(AForm: TCustomForm);
   through a TCustomForm reference, which TTyForm cannot intercept -- is shown normal again, without
   activating it. No-op when it is neither, or has no handle. }
 procedure TyWin32RestoreEmbedded(AForm: TCustomForm);
+{ #314. AForm's window carries WS_CHILD (True without a window). }
+function TyWin32IsChildWindow(AForm: TCustomForm): Boolean;
 { TEST SEAM: whether AWnd carries the NC subclass of a TTyForm (an inert one counts as off). }
 function TyWin32NcHooked(AWnd: HWND): Boolean;
 
@@ -1059,6 +1061,12 @@ begin
   if (AForm = nil) or not AForm.HandleAllocated then Exit;
   if IsIconic(AForm.Handle) or IsZoomed(AForm.Handle) then
     ShowWindow(AForm.Handle, SW_SHOWNOACTIVATE);
+end;
+
+function TyWin32IsChildWindow(AForm: TCustomForm): Boolean;
+begin
+  Result := (AForm = nil) or not AForm.HandleAllocated
+    or ((GetWindowLongPtr(AForm.Handle, GWL_STYLE) and WS_CHILD) <> 0);
 end;
 
 function TyWin32NcHooked(AWnd: HWND): Boolean;
