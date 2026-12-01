@@ -94,6 +94,7 @@ type
     procedure TestCreateParentedIsAChildFromTheStart;
     procedure TestNoWindowFrameIsAppliedToAnEmbeddedWindow;
     procedure TestAMaximizedWindowEmbeddedComesBackAtItsOwnBounds;
+    procedure TestARoundTripKeepsItsSize;
     procedure TestOnPaintDrawsOverWhatADialogDrawsAfterInherited;
   end;
   {$ENDIF}
@@ -1384,8 +1385,6 @@ var f: TEmbedForm;
 begin
   // Red if a window maximized by the engine is embedded as it is: its bounds on the page fall
   // back to the work area's (Align := alNone), and it comes out work-area-sized (review, item 7).
-  // The size is checked loosely: a TTyForm's LCL size is off by the frame in #313's model,
-  // which is not this test's business.
   f := TEmbedForm.CreateNew(nil);
   FForms.Insert(0, f);
   f.MakeTitleBar;
@@ -1403,9 +1402,49 @@ begin
   Pump;
   AssertEquals('left: before the maximize', -4000, f.Left);
   AssertEquals('top: before the maximize', -3000, f.Top);
-  AssertTrue(Format('not the work area''s size (%dx%d)', [f.Width, f.Height]),
-    (f.Width <= 420) and (f.Height <= 300));
+  AssertEquals('width: before the maximize', 420, f.Width);
+  AssertEquals('height: before the maximize', 300, f.Height);
+  AssertEquals('the window too (width)', 420, WinRect(f.Handle).Right - WinRect(f.Handle).Left);
+  AssertEquals('the window too (height)', 300, WinRect(f.Handle).Bottom - WinRect(f.Handle).Top);
   AssertFalse('not maximized', f.Engine.Maximized);
+end;
+
+procedure TFormEmbedWin32Test.TestARoundTripKeepsItsSize;
+var
+  f: TEmbedForm;
+  i: Integer;
+  r: TRect;
+begin
+  // A shown top-level TTyForm, 420 x 300 and no Align, put on a page and taken off again, three
+  // times: the same size each time, the LCL's and the window's. Red before #313's size fix (the
+  // review measured 404 x 261, then 388 x 222: 16 x 39 a round -- the LCL took the frame of
+  // WS_CAPTION | WS_THICKFRAME off a window whose client is the whole window), and red when that
+  // fix's reading rule (TyWin32FormInset in GetWindowSize) is taken away.
+  f := TEmbedForm.CreateNew(nil);
+  FForms.Insert(0, f);
+  f.MakeTitleBar;
+  f.SetBounds(-4000, -3000, 420, 300);
+  f.Show;
+  Pump;
+  for i := 1 to 3 do
+  begin
+    f.Parent := FPage;
+    f.Show;
+    Pump;
+    r := WinRect(f.Handle);
+    AssertEquals(Format('round %d, embedded: width', [i]), 420, f.Width);
+    AssertEquals(Format('round %d, embedded: height', [i]), 300, f.Height);
+    AssertEquals(Format('round %d, embedded: the window''s width', [i]), 420, r.Right - r.Left);
+    AssertEquals(Format('round %d, embedded: the window''s height', [i]), 300, r.Bottom - r.Top);
+    f.Parent := nil;
+    f.Show;
+    Pump;
+    r := WinRect(f.Handle);
+    AssertEquals(Format('round %d, a window again: width', [i]), 420, f.Width);
+    AssertEquals(Format('round %d, a window again: height', [i]), 300, f.Height);
+    AssertEquals(Format('round %d, a window again: the window''s width', [i]), 420, r.Right - r.Left);
+    AssertEquals(Format('round %d, a window again: the window''s height', [i]), 300, r.Bottom - r.Top);
+  end;
 end;
 
 procedure TFormEmbedWin32Test.TestOnPaintDrawsOverWhatADialogDrawsAfterInherited;
