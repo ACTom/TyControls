@@ -67,21 +67,33 @@ type
   { What a double-click on the title bar does, where the platform has a setting for it. }
   TTyTitleDoubleClick = (tdcMaximize, tdcMinimize, tdcNone);
 
-  { #304. The resize ring a GTK / Qt form keeps around its client (tyControls.PlatformWS.
-    TySetResizeRing): the window edges a point on it resizes -- one for a side, two for a corner,
-    none off the ring or while the window does not resize -- and what the pointer did there. }
+  { #304. The resize edges of a borderless GTK / Qt form (tyControls.PlatformWS.
+    TySetResizeEdges): the window's outer zone, the window edges a point in it resizes -- one for
+    a side, two for a corner, none off the zone or while the window does not resize -- and what
+    the pointer did there. }
   TTyWindowEdge = (tweLeft, tweTop, tweRight, tweBottom);
   TTyWindowEdges = set of TTyWindowEdge;
-  TTyRingMouse = (
-    rmHover,     // the pointer is over the ring (no button), or a press asks which edges are there
-    rmPress,     // the left button went down on the ring and the system has no resize of its own
-    rmDrag,      // the pointer moved with that button still down
-    rmRelease);  // the button came up
-  { The form's answer. AWindowPt is in window px (0, 0 = the window's top-left, ring included),
-    AScreenPt the same point on the screen, AWindowSize the whole window's -- which on LCL-GTK2
-    is not the form's Width x Height (see tyControls.Gtk2WS). }
-  TTyRingMouseEvent = function(AKind: TTyRingMouse; const AWindowPt, AScreenPt: TPoint;
+  TTyEdgeMouse = (
+    emHover,     // the pointer is in the zone (no button), or a press asks which edges are there
+    emPress,     // the left button went down in the zone and the form resizes the window itself
+    emDrag,      // the pointer moved with that button still down
+    emRelease);  // the button came up
+  { The form's answer. AWindowPt is in window px (0, 0 = the window's top-left), AScreenPt the
+    same point on the screen, AWindowSize the whole window's -- which on LCL-GTK2 is not the
+    form's Width x Height (see tyControls.Gtk2WS). }
+  TTyEdgeMouseEvent = function(AKind: TTyEdgeMouse; const AWindowPt, AScreenPt: TPoint;
     const AWindowSize: TSize): TTyWindowEdges of object;
+  { Where a widgetset keeps a borderless form's resize zone (TySetResizeEdges). }
+  TTyEdgeZoneMode = (
+    { Nowhere: the form keeps the zone itself, by insetting the rectangle its children are
+      aligned in (TTyForm.AdjustClientRect). }
+    ezmNone,
+    { A ring in the window around the client, as a native frame: the client is inset by the
+      zone and every child moves with it (GTK2). }
+    ezmOutsideClient,
+    { The window's outer zone, over whatever lies there: the client is the whole window and the
+      pointer in the zone is taken before the children see it (Qt). }
+    ezmOverClient);
 
   // tysSelected is APPENDED last so existing ordinals (and the golden baseline)
   // are unchanged; the cascade application order is set by cStateOrder in StyleModel,

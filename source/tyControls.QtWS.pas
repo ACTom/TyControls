@@ -16,7 +16,9 @@ unit tyControls.QtWS;
      VIEWPORT plus the alClient windowed content control's own native widget — a Qt mask does not
      reach child QWidgets, so those keep square opaque corners. TyQtMaskWindowDeep re-applies the
      SAME region to every native surface; TyQtClearWindowMaskDeep removes them (SetWindowRgn(.,0) is
-     a no-op on Qt, so a radius-0 theme must clear explicitly). }
+     a no-op on Qt, so a radius-0 theme must clear explicitly).
+   - A borderless form has no frame to resize it by: TyQtSetResizeEdges makes the window's outer
+     zone do it (#304), see the section at its implementation. }
 
 interface
 
@@ -74,15 +76,21 @@ function TyQtInstallIme(AControl: TWinControl; AOnCommit: TTyImeCommitEvent;
   start otherwise, so the candidate window freezes at the first caret position). Call when the caret
   moves. Qt6 only (the binding is declared locally against the Qt6Pas C export); no-op on Qt5/non-Qt. }
 procedure TyQtImeUpdateCaret;
+
+{ #304: the resize zone along a borderless top-level form's window edges -- see TySetResizeEdges
+  in tyControls.PlatformWS for the contract. }
+function TyQtSetResizeEdges(AForm: TCustomForm; AZone: Integer;
+  AOnMouse: TTyEdgeMouseEvent): TTyEdgeZoneMode;
 {$IFEND}
 
 implementation
 
 {$IF defined(LCLQT6) or defined(LCLQT5)}
 uses
-  LazUTF8,
+  SysUtils, LazUTF8,
   {$IFDEF LCLQT6} qt6, {$ELSE} qt5, {$ENDIF}
-  qtwidgets, qtobjects;
+  qtwidgets, qtobjects,
+  tyControls.PlatformWS;   // TyEdgeZoneAction (implementation-section cycle, legal)
 
 {$IFDEF LCLQT6}
 // Exported by the Qt6Pas C bindings (cbindings/src/qinputmethod_c.cpp) but NOT declared in qt62.pas;
@@ -301,6 +309,291 @@ begin
   w := TQtWidget(AControl.Handle).Widget;   // the widget that carries WA_InputMethodEnabled + the IME event
   if w = nil then Exit;
   Result := TTyQtImeHook.Create(w, AOnCommit, ACaretQuery);
+end;
+
+{ ---- the resize zone (#304) ------------------------------------------------------------------
+
+  Qt draws no frame around a borderless window, so its edges are the outer BorderZonePx of the
+  window itself, over whatever child lies there. The client is NOT inset to make room: LCL-Qt
+  reads a form's size back from its client rect (GetWindowSize), so an inset client is taken for
+  a smaller window on the next move the window manager reports -- one title-bar drag shrank a
+  520 x 360 window to 460 x 300.
+
+  One application event filter serves every form with a zone. Qt runs the filters installed on
+  the application object for every event before the receiver's own filters -- LCL's among them --
+  and before the receiver itself, the last one installed first; ours is installed after LCL's, so
+  a mouse event in the zone is taken before any widget of the form sees it. A mouse event is
+  ours only when its receiver is a widget whose window is such a form's top-level: a popup, a
+  menu, a combo drop-down or a hint is a window of its own, and Qt sends a window blocked by a
+  modal one no mouse events at all.
+
+  The resize itself is the chrome engine's (emPress / emDrag / emRelease), not the window
+  manager's: LCL-Qt gives a bsNone form a fixed size (TQtMainWindow.Resize, setFixedSize), which
+  a system resize (QWindow::startSystemResize, in the Qt6 binding) cannot change, while the
+  engine's SetBounds goes through LCL and sets that fixed size anew. The cursor is an override
+  cursor, pushed while the pointer is in a zone and popped the moment it is not -- off the zone,
+  onto another window, out of the window, on deactivation -- so every child's own cursor is back
+  as it was, and no resize cursor is left over a window after a popup closes. }
+
+type
+  TTyQtEdgeForm = record
+    Form: TCustomForm;
+    Widget: QWidgetH;            // its top-level window
+    OnMouse: TTyEdgeMouseEvent;
+  end;
+
+  TTyQtEdgeZones = class
+  private
+    FHook: QObject_hookH;
+    FForms: array of TTyQtEdgeForm;
+    FResizing: Integer;          // index of the form being resized by the engine, -1 = none
+    FCursor: Boolean;            // our override cursor is pushed
+    FCursorEdges: TTyWindowEdges;
+    function IndexOfWidget(AWidget: QWidgetH): Integer;
+    function IndexOfForm(AForm: TCustomForm): Integer;
+    function Ask(AIndex: Integer; AKind: TTyEdgeMouse; const AGlobal: TPoint): TTyWindowEdges;
+    procedure ShowCursor(AEdges: TTyWindowEdges);
+    procedure DropCursor;
+    function MouseEvent(Sender: QObjectH; Event: QEventH; AKind: TTyEdgePointer): Boolean;
+    function EventFilter(Sender: QObjectH; Event: QEventH): Boolean; cdecl;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    procedure SetForm(AForm: TCustomForm; AWidget: QWidgetH; AOnMouse: TTyEdgeMouseEvent);
+    procedure RemoveForm(AForm: TCustomForm);
+    function Empty: Boolean;
+  end;
+
+var
+  GEdgeZones: TTyQtEdgeZones = nil;
+
+constructor TTyQtEdgeZones.Create;
+begin
+  inherited Create;
+  FResizing := -1;
+  FHook := QObject_hook_create(QCoreApplication_instance());
+  QObject_hook_hook_events(FHook, @EventFilter);
+end;
+
+destructor TTyQtEdgeZones.Destroy;
+begin
+  DropCursor;
+  if FHook <> nil then QObject_hook_destroy(FHook);
+  inherited Destroy;
+end;
+
+function TTyQtEdgeZones.IndexOfWidget(AWidget: QWidgetH): Integer;
+begin
+  for Result := 0 to High(FForms) do
+    if FForms[Result].Widget = AWidget then Exit;
+  Result := -1;
+end;
+
+function TTyQtEdgeZones.IndexOfForm(AForm: TCustomForm): Integer;
+begin
+  for Result := 0 to High(FForms) do
+    if FForms[Result].Form = AForm then Exit;
+  Result := -1;
+end;
+
+function TTyQtEdgeZones.Empty: Boolean;
+begin
+  Result := Length(FForms) = 0;
+end;
+
+procedure TTyQtEdgeZones.SetForm(AForm: TCustomForm; AWidget: QWidgetH;
+  AOnMouse: TTyEdgeMouseEvent);
+var i: Integer;
+begin
+  i := IndexOfForm(AForm);
+  if i < 0 then
+  begin
+    i := Length(FForms);
+    SetLength(FForms, i + 1);
+  end;
+  FForms[i].Form := AForm;
+  FForms[i].Widget := AWidget;
+  FForms[i].OnMouse := AOnMouse;
+end;
+
+procedure TTyQtEdgeZones.RemoveForm(AForm: TCustomForm);
+var i: Integer;
+begin
+  i := IndexOfForm(AForm);
+  if i < 0 then Exit;
+  if FResizing = i then
+    FResizing := -1   // the window goes (maximize, Resizable, a new handle): so does the resize
+  else if FResizing > i then
+    Dec(FResizing);
+  Delete(FForms, i, 1);
+  DropCursor;
+end;
+
+function TTyQtEdgeZones.Ask(AIndex: Integer; AKind: TTyEdgeMouse;
+  const AGlobal: TPoint): TTyWindowEdges;
+var
+  o: TQtPoint;
+  w: QWidgetH;
+begin
+  Result := [];
+  if not Assigned(FForms[AIndex].OnMouse) then Exit;
+  w := FForms[AIndex].Widget;
+  o := QtPoint(0, 0);
+  QWidget_mapToGlobal(w, @o, @o);
+  Result := FForms[AIndex].OnMouse(AKind, Point(AGlobal.X - o.x, AGlobal.Y - o.y), AGlobal,
+    Size(QWidget_width(w), QWidget_height(w)));
+end;
+
+procedure TTyQtEdgeZones.ShowCursor(AEdges: TTyWindowEdges);
+var
+  shape: QtCursorShape;
+  cur: QCursorH;
+begin
+  if AEdges = [] then
+  begin
+    DropCursor;
+    Exit;
+  end;
+  if FCursor and (AEdges = FCursorEdges) then Exit;
+  if (AEdges = [tweLeft, tweTop]) or (AEdges = [tweRight, tweBottom]) then
+    shape := QtSizeFDiagCursor
+  else if (AEdges = [tweRight, tweTop]) or (AEdges = [tweLeft, tweBottom]) then
+    shape := QtSizeBDiagCursor
+  else if (tweLeft in AEdges) or (tweRight in AEdges) then
+    shape := QtSizeHorCursor
+  else
+    shape := QtSizeVerCursor;
+  cur := QCursor_Create(shape);
+  try
+    if FCursor then QGuiApplication_restoreOverrideCursor;   // one of ours on the stack, never two
+    QGuiApplication_setOverrideCursor(cur);
+  finally
+    QCursor_destroy(cur);
+  end;
+  FCursor := True;
+  FCursorEdges := AEdges;
+end;
+
+procedure TTyQtEdgeZones.DropCursor;
+begin
+  if not FCursor then Exit;
+  FCursor := False;
+  FCursorEdges := [];
+  QGuiApplication_restoreOverrideCursor;
+end;
+
+function TTyQtEdgeZones.MouseEvent(Sender: QObjectH; Event: QEventH;
+  AKind: TTyEdgePointer): Boolean;
+var
+  i: Integer;
+  g: TQtPoint;
+  gp: TPoint;
+  left, inZone: Boolean;
+  edges: TTyWindowEdges;
+begin
+  Result := False;
+  { Only a widget's event: Qt hands the same press to the QWindow first, then to the widget under
+    the pointer, and the widget is what LCL listens to. }
+  if not QObject_isWidgetType(Sender) then Exit;
+  if FResizing >= 0 then
+    i := FResizing   // the press's implicit grab sends every move to the pressed child
+  else
+    i := IndexOfWidget(QWidget_window(QWidgetH(Sender)));
+  if i < 0 then
+  begin
+    DropCursor;   // another window: a popup, a menu, a drop-down, a hint, another form
+    Exit;
+  end;
+  QMouseEvent_globalPos(QMouseEventH(Event), @g);
+  gp := Point(g.x, g.y);
+  left := QMouseEvent_button(QMouseEventH(Event)) = QtLeftButton;
+  edges := [];
+  inZone := False;
+  if FResizing < 0 then
+  begin
+    edges := Ask(i, emHover, gp);
+    inZone := edges <> [];
+  end;
+  case TyEdgeZoneAction(AKind, left, QMouseEvent_buttons(QMouseEventH(Event)) <> QtNoButton,
+         FResizing >= 0, inZone) of
+    eaPass:
+      DropCursor;
+    eaHover:
+      begin
+        ShowCursor(edges);
+        Result := True;
+      end;
+    eaPress:
+      begin
+        ShowCursor(edges);
+        Ask(i, emPress, gp);
+        FResizing := i;
+        Result := True;
+      end;
+    eaDrag:
+      begin
+        Ask(i, emDrag, gp);
+        Result := True;
+      end;
+    eaRelease:
+      begin
+        Ask(i, emRelease, gp);
+        FResizing := -1;
+        DropCursor;   // the next move puts it back if the pointer is still in the zone
+        Result := True;
+      end;
+    eaSwallow:
+      Result := True;
+  end;
+end;
+
+function TTyQtEdgeZones.EventFilter(Sender: QObjectH; Event: QEventH): Boolean; cdecl;
+var i: Integer;
+begin
+  Result := False;
+  case QEvent_type(Event) of
+    QEventMouseMove: Result := MouseEvent(Sender, Event, epMove);
+    QEventMouseButtonPress: Result := MouseEvent(Sender, Event, epPress);
+    QEventMouseButtonDblClick: Result := MouseEvent(Sender, Event, epDoubleClick);
+    QEventMouseButtonRelease: Result := MouseEvent(Sender, Event, epRelease);
+    { The pointer left a form's window, or the window or the application lost activation (a
+      menu or a modal dialog opening): the zone's cursor goes. A resize under way is the button's
+      to end. }
+    QEventLeave, QEventWindowDeactivate:
+      if (FResizing < 0) and QObject_isWidgetType(Sender) then
+      begin
+        i := IndexOfWidget(QWidgetH(Sender));
+        if i >= 0 then DropCursor;
+      end;
+    QEventApplicationDeactivate:
+      if FResizing < 0 then DropCursor;
+  end;
+end;
+
+function TyQtSetResizeEdges(AForm: TCustomForm; AZone: Integer;
+  AOnMouse: TTyEdgeMouseEvent): TTyEdgeZoneMode;
+var
+  w: QWidgetH;
+begin
+  Result := ezmOverClient;
+  if AZone <= 0 then
+  begin
+    if GEdgeZones <> nil then
+    begin
+      GEdgeZones.RemoveForm(AForm);
+      if GEdgeZones.Empty then FreeAndNil(GEdgeZones);   // the filter goes with the last zone
+    end;
+    Exit;
+  end;
+  Result := ezmNone;
+  if (AForm = nil) or not AForm.HandleAllocated then Exit;
+  w := TQtWidget(AForm.Handle).Widget;
+  { Only a form that is its own top-level window: one docked or parented is laid out by its
+    parent, whose edges they are. }
+  if (w = nil) or not QWidget_isWindow(w) then Exit;
+  if GEdgeZones = nil then GEdgeZones := TTyQtEdgeZones.Create;
+  GEdgeZones.SetForm(AForm, w, AOnMouse);
+  Result := ezmOverClient;
 end;
 
 {$IFEND}

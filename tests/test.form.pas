@@ -52,8 +52,8 @@ type
 
   { Pure Linux resize-gutter math: TyResizeGutterRect insets AClient by AZone on each
     side only when (ANeedsGutter and AResizable and not AMaximized); else unchanged.
-    ANeedsGutter is True only where the widgetset cannot keep the resize ring in the window
-    (Qt, GTK3 -- see TResizeRingTest for GTK2's). }
+    ANeedsGutter is True only where the widgetset does not keep the resize zone itself
+    (GTK3 -- see TResizeEdgesTest for GTK2's and Qt's). }
   TResizeGutterTest = class(TTestCase)
   published
     procedure TestInsetsWhenAllConditionsMet;
@@ -63,11 +63,13 @@ type
     procedure TestTinyClientClampsNonNegativeExtent;
   end;
 
-  { #304: the resize ring a GTK form keeps in its window, outside the client. The pure parts
-    (how wide, which edges a hit names, where an edge drag leaves the window) and the chrome
-    engine's half (TTyChromeEngine.RingMouse, and the client no longer resizing), the engine
+  { #304: the resize zone a GTK / Qt form's widgetset keeps along the window edges -- a ring
+    outside the client on GTK2, the window's outer zone over the children on Qt. The pure parts
+    (how wide, what each way of keeping it means for the form, which edges a hit names, where an
+    edge drag leaves the window, what the Qt zone does with each pointer event) and the chrome
+    engine's half (TTyChromeEngine.EdgeMouse, and the client no longer resizing), the engine
     driven through the test platform as a widgetset without a resize of its own. }
-  TResizeRingTest = class(TTestCase)
+  TResizeEdgesTest = class(TTestCase)
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -80,10 +82,16 @@ type
     procedure TestHitEdgesSidesAndCorners;
     procedure TestEdgeDragMovesOnlyTheGrabbedEdges;
     procedure TestEdgeDragStopsTheDraggedEdgeAtTheMinimum;
-    procedure TestRingHitIsAgainstTheWholeWindow;
-    procedure TestRingPressDragReleaseResizes;
-    procedure TestRingIsDeadWhileMaximized;
-    procedure TestClientEdgeDoesNotResizeWithTheRingInTheWindow;
+    procedure TestEdgeHitIsAgainstTheWholeWindow;
+    procedure TestZonePressDragReleaseResizes;
+    procedure TestZoneIsDeadWhileMaximized;
+    procedure TestClientEdgeDoesNotResizeWhenTheWidgetsetKeepsTheEdges;
+    procedure TestEffectOutsideClientInsetsTheClient;
+    procedure TestEffectOverClientLeavesTheClientWhole;
+    procedure TestEffectNoneIsTheGutter;
+    procedure TestZoneTakesHoverAndAPressThatStartsInIt;
+    procedure TestZoneLeavesADragFromAChild;
+    procedure TestZoneCarriesItsOwnResize;
   end;
 
   { Pure Windows NC hit-test mapper (TyNcHitTest): window-relative point -> HT* code.
@@ -841,9 +849,9 @@ begin
   AssertTrue('bottom not < top', R.Bottom >= R.Top);
 end;
 
-{ TResizeRingTest }
+{ TResizeEdgesTest }
 
-procedure TResizeRingTest.SetUp;
+procedure TResizeEdgesTest.SetUp;
 begin
   { A widgetset that resizes nothing from the edges itself (GTK, Qt): the engine's own resize. }
   TyResetTestPlatform;
@@ -851,38 +859,38 @@ begin
   TyTestPlatform.Traits := [];
 end;
 
-procedure TResizeRingTest.TearDown;
+procedure TResizeEdgesTest.TearDown;
 begin
   TyResetTestPlatform;
 end;
 
-procedure TResizeRingTest.TestZoneWhileResizable;
+procedure TResizeEdgesTest.TestZoneWhileResizable;
 begin
-  AssertEquals(6, TyResizeRingZone(6, True, False, False, False));
-  AssertEquals(11, TyResizeRingZone(11, True, False, False, False));
+  AssertEquals(6, TyResizeEdgeZone(6, True, False, False, False));
+  AssertEquals(11, TyResizeEdgeZone(11, True, False, False, False));
 end;
 
-procedure TResizeRingTest.TestNoZoneWhenNotResizable;
+procedure TResizeEdgesTest.TestNoZoneWhenNotResizable;
 begin
-  AssertEquals(0, TyResizeRingZone(6, False, False, False, False));
+  AssertEquals(0, TyResizeEdgeZone(6, False, False, False, False));
 end;
 
-procedure TResizeRingTest.TestNoZoneWhenMaximized;
+procedure TResizeEdgesTest.TestNoZoneWhenMaximized;
 begin
-  AssertEquals(0, TyResizeRingZone(6, True, True, False, False));
+  AssertEquals(0, TyResizeEdgeZone(6, True, True, False, False));
 end;
 
-procedure TResizeRingTest.TestNoZoneWhenRolledUp;
+procedure TResizeEdgesTest.TestNoZoneWhenRolledUp;
 begin
-  AssertEquals(0, TyResizeRingZone(6, True, False, True, False));
+  AssertEquals(0, TyResizeEdgeZone(6, True, False, True, False));
 end;
 
-procedure TResizeRingTest.TestNoZoneInFullScreen;
+procedure TResizeEdgesTest.TestNoZoneInFullScreen;
 begin
-  AssertEquals(0, TyResizeRingZone(6, True, False, False, True));
+  AssertEquals(0, TyResizeEdgeZone(6, True, False, False, True));
 end;
 
-procedure TResizeRingTest.TestHitEdgesSidesAndCorners;
+procedure TResizeEdgesTest.TestHitEdgesSidesAndCorners;
 begin
   AssertTrue('none', TyBorderHitEdges(bhNone) = []);
   AssertTrue('left', TyBorderHitEdges(bhLeft) = [tweLeft]);
@@ -895,7 +903,7 @@ begin
   AssertTrue('bottom-right', TyBorderHitEdges(bhBottomRight) = [tweBottom, tweRight]);
 end;
 
-procedure TResizeRingTest.TestEdgeDragMovesOnlyTheGrabbedEdges;
+procedure TResizeEdgesTest.TestEdgeDragMovesOnlyTheGrabbedEdges;
 const
   S: TRect = (Left: 100; Top: 100; Right: 620; Bottom: 460);
 var R: TRect;
@@ -914,7 +922,7 @@ begin
   AssertTrue('none: unchanged', R = S);
 end;
 
-procedure TResizeRingTest.TestEdgeDragStopsTheDraggedEdgeAtTheMinimum;
+procedure TResizeEdgesTest.TestEdgeDragStopsTheDraggedEdgeAtTheMinimum;
 const
   S: TRect = (Left: 100; Top: 100; Right: 620; Bottom: 460);
 var R: TRect;
@@ -930,7 +938,7 @@ begin
   AssertTrue('bottom stops 60 below the top', R = Rect(100, 100, 620, 160));
 end;
 
-procedure TResizeRingTest.TestRingHitIsAgainstTheWholeWindow;
+procedure TResizeEdgesTest.TestEdgeHitIsAgainstTheWholeWindow;
 var F: TTyFormAccess;
 begin
   { LCL-GTK2 keeps the ring outside Width x Height: a 200 x 100 form sits in a 212 x 112
@@ -938,11 +946,11 @@ begin
   F := TTyFormAccess.CreateNew(nil);
   try
     F.SetBounds(0, 0, 200, 100);
-    AssertTrue('right ring edge', F.Engine.RingMouse(rmHover, Point(209, 50), Point(209, 50),
+    AssertTrue('right ring edge', F.Engine.EdgeMouse(emHover, Point(209, 50), Point(209, 50),
       Size(212, 112)) = [tweRight]);
-    AssertTrue('bottom-right corner', F.Engine.RingMouse(rmHover, Point(210, 110), Point(210, 110),
+    AssertTrue('bottom-right corner', F.Engine.EdgeMouse(emHover, Point(210, 110), Point(210, 110),
       Size(212, 112)) = [tweRight, tweBottom]);
-    AssertTrue('inside the ring is no edge', F.Engine.RingMouse(rmHover, Point(100, 50),
+    AssertTrue('inside the ring is no edge', F.Engine.EdgeMouse(emHover, Point(100, 50),
       Point(100, 50), Size(212, 112)) = []);
     AssertFalse('hover starts nothing', F.EngineResizing);
   finally
@@ -950,35 +958,35 @@ begin
   end;
 end;
 
-procedure TResizeRingTest.TestRingPressDragReleaseResizes;
+procedure TResizeEdgesTest.TestZonePressDragReleaseResizes;
 var F: TTyFormAccess;
 begin
   F := TTyFormAccess.CreateNew(nil);
   try
     F.SetBounds(100, 100, 200, 100);
     AssertTrue('press on the right edge',
-      F.Engine.RingMouse(rmPress, Point(209, 50), Point(309, 150), Size(212, 112)) = [tweRight]);
+      F.Engine.EdgeMouse(emPress, Point(209, 50), Point(309, 150), Size(212, 112)) = [tweRight]);
     AssertTrue('the press began the resize', F.EngineResizing);
-    F.Engine.RingMouse(rmDrag, Point(239, 50), Point(339, 150), Size(212, 112));
+    F.Engine.EdgeMouse(emDrag, Point(239, 50), Point(339, 150), Size(212, 112));
     AssertEquals('the right edge followed the pointer', 230, F.Width);
     AssertEquals('the left edge stayed', 100, F.Left);
-    F.Engine.RingMouse(rmRelease, Point(239, 50), Point(339, 150), Size(242, 112));
+    F.Engine.EdgeMouse(emRelease, Point(239, 50), Point(339, 150), Size(242, 112));
     AssertFalse('the release ended it', F.EngineResizing);
-    F.Engine.RingMouse(rmDrag, Point(269, 50), Point(369, 150), Size(242, 112));
+    F.Engine.EdgeMouse(emDrag, Point(269, 50), Point(369, 150), Size(242, 112));
     AssertEquals('a move after the release resizes nothing', 230, F.Width);
   finally
     F.Free;
   end;
 end;
 
-procedure TResizeRingTest.TestRingIsDeadWhileMaximized;
+procedure TResizeEdgesTest.TestZoneIsDeadWhileMaximized;
 var F: TTyFormAccess;
 begin
   F := TTyFormAccess.CreateNew(nil);
   try
     F.SetBounds(0, 0, 200, 100);
     F.SetEngineMaximized(True);
-    AssertTrue('no edge', F.Engine.RingMouse(rmPress, Point(1, 50), Point(1, 50),
+    AssertTrue('no edge', F.Engine.EdgeMouse(emPress, Point(1, 50), Point(1, 50),
       Size(200, 100)) = []);
     AssertFalse('no resize', F.EngineResizing);
   finally
@@ -986,24 +994,83 @@ begin
   end;
 end;
 
-procedure TResizeRingTest.TestClientEdgeDoesNotResizeWithTheRingInTheWindow;
+procedure TResizeEdgesTest.TestClientEdgeDoesNotResizeWhenTheWidgetsetKeepsTheEdges;
 var F: TTyFormAccess;
 begin
   { The same press TTyFormTest.TestResizableEdgePressStartsResize makes, (2, 50) in the client:
-    with the ring outside the client that is the client's own edge, not the window's. }
+    with the widgetset keeping the zone (GTK2's ring outside the client, or Qt's zone taken
+    before the client sees the pointer) the client's own mouse never resizes. }
   F := TTyFormAccess.CreateNew(nil);
   try
     F.SetBounds(0, 0, 200, 100);
     F.InjectFormMouseDown(mbLeft, [], 2, 50);
-    AssertTrue('without the ring the client edge resizes (the gutter fallback)', F.EngineResizing);
+    AssertTrue('without the widgetset the client edge resizes (the gutter fallback)', F.EngineResizing);
     F.InjectFormMouseUp(mbLeft, [], 2, 50);
-    F.Engine.RingInWindow := True;
+    F.Engine.EdgesByWidgetset := True;
     F.InjectFormMouseDown(mbLeft, [], 2, 50);
-    AssertFalse('with the ring in the window it does not', F.EngineResizing);
+    AssertFalse('with the widgetset keeping the edges it does not', F.EngineResizing);
     F.InjectFormMouseUp(mbLeft, [], 2, 50);
   finally
     F.Free;
   end;
+end;
+
+procedure TResizeEdgesTest.TestEffectOutsideClientInsetsTheClient;
+var E: TTyEdgeZoneEffect;
+begin
+  E := TyEdgeZoneEffect(6, ezmOutsideClient);
+  AssertEquals('GTK2: the client is inset by the zone', 6, E.ClientInset);
+  AssertFalse('no gutter', E.Gutter);
+  AssertTrue('the widgetset keeps the edges', E.ByWidgetset);
+  E := TyEdgeZoneEffect(0, ezmOutsideClient);
+  AssertEquals('no zone wanted (maximized): no inset', 0, E.ClientInset);
+  AssertTrue('still the widgetset''s edges', E.ByWidgetset);
+end;
+
+procedure TResizeEdgesTest.TestEffectOverClientLeavesTheClientWhole;
+var E: TTyEdgeZoneEffect;
+begin
+  E := TyEdgeZoneEffect(6, ezmOverClient);
+  AssertEquals('Qt: the client is the whole window', 0, E.ClientInset);
+  AssertFalse('and not inset by the form either', E.Gutter);
+  AssertTrue('the widgetset keeps the edges', E.ByWidgetset);
+end;
+
+procedure TResizeEdgesTest.TestEffectNoneIsTheGutter;
+var E: TTyEdgeZoneEffect;
+begin
+  E := TyEdgeZoneEffect(6, ezmNone);
+  AssertTrue('GTK3: the form insets its children', E.Gutter);
+  AssertEquals('the widgetset insets nothing', 0, E.ClientInset);
+  AssertFalse('the client edges resize', E.ByWidgetset);
+  AssertFalse('no zone wanted: no gutter', TyEdgeZoneEffect(0, ezmNone).Gutter);
+end;
+
+procedure TResizeEdgesTest.TestZoneTakesHoverAndAPressThatStartsInIt;
+begin
+  AssertTrue('hover in the zone', TyEdgeZoneAction(epMove, False, False, False, True) = eaHover);
+  AssertTrue('hover off the zone', TyEdgeZoneAction(epMove, False, False, False, False) = eaPass);
+  AssertTrue('left press in the zone', TyEdgeZoneAction(epPress, True, True, False, True) = eaPress);
+  AssertTrue('second press of a double click', TyEdgeZoneAction(epDoubleClick, True, True, False, True) = eaPress);
+  AssertTrue('right press in the zone is kept from the child',
+    TyEdgeZoneAction(epPress, False, True, False, True) = eaSwallow);
+  AssertTrue('press off the zone', TyEdgeZoneAction(epPress, True, True, False, False) = eaPass);
+  AssertTrue('a release the zone did not begin', TyEdgeZoneAction(epRelease, True, False, False, True) = eaPass);
+end;
+
+procedure TResizeEdgesTest.TestZoneLeavesADragFromAChild;
+begin
+  { A selection, a scroll-bar drag, a splitter: the button went down outside the zone. }
+  AssertTrue('a held button crossing into the zone stays the child''s',
+    TyEdgeZoneAction(epMove, False, True, False, True) = eaPass);
+end;
+
+procedure TResizeEdgesTest.TestZoneCarriesItsOwnResize;
+begin
+  AssertTrue('move during the resize', TyEdgeZoneAction(epMove, False, True, True, False) = eaDrag);
+  AssertTrue('left release ends it', TyEdgeZoneAction(epRelease, True, False, True, False) = eaRelease);
+  AssertTrue('another button''s release does not', TyEdgeZoneAction(epRelease, False, True, True, False) = eaSwallow);
+  AssertTrue('another press during it', TyEdgeZoneAction(epPress, False, True, True, True) = eaSwallow);
 end;
 
 { TNcHitTestTest — pure Windows NC hit-test mapper.
@@ -4515,7 +4582,7 @@ initialization
   RegisterTest(TFormHelpersTest);
   RegisterTest(TResizeHitForTest);
   RegisterTest(TResizeGutterTest);
-  RegisterTest(TResizeRingTest);
+  RegisterTest(TResizeEdgesTest);
   RegisterTest(TNcHitTestTest);
   RegisterTest(TNcHitResolveTest);
   RegisterTest(TRestoreDragBoundsTest);

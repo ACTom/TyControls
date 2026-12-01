@@ -38,9 +38,10 @@ function TyGtk2InstallIme(AControl: TWinControl; AOnCommit: TTyImeCommitEvent;
   only composes while focused. Safe on nil / non-hook handles. }
 procedure TyGtk2ImeSetFocus(AHandle: TObject; AFocused: Boolean);
 
-{ #304: the resize ring of a borderless top-level form -- see TySetResizeRing in
+{ #304: the resize ring of a borderless top-level form -- see TySetResizeEdges in
   tyControls.PlatformWS for the contract. }
-function TyGtk2SetResizeRing(AForm: TCustomForm; AZone: Integer; AOnMouse: TTyRingMouseEvent): Boolean;
+function TyGtk2SetResizeRing(AForm: TCustomForm; AZone: Integer;
+  AOnMouse: TTyEdgeMouseEvent): TTyEdgeZoneMode;
 {$ENDIF}
 
 implementation
@@ -246,13 +247,13 @@ type
     Form: TCustomForm;
     Win: PGtkWidget;
     Zone: Integer;
-    OnMouse: TTyRingMouseEvent;
+    OnMouse: TTyEdgeMouseEvent;
     Signals: array[0..1] of gulong;
     Dragging: Boolean;           // the form's own resize is under way (no WM resize)
     CursorEdges: TTyWindowEdges; // what the window's cursor shows now
     HasCursor: Boolean;
     procedure SetCursorFor(AEdges: TTyWindowEdges);
-    function Ask(AKind: TTyRingMouse; AX, AY, ARootX, ARootY: Double): TTyWindowEdges;
+    function Ask(AKind: TTyEdgeMouse; AX, AY, ARootX, ARootY: Double): TTyWindowEdges;
   end;
 
 function RingCursorType(AEdges: TTyWindowEdges): TGdkCursorType;
@@ -298,7 +299,7 @@ begin
     gdk_window_set_cursor(Win^.window, nil);
 end;
 
-function TTyGtk2Ring.Ask(AKind: TTyRingMouse; AX, AY, ARootX, ARootY: Double): TTyWindowEdges;
+function TTyGtk2Ring.Ask(AKind: TTyEdgeMouse; AX, AY, ARootX, ARootY: Double): TTyWindowEdges;
 begin
   Result := [];
   if Assigned(OnMouse) then
@@ -345,12 +346,12 @@ begin
       with event^.motion do
         if ring.Dragging then
         begin
-          ring.Ask(rmDrag, x, y, x_root, y_root);
+          ring.Ask(emDrag, x, y, x_root, y_root);
           Result := True;
         end
         else
         begin
-          edges := ring.Ask(rmHover, x, y, x_root, y_root);
+          edges := ring.Ask(emHover, x, y, x_root, y_root);
           ring.SetCursorFor(edges);
           Result := edges <> [];
         end;
@@ -361,7 +362,7 @@ begin
       with event^.button do
       begin
         if button <> 1 then Exit;
-        edges := ring.Ask(rmHover, x, y, x_root, y_root);
+        edges := ring.Ask(emHover, x, y, x_root, y_root);
         if edges = [] then Exit;
         Result := True;
         if _type <> GDK_BUTTON_PRESS then Exit;   // the rest of a double click: the first began it
@@ -374,7 +375,7 @@ begin
             Trunc(x_root), Trunc(y_root), time)
         else
         begin
-          ring.Ask(rmPress, x, y, x_root, y_root);
+          ring.Ask(emPress, x, y, x_root, y_root);
           ring.Dragging := True;
         end;
       end;
@@ -383,7 +384,7 @@ begin
         if ring.Dragging and (button = 1) then
         begin
           ring.Dragging := False;
-          ring.Ask(rmRelease, x, y, x_root, y_root);
+          ring.Ask(emRelease, x, y, x_root, y_root);
           Result := True;
         end;
   end;
@@ -419,7 +420,8 @@ begin
   ARing.Free;
 end;
 
-function TyGtk2SetResizeRing(AForm: TCustomForm; AZone: Integer; AOnMouse: TTyRingMouseEvent): Boolean;
+function TyGtk2SetResizeRing(AForm: TCustomForm; AZone: Integer;
+  AOnMouse: TTyEdgeMouseEvent): TTyEdgeZoneMode;
 const
   RingEvents = GDK_POINTER_MOTION_MASK or GDK_BUTTON_PRESS_MASK or GDK_BUTTON_RELEASE_MASK
     or GDK_LEAVE_NOTIFY_MASK;
@@ -427,7 +429,7 @@ var
   W: PGtkWidget;
   ring: TTyGtk2Ring;
 begin
-  Result := AZone <= 0;
+  if AZone <= 0 then Result := ezmOutsideClient else Result := ezmNone;
   if (AForm = nil) or not AForm.HandleAllocated then Exit;
   W := {%H-}PGtkWidget(AForm.Handle);
   { Only a form that is its own top-level window: one docked as a child (the IDE's docked
@@ -437,7 +439,7 @@ begin
   if AZone <= 0 then
   begin
     if ring <> nil then RemoveRing(ring);
-    Exit(True);
+    Exit;
   end;
   if ring = nil then
   begin
@@ -458,7 +460,7 @@ begin
     ring.Zone := AZone;
   end;
   ApplyBackground(ring);   // the ring in the form's Color as it is now
-  Result := True;
+  Result := ezmOutsideClient;
 end;
 {$ENDIF}
 

@@ -95,21 +95,44 @@ procedure TyNcApplyResize(AForm: TCustomForm; AResizable: Boolean;
 procedure TyNcBeginTopResize(AForm: TCustomForm);
 procedure TyNcSetEdgePassthrough(AControl: TWinControl; AZone: Integer; AEnabled: Boolean);
 
-{ #304. Give a borderless top-level form a resize ring AZone px wide outside its client, the part
-  of the window a native frame would hold. The widgetset insets the window's client widget by
-  AZone on every side -- every child moves with it -- paints the ring the form's Color, shows the
-  resize cursor over it and, on a left press there, hands the resize to the window manager
-  (gtk_window_begin_resize_drag), or for a modal dialog drives the form's own resize through
-  AOnMouse (rmPress / rmDrag / rmRelease). AOnMouse answers which edges a point is on (rmHover),
-  so the form keeps the hit test. AZone <= 0 takes the ring away again.
-  Returns True when the window is as asked -- the ring in place, or no ring -- and False when a
-  ring was asked for and could not be put in: no handle, not a top-level window, or a widgetset
-  that does not do it; the caller then keeps the edges some other way.
-  GTK2 only. Qt and GTK3 answer False: LCL-Qt reads a form's size back from its client rect
-  (GetWindowSize), so a client inset inside the window is taken for a smaller window on the next
-  move the window manager reports -- measured, a title-bar drag shrank a 520 x 360 window to
-  460 x 300 -- and LCL-GTK3 was not tried. }
-function TySetResizeRing(AForm: TCustomForm; AZone: Integer; AOnMouse: TTyRingMouseEvent): Boolean;
+{ #304. Give a borderless top-level form a resize zone AZone px wide along its window's edges,
+  where neither GTK nor Qt draws a frame to hold them. The widgetset shows the resize cursor
+  there and, on a left press, resizes the window: AOnMouse answers which edges a point is on
+  (emHover), so the form keeps the hit test, and carries the form's own resize (emPress /
+  emDrag / emRelease) where the window manager does not take it. AZone <= 0 takes the zone away.
+  The answer says where the zone is (TTyEdgeZoneMode) -- for AZone <= 0, where it would be:
+  - GTK2, ezmOutsideClient: a ring outside the client, the way a native frame is. The client
+    widget is inset by AZone on every side, the ring is filled with the form's Color, and a press
+    is handed to the window manager (gtk_window_begin_resize_drag; a modal dialog resizes
+    itself).
+  - Qt5 / Qt6, ezmOverClient: the window's outer AZone px over its children, the client being the
+    whole window as on Windows. An application event filter takes the pointer in the zone before
+    the child under it sees it. Not an inset client: LCL-Qt reads a form's size back from its
+    client rect (GetWindowSize), so an inset client is taken for a smaller window on the next move
+    the window manager reports -- measured, one title-bar drag shrank 520 x 360 to 460 x 300.
+  - GTK3, Win32, Cocoa, and a form that is not its own top-level window: ezmNone, and the caller
+    keeps the edges some other way. }
+function TySetResizeEdges(AForm: TCustomForm; AZone: Integer;
+  AOnMouse: TTyEdgeMouseEvent): TTyEdgeZoneMode;
+
+type
+  { One pointer event in a ezmOverClient zone, and what the zone does with it. }
+  TTyEdgePointer = (epMove, epPress, epDoubleClick, epRelease);
+  TTyEdgeAction = (
+    eaPass,      // not the zone's: the child under the pointer gets it, the zone's cursor goes
+    eaHover,     // the zone's: show the resize cursor, the child does not see it
+    eaPress,     // a left press in the zone: the resize begins
+    eaDrag,      // the resize goes on
+    eaRelease,   // the resize ends
+    eaSwallow);  // the zone's, and nothing to do: the child must not see it either
+
+{ #304. What an ezmOverClient zone does with a pointer event (Qt). AInZone: the pointer is on a
+  window edge the form resizes; AButtonsDown: any button is held; AResizing: a resize the zone
+  began is under way. The zone takes only a pointer with no button down and a press that starts
+  in it: a drag that began in a child (a selection, a scroll bar, a splitter) and crosses the edge
+  stays the child's. Pure, so the rule is tested where Qt is not. }
+function TyEdgeZoneAction(AEvent: TTyEdgePointer; ALeftButton, AButtonsDown, AResizing,
+  AInZone: Boolean): TTyEdgeAction;
 
 { ---- popups (Qt::Popup / Wayland xdg_popup) ---------------------------------------------- }
 
@@ -428,13 +451,42 @@ begin
   {$IFDEF LCLWin32} TyWin32SetEdgePassthrough(AControl, AZone, AEnabled); {$ENDIF}
 end;
 
-function TySetResizeRing(AForm: TCustomForm; AZone: Integer; AOnMouse: TTyRingMouseEvent): Boolean;
+function TySetResizeEdges(AForm: TCustomForm; AZone: Integer;
+  AOnMouse: TTyEdgeMouseEvent): TTyEdgeZoneMode;
 begin
-  {$IFDEF LCLGTK2}
+  {$IF DEFINED(LCLQt5) OR DEFINED(LCLQt6)}
+  Result := TyQtSetResizeEdges(AForm, AZone, AOnMouse);
+  {$ELSE}{$IFDEF LCLGTK2}
   Result := TyGtk2SetResizeRing(AForm, AZone, AOnMouse);
   {$ELSE}
-  Result := AZone <= 0;
-  {$ENDIF}
+  Result := ezmNone;
+  {$ENDIF}{$IFEND}
+end;
+
+function TyEdgeZoneAction(AEvent: TTyEdgePointer; ALeftButton, AButtonsDown, AResizing,
+  AInZone: Boolean): TTyEdgeAction;
+begin
+  if AResizing then
+  begin
+    case AEvent of
+      epMove: Result := eaDrag;
+      epRelease:
+        if ALeftButton then Result := eaRelease else Result := eaSwallow;
+    else
+      Result := eaSwallow;   // another button during the resize
+    end;
+    Exit;
+  end;
+  case AEvent of
+    epMove:
+      if AButtonsDown or not AInZone then Result := eaPass else Result := eaHover;
+    epPress, epDoubleClick:
+      if not AInZone then Result := eaPass
+      else if ALeftButton then Result := eaPress
+      else Result := eaSwallow;
+  else
+    Result := eaPass;   // a release the zone did not begin
+  end;
 end;
 
 procedure TyPreparePopupNative(AForm: TCustomForm);
