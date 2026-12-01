@@ -81,6 +81,10 @@ procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
   host's edge passthrough adopts the window like any other child of the host. Safe to call
   repeatedly and when AForm has no handle (no-op). }
 procedure TyWin32ApplyEmbedded(AForm: TCustomForm);
+{ #314. An embedded AForm's window that was shown minimized or maximized anyway -- WindowState set
+  through a TCustomForm reference, which TTyForm cannot intercept -- is shown normal again, without
+  activating it. No-op when it is neither, or has no handle. }
+procedure TyWin32RestoreEmbedded(AForm: TCustomForm);
 { TEST SEAM: whether AWnd carries the NC subclass of a TTyForm (an inert one counts as off). }
 function TyWin32NcHooked(AWnd: HWND): Boolean;
 
@@ -1048,6 +1052,13 @@ begin
     SetWindowPos(Wnd, 0, AForm.Left, AForm.Top, AForm.Width, AForm.Height,
       SWP_NOZORDER or SWP_NOACTIVATE);
   InvalidateRect(Wnd, nil, True);
+end;
+
+procedure TyWin32RestoreEmbedded(AForm: TCustomForm);
+begin
+  if (AForm = nil) or not AForm.HandleAllocated then Exit;
+  if IsIconic(AForm.Handle) or IsZoomed(AForm.Handle) then
+    ShowWindow(AForm.Handle, SW_SHOWNOACTIVATE);
 end;
 
 function TyWin32NcHooked(AWnd: HWND): Boolean;

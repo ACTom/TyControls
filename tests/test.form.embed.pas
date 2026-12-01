@@ -830,6 +830,17 @@ begin
   TCapAcc(f.TitleBar.MaxButton).Click;
   Pump;
   AssertTrue('the max button''s click: nothing', SameRect(r0, WinRect(f.Handle)));
+  // Through a TCustomForm reference -- TForm-typed code, LCL's own -- the property is
+  // TCustomForm's and the LCL shows the window as asked; Resizing puts it back.
+  TCustomForm(f).WindowState := wsMaximized;
+  Pump;
+  AssertFalse('TCustomForm.WindowState := wsMaximized: not zoomed', IsZoomed(f.Handle));
+  AssertEquals('... and wsNormal again', Ord(wsNormal), Ord(f.WindowState));
+  TCustomForm(f).WindowState := wsMinimized;
+  Pump;
+  AssertFalse('TCustomForm.WindowState := wsMinimized: not iconic', IsIconic(f.Handle));
+  AssertEquals('... and wsNormal again', Ord(wsNormal), Ord(f.WindowState));
+  AssertTrue('the window where it was', SameRect(r0, WinRect(f.Handle)));
 end;
 
 procedure TFormEmbedWin32Test.TestTheBarNeverStartsASizeOrMoveLoop;

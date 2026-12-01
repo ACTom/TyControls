@@ -102,6 +102,10 @@ procedure TyRegisterFormWidgetset(AClass: TComponentClass);
   own -- what TyNcApplyResize gave it comes off. No-op off Win32 (GTK / Qt: the form asks for no
   resize zone, see TyFormEdgeZone). }
 procedure TyNcApplyEmbedded(AForm: TCustomForm);
+{ #314. An embedded form's window shown minimized or maximized anyway (WindowState set through a
+  TCustomForm reference) is shown normal again. Win32, where the LCL makes such a child an iconic
+  MDI-style box or fills its parent with it; no-op elsewhere. }
+procedure TyRestoreEmbeddedWindow(AForm: TCustomForm);
 
 { #304. Give a borderless top-level form a resize zone AZone px wide along its window's edges,
   where neither GTK nor Qt draws a frame to hold them. The widgetset shows the resize cursor
@@ -464,6 +468,11 @@ end;
 procedure TyNcApplyEmbedded(AForm: TCustomForm);
 begin
   {$IFDEF LCLWin32} TyWin32ApplyEmbedded(AForm); {$ENDIF}
+end;
+
+procedure TyRestoreEmbeddedWindow(AForm: TCustomForm);
+begin
+  {$IFDEF LCLWin32} TyWin32RestoreEmbedded(AForm); {$ENDIF}
 end;
 
 function TySetResizeEdges(AForm: TCustomForm; AZone: Integer;

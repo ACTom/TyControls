@@ -625,6 +625,8 @@ type
       top-level. }
     FThemeListener: TTyCustomStyleController;
     FInEmbeddedTheme: Boolean;
+    FRestoringEmbedded: Boolean;   // #314: Resizing is putting an embedded window back to normal
+    procedure RestoreEmbeddedWindow(Data: PtrInt);
     { #314. The controller the form's background and colours are resolved from: the Controller,
       else the default controller for an embedded form -- the way every Ty control on it resolves
       its own -- else nil (a top-level form without one paints its LCL Color, as it always did). }
@@ -3431,6 +3433,7 @@ destructor TTyForm.Destroy;
 begin
   // FSurface is owned by the form (streamed) — the inherited destructor frees it; just drop our ref.
   FSurface := nil;
+  if Application <> nil then Application.RemoveAsyncCalls(Self);   // #314: RestoreEmbeddedWindow
   if FThemeListener <> nil then   // #314: off the controller an embedded form listened to
   begin
     FThemeListener.UnregisterStyleable(Self);
@@ -3755,6 +3758,11 @@ begin
   Result := TyFormIsEmbedded(Self);
 end;
 
+procedure TTyForm.RestoreEmbeddedWindow(Data: PtrInt);
+begin
+  if IsEmbedded then TyRestoreEmbeddedWindow(Self);
+end;
+
 function TTyForm.ThemeController: TTyCustomStyleController;
 begin
   if FController <> nil then
@@ -3957,6 +3965,28 @@ end;
 
 procedure TTyForm.Resizing(State: TWindowState);
 begin
+  if IsEmbedded then
+  begin
+    { #314. Code that holds the form as a TForm (or TCustomForm) sets WindowState past
+      SetWindowStateTy -- a property is bound to the type it is read through -- and the LCL
+      shows the child maximized over its parent's client, or as an iconic MDI-style box. The
+      window reports it here; it is put back to normal at once, so WindowState stays wsNormal
+      and OnWindowStateChange does not fire. }
+    if (State <> wsNormal) and not FRestoringEmbedded and not (csDesigning in ComponentState) then
+    begin
+      FRestoringEmbedded := True;
+      try
+        inherited WindowState := wsNormal;   // the field, and the window shown normal again
+      finally
+        FRestoringEmbedded := False;
+      end;
+      { A minimize is still under way while it reports itself, and overrides a restore asked
+        for from inside it: the window is looked at again once the message is done with. }
+      Application.QueueAsyncCall(@RestoreEmbeddedWindow, 0);
+    end;
+    inherited Resizing(wsNormal);
+    Exit;   // a child's size reports say nothing of a window state (the engine is not told)
+  end;
   { #193: the engine's maximize is a plain SetBounds, so the widgetset reports every size change
     of the maximized window as wsNormal; WindowState stays wsMaximized through them, as it does
     through the system's own. Nor does a show change it: the window is shown as WindowState
@@ -3972,7 +4002,6 @@ begin
       inherited Resizing(State);
   end;
   if (FEngine = nil) or (csDesigning in ComponentState) then Exit;
-  if IsEmbedded then Exit;   // #314: a child's size reports say nothing of a window state
   {$IFDEF LCLGtk2}
   { LCL-GTK2 does not ask the window which state it is in: every size report carries the form's
     own WindowState back (SendSizeNotificationToLCL). A wsMaximized while the engine owns the
