@@ -35,6 +35,7 @@ TyControls keeps LCL's property names and meanings wherever it can, so most code
 - **`TTyScrollPanel.AutoPan` is driven by the host.** Call `AutoPanTo` from `OnDragOver` while dragging and `StopAutoPan` when the drag ends.
 - **`TTyColorDialog.Color` is a `TTyColor` (`$AARRGGBB`, with alpha), not a `TColor`.** `clRed` assigned to it is a transparent blue; use `LCLColor` to read and write a `TColor`.
 - **`Delete` in a `TTyDateTimePicker` clears the whole date to NULL**, as `N` does (LCL knows only `N`). Set `NullInputAllowed := False` to keep the user from clearing it.
+- **On Windows a top-level `TTyForm`'s `Width` / `Height` are the visible window** (from 4.0). LCL's form size is the window less a frame worked out from the window style; a `TTyForm` has no such frame, so by LCL's rule its size shrank on every save and restore. Now what you write and read is the visible size, and `ClientWidth` / `ClientHeight` and `Constraints` follow it. `Left` / `Top` are still window coordinates. At design time the LCL's rule applies; an embedded form's window is its size. See [ttyform.md](controls/ttyform.md) §8.
 
 ## Mixing in plain LCL controls
 
