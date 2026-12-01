@@ -768,6 +768,10 @@ type
     { #313: the frame model depends on DWM composition, which Vista / 7 can switch at run time;
       tyControls.Win32WS posts this on WM_DWMCOMPOSITIONCHANGED (which the LCL never delivers). }
     procedure CMTyNcEnvironmentChanged(var Message: TLMessage); message CM_TYNCENVIRONMENTCHANGED;
+    { #313: on Win32 the LCL works out a form's Width / Height from a frame it derives from the
+      window style, which a TTyForm -- answering WM_NCCALCSIZE itself -- does not have; TTyForm
+      registers its own widgetset class and reading so that its size is its visible window. }
+    class procedure WSRegisterClass; override;
     { Re-derive the title bar's height AFTER LCL has scaled the form for a new monitor.
 
       a6256 removed the double application by DERIVING the height in HandleChangeBounds instead
@@ -3970,6 +3974,12 @@ begin
       OnWindowStateChange := h;
     end;
   end;
+end;
+
+class procedure TTyForm.WSRegisterClass;
+begin
+  inherited WSRegisterClass;
+  TyRegisterFormWidgetset(TTyForm);
 end;
 
 procedure TTyForm.CMTyNcEnvironmentChanged(var Message: TLMessage);

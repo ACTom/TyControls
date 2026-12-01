@@ -39,7 +39,7 @@ interface
 
 {$IFDEF LCLWin32}
 uses
-  Windows, Forms, Controls, tyControls.Types;
+  Windows, Classes, Forms, Controls, tyControls.Types;
 
 { Give AForm's window the frame model TyNcFrameFor chose (AModel / ACaption / AZoneInClient,
   #313): set WS_THICKFRAME per AResizable and WS_CAPTION or WS_POPUP per ACaption, refresh the
@@ -75,6 +75,13 @@ procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
 { TEST SEAM: whether AWnd carries the edge-passthrough subclass, and how many windows do. }
 function TyWin32EdgeHooked(AWnd: HWND): Boolean;
 function TyWin32EdgeHookCount: Integer;
+{ #313: TTyForm's own widgetset class (its SetBounds) and the reading side of its size, so the
+  LCL's Width / Height of a TTyForm are its visible window in every frame model. Once per
+  process; Form.pas calls it from TTyForm.WSRegisterClass. }
+procedure TyWin32RegisterForm(AClass: TComponentClass);
+{ TEST SEAM: what the LCL's size of AForm leaves out of its window (0 x 0 when nothing). }
+function TyWin32FormInsetOf(AForm: TCustomForm): TSize;
+
 { TEST SEAM: whether the two WinEvent hooks are installed (only while some form adopts). }
 function TyWin32EdgeEventsHooked: Boolean;
 
@@ -105,7 +112,9 @@ implementation
 
 {$IFDEF LCLWin32}
 uses
-  // Windows comes from the interface section
+  // Windows and Classes come from the interface section
+  Math,
+  InterfaceBase, WSLCLClasses, Win32Int, Win32WSControls, Win32WSForms,   // TTyForm's size (#313)
   Types,             // AFTER Windows (interface), so Types.Rect/Point (functions) shadow Windows' TYPES
   tyControls.Win32ClientBuffer,   // WM_PAINT at the real client size (#300)
   tyControls.Form;   // TyResolveNcHit / TyEdgePassthrough (pure) — implementation-section cycle, legal
@@ -126,6 +135,13 @@ type
     ZoneInClient: Boolean;    // the zone is inside the client now: children let it through
     Adopting: Boolean;        // the model puts the zone inside the client: children are hooked
     WorkArea: TRect;      // last known monitor work area -> fallback pin for the maximized client
+    { What the LCL's Width / Height leave out of the window (TyWin32FormInset): the system's
+      frame where it is invisible. NormalInset for the window as it is laid out normally (from the
+      model and the style, set by TyWin32ApplyNcResize), MaxInset while maximized (what the last
+      maximized WM_NCCALCSIZE cut off to pin the client to the work area). }
+    NormalInset: TSize;
+    MaxInset: TSize;
+    Pinned: Boolean;   // the last WM_NCCALCSIZE pinned the client to the work area (maximized)
   end;
 
   { Per-hooked-CHILD state (EdgeWndProc). Separate from TNcState on purpose: it rides a child
@@ -244,6 +260,7 @@ var
   wa: TRect;           // WM_NCCALCSIZE: work area to pin the client to while maximized
   mon: TMonitor;       // ..sourced from the monitor the window is on RIGHT NOW
   hit: LRESULT;        // WM_NCHITTEST: what the system says, where a frame of its is left
+  ctl: TWinControl;    // WM_GETMINMAXINFO: the form, for its Constraints
 begin
   st := FindState(Wnd);
   if st = nil then
@@ -255,6 +272,7 @@ begin
       if WP <> 0 then
       begin
         ncp := PNCCalcSizeParams(LP);
+        st^.Pinned := False;
         if not st^.Resizable then
         begin
           // Fixed bsNone form: no sizing frame -> leave rgrc[0] = the whole window rect so the
@@ -280,6 +298,11 @@ begin
           if mon <> nil then wa := mon.WorkareaRect else wa := st^.WorkArea;
           if (wa.Right > wa.Left) and (wa.Bottom > wa.Top) then
           begin
+            // what the window overhangs the work area by: the LCL's size of a maximized form is
+            // the work area (TyWin32FormInset)
+            st^.MaxInset.cx := Max(0, (ncp^.rgrc[0].Right - ncp^.rgrc[0].Left) - (wa.Right - wa.Left));
+            st^.MaxInset.cy := Max(0, (ncp^.rgrc[0].Bottom - ncp^.rgrc[0].Top) - (wa.Bottom - wa.Top));
+            st^.Pinned := True;
             ncp^.rgrc[0].Left   := wa.Left;
             ncp^.rgrc[0].Top    := wa.Top;
             ncp^.rgrc[0].Right  := wa.Right;
@@ -405,6 +428,23 @@ begin
       // painted into the buffer, so report it erased instead of letting it reach the screen first.
       if TyWin32PaintBufferErasing(Wnd) then
         Exit(1);
+    WM_GETMINMAXINFO:
+      begin
+        { The LCL turns Constraints into track sizes with the frame it derives from the window
+          style; for a TTyForm the size is the visible window (TyWin32FormInset), so the track
+          sizes are the constraint plus the window's own invisible frame. }
+        Result := CallWindowProc(orig, Wnd, Msg, WP, LP);
+        ctl := FindControl(Wnd);
+        if (ctl <> nil) and ((GetWindowLongPtr(Wnd, GWL_STYLE) and WS_CHILD) = 0) then
+          with ctl.Constraints, PMinMaxInfo(LP)^ do
+          begin
+            if MinWidth > 0 then ptMinTrackSize.X := MinWidth + st^.NormalInset.cx;
+            if MinHeight > 0 then ptMinTrackSize.Y := MinHeight + st^.NormalInset.cy;
+            if MaxWidth > 0 then ptMaxTrackSize.X := MaxWidth + st^.NormalInset.cx;
+            if MaxHeight > 0 then ptMaxTrackSize.Y := MaxHeight + st^.NormalInset.cy;
+          end;
+        Exit;
+      end;
     WM_DWMCOMPOSITIONCHANGED:
       // Vista / 7 can switch composition off and on at run time, and the frame model depends on
       // it (TyNcFrameFor: off means legacy painting, so nfmNoFrame). The form chooses again,
@@ -424,10 +464,7 @@ begin
 end;
 
 procedure ApplyThickFrame(Wnd: HWND; AResizable, AAllowMaximize, ACaption: Boolean);
-var
-  style: PtrInt;
-  before, after: Windows.RECT;
-  kind: WPARAM;
+var style: PtrInt;
 begin
   style := GetWindowLongPtr(Wnd, GWL_STYLE);
   { Aero Snap, the native maximize, and the minimize/restore animations are all run by the OS's
@@ -477,26 +514,9 @@ begin
     style := style or WS_MAXIMIZEBOX
   else
     style := style and (not WS_MAXIMIZEBOX);
-  GetClientRect(Wnd, @before);
   SetWindowLongPtr(Wnd, GWL_STYLE, style);
   SetWindowPos(Wnd, 0, 0, 0, 0, 0,
     SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
-  { The LCL converts between its Width / Height and the window's size through a frame worked out
-    from the window STYLE (AdjustWindowRectEx), and it learns the new style only from a WM_SIZE.
-    Where the frame change leaves the client as it was -- full-client and no-frame, whose client
-    is the window whatever the style says (#313), or any WS_CAPTION flip that keeps the client --
-    the system sends none, and the LCL kept converting with the frame of the style it saw last:
-    measured, the first maximize -> restore of a 460 x 300 window gave it back 476 x 339 (16 x 39,
-    the caption and frame of WS_CAPTION | WS_THICKFRAME at 96 dpi), Width := Width + 10 made it
-    486 wide, ClientWidth := 400 gave a client of 416. So tell the LCL the client it has. Not for a
-    minimized window: there the LCL would take SIZE_MINIMIZED for a state change. }
-  GetClientRect(Wnd, @after);
-  if EqualRect(before, after) and not IsIconic(Wnd) then
-  begin
-    if IsZoomed(Wnd) then kind := SIZE_MAXIMIZED else kind := SIZE_RESTORED;
-    SendMessage(Wnd, WM_SIZE, kind,
-      LPARAM(DWORD(Word(after.Right - after.Left)) or (DWORD(Word(after.Bottom - after.Top)) shl 16)));
-  end;
   InvalidateRect(Wnd, nil, True);
 end;
 
@@ -728,6 +748,181 @@ begin
   Result := (GCreateHook <> 0) and (GParentHook <> 0);
 end;
 
+{ ---- the LCL's size of a TTyForm is the visible window (#313) ----------------------------- }
+
+{ The LCL's Width / Height of a form are the window less the frame it works out from the window
+  STYLE: TWin32WSCustomForm.SetBounds adds AdjustWindowRectEx(style) and GetWindowSize subtracts
+  it. A TTyForm answers WM_NCCALCSIZE itself, so that frame is not its frame -- in the full-client
+  model there is none at all, yet WS_CAPTION | WS_THICKFRAME says 16 x 39 at 96 dpi. Measured, on
+  the top-only model before #313 as much as on full-client after it: a form designed 420 x 300
+  read back 404 x 261, saved and restored at the next start it came up 404 x 261 and 16 x 39
+  smaller each time; Width := 800 made it 816 wide. So for a TTyForm both directions go through
+  ONE rule instead, TyWin32FormInset: the size the user writes and reads is the VISIBLE window --
+  the window less the part of the system's frame nobody sees. Writing is a widgetset class of
+  TTyForm's own (TTyWin32WSForm.SetBounds); reading is TWin32WidgetSet.GetWindowSize, which the
+  LCL asks from every place it reads a size back (WM_SIZE, WM_MOVE, its client-rect checks) and
+  which has no per-class hook, so the widgetset object gets a subclass of it (TTyWin32WidgetSet)
+  that answers for TTyForm windows and leaves every other window to the LCL. }
+
+type
+  TTyAdjustForDpi = function(lpRect: PRect; dwStyle: DWORD; bMenu: BOOL; dwExStyle: DWORD;
+    dpi: UINT): BOOL; stdcall;
+  TTyDpiForWindow = function(AWnd: HWND): UINT; stdcall;
+
+var
+  GDpiApisLoaded: Boolean = False;
+  GAdjustForDpi: TTyAdjustForDpi = nil;
+  GDpiForWindow: TTyDpiForWindow = nil;
+
+{ The frame the system puts around a window of AStyle, per side, at the window's DPI (10 1607
+  and later; the system DPI before). Scroll bars are not frame. }
+function FrameOfStyle(Wnd: HWND; AStyle, AExStyle: DWORD): TRect;
+var
+  r: Windows.RECT;
+  u: HMODULE;
+begin
+  if not GDpiApisLoaded then
+  begin
+    GDpiApisLoaded := True;
+    u := GetModuleHandle('user32.dll');
+    if u <> 0 then
+    begin
+      Pointer(GAdjustForDpi) := GetProcAddress(u, 'AdjustWindowRectExForDpi');
+      Pointer(GDpiForWindow) := GetProcAddress(u, 'GetDpiForWindow');
+    end;
+  end;
+  AStyle := AStyle and not (WS_VSCROLL or WS_HSCROLL);
+  r.Left := 0; r.Top := 0; r.Right := 0; r.Bottom := 0;
+  if Assigned(GAdjustForDpi) and Assigned(GDpiForWindow) and (GDpiForWindow(Wnd) > 0) then
+    GAdjustForDpi(@r, AStyle, False, AExStyle, GDpiForWindow(Wnd))
+  else
+    AdjustWindowRectEx(@r, AStyle, False, AExStyle);
+  Result := Rect(-r.Left, -r.Top, r.Right, r.Bottom);
+end;
+
+{ What the visible window leaves out of the window when it is laid out normally (not maximized),
+  in the model AModel. Only the top-only model keeps a system frame on the window, and of it only
+  the 1 px line the DWM draws on its inner edge is seen (measured on Win10: window 540 x 350,
+  client 524 x 342, DWMWA_EXTENDED_FRAME_BOUNDS 526 x 343). Full-client and no-frame have no
+  frame; Vista / 7's system frame is glass, seen whole; a fixed window's client is the window. }
+function ModelNormalInset(Wnd: HWND; AResizable: Boolean; AModel: TTyNcFrameModel): TSize;
+var f: TRect;
+begin
+  Result.cx := 0;
+  Result.cy := 0;
+  if AResizable and (AModel = nfmTopOnly) then
+  begin
+    f := FrameOfStyle(Wnd, WS_POPUP or WS_CAPTION or WS_THICKFRAME,
+      DWORD(GetWindowLongPtr(Wnd, GWL_EXSTYLE)));
+    if f.Left > 1 then Inc(Result.cx, f.Left - 1);
+    if f.Right > 1 then Inc(Result.cx, f.Right - 1);
+    if f.Bottom > 1 then Result.cy := f.Bottom - 1;
+  end;
+end;
+
+{ The ONE rule: the window size the LCL's size of the TTyForm window AWnd leaves out. False for
+  any other window (not ours, or an embedded form -- a child window has no frame to argue over). }
+function TyWin32FormInset(AWnd: HWND; out AInset: TSize): Boolean;
+var st: PNcState;
+begin
+  AInset.cx := 0;
+  AInset.cy := 0;
+  st := FindState(AWnd);
+  if (st = nil) or ((GetWindowLongPtr(AWnd, GWL_STYLE) and WS_CHILD) <> 0) then Exit(False);
+  // maximized: the window overhangs the work area, which is what is visible (and the client)
+  // (as the window is laid out NOW -- the flags of a maximize can lag a restore by a message)
+  if st^.Pinned and not IsIconic(AWnd) then
+    AInset := st^.MaxInset
+  else
+    AInset := st^.NormalInset;
+  Result := True;
+end;
+
+type
+  { Same instance size as TWin32WidgetSet (no fields): the widgetset object's class is swapped
+    for this one in place (TyWin32RegisterForm). }
+  TTyWin32WidgetSet = class(TWin32WidgetSet)
+  public
+    function GetWindowSize(Handle: HWND; var Width, Height: Integer): Boolean; override;
+  end;
+
+  TTyWin32WSForm = class(TWin32WSForm)
+  published
+    class procedure SetBounds(const AWinControl: TWinControl;
+      const ALeft, ATop, AWidth, AHeight: Integer); override;
+  end;
+
+function TTyWin32WidgetSet.GetWindowSize(Handle: HWND; var Width, Height: Integer): Boolean;
+var
+  ins: TSize;
+  wp: WINDOWPLACEMENT;
+  r: Windows.RECT;
+begin
+  if not TyWin32FormInset(Handle, ins) then
+    Exit(inherited GetWindowSize(Handle, Width, Height));
+  if IsIconic(Handle) then
+  begin
+    // minimized: the size it will come back to, as the LCL reads it
+    wp.length := SizeOf(wp);
+    if not GetWindowPlacement(Handle, @wp) then Exit(False);
+    r := wp.rcNormalPosition;
+  end
+  else if not Windows.GetWindowRect(Handle, @r) then
+    Exit(False);
+  Width := (r.Right - r.Left) - ins.cx;
+  Height := (r.Bottom - r.Top) - ins.cy;
+  Result := True;
+end;
+
+class procedure TTyWin32WSForm.SetBounds(const AWinControl: TWinControl;
+  const ALeft, ATop, AWidth, AHeight: Integer);
+var
+  st: PNcState;
+begin
+  st := nil;
+  if AWinControl.HandleAllocated
+     and ((GetWindowLongPtr(AWinControl.Handle, GWL_STYLE) and WS_CHILD) = 0) then
+    st := FindState(AWinControl.Handle);
+  if st = nil then
+  begin
+    // not (yet) ours: the LCL's own way, frame from the style -- the window is still the
+    // WS_POPUP the LCL made, which has none
+    TWin32WSCustomForm.SetBounds(AWinControl, ALeft, ATop, AWidth, AHeight);
+    Exit;
+  end;
+  // A size is written for the window laid out normally (a restore, the engine's maximize before
+  // its WM_NCCALCSIZE pins the client): the normal inset, whatever the state now.
+  TWin32WSWinControl.SetBounds(AWinControl, ALeft, ATop,
+    AWidth + st^.NormalInset.cx, AHeight + st^.NormalInset.cy);
+end;
+
+var
+  GFormWSRegistered: Boolean = False;
+
+procedure TyWin32RegisterForm(AClass: TComponentClass);
+begin
+  if not GFormWSRegistered then
+  begin
+    GFormWSRegistered := True;
+    RegisterWSComponent(AClass, TTyWin32WSForm);
+  end;
+  { The read side: the LCL's own GetWindowSize, answered for TTyForm windows. Only over the
+    widgetset class it was written against -- an application that installed a widgetset of its
+    own keeps it, and its TTyForms get the LCL's reading (the size drifts as before #313). }
+  if (WidgetSet <> nil) and (WidgetSet.ClassType = TWin32WidgetSet)
+     and (TTyWin32WidgetSet.InstanceSize = TWin32WidgetSet.InstanceSize) then
+    PPointer(WidgetSet)^ := Pointer(TTyWin32WidgetSet);
+end;
+
+function TyWin32FormInsetOf(AForm: TCustomForm): TSize;
+begin
+  if (AForm = nil) or (not AForm.HandleAllocated) or not TyWin32FormInset(AForm.Handle, Result) then
+  begin
+    Result.cx := 0;
+    Result.cy := 0;
+  end;
+end;
+
 procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
   ABorderZone, ACaptionHeight: Integer; AMaximized, AAllowMaximize: Boolean;
   AModel: TTyNcFrameModel; ACaption, AZoneInClient: Boolean);
@@ -735,6 +930,9 @@ var
   Wnd: HWND;
   st: PNcState;
   topLevel: Boolean;
+  lclW, lclH: Integer;
+  wr: Windows.RECT;
+  oldInset: TSize;
 begin
   if (AForm = nil) or (not AForm.HandleAllocated) then Exit;
   Wnd := AForm.Handle;
@@ -743,6 +941,7 @@ begin
   begin
     // First install on this HWND: capture the prior (LCL) proc and route through ours.
     New(st);
+    FillChar(st^, SizeOf(st^), 0);
     st^.Wnd := Wnd;
     st^.OrigProc := WNDPROC(GetWindowLongPtr(Wnd, GWLP_WNDPROC));
     SetLength(GStates, Length(GStates) + 1);
@@ -765,7 +964,24 @@ begin
   st^.Adopting := topLevel and AResizable and (AModel in [nfmFullClient, nfmNoFrame]);
   if AForm.Monitor <> nil then
     st^.WorkArea := AForm.Monitor.WorkareaRect;   // LCL-sourced fallback for the maximized client pin
+  { The size the LCL holds is the user's, the visible window (TyWin32FormInset). Taken before the
+    frame changes -- a WM_SIZE on the way would read it again with the new inset -- and given back
+    to the window after: a model whose invisible frame differs (top-only against full-client)
+    makes the same visible size a different window. The inset is set first for the same reason. }
+  lclW := AForm.Width;
+  lclH := AForm.Height;
+  oldInset := st^.NormalInset;
+  st^.NormalInset := ModelNormalInset(Wnd, AResizable, AModel);
   ApplyThickFrame(Wnd, AResizable, AAllowMaximize, ACaption);
+  // Only when the inset changed (a model with a different invisible frame): anything else -- a
+  // maximize, a restore under way -- leaves the window to whoever is sizing it.
+  if topLevel and ((oldInset.cx <> st^.NormalInset.cx) or (oldInset.cy <> st^.NormalInset.cy))
+     and not (IsIconic(Wnd) or IsZoomed(Wnd) or AMaximized or st^.Pinned)
+     and GetWindowRect(Wnd, @wr)
+     and (((wr.Right - wr.Left) <> lclW + st^.NormalInset.cx)
+       or ((wr.Bottom - wr.Top) <> lclH + st^.NormalInset.cy)) then
+    SetWindowPos(Wnd, 0, 0, 0, lclW + st^.NormalInset.cx, lclH + st^.NormalInset.cy,
+      SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
   UpdateEdgeHooks;
   SyncEdges(Wnd, st^.Adopting);
 end;

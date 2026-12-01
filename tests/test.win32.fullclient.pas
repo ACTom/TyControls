@@ -46,7 +46,7 @@ type
     procedure TestTop11ModelHooksNothing;
     procedure TestAnEmbeddedTyFormAdoptedBeforeItsOwnFrameNeverTakesTheHostsEdge;
     procedure TestTheChildAndTheFormAgreeOnEveryZonePixel;
-    procedure TestTheLclSizeStaysInStepOnEveryModel;
+    procedure TestTheLclSizeIsTheVisibleWindowOnEveryModel;
     procedure TestADpiChangeLandsOnTheSuggestedRect;
     procedure TestTheCompositionMessageMakesTheFormChooseAgain;
     procedure TestAnEntryCutOutOfTheChainIsDroppedWithItsWindow;
@@ -59,7 +59,7 @@ implementation
 
 {$IFDEF LCLWin32}
 uses
-  Windows, Types, Controls, Forms, StdCtrls, ExtCtrls,
+  Windows, Types, Controls, Forms, Graphics, StdCtrls, ExtCtrls,
   tyControls.Types, tyControls.Form, tyControls.WindowEffects, tyControls.Win32WS;
 
 type
@@ -643,70 +643,147 @@ begin
   Check('bottom-right corner, inner', w - z, h - z, HTBOTTOMRIGHT);
 end;
 
-procedure TWin32FullClientTest.TestTheLclSizeStaysInStepOnEveryModel;
+type
+  TDwmGetAttr = function(h: HWND; a: DWORD; pv: Pointer; cb: DWORD): HRESULT; stdcall;
+
+var
+  GDwmGetAttr: TDwmGetAttr = nil;
+  GDwmTried: Boolean = False;
+
+{ The VISIBLE window as the DWM has it (DWMWA_EXTENDED_FRAME_BOUNDS) -- a source the library
+  does not read. Falls back to the window rect where the DWM gives none. }
+function VisibleRect(AWnd: HWND): TRect;
+var
+  r: Windows.RECT;
+  lib: HMODULE;
+begin
+  if not GDwmTried then
+  begin
+    GDwmTried := True;
+    lib := LoadLibrary('dwmapi.dll');
+    if lib <> 0 then Pointer(GDwmGetAttr) := GetProcAddress(lib, 'DwmGetWindowAttribute');
+  end;
+  if Assigned(GDwmGetAttr) and (GDwmGetAttr(AWnd, 9, @r, SizeOf(r)) = 0) then
+    Result := Rect(r.Left, r.Top, r.Right, r.Bottom)
+  else
+    Result := WinRect(AWnd);
+end;
+
+procedure TWin32FullClientTest.TestTheLclSizeIsTheVisibleWindowOnEveryModel;
 const
   Css: array[0..2] of string = ('', 'window-frame: system', 'window-shadow: false');
+  Ppi: array[0..1] of Integer = (96, 144);
 var
-  i: Integer;
+  i, k, round, w, h: Integer;
   f: TFcForm;
-  r0, r: TRect;
+  v0, v: TRect;
   tag: string;
-begin
-  // Red if the LCL is left converting its size with the frame of a style it no longer has: the
-  // style flip at the first apply keeps the client, so no WM_SIZE came, and the first maximize
-  // -> restore gave a 460 x 300 window back as 476 x 339 (the WS_CAPTION | WS_THICKFRAME frame),
-  // Width := Width + 10 gave 486, ClientWidth := 400 a client of 416.
-  for i := Low(Css) to High(Css) do
+
+  function NewSized(AW, AH: Integer): TFcForm;
   begin
-    tag := '[' + Css[i] + '] ';
-    f := TFcForm(NewForm(Css[i]));
-    r0 := WinRect(f.Handle);
-    AssertEquals(tag + 'shown at the size asked', 460, r0.Width);
-
-    f.EngineToggleMaximize;
-    Pump;
-    f.EngineToggleMaximize;
-    Pump;
-    r := WinRect(f.Handle);
-    AssertTrue(tag + 'engine maximize -> restore: the same rect, ' + RectStr(r0) + ' vs ' + RectStr(r),
-      SameRect(r0, r));
-
-    ShowWindow(f.Handle, SW_MAXIMIZE);
-    Pump;
-    ShowWindow(f.Handle, SW_RESTORE);
-    Pump;
-    r := WinRect(f.Handle);
-    AssertTrue(tag + 'native maximize -> restore: the same rect, ' + RectStr(r0) + ' vs ' + RectStr(r),
-      SameRect(r0, r));
-
-    f.Width := f.Width + 10;
-    Pump;
-    r := WinRect(f.Handle);
-    AssertEquals(tag + 'Width + 10: the window is 10 wider', r0.Width + 10, r.Width);
-    AssertEquals(tag + 'and no taller', r0.Height, r.Height);
-
-    f.ClientWidth := 400;
-    Pump;
-    AssertEquals(tag + 'ClientWidth := 400: the client is 400', 400, ClientSize(f.Handle).X);
-
-    FForms.Remove(f);
-    f.Free;
+    Result := TFcForm.CreateNew(nil);
+    FForms.Add(Result);
+    if Css[i] <> '' then Result.StyleOverride := Css[i];
+    Result.SetBounds(-4000, -4000, AW, AH);
+    Result.Visible := True;
     Pump;
   end;
 
-  // A WS_CAPTION flip that keeps the client: shadow off and on again.
+  procedure CheckSize(const AWhat: string; AW, AH: Integer);
+  begin
+    v := VisibleRect(f.Handle);
+    AssertEquals(tag + AWhat + ': the visible window is as wide', AW, v.Width);
+    AssertEquals(tag + AWhat + ': and as high', AH, v.Height);
+    AssertEquals(tag + AWhat + ': Width reads it back', AW, f.Width);
+    AssertEquals(tag + AWhat + ': Height reads it back', AH, f.Height);
+  end;
+
+begin
+  // Red if the LCL's size of a TTyForm is anything but its visible window: before #313's fix
+  // the LCL added / subtracted the frame of the window style (16 x 39 for WS_CAPTION |
+  // WS_THICKFRAME at 96 dpi) that a TTyForm does not have, so a size saved on close and set on
+  // the next start came up 16 x 39 smaller every time, and Width := 800 made it 816.
+  for k := Low(Ppi) to High(Ppi) do
+  begin
+    ScreenInfo.PixelsPerInchX := Ppi[k];
+    ScreenInfo.PixelsPerInchY := Ppi[k];
+    try
+      for i := Low(Css) to High(Css) do
+      begin
+        tag := Format('[%s @%d] ', [Css[i], Ppi[k]]);
+        f := NewSized(420, 300);
+        CheckSize('designed 420 x 300', 420, 300);
+
+        for round := 1 to 3 do
+        begin
+          w := f.Width;
+          h := f.Height;
+          FForms.Remove(f);
+          f.Free;
+          Pump;
+          f := NewSized(w, h);
+          CheckSize(Format('saved and restored, round %d', [round]), 420, 300);
+        end;
+
+        f.Width := 800;
+        Pump;
+        CheckSize('Width := 800', 800, 300);
+
+        f.ClientWidth := 600;
+        Pump;
+        AssertEquals(tag + 'ClientWidth := 600: the client', 600, ClientSize(f.Handle).X);
+        AssertEquals(tag + 'and ClientWidth reads it back', 600, f.ClientWidth);
+        AssertEquals(tag + 'and Width is the visible window', VisibleRect(f.Handle).Width, f.Width);
+
+        f.Width := 420;
+        Pump;
+        f.Constraints.MinWidth := 500;
+        f.Width := 400;
+        Pump;
+        CheckSize('MinWidth 500, Width := 400', 500, 300);
+        f.Constraints.MinWidth := 0;
+
+        v0 := WinRect(f.Handle);
+        f.EngineToggleMaximize;
+        Pump;
+        AssertEquals(tag + 'engine-maximized: Width is the work area',
+          Screen.MonitorFromWindow(f.Handle).WorkareaRect.Width, f.Width);
+        f.EngineToggleMaximize;
+        Pump;
+        AssertTrue(tag + 'engine maximize -> restore: the same rect', SameRect(v0, WinRect(f.Handle)));
+        CheckSize('after the engine''s restore', 500, 300);
+
+        ShowWindow(f.Handle, SW_MAXIMIZE);
+        Pump;
+        ShowWindow(f.Handle, SW_RESTORE);
+        Pump;
+        AssertTrue(tag + 'native maximize -> restore: the same rect', SameRect(v0, WinRect(f.Handle)));
+        CheckSize('after the native restore', 500, 300);
+
+        FForms.Remove(f);
+        f.Free;
+        Pump;
+      end;
+    finally
+      ScreenInfo.PixelsPerInchX := 96;
+      ScreenInfo.PixelsPerInchY := 96;
+    end;
+  end;
+
+  // A WS_CAPTION flip that keeps the client: shadow off and on again keeps the size.
   f := TFcForm(NewForm);
-  r0 := WinRect(f.Handle);
   f.StyleOverride := 'window-shadow: false';
   Pump;
   f.StyleOverride := '';
   Pump;
-  AssertTrue('shadow off -> on: the same rect, ' + RectStr(r0) + ' vs ' + RectStr(WinRect(f.Handle)),
-    SameRect(r0, WinRect(f.Handle)));
-  f.Width := f.Width + 10;
+  CheckSize('shadow off -> on', 460, 300);
+  // And a model change keeps the VISIBLE size: full-client -> top-only -> full-client.
+  f.StyleOverride := 'window-frame: system';
   Pump;
-  AssertEquals('then Width + 10: 10 wider', r0.Width + 10, WinW(f));
-  AssertEquals('and no taller', r0.Height, WinH(f));
+  CheckSize('to the system frame', 460, 300);
+  f.StyleOverride := '';
+  Pump;
+  CheckSize('and back', 460, 300);
 end;
 
 procedure TWin32FullClientTest.TestADpiChangeLandsOnTheSuggestedRect;

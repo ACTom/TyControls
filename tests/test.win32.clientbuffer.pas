@@ -338,6 +338,21 @@ end;
 
 { ---- the premise ---- }
 
+{ The size the LCL's own rule gives a window: its rect less the frame AdjustWindowRectEx works
+  out from its style (win32 GetWindowSize / ExcludeBorder). Since #313 TTyForm's windows are
+  read through a rule of their own -- but an application that installs a widgetset of its own
+  keeps the LCL's, and the LCL sizes its double buffer from that reading. }
+procedure LclRuleSize(AWnd: HWND; out AW, AH: Integer);
+var wr, fr: Windows.RECT;
+begin
+  Windows.GetWindowRect(AWnd, @wr);
+  fr.Left := 0; fr.Top := 0; fr.Right := 0; fr.Bottom := 0;
+  Windows.AdjustWindowRectEx(@fr, DWORD(GetWindowLongPtr(AWnd, GWL_STYLE)), False,
+    DWORD(GetWindowLongPtr(AWnd, GWL_EXSTYLE)));
+  AW := (wr.Right - wr.Left) - (fr.Right - fr.Left);
+  AH := (wr.Bottom - wr.Top) - (fr.Bottom - fr.Top);
+end;
+
 procedure TWin32ClientBufferTest.TestTheLclSizesItsBufferSmallerThanTheClient;
 var
   f: TBufForm;
@@ -345,18 +360,18 @@ var
   w, h: Integer;
 begin
   // Premise of every test below, not a product change: turns red if the frame model ever
-  // makes GetWindowSize agree with the client, and then the rest would prove nothing.
+  // makes the LCL's own size rule agree with the client, and then the rest would prove nothing.
   f := TBufForm(NewForm(True));
   Windows.GetClientRect(f.Handle, @cr);
-  LCLIntf.GetWindowSize(f.Handle, w, h);
-  AssertTrue(Format('shadow: client %dx%d is taller than GetWindowSize %dx%d',
+  LclRuleSize(f.Handle, w, h);
+  AssertTrue(Format('shadow: client %dx%d is taller than the LCL rule''s %dx%d',
     [cr.Right, cr.Bottom, w, h]), cr.Bottom > h);
   f := TBufForm(NewForm(False));
   Windows.GetClientRect(f.Handle, @cr);
-  LCLIntf.GetWindowSize(f.Handle, w, h);
-  AssertTrue(Format('no shadow: client %dx%d is wider than GetWindowSize %dx%d',
+  LclRuleSize(f.Handle, w, h);
+  AssertTrue(Format('no shadow: client %dx%d is wider than the LCL rule''s %dx%d',
     [cr.Right, cr.Bottom, w, h]), cr.Right > w);
-  AssertTrue(Format('no shadow: client %dx%d is taller than GetWindowSize %dx%d',
+  AssertTrue(Format('no shadow: client %dx%d is taller than the LCL rule''s %dx%d',
     [cr.Right, cr.Bottom, w, h]), cr.Bottom > h);
 end;
 
