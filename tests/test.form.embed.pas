@@ -1409,6 +1409,16 @@ begin
   AssertFalse('not maximized', f.Engine.Maximized);
 end;
 
+{ Makes the LCL read AForm's size back from its window: the WM_SIZE a resize sends. }
+procedure ReadSizeBack(AForm: TCustomForm);
+var c: Windows.RECT;
+begin
+  GetClientRect(AForm.Handle, @c);
+  SendMessage(AForm.Handle, WM_SIZE, SIZE_RESTORED,
+    LPARAM(DWORD(Word(c.Right - c.Left)) or (DWORD(Word(c.Bottom - c.Top)) shl 16)));
+  Application.ProcessMessages;
+end;
+
 procedure TFormEmbedWin32Test.TestARoundTripKeepsItsSize;
 var
   f: TEmbedForm;
@@ -1419,7 +1429,9 @@ begin
   // times: the same size each time, the LCL's and the window's. Red before #313's size fix (the
   // review measured 404 x 261, then 388 x 222: 16 x 39 a round -- the LCL took the frame of
   // WS_CAPTION | WS_THICKFRAME off a window whose client is the whole window), and red when that
-  // fix's reading rule (TyWin32FormInset in GetWindowSize) is taken away.
+  // fix's reading rule (TyWin32FormInset in GetWindowSize) is taken away. After each show the
+  // LCL is made to read the size back (a WM_SIZE, as any resize, move or DPI change sends): a
+  // size only written and never read back would pass without that rule.
   f := TEmbedForm.CreateNew(nil);
   FForms.Insert(0, f);
   f.MakeTitleBar;
@@ -1431,6 +1443,7 @@ begin
     f.Parent := FPage;
     f.Show;
     Pump;
+    ReadSizeBack(f);
     r := WinRect(f.Handle);
     AssertEquals(Format('round %d, embedded: width', [i]), 420, f.Width);
     AssertEquals(Format('round %d, embedded: height', [i]), 300, f.Height);
@@ -1439,6 +1452,7 @@ begin
     f.Parent := nil;
     f.Show;
     Pump;
+    ReadSizeBack(f);
     r := WinRect(f.Handle);
     AssertEquals(Format('round %d, a window again: width', [i]), 420, f.Width);
     AssertEquals(Format('round %d, a window again: height', [i]), 300, f.Height);
