@@ -77,6 +77,7 @@ type
     procedure TestItsEdgesAreAPlainChildsAndTheHostZonePassesThrough;
     procedure TestWindowStatesNeverReachTheWindow;
     procedure TestTheBarNeverStartsASizeOrMoveLoop;
+    procedure TestOnPaintFiresOncePerPaint;
     procedure TestParentNilGivesTheWindowBackAndBack;
     procedure TestAHiddenFormTakenOutGetsItsChromeAtItsShow;
     procedure TestADescendantFormBehavesTheSame;
@@ -865,6 +866,41 @@ begin
   AssertEquals('no size or move loop started', 0, GSizeMoveLoops);
   AssertTrue('the host is where it was', SameRect(host0, FHost.BoundsRect));
   AssertTrue('the embedded form too', SameRect(f0, f.BoundsRect));
+end;
+
+procedure TFormEmbedWin32Test.TestOnPaintFiresOncePerPaint;
+var
+  f, d: TEmbedForm;
+  bmp: Graphics.TBitmap;
+begin
+  // Red if Paint does not call inherited (OnPaint never fired on a TTyForm), or calls it twice.
+  f := TEmbedForm(NewEmbedded(False));
+  f.OnPaint := @CountPaint;
+  FPaints := 0;
+  InvalidateRect(f.Handle, nil, False);
+  UpdateWindow(f.Handle);
+  AssertEquals('embedded: once per paint', 1, FPaints);
+  FHost.OnPaint := @CountPaint;
+  FPaints := 0;
+  InvalidateRect(FHost.Handle, nil, False);
+  UpdateWindow(FHost.Handle);
+  AssertEquals('top-level: once per paint', 1, FPaints);
+  FHost.OnPaint := nil;
+  // At design time nothing is painted over the children the designer drew, OnPaint included.
+  d := TEmbedForm.CreateNew(nil);
+  FForms.Add(d);
+  d.ForceDesigning;
+  d.SetBounds(0, 0, 100, 80);
+  d.OnPaint := @CountPaint;
+  FPaints := 0;
+  bmp := Graphics.TBitmap.Create;
+  try
+    bmp.SetSize(100, 80);
+    d.PaintWindowTo(bmp.Canvas.Handle);
+  finally
+    bmp.Free;
+  end;
+  AssertEquals('design time: not fired', 0, FPaints);
 end;
 
 procedure TFormEmbedWin32Test.TestParentNilGivesTheWindowBackAndBack;

@@ -4569,12 +4569,17 @@ begin
     up on main.) At run time children are separate HWNDs clipped out of the parent DC, so the fill
     can't reach them and the themed background is still painted normally. The design-time background
     then comes from the form's ordinary LCL Color erase, which participates in child clipping. }
+  { OnPaint is not fired there either, for the same reason: what a handler draws would land in
+    the same DC over the children the designer has just drawn. }
   if csDesigning in ComponentState then Exit;
   // Keep the glass snapshot current and paint the themed background on the form's own DC, from
   // the kept copy when nothing it depends on changed (#301). A TTyFormSurface, where there is one,
   // covers the client and paints the same background through the same cache.
   EnsureBackdrop;
   PaintBackgroundCached(Canvas, ClientWidth, ClientHeight);
+  { #314: then OnPaint, over the background, as TCustomControl.Paint fires it for a TForm. A
+    TTyForm never fired it before -- this method did not call inherited. }
+  inherited Paint;
 end;
 
 procedure TTyForm.DropBackgroundCache;
