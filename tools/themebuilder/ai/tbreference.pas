@@ -59,7 +59,7 @@ type
 const
   { one sentence per TyKnownStyleProps entry (docs/tycss-reference.md §5, and the engine's
     TyApplyDeclaration where the manual is silent) }
-  cPropNotes: array[0..22] of TNote = (
+  cPropNotes: array[0..23] of TNote = (
     (Name: 'background'; Text: 'a colour, transparent, none, or linear-gradient(angle, colour, colour[, more stops]). background-color is the same for a plain colour.'),
     (Name: 'background-image'; Text: 'url(file) slice(top right bottom left) [repeat] is a nine-patch image; url(file) alone covers the control. The path is relative to the theme file and must not contain spaces.'),
     (Name: 'background-size'; Text: 'how a background image fits the control.'),
@@ -68,6 +68,7 @@ const
     (Name: 'glass-tint'; Text: 'a colour laid over the glass blur.'),
     (Name: 'background-under-titlebar'; Text: 'TyForm only: whether the form background also fills the area behind the title bar.'),
     (Name: 'window-shadow'; Text: 'TyForm only: whether the system draws its drop shadow around the window.'),
+    (Name: 'window-frame'; Text: 'TyForm only, Windows: auto (no system frame on Windows 10 and older, the thin frame kept on Windows 11) or system (the system keeps its frame on the left, right and bottom edges everywhere).'),
     (Name: 'shadow'; Text: 'x y blur colour, in pixels (x and y may be negative). The colour must be ONE token: #rrggbbaa, var(--name) or --name; a function with commas does not work here.'),
     (Name: 'color'; Text: 'the text colour, also used for single-colour glyphs (check marks, arrows, close crosses).'),
     (Name: 'border'; Text: 'width [style] colour, for example 1px solid var(--border).'),

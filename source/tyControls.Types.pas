@@ -141,14 +141,29 @@ type
 
   TTyProp = (tpBackground, tpTextColor, tpBorderColor, tpBorderWidth, tpBorderRadius,
              tpPadding, tpFontName, tpFontSize, tpFontWeight, tpOpacity, tpShadow,
-             tpBorderStyle, tpOutline, tpGlass, tpBgUnderTitle, tpWindowShadow, tpRenderStyle);
+             tpBorderStyle, tpOutline, tpGlass, tpBgUnderTitle, tpWindowShadow, tpRenderStyle,
+             tpWindowFrame);
   TTyPropSet = set of TTyProp;
+
+  { TyForm's window-frame token (#313). wfmAuto: the library picks the frame per Windows version
+    (none at all on 10 and older, the top-only model on 11). wfmSystem: the system keeps its frame
+    on the left, right and bottom edges, on every version, as before #313. Only Windows reads it. }
+  TTyWindowFrameMode = (wfmAuto, wfmSystem);
+
+  { What a resizable, non-maximised TTyForm's window is made of on Windows (#313); chosen by
+    TyNcFrameFor (tyControls.WindowEffects), carried out by tyControls.Win32WS. }
+  TTyNcFrameModel = (
+    nfmSystemFrame,  // the system frames all four edges (Vista / 7 with window-frame: system)
+    nfmTopOnly,      // the system frames left, right and bottom; the top is the client's
+    nfmFullClient,   // the client is the whole window; WS_CAPTION kept for shadow and snap
+    nfmNoFrame);     // the client is the whole window; no WS_CAPTION (XP, no shadow, no DWM)
 
   TTyStyleSet = record
     Present: TTyPropSet;
     Background: TTyFill;
     BackgroundUnderTitlebar: Boolean;   // TyForm only: image extends under the title bar
     WindowShadow: Boolean;              // TyForm only: toggle the OS-native window drop shadow
+    WindowFrame: TTyWindowFrameMode;    // TyForm only: window-frame (auto / system), Windows only
     TextColor: TTyColor;
     BorderColor: TTyColor;
     BorderWidth: Integer;

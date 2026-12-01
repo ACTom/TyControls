@@ -101,6 +101,7 @@ begin
   AssertTrue('glass-tint', InList('glass-tint'));
   AssertTrue('background-under-titlebar', InList('background-under-titlebar'));
   AssertTrue('window-shadow', InList('window-shadow'));
+  AssertTrue('window-frame', InList('window-frame'));
   AssertTrue('shadow', InList('shadow'));
   AssertTrue('color', InList('color'));
   AssertTrue('border', InList('border'));
@@ -116,7 +117,7 @@ begin
   AssertTrue('outline', InList('outline'));
   AssertTrue('outline-offset', InList('outline-offset'));
   AssertTrue('opacity', InList('opacity'));
-  AssertEquals('exactly the 23 distinct properties, no more', 23, Length(TyKnownStyleProps));
+  AssertEquals('exactly the 24 distinct properties, no more', 24, Length(TyKnownStyleProps));
 end;
 
 procedure TCssCatalogTest.ClosedKeywordHintsMatchTheResolverEffect;
@@ -189,6 +190,11 @@ begin
   AssertTrue('offers false', Offers('window-shadow', 'false'));
   AssertTrue('true->WindowShadow',   Apply('window-shadow', 'true').WindowShadow);
   AssertFalse('false->no shadow',    Apply('window-shadow', 'false').WindowShadow);
+  { window-frame -> auto / system (#313) }
+  AssertTrue('offers auto',   Offers('window-frame', 'auto'));
+  AssertTrue('offers system', Offers('window-frame', 'system'));
+  AssertTrue('system->wfmSystem', Apply('window-frame', 'system').WindowFrame = wfmSystem);
+  AssertTrue('auto->wfmAuto',     Apply('window-frame', 'auto').WindowFrame = wfmAuto);
   AssertTrue('bg-under-titlebar true->flag',
     Apply('background-under-titlebar', 'true').BackgroundUnderTitlebar);
 

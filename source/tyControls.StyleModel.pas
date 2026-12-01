@@ -313,9 +313,9 @@ const
     The catalog generator and the StyleOverride editor read this. NOTE: 'background-color' is an
     accepted ALIAS of 'background' (same branch) -- the editor offers it, but it is not a distinct
     property here. }
-  TyKnownStyleProps: array[0..22] of string = (
+  TyKnownStyleProps: array[0..23] of string = (
     'background', 'background-image', 'background-size', 'background-blur',
-    'glass-blur', 'glass-tint', 'background-under-titlebar', 'window-shadow', 'shadow',
+    'glass-blur', 'glass-tint', 'background-under-titlebar', 'window-shadow', 'window-frame', 'shadow',
     'color', 'border', 'border-color', 'border-width', 'border-radius', 'border-style',
     'render-style', 'padding', 'font-family', 'font-size', 'font-weight',
     'outline', 'outline-offset', 'opacity');
@@ -461,6 +461,8 @@ begin
     ABase.BackgroundUnderTitlebar := AOver.BackgroundUnderTitlebar;
   if tpWindowShadow in AOver.Present then
     ABase.WindowShadow := AOver.WindowShadow;
+  if tpWindowFrame in AOver.Present then
+    ABase.WindowFrame := AOver.WindowFrame;
   ABase.Present := ABase.Present + AOver.Present;
 end;
 
@@ -985,6 +987,22 @@ begin
     AStyle.WindowShadow := (LowerCase(raw) = 'true');
     Include(AStyle.Present, tpWindowShadow);
   end
+  else if prop = 'window-frame' then
+  begin
+    { TyForm only (#313): 'system' asks for the system's frame back -- the top-only model on
+      every Windows version; 'auto' lets the library choose. Anything else is ignored, so a
+      typo cannot quietly switch a theme's frame. }
+    if SameText(raw, 'system') then
+    begin
+      AStyle.WindowFrame := wfmSystem;
+      Include(AStyle.Present, tpWindowFrame);
+    end
+    else if SameText(raw, 'auto') then
+    begin
+      AStyle.WindowFrame := wfmAuto;
+      Include(AStyle.Present, tpWindowFrame);
+    end;
+  end
   else if prop = 'shadow' then
   begin
     // shadow: <offsetX> <offsetY> <blur> <color>  (logical px)
@@ -1089,6 +1107,7 @@ begin
   else if p = 'render-style' then Add(['bevel3d', 'inset3d', 'flat'])
   else if p = 'font-weight' then Add(['normal', 'bold'])
   else if (p = 'window-shadow') or (p = 'background-under-titlebar') then Add(['true', 'false'])
+  else if p = 'window-frame' then Add(['auto', 'system'])
   else if p = 'background' then Add(['none', 'linear-gradient(', 'transparent'])
   { Colour-valued props: suggest the colour vocabulary (functions + keyword). Open beyond this. }
   else if (p = 'color') or (p = 'border-color') or (p = 'glass-tint') then
@@ -2367,6 +2386,7 @@ begin
   end;
   if tpBgUnderTitle in AProps then ADst.BackgroundUnderTitlebar := ASrc.BackgroundUnderTitlebar;
   if tpWindowShadow in AProps then ADst.WindowShadow := ASrc.WindowShadow;
+  if tpWindowFrame in AProps then ADst.WindowFrame := ASrc.WindowFrame;
 end;
 
 procedure TTyStyleModel.LayerChainChildren(const AChain: TStringArray; const AStyleClass: string;
