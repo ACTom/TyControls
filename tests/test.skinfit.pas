@@ -19,10 +19,21 @@ unit test.skinfit;
   outside the control -- a check box also reserves an indicator, a dropdown an arrow -- but
   those addends do not vary between skins, and the skin-to-skin delta is what breaks layouts.
   So a control is only reported when it fits under `default` and stops fitting under another
-  skin: the fixed overhead cancels out of that comparison. }
+  skin: the fixed overhead cancels out of that comparison.
+
+  WHICH EXAMPLES. The rule is about examples whose USER can switch skins: only there does a
+  width fitted to one skin meet the others. An example that lists the built-in skins for the
+  user to pick from calls TyBuiltinThemeNames (every classic example fills its title bar's
+  ThemeCombo, or a menu, from it), so a project whose units name it is swept. A demo that
+  sets one theme of its own at startup and offers no skin switch (most of examples/modern:
+  a fixed stylesheet, only light/dark and an accent colour) never shows another skin, so the
+  widest-skin width is not a width it ever needs; those projects are outside this rule. The
+  set is computed, not listed, and asserted to keep every classic example -- the ones this
+  sweep covered before the examples were grouped -- so the criterion cannot quietly exempt
+  them. }
 interface
 uses
-  Classes, SysUtils, Types, Graphics, fpcunit, testregistry,
+  Classes, SysUtils, Types, Graphics, FileUtil, fpcunit, testregistry,
   tyControls.Types, tyControls.Painter, tyControls.StyleModel,
   tyControls.Controller, tyControls.BuiltinThemes, test.designregistry;
 type
@@ -60,6 +71,38 @@ end;
 function ExamplesDir: string;
 begin
   Result := ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'examples' + PathDelim;
+end;
+
+{ True when a unit or the program of the project in ADir (examples/<group>/<name>) lists the
+  built-in skins for its user: some line that is not a comment names TyBuiltinThemeNames.
+  See the header for why that is the population of this rule. }
+function OffersSkinSwitch(const ADir: string): Boolean;
+var
+  files, L: TStringList;
+  f, k: Integer;
+  s: string;
+begin
+  Result := False;
+  files := TStringList.Create;
+  L := TStringList.Create;
+  try
+    FindAllFiles(files, ADir, '*.pas;*.lpr', False);
+    for f := 0 to files.Count - 1 do
+    begin
+      L.LoadFromFile(files[f]);
+      for k := 0 to L.Count - 1 do
+      begin
+        s := TrimLeft(L[k]);
+        if (Copy(s, 1, 2) = '//') or (Copy(s, 1, 1) = '{') or (Copy(s, 1, 2) = '(*') then
+          Continue;
+        if Pos('TyBuiltinThemeNames', s) > 0 then
+          Exit(True);
+      end;
+    end;
+  finally
+    L.Free;
+    files.Free;
+  end;
 end;
 
 function Unquote(const S: string): string;
@@ -183,6 +226,19 @@ begin
   bad := TStringList.Create;
   try
     AssertTrue('the examples directory was found', dirs.Count > 0);
+
+    { Only the projects that offer a skin switch (see the header). files holds those swept. }
+    for i := 0 to dirs.Count - 1 do
+      if OffersSkinSwitch(ExamplesDir + dirs[i]) then
+        files.Add(dirs[i])
+      else if Pos('classic' + PathDelim, dirs[i]) = 1 then
+        Fail(Format('%s offers no skin switch by this test''s criterion (no call of ' +
+          'TyBuiltinThemeNames), yet every classic example lets its user pick a skin -- ' +
+          'the criterion has stopped recognising them', [dirs[i]]));
+    AssertTrue(Format('projects with a skin switch swept: %d of %d', [files.Count, dirs.Count]),
+      files.Count > 0);
+    dirs.Assign(files);
+    files.Clear;
 
     for i := 0 to dirs.Count - 1 do
       if FindFirst(ExamplesDir + dirs[i] + PathDelim + '*.lfm', faAnyFile, sr) = 0 then
