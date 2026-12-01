@@ -18,7 +18,7 @@
 > | `DrawIndex(c, i, x, y, px, color)` | `DrawIndex(c, i, x, y, px, False, color)` |
 > | `Draw(c, x, y, i, enabled)` | `Draw(c, x, y, i, enabled)` |
 >
-> `.lfm` 里改两处:类名 `TTyGlyphImageList` → `TTyVirtualImageList`,`Glyphs.Strings` → `Names.Strings`;`DefaultColor` 要改写成 `GlyphColor`。`examples/icons` 就是这样迁过去的。
+> `.lfm` 里改两处:类名 `TTyGlyphImageList` → `TTyVirtualImageList`,`Glyphs.Strings` → `Names.Strings`;`DefaultColor` 要改写成 `GlyphColor`。`examples/classic/icons` 就是这样迁过去的。
 
 ## 1. 概述
 
