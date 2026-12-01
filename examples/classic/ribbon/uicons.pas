@@ -5,8 +5,8 @@ unit uicons;
 
   Every icon is drawn as a 32x32 master TBGRABitmap with a fully transparent
   background and the shape painted in OPAQUE BLACK. The icons are consumed as
-  ALPHA MASKS: the button re-tints them to the theme text colour at draw time,
-  so only the alpha/coverage matters — the RGB is discarded. Antialiased BGRA
+  ALPHA MASKS: the image list that hands them out has TintImages on, so whatever
+  shows one draws it in its own text colour and only the alpha/coverage matters — the RGB is discarded. Antialiased BGRA
   primitives give smooth edges (smooth alpha) so the re-tinted glyphs stay crisp
   at any DPI.
 

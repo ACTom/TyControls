@@ -1117,8 +1117,8 @@ begin
   BuildEditorIcons(FImgColl);
   FImgList := TTyVirtualImageList.Create(Self);
   FImgList.Collection := FImgColl;
-  for i := 0 to FImgColl.Count - 1 do
-    FImgList.Names.Add(FImgColl.NameOf(i));
+  FImgList.AutoFill := True;     // every icon uicons draws, in its order
+  FImgList.TintImages := True;   // they are masks: drawn in the text colour of whatever shows them
 
   FFindDlg := TTyFindDialog.Create(Self);
   FReplaceDlg := TTyReplaceDialog.Create(Self);

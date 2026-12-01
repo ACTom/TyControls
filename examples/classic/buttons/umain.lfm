@@ -243,9 +243,8 @@ object MainForm: TMainForm
   end
   object PicList: TTyVirtualImageList
     Collection = Pics
-    Names.Strings = (
-      'save'
-    )
+    AutoFill = True
+    TintImages = True
     Left = 456
     Top = 356
   end
