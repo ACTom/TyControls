@@ -92,6 +92,41 @@ type
     function Description: string; override;
   end;
 
+  { A format of selected cells: the AMask fields of every character (TTyRichSetCellsCharFormat)
+    or of every paragraph (TTyRichSetCellsParaFormat) of the paragraph spans ASpans - each
+    cell's paragraphs, in document order -, the paragraphs between them as they are, in one
+    walk: one record, one change, however many cells. As the one-range commands: field results
+    keep their look, a row that holds a nested table is passed over; refused (CanExecute
+    False) when nothing in the spans would take it. }
+  TTyRichSetCellsCharFormat = class(TTyRichCommand)
+  private
+    FSpans: TTyRichParaSpans;
+    FMask: TTyCharFormatMask;
+    FValue: TTyCharFormat;
+    FKeepNone: TTyCharFormatMask;
+  protected
+    procedure DoExecute(ADoc: TTyRichDocument); override;
+  public
+    constructor Create(const ASpans: TTyRichParaSpans; AMask: TTyCharFormatMask;
+      const AValue: TTyCharFormat; AKeepNone: TTyCharFormatMask = []);
+    function CanExecute(ADoc: TTyRichDocument): Boolean; override;
+    function Description: string; override;
+  end;
+
+  TTyRichSetCellsParaFormat = class(TTyRichCommand)
+  private
+    FSpans: TTyRichParaSpans;
+    FMask: TTyParaFormatMask;
+    FValue: TTyParaFormat;
+  protected
+    procedure DoExecute(ADoc: TTyRichDocument); override;
+  public
+    constructor Create(const ASpans: TTyRichParaSpans; AMask: TTyParaFormatMask;
+      const AValue: TTyParaFormat);
+    function CanExecute(ADoc: TTyRichDocument): Boolean; override;
+    function Description: string; override;
+  end;
+
   { The list items among paragraphs AFirstPara .. ALastPara a level deeper (ADelta 1) or
     shallower (-1), Word's Tab and Shift+Tab at an item: each item's level moved by ADelta
     within 0 .. 8 (an item already at the end stays where it is) and its left indent by
@@ -889,6 +924,93 @@ begin
 end;
 
 function TTyRichSetParaFormat.Description: string;
+begin
+  Result := rsRichUndoParaFormat;
+end;
+
+{ ---- TTyRichSetCellsCharFormat, TTyRichSetCellsParaFormat ---- }
+
+function CopySpans(const ASpans: TTyRichParaSpans): TTyRichParaSpans;
+begin
+  Result.First := Copy(ASpans.First);
+  Result.Last := Copy(ASpans.Last);
+  Result.Cur := 0;
+end;
+
+function SpansValid(ADoc: TTyRichDocument; const ASpans: TTyRichParaSpans): Boolean;
+begin
+  Result := (Length(ASpans.First) > 0) and (Length(ASpans.First) = Length(ASpans.Last)) and
+    (ASpans.First[0] >= 0) and (ASpans.Last[High(ASpans.Last)] < ADoc.Text.ParaCount);
+end;
+
+constructor TTyRichSetCellsCharFormat.Create(const ASpans: TTyRichParaSpans;
+  AMask: TTyCharFormatMask; const AValue: TTyCharFormat; AKeepNone: TTyCharFormatMask);
+begin
+  inherited Create;
+  FSpans := CopySpans(ASpans);
+  FMask := AMask;
+  FValue := AValue;
+  FKeepNone := AKeepNone;
+end;
+
+procedure TTyRichSetCellsCharFormat.DoExecute(ADoc: TTyRichDocument);
+begin
+  ApplyCharFormatParas(ADoc, FSpans, FMask, FValue, FKeepNone);
+end;
+
+function TTyRichSetCellsCharFormat.CanExecute(ADoc: TTyRichDocument): Boolean;
+var
+  i: Integer;
+  a, n: TTyRichPos;
+  t: TTyRichText;
+begin
+  Result := True;
+  // (out of range: the primitive's error)
+  if not SpansValid(ADoc, FSpans) then Exit;
+  t := ADoc.Text;
+  // one cell with a character outside every result is enough
+  for i := 0 to High(FSpans.First) do
+  begin
+    a := t.ParaStart(FSpans.First[i]);
+    n := t.ParaStart(FSpans.Last[i]) + t.ParaLength(FSpans.Last[i]) - a;
+    if (n = 0) or not ADoc.FieldOnly(a, n) then Exit;
+  end;
+  Result := False;
+end;
+
+function TTyRichSetCellsCharFormat.Description: string;
+begin
+  Result := rsRichUndoCharFormat;
+end;
+
+constructor TTyRichSetCellsParaFormat.Create(const ASpans: TTyRichParaSpans;
+  AMask: TTyParaFormatMask; const AValue: TTyParaFormat);
+begin
+  inherited Create;
+  FSpans := CopySpans(ASpans);
+  FMask := AMask;
+  FValue := AValue;
+  FValue.Tabs := Copy(AValue.Tabs);
+end;
+
+procedure TTyRichSetCellsParaFormat.DoExecute(ADoc: TTyRichDocument);
+begin
+  ApplyParaFormatParas(ADoc, FSpans, FMask, FValue);
+end;
+
+function TTyRichSetCellsParaFormat.CanExecute(ADoc: TTyRichDocument): Boolean;
+var
+  i, k: Integer;
+begin
+  Result := True;
+  if not SpansValid(ADoc, FSpans) then Exit;
+  for i := 0 to High(FSpans.First) do
+    for k := FSpans.First[i] to FSpans.Last[i] do
+      if not ADoc.ParaEndsInField(k) then Exit;
+  Result := False;
+end;
+
+function TTyRichSetCellsParaFormat.Description: string;
 begin
   Result := rsRichUndoParaFormat;
 end;

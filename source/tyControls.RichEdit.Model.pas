@@ -95,6 +95,13 @@ type
     cffStrike, cffVertAlign, cffColor, cffHighlight, cffExtra);
   TTyCharFormatMask = set of TTyCharFormatField;
 
+  { Spans of paragraphs, First[i] .. Last[i], in document order and apart: what a format of
+    selected cells reaches (each cell's paragraphs). Cur: a walk's place in them. }
+  TTyRichParaSpans = record
+    First, Last: array of Integer;
+    Cur: Integer;
+  end;
+
   { paraLeft..paraJustify, not paLeft..: Menus.TPopupAlignment already has paLeft,
     paCenter and paRight, and the control units use Menus. }
   TTyParaAlign = (paraLeft, paraCenter, paraRight, paraJustify);
@@ -1424,6 +1431,11 @@ type
       AKeepNone: TTyCharFormatMask = []): TTyRichChange;
     function ApplyParaFormat(ADoc: TTyRichDocument; AFirstPara, ALastPara: Integer;
       AMask: TTyParaFormatMask; const AValue: TTyParaFormat): TTyRichChange;
+    function ApplyCharFormatParas(ADoc: TTyRichDocument; const ASpans: TTyRichParaSpans;
+      AMask: TTyCharFormatMask; const AValue: TTyCharFormat;
+      AKeepNone: TTyCharFormatMask = []): TTyRichChange;
+    function ApplyParaFormatParas(ADoc: TTyRichDocument; const ASpans: TTyRichParaSpans;
+      AMask: TTyParaFormatMask; const AValue: TTyParaFormat): TTyRichChange;
     function MarkTable(ADoc: TTyRichDocument; AFirstPara: Integer; ATable: TTyRichTable;
       const ACellParas: array of Integer): TTyRichChange;
     function InsertFragment(ADoc: TTyRichDocument; APos: TTyRichPos;
@@ -1789,6 +1801,13 @@ type
       const AValue: TTyCharFormat; AKeepNone: TTyCharFormatMask = []): TTyRichUndoData;
     { Paragraphs of a row that holds a nested table are passed over. }
     function ApplyParaFormat(AFirstPara, ALastPara: Integer; AMask: TTyParaFormatMask;
+      const AValue: TTyParaFormat): TTyRichUndoData;
+    { The same two for the paragraphs of ASpans only (selected cells), in one walk from the
+      first span to the last - one record, one change: every run of each such paragraph
+      (an empty one's one run too), the paragraphs between the spans as they are. }
+    function ApplyCharFormatParas(const ASpans: TTyRichParaSpans; AMask: TTyCharFormatMask;
+      const AValue: TTyCharFormat; AKeepNone: TTyCharFormatMask = []): TTyRichUndoData;
+    function ApplyParaFormatParas(const ASpans: TTyRichParaSpans; AMask: TTyParaFormatMask;
       const AValue: TTyParaFormat): TTyRichUndoData;
     { Makes the paragraphs from AFirstPara on a table: ACellParas[i] paragraphs for each cell,
       row by row. ATable must not be in use; the paragraphs must not be in a table. }
@@ -2270,6 +2289,9 @@ function TyRichLineMultiple(const AFormat: TTyParaFormat): Double;
 procedure TyRichSetLineMultiple(var AFormat: TTyParaFormat; AMultiple: Double);
 { U+FFFC in UTF-8, the character an object occupies. }
 function TyRichObjectChar: UTF8String;
+{ Paragraph AIndex is in one of the spans; asked with AIndex rising (S.Cur moves on). }
+function TyRichSpanHolds(var S: TTyRichParaSpans; AIndex: Integer): Boolean;
+
 { The platform's line break (sLineBreak) as a separator kind. }
 function TyRichPlatformLineBreak: TTyRichSeparator;
 { The kind most of the counted breaks are; a tie for the most, or no break at all: the
@@ -6178,6 +6200,8 @@ type
     FromIds, ToIds: array of TTyCharFormatId;
     PrevD, PrevNew: TTyRichParaData;
     Changed: Boolean;     // a value changed (a write of what is there is no step)
+    // ApplyCharFormatParas: only paragraphs SpanF[i] .. SpanL[i] (sorted), each whole
+    Spans: TTyRichParaSpans;
     function MapId(AId: TTyCharFormatId): TTyCharFormatId;
     { ARun's format mapped, unless it is a field's (a mark, or a run of a result: ADepth
       fields open before it); ADepth goes on past it. AMap False: only counted. }
@@ -6196,6 +6220,8 @@ type
     FromIds, ToIds: array of TTyParaFormatId;
     PrevD, PrevNew: TTyRichParaData;
     Changed: Boolean;
+    // ApplyParaFormatParas: only these paragraphs
+    Spans: TTyRichParaSpans;
     function Map(AIndex: Integer; AData: Pointer): Pointer;
   end;
 
@@ -6239,6 +6265,12 @@ begin
   if AMap and (ADepth = 0) then Result := MapId(ARun.Format);
 end;
 
+function TyRichSpanHolds(var S: TTyRichParaSpans; AIndex: Integer): Boolean;
+begin
+  while (S.Cur <= High(S.Last)) and (S.Last[S.Cur] < AIndex) do Inc(S.Cur);
+  Result := (S.Cur <= High(S.Last)) and (AIndex >= S.First[S.Cur]);
+end;
+
 function TTyRichCharWalk.Map(AIndex: Integer; AData: Pointer): Pointer;
 var
   d, nd: TTyRichParaData;
@@ -6252,10 +6284,12 @@ begin
   if (d = nil) and (Doc.FLoader <> nil) then d := Doc.DataOf(AIndex);
   Undo.AddOld(d);
   Result := d;
+  // spans given: a paragraph outside them stays, one inside is formatted whole
+  if (Spans.Last <> nil) and not TyRichSpanHolds(Spans, AIndex) then Exit;
   // a row that holds a nested table stays as the file has it
   if Doc.FixedData(d) then Exit;
   r := Doc.RunsOfData(d);
-  whole := (AIndex > K) and (AIndex < Last);
+  whole := (Spans.Last <> nil) or ((AIndex > K) and (AIndex < Last));
   runs := nil;
   n := 0;
   { A field's marks and the characters of its result keep their look (a result is read-only):
@@ -6347,6 +6381,8 @@ begin
   d := TTyRichParaData(AData);
   if (d = nil) and (Doc.FLoader <> nil) then d := Doc.DataOf(AIndex);
   Undo.AddOld(d);
+  // spans given: a paragraph outside them stays
+  if (Spans.Last <> nil) and not TyRichSpanHolds(Spans, AIndex) then Exit(d);
   // a row that holds a nested table stays as the file has it; so does a paragraph whose
   // paragraph mark is a field's result's (it is read-only)
   if Doc.FixedData(d) or (Doc.EndDepthOfData(d) > 0) then Exit(d);
@@ -7184,6 +7220,124 @@ begin
   c.FirstPara := AFirstPara;
   c.OldParaCount := ALastPara - AFirstPara + 1;
   c.NewParaCount := c.OldParaCount;
+  Result.FChange := c;
+  Notify(c);
+end;
+
+{ The change of a format over paragraphs AFirst .. ALast. }
+function FormatChangeOf(AText: TTyRichText; AFirst, ALast: Integer): TTyRichChange;
+begin
+  Result := Default(TTyRichChange);
+  Result.Pos := AText.ParaStart(AFirst);
+  Result.Kinds := [rckFormat];
+  Result.OldLen := AText.ParaStart(ALast) + AText.ParaLength(ALast) - Result.Pos;
+  Result.NewLen := Result.OldLen;
+  Result.FirstPara := AFirst;
+  Result.OldParaCount := ALast - AFirst + 1;
+  Result.NewParaCount := Result.OldParaCount;
+end;
+
+function SpansInText(const ASpans: TTyRichParaSpans; ACount: Integer): Boolean;
+var
+  i: Integer;
+begin
+  Result := (Length(ASpans.First) > 0) and (Length(ASpans.First) = Length(ASpans.Last));
+  if not Result then Exit;
+  for i := 0 to High(ASpans.First) do
+    if (ASpans.First[i] < 0) or (ASpans.Last[i] < ASpans.First[i]) or
+       (ASpans.Last[i] >= ACount) or ((i > 0) and (ASpans.First[i] <= ASpans.Last[i - 1])) then
+      Exit(False);
+end;
+
+function TTyRichDocument.ApplyCharFormatParas(const ASpans: TTyRichParaSpans;
+  AMask: TTyCharFormatMask; const AValue: TTyCharFormat;
+  AKeepNone: TTyCharFormatMask): TTyRichUndoData;
+var
+  c: TTyRichChange;
+  w: TTyRichCharWalk;
+  k, last: Integer;
+begin
+  if not SpansInText(ASpans, FText.ParaCount) then
+    raise ETyRichModel.Create('Paragraph spans out of order or range');
+  k := ASpans.First[0];
+  last := ASpans.Last[High(ASpans.Last)];
+  c := Default(TTyRichChange);
+  c.Pos := FText.ParaStart(k);
+  Result := NewUndo(c);
+  if AMask = [] then Exit;
+  w := TTyRichCharWalk.Create;
+  try
+    try
+      w.Doc := Self;
+      w.Undo := Result;
+      w.K := k;
+      w.Last := last;
+      w.Mask := AMask;
+      w.Value := AValue;
+      w.KeepNone := AKeepNone * [cffFontName, cffSize];
+      w.Spans := ASpans;
+      w.Spans.Cur := 0;
+      Result.FFirstPara := k;
+      FText.MapParaData(k, last, @w.Map);
+      Result.SealOld;
+      if not w.Changed then
+      begin
+        Result.FChange := c;
+        Exit;
+      end;
+    except
+      Result.Free;
+      raise;
+    end;
+  finally
+    w.Free;
+  end;
+  c := FormatChangeOf(FText, k, last);
+  Result.FChange := c;
+  Notify(c);
+end;
+
+function TTyRichDocument.ApplyParaFormatParas(const ASpans: TTyRichParaSpans;
+  AMask: TTyParaFormatMask; const AValue: TTyParaFormat): TTyRichUndoData;
+var
+  c: TTyRichChange;
+  w: TTyRichParaWalk;
+  k, last: Integer;
+begin
+  if not SpansInText(ASpans, FText.ParaCount) then
+    raise ETyRichModel.Create('Paragraph spans out of order or range');
+  k := ASpans.First[0];
+  last := ASpans.Last[High(ASpans.Last)];
+  c := Default(TTyRichChange);
+  c.Pos := FText.ParaStart(k);
+  Result := NewUndo(c);
+  if AMask = [] then Exit;
+  w := TTyRichParaWalk.Create;
+  try
+    try
+      w.Doc := Self;
+      w.Undo := Result;
+      w.First := k;
+      w.Mask := AMask;
+      w.Value := AValue;
+      w.Spans := ASpans;
+      w.Spans.Cur := 0;
+      Result.FFirstPara := k;
+      FText.MapParaData(k, last, @w.Map);
+      Result.SealOld;
+      if not w.Changed then
+      begin
+        Result.FChange := c;
+        Exit;
+      end;
+    except
+      Result.Free;
+      raise;
+    end;
+  finally
+    w.Free;
+  end;
+  c := FormatChangeOf(FText, k, last);
   Result.FChange := c;
   Notify(c);
 end;
@@ -12252,6 +12406,22 @@ function TTyRichCommand.ApplyParaFormat(ADoc: TTyRichDocument; AFirstPara, ALast
 begin
   CheckRunning(ADoc);
   Result := Keep(ADoc.ApplyParaFormat(AFirstPara, ALastPara, AMask, AValue));
+end;
+
+function TTyRichCommand.ApplyCharFormatParas(ADoc: TTyRichDocument;
+  const ASpans: TTyRichParaSpans; AMask: TTyCharFormatMask; const AValue: TTyCharFormat;
+  AKeepNone: TTyCharFormatMask): TTyRichChange;
+begin
+  CheckRunning(ADoc);
+  Result := Keep(ADoc.ApplyCharFormatParas(ASpans, AMask, AValue, AKeepNone));
+end;
+
+function TTyRichCommand.ApplyParaFormatParas(ADoc: TTyRichDocument;
+  const ASpans: TTyRichParaSpans; AMask: TTyParaFormatMask;
+  const AValue: TTyParaFormat): TTyRichChange;
+begin
+  CheckRunning(ADoc);
+  Result := Keep(ADoc.ApplyParaFormatParas(ASpans, AMask, AValue));
 end;
 
 function TTyRichCommand.MarkTable(ADoc: TTyRichDocument; AFirstPara: Integer;

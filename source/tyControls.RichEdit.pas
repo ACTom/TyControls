@@ -2095,7 +2095,12 @@ type
       cell in document order (AFirst[i] .. ALast[i]), the first AMax of them (AWhole False:
       there are more); False: the one range itself. }
     function FormatCellSpans(AStart, ALen: TTyRichPos; out AFirst, ALast: TIntegerDynArray;
-      out AWhole: Boolean; AMax: Integer = MaxInt): Boolean;
+      out AWhole: Boolean; AMax: Integer = MaxInt; AReading: Boolean = False): Boolean;
+    { [AStart, AStart + ALen) is the selection and one of its ends is outside a table (the
+      rows it touches show whole): the range grown to those rows' first and last character -
+      the text outside as selected and every cell of the rows, what a format acts on and its
+      readings read. Else as it is. }
+    procedure FormatRangeOf(var AStart, ALen: TTyRichPos);
     procedure CopyCells(const AArea: TTyRichCellArea);
     function CellsFlavours(const AArea: TTyRichCellArea; out ARtf: RawByteString;
       out AText: string): Boolean;
@@ -2962,8 +2967,10 @@ type
       it, adding rows below and leaving out what passes the columns (told once). }
     function SelectedCells: TTyRichCellRange;
     { With cells selected (both ends of the selection in the table): the first paragraph of the
-      first selected cell in reading order - the paragraph the formats' readings
-      (SelAttributes, Paragraph) are taken from; -1 when the selection is no cells. }
+      first selected cell in reading order a format reaches - the paragraph the formats'
+      readings (SelAttributes, Paragraph) are taken from; with rows reached from outside the
+      table from inside it, the first paragraph of the first row; -1 otherwise (the
+      selection's start is where the readings begin). }
     function SelectedCellsFirstParagraph: Integer;
     { The grid of the table at ATablePos (nil: no table there): its columns are the union of
       every cell's edges, each cell covers one or more of them and one or more rows - merge
@@ -3825,9 +3832,11 @@ type
     function ChangeListLevel(ADelta: Integer): Boolean;
   private
     { The paragraphs of each cell of AArea (VisitArea's order): AFirst[i] .. ALast[i] - the
-      first AMax cells; False: there are more (the walk stopped there). }
+      first AMax cells; False: there are more (the walk stopped there). AReading: a cell that
+      continues a merge (across or down) is left out - the merged cell is read once, in its
+      first cell. }
     function AreaParaSpans(const AArea: TTyRichCellArea; out AFirst, ALast: TIntegerDynArray;
-      AMax: Integer = MaxInt): Boolean;
+      AMax: Integer = MaxInt; AReading: Boolean = False): Boolean;
     // Tab (ADeeper) or Shift+Tab at a list item's start or over whole items: its level moved
     function ListTab(ADeeper: Boolean): Boolean;
     { The place's half of CanFormatCharacters / CanFormatParagraphs (AParagraphs) and of their
@@ -14330,7 +14339,7 @@ end;
 function TTyCustomRichEdit.RangeConsistency(AStart, ALen: TTyRichPos): TTyCharFormatMask;
 var
   t: TTyRichText;
-  s, e: TTyRichPos;
+  s, e, s0, n0: TTyRichPos;
   first, last, j: Integer;
   fs, ls: TIntegerDynArray;
   cells, whole: Boolean;
@@ -14397,9 +14406,15 @@ begin
   FConsBaseId := -1;
   FConsMask := CAllCharFields;
   ConsistencyBegin;
-  cells := FormatCellSpans(AStart, ALen, fs, ls, whole, CRichFormatQueryParas);
+  cells := FormatCellSpans(AStart, ALen, fs, ls, whole, CRichFormatQueryParas, True);
   if not cells then
-    Part(AStart, AStart + ALen)
+  begin
+    // (rows reached from outside a table: the range a format acts on)
+    s0 := AStart;
+    n0 := ALen;
+    FormatRangeOf(s0, n0);
+    Part(s0, s0 + n0);
+  end
   else
   begin
     // selected cells: each cell's characters, its end mark with them (what a format formats)
@@ -14413,6 +14428,9 @@ begin
   end;
   // cut short: what was not proven the same is reported as not (a lower bound)
   if FConsCut then Result := [] else Result := FConsMask;
+  { (inside the document's update the view reads no cells - CellArea - and the content state
+    does not change at its end: an answer then is not the selection's, not kept) }
+  if ViewBehind then Exit;
   FCharConsValid := True;
   FCharConsStart := AStart;
   FCharConsLen := ALen;
@@ -14460,12 +14478,17 @@ var
   first, last, j: Integer;
   fs, ls: TIntegerDynArray;
   cells, whole: Boolean;
+  s0, n0: TTyRichPos;
 begin
   Result := All;
-  ParasOfRange(AStart, ALen, first, last);
+  // (rows reached from outside a table: the range a format acts on)
+  s0 := AStart;
+  n0 := ALen;
+  FormatRangeOf(s0, n0);
+  ParasOfRange(s0, n0, first, last);
   if FParaConsValid and (FParaConsStart = AStart) and (FParaConsLen = ALen) and
     (FParaConsState = FDoc.ContentState) then Exit(FParaConsResult);
-  cells := FormatCellSpans(AStart, ALen, fs, ls, whole, CRichFormatQueryParas);
+  cells := FormatCellSpans(AStart, ALen, fs, ls, whole, CRichFormatQueryParas, True);
   if not cells and (last <= first) then Exit;
   FParaConsHave := False;
   FParaConsMask := All;
@@ -14487,6 +14510,8 @@ begin
     if not whole then FConsCut := True;
   end;
   if FConsCut then Result := [] else Result := FParaConsMask;
+  // (not kept inside the document's update: see RangeConsistency)
+  if ViewBehind then Exit;
   FParaConsValid := True;
   FParaConsStart := AStart;
   FParaConsLen := ALen;
@@ -15100,6 +15125,8 @@ begin
     RunApiEdit(AreaCellCommand(CellArea, False, AMask, AValue, keep, [], Default(TTyParaFormat)), ALen);
     Exit;
   end;
+  // (the selection over rows reached from outside a table: those rows whole)
+  FormatRangeOf(AStart, ALen);
   RunApiEdit(TTyRichSetCharFormat.Create(TyRichRange(AStart, ALen), AMask, AValue, keep), ALen);
 end;
 
@@ -15115,6 +15142,7 @@ begin
     RunApiEdit(AreaCellCommand(CellArea, True, [], Default(TTyCharFormat), [], AMask, AValue), ALen);
     Exit;
   end;
+  FormatRangeOf(AStart, ALen);
   ParasOfRange(AStart, ALen, first, last);
   RunApiEdit(TTyRichSetParaFormat.Create(first, last, AMask, AValue), ALen);
 end;
@@ -21897,6 +21925,7 @@ type
     Count: Integer;
     Limit: Integer;
     Stop: Boolean;
+    Reading: Boolean;
     procedure Clear(ARowNo, ACol, AFirst, ALast: Integer);
     procedure Format(ARowNo, ACol, AFirst, ALast: Integer);
     procedure Take(ARowNo, ACol, AFirst, ALast: Integer);
@@ -21906,8 +21935,16 @@ type
 procedure TTyCellGather.Span(ARowNo, ACol, AFirst, ALast: Integer);
 var
   n: Integer;
+  c: TTyRichCell;
 begin
   if Stop then Exit;
+  if Reading then
+  begin
+    c := Doc.CellAt(AFirst);
+    if (c <> nil) and ((TyRichCellVMerge(c.Row, c.Index) = rcmContinue) or
+       (TyRichCellHMerge(c.Row, c.Index) = rcmContinue)) then
+      Exit;
+  end;
   // a cell past the limit: the walk ends, the cells are not all
   if Count >= Limit then
   begin
@@ -21927,7 +21964,7 @@ begin
 end;
 
 function TTyCustomRichEdit.AreaParaSpans(const AArea: TTyRichCellArea; out AFirst,
-  ALast: TIntegerDynArray; AMax: Integer): Boolean;
+  ALast: TIntegerDynArray; AMax: Integer; AReading: Boolean): Boolean;
 var
   g: TTyCellGather;
 begin
@@ -21936,6 +21973,7 @@ begin
   g := TTyCellGather.Create;
   try
     g.Doc := FDoc;
+    g.Reading := AReading;
     g.Limit := Math.Max(1, AMax);
     VisitArea(FDoc, AArea, @g.Span, @g.Stop);
     Result := not g.Stop;
@@ -21987,22 +22025,56 @@ begin
 end;
 
 function TTyCustomRichEdit.FormatCellSpans(AStart, ALen: TTyRichPos; out AFirst,
-  ALast: TIntegerDynArray; out AWhole: Boolean; AMax: Integer): Boolean;
+  ALast: TIntegerDynArray; out AWhole: Boolean; AMax: Integer; AReading: Boolean): Boolean;
 begin
   AFirst := nil;
   ALast := nil;
   AWhole := True;
   Result := CellsAreTheSelection(AStart, ALen);
-  if Result then AWhole := AreaParaSpans(CellArea, AFirst, ALast, AMax);
+  if Result then AWhole := AreaParaSpans(CellArea, AFirst, ALast, AMax, AReading);
+end;
+
+procedure TTyCustomRichEdit.FormatRangeOf(var AStart, ALen: TTyRichPos);
+var
+  a: TTyRichCellArea;
+  t: TTyRichText;
+  rs, re: TTyRichPos;
+begin
+  if (ALen <= 0) or (AStart <> GetSelStart) or (ALen <> GetSelLength) then Exit;
+  a := CellArea;
+  if not a.Range.InTable or not a.Outside or (a.FirstPara < 0) then Exit;
+  t := FDoc.Text;
+  rs := t.ParaStart(a.FirstPara);
+  // (after the last row's last end mark)
+  re := Math.Min(t.ParaStart(a.LastPara) + t.ParaLength(a.LastPara) + 1, t.Length);
+  if rs < AStart then
+  begin
+    ALen := ALen + AStart - rs;
+    AStart := rs;
+  end;
+  if re > AStart + ALen then ALen := re - AStart;
 end;
 
 function TTyCustomRichEdit.SelectedCellsFirstParagraph: Integer;
 var
-  f, l: Integer;
+  fs, ls: TIntegerDynArray;
+  s, n: TTyRichPos;
 begin
   Result := -1;
-  if not HasSelection or not CellsAreTheSelection(GetSelStart, GetSelLength) then Exit;
-  if FirstAreaCell(CellArea, f, l) then Result := f;
+  if not HasSelection then Exit;
+  s := GetSelStart;
+  n := GetSelLength;
+  if CellsAreTheSelection(s, n) then
+  begin
+    // the first cell a format reaches and is read in (a merged cell's continuation, a row
+    // that holds a nested table: none)
+    AreaParaSpans(CellArea, fs, ls, 1, True);
+    if Length(fs) > 0 then Result := fs[0];
+    Exit;
+  end;
+  // rows reached from outside the table: the first paragraph of the grown range
+  FormatRangeOf(s, n);
+  if s <> GetSelStart then Result := FDoc.Text.ParaOfPos(s);
 end;
 
 function TTyCustomRichEdit.AreaCellCommand(const AArea: TTyRichCellArea; AParas: Boolean;
@@ -22010,7 +22082,27 @@ function TTyCustomRichEdit.AreaCellCommand(const AArea: TTyRichCellArea; AParas:
   AMaskP: TTyParaFormatMask; const APara: TTyParaFormat): TTyRichCommand;
 var
   g: TTyCellGather;
+  fs, ls: TIntegerDynArray;
+  spans: TTyRichParaSpans;
+  i: Integer;
 begin
+  { The cells' paragraphs as one walk (one record, one change however many cells); a list
+    restart, which each cell begins again, cell by cell }
+  AreaParaSpans(AArea, fs, ls);
+  if (Length(fs) > 0) and not (AParas and (pffListRestart in AMaskP)) then
+  begin
+    spans := Default(TTyRichParaSpans);
+    SetLength(spans.First, Length(fs));
+    SetLength(spans.Last, Length(fs));
+    for i := 0 to High(fs) do
+    begin
+      spans.First[i] := fs[i];
+      spans.Last[i] := ls[i];
+    end;
+    if AParas then Result := TTyRichSetCellsParaFormat.Create(spans, AMaskP, APara)
+    else Result := TTyRichSetCellsCharFormat.Create(spans, AMaskC, AChar, AKeep);
+    Exit;
+  end;
   g := TTyCellGather.Create;
   try
     g.Doc := FDoc;
@@ -25830,6 +25922,7 @@ var
   life: TTyRichLife;
   r: Boolean;
   first, last: Integer;
+  s, n: TTyRichPos;
   place: TTyRichEditPlace;
   reason: string;
 
@@ -25867,7 +25960,11 @@ begin
       Exit;
     end;
   end;
-  ParasOfRange(GetSelStart, GetSelLength, first, last);
+  // (rows reached from outside a table: every paragraph of them, as they show)
+  s := GetSelStart;
+  n := GetSelLength;
+  FormatRangeOf(s, n);
+  ParasOfRange(s, n, first, last);
   place := Default(TTyRichEditPlace);
   place.Anchor := CRichPlaceStays;
   place.Caret := CRichPlaceStays;
@@ -25886,6 +25983,7 @@ var
   area: TTyRichCellArea;
   fs, ls: TIntegerDynArray;
   comp: TTyRichCompositeCommand;
+  s, n: TTyRichPos;
 
   procedure Work;
   var
@@ -25934,7 +26032,11 @@ begin
   end
   else
   begin
-    ParasOfRange(GetSelStart, GetSelLength, first, last);
+    // (rows reached from outside a table: every paragraph of them, as they show)
+    s := GetSelStart;
+    n := GetSelLength;
+    FormatRangeOf(s, n);
+    ParasOfRange(s, n, first, last);
     FDoc.BeginRead;
     try
       for k := first to last do
@@ -26010,6 +26112,8 @@ begin
   t := FDoc.Text;
   s := GetSelStart;
   n := GetSelLength;
+  // (rows reached from outside a table: the range the format acts on)
+  FormatRangeOf(s, n);
   field := False;
   fixed := False;
   if FormatCellSpans(s, n, fs, ls, whole, CRichFormatQueryParas) then
@@ -26151,6 +26255,8 @@ begin
     ApiCharFormat(FCaret, 0, AMask, AValue);
     Exit(True);
   end;
+  // rows reached from outside a table: they are formatted whole, as they show
+  FormatRangeOf(s, n);
   // a name or a size that is the base's: the text keeps none of its own (ApiCharFormat's rule)
   keep := [];
   if AMask * [cffFontName, cffSize] <> [] then

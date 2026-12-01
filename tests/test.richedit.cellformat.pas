@@ -13,7 +13,7 @@ unit test.richedit.cellformat;
 interface
 
 uses
-  Classes, SysUtils, Graphics, Controls, Math, fpcunit, testregistry, tyControls.Controller,
+  Classes, SysUtils, Types, Graphics, Controls, Math, fpcunit, testregistry, tyControls.Controller,
   tyControls.RichEdit.Text, tyControls.RichEdit.Model, tyControls.RichEdit.Commands,
   tyControls.RichEdit.Attrs, tyControls.RichEdit.TableSel, tyControls.RichEdit.Layout,
   tyControls.RichEdit, tyControls.RichEdit.Builder, tyControls.RichEdit.Actions,
@@ -60,6 +60,11 @@ type
     procedure CheckUnchanged(const AMsg: string);
     procedure ApplyFour(const AMsg: string);
     function CentredPara(APara: Integer): Boolean;
+    // the mouse pressed at character APress's left edge, let go at ARelease's
+    procedure DragChars(APress, ARelease: TTyRichPos);
+    procedure LoadRtf(const S: RawByteString);
+    function ExpectRows(R0, R1: Integer; AFrom, ATo: TTyRichPos): TBooleanDynArray;
+    procedure CheckBoldExactly(const AMsg: string; const AExpect: TBooleanDynArray);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -77,6 +82,15 @@ type
     procedure TestTextInsideOneCellIsText;
     procedure TestReadOnlyRefuses;
     procedure TestTwoHundredRowsAreOneChange;
+    procedure TestRowsReachedFromAbove;
+    procedure TestRowsReachedFromBelow;
+    procedure TestRedoFormatsTheSameCells;
+    procedure TestARectangleDraggedBackwards;
+    procedure TestReadingsOverAMergedCell;
+    procedure TestReadingsPassOverANestedRow;
+    procedure TestAReadingInsideAnUpdate;
+    procedure TestAnEmptyLastParagraphTakesTheFormat;
+    procedure TestAColumnOfTenThousandRows;
   end;
 
 implementation
@@ -749,6 +763,427 @@ begin
   AssertTrue('the last cell''s last character', fsBold in FormatAt(CellTextEnd(199, 3) - 1).Style);
   AssertFalse('before', fsBold in FormatAt(0).Style);
   AssertFalse('after', fsBold in FormatAt(t.Length - 1).Style);
+end;
+
+{ ---- more fixture ---- }
+
+procedure TTyRichCellFormatTest.DragChars(APress, ARelease: TTyRichPos);
+var
+  a, b: TRect;
+begin
+  FRich.UpdateView;
+  a := FRich.PositionRect(APress, False);
+  b := FRich.PositionRect(ARelease, False);
+  FRich.Press(a.Left, (a.Top + a.Bottom) div 2);
+  FRich.MoveTo(b.Left + 1, (b.Top + b.Bottom) div 2);
+  FRich.Release(b.Left + 1, (b.Top + b.Bottom) div 2);
+  AssertEquals('the drag''s caret', ARelease, FRich.CaretIndex);
+  AssertEquals('the drag''s other end', Math.Min(APress, ARelease), FRich.SelStart);
+end;
+
+procedure TTyRichCellFormatTest.LoadRtf(const S: RawByteString);
+var
+  m: TBytesStream;
+  x: TBytes;
+begin
+  x := nil;
+  SetLength(x, Length(S));
+  Move(S[1], x[0], Length(S));
+  m := TBytesStream.Create(x);
+  try
+    FRich.LoadFromStream(m);
+  finally
+    m.Free;
+  end;
+  FRich.FinishLoading;
+  FRich.Document.ClearUndo;
+  FRich.UpdateView;
+end;
+
+// every character of rows R0 .. R1 of the table, and AFrom .. ATo - 1
+function TTyRichCellFormatTest.ExpectRows(R0, R1: Integer; AFrom, ATo: TTyRichPos): TBooleanDynArray;
+var
+  t: TTyRichText;
+  p: TTyRichPos;
+  r, c: Integer;
+begin
+  t := FRich.Document.Text;
+  Result := nil;
+  SetLength(Result, t.Length + 1);
+  for r := R0 to R1 do
+    for c := 0 to 3 do
+      for p := CellStart(r, c) to CellTextEnd(r, c) - 1 do Result[p] := True;
+  for p := AFrom to ATo - 1 do Result[p] := True;
+end;
+
+procedure TTyRichCellFormatTest.CheckBoldExactly(const AMsg: string; const AExpect: TBooleanDynArray);
+var
+  t: TTyRichText;
+  k: Integer;
+  p, ps: TTyRichPos;
+  missed, changed: string;
+begin
+  t := FRich.Document.Text;
+  missed := '';
+  changed := '';
+  for k := 0 to t.ParaCount - 1 do
+  begin
+    ps := t.ParaStart(k);
+    for p := ps to ps + t.ParaLength(k) - 1 do
+      if AExpect[p] then
+      begin
+        if not (fsBold in FormatAt(p).Style) then
+          missed := missed + Format(' %s[%d]', [t.GetText(ps, t.ParaLength(k)), p - ps]);
+      end
+      else if FBefore[p] <> FormatIdAt(p) then
+        changed := changed + Format(' %s[%d]', [t.GetText(ps, t.ParaLength(k)), p - ps]);
+  end;
+  AssertTrue(Format('%s: shown selected, not formatted:%s; not shown selected, changed:%s',
+    [AMsg, missed, changed]), (missed = '') and (changed = ''));
+end;
+
+procedure SetBoldRange(ADoc: TTyRichDocument; AFrom, ATo: TTyRichPos);
+var
+  f: TTyCharFormat;
+begin
+  f := TyDefaultCharFormat;
+  f.Style := [fsBold];
+  ADoc.Execute(TTyRichSetCharFormat.Create(TyRichRange(AFrom, ATo - AFrom), [cffBold], f, []));
+end;
+
+{ ---- rows reached from outside the table ---- }
+
+{ From 'before' into C4 (and the other way round): the screen shows 'before' from the press on
+  and every cell of rows 1 .. 4 selected - a format reaches exactly that (D4, after the place
+  let go in C4, too), a paragraph format every paragraph of those rows, and the readings read
+  that (D4 bold beforehand: not the same throughout). }
+procedure TTyRichCellFormatTest.TestRowsReachedFromAbove;
+var
+  t: TTyRichText;
+  expect: TBooleanDynArray;
+  k, pass: Integer;
+  a, b: TTyRichPos;
+begin
+  for pass := 0 to 1 do
+  begin
+    MakePriceTable;
+    t := FRich.Document.Text;
+    SetBoldRange(FRich.Document, CellStart(3, 3), CellStart(3, 3) + 1);
+    FRich.Document.ClearUndo;
+    Snapshot;
+    a := 2;
+    b := CellStart(3, 2) + 1;
+    if pass = 0 then DragChars(a, b) else DragChars(b, a);
+    AssertTrue('rows', FRich.SelectedCells.InTable);
+    AssertFalse('bold: the first character is not', FRich.SelAttributes.Bold);
+    AssertFalse(Format('pass %d: D4 is bold, the rest not: not the same', [pass]),
+      caBold in FRich.SelAttributes.ConsistentAttributes);
+    expect := ExpectRows(0, 3, 2, t.ParaLength(0));
+    AssertTrue('bold ran', Run(TTyRichEditBold));
+    CheckBoldExactly(Format('pass %d', [pass]), expect);
+    AssertTrue('bold throughout now', caBold in FRich.SelAttributes.ConsistentAttributes);
+    FRich.Undo;
+    CheckUnchanged('undone');
+    AssertTrue('centre ran', Run(TTyRichEditAlignCenter));
+    for k := 0 to t.ParaCount - 1 do
+      if (k = 0) or ((k >= CellFirst(0, 0)) and (k <= CellLast(3, 3))) then
+        AssertTrue(Format('pass %d: paragraph %d centred', [pass, k]), CentredPara(k))
+      else
+        AssertEquals(Format('pass %d: paragraph %d as it was', [pass, k]), FBeforePara[k],
+          FRich.Document.ParaFormatOf(k));
+    AssertTrue('centred throughout', cpaAlignment in FRich.Paragraph.ConsistentAttributes);
+  end;
+end;
+
+{ From inside A3 down into 'after' (and the other way round): A3's first half, before the press,
+  is shown selected - every cell of rows 3 .. 5 and 'after' up to the place let go. }
+procedure TTyRichCellFormatTest.TestRowsReachedFromBelow;
+var
+  t: TTyRichText;
+  expect: TBooleanDynArray;
+  pass: Integer;
+  a, b, af: TTyRichPos;
+begin
+  for pass := 0 to 1 do
+  begin
+    MakePriceTable;
+    t := FRich.Document.Text;
+    SetBoldRange(FRich.Document, CellStart(2, 0), CellStart(2, 0) + 1);
+    FRich.Document.ClearUndo;
+    Snapshot;
+    af := t.ParaStart(t.ParaCount - 1);
+    a := CellStart(2, 0) + 1;
+    b := af + 2;
+    if pass = 0 then DragChars(a, b) else DragChars(b, a);
+    AssertTrue('rows', FRich.SelectedCells.InTable);
+    AssertTrue(Format('pass %d: the first character shown selected is bold', [pass]),
+      FRich.SelAttributes.Bold);
+    AssertFalse(Format('pass %d: not the same', [pass]),
+      caBold in FRich.SelAttributes.ConsistentAttributes);
+    expect := ExpectRows(2, 4, af, af + 2);
+    AssertTrue('bold ran', Run(TTyRichEditBold));
+    CheckBoldExactly(Format('pass %d', [pass]), expect);
+  end;
+end;
+
+{ ---- more of the rectangle ---- }
+
+// undone and done again: the same cells, all of each, and no others
+procedure TTyRichCellFormatTest.TestRedoFormatsTheSameCells;
+const
+  Sel: array[0..8] of TPoint = ((X: 1; Y: 1), (X: 2; Y: 1), (X: 3; Y: 1), (X: 1; Y: 2),
+    (X: 2; Y: 2), (X: 3; Y: 2), (X: 1; Y: 3), (X: 2; Y: 3), (X: 3; Y: 3));
+var
+  i: Integer;
+begin
+  MakePriceTable;
+  Snapshot;
+  Drag(1, 1, 3, 3);
+  ApplyFour('B2:D4');
+  for i := 1 to 4 do FRich.Undo;
+  CheckUnchanged('undone');
+  for i := 1 to 4 do FRich.Redo;
+  CheckFormattedExactly('redone', Sel);
+end;
+
+{ Dragged from D4's last character up to B2: the caret before the anchor. The same nine cells;
+  after the format the selection is the same - its ends and its rectangle. }
+procedure TTyRichCellFormatTest.TestARectangleDraggedBackwards;
+var
+  s, n: TTyRichPos;
+  g: TTyRichCellRange;
+begin
+  MakePriceTable;
+  Snapshot;
+  DragChars(CellTextEnd(3, 3) - 1, CellStart(1, 1) + 1);
+  AssertTrue('the caret before the anchor', FRich.CaretIndex = FRich.SelStart);
+  g := FRich.SelectedCells;
+  AssertTrue('cells', g.InTable);
+  AssertEquals('row 0', 1, g.Row0);
+  AssertEquals('col 0', 1, g.Col0);
+  AssertEquals('row 1', 3, g.Row1);
+  AssertEquals('col 1', 3, g.Col1);
+  s := FRich.SelStart;
+  n := FRich.SelLength;
+  ApplyFour('D4 to B2');
+  CheckFormattedExactly('D4 to B2', [Point(1, 1), Point(2, 1), Point(3, 1), Point(1, 2),
+    Point(2, 2), Point(3, 2), Point(1, 3), Point(2, 3), Point(3, 3)]);
+  AssertEquals('the selection''s start kept', s, FRich.SelStart);
+  AssertEquals('its length kept', n, FRich.SelLength);
+  AssertEquals('the caret kept', s, FRich.CaretIndex);
+  g := FRich.SelectedCells;
+  AssertEquals('row 0 kept', 1, g.Row0);
+  AssertEquals('col 0 kept', 1, g.Col0);
+  AssertEquals('row 1 kept', 3, g.Row1);
+  AssertEquals('col 1 kept', 3, g.Col1);
+end;
+
+{ 'Morning' (merged over two rows), 'Reading' and 'Music' bold and centred: the rectangle from
+  'Morning' to 'Music' reads bold and centred throughout - the cell 'Morning' continues into
+  is part of it, not a cell of its own. }
+procedure TTyRichCellFormatTest.TestReadingsOverAMergedCell;
+var
+  t: TTyRichText;
+  d: TTyRichDocument;
+  p: TTyParaFormat;
+  i, k: Integer;
+const
+  Names: array[0..2] of string = ('Morning', 'Reading', 'Music');
+begin
+  MakeMergedTable;
+  d := FRich.Document;
+  t := d.Text;
+  p := TyDefaultParaFormat;
+  p.Align := paraCenter;
+  for i := 0 to 2 do
+  begin
+    k := ParaOfText(Names[i]);
+    SetBoldRange(d, t.ParaStart(k), t.ParaStart(k) + t.ParaLength(k));
+    d.Execute(TTyRichSetParaFormat.Create(k, k, [pffAlign], p));
+  end;
+  FRich.UpdateView;
+  FRich.SelStart := t.ParaStart(ParaOfText('Morning')) + 2;
+  FRich.SelLength := t.ParaStart(ParaOfText('Music')) + 2 - FRich.SelStart;
+  AssertTrue('cells', FRich.SelectedCells.InTable);
+  AssertTrue('bold', FRich.SelAttributes.Bold);
+  AssertTrue('bold throughout', caBold in FRich.SelAttributes.ConsistentAttributes);
+  AssertTrue('centred', FRich.Paragraph.ParaAlign = paraCenter);
+  AssertTrue('centred throughout', cpaAlignment in FRich.Paragraph.ConsistentAttributes);
+  // Bold's press takes it off: all of it was bold
+  AssertTrue('bold ran', Run(TTyRichEditBold));
+  AssertFalse('Morning plain now', fsBold in FormatAt(t.ParaStart(ParaOfText('Morning'))).Style);
+  AssertFalse('Music plain now', fsBold in FormatAt(t.ParaStart(ParaOfText('Music'))).Style);
+end;
+
+{ The first row holds a nested table (its file's bytes: no format reaches it), the two below are
+  bold: the selection over the three rows reads what a format reaches - bold, the same
+  throughout - and Bold's press takes the bold off. }
+procedure TTyRichCellFormatTest.TestReadingsPassOverANestedRow;
+const
+  Nested = '{\rtf1 \trowd\cellx1000\cellx2000\pard\intbl a\cell \pard\intbl\itap2 x' +
+    '\nestcell{\*\nesttableprops\trowd\cellx500\nestrow}{\nonesttables\par}\pard\intbl\cell' +
+    '\row\trowd\cellx1000\cellx2000\pard\intbl{\b b1}\cell\pard\intbl{\b b2}\cell\row' +
+    '\trowd\cellx1000\cellx2000\pard\intbl{\b c1}\cell\pard\intbl{\b c2}\cell\row\pard after\par}';
+var
+  t: TTyRichText;
+  d: TTyRichDocument;
+begin
+  LoadRtf(Nested);
+  d := FRich.Document;
+  t := d.Text;
+  AssertTrue('a row that holds a nested table', d.CellAt(ParaOfText('a')).Row.HoldsNestedTable);
+  FRich.SelStart := t.ParaStart(ParaOfText('a'));
+  FRich.SelLength := t.ParaStart(ParaOfText('c2')) + 1 - FRich.SelStart;
+  AssertTrue('cells', FRich.SelectedCells.InTable);
+  AssertEquals('the first cell read', ParaOfText('b1'), FRich.SelectedCellsFirstParagraph);
+  AssertTrue('bold', FRich.SelAttributes.Bold);
+  AssertTrue('bold throughout', caBold in FRich.SelAttributes.ConsistentAttributes);
+  AssertTrue('bold ran', Run(TTyRichEditBold));
+  AssertFalse('b1 plain now', fsBold in FormatAt(t.ParaStart(ParaOfText('b1'))).Style);
+  AssertFalse('c2 plain now', fsBold in FormatAt(t.ParaStart(ParaOfText('c2'))).Style);
+end;
+
+{ A reading made while the document holds its changes back is not the one kept for the
+  selection after it: the cells B2:D4 bold, A3, A4 not - bold throughout, after the update. }
+procedure TTyRichCellFormatTest.TestAReadingInsideAnUpdate;
+var
+  r, c: Integer;
+begin
+  MakePriceTable;
+  for r := 1 to 3 do
+    for c := 1 to 3 do
+      SetBoldRange(FRich.Document, CellStart(r, c), CellTextEnd(r, c));
+  FRich.UpdateView;
+  FRich.SelStart := CellStart(1, 1) + 1;
+  FRich.SelLength := CellTextEnd(3, 3) - 1 - FRich.SelStart;
+  AssertTrue('cells', FRich.SelectedCells.InTable);
+  FRich.Document.BeginUpdate;
+  try
+    FRich.SelAttributes.ConsistentAttributes;
+    FRich.Paragraph.ConsistentAttributes;
+  finally
+    FRich.Document.EndUpdate;
+  end;
+  AssertTrue('bold throughout after the update',
+    caBold in FRich.SelAttributes.ConsistentAttributes);
+end;
+
+{ The cells' format reaches an empty paragraph even when it is the text's last (no separator
+  after it to put in a range): each paragraph of the spans is formatted whole. The builder
+  leaves no table at the very end of the text (checked here), so this is the walk's own
+  case. }
+procedure TTyRichCellFormatTest.TestAnEmptyLastParagraphTakesTheFormat;
+var
+  b: TTyRichBuilder;
+  d: TTyRichDocument;
+  t: TTyRichText;
+  spans: TTyRichParaSpans;
+  f: TTyCharFormat;
+begin
+  b := FRich.NewBuilder;
+  try
+    b.Text('before');
+    b.Table([1440, 1440]);
+    b.Cell.Text('w').Cell;
+    b.EndTable;
+    FRich.SetContent(b);
+  finally
+    b.Free;
+  end;
+  d := FRich.Document;
+  t := d.Text;
+  AssertTrue('a paragraph after the table', d.CellAt(t.ParaCount - 1) = nil);
+  // an empty paragraph that ends the text, in the spans
+  FRich.Lines.Text := 'a' + LineEnding + 'b';
+  // (new content: the document's text read again)
+  d := FRich.Document;
+  t := d.Text;
+  AssertTrue('b gone', d.Execute(TTyRichDelete.Create(t.ParaStart(1), 1)));
+  AssertEquals('the last paragraph empty', 0, t.ParaLength(1));
+  spans := Default(TTyRichParaSpans);
+  spans.First := [0];
+  spans.Last := [1];
+  f := TyDefaultCharFormat;
+  f.Style := [fsBold];
+  AssertTrue('formatted', d.Execute(TTyRichSetCellsCharFormat.Create(spans, [cffBold], f)));
+  AssertTrue('a bold', fsBold in FormatAt(0).Style);
+  AssertTrue('the empty last paragraph bold', fsBold in FormatAt(t.ParaStart(1)).Style);
+  d.Undo;
+  AssertFalse('undone', fsBold in FormatAt(t.ParaStart(1)).Style);
+end;
+
+type
+  TNoticeCounter = class
+    Count: Integer;
+    Next: TTyRichChangeEvent;
+    procedure Heard(Sender: TObject; const AChange: TTyRichChange);
+  end;
+
+procedure TNoticeCounter.Heard(Sender: TObject; const AChange: TTyRichChange);
+begin
+  Inc(Count);
+  if Assigned(Next) then Next(Sender, AChange);
+end;
+
+{ One column of a 10,000-row table selected: Bold is one command, one notice to the view (one
+  layout pass), one step. The time to the end of the layout and the step's memory are printed
+  when TY_CELLFMT_TIME is set. }
+procedure TTyRichCellFormatTest.TestAColumnOfTenThousandRows;
+const
+  Rows = 10000;
+var
+  d: TTyRichDocument;
+  f: TTyCharFormat;
+  counter: TNoticeCounter;
+  t0, t1: QWord;
+  notices, changes, steps: Integer;
+  depth: Integer;
+begin
+  MakeBigTable(Rows);
+  d := FRich.Document;
+  FRich.CaretIndex := CellStart(0, 1);
+  AssertTrue('the column', FRich.SelectColumn);
+  depth := d.UndoDepth;
+  f := TyDefaultCharFormat;
+  f.Style := [fsBold];
+  counter := TNoticeCounter.Create;
+  try
+    counter.Next := d.OnChange;
+    d.OnChange := @counter.Heard;
+    FRich.Changes := 0;
+    t0 := GetTickCount64;
+    AssertTrue('bold', FRich.ApplyCharacterFormat([cffBold], f));
+    t1 := GetTickCount64 - t0;
+    FRich.UpdateView;
+    t0 := GetTickCount64 - t0;
+    notices := counter.Count;
+    changes := FRich.Changes;
+    steps := d.UndoDepth;
+    d.OnChange := counter.Next;
+    if GetEnvironmentVariable('TY_CELLFMT_TIME') <> '' then
+    begin
+      WriteLn(StdErr, Format('  the command: %d ms', [t1]));
+      t1 := GetTickCount64;
+      SetBoldRange(d, CellStart(0, 0), CellTextEnd(Rows - 1, 3));
+      WriteLn(StdErr, Format('  one linear command over the whole table: %d ms',
+        [GetTickCount64 - t1]));
+      d.Undo;
+      WriteLn(StdErr, Format('bold over a column of %d rows: %d ms, %d notices, the step %.1f MB',
+        [Rows, t0, notices, d.UndoStep.MemSize / 1048576]));
+    end;
+    AssertEquals('one notice to the view', 1, notices);
+  finally
+    d.OnChange := counter.Next;
+    counter.Free;
+  end;
+  AssertEquals('one step', depth + 1, steps);
+  AssertEquals('one change', 1, changes);
+  // one record for the walk, not one a cell (a part a cell held 7 MB here)
+  AssertTrue(Format('the step holds %.1f MB', [d.UndoStep.MemSize / 1048576]),
+    d.UndoStep.MemSize < 2 * 1048576);
+  AssertTrue('the first cell', fsBold in FormatAt(CellStart(0, 1)).Style);
+  AssertTrue('the last cell', fsBold in FormatAt(CellStart(Rows - 1, 1)).Style);
+  AssertFalse('the column beside it', fsBold in FormatAt(CellStart(Rows - 1, 2)).Style);
 end;
 
 initialization
