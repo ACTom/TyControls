@@ -1078,10 +1078,15 @@ function TyRescaleChromeMetric(AValue, AFromPPI, AToPPI: Integer): Integer;
   monitor round trip is exact. Exported so the contract can be pinned directly; see
   TTitleBarDpiTest in tests/test.form.pas. }
 function TyTitleBarDeviceHeight(AForm: TCustomForm; ABar: TTyCustomTitleBar; APPI: Integer): Integer;
+{ Shows the image-list messages queued for TTyForms in the designer (tyControls.ImageDraw's
+  TyImageListWarningProc, as this unit installs it) now instead of when the application is next
+  idle. For the tests. }
+procedure TyFlushImageListWarnings;
 
 implementation
 
 uses
+  tyControls.ImageDraw,   // TyImageListWarningProc: a TTyForm's design-time message about Images
   tyControls.StyleModel   // ResolveOverride + TyMergeStyleSet: the ONE StyleOverride parse/merge
   {$IFDEF LCLCOCOA}, CocoaAll{$ENDIF}
   {$IFDEF WINDOWS}, strings{$ENDIF}   // StrComp(PAnsiChar) for the WM_SETTINGCHANGE area check
@@ -4610,7 +4615,103 @@ begin
   inherited WindowState := wsNormal;   // not ours: that would undo the engine's maximize (#193)
 end;
 
+type
+  { The image-list messages for TTyForms in the designer, shown through ShowDesignWarning once
+    the application is idle: the hook runs from a Loaded, in the middle of the form's read, and
+    the message is modal. A form freed before then is forgotten (FreeNotification). }
+  TTyFormImageListWarnings = class(TComponent)
+  private
+    FTexts: TStringList;   // Objects = the form
+    FQueued: Boolean;
+    procedure Flush(Data: PtrInt);
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure Add(AForm: TTyForm; const AText: string);
+  end;
+
+var
+  GFormImageListWarnings: TTyFormImageListWarnings = nil;
+  { The handler this unit's replaced: it gets every root that is not a TTyForm in the designer. }
+  GPrevImageListHook: TTyImageListWarningProc = nil;
+
+constructor TTyFormImageListWarnings.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FTexts := TStringList.Create;
+end;
+
+destructor TTyFormImageListWarnings.Destroy;
+begin
+  if Application <> nil then Application.RemoveAsyncCalls(Self);
+  FTexts.Free;
+  inherited Destroy;
+end;
+
+procedure TTyFormImageListWarnings.Add(AForm: TTyForm; const AText: string);
+begin
+  if FTexts.IndexOfObject(AForm) < 0 then AForm.FreeNotification(Self);
+  FTexts.AddObject(AText, AForm);
+  if not FQueued and (Application <> nil) then
+  begin
+    FQueued := True;
+    Application.QueueAsyncCall(@Flush, 0);
+  end;
+end;
+
+procedure TTyFormImageListWarnings.Notification(AComponent: TComponent; Operation: TOperation);
+var
+  i: Integer;
+begin
+  inherited Notification(AComponent, Operation);
+  if Operation <> opRemove then Exit;
+  for i := FTexts.Count - 1 downto 0 do
+    if FTexts.Objects[i] = AComponent then FTexts.Delete(i);
+end;
+
+procedure TTyFormImageListWarnings.Flush(Data: PtrInt);
+var
+  f: TTyForm;
+  text: string;
+begin
+  FQueued := False;
+  { Each text is taken off BEFORE its message is shown: the message is modal, and a form read
+    meanwhile queues texts of its own. }
+  while FTexts.Count > 0 do
+  begin
+    f := TTyForm(FTexts.Objects[0]);
+    text := FTexts[0];
+    FTexts.Delete(0);
+    if FTexts.IndexOfObject(f) < 0 then f.RemoveFreeNotification(Self);
+    f.ShowDesignWarning(text);
+  end;
+end;
+
+procedure FormImageListWarning(ARoot: TComponent; const AText: string);
+begin
+  if (ARoot is TTyForm) and (csDesigning in ARoot.ComponentState) then
+  begin
+    if GFormImageListWarnings = nil then
+      GFormImageListWarnings := TTyFormImageListWarnings.Create(nil);
+    GFormImageListWarnings.Add(TTyForm(ARoot), AText);
+  end
+  else if Assigned(GPrevImageListHook) then
+    GPrevImageListHook(ARoot, AText);
+end;
+
+procedure TyFlushImageListWarnings;
+begin
+  if GFormImageListWarnings <> nil then GFormImageListWarnings.Flush(0);
+end;
+
 initialization
+  { A TTyForm in the designer says what to do about an Images reference of the wrong class in
+    its own words; any other root goes on to whoever was there before (the design-time package
+    installs one for those). Run time: tyControls.ImageDraw never calls it. }
+  GPrevImageListHook := TyImageListWarningProc;
+  TyImageListWarningProc := @FormImageListWarning;
   { Register for streaming so a TTyTitleBar dropped on a form persists/loads from
     the .lfm at RUNTIME. A form's own published fields resolve their class via RTTI,
     but an associated title bar may be an unnamed/owner-only object — without this,
@@ -4619,5 +4720,10 @@ initialization
   { Same streaming lesson for the associated menu bar (TTyForm.MenuBar): register it
     so an .lfm referencing it loads without EClassNotFound. }
   RegisterClass(TTyMenuBar);
+
+finalization
+  if TyImageListWarningProc = @FormImageListWarning then
+    TyImageListWarningProc := GPrevImageListHook;
+  FreeAndNil(GFormImageListWarnings);
 
 end.

@@ -651,6 +651,9 @@ type
     procedure Paint; override;
     procedure AlignControls(AControl: TControl; var ARect: TRect); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    { The form is read: the references Images / HotImages / DisabledImages refused in it are
+      reported (TyImageListGuardLoaded). }
+    procedure Loaded; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -2723,6 +2726,12 @@ begin
   end;
 end;
 
+procedure TTyCustomToolBar.Loaded;
+begin
+  inherited Loaded;
+  TyImageListGuardLoaded(Self);
+end;
+
 procedure TTyCustomToolBar.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
@@ -2733,9 +2742,19 @@ begin
     // dangling address that a freshly allocated collection could land on, and the next
     // pass would then mistake a tool's OWN collection for one of ours and overwrite it.
     if AComponent = FLentImages then FLentImages := nil;
-    // Same dangling-address reasoning as FImages: these are read on every tool paint.
-    if AComponent = FHotImages then FHotImages := nil;
-    if AComponent = FDisabledImages then FDisabledImages := nil;
+    // Same dangling-address reasoning as FImages: these are read on every tool paint. Their
+    // links come off first: opRemove also comes from RemoveComponent, the list then lives on,
+    // and the destructor, finding nil here, would leave a link that calls into a freed bar.
+    if AComponent = FHotImages then
+    begin
+      FHotImages.UnRegisterChanges(FHotLink);
+      FHotImages := nil;
+    end;
+    if AComponent = FDisabledImages then
+    begin
+      FDisabledImages.UnRegisterChanges(FDisabledLink);
+      FDisabledImages := nil;
+    end;
   end;
 end;
 

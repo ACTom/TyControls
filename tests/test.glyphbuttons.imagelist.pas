@@ -31,6 +31,9 @@ type
     procedure TestA3xFormLoadsWithTheReferencesDropped;
     procedure TestAtDesignTimeTheFormIsToldOnce;
     procedure TestARealListStillLoads;
+    procedure TestWithNoHookTheReferencesAreDroppedSilently;
+    procedure TestTheHookHearsEachFormOnceWithEveryReference;
+    procedure TestADesignedPlainFormDoesNotBlock;
   end;
 
   TGlyphButtonImageListTest = class(TTestCase)
@@ -44,6 +47,15 @@ type
     procedure TestAFreedListIsLetGo;
     procedure TestAnActionsImageIndexReachesTheButton;
     procedure TestAnIndexWrittenThenANameTheNameWins;
+    { The review round of #308. }
+    procedure TestClearingTheNameAfterAnIndexShowsNoImage;
+    procedure TestANameTheListLacksAfterAnIndexShowsNoImage;
+    procedure TestOnAListWithoutNamesANameShowsNoImage;
+    procedure TestAnActionWithoutAnImageLeavesTheButtonsOwn;
+    procedure TestAnActionsOtherChangesLeaveTheButtonsImage;
+    procedure TestAnActionGainingAnIndexDoesNotCoverAGlyph;
+    procedure TestReadingTheFormAnActionFillsOnlyAnEmptyButton;
+    procedure TestAnIndexFixedUpBeforeAnAutoFillListFillsBecomesTheName;
   end;
 
   TToolBarImageListTest = class(TTestCase)
@@ -84,6 +96,12 @@ type
     procedure Design;
   end;
 
+  { A plain LCL form in the designer: no TTyForm to route the message to. }
+  TPlainDesignForm = class(TForm)
+  public
+    procedure Design;
+  end;
+
   TCountingButton = class(TTyGlyphButton)
   public
     Invalidates: Integer;
@@ -111,6 +129,24 @@ end;
 procedure TWarnForm.Design;
 begin
   SetDesigning(True, True);
+end;
+
+procedure TPlainDesignForm.Design;
+begin
+  SetDesigning(True, True);
+end;
+
+var
+  { What a test's own TyImageListWarningProc heard. }
+  GHookCalls: Integer;
+  GHookRoot: TComponent;
+  GHookText: string;
+
+procedure RecordingHook(ARoot: TComponent; const AText: string);
+begin
+  Inc(GHookCalls);
+  GHookRoot := ARoot;
+  GHookText := AText;
 end;
 
 procedure TCountingButton.Invalidate;
@@ -314,6 +350,80 @@ begin
     AssertEquals('and resolves the name', 0, btn.ImageIndex);
     TyFlushImageListWarnings;
     AssertEquals('with nothing to say', 0, f.Warnings);
+  finally
+    f.Free;
+  end;
+end;
+
+{ No handler installed (a library used without tyControls.Form's, say): the references are
+  refused all the same and nothing is shown, or queued to be shown. }
+procedure TWrongClassReferenceTest.TestWithNoHookTheReferencesAreDroppedSilently;
+var
+  f: TWarnForm;
+  saved: TTyImageListWarningProc;
+begin
+  saved := TyImageListWarningProc;
+  TyImageListWarningProc := nil;
+  f := TWarnForm.CreateNew(nil);
+  try
+    f.Design;
+    ReadText(C3xForm, f);
+    TyFlushImageListWarnings;
+    AssertEquals('nothing shown', 0, f.Warnings);
+    AssertTrue('the reference was still refused',
+      (f.FindComponent('Btn') as TTyGlyphButton).Images = nil);
+  finally
+    TyImageListWarningProc := saved;
+    f.Free;
+  end;
+end;
+
+{ The drawing unit hands the message to whoever installed the hook: once per form, after the
+  form is read, every refused reference of it in one text. }
+procedure TWrongClassReferenceTest.TestTheHookHearsEachFormOnceWithEveryReference;
+var
+  f: TWarnForm;
+  saved: TTyImageListWarningProc;
+begin
+  saved := TyImageListWarningProc;
+  TyImageListWarningProc := @RecordingHook;
+  GHookCalls := 0;
+  GHookRoot := nil;
+  GHookText := '';
+  f := TWarnForm.CreateNew(nil);
+  try
+    f.Design;
+    ReadText(C3xForm, f);
+    AssertEquals('called once, as soon as the form is read', 1, GHookCalls);
+    AssertTrue('for that form', GHookRoot = f);
+    AssertTrue('Btn: ' + GHookText, Pos('Btn.Images = Pics', GHookText) > 0);
+    AssertTrue('Tool', Pos('Tool.Images = Pics', GHookText) > 0);
+    AssertTrue('Bar', Pos('Bar.Images = Pics', GHookText) > 0);
+    AssertTrue('HotImages', Pos('Bar.HotImages = Pics', GHookText) > 0);
+    AssertTrue('DisabledImages', Pos('Bar.DisabledImages = Pics', GHookText) > 0);
+    AssertTrue('Bs', Pos('Bs.Images = Pics', GHookText) > 0);
+    TyImageListGuardLoaded(f.FindComponent('Btn'));
+    AssertEquals('and not again', 1, GHookCalls);
+  finally
+    TyImageListWarningProc := saved;
+    f.Free;
+  end;
+end;
+
+{ A plain TForm (or a data module, a frame) in the designer: tyControls.Form's handler passes it
+  on, and without the IDE nobody takes it -- so a headless run neither shows nor waits for
+  anything (a MessageDlg here used to block). }
+procedure TWrongClassReferenceTest.TestADesignedPlainFormDoesNotBlock;
+var
+  f: TPlainDesignForm;
+begin
+  f := TPlainDesignForm.CreateNew(nil);
+  try
+    f.Design;
+    ReadText(StringReplace(C3xForm, 'object Root: TWarnForm', 'object Root: TPlainDesignForm',
+      []), f);
+    TyFlushImageListWarnings;
+    AssertTrue('refused', (f.FindComponent('Bar') as TTyToolBar).HotImages = nil);
   finally
     f.Free;
   end;
@@ -771,9 +881,296 @@ begin
   end;
 end;
 
+{ ---- the review round of #308 ------------------------------------------------------- }
+
+{ A written name is the whole truth: '' after an index shows nothing and stores no index. }
+procedure TGlyphButtonImageListTest.TestClearingTheNameAfterAnIndexShowsNoImage;
+var
+  list: TTyVirtualImageList;
+  b: TTyGlyphButton;
+begin
+  list := SquareList(nil, ['a', 'b', 'c'], GREEN);
+  b := TTyGlyphButton.Create(nil);
+  try
+    b.Images := list;
+    b.ImageIndex := 2;
+    AssertEquals('the index became the name', 'c', b.ImageName);
+    b.ImageName := '';
+    AssertFalse('no image', b.CanShowGlyph);
+    AssertEquals('no index either', -1, b.ImageIndex);
+    AssertFalse('and none is stored', IsStoredProp(b, 'ImageIndex'));
+  finally
+    b.Free;
+    list.Collection.Free;
+    list.Free;
+  end;
+end;
+
+procedure TGlyphButtonImageListTest.TestANameTheListLacksAfterAnIndexShowsNoImage;
+var
+  list: TTyVirtualImageList;
+  b: TTyGlyphButton;
+begin
+  list := SquareList(nil, ['a', 'b', 'c'], GREEN);
+  b := TTyGlyphButton.Create(nil);
+  try
+    b.Images := list;
+    b.ImageIndex := 2;
+    b.ImageName := 'zzz';
+    AssertFalse('the name the list lacks draws nothing, not item 2', b.CanShowGlyph);
+    AssertEquals('-1', -1, b.ImageIndex);
+  finally
+    b.Free;
+    list.Collection.Free;
+    list.Free;
+  end;
+end;
+
+{ The decision for a list without names (a plain LCL TImageList): a name cannot resolve there, and
+  a written name is still the whole truth -- it shows no image; the index addresses such a list. }
+procedure TGlyphButtonImageListTest.TestOnAListWithoutNamesANameShowsNoImage;
+var
+  il: TImageList;
+  b: TTyGlyphButton;
+begin
+  il := PlainList(nil, 3);
+  b := TTyGlyphButton.Create(nil);
+  try
+    b.Images := il;
+    b.ImageIndex := 1;
+    AssertTrue('the index draws', b.CanShowGlyph);
+    AssertTrue('and is stored', IsStoredProp(b, 'ImageIndex'));
+    b.ImageName := 'x';
+    AssertFalse('a name on a list without names draws nothing', b.CanShowGlyph);
+  finally
+    b.Free;
+    il.Free;
+  end;
+end;
+
+{ An action with no image (-1) has nothing to give: assigning it leaves the button's own. }
+procedure TGlyphButtonImageListTest.TestAnActionWithoutAnImageLeavesTheButtonsOwn;
+var
+  list: TTyVirtualImageList;
+  b: TTyGlyphButton;
+  act: TAction;
+begin
+  list := SquareList(nil, ['a', 'b'], GREEN);
+  act := TAction.Create(nil);
+  b := TTyGlyphButton.Create(nil);
+  try
+    b.Images := list;
+    b.ImageName := 'b';
+    act.Caption := 'Save';    // ImageIndex stays -1
+    b.Action := act;
+    AssertEquals('the own name stands', 'b', b.ImageName);
+    AssertTrue('and is drawn', b.CanShowGlyph);
+  finally
+    b.Free;
+    act.Free;
+    list.Collection.Free;
+    list.Free;
+  end;
+end;
+
+{ Only the assignment hands the action's index over: a Caption or Enabled change leaves the image
+  the button was given since. (With today's FPC no such change reaches ActionChange at all, so
+  this pins the outcome, not the FAssigningAction guard.) }
+procedure TGlyphButtonImageListTest.TestAnActionsOtherChangesLeaveTheButtonsImage;
+var
+  list: TTyVirtualImageList;
+  b: TTyGlyphButton;
+  act: TAction;
+begin
+  list := SquareList(nil, ['a', 'b', 'c'], GREEN);
+  act := TAction.Create(nil);
+  b := TTyGlyphButton.Create(nil);
+  try
+    b.Images := list;
+    act.ImageIndex := 1;
+    b.Action := act;
+    AssertEquals('the action''s image', 'b', b.ImageName);
+    b.ImageName := 'c';
+    act.Caption := 'Other';
+    act.Enabled := False;
+    AssertEquals('the button''s own image stands', 'c', b.ImageName);
+  finally
+    b.Free;
+    act.Free;
+    list.Collection.Free;
+    list.Free;
+  end;
+end;
+
+{ A button drawing a font glyph, linked to an action without an image: the action later gaining
+  an index does not cover the glyph -- the button never showed the action's image. }
+procedure TGlyphButtonImageListTest.TestAnActionGainingAnIndexDoesNotCoverAGlyph;
+var
+  list: TTyVirtualImageList;
+  b: TTyGlyphButton;
+  plain: TTyGlyphButton;
+  act: TAction;
+begin
+  list := SquareList(nil, ['a', 'b', 'c'], GREEN);
+  act := TAction.Create(nil);
+  b := TTyGlyphButton.Create(nil);
+  plain := TTyGlyphButton.Create(nil);
+  try
+    b.Images := list;
+    b.IconFont := TyLucideFont;
+    b.GlyphName := TyIconHouse;
+    b.Action := act;
+    plain.Images := list;
+    plain.Action := act;
+    act.ImageIndex := 2;
+    AssertEquals('the glyph button keeps no image', -1, b.ImageIndex);
+    AssertEquals('a button showing nothing follows the action', 'c', plain.ImageName);
+    act.ImageIndex := 0;
+    AssertEquals('and keeps following while it shows the action''s image', 'a', plain.ImageName);
+  finally
+    plain.Free;
+    b.Free;
+    act.Free;
+    list.Collection.Free;
+    list.Free;
+  end;
+end;
+
+const
+  CActionForm =
+    'object Root: TWarnForm'#10 +
+    '  object List: TTyVirtualImageList'#10 +
+    '    Names.Strings = ('#10'      ''a'''#10'      ''b'''#10'      ''c'''#10'    )'#10 +
+    '  end'#10 +
+    '  object Acts: TActionList'#10 +
+    '    Images = List'#10 +
+    '    object Act: TAction'#10 +
+    '      Caption = ''Save'''#10 +
+    '      ImageIndex = 1'#10 +
+    '    end'#10 +
+    '  end'#10 +
+    '  object Glyph: TTyGlyphButton'#10 +
+    '    Action = Act'#10 +
+    '    Images = List'#10 +
+    '    GlyphName = ''house'''#10 +
+    '  end'#10 +
+    '  object Kind: TTyGlyphButton'#10 +
+    '    Action = Act'#10 +
+    '    Images = List'#10 +
+    '    GlyphKind = tgArrowLeft'#10 +
+    '  end'#10 +
+    '  object Own: TTyGlyphButton'#10 +
+    '    Action = Act'#10 +
+    '    Images = List'#10 +
+    '    ImageName = ''c'''#10 +
+    '  end'#10 +
+    '  object Empty: TTyGlyphButton'#10 +
+    '    Action = Act'#10 +
+    '    Images = List'#10 +
+    '  end'#10 +
+    'end'#10;
+
+{ Reading a form (CheckDefaults): the action's index goes only to a button that shows nothing of
+  its own. A 3.x button drawing a font glyph, linked to an action carrying a menu's ImageIndex,
+  keeps its glyph. }
+procedure TGlyphButtonImageListTest.TestReadingTheFormAnActionFillsOnlyAnEmptyButton;
+var
+  f: TWarnForm;
+begin
+  f := TWarnForm.CreateNew(nil);
+  try
+    ReadText(CActionForm, f);
+    AssertEquals('a GlyphName keeps it from the action''s image', -1,
+      (f.FindComponent('Glyph') as TTyGlyphButton).ImageIndex);
+    AssertEquals('so does a GlyphKind', -1, (f.FindComponent('Kind') as TTyGlyphButton).ImageIndex);
+    AssertEquals('an image of its own stands', 'c',
+      (f.FindComponent('Own') as TTyGlyphButton).ImageName);
+    AssertEquals('a button showing nothing takes the action''s', 'b',
+      (f.FindComponent('Empty') as TTyGlyphButton).ImageName);
+  finally
+    f.Free;
+  end;
+end;
+
+{ The fix-up order: a button that stores only an ImageIndex, its list AutoFill over a collection
+  declared LATER in the form -- so the list is still empty when the index is fixed up. The button
+  draws the right image, names it once the list has its names, and is saved with the name. }
+procedure TGlyphButtonImageListTest.TestAnIndexFixedUpBeforeAnAutoFillListFillsBecomesTheName;
+var
+  src, dst: TWarnForm;
+  coll: TTyImageCollection;
+  list: TTyVirtualImageList;
+  b: TTyGlyphButton;
+  m: TBGRABitmap;
+  txt: string;
+  ms, asText: TMemoryStream;
+  sl: TStringList;
+
+  function FormText(AForm: TComponent): string;
+  begin
+    ms := TMemoryStream.Create;
+    asText := TMemoryStream.Create;
+    sl := TStringList.Create;
+    try
+      ms.WriteComponent(AForm);
+      ms.Position := 0;
+      ObjectBinaryToText(ms, asText);
+      asText.Position := 0;
+      sl.LoadFromStream(asText);
+      Result := sl.Text;
+    finally
+      sl.Free;
+      asText.Free;
+      ms.Free;
+    end;
+  end;
+
+begin
+  src := TWarnForm.CreateNew(nil);
+  dst := TWarnForm.CreateNew(nil);
+  m := TBGRABitmap.Create(32, 32, GREEN);
+  try
+    { Written in creation order: the button, then the list, then the collection. }
+    b := TTyGlyphButton.Create(src);
+    b.Name := 'Btn';
+    b.Parent := src;
+    list := TTyVirtualImageList.Create(src);
+    list.Name := 'List';
+    coll := TTyImageCollection.Create(src);
+    coll.Name := 'Pics';
+    coll.AddBitmap('a', m);
+    coll.AddBitmap('b', m);
+    coll.AddBitmap('c', m);
+    list.Collection := coll;
+    list.AutoFill := True;
+    b.Images := list;
+    b.ImageName := 'c';
+    { A form whose button kept only the index: write it, then make it say so. }
+    txt := FormText(src);
+    AssertTrue('the name was written: ' + txt, Pos('ImageName = ''c''', txt) > 0);
+    txt := StringReplace(txt, 'ImageName = ''c''', 'ImageIndex = 2', []);
+    AssertTrue('the list comes before the collection',
+      Pos('object List', txt) < Pos('object Pics', txt));
+    ReadText(txt, dst);
+    b := dst.FindComponent('Btn') as TTyGlyphButton;
+    AssertTrue('the button has the list', b.Images = dst.FindComponent('List'));
+    AssertEquals('the list filled', 3, TTyVirtualImageList(b.Images).Names.Count);
+    AssertTrue('the button draws', b.CanShowGlyph);
+    AssertEquals('item 2', 2, b.ImageIndex);
+    AssertEquals('and names it', 'c', b.ImageName);
+    txt := FormText(dst);
+    AssertTrue('saved with the name: ' + txt, Pos('ImageName = ''c''', txt) > 0);
+    AssertTrue('and not the index', Pos('ImageIndex', txt) = 0);
+  finally
+    m.Free;
+    dst.Free;
+    src.Free;
+  end;
+end;
+
 initialization
   RegisterClasses([TRawHost, TWarnForm, TTyImageCollection, TTyVirtualImageList,
-    TTyGlyphButton, TTyToolButton, TTyToolBar, TTyRibbonBackstage]);
+    TTyGlyphButton, TTyToolButton, TTyToolBar, TTyRibbonBackstage, TActionList, TAction]);
   RegisterTest(TWrongClassReferenceTest);
   RegisterTest(TGlyphButtonImageListTest);
   RegisterTest(TToolBarImageListTest);

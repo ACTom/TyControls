@@ -1358,7 +1358,15 @@ end;
 procedure TTyCustomTabStrip.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
-  if (Operation = opRemove) and (AComponent = FImages) then FImages := nil;
+  if (Operation = opRemove) and (AComponent = FImages) then
+  begin
+    { Off the list's links before the field goes: opRemove also comes from RemoveComponent, the
+      list then lives on, and the destructor, finding nil, would leave a link that calls into a
+      freed strip. A list being destroyed still has its link table here (TCustomImageList.Destroy
+      clears it after inherited Destroy). }
+    FImages.UnRegisterChanges(FImagesLink);
+    FImages := nil;
+  end;
 end;
 
 { Device-px edge of a tab icon at APPI. 0 -- meaning "no icon slot at all", which is what

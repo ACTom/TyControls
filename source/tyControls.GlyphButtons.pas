@@ -170,7 +170,9 @@ type
       was no list to look it up in. Cleared the moment it is resolved, and by a write of
       ImageName (the later write wins), so a later list can never overwrite a name. }
     FImageIndexPending: Boolean;
-    FGlyphKind: TTyGlyphKind;   { painter (vector) glyph icon source -- an alternative to a
+    { True while TControl.SetAction runs: its ActionChange is an assignment, not a change. }
+    FAssigningAction: Boolean;
+    FGlyphKind: TTyGlyphKind;  { painter (vector) glyph icon source -- an alternative to a
                                   font glyph / image, for arrows and chrome that ship with the
                                   painter and need no bundled icon font. }
     FHasGlyphKind: Boolean;     { GlyphKind <> tgNone -- what CanShowGlyph and the paint ask. }
@@ -196,6 +198,9 @@ type
     procedure SetGlyphColor(AValue: TTyColor);
     procedure SetImages(AValue: TCustomImageList);
     procedure SetImageName(const AValue: string);
+    { FImageName := AValue without touching the index (the index-to-name path); True when it
+      changed. }
+    function AssignImageName(const AValue: string): Boolean;
     function GetImageIndex: Integer;
     procedure SetImageIndex(AValue: Integer);
     function ImageIndexIsStored: Boolean;
@@ -243,9 +248,18 @@ type
       else the ImageIndex written -- and -1 when there is no list or the list has no such
       item. What decides whether the button has an IMAGE (HasOwnGlyph) and what is drawn. }
     function DrawnImageIndex: Integer;
-    { #308. A linked action's ImageIndex becomes the button's, as on LCL's TToolButton: when
-      the action is assigned, and when the form is read for a button that shows no image yet. }
+    { #308. A linked action's ImageIndex (>= 0 only: an action never takes an image away)
+      becomes the button's when the action is assigned, and when the form is read for a button
+      that shows nothing of its own (ShowsNothingOfItsOwn). A later change of the action's
+      ImageIndex follows while the button still shows the action's image; no other change of
+      the action touches the image. }
     procedure ActionChange(Sender: TObject; CheckDefaults: Boolean); override;
+    procedure SetAction(Value: TBasicAction); override;
+    { The form is read: the references Images refused in it are reported (TyImageListGuardLoaded). }
+    procedure Loaded; override;
+    { True when the button has no picture of its own: no image (ImageName / ImageIndex), no
+      GlyphName, no GlyphKind. }
+    function ShowsNothingOfItsOwn: Boolean;
     function GetActionLinkClass: TControlActionLinkClass; override;
     { The size the container this button sits on gives its icons (ITyGlyphSizeHost -- a tool
       bar's --toolbar-icon-size, #231), in logical px; 0 = none, or no such container. }
@@ -412,8 +426,16 @@ type
     { Glyph edge length in LOGICAL px (scaled by PPI). 0 = auto: derive from the
       content box (the short side for glyph-top, the box height for glyph-left). }
     property GlyphSize: Integer read FGlyphSize write SetGlyphSize default 0;
-    { Glyph fill color. TyGlyphButtonColorDefault (the default) = use the theme's
-      resolved TextColor (so the glyph matches the caption); any other value wins. }
+    { The button's ink. TyGlyphButtonColorDefault (the default) = the theme's resolved
+      TextColor for the state being painted (so the glyph matches the caption); any other value
+      is that colour in every state.
+      It colours what the button draws itself -- IconFont + GlyphName, GlyphKind -- entirely.
+      An image from Images only takes it when the list says that item takes the host's ink
+      (TTyVirtualImageList.TakesHostInk): an icon-font glyph of the list, or an image of its
+      collection while the list has TintImages on. The list's own GlyphColor, when it names a
+      colour, wins over this one for every item of that list. A collection image of a list
+      without TintImages keeps its own colours and ignores this property, as does any image of
+      a plain LCL TImageList. }
     property GlyphColor: TTyColor read FGlyphColor write SetGlyphColor default TyGlyphButtonColorDefault;
     { #308. The image list the icon comes from, as on every other control of the library: a
       TTyVirtualImageList over an image collection or an icon font (any pixel size, drawn as
@@ -428,16 +450,24 @@ type
       a collection here loads with the property empty, and the designer says what to do. }
     property Images: TCustomImageList read FImages write SetImages;
     { The NAME of the item of Images to draw (TTyVirtualImageList.Names). The durable icon
-      state: re-ordering the list does not change which icon the button shows. A name the
-      list does not have shows no image (the IconFont glyph, if there is one). }
+      state: re-ordering the list does not change which icon the button shows. A written name
+      is the whole truth: it drops any ImageIndex written before it, so '' shows no image and
+      a name the list does not have shows none either (the IconFont glyph, if there is one) --
+      never the item an older index pointed at. A list without names (a plain LCL TImageList)
+      cannot resolve a name at all: there a non-empty ImageName shows no image, and the way to
+      address that list is ImageIndex with ImageName left empty. }
     property ImageName: string read FImageName write SetImageName;
     { The item of Images by POSITION -- another spelling of ImageName on a list that has
       names: writing it looks the position up and stores the NAME, reading it reports the
       name's position. On a list without names (an LCL TImageList) the index is the icon.
       A write made before there is a list is remembered and applied when one arrives (the
-      button's own, or the one a tool bar lends it). -1 clears the icon. Streams only when no
-      name can hold the choice, so a stale index never overrides a name. A linked action's
-      ImageIndex reaches it as on LCL's TToolButton. }
+      button's own, or the one a tool bar lends it), and one our list cannot name yet (an
+      AutoFill list whose collection is read later in the form) becomes the name once the list
+      has it. -1 clears the icon. Streams only when no name can hold the choice, so a stale
+      index never overrides a name. A linked action hands over its ImageIndex when it is
+      assigned (>= 0 only: an action never takes an image away), when the form is read only to
+      a button that shows nothing of its own, and later changes of it follow while the button
+      still shows the action's image -- see ActionChange. }
     property ImageIndex: Integer read GetImageIndex write SetImageIndex stored ImageIndexIsStored default -1;
     { Where the glyph sits relative to the caption. Public here and published by every glyph
       button, so the choice can be made in the designer and streamed — it used to be protected,
@@ -1003,9 +1033,18 @@ end;
 { TTyGlyphActionLink }
 
 function TTyGlyphActionLink.IsImageIndexLinked: Boolean;
+var
+  b: TTyGlyphButtonBase;
 begin
-  Result := inherited IsImageIndexLinked and (FClient is TTyGlyphButtonBase)
-    and (TTyGlyphButtonBase(FClient).ImageIndex = TCustomAction(Action).ImageIndex);
+  Result := inherited IsImageIndexLinked and (FClient is TTyGlyphButtonBase);
+  if not Result then Exit;
+  b := TTyGlyphButtonBase(FClient);
+  { The button follows the action only while it shows the action's image: the same index
+    (TCustomAction.SetImageIndex tells its links before it takes the new value, so this compares
+    with the old one). Neither having an image counts only for a button that shows nothing of
+    its own -- an action that gains an index does not cover a button's font glyph. }
+  Result := (b.ImageIndex = TCustomAction(Action).ImageIndex)
+    and ((b.ImageIndex >= 0) or b.ShowsNothingOfItsOwn);
 end;
 
 procedure TTyGlyphActionLink.SetImageIndex(Value: Integer);
@@ -1333,15 +1372,30 @@ procedure TTyGlyphButtonBase.ImagesChanged(Sender: TObject);
 begin
   { Names added, removed, re-ordered or re-drawn: the picture may differ, and an image that
     came or went moves the glyph slot -- TTyButton.Invalidate re-fits an auto-sized button. }
-  if not (csDestroying in ComponentState) then Invalidate;
+  if csDestroying in ComponentState then Exit;
+  ResolveImageIndex;   // an index the list could not name yet may have a name now
+  Invalidate;
 end;
 
 procedure TTyGlyphButtonBase.SetImageName(const AValue: string);
+var
+  hadIndex: Boolean;
 begin
-  { A name written after an index request supersedes it: the last write wins, and a list
-    arriving later must not turn the older index into a name over this one. }
+  { A written name is the whole truth: it supersedes any index written before it -- pending or
+    remembered -- so '' shows no image and a name the list lacks shows none either, instead of
+    the item the older index pointed at. The last write wins, and a list arriving later must not
+    turn the older index into a name over this one. (ResolveImageIndex, turning an index into a
+    name, goes through AssignImageName and keeps the index.) }
   FImageIndexPending := False;
-  if FImageName = AValue then Exit;
+  hadIndex := FImageIndex <> -1;
+  FImageIndex := -1;
+  if not AssignImageName(AValue) and hadIndex then Invalidate;
+end;
+
+function TTyGlyphButtonBase.AssignImageName(const AValue: string): Boolean;
+begin
+  Result := FImageName <> AValue;
+  if not Result then Exit;
   FImageName := AValue;
   Invalidate;
 end;
@@ -1383,7 +1437,12 @@ begin
   { The name to keep: the index's name in the list -- '' for a list that has no names, which
     then keeps drawing by FImageIndex. -1 clears the icon, as LCL's does. }
   if FImageIndex < 0 then n := '' else n := TyImageNameOfIndex(FImages, FImageIndex);
-  SetImageName(n);   // clears the pending request
+  AssignImageName(n);   // keeps FImageIndex: it is what is drawn until a name stands for it
+  { A list of ours that has no name there YET -- an AutoFill list whose collection is read later
+    in the form, so it is empty when this index is fixed up -- keeps the request open: its next
+    change (ImagesChanged) turns the index into the name, and the name is what is saved. A list
+    without names never will, so the request is done with. }
+  FImageIndexPending := (n = '') and (FImageIndex >= 0) and not TyImageIsBaked(FImages);
 end;
 
 function TTyGlyphButtonBase.ImageIndexIsStored: Boolean;
@@ -1402,6 +1461,31 @@ begin
   if (Result < 0) or (Result >= TyImageCount(FImages)) then Result := -1;
 end;
 
+procedure TTyGlyphButtonBase.Loaded;
+begin
+  inherited Loaded;
+  TyImageListGuardLoaded(Self);
+end;
+
+function TTyGlyphButtonBase.ShowsNothingOfItsOwn: Boolean;
+begin
+  Result := (FImageName = '') and (GetImageIndex < 0) and (FGlyphName = '')
+    and not FHasGlyphKind;
+end;
+
+procedure TTyGlyphButtonBase.SetAction(Value: TBasicAction);
+begin
+  { TControl.SetAction calls ActionChange(Value, False) for an action assigned now -- and
+    DoActionChange calls the very same thing for every later change of the action (its Caption,
+    Enabled, ...). The flag tells the two apart: only an assignment hands over an image. }
+  FAssigningAction := True;
+  try
+    inherited SetAction(Value);
+  finally
+    FAssigningAction := False;
+  end;
+end;
+
 procedure TTyGlyphButtonBase.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 var
   a: TCustomAction;
@@ -1409,12 +1493,24 @@ begin
   inherited ActionChange(Sender, CheckDefaults);
   if not (Sender is TCustomAction) then Exit;
   a := TCustomAction(Sender);
-  { LCL's TToolButton.ActionChange: an action assigned now hands over its ImageIndex; one
-    read with the form only to a button that shows none. Reading the form, an action's -1
-    has nothing to give and is not written: it would wipe a name whose list is not there yet. }
-  if not CheckDefaults then
-    ImageIndex := a.ImageIndex
-  else if (a.ImageIndex >= 0) and (FImageName = '') and (GetImageIndex < 0) then
+  { An action never takes an image away: its -1 has nothing to give, and only an index >= 0 is
+    handed over. Assigned now, it gives that index (as LCL's TToolButton does). Read with the
+    form (CheckDefaults), only to a button that shows nothing of its own -- no image, no
+    GlyphName, no GlyphKind: a 3.x button drawing a font glyph, linked to an action that carries
+    a menu's ImageIndex, keeps its glyph. Any other change of the action (Caption, Enabled, ...)
+    gives nothing (none reaches here with today's FPC/LCL, whose TBasicAction.Change does not
+    call the links; the flag keeps it so should one ever arrive), which would put the
+    action's image back over one the button was given since. A change of the action's ImageIndex
+    reaches the button through TTyGlyphActionLink.SetImageIndex, while it still shows the
+    action's image. }
+  if a.ImageIndex < 0 then Exit;
+  { The button's own form being read counts as reading too: an action of a data module that is
+    already loaded arrives with CheckDefaults False. }
+  if CheckDefaults or (csLoading in ComponentState) then
+  begin
+    if ShowsNothingOfItsOwn then ImageIndex := a.ImageIndex;
+  end
+  else if FAssigningAction then
     ImageIndex := a.ImageIndex;
 end;
 
@@ -1743,7 +1839,12 @@ begin
     FIconFont := nil;
   if (Operation = opRemove) and (AComponent = FImages) then
   begin
-    FImages := nil;   // the list's destructor lets go of FImagesLink itself, right after this
+    { Off the list's links BEFORE the field goes: opRemove also comes from RemoveComponent, and
+      then the list lives on -- a link left on it would call into this button after it is freed,
+      since the destructor, finding no list, unregisters nothing. A list that is being destroyed
+      still has its link table here (TCustomImageList.Destroy clears it after inherited Destroy). }
+    FImages.UnRegisterChanges(FImagesLink);
+    FImages := nil;
     if not (csDestroying in ComponentState) then Invalidate;
   end;
 end;

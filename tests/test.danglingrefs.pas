@@ -35,6 +35,8 @@ type
     procedure TestAWatchedIconFontCanBeFreedWhileItsFormLives;
     procedure TestAWatchedImageListCanBeFreedWhileItsFormLives;
     procedure TestATyFormLetsGoOfAMenuItTookOver;
+    procedure TestAControlLetsGoOfAListTakenOffItsOwner;
+    procedure TestAControlFreedFirstLeavesItsList;
   end;
 
 { Poisoned frees, for any suite that has to prove nothing reads a freed object (see the
@@ -43,6 +45,10 @@ procedure BeginPoison;
 procedure EndPoison;
 
 implementation
+
+uses
+  ImgList, tyControls.GlyphButtons, tyControls.ToolBar, tyControls.RibbonBackstage,
+  tyControls.TabSet, tyControls.TreeView, tyControls.ToolWindows;
 
 { Freed memory, poisoned and held back. Between BeginPoison and EndPoison a freed block is filled
   with $7F and kept off the heap, so a read through a dangling pointer meets $7F7F... and faults
@@ -425,6 +431,104 @@ begin
     end;
   finally
     f.Free;
+  end;
+end;
+
+{ The controls that keep a TChangeLink on an image-list property, and the property. }
+type
+  TLinkHolder = record
+    Cls: TComponentClass;
+    Prop: string;
+  end;
+
+const
+  CLinkHolders: array[0..7] of TLinkHolder = (
+    (Cls: TTyGlyphButton; Prop: 'Images'),
+    (Cls: TTyToolButton; Prop: 'Images'),
+    (Cls: TTyToolBar; Prop: 'HotImages'),
+    (Cls: TTyToolBar; Prop: 'DisabledImages'),
+    (Cls: TTyRibbonBackstage; Prop: 'Images'),
+    (Cls: TTyTabSet; Prop: 'Images'),
+    (Cls: TTyTreeView; Prop: 'Images'),
+    (Cls: TTyToolWindowBar; Prop: 'Images'));
+
+function NamedList(AOwner: TComponent): TTyVirtualImageList;
+begin
+  Result := TTyVirtualImageList.Create(AOwner);
+  Result.Names.Text := 'a';
+end;
+
+{ RemoveComponent tells the owner's components a list is gone while the list lives on. A control
+  that only nils its field there leaves its TChangeLink on the list; given another list later, the
+  link moves its Sender there but stays on the first one's table too, and once the control is
+  freed (the link with it) the first list's next change calls through the freed link. Poisoned,
+  so that call faults instead of finding the old block. }
+procedure TDanglingRefsTest.TestAControlLetsGoOfAListTakenOffItsOwner;
+var
+  i: Integer;
+  form: TForm;
+  first, second: TTyVirtualImageList;
+  c: TComponent;
+begin
+  for i := Low(CLinkHolders) to High(CLinkHolders) do
+  begin
+    form := TForm.CreateNew(nil);
+    first := nil;
+    second := nil;
+    try
+      first := NamedList(form);
+      second := NamedList(nil);
+      c := CLinkHolders[i].Cls.Create(form);
+      SetObjectProp(c, CLinkHolders[i].Prop, first);
+      form.RemoveComponent(first);
+      AssertTrue(c.ClassName + '.' + CLinkHolders[i].Prop + ' let go of the list',
+        GetObjectProp(c, CLinkHolders[i].Prop) = nil);
+      SetObjectProp(c, CLinkHolders[i].Prop, second);
+      BeginPoison;
+      try
+        c.Free;
+        first.Names.Add('b');    // faulted here: a link left on it
+        second.Names.Add('b');
+      finally
+        EndPoison;
+      end;
+    finally
+      first.Free;
+      second.Free;
+      form.Free;
+    end;
+  end;
+end;
+
+{ The other order: the control freed while its list lives (deleted in the designer, a child form
+  closed). Note: TChangeLink.Destroy unregisters itself from its Sender, so a destructor that
+  forgot UnRegisterChanges is still covered -- this pins the observable end, nothing calls into
+  the freed control. }
+procedure TDanglingRefsTest.TestAControlFreedFirstLeavesItsList;
+var
+  i: Integer;
+  form: TForm;
+  lst: TTyVirtualImageList;
+  c: TComponent;
+begin
+  for i := Low(CLinkHolders) to High(CLinkHolders) do
+  begin
+    form := TForm.CreateNew(nil);
+    try
+      lst := NamedList(form);
+      c := CLinkHolders[i].Cls.Create(form);
+      SetObjectProp(c, CLinkHolders[i].Prop, lst);
+      BeginPoison;
+      try
+        c.Free;
+        lst.Names.Add('b');
+      finally
+        EndPoison;
+      end;
+      AssertEquals(CLinkHolders[i].Cls.ClassName + ': the list lives on', 2, lst.Names.Count);
+    finally
+      form.Free;
+    end;
   end;
 end;
 

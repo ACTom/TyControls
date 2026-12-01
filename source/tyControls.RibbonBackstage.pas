@@ -445,6 +445,7 @@ end;
 procedure TTyCustomRibbonBackstage.Loaded;
 begin
   inherited Loaded;
+  TyImageListGuardLoaded(Self);   // the form is read: report the references Images refused
   { Reading a form is not a selection: the parked index lands without OnCommandSelect. }
   if FHasPendingIndex then
   begin
@@ -474,7 +475,10 @@ begin
     FIconFont := nil;
   if (Operation = opRemove) and (AComponent = FImages) then
   begin
-    FImages := nil;   // the list lets go of FImagesLink itself
+    { Off the list's links first: a list taken off its owner (RemoveComponent) lives on, and the
+      destructor, finding no list, would unregister nothing (TTyGlyphButtonBase says more). }
+    FImages.UnRegisterChanges(FImagesLink);
+    FImages := nil;
     if not (csDestroying in ComponentState) then Invalidate;
   end;
 end;

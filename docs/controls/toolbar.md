@@ -333,9 +333,16 @@ TTyToolButtonStyle = (tbsButton, tbsCheck, tbsDropDown, tbsSeparator, tbsDivider
 - **写** `ImageIndex` → 用列表的 `NameOf` 把位置换成名字，存进 `ImageName`；
 - **读** `ImageIndex` → 报出当前 `ImageName` 在列表里的位置。
 
-所以两者是**同一件事的两种拼法**，没有"谁优先"这种需要记的规则——最后写的那个赢。
+所以两者是**同一件事的两种拼法**，没有"谁优先"这种需要记的规则——最后写的那个赢。写了 `ImageName`
+就以名字为准，之前写的序号作废：写 `''` 是不画图标，写一个列表里没有的名字也不画，不会退回旧序号那一项。
 `-1` 表示"不按下标取图标"，显式写 `-1` 会清掉图标（与 LCL 同）；**只用过 `ImageName` 的按钮永远不会被它碰**。
-列表没有名字（LCL 的 `TImageList`）时，序号本身就是图标，`.lfm` 里存的也是序号。
+列表没有名字（LCL 的 `TImageList`）时，序号本身就是图标，`.lfm` 里存的也是序号；这种列表上写非空的
+`ImageName` 解析不出来，按钮不画图标。
+
+**关联 `Action` 时**：Action 只给图标，从不拿走。指定 `Action` 的那一刻，Action 的 `ImageIndex` 是 `0` 或以上才写给按钮，
+`-1` 不动按钮自己的图标；读窗体时只给自己什么都不画（没有图像、没有 `GlyphName` / `GlyphKind`）的按钮；之后 Action 的
+`ImageIndex` 再变，按钮还显示着 Action 给的那个图标才跟。**与 LCL 的差异：** LCL 的 `TToolButton` 指定 Action 时 `-1` 也照写，
+按钮自己的图标就没了；读窗体时只看序号是不是 `-1`，不管按钮画没画着字形。详见 [glyphbuttons.md](glyphbuttons.md#关联-action-时的图标)。
 
 列表还没到位时写的 `ImageIndex`（代码里先设值后设 `Parent`，或者 `.lfm`——读取器是把属性读完**之后**才修复组件引用的）
 会被**记住**，并在列表到位的那一刻兑现：按钮的 `Images` 一被赋值（按钮自己的，在 `.lfm` 读完后修复引用时；
@@ -698,10 +705,15 @@ B.Wrap := True;                        // 这一行到此为止，后面的工�
 ### 6.2 从 3.x 迁移
 
 3.x 的 `Images` / `HotImages` / `DisabledImages`（工具条和工具按钮上都是）直接接 `TTyImageCollection`，4.0 起接图像列表。
-旧窗体里 `Images = ImageCollection1` 这样的行读进来时会被丢掉（属性留空，工具项的 `ImageName` 保留），在设计器里打开
-窗体会弹出一条提示，把这些引用一一列出。改法：为每个图片集放一个 `TTyVirtualImageList`，`Collection` 指向它、
+旧窗体里 `Images = ImageCollection1` 这样的行读进来时会被丢掉（属性留空，工具项的 `ImageName` 保留）。在设计器里打开
+窗体时会把这个窗体里的这些引用一一列出：`TTyForm` 弹一条提示，别的窗体（普通 `TForm`、数据模块、框架）写进 IDE 的
+"消息"窗口；程序运行时什么都不显示。改法：为每个图片集放一个 `TTyVirtualImageList`，`Collection` 指向它、
 `AutoFill` 设为 `True`（或在 `Names` 里列出用到的名字），再把这几个属性指向列表，保存窗体。代码里
 `Bar.Images := ImageCollection1` 这样的赋值编译不过，同样换成列表。
+
+关联了 `Action` 的工具按钮，4.0 会接 Action 的 `ImageIndex`（3.x 不接），规则见 3.2.3：只有自己什么都不画的按钮才接，
+画着字形或已有图像的不受影响。某个只有标题的工具按钮打开后多了图标，就是 Action 的 `ImageIndex` 给的——把 Action 的
+`ImageIndex` 设成 `-1`，或者给按钮另指定图标。
 
 画面上有一处会变：3.x 的工具项**总是**把图片集里的图按标题颜色整片染色，4.0 由列表决定，图片集里的图保持自己的颜色。
 单色蒙版式的图标原本靠染色跟着主题走（深色主题下变白），请在列表上打开 `TintImages`，效果和以前一样。

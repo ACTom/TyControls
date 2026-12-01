@@ -1701,8 +1701,8 @@ type
     { 跨侧拖动、MoveWindow、布局保存的协调者(spec §2)。同一个 manager 下与别的栏 Placement
       相同的每一条都不可用(spec §10.6),栏内调顺序照常。setter 在流式 fixup 里跑,从不抛异常。 }
     property Manager: TTyCustomToolWindowManager read FManager write SetManager;
-    { 窗口图标的列表。对象查看器里窗口 ImageIndex 的下拉只看这一个(graphpropedits.pas:
-      713-728),看不到 Manager.Images 回落 —— 只在 manager 上设列表时请设 ImageName。
+    { 窗口图标的列表。没设时用 Manager.Images(EffectiveImages)。对象查看器里窗口 ImageIndex /
+      ImageName 的下拉看的也是这个生效列表(本栏的，没有就是 manager 的),带图。
       只设了 ImageIndex、没设 ImageName 的窗口要在两侧之间移动,就得用 manager 上的共享列表。 }
     property Images: TCustomImageList read FImages write SetImages;
     { 构造时按 Placement 设成 alLeft,default 必须跟着一致(否则 .lfm 省略的那个值加载后丢)。
