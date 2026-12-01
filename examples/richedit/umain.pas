@@ -530,8 +530,13 @@ type
     FQueuedFile: string;
     FQueued: Boolean;
     FOpening: Boolean;
+    { The form has agreed to close (or is going away): no open is queued or run any more. }
+    FClosing: Boolean;
     { Opens AFileName into the editor as File > Open does (no question, no dialog). }
     procedure OpenFile(const AFileName: string);
+    { True when no open may start now: the form is closing, a modal form (a dialog of the
+      example) is up, or the main form is disabled. }
+    function OpenBlocked: Boolean;
     { Asks for AFileName to be opened after the event that named it has returned. }
     procedure QueueOpen(const AFileName: string);
     procedure RunQueuedOpen(AData: PtrInt);
@@ -630,6 +635,7 @@ end;
 procedure TMainForm.FormDestroy(Sender: TObject);
 begin
   // (a queued open must not run on a form that is gone)
+  FClosing := True;
   Application.RemoveAsyncCalls(Self);
   Application.RemoveOnIdleHandler(@AppIdle);
 end;
@@ -1090,6 +1096,13 @@ end;
 procedure TMainForm.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
 begin
   CanClose := MaySetAside;
+  if CanClose then
+  begin
+    // (the user has settled the document: an open queued before must not ask again)
+    FClosing := True;
+    FQueued := False;
+    Application.RemoveAsyncCalls(Self);
+  end;
 end;
 
 procedure TMainForm.ActNewExecute(Sender: TObject);
@@ -1120,10 +1133,15 @@ begin
   ShowTitle;
 end;
 
+function TMainForm.OpenBlocked: Boolean;
+begin
+  Result := FClosing or (Application.ModalLevel > 0) or not Enabled;
+end;
+
 procedure TMainForm.QueueOpen(const AFileName: string);
 begin
   // (while the question of an open is on screen, a further drop is not taken)
-  if FOpening then Exit;
+  if FOpening or OpenBlocked then Exit;
   FQueuedFile := ExpandFileName(AFileName);
   if FQueued then Exit;
   FQueued := True;
@@ -1133,6 +1151,7 @@ end;
 procedure TMainForm.RunQueuedOpen(AData: PtrInt);
 begin
   FQueued := False;
+  if OpenBlocked then Exit;
   FOpening := True;
   try
     if MaySetAside then OpenFile(FQueuedFile);
@@ -1145,16 +1164,23 @@ function TMainForm.IsDocumentName(const AName: string): Boolean;
 var
   parts, patterns: TStringArray;
   ext, p: string;
+  i: Integer;
 begin
   Result := False;
-  // the Open dialog's first filter: 'Documents (*.rtf;*.txt)|*.rtf;*.txt|...'
-  parts := rsOpenFilter.Split(['|']);
-  if Length(parts) < 2 then Exit;
   ext := LowerCase(ExtractFileExt(AName));
   if ext = '' then Exit;
-  patterns := parts[1].Split([';']);
-  for p in patterns do
-    if (Copy(p, 1, 2) = '*.') and (LowerCase(Copy(p, 2, MaxInt)) = ext) then Exit(True);
+  // every group of the Open dialog's filter ('text|patterns|text|patterns...') but the
+  // catch-all ones, so a translation may put the groups in another order
+  parts := rsOpenFilter.Split(['|']);
+  i := 1;
+  while i < Length(parts) do
+  begin
+    patterns := parts[i].Split([';']);
+    for p in patterns do
+      if (Copy(p, 1, 2) = '*.') and (p <> '*.*') and (LowerCase(Copy(p, 2, MaxInt)) = ext) then
+        Exit(True);
+    Inc(i, 2);
+  end;
 end;
 
 function TMainForm.FirstDocument(const AFiles: array of string): string;
