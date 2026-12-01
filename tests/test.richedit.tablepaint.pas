@@ -27,6 +27,7 @@ type
     procedure TestASharedEdgeIsDrawnOnce;
     procedure TestAutomaticTextContrastsWithShading;
     procedure TestSelectedTextStandsOutFromWhatIsUnderIt;
+    procedure TestACellSelectedWholeKeepsItsTextColourWhenTheThemeGivesNone;
     procedure TestAFilesConflictIsDecidedInTwipsByPosition;
     procedure TestCrispAt150And200;
     procedure TestWordsStyledTableAsWordDrawsIt;
@@ -562,6 +563,73 @@ begin
       end;
     finally
       r.Free;
+    end;
+  finally
+    d.Free;
+  end;
+end;
+
+{ A cell selected whole under a theme whose selection has only a ground: its text keeps the
+  colour it has unselected - automatic text the contrast rule's over the shading - and the
+  shading shows under the selection's ground. }
+procedure TTyRichTablePaintTest.TestACellSelectedWholeKeepsItsTextColourWhenTheThemeGivesNone;
+var
+  d: TTyRichDocument;
+  p: TTyRichCellProps;
+  r, r0: TPainted;
+  st: TTyRichPaintStyle;
+  it: TTyRichRowItem;
+  q, q0: TBGRAPixel;
+  k, f, l: Integer;
+  fmt: TTyCharFormat;
+begin
+  st := Style;
+  st.TextColor := BGRA(20, 20, 20, 255);
+  st.SelectionBack := BGRA(70, 110, 170, 90);
+  st.SelectionTextSet := False;
+  st.SelectionText := st.TextColor;
+  d := TableDoc(1, 3);
+  try
+    p := Default(TTyRichCellProps);
+    p.Valid := [rcpShading];
+    p.Shading := RGBToColor(255, 230, 120);
+    SetCells(d, 0, 0, 0, 0, p);
+    p.Shading := RGBToColor(0, 0, 96);
+    SetCells(d, 0, 1, 0, 1, p);
+    // the third cell's text is red
+    AssertTrue('a cell', d.TableCellParas(1, 0, 2, f, l));
+    fmt := TyDefaultCharFormat;
+    fmt.Color := clRed;
+    AssertTrue('red', d.Execute(TTyRichSetCharFormat.Create(TyRichRange(d.Text.ParaStart(f), 4),
+      [cffColor], fmt)));
+    r := PaintRowLit(d, 1, st, [True, True, True]);
+    r0 := PaintRowLit(d, 1, st, [False, False, False]);
+    try
+      for k := 0 to 2 do
+      begin
+        it := r.Row.Items[k];
+        q := r.At(it.X + 2, it.Y + it.Layout.Height div 2);
+        q0 := r0.At(it.X + 2, it.Y + it.Layout.Height div 2);
+        AssertTrue(Format('cell %d: the same ink selected whole as not (%d,%d,%d)', [k, q.red, q.green, q.blue]),
+          SamePx(q0, q));
+        case k of
+          0: AssertTrue('light shading: dark text', q.red + q.green + q.blue < 200);
+          1: AssertTrue('dark shading: light text', q.red + q.green + q.blue > 600);
+        else
+          AssertTrue(Format('a red run: red (%d,%d,%d)', [q.red, q.green, q.blue]),
+            SamePx(BGRA(255, 0, 0, 255), q));
+        end;
+        // the shading shows under the selection's ground: not the bare shading
+        q := r.At(r.Row.Cells[k].Left + 1, 1);
+        q0 := r0.At(r.Row.Cells[k].Left + 1, 1);
+        AssertFalse(Format('cell %d: the selection''s ground is over the shading', [k]), SamePx(q0, q));
+      end;
+      q := r.At(r.Row.Cells[0].Left + 1, 1);
+      AssertTrue(Format('light shading still shows under it (%d,%d,%d)', [q.red, q.green, q.blue]),
+        q.red > 130);
+    finally
+      r.Free;
+      r0.Free;
     end;
   finally
     d.Free;

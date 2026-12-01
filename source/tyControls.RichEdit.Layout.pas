@@ -406,6 +406,11 @@ type
     TextColor: TBGRAPixel;          // text in clDefault (the theme's text colour)
     SelectionBack: TBGRAPixel;
     SelectionText: TBGRAPixel;
+    { True: the theme wrote a colour for the selection, and every selected character is drawn
+      in SelectionText. False (the theme's selection has only a ground): selected text keeps
+      the ink it has unselected - a run's own colour, the automatic colour with its contrast
+      rule - under the selection's ground. }
+    SelectionTextSet: Boolean;
     PlaceholderFill: TBGRAPixel;    // a picture that cannot be shown
     PlaceholderFrame: TBGRAPixel;
     ObjectFrame: TBGRAPixel;        // around a selected picture, and its handles' outline
@@ -3944,6 +3949,12 @@ var
     Result := (x1 + slack > AClip.Left) and (x0 - slack < AClip.Right);
   end;
 
+  // the colour a selected character is drawn in: the theme's for the selection, else its own
+  function SelInk(AOwn: TBGRAPixel): TBGRAPixel;
+  begin
+    if AStyle.SelectionTextSet then Result := AStyle.SelectionText else Result := AOwn;
+  end;
+
   function SelectedChars(const F: TTyRichFragment): Boolean;
   begin
     Result := (F.Count > 0) and (F.First >= ASelFrom) and (F.First + F.Count <= ASelTo);
@@ -4058,7 +4069,7 @@ begin
     for k := 0 to n - 1 do
     begin
       if n > 1 then ATarget.ClipRect := parts[k].Clip;
-      if parts[k].Selected then col := AStyle.SelectionText else col := ink;
+      if parts[k].Selected then col := SelInk(ink) else col := ink;
       if f^.StretchGaps > 0 then
         DrawSegments(f^, parts[k].Clip, col)
       else
@@ -4079,7 +4090,7 @@ begin
     ink := FragmentInk(f^, pf, AStyle);
     if (f^.Kind = rfkTab) and (f^.Leader <> ttlNone) then
     begin
-      if hasSel and SelectedChars(f^) then Leader(f^, AStyle.SelectionText)
+      if hasSel and SelectedChars(f^) then Leader(f^, SelInk(ink))
       else Leader(f^, ink);
     end;
     // not under the spaces that hang past the line's content
@@ -4087,10 +4098,10 @@ begin
       not ((f^.Kind = rfkObject) and (f^.Text = '')) then
     begin
       if pf.Underline then
-        Bar(x0, Min(x1, contentRight), lineY, th, ink, AStyle.SelectionText);
+        Bar(x0, Min(x1, contentRight), lineY, th, ink, SelInk(ink));
       if pf.Strike then
         Bar(x0, Min(x1, contentRight), base + f^.Shift - Round(px * 0.28), th, ink,
-          AStyle.SelectionText);
+          SelInk(ink));
     end;
   end;
   { An input method's composition: underlined where an underline goes (its thickness from the
@@ -4327,7 +4338,7 @@ begin
       st.SelectionBack.alpha := 0;
       { its text stands out from what is painted under it - the selection's colour over the
         shading - by the rule automatic text has (TextInk's) }
-      if (bx^.Shading <> clNone) and (bx^.Shading <> clDefault) then
+      if AStyle.SelectionTextSet and (bx^.Shading <> clNone) and (bx^.Shading <> clDefault) then
         st.SelectionText := InkOnSelection(ColorToBGRA(ColorToRGB(bx^.Shading)), AStyle);
     end;
     sl := SliceOf(i);
@@ -6039,6 +6050,7 @@ begin
   Result.TextColor := BGRABlack;
   Result.SelectionBack := BGRA(51, 153, 255, 255);
   Result.SelectionText := BGRAWhite;
+  Result.SelectionTextSet := True;
   Result.PlaceholderFill := BGRA(240, 240, 240, 255);
   Result.PlaceholderFrame := BGRA(160, 160, 160, 255);
   Result.ObjectFrame := BGRA(51, 153, 255, 255);

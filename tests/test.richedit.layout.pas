@@ -105,6 +105,8 @@ type
     // painting
     procedure TestPaintDrawsOnlyWhatMeetsTheClip;
     procedure TestPaintSelectionKeepsTheGlyphsInPlace;
+    procedure TestSelectedTextKeepsItsOwnColourWhenTheThemeGivesNone;
+    procedure TestSelectedTextTakesTheThemesColourWhenItWritesOne;
     procedure TestPaintedSelectionDoesNotMoveGlyphsOnTheRealDevice;
     procedure TestPaintHighlightUnderlineAndStrike;
     procedure TestAutomaticTextOverAHighlightContrastsWithIt;
@@ -2822,6 +2824,109 @@ begin
   finally
     b1.Free;
     b2.Free;
+  end;
+end;
+
+{ A theme whose selection has only a ground (SelectionTextSet false: the default themes'):
+  selected text keeps the ink it has unselected - a run's own colour, an underline in it, the
+  automatic colour with its contrast over a highlight - and a highlight stays visible under
+  the translucent ground. }
+procedure TTyRichLayoutTest.TestSelectedTextKeepsItsOwnColourWhenTheThemeGivesNone;
+var
+  d: TTyRichDocument;
+  L: TTyParaLayout;
+  bmp: TBGRABitmap;
+  st: TTyRichPaintStyle;
+  f: TTyCharFormat;
+  red, dark, light, p, q: TBGRAPixel;
+
+  procedure PaintWith(AText: TBGRAPixel; ASelFrom, ASelTo: Integer);
+  begin
+    d := NewDoc('abc def ghi');
+    f := TyDefaultCharFormat;
+    f.Color := clRed;
+    f.Style := [fsUnderline];
+    SetChar(d, 0, 3, [cffColor, cffUnderline], f);
+    f := TyDefaultCharFormat;
+    f.HighlightColor := clYellow;
+    SetChar(d, 4, 3, [cffHighlight], f);
+    L := Lay(d, 0, 300);
+    st := TyRichDefaultPaintStyle;
+    st.TextColor := AText;
+    st.SelectionBack := BGRA(51, 153, 255, 90);
+    st.SelectionTextSet := False;
+    st.SelectionText := AText;
+    bmp.FillRect(0, 0, bmp.Width, bmp.Height, Sentinel, dmSet);
+    L.Paint(bmp, 0, 0, Rect(0, 0, bmp.Width, bmp.Height), st, ASelFrom, ASelTo);
+  end;
+
+begin
+  red := ColorToBGRA(ColorToRGB(clRed));
+  dark := BGRA(25, 25, 25, 255);
+  light := BGRA(230, 230, 230, 255);
+  bmp := TBGRABitmap.Create(140, 30, Sentinel);
+  try
+    // a light skin: dark text; the whole line selected
+    PaintWith(dark, 0, 11);
+    AssertTrue('a red run, selected: red', SamePx(red, bmp.GetPixel(5, 8)));
+    AssertTrue('its underline, selected: red', SamePx(red, bmp.GetPixel(0, 18)));
+    AssertTrue('automatic text, selected: the text colour', SamePx(dark, bmp.GetPixel(85, 8)));
+    AssertTrue('automatic over yellow, selected: dark', SamePx(dark, bmp.GetPixel(50, 8)));
+    p := bmp.GetPixel(40, 0);
+    AssertTrue(Format('the highlight shows under the selection (%d,%d,%d)', [p.red, p.green, p.blue]),
+      (p.red > 100) and (p.green > 150));
+    q := bmp.GetPixel(75, 0);
+    AssertTrue(Format('the selection''s ground where there is no highlight (%d,%d,%d)',
+      [q.red, q.green, q.blue]), (q.red < 255) and (q.blue > 200) and (q.green < 255));
+    AssertTrue('the highlight is not the bare ground', not SamePx(p, q));
+    // a dark skin: light text; the contrast rule over the highlight is kept while selected
+    PaintWith(light, 0, 11);
+    AssertTrue('dark skin, a red run: red', SamePx(red, bmp.GetPixel(5, 8)));
+    AssertTrue('dark skin, automatic text: light', SamePx(light, bmp.GetPixel(85, 8)));
+    AssertTrue('dark skin, automatic over yellow: dark', SamePx(dark, bmp.GetPixel(50, 8)));
+    // part of it selected: the same ink on both sides of the selection's edge
+    PaintWith(dark, 2, 6);
+    AssertTrue('before the selection: red', SamePx(red, bmp.GetPixel(5, 8)));
+    AssertTrue('selected end of the red run: red', SamePx(red, bmp.GetPixel(25, 8)));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ A theme that writes a colour on the selection: all selected text in it - a run's own
+  colour, an underline and automatic text alike. }
+procedure TTyRichLayoutTest.TestSelectedTextTakesTheThemesColourWhenItWritesOne;
+var
+  d: TTyRichDocument;
+  L: TTyParaLayout;
+  bmp: TBGRABitmap;
+  st: TTyRichPaintStyle;
+  f: TTyCharFormat;
+  red, white: TBGRAPixel;
+begin
+  red := ColorToBGRA(ColorToRGB(clRed));
+  white := BGRA(250, 250, 250, 255);
+  d := NewDoc('abc def');
+  f := TyDefaultCharFormat;
+  f.Color := clRed;
+  f.Style := [fsUnderline];
+  SetChar(d, 0, 3, [cffColor, cffUnderline], f);
+  L := Lay(d, 0, 300);
+  st := TyRichDefaultPaintStyle;
+  st.TextColor := BGRA(25, 25, 25, 255);
+  st.SelectionBack := BGRA(20, 60, 200, 255);
+  st.SelectionText := white;
+  st.SelectionTextSet := True;
+  bmp := TBGRABitmap.Create(100, 30, Sentinel);
+  try
+    L.Paint(bmp, 0, 0, Rect(0, 0, 100, 30), st, 0, 7);
+    AssertTrue('a red run, selected: the theme''s colour', SamePx(white, bmp.GetPixel(5, 8)));
+    AssertTrue('its underline: the theme''s colour', SamePx(white, bmp.GetPixel(0, 18)));
+    AssertTrue('automatic text: the theme''s colour', SamePx(white, bmp.GetPixel(40, 8)));
+    L.Paint(bmp, 0, 0, Rect(0, 0, 100, 30), st, 0, 0);
+    AssertTrue('unselected: the run''s own', SamePx(red, bmp.GetPixel(5, 8)));
+  finally
+    bmp.Free;
   end;
 end;
 

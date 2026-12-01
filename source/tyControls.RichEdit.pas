@@ -18101,7 +18101,10 @@ begin
   if tysFocused in CurrentStates then states := [tysFocused] else states := [];
   part := model.ResolveStyle('TyRichEditSelection', StyleClass, states);
   if tpBackground in part.Present then AStyle.SelectionBack := TyColorToBGRA(part.Background.Color);
-  if tpTextColor in part.Present then
+  { a colour the theme writes for the selection is the selected text's; none: the text keeps
+    its own colour under the selection's ground }
+  AStyle.SelectionTextSet := tpTextColor in part.Present;
+  if AStyle.SelectionTextSet then
     AStyle.SelectionText := TyColorToBGRA(part.TextColor)
   else
     AStyle.SelectionText := AStyle.TextColor;
@@ -20971,6 +20974,7 @@ begin
   MixPx(ps.TextColor);
   MixPx(ps.SelectionBack);
   MixPx(ps.SelectionText);
+  Mix(Ord(ps.SelectionTextSet));
   MixPx(ps.ObjectFrame);
   MixPx(ps.ObjectHandleFill);
   MixPx(ps.PlaceholderFill);

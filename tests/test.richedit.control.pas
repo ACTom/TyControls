@@ -278,6 +278,8 @@ type
     procedure TestZoomChangesDisplayOnly;
     procedure TestTheTypeKeyHangsUnderTheMemo;
     procedure TestSelectionColoursResolveInEveryBuiltinTheme;
+    procedure TestSelectedTextKeepsItsColourUnderTheBuiltinThemes;
+    procedure TestSelectedTextTakesAThemesSelectionColour;
     procedure TestALazyRtfPaintsItsFirstScreenWhileLoading;
     procedure TestACancelledLoadIsIncompleteAndNotSavedOverItsFile;
     procedure TestEveryFixtureSavesBackByteForByte;
@@ -1523,6 +1525,94 @@ begin
   AssertTrue('object frame', SamePx(BGRA(0, 255, 0, 255), st.ObjectFrame));
   AssertTrue('placeholder fill', SamePx(BGRA(0, 0, 255, 255), st.PlaceholderFill));
   AssertTrue('placeholder frame', SamePx(BGRA(255, 255, 0, 255), st.PlaceholderFrame));
+end;
+
+const
+  SelDoc = '{\rtf1\ansi{\fonttbl{\f0 Arial;}}' +
+    '{\colortbl;\red255\green0\blue0;\red0\green0\blue255;\red255\green255\blue0;\red255\green220\blue140;}' +
+    '\pard\f0\fs36 Black \cf1 red \cf2 blue \cf0 \highlight3 marked\highlight0  text\par' +
+    '\trowd\trgaph108\clcbpat4\cellx2400\cellx4800\pard\intbl\fs36 one\cell two\cell\row' +
+    '\trowd\trgaph108\cellx2400\clcbpat4\cellx4800\pard\intbl\fs36 three\cell four\cell\row' +
+    '\pard\par}';
+
+{ The pixels of the control's text area that are red ink: a red the document asks for. }
+function RedInk(ARich: TTyCustomRichEdit; const ARect: TRect): Integer;
+var
+  bmp: TBitmap;
+  bg: TBGRABitmap;
+  x, y: Integer;
+  p: TBGRAPixel;
+begin
+  Result := 0;
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(ARect.Right, ARect.Bottom);
+    bmp.Canvas.Brush.Color := RGBToColor(255, 0, 255);
+    bmp.Canvas.FillRect(0, 0, ARect.Right, ARect.Bottom);
+    ARich.RenderTo(bmp.Canvas, ARect, 96);
+    bg := TBGRABitmap.Create(bmp);
+    try
+      bg.AlphaFill(255);
+      for y := 0 to bg.Height - 1 do
+        for x := 0 to bg.Width - 1 do
+        begin
+          p := bg.GetPixel(x, y);
+          if (p.red > 200) and (p.green < 70) and (p.blue < 70) then Inc(Result);
+        end;
+    finally
+      bg.Free;
+    end;
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ #305: under the built-in themes (a selection with only a ground) selected text keeps its
+  own colour - a red run is red while it is selected - and the style says the theme wrote no
+  selection colour. }
+procedure TTyRichEditControlTest.TestSelectedTextKeepsItsColourUnderTheBuiltinThemes;
+var
+  m: Integer;
+  plain, selected: Integer;
+  theme: string;
+begin
+  TyRegisterBuiltinThemes;
+  for m := 0 to 1 do
+  begin
+    if m = 0 then theme := 'light' else theme := 'dark';
+    FCtl.ThemeName := 'default';
+    FCtl.Mode := theme;
+    FRich.SetBounds(0, 0, 420, 260);
+    LoadRtfText(SelDoc);
+    FRich.SelStart := 0;
+    FRich.SelLength := 0;
+    plain := RedInk(FRich, Rect(0, 0, 420, 260));
+    AssertTrue(theme + ': red text is there unselected', plain > 40);
+    AssertFalse(theme + ': the theme writes no selection colour', FRich.Style.SelectionTextSet);
+    FRich.SelectAll;
+    selected := RedInk(FRich, Rect(0, 0, 420, 260));
+    AssertTrue(Format('%s: the red text is red while selected (%d unselected, %d selected)',
+      [theme, plain, selected]), selected * 2 > plain);
+  end;
+end;
+
+{ A theme that writes a colour for the selection: all selected text in it. }
+procedure TTyRichEditControlTest.TestSelectedTextTakesAThemesSelectionColour;
+var
+  before, after: Integer;
+begin
+  FRich.SetBounds(0, 0, 420, 260);
+  LoadRtfText(SelDoc);
+  FRich.SelectAll;
+  before := RedInk(FRich, Rect(0, 0, 420, 260));
+  AssertTrue('red while selected, the theme giving no colour', before > 40);
+  FCtl.LoadThemeCss('TyRichEditSelection { background: #202020; color: #FFFFFF; }' +
+    'TyRichEditSelection:focus { background: #202020; color: #FFFFFF; }');
+  AssertTrue('the style says it is written', FRich.Style.SelectionTextSet);
+  AssertTrue('and what', SamePx(BGRA(255, 255, 255, 255), FRich.Style.SelectionText));
+  after := RedInk(FRich, Rect(0, 0, 420, 260));
+  AssertTrue(Format('no red text any more while selected (%d)', [after]), after < 10);
 end;
 
 procedure TTyRichEditControlTest.TestALazyRtfPaintsItsFirstScreenWhileLoading;
