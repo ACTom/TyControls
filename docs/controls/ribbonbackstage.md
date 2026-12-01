@@ -33,6 +33,9 @@ Office 式「文件」**backstage** 视图:一个铺满窗口(除标题栏外)�
 |------|------|
 | `Commands` | 左侧命令栏的条目(TStrings,如 开始/新建/打开/信息/保存…)。 |
 | `ItemIndex` | 当前选中的命令(-1 = 无);改变时触发 `OnCommandSelect`。 |
+| `CommandGlyphs` / `BottomCommandGlyphs` | 每条命令的图标名。`打开=folder-open` 这种按命令文字配对(调整 `Commands` 顺序也不会配错),或者按位置一行一个;空行 = 没有图标。 |
+| `Images` | 图标取自的**图像列表**(`TCustomImageList`,4.0 起;以前直接接图片集)。每个图标名先在列表里找(`TTyVirtualImageList.Names`),找到就从列表画——保持图自己的颜色,列表说要跟宿主颜色走的项(图标字体的字形)用命令栏的文字色画。没有名字的 LCL `TImageList` 解析不了图标名。 |
+| `IconFont` | 列表里**找不到**的图标名从这里画,用命令栏的文字色。4.0 以前只要设了 `Images`,字体就一行都不画了(列表里没有的名字什么也不画);现在两者各管各的名字。 |
 | `SidebarWidth` | 命令栏宽度(逻辑 px)。不显式赋值时跟随主题的 `--backstage-sidebar-width`(内建回落 190);一旦写过就固定,不再跟主题走。 |
 | `OnCommandSelect(Sender, AIndex)` | 选中某命令时触发。 |
 | `OnClose` | backstage 关闭时触发。 |
@@ -58,6 +61,16 @@ AppMenu := TTyRibbonAppMenu.Create(Self);
 AppMenu.Backstage := Backstage;         // 点 File 就铺满窗口显示 backstage
 AppMenu.BackstageTopInset := 34;        // = 标题栏高度,backstage 从其下方开始
 ```
+
+## 从 3.x 迁移
+
+3.x 的 `Images` 直接接 `TTyImageCollection`,4.0 起接图像列表。旧窗体里的 `Images = ImageCollection1` 读进来时会被丢掉
+(属性留空),设计器里打开窗体会提示;代码里的 `Backstage.Images := ImageCollection1` 编译不过。改法:放一个
+`TTyVirtualImageList`,`Collection` 指向原来的图片集、`AutoFill` 设为 `True`(或在 `Names` 里列出用到的名字),
+把 `Images` 指向它。
+
+3.x 会把图片集里的图按命令栏文字色整片染色,4.0 由列表决定,图片集里的图保持自己的颜色。单色蒙版式的图标原本靠
+染色跟着主题走,请在列表上打开 `TintImages`。
 
 ## 说明
 

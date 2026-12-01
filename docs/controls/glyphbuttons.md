@@ -51,11 +51,12 @@ uses tyControls.IconFont, tyControls.GlyphButtons;
 | `GlyphName` | `string` | `''` | 要绘制的字形名（对应 IconFont 的 `Glyphs` 映射，如 `save`）。为空或未映射 → 不画字形，标题占满内容区（退化为普通按钮）。 |
 | `GlyphSize` | `Integer` | `0` | 字形边长（**逻辑像素**，随 PPI 经 `TTyPainter.Scale` 缩放）。`0` = 自动：按钮在 `TTyToolBar` 上、工具条又设了 `--toolbar-icon-size` 时用那个值（3.0.5，见 [toolbar.md](toolbar.md#313-显示方式只显示图标图标配文字大图标)）；否则按内容区算——并排布局（`glLeft` / `glRight`）取内容区高度，堆叠布局（`glTop` / `glBottom`）取内容区短边，画着标题时先让出标题那一行和间隔，最小 16（3.0.5 以前不让，标题没地方画）。 |
 | `GlyphColor` | `TTyColor` | `TyGlyphButtonColorDefault` | 字形填充色。默认哨兵值 `TyGlyphButtonColorDefault`（即全透明 `$00000000`，表示“**用主题**”）→ 取 `TextColor`，与标题同色；设为其他值则覆盖。 |
-| `Images` | `TTyCustomImageCollection` | `nil` | **跨平台图像**字形源（一组 BGRA 图标）。同样用 `FreeNotification` 置 `nil`。 |
-| `ImageName` | `string` | `''` | 要画的图标名。`Images` + `ImageName` **同时**设定时**优先于** `IconFont`/`GlyphName`（图标按 `GlyphColor`/`TextColor` 染色）；与系统图标字体不同，它在每个 OS 上渲染一致。为空则回落到图标字体。 |
+| `Images` | `TCustomImageList` | `nil` | 图标取自的**图像列表**，和库里其它控件一样（4.0 起；以前直接接图片集）：通常是一个 [`TTyVirtualImageList`](imagecollection.md)，背后挂图片集或图标字体，任何像素尺寸都按矢量/母版现画；也可以是 LCL 的 `TImageList`（只能按序号，它没有名字）。放在 `TTyToolBar` 上、自己没设 `Images` 的按钮会借用工具条的列表。用 `FreeNotification` 置 `nil`；列表的内容一变（加名字、换顺序、换图），按钮自己重画、重新量尺寸。 |
+| `ImageName` | `string` | `''` | 要画的图标在列表里的**名字**（`TTyVirtualImageList.Names`）。这是按钮真正记住的状态：列表重新排序，按钮显示的还是同一个图标。列表里没有这个名字 → 不画图像，回落到 `IconFont` 的字形（有的话）。 |
+| `ImageIndex` | `Integer` | `-1` | 同一个图标的**序号**写法。列表有名字时，写序号就是查出那个位置的名字存进 `ImageName`，读回来是名字现在的位置；列表没有名字（LCL `TImageList`）时序号本身就是图标。还没有列表时写下的序号会先记着，等列表到了（按钮自己的，或工具条借来的）再兑现。`-1` 清掉图标。只有名字装不下这个选择时才写进 `.lfm`。关联的 `Action` 的 `ImageIndex` 会传过来，规则同 LCL 的 `TToolButton`（见下文）。 |
 | `GlyphLayout` | `TTyGlyphLayout` | `glLeft` | 字形相对标题的朝向（见下表）。**以前是 protected**——想要非默认朝向必须继承一个子类；现在设计器里直接选。`TTyGlyphContainerButton` 重新声明为 `default glTop`（与它构造函数一致，免得每个 `.lfm` 都写一行）。 |
 | `Spacing` | `Integer` | `-1` | 字形与标题之间的间距，单位**逻辑像素**。`-1`（默认）= 交给主题令牌 `--glyph-button-gap`；`>= 0` = 本控件用这个字面像素值。 |
-| `ShowCaption` | `Boolean` | `True` | `False` 让按钮**只显示图标**：字形在整个内容盒里两轴居中，完全不画标题。**解析不出字形的按钮（既无 `Images`+`ImageName` 也无 `IconFont`+`GlyphName`）不受影响，照旧显示标题**——没有东西能顶替标题的位置，藏掉它只会画出一个空盒子。`ShowCaption` 只做"拿图标换标题"这一件事。 |
+| `ShowCaption` | `Boolean` | `True` | `False` 让按钮**只显示图标**：字形在整个内容盒里两轴居中，完全不画标题。**解析不出字形的按钮（列表里没有它的图像，也没有 `IconFont`+`GlyphName`）不受影响，照旧显示标题**——没有东西能顶替标题的位置，藏掉它只会画出一个空盒子。`ShowCaption` 只做"拿图标换标题"这一件事。 |
 
 > **`ShowCaption` 与工具条的关系。** [`TTyToolBar.ShowCaptions`](toolbar.md#31-ttytoolbar-自有-published-属性) 通过
 > `AdoptShowCaption` 把自己的值当作**容器默认值**下发给每个工具项；**一旦宿主自己写过这个按钮的
@@ -86,7 +87,7 @@ uses tyControls.IconFont, tyControls.GlyphButtons;
 
 | 方法 | 返回 | 说明 |
 |------|------|------|
-| `CanShowGlyph` | `Boolean` | 这个按钮此刻是否真的会画图标（`Images` + `ImageName`，或 `IconFont` + `GlyphName`）。以前叫 `HasGlyphSource` 且是 protected，外部布局代码（决定工具条行高、对齐一列标题）够不着。对应 LCL 的 `TCustomBitBtn.CanShowGlyph`（`buttons.pp:214`，public）。**LCL 的签名带一个 `AWithShowMode` 参数，服务于它的 `Application.ShowButtonGlyphs` 机制；本库没有那套机制，所以参数是省略掉的，而不是收下再忽略。** 4.0 起，按钮放在只显示文字的工具条上（`--toolbar-display: text`）、标题又画得出来时，它也答 `False`：图标不画，也不占位置。 |
+| `CanShowGlyph` | `Boolean` | 这个按钮此刻是否真的会画图标（列表里真有它的图像，或 `IconFont` + `GlyphName`，或 `GlyphKind`）。以前叫 `HasGlyphSource` 且是 protected，外部布局代码（决定工具条行高、对齐一列标题）够不着。对应 LCL 的 `TCustomBitBtn.CanShowGlyph`（`buttons.pp:214`，public）。**LCL 的签名带一个 `AWithShowMode` 参数，服务于它的 `Application.ShowButtonGlyphs` 机制；本库没有那套机制，所以参数是省略掉的，而不是收下再忽略。** 4.0 起，按钮放在只显示文字的工具条上（`--toolbar-display: text`）、标题又画得出来时，它也答 `False`：图标不画，也不占位置。 |
 
 ### 3.2 `TTySpeedButton` 额外新增
 
@@ -119,7 +120,8 @@ uses tyControls.IconFont, tyControls.GlyphButtons;
    - 否则算出字形像素大小（显式 `GlyphSize` 优先，否则按布局自动适配），再按 `ShowCaption` 分两路切内容矩形：
      - `True`（默认）→ 纯函数 **`TyGlyphButtonSplit`** 切成 **字形矩形 + 标题矩形**（中间的间隔：`Spacing >= 0` 时用它，否则用主题令牌 `--glyph-button-gap`）；
      - `False` → 纯函数 **`TyGlyphButtonIconOnlyRect`** 给出两轴居中的字形矩形，标题矩形为空。
-   - `IconFont.RenderGlyph(GlyphName, px, color)` 光栅化字形，居中合成进字形矩形，释放位图。
+   - 取图：`GlyphKind` 设了就画画笔自带的矢量字形；否则列表里有这个按钮的图像（`Images` + `ImageName`/`ImageIndex`）就画图像，走和列表类控件同一条路（`tyControls.ImageDraw`，按图层的设备像素现画）；再否则 `IconFont.RenderGlyph(GlyphName, px, color)`。位图居中合成进字形矩形后释放。
+   - 图像的颜色由**列表**说了算，按钮不再自作主张：图片集里的图保持自己的颜色，图标字体的字形（以及列表说要跟宿主颜色走的项）用"墨色"画——`GlyphColor` 设了就是它，否则是当前状态的 `TextColor`。按钮禁用时，图像按列表类控件画禁用行的办法变淡（`TyGhostedAlpha`）；用墨色画的字形不再变淡，因为禁用状态的 `TextColor` 已经是淡的。
    - 最后 `inherited DrawContent(APainter, 标题矩形, AStyle)` 在剩余矩形里画标题（`ShowCaption = False`、空标题或无空间时跳过）。
 
 ### 纯函数 `TyGlyphButtonSplit`（可无头单测）
@@ -235,7 +237,36 @@ begin
   Sp.GroupIndex := 1;         // 同组单选
 end;
 // 点击其中一个 -> 它 Down、同组其它抬起。设 AllowAllUp := True 可再点抬起。
+
+// 5) 图像列表里的图标(跨平台,各系统一致)
+var Pics: TTyImageCollection; List: TTyVirtualImageList; Img: TTyGlyphButton;
+    Bmp: TBGRABitmap;
+Pics := TTyImageCollection.Create(Self);
+Bmp := TBGRABitmap.Create('icons/save.png');
+try Pics.AddBitmap('save', Bmp); finally Bmp.Free; end;
+List := TTyVirtualImageList.Create(Self);
+List.Collection := Pics;
+List.Names.Add('save');
+Img := TTyGlyphButton.Create(Self);
+Img.Parent := Self;
+Img.SetBounds(24, 150, 96, 30);
+Img.Images := List;
+Img.ImageName := 'save';   // 或 Img.ImageIndex := 0
+Img.Caption := '保存';
 ```
+
+### 关联 Action 时的图标
+
+和 LCL 的 `TToolButton` 一样：给按钮指定 `Action` 的那一刻，Action 的 `ImageIndex` 写进按钮的 `ImageIndex`；之后 Action 的 `ImageIndex` 再变，只要按钮显示的还是 Action 给的那个图标，就跟着变。读窗体时只有还没有图标的按钮才接 Action 的序号。序号在哪个列表里查？按钮自己的 `Images`，没有的话是工具条借给它的那个——**`ActionList.Images` 不参与**，LCL 的工具条也不看它。
+
+### 从 3.x 迁移
+
+3.x 的 `Images` 直接接一个 `TTyImageCollection`，4.0 起接的是图像列表。旧窗体里 `Images = ImageCollection1` 这一行读进来时会被丢掉（属性留空，`ImageName` 保留），在设计器里打开窗体会弹出一条提示，列出所有这样的引用。改法：
+
+1. 放一个 `TTyVirtualImageList`，`Collection` 指向原来那个图片集，`AutoFill` 设为 `True`（或者在 `Names` 里列出用到的名字）；
+2. 把按钮的 `Images` 指向这个列表，保存窗体。`ImageName` 不用动。
+
+有一处画面会变：3.x 的按钮**总是**把图片集里的图按标题颜色整片染色，4.0 由列表决定——图片集里的图保持自己的颜色。如果你的图标是单色蒙版、原本靠染色跟着主题（深色主题下变白），请在那个列表上打开 `TintImages`，图片集里的图就当蒙版用、按按钮的墨色（`GlyphColor`，或标题颜色）画，和以前一样。
 
 ---
 

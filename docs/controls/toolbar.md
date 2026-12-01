@@ -70,15 +70,15 @@ uses tyControls.ToolBar, tyControls.Button;
 | `Display` | `TTyToolBarDisplay` | `tbdTheme` | 显示方式：只图标、只文字、图标加文字（并排或上下）。一个属性顶替 `ShowCaptions` 和 `List` 的搭配，也是「只显示文字」唯一的开关。读写的是本工具条 `StyleOverride` 里的令牌 `--toolbar-display`，自己不存值。见 [第 3.1.4 节](#314-display-和-iconsize在对象检查器里定显示方式)。4.0 起。 |
 | `IconSize` | `Integer` | `-1` | 条上图标按钮的图标边长（逻辑像素）。读写的是本工具条 `StyleOverride` 里的令牌 `--toolbar-icon-size`，自己不存值。`-1` 是这条没设，主题给了大小就用主题的。见 [第 3.1.4 节](#314-display-和-iconsize在对象检查器里定显示方式)。4.0 起。 |
 | `Flat` | `Boolean` | `True` | 为 `True` 时，工具条把子 `TTyButton` 的 `StyleClass` 设为 `'ghost'`（平面外观）——但**只在它还是空串时**；为 `False` 时只把 `'ghost'` 改回 `''`。宿主自己写的 `StyleClass := 'primary'` 会保留下来。改值触发 `Relayout`。 |
-| `Images` | `TTyCustomImageCollection` | `nil` | 工具项的图标来源：**没有自己 `Images` 的子图标按钮由工具条把这个集合借给它**，于是工具项只需设 `ImageName`。已经自带集合的工具项不受影响——工具条只管自己借出去的那一份引用（重新指向或收回）。用 `FreeNotification` 挂钩，集合被释放时连同"借出标记"一起置 `nil`。改值触发 `Relayout`。 |
-| `HotImages` | `TTyCustomImageCollection` | `nil` | **悬停时的替换图**，用**同一个 `ImageName`** 去这份集合里取。运行时换掉它（或 `DisabledImages`）会重画每个工具按钮。见下方 [3.1.2 节](#312-hotimages--disabledimages按状态换形状不换颜色)。 |
-| `DisabledImages` | `TTyCustomImageCollection` | `nil` | **禁用时的替换图**，同上。两者都到齐时**禁用优先**（LCL 同序：禁用的工具即使指针在上面也不算悬停）。 |
+| `Images` | `TCustomImageList` | `nil` | 工具项的图标来源，一个**图像列表**（4.0 起，和库里其它控件一样；以前直接接图片集）：通常是 [`TTyVirtualImageList`](imagecollection.md)，也可以是 LCL 的 `TImageList`（只能按序号）。**没有自己 `Images` 的子图标按钮由工具条把这个列表借给它**，于是工具项只需设 `ImageName` 或 `ImageIndex`。已经自带列表的工具项不受影响——工具条只管自己借出去的那一份引用（重新指向或收回）。用 `FreeNotification` 挂钩，列表被释放时连同"借出标记"一起置 `nil`。改值触发 `Relayout`。 |
+| `HotImages` | `TCustomImageList` | `nil` | **悬停时的替换图**。工具项有名字、这份列表也有名字时按**名字**取，否则按工具项画的**序号**取（LCL 的做法）。运行时换掉它（或 `DisabledImages`），或者它的内容变了，都会重画每个工具按钮。见下方 [3.1.2 节](#312-hotimages--disabledimages按状态换形状不换颜色)。 |
+| `DisabledImages` | `TCustomImageList` | `nil` | **禁用时的替换图**，取法同上，原样画、不再变淡（它本身就是禁用的样子）。两者都到齐时**禁用优先**（LCL 同序：禁用的工具即使指针在上面也不算悬停）。 |
 | `Align` | `TAlign` | `alTop` | 停靠方式（**默认 `alTop`**，与原生工具条一致）。 |
 | `Anchors` | `TAnchors` | — | 锚点布局（继承）。 |
 
-> **`Images` 是 `TTyImageCollection`，不是 LCL 的 `TImageList`。** 本库所有图标都出自按名字取用的 BGRA
-> 集合（见 [imagecollection.md](imagecollection.md)），没有任何一处从按下标取用的 `TImageList` 渲染——
-> 所以这里放一个 `TImageList` 无论宿主怎么赋值都到不了工具按钮。这正是它从前"存下来什么也不做"的原因。
+> **`Images` 是图像列表，和 LCL 的 `TToolBar.Images` 同一个类型。** 按名字取图走的是列表
+> （`TTyVirtualImageList.Names`，见 [imagecollection.md](imagecollection.md)），所以工具项上的 `ImageName`
+> 在列表重新排序后照样指着同一个图标；放一个 LCL 的 `TImageList` 也能用，只是没有名字、按序号取。
 >
 > 工具条**借**而不**夺**：`ApplyToolProperties` 只写那些 `Images = nil` 或仍持有工具条上次借出那份集合的
 > 工具项，自带集合的工具项永远不动。它在三个时机跑——两个 setter，以及工具项加入工具条时
@@ -100,28 +100,29 @@ uses tyControls.ToolBar, tyControls.Button;
 ### 3.1.2 `HotImages` / `DisabledImages`：按状态换**形状**，不换颜色
 
 对标 LCL 的同名成员（`comctrls.pp`）。LCL 那边是并排的几个 `TImageList`，用**同一个 `ImageIndex`** 打到
-不同的表上；本库按**名字**取图，所以忠实的译法不是并排的表，而是并排的**集合**、用**同一个 `ImageName`** 取
-——顺便也是唯一一种"宿主重排了其中一份集合、另一份没重排"之后还成立的译法。
+不同的表上。本库的工具项多半按**名字**取图，所以工具项有名字、备选列表也有名字（`TTyVirtualImageList`）时
+按**同一个名字**去备选列表里找——这是"宿主重排了其中一份列表、另一份没重排"之后还成立的取法；工具项没有
+名字，或者备选列表没有名字（LCL 的 `TImageList`）时，按工具项画的**序号**去找，和 LCL 一样。
 
-**它们能加什么（这一点被认真质疑过一次）。** 本库的绘制管线会把集合里的图**染成当前状态解析出的
-`TextColor`**（`TyTintBitmapAlpha` 整体替换 RGB、保留 alpha），而每套皮肤又可以用 `:hover` / `:disabled`
-规则各自定义那个颜色——所以**"按状态换颜色"根本不需要属性，那是主题的活，以后也是**。这两个属性一点也
-不碰颜色。它们服务的是剩下那一半：**按状态换形状**——悬停时从描边图标换成实心图标，或者禁用时换一张
+**它们能加什么（这一点被认真质疑过一次）。** 列表里跟宿主颜色走的图（图标字体的字形）会画成**当前状态
+解析出的 `TextColor`**，而每套皮肤又可以用 `:hover` / `:disabled` 规则各自定义那个颜色——所以**"按状态换
+颜色"根本不需要属性，那是主题的活，以后也是**。这两个属性一点也不碰颜色。它们服务的是剩下那一半：**按状态换形状**——悬停时从描边图标换成实心图标，或者禁用时换一张
 "灰一层"表达不了的图（一把锁、一道斜杠）。这件事全库没有第二个地方能表达。
 
 **它是"替换"，绝不是"新增"。** 一个工具项只在下面**全部**成立时才去看这两份集合：
 
-1. 它本来就在画**工具条自己的** `Images`（自带集合的工具项，工具条没有发言权——和"借而不夺"同一条规矩）；
-2. 备选集合非 `nil`；
-3. 备选集合里**确实有**这个 `ImageName`。
+1. 它本来就在画**工具条自己的** `Images`（自带列表的工具项，工具条没有发言权——和"借而不夺"同一条规矩）；
+2. 备选列表非 `nil`；
+3. 备选列表里**确实有**这一项：按名字找时有这个名字，按序号找时有这么多项。有名字的工具项碰上有名字、
+   却没有这个名字的备选列表，**不会**退回按序号——那样画出来的是同一位置上的另一个图标。
 
-否则一律画原图。于是：备选集合只填了一半**不会**让图标在悬停时消失（LCL 那边会）；只设 `HotImages`
+否则一律画原图。于是：备选列表只填了一半**不会**让图标在悬停时消失（LCL 那边会）；只设 `HotImages`
 不设 `Images` 则**什么也不发生**——本来就没有图可替换，这是诚实的答案；而**量出来的图标槽位不会动**，
 因为槽位读的是 published 属性、不是这条按状态的缝（见下）。指针一进来按钮就变宽，会是比这两个属性
 所修的问题严重得多的 bug。
 
 **底下的缝。** 走的是 `TTyGlyphButtonBase.GetGlyphSource(AStates)`——一个受保护的虚方法，`DrawContent`
-在每次绘制时带着当前状态问它一次，基类**完全无视 `AStates`**、照答 published 的四个字段（所以加这条缝
+在每次绘制时带着当前状态问它一次，基类**完全无视 `AStates`**、照答 published 的那几个字段（所以加这条缝
 没有改变任何现有按钮的渲染，`TGlyphSourceSeamTest.TestBaseIsStateBlind` 钉住）。`TTyToolButton` 重写它来做
 上面那三条判断。**自己写子类**的人照样可以用这条缝做别的按状态换图，契约只有一条：**换图片，别换"有没有图"
 和"多大"**——那两件事是 published 属性的事，`CanShowGlyph` / `CalculatePreferredSize` 刻意**不**走这条缝。
@@ -324,27 +325,24 @@ TTyToolButtonStyle = (tbsButton, tbsCheck, tbsDropDown, tbsSeparator, tbsDivider
 
 #### 3.2.3 `ImageIndex`：是 `ImageName` 的另一种拼法
 
-这个按钮上**只有一份**图标状态，就是继承来的 `ImageName`：
+4.0 起 `ImageIndex` 挪到了所有图标按钮的共同基类（`TTyGlyphButtonBase`），`TTyGlyphButton` /
+`TTySpeedButton` / `TTyGlyphContainerButton` 也都有，规则一样，见 [glyphbuttons.md](glyphbuttons.md)。
 
-- **写** `ImageIndex` → 用 `TTyImageCollection.NameOf`（**插入顺序**）把位置换成名字，存进 `ImageName`；
-- **读** `ImageIndex` → 用 `IndexOf` 报出当前 `ImageName` 的位置。
+列表有名字时，按钮上**只有一份**图标状态，就是 `ImageName`：
 
-所以两者是**同一件事的两种拼法**，没有"谁优先"这种需要记的规则——最后写的那个赢，因为没有别的东西可赢。
+- **写** `ImageIndex` → 用列表的 `NameOf` 把位置换成名字，存进 `ImageName`；
+- **读** `ImageIndex` → 报出当前 `ImageName` 在列表里的位置。
+
+所以两者是**同一件事的两种拼法**，没有"谁优先"这种需要记的规则——最后写的那个赢。
 `-1` 表示"不按下标取图标"，显式写 `-1` 会清掉图标（与 LCL 同）；**只用过 `ImageName` 的按钮永远不会被它碰**。
+列表没有名字（LCL 的 `TImageList`）时，序号本身就是图标，`.lfm` 里存的也是序号。
 
-集合还没到位时写的 `ImageIndex`（代码里先设值后设 `Parent`，或者 `.lfm`——读取器是把属性读完**之后**才修复组件引用的）
-会被**记住**，并在集合到位的那一刻兑现。兑现点正好两个，各自覆盖对方够不着的情形：
-
-- **工具条把集合交过来时**（`TTyToolBar.ApplyToolProperties`）——工具**加入**已有集合的 bar，以及已有工具的 bar **被赋予**集合，两种顺序都在这里；
-- **`Loaded`**——工具条够不着的那一种：按钮在 `.lfm` 里**自带** `Images`。这个组件引用是属性读完之后才修复的，而那次赋值走的是基类的私有 setter，本类挂不上钩。
+列表还没到位时写的 `ImageIndex`（代码里先设值后设 `Parent`，或者 `.lfm`——读取器是把属性读完**之后**才修复组件引用的）
+会被**记住**，并在列表到位的那一刻兑现：按钮的 `Images` 一被赋值（按钮自己的，在 `.lfm` 读完后修复引用时；
+或者工具条借给它的）就兑现。在那之前又写了 `ImageName` 的话，以 `ImageName` 为准。
 
 > **与 LCL 的差异（有意）：** LCL 把下标原样存着、到绘制时才查表；这里**名字**才是权威。
-> 于是重排集合**不会**悄悄改掉一个已有按钮画的图标，改掉的是它 `ImageIndex` 读回来的值。
->
-> **为什么下标是打到 `TTyImageCollection`（按名字取用的集合）上的？** 因为那是工具条唯一能给出的下标空间：
-> `TTyToolBar.Images` 早就是 `TTyImageCollection`（并且被测试钉死了类型），而 `TTyImageCollection` 本来就
-> 公开 `Count` / `NameOf(i)` / `IndexOf(name)`，`FItems` 是**不排序**的 `TStringList`，即插入顺序稳定。
-> 在 bar 上再挂一个 `TTyVirtualImageList`（标签条那边的做法）会让一个控件有两个图标源，那才是本轮明令禁止的"含义重叠"。
+> 于是重排列表**不会**悄悄改掉一个已有按钮画的图标，改掉的是它 `ImageIndex` 读回来的值。
 
 #### 3.2.4 `Wrap`：两处与 LCL 的差异
 
@@ -646,13 +644,17 @@ uses
 
 var
   Bar: TTyToolBar;
-  Icons: TTyImageCollection;
+  Pics: TTyImageCollection;
+  Icons: TTyVirtualImageList;
   B: TTyToolButton;
 
-Icons := TTyImageCollection.Create(Self);
-Icons.AddPicture('new',  PicNew);      // 插入顺序 = ImageIndex 的下标空间
-Icons.AddPicture('open', PicOpen);
-Icons.AddPicture('save', PicSave);
+Pics := TTyImageCollection.Create(Self);
+Pics.AddPicture('new',  PicNew);
+Pics.AddPicture('open', PicOpen);
+Pics.AddPicture('save', PicSave);
+Icons := TTyVirtualImageList.Create(Self);
+Icons.Collection := Pics;
+Icons.Names.Text := 'new'#10'open'#10'save';   // Names 的顺序 = ImageIndex 的下标空间
 
 Bar := TTyToolBar.Create(Self);
 Bar.Parent := Self;
@@ -693,6 +695,17 @@ B.DropdownMenu := SaveMenu;            // 箭头区弹这个；有菜单时 OnAr
 B.Wrap := True;                        // 这一行到此为止，后面的工具另起一行
 ```
 
+### 6.2 从 3.x 迁移
+
+3.x 的 `Images` / `HotImages` / `DisabledImages`（工具条和工具按钮上都是）直接接 `TTyImageCollection`，4.0 起接图像列表。
+旧窗体里 `Images = ImageCollection1` 这样的行读进来时会被丢掉（属性留空，工具项的 `ImageName` 保留），在设计器里打开
+窗体会弹出一条提示，把这些引用一一列出。改法：为每个图片集放一个 `TTyVirtualImageList`，`Collection` 指向它、
+`AutoFill` 设为 `True`（或在 `Names` 里列出用到的名字），再把这几个属性指向列表，保存窗体。代码里
+`Bar.Images := ImageCollection1` 这样的赋值编译不过，同样换成列表。
+
+画面上有一处会变：3.x 的工具项**总是**把图片集里的图按标题颜色整片染色，4.0 由列表决定，图片集里的图保持自己的颜色。
+单色蒙版式的图标原本靠染色跟着主题走（深色主题下变白），请在列表上打开 `TintImages`，效果和以前一样。
+
 ---
 
 ## 7. 注意事项
@@ -710,7 +723,7 @@ B.Wrap := True;                        // 这一行到此为止，后面的工�
 - **`TTyToolBarEx` 整份重写了 `AlignControls`：** `Wrapable = True` 时它把活儿原样交回基类（`inherited AlignControls`），于是走的是同一个排布函数、同一套几何；`Wrapable = False` 时它走自己的溢出 chevron 路径，**完全不调用 `TyToolbarLayout`**，那条路上只有一行，也就没有"断行"可言。改基类的排布时这两条路都要一起验——`TToolBarExControlTest.TestWrapableGeometryIsTheBaseSolvers` 就是钉住前者的那颗钉子。
 - **代码里建工具，先设 `Parent` 再设 `Width`：** 按钮不会窄于它要画的内容。还没放上工具条时它的 `ShowCaption` 是 `True`，这时设的宽度会先被标题撑宽，放上只显示图标的工具条以后也不会自己缩回去（工具条只记得它排过的宽度）。先 `Parent := ToolBar`、或先 `ShowCaption := False`，再设宽度。`.lfm` 里的工具没有这个问题。
 - **ShowCaptions 的默认值是 `False`（与 LCL 一致）：** 它只对**能画图标**的工具项（`TTyGlyphButtonBase` 一族）生效，且只把标题换成图标——**解析不出图标的工具项照旧显示标题**，所以给一条纯文字工具条打开这个默认值不会把它抹白。工具项上一旦有人写过 `ShowCaption`，工具条就不再管它。
-- **Images 借给工具项：** 工具条把自己的 `TTyImageCollection` 借给**没有 `Images` 的**子图标按钮，于是工具项只需设 `ImageName`；自带集合的工具项不受影响。工具项**加入工具条之后**才设 `Images` 也有效（`InsertControl` 里也会下发一次）。
+- **Images 借给工具项：** 工具条把自己的图像列表借给**没有 `Images` 的**子图标按钮，于是工具项只需设 `ImageName`（或 `ImageIndex`）；自带列表的工具项不受影响。工具项**加入工具条之后**才设 `Images` 也有效（`InsertControl` 里也会下发一次）。
 - **无四周边框：** 主题的 `border-color` / `border-width` 只画工具条**底部一条 hairline**，不绘制四周边框；工具条不参与任何伪类状态。
 - **分隔线有独立 typeKey：** `TTyToolSeparator.GetStyleTypeKey` 返回 `'TyToolSeparator'`。内建主题让它与 `TyToolBar` 共写一条规则，所以默认观感不变；但要调竖线的颜色/底色，请写 `TyToolSeparator` 选择器，改 `TyToolBar` 会顺带改掉整条工具条。
 - **DFM 序列化：** `Align` 声明了 `default alTop`，`ButtonSpacing`/`Indent`/`Wrapable`/`ShowCaptions`/`Flat`/`DropDownWidth`（`default 0`）/`List`（`default True`）均声明了默认值，等于默认值时不写入 `.lfm`/`.dfm`；`ButtonHeight` 与 `ButtonWidth` 走 `stored` 旗（显式写过才存）。工具按钮的 `GlyphLayout` 同样走 `stored` 旗且 `nodefault`（见 [第 3.2 节](#32-ttytoolbutton工具按钮)的存储说明）。
