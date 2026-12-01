@@ -55,13 +55,13 @@ object MessageForm: TMessageForm
       StyleClass = 'chrome-appearance'
       Style = csDropDownList
       DropDownCount = 5
-      ItemIndex = 0
       Items.Strings = (
         'Default'
         'Blue'
         'Jade'
         'Violet'
         'Amber')
+      ItemIndex = 0
       OnChange = AccentChanged
     end
   end
@@ -106,9 +106,9 @@ object MessageForm: TMessageForm
         StyleClass = 'rule'
       end
       object ChatNav: TTyGlyphContainerButton
-        Left = 6
+        Left = 5
         Top = 82
-        Width = 64
+        Width = 66
         Height = 51
         StyleClass = 'nav'
         Caption = 'Chats'
@@ -122,9 +122,9 @@ object MessageForm: TMessageForm
         OnClick = NavigationClick
       end
       object ContactsNav: TTyGlyphContainerButton
-        Left = 6
+        Left = 5
         Top = 140
-        Width = 64
+        Width = 66
         Height = 51
         StyleClass = 'nav'
         Caption = 'Contacts'
@@ -138,9 +138,9 @@ object MessageForm: TMessageForm
         OnClick = NavigationClick
       end
       object FavoritesNav: TTyGlyphContainerButton
-        Left = 6
+        Left = 5
         Top = 198
-        Width = 64
+        Width = 66
         Height = 51
         StyleClass = 'nav'
         Caption = 'Favorites'
@@ -154,9 +154,9 @@ object MessageForm: TMessageForm
         OnClick = NavigationClick
       end
       object DiscoverNav: TTyGlyphContainerButton
-        Left = 6
+        Left = 5
         Top = 256
-        Width = 64
+        Width = 66
         Height = 51
         StyleClass = 'nav'
         Caption = 'Discover'
