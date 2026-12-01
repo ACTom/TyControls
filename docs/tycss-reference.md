@@ -800,9 +800,9 @@ TagButton:hover { background: #BBF7D0; }   /* 想要自己的悬停色,就写这
 
 ## 5. 属性参考
 
-引擎可识别的属性共 23 个(另有 `background-color` 作为 `background` 的别名),其余属性名一律被静默忽略。
-本节展开其中通用的 16 个。另外 7 个是窗框 / 材质专用,本手册尚未逐条展开
-(`render-style` 见 §9 第 17 条;
+引擎可识别的属性共 24 个(另有 `background-color` 作为 `background` 的别名),其余属性名一律被静默忽略。
+本节展开其中通用的 16 个。另外 8 个是窗框 / 材质专用,本手册尚未逐条展开
+(`render-style` 见 §9 第 17 条;`window-shadow`、`window-frame` 见 [ttyform.md](controls/ttyform.md) §8;
 其余 `background-size`、`background-blur`、`glass-blur`、`glass-tint`、
 `background-under-titlebar` 目前只有源码 `TyApplyDeclaration` 为准)。
 所有长度均为**逻辑像素**(96 DPI 基准),绘制时按控件实际 DPI 缩放。
@@ -1271,7 +1271,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 | typeKey | 画什么 | 谁解析 | 状态 / 变体 |
 |---|---|---|---|
-| `TyForm` | 窗体背景;经 `ApplyChromeTheme` 写进窗体 `Color`。内置 `background: var(--form-bg)`,比内容表面略深。窗口圆角 `border-radius`、阴影 `window-shadow` 见 [ttyform.md](controls/ttyform.md) §8;macOS 上窗口圆角由系统决定,`border-radius` 不起作用,`window-shadow` 照样生效 | `TTyForm` | — |
+| `TyForm` | 窗体背景;经 `ApplyChromeTheme` 写进窗体 `Color`。内置 `background: var(--form-bg)`,比内容表面略深。窗口圆角 `border-radius`、阴影 `window-shadow`、Windows 上的系统窗框 `window-frame`(`auto` / `system`)见 [ttyform.md](controls/ttyform.md) §8;macOS 上窗口圆角由系统决定,`border-radius` 不起作用,`window-shadow` 照样生效 | `TTyForm` | — |
 | `TyFormSurface` | **刻意不定义**(§8.4) | `TTyFormSurface`(为 3.x 写的窗体才有,已废弃) | — |
 | `TyFrame` | **刻意不定义**(§8.4) | `TTyFrame` | — |
 | `TyTitleBar` | 自绘标题栏条带(与 `TyRibbonQuickAccess` 共用一个规则块) | `TTyTitleBar` | — |

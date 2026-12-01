@@ -70,7 +70,7 @@ TTyChromeEngine（由 TTyForm 拥有/释放）     // 与窗体无关的窗口�
 
 窗口行为本身（标题栏拖动移动、8 向边缘缩放、自绘无边框最大化/还原、跨显示器 DPI 重缩放）被抽取到一个**与窗体无关**的辅助对象 `TTyChromeEngine` 中，`TTyForm` 拥有它并把事件委托给它。这让 `TTyForm` 保持轻薄，也保留了无头（headless）测试能力。
 
-> **缩放区（resize zone）：** Windows 和 macOS 上窗口边缘由系统负责缩放。GTK、Qt 不给无边框窗口画边框，窗体自己沿窗口四边留 **6px**（按 DPI 缩放；私有字段，默认 6，引擎的 `BorderZone`，宽度只由它决定）给边缘缩放，最大化、`Resizable = False`、卷起、全屏时没有。它不是可发布属性。
+> **缩放区（resize zone）：** Windows 和 macOS 上窗口边缘由系统负责缩放；Windows 10 及更早的版本上缩放区是窗口自己最外面的 6px，见 §8「Windows 上的窗口外框」。GTK、Qt 不给无边框窗口画边框，窗体自己沿窗口四边留 **6px**（按 DPI 缩放；私有字段，默认 6，引擎的 `BorderZone`，宽度只由它决定）给边缘缩放，最大化、`Resizable = False`、卷起、全屏时没有。它不是可发布属性。
 >
 > - **GTK2：** 这一圈在窗口里、客户区外面，像系统边框一样：所有控件（对齐的、按 `Left`/`Top` 摆的）都在客户区里，布局和 Windows、macOS 一致。这圈用窗体的 `Color` 填充，鼠标移上去显示缩放光标，按下后交给窗口管理器缩放（模态对话框由窗体自己缩放）。LCL-GTK2 的 `Width`/`Height` 指客户区，所以窗口比 `Width`×`Height` 各大 12px（两圈）。
 > - **Qt5、Qt6：** 不留圈。客户区就是整个窗口，和 Windows 一样，布局一致；窗口外沿 6px 盖在那里的控件上面（标题栏、面板、任何控件都一样）：鼠标在这里时显示缩放光标，下面的控件收不到这次移动和点击，按下左键就缩放窗口。在控件里按下、拖到边上（选文字、拖滚动条、拖分隔条）照常归控件，不会变成缩放。所以：
@@ -207,7 +207,7 @@ Form1.StyleOverride := '';                                         // 恢复主�
 | 平台 | 圆角 | 阴影（开） | 阴影（关，`window-shadow: false`） |
 |------|------|------|------|
 | Windows 11 | 抗锯齿（DWM 圆角偏好） | DWM 标准窗框阴影 | 关闭 per-window DWM 非客户区渲染（**待 Win11 真机验证**：预计连带失去 DWM 圆角与 1px 边框） |
-| Windows Vista–10 | 方角（不上锯齿 region） | 可缩放窗口=DWM **标准窗框阴影**；固定尺寸窗口=玻璃扩展阴影（`DWMNCRP_ENABLED` + `DwmExtendFrameIntoClientArea` 顶部 1px） | 关闭 per-window DWM 非客户区渲染 + 全窗框吞并（Win10 19044 实测：干净直角边缘，无阴影无残框） |
+| Windows Vista–10 | 方角（不上锯齿 region） | 可缩放窗口=DWM **标准窗框阴影**（客户区铺满整个窗口时阴影不变，Win10 19044 实测）；固定尺寸窗口=玻璃扩展阴影（`DWMNCRP_ENABLED` + `DwmExtendFrameIntoClientArea` 顶部 1px） | 关闭 per-window DWM 非客户区渲染 + 全窗框吞并（Win10 19044 实测：干净直角边缘，无阴影无残框） |
 | Windows XP | 方角 | 无（无 DWM 合成器） | 本来就无 |
 | macOS | 系统窗口圆角（随系统版本，对话框一样；`border-radius` 在 macOS 上不起作用） | 系统阴影，形状跟着圆角 | `NSWindow.hasShadow := false` |
 | Linux（GTK / Qt） | 由桌面环境决定 | 由桌面环境决定 | 由桌面环境决定 |
@@ -217,10 +217,33 @@ Form1.StyleOverride := '';                                         // 恢复主�
 - **抗锯齿优先：** 只在能做出**平滑**圆角的平台圆角（Win11；macOS 的圆角是系统窗口自带的）；老版 Windows 保持方角，但仍可加原生阴影。这是经过权衡的取舍——锯齿圆角比方角更难看。
 - **不限定 Win10+：** Windows 路径通过运行期 `GetProcAddress` 动态加载 `dwmapi.dll`（绝不静态 `external`），因此可执行文件在 Win7/XP 上**照常启动**，查不到 DWM 函数时优雅降级。
 - **半径映射：** Win11 的 DWM 只接受枚举（round≈8px / small≈4px / none），无法精确到任意像素，`border-radius` 据此映射到 round/small。macOS 的圆角由系统决定，不读 `border-radius`。
-- **阴影开关的真实机制（Windows）：** 可缩放的 `TTyForm` 是 `WS_CAPTION|WS_THICKFRAME` 窗口，其阴影是 DWM 为"有窗框的窗口"画的**标准窗框阴影**，与 `DwmExtendFrameIntoClientArea` 的 margins 完全无关——这正是 3.0-alpha 里 `window-shadow: false` 曾经完全无效的根因（margins 清零根本删不掉标准阴影）。现在关阴影 = `DWMWA_NCRENDERING_POLICY := DISABLED`（per-window 关掉 DWM 非客户区渲染）；同时由于关渲染后左/右/下三条真实窗框带会被旧式 GDI 画成一圈经典残框，`WM_NCCALCSIZE` 在关阴影期间改为**全窗框吞并**（client = 整个窗口矩形），残框带不复存在。关阴影后，窗口边缘只要没被控件盖住，就能拖动缩放；带 Surface 的窗体也一样，Surface 会把边缘让给窗体。开阴影 = `ENABLED`（显式设置，同一 HWND 上可反复实时翻转）；`ENABLED` 而非默认值还顺带修好了固定尺寸窗口（`WS_POPUP`）从未有过阴影的老缺口——弹出式窗框不渲染非客户区，玻璃扩展在默认策略下是死的。
+- **阴影开关的真实机制（Windows）：** 可缩放的 `TTyForm` 是 `WS_CAPTION|WS_THICKFRAME` 窗口，其阴影是 DWM 为"有窗框的窗口"画的**标准窗框阴影**，与 `DwmExtendFrameIntoClientArea` 的 margins 完全无关——这正是 3.0-alpha 里 `window-shadow: false` 曾经完全无效的根因（margins 清零根本删不掉标准阴影）。现在关阴影 = `DWMWA_NCRENDERING_POLICY := DISABLED`（per-window 关掉 DWM 非客户区渲染）；同时由于关渲染后留给系统的窗框带会被旧式 GDI 画成一圈经典残框，`WM_NCCALCSIZE` 在关阴影期间改为**全窗框吞并**（client = 整个窗口矩形），残框带不复存在。关阴影后，窗口边缘照样能拖动缩放：拖边区里的子窗口把鼠标让给窗体（见上面的"Windows 上的窗口外框"）。开阴影 = `ENABLED`（显式设置，同一 HWND 上可反复实时翻转）；`ENABLED` 而非默认值还顺带修好了固定尺寸窗口（`WS_POPUP`）从未有过阴影的老缺口——弹出式窗框不渲染非客户区，玻璃扩展在默认策略下是死的。
 - **最大化变方角：** 最大化时圆角自动关闭（否则四角会露出桌面），还原时恢复——由 chrome 引擎的 `ToggleMaximize` 触发重新应用。
 - **应用时机：** 首次显示（`DoShow`）、`Loaded`、主题切换（`ApplyChromeTheme`）、`StyleOverride` 赋值、最大化/还原时各应用一次。半径为逻辑像素，故 DPI 变化无需重新应用。
 - **架构隔离：** 窗体只调 `TyApplyWindowEffects` 一个入口。Windows 的 DWM 代码在 `tyControls.WindowEffects`；macOS 的代码在 `tyControls.CocoaWS`，经 `tyControls.PlatformWS` 的门面调用（`TyApplyWindowAppearance`）。Linux 各 widgetset 留有 widgetset-aware 扩展口（Qt 透明窗 + 自绘抗锯齿圆角 + 自定义阴影是未来最有希望的路径）。
+
+### Windows 上的窗口外框（`window-frame`）
+
+可调整大小的 `TTyForm` 在 Windows 上留不留系统窗框，按 Windows 版本定：
+
+| Windows | 默认（`window-frame: auto`） | `window-frame: system` |
+|------|------|------|
+| 11 | 左、右、下保留系统窗框（只去掉顶部）。系统那条 1px 边线由 `DWMWA_BORDER_COLOR` 隐藏，拖边区在窗口**外侧** | 同左 |
+| 8 / 8.1 / 10 | **没有系统窗框**：客户区就是整个窗口，标题栏和控件铺到窗口边缘，不再有系统颜色的 1px 边线。阴影、八个方向拖边（系统自己的缩放循环）、贴靠、最大化都保留。拖边区是窗口自己最外面的 `BorderZone` 像素 | 左、右、下保留系统窗框（#313 之前的样子），有那条 1px 边线 |
+| Vista / 7 | 同 8 / 10，不再有毛玻璃窗框。DWM 合成被关掉时（经典主题）去掉 `WS_CAPTION`，以免系统在失焦时把经典标题栏画在我们的标题栏上；合成在运行中开关会重新选择 | 四边都是系统的毛玻璃窗框（#313 之前的样子） |
+| XP | 没有系统窗框，没有 `WS_CAPTION`（不变） | 同左 |
+
+`window-shadow: false` 在所有版本上都是"没有系统窗框、没有 `WS_CAPTION`"，与 `window-frame` 无关。
+
+`window-frame` 是 `TyForm` 令牌，取值 `auto`（默认）或 `system`，写在主题里或 `StyleOverride` 里都行，运行时赋值立即生效：
+
+```pascal
+Form1.StyleOverride := 'window-frame: system';   // 本窗要回系统窗框
+```
+
+**拖边区在窗口里面时（8 / 10、Vista / 7、XP、关阴影）：** 位于拖边区的子窗口把鼠标让给窗体，在那里按下就是系统的缩放。之后才创建、句柄重建、或者用 `SetParent` 挪进窗体的子窗口也一样；挪出去的、窗体换成系统窗框的，就不再让。鼠标被某个子窗口捕获时（例如在编辑框里拖选文字拖到了边上）不让。窗口最大化、`Resizable = False`、卷起时没有拖边区。
+
+**可见的变化：** 贴边控件最外面那几像素按下去是缩放，不再是点击；别的线程或进程的子窗口（例如嵌入的浏览器）让不了鼠标，它盖住的那段边拖不动；窗口外侧不再有拖边区。需要以前的样子就写 `window-frame: system`。
 
 ### macOS 上的窗口外框
 

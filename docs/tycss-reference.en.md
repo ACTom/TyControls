@@ -840,9 +840,9 @@ A typeKey with no registered parent works as before: it gets only the rules a th
 
 ## 5. Property Reference
 
-The engine recognizes 23 properties (plus `background-color` as an alias of `background`); every other property name is
-silently ignored. This section covers the 16 general-purpose ones. The other 7 are window-chrome / material properties this
-manual does not yet cover individually (`render-style` is covered in §9 item 17; for the rest,
+The engine recognizes 24 properties (plus `background-color` as an alias of `background`); every other property name is
+silently ignored. This section covers the 16 general-purpose ones. The other 8 are window-chrome / material properties this
+manual does not yet cover individually (`render-style` is covered in §9 item 17; `window-shadow` and `window-frame` in [ttyform.md](controls/ttyform.md) §8; for the rest,
 `background-size`, `background-blur`, `glass-blur`, `glass-tint`, and
 `background-under-titlebar`, the source `TyApplyDeclaration` is currently the reference).
 All lengths are **logical pixels** (96 DPI baseline), scaled to the control's actual DPI when drawing.
@@ -1316,7 +1316,7 @@ entry, and covers every stylesheet under `themes/` and `examples/classic/theming
 
 | typeKey | What it paints | Resolved by | States / variants |
 |---|---|---|---|
-| `TyForm` | Form background; written into the form's `Color` via `ApplyChromeTheme`. Built-in `background: var(--form-bg)`, slightly darker than content surfaces. Window corners (`border-radius`) and shadow (`window-shadow`): see [ttyform.md](controls/ttyform.md) §8. On macOS the system draws the window's corners and `border-radius` has no effect there; `window-shadow` still applies | `TTyForm` | — |
+| `TyForm` | Form background; written into the form's `Color` via `ApplyChromeTheme`. Built-in `background: var(--form-bg)`, slightly darker than content surfaces. Window corners (`border-radius`), shadow (`window-shadow`) and, on Windows, the system frame (`window-frame`: `auto` / `system`): see [ttyform.md](controls/ttyform.md) §8. On macOS the system draws the window's corners and `border-radius` has no effect there; `window-shadow` still applies | `TTyForm` | — |
 | `TyFormSurface` | **Deliberately undefined** (§8.4) | `TTyFormSurface` (only in forms written for 3.x; deprecated) | — |
 | `TyFrame` | **Deliberately undefined** (§8.4) | `TTyFrame` | — |
 | `TyTitleBar` | The self-drawn title bar strip (shares one rule block with `TyRibbonQuickAccess`) | `TTyTitleBar` | — |
