@@ -2,7 +2,7 @@ unit tyControls.ToolBar;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType,
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, ImgList,
   LCLIntf,                      // IntersectClipRect — the per-button owner-draw clip
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Button,
   tyControls.GlyphButtons, tyControls.ImageCollection,
@@ -145,9 +145,6 @@ type
     FWrap: Boolean;
     FDropdownMenu: TTyPopupMenu;
     FOnArrowClick: TNotifyEvent;
-    { The index LAST WRITTEN through ImageIndex. It is not the icon — ImageName is (see
-      ImageIndex) — it is what a write asked for, kept so an unresolvable request survives. }
-    FImageIndex: Integer;
     { True once anything has WRITTEN GlyphLayout on this button (the .lfm reader and host
       code both come through the setter). The bar's List adoption then leaves it alone
       forever — the exact FShowCaptionExplicit contract, restated here because the base's
@@ -163,10 +160,6 @@ type
       FBarNaturalWidth is kept on every pass, lent or not -- see BarNaturalWidth. }
     FBarLentWidth: Integer;
     FBarNaturalWidth: Integer;
-    { True while an ImageIndex write has not yet been turned into an ImageName because there
-      was no collection to look it up in. Cleared the moment it is resolved, so a later retry
-      can never overwrite a name the host set afterwards. }
-    FImageIndexPending: Boolean;
     { Device-x of the last left mouse-down (-1 = none). LCL synthesises Click AFTER MouseUp,
       so the arrow-vs-main decision is made from the DOWN position and applied in Click —
       exactly as TTyDropDownButton does it. }
@@ -185,23 +178,8 @@ type
     procedure SetDropdownPopover(AValue: TTyCustomPopover);
     { #296. DropdownPopover is up for this button (its ShownFor). }
     function PopoverDropped: Boolean;
-    function GetImageIndex: Integer;
-    procedure SetImageIndex(AValue: Integer);
-    function ImageIndexIsStored: Boolean;
     function GetIndex: Integer;
     function GetToolBar: TTyCustomToolBar;
-    { Turn a pending ImageIndex into an ImageName as soon as a collection is available.
-      Exactly TWO retry points, because each covers a case the other cannot:
-        * TTyToolBar.ApplyToolProperties — the bar handing a collection over. It runs both when
-          a tool JOINS a bar that already has one (InsertControl) and when a bar that already
-          has tools is GIVEN one (SetImages), which is why there is no SetParent override here:
-          one that only covered the join was redundant with this, and a mutation of either left
-          the other covering for it.
-        * Loaded — the case the bar cannot reach: a button carrying its OWN Images in an .lfm.
-          The reader fixes that component reference up AFTER the properties are streamed, so
-          ImageIndex was read while Images was still nil, and the write that finally sets it
-          goes through an inherited private setter this class cannot hook. }
-    procedure ResolveImageIndex;
     { Release this button without consulting AllowAllUp — the group's own bookkeeping.
       LCL writes CurButton.FDown directly for the same reason (toolbutton.inc:645). }
     procedure ForceUp;
@@ -269,14 +247,16 @@ type
       exactly this rect, so a bar is centred under its glyph and not under the whole button. }
     function GlyphArea(const AContentBox: TRect; APPI: Integer): TRect; override;
     { Substitute the bar's HotImages / DisabledImages for the bar's Images when this tool is
-      hovered / disabled. A SWAP of the collection only — same ImageName, same slot — so the
-      base's contract (a different picture, never a different presence or size) holds by
-      construction rather than by discipline. Declines, leaving the normal icon, unless ALL
-      of: the bar exists, this tool is drawing the bar's OWN collection (a tool that brought
-      its own is not something the bar's alternates describe), an alternate is assigned, and
-      that alternate really CONTAINS this ImageName. That last test is what a name-keyed
-      library needs and an index-keyed one cannot express: LCL blanks the icon when
-      HotImages is shorter than Images; here a missing name simply means "no alternate". }
+      hovered / disabled. A SWAP of the list only, into the same slot, so the base's contract
+      (a different picture, never a different presence or size) holds by construction rather
+      than by discipline. Declines, leaving the normal icon, unless ALL of: the bar exists,
+      this tool is drawing the bar's OWN list (a tool that brought its own is not something
+      the bar's alternates describe), an alternate is assigned, and the alternate really has
+      an item for this tool -- by NAME when the tool has one and the alternate has names
+      (a TTyVirtualImageList), else by the INDEX the tool draws when the alternate has that
+      many items. A named tool on a named alternate that lacks the name gets no alternate:
+      falling back to the index there would draw some other icon. LCL blanks the icon when
+      HotImages is shorter than Images; here a missing item simply means "no alternate". }
     function GetGlyphSource(AStates: TTyStateSet): TTyGlyphSource; override;
     { A space holder is its fixed width and asks for no caption room; the two arrow styles add
       the zone DrawContent carves off, or AutoSize (and the size FLOOR that rides on it) would
@@ -322,7 +302,6 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    procedure Loaded; override;
     { The click router. tbsSeparator/tbsDivider swallow it (LCL's CMHitTest declines the hit);
       tbsCheck flips Down first; tbsButtonDrop drops the menu; a click that STARTED in a
       tbsDropDown's arrow zone drops the menu or — only when there is no menu — fires
@@ -413,30 +392,6 @@ type
       has no row to end. And it does nothing on a TTyToolBarEx in overflow mode
       (Wrapable = False there), which by construction has exactly one row. }
     property Wrap: Boolean read FWrap write SetWrap default False;
-    { The icon, addressed by POSITION in the effective image collection (normally the one the
-      bar lends), instead of by name.
-
-      There is only ONE piece of icon state on this button and it is the inherited ImageName:
-      writing ImageIndex looks the position up (TTyImageCollection.NameOf, which is insertion
-      order) and stores the NAME, and reading it back reports the current name's position
-      (IndexOf). So the two are two spellings of one thing and there is no precedence rule to
-      remember — the last write wins because there is nothing else for it to win against.
-
-      A write made before any collection is available (code that sets ImageIndex before
-      Parent, or an .lfm, whose component references are fixed up after the properties are
-      read) is REMEMBERED and applied the moment one arrives.
-
-      DIVERGENCE from LCL, which keeps the index raw and looks it up at paint: here the name
-      is authoritative, so re-ordering the collection does not silently change which icon an
-      existing button draws — it changes what its ImageIndex reads back as. -1 means "no icon
-      by index" and clears the name (only once ImageIndex has actually been written; a button
-      that only ever used ImageName is never touched by this).
-
-      Streams only when a name cannot capture the choice (ImageIndexIsStored): the NAME is the
-      durable state and takes the .lfm slot whenever one is set, so a stale index cannot clobber
-      the name on the next load after the collection is reordered. Same rule as every other
-      ImageName-bearing control in the library. }
-    property ImageIndex: Integer read GetImageIndex write SetImageIndex stored ImageIndexIsStored default -1;
     { The themed menu dropped by a tbsDropDown's arrow zone or by any click on a tbsButtonDrop.
       TTyPopupMenu rather than LCL's TPopupMenu — it IS a TPopupMenu descendant, so this is a
       narrowing and not a different concept, and it is what the library's other two drop-down
@@ -587,18 +542,21 @@ type
     FShowCaptions: Boolean;
     FFlat: Boolean;
     FOnPaintButton: TTyToolBarOnPaintButton;
-    FImages: TTyCustomImageCollection;
+    FImages: TCustomImageList;
     { The collection this bar last LENT to its tools. A tool still holding it is one we
       handed it to, so we may re-point or take it back; anything else is the host's own
       choice and is left alone. Nil'd with FImages in Notification — a freed collection's
       address can be re-used, and a stale marker would make us adopt a stranger's. }
-    FLentImages: TTyCustomImageCollection;
+    FLentImages: TCustomImageList;
     { Per-state ALTERNATES for FImages, looked up by the SAME ImageName. Deliberately NOT
       lent to the tools the way FImages is: lending exists so a tool can own its icon
       source, and these are the BAR's statement about the bar's own icons. A tool asks for
       them at paint time (TTyToolButton.GetGlyphSource) and only when it is drawing FImages. }
-    FHotImages: TTyCustomImageCollection;
-    FDisabledImages: TTyCustomImageCollection;
+    FHotImages: TCustomImageList;
+    FDisabledImages: TCustomImageList;
+    { The alternates' own change notification (#308). Images needs none here: every tool it is
+      lent to watches it itself. }
+    FHotLink, FDisabledLink: TChangeLink;
     FInLayout: Boolean;
     { #231: the icon size last told to the tools (HostGlyphSize), so that a change -- the
       theme, the controller's or this bar's own StyleOverride -- is noticed and passed on. }
@@ -625,10 +583,11 @@ type
     procedure SetList(AValue: Boolean);
     procedure SetWrapable(AValue: Boolean);
     procedure SetShowCaptions(AValue: Boolean);
-    procedure SetImages(AValue: TTyCustomImageCollection);
-    procedure SetHotImages(AValue: TTyCustomImageCollection);
-    procedure SetDisabledImages(AValue: TTyCustomImageCollection);
+    procedure SetImages(AValue: TCustomImageList);
+    procedure SetHotImages(AValue: TCustomImageList);
+    procedure SetDisabledImages(AValue: TCustomImageList);
     procedure InvalidateTools;   { #176: the bar and every tool, each a window of its own }
+    procedure AltImagesChanged(Sender: TObject);
     procedure SetFlat(AValue: Boolean);
     procedure SetOnPaintButton(AValue: TTyToolBarOnPaintButton);
     procedure Relayout;
@@ -694,6 +653,7 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure InsertControl(AControl: TControl; Index: Integer); override;
     procedure RemoveControl(AControl: TControl); override;
     { ITyChromeHost: the bottom hairline -- the bar's one painted border -- stays whole on top
@@ -824,41 +784,42 @@ type
       sized from their buttons, whatever the theme says. A button's own GlyphSize wins. }
     property IconSize: Integer read GetIconSize write SetIconSize stored False default -1;
     property Flat: Boolean read FFlat write SetFlat default True;
-    { The icon source the tools draw from: a child glyph button that has no Images of its
-      own is LENT this collection, so tools only need an ImageName. A tool carrying its own
-      collection keeps it — the bar re-points or takes back only the reference IT lent.
+    { The image list the tools draw from: a child glyph button that has no Images of its own
+      is LENT this list, so tools only need an ImageName (or an ImageIndex). A tool carrying
+      its own list keeps it — the bar re-points or takes back only the reference IT lent.
 
-      A TTyImageCollection, NOT an LCL TImageList: every icon in this library comes from
-      the name-keyed BGRA collection (see tyControls.ImageCollection), so a TImageList here
-      could never reach a tool button no matter what a host assigned — which is exactly why
-      this property used to do nothing. }
-    property Images: TTyCustomImageCollection read FImages write SetImages;
-    { Per-state ALTERNATE artwork, keyed by the same ImageName as Images.
+      An image list, as on every control of the library (#308): a TTyVirtualImageList over an
+      image collection or an icon font, or a plain LCL TImageList (by index). Until 4.0 it
+      was the collection itself; a 3.x form that names one here loads with the property
+      empty, and the designer says what to do. }
+    property Images: TCustomImageList read FImages write SetImages;
+    { Per-state ALTERNATE artwork for the tools that draw Images.
 
-      LCL's pair (comctrls.pp: HotImages/DisabledImages) are parallel TImageLists indexed by
-      the same ImageIndex. This library is NAME-keyed, so the faithful translation is not a
-      parallel list but a parallel COLLECTION read with the same NAME — which is also the
-      only translation that survives a host reordering one collection and not the other.
+      LCL's pair (comctrls.pp: HotImages/DisabledImages) are parallel lists indexed by the
+      same ImageIndex. Here a tool is looked up by its NAME when it has one and the alternate
+      has names (a TTyVirtualImageList) -- the lookup that survives a host reordering one list
+      and not the other -- and by the INDEX it draws otherwise, LCL's way.
 
-      What they add, stated because it was nearly refused: the paint already tints the
-      icon with the resolved TextColor, and a skin restates that colour per :hover and
-      :disabled — so per-state COLOUR needs no property here and never will. These exist
-      for per-state SHAPE, the one thing a tint cannot reach: a filled icon on hover
+      What they add, stated because it was nearly refused: a glyph of the list already takes
+      the resolved TextColor where the list says so, and a skin restates that colour per
+      :hover and :disabled — so per-state COLOUR needs no property here and never will. These
+      exist for per-state SHAPE, the one thing a colour cannot reach: a filled icon on hover
       against an outline at rest, or disabled art that says something a wash of grey does
-      not (a padlock, a slash). Nothing else in the library could express that.
+      not (a padlock, a slash). DisabledImages' art is drawn as it is; a disabled tool without
+      one fades its normal image.
 
       THE OVERRIDE IS A SWAP, NEVER AN ADDITION. A tool consults these only when it is
-      already drawing the bar's own Images AND the alternate collection really holds that
-      ImageName; otherwise the normal icon is drawn. So a half-filled HotImages cannot blank
-      an icon on hover (LCL's does), a tool carrying its OWN collection is left alone, and
-      the measured glyph slot — which reads the published fields, not the per-state seam —
-      cannot move when the pointer arrives. Setting these without Images does nothing at
-      all, which is the honest answer: there is no icon to substitute for.
+      already drawing the bar's own Images AND the alternate really has an item for it;
+      otherwise the normal icon is drawn. So a half-filled HotImages cannot blank an icon on
+      hover (LCL's does), a tool carrying its OWN list is left alone, and the measured glyph
+      slot — which reads the published fields, not the per-state seam — cannot move when the
+      pointer arrives. Setting these without Images does nothing at all, which is the honest
+      answer: there is no icon to substitute for.
 
       Precedence when a button is both disabled and hot: DISABLED wins (LCL orders it the
       same way, and a disabled tool is not really hovered — it just has a pointer over it). }
-    property HotImages: TTyCustomImageCollection read FHotImages write SetHotImages;
-    property DisabledImages: TTyCustomImageCollection read FDisabledImages write SetDisabledImages;
+    property HotImages: TCustomImageList read FHotImages write SetHotImages;
+    property DisabledImages: TCustomImageList read FDisabledImages write SetDisabledImages;
     property Align default alTop;
     { LCL's per-button owner draw (comctrls.pp:2416): while assigned, EVERY tool button's
       paint — all six styles, separators included, exactly as LCL routes it — is REPLACED by
@@ -1081,6 +1042,9 @@ procedure TyDrawToolSeparatorInk(P: TTyPainter; AWidth, AHeight: Integer;
 
 implementation
 
+uses
+  tyControls.ImageDraw;   // name <-> index on any list, the wrong-class guard (#308)
+
 { The break-free entry point is a pure DELEGATION, not a second copy of the loop: there is one
   implementation, so "no break set lays out exactly as it did before" is true by construction
   rather than by two bodies being kept in step. Kept as an overload rather than folded into the
@@ -1258,8 +1222,6 @@ constructor TTyCustomToolButton.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FStyle := tbsButton;
-  FImageIndex := -1;
-  FImageIndexPending := False;
   FDownX := -1;
   FGlyphLayout := glLeft;
   { A tool button is the one button that must NOT take focus: the point of a tool bar is that
@@ -1272,17 +1234,6 @@ begin
   // per row anyway, so it only decides what a button dropped OUTSIDE a bar looks like.
   Width := 23;
   Height := TyDensityHeight(ActiveController, 22);
-end;
-
-procedure TTyCustomToolButton.Loaded;
-begin
-  inherited Loaded;
-  { The retry for the case the bar cannot reach: a button carrying its OWN Images in an .lfm.
-    The reader streams properties first and fixes COMPONENT REFERENCES up afterwards, so
-    ImageIndex was read against a nil collection — and the assignment that finally arrives goes
-    through TTyGlyphButtonBase's private setter, which this class has no way to hook. Loaded is
-    the first moment after the fixup that is ours. }
-  ResolveImageIndex;
 end;
 
 function TTyCustomToolButton.GetStyleTypeKey: string;
@@ -1484,54 +1435,6 @@ begin
   inherited KeyDown(Key, Shift);
 end;
 
-{ ---- icon by position ----------------------------------------------------- }
-
-function TTyCustomToolButton.GetImageIndex: Integer;
-var
-  n: Integer;
-begin
-  { DERIVED whenever it can be: ImageName is the state, this is a view of it. That is what
-    makes "set the name, read the index" and "set the index, read the name" agree without a
-    precedence rule. }
-  if (Images <> nil) and (ImageName <> '') then
-  begin
-    n := Images.IndexOf(ImageName);
-    if n >= 0 then Exit(n);
-  end;
-  // Nothing resolvable (no collection yet, no name, or a name this collection does not
-  // carry) -> report what was last asked for.
-  Result := FImageIndex;
-end;
-
-procedure TTyCustomToolButton.SetImageIndex(AValue: Integer);
-begin
-  if AValue < -1 then AValue := -1;   // one "no icon" value, not a range of them
-  FImageIndex := AValue;
-  // Mark FIRST: the request exists whether or not it can be served right now, and marking it
-  // only when it can be served is how a streamed ImageIndex would silently vanish.
-  FImageIndexPending := True;
-  ResolveImageIndex;
-end;
-
-procedure TTyCustomToolButton.ResolveImageIndex;
-begin
-  if not FImageIndexPending then Exit;   // nothing outstanding: never touch a host's ImageName
-  if Images = nil then Exit;             // still not resolvable; a later retry will get it
-  FImageIndexPending := False;
-  if FImageIndex < 0 then
-    ImageName := ''                      // an explicit -1 clears the icon, as LCL's does
-  else
-    ImageName := Images.NameOf(FImageIndex);   // '' when the index is past the end
-end;
-
-function TTyCustomToolButton.ImageIndexIsStored: Boolean;
-begin
-  // The NAME (inherited) is the durable state; the index streams only as the fallback a name
-  // cannot hold -- a collection with no matching name, or plain index-only use. When a name IS
-  // set, streaming the index alongside would let a stale index clobber the name after a reorder.
-  Result := (ImageName = '') and (FImageIndex >= 0);
-end;
-
 { ---- the bar's adopted defaults ------------------------------------------- }
 
 procedure TTyCustomToolButton.SetGlyphLayout(AValue: TTyGlyphLayout);
@@ -1718,14 +1621,15 @@ end;
 function TTyCustomToolButton.GetGlyphSource(AStates: TTyStateSet): TTyGlyphSource;
 var
   bar: TTyCustomToolBar;
-  alt: TTyCustomImageCollection;
+  alt: TCustomImageList;
+  idx: Integer;
 begin
   Result := inherited GetGlyphSource(AStates);
   bar := GetToolBar;
   if bar = nil then Exit;
-  // Nothing to substitute FOR: a font-glyph tool, or one with no icon at all.
-  if (Result.Images = nil) or (Result.ImageName = '') then Exit;
-  // Only the bar's OWN icons have bar-provided alternates; a tool's own collection is its own.
+  // Nothing to substitute FOR: a font-glyph tool, or one with no image at all.
+  if (Result.Images = nil) or (Result.ImageIndex < 0) then Exit;
+  // Only the bar's OWN icons have bar-provided alternates; a tool's own list is its own.
   if Result.Images <> bar.Images then Exit;
   { Disabled outranks hover: a disabled tool can still have the pointer over it, and LCL
     orders the two the same way. }
@@ -1735,10 +1639,21 @@ begin
     alt := bar.HotImages
   else
     alt := nil;
-  { Contains, not "assigned": an alternate that does not carry THIS name has nothing to say
-    about this tool, and drawing its miss would blank the icon on hover. }
-  if (alt <> nil) and alt.Contains(Result.ImageName) then
-    Result.Images := alt;
+  if alt = nil then Exit;
+  { An item the alternate really has, or nothing: drawing a miss would blank the icon on
+    hover. By name where both sides speak names; by index otherwise (see the declaration). }
+  if (Result.ImageName <> '') and (alt is TTyCustomVirtualImageList) then
+    idx := TyImageIndexOfName(alt, Result.ImageName)
+  else if Result.ImageIndex < TyImageCount(alt) then
+    idx := Result.ImageIndex
+  else
+    idx := -1;
+  if idx < 0 then Exit;
+  Result.Images := alt;
+  Result.ImageIndex := idx;
+  { The disabled list IS the disabled look; it is not faded on top of that. Hot art is drawn
+    as the normal image is. }
+  Result.StateArt := tysDisabled in AStates;
 end;
 
 { ---- arrow zone / drop-down ----------------------------------------------- }
@@ -2151,6 +2066,19 @@ begin
   FList := True;   // icon BESIDE caption — the inverted LCL default, argued at the property
   Align := alTop;
   Width := 300; Height := 30;
+  FHotLink := TChangeLink.Create;
+  FHotLink.OnChange := @AltImagesChanged;
+  FDisabledLink := TChangeLink.Create;
+  FDisabledLink.OnChange := @AltImagesChanged;
+end;
+
+destructor TTyCustomToolBar.Destroy;
+begin
+  if FHotImages <> nil then FHotImages.UnRegisterChanges(FHotLink);
+  if FDisabledImages <> nil then FDisabledImages.UnRegisterChanges(FDisabledLink);
+  FreeAndNil(FHotLink);
+  FreeAndNil(FDisabledLink);
+  inherited Destroy;
 end;
 
 function TTyCustomToolBar.GetStyleTypeKey: string; begin Result := 'TyToolBar'; end;
@@ -2280,8 +2208,11 @@ begin
     if Controls[i] is TTyCustomToolButton then Controls[i].Invalidate;
 end;
 
-procedure TTyCustomToolBar.SetImages(AValue: TTyCustomImageCollection);
+procedure TTyCustomToolBar.SetImages(AValue: TCustomImageList);
 begin
+  { A 3.x form names an image collection here; it is refused before anything treats it as a
+    list -- or lends it to a tool (see TyAcceptImageList). }
+  if not TyAcceptImageList(Self, TObject(AValue), 'Images') then Exit;
   if FImages = AValue then Exit;
   // FreeNotification, not just the Notification override: opRemove only reaches us for a
   // component we asked about. A collection that is not owned by our owner (created with
@@ -2294,12 +2225,21 @@ begin
   Relayout;
 end;
 
-procedure TTyCustomToolBar.SetHotImages(AValue: TTyCustomImageCollection);
+procedure TTyCustomToolBar.SetHotImages(AValue: TCustomImageList);
 begin
+  if not TyAcceptImageList(Self, TObject(AValue), 'HotImages') then Exit;
   if FHotImages = AValue then Exit;
-  if FHotImages <> nil then FHotImages.RemoveFreeNotification(Self);
+  if FHotImages <> nil then
+  begin
+    FHotImages.UnRegisterChanges(FHotLink);
+    FHotImages.RemoveFreeNotification(Self);
+  end;
   FHotImages := AValue;
-  if FHotImages <> nil then FHotImages.FreeNotification(Self);
+  if FHotImages <> nil then
+  begin
+    FHotImages.FreeNotification(Self);
+    FHotImages.RegisterChanges(FHotLink);   // its pictures changing repaints the tools
+  end;
   { No ApplyToolProperties and no Relayout: these are never lent, and by contract they can
     only change the PICTURE, never the slot — so nothing to push and nothing to re-measure.
     #176: but the tools are windows of their own, which a repaint of the bar does not reach --
@@ -2307,13 +2247,29 @@ begin
   InvalidateTools;
 end;
 
-procedure TTyCustomToolBar.SetDisabledImages(AValue: TTyCustomImageCollection);
+procedure TTyCustomToolBar.SetDisabledImages(AValue: TCustomImageList);
 begin
+  if not TyAcceptImageList(Self, TObject(AValue), 'DisabledImages') then Exit;
   if FDisabledImages = AValue then Exit;
-  if FDisabledImages <> nil then FDisabledImages.RemoveFreeNotification(Self);
+  if FDisabledImages <> nil then
+  begin
+    FDisabledImages.UnRegisterChanges(FDisabledLink);
+    FDisabledImages.RemoveFreeNotification(Self);
+  end;
   FDisabledImages := AValue;
-  if FDisabledImages <> nil then FDisabledImages.FreeNotification(Self);
+  if FDisabledImages <> nil then
+  begin
+    FDisabledImages.FreeNotification(Self);
+    FDisabledImages.RegisterChanges(FDisabledLink);
+  end;
   InvalidateTools;   { #176: see SetHotImages }
+end;
+
+procedure TTyCustomToolBar.AltImagesChanged(Sender: TObject);
+begin
+  { An alternate list's pictures changed: only pictures, never the slot (they are never lent
+    and never measured), so the tools repaint and nothing is laid out again. }
+  if not (csDestroying in ComponentState) then InvalidateTools;
 end;
 
 procedure TTyCustomToolBar.InvalidateTools;
@@ -2483,18 +2439,13 @@ begin
     { #238: a row of icons stacked over captions -- a tool that draws no caption keeps the
       caption's line, and with it its neighbours' icon size. }
     G.AdoptCaptionRow(captions and not beside);
-    { A tool button whose ImageIndex was set before any collection existed has been holding the
-      request; the line above may just have handed it the collection that resolves it. (Private
-      is unit-wide in Object Pascal, which is why the button can live in this unit and keep its
-      retry out of the public surface.) }
+    { (A tool whose ImageIndex was written before any list existed has been holding the
+      request; the lend above resolves it -- the button's SetImages does, #308.)
+      List reaches TOOL buttons only — LCL's List reaches only its FButtons — and through the
+      same adopt contract ShowCaption uses: a tool whose GlyphLayout the host wrote is never
+      touched. A TTySpeedButton on the bar keeps its own published GlyphLayout. }
     if G is TTyCustomToolButton then
-    begin
-      { List reaches TOOL buttons only — LCL's List reaches only its FButtons — and through
-        the same adopt contract ShowCaption uses: a tool whose GlyphLayout the host wrote is
-        never touched. A TTySpeedButton on the bar keeps its own published GlyphLayout. }
       TTyCustomToolButton(G).AdoptGlyphLayout(TyToolListLayout[beside]);
-      TTyCustomToolButton(G).ResolveImageIndex;
-    end;
   end;
   // Remember what a later pass must recognise as "ours to re-point or take back".
   FLentImages := FImages;

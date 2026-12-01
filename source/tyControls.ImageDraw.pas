@@ -127,7 +127,141 @@ function TyRenderImage(AList: TCustomImageList; AIndex, ASizePx, APPI: Integer;
 function TyRenderImageScaled(P: TTyPainter; AList: TCustomImageList; AIndex, ASizePx: Integer;
   AGhosted: Boolean; AInk: TTyColor = TyGlyphColorDefault): TBGRABitmap;
 
+{ The wrong-class guard of an image-list SETTER, asked before the value is touched as a list.
+  A form file names a component for a TCustomImageList property, and FPC's reader assigns it
+  WITHOUT checking its class (TReader.DoFixupReferences -> SetObjectProp): a 3.x form whose
+  tool bar or glyph button says `Images = ImageCollection1` hands the setter a
+  TTyImageCollection typed as an image list, and the first non-virtual TCustomImageList call on
+  it (RegisterChanges) writes into a layout it does not have.
+
+  True: AValue is nil or really a TCustomImageList, and the setter goes on. False: it is not,
+  and the setter must leave the property as it is -- not store the reference, not register
+  anything on it. At design time the form's designer is then told, once per form read and
+  after the read, what to do instead (a TTyVirtualImageList over that collection); at run time
+  the reference is dropped without a word. AHost is the component whose property it is, AProp
+  the property's name, both only for the message. }
+function TyAcceptImageList(AHost: TComponent; AValue: TObject; const AProp: string): Boolean;
+{ Shows the design-time messages TyAcceptImageList has queued, now instead of when the
+  application is next idle. For the tests. }
+procedure TyFlushImageListWarnings;
+
 implementation
+
+uses
+  Forms, Dialogs,
+  tyControls.Form,        // TTyForm.ShowDesignWarning: the form's own design-time message
+  tyControls.StrConsts;
+
+type
+  { Reaches TTyForm's protected ShowDesignWarning. }
+  TTyFormWarnAccess = class(TTyForm);
+
+  { The wrong-class references met while forms are read at design time, gathered per form and
+    shown together once the read is over: a modal message in the middle of a form being
+    streamed is what TTyForm's own warnings avoid as well. A form freed before then is
+    forgotten (FreeNotification). }
+  TTyImageListWarner = class(TComponent)
+  private
+    FLines: TStringList;   // one line per reference; Objects = the form it was read into
+    FQueued: Boolean;
+    procedure Flush(Data: PtrInt);
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure Add(ARoot: TComponent; const ALine: string);
+  end;
+
+var
+  GImageListWarner: TTyImageListWarner = nil;
+
+constructor TTyImageListWarner.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FLines := TStringList.Create;
+end;
+
+destructor TTyImageListWarner.Destroy;
+begin
+  if Application <> nil then Application.RemoveAsyncCalls(Self);
+  FLines.Free;
+  inherited Destroy;
+end;
+
+procedure TTyImageListWarner.Add(ARoot: TComponent; const ALine: string);
+begin
+  if FLines.IndexOfObject(ARoot) < 0 then ARoot.FreeNotification(Self);
+  FLines.AddObject(ALine, ARoot);
+  if not FQueued and (Application <> nil) then
+  begin
+    FQueued := True;
+    Application.QueueAsyncCall(@Flush, 0);
+  end;
+end;
+
+procedure TTyImageListWarner.Notification(AComponent: TComponent; Operation: TOperation);
+var
+  i: Integer;
+begin
+  inherited Notification(AComponent, Operation);
+  if Operation <> opRemove then Exit;
+  for i := FLines.Count - 1 downto 0 do
+    if FLines.Objects[i] = AComponent then FLines.Delete(i);
+end;
+
+procedure TTyImageListWarner.Flush(Data: PtrInt);
+var
+  root: TComponent;
+  i: Integer;
+  text: string;
+begin
+  FQueued := False;
+  { One message per form, every reference of that form in it. Each form's lines are taken off
+    the list BEFORE its message is shown: the message is modal, and a form read meanwhile adds
+    lines of its own. }
+  while FLines.Count > 0 do
+  begin
+    root := TComponent(FLines.Objects[0]);
+    text := '';
+    for i := FLines.Count - 1 downto 0 do
+      if FLines.Objects[i] = root then
+      begin
+        text := '  ' + FLines[i] + LineEnding + text;
+        FLines.Delete(i);
+      end;
+    root.RemoveFreeNotification(Self);
+    text := Format(rsTyImagesNeedImageList, [TrimRight(text)]);
+    if root is TTyForm then
+      TTyFormWarnAccess(root).ShowDesignWarning(text)
+    else
+      MessageDlg('TyControls', text, mtWarning, [mbOK], 0);
+  end;
+end;
+
+function TyAcceptImageList(AHost: TComponent; AValue: TObject; const AProp: string): Boolean;
+var
+  root: TComponent;
+  line: string;
+begin
+  { `is` reads the VMT the object really has, so it is safe on a reference of the wrong class:
+    nothing here touches AValue as a list. }
+  Result := (AValue = nil) or (AValue is TCustomImageList);
+  if Result or (AHost = nil) or not (csDesigning in AHost.ComponentState) then Exit;
+  root := AHost;
+  while (root.Owner <> nil) and (root.Owner <> Application) do root := root.Owner;
+  if AValue is TComponent then
+    line := Format('%s.%s = %s (%s)', [AHost.Name, AProp, TComponent(AValue).Name, AValue.ClassName])
+  else
+    line := Format('%s.%s (%s)', [AHost.Name, AProp, AValue.ClassName]);
+  if GImageListWarner = nil then GImageListWarner := TTyImageListWarner.Create(nil);
+  GImageListWarner.Add(root, line);
+end;
+
+procedure TyFlushImageListWarnings;
+begin
+  if GImageListWarner <> nil then GImageListWarner.Flush(0);
+end;
 
 function TyGhostInk(AInk: TTyColor): TTyColor;
 begin
@@ -681,5 +815,6 @@ end;
 
 finalization
   FreeAndNil(GForeignIcons);
+  FreeAndNil(GImageListWarner);
 
 end.

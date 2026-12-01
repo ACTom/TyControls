@@ -688,6 +688,21 @@ msgstr ""
 "无窗口的图形控件绘制在窗体自身上,会被内容区遮挡而看不见。\n"
 "请把它移进 Surface 内容容器,它才会显示。"
 
+#: tycontrols.strconsts.rstyimagesneedimagelist
+#, object-pascal-format
+msgid ""
+"Since TyControls 4.0 these properties take an image list, not an image collection, so their references were not loaded:\n"
+"\n"
+"%s\n"
+"\n"
+"For each collection add a TTyVirtualImageList, set its Collection to that collection and AutoFill to True, and point the property at the list. Then save the form."
+msgstr ""
+"从 TyControls 4.0 起，这些属性接的是图像列表，不再是图片集，所以下面这些引用没有载入：\n"
+"\n"
+"%s\n"
+"\n"
+"请为每个图片集加一个 TTyVirtualImageList，把它的 Collection 设成那个图片集、AutoFill 设为 True，再把这些属性指向这个列表，然后保存窗体。"
+
 #: tycontrols.strconsts.rstypropgridadditem
 msgid "Add Item"
 msgstr "添加项"

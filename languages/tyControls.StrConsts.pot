@@ -1934,6 +1934,16 @@ msgid ""
 "content area. Move it into the Surface content container so it stays visible."
 msgstr ""
 
+#: tycontrols.strconsts.rstyimagesneedimagelist
+#, object-pascal-format
+msgid ""
+"Since TyControls 4.0 these properties take an image list, not an image collection, so their references were not loaded:\n"
+"\n"
+"%s\n"
+"\n"
+"For each collection add a TTyVirtualImageList, set its Collection to that collection and AutoFill to True, and point the property at the list. Then save the form."
+msgstr ""
+
 #: tycontrols.strconsts.rstylongday1
 msgid "Sunday"
 msgstr ""

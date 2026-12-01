@@ -177,6 +177,7 @@ uses
   test.imagecollection,
   test.imagecollection.streaming,
   test.glyphbuttons,
+  test.glyphbuttons.imagelist,
   test.colorbar,
   test.dropbuttons,
   test.colorbutton,

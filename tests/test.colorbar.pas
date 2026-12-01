@@ -29,6 +29,7 @@ type
   private
     FCtl: TTyStyleController;
     FIcons: TTyImageCollection;
+    FList: TTyVirtualImageList;
     { A tool button wired to the test theme and the square icon, at APPI, AW x AH logical px. }
     function NewTool(APPI: Integer): TTyToolButton;
     function NewSpeed(APPI: Integer): TTySpeedButton;
@@ -199,23 +200,29 @@ begin
   FCtl := TTyStyleController.Create(nil);
   FCtl.LoadThemeCss(CTheme);
   FIcons := TTyImageCollection.Create(nil);
-  m := TBGRABitmap.Create(64, 64, BGRAWhite);   // a solid square: its ink box is its slot
+  { A solid square: its ink box is its slot. In the glyph colour itself: #308, an image of the
+    list keeps its own colours, so the glyph is found by that colour. }
+  m := TBGRABitmap.Create(64, 64, BGRA(GlyphR, GlyphG, GlyphB, 255));
   try
     FIcons.AddBitmap('sq', m);
   finally
     m.Free;
   end;
+  FList := TTyVirtualImageList.Create(nil);
+  FList.Collection := FIcons;
+  FList.Names.Text := 'sq';
 end;
 
 procedure TTyColorBarTest.TearDown;
 begin
+  FreeAndNil(FList);
   FreeAndNil(FIcons);
   FreeAndNil(FCtl);
 end;
 
 procedure TTyColorBarTest.UseIcon(B: TTyGlyphButtonBase);
 begin
-  B.Images := FIcons;
+  B.Images := FList;
   B.ImageName := 'sq';
   B.GlyphColor := TyRGB(GlyphR, GlyphG, GlyphB);
   B.GlyphSize := 16;

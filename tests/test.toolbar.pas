@@ -201,7 +201,7 @@ type
     FForm: TForm;
     FBar: TTyToolBar;
     FTool: TToolButtonAccess;
-    FNormal, FHot, FDisabled: TTyImageCollection;
+    FNormal, FHot, FDisabled: TTyVirtualImageList;
     function MakeHalfMask(ALeft: Boolean): TBGRABitmap;
   protected
     procedure SetUp; override;
@@ -276,6 +276,18 @@ type
   end;
 
 implementation
+
+{ #308: the image list a tool bar or a button takes, over ACollection -- every name of it, in
+  the collection's order (what AutoFill does). Owned by ACollection's owner. }
+function ListOver(ACollection: TTyImageCollection): TTyVirtualImageList;
+var
+  i: Integer;
+begin
+  Result := TTyVirtualImageList.Create(ACollection.Owner);
+  Result.Collection := ACollection;
+  for i := 0 to ACollection.Count - 1 do
+    Result.Names.Add(ACollection.NameOf(i));
+end;
 
 { TTyToolBarAccess }
 procedure TTyToolBarAccess.ForceLayout;
@@ -2137,7 +2149,7 @@ begin
   finally
     m.Free;
   end;
-  FBar.Images := coll;
+  FBar.Images := ListOver(coll);
   b := AddButton(tbsButton, 30);
   AssertEquals('no icon yet', -1, b.ImageIndex);
   b.ImageIndex := 2;
@@ -2170,7 +2182,7 @@ begin
   finally
     m.Free;
   end;
-  FBar.Images := coll;
+  FBar.Images := ListOver(coll);
   b := AddButton(tbsButton, 30);
   b.ImageIndex := 1;                                    // resolves to the name 'open'
   AssertEquals('the index became a name', 'open', b.ImageName);
@@ -2203,7 +2215,7 @@ begin
   b.ImageIndex := 1;
   AssertEquals('nothing to resolve against yet', '', b.ImageName);
   AssertEquals('but the request is remembered', 1, b.ImageIndex);
-  FBar.Images := coll;
+  FBar.Images := ListOver(coll);
   b.Parent := FBar;                          // the bar lends its collection here
   AssertEquals('joining the bar resolved it', 'open', b.ImageName);
   AssertEquals('and it still reads back', 1, b.ImageIndex);
@@ -2231,7 +2243,7 @@ begin
   b := AddButton(tbsButton, 30);      // on the bar FIRST; the bar has no collection yet
   b.ImageIndex := 1;
   AssertEquals('nothing to resolve against yet', '', b.ImageName);
-  FBar.Images := coll;
+  FBar.Images := ListOver(coll);
   AssertEquals('the bar''s collection resolved the pending index', 'open', b.ImageName);
   AssertEquals('and it reads back', 1, b.ImageIndex);
 end;
@@ -2242,12 +2254,11 @@ var
   coll: TTyImageCollection;
   m: TBGRABitmap;
 begin
-  { The case the BAR can never reach, and the only reason Loaded is overridden: a button that
-    carries its OWN Images in an .lfm. The reader streams the properties first and fixes the
-    component reference up afterwards, so ImageIndex was read against a nil collection, and
-    the assignment that finally arrives goes through TTyGlyphButtonBase's private setter —
-    invisible from here. Loaded is the one moment after the fixup that this class controls.
-    (The two writes below are that sequence, in order.) }
+  { The case the BAR can never reach: a button that carries its OWN Images in an .lfm. The
+    reader streams the properties first and fixes the component reference up afterwards, so
+    ImageIndex was read against a nil list. #308: the fixup goes through the base's SetImages,
+    which is now the retry itself -- Loaded is no longer needed for it. (The two writes below
+    are that sequence, in order.) }
   coll := TTyImageCollection.Create(FForm);
   m := TBGRABitmap.Create(4, 4, BGRAWhite);
   try
@@ -2259,10 +2270,10 @@ begin
   b := TToolButtonAccess.Create(FForm);
   b.ImageIndex := 1;             // streamed while the reference is still unresolved
   AssertEquals('unresolvable at stream time', '', b.ImageName);
-  b.Images := coll;              // the reader's fixup: a private setter, no hook
-  AssertEquals('the fixup alone does not resolve it', '', b.ImageName);
+  b.Images := ListOver(coll);    // the reader's fixup
+  AssertEquals('the fixup turns it into an icon', 'open', b.ImageName);
   b.Loaded;
-  AssertEquals('Loaded is what turns it into an icon', 'open', b.ImageName);
+  AssertEquals('and Loaded leaves it so', 'open', b.ImageName);
 end;
 
 procedure TToolButtonTest.TestImageIndexMinusOneClearsTheIcon;
@@ -2278,7 +2289,7 @@ begin
   finally
     m.Free;
   end;
-  FBar.Images := coll;
+  FBar.Images := ListOver(coll);
   b := AddButton(tbsButton, 30);
   b.ImageIndex := 0;
   AssertEquals('icon set', 'new', b.ImageName);
@@ -2291,6 +2302,7 @@ procedure TToolButtonTest.TestImageNameOnlyIsNeverClobbered;
 var
   b: TToolButtonAccess;
   coll: TTyImageCollection;
+  lst: TTyVirtualImageList;
   m: TBGRABitmap;
 begin
   { A button that only ever used ImageName must never be touched by the ImageIndex retry --
@@ -2306,11 +2318,12 @@ begin
   end;
   b := TToolButtonAccess.Create(FForm);
   b.ImageName := 'new';          // by NAME only; ImageIndex is never written
-  FBar.Images := coll;
+  lst := ListOver(coll);
+  FBar.Images := lst;
   b.Parent := FBar;              // SetParent retry
   AssertEquals('parenting left the name alone', 'new', b.ImageName);
   FBar.Images := nil;
-  FBar.Images := coll;           // the bar's lend/retract retry
+  FBar.Images := lst;            // the bar's lend/retract retry
   AssertEquals('re-lending left it alone too', 'new', b.ImageName);
   b.Loaded;                      // the streaming retry
   AssertEquals('and so did Loaded', 'new', b.ImageName);
@@ -2519,6 +2532,7 @@ end;
 procedure TToolBarStateImagesTest.SetUp;
 var
   m: TBGRABitmap;
+  cN, cH, cD: TTyImageCollection;
 begin
   FForm := TForm.CreateNew(nil);
   FBar := TTyToolBar.Create(FForm);
@@ -2529,16 +2543,20 @@ begin
     paint replaces RGB only), so which collection was drawn is readable from the pixels.
     That is the point: a colour difference would prove nothing, because the theme already
     recolours per state and the whole reason these properties exist is per-state SHAPE. }
-  FNormal := TTyImageCollection.Create(FForm);
-  FHot := TTyImageCollection.Create(FForm);
-  FDisabled := TTyImageCollection.Create(FForm);
+  cN := TTyImageCollection.Create(FForm);
+  cH := TTyImageCollection.Create(FForm);
+  cD := TTyImageCollection.Create(FForm);
 
   m := MakeHalfMask(True);            // opaque LEFT half
-  try FNormal.AddBitmap('save', m); finally m.Free; end;
+  try cN.AddBitmap('save', m); finally m.Free; end;
   m := MakeHalfMask(False);           // opaque RIGHT half
-  try FHot.AddBitmap('save', m); finally m.Free; end;
+  try cH.AddBitmap('save', m); finally m.Free; end;
   m := MakeHalfMask(False);
-  try FDisabled.AddBitmap('save', m); finally m.Free; end;
+  try cD.AddBitmap('save', m); finally m.Free; end;
+  { #308: three image lists, one over each. }
+  FNormal := ListOver(cN);
+  FHot := ListOver(cH);
+  FDisabled := ListOver(cD);
 
   FBar.Images := FNormal;
   FTool := TToolButtonAccess.Create(FForm);
@@ -2614,14 +2632,14 @@ begin
     lists and blanks the icon when HotImages is shorter; here an alternate that does not carry
     this name simply has nothing to say, and the normal art is drawn. }
   empty := TTyImageCollection.Create(FForm);
-  FBar.HotImages := empty;
+  FBar.HotImages := ListOver(empty);
   src := FTool.CallGlyphSource([tysHover]);
   AssertTrue('an empty alternate cannot blank the icon on hover', src.Images = FNormal);
 
   other := TTyImageCollection.Create(FForm);
   m := MakeHalfMask(False);
   try other.AddBitmap('open', m); finally m.Free; end;
-  FBar.HotImages := other;
+  FBar.HotImages := ListOver(other);
   src := FTool.CallGlyphSource([tysHover]);
   AssertTrue('an alternate carrying only OTHER names is declined too', src.Images = FNormal);
 end;
@@ -2629,6 +2647,7 @@ end;
 procedure TToolBarStateImagesTest.TestToolWithItsOwnCollectionIsLeftAlone;
 var
   own: TTyImageCollection;
+  ownList: TTyVirtualImageList;
   m: TBGRABitmap;
   src: TTyGlyphSource;
 begin
@@ -2638,10 +2657,11 @@ begin
   own := TTyImageCollection.Create(FForm);
   m := MakeHalfMask(True);
   try own.AddBitmap('save', m); finally m.Free; end;
-  FTool.Images := own;
+  ownList := ListOver(own);
+  FTool.Images := ownList;
   FBar.HotImages := FHot;
   src := FTool.CallGlyphSource([tysHover]);
-  AssertTrue('a tool drawing its OWN collection keeps it on hover', src.Images = own);
+  AssertTrue('a tool drawing its OWN collection keeps it on hover', src.Images = ownList);
 end;
 
 procedure TToolBarStateImagesTest.TestNoIconNothingToSubstitute;
@@ -2707,8 +2727,9 @@ var
         for x := 0 to W - 1 do
         begin
           P := img.GetPixel(x, y);
-          // The glyph is tinted to the theme's colour (#FF0000) on a black background.
-          if (P.red > 150) and (P.green < 100) and (P.blue < 100) then
+          { #308: the white mask is drawn in its own colour (a list's collection image is not
+            the host's ink), on a black background. }
+          if (P.red > 150) and (P.green > 150) and (P.blue > 150) then
           begin
             if x < W div 2 then Inc(ALeft) else Inc(ARight);
           end;
@@ -2756,6 +2777,7 @@ end;
 procedure TToolBarStateImagesTest.TestFreeingAnAlternateNilsTheReference;
 var
   tmp: TTyImageCollection;
+  tmpList: TTyVirtualImageList;
   m: TBGRABitmap;
 begin
   { FreeNotification, not just the Notification override: a collection created with Owner=nil
@@ -2764,12 +2786,14 @@ begin
   try
     m := MakeHalfMask(False);
     try tmp.AddBitmap('save', m); finally m.Free; end;
-    FBar.HotImages := tmp;
-    AssertTrue('assigned', FBar.HotImages = tmp);
+    tmpList := ListOver(tmp);   // owned by nil, as tmp is
+    FBar.HotImages := tmpList;
+    AssertTrue('assigned', FBar.HotImages = tmpList);
   finally
+    tmpList.Free;
     tmp.Free;
   end;
-  AssertTrue('freeing the collection nils HotImages', FBar.HotImages = nil);
+  AssertTrue('freeing the list nils HotImages', FBar.HotImages = nil);
   AssertTrue('and a hover still resolves the normal art rather than a dangling pointer',
     FTool.CallGlyphSource([tysHover]).Images = FNormal);
 end;
@@ -2877,13 +2901,13 @@ begin
 end;
 
 procedure TBars176Test.TestNewHotImagesRepaintTheTools;
-var bar: TTyToolBar; b: TTool176; ic: TTyImageCollection; n: Integer;
+var bar: TTyToolBar; b: TTool176; ic: TTyVirtualImageList; n: Integer;
 begin
   bar := TTyToolBar.Create(FForm);
   bar.Parent := FForm;
   b := TTool176.Create(FForm);
   b.Parent := bar;
-  ic := TTyImageCollection.Create(FForm);
+  ic := TTyVirtualImageList.Create(FForm);
   n := b.Repaints;
   bar.HotImages := ic;
   AssertTrue('new HotImages repaint the tools', b.Repaints > n);

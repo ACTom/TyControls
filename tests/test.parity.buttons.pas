@@ -514,7 +514,7 @@ var
   Ctl: TTyStyleController;
   Form: TForm;
   B: TGlyphAccess;
-  Coll: TTyImageCollection;
+  Coll: TTyVirtualImageList;
   wTheme, wWide, h: Integer;
 begin
   { The gap has to reach the MEASUREMENT, not just the paint: a preferred width that
@@ -523,7 +523,8 @@ begin
   Ctl := FlatController('TyButton { background: #FFFFFF; color: #000000; ' +
                         'border-width: 0px; padding: 0px; font-size: 12px; }');
   Form := TForm.CreateNew(nil);
-  Coll := TTyImageCollection.Create(Form);
+  Coll := TTyVirtualImageList.Create(Form);
+  Coll.Names.Text := 'anything';   // #308: an item the list really has
   try
     B := TGlyphAccess.Create(Form);
     B.Parent := Form;
@@ -531,7 +532,7 @@ begin
     B.Font.PixelsPerInch := 96;
     B.Caption := 'Save';
     B.Images := Coll;
-    B.ImageName := 'anything';   // a name is all HasGlyphSource/CanShowGlyph needs
+    B.ImageName := 'anything';   // a name the list has is all CanShowGlyph needs
     B.GlyphSize := 16;
     B.Height := 30;
 
@@ -554,17 +555,20 @@ procedure TGlyphButtonParityTest.CanShowGlyphIsPublicAndTracksTheSource;
 var
   Form: TForm;
   B: TTyGlyphButton;
-  Coll: TTyImageCollection;
+  Coll: TTyVirtualImageList;
 begin
   Form := TForm.CreateNew(nil);
-  Coll := TTyImageCollection.Create(Form);
+  Coll := TTyVirtualImageList.Create(Form);
+  Coll.Names.Text := 'save';
   try
     B := TTyGlyphButton.Create(Form);
     B.Parent := Form;
     // Reached from OUTSIDE the class -- that is the whole gap; it used to be protected.
     AssertFalse('no source yet', B.CanShowGlyph);
     B.Images := Coll;
-    AssertFalse('a collection with no name is still no source', B.CanShowGlyph);
+    AssertFalse('a list with no name is still no source', B.CanShowGlyph);
+    B.ImageName := 'missing';
+    AssertFalse('#308: nor is a name the list does not have', B.CanShowGlyph);
     B.ImageName := 'save';
     AssertTrue('an image source counts', B.CanShowGlyph);
     B.Images := nil;
@@ -580,7 +584,7 @@ var
   Ctl: TTyStyleController;
   Form: TForm;
   B: TGlyphAccess;
-  Coll: TTyImageCollection;
+  Coll: TTyVirtualImageList;
   wLeft, wTop, wBottom, wRight, h: Integer;
 begin
   { glTop already shared the width with the caption instead of adding to it; glBottom is
@@ -590,7 +594,8 @@ begin
   Ctl := FlatController('TyButton { background: #FFFFFF; color: #000000; ' +
                         'border-width: 0px; padding: 0px; font-size: 12px; }');
   Form := TForm.CreateNew(nil);
-  Coll := TTyImageCollection.Create(Form);
+  Coll := TTyVirtualImageList.Create(Form);
+  Coll.Names.Text := 'x';
   try
     B := TGlyphAccess.Create(Form);
     B.Parent := Form;

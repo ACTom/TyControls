@@ -27,7 +27,7 @@ type
     FForm: TForm;
     FCtl: TTyStyleController;
     FBar: TTyToolBar;
-    FIcons: TTyImageCollection;
+    FIcons: TTyVirtualImageList;
     function MakeButton(AOnBar: Boolean): TTyToolButton;
     { An icon-only split button off the bar in the pixel theme, at APPI, 44 x 24 logical. }
     function MakeIconButton(APPI: Integer; ARightToLeft: Boolean): TTyToolButton;
@@ -73,6 +73,7 @@ type
 procedure TToolArrowWidthTest.SetUp;
 var
   m: TBGRABitmap;
+  pics: TTyImageCollection;
 begin
   FForm := TForm.CreateNew(nil);
   FForm.SetBounds(0, 0, 400, 200);
@@ -82,13 +83,18 @@ begin
   FBar.Controller := FCtl;
   FBar.Align := alNone;
   FBar.SetBounds(0, 0, 300, 30);
-  FIcons := TTyImageCollection.Create(FForm);
-  m := TBGRABitmap.Create(64, 64, BGRAWhite);   // a solid square: its ink box is its slot
+  pics := TTyImageCollection.Create(FForm);
+  { A solid square: its ink box is its slot. In the glyph's green itself: #308, an image of the
+    list keeps its own colours. }
+  m := TBGRABitmap.Create(64, 64, BGRA(0, 200, 0, 255));
   try
-    FIcons.AddBitmap('sq', m);
+    pics.AddBitmap('sq', m);
   finally
     m.Free;
   end;
+  FIcons := TTyVirtualImageList.Create(FForm);
+  FIcons.Collection := pics;
+  FIcons.Names.Text := 'sq';
 end;
 
 procedure TToolArrowWidthTest.TearDown;

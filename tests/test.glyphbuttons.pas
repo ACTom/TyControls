@@ -1366,30 +1366,36 @@ var
   B: TGlyphButtonAccess;
   Icons: TTyIconFont;
   coll: TTyImageCollection;
+  list: TTyVirtualImageList;
   m: TBGRABitmap;
   src: TTyGlyphSource;
 begin
-  { The precedence the published properties always had (Images+ImageName beat
-    IconFont+GlyphName) lives in the bitmap resolver, so the seam must hand BOTH pairs
-    through untouched rather than pre-deciding. }
+  { The precedence the published properties always had (an image beats IconFont+GlyphName)
+    lives in the bitmap resolver, so the seam must hand BOTH through untouched rather than
+    pre-deciding. #308: the image is an item of an image list now. }
   Icons := TTyIconFont.Create(nil);
   coll := TTyImageCollection.Create(nil);
+  list := TTyVirtualImageList.Create(nil);
   B := TGlyphButtonAccess.Create(nil);
   try
     m := TBGRABitmap.Create(8, 8, BGRAWhite);
-    try coll.AddBitmap('save', m); finally m.Free; end;
+    try coll.AddBitmap('other', m); coll.AddBitmap('save', m); finally m.Free; end;
+    list.Collection := coll;
+    list.Names.Text := 'other'#10'save';
     B.IconFont := Icons;
     B.GlyphName := 'font-glyph';
-    B.Images := coll;
+    B.Images := list;
     B.ImageName := 'save';
     src := B.CallGlyphSource([]);
-    AssertTrue('the collection comes through', src.Images = coll);
+    AssertTrue('the list comes through', src.Images = list);
     AssertEquals('with its name', 'save', src.ImageName);
+    AssertEquals('and the item the name is in the list', 1, src.ImageIndex);
     AssertTrue('and so does the font', src.IconFont = Icons);
     AssertEquals('with ITS name — the seam decides nothing, the resolver does',
       'font-glyph', src.GlyphName);
   finally
     B.Free;
+    list.Free;
     coll.Free;
     Icons.Free;
   end;

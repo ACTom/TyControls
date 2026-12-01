@@ -359,9 +359,10 @@ begin
   CheckPropType(TTyCharImage, 'IconFont', 'TTyCustomIconFont');
   CheckPropType(TTyGlyphButton, 'IconFont', 'TTyCustomIconFont');
   CheckPropType(TTyVirtualImageList, 'IconFont', 'TTyCustomIconFont');
-  CheckPropType(TTyGlyphButton, 'Images', 'TTyCustomImageCollection');
-  CheckPropType(TTyToolBar, 'HotImages', 'TTyCustomImageCollection');
-  CheckPropType(TTyRibbonBackstage, 'Images', 'TTyCustomImageCollection');
+  { #308: the image-list properties are LCL's type, an image list like every other control's. }
+  CheckPropType(TTyGlyphButton, 'Images', 'TCustomImageList');
+  CheckPropType(TTyToolBar, 'HotImages', 'TCustomImageList');
+  CheckPropType(TTyRibbonBackstage, 'Images', 'TCustomImageList');
   CheckPropType(TTyVirtualImageList, 'Collection', 'TTyCustomImageCollection');
 end;
 

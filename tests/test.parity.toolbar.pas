@@ -38,8 +38,8 @@ type
   protected
     FForm: TForm;
     FBar: TTyToolBar;
-    FColl: TTyImageCollection;
-    FOther: TTyImageCollection;
+    FColl: TTyVirtualImageList;
+    FOther: TTyVirtualImageList;
     FTool: TTySpeedButton;
     procedure SetUp; override;
     procedure TearDown; override;
@@ -49,7 +49,7 @@ type
 
   TToolBarImagesParityTest = class(TToolBarParityFixture)
   published
-    procedure TestImagesIsATyImageCollection;
+    procedure TestImagesIsAnImageList;
     procedure TestLendsItsCollectionToANewTool;
     procedure TestSettingImagesReachesToolsAlreadyOnTheBar;
     procedure TestNeverClobbersAToolsOwnCollection;
@@ -107,7 +107,7 @@ type
   private
     FCtl: TTyStyleController;
     FForm: TForm;
-    FColl: TTyImageCollection;
+    FColl: TTyVirtualImageList;
     { A speed button on FForm/FCtl with a solid 'ico' image glyph tinted GREEN and a
       caption drawn in the theme's RED, so glyph ink and caption ink are separable. }
     function MakeButton(AShowCaption: Boolean; const ACaption: string): TSpeedButtonAccess;
@@ -206,8 +206,8 @@ begin
   FBar.Parent := FForm;
   FBar.Align := alNone;          // keep the LCL align engine off our explicit bounds
   FBar.SetBounds(0, 0, 300, 30);
-  FColl := TTyImageCollection.Create(FForm);
-  FOther := TTyImageCollection.Create(FForm);
+  FColl := TTyVirtualImageList.Create(FForm);   // #308: the bar lends an image list
+  FOther := TTyVirtualImageList.Create(FForm);
   FTool := nil;
 end;
 
@@ -224,18 +224,17 @@ end;
 
 { ---- TToolBarImagesParityTest -------------------------------------------- }
 
-procedure TToolBarImagesParityTest.TestImagesIsATyImageCollection;
+procedure TToolBarImagesParityTest.TestImagesIsAnImageList;
 var
   PI: PPropInfo;
 begin
   PI := GetPropInfo(FBar, 'Images');
   AssertTrue('Images is published', PI <> nil);
-  // An LCL TImageList is index-keyed and nothing in this library renders from one:
-  // whatever a host assigned there could never reach a tool button. The bar's icon
-  // source has to be the same name-keyed BGRA collection the buttons consume.
-  // Since 4.0 the type is the custom class (LCL's Images: TCustomImageList): any collection.
-  AssertEquals('Images must be the collection the tool buttons can actually draw from',
-    'TTyCustomImageCollection', string(PI^.PropType^.Name));
+  { #308: LCL's type, as on every other control of the library -- a TTyVirtualImageList (the
+    name-keyed list the buttons resolve ImageName through) or any LCL list (by index). It was
+    the collection itself until 4.0. }
+  AssertEquals('Images is an image list, as LCL''s TToolBar.Images is',
+    'TCustomImageList', string(PI^.PropType^.Name));
 end;
 
 procedure TToolBarImagesParityTest.TestLendsItsCollectionToANewTool;
@@ -286,12 +285,12 @@ end;
 
 procedure TToolBarImagesParityTest.TestFreedCollectionIsNilled;
 var
-  C: TTyImageCollection;
+  C: TTyVirtualImageList;
 begin
   // Owner nil ON PURPOSE: with no shared owner the opRemove only arrives if the bar
   // registered a FreeNotification, so this pins the registration, not the Notification
   // override. Without it the bar (and every reference it lent) would dangle.
-  C := TTyImageCollection.Create(nil);
+  C := TTyVirtualImageList.Create(nil);
   try
     FBar.Images := C;
     AssertSame('assigned', C, FBar.Images);
@@ -711,15 +710,15 @@ begin
     + '"Cannot read property"', pi^.GetProc <> nil);
   AssertTrue('and has a setter — TWriter.WriteProperty skips a setter-less one, so the '
     + '.lfm would lose the reference with no error', pi^.SetProc <> nil);
-  AssertEquals('and is the name-keyed BGRA collection, not an LCL TImageList',
-    'TTyCustomImageCollection', string(pi^.PropType^.Name));
+  AssertEquals('and is an image list, as LCL''s (#308)',
+    'TCustomImageList', string(pi^.PropType^.Name));
 
   pi := GetPropInfo(TTyToolBar, 'DisabledImages');
   AssertTrue('DisabledImages is published', pi <> nil);
   AssertTrue('and readable', pi^.GetProc <> nil);
   AssertTrue('and has a setter', pi^.SetProc <> nil);
-  AssertEquals('and the same collection type',
-    'TTyCustomImageCollection', string(pi^.PropType^.Name));
+  AssertEquals('and the same list type',
+    'TCustomImageList', string(pi^.PropType^.Name));
 end;
 
 procedure TToolBarMembersApiParityTest.TestGlyphLayoutStreamsOnlyWhenTheHostWroteIt;
@@ -757,6 +756,7 @@ end;
 procedure TGlyphButtonCaptionPaintTest.SetUp;
 var
   Master: TBGRABitmap;
+  Pics: TTyImageCollection;
 begin
   FCtl := TTyStyleController.Create(nil);
   // Black plate, RED caption ink, no padding -> the content box IS the client box, so
@@ -766,16 +766,19 @@ begin
     + 'border-width: 0px; font-size: 14px; }');
   FForm := TForm.CreateNew(nil);
   FForm.SetBounds(0, 0, 400, 200);
-  FColl := TTyImageCollection.Create(FForm);
-  // A fully opaque square master: GetBitmap scales it 1:1 into the glyph square and
-  // TyTintBitmapAlpha recolours it to GlyphColor, so the drawn glyph is a solid block
-  // of a known colour -- deterministic headless ink, no font required.
-  Master := TBGRABitmap.Create(GlyphPx, GlyphPx, BGRAWhite);
+  Pics := TTyImageCollection.Create(FForm);
+  { A fully opaque GREEN square master, drawn 1:1 into the glyph square in its own colour (#308:
+    an image of the list keeps its colours), so the drawn glyph is a solid block of a known
+    colour -- deterministic headless ink, no font required. }
+  Master := TBGRABitmap.Create(GlyphPx, GlyphPx, BGRA(0, 255, 0, 255));
   try
-    FColl.AddBitmap('ico', Master);
+    Pics.AddBitmap('ico', Master);
   finally
     Master.Free;
   end;
+  FColl := TTyVirtualImageList.Create(FForm);
+  FColl.Collection := Pics;
+  FColl.Names.Text := 'ico';
 end;
 
 procedure TGlyphButtonCaptionPaintTest.TearDown;

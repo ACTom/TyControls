@@ -5459,6 +5459,7 @@ type
     property GlyphColor;
     property Images;
     property ImageName;
+    property ImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -5537,6 +5538,7 @@ type
     property GlyphColor;
     property Images;
     property ImageName;
+    property ImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -9740,6 +9742,7 @@ type
     property GlyphColor;
     property Images;
     property ImageName;
+    property ImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;

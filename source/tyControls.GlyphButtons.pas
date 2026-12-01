@@ -54,7 +54,7 @@ unit tyControls.GlyphButtons;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType, LMessages,
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, LMessages, ImgList,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Button, tyControls.Controller, tyControls.IconFont,
   tyControls.ImageCollection, tyControls.Base,
@@ -93,18 +93,25 @@ type
     tile were simply unreachable before — TyGlyphButtonSplit had no branch for either. }
   TTyGlyphLayout = (glLeft, glTop, glRight, glBottom);
 
-  { WHICH picture a glyph button draws — the four published glyph fields gathered into one
-    value so they can be answered as a set. An image-collection entry (Images + ImageName)
-    WINS over an icon-font glyph (IconFont + GlyphName), the same precedence the published
-    properties have always had.
+  { WHICH picture a glyph button draws — the published glyph fields gathered into one value so
+    they can be answered as a set. An image of the image list (Images + ImageIndex, the index
+    ImageName resolves to) WINS over an icon-font glyph (IconFont + GlyphName), the same
+    precedence the published properties have always had.
 
     This exists for GetGlyphSource (below): resolving the source became a QUESTION, asked
-    per visual state, instead of four field reads spread across the draw. }
+    per visual state, instead of field reads spread across the draw. }
   TTyGlyphSource = record
-    Images: TTyCustomImageCollection;
+    Images: TCustomImageList;
     ImageName: string;
+    { The item of Images that is drawn: ImageName's position in the list when the list knows
+      the name, else the ImageIndex last written; -1 = no image. }
+    ImageIndex: Integer;
     IconFont: TTyCustomIconFont;
     GlyphName: string;
+    { True when the image is already the artwork of the state being painted (a tool bar's
+      DisabledImages): it is drawn as it is, and not faded the way a disabled button fades the
+      image of its normal list. }
+    StateArt: Boolean;
   end;
 
   { #231. A container that gives the icon buttons on it one icon size: TTyToolBar, from the
@@ -130,6 +137,17 @@ type
     function HostHidesGlyph(AFor: TControl): Boolean;
   end;
 
+  { #308. The action link of every glyph button: an action's ImageIndex reaches the button
+    while the button still shows the action's image, as LCL's TToolButtonActionLink does --
+    on top of the Checked / GroupIndex link a speed button needs (TTyCheckActionLink, which is
+    inert for a button that has no check state). }
+  TTyGlyphActionLink = class(TTyCheckActionLink)
+  protected
+    procedure SetImageIndex(Value: Integer); override;
+  public
+    function IsImageIndexLinked: Boolean; override;
+  end;
+
   { Shared base: TTyCustomButton + an icon-font glyph placed per GlyphLayout. Usable on
     its own (it defaults to glyph-left) but primarily the parent of the three
     concrete controls below; it is NOT registered on the palette itself. }
@@ -139,8 +157,19 @@ type
     FGlyphName: string;
     FGlyphSize: Integer;
     FGlyphColor: TTyColor;
-    FImages: TTyCustomImageCollection;
+    FImages: TCustomImageList;
+    { The list's own change notification: a list whose names or pictures change repaints the
+      button and re-measures it (an image that comes or goes moves the glyph slot). }
+    FImagesLink: TChangeLink;
     FImageName: string;
+    { The index LAST WRITTEN through ImageIndex. It is not the icon while ImageName names one
+      the list knows -- the name is (see ImageIndex) -- it is what a write asked for, kept so
+      a request no list can serve yet survives, and the icon of a list that has no names. }
+    FImageIndex: Integer;
+    { True while an ImageIndex write has not yet been turned into an ImageName because there
+      was no list to look it up in. Cleared the moment it is resolved, and by a write of
+      ImageName (the later write wins), so a later list can never overwrite a name. }
+    FImageIndexPending: Boolean;
     FGlyphKind: TTyGlyphKind;   { painter (vector) glyph icon source -- an alternative to a
                                   font glyph / image, for arrows and chrome that ship with the
                                   painter and need no bundled icon font. }
@@ -165,14 +194,24 @@ type
     procedure SetGlyphName(const AValue: string);
     procedure SetGlyphSize(AValue: Integer);
     procedure SetGlyphColor(AValue: TTyColor);
-    procedure SetImages(AValue: TTyCustomImageCollection);
+    procedure SetImages(AValue: TCustomImageList);
     procedure SetImageName(const AValue: string);
+    function GetImageIndex: Integer;
+    procedure SetImageIndex(AValue: Integer);
+    function ImageIndexIsStored: Boolean;
+    { Turn a pending ImageIndex into an ImageName once a list is there to look it up in. Run
+      by SetImageIndex and by SetImages -- a list arriving, the button's own fixed up after an
+      .lfm is read or one a tool bar lends, is the moment a remembered index can be served. }
+    procedure ResolveImageIndex;
+    procedure ImagesChanged(Sender: TObject);
     procedure SetGlyphKind(AValue: TTyGlyphKind);
     procedure SetShowCaption(AValue: Boolean);
-    { The glyph bitmap for ASource at ASizePx in AColor: from Images[ImageName] (tinted to
-      AColor) when an image source is set, else from IconFont[GlyphName]. Caller owns it. }
-    function ResolveGlyphBitmap(const ASource: TTyGlyphSource; ASizePx: Integer;
-      AColor: TTyColor): TBGRABitmap;
+    { The glyph bitmap for ASource, ARenderPx LAYOUT px square on APainter's layer: the image
+      of the list when ASource has one (in AInk where the list says an item takes the host's
+      ink, faded when AGhosted), else IconFont[GlyphName] in AInk. Caller owns it; nil when
+      there is nothing to draw. }
+    function ResolveGlyphBitmap(APainter: TTyPainter; const ASource: TTyGlyphSource;
+      ARenderPx: Integer; AInk: TTyColor; AGhosted: Boolean): TBGRABitmap;
   protected
     { The orientation this button paints in. Set once in each concrete class's
       constructor (glLeft for TTyGlyphButton/TTySpeedButton, glTop for
@@ -180,14 +219,14 @@ type
     FGlyphLayout: TTyGlyphLayout;
     { THE per-state glyph-source seam. DrawContent asks this — once, with the states it is
       painting — for the picture to draw; the base answers with the published Images/
-      ImageName/IconFont/GlyphName and ignores AStates entirely, so every existing button
-      renders exactly as before.
+      ImageName/ImageIndex/IconFont/GlyphName and ignores AStates entirely, so every existing
+      button renders exactly as before.
 
-      It exists because per-state COLOUR is already the theme's job (the image is tinted to
-      the resolved TextColor, and a skin restates that per :hover/:disabled), which leaves
+      It exists because per-state COLOUR is already the theme's job (a glyph takes the
+      resolved TextColor, and a skin restates that per :hover/:disabled), which leaves
       per-state SHAPE — a filled icon on hover against an outline at rest, bespoke
       disabled art a tint cannot produce — as the only thing a subclass could not reach.
-      Before this it had to reimplement the whole draw to get at four private fields.
+      Before this it had to reimplement the whole draw to get at the private fields.
 
       CONTRACT for an override, and it is load-bearing rather than advice: answer with a
       DIFFERENT PICTURE, never a different PRESENCE or SIZE. Whether a glyph exists at all
@@ -197,9 +236,17 @@ type
       the control. An override that invents a glyph the published fields do not have would
       paint into a slot nothing reserved; one that withholds a glyph they DO have would
       leave a reserved slot empty. TTyToolButton's override (the bar's HotImages/
-      DisabledImages) keeps the contract structurally: it only ever swaps the COLLECTION,
-      and only when the alternate really holds the same ImageName. }
+      DisabledImages) keeps the contract structurally: it only ever swaps the LIST, and only
+      when the alternate really has an item for the same name or index. }
     function GetGlyphSource(AStates: TTyStateSet): TTyGlyphSource; virtual;
+    { #308. The item of Images this button shows, or -1: the index ImageName resolves to,
+      else the ImageIndex written -- and -1 when there is no list or the list has no such
+      item. What decides whether the button has an IMAGE (HasOwnGlyph) and what is drawn. }
+    function DrawnImageIndex: Integer;
+    { #308. A linked action's ImageIndex becomes the button's, as on LCL's TToolButton: when
+      the action is assigned, and when the form is read for a button that shows no image yet. }
+    procedure ActionChange(Sender: TObject; CheckDefaults: Boolean); override;
+    function GetActionLinkClass: TControlActionLinkClass; override;
     { The size the container this button sits on gives its icons (ITyGlyphSizeHost -- a tool
       bar's --toolbar-icon-size, #231), in logical px; 0 = none, or no such container. }
     function ContainerGlyphSize: Integer;
@@ -304,8 +351,9 @@ type
     procedure SetGlyphLayout(AValue: TTyGlyphLayout); virtual;
   public
     constructor Create(AOwner: TComponent); override;
-    { True exactly when DrawContent will really paint a glyph: an image icon
-      (Images + ImageName, which wins) or a font glyph (IconFont + GlyphName).
+    destructor Destroy; override;
+    { True exactly when DrawContent will really paint a glyph: an image of the list
+      (Images + ImageName / ImageIndex, which wins) or a font glyph (IconFont + GlyphName).
       The preferred width may only reserve a slot the paint actually uses —
       otherwise an AutoSize button with a GlyphName but no font would sit on a
       pocket of empty space its plain-caption paint never fills.
@@ -367,13 +415,30 @@ type
     { Glyph fill color. TyGlyphButtonColorDefault (the default) = use the theme's
       resolved TextColor (so the glyph matches the caption); any other value wins. }
     property GlyphColor: TTyColor read FGlyphColor write SetGlyphColor default TyGlyphButtonColorDefault;
-    { Cross-platform IMAGE glyph source (a TTyImageCollection of BGRA icons). When Images
-      and ImageName are both set they WIN over IconFont/GlyphName — the named icon is drawn
-      (tinted to GlyphColor/TextColor). Unlike a system icon font this renders identically
-      on every OS. Nilled via FreeNotification. }
-    property Images: TTyCustomImageCollection read FImages write SetImages;
-    { The icon name in Images to draw. Empty -> fall back to the IconFont glyph. }
+    { #308. The image list the icon comes from, as on every other control of the library: a
+      TTyVirtualImageList over an image collection or an icon font (any pixel size, drawn as
+      the vector or the master it is), or a plain LCL TImageList (by index; it has no names).
+      An image the list really has WINS over IconFont/GlyphName; GlyphKind, once set, wins
+      over both. The image keeps its own colours unless the
+      list says an item takes the host's ink (a font glyph of a TTyVirtualImageList does):
+      the ink is GlyphColor when set, else the theme's TextColor. A disabled button draws the
+      image faded, as a list control draws a disabled row. On a TTyToolBar a button with no
+      list of its own is lent the bar's. Nilled via FreeNotification.
+      Typed TCustomImageList since 4.0 (it was the collection itself): a 3.x form that names
+      a collection here loads with the property empty, and the designer says what to do. }
+    property Images: TCustomImageList read FImages write SetImages;
+    { The NAME of the item of Images to draw (TTyVirtualImageList.Names). The durable icon
+      state: re-ordering the list does not change which icon the button shows. A name the
+      list does not have shows no image (the IconFont glyph, if there is one). }
     property ImageName: string read FImageName write SetImageName;
+    { The item of Images by POSITION -- another spelling of ImageName on a list that has
+      names: writing it looks the position up and stores the NAME, reading it reports the
+      name's position. On a list without names (an LCL TImageList) the index is the icon.
+      A write made before there is a list is remembered and applied when one arrives (the
+      button's own, or the one a tool bar lends it). -1 clears the icon. Streams only when no
+      name can hold the choice, so a stale index never overrides a name. A linked action's
+      ImageIndex reaches it as on LCL's TToolButton. }
+    property ImageIndex: Integer read GetImageIndex write SetImageIndex stored ImageIndexIsStored default -1;
     { Where the glyph sits relative to the caption. Public here and published by every glyph
       button, so the choice can be made in the designer and streamed — it used to be protected,
       which meant an app that wanted a trailing icon had to SUBCLASS to reach a property that
@@ -491,6 +556,7 @@ type
     property GlyphColor;
     property Images;
     property ImageName;
+    property ImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -592,6 +658,7 @@ type
     property GlyphColor;
     property Images;
     property ImageName;
+    property ImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -757,6 +824,7 @@ type
     property GlyphColor;
     property Images;
     property ImageName;
+    property ImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -804,6 +872,10 @@ function TyGlyphButtonIconOnlyRect(const AContentRect: TRect; AGlyphPx: Integer)
 function TyBidiFlipGlyphLayout(ALayout: TTyGlyphLayout; AFlip: Boolean): TTyGlyphLayout;
 
 implementation
+
+uses
+  ActnList,
+  tyControls.ImageDraw;   // the one image draw, name <-> index, the wrong-class guard
 
 const
   BidiGlyphLayout: array[Boolean, TTyGlyphLayout] of TTyGlyphLayout =
@@ -915,6 +987,31 @@ begin
   FGlyphKind := tgNone;   // #129
   FShowColorBar := False;      // #295
   FColorBarColor := clDefault;
+  FImageIndex := -1;           // #308
+  FImageIndexPending := False;
+  FImagesLink := TChangeLink.Create;
+  FImagesLink.OnChange := @ImagesChanged;
+end;
+
+destructor TTyGlyphButtonBase.Destroy;
+begin
+  if FImages <> nil then FImages.UnRegisterChanges(FImagesLink);
+  FreeAndNil(FImagesLink);
+  inherited Destroy;
+end;
+
+{ TTyGlyphActionLink }
+
+function TTyGlyphActionLink.IsImageIndexLinked: Boolean;
+begin
+  Result := inherited IsImageIndexLinked and (FClient is TTyGlyphButtonBase)
+    and (TTyGlyphButtonBase(FClient).ImageIndex = TCustomAction(Action).ImageIndex);
+end;
+
+procedure TTyGlyphActionLink.SetImageIndex(Value: Integer);
+begin
+  if IsImageIndexLinked then
+    TTyGlyphButtonBase(FClient).ImageIndex := Value;
 end;
 
 { A solid fill of one colour. A function of the unit because `Default(TTyFill)` cannot be
@@ -1209,20 +1306,121 @@ begin
   Invalidate;
 end;
 
-procedure TTyGlyphButtonBase.SetImages(AValue: TTyCustomImageCollection);
+procedure TTyGlyphButtonBase.SetImages(AValue: TCustomImageList);
 begin
+  { A 3.x form names an image collection here, and the reader hands it over unchecked: it is
+    refused before anything treats it as a list (see TyAcceptImageList). }
+  if not TyAcceptImageList(Self, TObject(AValue), 'Images') then Exit;
   if FImages = AValue then Exit;
-  if FImages <> nil then FImages.RemoveFreeNotification(Self);
+  if FImages <> nil then
+  begin
+    FImages.UnRegisterChanges(FImagesLink);
+    FImages.RemoveFreeNotification(Self);
+  end;
   FImages := AValue;
-  if FImages <> nil then FImages.FreeNotification(Self);
+  if FImages <> nil then
+  begin
+    FImages.FreeNotification(Self);
+    FImages.RegisterChanges(FImagesLink);
+  end;
+  { A list arriving is when a remembered ImageIndex can become a name -- the button's own list
+    fixed up after the .lfm was read, or the one a tool bar lends. }
+  ResolveImageIndex;
   Invalidate;
+end;
+
+procedure TTyGlyphButtonBase.ImagesChanged(Sender: TObject);
+begin
+  { Names added, removed, re-ordered or re-drawn: the picture may differ, and an image that
+    came or went moves the glyph slot -- TTyButton.Invalidate re-fits an auto-sized button. }
+  if not (csDestroying in ComponentState) then Invalidate;
 end;
 
 procedure TTyGlyphButtonBase.SetImageName(const AValue: string);
 begin
+  { A name written after an index request supersedes it: the last write wins, and a list
+    arriving later must not turn the older index into a name over this one. }
+  FImageIndexPending := False;
   if FImageName = AValue then Exit;
   FImageName := AValue;
   Invalidate;
+end;
+
+function TTyGlyphButtonBase.GetImageIndex: Integer;
+var
+  n: Integer;
+begin
+  { DERIVED whenever it can be: ImageName is the state, this is a view of it. That is what
+    makes "set the name, read the index" and "set the index, read the name" agree without a
+    precedence rule. }
+  if (FImages <> nil) and (FImageName <> '') then
+  begin
+    n := TyImageIndexOfName(FImages, FImageName);
+    if n >= 0 then Exit(n);
+  end;
+  // Nothing resolvable (no list yet, no name, or a name this list does not carry) -> report
+  // what was last asked for.
+  Result := FImageIndex;
+end;
+
+procedure TTyGlyphButtonBase.SetImageIndex(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;   // one "no icon" value, not a range of them
+  FImageIndex := AValue;
+  // Mark FIRST: the request exists whether or not it can be served right now, and marking it
+  // only when it can be served is how a streamed ImageIndex would silently vanish.
+  FImageIndexPending := True;
+  ResolveImageIndex;
+  Invalidate;   // a list without names draws by this index
+end;
+
+procedure TTyGlyphButtonBase.ResolveImageIndex;
+var
+  n: string;
+begin
+  if not FImageIndexPending then Exit;   // nothing outstanding: never touch a host's ImageName
+  if FImages = nil then Exit;            // still not resolvable; a list arriving retries
+  { The name to keep: the index's name in the list -- '' for a list that has no names, which
+    then keeps drawing by FImageIndex. -1 clears the icon, as LCL's does. }
+  if FImageIndex < 0 then n := '' else n := TyImageNameOfIndex(FImages, FImageIndex);
+  SetImageName(n);   // clears the pending request
+end;
+
+function TTyGlyphButtonBase.ImageIndexIsStored: Boolean;
+begin
+  // The NAME is the durable state; the index streams only as the fallback a name cannot hold
+  // -- a list with no names, or plain index-only use. When a name IS set, streaming the index
+  // alongside would let a stale index clobber the name after a reorder.
+  Result := (FImageName = '') and (FImageIndex >= 0);
+end;
+
+function TTyGlyphButtonBase.DrawnImageIndex: Integer;
+begin
+  Result := -1;
+  if FImages = nil then Exit;
+  Result := GetImageIndex;
+  if (Result < 0) or (Result >= TyImageCount(FImages)) then Result := -1;
+end;
+
+procedure TTyGlyphButtonBase.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+var
+  a: TCustomAction;
+begin
+  inherited ActionChange(Sender, CheckDefaults);
+  if not (Sender is TCustomAction) then Exit;
+  a := TCustomAction(Sender);
+  { LCL's TToolButton.ActionChange: an action assigned now hands over its ImageIndex; one
+    read with the form only to a button that shows none. Reading the form, an action's -1
+    has nothing to give and is not written: it would wipe a name whose list is not there yet. }
+  if not CheckDefaults then
+    ImageIndex := a.ImageIndex
+  else if (a.ImageIndex >= 0) and (FImageName = '') and (GetImageIndex < 0) then
+    ImageIndex := a.ImageIndex;
+end;
+
+function TTyGlyphButtonBase.GetActionLinkClass: TControlActionLinkClass;
+begin
+  Result := TTyGlyphActionLink;
 end;
 
 procedure TTyGlyphButtonBase.SetGlyphLayout(AValue: TTyGlyphLayout);
@@ -1284,31 +1482,36 @@ begin
   { The base is state-BLIND on purpose: AStates is accepted and not read, so this answers
     the published source and nothing else. That is what makes the seam free — every button
     that does not override it draws the same four fields it always did. }
-  Result.Images    := FImages;
-  Result.ImageName := FImageName;
-  Result.IconFont  := FIconFont;
-  Result.GlyphName := FGlyphName;
+  Result.Images     := FImages;
+  Result.ImageName  := FImageName;
+  Result.ImageIndex := DrawnImageIndex;
+  Result.IconFont   := FIconFont;
+  Result.GlyphName  := FGlyphName;
+  Result.StateArt   := False;
 end;
 
-function TTyGlyphButtonBase.ResolveGlyphBitmap(const ASource: TTyGlyphSource;
-  ASizePx: Integer; AColor: TTyColor): TBGRABitmap;
+function TTyGlyphButtonBase.ResolveGlyphBitmap(APainter: TTyPainter;
+  const ASource: TTyGlyphSource; ARenderPx: Integer; AInk: TTyColor;
+  AGhosted: Boolean): TBGRABitmap;
 begin
-  if (ASource.Images <> nil) and (ASource.ImageName <> '') then
-  begin
-    // Image source wins: a cross-platform BGRA icon, tinted to the text color.
-    Result := ASource.Images.GetBitmap(ASource.ImageName, ASizePx);
-    TyTintBitmapAlpha(Result, AColor);
-  end
+  if (ASource.Images <> nil) and (ASource.ImageIndex >= 0) then
+    { The image wins, drawn as every list control draws an item of the same list: at the
+      layer's pixel size, in its own colours unless the list gives this item the host's ink
+      (TakesHostInk), faded when ghosted unless drawn in that ink. }
+    Result := TyRenderImageScaled(APainter, ASource.Images, ASource.ImageIndex, ARenderPx,
+      AGhosted, AInk)
   else if ASource.IconFont <> nil then
-    Result := ASource.IconFont.RenderGlyph(ASource.GlyphName, ASizePx, AColor)
+    Result := ASource.IconFont.RenderGlyph(ASource.GlyphName, APainter.Dev(ARenderPx), AInk)
   else
-    Result := TBGRABitmap.Create(ASizePx, ASizePx);   // empty (guarded by DrawContent)
+    Result := nil;
 end;
 
 function TTyGlyphButtonBase.HasOwnGlyph: Boolean;
 begin
+  { An image counts when the list really has it: a name the list does not carry, or an index
+    past its end, leaves the slot to the font glyph -- or to nothing. }
   Result := FHasGlyphKind
-         or ((FImages <> nil) and (FImageName <> ''))
+         or (DrawnImageIndex >= 0)
          or ((FIconFont <> nil) and (FGlyphName <> ''));
 end;
 
@@ -1539,7 +1742,10 @@ begin
   if (Operation = opRemove) and (AComponent = FIconFont) then
     FIconFont := nil;
   if (Operation = opRemove) and (AComponent = FImages) then
-    FImages := nil;
+  begin
+    FImages := nil;   // the list's destructor lets go of FImagesLink itself, right after this
+    if not (csDestroying in ComponentState) then Invalidate;
+  end;
 end;
 
 procedure TTyGlyphButtonBase.DrawContent(APainter: TTyPainter;
@@ -1549,6 +1755,7 @@ var
   glyphCol: TTyColor;
   glyphRect, inkRect, captionRect, barRect: TRect;
   glyph: TBGRABitmap;
+  src: TTyGlyphSource;
 begin
   { WHERE everything goes is LayoutContent's answer, the one GlyphDrawRect and ColorBarRect
     report (#295). Painter PPI, so a per-instance Spacing scales exactly as the theme metric
@@ -1585,9 +1792,9 @@ begin
   if renderPx < 1 then renderPx := 1;
   { WHICH picture, asked once for the states being painted — the seam a subclass overrides
     to give hover/disabled a different SHAPE (colour is already the theme's). The base
-    answers the published fields, so this is the same bitmap it always resolved.
-    Image icon (tinted) or font glyph — never nil; an empty transparent bitmap when the
-    name is unmapped or the font family is unset, still safe to center + free (headless). }
+    answers the published fields, so this is the same picture it always resolved.
+    The image of the list or the font glyph; nil when there is nothing to draw (an unmapped
+    glyph, an unset font family), which is safe headless. }
   { A painter vector glyph is drawn straight into the slot (no bitmap round-trip); it takes
     precedence over a font/image source. pad=1 so a small toolbar slot is not eaten by the
     default 4px inset (see the glyph-slot-floor note). }
@@ -1596,8 +1803,14 @@ begin
   else
   begin
     { Rendered for the layer (Dev(renderPx) raster pixels) and centred in the slot by the
-      painter, which places a glyph bitmap 1:1 on its layer (#83). }
-    glyph := ResolveGlyphBitmap(GetGlyphSource(CurrentStates), APainter.Dev(renderPx), glyphCol);
+      painter, which places a glyph bitmap 1:1 on its layer (#83). A disabled button fades
+      an image as a list control fades a disabled row -- unless the picture is already the
+      disabled art (a tool bar's DisabledImages). The ink is glyphCol: the disabled state's
+      text colour while disabled, so a glyph in the ink dims as the caption does. }
+    src := GetGlyphSource(CurrentStates);
+    glyph := ResolveGlyphBitmap(APainter, src, renderPx, glyphCol,
+      (not IsEnabled) and not src.StateArt);
+    if glyph <> nil then
     try
       APainter.DrawGlyphBitmap(glyphRect, glyph);
     finally
@@ -1823,7 +2036,7 @@ end;
 
 function TTyCustomSpeedButton.GetActionLinkClass: TControlActionLinkClass;
 begin
-  Result := TTyCheckActionLink;
+  Result := TTyGlyphActionLink;   // the check link, and the ImageIndex link every glyph button has
 end;
 
 procedure TTyCustomSpeedButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);

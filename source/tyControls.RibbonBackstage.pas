@@ -14,7 +14,7 @@ unit tyControls.RibbonBackstage;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType,
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, ImgList,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.IconFont,
   tyControls.ImageCollection;
@@ -40,7 +40,8 @@ type
     FBottomCommands: TStrings;
     FBottomCommandGlyphs: TStrings;
     FIconFont: TTyCustomIconFont;
-    FImages: TTyCustomImageCollection;
+    FImages: TCustomImageList;
+    FImagesLink: TChangeLink;   { #308: a changed list repaints the rows }
     FItemIndex: Integer;
     FDefaultItemIndex: Integer;
     FHoverIndex: Integer;
@@ -59,7 +60,8 @@ type
     procedure SetBottomCommands(AValue: TStrings);
     procedure SetBottomCommandGlyphs(AValue: TStrings);
     procedure SetIconFont(AValue: TTyCustomIconFont);
-    procedure SetImages(AValue: TTyCustomImageCollection);
+    procedure SetImages(AValue: TCustomImageList);
+    procedure ImagesChanged(Sender: TObject);
     procedure SetItemIndex(AValue: Integer);
     function GetSidebarWidth: Integer;
     procedure SetSidebarWidth(AValue: Integer);
@@ -117,11 +119,17 @@ type
       command whose text is '-' renders as a non-selectable separator line. }
     property BottomCommands: TStrings read FBottomCommands write SetBottomCommands;
     property BottomCommandGlyphs: TStrings read FBottomCommandGlyphs write SetBottomCommandGlyphs;
-    { Icon-font source for the CommandGlyphs (font glyphs; Windows-only fonts like MDL2). }
+    { Icon-font source for the CommandGlyphs: a name that Images does not have is drawn from
+      here, in the row's text colour. }
     property IconFont: TTyCustomIconFont read FIconFont write SetIconFont;
-    { Cross-platform IMAGE source for the CommandGlyphs (BGRA icons). When set it WINS over
-      IconFont — the named icon is drawn tinted to the row text color, identically on every OS. }
-    property Images: TTyCustomImageCollection read FImages write SetImages;
+    { #308. The image list for the CommandGlyphs, as on every control of the library: each
+      glyph name is looked up in it (TTyVirtualImageList.Names) and drawn from it when it is
+      there -- in its own colours, or in the row's text colour where the list gives the item
+      the host's ink -- and from IconFont when it is not. (Until 4.0 an assigned image source
+      took every row, and a name it lacked drew nothing.) A list without names (an LCL
+      TImageList) resolves no glyph name. Typed TCustomImageList since 4.0; a 3.x form that
+      names an image collection here loads with the property empty. }
+    property Images: TCustomImageList read FImages write SetImages;
     property ItemIndex: Integer read FItemIndex write SetItemIndex default -1;
     { Auto-selected on ShowOver (Office selects Info by default so the right side isn't
       blank). -1 = no default. Point it at a CONTENT command, not an action one. }
@@ -218,6 +226,9 @@ function TyBackstageIndexAt(AY, AClientHpx, ABackHpx, ARowHpx, ATopCount, ABotto
 
 implementation
 
+uses
+  tyControls.ImageDraw;   // the one image draw, name lookup, the wrong-class guard (#308)
+
 // ---------------------------------------------------------------------------
 // Pure geometry
 // ---------------------------------------------------------------------------
@@ -289,12 +300,16 @@ begin
   FHoverIndex := TyBackstageNoRow;
   FSidebarWidth := TyBackstageSidebarW;   { fallback; unused while FSidebarWidthExplicit=False }
   FSidebarWidthExplicit := False;         { follow --backstage-sidebar-width (density-aware) until set }
+  FImagesLink := TChangeLink.Create;
+  FImagesLink.OnChange := @ImagesChanged;
   TabStop := True;
   Visible := False;
 end;
 
 destructor TTyCustomRibbonBackstage.Destroy;
 begin
+  if FImages <> nil then FImages.UnRegisterChanges(FImagesLink);
+  FreeAndNil(FImagesLink);
   FCommands.Free;
   FCommandGlyphs.Free;
   FBottomCommands.Free;
@@ -402,13 +417,29 @@ begin
   Invalidate;
 end;
 
-procedure TTyCustomRibbonBackstage.SetImages(AValue: TTyCustomImageCollection);
+procedure TTyCustomRibbonBackstage.SetImages(AValue: TCustomImageList);
 begin
+  { A 3.x form names an image collection here; it is refused before anything treats it as a
+    list (see TyAcceptImageList). }
+  if not TyAcceptImageList(Self, TObject(AValue), 'Images') then Exit;
   if FImages = AValue then Exit;
-  if FImages <> nil then FImages.RemoveFreeNotification(Self);
+  if FImages <> nil then
+  begin
+    FImages.UnRegisterChanges(FImagesLink);
+    FImages.RemoveFreeNotification(Self);
+  end;
   FImages := AValue;
-  if FImages <> nil then FImages.FreeNotification(Self);
+  if FImages <> nil then
+  begin
+    FImages.FreeNotification(Self);
+    FImages.RegisterChanges(FImagesLink);
+  end;
   Invalidate;
+end;
+
+procedure TTyCustomRibbonBackstage.ImagesChanged(Sender: TObject);
+begin
+  if not (csDestroying in ComponentState) then Invalidate;
 end;
 
 procedure TTyCustomRibbonBackstage.Loaded;
@@ -442,7 +473,10 @@ begin
   if (Operation = opRemove) and (AComponent = FIconFont) then
     FIconFont := nil;
   if (Operation = opRemove) and (AComponent = FImages) then
-    FImages := nil;
+  begin
+    FImages := nil;   // the list lets go of FImagesLink itself
+    if not (csDestroying in ComponentState) then Invalidate;
+  end;
 end;
 
 function TTyCustomRibbonBackstage.GetStyleTypeKey: string;
@@ -535,7 +569,7 @@ var
   P: TTyPainter;
   ContentS, SideS, RowS: TTyStyleSet;
   W, H, sbW, backH, rowH, cy, fs, gsz, gx, gy: Integer;
-  nt, nb, k, divY, lineH: Integer;
+  nt, nb, k, divY, lineH, imgIdx: Integer;
   rr: TRect;
   arrowCx, arrowCy: Integer;
   glyph: TBGRABitmap;
@@ -613,17 +647,17 @@ begin
         if tpBackground in RowS.Present then
           P.FillBackground(rr, RowS.Background, 0);
 
-      // Optional per-command icon at the left; text starts past the icon column. A
-      // cross-platform image (tinted) wins over the icon font.
+      // Optional per-command icon at the left; text starts past the icon column. The name
+      // is looked up in the image list first and falls back to the icon font (#308).
       glyphName := EntryGlyph(k);
       if glyphName <> '' then
       begin
         gsz := P.Scale(ActiveController.Metric('--backstage-icon-size', TyBackstageIconSize));
-        if FImages <> nil then
-        begin
-          glyph := FImages.GetBitmap(glyphName, P.Dev(gsz));
-          TyTintBitmapAlpha(glyph, SideS.TextColor);
-        end
+        imgIdx := TyImageIndexOfName(FImages, glyphName);
+        if imgIdx >= 0 then
+          { Drawn as a list control draws an item: its own colours, or the row's text colour
+            where the list gives the item the host's ink. }
+          glyph := TyRenderImageScaled(P, FImages, imgIdx, gsz, False, SideS.TextColor)
         else if FIconFont <> nil then
           glyph := FIconFont.RenderGlyph(glyphName, P.Dev(gsz), SideS.TextColor)
         else

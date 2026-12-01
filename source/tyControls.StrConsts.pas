@@ -263,6 +263,12 @@ resourcestring
     'reopen it.'#10#10 +
     'To keep the controls, use "Move controls out of the Surface" on the form''s context menu ' +
     'instead.';
+  // A 3.x form names an image collection for an Images property that takes an image list (#308).
+  rsTyImagesNeedImageList =
+    'Since TyControls 4.0 these properties take an image list, not an image collection, so ' +
+    'their references were not loaded:'#10#10'%s'#10#10 +
+    'For each collection add a TTyVirtualImageList, set its Collection to that collection and ' +
+    'AutoFill to True, and point the property at the list. Then save the form.';
   // Why "Move controls out of the Surface" (TyDissolveFormSurface) leaves a Surface where it is.
   rsTySurfaceMoveInherited = 'The Surface comes from the form this form inherits from. Move ' +
     'the controls out of it in that form.';
