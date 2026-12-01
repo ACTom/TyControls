@@ -1,0 +1,1051 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TyControls Messages\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: tmessageform.caption tmessageform.windowbar.caption
+msgid "TyControls · Messages"
+msgstr "TyControls · 消息与动态"
+
+#: tmessageform.sectiontitle.caption tmessageform.chatnav.caption tmessageform.threadpage.caption tmessageform.sessionpage.caption
+msgid "Chats"
+msgstr "聊天"
+
+#: tmessageform.contactpage.caption tmessageform.contactsnav.caption tmessageform.contactoverviewtitle.caption tmessageform.contactlistpage.caption message_data.rscontactsname
+msgid "Contacts"
+msgstr "通讯录"
+
+#: tmessageform.account.hint tmessageform.momentprofilename.caption message_data.rsaccountname
+msgid "Chen Yu"
+msgstr "陈屿"
+
+#: tmessageform.account.caption tmessageform.momentprofileavatar.caption message_data.rsme
+msgid "C"
+msgstr "陈"
+
+#: tmessageform.searchedit.texthint message_data.rssearchchats
+msgid "Search chats or messages"
+msgstr "搜索会话或消息"
+
+#: tmessageform.emptysessions.caption
+msgid "No matching chats"
+msgstr "没有找到会话"
+
+#: tmessageform.contactlist.emptylistmessage message_data.rscontactnoresults
+msgid "No matching contacts"
+msgstr "没有找到联系人"
+
+#: tmessagepreviewform.photopage.caption
+msgid "Photos"
+msgstr "照片"
+
+#: tmessageform.favoritefile.caption tmessagepreviewform.filepage.caption
+msgid "Files"
+msgstr "文件"
+
+#: tmessageform.favoritenotefilter.caption
+msgid "Notes"
+msgstr "笔记"
+
+#: tmessageform.chatavatar.caption tmessageform.contactavatar.caption message_data.rslininitial
+msgid "L"
+msgstr "林"
+
+#: tmessageform.contactname.caption tmessageform.chatname.caption message_data.rslin
+msgid "Lin Zhixia"
+msgstr "林知夏"
+
+#: tmessageform.detailsbutton.caption
+msgid "Details"
+msgstr "资料"
+
+#: tmessageform.composerhint.caption
+msgid "Ctrl + Enter to send"
+msgstr "Ctrl + Enter 发送"
+
+#: tmessageform.sendbutton.caption
+msgid "Send"
+msgstr "发送"
+
+#: tmessageform.contactdetail.caption message_data.rslinabout
+msgid "Lives on the north side and enjoys walks and photography."
+msgstr "住在城北，喜欢散步和拍照。"
+
+#: tmessageform.saveattachmentdialog.title message_data.rssaveattachment
+msgid "Save attachment"
+msgstr "保存附件"
+
+#: tmessageform.saveattachmentdialog.filter message_data.rspdffilter
+msgid "PDF files|*.pdf"
+msgstr "PDF 文件|*.pdf"
+
+#: tmessagepreviewform.windowbar.caption tmessagepreviewform.caption
+msgid "Preview"
+msgstr "预览"
+
+#: tmessagepreviewform.togglefavoritebutton.caption message_data.rsunsave
+msgid "Unsave"
+msgstr "取消收藏"
+
+#: tmessagepreviewform.savebutton.caption
+msgid "Save as…"
+msgstr "另存为…"
+
+#: tmessagepreviewform.closebutton.caption message_contact_dialog.rsdialogclose
+msgid "Close"
+msgstr "关闭"
+
+#: tmessageform.momentcovermissing.caption tmessagepreviewform.missingphoto.caption tmessageform.channelmissingphoto.caption message_data.rsphotounavailable
+msgid "Sample photo unavailable"
+msgstr "找不到示例照片"
+
+#: tmessagepreviewform.photodetail.caption message_data.rsphotofromchat
+msgid "Photo from Lin Zhixia’s chat"
+msgstr "照片 / 来自林知夏的聊天"
+
+#: tmessagepreviewform.filemeta.caption message_data.rspdfinfo
+msgid "PDF · 1 page"
+msgstr "PDF / 1 页"
+
+#: tmessagepreviewform.textpage.caption
+msgid "Text"
+msgstr "文本"
+
+#: message_data.rsnote1
+msgid "Meet at the north gate on Sunday morning."
+msgstr "周日上午，北门集合。"
+
+#: message_data.rswritemessage
+msgid "Write a message"
+msgstr "输入消息"
+
+#: message_data.rssearchpeople
+msgid "Search names or usernames"
+msgstr "搜索姓名或账号"
+
+#: message_data.rschatcount
+msgid "%d chats"
+msgstr "%d 个会话"
+
+#: message_data.rsopeningtime
+msgid "Today, 10:36"
+msgstr "今天  10:36"
+
+#: tmessageform.favoriteempty.caption message_data.rsnothingsaved
+msgid "No saved items in this category"
+msgstr "此分类暂无收藏"
+
+#: message_data.rsfileunavailable
+msgid "File unavailable"
+msgstr "文件不可用"
+
+#: message_data.rsmissingattachment
+msgid "The sample attachment hillside-walk.pdf is missing."
+msgstr "示例附件 hillside-walk.pdf 缺失。"
+
+#: message_data.rssavefailed
+msgid "Could not save"
+msgstr "无法保存"
+
+#: message_data.rssavefailuredetails
+msgid "Choose a different folder and try saving again."
+msgstr "没有写入所选文件。请选择其他文件夹后重试。"
+
+#: message_data.rsliked
+msgid "Liked %d"
+msgstr "已赞 %d"
+
+#: message_data.rslike
+msgid "Like %d"
+msgstr "赞 %d"
+
+#: message_data.rssavefavorite
+msgid "Save"
+msgstr "收藏"
+
+#: message_data.rsphototitle
+msgid "Up the hillside"
+msgstr "沿着山坡往上走"
+
+#: message_data.rsnote2
+msgid "Take the boardwalk uphill and rest under the big tree."
+msgstr "沿木栈道上坡，经过草地后在大树下休息。"
+
+#: message_data.rsnote3
+msgid "Stop at the market for fresh bread on the way back."
+msgstr "回程经过集市，一起买刚出炉的面包。"
+
+#: tmessagepreviewform.fileintro.caption message_data.rswalkintro
+msgid "From the old gate to the hillside tree."
+msgstr "从旧门出发，走到山坡的大树。"
+
+#: tmessagepreviewform.filesteps.caption message_data.rswalkstep1
+msgid "10:00  Meet at the old gate"
+msgstr "10:00  旧门集合"
+
+#: message_data.rswalkstep2
+msgid "10:20  Follow the path up the hill"
+msgstr "10:20  沿山路上坡"
+
+#: message_data.rswalkstep3
+msgid "11:00  Stop by the tree for photos and tea"
+msgstr "11:00  在大树旁拍照和喝茶"
+
+#: tmessagepreviewform.filenote.caption message_data.rswalknote
+msgid "Bring water and shoes for the grass trail."
+msgstr "带饮用水，穿适合草地小路的鞋。"
+
+#: message_data.rsyesterday
+msgid "Yesterday"
+msgstr "昨天"
+
+#: message_data.rsmonday
+msgid "Monday"
+msgstr "周一"
+
+#: message_data.rsfivemembers
+msgid "5 members"
+msgstr "5 位成员"
+
+#: message_data.rsthreemembers
+msgid "3 members"
+msgstr "3 位成员"
+
+#: message_data.rswalkers
+msgid "Weekend Walkers"
+msgstr "周末散步小组"
+
+#: message_data.rswalkersinitial
+msgid "W"
+msgstr "走"
+
+#: message_data.rswalkersabout
+msgid "Find a new route when the weekend is sunny."
+msgstr "天气好的周末，找一条没走过的小路。"
+
+#: message_data.rsxu
+msgid "Xu Zhou"
+msgstr "许舟"
+
+#: message_data.rsxuinitial
+msgid "X"
+msgstr "许"
+
+#: message_data.rsxuabout
+msgid "Collects old maps and visits independent bookstores."
+msgstr "收集独立书店和旧地图。"
+
+#: message_data.rsfang
+msgid "Fang Ye"
+msgstr "方也"
+
+#: message_data.rsfanginitial
+msgid "F"
+msgstr "方"
+
+#: message_data.rsfangabout
+msgid "Grows three mint plants on the balcony."
+msgstr "在阳台种了三盆薄荷。"
+
+#: message_data.rsbreakfast
+msgid "Breakfast Radio"
+msgstr "早餐电台"
+
+#: message_data.rsbreakfastinitial
+msgid "B"
+msgstr "早"
+
+#: message_data.rsbreakfastabout
+msgid "Shares breakfast finds and stories from early trains."
+msgstr "分享楼下早点和早班车见闻。"
+
+#: message_data.rsshen
+msgid "Shen He"
+msgstr "沈禾"
+
+#: message_data.rssheninitial
+msgid "S"
+msgstr "沈"
+
+#: message_data.rsshenabout
+msgid "Writes code on weekdays and bakes bread on weekends."
+msgstr "工作日写代码，周末做面包。"
+
+#: message_data.rsgu
+msgid "Gu Nan"
+msgstr "顾南"
+
+#: message_data.rsguinitial
+msgid "G"
+msgstr "顾"
+
+#: message_data.rsguabout
+msgid "Wants to see the sea and keep the plants healthy."
+msgstr "想去看海，也想把植物养好。"
+
+#: message_data.rsroutemessage
+msgid "The route’s here. See you Sunday."
+msgstr "路线放在这里啦，周日见。"
+
+#: message_data.rsteamessage
+msgid "Fang Ye: I’ll bring a flask of tea."
+msgstr "方也：我带一壶热茶。"
+
+#: message_data.rsbookshopmessage
+msgid "The bookshop moved across the bridge."
+msgstr "那家书店搬到桥对面了。"
+
+#: message_data.rsmintmessage
+msgid "The mint on the sill has new leaves."
+msgstr "窗台上的薄荷发新叶了。"
+
+#: message_data.rsrollsmessage
+msgid "Shen He: The sesame rolls are still warm."
+msgstr "沈禾：新出的芝麻卷还热着。"
+
+#: message_data.rsbreadmessage
+msgid "I’ll save you a loaf next week."
+msgstr "下周给你留一条面包。"
+
+#: message_data.rsphotosmessage
+msgid "Got it. I’ll send a few photos."
+msgstr "收到，等我发几张照片。"
+
+#: message_data.rshillsideintro
+msgid "I walked the route yesterday. There’s a tree halfway up."
+msgstr "昨天上山踩了点。走到半坡，有一棵树。"
+
+#: message_data.rssundayplan
+msgid "Let’s go there Sunday. Did you take a photo?"
+msgstr "周日就去那里吧。拍到照片了吗？"
+
+#: message_data.rsfilefromchat
+msgid "PDF from Lin Zhixia’s chat"
+msgstr "PDF / 来自林知夏的聊天"
+
+#: message_data.rswalkroute
+msgid "Weekend walking route"
+msgstr "周末散步路线"
+
+#: message_data.rspersonalnote
+msgid "Personal note"
+msgstr "笔记 / 自己保存"
+
+#: message_data.rsposttime1
+msgid "Today, 10:14"
+msgstr "今天 10:14"
+
+#: message_data.rspost1
+msgid "I sat on the hillside for a while. All I heard was the wind under the tree."
+msgstr "在山坡上坐了一会儿，只有风从树下经过。"
+
+#: message_data.rsposttime2
+msgid "Yesterday, 17:30"
+msgstr "昨天 17:30"
+
+#: message_data.rspost2
+msgid "I moved the mint outside. Coming home, it smelled like summer."
+msgstr "把薄荷移到了窗外。今天下班，闻到了夏天的味道。"
+
+#: message_data.rsposttime3
+msgid "Yesterday, 12:45"
+msgstr "昨天 12:45"
+
+#: message_data.rspost3
+msgid "Found a pencil-marked map. The bookshop by the bridge is even smaller than the map."
+msgstr "找到了一张有铅笔批注的旧地图。桥边的书店比地图还小。"
+
+#: message_data.rssavedcount
+msgid "%d saved"
+msgstr "%d 项收藏"
+
+#: message_data.rsnofavoritematches
+msgid "No saved items match your search."
+msgstr "没有找到匹配的收藏。"
+
+#: message_data.rsnorecentfavorites
+msgid "Open a saved item to find it here."
+msgstr "打开过的收藏会显示在这里。"
+
+#: message_data.rssavedtoday
+msgid "Today"
+msgstr "今天"
+
+#: message_data.rsweekendguide
+msgid "A morning on the hillside"
+msgstr "山坡上的早晨"
+
+#: message_data.rsweekendguidesummary
+msgid "A short guide to the path from the old gate to the hillside tree."
+msgstr "一份从旧门到山坡大树的步行指南。"
+
+#: message_data.rsweekendguidesource
+msgid "Weekend Walkers · Article"
+msgstr "周末散步小队 · 文章"
+
+#: message_data.rsfavoritephotosummary
+msgid "A tree above the north trail"
+msgstr "北边步道上方的一棵树"
+
+#: message_data.rsfavoritechat
+msgid "Sunday plans"
+msgstr "周日行程"
+
+#: message_data.rsfavoritechatsummary
+msgid "The walking group is meeting at the north gate."
+msgstr "散步小队将在北门集合。"
+
+#: message_data.rsfavoritechatsource
+msgid "Weekend Walkers · Chat history"
+msgstr "周末散步小队 · 聊天记录"
+
+#: message_data.rsfavoritevoice
+msgid "The turn after the gate"
+msgstr "进门后的转弯处"
+
+#: message_data.rsfavoritevoicesummary
+msgid "Lin Zhixia describes the turn onto the boardwalk."
+msgstr "林知夏说明了转入木栈道的位置。"
+
+#: message_data.rsfavoritevoicesource
+msgid "Lin Zhixia · Voice transcript"
+msgstr "林知夏 · 语音转写"
+
+#: message_data.rsfavoritevoicetext
+msgid "After the north gate, keep to the right until the boardwalk starts. The tree is visible when you reach the open hillside."
+msgstr "过北门后沿右边走，到木栈道入口。走到开阔的山坡上，就能看到那棵树。"
+
+#: message_data.rsfavoritelocation
+msgid "North gate trailhead"
+msgstr "北门步道入口"
+
+#: message_data.rsfavoritelocationsummary
+msgid "Meeting point for the Sunday walk."
+msgstr "周日散步的集合点。"
+
+#: message_data.rsfavoritelocationsource
+msgid "Weekend Walkers · Location"
+msgstr "周末散步小队 · 位置"
+
+#: message_data.rsfavoritelocationtext
+msgid "Meet at the old north gate beside the trail map. Follow the boardwalk from the gate to the hillside."
+msgstr "在旧北门旁的步道地图处集合。沿着木栈道就能走到山坡。"
+
+#: message_data.rsmomentcomment
+msgid "I’ll bring a flask of tea."
+msgstr "我会带一壶茶。"
+
+#: message_data.rsmomentphotopath
+msgid "The open hillside"
+msgstr "开阔的山坡"
+
+#: message_data.rsmomentphototree
+msgid "Under the tree"
+msgstr "大树下"
+
+#: message_data.rsmomentphotosky
+msgid "Sky over the ridge"
+msgstr "山脊上的天空"
+
+#: message_data.rschannelmorning
+msgid "Good morning from the hill"
+msgstr "山坡上的早安"
+
+#: message_data.rschannelmorningdetail
+msgid "A recorded photo story from the morning walk."
+msgstr "用照片记录清晨的散步。"
+
+#: message_data.rschanneltrail
+msgid "Along the north trail"
+msgstr "沿着北边步道"
+
+#: message_data.rschanneltraildetail
+msgid "Three views from the trail above the old gate."
+msgstr "从旧门上方的步道拍下的三个画面。"
+
+#: message_data.rschannelbridge
+msgid "A pause before the bridge"
+msgstr "过桥前的片刻"
+
+#: message_data.rschannelbridgedetail
+msgid "Xu Zhou shares three views from the hillside near the bridge."
+msgstr "许舟分享了桥边山坡上的三个画面。"
+
+#: tmessageform.channelempty.caption
+msgid "Follow a channel to see it here."
+msgstr "关注的视频号会显示在这里。"
+
+#: tmessageform.channelplay.caption message_data.rsplaypreview
+msgid "Play preview"
+msgstr "播放预览"
+
+#: message_data.rspausepreview
+msgid "Pause"
+msgstr "暂停"
+
+#: message_data.rsreplaypreview
+msgid "Replay"
+msgstr "重播"
+
+#: tmessageform.channelfollow.caption message_data.rsfollow
+msgid "Follow"
+msgstr "关注"
+
+#: tmessageform.channelfollowing.caption message_data.rsfollowing
+msgid "Following"
+msgstr "已关注"
+
+#: message_data.rsread
+msgid "Read"
+msgstr "阅读"
+
+#: message_data.rswatch
+msgid "Watch"
+msgstr "观看"
+
+#: message_data.rsresultarticle
+msgid "Article"
+msgstr "文章"
+
+#: tmessageform.contactvideobutton.caption message_data.rsresultvideo
+msgid "Video"
+msgstr "视频"
+
+#: message_data.rsresulttool
+msgid "Tool"
+msgstr "工具"
+
+#: message_data.rsopen
+msgid "Open"
+msgstr "打开"
+
+#: message_data.rsplay
+msgid "Play"
+msgstr "开始"
+
+#: tmessageform.discoversearchempty.caption
+msgid "No results found. Try another search."
+msgstr "没有找到结果，试试其他关键词。"
+
+#: message_data.rslandmarkgame
+msgid "Find the landmark"
+msgstr "找出地标"
+
+#: message_data.rslandmarkgamesummary
+msgid "Identify the landmark in the hillside photo."
+msgstr "辨认山坡照片里的地标。"
+
+#: message_data.rslandmarkquestion
+msgid "Which landmark is at the top of the trail?"
+msgstr "步道顶上有什么地标？"
+
+#: message_data.rslandmarktree
+msgid "A lone tree"
+msgstr "一棵独立的大树"
+
+#: message_data.rslandmarkbridge
+msgid "A stone bridge"
+msgstr "一座石桥"
+
+#: message_data.rslandmarktower
+msgid "A water tower"
+msgstr "一座水塔"
+
+#: message_data.rswalkgame
+msgid "Spot the meeting time"
+msgstr "猜猜集合时间"
+
+#: message_data.rswalkgamesummary
+msgid "Check your memory of the Sunday walk."
+msgstr "回想一下周日散步的安排。"
+
+#: message_data.rswalkquestion
+msgid "When is the group meeting at the north gate?"
+msgstr "小队几点在北门集合？"
+
+#: message_data.rsgamecorrect
+msgid "Correct!"
+msgstr "答对了！"
+
+#: message_data.rsgameretry
+msgid "Try another answer."
+msgstr "换一个答案试试。"
+
+#: message_data.rsnotestool
+msgid "Trail notes"
+msgstr "步道笔记"
+
+#: message_data.rsnotestoolsummary
+msgid "Open your saved walking notes."
+msgstr "查看收藏里的散步笔记。"
+
+#: message_data.rsroutetool
+msgid "Route card"
+msgstr "路线卡片"
+
+#: message_data.rsroutetoolsummary
+msgid "Preview or save the hillside route PDF."
+msgstr "预览或保存山坡路线 PDF。"
+
+#: message_data.rslocationtool
+msgid "Meet-up pin"
+msgstr "集合地点"
+
+#: message_data.rslocationtoolsummary
+msgid "See where the walking group meets."
+msgstr "查看散步小队的集合位置。"
+
+#: tmessageform.minirecentempty.caption
+msgid "Apps you open appear here."
+msgstr "打开过的小程序会显示在这里。"
+
+#: tmessageform.favoritesnav.caption tmessageform.favoritespage.caption tmessageform.favoritefilterspage.caption
+msgid "Favorites"
+msgstr "收藏"
+
+#: tmessageform.discoverfilterspage.caption tmessageform.discovernav.caption tmessageform.discoverpage.caption
+msgid "Discover"
+msgstr "发现"
+
+#: tmessageform.favoritesearch.texthint
+msgid "Search favorites"
+msgstr "搜索收藏"
+
+#: tmessageform.favoritewritenote.caption
+msgid "Write note"
+msgstr "写笔记"
+
+#: tmessageform.favoriteall.caption tmessageform.favoritesheadertitle.caption
+msgid "All"
+msgstr "全部"
+
+#: tmessageform.favoriterecent.caption
+msgid "Recently used"
+msgstr "最近使用"
+
+#: tmessageform.favoritelinks.caption
+msgid "Links"
+msgstr "链接"
+
+#: tmessageform.favoritephoto.caption
+msgid "Photos and videos"
+msgstr "图片与视频"
+
+#: tmessageform.favoritechat.caption
+msgid "Chat history"
+msgstr "聊天记录"
+
+#: tmessageform.favoritevoice.caption tmessageform.contactvoicebutton.caption
+msgid "Voice"
+msgstr "语音"
+
+#: tmessageform.favoritelocation.caption
+msgid "Locations"
+msgstr "位置"
+
+#: tmessageform.discoverheadertitle.caption tmessageform.contactmomentsheading.caption tmessageform.momentspage.caption tmessageform.discovermoments.caption
+msgid "Moments"
+msgstr "朋友圈"
+
+#: tmessageform.discoverchannels.caption tmessageform.channelspage.caption
+msgid "Channels"
+msgstr "视频号"
+
+#: tmessageform.discoversearchbutton.caption tmessageform.discoversearchpage.caption tmessagecontactdialog.lookupbutton.caption tmessageform.discoversearch.caption
+msgid "Search"
+msgstr "搜索"
+
+#: tmessageform.discovergames.caption tmessageform.gamespage.caption
+msgid "Games"
+msgstr "游戏"
+
+#: tmessageform.discoverminiapps.caption tmessageform.miniappspage.caption
+msgid "Mini apps"
+msgstr "小程序"
+
+#: tmessageform.favoritenotehint.caption
+msgid "Write your note…"
+msgstr "输入笔记内容…"
+
+#: tmessagecontactdialog.cancelbutton.caption tmessageform.favoritenotecancel.caption message_contact_dialog.rsdialogcancel
+msgid "Cancel"
+msgstr "取消"
+
+#: tmessageform.channellive.caption
+msgid "Live"
+msgstr "直播"
+
+#: tmessageform.channelfriends.caption
+msgid "Friends"
+msgstr "朋友"
+
+#: tmessageform.channelforyou.caption
+msgid "For you"
+msgstr "推荐"
+
+#: tmessageform.channelmode.caption
+msgid "Local photo preview"
+msgstr "本地照片预览"
+
+#: message_data.rsplaybackprogress
+msgid "Playback progress"
+msgstr "播放进度"
+
+#: tmessageform.channellike.caption
+msgid "Like"
+msgstr "点赞"
+
+#: tmessageform.discoversearchedit.texthint
+msgid "Search articles, channels and tools"
+msgstr "搜索文章、视频和工具"
+
+#: tmessageform.gameback.caption
+msgid "Back to games"
+msgstr "返回游戏"
+
+#: tmessageform.minirecenttitle.caption
+msgid "Recently opened"
+msgstr "最近打开"
+
+#: tmessageform.minirecommendedtitle.caption
+msgid "Recommended"
+msgstr "推荐小程序"
+
+#: message_data.rsnewfriends
+msgid "New friends"
+msgstr "新的朋友"
+
+#: message_data.rsgroupchats
+msgid "Group chats"
+msgstr "群聊"
+
+#: message_data.rssubscriptions
+msgid "Service subscriptions"
+msgstr "公众号与服务"
+
+#: message_data.rsorganizationcontacts
+msgid "Organization contacts"
+msgstr "组织联系人"
+
+#: message_data.rsmyorganizations
+msgid "My organizations"
+msgstr "我的组织"
+
+#: message_data.rscontactalphabet
+msgid "A–Z"
+msgstr "A–Z"
+
+#: message_data.rscontactid
+msgid "ID: %s"
+msgstr "账号：%s"
+
+#: tmessageform.contactnotebutton.caption message_data.rscontactnonote
+msgid "Add a note"
+msgstr "添加备注"
+
+#: tmessagecontactdialog.allowmomentsoption.caption tmessageform.contactpermissionsbutton.caption message_data.rscontactallowmoments
+msgid "Chat and Moments"
+msgstr "聊天和朋友圈"
+
+#: tmessagecontactdialog.chatonlyoption.caption message_data.rscontactchatonly
+msgid "Chat only"
+msgstr "仅聊天"
+
+#: tmessageform.contactmomentsummary.caption message_data.rscontactnomoments
+msgid "No recent posts"
+msgstr "暂无动态"
+
+#: message_data.rscontacthiddenmoments
+msgid "Moments are hidden for this contact."
+msgstr "此联系人的朋友圈动态已隐藏。"
+
+#: message_data.rscontactchoosegroup
+msgid "Choose a group from the directory to view its details or open the chat."
+msgstr "从通讯录选择群聊，查看资料或打开会话。"
+
+#: message_data.rscontactchooseservice
+msgid "Choose a subscription from the directory to read its latest update."
+msgstr "从通讯录选择订阅服务，阅读最新消息。"
+
+#: message_data.rscontactchooseperson
+msgid "Choose a name in the directory to open a profile."
+msgstr "从通讯录选择姓名，查看联系人资料。"
+
+#: message_data.rscontactemptyorgcontacts
+msgid "There are no organization contacts in this directory."
+msgstr "通讯录中暂无组织联系人。"
+
+#: message_data.rscontactemptyorganizations
+msgid "You have no organizations in this directory."
+msgstr "你在此通讯录中还没有加入组织。"
+
+#: tmessagecontactdialog.addintro.caption message_data.rscontactfindfriends
+msgid "Look up a local account or phone number."
+msgstr "通过账号或手机号查找本地演示用户。"
+
+#: message_data.rscontactsearchprompt
+msgid "Try another name, account ID or note."
+msgstr "试试其他姓名、账号或备注。"
+
+#: message_data.rscontactnorthdistrict
+msgid "North District"
+msgstr "城北"
+
+#: message_data.rscontactriverside
+msgid "Riverside"
+msgstr "滨江"
+
+#: message_data.rscontactsourcelookup
+msgid "Added by account lookup"
+msgstr "通过账号搜索添加"
+
+#: tmessageform.contactsourcevalue.caption message_data.rscontactsourcegroup
+msgid "Met in a group chat"
+msgstr "来自群聊"
+
+#: message_data.rscontactsourceinperson
+msgid "Met in person"
+msgstr "线下认识"
+
+#: message_data.rscontactsourcesubscribed
+msgid "Subscribed"
+msgstr "已订阅"
+
+#: message_data.rscontactreadinggroup
+msgid "Bridge Reading Circle"
+msgstr "桥边读书会"
+
+#: message_data.rscontactreadinginitial
+msgid "R"
+msgstr "读"
+
+#: message_data.rscontactreadingdescription
+msgid "Book recommendations and meeting times for the riverside reading group."
+msgstr "滨江读书会的书单和聚会安排。"
+
+#: message_data.rscontactreadingmessage
+msgid "Bring a short story you’d like to share."
+msgstr "带一个你想分享的短篇故事来吧。"
+
+#: message_data.rscontacttrailservice
+msgid "North Trail Updates"
+msgstr "北道通告"
+
+#: message_data.rscontacttrailserviceinitial
+msgid "T"
+msgstr "北"
+
+#: message_data.rscontacttrailservicedescription
+msgid "Path notices and opening hours for the north trail."
+msgstr "北边步道的通告与开放时间。"
+
+#: message_data.rscontacttrailserviceupdate
+msgid "The north trail is open from the old gate to the boardwalk. Allow extra time on the wet hillside."
+msgstr "北边步道从旧门到木栈道的路段已开放。山坡湿滑，请预留时间。"
+
+#: message_data.rscontactlibraryservice
+msgid "Riverside Library"
+msgstr "滨江图书馆"
+
+#: message_data.rscontactlibrarydescription
+msgid "New releases and upcoming events at the riverside library."
+msgstr "滨江图书馆的新书和近期活动。"
+
+#: message_data.rscontactlibraryupdate
+msgid "The Saturday reading table will be by the east window. Bring a book to exchange."
+msgstr "周六的阅读桌设在东窗边。欢迎带一本书来交换。"
+
+#: message_data.rscontactlookupname
+msgid "Miao Jun"
+msgstr "苗君"
+
+#: message_data.rscontactlookupinitial
+msgid "M"
+msgstr "苗"
+
+#: message_data.rscontactlookupdescription
+msgid "Reads on the train and sketches buildings around the river."
+msgstr "喜欢在车上读书，也常画江边的建筑。"
+
+#: message_data.rscontactlookupgreeting
+msgid "Hello! Have you walked along the river this week?"
+msgstr "你好！这周去江边走过吗？"
+
+#: message_data.rscontactnogroups
+msgid "None"
+msgstr "暂无"
+
+#: message_data.rscontactnovalue
+msgid "No note"
+msgstr "暂无备注"
+
+#: message_data.rscontactvoicetitle
+msgid "Voice preview · %s"
+msgstr "语音预览 · %s"
+
+#: message_data.rscontactvoicetext
+msgid "Sample voice transcript: “Hi! Let’s catch up when you have time.”"
+msgstr "示例语音的文字稿：“你好！有空时我们聊聊。”"
+
+#: message_data.rscontactvideotitle
+msgid "Video preview · %s"
+msgstr "视频预览 · %s"
+
+#: message_data.rscontactvideotext
+msgid "Local preview frame"
+msgstr "本地预览画面"
+
+#: tmessagecontactdialog.confirmbutton.caption message_contact_dialog.rsaddtocontacts
+msgid "Add to contacts"
+msgstr "添加到通讯录"
+
+#: tmessagecontactdialog.lookupstatus.caption message_contact_dialog.rslookupprompt
+msgid "Search for an account to add."
+msgstr "搜索要添加的账号。"
+
+#: message_contact_dialog.rslookupnotfound
+msgid "No demo account matches that ID or phone number."
+msgstr "没有符合该账号或手机号的演示用户。"
+
+#: message_contact_dialog.rslookupalreadyadded
+msgid "Already in your contacts"
+msgstr "已在通讯录中"
+
+#: message_contact_dialog.rslookupavailable
+msgid "Available to add"
+msgstr "可以添加"
+
+#: tmessageform.startchatbutton.caption message_contact_dialog.rsdialogmessage
+msgid "Message"
+msgstr "发消息"
+
+#: tmessageform.contactsearch.texthint
+msgid "Search contacts"
+msgstr "搜索联系人"
+
+#: tmessageform.managecontactsbutton.caption
+msgid "Manage contacts"
+msgstr "通讯录管理"
+
+#: tmessageform.contactmorebutton.hint tmessagecontactdialog.detailspage.caption
+msgid "Contact profile"
+msgstr "联系人资料"
+
+#: tmessageform.contactfriendheading.caption
+msgid "Friend information"
+msgstr "朋友信息"
+
+#: tmessageform.contactnotelabel.caption tmessagecontactdialog.profilenotelabel.caption
+msgid "Note"
+msgstr "备注"
+
+#: tmessagecontactdialog.permissionspage.caption tmessageform.contactpermissionslabel.caption
+msgid "Permissions"
+msgstr "朋友权限"
+
+#: tmessageform.contactmomentsbutton.caption
+msgid "View"
+msgstr "查看"
+
+#: tmessageform.contactmoreheading.caption
+msgid "More information"
+msgstr "更多信息"
+
+#: tmessageform.contactsourcelabel.caption
+msgid "Source"
+msgstr "来源"
+
+#: tmessageform.contactaddedlabel.caption
+msgid "Date added"
+msgstr "添加日期"
+
+#: tmessageform.contactservicebutton.caption
+msgid "Latest update"
+msgstr "最新消息"
+
+#: tmessagecontactdialog.caption tmessagecontactdialog.windowbar.caption tmessagecontactdialog.addpage.caption tmessageform.contactoverviewaction.caption
+msgid "Add friends"
+msgstr "添加朋友"
+
+#: tmessagecontactdialog.lookupedit.texthint
+msgid "Account ID or phone number"
+msgstr "账号或手机号"
+
+#: tmessagecontactdialog.addhint.caption
+msgid "Try miao.jun or 555-0106."
+msgstr "试试 miao.jun 或 555-0106。"
+
+#: tmessagecontactdialog.notepage.caption
+msgid "Edit note"
+msgstr "修改备注"
+
+#: tmessagecontactdialog.noteedit.texthint
+msgid "Enter a note"
+msgstr "输入备注"
+
+#: tmessagecontactdialog.notehint.caption
+msgid "The note appears under the contact’s name in your directory."
+msgstr "备注会显示在通讯录中联系人姓名的下方。"
+
+#: tmessagecontactdialog.permissionshint.caption
+msgid "Chat only hides this contact’s Moments in the directory."
+msgstr "设为仅聊天后，通讯录中会隐藏此联系人的朋友圈动态。"
+
+#: tmessagecontactdialog.profileregionlabel.caption
+msgid "Region"
+msgstr "地区"
+
+#: tmessagecontactdialog.profilebiolabel.caption
+msgid "Bio"
+msgstr "简介"
+
+#: tmessagecontactdialog.profilegroupslabel.caption
+msgid "Shared groups"
+msgstr "共同群聊"
+
+#: message_data.rscontactlibraryinitial
+msgid "RL"
+msgstr "馆"
+
+#: message_contact_dialog.rssavechanges
+msgid "Save changes"
+msgstr "保存"
+
+#: tmessageform.thememodebutton.hint message_window.rsswitchtolight
+msgid "Switch to light mode"
+msgstr "切换为浅色模式"
+
+#: message_window.rsswitchtodark
+msgid "Switch to dark mode"
+msgstr "切换为深色模式"
+
+#: tmessageform.accentpicker.hint message_window.rsaccenthint
+msgid "Accent color"
+msgstr "强调色"
+
+#: message_window.rsaccentdefault
+msgid "Default"
+msgstr "默认"
+
+#: message_window.rsaccentblue
+msgid "Blue"
+msgstr "蓝色"
+
+#: message_window.rsaccentjade
+msgid "Jade"
+msgstr "翠绿色"
+
+#: message_window.rsaccentviolet
+msgid "Violet"
+msgstr "紫色"
+
+#: message_window.rsaccentamber
+msgid "Amber"
+msgstr "琥珀色"
+
+#: tmessageform.favoritenotesave.caption
+msgid "Save note"
+msgstr "保存"

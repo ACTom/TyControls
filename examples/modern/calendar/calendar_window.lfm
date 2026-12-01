@@ -1,0 +1,460 @@
+object CalendarForm: TCalendarForm
+  Left = 0
+  Top = 0
+  Width = 1224
+  Height = 792
+  Caption = 'TyControls · Calendar'
+  ClientWidth = 1224
+  ClientHeight = 792
+  Constraints.MinWidth = 930
+  Constraints.MinHeight = 648
+  DefaultMonitor = dmPrimary
+  Position = poWorkAreaCenter
+  ShowInTaskBar = stAlways
+  TitleBar = WindowBar
+  TitleHeight = 36
+  OnCreate = FormCreate
+  LCLVersion = '4.4.0.0'
+  object WindowBar: TTyTitleBar
+    Left = 0
+    Top = 0
+    Width = 1224
+    Height = 36
+    Align = alTop
+    Caption = 'TyControls · Calendar'
+    ShowIcon = True
+    TabOrder = 0
+    object ThemeModeButton: TTyGlyphButton
+      Left = 874
+      Top = 4
+      Width = 32
+      Height = 28
+      Anchors = [akTop, akRight]
+      Cursor = crHandPoint
+      Hint = 'Switch to dark mode'
+      ShowHint = True
+      TabOrder = 0
+      StyleClass = 'chrome-appearance'
+      IconFont = LucideIcons
+      GlyphName = 'moon'
+      GlyphSize = 16
+      ShowCaption = False
+      OnClick = ToggleAppearance
+    end
+    object AccentPicker: TTyComboBox
+      Left = 914
+      Top = 4
+      Width = 104
+      Height = 28
+      Anchors = [akTop, akRight]
+      Hint = 'Accent color'
+      ShowHint = True
+      TabOrder = 1
+      StyleClass = 'chrome-appearance'
+      Style = csDropDownList
+      DropDownCount = 5
+      ItemIndex = 0
+      Items.Strings = (
+        'Iris'
+        'Ocean'
+        'Jade'
+        'Rose'
+        'Amber')
+      OnChange = AccentChanged
+    end
+  end
+  object Surface: TTyPanel
+    Left = 0
+    Top = 36
+    Width = 1224
+    Height = 756
+    Align = alClient
+    TabOrder = 1
+    object Sidebar: TTyPanel
+      Left = 0
+      Top = 0
+      Width = 264
+      Height = 756
+      Align = alLeft
+      TabOrder = 0
+      StyleClass = 'sidebar'
+      object SidebarRule: TTyPanel
+        Left = 263
+        Top = 0
+        Width = 1
+        Height = 756
+        Align = alRight
+        StyleClass = 'divider'
+      end
+      object MiniCalendar: TTyCalendar
+        Left = 15
+        Top = 18
+        Width = 234
+        Height = 222
+        DisplaySettings = [dsShowHeadings, dsShowDayNames]
+        FirstDayOfWeek = wdMonday
+        StyleClass = 'navigator'
+        TabOrder = 0
+        OnChange = MiniDateChanged
+      end
+      object CalendarsHeading: TTyLabel
+        Left = 18
+        Top = 254
+        Width = 224
+        Height = 25
+        Caption = 'Calendars'
+        StyleClass = 'section-heading'
+      end
+      object StudioCheck: TTyCheckBox
+        Left = 15
+        Top = 282
+        Width = 234
+        Height = 27
+        Caption = 'Studio'
+        Checked = True
+        Cursor = crHandPoint
+        StyleClass = 'category-studio'
+        TabOrder = 1
+        OnChange = CategoryChanged
+      end
+      object PersonalCheck: TTyCheckBox
+        Left = 15
+        Top = 310
+        Width = 234
+        Height = 27
+        Caption = 'Personal'
+        Checked = True
+        Cursor = crHandPoint
+        StyleClass = 'category-personal'
+        TabOrder = 2
+        OnChange = CategoryChanged
+      end
+      object CommunityCheck: TTyCheckBox
+        Left = 15
+        Top = 338
+        Width = 234
+        Height = 27
+        Caption = 'Community'
+        Checked = True
+        Cursor = crHandPoint
+        StyleClass = 'category-community'
+        TabOrder = 3
+        OnChange = CategoryChanged
+      end
+      object AgendaRule: TTyPanel
+        Left = 18
+        Top = 379
+        Width = 228
+        Height = 1
+        StyleClass = 'divider'
+      end
+      object AgendaHeading: TTyLabel
+        Left = 18
+        Top = 395
+        Width = 229
+        Height = 27
+        StyleClass = 'agenda-heading'
+      end
+      object AgendaSummary: TTyLabel
+        Left = 18
+        Top = 424
+        Width = 229
+        Height = 20
+        StyleClass = 'muted'
+      end
+      object EmptyAgenda: TTyLabel
+        Left = 18
+        Top = 456
+        Width = 225
+        Height = 36
+        Caption = 'No events on this day.'
+        StyleClass = 'muted'
+        Visible = False
+        WordWrap = True
+      end
+      object AgendaGrid: TTyStringGrid
+        Left = 18
+        Top = 453
+        Width = 229
+        Height = 285
+        Anchors = [akTop, akLeft, akBottom]
+        AutoFillColumns = True
+        DefaultRowHeight = 45
+        FocusRectVisible = False
+        GridLineStyle = glsNone
+        Header.Options = []
+        Header.Columns = <
+          item
+            Width = 229
+          end>
+        HorzScrollBarMode = gsbNever
+        Options = []
+        ReadOnly = True
+        SelectionMode = gsmRow
+        ShowFocusCell = False
+        ShowIndicator = False
+        StyleClass = 'agenda-grid'
+        TabOrder = 4
+        OnDrawCell = DrawAgendaCell
+        OnEnter = GridFocusChanged
+        OnExit = GridFocusChanged
+        OnKeyDown = GridKey
+        OnMouseDown = GridPressed
+        OnMouseLeave = GridMouseLeft
+        OnMouseMove = GridMouseMoved
+        OnMouseUp = GridReleased
+      end
+    end
+    object Workspace: TTyPanel
+      Left = 264
+      Top = 0
+      Width = 960
+      Height = 756
+      Align = alClient
+      TabOrder = 1
+      object Toolbar: TTyPanel
+        Left = 0
+        Top = 0
+        Width = 960
+        Height = 108
+        Align = alTop
+        TabOrder = 0
+        object PeriodTitle: TTyLabel
+          Left = 24
+          Top = 14
+          Width = 757
+          Height = 44
+          Anchors = [akTop, akLeft, akRight]
+          StyleClass = 'period-title'
+        end
+        object PeriodSummary: TTyLabel
+          Left = 25
+          Top = 64
+          Width = 550
+          Height = 33
+          Anchors = [akTop, akLeft, akRight]
+          StyleClass = 'muted'
+        end
+        object NewButton: TTyGlyphButton
+          Left = 804
+          Top = 19
+          Width = 134
+          Height = 37
+          Anchors = [akTop, akRight]
+          Caption = 'New event'
+          Cursor = crHandPoint
+          StyleClass = 'primary'
+          TabOrder = 0
+          IconFont = LucideIcons
+          GlyphName = 'plus'
+          GlyphSize = 16
+          OnClick = NewEventClick
+        end
+        object PreviousButton: TTyGlyphButton
+          Left = 631
+          Top = 63
+          Width = 33
+          Height = 33
+          Anchors = [akTop, akRight]
+          Cursor = crHandPoint
+          Hint = 'Previous period'
+          ShowHint = True
+          StyleClass = 'secondary'
+          TabOrder = 1
+          Tag = -1
+          IconFont = LucideIcons
+          GlyphName = 'chevron-left'
+          GlyphSize = 16
+          ShowCaption = False
+          OnClick = MovePeriodClick
+        end
+        object TodayButton: TTyButton
+          Left = 669
+          Top = 63
+          Width = 63
+          Height = 33
+          Anchors = [akTop, akRight]
+          Caption = 'Today'
+          Cursor = crHandPoint
+          StyleClass = 'secondary'
+          TabOrder = 2
+          OnClick = TodayClick
+        end
+        object NextButton: TTyGlyphButton
+          Left = 737
+          Top = 63
+          Width = 33
+          Height = 33
+          Anchors = [akTop, akRight]
+          Cursor = crHandPoint
+          Hint = 'Next period'
+          ShowHint = True
+          StyleClass = 'secondary'
+          TabOrder = 3
+          Tag = 1
+          IconFont = LucideIcons
+          GlyphName = 'chevron-right'
+          GlyphSize = 16
+          ShowCaption = False
+          OnClick = MovePeriodClick
+        end
+        object ViewSelector: TTySegmented
+          Left = 782
+          Top = 63
+          Width = 156
+          Height = 33
+          Anchors = [akTop, akRight]
+          ItemIndex = 0
+          Items.Strings = (
+            'Month'
+            'Week')
+          TabOrder = 4
+          Cursor = crHandPoint
+          OnChange = ViewChanged
+        end
+      end
+      object CalendarPages: TTyPageControl
+        Left = 24
+        Top = 108
+        Width = 914
+        Height = 628
+        Align = alClient
+        BorderSpacing.Left = 24
+        BorderSpacing.Right = 22
+        BorderSpacing.Bottom = 20
+        TabOrder = 1
+        TabStop = False
+        ActivePageIndex = 0
+        object MonthPage: TTyTabSheet
+          Left = 0
+          Top = 0
+          Width = 914
+          Height = 594
+          Caption = 'Month'
+          object MonthGrid: TTyStringGrid
+            Left = 0
+            Top = 0
+            Width = 914
+            Height = 594
+            Align = alClient
+            AutoFillColumns = True
+            DefaultRowHeight = 91
+            FixedRows = 1
+            FocusRectVisible = False
+            GridLineStyle = glsNone
+            Header.Options = []
+            Header.Columns = <
+              item
+                Width = 130
+              end
+              item
+                Width = 130
+              end
+              item
+                Width = 130
+              end
+              item
+                Width = 130
+              end
+              item
+                Width = 130
+              end
+              item
+                Width = 130
+              end
+              item
+                Width = 134
+              end>
+            HorzScrollBarMode = gsbNever
+            Options = []
+            RowCount = 7
+            ReadOnly = True
+            SelectionMode = gsmRow
+            ShowFocusCell = False
+            ShowIndicator = False
+            StyleClass = 'schedule-grid'
+            TabOrder = 0
+            VertScrollBarMode = gsbNever
+            OnDrawCell = DrawMonthCell
+            OnEnter = GridFocusChanged
+            OnExit = GridFocusChanged
+            OnKeyDown = GridKey
+            OnMouseDown = GridPressed
+            OnMouseLeave = GridMouseLeft
+            OnMouseMove = GridMouseMoved
+            OnMouseUp = GridReleased
+            OnResize = MonthResized
+          end
+        end
+        object WeekPage: TTyTabSheet
+          Left = 0
+          Top = 0
+          Width = 914
+          Height = 594
+          Caption = 'Week'
+          object WeekGrid: TTyStringGrid
+            Left = 0
+            Top = 0
+            Width = 914
+            Height = 594
+            Align = alClient
+            AutoFillColumns = True
+            DefaultRowHeight = 44
+            FixedRows = 2
+            FocusRectVisible = False
+            GridLineStyle = glsNone
+            Header.Options = []
+            Header.Columns = <
+              item
+                Width = 58
+                SizePriority = 0
+              end
+              item
+                Width = 120
+              end
+              item
+                Width = 120
+              end
+              item
+                Width = 120
+              end
+              item
+                Width = 120
+              end
+              item
+                Width = 120
+              end
+              item
+                Width = 120
+              end
+              item
+                Width = 120
+              end>
+            HorzScrollBarMode = gsbNever
+            Options = []
+            RowCount = 26
+            ReadOnly = True
+            SelectionMode = gsmRow
+            ShowFocusCell = False
+            ShowIndicator = False
+            StyleClass = 'schedule-grid'
+            TabOrder = 0
+            VertScrollBarMode = gsbAlways
+            OnDrawCell = DrawWeekCell
+            OnEnter = GridFocusChanged
+            OnExit = GridFocusChanged
+            OnKeyDown = GridKey
+            OnMouseDown = GridPressed
+            OnMouseLeave = GridMouseLeft
+            OnMouseMove = GridMouseMoved
+            OnMouseUp = GridReleased
+          end
+        end
+      end
+    end
+  end
+  object LucideIcons: TTyLucideIconFont
+    Left = 126
+    Top = 6
+  end
+end

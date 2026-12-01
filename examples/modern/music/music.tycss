@@ -1,0 +1,201 @@
+/* Cool ink and lilac surfaces from the record sleeve palette. */
+:root {
+  --accent: #D2BAFF;
+  --surface: mix(#14141C, var(--accent), 6%);
+  --header: mix(#1B1A25, var(--accent), 7%);
+  --queue: mix(#1B1924, var(--accent), 9%);
+  --player: mix(#211F2A, var(--accent), 10%);
+  --raised: mix(#272431, var(--accent), 13%);
+  --hover: mix(var(--raised), var(--accent), 10%);
+  --selected: mix(var(--surface), var(--accent), 24%);
+  --rule: mix(var(--surface), var(--accent), 17%);
+  --ink: mix(#F9F6FC, var(--accent), 8%);
+  --secondary: mix(#BDB8CD, var(--accent), 19%);
+  --on-accent: #251838;
+  --accent-hover: lighten(var(--accent), 8%);
+  --accent-active: darken(var(--accent), 8%);
+  --focus-ring: var(--accent);
+  --titlebar-bg: var(--header);
+  --chrome-bar-bg: var(--header);
+  --surface-caption-hover: var(--raised);
+  --surface-caption-active: var(--selected);
+  --border: var(--rule);
+  --on-surface: var(--ink);
+  --muted: var(--secondary);
+  --input-bg: var(--raised);
+  --surface-track: var(--rule);
+  --scroll-thumb: mix(var(--surface), var(--accent), 49%);
+  --scroll-thumb-hover: mix(var(--surface), var(--accent), 65%);
+  --listview-cell-padding: 8px;
+  --listview-large-icon-size: 42px;
+  --listview-tile-label-width: 174px;
+  --listview-label-height: 21px;
+  --track-thumb-length: 12px;
+  --track-thumb-thickness: 12px;
+  --track-thumb-radius: 6px;
+}
+
+@mode light {
+  :root {
+    --accent: #684BA7;
+    --surface: mix(#FDFCFE, var(--accent), 3%);
+    --header: mix(#FBFAFC, var(--accent), 7%);
+    --queue: mix(#F9F8FC, var(--accent), 7%);
+    --player: mix(#F8F6FB, var(--accent), 12%);
+    --raised: mix(#FFFFFF, var(--accent), 8%);
+    --hover: mix(var(--raised), var(--accent), 12%);
+    --selected: mix(#FFFFFF, var(--accent), 17%);
+    --rule: mix(#F8F5FA, var(--accent), 23%);
+    --ink: mix(#211D2C, var(--accent), 12%);
+    --secondary: mix(#545060, var(--accent), 16%);
+    --on-accent: #FFFFFF;
+    --accent-hover: darken(var(--accent), 8%);
+    --accent-active: darken(var(--accent), 14%);
+  }
+}
+
+TyForm { background: var(--surface); border-radius: 12px; }
+TyTitleBar {
+  background: var(--header);
+  color: var(--ink);
+  font-family: Segoe UI;
+  font-size: 12px;
+  font-weight: 600;
+}
+TyPanel, TyGridPanel, TyGridPanelCell {
+  background: var(--surface);
+  border-width: 0;
+  border-radius: 0;
+  padding: 0;
+}
+TyPanel.header { background: var(--header); }
+TyPanel.queue { background: var(--queue); }
+TyPanel.player, TyGridPanel.player, TyGridPanelCell.player { background: var(--player); }
+TyPanel.rule { background: var(--rule); }
+TyPanel.artwork { background: var(--raised); }
+TyImage.artwork { background: var(--raised); border-width: 0; border-radius: 0; }
+
+TyLabel, TyEdit, TyTextHint, TyButton, TyComboBox, TyListView, TyListViewItem,
+TyListViewHeader, TyListViewHeaderSection { font-family: Segoe UI; }
+TyLabel { color: var(--ink); font-size: 13px; padding: 0; }
+TyLabel.wordmark { font-size: 20px; font-weight: 700; }
+TyLabel.collection { font-family: Georgia; font-size: 28px; }
+TyLabel.heading { font-size: 17px; font-weight: 700; }
+TyLabel.now-track { font-size: 14px; font-weight: 700; }
+TyLabel.secondary { color: var(--secondary); font-size: 12px; }
+TyLabel.status { color: var(--secondary); font-size: 12px; }
+TyLabel.empty { color: var(--secondary); font-size: 13px; }
+TyLabel.counter { color: var(--secondary); font-size: 11px; }
+TyLabel.mark-background {
+  background: var(--selected);
+  border-radius: 10px;
+}
+TyCharImage.brand { color: var(--accent); }
+TyCharImage.placeholder {
+  background: var(--raised);
+  color: var(--accent);
+  border-radius: 0;
+}
+
+TyEdit, TyComboBox, TyButton {
+  background: var(--raised);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+TyButton { font-weight: 600; }
+TyEdit:hover, TyComboBox:hover, TyButton:hover { background: var(--hover); }
+TyEdit:focus, TyComboBox:focus, TyButton:focus {
+  outline: 1px var(--focus-ring);
+  border-color: var(--accent);
+}
+TyTextHint { color: var(--secondary); }
+TyButton:active, TyButton:selected { background: var(--selected); }
+TyButton:disabled { color: var(--secondary); opacity: 0.52; }
+TyButton.compact { padding: 2px; }
+TyButton.chrome, TyButton.nav, TyButton.transport {
+  background: alpha(var(--surface), 0);
+  border-width: 0;
+}
+TyButton.chrome:hover, TyButton.nav:hover, TyButton.transport:hover { background: var(--hover); }
+TyButton.chrome:focus {
+  background: var(--hover);
+  border-width: 0;
+  outline: 0px transparent;
+}
+TyButton.nav:selected { background: var(--selected); color: var(--accent); }
+TyButton.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+TyButton.primary:hover { background: var(--accent-hover); }
+TyButton.primary:active { background: var(--accent-active); }
+TyButton.primary:disabled {
+  background: var(--raised);
+  border-color: var(--rule);
+  color: var(--secondary);
+}
+TyButton.play { border-radius: 22px; padding: 0; }
+TyButton.album-title {
+  color: var(--ink);
+  background: alpha(var(--surface), 0);
+  border-width: 0;
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+TyButton.album-title:hover { background: var(--hover); }
+TyButton.album-title:selected { background: var(--selected); color: var(--accent); }
+TyComboBox.chrome {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+TyListView {
+  background: var(--surface);
+  color: var(--ink);
+  border-width: 0;
+  border-radius: 0;
+  padding: 0;
+  font-size: 13px;
+}
+TyListView.queue-list { background: var(--queue); }
+TyListView:focus { border-width: 0; outline: 0px transparent; }
+TyListViewItem {
+  background: none;
+  color: var(--ink);
+  border-width: 0;
+  font-size: 12px;
+}
+TyListViewItem:hover { background: var(--hover); }
+TyListViewItem:selected { background: var(--selected); color: var(--ink); }
+TyListViewHeader {
+  background: var(--header);
+  color: var(--secondary);
+  border-width: 0;
+  border-radius: 0;
+  font-size: 11px;
+  font-weight: 600;
+}
+TyListViewHeaderSection {
+  color: var(--secondary);
+  background: var(--header);
+  border-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+TyTrackBar { padding: 0; border-width: 0; color: var(--ink); }
+TyTrackBar:focus { outline: 1px var(--focus-ring); }
+TyTrackBar:disabled { opacity: 0.55; }
+TyTrackGroove { background: var(--rule); border-width: 0; border-radius: 6px; }
+TyTrackSelection { background: var(--accent); border-radius: 6px; }
+TyTrackThumb { background: var(--accent); border-width: 0; border-radius: 99px; }
+TyTrackThumb:focus { outline: 1px var(--on-accent); outline-offset: 1px; }
+TyTrackThumb:hover { background: var(--accent-hover); }
+TyTrackThumb:active { background: var(--accent-active); }

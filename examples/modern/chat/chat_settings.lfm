@@ -1,0 +1,102 @@
+object ChatSettingsDialog: TChatSettingsForm
+  Left = 0
+  Height = 259
+  Top = 0
+  Width = 410
+  BorderIcons = [biSystemMenu]
+  Caption = 'Settings'
+  ClientHeight = 259
+  ClientWidth = 410
+  Position = poOwnerFormCenter
+  Resizable = False
+  ShowInTaskBar = stNever
+  TitleHeight = 38
+  OnCreate = FormCreate
+  TitleBar = SettingsTitleBar
+  LCLVersion = '4.4.0.0'
+  object SettingsTitleBar: TTyTitleBar
+    Left = 0
+    Height = 38
+    Top = 0
+    Width = 410
+    Align = alTop
+    Caption = 'Settings'
+  end
+  object SettingsBody: TTyPanel
+    Left = 0
+    Height = 221
+    Top = 38
+    Width = 410
+    Align = alClient
+    StyleClass = 'settings'
+    object AppearanceLabel: TTyLabel
+      Left = 23
+      Height = 35
+      Top = 23
+      Width = 113
+      AutoSize = False
+      Caption = 'Appearance'
+      Layout = tlCenter
+      StyleClass = 'setting-label'
+    end
+    object AppearanceCombo: TTyComboBox
+      Left = 208
+      Height = 35
+      Top = 23
+      Width = 177
+      Anchors = [akTop, akRight]
+      Items.Strings = (
+        'Light'
+        'Dark'
+        'Follow system'
+      )
+      ItemIndex = 1
+    end
+    object Divider: TTyPanel
+      Left = 23
+      Height = 1
+      Top = 75
+      Width = 362
+      Anchors = [akTop, akLeft, akRight]
+      StyleClass = 'divider'
+    end
+    object SendOnEnterLabel: TTyLabel
+      Left = 23
+      Height = 28
+      Top = 88
+      Width = 180
+      AutoSize = False
+      Caption = 'Send with Enter'
+      Layout = tlCenter
+      StyleClass = 'setting-label'
+    end
+    object ShortcutHelp: TTyLabel
+      Left = 23
+      Height = 20
+      Top = 117
+      Width = 273
+      AutoSize = False
+      Caption = 'Use Ctrl+Enter to send when off.'
+      Layout = tlCenter
+      StyleClass = 'meta'
+    end
+    object SendOnEnter: TTyToggleSwitch
+      Left = 341
+      Height = 24
+      Top = 92
+      Width = 44
+      Anchors = [akTop, akRight]
+      Checked = True
+    end
+    object DoneButton: TTyButton
+      Left = 298
+      Height = 34
+      Top = 161
+      Width = 87
+      Anchors = [akRight, akBottom]
+      Caption = 'Done'
+      ModalResult = 1
+      StyleClass = 'send'
+    end
+  end
+end

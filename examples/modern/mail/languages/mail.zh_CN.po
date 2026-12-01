@@ -1,0 +1,593 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TyControls Modern Mail\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: tmailwindow.caption
+msgctxt "tmailwindow.caption"
+msgid "TyControls · Mail"
+msgstr "TyControls · 邮件"
+
+#: tmailwindow.windowchrome.caption
+msgctxt "tmailwindow.windowchrome.caption"
+msgid "TyControls · Mail"
+msgstr "TyControls · 邮件"
+
+#: tmailwindow.modebutton.hint
+msgctxt "tmailwindow.modebutton.hint"
+msgid "Switch to dark mode"
+msgstr "切换到深色模式"
+
+#: tmailwindow.accentpicker.hint
+msgid "Accent color"
+msgstr "强调色"
+
+#: mail_window.rsswitchtodark
+msgctxt "mail_window.rsswitchtodark"
+msgid "Switch to dark mode"
+msgstr "切换到深色模式"
+
+#: mail_window.rsswitchtolight
+msgid "Switch to light mode"
+msgstr "切换到浅色模式"
+
+#: mail_window.rsaccentdefault
+msgid "Default"
+msgstr "默认"
+
+#: mail_window.rsaccentblue
+msgid "Blue"
+msgstr "蓝色"
+
+#: mail_window.rsaccentjade
+msgid "Jade"
+msgstr "翠绿"
+
+#: mail_window.rsaccentviolet
+msgid "Violet"
+msgstr "紫色"
+
+#: mail_window.rsaccentamber
+msgid "Amber"
+msgstr "琥珀"
+
+#: tmailwindow.brandname.caption
+msgid "Mail"
+msgstr "邮件"
+
+#: tmailwindow.searchedit.texthint
+msgid "Search sender, subject, or message text"
+msgstr "搜索发件人、主题或正文"
+
+#: tmailwindow.clearsearchbutton.hint
+msgid "Clear search"
+msgstr "清空搜索"
+
+#: tmailwindow.accountbadge.caption
+msgid "T"
+msgstr "林"
+
+#: tmailwindow.accountlabel.caption
+msgctxt "tmailwindow.accountlabel.caption"
+msgid "Ting Lin"
+msgstr "林亭"
+
+#: tmailwindow.writebutton.caption
+msgid "Compose"
+msgstr "写邮件"
+
+#: tmailwindow.writebutton.hint
+msgid "Compose (Ctrl+N)"
+msgstr "写邮件 (Ctrl+N)"
+
+#: tmailwindow.folderlabel.caption
+msgid "Folders"
+msgstr "邮件文件夹"
+
+#: tmailwindow.inboxbutton.caption
+msgctxt "tmailwindow.inboxbutton.caption"
+msgid "Inbox"
+msgstr "收件箱"
+
+#: tmailwindow.starredbutton.caption
+msgid "Starred"
+msgstr "星标邮件"
+
+#: tmailwindow.draftsbutton.caption
+msgid "Drafts"
+msgstr "草稿箱"
+
+#: tmailwindow.sentbutton.caption
+msgid "Sent"
+msgstr "已发送"
+
+#: tmailwindow.archivebutton.caption
+msgctxt "tmailwindow.archivebutton.caption"
+msgid "Archive"
+msgstr "归档"
+
+#: tmailwindow.trashbutton.caption
+msgid "Trash"
+msgstr "废纸篓"
+
+#: tmailwindow.locallabel.caption
+msgid "Demo mailbox"
+msgstr "本地演示邮箱"
+
+#: tmailwindow.listtitle.caption
+msgctxt "tmailwindow.listtitle.caption"
+msgid "Inbox"
+msgstr "收件箱"
+
+#: tmailwindow.allfilter.caption
+msgid "All"
+msgstr "全部"
+
+#: tmailwindow.unreadfilter.caption
+msgid "Unread"
+msgstr "未读"
+
+#: tmailwindow.messagetree.emptylistmessage
+msgid "No messages"
+msgstr "没有邮件"
+
+#: tmailwindow.staraction.hint
+msgctxt "tmailwindow.staraction.hint"
+msgid "Add star"
+msgstr "加星标"
+
+#: tmailwindow.readaction.hint
+msgctxt "tmailwindow.readaction.hint"
+msgid "Mark as unread"
+msgstr "标为未读"
+
+#: tmailwindow.fileaction.hint
+msgctxt "tmailwindow.fileaction.hint"
+msgid "Archive"
+msgstr "归档"
+
+#: tmailwindow.trashaction.hint
+msgid "Move to Trash"
+msgstr "移到废纸篓"
+
+#: tmailwindow.emptyreader.description
+msgctxt "tmailwindow.emptyreader.description"
+msgid "This folder is empty"
+msgstr "这个文件夹还没有邮件"
+
+#: tmailwindow.messagesubject.caption
+msgid "Message subject"
+msgstr "邮件主题"
+
+#: tmailwindow.senderavatar.caption
+msgid "Q"
+msgstr "许"
+
+#: tmailwindow.senderlabel.caption
+msgid "From"
+msgstr "发件人"
+
+#: tmailwindow.recipientlabel.caption
+msgctxt "tmailwindow.recipientlabel.caption"
+msgid "To"
+msgstr "收件人"
+
+#: tmailwindow.replybutton.caption
+msgctxt "tmailwindow.replybutton.caption"
+msgid "Reply"
+msgstr "回复"
+
+#: tmailcomposer.caption
+msgctxt "tmailcomposer.caption"
+msgid "New message"
+msgstr "写邮件"
+
+#: tmailcomposer.windowchrome.caption
+msgctxt "tmailcomposer.windowchrome.caption"
+msgid "New message"
+msgstr "写邮件"
+
+#: tmailcomposer.recipientlabel.caption
+msgctxt "tmailcomposer.recipientlabel.caption"
+msgid "To"
+msgstr "收件人"
+
+#: tmailcomposer.subjectlabel.caption
+msgid "Subject"
+msgstr "主题"
+
+#: tmailcomposer.bodylabel.caption
+msgid "Message"
+msgstr "正文"
+
+#: tmailcomposer.cancelbutton.caption
+msgid "Cancel"
+msgstr "取消"
+
+#: tmailcomposer.savebutton.caption
+msgid "Save draft"
+msgstr "保存草稿"
+
+#: tmailcomposer.sendbutton.caption
+msgid "Send locally"
+msgstr "本地发送"
+
+#: mail_window.rslistdateformat
+msgid "mm\"/\"dd"
+msgstr "m\"月\"d\"日\""
+
+#: mail_window.rsreaderdateformat
+msgid "yyyy-mm-dd  hh\":\"nn"
+msgstr "yyyy\"年\"m\"月\"d\"日\"  hh\":\"nn"
+
+#: mail_window.rsaccessiblesearch
+msgid "Search mail in the current folder"
+msgstr "搜索当前文件夹中的邮件"
+
+#: mail_window.rsaccessiblelist
+msgid "Message list"
+msgstr "邮件列表"
+
+#: mail_window.rsaccessiblebody
+msgid "Message text"
+msgstr "邮件正文"
+
+#: mail_window.rsnomatches
+msgid "No matching messages"
+msgstr "没有匹配的邮件"
+
+#: mail_window.rsnounread
+msgid "No unread messages"
+msgstr "没有未读邮件"
+
+#: mail_window.rsemptyfolder
+msgctxt "mail_window.rsemptyfolder"
+msgid "This folder is empty"
+msgstr "这个文件夹还没有邮件"
+
+#: mail_window.rsonemessage
+msgid "1 message"
+msgstr "1 封"
+
+#: mail_window.rsmessagecount
+msgid "%d messages"
+msgstr "%d 封"
+
+#: mail_window.rsunstar
+msgid "Remove star"
+msgstr "取消星标"
+
+#: mail_window.rsstar
+msgctxt "mail_window.rsstar"
+msgid "Add star"
+msgstr "加星标"
+
+#: mail_window.rsmarkread
+msgid "Mark as read"
+msgstr "标为已读"
+
+#: mail_window.rsmarkunread
+msgctxt "mail_window.rsmarkunread"
+msgid "Mark as unread"
+msgstr "标为未读"
+
+#: mail_window.rsarchive
+msgctxt "mail_window.rsarchive"
+msgid "Archive"
+msgstr "归档"
+
+#: mail_window.rsbacktoinbox
+msgid "Move back to Inbox"
+msgstr "移回收件箱"
+
+#: mail_window.rsrestore
+msgid "Restore message"
+msgstr "恢复邮件"
+
+#: mail_window.rsnoaddress
+msgid "(No address)"
+msgstr "（未填写）"
+
+#: mail_window.rsnorecipient
+msgid "No recipient"
+msgstr "未填写收件人"
+
+#: mail_window.rsrecipientformat
+msgid "To: %s"
+msgstr "收件人  %s"
+
+#: mail_window.rseditdraft
+msgid "Edit draft"
+msgstr "编辑草稿"
+
+#: mail_window.rsreply
+msgctxt "mail_window.rsreply"
+msgid "Reply"
+msgstr "回复"
+
+#: mail_window.rsstaradded
+msgid "Star added"
+msgstr "已加星标"
+
+#: mail_window.rsstarremoved
+msgid "Star removed"
+msgstr "已取消星标"
+
+#: mail_window.rsmarkedunread
+msgid "Marked as unread"
+msgstr "已标为未读"
+
+#: mail_window.rsmarkedread
+msgid "Marked as read"
+msgstr "已标为已读"
+
+#: mail_window.rsarchived
+msgid "Archived"
+msgstr "已归档"
+
+#: mail_window.rsrestoredto
+msgid "Restored to %s"
+msgstr "已恢复到%s"
+
+#: mail_window.rsmovedtotrash
+msgid "Moved to Trash"
+msgstr "已移到废纸篓"
+
+#: mail_window.rsnewmessage
+msgctxt "mail_window.rsnewmessage"
+msgid "New message"
+msgstr "写邮件"
+
+#: mail_window.rsreplytitle
+msgid "Reply to message"
+msgstr "回复邮件"
+
+#: mail_window.rsdraftsaved
+msgid "Draft saved"
+msgstr "草稿已保存"
+
+#: mail_window.rssentlocally
+msgid "Sent locally"
+msgstr "邮件已在本地发送"
+
+#: mail_compose.rsinvalidaddress
+msgid "Enter an email address like name@example.com."
+msgstr "请输入一个完整的收件人地址，例如 name@example.com。"
+
+#: mail_compose.rssubjectrequired
+msgid "Enter a subject."
+msgstr "请输入主题。"
+
+#: mail_data.accountname
+msgctxt "mail_data.accountname"
+msgid "Ting Lin"
+msgstr "林亭"
+
+#: mail_data.rsnobody
+msgid "(No message text)"
+msgstr "（无正文）"
+
+#: mail_data.rsnosubject
+msgid "(No subject)"
+msgstr "（无主题）"
+
+#: mail_data.rsqingxu
+msgid "Qing Xu"
+msgstr "许晴"
+
+#: mail_data.rsbooksubject
+msgid "Riverside Book Club · December invite"
+msgstr "河岸读书会 · 十二月活动校样"
+
+#: mail_data.rsbookbody
+msgid ""
+"Hi Ting,\n"
+"\n"
+"I finished laying out the December invitation. I moved the opening talk to the second slot so newcomers have time to introduce themselves.\n"
+"\n"
+"Thursday at 7:00 p.m. · Riverside Books, second floor\n"
+"Theme · Making walks part of everyday life\n"
+"\n"
+"Could you check the theme and time before you leave today?\n"
+"Once you confirm, I’ll send the invitation on Friday morning.\n"
+"\n"
+"Thanks!\n"
+"Qing"
+msgstr ""
+"林亭，你好！\n"
+"\n"
+"十二月读书会的邀请函已经排好。我把开场分享挪到第二段，给新来的朋友留一点自我介绍的时间。\n"
+"\n"
+"周四 19:00｜河岸书店二楼\n"
+"本期主题｜把散步写进日常\n"
+"\n"
+"能请你今天下班前再看一眼主题和活动时间吗？\n"
+"你确认后，我就安排周五上午发出邀请。\n"
+"\n"
+"谢谢！\n"
+"许晴"
+
+#: mail_data.rsanchen
+msgid "An Chen"
+msgstr "陈岸"
+
+#: mail_data.rsinterviewsubject
+msgid "Confirming Friday’s interview"
+msgstr "周五访谈时间确认"
+
+#: mail_data.rsinterviewbody
+msgid ""
+"Friday at 2:00 works for me. We can meet at the café on Wutong Road or talk online if that’s easier.\n"
+"\n"
+"I’ll bring a small print of the old street photo we discussed. Do you have an interview outline you’d like to send ahead?"
+msgstr ""
+"周五下午两点我有空。我们可以在梧桐路那家咖啡店碰面，也可以改成线上。\n"
+"\n"
+"关于上次提到的老街照片，我会带一份冲印小样。你有想提前发给我的访谈提纲吗？"
+
+#: mail_data.rssouthwindow
+msgid "South Window Studio"
+msgstr "南窗工作室"
+
+#: mail_data.rscatalogsubject
+msgid "The revised catalog is ready"
+msgstr "新版目录已更新"
+
+#: mail_data.rscatalogbody
+msgid ""
+"We’ve checked all the page numbers, section names, and author credits in the revised catalog.\n"
+"\n"
+"If anything else needs changing, reply by tonight with the page number and the corrected text. We’ll close the issue tomorrow at 10:00 a.m."
+msgstr ""
+"新版目录的页码、栏目名和作者署名已全部校对。\n"
+"\n"
+"如果今晚之前还有改动，请把页码和修改文字直接回给我。我们明早十点封版。"
+
+#: mail_data.rsshenglin
+msgid "Sheng Lin"
+msgstr "林笙"
+
+#: mail_data.rsgardensubject
+msgid "A winter route through the botanical garden"
+msgstr "植物园的冬季路线"
+
+#: mail_data.rsgardenbody
+msgid ""
+"The path from the greenhouse to the bamboo grove reopened this week. If the weather holds next week, we can enter at the north gate and follow the lake until around eleven before lunch.\n"
+"\n"
+"Let me know how many people are coming if you’d like me to book tickets."
+msgstr ""
+"温室到竹园那条路这周重新开放了。下周如果天气好，可以从北门进去，沿湖走到十一点左右再吃午饭。\n"
+"\n"
+"需要我提前给大家订票的话，告诉我人数就好。"
+
+#: mail_data.rscitylibrary
+msgid "City Library"
+msgstr "城市图书馆"
+
+#: mail_data.rslibrarysubject
+msgid "Library loan due Friday"
+msgstr "借阅到期提醒"
+
+#: mail_data.rslibrarybody
+msgid ""
+"Your copy of The Folds of Time is due this Friday.\n"
+"\n"
+"To renew it, contact the library desk before the due date. If you’ve already returned the book, you’re all set."
+msgstr ""
+"您借阅的《时间的褶皱》将在本周五到期。\n"
+"\n"
+"如需续借，请在到期前联系服务台。已经归还的图书无需操作。"
+
+#: mail_data.rsxiaogu
+msgid "Xiao Gu"
+msgstr "顾晓"
+
+#: mail_data.rsmeetingsubject
+msgid "Meeting notes and plans for next week"
+msgstr "周会记录与下周安排"
+
+#: mail_data.rsmeetingbody
+msgid ""
+"We agreed on three things today: publish the sample pages first, move the submission deadline back a week, and keep the old index available to readers.\n"
+"\n"
+"Please send me your sample pages by next Wednesday."
+msgstr ""
+"我已经整理了今天的三项决定：先发布试读页，延后一周收稿，保留旧版索引供读者查询。\n"
+"\n"
+"你负责的试读页请在下周三前发给我。"
+
+#: mail_data.rsyuzhang
+msgid "Yu Zhang"
+msgstr "张屿"
+
+#: mail_data.rsexhibitsubject
+msgid "Community exhibition setup checklist"
+msgstr "社区展览布置清单"
+
+#: mail_data.rsexhibitbody
+msgid ""
+"We’ve checked the stands, lighting, and artwork labels. Please bring everything in through the back door on Saturday morning. Someone will be there to show you where to go.\n"
+"\n"
+"If you can arrive half an hour early, we can decide together how to hang the pieces on the entrance wall."
+msgstr ""
+"展架、灯具和作品铭牌已经核过了。周六上午请从后门搬运，门口有人指引。\n"
+"\n"
+"如果你能提前半小时到，想和你一起确认入口那面墙的排列顺序。"
+
+#: mail_data.rshesong
+msgid "He Song"
+msgstr "宋禾"
+
+#: mail_data.rsconcertsubject
+msgid "Your concert seats are confirmed"
+msgstr "音乐会座位确认"
+
+#: mail_data.rsconcertbody
+msgid "All three seats are in the same row. Doors open at seven. Let’s meet by the west entrance."
+msgstr "三张票在同一排，入场时间是晚上七点整。我们在西侧入口碰面。"
+
+#: mail_data.rswalksubject
+msgid "An idea for the city walking route"
+msgstr "城市散步路线的建议"
+
+#: mail_data.rswalkbody
+msgid ""
+"Hi An,\n"
+"\n"
+"I marked the side streets we took last time. I’d like to make the old post office our second stop."
+msgstr ""
+"陈岸，你好！\n"
+"\n"
+"我把上次走过的小路标在笔记里了，想把第二站改到旧邮局。"
+
+#: mail_data.rsvolunteerssubject
+msgid "Volunteers for the exhibition"
+msgstr "关于展览的志愿者名单"
+
+#: mail_data.rsvolunteersbody
+msgid ""
+"Hi Yu,\n"
+"\n"
+"Six of us can make it on Saturday morning. I’ll arrive early to get the name badges ready."
+msgstr "张屿，周六上午可以到场的有六个人。我会提前到一会儿，帮大家准备工作牌。"
+
+#: mail_data.rsningyang
+msgid "Ning Yang"
+msgstr "杨宁"
+
+#: mail_data.rsautumnissuesubject
+msgid "Delivery of the autumn issue proofs"
+msgstr "秋刊样书寄送地址"
+
+#: mail_data.rsautumnissuebody
+msgid "The samples arrived and the cover color matches the proof. Thanks for coordinating with the printer!"
+msgstr "样书已收到，封面颜色跟校样一致。谢谢你帮忙联系印厂！"
+
+#: mail_data.rswestbridge
+msgid "West Bridge Community"
+msgstr "西桥社区"
+
+#: mail_data.rsbookingsubject
+msgid "October venue booking confirmation"
+msgstr "十月场地预订回执"
+
+#: mail_data.rsbookingbody
+msgid "The October readers’ meetup has wrapped up. Thank you for working with us. We’ve filed the venue booking record."
+msgstr "十月读者交流活动已完成。感谢你的配合，场地使用记录已经存档。"
+
+#: mail_data.rsnewsletter
+msgid "Old Town Newsletter"
+msgstr "旧城邮讯"
+
+#: mail_data.rsnovembersubject
+msgid "November events preview"
+msgstr "十一月活动预告"
+
+#: mail_data.rsnovemberbody
+msgid "This month’s public events run until the end of November. Check-in is open as usual."
+msgstr "本月公开活动将在月底结束，照常开放签到。"

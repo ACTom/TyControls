@@ -1,0 +1,271 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TyControls Music\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: tmusicform.caption tmusicform.windowbar.caption
+msgid "TyControls · Music"
+msgstr "TyControls · 音乐"
+
+#: tmusicform.wordmark.caption
+msgid "Music library"
+msgstr "音乐库"
+
+#: tmusicform.accentpicker.hint
+msgid "Accent color"
+msgstr "主题强调色"
+
+#: music_window.rsswitchtolight tmusicform.thememodebutton.hint
+msgid "Switch to light mode"
+msgstr "切换到浅色模式"
+
+#: music_window.rsswitchtodark
+msgid "Switch to dark mode"
+msgstr "切换到深色模式"
+
+#: tmusicform.albumstab.caption
+msgid "Albums"
+msgstr "专辑"
+
+#: tmusicform.trackstab.caption
+msgid "All tracks"
+msgstr "全部曲目"
+
+#: music_window.rssearchalbum tmusicform.searchedit.texthint
+msgid "Search this album"
+msgstr "搜索本专辑"
+
+#: music_window.rssearchtracks
+msgid "Search all tracks"
+msgstr "搜索全部曲目"
+
+#: tmusicform.openbutton.caption
+msgid "Open WAV"
+msgstr "打开 WAV"
+
+#: tmusicform.opendialog.title
+msgid "Open WAV files"
+msgstr "打开 WAV 文件"
+
+#: tmusicform.opendialog.filter
+msgid "WAV audio|*.wav"
+msgstr "WAV 音频|*.wav"
+
+#: music_window.rsnothingqueued tmusicform.nowtitle.caption
+msgid "Nothing queued"
+msgstr "播放队列为空"
+
+#: music_window.rsmute tmusicform.volumebutton.hint
+msgid "Mute"
+msgstr "静音"
+
+#: music_window.rsunmute
+msgid "Unmute"
+msgstr "取消静音"
+
+#: tmusicform.volumebar.hint
+msgid "Volume"
+msgstr "音量"
+
+#: tmusicform.previousbutton.hint
+msgid "Previous track"
+msgstr "上一首"
+
+#: music_window.rsplay tmusicform.playbutton.hint tmusicform.playtrackbutton.caption
+msgid "Play"
+msgstr "播放"
+
+#: music_window.rspause
+msgid "Pause"
+msgstr "暂停"
+
+#: tmusicform.nextbutton.hint
+msgid "Next track"
+msgstr "下一首"
+
+#: tmusicform.seekbar.hint
+msgid "Playback position"
+msgstr "播放进度"
+
+#: tmusicform.queueheading.caption
+msgid "Play queue"
+msgstr "播放队列"
+
+#: tmusicform.emptyqueue.caption
+msgid "Choose tracks from your library."
+msgstr "从音乐库选择曲目加入队列。"
+
+#: tmusicform.queueup.hint
+msgid "Move up"
+msgstr "上移"
+
+#: tmusicform.queuedown.hint
+msgid "Move down"
+msgstr "下移"
+
+#: tmusicform.queueremove.hint
+msgid "Remove from queue"
+msgstr "从队列移除"
+
+#: tmusicform.collectionheading.caption
+msgid "Album collection"
+msgstr "专辑收藏"
+
+#: music_library.rsafterrain tmusicform.rainalbum.caption tmusicform.trackheading.caption
+msgid "After the Rain"
+msgstr "雨后"
+
+#: music_library.rsmorrowfield tmusicform.rainartist.caption
+msgid "Morrow Field"
+msgstr "莫罗原野"
+
+#: music_library.rstideglass tmusicform.tidealbum.caption
+msgid "Tideglass"
+msgstr "潮汐之镜"
+
+#: music_library.rsjunipercoast tmusicform.tideartist.caption
+msgid "Juniper Coast"
+msgstr "杜松海岸"
+
+#: music_library.rslastlight tmusicform.lightalbum.caption
+msgid "Last Light"
+msgstr "最后一缕光"
+
+#: music_library.rssableroad tmusicform.lightartist.caption
+msgid "Sable Road"
+msgstr "黑沙路"
+
+#: tmusicform.queuealbumbutton.caption
+msgid "Queue album"
+msgstr "专辑加入队列"
+
+#: tmusicform.addtrackbutton.caption
+msgid "Add to queue"
+msgstr "加入队列"
+
+#: music_window.rstrackcolumn tmusicform.tracklist.header.columns[1].text
+msgid "Track"
+msgstr "曲目"
+
+#: music_window.rsartistcolumn tmusicform.tracklist.header.columns[2].text
+msgid "Artist"
+msgstr "艺术家"
+
+#: music_window.rstimecolumn tmusicform.tracklist.header.columns[3].text
+msgid "Time"
+msgstr "时长"
+
+#: music_window.rsaccentdefault
+msgid "Default"
+msgstr "默认"
+
+#: music_window.rsaccentblue
+msgid "Blue"
+msgstr "蓝色"
+
+#: music_window.rsaccentjade
+msgid "Jade"
+msgstr "翡翠绿"
+
+#: music_window.rsaccentrose
+msgid "Rose"
+msgstr "玫瑰粉"
+
+#: music_window.rsaccentamber
+msgid "Amber"
+msgstr "琥珀色"
+
+#: music_window.rsalbumcount
+msgid "%d albums"
+msgstr "%d 张专辑"
+
+#: music_window.rssingletrack
+msgid "1 track"
+msgstr "1 首曲目"
+
+#: music_window.rstrackcount
+msgid "%d tracks"
+msgstr "%d 首曲目"
+
+#: music_window.rsalbumtrackcount
+msgid "%s · %s"
+msgstr "%s · %s"
+
+#: music_window.rsnotracks
+msgid "No tracks available. Open WAV files to add music."
+msgstr "暂无曲目。打开 WAV 文件可添加音乐。"
+
+#: music_window.rsnomatches
+msgid "No tracks match your search."
+msgstr "没有符合条件的曲目。"
+
+#: music_window.rsaddedtoqueue
+msgid "Added %s to the queue."
+msgstr "已将 %s 加入播放队列。"
+
+#: music_window.rsimportedtracks
+msgid "Added %s to your library."
+msgstr "已将 %s 添加到音乐库。"
+
+#: music_window.rsskippedfiles
+msgid " %d files were skipped."
+msgstr " 已跳过 %d 个文件。"
+
+#: music_window.rsnonewfiles
+msgid "Choose new, supported WAV files to add music."
+msgstr "请选择尚未添加且受支持的 WAV 文件。"
+
+#: music_window.rsfileunavailable
+msgid "This WAV file is unavailable. Check its location and format."
+msgstr "无法打开此 WAV 文件，请检查文件位置和格式。"
+
+#: music_window.rsaudiounavailable
+msgid "Playback could not continue. Check the WAV file and the audio output."
+msgstr "无法继续播放，请检查 WAV 文件和音频输出设备。"
+
+#: music_window.rsplatformunavailable
+msgid "WAV playback is available on Windows."
+msgstr "WAV 播放功能适用于 Windows。"
+
+#: music_library.rssoftsignal
+msgid "Soft Signal"
+msgstr "轻声信号"
+
+#: music_library.rsbluewindow
+msgid "Blue Window"
+msgstr "蓝窗"
+
+#: music_library.rsraingarden
+msgid "Rain Garden"
+msgstr "雨花园"
+
+#: music_library.rssoundings
+msgid "Soundings"
+msgstr "测深"
+
+#: music_library.rstidetable
+msgid "Tide Table"
+msgstr "潮汐表"
+
+#: music_library.rsgreenhour
+msgid "Green Hour"
+msgstr "青绿时刻"
+
+#: music_library.rswestbound
+msgid "Westbound"
+msgstr "一路向西"
+
+#: music_library.rsamberplain
+msgid "Amber Plain"
+msgstr "琥珀平原"
+
+#: music_library.rsnightmile
+msgid "Night Mile"
+msgstr "夜之行"
+
+#: music_library.rslocalfiles
+msgid "Local files"
+msgstr "本地文件"

@@ -1,0 +1,194 @@
+object AdminEntryDialog: TAdminEntryDialog
+  Left = 0
+  Height = 370
+  Top = 0
+  Width = 400
+  Caption = 'User details'
+  ClientHeight = 370
+  ClientWidth = 400
+  BorderIcons = [biSystemMenu]
+  Resizable = False
+  DesignTimePPI = 96
+  Position = poOwnerFormCenter
+  TitleBar = DialogTitleBar
+  TitleHeight = 38
+  ActiveControl = NameBox
+  object DialogTitleBar: TTyTitleBar
+    Left = 0
+    Height = 38
+    Top = 0
+    Width = 400
+    Align = alTop
+    Caption = 'User details'
+    StyleClass = 'admin-chrome'
+    TabStop = False
+  end
+  object NameLabel: TTyLabel
+    Left = 16
+    Height = 21
+    Top = 46
+    Width = 368
+    AutoSize = False
+    Caption = 'Name'
+    StyleClass = 'field-label'
+  end
+  object NameBox: TTyEdit
+    Left = 16
+    Height = 38
+    Top = 68
+    Width = 368
+    StyleClass = 'admin-field'
+    TextHint = 'Enter a name'
+    MaxLength = 64
+    TabOrder = 0
+  end
+  object DetailLabel: TTyLabel
+    Left = 16
+    Height = 21
+    Top = 112
+    Width = 368
+    AutoSize = False
+    Caption = 'Email'
+    StyleClass = 'field-label'
+  end
+  object DetailBox: TTyEdit
+    Left = 16
+    Height = 38
+    Top = 134
+    Width = 368
+    StyleClass = 'admin-field'
+    TextHint = 'Enter an email address'
+    MaxLength = 128
+    TabOrder = 1
+  end
+  object RoleOrScopeLabel: TTyLabel
+    Left = 16
+    Height = 21
+    Top = 178
+    Width = 368
+    AutoSize = False
+    Caption = 'Assigned role'
+    StyleClass = 'field-label'
+  end
+  object RoleOrScope: TTyComboBox
+    Left = 16
+    Height = 38
+    Top = 200
+    Width = 368
+    StyleClass = 'admin-field'
+    TabOrder = 2
+  end
+  object EntryActive: TTyCheckBox
+    Left = 16
+    Height = 38
+    Top = 244
+    Width = 368
+    Caption = 'Enable this user'
+    TabOrder = 3
+  end
+  object ExtraUserFields: TTyPanel
+    Left = 16
+    Height = 132
+    Top = 244
+    Width = 368
+    StyleClass = 'admin-canvas'
+    Visible = False
+    TabOrder = 5
+    object AccountLabel: TTyLabel
+      Left = 0
+      Height = 21
+      Top = 0
+      Width = 176
+      AutoSize = False
+      Caption = 'Account ID'
+      StyleClass = 'field-label'
+    end
+    object AccountBox: TTyEdit
+      Left = 0
+      Height = 38
+      Top = 22
+      Width = 176
+      TextHint = 'Defaults to email prefix'
+      StyleClass = 'admin-field'
+      MaxLength = 64
+      TabOrder = 0
+    end
+    object PhoneLabel: TTyLabel
+      Left = 188
+      Height = 21
+      Top = 0
+      Width = 180
+      AutoSize = False
+      Caption = 'Phone'
+      StyleClass = 'field-label'
+    end
+    object PhoneBox: TTyEdit
+      Left = 188
+      Height = 38
+      Top = 22
+      Width = 180
+      StyleClass = 'admin-field'
+      MaxLength = 32
+      TabOrder = 1
+    end
+    object DepartmentLabel: TTyLabel
+      Left = 0
+      Height = 21
+      Top = 66
+      Width = 368
+      AutoSize = False
+      Caption = 'Department'
+      StyleClass = 'field-label'
+    end
+    object DepartmentBox: TTyComboBox
+      Left = 0
+      Height = 38
+      Top = 88
+      Width = 368
+      StyleClass = 'admin-field'
+      TabOrder = 2
+    end
+  end
+  object EntryError: TTyLabel
+    Left = 16
+    Height = 22
+    Top = 278
+    Width = 368
+    AutoSize = False
+    Caption = ''
+    StyleClass = 'field-error'
+  end
+  object DialogFooter: TTyPanel
+    Left = 0
+    Height = 64
+    Top = 306
+    Width = 400
+    StyleClass = 'admin-white'
+    Align = alBottom
+    TabOrder = 4
+    object CancelButton: TTyButton
+      Left = 194
+      Height = 38
+      Top = 12
+      Width = 88
+      Caption = 'Cancel'
+      StyleClass = 'admin-quiet'
+      Anchors = [akTop, akRight]
+      ModalResult = 2
+      Cancel = True
+      TabOrder = 0
+    end
+    object SaveButton: TTyButton
+      Left = 294
+      Height = 38
+      Top = 12
+      Width = 88
+      Caption = 'Save'
+      StyleClass = 'admin-primary'
+      Anchors = [akTop, akRight]
+      ModalResult = 1
+      Default = True
+      TabOrder = 1
+    end
+  end
+end

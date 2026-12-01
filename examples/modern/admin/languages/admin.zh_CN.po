@@ -1,0 +1,2806 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TyControls Admin\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: tadminmainform.caption
+#: tadminmainform.windowtitlebar.caption
+msgid "TyControls · Admin"
+msgstr "TyControls · 运营台"
+
+#: admin_data.rsstoragelocal
+#: tadminmainform.sidebarnote.caption
+msgid "Local demo"
+msgstr "本地演示"
+
+#: admin_operations_data.rsoperations
+#: tadminoperationsform.caption
+#: tadminoperationsform.pagetitle.caption
+#: admin_data.rsdepartment2
+msgid "Operations"
+msgstr "运营"
+
+#: tadminmainform.bannertitle.caption
+#: tadminmainform.nav.groups[0].caption
+msgid "Overview"
+msgstr "运营总览"
+
+#: admin_data.rscatalogmenu2
+#: admin_data.rsoperationmodule0
+#: tadminmainform.nav.groups[1].items[0].caption
+#: tadminmainform.userspage.caption
+#: tadminmainform.userstitle.caption
+msgid "Users"
+msgstr "用户管理"
+
+#: admin_data.rscatalogmenu3
+#: admin_data.rsoperationmodule1
+#: admin_data.rsoperationmodule8
+#: tadminmainform.nav.groups[1].items[1].caption
+#: tadminmainform.rolespage.caption
+#: tadminmainform.rolestitle.caption
+msgid "Roles"
+msgstr "角色管理"
+
+#: admin_operations_data.rsworkspace
+#: admin_main.rsworkspace
+msgid "Workspace"
+msgstr "工作空间"
+
+#: tadminmainform.quicksearch.texthint
+msgid "Search pages, users, or roles"
+msgstr "搜索页面、用户或角色"
+
+#: tadminmainform.quicksearchbutton.caption
+msgid "Find"
+msgstr "查找"
+
+#: tadminmainform.bannernote.caption
+msgid "Traffic, activity, and order performance"
+msgstr "流量、活跃度与订单表现"
+
+#: tadminmainform.bannerdate.caption
+msgid "Nov 24–30, 2025"
+msgstr "2025年11月24日至30日"
+
+#: tadminmainform.bannercaption.caption
+msgid "Reporting period"
+msgstr "统计周期"
+
+#: tadminmainform.visitslabel.caption
+msgid "Visits"
+msgstr "访问量"
+
+#: tadminmainform.activedeltanote.caption
+#: tadminmainform.ordersdeltanote.caption
+#: tadminmainform.revenuedeltanote.caption
+#: tadminmainform.visitsdeltanote.caption
+msgid "vs last week"
+msgstr "较上周"
+
+#: tadminmainform.activelabel.caption
+msgid "Active users"
+msgstr "活跃用户"
+
+#: tadminmainform.orderslabel.caption
+msgid "Orders"
+msgstr "订单数"
+
+#: tadminmainform.revenuelabel.caption
+msgid "Revenue"
+msgstr "营收"
+
+#: tadminmainform.trendtitle.caption
+msgid "Visit trends"
+msgstr "访问量趋势"
+
+#: tadminmainform.trendcaption.caption
+msgid "Visits by day"
+msgstr "按日比较访问量"
+
+#: admin_main.rssevendays
+msgid "7 days"
+msgstr "7天"
+
+#: admin_main.rsfourweeks
+msgid "4 weeks"
+msgstr "4周"
+
+#: admin_main.rsmon
+msgid "Mon"
+msgstr "周一"
+
+#: admin_main.rstue
+msgid "Tue"
+msgstr "周二"
+
+#: admin_main.rswed
+msgid "Wed"
+msgstr "周三"
+
+#: admin_main.rsthu
+msgid "Thu"
+msgstr "周四"
+
+#: admin_main.rsfri
+msgid "Fri"
+msgstr "周五"
+
+#: admin_main.rssat
+msgid "Sat"
+msgstr "周六"
+
+#: admin_main.rssun
+msgid "Sun"
+msgstr "周日"
+
+#: admin_main.rstrendcurrent
+msgid "Current period"
+msgstr "本期访问"
+
+#: admin_main.rstrendprevious
+msgid "Previous period"
+msgstr "上期访问"
+
+#: tadminmainform.traffictitle.caption
+msgid "Traffic sources"
+msgstr "流量来源"
+
+#: tadminmainform.trafficcaption.caption
+msgid "Share of visits in the last 7 days"
+msgstr "近7天各渠道访问量占比"
+
+#: admin_main.rsdirect
+#: tadminmainform.directsource.caption
+msgid "Direct"
+msgstr "直接访问"
+
+#: admin_main.rsorganic
+#: tadminmainform.searchsource.caption
+msgid "Organic"
+msgstr "自然搜索"
+
+#: admin_main.rsreferrals
+#: tadminmainform.referralsource.caption
+msgid "Referrals"
+msgstr "站外引荐"
+
+#: admin_main.rssocial
+#: tadminmainform.socialsource.caption
+msgid "Social"
+msgstr "社交渠道"
+
+#: admin_main.rstrafficshare
+msgid "Share of visits"
+msgstr "访问占比"
+
+#: tadminmainform.userssubtitle.caption
+msgid "Find accounts, assign roles, and manage sign-in access."
+msgstr "查找账号、分配角色并管理登录状态。"
+
+#: admin_main.rsnewuser
+#: tadminmainform.usersnewbutton.caption
+msgid "New user"
+msgstr "新建用户"
+
+#: admin_operations.rsallstatuses
+#: admin_main.rsallstatuses
+#: admin_management.rsallstatuses
+msgid "All statuses"
+msgstr "全部状态"
+
+#: admin_operations.rsenabled
+#: admin_data.rsdictionary4
+#: admin_data.rsenabled
+#: admin_management.rsactive
+#: tadminrecorddialog.activebox.caption
+msgid "Enabled"
+msgstr "已启用"
+
+#: admin_data.rsdictionary5
+#: admin_data.rsdisabled
+msgid "Disabled"
+msgstr "已停用"
+
+#: tadminmainform.rolessearchbutton.caption
+#: tadminmainform.userssearchbutton.caption
+#: tadminmanagementframe.searchbutton.caption
+msgid "Search"
+msgstr "查询"
+
+#: tadminoperationsform.recordsecondary.caption
+#: tadminmainform.rolesresetbutton.caption
+#: tadminmainform.usersresetbutton.caption
+#: tadminmanagementframe.resetbutton.caption
+msgid "Reset"
+msgstr "重置"
+
+#: tadminmainform.rolesselectedcount.caption
+#: tadminmainform.usersselectedcount.caption
+msgid "Selected: 0"
+msgstr "已选 0 条"
+
+#: tadminmainform.rolesdisableselected.caption
+#: tadminmainform.usersdisableselected.caption
+msgid "Disable selected"
+msgstr "批量停用"
+
+#: tadminmainform.rolesclearselected.caption
+msgid "Clear selection"
+msgstr "取消选择"
+
+#: admin_main.rsusercolumn
+#: tadminmainform.usersgrid.header.columns[1].text
+msgid "User"
+msgstr "用户"
+
+#: tadminentrydialog.roleorscopelabel.caption
+msgid "Assigned role"
+msgstr "所属角色"
+
+#: admin_operations.rsstatus
+#: admin_main.rsstatuscolumn
+#: admin_management.rsstatus
+#: tadminmainform.rolesgrid.header.columns[4].text
+#: tadminmainform.usersgrid.header.columns[4].text
+msgid "Status"
+msgstr "状态"
+
+#: admin_main.rsactionscolumn
+#: admin_management.rsactions
+#: tadminmainform.rolesgrid.header.columns[5].text
+#: tadminmainform.usersgrid.header.columns[5].text
+msgid "Actions"
+msgstr "操作"
+
+#: tadminmainform.usersempty.description
+msgid "No matching users. Try a different search or status."
+msgstr "未找到匹配的用户，请更换关键词或状态。"
+
+#: admin_main.rsnorecords
+#: admin_management.rsnorecords
+#: tadminmainform.rolesresultcount.caption
+#: tadminmainform.usersresultcount.caption
+msgid "No records"
+msgstr "共 0 条记录"
+
+#: tadminmainform.rolessubtitle.caption
+msgid "Manage roles and their access scopes."
+msgstr "管理角色及其访问范围。"
+
+#: admin_main.rsnewrole
+#: tadminmainform.rolesnewbutton.caption
+msgid "New role"
+msgstr "新建角色"
+
+#: tadminmainform.rolessearchbox.texthint
+msgid "Role name, description, or ID"
+msgstr "角色名称、说明或编号"
+
+#: admin_main.rsrolecolumn
+#: tadminmainform.rolesgrid.header.columns[1].text
+#: tadminmainform.usersgrid.header.columns[2].text
+msgid "Role"
+msgstr "角色"
+
+#: admin_main.rsaccessscope
+msgid "Access scope"
+msgstr "访问范围"
+
+#: admin_main.rsmemberscolumn
+#: tadminmainform.rolesgrid.header.columns[3].text
+msgid "Members"
+msgstr "成员数"
+
+#: tadminmainform.rolesempty.description
+msgid "No matching roles. Try a different search or status."
+msgstr "未找到匹配的角色，请更换关键词或状态。"
+
+#: tadminentrydialog.caption
+#: tadminentrydialog.dialogtitlebar.caption
+msgid "User details"
+msgstr "用户信息"
+
+#: tadminentrydialog.namelabel.caption
+#: tadminrecorddialog.namelabel.caption
+msgid "Name"
+msgstr "姓名"
+
+#: tadminentrydialog.namebox.texthint
+msgid "Enter a name"
+msgstr "请输入姓名"
+
+#: tadminentrydialog.detaillabel.caption
+msgid "Email"
+msgstr "邮箱"
+
+#: tadminentrydialog.detailbox.texthint
+msgid "Enter an email address"
+msgstr "请输入邮箱"
+
+#: tadminentrydialog.entryactive.caption
+msgid "Enable this user"
+msgstr "启用此用户"
+
+#: tadminconfirmdialog.cancelbutton.caption
+#: tadminentrydialog.cancelbutton.caption
+#: tadminrecorddialog.cancelbutton.caption
+msgid "Cancel"
+msgstr "取消"
+
+#: tadminentrydialog.savebutton.caption
+#: tadminrecorddialog.savebutton.caption
+msgid "Save"
+msgstr "保存"
+
+#: admin_main.rsconfirmdeactivation
+#: tadminconfirmdialog.caption
+#: tadminconfirmdialog.dialogtitlebar.caption
+msgid "Confirm deactivation"
+msgstr "确认停用"
+
+#: tadminconfirmdialog.confirmationmessage.caption
+msgid "Disable the selected records?"
+msgstr "是否停用所选记录？"
+
+#: admin_main.rsdisable
+#: admin_management.rsdisable
+#: tadminconfirmdialog.disablebutton.caption
+#: tadminmanagementframe.statebutton.caption
+msgid "Disable"
+msgstr "停用"
+
+#: admin_data.rsunassigned
+#: admin_main.rsunassigned
+#: admin_management.rsunassigned
+msgid "Unassigned"
+msgstr "未分配"
+
+#: admin_data.rsscopeglobal
+msgid "Global"
+msgstr "全局"
+
+#: admin_data.rsscopeteam
+msgid "Own team"
+msgstr "所属团队"
+
+#: admin_data.rsscopeself
+msgid "Self only"
+msgstr "仅本人"
+
+#: admin_operations.rsreviewer
+#: admin_operations_data.rsshuyan
+#: admin_data.rsdepartmentlead4
+#: admin_data.rsnoticepublisher1
+#: admin_data.rsuser01
+msgid "Shuyan Lin"
+msgstr "林书言"
+
+#: admin_operations_data.rsqinghe
+#: admin_data.rsdepartmentlead2
+#: admin_data.rsnoticepublisher3
+#: admin_data.rsuser02
+msgid "Qinghe Gu"
+msgstr "顾青禾"
+
+#: admin_operations_data.rszhiqiu
+#: admin_data.rsdepartmentlead5
+#: admin_data.rsuser03
+msgid "Zhiqiu Ye"
+msgstr "叶知秋"
+
+#: admin_data.rsuser04
+msgid "Jingming Zhou"
+msgstr "周景明"
+
+#: admin_operations_data.rstinglan
+#: admin_data.rsdepartmentlead3
+#: admin_data.rsnoticepublisher2
+#: admin_data.rsnoticepublisher4
+#: admin_data.rsuser05
+msgid "Tinglan Shen"
+msgstr "沈听澜"
+
+#: admin_data.rsuser06
+msgid "Anran Xu"
+msgstr "许安然"
+
+#: admin_data.rsuser07
+msgid "Muyang Jiang"
+msgstr "江沐阳"
+
+#: admin_operations_data.rsyunchuan
+#: admin_data.rsdepartmentlead6
+#: admin_data.rsuser08
+msgid "Yunchuan Song"
+msgstr "宋云川"
+
+#: admin_data.rsuser09
+msgid "Xingye Han"
+msgstr "韩星野"
+
+#: admin_data.rsuser10
+msgid "Zhiqing Jiang"
+msgstr "姜芷晴"
+
+#: admin_data.rsuser11
+msgid "Yizhou Cheng"
+msgstr "程亦舟"
+
+#: admin_operations_data.rsqingyue
+#: admin_data.rsuser12
+msgid "Qingyue Lu"
+msgstr "陆清越"
+
+#: admin_data.rsuser13
+msgid "Yunshu Fang"
+msgstr "方云舒"
+
+#: admin_data.rsuser14
+msgid "Nianning Su"
+msgstr "苏念宁"
+
+#: admin_data.rsuser15
+msgid "Nanqiao Tao"
+msgstr "陶南乔"
+
+#: admin_data.rsuser16
+msgid "Lezhi Bai"
+msgstr "白乐知"
+
+#: admin_data.rsuser17
+msgid "Yutong He"
+msgstr "何语桐"
+
+#: admin_data.rsuser18
+msgid "Jiamu Meng"
+msgstr "孟嘉木"
+
+#: admin_data.rsrole01
+msgid "System Admin"
+msgstr "系统管理员"
+
+#: admin_data.rsroledetail01
+msgid "Manage the workspace, accounts, and access"
+msgstr "管理工作区、账号和访问权限"
+
+#: admin_data.rsrole02
+msgid "Ops Lead"
+msgstr "运营主管"
+
+#: admin_data.rsroledetail02
+msgid "Manage team metrics and operations plans"
+msgstr "管理团队指标和运营计划"
+
+#: admin_data.rsrole03
+msgid "Ops Specialist"
+msgstr "运营专员"
+
+#: admin_data.rsroledetail03
+msgid "Manage content and order operations"
+msgstr "处理内容和订单运营"
+
+#: admin_data.rsrole04
+msgid "Data Analyst"
+msgstr "数据分析员"
+
+#: admin_data.rsroledetail04
+msgid "View traffic and conversion data"
+msgstr "查看流量与转化数据"
+
+#: admin_data.rsrole05
+msgid "Support Agent"
+msgstr "客服专员"
+
+#: admin_data.rsroledetail05
+msgid "View orders and customer details"
+msgstr "查看订单和客户信息"
+
+#: admin_data.rsrole06
+msgid "Finance Reviewer"
+msgstr "财务审阅员"
+
+#: admin_data.rsroledetail06
+msgid "Review revenue and settlements"
+msgstr "核对营收与结算记录"
+
+#: admin_data.rsrole07
+msgid "Content Editor"
+msgstr "内容维护员"
+
+#: admin_data.rsroledetail07
+msgid "Maintain products and help content"
+msgstr "维护商品和帮助内容"
+
+#: admin_data.rsrole08
+msgid "Partner"
+msgstr "合作伙伴"
+
+#: admin_data.rsroledetail08
+msgid "View assigned partner projects"
+msgstr "查看授权的合作项目"
+
+#: admin_data.rsrole09
+msgid "Read-only Guest"
+msgstr "只读访客"
+
+#: admin_data.rsroledetail09
+msgid "View the public workspace overview"
+msgstr "查看公开的工作区总览"
+
+#: admin_main.rsoverviewalias
+msgid "overview"
+msgstr "总览"
+
+#: admin_main.rsusersalias
+msgid "users"
+msgstr "用户"
+
+#: admin_main.rsrolesalias
+msgid "roles"
+msgstr "角色"
+
+#: admin_main.rsnov3
+msgid "Nov 3"
+msgstr "11月3日"
+
+#: admin_main.rsnov10
+msgid "Nov 10"
+msgstr "11月10日"
+
+#: admin_main.rsnov17
+msgid "Nov 17"
+msgstr "11月17日"
+
+#: admin_main.rsnov24
+msgid "Nov 24"
+msgstr "11月24日"
+
+#: admin_main.rstrendweekly
+msgid "Visits by week"
+msgstr "按周比较访问量"
+
+#: admin_main.rsmembercount
+msgid "%d"
+msgstr "%d 人"
+
+#: admin_main.rsedit
+#: admin_management.rsedit
+#: tadminmanagementframe.editbutton.caption
+msgid "Edit"
+msgstr "编辑"
+
+#: admin_main.rsenable
+#: admin_management.rsenable
+msgid "Enable"
+msgstr "启用"
+
+#: admin_main.rsonerecord
+#: admin_management.rsonerecord
+msgid "1 record"
+msgstr "共 1 条，显示 1"
+
+#: admin_main.rsrecordrange
+#: admin_management.rsrecords
+msgid "%d records, showing %d–%d"
+msgstr "共 %d 条，显示 %d–%d"
+
+#: admin_main.rsselectedcount
+msgid "Selected: %d"
+msgstr "已选 %d 条"
+
+#: admin_main.rsconfirmbatchdisable
+msgid "Disable selected records (%d)?"
+msgstr "将停用选中的 %d 条记录。是否继续？"
+
+#: admin_main.rsbatchdisabled
+msgid "Disabled records: %d"
+msgstr "已停用 %d 条记录"
+
+#: admin_main.rsconfirmdisable
+msgid "Disable \"%s\"?"
+msgstr "是否停用「%s」？"
+
+#: admin_main.rsstatuschanged
+msgid "%s \"%s\"."
+msgstr "%s「%s」"
+
+#: admin_main.rsedituser
+msgid "Edit user"
+msgstr "编辑用户"
+
+#: admin_main.rseditrole
+msgid "Edit role"
+msgstr "编辑角色"
+
+#: admin_main.rsrolename
+msgid "Role name"
+msgstr "角色名称"
+
+#: admin_main.rsrolenamehint
+msgid "Enter a role name"
+msgstr "请输入角色名称"
+
+#: admin_main.rsroledescription
+#: admin_management.rsdescription
+msgid "Description"
+msgstr "说明"
+
+#: admin_main.rsroledescriptionhint
+msgid "Enter a role description"
+msgstr "请输入角色说明"
+
+#: admin_main.rsenablerole
+msgid "Enable this role"
+msgstr "启用此角色"
+
+#: admin_main.rsneversignedin
+msgid "Never"
+msgstr "尚未登录"
+
+#: admin_main.rscreated
+msgid "Created \"%s\"."
+msgstr "已创建「%s」"
+
+#: admin_main.rssaved
+#: admin_management.rssaved
+msgid "Saved \"%s\"."
+msgstr "已保存「%s」"
+
+#: admin_main.rsnamerequired
+msgid "Enter a name."
+msgstr "请输入名称。"
+
+#: admin_main.rsemailrequired
+msgid "Enter an email address."
+msgstr "请输入邮箱地址。"
+
+#: admin_main.rsroledescriptionrequired
+msgid "Enter a role description."
+msgstr "请输入角色说明。"
+
+#: admin_main.rschooseroleorscope
+msgid "Choose a role or access scope."
+msgstr "请选择角色或访问范围。"
+
+#: admin_main.rsinvalidemail
+msgid "Enter a valid email address."
+msgstr "请输入有效的邮箱地址。"
+
+#: admin_main.rsduplicateemail
+msgid "Another account uses this email address."
+msgstr "此邮箱已用于其他账号。"
+
+#: admin_main.rsduplicaterolename
+msgid "This role name already exists."
+msgstr "此角色名称已存在。"
+
+#: tadminmainform.activitytitle.caption
+msgid "Weekly activity"
+msgstr "本周活跃度"
+
+#: tadminmainform.progresstitle.caption
+msgid "Project progress"
+msgstr "项目进度"
+
+#: tadminmainform.progressname1.caption
+msgid "Account directory"
+msgstr "账号目录"
+
+#: tadminmainform.progressname2.caption
+msgid "Order routing"
+msgstr "订单路由"
+
+#: tadminmainform.progressname3.caption
+msgid "Usage reports"
+msgstr "用量报告"
+
+#: admin_operations_data.rssecurityreview
+#: tadminmainform.progressname4.caption
+msgid "Access review"
+msgstr "权限审查"
+
+#: tadminmainform.tasklisttitle.caption
+msgid "Operations checklist"
+msgstr "运营待办"
+
+#: tadminmainform.tasklistsummary.caption
+msgid "0 of 4 completed"
+msgstr "已完成 0 项，共 4 项"
+
+#: tadminmainform.overviewtask1.caption
+msgid "Review the access changes"
+msgstr "审查权限变更"
+
+#: tadminmainform.overviewtask2.caption
+msgid "Verify the new import template"
+msgstr "验证新的导入模板"
+
+#: tadminmainform.overviewtask3.caption
+msgid "Update the department guide"
+msgstr "更新部门操作指南"
+
+#: tadminmainform.overviewtask4.caption
+msgid "Check report export performance"
+msgstr "检查报表导出性能"
+
+#: admin_main.rschecklistcount
+msgid "%d of %d completed"
+msgstr "已完成 %d 项，共 %d 项"
+
+#: admin_main.rsactivityseries
+msgid "Session activity"
+msgstr "会话活跃度"
+
+#: admin_data.rspmanalytics
+msgid "View analytics"
+msgstr "查看分析"
+
+#: admin_data.rspmdirectory
+msgid "Manage accounts"
+msgstr "管理用户账号"
+
+#: admin_data.rspmroles
+msgid "Manage roles"
+msgstr "管理角色"
+
+#: admin_data.rspmcatalogs
+msgid "Manage system directories"
+msgstr "管理系统目录"
+
+#: admin_data.rspmaudit
+msgid "Review audit logs"
+msgstr "查看审计日志"
+
+#: admin_data.rspmoperations
+msgid "Manage system operations"
+msgstr "管理系统运维"
+
+#: admin_data.rspmworkflow
+msgid "Manage workflows"
+msgstr "管理工作流"
+
+#: admin_data.rscatalogmenu0
+#: tadminmainform.nav.groups[0].items[0].caption
+#: tadminmainform.overviewpage.caption
+msgid "Analytics"
+msgstr "分析总览"
+
+#: admin_data.rscatalogmenu1
+msgid "System management"
+msgstr "系统管理"
+
+#: tadminmainform.nav.groups[1].caption
+msgid "Management"
+msgstr "系统管理"
+
+#: admin_data.rscatalogmenu4
+#: tadminmainform.menuspage.caption
+#: tadminmainform.nav.groups[1].items[2].caption
+msgid "Menus"
+msgstr "菜单管理"
+
+#: admin_data.rscatalogmenu5
+#: admin_data.rsoperationmodule3
+#: tadminmainform.departmentspage.caption
+#: tadminmainform.nav.groups[1].items[3].caption
+#: tadminmainform.usersdepartmenttitle.caption
+msgid "Departments"
+msgstr "部门管理"
+
+#: admin_data.rscatalogmenu6
+#: admin_data.rsoperationmodule9
+#: tadminmainform.nav.groups[1].items[4].caption
+#: tadminmainform.positionspage.caption
+msgid "Positions"
+msgstr "岗位管理"
+
+#: admin_data.rscatalogmenu7
+#: tadminmainform.nav.groups[2].caption
+msgid "Audit logs"
+msgstr "日志管理"
+
+#: admin_data.rscatalogmenu8
+#: tadminmainform.nav.groups[5].caption
+msgid "Workflow"
+msgstr "工作流"
+
+#: admin_data.rscatalogmenu9
+#: tadminmainform.flowspage.caption
+#: tadminmainform.nav.groups[5].items[0].caption
+msgid "Definitions"
+msgstr "流程定义"
+
+#: admin_data.rsdepartment0
+msgid "Headquarters"
+msgstr "总部"
+
+#: admin_data.rsdepartmentlead0
+#: admin_data.rsnoticepublisher0
+msgid "Mei Chen"
+msgstr "陈梅"
+
+#: admin_data.rsdepartment1
+msgid "Engineering"
+msgstr "工程部"
+
+#: admin_data.rsdepartmentlead1
+msgid "Yun Peng"
+msgstr "彭云"
+
+#: admin_data.rsdepartment3
+msgid "Support"
+msgstr "客户成功部"
+
+#: admin_data.rsdepartment4
+msgid "Platform"
+msgstr "平台组"
+
+#: admin_data.rsdepartment5
+msgid "Growth"
+msgstr "增长组"
+
+#: admin_operations_data.rsfinance
+#: admin_data.rsdepartment6
+msgid "Finance"
+msgstr "财务部"
+
+#: admin_data.rsposition0
+msgid "Platform engineer"
+msgstr "平台工程师"
+
+#: admin_data.rspositiondetail0
+msgid "Maintain the internal platform"
+msgstr "维护内部平台"
+
+#: admin_data.rsposition1
+msgid "Application engineer"
+msgstr "应用工程师"
+
+#: admin_data.rspositiondetail1
+msgid "Deliver workspace features"
+msgstr "交付工作空间功能"
+
+#: admin_data.rsposition2
+msgid "Operations lead"
+msgstr "运营主管"
+
+#: admin_data.rspositiondetail2
+msgid "Coordinate daily operations"
+msgstr "协调日常运营"
+
+#: admin_data.rsposition3
+msgid "Growth analyst"
+msgstr "增长分析师"
+
+#: admin_data.rspositiondetail3
+msgid "Review acquisition and conversion"
+msgstr "分析获客与转化"
+
+#: admin_data.rsposition4
+msgid "Support specialist"
+msgstr "客户支持专员"
+
+#: admin_data.rspositiondetail4
+msgid "Assist workspace users"
+msgstr "协助工作空间用户"
+
+#: admin_data.rsposition5
+msgid "Finance reviewer"
+msgstr "财务审核员"
+
+#: admin_data.rspositiondetail5
+msgid "Review revenue and billing"
+msgstr "审核收入与账单"
+
+#: admin_data.rsposition6
+msgid "Support coordinator"
+msgstr "客户支持协调员"
+
+#: admin_data.rspositiondetail6
+msgid "Coordinate support schedules"
+msgstr "协调支持排班"
+
+#: admin_data.rsposition7
+msgid "Workspace administrator"
+msgstr "工作空间管理员"
+
+#: admin_data.rspositiondetail7
+msgid "Maintain access and policies"
+msgstr "维护访问权限和策略"
+
+#: admin_data.rsposition8
+msgid "Data engineer"
+msgstr "数据工程师"
+
+#: admin_data.rspositiondetail8
+msgid "Maintain reporting pipelines"
+msgstr "维护报表流水线"
+
+#: admin_data.rsdictionary1
+msgid "Account status"
+msgstr "账号状态"
+
+#: admin_data.rsdictionarydetail1
+msgid "States used by the user directory"
+msgstr "用户目录使用的状态"
+
+#: admin_data.rsdictionary2
+msgid "Notification audience"
+msgstr "通知范围"
+
+#: admin_data.rsdictionarydetail2
+msgid "Audience options for announcements"
+msgstr "公告的可见范围"
+
+#: admin_data.rsdictionary3
+msgid "Priority"
+msgstr "优先级"
+
+#: admin_data.rsdictionarydetail3
+msgid "Work item priority levels"
+msgstr "任务的优先级别"
+
+#: admin_data.rsdictionarydetail4
+msgid "Account can sign in"
+msgstr "账号可以登录"
+
+#: admin_data.rsdictionarydetail5
+msgid "Account access is suspended"
+msgstr "账号访问已暂停"
+
+#: admin_data.rsdictionary6
+msgid "Everyone"
+msgstr "全体成员"
+
+#: admin_data.rsdictionarydetail6
+msgid "Visible across the workspace"
+msgstr "整个工作空间可见"
+
+#: admin_data.rsdictionary7
+msgid "Team leads"
+msgstr "团队负责人"
+
+#: admin_data.rsdictionarydetail7
+msgid "Visible to team leads"
+msgstr "团队负责人可见"
+
+#: admin_data.rsdictionary8
+msgid "High"
+msgstr "高"
+
+#: admin_data.rsdictionarydetail8
+msgid "Review first"
+msgstr "优先处理"
+
+#: admin_data.rsdictionary9
+msgid "Normal"
+msgstr "普通"
+
+#: admin_data.rsdictionarydetail9
+msgid "Standard priority"
+msgstr "标准优先级"
+
+#: admin_data.rsdictionary10
+msgid "Low"
+msgstr "低"
+
+#: admin_data.rsdictionarydetail10
+msgid "Review when time permits"
+msgstr "有余量时处理"
+
+#: admin_data.rssetting0
+msgid "Session lifetime"
+msgstr "会话有效期"
+
+#: admin_data.rssetting1
+msgid "Page size"
+msgstr "默认每页条数"
+
+#: admin_data.rssetting2
+msgid "Default currency"
+msgstr "默认币种"
+
+#: admin_data.rssetting3
+msgid "Workspace contact"
+msgstr "工作空间联系人"
+
+#: admin_data.rssetting4
+msgid "Notification digest"
+msgstr "通知摘要"
+
+#: admin_data.rssetting5
+msgid "Report retention days"
+msgstr "报表保留天数"
+
+#: admin_data.rsnotice0
+msgid "November workspace review"
+msgstr "十一月工作空间回顾"
+
+#: admin_data.rsnoticebody0
+msgid "Team leads can review the month-end metrics and add context by Friday."
+msgstr "请团队负责人在周五前查看月度指标并补充说明。"
+
+#: admin_data.rsnotice1
+msgid "Planned maintenance"
+msgstr "计划维护"
+
+#: admin_data.rsnoticebody1
+msgid "The reporting dashboard will be refreshed during the evening maintenance window."
+msgstr "报表总览将在晚间维护时段刷新。"
+
+#: admin_data.rsnotice2
+msgid "Directory contact updates"
+msgstr "目录联系方式更新"
+
+#: admin_data.rsnoticebody2
+msgid "Please verify team contact details before the next on-call rotation."
+msgstr "请在下一次值班轮换前确认团队联系方式。"
+
+#: admin_data.rsnotice3
+msgid "December rollout checklist"
+msgstr "十二月发布清单"
+
+#: admin_data.rsnoticebody3
+msgid "Draft the owners and due dates for this month’s workspace rollout."
+msgstr "请拟定本月工作空间发布的负责人和截止时间。"
+
+#: admin_data.rsnotice4
+msgid "Support schedule"
+msgstr "支持排班"
+
+#: admin_data.rsnoticebody4
+msgid "The updated rotation is available from the workspace operations team."
+msgstr "请向工作空间运营团队查询更新后的值班表。"
+
+#: admin_data.rsoperation0
+msgid "Profile updated"
+msgstr "更新用户资料"
+
+#: admin_data.rsoperationtype0
+#: admin_data.rsoperationtype1
+#: admin_data.rsoperationtype5
+#: admin_data.rsoperationtype6
+#: admin_data.rsoperationtype8
+msgid "Update"
+msgstr "更新"
+
+#: admin_data.rsoperation1
+msgid "Role grant saved"
+msgstr "保存角色授权"
+
+#: admin_data.rsoperation2
+msgid "Notice published"
+msgstr "发布公告"
+
+#: admin_data.rsoperationmodule2
+#: tadminmainform.announcementspage.caption
+#: tadminmainform.nav.groups[1].items[7].caption
+msgid "Announcements"
+msgstr "通知公告"
+
+#: admin_data.rsoperationtype2
+#: admin_management.rspublish
+msgid "Publish"
+msgstr "发布"
+
+#: admin_data.rsoperation3
+msgid "Department created"
+msgstr "创建部门"
+
+#: admin_data.rsoperationtype3
+#: admin_data.rsoperationtype4
+#: admin_data.rsoperationtype7
+#: admin_data.rsoperationtype9
+msgid "Create"
+msgstr "新建"
+
+#: admin_data.rsoperation4
+msgid "File registered"
+msgstr "登记文件"
+
+#: admin_data.rsoperationmodule4
+#: tadminmainform.filespage.caption
+#: tadminmainform.nav.groups[1].items[8].caption
+msgid "Files"
+msgstr "文件管理"
+
+#: admin_data.rsoperation5
+msgid "Parameter changed"
+msgstr "修改参数"
+
+#: admin_data.rsoperationmodule5
+#: tadminmainform.nav.groups[1].items[6].caption
+#: tadminmainform.parameterspage.caption
+msgid "Parameters"
+msgstr "参数设置"
+
+#: admin_data.rsoperation6
+msgid "Client state saved"
+msgstr "保存客户端状态"
+
+#: admin_data.rsoperationmodule6
+#: tadminmainform.clientspage.caption
+#: tadminmainform.nav.groups[1].items[9].caption
+msgid "Clients"
+msgstr "客户端"
+
+#: admin_data.rsoperation7
+msgid "Dictionary value added"
+msgstr "新增字典值"
+
+#: admin_data.rsoperationmodule7
+#: tadminmainform.dictionariespage.caption
+#: tadminmainform.nav.groups[1].items[5].caption
+msgid "Dictionaries"
+msgstr "字典管理"
+
+#: admin_data.rsoperation8
+msgid "Role update rejected"
+msgstr "角色更新被拒绝"
+
+#: admin_data.rsoperation9
+msgid "Position created"
+msgstr "创建岗位"
+
+#: admin_data.rslogindesktop
+msgid "Desktop"
+msgstr "桌面端"
+
+#: admin_data.rsloginapproval
+msgid "Passkey"
+msgstr "通行密钥"
+
+#: admin_data.rsloginbrowser
+msgid "Browser"
+msgstr "浏览器"
+
+#: admin_data.rsloginpassword
+msgid "Password"
+msgstr "密码"
+
+#: admin_data.rsfile0
+msgid "November report"
+msgstr "十一月报表"
+
+#: admin_data.rsfile1
+msgid "Directory example"
+msgstr "用户目录示例"
+
+#: admin_data.rsfile2
+msgid "Workspace banner"
+msgstr "工作空间横幅"
+
+#: admin_data.rsfile3
+msgid "Logo guide"
+msgstr "标志使用规范"
+
+#: admin_data.rsfile4
+msgid "Ops review"
+msgstr "运营回顾"
+
+#: admin_data.rsfile5
+msgid "Team contact list"
+msgstr "团队联系人"
+
+#: admin_data.rsfile6
+msgid "Monthly snapshot"
+msgstr "月度快照"
+
+#: admin_data.rsfile7
+msgid "Release notes"
+msgstr "发布说明"
+
+#: admin_data.rsfile8
+msgid "Illustration pack"
+msgstr "插图包"
+
+#: admin_data.rsstorage0
+msgid "Workspace library"
+msgstr "工作空间资料库"
+
+#: admin_data.rsstorage1
+msgid "Report archive"
+msgstr "报表归档"
+
+#: admin_data.rsstorage2
+msgid "Image library"
+msgstr "图片资料库"
+
+#: admin_data.rsclient0
+msgid "Desktop workspace"
+msgstr "桌面工作空间"
+
+#: admin_data.rsclient1
+msgid "Reporting viewer"
+msgstr "报表查看器"
+
+#: admin_data.rsclient2
+msgid "Workflow console"
+msgstr "工作流控制台"
+
+#: admin_data.rsclient3
+msgid "Partner portal"
+msgstr "合作伙伴门户"
+
+#: admin_data.rsclient4
+msgid "Operations console"
+msgstr "运维控制台"
+
+#: admin_main.rscreatedcolumn
+#: tadminmainform.usersgrid.header.columns[3].text
+msgid "Created"
+msgstr "创建时间"
+
+#: admin_main.rsscopecolumn
+#: tadminmainform.rolesgrid.header.columns[2].text
+msgid "Scope"
+msgstr "范围"
+
+#: admin_main.rsalldepartments
+#: admin_management.rsalldepartments
+msgid "All departments"
+msgstr "全部部门"
+
+#: admin_main.rsnorole
+msgid "Select a role"
+msgstr "请选择角色"
+
+#: admin_main.rsgrantsummary
+msgid "%d grants saved."
+msgstr "已保存 %d 项授权。"
+
+#: admin_main.rsbaddaterange
+msgid "The start date must be before the end date."
+msgstr "开始日期不能晚于结束日期。"
+
+#: admin_main.rsrefreshed
+#: admin_management.rsrefreshed
+msgid "List refreshed."
+msgstr "列表已刷新。"
+
+#: admin_main.rsdeletetitle
+msgid "Delete accounts"
+msgstr "删除账号"
+
+#: admin_main.rsdeleteselected
+msgid "Delete the selected accounts (%d)?"
+msgstr "删除选中的 %d 个账号？"
+
+#: admin_main.rsdelete
+#: admin_management.rsdelete
+#: tadminmainform.usersdeletebutton.caption
+#: tadminmanagementframe.deletebutton.caption
+msgid "Delete"
+msgstr "删除"
+
+#: admin_main.rsdeleted
+msgid "Deleted accounts: %d"
+msgstr "已删除 %d 个账号"
+
+#: admin_main.rsexportusers
+msgid "Export accounts"
+msgstr "导出账号"
+
+#: admin_main.rsimportusers
+msgid "Import accounts"
+msgstr "导入账号"
+
+#: admin_main.rsusercsvfilter
+#: admin_management.rscsvfiles
+msgid "CSV files|*.csv"
+msgstr "CSV 文件|*.csv"
+
+#: admin_main.rsexportedusers
+msgid "Exported %d accounts."
+msgstr "已导出 %d 个账号。"
+
+#: admin_main.rsimportedusers
+msgid "Imported %d accounts."
+msgstr "已导入 %d 个账号。"
+
+#: admin_main.rsexportfailed
+#: admin_management.rsexportfailed
+msgid "Could not save the CSV file."
+msgstr "无法保存 CSV 文件。"
+
+#: admin_main.rsinvalidimport
+msgid "CSV headers must match the exported file."
+msgstr "CSV 表头必须与导出文件一致。"
+
+#: admin_main.rsinvalidimportrow
+msgid "Row %d contains invalid or duplicate account data."
+msgstr "第 %d 行包含无效或重复的账号信息。"
+
+#: admin_main.rsimportreadfailed
+msgid "Could not open the CSV file."
+msgstr "无法打开 CSV 文件。"
+
+#: admin_main.rsaccountrequired
+msgid "Enter an account ID."
+msgstr "请输入账号。"
+
+#: admin_main.rsduplicateaccount
+msgid "This account ID already exists."
+msgstr "此账号已存在。"
+
+#: admin_main.rsnoimportrows
+msgid "The CSV file has no account rows."
+msgstr "CSV 文件中没有账号数据。"
+
+#: admin_main.rspermissiontab
+msgid "Permissions"
+msgstr "权限"
+
+#: admin_main.rsaccounttab
+msgid "Accounts"
+msgstr "角色成员"
+
+#: admin_main.rschooseaccount
+msgid "Select an account"
+msgstr "请选择账号"
+
+#: admin_main.rsmemberassigned
+msgid "Assigned \"%s\" to this role."
+msgstr "已为“%s”分配此角色。"
+
+#: admin_main.rsmemberrevoked
+msgid "Revoked this role from \"%s\"."
+msgstr "已撤销“%s”的此角色。"
+
+#: admin_management.rsmenushelp
+msgid "Edit navigation labels, routes, hierarchy, and visibility."
+msgstr "管理导航名称、路由、层级及可见状态。"
+
+#: admin_management.rsdepartmentshelp
+msgid "Maintain the organization tree and department leads."
+msgstr "维护组织架构和部门负责人。"
+
+#: admin_management.rspositionshelp
+msgid "Find and manage positions by department, code, or status."
+msgstr "按部门、岗位编码或状态查询和管理岗位。"
+
+#: admin_management.rsdictionarieshelp
+msgid "Select a dictionary type to manage the values it contains."
+msgstr "选择字典类型以管理其中的字典值。"
+
+#: admin_management.rssettingshelp
+msgid "Manage workspace parameters and review system-owned keys."
+msgstr "管理工作空间参数并查看系统内置键。"
+
+#: admin_management.rsannouncementshelp
+msgid "Review drafts and publish workspace announcements."
+msgstr "查看草稿并发布工作空间公告。"
+
+#: admin_management.rsoperationlogshelp
+msgid "Review operations by module, actor, IP, or outcome."
+msgstr "按模块、操作人、IP 或结果查看操作日志。"
+
+#: admin_management.rsloginlogshelp
+msgid "Review account sign-ins by account, IP, or outcome."
+msgstr "按账号、IP 或结果查看登录日志。"
+
+#: admin_management.rsfileshelp
+msgid "Register local files, preview images, and review file metadata."
+msgstr "登记本地文件，预览图片并查看文件信息。"
+
+#: admin_management.rsstoragehelp
+msgid "Manage demo storage profiles and choose the default bucket."
+msgstr "管理演示存储配置并设置默认存储桶。"
+
+#: admin_management.rsclientshelp
+msgid "Manage application client keys and access scopes."
+msgstr "管理应用客户端标识和访问权限。"
+
+#: admin_management.rsmenu
+msgid "Menu"
+msgstr "菜单"
+
+#: admin_management.rsroute
+msgid "Route"
+msgstr "路由"
+
+#: admin_management.rsicon
+msgid "Icon"
+msgstr "图标"
+
+#: admin_management.rsdepartment
+#: tadminentrydialog.departmentlabel.caption
+msgid "Department"
+msgstr "部门"
+
+#: admin_management.rsdepartmentlead
+msgid "Department lead"
+msgstr "部门负责人"
+
+#: admin_management.rsposition
+msgid "Position"
+msgstr "岗位"
+
+#: admin_management.rscode
+msgid "Code"
+msgstr "编码"
+
+#: admin_management.rsdetails
+#: tadminrecorddialog.detaillabel.caption
+msgid "Details"
+msgstr "详情"
+
+#: admin_management.rstype
+msgid "Type"
+msgstr "类型"
+
+#: admin_operations.rsvalue
+#: admin_management.rsvalue
+msgid "Value"
+msgstr "值"
+
+#: admin_management.rssetting
+msgid "Setting"
+msgstr "参数"
+
+#: admin_operations.rskey
+#: admin_management.rskey
+#: tadminrecorddialog.codelabel.caption
+msgid "Key"
+msgstr "键名"
+
+#: admin_management.rstitle
+msgid "Title"
+msgstr "标题"
+
+#: admin_management.rspublisher
+msgid "Publisher"
+msgstr "发布人"
+
+#: admin_management.rssummary
+msgid "Summary"
+msgstr "摘要"
+
+#: admin_management.rsupdated
+msgid "Updated"
+msgstr "更新时间"
+
+#: admin_operations.rsoperation
+#: admin_management.rsoperation
+msgid "Operation"
+msgstr "操作"
+
+#: admin_management.rsoperator
+msgid "Operator"
+msgstr "操作人"
+
+#: admin_management.rsmodule
+msgid "Module"
+msgstr "模块"
+
+#: admin_management.rsoperationtype
+msgid "Action type"
+msgstr "操作类型"
+
+#: admin_operations.rstime
+#: admin_management.rstimestamp
+msgid "Time"
+msgstr "时间"
+
+#: admin_operations.rsaccount
+#: admin_management.rsaccount
+msgid "Account"
+msgstr "账号"
+
+#: admin_operations.rsaddress
+#: admin_management.rsipaddress
+msgid "IP address"
+msgstr "IP 地址"
+
+#: admin_operations.rsclient
+#: admin_management.rsclient
+msgid "Client"
+msgstr "客户端"
+
+#: admin_operations.rsmethod
+#: admin_management.rsmethod
+msgid "Method"
+msgstr "方式"
+
+#: admin_management.rsfilename
+msgid "Display name"
+msgstr "显示名称"
+
+#: admin_management.rsoriginalname
+msgid "Original name"
+msgstr "原始名称"
+
+#: admin_management.rsextension
+msgid "Extension"
+msgstr "扩展名"
+
+#: admin_management.rssize
+msgid "Size"
+msgstr "大小"
+
+#: admin_management.rsstoragename
+msgid "Storage name"
+msgstr "存储名称"
+
+#: admin_management.rsbucket
+msgid "Bucket"
+msgstr "存储桶"
+
+#: admin_management.rsprovider
+msgid "Provider"
+msgstr "提供方"
+
+#: admin_management.rsclientkey
+msgid "Client key"
+msgstr "客户端标识"
+
+#: admin_management.rsscopes
+msgid "Access scopes"
+msgstr "授权范围"
+
+#: admin_management.rsresult
+msgid "Result"
+msgstr "结果"
+
+#: admin_management.rsownership
+msgid "Ownership"
+msgstr "归属"
+
+#: admin_management.rssearchnamecode
+msgid "Name, code, or details"
+msgstr "名称、编码或详情"
+
+#: admin_management.rssearchlogs
+msgid "Account, IP, or activity"
+msgstr "账号、IP 或活动"
+
+#: admin_management.rssearchfiles
+msgid "File name or extension"
+msgstr "文件名称或扩展名"
+
+#: admin_management.rssearchnotice
+msgid "Title or publisher"
+msgstr "标题或发布人"
+
+#: admin_management.rsallresults
+msgid "All results"
+msgstr "全部结果"
+
+#: admin_management.rsallownership
+msgid "All ownership"
+msgstr "全部归属"
+
+#: admin_operations.rssuccess
+#: admin_management.rssucceeded
+msgid "Succeeded"
+msgstr "成功"
+
+#: admin_management.rsfailed
+msgid "Failed"
+msgstr "失败"
+
+#: admin_management.rspublished
+msgid "Published"
+msgstr "已发布"
+
+#: admin_management.rsdraft
+msgid "Draft"
+msgstr "草稿"
+
+#: admin_operations.rsschemaavailable
+#: admin_management.rsavailable
+msgid "Available"
+msgstr "可用"
+
+#: admin_management.rsarchived
+msgid "Archived"
+msgstr "已归档"
+
+#: admin_management.rsdefault
+#: admin_main.rsaccentdefault
+msgid "Default"
+msgstr "默认"
+
+#: admin_main.rsaccentblue
+msgid "Blue"
+msgstr "蓝色"
+
+#: admin_main.rsaccentjade
+msgid "Jade"
+msgstr "翠绿"
+
+#: admin_main.rsaccentviolet
+msgid "Violet"
+msgstr "紫色"
+
+#: admin_main.rsaccentamber
+msgid "Amber"
+msgstr "琥珀色"
+
+#: admin_main.rsaccenthint
+#: tadminmainform.accentpicker.hint
+msgid "Accent color"
+msgstr "主题色"
+
+#: admin_main.rsswitchdark
+#: tadminmainform.thememodebutton.hint
+msgid "Switch to dark mode"
+msgstr "切换到深色模式"
+
+#: admin_main.rsswitchlight
+msgid "Switch to light mode"
+msgstr "切换到浅色模式"
+
+#: admin_management.rsalternate
+msgid "Alternate"
+msgstr "备用"
+
+#: admin_management.rssystem
+msgid "System"
+msgstr "系统内置"
+
+#: admin_management.rscustom
+msgid "Custom"
+msgstr "自定义"
+
+#: admin_management.rsmenutree
+msgid "Menu tree"
+msgstr "菜单树"
+
+#: admin_management.rsorganization
+msgid "Organization"
+msgstr "组织架构"
+
+#: admin_management.rsdictionarytypes
+msgid "Dictionary types"
+msgstr "字典类型"
+
+#: admin_management.rsallmenus
+msgid "All menus"
+msgstr "全部菜单"
+
+#: admin_management.rsalltypes
+msgid "All types"
+msgstr "全部类型"
+
+#: admin_management.rsroot
+msgid "Top level"
+msgstr "顶级"
+
+#: admin_management.rsparent
+#: tadminrecorddialog.parentlabel.caption
+msgid "Parent"
+msgstr "上级"
+
+#: tadminmanagementframe.newbutton.caption
+msgid "Add"
+msgstr "新建"
+
+#: admin_management.rsaddtype
+msgid "Add type"
+msgstr "新建类型"
+
+#: admin_management.rsaddvalue
+msgid "Add value"
+msgstr "新建字典值"
+
+#: admin_management.rsunpublish
+msgid "Unpublish"
+msgstr "撤回"
+
+#: admin_management.rsshow
+msgid "Show"
+msgstr "显示"
+
+#: admin_management.rshide
+msgid "Hide"
+msgstr "隐藏"
+
+#: admin_management.rssetdefault
+msgid "Set default"
+msgstr "设为默认"
+
+#: admin_management.rsupload
+msgid "Upload"
+msgstr "上传"
+
+#: admin_management.rsuploadimage
+msgid "Upload image"
+msgstr "上传图片"
+
+#: admin_management.rspreview
+msgid "Preview"
+msgstr "预览"
+
+#: admin_management.rseditrecord
+msgid "Edit record"
+msgstr "编辑记录"
+
+#: tadminoperationsform.detailtitle.caption
+#: admin_management.rsrecorddetails
+#: tadminrecorddialog.caption
+#: tadminrecorddialog.dialogtitlebar.caption
+msgid "Record details"
+msgstr "记录详情"
+
+#: admin_management.rsclose
+msgid "Close"
+msgstr "关闭"
+
+#: admin_management.rsrequired
+msgid "Enter a name and a key."
+msgstr "请输入名称和标识。"
+
+#: admin_management.rsparentrequired
+msgid "Choose a parent or department."
+msgstr "请选择上级或部门。"
+
+#: admin_management.rsduplicatekey
+msgid "That key already exists in this list."
+msgstr "该列表中已存在相同标识。"
+
+#: admin_management.rsdeletetitle
+msgid "Delete record"
+msgstr "删除记录"
+
+#: admin_management.rsdeleteprompt
+msgid "Delete \"%s\" from this local list?"
+msgstr "从本地列表中删除“%s”？"
+
+#: admin_management.rsdeletechildren
+msgid "Move or remove child records first."
+msgstr "请先移动或删除子记录。"
+
+#: admin_management.rsprotected
+msgid "This record is used by the workspace."
+msgstr "工作空间正在使用此记录。"
+
+#: admin_management.rsremoved
+msgid "Deleted \"%s\"."
+msgstr "已删除“%s”。"
+
+#: admin_management.rsadded
+msgid "Added \"%s\"."
+msgstr "已添加“%s”。"
+
+#: admin_management.rsdefaultchanged
+msgid "Default storage set to \"%s\"."
+msgstr "已将“%s”设为默认存储。"
+
+#: admin_management.rsstatesaved
+msgid "Updated \"%s\"."
+msgstr "已更新“%s”。"
+
+#: admin_management.rsexporttitle
+msgid "Export records"
+msgstr "导出记录"
+
+#: admin_management.rsexported
+msgid "Exported %d records."
+msgstr "已导出 %d 条记录。"
+
+#: admin_management.rsimagefiles
+msgid "Image files|*.png;*.jpg;*.jpeg;*.bmp;*.gif"
+msgstr "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif"
+
+#: admin_management.rsallfiles
+msgid "All files|*.*"
+msgstr "所有文件|*.*"
+
+#: admin_management.rsreadfailed
+msgid "Could not open the selected file."
+msgstr "无法打开选中的文件。"
+
+#: admin_management.rsfileexists
+msgid "That file is already registered."
+msgstr "该文件已登记。"
+
+#: admin_management.rsnobackingfile
+msgid "This example record contains metadata only."
+msgstr "这条示例记录仅包含文件信息。"
+
+#: admin_management.rsfilepath
+msgid "Path"
+msgstr "路径"
+
+#: admin_management.rsstorage
+msgid "Storage"
+msgstr "存储配置"
+
+#: tadminmainform.userssearchbox.texthint
+msgid "Name or email"
+msgstr "姓名或邮箱"
+
+#: tadminmainform.usersaccountfilter.texthint
+msgid "Account or ID"
+msgstr "账号或编号"
+
+#: tadminmainform.usersdepartmentsearch.texthint
+msgid "Filter departments"
+msgstr "筛选部门"
+
+#: tadminmanagementframe.treesearch.texthint
+msgid "Filter tree"
+msgstr "筛选树节点"
+
+#: tadminmainform.usersfromlabel.caption
+msgid "From"
+msgstr "起始"
+
+#: tadminmainform.userstolabel.caption
+msgid "To"
+msgstr "截止"
+
+#: tadminentrydialog.phonelabel.caption
+#: tadminmainform.usersphonefilter.texthint
+msgid "Phone"
+msgstr "手机号码"
+
+#: tadminmainform.usersclearselected.caption
+msgid "Clear"
+msgstr "清除"
+
+#: tadminmainform.usersimportbutton.caption
+msgid "Import"
+msgstr "导入"
+
+#: tadminmainform.usersexportbutton.caption
+#: tadminmanagementframe.exportbutton.caption
+msgid "Export"
+msgstr "导出"
+
+#: tadminoperationsform.recordaction.caption
+#: tadminmainform.usersrefreshbutton.caption
+#: tadminmanagementframe.refreshbutton.caption
+msgid "Refresh"
+msgstr "刷新"
+
+#: tadminmainform.usersexpandtree.caption
+#: tadminmanagementframe.expandbutton.caption
+msgid "Expand"
+msgstr "展开"
+
+#: tadminmainform.userscollapsetree.caption
+#: tadminmanagementframe.collapsebutton.caption
+msgid "Collapse"
+msgstr "折叠"
+
+#: tadminmainform.grantstitle.caption
+msgid "Role access"
+msgstr "角色授权"
+
+#: tadminmainform.grantallbutton.caption
+msgid "Grant all"
+msgstr "全部授权"
+
+#: tadminmainform.revokeallbutton.caption
+msgid "Revoke all"
+msgstr "全部撤销"
+
+#: tadminmainform.assignmemberbutton.caption
+msgid "Assign to role"
+msgstr "分配角色"
+
+#: tadminmainform.revokememberbutton.caption
+msgid "Revoke assignment"
+msgstr "撤销分配"
+
+#: tadminentrydialog.accountlabel.caption
+msgid "Account ID"
+msgstr "账号"
+
+#: tadminentrydialog.accountbox.texthint
+msgid "Defaults to email prefix"
+msgstr "默认使用邮箱前缀"
+
+#: tadminmanagementframe.treetitle.caption
+msgid "Browse"
+msgstr "分类浏览"
+
+#: tadminmanagementframe.searchbox.texthint
+msgid "Search records"
+msgstr "搜索记录"
+
+#: tadminmanagementframe.datelabel.caption
+msgid "Date"
+msgstr "日期"
+
+#: tadminmanagementframe.recordsempty.description
+msgid "No records match these filters."
+msgstr "没有符合筛选条件的记录。"
+
+#: tadminmainform.nav.groups[2].items[0].caption
+#: tadminmainform.operationlogspage.caption
+msgid "Operation logs"
+msgstr "操作日志"
+
+#: tadminmainform.loginlogspage.caption
+#: tadminmainform.nav.groups[2].items[1].caption
+msgid "Login logs"
+msgstr "登录日志"
+
+#: tadminmainform.storagepage.caption
+#: tadminmanagementframe.storagebutton.caption
+msgid "Storage settings"
+msgstr "存储配置"
+
+#: tadminmainform.nav.groups[3].items[0].caption
+#: tadminmainform.onlineuserspage.caption
+msgid "Online users"
+msgstr "在线用户"
+
+#: tadminmainform.nav.groups[3].items[1].caption
+#: tadminmainform.scheduledjobspage.caption
+msgid "Scheduled jobs"
+msgstr "定时任务"
+
+#: tadminmainform.cachepage.caption
+#: tadminmainform.nav.groups[3].items[2].caption
+msgid "Cache monitoring"
+msgstr "缓存监控"
+
+#: tadminmainform.nav.groups[3].items[3].caption
+#: tadminmainform.serverpage.caption
+msgid "Server monitoring"
+msgstr "服务监控"
+
+#: tadminmainform.codegenpage.caption
+#: tadminmainform.nav.groups[4].items[0].caption
+msgid "Code generation"
+msgstr "代码生成"
+
+#: tadminmainform.apidocspage.caption
+#: tadminmainform.nav.groups[4].items[1].caption
+msgid "API docs"
+msgstr "接口文档"
+
+#: admin_operations_data.rspending
+#: tadminmainform.nav.groups[6].items[0].caption
+#: tadminmainform.pendingpage.caption
+msgid "Pending"
+msgstr "待办任务"
+
+#: tadminmainform.completedpage.caption
+#: tadminmainform.nav.groups[6].items[1].caption
+msgid "Completed"
+msgstr "已办任务"
+
+#: tadminmainform.nav.groups[3].caption
+msgid "Monitoring"
+msgstr "系统监控"
+
+#: tadminmainform.nav.groups[4].caption
+msgid "System tools"
+msgstr "系统工具"
+
+#: tadminmainform.nav.groups[6].caption
+msgid "My tasks"
+msgstr "我的任务"
+
+#: admin_operations.rsonlinehelp
+msgid "Find active sessions and end demo sign-ins."
+msgstr "查找在线会话并结束演示登录。"
+
+#: admin_operations.rsjobshelp
+msgid "Inspect schedules, run a job, and review its execution history."
+msgstr "查看调度计划、运行任务并查看执行历史。"
+
+#: admin_operations.rscachehelp
+msgid "Inspect a sample Redis instance and clear keys by namespace."
+msgstr "查看 Redis 示例实例，并按命名空间清除缓存键。"
+
+#: admin_operations.rsserverhelp
+msgid "Inspect resource usage and history for a sample application host."
+msgstr "查看示例应用服务器的资源用量和历史趋势。"
+
+#: admin_operations.rscodehelp
+msgid "Import sample schemas and preview Pascal records or SQL."
+msgstr "导入示例表结构并预览 Pascal 记录或 SQL。"
+
+#: admin_operations.rsapihelp
+msgid "Explore local endpoint documentation and example responses."
+msgstr "查看本地接口文档和示例响应。"
+
+#: admin_operations.rsflowhelp
+msgid "Manage process definitions and start sample requests."
+msgstr "管理流程定义并发起示例请求。"
+
+#: admin_operations.rspendinghelp
+msgid "Review assigned requests and add an optional decision note."
+msgstr "审阅分配给你的请求，审批时可填写备注。"
+
+#: admin_operations.rscompletedhelp
+msgid "Review resolved requests and their approval history."
+msgstr "查看已处理的请求及其审批历史。"
+
+#: admin_operations.rsfindaccount
+msgid "Find an account"
+msgstr "查找账号"
+
+#: admin_operations.rsfindaddress
+msgid "Filter by IP address"
+msgstr "按 IP 地址筛选"
+
+#: admin_operations.rsfindjob
+msgid "Find a job"
+msgstr "查找任务"
+
+#: admin_operations.rsfindcache
+msgid "Find a namespace"
+msgstr "查找命名空间"
+
+#: admin_operations.rsfindtable
+msgid "Filter by table name"
+msgstr "按表名筛选"
+
+#: admin_operations.rsfinddescription
+msgid "Filter by description"
+msgstr "按说明筛选"
+
+#: admin_operations.rsfindendpoint
+msgid "Find an endpoint"
+msgstr "查找接口"
+
+#: admin_operations.rsfindprocess
+msgid "Filter by process name"
+msgstr "按流程名称筛选"
+
+#: admin_operations.rsfindprocesskey
+msgid "Filter by process key"
+msgstr "按流程标识筛选"
+
+#: admin_operations.rsallsources
+msgid "All data sources"
+msgstr "全部数据源"
+
+#: admin_operations.rsallmethods
+msgid "All methods"
+msgstr "全部方法"
+
+#: admin_operations.rsallcategories
+msgid "All categories"
+msgstr "全部分类"
+
+#: admin_operations.rslocation
+msgid "Location"
+msgstr "登录地点"
+
+#: admin_operations.rssignedin
+msgid "Signed in"
+msgstr "登录时间"
+
+#: admin_operations.rsjob
+msgid "Job"
+msgstr "任务名称"
+
+#: admin_operations.rsgroup
+msgid "Group"
+msgstr "任务分组"
+
+#: admin_operations.rsschedule
+msgid "Cron expression"
+msgstr "Cron 表达式"
+
+#: admin_operations.rslastrun
+msgid "Last run"
+msgstr "最近运行"
+
+#: admin_operations.rsnamespace
+msgid "Namespace"
+msgstr "命名空间"
+
+#: admin_operations.rsprefix
+msgid "Key prefix"
+msgstr "键前缀"
+
+#: admin_operations.rskeys
+#: tadminoperationsform.cachekeys.caption
+msgid "Keys"
+msgstr "缓存键数"
+
+#: admin_operations.rslifetime
+msgid "TTL"
+msgstr "有效期（TTL）"
+
+#: admin_operations.rstable
+msgid "Table"
+msgstr "表名"
+
+#: admin_operations.rssource
+msgid "Data source"
+msgstr "数据源"
+
+#: admin_operations.rstabledescription
+msgid "Table description"
+msgstr "表说明"
+
+#: admin_operations.rsfieldcount
+msgid "Fields"
+msgstr "字段数"
+
+#: admin_operations.rsendpoint
+msgid "Endpoint"
+msgstr "接口路径"
+
+#: admin_operations.rsresponse
+msgid "Response"
+msgstr "响应状态码"
+
+#: admin_operations.rsprocess
+msgid "Process"
+msgstr "流程名称"
+
+#: admin_operations.rscategory
+msgid "Category"
+msgstr "分类"
+
+#: admin_operations.rsversion
+msgid "Version"
+msgstr "版本"
+
+#: admin_operations.rsactivity
+msgid "Activity"
+msgstr "操作"
+
+#: admin_operations.rsactor
+msgid "By"
+msgstr "处理人"
+
+#: admin_operations.rsproperty
+msgid "Property"
+msgstr "属性"
+
+#: admin_operations.rspaused
+msgid "Paused"
+msgstr "已暂停"
+
+#: admin_operations.rsactive
+msgid "Active"
+msgstr "已启用"
+
+#: admin_operations.rssuspended
+msgid "Suspended"
+msgstr "已挂起"
+
+#: admin_operations.rsrefreshed
+msgid "Snapshot refreshed."
+msgstr "已刷新快照。"
+
+#: admin_operations.rsendsession
+msgid "End session"
+msgstr "结束会话"
+
+#: admin_operations.rssessionended
+msgid "Ended the session for %s."
+msgstr "已结束 %s 的会话。"
+
+#: admin_operations.rssessiondetail
+msgid "Session %s"
+msgstr "会话编号 %s"
+
+#: admin_operations.rsrunjob
+#: tadminoperationsform.detailmain.caption
+msgid "Run now"
+msgstr "立即运行"
+
+#: admin_operations.rspausejob
+msgid "Pause"
+msgstr "暂停"
+
+#: admin_operations.rsresumejob
+msgid "Resume"
+msgstr "恢复"
+
+#: admin_operations.rsjobran
+msgid "Ran %s successfully."
+msgstr "%s 运行成功。"
+
+#: admin_operations.rsjobstatuschanged
+#: admin_operations.rsprocessstatuschanged
+msgid "%s is now %s."
+msgstr "%s 的状态已更新为%s。"
+
+#: admin_operations.rsjobrunhistory
+msgid "Execution history"
+msgstr "执行历史"
+
+#: admin_operations.rsjobtarget
+msgid "Target %s"
+msgstr "执行目标 %s"
+
+#: admin_operations.rsclearcache
+msgid "Clear keys"
+msgstr "清除缓存键"
+
+#: admin_operations.rscachecleared
+msgid "Cleared %d keys from %s."
+msgstr "已清除 %d 个缓存键，命名空间为%s。"
+
+#: admin_operations.rscachenokeys
+msgid "This namespace has no keys."
+msgstr "此命名空间没有缓存键。"
+
+#: admin_operations.rscachestatus
+#: tadminoperationsform.cachestatus.caption
+msgid "Status  Connected"
+msgstr "状态　已连接"
+
+#: admin_operations.rscachemode
+#: tadminoperationsform.cachemode.caption
+msgid "Mode  Standalone"
+msgstr "模式　单机"
+
+#: admin_operations.rscacheclients
+#: tadminoperationsform.cacheclients.caption
+msgid "Clients  5"
+msgstr "客户端　5"
+
+#: admin_operations.rscacheuptime
+#: tadminoperationsform.cacheuptime.caption
+msgid "Uptime  5d 12h"
+msgstr "运行时长　5 天 12 小时"
+
+#: admin_operations.rscachekeys
+msgid "Keys  %d"
+msgstr "缓存键　%d 个"
+
+#: admin_operations.rscachememory
+msgid "Memory  %.1f of 4 MiB"
+msgstr "内存　%.1f / 4 MiB"
+
+#: admin_operations.rscachecpu
+msgid "CPU  %.1f%%"
+msgstr "CPU　%.1f%%"
+
+#: admin_operations.rscachethroughput
+msgid "Throughput  %d ops/s"
+msgstr "吞吐量　%d 次/秒"
+
+#: admin_operations.rscachememorygauge
+msgid "%p%% of memory limit"
+msgstr "已用内存 %p%%"
+
+#: admin_operations.rscachecommands
+msgid "Commands per second"
+msgstr "每秒命令数"
+
+#: admin_operations.rsbrowseschemas
+msgid "Browse schemas"
+msgstr "浏览表结构"
+
+#: admin_operations.rsimportedtables
+msgid "Imported tables"
+msgstr "已导入的表"
+
+#: admin_operations.rsschemaimported
+msgid "Imported"
+msgstr "已导入"
+
+#: admin_operations.rsimporttable
+#: tadminoperationsform.detailmore.caption
+msgid "Import table"
+msgstr "导入表"
+
+#: admin_operations.rsremovetable
+msgid "Remove table"
+msgstr "移除表"
+
+#: admin_operations.rstableimported
+#: admin_operations.rsprocessimported
+msgid "Imported %s."
+msgstr "已导入%s。"
+
+#: admin_operations.rstableremoved
+msgid "Removed %s from imported tables."
+msgstr "已从导入列表移除%s。"
+
+#: admin_operations.rsshowsql
+msgid "Show SQL"
+msgstr "查看 SQL"
+
+#: admin_operations.rsshowpascal
+msgid "Show Pascal"
+msgstr "查看 Pascal"
+
+#: admin_operations.rscopycode
+#: tadminoperationsform.detailalt.caption
+msgid "Copy code"
+msgstr "复制代码"
+
+#: admin_operations.rscodecopied
+msgid "Copied the preview."
+msgstr "已复制预览代码。"
+
+#: admin_operations.rspascalpreview
+msgid "Pascal record"
+msgstr "Pascal 记录"
+
+#: admin_operations.rssqlpreview
+msgid "SQL definition"
+msgstr "SQL 定义"
+
+#: admin_operations.rsrunexample
+msgid "Run example"
+msgstr "运行示例"
+
+#: admin_operations.rsshowschema
+msgid "Show schema"
+msgstr "查看结构"
+
+#: admin_operations.rsexampleready
+msgid "Loaded the local response."
+msgstr "已加载本地响应。"
+
+#: admin_operations.rsrequestbody
+msgid "Example request"
+msgstr "请求示例"
+
+#: admin_operations.rsresponseschema
+msgid "Response schema"
+msgstr "响应结构"
+
+#: admin_operations.rslocalresponse
+msgid "Local response"
+msgstr "本地响应"
+
+#: admin_operations.rsnewprocess
+msgid "New process"
+msgstr "新建流程"
+
+#: admin_operations.rsprocessprompt
+msgid "Enter a process name."
+msgstr "请输入流程名称。"
+
+#: admin_operations.rsinvalidprocessname
+msgid "Enter a process name of up to 80 characters."
+msgstr "请输入不超过 80 个字符的流程名称。"
+
+#: admin_operations.rsprocessadded
+msgid "Added %s."
+msgstr "已添加%s。"
+
+#: admin_operations.rsimportjson
+msgid "Import JSON"
+msgstr "导入 JSON"
+
+#: admin_operations.rsprocessfilter
+msgid "JSON definitions|*.json"
+msgstr "JSON 流程定义|*.json"
+
+#: admin_operations.rsbadprocessfile
+msgid "Use a JSON object with a unique key, a name, and a nonempty steps array."
+msgstr "请使用包含唯一 key、name 和非空 steps 数组的 JSON 对象。"
+
+#: admin_operations.rsstartsample
+msgid "Start sample"
+msgstr "发起示例"
+
+#: admin_operations.rssuspendflow
+msgid "Suspend"
+msgstr "挂起"
+
+#: admin_operations.rsactivateflow
+msgid "Activate"
+msgstr "启用"
+
+#: admin_operations.rssamplestarted
+msgid "Added a request to Pending."
+msgstr "已将请求添加到待办任务。"
+
+#: admin_operations.rsrecords
+msgid "%d matching records"
+msgstr "共 %d 条匹配记录"
+
+#: admin_operations.rsonerecord
+msgid "1 matching record"
+msgstr "共 1 条匹配记录"
+
+#: admin_operations.rsrequests
+msgid "%d requests"
+msgstr "共 %d 条请求"
+
+#: admin_operations.rsonerequest
+msgid "1 request"
+msgstr "共 1 条请求"
+
+#: admin_operations.rsselectrecord
+msgid "No record selected"
+msgstr "未选择记录"
+
+#: admin_operations.rsselecttask
+msgid "No request selected"
+msgstr "未选择请求"
+
+#: admin_operations.rsrequestsubmitted
+msgid "Submitted"
+msgstr "已提交"
+
+#: admin_operations.rsdecisionnote
+msgid "Decision note  %s"
+msgstr "审批备注　%s"
+
+#: admin_operations.rstaskdecided
+msgid "%s moved to Completed."
+msgstr "已将%s移至已办任务。"
+
+#: admin_operations.rsservermemory
+#: tadminoperationsform.cachememory.caption
+msgid "Memory"
+msgstr "内存"
+
+#: admin_operations.rsserverdisk
+msgid "Disk"
+msgstr "磁盘"
+
+#: admin_operations.rsserverhost
+msgid "Hostname"
+msgstr "主机名"
+
+#: admin_operations.rsserversystem
+msgid "Operating system"
+msgstr "操作系统"
+
+#: admin_operations.rsserveruptime
+msgid "Uptime"
+msgstr "运行时长"
+
+#: admin_operations.rsservercores
+msgid "CPU cores"
+msgstr "CPU 核数"
+
+#: admin_operations.rsservercapacity
+msgid "Total memory"
+msgstr "内存总量"
+
+#: admin_operations.rsserverstorage
+msgid "Total disk"
+msgstr "磁盘总量"
+
+#: admin_operations.rsserveruptimevalue
+msgid "12d 4h"
+msgstr "12 天 4 小时"
+
+#: admin_operations.rscaptured
+msgid "Sample captured at %s"
+msgstr "采样时间 %s"
+
+#: admin_operations_data.rsshanghai
+msgid "Shanghai"
+msgstr "上海"
+
+#: admin_operations_data.rshangzhou
+msgid "Hangzhou"
+msgstr "杭州"
+
+#: admin_operations_data.rsshenzhen
+msgid "Shenzhen"
+msgstr "深圳"
+
+#: admin_operations_data.rsdesktop
+msgid "Desktop client"
+msgstr "桌面客户端"
+
+#: admin_operations_data.rscleanup
+msgid "Purge expired sessions"
+msgstr "清理过期会话"
+
+#: admin_operations_data.rssummaries
+msgid "Roll up visit metrics"
+msgstr "汇总访问指标"
+
+#: admin_operations_data.rssettlement
+msgid "Reconcile settlements"
+msgstr "核对结算记录"
+
+#: admin_operations_data.rssnapshots
+msgid "Archive workspace snapshots"
+msgstr "归档工作区快照"
+
+#: admin_operations_data.rsnotifications
+msgid "Send approval reminders"
+msgstr "发送审批提醒"
+
+#: admin_operations_data.rsmaintenance
+msgid "Maintenance"
+msgstr "系统维护"
+
+#: admin_operations_data.rsaccess
+msgid "Access management"
+msgstr "权限管理"
+
+#: admin_operations_data.rsreporting
+msgid "Reporting"
+msgstr "报表"
+
+#: admin_operations_data.rssessioncache
+msgid "Session tokens"
+msgstr "会话令牌"
+
+#: admin_operations_data.rssessioncachenote
+msgid "Short-lived session identifiers."
+msgstr "存放短期有效的会话标识。"
+
+#: admin_operations_data.rspermissions
+msgid "Role permissions"
+msgstr "角色权限"
+
+#: admin_operations_data.rspermissionsnote
+msgid "Effective permissions for role assignments."
+msgstr "存放角色分配后的有效权限。"
+
+#: admin_operations_data.rsoverview
+msgid "Overview metrics"
+msgstr "总览指标"
+
+#: admin_operations_data.rsoverviewnote
+msgid "Aggregates for the overview dashboard."
+msgstr "存放运营总览的汇总数据。"
+
+#: admin_operations_data.rslookups
+msgid "Lookup values"
+msgstr "字典数据"
+
+#: admin_operations_data.rslookupsnote
+msgid "Shared labels and statuses used by the workspace."
+msgstr "存放工作区共用的标签和状态。"
+
+#: admin_operations_data.rsusertable
+msgid "Workspace user accounts"
+msgstr "工作区用户账号"
+
+#: admin_operations_data.rsroletable
+msgid "Roles and access scopes"
+msgstr "角色及访问范围"
+
+#: admin_operations_data.rsjobtable
+msgid "Scheduled task definitions"
+msgstr "定时任务定义"
+
+#: admin_operations_data.rsvisitstable
+msgid "Daily visit rollups"
+msgstr "每日访问汇总数据"
+
+#: admin_operations_data.rstasktable
+msgid "Workflow approval requests"
+msgstr "流程审批请求"
+
+#: admin_operations_data.rslistusers
+msgid "List users"
+msgstr "查询用户列表"
+
+#: admin_operations_data.rslistusersnote
+msgid "Returns a page of workspace accounts."
+msgstr "返回一页工作区用户账号。"
+
+#: admin_operations_data.rsgetrole
+msgid "Read a role"
+msgstr "查询角色"
+
+#: admin_operations_data.rsgetrolenote
+msgid "Returns a role and its access scope."
+msgstr "返回角色及其访问范围。"
+
+#: admin_operations_data.rsgetmetrics
+msgid "Read overview metrics"
+msgstr "查询总览指标"
+
+#: admin_operations_data.rsgetmetricsnote
+msgid "Returns aggregate visit and order counts."
+msgstr "返回汇总的访问量和订单数。"
+
+#: admin_operations_data.rslisttasks
+msgid "List pending tasks"
+msgstr "查询待办任务"
+
+#: admin_operations_data.rslisttasksnote
+msgid "Returns pending requests for the signed-in reviewer."
+msgstr "返回当前审批人的待办请求。"
+
+#: admin_operations_data.rscreatetask
+msgid "Submit an access request"
+msgstr "提交权限申请"
+
+#: admin_operations_data.rscreatetasknote
+msgid "Creates a request for a role assignment."
+msgstr "创建一条角色分配申请。"
+
+#: admin_operations_data.rsexpenseflow
+msgid "Expense reimbursement"
+msgstr "费用报销"
+
+#: admin_operations_data.rsaccessflow
+msgid "Role access request"
+msgstr "角色权限申请"
+
+#: admin_operations_data.rspublishflow
+msgid "Content publication"
+msgstr "内容发布"
+
+#: admin_operations_data.rssnapshotflow
+msgid "Snapshot review"
+msgstr "快照审核"
+
+#: admin_operations_data.rssubmitrequest
+msgid "Submit request"
+msgstr "提交申请"
+
+#: admin_operations_data.rsteamreview
+msgid "Team review"
+msgstr "团队审批"
+
+#: admin_operations_data.rsfinancereview
+msgid "Finance review"
+msgstr "财务审批"
+
+#: admin_operations_data.rspublishcontent
+msgid "Publish content"
+msgstr "发布内容"
+
+#: admin_operations_data.rsresolve
+msgid "Resolve request"
+msgstr "完成申请"
+
+#: admin_operations_data.rsapproved
+msgid "Approved"
+msgstr "已通过"
+
+#: admin_operations_data.rsrejected
+msgid "Rejected"
+msgstr "已驳回"
+
+#: admin_operations_data.rsexpenserequest
+msgid "November travel reimbursement"
+msgstr "11 月差旅费报销"
+
+#: admin_operations_data.rsexpensedetails
+msgid "Reimburse 1,280 CNY for rail travel and the hotel for the November operations review."
+msgstr "申请报销参加 11 月运营复盘的火车票和住宿费，共计 1,280 元。"
+
+#: admin_operations_data.rsaccessrequest
+msgid "Reporting workspace access"
+msgstr "报表工作区访问申请"
+
+#: admin_operations_data.rsaccessdetails
+msgid "Grant the Data Analyst role in the reporting workspace for the December planning cycle."
+msgstr "申请在 12 月规划期间获得报表工作区的数据分析员角色。"
+
+#: admin_operations_data.rspublishrequest
+msgid "Publish the winter catalog"
+msgstr "发布冬季商品目录"
+
+#: admin_operations_data.rspublishdetails
+msgid "Review the winter catalog copy and schedule publication for December 5."
+msgstr "请审核冬季商品目录文案，并安排在 12 月 5 日发布。"
+
+#: admin_operations_data.rssnapshotrequest
+msgid "Review November snapshots"
+msgstr "审核 11 月快照"
+
+#: admin_operations_data.rssnapshotdetails
+msgid "Verify the November workspace archive before it is moved to long-term storage."
+msgstr "请核验 11 月工作区归档，再将其转入长期存储。"
+
+#: admin_operations_data.rstrainingrequest
+msgid "Customer support workshop"
+msgstr "客户支持培训"
+
+#: admin_operations_data.rstrainingdetails
+msgid "Reimburse 680 CNY for the November customer support workshop registration."
+msgstr "申请报销 11 月客户支持培训报名费 680 元。"
+
+#: admin_operations_data.rsguestrequest
+msgid "Guest editor access"
+msgstr "访客编辑权限"
+
+#: admin_operations_data.rsguestdetails
+msgid "Grant a temporary Content Editor role for the partner help center."
+msgstr "申请为合作伙伴帮助中心临时授予内容维护员角色。"
+
+#: admin_operations_data.rstrainingnote
+msgid "The registration matches the training budget."
+msgstr "报名费符合培训预算。"
+
+#: admin_operations_data.rsguestnote
+msgid "Please request the read-only role for the review."
+msgstr "请改为申请只读角色以便审阅。"
+
+#: admin_operations_data.rsnewtaskdetails
+msgid "Sample request for the %s workflow."
+msgstr "%s流程的示例申请。"
+
+#: tadminoperationsform.pagesubtitle.caption
+msgid "Inspect and manage workspace operations."
+msgstr "查看和管理工作区运营事项。"
+
+#: tadminoperationsform.pageaction.caption
+msgid "Refresh snapshot"
+msgstr "刷新快照"
+
+#: tadminoperationsform.cachethroughput.caption
+msgid "Throughput"
+msgstr "吞吐量"
+
+#: tadminoperationsform.cacheusagetitle.caption
+msgid "Command history"
+msgstr "命令使用趋势"
+
+#: tadminoperationsform.recordsearch.texthint
+msgid "Find a record"
+msgstr "查找记录"
+
+#: tadminoperationsform.recordadvanced.texthint
+msgid "Filter records"
+msgstr "筛选记录"
+
+#: tadminoperationsform.recordsempty.description
+msgid "No matching records. Try a different filter."
+msgstr "未找到匹配的记录，请更换筛选条件。"
+
+#: tadminoperationsform.recordcount.caption
+msgid "0 records"
+msgstr "共 0 条记录"
+
+#: tadminoperationsform.cpulabel.caption
+msgid "CPU utilization"
+msgstr "CPU 使用率"
+
+#: tadminoperationsform.memorylabel.caption
+msgid "Memory utilization"
+msgstr "内存占用率"
+
+#: tadminoperationsform.disklabel.caption
+msgid "Disk utilization"
+msgstr "磁盘占用率"
+
+#: tadminoperationsform.serverhosttitle.caption
+msgid "Host details"
+msgstr "主机详情"
+
+#: tadminoperationsform.serverhistorytitle.caption
+msgid "Resource history"
+msgstr "资源用量趋势"
+
+#: tadminoperationsform.inboxtitle.caption
+msgid "Requests"
+msgstr "请求列表"
+
+#: tadminoperationsform.inboxcount.caption
+msgid "0 requests"
+msgstr "共 0 条请求"
+
+#: tadminoperationsform.inboxsearch.texthint
+msgid "Search requests"
+msgstr "搜索请求"
+
+#: tadminoperationsform.inboxempty.description
+msgid "No matching requests."
+msgstr "未找到匹配的请求。"
+
+#: tadminoperationsform.tasktitle.caption
+msgid "Request details"
+msgstr "请求详情"
+
+#: tadminoperationsform.taskhistorylabel.caption
+msgid "Approval history"
+msgstr "审批历史"
+
+#: tadminoperationsform.tasknote.texthint
+msgid "Add a decision note (optional)"
+msgstr "填写审批备注（可选）"
+
+#: tadminoperationsform.rejectbutton.caption
+msgid "Reject"
+msgstr "驳回"
+
+#: tadminoperationsform.approvebutton.caption
+msgid "Approve"
+msgstr "通过"
+
+#: tadminoperationsform.processfile.title
+msgid "Import process definition"
+msgstr "导入流程定义"

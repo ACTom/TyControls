@@ -1,0 +1,661 @@
+object FilesForm: TFilesForm
+  Left = 0
+  Top = 0
+  Width = 1216
+  Height = 728
+  Caption = 'TyControls · Files'
+  ClientWidth = 1216
+  ClientHeight = 728
+  Constraints.MinWidth = 894
+  Constraints.MinHeight = 610
+  DefaultMonitor = dmPrimary
+  Position = poWorkAreaCenter
+  ShowInTaskBar = stAlways
+  TitleBar = WindowBar
+  TitleHeight = 36
+  KeyPreview = True
+  OnCreate = FormCreate
+  OnKeyDown = FormKeyDown
+  LCLVersion = '4.4.0.0'
+  object WindowBar: TTyTitleBar
+    Left = 0
+    Top = 0
+    Width = 1216
+    Height = 36
+    Caption = 'TyControls · Files'
+    Align = alTop
+    ShowIcon = True
+    TabOrder = 0
+    object ThemeModeButton: TTyGlyphButton
+      Left = 876
+      Top = 4
+      Width = 32
+      Height = 28
+      Hint = 'Switch to dark mode'
+      ShowHint = True
+      TabStop = True
+      TabOrder = 0
+      StyleClass = 'chrome-button'
+      IconFont = LucideIcons
+      GlyphName = 'moon'
+      GlyphSize = 16
+      ShowCaption = False
+      OnClick = ToggleAppearance
+      Anchors = [akTop, akRight]
+    end
+    object AccentPicker: TTyComboBox
+      Left = 916
+      Top = 4
+      Width = 104
+      Height = 28
+      Anchors = [akTop, akRight]
+      Hint = 'Accent color'
+      ShowHint = True
+      TabOrder = 1
+      TabStop = True
+      StyleClass = 'appearance'
+      Style = csDropDownList
+      DropDownCount = 5
+      ItemIndex = 0
+      Items.Strings = (
+        'Default'
+        'Blue'
+        'Jade'
+        'Violet'
+        'Amber')
+      OnChange = AccentChanged
+    end
+  end
+  object TabsBar: TTyPanel
+    Left = 0
+    Top = 36
+    Width = 1216
+    Height = 42
+    StyleClass = 'shell'
+    Align = alTop
+    TabOrder = 1
+    object FolderTabs: TTyTabSet
+      Left = 12
+      Top = 6
+      Width = 1078
+      Height = 36
+      Anchors = [akLeft, akTop, akRight]
+      StyleClass = 'folders'
+      TabOrder = 0
+      TabStop = True
+      TabHeight = 36
+      TabsClosable = True
+      MiddleClickClose = True
+      Tabs.Strings = (
+        'Fieldwork'
+        'Photos'
+        'Expedition notes')
+      TabIndex = 1
+      OnChange = TabChanged
+      OnTabClose = TabClosing
+    end
+    object AddTabButton: TTyGlyphButton
+      Left = 1098
+      Top = 6
+      Width = 106
+      Height = 32
+      Caption = 'New tab'
+      Hint = 'New tab (Ctrl+T)'
+      ShowHint = True
+      TabStop = True
+      TabOrder = 1
+      StyleClass = 'chrome-button'
+      IconFont = LucideIcons
+      GlyphName = 'plus'
+      GlyphSize = 17
+      OnClick = AddTabClick
+      Anchors = [akTop, akRight]
+    end
+  end
+  object NavigationBar: TTyPanel
+    Left = 0
+    Top = 78
+    Width = 1216
+    Height = 58
+    StyleClass = 'toolbar'
+    Align = alTop
+    TabOrder = 2
+    object BackButton: TTyGlyphButton
+      Left = 12
+      Top = 10
+      Width = 34
+      Height = 36
+      Hint = 'Back (Alt+Left)'
+      ShowHint = True
+      TabStop = True
+      TabOrder = 0
+      StyleClass = 'toolbar-button'
+      IconFont = LucideIcons
+      GlyphName = 'arrow-left'
+      GlyphSize = 18
+      ShowCaption = False
+      OnClick = BackClick
+      Enabled = False
+    end
+    object ForwardButton: TTyGlyphButton
+      Left = 50
+      Top = 10
+      Width = 34
+      Height = 36
+      Hint = 'Forward (Alt+Right)'
+      ShowHint = True
+      TabStop = True
+      TabOrder = 1
+      StyleClass = 'toolbar-button'
+      IconFont = LucideIcons
+      GlyphName = 'arrow-right'
+      GlyphSize = 18
+      ShowCaption = False
+      OnClick = ForwardClick
+      Enabled = False
+    end
+    object UpButton: TTyGlyphButton
+      Left = 88
+      Top = 10
+      Width = 34
+      Height = 36
+      Hint = 'Parent folder (Alt+Up)'
+      ShowHint = True
+      TabStop = True
+      TabOrder = 2
+      StyleClass = 'toolbar-button'
+      IconFont = LucideIcons
+      GlyphName = 'arrow-up'
+      GlyphSize = 18
+      ShowCaption = False
+      OnClick = UpClick
+      Enabled = False
+    end
+    object ReloadButton: TTyGlyphButton
+      Left = 126
+      Top = 10
+      Width = 34
+      Height = 36
+      Hint = 'Refresh (F5)'
+      ShowHint = True
+      TabStop = True
+      TabOrder = 3
+      StyleClass = 'toolbar-button'
+      IconFont = LucideIcons
+      GlyphName = 'rotate-cw'
+      GlyphSize = 17
+      ShowCaption = False
+      OnClick = ReloadClick
+      Enabled = False
+    end
+    object PathWell: TTyPanel
+      Left = 173
+      Top = 10
+      Width = 938
+      Height = 36
+      StyleClass = 'path-well'
+      Anchors = [akLeft, akTop, akRight]
+      TabOrder = 4
+      object PathGlyph: TTyCharImage
+        Left = 8
+        Top = 0
+        Width = 32
+        Height = 36
+        IconFont = LucideIcons
+        GlyphName = 'folder-open'
+        GlyphSize = 18
+        StyleClass = 'accent'
+      end
+      object FolderPath: TTyBreadcrumb
+        Left = 40
+        Top = 0
+        Width = 890
+        Height = 36
+        Anchors = [akLeft, akTop, akRight]
+        StyleClass = 'path'
+        Items.Strings = (
+          'Fieldwork'
+          'Photos')
+        OnCrumbClick = CrumbClick
+      end
+    end
+    object CopyPathButton: TTyGlyphButton
+      Left = 1122
+      Top = 10
+      Width = 36
+      Height = 36
+      Hint = 'Copy path (Ctrl+Shift+C)'
+      ShowHint = True
+      TabStop = True
+      TabOrder = 5
+      StyleClass = 'toolbar-button'
+      IconFont = LucideIcons
+      GlyphName = 'copy'
+      GlyphSize = 17
+      ShowCaption = False
+      OnClick = CopyPathClick
+      Anchors = [akTop, akRight]
+      Enabled = False
+    end
+    object PreviewButton: TTyGlyphButton
+      Left = 1164
+      Top = 10
+      Width = 40
+      Height = 36
+      Hint = 'Toggle preview pane'
+      ShowHint = True
+      TabStop = True
+      TabOrder = 6
+      StyleClass = 'toolbar-button'
+      IconFont = LucideIcons
+      GlyphName = 'panel-right'
+      GlyphSize = 18
+      ShowCaption = False
+      OnClick = TogglePreview
+      Anchors = [akTop, akRight]
+      Down = True
+    end
+  end
+  object Workspace: TTyPanel
+    Left = 0
+    Top = 136
+    Width = 1216
+    Height = 561
+    StyleClass = 'content'
+    Align = alClient
+    TabOrder = 3
+    object Sidebar: TTyPanel
+      Left = 0
+      Top = 0
+      Width = 210
+      Height = 561
+      StyleClass = 'sidebar'
+      Align = alLeft
+      TabOrder = 0
+      object SidebarRule: TTyPanel
+        Left = 209
+        Top = 0
+        Width = 1
+        Height = 561
+        StyleClass = 'rule'
+        Align = alRight
+        TabOrder = 0
+      end
+      object SidebarHeader: TTyPanel
+        Left = 0
+        Top = 0
+        Width = 209
+        Height = 48
+        StyleClass = 'sidebar'
+        Align = alTop
+        TabOrder = 1
+        object SidebarTitle: TTyLabel
+          Left = 18
+          Top = 10
+          Width = 176
+          Height = 30
+          Caption = 'Folders'
+          StyleClass = 'section-label'
+          Anchors = [akLeft, akTop, akRight]
+        end
+      end
+      object FolderTree: TTyShellTreeView
+        Left = 8
+        Top = 48
+        Width = 193
+        Height = 513
+        Align = alClient
+        BorderSpacing.Left = 8
+        BorderSpacing.Right = 8
+        BorderSpacing.Bottom = 9
+        TabOrder = 2
+        TabStop = True
+        StyleClass = 'library'
+        DefaultNodeHeight = 31
+        HideSelection = False
+        Options = [toFullRowSelect]
+        FileSortType = fstAlphabet
+        ExpandCollapseMode = ecmKeepChildren
+        OnPathChange = TreePathChanged
+      end
+    end
+    object PreviewPane: TTyPanel
+      Left = 914
+      Top = 0
+      Width = 302
+      Height = 561
+      StyleClass = 'preview'
+      Align = alRight
+      TabOrder = 2
+      object PreviewRule: TTyPanel
+        Left = 0
+        Top = 0
+        Width = 1
+        Height = 561
+        StyleClass = 'rule'
+        Align = alLeft
+        TabOrder = 0
+      end
+      object PreviewHeader: TTyPanel
+        Left = 1
+        Top = 0
+        Width = 301
+        Height = 48
+        StyleClass = 'preview'
+        Align = alTop
+        TabOrder = 1
+        object PreviewTitle: TTyLabel
+          Left = 16
+          Top = 10
+          Width = 170
+          Height = 30
+          Caption = 'Preview'
+          StyleClass = 'section-label'
+          Anchors = [akLeft, akTop, akRight]
+        end
+        object FitButton: TTyGlyphButton
+          Left = 224
+          Top = 10
+          Width = 30
+          Height = 30
+          Hint = 'Fit image'
+          ShowHint = True
+          TabStop = True
+          TabOrder = 0
+          StyleClass = 'toolbar-button'
+          IconFont = LucideIcons
+          GlyphName = 'scan-line'
+          GlyphSize = 16
+          ShowCaption = False
+          OnClick = FitClick
+          Anchors = [akTop, akRight]
+          Visible = False
+        end
+        object ClosePreviewButton: TTyGlyphButton
+          Left = 258
+          Top = 10
+          Width = 30
+          Height = 30
+          Hint = 'Close preview pane'
+          ShowHint = True
+          TabStop = True
+          TabOrder = 1
+          StyleClass = 'toolbar-button'
+          IconFont = LucideIcons
+          GlyphName = 'x'
+          GlyphSize = 16
+          ShowCaption = False
+          OnClick = TogglePreview
+          Anchors = [akTop, akRight]
+        end
+      end
+      object PreviewMedia: TTyPanel
+        Left = 17
+        Top = 48
+        Width = 269
+        Height = 208
+        StyleClass = 'mat'
+        Align = alTop
+        BorderSpacing.Left = 16
+        BorderSpacing.Right = 16
+        TabOrder = 2
+        object PreviewFallback: TTyPanel
+          Left = 0
+          Top = 0
+          Width = 269
+          Height = 208
+          StyleClass = 'mat'
+          Align = alClient
+          TabOrder = 0
+          object PreviewGlyph: TTyCharImage
+            Left = 110
+            Top = 49
+            Width = 48
+            Height = 44
+            IconFont = LucideIcons
+            GlyphName = 'file-search'
+            GlyphSize = 30
+            StyleClass = 'accent'
+            Anchors = [akTop]
+          end
+          object PreviewMessage: TTyLabel
+            Left = 20
+            Top = 99
+            Width = 229
+            Height = 57
+            Caption = 'Select a file or folder to preview it.'
+            StyleClass = 'muted'
+            WordWrap = True
+            Alignment = taCenter
+            Layout = tlTop
+            Anchors = [akLeft, akTop, akRight]
+          end
+        end
+        object ImagePreview: TTyImageView
+          Left = 0
+          Top = 0
+          Width = 269
+          Height = 208
+          Align = alClient
+          Visible = False
+          TabOrder = 1
+          StyleClass = 'mat'
+          Hint = 'Use the wheel to zoom or double-click to fit.'
+          ShowHint = True
+          AutoFit = True
+        end
+        object TextPreview: TTyMemo
+          Left = 0
+          Top = 0
+          Width = 269
+          Height = 208
+          Align = alClient
+          Visible = False
+          TabOrder = 2
+          StyleClass = 'text-preview'
+          ReadOnly = True
+          WordWrap = True
+          ScrollBars = ssAutoVertical
+        end
+      end
+      object PreviewInfo: TTyPanel
+        Left = 1
+        Top = 256
+        Width = 301
+        Height = 202
+        StyleClass = 'preview'
+        Align = alTop
+        Visible = False
+        TabOrder = 3
+        object PreviewName: TTyLabel
+          Left = 16
+          Top = 12
+          Width = 269
+          Height = 45
+          Caption = 'Larch Basin.jpg'
+          StyleClass = 'file-name'
+          Anchors = [akLeft, akTop, akRight]
+          WordWrap = True
+          ShowHint = True
+        end
+        object MetadataRule: TTyPanel
+          Left = 16
+          Top = 69
+          Width = 269
+          Height = 1
+          StyleClass = 'rule'
+          Anchors = [akLeft, akTop, akRight]
+          TabOrder = 0
+        end
+        object TypeLabel: TTyLabel
+          Left = 16
+          Top = 79
+          Width = 85
+          Height = 26
+          Caption = 'Type'
+          StyleClass = 'muted'
+        end
+        object TypeValue: TTyLabel
+          Left = 104
+          Top = 79
+          Width = 181
+          Height = 26
+          Caption = 'JPG file'
+          StyleClass = 'metadata'
+          Anchors = [akLeft, akTop, akRight]
+        end
+        object SizeLabel: TTyLabel
+          Left = 16
+          Top = 107
+          Width = 85
+          Height = 26
+          Caption = 'Size'
+          StyleClass = 'muted'
+        end
+        object SizeValue: TTyLabel
+          Left = 104
+          Top = 107
+          Width = 181
+          Height = 26
+          Caption = '276 KB'
+          StyleClass = 'metadata'
+          Anchors = [akLeft, akTop, akRight]
+        end
+        object ModifiedLabel: TTyLabel
+          Left = 16
+          Top = 135
+          Width = 85
+          Height = 26
+          Caption = 'Modified'
+          StyleClass = 'muted'
+        end
+        object ModifiedValue: TTyLabel
+          Left = 104
+          Top = 135
+          Width = 181
+          Height = 26
+          StyleClass = 'metadata'
+          Anchors = [akLeft, akTop, akRight]
+        end
+        object DimensionsLabel: TTyLabel
+          Left = 16
+          Top = 163
+          Width = 85
+          Height = 26
+          Caption = 'Dimensions'
+          StyleClass = 'muted'
+        end
+        object DimensionsValue: TTyLabel
+          Left = 104
+          Top = 163
+          Width = 181
+          Height = 26
+          StyleClass = 'metadata'
+          Anchors = [akLeft, akTop, akRight]
+        end
+      end
+    end
+    object BrowserPane: TTyPanel
+      Left = 210
+      Top = 0
+      Width = 704
+      Height = 561
+      StyleClass = 'content'
+      Align = alClient
+      TabOrder = 1
+      object FolderHeader: TTyPanel
+        Left = 0
+        Top = 0
+        Width = 704
+        Height = 63
+        StyleClass = 'content'
+        Align = alTop
+        TabOrder = 0
+        object FolderTitle: TTyLabel
+          Left = 18
+          Top = 8
+          Width = 456
+          Height = 46
+          Caption = 'Photos'
+          StyleClass = 'folder-title'
+          Anchors = [akLeft, akTop, akRight]
+        end
+        object ViewMode: TTySegmented
+          Left = 486
+          Top = 16
+          Width = 200
+          Height = 32
+          Anchors = [akTop, akRight]
+          StyleClass = 'views'
+          TabOrder = 0
+          TabStop = True
+          Hint = 'Folder view'
+          ShowHint = True
+          Items.Strings = (
+            'Details'
+            'Icons')
+          ItemIndex = 0
+          OnChange = ViewChanged
+        end
+      end
+      object FileList: TTyShellListView
+        Left = 11
+        Top = 63
+        Width = 682
+        Height = 487
+        Align = alClient
+        BorderSpacing.Left = 11
+        BorderSpacing.Right = 11
+        BorderSpacing.Bottom = 11
+        TabOrder = 1
+        TabStop = True
+        StyleClass = 'files'
+        RowHeight = 39
+        HotTrack = True
+        ReadOnly = True
+        OnDirectoryChange = ListDirectoryChanged
+        OnChange = ListChanged
+        OnFileActivate = FileActivated
+      end
+    end
+  end
+  object StatusBar: TTyPanel
+    Left = 0
+    Top = 697
+    Width = 1216
+    Height = 31
+    StyleClass = 'toolbar'
+    Align = alBottom
+    TabOrder = 4
+    object StatusRule: TTyPanel
+      Left = 0
+      Top = 0
+      Width = 1216
+      Height = 1
+      StyleClass = 'rule'
+      Align = alTop
+      TabOrder = 0
+    end
+    object ItemStatus: TTyLabel
+      Left = 16
+      Top = 3
+      Width = 620
+      Height = 25
+      StyleClass = 'muted'
+      Anchors = [akLeft, akTop, akRight]
+    end
+    object SelectionStatus: TTyLabel
+      Left = 650
+      Top = 3
+      Width = 550
+      Height = 25
+      StyleClass = 'muted'
+      Anchors = [akTop, akRight]
+      Alignment = taRightJustify
+    end
+  end
+  object LucideIcons: TTyLucideIconFont
+    Left = 51
+    Top = 644
+  end
+end

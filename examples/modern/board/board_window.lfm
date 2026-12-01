@@ -1,0 +1,191 @@
+object BoardForm: TBoardForm
+  Left = 0
+  Top = 0
+  Width = 1152
+  Height = 752
+  Caption = 'TyControls · Project Board'
+  ClientWidth = 1152
+  ClientHeight = 752
+  Constraints.MinWidth = 930
+  Constraints.MinHeight = 610
+  Position = poScreenCenter
+  TitleBar = WindowBar
+  TitleHeight = 38
+  OnCreate = FormCreate
+  LCLVersion = '4.4.0.0'
+  object WindowBar: TTyTitleBar
+    Left = 0
+    Top = 0
+    Width = 1152
+    Height = 38
+    Align = alTop
+    Caption = 'TyControls · Project Board'
+    ShowIcon = True
+    object ModeButton: TTyGlyphButton
+      Left = 807
+      Top = 5
+      Width = 32
+      Height = 28
+      Anchors = [akTop, akRight]
+      StyleClass = 'chrome-toggle'
+      TabOrder = 0
+      TabStop = True
+      Hint = 'Switch to dark mode'
+      ShowHint = True
+      IconFont = Icons
+      GlyphName = 'moon'
+      GlyphSize = 16
+      ShowCaption = False
+      OnClick = ModeClick
+    end
+    object AccentPicker: TTyComboBox
+      Left = 847
+      Top = 5
+      Width = 112
+      Height = 28
+      Anchors = [akTop, akRight]
+      StyleClass = 'accent-picker'
+      Style = csDropDownList
+      TabOrder = 1
+      Hint = 'Accent color'
+      ShowHint = True
+      OnChange = AccentChange
+    end
+  end
+  object Surface: TTyPanel
+    Left = 0
+    Top = 38
+    Width = 1152
+    Height = 714
+    Align = alClient
+    TabOrder = 1
+    object HeaderPanel: TTyPanel
+      Left = 0
+      Top = 0
+      Width = 1152
+      Height = 124
+      Align = alTop
+      StyleClass = 'header'
+      TabOrder = 0
+      object ProjectTitle: TTyLabel
+        Left = 28
+        Top = 15
+        Width = 800
+        Height = 45
+        Caption = 'Website refresh'
+        StyleClass = 'title'
+      end
+      object SearchEdit: TTyEdit
+        Left = 28
+        Top = 74
+        Width = 320
+        Height = 36
+        TextHint = 'Search tasks'
+        TabOrder = 0
+        OnChange = SearchChange
+      end
+      object LabelFilter: TTyComboBox
+        Left = 360
+        Top = 74
+        Width = 150
+        Height = 36
+        Style = csDropDownList
+        TabOrder = 1
+        OnChange = SearchChange
+      end
+      object AddButton: TTyGlyphButton
+        Left = 980
+        Top = 74
+        Width = 144
+        Height = 36
+        Caption = 'New task'
+        StyleClass = 'primary'
+        TabOrder = 2
+        Anchors = [akTop, akRight]
+        IconFont = Icons
+        GlyphName = 'plus'
+        GlyphSize = 17
+        OnClick = AddClick
+      end
+    end
+    object FooterPanel: TTyPanel
+      Left = 0
+      Top = 671
+      Width = 1152
+      Height = 43
+      Align = alBottom
+      StyleClass = 'footer'
+      TabOrder = 2
+      object FooterRule: TTyPanel
+        Left = 0
+        Top = 0
+        Width = 1152
+        Height = 1
+        Align = alTop
+        StyleClass = 'rule'
+      end
+      object StatusLabel: TTyLabel
+        Left = 28
+        Top = 4
+        Width = 870
+        Height = 34
+        Caption = '0 tasks'
+        StyleClass = 'muted'
+      end
+    end
+    object BoardGrid: TTyStringGrid
+      Left = 20
+      Top = 134
+      Width = 1112
+      Height = 525
+      Align = alClient
+      BorderSpacing.Left = 20
+      BorderSpacing.Right = 20
+      BorderSpacing.Top = 10
+      BorderSpacing.Bottom = 10
+      TabOrder = 1
+      TabStop = True
+      StyleClass = 'board'
+      DefaultRowHeight = 129
+      AutoFillColumns = True
+      GridLines = False
+      Options = []
+      ShowFocusCell = False
+      ReadOnly = True
+      ScrollBars = ssAutoVertical
+      RowCount = 3
+      Header.Height = 44
+      Header.Columns = <
+        item
+          Text = 'To do'
+          Width = 276
+          MinWidth = 150
+        end
+        item
+          Text = 'In progress'
+          Width = 276
+          MinWidth = 150
+        end
+        item
+          Text = 'In review'
+          Width = 276
+          MinWidth = 150
+        end
+        item
+          Text = 'Done'
+          Width = 276
+          MinWidth = 150
+        end>
+      OnDrawCell = BoardDraw
+      OnMouseDown = BoardMouseDown
+      OnMouseMove = BoardMouseMove
+      OnMouseUp = BoardMouseUp
+      OnDblClick = BoardDoubleClick
+      OnKeyDown = BoardKeyDown
+    end
+  end
+  object Icons: TTyLucideIconFont
+    Left = 24
+    Top = 700
+  end
+end

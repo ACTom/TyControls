@@ -1,0 +1,89 @@
+
+:root {
+  --accent: #A5AFF7;
+  --surface: mix(#191920, var(--accent), 6%);
+  --chrome: mix(#141419, var(--accent), 8%);
+  --raised: mix(#202027, var(--accent), 10%);
+  --field: mix(#1A1A22, var(--accent), 8%);
+  --card: mix(#222228, var(--accent), 12%);
+  --raised-hover: mix(var(--raised), var(--accent), 12%);
+  --border: mix(var(--card), var(--accent), 14%);
+  --drop: mix(var(--surface), var(--accent), 19%);
+  --ink: #EFF0FA;
+  --muted: #B6BACD;
+  --on-accent: #182241;
+  --design-fill: #433655;
+  --design-ink: #E9CEF9;
+  --content-fill: #303F55;
+  --content-ink: #C9E0FE;
+  --engineering-fill: #283F3A;
+  --engineering-ink: #AFE1CF;
+  --titlebar-bg: var(--chrome);
+  --surface-chrome: var(--chrome);
+  --surface-caption-hover: var(--raised-hover);
+  --surface-caption-active: var(--drop);
+  --on-surface: var(--ink);
+  --focus-ring: var(--accent);
+  --selection: alpha(var(--accent), 0.22);
+  --scroll-handle: mix(var(--surface), var(--accent), 49%);
+  --scroll-handle-hover: mix(var(--surface), var(--accent), 67%);
+}
+@mode light {
+  :root {
+    --accent: #4E59AD;
+    --surface: mix(#FBFBFD, var(--accent), 5%);
+    --chrome: mix(#FFFFFF, var(--accent), 7%);
+    --raised: mix(#FFFFFF, var(--accent), 4%);
+    --field: mix(#FFFFFF, var(--accent), 2%);
+    --card: mix(#FFFFFF, var(--accent), 1%);
+    --ink: #22243A;
+    --muted: #586079;
+    --on-accent: #FFFFFF;
+    --design-fill: #EFE4F8;
+    --design-ink: #694284;
+    --content-fill: #E3ECFD;
+    --content-ink: #31547E;
+    --engineering-fill: #DFEFE9;
+    --engineering-ink: #29624D;
+  }
+}
+
+TyForm, TyPanel { background: var(--surface); border-width: 0; padding: 0; }
+TyPanel.footer { background: var(--chrome); }
+TyPanel.rule { background: var(--border); }
+TyTitleBar { background: var(--chrome); color: var(--ink); font-size: 11px; font-weight: 600; }
+TyButton.chrome-toggle {
+  background: alpha(#FFFFFF, 0); border-width: 0; border-radius: 6px; color: var(--ink); padding: 2px;
+}
+TyButton.chrome-toggle:hover { background: var(--raised-hover); }
+TyButton.chrome-toggle:focus { background: var(--raised-hover); outline: 0px transparent; }
+TyComboBox.accent-picker { padding: 2px 8px; font-size: 10px; }
+TyLabel, TyButton, TyComboBox, TyEdit, TyMemo, TyTitleBar { font-family: Segoe UI; }
+TyLabel { color: var(--ink); padding: 0; font-size: 11px; }
+TyLabel.title { font-size: 25px; font-weight: 600; }
+TyLabel.muted { color: var(--muted); font-size: 10px; }
+TyLabel.field-label { color: var(--muted); font-weight: 600; }
+TyButton, TyComboBox, TyEdit, TyMemo {
+  background: var(--field); color: var(--ink); border: 1px solid var(--border); border-radius: 8px;
+  font-size: 11px; padding: 5px 10px;
+}
+TyTextHint { color: var(--muted); }
+TyButton:hover, TyComboBox:hover { background: var(--raised-hover); }
+TyButton:focus, TyComboBox:focus, TyEdit:focus, TyMemo:focus {
+  border-color: var(--accent); outline: 1px var(--focus-ring);
+}
+TyButton.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+TyButton.primary:hover { background: mix(var(--accent), var(--ink), 10%); }
+TyButton.primary:disabled { background: var(--raised-hover); color: var(--muted); border-color: var(--border); }
+TyGrid { background: var(--surface); border-width: 0; padding: 0; }
+TyGrid.board:focus { outline: 0px transparent; }
+TyGridSelectionFrame.board { background: transparent; border-color: transparent; color: transparent; }
+TyGridCell { background: var(--surface); color: var(--ink); }
+TyGridCell:active, TyGridCell:selected { background: var(--surface); color: var(--ink); }
+TyGridHeader, TyGridHeaderCell {
+  background: var(--surface); color: var(--ink); border-width: 0;
+  font-family: Segoe UI; font-size: 12px; font-weight: 600; padding: 3px 12px;
+}
+TyListBox { background: var(--field); color: var(--ink); border: 1px solid var(--border); border-radius: 7px; }
+TyListItem { color: var(--ink); font-size: 11px; }
+TyListItem:hover, TyListItem:active { background: var(--raised-hover); color: var(--ink); }

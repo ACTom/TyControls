@@ -1,0 +1,2027 @@
+object MessageForm: TMessageForm
+  Left = 0
+  Top = 0
+  Width = 1128
+  Height = 764
+  Caption = 'TyControls · Messages'
+  ClientWidth = 1128
+  ClientHeight = 764
+  Constraints.MinWidth = 890
+  Constraints.MinHeight = 624
+  DefaultMonitor = dmPrimary
+  Position = poWorkAreaCenter
+  ShowInTaskBar = stAlways
+  TitleBar = WindowBar
+  TitleHeight = 36
+  OnCreate = FormCreate
+  OnDestroy = FormDestroy
+  LCLVersion = '4.4.0.0'
+  object WindowBar: TTyTitleBar
+    Left = 0
+    Top = 0
+    Width = 1128
+    Height = 36
+    Caption = 'TyControls · Messages'
+    Align = alTop
+    ShowIcon = True
+    TabOrder = 0
+    object ThemeModeButton: TTyGlyphButton
+      Left = 778
+      Top = 4
+      Width = 32
+      Height = 28
+      Anchors = [akTop, akRight]
+      Hint = 'Switch to light mode'
+      ShowHint = True
+      TabOrder = 0
+      TabStop = True
+      StyleClass = 'chrome-appearance'
+      IconFont = LucideIcons
+      GlyphName = 'sun'
+      GlyphSize = 16
+      ShowCaption = False
+      OnClick = ToggleAppearance
+    end
+    object AccentPicker: TTyComboBox
+      Left = 818
+      Top = 4
+      Width = 104
+      Height = 28
+      Anchors = [akTop, akRight]
+      Hint = 'Accent color'
+      ShowHint = True
+      TabOrder = 1
+      TabStop = True
+      StyleClass = 'chrome-appearance'
+      Style = csDropDownList
+      DropDownCount = 5
+      ItemIndex = 0
+      Items.Strings = (
+        'Default'
+        'Blue'
+        'Jade'
+        'Violet'
+        'Amber')
+      OnChange = AccentChanged
+    end
+  end
+  object Surface: TTyPanel
+    Left = 0
+    Top = 36
+    Width = 1128
+    Height = 728
+    Align = alClient
+    TabOrder = 1
+    object NavigationRail: TTyPanel
+      Left = 0
+      Top = 0
+      Width = 76
+      Height = 728
+      Align = alLeft
+      TabOrder = 0
+      StyleClass = 'rail'
+      object LogoTile: TTyLabel
+        Left = 20
+        Top = 17
+        Width = 36
+        Height = 36
+        Transparent = False
+        StyleClass = 'logo'
+      end
+      object LogoGlyph: TTyCharImage
+        Left = 20
+        Top = 17
+        Width = 36
+        Height = 36
+        StyleClass = 'accent'
+        IconFont = LucideIcons
+        GlyphName = 'layers'
+        GlyphSize = 21
+      end
+      object RailRule: TTyPanel
+        Left = 20
+        Top = 67
+        Width = 36
+        Height = 1
+        StyleClass = 'rule'
+      end
+      object ChatNav: TTyGlyphContainerButton
+        Left = 6
+        Top = 82
+        Width = 64
+        Height = 51
+        StyleClass = 'nav'
+        Caption = 'Chats'
+        IconFont = LucideIcons
+        GlyphName = 'message-circle'
+        GlyphSize = 18
+        Spacing = 3
+        Cursor = crHandPoint
+        Tag = 0
+        TabOrder = 0
+        OnClick = NavigationClick
+      end
+      object ContactsNav: TTyGlyphContainerButton
+        Left = 6
+        Top = 140
+        Width = 64
+        Height = 51
+        StyleClass = 'nav'
+        Caption = 'Contacts'
+        IconFont = LucideIcons
+        GlyphName = 'contact-round'
+        GlyphSize = 18
+        Spacing = 3
+        Cursor = crHandPoint
+        Tag = 1
+        TabOrder = 1
+        OnClick = NavigationClick
+      end
+      object FavoritesNav: TTyGlyphContainerButton
+        Left = 6
+        Top = 198
+        Width = 64
+        Height = 51
+        StyleClass = 'nav'
+        Caption = 'Favorites'
+        IconFont = LucideIcons
+        GlyphName = 'bookmark'
+        GlyphSize = 18
+        Spacing = 3
+        Cursor = crHandPoint
+        Tag = 2
+        TabOrder = 2
+        OnClick = NavigationClick
+      end
+      object DiscoverNav: TTyGlyphContainerButton
+        Left = 6
+        Top = 256
+        Width = 64
+        Height = 51
+        StyleClass = 'nav'
+        Caption = 'Discover'
+        IconFont = LucideIcons
+        GlyphName = 'compass'
+        GlyphSize = 18
+        Spacing = 3
+        Cursor = crHandPoint
+        Tag = 3
+        TabOrder = 3
+        OnClick = NavigationClick
+      end
+      object Account: TTyLabel
+        Left = 19
+        Top = 667
+        Width = 38
+        Height = 38
+        Transparent = False
+        Alignment = taCenter
+        Anchors = [akLeft, akBottom]
+        Hint = 'Chen Yu'
+        ShowHint = True
+        Caption = 'C'
+        StyleClass = 'avatar-me'
+      end
+    end
+    object Sidebar: TTyPanel
+      Left = 76
+      Top = 0
+      Width = 318
+      Height = 728
+      Align = alLeft
+      TabOrder = 1
+      StyleClass = 'sidebar'
+      object SidebarRule: TTyPanel
+        Left = 317
+        Top = 0
+        Width = 1
+        Height = 728
+        Align = alRight
+        StyleClass = 'rule'
+      end
+      object SectionHeader: TTyPanel
+        Left = 0
+        Top = 0
+        Width = 317
+        Height = 56
+        Align = alTop
+        StyleClass = 'sidebar'
+        object SectionTitle: TTyLabel
+          Left = 18
+          Top = 11
+          Width = 280
+          Height = 32
+          Caption = 'Chats'
+          StyleClass = 'title'
+        end
+      end
+      object SearchPanel: TTyPanel
+        Left = 0
+        Top = 56
+        Width = 317
+        Height = 67
+        Align = alTop
+        TabOrder = 0
+        StyleClass = 'sidebar'
+        object SearchEdit: TTyEdit
+          Left = 17
+          Top = 0
+          Width = 283
+          Height = 33
+          TextHint = 'Search chats or messages'
+          MaxLength = 100
+          OnChange = SearchChanged
+          TabOrder = 0
+          Anchors = [akLeft, akTop, akRight]
+        end
+        object SearchStatus: TTyLabel
+          Left = 18
+          Top = 40
+          Width = 277
+          Height = 18
+          Anchors = [akLeft, akTop, akRight]
+          StyleClass = 'small'
+        end
+      end
+      object SidebarPages: TTyPageControl
+        Left = 0
+        Top = 123
+        Width = 317
+        Height = 605
+        Align = alClient
+        StyleClass = 'sidebar'
+        TabHeight = 34
+        ActivePageIndex = 0
+        TabOrder = 1
+        TabStop = False
+        object SessionPage: TTyTabSheet
+          Left = 0
+          Top = 0
+          Width = 317
+          Height = 561
+          Caption = 'Chats'
+          StyleClass = 'sidebar'
+          object SessionScroll: TTyScrollBox
+            Left = 0
+            Top = 0
+            Width = 317
+            Height = 561
+            Align = alClient
+            TabOrder = 0
+            StyleClass = 'sidebar'
+            object SessionViewport: TTyScrollContent
+              Left = 1
+              Top = 1
+              Width = 315
+              Height = 559
+              StyleClass = 'sidebar'
+              object SessionStack: TTyPanel
+                Left = 0
+                Top = 0
+                Width = 315
+                Height = 36
+                Align = alTop
+                StyleClass = 'sidebar'
+                object EmptySessions: TTyLabel
+                  Left = 18
+                  Top = 3
+                  Width = 240
+                  Height = 28
+                  Visible = False
+                  Caption = 'No matching chats'
+                  StyleClass = 'small'
+                end
+              end
+            end
+          end
+        end
+        object ContactListPage: TTyTabSheet
+          Left = 0
+          Top = 0
+          Width = 317
+          Height = 695
+          Caption = 'Contacts'
+          StyleClass = 'sidebar'
+          object ContactToolbar: TTyPanel
+            Left = 0
+            Top = 0
+            Width = 317
+            Height = 73
+            Align = alTop
+            TabOrder = 0
+            StyleClass = 'sidebar'
+            object ContactSearch: TTyEdit
+              Left = 14
+              Top = 19
+              Width = 155
+              Height = 35
+              Anchors = [akLeft, akTop, akRight]
+              TextHint = 'Search contacts'
+              MaxLength = 100
+              OnChange = ContactSearchChanged
+              OnKeyDown = ContactSearchKeyDown
+              TabOrder = 0
+            end
+            object ManageContactsButton: TTyGlyphButton
+              Left = 178
+              Top = 19
+              Width = 124
+              Height = 35
+              Caption = 'Manage contacts'
+              StyleClass = 'secondary contact-manage'
+              TabOrder = 1
+              Cursor = crHandPoint
+              OnClick = ManageContactsClick
+              IconFont = LucideIcons
+              GlyphName = 'user-round-plus'
+              GlyphSize = 15
+              Anchors = [akRight, akTop]
+            end
+            object ContactToolbarRule: TTyPanel
+              Left = 0
+              Top = 72
+              Width = 317
+              Height = 1
+              Anchors = [akLeft, akTop, akRight]
+              StyleClass = 'rule'
+            end
+          end
+          object ContactList: TTyTreeView
+            Left = 0
+            Top = 73
+            Width = 317
+            Height = 622
+            Align = alClient
+            StyleClass = 'contact-list'
+            TabOrder = 1
+            TabStop = True
+            Options = [toFullRowSelect, toVariableNodeHeight, toOwnerDraw]
+            DefaultNodeHeight = 37
+            Indent = 15
+            HideSelection = False
+            ShowRoot = True
+            ShowButtons = True
+            ShowTreeLines = False
+            ScrollBars = ssAutoVertical
+            EmptyListMessage = 'No matching contacts'
+            OnMeasureItem = ContactMeasureItem
+            OnDrawNode = DrawContactItem
+            OnChange = ContactChanged
+            OnExpanded = ContactExpansionChanged
+            OnCollapsed = ContactExpansionChanged
+            OnNodeClick = ContactNodeClick
+            OnKeyDown = ContactKeyDown
+          end
+        end
+        object FavoriteFiltersPage: TTyTabSheet
+          Left = 0
+          Top = 0
+          Width = 317
+          Height = 571
+          Caption = 'Favorites'
+          StyleClass = 'sidebar'
+          object FavoriteSearch: TTyEdit
+            Left = 17
+            Top = 3
+            Width = 283
+            Height = 35
+            Anchors = [akLeft, akTop, akRight]
+            TextHint = 'Search favorites'
+            MaxLength = 100
+            OnChange = FavoriteSearchChanged
+            TabOrder = 0
+          end
+          object FavoriteWriteNote: TTyGlyphButton
+            Left = 17
+            Top = 49
+            Width = 283
+            Height = 37
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Write note'
+            Cursor = crHandPoint
+            OnClick = FavoriteWriteNoteClick
+            StyleClass = 'primary'
+            TabOrder = 1
+            Tag = 0
+            IconFont = LucideIcons
+            GlyphName = 'notebook-pen'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object FavoriteFilterRule: TTyPanel
+            Left = 22
+            Top = 186
+            Width = 273
+            Height = 1
+            Anchors = [akLeft, akTop, akRight]
+            StyleClass = 'rule'
+          end
+          object FavoriteAll: TTyGlyphButton
+            Left = 10
+            Top = 104
+            Width = 296
+            Height = 36
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'All'
+            Cursor = crHandPoint
+            OnClick = FavoriteFilterClick
+            StyleClass = 'filter'
+            TabOrder = 2
+            Tag = 0
+            IconFont = LucideIcons
+            GlyphName = 'layout-list'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object FavoriteRecent: TTyGlyphButton
+            Left = 10
+            Top = 144
+            Width = 296
+            Height = 36
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Recently used'
+            Cursor = crHandPoint
+            OnClick = FavoriteFilterClick
+            StyleClass = 'filter'
+            TabOrder = 3
+            Tag = 1
+            IconFont = LucideIcons
+            GlyphName = 'history'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object FavoriteLinks: TTyGlyphButton
+            Left = 10
+            Top = 196
+            Width = 296
+            Height = 36
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Links'
+            Cursor = crHandPoint
+            OnClick = FavoriteFilterClick
+            StyleClass = 'filter'
+            TabOrder = 4
+            Tag = 2
+            IconFont = LucideIcons
+            GlyphName = 'link'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object FavoritePhoto: TTyGlyphButton
+            Left = 10
+            Top = 234
+            Width = 296
+            Height = 36
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Photos and videos'
+            Cursor = crHandPoint
+            OnClick = FavoriteFilterClick
+            StyleClass = 'filter'
+            TabOrder = 5
+            Tag = 3
+            IconFont = LucideIcons
+            GlyphName = 'image'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object FavoriteNoteFilter: TTyGlyphButton
+            Left = 10
+            Top = 272
+            Width = 296
+            Height = 36
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Notes'
+            Cursor = crHandPoint
+            OnClick = FavoriteFilterClick
+            StyleClass = 'filter'
+            TabOrder = 6
+            Tag = 4
+            IconFont = LucideIcons
+            GlyphName = 'notebook-pen'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object FavoriteFile: TTyGlyphButton
+            Left = 10
+            Top = 310
+            Width = 296
+            Height = 36
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Files'
+            Cursor = crHandPoint
+            OnClick = FavoriteFilterClick
+            StyleClass = 'filter'
+            TabOrder = 7
+            Tag = 5
+            IconFont = LucideIcons
+            GlyphName = 'file-text'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object FavoriteChat: TTyGlyphButton
+            Left = 10
+            Top = 348
+            Width = 296
+            Height = 36
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Chat history'
+            Cursor = crHandPoint
+            OnClick = FavoriteFilterClick
+            StyleClass = 'filter'
+            TabOrder = 8
+            Tag = 6
+            IconFont = LucideIcons
+            GlyphName = 'messages-square'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object FavoriteVoice: TTyGlyphButton
+            Left = 10
+            Top = 386
+            Width = 296
+            Height = 36
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Voice'
+            Cursor = crHandPoint
+            OnClick = FavoriteFilterClick
+            StyleClass = 'filter'
+            TabOrder = 9
+            Tag = 7
+            IconFont = LucideIcons
+            GlyphName = 'mic'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object FavoriteLocation: TTyGlyphButton
+            Left = 10
+            Top = 424
+            Width = 296
+            Height = 36
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Locations'
+            Cursor = crHandPoint
+            OnClick = FavoriteFilterClick
+            StyleClass = 'filter'
+            TabOrder = 10
+            Tag = 8
+            IconFont = LucideIcons
+            GlyphName = 'map-pin'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+        end
+        object DiscoverFiltersPage: TTyTabSheet
+          Left = 0
+          Top = 0
+          Width = 317
+          Height = 571
+          Caption = 'Discover'
+          StyleClass = 'sidebar'
+          object DiscoverMoments: TTyGlyphButton
+            Left = 10
+            Top = 3
+            Width = 296
+            Height = 42
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Moments'
+            Cursor = crHandPoint
+            OnClick = DiscoverFilterClick
+            StyleClass = 'filter'
+            TabOrder = 0
+            Tag = 0
+            IconFont = LucideIcons
+            GlyphName = 'images'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object DiscoverChannels: TTyGlyphButton
+            Left = 10
+            Top = 49
+            Width = 296
+            Height = 42
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Channels'
+            Cursor = crHandPoint
+            OnClick = DiscoverFilterClick
+            StyleClass = 'filter'
+            TabOrder = 1
+            Tag = 1
+            IconFont = LucideIcons
+            GlyphName = 'circle-play'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object DiscoverSearch: TTyGlyphButton
+            Left = 10
+            Top = 95
+            Width = 296
+            Height = 42
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Search'
+            Cursor = crHandPoint
+            OnClick = DiscoverFilterClick
+            StyleClass = 'filter'
+            TabOrder = 2
+            Tag = 2
+            IconFont = LucideIcons
+            GlyphName = 'search'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object DiscoverGames: TTyGlyphButton
+            Left = 10
+            Top = 141
+            Width = 296
+            Height = 42
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Games'
+            Cursor = crHandPoint
+            OnClick = DiscoverFilterClick
+            StyleClass = 'filter'
+            TabOrder = 3
+            Tag = 3
+            IconFont = LucideIcons
+            GlyphName = 'gamepad-2'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+          object DiscoverMiniApps: TTyGlyphButton
+            Left = 10
+            Top = 187
+            Width = 296
+            Height = 42
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Mini apps'
+            Cursor = crHandPoint
+            OnClick = DiscoverFilterClick
+            StyleClass = 'filter'
+            TabOrder = 4
+            Tag = 4
+            IconFont = LucideIcons
+            GlyphName = 'blocks'
+            GlyphSize = 16
+            Alignment = taLeftJustify
+          end
+        end
+      end
+    end
+    object WorkspacePages: TTyPageControl
+      Left = 394
+      Top = 0
+      Width = 734
+      Height = 728
+      Align = alClient
+      TabHeight = 34
+      ActivePageIndex = 0
+      TabOrder = 2
+      TabStop = False
+      object ThreadPage: TTyTabSheet
+        Left = 0
+        Top = 0
+        Width = 734
+        Height = 694
+        Caption = 'Chats'
+        object ThreadHeader: TTyPanel
+          Left = 0
+          Top = 0
+          Width = 734
+          Height = 64
+          Align = alTop
+          TabOrder = 0
+          StyleClass = 'header'
+          object ChatAvatar: TTyLabel
+            Left = 24
+            Top = 13
+            Width = 36
+            Height = 36
+            Transparent = False
+            Alignment = taCenter
+            Caption = 'L'
+            StyleClass = 'avatar-sage'
+          end
+          object ChatName: TTyLabel
+            Left = 72
+            Top = 9
+            Width = 260
+            Height = 24
+            Caption = 'Lin Zhixia'
+            StyleClass = 'heading'
+          end
+          object ChatHandle: TTyLabel
+            Left = 72
+            Top = 34
+            Width = 270
+            Height = 18
+            Caption = 'lin.zhixia'
+            StyleClass = 'small'
+          end
+          object DetailsButton: TTyGlyphButton
+            Left = 619
+            Top = 15
+            Width = 91
+            Height = 33
+            Caption = 'Details'
+            IconFont = LucideIcons
+            GlyphName = 'contact-round'
+            Cursor = crHandPoint
+            OnClick = ShowChatContact
+            TabOrder = 0
+            GlyphSize = 16
+            Anchors = [akTop, akRight]
+          end
+          object ThreadHeaderRule: TTyPanel
+            Left = 0
+            Top = 63
+            Width = 734
+            Height = 1
+            Align = alBottom
+            StyleClass = 'rule'
+          end
+        end
+        object ComposerBox: TTyPanel
+          Left = 0
+          Top = 586
+          Width = 734
+          Height = 108
+          Align = alBottom
+          TabOrder = 2
+          StyleClass = 'composer'
+          object ComposerRule: TTyPanel
+            Left = 0
+            Top = 0
+            Width = 734
+            Height = 1
+            Align = alTop
+            StyleClass = 'rule'
+          end
+          object Composer: TTyMemo
+            Left = 24
+            Top = 12
+            Width = 686
+            Height = 49
+            Anchors = [akLeft, akTop, akRight]
+            WordWrap = True
+            ScrollBars = ssAutoVertical
+            MaxLength = 600
+            OnChange = ComposerChanged
+            OnKeyDown = ComposerKeyDown
+            TabOrder = 0
+          end
+          object ComposerHint: TTyLabel
+            Left = 25
+            Top = 72
+            Width = 212
+            Height = 19
+            Caption = 'Ctrl + Enter to send'
+            StyleClass = 'small'
+          end
+          object SendButton: TTyGlyphButton
+            Left = 609
+            Top = 66
+            Width = 101
+            Height = 32
+            Caption = 'Send'
+            IconFont = LucideIcons
+            GlyphName = 'send'
+            Cursor = crHandPoint
+            OnClick = SendClick
+            TabOrder = 1
+            GlyphSize = 16
+            Anchors = [akTop, akRight]
+            Enabled = False
+            StyleClass = 'primary'
+          end
+        end
+        object ChatScroll: TTyScrollBox
+          Left = 0
+          Top = 64
+          Width = 734
+          Height = 522
+          Align = alClient
+          TabOrder = 1
+          object ChatViewport: TTyScrollContent
+            Left = 1
+            Top = 1
+            Width = 732
+            Height = 520
+            object ChatStack: TTyPanel
+              Left = 0
+              Top = 0
+              Width = 732
+              Height = 1
+              Align = alTop
+            end
+          end
+        end
+      end
+      object ContactPage: TTyTabSheet
+        Left = 0
+        Top = 0
+        Width = 734
+        Height = 694
+        Caption = 'Contacts'
+        object ContactScroll: TTyScrollBox
+          Left = 0
+          Top = 0
+          Width = 734
+          Height = 694
+          Align = alClient
+          TabOrder = 0
+          object ContactViewport: TTyScrollContent
+            Left = 1
+            Top = 1
+            Width = 732
+            Height = 692
+            object ContactContent: TTyPanel
+              Left = 0
+              Top = 0
+              Width = 732
+              Height = 620
+              Align = alTop
+              OnResize = ContactContentResize
+              object ContactProfile: TTyPanel
+                Left = 137
+                Top = 48
+                Width = 458
+                Height = 544
+                object ContactHero: TTyPanel
+                  Left = 0
+                  Top = 0
+                  Width = 458
+                  Height = 124
+                  Align = alTop
+                  TabOrder = 0
+                  object ContactAvatar: TTyLabel
+                    Left = 0
+                    Top = 5
+                    Width = 65
+                    Height = 65
+                    Anchors = [akLeft, akTop]
+                    Caption = 'L'
+                    StyleClass = 'avatar-sage'
+                    Transparent = False
+                    Alignment = taCenter
+                    StyleOverride = 'font-size: 24px;'
+                  end
+                  object ContactName: TTyLabel
+                    Left = 83
+                    Top = 8
+                    Width = 320
+                    Height = 32
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Lin Zhixia'
+                    StyleClass = 'profile-title'
+                  end
+                  object ContactHandle: TTyLabel
+                    Left = 83
+                    Top = 43
+                    Width = 315
+                    Height = 22
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'ID: lin.zhixia'
+                    StyleClass = 'metadata'
+                  end
+                  object ContactMoreButton: TTyGlyphButton
+                    Left = 421
+                    Top = 9
+                    Width = 37
+                    Height = 35
+                    Caption = ''
+                    StyleClass = 'profile-overflow'
+                    TabOrder = 0
+                    Cursor = crHandPoint
+                Hint = 'Contact profile'
+                ShowHint = True
+                    OnClick = ContactMoreClick
+                    IconFont = LucideIcons
+                    GlyphName = 'ellipsis'
+                    GlyphSize = 19
+                    Anchors = [akRight, akTop]
+                  end
+                  object ContactDetail: TTyLabel
+                    Left = 0
+                    Top = 79
+                    Width = 458
+                    Height = 36
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Lives on the north side and enjoys walks and photography.'
+                    StyleClass = 'profile-bio'
+                    WordWrap = True
+                  end
+                end
+                object ContactFriendSection: TTyPanel
+                  Left = 0
+                  Top = 124
+                  Width = 458
+                  Height = 128
+                  Align = alTop
+                  TabOrder = 1
+                  object ContactFriendRule: TTyPanel
+                    Left = 0
+                    Top = 0
+                    Width = 458
+                    Height = 1
+                    Anchors = [akLeft, akTop, akRight]
+                    StyleClass = 'rule'
+                  end
+                  object ContactFriendHeading: TTyLabel
+                    Left = 0
+                    Top = 12
+                    Width = 458
+                    Height = 29
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Friend information'
+                    StyleClass = 'profile-heading'
+                  end
+                  object ContactNoteLabel: TTyLabel
+                    Left = 1
+                    Top = 46
+                    Width = 110
+                    Height = 28
+                    Anchors = [akLeft, akTop]
+                    Caption = 'Note'
+                    StyleClass = 'metadata'
+                  end
+                  object ContactNoteButton: TTyGlyphButton
+                    Left = 112
+                    Top = 43
+                    Width = 346
+                    Height = 32
+                    Caption = 'Add a note'
+                    StyleClass = 'profile-value'
+                    TabOrder = 0
+                    Cursor = crHandPoint
+                    OnClick = ContactNoteClick
+                    IconFont = LucideIcons
+                    GlyphName = 'chevron-right'
+                    GlyphSize = 14
+                    Anchors = [akLeft, akTop, akRight]
+                    Alignment = taLeftJustify
+                    GlyphLayout = glRight
+                  end
+                  object ContactPermissionsLabel: TTyLabel
+                    Left = 1
+                    Top = 87
+                    Width = 110
+                    Height = 28
+                    Anchors = [akLeft, akTop]
+                    Caption = 'Permissions'
+                    StyleClass = 'metadata'
+                  end
+                  object ContactPermissionsButton: TTyGlyphButton
+                    Left = 112
+                    Top = 83
+                    Width = 346
+                    Height = 33
+                    Caption = 'Chat and Moments'
+                    StyleClass = 'profile-value'
+                    TabOrder = 1
+                    Cursor = crHandPoint
+                    OnClick = ContactPermissionsClick
+                    IconFont = LucideIcons
+                    GlyphName = 'chevron-right'
+                    GlyphSize = 14
+                    Anchors = [akLeft, akTop, akRight]
+                    Alignment = taLeftJustify
+                    GlyphLayout = glRight
+                  end
+                end
+                object ContactMomentsSection: TTyPanel
+                  Left = 0
+                  Top = 252
+                  Width = 458
+                  Height = 104
+                  Align = alTop
+                  TabOrder = 2
+                  object ContactMomentsRule: TTyPanel
+                    Left = 0
+                    Top = 0
+                    Width = 458
+                    Height = 1
+                    Anchors = [akLeft, akTop, akRight]
+                    StyleClass = 'rule'
+                  end
+                  object ContactMomentsHeading: TTyLabel
+                    Left = 0
+                    Top = 11
+                    Width = 458
+                    Height = 26
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Moments'
+                    StyleClass = 'profile-heading'
+                  end
+                  object ContactMomentPhoto: TTyImage
+                    Left = 1
+                    Top = 42
+                    Width = 63
+                    Height = 47
+                    StyleClass = 'photo'
+                    Stretch = True
+                    Proportional = True
+                    Center = True
+                    Visible = False
+                  end
+                  object ContactMomentSummary: TTyLabel
+                    Left = 75
+                    Top = 42
+                    Width = 285
+                    Height = 45
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'No recent posts'
+                StyleClass = 'profile-moment'
+                  end
+                  object ContactMomentsButton: TTyGlyphButton
+                    Left = 369
+                    Top = 46
+                    Width = 89
+                    Height = 33
+                    Caption = 'View'
+                    StyleClass = 'profile-value'
+                    TabOrder = 0
+                    Cursor = crHandPoint
+                    OnClick = ContactMomentsClick
+                    IconFont = LucideIcons
+                    GlyphName = 'chevron-right'
+                    GlyphSize = 14
+                    Anchors = [akRight, akTop]
+                    GlyphLayout = glRight
+                  end
+                end
+                object ContactMore: TTyPanel
+                  Left = 0
+                  Top = 356
+                  Width = 458
+                  Height = 111
+                  Align = alTop
+                  TabOrder = 3
+                  object ContactMoreRule: TTyPanel
+                    Left = 0
+                    Top = 0
+                    Width = 458
+                    Height = 1
+                    Anchors = [akLeft, akTop, akRight]
+                    StyleClass = 'rule'
+                  end
+                  object ContactMoreHeading: TTyLabel
+                    Left = 0
+                    Top = 11
+                    Width = 458
+                    Height = 27
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'More information'
+                    StyleClass = 'profile-heading'
+                  end
+                  object ContactSourceLabel: TTyLabel
+                    Left = 1
+                    Top = 45
+                    Width = 118
+                    Height = 24
+                    Anchors = [akLeft, akTop]
+                    Caption = 'Source'
+                    StyleClass = 'metadata'
+                  end
+                  object ContactSourceValue: TTyLabel
+                    Left = 119
+                    Top = 45
+                    Width = 337
+                    Height = 24
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Met in a group chat'
+                  end
+                  object ContactAddedLabel: TTyLabel
+                    Left = 1
+                    Top = 77
+                    Width = 118
+                    Height = 24
+                    Anchors = [akLeft, akTop]
+                    Caption = 'Date added'
+                    StyleClass = 'metadata'
+                  end
+                  object ContactAddedValue: TTyLabel
+                    Left = 119
+                    Top = 77
+                    Width = 337
+                    Height = 24
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = '2025-04-19'
+                  end
+                end
+                object ContactActions: TTyPanel
+                  Left = 0
+                  Top = 467
+                  Width = 458
+                  Height = 77
+                  Align = alTop
+                  TabOrder = 4
+                  object ContactActionsRule: TTyPanel
+                    Left = 0
+                    Top = 0
+                    Width = 458
+                    Height = 1
+                    Anchors = [akLeft, akTop, akRight]
+                    StyleClass = 'rule'
+                  end
+                  object StartChatButton: TTyGlyphContainerButton
+                    Left = 74
+                    Top = 15
+                    Width = 94
+                    Height = 53
+                    Caption = 'Message'
+                    StyleClass = 'profile-action profile-action-main'
+                    TabOrder = 0
+                    Cursor = crHandPoint
+                    OnClick = StartChat
+                    IconFont = LucideIcons
+                    GlyphName = 'message-circle'
+                    GlyphSize = 21
+                    Spacing = 4
+                  end
+                  object ContactVoiceButton: TTyGlyphContainerButton
+                    Left = 181
+                    Top = 15
+                    Width = 94
+                    Height = 53
+                    Caption = 'Voice'
+                    StyleClass = 'profile-action'
+                    TabOrder = 1
+                    Cursor = crHandPoint
+                    OnClick = ContactVoiceClick
+                    IconFont = LucideIcons
+                    GlyphName = 'phone'
+                    GlyphSize = 21
+                    Spacing = 4
+                  end
+                  object ContactVideoButton: TTyGlyphContainerButton
+                    Left = 288
+                    Top = 15
+                    Width = 94
+                    Height = 53
+                    Caption = 'Video'
+                    StyleClass = 'profile-action'
+                    TabOrder = 2
+                    Cursor = crHandPoint
+                    OnClick = ContactVideoClick
+                    IconFont = LucideIcons
+                    GlyphName = 'video'
+                    GlyphSize = 21
+                    Spacing = 4
+                  end
+                  object ContactServiceButton: TTyGlyphButton
+                    Left = 145
+                    Top = 18
+                    Width = 168
+                    Height = 41
+                    Caption = 'Latest update'
+                    StyleClass = 'profile-value'
+                    TabOrder = 3
+                    Cursor = crHandPoint
+                    OnClick = ContactServiceClick
+                    IconFont = LucideIcons
+                    GlyphName = 'file-text'
+                    GlyphSize = 16
+                    Visible = False
+                  end
+                end
+              end
+              object ContactOverview: TTyPanel
+                Left = 137
+                Top = 48
+                Width = 458
+                Height = 224
+                Visible = False
+                object ContactOverviewTitle: TTyLabel
+                  Left = 0
+                  Top = 4
+                  Width = 458
+                  Height = 35
+                  Anchors = [akLeft, akTop, akRight]
+                  Caption = 'Contacts'
+                  StyleClass = 'profile-title'
+                end
+                object ContactOverviewRule: TTyPanel
+                  Left = 0
+                  Top = 54
+                  Width = 458
+                  Height = 1
+                  Anchors = [akLeft, akTop, akRight]
+                  StyleClass = 'rule'
+                end
+                object ContactOverviewText: TTyLabel
+                  Left = 1
+                  Top = 68
+                  Width = 456
+                  Height = 56
+                  Anchors = [akLeft, akTop, akRight]
+                  WordWrap = True
+                  Layout = tlTop
+                end
+                object ContactOverviewAction: TTyGlyphButton
+                  Left = 0
+                  Top = 132
+                  Width = 144
+                  Height = 37
+                  Caption = 'Add friends'
+                  StyleClass = 'secondary'
+                  TabOrder = 0
+                  Cursor = crHandPoint
+                  OnClick = ManageContactsClick
+                  IconFont = LucideIcons
+                  GlyphName = 'user-round-plus'
+                  GlyphSize = 16
+                  Visible = False
+                end
+              end
+            end
+          end
+        end
+      end
+      object FavoritesPage: TTyTabSheet
+        Left = 0
+        Top = 0
+        Width = 734
+        Height = 694
+        Caption = 'Favorites'
+        object FavoritesHeader: TTyPanel
+          Left = 0
+          Top = 0
+          Width = 734
+          Height = 66
+          Align = alTop
+          StyleClass = 'header'
+          object FavoritesHeaderTitle: TTyLabel
+            Left = 26
+            Top = 9
+            Width = 682
+            Height = 28
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'All'
+            StyleClass = 'heading'
+          end
+          object FavoritesHeaderSubtitle: TTyLabel
+            Left = 26
+            Top = 38
+            Width = 682
+            Height = 20
+            Anchors = [akLeft, akTop, akRight]
+            StyleClass = 'small'
+          end
+          object FavoritesHeaderRule: TTyPanel
+            Left = 0
+            Top = 65
+            Width = 734
+            Height = 1
+            Align = alBottom
+            StyleClass = 'rule'
+          end
+        end
+        object FavoriteScroll: TTyScrollBox
+          Left = 0
+          Top = 66
+          Width = 734
+          Height = 628
+          Align = alClient
+          TabOrder = 1
+          object FavoriteViewport: TTyScrollContent
+            Left = 1
+            Top = 1
+            Width = 732
+            Height = 626
+            object FavoriteContent: TTyPanel
+              Left = 0
+              Top = 0
+              Width = 732
+              Height = 60
+              Align = alTop
+              object FavoriteStack: TTyPanel
+                Left = 0
+                Top = 0
+                Width = 732
+                Height = 1
+                Align = alTop
+              end
+              object FavoriteEmpty: TTyLabel
+                Left = 26
+                Top = 22
+                Width = 680
+                Height = 28
+                Anchors = [akLeft, akTop, akRight]
+                Caption = 'No saved items in this category'
+                StyleClass = 'small'
+                Visible = False
+              end
+            end
+          end
+        end
+        object FavoriteNoteEditor: TTyPanel
+          Left = 0
+          Top = 66
+          Width = 734
+          Height = 628
+          Align = alClient
+          TabOrder = 2
+          Visible = False
+          object FavoriteNoteHint: TTyLabel
+            Left = 26
+            Top = 14
+            Width = 682
+            Height = 22
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Write your note…'
+            StyleClass = 'metadata'
+          end
+          object FavoriteNoteMemo: TTyMemo
+            Left = 26
+            Top = 44
+            Width = 682
+            Height = 518
+            Anchors = [akLeft, akTop, akRight, akBottom]
+            MaxLength = 4000
+            OnChange = FavoriteNoteChanged
+            TabOrder = 0
+          end
+          object FavoriteNoteCancel: TTyButton
+            Left = 522
+            Top = 575
+            Width = 86
+            Height = 36
+            Anchors = [akRight, akBottom]
+            Caption = 'Cancel'
+            Cursor = crHandPoint
+            OnClick = FavoriteNoteCancelClick
+            StyleClass = 'secondary'
+            TabOrder = 1
+            Tag = 0
+          end
+          object FavoriteNoteSave: TTyButton
+            Left = 618
+            Top = 575
+            Width = 90
+            Height = 36
+            Anchors = [akRight, akBottom]
+            Caption = 'Save note'
+            Cursor = crHandPoint
+            OnClick = FavoriteNoteSaveClick
+            StyleClass = 'primary'
+            TabOrder = 2
+            Tag = 0
+            Enabled = False
+          end
+        end
+      end
+      object DiscoverPage: TTyTabSheet
+        Left = 0
+        Top = 0
+        Width = 734
+        Height = 694
+        Caption = 'Discover'
+        object DiscoverHeader: TTyPanel
+          Left = 0
+          Top = 0
+          Width = 734
+          Height = 54
+          Align = alTop
+          StyleClass = 'header'
+          object DiscoverHeaderTitle: TTyLabel
+            Left = 26
+            Top = 9
+            Width = 682
+            Height = 34
+            Anchors = [akLeft, akTop, akRight]
+            Caption = 'Moments'
+            StyleClass = 'heading'
+          end
+          object DiscoverHeaderRule: TTyPanel
+            Left = 0
+            Top = 53
+            Width = 734
+            Height = 1
+            Align = alBottom
+            StyleClass = 'rule'
+          end
+        end
+        object DiscoverPages: TTyPageControl
+          Left = 0
+          Top = 54
+          Width = 734
+          Height = 640
+          Align = alClient
+          TabHeight = 34
+          ActivePageIndex = 0
+          TabOrder = 1
+          TabStop = False
+          object MomentsPage: TTyTabSheet
+            Left = 0
+            Top = 0
+            Width = 734
+            Height = 604
+            Caption = 'Moments'
+            object MomentScroll: TTyScrollBox
+              Left = 0
+              Top = 0
+              Width = 734
+              Height = 606
+              Align = alClient
+              TabOrder = 0
+              object MomentViewport: TTyScrollContent
+                Left = 1
+                Top = 1
+                Width = 732
+                Height = 604
+                object MomentContent: TTyPanel
+                  Left = 0
+                  Top = 0
+                  Width = 732
+                  Height = 270
+                  Align = alTop
+                  object MomentCoverPanel: TTyPanel
+                    Left = 24
+                    Top = 18
+                    Width = 684
+                    Height = 240
+                    Anchors = [akLeft, akTop, akRight]
+                    StyleClass = 'poster'
+                    object MomentCover: TTyImage
+                      Left = 0
+                      Top = 0
+                      Width = 684
+                      Height = 240
+                      Align = alClient
+                      StyleClass = 'photo'
+                      Stretch = True
+                      OnResize = MomentCoverResize
+                    end
+                    object MomentCoverMissing: TTyLabel
+                      Left = 18
+                      Top = 18
+                      Width = 648
+                      Height = 25
+                      Anchors = [akLeft, akTop, akRight]
+                      Caption = 'Sample photo unavailable'
+                      StyleClass = 'small'
+                      Visible = False
+                    end
+                    object MomentProfileName: TTyLabel
+                      Left = 491
+                      Top = 188
+                      Width = 130
+                      Height = 34
+                      Anchors = [akRight, akBottom]
+                      Caption = 'Chen Yu'
+                      StyleClass = 'cover-profile'
+                      Transparent = False
+                      Alignment = taCenter
+                    end
+                    object MomentProfileAvatar: TTyLabel
+                      Left = 628
+                      Top = 183
+                      Width = 44
+                      Height = 44
+                      Anchors = [akRight, akBottom]
+                      Caption = 'C'
+                      StyleClass = 'avatar-me'
+                      Transparent = False
+                      Alignment = taCenter
+                    end
+                  end
+                  object MomentStack: TTyPanel
+                    Left = 0
+                    Top = 270
+                    Width = 732
+                    Height = 1
+                    Anchors = [akLeft, akTop, akRight]
+                  end
+                end
+              end
+            end
+          end
+          object ChannelsPage: TTyTabSheet
+            Left = 0
+            Top = 0
+            Width = 734
+            Height = 604
+            Caption = 'Channels'
+            object ChannelTabPanel: TTyPanel
+              Left = 0
+              Top = 0
+              Width = 734
+              Height = 61
+              Align = alTop
+              object ChannelLive: TTyButton
+                Left = 24
+                Top = 14
+                Width = 72
+                Height = 33
+                Anchors = [akLeft, akTop]
+                Caption = 'Live'
+                Cursor = crHandPoint
+                OnClick = ChannelTabClick
+                StyleClass = 'chip'
+                TabOrder = 0
+                Tag = 0
+              end
+              object ChannelFollowing: TTyButton
+                Left = 104
+                Top = 14
+                Width = 98
+                Height = 33
+                Anchors = [akLeft, akTop]
+                Caption = 'Following'
+                Cursor = crHandPoint
+                OnClick = ChannelTabClick
+                StyleClass = 'chip'
+                TabOrder = 1
+                Tag = 1
+              end
+              object ChannelFriends: TTyButton
+                Left = 210
+                Top = 14
+                Width = 80
+                Height = 33
+                Anchors = [akLeft, akTop]
+                Caption = 'Friends'
+                Cursor = crHandPoint
+                OnClick = ChannelTabClick
+                StyleClass = 'chip'
+                TabOrder = 2
+                Tag = 2
+              end
+              object ChannelForYou: TTyButton
+                Left = 298
+                Top = 14
+                Width = 82
+                Height = 33
+                Anchors = [akLeft, akTop]
+                Caption = 'For you'
+                Cursor = crHandPoint
+                OnClick = ChannelTabClick
+                StyleClass = 'chip'
+                TabOrder = 3
+                Tag = 3
+              end
+            end
+            object ChannelScroll: TTyScrollBox
+              Left = 0
+              Top = 61
+              Width = 734
+              Height = 545
+              Align = alClient
+              TabOrder = 1
+              object ChannelViewport: TTyScrollContent
+                Left = 1
+                Top = 1
+                Width = 732
+                Height = 543
+                object ChannelContent: TTyPanel
+                  Left = 0
+                  Top = 0
+                  Width = 732
+                  Height = 457
+                  Align = alTop
+                  object ChannelPlayer: TTyPanel
+                    Left = 24
+                    Top = 0
+                    Width = 684
+                    Height = 433
+                    Anchors = [akLeft, akTop, akRight]
+                    StyleClass = 'card'
+                    object ChannelPoster: TTyImage
+                      Left = 0
+                      Top = 0
+                      Width = 684
+                      Height = 248
+                      Anchors = [akLeft, akTop, akRight]
+                      StyleClass = 'photo'
+                      Stretch = True
+                      Proportional = True
+                      Center = True
+                    end
+                    object ChannelMode: TTyLabel
+                      Left = 15
+                      Top = 13
+                      Width = 150
+                      Height = 26
+                      Anchors = [akLeft, akTop]
+                      Caption = 'Local photo preview'
+                      StyleClass = 'cover-profile'
+                      Transparent = False
+                      Alignment = taCenter
+                    end
+                    object ChannelMissingPhoto: TTyLabel
+                      Left = 15
+                      Top = 56
+                      Width = 638
+                      Height = 24
+                      Anchors = [akLeft, akTop, akRight]
+                      Caption = 'Sample photo unavailable'
+                      StyleClass = 'small'
+                      Visible = False
+                    end
+                    object ChannelPlay: TTyGlyphButton
+                      Left = 15
+                      Top = 197
+                      Width = 132
+                      Height = 37
+                      Anchors = [akLeft, akTop]
+                      Caption = 'Play preview'
+                      Cursor = crHandPoint
+                      OnClick = ChannelPlayClick
+                      StyleClass = 'primary'
+                      TabOrder = 0
+                      Tag = 0
+                      IconFont = LucideIcons
+                      GlyphName = 'play'
+                      GlyphSize = 16
+                    end
+                    object ChannelProgress: TTyProgressBar
+                      Left = 16
+                      Top = 264
+                      Width = 552
+                      Height = 8
+                      Anchors = [akLeft, akTop, akRight]
+                      StyleClass = 'playback'
+                      Max = 1000
+                      AnimationsEnabled = False
+                    end
+                    object ChannelTime: TTyLabel
+                      Left = 578
+                      Top = 256
+                      Width = 90
+                      Height = 24
+                      Anchors = [akTop, akRight]
+                      Caption = '00:00 / 00:18'
+                      StyleClass = 'metadata'
+                      Alignment = taRightJustify
+                    end
+                    object ChannelTitle: TTyLabel
+                      Left = 16
+                      Top = 290
+                      Width = 652
+                      Height = 26
+                      Anchors = [akLeft, akTop, akRight]
+                      StyleClass = 'heading'
+                    end
+                    object ChannelPresenter: TTyLabel
+                      Left = 16
+                      Top = 319
+                      Width = 652
+                      Height = 21
+                      Anchors = [akLeft, akTop, akRight]
+                      StyleClass = 'metadata'
+                    end
+                    object ChannelDetails: TTyLabel
+                      Left = 16
+                      Top = 344
+                      Width = 652
+                      Height = 26
+                      Anchors = [akLeft, akTop, akRight]
+                      WordWrap = True
+                    end
+                    object ChannelFollow: TTyGlyphButton
+                      Left = 16
+                      Top = 380
+                      Width = 110
+                      Height = 35
+                      Anchors = [akLeft, akTop]
+                      Caption = 'Follow'
+                      Cursor = crHandPoint
+                      OnClick = ChannelFollowClick
+                      StyleClass = 'secondary'
+                      TabOrder = 1
+                      Tag = 0
+                      IconFont = LucideIcons
+                      GlyphName = 'plus'
+                      GlyphSize = 16
+                    end
+                    object ChannelLike: TTyGlyphButton
+                      Left = 134
+                      Top = 380
+                      Width = 104
+                      Height = 35
+                      Anchors = [akLeft, akTop]
+                      Caption = 'Like'
+                      Cursor = crHandPoint
+                      OnClick = ChannelLikeClick
+                      StyleClass = 'link'
+                      TabOrder = 2
+                      Tag = 0
+                      IconFont = LucideIcons
+                      GlyphName = 'heart'
+                      GlyphSize = 16
+                    end
+                  end
+                  object ChannelEmpty: TTyLabel
+                    Left = 26
+                    Top = 22
+                    Width = 680
+                    Height = 26
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Follow a channel to see it here.'
+                    StyleClass = 'small'
+                    Visible = False
+                  end
+                end
+              end
+            end
+          end
+          object DiscoverSearchPage: TTyTabSheet
+            Left = 0
+            Top = 0
+            Width = 734
+            Height = 604
+            Caption = 'Search'
+            object DiscoverSearchBar: TTyPanel
+              Left = 0
+              Top = 0
+              Width = 734
+              Height = 65
+              Align = alTop
+              object DiscoverSearchEdit: TTyEdit
+                Left = 24
+                Top = 14
+                Width = 562
+                Height = 37
+                Anchors = [akLeft, akTop, akRight]
+                TextHint = 'Search articles, channels and tools'
+                MaxLength = 100
+                OnKeyDown = DiscoverSearchKeyDown
+                TabOrder = 0
+              end
+              object DiscoverSearchButton: TTyGlyphButton
+                Left = 596
+                Top = 14
+                Width = 114
+                Height = 37
+                Anchors = [akRight, akTop]
+                Caption = 'Search'
+                Cursor = crHandPoint
+                OnClick = DiscoverSearchClick
+                StyleClass = 'primary'
+                TabOrder = 1
+                Tag = 0
+                IconFont = LucideIcons
+                GlyphName = 'search'
+                GlyphSize = 16
+              end
+            end
+            object DiscoverResultScroll: TTyScrollBox
+              Left = 0
+              Top = 65
+              Width = 734
+              Height = 541
+              Align = alClient
+              TabOrder = 1
+              object DiscoverResultViewport: TTyScrollContent
+                Left = 1
+                Top = 1
+                Width = 732
+                Height = 539
+                object DiscoverResultContent: TTyPanel
+                  Left = 0
+                  Top = 0
+                  Width = 732
+                  Height = 56
+                  Align = alTop
+                  object DiscoverResultStack: TTyPanel
+                    Left = 0
+                    Top = 0
+                    Width = 732
+                    Height = 1
+                    Align = alTop
+                  end
+                  object DiscoverSearchEmpty: TTyLabel
+                    Left = 26
+                    Top = 16
+                    Width = 680
+                    Height = 28
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'No results found. Try another search.'
+                    StyleClass = 'small'
+                    Visible = False
+                  end
+                end
+              end
+            end
+          end
+          object GamesPage: TTyTabSheet
+            Left = 0
+            Top = 0
+            Width = 734
+            Height = 604
+            Caption = 'Games'
+            object GameScroll: TTyScrollBox
+              Left = 0
+              Top = 0
+              Width = 734
+              Height = 606
+              Align = alClient
+              TabOrder = 0
+              object GameViewport: TTyScrollContent
+                Left = 1
+                Top = 1
+                Width = 732
+                Height = 604
+                object GameStack: TTyPanel
+                  Left = 0
+                  Top = 0
+                  Width = 732
+                  Height = 1
+                  Align = alTop
+                end
+              end
+            end
+            object GamePlayPanel: TTyPanel
+              Left = 0
+              Top = 0
+              Width = 734
+              Height = 606
+              Align = alClient
+              TabOrder = 1
+              Visible = False
+              object GameBack: TTyGlyphButton
+                Left = 24
+                Top = 16
+                Width = 136
+                Height = 34
+                Anchors = [akLeft, akTop]
+                Caption = 'Back to games'
+                Cursor = crHandPoint
+                OnClick = GameBackClick
+                StyleClass = 'link'
+                TabOrder = 0
+                Tag = 0
+                IconFont = LucideIcons
+                GlyphName = 'chevron-left'
+                GlyphSize = 16
+              end
+              object GameTitle: TTyLabel
+                Left = 26
+                Top = 70
+                Width = 682
+                Height = 33
+                Anchors = [akLeft, akTop, akRight]
+                StyleClass = 'title'
+              end
+              object GameQuestion: TTyLabel
+                Left = 26
+                Top = 109
+                Width = 682
+                Height = 42
+                Anchors = [akLeft, akTop, akRight]
+                WordWrap = True
+              end
+              object GameChoice0: TTyButton
+                Left = 24
+                Top = 162
+                Width = 310
+                Height = 37
+                Anchors = [akLeft, akTop]
+                Caption = ''
+                Cursor = crHandPoint
+                OnClick = GameChoiceClick
+                StyleClass = 'choice'
+                TabOrder = 1
+                Tag = 0
+                Alignment = taLeftJustify
+              end
+              object GameChoice1: TTyButton
+                Left = 24
+                Top = 208
+                Width = 310
+                Height = 37
+                Anchors = [akLeft, akTop]
+                Caption = ''
+                Cursor = crHandPoint
+                OnClick = GameChoiceClick
+                StyleClass = 'choice'
+                TabOrder = 2
+                Tag = 1
+                Alignment = taLeftJustify
+              end
+              object GameChoice2: TTyButton
+                Left = 24
+                Top = 254
+                Width = 310
+                Height = 37
+                Anchors = [akLeft, akTop]
+                Caption = ''
+                Cursor = crHandPoint
+                OnClick = GameChoiceClick
+                StyleClass = 'choice'
+                TabOrder = 3
+                Tag = 2
+                Alignment = taLeftJustify
+              end
+              object GameFeedback: TTyLabel
+                Left = 26
+                Top = 311
+                Width = 682
+                Height = 28
+                Anchors = [akLeft, akTop, akRight]
+                StyleClass = 'metadata'
+              end
+            object GamePhoto: TTyImage
+              Left = 24
+              Top = 350
+              Width = 340
+              Height = 164
+              StyleClass = 'photo'
+              Center = True
+              Proportional = True
+              Stretch = True
+              Visible = False
+            end
+            end
+          end
+          object MiniAppsPage: TTyTabSheet
+            Left = 0
+            Top = 0
+            Width = 734
+            Height = 604
+            Caption = 'Mini apps'
+            object MiniAppsScroll: TTyScrollBox
+              Left = 0
+              Top = 0
+              Width = 734
+              Height = 606
+              Align = alClient
+              TabOrder = 0
+              object MiniAppsViewport: TTyScrollContent
+                Left = 1
+                Top = 1
+                Width = 732
+                Height = 604
+                object MiniAppsContent: TTyPanel
+                  Left = 0
+                  Top = 0
+                  Width = 732
+                  Height = 360
+                  Align = alTop
+                  object MiniRecentTitle: TTyLabel
+                    Left = 26
+                    Top = 14
+                    Width = 680
+                    Height = 25
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Recently opened'
+                    StyleClass = 'heading'
+                  end
+                  object MiniRecentEmpty: TTyLabel
+                    Left = 26
+                    Top = 49
+                    Width = 680
+                    Height = 24
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Apps you open appear here.'
+                    StyleClass = 'small'
+                  end
+                  object MiniRecentStack: TTyPanel
+                    Left = 0
+                    Top = 47
+                    Width = 732
+                    Height = 1
+                    Anchors = [akLeft, akTop, akRight]
+                  end
+                  object MiniRecommendedTitle: TTyLabel
+                    Left = 26
+                    Top = 87
+                    Width = 680
+                    Height = 25
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Recommended'
+                    StyleClass = 'heading'
+                  end
+                  object MiniRecommendedStack: TTyPanel
+                    Left = 0
+                    Top = 122
+                    Width = 732
+                    Height = 1
+                    Anchors = [akLeft, akTop, akRight]
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  object ChannelTimer: TTimer
+    Enabled = False
+    Interval = 125
+    OnTimer = ChannelTimerTick
+    Left = 144
+    Top = 672
+  end
+  object LucideIcons: TTyLucideIconFont
+    Left = 24
+    Top = 672
+  end
+  object SaveAttachmentDialog: TTySaveDialog
+    Left = 104
+    Top = 672
+    Title = 'Save attachment'
+    Filter = 'PDF files|*.pdf'
+    DefaultExt = 'pdf'
+    Options = [ofOverwritePrompt, ofPathMustExist]
+  end
+end

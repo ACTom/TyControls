@@ -1,0 +1,804 @@
+object MailWindow: TMailWindow
+  Left = 0
+  Height = 792
+  Top = 0
+  Width = 1232
+  Caption = 'TyControls · Mail'
+  ClientWidth = 1232
+  ClientHeight = 792
+  DefaultMonitor = dmPrimary
+  Position = poWorkAreaCenter
+  ShowInTaskBar = stAlways
+  BorderIcons = [biSystemMenu, biMinimize, biMaximize]
+  KeyPreview = True
+  OnCreate = WindowCreate
+  OnShow = WindowShown
+  OnDestroy = WindowDestroy
+  OnKeyDown = WindowKeyDown
+  TitleBar = WindowChrome
+  TitleHeight = 34
+  object WindowChrome: TTyTitleBar
+    Left = 0
+    Height = 34
+    Top = 0
+    Width = 1232
+    Align = alTop
+    Caption = 'TyControls · Mail'
+    ShowIcon = True
+    TabOrder = 0
+    StyleClass = 'mail-chrome'
+    object ModeButton: TTyGlyphButton
+      Left = 951
+      Height = 26
+      Top = 4
+      Width = 28
+      Align = alRight
+      BorderSpacing.Top = 4
+      BorderSpacing.Right = 7
+      BorderSpacing.Bottom = 4
+      Cursor = crHandPoint
+      IconFont = MailIcons
+      GlyphName = 'moon'
+      GlyphSize = 15
+      ShowCaption = False
+      Hint = 'Switch to dark mode'
+      ShowHint = True
+      StyleClass = 'mail-appearance'
+      TabOrder = 0
+      TabStop = True
+      OnClick = ToggleMode
+    end
+    object AccentPicker: TTyComboBox
+      Left = 986
+      Height = 26
+      Top = 4
+      Width = 96
+      Align = alRight
+      BorderSpacing.Top = 4
+      BorderSpacing.Right = 12
+      BorderSpacing.Bottom = 4
+      DropDownCount = 5
+      Hint = 'Accent color'
+      ShowHint = True
+      Items.Strings = (
+        'Default'
+        'Blue'
+        'Jade'
+        'Violet'
+        'Amber'
+      )
+      ItemIndex = 0
+      StyleClass = 'mail-accent-picker'
+      TabOrder = 1
+      TabStop = True
+      OnChange = AccentChanged
+    end
+  end
+  object Workspace: TTyPanel
+    Left = 0
+    Height = 758
+    Top = 34
+    Width = 1232
+    Caption = ''
+    StyleClass = 'mail-root'
+    Align = alClient
+    TabOrder = 1
+    OnResize = WorkspaceResized
+    object AppHeader: TTyPanel
+      Left = 0
+      Height = 63
+      Top = 0
+      Width = 1232
+      Caption = ''
+      StyleClass = 'mail-header'
+      Align = alTop
+      TabOrder = 0
+      object HeaderBorder: TTyPanel
+        Left = 0
+        Height = 1
+        Top = 62
+        Width = 1232
+        Caption = ''
+        StyleClass = 'mail-line'
+        Align = alBottom
+        TabOrder = 0
+      end
+      object BrandTile: TTyPanel
+        Left = 19
+        Height = 34
+        Top = 14
+        Width = 34
+        Caption = ''
+        StyleClass = 'mail-brand'
+        TabOrder = 1
+        object BrandIcon: TTyCharImage
+          Left = 0
+          Height = 34
+          Top = 0
+          Width = 34
+          IconFont = MailIcons
+          GlyphName = 'mail'
+          GlyphSize = 19
+          StyleClass = 'mail-brand-icon'
+          Align = alClient
+        end
+      end
+      object BrandName: TTyLabel
+        Left = 64
+        Height = 38
+        Top = 12
+        Width = 80
+        AutoSize = False
+        Caption = 'Mail'
+        StyleClass = 'mail-brand-name'
+      end
+      object SearchBox: TTyPanel
+        Left = 209
+        Height = 36
+        Top = 13
+        Width = 534
+        Caption = ''
+        StyleClass = 'mail-search'
+        Constraints.MaxWidth = 534
+        TabOrder = 2
+        object SearchIcon: TTyCharImage
+          Left = 11
+          Height = 20
+          Top = 8
+          Width = 20
+          IconFont = MailIcons
+          GlyphName = 'search'
+          GlyphSize = 17
+          StyleClass = 'mail-search-icon'
+        end
+        object SearchEdit: TTyEdit
+          Left = 36
+          Height = 30
+          Top = 3
+          Width = 463
+          Anchors = [akLeft, akTop, akRight]
+          StyleClass = 'mail-search-input'
+          TextHint = 'Search sender, subject, or message text'
+          TabOrder = 0
+          OnChange = SearchChanged
+          OnEnter = SearchFocusChanged
+          OnExit = SearchFocusChanged
+        end
+        object ClearSearchButton: TTyGlyphButton
+          Left = 500
+          Height = 28
+          Top = 4
+          Width = 28
+          Caption = ''
+          IconFont = MailIcons
+          GlyphName = 'x'
+          GlyphSize = 17
+          Spacing = 8
+          Cursor = crHandPoint
+          StyleClass = 'mail-tool'
+          OnClick = ClearSearch
+          Anchors = [akTop, akRight]
+          ShowCaption = False
+          ShowHint = True
+          Hint = 'Clear search'
+          Visible = False
+          TabOrder = 1
+        end
+      end
+      object AccountBadge: TTyPanel
+        Left = 1121
+        Height = 29
+        Top = 16
+        Width = 29
+        Caption = 'T'
+        StyleClass = 'mail-avatar mail-mint'
+        Anchors = [akTop, akRight]
+        TabOrder = 3
+      end
+      object AccountLabel: TTyLabel
+        Left = 1157
+        Height = 35
+        Top = 13
+        Width = 64
+        AutoSize = False
+        Caption = 'Ting Lin'
+        StyleClass = 'mail-account'
+        Anchors = [akTop, akRight]
+        Hint = 'linting@example.com'
+        ShowHint = True
+      end
+    end
+    object FolderRail: TTyPanel
+      Left = 0
+      Height = 695
+      Top = 63
+      Width = 189
+      Caption = ''
+      StyleClass = 'mail-rail'
+      Align = alLeft
+      Constraints.MaxWidth = 189
+      TabOrder = 1
+      object RailBorder: TTyPanel
+        Left = 188
+        Height = 695
+        Top = 0
+        Width = 1
+        Caption = ''
+        StyleClass = 'mail-line'
+        Anchors = [akTop, akRight, akBottom]
+        TabOrder = 0
+      end
+      object WriteButton: TTyGlyphButton
+        Left = 15
+        Height = 42
+        Top = 18
+        Width = 158
+        Caption = 'Compose'
+        IconFont = MailIcons
+        GlyphName = 'square-pen'
+        GlyphSize = 17
+        Spacing = 8
+        Cursor = crHandPoint
+        StyleClass = 'mail-primary'
+        OnClick = WriteMail
+        Anchors = [akLeft, akTop, akRight]
+        ShowHint = True
+        Hint = 'Compose (Ctrl+N)'
+        TabOrder = 1
+      end
+      object FolderScroll: TTyScrollBox
+        Left = 0
+        Height = 561
+        Top = 78
+        Width = 188
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        StyleClass = 'mail-folder-scroll'
+        TabOrder = 2
+        object FolderContents: TTyPanel
+          Left = 0
+          Height = 270
+          Top = 0
+          Width = 188
+          Caption = ''
+          StyleClass = 'mail-rail'
+          TabOrder = 0
+          object FolderLabel: TTyLabel
+            Left = 23
+            Height = 23
+            Top = 2
+            Width = 154
+            AutoSize = False
+            Caption = 'Folders'
+            StyleClass = 'mail-rail-label'
+            Anchors = [akLeft, akTop, akRight]
+          end
+          object InboxButton: TTyGlyphButton
+            Left = 12
+            Height = 36
+            Top = 30
+            Width = 164
+            Caption = 'Inbox'
+            IconFont = MailIcons
+            GlyphName = 'inbox'
+            GlyphSize = 17
+            Spacing = 8
+            Cursor = crHandPoint
+            StyleClass = 'mail-folder mail-folder-current'
+            OnClick = FolderClick
+            Tag = 0
+            Alignment = taLeftJustify
+            BadgePosition = bpTopRight
+            Anchors = [akLeft, akTop, akRight]
+            TabOrder = 0
+          end
+          object StarredButton: TTyGlyphButton
+            Left = 12
+            Height = 36
+            Top = 70
+            Width = 164
+            Caption = 'Starred'
+            IconFont = MailIcons
+            GlyphName = 'star'
+            GlyphSize = 17
+            Spacing = 8
+            Cursor = crHandPoint
+            StyleClass = 'mail-folder'
+            OnClick = FolderClick
+            Tag = 1
+            Alignment = taLeftJustify
+            BadgePosition = bpTopRight
+            Anchors = [akLeft, akTop, akRight]
+            TabOrder = 1
+          end
+          object DraftsButton: TTyGlyphButton
+            Left = 12
+            Height = 36
+            Top = 110
+            Width = 164
+            Caption = 'Drafts'
+            IconFont = MailIcons
+            GlyphName = 'file-text'
+            GlyphSize = 17
+            Spacing = 8
+            Cursor = crHandPoint
+            StyleClass = 'mail-folder'
+            OnClick = FolderClick
+            Tag = 2
+            Alignment = taLeftJustify
+            BadgePosition = bpTopRight
+            Anchors = [akLeft, akTop, akRight]
+            TabOrder = 2
+          end
+          object SentButton: TTyGlyphButton
+            Left = 12
+            Height = 36
+            Top = 150
+            Width = 164
+            Caption = 'Sent'
+            IconFont = MailIcons
+            GlyphName = 'send'
+            GlyphSize = 17
+            Spacing = 8
+            Cursor = crHandPoint
+            StyleClass = 'mail-folder'
+            OnClick = FolderClick
+            Tag = 3
+            Alignment = taLeftJustify
+            BadgePosition = bpTopRight
+            Anchors = [akLeft, akTop, akRight]
+            TabOrder = 3
+          end
+          object ArchiveButton: TTyGlyphButton
+            Left = 12
+            Height = 36
+            Top = 190
+            Width = 164
+            Caption = 'Archive'
+            IconFont = MailIcons
+            GlyphName = 'archive'
+            GlyphSize = 17
+            Spacing = 8
+            Cursor = crHandPoint
+            StyleClass = 'mail-folder'
+            OnClick = FolderClick
+            Tag = 4
+            Alignment = taLeftJustify
+            BadgePosition = bpTopRight
+            Anchors = [akLeft, akTop, akRight]
+            TabOrder = 4
+          end
+          object TrashButton: TTyGlyphButton
+            Left = 12
+            Height = 36
+            Top = 230
+            Width = 164
+            Caption = 'Trash'
+            IconFont = MailIcons
+            GlyphName = 'trash-2'
+            GlyphSize = 17
+            Spacing = 8
+            Cursor = crHandPoint
+            StyleClass = 'mail-folder'
+            OnClick = FolderClick
+            Tag = 5
+            Alignment = taLeftJustify
+            BadgePosition = bpTopRight
+            Anchors = [akLeft, akTop, akRight]
+            TabOrder = 5
+          end
+        end
+      end
+      object FolderFooter: TTyPanel
+        Left = 0
+        Height = 52
+        Top = 643
+        Width = 188
+        Caption = ''
+        StyleClass = 'mail-rail'
+        Anchors = [akLeft, akRight, akBottom]
+        TabOrder = 3
+        object FooterBorder: TTyPanel
+          Left = 18
+          Height = 1
+          Top = 0
+          Width = 152
+          Caption = ''
+          StyleClass = 'mail-line'
+          Anchors = [akLeft, akTop, akRight]
+          TabOrder = 0
+        end
+        object LocalIcon: TTyCharImage
+          Left = 21
+          Height = 17
+          Top = 16
+          Width = 17
+          IconFont = MailIcons
+          GlyphName = 'hard-drive'
+          GlyphSize = 15
+          StyleClass = 'mail-local-icon'
+        end
+        object LocalLabel: TTyLabel
+          Left = 46
+          Height = 28
+          Top = 11
+          Width = 134
+          AutoSize = False
+          Caption = 'Demo mailbox'
+          StyleClass = 'mail-local'
+          Anchors = [akLeft, akTop, akRight]
+        end
+      end
+    end
+    object MessageList: TTyPanel
+      Left = 189
+      Height = 695
+      Top = 63
+      Width = 378
+      Caption = ''
+      StyleClass = 'mail-list'
+      Align = alLeft
+      Constraints.MaxWidth = 378
+      TabOrder = 2
+      object ListBorder: TTyPanel
+        Left = 377
+        Height = 695
+        Top = 0
+        Width = 1
+        Caption = ''
+        StyleClass = 'mail-line'
+        Anchors = [akTop, akRight, akBottom]
+        TabOrder = 0
+      end
+      object ListHeaderBorder: TTyPanel
+        Left = 0
+        Height = 1
+        Top = 84
+        Width = 377
+        Caption = ''
+        StyleClass = 'mail-line'
+        Anchors = [akLeft, akTop, akRight]
+        TabOrder = 1
+      end
+      object ListTitle: TTyLabel
+        Left = 17
+        Height = 33
+        Top = 9
+        Width = 238
+        AutoSize = False
+        Caption = 'Inbox'
+        StyleClass = 'mail-list-title'
+        Anchors = [akLeft, akTop, akRight]
+      end
+      object ListCount: TTyLabel
+        Left = 260
+        Height = 28
+        Top = 12
+        Width = 102
+        AutoSize = False
+        Caption = ''
+        StyleClass = 'mail-meta'
+        Anchors = [akTop, akRight]
+        Alignment = taRightJustify
+      end
+      object AllFilter: TTyButton
+        Left = 16
+        Height = 29
+        Top = 45
+        Width = 51
+        Caption = 'All'
+        StyleClass = 'mail-filter mail-filter-current'
+        TabOrder = 2
+        OnClick = FilterClick
+      end
+      object UnreadFilter: TTyButton
+        Left = 72
+        Height = 29
+        Top = 45
+        Width = 66
+        Caption = 'Unread'
+        StyleClass = 'mail-filter'
+        TabOrder = 3
+        OnClick = FilterClick
+      end
+      object MessageTree: TTyTreeView
+        Left = 0
+        Height = 610
+        Top = 85
+        Width = 377
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        StyleClass = 'mail-rows'
+        TabOrder = 4
+        TabStop = True
+        Options = [toFullRowSelect, toOwnerDraw]
+        DefaultNodeHeight = 79
+        HideSelection = False
+        ShowRoot = False
+        ShowButtons = False
+        ShowTreeLines = False
+        ScrollBars = ssAutoVertical
+        EmptyListMessage = 'No messages'
+        OnDrawNode = DrawMessage
+        OnChange = SelectMessage
+        OnNodeClick = SelectMessage
+        OnKeyDown = ListKeyDown
+      end
+    end
+    object ReaderPane: TTyPanel
+      Left = 567
+      Height = 695
+      Top = 63
+      Width = 665
+      Caption = ''
+      StyleClass = 'mail-reader'
+      Align = alClient
+      TabOrder = 3
+      object ReaderToolbar: TTyPanel
+        Left = 0
+        Height = 52
+        Top = 0
+        Width = 665
+        Caption = ''
+        StyleClass = 'mail-tools'
+        Align = alTop
+        TabOrder = 0
+        object ReaderToolbarBorder: TTyPanel
+          Left = 0
+          Height = 1
+          Top = 51
+          Width = 665
+          Caption = ''
+          StyleClass = 'mail-line'
+          Align = alBottom
+          TabOrder = 0
+        end
+        object ActionNotice: TTyLabel
+          Left = 24
+          Height = 32
+          Top = 9
+          Width = 464
+          AutoSize = False
+          Caption = ''
+          StyleClass = 'mail-notice'
+          Anchors = [akLeft, akTop, akRight]
+        end
+        object StarAction: TTyGlyphButton
+          Left = 503
+          Height = 32
+          Top = 9
+          Width = 34
+          Caption = ''
+          IconFont = MailIcons
+          GlyphName = 'star'
+          GlyphSize = 17
+          Spacing = 8
+          Cursor = crHandPoint
+          StyleClass = 'mail-tool'
+          OnClick = RunAction
+          Tag = 0
+          Hint = 'Add star'
+          ShowHint = True
+          ShowCaption = False
+          Anchors = [akTop, akRight]
+          TabOrder = 0
+        end
+        object ReadAction: TTyGlyphButton
+          Left = 540
+          Height = 32
+          Top = 9
+          Width = 34
+          Caption = ''
+          IconFont = MailIcons
+          GlyphName = 'mail'
+          GlyphSize = 17
+          Spacing = 8
+          Cursor = crHandPoint
+          StyleClass = 'mail-tool'
+          OnClick = RunAction
+          Tag = 1
+          Hint = 'Mark as unread'
+          ShowHint = True
+          ShowCaption = False
+          Anchors = [akTop, akRight]
+          TabOrder = 1
+        end
+        object FileAction: TTyGlyphButton
+          Left = 577
+          Height = 32
+          Top = 9
+          Width = 34
+          Caption = ''
+          IconFont = MailIcons
+          GlyphName = 'archive'
+          GlyphSize = 17
+          Spacing = 8
+          Cursor = crHandPoint
+          StyleClass = 'mail-tool'
+          OnClick = RunAction
+          Tag = 2
+          Hint = 'Archive'
+          ShowHint = True
+          ShowCaption = False
+          Anchors = [akTop, akRight]
+          TabOrder = 2
+        end
+        object TrashAction: TTyGlyphButton
+          Left = 614
+          Height = 32
+          Top = 9
+          Width = 34
+          Caption = ''
+          IconFont = MailIcons
+          GlyphName = 'trash-2'
+          GlyphSize = 17
+          Spacing = 8
+          Cursor = crHandPoint
+          StyleClass = 'mail-tool mail-delete'
+          OnClick = RunAction
+          Tag = 3
+          Hint = 'Move to Trash'
+          ShowHint = True
+          ShowCaption = False
+          Anchors = [akTop, akRight]
+          TabOrder = 3
+        end
+      end
+      object EmptyReader: TTyEmpty
+        Left = 0
+        Height = 643
+        Top = 52
+        Width = 665
+        Align = alClient
+        StyleClass = 'mail-empty'
+        Description = 'This folder is empty'
+        Visible = False
+        TabOrder = 2
+      end
+      object ReaderScroll: TTyScrollBox
+        Left = 0
+        Height = 643
+        Top = 52
+        Width = 665
+        Align = alClient
+        StyleClass = 'mail-reader-scroll'
+        TabOrder = 1
+        object MessageSheet: TTyPanel
+          Left = 30
+          Height = 404
+          Top = 25
+          Width = 590
+          Caption = ''
+          StyleClass = 'mail-reader'
+          TabOrder = 0
+          object MessageSubject: TTyLabel
+            Left = 0
+            Height = 32
+            Top = 0
+            Width = 590
+            AutoSize = False
+            Caption = 'Message subject'
+            StyleClass = 'mail-subject'
+            Align = alTop
+            BorderSpacing.Bottom = 14
+            WordWrap = True
+            Layout = tlTop
+          end
+          object LetterHeader: TTyPanel
+            Left = 0
+            Height = 58
+            Top = 46
+            Width = 590
+            Caption = ''
+            StyleClass = 'mail-reader'
+            Align = alTop
+            TabOrder = 0
+            object SenderAvatar: TTyPanel
+              Left = 0
+              Height = 39
+              Top = 2
+              Width = 39
+              Caption = 'Q'
+              StyleClass = 'mail-avatar mail-mint'
+              TabOrder = 0
+            end
+            object SenderLabel: TTyLabel
+              Left = 52
+              Height = 21
+              Top = 0
+              Width = 47
+              AutoSize = False
+              Caption = 'From'
+              StyleClass = 'mail-sender'
+            end
+            object SenderAddress: TTyLabel
+              Left = 99
+              Height = 21
+              Top = 0
+              Width = 491
+              AutoSize = False
+              Caption = '<name@example.com>'
+              StyleClass = 'mail-meta'
+            end
+            object RecipientLabel: TTyLabel
+              Left = 52
+              Height = 21
+              Top = 23
+              Width = 387
+              AutoSize = False
+              Caption = 'To'
+              StyleClass = 'mail-meta'
+              ShowHint = True
+            end
+            object DateLabel: TTyLabel
+              Left = 442
+              Height = 21
+              Top = 23
+              Width = 148
+              AutoSize = False
+              Caption = ''
+              StyleClass = 'mail-meta'
+              Anchors = [akTop, akRight]
+              Alignment = taRightJustify
+            end
+          end
+          object LetterLine: TTyPanel
+            Left = 0
+            Height = 1
+            Top = 104
+            Width = 590
+            Caption = ''
+            StyleClass = 'mail-line'
+            Align = alTop
+            BorderSpacing.Bottom = 23
+            TabOrder = 1
+          end
+          object MessageBody: TTyMemo
+            Left = 0
+            Height = 186
+            Top = 128
+            Width = 590
+            Align = alTop
+            StyleClass = 'mail-body'
+            TabOrder = 2
+            ReadOnly = True
+            WordWrap = True
+            ScrollBars = ssAutoVertical
+          end
+          object ReplyRow: TTyPanel
+            Left = 0
+            Height = 52
+            Top = 337
+            Width = 590
+            Caption = ''
+            StyleClass = 'mail-reader'
+            Align = alTop
+            BorderSpacing.Top = 23
+            TabOrder = 3
+            object ReplyButton: TTyGlyphButton
+              Left = 0
+              Height = 35
+              Top = 0
+              Width = 109
+              Caption = 'Reply'
+              IconFont = MailIcons
+              GlyphName = 'reply'
+              GlyphSize = 17
+              Spacing = 8
+              Cursor = crHandPoint
+              StyleClass = 'mail-quiet'
+              OnClick = ReplyOrEdit
+              TabOrder = 0
+            end
+          end
+        end
+      end
+    end
+  end
+  object MailIcons: TTyLucideIconFont
+    left = 1072
+    top = 40
+  end
+  object Hints: TTyHint
+    left = 1104
+    top = 40
+  end
+end

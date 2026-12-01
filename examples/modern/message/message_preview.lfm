@@ -1,0 +1,222 @@
+object MessagePreviewForm: TMessagePreviewForm
+  Left = 0
+  Top = 0
+  Width = 654
+  Height = 476
+  Caption = 'Preview'
+  ClientWidth = 654
+  ClientHeight = 476
+  BorderIcons = [biSystemMenu]
+  Position = poOwnerFormCenter
+  Resizable = False
+  ShowInTaskBar = stNever
+  TitleBar = WindowBar
+  TitleHeight = 36
+  OnCreate = FormCreate
+  LCLVersion = '4.4.0.0'
+  object WindowBar: TTyTitleBar
+    Left = 0
+    Top = 0
+    Width = 654
+    Height = 36
+    Align = alTop
+    Caption = 'Preview'
+    ShowMinimize = False
+    ShowMaximize = False
+    TabOrder = 0
+  end
+  object Footer: TTyPanel
+    Left = 0
+    Top = 416
+    Width = 654
+    Height = 60
+    Align = alBottom
+    TabOrder = 2
+    StyleClass = 'header'
+    object FooterRule: TTyPanel
+      Left = 0
+      Top = 0
+      Width = 654
+      Height = 1
+      Align = alTop
+      StyleClass = 'rule'
+    end
+    object ToggleFavoriteButton: TTyButton
+      Left = 16
+      Top = 12
+      Width = 110
+      Height = 34
+      Caption = 'Unsave'
+      ModalResult = 4
+      TabOrder = 0
+    end
+    object SaveButton: TTyButton
+      Left = 442
+      Top = 12
+      Width = 94
+      Height = 34
+      Anchors = [akTop, akRight]
+      Caption = 'Save as…'
+      ModalResult = 6
+      TabOrder = 1
+    end
+    object CloseButton: TTyButton
+      Left = 546
+      Top = 12
+      Width = 92
+      Height = 34
+      Anchors = [akTop, akRight]
+      Caption = 'Close'
+      ModalResult = 11
+      StyleClass = 'primary'
+      Default = True
+      Cancel = True
+      TabOrder = 2
+    end
+  end
+  object PreviewPages: TTyPageControl
+    Left = 0
+    Top = 36
+    Width = 654
+    Height = 380
+    Align = alClient
+    TabOrder = 1
+    TabHeight = 34
+    TabStop = False
+    ActivePageIndex = 0
+    object PhotoPage: TTyTabSheet
+      Left = 0
+      Top = 0
+      Width = 654
+      Height = 346
+      Caption = 'Photos'
+      object PhotoImage: TTyImage
+        Left = 16
+        Top = 10
+        Width = 622
+        Height = 299
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        StyleClass = 'photo'
+        Center = True
+        Proportional = True
+        Stretch = True
+      end
+      object MissingPhoto: TTyLabel
+        Left = 28
+        Top = 22
+        Width = 560
+        Height = 26
+        Visible = False
+        Caption = 'Sample photo unavailable'
+        StyleClass = 'small'
+      end
+      object PhotoDetail: TTyLabel
+        Left = 20
+        Top = 312
+        Width = 610
+        Height = 24
+        Anchors = [akLeft, akRight, akBottom]
+        Caption = 'Photo from Lin Zhixia’s chat'
+        StyleClass = 'small'
+      end
+    end
+    object FilePage: TTyTabSheet
+      Left = 0
+      Top = 0
+      Width = 654
+      Height = 346
+      Caption = 'Files'
+      object FileSummary: TTyPanel
+        Left = 0
+        Top = 0
+        Width = 654
+        Height = 228
+        Align = alTop
+        object FileIcon: TTyCharImage
+          Left = 16
+          Top = 12
+          Width = 38
+          Height = 38
+          StyleClass = 'document'
+          IconFont = LucideIcons
+          GlyphName = 'file-text'
+          GlyphSize = 25
+        end
+        object FileName: TTyLabel
+          Left = 65
+          Top = 11
+          Width = 570
+          Height = 27
+          Anchors = [akLeft, akTop, akRight]
+          Caption = 'Hillside Walk.pdf'
+          StyleClass = 'heading'
+        end
+        object FileMeta: TTyLabel
+          Left = 66
+          Top = 41
+          Width = 560
+          Height = 19
+          Anchors = [akLeft, akTop, akRight]
+          Caption = 'PDF · 1 page'
+          StyleClass = 'small'
+        end
+        object FileIntro: TTyLabel
+          Left = 28
+          Top = 74
+          Width = 598
+          Height = 27
+          Anchors = [akLeft, akTop, akRight]
+          Caption = 'From the old gate to the hillside tree.'
+        end
+        object FileSteps: TTyLabel
+          Left = 28
+          Top = 109
+          Width = 598
+          Height = 72
+          Layout = tlTop
+          WordWrap = True
+          Anchors = [akLeft, akTop, akRight]
+          Caption = '10:00  Meet at the old gate'
+        end
+        object FileNote: TTyLabel
+          Left = 28
+          Top = 185
+          Width = 598
+          Height = 24
+          Anchors = [akLeft, akTop, akRight]
+          Caption = 'Bring water and shoes for the grass trail.'
+          StyleClass = 'small'
+        end
+      end
+    end
+    object TextPage: TTyTabSheet
+      Left = 0
+      Top = 0
+      Width = 654
+      Height = 346
+      Caption = 'Text'
+      object TextSummary: TTyPanel
+        Left = 0
+        Top = 0
+        Width = 654
+        Height = 282
+        Align = alTop
+        object PreviewText: TTyMemo
+          Left = 16
+          Top = 13
+          Width = 622
+          Height = 255
+          ReadOnly = True
+          WordWrap = True
+          Anchors = [akLeft, akTop, akRight, akBottom]
+          StyleClass = 'preview'
+          TabOrder = 0
+        end
+      end
+    end
+  end
+  object LucideIcons: TTyLucideIconFont
+    Left = 24
+    Top = 380
+  end
+end

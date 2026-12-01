@@ -1,0 +1,377 @@
+object MessageContactDialog: TMessageContactDialog
+  Left = 0
+  Top = 0
+  Width = 480
+  Height = 356
+  Caption = 'Add friends'
+  ClientWidth = 480
+  ClientHeight = 356
+  BorderIcons = [biSystemMenu]
+  Position = poOwnerFormCenter
+  Resizable = False
+  ShowInTaskBar = stNever
+  TitleBar = WindowBar
+  TitleHeight = 36
+  OnCreate = FormCreate
+  LCLVersion = '4.4.0.0'
+  object WindowBar: TTyTitleBar
+    Left = 0
+    Top = 0
+    Width = 480
+    Height = 36
+    Align = alTop
+    Caption = 'Add friends'
+    ShowMinimize = False
+    ShowMaximize = False
+    TabOrder = 0
+  end
+  object Footer: TTyPanel
+    Left = 0
+    Top = 295
+    Width = 480
+    Height = 61
+    Align = alBottom
+    TabOrder = 2
+    StyleClass = 'header'
+    object FooterRule: TTyPanel
+      Left = 0
+      Top = 0
+      Width = 480
+      Height = 1
+      Align = alTop
+      StyleClass = 'rule'
+    end
+    object CancelButton: TTyButton
+      Left = 195
+      Top = 13
+      Width = 128
+      Height = 35
+      Caption = 'Cancel'
+      StyleClass = 'secondary'
+      TabOrder = 0
+      Cursor = crHandPoint
+      Anchors = [akRight, akTop]
+      Cancel = True
+      ModalResult = 2
+    end
+    object ConfirmButton: TTyButton
+      Left = 332
+      Top = 13
+      Width = 128
+      Height = 35
+      Caption = 'Add to contacts'
+      StyleClass = 'primary'
+      TabOrder = 1
+      Cursor = crHandPoint
+      Anchors = [akRight, akTop]
+      ModalResult = 1
+      Enabled = False
+    end
+  end
+  object DialogPages: TTyPageControl
+    Left = 0
+    Top = 36
+    Width = 480
+    Height = 259
+    Align = alClient
+    TabHeight = 32
+    TabOrder = 1
+    ActivePageIndex = 0
+    TabStop = False
+    object AddPage: TTyTabSheet
+      Left = 0
+      Top = 0
+      Width = 480
+      Height = 227
+      Caption = 'Add friends'
+      object AddIntro: TTyLabel
+        Left = 20
+        Top = 11
+        Width = 440
+        Height = 27
+        Anchors = [akLeft, akTop, akRight]
+        Caption = 'Look up a local account or phone number.'
+      end
+      object LookupEdit: TTyEdit
+        Left = 20
+        Top = 46
+        Width = 324
+        Height = 38
+        TabOrder = 0
+        Anchors = [akLeft, akTop, akRight]
+        TextHint = 'Account ID or phone number'
+        MaxLength = 100
+        OnChange = LookupChanged
+        OnKeyDown = LookupKeyDown
+      end
+      object LookupButton: TTyGlyphButton
+        Left = 354
+        Top = 46
+        Width = 106
+        Height = 38
+        Caption = 'Search'
+        StyleClass = 'secondary'
+        TabOrder = 1
+        Cursor = crHandPoint
+        OnClick = FindContact
+        IconFont = LucideIcons
+        GlyphName = 'search'
+        GlyphSize = 16
+        Anchors = [akRight, akTop]
+      end
+      object AddHint: TTyLabel
+        Left = 20
+        Top = 99
+        Width = 440
+        Height = 26
+        Anchors = [akLeft, akTop, akRight]
+        Caption = 'Try miao.jun or 555-0106.'
+        StyleClass = 'metadata'
+      end
+      object LookupStatus: TTyLabel
+        Left = 20
+        Top = 152
+        Width = 440
+        Height = 40
+        Anchors = [akLeft, akTop, akRight]
+        Caption = 'Search for an account to add.'
+        StyleClass = 'small'
+        WordWrap = True
+      end
+      object AddMatch: TTyPanel
+        Left = 20
+        Top = 149
+        Width = 440
+        Height = 83
+        Visible = False
+        StyleClass = 'card'
+        object AddAvatar: TTyLabel
+          Left = 13
+          Top = 15
+          Width = 48
+          Height = 48
+          Anchors = [akLeft, akTop]
+          StyleClass = 'avatar-amber'
+          Transparent = False
+          Alignment = taCenter
+        end
+        object AddName: TTyLabel
+          Left = 74
+          Top = 10
+          Width = 345
+          Height = 27
+          Anchors = [akLeft, akTop, akRight]
+          StyleClass = 'row-title'
+        end
+        object AddAccount: TTyLabel
+          Left = 74
+          Top = 39
+          Width = 345
+          Height = 19
+          Anchors = [akLeft, akTop, akRight]
+          StyleClass = 'metadata'
+        end
+        object AddMatchStatus: TTyLabel
+          Left = 74
+          Top = 58
+          Width = 345
+          Height = 18
+          Anchors = [akLeft, akTop, akRight]
+          StyleClass = 'small'
+        end
+      end
+    end
+    object NotePage: TTyTabSheet
+      Left = 0
+      Top = 0
+      Width = 480
+      Height = 227
+      Caption = 'Edit note'
+      object NoteSubject: TTyLabel
+        Left = 20
+        Top = 15
+        Width = 440
+        Height = 32
+        Anchors = [akLeft, akTop, akRight]
+        StyleClass = 'heading'
+      end
+      object NoteEdit: TTyEdit
+        Left = 20
+        Top = 62
+        Width = 440
+        Height = 38
+        Anchors = [akLeft, akTop, akRight]
+        TextHint = 'Enter a note'
+        MaxLength = 64
+        TabOrder = 0
+      end
+      object NoteHint: TTyLabel
+        Left = 20
+        Top = 113
+        Width = 440
+        Height = 37
+        Anchors = [akLeft, akTop, akRight]
+        Caption = 'The note appears under the contact’s name in your directory.'
+        StyleClass = 'metadata'
+        WordWrap = True
+      end
+    end
+    object PermissionsPage: TTyTabSheet
+      Left = 0
+      Top = 0
+      Width = 480
+      Height = 227
+      Caption = 'Permissions'
+      object PermissionsSubject: TTyLabel
+        Left = 20
+        Top = 15
+        Width = 440
+        Height = 32
+        Anchors = [akLeft, akTop, akRight]
+        StyleClass = 'heading'
+      end
+      object AllowMomentsOption: TTyRadioButton
+        Left = 20
+        Top = 62
+        Width = 440
+        Height = 38
+        Anchors = [akLeft, akTop, akRight]
+        TabOrder = 0
+        Caption = 'Chat and Moments'
+        Checked = True
+      end
+      object ChatOnlyOption: TTyRadioButton
+        Left = 20
+        Top = 104
+        Width = 440
+        Height = 38
+        Anchors = [akLeft, akTop, akRight]
+        TabOrder = 1
+        Caption = 'Chat only'
+      end
+      object PermissionsHint: TTyLabel
+        Left = 20
+        Top = 153
+        Width = 440
+        Height = 46
+        Anchors = [akLeft, akTop, akRight]
+        Caption = 'Chat only hides this contact’s Moments in the directory.'
+        StyleClass = 'metadata'
+        WordWrap = True
+      end
+    end
+    object DetailsPage: TTyTabSheet
+      Left = 0
+      Top = 0
+      Width = 480
+      Height = 227
+      Caption = 'Contact profile'
+      object ProfileAvatar: TTyLabel
+        Left = 20
+        Top = 13
+        Width = 48
+        Height = 48
+        Anchors = [akLeft, akTop]
+        StyleClass = 'avatar-sage'
+        Transparent = False
+        Alignment = taCenter
+      end
+      object ProfileName: TTyLabel
+        Left = 81
+        Top = 12
+        Width = 370
+        Height = 28
+        Anchors = [akLeft, akTop, akRight]
+        StyleClass = 'heading'
+      end
+      object ProfileID: TTyLabel
+        Left = 81
+        Top = 42
+        Width = 370
+        Height = 19
+        Anchors = [akLeft, akTop, akRight]
+        StyleClass = 'metadata'
+      end
+      object ProfileRule: TTyPanel
+        Left = 0
+        Top = 73
+        Width = 480
+        Height = 1
+        Anchors = [akLeft, akTop, akRight]
+        StyleClass = 'rule'
+      end
+      object ProfileNoteLabel: TTyLabel
+        Left = 20
+        Top = 83
+        Width = 132
+        Height = 22
+        Anchors = [akLeft, akTop]
+        Caption = 'Note'
+        StyleClass = 'metadata'
+      end
+      object ProfileNote: TTyLabel
+        Left = 155
+        Top = 83
+        Width = 305
+        Height = 22
+        Anchors = [akLeft, akTop, akRight]
+      end
+      object ProfileRegionLabel: TTyLabel
+        Left = 20
+        Top = 112
+        Width = 132
+        Height = 22
+        Anchors = [akLeft, akTop]
+        Caption = 'Region'
+        StyleClass = 'metadata'
+      end
+      object ProfileRegion: TTyLabel
+        Left = 155
+        Top = 112
+        Width = 305
+        Height = 22
+        Anchors = [akLeft, akTop, akRight]
+      end
+      object ProfileBioLabel: TTyLabel
+        Left = 20
+        Top = 141
+        Width = 132
+        Height = 22
+        Anchors = [akLeft, akTop]
+        Caption = 'Bio'
+        StyleClass = 'metadata'
+      end
+      object ProfileBio: TTyLabel
+        Left = 155
+        Top = 139
+        Width = 305
+        Height = 40
+        Anchors = [akLeft, akTop, akRight]
+        WordWrap = True
+        Layout = tlTop
+      end
+      object ProfileGroupsLabel: TTyLabel
+        Left = 20
+        Top = 185
+        Width = 132
+        Height = 23
+        Anchors = [akLeft, akTop]
+        Caption = 'Shared groups'
+        StyleClass = 'metadata'
+      end
+      object ProfileGroups: TTyLabel
+        Left = 155
+        Top = 181
+        Width = 305
+        Height = 42
+        Anchors = [akLeft, akTop, akRight]
+        WordWrap = True
+        Layout = tlTop
+      end
+    end
+  end
+  object LucideIcons: TTyLucideIconFont
+    Left = 24
+    Top = 292
+  end
+end

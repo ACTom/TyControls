@@ -1,0 +1,254 @@
+msgid ""
+msgstr ""
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: tboardform.caption tboardform.windowbar.caption
+msgid "TyControls · Project Board"
+msgstr "TyControls · 项目看板"
+
+#: tboardform.projecttitle.caption
+msgid "Website refresh"
+msgstr "网站改版"
+
+#: tboardform.searchedit.texthint
+msgid "Search tasks"
+msgstr "搜索任务"
+
+#: board_task_dialog.rsnewtask tboardform.addbutton.caption
+msgid "New task"
+msgstr "新建任务"
+
+#: board_task_dialog.rsedittask tboardtaskdialog.caption tboardtaskdialog.windowbar.caption
+msgid "Edit task"
+msgstr "编辑任务"
+
+#: tboardform.statuslabel.caption
+msgid "0 tasks"
+msgstr "0 项任务"
+
+#: tboardtaskdialog.namelabel.caption
+msgid "Task title"
+msgstr "任务标题"
+
+#: tboardtaskdialog.detailslabel.caption
+msgid "Description"
+msgstr "说明"
+
+#: tboardtaskdialog.statuslabel.caption
+msgid "Status"
+msgstr "状态"
+
+#: tboardtaskdialog.ownerlabel.caption
+msgid "Assignee"
+msgstr "负责人"
+
+#: tboardtaskdialog.taglabel.caption
+msgid "Tag"
+msgstr "标签"
+
+#: tboardtaskdialog.checklistlabel.caption
+msgid "Checklist"
+msgstr "检查项"
+
+#: tboardtaskdialog.cancelbutton.caption
+msgid "Cancel"
+msgstr "取消"
+
+#: tboardtaskdialog.savebutton.caption
+msgid "Save task"
+msgstr "保存任务"
+
+#: tboardform.accentpicker.hint
+msgid "Accent color"
+msgstr "主题色"
+
+#: board_window.rsalllabels
+msgid "All tags"
+msgstr "全部标签"
+
+#: board_window.rsdefaultaccent
+msgid "Default"
+msgstr "默认"
+
+#: board_window.rsoceanaccent
+msgid "Ocean"
+msgstr "海蓝"
+
+#: board_window.rsfernaccent
+msgid "Fern"
+msgstr "蕨绿"
+
+#: board_window.rsplumaccent
+msgid "Plum"
+msgstr "梅紫"
+
+#: board_window.rsuselight
+msgid "Switch to light mode"
+msgstr "切换为浅色模式"
+
+#: board_window.rsusedark tboardform.modebutton.hint
+msgid "Switch to dark mode"
+msgstr "切换为深色模式"
+
+#: board_window.rslanewithcount
+msgid "%s (%d)"
+msgstr "%s（%d）"
+
+#: board_window.rscounts
+msgid "%d tasks · %d complete"
+msgstr "%d 项任务 · %d 项已完成"
+
+#: board_window.rsonetask
+msgid "1 task · %d complete"
+msgstr "1 项任务 · %d 项已完成"
+
+#: board_window.rsdrophint
+msgid "Move to %s"
+msgstr "移到%s"
+
+#: board_window.rsnoresults
+msgid "No tasks match the filters"
+msgstr "没有符合筛选条件的任务"
+
+#: board_data.rsbacklog
+msgid "To do"
+msgstr "待办"
+
+#: board_data.rsprogress
+msgid "In progress"
+msgstr "进行中"
+
+#: board_data.rsreview
+msgid "In review"
+msgstr "待审阅"
+
+#: board_data.rsdone
+msgid "Done"
+msgstr "已完成"
+
+#: board_data.rsdesign
+msgid "Design"
+msgstr "设计"
+
+#: board_data.rscontent
+msgid "Content"
+msgstr "内容"
+
+#: board_data.rsengineering
+msgid "Engineering"
+msgstr "开发"
+
+#: board_data.rsnobody
+msgid "Unassigned"
+msgstr "未分配"
+
+#: board_data.rsmaya
+msgid "Maya Chen"
+msgstr "陈麦"
+
+#: board_data.rsfelix
+msgid "Felix Park"
+msgstr "朴菲"
+
+#: board_data.rsrui
+msgid "Rui Lin"
+msgstr "林瑞"
+
+#: board_data.rsleah
+msgid "Leah Morgan"
+msgstr "李婉"
+
+#: board_data.rsbrief
+msgid "Confirm the brief"
+msgstr "确认需求"
+
+#: board_data.rsdelivery
+msgid "Prepare the update"
+msgstr "准备更新"
+
+#: board_data.rsapprove
+msgid "Get a second review"
+msgstr "请同事复核"
+
+#: board_data.rstask1
+msgid "Map the onboarding flow"
+msgstr "梳理首次使用流程"
+
+#: board_data.rstask1detail
+msgid "Sketch the path from opening the welcome page to completing the first project."
+msgstr "梳理打开欢迎页到完成首个项目的路径。"
+
+#: board_data.rstask2
+msgid "Write the help center intro"
+msgstr "撰写帮助中心导语"
+
+#: board_data.rstask2detail
+msgid "Draft a short introduction that points new readers to setup and account help."
+msgstr "撰写短导语，引导新读者查看配置教程和账号帮助。"
+
+#: board_data.rstask3
+msgid "Review keyboard shortcuts"
+msgstr "检查键盘快捷键"
+
+#: board_data.rstask3detail
+msgid "Check the navigation and editor shortcuts against the latest help page."
+msgstr "对照最新帮助页检查导航和编辑快捷键。"
+
+#: board_data.rstask4
+msgid "Design the pricing cards"
+msgstr "设计价格方案卡片"
+
+#: board_data.rstask4detail
+msgid "Use clear labels and align the plan features across all three cards."
+msgstr "使用清晰的标签，对齐三组方案的功能列表。"
+
+#: board_data.rstask5
+msgid "Update the navigation"
+msgstr "更新页面导航"
+
+#: board_data.rstask5detail
+msgid "Connect the new top-level destinations and verify the selected state."
+msgstr "连接新的一级页面，检查当前页的选中效果。"
+
+#: board_data.rstask6
+msgid "Prepare launch screenshots"
+msgstr "准备发布截图"
+
+#: board_data.rstask6detail
+msgid "Capture the setup, workspace and account screens using the sample project."
+msgstr "用演示项目截取安装、工作区和账号页面。"
+
+#: board_data.rstask7
+msgid "Proofread release notes"
+msgstr "校对发布说明"
+
+#: board_data.rstask7detail
+msgid "Check feature names and links before the notes go live."
+msgstr "发布前检查功能名称及链接。"
+
+#: board_data.rstask8
+msgid "Verify the responsive layout"
+msgstr "验证窗口缩放布局"
+
+#: board_data.rstask8detail
+msgid "Check the new pages at compact and wide window widths."
+msgstr "在较窄和较宽的窗口中检查新页面。"
+
+#: board_data.rstask9
+msgid "Choose the launch palette"
+msgstr "确定发布配色"
+
+#: board_data.rstask9detail
+msgid "Record the selected accent and the matching light and dark surfaces."
+msgstr "记录选定的主题色及配套的明暗色板。"
+
+#: board_data.rstask10
+msgid "Set up the demo workspace"
+msgstr "准备演示工作区"
+
+#: board_data.rstask10detail
+msgid "Load the example data and make sure the welcome path is ready to show."
+msgstr "载入示例数据，检查欢迎页流程可供演示。"

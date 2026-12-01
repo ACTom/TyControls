@@ -1,0 +1,234 @@
+:root {
+  --accent: #514BA9;
+  --surface: mix(#FCFCFE, var(--accent), 3%);
+  --calendar: mix(#FFFFFF, var(--accent), 2%);
+  --sidebar: mix(#F7F7FB, var(--accent), 6%);
+  --chrome: mix(#F3F3F8, var(--accent), 11%);
+  --heading: mix(#F9F9FC, var(--accent), 9%);
+  --weekend: mix(#FAFAFD, var(--accent), 5%);
+  --outside: mix(#F8F8FC, var(--accent), 9%);
+  --picked: mix(#FFFFFF, var(--accent), 13%);
+  --border: mix(#E7E7EF, var(--accent), 11%);
+  --on-surface: mix(#202139, var(--accent), 8%);
+  --muted: mix(#53556C, var(--accent), 12%);
+  --faded: mix(#666A81, var(--accent), 8%);
+  --on-accent: #FFFFFF;
+  --field: mix(#FFFFFF, var(--accent), 3%);
+  --surface-hover: mix(var(--surface), var(--accent), 12%);
+  --input-bg: var(--field);
+  --input-border-hover: mix(var(--border), var(--accent), 26%);
+  --focus-ring: var(--accent);
+  --selection: var(--picked);
+  --accent-hover: darken(var(--accent), 8%);
+  --accent-active: darken(var(--accent), 14%);
+  --titlebar-bg: var(--chrome);
+  --chrome-bar-bg: var(--chrome);
+  --surface-caption-hover: var(--surface-hover);
+  --surface-caption-active: var(--picked);
+  --studio-fill: #EEE9FA;
+  --studio-ink: #594789;
+  --studio-marker: #8066B6;
+  --personal-fill: #E2F3EE;
+  --personal-ink: #225F51;
+  --personal-marker: #3C927A;
+  --community-fill: #F9E7EF;
+  --community-ink: #833753;
+  --community-marker: #BC6484;
+  --danger: #9B344F;
+  --danger-fill: #FCE8EE;
+}
+
+@mode dark {
+  :root {
+    --accent: #BAB3FF;
+    --surface: mix(#191A23, var(--accent), 6%);
+    --calendar: mix(#1B1C27, var(--accent), 4%);
+    --sidebar: mix(#1A1A23, var(--accent), 9%);
+    --chrome: mix(#151620, var(--accent), 12%);
+    --heading: mix(#20222D, var(--accent), 11%);
+    --weekend: mix(#181923, var(--accent), 10%);
+    --outside: mix(#14151E, var(--accent), 9%);
+    --picked: mix(#222331, var(--accent), 20%);
+    --border: mix(#26283A, var(--accent), 15%);
+    --on-surface: mix(#F4F4FC, var(--accent), 7%);
+    --muted: mix(#C4C5D6, var(--accent), 9%);
+    --faded: mix(#A1A4BA, var(--accent), 9%);
+    --on-accent: #211D3E;
+    --field: mix(#161722, var(--accent), 12%);
+    --accent-hover: lighten(var(--accent), 8%);
+    --accent-active: darken(var(--accent), 9%);
+    --studio-fill: #403650;
+    --studio-ink: #E6D8FA;
+    --studio-marker: #BB9ADF;
+    --personal-fill: #24463F;
+    --personal-ink: #C1EDDD;
+    --personal-marker: #7CC6AA;
+    --community-fill: #4F3241;
+    --community-ink: #F7CDDF;
+    --community-marker: #D689A6;
+    --danger: #F6A9BD;
+    --danger-fill: #482939;
+  }
+}
+
+TyForm { background: var(--surface); border-radius: 12px; }
+TyTitleBar { background: var(--chrome); color: var(--on-surface); font-family: Segoe UI; font-size: 12px; font-weight: 600; }
+
+TyPanel, TyPageControl, TyTabSheet {
+  background: var(--surface);
+  color: var(--on-surface);
+  border-width: 0;
+  border-radius: 0;
+  padding: 0;
+}
+TyPanel.sidebar { background: var(--sidebar); }
+TyPanel.divider { background: var(--border); }
+
+TyLabel {
+  color: var(--on-surface);
+  font-family: Segoe UI;
+  font-size: 13px;
+  padding: 0;
+}
+TyLabel.period-title { font-size: 31px; font-weight: 650; }
+TyLabel.agenda-heading { font-size: 16px; font-weight: 650; }
+TyLabel.section-heading { font-size: 15px; font-weight: 650; }
+TyLabel.muted { color: var(--muted); font-size: 12px; }
+TyLabel.form-label { font-weight: 600; }
+TyLabel.feedback { color: var(--danger); font-size: 12px; font-weight: 600; }
+
+TyButton, TyComboBox, TyEdit, TyDateTimePicker, TyMemo, TyCheckBox, TySegmentedItem {
+  font-family: Segoe UI;
+  font-size: 13px;
+}
+
+TyButton.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-weight: 650;
+}
+TyButton.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+TyButton.primary:active { background: var(--accent-active); border-color: var(--accent-active); }
+TyButton.secondary {
+  background: var(--field);
+  color: var(--on-surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 3px;
+  font-weight: 600;
+}
+TyButton.secondary:hover { background: var(--surface-hover); border-color: var(--input-border-hover); }
+TyButton.secondary:active { background: var(--picked); }
+TyButton.danger {
+  background: var(--danger-fill);
+  color: var(--danger);
+  border: 0px;
+  border-radius: 7px;
+  font-weight: 600;
+}
+TyButton.danger:hover { border: 1px solid var(--danger); }
+TyButton.chrome-appearance {
+  background: alpha(#FFFFFF, 0);
+  color: var(--on-surface);
+  border-width: 0;
+  border-radius: 6px;
+  padding: 2px;
+}
+TyButton.chrome-appearance:hover { background: var(--surface-hover); }
+TyButton.chrome-appearance:active { background: var(--picked); }
+TyButton.chrome-appearance:focus { background: var(--surface-hover); outline: 0px transparent; }
+TyButton.primary:focus, TyButton.secondary:focus, TyButton.danger:focus {
+  outline: 1px var(--focus-ring);
+}
+
+TyComboBox, TyEdit, TyMemo, TyDateTimePicker {
+  background: var(--field);
+  color: var(--on-surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 9px;
+}
+TyComboBox:hover, TyEdit:hover, TyMemo:hover, TyDateTimePicker:hover {
+  border-color: var(--input-border-hover);
+}
+TyComboBox:focus, TyEdit:focus, TyMemo:focus, TyDateTimePicker:focus {
+  border-color: var(--accent);
+  outline: 1px var(--focus-ring);
+}
+TyComboBox.chrome-appearance {
+  background: var(--heading);
+  font-size: 11px;
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+TyComboBox.chrome-appearance:hover { background: var(--surface-hover); }
+
+TySegmented {
+  background: var(--heading);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+TySegmentedItem {
+  background: none;
+  color: var(--muted);
+  border-radius: 6px;
+  font-weight: 600;
+}
+TySegmentedItem:hover { background: var(--surface-hover); }
+TySegmentedItem:selected { background: var(--picked); color: var(--on-surface); }
+TySegmented:focus { outline: 1px var(--focus-ring); }
+
+TyCheckBox {
+  background: var(--field);
+  color: var(--on-surface);
+  border: 1px solid var(--input-border-hover);
+  border-radius: 4px;
+  padding: 0px 3px;
+}
+TyCheckBox:hover { border-color: var(--accent); }
+TyCheckBox:active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+TyCheckBox.category-studio:active { background: var(--studio-ink); border-color: var(--studio-marker); color: var(--studio-fill); }
+TyCheckBox.category-personal:active { background: var(--personal-ink); border-color: var(--personal-marker); color: var(--personal-fill); }
+TyCheckBox.category-community:active { background: var(--community-ink); border-color: var(--community-marker); color: var(--community-fill); }
+
+TyCalendar {
+  background: var(--field);
+  color: var(--on-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px;
+  font-family: Segoe UI;
+  font-size: 12px;
+}
+TyCalendar.navigator { background: var(--sidebar); }
+TyCalendarTitle { font-weight: 650; font-size: 14px; }
+TyCalendarWeekday { color: var(--muted); font-size: 11px; }
+TyCalendarCell { border-radius: 5px; color: var(--on-surface); }
+TyCalendarCell:hover { background: var(--surface-hover); }
+TyCalendarCell:selected { background: var(--accent); color: var(--on-accent); }
+
+TyGrid.schedule-grid { background: var(--calendar); border: 0px; border-radius: 0; }
+TyGrid.agenda-grid { background: var(--sidebar); border: 0px; border-radius: 0; }
+TyGridSelectionFrame.schedule-grid, TyGridSelectionFrame.agenda-grid {
+  background: transparent;
+  border-color: transparent;
+  color: transparent;
+}
+TyGridCell.schedule { background: var(--calendar); color: var(--on-surface); border-color: var(--border); }
+TyGridCell.schedule-header { background: var(--heading); color: var(--muted); }
+TyGridCell.schedule-weekend { background: var(--weekend); }
+TyGridCell.schedule-outside { background: var(--outside); color: var(--faded); }
+TyGridCell.schedule-selected { background: var(--picked); }
+TyGridCell.schedule-today { background: var(--accent); color: var(--on-accent); }
+TyGridCell.agenda { background: var(--sidebar); }
+TyGridCell.agenda:hover { background: var(--surface-hover); }
+TyGridCell.event-studio { background: var(--studio-fill); color: var(--studio-ink); border-color: var(--studio-marker); }
+TyGridCell.event-personal { background: var(--personal-fill); color: var(--personal-ink); border-color: var(--personal-marker); }
+TyGridCell.event-community { background: var(--community-fill); color: var(--community-ink); border-color: var(--community-marker); }
+
+TyScrollBar { background: var(--sidebar); border-width: 0; }
+TyScrollBarThumb { background: mix(var(--border), var(--accent), 41%); }
+TyScrollBarThumb:hover { background: mix(var(--border), var(--accent), 67%); }

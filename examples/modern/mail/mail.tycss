@@ -1,0 +1,315 @@
+/* Warm folder chrome and a quiet reading surface in both appearances. */
+:root {
+  --font-family: Microsoft YaHei UI;
+  --accent: #176A61;
+  --mail-blue: #285BA8;
+  --mail-jade: #287758;
+  --mail-violet: #6B458F;
+  --mail-amber: #8A5315;
+  --mail-accent: var(--accent);
+  --mail-on-accent: on(var(--mail-accent));
+  --mail-accent-hover: mix(var(--mail-accent), #000000, 16%);
+  --mail-accent-down: mix(var(--mail-accent), #000000, 28%);
+  --mail-ink: #1F2F32;
+  --mail-muted: #536563;
+  --mail-disabled: #9A9F9A;
+  --mail-rail: #F2EEE7;
+  --mail-list: #FCFAF6;
+  --mail-reader: #FFFFFF;
+  --mail-chrome: #F6F3ED;
+  --mail-caption-hover: #EAE5DB;
+  --mail-caption-active: #E2DCD1;
+  --mail-caption-close: #A13A32;
+  --mail-tools: #FBFAF7;
+  --mail-line: #E2DDD4;
+  --mail-row-line: #E9E5DD;
+  --mail-hover: #F0F0E9;
+  --mail-selected: mix(#F9FEF8, var(--mail-accent), 10%);
+  --mail-selected-hover: mix(var(--mail-selected), var(--mail-accent), 5%);
+  --mail-text-selection: mix(#E7F5EF, var(--mail-accent), 14%);
+  --mail-search: #F6F4EF;
+  --mail-field-line: #D8DCD3;
+  --mail-field-hover: #A6BAAE;
+  --mail-quiet-line: #B9CDC3;
+  --mail-star: #9A631B;
+  --mail-star-bg: #F7EDDB;
+  --mail-star-hover: #F3E3C7;
+  --mail-error: #A13A32;
+  --mail-delete-hover: #F5E7E4;
+  --mail-avatar-ink: #2B4541;
+  --mail-mint: #D8EAE1;
+  --mail-sky: #DCE9F2;
+  --mail-peach: #F2E2DB;
+  --mail-lavender: #E9E2F0;
+  --mail-gold: #F2E9D2;
+  --mail-scroll: #BCC9C0;
+  --mail-scroll-hover: #77978B;
+  --mail-empty-icon: #A4B7AA;
+  --mail-clear: alpha(#FFFFFF, 0);
+  --form-bg: var(--mail-reader);
+  --titlebar-padding: 17px;
+  --badge-inset: 9px;
+  --badge-min-size: 18px;
+  --empty-image-size: 36px;
+}
+
+@mode dark {
+  :root {
+    --accent: #75CFBE;
+    --mail-blue: #82B6FF;
+    --mail-jade: #77D4AD;
+    --mail-violet: #C1A0FF;
+    --mail-amber: #F2BD6B;
+    --mail-accent-hover: mix(var(--mail-accent), #FFFFFF, 12%);
+    --mail-accent-down: mix(var(--mail-accent), #FFFFFF, 22%);
+    --mail-ink: #E3EDEA;
+    --mail-muted: #B0C1BA;
+    --mail-disabled: #798C85;
+    --mail-rail: #202A29;
+    --mail-list: #182225;
+    --mail-reader: #1C2628;
+    --mail-chrome: #202928;
+    --mail-caption-hover: #31413F;
+    --mail-caption-active: #3D514C;
+    --mail-caption-close: #A13A32;
+    --mail-tools: #202B2C;
+    --mail-line: #344440;
+    --mail-row-line: #2D3C39;
+    --mail-hover: #263432;
+    --mail-selected: mix(var(--mail-rail), var(--mail-accent), 15%);
+    --mail-selected-hover: mix(var(--mail-rail), var(--mail-accent), 22%);
+    --mail-text-selection: mix(var(--mail-reader), var(--mail-accent), 28%);
+    --mail-search: #192224;
+    --mail-field-line: #435750;
+    --mail-field-hover: #688478;
+    --mail-quiet-line: #536D61;
+    --mail-star: #F1C374;
+    --mail-star-bg: #3E3425;
+    --mail-star-hover: #514029;
+    --mail-error: #FFAD9F;
+    --mail-delete-hover: #49302D;
+    --mail-avatar-ink: #F0F7F4;
+    --mail-mint: #33534B;
+    --mail-sky: #304C60;
+    --mail-peach: #604840;
+    --mail-lavender: #50435F;
+    --mail-gold: #514632;
+    --mail-scroll: #4B615B;
+    --mail-scroll-hover: #76968C;
+    --mail-empty-icon: #77938A;
+    --mail-clear: alpha(#000000, 0);
+  }
+}
+
+TyForm { background: var(--mail-reader); }
+TyTitleBar.mail-chrome {
+  background: var(--mail-chrome);
+  color: var(--mail-muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+TyCaptionButton {
+  background: var(--mail-clear);
+  color: var(--mail-muted);
+  border-width: 0;
+}
+TyCaptionButton:hover { background: var(--mail-caption-hover); color: var(--mail-ink); }
+TyCaptionButton:active { background: var(--mail-caption-active); color: var(--mail-ink); }
+TyCaptionButton.close:hover, TyCaptionButton.close:active { background: var(--mail-caption-close); color: #FFFFFF; }
+
+TyButton.mail-appearance {
+  background: var(--mail-clear);
+  color: var(--mail-ink);
+  border-width: 0;
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+TyButton.mail-appearance:hover { background: var(--mail-caption-hover); }
+TyButton.mail-appearance:active { background: var(--mail-caption-active); }
+TyComboBox.mail-accent-picker {
+  background: var(--mail-search);
+  color: var(--mail-ink);
+  border: 1px solid var(--mail-line);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 10px;
+}
+TyComboBox.mail-accent-picker:hover { border-color: var(--mail-field-hover); }
+TyComboBox.mail-accent-picker:focus { border-color: var(--mail-accent); outline: 1px var(--mail-accent); }
+TyListBox {
+  background: var(--mail-reader);
+  color: var(--mail-ink);
+  border: 1px solid var(--mail-field-line);
+  border-radius: 6px;
+  padding: 2px;
+  font-size: 10px;
+}
+TyListItem { background: var(--mail-clear); color: var(--mail-ink); padding: 3px 7px; }
+TyListItem:hover { background: var(--mail-hover); }
+TyListItem:selected { background: var(--mail-selected); color: var(--mail-ink); }
+
+TyPanel {
+  background: var(--mail-clear);
+  border-width: 0;
+  padding: 0;
+  color: var(--mail-ink);
+}
+TyPanel.mail-root, TyPanel.mail-header, TyPanel.mail-reader, TyScrollBox.mail-reader-scroll {
+  background: var(--mail-reader);
+}
+TyPanel.mail-tools { background: var(--mail-tools); }
+TyPanel.mail-rail, TyScrollBox.mail-folder-scroll { background: var(--mail-rail); }
+TyPanel.mail-list { background: var(--mail-list); }
+TyPanel.mail-line { background: var(--mail-line); }
+TyPanel.mail-brand { background: var(--mail-accent); border-radius: 9px; }
+TyPanel.mail-search {
+  background: var(--mail-search);
+  border: 1px solid var(--mail-line);
+  border-radius: 8px;
+}
+TyPanel.mail-search-focus { border-color: var(--mail-accent); }
+TyPanel.mail-avatar {
+  color: var(--mail-avatar-ink);
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+}
+TyPanel.mail-mint { background: var(--mail-mint); }
+TyPanel.mail-sky { background: var(--mail-sky); }
+TyPanel.mail-peach { background: var(--mail-peach); }
+TyPanel.mail-lavender { background: var(--mail-lavender); }
+TyPanel.mail-gold { background: var(--mail-gold); }
+TyCharImage { background: var(--mail-clear); padding: 0; }
+TyCharImage.mail-brand-icon { color: var(--mail-on-accent); }
+TyCharImage.mail-search-icon, TyCharImage.mail-local-icon { color: var(--mail-muted); }
+
+TyLabel { color: var(--mail-ink); font-size: 10px; padding: 0; }
+TyLabel.mail-brand-name, TyLabel.mail-list-title { font-size: 15px; font-weight: 700; }
+TyLabel.mail-account, TyLabel.mail-sender, TyLabel.mail-field-label { font-weight: 700; }
+TyLabel.mail-local, TyLabel.mail-meta, TyLabel.mail-rail-label {
+  color: var(--mail-muted);
+  font-size: 9px;
+}
+TyLabel.mail-rail-label { font-weight: 600; }
+TyLabel.mail-subject { font-size: 18px; font-weight: 700; }
+TyLabel.mail-notice { color: var(--mail-accent); }
+TyLabel.mail-error { color: var(--mail-error); }
+
+TyEdit.mail-search-input {
+  background: var(--mail-search);
+  color: var(--mail-ink);
+  border-width: 0;
+  padding: 1px 1px;
+  font-size: 10px;
+}
+TyEdit.mail-search-input:focus { outline: 0; }
+TyEdit.mail-field, TyMemo.mail-field {
+  background: var(--mail-reader);
+  color: var(--mail-ink);
+  border: 1px solid var(--mail-field-line);
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: 10px;
+}
+TyMemo.mail-field { padding: 7px 9px; }
+TyEdit.mail-field:hover, TyMemo.mail-field:hover { border-color: var(--mail-field-hover); }
+TyEdit.mail-field:focus, TyMemo.mail-field:focus { border-color: var(--mail-accent); outline: 1px var(--mail-accent); }
+TyMemo.mail-body {
+  background: var(--mail-reader);
+  color: var(--mail-ink);
+  border-width: 0;
+  padding: 2px 0;
+  font-size: 11px;
+}
+TyMemo.mail-body:focus { outline: 1px var(--mail-accent); }
+TyTextHint { color: var(--mail-muted); }
+TyTextSelection { background: var(--mail-text-selection); }
+
+TyButton.mail-folder, TyButton.mail-tool, TyButton.mail-filter {
+  background: var(--mail-clear);
+  color: var(--mail-muted);
+  border-width: 0;
+  border-radius: 7px;
+  padding: 2px 7px;
+  font-size: 10px;
+}
+TyButton.mail-folder { color: var(--mail-ink); padding: 3px 11px; }
+TyButton.mail-folder:hover, TyButton.mail-tool:hover,
+TyButton.mail-filter:hover { background: var(--mail-hover); color: var(--mail-ink); }
+TyButton.mail-folder-current, TyButton.mail-filter-current {
+  background: var(--mail-selected);
+  color: var(--mail-accent);
+  font-weight: 700;
+}
+TyButton.mail-folder-current:hover, TyButton.mail-filter-current:hover,
+TyButton.mail-folder:active, TyButton.mail-filter:active { background: var(--mail-selected-hover); }
+TyButton.mail-tool:active { background: var(--mail-selected); }
+TyButton.mail-starred { background: var(--mail-star-bg); color: var(--mail-star); }
+TyButton.mail-starred:hover { background: var(--mail-star-hover); color: var(--mail-star); }
+TyButton.mail-delete:hover { background: var(--mail-delete-hover); color: var(--mail-error); }
+TyButton.mail-tool:disabled, TyButton.mail-filter:disabled {
+  color: var(--mail-disabled);
+  background: var(--mail-clear);
+}
+
+TyButton.mail-primary {
+  background: var(--mail-accent);
+  color: var(--mail-on-accent);
+  border-width: 0;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 12px;
+}
+TyButton.mail-primary:hover { background: var(--mail-accent-hover); }
+TyButton.mail-primary:active { background: var(--mail-accent-down); }
+TyButton.mail-quiet {
+  background: var(--mail-reader);
+  color: var(--mail-accent);
+  border: 1px solid var(--mail-quiet-line);
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 9px;
+}
+TyButton.mail-quiet:hover { background: var(--mail-selected); }
+TyButton.mail-quiet:active { background: var(--mail-selected-hover); }
+TyButton.mail-quiet:disabled { color: var(--mail-disabled); border-color: var(--mail-line); }
+TyButton:focus { outline: 1px var(--mail-accent); }
+TyBadge {
+  background: var(--mail-accent);
+  color: var(--mail-on-accent);
+  border-radius: 9px;
+  font-size: 8px;
+  padding: 1px 4px;
+}
+
+TyTreeView.mail-rows {
+  background: var(--mail-list);
+  color: var(--mail-muted);
+  border-width: 0;
+  padding: 0;
+  font-size: 10px;
+}
+TyTreeNode { background: var(--mail-clear); color: var(--mail-ink); border-radius: 0; }
+TyTreeNode:hover { background: var(--mail-hover); }
+TyTreeNode:selected { background: var(--mail-selected); color: var(--mail-ink); }
+TyScrollBox.mail-reader-scroll, TyScrollBox.mail-folder-scroll { border-width: 0; padding: 0; }
+TyScrollBar { background: var(--mail-clear); border-width: 0; border-radius: 4px; }
+TyScrollThumb { background: var(--mail-scroll); border-radius: 4px; }
+TyScrollThumb:hover, TyScrollThumb:active { background: var(--mail-scroll-hover); }
+TyEmpty.mail-empty {
+  background: var(--mail-reader);
+  color: var(--mail-muted);
+  border-width: 0;
+  font-size: 11px;
+}
+TyEmptyImage.mail-empty { color: var(--mail-empty-icon); }
+TyHint {
+  background: var(--mail-reader);
+  color: var(--mail-ink);
+  border: 1px solid var(--mail-line);
+  border-radius: 6px;
+  font-size: 9px;
+  padding: 4px 8px;
+}

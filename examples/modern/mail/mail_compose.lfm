@@ -1,0 +1,164 @@
+object MailComposer: TMailComposer
+  Left = 0
+  Height = 493
+  Top = 0
+  Width = 602
+  Caption = 'New message'
+  ClientWidth = 602
+  ClientHeight = 493
+  Position = poOwnerFormCenter
+  ShowInTaskBar = stNever
+  BorderIcons = [biSystemMenu]
+  Resizable = False
+  KeyPreview = True
+  OnKeyDown = ComposerKeyDown
+  TitleBar = WindowChrome
+  TitleHeight = 48
+  object WindowChrome: TTyTitleBar
+    Left = 0
+    Height = 48
+    Top = 0
+    Width = 602
+    Align = alTop
+    Caption = 'New message'
+    StyleClass = 'mail-chrome'
+    TabOrder = 0
+  end
+  object ComposePanel: TTyPanel
+    Left = 0
+    Height = 391
+    Top = 48
+    Width = 602
+    Align = alClient
+    Caption = ''
+    StyleClass = 'mail-reader'
+    TabOrder = 1
+    object RecipientLabel: TTyLabel
+      Left = 16
+      Height = 20
+      Top = 12
+      Width = 570
+      AutoSize = False
+      Anchors = [akLeft, akTop, akRight]
+      Caption = 'To'
+      FocusControl = RecipientEdit
+      StyleClass = 'mail-field-label'
+    end
+    object RecipientEdit: TTyEdit
+      Left = 16
+      Height = 33
+      Top = 32
+      Width = 570
+      Anchors = [akLeft, akTop, akRight]
+      MaxLength = 254
+      TextHint = 'name@example.com'
+      StyleClass = 'mail-field'
+      TabOrder = 0
+      OnChange = FieldsChanged
+    end
+    object SubjectLabel: TTyLabel
+      Left = 16
+      Height = 20
+      Top = 70
+      Width = 570
+      AutoSize = False
+      Anchors = [akLeft, akTop, akRight]
+      Caption = 'Subject'
+      FocusControl = SubjectEdit
+      StyleClass = 'mail-field-label'
+    end
+    object SubjectEdit: TTyEdit
+      Left = 16
+      Height = 33
+      Top = 90
+      Width = 570
+      Anchors = [akLeft, akTop, akRight]
+      MaxLength = 180
+      StyleClass = 'mail-field'
+      TabOrder = 1
+      OnChange = FieldsChanged
+    end
+    object BodyLabel: TTyLabel
+      Left = 16
+      Height = 20
+      Top = 128
+      Width = 570
+      AutoSize = False
+      Anchors = [akLeft, akTop, akRight]
+      Caption = 'Message'
+      FocusControl = BodyEdit
+      StyleClass = 'mail-field-label'
+    end
+    object BodyEdit: TTyMemo
+      Left = 16
+      Height = 192
+      Top = 148
+      Width = 570
+      Anchors = [akLeft, akTop, akRight, akBottom]
+      MaxLength = 32000
+      ScrollBars = ssAutoVertical
+      WordWrap = True
+      StyleClass = 'mail-field'
+      TabOrder = 2
+      OnChange = FieldsChanged
+    end
+    object ErrorLabel: TTyLabel
+      Left = 16
+      Height = 37
+      Top = 344
+      Width = 570
+      AutoSize = False
+      Anchors = [akLeft, akRight, akBottom]
+      Caption = ''
+      Layout = tlTop
+      StyleClass = 'mail-error'
+      WordWrap = True
+    end
+  end
+  object ButtonBar: TTyPanel
+    Left = 0
+    Height = 54
+    Top = 439
+    Width = 602
+    Align = alBottom
+    Caption = ''
+    StyleClass = 'mail-reader'
+    TabOrder = 2
+    object CancelButton: TTyButton
+      Left = 282
+      Height = 38
+      Top = 9
+      Width = 88
+      Anchors = [akTop, akRight]
+      Cancel = True
+      Caption = 'Cancel'
+      ModalResult = 2
+      StyleClass = 'mail-tool'
+      TabOrder = 0
+    end
+    object SaveButton: TTyButton
+      Left = 378
+      Height = 38
+      Top = 9
+      Width = 96
+      Anchors = [akTop, akRight]
+      Caption = 'Save draft'
+      Enabled = False
+      ModalResult = 4
+      StyleClass = 'mail-quiet'
+      TabOrder = 1
+    end
+    object SendButton: TTyButton
+      Left = 482
+      Height = 38
+      Top = 9
+      Width = 108
+      Anchors = [akTop, akRight]
+      Caption = 'Send locally'
+      ModalResult = 1
+      StyleClass = 'mail-primary'
+      TabOrder = 2
+      OnClick = ValidateSend
+    end
+  end
+end

@@ -1,0 +1,207 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TyControls Files\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: tfilesform.caption tfilesform.windowbar.caption
+msgid "TyControls · Files"
+msgstr "TyControls · 文件"
+
+#: tfilesform.accentpicker.hint
+msgid "Accent color"
+msgstr "主题色"
+
+#: tfilesform.addtabbutton.caption
+msgid "New tab"
+msgstr "新建标签页"
+
+#: tfilesform.addtabbutton.hint
+msgid "New tab (Ctrl+T)"
+msgstr "新建标签页（Ctrl+T）"
+
+#: tfilesform.backbutton.hint
+msgid "Back (Alt+Left)"
+msgstr "后退（Alt+←）"
+
+#: tfilesform.forwardbutton.hint
+msgid "Forward (Alt+Right)"
+msgstr "前进（Alt+→）"
+
+#: tfilesform.upbutton.hint
+msgid "Parent folder (Alt+Up)"
+msgstr "上一级文件夹（Alt+↑）"
+
+#: tfilesform.reloadbutton.hint
+msgid "Refresh (F5)"
+msgstr "刷新（F5）"
+
+#: tfilesform.copypathbutton.hint
+msgid "Copy path (Ctrl+Shift+C)"
+msgstr "复制路径（Ctrl+Shift+C）"
+
+#: tfilesform.previewbutton.hint
+msgid "Toggle preview pane"
+msgstr "切换预览窗格"
+
+#: tfilesform.sidebartitle.caption
+msgid "Folders"
+msgstr "文件夹"
+
+#: tfilesform.previewtitle.caption
+msgid "Preview"
+msgstr "预览"
+
+#: tfilesform.fitbutton.hint
+msgid "Fit image"
+msgstr "适应窗格"
+
+#: tfilesform.closepreviewbutton.hint
+msgid "Close preview pane"
+msgstr "关闭预览窗格"
+
+#: tfilesform.imagepreview.hint
+msgid "Use the wheel to zoom or double-click to fit."
+msgstr "滚动鼠标滚轮缩放，或双击适应窗格。"
+
+#: tfilesform.typelabel.caption files_window.rscolumntype
+msgid "Type"
+msgstr "类型"
+
+#: tfilesform.sizelabel.caption files_window.rscolumnsize
+msgid "Size"
+msgstr "大小"
+
+#: tfilesform.modifiedlabel.caption files_window.rscolumnmodified
+msgid "Modified"
+msgstr "修改日期"
+
+#: tfilesform.dimensionslabel.caption
+msgid "Dimensions"
+msgstr "尺寸"
+
+#: tfilesform.viewmode.hint
+msgid "Folder view"
+msgstr "文件夹视图"
+
+#: files_window.rsaccentdefault
+msgid "Default"
+msgstr "默认"
+
+#: files_window.rsaccentblue
+msgid "Blue"
+msgstr "蓝色"
+
+#: files_window.rsaccentjade
+msgid "Jade"
+msgstr "碧绿"
+
+#: files_window.rsaccentviolet
+msgid "Violet"
+msgstr "紫色"
+
+#: files_window.rsaccentamber
+msgid "Amber"
+msgstr "琥珀"
+
+#: tfilesform.thememodebutton.hint files_window.rsswitchtodark
+msgid "Switch to dark mode"
+msgstr "切换到深色模式"
+
+#: files_window.rsswitchtolight
+msgid "Switch to light mode"
+msgstr "切换到浅色模式"
+
+#: files_window.rsdetails
+msgid "Details"
+msgstr "详细信息"
+
+#: files_window.rsicons
+msgid "Icons"
+msgstr "图标"
+
+#: files_window.rscolumnname
+msgid "Name"
+msgstr "名称"
+
+#: files_window.rsfolderkind
+msgid "Folder"
+msgstr "文件夹"
+
+#: files_window.rsfilekind
+msgid "File"
+msgstr "文件"
+
+#: files_window.rsextensionkind
+msgid "%s File"
+msgstr "%s 文件"
+
+#: files_window.rsemptyfolder
+msgid "This folder is empty"
+msgstr "此文件夹为空"
+
+#: files_window.rsoneitem
+msgid "1 item"
+msgstr "1 个项目"
+
+#: files_window.rsitemcount
+msgid "%d items"
+msgstr "%d 个项目"
+
+#: files_window.rsselected
+msgid "%s selected"
+msgstr "已选中 %s"
+
+#: tfilesform.previewmessage.caption files_window.rschooseitem
+msgid "Select a file or folder to preview it."
+msgstr "选择一个文件或文件夹进行预览。"
+
+#: files_window.rsopenfolder
+msgid "Double-click to open this folder."
+msgstr "双击打开此文件夹。"
+
+#: files_window.rsnopreview
+msgid "Inline preview is unavailable for this file type."
+msgstr "此类文件无法在窗格中预览。"
+
+#: files_window.rspreviewtoolarge
+msgid "This file is too large to preview."
+msgstr "此文件太大，无法预览。"
+
+#: files_window.rsfilereaderror
+msgid "This file could not be read."
+msgstr "无法读取此文件。"
+
+#: files_window.rsimagereaderror
+msgid "This image could not be displayed."
+msgstr "无法显示此图片。"
+
+#: files_window.rstextencoding
+msgid "This text file uses an unsupported encoding."
+msgstr "此文本文件使用了不受支持的编码。"
+
+#: files_window.rsemptyfile
+msgid "This text file is empty."
+msgstr "此文本文件为空。"
+
+#: files_window.rsdimensions
+msgid "%d × %d px"
+msgstr "%d × %d 像素"
+
+#: files_window.rspathcopied
+msgid "Path copied"
+msgstr "已复制路径"
+
+#: files_window.rsfolderunavailable
+msgid "This folder is unavailable."
+msgstr "无法打开此文件夹。"
+
+#: files_window.rssamplesmissing
+msgid "Sample files unavailable"
+msgstr "示例文件不可用"
+
+#: files_window.rsfindsamples
+msgid "Keep the samples folder with this Lazarus project."
+msgstr "请将 samples 文件夹保留在此 Lazarus 项目目录中。"

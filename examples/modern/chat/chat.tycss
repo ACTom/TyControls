@@ -1,0 +1,198 @@
+/* The light and dark palettes share the same geometry and avatar colors. */
+:root {
+  --font-family: Microsoft YaHei UI;
+  --accent: #7398E8;
+  --chat-ink: #E9EFF8;
+  --chat-muted: #ACB9CC;
+  --chat-chrome: #212B3A;
+  --chat-rail: #232E40;
+  --chat-sidebar: #253144;
+  --chat-workspace: #1D2735;
+  --chat-field: #303D50;
+  --chat-edge: #3B4B60;
+  --chat-hover: mix(var(--chat-sidebar), var(--chat-cta), 12%);
+  --chat-current: mix(var(--chat-sidebar), var(--chat-cta), 24%);
+  --chat-incoming: #2A384C;
+  --chat-outgoing: mix(var(--chat-workspace), var(--chat-cta), 23%);
+  --chat-outgoing-ink: var(--chat-ink);
+  --chat-focus: var(--chat-cta);
+  --chat-cta: mix(var(--accent), #FFFFFF, 42%);
+  --chat-cta-hover: lighten(var(--chat-cta), 12%);
+  --chat-cta-ink: on(var(--chat-cta));
+  --chat-quiet-cta: mix(var(--chat-workspace), var(--chat-cta), 17%);
+  --chat-unread: var(--chat-cta);
+  --chat-unread-ink: var(--chat-cta-ink);
+  --chat-selection: mix(var(--chat-field), var(--chat-cta), 35%);
+  --chat-scroll: #7689A5;
+  --chat-fern: #B8D9D3;
+  --chat-blue: #B7D1EC;
+  --chat-peach: #EAC7BB;
+  --chat-lilac: #D8CDEB;
+  --chat-gold: #E8D7AF;
+  --chat-avatar-ink: #293B50;
+  --chat-clear: alpha(#FFFFFF, 0);
+  --titlebar-padding: 15px;
+  --badge-dot-size: 7px;
+}
+
+@mode light {
+  :root {
+    --accent: #285FC3;
+    --chat-ink: #1E2C40;
+    --chat-muted: #54657C;
+    --chat-chrome: #F5F7FB;
+    --chat-rail: #EAF0F8;
+    --chat-sidebar: #F7F9FC;
+    --chat-workspace: #FFFFFF;
+    --chat-field: #EDF1F7;
+    --chat-edge: #E1E8F1;
+    --chat-hover: mix(var(--chat-sidebar), var(--accent), 7%);
+    --chat-current: mix(var(--chat-sidebar), var(--accent), 13%);
+    --chat-incoming: #F1F4F8;
+    --chat-outgoing: mix(var(--chat-workspace), var(--accent), 14%);
+    --chat-focus: var(--accent);
+    --chat-cta: var(--accent);
+    --chat-cta-hover: darken(var(--chat-cta), 8%);
+    --chat-quiet-cta: mix(var(--chat-workspace), var(--accent), 13%);
+    --chat-selection: mix(var(--chat-field), var(--accent), 17%);
+    --chat-scroll: #ACBBCF;
+  }
+}
+
+TyForm { background: var(--chat-chrome); }
+TyTitleBar {
+  background: var(--chat-chrome);
+  color: var(--chat-muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+TyCaptionButton { background: var(--chat-clear); color: var(--chat-muted); border-width: 0; }
+TyCaptionButton:hover { background: var(--chat-hover); color: var(--chat-ink); }
+TyCaptionButton:active { background: var(--chat-current); color: var(--chat-ink); }
+TyCaptionButton.close:hover, TyCaptionButton.close:active { background: #A54744; color: #FFFFFF; }
+
+TyPanel { background: var(--chat-clear); color: var(--chat-ink); border-width: 0; padding: 0; }
+TyPanel.root, TyPanel.rail { background: var(--chat-rail); }
+TyPanel.sidebar { background: var(--chat-sidebar); }
+TyPanel.search { background: var(--chat-field); border-radius: 7px; }
+TyPanel.divider { background: var(--chat-edge); }
+TyPanel.chat, TyPanel.header, TyPanel.composer, TyPanel.settings { background: var(--chat-workspace); }
+TyPanel.avatar {
+  color: var(--chat-avatar-ink);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+TyPanel.account-mark { background: var(--chat-fern); }
+TyPanel.person { font-size: 11px; border-radius: 9px; }
+TyPanel.day {
+  color: var(--chat-muted);
+  font-size: 9px;
+}
+TyPanel.incoming { background: var(--chat-incoming); border-radius: 4px 10px 10px 10px; }
+TyPanel.outgoing { background: var(--chat-outgoing); border-radius: 10px 4px 10px 10px; }
+TyScrollBox.history, TyPanel.history {
+  background: var(--chat-workspace);
+  border-width: 0;
+  padding: 0;
+}
+
+TyLabel { background: var(--chat-clear); color: var(--chat-ink); font-size: 10px; padding: 0; }
+TyLabel.conversation-title { font-size: 12px; font-weight: 700; }
+TyLabel.meta { font-size: 9px; color: var(--chat-muted); }
+TyLabel.setting-label { font-weight: 700; }
+TyLabel.bubble-text { font-size: 10px; }
+TyLabel.outgoing-text { color: var(--chat-outgoing-ink); }
+TyCharImage.search-icon { background: var(--chat-clear); color: var(--chat-muted); padding: 0; }
+
+TyEdit, TyMemo, TyComboBox {
+  background: var(--chat-field);
+  color: var(--chat-ink);
+  border: 1px solid var(--chat-edge);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 10px;
+}
+TyEdit.search-input { background: var(--chat-clear); border-width: 0; padding: 2px 3px; }
+TyComboBox.titlebar-accent { background: var(--chat-chrome); border-radius: 6px; padding: 1px 7px; font-size: 9px; }
+TyMemo.draft { background: var(--chat-workspace); border-width: 0; border-radius: 0; padding: 1px 0; }
+TyEdit:hover, TyComboBox:hover { border-color: var(--chat-scroll); }
+TyEdit:focus, TyComboBox:focus { outline: 1px var(--chat-focus); }
+TyTextHint { color: var(--chat-muted); }
+TyTextSelection { background: var(--chat-selection); }
+
+TyTreeView.navigation-list { background: var(--chat-sidebar); color: var(--chat-muted); border-width: 0; padding: 0; }
+TyTreeNode { background: var(--chat-clear); color: var(--chat-ink); border-radius: 7px; font-size: 10px; }
+TyTreeNode:hover { background: var(--chat-hover); }
+TyTreeNode:selected { background: var(--chat-current); color: var(--chat-ink); }
+TyScrollBar { background: var(--chat-clear); color: var(--chat-scroll); border-width: 0; border-radius: 4px; }
+TyScrollThumb { background: var(--chat-scroll); border-radius: 4px; }
+TyScrollThumb:hover, TyScrollThumb:active { background: var(--chat-focus); }
+
+TyButton, TyGlyphButton {
+  background: var(--chat-clear);
+  color: var(--chat-muted);
+  border-width: 0;
+  border-radius: 7px;
+  font-size: 10px;
+  padding: 0;
+}
+TyButton:hover, TyGlyphButton:hover { background: var(--chat-hover); color: var(--chat-ink); }
+TyButton:active, TyGlyphButton:active { background: var(--chat-current); color: var(--chat-ink); }
+TyButton:focus, TyGlyphButton:focus { outline: 1px var(--chat-focus); }
+TyButton.nav, TyGlyphButton.nav { padding: 4px; }
+TyButton.tool, TyGlyphButton.tool { padding: 3px; }
+TyButton.nav-current, TyGlyphButton.nav-current { background: var(--chat-current); color: var(--chat-focus); }
+TyButton.send, TyGlyphButton.send {
+  background: var(--chat-cta);
+  color: var(--chat-cta-ink);
+  border-radius: 6px;
+  font-weight: 700;
+  padding: 2px 8px;
+}
+TyButton.send:hover, TyGlyphButton.send:hover { background: var(--chat-cta-hover); }
+TyButton.send:active, TyGlyphButton.send:active { background: var(--chat-cta-hover); }
+TyButton.send:disabled, TyGlyphButton.send:disabled { background: var(--chat-quiet-cta); color: var(--chat-muted); }
+TyButton.tool:disabled, TyGlyphButton.tool:disabled { opacity: 0.45; }
+
+TyBadge { background: var(--chat-unread); color: var(--chat-unread-ink); border-radius: 9px; }
+TyToggleSwitch { background: var(--chat-edge); color: var(--chat-ink); border-radius: 16px; }
+TyToggleSwitch:hover { background: var(--chat-scroll); }
+TyToggleSwitch:active { background: var(--chat-cta); }
+TyToggleSwitch:focus { outline: 1px var(--chat-focus); }
+TyToggleKnob { background: #F9FAFD; border-radius: 14px; }
+TyPopover {
+  background: var(--chat-workspace);
+  color: var(--chat-ink);
+  border: 1px solid var(--chat-edge);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+TyPopoverTitle { color: var(--chat-ink); font-size: 10px; font-weight: 700; }
+TyMenuView, TyMenuPopup {
+  background: var(--chat-workspace);
+  color: var(--chat-ink);
+  border: 1px solid var(--chat-edge);
+  border-radius: 9px;
+  padding: 4px;
+}
+TyMenuItem {
+  background: var(--chat-clear);
+  color: var(--chat-ink);
+  border-color: var(--chat-edge);
+  border-radius: 6px;
+  font-size: 10px;
+  padding: 5px 8px;
+}
+TyMenuItem:hover, TyMenuItem:active { background: var(--chat-current); }
+TyListBox { background: var(--chat-workspace); color: var(--chat-ink); border: 1px solid var(--chat-edge); border-radius: 8px; }
+TyListItem { background: var(--chat-clear); color: var(--chat-ink); font-size: 10px; padding: 3px 6px; }
+TyListItem:hover, TyListItem:selected, TyListItem:active { background: var(--chat-current); color: var(--chat-ink); }
+TyHint {
+  background: var(--chat-workspace);
+  color: var(--chat-ink);
+  border: 1px solid var(--chat-edge);
+  border-radius: 6px;
+  font-size: 10px;
+  padding: 4px 8px;
+}

@@ -1,0 +1,156 @@
+object AdminRecordDialog: TAdminRecordDialog
+  Left = 0
+  Height = 434
+  Top = 0
+  Width = 508
+  Caption = 'Record details'
+  ClientHeight = 434
+  ClientWidth = 508
+  BorderIcons = [biSystemMenu]
+  Resizable = False
+  DesignTimePPI = 96
+  Position = poOwnerFormCenter
+  TitleBar = DialogTitleBar
+  TitleHeight = 38
+  ActiveControl = NameBox
+  object DialogTitleBar: TTyTitleBar
+    Left = 0
+    Height = 38
+    Top = 0
+    Width = 508
+    Align = alTop
+    Caption = 'Record details'
+    StyleClass = 'admin-chrome'
+    TabStop = False
+  end
+  object NameLabel: TTyLabel
+    Left = 16
+    Height = 21
+    Top = 48
+    Width = 224
+    AutoSize = False
+    Caption = 'Name'
+    StyleClass = 'field-label'
+  end
+  object NameBox: TTyEdit
+    Left = 16
+    Height = 38
+    Top = 70
+    Width = 224
+    StyleClass = 'admin-field'
+    MaxLength = 80
+    TabOrder = 0
+  end
+  object CodeLabel: TTyLabel
+    Left = 252
+    Height = 21
+    Top = 48
+    Width = 240
+    AutoSize = False
+    Caption = 'Key'
+    StyleClass = 'field-label'
+  end
+  object CodeBox: TTyEdit
+    Left = 252
+    Height = 38
+    Top = 70
+    Width = 240
+    StyleClass = 'admin-field'
+    MaxLength = 120
+    TabOrder = 1
+  end
+  object DetailLabel: TTyLabel
+    Left = 16
+    Height = 21
+    Top = 118
+    Width = 476
+    AutoSize = False
+    Caption = 'Details'
+    StyleClass = 'field-label'
+  end
+  object DetailBox: TTyMemo
+    Left = 16
+    Height = 120
+    Top = 140
+    Width = 476
+    StyleClass = 'admin-field'
+    WordWrap = True
+    TabOrder = 2
+  end
+  object ParentLabel: TTyLabel
+    Left = 16
+    Height = 21
+    Top = 270
+    Width = 298
+    AutoSize = False
+    Caption = 'Parent'
+    StyleClass = 'field-label'
+  end
+  object ParentBox: TTyComboBox
+    Left = 16
+    Height = 38
+    Top = 292
+    Width = 298
+    StyleClass = 'admin-field'
+    TabOrder = 3
+  end
+  object ActiveBox: TTyCheckBox
+    Left = 328
+    Height = 38
+    Top = 292
+    Width = 164
+    Caption = 'Enabled'
+    TabOrder = 4
+  end
+  object PreviewImage: TTyImage
+    Left = 16
+    Height = 184
+    Top = 140
+    Width = 476
+    Center = True
+    Proportional = True
+    Stretch = True
+    Visible = False
+  end
+  object ErrorLabel: TTyLabel
+    Left = 16
+    Height = 25
+    Top = 336
+    Width = 476
+    AutoSize = False
+    StyleClass = 'field-error'
+  end
+  object DialogFooter: TTyPanel
+    Left = 0
+    Height = 64
+    Top = 370
+    Width = 508
+    StyleClass = 'admin-white'
+    Align = alBottom
+    TabOrder = 5
+    object CancelButton: TTyButton
+      Left = 302
+      Height = 38
+      Top = 12
+      Width = 88
+      Caption = 'Cancel'
+      StyleClass = 'admin-quiet'
+      Anchors = [akTop, akRight]
+      ModalResult = 2
+      Cancel = True
+      TabOrder = 0
+    end
+    object SaveButton: TTyButton
+      Left = 402
+      Height = 38
+      Top = 12
+      Width = 88
+      Caption = 'Save'
+      StyleClass = 'admin-primary'
+      Anchors = [akTop, akRight]
+      ModalResult = 1
+      Default = True
+      TabOrder = 1
+    end
+  end
+end

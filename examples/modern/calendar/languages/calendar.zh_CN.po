@@ -1,0 +1,319 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TyControls Calendar\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: tcalendarform.caption tcalendarform.windowbar.caption
+msgid "TyControls · Calendar"
+msgstr "TyControls · 日历"
+
+#: tcalendarform.thememodebutton.hint calendar_window.rsswitchtodark
+msgid "Switch to dark mode"
+msgstr "切换至深色模式"
+
+#: calendar_window.rsswitchtolight
+msgid "Switch to light mode"
+msgstr "切换至浅色模式"
+
+#: tcalendarform.accentpicker.hint calendar_window.rsaccenthint
+msgid "Accent color"
+msgstr "强调色"
+
+#: calendar_window.rsaccentdefault
+msgid "Iris"
+msgstr "鸢尾紫"
+
+#: calendar_window.rsaccentblue
+msgid "Ocean"
+msgstr "海洋蓝"
+
+#: calendar_window.rsaccentjade
+msgid "Jade"
+msgstr "翡翠绿"
+
+#: calendar_window.rsaccentrose
+msgid "Rose"
+msgstr "玫瑰粉"
+
+#: calendar_window.rsaccentamber
+msgid "Amber"
+msgstr "琥珀色"
+
+#: tcalendarform.calendarsheading.caption
+msgid "Calendars"
+msgstr "日历分类"
+
+#: tcalendarform.studiocheck.caption calendar_data.rsstudio
+msgid "Studio"
+msgstr "工作室"
+
+#: tcalendarform.personalcheck.caption calendar_data.rspersonal
+msgid "Personal"
+msgstr "个人"
+
+#: tcalendarform.communitycheck.caption calendar_data.rscommunity
+msgid "Community"
+msgstr "社区"
+
+#: tcalendarform.emptyagenda.caption
+msgid "No events on this day."
+msgstr "这一天没有日程。"
+
+#: tcalendarform.newbutton.caption tcalendareventdialog.caption tcalendareventdialog.windowbar.caption
+msgid "New event"
+msgstr "新建日程"
+
+#: tcalendarform.previousbutton.hint
+msgid "Previous period"
+msgstr "上一时段"
+
+#: tcalendarform.nextbutton.hint
+msgid "Next period"
+msgstr "下一时段"
+
+#: tcalendarform.todaybutton.caption
+msgid "Today"
+msgstr "今天"
+
+#: tcalendarform.monthpage.caption calendar_window.rsmonth
+msgid "Month"
+msgstr "月"
+
+#: tcalendarform.weekpage.caption calendar_window.rsweek
+msgid "Week"
+msgstr "周"
+
+#: calendar_window.rsmonthgrid
+msgid "Month calendar"
+msgstr "月历"
+
+#: calendar_window.rsweekgrid
+msgid "Week timetable"
+msgstr "周时间表"
+
+#: calendar_window.rsagendalist
+msgid "Events on the selected day"
+msgstr "所选日期的日程"
+
+#: calendar_window.rsmonthpattern
+msgid "mmmm yyyy"
+msgstr "yyyy\"年\"m\"月\""
+
+#: calendar_window.rsdaypattern
+msgid "dddd, mmmm d"
+msgstr "m\"月\"d\"日 \"dddd"
+
+#: calendar_window.rsshortdatepattern
+msgid "mmm d"
+msgstr "m\"月\"d\"日\""
+
+#: calendar_window.rsyeardatepattern
+msgid "mmm d, yyyy"
+msgstr "yyyy\"年\"m\"月\"d\"日\""
+
+#: calendar_window.rsweekrange
+msgid "%s – %s"
+msgstr "%s 至 %s"
+
+#: calendar_window.rsweeksummary
+msgid "Week %d, %s"
+msgstr "第 %d 周，%s"
+
+#: calendar_window.rsoneevent
+msgid "1 event"
+msgstr "1 项日程"
+
+#: calendar_window.rseventcount
+msgid "%d events"
+msgstr "%d 项日程"
+
+#: calendar_window.rsmore
+msgid "+%d more"
+msgstr "另有 %d 项"
+
+#: tcalendareventdialog.titlelabel.caption
+msgid "Event title"
+msgstr "日程标题"
+
+#: tcalendareventdialog.categorylabel.caption
+msgid "Calendar"
+msgstr "日历分类"
+
+#: tcalendareventdialog.alldaycheck.caption calendar_window.rsallday
+msgid "All day"
+msgstr "全天"
+
+#: tcalendareventdialog.startlabel.caption
+msgid "Starts"
+msgstr "开始"
+
+#: tcalendareventdialog.endlabel.caption
+msgid "Ends"
+msgstr "结束"
+
+#: tcalendareventdialog.locationlabel.caption
+msgid "Location"
+msgstr "地点"
+
+#: tcalendareventdialog.noteslabel.caption
+msgid "Notes"
+msgstr "备注"
+
+#: tcalendareventdialog.deletebutton.caption calendar_event_dialog.rsdelete
+msgid "Delete"
+msgstr "删除"
+
+#: tcalendareventdialog.cancelbutton.caption
+msgid "Cancel"
+msgstr "取消"
+
+#: tcalendareventdialog.savebutton.caption
+msgid "Save"
+msgstr "保存"
+
+#: calendar_event_dialog.rseditevent
+msgid "Edit event"
+msgstr "编辑日程"
+
+#: calendar_event_dialog.rsneedtitle
+msgid "Enter an event title."
+msgstr "请输入日程标题。"
+
+#: calendar_event_dialog.rsneedtimerange
+msgid "The event must end after it starts."
+msgstr "结束时间必须晚于开始时间。"
+
+#: calendar_event_dialog.rsneeddayrange
+msgid "The end date must be on or after the start date."
+msgstr "结束日期不得早于开始日期。"
+
+#: calendar_event_dialog.rsconfirmdelete
+msgid "Click Delete event to remove this event."
+msgstr "点击「删除日程」确认删除。"
+
+#: calendar_event_dialog.rsdeleteevent
+msgid "Delete event"
+msgstr "删除日程"
+
+#: calendar_event_dialog.rsstartdate
+msgid "Start date"
+msgstr "开始日期"
+
+#: calendar_event_dialog.rsstarttime
+msgid "Start time"
+msgstr "开始时间"
+
+#: calendar_event_dialog.rsenddate
+msgid "End date"
+msgstr "结束日期"
+
+#: calendar_event_dialog.rsendtime
+msgid "End time"
+msgstr "结束时间"
+
+#: calendar_data.rsstudioplanning
+msgid "Studio planning"
+msgstr "工作室计划会"
+
+#: calendar_data.rslunch
+msgid "Lunch with Jia"
+msgstr "和小佳吃午饭"
+
+#: calendar_data.rslibrary
+msgid "Library holds ready"
+msgstr "预约图书可领取"
+
+#: calendar_data.rsinstall
+msgid "Gallery installation"
+msgstr "画廊布展"
+
+#: calendar_data.rsproofs
+msgid "Review print proofs"
+msgstr "审核印刷样张"
+
+#: calendar_data.rsfilm
+msgid "Courtyard film night"
+msgstr "庭院电影之夜"
+
+#: calendar_data.rsmarket
+msgid "Market and flowers"
+msgstr "逛市集买花"
+
+#: calendar_data.rsopenstudio
+msgid "Open studio"
+msgstr "工作室开放日"
+
+#: calendar_data.rssupplyrun
+msgid "Paper supply run"
+msgstr "采购纸材"
+
+#: calendar_data.rsriverwalk
+msgid "River walk"
+msgstr "沿河散步"
+
+#: calendar_data.rsreading
+msgid "Reading group"
+msgstr "读书会"
+
+#: calendar_data.rsworkshop
+msgid "Bookbinding workshop"
+msgstr "书籍装帧工坊"
+
+#: calendar_data.rspickup
+msgid "Pick up library books"
+msgstr "去图书馆取书"
+
+#: calendar_data.rsdraft
+msgid "Send the first draft"
+msgstr "发送初稿"
+
+#: calendar_data.rscoffee
+msgid "Coffee with Ren"
+msgstr "和小任喝咖啡"
+
+#: calendar_data.rsmural
+msgid "Mural volunteer shift"
+msgstr "壁画志愿服务"
+
+#: calendar_data.rsswim
+msgid "Morning swim"
+msgstr "晨泳"
+
+#: calendar_data.rsreview
+msgid "Portfolio review"
+msgstr "作品集评审"
+
+#: calendar_data.rspotluck
+msgid "Neighborhood potluck"
+msgstr "邻里百家宴"
+
+#: calendar_data.rsplants
+msgid "Water the studio plants"
+msgstr "给工作室的植物浇水"
+
+#: calendar_data.rsroom
+msgid "Workshop 2"
+msgstr "二号工坊"
+
+#: calendar_data.rstearoom
+msgid "Juniper Tea Room"
+msgstr "杜松茶室"
+
+#: calendar_data.rslibrarylocation
+msgid "East Branch Library"
+msgstr "东区图书馆"
+
+#: calendar_data.rsgallerylocation
+msgid "Cedar Street Gallery"
+msgstr "雪松街画廊"
+
+#: calendar_data.rsplanningnotes
+msgid "Bring the print proofs and confirm the wall labels."
+msgstr "带上印刷样张，并确认展墙标签。"
+
+#: calendar_data.rsinstallnotes
+msgid "Meet at the loading door. The studio has the hanging tools."
+msgstr "在卸货口集合。工作室已备好挂画工具。"

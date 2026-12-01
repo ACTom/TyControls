@@ -1,0 +1,242 @@
+:root {
+  --accent: #31558A;
+  --surface: mix(#FFFFFF, var(--accent), 2%);
+  --shell: mix(#F4F7FC, var(--accent), 9%);
+  --toolbar: mix(#F8FAFD, var(--accent), 5%);
+  --sidebar: mix(#F5F8FC, var(--accent), 6%);
+  --preview: mix(#FBFCFE, var(--accent), 4%);
+  --mat: mix(#EDF2F9, var(--accent), 7%);
+  --on-surface: #202A3C;
+  --muted: #59677B;
+  --quiet: mix(var(--muted), var(--toolbar), 43%);
+  --border: mix(#DFE6F2, var(--accent), 10%);
+  --hover: mix(var(--surface), var(--accent), 8%);
+  --selected: mix(var(--surface), var(--accent), 16%);
+  --chrome-hover: mix(var(--shell), var(--accent), 11%);
+  --on-accent: #FFFFFF;
+  --focus-ring: var(--accent);
+  --selection: alpha(var(--accent), 0.24);
+  --titlebar-bg: var(--shell);
+  --chrome-bar-bg: var(--shell);
+  --surface-caption-hover: var(--chrome-hover);
+  --surface-caption-active: var(--selected);
+  --row-height: 35px;
+  --tab-margin: 0px;
+  --tab-gap: 4px;
+  --tab-padding: 13px;
+  --tab-min-width: 118px;
+  --tab-close-size: 14px;
+  --listview-text-margin: 10px;
+  --listview-icon-gap: 8px;
+  --listview-small-icon-size: 20px;
+  --listview-large-icon-size: 48px;
+  --listview-icon-label-width: 126px;
+  --treeview-margin: 7px;
+  --treeview-icon-gap: 6px;
+}
+
+@mode dark {
+  :root {
+    --accent: #9EC2FC;
+    --surface: mix(#151D29, var(--accent), 5%);
+    --shell: mix(#101723, var(--accent), 6%);
+    --toolbar: mix(#14202D, var(--accent), 7%);
+    --sidebar: mix(#151E2B, var(--accent), 7%);
+    --preview: mix(#18212F, var(--accent), 6%);
+    --mat: mix(#111B28, var(--accent), 6%);
+    --on-surface: #EDF3FC;
+    --muted: #AFBED1;
+    --border: mix(#253146, var(--accent), 11%);
+    --hover: mix(var(--surface), var(--accent), 12%);
+    --selected: mix(var(--surface), var(--accent), 26%);
+    --on-accent: #172133;
+  }
+}
+
+TyForm { background: var(--surface); border-radius: 12px; }
+TyTitleBar {
+  background: var(--shell);
+  color: var(--on-surface);
+  font-family: Segoe UI;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+TyPanel {
+  background: var(--surface);
+  border-width: 0;
+  border-radius: 0;
+  padding: 0;
+}
+TyPanel.shell { background: var(--shell); }
+TyPanel.toolbar { background: var(--toolbar); }
+TyPanel.sidebar { background: var(--sidebar); }
+TyPanel.preview { background: var(--preview); }
+TyPanel.rule { background: var(--border); }
+TyPanel.path-well {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+TyPanel.mat, TyImageView.mat {
+  background: var(--mat);
+  border-width: 0;
+  border-radius: 8px;
+  padding: 0;
+}
+
+TyLabel {
+  font-family: Segoe UI;
+  font-size: 12px;
+  color: var(--on-surface);
+  padding: 0;
+}
+TyLabel.section-label { font-size: 12px; font-weight: 600; }
+TyLabel.folder-title { font-size: 26px; font-weight: 650; }
+TyLabel.file-name { font-size: 17px; font-weight: 600; }
+TyLabel.muted { font-size: 11px; color: var(--muted); }
+TyLabel.metadata { font-size: 11px; }
+TyCharImage.accent { color: var(--accent); }
+
+TyButton.chrome-button, TyButton.toolbar-button {
+  background: alpha(#FFFFFF, 0);
+  color: var(--on-surface);
+  border-width: 0;
+  border-radius: 7px;
+  padding: 3px 7px;
+  font-family: Segoe UI;
+  font-size: 11px;
+}
+TyButton.chrome-button:hover { background: var(--chrome-hover); }
+TyButton.toolbar-button:hover { background: var(--hover); }
+TyButton.chrome-button:active, TyButton.toolbar-button:active, TyButton.toolbar-button:selected {
+  background: var(--selected);
+  color: var(--accent);
+}
+TyButton.chrome-button:focus, TyButton.toolbar-button:focus {
+  outline: 1px var(--focus-ring);
+}
+TyButton.toolbar-button:disabled { color: var(--quiet); }
+TyComboBox.appearance {
+  background: var(--toolbar);
+  color: var(--on-surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-family: Segoe UI;
+  font-size: 11px;
+}
+TyComboBox.appearance:hover { background: var(--hover); }
+TyComboBox.appearance:focus { outline: 1px var(--focus-ring); }
+
+TyTabSet.folders {
+  background: var(--shell);
+  border-width: 0;
+  border-radius: 0;
+  padding: 0;
+}
+TyTabSet.folders:focus { outline: 1px var(--focus-ring); }
+TyTab {
+  background: mix(var(--shell), var(--surface), 49%);
+  color: var(--muted);
+  border-width: 0;
+  border-radius: 8px;
+  font-family: Segoe UI;
+  font-size: 12px;
+}
+TyTab:hover { background: var(--chrome-hover); color: var(--on-surface); }
+TyTab:active {
+  background: var(--toolbar);
+  color: var(--accent);
+  font-weight: 600;
+}
+TyTabClose { background: var(--hover); color: var(--muted); border-radius: 4px; }
+
+TyBreadcrumb.path { background: none; color: var(--muted); padding: 4px 2px; }
+TyBreadcrumbItem.path {
+  background: none;
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 1px 7px;
+  font-family: Segoe UI;
+  font-size: 12px;
+}
+TyBreadcrumbItem.path:hover { background: var(--hover); color: var(--accent); }
+TyBreadcrumbItem.path:selected { color: var(--on-surface); font-weight: 600; }
+
+TySegmented.views {
+  background: var(--toolbar);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+}
+TySegmented.views:focus { outline: 1px var(--focus-ring); }
+TySegmentedItem {
+  background: none;
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 3px 5px;
+  font-family: Segoe UI;
+  font-size: 11px;
+  font-weight: 600;
+}
+TySegmentedItem:hover { background: var(--hover); color: var(--on-surface); }
+TySegmentedItem:selected { background: var(--selected); color: var(--on-surface); }
+
+TyTreeView.library, TyListView.files {
+  background: var(--surface);
+  color: var(--on-surface);
+  border-width: 0;
+  border-radius: 0;
+  padding: 0;
+  font-family: Segoe UI;
+  font-size: 12px;
+}
+TyTreeView.library { background: var(--sidebar); }
+TyTreeView.library:focus { outline: 1px var(--focus-ring); }
+TyListView.files:focus { border-width: 0; outline: 0px transparent; }
+TyTreeNode, TyListViewItem {
+  background: none;
+  color: var(--on-surface);
+  font-family: Segoe UI;
+  font-size: 12px;
+}
+TyTreeNode:hover, TyListViewItem:hover { background: var(--hover); }
+TyTreeNode:selected, TyListViewItem:selected {
+  background: var(--selected);
+  color: var(--on-surface);
+}
+TyListViewHeader {
+  background: var(--toolbar);
+  border-color: var(--border);
+  border-width: 1px;
+  color: var(--muted);
+}
+TyListViewHeaderSection {
+  background: none;
+  color: var(--muted);
+  border-color: var(--border);
+  font-family: Segoe UI;
+  font-size: 11px;
+  font-weight: 600;
+}
+TyListViewHeaderSection:hover { background: var(--hover); }
+TyListViewHeaderSection:selected { color: var(--accent); }
+
+TyMemo.text-preview {
+  background: var(--surface);
+  color: var(--on-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 10px;
+  font-family: Consolas;
+  font-size: 11px;
+}
+TyMemo.text-preview:focus { outline: 1px var(--focus-ring); }
+
+TyScrollBar { background: none; border-width: 0; }
+TyScrollThumb {
+  background: mix(var(--accent), var(--surface), 53%);
+  border-width: 0;
+  border-radius: 4px;
+}

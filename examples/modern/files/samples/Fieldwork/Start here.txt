@@ -1,0 +1,7 @@
+Larch Basin fieldwork
+
+This sample library gathers an alpine survey's photographs, route notes,
+and waypoint records. The names and survey data are fictional.
+
+Open Photos for the basin image and shooting log. Expedition notes holds
+the day plans. Routes holds the approach and waypoints.

@@ -1,0 +1,83 @@
+
+:root {
+  --accent: #F3B499;
+  --surface: mix(#1A1817, var(--accent), 7%);
+  --chrome: mix(#151413, var(--accent), 10%);
+  --card: mix(#24211E, var(--accent), 11%);
+  --field: mix(#201D1A, var(--accent), 9%);
+  --raised: mix(var(--card), var(--accent), 8%);
+  --border: mix(var(--card), var(--accent), 16%);
+  --selected: mix(var(--surface), var(--accent), 19%);
+  --ink: #F9EDE5;
+  --muted: #D3BFB5;
+  --on-accent: #36241E;
+  --on-surface: var(--ink);
+  --surface-chrome: var(--chrome);
+  --titlebar-bg: var(--chrome);
+  --surface-caption-hover: var(--raised);
+  --surface-caption-active: var(--selected);
+  --focus-ring: var(--accent);
+  --selection: alpha(var(--accent), 0.24);
+  --scroll-handle: mix(var(--surface), var(--accent), 49%);
+  --scroll-handle-hover: mix(var(--surface), var(--accent), 67%);
+}
+@mode light {
+  :root {
+    --accent: #984530;
+    --surface: mix(#FCFBF8, var(--accent), 4%);
+    --chrome: mix(#FFFCFA, var(--accent), 6%);
+    --card: mix(#FFFEFC, var(--accent), 1%);
+    --field: mix(#FFFFFF, var(--accent), 2%);
+    --ink: #342821;
+    --muted: #68554A;
+    --on-accent: #FFFFFF;
+  }
+}
+
+TyForm, TyPanel, TyPageControl, TyTabSheet, TyGridPanel, TyGridCell {
+  background: var(--surface); border-width: 0; padding: 0;
+}
+TyTitleBar {
+  background: var(--chrome); color: var(--ink); font-size: 11px; font-weight: 600;
+}
+TyButton, TyEdit, TyNumericEdit, TyComboBox, TySegmented, TyLabel, TyTitleBar {
+  font-family: Segoe UI; color: var(--ink);
+}
+TyLabel { padding: 0; font-size: 11px; }
+TyLabel.title { font-family: Georgia; font-size: 27px; font-weight: 600; }
+TyLabel.detail-title { font-family: Georgia; font-size: 22px; font-weight: 600; }
+TyLabel.heading { font-size: 14px; font-weight: 600; }
+TyLabel.meta, TyLabel.feedback { font-size: 10px; color: var(--muted); }
+TyLabel.feedback { color: var(--accent); }
+TyLabel.intro { font-size: 15px; color: var(--muted); }
+TyLabel.method { font-size: 13px; }
+TyTextHint { color: var(--muted); }
+TyCard { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 0; }
+TyImage.food-photo { background: var(--raised); border-width: 0; border-radius: 8px; padding: 0; }
+TyButton, TyEdit, TyNumericEdit, TyComboBox {
+  background: var(--field); border: 1px solid var(--border); border-radius: 8px;
+  font-size: 11px; padding: 5px 10px;
+}
+TyButton:hover, TyComboBox:hover { background: var(--raised); }
+TyButton:focus, TyEdit:focus, TyNumericEdit:focus, TyComboBox:focus {
+  border-color: var(--accent); outline: 1px var(--focus-ring);
+}
+TyButton.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+TyButton.primary:hover { background: mix(var(--accent), var(--ink), 10%); }
+TyButton:disabled { background: var(--raised); color: var(--muted); border-color: var(--border); }
+TyButton.recipe-name {
+  background: var(--card); border-width: 0; padding: 3px 9px;
+  font-size: 12px; font-weight: 600;
+}
+TyButton.recipe-name:hover { background: var(--raised); color: var(--accent); }
+TyButton.chrome-toggle {
+  background: alpha(#FFFFFF, 0); border-width: 0; border-radius: 6px; padding: 2px;
+}
+TyButton.chrome-toggle:hover { background: var(--raised); }
+TyButton.chrome-toggle:focus { background: var(--raised); outline: 0px transparent; }
+TyComboBox.accent-picker { padding: 2px 8px; font-size: 10px; }
+TyListBox.ingredient-list { background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
+TyListItem { color: var(--ink); font-size: 11px; }
+TyListItem:hover { background: var(--raised); }
+TyListItem:active { background: var(--selected); color: var(--ink); }
+TySegmented { background: var(--raised); border-width: 0; border-radius: 9px; }

@@ -1,0 +1,304 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TyControls Chat\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: tchatform.caption tchatform.chattitlebar.caption
+msgid "TyControls Chat and Contacts"
+msgstr "TyControls · 聊天与联系人"
+
+#: tchatform.accentcombo.hint
+msgid "Theme color"
+msgstr "主题色"
+
+#: chat_main.rsswitchtolight
+msgid "Switch to light mode"
+msgstr "切换到浅色模式"
+
+#: chat_main.rsswitchtodark
+msgid "Switch to dark mode"
+msgstr "切换到深色模式"
+
+#: chat_main.rsdefaultaccent
+msgid "Default"
+msgstr "默认"
+
+#: chat_main.rsblueaccent
+msgid "Blue"
+msgstr "蓝色"
+
+#: chat_main.rsjadeaccent
+msgid "Jade"
+msgstr "青绿"
+
+#: chat_main.rsvioletaccent
+msgid "Violet"
+msgstr "紫色"
+
+#: chat_main.rsamberaccent
+msgid "Amber"
+msgstr "琥珀"
+
+#: tchatform.accountmark.caption chat_data.rsselfinitial
+msgid "R"
+msgstr "许"
+
+#: tchatform.accountmark.hint chat_data.rsselfname
+msgid "Rowan"
+msgstr "许栖"
+
+#: tchatform.messagesbutton.hint
+msgid "Messages"
+msgstr "消息"
+
+#: tchatform.contactsbutton.hint
+msgid "Contacts"
+msgstr "联系人"
+
+#: tchatform.menubutton.hint
+msgid "Main menu"
+msgstr "主菜单"
+
+#: tchatform.searchedit.texthint chat_main.rssearchconversations
+msgid "Search conversations"
+msgstr "搜索会话"
+
+#: tchatform.conversationlist.emptylistmessage
+msgid "No chats found"
+msgstr "没有匹配的会话"
+
+#: tchatform.contactslist.emptylistmessage
+msgid "No contacts found"
+msgstr "没有匹配的联系人"
+
+#: tchatform.conversationtitle.caption
+msgid "Conversation"
+msgstr "会话名称"
+
+#: tchatform.infobutton.hint
+msgid "Conversation details"
+msgstr "会话资料"
+
+#: tchatform.emojibutton.hint
+msgid "Insert emoji"
+msgstr "插入表情"
+
+#: tchatform.quotebutton.hint
+msgid "Quote last message"
+msgstr "引用上一条消息"
+
+#: tchatform.shortcutlabel.caption chat_main.rsentersends
+msgid "Enter to send. Shift+Enter for a new line."
+msgstr "Enter 发送，Shift+Enter 换行"
+
+#: tchatform.sendbutton.caption
+msgid "Send"
+msgstr "发送"
+
+#: tchatform.sendbutton.hint
+msgid "Send message"
+msgstr "发送消息"
+
+#: tchatform.settingsitem.caption tchatsettingsform.caption tchatsettingsform.settingstitlebar.caption
+msgid "Settings"
+msgstr "设置"
+
+#: tchatform.quititem.caption
+msgid "Exit"
+msgstr "退出"
+
+#: tchatsettingsform.appearancelabel.caption
+msgid "Appearance"
+msgstr "外观"
+
+#: tchatsettingsform.sendonenterlabel.caption
+msgid "Send with Enter"
+msgstr "按 Enter 发送"
+
+#: tchatsettingsform.shortcuthelp.caption
+msgid "Use Ctrl+Enter to send when off."
+msgstr "关闭后使用 Ctrl+Enter 发送"
+
+#: tchatsettingsform.donebutton.caption
+msgid "Done"
+msgstr "完成"
+
+#: chat_settings.rslight
+msgid "Light"
+msgstr "浅色"
+
+#: chat_settings.rsdark
+msgid "Dark"
+msgstr "深色"
+
+#: chat_settings.rssystem
+msgid "Follow system"
+msgstr "跟随系统"
+
+#: chat_main.rsmessageinput
+msgid "Message input"
+msgstr "输入消息"
+
+#: chat_main.rstoday
+msgid "Today"
+msgstr "今天"
+
+#: chat_main.rsemptychat
+msgid "Send a message to start chatting"
+msgstr "发条消息开启对话"
+
+#: chat_main.rssearchcontacts
+msgid "Search contacts"
+msgstr "搜索联系人"
+
+#: chat_main.rsctrlentersends
+msgid "Ctrl+Enter to send. Enter for a new line."
+msgstr "Ctrl+Enter 发送，Enter 换行"
+
+#: chat_main.rsquoteformat
+#, object-pascal-format
+msgid "\"%s\""
+msgstr "「%s」"
+
+#: chat_data.rsstudio
+msgid "Studio"
+msgstr "工作室"
+
+#: chat_data.rsfriends
+msgid "Friends"
+msgstr "好友"
+
+#: chat_data.rsfamily
+msgid "Family"
+msgstr "家人"
+
+#: chat_data.rsgroupdetails
+#, object-pascal-format
+msgid "Group chat, %d members"
+msgstr "群聊，%d 位成员"
+
+#: chat_data.rsstartchat
+msgid "Start chatting"
+msgstr "开始聊天"
+
+#: chat_data.rsownpreview
+#, object-pascal-format
+msgid "Me: %s"
+msgstr "我：%s"
+
+#: chat_data.rsgrouppreview
+#, object-pascal-format
+msgid "%s: %s"
+msgstr "%s：%s"
+
+#: chat_data.rsscreeningname
+msgid "Trailside Film Club"
+msgstr "山径放映室"
+
+#: chat_data.rsscreeninginitial
+msgid "F"
+msgstr "山"
+
+#: chat_data.rsweekendname
+msgid "Weekend Walks"
+msgstr "周末走走"
+
+#: chat_data.rsweekendinitial
+msgid "W"
+msgstr "步"
+
+#: chat_data.rsyaoname
+msgid "Maya"
+msgstr "阿遥"
+
+#: chat_data.rsyaoinitial
+msgid "M"
+msgstr "遥"
+
+#: chat_data.rshename
+msgid "Ellis"
+msgstr "禾青"
+
+#: chat_data.rsheinitial
+msgid "E"
+msgstr "禾"
+
+#: chat_data.rslinname
+msgid "Drew"
+msgstr "林予"
+
+#: chat_data.rslininitial
+msgid "D"
+msgstr "林"
+
+#: chat_data.rszhouname
+msgid "Avery"
+msgstr "陆洲"
+
+#: chat_data.rszhouinitial
+msgid "A"
+msgstr "洲"
+
+#: chat_data.rszhuname
+msgid "Ivy"
+msgstr "雨竹"
+
+#: chat_data.rszhuinitial
+msgid "I"
+msgstr "竹"
+
+#: chat_data.rsmanname
+msgid "Sam"
+msgstr "小满"
+
+#: chat_data.rsmaninitial
+msgid "S"
+msgstr "满"
+
+#: chat_data.rsscreeningask
+msgid "Is anyone passing the old station this afternoon? Our roll of film is ready for pickup."
+msgstr "下午有人路过旧车站吗？想顺便取回我们拍的那卷胶片。"
+
+#: chat_data.rsscreeningpickup
+msgid "I'll pass by at two. Send me the pickup code."
+msgstr "我两点经过。把取件码发给我就好。"
+
+#: chat_data.rsscreeningbench
+msgid "I'm nearby too. Let's meet at the bench outside after you pick it up."
+msgstr "我也在附近，取好之后在站外的长椅碰头吧。"
+
+#: chat_data.rsscreeningphotos
+msgid "Sounds good. The prints from last time are ready. I'll bring them."
+msgstr "好。上次的照片也洗出来了，我一起带上。"
+
+#: chat_data.rsyaobooklet
+msgid "I finished the booklet you lent me."
+msgstr "你上次借我的那本小册子已经看完了。"
+
+#: chat_data.rsyaoreturn
+msgid "I'll bring it on Thursday after work."
+msgstr "周四下班时我带给你。"
+
+#: chat_data.rsweekendroute
+msgid "I'd like to take the north trail on Saturday."
+msgstr "周六想走北面的林道。"
+
+#: chat_data.rsweekendgate
+msgid "Let's meet at the east gate instead. See you at nine."
+msgstr "集合改到东门，九点见。"
+
+#: chat_data.rshemusic
+msgid "I put the music at the start of the second scene for now. We can adjust it after everyone has a listen."
+msgstr "我把配乐暂定在第二段进，等大家听过再调整。"
+
+#: chat_data.rslinseat
+msgid "I saved you a seat by the window."
+msgstr "窗边的位置给你留着。"
+
+#: chat_data.rszhoubookshop
+msgid "The new bookshop is next to the old post office."
+msgstr "新书店就在旧邮局隔壁。"

@@ -1,0 +1,240 @@
+object CalendarEventDialog: TCalendarEventDialog
+  Left = 0
+  Top = 0
+  Width = 506
+  Height = 473
+  Caption = 'New event'
+  ClientWidth = 506
+  ClientHeight = 473
+  BorderIcons = [biSystemMenu]
+  Position = poOwnerFormCenter
+  Resizable = False
+  ShowInTaskBar = stNever
+  TitleBar = WindowBar
+  TitleHeight = 36
+  OnCreate = FormCreate
+  LCLVersion = '4.4.0.0'
+  object WindowBar: TTyTitleBar
+    Left = 0
+    Top = 0
+    Width = 506
+    Height = 36
+    Align = alTop
+    Caption = 'New event'
+    ShowMinimize = False
+    ShowMaximize = False
+    TabOrder = 0
+  end
+  object Footer: TTyPanel
+    Left = 0
+    Top = 415
+    Width = 506
+    Height = 58
+    Align = alBottom
+    TabOrder = 2
+    StyleClass = 'sidebar'
+    object FooterRule: TTyPanel
+      Left = 0
+      Top = 0
+      Width = 506
+      Height = 1
+      Align = alTop
+      StyleClass = 'divider'
+    end
+    object DeleteButton: TTyButton
+      Left = 22
+      Top = 11
+      Width = 122
+      Height = 36
+      Caption = 'Delete'
+      Cursor = crHandPoint
+      StyleClass = 'danger'
+      TabOrder = 0
+      Visible = False
+      OnClick = DeleteClick
+    end
+    object CancelButton: TTyButton
+      Left = 254
+      Top = 11
+      Width = 106
+      Height = 36
+      Caption = 'Cancel'
+      Cancel = True
+      Cursor = crHandPoint
+      ModalResult = 2
+      StyleClass = 'secondary'
+      TabOrder = 1
+    end
+    object SaveButton: TTyButton
+      Left = 370
+      Top = 11
+      Width = 114
+      Height = 36
+      Caption = 'Save'
+      Cursor = crHandPoint
+      Default = True
+      StyleClass = 'primary'
+      TabOrder = 2
+      OnClick = SaveClick
+    end
+  end
+  object Body: TTyPanel
+    Left = 0
+    Top = 36
+    Width = 506
+    Height = 379
+    Align = alClient
+    TabOrder = 1
+    object TitleLabel: TTyLabel
+      Left = 22
+      Top = 12
+      Width = 462
+      Height = 22
+      Caption = 'Event title'
+      FocusControl = TitleEdit
+      StyleClass = 'form-label'
+    end
+    object TitleEdit: TTyEdit
+      Left = 22
+      Top = 35
+      Width = 462
+      Height = 36
+      MaxLength = 140
+      TabOrder = 0
+      OnChange = FieldChanged
+    end
+    object CategoryLabel: TTyLabel
+      Left = 22
+      Top = 79
+      Width = 246
+      Height = 22
+      Caption = 'Calendar'
+      FocusControl = CategoryPicker
+      StyleClass = 'form-label'
+    end
+    object CategoryPicker: TTyComboBox
+      Left = 22
+      Top = 102
+      Width = 248
+      Height = 36
+      DropDownCount = 3
+      Style = csDropDownList
+      TabOrder = 1
+      OnChange = FieldChanged
+    end
+    object AllDayCheck: TTyCheckBox
+      Left = 293
+      Top = 102
+      Width = 191
+      Height = 36
+      Caption = 'All day'
+      Cursor = crHandPoint
+      TabOrder = 2
+      OnChange = AllDayChanged
+    end
+    object StartLabel: TTyLabel
+      Left = 22
+      Top = 148
+      Width = 86
+      Height = 36
+      Caption = 'Starts'
+      FocusControl = StartDate
+      StyleClass = 'form-label'
+    end
+    object StartDate: TTyDateTimePicker
+      Left = 112
+      Top = 148
+      Width = 215
+      Height = 36
+      DateFormat = 'yyyy-mm-dd'
+      NullInputAllowed = False
+      TabOrder = 3
+      OnChange = FieldChanged
+    end
+    object StartTime: TTyDateTimePicker
+      Left = 337
+      Top = 148
+      Width = 147
+      Height = 36
+      Kind = dtkTime
+      TimeFormat = 'hh:nn'
+      NullInputAllowed = False
+      TabOrder = 4
+      OnChange = FieldChanged
+    end
+    object EndLabel: TTyLabel
+      Left = 22
+      Top = 193
+      Width = 86
+      Height = 36
+      Caption = 'Ends'
+      FocusControl = EndDate
+      StyleClass = 'form-label'
+    end
+    object EndDate: TTyDateTimePicker
+      Left = 112
+      Top = 193
+      Width = 215
+      Height = 36
+      DateFormat = 'yyyy-mm-dd'
+      NullInputAllowed = False
+      TabOrder = 5
+      OnChange = FieldChanged
+    end
+    object EndTime: TTyDateTimePicker
+      Left = 337
+      Top = 193
+      Width = 147
+      Height = 36
+      Kind = dtkTime
+      TimeFormat = 'hh:nn'
+      NullInputAllowed = False
+      TabOrder = 6
+      OnChange = FieldChanged
+    end
+    object LocationLabel: TTyLabel
+      Left = 22
+      Top = 240
+      Width = 86
+      Height = 36
+      Caption = 'Location'
+      FocusControl = LocationEdit
+      StyleClass = 'form-label'
+    end
+    object LocationEdit: TTyEdit
+      Left = 112
+      Top = 240
+      Width = 372
+      Height = 36
+      MaxLength = 120
+      TabOrder = 7
+      OnChange = FieldChanged
+    end
+    object NotesLabel: TTyLabel
+      Left = 22
+      Top = 285
+      Width = 86
+      Height = 34
+      Caption = 'Notes'
+      FocusControl = NotesEdit
+      StyleClass = 'form-label'
+    end
+    object NotesEdit: TTyMemo
+      Left = 112
+      Top = 285
+      Width = 372
+      Height = 62
+      ScrollBars = ssAutoVertical
+      WordWrap = True
+      TabOrder = 8
+      OnChange = FieldChanged
+    end
+    object FeedbackLabel: TTyLabel
+      Left = 22
+      Top = 350
+      Width = 462
+      Height = 24
+      StyleClass = 'feedback'
+    end
+  end
+end

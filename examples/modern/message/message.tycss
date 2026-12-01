@@ -1,0 +1,328 @@
+/* Tint neutral surfaces with the selected accent, using more color for messages and selection. */
+:root {
+  --accent: #89CFB6;
+  --surface: mix(#121212, var(--accent), 8%);
+  --rail: mix(#0D0D0D, var(--accent), 8%);
+  --sidebar: mix(#181818, var(--accent), 10%);
+  --header: mix(#1A1A1A, var(--accent), 7%);
+  --raised: mix(#202020, var(--accent), 10%);
+  --raised-hover: mix(var(--raised), var(--accent), 7%);
+  --field: mix(#1D1D1D, var(--accent), 8%);
+  --border: mix(var(--raised), var(--accent), 10%);
+  --on-surface: mix(#F4F4F4, var(--accent), 9%);
+  --muted: mix(#B1B1B1, var(--accent), 21%);
+  --on-accent: mix(#151515, var(--accent), 12%);
+  --selected: mix(var(--sidebar), var(--accent), 18%);
+  --message-in: mix(var(--raised), var(--accent), 4%);
+  --message-out: mix(var(--surface), var(--accent), 29%);
+  --on-outgoing: var(--on-surface);
+  --unread-fill: mix(var(--surface), var(--accent), 34%);
+  --unread-ink: var(--on-surface);
+  --scroll-handle: mix(var(--rail), var(--accent), 51%);
+  --scroll-handle-hover: mix(var(--scroll-handle), var(--accent), 24%);
+  --field-hover-border: mix(var(--border), var(--accent), 22%);
+  --accent-hover: lighten(var(--accent), 8%);
+  --accent-active: darken(var(--accent), 8%);
+  --primary-disabled-fill: var(--raised);
+  --primary-disabled-border: var(--border);
+  --primary-disabled-ink: var(--muted);
+  --document-fill: mix(var(--raised), var(--accent), 8%);
+  --document-ink: #F1D4A7;
+  --photo-overlay-fill: mix(var(--rail), var(--accent), 10%);
+  --photo-overlay-ink: var(--on-surface);
+  --logo-fill: mix(var(--rail), var(--accent), 21%);
+  --avatar-sage-fill: #426357;
+  --avatar-sage-ink: #E2F6E8;
+  --avatar-amber-fill: #6C523E;
+  --avatar-amber-ink: #FFE8C9;
+  --avatar-blue-fill: #3B5768;
+  --avatar-blue-ink: #E1F1FA;
+  --avatar-rose-fill: #654D57;
+  --avatar-rose-ink: #F9E4EC;
+  --avatar-gold-fill: #65593A;
+  --avatar-gold-ink: #F5EBBF;
+  --avatar-violet-fill: #514763;
+  --avatar-violet-ink: #F0E8FF;
+  --avatar-sky-fill: #3F6064;
+  --avatar-sky-ink: #DEF5F2;
+  --avatar-self-fill: var(--logo-fill);
+  --selection: alpha(var(--accent), 0.33);
+  --focus-ring: var(--accent);
+  --titlebar-bg: var(--rail);
+  --chrome-bar-bg: var(--rail);
+  --surface-caption-hover: var(--raised);
+  --surface-caption-active: var(--selected);
+  --badge-inset: 12px;
+}
+
+@mode light {
+  :root {
+    --accent: #236B57;
+    --surface: mix(#FDFDFD, var(--accent), 4%);
+    --rail: mix(#F5F5F5, var(--accent), 10%);
+    --sidebar: mix(#FAFAFA, var(--accent), 9%);
+    --header: mix(#FAFAFA, var(--accent), 5%);
+    --raised: mix(#FAFAFA, var(--accent), 10%);
+    --field: mix(#FFFFFF, var(--accent), 3%);
+    --on-surface: mix(#222222, var(--accent), 16%);
+    --muted: mix(#545454, var(--accent), 21%);
+    --on-accent: #FFFFFF;
+    --selected: mix(#FFFFFF, var(--accent), 16%);
+    --message-in: mix(var(--surface), var(--accent), 7%);
+    --message-out: mix(var(--surface), var(--accent), 19%);
+    --unread-fill: var(--accent);
+    --unread-ink: var(--on-accent);
+    --scroll-handle: mix(var(--rail), var(--accent), 80%);
+    --accent-hover: darken(var(--accent), 7%);
+    --accent-active: darken(var(--accent), 13%);
+    --document-ink: #765124;
+    --photo-overlay-fill: mix(var(--field), var(--accent), 8%);
+    --logo-fill: mix(var(--rail), var(--accent), 6%);
+    --avatar-sage-fill: #D7E8DF;
+    --avatar-sage-ink: #285244;
+    --avatar-amber-fill: #F0E3D5;
+    --avatar-amber-ink: #734C2B;
+    --avatar-blue-fill: #DBE9F0;
+    --avatar-blue-ink: #35596C;
+    --avatar-rose-fill: #F2E0E7;
+    --avatar-rose-ink: #79485C;
+    --avatar-gold-fill: #F0E8D3;
+    --avatar-gold-ink: #655225;
+    --avatar-violet-fill: #E9E2F2;
+    --avatar-violet-ink: #5D4B7B;
+    --avatar-sky-fill: #D8ECEC;
+    --avatar-sky-ink: #2C6164;
+  }
+}
+
+TyForm { background: var(--surface); border-radius: 12px; }
+TyTitleBar { background: var(--rail); color: var(--on-surface); font-size: 12px; font-weight: 600; }
+TyButton.chrome-appearance {
+  background: alpha(#FFFFFF, 0);
+  color: var(--on-surface);
+  border-width: 0;
+  border-radius: 6px;
+  padding: 2px;
+}
+TyButton.chrome-appearance:hover { background: var(--raised-hover); }
+TyButton.chrome-appearance:focus {
+  background: var(--raised-hover);
+  outline: 0px transparent;
+}
+TyButton.chrome-appearance:active { background: var(--selected); }
+TyComboBox.chrome-appearance {
+  background: var(--raised);
+  color: var(--on-surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 10px;
+  padding: 2px 7px;
+}
+TyComboBox.chrome-appearance:hover {
+  background: var(--raised-hover);
+  border-color: var(--field-hover-border);
+}
+TyComboBox.chrome-appearance:focus {
+  border-color: var(--accent);
+  outline: 1px var(--focus-ring);
+}
+
+TyPanel, TyPageControl, TyTabSheet, TyScrollBox, TyScrollContent, TyImage, TyListBox {
+  border-width: 0;
+  border-radius: 0;
+  padding: 0;
+  background: var(--surface);
+  color: var(--on-surface);
+}
+TyScrollBox { --scrollbox-bars: vertical; }
+TyPanel.rail { background: var(--rail); }
+TyPanel.sidebar, TyPageControl.sidebar, TyTabSheet.sidebar,
+TyScrollBox.sidebar, TyScrollContent.sidebar, TyListBox.sidebar { background: var(--sidebar); }
+TyPanel.header, TyPanel.composer { background: var(--header); }
+TyPanel.rule { background: var(--border); }
+TyPanel.card { background: var(--raised); border-radius: 12px; }
+TyPanel.incoming { background: var(--message-in); border-radius: 11px; }
+TyPanel.outgoing { background: var(--message-out); border-radius: 11px; }
+TyImage.photo { background: var(--rail); border-radius: 9px; }
+
+TyLabel, TyEdit, TyMemo, TyButton, TyComboBox, TyGlyphContainerButton, TyListBox, TyListItem, TyTitleBar {
+  font-family: Segoe UI;
+}
+TyLabel { color: var(--on-surface); font-size: 12px; padding: 0; }
+TyLabel.title { font-size: 19px; font-weight: 600; }
+TyLabel.heading { font-size: 16px; font-weight: 600; }
+TyLabel.name, TyLabel.session-title { font-size: 11px; font-weight: 600; }
+TyLabel.small, TyLabel.session-preview { color: var(--muted); font-size: 10px; }
+TyLabel.session-time { color: var(--muted); font-size: 9px; }
+TyCharImage.accent { color: var(--accent); }
+TyLabel.outgoing-text { color: var(--on-outgoing); }
+TyLabel.avatar-sage, TyLabel.avatar-amber, TyLabel.avatar-blue, TyLabel.avatar-rose,
+TyLabel.avatar-gold, TyLabel.avatar-violet, TyLabel.avatar-sky, TyLabel.avatar-me {
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+TyLabel.avatar-sage   { background: var(--avatar-sage-fill); color: var(--avatar-sage-ink); }
+TyLabel.avatar-amber  { background: var(--avatar-amber-fill); color: var(--avatar-amber-ink); }
+TyLabel.avatar-blue   { background: var(--avatar-blue-fill); color: var(--avatar-blue-ink); }
+TyLabel.avatar-rose   { background: var(--avatar-rose-fill); color: var(--avatar-rose-ink); }
+TyLabel.avatar-gold   { background: var(--avatar-gold-fill); color: var(--avatar-gold-ink); }
+TyLabel.avatar-violet { background: var(--avatar-violet-fill); color: var(--avatar-violet-ink); }
+TyLabel.avatar-sky    { background: var(--avatar-sky-fill); color: var(--avatar-sky-ink); }
+TyLabel.avatar-me     { background: var(--avatar-self-fill); color: var(--accent); }
+TyLabel.logo { background: var(--logo-fill); color: var(--accent); border-radius: 12px; }
+TyCharImage.document { color: var(--document-ink); }
+
+TyButton, TyGlyphContainerButton {
+  background: var(--raised);
+  color: var(--on-surface);
+  border-color: var(--border);
+  border-width: 1px;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+TyButton:hover, TyGlyphContainerButton:hover { background: var(--raised-hover); }
+TyButton:focus, TyGlyphContainerButton:focus { outline: 1px var(--focus-ring); }
+TyButton:active, TyGlyphContainerButton:active { background: var(--selected); }
+
+TyButton.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+TyButton.primary:hover { background: var(--accent-hover); }
+TyButton.primary:active { background: var(--accent-active); }
+TyButton.primary:disabled {
+  background: var(--primary-disabled-fill);
+  border-color: var(--primary-disabled-border);
+  color: var(--primary-disabled-ink);
+}
+
+TyGlyphContainerButton.nav {
+  background: var(--rail);
+  color: var(--muted);
+  border-width: 0;
+  border-radius: 8px;
+  padding: 3px;
+  font-size: 10px;
+}
+TyGlyphContainerButton.nav:hover { background: var(--raised); color: var(--on-surface); }
+TyGlyphContainerButton.nav:selected, TyGlyphContainerButton.nav:active {
+  background: var(--selected);
+  color: var(--accent);
+}
+
+TyButton.session, TyButton.filter {
+  background: var(--sidebar);
+  color: var(--on-surface);
+  border-width: 0;
+  border-radius: 9px;
+}
+TyButton.session:hover, TyButton.filter:hover { background: var(--raised); }
+TyButton.session:selected, TyButton.session:active, TyButton.filter:selected, TyButton.filter:active {
+  background: var(--selected);
+  color: var(--accent);
+}
+TyButton.link {
+  background: alpha(var(--surface), 0);
+  color: var(--accent);
+  border-width: 0;
+  padding: 3px 8px;
+}
+TyButton.link:hover, TyButton.link:selected { background: var(--selected); }
+TyButton.attachment { background: var(--raised); border-radius: 9px; }
+TyButton.attachment:hover { background: var(--raised-hover); border-color: var(--accent); }
+
+TyEdit, TyMemo {
+  background: var(--field);
+  color: var(--on-surface);
+  border-color: var(--border);
+  border-width: 1px;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 11px;
+}
+TyEdit:hover, TyMemo:hover { border-color: var(--field-hover-border); }
+TyEdit:focus, TyMemo:focus { border-color: var(--accent); outline: 1px var(--focus-ring); }
+TyTextHint { color: var(--muted); }
+
+TyListBox { font-size: 12px; }
+TyListItem { color: var(--on-surface); }
+TyListItem:hover { background: var(--raised); }
+TyListItem:active { background: var(--selected); color: var(--on-surface); }
+
+TyBadge {
+  background: var(--unread-fill);
+  color: var(--unread-ink);
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1px 4px;
+}
+
+TyButton.saved-row, TyPanel.moment-card, TyPanel.discovery-row {
+  background: var(--raised);
+  border-radius: 10px;
+}
+TyButton.saved-row { border-width: 0; padding: 0; }
+TyButton.saved-row:hover { background: var(--raised-hover); }
+TyPanel.document-thumb { background: var(--document-fill); border-radius: 8px; }
+TyPanel.poster { background: var(--rail); border-radius: 9px; }
+
+TyLabel.row-title { font-size: 13px; font-weight: 600; }
+TyLabel.metadata, TyLabel.comment { color: var(--muted); font-size: 11px; }
+TyLabel.comment { color: var(--accent); }
+TyLabel.cover-profile {
+  background: var(--photo-overlay-fill);
+  color: var(--photo-overlay-ink);
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+TyLabel.feedback-good { color: var(--accent); }
+TyLabel.feedback-retry { color: var(--document-ink); }
+
+TyButton.secondary:selected, TyButton.chip:selected, TyButton.choice:selected {
+  background: var(--selected);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+TyButton.chip { background: var(--surface); border-radius: 16px; }
+TyMemo.preview { background: var(--surface); }
+TyProgressBar.playback {
+  background: var(--border);
+  border-width: 0;
+  border-radius: 4px;
+}
+
+TyTreeView.contact-list {
+  background: var(--sidebar);
+  color: var(--on-surface);
+  border-width: 0;
+  border-radius: 0;
+  padding: 0;
+}
+TyTreeView.contact-list:focus { outline: 0px transparent; }
+TyTreeNode { background: alpha(var(--sidebar), 0); color: var(--on-surface); border-radius: 0; }
+TyTreeNode:hover { background: var(--raised); }
+TyTreeNode:selected { background: var(--selected); color: var(--on-surface); }
+TyButton.contact-manage { font-size: 10px; padding: 4px 6px; }
+
+TyLabel.profile-title { font-size: 21px; font-weight: 600; }
+TyLabel.profile-heading { font-size: 13px; font-weight: 600; }
+TyLabel.profile-bio { color: var(--muted); }
+TyLabel.profile-moment { color: var(--muted); font-size: 10px; }
+TyButton.profile-value, TyButton.profile-overflow, TyGlyphContainerButton.profile-action {
+  background: alpha(var(--surface), 0);
+  border-width: 0;
+}
+TyButton.profile-value:hover, TyButton.profile-overflow:hover,
+TyGlyphContainerButton.profile-action:hover { background: var(--raised); }
+TyButton.profile-value:disabled { color: var(--muted); }
+TyGlyphContainerButton.profile-action-main {
+  background: var(--selected);
+  color: var(--accent);
+}
+TyRadioButton { color: var(--on-surface); font-family: Segoe UI; font-size: 12px; }

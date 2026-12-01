@@ -1,0 +1,69 @@
+object AdminConfirmDialog: TAdminConfirmDialog
+  Left = 0
+  Height = 171
+  Top = 0
+  Width = 362
+  Caption = 'Confirm deactivation'
+  ClientHeight = 171
+  ClientWidth = 362
+  BorderIcons = [biSystemMenu]
+  Resizable = False
+  DesignTimePPI = 96
+  Position = poOwnerFormCenter
+  TitleBar = DialogTitleBar
+  TitleHeight = 38
+  ActiveControl = CancelButton
+  object DialogTitleBar: TTyTitleBar
+    Left = 0
+    Height = 38
+    Top = 0
+    Width = 362
+    Align = alTop
+    Caption = 'Confirm deactivation'
+    StyleClass = 'admin-chrome'
+    TabStop = False
+  end
+  object ConfirmationMessage: TTyLabel
+    Left = 16
+    Height = 54
+    Top = 46
+    Width = 330
+    AutoSize = False
+    Caption = 'Disable the selected records?'
+    StyleClass = 'field-label'
+    WordWrap = True
+  end
+  object DialogFooter: TTyPanel
+    Left = 0
+    Height = 64
+    Top = 107
+    Width = 362
+    StyleClass = 'admin-white'
+    Align = alBottom
+    TabOrder = 0
+    object CancelButton: TTyButton
+      Left = 156
+      Height = 38
+      Top = 12
+      Width = 88
+      Caption = 'Cancel'
+      StyleClass = 'admin-quiet'
+      Anchors = [akTop, akRight]
+      ModalResult = 2
+      Default = True
+      Cancel = True
+      TabOrder = 0
+    end
+    object DisableButton: TTyButton
+      Left = 256
+      Height = 38
+      Top = 12
+      Width = 88
+      Caption = 'Disable'
+      StyleClass = 'admin-primary'
+      Anchors = [akTop, akRight]
+      ModalResult = 6
+      TabOrder = 1
+    end
+  end
+end

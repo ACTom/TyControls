@@ -1,0 +1,163 @@
+object BoardTaskDialog: TBoardTaskDialog
+  Left = 0
+  Top = 0
+  Width = 552
+  Height = 540
+  ClientWidth = 552
+  ClientHeight = 540
+  Caption = 'Edit task'
+  Position = poOwnerFormCenter
+  BorderIcons = [biSystemMenu]
+  Resizable = False
+  ShowInTaskBar = stNever
+  TitleBar = WindowBar
+  TitleHeight = 38
+  object WindowBar: TTyTitleBar
+    Left = 0
+    Top = 0
+    Width = 552
+    Height = 38
+    Align = alTop
+    Caption = 'Edit task'
+    ShowMinimize = False
+    ShowMaximize = False
+  end
+  object EditorBody: TTyPanel
+    Left = 0
+    Top = 38
+    Width = 552
+    Height = 434
+    Align = alClient
+    StyleClass = 'editor-body'
+    TabOrder = 0
+    object NameLabel: TTyLabel
+      Left = 22
+      Top = 16
+      Width = 500
+      Height = 22
+      Caption = 'Task title'
+      StyleClass = 'field-label'
+    end
+    object NameEdit: TTyEdit
+      Left = 22
+      Top = 40
+      Width = 508
+      Height = 38
+      TabOrder = 0
+      OnChange = NameChanged
+    end
+    object DetailsLabel: TTyLabel
+      Left = 22
+      Top = 90
+      Width = 500
+      Height = 22
+      Caption = 'Description'
+      StyleClass = 'field-label'
+    end
+    object DetailsEdit: TTyMemo
+      Left = 22
+      Top = 114
+      Width = 508
+      Height = 86
+      TabOrder = 1
+      ScrollBars = ssAutoVertical
+      WordWrap = True
+    end
+    object StatusLabel: TTyLabel
+      Left = 22
+      Top = 214
+      Width = 155
+      Height = 22
+      Caption = 'Status'
+      StyleClass = 'field-label'
+    end
+    object OwnerLabel: TTyLabel
+      Left = 195
+      Top = 214
+      Width = 155
+      Height = 22
+      Caption = 'Assignee'
+      StyleClass = 'field-label'
+    end
+    object TagLabel: TTyLabel
+      Left = 368
+      Top = 214
+      Width = 155
+      Height = 22
+      Caption = 'Tag'
+      StyleClass = 'field-label'
+    end
+    object LanePicker: TTyComboBox
+      Left = 22
+      Top = 238
+      Width = 162
+      Height = 37
+      Style = csDropDownList
+      TabOrder = 2
+    end
+    object PersonPicker: TTyComboBox
+      Left = 195
+      Top = 238
+      Width = 162
+      Height = 37
+      Style = csDropDownList
+      TabOrder = 3
+    end
+    object TagPicker: TTyComboBox
+      Left = 368
+      Top = 238
+      Width = 162
+      Height = 37
+      Style = csDropDownList
+      TabOrder = 4
+    end
+    object ChecklistLabel: TTyLabel
+      Left = 22
+      Top = 288
+      Width = 502
+      Height = 22
+      Caption = 'Checklist'
+      StyleClass = 'field-label'
+    end
+    object Checklist: TTyCheckListBox
+      Left = 22
+      Top = 316
+      Width = 508
+      Height = 99
+      TabOrder = 5
+      StyleClass = 'checks'
+      ItemHeight = 32
+    end
+  end
+  object FooterPanel: TTyPanel
+    Left = 0
+    Top = 472
+    Width = 552
+    Height = 68
+    Align = alBottom
+    StyleClass = 'footer'
+    TabOrder = 1
+    object CancelButton: TTyButton
+      Left = 300
+      Top = 15
+      Width = 110
+      Height = 38
+      Caption = 'Cancel'
+      StyleClass = 'secondary'
+      Cancel = True
+      ModalResult = 2
+      TabOrder = 0
+    end
+    object SaveButton: TTyButton
+      Left = 420
+      Top = 15
+      Width = 110
+      Height = 38
+      Caption = 'Save task'
+      StyleClass = 'primary'
+      Default = True
+      ModalResult = 1
+      TabOrder = 1
+    end
+  end
+end

@@ -1,0 +1,959 @@
+object AdminOperationsForm: TAdminOperationsForm
+  Left = 0
+  Height = 656
+  Top = 0
+  Width = 1065
+  Caption = 'Operations'
+  ClientHeight = 656
+  ClientWidth = 1065
+  DesignTimePPI = 96
+  ShowInTaskBar = stNever
+  object OperationsArea: TTyPanel
+    Left = 0
+    Height = 656
+    Top = 0
+    Width = 1065
+    Align = alClient
+    StyleClass = 'admin-canvas'
+    object PageTitle: TTyLabel
+      Left = 20
+      Height = 30
+      Top = 12
+      Width = 838
+      AutoSize = False
+      Caption = 'Operations'
+      StyleClass = 'page-heading'
+      Anchors = [akTop, akLeft, akRight]
+    end
+    object PageSubtitle: TTyLabel
+      Left = 20
+      Height = 22
+      Top = 43
+      Width = 1025
+      AutoSize = False
+      Caption = 'Inspect and manage workspace operations.'
+      StyleClass = 'help-text'
+      Anchors = [akTop, akLeft, akRight]
+    end
+    object PageAction: TTyButton
+      Left = 904
+      Height = 36
+      Top = 16
+      Width = 141
+      Caption = 'Refresh snapshot'
+      StyleClass = 'admin-quiet'
+      OnClick = RefreshServerClicked
+      Anchors = [akTop, akRight]
+      Visible = False
+      TabOrder = 0
+    end
+    object ContentHost: TTyPanel
+      Left = 20
+      Height = 564
+      Top = 72
+      Width = 1025
+      Align = alClient
+      BorderSpacing.Left = 20
+      BorderSpacing.Top = 72
+      BorderSpacing.Right = 20
+      BorderSpacing.Bottom = 20
+      StyleClass = 'admin-canvas'
+      TabOrder = 1
+      object RecordView: TTyPanel
+        Left = 0
+        Height = 564
+        Top = 0
+        Width = 1025
+        Align = alClient
+        StyleClass = 'admin-canvas'
+        TabOrder = 0
+        object CacheSummary: TTyCard
+          Left = 0
+          Height = 102
+          Top = 0
+          Width = 1025
+          ShowHeader = False
+          StyleClass = 'admin-card'
+          Align = alTop
+          BorderSpacing.Bottom = 12
+          Visible = False
+          TabOrder = 0
+          object CacheTitle: TTyLabel
+            Left = 15
+            Height = 25
+            Top = 10
+            Width = 420
+            AutoSize = False
+            Caption = 'Redis 7.2.5'
+            StyleClass = 'card-title'
+          end
+          object CacheFacts: TTyGridPanel
+            Left = 16
+            Height = 50
+            Top = 42
+            Width = 993
+            ColumnCount = 4
+            RowCount = 1
+            Spacing = 12
+            Anchors = [akTop, akLeft, akRight]
+            StyleClass = 'admin-white'
+            object CacheCol1: TTyGridCell
+              Left = 0
+              Height = 50
+              Top = 0
+              Width = 239
+              Col = 0
+              Row = 0
+              object CacheStatus: TTyLabel
+                Left = 0
+                Height = 21
+                Top = 1
+                Width = 239
+                AutoSize = False
+                Caption = 'Status  Connected'
+                StyleClass = 'metric-label'
+                Anchors = [akTop, akLeft, akRight]
+              end
+              object CacheMode: TTyLabel
+                Left = 0
+                Height = 21
+                Top = 24
+                Width = 239
+                AutoSize = False
+                Caption = 'Mode  Standalone'
+                StyleClass = 'help-text'
+                Anchors = [akTop, akLeft, akRight]
+              end
+            end
+            object CacheCol2: TTyGridCell
+              Left = 251
+              Height = 50
+              Top = 0
+              Width = 239
+              Col = 1
+              Row = 0
+              object CacheClients: TTyLabel
+                Left = 0
+                Height = 21
+                Top = 1
+                Width = 239
+                AutoSize = False
+                Caption = 'Clients  5'
+                StyleClass = 'metric-label'
+                Anchors = [akTop, akLeft, akRight]
+              end
+              object CacheUptime: TTyLabel
+                Left = 0
+                Height = 21
+                Top = 24
+                Width = 239
+                AutoSize = False
+                Caption = 'Uptime  5d 12h'
+                StyleClass = 'help-text'
+                Anchors = [akTop, akLeft, akRight]
+              end
+            end
+            object CacheCol3: TTyGridCell
+              Left = 502
+              Height = 50
+              Top = 0
+              Width = 239
+              Col = 2
+              Row = 0
+              object CacheKeys: TTyLabel
+                Left = 0
+                Height = 21
+                Top = 1
+                Width = 239
+                AutoSize = False
+                Caption = 'Keys'
+                StyleClass = 'metric-label'
+                Anchors = [akTop, akLeft, akRight]
+              end
+              object CacheMemory: TTyLabel
+                Left = 0
+                Height = 21
+                Top = 24
+                Width = 239
+                AutoSize = False
+                Caption = 'Memory'
+                StyleClass = 'help-text'
+                Anchors = [akTop, akLeft, akRight]
+              end
+            end
+            object CacheCol4: TTyGridCell
+              Left = 753
+              Height = 50
+              Top = 0
+              Width = 239
+              Col = 3
+              Row = 0
+              object CacheCpu: TTyLabel
+                Left = 0
+                Height = 21
+                Top = 1
+                Width = 239
+                AutoSize = False
+                Caption = 'CPU'
+                StyleClass = 'metric-label'
+                Anchors = [akTop, akLeft, akRight]
+              end
+              object CacheThroughput: TTyLabel
+                Left = 0
+                Height = 21
+                Top = 24
+                Width = 239
+                AutoSize = False
+                Caption = 'Throughput'
+                StyleClass = 'help-text'
+                Anchors = [akTop, akLeft, akRight]
+              end
+            end
+          end
+        end
+        object DetailCard: TTyCard
+          Left = 0
+          Height = 224
+          Top = 340
+          Width = 1025
+          ShowHeader = False
+          StyleClass = 'admin-card'
+          Align = alBottom
+          BorderSpacing.Top = 12
+          TabOrder = 2
+          object DetailTitle: TTyLabel
+            Left = 15
+            Height = 28
+            Top = 9
+            Width = 650
+            AutoSize = False
+            Caption = 'Record details'
+            StyleClass = 'card-title'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object DetailMeta: TTyLabel
+            Left = 15
+            Height = 24
+            Top = 40
+            Width = 994
+            AutoSize = False
+            Caption = ''
+            StyleClass = 'help-text'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object DetailMore: TTyButton
+            Left = 674
+            Height = 32
+            Top = 10
+            Width = 106
+            Caption = 'Import table'
+            StyleClass = 'admin-quiet'
+            OnClick = DetailClicked
+            Anchors = [akTop, akRight]
+            Visible = False
+            TabOrder = 0
+          end
+          object DetailAlt: TTyButton
+            Left = 789
+            Height = 32
+            Top = 10
+            Width = 106
+            Caption = 'Copy code'
+            StyleClass = 'admin-quiet'
+            OnClick = DetailClicked
+            Anchors = [akTop, akRight]
+            Visible = False
+            TabOrder = 1
+          end
+          object DetailMain: TTyButton
+            Left = 904
+            Height = 32
+            Top = 10
+            Width = 106
+            Caption = 'Run now'
+            StyleClass = 'admin-primary'
+            OnClick = DetailClicked
+            Anchors = [akTop, akRight]
+            Visible = False
+            TabOrder = 2
+          end
+          object DetailBody: TTyPanel
+            Left = 15
+            Height = 137
+            Top = 72
+            Width = 995
+            Align = alClient
+            BorderSpacing.Left = 15
+            BorderSpacing.Top = 72
+            BorderSpacing.Right = 15
+            BorderSpacing.Bottom = 15
+            StyleClass = 'admin-white'
+            TabOrder = 3
+            object CacheUsage: TTyPanel
+              Left = 673
+              Height = 137
+              Top = 0
+              Width = 322
+              Align = alRight
+              BorderSpacing.Left = 12
+              Visible = False
+              StyleClass = 'admin-white'
+              object CacheUsageTitle: TTyLabel
+                Left = 0
+                Height = 22
+                Top = 0
+                Width = 320
+                AutoSize = False
+                Caption = 'Command history'
+                StyleClass = 'metric-label'
+                Anchors = [akTop, akLeft, akRight]
+              end
+              object CacheGauge: TTyProgressBar
+                Left = 0
+                Height = 24
+                Top = 113
+                Width = 322
+                AnimationsEnabled = False
+                Align = alBottom
+                BorderSpacing.Top = 4
+                BarShowText = True
+                BarTextFormat = '%p%'
+              end
+              object CacheChart: TTyChart
+                Left = 0
+                Height = 87
+                Top = 22
+                Width = 322
+                StyleClass = 'admin-chart'
+                ChartType = ctLine
+                Align = alClient
+                BorderSpacing.Top = 22
+                ShowLegend = False
+                ShowGrid = False
+                StyleOverride = 'font-size: 8;'
+                Categories.Strings = (
+                  '10:05'
+                  '10:10'
+                  '10:15'
+                  '10:20'
+                  '10:25'
+                  '10:30')
+                Series = <
+                  item
+                    Name = 'Commands per second'
+                    Values = '123,142,134,176,160,149'
+                  end>
+              end
+            end
+            object DetailMemo: TTyMemo
+              Left = 0
+              Height = 137
+              Top = 0
+              Width = 995
+              Align = alClient
+              ReadOnly = True
+              WordWrap = True
+              ScrollBars = ssAutoBoth
+              StyleOverride = 'background: var(--surface-chrome); border-color: var(--border); border-width: 1px; border-radius: 6px; padding: 7px 9px; font-size: var(--admin-body-size);'
+              TabOrder = 0
+            end
+          end
+        end
+        object RecordCard: TTyCard
+          Left = 0
+          Height = 328
+          Top = 0
+          Width = 1025
+          ShowHeader = False
+          StyleClass = 'admin-card'
+          Align = alClient
+          TabOrder = 1
+          object RecordSearch: TTyEdit
+            Left = 14
+            Height = 36
+            Top = 13
+            Width = 164
+            StyleClass = 'admin-field'
+            TextHint = 'Find a record'
+            OnChange = FilterRecords
+            TabOrder = 0
+          end
+          object RecordAdvanced: TTyEdit
+            Left = 186
+            Height = 36
+            Top = 13
+            Width = 161
+            StyleClass = 'admin-field'
+            TextHint = 'Filter records'
+            OnChange = FilterRecords
+            TabOrder = 1
+            Visible = False
+          end
+          object RecordFilter: TTyComboBox
+            Left = 355
+            Height = 36
+            Top = 13
+            Width = 149
+            StyleClass = 'admin-field'
+            OnChange = FilterRecords
+            TabOrder = 2
+            Visible = False
+          end
+          object RecordSecondary: TTyButton
+            Left = 771
+            Height = 36
+            Top = 13
+            Width = 100
+            Caption = 'Reset'
+            StyleClass = 'admin-quiet'
+            OnClick = RecordSecondaryClicked
+            Anchors = [akTop, akRight]
+            TabOrder = 3
+          end
+          object RecordAction: TTyButton
+            Left = 879
+            Height = 36
+            Top = 13
+            Width = 132
+            Caption = 'Refresh'
+            StyleClass = 'admin-primary'
+            OnClick = RecordActionClicked
+            Anchors = [akTop, akRight]
+            TabOrder = 4
+          end
+          object RecordsGrid: TTyStringGrid
+            Left = 14
+            Height = 228
+            Top = 62
+            Width = 997
+            StyleClass = 'admin-grid'
+            ReadOnly = True
+            DefaultEditorKind = gekNone
+            UndoLimit = 0
+            GridLineStyle = glsHorizontal
+            SelectionMode = gsmRow
+            ShowFocusCell = False
+            AutoFillColumns = True
+            Header.Options = [hoVisible]
+            Anchors = [akTop, akLeft, akRight, akBottom]
+            DefaultRowHeight = 35
+            Header.Height = 32
+            TabOrder = 5
+            OnSelectionChanged = RecordSelectionChanged
+          end
+          object RecordsEmpty: TTyEmpty
+            Left = 14
+            Height = 228
+            Top = 62
+            Width = 997
+            Anchors = [akTop, akLeft, akRight, akBottom]
+            Visible = False
+            Description = 'No matching records. Try a different filter.'
+            StyleOverride = 'background: var(--surface); border-width: 0;'
+          end
+          object RecordCount: TTyLabel
+            Left = 15
+            Height = 28
+            Top = 294
+            Width = 134
+            AutoSize = False
+            Caption = '0 records'
+            StyleClass = 'help-text'
+            Anchors = [akLeft, akBottom]
+          end
+          object RecordFeedback: TTyLabel
+            Left = 152
+            Height = 28
+            Top = 294
+            Width = 858
+            AutoSize = False
+            Caption = ''
+            StyleClass = 'action-message'
+            Anchors = [akLeft, akRight, akBottom]
+            Alignment = taRightJustify
+          end
+        end
+      end
+      object ServerView: TTyPanel
+        Left = 0
+        Height = 564
+        Top = 0
+        Width = 1025
+        Align = alClient
+        StyleClass = 'admin-canvas'
+        Visible = False
+        TabOrder = 1
+        object ServerMetrics: TTyGridPanel
+          Left = 0
+          Height = 126
+          Top = 0
+          Width = 1025
+          Align = alTop
+          BorderSpacing.Bottom = 12
+          ColumnCount = 3
+          RowCount = 1
+          Spacing = 12
+          StyleClass = 'admin-canvas'
+          TabOrder = 0
+          object CpuCell: TTyGridCell
+            Left = 0
+            Height = 126
+            Top = 0
+            Width = 337
+            Col = 0
+            Row = 0
+            object CpuCard: TTyCard
+              Left = 0
+              Height = 126
+              Top = 0
+              Width = 337
+              ShowHeader = False
+              StyleClass = 'admin-card'
+              Align = alClient
+              object CpuLabel: TTyLabel
+                Left = 15
+                Height = 22
+                Top = 12
+                Width = 306
+                AutoSize = False
+                Caption = 'CPU utilization'
+                StyleClass = 'metric-label'
+                Anchors = [akTop, akLeft, akRight]
+              end
+              object CpuValue: TTyLabel
+                Left = 15
+                Height = 42
+                Top = 34
+                Width = 306
+                AutoSize = False
+                Caption = '29%'
+                StyleClass = 'metric-value'
+                Anchors = [akTop, akLeft, akRight]
+              end
+              object CpuGauge: TTyProgressBar
+                Left = 15
+                Height = 16
+                Top = 87
+                Width = 307
+                AnimationsEnabled = False
+                Anchors = [akTop, akLeft, akRight]
+              end
+            end
+          end
+          object MemoryCell: TTyGridCell
+            Left = 346
+            Height = 126
+            Top = 0
+            Width = 337
+            Col = 1
+            Row = 0
+            object MemoryCard: TTyCard
+              Left = 0
+              Height = 126
+              Top = 0
+              Width = 337
+              ShowHeader = False
+              StyleClass = 'admin-card'
+              Align = alClient
+              object MemoryLabel: TTyLabel
+                Left = 15
+                Height = 22
+                Top = 12
+                Width = 306
+                AutoSize = False
+                Caption = 'Memory utilization'
+                StyleClass = 'metric-label'
+                Anchors = [akTop, akLeft, akRight]
+              end
+              object MemoryValue: TTyLabel
+                Left = 15
+                Height = 42
+                Top = 34
+                Width = 306
+                AutoSize = False
+                Caption = '51%'
+                StyleClass = 'metric-value'
+                Anchors = [akTop, akLeft, akRight]
+              end
+              object MemoryGauge: TTyProgressBar
+                Left = 15
+                Height = 16
+                Top = 87
+                Width = 307
+                AnimationsEnabled = False
+                Anchors = [akTop, akLeft, akRight]
+              end
+            end
+          end
+          object DiskCell: TTyGridCell
+            Left = 692
+            Height = 126
+            Top = 0
+            Width = 337
+            Col = 2
+            Row = 0
+            object DiskCard: TTyCard
+              Left = 0
+              Height = 126
+              Top = 0
+              Width = 337
+              ShowHeader = False
+              StyleClass = 'admin-card'
+              Align = alClient
+              object DiskLabel: TTyLabel
+                Left = 15
+                Height = 22
+                Top = 12
+                Width = 306
+                AutoSize = False
+                Caption = 'Disk utilization'
+                StyleClass = 'metric-label'
+                Anchors = [akTop, akLeft, akRight]
+              end
+              object DiskValue: TTyLabel
+                Left = 15
+                Height = 42
+                Top = 34
+                Width = 306
+                AutoSize = False
+                Caption = '38%'
+                StyleClass = 'metric-value'
+                Anchors = [akTop, akLeft, akRight]
+              end
+              object DiskGauge: TTyProgressBar
+                Left = 15
+                Height = 16
+                Top = 87
+                Width = 307
+                AnimationsEnabled = False
+                Anchors = [akTop, akLeft, akRight]
+              end
+            end
+          end
+        end
+        object ServerProfile: TTyCard
+          Left = 729
+          Height = 426
+          Top = 138
+          Width = 296
+          ShowHeader = False
+          StyleClass = 'admin-card'
+          Align = alRight
+          BorderSpacing.Left = 12
+          TabOrder = 2
+          object ServerHostTitle: TTyLabel
+            Left = 15
+            Height = 31
+            Top = 11
+            Width = 266
+            AutoSize = False
+            Caption = 'Host details'
+            StyleClass = 'card-title'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object ServerGrid: TTyStringGrid
+            Left = 14
+            Height = 359
+            Top = 53
+            Width = 268
+            StyleClass = 'admin-grid'
+            ReadOnly = True
+            DefaultEditorKind = gekNone
+            UndoLimit = 0
+            GridLineStyle = glsHorizontal
+            SelectionMode = gsmRow
+            ShowFocusCell = False
+            AutoFillColumns = True
+            Header.Options = [hoVisible]
+            Anchors = [akTop, akLeft, akRight, akBottom]
+            DefaultRowHeight = 38
+            Header.Height = 32
+            TabOrder = 0
+          end
+        end
+        object ServerTimeline: TTyCard
+          Left = 0
+          Height = 426
+          Top = 138
+          Width = 717
+          ShowHeader = False
+          StyleClass = 'admin-card'
+          Align = alClient
+          TabOrder = 1
+          object ServerHistoryTitle: TTyLabel
+            Left = 15
+            Height = 31
+            Top = 10
+            Width = 686
+            AutoSize = False
+            Caption = 'Resource history'
+            StyleClass = 'card-title'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object ServerTimestamp: TTyLabel
+            Left = 16
+            Height = 22
+            Top = 42
+            Width = 685
+            AutoSize = False
+            Caption = ''
+            StyleClass = 'help-text'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object ServerChart: TTyChart
+            Left = 13
+            Height = 341
+            Top = 72
+            Width = 691
+            StyleClass = 'admin-chart'
+            ChartType = ctLine
+            Align = alClient
+            BorderSpacing.Left = 13
+            BorderSpacing.Top = 72
+            BorderSpacing.Right = 13
+            BorderSpacing.Bottom = 13
+            Categories.Strings = (
+              '10:05'
+              '10:10'
+              '10:15'
+              '10:20'
+              '10:25'
+              '10:30')
+            Series = <
+              item
+                Name = 'CPU'
+                Values = '22,34,27,43,37,29'
+              end
+              item
+                Name = 'Memory'
+                Values = '46,49,50,54,53,51'
+              end
+              item
+                Name = 'Disk'
+                Values = '35,35,36,37,37,38'
+              end>
+          end
+        end
+      end
+      object TaskView: TTyPanel
+        Left = 0
+        Height = 564
+        Top = 0
+        Width = 1025
+        Align = alClient
+        StyleClass = 'admin-canvas'
+        Visible = False
+        TabOrder = 2
+        object InboxCard: TTyCard
+          Left = 0
+          Height = 564
+          Top = 0
+          Width = 274
+          ShowHeader = False
+          StyleClass = 'admin-card'
+          Align = alLeft
+          BorderSpacing.Right = 12
+          TabOrder = 0
+          object InboxTitle: TTyLabel
+            Left = 14
+            Height = 28
+            Top = 10
+            Width = 136
+            AutoSize = False
+            Caption = 'Requests'
+            StyleClass = 'card-title'
+          end
+          object InboxCount: TTyLabel
+            Left = 152
+            Height = 28
+            Top = 10
+            Width = 108
+            AutoSize = False
+            Caption = '0 requests'
+            StyleClass = 'help-text'
+            Anchors = [akTop, akRight]
+            Alignment = taRightJustify
+          end
+          object InboxSearch: TTyEdit
+            Left = 14
+            Height = 36
+            Top = 49
+            Width = 246
+            StyleClass = 'admin-field'
+            TextHint = 'Search requests'
+            Anchors = [akTop, akLeft, akRight]
+            OnChange = FilterTasks
+            TabOrder = 0
+          end
+          object InboxList: TTyListBox
+            Left = 14
+            Height = 453
+            Top = 97
+            Width = 246
+            Anchors = [akTop, akLeft, akRight, akBottom]
+            OnChange = TaskSelectionChanged
+            ItemHeight = 42
+            StyleClass = 'admin-inbox'
+            TabOrder = 1
+          end
+          object InboxEmpty: TTyEmpty
+            Left = 14
+            Height = 453
+            Top = 97
+            Width = 246
+            Anchors = [akTop, akLeft, akRight, akBottom]
+            Visible = False
+            Description = 'No matching requests.'
+            StyleOverride = 'background: var(--surface); border-width: 0;'
+          end
+        end
+        object TaskCard: TTyCard
+          Left = 286
+          Height = 564
+          Top = 0
+          Width = 739
+          ShowHeader = False
+          StyleClass = 'admin-card'
+          Align = alClient
+          TabOrder = 1
+          object TaskTitle: TTyLabel
+            Left = 16
+            Height = 34
+            Top = 10
+            Width = 707
+            AutoSize = False
+            Caption = 'Request details'
+            StyleClass = 'card-title'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object TaskMeta: TTyLabel
+            Left = 16
+            Height = 22
+            Top = 48
+            Width = 707
+            AutoSize = False
+            Caption = ''
+            StyleClass = 'help-text'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object TaskSummary: TTyLabel
+            Left = 16
+            Height = 56
+            Top = 80
+            Width = 707
+            AutoSize = False
+            Caption = ''
+            StyleClass = 'field-label'
+            Anchors = [akTop, akLeft, akRight]
+            WordWrap = True
+            Layout = tlTop
+          end
+          object TaskHistoryLabel: TTyLabel
+            Left = 16
+            Height = 27
+            Top = 143
+            Width = 707
+            AutoSize = False
+            Caption = 'Approval history'
+            StyleClass = 'card-title'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object TaskHistory: TTyStringGrid
+            Left = 15
+            Height = 240
+            Top = 180
+            Width = 709
+            StyleClass = 'admin-grid'
+            ReadOnly = True
+            DefaultEditorKind = gekNone
+            UndoLimit = 0
+            GridLineStyle = glsHorizontal
+            SelectionMode = gsmRow
+            ShowFocusCell = False
+            AutoFillColumns = True
+            Header.Options = [hoVisible]
+            Anchors = [akTop, akLeft, akRight, akBottom]
+            DefaultRowHeight = 39
+            Header.Height = 32
+            TabOrder = 0
+          end
+          object TaskActions: TTyPanel
+            Left = 15
+            Height = 118
+            Top = 432
+            Width = 709
+            Align = alBottom
+            BorderSpacing.Left = 15
+            BorderSpacing.Right = 15
+            BorderSpacing.Bottom = 14
+            StyleClass = 'admin-white'
+            TabOrder = 1
+            object TaskNote: TTyEdit
+              Left = 0
+              Height = 36
+              Top = 0
+              Width = 709
+              StyleClass = 'admin-field'
+              TextHint = 'Add a decision note (optional)'
+              Anchors = [akTop, akLeft, akRight]
+              MaxLength = 160
+              TabOrder = 0
+            end
+            object TaskDecisionNote: TTyLabel
+              Left = 0
+              Height = 72
+              Top = 0
+              Width = 709
+              AutoSize = False
+              Caption = ''
+              StyleClass = 'field-label'
+              Anchors = [akTop, akLeft, akRight]
+              WordWrap = True
+              Layout = tlTop
+              Visible = False
+            end
+            object RejectButton: TTyButton
+              Left = 508
+              Height = 36
+              Top = 48
+              Width = 95
+              Caption = 'Reject'
+              StyleClass = 'admin-quiet'
+              OnClick = DecideTask
+              Anchors = [akTop, akRight]
+              TabOrder = 1
+            end
+            object ApproveButton: TTyButton
+              Left = 614
+              Height = 36
+              Top = 48
+              Width = 95
+              Caption = 'Approve'
+              StyleClass = 'admin-primary'
+              OnClick = DecideTask
+              Anchors = [akTop, akRight]
+              TabOrder = 2
+            end
+            object TaskFeedback: TTyLabel
+              Left = 0
+              Height = 25
+              Top = 90
+              Width = 709
+              AutoSize = False
+              Caption = ''
+              StyleClass = 'action-message'
+              Anchors = [akTop, akLeft, akRight]
+            end
+          end
+        end
+      end
+    end
+  end
+  object ProcessFile: TTyOpenDialog
+    Title = 'Import process definition'
+    DefaultExt = 'json'
+    Filter = 'JSON definitions|*.json'
+    left = 24
+    top = 30
+  end
+end

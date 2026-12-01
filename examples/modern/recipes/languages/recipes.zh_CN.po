@@ -1,0 +1,390 @@
+msgid ""
+msgstr ""
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: trecipesform.caption trecipesform.windowbar.caption
+msgid "TyControls · Recipes"
+msgstr "TyControls · 食谱"
+
+#: trecipesform.accentpicker.hint
+msgid "Accent color"
+msgstr "主题色"
+
+#: recipes_window.rsusedark trecipesform.modebutton.hint
+msgid "Switch to dark mode"
+msgstr "切换为深色模式"
+
+#: recipes_window.rsuselight
+msgid "Switch to light mode"
+msgstr "切换为浅色模式"
+
+#: recipes_window.rsaccentdefault
+msgid "Default"
+msgstr "默认"
+
+#: recipes_window.rsaccentsage
+msgid "Sage"
+msgstr "鼠尾草绿"
+
+#: recipes_window.rsaccentblue
+msgid "Blue"
+msgstr "蓝色"
+
+#: recipes_window.rsaccentplum
+msgid "Plum"
+msgstr "梅紫"
+
+#: trecipesform.librarytitle.caption
+msgid "Cookbook"
+msgstr "我的食谱"
+
+#: recipes_window.rsrecipes trecipesform.backbutton.caption trecipesform.librarypage.caption
+msgid "Recipes"
+msgstr "食谱"
+
+#: trecipesform.searchedit.texthint
+msgid "Search recipes"
+msgstr "搜索食谱"
+
+#: recipes_window.rsshopping trecipesform.shoppingpage.caption trecipesform.shoppingtitle.caption
+msgid "Shopping list"
+msgstr "购物清单"
+
+#: trecipesform.detailpage.caption
+msgid "Recipe details"
+msgstr "食谱详情"
+
+#: recipes_window.rsallrecipes
+msgid "All recipes"
+msgstr "全部食谱"
+
+#: recipes_window.rsquick
+msgid "20 minutes or less"
+msgstr "20 分钟以内"
+
+#: recipes_window.rsbreakfast
+msgid "Breakfast"
+msgstr "早餐"
+
+#: recipes_window.rsrecipecount
+msgid "%d recipes"
+msgstr "%d 道食谱"
+
+#: recipes_window.rsonerecipe
+msgid "1 recipe"
+msgstr "1 道食谱"
+
+#: trecipesform.recipecount.caption
+msgid "6 recipes"
+msgstr "6 道食谱"
+
+#: recipes_window.rsnorecipes
+msgid "No recipes match your search"
+msgstr "没有找到符合条件的食谱"
+
+#: recipes_window.rsminutes
+msgid "%d min"
+msgstr "%d 分钟"
+
+#: recipes_window.rsservings
+msgid "%d min · %d servings"
+msgstr "%d 分钟 · %d 人份"
+
+#: trecipesform.meta0.caption trecipesform.meta1.caption trecipesform.meta2.caption trecipesform.meta3.caption trecipesform.meta4.caption trecipesform.meta5.caption
+msgid "25 min · 2 servings"
+msgstr "25 分钟 · 2 人份"
+
+#: trecipesform.portionslabel.caption
+msgid "Servings"
+msgstr "份数"
+
+#: trecipesform.stepheading.caption
+msgid "Step 1 of 3"
+msgstr "步骤 1 / 3"
+
+#: recipes_window.rsstep
+msgid "Step %d of %d"
+msgstr "步骤 %d / %d"
+
+#: recipes_window.rsprep
+msgid "Prepare"
+msgstr "准备"
+
+#: recipes_window.rsmake
+msgid "Make"
+msgstr "制作"
+
+#: recipes_window.rsserve
+msgid "Serve"
+msgstr "装盘"
+
+#: trecipesform.prevstep.caption
+msgid "Previous step"
+msgstr "上一步"
+
+#: trecipesform.nextstep.caption
+msgid "Next step"
+msgstr "下一步"
+
+#: trecipesform.addtolist.caption
+msgid "Add to shopping list"
+msgstr "加入购物清单"
+
+#: recipes_window.rsadded
+msgid "Ingredients added to your shopping list"
+msgstr "食材已加入购物清单"
+
+#: trecipesform.emptyshopping.caption
+msgid "Add ingredients from a recipe to get started."
+msgstr "从食谱中添加食材，即可开始购物。"
+
+#: trecipesform.removechecked.caption
+msgid "Remove checked"
+msgstr "移除已勾选"
+
+#: recipes_window.rsshoppingcounts
+msgid "%d items · %d remaining"
+msgstr "%d 项食材 · 还需购买 %d 项"
+
+#: recipes_window.rsoneitem
+msgid "1 item · %d remaining"
+msgstr "1 项食材 · 还需购买 %d 项"
+
+#: recipes_data.rschickpeas
+msgid "Chickpeas"
+msgstr "鹰嘴豆"
+
+#: recipes_data.rsfarro
+msgid "Farro"
+msgstr "法罗麦"
+
+#: recipes_data.rscucumber
+msgid "Cucumber"
+msgstr "黄瓜"
+
+#: recipes_data.rslemon
+msgid "Lemon"
+msgstr "柠檬"
+
+#: recipes_data.rsoliveoil
+msgid "Olive oil"
+msgstr "橄榄油"
+
+#: recipes_data.rsparsley
+msgid "Parsley"
+msgstr "欧芹"
+
+#: recipes_data.rstomatoes
+msgid "Cherry tomatoes"
+msgstr "小番茄"
+
+#: recipes_data.rsricotta
+msgid "Ricotta"
+msgstr "里科塔奶酪"
+
+#: recipes_data.rsbread
+msgid "Sourdough"
+msgstr "酸面包"
+
+#: recipes_data.rsbasil
+msgid "Basil"
+msgstr "罗勒"
+
+#: recipes_data.rssalmon
+msgid "Salmon fillet"
+msgstr "三文鱼排"
+
+#: recipes_data.rsmiso
+msgid "White miso"
+msgstr "白味噌"
+
+#: recipes_data.rsrice
+msgid "Cooked rice"
+msgstr "熟米饭"
+
+#: recipes_data.rsbroccolini
+msgid "Broccolini"
+msgstr "芥蓝苗"
+
+#: recipes_data.rspasta
+msgid "Rigatoni"
+msgstr "粗管意面"
+
+#: recipes_data.rsparmesan
+msgid "Parmesan"
+msgstr "帕尔马奶酪"
+
+#: recipes_data.rsblueberries
+msgid "Blueberries"
+msgstr "蓝莓"
+
+#: recipes_data.rsyogurt
+msgid "Plain yogurt"
+msgstr "原味酸奶"
+
+#: recipes_data.rsoats
+msgid "Rolled oats"
+msgstr "燕麦片"
+
+#: recipes_data.rsmaple
+msgid "Maple syrup"
+msgstr "枫糖浆"
+
+#: recipes_data.rssoba
+msgid "Soba noodles"
+msgstr "荞麦面"
+
+#: recipes_data.rscarrot
+msgid "Carrot"
+msgstr "胡萝卜"
+
+#: recipes_data.rssesameoil
+msgid "Sesame oil"
+msgstr "芝麻油"
+
+#: recipes_data.rsscallions
+msgid "Scallions"
+msgstr "葱"
+
+#: recipes_data.rsgrams
+msgid "g"
+msgstr "克"
+
+#: recipes_data.rsmilliliters
+msgid "ml"
+msgstr "毫升"
+
+#: recipes_data.rswhole
+msgid "whole"
+msgstr "个"
+
+#: recipes_data.rsslices
+msgid "slices"
+msgstr "片"
+
+#: recipes_data.rsingredient
+msgid "%s   %s %s"
+msgstr "%s   %s %s"
+
+#: recipes_data.rslemontitle trecipesform.open0.caption
+msgid "Lemon chickpea bowl"
+msgstr "柠檬鹰嘴豆麦碗"
+
+#: recipes_data.rslemonabout
+msgid "Nutty farro, crisp cucumber and chickpeas with a bright lemon dressing."
+msgstr "香麦、脆黄瓜和鹰嘴豆拌入清爽柠檬汁。"
+
+#: recipes_data.rslemonprep
+msgid "Cook the farro and drain the chickpeas. Dice the cucumber and chop the parsley."
+msgstr "煮好法罗麦，沥干鹰嘴豆。把黄瓜切丁、欧芹切碎。"
+
+#: recipes_data.rslemonmake
+msgid "Whisk lemon juice with olive oil. Toss the farro, vegetables and chickpeas in the dressing."
+msgstr "搅匀柠檬汁和橄榄油，和法罗麦、蔬菜及鹰嘴豆拌匀。"
+
+#: recipes_data.rslemonserve
+msgid "Spoon into bowls and finish with parsley, cracked pepper and lemon zest."
+msgstr "盛入碗中，撒上欧芹、黑胡椒碎和柠檬皮屑。"
+
+#: recipes_data.rstoasttitle trecipesform.open1.caption
+msgid "Ricotta tomato toast"
+msgstr "番茄芝士吐司"
+
+#: recipes_data.rstoastabout
+msgid "Creamy ricotta and sweet cherry tomatoes on golden slices of sourdough."
+msgstr "奶香里科塔和甜小番茄铺在金黄酥脆的酸面包上。"
+
+#: recipes_data.rstoastprep
+msgid "Halve the tomatoes, tear the basil and toast the sourdough until crisp."
+msgstr "将小番茄切半，撕开罗勒叶，把酸面包烤脆。"
+
+#: recipes_data.rstoastmake
+msgid "Spread ricotta on the toast, then add the tomatoes and drizzle with olive oil."
+msgstr "在吐司上抹里科塔，放小番茄，淋上橄榄油。"
+
+#: recipes_data.rstoastserve
+msgid "Scatter torn basil over the toast and serve while it is warm."
+msgstr "撒上罗勒叶，趁热享用。"
+
+#: recipes_data.rssalmontitle trecipesform.open2.caption
+msgid "Miso salmon and rice"
+msgstr "味噌三文鱼饭"
+
+#: recipes_data.rssalmonabout
+msgid "A savory glazed fillet with warm rice and roasted greens."
+msgstr "咸香味噌鱼排，搭配热米饭和烤青菜。"
+
+#: recipes_data.rssalmonprep
+msgid "Pat the salmon dry. Whisk the miso with olive oil, then brush it over each fillet."
+msgstr "擦干鱼排，搅匀味噌和橄榄油后刷在鱼排上。"
+
+#: recipes_data.rssalmonmake
+msgid "Roast the salmon and broccolini until cooked through. Warm the rice."
+msgstr "将三文鱼和芥蓝苗烤熟，把米饭加热。"
+
+#: recipes_data.rssalmonserve
+msgid "Divide the rice between plates and top with salmon and broccolini."
+msgstr "米饭分装到盘中，放上鱼排和芥蓝苗。"
+
+#: recipes_data.rspastatitle trecipesform.open3.caption
+msgid "Roasted tomato rigatoni"
+msgstr "烤番茄粗管意面"
+
+#: recipes_data.rspastaabout
+msgid "Burst tomatoes, fragrant basil and shaved Parmesan tossed with rigatoni."
+msgstr "多汁的烤番茄、罗勒和帕尔马奶酪与意面拌在一起。"
+
+#: recipes_data.rspastaprep
+msgid "Toss the tomatoes in olive oil and roast until they soften. Boil the pasta separately."
+msgstr "小番茄裹橄榄油烤软，另起锅煮意面。"
+
+#: recipes_data.rspastamake
+msgid "Fold the drained rigatoni into the tomatoes with a splash of pasta water."
+msgstr "沥干意面，加入烤番茄和少量煮面水拌匀。"
+
+#: recipes_data.rspastaserve
+msgid "Finish with basil and shaved Parmesan, and serve immediately."
+msgstr "放上罗勒和奶酪薄片，即可上桌。"
+
+#: recipes_data.rsoatstitle trecipesform.open4.caption
+msgid "Blueberry oat bowl"
+msgstr "蓝莓燕麦碗"
+
+#: recipes_data.rsoatsabout
+msgid "A quick breakfast with creamy yogurt, berries and maple syrup."
+msgstr "酸奶、蓝莓和枫糖浆做成的快手早餐。"
+
+#: recipes_data.rsoatsprep
+msgid "Rinse the blueberries and measure the oats and yogurt."
+msgstr "冲洗蓝莓，称出燕麦和酸奶。"
+
+#: recipes_data.rsoatsmake
+msgid "Divide the yogurt between bowls and top with oats and blueberries."
+msgstr "将酸奶分装入碗，再铺上燕麦和蓝莓。"
+
+#: recipes_data.rsoatsserve
+msgid "Drizzle with maple syrup and serve chilled."
+msgstr "淋枫糖浆，冷藏后享用。"
+
+#: recipes_data.rssobatitle trecipesform.open5.caption
+msgid "Sesame soba noodles"
+msgstr "芝麻荞麦冷面"
+
+#: recipes_data.rssobaabout
+msgid "Cool buckwheat noodles with crisp vegetables and a fragrant sesame dressing."
+msgstr "凉爽的荞麦面配脆蔬菜，带有芝麻油的香气。"
+
+#: recipes_data.rssobaprep
+msgid "Cook the soba, rinse under cool water and drain. Slice the carrot and scallions."
+msgstr "煮好荞麦面，过凉水后沥干。把胡萝卜和葱切丝。"
+
+#: recipes_data.rssobamake
+msgid "Toss the noodles with sesame oil and the vegetables."
+msgstr "用芝麻油和蔬菜把面拌匀。"
+
+#: recipes_data.rssobaserve
+msgid "Top with scallions and serve the noodles cold or at room temperature."
+msgstr "撒上葱丝，冷藏或常温食用。"

@@ -1,0 +1,2497 @@
+object AdminMainForm: TAdminMainForm
+  Left = 0
+  Height = 792
+  Top = 0
+  Width = 1250
+  Caption = 'TyControls · Admin'
+  ClientHeight = 792
+  ClientWidth = 1250
+  Constraints.MinHeight = 660
+  Constraints.MinWidth = 996
+  DesignTimePPI = 96
+  Position = poScreenCenter
+  ShowInTaskBar = stAlways
+  OnCreate = FormCreate
+  OnDestroy = FormDestroy
+  TitleBar = WindowTitleBar
+  TitleHeight = 38
+  object WindowTitleBar: TTyTitleBar
+    Left = 0
+    Height = 38
+    Top = 0
+    Width = 1250
+    Align = alTop
+    Caption = 'TyControls · Admin'
+    ShowIcon = True
+    StyleClass = 'admin-chrome'
+    TabOrder = 0
+    object ThemeModeButton: TTyGlyphButton
+      Left = 902
+      Height = 28
+      Top = 5
+      Width = 32
+      Anchors = [akTop, akRight]
+      Hint = 'Switch to dark mode'
+      ShowHint = True
+      TabOrder = 0
+      TabStop = True
+      StyleClass = 'chrome-appearance'
+      IconFont = ActionIcons
+      GlyphName = 'moon'
+      GlyphSize = 16
+      ShowCaption = False
+      OnClick = ToggleAppearance
+    end
+    object AccentPicker: TTyComboBox
+      Left = 942
+      Height = 28
+      Top = 5
+      Width = 104
+      Anchors = [akTop, akRight]
+      Hint = 'Accent color'
+      ShowHint = True
+      TabOrder = 1
+      TabStop = True
+      StyleClass = 'chrome-appearance'
+      DropDownCount = 5
+      ItemIndex = 0
+      Items.Strings = (
+        'Default'
+        'Blue'
+        'Jade'
+        'Violet'
+        'Amber')
+      OnChange = ChangeAccent
+    end
+  end
+  object Sidebar: TTyPanel
+    Left = 0
+    Height = 754
+    Top = 38
+    Width = 184
+    StyleClass = 'admin-white'
+    Align = alLeft
+    TabOrder = 1
+    object Brand: TTyPanel
+      Left = 0
+      Height = 56
+      Top = 0
+      Width = 184
+      StyleClass = 'admin-white'
+      Align = alTop
+      TabOrder = 0
+      object BrandMark: TTyPanel
+        Left = 14
+        Height = 30
+        Top = 11
+        Width = 30
+        StyleClass = 'brand-mark'
+        object BrandIcon: TTyImage
+          Left = 0
+          Height = 30
+          Top = 0
+          Width = 30
+          Align = alClient
+          Center = True
+          Transparent = True
+          Images = BrandIcons
+          ImageName = 'layers'
+          ImageWidth = 17
+        end
+      end
+      object BrandName: TTyLabel
+        Left = 55
+        Height = 30
+        Top = 11
+        Width = 113
+        AutoSize = False
+        Caption = 'TyControls'
+        StyleClass = 'brand-name'
+      end
+    end
+    object SidebarFooter: TTyPanel
+      Left = 0
+      Height = 43
+      Top = 711
+      Width = 184
+      StyleClass = 'admin-white'
+      Align = alBottom
+      TabOrder = 2
+      object SidebarStatus: TTyPanel
+        Left = 14
+        Height = 7
+        Top = 13
+        Width = 7
+        StyleClass = 'admin-edge'
+        StyleOverride = 'background: var(--channel-2); border-radius: 4px;'
+      end
+      object SidebarNote: TTyLabel
+        Left = 29
+        Height = 21
+        Top = 6
+        Width = 135
+        AutoSize = False
+        Caption = 'Local demo'
+        StyleClass = 'help-text'
+      end
+    end
+    object Nav: TTyListGroupPanel
+      Left = 0
+      Height = 655
+      Top = 56
+      Width = 184
+      Align = alClient
+      Images = NavIcons
+      StyleClass = 'admin-sider'
+      CollapsedWidth = 64
+      ShowCollapseTrigger = True
+      TabOrder = 1
+      OnItemClick = Navigate
+      OnCollapsedChange = ChangeSidebarWidth
+      Groups = <
+        item
+          Caption = 'Overview'
+          ImageIndex = 0
+          Items = <
+            item
+              Caption = 'Analytics'
+              ImageIndex = 1
+              Tag = 0
+            end>
+        end
+        item
+          Caption = 'Management'
+          ImageIndex = 2
+          Items = <
+            item
+              Caption = 'Users'
+              ImageIndex = 3
+              Tag = 1
+            end
+            item
+              Caption = 'Roles'
+              ImageIndex = 4
+              Tag = 2
+            end
+            item
+              Caption = 'Menus'
+              ImageIndex = 5
+              Tag = 3
+            end
+            item
+              Caption = 'Departments'
+              ImageIndex = 6
+              Tag = 4
+            end
+            item
+              Caption = 'Positions'
+              ImageIndex = 7
+              Tag = 5
+            end
+            item
+              Caption = 'Dictionaries'
+              ImageIndex = 8
+              Tag = 6
+            end
+            item
+              Caption = 'Parameters'
+              ImageIndex = 9
+              Tag = 7
+            end
+            item
+              Caption = 'Announcements'
+              ImageIndex = 10
+              Tag = 8
+            end
+            item
+              Caption = 'Files'
+              ImageIndex = 13
+              Tag = 11
+            end
+            item
+              Caption = 'Clients'
+              ImageIndex = 15
+              Tag = 13
+            end>
+        end
+        item
+          Caption = 'Audit logs'
+          ImageIndex = 25
+          Expanded = False
+          Items = <
+            item
+              Caption = 'Operation logs'
+              ImageIndex = 11
+              Tag = 9
+            end
+            item
+              Caption = 'Login logs'
+              ImageIndex = 12
+              Tag = 10
+            end>
+        end
+        item
+          Caption = 'Monitoring'
+          ImageIndex = 26
+          Expanded = False
+          Items = <
+            item
+              Caption = 'Online users'
+              ImageIndex = 16
+              Tag = 14
+            end
+            item
+              Caption = 'Scheduled jobs'
+              ImageIndex = 17
+              Tag = 15
+            end
+            item
+              Caption = 'Cache monitoring'
+              ImageIndex = 18
+              Tag = 16
+            end
+            item
+              Caption = 'Server monitoring'
+              ImageIndex = 19
+              Tag = 17
+            end>
+        end
+        item
+          Caption = 'System tools'
+          ImageIndex = 27
+          Expanded = False
+          Items = <
+            item
+              Caption = 'Code generation'
+              ImageIndex = 20
+              Tag = 18
+            end
+            item
+              Caption = 'API docs'
+              ImageIndex = 21
+              Tag = 19
+            end>
+        end
+        item
+          Caption = 'Workflow'
+          ImageIndex = 28
+          Expanded = False
+          Items = <
+            item
+              Caption = 'Definitions'
+              ImageIndex = 22
+              Tag = 20
+            end>
+        end
+        item
+          Caption = 'My tasks'
+          ImageIndex = 29
+          Expanded = False
+          Items = <
+            item
+              Caption = 'Pending'
+              ImageIndex = 23
+              Tag = 21
+            end
+            item
+              Caption = 'Completed'
+              ImageIndex = 24
+              Tag = 22
+            end>
+        end>
+    end
+  end
+  object SidebarRule: TTyPanel
+    Left = 184
+    Height = 754
+    Top = 38
+    Width = 1
+    StyleClass = 'admin-edge'
+    Align = alLeft
+  end
+  object Workspace: TTyPanel
+    Left = 185
+    Height = 754
+    Top = 38
+    Width = 1065
+    StyleClass = 'admin-white'
+    Align = alClient
+    TabOrder = 2
+    object UtilityBar: TTyPanel
+      Left = 0
+      Height = 50
+      Top = 0
+      Width = 1065
+      StyleClass = 'admin-white'
+      Align = alTop
+      TabOrder = 0
+      object Breadcrumb: TTyBreadcrumb
+        Left = 17
+        Height = 38
+        Top = 6
+        Width = 727
+        Anchors = [akLeft, akTop, akRight]
+        StyleClass = 'admin-crumb'
+        OnCrumbClick = CrumbClicked
+        Items.Strings = (
+          'Workspace'
+          'Overview')
+      end
+      object QuickSearch: TTyEdit
+        Left = 761
+        Height = 38
+        Top = 6
+        Width = 204
+        Anchors = [akTop, akRight]
+        StyleClass = 'global-search'
+        TextHint = 'Search pages, users, or roles'
+        OnKeyDown = SearchEntered
+        OnChange = QuickSearchChanged
+        TabOrder = 0
+      end
+      object QuickSearchButton: TTyGlyphButton
+        Left = 973
+        Height = 38
+        Top = 6
+        Width = 72
+        Caption = 'Find'
+        StyleClass = 'admin-quiet'
+        IconFont = ActionIcons
+        GlyphName = 'search'
+        GlyphSize = 16
+        Anchors = [akTop, akRight]
+        Enabled = False
+        OnClick = RunQuickSearch
+        TabOrder = 1
+      end
+    end
+    object WorkspacePages: TTyPageControl
+      Left = 0
+      Height = 704
+      Top = 50
+      Width = 1065
+      Align = alClient
+      StyleClass = 'admin-pages'
+      Images = NavIcons
+      ImagesWidth = 14
+      TabHeight = 34
+      TabOrder = 1
+      OnChange = PageChanged
+      OnTabClose = ClosePage
+      ActivePageIndex = 0
+      object OverviewPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Analytics'
+        StyleClass = 'admin-page'
+        ImageName = 'layout-dashboard'
+        Tag = 0
+        object OverviewArea: TTyPanel
+          Left = 0
+          Height = 670
+          Top = 0
+          Width = 1065
+          StyleClass = 'admin-canvas'
+          Align = alClient
+          object OverviewScroll: TTyScrollBox
+            Left = 0
+            Top = 0
+            Width = 1065
+            Height = 670
+            Align = alClient
+            TabOrder = 0
+            StyleClass = 'overview-scroll'
+            object OverviewViewport: TTyScrollContent
+              Left = 0
+              Top = 0
+              Width = 1049
+              Height = 670
+              TabOrder = 0
+              StyleClass = 'overview-scroll'
+              object OverviewContent: TTyPanel
+                Left = 20
+                Height = 980
+                Top = 18
+                Width = 1009
+                StyleClass = 'admin-canvas'
+                Anchors = [akLeft, akTop, akRight]
+                object OverviewBanner: TTyCard
+                  Left = 0
+                  Height = 82
+                  Top = 0
+                  Width = 1025
+                  ShowHeader = False
+                  StyleClass = 'overview-banner'
+                  Align = alTop
+                  BorderSpacing.Bottom = 14
+                  TabOrder = 0
+                  object BannerTitle: TTyLabel
+                    Left = 20
+                    Height = 29
+                    Top = 13
+                    Width = 230
+                    AutoSize = False
+                    Caption = 'Overview'
+                    StyleClass = 'banner-title'
+                  end
+                  object BannerNote: TTyLabel
+                    Left = 20
+                    Height = 20
+                    Top = 46
+                    Width = 270
+                    AutoSize = False
+                    Caption = 'Traffic, activity, and order performance'
+                    StyleClass = 'banner-note'
+                  end
+                  object BannerDate: TTyLabel
+                    Left = 774
+                    Height = 23
+                    Top = 17
+                    Width = 232
+                    AutoSize = False
+                    Caption = 'Nov 24–30, 2025'
+                    StyleClass = 'banner-date'
+                    Anchors = [akTop, akRight]
+                    Alignment = taRightJustify
+                  end
+                  object BannerCaption: TTyLabel
+                    Left = 774
+                    Height = 20
+                    Top = 44
+                    Width = 232
+                    AutoSize = False
+                    Caption = 'Reporting period'
+                    StyleClass = 'banner-caption'
+                    Anchors = [akTop, akRight]
+                    Alignment = taRightJustify
+                  end
+                end
+                object MetricsLayout: TTyGridPanel
+                  Left = 0
+                  Height = 106
+                  Top = 96
+                  Width = 1025
+                  Align = alTop
+                  BorderSpacing.Bottom = 14
+                  StyleClass = 'admin-canvas'
+                  ColumnCount = 4
+                  RowCount = 1
+                  Spacing = 14
+                  TabOrder = 1
+                  object VisitsCell: TTyGridCell
+                    Left = 0
+                    Height = 106
+                    Top = 0
+                    Width = 246
+                    Col = 0
+                    Row = 0
+                    object VisitsCard: TTyCard
+                      Left = 0
+                      Height = 106
+                      Top = 0
+                      Width = 246
+                      ShowHeader = False
+                      StyleClass = 'admin-card'
+                      Align = alClient
+                      object VisitsLabel: TTyLabel
+                        Left = 15
+                        Height = 19
+                        Top = 13
+                        Width = 116
+                        AutoSize = False
+                        Caption = 'Visits'
+                        StyleClass = 'metric-label'
+                      end
+                      object VisitsValue: TTyLabel
+                        Left = 14
+                        Height = 37
+                        Top = 34
+                        Width = 168
+                        AutoSize = False
+                        Caption = '82,416'
+                        StyleClass = 'metric-value'
+                      end
+                      object VisitsDelta: TTyLabel
+                        Left = 15
+                        Height = 19
+                        Top = 77
+                        Width = 58
+                        AutoSize = False
+                        Caption = '+11.7%'
+                        StyleClass = 'metric-delta'
+                      end
+                      object VisitsDeltaNote: TTyLabel
+                        Left = 73
+                        Height = 19
+                        Top = 77
+                        Width = 96
+                        AutoSize = False
+                        Caption = 'vs last week'
+                        StyleClass = 'help-text'
+                      end
+                      object VisitsIconTile: TTyPanel
+                        Left = 200
+                        Height = 32
+                        Top = 13
+                        Width = 32
+                        StyleClass = 'icon-blue'
+                        Anchors = [akTop, akRight]
+                        object VisitsIcon: TTyImage
+                          Left = 0
+                          Height = 32
+                          Top = 0
+                          Width = 32
+                          Align = alClient
+                          Center = True
+                          Transparent = True
+                          Images = VisitsIcons
+                          ImageName = 'mouse-pointer-2'
+                          ImageWidth = 16
+                        end
+                      end
+                    end
+                  end
+                  object ActiveCell: TTyGridCell
+                    Left = 260
+                    Height = 106
+                    Top = 0
+                    Width = 246
+                    Col = 1
+                    Row = 0
+                    object ActiveCard: TTyCard
+                      Left = 0
+                      Height = 106
+                      Top = 0
+                      Width = 246
+                      ShowHeader = False
+                      StyleClass = 'admin-card'
+                      Align = alClient
+                      object ActiveLabel: TTyLabel
+                        Left = 15
+                        Height = 19
+                        Top = 13
+                        Width = 116
+                        AutoSize = False
+                        Caption = 'Active users'
+                        StyleClass = 'metric-label'
+                      end
+                      object ActiveValue: TTyLabel
+                        Left = 14
+                        Height = 37
+                        Top = 34
+                        Width = 168
+                        AutoSize = False
+                        Caption = '10,342'
+                        StyleClass = 'metric-value'
+                      end
+                      object ActiveDelta: TTyLabel
+                        Left = 15
+                        Height = 19
+                        Top = 77
+                        Width = 58
+                        AutoSize = False
+                        Caption = '+8.2%'
+                        StyleClass = 'metric-delta'
+                      end
+                      object ActiveDeltaNote: TTyLabel
+                        Left = 73
+                        Height = 19
+                        Top = 77
+                        Width = 96
+                        AutoSize = False
+                        Caption = 'vs last week'
+                        StyleClass = 'help-text'
+                      end
+                      object ActiveIconTile: TTyPanel
+                        Left = 200
+                        Height = 32
+                        Top = 13
+                        Width = 32
+                        StyleClass = 'icon-teal'
+                        Anchors = [akTop, akRight]
+                        object ActiveIcon: TTyImage
+                          Left = 0
+                          Height = 32
+                          Top = 0
+                          Width = 32
+                          Align = alClient
+                          Center = True
+                          Transparent = True
+                          Images = ActiveIcons
+                          ImageName = 'users'
+                          ImageWidth = 16
+                        end
+                      end
+                    end
+                  end
+                  object OrdersCell: TTyGridCell
+                    Left = 520
+                    Height = 106
+                    Top = 0
+                    Width = 246
+                    Col = 2
+                    Row = 0
+                    object OrdersCard: TTyCard
+                      Left = 0
+                      Height = 106
+                      Top = 0
+                      Width = 246
+                      ShowHeader = False
+                      StyleClass = 'admin-card'
+                      Align = alClient
+                      object OrdersLabel: TTyLabel
+                        Left = 15
+                        Height = 19
+                        Top = 13
+                        Width = 116
+                        AutoSize = False
+                        Caption = 'Orders'
+                        StyleClass = 'metric-label'
+                      end
+                      object OrdersValue: TTyLabel
+                        Left = 14
+                        Height = 37
+                        Top = 34
+                        Width = 168
+                        AutoSize = False
+                        Caption = '1,284'
+                        StyleClass = 'metric-value'
+                      end
+                      object OrdersDelta: TTyLabel
+                        Left = 15
+                        Height = 19
+                        Top = 77
+                        Width = 58
+                        AutoSize = False
+                        Caption = '+6.4%'
+                        StyleClass = 'metric-delta'
+                      end
+                      object OrdersDeltaNote: TTyLabel
+                        Left = 73
+                        Height = 19
+                        Top = 77
+                        Width = 96
+                        AutoSize = False
+                        Caption = 'vs last week'
+                        StyleClass = 'help-text'
+                      end
+                      object OrdersIconTile: TTyPanel
+                        Left = 200
+                        Height = 32
+                        Top = 13
+                        Width = 32
+                        StyleClass = 'icon-violet'
+                        Anchors = [akTop, akRight]
+                        object OrdersIcon: TTyImage
+                          Left = 0
+                          Height = 32
+                          Top = 0
+                          Width = 32
+                          Align = alClient
+                          Center = True
+                          Transparent = True
+                          Images = OrdersIcons
+                          ImageName = 'shopping-bag'
+                          ImageWidth = 16
+                        end
+                      end
+                    end
+                  end
+                  object RevenueCell: TTyGridCell
+                    Left = 780
+                    Height = 106
+                    Top = 0
+                    Width = 246
+                    Col = 3
+                    Row = 0
+                    object RevenueCard: TTyCard
+                      Left = 0
+                      Height = 106
+                      Top = 0
+                      Width = 246
+                      ShowHeader = False
+                      StyleClass = 'admin-card'
+                      Align = alClient
+                      object RevenueLabel: TTyLabel
+                        Left = 15
+                        Height = 19
+                        Top = 13
+                        Width = 116
+                        AutoSize = False
+                        Caption = 'Revenue'
+                        StyleClass = 'metric-label'
+                      end
+                      object RevenueValue: TTyLabel
+                        Left = 14
+                        Height = 37
+                        Top = 34
+                        Width = 168
+                        AutoSize = False
+                        Caption = '¥186,420'
+                        StyleClass = 'metric-value'
+                      end
+                      object RevenueDelta: TTyLabel
+                        Left = 15
+                        Height = 19
+                        Top = 77
+                        Width = 58
+                        AutoSize = False
+                        Caption = '+12.3%'
+                        StyleClass = 'metric-delta'
+                      end
+                      object RevenueDeltaNote: TTyLabel
+                        Left = 73
+                        Height = 19
+                        Top = 77
+                        Width = 96
+                        AutoSize = False
+                        Caption = 'vs last week'
+                        StyleClass = 'help-text'
+                      end
+                      object RevenueIconTile: TTyPanel
+                        Left = 200
+                        Height = 32
+                        Top = 13
+                        Width = 32
+                        StyleClass = 'icon-amber'
+                        Anchors = [akTop, akRight]
+                        object RevenueIcon: TTyImage
+                          Left = 0
+                          Height = 32
+                          Top = 0
+                          Width = 32
+                          Align = alClient
+                          Center = True
+                          Transparent = True
+                          Images = RevenueIcons
+                          ImageName = 'wallet'
+                          ImageWidth = 16
+                        end
+                      end
+                    end
+                  end
+                end
+                object ChartsLayout: TTyGridPanel
+                  Left = 0
+                  Height = 318
+                  Top = 216
+                  Width = 1025
+                  Align = alTop
+                  BorderSpacing.Bottom = 14
+                  StyleClass = 'admin-canvas'
+                  ColumnCount = 2
+                  ColumnSizes = '64*, 36*'
+                  RowCount = 1
+                  Spacing = 14
+                  TabOrder = 2
+                  object TrendCell: TTyGridCell
+                    Left = 0
+                    Height = 414
+                    Top = 0
+                    Width = 647
+                    Col = 0
+                    Row = 0
+                    object TrendCard: TTyCard
+                      Left = 0
+                      Height = 414
+                      Top = 0
+                      Width = 647
+                      ShowHeader = False
+                      StyleClass = 'admin-card'
+                      Align = alClient
+                      object TrendTitle: TTyLabel
+                        Left = 16
+                        Height = 23
+                        Top = 13
+                        Width = 164
+                        AutoSize = False
+                        Caption = 'Visit trends'
+                        StyleClass = 'card-title'
+                      end
+                      object TrendCaption: TTyLabel
+                        Left = 16
+                        Height = 19
+                        Top = 37
+                        Width = 220
+                        AutoSize = False
+                        Caption = 'Visits by day'
+                        StyleClass = 'help-text'
+                      end
+                      object TrendRange: TTySegmented
+                        Left = 506
+                        Height = 32
+                        Top = 14
+                        Width = 125
+                        Anchors = [akTop, akRight]
+                        StyleClass = 'admin-range'
+                        ItemIndex = 0
+                        OnChange = ChangeRange
+                        Items.Strings = (
+                          '7 days'
+                          '4 weeks')
+                      end
+                      object TrendChart: TTyChart
+                        Left = 10
+                        Height = 340
+                        Top = 63
+                        Width = 627
+                        Align = alClient
+                        BorderSpacing.Left = 9
+                        BorderSpacing.Top = 62
+                        BorderSpacing.Right = 9
+                        BorderSpacing.Bottom = 10
+                        StyleClass = 'admin-chart'
+                        ChartType = ctLine
+                        Categories.Strings = (
+                          'Mon'
+                          'Tue'
+                          'Wed'
+                          'Thu'
+                          'Fri'
+                          'Sat'
+                          'Sun')
+                        Series = <
+                          item
+                            Name = 'Current period'
+                            Values = '9700,11050,10420,12110,13560,11070,14506'
+                          end
+                          item
+                            Name = 'Previous period'
+                            Values = '8400,9750,9300,10950,12100,10050,13250'
+                          end>
+                      end
+                    end
+                  end
+                  object TrafficCell: TTyGridCell
+                    Left = 661
+                    Height = 414
+                    Top = 0
+                    Width = 364
+                    Col = 1
+                    Row = 0
+                    object TrafficCard: TTyCard
+                      Left = 0
+                      Height = 414
+                      Top = 0
+                      Width = 364
+                      ShowHeader = False
+                      StyleClass = 'admin-card'
+                      Align = alClient
+                      object TrafficTitle: TTyLabel
+                        Left = 16
+                        Height = 23
+                        Top = 13
+                        Width = 165
+                        AutoSize = False
+                        Caption = 'Traffic sources'
+                        StyleClass = 'card-title'
+                      end
+                      object TrafficCaption: TTyLabel
+                        Left = 16
+                        Height = 19
+                        Top = 37
+                        Width = 220
+                        AutoSize = False
+                        Caption = 'Share of visits in the last 7 days'
+                        StyleClass = 'help-text'
+                      end
+                      object TrafficBody: TTyPanel
+                        Left = 6
+                        Height = 344
+                        Top = 62
+                        Width = 342
+                        StyleClass = 'admin-white'
+                        Align = alClient
+                        BorderSpacing.Left = 5
+                        BorderSpacing.Top = 61
+                        BorderSpacing.Right = 15
+                        BorderSpacing.Bottom = 7
+                        object TrafficLegend: TTyPanel
+                          Left = 217
+                          Height = 344
+                          Top = 0
+                          Width = 125
+                          StyleClass = 'admin-white'
+                          Align = alRight
+                          object TrafficLegendRows: TTyPanel
+                            Left = 0
+                            Height = 104
+                            Top = 120
+                            Width = 125
+                            StyleClass = 'admin-white'
+                            Anchors = [akLeft, akRight]
+                            object DirectDot: TTyPanel
+                              Left = 3
+                              Height = 8
+                              Top = 9
+                              Width = 8
+                              StyleClass = 'admin-edge'
+                              StyleOverride = 'background: var(--channel-1); border-radius: 4px;'
+                            end
+                            object DirectSource: TTyLabel
+                              Left = 17
+                              Height = 25
+                              Top = 0
+                              Width = 67
+                              AutoSize = False
+                              Caption = 'Direct'
+                              StyleClass = 'legend-caption'
+                            end
+                            object DirectShare: TTyLabel
+                              Left = 86
+                              Height = 25
+                              Top = 0
+                              Width = 38
+                              AutoSize = False
+                              Caption = '46%'
+                              StyleClass = 'legend-value'
+                              Alignment = taRightJustify
+                            end
+                            object SearchDot: TTyPanel
+                              Left = 3
+                              Height = 8
+                              Top = 35
+                              Width = 8
+                              StyleClass = 'admin-edge'
+                              StyleOverride = 'background: var(--channel-2); border-radius: 4px;'
+                            end
+                            object SearchSource: TTyLabel
+                              Left = 17
+                              Height = 25
+                              Top = 26
+                              Width = 67
+                              AutoSize = False
+                              Caption = 'Organic'
+                              StyleClass = 'legend-caption'
+                            end
+                            object SearchShare: TTyLabel
+                              Left = 86
+                              Height = 25
+                              Top = 26
+                              Width = 38
+                              AutoSize = False
+                              Caption = '29%'
+                              StyleClass = 'legend-value'
+                              Alignment = taRightJustify
+                            end
+                            object ReferralDot: TTyPanel
+                              Left = 3
+                              Height = 8
+                              Top = 61
+                              Width = 8
+                              StyleClass = 'admin-edge'
+                              StyleOverride = 'background: var(--channel-3); border-radius: 4px;'
+                            end
+                            object ReferralSource: TTyLabel
+                              Left = 17
+                              Height = 25
+                              Top = 52
+                              Width = 67
+                              AutoSize = False
+                              Caption = 'Referrals'
+                              StyleClass = 'legend-caption'
+                            end
+                            object ReferralShare: TTyLabel
+                              Left = 86
+                              Height = 25
+                              Top = 52
+                              Width = 38
+                              AutoSize = False
+                              Caption = '16%'
+                              StyleClass = 'legend-value'
+                              Alignment = taRightJustify
+                            end
+                            object SocialDot: TTyPanel
+                              Left = 3
+                              Height = 8
+                              Top = 87
+                              Width = 8
+                              StyleClass = 'admin-edge'
+                              StyleOverride = 'background: var(--channel-4); border-radius: 4px;'
+                            end
+                            object SocialSource: TTyLabel
+                              Left = 17
+                              Height = 25
+                              Top = 78
+                              Width = 67
+                              AutoSize = False
+                              Caption = 'Social'
+                              StyleClass = 'legend-caption'
+                            end
+                            object SocialShare: TTyLabel
+                              Left = 86
+                              Height = 25
+                              Top = 78
+                              Width = 38
+                              AutoSize = False
+                              Caption = '9%'
+                              StyleClass = 'legend-value'
+                              Alignment = taRightJustify
+                            end
+                          end
+                        end
+                        object TrafficChart: TTyChart
+                          Left = 0
+                          Height = 344
+                          Top = 0
+                          Width = 209
+                          Align = alClient
+                          BorderSpacing.Right = 8
+                          StyleClass = 'admin-chart'
+                          ChartType = ctDonut
+                          ShowLegend = False
+                          Categories.Strings = (
+                            'Direct'
+                            'Organic'
+                            'Referrals'
+                            'Social')
+                          Series = <
+                            item
+                              Name = 'Share of visits'
+                              Values = '46,29,16,9'
+                            end>
+                        end
+                      end
+                    end
+                  end
+                end
+                object OverviewDetailLayout: TTyGridPanel
+                  Left = 0
+                  Top = 548
+                  Width = 1009
+                  Height = 230
+                  Align = alTop
+                  BorderSpacing.Bottom = 14
+                  StyleClass = 'admin-canvas'
+                  ColumnCount = 2
+                  ColumnSizes = '64*, 36*'
+                  RowCount = 1
+                  Spacing = 14
+                  TabOrder = 3
+                  object ActivityCell: TTyGridCell
+                    Col = 0
+                    Row = 0
+                    object ActivityCard: TTyCard
+                      Left = 0
+                      Top = 0
+                      Width = 647
+                      Height = 230
+                      Align = alClient
+                      ShowHeader = False
+                      StyleClass = 'admin-card'
+                      object ActivityTitle: TTyLabel
+                        Left = 16
+                        Top = 12
+                        Width = 240
+                        Height = 24
+                        AutoSize = False
+                        Caption = 'Weekly activity'
+                        StyleClass = 'card-title'
+                      end
+                      object WeeklyActivityChart: TTyChart
+                        Left = 9
+                        Top = 44
+                        Width = 629
+                        Height = 176
+                        Align = alClient
+                        BorderSpacing.Left = 9
+                        BorderSpacing.Top = 44
+                        BorderSpacing.Right = 9
+                        BorderSpacing.Bottom = 10
+                        StyleClass = 'admin-chart'
+                        ChartType = ctBar
+                        ShowLegend = False
+                        Categories.Strings = (
+                          'Mon'
+                          'Tue'
+                          'Wed'
+                          'Thu'
+                          'Fri'
+                          'Sat'
+                          'Sun')
+                        Series = <
+                          item
+                            Name = 'Session activity'
+                            Values = '440,534,622,578,701,869,746'
+                          end>
+                      end
+                    end
+                  end
+                  object ProgressCell: TTyGridCell
+                    Col = 1
+                    Row = 0
+                    object ProgressCard: TTyCard
+                      Left = 0
+                      Top = 0
+                      Width = 348
+                      Height = 230
+                      Align = alClient
+                      ShowHeader = False
+                      StyleClass = 'admin-card'
+                      object ProgressTitle: TTyLabel
+                        Left = 16
+                        Top = 12
+                        Width = 223
+                        Height = 24
+                        AutoSize = False
+                        Caption = 'Project progress'
+                        StyleClass = 'card-title'
+                      end
+                      object ProgressName1: TTyLabel
+                        Left = 16
+                        Top = 40
+                        Width = 270
+                        Height = 20
+                        AutoSize = False
+                        Caption = 'Account directory'
+                        StyleClass = 'field-label'
+                        Anchors = [akLeft, akTop, akRight]
+                      end
+                      object ProgressValue1: TTyLabel
+                        Left = 289
+                        Top = 40
+                        Width = 43
+                        Height = 20
+                        AutoSize = False
+                        Alignment = taRightJustify
+                        Anchors = [akTop, akRight]
+                        Caption = '86%'
+                        StyleClass = 'help-text'
+                      end
+                      object ProgressBar1: TTyProgressBar
+                        Left = 16
+                        Top = 64
+                        Width = 316
+                        Height = 7
+                        Anchors = [akLeft, akTop, akRight]
+                        Position = 86
+                        StyleClass = 'overview-progress'
+                      end
+                      object ProgressName2: TTyLabel
+                        Left = 16
+                        Top = 83
+                        Width = 270
+                        Height = 20
+                        AutoSize = False
+                        Caption = 'Order routing'
+                        StyleClass = 'field-label'
+                        Anchors = [akLeft, akTop, akRight]
+                      end
+                      object ProgressValue2: TTyLabel
+                        Left = 289
+                        Top = 83
+                        Width = 43
+                        Height = 20
+                        AutoSize = False
+                        Alignment = taRightJustify
+                        Anchors = [akTop, akRight]
+                        Caption = '64%'
+                        StyleClass = 'help-text'
+                      end
+                      object ProgressBar2: TTyProgressBar
+                        Left = 16
+                        Top = 107
+                        Width = 316
+                        Height = 7
+                        Anchors = [akLeft, akTop, akRight]
+                        Position = 64
+                        StyleClass = 'overview-progress'
+                      end
+                      object ProgressName3: TTyLabel
+                        Left = 16
+                        Top = 126
+                        Width = 270
+                        Height = 20
+                        AutoSize = False
+                        Caption = 'Usage reports'
+                        StyleClass = 'field-label'
+                        Anchors = [akLeft, akTop, akRight]
+                      end
+                      object ProgressValue3: TTyLabel
+                        Left = 289
+                        Top = 126
+                        Width = 43
+                        Height = 20
+                        AutoSize = False
+                        Alignment = taRightJustify
+                        Anchors = [akTop, akRight]
+                        Caption = '42%'
+                        StyleClass = 'help-text'
+                      end
+                      object ProgressBar3: TTyProgressBar
+                        Left = 16
+                        Top = 150
+                        Width = 316
+                        Height = 7
+                        Anchors = [akLeft, akTop, akRight]
+                        Position = 42
+                        StyleClass = 'overview-progress'
+                      end
+                      object ProgressName4: TTyLabel
+                        Left = 16
+                        Top = 169
+                        Width = 270
+                        Height = 20
+                        AutoSize = False
+                        Caption = 'Access review'
+                        StyleClass = 'field-label'
+                        Anchors = [akLeft, akTop, akRight]
+                      end
+                      object ProgressValue4: TTyLabel
+                        Left = 289
+                        Top = 169
+                        Width = 43
+                        Height = 20
+                        AutoSize = False
+                        Alignment = taRightJustify
+                        Anchors = [akTop, akRight]
+                        Caption = '28%'
+                        StyleClass = 'help-text'
+                      end
+                      object ProgressBar4: TTyProgressBar
+                        Left = 16
+                        Top = 193
+                        Width = 316
+                        Height = 7
+                        Anchors = [akLeft, akTop, akRight]
+                        Position = 28
+                        StyleClass = 'overview-progress'
+                      end
+                    end
+                  end
+                end
+                object TaskListCard: TTyCard
+                  Left = 0
+                  Top = 792
+                  Width = 1009
+                  Height = 166
+                  Align = alTop
+                  ShowHeader = False
+                  StyleClass = 'admin-card'
+                  TabOrder = 4
+                  object TaskListTitle: TTyLabel
+                    Left = 16
+                    Top = 12
+                    Width = 240
+                    Height = 24
+                    AutoSize = False
+                    Caption = 'Operations checklist'
+                    StyleClass = 'card-title'
+                  end
+                  object TaskListSummary: TTyLabel
+                    Left = 783
+                    Top = 12
+                    Width = 210
+                    Height = 24
+                    AutoSize = False
+                    Caption = '0 of 4 completed'
+                    StyleClass = 'help-text'
+                    Anchors = [akTop, akRight]
+                    Alignment = taRightJustify
+                  end
+                  object OverviewTask1: TTyCheckBox
+                    Left = 16
+                    Top = 41
+                    Width = 978
+                    Height = 27
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Review the access changes'
+                    StyleClass = 'overview-task'
+                    OnChange = ChecklistChanged
+                    TabOrder = 0
+                  end
+                  object OverviewTask2: TTyCheckBox
+                    Left = 16
+                    Top = 69
+                    Width = 978
+                    Height = 27
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Verify the new import template'
+                    StyleClass = 'overview-task'
+                    OnChange = ChecklistChanged
+                    TabOrder = 1
+                  end
+                  object OverviewTask3: TTyCheckBox
+                    Left = 16
+                    Top = 97
+                    Width = 978
+                    Height = 27
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Update the department guide'
+                    StyleClass = 'overview-task'
+                    OnChange = ChecklistChanged
+                    TabOrder = 2
+                  end
+                  object OverviewTask4: TTyCheckBox
+                    Left = 16
+                    Top = 125
+                    Width = 978
+                    Height = 27
+                    Anchors = [akLeft, akTop, akRight]
+                    Caption = 'Check report export performance'
+                    StyleClass = 'overview-task'
+                    OnChange = ChecklistChanged
+                    TabOrder = 3
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+      object UsersPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Users'
+        StyleClass = 'admin-page'
+        ImageName = 'users'
+        Tag = 1
+        TabVisible = False
+        object UsersArea: TTyPanel
+          Left = 0
+          Height = 670
+          Top = 0
+          Width = 1065
+          StyleClass = 'admin-canvas'
+          Align = alClient
+          object UsersTitle: TTyLabel
+            Left = 20
+            Height = 29
+            Top = 13
+            Width = 220
+            AutoSize = False
+            Caption = 'Users'
+            StyleClass = 'page-heading'
+          end
+          object UsersSubtitle: TTyLabel
+            Left = 20
+            Height = 18
+            Top = 43
+            Width = 440
+            AutoSize = False
+            Caption = 'Find accounts, assign roles, and manage sign-in access.'
+            StyleClass = 'help-text'
+          end
+          object UsersNewButton: TTyGlyphButton
+            Left = 943
+            Height = 38
+            Top = 17
+            Width = 102
+            Caption = 'New user'
+            StyleClass = 'admin-primary'
+            IconFont = ActionIcons
+            GlyphName = 'plus'
+            GlyphSize = 16
+            Anchors = [akTop, akRight]
+            Tag = 1
+            OnClick = CreateEntry
+          end
+          object UsersWork: TTyPanel
+            Left = 20
+            Top = 70
+            Width = 1025
+            Height = 550
+            Align = alClient
+            BorderSpacing.Left = 20
+            BorderSpacing.Top = 70
+            BorderSpacing.Right = 20
+            BorderSpacing.Bottom = 20
+            Constraints.MaxHeight = 550
+            StyleClass = 'admin-canvas'
+            object UsersDepartmentCard: TTyCard
+                  Left = 0
+                  Top = 0
+                  Width = 164
+                  Height = 550
+                  Align = alLeft
+                  BorderSpacing.Right = 10
+                  ShowHeader = False
+                  StyleClass = 'admin-card'
+              object UsersDepartmentTitle: TTyLabel
+                Left = 11
+                Top = 11
+                Width = 143
+                Height = 21
+                AutoSize = False
+                Caption = 'Departments'
+                StyleClass = 'field-label'
+              end
+              object UsersDepartmentSearch: TTyEdit
+                Left = 10
+                Top = 38
+                Width = 144
+                Height = 34
+                StyleClass = 'admin-field'
+                TextHint = 'Filter departments'
+                OnChange = FilterDepartments
+                TabOrder = 0
+              end
+              object UsersDepartmentTree: TTyTreeView
+                Left = 6
+                Top = 79
+                Width = 152
+                Height = 423
+                Anchors = [akLeft, akTop, akRight, akBottom]
+                StyleClass = 'admin-tree'
+                DefaultNodeHeight = 31
+                OnChange = SelectDepartment
+                TabOrder = 1
+              end
+              object UsersExpandTree: TTyButton
+                Left = 8
+                Top = 512
+                Width = 71
+                Height = 29
+                Caption = 'Expand'
+                StyleClass = 'admin-quiet'
+                OnClick = ExpandDepartmentTree
+                Anchors = [akLeft, akBottom]
+                TabOrder = 2
+              end
+              object UsersCollapseTree: TTyButton
+                Left = 84
+                Top = 512
+                Width = 72
+                Height = 29
+                Caption = 'Collapse'
+                StyleClass = 'admin-quiet'
+                OnClick = CollapseDepartmentTree
+                Anchors = [akLeft, akBottom]
+                TabOrder = 3
+              end
+                end
+            object UsersCard: TTyCard
+              Left = 174
+              Height = 550
+              Top = 0
+              Width = 851
+              ShowHeader = False
+              StyleClass = 'admin-card'
+              Align = alClient
+              Constraints.MaxHeight = 550
+                object UsersAccountFilter: TTyEdit
+                  Left = 184
+                  Top = 14
+                  Width = 126
+                  Height = 38
+                  StyleClass = 'admin-field'
+                  TextHint = 'Account or ID'
+                  Tag = 1
+                  OnKeyDown = SearchEntered
+                  TabOrder = 1
+                end
+                object UsersPhoneFilter: TTyEdit
+                  Left = 318
+                  Top = 14
+                  Width = 102
+                  Height = 38
+                  StyleClass = 'admin-field'
+                  TextHint = 'Phone'
+                  Tag = 1
+                  OnKeyDown = SearchEntered
+                  TabOrder = 2
+                end
+                object UsersFromLabel: TTyLabel
+                  Left = 14
+                  Top = 56
+                  Width = 37
+                  Height = 38
+                  AutoSize = False
+                  Caption = 'From'
+                  StyleClass = 'help-text'
+                end
+                object UsersDateFrom: TTyDateTimePicker
+                  Left = 55
+                  Top = 56
+                  Width = 158
+                  Height = 38
+                  DateFormat = 'yyyy-mm-dd'
+                  ShowCheckBox = True
+                  Checked = False
+                  TabOrder = 4
+                end
+                object UsersToLabel: TTyLabel
+                  Left = 221
+                  Top = 56
+                  Width = 23
+                  Height = 38
+                  AutoSize = False
+                  Caption = 'To'
+                  StyleClass = 'help-text'
+                end
+                object UsersDateTo: TTyDateTimePicker
+                  Left = 248
+                  Top = 56
+                  Width = 158
+                  Height = 38
+                  DateFormat = 'yyyy-mm-dd'
+                  ShowCheckBox = True
+                  Checked = False
+                  TabOrder = 5
+                end
+                object UsersDeleteButton: TTyButton
+                  Left = 14
+                  Top = 102
+                  Width = 68
+                  Height = 26
+                  Caption = 'Delete'
+                  StyleClass = 'admin-selection'
+                  OnClick = DeleteUsers
+                  Enabled = False
+                  TabOrder = 8
+                end
+                object UsersImportButton: TTyButton
+                  Left = 88
+                  Top = 102
+                  Width = 68
+                  Height = 26
+                  Caption = 'Import'
+                  StyleClass = 'admin-selection'
+                  OnClick = ImportUsers
+                  TabOrder = 9
+                end
+                object UsersExportButton: TTyButton
+                  Left = 162
+                  Top = 102
+                  Width = 68
+                  Height = 26
+                  Caption = 'Export'
+                  StyleClass = 'admin-selection'
+                  OnClick = ExportUsers
+                  TabOrder = 10
+                end
+                object UsersRefreshButton: TTyButton
+                  Left = 236
+                  Top = 102
+                  Width = 77
+                  Height = 26
+                  Caption = 'Refresh'
+                  StyleClass = 'admin-selection'
+                  OnClick = RefreshUsers
+                  TabOrder = 11
+                end
+              object UsersSearchBox: TTyEdit
+                Left = 14
+                Height = 38
+                Top = 14
+                Width = 162
+                StyleClass = 'admin-field'
+                TextHint = 'Name or email'
+                Tag = 1
+                OnKeyDown = SearchEntered
+                TabOrder = 0
+              end
+              object UsersStatusFilter: TTyComboBox
+                Left = 428
+                Height = 38
+                Top = 14
+                Width = 120
+                StyleClass = 'admin-field'
+                ItemIndex = 0
+                TabOrder = 1
+                Items.Strings = (
+                  'All statuses'
+                  'Enabled'
+                  'Disabled')
+              end
+              object UsersSearchButton: TTyButton
+                Left = 414
+                Height = 38
+                Top = 56
+                Width = 62
+                Caption = 'Search'
+                StyleClass = 'admin-primary'
+                Tag = 1
+                OnClick = SearchDirectory
+                TabOrder = 2
+              end
+              object UsersResetButton: TTyButton
+                Left = 484
+                Height = 38
+                Top = 56
+                Width = 62
+                Caption = 'Reset'
+                StyleClass = 'admin-quiet'
+                Tag = 1
+                OnClick = ResetDirectory
+                TabOrder = 3
+              end
+              object UsersSelectedCount: TTyLabel
+                Left = 501
+                Height = 25
+                Top = 102
+                Width = 82
+                AutoSize = False
+                Caption = 'Selected: 0'
+                StyleClass = 'help-text'
+              end
+              object UsersDisableSelected: TTyButton
+                Left = 326
+                Height = 25
+                Top = 102
+                Width = 114
+                Caption = 'Disable selected'
+                StyleClass = 'admin-selection'
+                Enabled = False
+                Tag = 1
+                OnClick = DisableSelection
+                TabOrder = 4
+              end
+              object UsersClearSelected: TTyButton
+                Left = 445
+                Height = 25
+                Top = 102
+                Width = 54
+                Caption = 'Clear'
+                StyleClass = 'admin-selection'
+                Enabled = False
+                Tag = 1
+                OnClick = ClearSelection
+                TabOrder = 5
+              end
+              object UsersFeedback: TTyLabel
+                Anchors = [akLeft, akRight, akBottom]
+                Left = 14
+                Height = 22
+                Top = 487
+                Width = 819
+                AutoSize = False
+                Caption = ''
+                StyleClass = 'action-message'
+              end
+              object UsersGrid: TTyStringGrid
+                Left = 14
+                Height = 348
+                Top = 136
+                Width = 823
+                Anchors = [akLeft, akTop, akRight, akBottom]
+                TabOrder = 6
+                Tag = 1
+                StyleClass = 'admin-grid'
+                DefaultRowHeight = 39
+                Header.Height = 34
+                Header.Options = [hoVisible]
+                DefaultEditorKind = gekNone
+                UndoLimit = 0
+                GridLineStyle = glsHorizontal
+                SelectionMode = gsmRow
+                ShowFocusCell = False
+                AutoFillColumns = True
+                OnDrawCell = DrawDirectoryCell
+                OnCellButtonClick = DirectoryRowAction
+                OnReturn = DirectoryRowAction
+                OnCheckBoxChange = CheckDirectoryRow
+                OnCanEditCell = DenyGridEditing
+                Header.Columns = <
+                  item
+                    Text = ''
+                    Width = 30
+                    MinWidth = 30
+                    SizePriority = 0
+                    Alignment = taCenter
+                    Options = [coVisible]
+                    EditorKind = gekCheckBox
+                  end
+                  item
+                    Text = 'User'
+                    Width = 205
+                    MinWidth = 170
+                    SizePriority = 4
+                    Alignment = taLeftJustify
+                    Options = [coVisible]
+                  end
+                  item
+                    Text = 'Role'
+                    Width = 127
+                    MinWidth = 76
+                    SizePriority = 3
+                    Alignment = taLeftJustify
+                    Options = [coVisible]
+                  end
+                  item
+                    Text = 'Created'
+                    Width = 125
+                    MinWidth = 96
+                    SizePriority = 2
+                    Alignment = taLeftJustify
+                    Options = [coVisible]
+                  end
+                  item
+                    Text = 'Status'
+                    Width = 71
+                    MinWidth = 60
+                    SizePriority = 1
+                    Alignment = taLeftJustify
+                    Options = [coVisible]
+                  end
+                  item
+                    Text = 'Actions'
+                    Width = 62
+                    MinWidth = 60
+                    SizePriority = 0
+                    Alignment = taCenter
+                    Options = [coVisible]
+                    CellDisplay = gcdButton
+                  end
+                  item
+                    Text = ''
+                    Width = 53
+                    MinWidth = 53
+                    SizePriority = 0
+                    Alignment = taCenter
+                    Options = [coVisible]
+                    CellDisplay = gcdButton
+                  end>
+              end
+              object UsersEmpty: TTyEmpty
+                Left = 14
+                Height = 348
+                Top = 136
+                Width = 823
+                Anchors = [akLeft, akTop, akRight, akBottom]
+                Visible = False
+                Description = 'No matching users. Try a different search or status.'
+                StyleOverride = 'background: var(--surface); border-width: 0;'
+              end
+              object UsersFooter: TTyPanel
+                Left = 14
+                Height = 32
+                Top = 510
+                Width = 823
+                StyleClass = 'admin-white'
+                Anchors = [akLeft, akRight, akBottom]
+                TabOrder = 7
+                object UsersResultCount: TTyLabel
+                  Left = 0
+                  Height = 32
+                  Top = 0
+                  Width = 210
+                  AutoSize = False
+                  Caption = 'No records'
+                  StyleClass = 'help-text'
+                  Align = alLeft
+                end
+                object UsersPager: TTyPagination
+                  Left = 500
+                  Height = 32
+                  Top = 0
+                  Width = 184
+                  Align = alRight
+                  AutoSize = True
+                  StyleClass = 'admin-pages'
+                  Tag = 1
+                  OnChange = PageDirectory
+                end
+              end
+            end
+          end
+        end
+      end
+      object RolesPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Roles'
+        StyleClass = 'admin-page'
+        ImageName = 'shield-check'
+        Tag = 2
+        TabVisible = False
+        object RolesArea: TTyPanel
+          Left = 0
+          Height = 670
+          Top = 0
+          Width = 1065
+          StyleClass = 'admin-canvas'
+          Align = alClient
+          object RolesTitle: TTyLabel
+            Left = 20
+            Height = 29
+            Top = 13
+            Width = 220
+            AutoSize = False
+            Caption = 'Roles'
+            StyleClass = 'page-heading'
+          end
+          object RolesSubtitle: TTyLabel
+            Left = 20
+            Height = 18
+            Top = 43
+            Width = 440
+            AutoSize = False
+            Caption = 'Manage roles and their access scopes.'
+            StyleClass = 'help-text'
+          end
+          object RolesNewButton: TTyGlyphButton
+            Left = 943
+            Height = 38
+            Top = 17
+            Width = 102
+            Caption = 'New role'
+            StyleClass = 'admin-primary'
+            IconFont = ActionIcons
+            GlyphName = 'plus'
+            GlyphSize = 16
+            Anchors = [akTop, akRight]
+            Tag = 2
+            OnClick = CreateEntry
+          end
+          object RolesWork: TTyPanel
+            Left = 20
+            Top = 70
+            Width = 1025
+            Height = 496
+            Align = alClient
+            BorderSpacing.Left = 20
+            BorderSpacing.Top = 70
+            BorderSpacing.Right = 20
+            BorderSpacing.Bottom = 20
+            Constraints.MaxHeight = 496
+            StyleClass = 'admin-canvas'
+            object RoleGrantsCard: TTyCard
+              Left = 825
+              Top = 0
+              Width = 200
+              Height = 496
+              Align = alRight
+              BorderSpacing.Left = 14
+              ShowHeader = False
+              StyleClass = 'admin-card'
+              object GrantsTitle: TTyLabel
+                Left = 12
+                Top = 10
+                Width = 176
+                Height = 24
+                AutoSize = False
+                Caption = 'Role access'
+                StyleClass = 'card-title'
+              end
+              object RoleDetailMode: TTySegmented
+                Left = 10
+                Top = 39
+                Width = 180
+                Height = 30
+                StyleClass = 'admin-range'
+                ItemIndex = 0
+                Items.Strings = (
+                  'Permissions'
+                  'Accounts')
+                OnChange = ChangeRoleDetailMode
+              end
+              object GrantRoleName: TTyLabel
+                Left = 12
+                Top = 76
+                Width = 176
+                Height = 21
+                AutoSize = False
+                Caption = ''
+                StyleClass = 'field-label'
+              end
+              object GrantsList: TTyCheckListBox
+                Left = 8
+                Top = 104
+                Width = 184
+                Height = 255
+                Anchors = [akLeft, akRight, akTop, akBottom]
+                StyleClass = 'admin-grants'
+                OnClickCheck = ChangeRoleGrants
+                TabOrder = 0
+              end
+              object GrantAllButton: TTyButton
+                Left = 10
+                Top = 372
+                Width = 84
+                Height = 34
+                Caption = 'Grant all'
+                StyleClass = 'admin-quiet'
+                OnClick = GrantAll
+                Anchors = [akLeft, akBottom]
+                TabOrder = 1
+              end
+              object RevokeAllButton: TTyButton
+                Left = 100
+                Top = 372
+                Width = 90
+                Height = 34
+                Caption = 'Revoke all'
+                StyleClass = 'admin-quiet'
+                OnClick = RevokeAll
+                Anchors = [akLeft, akBottom]
+                TabOrder = 2
+              end
+              object MemberCandidates: TTyComboBox
+                Left = 10
+                Top = 104
+                Width = 180
+                Height = 34
+                StyleClass = 'admin-field'
+                Visible = False
+                OnChange = ChangeMemberSelection
+                TabOrder = 3
+              end
+              object AssignMemberButton: TTyButton
+                Left = 10
+                Top = 145
+                Width = 180
+                Height = 34
+                Caption = 'Assign to role'
+                StyleClass = 'admin-quiet'
+                Visible = False
+                OnClick = AssignRoleMember
+                TabOrder = 4
+              end
+              object MembersList: TTyListBox
+                Left = 8
+                Top = 189
+                Width = 184
+                Height = 170
+                Anchors = [akLeft, akRight, akTop, akBottom]
+                StyleClass = 'admin-grants'
+                Visible = False
+                OnChange = ChangeMemberSelection
+                TabOrder = 5
+              end
+              object RevokeMemberButton: TTyButton
+                Left = 10
+                Top = 372
+                Width = 180
+                Height = 34
+                Anchors = [akLeft, akBottom]
+                Caption = 'Revoke assignment'
+                StyleClass = 'admin-quiet'
+                Visible = False
+                OnClick = RevokeRoleMember
+                TabOrder = 6
+              end
+              object GrantsFeedback: TTyLabel
+                Left = 11
+                Top = 417
+                Width = 180
+                Height = 45
+                AutoSize = False
+                Caption = ''
+                StyleClass = 'action-message'
+                WordWrap = True
+                Anchors = [akLeft, akRight, akBottom]
+              end
+            end
+            object RolesCard: TTyCard
+              Left = 0
+              Height = 496
+              Top = 0
+              Width = 811
+              ShowHeader = False
+              StyleClass = 'admin-card'
+              Align = alClient
+              Constraints.MaxHeight = 496
+              object RolesSearchBox: TTyEdit
+                Left = 14
+                Height = 38
+                Top = 14
+                Width = 202
+                StyleClass = 'admin-field'
+                TextHint = 'Role name, description, or ID'
+                Tag = 2
+                OnKeyDown = SearchEntered
+                TabOrder = 0
+              end
+              object RolesStatusFilter: TTyComboBox
+                Left = 224
+                Height = 38
+                Top = 14
+                Width = 113
+                StyleClass = 'admin-field'
+                ItemIndex = 0
+                TabOrder = 1
+                Items.Strings = (
+                  'All statuses'
+                  'Enabled'
+                  'Disabled')
+              end
+              object RolesSearchButton: TTyButton
+                Left = 345
+                Height = 38
+                Top = 14
+                Width = 62
+                Caption = 'Search'
+                StyleClass = 'admin-primary'
+                Tag = 2
+                OnClick = SearchDirectory
+                TabOrder = 2
+              end
+              object RolesResetButton: TTyButton
+                Left = 415
+                Height = 38
+                Top = 14
+                Width = 62
+                Caption = 'Reset'
+                StyleClass = 'admin-quiet'
+                Tag = 2
+                OnClick = ResetDirectory
+                TabOrder = 3
+              end
+              object RolesSelectedCount: TTyLabel
+                Left = 15
+                Height = 25
+                Top = 60
+                Width = 78
+                AutoSize = False
+                Caption = 'Selected: 0'
+                StyleClass = 'help-text'
+              end
+              object RolesDisableSelected: TTyButton
+                Left = 96
+                Height = 25
+                Top = 60
+                Width = 112
+                Caption = 'Disable selected'
+                StyleClass = 'admin-selection'
+                Enabled = False
+                Tag = 2
+                OnClick = DisableSelection
+                TabOrder = 4
+              end
+              object RolesClearSelected: TTyButton
+                Left = 214
+                Height = 25
+                Top = 60
+                Width = 104
+                Caption = 'Clear selection'
+                StyleClass = 'admin-selection'
+                Enabled = False
+                Tag = 2
+                OnClick = ClearSelection
+                TabOrder = 5
+              end
+              object RolesFeedback: TTyLabel
+                Left = 326
+                Height = 25
+                Top = 60
+                Width = 220
+                AutoSize = False
+                Caption = ''
+                StyleClass = 'action-message'
+              end
+              object RolesGrid: TTyStringGrid
+                OnSelectCell = SelectRole
+                Left = 14
+                Height = 354
+                Top = 94
+                Width = 783
+                Anchors = [akLeft, akTop, akRight, akBottom]
+                TabOrder = 6
+                Tag = 2
+                StyleClass = 'admin-grid'
+                DefaultRowHeight = 40
+                Header.Height = 34
+                Header.Options = [hoVisible]
+                DefaultEditorKind = gekNone
+                UndoLimit = 0
+                GridLineStyle = glsHorizontal
+                SelectionMode = gsmRow
+                ShowFocusCell = False
+                AutoFillColumns = True
+                OnDrawCell = DrawDirectoryCell
+                OnCellButtonClick = DirectoryRowAction
+                OnReturn = DirectoryRowAction
+                OnCheckBoxChange = CheckDirectoryRow
+                OnCanEditCell = DenyGridEditing
+                Header.Columns = <
+                  item
+                    Text = ''
+                    Width = 32
+                    MinWidth = 32
+                    SizePriority = 0
+                    Alignment = taCenter
+                    Options = [coVisible]
+                    EditorKind = gekCheckBox
+                  end
+                  item
+                    Text = 'Role'
+                    Width = 205
+                    MinWidth = 147
+                    SizePriority = 4
+                    Alignment = taLeftJustify
+                    Options = [coVisible]
+                  end
+                  item
+                    Text = 'Scope'
+                    Width = 113
+                    MinWidth = 75
+                    SizePriority = 3
+                    Alignment = taLeftJustify
+                    Options = [coVisible]
+                  end
+                  item
+                    Text = 'Members'
+                    Width = 92
+                    MinWidth = 66
+                    SizePriority = 2
+                    Alignment = taLeftJustify
+                    Options = [coVisible]
+                  end
+                  item
+                    Text = 'Status'
+                    Width = 71
+                    MinWidth = 61
+                    SizePriority = 1
+                    Alignment = taLeftJustify
+                    Options = [coVisible]
+                  end
+                  item
+                    Text = 'Actions'
+                    Width = 66
+                    MinWidth = 57
+                    SizePriority = 0
+                    Alignment = taCenter
+                    Options = [coVisible]
+                    CellDisplay = gcdButton
+                  end
+                  item
+                    Text = ''
+                    Width = 54
+                    MinWidth = 54
+                    SizePriority = 0
+                    Alignment = taCenter
+                    Options = [coVisible]
+                    CellDisplay = gcdButton
+                  end>
+              end
+              object RolesEmpty: TTyEmpty
+                Left = 14
+                Height = 354
+                Top = 94
+                Width = 783
+                Anchors = [akLeft, akTop, akRight, akBottom]
+                Visible = False
+                Description = 'No matching roles. Try a different search or status.'
+                StyleOverride = 'background: var(--surface); border-width: 0;'
+              end
+              object RolesFooter: TTyPanel
+                Left = 14
+                Height = 32
+                Top = 454
+                Width = 783
+                StyleClass = 'admin-white'
+                Anchors = [akLeft, akRight, akBottom]
+                TabOrder = 7
+                object RolesResultCount: TTyLabel
+                  Left = 0
+                  Height = 32
+                  Top = 0
+                  Width = 210
+                  AutoSize = False
+                  Caption = 'No records'
+                  StyleClass = 'help-text'
+                  Align = alLeft
+                end
+                object RolesPager: TTyPagination
+                  Left = 460
+                  Height = 32
+                  Top = 0
+                  Width = 184
+                  Align = alRight
+                  AutoSize = True
+                  StyleClass = 'admin-pages'
+                  Tag = 2
+                  OnChange = PageDirectory
+                end
+              end
+            end
+          end
+        end
+      end
+      object MenusPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Menus'
+        StyleClass = 'admin-page'
+        ImageName = 'list-tree'
+        Tag = 3
+        TabVisible = False
+      end
+      object DepartmentsPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Departments'
+        StyleClass = 'admin-page'
+        ImageName = 'building-2'
+        Tag = 4
+        TabVisible = False
+      end
+      object PositionsPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Positions'
+        StyleClass = 'admin-page'
+        ImageName = 'briefcase-business'
+        Tag = 5
+        TabVisible = False
+      end
+      object DictionariesPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Dictionaries'
+        StyleClass = 'admin-page'
+        ImageName = 'book-open'
+        Tag = 6
+        TabVisible = False
+      end
+      object ParametersPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Parameters'
+        StyleClass = 'admin-page'
+        ImageName = 'sliders-horizontal'
+        Tag = 7
+        TabVisible = False
+      end
+      object AnnouncementsPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Announcements'
+        StyleClass = 'admin-page'
+        ImageName = 'megaphone'
+        Tag = 8
+        TabVisible = False
+      end
+      object OperationLogsPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Operation logs'
+        StyleClass = 'admin-page'
+        ImageName = 'clipboard-list'
+        Tag = 9
+        TabVisible = False
+      end
+      object LoginLogsPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Login logs'
+        StyleClass = 'admin-page'
+        ImageName = 'log-in'
+        Tag = 10
+        TabVisible = False
+      end
+      object FilesPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Files'
+        StyleClass = 'admin-page'
+        ImageName = 'files'
+        Tag = 11
+        TabVisible = False
+      end
+      object StoragePage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Storage settings'
+        StyleClass = 'admin-page'
+        ImageName = 'hard-drive'
+        Tag = 12
+        TabVisible = False
+      end
+      object ClientsPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Clients'
+        StyleClass = 'admin-page'
+        ImageName = 'plug'
+        Tag = 13
+        TabVisible = False
+      end
+      object OnlineUsersPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Online users'
+        StyleClass = 'admin-page'
+        ImageName = 'contact'
+        Tag = 14
+        TabVisible = False
+      end
+      object ScheduledJobsPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Scheduled jobs'
+        StyleClass = 'admin-page'
+        ImageName = 'calendar-clock'
+        Tag = 15
+        TabVisible = False
+      end
+      object CachePage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Cache monitoring'
+        StyleClass = 'admin-page'
+        ImageName = 'database'
+        Tag = 16
+        TabVisible = False
+      end
+      object ServerPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Server monitoring'
+        StyleClass = 'admin-page'
+        ImageName = 'server'
+        Tag = 17
+        TabVisible = False
+      end
+      object CodegenPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Code generation'
+        StyleClass = 'admin-page'
+        ImageName = 'square-code'
+        Tag = 18
+        TabVisible = False
+      end
+      object ApiDocsPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'API docs'
+        StyleClass = 'admin-page'
+        ImageName = 'book-open-text'
+        Tag = 19
+        TabVisible = False
+      end
+      object FlowsPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Definitions'
+        StyleClass = 'admin-page'
+        ImageName = 'git-branch'
+        Tag = 20
+        TabVisible = False
+      end
+      object PendingPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Pending'
+        StyleClass = 'admin-page'
+        ImageName = 'list-todo'
+        Tag = 21
+        TabVisible = False
+      end
+      object CompletedPage: TTyTabSheet
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Completed'
+        StyleClass = 'admin-page'
+        ImageName = 'square-check-big'
+        Tag = 22
+        TabVisible = False
+      end
+    end
+  end
+  object ActionIcons: TTyLucideIconFont
+  end
+  object NavIcons: TTyLucideImageList
+    DefaultSize = 16
+    GlyphColor = -11571046
+    Names.Strings = (
+      'gauge'
+      'layout-dashboard'
+      'settings'
+      'users'
+      'shield-check'
+      'list-tree'
+      'building-2'
+      'briefcase-business'
+      'book-open'
+      'sliders-horizontal'
+      'megaphone'
+      'clipboard-list'
+      'log-in'
+      'files'
+      'hard-drive'
+      'plug'
+      'contact'
+      'calendar-clock'
+      'database'
+      'server'
+      'square-code'
+      'book-open-text'
+      'git-branch'
+      'list-todo'
+      'square-check-big'
+      'logs'
+      'activity'
+      'wrench'
+      'workflow'
+      'list-checks')
+  end
+  object BrandIcons: TTyLucideImageList
+    DefaultSize = 17
+    GlyphColor = -1
+    Names.Strings = (
+      'layers')
+  end
+  object VisitsIcons: TTyLucideImageList
+    DefaultSize = 16
+    GlyphColor = -14393401
+    Names.Strings = (
+      'mouse-pointer-2')
+  end
+  object ActiveIcons: TTyLucideImageList
+    DefaultSize = 16
+    GlyphColor = -16222109
+    Names.Strings = (
+      'users')
+  end
+  object OrdersIcons: TTyLucideImageList
+    DefaultSize = 16
+    GlyphColor = -9417031
+    Names.Strings = (
+      'shopping-bag')
+  end
+  object RevenueIcons: TTyLucideImageList
+    DefaultSize = 16
+    GlyphColor = -6398196
+    Names.Strings = (
+      'wallet')
+  end
+end

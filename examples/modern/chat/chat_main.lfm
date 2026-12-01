@@ -1,0 +1,457 @@
+object ChatForm: TChatForm
+  Left = 260
+  Height = 720
+  Top = 150
+  Width = 1096
+  BorderIcons = [biSystemMenu, biMinimize, biMaximize]
+  Caption = 'TyControls Chat and Contacts'
+  ClientHeight = 720
+  ClientWidth = 1096
+  Constraints.MinHeight = 570
+  Constraints.MinWidth = 830
+  DefaultMonitor = dmPrimary
+  KeyPreview = True
+  Position = poWorkAreaCenter
+  ShowInTaskBar = stAlways
+  TitleHeight = 32
+  OnCreate = FormCreate
+  OnDestroy = FormDestroy
+  OnKeyDown = WindowKeyDown
+  OnShow = FormShown
+  TitleBar = ChatTitleBar
+  LCLVersion = '4.4.0.0'
+  object ChatTitleBar: TTyTitleBar
+    Left = 0
+    Height = 32
+    Top = 0
+    Width = 1096
+    Align = alTop
+    Caption = 'TyControls Chat and Contacts'
+    ShowIcon = True
+    object ModeButton: TTyGlyphButton
+      Left = 746
+      Height = 26
+      Top = 3
+      Width = 34
+      Align = alRight
+      BorderSpacing.Top = 3
+      BorderSpacing.Right = 8
+      BorderSpacing.Bottom = 3
+      IconFont = LucideIcons
+      GlyphName = 'sun'
+      GlyphSize = 15
+      ShowCaption = False
+      ShowHint = True
+      TabStop = True
+      TabOrder = 0
+      OnClick = ToggleAppearance
+    end
+    object AccentCombo: TTyComboBox
+      Left = 788
+      Height = 26
+      Top = 3
+      Width = 104
+      Align = alRight
+      BorderSpacing.Top = 3
+      BorderSpacing.Right = 12
+      BorderSpacing.Bottom = 3
+      StyleClass = 'titlebar-accent'
+      Hint = 'Theme color'
+      ShowHint = True
+      TabStop = True
+      TabOrder = 1
+      DropDownCount = 5
+      Items.Strings = (
+        'Default'
+        'Blue'
+        'Jade'
+        'Violet'
+        'Amber'
+      )
+      ItemIndex = 0
+      OnChange = ChooseAccent
+    end
+  end
+  object MainSurface: TTyPanel
+    Left = 0
+    Height = 688
+    Top = 32
+    Width = 1096
+    Align = alClient
+    StyleClass = 'root'
+    object NavigationRail: TTyPanel
+      Left = 0
+      Height = 688
+      Top = 0
+      Width = 56
+      Align = alLeft
+      StyleClass = 'rail'
+      object AccountMark: TTyPanel
+        Left = 12
+        Height = 32
+        Top = 13
+        Width = 32
+        Caption = 'R'
+        Hint = 'Rowan'
+        ShowHint = True
+        StyleClass = 'avatar account-mark'
+      end
+      object MessagesButton: TTyGlyphButton
+        Left = 9
+        Height = 34
+        Top = 65
+        Width = 38
+        IconFont = LucideIcons
+        GlyphName = 'message-circle'
+        GlyphSize = 18
+        Hint = 'Messages'
+        OnClick = NavigationClick
+        ShowCaption = False
+        ShowHint = True
+        StyleClass = 'nav nav-current'
+      end
+      object ContactsButton: TTyGlyphButton
+        Left = 9
+        Height = 34
+        Top = 107
+        Width = 38
+        IconFont = LucideIcons
+        GlyphName = 'users-round'
+        GlyphSize = 18
+        Hint = 'Contacts'
+        OnClick = NavigationClick
+        ShowCaption = False
+        ShowHint = True
+        StyleClass = 'nav'
+      end
+      object MenuButton: TTyGlyphButton
+        Left = 9
+        Height = 34
+        Top = 639
+        Width = 38
+        Anchors = [akLeft, akBottom]
+        IconFont = LucideIcons
+        GlyphName = 'menu'
+        GlyphSize = 18
+        Hint = 'Main menu'
+        OnClick = ShowMenu
+        ShowCaption = False
+        ShowHint = True
+        StyleClass = 'nav'
+      end
+      object UnreadBadge: TTyBadge
+        Left = 31
+        Height = 10
+        Top = 68
+        Width = 10
+        Dot = True
+        Position = bpTopRight
+        Target = MessagesButton
+      end
+    end
+    object ConversationSidebar: TTyPanel
+      Left = 56
+      Height = 688
+      Top = 0
+      Width = 260
+      Align = alLeft
+      StyleClass = 'sidebar'
+      object SidebarRule: TTyPanel
+        Left = 259
+        Height = 688
+        Top = 0
+        Width = 1
+        Anchors = [akTop, akRight, akBottom]
+        StyleClass = 'divider'
+      end
+      object SearchSurface: TTyPanel
+        Left = 13
+        Height = 30
+        Top = 10
+        Width = 234
+        Anchors = [akTop, akLeft, akRight]
+        StyleClass = 'search'
+        object SearchGlyph: TTyCharImage
+          Left = 7
+          Height = 18
+          Top = 6
+          Width = 18
+          AutoSize = False
+          IconFont = LucideIcons
+          GlyphName = 'search'
+          GlyphSize = 15
+          StyleClass = 'search-icon'
+        end
+        object SearchEdit: TTyEdit
+          Left = 28
+          Height = 28
+          Top = 1
+          Width = 200
+          Anchors = [akTop, akLeft, akRight]
+          OnChange = SearchChanged
+          OnKeyDown = SearchKeyDown
+          StyleClass = 'search-input'
+          TextHint = 'Search conversations'
+        end
+      end
+      object ConversationList: TTyTreeView
+        Left = 5
+        Height = 634
+        Top = 49
+        Width = 249
+        Anchors = [akTop, akLeft, akRight, akBottom]
+        DefaultNodeHeight = 60
+        EmptyListMessage = 'No chats found'
+        HideSelection = False
+        OnChange = RecentChanged
+        OnDrawNode = DrawRecent
+        Options = [toFullRowSelect, toOwnerDraw]
+        ScrollBars = ssVertical
+        ShowButtons = False
+        ShowRoot = False
+        ShowTreeLines = False
+        StyleClass = 'navigation-list'
+      end
+      object ContactsList: TTyTreeView
+        Left = 5
+        Height = 634
+        Top = 49
+        Width = 249
+        Anchors = [akTop, akLeft, akRight, akBottom]
+        DefaultNodeHeight = 36
+        EmptyListMessage = 'No contacts found'
+        HideSelection = False
+        Images = ContactIcons
+        OnCollapsed = GroupExpansionChanged
+        OnExpanded = GroupExpansionChanged
+        OnKeyDown = ContactKeyDown
+        OnNodeClick = ContactActivated
+        Options = [toFullRowSelect]
+        ScrollBars = ssVertical
+        ShowTreeLines = False
+        StyleClass = 'navigation-list'
+        Visible = False
+      end
+    end
+    object ChatWorkspace: TTyPanel
+      Left = 316
+      Height = 688
+      Top = 0
+      Width = 780
+      Align = alClient
+      StyleClass = 'chat'
+      object ChatHeader: TTyPanel
+        Left = 0
+        Height = 49
+        Top = 0
+        Width = 780
+        Align = alTop
+        StyleClass = 'header'
+        object HeaderRule: TTyPanel
+          Left = 0
+          Height = 1
+          Top = 48
+          Width = 780
+          Anchors = [akLeft, akRight, akBottom]
+          StyleClass = 'divider'
+        end
+        object ConversationTitle: TTyLabel
+          Left = 19
+          Height = 38
+          Top = 5
+          Width = 700
+          Anchors = [akTop, akLeft, akRight]
+          AutoSize = False
+          Caption = 'Conversation'
+          Layout = tlCenter
+          StyleClass = 'conversation-title'
+        end
+        object InfoButton: TTyGlyphButton
+          Left = 735
+          Height = 28
+          Top = 10
+          Width = 29
+          Anchors = [akTop, akRight]
+          IconFont = LucideIcons
+          GlyphName = 'info'
+          GlyphSize = 16
+          Hint = 'Conversation details'
+          OnClick = ToggleConversationInfo
+          ShowCaption = False
+          ShowHint = True
+          StyleClass = 'tool'
+        end
+        object InfoContent: TTyPanel
+          Left = 0
+          Height = 24
+          Top = 0
+          Width = 176
+          Visible = False
+          object InfoDetail: TTyLabel
+            Left = 0
+            Height = 24
+            Top = 0
+            Width = 176
+            Align = alClient
+            AutoSize = False
+            Layout = tlCenter
+            StyleClass = 'meta'
+          end
+        end
+      end
+      object History: TTyScrollBox
+        Left = 0
+        Height = 506
+        Top = 49
+        Width = 780
+        Align = alClient
+        OnResize = HistoryResize
+        ScrollBarAutoHide = sbahAuto
+        StyleClass = 'history'
+        StyleOverride = '--scrollbox-bars: vertical;'
+      end
+      object Composer: TTyPanel
+        Left = 0
+        Height = 133
+        Top = 555
+        Width = 780
+        Align = alBottom
+        StyleClass = 'composer'
+        object ComposerRule: TTyPanel
+          Left = 0
+          Height = 1
+          Top = 0
+          Width = 780
+          Anchors = [akTop, akLeft, akRight]
+          StyleClass = 'divider'
+        end
+        object EmojiButton: TTyGlyphButton
+          Left = 14
+          Height = 28
+          Top = 5
+          Width = 29
+          IconFont = LucideIcons
+          GlyphName = 'smile'
+          GlyphSize = 16
+          Hint = 'Insert emoji'
+          OnClick = ShowSmileMenu
+          ShowCaption = False
+          ShowHint = True
+          StyleClass = 'tool'
+        end
+        object QuoteButton: TTyGlyphButton
+          Left = 46
+          Height = 28
+          Top = 5
+          Width = 29
+          IconFont = LucideIcons
+          GlyphName = 'quote'
+          GlyphSize = 16
+          Hint = 'Quote last message'
+          OnClick = QuoteClick
+          ShowCaption = False
+          ShowHint = True
+          StyleClass = 'tool'
+        end
+        object MessageInput: TTyMemo
+          Left = 19
+          Height = 56
+          Top = 37
+          Width = 742
+          Anchors = [akTop, akLeft, akRight]
+          MaxLength = 2000
+          OnChange = MemoChanged
+          OnKeyDown = MemoKeyDown
+          ScrollBars = ssAutoVertical
+          StyleClass = 'draft'
+          WantReturns = True
+          WordWrap = True
+        end
+        object ShortcutLabel: TTyLabel
+          Left = 19
+          Height = 24
+          Top = 100
+          Width = 659
+          Anchors = [akTop, akLeft, akRight]
+          AutoSize = False
+          Caption = 'Enter to send. Shift+Enter for a new line.'
+          Layout = tlCenter
+          StyleClass = 'meta'
+        end
+        object SendButton: TTyGlyphButton
+          Left = 686
+          Height = 29
+          Top = 94
+          Width = 76
+          Anchors = [akTop, akRight]
+          Caption = 'Send'
+          Enabled = False
+          IconFont = LucideIcons
+          GlyphName = 'send'
+          GlyphSize = 14
+          Hint = 'Send message'
+          OnClick = SendClick
+          ShowCaption = True
+          ShowHint = True
+          StyleClass = 'send'
+        end
+      end
+    end
+  end
+  object LucideIcons: TTyLucideIconFont
+    Left = 124
+    Top = 549
+  end
+  object ContactIcons: TTyLucideImageList
+    Names.Strings = (
+      'folder'
+      'user-round'
+    )
+    Left = 84
+    Top = 549
+  end
+  object MainMenuPopup: TTyPopupMenu
+    Left = 8
+    Top = 579
+    object SettingsItem: TMenuItem
+      Caption = 'Settings'
+      OnClick = OpenSettings
+    end
+    object MainMenuSeparator: TMenuItem
+      Caption = '-'
+    end
+    object QuitItem: TMenuItem
+      Caption = 'Exit'
+      OnClick = QuitClick
+    end
+  end
+  object EmojiMenu: TTyPopupMenu
+    Left = 401
+    Top = 525
+    object SmileItem: TMenuItem
+      Caption = '☺'
+      OnClick = InsertSmile
+    end
+    object HeartItem: TMenuItem
+      Caption = '♡'
+      OnClick = InsertSmile
+    end
+    object SunItem: TMenuItem
+      Caption = '☀'
+      OnClick = InsertSmile
+    end
+    object StarItem: TMenuItem
+      Caption = '✦'
+      OnClick = InsertSmile
+    end
+  end
+  object InfoPopover: TTyPopover
+    AnimationsEnabled = False
+    Content = InfoContent
+    Placement = ppBottomRight
+    ShowArrow = False
+    Target = InfoButton
+    Left = 1006
+    Top = 111
+  end
+end

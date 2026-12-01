@@ -1,0 +1,355 @@
+object AdminManagementFrame: TAdminManagementFrame
+  Left = 0
+  Height = 670
+  Top = 0
+  Width = 1065
+  Align = alClient
+  object Surface: TTyPanel
+    Left = 0
+    Height = 670
+    Top = 0
+    Width = 1065
+    Align = alClient
+    StyleClass = 'admin-canvas'
+    object PageTitle: TTyLabel
+      Left = 20
+      Height = 29
+      Top = 13
+      Width = 480
+      AutoSize = False
+      StyleClass = 'page-heading'
+    end
+    object PageDescription: TTyLabel
+      Left = 20
+      Height = 21
+      Top = 43
+      Width = 620
+      AutoSize = False
+      StyleClass = 'help-text'
+    end
+    object StorageButton: TTyButton
+      Left = 893
+      Height = 38
+      Top = 17
+      Width = 152
+      Anchors = [akTop, akRight]
+      Caption = 'Storage settings'
+      StyleClass = 'admin-quiet'
+      Visible = False
+      OnClick = OpenStorage
+    end
+    object Body: TTyPanel
+      Left = 20
+      Height = 580
+      Top = 70
+      Width = 1025
+      Align = alClient
+      BorderSpacing.Left = 20
+      BorderSpacing.Top = 70
+      BorderSpacing.Right = 20
+      BorderSpacing.Bottom = 20
+      StyleClass = 'admin-canvas'
+      object Hierarchy: TTyCard
+        Left = 0
+        Height = 580
+        Top = 0
+        Width = 174
+        Align = alLeft
+        BorderSpacing.Right = 10
+        ShowHeader = False
+        StyleClass = 'admin-card'
+        object TreeTitle: TTyLabel
+          Left = 12
+          Height = 21
+          Top = 11
+          Width = 150
+          AutoSize = False
+          Caption = 'Browse'
+          StyleClass = 'field-label'
+        end
+        object TreeSearch: TTyEdit
+          Left = 11
+          Height = 34
+          Top = 40
+          Width = 152
+          TextHint = 'Filter tree'
+          StyleClass = 'admin-field'
+          OnChange = ChangeTreeFilter
+          TabOrder = 0
+        end
+        object RecordTree: TTyTreeView
+          Left = 7
+          Height = 440
+          Top = 82
+          Width = 160
+          Anchors = [akLeft, akTop, akRight, akBottom]
+          DefaultNodeHeight = 31
+          StyleClass = 'admin-tree'
+          OnChange = ChangeSection
+          TabOrder = 1
+        end
+        object ExpandButton: TTyButton
+          Left = 10
+          Height = 34
+          Top = 533
+          Width = 73
+          Anchors = [akLeft, akBottom]
+          Caption = 'Expand'
+          StyleClass = 'admin-quiet'
+          OnClick = ExpandTree
+          TabOrder = 2
+        end
+        object CollapseButton: TTyButton
+          Left = 89
+          Height = 34
+          Top = 533
+          Width = 75
+          Anchors = [akLeft, akBottom]
+          Caption = 'Collapse'
+          StyleClass = 'admin-quiet'
+          OnClick = CollapseTree
+          TabOrder = 3
+        end
+      end
+      object ListCard: TTyCard
+        Left = 184
+        Height = 580
+        Top = 0
+        Width = 841
+        Align = alClient
+        ShowHeader = False
+        StyleClass = 'admin-card'
+        object SearchBox: TTyEdit
+          Left = 14
+          Height = 36
+          Top = 14
+          Width = 194
+          TextHint = 'Search records'
+          StyleClass = 'admin-field'
+          OnKeyDown = SearchKey
+          TabOrder = 0
+        end
+        object StatusBox: TTyComboBox
+          Left = 216
+          Height = 36
+          Top = 14
+          Width = 117
+          StyleClass = 'admin-field'
+          TabOrder = 1
+        end
+        object SearchButton: TTyButton
+          Left = 341
+          Height = 36
+          Top = 14
+          Width = 64
+          Caption = 'Search'
+          StyleClass = 'admin-primary'
+          OnClick = RunSearch
+          TabOrder = 2
+        end
+        object ResetButton: TTyButton
+          Left = 413
+          Height = 36
+          Top = 14
+          Width = 63
+          Caption = 'Reset'
+          StyleClass = 'admin-quiet'
+          OnClick = ResetSearch
+          TabOrder = 3
+        end
+        object DateLabel: TTyLabel
+          Left = 488
+          Height = 36
+          Top = 14
+          Width = 34
+          AutoSize = False
+          Caption = 'Date'
+          StyleClass = 'help-text'
+          Visible = False
+        end
+        object DateBox: TTyDateTimePicker
+          Left = 526
+          Height = 36
+          Top = 14
+          Width = 158
+          Checked = False
+          DateFormat = 'yyyy-mm-dd'
+          ShowCheckBox = True
+          Visible = False
+          TabOrder = 4
+        end
+        object NewButton: TTyButton
+          Left = 14
+          Height = 32
+          Top = 60
+          Width = 94
+          Caption = 'Add'
+          StyleClass = 'admin-primary'
+          OnClick = AddRecord
+          TabOrder = 5
+        end
+        object EditButton: TTyButton
+          Left = 115
+          Height = 32
+          Top = 60
+          Width = 68
+          Caption = 'Edit'
+          StyleClass = 'admin-quiet'
+          OnClick = EditRecord
+          TabOrder = 6
+        end
+        object DeleteButton: TTyButton
+          Left = 190
+          Height = 32
+          Top = 60
+          Width = 70
+          Caption = 'Delete'
+          StyleClass = 'admin-quiet'
+          OnClick = DeleteRecord
+          TabOrder = 7
+        end
+        object StateButton: TTyButton
+          Left = 267
+          Height = 32
+          Top = 60
+          Width = 99
+          Caption = 'Disable'
+          StyleClass = 'admin-quiet'
+          OnClick = ChangeState
+          TabOrder = 8
+        end
+        object RefreshButton: TTyButton
+          Left = 373
+          Height = 32
+          Top = 60
+          Width = 79
+          Caption = 'Refresh'
+          StyleClass = 'admin-quiet'
+          OnClick = RefreshRecords
+          TabOrder = 9
+        end
+        object ExportButton: TTyButton
+          Left = 459
+          Height = 32
+          Top = 60
+          Width = 74
+          Caption = 'Export'
+          StyleClass = 'admin-quiet'
+          OnClick = ExportRecords
+          TabOrder = 10
+        end
+        object RecordsGrid: TTyStringGrid
+          Left = 14
+          Height = 403
+          Top = 104
+          Width = 813
+          Anchors = [akLeft, akTop, akRight, akBottom]
+          StyleClass = 'admin-grid'
+          DefaultRowHeight = 39
+          Header.Height = 34
+          Header.Options = [hoVisible]
+          DefaultEditorKind = gekNone
+          UndoLimit = 0
+          GridLineStyle = glsHorizontal
+          SelectionMode = gsmRow
+          ShowFocusCell = False
+          AutoFillColumns = True
+          OnSelectCell = SelectRecord
+          OnCellButtonClick = RowAction
+          OnReturn = RowAction
+          OnCanEditCell = DenyGridEdit
+          TabOrder = 11
+          Header.Columns = <
+            item
+              Text = 'Name'
+              Width = 178
+              MinWidth = 126
+              SizePriority = 4
+              Options = [coVisible]
+            end
+            item
+              Text = 'Key'
+              Width = 142
+              MinWidth = 94
+              SizePriority = 3
+              Options = [coVisible]
+            end
+            item
+              Text = 'Details'
+              Width = 188
+              MinWidth = 100
+              SizePriority = 4
+              Options = [coVisible]
+            end
+            item
+              Text = ''
+              Width = 107
+              MinWidth = 77
+              SizePriority = 2
+              Options = [coVisible]
+            end
+            item
+              Text = 'Updated'
+              Width = 150
+              MinWidth = 116
+              SizePriority = 2
+              Options = [coVisible]
+            end
+            item
+              Text = 'Status'
+              Width = 100
+              MinWidth = 77
+              SizePriority = 1
+              Options = [coVisible]
+            end
+            item
+              Text = 'Actions'
+              Width = 74
+              MinWidth = 66
+              SizePriority = 0
+              Alignment = taCenter
+              Options = [coVisible]
+              CellDisplay = gcdButton
+            end>
+        end
+        object RecordsEmpty: TTyEmpty
+          Left = 14
+          Height = 403
+          Top = 104
+          Width = 813
+          Anchors = [akLeft, akTop, akRight, akBottom]
+          Description = 'No records match these filters.'
+          Visible = False
+        end
+        object Feedback: TTyLabel
+          Left = 14
+          Height = 21
+          Top = 511
+          Width = 813
+          Anchors = [akLeft, akRight, akBottom]
+          AutoSize = False
+          StyleClass = 'action-message'
+        end
+        object ResultCount: TTyLabel
+          Left = 14
+          Height = 35
+          Top = 535
+          Width = 270
+          Anchors = [akLeft, akBottom]
+          AutoSize = False
+          StyleClass = 'help-text'
+        end
+        object Pager: TTyPagination
+          Left = 505
+          Height = 36
+          Top = 535
+          Width = 322
+          Anchors = [akRight, akBottom]
+          StyleClass = 'admin-pages'
+          OnChange = PageRecords
+          TabOrder = 12
+        end
+      end
+    end
+  end
+end
