@@ -530,11 +530,9 @@ type
     FQueuedFile: string;
     FQueued: Boolean;
     FOpening: Boolean;
-    { The form has agreed to close (or is going away): no open is queued or run any more. }
-    FClosing: Boolean;
     { Opens AFileName into the editor as File > Open does (no question, no dialog). }
     procedure OpenFile(const AFileName: string);
-    { True when no open may start now: the form is closing, a modal form (a dialog of the
+    { True when no open may start now: the program is ending, a modal form (a dialog of the
       example) is up, or the main form is disabled. }
     function OpenBlocked: Boolean;
     { Asks for AFileName to be opened after the event that named it has returned. }
@@ -635,7 +633,6 @@ end;
 procedure TMainForm.FormDestroy(Sender: TObject);
 begin
   // (a queued open must not run on a form that is gone)
-  FClosing := True;
   Application.RemoveAsyncCalls(Self);
   Application.RemoveOnIdleHandler(@AppIdle);
 end;
@@ -1099,7 +1096,6 @@ begin
   if CanClose then
   begin
     // (the user has settled the document: an open queued before must not ask again)
-    FClosing := True;
     FQueued := False;
     Application.RemoveAsyncCalls(Self);
   end;
@@ -1135,7 +1131,9 @@ end;
 
 function TMainForm.OpenBlocked: Boolean;
 begin
-  Result := FClosing or (Application.ModalLevel > 0) or not Enabled;
+  // (a close the user cancels leaves every flag as it was: drops go on working)
+  Result := Application.Terminated or (csDestroying in ComponentState) or
+    (Application.ModalLevel > 0) or not Enabled;
 end;
 
 procedure TMainForm.QueueOpen(const AFileName: string);
