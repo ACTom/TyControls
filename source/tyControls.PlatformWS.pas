@@ -98,6 +98,10 @@ procedure TyNcBeginTopResize(AForm: TCustomForm);
   class of its own and the read side of its size). Called from TTyForm.WSRegisterClass with
   TTyForm. No-op off Win32. }
 procedure TyRegisterFormWidgetset(AClass: TComponentClass);
+{ #313. The part of AForm's window left of and above its visible rect: Left / Top are window
+  coordinates, Width / Height the visible size. (0, 0) on every widgetset but Win32, and there for
+  every frame model but top-only. }
+function TyFormInvisibleLeftTop(AForm: TCustomForm): TPoint;
 { #314. AForm sits on another control: its window gets no frame, caption or NC subclass of its
   own -- what TyNcApplyResize gave it comes off. No-op off Win32 (GTK / Qt: the form asks for no
   resize zone, see TyFormEdgeZone). }
@@ -468,6 +472,15 @@ end;
 procedure TyRegisterFormWidgetset(AClass: TComponentClass);
 begin
   {$IFDEF LCLWin32} TyWin32RegisterForm(AClass); {$ENDIF}
+end;
+
+function TyFormInvisibleLeftTop(AForm: TCustomForm): TPoint;
+begin
+  {$IFDEF LCLWin32}
+  Result := TyWin32FormInsetLeftTop(AForm);
+  {$ELSE}
+  Result := Point(0, 0);
+  {$ENDIF}
 end;
 
 procedure TyNcApplyEmbedded(AForm: TCustomForm);

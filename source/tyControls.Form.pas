@@ -3382,6 +3382,7 @@ procedure TTyChromeEngine.MaximizeToWorkArea;
 var
   Wa: TRect;
   Mon: TMonitor;
+  Inv: TPoint;
 begin
   { #314: the work area is in screen coordinates, an embedded form's bounds in its parent's. }
   if (FForm = nil) or FormEmbedded then
@@ -3406,7 +3407,12 @@ begin
     after it then did nothing). }
   if FForm is TTyForm then TTyForm(FForm).ApplyResizeEdges(True);
   {$ENDIF}
-  FForm.BoundsRect := TyMaximizedBounds(Wa);
+  { The VISIBLE rect on the work area (#313): Left / Top are the window's, which on the top-only
+    model reaches past the visible rect by the invisible frame -- at the work area's own corner
+    the visible window overhung it by that frame (1927 x 1201 on a 1920 x 1200 work area). }
+  Inv := TyFormInvisibleLeftTop(FForm);
+  FForm.BoundsRect := Rect(Wa.Left - Inv.X, Wa.Top - Inv.Y,
+    Wa.Left - Inv.X + (Wa.Right - Wa.Left), Wa.Top - Inv.Y + (Wa.Bottom - Wa.Top));
   ApplyMaximizedState(True, False);
 end;
 

@@ -8,11 +8,14 @@ unit tyControls.Win32ClientBuffer;
   which sizes its bitmap with GetWindowSize. For a top-level window that is the window rectangle
   less a frame worked out from the window's STYLE bits (AdjustFormClientToWindowSize), as if
   WM_NCCALCSIZE were the default one. A TTyForm answers WM_NCCALCSIZE itself (tyControls.Win32WS):
-  measured on Windows 10 for a 460 x 300 resizable form, the real client is 444 x 292 with the
-  window shadow (top-only frame) and 460 x 300 without it, while GetWindowSize answers 444 x 261 and
-  446 x 286. The LCL blits only its own size, so the rows and columns beyond it -- the form's own
-  background and every windowless control there -- were never painted. A child window has no
-  frame to subtract, which is the only reason TTyFormSurface reached the edge.
+  measured on Windows 10 for a 460 x 300 resizable form (before #313), the real client was
+  444 x 292 with the window shadow (top-only frame) and 460 x 300 without it, while GetWindowSize
+  answered 444 x 261 and 446 x 286. The LCL blits only its own size, so the rows and columns beyond
+  it -- the form's own background and every windowless control there -- were never painted. A
+  child window has no frame to subtract, which is the only reason TTyFormSurface reached the edge.
+  Since #313 GetWindowSize answers a TTyForm's VISIBLE window (TTyWin32WidgetSet in
+  tyControls.Win32WS), which is never less than its client; this buffer still serves an
+  application whose own widgetset keeps the LCL's reading, and a paint it cannot take.
 
   TyWin32PaintBuffered takes over such a WM_PAINT in the form's subclass procedure and does what
   the LCL does, with the right size:

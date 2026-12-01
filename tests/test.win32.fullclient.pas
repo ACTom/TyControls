@@ -47,6 +47,18 @@ type
     procedure TestAnEmbeddedTyFormAdoptedBeforeItsOwnFrameNeverTakesTheHostsEdge;
     procedure TestTheChildAndTheFormAgreeOnEveryZonePixel;
     procedure TestTheLclSizeIsTheVisibleWindowOnEveryModel;
+    procedure TestAWriteWhileNativelyMaximizedKeepsTheWorkArea;
+    procedure TestAnEmbeddedResizableFormIsItsSize;
+    procedure TestTheTopOnlyInsetIsTheFrameAtTheWindowsDpi;
+    procedure TestOn8TheSystemFrameIsSeen;
+    procedure TestAMinimizedFormReadsItsNormalSize;
+    procedure TestADesigningFormKeepsTheLclRule;
+    procedure TestTheMaxTrackSizeIsTheVisibleSize;
+    procedure TestAModelChangeWhileMaximizedOrMinimizedKeepsTheRestoredSize;
+    procedure TestWithoutTheSwapBothSidesKeepTheLclRule;
+    procedure TestAModelChangeKeepsTheVisibleTopLeft;
+    procedure TestTheEnginePutsTheVisibleRectOnTheWorkArea;
+    procedure TestAnEmptyWindowReadsAsEmpty;
     procedure TestADpiChangeLandsOnTheSuggestedRect;
     procedure TestTheCompositionMessageMakesTheFormChooseAgain;
     procedure TestAnEntryCutOutOfTheChainIsDroppedWithItsWindow;
@@ -59,7 +71,7 @@ implementation
 
 {$IFDEF LCLWin32}
 uses
-  Windows, Types, Controls, Forms, Graphics, StdCtrls, ExtCtrls,
+  LCLIntf, Windows, Types, Controls, Forms, Graphics, StdCtrls, ExtCtrls,
   tyControls.Types, tyControls.Form, tyControls.WindowEffects, tyControls.Win32WS;
 
 type
@@ -67,11 +79,17 @@ type
   public
     function Zone: Integer;
     procedure EngineToggleMaximize;
+    procedure Designing;
   end;
 
 function TFcForm.Zone: Integer;
 begin
   Result := FEngine.BorderZonePx;
+end;
+
+procedure TFcForm.Designing;
+begin
+  SetDesigning(True, False);
 end;
 
 procedure TFcForm.EngineToggleMaximize;
@@ -672,7 +690,7 @@ end;
 procedure TWin32FullClientTest.TestTheLclSizeIsTheVisibleWindowOnEveryModel;
 const
   Css: array[0..2] of string = ('', 'window-frame: system', 'window-shadow: false');
-  Ppi: array[0..1] of Integer = (96, 144);
+  Ppi: array[0..0] of Integer = (96);   // the runner is not DPI aware: 144 is tested through the seam
 var
   i, k, round, w, h: Integer;
   f: TFcForm;
@@ -750,14 +768,16 @@ begin
           Screen.MonitorFromWindow(f.Handle).WorkareaRect.Width, f.Width);
         f.EngineToggleMaximize;
         Pump;
-        AssertTrue(tag + 'engine maximize -> restore: the same rect', SameRect(v0, WinRect(f.Handle)));
+        AssertTrue(tag + 'engine maximize -> restore: the same rect, ' + RectStr(v0) + ' vs ' + RectStr(WinRect(f.Handle)),
+          SameRect(v0, WinRect(f.Handle)));
         CheckSize('after the engine''s restore', 500, 300);
 
         ShowWindow(f.Handle, SW_MAXIMIZE);
         Pump;
         ShowWindow(f.Handle, SW_RESTORE);
         Pump;
-        AssertTrue(tag + 'native maximize -> restore: the same rect', SameRect(v0, WinRect(f.Handle)));
+        AssertTrue(tag + 'native maximize -> restore: the same rect, ' + RectStr(v0) + ' vs ' + RectStr(WinRect(f.Handle)),
+          SameRect(v0, WinRect(f.Handle)));
         CheckSize('after the native restore', 500, 300);
 
         FForms.Remove(f);
@@ -915,6 +935,323 @@ begin
   f.StyleOverride := 'border-radius: 0';   // any re-apply chooses the model again
   Pump;
   AssertTrue('the same form full-client: hooked again', TyWin32EdgeEventsHooked);
+end;
+
+function WorkArea(f: TFcForm): TRect;
+begin
+  Result := Screen.MonitorFromWindow(f.Handle).WorkareaRect;
+end;
+
+procedure TWin32FullClientTest.TestAWriteWhileNativelyMaximizedKeepsTheWorkArea;
+var
+  f: TFcForm;
+  wa, v: TRect;
+begin
+  // Red if a size written to a window the system maximized uses the normal inset while the
+  // reading uses the maximized one: Height := Height - 1 left the work area's right 8 px and
+  // bottom 9 px uncovered.
+  f := TFcForm(NewForm);
+  ShowWindow(f.Handle, SW_MAXIMIZE);
+  Pump;
+  wa := WorkArea(f);
+  AssertTrue('setup: maximized by the system', IsZoomed(f.Handle));
+  f.Height := f.Height - 1;
+  Pump;
+  v := VisibleRect(f.Handle);
+  // still maximized: it keeps covering the work area, every edge of it
+  AssertTrue('setup: still maximized', IsZoomed(f.Handle));
+  AssertTrue('the visible window is the work area: ' + RectStr(v) + ' vs ' + RectStr(wa), SameRect(v, wa));
+  ShowWindow(f.Handle, SW_RESTORE);
+  Pump;
+end;
+
+procedure TWin32FullClientTest.TestAnEmbeddedResizableFormIsItsSize;
+var
+  host, inner: TFcForm;
+  p: TPanel;
+  r: TRect;
+begin
+  // Red if an embedded resizable TTyForm keeps a frame style: the LCL then adds that frame to the
+  // size it is given (Width := 400 made a 414 x 314 window).
+  host := TFcForm(NewForm);
+  p := AddPanel(host);
+  inner := TFcForm.CreateNew(nil);
+  FForms.Insert(0, inner);
+  inner.Parent := p;
+  inner.Visible := True;
+  Pump;
+  AssertTrue('setup: resizable', inner.Resizable);
+  inner.Width := 400;
+  inner.Height := 300;
+  Pump;
+  r := WinRect(inner.Handle);
+  AssertEquals('window width', 400, r.Width);
+  AssertEquals('window height', 300, r.Height);
+  AssertEquals('client width', 400, ClientSize(inner.Handle).X);
+  AssertEquals('client height', 300, ClientSize(inner.Handle).Y);
+  AssertEquals('Width', 400, inner.Width);
+  AssertEquals('Height', 300, inner.Height);
+  inner.Parent := nil;
+end;
+
+type
+  TTyAdjustForDpiFn = function(lpRect: PRect; dwStyle: DWORD; bMenu: BOOL; dwExStyle: DWORD;
+    dpi: UINT): BOOL; stdcall;
+
+procedure TWin32FullClientTest.TestTheTopOnlyInsetIsTheFrameAtTheWindowsDpi;
+var
+  f: TFcForm;
+  adj: TTyAdjustForDpiFn;
+  r: Windows.RECT;
+  ins: TSize;
+begin
+  // Red if the invisible frame is not worked out at the DPI the window is framed at: here 144,
+  // through the seam -- the runner itself is not DPI aware, so a "144 dpi" run is a 96 one.
+  Pointer(adj) := GetProcAddress(GetModuleHandle('user32.dll'), 'AdjustWindowRectExForDpi');
+  if not Assigned(adj) then begin Ignore('no AdjustWindowRectExForDpi before 10 1607'); Exit; end;
+  r.Left := 0; r.Top := 0; r.Right := 0; r.Bottom := 0;
+  adj(@r, WS_POPUP or WS_CAPTION or WS_THICKFRAME, False, 0, 144);
+  TyWin32TestFrameDpi := 144;
+  try
+    f := TFcForm(NewForm('window-frame: system'));
+    ins := TyWin32FormInsetOf(f);
+    AssertEquals('width: left and right frame at 144 less the visible line each',
+      (-r.Left - 1) + (r.Right - 1), ins.cx);
+    AssertEquals('height: the bottom frame at 144 less the line', r.Bottom - 1, ins.cy);
+  finally
+    TyWin32TestFrameDpi := 0;
+  end;
+end;
+
+procedure TWin32FullClientTest.TestOn8TheSystemFrameIsSeen;
+var
+  f: TFcForm;
+  ins: TSize;
+begin
+  // Red if Windows 8 / 8.1's opaque sizing frame is taken for invisible: window-frame: system
+  // would then make the window look 14 x 7 smaller than its Width / Height there.
+  UseOs(Ord(ofkThinFrame), True);
+  TyTestOsFrame.SizingFrameVisible := True;
+  try
+    f := TFcForm(NewForm('window-frame: system'));
+    ins := TyWin32FormInsetOf(f);
+    AssertEquals('8: nothing left out of the width', 0, ins.cx);
+    AssertEquals('nor the height', 0, ins.cy);
+    AssertEquals('so the window is Width wide', f.Width, WinW(f));
+  finally
+    TyTestOsFrame.SizingFrameVisible := False;
+  end;
+  f := TFcForm(NewForm('window-frame: system'));
+  AssertTrue('10: the invisible frame is left out', TyWin32FormInsetOf(f).cx > 0);
+end;
+
+procedure TWin32FullClientTest.TestAMinimizedFormReadsItsNormalSize;
+var
+  f: TFcForm;
+  w, h: Integer;
+begin
+  // Red if a minimized window is read from its iconic rect (or with the wrong inset) instead of
+  // the rect it comes back to.
+  f := TFcForm(NewForm('window-frame: system'));
+  ShowWindow(f.Handle, SW_MINIMIZE);
+  Pump;
+  AssertTrue('setup: minimized', IsIconic(f.Handle));
+  LCLIntf.GetWindowSize(f.Handle, w, h);
+  AssertEquals('the size it comes back to: width', 460, w);
+  AssertEquals('height', 300, h);
+  ShowWindow(f.Handle, SW_RESTORE);
+  Pump;
+  AssertEquals('restored: Width', 460, f.Width);
+end;
+
+procedure TWin32FullClientTest.TestADesigningFormKeepsTheLclRule;
+var
+  f: TFcForm;
+  w, h: Integer;
+  r: TRect;
+  fr: Windows.RECT;
+begin
+  // Red if a TTyForm on the design surface is sized by the new rule: the IDE writes its
+  // Width / Height into every .lfm, and must read and write them as it does a TForm's.
+  f := TFcForm.CreateNew(nil);
+  FForms.Add(f);
+  f.Designing;
+  f.SetBounds(-4000, -4000, 420, 300);
+  f.HandleNeeded;
+  Pump;
+  r := WinRect(f.Handle);
+  fr.Left := 0; fr.Top := 0; fr.Right := 0; fr.Bottom := 0;
+  AdjustWindowRectEx(@fr, DWORD(GetWindowLongPtr(f.Handle, GWL_STYLE)), False,
+    DWORD(GetWindowLongPtr(f.Handle, GWL_EXSTYLE)));
+  AssertEquals('the window is the size plus the style''s frame, as a TForm''s',
+    420 + (fr.Right - fr.Left), r.Width);
+  AssertEquals('height too', 300 + (fr.Bottom - fr.Top), r.Height);
+  LCLIntf.GetWindowSize(f.Handle, w, h);
+  AssertEquals('and reads back 420', 420, w);
+  AssertEquals('and 300', 300, h);
+end;
+
+procedure TWin32FullClientTest.TestTheMaxTrackSizeIsTheVisibleSize;
+var
+  f: TFcForm;
+  mmi: TMinMaxInfo;
+  ins: TSize;
+  i: Integer;
+const
+  Css: array[0..1] of string = ('', 'window-frame: system');
+begin
+  // Red if Constraints.MaxWidth / MaxHeight are turned into track sizes with the style's frame.
+  for i := Low(Css) to High(Css) do
+  begin
+    f := TFcForm(NewForm(Css[i]));
+    f.Constraints.MaxWidth := 600;
+    f.Constraints.MaxHeight := 400;
+    ins := TyWin32FormInsetOf(f);
+    FillChar(mmi, SizeOf(mmi), 0);
+    SendMessage(f.Handle, WM_GETMINMAXINFO, 0, LPARAM(@mmi));
+    AssertEquals(Css[i] + ': max track width', 600 + ins.cx, mmi.ptMaxTrackSize.X);
+    AssertEquals(Css[i] + ': max track height', 400 + ins.cy, mmi.ptMaxTrackSize.Y);
+  end;
+end;
+
+procedure TWin32FullClientTest.TestAModelChangeWhileMaximizedOrMinimizedKeepsTheRestoredSize;
+var
+  f: TFcForm;
+  v: TRect;
+begin
+  // Red if a model change while the system has the window maximized or minimized leaves the
+  // rect it is restored to as it was: the visible size then changes once, on the restore, by the
+  // difference of the invisible frames.
+  f := TFcForm(NewForm);
+  ShowWindow(f.Handle, SW_MAXIMIZE);
+  Pump;
+  f.StyleOverride := 'window-frame: system';
+  Pump;
+  ShowWindow(f.Handle, SW_RESTORE);
+  Pump;
+  v := VisibleRect(f.Handle);
+  AssertEquals('maximized, then restored: the visible width', 460, v.Width);
+  AssertEquals('and height', 300, v.Height);
+  AssertEquals('Width', 460, f.Width);
+
+  ShowWindow(f.Handle, SW_MINIMIZE);
+  Pump;
+  f.StyleOverride := '';
+  Pump;
+  ShowWindow(f.Handle, SW_RESTORE);
+  Pump;
+  v := VisibleRect(f.Handle);
+  AssertEquals('minimized, then restored: the visible width', 460, v.Width);
+  AssertEquals('and height', 300, v.Height);
+  AssertEquals('Height', 300, f.Height);
+end;
+
+procedure TWin32FullClientTest.TestWithoutTheSwapBothSidesKeepTheLclRule;
+var
+  f: TFcForm;
+  w, h: Integer;
+  fr: Windows.RECT;
+begin
+  // Red if, with a widgetset of the application's own (the class swap skipped), the writing side
+  // keeps the new rule while the reading is the LCL's: Width then drifts on every write.
+  TyWin32TestSwapWidgetset(False);
+  try
+    f := TFcForm(NewForm);
+    f.Width := 500;
+    Pump;
+    AssertEquals('Width reads back what was written', 500, f.Width);
+    fr.Left := 0; fr.Top := 0; fr.Right := 0; fr.Bottom := 0;
+    AdjustWindowRectEx(@fr, DWORD(GetWindowLongPtr(f.Handle, GWL_STYLE)), False,
+      DWORD(GetWindowLongPtr(f.Handle, GWL_EXSTYLE)));
+    AssertEquals('and the window is it plus the style''s frame: the LCL''s rule on the writing side too',
+      500 + (fr.Right - fr.Left), WinW(f));
+    w := f.Width;
+    h := f.Height;
+    FForms.Remove(f);
+    f.Free;
+    Pump;
+    f := TFcForm(NewForm);
+    f.SetBounds(-4000, -4000, w, h);
+    Pump;
+    AssertEquals('saved and restored: the same Width', w, f.Width);
+    AssertEquals('and Height', h, f.Height);
+  finally
+    TyWin32TestSwapWidgetset(True);
+  end;
+end;
+
+procedure TWin32FullClientTest.TestAModelChangeKeepsTheVisibleTopLeft;
+var
+  f: TFcForm;
+  v0, v: TRect;
+begin
+  // Red if a model change keeps the window's left where it was instead of the visible one: the
+  // visible window jumped right by the invisible left frame (-3000 -> -2993).
+  f := TFcForm(NewForm);
+  v0 := VisibleRect(f.Handle);
+  f.StyleOverride := 'window-frame: system';
+  Pump;
+  v := VisibleRect(f.Handle);
+  AssertEquals('to the system frame: the visible left', v0.Left, v.Left);
+  AssertEquals('the visible top', v0.Top, v.Top);
+  AssertEquals('the visible width', v0.Width, v.Width);
+  f.Resizable := False;
+  f.Resizable := True;
+  Pump;
+  v := VisibleRect(f.Handle);
+  AssertEquals('Resizable off and on: the visible left', v0.Left, v.Left);
+  f.StyleOverride := '';
+  Pump;
+  v := VisibleRect(f.Handle);
+  AssertEquals('and back: the visible left', v0.Left, v.Left);
+  AssertEquals('the visible width', v0.Width, v.Width);
+end;
+
+procedure TWin32FullClientTest.TestTheEnginePutsTheVisibleRectOnTheWorkArea;
+const
+  Css: array[0..2] of string = ('', 'window-frame: system', 'window-shadow: false');
+var
+  i: Integer;
+  f: TFcForm;
+  wa, v: TRect;
+begin
+  // Red if the engine's maximize places the window rect on the work area: on the top-only model
+  // the visible window then overhung it by the invisible frame (1927 x 1201 on 1920 x 1200).
+  for i := Low(Css) to High(Css) do
+  begin
+    f := TFcForm(NewForm(Css[i]));
+    f.EngineToggleMaximize;
+    Pump;
+    wa := WorkArea(f);
+    v := VisibleRect(f.Handle);
+    AssertTrue('[' + Css[i] + '] the visible rect is the work area: ' + RectStr(v) + ' vs ' + RectStr(wa),
+      SameRect(v, wa));
+    f.EngineToggleMaximize;
+    Pump;
+  end;
+end;
+
+procedure TWin32FullClientTest.TestAnEmptyWindowReadsAsEmpty;
+var
+  f: TFcForm;
+  w, h: Integer;
+  r: TRect;
+begin
+  // Red if the inset is taken off an empty window (the LCL's own reading does not): its size
+  // would read negative.
+  f := TFcForm(NewForm('window-frame: system'));
+  f.Constraints.MinWidth := 0;
+  f.Constraints.MinHeight := 0;
+  SetWindowPos(f.Handle, 0, 0, 0, 0, 0, SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
+  r := WinRect(f.Handle);
+  if (r.Width <> 0) or (r.Height <> 0) then
+  begin
+    Ignore('the system kept a size for the window: ' + RectStr(r));
+    Exit;
+  end;
+  LCLIntf.GetWindowSize(f.Handle, w, h);
+  AssertEquals('width', 0, w);
+  AssertEquals('height', 0, h);
 end;
 
 initialization

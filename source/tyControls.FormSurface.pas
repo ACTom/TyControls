@@ -17,8 +17,9 @@ unit tyControls.FormSurface;
   unpainted. The cause was the LCL's double buffer, not the window manager: PrepareDoubleBuffer
   sizes its bitmap with GetWindowSize, which takes a frame worked out from the window STYLE off the
   window rectangle, while TTyForm's own WM_NCCALCSIZE gives the window a larger client (measured
-  for a 460 x 300 form: client 444 x 292, buffer 444 x 261). A CHILD window has no frame to take
-  off, so a child reached the edge. Since #300 the form paints through a buffer of its real client
+  for a 460 x 300 form before #313: client 444 x 292, buffer 444 x 261; since #313 the LCL reads a
+  TTyForm's visible window instead). A CHILD window has no frame to take off, so a child reached
+  the edge. Since #300 the form paints through a buffer of its real client
   size (tyControls.Win32ClientBuffer) and needs no child for that; a form may hold its controls
   directly. This class stays so that forms written with it keep loading and looking the same.
 

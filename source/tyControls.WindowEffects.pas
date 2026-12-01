@@ -91,6 +91,12 @@ function TyOsLegacyNonClient: Boolean;
   the test that checks this function. }
 function TyOsFrameKind: TTyOsFrameKind;
 
+{ Whether the system draws a sizing frame people see: Vista / 7 (glass) and 8 / 8.1 (an opaque
+  frame several px wide) -- True; 10 and 11 draw only a 1 px line in it and leave the rest
+  invisible -- False. The top-only model counts the frame as part of the visible window where
+  it is seen (tyControls.Win32WS). False off Windows. Honours TyTestOsFrame. }
+function TyOsSizingFrameVisible: Boolean;
+
 { DwmIsCompositionEnabled -- always True on 8 and later, switchable on Vista / 7. False without
   DWM and off Windows. Honours TyTestOsFrame. }
 function TyDwmComposition: Boolean;
@@ -142,6 +148,7 @@ var
     Active: Boolean;
     Kind: TTyOsFrameKind;
     Composition: Boolean;
+    SizingFrameVisible: Boolean;   // what TyOsSizingFrameVisible answers
   end;
 
 { True when AControl's window is an OS-resizable, non-maximized window (WS_THICKFRAME on Windows;
@@ -360,6 +367,7 @@ type
 
 var
   GOsFrame: Integer = -1;   // -1 not asked yet, else Ord(TTyOsFrameKind)
+  GOsMajor: Integer = 0;    // RtlGetVersion's major version, 0 if unread
 
 function TyOsFrameKind: TTyOsFrameKind;
 var
@@ -392,13 +400,28 @@ begin
         begin
           FillChar(info, SizeOf(info), 0);
           info.dwOSVersionInfoSize := SizeOf(info);
-          if (rtl(info) = 0) and (info.dwMajorVersion >= 10) and (info.dwBuildNumber >= Win11Build) then
-            GOsFrame := Ord(ofkHiddenBorder);
+          if rtl(info) = 0 then
+          begin
+            GOsMajor := info.dwMajorVersion;
+            if (info.dwMajorVersion >= 10) and (info.dwBuildNumber >= Win11Build) then
+              GOsFrame := Ord(ofkHiddenBorder);
+          end;
         end;
       end;
     end;
   end;
   Result := TTyOsFrameKind(GOsFrame);
+end;
+
+function TyOsSizingFrameVisible: Boolean;
+begin
+  if TyTestOsFrame.Active then Exit(TyTestOsFrame.SizingFrameVisible);
+  case TyOsFrameKind of
+    ofkNoDwm, ofkAeroGlass: Result := True;
+    ofkThinFrame: Result := (GOsMajor > 0) and (GOsMajor < 10);   // 8 / 8.1; unread -> 10
+  else
+    Result := False;
+  end;
 end;
 
 function TyDwmComposition: Boolean;
@@ -423,6 +446,12 @@ function TyOsFrameKind: TTyOsFrameKind;
 begin
   if TyTestOsFrame.Active then Exit(TyTestOsFrame.Kind);
   Result := ofkThinFrame;
+end;
+
+function TyOsSizingFrameVisible: Boolean;
+begin
+  if TyTestOsFrame.Active then Exit(TyTestOsFrame.SizingFrameVisible);
+  Result := False;
 end;
 
 function TyDwmComposition: Boolean;
