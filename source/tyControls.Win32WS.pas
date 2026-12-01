@@ -72,6 +72,18 @@ procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
   ABorderZone, ACaptionHeight: Integer; AMaximized, AAllowMaximize: Boolean;
   AModel: TTyNcFrameModel; ACaption, AZoneInClient: Boolean);
 
+{ #314. AForm sits on another control (embedded): its window is a child window like any other
+  Ty container's. The NC subclass comes off it -- or, when another subclass has gone on top of
+  ours since, stays in the chain passing everything through, since pulling it from under that
+  one would cut the chain -- and the window loses every frame and caption style (WS_THICKFRAME,
+  WS_CAPTION, WS_SYSMENU, WS_MINIMIZEBOX, WS_MAXIMIZEBOX), so the LCL's conversion between its
+  size and the window's adds nothing and the window is exactly the bounds it is given. The
+  host's edge passthrough adopts the window like any other child of the host. Safe to call
+  repeatedly and when AForm has no handle (no-op). }
+procedure TyWin32ApplyEmbedded(AForm: TCustomForm);
+{ TEST SEAM: whether AWnd carries the NC subclass of a TTyForm (an inert one counts as off). }
+function TyWin32NcHooked(AWnd: HWND): Boolean;
+
 { TEST SEAM: whether AWnd carries the edge-passthrough subclass, and how many windows do. }
 function TyWin32EdgeHooked(AWnd: HWND): Boolean;
 function TyWin32EdgeHookCount: Integer;
@@ -142,6 +154,11 @@ type
     NormalInset: TSize;
     MaxInset: TSize;
     Pinned: Boolean;   // the last WM_NCCALCSIZE pinned the client to the work area (maximized)
+    { #314: the form is embedded and this proc could not come off (another subclass sits on top
+      of it): it passes every message through untouched until the window goes or the form is
+      top-level again. The window is a child then, so TyWin32FormInset leaves its size to the
+      LCL's own rule (no frame on a child with the frame styles taken off). }
+    Inert: Boolean;
   end;
 
   { Per-hooked-CHILD state (EdgeWndProc). Separate from TNcState on purpose: it rides a child
@@ -267,6 +284,8 @@ begin
     // Lost our state (shouldn't happen) -> behave as the default window proc.
     Exit(DefWindowProc(Wnd, Msg, WP, LP));
   orig := st^.OrigProc;
+  if st^.Inert and (Msg <> WM_NCDESTROY) then
+    Exit(CallWindowProc(orig, Wnd, Msg, WP, LP));   // #314: an embedded form's, left in the chain
   case Msg of
     WM_NCCALCSIZE:
       if WP <> 0 then
@@ -951,6 +970,7 @@ begin
   // An embedded form (WS_CHILD) has no edges of its own to let through: it and its children are
   // the HOST's children, adopted by the host.
   topLevel := (GetWindowLongPtr(Wnd, GWL_STYLE) and WS_CHILD) = 0;
+  st^.Inert := False;   // #314: a form asked for its frame is not embedded (any more)
   // Refresh the live parameters the proc reads (Resizable / zone / caption height / model).
   st^.Resizable := AResizable;
   st^.BorderZone := ABorderZone;
@@ -984,6 +1004,57 @@ begin
       SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
   UpdateEdgeHooks;
   SyncEdges(Wnd, st^.Adopting);
+end;
+
+procedure TyWin32ApplyEmbedded(AForm: TCustomForm);
+const
+  FrameStyles = WS_THICKFRAME or WS_CAPTION or WS_SYSMENU or WS_MINIMIZEBOX or WS_MAXIMIZEBOX;
+var
+  Wnd: HWND;
+  st: PNcState;
+  style: PtrInt;
+  before, after: Windows.RECT;
+begin
+  if (AForm = nil) or (not AForm.HandleAllocated) then Exit;
+  Wnd := AForm.Handle;
+  st := FindState(Wnd);
+  if st <> nil then
+  begin
+    // Its children were hooked for a zone of its own, which an embedded form does not have.
+    st^.Adopting := False;
+    st^.ZoneInClient := False;
+    SyncEdges(Wnd, False);
+    if PtrUInt(GetWindowLongPtr(Wnd, GWLP_WNDPROC)) = PtrUInt(@NcWndProc) then
+    begin
+      SetWindowLongPtr(Wnd, GWLP_WNDPROC, LONG_PTR(st^.OrigProc));
+      DropState(Wnd);
+      TyWin32ReleasePaintBuffer(Wnd);   // painted the way any child window is, from now on
+    end
+    else
+      st^.Inert := True;
+    UpdateEdgeHooks;
+  end;
+  style := GetWindowLongPtr(Wnd, GWL_STYLE);
+  if (style and FrameStyles) = 0 then Exit;
+  GetClientRect(Wnd, @before);
+  SetWindowLongPtr(Wnd, GWL_STYLE, style and not FrameStyles);
+  SetWindowPos(Wnd, 0, 0, 0, 0, 0,
+    SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  { A frame taken off grows the client inside the same window: put the window back at the bounds
+    the LCL gave it, which no frame is added to any more (the LCL would otherwise keep the
+    window frame-wide too large until something realigned it). }
+  GetClientRect(Wnd, @after);
+  if not EqualRect(before, after) then
+    SetWindowPos(Wnd, 0, AForm.Left, AForm.Top, AForm.Width, AForm.Height,
+      SWP_NOZORDER or SWP_NOACTIVATE);
+  InvalidateRect(Wnd, nil, True);
+end;
+
+function TyWin32NcHooked(AWnd: HWND): Boolean;
+var st: PNcState;
+begin
+  st := FindState(AWnd);
+  Result := (st <> nil) and not st^.Inert;
 end;
 
 procedure TyWin32BeginTopResize(AForm: TCustomForm);

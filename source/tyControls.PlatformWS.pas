@@ -98,6 +98,10 @@ procedure TyNcBeginTopResize(AForm: TCustomForm);
   class of its own and the read side of its size). Called from TTyForm.WSRegisterClass with
   TTyForm. No-op off Win32. }
 procedure TyRegisterFormWidgetset(AClass: TComponentClass);
+{ #314. AForm sits on another control: its window gets no frame, caption or NC subclass of its
+  own -- what TyNcApplyResize gave it comes off. No-op off Win32 (GTK / Qt: the form asks for no
+  resize zone, see TyFormEdgeZone). }
+procedure TyNcApplyEmbedded(AForm: TCustomForm);
 
 { #304. Give a borderless top-level form a resize zone AZone px wide along its window's edges,
   where neither GTK nor Qt draws a frame to hold them. The widgetset shows the resize cursor
@@ -455,6 +459,11 @@ end;
 procedure TyRegisterFormWidgetset(AClass: TComponentClass);
 begin
   {$IFDEF LCLWin32} TyWin32RegisterForm(AClass); {$ENDIF}
+end;
+
+procedure TyNcApplyEmbedded(AForm: TCustomForm);
+begin
+  {$IFDEF LCLWin32} TyWin32ApplyEmbedded(AForm); {$ENDIF}
 end;
 
 function TySetResizeEdges(AForm: TCustomForm; AZone: Integer;

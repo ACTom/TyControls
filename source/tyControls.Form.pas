@@ -475,6 +475,10 @@ type
       three conditions that put the maximize button on the bar. Default True for a
       non-TTyForm host. Gates the way IN only: a maximized window may always restore. }
     function FormMaximizable: Boolean;
+    { #314. The form sits on another control (TyFormIsEmbedded): it is no window, so nothing here
+      moves, resizes, maximizes, minimizes or rolls it up -- and above all nothing reaches past it
+      to the window it sits in. FormResizable and FormMaximizable answer False for it. }
+    function FormEmbedded: Boolean;
     { Whether the engine's MANUAL (BoundsRect-drag) edge resize is active. False where the system
       resizes from the edges itself (ftrNativeResize: Windows' WS_THICKFRAME + WM_NCHITTEST, see
       tyControls.Win32WS, and macOS's titled window), so the two never double-handle it;
@@ -613,6 +617,30 @@ type
     FOvrCacheText: string;
     FOvrCacheVer: Cardinal;
     FOvrCacheValid: Boolean;
+    { #314. The mode the window's chrome was last set up for: True once it was taken off for an
+      embedded form, False again once a top-level window got it back (SyncEmbedding). }
+    FEmbeddedChrome: Boolean;
+    { #314. The controller an embedded form is registered with as a styleable, so that a theme
+      change made on it reaches the form as an Invalidate (as it reaches a TTyFrame); nil while
+      top-level. }
+    FThemeListener: TTyCustomStyleController;
+    FInEmbeddedTheme: Boolean;
+    { #314. The controller the form's background and colours are resolved from: the Controller,
+      else the default controller for an embedded form -- the way every Ty control on it resolves
+      its own -- else nil (a top-level form without one paints its LCL Color, as it always did). }
+    function ThemeController: TTyCustomStyleController;
+    { #314. Bring the chrome in line with IsEmbedded after the Parent / ParentWindow / the handle
+      changed: take the window chrome off an embedded form, give it back to a form that is
+      top-level again, as if it had been created top-level. }
+    procedure SyncEmbedding;
+    { #314. Register with ThemeController while embedded, unregister otherwise. }
+    procedure UpdateThemeListener;
+    { #314. An embedded form without a Controller keeps its LCL Color, and its title bar's, on the
+      theme's TyForm / TyTitleBar background -- what ApplyChromeTheme does for a form with one.
+      From Invalidate, which is how a theme change reaches a registered styleable. }
+    procedure KeepEmbeddedThemed;
+    { The colours and the bar height ApplyChromeTheme takes from ACtrl (runtime only). }
+    procedure ThemeChromeColors(ACtrl: TTyCustomStyleController);
     procedure SetStyleOverride(const AValue: string);
     { The form's chrome style: ACtrl's resolved 'TyForm' set with the per-instance StyleOverride
       merged on top. EVERY site that used to call Model.ResolveStyle('TyForm', ...) resolves
@@ -677,7 +705,12 @@ type
     FEngine: TTyChromeEngine;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure Loaded; override;
+    { #314: also where an embedded form's window loses the chrome and a form taken out of its
+      parent gets it back (SyncEmbedding) -- the LCL makes a new window on every change of
+      Parent or ParentWindow. }
     procedure CreateWnd; override;
+    { #314. Placed on a control or taken off one: the chrome follows (SyncEmbedding). }
+    procedure SetParent(NewParent: TWinControl); override;
     procedure TakeFormMenu;
     { DESIGN-TIME hint (not a block): a control dropped straight onto the form — bypassing the content
       Surface — is allowed, but a GRAPHIC (windowless) control there renders onto the form and is
@@ -840,6 +873,9 @@ type
       (WS_MAXIMIZEBOX: Aero Snap to the top edge, Win+Up) always agree, as they do on a native
       window that has no maximize box. A window that is already maximized may always restore. }
     function CanMaximize: Boolean;
+    { #314. Placed on another control (or into another window) at run time: a themed container,
+      not a window -- see TyFormIsEmbedded. Derived from Parent / ParentWindow each time. }
+    function IsEmbedded: Boolean;
     { The fully-resolved chrome style this window is rendered from: the active theme's TyForm
       token with StyleOverride merged on top — exactly what ApplyWindowEffects and the
       background paint consume. Falls back to the built-in default controller when no
@@ -859,7 +895,9 @@ type
       (the same effect as calling ApplyChromeTheme) and propagates the controller to the
       title bar + caption buttons; a streamed value is applied in Loaded once the title bar
       exists. Leave it unset to use the built-in default theme (TyDefaultController), or wire
-      it to the main window's controller so the whole app shares one theme. }
+      it to the main window's controller so the whole app shares one theme. A form embedded in
+      another (#314) without one is themed by the default controller, as its controls are, and
+      follows a theme change made on it; one with its own Controller follows that. }
     property Controller: TTyCustomStyleController read FController write SetController;
     { Per-instance chrome override: a bare CSS declaration block merged over the resolved TyForm
       style for THIS window only — the same property every styled Ty control has, parsed by the
@@ -869,7 +907,8 @@ type
       flips the native OS shadow/corners live, and 'background: #202030;' recolours the window.
       The OS corner/shadow path works with or without a Controller (built-in default controller
       fallback); the themed background paint keeps its existing rule of drawing only when a
-      Controller is assigned. }
+      Controller is assigned -- except on an embedded form (#314), which without one paints
+      from the default controller like every Ty control on it. }
     property StyleOverride: string read FStyleOverride write SetStyleOverride;
     property TitleBar: TTyCustomTitleBar read FTitleBar write SetTitleBar;
     { Designate the primary application menu bar. Non-mac: the bar stays visible and
@@ -899,7 +938,9 @@ type
     property BorderIcons: TBorderIcons read GetBorderIconsTy write SetBorderIconsTy
       default [biSystemMenu, biMinimize, biMaximize];
     { #193: wsMaximized while the window is maximized, whether the system or the chrome engine
-      did it; wsNormal set in code undoes the engine's maximize, which the system cannot. }
+      did it; wsNormal set in code undoes the engine's maximize, which the system cannot.
+      #314: always wsNormal on an embedded form -- another value set while it is embedded is
+      ignored, one streamed from the .lfm is dropped when it is shown embedded. }
     property WindowState: TWindowState read GetWindowStateTy write SetWindowStateTy default wsNormal;
   end;
 
@@ -931,6 +972,18 @@ function TyResizeGutterRect(const AClient: TRect; AZone: Integer; AResizable, AM
   while the window resizes from its edges, 0 when it does not -- not resizable, maximized (by
   the engine or the system), rolled up to its title bar, or in the system's full screen. Pure. }
 function TyResizeEdgeZone(AZone: Integer; AResizable, AMaximized, ARolledUp, AFullScreen: Boolean): Integer;
+{ #314. The same for a form that may sit on another control: 0 while AEmbedded -- an embedded
+  form's edges are its host's business, and it has no window edges of its own to resize from --
+  else TyResizeEdgeZone. Pure. The zone ApplyResizeEdges asks the widgetset for. }
+function TyFormEdgeZone(AZone: Integer; AResizable, AMaximized, ARolledUp, AFullScreen,
+  AEmbedded: Boolean): Integer;
+{ #314. Whether AForm is embedded: placed on another control (Parent) or into another window
+  (ParentWindow, CreateParented) at run time. Then it is a themed container, not a window: no
+  frame, no resize zone, no maximize / minimize / roll-up, no window effects, and a title bar on
+  it never acts on the window it sits in. A form being designed is never embedded -- the
+  designer hosts the form it edits in its own way, and the chrome leaves the design surface
+  alone already. Derived from the form's state each time it is asked, never stored. }
+function TyFormIsEmbedded(AForm: TCustomForm): Boolean;
 
 type
   { What a resize zone AZone px wide, kept as TySetResizeEdges answered, means for the form. }
@@ -971,6 +1024,11 @@ function TyEdgePassthrough(const ASurface: TRect; const APt: TPoint;
   AResizable) — a fixed-size window shows no maximize. Pure (no window handle) so it is
   unit-tested directly. }
 function TyResolveCaptionButtons(ABorderIcons: TBorderIcons; AResizable: Boolean): TTyCaptionButtonFlags;
+{ #314. The buttons the window offers its title bar: TyResolveCaptionButtons for a window; for an
+  embedded form only the close button (when BorderIcons offers it), since it has no window to
+  minimize or maximize. Pure. }
+function TyOfferedCaptionButtons(ABorderIcons: TBorderIcons;
+  AResizable, AEmbedded: Boolean): TTyCaptionButtonFlags;
 
 { The whole horizontal layout of a title bar, in one pure function -- see TTyCaptionLayout for
   why it is one. Widths are device px; ALeadPadPx is the caption's pad at the reading start.
@@ -1202,6 +1260,19 @@ begin
   if (biMaximize in ABorderIcons) and AResizable then Include(Result, cbfMaximize);
 end;
 
+function TyOfferedCaptionButtons(ABorderIcons: TBorderIcons;
+  AResizable, AEmbedded: Boolean): TTyCaptionButtonFlags;
+begin
+  Result := TyResolveCaptionButtons(ABorderIcons, AResizable);
+  if AEmbedded then Result := Result * [cbfClose];
+end;
+
+function TyFormIsEmbedded(AForm: TCustomForm): Boolean;
+begin
+  Result := (AForm <> nil) and not (csDesigning in AForm.ComponentState)
+    and ((AForm.Parent <> nil) or (AForm.ParentWindow <> 0));
+end;
+
 function TyCaptionLayoutFor(AShowMin, AShowMax, AShowClose: Boolean;
   ABarWidth, ABarHeight, AButtonWidthPx, AMarginXPx, AMarginYPx, AGapPx,
   ALeadPadPx: Integer; ARightToLeft: Boolean): TTyCaptionLayout;
@@ -1363,6 +1434,15 @@ begin
     Result := AZone
   else
     Result := 0;
+end;
+
+function TyFormEdgeZone(AZone: Integer; AResizable, AMaximized, ARolledUp, AFullScreen,
+  AEmbedded: Boolean): Integer;
+begin
+  if AEmbedded then
+    Result := 0
+  else
+    Result := TyResizeEdgeZone(AZone, AResizable, AMaximized, ARolledUp, AFullScreen);
 end;
 
 function TyBorderHitEdges(AHit: TTyBorderHit): TTyWindowEdges;
@@ -1896,8 +1976,9 @@ end;
   is associated and armed, which never happens at design time. }
 function TTyCustomTitleBar.UsesSystemButtons: Boolean;
 begin
+  { #314: not on an embedded form -- the window's buttons are the host's. }
   Result := FMacTrafficLights and (FEngine <> nil) and (FEngine.Form is TTyForm)
-    and (ftrSystemButtons in TyFrameTraits);
+    and not FEngine.FormEmbedded and (ftrSystemButtons in TyFrameTraits);
 end;
 
 { Re-read the window's button group and give our buttons, the slot and the host's children
@@ -2683,11 +2764,13 @@ begin
   // Top-edge resize hot-zone: the bar sits flush at the window top (no NC strip there — that
   // would be an ugly thick frame), so the OS can't resize from the top edge. Grab the top
   // FBorderZone px ourselves and hand a NATIVE top-resize to the OS instead of starting a drag.
+  // The ENGINE's form, not GetParentForm (the topmost form): on a form embedded in another
+  // (#314) that was the host window -- though FormResizable already answers False there.
   if (Button = mbLeft) and (FEngine <> nil) and not (csDesigning in ComponentState)
      and FEngine.FormResizable and not FEngine.Maximized and (Y < FEngine.BorderZonePx) then
   begin
     FIconPressed := False;   // this press is not the icon's: the DblClick after it is the bar's
-    TyNcBeginTopResize(GetParentForm(Self));
+    TyNcBeginTopResize(FEngine.Form);
     Exit;
   end;
   {$ENDIF}
@@ -2768,9 +2851,16 @@ begin
   Result := ScalePx(FBorderZone);
 end;
 
+function TTyChromeEngine.FormEmbedded: Boolean;
+begin
+  Result := TyFormIsEmbedded(FForm);
+end;
+
 function TTyChromeEngine.FormResizable: Boolean;
 begin
-  if FForm is TTyForm then
+  if FormEmbedded then
+    Result := False   // #314: no window edges -- and no top strip on its title bar
+  else if FForm is TTyForm then
     Result := TTyForm(FForm).Resizable
   else
     Result := True;
@@ -2779,9 +2869,9 @@ end;
 function TTyChromeEngine.FormMaximizable: Boolean;
 begin
   if FForm is TTyForm then
-    Result := TTyForm(FForm).CanMaximize
+    Result := TTyForm(FForm).CanMaximize   // False when embedded (#314)
   else
-    Result := True;
+    Result := not FormEmbedded;
 end;
 
 function TTyChromeEngine.ManualResizeEnabled: Boolean;
@@ -2832,7 +2922,10 @@ end;
 
 procedure TTyChromeEngine.TitleBarDragBegin(const ACursor: TPoint);
 begin
-  if FForm = nil then Exit;
+  { #314: an embedded form's bar is a plain header. Every move below would reach past the form:
+    Win32's caption loop and GTK2's begin_move_drag take the TOPMOST window, the manual move
+    writes screen coordinates into a child's bounds. }
+  if (FForm = nil) or FormEmbedded then Exit;
   { A MAXIMIZED window has no position to drag, so nothing is handed to the WM on the press —
     it only ARMS the drag. TitleBarDragUpdate tears the window loose (restore under the pointer,
     then carry on dragging) once the pointer has actually travelled, so a plain click and the
@@ -2938,6 +3031,7 @@ end;
 procedure TTyChromeEngine.TitleBarDblClick;
 begin
   FDragging := False;   // the double-click's press armed a drag; cancel it before we resize
+  if FormEmbedded then Exit;   // #314: no maximize, roll-up or minimize for an embedded form
   if FForm is TTyForm then
     case TTyForm(FForm).CaptionAction of
       tcaRollUp: begin TTyForm(FForm).ToggleRollUp; Exit; end;
@@ -3071,6 +3165,13 @@ var
 begin
   if FForm = nil then Exit;
   if FTitleBar = nil then Exit;
+  { #314. An embedded form crosses no monitor of its own: the host is scaled for a new PPI and
+    scales it with itself (TTyForm.DoAutoAdjustLayout re-derives the bar from the PPI it was
+    scaled to). The monitor's PPI is no authority for it -- an embedded form scaled to its
+    host's PPI while the monitor answered another had its bar set back to the monitor's height
+    here, by the size change the scaling itself caused (measured: 32 px under a 48 px host bar
+    at 144 PPI). }
+  if FormEmbedded then Exit;
   if FForm.Monitor <> nil then
     CurPPI := FForm.Monitor.PixelsPerInch
   else
@@ -3196,7 +3297,7 @@ end;
 
 procedure TTyChromeEngine.ToggleMaximize;
 begin
-  if FForm = nil then
+  if (FForm = nil) or FormEmbedded then   // #314: an embedded form is never maximized
     Exit;
   // A double-click that maximizes presses the title bar first (arming a drag); cancel it so a
   // trailing MouseMove can't move the just-maximized window.
@@ -3252,7 +3353,8 @@ var
   Wa: TRect;
   Mon: TMonitor;
 begin
-  if FForm = nil then
+  { #314: the work area is in screen coordinates, an embedded form's bounds in its parent's. }
+  if (FForm = nil) or FormEmbedded then
     Exit;
   FSavedBounds := FForm.BoundsRect;
   { Screen.MonitorFromWindow can return nil (an off-screen / not-yet-mapped handle,
@@ -3329,6 +3431,12 @@ destructor TTyForm.Destroy;
 begin
   // FSurface is owned by the form (streamed) — the inherited destructor frees it; just drop our ref.
   FSurface := nil;
+  if FThemeListener <> nil then   // #314: off the controller an embedded form listened to
+  begin
+    FThemeListener.UnregisterStyleable(Self);
+    if FThemeListener <> FController then FThemeListener.RemoveFreeNotification(Self);
+    FThemeListener := nil;
+  end;
   FreeAndNil(FFollowTimer);   // disarm the OS-follow poll
   FreeAndNil(FSharpBackdrop);
   FreeAndNil(FGlassBackdrop);
@@ -3412,7 +3520,9 @@ begin
     there, and a mac window has no window menu to open. }
   if TyIsWindowMenuKey(Message.CharCode, KeyDataToShiftState(Message.KeyData))
      and (FTitleBar <> nil) and FTitleBar.Visible
-     and not (csDesigning in ComponentState) and FTitleBar.ShowWindowMenu then
+     and not (csDesigning in ComponentState)
+     and not IsEmbedded   // #314: Alt+Space is the window's -- the host's, not a panel's
+     and FTitleBar.ShowWindowMenu then
     Exit(True);
   // Non-mac: the in-window menu bar owns dispatch. Let its TMainMenu try to match
   // and fire the shortcut first; on mac the inherited path already consults the
@@ -3546,6 +3656,8 @@ end;
 procedure TTyForm.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FThemeListener) then
+    FThemeListener := nil;   // #314: it is going; nothing to unregister from
   if (Operation = opInsert) and not (csLoading in ComponentState)
      and (FTitleBar = nil) and (AComponent.Owner = Self)
      and (AComponent is TTyCustomTitleBar) then
@@ -3579,7 +3691,11 @@ begin
       Application.QueueAsyncCall(@DoWarnSurfaceDeleted, 0);
   end
   else if (Operation = opRemove) and (AComponent = FController) then
-    FController := nil   // the bound controller was freed: drop the dangling ref
+  begin
+    FController := nil;   // the bound controller was freed: drop the dangling ref
+    // #314: an embedded form goes back to the default controller, as a Ty control does
+    if not (csDestroying in ComponentState) then UpdateThemeListener;
+  end
   else if (Operation = opInsert) and (AComponent is TMainMenu) and (Menu = AComponent) then
   begin
     { #78: LCL has just made a TMainMenu the form owns its Form.Menu -- TCustomForm.Notification
@@ -3622,11 +3738,157 @@ begin
   {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
   ApplyResizeEdges;   { #304: before the first layout in the new window, and on every recreate }
   {$ENDIF}
+  SyncEmbedding;      { #314: an embedded form's new window is a plain child from the start }
+end;
+
+procedure TTyForm.SetParent(NewParent: TWinControl);
+begin
+  { TCustomForm.SetParent destroys the window first and, for a visible form left without a
+    parent, makes a new top-level one (CreateWnd syncs that one); what has no window -- the
+    offered buttons, the engine's state, the theme registration -- follows here. }
+  inherited SetParent(NewParent);
+  SyncEmbedding;
+end;
+
+function TTyForm.IsEmbedded: Boolean;
+begin
+  Result := TyFormIsEmbedded(Self);
+end;
+
+function TTyForm.ThemeController: TTyCustomStyleController;
+begin
+  if FController <> nil then
+    Result := FController
+  else if IsEmbedded then
+    Result := TyDefaultController
+  else
+    Result := nil;
+end;
+
+procedure TTyForm.SyncEmbedding;
+var
+  emb: Boolean;
+begin
+  if csDesigning in ComponentState then Exit;   // the designer's form is never embedded
+  emb := IsEmbedded;
+  UpdateThemeListener;
+  if emb <> FEmbeddedChrome then
+  begin
+    FEmbeddedChrome := emb;
+    if emb then
+    begin
+      { What a top-level window may have been left in has no meaning on a control: the engine's
+        maximize (its saved bounds are screen coordinates), a roll-up, a window state. }
+      if FEngine <> nil then
+      begin
+        FEngine.Maximized := False;
+        if (FTitleBar <> nil) and (FTitleBar.MaxButton <> nil) then
+          FTitleBar.MaxButton.Kind := cbkMax;
+      end;
+      if FRolledUp then
+      begin
+        FRolledUp := False;
+        Constraints.MinHeight := FSavedMinHeight;
+      end;
+      FFullScreen := False;
+      if inherited WindowState <> wsNormal then inherited WindowState := wsNormal;
+    end
+    else if FEngine <> nil then
+      FEngine.CaptureInstalledPPI;   // a window again: the monitor's PPI is the authority again
+    SyncCaptionButtons;              // embedded: close only; a window: what BorderIcons offers
+    if FTitleBar <> nil then FTitleBar.SyncSystemButtons;
+    if not (csLoading in ComponentState) then KeepEmbeddedThemed;
+    { A window again, already up (a visible form taken out of its parent gets its new window
+      straight away): the chrome it would have had from its first show. A hidden one gets it
+      from the show that comes. }
+    if (not emb) and HandleAllocated then
+    begin
+      ApplyResizeStrategy;
+      ApplyWindowEffects;
+    end;
+  end;
+  if emb and HandleAllocated then
+    ApplyResizeStrategy;   // the embedded branch: no frame, no subclass, no zone (idempotent)
+end;
+
+procedure TTyForm.UpdateThemeListener;
+var
+  want: TTyCustomStyleController;
+begin
+  if IsEmbedded and not (csDestroying in ComponentState) then
+    want := ThemeController
+  else
+    want := nil;
+  if want = FThemeListener then Exit;
+  if FThemeListener <> nil then
+  begin
+    FThemeListener.UnregisterStyleable(Self);
+    { the Controller's own notification stays: it is what drops FController }
+    if FThemeListener <> FController then FThemeListener.RemoveFreeNotification(Self);
+  end;
+  FThemeListener := want;
+  if want <> nil then
+  begin
+    want.RegisterStyleable(Self);
+    want.FreeNotification(Self);   // the default controller too: it may go first at shutdown
+  end;
+end;
+
+procedure TTyForm.ThemeChromeColors(ACtrl: TTyCustomStyleController);
+var
+  bg, tbBg: TTyStyleSet;
+begin
+  if FTitleBar <> nil then
+  begin
+    { Density axis: with no explicit TitleHeight, re-derive the bar height from the active
+      controller -- classic keeps 32 (byte-identical no-op), modern grows to --titlebar-height.
+      Runtime only (the designer must not mutate the streamed bar's Height). DPI-scaled the same way
+      EffectiveButtonWidthPx scales its metric (MulDiv by Font.PixelsPerInch), so it agrees with the
+      HandleChangeBounds cross-monitor rescale instead of clobbering it. }
+    if (not FTitleHeightExplicit) and not (csDesigning in ComponentState) then
+      FTitleBar.Height := MulDiv(TyTitleBarHeightFor(ACtrl), FTitleBar.Font.PixelsPerInch, 96);
+    { Theme the title bar's OWN LCL Color, not just the form's. A windowed control hosted on
+      the bar (a theme switcher, a light/dark toggle, a ghost button in its transparent state)
+      erases its unpainted background to its PARENT's LCL Color -- if that stays the default
+      clBtnFace the child shows a jarring OS-grey strip on top of the themed bar. Match it to the
+      resolved title-bar surface (fall back to the form surface) so those areas read as themed. }
+    tbBg := ACtrl.Model.ResolveStyle('TyTitleBar', '', []);
+    if (tpBackground in tbBg.Present) and (tbBg.Background.Kind = tfkSolid) then
+      FTitleBar.Color := TyColorToLCL(tbBg.Background.Color)
+    else
+    begin
+      // TyForm fallback: the form's OWN style — StyleOverride included, so an overridden
+      // window background carries into the bar's erase colour too.
+      tbBg := ResolveChromeStyle(ACtrl);
+      if (tpBackground in tbBg.Present) and (tbBg.Background.Kind = tfkSolid) then
+        FTitleBar.Color := TyColorToLCL(tbBg.Background.Color);
+    end;
+  end;
+  bg := ResolveChromeStyle(ACtrl);
+  if (tpBackground in bg.Present) and (bg.Background.Kind = tfkSolid) then
+    Color := TyColorToLCL(bg.Background.Color);
+end;
+
+procedure TTyForm.KeepEmbeddedThemed;
+begin
+  { With a Controller, ApplyChromeTheme themes the form (SetController, Loaded, the app's own
+    calls); without one only an embedded form takes the default controller's theme. }
+  if (FController <> nil) or FInEmbeddedTheme or not IsEmbedded
+     or ([csLoading, csDestroying] * ComponentState <> []) then Exit;
+  FInEmbeddedTheme := True;
+  try
+    ThemeChromeColors(TyDefaultController);
+  finally
+    FInEmbeddedTheme := False;
+  end;
 end;
 
 { The minimize button's action, and the double-click's when the platform says minimize. }
 procedure TTyForm.MinimizeWindow;
 begin
+  { #314: nothing to minimize on a control -- Windows made the embedded form an iconic MDI-style
+    child, macOS would send the HOST window to the Dock. }
+  if IsEmbedded then Exit;
   { The platform's own minimize first: macOS sends THIS window to the Dock. (LCL-Cocoa's
     Application.Minimize is NSApp.hide -- the whole application.) }
   if TyMinimizeWindow(Self) then Exit;
@@ -3715,6 +3977,7 @@ begin
       inherited Resizing(State);
   end;
   if (FEngine = nil) or (csDesigning in ComponentState) then Exit;
+  if IsEmbedded then Exit;   // #314: a child's size reports say nothing of a window state
   {$IFDEF LCLGtk2}
   { LCL-GTK2 does not ask the window which state it is in: every size report carries the form's
     own WindowState back (SendSizeNotificationToLCL). A wsMaximized while the engine owns the
@@ -3768,7 +4031,8 @@ begin
     zone := MulDiv(6, Font.PixelsPerInch, 96);
     maxed := False;
   end;
-  ARect := TyResizeGutterRect(ARect, zone, FResizable, maxed, FEdgeGutter);
+  // #314: never on an embedded form, whatever the last window's answer was
+  ARect := TyResizeGutterRect(ARect, zone, FResizable, maxed, FEdgeGutter and not IsEmbedded);
 end;
 
 procedure TTyForm.ApplyResizeEdges(AMaximizing: Boolean);
@@ -3783,9 +4047,12 @@ begin
     ClientWidth / ClientHeight stream as on every other platform. }
   if csDesigning in ComponentState then Exit;
   if not HandleAllocated then Exit;   // CreateWnd applies it once there is a window
+  { #314: none for an embedded form. Its widget is no window, so the widgetset refuses the zone
+    (ezmNone) -- which used to switch the gutter on and inset the form 6 px inside its page,
+    with a band that resized it there. }
   if FEngine <> nil then
-    zone := TyResizeEdgeZone(FEngine.BorderZonePx, FResizable, FEngine.Maximized or AMaximizing,
-      FRolledUp, FFullScreen)
+    zone := TyFormEdgeZone(FEngine.BorderZonePx, FResizable, FEngine.Maximized or AMaximizing,
+      FRolledUp, FFullScreen, IsEmbedded)
   else
     zone := 0;
   if zone > 0 then
@@ -3826,6 +4093,7 @@ begin
   if HandleAllocated and not (csDesigning in ComponentState) then
     TySetResizeEdges(Self, 0, nil);
   FClientInset := 0;
+  FEdgeGutter := False;   // #314: the next window answers for itself (ApplyResizeEdges)
   if FEngine <> nil then FEngine.EdgesByWidgetset := False;
   inherited DestroyWnd;
 end;
@@ -3854,6 +4122,7 @@ procedure TTyForm.ToggleRollUp;
 var
   th: Integer;
 begin
+  if IsEmbedded then Exit;   // #314: its height is its parent's to give (Align, anchors)
   th := GetTitleHeight;
   if th <= 0 then Exit;   // no title bar -> nothing to roll up to
   if FRolledUp then
@@ -3919,6 +4188,10 @@ begin Result := inherited WindowState; end;
 
 procedure TTyForm.SetWindowStateTy(AValue: TWindowState);
 begin
+  { #314: an embedded form is not a window -- Windows maximized it over its parent's client and
+    minimized it into an MDI-style icon. It stays wsNormal; a value streamed from the .lfm is
+    dropped at its show (AdoptInitialWindowState). }
+  if (AValue <> wsNormal) and IsEmbedded then Exit;
   { #193: the system holds no maximize of the engine's to undo -- asked to show the window
     normal, it finds it normal already and does nothing -- so the engine undoes its own. }
   if (AValue = wsNormal) and EngineOwnsMaximize then
@@ -4004,13 +4277,14 @@ begin
   { OFFER, do not write the switches. The bar's ShowMinimize/ShowMaximize/ShowClose are the
     user's -- a designer-set False streams into the bar before Loaded runs this -- and writing
     them from here is exactly what used to throw that False away on every start. }
-  FTitleBar.OfferedButtons := TyResolveCaptionButtons(BorderIcons, FResizable);
+  FTitleBar.OfferedButtons := TyOfferedCaptionButtons(BorderIcons, FResizable, IsEmbedded);
 end;
 
 function TTyForm.CanMaximize: Boolean;
 begin
   Result := FResizable and (biMaximize in BorderIcons)
-    and ((FTitleBar = nil) or FTitleBar.ShowMaximize);
+    and ((FTitleBar = nil) or FTitleBar.ShowMaximize)
+    and not IsEmbedded;   // #314
 end;
 
 procedure TTyForm.ApplyResizeStrategy;
@@ -4024,6 +4298,19 @@ var
 {$ENDIF}
 begin
   if csDesigning in ComponentState then Exit;   // never poke the window on the design surface
+  if IsEmbedded then
+  begin
+    { #314. A form on another control is a child window like any Ty container's: no frame or
+      caption styles, no NC subclass (the host's edge passthrough adopts its window as any other
+      child), no resize zone or gutter on GTK / Qt, no frame of the system's (macOS: the window
+      there is the host's). }
+    TyNcApplyEmbedded(Self);
+    {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
+    ApplyResizeEdges;   // zone 0 (TyFormEdgeZone)
+    {$ENDIF}
+    if FTitleBar <> nil then FTitleBar.SyncSystemButtons;
+    Exit;
+  end;
   {$IFDEF LCLWin32}
   // Win32 widgetset native NC resize: assert/clear WS_THICKFRAME per FResizable + (re)install the HWND
   // subclass that handles WM_NCCALCSIZE/WM_NCHITTEST (see tyControls.Win32WS / the B1 note).
@@ -4092,7 +4379,8 @@ end;
 procedure TTyForm.ApplyWindowFrame;
 begin
   if csDesigning in ComponentState then Exit;   // never restyle the IDE's design surface
-  TyApplyWindowFrame(Self, WindowFrame);
+  { #314: an embedded form's view is in the HOST's window, whose frame is the host's. }
+  if not IsEmbedded then TyApplyWindowFrame(Self, WindowFrame);
   if FTitleBar <> nil then FTitleBar.SyncSystemButtons;
 end;
 
@@ -4124,16 +4412,18 @@ var
   blurDev: Integer;
   newKey: string;
   sc: TTyCanvasScale;
+  ctrl: TTyCustomStyleController;
 begin
   // Non-image (or no controller): no photo backdrop -> drop any stale snapshot and bail.
-  if FController = nil then
+  ctrl := ThemeController;   // #314: an embedded form's background comes from the default one
+  if ctrl = nil then
   begin
     FreeAndNil(FSharpBackdrop);
     FreeAndNil(FGlassBackdrop);
     FGlassKey := '';
     Exit;
   end;
-  bg := ResolveChromeStyle(FController);
+  bg := ResolveChromeStyle(ctrl);
   if not ((tpBackground in bg.Present) and (bg.Background.Kind = tfkImage)) then
   begin
     FreeAndNil(FSharpBackdrop);   // non-image theme: drop any stale backdrop
@@ -4194,10 +4484,14 @@ var
   P: TTyPainter;
   r: TRect;
   sc: TTyCanvasScale;
+  ctrl: TTyCustomStyleController;
 begin
   Result := False;
-  if (ABmp = nil) or (FController = nil) then Exit;
-  bg := ResolveChromeStyle(FController);
+  { #314: an embedded form without a Controller is themed by the default controller, as every
+    Ty control on it is; a top-level one without one keeps its LCL Color. }
+  ctrl := ThemeController;
+  if (ABmp = nil) or (ctrl = nil) then Exit;
+  bg := ResolveChromeStyle(ctrl);
   if not (tpBackground in bg.Present) then Exit;
   if AScale < 1 then AScale := 1;
   { no canvas to ask: the scale is the caller's, the rectangle the layout one (#83) }
@@ -4223,9 +4517,11 @@ end;
 function TTyForm.BackgroundCacheKey: string;
 var
   ver: Cardinal;
+  ctrl: TTyCustomStyleController;
 begin
-  if FController <> nil then ver := FController.Model.ThemeVersion else ver := 0;
-  Result := Format('%p|%u|%d|%d|%s', [Pointer(FController), ver, Font.PixelsPerInch,
+  ctrl := ThemeController;   // #314: what PaintBackgroundInto renders from
+  if ctrl <> nil then ver := ctrl.Model.ThemeVersion else ver := 0;
+  Result := Format('%p|%u|%d|%d|%s', [Pointer(ctrl), ver, Font.PixelsPerInch,
     Integer(Color), FStyleOverride]);
 end;
 
@@ -4290,6 +4586,10 @@ procedure TTyForm.Invalidate;
 begin
   DropBackgroundCache;   // as a container's own Invalidate does (TTyPanel)
   inherited Invalidate;
+  { #314: a theme change reaches an embedded form only as this (it is registered with its
+    controller as a styleable, as a TTyFrame is): its LCL colours follow, as ApplyChromeTheme
+    makes a top-level form's follow. }
+  KeepEmbeddedThemed;
 end;
 
 procedure TTyForm.PaintBackgroundCached(ACanvas: TCanvas; AWidth, AHeight: Integer);
@@ -4367,7 +4667,6 @@ begin
 end;
 
 procedure TTyForm.ApplyChromeTheme(AController: TTyCustomStyleController);
-var bg, tbBg: TTyStyleSet;
 
   { Theme-switch glass-backdrop ordering: the form (parent) paints first and rebuilds the photo/
     glass backdrop that windowed children SAMPLE for their own glass corners; force the children
@@ -4406,33 +4705,10 @@ begin
     FTitleBar.MinButton.Controller := AController;
     FTitleBar.MaxButton.Controller := AController;
     FTitleBar.CloseButton.Controller := AController;
-    { Density axis: with no explicit TitleHeight, re-derive the bar height from the active
-      controller -- classic keeps 32 (byte-identical no-op), modern grows to --titlebar-height.
-      Runtime only (the designer must not mutate the streamed bar's Height). DPI-scaled the same way
-      EffectiveButtonWidthPx scales its metric (MulDiv by Font.PixelsPerInch), so it agrees with the
-      HandleChangeBounds cross-monitor rescale instead of clobbering it. }
-    if (not FTitleHeightExplicit) and not (csDesigning in ComponentState) then
-      FTitleBar.Height := MulDiv(TyTitleBarHeightFor(AController), FTitleBar.Font.PixelsPerInch, 96);
-    { Theme the title bar's OWN LCL Color, not just the form's. A windowed control hosted on
-      the bar (a theme switcher, a light/dark toggle, a ghost button in its transparent state)
-      erases its unpainted background to its PARENT's LCL Color -- if that stays the default
-      clBtnFace the child shows a jarring OS-grey strip on top of the themed bar. Match it to the
-      resolved title-bar surface (fall back to the form surface) so those areas read as themed. }
-    tbBg := AController.Model.ResolveStyle('TyTitleBar', '', []);
-    if (tpBackground in tbBg.Present) and (tbBg.Background.Kind = tfkSolid) then
-      FTitleBar.Color := TyColorToLCL(tbBg.Background.Color)
-    else
-    begin
-      // TyForm fallback: the form's OWN style — StyleOverride included, so an overridden
-      // window background carries into the bar's erase colour too.
-      tbBg := ResolveChromeStyle(AController);
-      if (tpBackground in tbBg.Present) and (tbBg.Background.Kind = tfkSolid) then
-        FTitleBar.Color := TyColorToLCL(tbBg.Background.Color);
-    end;
   end;
-  bg := ResolveChromeStyle(AController);
-  if (tpBackground in bg.Present) and (bg.Background.Kind = tfkSolid) then
-    Color := TyColorToLCL(bg.Background.Color);
+  // the bar's height and colour, the form's colour (shared with an embedded form, #314)
+  ThemeChromeColors(AController);
+  UpdateThemeListener;   // #314: an embedded form listens to the controller it now has
   // arm/disarm the OS-follow poll to match the controller's Follow policy. Never at design
   // time (this can now run in the IDE designer, via the Controller property / Loaded) — a
   // polling timer has no place on the design surface; ApplyWindowEffects self-guards already.
@@ -4464,6 +4740,7 @@ begin
   else
   begin
     if not (csDesigning in ComponentState) then UpdateFollowWatch;   // disarm any follow timer
+    UpdateThemeListener;   // #314: an embedded form goes back to the default controller
     Invalidate;
   end;
 end;
@@ -4530,6 +4807,9 @@ var maximized: Boolean; ctrl: TTyCustomStyleController;
 begin
   if csDesigning in ComponentState then Exit;   // never poke DWM/Cocoa on the IDE design surface
   if not HandleAllocated then Exit;
+  { #314: no corners, shadow or appearance for an embedded form: DWM attributes are for top-level
+    windows (they fail on a child), and on macOS the window is the host's. }
+  if IsEmbedded then Exit;
   // Default-on must work even when ApplyChromeTheme was never called: fall back to the
   // always-available built-in controller (mirrors ThemedBgColor). TyResolveWindowEffect
   // supplies the radius/shadow defaults regardless of which controller resolves the style.
@@ -4604,6 +4884,14 @@ begin
   { Design time keeps the streamed value: the Object Inspector shows it, the .lfm saves it,
     and the design surface must not be maximized. }
   if csDesigning in ComponentState then Exit;
+  { #314. An embedded form shows as it is placed: a streamed wsMaximized (or wsMinimized) is
+    dropped, or the widgetset would maximize the child over its parent's client. Before the
+    inherited DoShow, so that OnShow is not held back as for a first show that is maximized. }
+  if IsEmbedded then
+  begin
+    if inherited WindowState <> wsNormal then inherited WindowState := wsNormal;
+    Exit;
+  end;
   if WindowState <> wsMaximized then Exit;
   if FEngine = nil then Exit;
   if ftrNativeZoom in TyFrameTraits then
