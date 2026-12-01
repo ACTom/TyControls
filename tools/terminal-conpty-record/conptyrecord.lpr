@@ -1,7 +1,7 @@
 program conptyrecord;
 
 { Records one program's output through the terminal example's ConPTY session
-  (examples/terminal/uptysession + uptywin) for the oracle: Windows only, no LCL.
+  (examples/classic/terminal/uptysession + uptywin) for the oracle: Windows only, no LCL.
 
     conptyrecord OUT.raw COLS ROWS COMMAND...
     conptyrecord OUT.raw COLS ROWS @FILE      (the command line in FILE, UTF-8)
@@ -15,7 +15,7 @@ program conptyrecord;
   Built by hand, like tools/terminal-ptytest:
 
     cd tools/terminal-conpty-record && mkdir -p lib && \
-      fpc -Mobjfpc -Sh -FUlib -Fu../../examples/terminal conptyrecord.lpr }
+      fpc -Mobjfpc -Sh -FUlib -Fu../../examples/classic/terminal conptyrecord.lpr }
 
 {$mode objfpc}{$H+}
 

@@ -6,7 +6,7 @@ program zmwsl;
   Unix PTY backend (uptyunix) are the example's own; no LCL. Built and run in WSL:
 
     cd tools/terminal-zmodem-wsl && mkdir -p lib && \
-      fpc -Mobjfpc -Sh -FUlib -Fu../../examples/terminal -Fu../../source zmwsl.lpr && ./zmwsl
+      fpc -Mobjfpc -Sh -FUlib -Fu../../examples/classic/terminal -Fu../../source zmwsl.lpr && ./zmwsl
 
   Downloads (sz in the PTY: it sets the terminal raw itself) and uploads (rz), each
   compared byte for byte. Prints PASS / FAIL per case and, last,

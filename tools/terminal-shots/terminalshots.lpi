@@ -36,7 +36,7 @@
       <Filename Value="terminalshots"/>
     </Target>
     <SearchPaths>
-      <OtherUnitFiles Value="../../source;../../examples/terminal"/>
+      <OtherUnitFiles Value="../../source;../../examples/classic/terminal"/>
       <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <Parsing>

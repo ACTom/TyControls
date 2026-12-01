@@ -4,8 +4,8 @@
   pages that show them (docs/gallery.md, docs/gallery.en.md).
 
   Neither the examples nor the library are touched. Each example is copied to
-  .gallery-build/<name>/ (git-ignored, at the same depth as examples/<name>/ so its relative
-  paths still resolve), its program gets one more unit -- tools/gallery/tyGalleryCapture.pas,
+  .gallery-build/<group>/<name>/ (git-ignored, at the same depth as examples/<group>/<name>/ so
+  its relative paths still resolve), its program gets one more unit -- tools/gallery/tyGalleryCapture.pas,
   which takes the pictures and closes the program -- and the copy is built and run.
 
   The windows open on the desktop while this runs (a few seconds each); leave the mouse
@@ -14,6 +14,11 @@
   Usage, from the repo root:
     powershell -File scripts/make-gallery.ps1
     powershell -File scripts/make-gallery.ps1 -Only grid,demo       # some examples
+    powershell -File scripts/make-gallery.ps1 -Only modern-mail     # a modern one
+
+  The pictures of an example go to docs/gallery/<name>/ for the examples under
+  examples/classic/ and to docs/gallery/<group>-<name>/ for the other groups (examples/modern/
+  has a calendar too); -Only takes either that name or <group>/<name>.
     powershell -File scripts/make-gallery.ps1 -BuildOnly            # build the copies, no windows
     powershell -File scripts/make-gallery.ps1 -NoBuild              # re-shoot, no rebuild
     powershell -File scripts/make-gallery.ps1 -PagesOnly            # only rewrite the pages
@@ -60,7 +65,7 @@ $beforeSteps = @{
 # The README's pictures: copies of gallery pictures under docs/images, so the README in the
 # release bundle (which leaves the gallery out) still has them. Refreshed on every run.
 $readmePicks = [ordered]@{
-  'antd-antdesign.png' = 'antdesign/01-dashboard-light.png'
+  'antd-antdesign.png' = 'modern-antdesign/01-dashboard-light.png'
   'skin-classic.png'   = 'demo/skin-classic.png'
   'skin-win11.png'     = 'demo/skin-win11.png'
   'skin-material3.png' = 'demo/skin-material3.png'
@@ -78,12 +83,23 @@ $readmePicks = [ordered]@{
   'trackbar.png'       = 'trackbar/main-light.png'
 }
 
+# Every example project, examples/<group>/<name>/: FullName (its folder), Stage (<group>\<name>,
+# where its copy goes under .gallery-build) and Name (its folder under docs/gallery: the bare
+# name for the classic examples, <group>-<name> for the others).
 function Get-Examples {
-  $all = Get-ChildItem (Join-Path $root 'examples') -Directory |
-    Where-Object { @(Get-ChildItem $_.FullName -Filter *.lpi).Count -gt 0 } | Sort-Object Name
+  $all = @(Get-ChildItem (Join-Path $root 'examples') -Directory | Sort-Object Name | ForEach-Object {
+    $group = $_.Name
+    Get-ChildItem $_.FullName -Directory | Sort-Object Name |
+      Where-Object { @(Get-ChildItem $_.FullName -Filter *.lpi).Count -gt 0 } | ForEach-Object {
+        $shot = $_.Name
+        if ($group -ne 'classic') { $shot = "$group-$($_.Name)" }
+        [pscustomobject]@{ FullName = $_.FullName; Name = $shot; Stage = (Join-Path $group $_.Name);
+                           Key = "$group/$($_.Name)" }
+      }
+  })
   if ($Only.Count -gt 0) {
     $want = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ -ne '' })
-    $all = $all | Where-Object { $want -contains $_.Name }
+    $all = $all | Where-Object { ($want -contains $_.Name) -or ($want -contains $_.Key) }
   }
   return @($all)
 }
@@ -99,7 +115,7 @@ function Resolve-Lazbuild {
 # One example: copy, add the capture unit, build. Returns the exe, or $null.
 function Build-Copy($ex, $lb) {
   $name = $ex.Name
-  $dst = Join-Path $stage $name
+  $dst = Join-Path $stage $ex.Stage
   robocopy $ex.FullName $dst /MIR /XD lib backup /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { Write-Warning "${name}: copy failed"; return $null }
   Copy-Item $capture $dst -Force
@@ -126,7 +142,7 @@ function Find-Exe($dir) {
   return $exe
 }
 
-function Shoot($name, $exe) {
+function Shoot($name, $stageDir, $exe) {
   $dir = Join-Path $out $name
   if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
   New-Item -ItemType Directory $dir | Out-Null
@@ -148,7 +164,7 @@ function Shoot($name, $exe) {
   }
   $shots = @(Get-ChildItem $dir -Filter *.png).Count
   # the log stays with the build copy, out of docs/
-  $log = Join-Path (Join-Path $stage $name) 'capture.log'
+  $log = Join-Path (Join-Path $stage $stageDir) 'capture.log'
   if (Test-Path (Join-Path $dir 'capture.log')) { Move-Item (Join-Path $dir 'capture.log') $log -Force }
   $bad = @()
   if (Test-Path $log) { $bad = @(Select-String -Path $log -Pattern 'FAILED|no Dark|not in ThemeCombo|no ThemeCombo|BitBlt failed' | ForEach-Object { $_.Line }) }
@@ -268,10 +284,10 @@ if (-not $PagesOnly) {
   New-Item -ItemType Directory -Force $stage | Out-Null
   New-Item -ItemType Directory -Force $out | Out-Null
   foreach ($ex in (Get-Examples)) {
-    if ($NoBuild) { $exe = Find-Exe (Join-Path $stage $ex.Name) } else { $exe = Build-Copy $ex $lb }
+    if ($NoBuild) { $exe = Find-Exe (Join-Path $stage $ex.Stage) } else { $exe = Build-Copy $ex $lb }
     if ($null -eq $exe) { Write-Warning "$($ex.Name): nothing to run"; continue }
     if ($BuildOnly) { "{0,-22} built" -f $ex.Name; continue }
-    Shoot $ex.Name $exe
+    Shoot $ex.Name $ex.Stage $exe
   }
 }
 if (-not $BuildOnly) {

@@ -139,7 +139,7 @@ def lcl_root_published(lazdir):
 
 def scan(names):
     suspects = []
-    paths = (glob.glob(os.path.join(ROOT, 'examples', '*', '*.lfm'))
+    paths = (glob.glob(os.path.join(ROOT, 'examples', '*', '*', '*.lfm'))   # <group>/<name>/
              + glob.glob(os.path.join(ROOT, 'tools', '*', '*.lfm')))
     for path in sorted(paths):
         current = None

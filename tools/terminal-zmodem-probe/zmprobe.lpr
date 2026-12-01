@@ -2,7 +2,7 @@ program zmprobe;
 
 { Phase 7, Task 0 (spec 19.2 item 12): does a byte survive the trip between the
   terminal example and a WSL program? Windows console program, no LCL; it runs the
-  example's session (examples/terminal/uptysession + uptywin).
+  example's session (examples/classic/terminal/uptysession + uptywin).
 
     zmprobe --conpty-out   through ConPTY, program -> us: bytes 0..255 four times
     zmprobe --conpty-in    through ConPTY, us -> program: bytes 0..255 four times,
@@ -19,7 +19,7 @@ program zmprobe;
   Built by hand, like tools/terminal-conpty-record:
 
     cd tools/terminal-zmodem-probe && mkdir -p lib && \
-      fpc -Mobjfpc -Sh -FUlib -Fu../../examples/terminal zmprobe.lpr }
+      fpc -Mobjfpc -Sh -FUlib -Fu../../examples/classic/terminal zmprobe.lpr }
 
 {$mode objfpc}{$H+}
 

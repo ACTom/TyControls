@@ -1,10 +1,10 @@
 program ptytest;
 
-{ The terminal example's Unix PTY backend (examples/terminal/uptyunix + uptysession),
+{ The terminal example's Unix PTY backend (examples/classic/terminal/uptyunix + uptysession),
   run as a plain FPC console program: no LCL, no package. Built and run in WSL:
 
     cd tools/terminal-ptytest && mkdir -p lib && \
-      fpc -Mobjfpc -Sh -FUlib -Fu../../examples/terminal -optytest ptytest.lpr && ./ptytest
+      fpc -Mobjfpc -Sh -FUlib -Fu../../examples/classic/terminal -optytest ptytest.lpr && ./ptytest
 
   Each case starts a command through the session, pumps its output on the main thread
   (woken by the session's OnWake, as the example is by QueueAsyncCall), counts it back

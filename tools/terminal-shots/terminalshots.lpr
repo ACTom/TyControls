@@ -17,7 +17,7 @@ program terminalshots;
   Off screen, the way tests/test.dpi.support paints a tree: no window is shown, the
   control is parented to a form that never appears and drawn into a bitmap through
   its own RenderTo -- the path a WM_PAINT takes, minus the screen. Builds from source/
-  and examples/terminal (for the asciicast reader) without the package.
+  and examples/classic/terminal (for the asciicast reader) without the package.
 
     terminalshots [--phase4 | --phase5 | --phase6 | --phase7] [--out <dir>] [--recordings <dir>]
 
@@ -539,7 +539,7 @@ begin
   pal := CastBytes('palette.cast', w, h) + #27'[?25l';
   Index.Add('# 终端 6 期验收截图');
   Index.Add('');
-  Index.Add('`tools/terminal-shots` 离屏画出来的（不开窗口，控件自己的 RenderTo），Windows、默认字体、96 PPI。方案取自示例的 `examples/terminal/colorschemes/windows-terminal.json`（Windows Terminal 自带的七套）。重新生成：编 `tools/terminal-shots/terminalshots.lpi`，跑 `terminalshots --phase6`。');
+  Index.Add('`tools/terminal-shots` 离屏画出来的（不开窗口，控件自己的 RenderTo），Windows、默认字体、96 PPI。方案取自示例的 `examples/classic/terminal/colorschemes/windows-terminal.json`（Windows Terminal 自带的七套）。重新生成：编 `tools/terminal-shots/terminalshots.lpi`，跑 `terminalshots --phase6`。');
   Index.Add('');
   Index.Add('| 文件 | 主题 | 明暗 | 看什么 |');
   Index.Add('|---|---|---|---|');
@@ -849,7 +849,7 @@ begin
     OutDir := ExpandFileName(ExtractFilePath(ParamStr(0)) + '../../docs/superpowers/plans/2026-09-29-terminal-phase-4-shots')
   else
     OutDir := ExpandFileName(ExtractFilePath(ParamStr(0)) + '../../docs/superpowers/plans/2026-09-29-terminal-phase-3-shots');
-  RecDir := ExpandFileName(ExtractFilePath(ParamStr(0)) + '../../examples/terminal/recordings') + PathDelim;
+  RecDir := ExpandFileName(ExtractFilePath(ParamStr(0)) + '../../examples/classic/terminal/recordings') + PathDelim;
   i := 1;
   while i <= ParamCount do
   begin

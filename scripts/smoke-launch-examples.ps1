@@ -48,7 +48,7 @@ $exes = @($Dirs | ForEach-Object {
 
 if ($exes.Count -eq 0) {
   Write-Output "No example executables found. Build them first:"
-  Write-Output '  for /d %d in (examples\*) do lazbuild -B --quiet %d\*.lpi'
+  Write-Output '  for /d %g in (examples\*) do for /d %d in (%g\*) do lazbuild -B --quiet %d\*.lpi'
   exit 1
 }
 

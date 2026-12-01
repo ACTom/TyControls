@@ -25,7 +25,7 @@ echo "-- design-time package --"
 lazbuild $WS_ARG "$ROOT/tycontrols_dt.lpk"
 
 echo "-- example projects --"
-for LPI in "$ROOT"/examples/*/*.lpi; do
+for LPI in "$ROOT"/examples/*/*/*.lpi; do   # examples/<group>/<name>/
   echo "   building ${LPI#$ROOT/}"
   lazbuild $WS_ARG "$LPI"
 done
