@@ -50,7 +50,6 @@ type
     procedure TestTheTitleBarIsAPlainHeader;
     procedure TestTheCloseButtonClosesTheEmbeddedForm;
     procedure TestAStreamedMaximizeIsDroppedAtTheEmbeddedShow;
-    procedure TestTheEmbeddedBarKeepsTheHostsPpi;
     procedure TestADesignedFormWithAParentIsNotEmbedded;
     procedure TestTheBackgroundIsThemedWithoutAController;
     procedure TestAThemeChangeReachesTheEmbeddedForm;
@@ -77,6 +76,7 @@ type
     procedure TestItsEdgesAreAPlainChildsAndTheHostZonePassesThrough;
     procedure TestWindowStatesNeverReachTheWindow;
     procedure TestTheBarNeverStartsASizeOrMoveLoop;
+    procedure TestTheEmbeddedBarKeepsTheHostsPpi;
     procedure TestOnPaintFiresOncePerPaint;
     procedure TestParentNilGivesTheWindowBackAndBack;
     procedure TestAHiddenFormTakenOutGetsItsChromeAtItsShow;
@@ -436,22 +436,6 @@ begin
   AssertEquals('no frame applied to the window it sits in', 0, TyTestPlatform.FrameApplies);
 end;
 
-procedure TFormEmbedTest.TestTheEmbeddedBarKeepsTheHostsPpi;
-var
-  f: TEmbedForm;
-  want: Integer;
-begin
-  // Red if HandleChangeBounds runs for an embedded form: scaled with its host to 144 PPI while
-  // the monitor says 96, its next size change set the bar back to the 96-PPI height (the probe:
-  // 32 px under a 48 px host bar).
-  f := TEmbedForm(NewEmbedded(True));
-  FHost.AutoAdjustLayout(lapAutoAdjustForDPI, 96, 144, FHost.Width, MulDiv(FHost.Width, 144, 96));
-  want := TyTitleBarDeviceHeight(f, f.TitleBar, 144);
-  AssertEquals('precondition: scaled with the host', want, f.TitleBar.Height);
-  f.SetBounds(f.Left, f.Top, f.Width - 10, f.Height - 10);   // any later size change
-  AssertEquals('the bar keeps the host''s PPI', want, f.TitleBar.Height);
-end;
-
 procedure TFormEmbedTest.TestADesignedFormWithAParentIsNotEmbedded;
 var
   f: TEmbedForm;
@@ -473,6 +457,7 @@ end;
 procedure TFormEmbedTest.TestTheBackgroundIsThemedWithoutAController;
 var
   f, top: TEmbedForm;
+  bmp: Graphics.TBitmap;
 begin
   // Red if the background stays the LCL Color without a Controller (ThemeController falls back
   // to nil for an embedded form): plain 240 grey under dark-skin text.
@@ -482,6 +467,25 @@ begin
     ThemeFormColor(TyDefaultController), PaintedCentre(f));
   AssertEquals('its LCL Color too (windowed children erase to it)',
     ThemeFormColor(TyDefaultController), f.Color);
+  // Painted, not merely filled with that Color: a gradient has no LCL Color to stand for it.
+  TyDefaultController.LoadThemeCss('TyForm { background: linear-gradient(90deg, #FF0000, #0000FF); }');
+  try
+    bmp := Graphics.TBitmap.Create;
+    try
+      bmp.PixelFormat := pf24bit;
+      bmp.SetSize(f.ClientWidth, f.ClientHeight);
+      bmp.Canvas.Brush.Color := clFuchsia;
+      bmp.Canvas.FillRect(0, 0, bmp.Width, bmp.Height);
+      f.PaintOn(bmp.Canvas);
+      AssertTrue('gradient: painted', bmp.Canvas.Pixels[1, 1] <> clFuchsia);
+      AssertTrue('gradient: one corner differs from the other',
+        bmp.Canvas.Pixels[1, 1] <> bmp.Canvas.Pixels[bmp.Width - 2, bmp.Height - 2]);
+    finally
+      bmp.Free;
+    end;
+  finally
+    TyDefaultController.LoadThemeCss('');
+  end;
   // A top-level form without one keeps its old rule: its LCL Color.
   top := TEmbedForm.CreateNew(nil);
   FForms.Add(top);
@@ -866,6 +870,39 @@ begin
   AssertEquals('no size or move loop started', 0, GSizeMoveLoops);
   AssertTrue('the host is where it was', SameRect(host0, FHost.BoundsRect));
   AssertTrue('the embedded form too', SameRect(f0, f.BoundsRect));
+end;
+
+procedure TFormEmbedWin32Test.TestTheEmbeddedBarKeepsTheHostsPpi;
+var
+  f: TEmbedForm;
+  ctl: TTyStyleController;
+  want: Integer;
+begin
+  // Red if HandleChangeBounds runs for an embedded form: scaled with its host to 144 PPI while
+  // the monitor says 96 (as on a monitor change, before the monitor answers), the size change
+  // the scaling itself causes set its bar back to the 96-PPI height (the probe: 32 px under a
+  // 48 px host bar). Real windows: without a handle the LCL defers OnChangeBounds. With a
+  // Controller of its own: without one the default theme's re-derivation (KeepEmbeddedThemed,
+  // at the Invalidate HandleChangeBounds ends with) happens to put the height back.
+  ctl := TTyStyleController.Create(nil);
+  try
+    f := TEmbedForm(NewEmbedded(True));
+    f.Controller := ctl;
+    want := TyTitleBarDeviceHeight(f, f.TitleBar, 144);
+    FHost.AutoAdjustLayout(lapAutoAdjustForDPI, 96, 144, FHost.Width, MulDiv(FHost.Width, 144, 96));
+    Pump;
+    AssertEquals('precondition: the page was scaled', MulDiv(40, 144, 96), FPage.BorderSpacing.Around);
+    AssertEquals('the bar has the host''s PPI', want, f.TitleBar.Height);
+    FHost.SetBounds(-4000, -4000, FHost.Width + 30, FHost.Height + 20);   // any later size change
+    Pump;
+    AssertEquals('and keeps it', want, f.TitleBar.Height);
+    FHost.AutoAdjustLayout(lapAutoAdjustForDPI, 144, 96, FHost.Width, MulDiv(FHost.Width, 96, 144));
+    Pump;
+    AssertEquals('back at 96', TyTitleBarDeviceHeight(f, f.TitleBar, 96), f.TitleBar.Height);
+    f.Controller := nil;
+  finally
+    ctl.Free;
+  end;
 end;
 
 procedure TFormEmbedWin32Test.TestOnPaintFiresOncePerPaint;
