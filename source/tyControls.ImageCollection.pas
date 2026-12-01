@@ -282,7 +282,9 @@ type
       AName, so a name added this way ends up single-resolution — that is the old
       contract and the common case. Use AddMasterBitmap to add a resolution rather
       than replace the name. The pixels are copied (encoded to PNG), so the caller
-      keeps ownership of theirs. No-op when AName is '' or ABmp nil. }
+      keeps ownership of theirs. No-op when AName is '' or ABmp nil. A replaced name
+      keeps its place in the collection's order (an AutoFill list's indices do not
+      move); a new one goes at the end. AddMasterBitmap and AddPicture do the same. }
     procedure AddBitmap(const AName: string; ABmp: TBGRABitmap);
 
     { Add ABmp as an ADDITIONAL master for AName, keeping any already there, so a
@@ -420,7 +422,11 @@ type
     FNames: TStrings;          // ordered image NAMES to expose (a TStringList)
     FBaseSize: Integer;        // the authoritative logical edge; Width mirrors it
     FMultiResolution: Boolean;
+    { True while Refill runs, up to and including the EndUpdate that tells the consumers: a
+      Refill asked for from in there is not run inside it (see Refill). }
     FFilling: Boolean;
+    { A Refill asked for during a fill that needs one: run again once the fill is over. }
+    FRefillAgain: Boolean;
     FFillCount: Integer;
     FGlyphColor: TTyColor;
     { The borrowed-bitmap contract of CachedIndex has to hold for glyphs too, and an icon
@@ -1307,15 +1313,37 @@ begin
     end;
 end;
 
+{ Where a new master of AName goes: the place of the name's first master, so that a REPLACED
+  image keeps its position in the collection's order (Names / IndexOf are first-appearance
+  order). At the end only when the name is new. Index-keyed controls over an AutoFill list
+  address images by that position: a replace that moved the name to the end showed them the
+  wrong picture. }
+function NewMasterAt(AItems: TTyImageItems; AAt: Integer): TTyImageItem;
+begin
+  if (AAt >= 0) and (AAt < AItems.Count) then
+    Result := TTyImageItem(AItems.Insert(AAt))
+  else
+    Result := AItems.Add;
+end;
+
+function FirstMasterOf(AItems: TTyImageItems; const AName: string): Integer;
+begin
+  for Result := 0 to AItems.Count - 1 do
+    if AItems[Result].ImageName = AName then Exit;
+  Result := -1;
+end;
+
 procedure TTyCustomImageCollection.AddBitmap(const AName: string; ABmp: TBGRABitmap);
 var
   it: TTyImageItem;
+  at: Integer;
 begin
   if (AName = '') or (ABmp = nil) then Exit;
   BeginUpdate;   // observers hear the replaced image, not "gone", "unnamed", "blank"
   try
+    at := FirstMasterOf(FImages, AName);   // nothing before it has this name, so it stays put
     RemoveMasters(AName);   // replace the NAME, not just one resolution
-    it := FImages.Add;
+    it := NewMasterAt(FImages, at);
     it.ImageName := AName;
     it.SetBitmap(ABmp);     // encodes a PNG copy; the caller keeps theirs
     // Each of those already called Changed through the collection's Notify/Update.
@@ -1326,19 +1354,24 @@ end;
 
 procedure TTyCustomImageCollection.AddMasterBitmap(const AName: string; ABmp: TBGRABitmap);
 var
-  i, edge: Integer;
+  i, edge, at: Integer;
   it: TTyImageItem;
 begin
   if (AName = '') or (ABmp = nil) then Exit;
   if ABmp.Width >= ABmp.Height then edge := ABmp.Width else edge := ABmp.Height;
   BeginUpdate;
   try
+    at := FirstMasterOf(FImages, AName);
     // A same-size master would be unreachable — the pick compares sizes — so replace
     // it rather than leaving a second copy nothing can ever choose.
     for i := FImages.Count - 1 downto 0 do
       if (FImages[i].ImageName = AName) and (FImages[i].MasterSize = edge) then
         FImages.Delete(i);
-    it := FImages.Add;
+    { The name keeps its place (see NewMasterAt): a master of another size still standing holds
+      it, and the new one goes at the end as before; when the replaced one was its only master,
+      the new one takes that master's place. A NEW name goes at the end. }
+    if FirstMasterOf(FImages, AName) >= 0 then at := -1;
+    it := NewMasterAt(FImages, at);
     it.ImageName := AName;
     it.SetBitmap(ABmp);
   finally
@@ -1890,12 +1923,27 @@ begin
 end;
 
 procedure TTyCustomVirtualImageList.SetNames(AValue: TStrings);
+var
+  i: Integer;
+  same: Boolean;
 begin
   if FAutoFill then
   begin
-    { The Object Inspector's Names editor lands here. Saying no out loud beats an OK that
-      silently snaps back; in code the write is just ignored (see AutoFill). }
-    if (csDesigning in ComponentState) and not (csLoading in ComponentState) then
+    { The Object Inspector's Names editor lands here -- on OK even when nothing was edited, and
+      that is no attempt to change anything. Only a real change is refused out loud, which beats
+      an OK that silently snaps back; in code the write is just ignored (see AutoFill). }
+    if AValue = nil then
+      same := FNames.Count = 0
+    else
+      same := AValue.Count = FNames.Count;
+    if same and (AValue <> nil) then
+      for i := 0 to FNames.Count - 1 do
+        if AValue[i] <> FNames[i] then
+        begin
+          same := False;
+          Break;
+        end;
+    if not same and (csDesigning in ComponentState) and not (csLoading in ComponentState) then
       raise EInvalidOperation.Create(rsTyVirtualImageListAutoFillNames);
     Exit;
   end;
@@ -1909,23 +1957,34 @@ begin
   if Operation = opRemove then RemoveAllHandlersOfObject(AComponent);
   if (Operation = opRemove) and (AComponent = FCollection) then
   begin
+    { Off its change list before the field goes: opRemove also comes from RemoveComponent, the
+      collection then lives on and would keep calling SourceChanged -- into this list after it is
+      freed, since the destructor, finding nil, takes nothing off. (A collection being destroyed
+      has already dropped its change list; RemoveHandlerOnChange is a no-op then.) }
+    FCollection.RemoveHandlerOnChange(@SourceChanged);
     FCollection := nil;
     FBakeValid := False;   // the slots show a source that no longer exists
     DropGlyphCache;        // tinted images of it
-    { An AutoFill list follows its collection into having no names. Quietly, like the slots
-      above: this runs while a form is being taken apart, and the next change rebuilds. }
-    if FAutoFill and not (csDestroying in ComponentState) then
+    { An AutoFill list follows its collection into having no names, and its slots go with them,
+      so Count and Names.Count agree and a consumer is told once. Not while this list or its
+      owner is being taken apart: nobody is left to show anything to, and a rebuild then would
+      only be thrown away. }
+    if FAutoFill and not (csDestroying in ComponentState)
+       and not ((Owner <> nil) and (csDestroying in Owner.ComponentState)) then
     begin
-      FQuietNames := True;
+      FQuietNames := True;   // the Refill below rebuilds once
       try
         FNames.Clear;
       finally
         FQuietNames := False;
       end;
+      Refill;    // its EndUpdate tells every TChangeLink
+      Changed;
     end;
   end;
   if (Operation = opRemove) and (AComponent = FIconFont) then
   begin
+    FIconFont.RemoveHandlerOnChange(@SourceChanged);   // as for the collection above
     FIconFont := nil;
     FBakeValid := False;
     { The cached glyph belongs to a font that is going away. }
@@ -2073,32 +2132,43 @@ end;
 
 procedure TTyCustomVirtualImageList.Refill;
 begin
-  { A refill can be provoked from inside a fill (Clear -> Change -> a listener -> Refill). }
-  if FFilling then Exit;
   if csLoading in ComponentState then Exit;
-  FFilling := True;
-  FBakeValid := False;
-  { Bracketed, so the consumers' TChangeLinks fire once, at the end, with every slot in place.
-    Unbracketed they heard it from inside Clear, with the list empty: harmless for a control that
-    only invalidates, wrong for one that measures in its handler -- and since #309 a collection
-    edit rebuilds the list while the controls showing it are live. }
-  BeginUpdate;
-  try
+  { Asked again while a fill runs -- a consumer's change handler, called from the EndUpdate
+    below. A second fill from there would end in its own EndUpdate, tell the same handler again,
+    and so on without end. So it is not run there: when the slots still stand (the handler only
+    asked, nothing changed since they were baked) it is dropped; when the handler changed Names
+    in a way that needs a rebuild, the fill runs once more after this one. }
+  if FFilling then
+  begin
+    if not BakedSlotsStillStand then FRefillAgain := True;
+    Exit;
+  end;
+  repeat
+    FRefillAgain := False;
+    FFilling := True;
     try
-      Clear;
-      ApplySize;
-      if FNames.Count > 0 then
-      begin
-        BakeSlots(0);
-        Inc(FFillCount);
+      FBakeValid := False;
+      { Bracketed, so the consumers' TChangeLinks fire once, at the end, with every slot in
+        place. Unbracketed they heard it from inside Clear, with the list empty: harmless for a
+        control that only invalidates, wrong for one that measures in its handler -- and since
+        #309 a collection edit rebuilds the list while the controls showing it are live. }
+      BeginUpdate;
+      try
+        Clear;
+        ApplySize;
+        if FNames.Count > 0 then
+        begin
+          BakeSlots(0);
+          Inc(FFillCount);
+        end;
+        NoteBaked(0);
+      finally
+        EndUpdate;
       end;
-      NoteBaked(0);
     finally
       FFilling := False;
     end;
-  finally
-    EndUpdate;
-  end;
+  until not FRefillAgain;
 end;
 
 procedure TTyCustomVirtualImageList.BakeSlots(AFrom: Integer);

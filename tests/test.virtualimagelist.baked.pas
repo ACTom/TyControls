@@ -51,6 +51,7 @@ type
     procedure CollectionAnnounced(Sender: TObject);
     procedure LinkFired(Sender: TObject);
     procedure LinkAddsAName(Sender: TObject);
+    procedure LinkRefills(Sender: TObject);
     function AddItem(const AName: string; AColor: TBGRAPixel): TTyImageItem;
   protected
     procedure SetUp; override;
@@ -120,12 +121,21 @@ type
     procedure TintImagesAnswersTakesHostInk;
     procedure TintImagesBakesInTheGlyphColorRule;
     procedure ATintedImageFollowsTheCollection;
+    { The review round of #309. }
+    procedure ReplacingAnImageKeepsItsPlace;
+    procedure AListTakenOffItsOwnerLeavesTheCollection;
+    procedure AListTakenOffItsOwnerLeavesTheIconFont;
+    procedure AFreedCollectionEmptiesAnAutoFillList;
+    procedure AFormTakenApartRebuildsNothing;
+    procedure AHandlerThatRefillsDoesNotRecurse;
+    procedure AutoFillTakesAnUnchangedNamesWriteInTheDesigner;
   end;
 
 implementation
 
 uses
-  Forms;
+  Forms, tyControls.IconFont,
+  test.danglingrefs;   // BeginPoison / EndPoison
 
 type
   { A list as the form designer holds it. SetDesigning is protected on TComponent. }
@@ -245,6 +255,13 @@ procedure TVirtualImageListBakedTest.LinkFired(Sender: TObject);
 begin
   Inc(FLinkFired);
   FCountWhenLinkFired := FList.Count;
+end;
+
+procedure TVirtualImageListBakedTest.LinkRefills(Sender: TObject);
+begin
+  Inc(FLinkFired);
+  if FLinkFired > 10 then Exit;   // the brake a recursing Refill would otherwise not have
+  FList.Refill;
 end;
 
 procedure TVirtualImageListBakedTest.LinkAddsAName(Sender: TObject);
@@ -1138,6 +1155,193 @@ begin
   AddImage('red', BGRA(255, 0, 0, 64));
   AssertEquals('the new mask', $4000FF00,
     CentreArgb(FList.CachedIndex(0, 16, TTyColor($FF00FF00))));
+end;
+
+{ ---- the review round of #309 ------------------------------------------------------------ }
+
+{ A replaced image keeps its place in the collection's order: an AutoFill list's indices do not
+  move, so a control that keeps only an index keeps its picture. (It used to go to the end.) }
+procedure TVirtualImageListBakedTest.ReplacingAnImageKeepsItsPlace;
+begin
+  FList.AutoFill := True;
+  AddImage('red', BGRA(128, 0, 128, 255));             // AddBitmap over an existing name
+  AssertEquals('AddBitmap: the order stands', 'red' + LineEnding + 'green' + LineEnding +
+    'blue' + LineEnding, FList.Names.Text);
+  AssertEquals('index 0 is the new picture', $FF800080, SlotArgb(16, 0));
+  AssertEquals('index 1 is still green', $FF00FF00, SlotArgb(16, 1));
+  AddMaster('green', 32, BGRA(0, 128, 128, 255));      // its only master, same size: replaced
+  AssertEquals('AddMasterBitmap: the order stands', 'red' + LineEnding + 'green' + LineEnding +
+    'blue' + LineEnding, FList.Names.Text);
+  AssertEquals('index 1 is the new picture', $FF008080, SlotArgb(16, 1));
+  AddImage('yellow', BGRA(255, 255, 0, 255));
+  AssertEquals('a new name still goes at the end', 'yellow', FList.NameOf(3));
+end;
+
+{ RemoveComponent tells the owner's components the collection is gone while it lives on. The list
+  must leave its change list then, not only drop the field: left on it, the list hears a
+  collection it no longer shows. }
+procedure TVirtualImageListBakedTest.AListTakenOffItsOwnerLeavesTheCollection;
+var
+  f: TForm;
+  coll: TTyImageCollection;
+  lst: TTyVirtualImageList;
+  bmp: TBGRABitmap;
+  fills: Integer;
+begin
+  f := TForm.CreateNew(nil);
+  coll := nil;
+  bmp := TBGRABitmap.Create(32, 32, BGRA(255, 0, 0, 255));
+  try
+    coll := TTyImageCollection.Create(f);
+    coll.AddBitmap('red', bmp);
+    lst := TTyVirtualImageList.Create(f);
+    lst.Collection := coll;
+    lst.Names.Text := 'red';
+    f.RemoveComponent(coll);
+    AssertTrue('the list let go of the collection', lst.Collection = nil);
+    fills := lst.FillCount;
+    coll.AddBitmap('red', bmp);
+    AssertEquals('and no longer hears it', fills, lst.FillCount);
+    { Freed, it is not called into either (poisoned: a call would fault, not find the old block). }
+    BeginPoison;
+    try
+      lst.Free;
+      coll.AddBitmap('red', bmp);
+    finally
+      EndPoison;
+    end;
+  finally
+    bmp.Free;
+    coll.Free;
+    f.Free;
+  end;
+end;
+
+procedure TVirtualImageListBakedTest.AListTakenOffItsOwnerLeavesTheIconFont;
+var
+  f: TForm;
+  font: TTyIconFont;
+  lst: TTyVirtualImageList;
+  fills: Integer;
+begin
+  f := TForm.CreateNew(nil);
+  font := nil;
+  try
+    font := TTyIconFont.Create(f);
+    font.FontFamily := 'Arial';
+    font.MapGlyph('w', Ord('W'));
+    lst := TTyVirtualImageList.Create(f);
+    lst.IconFont := font;
+    lst.Names.Text := 'w';
+    f.RemoveComponent(font);
+    AssertTrue('the list let go of the font', lst.IconFont = nil);
+    fills := lst.FillCount;
+    font.MapGlyph('w', Ord('M'));
+    AssertEquals('and no longer hears it', fills, lst.FillCount);
+  finally
+    font.Free;
+    f.Free;
+  end;
+end;
+
+{ The collection of an AutoFill list freed while the list lives: no names AND no slots, so Count
+  and Names.Count agree, and the consumers are told once. }
+procedure TVirtualImageListBakedTest.AFreedCollectionEmptiesAnAutoFillList;
+var
+  link: TChangeLink;
+begin
+  FList.AutoFill := True;
+  AssertEquals('three slots to start with', 3, FList.Count);
+  link := TChangeLink.Create;
+  try
+    link.OnChange := @LinkFired;
+    FList.RegisterChanges(link);
+    FreeAndNil(FColl);
+    AssertEquals('no names', 0, FList.Names.Count);
+    AssertEquals('and no slots: Count agrees with Names', FList.Names.Count, FList.Count);
+    AssertEquals('the consumers were told once', 1, FLinkFired);
+    FList.UnRegisterChanges(link);
+  finally
+    link.Free;
+  end;
+end;
+
+{ ...but not while the form that owns both is taken apart: nothing is rebuilt for nobody. }
+procedure TVirtualImageListBakedTest.AFormTakenApartRebuildsNothing;
+var
+  f: TForm;
+  coll: TTyImageCollection;
+  lst: TTyVirtualImageList;
+  link: TChangeLink;
+  bmp: TBGRABitmap;
+begin
+  f := TForm.CreateNew(nil);
+  link := TChangeLink.Create;
+  bmp := TBGRABitmap.Create(32, 32, BGRA(255, 0, 0, 255));
+  try
+    link.OnChange := @LinkFired;
+    { The list first, so the form frees the collection first (it frees its last component
+      first) and the list is still there to hear of it. }
+    lst := TTyVirtualImageList.Create(f);
+    coll := TTyImageCollection.Create(f);
+    coll.AddBitmap('red', bmp);
+    lst.Collection := coll;
+    lst.AutoFill := True;
+    AssertEquals('filled', 1, lst.Count);
+    lst.RegisterChanges(link);
+    FLinkFired := 0;
+    FreeAndNil(f);
+    AssertEquals('nobody was told', 0, FLinkFired);
+  finally
+    bmp.Free;
+    f.Free;
+    link.Free;
+  end;
+end;
+
+{ A consumer that refills the list from its change handler: the handler runs from the fill's own
+  EndUpdate, and a refill from there used to end in another EndUpdate, the same handler, and so
+  on without end. }
+procedure TVirtualImageListBakedTest.AHandlerThatRefillsDoesNotRecurse;
+var
+  link: TChangeLink;
+begin
+  FList.Names.Text := 'red' + LineEnding + 'green';
+  link := TChangeLink.Create;
+  try
+    link.OnChange := @LinkRefills;
+    FList.RegisterChanges(link);
+    FLinkFired := 0;
+    FList.Refill;
+    AssertEquals('the handler ran once', 1, FLinkFired);
+    AssertEquals('and the slots stand', 2, FList.Count);
+    FList.UnRegisterChanges(link);
+  finally
+    link.Free;
+  end;
+end;
+
+{ OK in the Object Inspector's Names editor with nothing edited writes the same names back: that
+  is no attempt to change them, and must not raise. }
+procedure TVirtualImageListBakedTest.AutoFillTakesAnUnchangedNamesWriteInTheDesigner;
+var
+  dl: TDesignedList;
+  same: TStringList;
+begin
+  dl := TDesignedList.Create(nil);
+  same := TStringList.Create;
+  try
+    dl.EnterDesigner;
+    dl.Collection := FColl;
+    dl.AutoFill := True;
+    same.Assign(dl.Names);
+    dl.Names := same;   // raised before
+    AssertEquals('the names are as they were', 'red', dl.NameOf(0));
+    AssertEquals('all of them', 3, dl.Names.Count);
+  finally
+    same.Free;
+    dl.Free;
+  end;
 end;
 
 initialization

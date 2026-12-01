@@ -3,12 +3,12 @@ unit test.virtualimagelist.iconfont;
 
 { TTyVirtualImageList's SECOND source: an icon font.
 
-  WHY IT EXISTS AT ALL. Sixteen published `Images` properties in this library take a
-  TTyVirtualImageList (menus, ribbon, file dialogs, ...); five take a TTyImageCollection; one
-  takes LCL's TCustomImageList. NOTHING takes a TTyGlyphImageList -- so before this, an icon
-  font's glyphs could not reach a single one of those properties, and a bundled pack was
-  usable only through TTyCharImage. Hanging the font off the list every consumer already
-  accepts is the smallest change that opens all of them, and it breaks no published type.
+  WHY IT EXISTS AT ALL. Every published `Images` property in this library is typed
+  TCustomImageList now (4.0: the glyph buttons, the tool bar and the backstage took a
+  TTyImageCollection before), and an icon font is not one -- so a font's glyphs reach a menu, a
+  tree, a tool bar or a button only through a list. Hanging the font off TTyVirtualImageList,
+  the list every one of them accepts, is what opens all of them; without it a bundled pack was
+  usable only through TTyCharImage (or IconFont + GlyphName on a glyph button).
 
   THE RULE THESE TESTS PIN. Both sources may be set, and the choice is made PER NAME: the
   collection first, the font second. Not "collection wins outright" -- that would make
