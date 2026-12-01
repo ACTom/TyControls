@@ -18,6 +18,10 @@ unit test.edgepassthrough;
   form. Nothing is moved or inset, so the mode looks exactly as it did (verified pixel-wise:
   the edge scan is unchanged at 240-grey all the way out).
 
+  Since #313 the same predicate serves EVERY child window of a form whose client is the whole
+  window (Windows 10 and older by default, not only with the shadow off), tested against the
+  form's window rect; the live-window side is pinned in test.win32.fullclient.
+
   WHAT THESE PIN. The band predicate is pure, so the part that can be tested headlessly is
   tested headlessly -- the rest (that HTTRANSPARENT really makes Windows re-ask the parent) is a
   live-window fact and is recorded in the measurements above, not asserted here. }

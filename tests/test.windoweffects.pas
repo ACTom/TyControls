@@ -5,11 +5,13 @@ uses Classes, SysUtils, fpcunit, testregistry, Forms,
   {$IFDEF LCLWin32}Windows,{$ENDIF}
   tyControls.Types, tyControls.StyleModel, tyControls.WindowEffects;
 type
-  { The frame/shadow trade, pinned on its own: the platform code that reads it cannot be
-    exercised headlessly, but the RULE can. }
-  TNcFrameEatTest = class(TTestCase)
+  { The Win32 frame model (#313), pinned on its own: the platform code that carries it out is
+    tested on real windows in test.win32.fullclient, but the RULE is a table. }
+  TNcFrameModelTest = class(TTestCase)
   published
-    procedure TestFrameIsKeptOnlyWhenAShadowWillActuallyAppear;
+    procedure TestTheModelTable;
+    procedure TestTheFrameModeIsAToken;
+    procedure TestThisWindowsIsToldApart;
   end;
 
   TWindowEffectsTest = class(TTestCase)
@@ -52,24 +54,104 @@ begin
   WidgetSetReady := True;
 end;
 
-procedure TNcFrameEatTest.TestFrameIsKeptOnlyWhenAShadowWillActuallyAppear;
-{ The Win32 non-client calc keeps the left/right/bottom frame for ONE reason: the DWM hangs
-  the window shadow on it. On a version with NO DWM the frame is kept for a shadow that can
-  never be drawn, while the OS legacy-paints its own ring in those bands (XP's Luna blue) and
-  repaints a classic caption over our chrome whenever a dropdown steals activation.
+procedure TNcFrameModelTest.TestTheModelTable;
+{ #313. The whole Win32 frame policy, pinned as a table rather than re-derived: for every OS kind,
+  composition state, shadow and window-frame value the model; and for each of those, with and
+  without Resizable and maximize, whether the window carries WS_CAPTION and whether its resize
+  zone lies inside the client (the children then let it through).
 
-  The second argument is the OS VERSION test, NOT "is composition on" -- that distinction is
-  the point of this test. Vista and Win7 can run with composition switched off and still have
-  a DWM frame and the shell gestures that ride on WS_CAPTION, so they must keep the handling
-  they have; only the versions with no DWM at all change behaviour. }
+  The model column, row by row:
+    - window-shadow: false -> no frame, whatever else (the DWM does not render the frame then);
+    - XP (no DWM) -> no frame, whatever else;
+    - window-frame: system -> the system frame of before #313: top-only, all four on Vista / 7;
+    - auto -> top-only on 11; full-client on Vista..10 with composition; no frame on Vista / 7
+      with composition off (8 / 10 cannot switch it off -- the row is there for completeness). }
+const
+  M: array[TTyOsFrameKind, Boolean {composition}, Boolean {shadow}, TTyWindowFrameMode] of TTyNcFrameModel = (
+    // ofkNoDwm (XP)
+    ( ( (nfmNoFrame, nfmNoFrame), (nfmNoFrame, nfmNoFrame) ),       // composition off: shadow off / on
+      ( (nfmNoFrame, nfmNoFrame), (nfmNoFrame, nfmNoFrame) ) ),     // composition on
+    // ofkAeroGlass (Vista / 7)
+    ( ( (nfmNoFrame, nfmNoFrame), (nfmNoFrame, nfmSystemFrame) ),
+      ( (nfmNoFrame, nfmNoFrame), (nfmFullClient, nfmSystemFrame) ) ),
+    // ofkThinFrame (8 / 10)
+    ( ( (nfmNoFrame, nfmNoFrame), (nfmNoFrame, nfmTopOnly) ),
+      ( (nfmNoFrame, nfmNoFrame), (nfmFullClient, nfmTopOnly) ) ),
+    // ofkHiddenBorder (11)
+    ( ( (nfmNoFrame, nfmNoFrame), (nfmTopOnly, nfmTopOnly) ),
+      ( (nfmNoFrame, nfmNoFrame), (nfmTopOnly, nfmTopOnly) ) ));
+  ModelName: array[TTyNcFrameModel] of string = ('system-frame', 'top-only', 'full-client', 'no-frame');
+var
+  os: TTyOsFrameKind;
+  comp, shadow, resiz, maxed: Boolean;
+  mode: TTyWindowFrameMode;
+  f: TTyNcFrame;
+  row: string;
 begin
-  AssertFalse('a wanted shadow on a DWM version keeps the frame -- Vista/7/10/11 unchanged',
-    TyNcFullFrameEat(True, False));
-  AssertTrue('a wanted shadow on a legacy-NC version eats the frame -- the XP case',
-    TyNcFullFrameEat(True, True));
-  AssertTrue('the theme opting out eats the frame on a DWM version, as it always did',
-    TyNcFullFrameEat(False, False));
-  AssertTrue('and on a legacy-NC version too', TyNcFullFrameEat(False, True));
+  for os := Low(TTyOsFrameKind) to High(TTyOsFrameKind) do
+    for comp := False to True do
+      for shadow := False to True do
+        for mode := Low(TTyWindowFrameMode) to High(TTyWindowFrameMode) do
+          for resiz := False to True do
+            for maxed := False to True do
+            begin
+              f := TyNcFrameFor(os, comp, shadow, resiz, maxed, mode);
+              row := Format('os=%d comp=%s shadow=%s mode=%d resizable=%s maximized=%s: ',
+                [Ord(os), BoolToStr(comp, True), BoolToStr(shadow, True), Ord(mode),
+                 BoolToStr(resiz, True), BoolToStr(maxed, True)]);
+              AssertEquals(row + 'model', ModelName[M[os, comp, shadow, mode]], ModelName[f.Model]);
+              AssertEquals(row + 'caption',
+                resiz and (f.Model in [nfmTopOnly, nfmFullClient]), f.Caption);
+              AssertEquals(row + 'zone in the client',
+                resiz and (not maxed) and (f.Model in [nfmFullClient, nfmNoFrame]), f.ZoneInClient);
+            end;
+end;
+
+procedure TNcFrameModelTest.TestTheFrameModeIsAToken;
+var
+  Ms: TTyStyleModel;
+  S: TTyStyleSet;
+begin
+  // Red if window-frame stops parsing, or an unknown value is taken for one of the two.
+  Ms := TTyStyleModel.Create;
+  try
+    Ms.LoadFromCss('TyForm { window-frame: system; } A { window-frame: auto; } B { window-frame: frame; }');
+    S := Ms.ResolveStyle('TyForm', '', []);
+    AssertTrue('system: present', tpWindowFrame in S.Present);
+    AssertTrue('system', S.WindowFrame = wfmSystem);
+    AssertTrue('resolves to the effect', TyResolveWindowEffect(S, False).FrameMode = wfmSystem);
+    S := Ms.ResolveStyle('A', '', []);
+    AssertTrue('auto: present', tpWindowFrame in S.Present);
+    AssertTrue('auto', S.WindowFrame = wfmAuto);
+    S := Ms.ResolveStyle('B', '', []);
+    AssertFalse('an unknown value is not taken', tpWindowFrame in S.Present);
+    AssertTrue('absent -> auto', TyResolveWindowEffect(S, False).FrameMode = wfmAuto);
+  finally
+    Ms.Free;
+  end;
+end;
+
+procedure TNcFrameModelTest.TestThisWindowsIsToldApart;
+begin
+  // Red if the build check is lost and an unmanifested Win10 is taken for something else (the
+  // RTL reads 6.2 / 9200 here), or if the seam stops answering.
+  {$IFDEF LCLWin32}
+  if Win32BuildNumber = 9200 then   // un-manifested: the capped value
+  begin
+    AssertTrue('Windows 8..11 is read past the GetVersion cap',
+      TyOsFrameKind in [ofkThinFrame, ofkHiddenBorder]);
+    AssertTrue('composition is on from 8 on', TyDwmComposition);
+  end;
+  {$ENDIF}
+  TyTestOsFrame.Active := True;
+  try
+    TyTestOsFrame.Kind := ofkAeroGlass;
+    TyTestOsFrame.Composition := False;
+    AssertTrue('the seam answers the kind', TyOsFrameKind = ofkAeroGlass);
+    AssertFalse('the seam answers the composition', TyDwmComposition);
+  finally
+    TyTestOsFrame.Active := False;
+  end;
 end;
 
 procedure TWindowEffectsTest.TestWindowShadowParsesTrue;
@@ -238,6 +320,6 @@ end;
 {$ENDIF}
 
 initialization
-  RegisterTest(TNcFrameEatTest);
+  RegisterTest(TNcFrameModelTest);
   RegisterTest(TWindowEffectsTest);
 end.

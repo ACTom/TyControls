@@ -13,18 +13,23 @@ unit tyControls.Win32WS;
   see WM_NCCALCSIZE (absent from its dispatch) and discards a WndProc's WM_NCHITTEST result
   (it returns DefWindowProc's value), so we SUBCLASS the HWND via SetWindowLongPtr(GWLP_WNDPROC)
   after the handle exists and chain CallWindowProc for everything else. The subclass:
-    - WM_NCCALCSIZE (wParam=TRUE): return 0 -> the client rect is left equal to the whole window
-      rect (the native caption/border chrome is not carved out), while the WS_THICKFRAME sizing
-      border stays a hit-testable non-client region the OS resizes natively.
+    - WM_NCCALCSIZE (wParam=TRUE): shapes the client per the frame model TyNcFrameFor chose
+      (tyControls.WindowEffects, #313): the whole window (full-client / no-frame / fixed), the
+      window less the system's sizing frame on three sides (top-only, Windows 11), or less it on
+      all four (Vista / 7 with window-frame: system); a maximized window is pinned to its work area.
     - WM_NCHITTEST: screen point -> window-relative -> TyResolveNcHit (the pure composer in
-      Form.pas), which keeps DefWindowProc's answer for the real sizing frame and maps the rest
-      itself -> HTLEFT..HTBOTTOMRIGHT / HTCAPTION / HTCLIENT, gated by Resizable + maximized.
+      Form.pas), which keeps DefWindowProc's answer for a real sizing frame where one is left and
+      maps the rest itself -> HTLEFT..HTBOTTOMRIGHT / HTCAPTION / HTCLIENT, gated by Resizable +
+      maximized.
     - WM_PAINT / WM_ERASEBKGND: where the LCL would double-buffer, paint through a buffer of the
       real client size instead of the LCL's (tyControls.Win32ClientBuffer, #300).
     - WM_NCDESTROY: restore the original proc and drop the per-window state.
   WS_THICKFRAME (stripped from a bsNone form) is (re)asserted per Resizable, and a resizable
-  top-level window trades LCL's WS_POPUP for WS_CAPTION so the shell treats it as an ordinary
-  window and gives it Aero Snap + the native maximize/minimize animations (see ApplyThickFrame).
+  top-level window trades LCL's WS_POPUP for WS_CAPTION where the model allows it, so the shell
+  treats it as an ordinary window and gives it Aero Snap + the native maximize/minimize
+  animations (see ApplyThickFrame).
+  Where the resize zone lies inside the client (full-client, no-frame), every child window of
+  the form lets the zone through to it (EdgeWndProc below).
 
   LIVE resize / DWM-corner interaction / native maximize+snap are REAL-MACHINE checkpoints —
   they cannot be verified headlessly (no window manager). This unit's contract is only that it
@@ -34,53 +39,42 @@ interface
 
 {$IFDEF LCLWin32}
 uses
-  Forms, Controls;
+  Windows, Forms, Controls, tyControls.Types;
 
-{ Assert/clear WS_THICKFRAME on AForm's window per AResizable and refresh the frame
-  (SetWindowPos SWP_FRAMECHANGED), then install (idempotent) or refresh the NC subclass so
-  WM_NCCALCSIZE/WM_NCHITTEST are handled with the current Resizable / border-zone / caption
-  height. ANoFrame accompanies the window-shadow:false opt-out (tyControls.WindowEffects sets
-  DWMWA_NCRENDERING_POLICY=DISABLED): with DWM NC rendering off, the L/R/B sizing bands the
-  top-only WM_NCCALCSIZE normally leaves as real frame get LEGACY-painted as a classic ring —
-  so ANoFrame makes WM_NCCALCSIZE eat the WHOLE frame (client := window rect, like the fixed
-  branch) and the bands cease to exist. Edge-resize survives: WM_NCHITTEST's own zone mapper
-  answers HTLEFT..HTBOTTOMRIGHT from inside the window, and WS_THICKFRAME still makes
-  DefWindowProc run the native resize loop on those codes. Safe to call repeatedly and when
-  AForm has no handle (no-op). No-op off Windows. }
+{ Give AForm's window the frame model TyNcFrameFor chose (AModel / ACaption / AZoneInClient,
+  #313): set WS_THICKFRAME per AResizable and WS_CAPTION or WS_POPUP per ACaption, refresh the
+  frame (SetWindowPos SWP_FRAMECHANGED), and install (idempotent) or refresh the NC subclass so
+  WM_NCCALCSIZE / WM_NCHITTEST follow the current model, Resizable, border zone and caption
+  height.
+
+  In the two models whose client is the whole window (nfmFullClient, nfmNoFrame) the resize zone
+  is the window's own outer ABorderZone px, answered by WM_NCHITTEST's zone mapper; WS_THICKFRAME
+  still makes DefWindowProc run the native resize loop on those codes. But mouse messages go to
+  the innermost child window under the pointer, so wherever a child covers the zone the FORM is
+  never hit-tested and its mapper never runs (measured on Win10 19044: hovering the bottom-right
+  corner over an alClient child produced no WM_NCHITTEST on the form at all, and a drag there
+  started nothing -- the forum report "resizing the form via mouse only works once" was this, in
+  the window-shadow: false mode). So while the zone is inside the client every child window of
+  the form on this thread answers HTTRANSPARENT in the zone, which per MSDN makes the system go
+  on hit-testing the windows underneath -- in the end the form, whose mapper answers the edge
+  code. Nothing moves and nothing is inset; only the hit test changes, and only in the zone,
+  only while the window is resizable, not maximized, and no window has the mouse captured (a
+  drag that began inside a child stays the child's).
+
+  Children are adopted when the model is applied, and later through two WinEvent hooks on this
+  thread: EVENT_OBJECT_CREATE (a child created, deep in a container or not, a handle recreated)
+  and EVENT_OBJECT_PARENTCHANGE (a live handle moved in or out by SetParent -- the LCL itself
+  destroys and recreates a handle it re-parents, but ParentWindow and foreign code do not;
+  measured: the moved window gets no WM_PARENTNOTIFY, the hook fires). A child of another thread
+  or process (an embedded browser) cannot be subclassed and keeps the mouse; the edge it covers
+  does not resize. Safe to call repeatedly and when AForm has no handle (no-op). }
 procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
   ABorderZone, ACaptionHeight: Integer; AMaximized, AAllowMaximize: Boolean;
-  ANoFrame: Boolean = False);
+  AModel: TTyNcFrameModel; ACaption, AZoneInClient: Boolean);
 
-{ The window-shadow:false companion for the CONTENT HOST, and the thing that makes the window
-  mouse-resizable at all in that mode.
-
-  ANoFrame makes WM_NCCALCSIZE hand the whole window rect to the client, which leaves the
-  alClient TTyFormSurface covering every pixel of the window. Mouse messages are routed to the
-  innermost child under the pointer, so the FORM is then never hit-tested and its zone mapper --
-  the only thing that can report HTLEFT..HTBOTTOMRIGHT once the frame has been eaten -- never
-  runs. Measured on Win10 19044: hovering the bottom-right corner produced 13 WM_NCHITTEST and
-  13 WM_NCMOUSEMOVE(HTBOTTOMRIGHT) with the shadow on, and 0 of each with it off. That is the
-  forum report "resizing the form via mouse only works once".
-
-  The fix is not to give the band back to the OS: letting the normal top-only branch run in this
-  mode paints the pale classic ring the full-frame-eat exists to avoid (scanned inward from the
-  left edge: 1px white, then 5px of 180-grey, in both activation states). Instead the SURFACE
-  reports HTTRANSPARENT inside the AZone band, which per MSDN makes the system keep hit-testing
-  the windows underneath -- i.e. the form -- so the mapper runs and the pixels stay ours to
-  paint. Nothing moves and nothing is inset; only the hit test changes. (This is for a form that
-  has a Surface, which covers every pixel. A form without one needs nothing: wherever no child
-  window covers its edge, the form itself is under the mouse and its own WM_NCHITTEST answers --
-  the same points a Surface lets through; where a child does cover the edge, the child takes
-  the mouse on both kinds of form.)
-
-  A control of the surface's own that sits flush in the band still takes the hit, because a child
-  is above its parent in the search. That matches the shadow-on mode, where those pixels are OS
-  non-client and no child can reach them either.
-
-  Idempotent; the subclass is installed once per HWND and restored on WM_NCDESTROY. Call with
-  AEnabled False (shadow on, fixed size, maximized) to leave the surface reporting normally.
-  No-op off Windows and when AControl has no handle. }
-procedure TyWin32SetEdgePassthrough(AControl: TWinControl; AZone: Integer; AEnabled: Boolean);
+{ TEST SEAM: whether AWnd carries the edge-passthrough subclass, and how many windows do. }
+function TyWin32EdgeHooked(AWnd: HWND): Boolean;
+function TyWin32EdgeHookCount: Integer;
 
 { Begin a native top-edge resize of AForm. The flush title bar covers the top (there is no NC
   strip there), so the OS can't start a top resize itself; the title bar calls this from its top
@@ -109,11 +103,10 @@ implementation
 
 {$IFDEF LCLWin32}
 uses
-  Windows,
-  SysUtils,          // Win32MajorVersion / Win32MinorVersion (RTL globals) for the Vista/Win7 check
-  Types,             // listed AFTER Windows so Types.Rect/Point (functions) shadow Windows' TYPES
+  // Windows comes from the interface section
+  Types,             // AFTER Windows (interface), so Types.Rect/Point (functions) shadow Windows' TYPES
   tyControls.Win32ClientBuffer,   // WM_PAINT at the real client size (#300)
-  tyControls.Form;   // TyResolveNcHit (pure hit-test composer) — implementation-section cycle, legal
+  tyControls.Form;   // TyResolveNcHit / TyEdgePassthrough (pure) — implementation-section cycle, legal
 
 type
   { Per-subclassed-window state. Keyed by HWND in a parallel array (a handful of TTyForms at
@@ -127,45 +120,47 @@ type
     BorderZone: Integer;
     CaptionH: Integer;
     Maximized: Boolean;   // engine (work-area) maximize -> suppress the NC resize inset
-    NoFrame: Boolean;     // window-shadow:false companion -> full-frame-eat (see TyWin32ApplyNcResize)
+    Model: TTyNcFrameModel;   // what WM_NCCALCSIZE does while resizable and not maximized (#313)
+    ZoneInClient: Boolean;    // the zone is inside the client now: children let it through
+    Adopting: Boolean;        // the model puts the zone inside the client: children are hooked
     WorkArea: TRect;      // last known monitor work area -> fallback pin for the maximized client
   end;
 
-  { Per-subclassed-SURFACE state. Separate from TNcState on purpose: this rides a CHILD window,
-    handles exactly one message, and must not be confused with the form's NC subclass if both
-    ever land on the same handle. }
+  { Per-hooked-CHILD state (EdgeWndProc). Separate from TNcState on purpose: it rides a child
+    window, decides exactly one message, and must not be confused with the NC subclass of an
+    embedded TTyForm if both land on the same handle. Found through a window property, not a
+    search, because it sees every message of every child of the form. }
   PEdgeState = ^TEdgeState;
   TEdgeState = record
     Wnd: HWND;
-    OrigProc: WNDPROC;
-    Zone: Integer;
-    Enabled: Boolean;
+    OrigProc: WNDPROC;   // as GetWindowLongPtrW gave it: chained with CallWindowProcW
+    Root: HWND;          // the form that adopted it, 0 once released; the hit test asks GA_ROOT live
   end;
 
 var
   GStates: array of PNcState;
   GEdges: array of PEdgeState;
+  GEdgeAtom: ATOM = 0;   // the property PEdgeState hangs on
 
-function FindEdge(Wnd: HWND): PEdgeState;
-var i: Integer;
+function EdgeOf(Wnd: HWND): PEdgeState; inline;
 begin
-  for i := 0 to High(GEdges) do
-    if GEdges[i]^.Wnd = Wnd then Exit(GEdges[i]);
-  Result := nil;
+  if GEdgeAtom = 0 then Exit(nil);
+  Result := PEdgeState(GetPropW(Wnd, LPCWSTR(PtrUInt(GEdgeAtom))));
 end;
 
-procedure DropEdge(Wnd: HWND);
+procedure DropEdge(st: PEdgeState);
 var i, last: Integer;
 begin
+  RemovePropW(st^.Wnd, LPCWSTR(PtrUInt(GEdgeAtom)));
   for i := 0 to High(GEdges) do
-    if GEdges[i]^.Wnd = Wnd then
+    if GEdges[i] = st then
     begin
-      Dispose(GEdges[i]);
       last := High(GEdges);
       GEdges[i] := GEdges[last];            // swap-remove (order irrelevant)
       SetLength(GEdges, last);
-      Exit;
+      Break;
     end;
+  Dispose(st);
 end;
 
 function FindState(Wnd: HWND): PNcState;
@@ -190,26 +185,9 @@ begin
     end;
 end;
 
-var
-  GAeroThickFrame: Integer = -1;   // -1 unknown / 0 no / 1 yes
-
-// True on Vista/Win7 (major 6.0/6.1), which render the THICK frosted Aero-glass sizing frame. On those we
-// keep the TOP framed too (symmetric with L/R/B) instead of a flush title bar. Win32MajorVersion/MinorVersion
-// (from the Windows unit — no external DLL) are reliable HERE: Win7 reports 6.1 (below the un-manifested
-// GetVersion cap, so no lie), while Win8+ / Win10 / Win11 report >= 6.2 (their real version or the manifest
-// cap), so "6.x with x<=1" isolates exactly Vista/Win7. (We deliberately do NOT static-import ntdll.dll for
-// RtlGetVersion — a top-level static ntdll import breaks the Win10/11 loader: "ole.DLL not found".)
-function TyOsThickAeroFrame: Boolean;
-begin
-  if GAeroThickFrame < 0 then
-  begin
-    if (Win32MajorVersion = 6) and (Win32MinorVersion <= 1) then
-      GAeroThickFrame := 1
-    else
-      GAeroThickFrame := 0;
-  end;
-  Result := GAeroThickFrame = 1;
-end;
+{ Which Windows does what is TyOsFrameKind's (tyControls.WindowEffects), which reads the real
+  build through RtlGetVersion looked up at run time -- never a static ntdll import: a top-level
+  static ntdll import breaks the Win10/11 loader ("ole.DLL not found"). }
 
 { #78. A TTyForm window must not carry a native menu bar. TTyForm takes a menu out of Form.Menu
   before its window is made (TTyForm.TakeFormMenu), but code can still set Form.Menu on a window
@@ -237,6 +215,7 @@ var
   savedTop: LongInt;   // WM_NCCALCSIZE: the flush-title-bar top to restore after DefWindowProc insets
   wa: TRect;           // WM_NCCALCSIZE: work area to pin the client to while maximized
   mon: TMonitor;       // ..sourced from the monitor the window is on RIGHT NOW
+  hit: LRESULT;        // WM_NCHITTEST: what the system says, where a frame of its is left
 begin
   st := FindState(Wnd);
   if st = nil then
@@ -281,46 +260,41 @@ begin
           Result := 0;
           Exit;
         end;
-        if st^.NoFrame then
+        if st^.Model in [nfmFullClient, nfmNoFrame] then
         begin
-          // window-shadow:false opt-out. NC rendering is DISABLED for this window (WindowEffects
-          // sets DWMWA_NCRENDERING_POLICY=DISABLED to kill the standard frame shadow), and with
-          // it disabled the L/R/B sizing bands are no longer rendered by DWM but LEGACY-painted —
-          // a pale classic frame ring. Measured on Win10 19044 by letting the normal branch run
-          // in this mode and scanning the pixels inward from the window's left edge: 1px white
-          // then a 5px 180-grey band, in both activation states. So the band really cannot be
-          // left to the OS, and client := whole window rect stays.
+          // #313: no system frame at all -- the client is the whole window.
           //
-          // That has a consequence this comment used to get WRONG: it claimed "the in-window
-          // WM_NCHITTEST zone mapper below keeps edge-resize alive". It does not, on its own.
-          // The client now covers the whole window, so a child aligned to the client covers the
-          // band too, and a mouse over the edge is routed to the CHILD -- this window is never
-          // hit-tested at all (measured with an alClient TTyFormSurface: hovering the
-          // bottom-right corner produced 13 WM_NCHITTEST + 13 WM_NCMOUSEMOVE(HTBOTTOMRIGHT) with
-          // the shadow on, and 0 of each with it off). What keeps the mapper reachable on such a
-          // form: the TTyFormSurface answers HTTRANSPARENT in the band
-          // (TyWin32SetEdgePassthrough). A form without a Surface is hit-tested itself wherever
-          // no child window covers its edge, so the mapper answers there with nothing added;
-          // where a child covers the edge the child takes the mouse, on both kinds of form.
+          // nfmFullClient (Vista..10, the default there): the window keeps WS_THICKFRAME and
+          // WS_CAPTION, so the DWM still hangs its shadow on it and the shell still snaps and
+          // maximizes it; only the client is grown over the frame. Measured on Win10 19044
+          // against the top-only model: the same shadow pixels below the window, no 1 px border
+          // line (the boundary pixel equals the one 3 px in), and the system's resize loop on
+          // every edge code the mapper below answers. Growing the client by a pixel instead
+          // does not hide the line, it moves it outward.
+          //
+          // nfmNoFrame (window-shadow: false; XP; Vista / 7 with composition off): the frame is
+          // not the DWM's to render, so any band left to the system is LEGACY-painted -- with the
+          // shadow off, measured on Win10 by letting the top-only branch run and scanning inward
+          // from the left edge: 1px white then a 5px 180-grey band, in both activation states.
+          //
+          // Either way the resize zone is now the window's own outer pixels, and a child window
+          // covering them would take the mouse before this window is ever hit-tested: the
+          // children let the zone through (EdgeWndProc).
           Result := 0;
           Exit;
         end;
-        // Normal (non-maximized): the Windows Terminal / Chromium "top-only" custom-frame model.
-        // DefWindowProc insets the client to the standard sizing frame on all four edges; restore ONLY
-        // the top so the flush title bar covers it. The form paints this client edge-to-edge through a
-        // buffer of its real size (WM_PAINT below, #300). A ~1px OS window border remains (client sits
-        // ~1px inside the visible bounds); it is DWM-owned non-client, as in Chrome / VS Code / Windows
-        // Terminal. (This comment used to say that client=window would bring an unpainted edge band
-        // back because a child is clipped to the parent's redirection surface. The unpainted band that
-        // was measured then came from the LCL's double buffer, which is sized from the window style
-        // rather than from this client (#300); whether client=window keeps the shadow is not settled
-        // here, and this model is kept as it is.)
+        // nfmTopOnly (Windows 11, and window-frame: system): the Windows Terminal / Chromium
+        // custom-frame model. DefWindowProc insets the client to the standard sizing frame on all
+        // four edges; restore ONLY the top so the flush title bar covers it. The form paints this
+        // client edge-to-edge through a buffer of its real size (WM_PAINT below, #300). The
+        // left/right/bottom frame stays the system's: its invisible outer part is the resize zone
+        // outside the window, and the 1 px line it draws is hidden by DWMWA_BORDER_COLOR on 11
+        // (and shows on 8 / 10, which is why they use full-client unless a theme asks for this).
+        // nfmSystemFrame (Vista / 7 with window-frame: system): DON'T restore the top either --
+        // the thick frosted frame on three sides next to a bare flush top looked broken.
         savedTop := ncp^.rgrc[0].Top;
         CallWindowProc(orig, Wnd, Msg, WP, LP);    // DefWindowProc: standard 4-edge sizing-frame inset
-        // Win8+ (thin 1px frame): restore the TOP so the custom title bar is flush at y=0. Vista/Win7
-        // (thick frosted Aero frame): DON'T restore — let the OS frame the top too, so all four edges
-        // carry the same Aero border (symmetric), instead of a bare flush top next to thick sides.
-        if not TyOsThickAeroFrame then
+        if st^.Model = nfmTopOnly then
           ncp^.rgrc[0].Top := savedTop;
         Result := 0;
         Exit;
@@ -335,15 +309,20 @@ begin
           Dec(pt.Y, wr.Top);
           maxed := st^.Maximized;                     // engine (work-area) maximize
           if not maxed then maxed := IsZoomed(Wnd);   // native maximize / Aero Snap
-          // Ask the OS FIRST: top-only NCCALCSIZE keeps left/right/bottom as the REAL sizing
-          // frame, and only DefWindowProc knows where that frame sits — it includes the invisible
-          // outer resize margin, which a mapper working from the window rect cannot see.
-          // TyResolveNcHit keeps that answer for the sizing frame and maps everything else
-          // itself: the flush title bar makes the top edge + caption band client (HTTOP for the
-          // top resize strip, HTCAPTION for the drag band), and — now that ApplyThickFrame adds
-          // WS_CAPTION for Aero Snap — it also DISCARDS the phantom caption / sysmenu / min /
-          // max / close band DefWindowProc infers from that style for a caption we never draw.
-          Result := TyResolveNcHit(CallWindowProc(orig, Wnd, Msg, WP, LP),
+          // Where a real sizing frame is left (top-only / system-frame), ask the OS FIRST: only
+          // DefWindowProc knows where that frame sits — it includes the invisible outer resize
+          // margin, which a mapper working from the window rect cannot see. TyResolveNcHit keeps
+          // that answer for the sizing frame and maps everything else itself: the flush title bar
+          // makes the top edge + caption band client (HTTOP for the top resize strip, HTCAPTION
+          // for the drag band), and it DISCARDS the phantom caption / sysmenu / min / max / close
+          // band DefWindowProc infers from WS_CAPTION for a caption we never draw.
+          // Where the client is the whole window (#313) there is no frame to ask about: the
+          // mapper alone answers, from the window's own outer BorderZone px.
+          if st^.Model in [nfmFullClient, nfmNoFrame] then
+            hit := TyHTCLIENT
+          else
+            hit := CallWindowProc(orig, Wnd, Msg, WP, LP);
+          Result := TyResolveNcHit(hit,
             Rect(0, 0, wr.Right - wr.Left, wr.Bottom - wr.Top),
             pt, st^.BorderZone, st^.CaptionH, st^.Resizable, maxed);
           Exit;
@@ -391,6 +370,11 @@ begin
       // painted into the buffer, so report it erased instead of letting it reach the screen first.
       if TyWin32PaintBufferErasing(Wnd) then
         Exit(1);
+    WM_DWMCOMPOSITIONCHANGED:
+      // Vista / 7 can switch composition off and on at run time, and the frame model depends on
+      // it (TyNcFrameFor: off means legacy painting, so nfmNoFrame). The form chooses again,
+      // after this message has gone the whole way round (posted, so not from inside it).
+      PostMessage(Wnd, CM_TYNCENVIRONMENTCHANGED, 0, 0);
     WM_NCDESTROY:
       begin
         // Restore the original proc BEFORE the window dies, then chain so LCL cleans up.
@@ -403,7 +387,7 @@ begin
   Result := CallWindowProc(orig, Wnd, Msg, WP, LP);
 end;
 
-procedure ApplyThickFrame(Wnd: HWND; AResizable, AAllowMaximize, ANoFrame: Boolean);
+procedure ApplyThickFrame(Wnd: HWND; AResizable, AAllowMaximize, ACaption: Boolean);
 var style: PtrInt;
 begin
   style := GetWindowLongPtr(Wnd, GWL_STYLE);
@@ -415,30 +399,33 @@ begin
     non-maximizable) instead of maximizing it, and why a maximized window could not be dragged
     back off. Trading WS_POPUP for WS_CAPTION is the standard custom-frame recipe (Chromium,
     Electron, framelesshelper all do it): nothing native is DRAWN, because WM_NCCALCSIZE above
-    already collapses the non-client area to nothing at the top, but the window manager now runs
-    its full snap / maximize / animation logic for us.
+    leaves no non-client area at the top (top-only) or none at all (full-client, #313 -- measured
+    on Win10: snapping to the left half from the title bar works there too), but the window
+    manager now runs its full snap / maximize / animation logic for us.
 
-    Only for a resizable TOP-LEVEL window:
-      - WS_CHILD (an embedded form) must keep its child styles — a caption there is meaningless.
-      - a fixed or rolled-up window cannot snap or maximize anyway, and WS_CAPTION would add the
-        OS minimum window height that the roll-up (window-shade) deliberately sheds with
+    ACaption is TyNcFrameFor's answer, and it is False for:
+      - a fixed or rolled-up window: it cannot snap or maximize anyway, and WS_CAPTION would add
+        the OS minimum window height that the roll-up (window-shade) deliberately sheds with
         WS_THICKFRAME, so it goes back to being a plain popup.
-      - Vista/Win7 (the thick frosted Aero frame) keep the NON-CLIENT top strip — see the
-        WM_NCCALCSIZE branch above — so a WS_CAPTION there would give them a real, painted OS
-        title bar sitting above ours. They stay as they were, snap included.
-      - ANoFrame (window-shadow: false) is the case where "nothing native is DRAWN" stops being
-        true. That mode sets DWMWA_NCRENDERING_POLICY = DISABLED, which hands the window back to
-        LEGACY non-client rendering, and legacy rendering draws the caption of a WS_CAPTION window
-        whenever its activation state changes — over our chrome, without ever sending the window a
+      - nfmSystemFrame (Vista / 7 with window-frame: system) keeps the NON-CLIENT top strip — see
+        the WM_NCCALCSIZE branch above — so a WS_CAPTION there would give it a real, painted OS
+        title bar sitting above ours.
+      - nfmNoFrame (window-shadow: false; XP; Vista / 7 with composition off) is the case where
+        "nothing native is DRAWN" stops being true. NC rendering is not the DWM's there (the
+        shadow opt-out sets DWMWA_NCRENDERING_POLICY = DISABLED; XP and composition-off have no
+        DWM to do it), and LEGACY rendering draws the caption of a WS_CAPTION window whenever
+        its activation state changes — over our chrome, without ever sending the window a
         WM_NCPAINT (a message spy on the real window logs WM_NCACTIVATE, WM_ACTIVATE and two
         WM_NCCALCSIZE round trips on deactivation, and no paint message at all). Stripping
         WS_CAPTION is what actually stops it: verified by clearing the bit on the live window and
         watching the classic caption disappear. The cost is the shell's snap/maximise logic in
         THIS mode only, which is the right trade -- a caption Windows insists on painting is worse
-        than a gesture, and an app that turns the shadow off has already opted out of OS chrome. }
+        than a gesture, and an app that turns the shadow off has already opted out of OS chrome.
+    And a WS_CHILD window (an embedded form) keeps its child styles whatever it is asked: a
+    caption there is meaningless. }
   if (style and WS_CHILD) = 0 then
   begin
-    if AResizable and (not TyOsThickAeroFrame) and (not ANoFrame) then
+    if ACaption then
       style := (style and (not WS_POPUP)) or WS_CAPTION
     else
       style := (style and (not WS_CAPTION)) or WS_POPUP;
@@ -457,12 +444,202 @@ begin
   InvalidateRect(Wnd, nil, True);
 end;
 
+{ ---- children let the resize zone through (#313) ------------------------------------------- }
+
+function EdgeWndProc(Wnd: HWND; Msg: UINT; WP: WPARAM; LP: LPARAM): LRESULT; stdcall;
+var
+  st: PEdgeState;
+  orig: WNDPROC;
+  root: HWND;
+  rs: PNcState;
+  pt: TPoint;
+  wr: Windows.RECT;
+begin
+  st := EdgeOf(Wnd);
+  if st = nil then
+    Exit(DefWindowProcW(Wnd, Msg, WP, LP));   // lost our state (shouldn't happen)
+  orig := st^.OrigProc;
+  case Msg of
+    WM_NCHITTEST:
+      { No capture: a drag that began in this window (a selection, a scroll bar, a splitter)
+        and crosses the edge stays this window's. The form is found live (GA_ROOT), so a window
+        moved to another form, or out of every form, needs nothing undone to answer right, and
+        an embedded TTyForm's own chrome never stands in for the host's. The test itself is the
+        pure TyEdgePassthrough over the root's window rect -- a rectangle test, no message to
+        the form. }
+      if GetCapture = 0 then
+      begin
+        root := GetAncestor(Wnd, GA_ROOT);
+        rs := FindState(root);
+        if (rs <> nil) and rs^.ZoneInClient and (not IsZoomed(root)) and GetWindowRect(root, @wr) then
+        begin
+          pt.X := SmallInt(LOWORD(DWORD(LP)));
+          pt.Y := SmallInt(HIWORD(DWORD(LP)));
+          if TyEdgePassthrough(Rect(wr.Left, wr.Top, wr.Right, wr.Bottom), pt, rs^.BorderZone, True) then
+            Exit(HTTRANSPARENT);   // "not mine" -> the system asks the window underneath, in the end the form
+        end;
+      end;
+    WM_NCDESTROY:
+      begin
+        // The last message this window gets: off the chain if we are on top of it (someone who
+        // subclassed above us chains to us for this message and then never again).
+        if PtrUInt(GetWindowLongPtrW(Wnd, GWLP_WNDPROC)) = PtrUInt(@EdgeWndProc) then
+          SetWindowLongPtrW(Wnd, GWLP_WNDPROC, LONG_PTR(orig));
+        DropEdge(st);
+        Exit(CallWindowProcW(orig, Wnd, Msg, WP, LP));
+      end;
+  end;
+  Result := CallWindowProcW(orig, Wnd, Msg, WP, LP);
+end;
+
+{ Hook AWnd for AROOT, once. The W calls on purpose: an ANSI subclass of a Unicode window makes
+  the system translate its text messages (WM_CHAR, WM_SETTEXT) through the ANSI code page on the
+  way through, and an edit would lose every character outside it. }
+procedure AdoptEdge(AWnd, ARoot: HWND);
+var st: PEdgeState;
+begin
+  if (AWnd = 0) or (AWnd = ARoot) then Exit;
+  if GetWindowThreadProcessId(AWnd, nil) <> GetCurrentThreadId then Exit;   // not ours to subclass
+  if GEdgeAtom = 0 then GEdgeAtom := GlobalAddAtomW('TyControls.EdgePassthrough');
+  st := EdgeOf(AWnd);
+  if st <> nil then
+  begin
+    st^.Root := ARoot;
+    Exit;
+  end;
+  New(st);
+  st^.Wnd := AWnd;
+  st^.Root := ARoot;
+  st^.OrigProc := WNDPROC(GetWindowLongPtrW(AWnd, GWLP_WNDPROC));
+  SetPropW(AWnd, LPCWSTR(PtrUInt(GEdgeAtom)), HANDLE(st));
+  SetLength(GEdges, Length(GEdges) + 1);
+  GEdges[High(GEdges)] := st;
+  SetWindowLongPtrW(AWnd, GWLP_WNDPROC, LONG_PTR(@EdgeWndProc));
+end;
+
+{ Take the hook off AWnd. Only from the top of the chain: a proc subclassed above ours holds
+  ours as its original, and pulling ours out from under it would cut the chain. A hook that
+  cannot come off stays, released (Root 0) -- it answers like the window itself, because the
+  hit test asks the form, live, whether its zone is inside the client -- until WM_NCDESTROY. }
+procedure ReleaseEdge(st: PEdgeState);
+begin
+  st^.Root := 0;
+  if PtrUInt(GetWindowLongPtrW(st^.Wnd, GWLP_WNDPROC)) = PtrUInt(@EdgeWndProc) then
+  begin
+    SetWindowLongPtrW(st^.Wnd, GWLP_WNDPROC, LONG_PTR(st^.OrigProc));
+    DropEdge(st);
+  end;
+end;
+
+function EnumAdopt(AWnd: HWND; ARoot: LPARAM): BOOL; stdcall;
+begin
+  AdoptEdge(AWnd, HWND(ARoot));
+  Result := True;
+end;
+
+function EnumRelease(AWnd: HWND; AUnused: LPARAM): BOOL; stdcall;
+var st: PEdgeState;
+begin
+  st := EdgeOf(AWnd);
+  if st <> nil then ReleaseEdge(st);
+  Result := True;
+end;
+
+{ Every child of ARoot hooked (it adopts), or every child released (it does not). EnumChildWindows
+  walks the descendants, however deep. }
+procedure SyncEdges(ARoot: HWND; AAdopt: Boolean);
+var i: Integer;
+begin
+  if AAdopt then
+    EnumChildWindows(ARoot, @EnumAdopt, LPARAM(ARoot))
+  else
+    for i := High(GEdges) downto 0 do   // ReleaseEdge may swap-remove the entry at i
+      if (i <= High(GEdges)) and (GEdges[i]^.Root = ARoot) then
+        ReleaseEdge(GEdges[i]);
+end;
+
+const
+  EVENT_OBJECT_CREATE       = $8000;
+  EVENT_OBJECT_PARENTCHANGE = $800F;
+  WINEVENT_OUTOFCONTEXT     = 0;
+  OBJID_WINDOW_ID           = 0;
+  CHILDID_SELF_ID           = 0;
+
+type
+  TTyWinEventProc = procedure(AHook: THandle; AEvent: DWORD; AWnd: HWND; AObject, AChild: LONG;
+    AThread, ATime: DWORD); stdcall;
+
+// user32, XP and later; declared here under their own names so nothing clashes with a Windows
+// unit that declares them one day.
+function TySetWinEventHook(AMin, AMax: DWORD; AModule: HMODULE; AProc: TTyWinEventProc;
+  AProcess, AThread, AFlags: DWORD): THandle; stdcall; external 'user32.dll' name 'SetWinEventHook';
+function TyUnhookWinEvent(AHook: THandle): BOOL; stdcall; external 'user32.dll' name 'UnhookWinEvent';
+
+var
+  GCreateHook: THandle = 0;
+  GParentHook: THandle = 0;
+
+{ A window was created, or got a new parent, on this thread. Out of context: delivered from the
+  thread's message loop after the code that made the change has returned -- so after the LCL has
+  put its own window proc on a new handle, and ours goes on top of it, like everyone else's. }
+procedure EdgeWinEvent(AHook: THandle; AEvent: DWORD; AWnd: HWND; AObject, AChild: LONG;
+  AThread, ATime: DWORD); stdcall;
+var
+  root: HWND;
+  rs: PNcState;
+  st: PEdgeState;
+begin
+  if (AObject <> OBJID_WINDOW_ID) or (AChild <> CHILDID_SELF_ID) or (AWnd = 0) then Exit;
+  if not IsWindow(AWnd) then Exit;
+  if (GetWindowLongPtrW(AWnd, GWL_STYLE) and WS_CHILD) = 0 then Exit;   // a top-level is no one's child
+  root := GetAncestor(AWnd, GA_ROOT);
+  rs := FindState(root);
+  if (rs <> nil) and rs^.Adopting then
+  begin
+    AdoptEdge(AWnd, root);
+    EnumChildWindows(AWnd, @EnumAdopt, LPARAM(root));   // it may have brought children with it
+  end
+  else if AEvent = EVENT_OBJECT_PARENTCHANGE then
+  begin
+    // moved out of a form that adopts, into one that does not: the hooks come off
+    st := EdgeOf(AWnd);
+    if st <> nil then ReleaseEdge(st);
+    EnumChildWindows(AWnd, @EnumRelease, 0);
+  end;
+end;
+
+procedure EnsureEdgeHooks;
+begin
+  if GCreateHook = 0 then
+    GCreateHook := TySetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_CREATE, 0, @EdgeWinEvent,
+      GetCurrentProcessId, GetCurrentThreadId, WINEVENT_OUTOFCONTEXT);
+  if GParentHook = 0 then
+    GParentHook := TySetWinEventHook(EVENT_OBJECT_PARENTCHANGE, EVENT_OBJECT_PARENTCHANGE, 0,
+      @EdgeWinEvent, GetCurrentProcessId, GetCurrentThreadId, WINEVENT_OUTOFCONTEXT);
+end;
+
+function TyWin32EdgeHooked(AWnd: HWND): Boolean;
+var st: PEdgeState;
+begin
+  st := EdgeOf(AWnd);
+  Result := (st <> nil) and (st^.Root <> 0);
+end;
+
+function TyWin32EdgeHookCount: Integer;
+var i: Integer;
+begin
+  Result := 0;
+  for i := 0 to High(GEdges) do
+    if GEdges[i]^.Root <> 0 then Inc(Result);
+end;
+
 procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
   ABorderZone, ACaptionHeight: Integer; AMaximized, AAllowMaximize: Boolean;
-  ANoFrame: Boolean);
+  AModel: TTyNcFrameModel; ACaption, AZoneInClient: Boolean);
 var
   Wnd: HWND;
   st: PNcState;
+  topLevel: Boolean;
 begin
   if (AForm = nil) or (not AForm.HandleAllocated) then Exit;
   Wnd := AForm.Handle;
@@ -477,72 +654,25 @@ begin
     GStates[High(GStates)] := st;
     SetWindowLongPtr(Wnd, GWLP_WNDPROC, LONG_PTR(@NcWndProc));
   end;
-  // Refresh the live parameters the proc reads (Resizable / zone / caption height / edge-band colour).
+  // An embedded form (WS_CHILD) has no edges of its own to let through: it and its children are
+  // the HOST's children, adopted by the host.
+  topLevel := (GetWindowLongPtr(Wnd, GWL_STYLE) and WS_CHILD) = 0;
+  // Refresh the live parameters the proc reads (Resizable / zone / caption height / model).
   st^.Resizable := AResizable;
   st^.BorderZone := ABorderZone;
   st^.CaptionH := ACaptionHeight;
   st^.Maximized := AMaximized;
-  st^.NoFrame := ANoFrame;
+  st^.Model := AModel;
+  st^.ZoneInClient := AZoneInClient and topLevel;
+  // Hooked while the model puts the zone inside the client, maximized or not (so a maximize /
+  // restore does not take every hook off and put it back); a fixed or rolled-up window, or a
+  // model with the zone outside, has none.
+  st^.Adopting := topLevel and AResizable and (AModel in [nfmFullClient, nfmNoFrame]);
   if AForm.Monitor <> nil then
     st^.WorkArea := AForm.Monitor.WorkareaRect;   // LCL-sourced fallback for the maximized client pin
-  ApplyThickFrame(Wnd, AResizable, AAllowMaximize, ANoFrame);
-end;
-
-function EdgeWndProc(Wnd: HWND; Msg: UINT; WP: WPARAM; LP: LPARAM): LRESULT; stdcall;
-var
-  st: PEdgeState;
-  orig: WNDPROC;
-  pt: TPoint;
-  wr: TRect;
-begin
-  st := FindEdge(Wnd);
-  if st = nil then
-    Exit(DefWindowProc(Wnd, Msg, WP, LP));
-  orig := st^.OrigProc;
-  case Msg of
-    WM_NCHITTEST:
-      // lParam is a SCREEN point, so compare against the surface's screen rect directly. The
-      // decision itself is the pure TyEdgePassthrough, next to the other hit-test mappers and
-      // unit-tested there -- this proc only supplies the rect and the point.
-      if GetWindowRect(Wnd, @wr) then
-      begin
-        pt.X := SmallInt(LOWORD(DWORD(LP)));
-        pt.Y := SmallInt(HIWORD(DWORD(LP)));
-        if TyEdgePassthrough(wr, pt, st^.Zone, st^.Enabled) then
-          Exit(HTTRANSPARENT);   // "not mine" -> the system asks the form underneath
-      end;
-    WM_NCDESTROY:
-      begin
-        SetWindowLongPtr(Wnd, GWLP_WNDPROC, LONG_PTR(orig));
-        DropEdge(Wnd);
-        Exit(CallWindowProc(orig, Wnd, Msg, WP, LP));
-      end;
-  end;
-  Result := CallWindowProc(orig, Wnd, Msg, WP, LP);
-end;
-
-procedure TyWin32SetEdgePassthrough(AControl: TWinControl; AZone: Integer; AEnabled: Boolean);
-var
-  Wnd: HWND;
-  st: PEdgeState;
-begin
-  if (AControl = nil) or (not AControl.HandleAllocated) then Exit;
-  Wnd := AControl.Handle;
-  st := FindEdge(Wnd);
-  if st = nil then
-  begin
-    // Nothing to turn off and nothing installed: stay out of the window entirely, so a form
-    // that never uses the opt-out is byte-for-byte the window it was before.
-    if not AEnabled then Exit;
-    New(st);
-    st^.Wnd := Wnd;
-    st^.OrigProc := WNDPROC(GetWindowLongPtr(Wnd, GWLP_WNDPROC));
-    SetLength(GEdges, Length(GEdges) + 1);
-    GEdges[High(GEdges)] := st;
-    SetWindowLongPtr(Wnd, GWLP_WNDPROC, LONG_PTR(@EdgeWndProc));
-  end;
-  st^.Zone := AZone;
-  st^.Enabled := AEnabled;
+  ApplyThickFrame(Wnd, AResizable, AAllowMaximize, ACaption);
+  if st^.Adopting then EnsureEdgeHooks;
+  SyncEdges(Wnd, st^.Adopting);
 end;
 
 procedure TyWin32BeginTopResize(AForm: TCustomForm);
@@ -615,6 +745,27 @@ begin
   end;
 end;
 
+procedure FinalizeEdges;
+var i: Integer;
+begin
+  if GCreateHook <> 0 then TyUnhookWinEvent(GCreateHook);
+  if GParentHook <> 0 then TyUnhookWinEvent(GParentHook);
+  GCreateHook := 0;
+  GParentHook := 0;
+  // a window still up while the unit goes: no proc of ours left on top of it
+  for i := High(GEdges) downto 0 do
+    if i <= High(GEdges) then ReleaseEdge(GEdges[i]);
+  // Global atoms outlive the process; the one reference taken is given back -- unless a hook
+  // that could not come off still finds its state through it.
+  if (GEdgeAtom <> 0) and (Length(GEdges) = 0) then
+  begin
+    GlobalDeleteAtom(GEdgeAtom);
+    GEdgeAtom := 0;
+  end;
+end;
+
+finalization
+  FinalizeEdges;
 {$ENDIF}
 
 end.

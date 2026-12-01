@@ -87,13 +87,13 @@ function TyStartSystemMove(AForm: TCustomForm; AIncludeBlocking: Boolean = True)
 procedure TyDragMoveForm(AForm: TCustomForm; ALeft, ATop: Integer);
 procedure TyDragMoveFlush(AForm: TCustomForm);
 
-{ Win32 non-client resize band for a borderless self-drawn form (Aero snap / edge resize). No-op
-  off Win32. }
+{ Win32 non-client frame of a borderless self-drawn form (Aero snap / edge resize): AModel,
+  ACaption and AZoneInClient are what TyNcFrameFor (tyControls.WindowEffects) chose for it.
+  No-op off Win32. }
 procedure TyNcApplyResize(AForm: TCustomForm; AResizable: Boolean;
   ABorderZone, ACaptionHeight: Integer; AMaximized, AAllowMaximize: Boolean;
-  ANoFrame: Boolean = False);
+  AModel: TTyNcFrameModel; ACaption, AZoneInClient: Boolean);
 procedure TyNcBeginTopResize(AForm: TCustomForm);
-procedure TyNcSetEdgePassthrough(AControl: TWinControl; AZone: Integer; AEnabled: Boolean);
 
 { #304. Give a borderless top-level form a resize zone AZone px wide along its window's edges,
   where neither GTK nor Qt draws a frame to hold them. The widgetset shows the resize cursor
@@ -434,21 +434,18 @@ begin
 end;
 
 procedure TyNcApplyResize(AForm: TCustomForm; AResizable: Boolean;
-  ABorderZone, ACaptionHeight: Integer; AMaximized, AAllowMaximize: Boolean; ANoFrame: Boolean);
+  ABorderZone, ACaptionHeight: Integer; AMaximized, AAllowMaximize: Boolean;
+  AModel: TTyNcFrameModel; ACaption, AZoneInClient: Boolean);
 begin
   {$IFDEF LCLWin32}
-  TyWin32ApplyNcResize(AForm, AResizable, ABorderZone, ACaptionHeight, AMaximized, AAllowMaximize, ANoFrame);
+  TyWin32ApplyNcResize(AForm, AResizable, ABorderZone, ACaptionHeight, AMaximized, AAllowMaximize,
+    AModel, ACaption, AZoneInClient);
   {$ENDIF}
 end;
 
 procedure TyNcBeginTopResize(AForm: TCustomForm);
 begin
   {$IFDEF LCLWin32} TyWin32BeginTopResize(AForm); {$ENDIF}
-end;
-
-procedure TyNcSetEdgePassthrough(AControl: TWinControl; AZone: Integer; AEnabled: Boolean);
-begin
-  {$IFDEF LCLWin32} TyWin32SetEdgePassthrough(AControl, AZone, AEnabled); {$ENDIF}
 end;
 
 function TySetResizeEdges(AForm: TCustomForm; AZone: Integer;

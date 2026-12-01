@@ -5,10 +5,10 @@ unit test.form.nosurface;
 
   WHAT THE SURFACE DID BESIDES REACHING THE EDGE (#300 does that now). With window-shadow:false
   the client is the whole window, so the resize band is client area. A Surface covers every pixel
-  of it, so it answers HTTRANSPARENT there (TyWin32SetEdgePassthrough) to let the form's own
-  WM_NCHITTEST answer. A form without a Surface needs nothing of the kind: wherever no child
-  window covers its edge, the form itself is under the mouse; where a child covers it, the child
-  takes the mouse -- as a child at the edge of a Surface does. Nothing is inset, in any mode, as
+  of it, so it answered HTTRANSPARENT there to let the form's own WM_NCHITTEST answer. Since #313
+  every child window of the form does that (test.win32.fullclient), a Surface being one of them;
+  wherever no child window covers the edge, the form itself is under the mouse. Nothing is inset,
+  in any mode, as
   at c9b89401 (an inset tried here moved aligned controls and not the others, and moved the
   resizable dialogs that never had a Surface). The Win32-only part is under LCLWin32; the
   pictures and the erase colour hold everywhere.

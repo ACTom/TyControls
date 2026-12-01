@@ -85,6 +85,10 @@ const
   TyWindowMenuMaximizeIndex  = 2;
   TyWindowMenuSeparatorIndex = 3;
   TyWindowMenuCloseIndex     = 4;
+  { Posted to a TTyForm's window when what its frame model depends on changes under it (DWM
+    composition switched on / off, Vista / 7): the form chooses its model again (#313). Far above
+    the LCL's own CM_ numbers. }
+  CM_TYNCENVIRONMENTCHANGED = CM_BASE + $313;
 
 type
 
@@ -761,6 +765,9 @@ type
       must find wsNormal there (AdoptInitialWindowState). Once the window is up, WindowState says
       what the engine did. }
     procedure CMShowingChanged(var Message: TLMessage); message CM_SHOWINGCHANGED;
+    { #313: the frame model depends on DWM composition, which Vista / 7 can switch at run time;
+      tyControls.Win32WS posts this on WM_DWMCOMPOSITIONCHANGED (which the LCL never delivers). }
+    procedure CMTyNcEnvironmentChanged(var Message: TLMessage); message CM_TYNCENVIRONMENTCHANGED;
     { Re-derive the title bar's height AFTER LCL has scaled the form for a new monitor.
 
       a6256 removed the double application by DERIVING the height in HandleChangeBounds instead
@@ -933,19 +940,19 @@ function TyBorderHitEdges(AHit: TTyBorderHit): TTyWindowEdges;
 function TyEdgeResizeBounds(const AStart: TRect; AHit: TTyBorderHit; ADX, ADY,
   AMinWidth, AMinHeight: Integer): TRect;
 
-{ Win32's answer to the same problem the gutter solves on GTK/Qt, for the one mode where a gutter
-  cannot be used. With window-shadow:false the WM_NCCALCSIZE gives the client the WHOLE window
-  rect (anything less lets the OS legacy-paint a pale classic ring over the L/R/B bands), so the
-  alClient content host covers every pixel and the form is never hit-tested -- which is why such a
-  window could not be edge-resized with the mouse at all. Insetting the host instead would leave a
-  visible band of form background around it, so the host keeps its size and reports HTTRANSPARENT
-  in the band instead, handing the point down to the form.
+{ Win32's answer to the same problem the gutter solves on GTK/Qt. Wherever the WM_NCCALCSIZE gives
+  the client the WHOLE window rect (#313: Windows 10 and older by default; window-shadow: false
+  everywhere), a child window covering the window's outer zone takes the mouse before the form is
+  ever hit-tested, and the edge cannot be dragged. Insetting the children instead would leave a
+  visible band of form background around them, so every child window keeps its size and reports
+  HTTRANSPARENT in the zone, handing the point down to the form (tyControls.Win32WS, EdgeWndProc).
 
-  True = "not mine, ask the window underneath". ASurface and APt are in the SAME space (the caller
-  uses screen coords, because that is what WM_NCHITTEST's lParam carries).
+  ASurface is the FORM's window rect; True = "in the zone: not mine, ask the window underneath".
+  ASurface and APt are in the SAME space (the caller uses screen coords, because that is what
+  WM_NCHITTEST's lParam carries).
 
-  A host narrower than two zones is entirely band. That is deliberate and matches the OS: a window
-  shrunk to the sizing frame is all sizing frame. }
+  A window narrower than two zones is entirely zone. That is deliberate and matches the OS: a
+  window shrunk to the sizing frame is all sizing frame. }
 function TyEdgePassthrough(const ASurface: TRect; const APt: TPoint;
   AZone: Integer; AEnabled: Boolean): Boolean;
 { Which caption buttons a form's chrome shows, from the standard BorderIcons plus the
@@ -3959,6 +3966,12 @@ begin
   end;
 end;
 
+procedure TTyForm.CMTyNcEnvironmentChanged(var Message: TLMessage);
+begin
+  ApplyWindowEffects;    // the shadow's frame extension asks for composition too
+  ApplyResizeStrategy;
+end;
+
 procedure TTyForm.SetBorderIconsTy(AValue: TBorderIcons);
 begin
   inherited BorderIcons := AValue;
@@ -3986,7 +3999,12 @@ end;
 
 procedure TTyForm.ApplyResizeStrategy;
 {$IFDEF LCLWin32}
-var capH, zone: Integer; resiz, noFrame, maxed: Boolean; ctrl: TTyCustomStyleController;
+var
+  capH, zone: Integer;
+  resiz, maxed: Boolean;
+  ctrl: TTyCustomStyleController;
+  eff: TTyWindowEffect;
+  frame: TTyNcFrame;
 {$ENDIF}
 begin
   if csDesigning in ComponentState then Exit;   // never poke the window on the design surface
@@ -4004,33 +4022,20 @@ begin
     // minimum window height that would otherwise leave a content sliver under the title bar, and
     // a collapsed window needs no edge-resize anyway. Restored when unrolled.
     resiz := FResizable and not FRolledUp;
-    // window-shadow:false rides the NC strategy too: with DWM NC rendering disabled
-    // (ApplyWindowEffects), the L/R/B frame bands would be legacy-painted as a classic ring, so
-    // the NCCALCSIZE goes full-frame-eat while the opt-out is active. Same resolve (chrome style
-    // incl. StyleOverride) + same controller fallback as ApplyWindowEffects, so the two stay in
-    // lock-step across first show / theme switch / live override flip / maximize-restore.
+    { The frame model (#313) -- TyNcFrameFor holds the whole rule and why: no system frame on
+      Windows 10 and older, the top-only frame on 11 or when a theme asks for it
+      (window-frame: system), none and no WS_CAPTION with window-shadow: false, on XP, or with
+      composition off. The shadow and window-frame come from the same resolve (chrome style incl.
+      StyleOverride) and the same controller fallback as ApplyWindowEffects, so the two stay in
+      lock-step across first show / theme switch / live override flip / maximize-restore. }
     if FController <> nil then ctrl := FController else ctrl := TyDefaultController;
-    { XP has no DWM, so the frame it was keeping held a shadow that never arrived -- while the
-      OS legacy-painted its own Luna ring in those bands, and repainted a classic caption over
-      our chrome every time a dropdown stole activation. Full-frame-eat settles both (it is
-      what ApplyThickFrame keys its WS_CAPTION removal off) and costs nothing there: XP has
-      neither the shadow nor the snap gestures that mode gives up. Gated on the OS VERSION,
-      not on composition -- Vista/7 keep exactly the handling they have. }
-    noFrame := TyNcFullFrameEat(
-      TyResolveWindowEffect(ResolveChromeStyle(ctrl), False).Shadow,
-      TyOsLegacyNonClient);
+    eff := TyResolveWindowEffect(ResolveChromeStyle(ctrl), False);
     maxed := (FEngine <> nil) and FEngine.Maximized;
+    frame := TyNcFrameFor(TyOsFrameKind, TyDwmComposition, eff.Shadow, resiz, maxed, eff.FrameMode);
     TyNcApplyResize(Self, resiz, zone, capH,
       maxed,                                    // engine (work-area) maximize -> no NC inset
       CanMaximize and not FRolledUp,            // allow native maximize (WS_MAXIMIZEBOX): the button's presence
-      noFrame);
-    // The full-frame-eat above makes the resize band client area. A Surface covers every pixel
-    // of it, so without this the form is never hit-tested and the window cannot be edge-resized
-    // with the mouse at all; see TyWin32SetEdgePassthrough for the measurements and for why the
-    // band is not simply handed back to the OS. A form without a Surface needs nothing: it is
-    // itself under the mouse wherever no child window covers the band (#301).
-    if (FSurface <> nil) and FSurface.HandleAllocated then
-      TyNcSetEdgePassthrough(FSurface, zone, noFrame and resiz and not maxed);
+      frame.Model, frame.Caption, frame.ZoneInClient);
   end;
   {$ENDIF}
   {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
@@ -4470,7 +4475,7 @@ begin
   else
   begin
     ApplyWindowEffects;
-    ApplyResizeStrategy;   // the shadow opt-out changes the NC model too (full-frame-eat)
+    ApplyResizeStrategy;   // window-shadow / window-frame change the NC frame model too (#313)
     Invalidate;
   end;
 end;

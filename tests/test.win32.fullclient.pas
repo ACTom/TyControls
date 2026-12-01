@@ -1,0 +1,516 @@
+unit test.win32.fullclient;
+{$mode objfpc}{$H+}
+
+{ #313: on Windows 10 and older a TTyForm has no system frame -- its client is the whole window,
+  and the resize zone is the window's own outer BorderZone px, which every child window lets
+  through to the form.
+
+  HOW. Real windows, shown off screen (-4000,-4000) as the other suites do; the running Windows is
+  put through each frame model with the TyTestOsFrame seam (this machine is Windows 10, so the
+  default is the full-client model anyway). Hit tests are real WM_NCHITTEST messages sent to the
+  form's and the children's window procedures. What cannot be seen from here -- the DWM shadow,
+  the border line, a real drag -- is checked on a real desktop by the probe in the report. }
+
+interface
+
+uses
+  Classes, SysUtils, fpcunit, testregistry;
+
+{$IFDEF LCLWin32}
+type
+  TWin32FullClientTest = class(TTestCase)
+  private
+    FForms: TList;
+    procedure Pump;
+    function NewForm(const ACss: string = ''; AShow: Boolean = True): TObject;
+    procedure UseOs(AKind: Integer; AComposition: Boolean);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestOnWindows10TheClientIsTheWholeWindow;
+    procedure TestOnWindows11TheTopOnlyInsetStays;
+    procedure TestWindowFrameSystemBringsTheFrameBack;
+    procedure TestVista7FramesOrDropsTheCaptionByComposition;
+    procedure TestTheFormAnswersTheEdgeCodesFromInside;
+    procedure TestAChildLetsTheZoneThroughAndKeepsTheRest;
+    procedure TestAChildWithTheMouseCapturedKeepsTheZone;
+    procedure TestAChildCreatedLaterDeepInsideIsCovered;
+    procedure TestARecreatedHandleIsCovered;
+    procedure TestAHandleMovedInIsCoveredAndMovedOutIsReleased;
+    procedure TestLeavingTheModelTakesTheHooksOff;
+    procedure TestMaximizedAndFixedWindowsHaveNoZone;
+    procedure TestDestroyingTheFormLeavesNoHook;
+    procedure TestAnEmbeddedTyFormIsTheHostsChild;
+    procedure TestTop11ModelHooksNothing;
+  end;
+{$ENDIF}
+
+implementation
+
+{$IFDEF LCLWin32}
+uses
+  Windows, Types, Controls, Forms, StdCtrls, ExtCtrls,
+  tyControls.Types, tyControls.Form, tyControls.WindowEffects, tyControls.Win32WS;
+
+type
+  TFcForm = class(TTyForm)
+  public
+    function Zone: Integer;
+  end;
+
+function TFcForm.Zone: Integer;
+begin
+  Result := FEngine.BorderZonePx;
+end;
+
+procedure TWin32FullClientTest.Pump;
+var i: Integer;
+begin
+  for i := 1 to 3 do Application.ProcessMessages;
+end;
+
+procedure TWin32FullClientTest.UseOs(AKind: Integer; AComposition: Boolean);
+begin
+  TyTestOsFrame.Active := True;
+  TyTestOsFrame.Kind := TTyOsFrameKind(AKind);
+  TyTestOsFrame.Composition := AComposition;
+end;
+
+procedure TWin32FullClientTest.SetUp;
+begin
+  FForms := TList.Create;
+  UseOs(Ord(ofkThinFrame), True);   // Windows 10, whatever this machine is
+end;
+
+procedure TWin32FullClientTest.TearDown;
+var i: Integer;
+begin
+  for i := FForms.Count - 1 downto 0 do
+    TObject(FForms[i]).Free;
+  FForms.Free;
+  Pump;
+  TyTestOsFrame.Active := False;
+end;
+
+function TWin32FullClientTest.NewForm(const ACss: string; AShow: Boolean): TObject;
+var f: TFcForm;
+begin
+  f := TFcForm.CreateNew(nil);
+  FForms.Add(f);
+  if ACss <> '' then f.StyleOverride := ACss;
+  f.SetBounds(-4000, -4000, 460, 300);
+  if AShow then
+  begin
+    f.Visible := True;
+    Pump;
+  end;
+  Result := f;
+end;
+
+function WinRect(AWnd: HWND): TRect;
+var r: Windows.RECT;
+begin
+  GetWindowRect(AWnd, @r);
+  Result := Rect(r.Left, r.Top, r.Right, r.Bottom);
+end;
+
+function ClientSize(AWnd: HWND): TPoint;
+var r: Windows.RECT;
+begin
+  GetClientRect(AWnd, @r);
+  Result := Point(r.Right - r.Left, r.Bottom - r.Top);
+end;
+
+function ClientTopOnScreen(AWnd: HWND): Integer;
+var p: Windows.POINT;
+begin
+  p.X := 0;
+  p.Y := 0;
+  Windows.ClientToScreen(AWnd, p);
+  Result := p.Y;
+end;
+
+function HasStyle(AWnd: HWND; AStyle: PtrInt): Boolean;
+begin
+  Result := (GetWindowLongPtr(AWnd, GWL_STYLE) and AStyle) = AStyle;
+end;
+
+{ WM_NCHITTEST sent to AWnd for the point (AX, AY) of AForm's WINDOW (not client). }
+function HitAt(AWnd, AForm: HWND; AX, AY: Integer): LRESULT;
+var r: TRect;
+begin
+  r := WinRect(AForm);
+  Result := SendMessage(AWnd, WM_NCHITTEST, 0,
+    LPARAM(DWORD(Word(SmallInt(r.Left + AX))) or (DWORD(Word(SmallInt(r.Top + AY))) shl 16)));
+end;
+
+function AddPanel(AParent: TWinControl): TPanel;
+begin
+  Result := TPanel.Create(AParent);
+  Result.BevelOuter := bvNone;
+  Result.Align := alClient;
+  Result.Parent := AParent;
+  Result.HandleNeeded;
+end;
+
+procedure TWin32FullClientTest.TestOnWindows10TheClientIsTheWholeWindow;
+var
+  f: TFcForm;
+  r: TRect;
+  c: TPoint;
+begin
+  // Red if the full-client branch of WM_NCCALCSIZE goes (the top-only inset comes back), or if
+  // WS_CAPTION is dropped from the model (no snap, no maximize from the shell).
+  f := TFcForm(NewForm);
+  r := WinRect(f.Handle);
+  c := ClientSize(f.Handle);
+  AssertEquals('client width = window width', r.Width, c.X);
+  AssertEquals('client height = window height', r.Height, c.Y);
+  AssertEquals('LCL agrees', f.Width, f.ClientWidth);
+  AssertTrue('WS_THICKFRAME kept (the native resize loop)', HasStyle(f.Handle, WS_THICKFRAME));
+  AssertTrue('WS_CAPTION kept (shadow, snap)', HasStyle(f.Handle, WS_CAPTION));
+end;
+
+procedure TWin32FullClientTest.TestOnWindows11TheTopOnlyInsetStays;
+var
+  f: TFcForm;
+  r: TRect;
+  c: TPoint;
+begin
+  // Red if Windows 11 is given the full-client model (it would lose its outer resize zone).
+  UseOs(Ord(ofkHiddenBorder), True);
+  f := TFcForm(NewForm);
+  r := WinRect(f.Handle);
+  c := ClientSize(f.Handle);
+  AssertTrue('the sides are inset', c.X < r.Width);
+  AssertTrue('the bottom is inset', c.Y < r.Height);
+  AssertEquals('the top is not', r.Top, ClientTopOnScreen(f.Handle));
+  AssertTrue('WS_CAPTION', HasStyle(f.Handle, WS_CAPTION));
+end;
+
+procedure TWin32FullClientTest.TestWindowFrameSystemBringsTheFrameBack;
+var
+  f: TFcForm;
+  r: TRect;
+  c: TPoint;
+begin
+  // Red if window-frame: system is not honoured through StyleOverride, or not live.
+  f := TFcForm(NewForm('window-frame: system'));
+  r := WinRect(f.Handle);
+  c := ClientSize(f.Handle);
+  AssertTrue('system: the sides are inset', c.X < r.Width);
+  AssertEquals('system: the top is not', r.Top, ClientTopOnScreen(f.Handle));
+  f.StyleOverride := 'window-frame: auto';
+  Pump;
+  r := WinRect(f.Handle);
+  c := ClientSize(f.Handle);
+  AssertEquals('auto again, live: the whole window', r.Width, c.X);
+end;
+
+procedure TWin32FullClientTest.TestVista7FramesOrDropsTheCaptionByComposition;
+var
+  f: TFcForm;
+  r: TRect;
+  c: TPoint;
+begin
+  // Red if Vista / 7 keep their glass frame by default, if composition off keeps WS_CAPTION
+  // (legacy painting would draw a classic caption over ours), or if window-frame: system there
+  // stops framing the top too.
+  UseOs(Ord(ofkAeroGlass), True);
+  f := TFcForm(NewForm);
+  AssertEquals('7, composition on: the whole window', WinRect(f.Handle).Width, ClientSize(f.Handle).X);
+  AssertTrue('7, composition on: WS_CAPTION', HasStyle(f.Handle, WS_CAPTION));
+
+  UseOs(Ord(ofkAeroGlass), False);
+  f.Perform(CM_TYNCENVIRONMENTCHANGED, 0, 0);   // what WM_DWMCOMPOSITIONCHANGED posts
+  Pump;
+  AssertEquals('7, composition off: still the whole window', WinRect(f.Handle).Width, ClientSize(f.Handle).X);
+  AssertFalse('7, composition off: no WS_CAPTION', HasStyle(f.Handle, WS_CAPTION));
+  AssertTrue('7, composition off: still resizable', HasStyle(f.Handle, WS_THICKFRAME));
+
+  UseOs(Ord(ofkAeroGlass), True);
+  f.StyleOverride := 'window-frame: system';
+  Pump;
+  r := WinRect(f.Handle);
+  c := ClientSize(f.Handle);
+  AssertTrue('7, system: the top is framed too', ClientTopOnScreen(f.Handle) > r.Top);
+  AssertTrue('7, system: the sides', c.X < r.Width);
+  AssertFalse('7, system: no WS_CAPTION (it would paint a caption above ours)', HasStyle(f.Handle, WS_CAPTION));
+end;
+
+procedure TWin32FullClientTest.TestTheFormAnswersTheEdgeCodesFromInside;
+var
+  f: TFcForm;
+  w, h, z: Integer;
+begin
+  // Red if the form's hit test asks the system first in the full-client model and keeps a
+  // phantom answer, or stops mapping its own outer zone.
+  f := TFcForm(NewForm);
+  w := f.Width;
+  h := f.Height;
+  z := f.Zone;
+  AssertTrue('setup: a zone', z > 0);
+  AssertEquals('left', HTLEFT, HitAt(f.Handle, f.Handle, 0, h div 2));
+  AssertEquals('left, last px of the zone', HTLEFT, HitAt(f.Handle, f.Handle, z - 1, h div 2));
+  AssertEquals('right', HTRIGHT, HitAt(f.Handle, f.Handle, w - 1, h div 2));
+  AssertEquals('top', HTTOP, HitAt(f.Handle, f.Handle, w div 2, 0));
+  AssertEquals('bottom', HTBOTTOM, HitAt(f.Handle, f.Handle, w div 2, h - 1));
+  AssertEquals('top-left', HTTOPLEFT, HitAt(f.Handle, f.Handle, 0, 0));
+  AssertEquals('top-right', HTTOPRIGHT, HitAt(f.Handle, f.Handle, w - 1, 0));
+  AssertEquals('bottom-left', HTBOTTOMLEFT, HitAt(f.Handle, f.Handle, 0, h - 1));
+  AssertEquals('bottom-right', HTBOTTOMRIGHT, HitAt(f.Handle, f.Handle, w - 1, h - 1));
+  AssertEquals('just off the zone', HTCLIENT, HitAt(f.Handle, f.Handle, z, h div 2));
+end;
+
+procedure TWin32FullClientTest.TestAChildLetsTheZoneThroughAndKeepsTheRest;
+var
+  f: TFcForm;
+  p, inner: TPanel;
+  w, h, z: Integer;
+begin
+  // Red if the children are not hooked when the model is applied (the zone over them is theirs
+  // and nothing resizes), or if they let through points off the zone (clicks stop reaching them).
+  f := TFcForm(NewForm('', False));
+  p := AddPanel(f);            // present when the model is first applied, at the show
+  inner := AddPanel(p);
+  f.Visible := True;
+  Pump;
+  w := f.Width;
+  h := f.Height;
+  z := f.Zone;
+  AssertTrue('setup: the inner panel covers the right edge',
+    WinRect(inner.Handle).Right = WinRect(f.Handle).Right);
+  AssertTrue('hooked', TyWin32EdgeHooked(inner.Handle));
+  AssertEquals('right edge: through', HTTRANSPARENT, HitAt(inner.Handle, f.Handle, w - 1, h div 2));
+  AssertEquals('left edge: through', HTTRANSPARENT, HitAt(inner.Handle, f.Handle, 0, h div 2));
+  AssertEquals('bottom-right: through', HTTRANSPARENT, HitAt(inner.Handle, f.Handle, w - 1, h - 1));
+  AssertEquals('top edge: through', HTTRANSPARENT, HitAt(p.Handle, f.Handle, w div 2, 0));
+  AssertEquals('off the zone: the child''s', HTCLIENT, HitAt(inner.Handle, f.Handle, z, h div 2));
+  AssertEquals('the middle: the child''s', HTCLIENT, HitAt(inner.Handle, f.Handle, w div 2, h div 2));
+end;
+
+procedure TWin32FullClientTest.TestAChildWithTheMouseCapturedKeepsTheZone;
+var
+  f: TFcForm;
+  p: TPanel;
+begin
+  // Red if the capture check goes: a drag that began in a child (a selection) and crosses the
+  // edge would be handed to the form halfway.
+  f := TFcForm(NewForm);
+  p := AddPanel(f);
+  Pump;
+  Windows.SetCapture(p.Handle);
+  try
+    AssertEquals('captured: the child''s', HTCLIENT, HitAt(p.Handle, f.Handle, f.Width - 1, f.Height div 2));
+  finally
+    Windows.ReleaseCapture;
+  end;
+  AssertEquals('released: through again', HTTRANSPARENT, HitAt(p.Handle, f.Handle, f.Width - 1, f.Height div 2));
+end;
+
+procedure TWin32FullClientTest.TestAChildCreatedLaterDeepInsideIsCovered;
+var
+  f: TFcForm;
+  p, inner: TPanel;
+  e: TEdit;
+begin
+  // Red if creation is not watched (EVENT_OBJECT_CREATE): only what existed at the apply would
+  // let the zone through.
+  f := TFcForm(NewForm);
+  p := AddPanel(f);
+  Pump;
+  inner := AddPanel(p);
+  e := TEdit.Create(f);
+  e.Parent := inner;
+  e.AutoSize := False;
+  e.SetBounds(inner.ClientWidth - 120, 40, 120, 24);
+  e.HandleNeeded;
+  Pump;
+  AssertTrue('the panel made after the apply', TyWin32EdgeHooked(inner.Handle));
+  AssertTrue('the edit inside it', TyWin32EdgeHooked(e.Handle));
+  AssertEquals('the edit''s outer pixel: through', HTTRANSPARENT,
+    HitAt(e.Handle, f.Handle, f.Width - 1, WinRect(e.Handle).Top - WinRect(f.Handle).Top + 5));
+  AssertEquals('the edit''s body: the edit''s', HTCLIENT,
+    HitAt(e.Handle, f.Handle, f.Width - 60, WinRect(e.Handle).Top - WinRect(f.Handle).Top + 5));
+end;
+
+procedure TWin32FullClientTest.TestARecreatedHandleIsCovered;
+var
+  f: TFcForm;
+  e: TEdit;
+  old: HWND;
+begin
+  // Red if a recreated handle is not picked up (the hook dies with the old one).
+  f := TFcForm(NewForm);
+  e := TEdit.Create(f);
+  e.Parent := f;
+  e.SetBounds(f.ClientWidth - 120, 40, 120, 24);
+  e.HandleNeeded;
+  Pump;
+  old := e.Handle;
+  AssertTrue('setup: hooked', TyWin32EdgeHooked(old));
+  RecreateWnd(e);
+  e.HandleNeeded;
+  Pump;
+  AssertTrue('a new handle', e.Handle <> old);
+  AssertTrue('the new handle is hooked', TyWin32EdgeHooked(e.Handle));
+  AssertFalse('the old one is gone from the list', TyWin32EdgeHooked(old));
+end;
+
+procedure TWin32FullClientTest.TestAHandleMovedInIsCoveredAndMovedOutIsReleased;
+var
+  f: TFcForm;
+  other: TForm;
+  p: TPanel;
+  e: TEdit;
+begin
+  // Red if a live handle moved in with SetParent is not caught (the LCL itself recreates the
+  // handle on a re-parent, but ParentWindow and foreign code do not), or if one moved out keeps
+  // the hook.
+  f := TFcForm(NewForm);
+  p := AddPanel(f);
+  other := TForm.CreateNew(nil);
+  FForms.Add(other);
+  other.SetBounds(-4000, -3000, 300, 200);
+  other.Visible := True;
+  e := TEdit.Create(other);
+  e.Parent := other;
+  e.HandleNeeded;
+  Pump;
+  AssertFalse('setup: not hooked on a plain form', TyWin32EdgeHooked(e.Handle));
+  Windows.SetParent(e.Handle, p.Handle);
+  Pump;
+  AssertTrue('moved in: hooked', TyWin32EdgeHooked(e.Handle));
+  Windows.SetParent(e.Handle, other.Handle);
+  Pump;
+  AssertFalse('moved out: released', TyWin32EdgeHooked(e.Handle));
+end;
+
+procedure TWin32FullClientTest.TestLeavingTheModelTakesTheHooksOff;
+var
+  f: TFcForm;
+  p: TPanel;
+begin
+  // Red if leaving the full-client model leaves the children hooked, or coming back does not
+  // hook them again.
+  f := TFcForm(NewForm);
+  p := AddPanel(f);
+  Pump;
+  f.Resizable := False;
+  f.Resizable := True;
+  AssertTrue('setup: hooked', TyWin32EdgeHooked(p.Handle));
+  f.StyleOverride := 'window-frame: system';
+  Pump;
+  AssertFalse('system frame: released', TyWin32EdgeHooked(p.Handle));
+  f.StyleOverride := '';
+  Pump;
+  AssertTrue('auto: hooked again', TyWin32EdgeHooked(p.Handle));
+  f.Resizable := False;
+  AssertFalse('fixed: released', TyWin32EdgeHooked(p.Handle));
+  AssertTrue('fixed: the child keeps its edge', HTTRANSPARENT <> HitAt(p.Handle, f.Handle, f.Width - 1, f.Height div 2));
+  f.Resizable := True;
+  AssertTrue('resizable: hooked again', TyWin32EdgeHooked(p.Handle));
+end;
+
+procedure TWin32FullClientTest.TestMaximizedAndFixedWindowsHaveNoZone;
+var
+  f: TFcForm;
+  p: TPanel;
+
+  function RightMid(AWnd: HWND): LRESULT;
+  var r: TRect;
+  begin
+    r := WinRect(f.Handle);
+    Result := HitAt(AWnd, f.Handle, r.Width - 1, r.Height div 2);
+  end;
+
+begin
+  // Red if a maximized or fixed window keeps the zone (its outer pixels would resize nothing,
+  // or a maximized window's edge would start a resize).
+  f := TFcForm(NewForm);
+  p := AddPanel(f);
+  Pump;
+  f.WindowState := wsMaximized;
+  Pump;
+  AssertTrue('setup: maximized', f.WindowState = wsMaximized);
+  AssertTrue('maximized: the child keeps the edge', HTTRANSPARENT <> RightMid(p.Handle));
+  AssertTrue('maximized: the form answers no edge code', RightMid(f.Handle) in [HTCLIENT, HTCAPTION]);
+  f.WindowState := wsNormal;
+  Pump;
+  AssertEquals('restored: through again', HTTRANSPARENT, RightMid(p.Handle));
+  AssertEquals('restored: the form''s edge', HTRIGHT, RightMid(f.Handle));
+  f.Resizable := False;
+  AssertTrue('fixed: the form answers no edge code', RightMid(f.Handle) in [HTCLIENT, HTCAPTION]);
+end;
+
+procedure TWin32FullClientTest.TestDestroyingTheFormLeavesNoHook;
+var
+  f: TFcForm;
+  p, inner: TPanel;
+  before: Integer;
+begin
+  // Red if a destroyed child's hook state is not dropped (a stale entry, a dangling window).
+  before := TyWin32EdgeHookCount;
+  f := TFcForm(NewForm);
+  p := AddPanel(f);
+  inner := AddPanel(p);
+  Pump;
+  AssertTrue('setup: hooked', TyWin32EdgeHooked(inner.Handle));
+  AssertTrue('setup: counted', TyWin32EdgeHookCount >= before + 2);
+  inner.Free;                       // a child first
+  AssertEquals('one child gone', before + 1, TyWin32EdgeHookCount);
+  FForms.Remove(f);
+  f.Free;                           // then the form with the rest
+  Pump;
+  AssertEquals('nothing left', before, TyWin32EdgeHookCount);
+end;
+
+procedure TWin32FullClientTest.TestAnEmbeddedTyFormIsTheHostsChild;
+var
+  host: TFcForm;
+  p: TPanel;
+  inner: TFcForm;
+  innerPanel: TPanel;
+begin
+  // Red if an embedded TTyForm's own model is taken for the host's: its children must let the
+  // HOST's zone through, and only that.
+  host := TFcForm(NewForm);
+  p := AddPanel(host);
+  inner := TFcForm.CreateNew(nil);
+  FForms.Insert(0, inner);   // freed after the host has let go of it
+  inner.Parent := p;
+  inner.BorderStyle := bsNone;
+  inner.Align := alRight;
+  inner.Width := 150;
+  inner.Visible := True;
+  innerPanel := AddPanel(inner);
+  Pump;
+  AssertTrue('setup: the embedded form is a child window', HasStyle(inner.Handle, WS_CHILD));
+  AssertTrue('the embedded form is hooked by the host', TyWin32EdgeHooked(inner.Handle));
+  AssertTrue('and its child', TyWin32EdgeHooked(innerPanel.Handle));
+  AssertEquals('the host''s right edge: through', HTTRANSPARENT,
+    HitAt(innerPanel.Handle, host.Handle, host.Width - 1, host.Height div 2));
+  AssertTrue('the embedded form''s own left edge, mid-host: the child''s',
+    HTTRANSPARENT <> HitAt(innerPanel.Handle, host.Handle, host.Width - 150, host.Height div 2));
+  inner.Parent := nil;
+end;
+
+procedure TWin32FullClientTest.TestTop11ModelHooksNothing;
+var
+  f: TFcForm;
+  p: TPanel;
+begin
+  // Red if the hooks go on where the zone is outside the window (11): every child would pay for
+  // a check that never answers.
+  UseOs(Ord(ofkHiddenBorder), True);
+  f := TFcForm(NewForm);
+  p := AddPanel(f);
+  Pump;
+  AssertFalse('11: not hooked', TyWin32EdgeHooked(p.Handle));
+end;
+
+initialization
+  RegisterTest(TWin32FullClientTest);
+{$ENDIF}
+end.

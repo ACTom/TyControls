@@ -481,8 +481,9 @@ end;
 procedure TWin32ClientBufferTest.TestASmallResizeReusesTheBitmap;
 var
   f: TBufForm;
-  cr: Windows.RECT;
+  cr, wr: Windows.RECT;
   before, after: TSize;
+  grownBy: Integer;
 begin
   // Red if the bitmap is made again at every size change (each step of an edge drag).
   f := TBufForm(NewForm(True));
@@ -491,12 +492,17 @@ begin
   Windows.GetClientRect(f.Handle, @cr);
   AssertTrue(Format('setup: room to grow (%dx%d in %dx%d)', [cr.Right, cr.Bottom, before.cx, before.cy]),
     (before.cx >= cr.Right + 3) and (before.cy >= cr.Bottom + 20));
-  f.SetBounds(-4000, -4000, f.Width + 3, f.Height + 20);
+  // The window, not the LCL's Width / Height: those are worked out from the window style and
+  // differ from the window rect by the caption the style says it has.
+  grownBy := cr.Bottom;
+  Windows.GetWindowRect(f.Handle, @wr);
+  Windows.SetWindowPos(f.Handle, 0, 0, 0, wr.Right - wr.Left + 3, wr.Bottom - wr.Top + 20,
+    SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
   Pump;
   PaintNow(f);
   Windows.GetClientRect(f.Handle, @cr);
   after := TyWin32PaintBufferSize(f.Handle);
-  AssertTrue('setup: the client grew', cr.Bottom > 292);
+  AssertEquals('setup: the client grew', grownBy + 20, cr.Bottom);
   AssertEquals('the same bitmap: width', before.cx, after.cx);
   AssertEquals('the same bitmap: height', before.cy, after.cy);
   AssertEquals('and the new last row is painted', Hex(Rgb24(cBg)),

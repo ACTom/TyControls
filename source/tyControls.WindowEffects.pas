@@ -12,8 +12,11 @@ unit tyControls.WindowEffects;
     shadow WITHOUT the WS_THICKFRAME activation-coloured 1px edge ring (Win10's equivalent of
     the Win11 COLOR_NONE fix; DWMWA_BORDER_COLOR is a no-op < Win11); XP -> square, no shadow.
     window-shadow: false -> DWMWA_NCRENDERING_POLICY=DISABLED, because on a RESIZABLE form the
-    shadow is the STANDARD DWM frame shadow (left/right/bottom stay real frame under the
-    top-only WM_NCCALCSIZE) and no margins call can remove that one — see ApplyWindows.
+    shadow is the STANDARD DWM frame shadow of a WS_THICKFRAME window and no margins call can
+    remove that one — see ApplyWindows.
+  - Which frame a Win32 window keeps at all (#313) is decided here too, as a pure rule
+    (TyNcFrameFor) on what the running Windows can do (TyOsFrameKind / TyDwmComposition), and
+    carried out by tyControls.Win32WS.
   - macOS (Cocoa): the window is a titled one with the system's own corners and shadow
     (TTyForm.ApplyWindowFrame), so only NSWindow.hasShadow and the light/dark NSAppearance
     are set, by tyControls.CocoaWS through TyApplyWindowAppearance.
@@ -36,6 +39,8 @@ type
     { Whether the window's own background is dark, so the frame the system draws around it (on
       macOS the hairline border and the traffic lights) is drawn for a dark window too. }
     DarkAppearance: Boolean;
+    { window-frame (#313): wfmSystem asks for the system's frame back; Windows only. }
+    FrameMode: TTyWindowFrameMode;
   end;
 
 const
@@ -53,29 +58,62 @@ function TyResolveWindowEffect(const AStyle: TTyStyleSet; AMaximized: Boolean): 
   top-level windows, which is NOT what we want for opt-out/maximize.) Exposed for testing. }
 function TyRadiusToCornerPref(ARadiusPx: Integer; AMaximized: Boolean): Integer;
 
+type
+  { What the running Windows does with a resizable window's sizing frame (#313). }
+  TTyOsFrameKind = (
+    ofkNoDwm,         // XP / Server 2003: no DWM, the frame is legacy-painted
+    ofkAeroGlass,     // Vista / 7: the thick glass frame; composition can be switched off
+    ofkThinFrame,     // 8 / 8.1 / 10: a 1 px line in the system's colour, which cannot be hidden
+    ofkHiddenBorder); // 11: DWMWA_BORDER_COLOR hides that line
+
+  { The frame model for one window, and the two things that follow from it. }
+  TTyNcFrame = record
+    Model: TTyNcFrameModel;
+    Caption: Boolean;       // WS_CAPTION instead of WS_POPUP: the shell's snap / maximise / animations
+    ZoneInClient: Boolean;  // the resize zone lies inside the client: child windows let it through
+  end;
+
 { True only on Windows versions with NO DWM AT ALL -- XP / Server 2003 (major < 6), where the
-  non-client area is always legacy-painted. Deliberately NOT "is composition enabled": Vista and
-  Win7 can have it switched off at runtime, and those are versions whose frame handling is
-  already settled and must not move. False on every non-Windows build. }
+  non-client area is always legacy-painted. False on every non-Windows build. }
 function TyOsLegacyNonClient: Boolean;
 
-{ Whether the Win32 non-client calc should eat the WHOLE frame rather than only the top.
+{ Which of the four kinds of frame handling the running Windows has. Windows 11 is told apart by
+  the build RtlGetVersion reports (>= 22000), looked up at run time: GetVersion and the RTL's
+  Win32BuildNumber are capped by the manifest (an exe without one reads 6.2 / 9200 even on 11),
+  and ntdll is not imported statically on purpose (see tyControls.Win32WS). When the build cannot
+  be read the answer is ofkThinFrame -- the side measured to work on 10, which on 11 merely loses
+  the outer resize zone. ofkThinFrame off Windows. Honours TyTestOsFrame. }
+function TyOsFrameKind: TTyOsFrameKind;
 
-  The frame is kept for exactly ONE reason: it is what the DWM hangs the shadow on. On a
-  version with no DWM the frame buys nothing and COSTS something -- the left/right/bottom bands
-  stay real frame and the OS legacy-paints its own ring in them (on XP, the Luna blue border),
-  and a WS_CAPTION window additionally gets its classic caption repainted over our chrome every
-  time a menu or dropdown steals activation. Eating the whole frame is what ApplyThickFrame
-  keys its WS_CAPTION removal off, so one flag settles both.
+{ DwmIsCompositionEnabled -- always True on 8 and later, switchable on Vista / 7. False without
+  DWM and off Windows. Honours TyTestOsFrame. }
+function TyDwmComposition: Boolean;
 
-  Full-frame-eat has two costs, and BOTH are things XP does not have: the DWM shadow, and the
-  shell's Aero Snap / native maximize (which need the WS_CAPTION this mode strips). That is
-  why it is the right trade on XP specifically -- and why the gate is the OS version and not
-  "is composition on". Vista and Win7 can run with composition off yet still have a DWM frame
-  and snap to lose; their handling is settled and this must not touch it.
+{ The frame model of a TTyForm's window -- the whole Win32 non-client policy in one pure
+  function, every input explicit so the table is pinned by tests (test.windoweffects).
 
-  Pure, so the rule is pinned rather than inferred from the platform code that reads it. }
-function TyNcFullFrameEat(AShadowWanted, ALegacyNonClient: Boolean): Boolean;
+  The frame was kept for what the DWM hangs on it: the shadow, the native resize loop, Aero Snap
+  and maximise. Measured on Windows 10 19044 (#313): with the client grown over the whole window
+  (WM_NCCALCSIZE returning 0) and WS_THICKFRAME + WS_CAPTION kept, the DWM draws the SAME shadow
+  pixels, the system still runs its resize loop on the edge codes the form's WM_NCHITTEST
+  answers, and snap and maximise still work -- while the 1 px border line the system draws on
+  8 / 10 is gone, as is the glass frame of Vista / 7. What the window loses is the resize zone
+  OUTSIDE it: its outer AZone px take that role, and child windows there let the mouse through
+  (ZoneInClient). So:
+    - window-shadow: false, or no DWM (XP): nfmNoFrame. The DWM NC rendering is off (or absent),
+      so whatever frame is left is legacy-painted, and a WS_CAPTION window gets a classic caption
+      painted over ours on every activation change: no frame, no WS_CAPTION.
+    - window-frame: system: today's model -- nfmTopOnly, or nfmSystemFrame on Vista / 7 (whose
+      thick frame would leave a bare top next to glass sides).
+    - auto on 11: nfmTopOnly. The system hides the line itself (DWMWA_BORDER_COLOR) and the zone
+      stays outside the window.
+    - auto on Vista..10 with composition on: nfmFullClient.
+    - auto on Vista / 7 with composition OFF: nfmNoFrame, for the reason XP has it -- legacy
+      painting would draw a classic caption over ours. (8 and later cannot turn it off.)
+  AResizable False (fixed or rolled up) keeps the model but takes the caption and the zone away;
+  AMaximized takes the zone away (a maximised window has no edges to drag). }
+function TyNcFrameFor(AOs: TTyOsFrameKind; AComposition, AShadow, AResizable, AMaximized: Boolean;
+  AMode: TTyWindowFrameMode): TTyNcFrame;
 
 { Apply rounded corners + native shadow to AForm's window per platform/widgetset.
   Safe to call repeatedly and when AForm has no handle (no-op). Never raises. }
@@ -90,6 +128,15 @@ var
     decisions from them. }
   TyLastWindowEffect: TTyWindowEffect;
   TyWindowEffectApplies: Cardinal = 0;
+
+  { TEST SEAM (#313). While Active, TyOsFrameKind and TyDwmComposition answer Kind and
+    Composition instead of asking Windows, so a real window on this machine can be put through
+    every model. Library code must never write it. }
+  TyTestOsFrame: record
+    Active: Boolean;
+    Kind: TTyOsFrameKind;
+    Composition: Boolean;
+  end;
 
 { True when AControl's window is an OS-resizable, non-maximized window (WS_THICKFRAME on Windows;
   False on other platforms). }
@@ -148,11 +195,29 @@ begin
   else
     Result.BorderColorRGB := TyDwmColorNone;
   Result.DarkAppearance := DarkStyle(AStyle);
+  if tpWindowFrame in AStyle.Present then Result.FrameMode := AStyle.WindowFrame
+  else Result.FrameMode := wfmAuto;
 end;
 
-function TyNcFullFrameEat(AShadowWanted, ALegacyNonClient: Boolean): Boolean;
+function TyNcFrameFor(AOs: TTyOsFrameKind; AComposition, AShadow, AResizable, AMaximized: Boolean;
+  AMode: TTyWindowFrameMode): TTyNcFrame;
 begin
-  Result := (not AShadowWanted) or ALegacyNonClient;
+  if (not AShadow) or (AOs = ofkNoDwm) then
+    Result.Model := nfmNoFrame
+  else if AMode = wfmSystem then
+  begin
+    if AOs = ofkAeroGlass then Result.Model := nfmSystemFrame
+    else Result.Model := nfmTopOnly;
+  end
+  else if AOs = ofkHiddenBorder then
+    Result.Model := nfmTopOnly
+  else if AComposition then
+    Result.Model := nfmFullClient
+  else
+    Result.Model := nfmNoFrame;
+  Result.Caption := AResizable and (Result.Model in [nfmTopOnly, nfmFullClient]);
+  Result.ZoneInClient := AResizable and (not AMaximized)
+    and (Result.Model in [nfmFullClient, nfmNoFrame]);
 end;
 
 function TyRadiusToCornerPref(ARadiusPx: Integer; AMaximized: Boolean): Integer;
@@ -203,9 +268,10 @@ begin
   if Assigned(FnSetAttr) then       // Win11: corner preference (no-op error on <Win11)
   begin
     // window-shadow OPT-OUT — the fix for "window-shadow: false is ignored" (forum #14).
-    // A RESIZABLE TTyForm is a WS_CAPTION|WS_THICKFRAME window whose WM_NCCALCSIZE eats only the
-    // TOP (tyControls.Win32WS): left/right/bottom remain a REAL DWM-rendered frame, and DWM draws
-    // the STANDARD frame shadow for any window whose non-client area it renders. That shadow is
+    // A RESIZABLE TTyForm is a WS_THICKFRAME window (tyControls.Win32WS), and DWM draws the
+    // STANDARD frame shadow for any such window whose non-client rendering it owns -- whether
+    // WM_NCCALCSIZE leaves it a real frame on three sides (the top-only model, Win11) or none at
+    // all (the full-client model, Vista..10, #313: measured, the same shadow pixels). That shadow is
     // entirely independent of DwmExtendFrameIntoClientArea, so the margins={0,0,0,0} below never
     // removed it — the opt-out silently did nothing on every resizable form (the default).
     // DWMWA_NCRENDERING_POLICY=DISABLED is the canonical per-window kill switch: DWM stops
@@ -219,10 +285,10 @@ begin
     // USEWINDOWSTYLE its DwmExtendFrameIntoClientArea glass stays inert and it never had a shadow
     // at all (observed on Win10 19044); ENABLED arms the machinery so the top-1px extension below
     // yields the popup-model shadow too.
-    // COMPANION: with NC rendering disabled, the L/R/B sizing bands of the resizable window get
+    // COMPANION: with NC rendering disabled, any sizing band left to the system gets
     // LEGACY-painted as a classic frame ring (observed on Win10 19044), so ApplyResizeStrategy
-    // resolves the same opt-out and makes WM_NCCALCSIZE full-frame-eat while it is active
-    // (TyWin32ApplyNcResize's ANoFrame) — no NC band left to paint, clean edges.
+    // resolves the same opt-out and TyNcFrameFor answers nfmNoFrame while it is active -- no NC
+    // band left to paint, clean edges.
     if E.Shadow then ncrp := DWMNCRP_ENABLED else ncrp := DWMNCRP_DISABLED;
     FnSetAttr(h, DWMWA_NCRENDERING_POLICY, @ncrp, SizeOf(ncrp));
     pref := DWORD(TyRadiusToCornerPref(E.RadiusPx, E.Maximized));
@@ -255,8 +321,8 @@ begin
       // sides regardless of which edge is extended), so 1px on top is enough. We do NOT extend the
       // left/right/bottom: any glass extended there showed through as a ~1px light band (invisible in
       // light themes, a faint line in dark ones: the reported edge). The top is covered flush by the
-      // opaque title bar, so its 1px extension is always hidden. This pairs with the top-only
-      // WM_NCCALCSIZE in tyControls.Win32WS (left/right/bottom stay real OS frame). (This comment
+      // opaque title bar, so its 1px extension is always hidden. This holds for both models
+      // tyControls.Win32WS uses with a shadow (top-only and full-client, #313). (This comment
       // used to put the band down to BeginPaint's region stopping a hairline short of the client
       // edge. Measured since: the paint DC covers the whole client, and what stopped short was the
       // LCL's double buffer, sized from the window style instead of the client -- #300.)
@@ -274,16 +340,88 @@ end;
 function TyOsLegacyNonClient: Boolean;
 begin
   { Major < 6 is XP / Server 2003 and older -- the versions with no dwmapi.dll at all. Vista is
-    6.0 and Win7 is 6.1, and both stay OUT of this deliberately: they have a DWM frame and the
-    shell gestures that ride on WS_CAPTION, so their non-client handling is settled and this
-    must not disturb it. (Win32MajorVersion is the manifest-capped GetVersion value, which is
+    6.0 and Win7 is 6.1. (Win32MajorVersion is the manifest-capped GetVersion value, which is
     fine here: every capped value is >= 6, so nothing modern can be mistaken for XP.) }
   Result := Win32MajorVersion < 6;
+end;
+
+type
+  TRtlOsVersionInfoW = record
+    dwOSVersionInfoSize, dwMajorVersion, dwMinorVersion, dwBuildNumber, dwPlatformId: DWORD;
+    szCSDVersion: array[0..127] of WideChar;
+  end;
+  TRtlGetVersion = function(var AInfo: TRtlOsVersionInfoW): LongInt; stdcall;
+
+var
+  GOsFrame: Integer = -1;   // -1 not asked yet, else Ord(TTyOsFrameKind)
+
+function TyOsFrameKind: TTyOsFrameKind;
+var
+  rtl: TRtlGetVersion;
+  info: TRtlOsVersionInfoW;
+  ntdll: HMODULE;
+begin
+  if TyTestOsFrame.Active then Exit(TyTestOsFrame.Kind);
+  if GOsFrame < 0 then
+  begin
+    { Vista / 7 report themselves truthfully below the GetVersion cap (6.2), so the RTL globals
+      settle XP and Vista / 7. Above them only the real build tells 11 from 10: RtlGetVersion
+      is not capped. Measured on this Windows 10 (19044, no manifest): Win32BuildNumber 9200,
+      RtlGetVersion 10.0.19044. (DwmSetWindowAttribute(DWMWA_BORDER_COLOR) was the other
+      candidate; it answers E_INVALIDARG $80070057 here, but so does any attribute a version
+      does not know, and DWMWA_WINDOW_CORNER_PREFERENCE gives the same, so a call that fails
+      for an unrelated reason would read as "not 11" -- the build number says what it means.) }
+    if Win32MajorVersion < 6 then
+      GOsFrame := Ord(ofkNoDwm)
+    else if (Win32MajorVersion = 6) and (Win32MinorVersion <= 1) then
+      GOsFrame := Ord(ofkAeroGlass)
+    else
+    begin
+      GOsFrame := Ord(ofkThinFrame);
+      ntdll := GetModuleHandle('ntdll.dll');   // always mapped; never statically imported here
+      if ntdll <> 0 then
+      begin
+        Pointer(rtl) := GetProcAddress(ntdll, 'RtlGetVersion');
+        if Assigned(rtl) then
+        begin
+          FillChar(info, SizeOf(info), 0);
+          info.dwOSVersionInfoSize := SizeOf(info);
+          if (rtl(info) = 0) and (info.dwMajorVersion >= 10) and (info.dwBuildNumber >= Win11Build) then
+            GOsFrame := Ord(ofkHiddenBorder);
+        end;
+      end;
+    end;
+  end;
+  Result := TTyOsFrameKind(GOsFrame);
+end;
+
+function TyDwmComposition: Boolean;
+var comp: BOOL;
+begin
+  if TyTestOsFrame.Active then Exit(TyTestOsFrame.Composition);
+  LoadDwm;
+  comp := False;
+  if Assigned(FnCompEnabled) and (FnCompEnabled(comp) = 0) then
+    Result := comp
+  else
+    Result := False;
 end;
 {$ELSE}
 function TyOsLegacyNonClient: Boolean;
 begin
   { Off Win32 nothing consumes this -- the trade it feeds is a Win32 non-client question. }
+  Result := False;
+end;
+
+function TyOsFrameKind: TTyOsFrameKind;
+begin
+  if TyTestOsFrame.Active then Exit(TyTestOsFrame.Kind);
+  Result := ofkThinFrame;
+end;
+
+function TyDwmComposition: Boolean;
+begin
+  if TyTestOsFrame.Active then Exit(TyTestOsFrame.Composition);
   Result := False;
 end;
 {$ENDIF}
