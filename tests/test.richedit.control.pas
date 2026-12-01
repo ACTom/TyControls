@@ -280,6 +280,7 @@ type
     procedure TestSelectionColoursResolveInEveryBuiltinTheme;
     procedure TestSelectedTextKeepsItsColourUnderTheBuiltinThemes;
     procedure TestSelectedTextTakesAThemesSelectionColour;
+    procedure TestSwitchingOnlyWhetherTheSelectionWritesAColourRepaints;
     procedure TestALazyRtfPaintsItsFirstScreenWhileLoading;
     procedure TestACancelledLoadIsIncompleteAndNotSavedOverItsFile;
     procedure TestEveryFixtureSavesBackByteForByte;
@@ -1536,7 +1537,7 @@ const
     '\pard\par}';
 
 { The pixels of the control's text area that are red ink: a red the document asks for. }
-function RedInk(ARich: TTyCustomRichEdit; const ARect: TRect): Integer;
+function RedInk(ARich: TRichProbe; const ARect: TRect; AViaPaint: Boolean = False): Integer;
 var
   bmp: TBitmap;
   bg: TBGRABitmap;
@@ -1550,7 +1551,9 @@ begin
     bmp.SetSize(ARect.Right, ARect.Bottom);
     bmp.Canvas.Brush.Color := RGBToColor(255, 0, 255);
     bmp.Canvas.FillRect(0, 0, ARect.Right, ARect.Bottom);
-    ARich.RenderTo(bmp.Canvas, ARect, 96);
+    // (a paint as the screen's - the frame kept while its signature is the same)
+    if AViaPaint then ARich.PaintPart(bmp.Canvas, ARect, True)
+    else ARich.RenderTo(bmp.Canvas, ARect, 96);
     bg := TBGRABitmap.Create(bmp);
     try
       bg.AlphaFill(255);
@@ -1613,6 +1616,31 @@ begin
   AssertTrue('and what', SamePx(BGRA(255, 255, 255, 255), FRich.Style.SelectionText));
   after := RedInk(FRich, Rect(0, 0, 420, 260));
   AssertTrue(Format('no red text any more while selected (%d)', [after]), after < 10);
+end;
+
+{ Two themes whose selection differs only in whether it writes a colour (the colour it writes
+  is the text's own): the paint cache must not keep one's frame for the other. }
+procedure TTyRichEditControlTest.TestSwitchingOnlyWhetherTheSelectionWritesAColourRepaints;
+const
+  Base = 'TyRichEdit { color: #101010; } TyRichEditSelection { background: #E0E0E0; }' +
+    'TyRichEditSelection:focus { background: #E0E0E0; }';
+  Written = 'TyRichEdit { color: #101010; } TyRichEditSelection { background: #E0E0E0; color: #101010; }' +
+    'TyRichEditSelection:focus { background: #E0E0E0; color: #101010; }';
+var
+  ownA, written1, ownB: Integer;
+begin
+  FRich.SetBounds(0, 0, 420, 260);
+  LoadRtfText(SelDoc);
+  FRich.SelectAll;
+  FCtl.LoadThemeCss(Base);
+  ownA := RedInk(FRich, Rect(0, 0, 420, 260), True);
+  FCtl.LoadThemeCss(Written);
+  written1 := RedInk(FRich, Rect(0, 0, 420, 260), True);
+  FCtl.LoadThemeCss(Base);
+  ownB := RedInk(FRich, Rect(0, 0, 420, 260), True);
+  AssertTrue(Format('no colour written: selected red text is red (%d)', [ownA]), ownA > 40);
+  AssertTrue(Format('colour written: the selection''s colour (%d red)', [written1]), written1 < 10);
+  AssertTrue(Format('back again: red once more (%d)', [ownB]), ownB > 40);
 end;
 
 procedure TTyRichEditControlTest.TestALazyRtfPaintsItsFirstScreenWhileLoading;
