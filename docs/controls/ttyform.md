@@ -32,7 +32,7 @@ File > New 的 *TyControls Form / Application* 模板已经放好标题栏，并
 
 - 这样的窗体在 4.x 里照常加载、照常工作。
 - 单元里还声明着 `Surface: TTyFormSurface;` 时，编译会有一条警告：`TTyFormSurface` 已废弃，5.0 删除。
-- 设计期迁移：在窗体或 `Surface` 上点右键，选「把控件移出 Surface」（英文界面是 *Move controls out of the Surface*）。控件变成窗体自己的，在 Windows 和 macOS 上位置和 Tab 顺序不变；`Surface` 随后删除，单元里的字段也一起去掉。`Surface` 没有正好铺满窗体时（比如 GTK、Qt 上窗体边上留了拖边区），这个命令不执行。撤销（Ctrl+Z）不一定能恢复原来的 Tab 顺序，运行前先保存窗体。
+- 设计期迁移：在窗体或 `Surface` 上点右键，选「把控件移出 Surface」（英文界面是 *Move controls out of the Surface*）。控件变成窗体自己的，在 Windows 和 macOS 上位置和 Tab 顺序不变；`Surface` 随后删除，单元里的字段也一起去掉。`Surface` 没有正好铺满窗体时，这个命令不执行。撤销（Ctrl+Z）不一定能恢复原来的 Tab 顺序，运行前先保存窗体。
 - 批量迁移：`python scripts/remove-form-surface.py [--dry-run] <文件或目录>...`，改 `.lfm` 和同名的单元。处理不了的窗体会列出原因，文件不动。
 - 两种办法遇到下面的情况都不动，并说明原因。先把它改回默认，或者手工移：
   - 窗体继承自别的窗体，或者 `Surface` 是继承来的；
@@ -70,7 +70,11 @@ TTyChromeEngine（由 TTyForm 拥有/释放）     // 与窗体无关的窗口�
 
 窗口行为本身（标题栏拖动移动、8 向边缘缩放、自绘无边框最大化/还原、跨显示器 DPI 重缩放）被抽取到一个**与窗体无关**的辅助对象 `TTyChromeEngine` 中，`TTyForm` 拥有它并把事件委托给它。这让 `TTyForm` 保持轻薄，也保留了无头（headless）测试能力。
 
-> **保留缩放边框环（resize ring）：** 由于内容面板覆盖了窗口内部，`TTyForm` 在左/右/下保留了一圈 **6px** 的缩放感应边框（私有字段，默认 6，引擎的 `BorderZone`），让窗体仍能命中边缘缩放。这圈边框不是可发布属性。
+> **缩放边框环（resize ring）：** Windows 和 macOS 上窗口边缘由系统负责缩放。GTK、Qt 不给无边框窗口画边框，窗体自己留一圈 **6px**（按 DPI 缩放；私有字段，默认 6，引擎的 `BorderZone`）给边缘缩放，最大化、`Resizable = False`、卷起、全屏时没有这圈。这圈边框不是可发布属性。
+>
+> - **GTK2：** 这圈在窗口里、客户区外面，像系统边框一样：所有控件（对齐的、按 `Left`/`Top` 摆的）都在客户区里，布局和 Windows、macOS 一致。这圈用窗体的 `Color` 填充，鼠标移上去显示缩放光标，按下后交给窗口管理器缩放（模态对话框由窗体自己缩放）。LCL-GTK2 的 `Width`/`Height` 指客户区，所以窗口比 `Width`×`Height` 各大 12px（两圈）。
+> - **Qt5、Qt6、GTK3：** 这圈仍从客户区里扣出来，只有对齐的控件让开它，按 `Left`/`Top` 摆的控件相对标题栏往左上偏 6px（#304 未在这几个 widgetset 上解决）。
+> - **设计期：** 设计器里不留这圈，窗体按客户区排版，`ClientWidth`/`ClientHeight` 和其他平台一样写进 `.lfm`。
 
 ## 4. 属性表
 
@@ -83,7 +87,7 @@ TTyChromeEngine（由 TTyForm 拥有/释放）     // 与窗体无关的窗口�
 | `Resizable` | `Boolean` | `True` | 是否允许边缘拖拽缩放；同时门控最大化按钮（`False` 时即使含 `biMaximize` 也隐藏最大化）。 |
 | `BorderStyle` | `TFormBorderStyle` | `bsNone` | **锁定** `bsNone`（无边框自绘窗）：对象查看器中隐藏，赋任何值都归正为 `bsNone`。 |
 
-> 缩放边框宽度（旧 `TTyFormChrome.BorderZone`）在 `TTyForm` 上**不再是 published 属性**；它是固定的 6px 内部环。
+> 缩放边框宽度（旧 `TTyFormChrome.BorderZone`）在 `TTyForm` 上**不再是 published 属性**；它是固定的 6px 环（见上面的「缩放边框环」）。
 
 ### public 只读属性（non-published）
 
