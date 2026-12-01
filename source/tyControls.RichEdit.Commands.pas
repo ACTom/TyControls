@@ -111,6 +111,8 @@ type
       const AValue: TTyCharFormat; AKeepNone: TTyCharFormatMask = []);
     function CanExecute(ADoc: TTyRichDocument): Boolean; override;
     function Description: string; override;
+    // the record's, and the spans the command keeps for its redo
+    function MemSize: Int64; override;
   end;
 
   TTyRichSetCellsParaFormat = class(TTyRichCommand)
@@ -125,6 +127,7 @@ type
       const AValue: TTyParaFormat);
     function CanExecute(ADoc: TTyRichDocument): Boolean; override;
     function Description: string; override;
+    function MemSize: Int64; override;
   end;
 
   { The list items among paragraphs AFirstPara .. ALastPara a level deeper (ADelta 1) or
@@ -981,6 +984,23 @@ end;
 function TTyRichSetCellsCharFormat.Description: string;
 begin
   Result := rsRichUndoCharFormat;
+end;
+
+// the spans: two integers a cell
+function SpansMemSize(const ASpans: TTyRichParaSpans): Int64;
+begin
+  Result := Int64(Length(ASpans.First) + Length(ASpans.Last)) * SizeOf(Integer);
+end;
+
+function TTyRichSetCellsCharFormat.MemSize: Int64;
+begin
+  Result := inherited MemSize + SpansMemSize(FSpans);
+end;
+
+function TTyRichSetCellsParaFormat.MemSize: Int64;
+begin
+  Result := inherited MemSize + SpansMemSize(FSpans) +
+    Int64(Length(FValue.Tabs)) * SizeOf(FValue.Tabs[0]);
 end;
 
 constructor TTyRichSetCellsParaFormat.Create(const ASpans: TTyRichParaSpans;

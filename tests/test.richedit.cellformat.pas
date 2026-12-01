@@ -31,12 +31,20 @@ type
     procedure Release(X, Y: Integer);
   end;
 
+  // every character's format id (end marks too) and every paragraph's
+  TIds = record
+    Chars: array of TTyCharFormatId;
+    Paras: array of TTyParaFormatId;
+  end;
+
   TTyRichCellFormatTest = class(TTestCase)
   private
     FCtl: TTyStyleController;
     FRich: TCellFmtRich;
     FBefore: array of TTyCharFormatId;
     FBeforePara: array of TTyParaFormatId;
+    function Ids: TIds;
+    procedure CheckIds(const AMsg: string; const AIds: TIds);
     procedure MakePriceTable;
     procedure MakeMergedTable;
     procedure MakeBigTable(ARows: Integer);
@@ -91,6 +99,9 @@ type
     procedure TestAReadingInsideAnUpdate;
     procedure TestAnEmptyLastParagraphTakesTheFormat;
     procedure TestAColumnOfTenThousandRows;
+    procedure TestUndoAndRedoOverMixedCells;
+    procedure TestTheStepCountsItsCells;
+    procedure TestRowsFromANestedRowReadFromTheFirstFormattedRow;
   end;
 
 implementation
@@ -572,6 +583,7 @@ procedure TTyRichCellFormatTest.TestAlignmentOnTheRectangle;
 var
   k, depth: Integer;
   sel: array of TPoint;
+  applied: TIds;
 begin
   MakePriceTable;
   Snapshot;
@@ -592,8 +604,12 @@ begin
   // the state the tool bar reads: centred over the whole selection
   AssertTrue('read: centred', FRich.Paragraph.ParaAlign = paraCenter);
   AssertTrue('read: the same alignment', cpaAlignment in FRich.Paragraph.ConsistentAttributes);
+  applied := Ids;
   FRich.Undo;
   CheckUnchanged('undone');
+  // done again: the paragraphs the first run centred, id for id
+  FRich.Redo;
+  CheckIds('redone', applied);
 end;
 
 { What the tool bar reads (SelAttributes, Paragraph, their ConsistentAttributes) is the
@@ -935,15 +951,191 @@ const
     (X: 2; Y: 2), (X: 3; Y: 2), (X: 1; Y: 3), (X: 2; Y: 3), (X: 3; Y: 3));
 var
   i: Integer;
+  applied: TIds;
 begin
   MakePriceTable;
   Snapshot;
   Drag(1, 1, 3, 3);
   ApplyFour('B2:D4');
+  CheckFormattedExactly('applied', Sel);
+  applied := Ids;
   for i := 1 to 4 do FRich.Undo;
   CheckUnchanged('undone');
   for i := 1 to 4 do FRich.Redo;
-  CheckFormattedExactly('redone', Sel);
+  // done again: every character's and paragraph's format the very one the first run gave
+  CheckIds('redone', applied);
+end;
+
+{ ---- undo and redo, id for id ---- }
+
+function TTyRichCellFormatTest.Ids: TIds;
+var
+  t: TTyRichText;
+  p: TTyRichPos;
+  k: Integer;
+begin
+  t := FRich.Document.Text;
+  Result.Chars := nil;
+  Result.Paras := nil;
+  SetLength(Result.Chars, t.Length + 1);
+  for p := 0 to t.Length do Result.Chars[p] := FormatIdAt(p);
+  SetLength(Result.Paras, t.ParaCount);
+  for k := 0 to t.ParaCount - 1 do Result.Paras[k] := FRich.Document.ParaFormatOf(k);
+end;
+
+procedure TTyRichCellFormatTest.CheckIds(const AMsg: string; const AIds: TIds);
+var
+  now: TIds;
+  i: Integer;
+begin
+  now := Ids;
+  AssertEquals(AMsg + ': characters', Length(AIds.Chars), Length(now.Chars));
+  AssertEquals(AMsg + ': paragraphs', Length(AIds.Paras), Length(now.Paras));
+  for i := 0 to High(now.Chars) do
+    AssertEquals(Format('%s: character %d''s format', [AMsg, i]), AIds.Chars[i], now.Chars[i]);
+  for i := 0 to High(now.Paras) do
+    AssertEquals(Format('%s: paragraph %d''s format', [AMsg, i]), AIds.Paras[i], now.Paras[i]);
+end;
+
+{ Cells holding a paragraph of three formats, a bookmark round text and a link (a field): a
+  character format and a paragraph format over them, each undone and done again - every
+  character's and every paragraph's format id as before, then as the first run left it. }
+procedure TTyRichCellFormatTest.TestUndoAndRedoOverMixedCells;
+var
+  b: TTyRichBuilder;
+  f: TTyCharFormat;
+  p: TTyParaFormat;
+  before, chars, paras: TIds;
+  r, c: Integer;
+begin
+  b := FRich.NewBuilder;
+  try
+    b.Text('before');
+    b.Table([1500, 1500, 1500]);
+    for r := 0 to 2 do
+    begin
+      if r > 0 then b.Row;
+      for c := 0 to 2 do
+      begin
+        b.Cell;
+        if (r = 1) and (c = 1) then
+          b.Text('ab').Bold.Text('cd').Reset.Italic.Text('ef').Reset
+        else if (r = 1) and (c = 2) then
+          b.BookmarkStart('m').Text('xy').BookmarkEnd('m').Text(' ').Link('go', 'http://a/')
+        else
+          b.Text(Format('r%dc%d', [r, c]));
+      end;
+    end;
+    b.EndTable;
+    b.Paragraph.Text('after');
+    FRich.SetContent(b);
+  finally
+    b.Free;
+  end;
+  FRich.Document.ClearUndo;
+  FRich.UpdateView;
+  // cells 0,1 .. 1,2
+  FRich.SelStart := CellStart(0, 1) + 1;
+  FRich.SelLength := CellStart(1, 2) + 1 - FRich.SelStart;
+  AssertTrue('cells', FRich.SelectedCells.InTable);
+  before := Ids;
+  f := TyDefaultCharFormat;
+  f.Style := [fsUnderline];
+  f.HighlightColor := clYellow;
+  AssertTrue('characters', FRich.ApplyCharacterFormat([cffUnderline, cffHighlight], f));
+  AssertEquals('one command for the cells', 'TTyRichSetCellsCharFormat',
+    FRich.Document.UndoStep.ClassName);
+  chars := Ids;
+  FRich.Undo;
+  CheckIds('characters undone', before);
+  FRich.Redo;
+  CheckIds('characters done again', chars);
+  // (a redo selects what it did again: the cells chosen again)
+  FRich.SelStart := CellStart(0, 1) + 1;
+  FRich.SelLength := CellStart(1, 2) + 1 - FRich.SelStart;
+  p := TyDefaultParaFormat;
+  p.Align := paraRight;
+  p.SpaceBefore := 120;
+  AssertTrue('paragraphs', FRich.ApplyParagraphFormat([pffAlign, pffSpaceBefore], p));
+  AssertEquals('one command for the cells', 'TTyRichSetCellsParaFormat',
+    FRich.Document.UndoStep.ClassName);
+  paras := Ids;
+  FRich.Undo;
+  CheckIds('paragraphs undone', chars);
+  FRich.Redo;
+  CheckIds('paragraphs done again', paras);
+  FRich.Undo;
+  FRich.Undo;
+  CheckIds('both undone', before);
+end;
+
+{ The step of a format over selected cells counts the cells it keeps for its redo: more cells,
+  more memory, before it ever runs. }
+procedure TTyRichCellFormatTest.TestTheStepCountsItsCells;
+var
+  few, many: TTyRichParaSpans;
+  a, b: TTyRichCommand;
+  i: Integer;
+  f: TTyCharFormat;
+  p: TTyParaFormat;
+begin
+  few := Default(TTyRichParaSpans);
+  many := Default(TTyRichParaSpans);
+  SetLength(few.First, 10);
+  SetLength(few.Last, 10);
+  SetLength(many.First, 1000);
+  SetLength(many.Last, 1000);
+  for i := 0 to 999 do
+  begin
+    many.First[i] := 2 * i;
+    many.Last[i] := 2 * i;
+    if i < 10 then
+    begin
+      few.First[i] := 2 * i;
+      few.Last[i] := 2 * i;
+    end;
+  end;
+  f := TyDefaultCharFormat;
+  a := TTyRichSetCellsCharFormat.Create(few, [cffBold], f);
+  b := TTyRichSetCellsCharFormat.Create(many, [cffBold], f);
+  try
+    AssertTrue(Format('characters: %d bytes for 10 cells, %d for 1000', [a.MemSize, b.MemSize]),
+      b.MemSize - a.MemSize >= 990 * 2 * SizeOf(Integer));
+  finally
+    a.Free;
+    b.Free;
+  end;
+  p := TyDefaultParaFormat;
+  a := TTyRichSetCellsParaFormat.Create(few, [pffAlign], p);
+  b := TTyRichSetCellsParaFormat.Create(many, [pffAlign], p);
+  try
+    AssertTrue(Format('paragraphs: %d bytes for 10 cells, %d for 1000', [a.MemSize, b.MemSize]),
+      b.MemSize - a.MemSize >= 990 * 2 * SizeOf(Integer));
+  finally
+    a.Free;
+    b.Free;
+  end;
+end;
+
+{ From the outer paragraph of a row that holds a nested table down to the text after the
+  table: the rows show whole, the format passes that row over - what the selection reads
+  begins in the first row it reaches ('b1', bold). }
+procedure TTyRichCellFormatTest.TestRowsFromANestedRowReadFromTheFirstFormattedRow;
+const
+  Nested = '{\rtf1 \trowd\cellx1000\cellx2000\pard\intbl a\cell \pard\intbl\itap2 x' +
+    '\nestcell{\*\nesttableprops\trowd\cellx500\nestrow}{\nonesttables\par}\pard\intbl\cell' +
+    '\row\trowd\cellx1000\cellx2000\pard\intbl{\b b1}\cell\pard\intbl{\b b2}\cell\row' +
+    '\trowd\cellx1000\cellx2000\pard\intbl{\b c1}\cell\pard\intbl{\b c2}\cell\row\pard after\par}';
+var
+  t: TTyRichText;
+begin
+  LoadRtf(Nested);
+  t := FRich.Document.Text;
+  FRich.SelStart := t.ParaStart(ParaOfText('a'));
+  FRich.SelLength := t.ParaStart(ParaOfText('after')) + 2 - FRich.SelStart;
+  AssertTrue('rows', FRich.SelectedCells.InTable);
+  AssertEquals('the first paragraph read', ParaOfText('b1'), FRich.SelectedCellsFirstParagraph);
+  AssertTrue('bold: b1''s first character', FRich.SelAttributes.Bold);
 end;
 
 { Dragged from D4's last character up to B2: the caret before the anchor. The same nine cells;
@@ -1069,9 +1261,10 @@ begin
 end;
 
 { The cells' format reaches an empty paragraph even when it is the text's last (no separator
-  after it to put in a range): each paragraph of the spans is formatted whole. The builder
-  leaves no table at the very end of the text (checked here), so this is the walk's own
-  case. }
+  after it to put in a range): each paragraph of the spans is formatted whole. First a table
+  whose last cell is empty, formatted through the user's door (the cells' command); the
+  builder leaves no table at the very end of the text (checked), so an empty last paragraph
+  of the text is then given to the command directly. }
 procedure TTyRichCellFormatTest.TestAnEmptyLastParagraphTakesTheFormat;
 var
   b: TTyRichBuilder;
@@ -1092,7 +1285,18 @@ begin
   end;
   d := FRich.Document;
   t := d.Text;
+  d.ClearUndo;
+  FRich.UpdateView;
   AssertTrue('a paragraph after the table', d.CellAt(t.ParaCount - 1) = nil);
+  // the table, its last cell empty, through the user's door: the cells' command
+  FRich.CaretIndex := t.ParaStart(1);
+  AssertTrue('the table', FRich.SelectTable);
+  AssertTrue('bold ran', Run(TTyRichEditBold));
+  AssertEquals('the cells'' command', 'TTyRichSetCellsCharFormat', d.UndoStep.ClassName);
+  AssertTrue('w bold', fsBold in FormatAt(t.ParaStart(1)).Style);
+  AssertTrue('the empty cell bold', fsBold in FormatAt(t.ParaStart(2)).Style);
+  AssertTrue('the selection reads bold throughout',
+    caBold in FRich.SelAttributes.ConsistentAttributes);
   // an empty paragraph that ends the text, in the spans
   FRich.Lines.Text := 'a' + LineEnding + 'b';
   // (new content: the document's text read again)

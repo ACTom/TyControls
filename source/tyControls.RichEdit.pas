@@ -22059,6 +22059,8 @@ function TTyCustomRichEdit.SelectedCellsFirstParagraph: Integer;
 var
   fs, ls: TIntegerDynArray;
   s, n: TTyRichPos;
+  k, k0, f, l: Integer;
+  c: TTyRichCell;
 begin
   Result := -1;
   if not HasSelection then Exit;
@@ -22072,9 +22074,26 @@ begin
     if Length(fs) > 0 then Result := fs[0];
     Exit;
   end;
-  // rows reached from outside the table: the first paragraph of the grown range
+  // rows reached from outside the table: the first paragraph of the grown range ...
+  if not CellArea.Range.InTable or not CellArea.Outside then Exit;
   FormatRangeOf(s, n);
-  if s <> GetSelStart then Result := FDoc.Text.ParaOfPos(s);
+  k := FDoc.Text.ParaOfPos(s);
+  k0 := k;
+  // ... past the rows that hold a nested table (no format reaches them)
+  FDoc.BeginRead;
+  try
+    while (k < FDoc.Text.ParaCount) and (FDoc.Text.ParaStart(k) < s + n) do
+    begin
+      c := FDoc.CellAt(k);
+      if (c = nil) or not c.Row.HoldsNestedTable or not TyRichRowParas(FDoc, k, f, l) then Break;
+      k := l + 1;
+    end;
+  finally
+    FDoc.EndRead;
+  end;
+  // (begun before the table, nothing passed over: the selection's own start is read)
+  if (k = k0) and (s = GetSelStart) then Exit;
+  if (k < FDoc.Text.ParaCount) and (FDoc.Text.ParaStart(k) < s + n) then Result := k;
 end;
 
 function TTyCustomRichEdit.AreaCellCommand(const AArea: TTyRichCellArea; AParas: Boolean;
@@ -22087,7 +22106,8 @@ var
   i: Integer;
 begin
   { The cells' paragraphs as one walk (one record, one change however many cells); a list
-    restart, which each cell begins again, cell by cell }
+    restart, which each cell begins again, cell by cell. A cell that continues a merge is among
+    them here (and in the refusal check), though the readings pass it over (AReading). }
   AreaParaSpans(AArea, fs, ls);
   if (Length(fs) > 0) and not (AParas and (pffListRestart in AMaskP)) then
   begin
