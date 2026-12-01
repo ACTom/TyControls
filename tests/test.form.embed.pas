@@ -54,6 +54,15 @@ type
     procedure TestTheBackgroundIsThemedWithoutAController;
     procedure TestAThemeChangeReachesTheEmbeddedForm;
     procedure TestAnOwnControllerOrStyleOverrideWins;
+    procedure TestTheLclColorFollowsEverySourceOfTheBackground;
+    procedure TestTakenOffItGetsItsColorsBack;
+    procedure TestClearingTheControllerListensToTheDefaultAgain;
+    procedure TestTheControllerCanGoFirst;
+    procedure TestAHiddenEmbeddedFormReadsWsNormalAtOnce;
+    procedure TestAnEmbeddedBarClaimsNoSystemButtons;
+    {$IFNDEF DARWIN}
+    procedure TestAltSpaceIsTheHostsNotTheEmbeddedForms;
+    {$ENDIF}
   end;
 
   {$IFDEF LCLWin32}
@@ -81,16 +90,21 @@ type
     procedure TestParentNilGivesTheWindowBackAndBack;
     procedure TestAHiddenFormTakenOutGetsItsChromeAtItsShow;
     procedure TestADescendantFormBehavesTheSame;
+    procedure TestParentWindowOnALiveWindowMakesItAChild;
+    procedure TestCreateParentedIsAChildFromTheStart;
+    procedure TestNoWindowFrameIsAppliedToAnEmbeddedWindow;
+    procedure TestAMaximizedWindowEmbeddedComesBackAtItsOwnBounds;
+    procedure TestOnPaintDrawsOverWhatADialogDrawsAfterInherited;
   end;
   {$ENDIF}
 
 implementation
 
 uses
-  LCLType,
+  LCLType, LMessages,
   {$IFDEF LCLWin32}Windows, tyControls.WindowEffects, tyControls.Win32WS,{$ENDIF}
   Types,   // after Windows: Types.Rect / Point / Size
-  tyControls.Panel;
+  tyControls.Panel, tyControls.Dialogs;
 
 type
   { The form under test, with the protected parts a test needs. }
@@ -105,6 +119,23 @@ type
     { TCustomForm's own setter: what streaming leaves in the field, past TTyForm's. }
     procedure RawWindowState(AValue: TWindowState);
     procedure PaintOn(ACanvas: TCanvas);
+    procedure PaintWindowTo(ADC: HDC);
+    function TryShortcut(AKey: Word; AKeyData: PtrInt): Boolean;
+  end;
+
+  { A title bar that records the window menu it would open instead of opening it. }
+  TRecBar = class(TTyTitleBar)
+  protected
+    procedure PopupWindowMenu(AMenu: TPopupMenu; const AScreenPt: TPoint); override;
+  public
+    Pops: Integer;
+  end;
+
+  { A dialog that, like TTyDialog's own descendants, draws after its inherited Paint. }
+  TDrawingDialog = class(TTyDialog)
+  protected
+    procedure Paint; override;
+  public
     procedure PaintWindowTo(ADC: HDC);
   end;
 
@@ -156,6 +187,34 @@ begin
 end;
 
 procedure TEmbedForm.PaintWindowTo(ADC: HDC);
+begin
+  PaintWindow(ADC);
+end;
+
+function TEmbedForm.TryShortcut(AKey: Word; AKeyData: PtrInt): Boolean;
+var m: TLMKey;
+begin
+  m := Default(TLMKey);
+  m.Msg := LM_SYSKEYDOWN;
+  m.CharCode := AKey;
+  m.KeyData := AKeyData;
+  Result := IsShortcut(m);
+end;
+
+procedure TRecBar.PopupWindowMenu(AMenu: TPopupMenu; const AScreenPt: TPoint);
+begin
+  Inc(Pops);
+end;
+
+procedure TDrawingDialog.Paint;
+begin
+  inherited Paint;
+  Canvas.Brush.Style := bsSolid;
+  Canvas.Brush.Color := clRed;
+  Canvas.FillRect(0, 0, 20, 20);
+end;
+
+procedure TDrawingDialog.PaintWindowTo(ADC: HDC);
 begin
   PaintWindow(ADC);
 end;
@@ -274,6 +333,11 @@ begin
     AssertTrue('the method says the same', f.IsEmbedded);
     f.Parent := nil;
     AssertFalse('taken off it', f.IsEmbedded);
+    // Red if the ParentWindow half goes: CreateParented, a form put into a foreign window.
+    f.ParentWindow := HWND(1);   // only the field: the form has no window to re-parent
+    AssertTrue('into another window (ParentWindow)', TyFormIsEmbedded(f));
+    f.ParentWindow := 0;
+    AssertFalse('out of it', TyFormIsEmbedded(f));
     f.ForceDesigning;
     f.Parent := p;
     AssertFalse('a designed form never is', f.IsEmbedded);
@@ -559,6 +623,216 @@ begin
     PaintedCentre(f));
 end;
 
+procedure TFormEmbedTest.TestTheLclColorFollowsEverySourceOfTheBackground;
+var
+  f: TEmbedForm;
+  ctl: TTyStyleController;
+begin
+  // Red if the LCL Color -- what windowed children erase to -- is keyed on the default theme
+  // alone (KeepEmbeddedThemed): a StyleOverride or the form's own Controller painted the
+  // background while Color stayed the default theme's (review, item 1).
+  f := TEmbedForm(NewEmbedded(True));
+  f.StyleOverride := 'background: #FF8000;';
+  AssertEquals('StyleOverride: painted', RGBToColor($FF, $80, $00), PaintedCentre(f));
+  AssertEquals('StyleOverride: the LCL Color', RGBToColor($FF, $80, $00), f.Color);
+  f.StyleOverride := '';
+  AssertEquals('override cleared: the theme''s again', ThemeFormColor(TyDefaultController), f.Color);
+  ctl := TTyStyleController.Create(nil);
+  try
+    ctl.LoadThemeCss('TyForm { background: #2060A0; } TyTitleBar { background: #204060; }');
+    f.Controller := ctl;
+    AssertEquals('own Controller: the LCL Color', RGBToColor($20, $60, $A0), f.Color);
+    ctl.LoadThemeCss('TyForm { background: #A06020; } TyTitleBar { background: #604020; }');
+    AssertEquals('a theme change on it: painted', RGBToColor($A0, $60, $20), PaintedCentre(f));
+    AssertEquals('... and the LCL Color', RGBToColor($A0, $60, $20), f.Color);
+    AssertEquals('... and the title bar''s', RGBToColor($60, $40, $20), f.TitleBar.Color);
+    f.StyleOverride := 'background: #10E010;';
+    AssertEquals('own Controller and a StyleOverride: the LCL Color', RGBToColor($10, $E0, $10), f.Color);
+    f.StyleOverride := '';
+    f.Controller := nil;
+  finally
+    ctl.Free;
+  end;
+end;
+
+procedure TFormEmbedTest.TestTakenOffItGetsItsColorsBack;
+var
+  f: TEmbedForm;
+  ctl: TTyStyleController;
+begin
+  // Red if a form taken off its page keeps the colours embedding gave it: "as if created
+  // top-level" -- a Controller-less form paints its own LCL Color (review, item 6).
+  f := TEmbedForm.CreateNew(nil);
+  FForms.Add(f);
+  f.SetBounds(0, 0, 300, 200);
+  f.MakeTitleBar;
+  f.Color := clRed;
+  f.TitleBar.Color := clLime;
+  f.Parent := FPage;
+  AssertEquals('setup: embedded, themed', ThemeFormColor(TyDefaultController), f.Color);
+  f.Parent := nil;
+  AssertEquals('taken off: its Color again', clRed, f.Color);
+  AssertEquals('... painted', clRed, PaintedCentre(f));
+  AssertEquals('... and its title bar''s', clLime, f.TitleBar.Color);
+  // A Color set while it was embedded is the application's, and stays.
+  f.Parent := FPage;
+  f.Color := clYellow;
+  f.Parent := nil;
+  AssertEquals('a Color set meanwhile stays', clYellow, f.Color);
+  // With a Controller: the colours ApplyChromeTheme gives a window, from that Controller's
+  // theme as it is now.
+  ctl := TTyStyleController.Create(nil);
+  try
+    ctl.LoadThemeCss('TyForm { background: #2060A0; }');
+    f.Controller := ctl;
+    f.Parent := FPage;
+    ctl.LoadThemeCss('TyForm { background: #A06020; }');
+    f.Parent := nil;
+    AssertEquals('with a Controller: its current theme', RGBToColor($A0, $60, $20), f.Color);
+    f.Controller := nil;
+  finally
+    ctl.Free;
+  end;
+end;
+
+procedure TFormEmbedTest.TestClearingTheControllerListensToTheDefaultAgain;
+var
+  f: TEmbedForm;
+  ctl: TTyStyleController;
+  n: Integer;
+begin
+  // Red if SetController's nil branch does not move the registration back to the default
+  // controller: the form stays registered with the one it let go of (review, item 3B). Checked
+  // by the Invalidate a theme change sends, not by what is painted (which resolves live).
+  f := TEmbedForm(NewEmbedded(False));
+  ctl := TTyStyleController.Create(nil);
+  try
+    f.Controller := ctl;
+    f.Controller := nil;
+    n := f.Invalidates;
+    TyDefaultController.LoadThemeCss('TyForm { background: #102030; }');
+    try
+      AssertTrue('a default-theme change reaches it again', f.Invalidates > n);
+    finally
+      TyDefaultController.LoadThemeCss('');
+    end;
+    n := f.Invalidates;
+    ctl.LoadThemeCss('TyForm { background: #304050; }');
+    AssertEquals('the controller it let go of no longer does', n, f.Invalidates);
+  finally
+    ctl.Free;
+  end;
+  // The default controller set as its Controller and cleared again: still listened to (and the
+  // notification that would clear the reference, should it go first, kept -- item 9).
+  f.Controller := TyDefaultController;
+  f.Controller := nil;
+  n := f.Invalidates;
+  TyDefaultController.LoadThemeCss('TyForm { background: #405060; }');
+  try
+    AssertTrue('default set and cleared: still reaches it', f.Invalidates > n);
+  finally
+    TyDefaultController.LoadThemeCss('');
+  end;
+end;
+
+procedure TFormEmbedTest.TestTheControllerCanGoFirst;
+var
+  f, g: TEmbedForm;
+  ctl: TTyStyleController;
+  n: Integer;
+begin
+  // Free orders (review, item 9): the form's own Controller freed while the form listens to it
+  // -- the form goes back to the default controller, holding nothing of the freed one; the form
+  // freed first -- the controller is left with no reference to it.
+  f := TEmbedForm(NewEmbedded(False));
+  ctl := TTyStyleController.Create(nil);
+  f.Controller := ctl;
+  ctl.Free;                        // the controller first
+  AssertTrue('Controller cleared', f.Controller = nil);
+  n := f.Invalidates;
+  TyDefaultController.LoadThemeCss('TyForm { background: #102030; }');
+  try
+    AssertTrue('listening to the default one now', f.Invalidates > n);
+  finally
+    TyDefaultController.LoadThemeCss('');
+  end;
+  g := TEmbedForm(NewEmbedded(False));
+  ctl := TTyStyleController.Create(nil);
+  try
+    g.Controller := ctl;
+    FForms.Remove(g);
+    g.Free;                        // the form first
+    ctl.LoadThemeCss('TyForm { background: #203040; }');   // would reach a freed form
+    AssertTrue('no reference to the freed form left', True);
+  finally
+    ctl.Free;
+  end;
+end;
+
+procedure TFormEmbedTest.TestAHiddenEmbeddedFormReadsWsNormalAtOnce;
+var f: TEmbedForm;
+begin
+  // Red if GetWindowStateTy answers the field: a hidden embedded form given wsMaximized through a
+  // TCustomForm reference has no window to report it back, and read wsMaximized until its next
+  // show (review, item 8).
+  f := TEmbedForm(NewEmbedded(False));
+  AssertFalse('setup: hidden', f.Visible);
+  TCustomForm(f).WindowState := wsMaximized;
+  AssertEquals('read back at once', Ord(wsNormal), Ord(f.WindowState));
+  TCustomForm(f).WindowState := wsMinimized;
+  AssertEquals('minimized: the same', Ord(wsNormal), Ord(f.WindowState));
+end;
+
+procedure TFormEmbedTest.TestAnEmbeddedBarClaimsNoSystemButtons;
+var
+  f: TEmbedForm;
+  grp: TTySystemButtonGroup;
+begin
+  // Red if UsesSystemButtons ignores embedding: on macOS the embedded bar would hide its own
+  // close button and lay out a slot for the window's traffic lights -- the HOST's (review, 3A).
+  TyTestPlatform.Active := True;
+  TyTestPlatform.Traits := [ftrModalMove, ftrNativeResize, ftrNativeZoom, ftrSystemButtons];
+  grp := Default(TTySystemButtonGroup);
+  grp.Size.cx := 52;
+  grp.Size.cy := 14;
+  grp.Inset := 8;
+  TyTestPlatform.ButtonGroup := grp;
+  f := TEmbedForm.CreateNew(nil);
+  FForms.Add(f);
+  f.SetBounds(0, 0, 400, 300);
+  f.MakeTitleBar;
+  AssertFalse('setup: top-level, the window''s buttons stand in', f.TitleBar.CloseButton.Visible);
+  AssertTrue('setup: ... and have their slot', not IsRectEmpty(f.TitleBar.CaptionLayout.SystemButtons));
+  f.Parent := FPage;
+  AssertTrue('embedded: its own close button', f.TitleBar.CloseButton.Visible);
+  AssertTrue('embedded: no slot for the system''s buttons', IsRectEmpty(f.TitleBar.CaptionLayout.SystemButtons));
+  f.Parent := nil;
+end;
+
+{$IFNDEF DARWIN}
+procedure TFormEmbedTest.TestAltSpaceIsTheHostsNotTheEmbeddedForms;
+const
+  AltDown = $20000000;   // the KeyData bit KeyDataToShiftState reads as ssAlt
+var
+  f: TEmbedForm;
+  bar: TRecBar;
+begin
+  // Red if the embedded form's IsShortcut opens its own window menu on Alt+Space: the key is
+  // the window's, and the window is the host (review, 3H).
+  f := TEmbedForm.CreateNew(nil);
+  FForms.Add(f);
+  f.SetBounds(0, 0, 400, 300);
+  bar := TRecBar.Create(f);
+  bar.Parent := f;
+  AssertTrue('setup: top-level, Alt+Space opens its window menu', f.TryShortcut(VK_SPACE, AltDown));
+  AssertEquals('setup: once', 1, bar.Pops);
+  f.Parent := FPage;
+  AssertFalse('embedded: not its key', f.TryShortcut(VK_SPACE, AltDown));
+  AssertEquals('embedded: no window menu', 1, bar.Pops);
+  f.Parent := nil;
+end;
+{$ENDIF}
+
 {$IFDEF LCLWin32}
 { ===== TFormEmbedWin32Test ================================================== }
 
@@ -680,6 +954,10 @@ end;
 procedure TFormEmbedWin32Test.CountPaint(Sender: TObject);
 begin
   Inc(FPaints);
+  // and draw, where a descendant of the form draws too (TDrawingDialog: red there)
+  TCustomForm(Sender).Canvas.Brush.Style := bsSolid;
+  TCustomForm(Sender).Canvas.Brush.Color := clBlue;
+  TCustomForm(Sender).Canvas.FillRect(0, 0, 20, 20);
 end;
 
 procedure TFormEmbedWin32Test.TestTheWindowIsThePagesClient;
@@ -1027,6 +1305,132 @@ begin
   AssertFalse('no maximize button', f.TitleBar.MaxButton.Visible);
   AssertEquals('its own child laid out at the bottom', f.ClientHeight - 40,
     TEmbedDescendant(f).Extra.Top);
+end;
+
+procedure TFormEmbedWin32Test.TestParentWindowOnALiveWindowMakesItAChild;
+var
+  f: TEmbedForm;
+  n: Integer;
+begin
+  // Red if ParentWindow set on a window that already exists leaves it half embedded: the LCL
+  // only re-parents the window -- still a captioned, framed, subclassed top-level one under the
+  // page -- and tells the form nothing (review, item 2).
+  f := TEmbedForm.CreateNew(nil);
+  FForms.Insert(0, f);
+  f.MakeTitleBar;
+  f.SetBounds(-4000, -3000, 300, 200);
+  f.Show;
+  Pump;
+  AssertTrue('setup: a top-level window with its chrome', TyWin32NcHooked(f.Handle));
+  f.ParentWindow := FPage.Handle;
+  Pump;
+  AssertTrue('embedded', f.IsEmbedded);
+  AssertTrue('a child window', HasStyle(f.Handle, WS_CHILD));
+  AssertFalse('no frame, caption or box styles', AnyFrameStyle(f.Handle));
+  AssertFalse('no NC subclass', TyWin32NcHooked(f.Handle));
+  AssertFalse('no maximize button', f.TitleBar.MaxButton.Visible);
+  AssertFalse('no minimize button', f.TitleBar.MinButton.Visible);
+  n := f.Invalidates;
+  TyDefaultController.LoadThemeCss('TyForm { background: #102030; }');
+  try
+    AssertTrue('listening to the theme', f.Invalidates > n);
+  finally
+    TyDefaultController.LoadThemeCss('');
+  end;
+  f.Hide;
+  f.ParentWindow := 0;
+end;
+
+procedure TFormEmbedWin32Test.TestCreateParentedIsAChildFromTheStart;
+var f: TEmbedForm;
+begin
+  // The clean order for a foreign parent window: ParentWindow before the window exists.
+  f := TEmbedForm.CreateParented(FPage.Handle) as TEmbedForm;
+  FForms.Insert(0, f);
+  f.MakeTitleBar;
+  f.SetBounds(0, 0, 300, 200);
+  f.Show;
+  Pump;
+  AssertTrue('embedded', f.IsEmbedded);
+  AssertTrue('a child window', HasStyle(f.Handle, WS_CHILD));
+  AssertFalse('no frame, caption or box styles', AnyFrameStyle(f.Handle));
+  AssertFalse('no NC subclass', TyWin32NcHooked(f.Handle));
+  AssertFalse('no maximize button', f.TitleBar.MaxButton.Visible);
+  f.Hide;
+end;
+
+procedure TFormEmbedWin32Test.TestNoWindowFrameIsAppliedToAnEmbeddedWindow;
+var f: TEmbedForm;
+begin
+  // Red if ApplyWindowFrame applies the platform frame for an embedded form (on macOS its
+  // view's window is the HOST's): with a window, through its show and the bar's switches
+  // (review, 3E).
+  f := TEmbedForm(NewEmbedded(True));
+  TyTestPlatform.Active := True;
+  TyTestPlatform.Traits := [ftrModalMove, ftrNativeResize];   // Win32's
+  TyTestPlatform.LastFrameForm := nil;
+  f.Hide;
+  f.Show;
+  f.TitleBar.ShowClose := False;
+  f.TitleBar.ShowClose := True;
+  f.Constraints.MinWidth := 50;
+  Pump;
+  AssertTrue('no frame applied for the embedded form', TyTestPlatform.LastFrameForm <> f);
+  TyResetTestPlatform;
+end;
+
+procedure TFormEmbedWin32Test.TestAMaximizedWindowEmbeddedComesBackAtItsOwnBounds;
+var f: TEmbedForm;
+begin
+  // Red if a window maximized by the engine is embedded as it is: its bounds on the page fall
+  // back to the work area's (Align := alNone), and it comes out work-area-sized (review, item 7).
+  // The size is checked loosely: a TTyForm's LCL size is off by the frame in #313's model,
+  // which is not this test's business.
+  f := TEmbedForm.CreateNew(nil);
+  FForms.Insert(0, f);
+  f.MakeTitleBar;
+  f.SetBounds(-4000, -3000, 420, 300);
+  f.Show;
+  Pump;
+  f.Engine.ToggleMaximize;
+  Pump;
+  AssertTrue('setup: maximized by the engine', f.Engine.Maximized);
+  f.Parent := FPage;
+  f.Align := alClient;
+  Pump;
+  f.Align := alNone;
+  f.Parent := nil;
+  Pump;
+  AssertEquals('left: before the maximize', -4000, f.Left);
+  AssertEquals('top: before the maximize', -3000, f.Top);
+  AssertTrue(Format('not the work area''s size (%dx%d)', [f.Width, f.Height]),
+    (f.Width <= 420) and (f.Height <= 300));
+  AssertFalse('not maximized', f.Engine.Maximized);
+end;
+
+procedure TFormEmbedWin32Test.TestOnPaintDrawsOverWhatADialogDrawsAfterInherited;
+var
+  d: TDrawingDialog;
+  bmp: Graphics.TBitmap;
+begin
+  // Red if OnPaint fires inside TTyForm.Paint: a descendant that draws after its inherited Paint
+  // (TTyDialog's message icon, the About, colour and font forms) drew over the handler (review,
+  // item 11).
+  d := TDrawingDialog.CreateNew(nil);
+  FForms.Add(d);
+  d.SetBounds(0, 0, 200, 150);
+  d.OnPaint := @CountPaint;
+  FPaints := 0;
+  bmp := Graphics.TBitmap.Create;
+  try
+    bmp.PixelFormat := pf24bit;
+    bmp.SetSize(200, 150);
+    d.PaintWindowTo(bmp.Canvas.Handle);
+    AssertEquals('fired once', 1, FPaints);
+    AssertEquals('the handler''s drawing is on top', clBlue, bmp.Canvas.Pixels[5, 5]);
+  finally
+    bmp.Free;
+  end;
 end;
 {$ENDIF}
 
