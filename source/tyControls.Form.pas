@@ -625,6 +625,7 @@ type
       top-level. }
     FThemeListener: TTyCustomStyleController;
     FInEmbeddedTheme: Boolean;
+    FEmbeddedThemeVer: Cardinal;   // the default controller's ThemeVersion it was last themed from
     FRestoringEmbedded: Boolean;   // #314: Resizing is putting an embedded window back to normal
     procedure RestoreEmbeddedWindow(Data: PtrInt);
     { #314. The controller the form's background and colours are resolved from: the Controller,
@@ -640,7 +641,7 @@ type
     { #314. An embedded form without a Controller keeps its LCL Color, and its title bar's, on the
       theme's TyForm / TyTitleBar background -- what ApplyChromeTheme does for a form with one.
       From Invalidate, which is how a theme change reaches a registered styleable. }
-    procedure KeepEmbeddedThemed;
+    procedure KeepEmbeddedThemed(AForce: Boolean = False);
     { The colours and the bar height ApplyChromeTheme takes from ACtrl (runtime only). }
     procedure ThemeChromeColors(ACtrl: TTyCustomStyleController);
     procedure SetStyleOverride(const AValue: string);
@@ -3697,7 +3698,11 @@ begin
   begin
     FController := nil;   // the bound controller was freed: drop the dangling ref
     // #314: an embedded form goes back to the default controller, as a Ty control does
-    if not (csDestroying in ComponentState) then UpdateThemeListener;
+    if not (csDestroying in ComponentState) then
+    begin
+      UpdateThemeListener;
+      KeepEmbeddedThemed(True);
+    end;
   end
   else if (Operation = opInsert) and (AComponent is TMainMenu) and (Menu = AComponent) then
   begin
@@ -3805,7 +3810,7 @@ begin
       FEngine.CaptureInstalledPPI;   // a window again: the monitor's PPI is the authority again
     SyncCaptionButtons;              // embedded: close only; a window: what BorderIcons offers
     if FTitleBar <> nil then FTitleBar.SyncSystemButtons;
-    if not (csLoading in ComponentState) then KeepEmbeddedThemed;
+    if not (csLoading in ComponentState) then KeepEmbeddedThemed(True);
     { A window again: its frame, zone and effects come from the show of its new window (DoShow),
       straight away for a visible form taken out of its parent, at the next Show for a hidden
       one -- the way a form created top-level gets them. }
@@ -3872,12 +3877,20 @@ begin
     Color := TyColorToLCL(bg.Background.Color);
 end;
 
-procedure TTyForm.KeepEmbeddedThemed;
+procedure TTyForm.KeepEmbeddedThemed(AForce: Boolean);
+var
+  ver: Cardinal;
 begin
   { With a Controller, ApplyChromeTheme themes the form (SetController, Loaded, the app's own
     calls); without one only an embedded form takes the default controller's theme. }
   if (FController <> nil) or FInEmbeddedTheme or not IsEmbedded
      or ([csLoading, csDestroying] * ComponentState <> []) then Exit;
+  { Only when the theme moved (or the form was just embedded): most Invalidates are not a theme
+    change, and re-deriving the bar's height on each would undo a TitleBar.Height set in code
+    long before the next theme switch would, as ApplyChromeTheme does for a top-level form. }
+  ver := TyDefaultController.Model.ThemeVersion;
+  if (ver = FEmbeddedThemeVer) and not AForce then Exit;
+  FEmbeddedThemeVer := ver;
   FInEmbeddedTheme := True;
   try
     ThemeChromeColors(TyDefaultController);
@@ -4770,6 +4783,7 @@ begin
   begin
     if not (csDesigning in ComponentState) then UpdateFollowWatch;   // disarm any follow timer
     UpdateThemeListener;   // #314: an embedded form goes back to the default controller
+    KeepEmbeddedThemed(True);   // ... and to its colours
     Invalidate;
   end;
 end;

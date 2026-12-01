@@ -502,6 +502,11 @@ begin
   // Red if the embedded form is not registered with its controller (UpdateThemeListener): a
   // theme change made on the controller repaints every Ty control on it but not the form.
   f := TEmbedForm(NewEmbedded(True));
+  // An Invalidate that is not a theme change re-themes nothing: a bar height set in code stays
+  // (red if every Invalidate re-derived it, as KeepEmbeddedThemed first did).
+  f.TitleBar.Height := 40;
+  f.Invalidate;
+  AssertEquals('a plain Invalidate keeps the bar''s height', 40, f.TitleBar.Height);
   n := f.Invalidates;
   TyDefaultController.LoadThemeCss('TyForm { background: #123456; } TyTitleBar { background: #345612; }');
   try
