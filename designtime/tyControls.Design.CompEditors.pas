@@ -29,6 +29,8 @@ uses
   tyControls.Form, tyControls.FormSurface,
   { AddUndoAction takes its old / new values as variants. }
   Variants,
+  { rsTyVirtualImageListAutoFillNames: what the icon browser says to an AutoFill list. }
+  tyControls.StrConsts,
   { rsDtIconNeedsFont is shared with the GlyphName property editor. }
   tyControls.Design.PropEditors;
 
@@ -335,6 +337,13 @@ begin
     { An image list with no IconFont has nothing to browse. Say so rather than opening an
       empty grid, which reads as "the browser is broken". }
     TyMessageDlg(rsDtIconNeedsFont, mtInformation, [mbOK]);
+    Exit;
+  end;
+  if (lst <> nil) and lst.AutoFill then
+  begin
+    { AutoFill owns Names: each pick would be undone at once, without a word, and the form still
+      marked modified. Say why instead, and change nothing. }
+    TyMessageDlg(rsTyVirtualImageListAutoFillNames, mtInformation, [mbOK]);
     Exit;
   end;
   nm := '';
