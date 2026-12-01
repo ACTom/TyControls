@@ -94,6 +94,7 @@ type
     procedure ChkCollapseClick(Sender: TObject);
   private
     FImgColl: TTyImageCollection;   // cross-platform BGRA command icons (uicons)
+    FImgList: TTyVirtualImageList;  // the image list the buttons and the backstage take them from
     FRibbon: TTyRibbon;
     FDocPages: TTyPageControl;
     FStatus: TTyStatusBar;
@@ -315,7 +316,7 @@ begin
   Result.Parent := AGroup;
   Result.SetBounds(AX, 4, AW, 66);
   Result.Caption := ACap;
-  Result.Images := FImgColl;
+  Result.Images := FImgList;
   Result.ImageName := AGlyph;      // '' -> caption only
   Result.Hint := ACap;             // ScreenTip
   Result.ShowHint := True;
@@ -329,7 +330,7 @@ begin
   Result.Parent := AGroup;
   Result.SetBounds(AX, AY, AW, 24);
   Result.Caption := ACap;
-  Result.Images := FImgColl;
+  Result.Images := FImgList;
   Result.ImageName := AGlyph;      // '' -> caption only (e.g. B / I / U)
   Result.Hint := ACap;             // ScreenTip
   Result.ShowHint := True;
@@ -349,7 +350,7 @@ begin
   // It goes in BEFORE the width: a button never gets narrower than its content plus padding, so
   // with the theme's padding still in place Width := 28 came out 40 and stayed 40.
   Result.StyleOverride := 'padding: 4px';
-  Result.Images := FImgColl;
+  Result.Images := FImgList;
   Result.ImageName := AGlyph;
   Result.GlyphSize := 20;          // Office-QAT proportions (was 16 → looked tiny on a 34px bar)
   Result.Width := 28;              // square; Align=alLeft keeps this width
@@ -709,7 +710,7 @@ begin
   FBsNewBlank.Parent := FPgNew;
   FBsNewBlank.SetBounds(28, 68, 160, 40);
   FBsNewBlank.Caption := rsBsBlankDoc;
-  FBsNewBlank.Images := FImgColl;
+  FBsNewBlank.Images := FImgList;
   FBsNewBlank.ImageName := 'new';
   FBsNewBlank.OnClick := @DoNew;
 
@@ -719,7 +720,7 @@ begin
   FBsBrowse.Parent := FPgOpen;
   FBsBrowse.SetBounds(28, 68, 200, 34);
   FBsBrowse.Caption := rsBsBrowse;
-  FBsBrowse.Images := FImgColl;
+  FBsBrowse.Images := FImgList;
   FBsBrowse.ImageName := 'folder';
   FBsBrowse.OnClick := @DoOpen;
   for i := 0 to High(FBsRecent) do
@@ -728,7 +729,7 @@ begin
     FBsRecent[i].Parent := FPgOpen;
     FBsRecent[i].StyleClass := 'ghost';
     FBsRecent[i].SetBounds(28, 116 + i * 34, 460, 30);
-    FBsRecent[i].Images := FImgColl;
+    FBsRecent[i].Images := FImgList;
     FBsRecent[i].ImageName := 'recent';
     FBsRecent[i].Tag := i;
     FBsRecent[i].OnClick := @DoOpenRecent;
@@ -1110,9 +1111,14 @@ begin
 
   // Cross-platform command icons: hand-drawn BGRA vector glyphs (uicons), NOT a
   // system icon font — so they render identically on Windows 7/10/11, macOS and
-  // Linux. Buttons draw them tinted to the theme text color (theme-adaptive).
+  // Linux. The controls take them through an image list over the collection, every name
+  // of it in the collection's order.
   FImgColl := TTyImageCollection.Create(Self);
   BuildEditorIcons(FImgColl);
+  FImgList := TTyVirtualImageList.Create(Self);
+  FImgList.Collection := FImgColl;
+  for i := 0 to FImgColl.Count - 1 do
+    FImgList.Names.Add(FImgColl.NameOf(i));
 
   FFindDlg := TTyFindDialog.Create(Self);
   FReplaceDlg := TTyReplaceDialog.Create(Self);
@@ -1120,7 +1126,7 @@ begin
   // Backstage (Office "File" view), opened by the File tab.
   FBackstage := TTyRibbonBackstage.Create(Self);
   FBackstage.Controller := TyDefaultController;
-  FBackstage.Images := FImgColl;
+  FBackstage.Images := FImgList;
   FBackstage.OnCommandSelect := @BackstageSelect;
   FBackstage.OnClose := @BackstageClosed;
   FBackstage.DefaultItemIndex := 0;   // open on Info with its content shown (Office-like)

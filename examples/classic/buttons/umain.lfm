@@ -209,7 +209,7 @@ object MainForm: TMainForm
     Top = 384
     Width = 140
     Caption = 'Save'
-    Images = Pics
+    Images = PicList
     ImageName = 'save'
   end
   object BtnBigGlyph: TTyGlyphButton
@@ -239,6 +239,14 @@ object MainForm: TMainForm
   end
   object Pics: TTyImageCollection
     Left = 424
+    Top = 356
+  end
+  object PicList: TTyVirtualImageList
+    Collection = Pics
+    Names.Strings = (
+      'save'
+    )
+    Left = 456
     Top = 356
   end
 end

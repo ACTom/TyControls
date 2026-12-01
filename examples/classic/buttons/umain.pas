@@ -5,8 +5,8 @@ unit umain;
   The window (TTyForm + TTyTitleBar), every button and the live theme switcher are designed in
   umain.lfm; the code here is the shared drop-down menu, the drop-down wiring and theme setup only.
   The glyph buttons render a star (★) from the system symbol font; on a real machine an icon .ttf looks better.
-  The bottom row answers that: BtnImg takes its glyph from a TTyImageCollection (Images/ImageName win over
-  IconFont/GlyphName) so the icon is identical on every OS — the bitmap is drawn in code because a BGRA
+  The bottom row answers that: BtnImg takes its glyph from an image list (PicList, a TTyVirtualImageList over
+  the TTyImageCollection Pics; Images/ImageName win over IconFont/GlyphName) so the icon is identical on every OS — the bitmap is drawn in code because a BGRA
   image cannot be expressed in the .lfm. Every button reports what it did in LblStatus. }
 
 {$mode objfpc}{$H+}
@@ -49,6 +49,7 @@ type
     LblStatus: TTyLabel;
     Icons: TTyIconFont;
     Pics: TTyImageCollection;
+    PicList: TTyVirtualImageList;
     procedure FormCreate(Sender: TObject);
     procedure ThemeComboChange(Sender: TObject);
     procedure DarkSwitchChange(Sender: TObject);
@@ -153,7 +154,7 @@ begin
   BtnSave.DropDownMenu := FSaveMenu;
 
   // The cross-platform image glyph: a BGRA bitmap can't live in the .lfm, so draw it
-  // into the designed collection here. BtnImg's Images/ImageName then win over IconFont.
+  // into the designed collection here; PicList, the list BtnImg takes it from, shows it.
   BuildSaveIcon(Pics, 'save');
 
   // ARGB TTyColor values are computed at runtime (the .lfm can only carry a raw integer).
