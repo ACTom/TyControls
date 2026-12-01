@@ -13945,8 +13945,12 @@ begin
   else if ARedo and marks.HasAfter then
   begin
     { a resize redone: its object selected again, with its handles, as the drag left it; a
-      move or a copy redone: the content selected where it went, as the drop left it }
-    if (FDoc.UndoStep is TTyRichResizeObject) or (FDoc.UndoStep is TTyRichRangeTransfer) then
+      move or a copy redone: the content selected where it went, as the drop left it; a
+      format of selected cells redone: the same cells selected, as the format left them (Word
+      keeps them), so that the next format acts on them too }
+    if (FDoc.UndoStep is TTyRichResizeObject) or (FDoc.UndoStep is TTyRichRangeTransfer) or
+       (FDoc.UndoStep is TTyRichSetCellsCharFormat) or
+       (FDoc.UndoStep is TTyRichSetCellsParaFormat) then
       FinishEdit(marks.After.Anchor, marks.After.Caret, marks.After.AtLineEnd)
     else
       FinishEdit(marks.After.Caret, marks.After.Caret, marks.After.AtLineEnd);

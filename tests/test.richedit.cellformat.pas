@@ -102,6 +102,7 @@ type
     procedure TestUndoAndRedoOverMixedCells;
     procedure TestTheStepCountsItsCells;
     procedure TestRowsFromANestedRowReadFromTheFirstFormattedRow;
+    procedure TestTheSameCellsStaySelectedThroughUndoAndRedo;
   end;
 
 implementation
@@ -1050,9 +1051,7 @@ begin
   CheckIds('characters undone', before);
   FRich.Redo;
   CheckIds('characters done again', chars);
-  // (a redo selects what it did again: the cells chosen again)
-  FRich.SelStart := CellStart(0, 1) + 1;
-  FRich.SelLength := CellStart(1, 2) + 1 - FRich.SelStart;
+  // (the redo left the same cells selected: the paragraph format acts on them)
   p := TyDefaultParaFormat;
   p.Align := paraRight;
   p.SpaceBefore := 120;
@@ -1388,6 +1387,62 @@ begin
   AssertTrue('the first cell', fsBold in FormatAt(CellStart(0, 1)).Style);
   AssertTrue('the last cell', fsBold in FormatAt(CellStart(Rows - 1, 1)).Style);
   AssertFalse('the column beside it', fsBold in FormatAt(CellStart(Rows - 1, 2)).Style);
+end;
+
+{ What shows selected: the selection's ends, the caret, and the cells it covers. }
+function SelectionNow(ARich: TTyRichEdit): string;
+var
+  g: TTyRichCellRange;
+begin
+  g := ARich.SelectedCells;
+  Result := Format('start %d, length %d, caret %d, ', [ARich.SelStart, ARich.SelLength,
+    ARich.CaretIndex]);
+  if g.InTable then
+    Result := Result + Format('cells rows %d..%d, cells %d..%d', [g.Row0, g.Row1, g.Col0, g.Col1])
+  else
+    Result := Result + 'no cells';
+end;
+
+{ The user's two rectangles and one cell selected whole: after Bold, after its undo and after
+  its redo the same cells show selected - the same ends, the same caret, the same rectangle -
+  so that Bold pressed again, or another format after the undo, acts on those cells; and so
+  for a paragraph format. }
+procedure TTyRichCellFormatTest.TestTheSameCellsStaySelectedThroughUndoAndRedo;
+
+  procedure Check(const AMsg: string; AParas: Boolean);
+  var
+    was: string;
+  begin
+    was := SelectionNow(FRich);
+    AssertTrue(AMsg + ': cells', FRich.SelectedCells.InTable);
+    if AParas then AssertTrue(AMsg + ': centre ran', Run(TTyRichEditAlignCenter))
+    else AssertTrue(AMsg + ': bold ran', Run(TTyRichEditBold));
+    AssertEquals(AMsg + ': after the format', was, SelectionNow(FRich));
+    FRich.Undo;
+    AssertEquals(AMsg + ': after the undo', was, SelectionNow(FRich));
+    FRich.Redo;
+    AssertEquals(AMsg + ': after the redo', was, SelectionNow(FRich));
+    // the format again acts on the same cells: undone at once
+    FRich.Undo;
+    AssertEquals(AMsg + ': after a second undo', was, SelectionNow(FRich));
+  end;
+
+var
+  pass: Integer;
+begin
+  for pass := 0 to 1 do
+  begin
+    MakePriceTable;
+    Drag(1, 1, 3, 3);
+    Check(Format('B2:D4 (pass %d)', [pass]), pass = 1);
+    MakePriceTable;
+    Drag(2, 1, 3, 2);
+    Check(Format('B3:C4 (pass %d)', [pass]), pass = 1);
+    MakePriceTable;
+    FRich.CaretIndex := CellStart(2, 2) + 1;
+    AssertTrue('the cell', FRich.SelectCell);
+    Check(Format('C3 (pass %d)', [pass]), pass = 1);
+  end;
 end;
 
 initialization
