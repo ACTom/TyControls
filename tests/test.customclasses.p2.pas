@@ -612,7 +612,7 @@ begin
 end;
 
 { The viewport only RegisterClass'd -- it is not on the palette but it is in .lfm files
-  (examples/containers). Since 4.0 the base class publishes nothing, so it reads its bounds
+  (examples/classic/containers). Since 4.0 the base class publishes nothing, so it reads its bounds
   and children only because TTyScrollContent publishes them itself. }
 procedure TTyCustomClassesP2Test.TestScrollContentStreamsFromAFormFile;
 const

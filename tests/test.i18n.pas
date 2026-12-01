@@ -329,7 +329,8 @@ var
   root, f: string;
   e, l: Integer;
 begin
-  root := ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'examples' + PathDelim;
+  root := ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'examples' + PathDelim
+        + 'classic' + PathDelim;
   for e := 0 to High(EXAMPLES) do
     for l := 0 to High(LANGS) do
     begin

@@ -24,7 +24,7 @@ interface
 uses
   Classes, SysUtils, Types, Graphics, fpcunit, testregistry,
   tyControls.Types, tyControls.Painter, tyControls.StyleModel,
-  tyControls.Controller, tyControls.BuiltinThemes;
+  tyControls.Controller, tyControls.BuiltinThemes, test.designregistry;
 type
   TSkinFitTest = class(TTestCase)
   published
@@ -178,18 +178,10 @@ var
 
 begin
   n := 0;
-  dirs := TStringList.Create;
+  dirs := ExampleProjectDirs;   // examples/<group>/<name>, the classic and the modern ones
   files := TStringList.Create;
   bad := TStringList.Create;
   try
-    if FindFirst(ExamplesDir + '*', faDirectory, sr) = 0 then
-    begin
-      repeat
-        if (sr.Name <> '.') and (sr.Name <> '..') and ((sr.Attr and faDirectory) <> 0) then
-          dirs.Add(sr.Name);
-      until FindNext(sr) <> 0;
-      FindClose(sr);
-    end;
     AssertTrue('the examples directory was found', dirs.Count > 0);
 
     for i := 0 to dirs.Count - 1 do

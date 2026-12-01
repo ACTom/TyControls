@@ -239,7 +239,7 @@ begin
   RegisterClasses([TMainMenu, TPopupMenu, TMenuItem, TTimer, TPanel, TLabel, TButton,
     TEdit, TMemo, TImageList, TActionList, TAction, TTreeView, TListView, TListBox,
     TComboBox, TCheckBox, TRadioButton, TGroupBox, TPageControl, TTabSheet,
-    { examples/dbcontrols: its data-aware controls point at these by type, so a stand-in would
+    { examples/classic/dbcontrols: its data-aware controls point at these by type, so a stand-in would
       reach their DataSource setter as the wrong class. }
     TDataSource]);
   { Every example there is: a form file is the only thing this needs from one. }

@@ -544,7 +544,7 @@ begin
   end;
 end;
 
-{ examples/rtl/umain.lfm pins TitleAlignment = taLeftJustify, and the library's rule is that an
+{ examples/classic/rtl/umain.lfm pins TitleAlignment = taLeftJustify, and the library's rule is that an
   alignment the author WROTE is overridden rather than defaulted -- so on a mirrored bar that
   value has to resolve to the reading start, i.e. the right edge. taCenter must not move. }
 procedure TRtlTitleContentTest.TitleAlignmentLeftJustifyResolvesToTheRightEdgeWhenMirrored;
@@ -571,7 +571,7 @@ end;
   takes the widest gap they leave rather than assuming they sit on one side. LCL does not mirror
   a child's Align/Anchors (docs/rtl.md records why), so on a mirrored bar those children stay
   where the author anchored them -- and the gap scan has to keep working from the mirrored zone
-  rather than from the old one. Modelled on examples/rtl: a child anchored near the right end. }
+  rather than from the old one. Modelled on examples/classic/rtl: a child anchored near the right end. }
 procedure TRtlTitleContentTest.CaptionStillTakesTheWidestGapTheHostsChildrenLeave;
 var
   F: TForm;

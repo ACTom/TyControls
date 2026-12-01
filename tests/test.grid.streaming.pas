@@ -62,7 +62,8 @@ var
   dot, itemDepth: Integer;
 begin
   itemDepth := 0;
-  fn := RepoRoot + 'examples' + PathDelim + 'grid' + PathDelim + 'umain.lfm';
+  fn := RepoRoot + 'examples' + PathDelim + 'classic' + PathDelim + 'grid' + PathDelim +
+    'umain.lfm';
   AssertTrue('示例 .lfm 存在:' + fn, FileExists(fn));
 
   lfm := TStringList.Create;
@@ -241,7 +242,7 @@ end;
       .lfm took the whole form down at CreateForm.
 
   Nothing headless had ever streamed a designer-authored grid, so neither half showed up
-  until examples/rtl/umain.lfm declared its columns in the form file. These three tests
+  until examples/classic/rtl/umain.lfm declared its columns in the form file. These three tests
   are the guard. The first two are round trips rather than RTTI-shape assertions on
   purpose: `GetPropInfo(...)^.SetProc <> nil` would pass against a setter that dropped
   the columns on the floor. }

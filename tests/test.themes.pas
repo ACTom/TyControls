@@ -83,7 +83,7 @@ type
       example-theme check below never consults the table. The guard's failure message
       prints the table so the next person extends it instead of blunting the guard. }
     procedure TestNewKeysMatchTheirDonorInEveryTheme;
-    { The same check, aimed at the two HAND-WRITTEN example themes under examples/theming/.
+    { The same check, aimed at the two HAND-WRITTEN example themes under examples/classic/theming/.
       Nothing else in the suite loads them, and that blind spot is not cosmetic: they are the
       worked examples a user copies to start their own theme, and they are the closest thing
       in the repo to a third-party stylesheet. When a borrowed key is split, base-layer
@@ -1142,11 +1142,11 @@ begin
   end;
 end;
 
-{ examples/theming/*.tycss — outside themes/, so ThemePath cannot reach them. }
+{ examples/classic/theming/*.tycss — outside themes/, so ThemePath cannot reach them. }
 function ExampleThemePath(const AName: string): string;
 begin
   Result := ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'examples' + PathDelim
-    + 'theming' + PathDelim + AName + '.tycss';
+    + 'classic' + PathDelim + 'theming' + PathDelim + AName + '.tycss';
 end;
 
 procedure TTestThemeGolden.TestExampleThemesCoverTheNewKeys;
@@ -1165,7 +1165,7 @@ begin
       m.LoadFromFile(ExampleThemePath(CExampleThemes[ti]));
       m.Mode := 'light';
       for pi := 0 to High(ALIAS_PAIRS) do
-        CheckAlias(m, 'examples/theming/' + CExampleThemes[ti], ALIAS_PAIRS[pi].NewKey,
+        CheckAlias(m, 'examples/classic/theming/' + CExampleThemes[ti], ALIAS_PAIRS[pi].NewKey,
           ALIAS_PAIRS[pi].Donor, '', ALIAS_PAIRS[pi].BaseStateOnly);
     finally
       m.Free;

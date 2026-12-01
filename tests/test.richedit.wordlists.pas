@@ -1511,7 +1511,7 @@ begin
   CheckReadsBackTheSame(Saved);
 end;
 
-// The page sample's steps (examples/richedit/upagesample.pas): after a plain paragraph,
+// The page sample's steps (examples/classic/richedit/upagesample.pas): after a plain paragraph,
 // Numbered(0), Numbered(1), Numbered(0), Numbered(0) - no start given - are 1, 1, 2, 3.
 procedure TTyRichWordListTest.TestThePageSamplesStepsAreOneOneTwoThree;
 var

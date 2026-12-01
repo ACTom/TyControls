@@ -225,7 +225,8 @@ begin
     css := ['', TyBuiltinThemeCss('default'), TyBuiltinThemeCss('system'),
       FromFile('themes' + PathDelim + 'dark.tycss'),
       FromFile('themes' + PathDelim + 'green.tycss'),
-      FromFile('examples' + PathDelim + 'theming' + PathDelim + 'green.tycss')];
+      FromFile('examples' + PathDelim + 'classic' + PathDelim + 'theming' + PathDelim +
+        'green.tycss')];
   finally
     sl.Free;
   end;

@@ -743,7 +743,7 @@ begin
   AssertEquals('fitted already', e[0], EdgesOf(0)[0]);
 end;
 
-{ The example's price table (examples/richedit/utablesample.pas, AddPriceTable) built with the
+{ The example's price table (examples/classic/richedit/utablesample.pas, AddPriceTable) built with the
   same builder calls, in a document of its own, then the double click on the edge right of
   the first column: every cell of that column is one line afterwards. AItems: the first
   column's five texts (header, three items, total). }

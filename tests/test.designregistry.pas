@@ -26,6 +26,12 @@ uses
 
 { Repo root — the test exe lives in tests/ (mirrors test.grid.streaming.pas). }
 function RepoRoot: string;
+{ Every example project folder, sorted, relative to examples/ and with no trailing delimiter
+  (e.g. 'classic' + PathDelim + 'grid'); the caller frees the list. The examples sit in groups
+  since 2026-12 (examples/classic/<name>, examples/modern/<name>), so a sweep that listed the
+  folders of examples/ itself found the two groups and no form at all. A project folder is one
+  two levels down that holds an .lpi. }
+function ExampleProjectDirs: TStringList;
 { Every unit of the run-time library, as FindAllFiles hands them back (the caller frees the
   list): source/*.pas, the tycontrols package, and source/db/*.pas, the tycontrols_db package.
   The guards that hold library code to a rule read their population from here, so a unit in
@@ -104,6 +110,54 @@ implementation
 function RepoRoot: string;
 begin
   Result := ExtractFilePath(ParamStr(0)) + '..' + PathDelim;
+end;
+
+function ExampleProjectDirs: TStringList;
+
+  procedure SubDirs(const ADir: string; ADest: TStrings);
+  var
+    sr: TSearchRec;
+  begin
+    if FindFirst(ADir + '*', faDirectory, sr) = 0 then
+    try
+      repeat
+        if (sr.Name <> '.') and (sr.Name <> '..') and ((sr.Attr and faDirectory) <> 0) then
+          ADest.Add(sr.Name);
+      until FindNext(sr) <> 0;
+    finally
+      FindClose(sr);
+    end;
+  end;
+
+var
+  root: string;
+  groups, names: TStringList;
+  g, n: Integer;
+  sr: TSearchRec;
+begin
+  root := RepoRoot + 'examples' + PathDelim;
+  Result := TStringList.Create;
+  groups := TStringList.Create;
+  names := TStringList.Create;
+  try
+    SubDirs(root, groups);
+    for g := 0 to groups.Count - 1 do
+    begin
+      names.Clear;
+      SubDirs(root + groups[g] + PathDelim, names);
+      for n := 0 to names.Count - 1 do
+        if FindFirst(root + groups[g] + PathDelim + names[n] + PathDelim + '*.lpi',
+          faAnyFile, sr) = 0 then
+        begin
+          FindClose(sr);
+          Result.Add(groups[g] + PathDelim + names[n]);
+        end;
+    end;
+    Result.Sort;
+  finally
+    names.Free;
+    groups.Free;
+  end;
 end;
 
 function LibrarySourceFiles: TStringList;

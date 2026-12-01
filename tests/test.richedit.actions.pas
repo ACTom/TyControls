@@ -1459,8 +1459,8 @@ begin
   // the rich edit example carries the catalogue too (its actions' captions, its undo names)
   AssertTrue('the rich edit example''s copy is the catalogue',
     Bytes(root + 'languages' + PathDelim + 'tycontrols.strconsts.zh_CN.po') =
-    Bytes(root + 'examples' + PathDelim + 'richedit' + PathDelim + 'languages' + PathDelim +
-      'tycontrols.zh_CN.po'));
+    Bytes(root + 'examples' + PathDelim + 'classic' + PathDelim + 'richedit' + PathDelim +
+      'languages' + PathDelim + 'tycontrols.zh_CN.po'));
 end;
 
 { The IDE lists them: the design-time package registers every action of the unit (RegisterActions,
@@ -1746,7 +1746,7 @@ begin
   groups := TStringList.Create;
   try
     lfm.LoadFromFile(ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'examples' + PathDelim +
-      'richedit' + PathDelim + 'umain.lfm');
+      'classic' + PathDelim + 'richedit' + PathDelim + 'umain.lfm');
     txt := StringReplace(lfm.Text, LineEnding, #13#10, [rfReplaceAll]);
     for i := 0 to High(Checkable) do
     begin

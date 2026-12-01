@@ -6,7 +6,7 @@ unit test.memo.linesadd;
   It looks like it works, which is what makes it expensive: the visual-row cache starts invalid,
   so lines added while the form is being built render fine. It breaks on the append that happens
   AFTER the memo has painted once -- the running-log pattern, which two shipped demos use on
-  real TTyMemo instances (examples/dialogs, examples/filedialog).
+  real TTyMemo instances (examples/classic/dialogs, examples/classic/filedialog).
 
   TTyComboBox hooks its own list one line into its constructor (FItems.OnChange := @ItemsChanged),
   which is what makes this an oversight rather than a design position. }

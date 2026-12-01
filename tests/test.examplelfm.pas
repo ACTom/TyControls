@@ -1,7 +1,7 @@
 unit test.examplelfm;
 {$mode objfpc}{$H+}
 
-{ What the example forms (examples/*/*.lfm) say, read as text.
+{ What the example forms (examples/*/*/*.lfm) say, read as text.
 
   They are written by hand, so they can say things the designer would never write. One such: an
   ItemIndex ahead of the Items it points into. The reader applies properties in the order the
@@ -43,23 +43,14 @@ var
 
 begin
   root := IncludeTrailingPathDelimiter(RepoRoot) + 'examples' + PathDelim;
-  files := TStringList.Create;
+  files := ExampleProjectDirs;   // examples/<group>/<name>, the classic and the modern ones
   lines := TStringList.Create;
   bad := '';
   scanned := 0;
   try
-    if FindFirst(root + '*', faDirectory, sr) = 0 then
-    try
-      repeat
-        if (sr.Name <> '.') and (sr.Name <> '..') and ((sr.Attr and faDirectory) <> 0) then
-          files.Add(root + sr.Name);
-      until FindNext(sr) <> 0;
-    finally
-      FindClose(sr);
-    end;
     for i := 0 to files.Count - 1 do
     begin
-      dir := IncludeTrailingPathDelimiter(files[i]);
+      dir := IncludeTrailingPathDelimiter(root + files[i]);
       if FindFirst(dir + '*.lfm', faAnyFile, sr) <> 0 then Continue;
       try
         repeat

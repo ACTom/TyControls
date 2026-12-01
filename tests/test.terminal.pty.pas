@@ -1,7 +1,7 @@
 unit test.terminal.pty;
 {$mode objfpc}{$H+}
 {$modeswitch nestedprocvars}
-{ The terminal example's PTY session (examples/terminal/uptysession, ushell): the
+{ The terminal example's PTY session (examples/classic/terminal/uptysession, ushell): the
   reader and writer threads, one wake-up per batch, back-pressure through the
   terminal's write callbacks, the exit line after the last output, keys and resizes
   to the PTY, the core told about ConPTY, and closing that never hangs.

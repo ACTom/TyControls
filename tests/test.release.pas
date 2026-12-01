@@ -12,7 +12,7 @@ unit test.release;
 
     - source/ was copied by extension ('.pas','.inc'), so a package .lfm/.lrs/.res would vanish;
     - designtime/ was copied as two hardcoded FILE NAMES, so a second design-time unit would;
-    - examples/ had no image extensions, so examples/theming shipped with a dead url() photo;
+    - examples/ had no image extensions, so examples/classic/theming shipped with a dead url() photo;
     - THIRD-PARTY-NOTICES.md did not ship at all, while the Lucide font bytes it licenses did.
 
   HOW IT WORKS. It does NOT run the scripts (that needs pwsh/bash + zip and writes dist/). It
@@ -664,7 +664,7 @@ var
 begin
   checked := 0;
   { A .tycss url() names a file NEXT TO IT. Shipping the stylesheet without the image gives a
-    release whose theme renders with no background -- which is exactly what examples/theming
+    release whose theme renders with no background -- which is exactly what examples/classic/theming
     did before the image extensions were added to the examples rule. }
   bad := '';
   files := FindAllFiles(RepoRoot + 'themes', '*.tycss', True);
@@ -707,7 +707,7 @@ begin
       until False;
     end;
     { Anti-vacuity: if the scan finds nothing to check, "no bad assets" is not a result. There
-      is at least examples/theming's background photo and the green theme's own copy. }
+      is at least examples/classic/theming's background photo and the green theme's own copy. }
     AssertTrue('the url() scan found no local assets at all -- it stopped working',
       checked >= 1);
     AssertEquals(Format('assets a shipped stylesheet references but the release drops (%d checked):',
@@ -774,7 +774,7 @@ end;
   escape, which fpjson drops. }
 procedure TReleaseManifestTest.TheExampleColourSchemesAreCoveredByTheNotice;
 const
-  Dir = 'examples/terminal/colorschemes/';
+  Dir = 'examples/classic/terminal/colorschemes/';
   Checked: array[0..6] of string = ('Campbell', 'One Half Dark', 'One Half Light',
     'Solarized Dark', 'Solarized Light', 'Tango Dark', 'Tango Light');
 var
@@ -784,7 +784,7 @@ var
   names: TStringArray;
   known: Boolean;
 begin
-  files := FindAllFiles(RepoRoot + 'examples' + PathDelim + 'terminal' + PathDelim + 'colorschemes', '*.json', False);
+  files := FindAllFiles(RepoRoot + 'examples' + PathDelim + 'classic' + PathDelim + 'terminal' + PathDelim + 'colorschemes', '*.json', False);
   notice := TStringList.Create;
   try
     AssertTrue('the example has colour scheme files', files.Count > 0);
@@ -830,7 +830,7 @@ begin
     re-recorded, the other not -- would replay something the fixtures no longer hold.
     Every example recording must also be asciicast v2 and free of \u0000: the example's
     reader (fpjson) drops that escape. }
-  dir := RepoRoot + 'examples' + PathDelim + 'terminal' + PathDelim + 'recordings' + PathDelim;
+  dir := RepoRoot + 'examples' + PathDelim + 'classic' + PathDelim + 'terminal' + PathDelim + 'recordings' + PathDelim;
   oracle := FindAllFiles(RepoRoot + 'tools' + PathDelim + 'terminal-oracle' + PathDelim + 'recordings', '*.cast', False);
   example := FindAllFiles(dir, '*.cast', False);
   a := TMemoryStream.Create;
@@ -939,8 +939,8 @@ end;
   each names its source. }
 procedure TReleaseManifestTest.TheExampleZmodemUnitsAreOurOwn;
 const
-  ZmUnits: array[0..2] of string = ('examples/terminal/uzmodem.pas',
-    'examples/terminal/uzmodemsession.pas', 'examples/terminal/uzmodemterm.pas');
+  ZmUnits: array[0..2] of string = ('examples/classic/terminal/uzmodem.pas',
+    'examples/classic/terminal/uzmodemsession.pas', 'examples/classic/terminal/uzmodemterm.pas');
 var
   i: Integer;
   body, head: string;

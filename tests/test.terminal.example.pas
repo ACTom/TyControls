@@ -1,6 +1,6 @@
 unit test.terminal.example;
 {$mode objfpc}{$H+}
-{ The terminal example's reader and player (examples/terminal/uasciicast.pas, on the
+{ The terminal example's reader and player (examples/classic/terminal/uasciicast.pas, on the
   test project's unit path): a recording that fails to load leaves the one before it
   untouched; the grid in the header is clamped; idle_time_limit shortens the pauses;
   the player keeps one chunk in the terminal's queue at a time, ignores a callback from
@@ -342,7 +342,7 @@ var
 begin
   l := TStringList.Create;
   try
-    l.LoadFromFile(ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'examples' + PathDelim + 'terminal'
+    l.LoadFromFile(ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'examples' + PathDelim + 'classic' + PathDelim + 'terminal'
       + PathDelim + 'terminal_example.lpi');
     for i := 0 to High(Units) do
       AssertTrue(Units[i] + ' is in the project', Pos('<Filename Value="' + Units[i] + '"/>', l.Text) > 0);
@@ -399,7 +399,7 @@ var
   f: TMainForm;
 begin
   dir := ExtractFilePath(ExpandFileName(ParamStr(0))) + 'recordings' + PathDelim;
-  src := ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'examples' + PathDelim + 'terminal'
+  src := ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'examples' + PathDelim + 'classic' + PathDelim + 'terminal'
     + PathDelim + 'recordings' + PathDelim + 'cat-cjk-emoji.cast';
   AssertEquals('no recordings folder beside the test runner beforehand', '',
     FoldersOnTheExamplePath('recordings', 1));
@@ -536,7 +536,7 @@ var
 begin
   TyTermNeedWidgetSet;
   dir := ExtractFilePath(ExpandFileName(ParamStr(0))) + 'colorschemes' + PathDelim;
-  src := ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'examples' + PathDelim + 'terminal'
+  src := ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'examples' + PathDelim + 'classic' + PathDelim + 'terminal'
     + PathDelim + 'colorschemes' + PathDelim + 'windows-terminal.json';
   { the example takes the first colorschemes/ it finds, beside the runner before any above:
     only that one has to be absent }

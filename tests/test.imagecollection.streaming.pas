@@ -327,7 +327,7 @@ var
 begin
   { 格式决策的守卫。LCL 用 DefineProperties 写一坨不可读的 Data;本库不用,
     因为伪属性没有 RTTI,IDE 的 LFM 检查器会把整个窗体拒掉
-    (examples/demo/mainform.pas 里就写着这件事)。所以:.lfm 里既不许出现
+    (examples/classic/demo/mainform.pas 里就写着这件事)。所以:.lfm 里既不许出现
     LCL 那个 Data 伪属性,载荷也必须是能读的文本。 }
   src := BuildHost('save', 16);
   ms := TMemoryStream.Create;
