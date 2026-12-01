@@ -70,11 +70,14 @@ TTyChromeEngine（由 TTyForm 拥有/释放）     // 与窗体无关的窗口�
 
 窗口行为本身（标题栏拖动移动、8 向边缘缩放、自绘无边框最大化/还原、跨显示器 DPI 重缩放）被抽取到一个**与窗体无关**的辅助对象 `TTyChromeEngine` 中，`TTyForm` 拥有它并把事件委托给它。这让 `TTyForm` 保持轻薄，也保留了无头（headless）测试能力。
 
-> **缩放边框环（resize ring）：** Windows 和 macOS 上窗口边缘由系统负责缩放。GTK、Qt 不给无边框窗口画边框，窗体自己留一圈 **6px**（按 DPI 缩放；私有字段，默认 6，引擎的 `BorderZone`）给边缘缩放，最大化、`Resizable = False`、卷起、全屏时没有这圈。这圈边框不是可发布属性。
+> **缩放区（resize zone）：** Windows 和 macOS 上窗口边缘由系统负责缩放。GTK、Qt 不给无边框窗口画边框，窗体自己沿窗口四边留 **6px**（按 DPI 缩放；私有字段，默认 6，引擎的 `BorderZone`，宽度只由它决定）给边缘缩放，最大化、`Resizable = False`、卷起、全屏时没有。它不是可发布属性。
 >
-> - **GTK2：** 这圈在窗口里、客户区外面，像系统边框一样：所有控件（对齐的、按 `Left`/`Top` 摆的）都在客户区里，布局和 Windows、macOS 一致。这圈用窗体的 `Color` 填充，鼠标移上去显示缩放光标，按下后交给窗口管理器缩放（模态对话框由窗体自己缩放）。LCL-GTK2 的 `Width`/`Height` 指客户区，所以窗口比 `Width`×`Height` 各大 12px（两圈）。
-> - **Qt5、Qt6、GTK3：** 这圈仍从客户区里扣出来，只有对齐的控件让开它，按 `Left`/`Top` 摆的控件相对标题栏往左上偏 6px（#304 未在这几个 widgetset 上解决）。
-> - **设计期：** 设计器里不留这圈，窗体按客户区排版，`ClientWidth`/`ClientHeight` 和其他平台一样写进 `.lfm`。
+> - **GTK2：** 这一圈在窗口里、客户区外面，像系统边框一样：所有控件（对齐的、按 `Left`/`Top` 摆的）都在客户区里，布局和 Windows、macOS 一致。这圈用窗体的 `Color` 填充，鼠标移上去显示缩放光标，按下后交给窗口管理器缩放（模态对话框由窗体自己缩放）。LCL-GTK2 的 `Width`/`Height` 指客户区，所以窗口比 `Width`×`Height` 各大 12px（两圈）。
+> - **Qt5、Qt6：** 不留圈。客户区就是整个窗口，和 Windows 一样，布局一致；窗口外沿 6px 盖在那里的控件上面（标题栏、面板、任何控件都一样）：鼠标在这里时显示缩放光标，下面的控件收不到这次移动和点击，按下左键就缩放窗口。在控件里按下、拖到边上（选文字、拖滚动条、拖分隔条）照常归控件，不会变成缩放。所以：
+>   - 3.x 带 `Surface` 的窗体原来四周那圈 6px 没有了，`Surface` 铺满窗口；
+>   - 贴着窗口边缘的控件，最外 6px 用来缩放、点不到（比如窗口边上滚动条的外侧一条）。
+> - **GTK3：** 这圈仍从客户区里扣出来，只有对齐的控件让开它，按 `Left`/`Top` 摆的控件相对标题栏往左上偏 6px（#304 在 GTK3 上未解决）。
+> - **设计期：** 设计器里没有缩放区，窗体按客户区排版，`ClientWidth`/`ClientHeight` 和其他平台一样写进 `.lfm`。
 
 ## 4. 属性表
 
@@ -87,7 +90,7 @@ TTyChromeEngine（由 TTyForm 拥有/释放）     // 与窗体无关的窗口�
 | `Resizable` | `Boolean` | `True` | 是否允许边缘拖拽缩放；同时门控最大化按钮（`False` 时即使含 `biMaximize` 也隐藏最大化）。 |
 | `BorderStyle` | `TFormBorderStyle` | `bsNone` | **锁定** `bsNone`（无边框自绘窗）：对象查看器中隐藏，赋任何值都归正为 `bsNone`。 |
 
-> 缩放边框宽度（旧 `TTyFormChrome.BorderZone`）在 `TTyForm` 上**不再是 published 属性**；它是固定的 6px 环（见上面的「缩放边框环」）。
+> 缩放边框宽度（旧 `TTyFormChrome.BorderZone`）在 `TTyForm` 上**不再是 published 属性**；它是固定的 6px（见上面的「缩放区」）。
 
 ### public 只读属性（non-published）
 
