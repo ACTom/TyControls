@@ -37,6 +37,7 @@ type
     procedure TestAChildWithTheMouseCapturedKeepsTheZone;
     procedure TestAChildCreatedLaterDeepInsideIsCovered;
     procedure TestARecreatedHandleIsCovered;
+    procedure TestARawChildWindowIsCovered;
     procedure TestAHandleMovedInIsCoveredAndMovedOutIsReleased;
     procedure TestLeavingTheModelTakesTheHooksOff;
     procedure TestMaximizedAndFixedWindowsHaveNoZone;
@@ -356,6 +357,30 @@ begin
   AssertTrue('a new handle', e.Handle <> old);
   AssertTrue('the new handle is hooked', TyWin32EdgeHooked(e.Handle));
   AssertFalse('the old one is gone from the list', TyWin32EdgeHooked(old));
+end;
+
+procedure TWin32FullClientTest.TestARawChildWindowIsCovered;
+var
+  f: TFcForm;
+  p: TPanel;
+  w: HWND;
+begin
+  // Red if creation itself is not watched (EVENT_OBJECT_CREATE). Every LCL handle is also
+  // SetParent'ed once it exists (TWin32WSWinControl.AddControl), so the parent-change hook alone
+  // catches those; a window made straight with CreateWindowEx under the form -- what foreign code
+  // and native controls' own inner windows do -- gets no SetParent.
+  f := TFcForm(NewForm);
+  p := AddPanel(f);
+  Pump;
+  w := CreateWindowExW(0, 'STATIC', nil, WS_CHILD or WS_VISIBLE, p.ClientWidth - 80, 20, 80, 30,
+    p.Handle, 0, HInstance, nil);
+  try
+    Pump;
+    AssertTrue('a raw child is hooked', TyWin32EdgeHooked(w));
+  finally
+    DestroyWindow(w);
+  end;
+  AssertFalse('and dropped with its window', TyWin32EdgeHooked(w));
 end;
 
 procedure TWin32FullClientTest.TestAHandleMovedInIsCoveredAndMovedOutIsReleased;
