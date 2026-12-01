@@ -3798,14 +3798,9 @@ begin
     SyncCaptionButtons;              // embedded: close only; a window: what BorderIcons offers
     if FTitleBar <> nil then FTitleBar.SyncSystemButtons;
     if not (csLoading in ComponentState) then KeepEmbeddedThemed;
-    { A window again, already up (a visible form taken out of its parent gets its new window
-      straight away): the chrome it would have had from its first show. A hidden one gets it
-      from the show that comes. }
-    if (not emb) and HandleAllocated then
-    begin
-      ApplyResizeStrategy;
-      ApplyWindowEffects;
-    end;
+    { A window again: its frame, zone and effects come from the show of its new window (DoShow),
+      straight away for a visible form taken out of its parent, at the next Show for a hidden
+      one -- the way a form created top-level gets them. }
   end;
   if emb and HandleAllocated then
     ApplyResizeStrategy;   // the embedded branch: no frame, no subclass, no zone (idempotent)
