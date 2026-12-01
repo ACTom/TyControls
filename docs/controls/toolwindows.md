@@ -397,7 +397,7 @@ end
 - `OnExit` 里不要把焦点设回被藏起来的窗口里的控件。
 - 底栏收起后界面上没有入口（侧栏至少还有图标条），请自己给一个开关：菜单项或快捷键设 `Collapsed := False`。示例里是 View › Bottom Panel（`Ctrl+J`）。
 - 事件处理器里不要释放栏、窗口或 manager，要释放请用 `Application.ReleaseComponent`。
-- 只设了 `ImageIndex`、没设 `ImageName` 的窗口要在两侧之间移动，就得用 manager 上的共享列表。只在 manager 上设列表时，对象查看器里 `ImageIndex` 的下拉是空的（它只看栏自己的 `Images`），这时请设 `ImageName`。
+- 只设了 `ImageIndex`、没设 `ImageName` 的窗口要在两侧之间移动，就得用 manager 上的共享列表。对象查看器里窗口和命令的 `ImageName`、`ImageIndex` 下拉列的就是栏实际用的那份列表：栏自己的 `Images`，没设就是 manager 的（4.0 起；之前只看栏自己的）。
 - 拖动中按 Esc 只吃掉 KeyDown，Esc 的 KeyUp 照样会到焦点控件。
 - 运行时才把栏的 `TabStop` 设成 True，LCL 会把它排到 Tab 顺序的最后；要它留在原来的位置，接着设一次 `TabOrder`。在 .lfm 里设的没有这个问题。
 - `TabStop` 开着的栏在没有东西可停的时候（没有窗口也没有命令项、整条隐藏着，或者条上的全禁用着）照样占一个 Tab 停靠点：什么都不画，什么键都不吃，再按一次 Tab 就过去了。介意的话在那时把 `TabStop` 关掉。

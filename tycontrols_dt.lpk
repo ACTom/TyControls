@@ -26,6 +26,10 @@
         <UnitName Value="tyControls.Design.CssEditKit"/>
       </Item>
       <Item>
+        <Filename Value="designtime/tyControls.Design.ImageEditKit.pas"/>
+        <UnitName Value="tyControls.Design.ImageEditKit"/>
+      </Item>
+      <Item>
         <Filename Value="designtime/tyControls.Design.Css.Editor.pas"/>
         <UnitName Value="tyControls.Design.Css.Editor"/>
       </Item>

@@ -37,6 +37,8 @@ uses
   tyControls.ImageCollection, tyControls.ToolWindows, tyControls.Icons.Lucide,
   tyControls.DB.Lists, tyControls.NumericEdit, tyControls.AdvancedComboBox,
   tyControls.CheckComboBox, tyControls.ColorBox, tyControls.OfficeComboBox, tyControls.Grid,
+  tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
+  tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
   test.customclasses;
 
 type
@@ -625,7 +627,11 @@ initialization
     { A collection ITEM, not a component — the image-payload editor is registered on
       TTyImageItem so it applies inside the stock collection editor for
       TTyImageCollection.Images. GetClass needs it registered to resolve the name. }
-    TTyImageItem]);
+    TTyImageItem,
+    { #311: ImageName / ImageIndex, on the classes that declare the pair (collection items
+      among them). }
+    TTyCustomImage, TTyColumn, TTyComboExItem, TTyListItem, TTyCustomTabSheet,
+    TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem]);
   {$POP}
   RegisterTest(TDesignEditorsTest);
 

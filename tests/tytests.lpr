@@ -122,6 +122,7 @@ uses
   test.miscprops,
   test.glyphnone,
   test.designhidden,
+  test.designimages,
   test.calendar,
   test.datetimepicker,
   test.treeview.events,

@@ -329,6 +329,18 @@ Icons.Names.Text := TyIconHouse + LineEnding + TyIconSearch;
 
 **3.0.4 及更早版本:** 每次改 `Names` 都会重画全部图标,循环 `Names.Add` 的耗时随图标数量平方增长,100 个 Lucide 图标要接近一分钟。在这些版本上一定要用上面的写法。
 
+### 在对象查看器里选图标(4.0 起)
+
+控件的 `ImageName` 在对象查看器里是个下拉框,列出它所用列表里的名字,每个名字前面带着图标。`ImageIndex` 的下拉列出 -1 和列表的每个序号,同样带图标;列表是 `TTyVirtualImageList` 时序号后面还写着名字。两个框都能直接输入,还没进列表的名字也可以先写上。
+
+"它所用的列表",就是控件按名字找图标的那一份:
+
+- 控件自己的 `Images`(`TTyImage`、各种按钮)。按钮自己没设、放在工具栏上时,用工具栏的。
+- 标签页用分页控件的;工具窗口用所在栏的,栏没设就用 manager 的。
+- 集合里的项用拥有这个集合的控件的:`TTyComboBoxEx` 的行、`TTyTreeView` 的节点、表头的列、工具窗口栏的命令、`TTyListGroupPanel` 的项。`TTyListView` 的项先看 `LargeImages`,没有再看 `SmallImages`。
+
+只有 `TTyVirtualImageList`(包括 `TTyLucideImageList`)有名字。接的是 LCL 的 `TImageList` 时,`ImageName` 的下拉是空的,用 `ImageIndex` 按序号选即可。在 `ImageIndex` 里选了序号,有 `ImageName` 的控件会把对应的名字记进 `ImageName`,窗体文件里存的是名字。
+
 ---
 
 ## 5. 内存所有权

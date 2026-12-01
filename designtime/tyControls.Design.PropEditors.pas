@@ -21,6 +21,11 @@ uses
   tyControls.ToolWindows, tyControls.DB.Lists, DBPropEdits,
   tyControls.ComboBox, tyControls.AdvancedComboBox, tyControls.CheckComboBox,
   tyControls.OfficeComboBox, tyControls.Grid, tyControls.Columns,
+  { The image-name / image-index editors: the classes they are registered for, LCL's
+    ImageIndex editor they build on, and the IDE-free half that knows the lists. }
+  ImgList, GraphPropEdits, tyControls.ImageDraw, tyControls.Image, tyControls.ComboBoxEx,
+  tyControls.ListView, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
+  tyControls.Design.ImageEditKit,
   { The SynEdit-backed tycss editor for StyleOverride (design-time only). }
   tyControls.Design.Css.Editor;
 
@@ -110,6 +115,45 @@ type
     { The '...' button: opens the icon browser on the host's IconFont and writes the picked
       name back. The dropdown lists two thousand names; this is how you find one. }
     procedure Edit; override;
+  end;
+
+  { ImageName (#311): the names the control's image list offers, each with its picture. The
+    list is the one the control resolves the name against -- its own Images, a collection
+    item's owner's, a tool bar's lent one (TyDesignImageListFor says which). Only our
+    TTyVirtualImageList has names; with a plain LCL list, or none, the list is empty and the
+    box is a plain edit box again. Advisory like every list here: a name the list will only
+    get later (added in code, or by the collection it is filled from) may be typed. }
+  TTyImageNamePropertyEditor = class(TStringPropertyEditor)
+  public
+    function GetAttributes: TPropertyAttributes; override;
+    procedure GetValues(Proc: TGetStrProc); override;
+    procedure ListMeasureHeight(const AValue: ansistring; Index: Integer; ACanvas: TCanvas;
+      var AHeight: Integer); override;
+    procedure ListDrawValue(const AValue: ansistring; Index: Integer; ACanvas: TCanvas;
+      const ARect: TRect; AState: TPropEditDrawState); override;
+    procedure PropDrawValue(ACanvas: TCanvas; const ARect: TRect;
+      AState: TPropEditDrawState); override;
+  end;
+
+  { ImageIndex (#311): LCL's ImageIndex editor -- -1 and every index of the list, each with its
+    picture -- pointed at the list TyDesignImageListFor finds, which LCL's own lookup (a
+    component's parent, an owned collection's owner, by the property name Images only) gets
+    wrong for a button with its own list, a list-view item and a tool window whose bar uses the
+    manager's list. Our list's entries also show the name the index stands for, and the
+    picture is drawn by our renderer at the row's size in the row's text colour (LCL's draws
+    the list's baked 16 px slot on a white box). Picking an index on a control that has
+    ImageName sets the name: the name is what streams. }
+  TTyImageIndexPropertyEditor = class(TImageIndexPropertyEditor)
+  protected
+    function GetImageList: TCustomImageList; override;
+  public
+    procedure GetValues(Proc: TGetStrProc); override;
+    procedure ListMeasureHeight(const AValue: ansistring; Index: Integer; ACanvas: TCanvas;
+      var AHeight: Integer); override;
+    procedure ListDrawValue(const CurValue: ansistring; Index: Integer; ACanvas: TCanvas;
+      const ARect: TRect; AState: TPropEditDrawState); override;
+    procedure PropDrawValue(ACanvas: TCanvas; const ARect: TRect;
+      AState: TPropEditDrawState); override;
   end;
 
   { TTyIconFont.FontFamily: the font families this machine can render with. A family loaded
@@ -528,6 +572,121 @@ begin
     Proc(names[i]);
 end;
 
+{ TTyImageNamePropertyEditor }
+
+function TTyImageNamePropertyEditor.GetAttributes: TPropertyAttributes;
+begin
+  { paValueList without paSortList: the names come in index order, which is the list's own.
+    paCustomDrawn: each name is drawn with its picture, in the drop-down and in the row. }
+  Result := (inherited GetAttributes) + [paValueList, paCustomDrawn];
+end;
+
+procedure TTyImageNamePropertyEditor.GetValues(Proc: TGetStrProc);
+var
+  names: TStringList;
+  i: Integer;
+begin
+  names := TStringList.Create;
+  try
+    TyDesignImageNames(TyDesignImageListFor(GetComponent(0)), names);
+    for i := 0 to names.Count - 1 do
+      Proc(names[i]);
+  finally
+    names.Free;
+  end;
+end;
+
+procedure TTyImageNamePropertyEditor.ListMeasureHeight(const AValue: ansistring;
+  Index: Integer; ACanvas: TCanvas; var AHeight: Integer);
+begin
+  if TyDesignImageListFor(GetComponent(0)) <> nil then
+    AHeight := TyDesignImageRowHeight(ACanvas)
+  else
+    inherited ListMeasureHeight(AValue, Index, ACanvas, AHeight);
+end;
+
+procedure TTyImageNamePropertyEditor.ListDrawValue(const AValue: ansistring; Index: Integer;
+  ACanvas: TCanvas; const ARect: TRect; AState: TPropEditDrawState);
+var
+  list: TCustomImageList;
+begin
+  list := TyDesignImageListFor(GetComponent(0));
+  if list = nil then
+    inherited ListDrawValue(AValue, Index, ACanvas, ARect, AState)
+  else
+    TyDesignDrawImageEntry(ACanvas, ARect, list, TyImageIndexOfName(list, AValue), AValue);
+end;
+
+procedure TTyImageNamePropertyEditor.PropDrawValue(ACanvas: TCanvas; const ARect: TRect;
+  AState: TPropEditDrawState);
+var
+  list: TCustomImageList;
+  nm: string;
+begin
+  list := TyDesignImageListFor(GetComponent(0));
+  nm := GetVisualValue;
+  if (list = nil) or (nm = '') then
+    inherited PropDrawValue(ACanvas, ARect, AState)
+  else
+    TyDesignDrawImageEntry(ACanvas, ARect, list, TyImageIndexOfName(list, nm), nm);
+end;
+
+{ TTyImageIndexPropertyEditor }
+
+function TTyImageIndexPropertyEditor.GetImageList: TCustomImageList;
+begin
+  Result := TyDesignImageListFor(GetComponent(0));
+end;
+
+procedure TTyImageIndexPropertyEditor.GetValues(Proc: TGetStrProc);
+var
+  i: Integer;
+begin
+  { LCL's counts the list's BAKED slots (Count); ours is asked for its names, which is what an
+    index addresses and is right before the first bake too (TyImageCount). Every Ty ImageIndex
+    defaults to -1, so LCL's extra "default value" entry has nothing to add. }
+  Proc('-1');
+  for i := 0 to TyImageCount(GetImageList) - 1 do
+    Proc(IntToStr(i));
+end;
+
+procedure TTyImageIndexPropertyEditor.ListMeasureHeight(const AValue: ansistring;
+  Index: Integer; ACanvas: TCanvas; var AHeight: Integer);
+begin
+  if GetImageList <> nil then
+    AHeight := TyDesignImageRowHeight(ACanvas)
+  else
+    inherited ListMeasureHeight(AValue, Index, ACanvas, AHeight);
+end;
+
+procedure TTyImageIndexPropertyEditor.ListDrawValue(const CurValue: ansistring; Index: Integer;
+  ACanvas: TCanvas; const ARect: TRect; AState: TPropEditDrawState);
+var
+  list: TCustomImageList;
+begin
+  { Not LCL's body: it paints the entry's background white (a dark IDE shows white boxes) and
+    draws the baked slot. The inspector has already painted the background. The drop-down
+    index need not be the image index (see GetValues), so the text is what is parsed. }
+  list := GetImageList;
+  TyDesignDrawImageEntry(ACanvas, ARect, list, StrToIntDef(Trim(CurValue), -1),
+    TyDesignIndexCaption(list, CurValue));
+end;
+
+procedure TTyImageIndexPropertyEditor.PropDrawValue(ACanvas: TCanvas; const ARect: TRect;
+  AState: TPropEditDrawState);
+var
+  list: TCustomImageList;
+  v: string;
+begin
+  list := GetImageList;
+  v := GetVisualValue;
+  if list = nil then
+    inherited PropDrawValue(ACanvas, ARect, AState)
+  else
+    TyDesignDrawImageEntry(ACanvas, ARect, list, StrToIntDef(Trim(v), -1),
+      TyDesignIndexCaption(list, v));
+end;
+
 { TTyFontFamilyPropertyEditor }
 
 function TTyFontFamilyPropertyEditor.GetAttributes: TPropertyAttributes;
@@ -782,6 +941,44 @@ begin
     TTyGlyphNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'GlyphName',
     TTyGlyphNamePropertyEditor);          // covers TTyGlyphButton / GlyphContainer / SpeedButton
+  { #311: ImageName lists the names of the list the control resolves it against, and every
+    ImageIndex lists the list's indices with their pictures. Every class that has the pair, on
+    the class that declares it (TTyColumn covers the grid's columns; TTyGlyphButtonBase every
+    glyph button, the tool button and the colour tool button). TyDesignImageListFor finds the
+    list for all of them, so one editor of each kind serves the lot. }
+  RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomImage, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyColumn, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyComboExItem, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyComboExItem, 'OverlayImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyComboExItem, 'SelectedImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyListItem, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomTabSheet, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomToolWindow, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyToolWindowCommand, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'SelectedName', TTyImageNamePropertyEditor);
+  { The tool button's ImageIndex is a plain Integer and moves to the glyph-button base in 4.0;
+    TImageIndex is registered there as well, so whichever type it ends up with gets this
+    editor and not LCL's, whose lookup would take the PARENT's list for a button with its own. }
+  RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(TImageIndex), TTyGlyphButtonBase, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomImage, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyColumn, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyComboExItem, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyComboExItem, 'OverlayImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyComboExItem, 'SelectedImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyListItem, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomTabSheet, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'SelectedIndex', TTyImageIndexPropertyEditor);
+  { A list-group panel's items. Not its groups: tyControls.ListView declares a TTyListGroup of
+    its own, so the name is ambiguous here and to the registration guard in tests/. }
+  RegisterPropertyEditor(TypeInfo(Integer), TTyListGroupItem, 'ImageIndex', TTyImageIndexPropertyEditor);
+  { The tool windows' are TImageIndex, so LCL's editor already claimed them -- with the bar's own
+    Images only, never the manager's shared list the bar falls back to. }
+  RegisterPropertyEditor(TypeInfo(TImageIndex), TTyCustomToolWindow, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(TImageIndex), TTyToolWindowCommand, 'ImageIndex', TTyImageIndexPropertyEditor);
   // A contextual ribbon tab, spelled the way its siblings spell it.
   RegisterPropertyEditor(TypeInfo(string), TTyCustomRibbonPage, 'Context',
     TTyRibbonContextPropertyEditor);
