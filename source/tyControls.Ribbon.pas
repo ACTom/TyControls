@@ -182,7 +182,7 @@ type
       form translator only walks a property whose type is exactly TTranslateString (which
       TCaption is) -- lcltranslator.pas GetIdentifierPath bails on anything else. Declared
       as a plain string, a caption set in the designer was UNREACHABLE by the translator,
-      which is why the File tab was the one part of examples/ribbon that stayed English
+      which is why the File tab was the one part of examples/classic/ribbon that stayed English
       under every locale.
 
       The default is the English literal 'File' and NOT a resourcestring, for the same

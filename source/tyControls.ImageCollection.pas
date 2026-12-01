@@ -28,7 +28,7 @@ unit tyControls.ImageCollection;
   checker resolves every identifier in a .lfm against the class's published RTTI,
   and DefineProperties adds no RTTI — so the IDE rejects the whole form with
   "identifier Data not found in class ..." and offers to strip it. This library
-  has already been bitten: examples/demo/mainform.pas builds its NATIVE LCL tree
+  has already been bitten: examples/classic/demo/mainform.pas builds its NATIVE LCL tree
   in code, with a comment saying exactly that, because the streamed form would
   not open. Every property in this unit's streaming path is therefore a real
   published property with real RTTI, and nothing anywhere calls DefineProperties.

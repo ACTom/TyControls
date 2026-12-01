@@ -534,7 +534,7 @@ end;
 { Build a small set of BGRA kind glyphs at a 128px master (downsampling stays crisp;
   see the icon-cache lesson) and expose them as the Small + Large image lists.
 
-  THEME EXEMPTION (deliberate, documented, and consistent with examples/listview): these
+  THEME EXEMPTION (deliberate, documented, and consistent with examples/classic/listview): these
   glyphs use a FIXED tasteful palette rather than theme tokens. They are CONTENT (file
   kinds), not control chrome, and the constructor runs before the Controller/theme is
   resolved -- theming them would introduce a "no theme at construct time + rebuild on

@@ -566,7 +566,7 @@ type
   TTyCustomGlyphContainerButton = class(TTyGlyphButtonBase)
   protected
     { Own key: this is a ribbon TILE (glTop, GlyphSize 24, 72x64 — what
-      examples/ribbon drops into a TyRibbonGroup), not a push button. Borrowing
+      examples/classic/ribbon drops into a TyRibbonGroup), not a push button. Borrowing
       'TyButton' resolved the tile's background/border/radius/padding from the
       same rule as a dialog OK button, so a theme author could not give tiles the
       conventional borderless, transparent-at-rest look with their own hover tint
