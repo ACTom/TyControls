@@ -147,6 +147,7 @@ type
   protected
     function GetImageList: TCustomImageList; override;
   public
+    function GetAttributes: TPropertyAttributes; override;
     procedure GetValues(Proc: TGetStrProc); override;
     procedure ListMeasureHeight(const AValue: ansistring; Index: Integer; ACanvas: TCanvas;
       var AHeight: Integer); override;
@@ -636,6 +637,14 @@ end;
 function TTyImageIndexPropertyEditor.GetImageList: TCustomImageList;
 begin
   Result := TyDesignImageListFor(GetComponent(0));
+end;
+
+function TTyImageIndexPropertyEditor.GetAttributes: TPropertyAttributes;
+begin
+  { LCL's leaves out paMultiSelect, which would hide the row when several buttons are selected
+    -- and these properties were plain integers, editable on a multi-selection, before this
+    editor. The list offered is the first selected control's. }
+  Result := (inherited GetAttributes) + [paMultiSelect];
 end;
 
 procedure TTyImageIndexPropertyEditor.GetValues(Proc: TGetStrProc);
