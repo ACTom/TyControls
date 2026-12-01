@@ -349,6 +349,7 @@ uses
   test.richedit.tableprops,
   test.richedit.tablepaint,
   test.richedit.tablesel,
+  test.richedit.cellformat,
   test.richedit.tablescreen,
   test.richedit.grid,
   test.richedit.merge,

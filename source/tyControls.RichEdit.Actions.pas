@@ -1190,6 +1190,7 @@ procedure TTyRichEditActionState.Refresh;
 var
   d: TTyRichDocument;
   metric: TTyParaMetric;
+  cellPara: Integer;
 begin
   FDirty := False;
   Inc(FRefreshes);
@@ -1201,8 +1202,14 @@ begin
   FReadable := not d.Updating;
   if FReadable then
   begin
-    FCaretPara := d.Formats.ParaFormat(d.ParaFormatOf(d.Text.ParaOfPos(
-      Max(0, Min(FRich.CaretIndex, d.Text.Length)))));
+    // (cells selected: the first selected cell's first paragraph - the caret may stand in the
+    // cell after them)
+    cellPara := FRich.SelectedCellsFirstParagraph;
+    if cellPara >= 0 then
+      FCaretPara := d.Formats.ParaFormat(d.ParaFormatOf(cellPara))
+    else
+      FCaretPara := d.Formats.ParaFormat(d.ParaFormatOf(d.Text.ParaOfPos(
+        Max(0, Min(FRich.CaretIndex, d.Text.Length)))));
     // the format API's readings: the selection's first character / paragraph, and what the
     // whole selection shares (bounded and remembered by the control)
     FStyle := FRich.SelAttributes.Style;
@@ -1217,7 +1224,8 @@ begin
     FMultiple := FRich.Paragraph.LineSpacingMultiple;
     // the paragraph door's points, to the twip (Paragraph.SpaceBefore is whole points)
     metric := Default(TTyParaMetric);
-    FRich.GetParaMetric(Min(FRich.SelStart, d.Text.Length), metric);
+    if cellPara >= 0 then FRich.GetParaMetric(d.Text.ParaStart(cellPara), metric)
+    else FRich.GetParaMetric(Min(FRich.SelStart, d.Text.Length), metric);
     FSpaceBefore := metric.SpaceBefore;
     FSpaceAfter := metric.SpaceAfter;
     Inc(FQueries, 13);
