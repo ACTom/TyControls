@@ -733,12 +733,10 @@ type
     property TabStop default True;
     { The icon source for the tab headers, indexed by the per-tab image index.
 
-      Typed TTyVirtualImageList, not LCL's TCustomImageList, and that is not a preference:
-      TTyVirtualImageList renders on demand rather than holding a fixed-resolution set, so
-      it is not a TCustomImageList descendant -- which means a TCustomImageList-typed
-      property would accept only the lists no TTyPainter can draw. TTyHeader.Images was
-      retyped for exactly this reason (Columns.pas), and this follows it rather than
-      inventing a third rule. }
+      A TCustomImageList, like every Images property in the library: a TTyVirtualImageList
+      (which is one) is drawn at the exact size the tab asks for, any other list through its
+      registered resolutions (tyControls.ImageDraw). A change of the list re-measures the tabs
+      through its TChangeLink. }
     property Images: TCustomImageList read FImages write SetImages;
     { Logical-px edge to render tab icons at. 0 (the default) follows the --tab-icon-size
       theme token, which is what keeps icons in step with a density change; a non-zero
