@@ -182,6 +182,15 @@ begin
   end;
 end;
 
+{ The window's width -- not the LCL's Width, which is the size without the frame the window
+  style implies, and the client here is the whole window whatever the style says. }
+function WindowWidth(f: TNsForm): Integer;
+var r: Types.TRect;
+begin
+  LCLIntf.GetWindowRect(f.Handle, r);
+  Result := r.Right - r.Left;
+end;
+
 procedure TFormNoSurfaceTest.TestNoShadowUncoveredEdgesAnswerTheResizeCodes;
 var
   f: TNsForm;
@@ -199,7 +208,7 @@ begin
   f := TNsForm(NewForm(False, False));
   w := f.ClientWidth;
   h := f.ClientHeight;
-  AssertEquals('setup: no shadow, the client is the whole window', f.Width, w);
+  AssertEquals('setup: no shadow, the client is the whole window', WindowWidth(f), w);
   Check('left', 1, h div 2, HTLEFT);
   Check('right', w - 2, h div 2, HTRIGHT);
   Check('top', w div 2, 1, HTTOP);

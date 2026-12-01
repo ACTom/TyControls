@@ -75,6 +75,8 @@ procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
 { TEST SEAM: whether AWnd carries the edge-passthrough subclass, and how many windows do. }
 function TyWin32EdgeHooked(AWnd: HWND): Boolean;
 function TyWin32EdgeHookCount: Integer;
+{ TEST SEAM: whether the two WinEvent hooks are installed (only while some form adopts). }
+function TyWin32EdgeEventsHooked: Boolean;
 
 { Begin a native top-edge resize of AForm. The flush title bar covers the top (there is no NC
   strip there), so the OS can't start a top resize itself; the title bar calls this from its top
@@ -204,6 +206,32 @@ begin
     Windows.SetMenu(Wnd, 0);
 end;
 
+{ Whether the screen point in a WM_NCHITTEST lParam, sent to the child window AWnd, lies in the
+  resize zone of AWnd's top-level form while that zone is inside the form's client and live: the
+  form resizable, not maximized, and no window holding the mouse capture (a drag that began inside
+  a child and crosses the edge stays the child's). The form is found live (GA_ROOT), so a window
+  moved to another form, or out of every form, needs nothing undone to answer right, and an
+  embedded TTyForm's own chrome never stands in for the host's. A rectangle test against the
+  form's window rect through the pure TyEdgePassthrough -- no message to the form. }
+function InRootZone(AWnd: HWND; LP: LPARAM): Boolean;
+var
+  root: HWND;
+  rs: PNcState;
+  wr: Windows.RECT;
+begin
+  Result := False;
+  if GetCapture <> 0 then Exit;
+  root := GetAncestor(AWnd, GA_ROOT);
+  if (root = 0) or (root = AWnd) then Exit;   // a top-level window is no one's child
+  rs := FindState(root);
+  if (rs = nil) or (not rs^.ZoneInClient) or IsZoomed(root) then Exit;
+  if not GetWindowRect(root, @wr) then Exit;
+  Result := TyEdgePassthrough(Rect(wr.Left, wr.Top, wr.Right, wr.Bottom),
+    Point(SmallInt(LOWORD(DWORD(LP))), SmallInt(HIWORD(DWORD(LP)))), rs^.BorderZone, True);
+end;
+
+procedure UpdateEdgeHooks; forward;
+
 function NcWndProc(Wnd: HWND; Msg: UINT; WP: WPARAM; LP: LPARAM): LRESULT; stdcall;
 var
   st: PNcState;
@@ -301,6 +329,13 @@ begin
       end;
     WM_NCHITTEST:
       begin
+        // An embedded TTyForm (WS_CHILD) is a child window of its host like any other: in the
+        // host's resize zone it lets the point through, whichever subclass of the two is on top
+        // (its own NC subclass can go on after the host's edge hook, when its first
+        // ApplyResizeStrategy comes after the host adopted its handle). Anywhere else it answers
+        // as it always did.
+        if ((GetWindowLongPtr(Wnd, GWL_STYLE) and WS_CHILD) <> 0) and InRootZone(Wnd, LP) then
+          Exit(HTTRANSPARENT);
         pt.X := SmallInt(LOWORD(DWORD(LP)));
         pt.Y := SmallInt(HIWORD(DWORD(LP)));
         if GetWindowRect(Wnd, @wr) then
@@ -380,6 +415,7 @@ begin
         // Restore the original proc BEFORE the window dies, then chain so LCL cleans up.
         SetWindowLongPtr(Wnd, GWLP_WNDPROC, LONG_PTR(orig));
         DropState(Wnd);
+        UpdateEdgeHooks;                  // the last form that adopted children: the hooks go
         TyWin32ReleasePaintBuffer(Wnd);   // a re-created window is a new HWND with a new buffer
         Exit(CallWindowProc(orig, Wnd, Msg, WP, LP));
       end;
@@ -388,7 +424,10 @@ begin
 end;
 
 procedure ApplyThickFrame(Wnd: HWND; AResizable, AAllowMaximize, ACaption: Boolean);
-var style: PtrInt;
+var
+  style: PtrInt;
+  before, after: Windows.RECT;
+  kind: WPARAM;
 begin
   style := GetWindowLongPtr(Wnd, GWL_STYLE);
   { Aero Snap, the native maximize, and the minimize/restore animations are all run by the OS's
@@ -438,9 +477,26 @@ begin
     style := style or WS_MAXIMIZEBOX
   else
     style := style and (not WS_MAXIMIZEBOX);
+  GetClientRect(Wnd, @before);
   SetWindowLongPtr(Wnd, GWL_STYLE, style);
   SetWindowPos(Wnd, 0, 0, 0, 0, 0,
     SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  { The LCL converts between its Width / Height and the window's size through a frame worked out
+    from the window STYLE (AdjustWindowRectEx), and it learns the new style only from a WM_SIZE.
+    Where the frame change leaves the client as it was -- full-client and no-frame, whose client
+    is the window whatever the style says (#313), or any WS_CAPTION flip that keeps the client --
+    the system sends none, and the LCL kept converting with the frame of the style it saw last:
+    measured, the first maximize -> restore of a 460 x 300 window gave it back 476 x 339 (16 x 39,
+    the caption and frame of WS_CAPTION | WS_THICKFRAME at 96 dpi), Width := Width + 10 made it
+    486 wide, ClientWidth := 400 gave a client of 416. So tell the LCL the client it has. Not for a
+    minimized window: there the LCL would take SIZE_MINIMIZED for a state change. }
+  GetClientRect(Wnd, @after);
+  if EqualRect(before, after) and not IsIconic(Wnd) then
+  begin
+    if IsZoomed(Wnd) then kind := SIZE_MAXIMIZED else kind := SIZE_RESTORED;
+    SendMessage(Wnd, WM_SIZE, kind,
+      LPARAM(DWORD(Word(after.Right - after.Left)) or (DWORD(Word(after.Bottom - after.Top)) shl 16)));
+  end;
   InvalidateRect(Wnd, nil, True);
 end;
 
@@ -450,10 +506,6 @@ function EdgeWndProc(Wnd: HWND; Msg: UINT; WP: WPARAM; LP: LPARAM): LRESULT; std
 var
   st: PEdgeState;
   orig: WNDPROC;
-  root: HWND;
-  rs: PNcState;
-  pt: TPoint;
-  wr: Windows.RECT;
 begin
   st := EdgeOf(Wnd);
   if st = nil then
@@ -461,24 +513,8 @@ begin
   orig := st^.OrigProc;
   case Msg of
     WM_NCHITTEST:
-      { No capture: a drag that began in this window (a selection, a scroll bar, a splitter)
-        and crosses the edge stays this window's. The form is found live (GA_ROOT), so a window
-        moved to another form, or out of every form, needs nothing undone to answer right, and
-        an embedded TTyForm's own chrome never stands in for the host's. The test itself is the
-        pure TyEdgePassthrough over the root's window rect -- a rectangle test, no message to
-        the form. }
-      if GetCapture = 0 then
-      begin
-        root := GetAncestor(Wnd, GA_ROOT);
-        rs := FindState(root);
-        if (rs <> nil) and rs^.ZoneInClient and (not IsZoomed(root)) and GetWindowRect(root, @wr) then
-        begin
-          pt.X := SmallInt(LOWORD(DWORD(LP)));
-          pt.Y := SmallInt(HIWORD(DWORD(LP)));
-          if TyEdgePassthrough(Rect(wr.Left, wr.Top, wr.Right, wr.Bottom), pt, rs^.BorderZone, True) then
-            Exit(HTTRANSPARENT);   // "not mine" -> the system asks the window underneath, in the end the form
-        end;
-      end;
+      if InRootZone(Wnd, LP) then
+        Exit(HTTRANSPARENT);   // "not mine" -> the system asks the window underneath, in the end the form
     WM_NCDESTROY:
       begin
         // The last message this window gets: off the chain if we are on top of it (someone who
@@ -490,6 +526,29 @@ begin
       end;
   end;
   Result := CallWindowProcW(orig, Wnd, Msg, WP, LP);
+end;
+
+{ An entry whose window is gone without our WM_NCDESTROY -- foreign code cut our proc out of the
+  chain, so the window died without calling it -- or whose HWND value now names another window
+  (handles are reused) must not be used: restoring its saved proc there would install a dead one.
+  Such entries are dropped here, without touching any window, before every sweep. }
+procedure PruneEdges;
+var
+  i: Integer;
+  st: PEdgeState;
+begin
+  for i := High(GEdges) downto 0 do
+    if i <= High(GEdges) then
+    begin
+      st := GEdges[i];
+      if (not IsWindow(st^.Wnd))
+         or (PEdgeState(GetPropW(st^.Wnd, LPCWSTR(PtrUInt(GEdgeAtom)))) <> st) then
+      begin
+        GEdges[i] := GEdges[High(GEdges)];
+        SetLength(GEdges, Length(GEdges) - 1);
+        Dispose(st);
+      end;
+    end;
 end;
 
 { Hook AWnd for AROOT, once. The W calls on purpose: an ANSI subclass of a Unicode window makes
@@ -550,6 +609,7 @@ end;
 procedure SyncEdges(ARoot: HWND; AAdopt: Boolean);
 var i: Integer;
 begin
+  PruneEdges;
   if AAdopt then
     EnumChildWindows(ARoot, @EnumAdopt, LPARAM(ARoot))
   else
@@ -588,34 +648,63 @@ var
   root: HWND;
   rs: PNcState;
   st: PEdgeState;
+  adopting: Boolean;
 begin
   if (AObject <> OBJID_WINDOW_ID) or (AChild <> CHILDID_SELF_ID) or (AWnd = 0) then Exit;
   if not IsWindow(AWnd) then Exit;
-  if (GetWindowLongPtrW(AWnd, GWL_STYLE) and WS_CHILD) = 0 then Exit;   // a top-level is no one's child
-  root := GetAncestor(AWnd, GA_ROOT);
-  rs := FindState(root);
-  if (rs <> nil) and rs^.Adopting then
+  adopting := False;
+  if (GetWindowLongPtrW(AWnd, GWL_STYLE) and WS_CHILD) <> 0 then   // a top-level is no one's child
+  begin
+    root := GetAncestor(AWnd, GA_ROOT);
+    rs := FindState(root);
+    adopting := (rs <> nil) and rs^.Adopting;
+  end;
+  if adopting then
   begin
     AdoptEdge(AWnd, root);
     EnumChildWindows(AWnd, @EnumAdopt, LPARAM(root));   // it may have brought children with it
   end
   else if AEvent = EVENT_OBJECT_PARENTCHANGE then
   begin
-    // moved out of a form that adopts, into one that does not: the hooks come off
+    // Moved out of a form that adopts -- into one that does not, or made a top-level window
+    // without being recreated: the hooks come off it and everything it carries.
     st := EdgeOf(AWnd);
     if st <> nil then ReleaseEdge(st);
     EnumChildWindows(AWnd, @EnumRelease, 0);
   end;
 end;
 
-procedure EnsureEdgeHooks;
+{ The two hooks are there exactly while some form adopts children: a process without such a
+  form (Windows 11, window-frame: system, every form closed) pays nothing for every window it
+  creates. }
+procedure UpdateEdgeHooks;
+var
+  i: Integer;
+  any: Boolean;
 begin
-  if GCreateHook = 0 then
-    GCreateHook := TySetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_CREATE, 0, @EdgeWinEvent,
-      GetCurrentProcessId, GetCurrentThreadId, WINEVENT_OUTOFCONTEXT);
-  if GParentHook = 0 then
-    GParentHook := TySetWinEventHook(EVENT_OBJECT_PARENTCHANGE, EVENT_OBJECT_PARENTCHANGE, 0,
-      @EdgeWinEvent, GetCurrentProcessId, GetCurrentThreadId, WINEVENT_OUTOFCONTEXT);
+  any := False;
+  for i := 0 to High(GStates) do
+    if GStates[i]^.Adopting then
+    begin
+      any := True;
+      Break;
+    end;
+  if any then
+  begin
+    if GCreateHook = 0 then
+      GCreateHook := TySetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_CREATE, 0, @EdgeWinEvent,
+        GetCurrentProcessId, GetCurrentThreadId, WINEVENT_OUTOFCONTEXT);
+    if GParentHook = 0 then
+      GParentHook := TySetWinEventHook(EVENT_OBJECT_PARENTCHANGE, EVENT_OBJECT_PARENTCHANGE, 0,
+        @EdgeWinEvent, GetCurrentProcessId, GetCurrentThreadId, WINEVENT_OUTOFCONTEXT);
+  end
+  else
+  begin
+    if GCreateHook <> 0 then TyUnhookWinEvent(GCreateHook);
+    if GParentHook <> 0 then TyUnhookWinEvent(GParentHook);
+    GCreateHook := 0;
+    GParentHook := 0;
+  end;
 end;
 
 function TyWin32EdgeHooked(AWnd: HWND): Boolean;
@@ -628,9 +717,15 @@ end;
 function TyWin32EdgeHookCount: Integer;
 var i: Integer;
 begin
+  PruneEdges;
   Result := 0;
   for i := 0 to High(GEdges) do
     if GEdges[i]^.Root <> 0 then Inc(Result);
+end;
+
+function TyWin32EdgeEventsHooked: Boolean;
+begin
+  Result := (GCreateHook <> 0) and (GParentHook <> 0);
 end;
 
 procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
@@ -671,7 +766,7 @@ begin
   if AForm.Monitor <> nil then
     st^.WorkArea := AForm.Monitor.WorkareaRect;   // LCL-sourced fallback for the maximized client pin
   ApplyThickFrame(Wnd, AResizable, AAllowMaximize, ACaption);
-  if st^.Adopting then EnsureEdgeHooks;
+  UpdateEdgeHooks;
   SyncEdges(Wnd, st^.Adopting);
 end;
 

@@ -82,7 +82,13 @@ function TyOsLegacyNonClient: Boolean;
   Win32BuildNumber are capped by the manifest (an exe without one reads 6.2 / 9200 even on 11),
   and ntdll is not imported statically on purpose (see tyControls.Win32WS). When the build cannot
   be read the answer is ofkThinFrame -- the side measured to work on 10, which on 11 merely loses
-  the outer resize zone. ofkThinFrame off Windows. Honours TyTestOsFrame. }
+  the outer resize zone. ofkThinFrame off Windows. Honours TyTestOsFrame.
+  Compatibility mode: its shims rewrite the version RtlGetVersion reads, so an exe run on 11 "in
+  Windows 8 / 10 mode" is told 8 / 10 and gets the full-client model. Kept that way on purpose:
+  the user asked that program to be treated as on the older Windows, the model works on 11 (the
+  border line is hidden by DWMWA_BORDER_COLOR anyway; the outer zone is what it loses), and it is
+  the safe side of a wrong answer. A source the shims leave alone (the registry) is used only by
+  the test that checks this function. }
 function TyOsFrameKind: TTyOsFrameKind;
 
 { DwmIsCompositionEnabled -- always True on 8 and later, switchable on Vista / 7. False without

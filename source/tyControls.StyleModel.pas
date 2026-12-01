@@ -991,7 +991,11 @@ begin
   begin
     { TyForm only (#313): 'system' asks for the system's frame back -- the top-only model on
       every Windows version; 'auto' lets the library choose. Anything else is ignored, so a
-      typo cannot quietly switch a theme's frame. }
+      typo cannot quietly switch a theme's frame. That differs on purpose from window-shadow
+      above, which reads every value but 'true' as false: a boolean has one wrong answer to fall
+      to, and its typo shows at once (no shadow). A keyword with more values may get more, and
+      a value this version does not know should leave the frame the theme below chose, not
+      pick one of the two it happens to know. }
     if SameText(raw, 'system') then
     begin
       AStyle.WindowFrame := wfmSystem;

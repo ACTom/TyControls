@@ -481,7 +481,7 @@ end;
 procedure TWin32ClientBufferTest.TestASmallResizeReusesTheBitmap;
 var
   f: TBufForm;
-  cr, wr: Windows.RECT;
+  cr: Windows.RECT;
   before, after: TSize;
   grownBy: Integer;
 begin
@@ -492,12 +492,8 @@ begin
   Windows.GetClientRect(f.Handle, @cr);
   AssertTrue(Format('setup: room to grow (%dx%d in %dx%d)', [cr.Right, cr.Bottom, before.cx, before.cy]),
     (before.cx >= cr.Right + 3) and (before.cy >= cr.Bottom + 20));
-  // The window, not the LCL's Width / Height: those are worked out from the window style and
-  // differ from the window rect by the caption the style says it has.
   grownBy := cr.Bottom;
-  Windows.GetWindowRect(f.Handle, @wr);
-  Windows.SetWindowPos(f.Handle, 0, 0, 0, wr.Right - wr.Left + 3, wr.Bottom - wr.Top + 20,
-    SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
+  f.SetBounds(-4000, -4000, f.Width + 3, f.Height + 20);
   Pump;
   PaintNow(f);
   Windows.GetClientRect(f.Handle, @cr);

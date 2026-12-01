@@ -2,7 +2,7 @@ unit test.windoweffects;
 {$mode objfpc}{$H+}
 interface
 uses Classes, SysUtils, fpcunit, testregistry, Forms,
-  {$IFDEF LCLWin32}Windows,{$ENDIF}
+  {$IFDEF LCLWin32}Windows, Registry,{$ENDIF}
   tyControls.Types, tyControls.StyleModel, tyControls.WindowEffects;
 type
   { The Win32 frame model (#313), pinned on its own: the platform code that carries it out is
@@ -131,15 +131,42 @@ begin
   end;
 end;
 
+{$IFDEF LCLWin32}
+{ The running Windows' build as the registry has it -- a different source from the
+  RtlGetVersion the library reads, and one compatibility shims do not rewrite. 0 when unreadable. }
+function RegistryBuild: Integer;
+var
+  r: TRegistry;
+begin
+  Result := 0;
+  r := TRegistry.Create(KEY_READ);
+  try
+    r.RootKey := HKEY_LOCAL_MACHINE;
+    if r.OpenKeyReadOnly('SOFTWARE\Microsoft\Windows NT\CurrentVersion') then
+      Result := StrToIntDef(r.ReadString('CurrentBuildNumber'), 0);
+  finally
+    r.Free;
+  end;
+end;
+{$ENDIF}
+
 procedure TNcFrameModelTest.TestThisWindowsIsToldApart;
 begin
-  // Red if the build check is lost and an unmanifested Win10 is taken for something else (the
-  // RTL reads 6.2 / 9200 here), or if the seam stops answering.
+  // Red if the build check goes wrong either way: a detection that always says 11 turns the
+  // feature off for everyone, one that never does gives 11 the wrong model. The expected kind
+  // comes from a source the detection does not read -- the registry's CurrentBuildNumber, not
+  // RtlGetVersion -- and only for 8 and later (the RTL's own version is truthful below its cap).
   {$IFDEF LCLWin32}
-  if Win32BuildNumber = 9200 then   // un-manifested: the capped value
+  if (Win32MajorVersion > 6) or ((Win32MajorVersion = 6) and (Win32MinorVersion >= 2)) then
   begin
-    AssertTrue('Windows 8..11 is read past the GetVersion cap',
-      TyOsFrameKind in [ofkThinFrame, ofkHiddenBorder]);
+    if RegistryBuild >= 22000 then
+      AssertTrue('Windows 11 by the registry: ofkHiddenBorder', TyOsFrameKind = ofkHiddenBorder)
+    else
+    begin
+      AssertTrue('setup: the registry has a build', RegistryBuild >= 9200);
+      AssertTrue('Windows 8 / 10 by the registry (build ' + IntToStr(RegistryBuild) + '): ofkThinFrame',
+        TyOsFrameKind = ofkThinFrame);
+    end;
     AssertTrue('composition is on from 8 on', TyDwmComposition);
   end;
   {$ENDIF}

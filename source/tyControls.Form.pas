@@ -907,6 +907,13 @@ type
   be nil (falls back to the default controller). }
 function TyTitleBarHeightFor(AController: TTyCustomStyleController): Integer;
 
+{ Which edge(s) of AClient the point APt is on, for a resize zone AZone px wide. AClient is
+  half-open like every LCL rect (Right / Bottom are one past the last pixel), and the zone is
+  exactly AZone px on all four sides: [Left, Left+AZone) and [Right-AZone, Right), the same for
+  top and bottom. The ONE zone predicate -- the form's WM_NCHITTEST mapper, the chrome engine and
+  the children's passthrough (TyEdgePassthrough) all go through it, so a child can never let a
+  pixel through that the form then calls client (#313: they used to disagree on the right and
+  bottom, which were 5 px against 6). }
 function TyHitTestBorder(const AClient: TRect; const APt: TPoint; AZone: Integer): TTyBorderHit;
 { Resize-gated edge hit-test: bhNone when not AResizable, else TyHitTestBorder. A pure
   function (no window handle) so the gating is unit-testable; the chrome engine routes its
@@ -1147,13 +1154,13 @@ begin
   Result := bhNone;
   if AZone <= 0 then
     Exit;
-  if (APt.X < AClient.Left) or (APt.X > AClient.Right) or
-     (APt.Y < AClient.Top) or (APt.Y > AClient.Bottom) then
+  if (APt.X < AClient.Left) or (APt.X >= AClient.Right) or
+     (APt.Y < AClient.Top) or (APt.Y >= AClient.Bottom) then
     Exit;
   OnLeft := APt.X < (AClient.Left + AZone);
-  OnRight := APt.X > (AClient.Right - AZone);
+  OnRight := APt.X >= (AClient.Right - AZone);
   OnTop := APt.Y < (AClient.Top + AZone);
-  OnBottom := APt.Y > (AClient.Bottom - AZone);
+  OnBottom := APt.Y >= (AClient.Bottom - AZone);
   if OnTop and OnLeft then
     Result := bhTopLeft
   else if OnTop and OnRight then
@@ -1400,9 +1407,8 @@ end;
 function TyEdgePassthrough(const ASurface: TRect; const APt: TPoint;
   AZone: Integer; AEnabled: Boolean): Boolean;
 begin
-  if (not AEnabled) or (AZone <= 0) then Exit(False);
-  Result := (APt.X < ASurface.Left + AZone) or (APt.X >= ASurface.Right - AZone)
-         or (APt.Y < ASurface.Top + AZone) or (APt.Y >= ASurface.Bottom - AZone);
+  // The form's own mapper asks the same function, so the two agree on every pixel.
+  Result := AEnabled and (TyHitTestBorder(ASurface, APt, AZone) <> bhNone);
 end;
 
 function TyNcHitTest(const AWinRect: TRect; const APt: TPoint;
