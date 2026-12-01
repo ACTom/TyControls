@@ -1049,15 +1049,21 @@ begin
   tint := TyColorToBGRA(itemStyle.TextColor);
   tint.alpha := 255;
 
-  Emit('workbench', 0);
-  Emit('content',   1);
-  Emit('interact',  2);
-  Emit('dashboard', 3);
-  Emit('data',      4);
-  Emit('list',      5);
-  Emit('form',      6);
-  Emit('feedback',  7);
-  Emit('nav',       8);
+  { 列表会跟着位图集变:每替换一张它要用的图就整表重画一次。九张一起换,包起来只重画一次。 }
+  FSiderIcons.BeginUpdate;
+  try
+    Emit('workbench', 0);
+    Emit('content',   1);
+    Emit('interact',  2);
+    Emit('dashboard', 3);
+    Emit('data',      4);
+    Emit('list',      5);
+    Emit('form',      6);
+    Emit('feedback',  7);
+    Emit('nav',       8);
+  finally
+    FSiderIcons.EndUpdate;
+  end;
 
   Sider.Invalidate;
 end;
