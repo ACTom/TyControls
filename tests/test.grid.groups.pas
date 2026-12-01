@@ -269,6 +269,18 @@ type
     procedure TestSyntheticRowsStayOutOfTheFrozenRows;
     procedure TestSyntheticRowsStayOutOfTheBottomFrozenRows;
     procedure TestAGroupIsTheRowsOfOneKeyText;
+    { what a mutation round found unguarded }
+    procedure TestARowAfterTheLastFooterIsNumberedPastIt;
+    procedure TestATwoLevelBandCountsEachRowOnce;
+    procedure TestAGroupedTreeBandLeavesFilteredRowsOut;
+    procedure TestADeletedCollapsedNodeLeavesTheBandInDisplayOrder;
+    procedure TestAColumnBeforeTheCaptionIsNotCovered;
+    procedure TestASubtotalJustPastTheCaptionIsCovered;
+    procedure TestJoinedSubtotalsFollowTheScreenOrder;
+    procedure TestArgumentThreeCountsNeitherPercentNorAStarAmiss;
+    procedure TestAKeyOfSpacesIsNamedBlank;
+    procedure TestOnGetGroupTextIsNotGivenAnIndexASubtotalUnmade;
+    procedure TestTiesAreOrderedByTextInTheSortDirection;
   end;
 
 implementation
@@ -3285,6 +3297,232 @@ begin
     AssertTrue(Format('pass %d: numbers first', [pass]),
       (Pos(G.GroupInfo(0).Key, '1 1.0') > 0) and (Pos(G.GroupInfo(1).Key, '1 1.0') > 0));
   end;
+end;
+
+{ ==== what a mutation round found unguarded ==== }
+
+{ Red if RowNumberAt's search, or the footer positions BuildGroups keeps, leave out the last
+  footer: a heading after it (B, collapsed, has no footer of its own) was numbered as if the
+  footer used up a number. }
+procedure TTyGridGroupsTest.TestARowAfterTheLastFooterIsNumberedPastIt;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  G.GroupFooters := gfWhenExpanded;
+  G.CollapseGroup(1);
+  AssertEquals('precondition: A''s footer, then B''s heading', 'GdddFG', Kinds(G));
+  AssertEquals('B''s heading: position 6 less the footer above it', 5, G.NumberAt(5));
+end;
+
+{ Red if FooterBandRows takes the rows of the inner groups as well as the outer ones (every
+  row counted twice) while a group is collapsed. }
+procedure TTyGridGroupsTest.TestATwoLevelBandCountsEachRowOnce;
+var
+  G: TGroupGrid;
+begin
+  G := NewTwoLevelGrid;                   { column 1: 1 2 3 4 }
+  G.SetColumnAggregate(1, gagSum);
+  G.SetColumnAggregate(3, gagCount);
+  G.GroupByColumns([0, 2]);
+  G.CollapseGroup(0);
+  AssertEquals('each row summed once', 10, G.AggregateValue(1), 0);
+  AssertEquals('and counted once', 4, G.AggregateValue(3), 0);
+end;
+
+{ Red if FooterBandRows, for a grouped grid with a collapsed tree node, takes every data row
+  and not only those that pass the filter. }
+procedure TTyGridGroupsTest.TestAGroupedTreeBandLeavesFilteredRowsOut;
+var
+  G: TGroupGrid;
+  i: Integer;
+begin
+  G := NewGrid;
+  G.RowCount := 5;
+  for i := 0 to 4 do G.Cells[1, i] := IntToStr((i + 1) * 10);    { 10 20 30 40 50 }
+  G.OnGetNodeLevel := @HookNodeLevel;
+  G.OnGetHasChildren := @HookHasChildren;
+  G.TreeColumn := 0;
+  G.GroupByColumn(3);
+  G.ToggleNode(0);
+  G.SetColumnAggregate(1, gagSum);
+  G.SetColumnAggregate(2, gagCount);
+  for i := 0 to 3 do G.Cells[2, i] := 'keep';
+  G.SetColumnFilter(2, 'keep');
+  AssertEquals('row 4 filtered out', 100, G.AggregateValue(1), 0);
+  AssertEquals('four rows', 4, G.AggregateValue(2), 0);
+end;
+
+{ Red if ShiftTreeFlags does not count down a collapsed flag that goes with a deleted row:
+  the grid went on believing a node was collapsed and handed OnAggregate the band's rows in
+  data order instead of the order on screen. }
+procedure TTyGridGroupsTest.TestADeletedCollapsedNodeLeavesTheBandInDisplayOrder;
+const
+  K: array[0..4] of string = ('b', 'b', 'b', 'a', 'a');
+var
+  G: TGroupGrid;
+  i: Integer;
+begin
+  G := NewGrid;
+  G.RowCount := 5;
+  for i := 0 to 4 do
+  begin
+    G.Cells[1, i] := IntToStr(i + 1);
+    G.Cells[3, i] := K[i];
+  end;
+  G.OnGetNodeLevel := @HookNodeLevel;
+  G.OnGetHasChildren := @HookHasChildren;
+  G.TreeColumn := 0;
+  G.GroupByColumn(3);
+  G.ToggleNode(0);
+  G.DeleteRow(0);                         { the collapsed node goes, its flag with it }
+  AssertEquals('precondition: a then b, nothing hidden', '|23|01', DataOrder(G));
+  G.SetColumnAggregate(2, gagCustom);
+  FAggText := '';
+  G.OnAggregate := @HookAggregate;
+  FAggLog := '';
+  G.AggregateValue(2);
+  AssertEquals('the rows in the order on screen', '2/-1:2,3,0,1,;', FAggLog);
+end;
+
+{ Red if GroupCaptionLayout counts a column that ends before the caption starts as covered:
+  column 0, 20 px wide, ends before the caption's 22 px start. }
+procedure TTyGridGroupsTest.TestAColumnBeforeTheCaptionIsNotCovered;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;
+  G.Header.Columns.Items[0].Width := 20;
+  G.SetColumnAggregate(0, gagCount);
+  G.GroupByColumn(0);
+  AssertEquals('its count stays under it', 'A  (3)', G.GroupCaption(0));
+end;
+
+{ Red if GroupCaptionLayout drops the 6 px gap after the caption: a subtotal column that
+  starts 3 px past the caption's end is covered. }
+procedure TTyGridGroupsTest.TestASubtotalJustPastTheCaptionIsCovered;
+var
+  G: TGroupGrid;
+  i, w: Integer;
+begin
+  G := NewRegionGrid;
+  for i := 0 to 4 do G.Cells[3, i] := '1';
+  G.SetColumnAggregate(3, gagSum);
+  G.GroupByColumn(0);
+  AssertEquals('precondition: nothing covered', 'A  (3)', G.GroupCaption(0));
+  w := G.HeadingTextWidth('A  (3)');
+  G.Header.Columns.Items[1].Width := 10;
+  G.Header.Columns.Items[2].Width := 10;
+  G.Header.Columns.Items[0].Width := 22 + w + 3 - 20;
+  AssertEquals('precondition: column 3 starts 3 px past the caption', 22 + w + 3, G.ColLeft(3));
+  AssertEquals('inside the gap: covered, so in the caption',
+    'A  (3) (' + rsGridSumPrefix + '3)', G.GroupCaption(0));
+end;
+
+{ Red if JoinedSubtotals joins the subtotals in column index order and not in the order the
+  columns stand on screen. }
+procedure TTyGridGroupsTest.TestJoinedSubtotalsFollowTheScreenOrder;
+var
+  G: TGroupGrid;
+begin
+  G := NewRegionGrid;                     { A: 10 20 30 }
+  G.SetColumnAggregate(1, gagSum);
+  G.SetColumnAggregate(2, gagCount);
+  G.GroupRowFormat := '%s %3:s';
+  TTyColumn(G.Header.Columns.Items[2]).Position := 1;
+  G.GroupByColumn(0);
+  AssertTrue('precondition: column 2 stands before column 1', G.ColLeft(2) < G.ColLeft(1));
+  AssertEquals('A ' + rsGridCountPrefix + '3, ' + rsGridSumPrefix + '60', G.GroupCaption(0));
+end;
+
+{ Red if FormatUsesArgument takes '%%' for an argument (then '%s %d%% %s' reached argument 3
+  and nothing was appended), or does not count a '*' width as one (then '%s %*s %s' did not
+  reach it and the subtotal was appended a second time). }
+procedure TTyGridGroupsTest.TestArgumentThreeCountsNeitherPercentNorAStarAmiss;
+var
+  G: TGroupGrid;
+  cnt: string;
+begin
+  G := NewLongKeyGrid;
+  G.SetColumnAggregate(0, gagCount);
+  G.GroupByColumn(0);
+  cnt := rsGridCountPrefix + '5';
+  TTyColumn(G.Header.Columns.Items[0]).Text := 'Region';
+  G.GroupRowFormat := '%s %*s %s';
+  AssertEquals('a star width takes the count; the last %s is argument 3',
+    'Northern region Region ' + cnt, G.GroupCaption(0));
+  { the column's caption carries the subtotal's text, so only appending tells the two apart }
+  TTyColumn(G.Header.Columns.Items[0]).Text := cnt;
+  G.GroupRowFormat := '%s %d%% %s';
+  AssertEquals('a literal percent sign takes no argument: argument 3 is not written',
+    'Northern region 5% ' + cnt + ' (' + cnt + ')', G.GroupCaption(0));
+end;
+
+{ Red if GroupBaseCaption names only an empty key (rsGridGroupBlank) and not one of spaces. }
+procedure TTyGridGroupsTest.TestAKeyOfSpacesIsNamedBlank;
+var
+  G: TGroupGrid;
+  i, blank: Integer;
+begin
+  G := NewRegionGrid;
+  G.Cells[0, 0] := '  ';
+  G.Cells[0, 2] := '  ';
+  G.Cells[0, 4] := '  ';
+  G.GroupByColumn(0);
+  blank := -1;
+  for i := 0 to G.GroupCount - 1 do
+    if Trim(G.GroupInfo(i).Key) = '' then blank := i;
+  AssertTrue('precondition: a group of spaces', blank >= 0);
+  AssertEquals(Format(rsGridGroupRow, [rsGridGroupBlank, 3]), G.GroupCaption(blank));
+end;
+
+{ Red if GroupBaseCaption hands OnGetGroupText the group index after a subtotal's host
+  (OnGetGroupFooterText, reached through argument 3) regrouped or ungrouped the grid. }
+procedure TTyGridGroupsTest.TestOnGetGroupTextIsNotGivenAnIndexASubtotalUnmade;
+var
+  G: TGroupGrid;
+  a: Integer;
+begin
+  for a := 3 to 4 do
+  begin
+    G := NewRegionGrid;
+    G.SetColumnAggregate(1, gagSum);
+    G.GroupRowFormat := '%s %3:s';
+    G.OnGetGroupFooterText := @HookReenterFooterText;
+    G.OnGetGroupText := @HookReenterGroupText;
+    G.GroupByColumn(0);
+    G.GroupCount;
+    Reenter(a, 'foot');
+    G.GroupCaption(1);
+    AssertTrue(Format('action %d: precondition: the change was made', [a]), FReenterDone);
+    AssertEquals(Format('action %d: no stale index given', [a]), '', FStale);
+  end;
+end;
+
+{ Red if OrderByGroupKeys orders the texts of a tie ('1' and '1.0' in a number column)
+  ascending whatever the direction. }
+procedure TTyGridGroupsTest.TestTiesAreOrderedByTextInTheSortDirection;
+const
+  K: array[0..3] of string = ('1', '1.0', '1', '1.0');
+var
+  G: TGroupGrid;
+  i: Integer;
+begin
+  G := NewGrid;
+  G.RowCount := 4;
+  for i := 0 to 3 do
+  begin
+    G.Cells[0, i] := K[i];
+    G.Cells[1, i] := IntToStr(i);
+  end;
+  (G.Header.Columns.Items[0] as TTyGridColumn).SortKind := gskNumber;   { 1 = 1.0: a tie }
+  G.GroupByColumn(0);
+  G.SortByColumn(0, sdAscending);
+  AssertEquals('ascending', '1=2 1.0=2 ', KeysOf(G));
+  G.SortByColumn(0, sdDescending);
+  AssertEquals('descending: the texts too', '1.0=2 1=2 ', KeysOf(G));
 end;
 
 initialization
