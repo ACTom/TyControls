@@ -455,6 +455,13 @@ type
       maximize must be undone from FSavedBounds. }
     FNativeMaximize: Boolean;
     FSavedBounds: TRect;
+    { #304: the window keeps its resize ring outside the client (GTK / Qt, TySetResizeRing) --
+      or would, were the window resizable now -- so the edges are not the form's client and its
+      own mouse events never resize. }
+    FRingInWindow: Boolean;
+    { The engine's own edge resize, from a press at AScreenPt on the AHit edge, and its drag. }
+    procedure BeginEdgeResize(AHit: TTyBorderHit; const AScreenPt: TPoint);
+    procedure UpdateEdgeResize(const AScreenPt: TPoint);
     { The form's Resizable opt-out, read off the associated TTyForm (FForm is typed
       TCustomForm for the generic engine; default True for a non-TTyForm host). The
       edge hit-test routes through this so a fixed window never starts a resize. }
@@ -499,6 +506,13 @@ type
     procedure FormMouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure FormMouseMove(Shift: TShiftState; X, Y: Integer);
     procedure FormMouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    { #304: the pointer on the window's resize ring (see TTyRingMouseEvent). The ring is the
+      window's own outer AZone px, so the hit test runs against the whole window, as Win32's
+      WM_NCHITTEST does: rmHover answers the edges under AWindowPt (none while the window does
+      not resize), rmPress begins the engine's own resize there, rmDrag / rmRelease carry it on
+      and end it. }
+    function RingMouse(AKind: TTyRingMouse; const AWindowPt, AScreenPt: TPoint;
+      const AWindowSize: TSize): TTyWindowEdges;
     { Drop the border-resize cursor back to the default. FormMouseMove sets crSizeNS/WE while
       the pointer is over the resize gutter and only clears it on the NEXT move; on GTK/Qt no
       move is delivered after a popup menu closes, so the resize cursor sticks over the whole
@@ -538,6 +552,8 @@ type
     property SavedBounds: TRect read FSavedBounds write FSavedBounds;
     property Dragging: Boolean read FDragging;
     property Resizing: Boolean read FResizing;
+    { #304: the resize ring is the window's, not the client's (see FRingInWindow). }
+    property RingInWindow: Boolean read FRingInWindow write FRingInWindow;
   end;
 
   { A borderless form that owns a persistent chrome engine but is born EMPTY (no
@@ -582,6 +598,10 @@ type
       TTyCustomControl exactly — same parser (TTyStyleModel.ResolveOverride), same merge
       (TyMergeStyleSet), same (text, ThemeVersion)-keyed cache so var(--x) re-binds on a switch. }
     FStyleOverride: string;
+    { #304: the resize ring is wanted but the widgetset could not put it in the window, so
+      AdjustClientRect insets the children instead (GTK / Qt only). }
+    FRingFallback: Boolean;
+    FRingZone: Integer;               // #304: the ring the window has now, device px (0 = none)
     FOvrCache: TTyStyleSet;
     FOvrCacheText: string;
     FOvrCacheVer: Cardinal;
@@ -688,9 +708,28 @@ type
     { The minimum size goes into the frame (TTyWindowFrame.MinSize). }
     procedure DoConstraintsChange(Sender: TObject); override;
     {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
-    { GTK/Qt resize-reception gutter: inset the client rect by FBorderZone so alClient
-      children stop short of the edge and the form's edge strip receives the mouse.
-      GTK3 was missing from this list, which is not a style choice -- ManualResizeEnabled
+    { #304. Neither GTK nor Qt draws a frame around a borderless window, so the window keeps a
+      ring of its own, BorderZonePx wide, for the edge resize. Where the widgetset can (GTK2,
+      TySetResizeRing) the ring is outside the client the way a native frame is: the widgetset
+      paints it the form's Color and reports the pointer on it to the chrome engine
+      (TTyChromeEngine.RingMouse), and every child moves with the client -- the aligned ones and
+      the ones placed by Left/Top alike -- so a form file lays out here as it does on Windows and
+      macOS, where the system's frame holds the edges. Elsewhere (Qt, GTK3) AdjustClientRect
+      insets the children instead. Applied when the handle is made and again whenever the ring's
+      width changes: Resizable, maximize / restore, roll-up, full screen, a new PPI. }
+    procedure ApplyResizeRing(AMaximizing: Boolean = False);
+    procedure DestroyWnd; override;
+    {$IFDEF LCLGtk2}
+    { LCL-GTK2 under a compositing window manager answers a borderless form's own Left / Top for
+      where its client is (GetWidgetClientOrigin, a workaround for compiz) -- right only while the
+      client fills the window, which with the ring in it never does. }
+    function GetClientOrigin: TPoint; override;
+    {$ENDIF}
+    { The fallback where the widgetset cannot keep the ring (TySetResizeRing said no -- Qt, GTK3):
+      the rect the children are aligned in is inset instead, so the aligned children stop short
+      of the edges and the form's own edge strip receives the mouse. A control placed by
+      Left / Top is not moved by this, which is what the ring in the window fixes (#304).
+      GTK3 was once missing from this list, which is not a style choice -- ManualResizeEnabled
       returns True for every non-Win32 widgetset, so GTK3 was running the manual resize
       hit-test on every mouse move against an edge strip that alClient children were
       covering. The hit flipped as the pointer moved, taking the cursor and the chrome's
@@ -865,6 +904,18 @@ function TyResizeHitFor(AResizable: Boolean; const AClient: TRect; const APt: TP
   (ANeedsGutter and AResizable and not AMaximized) — so alClient children stop short of the
   form edge and the edge strip receives the mouse — else returns AClient unchanged. }
 function TyResizeGutterRect(const AClient: TRect; AZone: Integer; AResizable, AMaximized, ANeedsGutter: Boolean): TRect;
+{ #304. How wide the resize ring a GTK / Qt form keeps around its client is, device px: AZone
+  while the window resizes from its edges, 0 when it does not -- not resizable, maximized (by
+  the engine or the system), rolled up to its title bar, or in the system's full screen. Pure. }
+function TyResizeRingZone(AZone: Integer; AResizable, AMaximized, ARolledUp, AFullScreen: Boolean): Integer;
+{ The window edges a border hit names: one for a side, two for a corner, none for bhNone. }
+function TyBorderHitEdges(AHit: TTyBorderHit): TTyWindowEdges;
+{ Where a window started at AStart lands when the pointer has moved (ADX, ADY) since it grabbed
+  the AHit edge: that edge follows the pointer, the opposite one stays, and the window keeps at
+  least AMinWidth x AMinHeight by stopping the edge being dragged. Pure; the chrome engine's own
+  edge resize (GTK / Qt) sets the bounds it returns. }
+function TyEdgeResizeBounds(const AStart: TRect; AHit: TTyBorderHit; ADX, ADY,
+  AMinWidth, AMinHeight: Integer): TRect;
 
 { Win32's answer to the same problem the gutter solves on GTK/Qt, for the one mode where a gutter
   cannot be used. With window-shadow:false the WM_NCCALCSIZE gives the client the WHOLE window
@@ -1253,6 +1304,57 @@ begin
     // A tiny client must not invert: clamp the far edges to the near ones.
     if Result.Right < Result.Left then Result.Right := Result.Left;
     if Result.Bottom < Result.Top then Result.Bottom := Result.Top;
+  end;
+end;
+
+function TyResizeRingZone(AZone: Integer; AResizable, AMaximized, ARolledUp, AFullScreen: Boolean): Integer;
+begin
+  if AResizable and not (AMaximized or ARolledUp or AFullScreen) and (AZone > 0) then
+    Result := AZone
+  else
+    Result := 0;
+end;
+
+function TyBorderHitEdges(AHit: TTyBorderHit): TTyWindowEdges;
+begin
+  case AHit of
+    bhLeft: Result := [tweLeft];
+    bhTop: Result := [tweTop];
+    bhRight: Result := [tweRight];
+    bhBottom: Result := [tweBottom];
+    bhTopLeft: Result := [tweTop, tweLeft];
+    bhTopRight: Result := [tweTop, tweRight];
+    bhBottomLeft: Result := [tweBottom, tweLeft];
+    bhBottomRight: Result := [tweBottom, tweRight];
+  else
+    Result := [];
+  end;
+end;
+
+function TyEdgeResizeBounds(const AStart: TRect; AHit: TTyBorderHit; ADX, ADY,
+  AMinWidth, AMinHeight: Integer): TRect;
+var
+  edges: TTyWindowEdges;
+begin
+  Result := AStart;
+  edges := TyBorderHitEdges(AHit);
+  if tweLeft in edges then Inc(Result.Left, ADX);
+  if tweRight in edges then Inc(Result.Right, ADX);
+  if tweTop in edges then Inc(Result.Top, ADY);
+  if tweBottom in edges then Inc(Result.Bottom, ADY);
+  if Result.Right - Result.Left < AMinWidth then
+  begin
+    if tweLeft in edges then
+      Result.Left := Result.Right - AMinWidth
+    else
+      Result.Right := Result.Left + AMinWidth;
+  end;
+  if Result.Bottom - Result.Top < AMinHeight then
+  begin
+    if tweTop in edges then
+      Result.Top := Result.Bottom - AMinHeight
+    else
+      Result.Bottom := Result.Top + AMinHeight;
   end;
 end;
 
@@ -2814,25 +2916,69 @@ end;
 
 procedure TTyChromeEngine.FormMouseDown(Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
+var
+  hit: TTyBorderHit;
 begin
   if (Button <> mbLeft) or (FForm = nil) or FMaximized then
     Exit;
-  FResizeHit := TyResizeHitFor(ManualResizeEnabled, Rect(0, 0, FForm.Width, FForm.Height),
-    Point(X, Y), BorderZonePx);
-  if FResizeHit <> bhNone then
-  begin
-    FResizing := True;
-    FResizeStartBounds := FForm.BoundsRect;
-    FResizeStartMouse := FForm.ClientToScreen(Point(X, Y));
+  hit := TyResizeHitFor(ManualResizeEnabled and not FRingInWindow,
+    Rect(0, 0, FForm.Width, FForm.Height), Point(X, Y), BorderZonePx);
+  if hit <> bhNone then
+    BeginEdgeResize(hit, FForm.ClientToScreen(Point(X, Y)));
+end;
+
+procedure TTyChromeEngine.BeginEdgeResize(AHit: TTyBorderHit; const AScreenPt: TPoint);
+begin
+  FResizeHit := AHit;
+  FResizing := True;
+  FResizeStartBounds := FForm.BoundsRect;
+  FResizeStartMouse := AScreenPt;
+end;
+
+procedure TTyChromeEngine.UpdateEdgeResize(const AScreenPt: TPoint);
+begin
+  { The smallest window a drag may leave, 80 x 60 LOGICAL px. }
+  FForm.BoundsRect := TyEdgeResizeBounds(FResizeStartBounds, FResizeHit,
+    AScreenPt.X - FResizeStartMouse.X, AScreenPt.Y - FResizeStartMouse.Y,
+    ScalePx(80), ScalePx(60));
+end;
+
+function TTyChromeEngine.RingMouse(AKind: TTyRingMouse; const AWindowPt,
+  AScreenPt: TPoint; const AWindowSize: TSize): TTyWindowEdges;
+var
+  hit: TTyBorderHit;
+begin
+  Result := [];
+  if FForm = nil then Exit;
+  case AKind of
+    rmHover, rmPress:
+      begin
+        if FResizing then Exit(TyBorderHitEdges(FResizeHit));   // the edge being dragged keeps its cursor
+        hit := bhNone;
+        if not FMaximized then
+          hit := TyResizeHitFor(ManualResizeEnabled, Rect(0, 0, AWindowSize.cx, AWindowSize.cy),
+            AWindowPt, BorderZonePx);
+        Result := TyBorderHitEdges(hit);
+        if (AKind = rmPress) and (hit <> bhNone) then
+          BeginEdgeResize(hit, AScreenPt);
+      end;
+    rmDrag:
+      if FResizing then
+      begin
+        UpdateEdgeResize(AScreenPt);
+        Result := TyBorderHitEdges(FResizeHit);
+      end;
+    rmRelease:
+      begin
+        FResizing := False;
+        FResizeHit := bhNone;
+      end;
   end;
 end;
 
 procedure TTyChromeEngine.FormMouseMove(Shift: TShiftState; X, Y: Integer);
 var
   hit: TTyBorderHit;
-  M: TPoint;
-  DX, DY: Integer;
-  B: TRect;
 begin
   if FForm = nil then
     Exit;
@@ -2844,40 +2990,12 @@ begin
   begin
     { #154: lent, and given back off the edges -- every move wrote crDefault over the form's
       own Cursor, which on Win32 (no edge zone of ours) was every move over the form. }
-    hit := TyResizeHitFor(ManualResizeEnabled, Rect(0, 0, FForm.Width, FForm.Height),
-      Point(X, Y), BorderZonePx);
+    hit := TyResizeHitFor(ManualResizeEnabled and not FRingInWindow,
+      Rect(0, 0, FForm.Width, FForm.Height), Point(X, Y), BorderZonePx);
     TyLendCursor(FForm, FEdgeCursor, hit <> bhNone, TyResizeCursor(hit));
     Exit;
   end;
-  M := FForm.ClientToScreen(Point(X, Y));
-  DX := M.X - FResizeStartMouse.X;
-  DY := M.Y - FResizeStartMouse.Y;
-  B := FResizeStartBounds;
-  case FResizeHit of
-    bhNone: ;
-    bhLeft: B.Left := B.Left + DX;
-    bhRight: B.Right := B.Right + DX;
-    bhTop: B.Top := B.Top + DY;
-    bhBottom: B.Bottom := B.Bottom + DY;
-    bhTopLeft: begin B.Left := B.Left + DX; B.Top := B.Top + DY; end;
-    bhTopRight: begin B.Right := B.Right + DX; B.Top := B.Top + DY; end;
-    bhBottomLeft: begin B.Left := B.Left + DX; B.Bottom := B.Bottom + DY; end;
-    bhBottomRight: begin B.Right := B.Right + DX; B.Bottom := B.Bottom + DY; end;
-  end;
-  { The smallest window a drag may leave, 80 x 60 LOGICAL px. }
-  if B.Right - B.Left < ScalePx(80) then
-    case FResizeHit of
-      bhLeft, bhTopLeft, bhBottomLeft: B.Left := B.Right - ScalePx(80);
-    else
-      B.Right := B.Left + ScalePx(80);
-    end;
-  if B.Bottom - B.Top < ScalePx(60) then
-    case FResizeHit of
-      bhTop, bhTopLeft, bhTopRight: B.Top := B.Bottom - ScalePx(60);
-    else
-      B.Bottom := B.Top + ScalePx(60);
-    end;
-  FForm.BoundsRect := B;
+  UpdateEdgeResize(FForm.ClientToScreen(Point(X, Y)));
 end;
 
 procedure TTyChromeEngine.FormMouseUp(Button: TMouseButton;
@@ -3100,6 +3218,13 @@ begin
     Wa := Mon.WorkareaRect
   else
     Wa := Screen.WorkAreaRect;
+  {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
+  { #304: the ring off first. LCL-GTK2 sizes the window around the client, so with the ring still
+    on the window would come out 2 * zone larger than the work area -- larger than the screen,
+    which a window manager may take for a full-screen window (xfwm4 did, and the restore after it
+    then did nothing). }
+  if FForm is TTyForm then TTyForm(FForm).ApplyResizeRing(True);
+  {$ENDIF}
   FForm.BoundsRect := TyMaximizedBounds(Wa);
   ApplyMaximizedState(True, False);
 end;
@@ -3445,6 +3570,9 @@ procedure TTyForm.CreateWnd;
 begin
   TakeFormMenu;   { #78: before LCL sizes the window and attaches the menu to it }
   inherited CreateWnd;
+  {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
+  ApplyResizeRing;   { #304: before the first layout in the new window, and on every recreate }
+  {$ENDIF}
 end;
 
 { The minimize button's action, and the double-click's when the platform says minimize. }
@@ -3538,6 +3666,15 @@ begin
       inherited Resizing(State);
   end;
   if (FEngine = nil) or (csDesigning in ComponentState) then Exit;
+  {$IFDEF LCLGtk2}
+  { LCL-GTK2 does not ask the window which state it is in: every size report carries the form's
+    own WindowState back (SendSizeNotificationToLCL). A wsMaximized while the engine owns the
+    maximize is that echo -- the window manager has maximized nothing -- and taking it for the
+    system's maximize handed the way back to a window manager that had none to undo (#304: the
+    ring taken off for the maximize resizes the window once more, and its report came back
+    so). }
+  if (State = wsMaximized) and EngineOwnsMaximize then Exit;
+  {$ENDIF}
   { wsMinimized / wsFullScreen are deliberately NOT forwarded: minimizing a maximized window
     must not make the chrome forget it was maximized (Windows restores it straight back to
     maximized, and reports wsMaximized again when it does). }
@@ -3551,6 +3688,9 @@ begin
   begin
     FFullScreen := State = wsFullScreen;
     ApplyWindowFrame;
+    {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
+    ApplyResizeRing;   // #304: no ring in full screen
+    {$ENDIF}
   end;
 end;
 
@@ -3567,8 +3707,8 @@ var
   maxed: Boolean;
 begin
   inherited AdjustClientRect(ARect);
-  // The resize gutter (zone + maximized state live on the chrome engine). NeedsGutter=True
-  // here because this override only compiles on the GTK/Qt widgetsets that require it.
+  // The resize gutter (zone + maximized state live on the chrome engine), only where the ring
+  // could not be put in the window (FRingFallback, set by ApplyResizeRing).
   if FEngine <> nil then
   begin
     zone := FEngine.BorderZonePx;
@@ -3579,7 +3719,66 @@ begin
     zone := MulDiv(6, Font.PixelsPerInch, 96);
     maxed := False;
   end;
-  ARect := TyResizeGutterRect(ARect, zone, FResizable, maxed, True);
+  ARect := TyResizeGutterRect(ARect, zone, FResizable, maxed, FRingFallback);
+end;
+
+procedure TTyForm.ApplyResizeRing(AMaximizing: Boolean);
+var
+  zone: Integer;
+  native, wasFallback: Boolean;
+begin
+  { Not in the designer: the design surface is the IDE's window, and the form it shows is the
+    content inside the ring -- coordinates and anchors are relative to the client there as they
+    are at run time, and ClientWidth / ClientHeight stream as on every other platform. }
+  if csDesigning in ComponentState then Exit;
+  if not HandleAllocated then Exit;   // CreateWnd applies it once there is a window
+  if FEngine <> nil then
+    zone := TyResizeRingZone(FEngine.BorderZonePx, FResizable, FEngine.Maximized or AMaximizing,
+      FRolledUp, FFullScreen)
+  else
+    zone := 0;
+  if zone > 0 then
+    native := TySetResizeRing(Self, zone, @FEngine.RingMouse)
+  else
+    native := TySetResizeRing(Self, 0, nil);
+  wasFallback := FRingFallback;
+  FRingFallback := (zone > 0) and not native;
+  if not native then zone := 0;
+  { The window's, with or without a ring now: a maximized or fixed window's client edges are
+    not for resizing either. }
+  if FEngine <> nil then FEngine.RingInWindow := native;
+  if zone <> FRingZone then
+  begin
+    { The client is a different size inside the same window: LCL hears of a window resize, not
+      of this, so the cached client rect is dropped and the children aligned anew. }
+    FRingZone := zone;
+    InvalidateClientRectCache(True);
+    DoAdjustClientRectChange;
+  end
+  else if FRingFallback <> wasFallback then
+    ReAlign;
+end;
+
+{$IFDEF LCLGtk2}
+function TTyForm.GetClientOrigin: TPoint;
+begin
+  Result := inherited GetClientOrigin;
+  if (FRingZone > 0) and (Result.X = Left) and (Result.Y = Top) then
+  begin
+    Inc(Result.X, FRingZone);
+    Inc(Result.Y, FRingZone);
+  end;
+end;
+{$ENDIF}
+
+procedure TTyForm.DestroyWnd;
+begin
+  { Off the window while it is still there: the widgetset's hooks are on its widgets. }
+  if HandleAllocated and not (csDesigning in ComponentState) then
+    TySetResizeRing(Self, 0, nil);
+  FRingZone := 0;
+  if FEngine <> nil then FEngine.RingInWindow := False;
+  inherited DestroyWnd;
 end;
 
 procedure TTyForm.CMMouseEnter(var Message: TLMessage);
@@ -3802,9 +4001,11 @@ begin
       TyNcSetEdgePassthrough(FSurface, zone, noFrame and resiz and not maxed);
   end;
   {$ENDIF}
+  {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
+  ApplyResizeRing;   // #304: GTK/Qt draw no frame; the window's own ring holds the edges
+  {$ENDIF}
   // Every platform: the frame the system draws, where it draws one for us -- on macOS a titled
-  // window with a transparent, full-size title bar (TyApplyWindowFrame). GTK/Qt draw none; the
-  // AdjustClientRect gutter + WM handoff cover them.
+  // window with a transparent, full-size title bar (TyApplyWindowFrame). GTK/Qt draw none.
   ApplyWindowFrame;
 end;
 
@@ -4311,6 +4512,9 @@ begin
   FTitleBar.Height := TyTitleBarDeviceHeight(Self, FTitleBar, ppi);
   FTitleBar.LayoutButtons;
   FEngine.NoteInstalledPPI(ppi);
+  {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
+  ApplyResizeRing;   // #304: the ring is BorderZonePx wide, which follows the PPI
+  {$ENDIF}
 end;
 
 procedure TTyForm.DoShow;

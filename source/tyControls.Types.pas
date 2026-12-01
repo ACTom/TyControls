@@ -67,6 +67,22 @@ type
   { What a double-click on the title bar does, where the platform has a setting for it. }
   TTyTitleDoubleClick = (tdcMaximize, tdcMinimize, tdcNone);
 
+  { #304. The resize ring a GTK / Qt form keeps around its client (tyControls.PlatformWS.
+    TySetResizeRing): the window edges a point on it resizes -- one for a side, two for a corner,
+    none off the ring or while the window does not resize -- and what the pointer did there. }
+  TTyWindowEdge = (tweLeft, tweTop, tweRight, tweBottom);
+  TTyWindowEdges = set of TTyWindowEdge;
+  TTyRingMouse = (
+    rmHover,     // the pointer is over the ring (no button), or a press asks which edges are there
+    rmPress,     // the left button went down on the ring and the system has no resize of its own
+    rmDrag,      // the pointer moved with that button still down
+    rmRelease);  // the button came up
+  { The form's answer. AWindowPt is in window px (0, 0 = the window's top-left, ring included),
+    AScreenPt the same point on the screen, AWindowSize the whole window's -- which on LCL-GTK2
+    is not the form's Width x Height (see tyControls.Gtk2WS). }
+  TTyRingMouseEvent = function(AKind: TTyRingMouse; const AWindowPt, AScreenPt: TPoint;
+    const AWindowSize: TSize): TTyWindowEdges of object;
+
   // tysSelected is APPENDED last so existing ordinals (and the golden baseline)
   // are unchanged; the cascade application order is set by cStateOrder in StyleModel,
   // not by this enum order. Driven by TTyButton.Down; matched by the ':selected'

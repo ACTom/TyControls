@@ -95,6 +95,22 @@ procedure TyNcApplyResize(AForm: TCustomForm; AResizable: Boolean;
 procedure TyNcBeginTopResize(AForm: TCustomForm);
 procedure TyNcSetEdgePassthrough(AControl: TWinControl; AZone: Integer; AEnabled: Boolean);
 
+{ #304. Give a borderless top-level form a resize ring AZone px wide outside its client, the part
+  of the window a native frame would hold. The widgetset insets the window's client widget by
+  AZone on every side -- every child moves with it -- paints the ring the form's Color, shows the
+  resize cursor over it and, on a left press there, hands the resize to the window manager
+  (gtk_window_begin_resize_drag), or for a modal dialog drives the form's own resize through
+  AOnMouse (rmPress / rmDrag / rmRelease). AOnMouse answers which edges a point is on (rmHover),
+  so the form keeps the hit test. AZone <= 0 takes the ring away again.
+  Returns True when the window is as asked -- the ring in place, or no ring -- and False when a
+  ring was asked for and could not be put in: no handle, not a top-level window, or a widgetset
+  that does not do it; the caller then keeps the edges some other way.
+  GTK2 only. Qt and GTK3 answer False: LCL-Qt reads a form's size back from its client rect
+  (GetWindowSize), so a client inset inside the window is taken for a smaller window on the next
+  move the window manager reports -- measured, a title-bar drag shrank a 520 x 360 window to
+  460 x 300 -- and LCL-GTK3 was not tried. }
+function TySetResizeRing(AForm: TCustomForm; AZone: Integer; AOnMouse: TTyRingMouseEvent): Boolean;
+
 { ---- popups (Qt::Popup / Wayland xdg_popup) ---------------------------------------------- }
 
 { Re-type AForm as a native popup so it maps app-positioned and grabs like a menu (Qt only). }
@@ -410,6 +426,15 @@ end;
 procedure TyNcSetEdgePassthrough(AControl: TWinControl; AZone: Integer; AEnabled: Boolean);
 begin
   {$IFDEF LCLWin32} TyWin32SetEdgePassthrough(AControl, AZone, AEnabled); {$ENDIF}
+end;
+
+function TySetResizeRing(AForm: TCustomForm; AZone: Integer; AOnMouse: TTyRingMouseEvent): Boolean;
+begin
+  {$IFDEF LCLGTK2}
+  Result := TyGtk2SetResizeRing(AForm, AZone, AOnMouse);
+  {$ELSE}
+  Result := AZone <= 0;
+  {$ENDIF}
 end;
 
 procedure TyPreparePopupNative(AForm: TCustomForm);
