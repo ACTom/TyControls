@@ -1,12 +1,32 @@
 # TTyGlyphImageList
 
+> ### ⚠ 4.0 起废弃,5.0 删除
+>
+> 改用 [`TTyVirtualImageList`](imagecollection.md):把 `IconFont` 指向同一个字体,把字形名写进 `Names`。它能做本组件能做的一切——按名字取字形、任意尺寸按需渲染、指定颜色或跟着控件的文字色——而且它是 `TCustomImageList`,所有控件的 `Images` 都能直接用。本组件从来不是,库里没有一个控件能接它,只能自己手画。
+>
+> 类在 5.0 之前保留,已有窗体照常能打开;代码里用到它会有编译器的 deprecated 警告。
+>
+> | `TTyGlyphImageList` | `TTyVirtualImageList` |
+> |------|------|
+> | `IconFont` | `IconFont`(同一个字体) |
+> | `Glyphs` | `Names` |
+> | `DefaultSize` | `DefaultSize` |
+> | `DefaultColor` | `GlyphColor`;不设(`TyGlyphColorDefault`)就跟着画它的控件的文字色 |
+> | `Count` | `Names.Count` |
+> | `GlyphNameOf(i)` / `IndexOf(name)` | `NameOf(i)` / `IndexOf(name)` |
+> | `RenderIndex(i, px, color)` | `RenderIndex(i, px, color)`(`color` 只在 `GlyphColor` 未设时起作用) |
+> | `DrawIndex(c, i, x, y, px, color)` | `DrawIndex(c, i, x, y, px, False, color)` |
+> | `Draw(c, x, y, i, enabled)` | `Draw(c, x, y, i, enabled)` |
+>
+> `.lfm` 里改两处:类名 `TTyGlyphImageList` → `TTyVirtualImageList`,`Glyphs.Strings` → `Names.Strings`;`DefaultColor` 要改写成 `GlyphColor`。`examples/icons` 就是这样迁过去的。
+
 ## 1. 概述
 
 TTyGlyphImageList 是一个**非可视组件**:一份有序的图标字体字形列表(按**名字**排列),背后由一个 [[TTyIconFont]] 提供字形。它不是 LCL 原生 `TImageList`,而是**供 Ty 控件消费**的按需矢量图像源——工具栏、树/列表行、Ribbon 按钮等在绘制时向它索要"第 N 个图标,在这个像素尺寸、这个颜色下的位图"。因为它是**按需矢量渲染**(而非固定分辨率的位图集),所以是一个带 `Draw` 方法的普通 `TComponent`,而**不是** `TCustomImageList` 的后代。
 
 `Glyphs` 里存的是字形**名字**(一行一个),每个名字都是所引用 `IconFont.Glyphs` 映射表里的键。渲染时按名字在 IconFont 中查找并委托 `TTyIconFont.RenderGlyph` 光栅化——因此这里的"名字↔序号"记账是纯逻辑、可无字体在无头环境下单元测试;真正的像素则需要真机 + 已注册的字体(与字体本身同一约定)。
 
-> Ty 控件的 `Images` 属性接的是 [`TTyVirtualImageList`](imagecollection.md)(`TTyLucideImageList` 也是它),不是本组件。那个列表里的字形默认跟着所在行的文字色画,见 [字形图标的颜色](imagecollection.md#字形图标的颜色40-起)。本组件的颜色由调用方每次传入,或取 `DefaultColor`。
+> Ty 控件的 `Images` 属性接的是 `TCustomImageList`,也就是 [`TTyVirtualImageList`](imagecollection.md)(`TTyLucideImageList` 也是它),不是本组件。那个列表里的字形默认跟着所在行的文字色画,见 [字形图标的颜色](imagecollection.md#字形图标的颜色40-起)。本组件的颜色由调用方每次传入,或取 `DefaultColor`。
 
 ```pascal
 uses tyControls.GlyphImageList;

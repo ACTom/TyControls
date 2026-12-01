@@ -214,11 +214,15 @@ begin
   RegisterComponents('TyControls Ribbon',
     [TTyRibbon, TTyRibbonPage, TTyRibbonGroup, TTyRibbonAppMenu,
      TTyRibbonQuickAccess, TTyRibbonGallery, TTyRibbonBackstage]);
-  // Icon-font, images, hints.
+  // Icon-font, images, hints. TTyGlyphImageList is deprecated (4.0, #310) and stays registered
+  // until 5.0 so the forms that hold one keep opening in the IDE; its warning is silenced here
+  // and only here.
+  {$push}{$warn 5066 off}
   RegisterComponents('TyControls Images',
     [TTyIconFont, TTyLucideIconFont, TTyLucideImageList, TTyCharImage, TTyGlyphImageList,
      TTyImage, TTyImageCollection, TTyVirtualImageList, TTyHint, TTyBalloonHint,
      TTyPopover]);
+  {$pop}
   // Decorative vector shapes + charts.
   RegisterComponents('TyControls Shapes & Charts',
     [TTyShape, TTyStarShape, TTyArrow, TTyChart]);

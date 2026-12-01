@@ -2,8 +2,8 @@
 
 图标字体源（非可视组件）:注册一个图标字体(FontAwesome 之类的 .ttf),把字形**名字**映射到
 Unicode 码点,再按需把任意命名字形渲染成 BGRA 位图(指定像素大小 + 颜色)。它是可缩放矢量图标
-的骨干,被 [TTyCharImage](charimage.md)、[TTyGlyphImageList](glyphimagelist.md) 以及后续的
-Ribbon 按钮消费。
+的骨干,被 [TTyCharImage](charimage.md)、[TTyVirtualImageList](imagecollection.md)(把字形交给
+控件的 `Images`)以及按钮的 `GlyphName` 消费。
 
 渲染复用 BGRABitmap 的系统字体渲染路径——**不引入额外 FreeType 依赖**。字体文件加载走 Windows
 原生 `AddFontResourceEx(FR_PRIVATE)`(无需系统安装即进程内可用);其他 widgetset 请自行安装该字体族
@@ -58,4 +58,4 @@ end;
 
 - 字体文件私有加载目前仅 Windows;非 Windows 请安装字体族。
 - 渲染像素需真机验证(headless 测试只覆盖映射与尺寸逻辑)。
-- 参见 [[TTyCharImage]]、[[TTyGlyphImageList]]。
+- 参见 [[TTyCharImage]]、[TTyVirtualImageList](imagecollection.md)。

@@ -331,10 +331,10 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyLucideIconFont` | 内置的 Lucide 图标字体,放上就能用 |
 | `TTyCharImage` | 把一个图标字形当图片用 |
 | `TTyImage` | 图片控件 |
-| `TTyGlyphImageList` | 图标字体驱动的图像列表 |
+| `TTyGlyphImageList` | 图标字体驱动的图像列表(4.0 起废弃,改用 `TTyVirtualImageList` 的 `IconFont`) |
 | `TTyImageCollection` | 多分辨率图像集,按 DPI 取图 |
 | `TTyLucideImageList` | 内置 Lucide 图标的图像列表,按名字选图 |
-| `TTyVirtualImageList` | 按需生成任意尺寸的图像列表;本身是标准 `TCustomImageList`,可赋给任何控件,支持按名字取图 |
+| `TTyVirtualImageList` | 按需生成任意尺寸的图像列表;本身是标准 `TCustomImageList`,可赋给任何控件,支持按名字取图;可自动列出集合里的全部图,集合改了马上跟着变 |
 | `TTyHint` | 主题化提示气泡 |
 | `TTyBalloonHint` | 带箭头的气球提示 |
 | `TTyPopover` | 可承载控件的气泡浮层 |

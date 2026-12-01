@@ -1,11 +1,21 @@
 unit tyControls.GlyphImageList;
 {$mode objfpc}{$H+}
 
-{ TTyGlyphImageList — an ordered list of icon-font glyphs (by NAME), backed by a
+{ DEPRECATED in 4.0, removed in 5.0 (#310): use TTyVirtualImageList with IconFont and Names.
+  That list does everything this one does -- glyphs by name from an icon font, rendered on
+  demand at any size and in any colour (GlyphColor, or the ink of the control drawing it) --
+  and it is a TCustomImageList, so every control's Images takes it. This one never was: no
+  control in the library could use it, and it was only ever drawn by hand.
+    TTyGlyphImageList.Glyphs       -> TTyVirtualImageList.Names
+    DefaultColor                   -> GlyphColor (or leave it at TyGlyphColorDefault)
+    Count                          -> Names.Count
+    RenderIndex(i, px, colour)     -> RenderIndex(i, px, colour) (colour = the host's ink)
+    DrawIndex(c, i, x, y, px, col) -> DrawIndex(c, i, x, y, px, False, col)
+  The classes stay until 5.0 so existing forms load.
+
+  TTyGlyphImageList — an ordered list of icon-font glyphs (by NAME), backed by a
   TTyIconFont, that renders any item crisply on demand at the consumer's pixel
-  size + color. It is the scalable "image list" that ty-controls' own custom
-  controls consume (toolbars, tree/list rows, ribbon buttons, …) — NOT LCL's
-  native TImageList. Because it renders vectors on demand rather than holding a
+  size + color. Because it renders vectors on demand rather than holding a
   fixed-resolution raster set, it is a plain TComponent with a Draw method, not
   a TCustomImageList descendant.
 
@@ -75,7 +85,7 @@ type
     property DefaultSize: Integer read FDefaultSize write FDefaultSize default 16;
     { Default glyph color ($AARRGGBB), used by consumers that don't pass a color. }
     property DefaultColor: TTyColor read FDefaultColor write FDefaultColor;
-  end;
+  end deprecated 'TyControls 4.0: use TTyVirtualImageList with IconFont and Names; removed in 5.0';
 
   { TTyGlyphImageList publishes TTyCustomGlyphImageList's properties; everything lives in TTyCustomGlyphImageList. }
   TTyGlyphImageList = class(TTyCustomGlyphImageList)
@@ -85,7 +95,7 @@ type
     property Glyphs;
     property DefaultSize;
     property DefaultColor;
-  end;
+  end deprecated 'TyControls 4.0: use TTyVirtualImageList with IconFont and Names; removed in 5.0';
 
 implementation
 

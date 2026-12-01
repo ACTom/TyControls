@@ -213,7 +213,7 @@ object MainForm: TMainForm
     Height = 20
     Top = 580
     Width = 588
-    Caption = 'TTyGlyphImageList: the same ordered list drawn twice below — DefaultSize, then half size'
+    Caption = 'TTyVirtualImageList: one ordered list drawn twice below — DefaultSize, then half size'
   end
   object GlyphStrip: TTyPaintPanel
     Left = 16
@@ -325,10 +325,10 @@ object MainForm: TMainForm
       'settings'
     )
   end
-  object GlyphList: TTyGlyphImageList
+  object GlyphList: TTyVirtualImageList
     IconFont = Icons
     DefaultSize = 24
-    Glyphs.Strings = (
+    Names.Strings = (
       'star'
       'heart'
       'check'

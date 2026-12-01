@@ -136,4 +136,4 @@ Ico.GlyphColor := TyGlyphColorDefault;   // 用主题 TextColor（默认）
 - **尺寸随 PPI 缩放：** `GlyphSize` 是逻辑像素，渲染时经 `TTyPainter.Scale` 按目标 DPI 缩放，高分屏下视觉一致。`0` 时自动适配较小边减两侧内边距。
 - **透明背景：** 与标签一样默认透明，仅绘制字形本身；`:disabled` 的不透明度会让字形一并变淡。
 - **不可聚焦：** 基类是 `TGraphicControl`，没有 HWND，`:focus` 伪类永不生效。
-- 单字形图像用本控件；若需要把多个字形当作 `TImageList` 那样按索引取用（例如喂给工具栏 / 树视图），见 [[TTyGlyphImageList]]。
+- 单字形图像用本控件；若需要把多个字形当作 `TImageList` 那样按索引取用（例如喂给工具栏 / 树视图），用 [TTyVirtualImageList](imagecollection.md)(`IconFont` 指向同一个字体,字形名写进 `Names`)。

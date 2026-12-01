@@ -240,10 +240,10 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 |------|------|
 | [TTyIconFont](iconfont.md) | 图标字体源（注册 .ttf、name→codepoint、渲染字形） |
 | [TTyCharImage](charimage.md) | 单个图标字体字形作为图像控件 |
-| [TTyGlyphImageList](glyphimagelist.md) | 图标字体字形图像列表（供 Ty 控件消费） |
+| [TTyGlyphImageList](glyphimagelist.md) | 图标字体字形图像列表（4.0 起废弃，改用 TTyVirtualImageList） |
 | [TTyImage](image.md) | 主题化位图图像控件（拉伸/等比/居中） |
 | [TTyImageCollection](imagecollection.md) | DPI 感知的命名位图集合 |
-| [TTyVirtualImageList](imagecollection.md) | 从集合按目标 DPI 绘制的虚拟图像列表 |
+| [TTyVirtualImageList](imagecollection.md) | 控件的 `Images` 用的图像列表：从集合和/或图标字体按名字取图，按目标 DPI 绘制 |
 
 ## 菜单
 

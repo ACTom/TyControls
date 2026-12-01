@@ -331,10 +331,10 @@ A separate package, `tycontrols_db`: bind a field of a `TDataSource` and go; the
 | `TTyLucideIconFont` | The bundled Lucide icon font, ready to use |
 | `TTyCharImage` | Uses one icon-font glyph as an image |
 | `TTyImage` | Image control |
-| `TTyGlyphImageList` | Image list driven by an icon font |
+| `TTyGlyphImageList` | Image list driven by an icon font (deprecated in 4.0: use `TTyVirtualImageList` with `IconFont`) |
 | `TTyImageCollection` | Multi-resolution image set, picked per DPI |
 | `TTyLucideImageList` | Image list of the bundled Lucide icons, picked by name |
-| `TTyVirtualImageList` | Renders any size on demand; it is a standard `TCustomImageList`, assignable to any control, addressable by image name |
+| `TTyVirtualImageList` | Renders any size on demand; it is a standard `TCustomImageList`, assignable to any control, addressable by image name; can list every image of its collection and follows edits to it |
 | `TTyHint` | Themed tooltip |
 | `TTyBalloonHint` | Balloon tooltip with a pointer |
 | `TTyPopover` | Popover that hosts controls |

@@ -60,8 +60,8 @@ msgid "GlyphSize 12 / 24 / 40 in identical 48x48 boxes — 0 (the default) auto-
 msgstr "GlyphSize 12 / 24 / 40 放在相同的 48x48 框里 — 0(默认)自动适应框"
 
 #: tmainform.lbllist.caption
-msgid "TTyGlyphImageList: the same ordered list drawn twice below — DefaultSize, then half size"
-msgstr "TTyGlyphImageList:同一有序列表在下方画两次 — 先 DefaultSize,再一半大小"
+msgid "TTyVirtualImageList: one ordered list drawn twice below — DefaultSize, then half size"
+msgstr "TTyVirtualImageList:同一有序列表在下方画两次 — 先 DefaultSize,再一半大小"
 
 #: tmainform.lblfontfile.caption
 msgid "FontFile: register a .ttf PRIVATE to the process — no install needed. Set family, then load."

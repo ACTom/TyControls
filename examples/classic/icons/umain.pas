@@ -5,7 +5,8 @@ unit umain;
     modes, plus the Transparent (default) vs opaque pair and an AutoSize box (works out of the box).
   · TTyIconFont + TTyCharImage —— GlyphSize 12/24/40 against the 0 = auto-fit default, and an explicit
     GlyphColor beside one left unset (which follows the theme text colour —— try the Dark switch).
-  · TTyGlyphImageList —— one icon font as an ordered list, drawn twice at two sizes (vectors on demand).
+  · TTyVirtualImageList over TTyIconFont —— one icon font as an ordered list, drawn twice at two sizes
+    (vectors on demand).
   · FontFile —— load any .ttf PRIVATE to this process (no OS install) and re-render every glyph above.
   · Bundled pack —— TTyLucideIconFont dropped on the form: 2000+ icons by name, no Glyphs to fill in.
     The icon browser finds one by eye; type a name and the TTyCharImage beside it follows.
@@ -22,7 +23,7 @@ uses
   Classes, SysUtils, Types, Forms, Controls, Graphics, BGRABitmap,
   tyControls.Types, tyControls.Controller, tyControls.Form, tyControls.BuiltinThemes,
   tyControls.Painter, tyControls.TyLabel, tyControls.Image, tyControls.IconFont,
-  tyControls.CharImage, tyControls.GlyphImageList, tyControls.PaintPanel,
+  tyControls.CharImage, tyControls.PaintPanel,
   tyControls.Button, tyControls.Edit, tyControls.Dialogs.FileDialog,
   tyControls.ComboBox, tyControls.ToggleSwitch,
   { The whole point of the block at the bottom of the window. tyControls.Icons.Lucide is what
@@ -50,7 +51,7 @@ type
     LblAuto: TTyLabel;
     Img6: TTyImage;             // AutoSize: shrinks to the picture's native 120x80
     Icons: TTyIconFont;
-    GlyphList: TTyGlyphImageList;
+    GlyphList: TTyVirtualImageList;   // IconFont = Icons, Names = the glyphs to show
     LblIcon: TTyLabel;
     Ch: TTyCharImage;
     ChThemed: TTyCharImage;     // GlyphColor left unset -> theme TextColor
@@ -156,7 +157,7 @@ begin
   // GlyphColor is an ARGB TTyColor value computed at runtime. ChThemed is deliberately
   // left at TyGlyphColorDefault so it tracks the theme's TextColor instead.
   Ch.GlyphColor := TyRGB($3B, $82, $F6);
-  GlyphList.DefaultColor := TyRGB($3B, $82, $F6);
+  GlyphList.GlyphColor := TyRGB($3B, $82, $F6);
 end;
 
 procedure TMainForm.ThemeComboChange(Sender: TObject);
@@ -193,8 +194,8 @@ begin
   LblStatus.Caption := Format(rsClickedFmt, [TComponent(Sender).Name]);
 end;
 
-{ TTyGlyphImageList renders vectors on demand rather than holding a fixed-resolution raster
-  set, so the SAME list is drawn twice here at two different sizes and both stay crisp.
+{ TTyVirtualImageList renders an icon font's glyphs on demand at the size asked for, so the
+  SAME list is drawn twice here at two different sizes and both stay crisp.
   Drawing goes through the live painter — never straight onto the canvas, whose GDI output
   the painter's EndPaint would overwrite. }
 procedure TMainForm.GlyphStripPaint(Sender: TObject; APainter: TTyPainter;
@@ -207,10 +208,11 @@ procedure TMainForm.GlyphStripPaint(Sender: TObject; APainter: TTyPainter;
     bmp: TBGRABitmap;
   begin
     sz := APainter.Scale(ASizeLogical);
-    for i := 0 to GlyphList.Count - 1 do
+    for i := 0 to GlyphList.Names.Count - 1 do
     begin
-      // RenderIndex never returns nil, so no glyph / no font simply draws nothing.
-      bmp := GlyphList.RenderIndex(i, sz, GlyphList.DefaultColor);
+      // RenderIndex never returns nil, so no glyph / no font simply draws nothing. The colour
+      // is the list's GlyphColor (set in FormCreate).
+      bmp := GlyphList.RenderIndex(i, sz);
       try
         APainter.DrawGlyphBitmap(
           Rect(AX, AContent.Bottom - sz, AX + sz, AContent.Bottom), bmp);
