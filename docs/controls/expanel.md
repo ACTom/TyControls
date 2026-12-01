@@ -305,7 +305,7 @@ Panel.OnExpand := @PanelExpand;
 Panel.OnCollapse := @PanelCollapse;
 ```
 
-完整可运行示例参见 `examples/containers/`。
+完整可运行示例参见 `examples/classic/containers/`。
 
 ---
 

@@ -152,7 +152,7 @@ R4.SetBounds(8, 44, 160, 28);
 R4.Caption := '蓝色';
 ```
 
-完整可运行示例参见 `examples/groupbox/umain.pas`。
+完整可运行示例参见 `examples/classic/groupbox/umain.pas`。
 
 ---
 

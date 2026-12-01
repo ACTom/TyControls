@@ -67,7 +67,7 @@ List only `LCL` and `BGRABitmapPack` under `RequiredPackages` (no `tycontrols` p
 
 ## 3. Your first form
 
-A minimal compilable example that creates a themed `TTyButton` in pure code. The full source is in `examples/button/`.
+A minimal compilable example that creates a themed `TTyButton` in pure code. The full source is in `examples/classic/button/`.
 
 ### Program file (`.lpr`)
 
@@ -264,30 +264,30 @@ Full syntax: [tycss-reference.en.md](tycss-reference.en.md).
 
 ## 5. Examples
 
-All examples live under `examples/` and build UI in pure code (no `.lfm`).
+The examples below live under `examples/classic/` and build UI in pure code (no `.lfm`).
 
 | Directory | Shows | Build command |
 |---|---|---|
-| `button/` | `TTyButton` default / primary / danger variants, disabled state | `lazbuild examples/button/button_example.lpi` |
-| `label/` | `TTyLabel` text colors and variants | `lazbuild examples/label/label_example.lpi` |
-| `edit/` | `TTyEdit` input, selection, clipboard, word navigation, focus | `lazbuild examples/edit/edit_example.lpi` |
-| `checkbox/` | `TTyCheckBox` checking and disabling | `lazbuild examples/checkbox/checkbox_example.lpi` |
-| `radiobutton/` | `TTyRadioButton` groups | `lazbuild examples/radiobutton/radiobutton_example.lpi` |
-| `panel/` | `TTyPanel` containers and captions, nesting | `lazbuild examples/panel/panel_example.lpi` |
-| `combobox/` | `TTyComboBox` items / selection / OnChange, real popup | `lazbuild examples/combobox/combobox_example.lpi` |
-| `scrollbar/` | `TTyScrollBar` vertical / horizontal, Position / OnChange | `lazbuild examples/scrollbar/scrollbar_example.lpi` |
-| `listbox/` | `TTyListBox` items, keyboard navigation, embedded scrollbar | `lazbuild examples/listbox/listbox_example.lpi` |
-| `progressbar/` | `TTyProgressBar` progress updates | `lazbuild examples/progressbar/progressbar_example.lpi` |
-| `toggleswitch/` | `TTyToggleSwitch` toggling, ON/OFF theming | `lazbuild examples/toggleswitch/toggleswitch_example.lpi` |
-| `trackbar/` | `TTyTrackBar` dragging, arrow-key stepping | `lazbuild examples/trackbar/trackbar_example.lpi` |
-| `groupbox/` | `TTyGroupBox` grouping, radio-button groups | `lazbuild examples/groupbox/groupbox_example.lpi` |
-| `tabcontrol/` | `TTyPageControl` + `TTyTabSheet`: ActivePage, arrow keys, overflow scrolling, drag reorder | `lazbuild examples/tabcontrol/tabcontrol_example.lpi` |
-| `spinedit/` | `TTySpinEdit` spinning, arrows / wheel, Min / Max / Increment | `lazbuild examples/spinedit/spinedit_example.lpi` |
-| `memo/` | `TTyMemo` multi-line editing, navigation, scrolling | `lazbuild examples/memo/memo_example.lpi` |
-| `richedit/` | `TTyRichEdit` as a small word processor: actions, the ruler, RTF and text files, links and bookmarks; a page built from code shown as a help page and as a home page | `lazbuild examples/richedit/richedit_example.lpi` |
+| `button/` | `TTyButton` default / primary / danger variants, disabled state | `lazbuild examples/classic/button/button_example.lpi` |
+| `label/` | `TTyLabel` text colors and variants | `lazbuild examples/classic/label/label_example.lpi` |
+| `edit/` | `TTyEdit` input, selection, clipboard, word navigation, focus | `lazbuild examples/classic/edit/edit_example.lpi` |
+| `checkbox/` | `TTyCheckBox` checking and disabling | `lazbuild examples/classic/checkbox/checkbox_example.lpi` |
+| `radiobutton/` | `TTyRadioButton` groups | `lazbuild examples/classic/radiobutton/radiobutton_example.lpi` |
+| `panel/` | `TTyPanel` containers and captions, nesting | `lazbuild examples/classic/panel/panel_example.lpi` |
+| `combobox/` | `TTyComboBox` items / selection / OnChange, real popup | `lazbuild examples/classic/combobox/combobox_example.lpi` |
+| `scrollbar/` | `TTyScrollBar` vertical / horizontal, Position / OnChange | `lazbuild examples/classic/scrollbar/scrollbar_example.lpi` |
+| `listbox/` | `TTyListBox` items, keyboard navigation, embedded scrollbar | `lazbuild examples/classic/listbox/listbox_example.lpi` |
+| `progressbar/` | `TTyProgressBar` progress updates | `lazbuild examples/classic/progressbar/progressbar_example.lpi` |
+| `toggleswitch/` | `TTyToggleSwitch` toggling, ON/OFF theming | `lazbuild examples/classic/toggleswitch/toggleswitch_example.lpi` |
+| `trackbar/` | `TTyTrackBar` dragging, arrow-key stepping | `lazbuild examples/classic/trackbar/trackbar_example.lpi` |
+| `groupbox/` | `TTyGroupBox` grouping, radio-button groups | `lazbuild examples/classic/groupbox/groupbox_example.lpi` |
+| `tabcontrol/` | `TTyPageControl` + `TTyTabSheet`: ActivePage, arrow keys, overflow scrolling, drag reorder | `lazbuild examples/classic/tabcontrol/tabcontrol_example.lpi` |
+| `spinedit/` | `TTySpinEdit` spinning, arrows / wheel, Min / Max / Increment | `lazbuild examples/classic/spinedit/spinedit_example.lpi` |
+| `memo/` | `TTyMemo` multi-line editing, navigation, scrolling | `lazbuild examples/classic/memo/memo_example.lpi` |
+| `richedit/` | `TTyRichEdit` as a small word processor: actions, the ruler, RTF and text files, links and bookmarks; a page built from code shown as a help page and as a home page | `lazbuild examples/classic/richedit/richedit_example.lpi` |
 | `formchrome/` | `TTyForm` borderless custom window chrome | `lazbuild examples/formchrome/formchrome_example.lpi` |
-| `theming/` | a custom `.tycss` theme + runtime hot-swap | `lazbuild examples/theming/theming_example.lpi` |
-| `demo/` | everything: all controls, three themes, custom chrome | `lazbuild examples/demo/demo.lpi` |
+| `theming/` | a custom `.tycss` theme + runtime hot-swap | `lazbuild examples/classic/theming/theming_example.lpi` |
+| `demo/` | everything: all controls, three themes, custom chrome | `lazbuild examples/classic/demo/demo.lpi` |
 
 Building the examples requires `tycontrols.lpk` installed (option A), or `--add-package tycontrols` on the `lazbuild` command line.
 

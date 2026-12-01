@@ -12,7 +12,7 @@ Term.OnData := @TermData;                 // TermData 里把 AData 写回 PTY
 Term.OnGridResize := @TermGridResize;     // TermGridResize 里改 PTY 的行列数
 ```
 
-`examples/terminal` 有两种模式：回放 asciicast 录制（不需要进程），以及「Shell」——真起一个 shell，Windows 上经 ConPTY，Linux / macOS 上经 PTY。接 PTY 的做法见 §11。Shell 模式里还能用 ZModem 收发文件（远端 `sz` / `rz`）：控件本身不带 ZModem，示例用下面 §12 的数据流钩子自己实现了一份。
+`examples/classic/terminal` 有两种模式：回放 asciicast 录制（不需要进程），以及「Shell」——真起一个 shell，Windows 上经 ConPTY，Linux / macOS 上经 PTY。接 PTY 的做法见 §11。Shell 模式里还能用 ZModem 收发文件（远端 `sz` / `rz`）：控件本身不带 ZModem，示例用下面 §12 的数据流钩子自己实现了一份。
 
 ---
 
@@ -338,7 +338,7 @@ token（`light.tycss` 基础层，所有皮肤继承）：
 
 `SaveToText` 写出的样子和 Windows Terminal 自己写的一样（键的顺序、`#RRGGBB` 大写），可以直接放进它的 `schemes`。`CursorText`、`SelectionInactiveBackground` 在 Windows Terminal 里没有，不写。
 
-方案从哪来：Windows Terminal 自带的在它的 `defaults.json` 里（`examples/terminal/colorschemes/windows-terminal.json` 是其中七套的原样一份）；`mbadolato/iTerm2-Color-Schemes` 的 `windowsterminal/` 目录里有几百套，每个文件都能直接「导入」，但那个仓库的 MIT 只管整个集合，单套方案的版权归各自的作者，要随程序发布就得一套一套查许可。
+方案从哪来：Windows Terminal 自带的在它的 `defaults.json` 里（`examples/classic/terminal/colorschemes/windows-terminal.json` 是其中七套的原样一份）；`mbadolato/iTerm2-Color-Schemes` 的 `windowsterminal/` 目录里有几百套，每个文件都能直接「导入」，但那个仓库的 MIT 只管整个集合，单套方案的版权归各自的作者，要随程序发布就得一套一套查许可。
 
 **设计器**：右键终端有「导入 Windows Terminal 配色…」「导出配色…」；导入时一个文件里有多套会先问要哪一套，配对开着时再问写进浅色还是深色那套。
 
@@ -346,7 +346,7 @@ token（`light.tycss` 基础层，所有皮肤继承）：
 
 字体的来源顺序：**`StyleOverride` 里的 `font-family` / `font-size` > `ParentFont = False` 时的 `Font` > `TyTerminal` 规则 > token**。`Font.Name = 'default'` 当没设。
 
-让用户挑字体，放一个开了 `FixedPitchOnly` 的 [`TTyFontComboBox`](fontcombobox.md)（只列系统报为等宽的字体），选中后设 `ParentFont := False; Font.Name := FontBox.SelectedFont`。`examples/terminal` 第二行工具栏就是这样：字体框开始时什么都不选（提示「主题字体」），终端用主题给的字体，用户选了才换。
+让用户挑字体，放一个开了 `FixedPitchOnly` 的 [`TTyFontComboBox`](fontcombobox.md)（只列系统报为等宽的字体），选中后设 `ParentFont := False; Font.Name := FontBox.SelectedFont`。`examples/classic/terminal` 第二行工具栏就是这样：字体框开始时什么都不选（提示「主题字体」），终端用主题给的字体，用户选了才换。
 
 ```css
 /* 自己的皮肤里给终端换一套深色 */
@@ -361,7 +361,7 @@ token（`light.tycss` 基础层，所有皮肤继承）：
 
 ## 11. 代码示例
 
-**回放一份录制**（`examples/terminal` 的简化版）：一次只让一块在队列里，回调到了再写下一块——大录制「一次喂完」也不会撑爆队列。
+**回放一份录制**（`examples/classic/terminal` 的简化版）：一次只让一块在队列里，回调到了再写下一块——大录制「一次喂完」也不会撑爆队列。
 
 ```pascal
 procedure TForm1.WriteNextChunk;
@@ -379,7 +379,7 @@ begin
 end;
 ```
 
-**接一个 PTY**：真实现在 `examples/terminal/ushell.pas`（会话、读写线程在 `uptysession.pas`，平台部分在 `uptywin.pas` / `uptyunix.pas`，都在示例里，不在库里）。要做的就三件事：
+**接一个 PTY**：真实现在 `examples/classic/terminal/ushell.pas`（会话、读写线程在 `uptysession.pas`，平台部分在 `uptywin.pas` / `uptyunix.pas`，都在示例里，不在库里）。要做的就三件事：
 
 ```pascal
 // 1. 按键、粘贴、应答 -> PTY（示例在写线程里写，大段粘贴不卡窗口）
@@ -525,7 +525,7 @@ Handler.Free;
 
 没挂处理器时，解析路径和没有这个功能时一样。
 
-**ZModem**：`examples/terminal` 里有一份完整的实现（`uzmodem.pas` 编解码、`uzmodemsession.pas` 收发状态机、`uzmodemterm.pas` 接到终端上），和 lrzsz 互通，可以照着抄。它按 Forsberg 的协议文档（公有领域）写，不含 lrzsz 的代码（GPL）。
+**ZModem**：`examples/classic/terminal` 里有一份完整的实现（`uzmodem.pas` 编解码、`uzmodemsession.pas` 收发状态机、`uzmodemterm.pas` 接到终端上），和 lrzsz 互通，可以照着抄。它按 Forsberg 的协议文档（公有领域）写，不含 lrzsz 的代码（GPL）。
 
 **Windows 上要不经 ConPTY**：ConPTY 会把程序的输出重新渲染一遍，0x80 以上的字节两个方向都会丢，二进制协议走不通。这类协议要让命令直接跑在两条管道上（示例 Shell 那排的「Pipe」，`uptywin.pas` 的 `TProcessPipeBackend`）。Linux / macOS 的 PTY 没有这个问题（`sz` / `rz` 自己把终端设成原始模式）。
 
@@ -597,7 +597,7 @@ Term.Core.UnregisterHandler(FSgr);
 - 颜色 token 的透明度会被丢掉：终端的底色、前景、16 色都按不透明画；选区色的透明度只用来在主题底色上预混（见 §10）。
 - **OSC 52 读剪贴板是隐私问题**：程序（包括 ssh 过去的远端）能读到你复制过的密码。`to52ReadWrite` 只在宿主会问用户时才开。
 - **自己写 Unix PTY 时**：`fork` 之后子进程里只能做系统调用（`sigprocmask`、`sigaction`、`close`、`setsid`、`open`、`ioctl`、`dup2`、`execve`）。LCL 程序是多线程的，子进程里分配内存可能永远等一把别的线程拿着的锁；参数、环境变量、要关的描述符上限都在 `fork` 之前备好。子进程还要清空信号屏蔽字、把被忽略的信号恢复默认（忽略会跨 `execve` 传下去）、关掉宿主没设 close-on-exec 的描述符。
-- **关 PTY 别在主线程上等**：ConPTY 的 `ClosePseudoConsole` 在 Windows 11 24H2 之前会等输出读完、程序退出（程序在关闭处理里可以耗 5 秒）；Unix 子进程可能不理 SIGHUP。示例把这些放在收尾线程里，超时按句柄 / SIGKILL 结束程序，程序退出时有上限地等一次（`examples/terminal/uptysession.pas`）。
+- **关 PTY 别在主线程上等**：ConPTY 的 `ClosePseudoConsole` 在 Windows 11 24H2 之前会等输出读完、程序退出（程序在关闭处理里可以耗 5 秒）；Unix 子进程可能不理 SIGHUP。示例把这些放在收尾线程里，超时按句柄 / SIGKILL 结束程序，程序退出时有上限地等一次（`examples/classic/terminal/uptysession.pas`）。
 - Linux 上 PRIMARY 在 X11 下照常；Wayland 下要看合成器支不支持 primary selection。
 - 程序接管鼠标时按着覆盖键拖出的是本地选区，程序收不到这次拖动；滚轮照常带着修饰键报给程序。
 

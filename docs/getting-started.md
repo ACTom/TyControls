@@ -68,7 +68,7 @@ TyControls 是一套面向 Lazarus 的**皮肤控件库**,让你的应用在 Win
 ## 3. 第一个窗体
 
 下面是一个可编译的最小示例,展示如何纯代码创建一个带主题的 `TTyButton`。
-完整代码见 `examples/button/`。
+完整代码见 `examples/classic/button/`。
 
 ### 主程序文件(`.lpr`)
 
@@ -267,30 +267,30 @@ TyButton:disabled         { opacity: 0.5; }
 
 ## 5. 示例一览
 
-所有示例均位于 `examples/` 目录,使用纯代码建 UI(无 `.lfm`)。
+下表的示例都位于 `examples/classic/` 目录,使用纯代码建 UI(无 `.lfm`)。
 
 | 目录 | 说明 | 构建命令 |
 |---|---|---|
-| `button/` | `TTyButton` 的默认/primary/danger 变体与禁用态 | `lazbuild examples/button/button_example.lpi` |
-| `label/` | `TTyLabel` 文字颜色与变体 | `lazbuild examples/label/label_example.lpi` |
-| `edit/` | `TTyEdit` 文本输入、选区、剪贴板、词级导航(Ctrl/Alt+←/→)、焦点态 | `lazbuild examples/edit/edit_example.lpi` |
-| `checkbox/` | `TTyCheckBox` 勾选与禁用 | `lazbuild examples/checkbox/checkbox_example.lpi` |
-| `radiobutton/` | `TTyRadioButton` 单选组 | `lazbuild examples/radiobutton/radiobutton_example.lpi` |
-| `panel/` | `TTyPanel` 容器控件与标题(含嵌套面板) | `lazbuild examples/panel/panel_example.lpi` |
-| `combobox/` | `TTyComboBox` Items/选择/OnChange、真实下拉弹层 | `lazbuild examples/combobox/combobox_example.lpi` |
-| `scrollbar/` | `TTyScrollBar` 垂直/水平、Position/OnChange | `lazbuild examples/scrollbar/scrollbar_example.lpi` |
-| `listbox/` | `TTyListBox` 条目列表、键盘导航、内嵌滚动条 | `lazbuild examples/listbox/listbox_example.lpi` |
-| `progressbar/` | `TTyProgressBar` 进度更新 | `lazbuild examples/progressbar/progressbar_example.lpi` |
-| `toggleswitch/` | `TTyToggleSwitch` 开关切换、ON/OFF 主题 | `lazbuild examples/toggleswitch/toggleswitch_example.lpi` |
-| `trackbar/` | `TTyTrackBar` 拖动滑块、方向键步进 | `lazbuild examples/trackbar/trackbar_example.lpi` |
-| `groupbox/` | `TTyGroupBox` 分组容器、RadioButton 分组 | `lazbuild examples/groupbox/groupbox_example.lpi` |
-| `tabcontrol/` | `TTyPageControl` + `TTyTabSheet` 多页容器：切换 `ActivePage`、键盘 ←/→ 导航、溢出表头滚动、拖拽重排序 | `lazbuild examples/tabcontrol/tabcontrol_example.lpi` |
-| `spinedit/` | `TTySpinEdit` 数值微调、上/下箭头、方向键/滚轮步进、Min/Max/Increment | `lazbuild examples/spinedit/spinedit_example.lpi` |
-| `memo/` | `TTyMemo` 多行文本编辑、回车换行、跨行退格/删除、导航、垂直滚动条/滚轮 | `lazbuild examples/memo/memo_example.lpi` |
-| `richedit/` | `TTyRichEdit` 小写字板：动作做的菜单和工具栏、标尺、状态栏、RTF 和纯文本、链接和书签；一个用代码搭的页面，分别当帮助页和首页显示 | `lazbuild examples/richedit/richedit_example.lpi` |
+| `button/` | `TTyButton` 的默认/primary/danger 变体与禁用态 | `lazbuild examples/classic/button/button_example.lpi` |
+| `label/` | `TTyLabel` 文字颜色与变体 | `lazbuild examples/classic/label/label_example.lpi` |
+| `edit/` | `TTyEdit` 文本输入、选区、剪贴板、词级导航(Ctrl/Alt+←/→)、焦点态 | `lazbuild examples/classic/edit/edit_example.lpi` |
+| `checkbox/` | `TTyCheckBox` 勾选与禁用 | `lazbuild examples/classic/checkbox/checkbox_example.lpi` |
+| `radiobutton/` | `TTyRadioButton` 单选组 | `lazbuild examples/classic/radiobutton/radiobutton_example.lpi` |
+| `panel/` | `TTyPanel` 容器控件与标题(含嵌套面板) | `lazbuild examples/classic/panel/panel_example.lpi` |
+| `combobox/` | `TTyComboBox` Items/选择/OnChange、真实下拉弹层 | `lazbuild examples/classic/combobox/combobox_example.lpi` |
+| `scrollbar/` | `TTyScrollBar` 垂直/水平、Position/OnChange | `lazbuild examples/classic/scrollbar/scrollbar_example.lpi` |
+| `listbox/` | `TTyListBox` 条目列表、键盘导航、内嵌滚动条 | `lazbuild examples/classic/listbox/listbox_example.lpi` |
+| `progressbar/` | `TTyProgressBar` 进度更新 | `lazbuild examples/classic/progressbar/progressbar_example.lpi` |
+| `toggleswitch/` | `TTyToggleSwitch` 开关切换、ON/OFF 主题 | `lazbuild examples/classic/toggleswitch/toggleswitch_example.lpi` |
+| `trackbar/` | `TTyTrackBar` 拖动滑块、方向键步进 | `lazbuild examples/classic/trackbar/trackbar_example.lpi` |
+| `groupbox/` | `TTyGroupBox` 分组容器、RadioButton 分组 | `lazbuild examples/classic/groupbox/groupbox_example.lpi` |
+| `tabcontrol/` | `TTyPageControl` + `TTyTabSheet` 多页容器：切换 `ActivePage`、键盘 ←/→ 导航、溢出表头滚动、拖拽重排序 | `lazbuild examples/classic/tabcontrol/tabcontrol_example.lpi` |
+| `spinedit/` | `TTySpinEdit` 数值微调、上/下箭头、方向键/滚轮步进、Min/Max/Increment | `lazbuild examples/classic/spinedit/spinedit_example.lpi` |
+| `memo/` | `TTyMemo` 多行文本编辑、回车换行、跨行退格/删除、导航、垂直滚动条/滚轮 | `lazbuild examples/classic/memo/memo_example.lpi` |
+| `richedit/` | `TTyRichEdit` 小写字板：动作做的菜单和工具栏、标尺、状态栏、RTF 和纯文本、链接和书签；一个用代码搭的页面，分别当帮助页和首页显示 | `lazbuild examples/classic/richedit/richedit_example.lpi` |
 | `formchrome/` | `TTyForm` 无边框自绘窗框窗口（继承 `TTyForm`） | `lazbuild examples/formchrome/formchrome_example.lpi` |
-| `theming/` | 自定义 `.tycss` 主题 + 运行时热切换 | `lazbuild examples/theming/theming_example.lpi` |
-| `demo/` | 综合示例:所有控件 + 三主题运行时热切换 + 自绘窗框 | `lazbuild examples/demo/demo.lpi` |
+| `theming/` | 自定义 `.tycss` 主题 + 运行时热切换 | `lazbuild examples/classic/theming/theming_example.lpi` |
+| `demo/` | 综合示例:所有控件 + 三主题运行时热切换 + 自绘窗框 | `lazbuild examples/classic/demo/demo.lpi` |
 
 构建示例时需确保已安装 `tycontrols.lpk`(方案 A),或在 `lazbuild` 命令行追加 `--add-package tycontrols`。
 

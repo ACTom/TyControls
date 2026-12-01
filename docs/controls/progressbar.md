@@ -186,7 +186,7 @@ begin
 end;
 ```
 
-完整可运行示例参见 `examples/progressbar/umain.pas`。
+完整可运行示例参见 `examples/classic/progressbar/umain.pas`。
 
 ---
 

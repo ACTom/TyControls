@@ -110,4 +110,4 @@ TyHostPaletteProbe := @MyPalette;
 ## Demo
 
 
-The top of `examples/demo` is a complete theming UI: a theme dropdown (12 built-ins plus "Custom…" file picking), a three-state appearance switch (light / dark / follow system), and a random-theme button.
+The top of `examples/classic/demo` is a complete theming UI: a theme dropdown (12 built-ins plus "Custom…" file picking), a three-state appearance switch (light / dark / follow system), and a random-theme button.

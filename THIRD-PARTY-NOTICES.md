@@ -199,10 +199,10 @@ authorization of the copyright holder.
 
 ---
 
-## Windows Terminal color schemes — `examples/terminal/colorschemes/`
+## Windows Terminal color schemes — `examples/classic/terminal/colorschemes/`
 
 Upstream: <https://github.com/microsoft/terminal>, `src/cascadia/TerminalSettingsModel/defaults.json`,
-commit `4e2b8bd9`. `examples/terminal/colorschemes/windows-terminal.json` holds seven of the
+commit `4e2b8bd9`. `examples/classic/terminal/colorschemes/windows-terminal.json` holds seven of the
 colour schemes in that file (Campbell, One Half Dark, One Half Light, Solarized Dark,
 Solarized Light, Tango Dark, Tango Light), copied as they are.
 

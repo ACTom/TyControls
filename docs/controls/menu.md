@@ -188,7 +188,7 @@ TyMenuItem:disabled { color: var(--muted); }                          /* 禁用�
 
 ## 6. 代码示例
 
-以下示例镜像 `examples/menu/umain.pas`：纯代码构建一条绑定 `TMainMenu` 的菜单栏，并挂一个右键菜单到面板上。
+以下示例镜像 `examples/classic/menu/umain.pas`：纯代码构建一条绑定 `TMainMenu` 的菜单栏，并挂一个右键菜单到面板上。
 
 ```pascal
 uses

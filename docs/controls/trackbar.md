@@ -311,7 +311,7 @@ begin
 end;
 ```
 
-完整可运行示例参见 `examples/trackbar/umain.pas`。
+完整可运行示例参见 `examples/classic/trackbar/umain.pas`。
 
 ---
 

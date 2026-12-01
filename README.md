@@ -412,70 +412,84 @@ CharImage1.GlyphName := 'house';
 
 ## 示例
 
-52 个示例,每个都可独立构建:`lazbuild examples/<名称>/<工程>.lpi`。界面跟随系统语言显示中文或英文,每个示例的标题栏上都能换主题、切亮暗。
+62 个示例,每个都可独立构建:`lazbuild examples/<分组>/<名称>/<工程>.lpi`。`examples/classic/` 下是 52 个经典示例,`examples/modern/` 下是 10 个用 Modern 密度(`tdModern`)做的桌面应用。界面跟随系统语言显示中文或英文;经典示例的标题栏上都能换主题、切亮暗,Modern 示例各带一份自己的样式表,也能切亮暗。
+
+**Modern 桌面应用**(`examples/modern/`)
+
+| 示例 | 内容 |
+|---|---|
+| [admin](examples/modern/admin/) | 后台管理:分组侧边导航(分析、系统管理、日志、监控、工作流等),用户和角色表格、分页、图表,编辑记录和停用确认的对话框,强调色 |
+| [antdesign](examples/modern/antdesign/) | 仿 Ant Design Pro 后台(侧边导航 + 6 页),运行时换肤 |
+| [board](examples/modern/board/) | 项目看板:待办、进行中、审核中、已完成四列任务,按标签筛选、搜索,编辑任务和清单 |
+| [calendar](examples/modern/calendar/) | 日历:月视图和周视图,勾选要显示的日历,新建、编辑、删除日程(全天、起止时间、地点、备注) |
+| [chat](examples/modern/chat/) | 聊天与联系人:会话列表、分组联系人、表情菜单、设置窗口,可选 Enter 或 Ctrl+Enter 发送 |
+| [files](examples/modern/files/) | 文件管理:文件夹树、多标签、路径导航条、详细信息和图标两种视图,右侧预览图片和文本;自带一套示例文件夹 |
+| [mail](examples/modern/mail/) | 邮件:文件夹、邮件列表、阅读窗格,星标、已读未读、归档、删除和恢复,写信和回复(只在本地"发送") |
+| [message](examples/modern/message/) | 即时通讯:聊天、通讯录、收藏、发现四页,加好友、联系人备注和权限,图片和 PDF 附件的预览与另存 |
+| [music](examples/modern/music/) | 音乐播放器:专辑和全部曲目、搜索、播放队列、进度和音量;在 Windows 上播放自带的 WAV 曲目,也能打开本地 WAV 文件 |
+| [recipes](examples/modern/recipes/) | 菜谱:卡片式菜谱列表、搜索和分类筛选、按份数换算用料、分步做法、购物清单 |
 
 **综合示例**
 
 | 示例 | 内容 |
 |---|---|
-| [antdesign](examples/antdesign/) | 仿 Ant Design Pro 后台(侧边导航 + 6 页),运行时换肤 |
-| [dbcontrols](examples/dbcontrols/) | 数据感知控件:21 个控件绑一张内存表,导航、编辑、空值、查找、照片 |
-| [dbgrid](examples/dbgrid/) | 数据表格:一千条订单,设计期列(勾选、查找、备注、金额格式),标题点击排序,多选删除,只读开关 |
-| [demo](examples/demo/) | 综合演示:五十多种常用控件放在一个窗口里,工具栏切主题、亮暗、强调色、密度,可监视主题文件改动 |
-| [dialogs](examples/dialogs/) | 全部自绘对话框:消息、输入、取色、字体、查找替换、进度、关于、图标浏览器等 |
-| [grid](examples/grid/) | 数据网格:冻结 / 百万行 / 排序筛选分组 / 15 种编辑器 / 撤销重做 |
-| [listview](examples/listview/) | 列表视图:五种视图 / 分组 / 10 万行虚拟模式 |
-| [propertygrid](examples/propertygrid/) | 属性表格:点哪个控件就检查哪个,Ctrl+点击多选,改了直接写回;按名字过滤、分类、只看可写的、显示事件,给字符串表格增删列 |
-| [ribbon](examples/ribbon/) | 用 Ribbon 搭的文本编辑器:功能区、应用菜单、快速访问栏、上下文页、Alt 键提示 |
-| [rtl](examples/rtl/) | 从右往左镜像与双向文本 |
-| [terminal](examples/terminal/) | 终端:asciicast 回放、真 shell(ConPTY / PTY / 管道)、ZModem 收发、换肤、配色方案、键码面板 |
-| [theming](examples/theming/) | 主题系统:自定义主题文件、强调色、跟随系统、密度、热重载、叠加样式层 |
-| [toolwindows](examples/toolwindows/) | IDE 式工作台:左右侧栏 + 底栏、跨侧拖动、保存 / 恢复布局 |
-| [transitions](examples/transitions/) | 滑入 / 淡入过渡 |
-| [treeview](examples/treeview/) | 虚拟树:百万节点 / 多列 / 复选 / 内联编辑 / 拖放 |
+| [dbcontrols](examples/classic/dbcontrols/) | 数据感知控件:21 个控件绑一张内存表,导航、编辑、空值、查找、照片 |
+| [dbgrid](examples/classic/dbgrid/) | 数据表格:一千条订单,设计期列(勾选、查找、备注、金额格式),标题点击排序,多选删除,只读开关 |
+| [demo](examples/classic/demo/) | 综合演示:五十多种常用控件放在一个窗口里,工具栏切主题、亮暗、强调色、密度,可监视主题文件改动 |
+| [dialogs](examples/classic/dialogs/) | 全部自绘对话框:消息、输入、取色、字体、查找替换、进度、关于、图标浏览器等 |
+| [grid](examples/classic/grid/) | 数据网格:冻结 / 百万行 / 排序筛选分组 / 15 种编辑器 / 撤销重做 |
+| [listview](examples/classic/listview/) | 列表视图:五种视图 / 分组 / 10 万行虚拟模式 |
+| [propertygrid](examples/classic/propertygrid/) | 属性表格:点哪个控件就检查哪个,Ctrl+点击多选,改了直接写回;按名字过滤、分类、只看可写的、显示事件,给字符串表格增删列 |
+| [ribbon](examples/classic/ribbon/) | 用 Ribbon 搭的文本编辑器:功能区、应用菜单、快速访问栏、上下文页、Alt 键提示 |
+| [rtl](examples/classic/rtl/) | 从右往左镜像与双向文本 |
+| [terminal](examples/classic/terminal/) | 终端:asciicast 回放、真 shell(ConPTY / PTY / 管道)、ZModem 收发、换肤、配色方案、键码面板 |
+| [theming](examples/classic/theming/) | 主题系统:自定义主题文件、强调色、跟随系统、密度、热重载、叠加样式层 |
+| [toolwindows](examples/classic/toolwindows/) | IDE 式工作台:左右侧栏 + 底栏、跨侧拖动、保存 / 恢复布局 |
+| [transitions](examples/classic/transitions/) | 滑入 / 淡入过渡 |
+| [treeview](examples/classic/treeview/) | 虚拟树:百万节点 / 多列 / 复选 / 内联编辑 / 拖放 |
 
 **单控件示例**
 
 | 示例 | 内容 |
 |---|---|
-| [button](examples/button/) | `TTyButton`:主按钮 / 危险 / 幽灵变体、默认与取消键、数字徽标、AutoSize |
-| [buttons](examples/buttons/) | 其他按钮:图标按钮、分组切换、分裂按钮与菜单按钮、取色按钮、分段按钮条 |
-| [calendar](examples/calendar/) | `TTyCalendar`:周数、只读、可选日期范围 |
-| [chart](examples/chart/) | `TTyChart`:折线、柱状、饼图、环形图,图例、数值标签、悬停提示、点击命中 |
-| [checkbox](examples/checkbox/) | `TTyCheckBox`:三态、禁用、`OnClick` 与 `OnChange` 的区别、助记符 |
-| [chromeoverlay](examples/chromeoverlay/) | 容器外框保持在子控件上面:卡片、面板、分组框、滚动框、可折叠面板、分页控件;开关前后对比,测重画耗时 |
-| [combobox](examples/combobox/) | `TTyComboBox`:只读下拉、可编辑前缀补全、程序控制展开收起 |
-| [containers](examples/containers/) | 布局容器:分隔线、凹凸线、自绘面板、分组容器、滚动与折叠面板、网格面板、相对布局、CoolBar 等 |
-| [datetimepicker](examples/datetimepicker/) | `TTyDateTimePicker`:日期、时间、可空、只读、限定范围、12 小时制、跟随系统格式 |
-| [edit](examples/edit/) | `TTyEdit`:提示文字、密码、大小写、长度和字符限制、对齐、撤销重做、剪贴板、选区 API |
-| [filedialog](examples/filedialog/) | 六个文件对话框:普通、带图片预览、自定义预览 |
-| [gauge](examples/gauge/) | 仪表一族:弧形 / 环形 / 线性仪表、指针表、电平表、旋钮、时钟、迷你趋势图、星级、忙碌指示 |
-| [groupbox](examples/groupbox/) | `TTyGroupBox`:标题对齐、无标题样式、助记符 |
-| [hint](examples/hint/) | 主题化提示与气球提示:四种图标、自动消失、常驻、贴屏幕边缘时翻转 |
-| [htmllabel](examples/htmllabel/) | `TTyHtmlLabel`:行内标记与链接、换行、AutoSize |
-| [icons](examples/icons/) | 图标与图片:图标字体、内置 Lucide 图标、图像列表、`TTyImage` 的缩放方式 |
-| [imageview](examples/imageview/) | `TTyImageView`:平移缩放、适应窗口、无损滤镜 |
-| [inputs](examples/inputs/) | 富输入控件:数值、货币、掩码、网址、滑块输入、颜色字体选择、各种下拉和列表、名值编辑器 |
-| [label](examples/label/) | `TTyLabel`:对齐、透明、AutoSize、自动换行、垂直位置、助记符 |
-| [labels](examples/labels/) | 链接标签、投影标签、发光标签 |
-| [listbox](examples/listbox/) | `TTyListBox`:多选、排序、行高、程序选择与滚动 |
-| [memo](examples/memo/) | `TTyMemo`:换行、只读、撤销重做、剪贴板、Tab 与回车键处理、长度上限、滚动条 |
-| [richedit](examples/richedit/) | `TTyRichEdit`:一个小写字板——动作做的菜单和工具栏、标尺、状态栏、打开保存 RTF 和纯文本、链接和书签、表格工具("表格"菜单、工具栏上的边框和底色、"表格属性"窗体)、示例文档，还有一个用代码搭的页面，分别当帮助页和首页显示 |
-| [menu](examples/menu/) | 菜单栏、增强右键菜单、普通主题菜单,以及双击标题栏卷起窗口 |
-| [panel](examples/panel/) | `TTyPanel`:嵌套、标题对齐、`StyleOverride`、提示与点击 |
-| [progressbar](examples/progressbar/) | `TTyProgressBar`:动画、竖向、任意范围、点击定位、禁用 |
-| [radiobutton](examples/radiobutton/) | `TTyRadioButton`:分组、`GroupIndex`、助记符、`StyleOverride` |
-| [scrollbar](examples/scrollbar/) | `TTyScrollBar`:各种滚动手势、`OnScroll` 改写目标值、滑块动画、闲置自动隐藏 |
-| [shapes](examples/shapes/) | 形状控件 + `StyleOverride` |
-| [shell](examples/shell/) | 文件浏览器:目录树、文件列表、位置下拉、类型过滤 |
-| [spinedit](examples/spinedit/) | 整数与小数微调框:范围、步长、对齐、只读、超范围时的处理 |
-| [splitter](examples/splitter/) | `TTySplitter`:左右上下分隔、限制窗格尺寸、松开鼠标才落位 |
-| [statusbar](examples/statusbar/) | `TTyStatusBar`:多面板、尺寸手柄、简单模式、运行时增删面板 |
-| [tabcontrol](examples/tabcontrol/) | `TTyPageControl`:增删页、关闭按钮、隐藏页签条 |
-| [tabset](examples/tabset/) | `TTyTabSet`:拖动排序、关闭、禁选某页、溢出滚动、助记符 |
-| [toggleswitch](examples/toggleswitch/) | `TTyToggleSwitch`:禁用、`OnChange` 与 `OnClick`、关闭动画、键盘操作 |
-| [toolbar](examples/toolbar/) | `TTyToolBar`:自动折行、扁平与立体、六种工具按钮样式、下拉菜单、自绘按钮 |
-| [trackbar](examples/trackbar/) | 滑块:单滑块的刻度、数值和键盘操作,以及区间滑块、多值滑块、渐变色标编辑器 |
+| [button](examples/classic/button/) | `TTyButton`:主按钮 / 危险 / 幽灵变体、默认与取消键、数字徽标、AutoSize |
+| [buttons](examples/classic/buttons/) | 其他按钮:图标按钮、分组切换、分裂按钮与菜单按钮、取色按钮、分段按钮条 |
+| [calendar](examples/classic/calendar/) | `TTyCalendar`:周数、只读、可选日期范围 |
+| [chart](examples/classic/chart/) | `TTyChart`:折线、柱状、饼图、环形图,图例、数值标签、悬停提示、点击命中 |
+| [checkbox](examples/classic/checkbox/) | `TTyCheckBox`:三态、禁用、`OnClick` 与 `OnChange` 的区别、助记符 |
+| [chromeoverlay](examples/classic/chromeoverlay/) | 容器外框保持在子控件上面:卡片、面板、分组框、滚动框、可折叠面板、分页控件;开关前后对比,测重画耗时 |
+| [combobox](examples/classic/combobox/) | `TTyComboBox`:只读下拉、可编辑前缀补全、程序控制展开收起 |
+| [containers](examples/classic/containers/) | 布局容器:分隔线、凹凸线、自绘面板、分组容器、滚动与折叠面板、网格面板、相对布局、CoolBar 等 |
+| [datetimepicker](examples/classic/datetimepicker/) | `TTyDateTimePicker`:日期、时间、可空、只读、限定范围、12 小时制、跟随系统格式 |
+| [edit](examples/classic/edit/) | `TTyEdit`:提示文字、密码、大小写、长度和字符限制、对齐、撤销重做、剪贴板、选区 API |
+| [filedialog](examples/classic/filedialog/) | 六个文件对话框:普通、带图片预览、自定义预览 |
+| [gauge](examples/classic/gauge/) | 仪表一族:弧形 / 环形 / 线性仪表、指针表、电平表、旋钮、时钟、迷你趋势图、星级、忙碌指示 |
+| [groupbox](examples/classic/groupbox/) | `TTyGroupBox`:标题对齐、无标题样式、助记符 |
+| [hint](examples/classic/hint/) | 主题化提示与气球提示:四种图标、自动消失、常驻、贴屏幕边缘时翻转 |
+| [htmllabel](examples/classic/htmllabel/) | `TTyHtmlLabel`:行内标记与链接、换行、AutoSize |
+| [icons](examples/classic/icons/) | 图标与图片:图标字体、内置 Lucide 图标、图像列表、`TTyImage` 的缩放方式 |
+| [imageview](examples/classic/imageview/) | `TTyImageView`:平移缩放、适应窗口、无损滤镜 |
+| [inputs](examples/classic/inputs/) | 富输入控件:数值、货币、掩码、网址、滑块输入、颜色字体选择、各种下拉和列表、名值编辑器 |
+| [label](examples/classic/label/) | `TTyLabel`:对齐、透明、AutoSize、自动换行、垂直位置、助记符 |
+| [labels](examples/classic/labels/) | 链接标签、投影标签、发光标签 |
+| [listbox](examples/classic/listbox/) | `TTyListBox`:多选、排序、行高、程序选择与滚动 |
+| [memo](examples/classic/memo/) | `TTyMemo`:换行、只读、撤销重做、剪贴板、Tab 与回车键处理、长度上限、滚动条 |
+| [richedit](examples/classic/richedit/) | `TTyRichEdit`:一个小写字板——动作做的菜单和工具栏、标尺、状态栏、打开保存 RTF 和纯文本、链接和书签、表格工具("表格"菜单、工具栏上的边框和底色、"表格属性"窗体)、示例文档，还有一个用代码搭的页面，分别当帮助页和首页显示 |
+| [menu](examples/classic/menu/) | 菜单栏、增强右键菜单、普通主题菜单,以及双击标题栏卷起窗口 |
+| [panel](examples/classic/panel/) | `TTyPanel`:嵌套、标题对齐、`StyleOverride`、提示与点击 |
+| [progressbar](examples/classic/progressbar/) | `TTyProgressBar`:动画、竖向、任意范围、点击定位、禁用 |
+| [radiobutton](examples/classic/radiobutton/) | `TTyRadioButton`:分组、`GroupIndex`、助记符、`StyleOverride` |
+| [scrollbar](examples/classic/scrollbar/) | `TTyScrollBar`:各种滚动手势、`OnScroll` 改写目标值、滑块动画、闲置自动隐藏 |
+| [shapes](examples/classic/shapes/) | 形状控件 + `StyleOverride` |
+| [shell](examples/classic/shell/) | 文件浏览器:目录树、文件列表、位置下拉、类型过滤 |
+| [spinedit](examples/classic/spinedit/) | 整数与小数微调框:范围、步长、对齐、只读、超范围时的处理 |
+| [splitter](examples/classic/splitter/) | `TTySplitter`:左右上下分隔、限制窗格尺寸、松开鼠标才落位 |
+| [statusbar](examples/classic/statusbar/) | `TTyStatusBar`:多面板、尺寸手柄、简单模式、运行时增删面板 |
+| [tabcontrol](examples/classic/tabcontrol/) | `TTyPageControl`:增删页、关闭按钮、隐藏页签条 |
+| [tabset](examples/classic/tabset/) | `TTyTabSet`:拖动排序、关闭、禁选某页、溢出滚动、助记符 |
+| [toggleswitch](examples/classic/toggleswitch/) | `TTyToggleSwitch`:禁用、`OnChange` 与 `OnClick`、关闭动画、键盘操作 |
+| [toolbar](examples/classic/toolbar/) | `TTyToolBar`:自动折行、扁平与立体、六种工具按钮样式、下拉菜单、自绘按钮 |
+| [trackbar](examples/classic/trackbar/) | 滑块:单滑块的刻度、数值和键盘操作,以及区间滑块、多值滑块、渐变色标编辑器 |
 
 ---
 
@@ -515,7 +529,7 @@ TranslateUnitResourceStringsEx('', LangDir, 'tycontrols', 'tyControls.StrConsts'
 - 英文部署也要带 `tycontrols.en.po`,它是日历和日期框的月份、星期名跟随应用语言的开关。
 - 用了数据感知控件(`tycontrols_db`)的,再加一行 `TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_db', 'tyControls.DB.StrConsts')`,部署 `tycontrols.db.strconsts.<语言>.po` 改名后的 `tycontrols_db.<语言>.po`。
 
-完整示例见 [examples/demo](examples/demo/)。
+完整示例见 [examples/classic/demo](examples/classic/demo/)。
 
 ---
 

@@ -1299,7 +1299,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 ```
 
 To audit: the alias guard in `tests/test.themes.pas` compares each new key against the donor key it was split from, entry by
-entry, and covers every stylesheet under `themes/` and `examples/theming/`. Home-grown themes can run the same self-check.
+entry, and covers every stylesheet under `themes/` and `examples/classic/theming/`. Home-grown themes can run the same self-check.
 
 ### 8.2 How to read the tables
 
@@ -1938,4 +1938,4 @@ Engine-level limitations (each expanded in the sections above):
     behavior. Applies only to control frames drawn through `DrawFrame` (buttons / inputs / panels / progress tracks /
     forms and so on), and to tabs (`TyTab`), scroll thumbs (`TyScrollThumb`) and track thumbs and grooves
     (`TyTrackThumb` / `TyTrackGroove`); other separately drawn sub-parts such as the check box indicator are unaffected.
-    For an example skin see `examples/theming/classic.tycss` (classic 3D style).
+    For an example skin see `examples/classic/theming/classic.tycss` (classic 3D style).

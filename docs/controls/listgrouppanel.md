@@ -169,7 +169,7 @@ property OnCollapsedChange: TNotifyEvent; // 每次真实切换触发一次
 - `ShowCollapseTrigger` 在底部加一条整宽触发带,点击即切换;箭头方向指向边缘将要移动的方向(右停靠的面板自动镜像)。触发带的高度计入滚动视口(行不会画到带子底下,末行仍能完整滚入)。
 - 主题令牌:`--listgroup-collapsed-width`、`--listgroup-trigger-height`(令牌优先于属性回落值);触发带借用 `TyListGroupHeader` 的常态样式着色。
 - 从 `.lfm` 以 `Collapsed = True` 加载时保留流化的宽度;首次运行时展开由宿主自定宽度,此后收/展按捕获值往返。
-- 示例:examples/antdesign 的 Sider 已开 `ShowCollapseTrigger`。
+- 示例:examples/modern/antdesign 的 Sider 已开 `ShowCollapseTrigger`。
 
 ---
 

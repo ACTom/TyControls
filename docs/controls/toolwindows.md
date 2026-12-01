@@ -427,7 +427,7 @@ end
 
 ## 16. 示例
 
-`examples/toolwindows`：一个类 IDE 窗体，左边 Explorer / Search，右边 Outline，编辑区下面 Problems / Output / Terminal。能跨侧拖、最大化和收起底栏、保存 / 读取 / 恢复布局（关掉再开回到上次的样子）、换肤、换密度；Output 页里是事件日志。
+`examples/classic/toolwindows`：一个类 IDE 窗体，左边 Explorer / Search，右边 Outline，编辑区下面 Problems / Output / Terminal。能跨侧拖、最大化和收起底栏、保存 / 读取 / 恢复布局（关掉再开回到上次的样子）、换肤、换密度；Output 页里是事件日志。
 
 - 角标：Search 图标和 Problems 标签上各有一个数字；Output 不是正在看的那一页时来了日志，标签后面亮一个圆点，切过去就灭。
 - 把 Outline 拖到左边，右栏整条隐藏；再拖一个图标，右边就出现放置区域，松手右栏回来。

@@ -612,4 +612,4 @@ begin
 end;
 ```
 
-完整可运行示例见 `examples/trackbar/`。
+完整可运行示例见 `examples/classic/trackbar/`。

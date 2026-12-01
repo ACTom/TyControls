@@ -412,70 +412,84 @@ The repository also has a theme editor, `tools/themebuilder`: the preview follow
 
 ## Examples
 
-52 examples, each of which builds on its own: `lazbuild examples/<name>/<project>.lpi`. They show English or Chinese text to match the OS, and every one has a theme picker and a dark switch in its title bar.
+62 examples, each of which builds on its own: `lazbuild examples/<group>/<name>/<project>.lpi`. `examples/classic/` holds the 52 classic examples, `examples/modern/` ten desktop apps built at the Modern density (`tdModern`). They show English or Chinese text to match the OS. Every classic example has a theme picker and a dark switch in its title bar; each modern one carries its own stylesheet and can switch to dark too.
+
+**Modern desktop apps** (`examples/modern/`)
+
+| Example | Contents |
+|---|---|
+| [admin](examples/modern/admin/) | Admin console: grouped side navigation (analytics, system management, logs, monitoring, workflow and more), user and role tables, paging, charts, record and deactivation dialogs, accent colours |
+| [antdesign](examples/modern/antdesign/) | Ant Design Pro-style admin (sider + 6 pages), runtime theming |
+| [board](examples/modern/board/) | Project board: to do, in progress, in review and done columns; filter by tag, search, edit a task and its checklist |
+| [calendar](examples/modern/calendar/) | Calendar: month and week views, calendars shown or hidden by check box; create, edit and delete events (all day, start and end, location, notes) |
+| [chat](examples/modern/chat/) | Chat and contacts: conversation list, grouped contacts, an emoji menu, a settings window; send with Enter or Ctrl+Enter |
+| [files](examples/modern/files/) | File manager: folder tree, tabs, a breadcrumb path, details and icon views, image and text preview on the right; ships a sample folder |
+| [mail](examples/modern/mail/) | Mail: folders, message list, reading pane; star, read and unread, archive, delete and restore; compose and reply ("sent" locally only) |
+| [message](examples/modern/message/) | Messaging: chats, contacts, favourites and discover pages; add friends, contact notes and permissions, preview and save photo and PDF attachments |
+| [music](examples/modern/music/) | Music player: albums and all tracks, search, play queue, progress and volume; plays its bundled WAV tracks on Windows and opens local WAV files |
+| [recipes](examples/modern/recipes/) | Recipes: recipe cards, search and category filters, ingredients scaled to the servings, step-by-step method, shopping list |
 
 **Showcases**
 
 | Example | Contents |
 |---|---|
-| [antdesign](examples/antdesign/) | Ant Design Pro-style admin (sider + 6 pages), runtime theming |
-| [dbcontrols](examples/dbcontrols/) | Data-aware controls: 21 of them bound to an in-memory table; navigating, editing, NULLs, lookups, photos |
-| [dbgrid](examples/dbgrid/) | Data grid: a thousand orders, design-time columns (check box, lookup, memo, formatted amount), sorting by title click, deleting a multiselection, a read-only switch |
-| [demo](examples/demo/) | Overview: fifty-odd everyday controls in one window; the toolbar switches theme, light/dark, accent colour and density, and can watch the theme file for changes |
-| [dialogs](examples/dialogs/) | All the custom-drawn dialogs: message, input, colour, font, find and replace, progress, about, icon browser and more |
-| [grid](examples/grid/) | Data grid: freezing / million rows / sort-filter-group / 15 editors / undo-redo |
-| [listview](examples/listview/) | List view: five views / grouping / 100k rows in virtual mode |
-| [propertygrid](examples/propertygrid/) | Property grid: click a control to inspect it (Ctrl+click for several) and edit it in place; a name filter, categories, writable-only and show-events switches, adding and deleting a string grid's columns |
-| [ribbon](examples/ribbon/) | A text editor built on the Ribbon: tabs, the application menu, the quick access toolbar, a contextual tab, Alt key tips |
-| [rtl](examples/rtl/) | Right-to-left mirroring and bidirectional text |
-| [terminal](examples/terminal/) | Terminal: asciicast replay, a real shell (ConPTY / PTY / pipes), ZModem send and receive, skins, colour schemes, a key-code panel |
-| [theming](examples/theming/) | The theme system: a custom theme file, accent colour, following the OS, density, hot reload, an overlay style layer |
-| [toolwindows](examples/toolwindows/) | IDE-style workbench: side bars and a bottom panel, drag windows across, save and restore the layout |
-| [transitions](examples/transitions/) | Slide / fade transitions |
-| [treeview](examples/treeview/) | Virtual tree: million nodes / multi-column / checks / inline edit / drag-drop |
+| [dbcontrols](examples/classic/dbcontrols/) | Data-aware controls: 21 of them bound to an in-memory table; navigating, editing, NULLs, lookups, photos |
+| [dbgrid](examples/classic/dbgrid/) | Data grid: a thousand orders, design-time columns (check box, lookup, memo, formatted amount), sorting by title click, deleting a multiselection, a read-only switch |
+| [demo](examples/classic/demo/) | Overview: fifty-odd everyday controls in one window; the toolbar switches theme, light/dark, accent colour and density, and can watch the theme file for changes |
+| [dialogs](examples/classic/dialogs/) | All the custom-drawn dialogs: message, input, colour, font, find and replace, progress, about, icon browser and more |
+| [grid](examples/classic/grid/) | Data grid: freezing / million rows / sort-filter-group / 15 editors / undo-redo |
+| [listview](examples/classic/listview/) | List view: five views / grouping / 100k rows in virtual mode |
+| [propertygrid](examples/classic/propertygrid/) | Property grid: click a control to inspect it (Ctrl+click for several) and edit it in place; a name filter, categories, writable-only and show-events switches, adding and deleting a string grid's columns |
+| [ribbon](examples/classic/ribbon/) | A text editor built on the Ribbon: tabs, the application menu, the quick access toolbar, a contextual tab, Alt key tips |
+| [rtl](examples/classic/rtl/) | Right-to-left mirroring and bidirectional text |
+| [terminal](examples/classic/terminal/) | Terminal: asciicast replay, a real shell (ConPTY / PTY / pipes), ZModem send and receive, skins, colour schemes, a key-code panel |
+| [theming](examples/classic/theming/) | The theme system: a custom theme file, accent colour, following the OS, density, hot reload, an overlay style layer |
+| [toolwindows](examples/classic/toolwindows/) | IDE-style workbench: side bars and a bottom panel, drag windows across, save and restore the layout |
+| [transitions](examples/classic/transitions/) | Slide / fade transitions |
+| [treeview](examples/classic/treeview/) | Virtual tree: million nodes / multi-column / checks / inline edit / drag-drop |
 
 **Single controls**
 
 | Example | Contents |
 |---|---|
-| [button](examples/button/) | `TTyButton`: primary / danger / ghost variants, default and cancel keys, a numeric badge, AutoSize |
-| [buttons](examples/buttons/) | The other buttons: icon buttons, group toggles, split and menu buttons, the colour button, the segmented bar |
-| [calendar](examples/calendar/) | `TTyCalendar`: week numbers, read-only, a selectable date range |
-| [chart](examples/chart/) | `TTyChart`: line, bar, pie, donut; legend, value labels, hover tooltip, click hit-testing |
-| [checkbox](examples/checkbox/) | `TTyCheckBox`: tri-state, disabled, `OnClick` versus `OnChange`, mnemonics |
-| [chromeoverlay](examples/chromeoverlay/) | A container's frame stays on top of its children: cards, panels, group boxes, scroll boxes, expandable panels, page controls; before/after switch and redraw timing |
-| [combobox](examples/combobox/) | `TTyComboBox`: read-only list, editable with prefix autocomplete, opening and closing from code |
-| [containers](examples/containers/) | Layout containers: dividers, bevels, paint panel, group containers, scrolling and collapsible panels, grid panel, relative layout, cool bar and more |
-| [datetimepicker](examples/datetimepicker/) | `TTyDateTimePicker`: date, time, nullable, read-only, limited range, 12-hour clock, OS date format |
-| [edit](examples/edit/) | `TTyEdit`: text hint, password, case and length limits, digits only, alignment, undo/redo, clipboard, selection API |
-| [filedialog](examples/filedialog/) | The six file dialogs: plain, with picture preview, with a custom preview |
-| [gauge](examples/gauge/) | The gauge family: arc / ring / linear gauges, needle meter, level meter, knobs, clock, sparkline, rating, busy indicators |
-| [groupbox](examples/groupbox/) | `TTyGroupBox`: caption alignment, the untitled style, mnemonics |
-| [hint](examples/hint/) | Themed and balloon hints: four icons, fading out, a sticky popover, flipping at the screen edge |
-| [htmllabel](examples/htmllabel/) | `TTyHtmlLabel`: inline markup and links, word wrap, AutoSize |
-| [icons](examples/icons/) | Icons and images: icon fonts, the bundled Lucide icons, image lists, `TTyImage` scaling modes |
-| [imageview](examples/imageview/) | `TTyImageView`: pan and zoom, fit to window, non-destructive filters |
-| [inputs](examples/inputs/) | Rich inputs: numeric, currency, masked, URL, slider field, colour and font pickers, assorted dropdowns and lists, a value list editor |
-| [label](examples/label/) | `TTyLabel`: alignment, transparency, AutoSize, word wrap, vertical layout, mnemonics |
-| [labels](examples/labels/) | Link, shadow and glow labels |
-| [listbox](examples/listbox/) | `TTyListBox`: multiselect, sorting, row height, selecting and scrolling from code |
-| [memo](examples/memo/) | `TTyMemo`: word wrap, read-only, undo/redo, clipboard, Tab and Enter handling, a length cap, scroll bars |
-| [richedit](examples/richedit/) | `TTyRichEdit`: a small word processor - menus and a toolbar made of its actions, the ruler, a status bar, RTF and text files, links and bookmarks, table tools (a Table menu, borders and shading on the toolbar, a Table Properties form), sample documents, and a page built from code shown as a help page and as a home page |
-| [menu](examples/menu/) | Menu bar, enhanced context menu, plain themed menu, and rolling the window up by double-clicking the title bar |
-| [panel](examples/panel/) | `TTyPanel`: nesting, caption alignment, `StyleOverride`, hints and clicks |
-| [progressbar](examples/progressbar/) | `TTyProgressBar`: animation, vertical, any range, click to seek, disabled |
-| [radiobutton](examples/radiobutton/) | `TTyRadioButton`: grouping, `GroupIndex`, mnemonics, `StyleOverride` |
-| [scrollbar](examples/scrollbar/) | `TTyScrollBar`: every scrolling gesture, `OnScroll` overruling the target, thumb animation, fading out when idle |
-| [shapes](examples/shapes/) | Shape controls + `StyleOverride` |
-| [shell](examples/shell/) | A file browser: directory tree, file list, look-in dropdown, file-type filter |
-| [spinedit](examples/spinedit/) | Integer and decimal spin edits: range, step, alignment, read-only, what happens out of range |
-| [splitter](examples/splitter/) | `TTySplitter`: splits in four directions, capping a pane's size, resizing only on mouse-up |
-| [statusbar](examples/statusbar/) | `TTyStatusBar`: several panels, size grip, simple mode, adding and removing panels at run time |
-| [tabcontrol](examples/tabcontrol/) | `TTyPageControl`: adding and removing pages, close buttons, hiding the tab strip |
-| [tabset](examples/tabset/) | `TTyTabSet`: drag to reorder, closing, a tab that refuses selection, overflow scrolling, mnemonics |
-| [toggleswitch](examples/toggleswitch/) | `TTyToggleSwitch`: disabled, `OnChange` versus `OnClick`, no animation, keyboard use |
-| [toolbar](examples/toolbar/) | `TTyToolBar`: wrapping, flat and framed, the six tool button styles, dropdown menus, owner-drawn buttons |
-| [trackbar](examples/trackbar/) | Sliders: ticks, value display and keyboard use on the single slider, then the range slider, multi-value slider and gradient stop editor |
+| [button](examples/classic/button/) | `TTyButton`: primary / danger / ghost variants, default and cancel keys, a numeric badge, AutoSize |
+| [buttons](examples/classic/buttons/) | The other buttons: icon buttons, group toggles, split and menu buttons, the colour button, the segmented bar |
+| [calendar](examples/classic/calendar/) | `TTyCalendar`: week numbers, read-only, a selectable date range |
+| [chart](examples/classic/chart/) | `TTyChart`: line, bar, pie, donut; legend, value labels, hover tooltip, click hit-testing |
+| [checkbox](examples/classic/checkbox/) | `TTyCheckBox`: tri-state, disabled, `OnClick` versus `OnChange`, mnemonics |
+| [chromeoverlay](examples/classic/chromeoverlay/) | A container's frame stays on top of its children: cards, panels, group boxes, scroll boxes, expandable panels, page controls; before/after switch and redraw timing |
+| [combobox](examples/classic/combobox/) | `TTyComboBox`: read-only list, editable with prefix autocomplete, opening and closing from code |
+| [containers](examples/classic/containers/) | Layout containers: dividers, bevels, paint panel, group containers, scrolling and collapsible panels, grid panel, relative layout, cool bar and more |
+| [datetimepicker](examples/classic/datetimepicker/) | `TTyDateTimePicker`: date, time, nullable, read-only, limited range, 12-hour clock, OS date format |
+| [edit](examples/classic/edit/) | `TTyEdit`: text hint, password, case and length limits, digits only, alignment, undo/redo, clipboard, selection API |
+| [filedialog](examples/classic/filedialog/) | The six file dialogs: plain, with picture preview, with a custom preview |
+| [gauge](examples/classic/gauge/) | The gauge family: arc / ring / linear gauges, needle meter, level meter, knobs, clock, sparkline, rating, busy indicators |
+| [groupbox](examples/classic/groupbox/) | `TTyGroupBox`: caption alignment, the untitled style, mnemonics |
+| [hint](examples/classic/hint/) | Themed and balloon hints: four icons, fading out, a sticky popover, flipping at the screen edge |
+| [htmllabel](examples/classic/htmllabel/) | `TTyHtmlLabel`: inline markup and links, word wrap, AutoSize |
+| [icons](examples/classic/icons/) | Icons and images: icon fonts, the bundled Lucide icons, image lists, `TTyImage` scaling modes |
+| [imageview](examples/classic/imageview/) | `TTyImageView`: pan and zoom, fit to window, non-destructive filters |
+| [inputs](examples/classic/inputs/) | Rich inputs: numeric, currency, masked, URL, slider field, colour and font pickers, assorted dropdowns and lists, a value list editor |
+| [label](examples/classic/label/) | `TTyLabel`: alignment, transparency, AutoSize, word wrap, vertical layout, mnemonics |
+| [labels](examples/classic/labels/) | Link, shadow and glow labels |
+| [listbox](examples/classic/listbox/) | `TTyListBox`: multiselect, sorting, row height, selecting and scrolling from code |
+| [memo](examples/classic/memo/) | `TTyMemo`: word wrap, read-only, undo/redo, clipboard, Tab and Enter handling, a length cap, scroll bars |
+| [richedit](examples/classic/richedit/) | `TTyRichEdit`: a small word processor - menus and a toolbar made of its actions, the ruler, a status bar, RTF and text files, links and bookmarks, table tools (a Table menu, borders and shading on the toolbar, a Table Properties form), sample documents, and a page built from code shown as a help page and as a home page |
+| [menu](examples/classic/menu/) | Menu bar, enhanced context menu, plain themed menu, and rolling the window up by double-clicking the title bar |
+| [panel](examples/classic/panel/) | `TTyPanel`: nesting, caption alignment, `StyleOverride`, hints and clicks |
+| [progressbar](examples/classic/progressbar/) | `TTyProgressBar`: animation, vertical, any range, click to seek, disabled |
+| [radiobutton](examples/classic/radiobutton/) | `TTyRadioButton`: grouping, `GroupIndex`, mnemonics, `StyleOverride` |
+| [scrollbar](examples/classic/scrollbar/) | `TTyScrollBar`: every scrolling gesture, `OnScroll` overruling the target, thumb animation, fading out when idle |
+| [shapes](examples/classic/shapes/) | Shape controls + `StyleOverride` |
+| [shell](examples/classic/shell/) | A file browser: directory tree, file list, look-in dropdown, file-type filter |
+| [spinedit](examples/classic/spinedit/) | Integer and decimal spin edits: range, step, alignment, read-only, what happens out of range |
+| [splitter](examples/classic/splitter/) | `TTySplitter`: splits in four directions, capping a pane's size, resizing only on mouse-up |
+| [statusbar](examples/classic/statusbar/) | `TTyStatusBar`: several panels, size grip, simple mode, adding and removing panels at run time |
+| [tabcontrol](examples/classic/tabcontrol/) | `TTyPageControl`: adding and removing pages, close buttons, hiding the tab strip |
+| [tabset](examples/classic/tabset/) | `TTyTabSet`: drag to reorder, closing, a tab that refuses selection, overflow scrolling, mnemonics |
+| [toggleswitch](examples/classic/toggleswitch/) | `TTyToggleSwitch`: disabled, `OnChange` versus `OnClick`, no animation, keyboard use |
+| [toolbar](examples/classic/toolbar/) | `TTyToolBar`: wrapping, flat and framed, the six tool button styles, dropdown menus, owner-drawn buttons |
+| [trackbar](examples/classic/trackbar/) | Sliders: ticks, value display and keyboard use on the single slider, then the range slider, multi-value slider and gradient stop editor |
 
 ---
 
@@ -515,7 +529,7 @@ Deploy `languages/tycontrols.<lang>.po` next to your own `.po` files. A few note
 - English deployments should ship `tycontrols.en.po` too; it is the switch that makes the calendar's and date picker's month and weekday names follow the app language.
 - If you use the data-aware controls (`tycontrols_db`), add `TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_db', 'tyControls.DB.StrConsts')` and deploy `tycontrols.db.strconsts.<lang>.po` renamed to `tycontrols_db.<lang>.po`.
 
-Full example: [examples/demo](examples/demo/).
+Full example: [examples/classic/demo](examples/classic/demo/).
 
 ---
 

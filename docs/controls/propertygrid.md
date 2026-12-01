@@ -15,7 +15,7 @@ PropGrid.SelectObjects([Button1, Button2]);      // 同时改两个按钮
 
 **对象不在你的进程里怎么办。** 属性表格要的是本进程里的一个 `TPersistent`。被检查的东西在另一个进程里(界面设计器里被设计的窗体)、不是 Pascal 对象,或者它的类没有编译进你的程序,属性表格就读不到它。这种情况直接用值列表编辑器:按对象的描述建行,在 `OnValueChanging` 里把改动交给对面,分类、过滤、展开状态、多个对象都有对应的做法,见[不靠 RTTI 的对象检查器](valuelisteditor.md#8-不靠-rtti-的对象检查器)。
 
-完整演示见 [examples/propertygrid](../../examples/propertygrid/):左边几个控件,点哪个右边就检查哪个,按住 Ctrl 点可以多选;顶部有过滤框(`FilterText`)、「只看可写的」(`OnFilterProperty`)、「分类」和「显示事件」几个开关;检查左边的字符串表格时,可以给它增删列。
+完整演示见 [examples/classic/propertygrid](../../examples/classic/propertygrid/):左边几个控件,点哪个右边就检查哪个,按住 Ctrl 点可以多选;顶部有过滤框(`FilterText`)、「只看可写的」(`OnFilterProperty`)、「分类」和「显示事件」几个开关;检查左边的字符串表格时,可以给它增删列。
 
 ---
 

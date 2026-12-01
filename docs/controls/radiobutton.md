@@ -149,7 +149,7 @@ begin
 end;
 ```
 
-完整可运行示例参见 `examples/radiobutton/umain.pas`。
+完整可运行示例参见 `examples/classic/radiobutton/umain.pas`。
 
 ### GroupIndex：同一 Parent 内多个独立单选组
 

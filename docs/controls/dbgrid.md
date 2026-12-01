@@ -12,7 +12,7 @@
 | 组件面板 | `TyControls Data Controls` 页 |
 | typeKey | `TyDBGrid`，父键 `TyGrid` |
 
-完整的演示见 [examples/dbgrid](../../examples/dbgrid/)：一千条订单的内存表，设计期定义的列（勾选框、查找下拉、备注、带格式的金额），导航条，标题点击排序，多选删除，只读开关。
+完整的演示见 [examples/classic/dbgrid](../../examples/classic/dbgrid/)：一千条订单的内存表，设计期定义的列（勾选框、查找下拉、备注、带格式的金额），导航条，标题点击排序，多选删除，只读开关。
 
 数据感知控件共同的东西（包、安装、界面语言、`DataSource` 的规则）见 [dbcontrols.md](dbcontrols.md)。
 

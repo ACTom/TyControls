@@ -128,7 +128,7 @@ LblDisabled.Enabled := False;
 Lbl.Caption := Format('已处理 %d 条记录', [RecordCount]);
 ```
 
-完整可运行示例参见 `examples/label/umain.pas`。
+完整可运行示例参见 `examples/classic/label/umain.pas`。
 
 ---
 

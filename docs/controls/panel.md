@@ -138,7 +138,7 @@ R1.Caption := '红色';
 R1.Checked := True;
 ```
 
-完整可运行示例（含两个独立单选组）参见 `examples/radiobutton/umain.pas`。
+完整可运行示例（含两个独立单选组）参见 `examples/classic/radiobutton/umain.pas`。
 
 ---
 

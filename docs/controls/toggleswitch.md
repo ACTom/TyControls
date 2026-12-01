@@ -135,7 +135,7 @@ SW.Toggle;         // 等价于 SW.Checked := not SW.Checked
 SW.Checked := True; // 直接设为 ON
 ```
 
-完整可运行示例参见 `examples/toggleswitch/umain.pas`。
+完整可运行示例参见 `examples/classic/toggleswitch/umain.pas`。
 
 ---
 

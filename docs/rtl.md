@@ -7,7 +7,7 @@
 都是有意的边界,不是遗漏。逐控件的细节在各自的 `docs/controls/*.md` 里,本文件只讲跨控件的部分。
 
 镜像工作的分档与剩余代价见 [`plans/2026-08-04-rtl-mirroring-scope.md`](../plans/2026-08-04-rtl-mirroring-scope.md);
-想亲眼看的话跑 [`examples/rtl`](../examples/rtl/) —— 那个 example 存在的理由就是
+想亲眼看的话跑 [`examples/classic/rtl`](../examples/classic/rtl/) —— 那个 example 存在的理由就是
 **测试在结构上够不到的那些东西**(GTK/Cocoa 上的字形整形、size grip 交给 OS 的边码、
 子菜单级联方向、LCL 对齐引擎、各 widgetset 的输入法)。
 
@@ -383,7 +383,7 @@ does **not** move to the right edge. That is correct, and it is asserted by
   it was anchored to. What the bar *does* do is keep the caption clear of it — the
   caption takes the widest contiguous gap those children leave inside the mirrored
   content zone, so it is never drawn underneath them and never underneath the
-  caption buttons. `examples/rtl` shows exactly this: flip the direction and the
+  caption buttons. `examples/classic/rtl` shows exactly this: flip the direction and the
   window's buttons change corner while the two controls in its title bar stay
   anchored where the `.lfm` put them.
 

@@ -181,7 +181,7 @@ begin
 end;
 ```
 
-完整可运行示例参见 `examples/spinedit/umain.pas`。
+完整可运行示例参见 `examples/classic/spinedit/umain.pas`。
 
 ---
 

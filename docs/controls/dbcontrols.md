@@ -15,7 +15,7 @@
 
 数据表格不绑单个字段，而是绑整个数据集，用法自成一套，单独写在 [dbgrid.md](dbgrid.md)；本页其余部分讲的是另外 21 个控件。
 
-完整的演示见 [examples/dbcontrols](../../examples/dbcontrols/)：21 个绑字段的控件放在同一个窗体上，绑一张内存表（`TBufDataset`，不用数据库），旁边一列 `TTyDBText` 显示当前记录的原始字段值，方便对照。
+完整的演示见 [examples/classic/dbcontrols](../../examples/classic/dbcontrols/)：21 个绑字段的控件放在同一个窗体上，绑一张内存表（`TBufDataset`，不用数据库），旁边一列 `TTyDBText` 显示当前记录的原始字段值，方便对照。
 
 ---
 

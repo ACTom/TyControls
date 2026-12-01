@@ -163,7 +163,7 @@ macOS 上默认显示的是窗口自己的红黄绿按钮（`TTyTitleBar.MacTraf
 > **流式化（streaming）说明：** 标题栏来自 `.lfm`，不是构造函数创建的。这一点很要紧：
 > **`.lfm` 必须显式写 `TitleBar = <标题栏名字>`**——那是一个关联属性，不写则窗体没有标题栏可拖，
 > 窗口拖不动。新建窗体用 File > New 的模板即可，模板已经写好。
-> 参考 [examples/button/umain.lfm](../../examples/button/umain.lfm)。3.x 的窗体见上面「从 3.x 过来」。
+> 参考 [examples/classic/button/umain.lfm](../../examples/classic/button/umain.lfm)。3.x 的窗体见上面「从 3.x 过来」。
 
 ## 7. 状态与主题
 

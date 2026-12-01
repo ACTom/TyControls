@@ -1255,7 +1255,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 ```
 
 排查手段:`tests/test.themes.pas` 里的 alias guard 会把每个新键与它拆自的捐赠键逐条比对,
-`themes/` 与 `examples/theming/` 下所有样式表都在其覆盖范围内。自制主题可照它的做法自查。
+`themes/` 与 `examples/classic/theming/` 下所有样式表都在其覆盖范围内。自制主题可照它的做法自查。
 
 ### 8.2 怎么读下面的表
 
@@ -1869,4 +1869,4 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
     `border-color`/`border-radius`。`flat`(默认)= 原有行为。只作用于走 `DrawFrame` 的控件外框
     (按钮/输入框/面板/进度条轨道/窗体等),以及页签(`TyTab`)、滚动条拇指(`TyScrollThumb`)、
     滑块拇指与滑槽(`TyTrackThumb` / `TyTrackGroove`);复选框指示框等其他单独绘制的子部件不受其影响。
-    示例皮肤见 `examples/theming/classic.tycss`(经典 3D 风)。
+    示例皮肤见 `examples/classic/theming/classic.tycss`(经典 3D 风)。

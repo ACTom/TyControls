@@ -216,7 +216,7 @@ begin
 end;
 ```
 
-完整可运行示例参见 `examples/memo/umain.pas`。
+完整可运行示例参见 `examples/classic/memo/umain.pas`。
 
 ---
 

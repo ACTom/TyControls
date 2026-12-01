@@ -116,7 +116,7 @@ LCL 的 `TCustomImageList` 用 `DefineProperties`(`imglist.pp:314`)把像素写�
 
 > 伪属性**对 IDE 不可见**。Lazarus 的 LFM 检查器按类的 published RTTI 逐个解析 `.lfm` 里的标识符,而 `DefineProperties` 不产生任何 RTTI——于是 IDE 会以 `identifier Data not found in class ...` 拒绝**整个窗体**,并提示你把它删掉。
 
-这件事本库已经吃过一次:`examples/demo/mainform.pas` 里那棵**原生 LCL** 树是用代码建的,注释里写的就是这个原因——流式化的窗体在 IDE 里打不开。
+这件事本库已经吃过一次:`examples/classic/demo/mainform.pas` 里那棵**原生 LCL** 树是用代码建的,注释里写的就是这个原因——流式化的窗体在 IDE 里打不开。
 
 因此本单元流式化路径上的每一个属性都是**带真实 RTTI 的 published 属性**,全单元不调用 `DefineProperties`。
 

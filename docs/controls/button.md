@@ -158,7 +158,7 @@ BtnDanger.StyleClass := 'danger';
 BtnDanger.Enabled := False;
 ```
 
-完整可运行示例参见 `examples/button/umain.pas`。
+完整可运行示例参见 `examples/classic/button/umain.pas`。
 
 ---
 

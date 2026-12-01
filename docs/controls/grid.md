@@ -1,7 +1,7 @@
 # TTyStringGrid / TTyDrawGrid / TTyCustomGrid — 自绘数据网格
 
 单元:`tyControls.Grid`(几何层在 `tyControls.Grid.Layout`)
-示例:[examples/grid](../../examples/grid/)
+示例:[examples/classic/grid](../../examples/classic/grid/)
 设计:[2026-07-18-grid-control.md](../design/2026-07-18-grid-control.md)
 
 三层结构,按需取用:
