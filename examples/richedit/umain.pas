@@ -465,6 +465,9 @@ type
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
+    procedure FormDropFiles(Sender: TObject; const FileNames: array of string);
+    procedure EditorDropFiles(Sender: TObject; const AFileNames: array of string;
+      var AHandled: Boolean);
     procedure ActNewExecute(Sender: TObject);
     procedure ActOpenExecute(Sender: TObject);
     procedure ActSaveExecute(Sender: TObject);
@@ -522,6 +525,20 @@ type
     { The same for the table's state: the caret is in a table (what the status bar shows). }
     FTableAt: Integer;
     FInTable: Boolean;
+    { The file a drop or the command line asked to open, until the queued call has run; and
+      whether that call is running (its question is a nested message loop). }
+    FQueuedFile: string;
+    FQueued: Boolean;
+    FOpening: Boolean;
+    { Opens AFileName into the editor as File > Open does (no question, no dialog). }
+    procedure OpenFile(const AFileName: string);
+    { Asks for AFileName to be opened after the event that named it has returned. }
+    procedure QueueOpen(const AFileName: string);
+    procedure RunQueuedOpen(AData: PtrInt);
+    { True when AName has an extension the Open dialog's first filter (the documents) lists. }
+    function IsDocumentName(const AName: string): Boolean;
+    { The first of AFiles that is a document the example opens ('' when none). }
+    function FirstDocument(const AFiles: array of string): string;
     procedure AppIdle(Sender: TObject; var Done: Boolean);
     procedure ShowTableState;
     procedure ShowFormatInBoxes;
@@ -572,6 +589,7 @@ var
   names: TStringArray;
   i: Integer;
   item: TMenuItem;
+  cmdFile: string;
 begin
   // the skins are compiled in: the menu lists them without a themes/ folder
   TyRegisterBuiltinThemes;
@@ -595,10 +613,24 @@ begin
   ShowCaret;
   ShowZoom;
   ShowTitle;
+  // a file named on the command line (the first parameter that is an existing file; with
+  // none, the first plain parameter, so that the open's own message tells it is not there)
+  cmdFile := '';
+  for i := 1 to ParamCount do
+    if FileExists(ExpandFileName(ParamStr(i))) then
+    begin
+      cmdFile := ParamStr(i);
+      Break;
+    end;
+  if (cmdFile = '') and (ParamCount >= 1) and (Copy(ParamStr(1), 1, 1) <> '-') then
+    cmdFile := ParamStr(1);
+  if cmdFile <> '' then QueueOpen(cmdFile);
 end;
 
 procedure TMainForm.FormDestroy(Sender: TObject);
 begin
+  // (a queued open must not run on a form that is gone)
+  Application.RemoveAsyncCalls(Self);
   Application.RemoveOnIdleHandler(@AppIdle);
 end;
 
@@ -1073,14 +1105,82 @@ procedure TMainForm.ActOpenExecute(Sender: TObject);
 begin
   if not MaySetAside then Exit;
   if not DlgOpen.Execute then Exit;
+  OpenFile(DlgOpen.FileName);
+end;
+
+procedure TMainForm.OpenFile(const AFileName: string);
+begin
   try
     // the format from the file itself (an RTF file is read as RTF whatever its name)
-    Editor.LoadFromFile(DlgOpen.FileName);
+    Editor.LoadFromFile(AFileName);
     Tell('');
   except
     on E: Exception do Tell(Format(rsOpenFailed, [E.Message]));
   end;
   ShowTitle;
+end;
+
+procedure TMainForm.QueueOpen(const AFileName: string);
+begin
+  // (while the question of an open is on screen, a further drop is not taken)
+  if FOpening then Exit;
+  FQueuedFile := ExpandFileName(AFileName);
+  if FQueued then Exit;
+  FQueued := True;
+  Application.QueueAsyncCall(@RunQueuedOpen, 0);
+end;
+
+procedure TMainForm.RunQueuedOpen(AData: PtrInt);
+begin
+  FQueued := False;
+  FOpening := True;
+  try
+    if MaySetAside then OpenFile(FQueuedFile);
+  finally
+    FOpening := False;
+  end;
+end;
+
+function TMainForm.IsDocumentName(const AName: string): Boolean;
+var
+  parts, patterns: TStringArray;
+  ext, p: string;
+begin
+  Result := False;
+  // the Open dialog's first filter: 'Documents (*.rtf;*.txt)|*.rtf;*.txt|...'
+  parts := rsOpenFilter.Split(['|']);
+  if Length(parts) < 2 then Exit;
+  ext := LowerCase(ExtractFileExt(AName));
+  if ext = '' then Exit;
+  patterns := parts[1].Split([';']);
+  for p in patterns do
+    if (Copy(p, 1, 2) = '*.') and (LowerCase(Copy(p, 2, MaxInt)) = ext) then Exit(True);
+end;
+
+function TMainForm.FirstDocument(const AFiles: array of string): string;
+var
+  i: Integer;
+begin
+  for i := 0 to High(AFiles) do
+    if IsDocumentName(AFiles[i]) and FileExists(AFiles[i]) then Exit(AFiles[i]);
+  Result := '';
+end;
+
+procedure TMainForm.FormDropFiles(Sender: TObject; const FileNames: array of string);
+var
+  doc: string;
+begin
+  doc := FirstDocument(FileNames);
+  if doc <> '' then QueueOpen(doc);
+end;
+
+procedure TMainForm.EditorDropFiles(Sender: TObject; const AFileNames: array of string;
+  var AHandled: Boolean);
+begin
+  // a document is the example's to open; pictures stay the rich edit's (it inserts them)
+  if (Length(AFileNames) = 0) or not IsDocumentName(AFileNames[0]) then Exit;
+  AHandled := True;
+  FormDropFiles(Sender, AFileNames);
 end;
 
 procedure TMainForm.ActSaveExecute(Sender: TObject);

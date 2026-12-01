@@ -6,11 +6,13 @@ object MainForm: TMainForm
   Caption = 'Rich edit example'
   ClientHeight = 720
   ClientWidth = 1100
+  AllowDropFiles = True
   Position = poScreenCenter
   LCLVersion = '4.4.0.0'
   OnCloseQuery = FormCloseQuery
   OnCreate = FormCreate
   OnDestroy = FormDestroy
+  OnDropFiles = FormDropFiles
   TitleBar = Bar
   MenuBar = MainMenuBar
   ActiveControl = Editor
@@ -611,6 +613,7 @@ object MainForm: TMainForm
     TabOrder = 0
     WantTabs = True
     WrapMode = rwmWindow
+    OnDropFiles = EditorDropFiles
     OnEditRefused = EditorEditRefused
     OnLinkClick = EditorLinkClick
     OnObjectDblClick = EditorObjectDblClick
