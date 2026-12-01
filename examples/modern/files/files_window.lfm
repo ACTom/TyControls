@@ -56,13 +56,13 @@ object FilesForm: TFilesForm
       StyleClass = 'appearance'
       Style = csDropDownList
       DropDownCount = 5
-      ItemIndex = 0
       Items.Strings = (
         'Default'
         'Blue'
         'Jade'
         'Violet'
         'Amber')
+      ItemIndex = 0
       OnChange = AccentChanged
     end
   end

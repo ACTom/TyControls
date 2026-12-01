@@ -53,13 +53,13 @@ object CalendarForm: TCalendarForm
       StyleClass = 'chrome-appearance'
       Style = csDropDownList
       DropDownCount = 5
-      ItemIndex = 0
       Items.Strings = (
         'Iris'
         'Ocean'
         'Jade'
         'Rose'
         'Amber')
+      ItemIndex = 0
       OnChange = AccentChanged
     end
   end
@@ -304,10 +304,10 @@ object CalendarForm: TCalendarForm
           Width = 156
           Height = 33
           Anchors = [akTop, akRight]
-          ItemIndex = 0
           Items.Strings = (
             'Month'
             'Week')
+          ItemIndex = 0
           TabOrder = 4
           Cursor = crHandPoint
           OnChange = ViewChanged

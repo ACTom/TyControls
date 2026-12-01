@@ -54,13 +54,13 @@ object AdminMainForm: TAdminMainForm
       TabStop = True
       StyleClass = 'chrome-appearance'
       DropDownCount = 5
-      ItemIndex = 0
       Items.Strings = (
         'Default'
         'Blue'
         'Jade'
         'Violet'
         'Amber')
+      ItemIndex = 0
       OnChange = ChangeAccent
     end
   end
@@ -826,11 +826,11 @@ object AdminMainForm: TAdminMainForm
                         Width = 125
                         Anchors = [akTop, akRight]
                         StyleClass = 'admin-range'
-                        ItemIndex = 0
                         OnChange = ChangeRange
                         Items.Strings = (
                           '7 days'
                           '4 weeks')
+                        ItemIndex = 0
                       end
                       object TrendChart: TTyChart
                         Left = 10
@@ -1591,12 +1591,12 @@ object AdminMainForm: TAdminMainForm
                 Top = 14
                 Width = 120
                 StyleClass = 'admin-field'
-                ItemIndex = 0
                 TabOrder = 1
                 Items.Strings = (
                   'All statuses'
                   'Enabled'
                   'Disabled')
+                ItemIndex = 0
               end
               object UsersSearchButton: TTyButton
                 Left = 414
@@ -1876,10 +1876,10 @@ object AdminMainForm: TAdminMainForm
                 Width = 180
                 Height = 30
                 StyleClass = 'admin-range'
-                ItemIndex = 0
                 Items.Strings = (
                   'Permissions'
                   'Accounts')
+                ItemIndex = 0
                 OnChange = ChangeRoleDetailMode
               end
               object GrantRoleName: TTyLabel
@@ -2005,12 +2005,12 @@ object AdminMainForm: TAdminMainForm
                 Top = 14
                 Width = 113
                 StyleClass = 'admin-field'
-                ItemIndex = 0
                 TabOrder = 1
                 Items.Strings = (
                   'All statuses'
                   'Enabled'
                   'Disabled')
+                ItemIndex = 0
               end
               object RolesSearchButton: TTyButton
                 Left = 345

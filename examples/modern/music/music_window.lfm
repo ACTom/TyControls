@@ -58,7 +58,6 @@ object MusicForm: TMusicForm
       StyleClass = 'chrome'
       Style = csDropDownList
       DropDownCount = 5
-      ItemIndex = 0
       OnChange = AccentChanged
       Items.Strings = (
         'Default'
@@ -66,6 +65,7 @@ object MusicForm: TMusicForm
         'Jade'
         'Rose'
         'Amber')
+      ItemIndex = 0
     end
   end
   object RootSurface: TTyPanel
