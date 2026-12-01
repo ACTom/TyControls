@@ -103,7 +103,7 @@ TTyChromeEngine（由 TTyForm 拥有/释放）     // 与窗体无关的窗口�
 
 ### 继承的标准 TForm 生命周期事件
 
-`TTyForm` **就是**一个 `TForm`，因此 `OnCloseQuery`、`OnClose`、`OnShow`、`OnActivate`、`WindowState` 等都是标准的、已 published 的窗体事件，可在对象查看器里直接挂接。`OnPaint` 在主题背景画完之后触发，每次绘制一次（4.0 起；之前 `TTyForm` 从不触发它）；设计期不触发。旧 `TTyFormChrome` 的自定义 `OnMinimize/OnMaximize/OnRestore` 事件**已废弃**——标准窗体生命周期已经覆盖这些需求（最大化由引擎处理，最小化即 `WindowState := wsMinimized`）。
+`TTyForm` **就是**一个 `TForm`，因此 `OnCloseQuery`、`OnClose`、`OnShow`、`OnActivate`、`WindowState` 等都是标准的、已 published 的窗体事件，可在对象查看器里直接挂接。`OnPaint` 在窗体整个画完之后触发——主题背景，以及派生类在 `inherited Paint` 之后自己画的东西（比如对话框的图标）——每次绘制一次，所以事件里画的在最上面（4.0 起；之前 `TTyForm` 从不触发它）；设计期不触发。旧 `TTyFormChrome` 的自定义 `OnMinimize/OnMaximize/OnRestore` 事件**已废弃**——标准窗体生命周期已经覆盖这些需求（最大化由引擎处理，最小化即 `WindowState := wsMinimized`）。
 
 ## 5. 方法
 
@@ -283,15 +283,15 @@ begin
 end;
 ```
 
-先 `Show` 再设 `Parent` 也行，只是窗体会先作为独立窗口出现一下，再被收进页签（换父控件时 LCL 会销毁窗口再重建）。
+先 `Show` 再设 `Parent` 也能用，但窗体会先作为独立窗口出现一下，再被收进页签（换父控件时 LCL 会销毁窗口再重建），事件也多出几个：`OnShow` 触发两次（作为窗口显示一次，进了页签再显示一次），中间还有一对 `OnActivate` / `OnDeactivate`。所以先设 `Parent`。
 
-不要用 `CreateParented(Sheet.Handle)`：那样得到的窗口虽然挂在页签的窗口句柄下，`Parent` 却是 `nil`，LCL 把它当成一个单独的窗体——点进去时它自己被激活，宿主在激活和失活之间来回切换，标题栏跟着闪。
+不要用 `CreateParented(Sheet.Handle)`：那样得到的窗口虽然挂在页签的窗口句柄下，`Parent` 却是 `nil`，LCL 把它当成一个单独的窗体——点进去时它自己被激活，宿主在激活和失活之间来回切换，标题栏跟着闪。只有宿主不是 LCL 控件、手里只有一个窗口句柄时（比如插件放进别的程序的窗口），才用 `ParentWindow`；这时也要在窗口创建之前设，也就是用 `CreateParented`。窗口已经存在后再设 `ParentWindow`，LCL 只是把这个顶层窗口挪到别的窗口下面，`TTyForm` 发现后会马上重建一个子窗口，中间那一下窗口还是顶层的样子。
 
 ### 自动处理的事
 
 - **没有窗口外壳。** 没有边框、拖边区、阴影和圆角，窗口大小就是它的 `Bounds`（`alClient` 时正好是页签的客户区）。宿主边缘的拖边区照常能用：嵌入的窗体盖住宿主边缘时，按下去缩放的是宿主。
-- **不能最大化、最小化、卷起。** `WindowState` 始终是 `wsNormal`：嵌入期间赋别的值会被忽略（经 `TForm` 类型的变量赋值时 LCL 会先照做，窗体随即恢复原样，不触发 `OnWindowStateChange`）；`.lfm` 里设计成 `wsMaximized` 的窗体，嵌入显示时按 `wsNormal` 显示。
-- **背景跟主题。** 没设 `Controller` 时用默认控制器，和窗体上的 Ty 控件一样，换肤时一起变；窗体自己的 `Controller` 或 `StyleOverride` 优先。窗体的 LCL `Color` 也跟着主题，放在上面的普通 LCL 控件不会露出系统灰。
+- **不能最大化、最小化、卷起。** `WindowState` 始终是 `wsNormal`：嵌入期间赋别的值会被忽略（经 `TForm` 类型的变量赋值时 LCL 会先照做，窗体随即恢复原样，不触发 `OnWindowStateChange`；窗体隐藏着时读回来也是 `wsNormal`）；`.lfm` 里设计成 `wsMaximized` 的窗体，嵌入显示时按 `wsNormal` 显示。最大化着的窗口放进页签时，先回到最大化之前的位置和大小。
+- **背景跟主题。** 没设 `Controller` 时用默认控制器，和窗体上的 Ty 控件一样，换肤时一起变；窗体自己的 `Controller` 或 `StyleOverride` 优先。窗体和标题栏的 LCL `Color` 跟着画出来的背景走（主题、自己的 `Controller` 换主题、`StyleOverride` 都算），放在上面的普通 LCL 控件不会露出系统灰。拿下来变回窗口时，这两个颜色恢复成嵌入之前的（嵌入期间你自己设过的除外）。
 - **标题栏只是一个标题条**（如果放了 `TTyTitleBar`）：拖不动、顶边不能缩放、双击没有反应，最小化和最大化按钮隐藏。关闭按钮保留，点它就是调用窗体的 `Close`：`OnCloseQuery` → `OnClose`（默认 `caHide`）→ 窗体在页签里隐藏。不要关闭按钮，就从 `BorderIcons` 去掉 `biSystemMenu`，或者把标题栏的 `ShowClose` 设成 `False`。右键标题栏的窗口菜单只剩「关闭」；Alt+Space 归宿主窗口。
 - **高 DPI。** 跟着宿主一起缩放，标题栏高度按宿主的 PPI。
 - **拿下来又是窗口。** `Parent := nil` 之后，它恢复成普通的顶层窗口：边框、拖边区、阴影、标题栏上的三个按钮都回来，和一开始就作为窗口创建的一样（可见的窗体立刻生效，隐藏的在下次 `Show` 时）。再放回页签，又变回容器。
