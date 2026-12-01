@@ -11789,12 +11789,14 @@ type
   TGenVirtualImageList = class(TTyCustomVirtualImageList)
   published
     property Collection;
+    property AutoFill;
     property IconFont;
     property Names;
     property DefaultSize;
     property MultiResolution;
     property Version;
     property GlyphColor;
+    property TintImages;
   end;
 
 const

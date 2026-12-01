@@ -18,7 +18,7 @@ unit test.virtualimagelist.iconfont;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry,
+  Classes, SysUtils, ImgList, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.IconFont, tyControls.ImageCollection;
 
@@ -31,6 +31,9 @@ type
     function InkOf(ABmp: TBGRABitmap): Integer;
     procedure AddCollectionImage(const AName: string; AColor: TBGRAPixel);
     function RedInk(ABmp: TBGRABitmap): Integer;
+  private
+    FLinkFired: Integer;
+    procedure LinkFired(Sender: TObject);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -47,7 +50,9 @@ type
     { #202. }
     procedure AddingANameRendersOnlyThatName;
     procedure ALoadRendersEachNameOnce;
-    procedure EditingTheFontRebuildsOnTheNextAdd;
+    procedure EditingTheFontRebuildsAtOnce;
+    { #309: an icon font is never auto-filled. }
+    procedure AutoFillNeverTakesTheFont;
     procedure LosingTheFontRebuildsOnTheNextAdd;
   end;
 
@@ -333,18 +338,50 @@ begin
   end;
 end;
 
-procedure TVilIconFontTest.EditingTheFontRebuildsOnTheNextAdd;
-var before: Integer;
+procedure TVilIconFontTest.EditingTheFontRebuildsAtOnce;
+var
+  before: Integer;
+  link: TChangeLink;
 begin
+  { #309: the list is on the font's change list, so an edit reaches the baked slots and every
+    control showing them with nothing else done to the list. It used to wait for the next change
+    of the list itself. }
   FList.IconFont := FFont;
   FList.Names.Add('glyph-a');
   before := FList.FillCount;
   FList.Names.Add('shared');
   AssertEquals('an untouched font keeps the slots', before, FList.FillCount);
-  FFont.MapGlyph('glyph-a', Ord('M'));
-  FList.Names.Add('no-such-glyph');
+  FLinkFired := 0;
+  link := TChangeLink.Create;
+  try
+    link.OnChange := @LinkFired;
+    FList.RegisterChanges(link);
+    FFont.MapGlyph('glyph-a', Ord('M'));
+    FList.UnRegisterChanges(link);
+  finally
+    link.Free;
+  end;
   AssertTrue('an edited font may draw any of them differently', FList.FillCount > before);
-  AssertEquals('every slot is there', 3, FList.Count);
+  AssertTrue('and the consumers were told', FLinkFired > 0);
+  AssertEquals('every slot is there', 2, FList.Count);
+end;
+
+procedure TVilIconFontTest.LinkFired(Sender: TObject);
+begin
+  Inc(FLinkFired);
+end;
+
+procedure TVilIconFontTest.AutoFillNeverTakesTheFont;
+begin
+  { A bundled pack has thousands of glyphs and baking them all takes seconds; AutoFill is the
+    collection's images, and a font is only ever reached by the names it is given. }
+  FList.IconFont := FFont;
+  FList.AutoFill := True;
+  AssertEquals('a list over only a font has no names', 0, FList.Names.Count);
+  AddCollectionImage('photo', BGRA(1, 2, 3, 255));
+  FList.Collection := FColl;
+  AssertEquals('with a collection, only the collection''s', 'photo' + LineEnding,
+    FList.Names.Text);
 end;
 
 procedure TVilIconFontTest.LosingTheFontRebuildsOnTheNextAdd;

@@ -2,12 +2,22 @@
 
 ## 1. 概述
 
-`TTyImageCollection` 与 `TTyVirtualImageList` 是一对**非可视**组件(`TComponent`),构成 ty-controls 的**光栅图像**基础设施——它们是矢量图标字体([[TTyIconFont]] / `TTyGlyphImageList`)的**光栅对应物**:照片、真彩 PNG 等位图放这里,单色可缩放字形放图标字体。
+本库的图标分三层,每层只做一件事:
+
+| 层 | 类 | 做什么 |
+|----|----|--------|
+| 存储 | `TTyImageCollection`、[[TTyIconFont]](及内置图标包) | 存图:位图放集合,单色矢量字形放图标字体。控件的 `Images` 从不直接指向它们 |
+| 列表 | `TTyVirtualImageList`(及 `TTyLucideImageList`) | 在存储之上排一个有序的名字列表。它是真正的 `TCustomImageList`,控件的 `Images` 只指向它(普通 LCL `TImageList` 也行,但只能按序号用) |
+| 控件 | 所有带 `Images` 的控件 | 用 `Images` + `ImageIndex` / `ImageName` 选图标 |
+
+最常见的用法是:窗体上放一个集合,放一个 `Collection` 指向它、`AutoFill = True` 的列表,控件的 `Images` 指向这个列表。往集合里加图、改名、换图,列表和显示它的控件都会马上跟着变,不用写代码。
 
 - **TTyImageCollection** —— DPI 感知的**命名位图集合**。你用 `TBGRABitmap` 或 `TPicture` 按名字添加图像,集合为每个名字保留一张或多张 master 位图。消费方按**目标像素尺寸**索取某个名字,得到一张缩放到该尺寸的新位图(保持宽高比、居中于透明方块)。一张 master 即可服务所有 DPI,调用方无需自行维护多套分辨率的图集;而当一个名字下**授权了多张分辨率**时,渲染前会先挑最合适的那张再缩放(见 §3.6)。母版存在 published 的 `Images` 集合里,**因而进 `.lfm`**——设计期加载的图会被保存、运行期能拿回来(见 §3.5)。
-- **TTyVirtualImageList** —— 引用一个 `TTyImageCollection` 的**有序虚拟图像列表**。按名字暴露集合中的一个子集,并可在消费方的目标像素尺寸上**按需**渲染 / 绘制任意一项。形态与 `TTyGlyphImageList` 完全一致,只是源自光栅集合而非图标字体。
+- **TTyVirtualImageList** —— 引用一个集合和/或一个图标字体的**有序图像列表**。按名字暴露其中的图,并可在消费方的目标像素尺寸上**按需**渲染 / 绘制任意一项。`AutoFill` 打开时,集合里的每张图都按集合里的顺序进列表;`TintImages` 打开时,集合里的图当作单色蒙版,和字形一样跟着文字色画。
 
 `TTyVirtualImageList` 是 `TCustomImageList` 的后代。ty-controls 的自绘控件按需渲染;LCL 原生控件读它预先画好的位图,见 [批量添加](#批量添加)。**headless 安全,无计时器。**
+
+> 以前用来放字形的 `TTyGlyphImageList` 在 4.0 废弃,见 [TTyGlyphImageList](glyphimagelist.md)。
 
 ```pascal
 uses tyControls.ImageCollection;
@@ -67,6 +77,18 @@ uses tyControls.ImageCollection;
 | `function IsCached(const AName: string; ASizePx: Integer): Boolean` | `(AName, ASizePx)` 当前是否在缓存里。**纯查询**:与 `GetCachedBitmap` 不同,它不计一次"使用",不会打乱 LRU 次序。诊断 / 测试用。 |
 
 > 缓存非线程安全 —— 与消费它的控件一样,假定运行在 LCL 主线程。
+
+### 变更通知(4.0 起)
+
+集合里的图一有变化就通知订阅者:加图、删图、改名、换像素、`Clear`,不管是代码改的、对象查看器改的还是集合编辑器提交的。`TTyVirtualImageList` 就是靠这个跟着集合走的,一般不用自己订阅。
+
+| 成员 | 说明 |
+|------|------|
+| `procedure AddHandlerOnChange(const AHandler: TNotifyEvent; AsFirst: Boolean = False)` | 订阅变更。订阅者如果是组件,再对集合调一次 `FreeNotification`,自己被释放时就会被自动移出;否则在析构里调 `RemoveHandlerOnChange`。 |
+| `procedure RemoveHandlerOnChange(const AHandler: TNotifyEvent)` | 取消订阅。 |
+| `procedure BeginUpdate` / `procedure EndUpdate` | 把一批修改包起来,最外层 `EndUpdate` 时只通知一次。`AddBitmap`、`AddMasterBitmap`、`AddPicture`、`Clear`、`Images.Assign` 自己已经包好了。 |
+
+从 `.lfm` 读入时不逐项通知,读完(`Loaded`)后通知一次。
 
 ---
 
@@ -137,10 +159,12 @@ Coll.Images.Count;                     // -> 3(三张母版)
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `Collection` | `TTyCustomImageCollection` | `nil` | 光栅图像源。赋值时注册 `FreeNotification`,集合被先释放时引用自动置 `nil`。 |
-| `IconFont` | `TTyCustomIconFont` | `nil` | 第二个来源:图标字体。`Names` 里的名字先在 `Collection` 里找,找不到再按字形名到字体里找,所以一个列表可以图片和字形混用。 |
-| `Names` | `TStrings` | 空 | 要暴露的图像**名字**(有序,每行一个)——`Collection` 中的键,或 `IconFont` 里的字形名。 |
-| `GlyphColor` | `TTyColor` | `TyGlyphColorDefault` | 字形的颜色。默认值表示不指定颜色,跟着画它的那一行的文字色走;设成别的值就固定用这个颜色。只管字形,图片自带颜色。见[字形图标的颜色](#字形图标的颜色40-起)。 |
+| `Collection` | `TTyCustomImageCollection` | `nil` | 光栅图像源。赋值时注册 `FreeNotification`,集合被先释放时引用自动置 `nil`。列表会订阅集合的变更,见[跟着集合走](#跟着集合走40-起)。 |
+| `AutoFill` | `Boolean` | `False` | 把 `Collection` 里的每张图按集合的顺序放进列表,`Names` 由列表自己维护、不写进 `.lfm`。见 [AutoFill](#autofill40-起)。 |
+| `IconFont` | `TTyCustomIconFont` | `nil` | 第二个来源:图标字体。`Names` 里的名字先在 `Collection` 里找,找不到再按字形名到字体里找,所以一个列表可以图片和字形混用。改了字体的字形映射、字体族或字体文件,列表马上重画。 |
+| `Names` | `TStrings` | 空 | 要暴露的图像**名字**(有序,每行一个)——`Collection` 中的键,或 `IconFont` 里的字形名。`AutoFill` 打开时由列表填写。 |
+| `GlyphColor` | `TTyColor` | `TyGlyphColorDefault` | 字形的颜色。默认值表示不指定颜色,跟着画它的那一行的文字色走;设成别的值就固定用这个颜色。只管字形和 `TintImages` 下的图片,其他图片自带颜色。见[字形图标的颜色](#字形图标的颜色40-起)。 |
+| `TintImages` | `Boolean` | `False` | 把 `Collection` 里的图当作单色蒙版,用字形的颜色规则来画。见 [TintImages](#tintimages40-起)。 |
 | `DefaultSize` | `Integer` | `16` | 默认项边长(**逻辑**像素),供不传尺寸的消费方使用。 |
 | `MultiResolution` | `Boolean` | `True` | 除基础尺寸外,再预先画 1.5x、2x、3x 三个尺寸给 LCL 原生控件用。见 [批量添加](#批量添加)。 |
 
@@ -148,12 +172,12 @@ Coll.Images.Count;                     // -> 3(三张母版)
 
 | 方法 | 说明 |
 |------|------|
-| `function Count: Integer` | 暴露项数(= `Names.Count`)。 |
+| `property Count: Integer` | 继承自 `TCustomImageList`:预先画好的项数,画完后等于 `Names.Count`。要数名字就直接用 `Names.Count`。 |
 | `function NameOf(AIndex: Integer): string` | `AIndex` 处的名字;越界返回 `''`。 |
 | `function IndexOf(const AName: string): Integer` | 名字索引;不存在返回 `-1`。 |
 | `function RenderIndex(AIndex, ASizePx: Integer; AInk: TTyColor = TyGlyphColorDefault): TBGRABitmap` | 从 `Collection` 渲染第 `AIndex` 项到 `ASizePx` 见方。**调用方拥有**返回位图。`Collection` 未设 / 索引越界 / 名字缺失时返回空透明方块(**永不为 `nil`**);`ASizePx <= 0` 夹紧为 1px。`AInk` 是旁边文字的颜色,见[字形图标的颜色](#字形图标的颜色40-起)。 |
 | `function CachedIndex(AIndex, ASizePx: Integer; AInk: TTyColor = TyGlyphColorDefault): TBGRABitmap` | 第 `AIndex` 项在渲染缓存中的结果——**借用引用**:**不要 `Free`、不要改像素**,也不要跨下一次调用继续持有。没什么可画时(`Collection` 未设 / 索引越界 / 名字缺失)返回 `nil`。这是绘制代码的**零分配**路径;需要拥有或修改位图时才用 `RenderIndex`。`ASizePx <= 0` 夹紧为 1px。 |
-| `function TakesHostInk(AIndex: Integer): Boolean` | 这一项是不是跟着文字色画:它是字形,而且 `GlyphColor` 还是默认值。图片、指定了颜色的字形、越界的序号都返回 `False`。 |
+| `function TakesHostInk(AIndex: Integer): Boolean` | 这一项是不是跟着文字色画:它是字形(或开了 `TintImages` 的图片),而且 `GlyphColor` 还是默认值。没开 `TintImages` 的图片、设了 `GlyphColor` 的列表、越界的序号都返回 `False`。 |
 | `procedure Draw(ACanvas: TCanvas; AX, AY, AIndex: Integer; AEnabled: Boolean = True)` | **LCL 签名**(`imglist.pp:356`,逐参数一致)。按 `DefaultSize` 绘制第 `AIndex` 项到 `(AX, AY)`。`AEnabled = False` 画**变淡**的一版(见下)。守护所有边界情况(`nil` 画布 / 集合、坏索引),**永不抛异常**。 |
 | `procedure DrawIndex(ACanvas: TCanvas; AIndex, AX, AY, ASizePx: Integer; AGhosted: Boolean = False; AInk: TTyColor = TyGlyphColorDefault)` | 带**显式像素尺寸**的一版——本库的绘制代码需要它(尺寸随 DPI 与行高变化),而 LCL 的 `Draw` 没地方放。走 `CachedIndex`,常规绘制无临时位图;`AGhosted = True` 时复制一份缓存位图再淡化,多一次分配。注意 `AGhosted` 是 `Draw` 里 `AEnabled` 的**反义**。 |
 
@@ -186,7 +210,7 @@ Coll.Images.Count;                     // -> 3(三张母版)
 
 - **`TyGlyphColorDefault`(默认)**:跟着画它的那一行走。Ty 控件画图标时会把旁边文字的颜色一起传进来,图标就和文字同色:普通行是普通文字色,选中行是选中行的文字色,禁用行是禁用色。换主题、切深色模式都不用再管图标。
 - **其他值**:固定用这个颜色。不管放进哪个控件、行处于什么状态,都是它。
-- 来自 `Collection` 的**图片**自带颜色,任何情况下都不染色。一棵用彩色文件类型图标的树还是彩色的。
+- 来自 `Collection` 的**图片**自带颜色,不染色。一棵用彩色文件类型图标的树还是彩色的。只有列表开了 `TintImages`,图片才和字形一样上色。
 
 没有人传文字色的地方,默认值画成不透明黑色:LCL 原生控件(`TToolBar`、`TMainMenu` 等)画的是预先画好的位图,拿不到所在行的颜色;自己写的绘制代码没传颜色时也一样。
 
@@ -222,6 +246,44 @@ Bmp := Icons.CachedIndex(Index, 16, TextColor);               // 借用位图,�
 
 > **从 3.x 升级。** `GlyphColor` 的默认值从不透明黑色(`$FF000000`)改成了 `TyGlyphColorDefault`。没设过 `GlyphColor` 的列表,放在 Ty 控件里的字形图标会从黑色变成跟随文字色。想保持黑色就把 `GlyphColor` 设成 `$FF000000`。`.lfm` 里已经写了 `GlyphColor` 的不受影响。以前为了适配深色主题、在换主题时改 `GlyphColor` 的代码可以删掉;留着也行,设了具体颜色就一直用那个颜色,只是选中行和禁用行不会跟着变。
 
+### 跟着集合走(4.0 起)
+
+列表订阅了 `Collection` 和 `IconFont` 的变更。集合里加了图、删了图、改了名、换了像素,或者字体的字形映射变了,列表马上重画受影响的项,再通过 LCL 的 `TChangeLink` 通知所有显示它的控件重画。设计期在集合编辑器里加一张图,窗体上的控件立刻就能看到。
+
+- 只有列表**用到的**名字变了才重画。往集合里加一张列表没列出的图,列表什么也不做。
+- 控件通知只发一次,而且是在列表重画完之后发:收到通知时每一项都已经是新的。
+- **3.x 的行为**:集合改了以后,列表要等下次改 `Names`(或手动调 `Refill`)才更新。从 3.x 升级的代码里为此写的 `Refill` 可以删掉,留着也无害。
+
+### AutoFill(4.0 起)
+
+对应 Delphi `TVirtualImageList.AutoFill`。打开后,列表的 `Names` 就是 `Collection` 里的全部图名,顺序和集合一致(一个名字有多张分辨率时只算一项)。之后集合里加图、改名、删图,`Names` 跟着变;末尾加的图只画新的那一张。
+
+```pascal
+Icons.Collection := ImageCollection1;
+Icons.AutoFill := True;          // Names = ImageCollection1 里的全部图名
+ToolBar1.Images := Icons;
+```
+
+- **`Names` 归集合管。** 打开 `AutoFill` 时,代码里改 `Names`(`Names.Add`、`Names.Text := ...`、给 `Names` 赋值)不报错,但不生效,`Names` 保持集合的样子。在对象查看器里编辑 `Names` 会弹出提示:先把 `AutoFill` 设为 `False`。
+- **不写进 `.lfm`。** 窗体里只记 `AutoFill = True`,名字的来源就是集合;载入时按集合重新填一遍。
+- **关掉 `AutoFill`** 时,已经填好的名字留下,从此是列表自己的,会写进 `.lfm`,集合再变也不再跟着变。
+- **图标字体不参与自动填充。** 内置图标包有几千个字形,全部画出来给 LCL 控件用要好几秒。字形一律写进 `Names`(这要求 `AutoFill` 为 `False`);`AutoFill` 打开而只有 `IconFont` 没有 `Collection` 的列表是空的。
+- **序号跟着集合的顺序。** 在集合里调整图片顺序,列表里的序号也会变。用 `ImageName` 选图标的控件不受影响,只记了 `ImageIndex` 的控件会换成另一张图。
+
+### TintImages(4.0 起)
+
+一套单色图标(比如从设计稿导出的黑色 PNG)放在集合里,想让它们像字形一样跟着主题、选中行、禁用行变色,就打开 `TintImages`。打开后,集合里的每张图只保留 alpha,颜色按字形的规则来:
+
+- 设了 `GlyphColor` 就用 `GlyphColor`;
+- 否则用画它的控件传进来的文字色;
+- 没人传颜色的地方(LCL 原生控件画的预渲染位图)用不透明黑色。
+
+`TakesHostInk` 对这些图返回 `True`,所以它们和字形一样:跟着文字色画时不再额外变淡。传进来的颜色本身是半透明的(比如 `TyGhostInk` 给的),图也按这个透明度变淡。
+
+默认关闭,集合里的图保持自己的颜色,彩色图标不受影响。字形不管开不开都跟着文字色画。
+
+> **从 3.x 升级。** 3.x 的 `TTyGlyphButton`、`TTyToolBar` 直接引用集合,集合里的图在按钮上总是被整片染成文字色。4.0 起按钮也通过列表取图;要保留以前的样子,给列表开 `TintImages`。
+
 ### 批量添加
 
 适用于 `TTyVirtualImageList` 和 `TTyLucideImageList`。
@@ -254,12 +316,14 @@ Icons.Names.Text := TyIconHouse + LineEnding + TyIconSearch;
 | 操作 | 会画哪些图标 |
 |------|------|
 | 在 `Names` 末尾添加 | 只画新增的 |
+| `AutoFill` 下往集合末尾加图 | 只画新增的 |
 | 在 `Names` 里插入、删除、改名 | 全部 |
-| 集合里某个已在列表中的名字换了图、改了名或被删除 | 下次改 `Names` 时画全部 |
-| 改了 `IconFont` 的字形映射 | 下次改 `Names` 时画全部 |
-| 设 `DefaultSize`、`MultiResolution`、`Collection`、`IconFont`、`GlyphColor` | 马上画全部 |
+| 集合里某个已在列表中的名字换了图、改了名或被删除 | 马上画全部 |
+| 集合里加了一张列表没用到的图 | 不画 |
+| 改了 `IconFont` 的字形映射、字体族或字体文件 | 马上画全部 |
+| 设 `DefaultSize`、`MultiResolution`、`Collection`、`IconFont`、`GlyphColor`、`TintImages` | 马上画全部 |
 
-所以这些属性要在填名字之前设好,否则整个列表会多画一遍。集合里的图变了又想马上更新,调 `Refill`。
+所以这些属性要在填名字之前设好,否则整个列表会多画一遍。往集合里成批加图、改图时,用集合的 `BeginUpdate` / `EndUpdate` 包起来,列表只更新一次。
 
 只给 Ty 控件用时,可以在填名字之前设 `MultiResolution := False`,只画基础尺寸,快很多。Ty 控件绘制时按需渲染,用不到另外 3 个尺寸。列表要给 LCL 原生控件用时保持默认,否则高 DPI 下图标会被拉伸。
 
@@ -330,7 +394,7 @@ end;
 
 ## 7. 注意事项
 
-- **矢量 vs 光栅:** 单色、需任意缩放的图标用 [[TTyIconFont]] / `TTyGlyphImageList`(矢量按需光栅化);照片 / 真彩位图用本对组件(保留 master、按 DPI 缩放)。要把一张图当**可视控件**摆到界面上,用 [[TTyImage]]。
+- **矢量 vs 光栅:** 单色、需任意缩放的图标放 [[TTyIconFont]](矢量按需光栅化),照片 / 真彩位图放集合(保留 master、按 DPI 缩放);两种都通过 `TTyVirtualImageList` 交给控件。要把一张图当**可视控件**摆到界面上,用 [[TTyImage]]。
 - **DPI 感知:** `GetBitmap` / `GetCachedBitmap` / `RenderIndex` / `CachedIndex` 的 `ASizePx` 是**设备(物理)像素**;`TTyVirtualImageList.DefaultSize` 是**逻辑**像素,消费方应自行乘以缩放因子后再传给渲染方法。
 - **宽高比:** 缩放采用 **contain**(整图适配方块,不裁剪),多余区域为透明——非方形 master 会有透明留白带。
 - **永不为 nil / 永不抛异常:** 缺失名字、坏索引、`ASizePx <= 0`、未设 `Collection` 等均安全返回空透明位图(`Draw` 直接安全空操作),消费方可无条件 blit。

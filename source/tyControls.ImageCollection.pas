@@ -2,7 +2,7 @@ unit tyControls.ImageCollection;
 {$mode objfpc}{$H+}
 
 { TTyImageCollection + TTyVirtualImageList — the RASTER companion to the icon
-  font (tyControls.IconFont / tyControls.GlyphImageList).
+  font (tyControls.IconFont), and the one image list every control here takes.
 
   TTyImageCollection is a DPI-aware NAMED raster image store. You Add named
   images from a TBGRABitmap or a TPicture; the collection keeps each as one or
@@ -56,22 +56,27 @@ unit tyControls.ImageCollection;
   Neither is thread-safe; both assume the LCL main thread, like the controls that
   consume them.
 
-  TTyVirtualImageList is an ordered list that REFERENCES a TTyImageCollection
-  and exposes a subset of its images (by name), rendering / drawing any item on
-  demand at the consumer's target pixel size. It mirrors TTyGlyphImageList's
-  shape exactly, but sourced from a raster collection instead of an icon font.
-  A FreeNotification nils the reference automatically if the collection is freed
-  first. Because both render on demand rather than caching a fixed-resolution
-  set, they are plain TComponents with Draw methods, not TCustomImageList
-  descendants — the ty-controls custom-drawn controls consume these, not LCL's
-  native TImageList. }
+  §THREE LAYERS — a store holds artwork (TTyImageCollection here, TTyIconFont and
+  the bundled packs for vector glyphs); a LIST puts names over a store in an order
+  (TTyVirtualImageList, below); a control's `Images` points at a list and picks an
+  icon by ImageName or ImageIndex. Controls never point at a store.
+
+  TTyVirtualImageList is that list: ordered names that REFERENCE a collection
+  and/or an icon font, each item rendered on demand at the consumer's exact pixel
+  size. It IS a TCustomImageList (see the class comment), so a stock LCL control
+  takes it too; for those it also keeps a baked raster set. AutoFill makes it
+  expose every name of its collection, in collection order. It observes both
+  sources: an image added, renamed, re-drawn or removed in the collection, or an
+  edited font, reaches the list and, through the list's TChangeLink, every control
+  showing it -- no Refill by hand. A FreeNotification nils a reference to a source
+  that is freed first. }
 
 interface
 
 uses
   Classes, SysUtils, Graphics, ImgList, LCLType, base64, LazMethodList,
   BGRABitmap, BGRABitmapTypes,
-  tyControls.Types, tyControls.Component, tyControls.IconFont;
+  tyControls.Types, tyControls.Component, tyControls.IconFont, tyControls.StrConsts;
 
 { Recolor a BGRA icon bitmap's RGB to AColor while KEEPING its alpha (antialiased edges
   included), so an icon authored as an opaque alpha mask takes on any theme text color.
@@ -123,6 +128,8 @@ type
     function GetMaster: TBGRABitmap;
     { Tell the owning collection that what AName draws may have changed. }
     procedure NoteNameTouched(const AName: string);
+    { The collection component this item belongs to, or nil. }
+    function OwnerCollection: TTyCustomImageCollection;
   protected
     function GetDisplayName: string; override;
     { Moving a master can change which of two same-size masters a name picks. }
@@ -177,6 +184,10 @@ type
     procedure Update(AItem: TCollectionItem); override;
   public
     constructor Create(AOwner: TTyCustomImageCollection);
+    { Bracket the owner too, so Assign (the collection editor's commit), the .lfm reader and
+      a caller's own batch tell the owner's observers once, at the end, rather than per item. }
+    procedure BeginUpdate; override;
+    procedure EndUpdate; override;
     function Add: TTyImageItem;
     property Items[AIndex: Integer]: TTyImageItem read GetItem write SetItem; default;
   end;
@@ -206,6 +217,15 @@ type
     FCacheStamp: Cardinal;
     FCacheCapacity: Integer;
     FTick: Int64;          // monotonic LRU clock
+    { Observers (a TTyVirtualImageList over this collection). ChangeStamp alone made every
+      consumer poll, so a list filled before an image was added or re-drawn kept showing the
+      old set until something else happened to it -- at design time, until the form was
+      reopened. Multicast for the reason TTyIconFont gives. }
+    FChangeHandlers: TMethodList;
+    FUpdateDepth: Integer;      // BeginUpdate nesting; observers hear at the outermost EndUpdate
+    FChangePending: Boolean;    // a change happened while bracketed or loading
+    { Tell the observers, unless inside a bracket or a load: then remember it. }
+    procedure NotifyChange;
     procedure SetImages(AValue: TTyImageItems);
     { Rebuild FNames from FImages when a mutation has staled it. }
     procedure SyncNames;
@@ -232,12 +252,31 @@ type
     { True when something may have changed what AName draws since ChangeStamp was AStamp. }
     function NameChangedSince(const AName: string; AStamp: Cardinal): Boolean;
   protected
-    { Invalidates the render cache (lazily, via Version). Call after any change to
-      the stored masters; descendants overriding this must call inherited. }
+    { Invalidates the render cache (lazily, via ChangeStamp) and tells the observers (see
+      AddHandlerOnChange). Call after any change to the stored masters; descendants
+      overriding this must call inherited. }
     procedure Changed; virtual;
+    { A change made while the .lfm was being read is announced once, here. }
+    procedure Loaded; override;
+    { A freed observer leaves the change list (it asked for a free notification). }
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+
+    { Observe changes to what this collection holds: an image added, removed, renamed or given
+      new pixels, Clear. A TTyVirtualImageList over the collection subscribes itself; that is
+      how a list follows an edited collection without a Refill. Fired once per change, or once
+      per BeginUpdate/EndUpdate bracket, and once after a load. An observer that is a
+      TComponent should also call FreeNotification on the collection, so a freed observer is
+      taken off; or remove itself in its destructor. }
+    procedure AddHandlerOnChange(const AHandler: TNotifyEvent; AsFirst: Boolean = False);
+    procedure RemoveHandlerOnChange(const AHandler: TNotifyEvent);
+    procedure RemoveAllHandlersOfObject(AnObject: TObject);
+    { Bracket a batch of changes so observers hear about it once, at the outermost EndUpdate.
+      AddBitmap, AddMasterBitmap, AddPicture, Clear and Images.Assign bracket themselves. }
+    procedure BeginUpdate;
+    procedure EndUpdate;
 
     { Add (or replace) the image AName from ABmp. Replaces EVERY master carrying
       AName, so a name added this way ends up single-resolution — that is the old
@@ -372,6 +411,7 @@ type
         Name: string;
         Size: Integer;
         Color: TTyColor;
+        Source: Integer;    // ResolveSource's answer: 1 = a tinted collection image, 2 = a font glyph
         Tick: Int64;
       end;
   private
@@ -393,6 +433,17 @@ type
     FGlyphCacheCount: Integer;
     FGlyphCacheTick: Int64;
     FGlyphCacheVersion: Integer;
+    { The collection ChangeStamp the TINTED images in the same cache belong to (TintImages):
+      a collection edit drops them, as a font edit drops the glyphs. }
+    FTintCacheStamp: Cardinal;
+    FAutoFill: Boolean;
+    FTintImages: Boolean;
+    { True while this list writes FNames itself (AutoFill): NamesChanged then knows the change
+      is the collection's and not a caller's write it has to undo. }
+    FSyncingNames: Boolean;
+    { True while FNames is written by a caller that rebuilds everything itself right after
+      (Loaded, SetCollection): NamesChanged then bakes nothing, so the list is filled once. }
+    FQuietNames: Boolean;
     { What the baked side holds, so that a name added at the end can render on its own instead of
       clearing and rendering the whole list. That rebuild made a loop of N adds cost 2N^2 renders
       (#202). FBakeValid is False from the start of a fill until it finishes, and after a source
@@ -424,12 +475,21 @@ type
     procedure SetIconFont(AValue: TTyCustomIconFont);
     procedure SetGlyphColor(AValue: TTyColor);
     procedure SetNames(AValue: TStrings);
+    procedure SetAutoFill(AValue: Boolean);
+    procedure SetTintImages(AValue: Boolean);
+    function NamesIsStored: Boolean;
+    { AutoFill: make Names the collection's names, in its order. True when Names changed. }
+    function SyncAutoFill: Boolean;
+    { The collection or the icon font announced a change (their multicast change lists). }
+    procedure SourceChanged(Sender: TObject);
     procedure DropGlyphCache;
     { The colour a font glyph is drawn in for a host that passes AInk: GlyphColor when it
       names one, else the host's ink, else opaque black. }
     function GlyphInk(AInk: TTyColor): TTyColor;
-    { The font glyph AName at ASizePx in AColor, from the glyph cache. Borrowed. }
-    function CachedGlyph(const AName: string; ASizePx: Integer; AColor: TTyColor): TBGRABitmap;
+    { The font glyph (ASource = 2) or the tinted collection image (ASource = 1) AName at
+      ASizePx in AColor, from the glyph cache. Borrowed. }
+    function CachedGlyph(ASource: Integer; const AName: string; ASizePx: Integer;
+      AColor: TTyColor): TBGRABitmap;
     { True when every baked slot is still what its name draws, and the names only grew at the end. }
     function BakedSlotsStillStand: Boolean;
     { Render the names from AFrom on into new slots. }
@@ -472,10 +532,11 @@ type
       TyGlyphColorDefault, comes out exactly as without it. }
     function CachedIndex(AIndex, ASizePx: Integer;
       AInk: TTyColor = TyGlyphColorDefault): TBGRABitmap;
-    { True when item AIndex is drawn in the ink its host passes: an icon-font glyph, with
-      GlyphColor left at TyGlyphColorDefault. False for an image from the Collection (it
-      carries its own colours), for a glyph once GlyphColor names a colour, and for an index
-      that draws nothing. }
+    { True when item AIndex is drawn in the ink its host passes: an icon-font glyph -- or,
+      with TintImages, an image from the Collection -- while GlyphColor is left at
+      TyGlyphColorDefault. False for a Collection image without TintImages (it carries its
+      own colours), for anything once GlyphColor names a colour, and for an index that draws
+      nothing. }
     function TakesHostInk(AIndex: Integer): Boolean;
     { Paint item AIndex onto ACanvas at (AX, AY) at the list's DefaultSize.
 
@@ -508,31 +569,40 @@ type
     procedure DrawIndex(ACanvas: TCanvas; AIndex, AX, AY, ASizePx: Integer;
       AGhosted: Boolean = False; AInk: TTyColor = TyGlyphColorDefault);
     { Re-render every BAKED slot from the names. Automatic on load and whenever a change can reach
-      a slot that is already baked; names added at the end render on their own. An explicit call
-      is only for a source this component cannot observe. }
+      a slot that is already baked -- including an edit of the Collection or the IconFont, which
+      this list observes; names added at the end render on their own. An explicit call is only
+      for a source this component cannot observe. }
     procedure Refill;
     { How many times the whole list has been rebuilt. Count cannot tell a rebuild from none. Names
       added at the end do not count: they render without touching the other slots. }
     property FillCount: Integer read FFillCount;
     { Subscribe to "something about this list changed": Names, Collection, IconFont,
-      DefaultSize or GlyphColor. Remove in your destructor. }
+      DefaultSize, GlyphColor, TintImages, or an edit inside the collection or the font that
+      reached a baked slot. Remove in your destructor. A control normally uses LCL's
+      RegisterChanges(TChangeLink) instead, which hears every rebuild. }
     procedure AddHandlerOnChange(const AHandler: TNotifyEvent; AsFirst: Boolean = False);
     procedure RemoveHandlerOnChange(const AHandler: TNotifyEvent);
     { override, not a new method: TLCLComponent declares this virtual (lclclasses.pp:57), and
       hiding it would give the wrong answer to anyone holding the list as a TLCLComponent. }
     procedure RemoveAllHandlersOfObject(AnObject: TObject); override;
     { The raster image source. Setting it registers a FreeNotification so the
-      reference is nil'd automatically if the collection is freed first. }
+      reference is nil'd automatically if the collection is freed first, and subscribes to
+      the collection's changes: an image added, removed, renamed or given new pixels re-bakes
+      what it reaches (or, with AutoFill, re-fills the names) and tells this list's
+      consumers. }
     property Collection: TTyCustomImageCollection read FCollection write SetCollection;
     { A SECOND source: an icon font, so the same list can expose vector glyphs by name.
 
-      This is what puts icon-font icons on a toolbar or a menu at all. Sixteen published
-      Images properties in this library take a TTyVirtualImageList; none takes a
-      TTyGlyphImageList, so before this a bundled icon pack could not reach any of them.
+      This is what puts icon-font icons on a tree, a menu or a toolbar at all: every Images
+      property in this library is a TCustomImageList, and this list is one; an icon font is
+      not, so it always reaches a control through a list.
 
         VirtualImageList1.IconFont   := LucideIconFont1;
         VirtualImageList1.Names.Text := 'house'#13'settings'#13'search';
-        ToolBar1.Images := VirtualImageList1;
+        TreeView1.Images := VirtualImageList1;
+
+      The list subscribes to the font's change list too, so an edit of its Glyphs or a new
+      FontFamily / FontFile re-bakes the list and repaints its consumers.
 
       BOTH sources may be set. Per NAME, the collection is asked first and the font second,
       so a list can mix hand-drawn raster art with font glyphs. Deliberately per name and not
@@ -540,8 +610,26 @@ type
       inert, which is the defect class this library spends the most effort on. }
     property IconFont: TTyCustomIconFont read FIconFont write SetIconFont;
     { The ordered image NAMES, one per line — a key into Collection, or a glyph name in
-      IconFont. }
-    property Names: TStrings read FNames write SetNames;
+      IconFont. With AutoFill on, the list writes this itself and it is not streamed: see
+      AutoFill for what happens to a write. }
+    property Names: TStrings read FNames write SetNames stored NamesIsStored;
+    { Expose every image of Collection, in the collection's order (Delphi's
+      TVirtualImageList.AutoFill). Names then follows the collection by itself -- an image
+      added, renamed or removed there is added, renamed or removed here -- and is not written
+      to the .lfm.
+
+      While it is on, Names belongs to the collection: a write to it is undone at run time
+      (Names.Add, Names.Text := ... leave Names as the collection has it), and assigning it in
+      the Object Inspector is refused with a message that says to turn AutoFill off first.
+      Turning AutoFill off keeps the names it had filled in; from then on they are this list's
+      own and are streamed.
+
+      An IconFont is NEVER auto-filled: a bundled pack has thousands of glyphs, and baking them
+      all for the native controls takes seconds. Font glyphs are named in Names, which needs
+      AutoFill off; with AutoFill on a list over only a font is empty. Since an index is a
+      position in the collection, re-ordering the collection moves an AutoFill list's indices:
+      a control that keeps an ImageName keeps its icon, one that keeps only an index does not. }
+    property AutoFill: Boolean read FAutoFill write SetAutoFill default False;
     { Default item edge in LOGICAL px, used by consumers that don't pass a size. }
     property DefaultSize: Integer read GetDefaultSize write SetDefaultSize default 16;
     { Bake the 1.5x / 2x / 3x rasters too, so a stock consumer picks a crisp one per monitor
@@ -553,7 +641,8 @@ type
       here rather than inherited. test.version requires it of every registered component, and
       its editor is registered for this class explicitly in tyControls.Design. }
     property Version: string read GetTyVersion stored False;
-    { Ink for glyphs taken from IconFont. Raster images carry their own colour and ignore it.
+    { Ink for glyphs taken from IconFont, and for Collection images when TintImages is on.
+      Raster images otherwise carry their own colour and ignore it.
 
       TyGlyphColorDefault (the default) names no colour: the glyph takes the ink of whoever
       draws it. A Ty control passes the colour of the text the icon sits beside, for that
@@ -563,18 +652,29 @@ type
 
       Any other value is that colour, in every host and every row state. }
     property GlyphColor: TTyColor read FGlyphColor write SetGlyphColor default TyGlyphColorDefault;
+    { Treat the Collection's images as MASKS: keep each pixel's alpha and draw it in the ink a
+      font glyph would get (GlyphColor's rule above: GlyphColor when set, else the host's ink,
+      else opaque black -- which is also what the baked rasters for an LCL control get). For a
+      set of monochrome icons drawn in one colour, so they follow the theme, the selection and
+      a disabled row the way font glyphs do. TakesHostInk answers True for them.
+
+      Off (the default), an image keeps its own colours in every host. Font glyphs are drawn
+      in the ink either way. }
+    property TintImages: Boolean read FTintImages write SetTintImages default False;
   end;
 
   { TTyVirtualImageList publishes TTyCustomVirtualImageList's properties; everything lives in TTyCustomVirtualImageList. }
   TTyVirtualImageList = class(TTyCustomVirtualImageList)
   published
     property Collection;
+    property AutoFill;
     property IconFont;
     property Names;
     property DefaultSize;
     property MultiResolution;
     property Version;
     property GlyphColor;
+    property TintImages;
   end;
 
 const
@@ -738,9 +838,21 @@ begin
 end;
 
 destructor TTyImageItem.Destroy;
+var
+  coll: TTyCustomImageCollection;
 begin
-  FMaster.Free;
-  inherited Destroy;
+  { The inherited destructor takes the item out of its collection, and that is a change the
+    collection's observers hear -- after the item has left, not while it is still listed with
+    its master already freed (a list re-baking right then would draw from freed pixels). }
+  coll := OwnerCollection;
+  if coll <> nil then coll.BeginUpdate;
+  try
+    FreeAndNil(FMaster);
+    FDecoded := True;   // nothing to decode any more
+    inherited Destroy;
+  finally
+    if coll <> nil then coll.EndUpdate;
+  end;
 end;
 
 procedure TTyImageItem.DropDecoded;
@@ -791,34 +903,71 @@ begin
     Result := FImageName + ' (empty)';
 end;
 
-procedure TTyImageItem.NoteNameTouched(const AName: string);
+function TTyImageItem.OwnerCollection: TTyCustomImageCollection;
 begin
-  if (Collection is TTyImageItems) and (TTyImageItems(Collection).FOwner <> nil) then
-    TTyImageItems(Collection).FOwner.NameTouched(AName);
+  if Collection is TTyImageItems then
+    Result := TTyImageItems(Collection).FOwner
+  else
+    Result := nil;
 end;
 
-procedure TTyImageItem.SetIndex(Value: Integer);
+procedure TTyImageItem.NoteNameTouched(const AName: string);
+var
+  coll: TTyCustomImageCollection;
 begin
-  inherited SetIndex(Value);
-  NoteNameTouched(FImageName);
+  coll := OwnerCollection;
+  if coll <> nil then coll.NameTouched(AName);
+end;
+
+{ Each setter below makes two or three changes in a row (the old name, the new one, the item).
+  Bracketed so an observer hears the finished edit once, not each half of it. }
+
+procedure TTyImageItem.SetIndex(Value: Integer);
+var
+  coll: TTyCustomImageCollection;
+begin
+  coll := OwnerCollection;
+  if coll <> nil then coll.BeginUpdate;
+  try
+    inherited SetIndex(Value);
+    NoteNameTouched(FImageName);
+  finally
+    if coll <> nil then coll.EndUpdate;
+  end;
 end;
 
 procedure TTyImageItem.SetImageName(const AValue: string);
+var
+  coll: TTyCustomImageCollection;
 begin
   if FImageName = AValue then Exit;
-  NoteNameTouched(FImageName);   // the old name just lost a master
-  FImageName := AValue;
-  NoteNameTouched(FImageName);
-  Changed(False);   // -> TTyImageItems.Update -> the owner's Changed
+  coll := OwnerCollection;
+  if coll <> nil then coll.BeginUpdate;
+  try
+    NoteNameTouched(FImageName);   // the old name just lost a master
+    FImageName := AValue;
+    NoteNameTouched(FImageName);
+    Changed(False);   // -> TTyImageItems.Update -> the owner's Changed
+  finally
+    if coll <> nil then coll.EndUpdate;
+  end;
 end;
 
 procedure TTyImageItem.SetPngBase64(const AValue: string);
+var
+  coll: TTyCustomImageCollection;
 begin
   if FPngBase64 = AValue then Exit;
-  FPngBase64 := AValue;
-  DropDecoded;      // the cached bitmap belongs to the OLD payload
-  NoteNameTouched(FImageName);
-  Changed(False);
+  coll := OwnerCollection;
+  if coll <> nil then coll.BeginUpdate;
+  try
+    FPngBase64 := AValue;
+    DropDecoded;      // the cached bitmap belongs to the OLD payload
+    NoteNameTouched(FImageName);
+    Changed(False);
+  finally
+    if coll <> nil then coll.EndUpdate;
+  end;
 end;
 
 procedure TTyImageItem.SetBitmap(ABmp: TBGRABitmap);
@@ -827,17 +976,25 @@ begin
 end;
 
 procedure TTyImageItem.Assign(ASource: TPersistent);
+var
+  coll: TTyCustomImageCollection;
 begin
   if ASource is TTyImageItem then
   begin
-    NoteNameTouched(FImageName);
-    FImageName := TTyImageItem(ASource).FImageName;
-    // Copy the PAYLOAD, not the decoded bitmap: two items must never share one
-    // TBGRABitmap, and the payload is the source of truth anyway.
-    FPngBase64 := TTyImageItem(ASource).FPngBase64;
-    DropDecoded;
-    NoteNameTouched(FImageName);
-    Changed(False);
+    coll := OwnerCollection;
+    if coll <> nil then coll.BeginUpdate;
+    try
+      NoteNameTouched(FImageName);
+      FImageName := TTyImageItem(ASource).FImageName;
+      // Copy the PAYLOAD, not the decoded bitmap: two items must never share one
+      // TBGRABitmap, and the payload is the source of truth anyway.
+      FPngBase64 := TTyImageItem(ASource).FPngBase64;
+      DropDecoded;
+      NoteNameTouched(FImageName);
+      Changed(False);
+    finally
+      if coll <> nil then coll.EndUpdate;
+    end;
   end
   else
     inherited Assign(ASource);
@@ -871,9 +1028,29 @@ begin
   Result := TTyImageItem(inherited Add);
 end;
 
+procedure TTyImageItems.BeginUpdate;
+begin
+  inherited BeginUpdate;
+  if FOwner <> nil then FOwner.BeginUpdate;
+end;
+
+procedure TTyImageItems.EndUpdate;
+begin
+  { The inherited one first: it ends in Update(nil) -> the owner's Changed, which must still land
+    inside the owner's bracket to be announced with the rest. }
+  try
+    inherited EndUpdate;
+  finally
+    if FOwner <> nil then FOwner.EndUpdate;
+  end;
+end;
+
 procedure TTyImageItems.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   inherited Notify(AItem, AAction);
+  { TCollection.Delete announces cnDeleting and then frees the item, whose destructor announces
+    cnExtracting; that second one is heard once the item is gone, so it is the one that counts. }
+  if AAction = cnDeleting then Exit;
   if FOwner <> nil then
     FOwner.NameTouched(TTyImageItem(AItem).ImageName);   // add / delete / extract all stale the name index and cache
 end;
@@ -925,6 +1102,10 @@ end;
 
 destructor TTyCustomImageCollection.Destroy;
 begin
+  { Nil first, not just freed: nobody is to hear about a collection being taken apart (the
+    observers are told by the free notification instead), and the inherited destructor's
+    broadcast reaches Notification, which must find no list to search. }
+  FreeAndNil(FChangeHandlers);
   FCache.Free;    // OwnsObjects frees every cached render
   // Detach first: TCollection.Clear notifies per item, and each notification would
   // otherwise call Changed on a half-destroyed component.
@@ -939,12 +1120,68 @@ procedure TTyCustomImageCollection.NameTouched(const AName: string);
 var
   i: Integer;
 begin
-  Changed;
-  if AName = '' then Exit;   // an item not named yet: nothing can have baked it
-  if FNameStamps.Find(AName, i) then
-    FNameStamps.Objects[i] := TObject(PtrUInt(FChangeStamp))
-  else
-    FNameStamps.AddObject(AName, TObject(PtrUInt(FChangeStamp)));
+  { Bracketed: Changed would otherwise tell the observers BEFORE the name's stamp below is
+    written, and a list asking "did a name I baked change?" right then would answer no and keep
+    the old picture for good. }
+  BeginUpdate;
+  try
+    Changed;
+    if AName = '' then Exit;   // an item not named yet: nothing can have baked it
+    if FNameStamps.Find(AName, i) then
+      FNameStamps.Objects[i] := TObject(PtrUInt(FChangeStamp))
+    else
+      FNameStamps.AddObject(AName, TObject(PtrUInt(FChangeStamp)));
+  finally
+    EndUpdate;
+  end;
+end;
+
+procedure TTyCustomImageCollection.AddHandlerOnChange(const AHandler: TNotifyEvent;
+  AsFirst: Boolean);
+begin
+  if FChangeHandlers = nil then FChangeHandlers := TMethodList.Create;
+  FChangeHandlers.Add(TMethod(AHandler), not AsFirst);
+end;
+
+procedure TTyCustomImageCollection.RemoveHandlerOnChange(const AHandler: TNotifyEvent);
+begin
+  if FChangeHandlers <> nil then FChangeHandlers.Remove(TMethod(AHandler));
+end;
+
+procedure TTyCustomImageCollection.RemoveAllHandlersOfObject(AnObject: TObject);
+begin
+  if FChangeHandlers <> nil then FChangeHandlers.RemoveAllMethodsOfObject(AnObject);
+end;
+
+procedure TTyCustomImageCollection.BeginUpdate;
+begin
+  Inc(FUpdateDepth);
+end;
+
+procedure TTyCustomImageCollection.EndUpdate;
+begin
+  if FUpdateDepth > 0 then Dec(FUpdateDepth);
+  if (FUpdateDepth = 0) and FChangePending and not (csLoading in ComponentState) then
+    NotifyChange;
+end;
+
+procedure TTyCustomImageCollection.NotifyChange;
+begin
+  FChangePending := False;
+  if FChangeHandlers <> nil then FChangeHandlers.CallNotifyEvents(Self);
+end;
+
+procedure TTyCustomImageCollection.Loaded;
+begin
+  inherited Loaded;
+  { Every item the reader delivered was a change nobody heard (see Changed). }
+  if FChangePending and (FUpdateDepth = 0) then NotifyChange;
+end;
+
+procedure TTyCustomImageCollection.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if Operation = opRemove then RemoveAllHandlersOfObject(AComponent);
 end;
 
 function TTyCustomImageCollection.NameChangedSince(const AName: string; AStamp: Cardinal): Boolean;
@@ -964,10 +1201,15 @@ end;
 
 procedure TTyCustomImageCollection.Changed;
 begin
-  // Monotonic; SyncCache compares it lazily on the next read. Cheaper than an
-  // observer list, and a mutation that forgets to flush still cannot serve a
-  // stale render.
+  // Monotonic; SyncCache compares it lazily on the next read, so a mutation that
+  // forgets to flush still cannot serve a stale render.
   Inc(FChangeStamp);
+  { Observers hear it now, or at the end of the bracket or the load it is part of: during a
+    load every item read is a change, and a list told per item would rebuild per item. }
+  if (FUpdateDepth > 0) or (csLoading in ComponentState) then
+    FChangePending := True
+  else
+    NotifyChange;
 end;
 
 procedure TTyCustomImageCollection.FlushCache;
@@ -1070,11 +1312,16 @@ var
   it: TTyImageItem;
 begin
   if (AName = '') or (ABmp = nil) then Exit;
-  RemoveMasters(AName);   // replace the NAME, not just one resolution
-  it := FImages.Add;
-  it.ImageName := AName;
-  it.SetBitmap(ABmp);     // encodes a PNG copy; the caller keeps theirs
-  // Each of those already called Changed through the collection's Notify/Update.
+  BeginUpdate;   // observers hear the replaced image, not "gone", "unnamed", "blank"
+  try
+    RemoveMasters(AName);   // replace the NAME, not just one resolution
+    it := FImages.Add;
+    it.ImageName := AName;
+    it.SetBitmap(ABmp);     // encodes a PNG copy; the caller keeps theirs
+    // Each of those already called Changed through the collection's Notify/Update.
+  finally
+    EndUpdate;
+  end;
 end;
 
 procedure TTyCustomImageCollection.AddMasterBitmap(const AName: string; ABmp: TBGRABitmap);
@@ -1084,14 +1331,19 @@ var
 begin
   if (AName = '') or (ABmp = nil) then Exit;
   if ABmp.Width >= ABmp.Height then edge := ABmp.Width else edge := ABmp.Height;
-  // A same-size master would be unreachable — the pick compares sizes — so replace
-  // it rather than leaving a second copy nothing can ever choose.
-  for i := FImages.Count - 1 downto 0 do
-    if (FImages[i].ImageName = AName) and (FImages[i].MasterSize = edge) then
-      FImages.Delete(i);
-  it := FImages.Add;
-  it.ImageName := AName;
-  it.SetBitmap(ABmp);
+  BeginUpdate;
+  try
+    // A same-size master would be unreachable — the pick compares sizes — so replace
+    // it rather than leaving a second copy nothing can ever choose.
+    for i := FImages.Count - 1 downto 0 do
+      if (FImages[i].ImageName = AName) and (FImages[i].MasterSize = edge) then
+        FImages.Delete(i);
+    it := FImages.Add;
+    it.ImageName := AName;
+    it.SetBitmap(ABmp);
+  finally
+    EndUpdate;
+  end;
 end;
 
 function TTyCustomImageCollection.MasterCount(const AName: string): Integer;
@@ -1171,12 +1423,17 @@ end;
 
 procedure TTyCustomImageCollection.Clear;
 begin
-  FImages.Clear;  // frees every item -> every decoded master; Notify -> Changed
-  // Unconditionally, NOT just via the per-item Notify: clearing an already-empty
-  // collection notifies nothing, and a consumer that keyed anything off ChangeStamp
-  // would keep serving what it had. (ChangeStampBumpsOnClear pins exactly this.)
-  Changed;
-  FlushCache;     // "drop everything" should release the render memory now, not lazily
+  BeginUpdate;
+  try
+    FImages.Clear;  // frees every item -> every decoded master; Notify -> Changed
+    // Unconditionally, NOT just via the per-item Notify: clearing an already-empty
+    // collection notifies nothing, and a consumer that keyed anything off ChangeStamp
+    // would keep serving what it had. (ChangeStampBumpsOnClear pins exactly this.)
+    Changed;
+    FlushCache;     // "drop everything" should release the render memory now, not lazily
+  finally
+    EndUpdate;
+  end;
 end;
 
 function TTyCustomImageCollection.Count: Integer;
@@ -1323,6 +1580,13 @@ begin
   { FNames was a bare TStringList with no OnChange, so `List.Names.Add('x')` -- the ordinary
     way to use this component -- changed what it exposes and told nobody. }
   DropGlyphCache;
+  { The caller rebuilds everything itself right after. }
+  if FQuietNames then Exit;
+  { AutoFill owns Names: a caller's write is put back to what the collection holds (the write
+    was not ours, and the names differ). A write that changed nothing goes on as any change. }
+  if FAutoFill and not FSyncingNames and not (csLoading in ComponentState)
+     and SyncAutoFill then
+    Exit;   // the nested NamesChanged of that sync has baked and announced
   { Not during a load: Loaded rebuilds from everything the reader delivered, so whatever is baked
     now would be thrown away. }
   if (csLoading in ComponentState) or not BakedSlotsStillStand then
@@ -1386,6 +1650,10 @@ end;
 
 destructor TTyCustomVirtualImageList.Destroy;
 begin
+  { Off the sources' change lists. The free notification would take us off too, but a source
+    can outlive every form -- the bundled Lucide font is a process-wide singleton. }
+  if FCollection <> nil then FCollection.RemoveHandlerOnChange(@SourceChanged);
+  if FIconFont <> nil then FIconFont.RemoveHandlerOnChange(@SourceChanged);
   DropGlyphCache;
   TStringList(FNames).OnChange := nil;   { must not fire into a half-freed component }
   FNames.Free;
@@ -1420,28 +1688,51 @@ begin
     Result := GlyphInkWithoutHost;
 end;
 
-function TTyCustomVirtualImageList.CachedGlyph(const AName: string; ASizePx: Integer;
-  AColor: TTyColor): TBGRABitmap;
+{ An image from the collection as a mask in AInk: its alpha kept, its colour replaced, and an
+  ink that is itself translucent (a ghosted row's) fading it as much as it fades a font glyph. }
+procedure TintAsMask(ABmp: TBGRABitmap; AInk: TTyColor);
+begin
+  TyTintBitmapAlpha(ABmp, AInk);
+  if TyAlphaOf(AInk) < 255 then TyFadeBitmapAlpha(ABmp, TyAlphaOf(AInk));
+end;
+
+function TTyCustomVirtualImageList.CachedGlyph(ASource: Integer; const AName: string;
+  ASizePx: Integer; AColor: TTyColor): TBGRABitmap;
 var
   i, slot: Integer;
+  src: TBGRABitmap;
 begin
-  { The font's ChangeStamp is part of the key: editing its Glyphs or swapping its file changes
-    what a name draws, and a cache that ignored that would keep serving the old glyph. }
-  if FGlyphCacheVersion <> FIconFont.ChangeStamp then
+  { The sources' ChangeStamps are part of the key: editing the font's Glyphs or swapping its
+    file, or new pixels for a tinted image, changes what a name draws, and a cache that ignored
+    that would keep serving the old picture. }
+  if (FIconFont <> nil) and (FGlyphCacheVersion <> FIconFont.ChangeStamp) then
   begin
     DropGlyphCache;
     FGlyphCacheVersion := FIconFont.ChangeStamp;
   end;
+  if (FCollection <> nil) and (FTintCacheStamp <> FCollection.ChangeStamp) then
+  begin
+    DropGlyphCache;
+    FTintCacheStamp := FCollection.ChangeStamp;
+  end;
   Inc(FGlyphCacheTick);
   for i := 0 to FGlyphCacheCount - 1 do
     if (FGlyphCache[i].Size = ASizePx) and (FGlyphCache[i].Color = AColor)
-       and (FGlyphCache[i].Name = AName) then
+       and (FGlyphCache[i].Source = ASource) and (FGlyphCache[i].Name = AName) then
     begin
       FGlyphCache[i].Tick := FGlyphCacheTick;
       Exit(FGlyphCache[i].Bmp);
     end;
   { Rendered before a slot is touched, so a render that raises leaves the cache as it was. }
-  Result := FIconFont.RenderGlyph(AName, ASizePx, AColor);
+  if ASource = 1 then
+  begin
+    src := FCollection.GetCachedBitmap(AName, ASizePx);   // borrowed
+    if src = nil then Exit(nil);
+    Result := src.Duplicate as TBGRABitmap;
+    TintAsMask(Result, AColor);
+  end
+  else
+    Result := FIconFont.RenderGlyph(AName, ASizePx, AColor);
   if FGlyphCacheCount < TyGlyphCacheCapacity then
   begin
     if FGlyphCacheCount = Length(FGlyphCache) then
@@ -1460,6 +1751,7 @@ begin
   FGlyphCache[slot].Name := AName;
   FGlyphCache[slot].Size := ASizePx;
   FGlyphCache[slot].Color := AColor;
+  FGlyphCache[slot].Source := ASource;
   FGlyphCache[slot].Tick := FGlyphCacheTick;
 end;
 
@@ -1467,10 +1759,28 @@ procedure TTyCustomVirtualImageList.SetCollection(AValue: TTyCustomImageCollecti
 begin
   if FCollection = AValue then Exit;
   if FCollection <> nil then
+  begin
+    FCollection.RemoveHandlerOnChange(@SourceChanged);
     FCollection.RemoveFreeNotification(Self);
+  end;
   FCollection := AValue;
   if FCollection <> nil then
+  begin
     FCollection.FreeNotification(Self);
+    FCollection.AddHandlerOnChange(@SourceChanged);
+  end;
+  { Tinted images of the old collection; two collections' stamps can coincide. }
+  DropGlyphCache;
+  if not (csLoading in ComponentState) then
+  begin
+    { Quiet: the Refill below rebuilds everything once. }
+    FQuietNames := True;
+    try
+      SyncAutoFill;
+    finally
+      FQuietNames := False;
+    end;
+  end;
   Refill;
   Changed;
 end;
@@ -1479,12 +1789,94 @@ procedure TTyCustomVirtualImageList.SetIconFont(AValue: TTyCustomIconFont);
 begin
   if FIconFont = AValue then Exit;
   if FIconFont <> nil then
+  begin
+    FIconFont.RemoveHandlerOnChange(@SourceChanged);
     FIconFont.RemoveFreeNotification(Self);
+  end;
   FIconFont := AValue;
   if FIconFont <> nil then
+  begin
     FIconFont.FreeNotification(Self);
+    FIconFont.AddHandlerOnChange(@SourceChanged);
+  end;
   DropGlyphCache;
   Refill;
+  Changed;
+end;
+
+procedure TTyCustomVirtualImageList.SourceChanged(Sender: TObject);
+begin
+  { A load ends in Loaded, which rebuilds from everything; a list being freed has nobody to
+    show anything to. }
+  if ([csLoading, csDestroying] * ComponentState) <> [] then Exit;
+  { AutoFill: the collection's names first. A change there goes through NamesChanged, which
+    bakes only what moved and tells the consumers. }
+  if (Sender = FCollection) and SyncAutoFill then Exit;
+  { An image re-drawn, renamed or removed under a name this list shows, or the font edited:
+    the slots that show it are stale. A change that reaches no baked slot (an image added
+    under a name this list does not show) costs nothing. }
+  if BakedSlotsStillStand then Exit;
+  Refill;   // its Clear tells every TChangeLink
+  Changed;
+end;
+
+function TTyCustomVirtualImageList.SyncAutoFill: Boolean;
+var
+  fresh: TStringList;
+  i, n: Integer;
+begin
+  Result := False;
+  if not FAutoFill then Exit;
+  fresh := TStringList.Create;
+  try
+    if FCollection <> nil then
+    begin
+      n := FCollection.Count;
+      for i := 0 to n - 1 do
+        fresh.Add(FCollection.NameOf(i));
+    end;
+    { Compared first, so a change that leaves the names as they were (new pixels under an old
+      name) is not also a change of Names. }
+    if fresh.Count = FNames.Count then
+    begin
+      i := 0;
+      while (i < fresh.Count) and (fresh[i] = FNames[i]) do Inc(i);
+      if i = fresh.Count then Exit;
+    end;
+    FSyncingNames := True;
+    try
+      FNames.Assign(fresh);
+    finally
+      FSyncingNames := False;
+    end;
+    Result := True;
+  finally
+    fresh.Free;
+  end;
+end;
+
+procedure TTyCustomVirtualImageList.SetAutoFill(AValue: Boolean);
+begin
+  if FAutoFill = AValue then Exit;
+  FAutoFill := AValue;
+  { On: the names become the collection's (NamesChanged bakes what moved). Off: the names it
+    filled in stay, and from now on they are this list's own. During a load Loaded does it. }
+  if FAutoFill and not (csLoading in ComponentState) then SyncAutoFill;
+end;
+
+function TTyCustomVirtualImageList.NamesIsStored: Boolean;
+begin
+  { The collection is the record of an AutoFill list's names; writing them as well would put a
+    second copy in the .lfm that goes stale the moment the collection is edited. }
+  Result := not FAutoFill;
+end;
+
+procedure TTyCustomVirtualImageList.SetTintImages(AValue: Boolean);
+begin
+  if FTintImages = AValue then Exit;
+  FTintImages := AValue;
+  DropGlyphCache;
+  Refill;   // the baked side draws the images as masks now, or no longer does
   Changed;
 end;
 
@@ -1499,6 +1891,14 @@ end;
 
 procedure TTyCustomVirtualImageList.SetNames(AValue: TStrings);
 begin
+  if FAutoFill then
+  begin
+    { The Object Inspector's Names editor lands here. Saying no out loud beats an OK that
+      silently snaps back; in code the write is just ignored (see AutoFill). }
+    if (csDesigning in ComponentState) and not (csLoading in ComponentState) then
+      raise EInvalidOperation.Create(rsTyVirtualImageListAutoFillNames);
+    Exit;
+  end;
   FNames.Assign(AValue);   { fires NamesChanged, which drops the cache and announces }
 end;
 
@@ -1511,6 +1911,18 @@ begin
   begin
     FCollection := nil;
     FBakeValid := False;   // the slots show a source that no longer exists
+    DropGlyphCache;        // tinted images of it
+    { An AutoFill list follows its collection into having no names. Quietly, like the slots
+      above: this runs while a form is being taken apart, and the next change rebuilds. }
+    if FAutoFill and not (csDestroying in ComponentState) then
+    begin
+      FQuietNames := True;
+      try
+        FNames.Clear;
+      finally
+        FQuietNames := False;
+      end;
+    end;
   end;
   if (Operation = opRemove) and (AComponent = FIconFont) then
   begin
@@ -1583,6 +1995,15 @@ end;
 procedure TTyCustomVirtualImageList.Loaded;
 begin
   inherited Loaded;
+  { AutoFill: the names come from the collection, which the reader has delivered by now (a
+    collection on a form read later announces itself from its own Loaded). Quiet: the Refill
+    below bakes them once. }
+  FQuietNames := True;
+  try
+    SyncAutoFill;
+  finally
+    FQuietNames := False;
+  end;
   { Not the constructor: the .lfm has not delivered Names/Collection/IconFont yet there. }
   Refill;
 end;
@@ -1657,17 +2078,26 @@ begin
   if csLoading in ComponentState then Exit;
   FFilling := True;
   FBakeValid := False;
+  { Bracketed, so the consumers' TChangeLinks fire once, at the end, with every slot in place.
+    Unbracketed they heard it from inside Clear, with the list empty: harmless for a control that
+    only invalidates, wrong for one that measures in its handler -- and since #309 a collection
+    edit rebuilds the list while the controls showing it are live. }
+  BeginUpdate;
   try
-    Clear;
-    ApplySize;
-    if FNames.Count > 0 then
-    begin
-      BakeSlots(0);
-      Inc(FFillCount);
+    try
+      Clear;
+      ApplySize;
+      if FNames.Count > 0 then
+      begin
+        BakeSlots(0);
+        Inc(FFillCount);
+      end;
+      NoteBaked(0);
+    finally
+      FFilling := False;
     end;
-    NoteBaked(0);
   finally
-    FFilling := False;
+    EndUpdate;
   end;
 end;
 
@@ -1732,7 +2162,11 @@ begin
   // Neither source has it (no source at all, index out of range, unknown name) -> an empty
   // transparent square of the requested size. Never nil, as before.
   case ResolveSource(AIndex, nm) of
-    1: Result := FCollection.GetBitmap(nm, ASizePx);
+    1:
+      begin
+        Result := FCollection.GetBitmap(nm, ASizePx);   // a copy: ours to tint
+        if FTintImages then TintAsMask(Result, GlyphInk(AInk));
+      end;
     2: Result := FIconFont.RenderGlyph(nm, ASizePx, GlyphInk(AInk));
   else
     Result := TBGRABitmap.Create(ASizePx, ASizePx, BGRAPixelTransparent);
@@ -1748,11 +2182,15 @@ begin
   if ASizePx < 1 then ASizePx := 1;
   case ResolveSource(AIndex, nm) of
     1:
-      // Borrowed: owned by the collection's render cache (nil when the name is missing).
-      Result := FCollection.GetCachedBitmap(nm, ASizePx);
+      if FTintImages then
+        // Borrowed: the tinted copy lives in this list's cache, keyed by the ink.
+        Result := CachedGlyph(1, nm, ASizePx, GlyphInk(AInk))
+      else
+        // Borrowed: owned by the collection's render cache (nil when the name is missing).
+        Result := FCollection.GetCachedBitmap(nm, ASizePx);
     2:
       // Borrowed: the font has no cache of its own, so the list keeps the glyphs it rendered.
-      Result := CachedGlyph(nm, ASizePx, GlyphInk(AInk));
+      Result := CachedGlyph(2, nm, ASizePx, GlyphInk(AInk));
   end;
 end;
 
@@ -1760,7 +2198,13 @@ function TTyCustomVirtualImageList.TakesHostInk(AIndex: Integer): Boolean;
 var
   nm: string;
 begin
-  Result := (FGlyphColor = TyGlyphColorDefault) and (ResolveSource(AIndex, nm) = 2);
+  if FGlyphColor <> TyGlyphColorDefault then Exit(False);
+  case ResolveSource(AIndex, nm) of
+    1: Result := FTintImages;
+    2: Result := True;
+  else
+    Result := False;
+  end;
 end;
 
 procedure TTyCustomVirtualImageList.Draw(ACanvas: TCanvas; AX, AY, AIndex: Integer;

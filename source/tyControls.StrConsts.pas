@@ -641,6 +641,13 @@ resourcestring
   rsTyUpDownAlreadyAssociated =
     '"%s" is already associated with the up-down "%s".';
 
+  { --- TTyVirtualImageList -----------------------------------------------------
+    Raised (EInvalidOperation) when Names is assigned in the Object Inspector while AutoFill
+    is on: the names are the collection's then, and an edit that silently snapped back would
+    look like a bug. }
+  rsTyVirtualImageListAutoFillNames =
+    'Names follows the Collection while AutoFill is True. Set AutoFill to False to edit Names.';
+
   // --- Design-time hints (shown in the IDE designer) ---
   rsTyGraphicControlOnForm =
     'The graphic control "%s" was placed directly on the form.'#10 +

@@ -28,8 +28,10 @@ unit tyControls.ImageDraw;
   * the ink. An icon-font glyph of our list has no colour of its own (GlyphColor left at
     TyGlyphColorDefault): it is drawn in AInk, the colour of the text the caller draws beside
     it for that row's state -- normal, selected, hot, disabled. Every draw here takes it, last
-    and optional, so the rule is written once: an image from a collection is never tinted, a
-    glyph whose list names a GlyphColor keeps that colour in every host, and without an ink
+    and optional, so the rule is written once: an image from a collection keeps its own colours
+    unless its list has TintImages (then it is a mask and takes the ink exactly as a glyph
+    does -- the list answers that through TakesHostInk, nothing here asks where an item came
+    from), a glyph whose list names a GlyphColor keeps that colour in every host, and without an ink
     (the default, and always for a baked list) such a glyph is opaque black. A glyph drawn in
     the ink is not faded by AGhosted as well -- the ink of an unavailable row is already its
     unavailable ink; where the row is ghosted and its text is not (a cut item), pass

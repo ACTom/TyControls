@@ -39,6 +39,7 @@ type
     FColl: TTyImageCollection;
     FList: TTyVirtualImageList;
     FAnnounced: Integer;
+    FAnnouncedWhileLoading: Boolean;
     FLinkFired: Integer;
     FCountWhenLinkFired: Integer;
     procedure AddImage(const AName: string; AColor: TBGRAPixel);
@@ -47,6 +48,7 @@ type
       what a stock LCL consumer gets; RenderIndex would ask the source and prove nothing. }
     function SlotArgb(AWidth, AIndex: Integer): Int64;
     procedure ListAnnounced(Sender: TObject);
+    procedure CollectionAnnounced(Sender: TObject);
     procedure LinkFired(Sender: TObject);
     procedure LinkAddsAName(Sender: TObject);
     function AddItem(const AName: string; AColor: TBGRAPixel): TTyImageItem;
@@ -71,7 +73,9 @@ type
     procedure InsertingAndDeletingKeepSlotsInStep;
     procedure AssigningTheSameNamesDoesNothing;
     procedure ANameAddedFromInsideARebuildGetsOneSlot;
-    { ...and the slots it keeps must still be right: every route that changes what a name draws.
+    { ...and the slots it keeps must still be right: every route that changes what a name draws,
+      seen AT ONCE -- the list observes its collection, so nothing else is done to the list
+      before the slot is read (#309; these used to add a name first to provoke the rebuild).
       Each test has only the affected name in the list, so no other route can rebuild it by luck. }
     procedure ReplacingAnImageRefreshesItsSlot;
     procedure NewPixelsOnAnItemRefreshItsSlot;
@@ -92,12 +96,96 @@ type
     procedure NoPixelBlobReachesTheLfm;
     procedure TheDesignerPositionSurvivesStreaming;
     procedure ItReportsTheLibraryVersion;
+    { #309: the list follows its collection. }
+    procedure AnEditedCollectionTellsTheConsumersOnce;
+    procedure AnImageUnderAnotherNameCostsNothing;
+    procedure ACollectionBatchIsHeardOnce;
+    procedure ALoadedCollectionIsHeardOnce;
+    procedure AFreedListLeavesTheCollection;
+    { #309: AutoFill. }
+    procedure AutoFillShowsTheWholeCollectionInOrder;
+    procedure AutoFillFollowsAnAddedImageWithoutARebuild;
+    procedure AutoFillFollowsARenameAndADelete;
+    procedure AutoFillPutsBackAWriteToNames;
+    procedure AutoFillRefusesNamesInTheDesigner;
+    procedure TurningAutoFillOffKeepsTheNames;
+    procedure AutoFillFollowsANewCollection;
+    procedure AFreshListStreamsNeitherNewProperty;
+    procedure AutoFillStreamsInsteadOfTheNames;
+    { #309: TintImages. }
+    procedure TintImagesRoundTrips;
+    procedure WithoutTintImagesAnImageKeepsItsColours;
+    procedure TintImagesDrawsAnImageInTheHostInk;
+    procedure TintImagesKeepsTheMaskAndATranslucentInkFadesIt;
+    procedure TintImagesAnswersTakesHostInk;
+    procedure TintImagesBakesInTheGlyphColorRule;
+    procedure ATintedImageFollowsTheCollection;
   end;
 
 implementation
 
 uses
   Forms;
+
+type
+  { A list as the form designer holds it. SetDesigning is protected on TComponent. }
+  TDesignedList = class(TTyVirtualImageList)
+  public
+    procedure EnterDesigner;
+  end;
+
+procedure TDesignedList.EnterDesigner;
+begin
+  SetDesigning(True);
+end;
+
+{ AComponent as .lfm text. }
+function StreamText(AComponent: TComponent): string;
+var
+  ms, asText: TMemoryStream;
+  txt: TStringList;
+begin
+  ms := TMemoryStream.Create;
+  asText := TMemoryStream.Create;
+  txt := TStringList.Create;
+  try
+    ms.WriteComponent(AComponent);
+    ms.Position := 0;
+    ObjectBinaryToText(ms, asText);
+    asText.Position := 0;
+    txt.LoadFromStream(asText);
+    Result := txt.Text;
+  finally
+    txt.Free;
+    asText.Free;
+    ms.Free;
+  end;
+end;
+
+{ ASource written and read back into ATarget (an existing instance: no class lookup). }
+procedure StreamInto(ASource, ATarget: TComponent);
+var
+  ms: TMemoryStream;
+begin
+  ms := TMemoryStream.Create;
+  try
+    ms.WriteComponent(ASource);
+    ms.Position := 0;
+    ms.ReadComponent(ATarget);
+  finally
+    ms.Free;
+  end;
+end;
+
+{ The pixel at the centre of a bitmap, $AARRGGBB. }
+function CentreArgb(ABmp: TBGRABitmap): Int64;
+var
+  px: TBGRAPixel;
+begin
+  px := ABmp.GetPixel(ABmp.Width div 2, ABmp.Height div 2);
+  Result := (Int64(px.alpha) shl 24) or (Int64(px.red) shl 16) or (Int64(px.green) shl 8)
+    or Int64(px.blue);
+end;
 
 var
   WidgetSetReady: Boolean = False;
@@ -147,6 +235,12 @@ begin
   Inc(FAnnounced);
 end;
 
+procedure TVirtualImageListBakedTest.CollectionAnnounced(Sender: TObject);
+begin
+  Inc(FAnnounced);
+  if csLoading in TComponent(Sender).ComponentState then FAnnouncedWhileLoading := True;
+end;
+
 procedure TVirtualImageListBakedTest.LinkFired(Sender: TObject);
 begin
   Inc(FLinkFired);
@@ -177,6 +271,7 @@ procedure TVirtualImageListBakedTest.SetUp;
 begin
   NeedWidgetSet;
   FAnnounced := 0;
+  FAnnouncedWhileLoading := False;
   FLinkFired := 0;
   FCountWhenLinkFired := -1;
   FColl := TTyImageCollection.Create(nil);
@@ -420,9 +515,10 @@ end;
 procedure TVirtualImageListBakedTest.ANameAddedFromInsideARebuildGetsOneSlot;
 var link: TChangeLink;
 begin
-  { A rebuild tells consumers from inside its Clear, with the slots empty and the names not yet
-    baked. A name added at that moment must wait for the fill that is already running: baked on
-    its own it would get a second slot from that fill and every later index would be off by one. }
+  { A consumer told about a rebuild may add a name from its handler. It used to be told from
+    inside the rebuild's Clear, with the fill still running; it is told at the end now (#309),
+    but either way the name must end up with exactly one slot: baked once by the fill and again
+    on its own, every later index would be off by one. }
   link := TChangeLink.Create;
   try
     link.OnChange := @LinkAddsAName;
@@ -440,10 +536,8 @@ procedure TVirtualImageListBakedTest.ReplacingAnImageRefreshesItsSlot;
 begin
   FList.Names.Text := 'red' + LineEnding + 'green';
   AddImage('red', BGRA(128, 0, 128, 255));
-  FList.Names.Add('blue');
-  AssertEquals('the replaced image', $FF800080, SlotArgb(16, 0));
+  AssertEquals('the replaced image, with nothing else done to the list', $FF800080, SlotArgb(16, 0));
   AssertEquals('the other slot', $FF00FF00, SlotArgb(16, 1));
-  AssertEquals('the added slot', $FF0000FF, SlotArgb(16, 2));
 end;
 
 procedure TVirtualImageListBakedTest.NewPixelsOnAnItemRefreshItsSlot;
@@ -456,7 +550,6 @@ begin
   finally
     bmp.Free;
   end;
-  FList.Names.Add('blue');
   AssertEquals('the item''s new pixels', $FF800080, SlotArgb(16, 0));
 end;
 
@@ -464,7 +557,6 @@ procedure TVirtualImageListBakedTest.RenamingAnImageBlanksTheOldName;
 begin
   FList.Names.Add('red');
   FColl.Images[0].ImageName := 'renamed';
-  FList.Names.Add('blue');
   AssertEquals('the old name has nothing to draw', 0, SlotArgb(16, 0) shr 24);
 end;
 
@@ -473,7 +565,6 @@ begin
   FList.Names.Add('renamed');
   AssertEquals('nothing is called that yet', 0, SlotArgb(16, 0) shr 24);
   FColl.Images[0].ImageName := 'renamed';
-  FList.Names.Add('blue');
   AssertEquals('the new name took the picture', $FFFF0000, SlotArgb(16, 0));
 end;
 
@@ -481,9 +572,8 @@ procedure TVirtualImageListBakedTest.DeletingAnImageBlanksItsSlot;
 begin
   FList.Names.Add('red');
   FColl.Images.Delete(0);
-  FList.Names.Add('blue');
   AssertEquals('the deleted image is gone', 0, SlotArgb(16, 0) shr 24);
-  AssertEquals('and the slot is still there', 2, FList.Count);
+  AssertEquals('and the slot is still there', 1, FList.Count);
 end;
 
 procedure TVirtualImageListBakedTest.AddingAResolutionRefreshesItsSlot;
@@ -491,7 +581,6 @@ begin
   FList.Names.Add('red');
   AssertEquals('48 stretches the one master', $FFFF0000, SlotArgb(48, 0));
   AddMaster('red', 64, BGRA(0, 0, 255, 255));
-  FList.Names.Add('green');
   AssertEquals('48 now scales down from the new master', $FF0000FF, SlotArgb(48, 0));
   AssertEquals('16 still picks the closer one', $FFFF0000, SlotArgb(16, 0));
 end;
@@ -507,7 +596,6 @@ begin
   FList.Names.Add('tie');
   AssertEquals('the first master wins', $FF800000, SlotArgb(16, 0));
   second.Index := first.Index;
-  FList.Names.Add('red');
   AssertEquals('the other one is first now', $FF008000, SlotArgb(16, 0));
 end;
 
@@ -534,7 +622,6 @@ begin
   src := AddItem('other', BGRA(128, 0, 128, 255));
   FList.Names.Add('red');
   FColl.Images[0].Assign(src);
-  FList.Names.Add('blue');
   AssertEquals('red lost its only master', 0, SlotArgb(16, 0) shr 24);
 end;
 
@@ -546,7 +633,6 @@ begin
   FList.Names.Add('green');
   AssertEquals('the original green wins for now', $FF00FF00, SlotArgb(16, 0));
   FColl.Images[0].Assign(src);
-  FList.Names.Add('blue');
   AssertEquals('the earlier master wins now', $FF800080, SlotArgb(16, 0));
 end;
 
@@ -554,6 +640,8 @@ procedure TVirtualImageListBakedTest.ClearingTheCollectionBlanksEverySlot;
 begin
   FList.Names.Text := 'red' + LineEnding + 'green';
   FColl.Clear;
+  AssertEquals('red is gone at once', 0, SlotArgb(16, 0) shr 24);
+  AssertEquals('green is gone at once', 0, SlotArgb(16, 1) shr 24);
   AddImage('blue', BGRA(0, 0, 255, 255));
   FList.Names.Add('blue');
   AssertEquals('red is gone', 0, SlotArgb(16, 0) shr 24);
@@ -566,7 +654,6 @@ begin
   FList.Names.Add('late');
   AssertEquals('nothing to draw yet', 0, SlotArgb(16, 0) shr 24);
   AddImage('late', BGRA(128, 0, 128, 255));
-  FList.Names.Add('red');
   AssertEquals('the image arrived', $FF800080, SlotArgb(16, 0));
 end;
 
@@ -691,6 +778,366 @@ begin
   { TCustomImageList publishes nothing at all, so this property had to be re-declared when the
     ancestry changed -- and its design-time editor separately re-registered. }
   AssertEquals(TyVersion, FList.Version);
+end;
+
+{ ---- #309: the list follows its collection ---------------------------------------------- }
+
+procedure TVirtualImageListBakedTest.AnEditedCollectionTellsTheConsumersOnce;
+var link: TChangeLink;
+begin
+  { What a control showing the list sees. Before #309 the slot stayed red until something
+    happened to the LIST, and nothing told the control; at design time that was "until the form
+    is reopened". Once: AddBitmap is a remove, an add, a rename and new pixels, and a consumer
+    told four times repaints four times. }
+  FList.Names.Text := 'red' + LineEnding + 'green';
+  link := TChangeLink.Create;
+  try
+    link.OnChange := @LinkFired;
+    FList.RegisterChanges(link);
+    AddImage('red', BGRA(128, 0, 128, 255));
+    FList.UnRegisterChanges(link);
+  finally
+    link.Free;
+  end;
+  AssertEquals('the consumer was told once', 1, FLinkFired);
+  AssertEquals('with the new picture already in the slot', 2, FCountWhenLinkFired);
+  AssertEquals('the slot', $FF800080, SlotArgb(16, 0));
+end;
+
+procedure TVirtualImageListBakedTest.AnImageUnderAnotherNameCostsNothing;
+var
+  link: TChangeLink;
+  before: Integer;
+begin
+  { The natural loop of filling a collection must not rebuild a list per image it does not even
+    show. }
+  FList.Names.Text := 'red';
+  before := FList.FillCount;
+  link := TChangeLink.Create;
+  try
+    link.OnChange := @LinkFired;
+    FList.RegisterChanges(link);
+    AddImage('other', BGRA(1, 2, 3, 255));
+    FList.UnRegisterChanges(link);
+  finally
+    link.Free;
+  end;
+  AssertEquals('no rebuild', before, FList.FillCount);
+  AssertEquals('nobody told', 0, FLinkFired);
+end;
+
+procedure TVirtualImageListBakedTest.ACollectionBatchIsHeardOnce;
+begin
+  FColl.AddHandlerOnChange(@ListAnnounced);
+  FColl.BeginUpdate;
+  try
+    AddImage('one', BGRA(1, 0, 0, 255));
+    AddImage('two', BGRA(2, 0, 0, 255));
+    FColl.Images[0].ImageName := 'renamed';
+    AssertEquals('nothing heard inside the bracket', 0, FAnnounced);
+  finally
+    FColl.EndUpdate;
+  end;
+  AssertEquals('one announcement for the batch', 1, FAnnounced);
+  FColl.RemoveHandlerOnChange(@ListAnnounced);
+end;
+
+procedure TVirtualImageListBakedTest.ALoadedCollectionIsHeardOnce;
+var
+  back: TTyImageCollection;
+begin
+  { Every item the reader delivers is a change; a list told per item while a form loads would
+    rebuild per item. }
+  back := TTyImageCollection.Create(nil);
+  try
+    back.AddHandlerOnChange(@CollectionAnnounced);
+    StreamInto(FColl, back);
+    AssertEquals('the images came through', 3, back.Count);
+    AssertEquals('heard once', 1, FAnnounced);
+    { After the load, from Loaded: an observer told mid-read would see a collection whose other
+      properties (and a descendant's) may not have arrived yet. }
+    AssertFalse('and not while the reader was still at it', FAnnouncedWhileLoading);
+  finally
+    back.Free;
+  end;
+end;
+
+procedure TVirtualImageListBakedTest.AFreedListLeavesTheCollection;
+var
+  other: TTyVirtualImageList;
+begin
+  { A list freed before its collection (a form closed, a list deleted in the designer) must not
+    stay on the collection's change list: the next edit would call into freed memory. }
+  other := TTyVirtualImageList.Create(nil);
+  other.Collection := FColl;
+  other.Names.Text := 'red';
+  other.Free;
+  FList.Names.Text := 'red';
+  AddImage('red', BGRA(128, 0, 128, 255));
+  AssertEquals('the edit still reaches the list that lives', $FF800080, SlotArgb(16, 0));
+end;
+
+{ ---- #309: AutoFill ------------------------------------------------------------------- }
+
+procedure TVirtualImageListBakedTest.AutoFillShowsTheWholeCollectionInOrder;
+begin
+  FList.AutoFill := True;
+  AssertEquals('every image', 'red' + LineEnding + 'green' + LineEnding + 'blue' + LineEnding,
+    FList.Names.Text);
+  AssertEquals('baked', 3, FList.Count);
+  AssertEquals('slot 0', $FFFF0000, SlotArgb(16, 0));
+  AssertEquals('slot 2', $FF0000FF, SlotArgb(16, 2));
+end;
+
+procedure TVirtualImageListBakedTest.AutoFillFollowsAnAddedImageWithoutARebuild;
+var before: Integer;
+begin
+  FList.AutoFill := True;
+  before := FList.FillCount;
+  AddImage('purple', BGRA(128, 0, 128, 255));
+  AssertEquals('the new image is the last name', 'purple', FList.NameOf(3));
+  AssertEquals('and has its slot', $FF800080, SlotArgb(16, 3));
+  AssertEquals('appended, not rebuilt', before, FList.FillCount);
+end;
+
+procedure TVirtualImageListBakedTest.AutoFillFollowsARenameAndADelete;
+begin
+  FList.AutoFill := True;
+  FColl.Images[0].ImageName := 'crimson';
+  AssertEquals('renamed in place', 'crimson', FList.NameOf(0));
+  AssertEquals('the slot still shows it', $FFFF0000, SlotArgb(16, 0));
+  FColl.Images.Delete(1);
+  AssertEquals('two left', 2, FList.Names.Count);
+  AssertEquals('the rest moved up', 'blue', FList.NameOf(1));
+  AssertEquals('and so did its slot', $FF0000FF, SlotArgb(16, 1));
+end;
+
+procedure TVirtualImageListBakedTest.AutoFillPutsBackAWriteToNames;
+var
+  other: TStringList;
+begin
+  { Names belongs to the collection while AutoFill is on; a write in code is not an error, it
+    just does not stick. }
+  FList.AutoFill := True;
+  FList.Names.Add('stray');
+  AssertEquals('the add did not stick', 3, FList.Names.Count);
+  AssertEquals('no stray name', -1, FList.IndexOf('stray'));
+  other := TStringList.Create;
+  try
+    other.Text := 'x';
+    FList.Names := other;
+  finally
+    other.Free;
+  end;
+  AssertEquals('an assignment in code is ignored', 'red', FList.NameOf(0));
+  AssertEquals('and the slots are the collection''s', 3, FList.Count);
+end;
+
+procedure TVirtualImageListBakedTest.AutoFillRefusesNamesInTheDesigner;
+var
+  dl: TDesignedList;
+  other: TStringList;
+  raised: Boolean;
+begin
+  dl := TDesignedList.Create(nil);
+  other := TStringList.Create;
+  try
+    dl.EnterDesigner;
+    dl.Collection := FColl;
+    dl.AutoFill := True;
+    other.Text := 'x';
+    raised := False;
+    try
+      dl.Names := other;   // what the Object Inspector's Names editor does
+    except
+      on E: EInvalidOperation do
+      begin
+        raised := True;
+        AssertTrue('the message says what to do: ' + E.Message, Pos('AutoFill', E.Message) > 0);
+      end;
+    end;
+    AssertTrue('refused out loud in the designer', raised);
+    AssertEquals('and the names stayed', 'red', dl.NameOf(0));
+  finally
+    other.Free;
+    dl.Free;
+  end;
+end;
+
+procedure TVirtualImageListBakedTest.TurningAutoFillOffKeepsTheNames;
+begin
+  FList.AutoFill := True;
+  FList.AutoFill := False;
+  AssertEquals('the filled names stay', 3, FList.Names.Count);
+  AddImage('later', BGRA(1, 2, 3, 255));
+  AssertEquals('and no longer follow', 3, FList.Names.Count);
+  FList.Name := 'Icons';
+  AssertTrue('they are the list''s own now, so they are written',
+    Pos('Names.Strings', StreamText(FList)) > 0);
+end;
+
+procedure TVirtualImageListBakedTest.AutoFillFollowsANewCollection;
+var
+  coll2: TTyImageCollection;
+  bmp: TBGRABitmap;
+begin
+  FList.AutoFill := True;
+  coll2 := TTyImageCollection.Create(nil);
+  try
+    bmp := TBGRABitmap.Create(32, 32, BGRA(10, 20, 30, 255));
+    try
+      coll2.AddBitmap('only', bmp);
+    finally
+      bmp.Free;
+    end;
+    FList.Collection := coll2;
+    AssertEquals('the new collection''s names', 'only' + LineEnding, FList.Names.Text);
+    AssertEquals('baked', $FF0A141E, SlotArgb(16, 0));
+    FList.Collection := nil;
+    AssertEquals('no collection, no names', 0, FList.Names.Count);
+  finally
+    coll2.Free;
+  end;
+end;
+
+procedure TVirtualImageListBakedTest.AFreshListStreamsNeitherNewProperty;
+var
+  fresh: TTyVirtualImageList;
+  s: string;
+begin
+  fresh := TTyVirtualImageList.Create(nil);
+  try
+    fresh.Name := 'Icons';
+    s := StreamText(fresh);
+    AssertTrue('no AutoFill line: ' + s, Pos('AutoFill', s) = 0);
+    AssertTrue('no TintImages line: ' + s, Pos('TintImages', s) = 0);
+  finally
+    fresh.Free;
+  end;
+end;
+
+procedure TVirtualImageListBakedTest.AutoFillStreamsInsteadOfTheNames;
+var
+  src, back: TTyVirtualImageList;
+  s: string;
+begin
+  FList.Name := 'Icons';
+  FList.AutoFill := True;
+  s := StreamText(FList);
+  AssertTrue('AutoFill is written: ' + s, Pos('AutoFill = True', s) > 0);
+  AssertTrue('the names are not -- the collection is their record: ' + s, Pos('Names', s) = 0);
+
+  { Read back over a list that already knows the collection: the reference fix-up of a real form
+    is not what is under test. }
+  src := TTyVirtualImageList.Create(nil);
+  back := TTyVirtualImageList.Create(nil);
+  try
+    src.Name := 'Icons';
+    src.AutoFill := True;
+    back.Collection := FColl;
+    StreamInto(src, back);
+    AssertTrue('AutoFill came back', back.AutoFill);
+    AssertEquals('and filled the names at Loaded', 3, back.Names.Count);
+    AssertEquals('once', 1, back.FillCount);
+  finally
+    back.Free;
+    src.Free;
+  end;
+end;
+
+{ ---- #309: TintImages ------------------------------------------------------------------ }
+
+procedure TVirtualImageListBakedTest.TintImagesRoundTrips;
+var
+  back: TTyVirtualImageList;
+begin
+  FList.Name := 'Icons';
+  FList.TintImages := True;
+  AssertTrue('written', Pos('TintImages = True', StreamText(FList)) > 0);
+  back := TTyVirtualImageList.Create(nil);
+  try
+    StreamInto(FList, back);
+    AssertTrue('read back', back.TintImages);
+  finally
+    back.Free;
+  end;
+end;
+
+procedure TVirtualImageListBakedTest.WithoutTintImagesAnImageKeepsItsColours;
+begin
+  FList.Names.Text := 'red';
+  AssertEquals('its own colour, whatever the host''s ink', $FFFF0000,
+    CentreArgb(FList.CachedIndex(0, 16, TTyColor($FF00FF00))));
+  AssertFalse('so it does not take the ink', FList.TakesHostInk(0));
+end;
+
+procedure TVirtualImageListBakedTest.TintImagesDrawsAnImageInTheHostInk;
+var
+  bmp: TBGRABitmap;
+begin
+  FList.Names.Text := 'red';
+  FList.TintImages := True;
+  AssertEquals('drawn in the ink', $FF00FF00,
+    CentreArgb(FList.CachedIndex(0, 16, TTyColor($FF00FF00))));
+  AssertEquals('a second ink, a second picture', $FF0000FF,
+    CentreArgb(FList.CachedIndex(0, 16, TTyColor($FF0000FF))));
+  bmp := FList.RenderIndex(0, 24, TTyColor($FF102030));
+  try
+    AssertEquals('RenderIndex too', $FF102030, CentreArgb(bmp));
+  finally
+    bmp.Free;
+  end;
+  AssertEquals('the collection''s own render is untouched', $FFFF0000,
+    CentreArgb(FColl.GetCachedBitmap('red', 16)));
+end;
+
+procedure TVirtualImageListBakedTest.TintImagesKeepsTheMaskAndATranslucentInkFadesIt;
+begin
+  AddImage('half', BGRA(255, 0, 0, 128));
+  FList.Names.Text := 'half';
+  FList.TintImages := True;
+  AssertEquals('the mask''s alpha, the ink''s colour', $8000FF00,
+    CentreArgb(FList.CachedIndex(0, 16, TTyColor($FF00FF00))));
+  { A ghosted row passes its ink at reduced alpha (TyGhostInk); the mask fades with it, as a
+    font glyph drawn in that ink does. 128 * 96 / 255 = 48. }
+  AssertEquals('a translucent ink fades it', $3000FF00,
+    CentreArgb(FList.CachedIndex(0, 16, TTyColor($6000FF00))));
+end;
+
+procedure TVirtualImageListBakedTest.TintImagesAnswersTakesHostInk;
+begin
+  FList.Names.Text := 'red' + LineEnding + 'nope';
+  FList.TintImages := True;
+  AssertTrue('a collection image takes the ink', FList.TakesHostInk(0));
+  AssertFalse('a name that draws nothing does not', FList.TakesHostInk(1));
+  FList.GlyphColor := TTyColor($FF123456);
+  AssertFalse('a named GlyphColor wins over the host', FList.TakesHostInk(0));
+  AssertEquals('and is what it is drawn in', $FF123456,
+    CentreArgb(FList.CachedIndex(0, 16, TTyColor($FF00FF00))));
+end;
+
+procedure TVirtualImageListBakedTest.TintImagesBakesInTheGlyphColorRule;
+begin
+  FList.Names.Text := 'red';
+  FList.TintImages := True;
+  AssertEquals('no host on the baked side: opaque black, never invisible', $FF000000,
+    SlotArgb(16, 0));
+  FList.GlyphColor := TTyColor($FF0000FF);
+  AssertEquals('a GlyphColor is baked in', $FF0000FF, SlotArgb(16, 0));
+  FList.TintImages := False;
+  AssertEquals('off again: its own colours', $FFFF0000, SlotArgb(16, 0));
+end;
+
+procedure TVirtualImageListBakedTest.ATintedImageFollowsTheCollection;
+begin
+  { The tinted copy is this list's cache, not the collection's: it has to notice the collection
+    moving under it. Only the alpha of a mask survives the tint, so that is what changes here. }
+  FList.Names.Text := 'red';
+  FList.TintImages := True;
+  AssertEquals('opaque', $FF00FF00, CentreArgb(FList.CachedIndex(0, 16, TTyColor($FF00FF00))));
+  AddImage('red', BGRA(255, 0, 0, 64));
+  AssertEquals('the new mask', $4000FF00,
+    CentreArgb(FList.CachedIndex(0, 16, TTyColor($FF00FF00))));
 end;
 
 initialization
