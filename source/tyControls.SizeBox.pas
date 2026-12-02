@@ -20,6 +20,7 @@ type
     FDragging: Boolean;
     FMouseStart: TPoint;   // mouse SCREEN position at drag start (1:1 follow)
     FStartW, FStartH: Integer;
+    FIdleCursor: TTyCursorLoan;   // #315: the ordinary cursor while the grip cannot resize
     procedure SetTarget(AValue: TControl);
     function ResolveTarget: TControl;   // FTarget, else owner form, else Parent
   protected
@@ -35,6 +36,13 @@ type
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
   public
     constructor Create(AOwner: TComponent); override;
+    { #315: whether a drag would resize anything. False when the target is a form that cannot
+      be resized -- a TTyForm with Resizable False or placed on another control, an LCL form
+      whose BorderStyle is not bsSizeable / bsSizeToolWin, any maximized form -- and then the
+      grip draws no dots, shows the ordinary cursor and ignores a drag, as the status bar's grip
+      does. A target that is not a form (a panel) is always resized; the designer shows the
+      grip as it is. }
+    function GripActive: Boolean;
     { The control resized by dragging the grip. When nil, the grip resizes the owner
       form (if the owner is a TCustomForm) or, failing that, the Parent control. }
     property Target: TControl read FTarget write SetTarget;
@@ -112,7 +120,8 @@ function TySizeApplyDelta(AStartW, AStartH, ADx, ADy, AMinW, AMinH: Integer): TS
 implementation
 
 uses
-  tyControls.Css.Values;   // TyMix / TyLighten / TyDarken (derive 3D grip colours)
+  tyControls.Css.Values,   // TyMix / TyLighten / TyDarken (derive 3D grip colours)
+  tyControls.Form;         // TTyForm.Resizable / IsEmbedded (#315)
 
 const
   GripDotLogical  = 2;   // dot side, logical px (square dot, like the Windows grip)
@@ -226,12 +235,32 @@ begin
   Result := Parent;
 end;
 
+function TTyCustomSizeBox.GripActive: Boolean;
+var
+  tgt: TControl;
+  f: TCustomForm;
+begin
+  Result := True;
+  if csDesigning in ComponentState then Exit;
+  tgt := ResolveTarget;
+  if not (tgt is TCustomForm) then Exit;
+  f := TCustomForm(tgt);
+  if f.WindowState = wsMaximized then Exit(False);
+  { A TTyForm's LCL BorderStyle is always bsNone; whether it resizes is its own Resizable, and a
+    form placed on another control has no window edges at all (#314). }
+  if f is TTyForm then
+    Result := TTyForm(f).Resizable and not TTyForm(f).IsEmbedded
+  else
+    Result := f.BorderStyle in [bsSizeable, bsSizeToolWin];
+end;
+
 procedure TTyCustomSizeBox.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   tgt: TControl;
 begin
   inherited MouseDown(Button, Shift, X, Y);
   if Button <> mbLeft then Exit;
+  if not GripActive then Exit;   // #315: a form that cannot be resized is not
   if not TySizeGripHit(ClientRect, Font.PixelsPerInch, Point(X, Y)) then Exit;
   tgt := ResolveTarget;
   if tgt = nil then Exit;
@@ -251,6 +280,10 @@ var
   minW, minH: Integer;
 begin
   inherited MouseMove(Shift, X, Y);
+  { #315: Cursor (crSizeNWSE unless the application set another) says "drag me"; while the grip
+    cannot resize, the ordinary cursor is lent instead and Cursor is given back once it can. }
+  if not FDragging then
+    TyLendCursor(Self, FIdleCursor, not GripActive, crDefault);
   if not FDragging then Exit;
   // If the left button is no longer held (a stolen/missed MouseUp — capture theft, modal, Alt+Tab),
   // stop dragging instead of resizing under a released cursor on later button-less hover moves.
@@ -310,7 +343,11 @@ begin
     hi := Default(TTyFill); hi.Kind := tfkSolid; hi.Color := hiColor;
     lo := Default(TTyFill); lo.Kind := tfkSolid; lo.Color := loColor;
 
-    dots := TySizeGripDots(Rect(0, 0, W, H), APPI);
+    // #315: a grip that cannot resize its form shows no grip, as the status bar's does
+    if GripActive then
+      dots := TySizeGripDots(Rect(0, 0, W, H), APPI)
+    else
+      dots := nil;
     // Paint the shadow dot first (offset by 1 device px down-right), then the highlight
     // body on top — the offset is what gives each dot its engraved 3D read.
     for i := 0 to High(dots) do

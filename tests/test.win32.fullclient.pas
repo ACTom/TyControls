@@ -520,6 +520,8 @@ begin
   AssertEquals('restored: the form''s edge', HTRIGHT, RightMid(f.Handle));
   f.Resizable := False;
   AssertTrue('fixed: the form answers no edge code', RightMid(f.Handle) in [HTCLIENT, HTCAPTION]);
+  // a fixed window's child keeps its edge pixels: its own cursor and its own clicks there
+  AssertTrue('fixed: the child keeps the edge', HTTRANSPARENT <> RightMid(p.Handle));
 end;
 
 procedure TWin32FullClientTest.TestDestroyingTheFormLeavesNoHook;
