@@ -119,6 +119,14 @@ msgstr "排序列表头高亮"
 msgid "Header icon"
 msgstr "列头图标"
 
+#: tmainform.chkcellhover.caption
+msgid "Cell hover"
+msgstr "单元格悬停"
+
+#: tmainform.lblcellhoverhint.caption
+msgid "Move over a data cell"
+msgstr "将鼠标移到数据单元格上"
+
 #: tmainform.btncellcolor.caption
 msgid "Colour this cell"
 msgstr "本格上色"

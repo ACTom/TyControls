@@ -6,7 +6,7 @@ unit umain;
 
     1. 基础与虚拟化 —— 冻结列/固定行、行号槽、汇总带、百万行、稀疏存储、hover、导航
     2. 外观         —— 斑马纹、格线四态与线宽、逐格持久底色、逐格边框、条件着色钩子、
-                        表头自绘钩子、列头图标、换行与自动行高
+                        表头自绘钩子、列头图标、单元格悬停、换行与自动行高
     3. 排序·筛选   —— 多列排序与顺位徽标、列级排序方式、空值位置、大小写、
                         条件类型化过滤与漏斗激活态、内嵌筛选行、物理排序
        树形列       —— 四层的树(大区 › 国家 › 城市 › 门店)、树线三态与线型、
@@ -78,11 +78,11 @@ type
     BtnSaveLayout, BtnLoadLayout: TTyButton;
 
     PgLook: TTyTabSheet;
-    LblLookHint, LblLines, LblLineW, LblLookTip: TTyLabel;
+    LblLookHint, LblLines, LblLineW, LblLookTip, LblCellHoverHint: TTyLabel;
     TbLook1, TbLook2: TTyPanel;
     GridLook: TTyStringGrid;
     ChkZebra, ChkCondColor, ChkCellBorder, ChkHdrHilite, ChkHdrIcons,
-      ChkWordWrap: TTyCheckBox;
+      ChkCellHover, ChkWordWrap: TTyCheckBox;
     CbLines: TTyComboBox;
     SpLineWidth: TTySpinEdit;
     BtnCellColor, BtnCellUncolor, BtnRowColor, BtnAutoFitRows,
@@ -204,6 +204,7 @@ type
 
     { 页 2 }
     procedure ChkLookChange(Sender: TObject);
+    procedure ChkCellHoverChange(Sender: TObject);
     procedure CbLinesChange(Sender: TObject);
     procedure SpLineWidthChange(Sender: TObject);
     procedure BtnCellColorClick(Sender: TObject);
@@ -1124,6 +1125,14 @@ begin
     TTyColumn(GridLook.Header.Columns.Items[cAmount]).ImageIndex := -1;
 
   GridLook.Invalidate;
+end;
+
+procedure TMainForm.ChkCellHoverChange(Sender: TObject);
+begin
+  if ChkCellHover.Checked then
+    GridLook.StyleOverride := '--grid-hover: cell'
+  else
+    GridLook.StyleOverride := '--grid-hover: none';
 end;
 
 procedure TMainForm.CbLinesChange(Sender: TObject);
