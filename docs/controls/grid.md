@@ -42,6 +42,7 @@ end;
 | `FixedRows` | 冻结在顶部的数据行数(列头带另计) |
 | `ShowIndicator` / `IndicatorWidth` | 最左侧的行号/行头槽 |
 | `GridLines` | 单元格格线。颜色取 `TyGridLine`,主题没定义则退回本体 `border-color` |
+| `StyleOverride` | 在对象查看器中填入 `--grid-hover: none`，即可关闭这张表的正文悬停高亮 |
 | `Cells[列, 行]` | **稀疏**存储:只有写过的格才占内存;写空串即删除该条目 |
 | `Objects[列, 行]` | 挂在这一格上的任意对象("这一行是哪条记录")。网格**不拥有**它:不释放、不复制、不流式化;设 `nil` 即取下。排序 / 插删行 / 换行 / 拖行都带着它走。**不进撤销栈** —— 见下面《对象槽与撤销》 |
 | `Cols[列]` / `Rows[行]` | 整列 / 整行的 `TStrings` **活视图**(可读可写、可赋值)。`Memo.Lines := Grid.Cols[2]`、`Grid.Rows[3] := MyList`、`Rows[r].CommaText` 都能用。赋值**不改网格结构**,见下面《整行整列赋值》 |
@@ -273,6 +274,10 @@ TyGridButton                按钮单元格(:hover / :active)
 `StyleOverride` 里写同样的名字。表格线、表头分隔线、排序标记、悬停范围、焦点框、冻结线和阴影
 也都有令牌,完整列表见 [tycss 参考 §3.7](../tycss-reference.md#37-数据表格)。树形列的线和展开符号用
 `--grid-tree-*`,组尾行用 `--grid-group-footer-*`,见下面《树形列》《分组与汇总》。
+
+正文悬停范围由 `--grid-hover` 控制，支持 `cell`、`row`、`column`、`cross` 和 `none`。
+也可以在代码中设置 `Grid.StyleOverride := '--grid-hover: none';`，或将这条声明追加到已有的 `StyleOverride`。
+`none` 会关闭普通单元格和按钮单元格的悬停样式。列头分段高亮由 `Header.Options` 中的 `hoHotTrack` 控制。
 
 基层(`themes/light.tycss`)已给全套键,所以**新皮肤一条网格规则都不写也能正常显示**。
 
