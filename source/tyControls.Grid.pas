@@ -1004,17 +1004,15 @@ type
       上一帧的完整表面。滚动时正文那一大块像素是可以整体平移复用的,
       只有露出来的那一条带需要重画。
 
-      安全性靠**默认作废**保证:Invalidate 一律把表面作废,只有滚动那一条
-      路径在调完 Invalidate 之后重新点亮它。于是任何我没想到的失效点
-      (改数据、换主题、hover、选区……)都天然走整幅重画,不会留下陈旧像素。 }
+       Invalidate makes the entire surface stale. A scroll or a paint of known regions
+       can reuse it by asking for paint through its own path. }
     FSurface:          TBGRABitmap;
     FSurfaceFresh:     Boolean;
     FSurfacePendingDy: Integer;
-    { #255: the cells an application named to be painted again while the picture above was
-      still good. Ranges of columns and DATA rows, both ends counted; they become rectangles
-      when the paint comes, after a scroll has moved the picture. An Invalidate makes the
-      whole picture stale, and then these mean nothing. }
+    { #255: ranges of columns and data rows, both ends counted. The regions become client
+      rectangles at paint time, after any pending scroll has moved the surface. }
     FDirtyCells:       TTyRectArray;
+    FDirtyHeader:      Boolean;
     FCellPaintFrames:  Integer;
     FCellPaintBands:   Integer;
     { 批量更新锁。宿主往表里灌数据时,每写一格都 Invalidate 一次:
@@ -1238,9 +1236,10 @@ type
     { 该格状态组合在缓存里的槽位(顺带把基础外观算好)。 }
     function CellStyleSlot(ACol, ARow: Integer): Integer;
     procedure ResetCellStyleCache;
-    { 鼠标所在格换了没有;换了就重绘(**换格才重绘** —— 每像素都重绘会把
-      大表拖垮,而且鼠标一动就满屏闪)。 }
     procedure UpdateHoverCell(X, Y: Integer);
+    procedure SetHoverTarget(ACol, ARow, AHeaderCol: Integer; ARepaint: Boolean = True);
+    function HeaderPaintRect: TRect;
+    procedure InvalidateRegions(const ACells: TTyRectArray; AHeader: Boolean);
     { 指针形状跟着"这里能不能拖"走。**必须与命中判定同源** ——
       指针承诺了能拖就得真能拖,否则用户会对着一个假暗示较劲。
       (ListView / TreeView 早就这么做了,网格一直漏着。) }
@@ -6400,25 +6399,74 @@ begin
   { 列头段的 hover 与格的 hover 一起在这里算 —— 两处各算一遍迟早对不上,
     而它们本来就是同一次命中判定的两个答案。 }
   if hit.Part = ghpHeader then hc := hit.Col else hc := -1;
-  if (c = FHoverCol) and (r = FHoverRow) and (hc = FHoverHeaderCol) then
-    Exit;   { 同一格:不重绘 }
-  FHoverCol := c;
-  FHoverRow := r;
-  FHoverHeaderCol := hc;
-  Invalidate;
+  SetHoverTarget(c, r, hc);
+end;
+
+procedure TTyCustomGrid.SetHoverTarget(ACol, ARow, AHeaderCol: Integer; ARepaint: Boolean);
+var
+  oldCol, oldRow, oldHeaderCol: Integer;
+  repaintRow, repaintCol, repaintHeader: Boolean;
+  cells: TTyRectArray;
+
+  procedure AddCellRange(const ARange: TRect);
+  var
+    n: Integer;
+  begin
+    n := Length(cells);
+    SetLength(cells, n + 1);
+    cells[n] := ARange;
+  end;
+
+  procedure AddBodyRanges(C, R: Integer);
+  begin
+    if (C < 0) or (R < 0) or (C >= FHeader.Columns.Count) or (R >= FRowCount) then Exit;
+    if repaintRow then AddCellRange(Rect(0, R, FHeader.Columns.Count - 1, R));
+    if repaintCol then AddCellRange(Rect(C, 0, C, MaxInt));
+    { A button's own hover follows the pointer even within an already highlighted row or column. }
+    if not (repaintRow or repaintCol) and
+      ((FHoverKind = ghkCell) or (CellDisplayOf(C, R) = gcdButton)) then
+      AddCellRange(Rect(C, R, C, R));
+  end;
+
+begin
+  oldCol := FHoverCol;
+  oldRow := FHoverRow;
+  oldHeaderCol := FHoverHeaderCol;
+  FHoverCol := ACol;
+  FHoverRow := ARow;
+  FHoverHeaderCol := AHeaderCol;
+  if not ARepaint then Exit;
+
+  cells := nil;
+  if (FHoverKind <> ghkNone) and ((oldCol <> ACol) or (oldRow <> ARow)) then
+  begin
+    repaintRow := (oldRow <> ARow) and (FHoverKind in [ghkRow, ghkCross]);
+    repaintCol := (oldCol <> ACol) and (FHoverKind in [ghkColumn, ghkCross]);
+    AddBodyRanges(oldCol, oldRow);
+    AddBodyRanges(ACol, ARow);
+  end;
+  repaintHeader := (oldHeaderCol <> AHeaderCol) and ((hoHotTrack in FHeader.Options) or
+    ((hoShowSortGlyphs in FHeader.Options) and
+      SameText(Trim(StyleToken('--sort-glyph-unsorted', 'none')), 'hover')));
+  InvalidateRegions(cells, repaintHeader);
+end;
+
+function TTyCustomGrid.HeaderPaintRect: TRect;
+begin
+  Result := Rect(0, 0, ClientWidth, 0);
+  if hoVisible in FHeader.Options then
+    Result.Bottom := Min(ClientHeight, GroupBandHeightPx + HeaderHeightPx);
 end;
 
 procedure TTyCustomGrid.CMMouseLeave(var Msg: TLMessage);
+var
+  wasHover: Boolean;
 begin
+  wasHover := FHover;
   inherited;
   TyLendCursor(Self, FHoverCursor, False, crDefault);
-  if (FHoverCol >= 0) or (FHoverRow >= 0) or (FHoverHeaderCol >= 0) then
-  begin
-    FHoverCol := -1;
-    FHoverRow := -1;
-    FHoverHeaderCol := -1;    { 漏了这一句,鼠标离开控件时列头会一直亮着 }
-    Invalidate;
-  end;
+  { MouseLeave already invalidates for the control-wide :hover state. }
+  SetHoverTarget(-1, -1, -1, not wasHover or FHover);
 end;
 
 procedure TTyCustomGrid.CMBiDiModeChanged(var Msg: TLMessage);
@@ -6443,9 +6491,6 @@ begin
   FSurfacePendingDy := 0;
 end;
 
-{ **默认作废**:任何 Invalidate 都让持久表面失效。
-  只有 ScrollVerticallyBy 会在调完 Invalidate 之后把它重新点亮 ——
-  这个方向的默认值让"忘了失效"变成不可能,代价只是某些本可复用的帧退回整幅重画。 }
 { 双击。**先看落在哪** —— 从前 TTyStringGrid.DblClick 无条件进编辑,
   于是在行号槽/列头/末行以下空白处双击,光标格都会莫名开始编辑。 }
 procedure TTyCustomGrid.DblClick;
@@ -6807,13 +6852,9 @@ begin
 end;
 
 procedure TTyCustomGrid.InvalidateRange(const ARange: TRect);
-const
-  { Past this many places waiting, one paint of everything is the cheaper answer. }
-  MaxWaiting = 64;
 var
   r: TRect;
-  one, rects: TTyRectArray;
-  i, n: Integer;
+  cells: TTyRectArray;
 begin
   { The range as it lies in the grid: either way round, and its columns no further than the
     grid's first and last -- the loop over them is as long as the range says, and InvalidateRow
@@ -6824,35 +6865,55 @@ begin
   if r.Right > FHeader.Columns.Count - 1 then r.Right := FHeader.Columns.Count - 1;
   if r.Left > r.Right then Exit;   { it names no column of this grid }
   { Its rows need no such care: the rows in view are asked whether they are in it. }
+  cells := TTyRectArray.Create(r);
+  InvalidateRegions(cells, False);
+end;
 
-  { No picture to paint into, or one that is not to be trusted: the whole grid, as before.
-    A cell that spans rows is painted from the row it starts in, which a strip of a later
-    row does not reach (the scroll's strip takes MaxRowSpanHint rows more for the same
-    reason); a grid that has any is painted whole. }
-  if (not FSurfaceFresh) or (FUpdateCount > 0) or (Length(FDirtyCells) >= MaxWaiting)
-     or (MaxRowSpanHint > 1) then
+procedure TTyCustomGrid.InvalidateRegions(const ACells: TTyRectArray; AHeader: Boolean);
+const
+  MaxWaiting = 64;
+var
+  rects: TTyRectArray;
+  headerRect: TRect;
+  i, n: Integer;
+begin
+  if (Length(ACells) = 0) and not AHeader then Exit;
+
+  { Rows inside a vertical merge are painted from the merge's first row. Use the whole
+    grid for those cells, for an invalid surface, or when too many ranges are pending. }
+  if (not FSurfaceFresh) or (FUpdateCount > 0) or ((Length(ACells) > 0) and
+    ((Length(FDirtyCells) + Length(ACells) > MaxWaiting) or (MaxRowSpanHint > 1))) then
   begin
     Invalidate;
     Exit;
   end;
 
-  { Is any of it in view? One reading of the geometry for all the cells asked about. }
-  SetLength(one, 1);
-  one[0] := r;
-  FMetricsCache := GridMetrics;
-  FMetricsCached := True;
-  try
-    rects := RectsOfNamedCells(one, FMetricsCache);
-  finally
-    FMetricsCached := False;
+  if Length(ACells) > 0 then
+  begin
+    FMetricsCache := GridMetrics;
+    FMetricsCached := True;
+    try
+      rects := RectsOfNamedCells(ACells, FMetricsCache);
+    finally
+      FMetricsCached := False;
+    end;
+    if Length(rects) > 0 then
+    begin
+      n := Length(FDirtyCells);
+      SetLength(FDirtyCells, n + Length(ACells));
+      for i := 0 to High(ACells) do
+        FDirtyCells[n + i] := ACells[i];
+    end;
   end;
-  if Length(rects) = 0 then Exit;   { nothing of it is shown: nothing to paint }
-
-  n := Length(FDirtyCells);
-  SetLength(FDirtyCells, n + 1);
-  FDirtyCells[n] := r;
-  { A paint, asked for without calling the picture stale -- past the override, as a scroll
-    asks for its own -- and of those rectangles only. }
+  if AHeader and not FDirtyHeader then
+  begin
+    headerRect := HeaderPaintRect;
+    if not IsRectEmpty(headerRect) then
+    begin
+      FDirtyHeader := True;
+      AskToPaint(headerRect);
+    end;
+  end;
   for i := 0 to High(rects) do
     AskToPaint(rects[i]);
 end;
@@ -6954,7 +7015,8 @@ begin
     满屏按钮会集体变成按下态(勾选框那次就是这么栽的)。 }
   st := [];
   if (ACol = FPressedBtnCol) and (ARow = FPressedBtnRow) then Include(st, tysActive)
-  else if (ACol = FHoverCol) and (ARow = FHoverRow) then Include(st, tysHover);
+  else if (FHoverKind <> ghkNone) and (ACol = FHoverCol) and (ARow = FHoverRow) then
+    Include(st, tysHover);
 
   bS := PartStyle('TyGridButton', StyleClass, st);
   if tpBackground in bS.Present then
@@ -8424,6 +8486,7 @@ var
   slot: Integer;   { 绘制槽位 }
   first, last, row, i, x, hw, vw, hHalf, vHalf, hOn, hOff, vOn, vOff, x0, x1, l, y0: Integer;
   r: TRect;
+  lineMetrics: TTyGridMetrics;
   base: TTyColor;
   hLine, vLine: TBGRAPixel;
   col: TTyColumn;
@@ -8499,14 +8562,25 @@ begin
   { 横线:每一可见行的下沿。只走绘制槽位 —— 百万行的表在这里也只画几十条。
     每条线都裁到它那一行所属的带,否则滚到冻结带底下的行会把线画进冻结带里
     (单元格内容靠 CellVisibleRect 挡住了,线这条路径没有)。 }
-  if (hw > 0) and TyGridDrawSlots(M, first, last) then
-    for slot := first to last do
+  if hw > 0 then
+  begin
+    lineMetrics := M;
+    { A thick rule can cross a row boundary into the dirty rectangle. Include the
+      neighboring rows when finding horizontal rules while keeping the bitmap clip. }
+    if (hw > 1) and (M.ClipBottom > M.ClipTop) and (M.ClipBottom > TyGridHeaderH(M)) then
     begin
-      row := TyGridRowAtSlot(slot, M);
-      if row < 0 then Continue;
-      r := TyGridRowRect(row, M);
-      DrawInRowBand(P, row, M, @DrawOneRowLine);
+      Dec(lineMetrics.ClipTop, hw - hHalf - 1);
+      Inc(lineMetrics.ClipBottom, hHalf);
     end;
+    if TyGridDrawSlots(lineMetrics, first, last) then
+      for slot := first to last do
+      begin
+        row := TyGridRowAtSlot(slot, lineMetrics);
+        if row < 0 then Continue;
+        r := TyGridRowRect(row, M);
+        DrawInRowBand(P, row, M, @DrawOneRowLine);
+      end;
+  end;
 
   { 竖线:每一可见列的右缘。位置走 ColumnLeftPx(列轴唯一出处),
     绝不另算 —— 否则线会和单元格边界差一像素。 }
@@ -10031,7 +10105,7 @@ var
   M: TTyGridMetrics;
   fastDy, bodyTop, seamPos, sc, edge, edgeTop, edgeBottom: Integer;
   seamR: TRect;
-  canFast: Boolean;
+  canFast, dirtyHeader: Boolean;
   corners: TTyCorners;
   named: TTyRectArray;
 
@@ -10076,22 +10150,32 @@ var
     P.Bitmap.ClipRect := oldClip;
   end;
 
-  { #255: the cells the application named, where they stand in this frame. Each rectangle is
-    emptied first and then painted as a band: what a whole repaint does to the whole picture,
-    done to that rectangle, so the pixels come out the same whatever the theme lets through. }
-  procedure PaintNamedCells;
+  procedure RepaintRect(const ARect: TRect);
+  begin
+    FSurface.FillRect(P.Dev(ARect), BGRAPixelTransparent, dmSet);
+    PaintBand(ARect);
+  end;
+
+  { Repaint each region over a cleared surface so translucent styles have the same pixels
+    as in a whole repaint. Resolve the named cells at their current scrolled positions. }
+  procedure PaintDirtyRegions;
   var
     rects: TTyRectArray;
+    headerRect: TRect;
     i: Integer;
   begin
+    if dirtyHeader then
+    begin
+      headerRect := HeaderPaintRect;
+      if not IsRectEmpty(headerRect) then RepaintRect(headerRect);
+    end;
     if Length(named) = 0 then Exit;
     M.ClipTop := 0;      { a band painted before this one left its limits behind }
     M.ClipBottom := 0;
     rects := RectsOfNamedCells(named, M);
     for i := 0 to High(rects) do
     begin
-      FSurface.FillRect(P.Dev(rects[i]), BGRAPixelTransparent, dmSet);
-      PaintBand(rects[i]);
+      RepaintRect(rects[i]);
       Inc(FCellPaintBands);
     end;
   end;
@@ -10114,12 +10198,14 @@ begin
     这样中途 Exit(比如主题没给背景)不会留下一个"新鲜"却没画的表面。 }
   fastDy := 0;
   named := nil;
+  dirtyHeader := FSurfaceFresh and FDirtyHeader;
   if FSurfaceFresh then
   begin
     fastDy := FSurfacePendingDy;
     named := FDirtyCells;   { #255: they mean something only while the picture is good }
   end;
   FDirtyCells := nil;
+  FDirtyHeader := False;
   FSurfaceFresh := False;
   FSurfacePendingDy := 0;
 
@@ -10217,13 +10303,12 @@ begin
         PaintBand(Rect(0, bodyTop, M.ClientW, edgeTop));
       if edgeBottom < M.ClientH - M.FrozenBottom then
         PaintBand(Rect(0, edgeBottom, M.ClientW, M.ClientH - M.FrozenBottom));
-      PaintNamedCells;   { #255: after the picture has moved, where the cells are now }
+      PaintDirtyRegions;
     end
-    else if (fastDy = 0) and (Length(named) > 0) then
+    else if (fastDy = 0) and ((Length(named) > 0) or dirtyHeader) then
     begin
-      { #255: the picture is good and stays; the named cells are painted into it. }
-      Inc(FCellPaintFrames);
-      PaintNamedCells;
+      if Length(named) > 0 then Inc(FCellPaintFrames);
+      PaintDirtyRegions;
     end
     else
     begin

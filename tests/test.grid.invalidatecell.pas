@@ -37,8 +37,12 @@ type
     FAskedCells: string;
     FMarks: TStringList;     { data rows whose texts FormatText marks }
     FHeaderAsks: Integer;    { header sections painted since it was last set to 0 }
+    FCellStyleAsks: Integer;
     procedure InkHeader(Sender: TObject; ACol: Integer; var ABackground: TTyFill;
       var ATextColor: TTyColor; var AFontName: string; var AFontSize, AFontWeight: Integer);
+    procedure CountCellStyle(Sender: TObject; ACol, ARow: Integer; var ABackground: TTyFill;
+      var ATextColor: TTyColor; var AFontName: string; var AFontSize, AFontWeight: Integer;
+      var AHAlign: TAlignment; var AVAlign: TTextLayout);
     procedure GiveText(Sender: TObject; ACol, ARow: Integer; var AText: string);
     { OnGetFormat of a string grid: what a cell SHOWS, which the grid does not store. }
     procedure FormatText(Sender: TObject; ACol, ARow: Integer; var AText: string);
@@ -55,6 +59,7 @@ type
     procedure CheckOnATranslucentGround(AWithAParent: Boolean);
     procedure CheckOnlyThese(const AWhat: string; ABefore, AAfter, AWhole: TBGRABitmap;
       const ARects: array of TRect);
+    procedure HoverCell(G: TTyCustomGrid; ACol, ARow: Integer);
     function RowBand(G: TTyCustomGrid; ARow: Integer): TRect;
     function ColStrip(G: TTyDrawGrid; ACol: Integer): TRect;
   protected
@@ -90,6 +95,13 @@ type
     procedure TheHeaderIsPaintedOnlyByAPaintThatReachesIt;
     procedure AScrollTooFarToMoveThePictureIsAWholePaintCellsNamedOrNot;
     procedure InAWindowTheCellNamedIsWhatTheWindowPaints;
+    procedure MovingBetweenCellsOnlyPaintsThoseTwoCells;
+    procedure MovingWithinTheSameHotRowOrColumnAsksForNoPaint;
+    procedure AHotCrossRepaintsOnlyTheAxisThatMoved;
+    procedure ADisabledBodyHoverAsksForNoPaint;
+    procedure MovingWithinAHotRowRepaintsTheButton;
+    procedure HoverInAGridWithVerticalMergesAsksForOneWholePaint;
+    procedure MovingBetweenHeadersOnlyPaintsTheHeaderBand;
   end;
 
 implementation
@@ -101,6 +113,7 @@ type
     procedure AskToPaint(const ARect: TRect); override;
   public
     Asked: array of TRect;
+    property RealInvalidateCount;
   end;
 
   TAskingStrGrid = class(TTyStringGrid)
@@ -108,6 +121,7 @@ type
     procedure AskToPaint(const ARect: TRect); override;
   public
     Asked: array of TRect;
+    property RealInvalidateCount;
   end;
 
   TDrawAcc = class(TTyDrawGrid);
@@ -173,6 +187,13 @@ begin
   FAskedCells := FAskedCells + ' ' + key;
   if FTexts.IndexOfName(key) >= 0 then AText := FTexts.Values[key]
   else AText := Format('r%d c%d', [ARow, ACol]);
+end;
+
+procedure TGridInvalidateCellTest.CountCellStyle(Sender: TObject; ACol, ARow: Integer;
+  var ABackground: TTyFill; var ATextColor: TTyColor; var AFontName: string;
+  var AFontSize, AFontWeight: Integer; var AHAlign: TAlignment; var AVAlign: TTextLayout);
+begin
+  Inc(FCellStyleAsks);
 end;
 
 procedure TGridInvalidateCellTest.SetText(ACol, ARow: Integer; const AText: string);
@@ -294,6 +315,15 @@ begin
     changed > 0);
   AssertEquals(AWhat + ': outside it is the picture from before -- pixels that differ',
     0, DifferOutside(AAfter, ABefore, ARects));
+end;
+
+procedure TGridInvalidateCellTest.HoverCell(G: TTyCustomGrid; ACol, ARow: Integer);
+var
+  r: TRect;
+begin
+  r := G.CellVisibleRect(ACol, ARow);
+  AssertFalse('the cell to hover is in view', IsRectEmpty(r));
+  TGridAcc(G).MouseMove([], (r.Left + r.Right) div 2, (r.Top + r.Bottom) div 2);
 end;
 
 function TGridInvalidateCellTest.RowBand(G: TTyCustomGrid; ARow: Integer): TRect;
@@ -1179,6 +1209,205 @@ begin
   AssertFalse('and they are not the same one twice', Same(g.Asked[0], g.Asked[1]));
   Paint(g).Free;
   AssertEquals('rectangles painted', 2, TGridAcc(g).CellPaintBands - bands);
+end;
+
+procedure TGridInvalidateCellTest.MovingBetweenCellsOnlyPaintsThoseTwoCells;
+var
+  g: TAskingGrid;
+  oldCell, newCell: TRect;
+  before, after, whole_: TBGRABitmap;
+  invalidates: Integer;
+begin
+  g := NewDrawGrid(200) as TAskingGrid;
+  g.StyleOverride := '--grid-hover: cell; --grid-hover-bg: #FF0000';
+  g.FixedRows := 1;
+  g.FixedCols := 1;
+  g.GridLineWidth := 4;
+  oldCell := g.CellVisibleRect(0, 0);
+  newCell := g.CellVisibleRect(4, 5);
+  HoverCell(g, 0, 0);
+  before := Paint(g);
+  after := nil;
+  whole_ := nil;
+  try
+    invalidates := g.RealInvalidateCount;
+    FAsked := 0;
+    SetLength(g.Asked, 0);
+    HoverCell(g, 4, 5);
+    AssertEquals('no whole invalidation', invalidates, g.RealInvalidateCount);
+    AssertEquals('two rectangles sent to the window', 2, Length(g.Asked));
+    AssertTrue('the old cell', EqualRect(oldCell, g.Asked[0]));
+    AssertTrue('the new cell', EqualRect(newCell, g.Asked[1]));
+    after := Paint(g);
+    AssertEquals('texts requested', 2, FAsked);
+    whole_ := Whole(g);
+    CheckOnlyThese('hover moved from a frozen cell to the body', before, after, whole_,
+      [oldCell, newCell]);
+  finally
+    before.Free;
+    after.Free;
+    whole_.Free;
+  end;
+end;
+
+procedure TGridInvalidateCellTest.MovingWithinTheSameHotRowOrColumnAsksForNoPaint;
+var
+  g: TAskingGrid;
+  invalidates: Integer;
+begin
+  g := NewDrawGrid(200) as TAskingGrid;
+  g.StyleOverride := '--grid-hover: row';
+  HoverCell(g, 1, 2);
+  Paint(g).Free;
+  invalidates := g.RealInvalidateCount;
+  SetLength(g.Asked, 0);
+  HoverCell(g, 3, 2);
+  AssertEquals('same row, no whole invalidation', invalidates, g.RealInvalidateCount);
+  AssertEquals('same row, no paint request', 0, Length(g.Asked));
+
+  g.StyleOverride := '--grid-hover: column';
+  Paint(g).Free;
+  invalidates := g.RealInvalidateCount;
+  HoverCell(g, 3, 4);
+  AssertEquals('same column, no whole invalidation', invalidates, g.RealInvalidateCount);
+  AssertEquals('same column, no paint request', 0, Length(g.Asked));
+end;
+
+procedure TGridInvalidateCellTest.ADisabledBodyHoverAsksForNoPaint;
+var
+  g: TAskingStrGrid;
+  before, whole_: TBGRABitmap;
+  invalidates: Integer;
+begin
+  g := NewStringGrid(40) as TAskingStrGrid;
+  g.StyleOverride := '--grid-hover: none';
+  g.CellDisplays[2, 3] := gcdButton;
+  before := Paint(g);
+  whole_ := nil;
+  try
+    invalidates := g.RealInvalidateCount;
+    SetLength(g.Asked, 0);
+    HoverCell(g, 1, 3);
+    HoverCell(g, 2, 3);
+    AssertEquals('no whole invalidation', invalidates, g.RealInvalidateCount);
+    AssertEquals('no paint request', 0, Length(g.Asked));
+    whole_ := Whole(g);
+    AssertEquals('the button cell has no hover look', 0,
+      DifferInside(before, whole_, g.CellVisibleRect(2, 3)));
+  finally
+    before.Free;
+    whole_.Free;
+  end;
+end;
+
+procedure TGridInvalidateCellTest.AHotCrossRepaintsOnlyTheAxisThatMoved;
+var
+  g: TAskingGrid;
+  before, after, whole_: TBGRABitmap;
+begin
+  g := NewDrawGrid(200) as TAskingGrid;
+  g.StyleOverride := '--grid-hover: cross; --grid-hover-bg: #FF0000';
+  HoverCell(g, 2, 1);
+  before := Paint(g);
+  after := nil;
+  whole_ := nil;
+  try
+    SetLength(g.Asked, 0);
+    FAsked := 0;
+    HoverCell(g, 2, 4);
+    AssertEquals('only the two rows are requested', 2, Length(g.Asked));
+    after := Paint(g);
+    AssertEquals('texts requested from the old and new rows', 2 * CCols, FAsked);
+    whole_ := Whole(g);
+    CheckOnlyThese('the column of the cross stayed in place', before, after, whole_,
+      [RowBand(g, 1), RowBand(g, 4)]);
+  finally
+    before.Free;
+    after.Free;
+    whole_.Free;
+  end;
+end;
+
+procedure TGridInvalidateCellTest.MovingWithinAHotRowRepaintsTheButton;
+var
+  g: TAskingStrGrid;
+  button: TRect;
+  before, after, whole_: TBGRABitmap;
+begin
+  g := NewStringGrid(40) as TAskingStrGrid;
+  g.StyleOverride := '--grid-hover: row';
+  g.CellDisplays[2, 3] := gcdButton;
+  button := g.CellVisibleRect(2, 3);
+  HoverCell(g, 2, 3);
+  before := Paint(g);
+  after := nil;
+  whole_ := nil;
+  try
+    SetLength(g.Asked, 0);
+    HoverCell(g, 3, 3);
+    AssertEquals('one rectangle sent to the window', 1, Length(g.Asked));
+    AssertTrue('the button is the only cell that changes', EqualRect(button, g.Asked[0]));
+    after := Paint(g);
+    whole_ := Whole(g);
+    CheckOnlyThese('the button loses hover within the same row', before, after, whole_, [button]);
+  finally
+    before.Free;
+    after.Free;
+    whole_.Free;
+  end;
+end;
+
+procedure TGridInvalidateCellTest.HoverInAGridWithVerticalMergesAsksForOneWholePaint;
+var
+  g: TAskingStrGrid;
+  invalidates: Integer;
+begin
+  g := NewStringGrid(40) as TAskingStrGrid;
+  g.MergeCells(1, 2, 2, 3);
+  g.StyleOverride := '--grid-hover: cross';
+  HoverCell(g, 1, 2);
+  Paint(g).Free;
+  invalidates := g.RealInvalidateCount;
+  HoverCell(g, 4, 5);
+  AssertEquals('one whole invalidation covers every affected region',
+    invalidates + 1, g.RealInvalidateCount);
+  AssertEquals('no partial paint request', 0, Length(g.Asked));
+end;
+
+procedure TGridInvalidateCellTest.MovingBetweenHeadersOnlyPaintsTheHeaderBand;
+var
+  g: TAskingGrid;
+  before, after, whole_: TBGRABitmap;
+  invalidates: Integer;
+begin
+  g := NewDrawGrid(200) as TAskingGrid;
+  g.Header.Options := g.Header.Options + [hoHotTrack];
+  g.OnGetCellStyle := @CountCellStyle;
+  g.StyleOverride := '--grid-hover: none; --grid-header-hover-bg: #FF0000';
+  TGridAcc(TTyCustomGrid(g)).MouseMove([], CColW div 2, 8);
+  before := Paint(g);
+  after := nil;
+  whole_ := nil;
+  try
+    invalidates := g.RealInvalidateCount;
+    FAsked := 0;
+    FCellStyleAsks := 0;
+    SetLength(g.Asked, 0);
+    TGridAcc(TTyCustomGrid(g)).MouseMove([], 5 * CColW div 2, 8);
+    AssertEquals('no whole invalidation', invalidates, g.RealInvalidateCount);
+    AssertEquals('one rectangle sent to the window', 1, Length(g.Asked));
+    AssertEquals('the rectangle ends at the first data row', g.CellRect(0, 0).Top,
+      g.Asked[0].Bottom);
+    after := Paint(g);
+    AssertEquals('no body cells requested', 0, FAsked);
+    AssertEquals('no body cell styles requested', 0, FCellStyleAsks);
+    whole_ := Whole(g);
+    CheckOnlyThese('hover moved between two header sections', before, after, whole_, [g.Asked[0]]);
+  finally
+    before.Free;
+    after.Free;
+    whole_.Free;
+  end;
 end;
 
 initialization

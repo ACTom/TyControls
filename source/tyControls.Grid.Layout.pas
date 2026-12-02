@@ -397,6 +397,12 @@ function TyGridDrawSlots(const M: TTyGridMetrics;
 var
   bf, bl, nFixed: Integer;
 begin
+  if (M.ClipBottom > M.ClipTop) and (M.ClipBottom <= TyGridHeaderH(M)) then
+  begin
+    AFirst := -1;
+    ALast := -1;
+    Exit(False);
+  end;
   nFixed := M.FixedRows;
   if nFixed < 0 then nFixed := 0;
   if nFixed > M.RowCount then nFixed := M.RowCount;
