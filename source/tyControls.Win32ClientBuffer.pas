@@ -293,7 +293,15 @@ begin
     Result := True;
     try
       kind := GetClipBox(target, @dirty);
-      if kind = NULLREGION then Exit;   // nothing of the window to paint: no bitmap either
+      if kind = NULLREGION then
+      begin
+        { Nothing of the window shows -- its children cover it, or it is off the screen: no
+          bitmap. The paint still goes to the window, onto the paint DC (which clips all of it
+          away), so that it runs as it does unbuffered: a form gets every WM_PAINT, and its
+          OnPaint fires for each (#316). What it would render is skipped there (#303). }
+        CallWindowProc(APrevProc, Wnd, WM_PAINT, WPARAM(target), 0);
+        Exit;
+      end;
       // Only now, with something to paint, is a bitmap made or kept. Without one the update
       // is painted straight onto the paint DC below.
       if (kind <> ERROR) and EnsureBuffer(st, client.Right, client.Bottom, target) then

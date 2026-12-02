@@ -639,19 +639,23 @@ end;
 procedure TWin32ClientBufferTest.TestAnEmptyUpdateRegionPaintsNothingAndStillEnds;
 var
   f: TBufForm;
-  before: Integer;
+  before, renders: Integer;
 begin
-  // Red if an empty region is still handed to the LCL, or if EndPaint is skipped on that path.
+  // Red if an empty region is NOT handed to the form (#316: it gets every WM_PAINT, as it does
+  // unbuffered, so its OnPaint fires), if anything is rendered for it, or if EndPaint is
+  // skipped on that path.
   f := TBufForm(NewForm(True));
   PaintNow(f);
   before := f.Paints;
+  renders := f.BackgroundRenders;
   GBegins := 0;
   GEnds := 0;
   GClip := Rect(0, 0, 0, 0);
   RedrawWindow(f.Handle, nil, 0, RDW_INVALIDATE or RDW_INTERNALPAINT or RDW_UPDATENOW or RDW_NOCHILDREN);
   AssertEquals('BeginPaint once', 1, GBegins);
   AssertEquals('EndPaint once', 1, GEnds);
-  AssertEquals('the form was not asked to paint', before, f.Paints);
+  AssertEquals('the form was asked to paint, once', before + 1, f.Paints);
+  AssertEquals('and rendered nothing (#303)', renders, f.BackgroundRenders);
 end;
 
 { ---- what is not taken ---- }

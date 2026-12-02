@@ -1213,10 +1213,21 @@ begin
   UpdateWindow(f.Handle);
   AssertEquals('embedded: once per paint', 1, FPaints);
   FHost.OnPaint := @CountPaint;
+  // #316: buffered or not, the same: the session decides the LCL's default (a remote one does
+  // not double-buffer), and the form's own buffer once ended a paint that showed nothing of
+  // the form -- its children cover it here -- without handing it to the form.
+  FHost.DoubleBuffered := False;
+  Application.ProcessMessages;   // what the switch itself invalidated
   FPaints := 0;
   InvalidateRect(FHost.Handle, nil, False);
   UpdateWindow(FHost.Handle);
-  AssertEquals('top-level: once per paint', 1, FPaints);
+  AssertEquals('top-level, unbuffered: once per paint', 1, FPaints);
+  FHost.DoubleBuffered := True;
+  Application.ProcessMessages;   // what the switch itself invalidated
+  FPaints := 0;
+  InvalidateRect(FHost.Handle, nil, False);
+  UpdateWindow(FHost.Handle);
+  AssertEquals('top-level, double-buffered: once per paint', 1, FPaints);
   FHost.OnPaint := nil;
   // At design time nothing is painted over the children the designer drew, OnPaint included.
   d := TEmbedForm.CreateNew(nil);
