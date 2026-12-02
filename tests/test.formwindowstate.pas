@@ -11,6 +11,7 @@ interface
 uses
   Classes, SysUtils, Types, Controls, Forms, fpcunit, testregistry,
   {$IFDEF MSWINDOWS} Windows, {$ENDIF}
+  {$IFDEF LCLWin32} LMessages, {$ENDIF}
   tyControls.Form;
 
 type
@@ -20,6 +21,10 @@ type
     FSeen: TWindowState;
     procedure StateChanged(Sender: TObject);
     procedure MaximizeOnShow(Sender: TObject);
+    {$IFDEF LCLWin32}
+    procedure ShowWithNativeMaximize(AForm: TTyForm);
+    procedure RestoreWhenMaximized(Sender: TObject);
+    {$ENDIF}
   protected
     procedure SetUp; override;
   published
@@ -28,6 +33,11 @@ type
     procedure TestTheSystemsMaximizeStillGoesBackThroughTheSystem;
     procedure TestTheButtonUndoesTheSystemsMaximizeThroughTheSystem;
     procedure TestTheButtonsMaximizeFiresOnWindowStateChange;
+    {$IFDEF LCLWin32}
+    procedure TestAVisibleCaptionMaximizesNativelyAndCodeCanRestoreIt;
+    procedure TestCaptionDoubleClickWithMouseCaptureMaximizesAndRestores;
+    procedure TestAStateChangeHandlerCanRestoreDuringNativeMaximize;
+    {$ENDIF}
     procedure TestTheSystemsReportsKeepItMaximized;
     procedure TestAMinimizedFormComesBackNormal;
     procedure TestAFormShownMaximizedSaysSoWithoutAnEvent;
@@ -196,6 +206,105 @@ begin
     f.Free;
   end;
 end;
+
+{$IFDEF LCLWin32}
+procedure TFormWindowStateTest.ShowWithNativeMaximize(AForm: TTyForm);
+const
+  NativeStyles = WS_CAPTION or WS_THICKFRAME or WS_MAXIMIZEBOX;
+var
+  WorkArea: TRect;
+begin
+  WorkArea := Screen.WorkAreaRect;
+  AForm.SetBounds(WorkArea.Left + 64, WorkArea.Top + 64, 400, 300);
+  AForm.Show;
+  if (GetWindowLongPtr(AForm.Handle, GWL_STYLE) and NativeStyles) <> NativeStyles then
+    Ignore('The desktop did not enable native maximize styles');
+end;
+
+procedure TFormWindowStateTest.RestoreWhenMaximized(Sender: TObject);
+begin
+  StateChanged(Sender);
+  if FSeen = wsMaximized then TTyForm(Sender).WindowState := wsNormal;
+end;
+
+procedure TFormWindowStateTest.TestAVisibleCaptionMaximizesNativelyAndCodeCanRestoreIt;
+var
+  f: TStateForm;
+  Before, After: TRect;
+begin
+  f := NewForm;
+  try
+    ShowWithNativeMaximize(f);
+    GetWindowRect(f.Handle, @Before);
+    f.OnWindowStateChange := @StateChanged;
+    f.TitleBar.MaxButton.OnClick(f.TitleBar.MaxButton);
+    AssertTrue('the caption button used the system', IsZoomed(f.Handle));
+    AssertEquals('maximize notified once', 1, FChanges);
+    AssertEquals('maximize state', Ord(wsMaximized), Ord(FSeen));
+    f.WindowState := wsNormal;
+    AssertFalse('the system restored it', IsZoomed(f.Handle));
+    AssertEquals('restore notified once', 2, FChanges);
+    AssertEquals('restored state', Ord(wsNormal), Ord(FSeen));
+    GetWindowRect(f.Handle, @After);
+    AssertTrue('the system restored the original bounds', Types.EqualRect(Before, After));
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TFormWindowStateTest.TestCaptionDoubleClickWithMouseCaptureMaximizesAndRestores;
+const
+  CaptionPoint = (18 shl 16) or 80;
+var
+  f: TStateForm;
+  Before, After: TRect;
+begin
+  f := NewForm;
+  try
+    f.TitleBar.Parent := f;
+    ShowWithNativeMaximize(f);
+    GetWindowRect(f.Handle, @Before);
+    f.TitleBar.Perform(LM_LBUTTONDOWN, MK_LBUTTON, CaptionPoint);
+    AssertTrue('the title bar captured the mouse on press', GetCapture = f.TitleBar.Handle);
+    f.TitleBar.Perform(LM_LBUTTONUP, 0, CaptionPoint);
+    f.TitleBar.Perform(LM_LBUTTONDBLCLK, MK_LBUTTON, CaptionPoint);
+    AssertTrue('a double-click maximizes through the system', IsZoomed(f.Handle));
+    f.TitleBar.Perform(LM_LBUTTONUP, 0, CaptionPoint);
+
+    f.TitleBar.Perform(LM_LBUTTONDOWN, MK_LBUTTON, CaptionPoint);
+    f.TitleBar.Perform(LM_LBUTTONUP, 0, CaptionPoint);
+    f.TitleBar.Perform(LM_LBUTTONDBLCLK, MK_LBUTTON, CaptionPoint);
+    AssertFalse('a second double-click restores through the system', IsZoomed(f.Handle));
+    f.TitleBar.Perform(LM_LBUTTONUP, 0, CaptionPoint);
+    GetWindowRect(f.Handle, @After);
+    AssertTrue('restored to the original bounds', Types.EqualRect(Before, After));
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TFormWindowStateTest.TestAStateChangeHandlerCanRestoreDuringNativeMaximize;
+var
+  f: TStateForm;
+  Before, After: TRect;
+begin
+  f := NewForm;
+  try
+    ShowWithNativeMaximize(f);
+    GetWindowRect(f.Handle, @Before);
+    f.OnWindowStateChange := @RestoreWhenMaximized;
+    f.TitleBar.MaxButton.OnClick(f.TitleBar.MaxButton);
+    AssertFalse('the callback restored the window', IsZoomed(f.Handle));
+    AssertFalse('the chrome keeps the state from the restore', f.Engine.Maximized);
+    AssertEquals('maximize and restore notified once each', 2, FChanges);
+    AssertEquals('restored state', Ord(wsNormal), Ord(FSeen));
+    GetWindowRect(f.Handle, @After);
+    AssertTrue('the callback restored the original bounds', Types.EqualRect(Before, After));
+  finally
+    f.Free;
+  end;
+end;
+{$ENDIF}
 
 procedure TFormWindowStateTest.TestTheSystemsReportsKeepItMaximized;
 var

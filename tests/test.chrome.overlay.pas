@@ -120,6 +120,10 @@ type
     procedure TestAPanelKeepsItsFrameOverAChildFlushInIt;
     procedure TestAPanelsKeptLayerMatchesAFreshOne;
     procedure TestAPanelWithoutABorderLeavesItsChildAlone;
+    procedure TestAGrowingBorderlessPanelDoesNotInvalidateChildrenForChrome;
+    {$IFDEF LCLWin32}
+    procedure TestNativeResizeCoalescesChromeInvalidationUntilTheChildPaints;
+    {$ENDIF}
     procedure TestAStripThatDrawsItsHostsFrameIsLeftToIt;
     procedure TestAGroupBoxKeepsItsCaptionOverAChild;
     procedure TestAGroupBoxsKeptLayerMatchesAFreshOne;
@@ -133,6 +137,39 @@ type
   end;
 
 implementation
+
+{$IFDEF LCLWin32}
+uses
+  LCLIntf, tyControls.Form;
+
+type
+  TChromeResizeForm = class(TTyForm)
+  public
+    Button, Sibling: TOvlButton;
+    AfterFirstMove, AfterSecondMove, AfterPaintAndMove: Integer;
+  protected
+    procedure Resizing(State: TWindowState); override;
+  end;
+
+procedure TChromeResizeForm.Resizing(State: TWindowState);
+var
+  child: TOvlButton;
+begin
+  inherited Resizing(State);
+  if Button = nil then Exit;
+  child := Button;
+  Button := nil;
+  child.Top := child.Top + 1;
+  AfterFirstMove := child.Invalidations;
+  Sibling.Invalidate;
+  Sibling.Update;
+  child.Top := child.Top + 1;
+  AfterSecondMove := child.Invalidations;
+  child.Update;
+  child.Top := child.Top + 1;
+  AfterPaintAndMove := child.Invalidations;
+end;
+{$ENDIF}
 
 const
   BLUE_CSS = 'background: #0000ff; border-width: 0; border-radius: 0; ';
@@ -958,6 +995,58 @@ begin
     over.Free;
   end;
 end;
+
+procedure TChromeHostsTest.TestAGrowingBorderlessPanelDoesNotInvalidateChildrenForChrome;
+var
+  pn: TTyPanel;
+  b: TOvlButton;
+  bmp: TBGRABitmap;
+begin
+  pn := AddPanel(FForm, 10, 10, 160, 120, 'border-width: 0; border-radius: 0;');
+  b := AddButton(pn, 140, 30, 80, 30);
+  NeedWidgetSet;
+  FForm.HandleNeeded;
+  bmp := PaintByMessage(pn);
+  bmp.Free;
+
+  pn.Width := 250;
+  b.Invalidations := 0;
+  bmp := PaintByMessage(pn);
+  bmp.Free;
+  AssertEquals('newly exposed space was never part of a border', 0, b.Invalidations);
+end;
+
+{$IFDEF LCLWin32}
+procedure TChromeHostsTest.TestNativeResizeCoalescesChromeInvalidationUntilTheChildPaints;
+var
+  f: TChromeResizeForm;
+  pn: TTyPanel;
+  b: TOvlButton;
+  bounds: TRect;
+begin
+  NeedWidgetSet;
+  f := TChromeResizeForm.CreateNew(nil);
+  try
+    f.SetBounds(Screen.WorkAreaRect.Left + 40, Screen.WorkAreaRect.Top + 40, 320, 240);
+    pn := AddPanel(f, 10, 10, 200, 120, PANEL_CSS);
+    b := AddButton(pn, 0, 30, 80, 30);
+    f.Sibling := AddButton(pn, 100, 30, 80, 30);
+    f.Show;
+    b.HandleNeeded;
+    Forms.Application.ProcessMessages;
+    b.Invalidations := 0;
+    f.Button := b;
+    AssertTrue('read native bounds', GetWindowRect(f.Handle, bounds) <> 0);
+    AssertTrue('resize the native window', SetWindowPos(f.Handle, 0, 0, 0,
+      bounds.Width + 12, bounds.Height, SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE));
+    AssertEquals('first move invalidates the child over the border', 1, f.AfterFirstMove);
+    AssertEquals('second move shares the pending invalidation', 1, f.AfterSecondMove);
+    AssertEquals('the child needs repainting again after Update', 2, f.AfterPaintAndMove);
+  finally
+    f.Free;
+  end;
+end;
+{$ENDIF}
 
 { An embedded scroll bar paints its host's frame over itself already (PaintsParentFrame); a
   second coat would darken the anti-aliased edge. Its host leaves it alone -- the hosts

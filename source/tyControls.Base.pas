@@ -458,7 +458,12 @@ type
       have been taken. }
     FChromeSig: string;
     FChromeFree: TRect;
+    FChromeSize: TSize;
     FChromeKnown: Boolean;
+    {$IFDEF LCLWin32}
+    FChromeInvalidationGeneration: QWord;
+    FChromeInvalidatedWindow: HWND;
+    {$ENDIF}
     // ITyChromeHost: this host's kept chrome layer (TyChromeKeepLayers), and what it was drawn for
     FChromeCache: TBGRABitmap;
     FChromeCacheKey: string;
@@ -930,6 +935,11 @@ function TyOnTitleBar(AControl: TControl): Boolean;
   .on-titlebar is unaffected: the variant matches no rule. }
 function TyStyleClassFor(AControl: TControl; const AStyleClass: string): string;
 
+{$IFDEF LCLWin32}
+procedure TyBeginChromeLayout;
+procedure TyEndChromeLayout;
+{$ENDIF}
+
 var
   { ITyChromeHost for the whole application: True (the default) keeps every container's
     chrome on top of the children over it; False draws every control as before, children
@@ -1030,6 +1040,23 @@ implementation
 
 uses
   ActnList;
+
+{$IFDEF LCLWin32}
+threadvar
+  ChromeLayoutDepth: Integer;
+  ChromeLayoutGeneration: QWord;
+
+procedure TyBeginChromeLayout;
+begin
+  if ChromeLayoutDepth = 0 then Inc(ChromeLayoutGeneration);
+  Inc(ChromeLayoutDepth);
+end;
+
+procedure TyEndChromeLayout;
+begin
+  Dec(ChromeLayoutDepth);
+end;
+{$ENDIF}
 
 procedure TyParentChainFontChanged(AControl: TControl); forward;
 
@@ -3806,26 +3833,35 @@ end;
   not painted yet. An answer gone stale is put right: when the host paints next and finds its
   chrome changed, it repaints the children on it. }
 function TyChromeFreeOf(const AHost: ITyChromeHost; AHostCtl: TControl): TRect;
+var
+  cached: TTyCustomControl;
 begin
   if (AHostCtl is TTyCustomControl) and TTyCustomControl(AHostCtl).FChromeKnown then
-    Exit(TTyCustomControl(AHostCtl).FChromeFree);
+  begin
+    cached := TTyCustomControl(AHostCtl);
+    // A host without chrome remains clear when its bounds grow before its next paint.
+    if EqualRect(cached.FChromeFree, Rect(0, 0, cached.FChromeSize.cx, cached.FChromeSize.cy)) then
+      Exit(Rect(0, 0, AHostCtl.Width, AHostCtl.Height));
+    Exit(cached.FChromeFree);
+  end;
   Result := AHost.ChromeFreeRect;
 end;
 
 { Whether the area (in AHostCtl's client coordinates) reaches into a chrome whose free rect is
   AFree. }
-function TyReachesChromeOf(AHostCtl: TControl; const AArea, AFree: TRect): Boolean;
+function TyReachesChromeOf(const AArea, AFree: TRect; const AHostSize: TSize): Boolean;
 var
   bands: TTyChromeBands;
 begin
-  Result := TyChromeBands(AArea, Point(0, 0), AHostCtl.Width, AHostCtl.Height, AFree, bands) > 0;
+  Result := TyChromeBands(AArea, Point(0, 0), AHostSize.cx, AHostSize.cy, AFree, bands) > 0;
 end;
 
 { Whether the area (in AHostCtl's client coordinates) reaches into AHost's chrome. }
 function TyReachesChrome(const AHost: ITyChromeHost; AHostCtl: TControl;
   const AArea: TRect): Boolean;
 begin
-  Result := TyReachesChromeOf(AHostCtl, AArea, TyChromeFreeOf(AHost, AHostCtl));
+  Result := TyReachesChromeOf(AArea, TyChromeFreeOf(AHost, AHostCtl),
+    Types.Size(AHostCtl.Width, AHostCtl.Height));
 end;
 
 { Whether any ancestor of AControl is a chrome host -- the cheap first question. }
@@ -3873,11 +3909,33 @@ end;
 
 { A windowed control and every windowed control in it repaint: their pixels carry the chrome
   laid over them, and each window repaints only its own. }
+{$IFDEF LCLWin32}
+function TyChromeInvalidationPending(AControl: TWinControl): Boolean;
+var
+  ctrl: TTyCustomControl;
+  wnd: HWND;
+begin
+  Result := False;
+  if (ChromeLayoutDepth = 0) or not (AControl is TTyCustomControl) or
+     not AControl.HandleAllocated then Exit;
+  ctrl := TTyCustomControl(AControl);
+  wnd := ctrl.Handle;
+  Result := (ctrl.FChromeInvalidationGeneration = ChromeLayoutGeneration) and
+    (ctrl.FChromeInvalidatedWindow = wnd);
+  ctrl.FChromeInvalidationGeneration := ChromeLayoutGeneration;
+  ctrl.FChromeInvalidatedWindow := wnd;
+end;
+{$ENDIF}
+
 procedure TyInvalidateTree(AControl: TWinControl);
 var
   i: Integer;
 begin
-  AControl.Invalidate;
+  {$IFDEF LCLWin32}
+  if not TyChromeInvalidationPending(AControl) then
+  {$ENDIF}
+    AControl.Invalidate;
+  // A child may have been added after its parent was first invalidated.
   for i := 0 to AControl.ControlCount - 1 do
     if AControl.Controls[i] is TWinControl then
       TyInvalidateTree(TWinControl(AControl.Controls[i]));
@@ -4169,6 +4227,7 @@ var
   host: ITyChromeHost;
   sig: string;
   oldFree: TRect;
+  oldSize: TSize;
   wasKnown, any: Boolean;
   i: Integer;
   c: TControl;
@@ -4178,15 +4237,17 @@ var
   function OnChrome(AChild: TControl): Boolean;
   begin
     Result := not TyPaintsOwnHostFrame(AChild)
-      and (TyReachesChromeOf(Self, AChild.BoundsRect, FChromeFree)
-        or (wasKnown and TyReachesChromeOf(Self, AChild.BoundsRect, oldFree)));
+      and (TyReachesChromeOf(AChild.BoundsRect, FChromeFree, FChromeSize)
+        or (wasKnown and TyReachesChromeOf(AChild.BoundsRect, oldFree, oldSize)));
   end;
 
 begin
   if not Supports(Self, ITyChromeHost, host) then Exit;
   oldFree := FChromeFree;
+  oldSize := FChromeSize;
   wasKnown := FChromeKnown;
   FChromeFree := host.ChromeFreeRect;
+  FChromeSize := Types.Size(Width, Height);
   FChromeKnown := True;
   { Nothing on the chrome: nothing to repaint and no signature to take -- the commonest case
     once every panel is a host. The empty signature left behind matches no kept layer, so a
@@ -4222,6 +4283,10 @@ procedure TTyCustomControl.PaintWindow(DC: HDC);
 var
   dcChanged: Boolean;
 begin
+  {$IFDEF LCLWin32}
+  // A synchronous paint during layout can consume this window's pending damage.
+  if ChromeLayoutDepth > 0 then FChromeInvalidatedWindow := 0;
+  {$ENDIF}
   { The windowed twin of TTyGraphicControl.WMPaint -- the same reasoning, one level higher.
     TWinControl.PaintHandler reaches a windowed control's own surface through PaintWindow
     and nowhere else, so this is where Paint has provably returned and every painter in it

@@ -128,6 +128,7 @@ procedure TyWin32BeginTopResize(AForm: TCustomForm);
   Returns False off Windows / with no handle so the caller keeps its existing per-move
   repositioning. Mirrors the Qt/GTK system-move. }
 function TyWin32StartSystemMove(AForm: TCustomForm): Boolean;
+function TyWin32ToggleNativeMaximize(AForm: TCustomForm; ARestoreOnly: Boolean): Boolean;
 
 { Toggle WS_EX_NOACTIVATE on AForm's window so a passive popup (autocomplete dropdown) doesn't steal
   focus even through ShowWindow(SW_SHOW). Realizes the handle if needed; call before Show. }
@@ -148,6 +149,7 @@ uses
   InterfaceBase, WSLCLClasses, Win32Int, Win32WSControls, Win32WSForms,   // TTyForm's size (#313)
   Types,             // AFTER Windows (interface), so Types.Rect/Point (functions) shadow Windows' TYPES
   tyControls.Win32ClientBuffer,   // WM_PAINT at the real client size (#300)
+  tyControls.Base,
   tyControls.Form;   // TyResolveNcHit / TyEdgePassthrough (pure) — implementation-section cycle, legal
 
 type
@@ -173,6 +175,7 @@ type
     NormalInset: TRect;   // per side
     MaxInset: TSize;
     FirstApplyDone: Boolean;   // the frame model has been applied once to this window
+    FrameStyle, FrameExStyle: PtrInt;   // styles from the last frame refresh, without transient state
     Pinned: Boolean;   // the last WM_NCCALCSIZE pinned the client to the work area (maximized)
     { #314: the form is embedded and this proc could not come off (another subclass sits on top
       of it): it passes every message through untouched until the window goes or the form is
@@ -290,6 +293,7 @@ function InsetSize(const R: TRect): TSize; forward;
 
 function NcWndProc(Wnd: HWND; Msg: UINT; WP: WPARAM; LP: LPARAM): LRESULT; stdcall;
 var
+  resizing: Boolean;
   st: PNcState;
   orig: WNDPROC;
   pt: TPoint;
@@ -461,8 +465,14 @@ begin
       begin
         // #78: SetMenu ends in a frame change, so a menu LCL attaches after the window is up
         // (Form.Menu assigned in code, a border style change) is caught here as it lands.
-        Result := CallWindowProc(orig, Wnd, Msg, WP, LP);
-        DetachNativeMenu(Wnd);
+        resizing := (LP <> 0) and ((PWindowPos(LP)^.flags and SWP_NOSIZE) = 0);
+        if resizing then TyBeginChromeLayout;
+        try
+          Result := CallWindowProc(orig, Wnd, Msg, WP, LP);
+          DetachNativeMenu(Wnd);
+        finally
+          if resizing then TyEndChromeLayout;
+        end;
         Exit;
       end;
     WM_PAINT:
@@ -476,8 +486,16 @@ begin
       // Hidden: nothing is painted until it is shown again, so the bitmap goes (#300).
       if WP = 0 then TyWin32ReleasePaintBuffer(Wnd);
     WM_SIZE:
-      // Minimised: the same.
-      if WP = SIZE_MINIMIZED then TyWin32ReleasePaintBuffer(Wnd);
+      begin
+        if WP = SIZE_MINIMIZED then TyWin32ReleasePaintBuffer(Wnd);
+        TyBeginChromeLayout;
+        try
+          Result := CallWindowProc(orig, Wnd, Msg, WP, LP);
+        finally
+          TyEndChromeLayout;
+        end;
+        Exit;
+      end;
     WM_ERASEBKGND:
       // Sent by BeginPaint inside TyWin32PaintBuffered with the SCREEN DC: the background is
       // painted into the buffer, so report it erased instead of letting it reach the screen first.
@@ -523,10 +541,14 @@ begin
   Result := CallWindowProc(orig, Wnd, Msg, WP, LP);
 end;
 
-procedure ApplyThickFrame(Wnd: HWND; AResizable, AAllowMaximize, ACaption: Boolean);
-var style: PtrInt;
+procedure ApplyThickFrame(Wnd: HWND; st: PNcState;
+  AResizable, AAllowMaximize, ACaption, AForceFrame: Boolean);
+const
+  StateStyles = WS_VISIBLE or WS_DISABLED or WS_MINIMIZE or WS_MAXIMIZE;
+var oldStyle, style, frameStyle, exStyle: PtrInt;
 begin
-  style := GetWindowLongPtr(Wnd, GWL_STYLE);
+  oldStyle := GetWindowLongPtr(Wnd, GWL_STYLE);
+  style := oldStyle;
   { Aero Snap, the native maximize, and the minimize/restore animations are all run by the OS's
     own move loop, and it only offers them to a window that LOOKS like an ordinary top-level
     window: WS_CAPTION present, WS_POPUP absent. LCL builds a bsNone form as a bare WS_POPUP with
@@ -574,7 +596,16 @@ begin
     style := style or WS_MAXIMIZEBOX
   else
     style := style and (not WS_MAXIMIZEBOX);
-  SetWindowLongPtr(Wnd, GWL_STYLE, style);
+  // LCL can set styles such as WS_MAXIMIZEBOX before calling us. Compare the desired
+  // frame to the last refresh as well as to the live style.
+  frameStyle := style and (not StateStyles);
+  exStyle := GetWindowLongPtr(Wnd, GWL_EXSTYLE);
+  if style <> oldStyle then
+    SetWindowLongPtr(Wnd, GWL_STYLE, style)
+  else if not AForceFrame and (frameStyle = st^.FrameStyle) and (exStyle = st^.FrameExStyle) then
+    Exit;
+  st^.FrameStyle := frameStyle;
+  st^.FrameExStyle := exStyle;
   SetWindowPos(Wnd, 0, 0, 0, 0, 0,
     SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
   InvalidateRect(Wnd, nil, True);
@@ -1102,8 +1133,8 @@ procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
 var
   Wnd: HWND;
   st: PNcState;
-  topLevel, live: Boolean;
-  oldInset: TRect;
+  topLevel, live, forceFrame, zoneInClient: Boolean;
+  oldInset, oldWorkArea: TRect;
 begin
   if (AForm = nil) or (not AForm.HandleAllocated) then Exit;
   Wnd := AForm.Handle;
@@ -1122,6 +1153,14 @@ begin
   // An embedded form (WS_CHILD) has no edges of its own to let through: it and its children are
   // the HOST's children, adopted by the host.
   topLevel := (GetWindowLongPtr(Wnd, GWL_STYLE) and WS_CHILD) = 0;
+  zoneInClient := AZoneInClient and topLevel;
+  // A natively resized full-client window already has the right client rectangle.
+  // A model switch or a work-area maximize still needs to recalculate the frame.
+  forceFrame := not st^.FirstApplyDone or st^.Inert or (AModel <> nfmFullClient) or
+    (st^.Model <> AModel) or (st^.Maximized <> AMaximized) or (st^.Resizable <> AResizable) or
+    (st^.BorderZone <> ABorderZone) or (st^.CaptionH <> ACaptionHeight) or
+    (st^.ZoneInClient <> zoneInClient);
+  oldWorkArea := st^.WorkArea;
   st^.Inert := False;   // #314: a form asked for its frame is not embedded (any more)
   // Refresh the live parameters the proc reads (Resizable / zone / caption height / model).
   st^.Resizable := AResizable;
@@ -1129,7 +1168,7 @@ begin
   st^.CaptionH := ACaptionHeight;
   st^.Maximized := AMaximized;
   st^.Model := AModel;
-  st^.ZoneInClient := AZoneInClient and topLevel;
+  st^.ZoneInClient := zoneInClient;
   // Hooked while the model puts the zone inside the client, maximized or not (so a maximize /
   // restore does not take every hook off and put it back); a fixed or rolled-up window, or a
   // model with the zone outside, has none.
@@ -1144,7 +1183,8 @@ begin
     or minimized window). The inset is set first: a WM_SIZE on the way reads it. }
   oldInset := st^.NormalInset;
   st^.NormalInset := ModelNormalInset(Wnd, AResizable, AModel);
-  ApplyThickFrame(Wnd, AResizable, AAllowMaximize, ACaption);
+  ApplyThickFrame(Wnd, st, AResizable, AAllowMaximize, ACaption, forceFrame or
+    not EqualRect(oldInset, st^.NormalInset) or not EqualRect(oldWorkArea, st^.WorkArea));
   if topLevel and RuleInForce and not EqualRect(oldInset, st^.NormalInset) then
   begin
     live := not (IsIconic(Wnd) or IsZoomed(Wnd) or AMaximized or st^.Pinned);
@@ -1229,6 +1269,38 @@ begin
   if (AForm = nil) or (not AForm.HandleAllocated) then Exit;
   ReleaseCapture;
   SendMessage(AForm.Handle, WM_NCLBUTTONDOWN, HTTOP, 0);
+end;
+
+function TyWin32ToggleNativeMaximize(AForm: TCustomForm; ARestoreOnly: Boolean): Boolean;
+const
+  MaximizeStyles = WS_CAPTION or WS_THICKFRAME or WS_MAXIMIZEBOX;
+var
+  Wnd: HWND;
+  Style: PtrInt;
+  Command: WPARAM;
+begin
+  Result := False;
+  if (AForm = nil) or not AForm.HandleAllocated then Exit;
+  Wnd := AForm.Handle;
+  Style := GetWindowLongPtr(Wnd, GWL_STYLE);
+  if not IsWindowVisible(Wnd) or ((Style and WS_CHILD) <> 0) then Exit;
+  if IsZoomed(Wnd) then
+    Command := SC_RESTORE
+  else
+  begin
+    if ARestoreOnly then Exit;
+    if ((Style and WS_POPUP) <> 0) or ((Style and MaximizeStyles) <> MaximizeStyles) then Exit;
+    // The engine preserves the saved bounds of a window placed entirely off-screen.
+    if Screen.MonitorFromWindow(Wnd, mdNull) = nil then Exit;
+    Command := SC_MAXIMIZE;
+  end;
+  // LCL interprets a modal SC_RESTORE as restoring the application from the taskbar.
+  // Give the command to Windows directly for a zoomed dialog; WM_SIZE still reaches LCL.
+  if (Command = SC_RESTORE) and (fsModal in AForm.FormState) then
+    DefWindowProc(Wnd, WM_SYSCOMMAND, Command, 0)
+  else
+    SendMessage(Wnd, WM_SYSCOMMAND, Command, 0);
+  Result := True;
 end;
 
 function TyWin32StartSystemMove(AForm: TCustomForm): Boolean;

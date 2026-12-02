@@ -3360,6 +3360,20 @@ begin
     end;
     Exit;
   end;
+
+  // Win32 can move the frame before the client layout runs. An existing work-area
+  // maximize still restores from the bounds saved by the engine.
+  if (FForm is TTyForm) and ((not FMaximized) or FNativeMaximize) then
+  begin
+    {$IFDEF LCLWin32}
+    // LCL still holds capture on the second press. Windows ignores the system
+    // command until the title bar releases it.
+    if (FTitleBar <> nil) and (GetCaptureControl = FTitleBar) then
+      SetCaptureControl(nil);
+    {$ENDIF}
+    if TyToggleNativeMaximize(FForm) then Exit;
+  end;
+
   if FMaximized then
   begin
     if FNativeMaximize then
@@ -4091,6 +4105,11 @@ begin
 end;
 
 procedure TTyForm.Resizing(State: TWindowState);
+var
+  reportedState: TWindowState;
+  {$IFDEF LCLWin32}
+  wasShowing: Boolean;
+  {$ENDIF}
 begin
   if IsEmbedded then
   begin
@@ -4123,10 +4142,17 @@ begin
     the report as it came. }
   if not (FShowingUp and (State = wsNormal)) then
   begin
+    {$IFDEF LCLWin32}
+    wasShowing := Showing;
+    {$ENDIF}
+    reportedState := State;
     if (State = wsNormal) and EngineOwnsMaximize then
-      inherited Resizing(wsMaximized)
-    else
-      inherited Resizing(State);
+      reportedState := wsMaximized;
+    inherited Resizing(reportedState);
+    {$IFDEF LCLWin32}
+    // OnWindowStateChange can synchronously restore the window. Keep the newer state.
+    if wasShowing and (inherited WindowState <> reportedState) then Exit;
+    {$ENDIF}
   end;
   if (FEngine = nil) or (csDesigning in ComponentState) then Exit;
   {$IFDEF LCLGtk2}
@@ -4351,6 +4377,10 @@ begin
     minimized it into an MDI-style icon. It stays wsNormal; a value streamed from the .lfm is
     dropped at its show (AdoptInitialWindowState). }
   if (AValue <> wsNormal) and IsEmbedded then Exit;
+  // Let WM_SIZE report a native restore so LCL fires OnWindowStateChange. Assigning
+  // the inherited property would write the new state before the report arrives.
+  if (AValue = wsNormal) and (inherited WindowState = wsMaximized) and
+     not (csDesigning in ComponentState) and TyToggleNativeMaximize(Self, True) then Exit;
   { #193: the system holds no maximize of the engine's to undo -- asked to show the window
     normal, it finds it normal already and does nothing -- so the engine undoes its own. }
   if (AValue = wsNormal) and EngineOwnsMaximize then
@@ -4450,7 +4480,7 @@ procedure TTyForm.ApplyResizeStrategy;
 {$IFDEF LCLWin32}
 var
   capH, zone: Integer;
-  resiz, maxed: Boolean;
+  resiz, workAreaMaximized: Boolean;
   ctrl: TTyCustomStyleController;
   eff: TTyWindowEffect;
   frame: TTyNcFrame;
@@ -4492,10 +4522,12 @@ begin
       lock-step across first show / theme switch / live override flip / maximize-restore. }
     if FController <> nil then ctrl := FController else ctrl := TyDefaultController;
     eff := TyResolveWindowEffect(ResolveChromeStyle(ctrl), False);
-    maxed := (FEngine <> nil) and FEngine.Maximized;
-    frame := TyNcFrameFor(TyOsFrameKind, TyDwmComposition, eff.Shadow, resiz, maxed, eff.FrameMode);
+    // The NC subclass reads IsZoomed for native maximize, even before WM_SIZE reaches LCL.
+    workAreaMaximized := (FEngine <> nil) and FEngine.Maximized and not FEngine.NativeMaximized;
+    frame := TyNcFrameFor(TyOsFrameKind, TyDwmComposition, eff.Shadow, resiz,
+      workAreaMaximized, eff.FrameMode);
     TyNcApplyResize(Self, resiz, zone, capH,
-      maxed,                                    // engine (work-area) maximize -> no NC inset
+      workAreaMaximized,
       CanMaximize and not FRolledUp,            // allow native maximize (WS_MAXIMIZEBOX): the button's presence
       frame.Model, frame.Caption, frame.ZoneInClient);
   end;

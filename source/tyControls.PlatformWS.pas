@@ -78,6 +78,9 @@ procedure TyPreparePopupWindow(AForm: TCustomForm);
   performWindowDrag is modal too, so it is excluded with Win32's when AIncludeBlocking is False. }
 function TyStartSystemMove(AForm: TCustomForm; AIncludeBlocking: Boolean = True): Boolean;
 
+{ Run the window manager's maximize/restore command for a supported Win32 form. }
+function TyToggleNativeMaximize(AForm: TCustomForm; ARestoreOnly: Boolean = False): Boolean;
+
 { Reposition a form during a MANUAL title-bar drag -- the non-WM path taken off Win32 (Cocoa/Qt5,
   and a modal GTK2 dialog whose WM refuses to interactively move it). Repositions immediately on
   every widgetset EXCEPT GTK2, where the moves are rate-limited: a modal dialog moves via a per-move
@@ -451,6 +454,15 @@ begin
     GDragPending := False;
   end;
   GDragTick := 0;   // arm a fresh throttle window for the next drag
+  {$ENDIF}
+end;
+
+function TyToggleNativeMaximize(AForm: TCustomForm; ARestoreOnly: Boolean): Boolean;
+begin
+  {$IFDEF LCLWin32}
+  Result := TyWin32ToggleNativeMaximize(AForm, ARestoreOnly);
+  {$ELSE}
+  Result := False;
   {$ENDIF}
 end;
 
