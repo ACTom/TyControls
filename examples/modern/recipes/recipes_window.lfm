@@ -1,4 +1,5 @@
 object RecipesForm: TRecipesForm
+  Controller = PreviewTheme
   Left = 0
   Top = 0
   Width = 1160
@@ -15,6 +16,7 @@ object RecipesForm: TRecipesForm
   OnDestroy = FormDestroy
   LCLVersion = '4.4.0.0'
   object WindowBar: TTyTitleBar
+    Controller = PreviewTheme
     Left = 0
     Top = 0
     Width = 1160
@@ -23,6 +25,7 @@ object RecipesForm: TRecipesForm
     Caption = 'TyControls · Recipes'
     ShowIcon = True
     object ModeButton: TTyGlyphButton
+      Controller = PreviewTheme
       Left = 815
       Top = 5
       Width = 32
@@ -40,6 +43,7 @@ object RecipesForm: TRecipesForm
       OnClick = ModeClick
     end
     object AccentPicker: TTyComboBox
+      Controller = PreviewTheme
       Left = 855
       Top = 5
       Width = 112
@@ -54,6 +58,7 @@ object RecipesForm: TRecipesForm
     end
   end
   object Surface: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Top = 38
     Width = 1160
@@ -61,6 +66,7 @@ object RecipesForm: TRecipesForm
     Align = alClient
     TabOrder = 1
     object HeaderPanel: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Top = 0
       Width = 1160
@@ -68,6 +74,7 @@ object RecipesForm: TRecipesForm
       Align = alTop
       StyleClass = 'workspace-header'
       object LibraryTitle: TTyLabel
+        Controller = PreviewTheme
         Left = 28
         Top = 18
         Width = 700
@@ -77,6 +84,7 @@ object RecipesForm: TRecipesForm
         AutoSize = False
       end
       object ViewNav: TTySegmented
+        Controller = PreviewTheme
         Left = 819
         Top = 25
         Width = 313
@@ -88,6 +96,7 @@ object RecipesForm: TRecipesForm
       end
     end
     object Pages: TTyPageControl
+      Controller = PreviewTheme
       Left = 0
       Top = 92
       Width = 1160
@@ -97,18 +106,21 @@ object RecipesForm: TRecipesForm
       TabHeight = 31
       ActivePageIndex = 0
       object LibraryPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Top = 0
         Width = 1160
         Height = 624
         Caption = 'Recipes'
         object FilterPanel: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 1160
           Height = 56
           Align = alTop
           object SearchEdit: TTyEdit
+            Controller = PreviewTheme
             Left = 26
             Top = 3
             Width = 286
@@ -118,6 +130,7 @@ object RecipesForm: TRecipesForm
             TabOrder = 0
           end
           object CategoryPicker: TTyComboBox
+            Controller = PreviewTheme
             Left = 324
             Top = 3
             Width = 194
@@ -127,6 +140,7 @@ object RecipesForm: TRecipesForm
             OnChange = FilterChange
           end
           object RecipeCount: TTyLabel
+            Controller = PreviewTheme
             Left = 840
             Top = 3
             Width = 293
@@ -139,6 +153,7 @@ object RecipesForm: TRecipesForm
           end
         end
         object Shelf: TTyGridPanel
+          Controller = PreviewTheme
           Left = 26
           Top = 56
           Width = 1108
@@ -152,6 +167,7 @@ object RecipesForm: TRecipesForm
           BorderSpacing.Right = 26
           BorderSpacing.Bottom = 22
           object Cell0: TTyGridCell
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 358
@@ -159,6 +175,7 @@ object RecipesForm: TRecipesForm
             Col = 0
             Row = 0
             object Card0: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 358
@@ -167,6 +184,7 @@ object RecipesForm: TRecipesForm
               Align = alClient
               StyleClass = 'recipe-card'
               object Cover0: TTyImage
+                Controller = PreviewTheme
                 Left = 10
                 Top = 10
                 Width = 338
@@ -179,6 +197,7 @@ object RecipesForm: TRecipesForm
                 OnClick = OpenClick
               end
               object Open0: TTyButton
+                Controller = PreviewTheme
                 Left = 10
                 Top = 213
                 Width = 338
@@ -191,6 +210,7 @@ object RecipesForm: TRecipesForm
                 TabOrder = 0
               end
               object Meta0: TTyLabel
+                Controller = PreviewTheme
                 Left = 19
                 Top = 249
                 Width = 320
@@ -203,6 +223,7 @@ object RecipesForm: TRecipesForm
             end
           end
           object Cell1: TTyGridCell
+            Controller = PreviewTheme
             Left = 374
             Top = 0
             Width = 358
@@ -210,6 +231,7 @@ object RecipesForm: TRecipesForm
             Col = 1
             Row = 0
             object Card1: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 358
@@ -218,6 +240,7 @@ object RecipesForm: TRecipesForm
               Align = alClient
               StyleClass = 'recipe-card'
               object Cover1: TTyImage
+                Controller = PreviewTheme
                 Left = 10
                 Top = 10
                 Width = 338
@@ -230,6 +253,7 @@ object RecipesForm: TRecipesForm
                 OnClick = OpenClick
               end
               object Open1: TTyButton
+                Controller = PreviewTheme
                 Left = 10
                 Top = 213
                 Width = 338
@@ -242,6 +266,7 @@ object RecipesForm: TRecipesForm
                 TabOrder = 0
               end
               object Meta1: TTyLabel
+                Controller = PreviewTheme
                 Left = 19
                 Top = 249
                 Width = 320
@@ -254,6 +279,7 @@ object RecipesForm: TRecipesForm
             end
           end
           object Cell2: TTyGridCell
+            Controller = PreviewTheme
             Left = 748
             Top = 0
             Width = 358
@@ -261,6 +287,7 @@ object RecipesForm: TRecipesForm
             Col = 2
             Row = 0
             object Card2: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 358
@@ -269,6 +296,7 @@ object RecipesForm: TRecipesForm
               Align = alClient
               StyleClass = 'recipe-card'
               object Cover2: TTyImage
+                Controller = PreviewTheme
                 Left = 10
                 Top = 10
                 Width = 338
@@ -281,6 +309,7 @@ object RecipesForm: TRecipesForm
                 OnClick = OpenClick
               end
               object Open2: TTyButton
+                Controller = PreviewTheme
                 Left = 10
                 Top = 213
                 Width = 338
@@ -293,6 +322,7 @@ object RecipesForm: TRecipesForm
                 TabOrder = 0
               end
               object Meta2: TTyLabel
+                Controller = PreviewTheme
                 Left = 19
                 Top = 249
                 Width = 320
@@ -305,6 +335,7 @@ object RecipesForm: TRecipesForm
             end
           end
           object Cell3: TTyGridCell
+            Controller = PreviewTheme
             Left = 0
             Top = 291
             Width = 358
@@ -312,6 +343,7 @@ object RecipesForm: TRecipesForm
             Col = 0
             Row = 1
             object Card3: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 358
@@ -320,6 +352,7 @@ object RecipesForm: TRecipesForm
               Align = alClient
               StyleClass = 'recipe-card'
               object Cover3: TTyImage
+                Controller = PreviewTheme
                 Left = 10
                 Top = 10
                 Width = 338
@@ -332,6 +365,7 @@ object RecipesForm: TRecipesForm
                 OnClick = OpenClick
               end
               object Open3: TTyButton
+                Controller = PreviewTheme
                 Left = 10
                 Top = 213
                 Width = 338
@@ -344,6 +378,7 @@ object RecipesForm: TRecipesForm
                 TabOrder = 0
               end
               object Meta3: TTyLabel
+                Controller = PreviewTheme
                 Left = 19
                 Top = 249
                 Width = 320
@@ -356,6 +391,7 @@ object RecipesForm: TRecipesForm
             end
           end
           object Cell4: TTyGridCell
+            Controller = PreviewTheme
             Left = 374
             Top = 291
             Width = 358
@@ -363,6 +399,7 @@ object RecipesForm: TRecipesForm
             Col = 1
             Row = 1
             object Card4: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 358
@@ -371,6 +408,7 @@ object RecipesForm: TRecipesForm
               Align = alClient
               StyleClass = 'recipe-card'
               object Cover4: TTyImage
+                Controller = PreviewTheme
                 Left = 10
                 Top = 10
                 Width = 338
@@ -383,6 +421,7 @@ object RecipesForm: TRecipesForm
                 OnClick = OpenClick
               end
               object Open4: TTyButton
+                Controller = PreviewTheme
                 Left = 10
                 Top = 213
                 Width = 338
@@ -395,6 +434,7 @@ object RecipesForm: TRecipesForm
                 TabOrder = 0
               end
               object Meta4: TTyLabel
+                Controller = PreviewTheme
                 Left = 19
                 Top = 249
                 Width = 320
@@ -407,6 +447,7 @@ object RecipesForm: TRecipesForm
             end
           end
           object Cell5: TTyGridCell
+            Controller = PreviewTheme
             Left = 748
             Top = 291
             Width = 358
@@ -414,6 +455,7 @@ object RecipesForm: TRecipesForm
             Col = 2
             Row = 1
             object Card5: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 358
@@ -422,6 +464,7 @@ object RecipesForm: TRecipesForm
               Align = alClient
               StyleClass = 'recipe-card'
               object Cover5: TTyImage
+                Controller = PreviewTheme
                 Left = 10
                 Top = 10
                 Width = 338
@@ -434,6 +477,7 @@ object RecipesForm: TRecipesForm
                 OnClick = OpenClick
               end
               object Open5: TTyButton
+                Controller = PreviewTheme
                 Left = 10
                 Top = 213
                 Width = 338
@@ -446,6 +490,7 @@ object RecipesForm: TRecipesForm
                 TabOrder = 0
               end
               object Meta5: TTyLabel
+                Controller = PreviewTheme
                 Left = 19
                 Top = 249
                 Width = 320
@@ -460,18 +505,21 @@ object RecipesForm: TRecipesForm
         end
       end
       object DetailPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Top = 0
         Width = 1160
         Height = 624
         Caption = 'Recipe details'
         object DetailHeader: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 1160
           Height = 72
           Align = alTop
           object BackButton: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 26
             Top = 9
             Width = 104
@@ -485,6 +533,7 @@ object RecipesForm: TRecipesForm
             TabOrder = 0
           end
           object DetailTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 152
             Top = 3
             Width = 780
@@ -495,6 +544,7 @@ object RecipesForm: TRecipesForm
             Anchors = [akLeft, akRight, akTop]
           end
           object DetailTime: TTyLabel
+            Controller = PreviewTheme
             Left = 920
             Top = 9
             Width = 214
@@ -507,6 +557,7 @@ object RecipesForm: TRecipesForm
           end
         end
         object DetailLayout: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 72
           Width = 1160
@@ -514,6 +565,7 @@ object RecipesForm: TRecipesForm
           Align = alClient
           BorderSpacing.Bottom = 20
           object IngredientsCard: TTyCard
+            Controller = PreviewTheme
             Left = 24
             Top = 0
             Width = 374
@@ -524,6 +576,7 @@ object RecipesForm: TRecipesForm
             ShowHeader = False
             TabOrder = 0
             object DetailPhoto: TTyImage
+              Controller = PreviewTheme
               Left = 12
               Top = 12
               Width = 350
@@ -534,6 +587,7 @@ object RecipesForm: TRecipesForm
               Anchors = [akLeft, akRight, akTop]
             end
             object PortionsLabel: TTyLabel
+              Controller = PreviewTheme
               Left = 16
               Top = 198
               Width = 122
@@ -543,6 +597,7 @@ object RecipesForm: TRecipesForm
               AutoSize = False
             end
             object ServingsEdit: TTyNumericEdit
+              Controller = PreviewTheme
               Left = 252
               Top = 198
               Width = 104
@@ -556,6 +611,7 @@ object RecipesForm: TRecipesForm
               OnChange = ServingsChange
             end
             object IngredientsList: TTyCheckListBox
+              Controller = PreviewTheme
               Left = 16
               Top = 248
               Width = 342
@@ -567,6 +623,7 @@ object RecipesForm: TRecipesForm
               OnClickCheck = IngredientChecked
             end
             object IngredientFeedback: TTyLabel
+              Controller = PreviewTheme
               Left = 16
               Top = 470
               Width = 342
@@ -577,6 +634,7 @@ object RecipesForm: TRecipesForm
               Anchors = [akLeft, akRight, akBottom]
             end
             object AddToList: TTyButton
+              Controller = PreviewTheme
               Left = 16
               Top = 505
               Width = 342
@@ -589,6 +647,7 @@ object RecipesForm: TRecipesForm
             end
           end
           object MethodCard: TTyCard
+            Controller = PreviewTheme
             Left = 420
             Top = 0
             Width = 714
@@ -600,6 +659,7 @@ object RecipesForm: TRecipesForm
             ShowHeader = False
             TabOrder = 1
             object RecipeIntro: TTyLabel
+              Controller = PreviewTheme
               Left = 22
               Top = 18
               Width = 670
@@ -612,6 +672,7 @@ object RecipesForm: TRecipesForm
               Anchors = [akLeft, akRight, akTop]
             end
             object Steps: TTySteps
+              Controller = PreviewTheme
               Left = 22
               Top = 112
               Width = 670
@@ -623,6 +684,7 @@ object RecipesForm: TRecipesForm
               OnChange = StepChange
             end
             object StepHeading: TTyLabel
+              Controller = PreviewTheme
               Left = 25
               Top = 201
               Width = 660
@@ -633,6 +695,7 @@ object RecipesForm: TRecipesForm
               Anchors = [akLeft, akRight, akTop]
             end
             object StepBody: TTyLabel
+              Controller = PreviewTheme
               Left = 25
               Top = 249
               Width = 660
@@ -645,6 +708,7 @@ object RecipesForm: TRecipesForm
               Anchors = [akLeft, akRight, akTop]
             end
             object PrevStep: TTyButton
+              Controller = PreviewTheme
               Left = 22
               Top = 505
               Width = 138
@@ -656,6 +720,7 @@ object RecipesForm: TRecipesForm
               TabOrder = 1
             end
             object NextStep: TTyButton
+              Controller = PreviewTheme
               Left = 554
               Top = 505
               Width = 138
@@ -670,18 +735,21 @@ object RecipesForm: TRecipesForm
         end
       end
       object ShoppingPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Top = 0
         Width = 1160
         Height = 624
         Caption = 'Shopping list'
         object ShoppingHeader: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 1160
           Height = 64
           Align = alTop
           object ShoppingTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 28
             Top = 4
             Width = 657
@@ -691,6 +759,7 @@ object RecipesForm: TRecipesForm
             AutoSize = False
           end
           object RemoveChecked: TTyButton
+            Controller = PreviewTheme
             Left = 955
             Top = 6
             Width = 177
@@ -703,6 +772,7 @@ object RecipesForm: TRecipesForm
           end
         end
         object ShoppingCard: TTyCard
+          Controller = PreviewTheme
           Left = 26
           Top = 64
           Width = 1108
@@ -714,6 +784,7 @@ object RecipesForm: TRecipesForm
           ShowHeader = False
           StyleClass = 'detail-card'
           object ShoppingStatus: TTyLabel
+            Controller = PreviewTheme
             Left = 22
             Top = 8
             Width = 1014
@@ -723,6 +794,7 @@ object RecipesForm: TRecipesForm
             AutoSize = False
           end
           object EmptyShopping: TTyLabel
+            Controller = PreviewTheme
             Left = 22
             Top = 65
             Width = 1014
@@ -732,6 +804,7 @@ object RecipesForm: TRecipesForm
             AutoSize = False
           end
           object ShoppingList: TTyCheckListBox
+            Controller = PreviewTheme
             Left = 22
             Top = 59
             Width = 1064
@@ -750,5 +823,98 @@ object RecipesForm: TRecipesForm
   object Icons: TTyLucideIconFont
     Left = 24
     Top = 710
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'light'
+    StyleOverride =
+      '/* Generated from recipes.tycss by sync_design_themes.py. */'#10 +
+      ':root {'#10 +
+      '  --accent: #F3B499;'#10 +
+      '  --surface: mix(#1A1817, var(--accent), 7%);'#10 +
+      '  --chrome: mix(#151413, var(--accent), 10%);'#10 +
+      '  --card: mix(#24211E, var(--accent), 11%);'#10 +
+      '  --field: mix(#201D1A, var(--accent), 9%);'#10 +
+      '  --raised: mix(var(--card), var(--accent), 8%);'#10 +
+      '  --border: mix(var(--card), var(--accent), 16%);'#10 +
+      '  --selected: mix(var(--surface), var(--accent), 19%);'#10 +
+      '  --ink: #F9EDE5;'#10 +
+      '  --muted: #D3BFB5;'#10 +
+      '  --on-accent: #36241E;'#10 +
+      '  --on-surface: var(--ink);'#10 +
+      '  --surface-chrome: var(--chrome);'#10 +
+      '  --titlebar-bg: var(--chrome);'#10 +
+      '  --surface-caption-hover: var(--raised);'#10 +
+      '  --surface-caption-active: var(--selected);'#10 +
+      '  --focus-ring: var(--accent);'#10 +
+      '  --selection: alpha(var(--accent), 0.24);'#10 +
+      '  --scroll-handle: mix(var(--surface), var(--accent), 49%);'#10 +
+      '  --scroll-handle-hover: mix(var(--surface), var(--accent), 67%);'#10 +
+      '}'#10 +
+      '@mode light {'#10 +
+      '  :root {'#10 +
+      '    --accent: #984530;'#10 +
+      '    --surface: mix(#FCFBF8, var(--accent), 4%);'#10 +
+      '    --chrome: mix(#FFFCFA, var(--accent), 6%);'#10 +
+      '    --card: mix(#FFFEFC, var(--accent), 1%);'#10 +
+      '    --field: mix(#FFFFFF, var(--accent), 2%);'#10 +
+      '    --ink: #342821;'#10 +
+      '    --muted: #68554A;'#10 +
+      '    --on-accent: #FFFFFF;'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyForm, TyPanel, TyPageControl, TyTabSheet, TyGridPanel, TyGridCell {'#10 +
+      '  background: var(--surface); border-width: 0; padding: 0;'#10 +
+      '}'#10 +
+      'TyTitleBar {'#10 +
+      '  background: var(--chrome); color: var(--ink); font-size: 11px; font-weight: 600;'#10 +
+      '}'#10 +
+      'TyButton, TyEdit, TyNumericEdit, TyComboBox, TySegmented, TyLabel, TyTitleBar {'#10 +
+      '  font-family: Segoe UI; color: var(--ink);'#10 +
+      '}'#10 +
+      'TyLabel { padding: 0; font-size: 11px; }'#10 +
+      'TyLabel.title { font-family: Georgia; font-size: 27px; font-weight: 600; }'#10 +
+      'TyLabel.detail-title { font-family: Georgia; font-size: 22px; font-weight: 600; }'#10 +
+      'TyLabel.heading { font-size: 14px; font-weight: 600; }'#10 +
+      'TyLabel.meta, TyLabel.feedback { font-size: 10px; color: var(--muted); }'#10 +
+      'TyLabel.feedback { color: var(--accent); }'#10 +
+      'TyLabel.intro { font-size: 15px; color: var(--muted); }'#10 +
+      'TyLabel.method { font-size: 13px; }'#10 +
+      'TyTextHint { color: var(--muted); }'#10 +
+      'TyCard { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 0; ' +
+      '}'#10 +
+      'TyImage.food-photo { background: var(--raised); border-width: 0; border-radius: 8px; padding: 0; }'#10 +
+      'TyButton, TyEdit, TyNumericEdit, TyComboBox {'#10 +
+      '  background: var(--field); border: 1px solid var(--border); border-radius: 8px;'#10 +
+      '  font-size: 11px; padding: 5px 10px;'#10 +
+      '}'#10 +
+      'TyButton:hover, TyComboBox:hover { background: var(--raised); }'#10 +
+      'TyButton:focus, TyEdit:focus, TyNumericEdit:focus, TyComboBox:focus {'#10 +
+      '  border-color: var(--accent); outline: 1px var(--focus-ring);'#10 +
+      '}'#10 +
+      'TyButton.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); ' +
+      'font-weight: 600; }'#10 +
+      'TyButton.primary:hover { background: mix(var(--accent), var(--ink), 10%); }'#10 +
+      'TyButton:disabled { background: var(--raised); color: var(--muted); border-color: var(--border); }'#10 +
+      'TyButton.recipe-name {'#10 +
+      '  background: var(--card); border-width: 0; padding: 3px 9px;'#10 +
+      '  font-size: 12px; font-weight: 600;'#10 +
+      '}'#10 +
+      'TyButton.recipe-name:hover { background: var(--raised); color: var(--accent); }'#10 +
+      'TyButton.chrome-toggle {'#10 +
+      '  background: alpha(#FFFFFF, 0); border-width: 0; border-radius: 6px; padding: 2px;'#10 +
+      '}'#10 +
+      'TyButton.chrome-toggle:hover { background: var(--raised); }'#10 +
+      'TyButton.chrome-toggle:focus { background: var(--raised); outline: 0px transparent; }'#10 +
+      'TyComboBox.accent-picker { padding: 2px 8px; font-size: 10px; }'#10 +
+      'TyListBox.ingredient-list { background: var(--field); border: 1px solid var(--border); border-radius' +
+      ': 8px; }'#10 +
+      'TyListItem { color: var(--ink); font-size: 11px; }'#10 +
+      'TyListItem:hover { background: var(--raised); }'#10 +
+      'TyListItem:active { background: var(--selected); color: var(--ink); }'#10 +
+      'TySegmented { background: var(--raised); border-width: 0; border-radius: 9px; }'#10
+    Left = 216
+    Top = 8
   end
 end

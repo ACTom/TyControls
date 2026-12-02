@@ -10,7 +10,8 @@ uses
   tyControls.GlyphButtons, tyControls.Icons.Lucide, tyControls.ComboBox,
   tyControls.Calendar, tyControls.CheckBox, tyControls.Segmented,
   tyControls.PageControl, tyControls.TabSheet, tyControls.Grid,
-  tyControls.Grid.Layout, tyControls.Types, tyControls.Painter, calendar_data;
+  tyControls.Grid.Layout, tyControls.Types, tyControls.Painter, calendar_data,
+  tyControls.Controller;
 
 type
   TCalendarAccent = (caDefault, caBlue, caJade, caRose, caAmber);
@@ -22,6 +23,7 @@ type
   end;
 
   TCalendarForm = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowBar: TTyTitleBar;
     ThemeModeButton: TTyGlyphButton;
     AccentPicker: TTyComboBox;
@@ -108,6 +110,8 @@ type
       const ARect: TRect; const AEvents: TEventIndices; ADate: TDateTime; ATop: Integer);
     procedure DrawTimed(APainter: TTyPainter; const ARect: TRect; AColumn, AHour: Integer);
     procedure EditEvent(AIndex: Integer; AStart: TDateTime; AAllDay: Boolean);
+  public
+    procedure AfterConstruction; override;
   end;
 
 var
@@ -116,7 +120,7 @@ var
 implementation
 
 uses
-  calendar_event_dialog, tyControls.Controller, tyControls.StrConsts;
+  calendar_event_dialog, modern_design_theme, tyControls.StrConsts;
 
 {$R *.lfm}
 
@@ -959,6 +963,12 @@ begin
     end;
   end;
   Key := 0;
+end;
+
+procedure TCalendarForm.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

@@ -67,6 +67,7 @@
       <Filename Value="lib/$(TargetCPU)-$(TargetOS)/calendar"/>
     </Target>
     <SearchPaths>
+      <OtherUnitFiles Value=".."/>
       <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <Linking>

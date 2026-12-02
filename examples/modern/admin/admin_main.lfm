@@ -1,4 +1,5 @@
 object AdminMainForm: TAdminMainForm
+  Controller = PreviewTheme
   Left = 0
   Height = 792
   Top = 0
@@ -16,6 +17,7 @@ object AdminMainForm: TAdminMainForm
   TitleBar = WindowTitleBar
   TitleHeight = 38
   object WindowTitleBar: TTyTitleBar
+    Controller = PreviewTheme
     Left = 0
     Height = 38
     Top = 0
@@ -26,6 +28,7 @@ object AdminMainForm: TAdminMainForm
     StyleClass = 'admin-chrome'
     TabOrder = 0
     object ThemeModeButton: TTyGlyphButton
+      Controller = PreviewTheme
       Left = 902
       Height = 28
       Top = 5
@@ -43,6 +46,7 @@ object AdminMainForm: TAdminMainForm
       OnClick = ToggleAppearance
     end
     object AccentPicker: TTyComboBox
+      Controller = PreviewTheme
       Left = 942
       Height = 28
       Top = 5
@@ -65,6 +69,7 @@ object AdminMainForm: TAdminMainForm
     end
   end
   object Sidebar: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Height = 754
     Top = 38
@@ -73,6 +78,7 @@ object AdminMainForm: TAdminMainForm
     Align = alLeft
     TabOrder = 1
     object Brand: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Height = 56
       Top = 0
@@ -81,12 +87,14 @@ object AdminMainForm: TAdminMainForm
       Align = alTop
       TabOrder = 0
       object BrandMark: TTyPanel
+        Controller = PreviewTheme
         Left = 14
         Height = 30
         Top = 11
         Width = 30
         StyleClass = 'brand-mark'
         object BrandIcon: TTyImage
+          Controller = PreviewTheme
           Left = 0
           Height = 30
           Top = 0
@@ -100,6 +108,7 @@ object AdminMainForm: TAdminMainForm
         end
       end
       object BrandName: TTyLabel
+        Controller = PreviewTheme
         Left = 55
         Height = 30
         Top = 11
@@ -110,6 +119,7 @@ object AdminMainForm: TAdminMainForm
       end
     end
     object SidebarFooter: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Height = 43
       Top = 711
@@ -118,6 +128,7 @@ object AdminMainForm: TAdminMainForm
       Align = alBottom
       TabOrder = 2
       object SidebarStatus: TTyPanel
+        Controller = PreviewTheme
         Left = 14
         Height = 7
         Top = 13
@@ -126,6 +137,7 @@ object AdminMainForm: TAdminMainForm
         StyleOverride = 'background: var(--channel-2); border-radius: 4px;'
       end
       object SidebarNote: TTyLabel
+        Controller = PreviewTheme
         Left = 29
         Height = 21
         Top = 6
@@ -136,6 +148,7 @@ object AdminMainForm: TAdminMainForm
       end
     end
     object Nav: TTyListGroupPanel
+      Controller = PreviewTheme
       Left = 0
       Height = 655
       Top = 56
@@ -302,6 +315,7 @@ object AdminMainForm: TAdminMainForm
     end
   end
   object SidebarRule: TTyPanel
+    Controller = PreviewTheme
     Left = 184
     Height = 754
     Top = 38
@@ -310,6 +324,7 @@ object AdminMainForm: TAdminMainForm
     Align = alLeft
   end
   object Workspace: TTyPanel
+    Controller = PreviewTheme
     Left = 185
     Height = 754
     Top = 38
@@ -318,6 +333,7 @@ object AdminMainForm: TAdminMainForm
     Align = alClient
     TabOrder = 2
     object UtilityBar: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Height = 50
       Top = 0
@@ -326,6 +342,7 @@ object AdminMainForm: TAdminMainForm
       Align = alTop
       TabOrder = 0
       object Breadcrumb: TTyBreadcrumb
+        Controller = PreviewTheme
         Left = 17
         Height = 38
         Top = 6
@@ -338,6 +355,7 @@ object AdminMainForm: TAdminMainForm
           'Overview')
       end
       object QuickSearch: TTyEdit
+        Controller = PreviewTheme
         Left = 761
         Height = 38
         Top = 6
@@ -350,6 +368,7 @@ object AdminMainForm: TAdminMainForm
         TabOrder = 0
       end
       object QuickSearchButton: TTyGlyphButton
+        Controller = PreviewTheme
         Left = 973
         Height = 38
         Top = 6
@@ -366,6 +385,7 @@ object AdminMainForm: TAdminMainForm
       end
     end
     object WorkspacePages: TTyPageControl
+      Controller = PreviewTheme
       Left = 0
       Height = 704
       Top = 50
@@ -380,6 +400,7 @@ object AdminMainForm: TAdminMainForm
       OnTabClose = ClosePage
       ActivePageIndex = 0
       object OverviewPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -389,6 +410,7 @@ object AdminMainForm: TAdminMainForm
         ImageName = 'layout-dashboard'
         Tag = 0
         object OverviewArea: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Height = 670
           Top = 0
@@ -396,6 +418,7 @@ object AdminMainForm: TAdminMainForm
           StyleClass = 'admin-canvas'
           Align = alClient
           object OverviewScroll: TTyScrollBox
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 1065
@@ -404,6 +427,7 @@ object AdminMainForm: TAdminMainForm
             TabOrder = 0
             StyleClass = 'overview-scroll'
             object OverviewViewport: TTyScrollContent
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 1049
@@ -411,6 +435,7 @@ object AdminMainForm: TAdminMainForm
               TabOrder = 0
               StyleClass = 'overview-scroll'
               object OverviewContent: TTyPanel
+                Controller = PreviewTheme
                 Left = 20
                 Height = 980
                 Top = 18
@@ -418,6 +443,7 @@ object AdminMainForm: TAdminMainForm
                 StyleClass = 'admin-canvas'
                 Anchors = [akLeft, akTop, akRight]
                 object OverviewBanner: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 82
                   Top = 0
@@ -428,6 +454,7 @@ object AdminMainForm: TAdminMainForm
                   BorderSpacing.Bottom = 14
                   TabOrder = 0
                   object BannerTitle: TTyLabel
+                    Controller = PreviewTheme
                     Left = 20
                     Height = 29
                     Top = 13
@@ -437,6 +464,7 @@ object AdminMainForm: TAdminMainForm
                     StyleClass = 'banner-title'
                   end
                   object BannerNote: TTyLabel
+                    Controller = PreviewTheme
                     Left = 20
                     Height = 20
                     Top = 46
@@ -446,6 +474,7 @@ object AdminMainForm: TAdminMainForm
                     StyleClass = 'banner-note'
                   end
                   object BannerDate: TTyLabel
+                    Controller = PreviewTheme
                     Left = 774
                     Height = 23
                     Top = 17
@@ -457,6 +486,7 @@ object AdminMainForm: TAdminMainForm
                     Alignment = taRightJustify
                   end
                   object BannerCaption: TTyLabel
+                    Controller = PreviewTheme
                     Left = 774
                     Height = 20
                     Top = 44
@@ -469,6 +499,7 @@ object AdminMainForm: TAdminMainForm
                   end
                 end
                 object MetricsLayout: TTyGridPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 106
                   Top = 96
@@ -481,6 +512,7 @@ object AdminMainForm: TAdminMainForm
                   Spacing = 14
                   TabOrder = 1
                   object VisitsCell: TTyGridCell
+                    Controller = PreviewTheme
                     Left = 0
                     Height = 106
                     Top = 0
@@ -488,6 +520,7 @@ object AdminMainForm: TAdminMainForm
                     Col = 0
                     Row = 0
                     object VisitsCard: TTyCard
+                      Controller = PreviewTheme
                       Left = 0
                       Height = 106
                       Top = 0
@@ -496,6 +529,7 @@ object AdminMainForm: TAdminMainForm
                       StyleClass = 'admin-card'
                       Align = alClient
                       object VisitsLabel: TTyLabel
+                        Controller = PreviewTheme
                         Left = 15
                         Height = 19
                         Top = 13
@@ -505,6 +539,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-label'
                       end
                       object VisitsValue: TTyLabel
+                        Controller = PreviewTheme
                         Left = 14
                         Height = 37
                         Top = 34
@@ -514,6 +549,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-value'
                       end
                       object VisitsDelta: TTyLabel
+                        Controller = PreviewTheme
                         Left = 15
                         Height = 19
                         Top = 77
@@ -523,6 +559,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-delta'
                       end
                       object VisitsDeltaNote: TTyLabel
+                        Controller = PreviewTheme
                         Left = 73
                         Height = 19
                         Top = 77
@@ -532,6 +569,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'help-text'
                       end
                       object VisitsIconTile: TTyPanel
+                        Controller = PreviewTheme
                         Left = 200
                         Height = 32
                         Top = 13
@@ -539,6 +577,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'icon-blue'
                         Anchors = [akTop, akRight]
                         object VisitsIcon: TTyImage
+                          Controller = PreviewTheme
                           Left = 0
                           Height = 32
                           Top = 0
@@ -554,6 +593,7 @@ object AdminMainForm: TAdminMainForm
                     end
                   end
                   object ActiveCell: TTyGridCell
+                    Controller = PreviewTheme
                     Left = 260
                     Height = 106
                     Top = 0
@@ -561,6 +601,7 @@ object AdminMainForm: TAdminMainForm
                     Col = 1
                     Row = 0
                     object ActiveCard: TTyCard
+                      Controller = PreviewTheme
                       Left = 0
                       Height = 106
                       Top = 0
@@ -569,6 +610,7 @@ object AdminMainForm: TAdminMainForm
                       StyleClass = 'admin-card'
                       Align = alClient
                       object ActiveLabel: TTyLabel
+                        Controller = PreviewTheme
                         Left = 15
                         Height = 19
                         Top = 13
@@ -578,6 +620,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-label'
                       end
                       object ActiveValue: TTyLabel
+                        Controller = PreviewTheme
                         Left = 14
                         Height = 37
                         Top = 34
@@ -587,6 +630,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-value'
                       end
                       object ActiveDelta: TTyLabel
+                        Controller = PreviewTheme
                         Left = 15
                         Height = 19
                         Top = 77
@@ -596,6 +640,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-delta'
                       end
                       object ActiveDeltaNote: TTyLabel
+                        Controller = PreviewTheme
                         Left = 73
                         Height = 19
                         Top = 77
@@ -605,6 +650,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'help-text'
                       end
                       object ActiveIconTile: TTyPanel
+                        Controller = PreviewTheme
                         Left = 200
                         Height = 32
                         Top = 13
@@ -612,6 +658,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'icon-teal'
                         Anchors = [akTop, akRight]
                         object ActiveIcon: TTyImage
+                          Controller = PreviewTheme
                           Left = 0
                           Height = 32
                           Top = 0
@@ -627,6 +674,7 @@ object AdminMainForm: TAdminMainForm
                     end
                   end
                   object OrdersCell: TTyGridCell
+                    Controller = PreviewTheme
                     Left = 520
                     Height = 106
                     Top = 0
@@ -634,6 +682,7 @@ object AdminMainForm: TAdminMainForm
                     Col = 2
                     Row = 0
                     object OrdersCard: TTyCard
+                      Controller = PreviewTheme
                       Left = 0
                       Height = 106
                       Top = 0
@@ -642,6 +691,7 @@ object AdminMainForm: TAdminMainForm
                       StyleClass = 'admin-card'
                       Align = alClient
                       object OrdersLabel: TTyLabel
+                        Controller = PreviewTheme
                         Left = 15
                         Height = 19
                         Top = 13
@@ -651,6 +701,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-label'
                       end
                       object OrdersValue: TTyLabel
+                        Controller = PreviewTheme
                         Left = 14
                         Height = 37
                         Top = 34
@@ -660,6 +711,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-value'
                       end
                       object OrdersDelta: TTyLabel
+                        Controller = PreviewTheme
                         Left = 15
                         Height = 19
                         Top = 77
@@ -669,6 +721,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-delta'
                       end
                       object OrdersDeltaNote: TTyLabel
+                        Controller = PreviewTheme
                         Left = 73
                         Height = 19
                         Top = 77
@@ -678,6 +731,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'help-text'
                       end
                       object OrdersIconTile: TTyPanel
+                        Controller = PreviewTheme
                         Left = 200
                         Height = 32
                         Top = 13
@@ -685,6 +739,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'icon-violet'
                         Anchors = [akTop, akRight]
                         object OrdersIcon: TTyImage
+                          Controller = PreviewTheme
                           Left = 0
                           Height = 32
                           Top = 0
@@ -700,6 +755,7 @@ object AdminMainForm: TAdminMainForm
                     end
                   end
                   object RevenueCell: TTyGridCell
+                    Controller = PreviewTheme
                     Left = 780
                     Height = 106
                     Top = 0
@@ -707,6 +763,7 @@ object AdminMainForm: TAdminMainForm
                     Col = 3
                     Row = 0
                     object RevenueCard: TTyCard
+                      Controller = PreviewTheme
                       Left = 0
                       Height = 106
                       Top = 0
@@ -715,6 +772,7 @@ object AdminMainForm: TAdminMainForm
                       StyleClass = 'admin-card'
                       Align = alClient
                       object RevenueLabel: TTyLabel
+                        Controller = PreviewTheme
                         Left = 15
                         Height = 19
                         Top = 13
@@ -724,6 +782,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-label'
                       end
                       object RevenueValue: TTyLabel
+                        Controller = PreviewTheme
                         Left = 14
                         Height = 37
                         Top = 34
@@ -733,6 +792,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-value'
                       end
                       object RevenueDelta: TTyLabel
+                        Controller = PreviewTheme
                         Left = 15
                         Height = 19
                         Top = 77
@@ -742,6 +802,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'metric-delta'
                       end
                       object RevenueDeltaNote: TTyLabel
+                        Controller = PreviewTheme
                         Left = 73
                         Height = 19
                         Top = 77
@@ -751,6 +812,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'help-text'
                       end
                       object RevenueIconTile: TTyPanel
+                        Controller = PreviewTheme
                         Left = 200
                         Height = 32
                         Top = 13
@@ -758,6 +820,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'icon-amber'
                         Anchors = [akTop, akRight]
                         object RevenueIcon: TTyImage
+                          Controller = PreviewTheme
                           Left = 0
                           Height = 32
                           Top = 0
@@ -774,6 +837,7 @@ object AdminMainForm: TAdminMainForm
                   end
                 end
                 object ChartsLayout: TTyGridPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 318
                   Top = 216
@@ -787,6 +851,7 @@ object AdminMainForm: TAdminMainForm
                   Spacing = 14
                   TabOrder = 2
                   object TrendCell: TTyGridCell
+                    Controller = PreviewTheme
                     Left = 0
                     Height = 414
                     Top = 0
@@ -794,6 +859,7 @@ object AdminMainForm: TAdminMainForm
                     Col = 0
                     Row = 0
                     object TrendCard: TTyCard
+                      Controller = PreviewTheme
                       Left = 0
                       Height = 414
                       Top = 0
@@ -802,6 +868,7 @@ object AdminMainForm: TAdminMainForm
                       StyleClass = 'admin-card'
                       Align = alClient
                       object TrendTitle: TTyLabel
+                        Controller = PreviewTheme
                         Left = 16
                         Height = 23
                         Top = 13
@@ -811,6 +878,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'card-title'
                       end
                       object TrendCaption: TTyLabel
+                        Controller = PreviewTheme
                         Left = 16
                         Height = 19
                         Top = 37
@@ -820,6 +888,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'help-text'
                       end
                       object TrendRange: TTySegmented
+                        Controller = PreviewTheme
                         Left = 506
                         Height = 32
                         Top = 14
@@ -833,6 +902,7 @@ object AdminMainForm: TAdminMainForm
                         ItemIndex = 0
                       end
                       object TrendChart: TTyChart
+                        Controller = PreviewTheme
                         Left = 10
                         Height = 340
                         Top = 63
@@ -865,6 +935,7 @@ object AdminMainForm: TAdminMainForm
                     end
                   end
                   object TrafficCell: TTyGridCell
+                    Controller = PreviewTheme
                     Left = 661
                     Height = 414
                     Top = 0
@@ -872,6 +943,7 @@ object AdminMainForm: TAdminMainForm
                     Col = 1
                     Row = 0
                     object TrafficCard: TTyCard
+                      Controller = PreviewTheme
                       Left = 0
                       Height = 414
                       Top = 0
@@ -880,6 +952,7 @@ object AdminMainForm: TAdminMainForm
                       StyleClass = 'admin-card'
                       Align = alClient
                       object TrafficTitle: TTyLabel
+                        Controller = PreviewTheme
                         Left = 16
                         Height = 23
                         Top = 13
@@ -889,6 +962,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'card-title'
                       end
                       object TrafficCaption: TTyLabel
+                        Controller = PreviewTheme
                         Left = 16
                         Height = 19
                         Top = 37
@@ -898,6 +972,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'help-text'
                       end
                       object TrafficBody: TTyPanel
+                        Controller = PreviewTheme
                         Left = 6
                         Height = 344
                         Top = 62
@@ -909,6 +984,7 @@ object AdminMainForm: TAdminMainForm
                         BorderSpacing.Right = 15
                         BorderSpacing.Bottom = 7
                         object TrafficLegend: TTyPanel
+                          Controller = PreviewTheme
                           Left = 217
                           Height = 344
                           Top = 0
@@ -916,6 +992,7 @@ object AdminMainForm: TAdminMainForm
                           StyleClass = 'admin-white'
                           Align = alRight
                           object TrafficLegendRows: TTyPanel
+                            Controller = PreviewTheme
                             Left = 0
                             Height = 104
                             Top = 120
@@ -923,6 +1000,7 @@ object AdminMainForm: TAdminMainForm
                             StyleClass = 'admin-white'
                             Anchors = [akLeft, akRight]
                             object DirectDot: TTyPanel
+                              Controller = PreviewTheme
                               Left = 3
                               Height = 8
                               Top = 9
@@ -931,6 +1009,7 @@ object AdminMainForm: TAdminMainForm
                               StyleOverride = 'background: var(--channel-1); border-radius: 4px;'
                             end
                             object DirectSource: TTyLabel
+                              Controller = PreviewTheme
                               Left = 17
                               Height = 25
                               Top = 0
@@ -940,6 +1019,7 @@ object AdminMainForm: TAdminMainForm
                               StyleClass = 'legend-caption'
                             end
                             object DirectShare: TTyLabel
+                              Controller = PreviewTheme
                               Left = 86
                               Height = 25
                               Top = 0
@@ -950,6 +1030,7 @@ object AdminMainForm: TAdminMainForm
                               Alignment = taRightJustify
                             end
                             object SearchDot: TTyPanel
+                              Controller = PreviewTheme
                               Left = 3
                               Height = 8
                               Top = 35
@@ -958,6 +1039,7 @@ object AdminMainForm: TAdminMainForm
                               StyleOverride = 'background: var(--channel-2); border-radius: 4px;'
                             end
                             object SearchSource: TTyLabel
+                              Controller = PreviewTheme
                               Left = 17
                               Height = 25
                               Top = 26
@@ -967,6 +1049,7 @@ object AdminMainForm: TAdminMainForm
                               StyleClass = 'legend-caption'
                             end
                             object SearchShare: TTyLabel
+                              Controller = PreviewTheme
                               Left = 86
                               Height = 25
                               Top = 26
@@ -977,6 +1060,7 @@ object AdminMainForm: TAdminMainForm
                               Alignment = taRightJustify
                             end
                             object ReferralDot: TTyPanel
+                              Controller = PreviewTheme
                               Left = 3
                               Height = 8
                               Top = 61
@@ -985,6 +1069,7 @@ object AdminMainForm: TAdminMainForm
                               StyleOverride = 'background: var(--channel-3); border-radius: 4px;'
                             end
                             object ReferralSource: TTyLabel
+                              Controller = PreviewTheme
                               Left = 17
                               Height = 25
                               Top = 52
@@ -994,6 +1079,7 @@ object AdminMainForm: TAdminMainForm
                               StyleClass = 'legend-caption'
                             end
                             object ReferralShare: TTyLabel
+                              Controller = PreviewTheme
                               Left = 86
                               Height = 25
                               Top = 52
@@ -1004,6 +1090,7 @@ object AdminMainForm: TAdminMainForm
                               Alignment = taRightJustify
                             end
                             object SocialDot: TTyPanel
+                              Controller = PreviewTheme
                               Left = 3
                               Height = 8
                               Top = 87
@@ -1012,6 +1099,7 @@ object AdminMainForm: TAdminMainForm
                               StyleOverride = 'background: var(--channel-4); border-radius: 4px;'
                             end
                             object SocialSource: TTyLabel
+                              Controller = PreviewTheme
                               Left = 17
                               Height = 25
                               Top = 78
@@ -1021,6 +1109,7 @@ object AdminMainForm: TAdminMainForm
                               StyleClass = 'legend-caption'
                             end
                             object SocialShare: TTyLabel
+                              Controller = PreviewTheme
                               Left = 86
                               Height = 25
                               Top = 78
@@ -1033,6 +1122,7 @@ object AdminMainForm: TAdminMainForm
                           end
                         end
                         object TrafficChart: TTyChart
+                          Controller = PreviewTheme
                           Left = 0
                           Height = 344
                           Top = 0
@@ -1058,6 +1148,7 @@ object AdminMainForm: TAdminMainForm
                   end
                 end
                 object OverviewDetailLayout: TTyGridPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 548
                   Width = 1009
@@ -1071,9 +1162,11 @@ object AdminMainForm: TAdminMainForm
                   Spacing = 14
                   TabOrder = 3
                   object ActivityCell: TTyGridCell
+                    Controller = PreviewTheme
                     Col = 0
                     Row = 0
                     object ActivityCard: TTyCard
+                      Controller = PreviewTheme
                       Left = 0
                       Top = 0
                       Width = 647
@@ -1082,6 +1175,7 @@ object AdminMainForm: TAdminMainForm
                       ShowHeader = False
                       StyleClass = 'admin-card'
                       object ActivityTitle: TTyLabel
+                        Controller = PreviewTheme
                         Left = 16
                         Top = 12
                         Width = 240
@@ -1091,6 +1185,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'card-title'
                       end
                       object WeeklyActivityChart: TTyChart
+                        Controller = PreviewTheme
                         Left = 9
                         Top = 44
                         Width = 629
@@ -1120,9 +1215,11 @@ object AdminMainForm: TAdminMainForm
                     end
                   end
                   object ProgressCell: TTyGridCell
+                    Controller = PreviewTheme
                     Col = 1
                     Row = 0
                     object ProgressCard: TTyCard
+                      Controller = PreviewTheme
                       Left = 0
                       Top = 0
                       Width = 348
@@ -1131,6 +1228,7 @@ object AdminMainForm: TAdminMainForm
                       ShowHeader = False
                       StyleClass = 'admin-card'
                       object ProgressTitle: TTyLabel
+                        Controller = PreviewTheme
                         Left = 16
                         Top = 12
                         Width = 223
@@ -1140,6 +1238,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'card-title'
                       end
                       object ProgressName1: TTyLabel
+                        Controller = PreviewTheme
                         Left = 16
                         Top = 40
                         Width = 270
@@ -1150,6 +1249,7 @@ object AdminMainForm: TAdminMainForm
                         Anchors = [akLeft, akTop, akRight]
                       end
                       object ProgressValue1: TTyLabel
+                        Controller = PreviewTheme
                         Left = 289
                         Top = 40
                         Width = 43
@@ -1161,6 +1261,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'help-text'
                       end
                       object ProgressBar1: TTyProgressBar
+                        Controller = PreviewTheme
                         Left = 16
                         Top = 64
                         Width = 316
@@ -1170,6 +1271,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'overview-progress'
                       end
                       object ProgressName2: TTyLabel
+                        Controller = PreviewTheme
                         Left = 16
                         Top = 83
                         Width = 270
@@ -1180,6 +1282,7 @@ object AdminMainForm: TAdminMainForm
                         Anchors = [akLeft, akTop, akRight]
                       end
                       object ProgressValue2: TTyLabel
+                        Controller = PreviewTheme
                         Left = 289
                         Top = 83
                         Width = 43
@@ -1191,6 +1294,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'help-text'
                       end
                       object ProgressBar2: TTyProgressBar
+                        Controller = PreviewTheme
                         Left = 16
                         Top = 107
                         Width = 316
@@ -1200,6 +1304,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'overview-progress'
                       end
                       object ProgressName3: TTyLabel
+                        Controller = PreviewTheme
                         Left = 16
                         Top = 126
                         Width = 270
@@ -1210,6 +1315,7 @@ object AdminMainForm: TAdminMainForm
                         Anchors = [akLeft, akTop, akRight]
                       end
                       object ProgressValue3: TTyLabel
+                        Controller = PreviewTheme
                         Left = 289
                         Top = 126
                         Width = 43
@@ -1221,6 +1327,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'help-text'
                       end
                       object ProgressBar3: TTyProgressBar
+                        Controller = PreviewTheme
                         Left = 16
                         Top = 150
                         Width = 316
@@ -1230,6 +1337,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'overview-progress'
                       end
                       object ProgressName4: TTyLabel
+                        Controller = PreviewTheme
                         Left = 16
                         Top = 169
                         Width = 270
@@ -1240,6 +1348,7 @@ object AdminMainForm: TAdminMainForm
                         Anchors = [akLeft, akTop, akRight]
                       end
                       object ProgressValue4: TTyLabel
+                        Controller = PreviewTheme
                         Left = 289
                         Top = 169
                         Width = 43
@@ -1251,6 +1360,7 @@ object AdminMainForm: TAdminMainForm
                         StyleClass = 'help-text'
                       end
                       object ProgressBar4: TTyProgressBar
+                        Controller = PreviewTheme
                         Left = 16
                         Top = 193
                         Width = 316
@@ -1263,6 +1373,7 @@ object AdminMainForm: TAdminMainForm
                   end
                 end
                 object TaskListCard: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 792
                   Width = 1009
@@ -1272,6 +1383,7 @@ object AdminMainForm: TAdminMainForm
                   StyleClass = 'admin-card'
                   TabOrder = 4
                   object TaskListTitle: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Top = 12
                     Width = 240
@@ -1281,6 +1393,7 @@ object AdminMainForm: TAdminMainForm
                     StyleClass = 'card-title'
                   end
                   object TaskListSummary: TTyLabel
+                    Controller = PreviewTheme
                     Left = 783
                     Top = 12
                     Width = 210
@@ -1292,6 +1405,7 @@ object AdminMainForm: TAdminMainForm
                     Alignment = taRightJustify
                   end
                   object OverviewTask1: TTyCheckBox
+                    Controller = PreviewTheme
                     Left = 16
                     Top = 41
                     Width = 978
@@ -1303,6 +1417,7 @@ object AdminMainForm: TAdminMainForm
                     TabOrder = 0
                   end
                   object OverviewTask2: TTyCheckBox
+                    Controller = PreviewTheme
                     Left = 16
                     Top = 69
                     Width = 978
@@ -1314,6 +1429,7 @@ object AdminMainForm: TAdminMainForm
                     TabOrder = 1
                   end
                   object OverviewTask3: TTyCheckBox
+                    Controller = PreviewTheme
                     Left = 16
                     Top = 97
                     Width = 978
@@ -1325,6 +1441,7 @@ object AdminMainForm: TAdminMainForm
                     TabOrder = 2
                   end
                   object OverviewTask4: TTyCheckBox
+                    Controller = PreviewTheme
                     Left = 16
                     Top = 125
                     Width = 978
@@ -1342,6 +1459,7 @@ object AdminMainForm: TAdminMainForm
         end
       end
       object UsersPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -1352,6 +1470,7 @@ object AdminMainForm: TAdminMainForm
         Tag = 1
         TabVisible = False
         object UsersArea: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Height = 670
           Top = 0
@@ -1359,6 +1478,7 @@ object AdminMainForm: TAdminMainForm
           StyleClass = 'admin-canvas'
           Align = alClient
           object UsersTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 20
             Height = 29
             Top = 13
@@ -1368,6 +1488,7 @@ object AdminMainForm: TAdminMainForm
             StyleClass = 'page-heading'
           end
           object UsersSubtitle: TTyLabel
+            Controller = PreviewTheme
             Left = 20
             Height = 18
             Top = 43
@@ -1377,6 +1498,7 @@ object AdminMainForm: TAdminMainForm
             StyleClass = 'help-text'
           end
           object UsersNewButton: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 943
             Height = 38
             Top = 17
@@ -1391,6 +1513,7 @@ object AdminMainForm: TAdminMainForm
             OnClick = CreateEntry
           end
           object UsersWork: TTyPanel
+            Controller = PreviewTheme
             Left = 20
             Top = 70
             Width = 1025
@@ -1403,6 +1526,7 @@ object AdminMainForm: TAdminMainForm
             Constraints.MaxHeight = 550
             StyleClass = 'admin-canvas'
             object UsersDepartmentCard: TTyCard
+              Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 164
@@ -1412,6 +1536,7 @@ object AdminMainForm: TAdminMainForm
                   ShowHeader = False
                   StyleClass = 'admin-card'
               object UsersDepartmentTitle: TTyLabel
+                Controller = PreviewTheme
                 Left = 11
                 Top = 11
                 Width = 143
@@ -1421,6 +1546,7 @@ object AdminMainForm: TAdminMainForm
                 StyleClass = 'field-label'
               end
               object UsersDepartmentSearch: TTyEdit
+                Controller = PreviewTheme
                 Left = 10
                 Top = 38
                 Width = 144
@@ -1431,6 +1557,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 0
               end
               object UsersDepartmentTree: TTyTreeView
+                Controller = PreviewTheme
                 Left = 6
                 Top = 79
                 Width = 152
@@ -1442,6 +1569,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 1
               end
               object UsersExpandTree: TTyButton
+                Controller = PreviewTheme
                 Left = 8
                 Top = 512
                 Width = 71
@@ -1453,6 +1581,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 2
               end
               object UsersCollapseTree: TTyButton
+                Controller = PreviewTheme
                 Left = 84
                 Top = 512
                 Width = 72
@@ -1465,6 +1594,7 @@ object AdminMainForm: TAdminMainForm
               end
                 end
             object UsersCard: TTyCard
+              Controller = PreviewTheme
               Left = 174
               Height = 550
               Top = 0
@@ -1474,6 +1604,7 @@ object AdminMainForm: TAdminMainForm
               Align = alClient
               Constraints.MaxHeight = 550
                 object UsersAccountFilter: TTyEdit
+                  Controller = PreviewTheme
                   Left = 184
                   Top = 14
                   Width = 126
@@ -1485,6 +1616,7 @@ object AdminMainForm: TAdminMainForm
                   TabOrder = 1
                 end
                 object UsersPhoneFilter: TTyEdit
+                  Controller = PreviewTheme
                   Left = 318
                   Top = 14
                   Width = 102
@@ -1496,6 +1628,7 @@ object AdminMainForm: TAdminMainForm
                   TabOrder = 2
                 end
                 object UsersFromLabel: TTyLabel
+                  Controller = PreviewTheme
                   Left = 14
                   Top = 56
                   Width = 37
@@ -1505,6 +1638,7 @@ object AdminMainForm: TAdminMainForm
                   StyleClass = 'help-text'
                 end
                 object UsersDateFrom: TTyDateTimePicker
+                  Controller = PreviewTheme
                   Left = 55
                   Top = 56
                   Width = 158
@@ -1515,6 +1649,7 @@ object AdminMainForm: TAdminMainForm
                   TabOrder = 4
                 end
                 object UsersToLabel: TTyLabel
+                  Controller = PreviewTheme
                   Left = 221
                   Top = 56
                   Width = 23
@@ -1524,6 +1659,7 @@ object AdminMainForm: TAdminMainForm
                   StyleClass = 'help-text'
                 end
                 object UsersDateTo: TTyDateTimePicker
+                  Controller = PreviewTheme
                   Left = 248
                   Top = 56
                   Width = 158
@@ -1534,6 +1670,7 @@ object AdminMainForm: TAdminMainForm
                   TabOrder = 5
                 end
                 object UsersDeleteButton: TTyButton
+                  Controller = PreviewTheme
                   Left = 14
                   Top = 102
                   Width = 68
@@ -1545,6 +1682,7 @@ object AdminMainForm: TAdminMainForm
                   TabOrder = 8
                 end
                 object UsersImportButton: TTyButton
+                  Controller = PreviewTheme
                   Left = 88
                   Top = 102
                   Width = 68
@@ -1555,6 +1693,7 @@ object AdminMainForm: TAdminMainForm
                   TabOrder = 9
                 end
                 object UsersExportButton: TTyButton
+                  Controller = PreviewTheme
                   Left = 162
                   Top = 102
                   Width = 68
@@ -1565,6 +1704,7 @@ object AdminMainForm: TAdminMainForm
                   TabOrder = 10
                 end
                 object UsersRefreshButton: TTyButton
+                  Controller = PreviewTheme
                   Left = 236
                   Top = 102
                   Width = 77
@@ -1575,6 +1715,7 @@ object AdminMainForm: TAdminMainForm
                   TabOrder = 11
                 end
               object UsersSearchBox: TTyEdit
+                Controller = PreviewTheme
                 Left = 14
                 Height = 38
                 Top = 14
@@ -1586,6 +1727,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 0
               end
               object UsersStatusFilter: TTyComboBox
+                Controller = PreviewTheme
                 Left = 428
                 Height = 38
                 Top = 14
@@ -1599,6 +1741,7 @@ object AdminMainForm: TAdminMainForm
                 ItemIndex = 0
               end
               object UsersSearchButton: TTyButton
+                Controller = PreviewTheme
                 Left = 414
                 Height = 38
                 Top = 56
@@ -1610,6 +1753,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 2
               end
               object UsersResetButton: TTyButton
+                Controller = PreviewTheme
                 Left = 484
                 Height = 38
                 Top = 56
@@ -1621,6 +1765,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 3
               end
               object UsersSelectedCount: TTyLabel
+                Controller = PreviewTheme
                 Left = 501
                 Height = 25
                 Top = 102
@@ -1630,6 +1775,7 @@ object AdminMainForm: TAdminMainForm
                 StyleClass = 'help-text'
               end
               object UsersDisableSelected: TTyButton
+                Controller = PreviewTheme
                 Left = 326
                 Height = 25
                 Top = 102
@@ -1642,6 +1788,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 4
               end
               object UsersClearSelected: TTyButton
+                Controller = PreviewTheme
                 Left = 445
                 Height = 25
                 Top = 102
@@ -1654,6 +1801,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 5
               end
               object UsersFeedback: TTyLabel
+                Controller = PreviewTheme
                 Anchors = [akLeft, akRight, akBottom]
                 Left = 14
                 Height = 22
@@ -1664,6 +1812,7 @@ object AdminMainForm: TAdminMainForm
                 StyleClass = 'action-message'
               end
               object UsersGrid: TTyStringGrid
+                Controller = PreviewTheme
                 Left = 14
                 Height = 348
                 Top = 136
@@ -1748,6 +1897,7 @@ object AdminMainForm: TAdminMainForm
                   end>
               end
               object UsersEmpty: TTyEmpty
+                Controller = PreviewTheme
                 Left = 14
                 Height = 348
                 Top = 136
@@ -1758,6 +1908,7 @@ object AdminMainForm: TAdminMainForm
                 StyleOverride = 'background: var(--surface); border-width: 0;'
               end
               object UsersFooter: TTyPanel
+                Controller = PreviewTheme
                 Left = 14
                 Height = 32
                 Top = 510
@@ -1766,6 +1917,7 @@ object AdminMainForm: TAdminMainForm
                 Anchors = [akLeft, akRight, akBottom]
                 TabOrder = 7
                 object UsersResultCount: TTyLabel
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 32
                   Top = 0
@@ -1776,6 +1928,7 @@ object AdminMainForm: TAdminMainForm
                   Align = alLeft
                 end
                 object UsersPager: TTyPagination
+                  Controller = PreviewTheme
                   Left = 500
                   Height = 32
                   Top = 0
@@ -1792,6 +1945,7 @@ object AdminMainForm: TAdminMainForm
         end
       end
       object RolesPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -1802,6 +1956,7 @@ object AdminMainForm: TAdminMainForm
         Tag = 2
         TabVisible = False
         object RolesArea: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Height = 670
           Top = 0
@@ -1809,6 +1964,7 @@ object AdminMainForm: TAdminMainForm
           StyleClass = 'admin-canvas'
           Align = alClient
           object RolesTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 20
             Height = 29
             Top = 13
@@ -1818,6 +1974,7 @@ object AdminMainForm: TAdminMainForm
             StyleClass = 'page-heading'
           end
           object RolesSubtitle: TTyLabel
+            Controller = PreviewTheme
             Left = 20
             Height = 18
             Top = 43
@@ -1827,6 +1984,7 @@ object AdminMainForm: TAdminMainForm
             StyleClass = 'help-text'
           end
           object RolesNewButton: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 943
             Height = 38
             Top = 17
@@ -1841,6 +1999,7 @@ object AdminMainForm: TAdminMainForm
             OnClick = CreateEntry
           end
           object RolesWork: TTyPanel
+            Controller = PreviewTheme
             Left = 20
             Top = 70
             Width = 1025
@@ -1853,6 +2012,7 @@ object AdminMainForm: TAdminMainForm
             Constraints.MaxHeight = 496
             StyleClass = 'admin-canvas'
             object RoleGrantsCard: TTyCard
+              Controller = PreviewTheme
               Left = 825
               Top = 0
               Width = 200
@@ -1862,6 +2022,7 @@ object AdminMainForm: TAdminMainForm
               ShowHeader = False
               StyleClass = 'admin-card'
               object GrantsTitle: TTyLabel
+                Controller = PreviewTheme
                 Left = 12
                 Top = 10
                 Width = 176
@@ -1871,6 +2032,7 @@ object AdminMainForm: TAdminMainForm
                 StyleClass = 'card-title'
               end
               object RoleDetailMode: TTySegmented
+                Controller = PreviewTheme
                 Left = 10
                 Top = 39
                 Width = 180
@@ -1883,6 +2045,7 @@ object AdminMainForm: TAdminMainForm
                 OnChange = ChangeRoleDetailMode
               end
               object GrantRoleName: TTyLabel
+                Controller = PreviewTheme
                 Left = 12
                 Top = 76
                 Width = 176
@@ -1892,6 +2055,7 @@ object AdminMainForm: TAdminMainForm
                 StyleClass = 'field-label'
               end
               object GrantsList: TTyCheckListBox
+                Controller = PreviewTheme
                 Left = 8
                 Top = 104
                 Width = 184
@@ -1902,6 +2066,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 0
               end
               object GrantAllButton: TTyButton
+                Controller = PreviewTheme
                 Left = 10
                 Top = 372
                 Width = 84
@@ -1913,6 +2078,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 1
               end
               object RevokeAllButton: TTyButton
+                Controller = PreviewTheme
                 Left = 100
                 Top = 372
                 Width = 90
@@ -1924,6 +2090,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 2
               end
               object MemberCandidates: TTyComboBox
+                Controller = PreviewTheme
                 Left = 10
                 Top = 104
                 Width = 180
@@ -1934,6 +2101,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 3
               end
               object AssignMemberButton: TTyButton
+                Controller = PreviewTheme
                 Left = 10
                 Top = 145
                 Width = 180
@@ -1945,6 +2113,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 4
               end
               object MembersList: TTyListBox
+                Controller = PreviewTheme
                 Left = 8
                 Top = 189
                 Width = 184
@@ -1956,6 +2125,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 5
               end
               object RevokeMemberButton: TTyButton
+                Controller = PreviewTheme
                 Left = 10
                 Top = 372
                 Width = 180
@@ -1968,6 +2138,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 6
               end
               object GrantsFeedback: TTyLabel
+                Controller = PreviewTheme
                 Left = 11
                 Top = 417
                 Width = 180
@@ -1980,6 +2151,7 @@ object AdminMainForm: TAdminMainForm
               end
             end
             object RolesCard: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Height = 496
               Top = 0
@@ -1989,6 +2161,7 @@ object AdminMainForm: TAdminMainForm
               Align = alClient
               Constraints.MaxHeight = 496
               object RolesSearchBox: TTyEdit
+                Controller = PreviewTheme
                 Left = 14
                 Height = 38
                 Top = 14
@@ -2000,6 +2173,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 0
               end
               object RolesStatusFilter: TTyComboBox
+                Controller = PreviewTheme
                 Left = 224
                 Height = 38
                 Top = 14
@@ -2013,6 +2187,7 @@ object AdminMainForm: TAdminMainForm
                 ItemIndex = 0
               end
               object RolesSearchButton: TTyButton
+                Controller = PreviewTheme
                 Left = 345
                 Height = 38
                 Top = 14
@@ -2024,6 +2199,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 2
               end
               object RolesResetButton: TTyButton
+                Controller = PreviewTheme
                 Left = 415
                 Height = 38
                 Top = 14
@@ -2035,6 +2211,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 3
               end
               object RolesSelectedCount: TTyLabel
+                Controller = PreviewTheme
                 Left = 15
                 Height = 25
                 Top = 60
@@ -2044,6 +2221,7 @@ object AdminMainForm: TAdminMainForm
                 StyleClass = 'help-text'
               end
               object RolesDisableSelected: TTyButton
+                Controller = PreviewTheme
                 Left = 96
                 Height = 25
                 Top = 60
@@ -2056,6 +2234,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 4
               end
               object RolesClearSelected: TTyButton
+                Controller = PreviewTheme
                 Left = 214
                 Height = 25
                 Top = 60
@@ -2068,6 +2247,7 @@ object AdminMainForm: TAdminMainForm
                 TabOrder = 5
               end
               object RolesFeedback: TTyLabel
+                Controller = PreviewTheme
                 Left = 326
                 Height = 25
                 Top = 60
@@ -2077,6 +2257,7 @@ object AdminMainForm: TAdminMainForm
                 StyleClass = 'action-message'
               end
               object RolesGrid: TTyStringGrid
+                Controller = PreviewTheme
                 OnSelectCell = SelectRole
                 Left = 14
                 Height = 354
@@ -2162,6 +2343,7 @@ object AdminMainForm: TAdminMainForm
                   end>
               end
               object RolesEmpty: TTyEmpty
+                Controller = PreviewTheme
                 Left = 14
                 Height = 354
                 Top = 94
@@ -2172,6 +2354,7 @@ object AdminMainForm: TAdminMainForm
                 StyleOverride = 'background: var(--surface); border-width: 0;'
               end
               object RolesFooter: TTyPanel
+                Controller = PreviewTheme
                 Left = 14
                 Height = 32
                 Top = 454
@@ -2180,6 +2363,7 @@ object AdminMainForm: TAdminMainForm
                 Anchors = [akLeft, akRight, akBottom]
                 TabOrder = 7
                 object RolesResultCount: TTyLabel
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 32
                   Top = 0
@@ -2190,6 +2374,7 @@ object AdminMainForm: TAdminMainForm
                   Align = alLeft
                 end
                 object RolesPager: TTyPagination
+                  Controller = PreviewTheme
                   Left = 460
                   Height = 32
                   Top = 0
@@ -2206,6 +2391,7 @@ object AdminMainForm: TAdminMainForm
         end
       end
       object MenusPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2217,6 +2403,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object DepartmentsPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2228,6 +2415,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object PositionsPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2239,6 +2427,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object DictionariesPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2250,6 +2439,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object ParametersPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2261,6 +2451,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object AnnouncementsPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2272,6 +2463,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object OperationLogsPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2283,6 +2475,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object LoginLogsPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2294,6 +2487,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object FilesPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2305,6 +2499,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object StoragePage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2316,6 +2511,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object ClientsPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2327,6 +2523,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object OnlineUsersPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2338,6 +2535,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object ScheduledJobsPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2349,6 +2547,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object CachePage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2360,6 +2559,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object ServerPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2371,6 +2571,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object CodegenPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2382,6 +2583,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object ApiDocsPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2393,6 +2595,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object FlowsPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2404,6 +2607,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object PendingPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2415,6 +2619,7 @@ object AdminMainForm: TAdminMainForm
         TabVisible = False
       end
       object CompletedPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 670
         Top = 34
@@ -2493,5 +2698,349 @@ object AdminMainForm: TAdminMainForm
     GlyphColor = -6398196
     Names.Strings = (
       'wallet')
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'light'
+    StyleOverride =
+      '/* Generated from admin.tycss by sync_design_themes.py. */'#10 +
+      '/* TyControls Admin. Content surfaces and data colors are shared by both modes. */'#10 +
+      ':root {'#10 +
+      '  --accent: #245FC7;'#10 +
+      '  --on-accent: #FFFFFF;'#10 +
+      '  --accent-hover: lighten(--accent, 7%);'#10 +
+      '  --accent-active: darken(--accent, 12%);'#10 +
+      '  --focus-ring: lighten(--accent, 60%);'#10 +
+      '  --selection: lighten(--accent, 89%);'#10 +
+      '  --admin-accent-ink: darken(--accent, 9%);'#10 +
+      #10 +
+      '  --window: #F1F5F9;'#10 +
+      '  --surface: #FFFFFF;'#10 +
+      '  --surface-chrome: #F6F8FB;'#10 +
+      '  --surface-hover: #F2F7FF;'#10 +
+      '  --surface-active: #E8F0FE;'#10 +
+      '  --surface-sunk: #EDF3FA;'#10 +
+      '  --surface-track: var(--surface-sunk);'#10 +
+      '  --surface-listitem-hover: var(--surface-hover);'#10 +
+      '  --surface-caption-hover: var(--surface-hover);'#10 +
+      '  --surface-caption-active: var(--surface-active);'#10 +
+      '  --border: #DCE5F0;'#10 +
+      '  --input-bg: var(--surface);'#10 +
+      '  --input-border: #CBD8E8;'#10 +
+      '  --input-border-hover: lighten(--accent, 46%);'#10 +
+      '  --menu-popup-bg: var(--input-bg);'#10 +
+      '  --form-bg: var(--window);'#10 +
+      '  --titlebar-bg: var(--surface);'#10 +
+      '  --on-titlebar: #314966;'#10 +
+      '  --on-surface: #172D49;'#10 +
+      '  --muted: #586F8C;'#10 +
+      '  --admin-secondary-ink: #405876;'#10 +
+      '  --admin-disabled-ink: #8493A7;'#10 +
+      '  --admin-nav-icon: #4F709A;'#10 +
+      '  --success: #087863;'#10 +
+      '  --admin-error: #B22E3A;'#10 +
+      #10 +
+      '  --admin-banner-bg: #143557;'#10 +
+      '  --admin-banner-ink: #FFFFFF;'#10 +
+      '  --admin-banner-meta: #CDDEF5;'#10 +
+      '  --admin-chart-axis: #A7BBD3;'#10 +
+      '  --admin-tooltip-bg: #173455;'#10 +
+      '  --admin-tooltip-ink: #FFFFFF;'#10 +
+      '  --admin-progress-track: #E6EDF7;'#10 +
+      '  --admin-status-enabled: #E2F5EC;'#10 +
+      '  --admin-status-disabled: #F0F3F7;'#10 +
+      '  --admin-blue-tint: #EAF1FF;'#10 +
+      '  --admin-blue-ink: #245FC7;'#10 +
+      '  --admin-teal-tint: #DFF5EF;'#10 +
+      '  --admin-teal-ink: #087863;'#10 +
+      '  --admin-violet-tint: #F0EBFB;'#10 +
+      '  --admin-violet-ink: #704EB9;'#10 +
+      '  --admin-amber-tint: #FFF1DB;'#10 +
+      '  --admin-amber-ink: #9E5F0C;'#10 +
+      #10 +
+      '  /* TyCSS font sizes are points. At 96 PPI, 10pt is about 13px. */'#10 +
+      '  --admin-body-size: 10;'#10 +
+      '  --admin-meta-size: 9;'#10 +
+      '  --admin-section-size: 13;'#10 +
+      '  --admin-heading-size: 16;'#10 +
+      '  --admin-nav-group-height: 31px;'#10 +
+      '  --admin-nav-item-height: 34px;'#10 +
+      '  --admin-nav-icon-size: 16px;'#10 +
+      '  --admin-nav-indent: 18px;'#10 +
+      '  --grid-header-bg: #F2F6FB;'#10 +
+      '  --grid-header-color: #3F5876;'#10 +
+      '  --grid-header-font-size: var(--admin-meta-size);'#10 +
+      '  --grid-header-font-weight: 600;'#10 +
+      '  --grid-header-separator-height: 0%;'#10 +
+      '  --grid-line-color: #E5EDF5;'#10 +
+      '  --grid-line-extend: columns;'#10 +
+      '  --grid-selected-bg: var(--selection);'#10 +
+      '  --grid-selected-color: var(--on-surface);'#10 +
+      '  --grid-hover-bg: var(--surface-hover);'#10 +
+      '  --chart-donut-hole: 67;'#10 +
+      '  --channel-1: #2D6ED7;'#10 +
+      '  --channel-2: #19A48E;'#10 +
+      '  --channel-3: #8065CC;'#10 +
+      '  --channel-4: #E6AB4B;'#10 +
+      '}'#10 +
+      #10 +
+      '@mode dark {'#10 +
+      '  :root {'#10 +
+      '    --accent: #8AB7FC;'#10 +
+      '    --on-accent: #102033;'#10 +
+      '    --focus-ring: var(--accent);'#10 +
+      '    --selection: darken(--accent, 70%);'#10 +
+      '    --admin-accent-ink: var(--accent);'#10 +
+      #10 +
+      '    --window: #101B2A;'#10 +
+      '    --surface: #172639;'#10 +
+      '    --surface-chrome: #1C2D42;'#10 +
+      '    --surface-hover: #253A50;'#10 +
+      '    --surface-active: #29415B;'#10 +
+      '    --surface-sunk: #111E2E;'#10 +
+      '    --border: #334962;'#10 +
+      '    --input-bg: #1B2C40;'#10 +
+      '    --input-border: #415874;'#10 +
+      '    --input-border-hover: darken(--accent, 20%);'#10 +
+      '    --scroll-handle: #425B77;'#10 +
+      '    --scroll-handle-hover: #5E7A9A;'#10 +
+      '    --titlebar-bg: #142235;'#10 +
+      '    --on-titlebar: #E2EDF9;'#10 +
+      '    --on-surface: #EAF2FC;'#10 +
+      '    --muted: #9FB4CE;'#10 +
+      '    --admin-secondary-ink: #BCCFE5;'#10 +
+      '    --admin-disabled-ink: #8298B4;'#10 +
+      '    --admin-nav-icon: #9BB7D7;'#10 +
+      '    --success: #83DBC0;'#10 +
+      '    --admin-error: #FDA8AB;'#10 +
+      '    --danger: #F07480;'#10 +
+      #10 +
+      '    --admin-banner-bg: #203C60;'#10 +
+      '    --admin-banner-meta: #C3D7F1;'#10 +
+      '    --admin-chart-axis: #4B6480;'#10 +
+      '    --admin-tooltip-bg: #314B69;'#10 +
+      '    --admin-tooltip-ink: #EDF5FF;'#10 +
+      '    --admin-progress-track: #2A4059;'#10 +
+      '    --admin-status-enabled: #22463E;'#10 +
+      '    --admin-status-disabled: #2C3D53;'#10 +
+      '    --admin-blue-tint: #243E65;'#10 +
+      '    --admin-blue-ink: #A4C7FF;'#10 +
+      '    --admin-teal-tint: #21483F;'#10 +
+      '    --admin-teal-ink: #85DCC1;'#10 +
+      '    --admin-violet-tint: #3E345E;'#10 +
+      '    --admin-violet-ink: #CFBCFF;'#10 +
+      '    --admin-amber-tint: #503D29;'#10 +
+      '    --admin-amber-ink: #FFD096;'#10 +
+      #10 +
+      '    --grid-header-bg: #1D3148;'#10 +
+      '    --grid-header-color: #C5D7ED;'#10 +
+      '    --grid-line-color: #2B4057;'#10 +
+      '    --channel-1: #77AAFA;'#10 +
+      '    --channel-2: #55C8AF;'#10 +
+      '    --channel-3: #AF94F4;'#10 +
+      '    --channel-4: #EDBA66;'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyTitleBar { background: var(--titlebar-bg); color: var(--on-titlebar); }'#10 +
+      'TyTitleBar.admin-chrome { font-size: var(--admin-body-size); font-weight: 600; }'#10 +
+      'TyButton.chrome-appearance {'#10 +
+      '  background: alpha(#FFFFFF, 0);'#10 +
+      '  color: var(--on-titlebar);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 5px;'#10 +
+      '  padding: 2px;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:hover { background: var(--surface-hover); }'#10 +
+      'TyButton.chrome-appearance:focus {'#10 +
+      '  background: var(--surface-hover);'#10 +
+      '  outline: 0px transparent;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:active { background: var(--surface-active); }'#10 +
+      'TyComboBox.chrome-appearance {'#10 +
+      '  background: var(--surface-chrome);'#10 +
+      '  color: var(--on-titlebar);'#10 +
+      '  border: 1px solid var(--border);'#10 +
+      '  border-radius: 5px;'#10 +
+      '  font-size: var(--admin-meta-size);'#10 +
+      '  padding: 2px 7px;'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:hover {'#10 +
+      '  background: var(--surface-hover);'#10 +
+      '  border-color: var(--input-border-hover);'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:focus {'#10 +
+      '  border-color: var(--accent);'#10 +
+      '  outline: 2px var(--focus-ring);'#10 +
+      '}'#10 +
+      #10 +
+      'TyPanel.admin-white, TyListGroupPanel.admin-sider { background: var(--surface); border-width: 0; pad' +
+      'ding: 0; }'#10 +
+      'TyPanel.admin-canvas { background: var(--window); border-width: 0; padding: 0; }'#10 +
+      'TyPanel.admin-edge { background: var(--border); border-width: 0; padding: 0; }'#10 +
+      'TyPanel.brand-mark { background: var(--accent); border-width: 0; border-radius: 8px; padding: 0; }'#10 +
+      'TyPanel.icon-blue { background: var(--admin-blue-tint); border-width: 0; border-radius: 10px; paddin' +
+      'g: 0; }'#10 +
+      'TyPanel.icon-teal { background: var(--admin-teal-tint); border-width: 0; border-radius: 10px; paddin' +
+      'g: 0; }'#10 +
+      'TyPanel.icon-violet { background: var(--admin-violet-tint); border-width: 0; border-radius: 10px; pa' +
+      'dding: 0; }'#10 +
+      'TyPanel.icon-amber { background: var(--admin-amber-tint); border-width: 0; border-radius: 10px; padd' +
+      'ing: 0; }'#10 +
+      #10 +
+      'TyListGroupHeader.admin-sider { color: var(--muted); font-size: var(--admin-meta-size); font-weight:' +
+      ' 600; padding: 0 13px; }'#10 +
+      'TyListGroupHeader.admin-sider:hover, TyListGroupHeader.admin-sider:selected { color: var(--on-surfac' +
+      'e); }'#10 +
+      'TyListGroupItem.admin-sider { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); ' +
+      'border-radius: 6px; padding: 0 13px; }'#10 +
+      'TyListGroupItem.admin-sider:hover { background: var(--surface-hover); }'#10 +
+      'TyListGroupItem.admin-sider:active { background: var(--selection); color: var(--admin-accent-ink); f' +
+      'ont-weight: 600; }'#10 +
+      #10 +
+      'TyPageControl.admin-pages { background: var(--surface); border-width: 0; border-radius: 0; padding: ' +
+      '0 0 0 14px; }'#10 +
+      'TyTabSheet.admin-page { background: var(--window); border-width: 0; padding: 0; }'#10 +
+      'TyTab { background: var(--surface-chrome); color: var(--muted); padding: 0 11px; font-size: var(--ad' +
+      'min-body-size); border-radius: 6px 6px 0 0; }'#10 +
+      'TyTab:hover { background: var(--surface-hover); color: var(--admin-secondary-ink); }'#10 +
+      'TyTab:active { background: var(--selection); color: var(--admin-accent-ink); font-weight: 600; }'#10 +
+      'TyBreadcrumb.admin-crumb { background: none; color: var(--muted); padding: 3px 2px; }'#10 +
+      'TyBreadcrumbItem.admin-crumb { color: var(--muted); font-size: var(--admin-body-size); padding: 0 5p' +
+      'x; }'#10 +
+      'TyBreadcrumbItem.admin-crumb:hover { color: var(--admin-accent-ink); }'#10 +
+      'TyBreadcrumbItem.admin-crumb:selected { color: var(--on-surface); font-weight: 600; }'#10 +
+      #10 +
+      'TyLabel.brand-name { color: var(--on-surface); font-size: var(--admin-section-size); font-weight: 70' +
+      '0; }'#10 +
+      'TyLabel.page-heading { color: var(--on-surface); font-size: var(--admin-heading-size); font-weight: ' +
+      '700; }'#10 +
+      'TyLabel.help-text { color: var(--muted); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.card-title { color: var(--on-surface); font-size: var(--admin-section-size); font-weight: 70' +
+      '0; }'#10 +
+      'TyLabel.metric-label { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); font-we' +
+      'ight: 600; }'#10 +
+      'TyLabel.metric-value { color: var(--on-surface); font-size: 22; font-weight: 700; }'#10 +
+      'TyLabel.metric-delta { color: var(--success); font-size: var(--admin-meta-size); font-weight: 700; }' +
+      #10 +
+      'TyLabel.banner-title { color: var(--admin-banner-ink); font-size: 18; font-weight: 700; }'#10 +
+      'TyLabel.banner-note { color: var(--admin-banner-meta); font-size: var(--admin-body-size); }'#10 +
+      'TyLabel.banner-date { color: var(--admin-banner-ink); font-size: 11; font-weight: 600; }'#10 +
+      'TyLabel.banner-caption { color: var(--admin-banner-meta); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.legend-caption { color: var(--admin-secondary-ink); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.legend-value { color: var(--on-surface); font-size: var(--admin-body-size); font-weight: 700' +
+      '; }'#10 +
+      'TyLabel.action-message { color: var(--success); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.field-label { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); font-wei' +
+      'ght: 600; }'#10 +
+      'TyLabel.field-error { color: var(--admin-error); font-size: var(--admin-body-size); }'#10 +
+      #10 +
+      'TyCard.admin-card { background: var(--surface); border-color: var(--border); border-width: 1px; bord' +
+      'er-radius: 10px; padding: 0; }'#10 +
+      'TyCard.admin-card:hover { border-color: var(--border); }'#10 +
+      'TyCard.overview-banner { background: var(--admin-banner-bg); border-width: 0; border-radius: 10px; p' +
+      'adding: 0; }'#10 +
+      'TyChart.admin-chart { background: var(--surface); color: var(--muted); border-color: var(--admin-cha' +
+      'rt-axis); border-width: 0; padding: 0; font-size: var(--admin-body-size); }'#10 +
+      'TyChartTooltip { background: var(--admin-tooltip-bg); color: var(--admin-tooltip-ink); border-width:' +
+      ' 0; border-radius: 6px; padding: 8px; font-size: var(--admin-body-size); }'#10 +
+      'TyChartSeries1 { background: var(--channel-1); }'#10 +
+      'TyChartSeries2 { background: var(--channel-2); }'#10 +
+      'TyChartSeries3 { background: var(--channel-3); }'#10 +
+      'TyChartSeries4 { background: var(--channel-4); }'#10 +
+      #10 +
+      'TySegmented.admin-range { background: var(--surface-sunk); border-width: 0; border-radius: 7px; }'#10 +
+      'TySegmentedItem.admin-range { color: var(--muted); font-size: var(--admin-meta-size); border-radius:' +
+      ' 5px; padding: 2px 6px; }'#10 +
+      'TySegmentedItem.admin-range:hover { background: var(--surface-hover); }'#10 +
+      'TySegmentedItem.admin-range:selected { background: var(--surface); color: var(--admin-accent-ink); f' +
+      'ont-weight: 600; }'#10 +
+      #10 +
+      'TyEdit.global-search { background: var(--surface-chrome); border-color: var(--border); border-width:' +
+      ' 1px; border-radius: 6px; padding: 4px 10px; color: var(--on-surface); font-size: var(--admin-body-s' +
+      'ize); }'#10 +
+      'TyEdit.global-search:hover, TyEdit.global-search:focus { border-color: var(--accent); }'#10 +
+      'TyEdit.admin-field, TyComboBox.admin-field { background: var(--input-bg); color: var(--on-surface); ' +
+      'border-color: var(--input-border); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-siz' +
+      'e: var(--admin-body-size); }'#10 +
+      'TyEdit.admin-field:hover, TyComboBox.admin-field:hover { border-color: var(--input-border-hover); }'#10 +
+      'TyEdit.admin-field:focus, TyComboBox.admin-field:focus { border-color: var(--accent); outline: 2px v' +
+      'ar(--focus-ring); }'#10 +
+      'TyButton.admin-primary { background: var(--accent); color: var(--on-accent); border-color: var(--acc' +
+      'ent); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin-body-size); fo' +
+      'nt-weight: 600; }'#10 +
+      'TyButton.admin-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }' +
+      #10 +
+      'TyButton.admin-primary:active { background: var(--accent-active); }'#10 +
+      'TyButton.admin-primary:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-quiet { background: var(--surface); color: var(--admin-secondary-ink); border-color: ' +
+      'var(--input-border); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin' +
+      '-body-size); }'#10 +
+      'TyButton.admin-quiet:hover { background: var(--surface-hover); border-color: var(--input-border-hove' +
+      'r); }'#10 +
+      'TyButton.admin-quiet:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-quiet:disabled { color: var(--admin-disabled-ink); border-color: var(--border); backg' +
+      'round: var(--surface-chrome); }'#10 +
+      'TyButton.admin-selection { background: none; color: var(--admin-accent-ink); border-width: 0; border' +
+      '-radius: 5px; padding: 2px 5px; font-size: var(--admin-meta-size); }'#10 +
+      'TyButton.admin-selection:hover { background: var(--surface-hover); }'#10 +
+      'TyButton.admin-selection:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-selection:disabled { color: var(--admin-disabled-ink); background: none; }'#10 +
+      #10 +
+      'TyGrid.admin-grid { background: var(--surface); color: var(--on-surface); border-width: 0; font-size' +
+      ': var(--admin-body-size); }'#10 +
+      'TyGridCell.admin-grid { font-size: var(--admin-body-size); padding: 2px 8px; }'#10 +
+      'TyGridButton.admin-grid { background: none; color: var(--admin-accent-ink); border-width: 0; border-' +
+      'radius: 5px; font-size: var(--admin-meta-size); }'#10 +
+      'TyGridButton.admin-grid:hover { background: var(--surface-hover); color: var(--admin-accent-ink); }'#10 +
+      'TyGridButton.admin-grid:active { background: var(--selection); }'#10 +
+      #10 +
+      'TyTreeView.admin-tree, TyListBox.admin-grants {'#10 +
+      '  background: var(--surface);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '}'#10 +
+      'TyListBox.admin-inbox {'#10 +
+      '  background: var(--surface-chrome);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 6px;'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '}'#10 +
+      'TyListBox.admin-inbox:focus, TyListBox.admin-grants:focus { outline: 0px transparent; }'#10 +
+      'TyListItem.admin-grants { padding: 2px 6px; font-size: var(--admin-meta-size); }'#10 +
+      'TyListItem.admin-grants:selected { background: var(--selection); color: var(--admin-accent-ink); }'#10 +
+      #10 +
+      'TyPaginationItem.admin-pages { background: var(--surface); border-width: 1px; border-color: var(--bo' +
+      'rder); border-radius: 5px; color: var(--admin-secondary-ink); font-size: var(--admin-meta-size); pad' +
+      'ding: 2px 6px; }'#10 +
+      'TyPaginationItem.admin-pages:hover { border-color: var(--input-border-hover); color: var(--admin-acc' +
+      'ent-ink); }'#10 +
+      'TyPaginationItem.admin-pages:selected { background: var(--accent); border-color: var(--accent); colo' +
+      'r: var(--on-accent); }'#10 +
+      'TyPaginationItem.admin-pages:disabled { color: var(--admin-disabled-ink); border-color: var(--border' +
+      '); }'#10 +
+      #10 +
+      'TyScrollBox.overview-scroll, TyScrollContent.overview-scroll {'#10 +
+      '  background: var(--window);'#10 +
+      '  border-width: 0;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      'TyProgressBar.overview-progress {'#10 +
+      '  background: var(--admin-progress-track);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 4px;'#10 +
+      '}'#10 +
+      'TyCheckBox.overview-task {'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      ':root { --font-size-base: var(--admin-body-size); --font-size-sm: var(--admin-meta-size); --font-siz' +
+      'e-title: var(--admin-section-size); --listgroup-header-height: var(--admin-nav-group-height); --list' +
+      'group-item-height: var(--admin-nav-item-height); --listgroup-icon-size: var(--admin-nav-icon-size); ' +
+      '--listgroup-item-indent: var(--admin-nav-indent); }'#10
+    Left = 216
+    Top = 8
   end
 end

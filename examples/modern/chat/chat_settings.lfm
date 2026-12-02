@@ -1,4 +1,5 @@
 object ChatSettingsDialog: TChatSettingsForm
+  Controller = PreviewTheme
   Left = 0
   Height = 259
   Top = 0
@@ -15,6 +16,7 @@ object ChatSettingsDialog: TChatSettingsForm
   TitleBar = SettingsTitleBar
   LCLVersion = '4.4.0.0'
   object SettingsTitleBar: TTyTitleBar
+    Controller = PreviewTheme
     Left = 0
     Height = 38
     Top = 0
@@ -23,6 +25,7 @@ object ChatSettingsDialog: TChatSettingsForm
     Caption = 'Settings'
   end
   object SettingsBody: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Height = 221
     Top = 38
@@ -30,6 +33,7 @@ object ChatSettingsDialog: TChatSettingsForm
     Align = alClient
     StyleClass = 'settings'
     object AppearanceLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 23
       Height = 35
       Top = 23
@@ -40,6 +44,7 @@ object ChatSettingsDialog: TChatSettingsForm
       StyleClass = 'setting-label'
     end
     object AppearanceCombo: TTyComboBox
+      Controller = PreviewTheme
       Left = 208
       Height = 35
       Top = 23
@@ -53,6 +58,7 @@ object ChatSettingsDialog: TChatSettingsForm
       ItemIndex = 1
     end
     object Divider: TTyPanel
+      Controller = PreviewTheme
       Left = 23
       Height = 1
       Top = 75
@@ -61,6 +67,7 @@ object ChatSettingsDialog: TChatSettingsForm
       StyleClass = 'divider'
     end
     object SendOnEnterLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 23
       Height = 28
       Top = 88
@@ -71,6 +78,7 @@ object ChatSettingsDialog: TChatSettingsForm
       StyleClass = 'setting-label'
     end
     object ShortcutHelp: TTyLabel
+      Controller = PreviewTheme
       Left = 23
       Height = 20
       Top = 117
@@ -81,6 +89,7 @@ object ChatSettingsDialog: TChatSettingsForm
       StyleClass = 'meta'
     end
     object SendOnEnter: TTyToggleSwitch
+      Controller = PreviewTheme
       Left = 341
       Height = 24
       Top = 92
@@ -89,6 +98,7 @@ object ChatSettingsDialog: TChatSettingsForm
       Checked = True
     end
     object DoneButton: TTyButton
+      Controller = PreviewTheme
       Left = 298
       Height = 34
       Top = 161
@@ -98,5 +108,226 @@ object ChatSettingsDialog: TChatSettingsForm
       ModalResult = 1
       StyleClass = 'send'
     end
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'dark'
+    StyleOverride =
+      '/* Generated from chat.tycss by sync_design_themes.py. */'#10 +
+      '/* The light and dark palettes share the same geometry and avatar colors. */'#10 +
+      ':root {'#10 +
+      '  --font-family: Microsoft YaHei UI;'#10 +
+      '  --accent: #7398E8;'#10 +
+      '  --chat-ink: #E9EFF8;'#10 +
+      '  --chat-muted: #ACB9CC;'#10 +
+      '  --chat-chrome: #212B3A;'#10 +
+      '  --chat-rail: #232E40;'#10 +
+      '  --chat-sidebar: #253144;'#10 +
+      '  --chat-workspace: #1D2735;'#10 +
+      '  --chat-field: #303D50;'#10 +
+      '  --chat-edge: #3B4B60;'#10 +
+      '  --chat-hover: mix(var(--chat-sidebar), var(--chat-cta), 12%);'#10 +
+      '  --chat-current: mix(var(--chat-sidebar), var(--chat-cta), 24%);'#10 +
+      '  --chat-incoming: #2A384C;'#10 +
+      '  --chat-outgoing: mix(var(--chat-workspace), var(--chat-cta), 23%);'#10 +
+      '  --chat-outgoing-ink: var(--chat-ink);'#10 +
+      '  --chat-focus: var(--chat-cta);'#10 +
+      '  --chat-cta: mix(var(--accent), #FFFFFF, 42%);'#10 +
+      '  --chat-cta-hover: lighten(var(--chat-cta), 12%);'#10 +
+      '  --chat-cta-ink: on(var(--chat-cta));'#10 +
+      '  --chat-quiet-cta: mix(var(--chat-workspace), var(--chat-cta), 17%);'#10 +
+      '  --chat-unread: var(--chat-cta);'#10 +
+      '  --chat-unread-ink: var(--chat-cta-ink);'#10 +
+      '  --chat-selection: mix(var(--chat-field), var(--chat-cta), 35%);'#10 +
+      '  --chat-scroll: #7689A5;'#10 +
+      '  --chat-fern: #B8D9D3;'#10 +
+      '  --chat-blue: #B7D1EC;'#10 +
+      '  --chat-peach: #EAC7BB;'#10 +
+      '  --chat-lilac: #D8CDEB;'#10 +
+      '  --chat-gold: #E8D7AF;'#10 +
+      '  --chat-avatar-ink: #293B50;'#10 +
+      '  --chat-clear: alpha(#FFFFFF, 0);'#10 +
+      '  --titlebar-padding: 15px;'#10 +
+      '  --badge-dot-size: 7px;'#10 +
+      '}'#10 +
+      #10 +
+      '@mode light {'#10 +
+      '  :root {'#10 +
+      '    --accent: #285FC3;'#10 +
+      '    --chat-ink: #1E2C40;'#10 +
+      '    --chat-muted: #54657C;'#10 +
+      '    --chat-chrome: #F5F7FB;'#10 +
+      '    --chat-rail: #EAF0F8;'#10 +
+      '    --chat-sidebar: #F7F9FC;'#10 +
+      '    --chat-workspace: #FFFFFF;'#10 +
+      '    --chat-field: #EDF1F7;'#10 +
+      '    --chat-edge: #E1E8F1;'#10 +
+      '    --chat-hover: mix(var(--chat-sidebar), var(--accent), 7%);'#10 +
+      '    --chat-current: mix(var(--chat-sidebar), var(--accent), 13%);'#10 +
+      '    --chat-incoming: #F1F4F8;'#10 +
+      '    --chat-outgoing: mix(var(--chat-workspace), var(--accent), 14%);'#10 +
+      '    --chat-focus: var(--accent);'#10 +
+      '    --chat-cta: var(--accent);'#10 +
+      '    --chat-cta-hover: darken(var(--chat-cta), 8%);'#10 +
+      '    --chat-quiet-cta: mix(var(--chat-workspace), var(--accent), 13%);'#10 +
+      '    --chat-selection: mix(var(--chat-field), var(--accent), 17%);'#10 +
+      '    --chat-scroll: #ACBBCF;'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyForm { background: var(--chat-chrome); }'#10 +
+      'TyTitleBar {'#10 +
+      '  background: var(--chat-chrome);'#10 +
+      '  color: var(--chat-muted);'#10 +
+      '  font-size: 9px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyCaptionButton { background: var(--chat-clear); color: var(--chat-muted); border-width: 0; }'#10 +
+      'TyCaptionButton:hover { background: var(--chat-hover); color: var(--chat-ink); }'#10 +
+      'TyCaptionButton:active { background: var(--chat-current); color: var(--chat-ink); }'#10 +
+      'TyCaptionButton.close:hover, TyCaptionButton.close:active { background: #A54744; color: #FFFFFF; }'#10 +
+      #10 +
+      'TyPanel { background: var(--chat-clear); color: var(--chat-ink); border-width: 0; padding: 0; }'#10 +
+      'TyPanel.root, TyPanel.rail { background: var(--chat-rail); }'#10 +
+      'TyPanel.sidebar { background: var(--chat-sidebar); }'#10 +
+      'TyPanel.search { background: var(--chat-field); border-radius: 7px; }'#10 +
+      'TyPanel.divider { background: var(--chat-edge); }'#10 +
+      'TyPanel.chat, TyPanel.header, TyPanel.composer, TyPanel.settings { background: var(--chat-workspace)' +
+      '; }'#10 +
+      'TyPanel.avatar {'#10 +
+      '  color: var(--chat-avatar-ink);'#10 +
+      '  border-radius: 10px;'#10 +
+      '  font-size: 12px;'#10 +
+      '  font-weight: 700;'#10 +
+      '}'#10 +
+      'TyPanel.account-mark { background: var(--chat-fern); }'#10 +
+      'TyPanel.person { font-size: 11px; border-radius: 9px; }'#10 +
+      'TyPanel.day {'#10 +
+      '  color: var(--chat-muted);'#10 +
+      '  font-size: 9px;'#10 +
+      '}'#10 +
+      'TyPanel.incoming { background: var(--chat-incoming); border-radius: 4px 10px 10px 10px; }'#10 +
+      'TyPanel.outgoing { background: var(--chat-outgoing); border-radius: 10px 4px 10px 10px; }'#10 +
+      'TyScrollBox.history, TyPanel.history {'#10 +
+      '  background: var(--chat-workspace);'#10 +
+      '  border-width: 0;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      #10 +
+      'TyLabel { background: var(--chat-clear); color: var(--chat-ink); font-size: 10px; padding: 0; }'#10 +
+      'TyLabel.conversation-title { font-size: 12px; font-weight: 700; }'#10 +
+      'TyLabel.meta { font-size: 9px; color: var(--chat-muted); }'#10 +
+      'TyLabel.setting-label { font-weight: 700; }'#10 +
+      'TyLabel.bubble-text { font-size: 10px; }'#10 +
+      'TyLabel.outgoing-text { color: var(--chat-outgoing-ink); }'#10 +
+      'TyCharImage.search-icon { background: var(--chat-clear); color: var(--chat-muted); padding: 0; }'#10 +
+      #10 +
+      'TyEdit, TyMemo, TyComboBox {'#10 +
+      '  background: var(--chat-field);'#10 +
+      '  color: var(--chat-ink);'#10 +
+      '  border: 1px solid var(--chat-edge);'#10 +
+      '  border-radius: 8px;'#10 +
+      '  padding: 4px 8px;'#10 +
+      '  font-size: 10px;'#10 +
+      '}'#10 +
+      'TyEdit.search-input { background: var(--chat-clear); border-width: 0; padding: 2px 3px; }'#10 +
+      'TyComboBox.titlebar-accent { background: var(--chat-chrome); border-radius: 6px; padding: 1px 7px; f' +
+      'ont-size: 9px; }'#10 +
+      'TyMemo.draft { background: var(--chat-workspace); border-width: 0; border-radius: 0; padding: 1px 0;' +
+      ' }'#10 +
+      'TyEdit:hover, TyComboBox:hover { border-color: var(--chat-scroll); }'#10 +
+      'TyEdit:focus, TyComboBox:focus { outline: 1px var(--chat-focus); }'#10 +
+      'TyTextHint { color: var(--chat-muted); }'#10 +
+      'TyTextSelection { background: var(--chat-selection); }'#10 +
+      #10 +
+      'TyTreeView.navigation-list { background: var(--chat-sidebar); color: var(--chat-muted); border-width' +
+      ': 0; padding: 0; }'#10 +
+      'TyTreeNode { background: var(--chat-clear); color: var(--chat-ink); border-radius: 7px; font-size: 1' +
+      '0px; }'#10 +
+      'TyTreeNode:hover { background: var(--chat-hover); }'#10 +
+      'TyTreeNode:selected { background: var(--chat-current); color: var(--chat-ink); }'#10 +
+      'TyScrollBar { background: var(--chat-clear); color: var(--chat-scroll); border-width: 0; border-radi' +
+      'us: 4px; }'#10 +
+      'TyScrollThumb { background: var(--chat-scroll); border-radius: 4px; }'#10 +
+      'TyScrollThumb:hover, TyScrollThumb:active { background: var(--chat-focus); }'#10 +
+      #10 +
+      'TyButton, TyGlyphButton {'#10 +
+      '  background: var(--chat-clear);'#10 +
+      '  color: var(--chat-muted);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 7px;'#10 +
+      '  font-size: 10px;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      'TyButton:hover, TyGlyphButton:hover { background: var(--chat-hover); color: var(--chat-ink); }'#10 +
+      'TyButton:active, TyGlyphButton:active { background: var(--chat-current); color: var(--chat-ink); }'#10 +
+      'TyButton:focus, TyGlyphButton:focus { outline: 1px var(--chat-focus); }'#10 +
+      'TyButton.nav, TyGlyphButton.nav { padding: 4px; }'#10 +
+      'TyButton.tool, TyGlyphButton.tool { padding: 3px; }'#10 +
+      'TyButton.nav-current, TyGlyphButton.nav-current { background: var(--chat-current); color: var(--chat' +
+      '-focus); }'#10 +
+      'TyButton.send, TyGlyphButton.send {'#10 +
+      '  background: var(--chat-cta);'#10 +
+      '  color: var(--chat-cta-ink);'#10 +
+      '  border-radius: 6px;'#10 +
+      '  font-weight: 700;'#10 +
+      '  padding: 2px 8px;'#10 +
+      '}'#10 +
+      'TyButton.send:hover, TyGlyphButton.send:hover { background: var(--chat-cta-hover); }'#10 +
+      'TyButton.send:active, TyGlyphButton.send:active { background: var(--chat-cta-hover); }'#10 +
+      'TyButton.send:disabled, TyGlyphButton.send:disabled { background: var(--chat-quiet-cta); color: var(' +
+      '--chat-muted); }'#10 +
+      'TyButton.tool:disabled, TyGlyphButton.tool:disabled { opacity: 0.45; }'#10 +
+      #10 +
+      'TyBadge { background: var(--chat-unread); color: var(--chat-unread-ink); border-radius: 9px; }'#10 +
+      'TyToggleSwitch { background: var(--chat-edge); color: var(--chat-ink); border-radius: 16px; }'#10 +
+      'TyToggleSwitch:hover { background: var(--chat-scroll); }'#10 +
+      'TyToggleSwitch:active { background: var(--chat-cta); }'#10 +
+      'TyToggleSwitch:focus { outline: 1px var(--chat-focus); }'#10 +
+      'TyToggleKnob { background: #F9FAFD; border-radius: 14px; }'#10 +
+      'TyPopover {'#10 +
+      '  background: var(--chat-workspace);'#10 +
+      '  color: var(--chat-ink);'#10 +
+      '  border: 1px solid var(--chat-edge);'#10 +
+      '  border-radius: 8px;'#10 +
+      '  padding: 10px 12px;'#10 +
+      '}'#10 +
+      'TyPopoverTitle { color: var(--chat-ink); font-size: 10px; font-weight: 700; }'#10 +
+      'TyMenuView, TyMenuPopup {'#10 +
+      '  background: var(--chat-workspace);'#10 +
+      '  color: var(--chat-ink);'#10 +
+      '  border: 1px solid var(--chat-edge);'#10 +
+      '  border-radius: 9px;'#10 +
+      '  padding: 4px;'#10 +
+      '}'#10 +
+      'TyMenuItem {'#10 +
+      '  background: var(--chat-clear);'#10 +
+      '  color: var(--chat-ink);'#10 +
+      '  border-color: var(--chat-edge);'#10 +
+      '  border-radius: 6px;'#10 +
+      '  font-size: 10px;'#10 +
+      '  padding: 5px 8px;'#10 +
+      '}'#10 +
+      'TyMenuItem:hover, TyMenuItem:active { background: var(--chat-current); }'#10 +
+      'TyListBox { background: var(--chat-workspace); color: var(--chat-ink); border: 1px solid var(--chat-' +
+      'edge); border-radius: 8px; }'#10 +
+      'TyListItem { background: var(--chat-clear); color: var(--chat-ink); font-size: 10px; padding: 3px 6p' +
+      'x; }'#10 +
+      'TyListItem:hover, TyListItem:selected, TyListItem:active { background: var(--chat-current); color: v' +
+      'ar(--chat-ink); }'#10 +
+      'TyHint {'#10 +
+      '  background: var(--chat-workspace);'#10 +
+      '  color: var(--chat-ink);'#10 +
+      '  border: 1px solid var(--chat-edge);'#10 +
+      '  border-radius: 6px;'#10 +
+      '  font-size: 10px;'#10 +
+      '  padding: 4px 8px;'#10 +
+      '}'#10 +
+      ':root {'#10 +
+      '  --badge-dot-size: 10px;'#10 +
+      '  --titlebar-padding: 12px;'#10 +
+      '}'#10
+    Left = 216
+    Top = 8
   end
 end

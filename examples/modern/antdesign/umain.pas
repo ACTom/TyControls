@@ -62,6 +62,7 @@ type
   { TMainForm }
 
   TMainForm = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     Bar: TTyTitleBar;
     BtnUser: TTyMenuButton;
     Crumb: TTyBreadcrumb;
@@ -375,6 +376,8 @@ type
     procedure ShowPage(AGroup, AItem: Integer);
     procedure ShowEmptyState(AEmpty: Boolean);
     procedure PlaceEmptyAction;
+  public
+    procedure AfterConstruction; override;
   end;
 
 const
@@ -416,7 +419,8 @@ var
 implementation
 
 uses
-  Math, LCLType;
+  Math, LCLType,
+  modern_design_theme;
 
 {$R *.lfm}
 
@@ -1795,6 +1799,12 @@ procedure TMainForm.AdvancedPickChange(Sender: TObject);
 begin
   LblAdvPick.Caption := Format(rsAdvPick,
     [Pick(TsDept.Text), Pick(CasRegion.Text), TrfMembers.Selected.Count]);
+end;
+
+procedure TMainForm.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

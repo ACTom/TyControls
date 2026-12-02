@@ -9,7 +9,8 @@ uses
   tyControls.Badge, tyControls.CharImage, tyControls.ComboBox, tyControls.Edit, tyControls.Form,
   tyControls.GlyphButtons, tyControls.Icons.Lucide, tyControls.Memo, tyControls.Menu,
   tyControls.Panel, tyControls.Popover, tyControls.ScrollBox, tyControls.TreeView,
-  tyControls.TyLabel, chat_data, chat_settings;
+  tyControls.TyLabel, chat_data, chat_settings,
+  tyControls.Controller;
 
 type
   TAppearanceMode = (amLight, amDark, amSystem);
@@ -20,6 +21,7 @@ type
   end;
 
   TChatForm = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     ChatTitleBar: TTyTitleBar;
     ModeButton: TTyGlyphButton;
     AccentCombo: TTyComboBox;
@@ -93,6 +95,8 @@ type
     procedure ThemeChanged(Sender: TObject);
     procedure AppearanceChanged(Sender: TObject);
     procedure ShortcutChanged(Sender: TObject);
+  public
+    procedure AfterConstruction; override;
   end;
 
 var
@@ -102,7 +106,7 @@ implementation
 
 uses
   Math, SysUtils, LCLType, LazUTF8,
-  tyControls.Controller, tyControls.Painter, tyControls.ToggleSwitch,
+  modern_design_theme, tyControls.Painter, tyControls.ToggleSwitch,
   tyControls.Types;
 
 {$R *.lfm}
@@ -764,6 +768,12 @@ begin
   RebuildHistory;
   ScrollToLatest;
   if Visible and MessageInput.CanFocus then MessageInput.SetFocus;
+end;
+
+procedure TChatForm.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

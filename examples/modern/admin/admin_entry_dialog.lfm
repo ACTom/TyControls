@@ -1,4 +1,5 @@
 object AdminEntryDialog: TAdminEntryDialog
+  Controller = PreviewTheme
   Left = 0
   Height = 370
   Top = 0
@@ -14,6 +15,7 @@ object AdminEntryDialog: TAdminEntryDialog
   TitleHeight = 38
   ActiveControl = NameBox
   object DialogTitleBar: TTyTitleBar
+    Controller = PreviewTheme
     Left = 0
     Height = 38
     Top = 0
@@ -24,6 +26,7 @@ object AdminEntryDialog: TAdminEntryDialog
     TabStop = False
   end
   object NameLabel: TTyLabel
+    Controller = PreviewTheme
     Left = 16
     Height = 21
     Top = 46
@@ -33,6 +36,7 @@ object AdminEntryDialog: TAdminEntryDialog
     StyleClass = 'field-label'
   end
   object NameBox: TTyEdit
+    Controller = PreviewTheme
     Left = 16
     Height = 38
     Top = 68
@@ -43,6 +47,7 @@ object AdminEntryDialog: TAdminEntryDialog
     TabOrder = 0
   end
   object DetailLabel: TTyLabel
+    Controller = PreviewTheme
     Left = 16
     Height = 21
     Top = 112
@@ -52,6 +57,7 @@ object AdminEntryDialog: TAdminEntryDialog
     StyleClass = 'field-label'
   end
   object DetailBox: TTyEdit
+    Controller = PreviewTheme
     Left = 16
     Height = 38
     Top = 134
@@ -62,6 +68,7 @@ object AdminEntryDialog: TAdminEntryDialog
     TabOrder = 1
   end
   object RoleOrScopeLabel: TTyLabel
+    Controller = PreviewTheme
     Left = 16
     Height = 21
     Top = 178
@@ -71,6 +78,7 @@ object AdminEntryDialog: TAdminEntryDialog
     StyleClass = 'field-label'
   end
   object RoleOrScope: TTyComboBox
+    Controller = PreviewTheme
     Left = 16
     Height = 38
     Top = 200
@@ -79,6 +87,7 @@ object AdminEntryDialog: TAdminEntryDialog
     TabOrder = 2
   end
   object EntryActive: TTyCheckBox
+    Controller = PreviewTheme
     Left = 16
     Height = 38
     Top = 244
@@ -87,6 +96,7 @@ object AdminEntryDialog: TAdminEntryDialog
     TabOrder = 3
   end
   object ExtraUserFields: TTyPanel
+    Controller = PreviewTheme
     Left = 16
     Height = 132
     Top = 244
@@ -95,6 +105,7 @@ object AdminEntryDialog: TAdminEntryDialog
     Visible = False
     TabOrder = 5
     object AccountLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 0
       Height = 21
       Top = 0
@@ -104,6 +115,7 @@ object AdminEntryDialog: TAdminEntryDialog
       StyleClass = 'field-label'
     end
     object AccountBox: TTyEdit
+      Controller = PreviewTheme
       Left = 0
       Height = 38
       Top = 22
@@ -114,6 +126,7 @@ object AdminEntryDialog: TAdminEntryDialog
       TabOrder = 0
     end
     object PhoneLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 188
       Height = 21
       Top = 0
@@ -123,6 +136,7 @@ object AdminEntryDialog: TAdminEntryDialog
       StyleClass = 'field-label'
     end
     object PhoneBox: TTyEdit
+      Controller = PreviewTheme
       Left = 188
       Height = 38
       Top = 22
@@ -132,6 +146,7 @@ object AdminEntryDialog: TAdminEntryDialog
       TabOrder = 1
     end
     object DepartmentLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 0
       Height = 21
       Top = 66
@@ -141,6 +156,7 @@ object AdminEntryDialog: TAdminEntryDialog
       StyleClass = 'field-label'
     end
     object DepartmentBox: TTyComboBox
+      Controller = PreviewTheme
       Left = 0
       Height = 38
       Top = 88
@@ -150,6 +166,7 @@ object AdminEntryDialog: TAdminEntryDialog
     end
   end
   object EntryError: TTyLabel
+    Controller = PreviewTheme
     Left = 16
     Height = 22
     Top = 278
@@ -159,6 +176,7 @@ object AdminEntryDialog: TAdminEntryDialog
     StyleClass = 'field-error'
   end
   object DialogFooter: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Height = 64
     Top = 306
@@ -167,6 +185,7 @@ object AdminEntryDialog: TAdminEntryDialog
     Align = alBottom
     TabOrder = 4
     object CancelButton: TTyButton
+      Controller = PreviewTheme
       Left = 194
       Height = 38
       Top = 12
@@ -179,6 +198,7 @@ object AdminEntryDialog: TAdminEntryDialog
       TabOrder = 0
     end
     object SaveButton: TTyButton
+      Controller = PreviewTheme
       Left = 294
       Height = 38
       Top = 12
@@ -190,5 +210,349 @@ object AdminEntryDialog: TAdminEntryDialog
       Default = True
       TabOrder = 1
     end
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'light'
+    StyleOverride =
+      '/* Generated from admin.tycss by sync_design_themes.py. */'#10 +
+      '/* TyControls Admin. Content surfaces and data colors are shared by both modes. */'#10 +
+      ':root {'#10 +
+      '  --accent: #245FC7;'#10 +
+      '  --on-accent: #FFFFFF;'#10 +
+      '  --accent-hover: lighten(--accent, 7%);'#10 +
+      '  --accent-active: darken(--accent, 12%);'#10 +
+      '  --focus-ring: lighten(--accent, 60%);'#10 +
+      '  --selection: lighten(--accent, 89%);'#10 +
+      '  --admin-accent-ink: darken(--accent, 9%);'#10 +
+      #10 +
+      '  --window: #F1F5F9;'#10 +
+      '  --surface: #FFFFFF;'#10 +
+      '  --surface-chrome: #F6F8FB;'#10 +
+      '  --surface-hover: #F2F7FF;'#10 +
+      '  --surface-active: #E8F0FE;'#10 +
+      '  --surface-sunk: #EDF3FA;'#10 +
+      '  --surface-track: var(--surface-sunk);'#10 +
+      '  --surface-listitem-hover: var(--surface-hover);'#10 +
+      '  --surface-caption-hover: var(--surface-hover);'#10 +
+      '  --surface-caption-active: var(--surface-active);'#10 +
+      '  --border: #DCE5F0;'#10 +
+      '  --input-bg: var(--surface);'#10 +
+      '  --input-border: #CBD8E8;'#10 +
+      '  --input-border-hover: lighten(--accent, 46%);'#10 +
+      '  --menu-popup-bg: var(--input-bg);'#10 +
+      '  --form-bg: var(--window);'#10 +
+      '  --titlebar-bg: var(--surface);'#10 +
+      '  --on-titlebar: #314966;'#10 +
+      '  --on-surface: #172D49;'#10 +
+      '  --muted: #586F8C;'#10 +
+      '  --admin-secondary-ink: #405876;'#10 +
+      '  --admin-disabled-ink: #8493A7;'#10 +
+      '  --admin-nav-icon: #4F709A;'#10 +
+      '  --success: #087863;'#10 +
+      '  --admin-error: #B22E3A;'#10 +
+      #10 +
+      '  --admin-banner-bg: #143557;'#10 +
+      '  --admin-banner-ink: #FFFFFF;'#10 +
+      '  --admin-banner-meta: #CDDEF5;'#10 +
+      '  --admin-chart-axis: #A7BBD3;'#10 +
+      '  --admin-tooltip-bg: #173455;'#10 +
+      '  --admin-tooltip-ink: #FFFFFF;'#10 +
+      '  --admin-progress-track: #E6EDF7;'#10 +
+      '  --admin-status-enabled: #E2F5EC;'#10 +
+      '  --admin-status-disabled: #F0F3F7;'#10 +
+      '  --admin-blue-tint: #EAF1FF;'#10 +
+      '  --admin-blue-ink: #245FC7;'#10 +
+      '  --admin-teal-tint: #DFF5EF;'#10 +
+      '  --admin-teal-ink: #087863;'#10 +
+      '  --admin-violet-tint: #F0EBFB;'#10 +
+      '  --admin-violet-ink: #704EB9;'#10 +
+      '  --admin-amber-tint: #FFF1DB;'#10 +
+      '  --admin-amber-ink: #9E5F0C;'#10 +
+      #10 +
+      '  /* TyCSS font sizes are points. At 96 PPI, 10pt is about 13px. */'#10 +
+      '  --admin-body-size: 10;'#10 +
+      '  --admin-meta-size: 9;'#10 +
+      '  --admin-section-size: 13;'#10 +
+      '  --admin-heading-size: 16;'#10 +
+      '  --admin-nav-group-height: 31px;'#10 +
+      '  --admin-nav-item-height: 34px;'#10 +
+      '  --admin-nav-icon-size: 16px;'#10 +
+      '  --admin-nav-indent: 18px;'#10 +
+      '  --grid-header-bg: #F2F6FB;'#10 +
+      '  --grid-header-color: #3F5876;'#10 +
+      '  --grid-header-font-size: var(--admin-meta-size);'#10 +
+      '  --grid-header-font-weight: 600;'#10 +
+      '  --grid-header-separator-height: 0%;'#10 +
+      '  --grid-line-color: #E5EDF5;'#10 +
+      '  --grid-line-extend: columns;'#10 +
+      '  --grid-selected-bg: var(--selection);'#10 +
+      '  --grid-selected-color: var(--on-surface);'#10 +
+      '  --grid-hover-bg: var(--surface-hover);'#10 +
+      '  --chart-donut-hole: 67;'#10 +
+      '  --channel-1: #2D6ED7;'#10 +
+      '  --channel-2: #19A48E;'#10 +
+      '  --channel-3: #8065CC;'#10 +
+      '  --channel-4: #E6AB4B;'#10 +
+      '}'#10 +
+      #10 +
+      '@mode dark {'#10 +
+      '  :root {'#10 +
+      '    --accent: #8AB7FC;'#10 +
+      '    --on-accent: #102033;'#10 +
+      '    --focus-ring: var(--accent);'#10 +
+      '    --selection: darken(--accent, 70%);'#10 +
+      '    --admin-accent-ink: var(--accent);'#10 +
+      #10 +
+      '    --window: #101B2A;'#10 +
+      '    --surface: #172639;'#10 +
+      '    --surface-chrome: #1C2D42;'#10 +
+      '    --surface-hover: #253A50;'#10 +
+      '    --surface-active: #29415B;'#10 +
+      '    --surface-sunk: #111E2E;'#10 +
+      '    --border: #334962;'#10 +
+      '    --input-bg: #1B2C40;'#10 +
+      '    --input-border: #415874;'#10 +
+      '    --input-border-hover: darken(--accent, 20%);'#10 +
+      '    --scroll-handle: #425B77;'#10 +
+      '    --scroll-handle-hover: #5E7A9A;'#10 +
+      '    --titlebar-bg: #142235;'#10 +
+      '    --on-titlebar: #E2EDF9;'#10 +
+      '    --on-surface: #EAF2FC;'#10 +
+      '    --muted: #9FB4CE;'#10 +
+      '    --admin-secondary-ink: #BCCFE5;'#10 +
+      '    --admin-disabled-ink: #8298B4;'#10 +
+      '    --admin-nav-icon: #9BB7D7;'#10 +
+      '    --success: #83DBC0;'#10 +
+      '    --admin-error: #FDA8AB;'#10 +
+      '    --danger: #F07480;'#10 +
+      #10 +
+      '    --admin-banner-bg: #203C60;'#10 +
+      '    --admin-banner-meta: #C3D7F1;'#10 +
+      '    --admin-chart-axis: #4B6480;'#10 +
+      '    --admin-tooltip-bg: #314B69;'#10 +
+      '    --admin-tooltip-ink: #EDF5FF;'#10 +
+      '    --admin-progress-track: #2A4059;'#10 +
+      '    --admin-status-enabled: #22463E;'#10 +
+      '    --admin-status-disabled: #2C3D53;'#10 +
+      '    --admin-blue-tint: #243E65;'#10 +
+      '    --admin-blue-ink: #A4C7FF;'#10 +
+      '    --admin-teal-tint: #21483F;'#10 +
+      '    --admin-teal-ink: #85DCC1;'#10 +
+      '    --admin-violet-tint: #3E345E;'#10 +
+      '    --admin-violet-ink: #CFBCFF;'#10 +
+      '    --admin-amber-tint: #503D29;'#10 +
+      '    --admin-amber-ink: #FFD096;'#10 +
+      #10 +
+      '    --grid-header-bg: #1D3148;'#10 +
+      '    --grid-header-color: #C5D7ED;'#10 +
+      '    --grid-line-color: #2B4057;'#10 +
+      '    --channel-1: #77AAFA;'#10 +
+      '    --channel-2: #55C8AF;'#10 +
+      '    --channel-3: #AF94F4;'#10 +
+      '    --channel-4: #EDBA66;'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyTitleBar { background: var(--titlebar-bg); color: var(--on-titlebar); }'#10 +
+      'TyTitleBar.admin-chrome { font-size: var(--admin-body-size); font-weight: 600; }'#10 +
+      'TyButton.chrome-appearance {'#10 +
+      '  background: alpha(#FFFFFF, 0);'#10 +
+      '  color: var(--on-titlebar);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 5px;'#10 +
+      '  padding: 2px;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:hover { background: var(--surface-hover); }'#10 +
+      'TyButton.chrome-appearance:focus {'#10 +
+      '  background: var(--surface-hover);'#10 +
+      '  outline: 0px transparent;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:active { background: var(--surface-active); }'#10 +
+      'TyComboBox.chrome-appearance {'#10 +
+      '  background: var(--surface-chrome);'#10 +
+      '  color: var(--on-titlebar);'#10 +
+      '  border: 1px solid var(--border);'#10 +
+      '  border-radius: 5px;'#10 +
+      '  font-size: var(--admin-meta-size);'#10 +
+      '  padding: 2px 7px;'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:hover {'#10 +
+      '  background: var(--surface-hover);'#10 +
+      '  border-color: var(--input-border-hover);'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:focus {'#10 +
+      '  border-color: var(--accent);'#10 +
+      '  outline: 2px var(--focus-ring);'#10 +
+      '}'#10 +
+      #10 +
+      'TyPanel.admin-white, TyListGroupPanel.admin-sider { background: var(--surface); border-width: 0; pad' +
+      'ding: 0; }'#10 +
+      'TyPanel.admin-canvas { background: var(--window); border-width: 0; padding: 0; }'#10 +
+      'TyPanel.admin-edge { background: var(--border); border-width: 0; padding: 0; }'#10 +
+      'TyPanel.brand-mark { background: var(--accent); border-width: 0; border-radius: 8px; padding: 0; }'#10 +
+      'TyPanel.icon-blue { background: var(--admin-blue-tint); border-width: 0; border-radius: 10px; paddin' +
+      'g: 0; }'#10 +
+      'TyPanel.icon-teal { background: var(--admin-teal-tint); border-width: 0; border-radius: 10px; paddin' +
+      'g: 0; }'#10 +
+      'TyPanel.icon-violet { background: var(--admin-violet-tint); border-width: 0; border-radius: 10px; pa' +
+      'dding: 0; }'#10 +
+      'TyPanel.icon-amber { background: var(--admin-amber-tint); border-width: 0; border-radius: 10px; padd' +
+      'ing: 0; }'#10 +
+      #10 +
+      'TyListGroupHeader.admin-sider { color: var(--muted); font-size: var(--admin-meta-size); font-weight:' +
+      ' 600; padding: 0 13px; }'#10 +
+      'TyListGroupHeader.admin-sider:hover, TyListGroupHeader.admin-sider:selected { color: var(--on-surfac' +
+      'e); }'#10 +
+      'TyListGroupItem.admin-sider { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); ' +
+      'border-radius: 6px; padding: 0 13px; }'#10 +
+      'TyListGroupItem.admin-sider:hover { background: var(--surface-hover); }'#10 +
+      'TyListGroupItem.admin-sider:active { background: var(--selection); color: var(--admin-accent-ink); f' +
+      'ont-weight: 600; }'#10 +
+      #10 +
+      'TyPageControl.admin-pages { background: var(--surface); border-width: 0; border-radius: 0; padding: ' +
+      '0 0 0 14px; }'#10 +
+      'TyTabSheet.admin-page { background: var(--window); border-width: 0; padding: 0; }'#10 +
+      'TyTab { background: var(--surface-chrome); color: var(--muted); padding: 0 11px; font-size: var(--ad' +
+      'min-body-size); border-radius: 6px 6px 0 0; }'#10 +
+      'TyTab:hover { background: var(--surface-hover); color: var(--admin-secondary-ink); }'#10 +
+      'TyTab:active { background: var(--selection); color: var(--admin-accent-ink); font-weight: 600; }'#10 +
+      'TyBreadcrumb.admin-crumb { background: none; color: var(--muted); padding: 3px 2px; }'#10 +
+      'TyBreadcrumbItem.admin-crumb { color: var(--muted); font-size: var(--admin-body-size); padding: 0 5p' +
+      'x; }'#10 +
+      'TyBreadcrumbItem.admin-crumb:hover { color: var(--admin-accent-ink); }'#10 +
+      'TyBreadcrumbItem.admin-crumb:selected { color: var(--on-surface); font-weight: 600; }'#10 +
+      #10 +
+      'TyLabel.brand-name { color: var(--on-surface); font-size: var(--admin-section-size); font-weight: 70' +
+      '0; }'#10 +
+      'TyLabel.page-heading { color: var(--on-surface); font-size: var(--admin-heading-size); font-weight: ' +
+      '700; }'#10 +
+      'TyLabel.help-text { color: var(--muted); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.card-title { color: var(--on-surface); font-size: var(--admin-section-size); font-weight: 70' +
+      '0; }'#10 +
+      'TyLabel.metric-label { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); font-we' +
+      'ight: 600; }'#10 +
+      'TyLabel.metric-value { color: var(--on-surface); font-size: 22; font-weight: 700; }'#10 +
+      'TyLabel.metric-delta { color: var(--success); font-size: var(--admin-meta-size); font-weight: 700; }' +
+      #10 +
+      'TyLabel.banner-title { color: var(--admin-banner-ink); font-size: 18; font-weight: 700; }'#10 +
+      'TyLabel.banner-note { color: var(--admin-banner-meta); font-size: var(--admin-body-size); }'#10 +
+      'TyLabel.banner-date { color: var(--admin-banner-ink); font-size: 11; font-weight: 600; }'#10 +
+      'TyLabel.banner-caption { color: var(--admin-banner-meta); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.legend-caption { color: var(--admin-secondary-ink); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.legend-value { color: var(--on-surface); font-size: var(--admin-body-size); font-weight: 700' +
+      '; }'#10 +
+      'TyLabel.action-message { color: var(--success); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.field-label { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); font-wei' +
+      'ght: 600; }'#10 +
+      'TyLabel.field-error { color: var(--admin-error); font-size: var(--admin-body-size); }'#10 +
+      #10 +
+      'TyCard.admin-card { background: var(--surface); border-color: var(--border); border-width: 1px; bord' +
+      'er-radius: 10px; padding: 0; }'#10 +
+      'TyCard.admin-card:hover { border-color: var(--border); }'#10 +
+      'TyCard.overview-banner { background: var(--admin-banner-bg); border-width: 0; border-radius: 10px; p' +
+      'adding: 0; }'#10 +
+      'TyChart.admin-chart { background: var(--surface); color: var(--muted); border-color: var(--admin-cha' +
+      'rt-axis); border-width: 0; padding: 0; font-size: var(--admin-body-size); }'#10 +
+      'TyChartTooltip { background: var(--admin-tooltip-bg); color: var(--admin-tooltip-ink); border-width:' +
+      ' 0; border-radius: 6px; padding: 8px; font-size: var(--admin-body-size); }'#10 +
+      'TyChartSeries1 { background: var(--channel-1); }'#10 +
+      'TyChartSeries2 { background: var(--channel-2); }'#10 +
+      'TyChartSeries3 { background: var(--channel-3); }'#10 +
+      'TyChartSeries4 { background: var(--channel-4); }'#10 +
+      #10 +
+      'TySegmented.admin-range { background: var(--surface-sunk); border-width: 0; border-radius: 7px; }'#10 +
+      'TySegmentedItem.admin-range { color: var(--muted); font-size: var(--admin-meta-size); border-radius:' +
+      ' 5px; padding: 2px 6px; }'#10 +
+      'TySegmentedItem.admin-range:hover { background: var(--surface-hover); }'#10 +
+      'TySegmentedItem.admin-range:selected { background: var(--surface); color: var(--admin-accent-ink); f' +
+      'ont-weight: 600; }'#10 +
+      #10 +
+      'TyEdit.global-search { background: var(--surface-chrome); border-color: var(--border); border-width:' +
+      ' 1px; border-radius: 6px; padding: 4px 10px; color: var(--on-surface); font-size: var(--admin-body-s' +
+      'ize); }'#10 +
+      'TyEdit.global-search:hover, TyEdit.global-search:focus { border-color: var(--accent); }'#10 +
+      'TyEdit.admin-field, TyComboBox.admin-field { background: var(--input-bg); color: var(--on-surface); ' +
+      'border-color: var(--input-border); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-siz' +
+      'e: var(--admin-body-size); }'#10 +
+      'TyEdit.admin-field:hover, TyComboBox.admin-field:hover { border-color: var(--input-border-hover); }'#10 +
+      'TyEdit.admin-field:focus, TyComboBox.admin-field:focus { border-color: var(--accent); outline: 2px v' +
+      'ar(--focus-ring); }'#10 +
+      'TyButton.admin-primary { background: var(--accent); color: var(--on-accent); border-color: var(--acc' +
+      'ent); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin-body-size); fo' +
+      'nt-weight: 600; }'#10 +
+      'TyButton.admin-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }' +
+      #10 +
+      'TyButton.admin-primary:active { background: var(--accent-active); }'#10 +
+      'TyButton.admin-primary:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-quiet { background: var(--surface); color: var(--admin-secondary-ink); border-color: ' +
+      'var(--input-border); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin' +
+      '-body-size); }'#10 +
+      'TyButton.admin-quiet:hover { background: var(--surface-hover); border-color: var(--input-border-hove' +
+      'r); }'#10 +
+      'TyButton.admin-quiet:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-quiet:disabled { color: var(--admin-disabled-ink); border-color: var(--border); backg' +
+      'round: var(--surface-chrome); }'#10 +
+      'TyButton.admin-selection { background: none; color: var(--admin-accent-ink); border-width: 0; border' +
+      '-radius: 5px; padding: 2px 5px; font-size: var(--admin-meta-size); }'#10 +
+      'TyButton.admin-selection:hover { background: var(--surface-hover); }'#10 +
+      'TyButton.admin-selection:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-selection:disabled { color: var(--admin-disabled-ink); background: none; }'#10 +
+      #10 +
+      'TyGrid.admin-grid { background: var(--surface); color: var(--on-surface); border-width: 0; font-size' +
+      ': var(--admin-body-size); }'#10 +
+      'TyGridCell.admin-grid { font-size: var(--admin-body-size); padding: 2px 8px; }'#10 +
+      'TyGridButton.admin-grid { background: none; color: var(--admin-accent-ink); border-width: 0; border-' +
+      'radius: 5px; font-size: var(--admin-meta-size); }'#10 +
+      'TyGridButton.admin-grid:hover { background: var(--surface-hover); color: var(--admin-accent-ink); }'#10 +
+      'TyGridButton.admin-grid:active { background: var(--selection); }'#10 +
+      #10 +
+      'TyTreeView.admin-tree, TyListBox.admin-grants {'#10 +
+      '  background: var(--surface);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '}'#10 +
+      'TyListBox.admin-inbox {'#10 +
+      '  background: var(--surface-chrome);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 6px;'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '}'#10 +
+      'TyListBox.admin-inbox:focus, TyListBox.admin-grants:focus { outline: 0px transparent; }'#10 +
+      'TyListItem.admin-grants { padding: 2px 6px; font-size: var(--admin-meta-size); }'#10 +
+      'TyListItem.admin-grants:selected { background: var(--selection); color: var(--admin-accent-ink); }'#10 +
+      #10 +
+      'TyPaginationItem.admin-pages { background: var(--surface); border-width: 1px; border-color: var(--bo' +
+      'rder); border-radius: 5px; color: var(--admin-secondary-ink); font-size: var(--admin-meta-size); pad' +
+      'ding: 2px 6px; }'#10 +
+      'TyPaginationItem.admin-pages:hover { border-color: var(--input-border-hover); color: var(--admin-acc' +
+      'ent-ink); }'#10 +
+      'TyPaginationItem.admin-pages:selected { background: var(--accent); border-color: var(--accent); colo' +
+      'r: var(--on-accent); }'#10 +
+      'TyPaginationItem.admin-pages:disabled { color: var(--admin-disabled-ink); border-color: var(--border' +
+      '); }'#10 +
+      #10 +
+      'TyScrollBox.overview-scroll, TyScrollContent.overview-scroll {'#10 +
+      '  background: var(--window);'#10 +
+      '  border-width: 0;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      'TyProgressBar.overview-progress {'#10 +
+      '  background: var(--admin-progress-track);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 4px;'#10 +
+      '}'#10 +
+      'TyCheckBox.overview-task {'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      ':root { --font-size-base: var(--admin-body-size); --font-size-sm: var(--admin-meta-size); --font-siz' +
+      'e-title: var(--admin-section-size); --listgroup-header-height: var(--admin-nav-group-height); --list' +
+      'group-item-height: var(--admin-nav-item-height); --listgroup-icon-size: var(--admin-nav-icon-size); ' +
+      '--listgroup-item-indent: var(--admin-nav-indent); }'#10
+    Left = 216
+    Top = 8
   end
 end

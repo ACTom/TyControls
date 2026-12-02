@@ -1,4 +1,5 @@
 object MessageContactDialog: TMessageContactDialog
+  Controller = PreviewTheme
   Left = 0
   Top = 0
   Width = 480
@@ -15,6 +16,7 @@ object MessageContactDialog: TMessageContactDialog
   OnCreate = FormCreate
   LCLVersion = '4.4.0.0'
   object WindowBar: TTyTitleBar
+    Controller = PreviewTheme
     Left = 0
     Top = 0
     Width = 480
@@ -26,6 +28,7 @@ object MessageContactDialog: TMessageContactDialog
     TabOrder = 0
   end
   object Footer: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Top = 295
     Width = 480
@@ -34,6 +37,7 @@ object MessageContactDialog: TMessageContactDialog
     TabOrder = 2
     StyleClass = 'header'
     object FooterRule: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Top = 0
       Width = 480
@@ -42,6 +46,7 @@ object MessageContactDialog: TMessageContactDialog
       StyleClass = 'rule'
     end
     object CancelButton: TTyButton
+      Controller = PreviewTheme
       Left = 195
       Top = 13
       Width = 128
@@ -55,6 +60,7 @@ object MessageContactDialog: TMessageContactDialog
       ModalResult = 2
     end
     object ConfirmButton: TTyButton
+      Controller = PreviewTheme
       Left = 332
       Top = 13
       Width = 128
@@ -69,6 +75,7 @@ object MessageContactDialog: TMessageContactDialog
     end
   end
   object DialogPages: TTyPageControl
+    Controller = PreviewTheme
     Left = 0
     Top = 36
     Width = 480
@@ -79,12 +86,14 @@ object MessageContactDialog: TMessageContactDialog
     ActivePageIndex = 0
     TabStop = False
     object AddPage: TTyTabSheet
+      Controller = PreviewTheme
       Left = 0
       Top = 0
       Width = 480
       Height = 227
       Caption = 'Add friends'
       object AddIntro: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 11
         Width = 440
@@ -93,6 +102,7 @@ object MessageContactDialog: TMessageContactDialog
         Caption = 'Look up a local account or phone number.'
       end
       object LookupEdit: TTyEdit
+        Controller = PreviewTheme
         Left = 20
         Top = 46
         Width = 324
@@ -105,6 +115,7 @@ object MessageContactDialog: TMessageContactDialog
         OnKeyDown = LookupKeyDown
       end
       object LookupButton: TTyGlyphButton
+        Controller = PreviewTheme
         Left = 354
         Top = 46
         Width = 106
@@ -120,6 +131,7 @@ object MessageContactDialog: TMessageContactDialog
         Anchors = [akRight, akTop]
       end
       object AddHint: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 99
         Width = 440
@@ -129,6 +141,7 @@ object MessageContactDialog: TMessageContactDialog
         StyleClass = 'metadata'
       end
       object LookupStatus: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 152
         Width = 440
@@ -139,6 +152,7 @@ object MessageContactDialog: TMessageContactDialog
         WordWrap = True
       end
       object AddMatch: TTyPanel
+        Controller = PreviewTheme
         Left = 20
         Top = 149
         Width = 440
@@ -146,6 +160,7 @@ object MessageContactDialog: TMessageContactDialog
         Visible = False
         StyleClass = 'card'
         object AddAvatar: TTyLabel
+          Controller = PreviewTheme
           Left = 13
           Top = 15
           Width = 48
@@ -156,6 +171,7 @@ object MessageContactDialog: TMessageContactDialog
           Alignment = taCenter
         end
         object AddName: TTyLabel
+          Controller = PreviewTheme
           Left = 74
           Top = 10
           Width = 345
@@ -164,6 +180,7 @@ object MessageContactDialog: TMessageContactDialog
           StyleClass = 'row-title'
         end
         object AddAccount: TTyLabel
+          Controller = PreviewTheme
           Left = 74
           Top = 39
           Width = 345
@@ -172,6 +189,7 @@ object MessageContactDialog: TMessageContactDialog
           StyleClass = 'metadata'
         end
         object AddMatchStatus: TTyLabel
+          Controller = PreviewTheme
           Left = 74
           Top = 58
           Width = 345
@@ -182,12 +200,14 @@ object MessageContactDialog: TMessageContactDialog
       end
     end
     object NotePage: TTyTabSheet
+      Controller = PreviewTheme
       Left = 0
       Top = 0
       Width = 480
       Height = 227
       Caption = 'Edit note'
       object NoteSubject: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 15
         Width = 440
@@ -196,6 +216,7 @@ object MessageContactDialog: TMessageContactDialog
         StyleClass = 'heading'
       end
       object NoteEdit: TTyEdit
+        Controller = PreviewTheme
         Left = 20
         Top = 62
         Width = 440
@@ -206,6 +227,7 @@ object MessageContactDialog: TMessageContactDialog
         TabOrder = 0
       end
       object NoteHint: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 113
         Width = 440
@@ -217,12 +239,14 @@ object MessageContactDialog: TMessageContactDialog
       end
     end
     object PermissionsPage: TTyTabSheet
+      Controller = PreviewTheme
       Left = 0
       Top = 0
       Width = 480
       Height = 227
       Caption = 'Permissions'
       object PermissionsSubject: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 15
         Width = 440
@@ -231,6 +255,7 @@ object MessageContactDialog: TMessageContactDialog
         StyleClass = 'heading'
       end
       object AllowMomentsOption: TTyRadioButton
+        Controller = PreviewTheme
         Left = 20
         Top = 62
         Width = 440
@@ -241,6 +266,7 @@ object MessageContactDialog: TMessageContactDialog
         Checked = True
       end
       object ChatOnlyOption: TTyRadioButton
+        Controller = PreviewTheme
         Left = 20
         Top = 104
         Width = 440
@@ -250,6 +276,7 @@ object MessageContactDialog: TMessageContactDialog
         Caption = 'Chat only'
       end
       object PermissionsHint: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 153
         Width = 440
@@ -261,12 +288,14 @@ object MessageContactDialog: TMessageContactDialog
       end
     end
     object DetailsPage: TTyTabSheet
+      Controller = PreviewTheme
       Left = 0
       Top = 0
       Width = 480
       Height = 227
       Caption = 'Contact profile'
       object ProfileAvatar: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 13
         Width = 48
@@ -277,6 +306,7 @@ object MessageContactDialog: TMessageContactDialog
         Alignment = taCenter
       end
       object ProfileName: TTyLabel
+        Controller = PreviewTheme
         Left = 81
         Top = 12
         Width = 370
@@ -285,6 +315,7 @@ object MessageContactDialog: TMessageContactDialog
         StyleClass = 'heading'
       end
       object ProfileID: TTyLabel
+        Controller = PreviewTheme
         Left = 81
         Top = 42
         Width = 370
@@ -293,6 +324,7 @@ object MessageContactDialog: TMessageContactDialog
         StyleClass = 'metadata'
       end
       object ProfileRule: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Top = 73
         Width = 480
@@ -301,6 +333,7 @@ object MessageContactDialog: TMessageContactDialog
         StyleClass = 'rule'
       end
       object ProfileNoteLabel: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 83
         Width = 132
@@ -310,6 +343,7 @@ object MessageContactDialog: TMessageContactDialog
         StyleClass = 'metadata'
       end
       object ProfileNote: TTyLabel
+        Controller = PreviewTheme
         Left = 155
         Top = 83
         Width = 305
@@ -317,6 +351,7 @@ object MessageContactDialog: TMessageContactDialog
         Anchors = [akLeft, akTop, akRight]
       end
       object ProfileRegionLabel: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 112
         Width = 132
@@ -326,6 +361,7 @@ object MessageContactDialog: TMessageContactDialog
         StyleClass = 'metadata'
       end
       object ProfileRegion: TTyLabel
+        Controller = PreviewTheme
         Left = 155
         Top = 112
         Width = 305
@@ -333,6 +369,7 @@ object MessageContactDialog: TMessageContactDialog
         Anchors = [akLeft, akTop, akRight]
       end
       object ProfileBioLabel: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 141
         Width = 132
@@ -342,6 +379,7 @@ object MessageContactDialog: TMessageContactDialog
         StyleClass = 'metadata'
       end
       object ProfileBio: TTyLabel
+        Controller = PreviewTheme
         Left = 155
         Top = 139
         Width = 305
@@ -351,6 +389,7 @@ object MessageContactDialog: TMessageContactDialog
         Layout = tlTop
       end
       object ProfileGroupsLabel: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 185
         Width = 132
@@ -360,6 +399,7 @@ object MessageContactDialog: TMessageContactDialog
         StyleClass = 'metadata'
       end
       object ProfileGroups: TTyLabel
+        Controller = PreviewTheme
         Left = 155
         Top = 181
         Width = 305
@@ -373,5 +413,347 @@ object MessageContactDialog: TMessageContactDialog
   object LucideIcons: TTyLucideIconFont
     Left = 24
     Top = 292
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'dark'
+    StyleOverride =
+      '/* Generated from message.tycss by sync_design_themes.py. */'#10 +
+      '/* Tint neutral surfaces with the selected accent, using more color for messages and selection. */'#10 +
+      ':root {'#10 +
+      '  --accent: #89CFB6;'#10 +
+      '  --surface: mix(#121212, var(--accent), 8%);'#10 +
+      '  --rail: mix(#0D0D0D, var(--accent), 8%);'#10 +
+      '  --sidebar: mix(#181818, var(--accent), 10%);'#10 +
+      '  --header: mix(#1A1A1A, var(--accent), 7%);'#10 +
+      '  --raised: mix(#202020, var(--accent), 10%);'#10 +
+      '  --raised-hover: mix(var(--raised), var(--accent), 7%);'#10 +
+      '  --field: mix(#1D1D1D, var(--accent), 8%);'#10 +
+      '  --border: mix(var(--raised), var(--accent), 10%);'#10 +
+      '  --on-surface: mix(#F4F4F4, var(--accent), 9%);'#10 +
+      '  --muted: mix(#B1B1B1, var(--accent), 21%);'#10 +
+      '  --on-accent: mix(#151515, var(--accent), 12%);'#10 +
+      '  --selected: mix(var(--sidebar), var(--accent), 18%);'#10 +
+      '  --message-in: mix(var(--raised), var(--accent), 4%);'#10 +
+      '  --message-out: mix(var(--surface), var(--accent), 29%);'#10 +
+      '  --on-outgoing: var(--on-surface);'#10 +
+      '  --unread-fill: mix(var(--surface), var(--accent), 34%);'#10 +
+      '  --unread-ink: var(--on-surface);'#10 +
+      '  --scroll-handle: mix(var(--rail), var(--accent), 51%);'#10 +
+      '  --scroll-handle-hover: mix(var(--scroll-handle), var(--accent), 24%);'#10 +
+      '  --field-hover-border: mix(var(--border), var(--accent), 22%);'#10 +
+      '  --accent-hover: lighten(var(--accent), 8%);'#10 +
+      '  --accent-active: darken(var(--accent), 8%);'#10 +
+      '  --primary-disabled-fill: var(--raised);'#10 +
+      '  --primary-disabled-border: var(--border);'#10 +
+      '  --primary-disabled-ink: var(--muted);'#10 +
+      '  --document-fill: mix(var(--raised), var(--accent), 8%);'#10 +
+      '  --document-ink: #F1D4A7;'#10 +
+      '  --photo-overlay-fill: mix(var(--rail), var(--accent), 10%);'#10 +
+      '  --photo-overlay-ink: var(--on-surface);'#10 +
+      '  --logo-fill: mix(var(--rail), var(--accent), 21%);'#10 +
+      '  --avatar-sage-fill: #426357;'#10 +
+      '  --avatar-sage-ink: #E2F6E8;'#10 +
+      '  --avatar-amber-fill: #6C523E;'#10 +
+      '  --avatar-amber-ink: #FFE8C9;'#10 +
+      '  --avatar-blue-fill: #3B5768;'#10 +
+      '  --avatar-blue-ink: #E1F1FA;'#10 +
+      '  --avatar-rose-fill: #654D57;'#10 +
+      '  --avatar-rose-ink: #F9E4EC;'#10 +
+      '  --avatar-gold-fill: #65593A;'#10 +
+      '  --avatar-gold-ink: #F5EBBF;'#10 +
+      '  --avatar-violet-fill: #514763;'#10 +
+      '  --avatar-violet-ink: #F0E8FF;'#10 +
+      '  --avatar-sky-fill: #3F6064;'#10 +
+      '  --avatar-sky-ink: #DEF5F2;'#10 +
+      '  --avatar-self-fill: var(--logo-fill);'#10 +
+      '  --selection: alpha(var(--accent), 0.33);'#10 +
+      '  --focus-ring: var(--accent);'#10 +
+      '  --titlebar-bg: var(--rail);'#10 +
+      '  --chrome-bar-bg: var(--rail);'#10 +
+      '  --surface-caption-hover: var(--raised);'#10 +
+      '  --surface-caption-active: var(--selected);'#10 +
+      '  --badge-inset: 12px;'#10 +
+      '}'#10 +
+      #10 +
+      '@mode light {'#10 +
+      '  :root {'#10 +
+      '    --accent: #236B57;'#10 +
+      '    --surface: mix(#FDFDFD, var(--accent), 4%);'#10 +
+      '    --rail: mix(#F5F5F5, var(--accent), 10%);'#10 +
+      '    --sidebar: mix(#FAFAFA, var(--accent), 9%);'#10 +
+      '    --header: mix(#FAFAFA, var(--accent), 5%);'#10 +
+      '    --raised: mix(#FAFAFA, var(--accent), 10%);'#10 +
+      '    --field: mix(#FFFFFF, var(--accent), 3%);'#10 +
+      '    --on-surface: mix(#222222, var(--accent), 16%);'#10 +
+      '    --muted: mix(#545454, var(--accent), 21%);'#10 +
+      '    --on-accent: #FFFFFF;'#10 +
+      '    --selected: mix(#FFFFFF, var(--accent), 16%);'#10 +
+      '    --message-in: mix(var(--surface), var(--accent), 7%);'#10 +
+      '    --message-out: mix(var(--surface), var(--accent), 19%);'#10 +
+      '    --unread-fill: var(--accent);'#10 +
+      '    --unread-ink: var(--on-accent);'#10 +
+      '    --scroll-handle: mix(var(--rail), var(--accent), 80%);'#10 +
+      '    --accent-hover: darken(var(--accent), 7%);'#10 +
+      '    --accent-active: darken(var(--accent), 13%);'#10 +
+      '    --document-ink: #765124;'#10 +
+      '    --photo-overlay-fill: mix(var(--field), var(--accent), 8%);'#10 +
+      '    --logo-fill: mix(var(--rail), var(--accent), 6%);'#10 +
+      '    --avatar-sage-fill: #D7E8DF;'#10 +
+      '    --avatar-sage-ink: #285244;'#10 +
+      '    --avatar-amber-fill: #F0E3D5;'#10 +
+      '    --avatar-amber-ink: #734C2B;'#10 +
+      '    --avatar-blue-fill: #DBE9F0;'#10 +
+      '    --avatar-blue-ink: #35596C;'#10 +
+      '    --avatar-rose-fill: #F2E0E7;'#10 +
+      '    --avatar-rose-ink: #79485C;'#10 +
+      '    --avatar-gold-fill: #F0E8D3;'#10 +
+      '    --avatar-gold-ink: #655225;'#10 +
+      '    --avatar-violet-fill: #E9E2F2;'#10 +
+      '    --avatar-violet-ink: #5D4B7B;'#10 +
+      '    --avatar-sky-fill: #D8ECEC;'#10 +
+      '    --avatar-sky-ink: #2C6164;'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyForm { background: var(--surface); border-radius: 12px; }'#10 +
+      'TyTitleBar { background: var(--rail); color: var(--on-surface); font-size: 12px; font-weight: 600; }' +
+      #10 +
+      'TyButton.chrome-appearance {'#10 +
+      '  background: alpha(#FFFFFF, 0);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 6px;'#10 +
+      '  padding: 2px;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:hover { background: var(--raised-hover); }'#10 +
+      'TyButton.chrome-appearance:focus {'#10 +
+      '  background: var(--raised-hover);'#10 +
+      '  outline: 0px transparent;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:active { background: var(--selected); }'#10 +
+      'TyComboBox.chrome-appearance {'#10 +
+      '  background: var(--raised);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border: 1px solid var(--border);'#10 +
+      '  border-radius: 6px;'#10 +
+      '  font-size: 10px;'#10 +
+      '  padding: 2px 7px;'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:hover {'#10 +
+      '  background: var(--raised-hover);'#10 +
+      '  border-color: var(--field-hover-border);'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:focus {'#10 +
+      '  border-color: var(--accent);'#10 +
+      '  outline: 1px var(--focus-ring);'#10 +
+      '}'#10 +
+      #10 +
+      'TyPanel, TyPageControl, TyTabSheet, TyScrollBox, TyScrollContent, TyImage, TyListBox {'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 0;'#10 +
+      '  padding: 0;'#10 +
+      '  background: var(--surface);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '}'#10 +
+      'TyScrollBox { --scrollbox-bars: vertical; }'#10 +
+      'TyPanel.rail { background: var(--rail); }'#10 +
+      'TyPanel.sidebar, TyPageControl.sidebar, TyTabSheet.sidebar,'#10 +
+      'TyScrollBox.sidebar, TyScrollContent.sidebar, TyListBox.sidebar { background: var(--sidebar); }'#10 +
+      'TyPanel.header, TyPanel.composer { background: var(--header); }'#10 +
+      'TyPanel.rule { background: var(--border); }'#10 +
+      'TyPanel.card { background: var(--raised); border-radius: 12px; }'#10 +
+      'TyPanel.incoming { background: var(--message-in); border-radius: 11px; }'#10 +
+      'TyPanel.outgoing { background: var(--message-out); border-radius: 11px; }'#10 +
+      'TyImage.photo { background: var(--rail); border-radius: 9px; }'#10 +
+      #10 +
+      'TyLabel, TyEdit, TyMemo, TyButton, TyComboBox, TyGlyphContainerButton, TyListBox, TyListItem, TyTitl' +
+      'eBar {'#10 +
+      '  font-family: Segoe UI;'#10 +
+      '}'#10 +
+      'TyLabel { color: var(--on-surface); font-size: 12px; padding: 0; }'#10 +
+      'TyLabel.title { font-size: 19px; font-weight: 600; }'#10 +
+      'TyLabel.heading { font-size: 16px; font-weight: 600; }'#10 +
+      'TyLabel.name, TyLabel.session-title { font-size: 11px; font-weight: 600; }'#10 +
+      'TyLabel.small, TyLabel.session-preview { color: var(--muted); font-size: 10px; }'#10 +
+      'TyLabel.session-time { color: var(--muted); font-size: 9px; }'#10 +
+      'TyCharImage.accent { color: var(--accent); }'#10 +
+      'TyLabel.outgoing-text { color: var(--on-outgoing); }'#10 +
+      'TyLabel.avatar-sage, TyLabel.avatar-amber, TyLabel.avatar-blue, TyLabel.avatar-rose,'#10 +
+      'TyLabel.avatar-gold, TyLabel.avatar-violet, TyLabel.avatar-sky, TyLabel.avatar-me {'#10 +
+      '  border-radius: 9px;'#10 +
+      '  font-size: 14px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyLabel.avatar-sage   { background: var(--avatar-sage-fill); color: var(--avatar-sage-ink); }'#10 +
+      'TyLabel.avatar-amber  { background: var(--avatar-amber-fill); color: var(--avatar-amber-ink); }'#10 +
+      'TyLabel.avatar-blue   { background: var(--avatar-blue-fill); color: var(--avatar-blue-ink); }'#10 +
+      'TyLabel.avatar-rose   { background: var(--avatar-rose-fill); color: var(--avatar-rose-ink); }'#10 +
+      'TyLabel.avatar-gold   { background: var(--avatar-gold-fill); color: var(--avatar-gold-ink); }'#10 +
+      'TyLabel.avatar-violet { background: var(--avatar-violet-fill); color: var(--avatar-violet-ink); }'#10 +
+      'TyLabel.avatar-sky    { background: var(--avatar-sky-fill); color: var(--avatar-sky-ink); }'#10 +
+      'TyLabel.avatar-me     { background: var(--avatar-self-fill); color: var(--accent); }'#10 +
+      'TyLabel.logo { background: var(--logo-fill); color: var(--accent); border-radius: 12px; }'#10 +
+      'TyCharImage.document { color: var(--document-ink); }'#10 +
+      #10 +
+      'TyButton, TyGlyphContainerButton {'#10 +
+      '  background: var(--raised);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-color: var(--border);'#10 +
+      '  border-width: 1px;'#10 +
+      '  border-radius: 8px;'#10 +
+      '  padding: 4px 10px;'#10 +
+      '  font-size: 11px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyButton:hover, TyGlyphContainerButton:hover { background: var(--raised-hover); }'#10 +
+      'TyButton:focus, TyGlyphContainerButton:focus { outline: 1px var(--focus-ring); }'#10 +
+      'TyButton:active, TyGlyphContainerButton:active { background: var(--selected); }'#10 +
+      #10 +
+      'TyButton.primary {'#10 +
+      '  background: var(--accent);'#10 +
+      '  border-color: var(--accent);'#10 +
+      '  color: var(--on-accent);'#10 +
+      '  font-weight: 700;'#10 +
+      '}'#10 +
+      'TyButton.primary:hover { background: var(--accent-hover); }'#10 +
+      'TyButton.primary:active { background: var(--accent-active); }'#10 +
+      'TyButton.primary:disabled {'#10 +
+      '  background: var(--primary-disabled-fill);'#10 +
+      '  border-color: var(--primary-disabled-border);'#10 +
+      '  color: var(--primary-disabled-ink);'#10 +
+      '}'#10 +
+      #10 +
+      'TyGlyphContainerButton.nav {'#10 +
+      '  background: var(--rail);'#10 +
+      '  color: var(--muted);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 8px;'#10 +
+      '  padding: 3px;'#10 +
+      '  font-size: 10px;'#10 +
+      '}'#10 +
+      'TyGlyphContainerButton.nav:hover { background: var(--raised); color: var(--on-surface); }'#10 +
+      'TyGlyphContainerButton.nav:selected, TyGlyphContainerButton.nav:active {'#10 +
+      '  background: var(--selected);'#10 +
+      '  color: var(--accent);'#10 +
+      '}'#10 +
+      #10 +
+      'TyButton.session, TyButton.filter {'#10 +
+      '  background: var(--sidebar);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 9px;'#10 +
+      '}'#10 +
+      'TyButton.session:hover, TyButton.filter:hover { background: var(--raised); }'#10 +
+      'TyButton.session:selected, TyButton.session:active, TyButton.filter:selected, TyButton.filter:active' +
+      ' {'#10 +
+      '  background: var(--selected);'#10 +
+      '  color: var(--accent);'#10 +
+      '}'#10 +
+      'TyButton.link {'#10 +
+      '  background: alpha(var(--surface), 0);'#10 +
+      '  color: var(--accent);'#10 +
+      '  border-width: 0;'#10 +
+      '  padding: 3px 8px;'#10 +
+      '}'#10 +
+      'TyButton.link:hover, TyButton.link:selected { background: var(--selected); }'#10 +
+      'TyButton.attachment { background: var(--raised); border-radius: 9px; }'#10 +
+      'TyButton.attachment:hover { background: var(--raised-hover); border-color: var(--accent); }'#10 +
+      #10 +
+      'TyEdit, TyMemo {'#10 +
+      '  background: var(--field);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-color: var(--border);'#10 +
+      '  border-width: 1px;'#10 +
+      '  border-radius: 8px;'#10 +
+      '  padding: 6px 10px;'#10 +
+      '  font-size: 11px;'#10 +
+      '}'#10 +
+      'TyEdit:hover, TyMemo:hover { border-color: var(--field-hover-border); }'#10 +
+      'TyEdit:focus, TyMemo:focus { border-color: var(--accent); outline: 1px var(--focus-ring); }'#10 +
+      'TyTextHint { color: var(--muted); }'#10 +
+      #10 +
+      'TyListBox { font-size: 12px; }'#10 +
+      'TyListItem { color: var(--on-surface); }'#10 +
+      'TyListItem:hover { background: var(--raised); }'#10 +
+      'TyListItem:active { background: var(--selected); color: var(--on-surface); }'#10 +
+      #10 +
+      'TyBadge {'#10 +
+      '  background: var(--unread-fill);'#10 +
+      '  color: var(--unread-ink);'#10 +
+      '  font-size: 9px;'#10 +
+      '  font-weight: 600;'#10 +
+      '  padding: 1px 4px;'#10 +
+      '}'#10 +
+      #10 +
+      'TyButton.saved-row, TyPanel.moment-card, TyPanel.discovery-row {'#10 +
+      '  background: var(--raised);'#10 +
+      '  border-radius: 10px;'#10 +
+      '}'#10 +
+      'TyButton.saved-row { border-width: 0; padding: 0; }'#10 +
+      'TyButton.saved-row:hover { background: var(--raised-hover); }'#10 +
+      'TyPanel.document-thumb { background: var(--document-fill); border-radius: 8px; }'#10 +
+      'TyPanel.poster { background: var(--rail); border-radius: 9px; }'#10 +
+      #10 +
+      'TyLabel.row-title { font-size: 13px; font-weight: 600; }'#10 +
+      'TyLabel.metadata, TyLabel.comment { color: var(--muted); font-size: 11px; }'#10 +
+      'TyLabel.comment { color: var(--accent); }'#10 +
+      'TyLabel.cover-profile {'#10 +
+      '  background: var(--photo-overlay-fill);'#10 +
+      '  color: var(--photo-overlay-ink);'#10 +
+      '  border-radius: 8px;'#10 +
+      '  font-size: 11px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyLabel.feedback-good { color: var(--accent); }'#10 +
+      'TyLabel.feedback-retry { color: var(--document-ink); }'#10 +
+      #10 +
+      'TyButton.secondary:selected, TyButton.chip:selected, TyButton.choice:selected {'#10 +
+      '  background: var(--selected);'#10 +
+      '  color: var(--accent);'#10 +
+      '  border-color: var(--accent);'#10 +
+      '}'#10 +
+      'TyButton.chip { background: var(--surface); border-radius: 16px; }'#10 +
+      'TyMemo.preview { background: var(--surface); }'#10 +
+      'TyProgressBar.playback {'#10 +
+      '  background: var(--border);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 4px;'#10 +
+      '}'#10 +
+      #10 +
+      'TyTreeView.contact-list {'#10 +
+      '  background: var(--sidebar);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 0;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      'TyTreeView.contact-list:focus { outline: 0px transparent; }'#10 +
+      'TyTreeNode { background: alpha(var(--sidebar), 0); color: var(--on-surface); border-radius: 0; }'#10 +
+      'TyTreeNode:hover { background: var(--raised); }'#10 +
+      'TyTreeNode:selected { background: var(--selected); color: var(--on-surface); }'#10 +
+      'TyButton.contact-manage { font-size: 10px; padding: 4px 6px; }'#10 +
+      #10 +
+      'TyLabel.profile-title { font-size: 21px; font-weight: 600; }'#10 +
+      'TyLabel.profile-heading { font-size: 13px; font-weight: 600; }'#10 +
+      'TyLabel.profile-bio { color: var(--muted); }'#10 +
+      'TyLabel.profile-moment { color: var(--muted); font-size: 10px; }'#10 +
+      'TyButton.profile-value, TyButton.profile-overflow, TyGlyphContainerButton.profile-action {'#10 +
+      '  background: alpha(var(--surface), 0);'#10 +
+      '  border-width: 0;'#10 +
+      '}'#10 +
+      'TyButton.profile-value:hover, TyButton.profile-overflow:hover,'#10 +
+      'TyGlyphContainerButton.profile-action:hover { background: var(--raised); }'#10 +
+      'TyButton.profile-value:disabled { color: var(--muted); }'#10 +
+      'TyGlyphContainerButton.profile-action-main {'#10 +
+      '  background: var(--selected);'#10 +
+      '  color: var(--accent);'#10 +
+      '}'#10 +
+      'TyRadioButton { color: var(--on-surface); font-family: Segoe UI; font-size: 12px; }'#10 +
+      ':root {'#10 +
+      '  --badge-inset: 4px;'#10 +
+      '}'#10
+    Left = 216
+    Top = 8
   end
 end

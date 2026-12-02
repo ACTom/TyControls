@@ -6,10 +6,12 @@ interface
 
 uses
   Classes, tyControls.Form, tyControls.Panel, tyControls.TyLabel, tyControls.Button,
-  tyControls.Edit, tyControls.ComboBox, tyControls.CheckBox;
+  tyControls.Edit, tyControls.ComboBox, tyControls.CheckBox,
+  tyControls.Controller;
 
 type
   TAdminEntryDialog = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     DialogTitleBar: TTyTitleBar;
     NameLabel: TTyLabel;
     NameBox: TTyEdit;
@@ -26,10 +28,21 @@ type
     DialogFooter: TTyPanel;
     CancelButton: TTyButton;
     SaveButton: TTyButton;
+  public
+    procedure AfterConstruction; override;
   end;
 
 implementation
 
+uses
+  modern_design_theme;
+
 {$R *.lfm}
+
+procedure TAdminEntryDialog.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
+end;
 
 end.

@@ -7,10 +7,12 @@ interface
 uses
   Classes, tyControls.Form, tyControls.Panel, tyControls.TyLabel, tyControls.Button,
   tyControls.Edit, tyControls.ComboBox, tyControls.CheckBox, tyControls.Memo,
-  tyControls.Image;
+  tyControls.Image,
+  tyControls.Controller;
 
 type
   TAdminRecordDialog = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     DialogTitleBar: TTyTitleBar;
     NameLabel, CodeLabel, DetailLabel, ParentLabel, ErrorLabel: TTyLabel;
     NameBox, CodeBox: TTyEdit;
@@ -20,10 +22,21 @@ type
     PreviewImage: TTyImage;
     DialogFooter: TTyPanel;
     CancelButton, SaveButton: TTyButton;
+  public
+    procedure AfterConstruction; override;
   end;
 
 implementation
 
+uses
+  modern_design_theme;
+
 {$R *.lfm}
+
+procedure TAdminRecordDialog.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
+end;
 
 end.

@@ -12,6 +12,7 @@ uses
 
 type
   TCalendarEventDialog = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowBar: TTyTitleBar;
     Body: TTyPanel;
     TitleLabel: TTyLabel;
@@ -47,9 +48,13 @@ type
   public
     procedure LoadEvent(const AEvent: TPlannerEvent; AExisting: Boolean);
     property Draft: TPlannerEvent read FDraft;
+    procedure AfterConstruction; override;
   end;
 
 implementation
+
+uses
+  modern_design_theme;
 
 {$R *.lfm}
 
@@ -178,6 +183,12 @@ begin
   FConfirmDelete := True;
   FeedbackLabel.Caption := rsConfirmDelete;
   DeleteButton.Caption := rsDeleteEvent;
+end;
+
+procedure TCalendarEventDialog.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

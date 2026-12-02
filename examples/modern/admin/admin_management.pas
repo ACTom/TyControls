@@ -8,10 +8,12 @@ uses
   Classes, Forms, Controls, LCLType, admin_data, admin_record_dialog,
   tyControls.Frame, tyControls.Panel, tyControls.Card, tyControls.TyLabel,
   tyControls.TreeView, tyControls.Edit, tyControls.ComboBox, tyControls.Button,
-  tyControls.DateTimePicker, tyControls.Grid, tyControls.Pagination, tyControls.Empty;
+  tyControls.DateTimePicker, tyControls.Grid, tyControls.Pagination, tyControls.Empty,
+  tyControls.Controller;
 
 type
   TAdminManagementFrame = class(TTyFrame)
+    PreviewTheme: TTyStyleController;
     Surface, Body: TTyPanel;
     PageTitle, PageDescription, TreeTitle, DateLabel, Feedback, ResultCount: TTyLabel;
     StorageButton, ExpandButton, CollapseButton, SearchButton, ResetButton,
@@ -75,6 +77,7 @@ type
     procedure Configure(APage: TManagementPage; const ATitle: string;
       AEntries, ADepartments, AStorage: PManagementEntries);
     procedure Reload;
+    procedure AfterConstruction; override;
   end;
 
 procedure BuildSectionTree(ATree: TTyTreeView; const AEntries: TManagementEntries;
@@ -85,7 +88,7 @@ implementation
 
 uses
   SysUtils, Math, Dialogs, LazUTF8, LazFileUtils, CSVDocument, admin_confirm_dialog,
-  tyControls.Controller, tyControls.Columns, tyControls.Dialogs.FileDialog;
+  modern_design_theme, tyControls.Columns, tyControls.Dialogs.FileDialog;
 
 {$R *.lfm}
 
@@ -1032,6 +1035,12 @@ end;
 procedure TAdminManagementFrame.OpenStorage(Sender: TObject);
 begin
   if Assigned(OnOpenStorage) then OnOpenStorage(Self);
+end;
+
+procedure TAdminManagementFrame.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

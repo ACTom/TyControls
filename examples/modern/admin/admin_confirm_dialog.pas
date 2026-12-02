@@ -5,15 +5,19 @@ unit admin_confirm_dialog;
 interface
 
 uses
-  Classes, tyControls.Form, tyControls.Panel, tyControls.TyLabel, tyControls.Button;
+  Classes, tyControls.Form, tyControls.Panel, tyControls.TyLabel, tyControls.Button,
+  tyControls.Controller;
 
 type
   TAdminConfirmDialog = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     DialogTitleBar: TTyTitleBar;
     ConfirmationMessage: TTyLabel;
     DialogFooter: TTyPanel;
     CancelButton: TTyButton;
     DisableButton: TTyButton;
+  public
+    procedure AfterConstruction; override;
   end;
 
 function ConfirmAdminAction(AOwner: TComponent; const ATitle, APrompt,
@@ -21,7 +25,8 @@ function ConfirmAdminAction(AOwner: TComponent; const ATitle, APrompt,
 
 implementation
 
-uses Controls, tyControls.Controller;
+uses
+  Controls, modern_design_theme;
 
 {$R *.lfm}
 
@@ -41,6 +46,12 @@ begin
   finally
     Dialog.Free;
   end;
+end;
+
+procedure TAdminConfirmDialog.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

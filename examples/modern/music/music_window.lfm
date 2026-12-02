@@ -1,4 +1,5 @@
 object MusicForm: TMusicForm
+  Controller = PreviewTheme
   Left = 0
   Top = 0
   Width = 1200
@@ -19,6 +20,7 @@ object MusicForm: TMusicForm
   Constraints.MinWidth = 1010
   Constraints.MinHeight = 642
   object WindowBar: TTyTitleBar
+    Controller = PreviewTheme
     Left = 0
     Top = 0
     Width = 1200
@@ -28,6 +30,7 @@ object MusicForm: TMusicForm
     ShowIcon = True
     TabOrder = 0
     object ThemeModeButton: TTyGlyphButton
+      Controller = PreviewTheme
       Left = 855
       Top = 4
       Width = 32
@@ -46,6 +49,7 @@ object MusicForm: TMusicForm
       ShowHint = True
     end
     object AccentPicker: TTyComboBox
+      Controller = PreviewTheme
       Left = 895
       Top = 4
       Width = 98
@@ -69,6 +73,7 @@ object MusicForm: TMusicForm
     end
   end
   object RootSurface: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Top = 36
     Width = 1200
@@ -76,6 +81,7 @@ object MusicForm: TMusicForm
     Align = alClient
     TabOrder = 1
     object NavigationBar: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Top = 0
       Width = 1200
@@ -84,6 +90,7 @@ object MusicForm: TMusicForm
       TabOrder = 0
       StyleClass = 'header'
       object MarkBackground: TTyLabel
+        Controller = PreviewTheme
         Left = 26
         Top = 14
         Width = 40
@@ -94,6 +101,7 @@ object MusicForm: TMusicForm
         StyleClass = 'mark-background'
       end
       object AppMark: TTyCharImage
+        Controller = PreviewTheme
         Left = 26
         Top = 14
         Width = 40
@@ -104,6 +112,7 @@ object MusicForm: TMusicForm
         GlyphSize = 22
       end
       object Wordmark: TTyLabel
+        Controller = PreviewTheme
         Left = 78
         Top = 13
         Width = 170
@@ -113,6 +122,7 @@ object MusicForm: TMusicForm
         StyleClass = 'wordmark'
       end
       object AlbumsTab: TTyButton
+        Controller = PreviewTheme
         Left = 253
         Top = 17
         Width = 85
@@ -126,6 +136,7 @@ object MusicForm: TMusicForm
         Caption = 'Albums'
       end
       object TracksTab: TTyButton
+        Controller = PreviewTheme
         Left = 342
         Top = 17
         Width = 100
@@ -139,6 +150,7 @@ object MusicForm: TMusicForm
         Caption = 'All tracks'
       end
       object SearchEdit: TTyEdit
+        Controller = PreviewTheme
         Left = 734
         Top = 17
         Width = 292
@@ -149,6 +161,7 @@ object MusicForm: TMusicForm
         OnChange = SearchChanged
       end
       object OpenButton: TTyGlyphButton
+        Controller = PreviewTheme
         Left = 1038
         Top = 17
         Width = 136
@@ -166,6 +179,7 @@ object MusicForm: TMusicForm
         Caption = 'Open WAV'
       end
       object NavigationRule: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Top = 69
         Width = 1200
@@ -175,6 +189,7 @@ object MusicForm: TMusicForm
       end
     end
     object PlaybackPanel: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Top = 622
       Width = 1200
@@ -183,6 +198,7 @@ object MusicForm: TMusicForm
       TabOrder = 2
       StyleClass = 'player'
       object PlaybackRule: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Top = 0
         Width = 1200
@@ -191,6 +207,7 @@ object MusicForm: TMusicForm
         StyleClass = 'rule'
       end
       object NowPlaying: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Top = 1
         Width = 258
@@ -199,6 +216,7 @@ object MusicForm: TMusicForm
         TabOrder = 0
         StyleClass = 'player'
         object CoverPlaceholder: TTyCharImage
+          Controller = PreviewTheme
           Left = 26
           Top = 22
           Width = 56
@@ -209,6 +227,7 @@ object MusicForm: TMusicForm
           GlyphSize = 25
         end
         object NowCover: TTyImage
+          Controller = PreviewTheme
           Left = 26
           Top = 22
           Width = 56
@@ -220,6 +239,7 @@ object MusicForm: TMusicForm
           Center = True
         end
         object NowTitle: TTyLabel
+          Controller = PreviewTheme
           Left = 95
           Top = 25
           Width = 151
@@ -229,6 +249,7 @@ object MusicForm: TMusicForm
           StyleClass = 'now-track'
         end
         object NowArtist: TTyLabel
+          Controller = PreviewTheme
           Left = 95
           Top = 50
           Width = 151
@@ -239,6 +260,7 @@ object MusicForm: TMusicForm
         end
       end
       object VolumePanel: TTyPanel
+        Controller = PreviewTheme
         Left = 985
         Top = 1
         Width = 215
@@ -247,6 +269,7 @@ object MusicForm: TMusicForm
         TabOrder = 2
         StyleClass = 'player'
         object VolumeButton: TTyGlyphButton
+          Controller = PreviewTheme
           Left = 13
           Top = 33
           Width = 34
@@ -264,6 +287,7 @@ object MusicForm: TMusicForm
           ShowHint = True
         end
         object VolumeBar: TTyTrackBar
+          Controller = PreviewTheme
           Left = 53
           Top = 34
           Width = 98
@@ -281,6 +305,7 @@ object MusicForm: TMusicForm
           OnChange = VolumeChanged
         end
         object VolumeValue: TTyLabel
+          Controller = PreviewTheme
           Left = 158
           Top = 35
           Width = 37
@@ -292,6 +317,7 @@ object MusicForm: TMusicForm
         end
       end
       object Transport: TTyPanel
+        Controller = PreviewTheme
         Left = 258
         Top = 1
         Width = 727
@@ -300,6 +326,7 @@ object MusicForm: TMusicForm
         TabOrder = 1
         StyleClass = 'player'
         object TransportGrid: TTyGridPanel
+          Controller = PreviewTheme
           Left = 7
           Top = 7
           Width = 713
@@ -312,15 +339,18 @@ object MusicForm: TMusicForm
           TabOrder = 0
           StyleClass = 'player'
           object TransportLead: TTyGridCell
+            Controller = PreviewTheme
             Col = 0
             Row = 0
             StyleClass = 'player'
           end
           object TransportControls: TTyGridCell
+            Controller = PreviewTheme
             Col = 1
             Row = 0
             StyleClass = 'player'
             object PreviousButton: TTyGlyphButton
+              Controller = PreviewTheme
               Left = 0
               Top = 4
               Width = 43
@@ -339,6 +369,7 @@ object MusicForm: TMusicForm
               ShowHint = True
             end
             object PlayButton: TTyGlyphButton
+              Controller = PreviewTheme
               Left = 52
               Top = 1
               Width = 44
@@ -357,6 +388,7 @@ object MusicForm: TMusicForm
               ShowHint = True
             end
             object NextButton: TTyGlyphButton
+              Controller = PreviewTheme
               Left = 105
               Top = 4
               Width = 43
@@ -376,12 +408,14 @@ object MusicForm: TMusicForm
             end
           end
           object TransportTail: TTyGridCell
+            Controller = PreviewTheme
             Col = 2
             Row = 0
             StyleClass = 'player'
           end
         end
         object ElapsedTime: TTyLabel
+          Controller = PreviewTheme
           Left = 10
           Top = 62
           Width = 45
@@ -392,6 +426,7 @@ object MusicForm: TMusicForm
           StyleClass = 'counter'
         end
         object SeekBar: TTyTrackBar
+          Controller = PreviewTheme
           Left = 64
           Top = 59
           Width = 597
@@ -409,6 +444,7 @@ object MusicForm: TMusicForm
           OnChange = SeekChanged
         end
         object TotalTime: TTyLabel
+          Controller = PreviewTheme
           Left = 670
           Top = 62
           Width = 44
@@ -421,6 +457,7 @@ object MusicForm: TMusicForm
       end
     end
     object Workspace: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Top = 70
       Width = 1200
@@ -428,6 +465,7 @@ object MusicForm: TMusicForm
       Align = alClient
       TabOrder = 1
       object QueuePane: TTyPanel
+        Controller = PreviewTheme
         Left = 912
         Top = 0
         Width = 288
@@ -436,6 +474,7 @@ object MusicForm: TMusicForm
         TabOrder = 1
         StyleClass = 'queue'
         object QueueRule: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 1
@@ -444,6 +483,7 @@ object MusicForm: TMusicForm
           StyleClass = 'rule'
         end
         object QueueHeading: TTyLabel
+          Controller = PreviewTheme
           Left = 22
           Top = 16
           Width = 239
@@ -453,6 +493,7 @@ object MusicForm: TMusicForm
           StyleClass = 'heading'
         end
         object QueueCount: TTyLabel
+          Controller = PreviewTheme
           Left = 22
           Top = 47
           Width = 239
@@ -462,6 +503,7 @@ object MusicForm: TMusicForm
           StyleClass = 'secondary'
         end
         object QueueList: TTyListView
+          Controller = PreviewTheme
           Left = 16
           Top = 82
           Width = 256
@@ -479,6 +521,7 @@ object MusicForm: TMusicForm
           OnKeyDown = QueueKeyDown
         end
         object EmptyQueue: TTyLabel
+          Controller = PreviewTheme
           Left = 22
           Top = 82
           Width = 236
@@ -490,6 +533,7 @@ object MusicForm: TMusicForm
           StyleClass = 'empty'
         end
         object QueueFooter: TTyPanel
+          Controller = PreviewTheme
           Left = 1
           Top = 500
           Width = 287
@@ -498,6 +542,7 @@ object MusicForm: TMusicForm
           TabOrder = 1
           StyleClass = 'queue'
           object QueueFooterRule: TTyPanel
+            Controller = PreviewTheme
             Left = 19
             Top = 0
             Width = 248
@@ -506,6 +551,7 @@ object MusicForm: TMusicForm
             StyleClass = 'rule'
           end
           object QueueUp: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 19
             Top = 10
             Width = 33
@@ -525,6 +571,7 @@ object MusicForm: TMusicForm
             ShowHint = True
           end
           object QueueDown: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 59
             Top = 10
             Width = 33
@@ -544,6 +591,7 @@ object MusicForm: TMusicForm
             ShowHint = True
           end
           object QueueRemove: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 99
             Top = 10
             Width = 33
@@ -565,6 +613,7 @@ object MusicForm: TMusicForm
         end
       end
       object BrowserPane: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Top = 0
         Width = 912
@@ -572,6 +621,7 @@ object MusicForm: TMusicForm
         Align = alClient
         TabOrder = 0
         object AlbumShelf: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 912
@@ -579,6 +629,7 @@ object MusicForm: TMusicForm
           Align = alTop
           TabOrder = 0
           object CollectionHeading: TTyLabel
+            Controller = PreviewTheme
             Left = 26
             Top = 16
             Width = 390
@@ -588,6 +639,7 @@ object MusicForm: TMusicForm
             StyleClass = 'collection'
           end
           object AlbumCount: TTyLabel
+            Controller = PreviewTheme
             Left = 711
             Top = 24
             Width = 175
@@ -599,6 +651,7 @@ object MusicForm: TMusicForm
             StyleClass = 'secondary'
           end
           object AlbumGrid: TTyGridPanel
+            Controller = PreviewTheme
             Left = 26
             Top = 65
             Width = 860
@@ -610,9 +663,11 @@ object MusicForm: TMusicForm
             Spacing = 16
             TabOrder = 0
             object RainCell: TTyGridCell
+              Controller = PreviewTheme
               Col = 0
               Row = 0
               object RainCard: TTyPanel
+                Controller = PreviewTheme
                 Left = 0
                 Top = 0
                 Width = 276
@@ -620,6 +675,7 @@ object MusicForm: TMusicForm
                 Align = alClient
                 TabOrder = 0
                 object RainCover: TTyImage
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 276
@@ -632,6 +688,7 @@ object MusicForm: TMusicForm
                   OnClick = AlbumClick
                 end
                 object RainPlaceholder: TTyCharImage
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 276
@@ -646,6 +703,7 @@ object MusicForm: TMusicForm
                   OnClick = AlbumClick
                 end
                 object RainAlbum: TTyButton
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 153
                   Width = 276
@@ -662,6 +720,7 @@ object MusicForm: TMusicForm
                   Caption = 'After the Rain'
                 end
                 object RainArtist: TTyLabel
+                  Controller = PreviewTheme
                   Left = 8
                   Top = 180
                   Width = 260
@@ -674,9 +733,11 @@ object MusicForm: TMusicForm
               end
             end
             object TideCell: TTyGridCell
+              Controller = PreviewTheme
               Col = 1
               Row = 0
               object TideCard: TTyPanel
+                Controller = PreviewTheme
                 Left = 0
                 Top = 0
                 Width = 276
@@ -684,6 +745,7 @@ object MusicForm: TMusicForm
                 Align = alClient
                 TabOrder = 0
                 object TideCover: TTyImage
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 276
@@ -696,6 +758,7 @@ object MusicForm: TMusicForm
                   OnClick = AlbumClick
                 end
                 object TidePlaceholder: TTyCharImage
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 276
@@ -710,6 +773,7 @@ object MusicForm: TMusicForm
                   OnClick = AlbumClick
                 end
                 object TideAlbum: TTyButton
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 153
                   Width = 276
@@ -726,6 +790,7 @@ object MusicForm: TMusicForm
                   Caption = 'Tideglass'
                 end
                 object TideArtist: TTyLabel
+                  Controller = PreviewTheme
                   Left = 8
                   Top = 180
                   Width = 260
@@ -738,9 +803,11 @@ object MusicForm: TMusicForm
               end
             end
             object LightCell: TTyGridCell
+              Controller = PreviewTheme
               Col = 2
               Row = 0
               object LightCard: TTyPanel
+                Controller = PreviewTheme
                 Left = 0
                 Top = 0
                 Width = 276
@@ -748,6 +815,7 @@ object MusicForm: TMusicForm
                 Align = alClient
                 TabOrder = 0
                 object LightCover: TTyImage
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 276
@@ -760,6 +828,7 @@ object MusicForm: TMusicForm
                   OnClick = AlbumClick
                 end
                 object LightPlaceholder: TTyCharImage
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 276
@@ -774,6 +843,7 @@ object MusicForm: TMusicForm
                   OnClick = AlbumClick
                 end
                 object LightAlbum: TTyButton
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 153
                   Width = 276
@@ -790,6 +860,7 @@ object MusicForm: TMusicForm
                   Caption = 'Last Light'
                 end
                 object LightArtist: TTyLabel
+                  Controller = PreviewTheme
                   Left = 8
                   Top = 180
                   Width = 260
@@ -803,6 +874,7 @@ object MusicForm: TMusicForm
             end
           end
           object ShelfRule: TTyPanel
+            Controller = PreviewTheme
             Left = 26
             Top = 280
             Width = 860
@@ -812,6 +884,7 @@ object MusicForm: TMusicForm
           end
         end
         object TrackPane: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 281
           Width = 912
@@ -819,6 +892,7 @@ object MusicForm: TMusicForm
           Align = alClient
           TabOrder = 1
           object TrackToolbar: TTyPanel
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 912
@@ -826,6 +900,7 @@ object MusicForm: TMusicForm
             Align = alTop
             TabOrder = 0
             object TrackHeading: TTyLabel
+              Controller = PreviewTheme
               Left = 26
               Top = 8
               Width = 384
@@ -835,6 +910,7 @@ object MusicForm: TMusicForm
               StyleClass = 'heading'
             end
             object TrackCount: TTyLabel
+              Controller = PreviewTheme
               Left = 26
               Top = 34
               Width = 395
@@ -844,6 +920,7 @@ object MusicForm: TMusicForm
               StyleClass = 'secondary'
             end
             object QueueAlbumButton: TTyGlyphButton
+              Controller = PreviewTheme
               Left = 522
               Top = 14
               Width = 138
@@ -861,6 +938,7 @@ object MusicForm: TMusicForm
               Caption = 'Queue album'
             end
             object AddTrackButton: TTyGlyphButton
+              Controller = PreviewTheme
               Left = 670
               Top = 14
               Width = 136
@@ -879,6 +957,7 @@ object MusicForm: TMusicForm
               Caption = 'Add to queue'
             end
             object PlayTrackButton: TTyGlyphButton
+              Controller = PreviewTheme
               Left = 816
               Top = 14
               Width = 70
@@ -898,6 +977,7 @@ object MusicForm: TMusicForm
             end
           end
           object TrackList: TTyListView
+            Controller = PreviewTheme
             Left = 26
             Top = 61
             Width = 860
@@ -948,6 +1028,7 @@ object MusicForm: TMusicForm
               end>
           end
           object EmptyTracks: TTyLabel
+            Controller = PreviewTheme
             Left = 26
             Top = 68
             Width = 860
@@ -960,6 +1041,7 @@ object MusicForm: TMusicForm
             StyleClass = 'empty'
           end
           object LibraryStatus: TTyLabel
+            Controller = PreviewTheme
             Left = 26
             Top = 242
             Width = 860
@@ -998,5 +1080,220 @@ object MusicForm: TMusicForm
     Enabled = False
     Interval = 30
     OnTimer = PlaybackTick
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'dark'
+    StyleOverride =
+      '/* Generated from music.tycss by sync_design_themes.py. */'#10 +
+      '/* Cool ink and lilac surfaces from the record sleeve palette. */'#10 +
+      ':root {'#10 +
+      '  --accent: #D2BAFF;'#10 +
+      '  --surface: mix(#14141C, var(--accent), 6%);'#10 +
+      '  --header: mix(#1B1A25, var(--accent), 7%);'#10 +
+      '  --queue: mix(#1B1924, var(--accent), 9%);'#10 +
+      '  --player: mix(#211F2A, var(--accent), 10%);'#10 +
+      '  --raised: mix(#272431, var(--accent), 13%);'#10 +
+      '  --hover: mix(var(--raised), var(--accent), 10%);'#10 +
+      '  --selected: mix(var(--surface), var(--accent), 24%);'#10 +
+      '  --rule: mix(var(--surface), var(--accent), 17%);'#10 +
+      '  --ink: mix(#F9F6FC, var(--accent), 8%);'#10 +
+      '  --secondary: mix(#BDB8CD, var(--accent), 19%);'#10 +
+      '  --on-accent: #251838;'#10 +
+      '  --accent-hover: lighten(var(--accent), 8%);'#10 +
+      '  --accent-active: darken(var(--accent), 8%);'#10 +
+      '  --focus-ring: var(--accent);'#10 +
+      '  --titlebar-bg: var(--header);'#10 +
+      '  --chrome-bar-bg: var(--header);'#10 +
+      '  --surface-caption-hover: var(--raised);'#10 +
+      '  --surface-caption-active: var(--selected);'#10 +
+      '  --border: var(--rule);'#10 +
+      '  --on-surface: var(--ink);'#10 +
+      '  --muted: var(--secondary);'#10 +
+      '  --input-bg: var(--raised);'#10 +
+      '  --surface-track: var(--rule);'#10 +
+      '  --scroll-thumb: mix(var(--surface), var(--accent), 49%);'#10 +
+      '  --scroll-thumb-hover: mix(var(--surface), var(--accent), 65%);'#10 +
+      '  --listview-cell-padding: 8px;'#10 +
+      '  --listview-large-icon-size: 42px;'#10 +
+      '  --listview-tile-label-width: 174px;'#10 +
+      '  --listview-label-height: 21px;'#10 +
+      '  --track-thumb-length: 12px;'#10 +
+      '  --track-thumb-thickness: 12px;'#10 +
+      '  --track-thumb-radius: 6px;'#10 +
+      '}'#10 +
+      #10 +
+      '@mode light {'#10 +
+      '  :root {'#10 +
+      '    --accent: #684BA7;'#10 +
+      '    --surface: mix(#FDFCFE, var(--accent), 3%);'#10 +
+      '    --header: mix(#FBFAFC, var(--accent), 7%);'#10 +
+      '    --queue: mix(#F9F8FC, var(--accent), 7%);'#10 +
+      '    --player: mix(#F8F6FB, var(--accent), 12%);'#10 +
+      '    --raised: mix(#FFFFFF, var(--accent), 8%);'#10 +
+      '    --hover: mix(var(--raised), var(--accent), 12%);'#10 +
+      '    --selected: mix(#FFFFFF, var(--accent), 17%);'#10 +
+      '    --rule: mix(#F8F5FA, var(--accent), 23%);'#10 +
+      '    --ink: mix(#211D2C, var(--accent), 12%);'#10 +
+      '    --secondary: mix(#545060, var(--accent), 16%);'#10 +
+      '    --on-accent: #FFFFFF;'#10 +
+      '    --accent-hover: darken(var(--accent), 8%);'#10 +
+      '    --accent-active: darken(var(--accent), 14%);'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyForm { background: var(--surface); border-radius: 12px; }'#10 +
+      'TyTitleBar {'#10 +
+      '  background: var(--header);'#10 +
+      '  color: var(--ink);'#10 +
+      '  font-family: Segoe UI;'#10 +
+      '  font-size: 12px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyPanel, TyGridPanel, TyGridPanelCell {'#10 +
+      '  background: var(--surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 0;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      'TyPanel.header { background: var(--header); }'#10 +
+      'TyPanel.queue { background: var(--queue); }'#10 +
+      'TyPanel.player, TyGridPanel.player, TyGridPanelCell.player { background: var(--player); }'#10 +
+      'TyPanel.rule { background: var(--rule); }'#10 +
+      'TyPanel.artwork { background: var(--raised); }'#10 +
+      'TyImage.artwork { background: var(--raised); border-width: 0; border-radius: 0; }'#10 +
+      #10 +
+      'TyLabel, TyEdit, TyTextHint, TyButton, TyComboBox, TyListView, TyListViewItem,'#10 +
+      'TyListViewHeader, TyListViewHeaderSection { font-family: Segoe UI; }'#10 +
+      'TyLabel { color: var(--ink); font-size: 13px; padding: 0; }'#10 +
+      'TyLabel.wordmark { font-size: 20px; font-weight: 700; }'#10 +
+      'TyLabel.collection { font-family: Georgia; font-size: 28px; }'#10 +
+      'TyLabel.heading { font-size: 17px; font-weight: 700; }'#10 +
+      'TyLabel.now-track { font-size: 14px; font-weight: 700; }'#10 +
+      'TyLabel.secondary { color: var(--secondary); font-size: 12px; }'#10 +
+      'TyLabel.status { color: var(--secondary); font-size: 12px; }'#10 +
+      'TyLabel.empty { color: var(--secondary); font-size: 13px; }'#10 +
+      'TyLabel.counter { color: var(--secondary); font-size: 11px; }'#10 +
+      'TyLabel.mark-background {'#10 +
+      '  background: var(--selected);'#10 +
+      '  border-radius: 10px;'#10 +
+      '}'#10 +
+      'TyCharImage.brand { color: var(--accent); }'#10 +
+      'TyCharImage.placeholder {'#10 +
+      '  background: var(--raised);'#10 +
+      '  color: var(--accent);'#10 +
+      '  border-radius: 0;'#10 +
+      '}'#10 +
+      #10 +
+      'TyEdit, TyComboBox, TyButton {'#10 +
+      '  background: var(--raised);'#10 +
+      '  color: var(--ink);'#10 +
+      '  border: 1px solid var(--rule);'#10 +
+      '  border-radius: 8px;'#10 +
+      '  padding: 5px 10px;'#10 +
+      '  font-size: 12px;'#10 +
+      '}'#10 +
+      'TyButton { font-weight: 600; }'#10 +
+      'TyEdit:hover, TyComboBox:hover, TyButton:hover { background: var(--hover); }'#10 +
+      'TyEdit:focus, TyComboBox:focus, TyButton:focus {'#10 +
+      '  outline: 1px var(--focus-ring);'#10 +
+      '  border-color: var(--accent);'#10 +
+      '}'#10 +
+      'TyTextHint { color: var(--secondary); }'#10 +
+      'TyButton:active, TyButton:selected { background: var(--selected); }'#10 +
+      'TyButton:disabled { color: var(--secondary); opacity: 0.52; }'#10 +
+      'TyButton.compact { padding: 2px; }'#10 +
+      'TyButton.chrome, TyButton.nav, TyButton.transport {'#10 +
+      '  background: alpha(var(--surface), 0);'#10 +
+      '  border-width: 0;'#10 +
+      '}'#10 +
+      'TyButton.chrome:hover, TyButton.nav:hover, TyButton.transport:hover { background: var(--hover); }'#10 +
+      'TyButton.chrome:focus {'#10 +
+      '  background: var(--hover);'#10 +
+      '  border-width: 0;'#10 +
+      '  outline: 0px transparent;'#10 +
+      '}'#10 +
+      'TyButton.nav:selected { background: var(--selected); color: var(--accent); }'#10 +
+      'TyButton.primary {'#10 +
+      '  background: var(--accent);'#10 +
+      '  border-color: var(--accent);'#10 +
+      '  color: var(--on-accent);'#10 +
+      '}'#10 +
+      'TyButton.primary:hover { background: var(--accent-hover); }'#10 +
+      'TyButton.primary:active { background: var(--accent-active); }'#10 +
+      'TyButton.primary:disabled {'#10 +
+      '  background: var(--raised);'#10 +
+      '  border-color: var(--rule);'#10 +
+      '  color: var(--secondary);'#10 +
+      '}'#10 +
+      'TyButton.play { border-radius: 22px; padding: 0; }'#10 +
+      'TyButton.album-title {'#10 +
+      '  color: var(--ink);'#10 +
+      '  background: alpha(var(--surface), 0);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 5px;'#10 +
+      '  padding: 3px 8px;'#10 +
+      '  font-size: 14px;'#10 +
+      '  font-weight: 700;'#10 +
+      '}'#10 +
+      'TyButton.album-title:hover { background: var(--hover); }'#10 +
+      'TyButton.album-title:selected { background: var(--selected); color: var(--accent); }'#10 +
+      'TyComboBox.chrome {'#10 +
+      '  font-size: 11px;'#10 +
+      '  padding: 2px 7px;'#10 +
+      '  border-radius: 6px;'#10 +
+      '}'#10 +
+      #10 +
+      'TyListView {'#10 +
+      '  background: var(--surface);'#10 +
+      '  color: var(--ink);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 0;'#10 +
+      '  padding: 0;'#10 +
+      '  font-size: 13px;'#10 +
+      '}'#10 +
+      'TyListView.queue-list { background: var(--queue); }'#10 +
+      'TyListView:focus { border-width: 0; outline: 0px transparent; }'#10 +
+      'TyListViewItem {'#10 +
+      '  background: none;'#10 +
+      '  color: var(--ink);'#10 +
+      '  border-width: 0;'#10 +
+      '  font-size: 12px;'#10 +
+      '}'#10 +
+      'TyListViewItem:hover { background: var(--hover); }'#10 +
+      'TyListViewItem:selected { background: var(--selected); color: var(--ink); }'#10 +
+      'TyListViewHeader {'#10 +
+      '  background: var(--header);'#10 +
+      '  color: var(--secondary);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 0;'#10 +
+      '  font-size: 11px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyListViewHeaderSection {'#10 +
+      '  color: var(--secondary);'#10 +
+      '  background: var(--header);'#10 +
+      '  border-width: 0;'#10 +
+      '  font-size: 11px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      #10 +
+      'TyTrackBar { padding: 0; border-width: 0; color: var(--ink); }'#10 +
+      'TyTrackBar:focus { outline: 1px var(--focus-ring); }'#10 +
+      'TyTrackBar:disabled { opacity: 0.55; }'#10 +
+      'TyTrackGroove { background: var(--rule); border-width: 0; border-radius: 6px; }'#10 +
+      'TyTrackSelection { background: var(--accent); border-radius: 6px; }'#10 +
+      'TyTrackThumb { background: var(--accent); border-width: 0; border-radius: 99px; }'#10 +
+      'TyTrackThumb:focus { outline: 1px var(--on-accent); outline-offset: 1px; }'#10 +
+      'TyTrackThumb:hover { background: var(--accent-hover); }'#10 +
+      'TyTrackThumb:active { background: var(--accent-active); }'#10 +
+      ':root {'#10 +
+      '  --listview-cell-padding: 4px;'#10 +
+      '  --listview-label-height: 22px;'#10 +
+      '  --listview-large-icon-size: 60px;'#10 +
+      '  --listview-tile-label-width: 180px;'#10 +
+      '}'#10
+    Left = 216
+    Top = 8
   end
 end

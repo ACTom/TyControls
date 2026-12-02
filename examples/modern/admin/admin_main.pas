@@ -15,7 +15,8 @@ uses
   tyControls.Pagination, tyControls.Empty, tyControls.Painter,
   tyControls.TreeView, tyControls.CheckListBox, tyControls.ListBox, tyControls.DateTimePicker,
   admin_management,
-  tyControls.ScrollBox, tyControls.ScrollContent, tyControls.CheckBox, tyControls.ProgressBar;
+  tyControls.ScrollBox, tyControls.ScrollContent, tyControls.CheckBox, tyControls.ProgressBar,
+  tyControls.Controller;
 
 type
   TDirectoryView = record
@@ -32,6 +33,7 @@ type
   end;
 
   TAdminMainForm = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowTitleBar: TTyTitleBar;
     ThemeModeButton: TTyGlyphButton;
     AccentPicker: TTyComboBox;
@@ -313,6 +315,8 @@ type
     procedure EditEntry(APage: TDirectoryPage; AIndex: Integer);
     procedure ValidateEntry(Sender: TObject);
     function ConfirmDisable(const AMessage: string): Boolean;
+  public
+    procedure AfterConstruction; override;
   end;
 
 var
@@ -323,7 +327,7 @@ implementation
 uses
   Math, SysUtils, DateUtils, Graphics, Dialogs, LCLType, LazUTF8, CSVDocument,
   admin_confirm_dialog, admin_operations, tyControls.Dialogs.FileDialog,
-  tyControls.Types, tyControls.Controller, tyControls.StyleModel, tyControls.FontUnits;
+  tyControls.Types, modern_design_theme, tyControls.StyleModel, tyControls.FontUnits;
 
 {$R *.lfm}
 
@@ -1861,6 +1865,12 @@ begin
     Document.Free;
     Dialog.Free;
   end;
+end;
+
+procedure TAdminMainForm.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

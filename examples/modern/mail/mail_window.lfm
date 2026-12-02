@@ -1,4 +1,5 @@
 object MailWindow: TMailWindow
+  Controller = PreviewTheme
   Left = 0
   Height = 792
   Top = 0
@@ -18,6 +19,7 @@ object MailWindow: TMailWindow
   TitleBar = WindowChrome
   TitleHeight = 34
   object WindowChrome: TTyTitleBar
+    Controller = PreviewTheme
     Left = 0
     Height = 34
     Top = 0
@@ -28,6 +30,7 @@ object MailWindow: TMailWindow
     TabOrder = 0
     StyleClass = 'mail-chrome'
     object ModeButton: TTyGlyphButton
+      Controller = PreviewTheme
       Left = 951
       Height = 26
       Top = 4
@@ -49,6 +52,7 @@ object MailWindow: TMailWindow
       OnClick = ToggleMode
     end
     object AccentPicker: TTyComboBox
+      Controller = PreviewTheme
       Left = 986
       Height = 26
       Top = 4
@@ -75,6 +79,7 @@ object MailWindow: TMailWindow
     end
   end
   object Workspace: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Height = 758
     Top = 34
@@ -85,6 +90,7 @@ object MailWindow: TMailWindow
     TabOrder = 1
     OnResize = WorkspaceResized
     object AppHeader: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Height = 63
       Top = 0
@@ -94,6 +100,7 @@ object MailWindow: TMailWindow
       Align = alTop
       TabOrder = 0
       object HeaderBorder: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Height = 1
         Top = 62
@@ -104,6 +111,7 @@ object MailWindow: TMailWindow
         TabOrder = 0
       end
       object BrandTile: TTyPanel
+        Controller = PreviewTheme
         Left = 19
         Height = 34
         Top = 14
@@ -112,6 +120,7 @@ object MailWindow: TMailWindow
         StyleClass = 'mail-brand'
         TabOrder = 1
         object BrandIcon: TTyCharImage
+          Controller = PreviewTheme
           Left = 0
           Height = 34
           Top = 0
@@ -124,6 +133,7 @@ object MailWindow: TMailWindow
         end
       end
       object BrandName: TTyLabel
+        Controller = PreviewTheme
         Left = 64
         Height = 38
         Top = 12
@@ -133,6 +143,7 @@ object MailWindow: TMailWindow
         StyleClass = 'mail-brand-name'
       end
       object SearchBox: TTyPanel
+        Controller = PreviewTheme
         Left = 209
         Height = 36
         Top = 13
@@ -142,6 +153,7 @@ object MailWindow: TMailWindow
         Constraints.MaxWidth = 534
         TabOrder = 2
         object SearchIcon: TTyCharImage
+          Controller = PreviewTheme
           Left = 11
           Height = 20
           Top = 8
@@ -152,6 +164,7 @@ object MailWindow: TMailWindow
           StyleClass = 'mail-search-icon'
         end
         object SearchEdit: TTyEdit
+          Controller = PreviewTheme
           Left = 36
           Height = 30
           Top = 3
@@ -165,6 +178,7 @@ object MailWindow: TMailWindow
           OnExit = SearchFocusChanged
         end
         object ClearSearchButton: TTyGlyphButton
+          Controller = PreviewTheme
           Left = 500
           Height = 28
           Top = 4
@@ -186,6 +200,7 @@ object MailWindow: TMailWindow
         end
       end
       object AccountBadge: TTyPanel
+        Controller = PreviewTheme
         Left = 1121
         Height = 29
         Top = 16
@@ -196,6 +211,7 @@ object MailWindow: TMailWindow
         TabOrder = 3
       end
       object AccountLabel: TTyLabel
+        Controller = PreviewTheme
         Left = 1157
         Height = 35
         Top = 13
@@ -209,6 +225,7 @@ object MailWindow: TMailWindow
       end
     end
     object FolderRail: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Height = 695
       Top = 63
@@ -219,6 +236,7 @@ object MailWindow: TMailWindow
       Constraints.MaxWidth = 189
       TabOrder = 1
       object RailBorder: TTyPanel
+        Controller = PreviewTheme
         Left = 188
         Height = 695
         Top = 0
@@ -229,6 +247,7 @@ object MailWindow: TMailWindow
         TabOrder = 0
       end
       object WriteButton: TTyGlyphButton
+        Controller = PreviewTheme
         Left = 15
         Height = 42
         Top = 18
@@ -247,6 +266,7 @@ object MailWindow: TMailWindow
         TabOrder = 1
       end
       object FolderScroll: TTyScrollBox
+        Controller = PreviewTheme
         Left = 0
         Height = 561
         Top = 78
@@ -255,6 +275,7 @@ object MailWindow: TMailWindow
         StyleClass = 'mail-folder-scroll'
         TabOrder = 2
         object FolderContents: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Height = 270
           Top = 0
@@ -263,6 +284,7 @@ object MailWindow: TMailWindow
           StyleClass = 'mail-rail'
           TabOrder = 0
           object FolderLabel: TTyLabel
+            Controller = PreviewTheme
             Left = 23
             Height = 23
             Top = 2
@@ -273,6 +295,7 @@ object MailWindow: TMailWindow
             Anchors = [akLeft, akTop, akRight]
           end
           object InboxButton: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 12
             Height = 36
             Top = 30
@@ -292,6 +315,7 @@ object MailWindow: TMailWindow
             TabOrder = 0
           end
           object StarredButton: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 12
             Height = 36
             Top = 70
@@ -311,6 +335,7 @@ object MailWindow: TMailWindow
             TabOrder = 1
           end
           object DraftsButton: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 12
             Height = 36
             Top = 110
@@ -330,6 +355,7 @@ object MailWindow: TMailWindow
             TabOrder = 2
           end
           object SentButton: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 12
             Height = 36
             Top = 150
@@ -349,6 +375,7 @@ object MailWindow: TMailWindow
             TabOrder = 3
           end
           object ArchiveButton: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 12
             Height = 36
             Top = 190
@@ -368,6 +395,7 @@ object MailWindow: TMailWindow
             TabOrder = 4
           end
           object TrashButton: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 12
             Height = 36
             Top = 230
@@ -389,6 +417,7 @@ object MailWindow: TMailWindow
         end
       end
       object FolderFooter: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Height = 52
         Top = 643
@@ -398,6 +427,7 @@ object MailWindow: TMailWindow
         Anchors = [akLeft, akRight, akBottom]
         TabOrder = 3
         object FooterBorder: TTyPanel
+          Controller = PreviewTheme
           Left = 18
           Height = 1
           Top = 0
@@ -408,6 +438,7 @@ object MailWindow: TMailWindow
           TabOrder = 0
         end
         object LocalIcon: TTyCharImage
+          Controller = PreviewTheme
           Left = 21
           Height = 17
           Top = 16
@@ -418,6 +449,7 @@ object MailWindow: TMailWindow
           StyleClass = 'mail-local-icon'
         end
         object LocalLabel: TTyLabel
+          Controller = PreviewTheme
           Left = 46
           Height = 28
           Top = 11
@@ -430,6 +462,7 @@ object MailWindow: TMailWindow
       end
     end
     object MessageList: TTyPanel
+      Controller = PreviewTheme
       Left = 189
       Height = 695
       Top = 63
@@ -440,6 +473,7 @@ object MailWindow: TMailWindow
       Constraints.MaxWidth = 378
       TabOrder = 2
       object ListBorder: TTyPanel
+        Controller = PreviewTheme
         Left = 377
         Height = 695
         Top = 0
@@ -450,6 +484,7 @@ object MailWindow: TMailWindow
         TabOrder = 0
       end
       object ListHeaderBorder: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Height = 1
         Top = 84
@@ -460,6 +495,7 @@ object MailWindow: TMailWindow
         TabOrder = 1
       end
       object ListTitle: TTyLabel
+        Controller = PreviewTheme
         Left = 17
         Height = 33
         Top = 9
@@ -470,6 +506,7 @@ object MailWindow: TMailWindow
         Anchors = [akLeft, akTop, akRight]
       end
       object ListCount: TTyLabel
+        Controller = PreviewTheme
         Left = 260
         Height = 28
         Top = 12
@@ -481,6 +518,7 @@ object MailWindow: TMailWindow
         Alignment = taRightJustify
       end
       object AllFilter: TTyButton
+        Controller = PreviewTheme
         Left = 16
         Height = 29
         Top = 45
@@ -491,6 +529,7 @@ object MailWindow: TMailWindow
         OnClick = FilterClick
       end
       object UnreadFilter: TTyButton
+        Controller = PreviewTheme
         Left = 72
         Height = 29
         Top = 45
@@ -501,6 +540,7 @@ object MailWindow: TMailWindow
         OnClick = FilterClick
       end
       object MessageTree: TTyTreeView
+        Controller = PreviewTheme
         Left = 0
         Height = 610
         Top = 85
@@ -524,6 +564,7 @@ object MailWindow: TMailWindow
       end
     end
     object ReaderPane: TTyPanel
+      Controller = PreviewTheme
       Left = 567
       Height = 695
       Top = 63
@@ -533,6 +574,7 @@ object MailWindow: TMailWindow
       Align = alClient
       TabOrder = 3
       object ReaderToolbar: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Height = 52
         Top = 0
@@ -542,6 +584,7 @@ object MailWindow: TMailWindow
         Align = alTop
         TabOrder = 0
         object ReaderToolbarBorder: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Height = 1
           Top = 51
@@ -552,6 +595,7 @@ object MailWindow: TMailWindow
           TabOrder = 0
         end
         object ActionNotice: TTyLabel
+          Controller = PreviewTheme
           Left = 24
           Height = 32
           Top = 9
@@ -562,6 +606,7 @@ object MailWindow: TMailWindow
           Anchors = [akLeft, akTop, akRight]
         end
         object StarAction: TTyGlyphButton
+          Controller = PreviewTheme
           Left = 503
           Height = 32
           Top = 9
@@ -582,6 +627,7 @@ object MailWindow: TMailWindow
           TabOrder = 0
         end
         object ReadAction: TTyGlyphButton
+          Controller = PreviewTheme
           Left = 540
           Height = 32
           Top = 9
@@ -602,6 +648,7 @@ object MailWindow: TMailWindow
           TabOrder = 1
         end
         object FileAction: TTyGlyphButton
+          Controller = PreviewTheme
           Left = 577
           Height = 32
           Top = 9
@@ -622,6 +669,7 @@ object MailWindow: TMailWindow
           TabOrder = 2
         end
         object TrashAction: TTyGlyphButton
+          Controller = PreviewTheme
           Left = 614
           Height = 32
           Top = 9
@@ -643,6 +691,7 @@ object MailWindow: TMailWindow
         end
       end
       object EmptyReader: TTyEmpty
+        Controller = PreviewTheme
         Left = 0
         Height = 643
         Top = 52
@@ -654,6 +703,7 @@ object MailWindow: TMailWindow
         TabOrder = 2
       end
       object ReaderScroll: TTyScrollBox
+        Controller = PreviewTheme
         Left = 0
         Height = 643
         Top = 52
@@ -662,6 +712,7 @@ object MailWindow: TMailWindow
         StyleClass = 'mail-reader-scroll'
         TabOrder = 1
         object MessageSheet: TTyPanel
+          Controller = PreviewTheme
           Left = 30
           Height = 404
           Top = 25
@@ -670,6 +721,7 @@ object MailWindow: TMailWindow
           StyleClass = 'mail-reader'
           TabOrder = 0
           object MessageSubject: TTyLabel
+            Controller = PreviewTheme
             Left = 0
             Height = 32
             Top = 0
@@ -683,6 +735,7 @@ object MailWindow: TMailWindow
             Layout = tlTop
           end
           object LetterHeader: TTyPanel
+            Controller = PreviewTheme
             Left = 0
             Height = 58
             Top = 46
@@ -692,6 +745,7 @@ object MailWindow: TMailWindow
             Align = alTop
             TabOrder = 0
             object SenderAvatar: TTyPanel
+              Controller = PreviewTheme
               Left = 0
               Height = 39
               Top = 2
@@ -701,6 +755,7 @@ object MailWindow: TMailWindow
               TabOrder = 0
             end
             object SenderLabel: TTyLabel
+              Controller = PreviewTheme
               Left = 52
               Height = 21
               Top = 0
@@ -710,6 +765,7 @@ object MailWindow: TMailWindow
               StyleClass = 'mail-sender'
             end
             object SenderAddress: TTyLabel
+              Controller = PreviewTheme
               Left = 99
               Height = 21
               Top = 0
@@ -719,6 +775,7 @@ object MailWindow: TMailWindow
               StyleClass = 'mail-meta'
             end
             object RecipientLabel: TTyLabel
+              Controller = PreviewTheme
               Left = 52
               Height = 21
               Top = 23
@@ -729,6 +786,7 @@ object MailWindow: TMailWindow
               ShowHint = True
             end
             object DateLabel: TTyLabel
+              Controller = PreviewTheme
               Left = 442
               Height = 21
               Top = 23
@@ -741,6 +799,7 @@ object MailWindow: TMailWindow
             end
           end
           object LetterLine: TTyPanel
+            Controller = PreviewTheme
             Left = 0
             Height = 1
             Top = 104
@@ -752,6 +811,7 @@ object MailWindow: TMailWindow
             TabOrder = 1
           end
           object MessageBody: TTyMemo
+            Controller = PreviewTheme
             Left = 0
             Height = 186
             Top = 128
@@ -764,6 +824,7 @@ object MailWindow: TMailWindow
             ScrollBars = ssAutoVertical
           end
           object ReplyRow: TTyPanel
+            Controller = PreviewTheme
             Left = 0
             Height = 52
             Top = 337
@@ -774,6 +835,7 @@ object MailWindow: TMailWindow
             BorderSpacing.Top = 23
             TabOrder = 3
             object ReplyButton: TTyGlyphButton
+              Controller = PreviewTheme
               Left = 0
               Height = 35
               Top = 0
@@ -798,7 +860,341 @@ object MailWindow: TMailWindow
     top = 40
   end
   object Hints: TTyHint
+    Controller = PreviewTheme
     left = 1104
     top = 40
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'light'
+    StyleOverride =
+      '/* Generated from mail.tycss by sync_design_themes.py. */'#10 +
+      '/* Warm folder chrome and a quiet reading surface in both appearances. */'#10 +
+      ':root {'#10 +
+      '  --font-family: Microsoft YaHei UI;'#10 +
+      '  --accent: #176A61;'#10 +
+      '  --mail-blue: #285BA8;'#10 +
+      '  --mail-jade: #287758;'#10 +
+      '  --mail-violet: #6B458F;'#10 +
+      '  --mail-amber: #8A5315;'#10 +
+      '  --mail-accent: var(--accent);'#10 +
+      '  --mail-on-accent: on(var(--mail-accent));'#10 +
+      '  --mail-accent-hover: mix(var(--mail-accent), #000000, 16%);'#10 +
+      '  --mail-accent-down: mix(var(--mail-accent), #000000, 28%);'#10 +
+      '  --mail-ink: #1F2F32;'#10 +
+      '  --mail-muted: #536563;'#10 +
+      '  --mail-disabled: #9A9F9A;'#10 +
+      '  --mail-rail: #F2EEE7;'#10 +
+      '  --mail-list: #FCFAF6;'#10 +
+      '  --mail-reader: #FFFFFF;'#10 +
+      '  --mail-chrome: #F6F3ED;'#10 +
+      '  --mail-caption-hover: #EAE5DB;'#10 +
+      '  --mail-caption-active: #E2DCD1;'#10 +
+      '  --mail-caption-close: #A13A32;'#10 +
+      '  --mail-tools: #FBFAF7;'#10 +
+      '  --mail-line: #E2DDD4;'#10 +
+      '  --mail-row-line: #E9E5DD;'#10 +
+      '  --mail-hover: #F0F0E9;'#10 +
+      '  --mail-selected: mix(#F9FEF8, var(--mail-accent), 10%);'#10 +
+      '  --mail-selected-hover: mix(var(--mail-selected), var(--mail-accent), 5%);'#10 +
+      '  --mail-text-selection: mix(#E7F5EF, var(--mail-accent), 14%);'#10 +
+      '  --mail-search: #F6F4EF;'#10 +
+      '  --mail-field-line: #D8DCD3;'#10 +
+      '  --mail-field-hover: #A6BAAE;'#10 +
+      '  --mail-quiet-line: #B9CDC3;'#10 +
+      '  --mail-star: #9A631B;'#10 +
+      '  --mail-star-bg: #F7EDDB;'#10 +
+      '  --mail-star-hover: #F3E3C7;'#10 +
+      '  --mail-error: #A13A32;'#10 +
+      '  --mail-delete-hover: #F5E7E4;'#10 +
+      '  --mail-avatar-ink: #2B4541;'#10 +
+      '  --mail-mint: #D8EAE1;'#10 +
+      '  --mail-sky: #DCE9F2;'#10 +
+      '  --mail-peach: #F2E2DB;'#10 +
+      '  --mail-lavender: #E9E2F0;'#10 +
+      '  --mail-gold: #F2E9D2;'#10 +
+      '  --mail-scroll: #BCC9C0;'#10 +
+      '  --mail-scroll-hover: #77978B;'#10 +
+      '  --mail-empty-icon: #A4B7AA;'#10 +
+      '  --mail-clear: alpha(#FFFFFF, 0);'#10 +
+      '  --form-bg: var(--mail-reader);'#10 +
+      '  --titlebar-padding: 17px;'#10 +
+      '  --badge-inset: 9px;'#10 +
+      '  --badge-min-size: 18px;'#10 +
+      '  --empty-image-size: 36px;'#10 +
+      '}'#10 +
+      #10 +
+      '@mode dark {'#10 +
+      '  :root {'#10 +
+      '    --accent: #75CFBE;'#10 +
+      '    --mail-blue: #82B6FF;'#10 +
+      '    --mail-jade: #77D4AD;'#10 +
+      '    --mail-violet: #C1A0FF;'#10 +
+      '    --mail-amber: #F2BD6B;'#10 +
+      '    --mail-accent-hover: mix(var(--mail-accent), #FFFFFF, 12%);'#10 +
+      '    --mail-accent-down: mix(var(--mail-accent), #FFFFFF, 22%);'#10 +
+      '    --mail-ink: #E3EDEA;'#10 +
+      '    --mail-muted: #B0C1BA;'#10 +
+      '    --mail-disabled: #798C85;'#10 +
+      '    --mail-rail: #202A29;'#10 +
+      '    --mail-list: #182225;'#10 +
+      '    --mail-reader: #1C2628;'#10 +
+      '    --mail-chrome: #202928;'#10 +
+      '    --mail-caption-hover: #31413F;'#10 +
+      '    --mail-caption-active: #3D514C;'#10 +
+      '    --mail-caption-close: #A13A32;'#10 +
+      '    --mail-tools: #202B2C;'#10 +
+      '    --mail-line: #344440;'#10 +
+      '    --mail-row-line: #2D3C39;'#10 +
+      '    --mail-hover: #263432;'#10 +
+      '    --mail-selected: mix(var(--mail-rail), var(--mail-accent), 15%);'#10 +
+      '    --mail-selected-hover: mix(var(--mail-rail), var(--mail-accent), 22%);'#10 +
+      '    --mail-text-selection: mix(var(--mail-reader), var(--mail-accent), 28%);'#10 +
+      '    --mail-search: #192224;'#10 +
+      '    --mail-field-line: #435750;'#10 +
+      '    --mail-field-hover: #688478;'#10 +
+      '    --mail-quiet-line: #536D61;'#10 +
+      '    --mail-star: #F1C374;'#10 +
+      '    --mail-star-bg: #3E3425;'#10 +
+      '    --mail-star-hover: #514029;'#10 +
+      '    --mail-error: #FFAD9F;'#10 +
+      '    --mail-delete-hover: #49302D;'#10 +
+      '    --mail-avatar-ink: #F0F7F4;'#10 +
+      '    --mail-mint: #33534B;'#10 +
+      '    --mail-sky: #304C60;'#10 +
+      '    --mail-peach: #604840;'#10 +
+      '    --mail-lavender: #50435F;'#10 +
+      '    --mail-gold: #514632;'#10 +
+      '    --mail-scroll: #4B615B;'#10 +
+      '    --mail-scroll-hover: #76968C;'#10 +
+      '    --mail-empty-icon: #77938A;'#10 +
+      '    --mail-clear: alpha(#000000, 0);'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyForm { background: var(--mail-reader); }'#10 +
+      'TyTitleBar.mail-chrome {'#10 +
+      '  background: var(--mail-chrome);'#10 +
+      '  color: var(--mail-muted);'#10 +
+      '  font-size: 9px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyCaptionButton {'#10 +
+      '  background: var(--mail-clear);'#10 +
+      '  color: var(--mail-muted);'#10 +
+      '  border-width: 0;'#10 +
+      '}'#10 +
+      'TyCaptionButton:hover { background: var(--mail-caption-hover); color: var(--mail-ink); }'#10 +
+      'TyCaptionButton:active { background: var(--mail-caption-active); color: var(--mail-ink); }'#10 +
+      'TyCaptionButton.close:hover, TyCaptionButton.close:active { background: var(--mail-caption-close); c' +
+      'olor: #FFFFFF; }'#10 +
+      #10 +
+      'TyButton.mail-appearance {'#10 +
+      '  background: var(--mail-clear);'#10 +
+      '  color: var(--mail-ink);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 6px;'#10 +
+      '  padding: 2px 4px;'#10 +
+      '}'#10 +
+      'TyButton.mail-appearance:hover { background: var(--mail-caption-hover); }'#10 +
+      'TyButton.mail-appearance:active { background: var(--mail-caption-active); }'#10 +
+      'TyComboBox.mail-accent-picker {'#10 +
+      '  background: var(--mail-search);'#10 +
+      '  color: var(--mail-ink);'#10 +
+      '  border: 1px solid var(--mail-line);'#10 +
+      '  border-radius: 6px;'#10 +
+      '  padding: 2px 7px;'#10 +
+      '  font-size: 10px;'#10 +
+      '}'#10 +
+      'TyComboBox.mail-accent-picker:hover { border-color: var(--mail-field-hover); }'#10 +
+      'TyComboBox.mail-accent-picker:focus { border-color: var(--mail-accent); outline: 1px var(--mail-acce' +
+      'nt); }'#10 +
+      'TyListBox {'#10 +
+      '  background: var(--mail-reader);'#10 +
+      '  color: var(--mail-ink);'#10 +
+      '  border: 1px solid var(--mail-field-line);'#10 +
+      '  border-radius: 6px;'#10 +
+      '  padding: 2px;'#10 +
+      '  font-size: 10px;'#10 +
+      '}'#10 +
+      'TyListItem { background: var(--mail-clear); color: var(--mail-ink); padding: 3px 7px; }'#10 +
+      'TyListItem:hover { background: var(--mail-hover); }'#10 +
+      'TyListItem:selected { background: var(--mail-selected); color: var(--mail-ink); }'#10 +
+      #10 +
+      'TyPanel {'#10 +
+      '  background: var(--mail-clear);'#10 +
+      '  border-width: 0;'#10 +
+      '  padding: 0;'#10 +
+      '  color: var(--mail-ink);'#10 +
+      '}'#10 +
+      'TyPanel.mail-root, TyPanel.mail-header, TyPanel.mail-reader, TyScrollBox.mail-reader-scroll {'#10 +
+      '  background: var(--mail-reader);'#10 +
+      '}'#10 +
+      'TyPanel.mail-tools { background: var(--mail-tools); }'#10 +
+      'TyPanel.mail-rail, TyScrollBox.mail-folder-scroll { background: var(--mail-rail); }'#10 +
+      'TyPanel.mail-list { background: var(--mail-list); }'#10 +
+      'TyPanel.mail-line { background: var(--mail-line); }'#10 +
+      'TyPanel.mail-brand { background: var(--mail-accent); border-radius: 9px; }'#10 +
+      'TyPanel.mail-search {'#10 +
+      '  background: var(--mail-search);'#10 +
+      '  border: 1px solid var(--mail-line);'#10 +
+      '  border-radius: 8px;'#10 +
+      '}'#10 +
+      'TyPanel.mail-search-focus { border-color: var(--mail-accent); }'#10 +
+      'TyPanel.mail-avatar {'#10 +
+      '  color: var(--mail-avatar-ink);'#10 +
+      '  border-radius: 10px;'#10 +
+      '  font-size: 10px;'#10 +
+      '  font-weight: 700;'#10 +
+      '}'#10 +
+      'TyPanel.mail-mint { background: var(--mail-mint); }'#10 +
+      'TyPanel.mail-sky { background: var(--mail-sky); }'#10 +
+      'TyPanel.mail-peach { background: var(--mail-peach); }'#10 +
+      'TyPanel.mail-lavender { background: var(--mail-lavender); }'#10 +
+      'TyPanel.mail-gold { background: var(--mail-gold); }'#10 +
+      'TyCharImage { background: var(--mail-clear); padding: 0; }'#10 +
+      'TyCharImage.mail-brand-icon { color: var(--mail-on-accent); }'#10 +
+      'TyCharImage.mail-search-icon, TyCharImage.mail-local-icon { color: var(--mail-muted); }'#10 +
+      #10 +
+      'TyLabel { color: var(--mail-ink); font-size: 10px; padding: 0; }'#10 +
+      'TyLabel.mail-brand-name, TyLabel.mail-list-title { font-size: 15px; font-weight: 700; }'#10 +
+      'TyLabel.mail-account, TyLabel.mail-sender, TyLabel.mail-field-label { font-weight: 700; }'#10 +
+      'TyLabel.mail-local, TyLabel.mail-meta, TyLabel.mail-rail-label {'#10 +
+      '  color: var(--mail-muted);'#10 +
+      '  font-size: 9px;'#10 +
+      '}'#10 +
+      'TyLabel.mail-rail-label { font-weight: 600; }'#10 +
+      'TyLabel.mail-subject { font-size: 18px; font-weight: 700; }'#10 +
+      'TyLabel.mail-notice { color: var(--mail-accent); }'#10 +
+      'TyLabel.mail-error { color: var(--mail-error); }'#10 +
+      #10 +
+      'TyEdit.mail-search-input {'#10 +
+      '  background: var(--mail-search);'#10 +
+      '  color: var(--mail-ink);'#10 +
+      '  border-width: 0;'#10 +
+      '  padding: 1px 1px;'#10 +
+      '  font-size: 10px;'#10 +
+      '}'#10 +
+      'TyEdit.mail-search-input:focus { outline: 0; }'#10 +
+      'TyEdit.mail-field, TyMemo.mail-field {'#10 +
+      '  background: var(--mail-reader);'#10 +
+      '  color: var(--mail-ink);'#10 +
+      '  border: 1px solid var(--mail-field-line);'#10 +
+      '  border-radius: 7px;'#10 +
+      '  padding: 4px 9px;'#10 +
+      '  font-size: 10px;'#10 +
+      '}'#10 +
+      'TyMemo.mail-field { padding: 7px 9px; }'#10 +
+      'TyEdit.mail-field:hover, TyMemo.mail-field:hover { border-color: var(--mail-field-hover); }'#10 +
+      'TyEdit.mail-field:focus, TyMemo.mail-field:focus { border-color: var(--mail-accent); outline: 1px va' +
+      'r(--mail-accent); }'#10 +
+      'TyMemo.mail-body {'#10 +
+      '  background: var(--mail-reader);'#10 +
+      '  color: var(--mail-ink);'#10 +
+      '  border-width: 0;'#10 +
+      '  padding: 2px 0;'#10 +
+      '  font-size: 11px;'#10 +
+      '}'#10 +
+      'TyMemo.mail-body:focus { outline: 1px var(--mail-accent); }'#10 +
+      'TyTextHint { color: var(--mail-muted); }'#10 +
+      'TyTextSelection { background: var(--mail-text-selection); }'#10 +
+      #10 +
+      'TyButton.mail-folder, TyButton.mail-tool, TyButton.mail-filter {'#10 +
+      '  background: var(--mail-clear);'#10 +
+      '  color: var(--mail-muted);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 7px;'#10 +
+      '  padding: 2px 7px;'#10 +
+      '  font-size: 10px;'#10 +
+      '}'#10 +
+      'TyButton.mail-folder { color: var(--mail-ink); padding: 3px 11px; }'#10 +
+      'TyButton.mail-folder:hover, TyButton.mail-tool:hover,'#10 +
+      'TyButton.mail-filter:hover { background: var(--mail-hover); color: var(--mail-ink); }'#10 +
+      'TyButton.mail-folder-current, TyButton.mail-filter-current {'#10 +
+      '  background: var(--mail-selected);'#10 +
+      '  color: var(--mail-accent);'#10 +
+      '  font-weight: 700;'#10 +
+      '}'#10 +
+      'TyButton.mail-folder-current:hover, TyButton.mail-filter-current:hover,'#10 +
+      'TyButton.mail-folder:active, TyButton.mail-filter:active { background: var(--mail-selected-hover); }' +
+      #10 +
+      'TyButton.mail-tool:active { background: var(--mail-selected); }'#10 +
+      'TyButton.mail-starred { background: var(--mail-star-bg); color: var(--mail-star); }'#10 +
+      'TyButton.mail-starred:hover { background: var(--mail-star-hover); color: var(--mail-star); }'#10 +
+      'TyButton.mail-delete:hover { background: var(--mail-delete-hover); color: var(--mail-error); }'#10 +
+      'TyButton.mail-tool:disabled, TyButton.mail-filter:disabled {'#10 +
+      '  color: var(--mail-disabled);'#10 +
+      '  background: var(--mail-clear);'#10 +
+      '}'#10 +
+      #10 +
+      'TyButton.mail-primary {'#10 +
+      '  background: var(--mail-accent);'#10 +
+      '  color: var(--mail-on-accent);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 8px;'#10 +
+      '  font-size: 10px;'#10 +
+      '  font-weight: 700;'#10 +
+      '  padding: 4px 12px;'#10 +
+      '}'#10 +
+      'TyButton.mail-primary:hover { background: var(--mail-accent-hover); }'#10 +
+      'TyButton.mail-primary:active { background: var(--mail-accent-down); }'#10 +
+      'TyButton.mail-quiet {'#10 +
+      '  background: var(--mail-reader);'#10 +
+      '  color: var(--mail-accent);'#10 +
+      '  border: 1px solid var(--mail-quiet-line);'#10 +
+      '  border-radius: 7px;'#10 +
+      '  font-size: 10px;'#10 +
+      '  font-weight: 600;'#10 +
+      '  padding: 4px 9px;'#10 +
+      '}'#10 +
+      'TyButton.mail-quiet:hover { background: var(--mail-selected); }'#10 +
+      'TyButton.mail-quiet:active { background: var(--mail-selected-hover); }'#10 +
+      'TyButton.mail-quiet:disabled { color: var(--mail-disabled); border-color: var(--mail-line); }'#10 +
+      'TyButton:focus { outline: 1px var(--mail-accent); }'#10 +
+      'TyBadge {'#10 +
+      '  background: var(--mail-accent);'#10 +
+      '  color: var(--mail-on-accent);'#10 +
+      '  border-radius: 9px;'#10 +
+      '  font-size: 8px;'#10 +
+      '  padding: 1px 4px;'#10 +
+      '}'#10 +
+      #10 +
+      'TyTreeView.mail-rows {'#10 +
+      '  background: var(--mail-list);'#10 +
+      '  color: var(--mail-muted);'#10 +
+      '  border-width: 0;'#10 +
+      '  padding: 0;'#10 +
+      '  font-size: 10px;'#10 +
+      '}'#10 +
+      'TyTreeNode { background: var(--mail-clear); color: var(--mail-ink); border-radius: 0; }'#10 +
+      'TyTreeNode:hover { background: var(--mail-hover); }'#10 +
+      'TyTreeNode:selected { background: var(--mail-selected); color: var(--mail-ink); }'#10 +
+      'TyScrollBox.mail-reader-scroll, TyScrollBox.mail-folder-scroll { border-width: 0; padding: 0; }'#10 +
+      'TyScrollBar { background: var(--mail-clear); border-width: 0; border-radius: 4px; }'#10 +
+      'TyScrollThumb { background: var(--mail-scroll); border-radius: 4px; }'#10 +
+      'TyScrollThumb:hover, TyScrollThumb:active { background: var(--mail-scroll-hover); }'#10 +
+      'TyEmpty.mail-empty {'#10 +
+      '  background: var(--mail-reader);'#10 +
+      '  color: var(--mail-muted);'#10 +
+      '  border-width: 0;'#10 +
+      '  font-size: 11px;'#10 +
+      '}'#10 +
+      'TyEmptyImage.mail-empty { color: var(--mail-empty-icon); }'#10 +
+      'TyHint {'#10 +
+      '  background: var(--mail-reader);'#10 +
+      '  color: var(--mail-ink);'#10 +
+      '  border: 1px solid var(--mail-line);'#10 +
+      '  border-radius: 6px;'#10 +
+      '  font-size: 9px;'#10 +
+      '  padding: 4px 8px;'#10 +
+      '}'#10 +
+      ':root {'#10 +
+      '  --badge-inset: 4px;'#10 +
+      '  --empty-image-size: 67px;'#10 +
+      '  --titlebar-padding: 12px;'#10 +
+      '}'#10 +
+      ':root { --font-size-base: 10px; --scrollbar-size: 10px; }'#10
+    Left = 216
+    Top = 8
   end
 end

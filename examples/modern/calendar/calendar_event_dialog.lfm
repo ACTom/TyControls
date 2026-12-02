@@ -1,4 +1,5 @@
 object CalendarEventDialog: TCalendarEventDialog
+  Controller = PreviewTheme
   Left = 0
   Top = 0
   Width = 506
@@ -15,6 +16,7 @@ object CalendarEventDialog: TCalendarEventDialog
   OnCreate = FormCreate
   LCLVersion = '4.4.0.0'
   object WindowBar: TTyTitleBar
+    Controller = PreviewTheme
     Left = 0
     Top = 0
     Width = 506
@@ -26,6 +28,7 @@ object CalendarEventDialog: TCalendarEventDialog
     TabOrder = 0
   end
   object Footer: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Top = 415
     Width = 506
@@ -34,6 +37,7 @@ object CalendarEventDialog: TCalendarEventDialog
     TabOrder = 2
     StyleClass = 'sidebar'
     object FooterRule: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Top = 0
       Width = 506
@@ -42,6 +46,7 @@ object CalendarEventDialog: TCalendarEventDialog
       StyleClass = 'divider'
     end
     object DeleteButton: TTyButton
+      Controller = PreviewTheme
       Left = 22
       Top = 11
       Width = 122
@@ -54,6 +59,7 @@ object CalendarEventDialog: TCalendarEventDialog
       OnClick = DeleteClick
     end
     object CancelButton: TTyButton
+      Controller = PreviewTheme
       Left = 254
       Top = 11
       Width = 106
@@ -66,6 +72,7 @@ object CalendarEventDialog: TCalendarEventDialog
       TabOrder = 1
     end
     object SaveButton: TTyButton
+      Controller = PreviewTheme
       Left = 370
       Top = 11
       Width = 114
@@ -79,6 +86,7 @@ object CalendarEventDialog: TCalendarEventDialog
     end
   end
   object Body: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Top = 36
     Width = 506
@@ -86,6 +94,7 @@ object CalendarEventDialog: TCalendarEventDialog
     Align = alClient
     TabOrder = 1
     object TitleLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 22
       Top = 12
       Width = 462
@@ -95,6 +104,7 @@ object CalendarEventDialog: TCalendarEventDialog
       StyleClass = 'form-label'
     end
     object TitleEdit: TTyEdit
+      Controller = PreviewTheme
       Left = 22
       Top = 35
       Width = 462
@@ -104,6 +114,7 @@ object CalendarEventDialog: TCalendarEventDialog
       OnChange = FieldChanged
     end
     object CategoryLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 22
       Top = 79
       Width = 246
@@ -113,6 +124,7 @@ object CalendarEventDialog: TCalendarEventDialog
       StyleClass = 'form-label'
     end
     object CategoryPicker: TTyComboBox
+      Controller = PreviewTheme
       Left = 22
       Top = 102
       Width = 248
@@ -123,6 +135,7 @@ object CalendarEventDialog: TCalendarEventDialog
       OnChange = FieldChanged
     end
     object AllDayCheck: TTyCheckBox
+      Controller = PreviewTheme
       Left = 293
       Top = 102
       Width = 191
@@ -133,6 +146,7 @@ object CalendarEventDialog: TCalendarEventDialog
       OnChange = AllDayChanged
     end
     object StartLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 22
       Top = 148
       Width = 86
@@ -142,6 +156,7 @@ object CalendarEventDialog: TCalendarEventDialog
       StyleClass = 'form-label'
     end
     object StartDate: TTyDateTimePicker
+      Controller = PreviewTheme
       Left = 112
       Top = 148
       Width = 215
@@ -152,6 +167,7 @@ object CalendarEventDialog: TCalendarEventDialog
       OnChange = FieldChanged
     end
     object StartTime: TTyDateTimePicker
+      Controller = PreviewTheme
       Left = 337
       Top = 148
       Width = 147
@@ -163,6 +179,7 @@ object CalendarEventDialog: TCalendarEventDialog
       OnChange = FieldChanged
     end
     object EndLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 22
       Top = 193
       Width = 86
@@ -172,6 +189,7 @@ object CalendarEventDialog: TCalendarEventDialog
       StyleClass = 'form-label'
     end
     object EndDate: TTyDateTimePicker
+      Controller = PreviewTheme
       Left = 112
       Top = 193
       Width = 215
@@ -182,6 +200,7 @@ object CalendarEventDialog: TCalendarEventDialog
       OnChange = FieldChanged
     end
     object EndTime: TTyDateTimePicker
+      Controller = PreviewTheme
       Left = 337
       Top = 193
       Width = 147
@@ -193,6 +212,7 @@ object CalendarEventDialog: TCalendarEventDialog
       OnChange = FieldChanged
     end
     object LocationLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 22
       Top = 240
       Width = 86
@@ -202,6 +222,7 @@ object CalendarEventDialog: TCalendarEventDialog
       StyleClass = 'form-label'
     end
     object LocationEdit: TTyEdit
+      Controller = PreviewTheme
       Left = 112
       Top = 240
       Width = 372
@@ -211,6 +232,7 @@ object CalendarEventDialog: TCalendarEventDialog
       OnChange = FieldChanged
     end
     object NotesLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 22
       Top = 285
       Width = 86
@@ -220,6 +242,7 @@ object CalendarEventDialog: TCalendarEventDialog
       StyleClass = 'form-label'
     end
     object NotesEdit: TTyMemo
+      Controller = PreviewTheme
       Left = 112
       Top = 285
       Width = 372
@@ -230,11 +253,264 @@ object CalendarEventDialog: TCalendarEventDialog
       OnChange = FieldChanged
     end
     object FeedbackLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 22
       Top = 350
       Width = 462
       Height = 24
       StyleClass = 'feedback'
     end
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'light'
+    StyleOverride =
+      '/* Generated from calendar.tycss by sync_design_themes.py. */'#10 +
+      ':root {'#10 +
+      '  --accent: #514BA9;'#10 +
+      '  --surface: mix(#FCFCFE, var(--accent), 3%);'#10 +
+      '  --calendar: mix(#FFFFFF, var(--accent), 2%);'#10 +
+      '  --sidebar: mix(#F7F7FB, var(--accent), 6%);'#10 +
+      '  --chrome: mix(#F3F3F8, var(--accent), 11%);'#10 +
+      '  --heading: mix(#F9F9FC, var(--accent), 9%);'#10 +
+      '  --weekend: mix(#FAFAFD, var(--accent), 5%);'#10 +
+      '  --outside: mix(#F8F8FC, var(--accent), 9%);'#10 +
+      '  --picked: mix(#FFFFFF, var(--accent), 13%);'#10 +
+      '  --border: mix(#E7E7EF, var(--accent), 11%);'#10 +
+      '  --on-surface: mix(#202139, var(--accent), 8%);'#10 +
+      '  --muted: mix(#53556C, var(--accent), 12%);'#10 +
+      '  --faded: mix(#666A81, var(--accent), 8%);'#10 +
+      '  --on-accent: #FFFFFF;'#10 +
+      '  --field: mix(#FFFFFF, var(--accent), 3%);'#10 +
+      '  --surface-hover: mix(var(--surface), var(--accent), 12%);'#10 +
+      '  --input-bg: var(--field);'#10 +
+      '  --input-border-hover: mix(var(--border), var(--accent), 26%);'#10 +
+      '  --focus-ring: var(--accent);'#10 +
+      '  --selection: var(--picked);'#10 +
+      '  --accent-hover: darken(var(--accent), 8%);'#10 +
+      '  --accent-active: darken(var(--accent), 14%);'#10 +
+      '  --titlebar-bg: var(--chrome);'#10 +
+      '  --chrome-bar-bg: var(--chrome);'#10 +
+      '  --surface-caption-hover: var(--surface-hover);'#10 +
+      '  --surface-caption-active: var(--picked);'#10 +
+      '  --studio-fill: #EEE9FA;'#10 +
+      '  --studio-ink: #594789;'#10 +
+      '  --studio-marker: #8066B6;'#10 +
+      '  --personal-fill: #E2F3EE;'#10 +
+      '  --personal-ink: #225F51;'#10 +
+      '  --personal-marker: #3C927A;'#10 +
+      '  --community-fill: #F9E7EF;'#10 +
+      '  --community-ink: #833753;'#10 +
+      '  --community-marker: #BC6484;'#10 +
+      '  --danger: #9B344F;'#10 +
+      '  --danger-fill: #FCE8EE;'#10 +
+      '}'#10 +
+      #10 +
+      '@mode dark {'#10 +
+      '  :root {'#10 +
+      '    --accent: #BAB3FF;'#10 +
+      '    --surface: mix(#191A23, var(--accent), 6%);'#10 +
+      '    --calendar: mix(#1B1C27, var(--accent), 4%);'#10 +
+      '    --sidebar: mix(#1A1A23, var(--accent), 9%);'#10 +
+      '    --chrome: mix(#151620, var(--accent), 12%);'#10 +
+      '    --heading: mix(#20222D, var(--accent), 11%);'#10 +
+      '    --weekend: mix(#181923, var(--accent), 10%);'#10 +
+      '    --outside: mix(#14151E, var(--accent), 9%);'#10 +
+      '    --picked: mix(#222331, var(--accent), 20%);'#10 +
+      '    --border: mix(#26283A, var(--accent), 15%);'#10 +
+      '    --on-surface: mix(#F4F4FC, var(--accent), 7%);'#10 +
+      '    --muted: mix(#C4C5D6, var(--accent), 9%);'#10 +
+      '    --faded: mix(#A1A4BA, var(--accent), 9%);'#10 +
+      '    --on-accent: #211D3E;'#10 +
+      '    --field: mix(#161722, var(--accent), 12%);'#10 +
+      '    --accent-hover: lighten(var(--accent), 8%);'#10 +
+      '    --accent-active: darken(var(--accent), 9%);'#10 +
+      '    --studio-fill: #403650;'#10 +
+      '    --studio-ink: #E6D8FA;'#10 +
+      '    --studio-marker: #BB9ADF;'#10 +
+      '    --personal-fill: #24463F;'#10 +
+      '    --personal-ink: #C1EDDD;'#10 +
+      '    --personal-marker: #7CC6AA;'#10 +
+      '    --community-fill: #4F3241;'#10 +
+      '    --community-ink: #F7CDDF;'#10 +
+      '    --community-marker: #D689A6;'#10 +
+      '    --danger: #F6A9BD;'#10 +
+      '    --danger-fill: #482939;'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyForm { background: var(--surface); border-radius: 12px; }'#10 +
+      'TyTitleBar { background: var(--chrome); color: var(--on-surface); font-family: Segoe UI; font-size: ' +
+      '12px; font-weight: 600; }'#10 +
+      #10 +
+      'TyPanel, TyPageControl, TyTabSheet {'#10 +
+      '  background: var(--surface);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 0;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      'TyPanel.sidebar { background: var(--sidebar); }'#10 +
+      'TyPanel.divider { background: var(--border); }'#10 +
+      #10 +
+      'TyLabel {'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  font-family: Segoe UI;'#10 +
+      '  font-size: 13px;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      'TyLabel.period-title { font-size: 31px; font-weight: 650; }'#10 +
+      'TyLabel.agenda-heading { font-size: 16px; font-weight: 650; }'#10 +
+      'TyLabel.section-heading { font-size: 15px; font-weight: 650; }'#10 +
+      'TyLabel.muted { color: var(--muted); font-size: 12px; }'#10 +
+      'TyLabel.form-label { font-weight: 600; }'#10 +
+      'TyLabel.feedback { color: var(--danger); font-size: 12px; font-weight: 600; }'#10 +
+      #10 +
+      'TyButton, TyComboBox, TyEdit, TyDateTimePicker, TyMemo, TyCheckBox, TySegmentedItem {'#10 +
+      '  font-family: Segoe UI;'#10 +
+      '  font-size: 13px;'#10 +
+      '}'#10 +
+      #10 +
+      'TyButton.primary {'#10 +
+      '  background: var(--accent);'#10 +
+      '  color: var(--on-accent);'#10 +
+      '  border: 1px solid var(--accent);'#10 +
+      '  border-radius: 8px;'#10 +
+      '  padding: 4px 10px;'#10 +
+      '  font-weight: 650;'#10 +
+      '}'#10 +
+      'TyButton.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }'#10 +
+      'TyButton.primary:active { background: var(--accent-active); border-color: var(--accent-active); }'#10 +
+      'TyButton.secondary {'#10 +
+      '  background: var(--field);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border: 1px solid var(--border);'#10 +
+      '  border-radius: 7px;'#10 +
+      '  padding: 3px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyButton.secondary:hover { background: var(--surface-hover); border-color: var(--input-border-hover)' +
+      '; }'#10 +
+      'TyButton.secondary:active { background: var(--picked); }'#10 +
+      'TyButton.danger {'#10 +
+      '  background: var(--danger-fill);'#10 +
+      '  color: var(--danger);'#10 +
+      '  border: 0px;'#10 +
+      '  border-radius: 7px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyButton.danger:hover { border: 1px solid var(--danger); }'#10 +
+      'TyButton.chrome-appearance {'#10 +
+      '  background: alpha(#FFFFFF, 0);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 6px;'#10 +
+      '  padding: 2px;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:hover { background: var(--surface-hover); }'#10 +
+      'TyButton.chrome-appearance:active { background: var(--picked); }'#10 +
+      'TyButton.chrome-appearance:focus { background: var(--surface-hover); outline: 0px transparent; }'#10 +
+      'TyButton.primary:focus, TyButton.secondary:focus, TyButton.danger:focus {'#10 +
+      '  outline: 1px var(--focus-ring);'#10 +
+      '}'#10 +
+      #10 +
+      'TyComboBox, TyEdit, TyMemo, TyDateTimePicker {'#10 +
+      '  background: var(--field);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border: 1px solid var(--border);'#10 +
+      '  border-radius: 7px;'#10 +
+      '  padding: 5px 9px;'#10 +
+      '}'#10 +
+      'TyComboBox:hover, TyEdit:hover, TyMemo:hover, TyDateTimePicker:hover {'#10 +
+      '  border-color: var(--input-border-hover);'#10 +
+      '}'#10 +
+      'TyComboBox:focus, TyEdit:focus, TyMemo:focus, TyDateTimePicker:focus {'#10 +
+      '  border-color: var(--accent);'#10 +
+      '  outline: 1px var(--focus-ring);'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance {'#10 +
+      '  background: var(--heading);'#10 +
+      '  font-size: 11px;'#10 +
+      '  border-radius: 6px;'#10 +
+      '  padding: 2px 7px;'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:hover { background: var(--surface-hover); }'#10 +
+      #10 +
+      'TySegmented {'#10 +
+      '  background: var(--heading);'#10 +
+      '  border: 1px solid var(--border);'#10 +
+      '  border-radius: 8px;'#10 +
+      '}'#10 +
+      'TySegmentedItem {'#10 +
+      '  background: none;'#10 +
+      '  color: var(--muted);'#10 +
+      '  border-radius: 6px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TySegmentedItem:hover { background: var(--surface-hover); }'#10 +
+      'TySegmentedItem:selected { background: var(--picked); color: var(--on-surface); }'#10 +
+      'TySegmented:focus { outline: 1px var(--focus-ring); }'#10 +
+      #10 +
+      'TyCheckBox {'#10 +
+      '  background: var(--field);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border: 1px solid var(--input-border-hover);'#10 +
+      '  border-radius: 4px;'#10 +
+      '  padding: 0px 3px;'#10 +
+      '}'#10 +
+      'TyCheckBox:hover { border-color: var(--accent); }'#10 +
+      'TyCheckBox:active { background: var(--accent); border-color: var(--accent); color: var(--on-accent);' +
+      ' }'#10 +
+      'TyCheckBox.category-studio:active { background: var(--studio-ink); border-color: var(--studio-marker' +
+      '); color: var(--studio-fill); }'#10 +
+      'TyCheckBox.category-personal:active { background: var(--personal-ink); border-color: var(--personal-' +
+      'marker); color: var(--personal-fill); }'#10 +
+      'TyCheckBox.category-community:active { background: var(--community-ink); border-color: var(--communi' +
+      'ty-marker); color: var(--community-fill); }'#10 +
+      #10 +
+      'TyCalendar {'#10 +
+      '  background: var(--field);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border: 1px solid var(--border);'#10 +
+      '  border-radius: 8px;'#10 +
+      '  padding: 7px;'#10 +
+      '  font-family: Segoe UI;'#10 +
+      '  font-size: 12px;'#10 +
+      '}'#10 +
+      'TyCalendar.navigator { background: var(--sidebar); }'#10 +
+      'TyCalendarTitle { font-weight: 650; font-size: 14px; }'#10 +
+      'TyCalendarWeekday { color: var(--muted); font-size: 11px; }'#10 +
+      'TyCalendarCell { border-radius: 5px; color: var(--on-surface); }'#10 +
+      'TyCalendarCell:hover { background: var(--surface-hover); }'#10 +
+      'TyCalendarCell:selected { background: var(--accent); color: var(--on-accent); }'#10 +
+      #10 +
+      'TyGrid.schedule-grid { background: var(--calendar); border: 0px; border-radius: 0; }'#10 +
+      'TyGrid.agenda-grid { background: var(--sidebar); border: 0px; border-radius: 0; }'#10 +
+      'TyGridSelectionFrame.schedule-grid, TyGridSelectionFrame.agenda-grid {'#10 +
+      '  background: transparent;'#10 +
+      '  border-color: transparent;'#10 +
+      '  color: transparent;'#10 +
+      '}'#10 +
+      'TyGridCell.schedule { background: var(--calendar); color: var(--on-surface); border-color: var(--bor' +
+      'der); }'#10 +
+      'TyGridCell.schedule-header { background: var(--heading); color: var(--muted); }'#10 +
+      'TyGridCell.schedule-weekend { background: var(--weekend); }'#10 +
+      'TyGridCell.schedule-outside { background: var(--outside); color: var(--faded); }'#10 +
+      'TyGridCell.schedule-selected { background: var(--picked); }'#10 +
+      'TyGridCell.schedule-today { background: var(--accent); color: var(--on-accent); }'#10 +
+      'TyGridCell.agenda { background: var(--sidebar); }'#10 +
+      'TyGridCell.agenda:hover { background: var(--surface-hover); }'#10 +
+      'TyGridCell.event-studio { background: var(--studio-fill); color: var(--studio-ink); border-color: va' +
+      'r(--studio-marker); }'#10 +
+      'TyGridCell.event-personal { background: var(--personal-fill); color: var(--personal-ink); border-col' +
+      'or: var(--personal-marker); }'#10 +
+      'TyGridCell.event-community { background: var(--community-fill); color: var(--community-ink); border-' +
+      'color: var(--community-marker); }'#10 +
+      #10 +
+      'TyScrollBar { background: var(--sidebar); border-width: 0; }'#10 +
+      'TyScrollBarThumb { background: mix(var(--border), var(--accent), 41%); }'#10 +
+      'TyScrollBarThumb:hover { background: mix(var(--border), var(--accent), 67%); }'#10
+    Left = 216
+    Top = 8
   end
 end

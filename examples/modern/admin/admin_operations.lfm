@@ -1,4 +1,5 @@
 object AdminOperationsForm: TAdminOperationsForm
+  Controller = PreviewTheme
   Left = 0
   Height = 656
   Top = 0
@@ -9,6 +10,7 @@ object AdminOperationsForm: TAdminOperationsForm
   DesignTimePPI = 96
   ShowInTaskBar = stNever
   object OperationsArea: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Height = 656
     Top = 0
@@ -16,6 +18,7 @@ object AdminOperationsForm: TAdminOperationsForm
     Align = alClient
     StyleClass = 'admin-canvas'
     object PageTitle: TTyLabel
+      Controller = PreviewTheme
       Left = 20
       Height = 30
       Top = 12
@@ -26,6 +29,7 @@ object AdminOperationsForm: TAdminOperationsForm
       Anchors = [akTop, akLeft, akRight]
     end
     object PageSubtitle: TTyLabel
+      Controller = PreviewTheme
       Left = 20
       Height = 22
       Top = 43
@@ -36,6 +40,7 @@ object AdminOperationsForm: TAdminOperationsForm
       Anchors = [akTop, akLeft, akRight]
     end
     object PageAction: TTyButton
+      Controller = PreviewTheme
       Left = 904
       Height = 36
       Top = 16
@@ -48,6 +53,7 @@ object AdminOperationsForm: TAdminOperationsForm
       TabOrder = 0
     end
     object ContentHost: TTyPanel
+      Controller = PreviewTheme
       Left = 20
       Height = 564
       Top = 72
@@ -60,6 +66,7 @@ object AdminOperationsForm: TAdminOperationsForm
       StyleClass = 'admin-canvas'
       TabOrder = 1
       object RecordView: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Height = 564
         Top = 0
@@ -68,6 +75,7 @@ object AdminOperationsForm: TAdminOperationsForm
         StyleClass = 'admin-canvas'
         TabOrder = 0
         object CacheSummary: TTyCard
+          Controller = PreviewTheme
           Left = 0
           Height = 102
           Top = 0
@@ -79,6 +87,7 @@ object AdminOperationsForm: TAdminOperationsForm
           Visible = False
           TabOrder = 0
           object CacheTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 15
             Height = 25
             Top = 10
@@ -88,6 +97,7 @@ object AdminOperationsForm: TAdminOperationsForm
             StyleClass = 'card-title'
           end
           object CacheFacts: TTyGridPanel
+            Controller = PreviewTheme
             Left = 16
             Height = 50
             Top = 42
@@ -98,6 +108,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Anchors = [akTop, akLeft, akRight]
             StyleClass = 'admin-white'
             object CacheCol1: TTyGridCell
+              Controller = PreviewTheme
               Left = 0
               Height = 50
               Top = 0
@@ -105,6 +116,7 @@ object AdminOperationsForm: TAdminOperationsForm
               Col = 0
               Row = 0
               object CacheStatus: TTyLabel
+                Controller = PreviewTheme
                 Left = 0
                 Height = 21
                 Top = 1
@@ -115,6 +127,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 Anchors = [akTop, akLeft, akRight]
               end
               object CacheMode: TTyLabel
+                Controller = PreviewTheme
                 Left = 0
                 Height = 21
                 Top = 24
@@ -126,6 +139,7 @@ object AdminOperationsForm: TAdminOperationsForm
               end
             end
             object CacheCol2: TTyGridCell
+              Controller = PreviewTheme
               Left = 251
               Height = 50
               Top = 0
@@ -133,6 +147,7 @@ object AdminOperationsForm: TAdminOperationsForm
               Col = 1
               Row = 0
               object CacheClients: TTyLabel
+                Controller = PreviewTheme
                 Left = 0
                 Height = 21
                 Top = 1
@@ -143,6 +158,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 Anchors = [akTop, akLeft, akRight]
               end
               object CacheUptime: TTyLabel
+                Controller = PreviewTheme
                 Left = 0
                 Height = 21
                 Top = 24
@@ -154,6 +170,7 @@ object AdminOperationsForm: TAdminOperationsForm
               end
             end
             object CacheCol3: TTyGridCell
+              Controller = PreviewTheme
               Left = 502
               Height = 50
               Top = 0
@@ -161,6 +178,7 @@ object AdminOperationsForm: TAdminOperationsForm
               Col = 2
               Row = 0
               object CacheKeys: TTyLabel
+                Controller = PreviewTheme
                 Left = 0
                 Height = 21
                 Top = 1
@@ -171,6 +189,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 Anchors = [akTop, akLeft, akRight]
               end
               object CacheMemory: TTyLabel
+                Controller = PreviewTheme
                 Left = 0
                 Height = 21
                 Top = 24
@@ -182,6 +201,7 @@ object AdminOperationsForm: TAdminOperationsForm
               end
             end
             object CacheCol4: TTyGridCell
+              Controller = PreviewTheme
               Left = 753
               Height = 50
               Top = 0
@@ -189,6 +209,7 @@ object AdminOperationsForm: TAdminOperationsForm
               Col = 3
               Row = 0
               object CacheCpu: TTyLabel
+                Controller = PreviewTheme
                 Left = 0
                 Height = 21
                 Top = 1
@@ -199,6 +220,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 Anchors = [akTop, akLeft, akRight]
               end
               object CacheThroughput: TTyLabel
+                Controller = PreviewTheme
                 Left = 0
                 Height = 21
                 Top = 24
@@ -212,6 +234,7 @@ object AdminOperationsForm: TAdminOperationsForm
           end
         end
         object DetailCard: TTyCard
+          Controller = PreviewTheme
           Left = 0
           Height = 224
           Top = 340
@@ -222,6 +245,7 @@ object AdminOperationsForm: TAdminOperationsForm
           BorderSpacing.Top = 12
           TabOrder = 2
           object DetailTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 15
             Height = 28
             Top = 9
@@ -232,6 +256,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Anchors = [akTop, akLeft, akRight]
           end
           object DetailMeta: TTyLabel
+            Controller = PreviewTheme
             Left = 15
             Height = 24
             Top = 40
@@ -242,6 +267,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Anchors = [akTop, akLeft, akRight]
           end
           object DetailMore: TTyButton
+            Controller = PreviewTheme
             Left = 674
             Height = 32
             Top = 10
@@ -254,6 +280,7 @@ object AdminOperationsForm: TAdminOperationsForm
             TabOrder = 0
           end
           object DetailAlt: TTyButton
+            Controller = PreviewTheme
             Left = 789
             Height = 32
             Top = 10
@@ -266,6 +293,7 @@ object AdminOperationsForm: TAdminOperationsForm
             TabOrder = 1
           end
           object DetailMain: TTyButton
+            Controller = PreviewTheme
             Left = 904
             Height = 32
             Top = 10
@@ -278,6 +306,7 @@ object AdminOperationsForm: TAdminOperationsForm
             TabOrder = 2
           end
           object DetailBody: TTyPanel
+            Controller = PreviewTheme
             Left = 15
             Height = 137
             Top = 72
@@ -290,6 +319,7 @@ object AdminOperationsForm: TAdminOperationsForm
             StyleClass = 'admin-white'
             TabOrder = 3
             object CacheUsage: TTyPanel
+              Controller = PreviewTheme
               Left = 673
               Height = 137
               Top = 0
@@ -299,6 +329,7 @@ object AdminOperationsForm: TAdminOperationsForm
               Visible = False
               StyleClass = 'admin-white'
               object CacheUsageTitle: TTyLabel
+                Controller = PreviewTheme
                 Left = 0
                 Height = 22
                 Top = 0
@@ -309,6 +340,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 Anchors = [akTop, akLeft, akRight]
               end
               object CacheGauge: TTyProgressBar
+                Controller = PreviewTheme
                 Left = 0
                 Height = 24
                 Top = 113
@@ -320,6 +352,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 BarTextFormat = '%p%'
               end
               object CacheChart: TTyChart
+                Controller = PreviewTheme
                 Left = 0
                 Height = 87
                 Top = 22
@@ -346,6 +379,7 @@ object AdminOperationsForm: TAdminOperationsForm
               end
             end
             object DetailMemo: TTyMemo
+              Controller = PreviewTheme
               Left = 0
               Height = 137
               Top = 0
@@ -360,6 +394,7 @@ object AdminOperationsForm: TAdminOperationsForm
           end
         end
         object RecordCard: TTyCard
+          Controller = PreviewTheme
           Left = 0
           Height = 328
           Top = 0
@@ -369,6 +404,7 @@ object AdminOperationsForm: TAdminOperationsForm
           Align = alClient
           TabOrder = 1
           object RecordSearch: TTyEdit
+            Controller = PreviewTheme
             Left = 14
             Height = 36
             Top = 13
@@ -379,6 +415,7 @@ object AdminOperationsForm: TAdminOperationsForm
             TabOrder = 0
           end
           object RecordAdvanced: TTyEdit
+            Controller = PreviewTheme
             Left = 186
             Height = 36
             Top = 13
@@ -390,6 +427,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Visible = False
           end
           object RecordFilter: TTyComboBox
+            Controller = PreviewTheme
             Left = 355
             Height = 36
             Top = 13
@@ -400,6 +438,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Visible = False
           end
           object RecordSecondary: TTyButton
+            Controller = PreviewTheme
             Left = 771
             Height = 36
             Top = 13
@@ -411,6 +450,7 @@ object AdminOperationsForm: TAdminOperationsForm
             TabOrder = 3
           end
           object RecordAction: TTyButton
+            Controller = PreviewTheme
             Left = 879
             Height = 36
             Top = 13
@@ -422,6 +462,7 @@ object AdminOperationsForm: TAdminOperationsForm
             TabOrder = 4
           end
           object RecordsGrid: TTyStringGrid
+            Controller = PreviewTheme
             Left = 14
             Height = 228
             Top = 62
@@ -442,6 +483,7 @@ object AdminOperationsForm: TAdminOperationsForm
             OnSelectionChanged = RecordSelectionChanged
           end
           object RecordsEmpty: TTyEmpty
+            Controller = PreviewTheme
             Left = 14
             Height = 228
             Top = 62
@@ -452,6 +494,7 @@ object AdminOperationsForm: TAdminOperationsForm
             StyleOverride = 'background: var(--surface); border-width: 0;'
           end
           object RecordCount: TTyLabel
+            Controller = PreviewTheme
             Left = 15
             Height = 28
             Top = 294
@@ -462,6 +505,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Anchors = [akLeft, akBottom]
           end
           object RecordFeedback: TTyLabel
+            Controller = PreviewTheme
             Left = 152
             Height = 28
             Top = 294
@@ -475,6 +519,7 @@ object AdminOperationsForm: TAdminOperationsForm
         end
       end
       object ServerView: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Height = 564
         Top = 0
@@ -484,6 +529,7 @@ object AdminOperationsForm: TAdminOperationsForm
         Visible = False
         TabOrder = 1
         object ServerMetrics: TTyGridPanel
+          Controller = PreviewTheme
           Left = 0
           Height = 126
           Top = 0
@@ -496,6 +542,7 @@ object AdminOperationsForm: TAdminOperationsForm
           StyleClass = 'admin-canvas'
           TabOrder = 0
           object CpuCell: TTyGridCell
+            Controller = PreviewTheme
             Left = 0
             Height = 126
             Top = 0
@@ -503,6 +550,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Col = 0
             Row = 0
             object CpuCard: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Height = 126
               Top = 0
@@ -511,6 +559,7 @@ object AdminOperationsForm: TAdminOperationsForm
               StyleClass = 'admin-card'
               Align = alClient
               object CpuLabel: TTyLabel
+                Controller = PreviewTheme
                 Left = 15
                 Height = 22
                 Top = 12
@@ -521,6 +570,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 Anchors = [akTop, akLeft, akRight]
               end
               object CpuValue: TTyLabel
+                Controller = PreviewTheme
                 Left = 15
                 Height = 42
                 Top = 34
@@ -531,6 +581,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 Anchors = [akTop, akLeft, akRight]
               end
               object CpuGauge: TTyProgressBar
+                Controller = PreviewTheme
                 Left = 15
                 Height = 16
                 Top = 87
@@ -541,6 +592,7 @@ object AdminOperationsForm: TAdminOperationsForm
             end
           end
           object MemoryCell: TTyGridCell
+            Controller = PreviewTheme
             Left = 346
             Height = 126
             Top = 0
@@ -548,6 +600,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Col = 1
             Row = 0
             object MemoryCard: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Height = 126
               Top = 0
@@ -556,6 +609,7 @@ object AdminOperationsForm: TAdminOperationsForm
               StyleClass = 'admin-card'
               Align = alClient
               object MemoryLabel: TTyLabel
+                Controller = PreviewTheme
                 Left = 15
                 Height = 22
                 Top = 12
@@ -566,6 +620,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 Anchors = [akTop, akLeft, akRight]
               end
               object MemoryValue: TTyLabel
+                Controller = PreviewTheme
                 Left = 15
                 Height = 42
                 Top = 34
@@ -576,6 +631,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 Anchors = [akTop, akLeft, akRight]
               end
               object MemoryGauge: TTyProgressBar
+                Controller = PreviewTheme
                 Left = 15
                 Height = 16
                 Top = 87
@@ -586,6 +642,7 @@ object AdminOperationsForm: TAdminOperationsForm
             end
           end
           object DiskCell: TTyGridCell
+            Controller = PreviewTheme
             Left = 692
             Height = 126
             Top = 0
@@ -593,6 +650,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Col = 2
             Row = 0
             object DiskCard: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Height = 126
               Top = 0
@@ -601,6 +659,7 @@ object AdminOperationsForm: TAdminOperationsForm
               StyleClass = 'admin-card'
               Align = alClient
               object DiskLabel: TTyLabel
+                Controller = PreviewTheme
                 Left = 15
                 Height = 22
                 Top = 12
@@ -611,6 +670,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 Anchors = [akTop, akLeft, akRight]
               end
               object DiskValue: TTyLabel
+                Controller = PreviewTheme
                 Left = 15
                 Height = 42
                 Top = 34
@@ -621,6 +681,7 @@ object AdminOperationsForm: TAdminOperationsForm
                 Anchors = [akTop, akLeft, akRight]
               end
               object DiskGauge: TTyProgressBar
+                Controller = PreviewTheme
                 Left = 15
                 Height = 16
                 Top = 87
@@ -632,6 +693,7 @@ object AdminOperationsForm: TAdminOperationsForm
           end
         end
         object ServerProfile: TTyCard
+          Controller = PreviewTheme
           Left = 729
           Height = 426
           Top = 138
@@ -642,6 +704,7 @@ object AdminOperationsForm: TAdminOperationsForm
           BorderSpacing.Left = 12
           TabOrder = 2
           object ServerHostTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 15
             Height = 31
             Top = 11
@@ -652,6 +715,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Anchors = [akTop, akLeft, akRight]
           end
           object ServerGrid: TTyStringGrid
+            Controller = PreviewTheme
             Left = 14
             Height = 359
             Top = 53
@@ -672,6 +736,7 @@ object AdminOperationsForm: TAdminOperationsForm
           end
         end
         object ServerTimeline: TTyCard
+          Controller = PreviewTheme
           Left = 0
           Height = 426
           Top = 138
@@ -681,6 +746,7 @@ object AdminOperationsForm: TAdminOperationsForm
           Align = alClient
           TabOrder = 1
           object ServerHistoryTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 15
             Height = 31
             Top = 10
@@ -691,6 +757,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Anchors = [akTop, akLeft, akRight]
           end
           object ServerTimestamp: TTyLabel
+            Controller = PreviewTheme
             Left = 16
             Height = 22
             Top = 42
@@ -701,6 +768,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Anchors = [akTop, akLeft, akRight]
           end
           object ServerChart: TTyChart
+            Controller = PreviewTheme
             Left = 13
             Height = 341
             Top = 72
@@ -736,6 +804,7 @@ object AdminOperationsForm: TAdminOperationsForm
         end
       end
       object TaskView: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Height = 564
         Top = 0
@@ -745,6 +814,7 @@ object AdminOperationsForm: TAdminOperationsForm
         Visible = False
         TabOrder = 2
         object InboxCard: TTyCard
+          Controller = PreviewTheme
           Left = 0
           Height = 564
           Top = 0
@@ -755,6 +825,7 @@ object AdminOperationsForm: TAdminOperationsForm
           BorderSpacing.Right = 12
           TabOrder = 0
           object InboxTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 14
             Height = 28
             Top = 10
@@ -764,6 +835,7 @@ object AdminOperationsForm: TAdminOperationsForm
             StyleClass = 'card-title'
           end
           object InboxCount: TTyLabel
+            Controller = PreviewTheme
             Left = 152
             Height = 28
             Top = 10
@@ -775,6 +847,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Alignment = taRightJustify
           end
           object InboxSearch: TTyEdit
+            Controller = PreviewTheme
             Left = 14
             Height = 36
             Top = 49
@@ -786,6 +859,7 @@ object AdminOperationsForm: TAdminOperationsForm
             TabOrder = 0
           end
           object InboxList: TTyListBox
+            Controller = PreviewTheme
             Left = 14
             Height = 453
             Top = 97
@@ -797,6 +871,7 @@ object AdminOperationsForm: TAdminOperationsForm
             TabOrder = 1
           end
           object InboxEmpty: TTyEmpty
+            Controller = PreviewTheme
             Left = 14
             Height = 453
             Top = 97
@@ -808,6 +883,7 @@ object AdminOperationsForm: TAdminOperationsForm
           end
         end
         object TaskCard: TTyCard
+          Controller = PreviewTheme
           Left = 286
           Height = 564
           Top = 0
@@ -817,6 +893,7 @@ object AdminOperationsForm: TAdminOperationsForm
           Align = alClient
           TabOrder = 1
           object TaskTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 16
             Height = 34
             Top = 10
@@ -827,6 +904,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Anchors = [akTop, akLeft, akRight]
           end
           object TaskMeta: TTyLabel
+            Controller = PreviewTheme
             Left = 16
             Height = 22
             Top = 48
@@ -837,6 +915,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Anchors = [akTop, akLeft, akRight]
           end
           object TaskSummary: TTyLabel
+            Controller = PreviewTheme
             Left = 16
             Height = 56
             Top = 80
@@ -849,6 +928,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Layout = tlTop
           end
           object TaskHistoryLabel: TTyLabel
+            Controller = PreviewTheme
             Left = 16
             Height = 27
             Top = 143
@@ -859,6 +939,7 @@ object AdminOperationsForm: TAdminOperationsForm
             Anchors = [akTop, akLeft, akRight]
           end
           object TaskHistory: TTyStringGrid
+            Controller = PreviewTheme
             Left = 15
             Height = 240
             Top = 180
@@ -878,6 +959,7 @@ object AdminOperationsForm: TAdminOperationsForm
             TabOrder = 0
           end
           object TaskActions: TTyPanel
+            Controller = PreviewTheme
             Left = 15
             Height = 118
             Top = 432
@@ -889,6 +971,7 @@ object AdminOperationsForm: TAdminOperationsForm
             StyleClass = 'admin-white'
             TabOrder = 1
             object TaskNote: TTyEdit
+              Controller = PreviewTheme
               Left = 0
               Height = 36
               Top = 0
@@ -900,6 +983,7 @@ object AdminOperationsForm: TAdminOperationsForm
               TabOrder = 0
             end
             object TaskDecisionNote: TTyLabel
+              Controller = PreviewTheme
               Left = 0
               Height = 72
               Top = 0
@@ -913,6 +997,7 @@ object AdminOperationsForm: TAdminOperationsForm
               Visible = False
             end
             object RejectButton: TTyButton
+              Controller = PreviewTheme
               Left = 508
               Height = 36
               Top = 48
@@ -924,6 +1009,7 @@ object AdminOperationsForm: TAdminOperationsForm
               TabOrder = 1
             end
             object ApproveButton: TTyButton
+              Controller = PreviewTheme
               Left = 614
               Height = 36
               Top = 48
@@ -935,6 +1021,7 @@ object AdminOperationsForm: TAdminOperationsForm
               TabOrder = 2
             end
             object TaskFeedback: TTyLabel
+              Controller = PreviewTheme
               Left = 0
               Height = 25
               Top = 90
@@ -955,5 +1042,349 @@ object AdminOperationsForm: TAdminOperationsForm
     Filter = 'JSON definitions|*.json'
     left = 24
     top = 30
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'light'
+    StyleOverride =
+      '/* Generated from admin.tycss by sync_design_themes.py. */'#10 +
+      '/* TyControls Admin. Content surfaces and data colors are shared by both modes. */'#10 +
+      ':root {'#10 +
+      '  --accent: #245FC7;'#10 +
+      '  --on-accent: #FFFFFF;'#10 +
+      '  --accent-hover: lighten(--accent, 7%);'#10 +
+      '  --accent-active: darken(--accent, 12%);'#10 +
+      '  --focus-ring: lighten(--accent, 60%);'#10 +
+      '  --selection: lighten(--accent, 89%);'#10 +
+      '  --admin-accent-ink: darken(--accent, 9%);'#10 +
+      #10 +
+      '  --window: #F1F5F9;'#10 +
+      '  --surface: #FFFFFF;'#10 +
+      '  --surface-chrome: #F6F8FB;'#10 +
+      '  --surface-hover: #F2F7FF;'#10 +
+      '  --surface-active: #E8F0FE;'#10 +
+      '  --surface-sunk: #EDF3FA;'#10 +
+      '  --surface-track: var(--surface-sunk);'#10 +
+      '  --surface-listitem-hover: var(--surface-hover);'#10 +
+      '  --surface-caption-hover: var(--surface-hover);'#10 +
+      '  --surface-caption-active: var(--surface-active);'#10 +
+      '  --border: #DCE5F0;'#10 +
+      '  --input-bg: var(--surface);'#10 +
+      '  --input-border: #CBD8E8;'#10 +
+      '  --input-border-hover: lighten(--accent, 46%);'#10 +
+      '  --menu-popup-bg: var(--input-bg);'#10 +
+      '  --form-bg: var(--window);'#10 +
+      '  --titlebar-bg: var(--surface);'#10 +
+      '  --on-titlebar: #314966;'#10 +
+      '  --on-surface: #172D49;'#10 +
+      '  --muted: #586F8C;'#10 +
+      '  --admin-secondary-ink: #405876;'#10 +
+      '  --admin-disabled-ink: #8493A7;'#10 +
+      '  --admin-nav-icon: #4F709A;'#10 +
+      '  --success: #087863;'#10 +
+      '  --admin-error: #B22E3A;'#10 +
+      #10 +
+      '  --admin-banner-bg: #143557;'#10 +
+      '  --admin-banner-ink: #FFFFFF;'#10 +
+      '  --admin-banner-meta: #CDDEF5;'#10 +
+      '  --admin-chart-axis: #A7BBD3;'#10 +
+      '  --admin-tooltip-bg: #173455;'#10 +
+      '  --admin-tooltip-ink: #FFFFFF;'#10 +
+      '  --admin-progress-track: #E6EDF7;'#10 +
+      '  --admin-status-enabled: #E2F5EC;'#10 +
+      '  --admin-status-disabled: #F0F3F7;'#10 +
+      '  --admin-blue-tint: #EAF1FF;'#10 +
+      '  --admin-blue-ink: #245FC7;'#10 +
+      '  --admin-teal-tint: #DFF5EF;'#10 +
+      '  --admin-teal-ink: #087863;'#10 +
+      '  --admin-violet-tint: #F0EBFB;'#10 +
+      '  --admin-violet-ink: #704EB9;'#10 +
+      '  --admin-amber-tint: #FFF1DB;'#10 +
+      '  --admin-amber-ink: #9E5F0C;'#10 +
+      #10 +
+      '  /* TyCSS font sizes are points. At 96 PPI, 10pt is about 13px. */'#10 +
+      '  --admin-body-size: 10;'#10 +
+      '  --admin-meta-size: 9;'#10 +
+      '  --admin-section-size: 13;'#10 +
+      '  --admin-heading-size: 16;'#10 +
+      '  --admin-nav-group-height: 31px;'#10 +
+      '  --admin-nav-item-height: 34px;'#10 +
+      '  --admin-nav-icon-size: 16px;'#10 +
+      '  --admin-nav-indent: 18px;'#10 +
+      '  --grid-header-bg: #F2F6FB;'#10 +
+      '  --grid-header-color: #3F5876;'#10 +
+      '  --grid-header-font-size: var(--admin-meta-size);'#10 +
+      '  --grid-header-font-weight: 600;'#10 +
+      '  --grid-header-separator-height: 0%;'#10 +
+      '  --grid-line-color: #E5EDF5;'#10 +
+      '  --grid-line-extend: columns;'#10 +
+      '  --grid-selected-bg: var(--selection);'#10 +
+      '  --grid-selected-color: var(--on-surface);'#10 +
+      '  --grid-hover-bg: var(--surface-hover);'#10 +
+      '  --chart-donut-hole: 67;'#10 +
+      '  --channel-1: #2D6ED7;'#10 +
+      '  --channel-2: #19A48E;'#10 +
+      '  --channel-3: #8065CC;'#10 +
+      '  --channel-4: #E6AB4B;'#10 +
+      '}'#10 +
+      #10 +
+      '@mode dark {'#10 +
+      '  :root {'#10 +
+      '    --accent: #8AB7FC;'#10 +
+      '    --on-accent: #102033;'#10 +
+      '    --focus-ring: var(--accent);'#10 +
+      '    --selection: darken(--accent, 70%);'#10 +
+      '    --admin-accent-ink: var(--accent);'#10 +
+      #10 +
+      '    --window: #101B2A;'#10 +
+      '    --surface: #172639;'#10 +
+      '    --surface-chrome: #1C2D42;'#10 +
+      '    --surface-hover: #253A50;'#10 +
+      '    --surface-active: #29415B;'#10 +
+      '    --surface-sunk: #111E2E;'#10 +
+      '    --border: #334962;'#10 +
+      '    --input-bg: #1B2C40;'#10 +
+      '    --input-border: #415874;'#10 +
+      '    --input-border-hover: darken(--accent, 20%);'#10 +
+      '    --scroll-handle: #425B77;'#10 +
+      '    --scroll-handle-hover: #5E7A9A;'#10 +
+      '    --titlebar-bg: #142235;'#10 +
+      '    --on-titlebar: #E2EDF9;'#10 +
+      '    --on-surface: #EAF2FC;'#10 +
+      '    --muted: #9FB4CE;'#10 +
+      '    --admin-secondary-ink: #BCCFE5;'#10 +
+      '    --admin-disabled-ink: #8298B4;'#10 +
+      '    --admin-nav-icon: #9BB7D7;'#10 +
+      '    --success: #83DBC0;'#10 +
+      '    --admin-error: #FDA8AB;'#10 +
+      '    --danger: #F07480;'#10 +
+      #10 +
+      '    --admin-banner-bg: #203C60;'#10 +
+      '    --admin-banner-meta: #C3D7F1;'#10 +
+      '    --admin-chart-axis: #4B6480;'#10 +
+      '    --admin-tooltip-bg: #314B69;'#10 +
+      '    --admin-tooltip-ink: #EDF5FF;'#10 +
+      '    --admin-progress-track: #2A4059;'#10 +
+      '    --admin-status-enabled: #22463E;'#10 +
+      '    --admin-status-disabled: #2C3D53;'#10 +
+      '    --admin-blue-tint: #243E65;'#10 +
+      '    --admin-blue-ink: #A4C7FF;'#10 +
+      '    --admin-teal-tint: #21483F;'#10 +
+      '    --admin-teal-ink: #85DCC1;'#10 +
+      '    --admin-violet-tint: #3E345E;'#10 +
+      '    --admin-violet-ink: #CFBCFF;'#10 +
+      '    --admin-amber-tint: #503D29;'#10 +
+      '    --admin-amber-ink: #FFD096;'#10 +
+      #10 +
+      '    --grid-header-bg: #1D3148;'#10 +
+      '    --grid-header-color: #C5D7ED;'#10 +
+      '    --grid-line-color: #2B4057;'#10 +
+      '    --channel-1: #77AAFA;'#10 +
+      '    --channel-2: #55C8AF;'#10 +
+      '    --channel-3: #AF94F4;'#10 +
+      '    --channel-4: #EDBA66;'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyTitleBar { background: var(--titlebar-bg); color: var(--on-titlebar); }'#10 +
+      'TyTitleBar.admin-chrome { font-size: var(--admin-body-size); font-weight: 600; }'#10 +
+      'TyButton.chrome-appearance {'#10 +
+      '  background: alpha(#FFFFFF, 0);'#10 +
+      '  color: var(--on-titlebar);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 5px;'#10 +
+      '  padding: 2px;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:hover { background: var(--surface-hover); }'#10 +
+      'TyButton.chrome-appearance:focus {'#10 +
+      '  background: var(--surface-hover);'#10 +
+      '  outline: 0px transparent;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:active { background: var(--surface-active); }'#10 +
+      'TyComboBox.chrome-appearance {'#10 +
+      '  background: var(--surface-chrome);'#10 +
+      '  color: var(--on-titlebar);'#10 +
+      '  border: 1px solid var(--border);'#10 +
+      '  border-radius: 5px;'#10 +
+      '  font-size: var(--admin-meta-size);'#10 +
+      '  padding: 2px 7px;'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:hover {'#10 +
+      '  background: var(--surface-hover);'#10 +
+      '  border-color: var(--input-border-hover);'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:focus {'#10 +
+      '  border-color: var(--accent);'#10 +
+      '  outline: 2px var(--focus-ring);'#10 +
+      '}'#10 +
+      #10 +
+      'TyPanel.admin-white, TyListGroupPanel.admin-sider { background: var(--surface); border-width: 0; pad' +
+      'ding: 0; }'#10 +
+      'TyPanel.admin-canvas { background: var(--window); border-width: 0; padding: 0; }'#10 +
+      'TyPanel.admin-edge { background: var(--border); border-width: 0; padding: 0; }'#10 +
+      'TyPanel.brand-mark { background: var(--accent); border-width: 0; border-radius: 8px; padding: 0; }'#10 +
+      'TyPanel.icon-blue { background: var(--admin-blue-tint); border-width: 0; border-radius: 10px; paddin' +
+      'g: 0; }'#10 +
+      'TyPanel.icon-teal { background: var(--admin-teal-tint); border-width: 0; border-radius: 10px; paddin' +
+      'g: 0; }'#10 +
+      'TyPanel.icon-violet { background: var(--admin-violet-tint); border-width: 0; border-radius: 10px; pa' +
+      'dding: 0; }'#10 +
+      'TyPanel.icon-amber { background: var(--admin-amber-tint); border-width: 0; border-radius: 10px; padd' +
+      'ing: 0; }'#10 +
+      #10 +
+      'TyListGroupHeader.admin-sider { color: var(--muted); font-size: var(--admin-meta-size); font-weight:' +
+      ' 600; padding: 0 13px; }'#10 +
+      'TyListGroupHeader.admin-sider:hover, TyListGroupHeader.admin-sider:selected { color: var(--on-surfac' +
+      'e); }'#10 +
+      'TyListGroupItem.admin-sider { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); ' +
+      'border-radius: 6px; padding: 0 13px; }'#10 +
+      'TyListGroupItem.admin-sider:hover { background: var(--surface-hover); }'#10 +
+      'TyListGroupItem.admin-sider:active { background: var(--selection); color: var(--admin-accent-ink); f' +
+      'ont-weight: 600; }'#10 +
+      #10 +
+      'TyPageControl.admin-pages { background: var(--surface); border-width: 0; border-radius: 0; padding: ' +
+      '0 0 0 14px; }'#10 +
+      'TyTabSheet.admin-page { background: var(--window); border-width: 0; padding: 0; }'#10 +
+      'TyTab { background: var(--surface-chrome); color: var(--muted); padding: 0 11px; font-size: var(--ad' +
+      'min-body-size); border-radius: 6px 6px 0 0; }'#10 +
+      'TyTab:hover { background: var(--surface-hover); color: var(--admin-secondary-ink); }'#10 +
+      'TyTab:active { background: var(--selection); color: var(--admin-accent-ink); font-weight: 600; }'#10 +
+      'TyBreadcrumb.admin-crumb { background: none; color: var(--muted); padding: 3px 2px; }'#10 +
+      'TyBreadcrumbItem.admin-crumb { color: var(--muted); font-size: var(--admin-body-size); padding: 0 5p' +
+      'x; }'#10 +
+      'TyBreadcrumbItem.admin-crumb:hover { color: var(--admin-accent-ink); }'#10 +
+      'TyBreadcrumbItem.admin-crumb:selected { color: var(--on-surface); font-weight: 600; }'#10 +
+      #10 +
+      'TyLabel.brand-name { color: var(--on-surface); font-size: var(--admin-section-size); font-weight: 70' +
+      '0; }'#10 +
+      'TyLabel.page-heading { color: var(--on-surface); font-size: var(--admin-heading-size); font-weight: ' +
+      '700; }'#10 +
+      'TyLabel.help-text { color: var(--muted); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.card-title { color: var(--on-surface); font-size: var(--admin-section-size); font-weight: 70' +
+      '0; }'#10 +
+      'TyLabel.metric-label { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); font-we' +
+      'ight: 600; }'#10 +
+      'TyLabel.metric-value { color: var(--on-surface); font-size: 22; font-weight: 700; }'#10 +
+      'TyLabel.metric-delta { color: var(--success); font-size: var(--admin-meta-size); font-weight: 700; }' +
+      #10 +
+      'TyLabel.banner-title { color: var(--admin-banner-ink); font-size: 18; font-weight: 700; }'#10 +
+      'TyLabel.banner-note { color: var(--admin-banner-meta); font-size: var(--admin-body-size); }'#10 +
+      'TyLabel.banner-date { color: var(--admin-banner-ink); font-size: 11; font-weight: 600; }'#10 +
+      'TyLabel.banner-caption { color: var(--admin-banner-meta); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.legend-caption { color: var(--admin-secondary-ink); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.legend-value { color: var(--on-surface); font-size: var(--admin-body-size); font-weight: 700' +
+      '; }'#10 +
+      'TyLabel.action-message { color: var(--success); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.field-label { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); font-wei' +
+      'ght: 600; }'#10 +
+      'TyLabel.field-error { color: var(--admin-error); font-size: var(--admin-body-size); }'#10 +
+      #10 +
+      'TyCard.admin-card { background: var(--surface); border-color: var(--border); border-width: 1px; bord' +
+      'er-radius: 10px; padding: 0; }'#10 +
+      'TyCard.admin-card:hover { border-color: var(--border); }'#10 +
+      'TyCard.overview-banner { background: var(--admin-banner-bg); border-width: 0; border-radius: 10px; p' +
+      'adding: 0; }'#10 +
+      'TyChart.admin-chart { background: var(--surface); color: var(--muted); border-color: var(--admin-cha' +
+      'rt-axis); border-width: 0; padding: 0; font-size: var(--admin-body-size); }'#10 +
+      'TyChartTooltip { background: var(--admin-tooltip-bg); color: var(--admin-tooltip-ink); border-width:' +
+      ' 0; border-radius: 6px; padding: 8px; font-size: var(--admin-body-size); }'#10 +
+      'TyChartSeries1 { background: var(--channel-1); }'#10 +
+      'TyChartSeries2 { background: var(--channel-2); }'#10 +
+      'TyChartSeries3 { background: var(--channel-3); }'#10 +
+      'TyChartSeries4 { background: var(--channel-4); }'#10 +
+      #10 +
+      'TySegmented.admin-range { background: var(--surface-sunk); border-width: 0; border-radius: 7px; }'#10 +
+      'TySegmentedItem.admin-range { color: var(--muted); font-size: var(--admin-meta-size); border-radius:' +
+      ' 5px; padding: 2px 6px; }'#10 +
+      'TySegmentedItem.admin-range:hover { background: var(--surface-hover); }'#10 +
+      'TySegmentedItem.admin-range:selected { background: var(--surface); color: var(--admin-accent-ink); f' +
+      'ont-weight: 600; }'#10 +
+      #10 +
+      'TyEdit.global-search { background: var(--surface-chrome); border-color: var(--border); border-width:' +
+      ' 1px; border-radius: 6px; padding: 4px 10px; color: var(--on-surface); font-size: var(--admin-body-s' +
+      'ize); }'#10 +
+      'TyEdit.global-search:hover, TyEdit.global-search:focus { border-color: var(--accent); }'#10 +
+      'TyEdit.admin-field, TyComboBox.admin-field { background: var(--input-bg); color: var(--on-surface); ' +
+      'border-color: var(--input-border); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-siz' +
+      'e: var(--admin-body-size); }'#10 +
+      'TyEdit.admin-field:hover, TyComboBox.admin-field:hover { border-color: var(--input-border-hover); }'#10 +
+      'TyEdit.admin-field:focus, TyComboBox.admin-field:focus { border-color: var(--accent); outline: 2px v' +
+      'ar(--focus-ring); }'#10 +
+      'TyButton.admin-primary { background: var(--accent); color: var(--on-accent); border-color: var(--acc' +
+      'ent); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin-body-size); fo' +
+      'nt-weight: 600; }'#10 +
+      'TyButton.admin-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }' +
+      #10 +
+      'TyButton.admin-primary:active { background: var(--accent-active); }'#10 +
+      'TyButton.admin-primary:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-quiet { background: var(--surface); color: var(--admin-secondary-ink); border-color: ' +
+      'var(--input-border); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin' +
+      '-body-size); }'#10 +
+      'TyButton.admin-quiet:hover { background: var(--surface-hover); border-color: var(--input-border-hove' +
+      'r); }'#10 +
+      'TyButton.admin-quiet:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-quiet:disabled { color: var(--admin-disabled-ink); border-color: var(--border); backg' +
+      'round: var(--surface-chrome); }'#10 +
+      'TyButton.admin-selection { background: none; color: var(--admin-accent-ink); border-width: 0; border' +
+      '-radius: 5px; padding: 2px 5px; font-size: var(--admin-meta-size); }'#10 +
+      'TyButton.admin-selection:hover { background: var(--surface-hover); }'#10 +
+      'TyButton.admin-selection:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-selection:disabled { color: var(--admin-disabled-ink); background: none; }'#10 +
+      #10 +
+      'TyGrid.admin-grid { background: var(--surface); color: var(--on-surface); border-width: 0; font-size' +
+      ': var(--admin-body-size); }'#10 +
+      'TyGridCell.admin-grid { font-size: var(--admin-body-size); padding: 2px 8px; }'#10 +
+      'TyGridButton.admin-grid { background: none; color: var(--admin-accent-ink); border-width: 0; border-' +
+      'radius: 5px; font-size: var(--admin-meta-size); }'#10 +
+      'TyGridButton.admin-grid:hover { background: var(--surface-hover); color: var(--admin-accent-ink); }'#10 +
+      'TyGridButton.admin-grid:active { background: var(--selection); }'#10 +
+      #10 +
+      'TyTreeView.admin-tree, TyListBox.admin-grants {'#10 +
+      '  background: var(--surface);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '}'#10 +
+      'TyListBox.admin-inbox {'#10 +
+      '  background: var(--surface-chrome);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 6px;'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '}'#10 +
+      'TyListBox.admin-inbox:focus, TyListBox.admin-grants:focus { outline: 0px transparent; }'#10 +
+      'TyListItem.admin-grants { padding: 2px 6px; font-size: var(--admin-meta-size); }'#10 +
+      'TyListItem.admin-grants:selected { background: var(--selection); color: var(--admin-accent-ink); }'#10 +
+      #10 +
+      'TyPaginationItem.admin-pages { background: var(--surface); border-width: 1px; border-color: var(--bo' +
+      'rder); border-radius: 5px; color: var(--admin-secondary-ink); font-size: var(--admin-meta-size); pad' +
+      'ding: 2px 6px; }'#10 +
+      'TyPaginationItem.admin-pages:hover { border-color: var(--input-border-hover); color: var(--admin-acc' +
+      'ent-ink); }'#10 +
+      'TyPaginationItem.admin-pages:selected { background: var(--accent); border-color: var(--accent); colo' +
+      'r: var(--on-accent); }'#10 +
+      'TyPaginationItem.admin-pages:disabled { color: var(--admin-disabled-ink); border-color: var(--border' +
+      '); }'#10 +
+      #10 +
+      'TyScrollBox.overview-scroll, TyScrollContent.overview-scroll {'#10 +
+      '  background: var(--window);'#10 +
+      '  border-width: 0;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      'TyProgressBar.overview-progress {'#10 +
+      '  background: var(--admin-progress-track);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 4px;'#10 +
+      '}'#10 +
+      'TyCheckBox.overview-task {'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      ':root { --font-size-base: var(--admin-body-size); --font-size-sm: var(--admin-meta-size); --font-siz' +
+      'e-title: var(--admin-section-size); --listgroup-header-height: var(--admin-nav-group-height); --list' +
+      'group-item-height: var(--admin-nav-item-height); --listgroup-icon-size: var(--admin-nav-icon-size); ' +
+      '--listgroup-item-indent: var(--admin-nav-indent); }'#10
+    Left = 216
+    Top = 8
   end
 end

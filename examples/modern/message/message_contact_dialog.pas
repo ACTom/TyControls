@@ -8,10 +8,12 @@ uses
   Classes, SysUtils, Forms, Controls, LCLType, LazUTF8,
   tyControls.Form, tyControls.Panel, tyControls.TyLabel, tyControls.Button,
   tyControls.Edit, tyControls.GlyphButtons, tyControls.CheckBox,
-  tyControls.PageControl, tyControls.TabSheet, tyControls.Icons.Lucide, message_data;
+  tyControls.PageControl, tyControls.TabSheet, tyControls.Icons.Lucide, message_data,
+  tyControls.Controller;
 
 type
   TMessageContactDialog = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowBar: TTyTitleBar;
     Footer: TTyPanel;
     FooterRule: TTyPanel;
@@ -64,12 +66,13 @@ type
     function EditNote(const AName, ACurrent: string; out AUpdated: string): Boolean;
     function EditPermissions(const AName: string; ACurrent: Boolean; out AUpdated: Boolean): Boolean;
     function OpenProfile(const AContact: TContact; const AIdentity, ANote, AGroups: string): Boolean;
+    procedure AfterConstruction; override;
   end;
 
 implementation
 
 uses
-  tyControls.Controller;
+  modern_design_theme;
 
 {$R *.lfm}
 
@@ -210,6 +213,12 @@ begin
   ProfileGroups.Caption := PlainCaption(AGroups);
   ActiveControl := CancelButton;
   Result := ShowModal = mrOK;
+end;
+
+procedure TMessageContactDialog.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

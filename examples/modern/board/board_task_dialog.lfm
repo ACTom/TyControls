@@ -1,4 +1,5 @@
 object BoardTaskDialog: TBoardTaskDialog
+  Controller = PreviewTheme
   Left = 0
   Top = 0
   Width = 552
@@ -13,6 +14,7 @@ object BoardTaskDialog: TBoardTaskDialog
   TitleBar = WindowBar
   TitleHeight = 38
   object WindowBar: TTyTitleBar
+    Controller = PreviewTheme
     Left = 0
     Top = 0
     Width = 552
@@ -23,6 +25,7 @@ object BoardTaskDialog: TBoardTaskDialog
     ShowMaximize = False
   end
   object EditorBody: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Top = 38
     Width = 552
@@ -31,6 +34,7 @@ object BoardTaskDialog: TBoardTaskDialog
     StyleClass = 'editor-body'
     TabOrder = 0
     object NameLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 22
       Top = 16
       Width = 500
@@ -39,6 +43,7 @@ object BoardTaskDialog: TBoardTaskDialog
       StyleClass = 'field-label'
     end
     object NameEdit: TTyEdit
+      Controller = PreviewTheme
       Left = 22
       Top = 40
       Width = 508
@@ -47,6 +52,7 @@ object BoardTaskDialog: TBoardTaskDialog
       OnChange = NameChanged
     end
     object DetailsLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 22
       Top = 90
       Width = 500
@@ -55,6 +61,7 @@ object BoardTaskDialog: TBoardTaskDialog
       StyleClass = 'field-label'
     end
     object DetailsEdit: TTyMemo
+      Controller = PreviewTheme
       Left = 22
       Top = 114
       Width = 508
@@ -64,6 +71,7 @@ object BoardTaskDialog: TBoardTaskDialog
       WordWrap = True
     end
     object StatusLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 22
       Top = 214
       Width = 155
@@ -72,6 +80,7 @@ object BoardTaskDialog: TBoardTaskDialog
       StyleClass = 'field-label'
     end
     object OwnerLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 195
       Top = 214
       Width = 155
@@ -80,6 +89,7 @@ object BoardTaskDialog: TBoardTaskDialog
       StyleClass = 'field-label'
     end
     object TagLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 368
       Top = 214
       Width = 155
@@ -88,6 +98,7 @@ object BoardTaskDialog: TBoardTaskDialog
       StyleClass = 'field-label'
     end
     object LanePicker: TTyComboBox
+      Controller = PreviewTheme
       Left = 22
       Top = 238
       Width = 162
@@ -96,6 +107,7 @@ object BoardTaskDialog: TBoardTaskDialog
       TabOrder = 2
     end
     object PersonPicker: TTyComboBox
+      Controller = PreviewTheme
       Left = 195
       Top = 238
       Width = 162
@@ -104,6 +116,7 @@ object BoardTaskDialog: TBoardTaskDialog
       TabOrder = 3
     end
     object TagPicker: TTyComboBox
+      Controller = PreviewTheme
       Left = 368
       Top = 238
       Width = 162
@@ -112,6 +125,7 @@ object BoardTaskDialog: TBoardTaskDialog
       TabOrder = 4
     end
     object ChecklistLabel: TTyLabel
+      Controller = PreviewTheme
       Left = 22
       Top = 288
       Width = 502
@@ -120,6 +134,7 @@ object BoardTaskDialog: TBoardTaskDialog
       StyleClass = 'field-label'
     end
     object Checklist: TTyCheckListBox
+      Controller = PreviewTheme
       Left = 22
       Top = 316
       Width = 508
@@ -130,6 +145,7 @@ object BoardTaskDialog: TBoardTaskDialog
     end
   end
   object FooterPanel: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Top = 472
     Width = 552
@@ -138,6 +154,7 @@ object BoardTaskDialog: TBoardTaskDialog
     StyleClass = 'footer'
     TabOrder = 1
     object CancelButton: TTyButton
+      Controller = PreviewTheme
       Left = 300
       Top = 15
       Width = 110
@@ -149,6 +166,7 @@ object BoardTaskDialog: TBoardTaskDialog
       TabOrder = 0
     end
     object SaveButton: TTyButton
+      Controller = PreviewTheme
       Left = 420
       Top = 15
       Width = 110
@@ -159,5 +177,106 @@ object BoardTaskDialog: TBoardTaskDialog
       ModalResult = 1
       TabOrder = 1
     end
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'light'
+    StyleOverride =
+      '/* Generated from board.tycss by sync_design_themes.py. */'#10 +
+      ':root {'#10 +
+      '  --accent: #A5AFF7;'#10 +
+      '  --surface: mix(#191920, var(--accent), 6%);'#10 +
+      '  --chrome: mix(#141419, var(--accent), 8%);'#10 +
+      '  --raised: mix(#202027, var(--accent), 10%);'#10 +
+      '  --field: mix(#1A1A22, var(--accent), 8%);'#10 +
+      '  --card: mix(#222228, var(--accent), 12%);'#10 +
+      '  --raised-hover: mix(var(--raised), var(--accent), 12%);'#10 +
+      '  --border: mix(var(--card), var(--accent), 14%);'#10 +
+      '  --drop: mix(var(--surface), var(--accent), 19%);'#10 +
+      '  --ink: #EFF0FA;'#10 +
+      '  --muted: #B6BACD;'#10 +
+      '  --on-accent: #182241;'#10 +
+      '  --design-fill: #433655;'#10 +
+      '  --design-ink: #E9CEF9;'#10 +
+      '  --content-fill: #303F55;'#10 +
+      '  --content-ink: #C9E0FE;'#10 +
+      '  --engineering-fill: #283F3A;'#10 +
+      '  --engineering-ink: #AFE1CF;'#10 +
+      '  --titlebar-bg: var(--chrome);'#10 +
+      '  --surface-chrome: var(--chrome);'#10 +
+      '  --surface-caption-hover: var(--raised-hover);'#10 +
+      '  --surface-caption-active: var(--drop);'#10 +
+      '  --on-surface: var(--ink);'#10 +
+      '  --focus-ring: var(--accent);'#10 +
+      '  --selection: alpha(var(--accent), 0.22);'#10 +
+      '  --scroll-handle: mix(var(--surface), var(--accent), 49%);'#10 +
+      '  --scroll-handle-hover: mix(var(--surface), var(--accent), 67%);'#10 +
+      '}'#10 +
+      '@mode light {'#10 +
+      '  :root {'#10 +
+      '    --accent: #4E59AD;'#10 +
+      '    --surface: mix(#FBFBFD, var(--accent), 5%);'#10 +
+      '    --chrome: mix(#FFFFFF, var(--accent), 7%);'#10 +
+      '    --raised: mix(#FFFFFF, var(--accent), 4%);'#10 +
+      '    --field: mix(#FFFFFF, var(--accent), 2%);'#10 +
+      '    --card: mix(#FFFFFF, var(--accent), 1%);'#10 +
+      '    --ink: #22243A;'#10 +
+      '    --muted: #586079;'#10 +
+      '    --on-accent: #FFFFFF;'#10 +
+      '    --design-fill: #EFE4F8;'#10 +
+      '    --design-ink: #694284;'#10 +
+      '    --content-fill: #E3ECFD;'#10 +
+      '    --content-ink: #31547E;'#10 +
+      '    --engineering-fill: #DFEFE9;'#10 +
+      '    --engineering-ink: #29624D;'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyForm, TyPanel { background: var(--surface); border-width: 0; padding: 0; }'#10 +
+      'TyPanel.footer { background: var(--chrome); }'#10 +
+      'TyPanel.rule { background: var(--border); }'#10 +
+      'TyTitleBar { background: var(--chrome); color: var(--ink); font-size: 11px; font-weight: 600; }'#10 +
+      'TyButton.chrome-toggle {'#10 +
+      '  background: alpha(#FFFFFF, 0); border-width: 0; border-radius: 6px; color: var(--ink); padding: 2p' +
+      'x;'#10 +
+      '}'#10 +
+      'TyButton.chrome-toggle:hover { background: var(--raised-hover); }'#10 +
+      'TyButton.chrome-toggle:focus { background: var(--raised-hover); outline: 0px transparent; }'#10 +
+      'TyComboBox.accent-picker { padding: 2px 8px; font-size: 10px; }'#10 +
+      'TyLabel, TyButton, TyComboBox, TyEdit, TyMemo, TyTitleBar { font-family: Segoe UI; }'#10 +
+      'TyLabel { color: var(--ink); padding: 0; font-size: 11px; }'#10 +
+      'TyLabel.title { font-size: 25px; font-weight: 600; }'#10 +
+      'TyLabel.muted { color: var(--muted); font-size: 10px; }'#10 +
+      'TyLabel.field-label { color: var(--muted); font-weight: 600; }'#10 +
+      'TyButton, TyComboBox, TyEdit, TyMemo {'#10 +
+      '  background: var(--field); color: var(--ink); border: 1px solid var(--border); border-radius: 8px;'#10 +
+      '  font-size: 11px; padding: 5px 10px;'#10 +
+      '}'#10 +
+      'TyTextHint { color: var(--muted); }'#10 +
+      'TyButton:hover, TyComboBox:hover { background: var(--raised-hover); }'#10 +
+      'TyButton:focus, TyComboBox:focus, TyEdit:focus, TyMemo:focus {'#10 +
+      '  border-color: var(--accent); outline: 1px var(--focus-ring);'#10 +
+      '}'#10 +
+      'TyButton.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); ' +
+      'font-weight: 600; }'#10 +
+      'TyButton.primary:hover { background: mix(var(--accent), var(--ink), 10%); }'#10 +
+      'TyButton.primary:disabled { background: var(--raised-hover); color: var(--muted); border-color: var(' +
+      '--border); }'#10 +
+      'TyGrid { background: var(--surface); border-width: 0; padding: 0; }'#10 +
+      'TyGrid.board:focus { outline: 0px transparent; }'#10 +
+      'TyGridSelectionFrame.board { background: transparent; border-color: transparent; color: transparent;' +
+      ' }'#10 +
+      'TyGridCell { background: var(--surface); color: var(--ink); }'#10 +
+      'TyGridCell:active, TyGridCell:selected { background: var(--surface); color: var(--ink); }'#10 +
+      'TyGridHeader, TyGridHeaderCell {'#10 +
+      '  background: var(--surface); color: var(--ink); border-width: 0;'#10 +
+      '  font-family: Segoe UI; font-size: 12px; font-weight: 600; padding: 3px 12px;'#10 +
+      '}'#10 +
+      'TyListBox { background: var(--field); color: var(--ink); border: 1px solid var(--border); border-rad' +
+      'ius: 7px; }'#10 +
+      'TyListItem { color: var(--ink); font-size: 11px; }'#10 +
+      'TyListItem:hover, TyListItem:active { background: var(--raised-hover); color: var(--ink); }'#10
+    Left = 216
+    Top = 8
   end
 end

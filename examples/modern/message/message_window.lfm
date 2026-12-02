@@ -1,4 +1,5 @@
 object MessageForm: TMessageForm
+  Controller = PreviewTheme
   Left = 0
   Top = 0
   Width = 1128
@@ -17,6 +18,7 @@ object MessageForm: TMessageForm
   OnDestroy = FormDestroy
   LCLVersion = '4.4.0.0'
   object WindowBar: TTyTitleBar
+    Controller = PreviewTheme
     Left = 0
     Top = 0
     Width = 1128
@@ -26,6 +28,7 @@ object MessageForm: TMessageForm
     ShowIcon = True
     TabOrder = 0
     object ThemeModeButton: TTyGlyphButton
+      Controller = PreviewTheme
       Left = 778
       Top = 4
       Width = 32
@@ -43,6 +46,7 @@ object MessageForm: TMessageForm
       OnClick = ToggleAppearance
     end
     object AccentPicker: TTyComboBox
+      Controller = PreviewTheme
       Left = 818
       Top = 4
       Width = 104
@@ -66,6 +70,7 @@ object MessageForm: TMessageForm
     end
   end
   object Surface: TTyPanel
+    Controller = PreviewTheme
     Left = 0
     Top = 36
     Width = 1128
@@ -73,6 +78,7 @@ object MessageForm: TMessageForm
     Align = alClient
     TabOrder = 1
     object NavigationRail: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Top = 0
       Width = 76
@@ -81,6 +87,7 @@ object MessageForm: TMessageForm
       TabOrder = 0
       StyleClass = 'rail'
       object LogoTile: TTyLabel
+        Controller = PreviewTheme
         Left = 20
         Top = 17
         Width = 36
@@ -89,6 +96,7 @@ object MessageForm: TMessageForm
         StyleClass = 'logo'
       end
       object LogoGlyph: TTyCharImage
+        Controller = PreviewTheme
         Left = 20
         Top = 17
         Width = 36
@@ -99,6 +107,7 @@ object MessageForm: TMessageForm
         GlyphSize = 21
       end
       object RailRule: TTyPanel
+        Controller = PreviewTheme
         Left = 20
         Top = 67
         Width = 36
@@ -106,6 +115,7 @@ object MessageForm: TMessageForm
         StyleClass = 'rule'
       end
       object ChatNav: TTyGlyphContainerButton
+        Controller = PreviewTheme
         Left = 5
         Top = 82
         Width = 66
@@ -122,6 +132,7 @@ object MessageForm: TMessageForm
         OnClick = NavigationClick
       end
       object ContactsNav: TTyGlyphContainerButton
+        Controller = PreviewTheme
         Left = 5
         Top = 140
         Width = 66
@@ -138,6 +149,7 @@ object MessageForm: TMessageForm
         OnClick = NavigationClick
       end
       object FavoritesNav: TTyGlyphContainerButton
+        Controller = PreviewTheme
         Left = 5
         Top = 198
         Width = 66
@@ -154,6 +166,7 @@ object MessageForm: TMessageForm
         OnClick = NavigationClick
       end
       object DiscoverNav: TTyGlyphContainerButton
+        Controller = PreviewTheme
         Left = 5
         Top = 256
         Width = 66
@@ -170,6 +183,7 @@ object MessageForm: TMessageForm
         OnClick = NavigationClick
       end
       object Account: TTyLabel
+        Controller = PreviewTheme
         Left = 19
         Top = 667
         Width = 38
@@ -184,6 +198,7 @@ object MessageForm: TMessageForm
       end
     end
     object Sidebar: TTyPanel
+      Controller = PreviewTheme
       Left = 76
       Top = 0
       Width = 318
@@ -192,6 +207,7 @@ object MessageForm: TMessageForm
       TabOrder = 1
       StyleClass = 'sidebar'
       object SidebarRule: TTyPanel
+        Controller = PreviewTheme
         Left = 317
         Top = 0
         Width = 1
@@ -200,6 +216,7 @@ object MessageForm: TMessageForm
         StyleClass = 'rule'
       end
       object SectionHeader: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Top = 0
         Width = 317
@@ -207,6 +224,7 @@ object MessageForm: TMessageForm
         Align = alTop
         StyleClass = 'sidebar'
         object SectionTitle: TTyLabel
+          Controller = PreviewTheme
           Left = 18
           Top = 11
           Width = 280
@@ -216,6 +234,7 @@ object MessageForm: TMessageForm
         end
       end
       object SearchPanel: TTyPanel
+        Controller = PreviewTheme
         Left = 0
         Top = 56
         Width = 317
@@ -224,6 +243,7 @@ object MessageForm: TMessageForm
         TabOrder = 0
         StyleClass = 'sidebar'
         object SearchEdit: TTyEdit
+          Controller = PreviewTheme
           Left = 17
           Top = 0
           Width = 283
@@ -235,6 +255,7 @@ object MessageForm: TMessageForm
           Anchors = [akLeft, akTop, akRight]
         end
         object SearchStatus: TTyLabel
+          Controller = PreviewTheme
           Left = 18
           Top = 40
           Width = 277
@@ -244,6 +265,7 @@ object MessageForm: TMessageForm
         end
       end
       object SidebarPages: TTyPageControl
+        Controller = PreviewTheme
         Left = 0
         Top = 123
         Width = 317
@@ -255,6 +277,7 @@ object MessageForm: TMessageForm
         TabOrder = 1
         TabStop = False
         object SessionPage: TTyTabSheet
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 317
@@ -262,6 +285,7 @@ object MessageForm: TMessageForm
           Caption = 'Chats'
           StyleClass = 'sidebar'
           object SessionScroll: TTyScrollBox
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 317
@@ -270,12 +294,14 @@ object MessageForm: TMessageForm
             TabOrder = 0
             StyleClass = 'sidebar'
             object SessionViewport: TTyScrollContent
+              Controller = PreviewTheme
               Left = 1
               Top = 1
               Width = 315
               Height = 559
               StyleClass = 'sidebar'
               object SessionStack: TTyPanel
+                Controller = PreviewTheme
                 Left = 0
                 Top = 0
                 Width = 315
@@ -283,6 +309,7 @@ object MessageForm: TMessageForm
                 Align = alTop
                 StyleClass = 'sidebar'
                 object EmptySessions: TTyLabel
+                  Controller = PreviewTheme
                   Left = 18
                   Top = 3
                   Width = 240
@@ -296,6 +323,7 @@ object MessageForm: TMessageForm
           end
         end
         object ContactListPage: TTyTabSheet
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 317
@@ -303,6 +331,7 @@ object MessageForm: TMessageForm
           Caption = 'Contacts'
           StyleClass = 'sidebar'
           object ContactToolbar: TTyPanel
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 317
@@ -311,6 +340,7 @@ object MessageForm: TMessageForm
             TabOrder = 0
             StyleClass = 'sidebar'
             object ContactSearch: TTyEdit
+              Controller = PreviewTheme
               Left = 14
               Top = 19
               Width = 155
@@ -323,6 +353,7 @@ object MessageForm: TMessageForm
               TabOrder = 0
             end
             object ManageContactsButton: TTyGlyphButton
+              Controller = PreviewTheme
               Left = 178
               Top = 19
               Width = 124
@@ -338,6 +369,7 @@ object MessageForm: TMessageForm
               Anchors = [akRight, akTop]
             end
             object ContactToolbarRule: TTyPanel
+              Controller = PreviewTheme
               Left = 0
               Top = 72
               Width = 317
@@ -347,6 +379,7 @@ object MessageForm: TMessageForm
             end
           end
           object ContactList: TTyTreeView
+            Controller = PreviewTheme
             Left = 0
             Top = 73
             Width = 317
@@ -374,6 +407,7 @@ object MessageForm: TMessageForm
           end
         end
         object FavoriteFiltersPage: TTyTabSheet
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 317
@@ -381,6 +415,7 @@ object MessageForm: TMessageForm
           Caption = 'Favorites'
           StyleClass = 'sidebar'
           object FavoriteSearch: TTyEdit
+            Controller = PreviewTheme
             Left = 17
             Top = 3
             Width = 283
@@ -392,6 +427,7 @@ object MessageForm: TMessageForm
             TabOrder = 0
           end
           object FavoriteWriteNote: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 17
             Top = 49
             Width = 283
@@ -409,6 +445,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object FavoriteFilterRule: TTyPanel
+            Controller = PreviewTheme
             Left = 22
             Top = 186
             Width = 273
@@ -417,6 +454,7 @@ object MessageForm: TMessageForm
             StyleClass = 'rule'
           end
           object FavoriteAll: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 104
             Width = 296
@@ -434,6 +472,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object FavoriteRecent: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 144
             Width = 296
@@ -451,6 +490,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object FavoriteLinks: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 196
             Width = 296
@@ -468,6 +508,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object FavoritePhoto: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 234
             Width = 296
@@ -485,6 +526,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object FavoriteNoteFilter: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 272
             Width = 296
@@ -502,6 +544,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object FavoriteFile: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 310
             Width = 296
@@ -519,6 +562,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object FavoriteChat: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 348
             Width = 296
@@ -536,6 +580,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object FavoriteVoice: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 386
             Width = 296
@@ -553,6 +598,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object FavoriteLocation: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 424
             Width = 296
@@ -571,6 +617,7 @@ object MessageForm: TMessageForm
           end
         end
         object DiscoverFiltersPage: TTyTabSheet
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 317
@@ -578,6 +625,7 @@ object MessageForm: TMessageForm
           Caption = 'Discover'
           StyleClass = 'sidebar'
           object DiscoverMoments: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 3
             Width = 296
@@ -595,6 +643,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object DiscoverChannels: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 49
             Width = 296
@@ -612,6 +661,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object DiscoverSearch: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 95
             Width = 296
@@ -629,6 +679,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object DiscoverGames: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 141
             Width = 296
@@ -646,6 +697,7 @@ object MessageForm: TMessageForm
             Alignment = taLeftJustify
           end
           object DiscoverMiniApps: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 10
             Top = 187
             Width = 296
@@ -666,6 +718,7 @@ object MessageForm: TMessageForm
       end
     end
     object WorkspacePages: TTyPageControl
+      Controller = PreviewTheme
       Left = 394
       Top = 0
       Width = 734
@@ -676,12 +729,14 @@ object MessageForm: TMessageForm
       TabOrder = 2
       TabStop = False
       object ThreadPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Top = 0
         Width = 734
         Height = 694
         Caption = 'Chats'
         object ThreadHeader: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 734
@@ -690,6 +745,7 @@ object MessageForm: TMessageForm
           TabOrder = 0
           StyleClass = 'header'
           object ChatAvatar: TTyLabel
+            Controller = PreviewTheme
             Left = 24
             Top = 13
             Width = 36
@@ -700,6 +756,7 @@ object MessageForm: TMessageForm
             StyleClass = 'avatar-sage'
           end
           object ChatName: TTyLabel
+            Controller = PreviewTheme
             Left = 72
             Top = 9
             Width = 260
@@ -708,6 +765,7 @@ object MessageForm: TMessageForm
             StyleClass = 'heading'
           end
           object ChatHandle: TTyLabel
+            Controller = PreviewTheme
             Left = 72
             Top = 34
             Width = 270
@@ -716,6 +774,7 @@ object MessageForm: TMessageForm
             StyleClass = 'small'
           end
           object DetailsButton: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 619
             Top = 15
             Width = 91
@@ -730,6 +789,7 @@ object MessageForm: TMessageForm
             Anchors = [akTop, akRight]
           end
           object ThreadHeaderRule: TTyPanel
+            Controller = PreviewTheme
             Left = 0
             Top = 63
             Width = 734
@@ -739,6 +799,7 @@ object MessageForm: TMessageForm
           end
         end
         object ComposerBox: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 586
           Width = 734
@@ -747,6 +808,7 @@ object MessageForm: TMessageForm
           TabOrder = 2
           StyleClass = 'composer'
           object ComposerRule: TTyPanel
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 734
@@ -755,6 +817,7 @@ object MessageForm: TMessageForm
             StyleClass = 'rule'
           end
           object Composer: TTyMemo
+            Controller = PreviewTheme
             Left = 24
             Top = 12
             Width = 686
@@ -768,6 +831,7 @@ object MessageForm: TMessageForm
             TabOrder = 0
           end
           object ComposerHint: TTyLabel
+            Controller = PreviewTheme
             Left = 25
             Top = 72
             Width = 212
@@ -776,6 +840,7 @@ object MessageForm: TMessageForm
             StyleClass = 'small'
           end
           object SendButton: TTyGlyphButton
+            Controller = PreviewTheme
             Left = 609
             Top = 66
             Width = 101
@@ -793,6 +858,7 @@ object MessageForm: TMessageForm
           end
         end
         object ChatScroll: TTyScrollBox
+          Controller = PreviewTheme
           Left = 0
           Top = 64
           Width = 734
@@ -800,11 +866,13 @@ object MessageForm: TMessageForm
           Align = alClient
           TabOrder = 1
           object ChatViewport: TTyScrollContent
+            Controller = PreviewTheme
             Left = 1
             Top = 1
             Width = 732
             Height = 520
             object ChatStack: TTyPanel
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 732
@@ -815,12 +883,14 @@ object MessageForm: TMessageForm
         end
       end
       object ContactPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Top = 0
         Width = 734
         Height = 694
         Caption = 'Contacts'
         object ContactScroll: TTyScrollBox
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 734
@@ -828,11 +898,13 @@ object MessageForm: TMessageForm
           Align = alClient
           TabOrder = 0
           object ContactViewport: TTyScrollContent
+            Controller = PreviewTheme
             Left = 1
             Top = 1
             Width = 732
             Height = 692
             object ContactContent: TTyPanel
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 732
@@ -840,11 +912,13 @@ object MessageForm: TMessageForm
               Align = alTop
               OnResize = ContactContentResize
               object ContactProfile: TTyPanel
+                Controller = PreviewTheme
                 Left = 137
                 Top = 48
                 Width = 458
                 Height = 544
                 object ContactHero: TTyPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 458
@@ -852,6 +926,7 @@ object MessageForm: TMessageForm
                   Align = alTop
                   TabOrder = 0
                   object ContactAvatar: TTyLabel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 5
                     Width = 65
@@ -864,6 +939,7 @@ object MessageForm: TMessageForm
                     StyleOverride = 'font-size: 24px;'
                   end
                   object ContactName: TTyLabel
+                    Controller = PreviewTheme
                     Left = 83
                     Top = 8
                     Width = 320
@@ -873,6 +949,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'profile-title'
                   end
                   object ContactHandle: TTyLabel
+                    Controller = PreviewTheme
                     Left = 83
                     Top = 43
                     Width = 315
@@ -882,6 +959,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'metadata'
                   end
                   object ContactMoreButton: TTyGlyphButton
+                    Controller = PreviewTheme
                     Left = 421
                     Top = 9
                     Width = 37
@@ -899,6 +977,7 @@ object MessageForm: TMessageForm
                     Anchors = [akRight, akTop]
                   end
                   object ContactDetail: TTyLabel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 79
                     Width = 458
@@ -910,6 +989,7 @@ object MessageForm: TMessageForm
                   end
                 end
                 object ContactFriendSection: TTyPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 124
                   Width = 458
@@ -917,6 +997,7 @@ object MessageForm: TMessageForm
                   Align = alTop
                   TabOrder = 1
                   object ContactFriendRule: TTyPanel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 0
                     Width = 458
@@ -925,6 +1006,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'rule'
                   end
                   object ContactFriendHeading: TTyLabel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 12
                     Width = 458
@@ -934,6 +1016,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'profile-heading'
                   end
                   object ContactNoteLabel: TTyLabel
+                    Controller = PreviewTheme
                     Left = 1
                     Top = 46
                     Width = 110
@@ -943,6 +1026,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'metadata'
                   end
                   object ContactNoteButton: TTyGlyphButton
+                    Controller = PreviewTheme
                     Left = 112
                     Top = 43
                     Width = 346
@@ -960,6 +1044,7 @@ object MessageForm: TMessageForm
                     GlyphLayout = glRight
                   end
                   object ContactPermissionsLabel: TTyLabel
+                    Controller = PreviewTheme
                     Left = 1
                     Top = 87
                     Width = 110
@@ -969,6 +1054,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'metadata'
                   end
                   object ContactPermissionsButton: TTyGlyphButton
+                    Controller = PreviewTheme
                     Left = 112
                     Top = 83
                     Width = 346
@@ -987,6 +1073,7 @@ object MessageForm: TMessageForm
                   end
                 end
                 object ContactMomentsSection: TTyPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 252
                   Width = 458
@@ -994,6 +1081,7 @@ object MessageForm: TMessageForm
                   Align = alTop
                   TabOrder = 2
                   object ContactMomentsRule: TTyPanel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 0
                     Width = 458
@@ -1002,6 +1090,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'rule'
                   end
                   object ContactMomentsHeading: TTyLabel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 11
                     Width = 458
@@ -1011,6 +1100,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'profile-heading'
                   end
                   object ContactMomentPhoto: TTyImage
+                    Controller = PreviewTheme
                     Left = 1
                     Top = 42
                     Width = 63
@@ -1022,6 +1112,7 @@ object MessageForm: TMessageForm
                     Visible = False
                   end
                   object ContactMomentSummary: TTyLabel
+                    Controller = PreviewTheme
                     Left = 75
                     Top = 42
                     Width = 285
@@ -1031,6 +1122,7 @@ object MessageForm: TMessageForm
                 StyleClass = 'profile-moment'
                   end
                   object ContactMomentsButton: TTyGlyphButton
+                    Controller = PreviewTheme
                     Left = 369
                     Top = 46
                     Width = 89
@@ -1048,6 +1140,7 @@ object MessageForm: TMessageForm
                   end
                 end
                 object ContactMore: TTyPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 356
                   Width = 458
@@ -1055,6 +1148,7 @@ object MessageForm: TMessageForm
                   Align = alTop
                   TabOrder = 3
                   object ContactMoreRule: TTyPanel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 0
                     Width = 458
@@ -1063,6 +1157,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'rule'
                   end
                   object ContactMoreHeading: TTyLabel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 11
                     Width = 458
@@ -1072,6 +1167,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'profile-heading'
                   end
                   object ContactSourceLabel: TTyLabel
+                    Controller = PreviewTheme
                     Left = 1
                     Top = 45
                     Width = 118
@@ -1081,6 +1177,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'metadata'
                   end
                   object ContactSourceValue: TTyLabel
+                    Controller = PreviewTheme
                     Left = 119
                     Top = 45
                     Width = 337
@@ -1089,6 +1186,7 @@ object MessageForm: TMessageForm
                     Caption = 'Met in a group chat'
                   end
                   object ContactAddedLabel: TTyLabel
+                    Controller = PreviewTheme
                     Left = 1
                     Top = 77
                     Width = 118
@@ -1098,6 +1196,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'metadata'
                   end
                   object ContactAddedValue: TTyLabel
+                    Controller = PreviewTheme
                     Left = 119
                     Top = 77
                     Width = 337
@@ -1107,6 +1206,7 @@ object MessageForm: TMessageForm
                   end
                 end
                 object ContactActions: TTyPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 467
                   Width = 458
@@ -1114,6 +1214,7 @@ object MessageForm: TMessageForm
                   Align = alTop
                   TabOrder = 4
                   object ContactActionsRule: TTyPanel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 0
                     Width = 458
@@ -1122,6 +1223,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'rule'
                   end
                   object StartChatButton: TTyGlyphContainerButton
+                    Controller = PreviewTheme
                     Left = 74
                     Top = 15
                     Width = 94
@@ -1137,6 +1239,7 @@ object MessageForm: TMessageForm
                     Spacing = 4
                   end
                   object ContactVoiceButton: TTyGlyphContainerButton
+                    Controller = PreviewTheme
                     Left = 181
                     Top = 15
                     Width = 94
@@ -1152,6 +1255,7 @@ object MessageForm: TMessageForm
                     Spacing = 4
                   end
                   object ContactVideoButton: TTyGlyphContainerButton
+                    Controller = PreviewTheme
                     Left = 288
                     Top = 15
                     Width = 94
@@ -1167,6 +1271,7 @@ object MessageForm: TMessageForm
                     Spacing = 4
                   end
                   object ContactServiceButton: TTyGlyphButton
+                    Controller = PreviewTheme
                     Left = 145
                     Top = 18
                     Width = 168
@@ -1184,12 +1289,14 @@ object MessageForm: TMessageForm
                 end
               end
               object ContactOverview: TTyPanel
+                Controller = PreviewTheme
                 Left = 137
                 Top = 48
                 Width = 458
                 Height = 224
                 Visible = False
                 object ContactOverviewTitle: TTyLabel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 4
                   Width = 458
@@ -1199,6 +1306,7 @@ object MessageForm: TMessageForm
                   StyleClass = 'profile-title'
                 end
                 object ContactOverviewRule: TTyPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 54
                   Width = 458
@@ -1207,6 +1315,7 @@ object MessageForm: TMessageForm
                   StyleClass = 'rule'
                 end
                 object ContactOverviewText: TTyLabel
+                  Controller = PreviewTheme
                   Left = 1
                   Top = 68
                   Width = 456
@@ -1216,6 +1325,7 @@ object MessageForm: TMessageForm
                   Layout = tlTop
                 end
                 object ContactOverviewAction: TTyGlyphButton
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 132
                   Width = 144
@@ -1236,12 +1346,14 @@ object MessageForm: TMessageForm
         end
       end
       object FavoritesPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Top = 0
         Width = 734
         Height = 694
         Caption = 'Favorites'
         object FavoritesHeader: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 734
@@ -1249,6 +1361,7 @@ object MessageForm: TMessageForm
           Align = alTop
           StyleClass = 'header'
           object FavoritesHeaderTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 26
             Top = 9
             Width = 682
@@ -1258,6 +1371,7 @@ object MessageForm: TMessageForm
             StyleClass = 'heading'
           end
           object FavoritesHeaderSubtitle: TTyLabel
+            Controller = PreviewTheme
             Left = 26
             Top = 38
             Width = 682
@@ -1266,6 +1380,7 @@ object MessageForm: TMessageForm
             StyleClass = 'small'
           end
           object FavoritesHeaderRule: TTyPanel
+            Controller = PreviewTheme
             Left = 0
             Top = 65
             Width = 734
@@ -1275,6 +1390,7 @@ object MessageForm: TMessageForm
           end
         end
         object FavoriteScroll: TTyScrollBox
+          Controller = PreviewTheme
           Left = 0
           Top = 66
           Width = 734
@@ -1282,17 +1398,20 @@ object MessageForm: TMessageForm
           Align = alClient
           TabOrder = 1
           object FavoriteViewport: TTyScrollContent
+            Controller = PreviewTheme
             Left = 1
             Top = 1
             Width = 732
             Height = 626
             object FavoriteContent: TTyPanel
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 732
               Height = 60
               Align = alTop
               object FavoriteStack: TTyPanel
+                Controller = PreviewTheme
                 Left = 0
                 Top = 0
                 Width = 732
@@ -1300,6 +1419,7 @@ object MessageForm: TMessageForm
                 Align = alTop
               end
               object FavoriteEmpty: TTyLabel
+                Controller = PreviewTheme
                 Left = 26
                 Top = 22
                 Width = 680
@@ -1313,6 +1433,7 @@ object MessageForm: TMessageForm
           end
         end
         object FavoriteNoteEditor: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 66
           Width = 734
@@ -1321,6 +1442,7 @@ object MessageForm: TMessageForm
           TabOrder = 2
           Visible = False
           object FavoriteNoteHint: TTyLabel
+            Controller = PreviewTheme
             Left = 26
             Top = 14
             Width = 682
@@ -1330,6 +1452,7 @@ object MessageForm: TMessageForm
             StyleClass = 'metadata'
           end
           object FavoriteNoteMemo: TTyMemo
+            Controller = PreviewTheme
             Left = 26
             Top = 44
             Width = 682
@@ -1340,6 +1463,7 @@ object MessageForm: TMessageForm
             TabOrder = 0
           end
           object FavoriteNoteCancel: TTyButton
+            Controller = PreviewTheme
             Left = 522
             Top = 575
             Width = 86
@@ -1353,6 +1477,7 @@ object MessageForm: TMessageForm
             Tag = 0
           end
           object FavoriteNoteSave: TTyButton
+            Controller = PreviewTheme
             Left = 618
             Top = 575
             Width = 90
@@ -1369,12 +1494,14 @@ object MessageForm: TMessageForm
         end
       end
       object DiscoverPage: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Top = 0
         Width = 734
         Height = 694
         Caption = 'Discover'
         object DiscoverHeader: TTyPanel
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 734
@@ -1382,6 +1509,7 @@ object MessageForm: TMessageForm
           Align = alTop
           StyleClass = 'header'
           object DiscoverHeaderTitle: TTyLabel
+            Controller = PreviewTheme
             Left = 26
             Top = 9
             Width = 682
@@ -1391,6 +1519,7 @@ object MessageForm: TMessageForm
             StyleClass = 'heading'
           end
           object DiscoverHeaderRule: TTyPanel
+            Controller = PreviewTheme
             Left = 0
             Top = 53
             Width = 734
@@ -1400,6 +1529,7 @@ object MessageForm: TMessageForm
           end
         end
         object DiscoverPages: TTyPageControl
+          Controller = PreviewTheme
           Left = 0
           Top = 54
           Width = 734
@@ -1410,12 +1540,14 @@ object MessageForm: TMessageForm
           TabOrder = 1
           TabStop = False
           object MomentsPage: TTyTabSheet
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 734
             Height = 604
             Caption = 'Moments'
             object MomentScroll: TTyScrollBox
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 734
@@ -1423,17 +1555,20 @@ object MessageForm: TMessageForm
               Align = alClient
               TabOrder = 0
               object MomentViewport: TTyScrollContent
+                Controller = PreviewTheme
                 Left = 1
                 Top = 1
                 Width = 732
                 Height = 604
                 object MomentContent: TTyPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 732
                   Height = 270
                   Align = alTop
                   object MomentCoverPanel: TTyPanel
+                    Controller = PreviewTheme
                     Left = 24
                     Top = 18
                     Width = 684
@@ -1441,6 +1576,7 @@ object MessageForm: TMessageForm
                     Anchors = [akLeft, akTop, akRight]
                     StyleClass = 'poster'
                     object MomentCover: TTyImage
+                      Controller = PreviewTheme
                       Left = 0
                       Top = 0
                       Width = 684
@@ -1451,6 +1587,7 @@ object MessageForm: TMessageForm
                       OnResize = MomentCoverResize
                     end
                     object MomentCoverMissing: TTyLabel
+                      Controller = PreviewTheme
                       Left = 18
                       Top = 18
                       Width = 648
@@ -1461,6 +1598,7 @@ object MessageForm: TMessageForm
                       Visible = False
                     end
                     object MomentProfileName: TTyLabel
+                      Controller = PreviewTheme
                       Left = 491
                       Top = 188
                       Width = 130
@@ -1472,6 +1610,7 @@ object MessageForm: TMessageForm
                       Alignment = taCenter
                     end
                     object MomentProfileAvatar: TTyLabel
+                      Controller = PreviewTheme
                       Left = 628
                       Top = 183
                       Width = 44
@@ -1484,6 +1623,7 @@ object MessageForm: TMessageForm
                     end
                   end
                   object MomentStack: TTyPanel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 270
                     Width = 732
@@ -1495,18 +1635,21 @@ object MessageForm: TMessageForm
             end
           end
           object ChannelsPage: TTyTabSheet
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 734
             Height = 604
             Caption = 'Channels'
             object ChannelTabPanel: TTyPanel
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 734
               Height = 61
               Align = alTop
               object ChannelLive: TTyButton
+                Controller = PreviewTheme
                 Left = 24
                 Top = 14
                 Width = 72
@@ -1520,6 +1663,7 @@ object MessageForm: TMessageForm
                 Tag = 0
               end
               object ChannelFollowing: TTyButton
+                Controller = PreviewTheme
                 Left = 104
                 Top = 14
                 Width = 98
@@ -1533,6 +1677,7 @@ object MessageForm: TMessageForm
                 Tag = 1
               end
               object ChannelFriends: TTyButton
+                Controller = PreviewTheme
                 Left = 210
                 Top = 14
                 Width = 80
@@ -1546,6 +1691,7 @@ object MessageForm: TMessageForm
                 Tag = 2
               end
               object ChannelForYou: TTyButton
+                Controller = PreviewTheme
                 Left = 298
                 Top = 14
                 Width = 82
@@ -1560,6 +1706,7 @@ object MessageForm: TMessageForm
               end
             end
             object ChannelScroll: TTyScrollBox
+              Controller = PreviewTheme
               Left = 0
               Top = 61
               Width = 734
@@ -1567,17 +1714,20 @@ object MessageForm: TMessageForm
               Align = alClient
               TabOrder = 1
               object ChannelViewport: TTyScrollContent
+                Controller = PreviewTheme
                 Left = 1
                 Top = 1
                 Width = 732
                 Height = 543
                 object ChannelContent: TTyPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 732
                   Height = 457
                   Align = alTop
                   object ChannelPlayer: TTyPanel
+                    Controller = PreviewTheme
                     Left = 24
                     Top = 0
                     Width = 684
@@ -1585,6 +1735,7 @@ object MessageForm: TMessageForm
                     Anchors = [akLeft, akTop, akRight]
                     StyleClass = 'card'
                     object ChannelPoster: TTyImage
+                      Controller = PreviewTheme
                       Left = 0
                       Top = 0
                       Width = 684
@@ -1596,6 +1747,7 @@ object MessageForm: TMessageForm
                       Center = True
                     end
                     object ChannelMode: TTyLabel
+                      Controller = PreviewTheme
                       Left = 15
                       Top = 13
                       Width = 150
@@ -1607,6 +1759,7 @@ object MessageForm: TMessageForm
                       Alignment = taCenter
                     end
                     object ChannelMissingPhoto: TTyLabel
+                      Controller = PreviewTheme
                       Left = 15
                       Top = 56
                       Width = 638
@@ -1617,6 +1770,7 @@ object MessageForm: TMessageForm
                       Visible = False
                     end
                     object ChannelPlay: TTyGlyphButton
+                      Controller = PreviewTheme
                       Left = 15
                       Top = 197
                       Width = 132
@@ -1633,6 +1787,7 @@ object MessageForm: TMessageForm
                       GlyphSize = 16
                     end
                     object ChannelProgress: TTyProgressBar
+                      Controller = PreviewTheme
                       Left = 16
                       Top = 264
                       Width = 552
@@ -1643,6 +1798,7 @@ object MessageForm: TMessageForm
                       AnimationsEnabled = False
                     end
                     object ChannelTime: TTyLabel
+                      Controller = PreviewTheme
                       Left = 578
                       Top = 256
                       Width = 90
@@ -1653,6 +1809,7 @@ object MessageForm: TMessageForm
                       Alignment = taRightJustify
                     end
                     object ChannelTitle: TTyLabel
+                      Controller = PreviewTheme
                       Left = 16
                       Top = 290
                       Width = 652
@@ -1661,6 +1818,7 @@ object MessageForm: TMessageForm
                       StyleClass = 'heading'
                     end
                     object ChannelPresenter: TTyLabel
+                      Controller = PreviewTheme
                       Left = 16
                       Top = 319
                       Width = 652
@@ -1669,6 +1827,7 @@ object MessageForm: TMessageForm
                       StyleClass = 'metadata'
                     end
                     object ChannelDetails: TTyLabel
+                      Controller = PreviewTheme
                       Left = 16
                       Top = 344
                       Width = 652
@@ -1677,6 +1836,7 @@ object MessageForm: TMessageForm
                       WordWrap = True
                     end
                     object ChannelFollow: TTyGlyphButton
+                      Controller = PreviewTheme
                       Left = 16
                       Top = 380
                       Width = 110
@@ -1693,6 +1853,7 @@ object MessageForm: TMessageForm
                       GlyphSize = 16
                     end
                     object ChannelLike: TTyGlyphButton
+                      Controller = PreviewTheme
                       Left = 134
                       Top = 380
                       Width = 104
@@ -1710,6 +1871,7 @@ object MessageForm: TMessageForm
                     end
                   end
                   object ChannelEmpty: TTyLabel
+                    Controller = PreviewTheme
                     Left = 26
                     Top = 22
                     Width = 680
@@ -1724,18 +1886,21 @@ object MessageForm: TMessageForm
             end
           end
           object DiscoverSearchPage: TTyTabSheet
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 734
             Height = 604
             Caption = 'Search'
             object DiscoverSearchBar: TTyPanel
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 734
               Height = 65
               Align = alTop
               object DiscoverSearchEdit: TTyEdit
+                Controller = PreviewTheme
                 Left = 24
                 Top = 14
                 Width = 562
@@ -1747,6 +1912,7 @@ object MessageForm: TMessageForm
                 TabOrder = 0
               end
               object DiscoverSearchButton: TTyGlyphButton
+                Controller = PreviewTheme
                 Left = 596
                 Top = 14
                 Width = 114
@@ -1764,6 +1930,7 @@ object MessageForm: TMessageForm
               end
             end
             object DiscoverResultScroll: TTyScrollBox
+              Controller = PreviewTheme
               Left = 0
               Top = 65
               Width = 734
@@ -1771,17 +1938,20 @@ object MessageForm: TMessageForm
               Align = alClient
               TabOrder = 1
               object DiscoverResultViewport: TTyScrollContent
+                Controller = PreviewTheme
                 Left = 1
                 Top = 1
                 Width = 732
                 Height = 539
                 object DiscoverResultContent: TTyPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 732
                   Height = 56
                   Align = alTop
                   object DiscoverResultStack: TTyPanel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 0
                     Width = 732
@@ -1789,6 +1959,7 @@ object MessageForm: TMessageForm
                     Align = alTop
                   end
                   object DiscoverSearchEmpty: TTyLabel
+                    Controller = PreviewTheme
                     Left = 26
                     Top = 16
                     Width = 680
@@ -1803,12 +1974,14 @@ object MessageForm: TMessageForm
             end
           end
           object GamesPage: TTyTabSheet
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 734
             Height = 604
             Caption = 'Games'
             object GameScroll: TTyScrollBox
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 734
@@ -1816,11 +1989,13 @@ object MessageForm: TMessageForm
               Align = alClient
               TabOrder = 0
               object GameViewport: TTyScrollContent
+                Controller = PreviewTheme
                 Left = 1
                 Top = 1
                 Width = 732
                 Height = 604
                 object GameStack: TTyPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 732
@@ -1830,6 +2005,7 @@ object MessageForm: TMessageForm
               end
             end
             object GamePlayPanel: TTyPanel
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 734
@@ -1838,6 +2014,7 @@ object MessageForm: TMessageForm
               TabOrder = 1
               Visible = False
               object GameBack: TTyGlyphButton
+                Controller = PreviewTheme
                 Left = 24
                 Top = 16
                 Width = 136
@@ -1854,6 +2031,7 @@ object MessageForm: TMessageForm
                 GlyphSize = 16
               end
               object GameTitle: TTyLabel
+                Controller = PreviewTheme
                 Left = 26
                 Top = 70
                 Width = 682
@@ -1862,6 +2040,7 @@ object MessageForm: TMessageForm
                 StyleClass = 'title'
               end
               object GameQuestion: TTyLabel
+                Controller = PreviewTheme
                 Left = 26
                 Top = 109
                 Width = 682
@@ -1870,6 +2049,7 @@ object MessageForm: TMessageForm
                 WordWrap = True
               end
               object GameChoice0: TTyButton
+                Controller = PreviewTheme
                 Left = 24
                 Top = 162
                 Width = 310
@@ -1884,6 +2064,7 @@ object MessageForm: TMessageForm
                 Alignment = taLeftJustify
               end
               object GameChoice1: TTyButton
+                Controller = PreviewTheme
                 Left = 24
                 Top = 208
                 Width = 310
@@ -1898,6 +2079,7 @@ object MessageForm: TMessageForm
                 Alignment = taLeftJustify
               end
               object GameChoice2: TTyButton
+                Controller = PreviewTheme
                 Left = 24
                 Top = 254
                 Width = 310
@@ -1912,6 +2094,7 @@ object MessageForm: TMessageForm
                 Alignment = taLeftJustify
               end
               object GameFeedback: TTyLabel
+                Controller = PreviewTheme
                 Left = 26
                 Top = 311
                 Width = 682
@@ -1920,6 +2103,7 @@ object MessageForm: TMessageForm
                 StyleClass = 'metadata'
               end
             object GamePhoto: TTyImage
+              Controller = PreviewTheme
               Left = 24
               Top = 350
               Width = 340
@@ -1933,12 +2117,14 @@ object MessageForm: TMessageForm
             end
           end
           object MiniAppsPage: TTyTabSheet
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 734
             Height = 604
             Caption = 'Mini apps'
             object MiniAppsScroll: TTyScrollBox
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 734
@@ -1946,17 +2132,20 @@ object MessageForm: TMessageForm
               Align = alClient
               TabOrder = 0
               object MiniAppsViewport: TTyScrollContent
+                Controller = PreviewTheme
                 Left = 1
                 Top = 1
                 Width = 732
                 Height = 604
                 object MiniAppsContent: TTyPanel
+                  Controller = PreviewTheme
                   Left = 0
                   Top = 0
                   Width = 732
                   Height = 360
                   Align = alTop
                   object MiniRecentTitle: TTyLabel
+                    Controller = PreviewTheme
                     Left = 26
                     Top = 14
                     Width = 680
@@ -1966,6 +2155,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'heading'
                   end
                   object MiniRecentEmpty: TTyLabel
+                    Controller = PreviewTheme
                     Left = 26
                     Top = 49
                     Width = 680
@@ -1975,6 +2165,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'small'
                   end
                   object MiniRecentStack: TTyPanel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 47
                     Width = 732
@@ -1982,6 +2173,7 @@ object MessageForm: TMessageForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object MiniRecommendedTitle: TTyLabel
+                    Controller = PreviewTheme
                     Left = 26
                     Top = 87
                     Width = 680
@@ -1991,6 +2183,7 @@ object MessageForm: TMessageForm
                     StyleClass = 'heading'
                   end
                   object MiniRecommendedStack: TTyPanel
+                    Controller = PreviewTheme
                     Left = 0
                     Top = 122
                     Width = 732
@@ -2023,5 +2216,347 @@ object MessageForm: TMessageForm
     Filter = 'PDF files|*.pdf'
     DefaultExt = 'pdf'
     Options = [ofOverwritePrompt, ofPathMustExist]
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'dark'
+    StyleOverride =
+      '/* Generated from message.tycss by sync_design_themes.py. */'#10 +
+      '/* Tint neutral surfaces with the selected accent, using more color for messages and selection. */'#10 +
+      ':root {'#10 +
+      '  --accent: #89CFB6;'#10 +
+      '  --surface: mix(#121212, var(--accent), 8%);'#10 +
+      '  --rail: mix(#0D0D0D, var(--accent), 8%);'#10 +
+      '  --sidebar: mix(#181818, var(--accent), 10%);'#10 +
+      '  --header: mix(#1A1A1A, var(--accent), 7%);'#10 +
+      '  --raised: mix(#202020, var(--accent), 10%);'#10 +
+      '  --raised-hover: mix(var(--raised), var(--accent), 7%);'#10 +
+      '  --field: mix(#1D1D1D, var(--accent), 8%);'#10 +
+      '  --border: mix(var(--raised), var(--accent), 10%);'#10 +
+      '  --on-surface: mix(#F4F4F4, var(--accent), 9%);'#10 +
+      '  --muted: mix(#B1B1B1, var(--accent), 21%);'#10 +
+      '  --on-accent: mix(#151515, var(--accent), 12%);'#10 +
+      '  --selected: mix(var(--sidebar), var(--accent), 18%);'#10 +
+      '  --message-in: mix(var(--raised), var(--accent), 4%);'#10 +
+      '  --message-out: mix(var(--surface), var(--accent), 29%);'#10 +
+      '  --on-outgoing: var(--on-surface);'#10 +
+      '  --unread-fill: mix(var(--surface), var(--accent), 34%);'#10 +
+      '  --unread-ink: var(--on-surface);'#10 +
+      '  --scroll-handle: mix(var(--rail), var(--accent), 51%);'#10 +
+      '  --scroll-handle-hover: mix(var(--scroll-handle), var(--accent), 24%);'#10 +
+      '  --field-hover-border: mix(var(--border), var(--accent), 22%);'#10 +
+      '  --accent-hover: lighten(var(--accent), 8%);'#10 +
+      '  --accent-active: darken(var(--accent), 8%);'#10 +
+      '  --primary-disabled-fill: var(--raised);'#10 +
+      '  --primary-disabled-border: var(--border);'#10 +
+      '  --primary-disabled-ink: var(--muted);'#10 +
+      '  --document-fill: mix(var(--raised), var(--accent), 8%);'#10 +
+      '  --document-ink: #F1D4A7;'#10 +
+      '  --photo-overlay-fill: mix(var(--rail), var(--accent), 10%);'#10 +
+      '  --photo-overlay-ink: var(--on-surface);'#10 +
+      '  --logo-fill: mix(var(--rail), var(--accent), 21%);'#10 +
+      '  --avatar-sage-fill: #426357;'#10 +
+      '  --avatar-sage-ink: #E2F6E8;'#10 +
+      '  --avatar-amber-fill: #6C523E;'#10 +
+      '  --avatar-amber-ink: #FFE8C9;'#10 +
+      '  --avatar-blue-fill: #3B5768;'#10 +
+      '  --avatar-blue-ink: #E1F1FA;'#10 +
+      '  --avatar-rose-fill: #654D57;'#10 +
+      '  --avatar-rose-ink: #F9E4EC;'#10 +
+      '  --avatar-gold-fill: #65593A;'#10 +
+      '  --avatar-gold-ink: #F5EBBF;'#10 +
+      '  --avatar-violet-fill: #514763;'#10 +
+      '  --avatar-violet-ink: #F0E8FF;'#10 +
+      '  --avatar-sky-fill: #3F6064;'#10 +
+      '  --avatar-sky-ink: #DEF5F2;'#10 +
+      '  --avatar-self-fill: var(--logo-fill);'#10 +
+      '  --selection: alpha(var(--accent), 0.33);'#10 +
+      '  --focus-ring: var(--accent);'#10 +
+      '  --titlebar-bg: var(--rail);'#10 +
+      '  --chrome-bar-bg: var(--rail);'#10 +
+      '  --surface-caption-hover: var(--raised);'#10 +
+      '  --surface-caption-active: var(--selected);'#10 +
+      '  --badge-inset: 12px;'#10 +
+      '}'#10 +
+      #10 +
+      '@mode light {'#10 +
+      '  :root {'#10 +
+      '    --accent: #236B57;'#10 +
+      '    --surface: mix(#FDFDFD, var(--accent), 4%);'#10 +
+      '    --rail: mix(#F5F5F5, var(--accent), 10%);'#10 +
+      '    --sidebar: mix(#FAFAFA, var(--accent), 9%);'#10 +
+      '    --header: mix(#FAFAFA, var(--accent), 5%);'#10 +
+      '    --raised: mix(#FAFAFA, var(--accent), 10%);'#10 +
+      '    --field: mix(#FFFFFF, var(--accent), 3%);'#10 +
+      '    --on-surface: mix(#222222, var(--accent), 16%);'#10 +
+      '    --muted: mix(#545454, var(--accent), 21%);'#10 +
+      '    --on-accent: #FFFFFF;'#10 +
+      '    --selected: mix(#FFFFFF, var(--accent), 16%);'#10 +
+      '    --message-in: mix(var(--surface), var(--accent), 7%);'#10 +
+      '    --message-out: mix(var(--surface), var(--accent), 19%);'#10 +
+      '    --unread-fill: var(--accent);'#10 +
+      '    --unread-ink: var(--on-accent);'#10 +
+      '    --scroll-handle: mix(var(--rail), var(--accent), 80%);'#10 +
+      '    --accent-hover: darken(var(--accent), 7%);'#10 +
+      '    --accent-active: darken(var(--accent), 13%);'#10 +
+      '    --document-ink: #765124;'#10 +
+      '    --photo-overlay-fill: mix(var(--field), var(--accent), 8%);'#10 +
+      '    --logo-fill: mix(var(--rail), var(--accent), 6%);'#10 +
+      '    --avatar-sage-fill: #D7E8DF;'#10 +
+      '    --avatar-sage-ink: #285244;'#10 +
+      '    --avatar-amber-fill: #F0E3D5;'#10 +
+      '    --avatar-amber-ink: #734C2B;'#10 +
+      '    --avatar-blue-fill: #DBE9F0;'#10 +
+      '    --avatar-blue-ink: #35596C;'#10 +
+      '    --avatar-rose-fill: #F2E0E7;'#10 +
+      '    --avatar-rose-ink: #79485C;'#10 +
+      '    --avatar-gold-fill: #F0E8D3;'#10 +
+      '    --avatar-gold-ink: #655225;'#10 +
+      '    --avatar-violet-fill: #E9E2F2;'#10 +
+      '    --avatar-violet-ink: #5D4B7B;'#10 +
+      '    --avatar-sky-fill: #D8ECEC;'#10 +
+      '    --avatar-sky-ink: #2C6164;'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyForm { background: var(--surface); border-radius: 12px; }'#10 +
+      'TyTitleBar { background: var(--rail); color: var(--on-surface); font-size: 12px; font-weight: 600; }' +
+      #10 +
+      'TyButton.chrome-appearance {'#10 +
+      '  background: alpha(#FFFFFF, 0);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 6px;'#10 +
+      '  padding: 2px;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:hover { background: var(--raised-hover); }'#10 +
+      'TyButton.chrome-appearance:focus {'#10 +
+      '  background: var(--raised-hover);'#10 +
+      '  outline: 0px transparent;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:active { background: var(--selected); }'#10 +
+      'TyComboBox.chrome-appearance {'#10 +
+      '  background: var(--raised);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border: 1px solid var(--border);'#10 +
+      '  border-radius: 6px;'#10 +
+      '  font-size: 10px;'#10 +
+      '  padding: 2px 7px;'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:hover {'#10 +
+      '  background: var(--raised-hover);'#10 +
+      '  border-color: var(--field-hover-border);'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:focus {'#10 +
+      '  border-color: var(--accent);'#10 +
+      '  outline: 1px var(--focus-ring);'#10 +
+      '}'#10 +
+      #10 +
+      'TyPanel, TyPageControl, TyTabSheet, TyScrollBox, TyScrollContent, TyImage, TyListBox {'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 0;'#10 +
+      '  padding: 0;'#10 +
+      '  background: var(--surface);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '}'#10 +
+      'TyScrollBox { --scrollbox-bars: vertical; }'#10 +
+      'TyPanel.rail { background: var(--rail); }'#10 +
+      'TyPanel.sidebar, TyPageControl.sidebar, TyTabSheet.sidebar,'#10 +
+      'TyScrollBox.sidebar, TyScrollContent.sidebar, TyListBox.sidebar { background: var(--sidebar); }'#10 +
+      'TyPanel.header, TyPanel.composer { background: var(--header); }'#10 +
+      'TyPanel.rule { background: var(--border); }'#10 +
+      'TyPanel.card { background: var(--raised); border-radius: 12px; }'#10 +
+      'TyPanel.incoming { background: var(--message-in); border-radius: 11px; }'#10 +
+      'TyPanel.outgoing { background: var(--message-out); border-radius: 11px; }'#10 +
+      'TyImage.photo { background: var(--rail); border-radius: 9px; }'#10 +
+      #10 +
+      'TyLabel, TyEdit, TyMemo, TyButton, TyComboBox, TyGlyphContainerButton, TyListBox, TyListItem, TyTitl' +
+      'eBar {'#10 +
+      '  font-family: Segoe UI;'#10 +
+      '}'#10 +
+      'TyLabel { color: var(--on-surface); font-size: 12px; padding: 0; }'#10 +
+      'TyLabel.title { font-size: 19px; font-weight: 600; }'#10 +
+      'TyLabel.heading { font-size: 16px; font-weight: 600; }'#10 +
+      'TyLabel.name, TyLabel.session-title { font-size: 11px; font-weight: 600; }'#10 +
+      'TyLabel.small, TyLabel.session-preview { color: var(--muted); font-size: 10px; }'#10 +
+      'TyLabel.session-time { color: var(--muted); font-size: 9px; }'#10 +
+      'TyCharImage.accent { color: var(--accent); }'#10 +
+      'TyLabel.outgoing-text { color: var(--on-outgoing); }'#10 +
+      'TyLabel.avatar-sage, TyLabel.avatar-amber, TyLabel.avatar-blue, TyLabel.avatar-rose,'#10 +
+      'TyLabel.avatar-gold, TyLabel.avatar-violet, TyLabel.avatar-sky, TyLabel.avatar-me {'#10 +
+      '  border-radius: 9px;'#10 +
+      '  font-size: 14px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyLabel.avatar-sage   { background: var(--avatar-sage-fill); color: var(--avatar-sage-ink); }'#10 +
+      'TyLabel.avatar-amber  { background: var(--avatar-amber-fill); color: var(--avatar-amber-ink); }'#10 +
+      'TyLabel.avatar-blue   { background: var(--avatar-blue-fill); color: var(--avatar-blue-ink); }'#10 +
+      'TyLabel.avatar-rose   { background: var(--avatar-rose-fill); color: var(--avatar-rose-ink); }'#10 +
+      'TyLabel.avatar-gold   { background: var(--avatar-gold-fill); color: var(--avatar-gold-ink); }'#10 +
+      'TyLabel.avatar-violet { background: var(--avatar-violet-fill); color: var(--avatar-violet-ink); }'#10 +
+      'TyLabel.avatar-sky    { background: var(--avatar-sky-fill); color: var(--avatar-sky-ink); }'#10 +
+      'TyLabel.avatar-me     { background: var(--avatar-self-fill); color: var(--accent); }'#10 +
+      'TyLabel.logo { background: var(--logo-fill); color: var(--accent); border-radius: 12px; }'#10 +
+      'TyCharImage.document { color: var(--document-ink); }'#10 +
+      #10 +
+      'TyButton, TyGlyphContainerButton {'#10 +
+      '  background: var(--raised);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-color: var(--border);'#10 +
+      '  border-width: 1px;'#10 +
+      '  border-radius: 8px;'#10 +
+      '  padding: 4px 10px;'#10 +
+      '  font-size: 11px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyButton:hover, TyGlyphContainerButton:hover { background: var(--raised-hover); }'#10 +
+      'TyButton:focus, TyGlyphContainerButton:focus { outline: 1px var(--focus-ring); }'#10 +
+      'TyButton:active, TyGlyphContainerButton:active { background: var(--selected); }'#10 +
+      #10 +
+      'TyButton.primary {'#10 +
+      '  background: var(--accent);'#10 +
+      '  border-color: var(--accent);'#10 +
+      '  color: var(--on-accent);'#10 +
+      '  font-weight: 700;'#10 +
+      '}'#10 +
+      'TyButton.primary:hover { background: var(--accent-hover); }'#10 +
+      'TyButton.primary:active { background: var(--accent-active); }'#10 +
+      'TyButton.primary:disabled {'#10 +
+      '  background: var(--primary-disabled-fill);'#10 +
+      '  border-color: var(--primary-disabled-border);'#10 +
+      '  color: var(--primary-disabled-ink);'#10 +
+      '}'#10 +
+      #10 +
+      'TyGlyphContainerButton.nav {'#10 +
+      '  background: var(--rail);'#10 +
+      '  color: var(--muted);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 8px;'#10 +
+      '  padding: 3px;'#10 +
+      '  font-size: 10px;'#10 +
+      '}'#10 +
+      'TyGlyphContainerButton.nav:hover { background: var(--raised); color: var(--on-surface); }'#10 +
+      'TyGlyphContainerButton.nav:selected, TyGlyphContainerButton.nav:active {'#10 +
+      '  background: var(--selected);'#10 +
+      '  color: var(--accent);'#10 +
+      '}'#10 +
+      #10 +
+      'TyButton.session, TyButton.filter {'#10 +
+      '  background: var(--sidebar);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 9px;'#10 +
+      '}'#10 +
+      'TyButton.session:hover, TyButton.filter:hover { background: var(--raised); }'#10 +
+      'TyButton.session:selected, TyButton.session:active, TyButton.filter:selected, TyButton.filter:active' +
+      ' {'#10 +
+      '  background: var(--selected);'#10 +
+      '  color: var(--accent);'#10 +
+      '}'#10 +
+      'TyButton.link {'#10 +
+      '  background: alpha(var(--surface), 0);'#10 +
+      '  color: var(--accent);'#10 +
+      '  border-width: 0;'#10 +
+      '  padding: 3px 8px;'#10 +
+      '}'#10 +
+      'TyButton.link:hover, TyButton.link:selected { background: var(--selected); }'#10 +
+      'TyButton.attachment { background: var(--raised); border-radius: 9px; }'#10 +
+      'TyButton.attachment:hover { background: var(--raised-hover); border-color: var(--accent); }'#10 +
+      #10 +
+      'TyEdit, TyMemo {'#10 +
+      '  background: var(--field);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-color: var(--border);'#10 +
+      '  border-width: 1px;'#10 +
+      '  border-radius: 8px;'#10 +
+      '  padding: 6px 10px;'#10 +
+      '  font-size: 11px;'#10 +
+      '}'#10 +
+      'TyEdit:hover, TyMemo:hover { border-color: var(--field-hover-border); }'#10 +
+      'TyEdit:focus, TyMemo:focus { border-color: var(--accent); outline: 1px var(--focus-ring); }'#10 +
+      'TyTextHint { color: var(--muted); }'#10 +
+      #10 +
+      'TyListBox { font-size: 12px; }'#10 +
+      'TyListItem { color: var(--on-surface); }'#10 +
+      'TyListItem:hover { background: var(--raised); }'#10 +
+      'TyListItem:active { background: var(--selected); color: var(--on-surface); }'#10 +
+      #10 +
+      'TyBadge {'#10 +
+      '  background: var(--unread-fill);'#10 +
+      '  color: var(--unread-ink);'#10 +
+      '  font-size: 9px;'#10 +
+      '  font-weight: 600;'#10 +
+      '  padding: 1px 4px;'#10 +
+      '}'#10 +
+      #10 +
+      'TyButton.saved-row, TyPanel.moment-card, TyPanel.discovery-row {'#10 +
+      '  background: var(--raised);'#10 +
+      '  border-radius: 10px;'#10 +
+      '}'#10 +
+      'TyButton.saved-row { border-width: 0; padding: 0; }'#10 +
+      'TyButton.saved-row:hover { background: var(--raised-hover); }'#10 +
+      'TyPanel.document-thumb { background: var(--document-fill); border-radius: 8px; }'#10 +
+      'TyPanel.poster { background: var(--rail); border-radius: 9px; }'#10 +
+      #10 +
+      'TyLabel.row-title { font-size: 13px; font-weight: 600; }'#10 +
+      'TyLabel.metadata, TyLabel.comment { color: var(--muted); font-size: 11px; }'#10 +
+      'TyLabel.comment { color: var(--accent); }'#10 +
+      'TyLabel.cover-profile {'#10 +
+      '  background: var(--photo-overlay-fill);'#10 +
+      '  color: var(--photo-overlay-ink);'#10 +
+      '  border-radius: 8px;'#10 +
+      '  font-size: 11px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyLabel.feedback-good { color: var(--accent); }'#10 +
+      'TyLabel.feedback-retry { color: var(--document-ink); }'#10 +
+      #10 +
+      'TyButton.secondary:selected, TyButton.chip:selected, TyButton.choice:selected {'#10 +
+      '  background: var(--selected);'#10 +
+      '  color: var(--accent);'#10 +
+      '  border-color: var(--accent);'#10 +
+      '}'#10 +
+      'TyButton.chip { background: var(--surface); border-radius: 16px; }'#10 +
+      'TyMemo.preview { background: var(--surface); }'#10 +
+      'TyProgressBar.playback {'#10 +
+      '  background: var(--border);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 4px;'#10 +
+      '}'#10 +
+      #10 +
+      'TyTreeView.contact-list {'#10 +
+      '  background: var(--sidebar);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 0;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      'TyTreeView.contact-list:focus { outline: 0px transparent; }'#10 +
+      'TyTreeNode { background: alpha(var(--sidebar), 0); color: var(--on-surface); border-radius: 0; }'#10 +
+      'TyTreeNode:hover { background: var(--raised); }'#10 +
+      'TyTreeNode:selected { background: var(--selected); color: var(--on-surface); }'#10 +
+      'TyButton.contact-manage { font-size: 10px; padding: 4px 6px; }'#10 +
+      #10 +
+      'TyLabel.profile-title { font-size: 21px; font-weight: 600; }'#10 +
+      'TyLabel.profile-heading { font-size: 13px; font-weight: 600; }'#10 +
+      'TyLabel.profile-bio { color: var(--muted); }'#10 +
+      'TyLabel.profile-moment { color: var(--muted); font-size: 10px; }'#10 +
+      'TyButton.profile-value, TyButton.profile-overflow, TyGlyphContainerButton.profile-action {'#10 +
+      '  background: alpha(var(--surface), 0);'#10 +
+      '  border-width: 0;'#10 +
+      '}'#10 +
+      'TyButton.profile-value:hover, TyButton.profile-overflow:hover,'#10 +
+      'TyGlyphContainerButton.profile-action:hover { background: var(--raised); }'#10 +
+      'TyButton.profile-value:disabled { color: var(--muted); }'#10 +
+      'TyGlyphContainerButton.profile-action-main {'#10 +
+      '  background: var(--selected);'#10 +
+      '  color: var(--accent);'#10 +
+      '}'#10 +
+      'TyRadioButton { color: var(--on-surface); font-family: Segoe UI; font-size: 12px; }'#10 +
+      ':root {'#10 +
+      '  --badge-inset: 4px;'#10 +
+      '}'#10
+    Left = 216
+    Top = 8
   end
 end

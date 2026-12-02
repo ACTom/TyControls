@@ -11,7 +11,8 @@ uses
   tyControls.Badge, tyControls.Edit, tyControls.Memo, tyControls.ComboBox, tyControls.ScrollBox,
   tyControls.ScrollContent, tyControls.TreeView, tyControls.Image,
   tyControls.PageControl, tyControls.TabSheet, tyControls.Icons.Lucide,
-  tyControls.Dialogs.FileDialog, tyControls.ProgressBar, message_data;
+  tyControls.Dialogs.FileDialog, tyControls.ProgressBar, message_data,
+  tyControls.Controller;
 
 type
   TMessageSection = (wsChat, wsContacts, wsFavorites, wsDiscover);
@@ -34,6 +35,7 @@ type
   end;
 
   TMessageForm = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowBar: TTyTitleBar;
     ThemeModeButton: TTyGlyphButton;
     AccentPicker: TTyComboBox;
@@ -363,6 +365,8 @@ type
     procedure ShowNotice(const ATitle, AText: string);
     procedure SessionClick(Sender: TObject);
     procedure OpenFavoriteClick(Sender: TObject);
+  public
+    procedure AfterConstruction; override;
   end;
 
 var
@@ -372,7 +376,7 @@ implementation
 
 uses
   FileUtil, LazFileUtils, LazUTF8,
-  tyControls.Controller, tyControls.Painter, tyControls.Types,
+  modern_design_theme, tyControls.Painter, tyControls.Types,
   message_preview, message_contact_dialog;
 
 {$R *.lfm}
@@ -2423,6 +2427,12 @@ begin
     tiRoute: ShowFavorite(Ord(fiFile));
     tiLocation: ShowNotice(Favorites[fiLocation].Title, Favorites[fiLocation].Content);
   end;
+end;
+
+procedure TMessageForm.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

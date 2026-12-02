@@ -15,6 +15,7 @@ uses
 
 type
   TRecipesForm = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowBar: TTyTitleBar;
     ModeButton, BackButton: TTyGlyphButton;
     AccentPicker, CategoryPicker: TTyComboBox;
@@ -72,12 +73,17 @@ type
     procedure RefreshShopping;
     procedure UpdateShoppingStatus;
     procedure UpdateModeButton;
+  public
+    procedure AfterConstruction; override;
   end;
 
 var
   RecipesForm: TRecipesForm;
 
 implementation
+
+uses
+  modern_design_theme;
 
 {$R *.lfm}
 
@@ -468,6 +474,12 @@ begin
       FPurchased[Food] := False;
     end;
   RefreshShopping;
+end;
+
+procedure TRecipesForm.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

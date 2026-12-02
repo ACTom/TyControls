@@ -9,7 +9,8 @@ uses
   tyControls.TabSheet, tyControls.Card, tyControls.Edit, tyControls.ComboBox,
   tyControls.Button, tyControls.Grid, tyControls.Empty, tyControls.Memo,
   tyControls.ListBox, tyControls.GridPanel, tyControls.Chart,
-  tyControls.ProgressBar, tyControls.Dialogs.FileDialog, admin_operations_data;
+  tyControls.ProgressBar, tyControls.Dialogs.FileDialog, admin_operations_data,
+  tyControls.Controller;
 
 type
   TAdminOpsPage = (opOnlineUsers, opScheduledJobs, opCache, opServer, opCodegen,
@@ -32,6 +33,7 @@ type
   TOpsGridRow = array[0..4] of string;
 
   TAdminOperationsForm = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     OperationsArea: TTyPanel;
     PageTitle: TTyLabel;
     PageSubtitle: TTyLabel;
@@ -151,6 +153,8 @@ type
     procedure UpdateTask;
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+  public
+    procedure AfterConstruction; override;
   end;
 
 procedure MountAdminOperations(AOwner: TComponent; APage: TTyTabSheet;
@@ -160,7 +164,8 @@ implementation
 
 uses
   SysUtils, DateUtils, Controls, Clipbrd, LazUTF8, fpjson, tyControls.Columns,
-  tyControls.Dialogs;
+  tyControls.Dialogs,
+  modern_design_theme;
 
 {$R *.lfm}
 
@@ -1243,6 +1248,12 @@ begin
     FState.SyncTasks(Index);
     TaskFeedback.Caption := Format(rsTaskDecided, [FState.FData.Tasks[Index].Subject]);
   end;
+end;
+
+procedure TAdminOperationsForm.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

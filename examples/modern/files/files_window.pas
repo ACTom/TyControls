@@ -11,7 +11,8 @@ uses
   tyControls.ComboBox, tyControls.TabSet, tyControls.Breadcrumb,
   tyControls.Segmented, tyControls.ShellTreeView, tyControls.ShellListView,
   tyControls.ListView, tyControls.ListView.Layout, tyControls.FileSystem, tyControls.ImageView,
-  tyControls.Memo;
+  tyControls.Memo,
+  tyControls.Controller;
 
 type
   TFolderTab = class
@@ -30,6 +31,7 @@ type
   end;
 
   TFilesForm = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowBar: TTyTitleBar;
     ThemeModeButton: TTyGlyphButton;
     AccentPicker: TTyComboBox;
@@ -127,6 +129,8 @@ type
     procedure UpdatePreview(AIndex: Integer);
     function LoadImagePreview(const APath: string): Boolean;
     function LoadTextPreview(const APath: string): Boolean;
+  public
+    procedure AfterConstruction; override;
   end;
 
 var
@@ -138,7 +142,7 @@ implementation
 
 uses
   Math, Clipbrd, LazFileUtils, LazUTF8, BGRABitmap,
-  tyControls.Controller;
+  modern_design_theme;
 
 {$R *.lfm}
 
@@ -828,6 +832,12 @@ begin
   else if (Shift = []) and (Key = VK_F5) then ReloadClick(ReloadButton)
   else Exit;
   Key := 0;
+end;
+
+procedure TFilesForm.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

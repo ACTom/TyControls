@@ -6,12 +6,14 @@ interface
 
 uses
   Classes, Forms, Controls, tyControls.Form, tyControls.Panel, tyControls.Button,
-  tyControls.Edit, tyControls.Memo, tyControls.TyLabel, mail_data;
+  tyControls.Edit, tyControls.Memo, tyControls.TyLabel, mail_data,
+  tyControls.Controller;
 
 type
   TComposeResult = (cmCancel, cmSave, cmSend);
 
   TMailComposer = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowChrome: TTyTitleBar;
     ComposePanel: TTyPanel;
     RecipientLabel: TTyLabel;
@@ -33,6 +35,7 @@ type
   public
     function Execute(AOwner: TTyForm; const ATitle: string;
       var AFields: TMailFields): TComposeResult;
+    procedure AfterConstruction; override;
   end;
 
 function ComposeMail(AOwner: TTyForm; const ATitle: string;
@@ -41,7 +44,7 @@ function ComposeMail(AOwner: TTyForm; const ATitle: string;
 implementation
 
 uses
-  SysUtils, Math, Types, LCLType, tyControls.Controller;
+  SysUtils, Math, Types, LCLType, modern_design_theme;
 
 {$R *.lfm}
 
@@ -135,6 +138,12 @@ begin
   finally
     Composer.Free;
   end;
+end;
+
+procedure TMailComposer.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

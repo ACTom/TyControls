@@ -9,12 +9,14 @@ uses
   tyControls.TyLabel, tyControls.CharImage, tyControls.Edit, tyControls.Button,
   tyControls.GlyphButtons, tyControls.Icons.Lucide, tyControls.Empty,
   tyControls.ScrollBox, tyControls.TreeView, tyControls.Memo, tyControls.Hint, tyControls.ComboBox,
-  mail_data;
+  mail_data,
+  tyControls.Controller;
 
 type
   TMailAction = (maStar, maRead, maFile, maTrash);
 
   TMailWindow = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowChrome: TTyTitleBar;
     ModeButton: TTyGlyphButton;
     AccentPicker: TTyComboBox;
@@ -116,6 +118,8 @@ type
     procedure ShowMessage(AMessage: TMailMessage);
     procedure RefreshReadList(AData: PtrInt);
     procedure Compose(const ATitle: string; AFields: TMailFields; ADraft: TMailMessage);
+  public
+    procedure AfterConstruction; override;
   end;
 
 var
@@ -125,7 +129,7 @@ implementation
 
 uses
   SysUtils, Math, LCLType, LazUTF8, BGRABitmap, tyControls.Types,
-  tyControls.Controller, tyControls.Painter, mail_compose;
+  modern_design_theme, tyControls.Painter, mail_compose;
 
 {$R *.lfm}
 
@@ -864,6 +868,12 @@ begin
   if Message = nil then Exit;
   OpenFolder(Message.Folder, Message);
   ActionNotice.Caption := Feedback;
+end;
+
+procedure TMailWindow.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

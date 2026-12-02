@@ -12,6 +12,7 @@ uses
 
 type
   TBoardTaskDialog = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowBar: TTyTitleBar;
     EditorBody, FooterPanel: TTyPanel;
     NameLabel, DetailsLabel, StatusLabel, OwnerLabel, TagLabel, ChecklistLabel: TTyLabel;
@@ -23,9 +24,13 @@ type
     procedure NameChanged(Sender: TObject);
   public
     function EditTask(var Task: TBoardTask; Creating: Boolean): Boolean;
+    procedure AfterConstruction; override;
   end;
 
 implementation
+
+uses
+  modern_design_theme;
 
 {$R *.lfm}
 
@@ -74,6 +79,12 @@ begin
   Task.Checked := [];
   for Check := Low(TBoardCheck) to High(TBoardCheck) do
     if Checklist.Checked[Ord(Check)] then Include(Task.Checked, Check);
+end;
+
+procedure TBoardTaskDialog.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

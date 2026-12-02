@@ -8,10 +8,12 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, tyControls.Form, tyControls.PageControl,
   tyControls.TabSheet, tyControls.Panel, tyControls.TyLabel, tyControls.Button,
   tyControls.CharImage, tyControls.Image, tyControls.Memo, tyControls.Icons.Lucide,
-  message_data;
+  message_data,
+  tyControls.Controller;
 
 type
   TMessagePreviewForm = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowBar: TTyTitleBar;
     Footer: TTyPanel;
     FooterRule: TTyPanel;
@@ -42,12 +44,13 @@ type
     procedure ShowFavorite(const AItem: TFavorite; APhoto: TPicture);
     procedure ShowPhoto(const ATitle, ADetail: string; APhoto: TPicture);
     procedure ShowText(const ATitle, AText: string);
+    procedure AfterConstruction; override;
   end;
 
 implementation
 
 uses
-  tyControls.Controller;
+  modern_design_theme;
 
 {$R *.lfm}
 
@@ -108,6 +111,12 @@ begin
   ToggleFavoriteButton.Visible := False;
   SaveButton.Visible := False;
   ClientHeight := WindowBar.Height + TextSummary.Height + Footer.Height;
+end;
+
+procedure TMessagePreviewForm.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 end.

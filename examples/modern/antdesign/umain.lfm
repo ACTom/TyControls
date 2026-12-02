@@ -1,4 +1,5 @@
 object MainForm: TMainForm
+  Controller = PreviewTheme
   Left = 0
   Height = 806
   Top = 0
@@ -18,6 +19,7 @@ object MainForm: TMainForm
   Constraints.MinWidth = 984
   Constraints.MinHeight = 658
   object Bar: TTyTitleBar
+    Controller = PreviewTheme
     Left = 0
     Height = 40
     Top = 0
@@ -28,6 +30,7 @@ object MainForm: TMainForm
     ShowIcon = True
     StyleClass = 'workspace-titlebar'
     object DarkSwitch: TTyToggleSwitch
+      Controller = PreviewTheme
       Left = 775
       Height = 27
       Top = 6
@@ -39,6 +42,7 @@ object MainForm: TMainForm
       Anchors = [akTop, akRight]
     end
     object ThemeCombo: TTyComboBox
+      Controller = PreviewTheme
       Left = 864
       Height = 30
       Top = 5
@@ -50,6 +54,7 @@ object MainForm: TMainForm
       StyleClass = 'workspace-theme'
     end
     object BtnUser: TTyMenuButton
+      Controller = PreviewTheme
       Left = 1008
       Height = 30
       Top = 5
@@ -62,6 +67,7 @@ object MainForm: TMainForm
     end
   end
   object Sider: TTyListGroupPanel
+    Controller = PreviewTheme
     Left = 0
     Height = 766
     Top = 40
@@ -75,6 +81,7 @@ object MainForm: TMainForm
     StyleClass = 'workspace-sider'
   end
   object SiderSplit: TTySplitter
+    Controller = PreviewTheme
     ResizeStyle = rsLine
     Cursor = crHSplit
     Left = 200
@@ -88,6 +95,7 @@ object MainForm: TMainForm
     StyleClass = 'workspace-divider'
   end
   object Content: TTyPanel
+    Controller = PreviewTheme
     Left = 204
     Height = 766
     Top = 40
@@ -96,6 +104,7 @@ object MainForm: TMainForm
     Align = alClient
     StyleClass = 'workspace-canvas'
     object TopBar: TTyPanel
+      Controller = PreviewTheme
       Left = 0
       Height = 66
       Top = 0
@@ -104,6 +113,7 @@ object MainForm: TMainForm
       Align = alTop
       StyleClass = 'workspace-canvas'
       object Crumb: TTyBreadcrumb
+        Controller = PreviewTheme
         Left = 21
         Height = 19
         Top = 7
@@ -117,6 +127,7 @@ object MainForm: TMainForm
         Anchors = [akLeft, akTop, akRight]
       end
       object PageTitle: TTyLabel
+        Controller = PreviewTheme
         Left = 24
         Top = 27
         Width = 1028
@@ -127,6 +138,7 @@ object MainForm: TMainForm
       end
     end
     object PageHost: TTyPageControl
+      Controller = PreviewTheme
       Left = 0
       Height = 700
       Top = 66
@@ -138,6 +150,7 @@ object MainForm: TMainForm
       ActivePageIndex = 0
       StyleClass = 'workspace-canvas'
       object PgDashboard: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 668
         Top = 0
@@ -146,6 +159,7 @@ object MainForm: TMainForm
         Caption = 'Dashboard'
         StyleClass = 'workspace-canvas'
         object GridKPI: TTyGridPanel
+          Controller = PreviewTheme
           Left = 24
           Height = 104
           Top = 8
@@ -156,9 +170,11 @@ object MainForm: TMainForm
           Anchors = [akLeft, akTop, akRight]
           StyleClass = 'overview-strip'
           object KpiCell0: TTyGridCell
+            Controller = PreviewTheme
             Col = 0
             Row = 0
             object CardVisits: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 257
@@ -168,6 +184,7 @@ object MainForm: TMainForm
               ShowHeader = False
               StyleClass = 'overview-metric'
               object VisitMetricTitle: TTyLabel
+                Controller = PreviewTheme
                 Left = 17
                 Top = 14
                 Width = 219
@@ -177,6 +194,7 @@ object MainForm: TMainForm
                 StyleClass = 'metric-title'
               end
               object VisitMetricValue: TTyLabel
+                Controller = PreviewTheme
                 Left = 16
                 Top = 41
                 Width = 88
@@ -186,6 +204,7 @@ object MainForm: TMainForm
                 StyleClass = 'metric-value'
               end
               object SparkVisits: TTySparkline
+                Controller = PreviewTheme
                 Left = 142
                 Height = 30
                 Top = 48
@@ -196,6 +215,7 @@ object MainForm: TMainForm
                 Anchors = [akTop, akRight]
               end
               object VisitMetricRule: TTyPanel
+                Controller = PreviewTheme
                 Left = 255
                 Top = 19
                 Width = 1
@@ -206,9 +226,11 @@ object MainForm: TMainForm
             end
           end
           object KpiCell1: TTyGridCell
+            Controller = PreviewTheme
             Col = 1
             Row = 0
             object CardOrders: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 257
@@ -218,6 +240,7 @@ object MainForm: TMainForm
               ShowHeader = False
               StyleClass = 'overview-metric'
               object OrderMetricTitle: TTyLabel
+                Controller = PreviewTheme
                 Left = 17
                 Top = 14
                 Width = 219
@@ -227,6 +250,7 @@ object MainForm: TMainForm
                 StyleClass = 'metric-title'
               end
               object OrderMetricValue: TTyLabel
+                Controller = PreviewTheme
                 Left = 16
                 Top = 41
                 Width = 88
@@ -236,6 +260,7 @@ object MainForm: TMainForm
                 StyleClass = 'metric-value'
               end
               object SparkOrders: TTySparkline
+                Controller = PreviewTheme
                 Left = 142
                 Height = 30
                 Top = 48
@@ -247,6 +272,7 @@ object MainForm: TMainForm
                 Anchors = [akTop, akRight]
               end
               object OrderMetricRule: TTyPanel
+                Controller = PreviewTheme
                 Left = 255
                 Top = 19
                 Width = 1
@@ -257,9 +283,11 @@ object MainForm: TMainForm
             end
           end
           object KpiCell2: TTyGridCell
+            Controller = PreviewTheme
             Col = 2
             Row = 0
             object CardCpu: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 257
@@ -269,6 +297,7 @@ object MainForm: TMainForm
               ShowHeader = False
               StyleClass = 'overview-metric'
               object CpuMetricTitle: TTyLabel
+                Controller = PreviewTheme
                 Left = 17
                 Top = 14
                 Width = 219
@@ -278,6 +307,7 @@ object MainForm: TMainForm
                 StyleClass = 'metric-title'
               end
               object CircCpu: TTyCircularProgress
+                Controller = PreviewTheme
                 ShowValue = False
                 Left = 175
                 Height = 48
@@ -290,6 +320,7 @@ object MainForm: TMainForm
                 Anchors = [akTop, akRight]
               end
               object CpuMetricValue: TTyLabel
+                Controller = PreviewTheme
                 Left = 16
                 Top = 41
                 Width = 88
@@ -298,6 +329,7 @@ object MainForm: TMainForm
                 StyleClass = 'metric-value'
               end
               object CpuMetricRule: TTyPanel
+                Controller = PreviewTheme
                 Left = 255
                 Top = 19
                 Width = 1
@@ -308,9 +340,11 @@ object MainForm: TMainForm
             end
           end
           object KpiCell3: TTyGridCell
+            Controller = PreviewTheme
             Col = 3
             Row = 0
             object CardHealth: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 257
@@ -320,6 +354,7 @@ object MainForm: TMainForm
               ShowHeader = False
               StyleClass = 'overview-metric'
               object HealthMetricTitle: TTyLabel
+                Controller = PreviewTheme
                 Left = 17
                 Top = 14
                 Width = 219
@@ -329,6 +364,7 @@ object MainForm: TMainForm
                 StyleClass = 'metric-title'
               end
               object MeterHealth: TTyMeter
+                Controller = PreviewTheme
                 ShowValue = False
                 Left = 175
                 Height = 48
@@ -341,6 +377,7 @@ object MainForm: TMainForm
                 Anchors = [akTop, akRight]
               end
               object HealthMetricValue: TTyLabel
+                Controller = PreviewTheme
                 Left = 16
                 Top = 41
                 Width = 88
@@ -352,6 +389,7 @@ object MainForm: TMainForm
           end
         end
         object GridMain: TTyGridPanel
+          Controller = PreviewTheme
           Left = 24
           Height = 508
           Top = 134
@@ -363,9 +401,11 @@ object MainForm: TMainForm
           Anchors = [akLeft, akTop, akRight, akBottom]
           StyleClass = 'workspace-canvas'
           object MainCell0: TTyGridCell
+            Controller = PreviewTheme
             Col = 0
             Row = 0
             object CardChart: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 677
@@ -375,6 +415,7 @@ object MainForm: TMainForm
               Title = 'Sales and refunds'
               StyleClass = 'workspace-card'
               object ChartSales: TTyChart
+                Controller = PreviewTheme
                 Left = 14
                 Height = 447
                 Top = 48
@@ -403,9 +444,11 @@ object MainForm: TMainForm
             end
           end
           object MainCell1: TTyGridCell
+            Controller = PreviewTheme
             Col = 1
             Row = 0
             object CardStatus: TTyCard
+              Controller = PreviewTheme
               Left = 0
               Top = 0
               Width = 339
@@ -416,6 +459,7 @@ object MainForm: TMainForm
               ShowActions = False
               StyleClass = 'workspace-card'
               object TagOnline: TTyTag
+                Controller = PreviewTheme
                 Left = 15
                 Height = 25
                 Top = 54
@@ -424,6 +468,7 @@ object MainForm: TMainForm
                 Caption = 'Running'
               end
               object TagBeta: TTyTag
+                Controller = PreviewTheme
                 Left = 87
                 Height = 25
                 Top = 54
@@ -433,6 +478,7 @@ object MainForm: TMainForm
                 OnClose = TagClosed
               end
               object TagRisk: TTyTag
+                Controller = PreviewTheme
                 Left = 164
                 Height = 25
                 Top = 54
@@ -441,6 +487,7 @@ object MainForm: TMainForm
                 Caption = 'Pending'
               end
               object LblQueue: TTyLabel
+                Controller = PreviewTheme
                 Left = 16
                 Height = 21
                 Top = 97
@@ -451,6 +498,7 @@ object MainForm: TMainForm
                 Anchors = [akLeft, akTop, akRight]
               end
               object BtnQueue: TTyButton
+                Controller = PreviewTheme
                 Left = 16
                 Height = 30
                 Top = 122
@@ -461,6 +509,7 @@ object MainForm: TMainForm
                 Caption = 'Task queue'
                 Alignment = taLeftJustify
                 object BadgeQueue: TTyBadge
+                  Controller = PreviewTheme
                   StyleClass = 'queue-count'
                   Left = 76
                   Height = 16
@@ -472,6 +521,7 @@ object MainForm: TMainForm
                 end
               end
               object LblStatusNote: TTyLabel
+                Controller = PreviewTheme
                 Left = 16
                 Height = 45
                 Top = 175
@@ -484,6 +534,7 @@ object MainForm: TMainForm
                 Anchors = [akLeft, akTop, akRight]
               end
               object BtnStatusDetail: TTyButton
+                Controller = PreviewTheme
                 Left = 16
                 Height = 31
                 Top = 234
@@ -499,6 +550,7 @@ object MainForm: TMainForm
         end
       end
       object PgList: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 668
         Top = 0
@@ -507,6 +559,7 @@ object MainForm: TMainForm
         Caption = 'Work orders'
         StyleClass = 'workspace-canvas'
         object OrdersPanel: TTyPanel
+          Controller = PreviewTheme
           Left = 24
           Top = 8
           Width = 1028
@@ -514,6 +567,7 @@ object MainForm: TMainForm
           Anchors = [akLeft, akTop, akRight, akBottom]
           StyleClass = 'workspace-surface'
           object TagFilterAll: TTyTag
+            Controller = PreviewTheme
             Left = 14
             Height = 26
             Top = 13
@@ -523,6 +577,7 @@ object MainForm: TMainForm
             OnClick = TagFilterClick
           end
           object TagFilterPub: TTyTag
+            Controller = PreviewTheme
             Left = 75
             Height = 26
             Top = 13
@@ -534,6 +589,7 @@ object MainForm: TMainForm
             StyleClass = 'order-filter'
           end
           object TagFilterDraft: TTyTag
+            Controller = PreviewTheme
             Left = 183
             Height = 26
             Top = 13
@@ -545,6 +601,7 @@ object MainForm: TMainForm
             StyleClass = 'order-filter'
           end
           object BtnSelCount: TTyButton
+            Controller = PreviewTheme
             Left = 749
             Height = 32
             Top = 10
@@ -555,6 +612,7 @@ object MainForm: TMainForm
             Alignment = taLeftJustify
             Anchors = [akTop, akRight]
             object BadgeSel: TTyBadge
+              Controller = PreviewTheme
               StyleClass = 'selection-count'
               Left = 112
               Height = 16
@@ -565,6 +623,7 @@ object MainForm: TMainForm
             end
           end
           object BtnToggleEmpty: TTyButton
+            Controller = PreviewTheme
             Left = 881
             Height = 32
             Top = 10
@@ -576,6 +635,7 @@ object MainForm: TMainForm
             Anchors = [akTop, akRight]
           end
           object GridOrders: TTyStringGrid
+            Controller = PreviewTheme
             Left = 14
             Height = 512
             Top = 55
@@ -631,6 +691,7 @@ object MainForm: TMainForm
               end>
           end
           object EmptyOrders: TTyEmpty
+            Controller = PreviewTheme
             Left = 14
             Height = 512
             Top = 55
@@ -640,6 +701,7 @@ object MainForm: TMainForm
             ShowAction = True
             Anchors = [akLeft, akTop, akRight, akBottom]
             object BtnEmptyNew: TTyButton
+              Controller = PreviewTheme
               Left = 438
               Height = 34
               Top = 238
@@ -651,6 +713,7 @@ object MainForm: TMainForm
             end
           end
           object LblPageInfo: TTyLabel
+            Controller = PreviewTheme
             Left = 14
             Height = 21
             Top = 577
@@ -660,6 +723,7 @@ object MainForm: TMainForm
             Anchors = [akLeft, akBottom]
           end
           object LblListNote: TTyLabel
+            Controller = PreviewTheme
             Left = 14
             Height = 20
             Top = 599
@@ -671,6 +735,7 @@ object MainForm: TMainForm
             StyleClass = 'workspace-meta'
           end
           object PagOrders: TTyPagination
+            Controller = PreviewTheme
             Left = 583
             Height = 34
             Top = 580
@@ -683,6 +748,7 @@ object MainForm: TMainForm
         end
       end
       object PgForm: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 668
         Top = 0
@@ -691,6 +757,7 @@ object MainForm: TMainForm
         Caption = 'Form / entry'
         StyleClass = 'workspace-canvas'
         object FormScroll: TTyScrollBox
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 1076
@@ -699,12 +766,14 @@ object MainForm: TMainForm
           StyleClass = 'workspace-scroll'
           TabOrder = 0
           object FormViewport: TTyScrollContent
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 1068
             Height = 656
             StyleClass = 'workspace-canvas'
             object EntryGrid: TTyGridPanel
+              Controller = PreviewTheme
               Left = 24
               Top = 8
               Width = 1020
@@ -715,9 +784,11 @@ object MainForm: TMainForm
               Anchors = [akLeft, akTop, akRight]
               StyleClass = 'workspace-canvas'
               object CardFormCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 0
                 Row = 0
                 object CardForm: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 622
                   Top = 0
@@ -728,6 +799,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object LblName: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 23
                     Top = 64
@@ -735,6 +807,7 @@ object MainForm: TMainForm
                     Caption = 'Title'
                   end
                   object EdName: TTyEdit
+                    Controller = PreviewTheme
                     Cursor = crIBeam
                     Left = 116
                     Height = 34
@@ -746,6 +819,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblAmount: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 23
                     Top = 108
@@ -753,6 +827,7 @@ object MainForm: TMainForm
                     Caption = 'Amount'
                   end
                   object EdAmount: TTyNumericEdit
+                    Controller = PreviewTheme
                     Cursor = crIBeam
                     Left = 116
                     Height = 34
@@ -765,6 +840,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblKind: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 23
                     Top = 152
@@ -772,6 +848,7 @@ object MainForm: TMainForm
                     Caption = 'Type'
                   end
                   object CbKind: TTyComboBox
+                    Controller = PreviewTheme
                     Left = 116
                     Height = 34
                     Top = 146
@@ -788,6 +865,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblDue: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 23
                     Top = 196
@@ -795,6 +873,7 @@ object MainForm: TMainForm
                     Caption = 'Due date'
                   end
                   object DtDue: TTyDateTimePicker
+                    Controller = PreviewTheme
                     Cursor = crArrow
                     Left = 116
                     Height = 34
@@ -806,6 +885,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblUrgent: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 22
                     Top = 240
@@ -813,6 +893,7 @@ object MainForm: TMainForm
                     Caption = 'Urgent'
                   end
                   object SwUrgent: TTyToggleSwitch
+                    Controller = PreviewTheme
                     Left = 116
                     Height = 28
                     Top = 236
@@ -822,6 +903,7 @@ object MainForm: TMainForm
                     Caption = 'On'
                   end
                   object LblWeight: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 22
                     Top = 282
@@ -829,6 +911,7 @@ object MainForm: TMainForm
                     Caption = 'Weight'
                   end
                   object TrkWeight: TTyTrackBar
+                    Controller = PreviewTheme
                     Left = 116
                     Height = 30
                     Top = 278
@@ -838,6 +921,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblScore: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 22
                     Top = 326
@@ -845,6 +929,7 @@ object MainForm: TMainForm
                     Caption = 'Satisfaction'
                   end
                   object RateScore: TTyRating
+                    Controller = PreviewTheme
                     Left = 116
                     Height = 30
                     Top = 322
@@ -854,6 +939,7 @@ object MainForm: TMainForm
                     AllowHalf = True
                   end
                   object ChkNotify: TTyCheckBox
+                    Controller = PreviewTheme
                     Left = 116
                     Height = 28
                     Top = 369
@@ -865,6 +951,7 @@ object MainForm: TMainForm
                     Caption = 'Notify me when done'
                   end
                   object RgChannel: TTyRadioGroup
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 78
                     Top = 410
@@ -881,6 +968,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblColor: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 22
                     Top = 509
@@ -888,6 +976,7 @@ object MainForm: TMainForm
                     Caption = 'Mark colour'
                   end
                   object BtnColor: TTyColorButton
+                    Controller = PreviewTheme
                     Left = 116
                     Height = 34
                     Top = 502
@@ -897,6 +986,7 @@ object MainForm: TMainForm
                     DialogCaption = 'Choose mark colour'
                   end
                   object BtnSubmit: TTyButton
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 34
                     Top = 570
@@ -907,6 +997,7 @@ object MainForm: TMainForm
                     Caption = '&Submit'
                   end
                   object BtnReset: TTyButton
+                    Controller = PreviewTheme
                     Left = 117
                     Height = 34
                     Top = 570
@@ -918,9 +1009,11 @@ object MainForm: TMainForm
                 end
               end
               object CardFormTodoCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 1
                 Row = 0
                 object CardFormTodo: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 622
                   Top = 0
@@ -930,6 +1023,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object LblDept: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 22
                     Top = 56
@@ -937,6 +1031,7 @@ object MainForm: TMainForm
                     Caption = 'Owning department (tree dropdown)'
                   end
                   object TsDept: TTyTreeSelect
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 34
                     Top = 81
@@ -947,6 +1042,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblRegion: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 22
                     Top = 132
@@ -954,6 +1050,7 @@ object MainForm: TMainForm
                     Caption = 'Location (cascading select)'
                   end
                   object CasRegion: TTyCascader
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 34
                     Top = 157
@@ -1026,6 +1123,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblMembers: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 22
                     Top = 207
@@ -1033,6 +1131,7 @@ object MainForm: TMainForm
                     Caption = 'Notify (transfer box)'
                   end
                   object TrfMembers: TTyTransfer
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 216
                     Top = 232
@@ -1055,6 +1154,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblAdvPick: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 54
                     Top = 465
@@ -1065,6 +1165,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblFormTodoNote: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 75
                     Top = 530
@@ -1081,6 +1182,7 @@ object MainForm: TMainForm
         end
       end
       object PgFeedback: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 668
         Top = 0
@@ -1089,6 +1191,7 @@ object MainForm: TMainForm
         Caption = 'Feedback'
         StyleClass = 'workspace-canvas'
         object FeedbackScroll: TTyScrollBox
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 1076
@@ -1097,12 +1200,14 @@ object MainForm: TMainForm
           StyleClass = 'workspace-scroll'
           TabOrder = 0
           object FeedbackViewport: TTyScrollContent
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 1068
             Height = 656
             StyleClass = 'workspace-canvas'
             object FeedbackTopGrid: TTyGridPanel
+              Controller = PreviewTheme
               Left = 24
               Top = 8
               Width = 1020
@@ -1113,9 +1218,11 @@ object MainForm: TMainForm
               Anchors = [akLeft, akTop, akRight]
               StyleClass = 'workspace-canvas'
               object CardModalCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 0
                 Row = 0
                 object CardModal: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 235
                   Top = 0
@@ -1125,6 +1232,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object BtnMsg: TTyButton
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 34
                     Top = 59
@@ -1134,6 +1242,7 @@ object MainForm: TMainForm
                     Caption = 'Message'
                   end
                   object BtnConfirm: TTyButton
+                    Controller = PreviewTheme
                     Left = 118
                     Height = 34
                     Top = 59
@@ -1143,6 +1252,7 @@ object MainForm: TMainForm
                     Caption = 'Confirm'
                   end
                   object BtnInput: TTyButton
+                    Controller = PreviewTheme
                     Left = 222
                     Height = 34
                     Top = 59
@@ -1152,6 +1262,7 @@ object MainForm: TMainForm
                     Caption = 'Input'
                   end
                   object LblFeedback: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 84
                     Top = 108
@@ -1164,9 +1275,11 @@ object MainForm: TMainForm
                 end
               end
               object CardProgressCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 1
                 Row = 0
                 object CardProgress: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 235
                   Top = 0
@@ -1176,6 +1289,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object LblProgress: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 22
                     Top = 60
@@ -1184,6 +1298,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object PbTask: TTyProgressBar
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 17
                     Top = 89
@@ -1192,6 +1307,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object BtnStep: TTyButton
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 34
                     Top = 122
@@ -1201,6 +1317,7 @@ object MainForm: TMainForm
                     Caption = '+10%'
                   end
                   object Spinner: TTyActivityIndicator
+                    Controller = PreviewTheme
                     Active = False
                     Left = 429
                     Height = 45
@@ -1209,6 +1326,7 @@ object MainForm: TMainForm
                     Anchors = [akTop, akRight]
                   end
                   object LblSpinner: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 56
                     Top = 169
@@ -1223,6 +1341,7 @@ object MainForm: TMainForm
               end
             end
             object FeedbackBottomGrid: TTyGridPanel
+              Controller = PreviewTheme
               Left = 24
               Top = 255
               Width = 1020
@@ -1233,9 +1352,11 @@ object MainForm: TMainForm
               Anchors = [akLeft, akTop, akRight]
               StyleClass = 'workspace-canvas'
               object CardInlineCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 0
                 Row = 0
                 object CardInline: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 417
                   Top = 0
@@ -1245,6 +1366,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object AlertInfo: TTyAlert
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 53
                     Top = 56
@@ -1254,6 +1376,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object AlertSuccess: TTyAlert
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 53
                     Top = 118
@@ -1266,6 +1389,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object AlertWarning: TTyAlert
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 90
                     Top = 180
@@ -1277,6 +1401,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object AlertError: TTyAlert
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 53
                     Top = 278
@@ -1289,6 +1414,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblAlertNote: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 57
                     Top = 344
@@ -1302,9 +1428,11 @@ object MainForm: TMainForm
                 end
               end
               object CardFloatCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 1
                 Row = 0
                 object CardFloat: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 417
                   Top = 0
@@ -1314,6 +1442,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object BtnToast: TTyButton
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 32
                     Top = 58
@@ -1323,6 +1452,7 @@ object MainForm: TMainForm
                     Caption = 'Notification'
                   end
                   object BtnToastErr: TTyButton
+                    Controller = PreviewTheme
                     Left = 151
                     Height = 32
                     Top = 58
@@ -1332,6 +1462,7 @@ object MainForm: TMainForm
                     Caption = 'Persistent error'
                   end
                   object BtnPopover: TTyButton
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 33
                     Top = 102
@@ -1342,6 +1473,7 @@ object MainForm: TMainForm
                     Caption = 'Open popover'
                   end
                   object SegPopPlace: TTySegmented
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 36
                     Top = 145
@@ -1358,6 +1490,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblFloatNote: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 72
                     Top = 194
@@ -1369,6 +1502,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object ChkPopAnim: TTyCheckBox
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 25
                     Top = 274
@@ -1381,6 +1515,7 @@ object MainForm: TMainForm
                     Caption = 'Animate the popovers'
                   end
                   object BtnPopAccent: TTyButton
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 34
                     Top = 314
@@ -1390,6 +1525,7 @@ object MainForm: TMainForm
                     Caption = 'Accent popover'
                   end
                   object BtnPopFlyout: TTyButton
+                    Controller = PreviewTheme
                     Left = 164
                     Height = 34
                     Top = 314
@@ -1399,6 +1535,7 @@ object MainForm: TMainForm
                     Caption = 'Flyout panel'
                   end
                   object LblPopMore: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 49
                     Top = 361
@@ -1410,6 +1547,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object PopAccentBox: TTyPanel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 60
                     Top = 248
@@ -1417,6 +1555,7 @@ object MainForm: TMainForm
                     TabOrder = 8
                     StyleOverride = 'background: var(--accent); border-width: 0;'
                     object LblPopAccent: TTyLabel
+                      Controller = PreviewTheme
                       Left = 10
                       Height = 44
                       Top = 8
@@ -1428,6 +1567,7 @@ object MainForm: TMainForm
                     end
                   end
                   object FlyBox: TTyPanel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 46
                     Top = 353
@@ -1435,6 +1575,7 @@ object MainForm: TMainForm
                     TabOrder = 9
                     Anchors = [akLeft, akTop, akRight]
                     object LblFly: TTyLabel
+                      Controller = PreviewTheme
                       Left = 10
                       Height = 24
                       Top = 12
@@ -1442,6 +1583,7 @@ object MainForm: TMainForm
                       Caption = 'A flyout panel: no arrow, the width of its edge.'
                     end
                     object BtnFlyClose: TTyButton
+                      Controller = PreviewTheme
                       Left = 320
                       Height = 32
                       Top = 6
@@ -1452,12 +1594,14 @@ object MainForm: TMainForm
                     end
                   end
                   object PopBox: TTyPanel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 116
                     Top = 205
                     Width = 360
                     TabOrder = 3
                     object LblPopBody: TTyLabel
+                      Controller = PreviewTheme
                       Left = 10
                       Height = 48
                       Top = 8
@@ -1467,6 +1611,7 @@ object MainForm: TMainForm
                       WordWrap = True
                     end
                     object BtnPopOk: TTyButton
+                      Controller = PreviewTheme
                       Left = 10
                       Height = 38
                       Top = 70
@@ -1477,6 +1622,7 @@ object MainForm: TMainForm
                       Caption = 'Confirm publish'
                     end
                     object BtnPopCancel: TTyButton
+                      Controller = PreviewTheme
                       Left = 141
                       Height = 38
                       Top = 70
@@ -1493,6 +1639,7 @@ object MainForm: TMainForm
         end
       end
       object PgNav: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 668
         Top = 0
@@ -1501,6 +1648,7 @@ object MainForm: TMainForm
         Caption = 'Navigation'
         StyleClass = 'workspace-canvas'
         object NavigationScroll: TTyScrollBox
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 1076
@@ -1509,12 +1657,14 @@ object MainForm: TMainForm
           StyleClass = 'workspace-scroll'
           TabOrder = 0
           object NavigationViewport: TTyScrollContent
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 1068
             Height = 656
             StyleClass = 'workspace-canvas'
             object NavMenuBar: TTyMenuBar
+              Controller = PreviewTheme
               Left = 24
               Height = 32
               Top = 8
@@ -1526,6 +1676,7 @@ object MainForm: TMainForm
               Anchors = [akLeft, akTop, akRight]
             end
             object NavToolBar: TTyToolBar
+              Controller = PreviewTheme
               Left = 24
               Height = 43
               Top = 44
@@ -1537,6 +1688,7 @@ object MainForm: TMainForm
               Align = alNone
               Anchors = [akLeft, akTop, akRight]
               object BtnNavNew: TTyButton
+                Controller = PreviewTheme
                 Left = 8
                 Height = 38
                 Top = 4
@@ -1546,6 +1698,7 @@ object MainForm: TMainForm
                 Caption = 'New'
               end
               object BtnNavOpen: TTyButton
+                Controller = PreviewTheme
                 Left = 86
                 Height = 38
                 Top = 4
@@ -1555,6 +1708,7 @@ object MainForm: TMainForm
                 Caption = 'Open'
               end
               object SepNav: TTyToolSeparator
+                Controller = PreviewTheme
                 Left = 164
                 Height = 28
                 Top = 8
@@ -1562,6 +1716,7 @@ object MainForm: TMainForm
                 TabOrder = 2
               end
               object BtnNavSave: TTyButton
+                Controller = PreviewTheme
                 Left = 178
                 Height = 38
                 Top = 4
@@ -1572,6 +1727,7 @@ object MainForm: TMainForm
               end
             end
             object NavigationTopGrid: TTyGridPanel
+              Controller = PreviewTheme
               Left = 24
               Top = 101
               Width = 1020
@@ -1582,9 +1738,11 @@ object MainForm: TMainForm
               Anchors = [akLeft, akTop, akRight]
               StyleClass = 'workspace-canvas'
               object CardTabsCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 0
                 Row = 0
                 object CardTabs: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 201
                   Top = 0
@@ -1594,6 +1752,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object TabsDemo: TTyTabSet
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 35
                     Top = 58
@@ -1608,6 +1767,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object TabsBody: TTyPanel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 82
                     Top = 103
@@ -1615,6 +1775,7 @@ object MainForm: TMainForm
                     TabOrder = 1
                     Anchors = [akLeft, akTop, akRight]
                     object LblTabsBody: TTyLabel
+                      Controller = PreviewTheme
                       Left = 14
                       Height = 84
                       Top = 12
@@ -1628,9 +1789,11 @@ object MainForm: TMainForm
                 end
               end
               object CardSegCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 1
                 Row = 0
                 object CardSeg: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 201
                   Top = 0
@@ -1640,6 +1803,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object SegRange: TTySegmented
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 37
                     Top = 58
@@ -1654,6 +1818,7 @@ object MainForm: TMainForm
                     OnChange = SegRangeChange
                   end
                   object LblSegValue: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 24
                     Top = 108
@@ -1662,6 +1827,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblSegTitle: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 45
                     Top = 140
@@ -1675,6 +1841,7 @@ object MainForm: TMainForm
               end
             end
             object NavigationBottomGrid: TTyGridPanel
+              Controller = PreviewTheme
               Left = 24
               Top = 314
               Width = 1020
@@ -1685,9 +1852,11 @@ object MainForm: TMainForm
               Anchors = [akLeft, akTop, akRight]
               StyleClass = 'workspace-canvas'
               object CardStepsCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 0
                 Row = 0
                 object CardSteps: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 201
                   Top = 0
@@ -1697,6 +1866,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object StepsFlow: TTySteps
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 61
                     Top = 57
@@ -1714,6 +1884,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblStepsTitle: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 52
                     Top = 130
@@ -1726,9 +1897,11 @@ object MainForm: TMainForm
                 end
               end
               object CardCrumbCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 1
                 Row = 0
                 object CardCrumb: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 201
                   Top = 0
@@ -1738,6 +1911,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object NavCrumb: TTyBreadcrumb
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 32
                     Top = 60
@@ -1751,6 +1925,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object LblCrumbTitle: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 53
                     Top = 106
@@ -1764,6 +1939,7 @@ object MainForm: TMainForm
               end
             end
             object LblNavNote: TTyLabel
+              Controller = PreviewTheme
               Left = 24
               Height = 54
               Top = 527
@@ -1778,6 +1954,7 @@ object MainForm: TMainForm
         end
       end
       object PgData: TTyTabSheet
+        Controller = PreviewTheme
         Left = 0
         Height = 668
         Top = 0
@@ -1786,6 +1963,7 @@ object MainForm: TMainForm
         Caption = 'Data display'
         StyleClass = 'workspace-canvas'
         object DataScroll: TTyScrollBox
+          Controller = PreviewTheme
           Left = 0
           Top = 0
           Width = 1076
@@ -1794,12 +1972,14 @@ object MainForm: TMainForm
           StyleClass = 'workspace-scroll'
           TabOrder = 0
           object DataViewport: TTyScrollContent
+            Controller = PreviewTheme
             Left = 0
             Top = 0
             Width = 1068
             Height = 656
             StyleClass = 'workspace-canvas'
             object DataGrid: TTyGridPanel
+              Controller = PreviewTheme
               Left = 24
               Top = 8
               Width = 1020
@@ -1810,9 +1990,11 @@ object MainForm: TMainForm
               Anchors = [akLeft, akTop, akRight]
               StyleClass = 'workspace-canvas'
               object CardTreeCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 0
                 Row = 0
                 object CardTree: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 320
                   Top = 0
@@ -1822,6 +2004,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object DataTree: TTyTreeView
+                    Controller = PreviewTheme
                     Left = 12
                     Height = 240
                     Top = 74
@@ -1835,9 +2018,11 @@ object MainForm: TMainForm
                 end
               end
               object CardTagsCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 1
                 Row = 0
                 object CardTags: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 320
                   Top = 0
@@ -1847,6 +2032,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object TagPublished: TTyTag
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 26
                     Top = 58
@@ -1855,6 +2041,7 @@ object MainForm: TMainForm
                     Caption = 'Published'
                   end
                   object TagDraft: TTyTag
+                    Controller = PreviewTheme
                     Left = 88
                     Height = 26
                     Top = 58
@@ -1862,6 +2049,7 @@ object MainForm: TMainForm
                     Caption = 'Draft'
                   end
                   object TagBroken: TTyTag
+                    Controller = PreviewTheme
                     Left = 152
                     Height = 26
                     Top = 58
@@ -1870,6 +2058,7 @@ object MainForm: TMainForm
                     Caption = 'Risk'
                   end
                   object TagRegion: TTyTag
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 26
                     Top = 95
@@ -1879,6 +2068,7 @@ object MainForm: TMainForm
                     OnClose = TagClosed
                   end
                   object TagOwner: TTyTag
+                    Controller = PreviewTheme
                     Left = 120
                     Height = 26
                     Top = 95
@@ -1888,6 +2078,7 @@ object MainForm: TMainForm
                     OnClose = TagClosed
                   end
                   object LblBadgeHint: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 22
                     Top = 134
@@ -1896,6 +2087,7 @@ object MainForm: TMainForm
                     Anchors = [akLeft, akTop, akRight]
                   end
                   object BdgStandalone: TTyBadge
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 16
                     Top = 161
@@ -1903,6 +2095,7 @@ object MainForm: TMainForm
                     Value = 12
                   end
                   object BdgDot: TTyBadge
+                    Controller = PreviewTheme
                     Left = 65
                     Height = 8
                     Top = 161
@@ -1911,6 +2104,7 @@ object MainForm: TMainForm
                     Dot = True
                   end
                   object BtnInbox: TTyButton
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 33
                     Top = 190
@@ -1919,6 +2113,7 @@ object MainForm: TMainForm
                     StyleClass = 'ghost'
                     Caption = 'Inbox'
                     object BdgInbox: TTyBadge
+                      Controller = PreviewTheme
                       Left = 76
                       Height = 16
                       Top = 2
@@ -1929,6 +2124,7 @@ object MainForm: TMainForm
                     end
                   end
                   object LblTagsNote: TTyLabel
+                    Controller = PreviewTheme
                     Left = 16
                     Height = 63
                     Top = 239
@@ -1941,9 +2137,11 @@ object MainForm: TMainForm
                 end
               end
               object CardImageCell: TTyGridCell
+                Controller = PreviewTheme
                 Col = 2
                 Row = 0
                 object CardImage: TTyCard
+                  Controller = PreviewTheme
                   Left = 0
                   Height = 320
                   Top = 0
@@ -1953,6 +2151,7 @@ object MainForm: TMainForm
                   Align = alClient
                   StyleClass = 'workspace-card'
                   object ImgView: TTyImageView
+                    Controller = PreviewTheme
                     Left = 12
                     Height = 240
                     Top = 74
@@ -1966,6 +2165,7 @@ object MainForm: TMainForm
               end
             end
             object ExpData: TTyExPanel
+              Controller = PreviewTheme
               Left = 24
               Height = 122
               Top = 340
@@ -1974,6 +2174,7 @@ object MainForm: TMainForm
               Caption = 'Collapse panel (≈ Ant Design''s Collapse)'
               Anchors = [akLeft, akTop, akRight]
               object LblExpBody: TTyLabel
+                Controller = PreviewTheme
                 Left = 16
                 Height = 56
                 Top = 49
@@ -1990,6 +2191,7 @@ object MainForm: TMainForm
     end
   end
   object Toast: TTyNotification
+    Controller = PreviewTheme
     Title = 'Operation succeeded'
     Message = 'This is a corner toast.'
     NotificationType = atSuccess
@@ -1997,6 +2199,7 @@ object MainForm: TMainForm
     Top = 500
   end
   object ToastErr: TTyNotification
+    Controller = PreviewTheme
     Title = 'Settlement service unavailable'
     Message = 'Still failed after 3 retries.'#13#10'This one has Duration = 0 and stays until you close it.'
     NotificationType = atError
@@ -2006,6 +2209,7 @@ object MainForm: TMainForm
     Top = 500
   end
   object Pop: TTyPopover
+    Controller = PreviewTheme
     Target = BtnPopover
     Content = PopBox
     Placement = ppRight
@@ -2017,6 +2221,7 @@ object MainForm: TMainForm
     Top = 500
   end
   object PopAccent: TTyPopover
+    Controller = PreviewTheme
     Target = BtnPopAccent
     Content = PopAccentBox
     Placement = ppTop
@@ -2026,6 +2231,7 @@ object MainForm: TMainForm
     Top = 500
   end
   object PopFlyout: TTyPopover
+    Controller = PreviewTheme
     Target = CardFloat
     Content = FlyBox
     Title = 'Flyout panel'
@@ -2035,6 +2241,7 @@ object MainForm: TMainForm
     Top = 500
   end
   object UserMenu: TTyPopupMenu
+    Controller = PreviewTheme
     Left = 160
     Top = 500
     object MnuUserProfile: TMenuItem
@@ -2092,5 +2299,106 @@ object MainForm: TMainForm
         OnClick = MenuItemClick
       end
     end
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'light'
+    StyleOverride =
+      '/* Generated from antdesign_pro.tycss by sync_design_themes.py. */'#10 +
+      ':root {'#10 +
+      '  --font-size-base: 11px;'#10 +
+      '  --font-size-title: 13px;'#10 +
+      '  --font-size-sm: 10px;'#10 +
+      '  --caption-button-width: 44px;'#10 +
+      '  --card-header-height: 38px;'#10 +
+      '  --card-actions-height: 48px;'#10 +
+      '  --pad-card: 14px;'#10 +
+      '  --listgroup-chevron-size: 14px;'#10 +
+      '  --listgroup-icon-size: 16px;'#10 +
+      '  --listgroup-item-indent: 16px;'#10 +
+      '  --listgroup-item-inset: 8px;'#10 +
+      '  --grid-header-font-size: 11px;'#10 +
+      '  --grid-header-bg: var(--workbench-table-head);'#10 +
+      '  --grid-line-color: var(--workbench-rule);'#10 +
+      '  --pad-cell: 2px 10px;'#10 +
+      '  --pagination-min-cell-width: 30px;'#10 +
+      '  --pagination-gap: 4px;'#10 +
+      '  --workbench-canvas: #F0F4F9;'#10 +
+      '  --workbench-rule: #DDE6F0;'#10 +
+      '  --workbench-ink: #1D2D44;'#10 +
+      '  --workbench-muted: #566781;'#10 +
+      '  --workbench-table-head: #F6F8FB;'#10 +
+      '}'#10 +
+      #10 +
+      '@mode dark {'#10 +
+      '  :root {'#10 +
+      '    --workbench-canvas: #141A23;'#10 +
+      '    --workbench-rule: #354157;'#10 +
+      '    --workbench-ink: #E6EDF7;'#10 +
+      '    --workbench-muted: #AAB8CB;'#10 +
+      '    --workbench-table-head: #242D3C;'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyPanel.workspace-canvas, TyPageControl.workspace-canvas, TyTabSheet.workspace-canvas,'#10 +
+      'TyGridPanel.workspace-canvas, TyScrollContent.workspace-canvas, TyScrollBox.workspace-scroll {'#10 +
+      '  background: var(--workbench-canvas);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 0;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      #10 +
+      'TyScrollBox.workspace-scroll { --scrollbox-bars: vertical; }'#10 +
+      'TyTitleBar.workspace-titlebar { font-size: 11px; font-weight: 600; }'#10 +
+      'TyComboBox.workspace-theme { font-size: 11px; padding: 3px 8px; }'#10 +
+      'TySplitter.workspace-divider { background: var(--workbench-rule); border-width: 0; }'#10 +
+      #10 +
+      'TyListGroupPanel.workspace-sider {'#10 +
+      '  background: var(--surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 0;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      'TyListGroupHeader.workspace-sider { color: var(--workbench-muted); font-size: 10px; font-weight: 600' +
+      '; padding: 0 12px; }'#10 +
+      'TyListGroupItem.workspace-sider { font-size: 11px; border-radius: 6px; padding: 0 9px; }'#10 +
+      #10 +
+      'TyBreadcrumb.workspace-crumb { padding: 0; border-width: 0; }'#10 +
+      'TyBreadcrumbItem.workspace-crumb { font-size: 10px; padding: 0 4px; }'#10 +
+      'TyLabel.workspace-heading { color: var(--workbench-ink); font-size: 19px; font-weight: 600; }'#10 +
+      'TyLabel.workspace-meta { color: var(--workbench-muted); font-size: 10px; }'#10 +
+      #10 +
+      'TyCard.workspace-card, TyPanel.workspace-surface, TyGridPanel.overview-strip {'#10 +
+      '  background: var(--surface);'#10 +
+      '  border: 1px solid var(--workbench-rule);'#10 +
+      '  border-radius: 8px;'#10 +
+      '}'#10 +
+      'TyPanel.workspace-surface, TyGridPanel.overview-strip { padding: 0; }'#10 +
+      'TyCardHeader.workspace-card {'#10 +
+      '  color: var(--workbench-ink);'#10 +
+      '  border-color: var(--workbench-rule);'#10 +
+      '  font-size: 12px;'#10 +
+      '  font-weight: 600;'#10 +
+      '}'#10 +
+      'TyCardActions.workspace-card { border-color: var(--workbench-rule); }'#10 +
+      #10 +
+      'TyCard.overview-metric { background: transparent; border-width: 0; padding: 0; }'#10 +
+      'TyPanel.metric-rule { background: var(--workbench-rule); border-width: 0; }'#10 +
+      'TyLabel.metric-title { color: var(--workbench-muted); font-size: 10px; font-weight: 600; }'#10 +
+      'TyLabel.metric-value { color: var(--workbench-ink); font-size: 22px; font-weight: 600; }'#10 +
+      'TySparkline.metric-plot { background: transparent; border-width: 0; padding: 0; }'#10 +
+      'TyChart.workspace-chart { background: var(--surface); border-width: 0; font-size: 11px; }'#10 +
+      #10 +
+      'TyTag.order-filter { border-radius: 5px; font-size: 11px; padding: 0 8px; }'#10 +
+      'TyGrid.work-order-grid { background: var(--surface); border-width: 0; font-size: 11px; }'#10 +
+      'TyGridCell.work-order-grid { font-size: 11px; }'#10 +
+      'TyBadge.selection-count, TyBadge.queue-count {'#10 +
+      '  background: alpha(var(--accent), 0.15);'#10 +
+      '  color: var(--workbench-ink);'#10 +
+      '  border-width: 0;'#10 +
+      '}'#10
+    ThemeName = 'antdesign'
+    Left = 216
+    Top = 8
   end
 end

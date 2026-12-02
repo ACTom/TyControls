@@ -9,12 +9,13 @@ uses
   tyControls.Button, tyControls.GlyphButtons, tyControls.CharImage, tyControls.ComboBox,
   tyControls.Edit, tyControls.Image, tyControls.ImageCollection, tyControls.GridPanel,
   tyControls.ListView, tyControls.TrackBar, tyControls.Icons.Lucide,
-  tyControls.Dialogs.FileDialog, music_audio, music_library;
+  tyControls.Dialogs.FileDialog, tyControls.Controller, music_audio, music_library;
 
 type
   TMusicAccent = (maDefault, maBlue, maJade, maRose, maAmber);
 
   TMusicForm = class(TTyForm)
+    PreviewTheme: TTyStyleController;
     WindowBar: TTyTitleBar;
     ThemeModeButton: TTyGlyphButton;
     AccentPicker: TTyComboBox;
@@ -157,6 +158,8 @@ type
     procedure RefreshTime;
     procedure CommitSeek;
     procedure AudioError;
+  public
+    procedure AfterConstruction; override;
   end;
 
 var
@@ -166,7 +169,7 @@ implementation
 
 uses
   Forms, Graphics, SysUtils, Types, Math, LCLType, LazUTF8, LazFileUtils,
-  tyControls.Controller;
+  modern_design_theme;
 
 {$R *.lfm}
 
@@ -240,6 +243,12 @@ begin
     { Artwork is optional. Keep the disc placeholder for unreadable images. }
     on E: Exception do APicture.Clear;
   end;
+end;
+
+procedure TMusicForm.AfterConstruction;
+begin
+  UseRuntimeTheme(Self, PreviewTheme);
+  inherited AfterConstruction;
 end;
 
 procedure TMusicForm.FormCreate(Sender: TObject);
