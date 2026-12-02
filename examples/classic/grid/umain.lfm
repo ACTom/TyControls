@@ -284,6 +284,22 @@ object MainForm: TMainForm
           Caption = 'Header icon'
           OnChange = ChkLookChange
         end
+        object ChkCellHover: TTyCheckBox
+          Left = 858
+          Height = 22
+          Top = 8
+          Width = 122
+          Caption = 'Cell hover'
+          Checked = True
+          OnChange = ChkCellHoverChange
+        end
+        object LblCellHoverHint: TTyLabel
+          Left = 986
+          Height = 20
+          Top = 10
+          Width = 174
+          Caption = 'Move over a data cell'
+        end
       end
       object TbLook2: TTyPanel
         Left = 0
@@ -353,6 +369,7 @@ object MainForm: TMainForm
         Top = 0
         Width = 1172
         Align = alClient
+        StyleOverride = '--grid-hover: cell'
         DefaultRowHeight = 24
         ShowIndicator = True
         IndicatorWidth = 56
