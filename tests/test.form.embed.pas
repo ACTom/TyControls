@@ -51,6 +51,7 @@ type
     procedure TestTheCloseButtonClosesTheEmbeddedForm;
     procedure TestAStreamedMaximizeIsDroppedAtTheEmbeddedShow;
     procedure TestADesignedFormWithAParentIsNotEmbedded;
+    procedure TestDockingKeepsTheDesignedTitleBar;
     procedure TestTheBackgroundIsThemedWithoutAController;
     procedure TestAThemeChangeReachesTheEmbeddedForm;
     procedure TestAnOwnControllerOrStyleOverrideWins;
@@ -87,6 +88,7 @@ type
     procedure TestTheBarNeverStartsASizeOrMoveLoop;
     procedure TestTheEmbeddedBarKeepsTheHostsPpi;
     procedure TestOnPaintFiresOncePerPaint;
+    procedure TestDesignerPaintKeepsTheTitleBarPixels;
     procedure TestParentNilGivesTheWindowBackAndBack;
     procedure TestAHiddenFormTakenOutGetsItsChromeAtItsShow;
     procedure TestADescendantFormBehavesTheSame;
@@ -116,7 +118,8 @@ type
     function Engine: TTyChromeEngine;
     function MakeTitleBar: TTyTitleBar;
     procedure InjectDoShow;
-    procedure ForceDesigning;
+    procedure ForceDesigning(AValue: Boolean = True);
+    procedure MarkDesignInstance;
     { TCustomForm's own setter: what streaming leaves in the field, past TTyForm's. }
     procedure RawWindowState(AValue: TWindowState);
     procedure PaintOn(ACanvas: TCanvas);
@@ -172,9 +175,14 @@ begin
   DoShow;
 end;
 
-procedure TEmbedForm.ForceDesigning;
+procedure TEmbedForm.ForceDesigning(AValue: Boolean);
 begin
-  SetDesigning(True, False);
+  SetDesigning(AValue, False);
+end;
+
+procedure TEmbedForm.MarkDesignInstance;
+begin
+  SetDesignInstance(True);
 end;
 
 procedure TEmbedForm.RawWindowState(AValue: TWindowState);
@@ -517,6 +525,30 @@ begin
   AssertTrue('the bar is offered every button, as before', bar.OfferedButtons = [cbfClose, cbfMinimize, cbfMaximize]);
   AssertTrue('Resizable as streamed', f.Resizable);
   f.Parent := nil;
+end;
+
+procedure TFormEmbedTest.TestDockingKeepsTheDesignedTitleBar;
+const
+  DesignedHeight = 55;
+var
+  f: TEmbedForm;
+  bar: TTyTitleBar;
+begin
+  f := TEmbedForm.CreateNew(nil);
+  FForms.Add(f);
+  f.ForceDesigning;
+  f.MarkDesignInstance;
+  bar := f.MakeTitleBar;
+  bar.Height := DesignedHeight;
+
+  // Lazarus keeps csDesignInstance but clears the root's csDesigning while setting Parent.
+  f.ForceDesigning(False);
+  f.Parent := FPage;
+  f.ForceDesigning;
+
+  AssertEquals('docking preserves the designed title bar height', DesignedHeight, bar.Height);
+  AssertTrue('the designer keeps every caption button',
+    bar.OfferedButtons = [cbfClose, cbfMinimize, cbfMaximize]);
 end;
 
 procedure TFormEmbedTest.TestTheBackgroundIsThemedWithoutAController;
@@ -1240,10 +1272,50 @@ begin
   try
     bmp.SetSize(100, 80);
     d.PaintWindowTo(bmp.Canvas.Handle);
+    AssertEquals('design time: not fired', 0, FPaints);
+    d.MarkDesignInstance;
+    d.ForceDesigning(False);
+    d.PaintWindowTo(bmp.Canvas.Handle);
+    AssertEquals('designer layout: not fired', 0, FPaints);
   finally
     bmp.Free;
   end;
-  AssertEquals('design time: not fired', 0, FPaints);
+end;
+
+procedure TFormEmbedWin32Test.TestDesignerPaintKeepsTheTitleBarPixels;
+const
+  TitleBarColor = TColor($7733CC);
+var
+  d: TEmbedForm;
+  bar: TRecBar;
+  bmp: Graphics.TBitmap;
+begin
+  d := TEmbedForm.CreateNew(nil);
+  FForms.Add(d);
+  d.ForceDesigning;
+  d.MarkDesignInstance;
+  d.SetBounds(0, 0, 200, 100);
+  d.Color := clBlue;
+  bar := TRecBar.Create(d);
+  bar.Parent := d;
+  bar.StyleOverride := 'background: #cc3377;';
+
+  bmp := Graphics.TBitmap.Create;
+  try
+    bmp.PixelFormat := pf24bit;
+    bmp.SetSize(200, 100);
+    bar.RenderTo(bmp.Canvas, Rect(0, 0, 200, 32), 96);
+    AssertEquals('the title bar was drawn on the shared DC', TitleBarColor,
+      bmp.Canvas.Pixels[8, 8]);
+
+    // The title bar is already drawn on the designer's shared DC when the form paints.
+    d.ForceDesigning(False);
+    d.PaintWindowTo(bmp.Canvas.Handle);
+    AssertEquals('the form leaves the title bar on the designer DC', TitleBarColor,
+      bmp.Canvas.Pixels[8, 8]);
+  finally
+    bmp.Free;
+  end;
 end;
 
 procedure TFormEmbedWin32Test.TestParentNilGivesTheWindowBackAndBack;

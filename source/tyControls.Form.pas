@@ -1297,9 +1297,16 @@ begin
   if AEmbedded then Result := Result * [cbfClose];
 end;
 
+function TyFormIsDesigning(AForm: TCustomForm): Boolean;
+begin
+  { Lazarus's docked designer briefly clears csDesigning on the root when parenting
+    or resizing it. That form keeps csDesignInstance throughout the update. }
+  Result := AForm.ComponentState * [csDesigning, csDesignInstance] <> [];
+end;
+
 function TyFormIsEmbedded(AForm: TCustomForm): Boolean;
 begin
-  Result := (AForm <> nil) and not (csDesigning in AForm.ComponentState)
+  Result := (AForm <> nil) and not TyFormIsDesigning(AForm)
     and ((AForm.Parent <> nil) or (AForm.ParentWindow <> 0));
 end;
 
@@ -3592,7 +3599,7 @@ end;
   Safe to call repeatedly; never runs in the designer or before load completes. }
 procedure TTyForm.ArmEngine;
 begin
-  if (FTitleBar = nil) or (csDesigning in ComponentState) then Exit;
+  if (FTitleBar = nil) or TyFormIsDesigning(Self) then Exit;
   FTitleBar.FEngine := FEngine;
   if FEngine <> nil then FEngine.CaptureInstalledPPI;
   WireTitleBarButtons;
@@ -3779,7 +3786,7 @@ end;
 procedure TTyForm.TakeFormMenu;
 begin
   {$IFNDEF DARWIN}
-  if (Menu = nil) or (csDesigning in ComponentState) then Exit;
+  if (Menu = nil) or TyFormIsDesigning(Self) then Exit;
   FTakenMenu := Menu;
   Menu := nil;
   {$ENDIF}
@@ -3830,7 +3837,7 @@ var
 begin
   { The designer's form is never embedded; and a form being destroyed is taken off its parent by
     TControl.Destroy with half of itself already gone -- Destroy has let go of the listener. }
-  if [csDesigning, csDestroying] * ComponentState <> [] then Exit;
+  if (csDestroying in ComponentState) or TyFormIsDesigning(Self) then Exit;
   emb := IsEmbedded;
   UpdateThemeListener;
   if emb <> FEmbeddedChrome then
@@ -3932,7 +3939,8 @@ end;
 
 procedure TTyForm.QueueEmbeddedCheck;
 begin
-  if ([csDesigning, csDestroying, csLoading] * ComponentState <> []) or FEmbedCheckQueued then Exit;
+  if FEmbedCheckQueued or TyFormIsDesigning(Self)
+     or ([csDestroying, csLoading] * ComponentState <> []) then Exit;
   if (IsEmbedded <> FEmbeddedChrome)
      or (HandleAllocated and IsEmbedded and not TyEmbeddedWindowIsChild(Self)) then
   begin
@@ -3944,7 +3952,7 @@ end;
 procedure TTyForm.CheckEmbeddedWindow(Data: PtrInt);
 begin
   FEmbedCheckQueued := False;
-  if [csDesigning, csDestroying] * ComponentState <> [] then Exit;
+  if (csDestroying in ComponentState) or TyFormIsDesigning(Self) then Exit;
   if HandleAllocated and IsEmbedded and not TyEmbeddedWindowIsChild(Self) then
     RecreateWnd(Self)   // CreateWnd makes a child window and syncs the chrome to it
   else
@@ -3957,7 +3965,7 @@ begin
   Canvas.Handle := DC;
   try
     Paint;
-    if (not (csDesigning in ComponentState)) and Assigned(OnPaint) then
+    if not TyFormIsDesigning(Self) and Assigned(OnPaint) then
       OnPaint(Self);
     if Designer <> nil then Designer.PaintGrid;
   finally
@@ -3976,7 +3984,7 @@ begin
       Runtime only (the designer must not mutate the streamed bar's Height). DPI-scaled the same way
       EffectiveButtonWidthPx scales its metric (MulDiv by Font.PixelsPerInch), so it agrees with the
       HandleChangeBounds cross-monitor rescale instead of clobbering it. }
-    if (not FTitleHeightExplicit) and not (csDesigning in ComponentState) then
+    if (not FTitleHeightExplicit) and not TyFormIsDesigning(Self) then
       FTitleBar.Height := MulDiv(TyTitleBarHeightFor(ACtrl), FTitleBar.Font.PixelsPerInch, 96);
     { Theme the title bar's OWN LCL Color, not just the form's. A windowed control hosted on
       the bar (a theme switcher, a light/dark toggle, a ghost button in its transparent state)
@@ -4100,7 +4108,7 @@ procedure TTyForm.DoOnChangeBounds;
 begin
   inherited DoOnChangeBounds;
   FGlassKey := '';   // client size changed -> next Paint resnapshots the backdrop
-  if (FEngine <> nil) and not (csDesigning in ComponentState) then
+  if (FEngine <> nil) and not TyFormIsDesigning(Self) then
     FEngine.HandleChangeBounds;
 end;
 
@@ -4154,7 +4162,7 @@ begin
     if wasShowing and (inherited WindowState <> reportedState) then Exit;
     {$ENDIF}
   end;
-  if (FEngine = nil) or (csDesigning in ComponentState) then Exit;
+  if (FEngine = nil) or TyFormIsDesigning(Self) then Exit;
   {$IFDEF LCLGtk2}
   { LCL-GTK2 does not ask the window which state it is in: every size report carries the form's
     own WindowState back (SendSizeNotificationToLCL). A wsMaximized while the engine owns the
@@ -4222,7 +4230,7 @@ begin
   { Not in the designer: the design surface is the IDE's window, and the form it shows is the
     client -- coordinates and anchors are relative to it there as they are at run time, and
     ClientWidth / ClientHeight stream as on every other platform. }
-  if csDesigning in ComponentState then Exit;
+  if TyFormIsDesigning(Self) then Exit;
   if not HandleAllocated then Exit;   // CreateWnd applies it once there is a window
   { #314: none for an embedded form. Its widget is no window, so the widgetset refuses the zone
     (ezmNone) -- which used to switch the gutter on and inset the form 6 px inside its page,
@@ -4417,7 +4425,7 @@ procedure TTyForm.CMShowingChanged(var Message: TLMessage);
 var
   h: TNotifyEvent;
 begin
-  FShowingUp := Showing and not (csDesigning in ComponentState);
+  FShowingUp := Showing and not TyFormIsDesigning(Self);
   try
     inherited CMShowingChanged(Message);
   finally
@@ -4486,7 +4494,7 @@ var
   frame: TTyNcFrame;
 {$ENDIF}
 begin
-  if csDesigning in ComponentState then Exit;   // never poke the window on the design surface
+  if TyFormIsDesigning(Self) then Exit;   // never poke the window on the design surface
   if IsEmbedded then
   begin
     { #314. A form on another control is a child window like any Ty container's: no frame or
@@ -4569,7 +4577,7 @@ end;
 
 procedure TTyForm.ApplyWindowFrame;
 begin
-  if csDesigning in ComponentState then Exit;   // never restyle the IDE's design surface
+  if TyFormIsDesigning(Self) then Exit;   // never restyle the IDE's design surface
   { #314: an embedded form's view is in the HOST's window, whose frame is the host's. }
   if not IsEmbedded then TyApplyWindowFrame(Self, WindowFrame);
   if FTitleBar <> nil then FTitleBar.SyncSystemButtons;
@@ -4762,7 +4770,7 @@ begin
     then comes from the form's ordinary LCL Color erase, which participates in child clipping. }
   { OnPaint is not fired there either (PaintWindow), for the same reason: what a handler draws
     would land in the same DC over the children the designer has just drawn. }
-  if csDesigning in ComponentState then Exit;
+  if TyFormIsDesigning(Self) then Exit;
   // Keep the glass snapshot current and paint the themed background on the form's own DC, from
   // the kept copy when nothing it depends on changed (#301). A TTyFormSurface, where there is one,
   // covers the client and paints the same background through the same cache.
@@ -4795,7 +4803,7 @@ var
   sc: TTyCanvasScale;
 begin
   { The designer repaints rarely and streams while it does, so the cache is for run time only. }
-  if (csDesigning in ComponentState) or (AWidth <= 0) or (AHeight <= 0) then
+  if TyFormIsDesigning(Self) or (AWidth <= 0) or (AHeight <= 0) then
   begin
     RenderBackgroundTo(ACanvas, Rect(0, 0, AWidth, AHeight));
     Exit;
@@ -5004,7 +5012,7 @@ end;
 procedure TTyForm.ApplyWindowEffects;
 var maximized: Boolean; ctrl: TTyCustomStyleController;
 begin
-  if csDesigning in ComponentState then Exit;   // never poke DWM/Cocoa on the IDE design surface
+  if TyFormIsDesigning(Self) then Exit;   // never poke DWM/Cocoa on the IDE design surface
   if not HandleAllocated then Exit;
   { #314: no corners, shadow or appearance for an embedded form: DWM attributes are for top-level
     windows (they fail on a child), and on macOS the window is the host's. }
@@ -5025,7 +5033,7 @@ var
   ppi: Integer;
 begin
   inherited DoAutoAdjustLayout(AMode, AXProportion, AYProportion);
-  if csDesigning in ComponentState then Exit;
+  if TyFormIsDesigning(Self) then Exit;
   if (FTitleBar = nil) or (FEngine = nil) then Exit;
   if AMode <> lapAutoAdjustForDPI then Exit;
   { LCL has just multiplied every alTop child's bounds by the DPI ratio, this bar included.
@@ -5066,7 +5074,7 @@ begin
   // and we must not yank a window the user has since dragged). Cocoa-gated -> Windows/Linux untouched.
   { #314: not for an embedded form -- its Left / Top are its parent's, not the screen's, and the
     clamp would move it inside its page. }
-  if (not (csDesigning in ComponentState)) and HandleAllocated and (not FDidInitialClamp)
+  if not TyFormIsDesigning(Self) and HandleAllocated and (not FDidInitialClamp)
      and not IsEmbedded then
   begin
     FDidInitialClamp := True;
@@ -5076,7 +5084,7 @@ begin
   // After the handle exists, apply the per-platform resize strategy so the window honours
   // Resizable from first show. Windows (Phase B): WS_THICKFRAME + the WM_NCCALCSIZE/NCHITTEST
   // subclass. GTK/Qt + Cocoa bodies land in Phase C; the call site is wired now.
-  if (not (csDesigning in ComponentState)) and HandleAllocated then
+  if not TyFormIsDesigning(Self) and HandleAllocated then
     ApplyResizeStrategy;
   ApplyWindowEffects;
 end;
@@ -5085,7 +5093,7 @@ procedure TTyForm.AdoptInitialWindowState;
 begin
   { Design time keeps the streamed value: the Object Inspector shows it, the .lfm saves it,
     and the design surface must not be maximized. }
-  if csDesigning in ComponentState then Exit;
+  if TyFormIsDesigning(Self) then Exit;
   { #314. An embedded form shows as it is placed: a streamed wsMaximized (or wsMinimized) is
     dropped, or the widgetset would maximize the child over its parent's client. Before the
     inherited DoShow, so that OnShow is not held back as for a first show that is maximized. }
