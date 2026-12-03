@@ -237,6 +237,10 @@ msgstr "进度"
 msgid "About"
 msgstr "关于"
 
+#: tdialogsmainform.btnaboutcompact.caption
+msgid "About (compact)"
+msgstr "关于（简版）"
+
 #: tdialogsmainform.btniconbrowser.caption
 msgid "Icon browser"
 msgstr "图标浏览器"
@@ -257,6 +261,22 @@ msgstr "关于 TyControls"
 #: mainform.rsaboutdesc
 msgid "A skinnable / styleable Lazarus component library"
 msgstr "可换肤 / 可样式化的 Lazarus 控件库"
+
+#: mainform.rsaboutcredits
+msgid "TyControls contributors"
+msgstr "TyControls 贡献者"
+
+#: mainform.rsaboutnotes
+msgid "Application details now include release notes, credits and licensing."
+msgstr "应用详情现可显示发行说明、致谢和许可信息。"
+
+#: mainform.rsaboutlicense
+msgid "Modified LGPL"
+msgstr "带链接例外的 LGPL"
+
+#: mainform.rsaboutlicensetext
+msgid "See COPYING.LGPL and COPYING.modifiedLGPL in the source distribution for the license terms and linking exception."
+msgstr "许可条款及链接例外详见源码发行包中的 COPYING.LGPL 和 COPYING.modifiedLGPL。"
 
 #: mainform.rsaboutshown
 msgid "About: dialog shown"

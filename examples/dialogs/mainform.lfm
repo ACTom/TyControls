@@ -194,6 +194,16 @@ object DialogsMainForm: TDialogsMainForm
         Controller = TyController
         Caption = 'Icon browser'
       end
+      object BtnAboutCompact: TTyButton
+        Left = 160
+        Height = 32
+        Top = 140
+        Width = 142
+        TabOrder = 13
+        OnClick = BtnAboutCompactClick
+        Controller = TyController
+        Caption = 'About (compact)'
+      end
     end
     object LblMsgTypes: TTyLabel
       Left = 16

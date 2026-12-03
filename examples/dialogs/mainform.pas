@@ -36,6 +36,7 @@ type
     BtnReplace: TTyButton;
     BtnProgress: TTyButton;
     BtnAbout: TTyButton;
+    BtnAboutCompact: TTyButton;
     DarkSwitch: TTyToggleSwitch;
     ThemeCombo: TTyComboBox;
     LblMsgTypes: TTyLabel;
@@ -70,6 +71,7 @@ type
     procedure BtnReplaceClick(Sender: TObject);
     procedure BtnProgressClick(Sender: TObject);
     procedure BtnAboutClick(Sender: TObject);
+    procedure BtnAboutCompactClick(Sender: TObject);
     procedure BtnIconBrowserClick(Sender: TObject);
     procedure ThemeComboChange(Sender: TObject);
     procedure DarkSwitchChange(Sender: TObject);
@@ -158,6 +160,10 @@ resourcestring
   rsProgDone       = 'Progress: completed';
   rsAboutTitle     = 'About TyControls';
   rsAboutDesc      = 'A skinnable / styleable Lazarus component library';
+  rsAboutCredits   = 'TyControls contributors';
+  rsAboutNotes     = 'Application details now include release notes, credits and licensing.';
+  rsAboutLicense   = 'Modified LGPL';
+  rsAboutLicenseText = 'See COPYING.LGPL and COPYING.modifiedLGPL in the source distribution for the license terms and linking exception.';
   rsAboutShown     = 'About: dialog shown';
   rsVersionFmt     = 'Version %s';
   rsThemeApplied   = 'Theme: "%s" — open any dialog now, it adopts the app theme';
@@ -562,10 +568,26 @@ begin
 end;
 
 procedure TDialogsMainForm.BtnAboutClick(Sender: TObject);
+var info: TTyAboutInfo;
 begin
-  // Global one-liner: a themed About box. Empty fields (here: copyright) are hidden.
-  TyShowAbout(rsAboutTitle, 'TyControls', Format(rsVersionFmt, [TyVersion]), rsAboutDesc,
-    '', 'LGPL', 'https://github.com/ACTom/TyControls');
+  info := Default(TTyAboutInfo);
+  info.AppName := 'TyControls';
+  info.Version := Format(rsVersionFmt, [TyVersion]);
+  info.AppIcon := Application.Icon;
+  info.Description := rsAboutDesc;
+  info.Homepage := TyHomepageUrl;
+  info.IssueURL := TyHomepageUrl + '/issues';
+  info.License := rsAboutLicense;
+  info.ReleaseNotes := rsAboutNotes;
+  info.Credits := rsAboutCredits;
+  info.LicenseText := rsAboutLicenseText;
+  TyShowAbout(rsAboutTitle, info);
+  Log(rsAboutShown);
+end;
+
+procedure TDialogsMainForm.BtnAboutCompactClick(Sender: TObject);
+begin
+  TyShowAbout(rsAboutTitle, 'TyControls', Format(rsVersionFmt, [TyVersion]), '', '', '', '');
   Log(rsAboutShown);
 end;
 
