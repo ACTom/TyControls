@@ -113,9 +113,9 @@ type
     property Developer: string read FInfo.Developer write FInfo.Developer;
     property SupportURL: string read FInfo.SupportURL write FInfo.SupportURL;
     property IssueURL: string read FInfo.IssueURL write FInfo.IssueURL;
-    property ReleaseNotes: string read FInfo.ReleaseNotes write FInfo.ReleaseNotes;
-    property Credits: string read FInfo.Credits write FInfo.Credits;
-    property LicenseText: string read FInfo.LicenseText write FInfo.LicenseText;
+    property ReleaseNotes: TCaption read FInfo.ReleaseNotes write FInfo.ReleaseNotes;
+    property Credits: TCaption read FInfo.Credits write FInfo.Credits;
+    property LicenseText: TCaption read FInfo.LicenseText write FInfo.LicenseText;
   end;
 
   { TTyAboutDialog publishes TTyCustomAboutDialog's properties; everything lives in TTyCustomAboutDialog. }
