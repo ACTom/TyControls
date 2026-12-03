@@ -2,9 +2,10 @@ unit test.dialogs.about;
 {$mode objfpc}{$H+}
 interface
 uses Classes, SysUtils, Graphics, LCLType, fpcunit, testregistry,
-  tyControls.Button, tyControls.Controller, tyControls.Dialogs.About, tyControls.Image,
-  tyControls.Memo, tyControls.ScrollBox, tyControls.StrConsts, tyControls.TabSet,
-  tyControls.TyLabel;
+  tyControls.Base, tyControls.Button, tyControls.Controller, tyControls.Dialogs.About,
+  tyControls.Image, tyControls.Memo, tyControls.Panel, tyControls.ScrollBox,
+  tyControls.ScrollContent, tyControls.StrConsts, tyControls.TabSet, tyControls.TyLabel,
+  tyControls.Types;
 type
   { The About dialog's contract: every optional field (description / copyright / license /
     homepage) becomes a body row ONLY when non-empty, so the dialog shrinks to what it has. }
@@ -17,13 +18,16 @@ type
     procedure TestLongDescriptionKeepsDialogOnScreen;
     procedure TestHomepageHasKeyboardAction;
     procedure TestDetailsUseAvailableSections;
+    procedure TestCompactSurfacesFollowTheForm;
     procedure TestAppIconIsCopied;
     procedure TestExplicitControllerThemesTheContent;
     procedure TestChangingControllerRebindsTheWindowAndContent;
   end;
 implementation
 
-type TAboutFormAccess = class(TTyAboutForm) end;
+type
+  TAboutFormAccess = class(TTyAboutForm) end;
+  TAboutSurfaceAccess = class(TTyCustomControl) end;
 
 procedure TAboutDialogTest.TestAllFieldsPresent;
 var d: TTyAboutForm;
@@ -163,14 +167,73 @@ begin
   finally d.Free; end;
 end;
 
+procedure TAboutDialogTest.TestCompactSurfacesFollowTheForm;
+var
+  controller: TTyStyleController;
+  d: TTyAboutForm;
+  info: TTyAboutInfo;
+  i: Integer;
+  windowStyle, surfaceStyle: TTyStyleSet;
+  viewport: TTyScrollContent;
+
+  procedure CheckSurface(AControl: TTyCustomControl);
+  begin
+    surfaceStyle := TAboutSurfaceAccess(AControl).CurrentStyle;
+    AssertTrue(AControl.ClassName + ' uses the form background',
+      (surfaceStyle.Background.Kind = tfkSolid) and
+      (surfaceStyle.Background.Color = windowStyle.Background.Color));
+    AssertEquals(AControl.ClassName + ' has no separate frame', 0, surfaceStyle.BorderWidth);
+  end;
+
+begin
+  controller := TTyStyleController.Create(nil);
+  try
+    controller.LoadThemeCss('TyForm { background: #E8E9EC; }');
+    info := Default(TTyAboutInfo);
+    info.AppName := 'MyApp';
+    d := TyBuildAboutDialog('', info);
+    try
+      d.Controller := controller;
+      TAboutFormAccess(d).DoShow;
+      windowStyle := d.CurrentStyle;
+      viewport := nil;
+      for i := 0 to d.ComponentCount - 1 do
+      begin
+        if d.Components[i] is TTyScrollContent then
+          viewport := TTyScrollContent(d.Components[i]);
+        if (d.Components[i] is TTyPanel) or (d.Components[i] is TTyScrollContent) then
+          CheckSurface(TTyCustomControl(d.Components[i]));
+      end;
+      AssertNotNull('overview viewport', viewport);
+      CheckSurface(TTyCustomControl(d.Buttons[0].Parent));
+
+      info.ReleaseNotes := 'Initial release';
+      d.SetInfo(info);
+      surfaceStyle := TAboutSurfaceAccess(TTyCustomControl(viewport)).CurrentStyle;
+      AssertTrue('overview restores its themed surface when there are details',
+        surfaceStyle.Background.Color <> windowStyle.Background.Color);
+
+      info.ReleaseNotes := '';
+      d.SetInfo(info);
+      controller.LoadThemeCss('TyForm { background: #24272C; }');
+      windowStyle := d.CurrentStyle;
+      CheckSurface(viewport);
+      CheckSurface(TTyCustomControl(d.Buttons[0].Parent));
+    finally d.Free; end;
+  finally controller.Free; end;
+end;
+
 procedure TAboutDialogTest.TestAppIconIsCopied;
 var icon: TBitmap;
     info: TTyAboutInfo;
     d: TTyAboutForm;
     image: TTyImage;
-    i: Integer;
+    nameLabel, versionLabel: TTyLabel;
+    i, nameWithIconLeft: Integer;
 begin
   info := Default(TTyAboutInfo);
+  info.AppName := 'MyApp';
+  info.Version := '1.0';
   icon := TBitmap.Create;
   try
     icon.SetSize(24, 24);
@@ -181,13 +244,29 @@ begin
   finally icon.Free; end;
   try
     image := nil;
+    nameLabel := nil;
+    versionLabel := nil;
     for i := 0 to d.ComponentCount - 1 do
-      if d.Components[i] is TTyImage then image := TTyImage(d.Components[i]);
+      if d.Components[i] is TTyImage then image := TTyImage(d.Components[i])
+      else if d.Components[i] is TTyLabel then
+      begin
+        if TTyLabel(d.Components[i]).Caption = info.AppName then
+          nameLabel := TTyLabel(d.Components[i]);
+        if TTyLabel(d.Components[i]).Caption = info.Version then
+          versionLabel := TTyLabel(d.Components[i]);
+      end;
     AssertNotNull('image control', image);
+    AssertNotNull('app name', nameLabel);
+    AssertNotNull('version', versionLabel);
     AssertTrue('supplied icon is visible', image.Visible);
     AssertEquals('icon remains valid after the caller frees its graphic', 24, image.Picture.Width);
-    d.SetInfo(Default(TTyAboutInfo));
+    nameWithIconLeft := nameLabel.Left;
+    AssertEquals('name and version share the text column', nameWithIconLeft, versionLabel.Left);
+    info.AppIcon := nil;
+    d.SetInfo(info);
     AssertFalse('an empty icon has no slot', image.Visible);
+    AssertTrue('app name moves into the space vacated by the icon', nameLabel.Left < nameWithIconLeft);
+    AssertEquals('version also moves to the new text column', nameLabel.Left, versionLabel.Left);
   finally d.Free; end;
 end;
 

@@ -61,6 +61,7 @@ type
     procedure LayoutContent; virtual;
     // Assign the controller to styleable descendants and repaint them.
     procedure ApplyControllerToChildren(AParent: TWinControl; AController: TTyStyleController);
+    property ButtonBar: TTyPanel read FButtonBar;
     { #248: how wide AControl has to be for what it shows -- a label's caption, a button's --
       and never less than ADesigned, the 96-PPI number its layout was drawn with. In device
       px. The designed numbers were chosen for the classic font; at modern density the font

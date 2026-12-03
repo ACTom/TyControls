@@ -4,8 +4,8 @@ interface
 uses
   Classes, SysUtils, Graphics, Controls, Forms, Types,
   tyControls.Controller, tyControls.Dialogs, tyControls.Button, tyControls.Image,
-  tyControls.Memo, tyControls.Panel, tyControls.ScrollBox, tyControls.TabSet,
-  tyControls.TyLabel;
+  tyControls.Memo, tyControls.Panel, tyControls.ScrollBox, tyControls.ScrollContent,
+  tyControls.TabSet, tyControls.TyLabel;
 
 type
   { All fields are optional. A supplied graphic is copied when the form is built. }
@@ -19,6 +19,7 @@ type
   private
     FAppName: string;
     FOverview: TTyScrollBox;
+    FViewport: TTyScrollContent;
     FBody, FIdentity: TTyPanel;
     FIcon: TTyImage;
     FNameLabel, FVersionLabel, FDeveloperLabel: TTyLabel;
@@ -41,6 +42,7 @@ type
     procedure ShowSectionView(AShowDetails: Boolean);
     procedure WatchTheme;
     procedure ThemeChanged(Sender: TObject);
+    procedure UpdateOverviewStyle;
     function LayoutMetric(const AName: string; AFallback: Integer): Integer;
     function OverviewGutter: Integer;
     function PositionOverview(AWidth: Integer): Integer;
@@ -117,7 +119,7 @@ implementation
 
 uses
   Math, LCLIntf, LCLType, StdCtrls,
-  tyControls.ScrollContent, tyControls.StrConsts, tyControls.Types;
+  tyControls.ColorMath, tyControls.StrConsts, tyControls.Types;
 
 const
   AboutWebsite = 0;
@@ -168,26 +170,21 @@ end;
 { TTyAboutForm }
 
 constructor TTyAboutForm.CreateNew(AOwner: TComponent; Num: Integer);
-var
-  closeButton: TTyButton;
-  viewport: TTyScrollContent;
+var closeButton: TTyButton;
 begin
   inherited CreateNew(AOwner, Num);
   Caption := rsDlgAboutTitle;
 
   FOverview := TTyScrollBox.Create(Self);
   FOverview.Parent := Self;
-  FOverview.StyleOverride := OverviewStyle;
-  viewport := TTyScrollContent.Create(Self);
-  viewport.Parent := FOverview;
+  FViewport := TTyScrollContent.Create(Self);
+  FViewport.Parent := FOverview;
   { One child establishes the scroll range even when some of its labels are hidden. }
   FBody := TTyPanel.Create(Self);
-  FBody.Parent := viewport;
-  FBody.StyleOverride := OverviewStyle;
+  FBody.Parent := FViewport;
 
   FIdentity := TTyPanel.Create(Self);
   FIdentity.Parent := FBody;
-  FIdentity.StyleOverride := IdentityStyle;
 
   FIcon := TTyImage.Create(Self);
   FIcon.Parent := FIdentity;
@@ -363,6 +360,31 @@ begin
   FitContent;
 end;
 
+procedure TTyAboutForm.UpdateOverviewStyle;
+var
+  windowFill: TTyFill;
+  overviewCSS, identityCSS, flatCSS: string;
+begin
+  overviewCSS := OverviewStyle;
+  identityCSS := IdentityStyle;
+  flatCSS := '';
+  windowFill := CurrentStyle.Background;
+  if (Length(FSections) = 0) and (windowFill.Kind = tfkSolid) and
+    (TyAlphaOf(windowFill.Color) = 255) then
+  begin
+    { The controls clip and scroll independently but form one surface in the compact view. }
+    flatCSS := 'background: ' + TyColorToHex(windowFill.Color, False) +
+      '; border-width: 0; border-radius: 0; padding: 0;';
+    overviewCSS := flatCSS;
+    identityCSS := flatCSS;
+  end;
+  FOverview.StyleOverride := overviewCSS;
+  FViewport.StyleOverride := flatCSS;
+  FBody.StyleOverride := overviewCSS;
+  FIdentity.StyleOverride := identityCSS;
+  ButtonBar.StyleOverride := flatCSS;
+end;
+
 function TTyAboutForm.LayoutMetric(const AName: string; AFallback: Integer): Integer;
 begin
   if Controller <> nil then Result := Px(Controller.Metric(AName, AFallback))
@@ -490,6 +512,7 @@ begin
   if FLayoutBusy or (FDetailsButton = nil) then Exit;
   FLayoutBusy := True;
   try
+    UpdateOverviewStyle;
     if HandleAllocated and Visible then targetMonitor := Monitor
     else if Application.MainForm <> nil then targetMonitor := Application.MainForm.Monitor
     else targetMonitor := Screen.PrimaryMonitor;
