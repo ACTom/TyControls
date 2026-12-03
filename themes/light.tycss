@@ -264,6 +264,7 @@
   --listgroup-item-height: 24px;
   --listgroup-item-indent: 16px;
   --listgroup-item-inset: 6px;
+  --listgroup-separator-height: 8px;
   --listview-cell-padding: 3px;
   --listview-check-size: 14px;
   --listview-group-header-height: 22px;

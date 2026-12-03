@@ -41,6 +41,13 @@ type
     procedure TestDoubleClickFiresOnItemDblClick;
     procedure TestEveryClickOnAnItemIsAnItemClick;   // #167
     procedure TestTheSelectionFollowsItsItem;        // #167
+    procedure TestEditOfHoveredRowRequestsOneRepaint;
+    procedure TestNestedUpdatesDeferViewRefresh;
+    procedure TestClearAndRefillInBatch;
+    procedure TestSelectAfterReorderInBatch;
+    procedure TestSeparatorTakesSpaceWithoutTakingClicks;
+    procedure TestKeyboardSkipsSeparators;
+    procedure TestSeparatorUsesThemedRuleInIconRail;
     procedure TestRailCharTakesTheFirstGlyph;
     procedure TestCollapsedGroupHasNoItemHits;
     procedure TestWheelScrollsWhenOverflow;
@@ -62,11 +69,15 @@ implementation
 type
   TPanelAccess = class(TTyListGroupPanel)
   public
+    InvalidationCount: Integer;
     function StyleTypeKey: string;
     procedure DoMouseDown(X, Y: Integer);
+    procedure DoMouseMove(X, Y: Integer);
     procedure DoDblClick(X, Y: Integer);
     procedure CallWheel(WheelDelta: Integer);
+    procedure PressKey(AKey: Word);
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+    procedure Invalidate; override;
   end;
 
   TToggleProbe = class
@@ -99,6 +110,11 @@ begin
   MouseDown(mbLeft, [], X, Y);
 end;
 
+procedure TPanelAccess.DoMouseMove(X, Y: Integer);
+begin
+  MouseMove([], X, Y);
+end;
+
 procedure TPanelAccess.DoDblClick(X, Y: Integer);
 begin
   { The second press of a double-click, as the LCL delivers it: ssDouble in Shift. }
@@ -110,9 +126,20 @@ begin
   DoMouseWheel([], WheelDelta, Point(0, 0));
 end;
 
+procedure TPanelAccess.PressKey(AKey: Word);
+begin
+  KeyDown(AKey, []);
+end;
+
 procedure TPanelAccess.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
 begin
   inherited RenderTo(ACanvas, ARect, APPI);
+end;
+
+procedure TPanelAccess.Invalidate;
+begin
+  Inc(InvalidationCount);
+  inherited Invalidate;
 end;
 
 procedure TNotifyProbe.Handle(Sender: TObject);
@@ -904,6 +931,249 @@ begin
   AssertEquals('it is still z', 'z', P.ItemCaption(P.SelectedGroup, P.SelectedItem));
   P.Groups[2].Items[1].Free;
   AssertEquals('gone, nothing is selected', -1, P.SelectedGroup);
+end;
+
+procedure TTyListGroupPanelTest.TestEditOfHoveredRowRequestsOneRepaint;
+var
+  P: TPanelAccess;
+begin
+  P := TPanelAccess.Create(FForm);
+  P.Parent := FForm;
+  P.Font.PixelsPerInch := 96;
+  P.HeaderHeight := 26;
+  P.ItemHeight := 24;
+  P.Groups.Add.Items.Add.Caption := 'Before';
+  P.DoMouseMove(20, 38);
+  P.InvalidationCount := 0;
+
+  P.Groups[0].Items[0].Caption := 'After';
+
+  AssertEquals('the model edit and hover reset share one repaint', 1, P.InvalidationCount);
+end;
+
+procedure TTyListGroupPanelTest.TestNestedUpdatesDeferViewRefresh;
+var
+  P: TPanelAccess;
+  toggle: TToggleProbe;
+  item: TItemProbe;
+  i, oldOffset: Integer;
+begin
+  P := TPanelAccess.Create(FForm);
+  P.Parent := FForm;
+  P.Font.PixelsPerInch := 96;
+  P.SetBounds(0, 0, 200, 100);
+  P.AddGroup('G');
+  for i := 0 to 9 do P.AddItem(0, IntToStr(i));
+  P.Expanded[0] := True;
+  P.CallWheel(-120);
+  oldOffset := P.ScrollOffset;
+  AssertTrue('the viewport starts scrolled', oldOffset > 0);
+  P.InvalidationCount := 0;
+  toggle := TToggleProbe.Create;
+  item := TItemProbe.Create;
+  try
+    P.OnGroupToggle := @toggle.Handle;
+    P.OnItemClick := @item.Handle;
+    P.BeginUpdate;
+    try
+      P.BeginUpdate;
+      try
+        P.Expanded[0] := False;
+        AssertEquals('append index is available inside a batch', 10, P.AddItem(0, 'last'));
+        P.Groups[0].Items[0].Caption := 'edited';
+        P.SelectItem(0, 10);
+      finally
+        P.EndUpdate;
+      end;
+      AssertEquals('expansion callback stays synchronous', 1, toggle.Count);
+      AssertEquals('selection callback stays synchronous', 1, item.Count);
+      AssertEquals('the inner EndUpdate does not clamp', oldOffset, P.ScrollOffset);
+      AssertEquals('the inner EndUpdate does not repaint', 0, P.InvalidationCount);
+    finally
+      P.EndUpdate;
+    end;
+    AssertEquals('content was clamped to the final viewport', 0, P.ScrollOffset);
+    AssertEquals('the outer EndUpdate requested one repaint', 1, P.InvalidationCount);
+    AssertEquals('the final model is visible', 'edited', P.ItemCaption(0, 0));
+  finally
+    P.OnGroupToggle := nil;
+    P.OnItemClick := nil;
+    item.Free;
+    toggle.Free;
+  end;
+end;
+
+procedure TTyListGroupPanelTest.TestClearAndRefillInBatch;
+var
+  P: TPanelAccess;
+begin
+  P := TPanelAccess.Create(FForm);
+  P.Parent := FForm;
+  P.Groups.Add.Items.Add.Caption := 'before';
+  P.SelectItem(0, 0);
+  P.InvalidationCount := 0;
+  P.BeginUpdate;
+  try
+    P.Clear;
+    AssertEquals('the first group append starts again at index zero', 0, P.AddGroup('G'));
+    P.Groups[0].Items.Add.Caption := 'after';
+    AssertEquals('a new item at the old index inherits no selection', -1, P.SelectedItem);
+    AssertEquals('Clear and refill wait for EndUpdate', 0, P.InvalidationCount);
+  finally
+    P.EndUpdate;
+  end;
+  AssertEquals('one repaint for clearing and refilling', 1, P.InvalidationCount);
+end;
+
+procedure TTyListGroupPanelTest.TestSelectAfterReorderInBatch;
+var
+  P: TPanelAccess;
+  item: TItemProbe;
+begin
+  P := TPanelAccess.Create(FForm);
+  P.Parent := FForm;
+  P.Groups.Add.Items.Add.Caption := 'A';
+  P.Groups[0].Items.Add.Caption := 'B';
+  P.SelectItem(0, 0);
+  item := TItemProbe.Create;
+  try
+    P.OnItemClick := @item.Handle;
+    P.BeginUpdate;
+    try
+      P.Groups[0].Items[1].Index := 0;
+      P.SelectItem(0, 0);
+      AssertEquals('a different item at the old index fires OnItemClick', 1, item.Count);
+      AssertEquals('the callback receives the current index', 0, item.LastItem);
+      P.Groups[0].Items[0].Index := 1;
+      P.SelectItem(0, 1);
+      AssertEquals('the same item at a new index is still selected', 1, item.Count);
+    finally
+      P.EndUpdate;
+    end;
+    AssertEquals('selection follows B through the reorder', 'B',
+      P.ItemCaption(P.SelectedGroup, P.SelectedItem));
+  finally
+    P.OnItemClick := nil;
+    item.Free;
+  end;
+end;
+
+procedure TTyListGroupPanelTest.TestSeparatorTakesSpaceWithoutTakingClicks;
+var
+  P: TPanelAccess;
+  Ctl: TTyStyleController;
+  click, dblClick: TItemProbe;
+begin
+  P := TPanelAccess.Create(FForm);
+  Ctl := TTyStyleController.Create(nil);
+  click := TItemProbe.Create;
+  dblClick := TItemProbe.Create;
+  try
+    Ctl.LoadThemeCss(':root { --listgroup-separator-height: 8; }'
+      + 'TyListGroupPanel { border-width: 0px; }');
+    P.Parent := FForm;
+    P.Controller := Ctl;
+    P.Font.PixelsPerInch := 96;
+    P.SetBounds(0, 0, 200, 60);
+    P.HeaderHeight := 20;
+    P.ItemHeight := 20;
+    P.Groups.Add.Items.Add.Caption := 'one';
+    P.Groups[0].Items.Add.Kind := lgikSeparator;
+    P.Groups[0].Items.Add.Caption := 'two';
+    P.SelectItem(0, 0);
+    P.OnItemClick := @click.Handle;
+    P.OnItemDblClick := @dblClick.Handle;
+
+    P.DoMouseDown(20, 44);
+    P.DoDblClick(20, 44);
+    P.SelectItem(0, 1);
+    AssertEquals('the separator cannot replace the current selection', 0, P.SelectedItem);
+    AssertEquals('no separator click event', 0, click.Count);
+    AssertEquals('no separator double-click event', 0, dblClick.Count);
+
+    P.CallWheel(-120);
+    AssertEquals('the separator adds eight pixels to the scrollable height', 8, P.ScrollOffset);
+    P.DoMouseDown(20, 51);
+    AssertEquals('a row after a separator keeps its model index', 2, P.SelectedItem);
+    AssertEquals('the normal row still fires', 1, click.Count);
+    AssertEquals('the event uses the same model index', 2, click.LastItem);
+  finally
+    P.Free;
+    dblClick.Free;
+    click.Free;
+    Ctl.Free;
+  end;
+end;
+
+procedure TTyListGroupPanelTest.TestKeyboardSkipsSeparators;
+var
+  P: TPanelAccess;
+begin
+  P := TPanelAccess.Create(FForm);
+  P.Parent := FForm;
+  P.Groups.Add.Items.Add.Kind := lgikSeparator;
+  P.Groups[0].Items.Add.Caption := 'first';
+  P.Groups[0].Items.Add.Kind := lgikSeparator;
+  P.Groups[0].Items.Add.Caption := 'last';
+  P.Groups[0].Items.Add.Kind := lgikSeparator;
+
+  P.PressKey(VK_HOME);
+  P.PressKey(VK_RIGHT);
+  AssertEquals('Right skips a leading separator', 1, P.SelectedItem);
+  P.PressKey(VK_DOWN);
+  AssertEquals('Down skips a middle separator', 3, P.SelectedItem);
+  P.PressKey(VK_UP);
+  AssertEquals('Up skips a middle separator', 1, P.SelectedItem);
+  P.PressKey(VK_END);
+  AssertEquals('End skips a trailing separator', 3, P.SelectedItem);
+  P.PressKey(VK_LEFT);
+  P.PressKey(VK_RIGHT);
+  AssertEquals('Left reaches the group header across separators', 1, P.SelectedItem);
+end;
+
+procedure TTyListGroupPanelTest.TestSeparatorUsesThemedRuleInIconRail;
+var
+  P: TPanelAccess;
+  Ctl: TTyStyleController;
+  bmp: TBitmap;
+  pixels: TBGRABitmap;
+  ink: TBGRAPixel;
+begin
+  P := TPanelAccess.Create(FForm);
+  Ctl := TTyStyleController.Create(nil);
+  bmp := TBitmap.Create;
+  try
+    Ctl.LoadThemeCss(':root { --listgroup-separator-height: 8; }'
+      + 'TyListGroupPanel { background: #FFFFFF; border-width: 0px; }'
+      + 'TyToolSeparator { background: #0000FF; border-color: #D00000; }');
+    P.Parent := FForm;
+    P.Controller := Ctl;
+    P.Font.PixelsPerInch := 96;
+    P.HeaderHeight := 20;
+    P.Groups.Add.Items.Add.Kind := lgikSeparator;
+    P.Collapsed := True;
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(72, 96);
+    P.RenderTo(bmp.Canvas, Rect(0, 0, 72, 96), 144);
+    pixels := TBGRABitmap.Create(bmp);
+    try
+      ink := pixels.GetPixel(36, 36);
+      AssertTrue('a scaled horizontal rule is centered in the separator band',
+        (ink.red > 180) and (ink.green < 40) and (ink.blue < 40));
+      ink := pixels.GetPixel(36, 34);
+      AssertTrue('the panel background continues above the rule',
+        (ink.red > 220) and (ink.green > 220) and (ink.blue > 220));
+      ink := pixels.GetPixel(2, 36);
+      AssertTrue('the rule is inset in the rail',
+        (ink.red > 220) and (ink.green > 220) and (ink.blue > 220));
+    finally
+      pixels.Free;
+    end;
+  finally
+    bmp.Free;
+    P.Free;
+    Ctl.Free;
+  end;
 end;
 
 initialization

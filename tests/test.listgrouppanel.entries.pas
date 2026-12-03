@@ -24,6 +24,8 @@ type
     procedure StreamingRoundTripsTheGroups;
     procedure EditsClampTheSelection;
     procedure TagsRideAlongStreamingAndAssign;
+    procedure SeparatorKindSurvivesStreamingAndAssign;
+    procedure ConvertingSelectedItemToSeparatorClearsSelection;
   end;
 
 implementation
@@ -188,6 +190,63 @@ begin
     Dst.Free;
     Src.Free;
   end;
+end;
+
+procedure TListGroupEntriesTest.SeparatorKindSurvivesStreamingAndAssign;
+var
+  Dst: TTyListGroupPanel;
+  binary: TMemoryStream;
+  lfm: TStringStream;
+begin
+  Dst := TTyListGroupPanel.Create(nil);
+  binary := TMemoryStream.Create;
+  lfm := TStringStream.Create('');
+  try
+    FPanel.Name := 'ListGroupPanel1';
+    FPanel.Groups.Add.Items.Add.Caption := 'ordinary';
+    FPanel.Groups[0].Items.Add.Kind := lgikSeparator;
+    binary.WriteComponent(FPanel);
+    binary.Position := 0;
+    ObjectBinaryToText(binary, lfm);
+    AssertTrue('the separator is recorded explicitly',
+      Pos('Kind = lgikSeparator', lfm.DataString) > 0);
+    AssertEquals('ordinary items retain their old form text', 0,
+      Pos('Kind = lgikItem', lfm.DataString));
+
+    binary.Position := 0;
+    binary.ReadComponent(Dst);
+    AssertTrue('an old item without Kind still reads as an ordinary row',
+      Dst.Groups[0].Items[0].Kind = lgikItem);
+    AssertTrue('the form reader restores the separator',
+      Dst.Groups[0].Items[1].Kind = lgikSeparator);
+    FPanel.Groups.Assign(Dst.Groups);
+    AssertTrue('deep Assign preserves the separator',
+      FPanel.Groups[0].Items[1].Kind = lgikSeparator);
+  finally
+    lfm.Free;
+    binary.Free;
+    Dst.Free;
+  end;
+end;
+
+procedure TListGroupEntriesTest.ConvertingSelectedItemToSeparatorClearsSelection;
+begin
+  FPanel.Groups.Add.Items.Add.Caption := 'first';
+  FPanel.Groups[0].Items.Add.Caption := 'second';
+  FPanel.SelectItem(0, 0);
+  FPanel.BeginUpdate;
+  try
+    FPanel.Groups[0].Items[0].Kind := lgikSeparator;
+    FPanel.Groups[0].Items[0].Kind := lgikItem;
+    AssertEquals('converting back during the batch leaves the row unselected',
+      -1, FPanel.SelectedGroup);
+  finally
+    FPanel.EndUpdate;
+  end;
+  AssertEquals('no selection returns on refresh', -1, FPanel.SelectedItem);
+  FPanel.SelectItem(0, 0);
+  FPanel.Groups[0].Items[0].Kind := lgikSeparator;
+  AssertEquals('a visible separator cannot remain selected', -1, FPanel.SelectedItem);
 end;
 
 initialization

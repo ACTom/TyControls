@@ -297,6 +297,7 @@ begin
     '  --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px;' + LineEnding +
     '  --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-separator-height: 8px;' + LineEnding +
     '  --listview-cell-padding: 3px;' + LineEnding +
     '  --listview-check-size: 14px;' + LineEnding +
     '  --listview-group-header-height: 22px;' + LineEnding +
