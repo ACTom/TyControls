@@ -9,8 +9,9 @@ unit umain;
   live; HSplit is rsLine, so nothing moves until the button comes up and the whole resize
   lands at once. OnCanResize vetoes any pane past 400 px, and OnMoved reports the result.
 
-  The window, panels, splitters and the live theme switcher are designed in umain.lfm
-  (a TTyForm + TTyTitleBar); the code here is event handlers + theme setup only. }
+  TitleBar = Bar selects the right bar in umain.lfm. SideBar in the folding
+  left pane is automatically secondary, including its drag and window menu.
+  VSplit stays clear of the native macOS buttons with MinSize = 120. }
 
 {$mode objfpc}{$H+}
 
@@ -19,11 +20,14 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, ExtCtrls,
   tyControls.Controller, tyControls.Form, tyControls.BuiltinThemes,
-  tyControls.Panel, tyControls.Splitter, tyControls.TyLabel, tyControls.ComboBox, tyControls.ToggleSwitch;
+  tyControls.Panel, tyControls.Splitter, tyControls.TyLabel, tyControls.ComboBox, tyControls.ToggleSwitch,
+  tyControls.Button;
 
 type
   TMainForm = class(TTyForm)
-    Bar: TTyTitleBar;
+    Bar, SideBar: TTyTitleBar;
+    RightPane, RightBody: TTyPanel;
+    SidebarButton: TTyButton;
     DarkSwitch: TTyToggleSwitch;
     Surface: TTyFormSurface;
     ThemeCombo: TTyComboBox;
@@ -38,6 +42,7 @@ type
     InspectorPanel: TTyPanel;
     RSplit: TTySplitter;
     procedure FormCreate(Sender: TObject);
+    procedure ToggleSidebar(Sender: TObject);
     procedure HandleMoved(Sender: TObject);
     procedure HandleCanResize(Sender: TObject; var ANewSize: Integer; var AAccept: Boolean);
     procedure ThemeComboChange(Sender: TObject);
@@ -52,6 +57,8 @@ implementation
 {$R *.lfm}
 
 resourcestring
+  rsShowSidebar = 'Show sidebar';
+  rsHideSidebar = 'Hide sidebar';
   rsDragDoneFmt = 'Drag complete · left column %d px · top band %d px · inspector %d px';
   rsRejectedFmt = 'Rejected · %d px exceeds the 400 px cap';
   rsDraggingFmt = 'Dragging · target size %d px';
@@ -86,6 +93,22 @@ begin
   else
     TyDefaultController.Mode := 'light';
   ApplyChromeTheme(TyDefaultController);
+end;
+
+procedure TMainForm.ToggleSidebar(Sender: TObject);
+var
+  expanded: Boolean;
+begin
+  expanded := not LeftPanel.Visible;
+  ClientHost.DisableAlign;
+  try
+    LeftPanel.Visible := expanded;
+    VSplit.Visible := expanded;
+  finally
+    ClientHost.EnableAlign;
+  end;
+  if expanded then SidebarButton.Caption := rsHideSidebar
+  else SidebarButton.Caption := rsShowSidebar;
 end;
 
 procedure TMainForm.HandleMoved(Sender: TObject);

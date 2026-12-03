@@ -4,7 +4,31 @@
 
 `TTyTitleBar` 是 TyControls 自绘窗框方案的标题栏控件。它自绘背景并在**阅读起始侧**渲染窗口标题文本，另一侧自动放置三个 `TTyCaptionButton` 系统按钮（最小化、最大化/还原、关闭），按钮随控件宽度动态布局。左到右窗口下这就是「标题在左、按钮在右」；`BiDiMode = bdRightToLeft` 时整条栏镜像（见 §5「右到左」）。
 
-`TTyTitleBar` 现在是 **`TTyForm` 的子组件**——由 `TTyForm` 构造函数代码创建并停靠在顶部（`alTop`，"条带 0"），通过窗体的只读 `TitleBar` 属性访问。它**不再单独出现在 Lazarus 调色板**上（不可单独拖放）。你仍可在代码里独立创建一个 `TTyTitleBar` 用作装饰性标题区域，但常规用法是继承 `TTyForm` 后用 `TitleBar` 访问它。新窗口模型详见 [ttyform.md](ttyform.md)。
+`TTyTitleBar` 可以放在窗体或嵌套面板中。使用 Lazarus 设计器或代码设置 `TTyForm.TitleBar`，选择负责窗口操作的主标题栏。新建窗体时，第一条放到窗体上的栏会自动关联，之后可随时改选。
+
+### 左右分栏与辅助标题栏
+
+在左右面板顶部各放一个 `TTyTitleBar`，中间用 `TTySplitter` 分隔。将窗体的 `TitleBar` 指向始终可见的那一条。另一条自动成为辅助栏。参见 [Splitter 示例](../../examples/splitter/umain.lfm)。
+
+```pascal
+TitleBar := RightBar;
+LeftBar.Caption := '工作区';
+LeftBar.ShowIcon := True;
+// LeftBar.Secondary 为 True，RightBar.Secondary 为 False。
+```
+
+| 属性 | 默认值 | 用途 |
+|---|---|---|
+| `Secondary` | 只读 | 由最近的窗体和它的 `TitleBar` 关联推导，不写入 `.lfm`。 |
+| `AutoSecondary` | `True` | 设为 `False` 可让未关联的栏保持独立，适用于已有的装饰栏。显式选择为主栏仍然有效。 |
+| `ShowIcon`、`Icon` | `False`、空 | 每条栏独立设置。依次使用本栏、窗体和程序的图标。 |
+
+- 辅助栏不显示三个自绘窗口按钮，也不预留它们的空间。原有的按钮开关保持不变，改选主栏时重新生效。没有主栏或置于普通 `TForm` 时，栏保持独立。
+- 拖动和双击空白处使用同一窗体的窗口引擎。双击服从 `CaptionAction` 和窗体允许的操作。只在运行期启用，设计器中可正常选取各栏。
+- 默认菜单和可用操作取自主栏，右键在点击处弹出。辅助栏自设的 `PopupMenu` 优先。没有自设菜单时沿用主栏的菜单。窗口化子控件保留自己的鼠标输入。
+- Windows 和 Linux 上，单击可见图标打开菜单，双击在主栏允许关闭时请求关闭。没有图像的槽位按空白处理。macOS 的自绘应用图标与标题文字使用相同的窗口手势。
+- macOS 分栏时，主栏的 `MacTrafficLights` 决定是否使用原生按钮。按钮固定在窗口左上角，各栏只为覆盖的区域留空。左栏收起后，右栏会自动避让。分隔条本身由应用布局，可设置最小展开宽度或把分隔条放在按钮下方。手工定位的子控件也应避开 `CaptionLayout.SystemButtons`。
+
 
 ### 可定制内容区（Q2）
 
@@ -30,7 +54,7 @@
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `Caption` | `string` | `''` | 标题栏显示的文本。赋值时若值变化则触发 `Invalidate`。 |
-| `Align` | `TAlign` | `alNone` | 对齐方式（继承自 LCL，现 published）。作为 `TTyForm` 子组件时由窗体设为 `alTop`。 |
+| `Align` | `TAlign` | `alNone` | 对齐方式（继承自 LCL，现 published）。新建标题栏时设为 `alTop`。 |
 | `Anchors` | `TAnchors` | `[akLeft, akTop]` | 锚定（继承自 LCL，现 published）。 |
 | `ButtonWidth` | `Integer` | `46` | 每个系统按钮的宽度（逻辑像素）。写入时重排按钮并刷新右侧内缩（`RightInset`）。 |
 | `MacTrafficLights` | `Boolean` | `True` | 仅 macOS 起作用，其他平台忽略。True：用窗口自己的红黄绿按钮，标题栏在起始侧给它们留出槽位，自己的三个按钮隐藏；False：隐藏系统按钮，用标题栏自己的按钮，最小化把窗口收进 Dock，最大化是系统的缩放。只对关联了 `TTyForm` 的标题栏有效（按钮属于那个窗口）。默认值不写进 .lfm。 |
@@ -182,7 +206,7 @@ macOS 上 `TTyForm` 是带标题栏的系统窗口，红黄绿按钮由系统画
 ### 配合 TTyForm（推荐方式）
 
 ```pascal
-// 窗体继承自 TTyForm，标题栏通过只读 TitleBar 属性访问，由窗体负责创建与管理。
+// 在设计器中把 TitleBar 指向一条 TTyTitleBar。
 type
   TMainForm = class(TTyForm)
   end;
@@ -222,9 +246,9 @@ end;
 
 ## 7. 注意事项
 
-1. **由 TTyForm 管理：** 作为 `TTyForm` 子组件时，`TitleBar` 的 `Parent` 是窗体、`Align = alTop`；不要手动重设其 `Parent`。通过窗体只读 `TitleBar` 属性访问它。
+1. 主栏通过窗体的 `TitleBar` 属性指定，可以放在窗体的子容器内。
 2. **按钮宽度可配：** `ButtonWidth` 现为 published 属性（默认 46）；写入后自动重排按钮并刷新右侧内缩，无需子类化。
 3. **Caption 与窗体 Caption 不同步：** `TTyTitleBar.Caption` 与窗体 `Caption` 是独立属性，修改窗体 `Caption` 不会自动更新标题栏，需手动赋值 `TitleBar.Caption := Caption`。
 4. **子按钮 StyleClass 自动设置：** 三个 `TTyCaptionButton` 子控件的 `StyleClass` 由其 `Kind` 属性自动设置（`'min'`、`'max'`/`'restore'`、`'close'`），无需手动干预。
 5. **设计期皮肤未换肤：** 与全库一致，标题栏自绘**皮肤**在 Lazarus 设计器中以内置默认外观呈现（设计器无运行期主题），布局/几何则是 WYSIWYG 的。详见 [ttyform.md](ttyform.md) 第 6 节。
-6. **macOS 的设计期与运行期：** 设计器里标题栏显示的是自己的三个按钮，没有系统按钮的槽位；运行时（`MacTrafficLights = True`）换成窗口的红黄绿按钮，标题和左侧子控件会右移一个槽位的宽度。在 macOS 上布置靠左的标题栏子控件时，留意运行时这段位移。
+6. **macOS 的设计期与运行期：** 设计器里只有主栏或独立栏显示自己的按钮，没有系统按钮的槽位；运行时（`MacTrafficLights = True`）换成窗口的红黄绿按钮，标题和左侧子控件会右移一个槽位的宽度。在 macOS 上布置靠左的标题栏子控件时，留意运行时这段位移。

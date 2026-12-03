@@ -20,8 +20,20 @@ msgid "Dark"
 msgstr "暗色"
 
 #: tmainform.lblstatus.caption
-msgid "Drag any splitter · OnCanResize caps a pane at 400 px · the top band only resizes on mouse-up (rsLine)"
-msgstr "拖动任一分隔条 · OnCanResize 把窗格封顶在 400 px · 顶部区域松开鼠标才改尺寸（rsLine）"
+msgid "Drag either title bar to move the window. Double-click to maximize or restore. Right-click for the window menu."
+msgstr "左右标题栏都可拖动窗口。双击可最大化或还原，右键打开窗口菜单。"
+
+#: tmainform.sidebar.caption
+msgid "Workspace"
+msgstr "工作区"
+
+#: tmainform.sidebarbutton.caption umain.rshidesidebar
+msgid "Hide sidebar"
+msgstr "收起侧栏"
+
+#: umain.rsshowsidebar
+msgid "Show sidebar"
+msgstr "展开侧栏"
 
 #: tmainform.leftpanel.caption
 msgid "Left column (alLeft)"
