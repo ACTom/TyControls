@@ -61,6 +61,8 @@ procedure TyCocoaApplyAppearance(AForm: TCustomForm; AShadow, ADark: Boolean);
 function TyCocoaFloatingLevel: PtrInt;
 function TyCocoaWindowLevel(AForm: TCustomForm; out ALevel: PtrInt): Boolean;
 procedure TyCocoaSetWindowLevel(AForm: TCustomForm; ALevel: PtrInt);
+function TyCocoaEnablePopupTransparency(AForm: TCustomForm): Boolean;
+procedure TyCocoaClearPopupCanvas(ACanvas: TCanvas; const ARect: TRect);
 
 { ---- drawing: tyControls.PlatformWS calls this, nothing else does ---------------------------- }
 function TyCocoaDrawOpaquePart(ACanvas: TCanvas; ABitmap: TBGRACustomBitmap; const ASrc, ADst: TRect): Boolean;
@@ -215,6 +217,28 @@ begin
   if (AForm = nil) or not AForm.HandleAllocated then Exit;
   // LCL-Cocoa: a form's Handle is its TCocoaWindowContent, an NSView inside the window
   Result := NSView(AForm.Handle).window;
+end;
+
+function TyCocoaEnablePopupTransparency(AForm: TCustomForm): Boolean;
+var win: NSWindow;
+begin
+  win := FormWindow(AForm);
+  Result := win <> nil;
+  if not Result then Exit;
+  win.setOpaque(False);
+  win.setBackgroundColor(NSColor.clearColor);
+end;
+
+procedure TyCocoaClearPopupCanvas(ACanvas: TCanvas; const ARect: TRect);
+var dc: TCocoaContext;
+begin
+  if ACanvas = nil then Exit;
+  dc := TCocoaContext(ACanvas.Handle);
+  if (dc = nil) or not dc.isControlDC or (dc.CGContext = nil) then Exit;
+  { Cocoa's LCL callback fills the form background before Paint. Clear that fill in
+    the view's LCL coordinates so the pixels outside the popup path retain alpha zero. }
+  CGContextClearRect(dc.CGContext, CGRectMake(ARect.Left, ARect.Top,
+    ARect.Right - ARect.Left, ARect.Bottom - ARect.Top));
 end;
 
 function GetButtons(AWin: NSWindow; out ABtn: TSystemButtons): Boolean;

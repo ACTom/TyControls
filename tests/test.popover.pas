@@ -1,5 +1,8 @@
 unit test.popover;
 {$mode objfpc}{$H+}
+{$IFDEF LCLCocoa}
+{$modeswitch objectivec1}
+{$ENDIF}
 interface
 uses
   Classes, SysUtils, Types, Graphics, Forms, Controls, LCLType, LCLVersion, LMessages, fpcunit,
@@ -99,6 +102,9 @@ type
     procedure TestTitleInkUsesItsOwnTypeKey;
     procedure TestBodyRendersThemeBackground;
     procedure TestArrowCarriesTheBodyFillPastItsEdge;
+    {$IFDEF LCLCocoa}
+    procedure TestCocoaArrowStripIsTransparent;
+    {$ENDIF}
     procedure TestNoBorderRunsAcrossTheArrowBase;
     procedure TestNoArrowLeavesNoStrip;
     procedure TestGradientBodyDrawsNoArrow;
@@ -179,6 +185,10 @@ type
   end;
 
 implementation
+
+{$IFDEF LCLCocoa}
+uses CocoaAll;
+{$ENDIF}
 
 { What a widgetset does for every mouse and key message before the control gets it. LCL's
   own call takes the message number up to Lazarus 4.x and the message itself from 5.0. }
@@ -1565,6 +1575,48 @@ begin
     Bmp.Free;
   end;
 end;
+
+{$IFDEF LCLCocoa}
+procedure TTyPopoverComponentTest.TestCocoaArrowStripIsTransparent;
+var
+  P: TPopAccess;
+  Popup: TForm;
+  View: NSView;
+  Image: NSBitmapImageRep;
+  Bounds: NSRect;
+  ArrowX, BodyX: NSInteger;
+begin
+  FCtl.LoadThemeCss(ThemeCss);
+  P := TPopAccess(NewPopover);
+  try
+    P.Placement := ppRight;
+    P.BeginShowing(Rect(100, 100, 180, 124), Rect(CWorkL, CWorkT, CWorkR, CWorkB), 96);
+    Popup := TForm(FPanel.Parent);
+    Popup.HandleNeeded;
+    View := NSView(NSScrollView(Popup.Handle).documentView);
+    AssertTrue('the popup has a native document view', View <> nil);
+
+    // Cache the actual Cocoa paint, including the LCL background pass, without showing a window.
+    Bounds := View.bounds;
+    Image := View.bitmapImageRepForCachingDisplayInRect(Bounds);
+    AssertTrue('the captured canvas has an alpha channel', (Image <> nil) and Image.hasAlpha);
+    View.cacheDisplayInRect_toBitmapImageRep(Bounds, Image);
+
+    ArrowX := Round(Image.pixelsWide * 3 / Bounds.size.width);
+    BodyX := Round(Image.pixelsWide * 12 / Bounds.size.width);
+    AssertEquals('the strip away from the arrow is transparent', 0.0,
+      Image.colorAtX_y(ArrowX, Image.pixelsHigh div 4).alphaComponent, 0.0);
+    AssertEquals('the arrow is opaque', 1.0,
+      Image.colorAtX_y(ArrowX, Image.pixelsHigh div 2).alphaComponent, 0.0);
+    AssertEquals('the body is opaque', 1.0,
+      Image.colorAtX_y(BodyX, Image.pixelsHigh div 2).alphaComponent, 0.0);
+    AssertFalse('the window composites the captured alpha', View.window.isOpaque);
+    AssertEquals('the window background is clear', 0.0, View.window.backgroundColor.alphaComponent, 0.0);
+  finally
+    P.Free;
+  end;
+end;
+{$ENDIF}
 
 { TestNoArrowLeavesNoStrip
   ShowArrow off: the body IS the frame, so the pixels the strip would have occupied are body. }

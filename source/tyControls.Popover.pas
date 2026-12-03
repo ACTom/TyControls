@@ -354,6 +354,7 @@ type
     FOwnerPop: TTyCustomPopover;
     FSide: TTyPopoverSide;
     FTipLocal: Integer;
+    FNativeTransparency: Boolean;
     { Cut the window to the body's rounded silhouette OR-ed with the arrow triangle, so the
       pixels outside it are not the form's Color in a square block. No-op on Wayland (no
       XShape — the popup simply keeps square corners and a square arrow strip), which is
@@ -361,6 +362,7 @@ type
     procedure ApplyShape;
     procedure DoDeactivate(Sender: TObject);
   protected
+    procedure CreateWnd; override;
     procedure Paint; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
   public
@@ -765,7 +767,7 @@ implementation
 
 uses
   BGRABitmapTypes, BGRACanvas2D,
-  tyControls.PlatformWS,   // TyIsWayland — the shape gate; TyMaskPopupWindow — Qt's child masks
+  tyControls.PlatformWS,
   tyControls.Popup;        // TyPopupWorkArea (#148)
 
 const
@@ -1310,6 +1312,12 @@ begin
   Visible := False;
 end;
 
+procedure TTyPopoverWindow.CreateWnd;
+begin
+  inherited CreateWnd;
+  FNativeTransparency := TyEnablePopupTransparency(Self);
+end;
+
 procedure TTyPopoverWindow.DoDeactivate(Sender: TObject);
 begin
   // Lost focus -> the popover decides: a click outside dismisses it, like any flyout (unless
@@ -1328,10 +1336,14 @@ begin
 end;
 
 procedure TTyPopoverWindow.Paint;
+var
+  R: TRect;
 begin
   if FOwnerPop = nil then Exit;
-  FOwnerPop.RenderTo(Canvas, ClientRect, FSide, FTipLocal, Font.PixelsPerInch);
-  ApplyShape;
+  R := ClientRect;
+  if FNativeTransparency then TyClearPopupCanvas(Canvas, R);
+  FOwnerPop.RenderTo(Canvas, R, FSide, FTipLocal, Font.PixelsPerInch);
+  if not FNativeTransparency then ApplyShape;
 end;
 
 procedure TTyPopoverWindow.ApplyShape;
@@ -1761,12 +1773,8 @@ begin
     FWin := TTyPopoverWindow.CreateNew(nil);
     FWin.FOwnerPop := Self;
   end;
-  { The TTyPopupSurface lesson: a bare borderless form never sets Color, so it keeps the OS
-    default clBtnFace — which is near-BLACK on a dark-mode OS. Every pixel the body does not
-    cover erases to it (the corners outside the radius, the strip beside the arrow, and on
-    Wayland — where the shape region is silently ignored — the whole silhouette), AND so does
-    every transparent/ghost child control the app parented into us, which is the entire point
-    of this component. Paint the window with the body's own surface colour first. }
+  { Use the body's surface colour for the fallback window background and for transparent or
+    ghost children that resolve their parent background through the form's Color. }
   S := PopoverStyle;
   if (tpBackground in S.Present) and (S.Background.Kind = tfkSolid) then
     FWin.Color := TyColorToLCL(S.Background.Color);
