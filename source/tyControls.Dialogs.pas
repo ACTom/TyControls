@@ -33,11 +33,6 @@ type
     // Draw the message icon (semantic circle + centred symbol) in the icon column.
     // Guarded: no-op unless FMsgSymbol <> '' and the canvas is ready. GUI-only.
     procedure DrawMessageIcon;
-    // Recurse AParent.Controls, assigning AController to every styleable child
-    // (TTyCustomControl / TTyGraphicControl — the two base classes share no common
-    // ancestor exposing Controller, so test each separately), then recurse into any
-    // TWinControl child. Invalidates as it goes so the new theme repaints.
-    procedure ApplyControllerToChildren(AParent: TWinControl; AController: TTyStyleController);
     // A resizable, custom-frame (bsNone) window resizes via WM_NCHITTEST on the form's own
     // HWND, but a child control at the very bottom edge (the button bar) steals those
     // messages, so the bottom sizing border is dead. Expose it by leaving this many px of
@@ -64,6 +59,8 @@ type
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure Paint; override;
     procedure LayoutContent; virtual;
+    // Assign the controller to styleable descendants and repaint them.
+    procedure ApplyControllerToChildren(AParent: TWinControl; AController: TTyStyleController);
     { #248: how wide AControl has to be for what it shows -- a label's caption, a button's --
       and never less than ADesigned, the 96-PPI number its layout was drawn with. In device
       px. The designed numbers were chosen for the classic font; at modern density the font

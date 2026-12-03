@@ -621,6 +621,7 @@ type
       the implementation says why neither half, nor the order, is optional. }
     procedure AdoptInitialWindowState;
     procedure DoShow; override;   // first show: apply window corners + shadow once the handle exists
+    procedure ControllerChanged; virtual;
     { #193: a show runs DoShow and then the widgetset's ShowHide, which reads WindowState -- it
       must find wsNormal there (AdoptInitialWindowState). Once the window is up, WindowState says
       what the engine did. }
@@ -4075,7 +4076,9 @@ begin
 end;
 
 procedure TTyForm.ApplyChromeTheme(AController: TTyStyleController);
-var bg, tbBg: TTyStyleSet;
+var
+  bg, tbBg: TTyStyleSet;
+  ChangedController: Boolean;
 
   { Theme-switch glass-backdrop ordering: the form (parent) paints first and rebuilds the photo/
     glass backdrop that windowed children SAMPLE for their own glass corners; force the children
@@ -4095,6 +4098,7 @@ var bg, tbBg: TTyStyleSet;
 
 begin
   if AController = nil then Exit;
+  ChangedController := FController <> AController;
   FController := AController;   // remembered so Paint can resolve an image backdrop
   FGlassBlurLogical := AController.Model.MaxGlassBlur;  // theme-wide glass radius
   FGlassKey := '';             // force a backdrop rebuild for the new theme
@@ -4157,6 +4161,7 @@ begin
   RebuildBackdrop;
   Invalidate;
   InvalidateKids(Self);   // children re-sample the freshly-rebuilt glass/photo backdrop
+  if ChangedController then ControllerChanged;
 end;
 
 procedure TTyForm.SetController(AValue: TTyStyleController);
@@ -4175,6 +4180,11 @@ begin
     if not (csDesigning in ComponentState) then UpdateFollowWatch;   // disarm any follow timer
     Invalidate;
   end;
+  ControllerChanged;
+end;
+
+procedure TTyForm.ControllerChanged;
+begin
 end;
 
 procedure TTyForm.SetStyleOverride(const AValue: string);

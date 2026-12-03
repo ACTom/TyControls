@@ -29,6 +29,7 @@ type
     FDetailsText: TTyMemo;
     FSections: array of string;
     FLayoutController: TTyStyleController;
+    FWatchingTheme: Boolean;
     FShowingDetails, FLayoutBusy, FFitPending: Boolean;
     function NewLabel(AParent: TWinControl; const AStyle: string): TTyLabel;
     function NewLink(const ACaption: string): TTyButton;
@@ -50,6 +51,7 @@ type
     procedure DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
       const AXProportion, AYProportion: Double); override;
     procedure DoShow; override;
+    procedure ControllerChanged; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure LayoutContent; override;
     procedure TextChanged; override;
@@ -233,6 +235,7 @@ end;
 
 destructor TTyAboutForm.Destroy;
 begin
+  FWatchingTheme := False;
   FLayoutBusy := True;
   if FFitPending then Application.RemoveAsyncCalls(Self);
   if FLayoutController <> nil then FLayoutController.RemoveChangeListener(@ThemeChanged);
@@ -319,6 +322,7 @@ end;
 procedure TTyAboutForm.WatchTheme;
 var c: TTyStyleController;
 begin
+  FWatchingTheme := True;
   c := Controller;
   if c = nil then c := TyDefaultController;
   if c = FLayoutController then Exit;
@@ -330,6 +334,20 @@ begin
   FLayoutController := c;
   c.FreeNotification(Self);
   c.AddChangeListener(@ThemeChanged);
+end;
+
+procedure TTyAboutForm.ControllerChanged;
+begin
+  inherited ControllerChanged;
+  if not FWatchingTheme then Exit;
+  if Controller = nil then
+  begin
+    Controller := TyDefaultController;
+    Exit;
+  end;
+  WatchTheme;
+  ApplyControllerToChildren(Self, Controller);
+  FitContent;
 end;
 
 procedure TTyAboutForm.Notification(AComponent: TComponent; Operation: TOperation);
