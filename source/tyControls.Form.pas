@@ -93,6 +93,7 @@ const
 type
 
   TTyChromeEngine = class;
+  TTyForm = class;
 
   TTyCaptionButton = class(TTyCustomControl)
   private
@@ -151,6 +152,17 @@ type
     { #9. The optional icon at the reading start. FIcon always exists (like TCustomForm.Icon),
       so the Object Inspector's graphic editor -- which assigns INTO the object rather than
       through the setter -- has something to fill; its OnChange is what repaints the bar. }
+    FAutoSecondary: Boolean;
+    FBarHost: TTyForm;
+    procedure UpdateBarHost;
+    procedure SetAutoSecondary(AValue: Boolean);
+    function GetSecondary: Boolean;
+    function ActionBar: TTyCustomTitleBar;
+    function ActionEngine: TTyChromeEngine;
+    function InDesigner: Boolean;
+    function FormOrigin: TPoint;
+    function OnTopEdge(Y: Integer): Boolean;
+  private
     FShowIcon: Boolean;
     FIcon: TIcon;
     { Bumped whenever the picture EffectiveIcon gives may have changed under the same object:
@@ -213,6 +225,7 @@ type
     { The system's button group as last read from the window (SyncSystemButtons); all zero while
       the bar does not use it. The layout reads this copy, never the window, so one pass cannot
       see two different answers -- and the bar re-aligns its children exactly when it changes. }
+    FLocalSystemSlot: TRect;
     FSystemGroup: TTySystemButtonGroup;
     { The window width MinFormWidth last reported to the form, so a layout pass that changes
       nothing does not re-apply the frame. }
@@ -262,6 +275,8 @@ type
     { #152: a ButtonWidth set to 46 on purpose is saved with 'ButtonWidthPinned', as a
       ButtonWidth = 46 alone is what every form 3.0.0..3.0.3 wrote and reads as no pin. }
     procedure DefineProperties(Filer: TFiler); override;
+    procedure SetParent(AParent: TWinControl); override;
+    procedure Loaded; override;
     procedure LayoutButtons;
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure Resize; override;
@@ -360,6 +375,9 @@ type
       over by the icon's slot (--titlebar-padding, then --titlebar-icon-size, then
       --titlebar-icon-gap); a control placed freely (alNone) keeps the coordinates its author
       gave it. A click on the icon opens WindowMenu, a double-click closes the window. }
+    { Form.TitleBar is the only stored association. Opt out for a decorative bar. }
+    property Secondary: Boolean read GetSecondary stored False;
+    property AutoSecondary: Boolean read FAutoSecondary write SetAutoSecondary default True;
     property ShowIcon: Boolean read FShowIcon write SetShowIcon default False;
     { The icon ShowIcon draws. Empty (the default) means the host form's Icon, and failing that
       Application.Icon -- see EffectiveIcon. Streamed only when set. }
@@ -432,6 +450,8 @@ type
     property ShowMinimize;
     property ShowMaximize;
     property ShowClose;
+    property Secondary;
+    property AutoSecondary;
     property ShowIcon;
     property Icon;
     property MacTrafficLights;
@@ -573,6 +593,8 @@ type
   TTyForm = class(TForm, ITyGlassHost, ITyThemedBackground)
   private
     FTitleBar: TTyCustomTitleBar;
+    FBars: TFPList;
+    FSyncingBars: Boolean;
     FTitleHeightExplicit: Boolean;    // True once TitleHeight is set in code/.lfm (pins it; else follows density)
     { a6256. The pinned title-bar height in LOGICAL (96-PPI) px. A pinned height must scale
       with the monitor like the theme-driven one does, and it must come BACK to the same
@@ -701,6 +723,9 @@ type
     { The engine's own maximize began (True) or ended: WindowState and OnWindowStateChange say
       so, as the widgetset makes them say it of the system's maximize. }
     procedure EngineMaximizeChanged(AMaximized: Boolean);
+    procedure SyncTitleBars;
+    function SplitSystemSlot(out Slot: TRect): Boolean;
+    procedure DetachTitleBars;
     procedure SyncCaptionButtons;   // push TyResolveCaptionButtons(BorderIcons,Resizable) onto the bar
     { Per-platform resize-strategy application (WS_THICKFRAME on Win32, styleMask on
       Cocoa, gutter re-align on GTK/Qt). Stub for Phase A — the bodies land in later
@@ -1784,6 +1809,7 @@ begin
   FShowClose := True;
   FOffered := [cbfMinimize, cbfMaximize, cbfClose];
   FIcon := TIcon.Create;
+  FAutoSecondary := True;
   FIcon.OnChange := @IconChanged;
   FMacTrafficLights := True;
   SetBounds(0, 0, 200, TyTitleBarHeightFor(ActiveController));
@@ -1812,6 +1838,7 @@ end;
 
 destructor TTyCustomTitleBar.Destroy;
 begin
+  UpdateBarHost;   // csDestroying unregisters this bar before the children go
   FreeAndNil(FWindowMenu);
   inherited Destroy;
   FreeAndNil(FIcon);   // after inherited: a late paint during teardown still finds it
@@ -1821,6 +1848,176 @@ end;
 function TTyCustomTitleBar.GetStyleTypeKey: string;
 begin
   Result := 'TyTitleBar';
+end;
+
+{ The engine belongs to the form. Only the primary stores a pointer to it.
+  Resolve through the nearest form, including when a bar is inside a frame. }
+function TTyCustomTitleBar.ActionBar: TTyCustomTitleBar;
+var
+  host: TCustomForm;
+begin
+  Result := Self;
+  if not FAutoSecondary then Exit;
+  host := GetParentForm(Self, False);
+  if (host is TTyForm) and not (csDestroying in host.ComponentState)
+    and (TTyForm(host).TitleBar <> nil) then
+    Result := TTyForm(host).TitleBar;
+end;
+
+function TTyCustomTitleBar.GetSecondary: Boolean;
+begin
+  Result := ActionBar <> Self;
+end;
+
+function TTyCustomTitleBar.InDesigner: Boolean;
+var
+  host: TCustomForm;
+begin
+  host := GetParentForm(Self, False);
+  Result := (csDesigning in ComponentState) or ((host <> nil)
+    and (host.ComponentState * [csDesigning, csDesignInstance] <> []));
+end;
+
+function TTyCustomTitleBar.ActionEngine: TTyChromeEngine;
+begin
+  Result := ActionBar.FEngine;
+  if (Result <> nil) and (InDesigner or (csDestroying in ComponentState)
+    or ((Parent <> nil) and (GetParentForm(Self, False) <> Result.Form))) then
+    Result := nil;
+end;
+
+procedure TTyCustomTitleBar.SetAutoSecondary(AValue: Boolean);
+begin
+  if FAutoSecondary = AValue then Exit;
+  FAutoSecondary := AValue;
+  if FBarHost <> nil then FBarHost.SyncTitleBars;
+end;
+
+procedure TTyCustomTitleBar.SetParent(AParent: TWinControl);
+begin
+  inherited SetParent(AParent);
+  UpdateBarHost;
+end;
+
+procedure TTyCustomTitleBar.Loaded;
+begin
+  inherited Loaded;
+  UpdateBarHost;
+end;
+
+{ Keep a list of just the caption bars to notify on association, height
+  and icon changes. A parent change can also be higher up the tree. }
+procedure TTyCustomTitleBar.UpdateBarHost;
+var
+  host: TCustomForm;
+  prev, next: TTyForm;
+begin
+  next := nil;
+  if not (csDestroying in ComponentState) then
+  begin
+    host := GetParentForm(Self, False);
+    if (host is TTyForm) and not (csDestroying in host.ComponentState) then
+      next := TTyForm(host);
+  end;
+  prev := FBarHost;
+  if prev = next then Exit;
+  FBarHost := next;
+  if prev <> nil then prev.FBars.Remove(Self);
+  if next <> nil then
+  begin
+    if next.FBars = nil then next.FBars := TFPList.Create;
+    next.FBars.Add(Self);
+  end;
+  if prev <> nil then prev.SyncTitleBars;
+  if next <> nil then next.SyncTitleBars
+  else if not (csDestroying in ComponentState) then ApplyButtonVisibility;
+end;
+
+procedure TTyForm.DetachTitleBars;
+var
+  i: Integer;
+begin
+  if FBars = nil then Exit;
+  for i := 0 to FBars.Count - 1 do
+    TTyCustomTitleBar(FBars[i]).FBarHost := nil;
+  FreeAndNil(FBars);
+end;
+
+procedure TTyForm.SyncTitleBars;
+var
+  i: Integer;
+  bar: TTyCustomTitleBar;
+begin
+  if (FBars = nil) or FSyncingBars or (csDestroying in ComponentState) then Exit;
+  FSyncingBars := True;
+  try
+    for i := FBars.Count - 1 downto 0 do
+    begin
+      bar := TTyCustomTitleBar(FBars[i]);
+      if csDestroying in bar.ComponentState then Continue;
+      bar.ApplyButtonVisibility;
+      if (bar.FLocalSystemSlot.Width > 0) or ((FTitleBar <> nil)
+        and FTitleBar.UsesSystemButtons) then bar.LayoutButtons;
+      if bar.Secondary and (FTitleBar <> nil) and not bar.InDesigner
+        and not (csLoading in ComponentState) then
+      begin
+        bar.Height := FTitleBar.Height;
+        if FController <> nil then bar.Controller := FController;
+      end;
+    end;
+  finally
+    FSyncingBars := False;
+  end;
+end;
+
+{ Keep the native cluster at the window's leading corner even when its
+  primary bar lives in the right pane. Hidden peers still count: collapsing
+  the left pane must never change the window's choice of layout. }
+function TTyForm.SplitSystemSlot(out Slot: TRect): Boolean;
+var
+  i, x, y: Integer;
+  g: TTySystemButtonGroup;
+begin
+  Result := False;
+  if (FTitleBar = nil) or (FBars = nil) or (FBars.Count < 2)
+    or (FTitleBar.FBarHost <> Self) or not FTitleBar.UsesSystemButtons then Exit;
+  g := FTitleBar.FSystemGroup;
+  if (g.Size.cx <= 0) or (g.Size.cy <= 0) then Exit;
+  for i := 0 to FBars.Count - 1 do
+    if TTyCustomTitleBar(FBars[i]).Secondary then
+    begin
+      x := g.Inset;
+      if x < FTitleBar.CapMarginPx then x := FTitleBar.CapMarginPx;
+      y := (FTitleBar.Height - g.Size.cy) div 2;
+      if y < 0 then y := 0;
+      Slot := Rect(x, y, x + g.Size.cx, y + g.Size.cy);
+      Exit(True);
+    end;
+end;
+
+function TTyCustomTitleBar.FormOrigin: TPoint;
+var
+  c: TControl;
+begin
+  Result := Point(0, 0);
+  c := Self;
+  while (c <> nil) and not (c is TCustomForm) do
+  begin
+    Inc(Result.X, c.Left);
+    Inc(Result.Y, c.Top);
+    c := c.Parent;
+  end;
+end;
+
+function TTyCustomTitleBar.OnTopEdge(Y: Integer): Boolean;
+var
+  e: TTyChromeEngine;
+begin
+  e := ActionEngine;
+  Result := (e <> nil) and e.FormResizable and not e.Maximized;
+  if not Result then Exit;
+  Inc(Y, FormOrigin.Y);
+  Result := (Y >= 0) and (Y < e.BorderZonePx);
 end;
 
 procedure TTyCustomTitleBar.SetShowIcon(AValue: Boolean);
@@ -2042,6 +2239,7 @@ begin
   end;
   if regrouped or UsesSystemButtons then
     LayoutButtons;   // which also puts the system's buttons into the slot
+  if regrouped and (FBarHost <> nil) then FBarHost.SyncTitleBars;
 end;
 
 procedure TTyCustomTitleBar.SetMacTrafficLights(AValue: Boolean);
@@ -2061,7 +2259,7 @@ end;
 procedure TTyCustomTitleBar.ApplyButtonVisibility;
 var
   touched: Boolean;   { not "changed": that name is already taken up the inheritance chain }
-  systemDraws: Boolean;
+  hideCluster: Boolean;
 
   procedure Put(ABtn: TTyCaptionButton; AWanted: Boolean);
   begin
@@ -2074,10 +2272,10 @@ var
 begin
   touched := False;
   { The window's own buttons stand in for all three of ours when it draws them. }
-  systemDraws := UsesSystemButtons;
-  Put(FMinButton,   WantsButton(cbfMinimize) and not systemDraws);
-  Put(FMaxButton,   WantsButton(cbfMaximize) and not systemDraws);
-  Put(FCloseButton, WantsButton(cbfClose) and not systemDraws);
+  hideCluster := Secondary or UsesSystemButtons;
+  Put(FMinButton,   WantsButton(cbfMinimize) and not hideCluster);
+  Put(FMaxButton,   WantsButton(cbfMaximize) and not hideCluster);
+  Put(FCloseButton, WantsButton(cbfClose) and not hideCluster);
   if touched then LayoutButtons;
 end;
 
@@ -2116,7 +2314,9 @@ end;
 function TTyCustomTitleBar.CaptionLayoutAt(AWidth, AHeight: Integer): TTyCaptionLayout;
 var
   sMin, sMax, sClose: Boolean;
-  iconPx, gapPx: Integer;
+  iconPx, gapPx, inset: Integer;
+  slot, overlap: TRect;
+  org: TPoint;
 begin
   { The ctor sets the bar's bounds BEFORE it builds the three buttons, so this can be reached
     with all of them still nil -- reserve nothing then, exactly as the VisibleButtonCount rule
@@ -2138,6 +2338,38 @@ begin
     iconPx := IconSizePx;
     gapPx := IconGapPx;
   end;
+  if (FBarHost <> nil) and (ActionBar = FBarHost.TitleBar)
+    and FBarHost.SplitSystemSlot(slot) then
+  begin
+    org := FormOrigin;
+    inset := 0;
+    overlap := Rect(0, 0, 0, 0);
+    Types.OffsetRect(slot, -org.X, -org.Y);
+    if IntersectRect(overlap, slot, Rect(0, 0, ClientWidth, AHeight)) then
+    begin
+      inset := slot.Right + FBarHost.TitleBar.FSystemGroup.Inset;
+      if inset > AWidth then inset := AWidth;
+    end;
+    // The free rectangle may start partway across either pane. Mirror
+    // the contents inside that rectangle, leaving the native buttons alone.
+    Result := TySystemTitleBarLayoutFor(False, False, False,
+      AWidth - inset, AHeight, EffectiveButtonWidthPx,
+      CapMarginPx, CapMarginYPx, CapGapPx, LeftInsetPx, iconPx, gapPx,
+      0, 0, 0, IsRightToLeft);
+    Types.OffsetRect(Result.Content, inset, 0);
+    if Result.Content.Left < inset then Result.Content.Left := inset;
+    if Result.Content.Right < inset then Result.Content.Right := inset;
+    if Result.Content.Left > AWidth then Result.Content.Left := AWidth;
+    if Result.Content.Right > AWidth then Result.Content.Right := AWidth;
+    if not IsRectEmpty(Result.Icon) then
+    begin
+      Types.OffsetRect(Result.Icon, inset, 0);
+      if (Result.Icon.Left < inset) or (Result.Icon.Right > AWidth) then
+        Result.Icon := Rect(0, 0, 0, 0);
+    end;
+    Result.SystemButtons := overlap;
+    Exit;
+  end;
   Result := TySystemTitleBarLayoutFor(sMin, sMax, sClose,
     AWidth, AHeight, EffectiveButtonWidthPx,
     CapMarginPx, CapMarginYPx, CapGapPx, LeftInsetPx, iconPx, gapPx,
@@ -2153,7 +2385,7 @@ procedure TTyCustomTitleBar.LayoutButtons;
 var
   lay: TTyCaptionLayout;
   org: TPoint;
-  c: TControl;
+  slot: TRect;
 
   procedure Place(ABtn: TTyCaptionButton; const R: TRect);
   begin
@@ -2167,28 +2399,28 @@ begin
   { These three SetBounds are also the buttons' hit test, their hover zone and their pressed
     zone: they are windowed children, so LCL routes every one of those by the bounds written
     here. That is why the cluster's geometry only ever needs to be right in ONE place. }
+  UpdateBarHost;
   lay := CaptionLayout;
   Place(FCloseButton, lay.CloseBtn);
   Place(FMaxButton, lay.MaxBtn);
   Place(FMinButton, lay.MinBtn);
-  { The system's own buttons go into the slot. The platform puts them back where its own title
-    bar keeps them whenever the window resizes, so every layout pass hands the slot over again,
-    in the window's coordinates. The bar's offset is summed up its parent chain rather than
-    asked of the widgetset, which a window without a handle yet could not answer. }
-  if (FSystemGroup.Size.cx > 0) and UsesSystemButtons then
+  if not EqualRect(FLocalSystemSlot, lay.SystemButtons) then
   begin
-    org := lay.SystemButtons.TopLeft;
-    c := Self;
-    while (c <> nil) and (c <> FEngine.Form) do
+    FLocalSystemSlot := lay.SystemButtons;
+    ReAlign;
+    Invalidate;
+  end;
+  // Only the primary may place native buttons, even if it reserves no space.
+  if (FSystemGroup.Size.cx > 0) and UsesSystemButtons and (FBarHost <> nil)
+    and (FBarHost.TitleBar = Self) then
+  begin
+    if not FBarHost.SplitSystemSlot(slot) then
     begin
-      Inc(org.X, c.Left);
-      Inc(org.Y, c.Top);
-      c := c.Parent;
+      org := FormOrigin;
+      slot := lay.SystemButtons;
+      Types.OffsetRect(slot, org.X, org.Y);
     end;
-    if c <> nil then   // a bar off its form's tree has no window buttons to place
-      TyPlaceSystemButtons(FEngine.Form, Rect(org.X, org.Y,
-        org.X + lay.SystemButtons.Right - lay.SystemButtons.Left,
-        org.Y + lay.SystemButtons.Bottom - lay.SystemButtons.Top));
+    TyPlaceSystemButtons(FBarHost, slot);
   end;
 end;
 
@@ -2196,6 +2428,8 @@ procedure TTyCustomTitleBar.Resize;
 begin
   inherited Resize;
   LayoutButtons;
+  if (FBarHost <> nil) and (FBarHost.TitleBar = Self) and (FBarHost.FBars.Count > 1) then
+    FBarHost.SyncTitleBars;
 end;
 
 { How narrow the host window may get. Shrinking it, everything on the bar that is fixed to the
@@ -2492,7 +2726,7 @@ var
   f: TCustomForm;
 begin
   if (FIcon <> nil) and not FIcon.Empty then Exit(FIcon);
-  f := GetParentForm(Self);
+  f := GetParentForm(Self, False);
   if (f <> nil) and (f.Icon <> nil) and not f.Icon.Empty then Exit(f.Icon);
   if (Application <> nil) and (Application.Icon <> nil) and not Application.Icon.Empty then
     Exit(Application.Icon);
@@ -2612,6 +2846,7 @@ function TTyCustomTitleBar.WindowMenuJustShown(AMenu: TPopupMenu): Boolean;
 const
   cReopenGuardMs = 200;   // the combo box's guard against the click that closed it reopening it
 begin
+  if Secondary then Exit(ActionBar.WindowMenuJustShown(AMenu));
   Result := (AMenu <> nil) and ((ActivePopupMenu = AMenu)
     or ((AMenu = FWindowMenu) and (FWindowMenuClosedAt <> 0)
         and (GetTickCount64 - FWindowMenuClosedAt < cReopenGuardMs)));
@@ -2653,6 +2888,7 @@ var
   end;
 
 begin
+  if Secondary then Exit(ActionBar.DefaultWindowMenu);
   BuildWindowMenu;
   st := TyWindowMenuStateFor(CanMinimizeNow, CanMaximizeNow, CanCloseNow, IsWindowMaximized);
   Put(TyWindowMenuRestoreIndex, rsTyWindowMenuRestore, st.RestoreVisible, st.RestoreEnabled);
@@ -2672,6 +2908,7 @@ var
 begin
   Result := PopupMenu;
   if Result <> nil then Exit;
+  if Secondary then Exit(ActionBar.WindowMenu);
   Result := DefaultWindowMenu;
   for i := 0 to Result.Items.Count - 1 do
     if Result.Items[i].Visible and not Result.Items[i].IsLine then Exit;
@@ -2708,7 +2945,7 @@ var
   m: TPopupMenu;
 begin
   Result := False;
-  if csDesigning in ComponentState then Exit;
+  if InDesigner then Exit;
   m := WindowMenu;
   if m = nil then Exit;
   PopupWindowMenu(m, WindowMenuAnchor);
@@ -2750,7 +2987,7 @@ var
   pt: TPoint;
 begin
   inherited DoContextPopup(MousePos, Handled);   // the user's OnContextPopup speaks first
-  if Handled or (csDesigning in ComponentState) then Exit;
+  if Handled or InDesigner then Exit;
   if PopupMenu <> nil then Exit;                 // LCL pops the user's own menu right after this
   keyboard := (MousePos.X = -1) and (MousePos.Y = -1);   // the menu key (control.inc:2480)
   if (not keyboard) and HostChildAt(MousePos) then Exit;
@@ -2803,31 +3040,31 @@ begin
   // FBorderZone px ourselves and hand a NATIVE top-resize to the OS instead of starting a drag.
   // The ENGINE's form, not GetParentForm (the topmost form): on a form embedded in another
   // (#314) that was the host window -- though FormResizable already answers False there.
-  if (Button = mbLeft) and (FEngine <> nil) and not (csDesigning in ComponentState)
-     and FEngine.FormResizable and not FEngine.Maximized and (Y < FEngine.BorderZonePx) then
+  if (Button = mbLeft) and OnTopEdge(Y) then
   begin
     FIconPressed := False;   // this press is not the icon's: the DblClick after it is the bar's
-    TyNcBeginTopResize(FEngine.Form);
+    TyNcBeginTopResize(ActionEngine.Form);
     Exit;
   end;
   {$ENDIF}
   { #9. The icon is not part of the drag band: a click opens the window menu and the second
     press of a double-click closes the window, as on a native caption. Neither arms the drag. }
-  FIconPressed := (Button = mbLeft) and FShowIcon and not (csDesigning in ComponentState)
+  FIconPressed := (Button = mbLeft) and FShowIcon and not InDesigner
+    and not (ftrSystemButtons in TyFrameTraits) and (EffectiveIcon <> nil)
     and PtInRect(CaptionLayout.Icon, Point(X, Y));
   inherited MouseDown(Button, Shift, X, Y);
   if FIconPressed then
   begin
     if ssDouble in Shift then
     begin
-      if CanCloseNow then WindowMenuCloseClick(Self);
+      if ActionBar.CanCloseNow then ActionBar.WindowMenuCloseClick(Self);
     end
     else if not WindowMenuJustShown(WindowMenu) then
       ShowWindowMenu;   // with the menu up, the click on the icon only closes it
     Exit;
   end;
-  if (FEngine <> nil) and not (csDesigning in ComponentState) then
-    FEngine.TitleBarMouseDown(Button, Shift, X, Y);
+  if ActionEngine <> nil then
+    ActionEngine.TitleBarMouseDown(Button, Shift, X, Y);
 end;
 
 procedure TTyCustomTitleBar.MouseMove(Shift: TShiftState; X, Y: Integer);
@@ -2835,27 +3072,29 @@ begin
   inherited MouseMove(Shift, X, Y);
   {$IFDEF LCLWin32}
   // Show the N-S resize cursor over the top hot-zone (matches the MouseDown top-resize above).
-  TyLendCursor(Self, FTopEdgeCursor, (FEngine <> nil) and not (csDesigning in ComponentState)
-    and FEngine.FormResizable and not FEngine.Maximized and (Y < FEngine.BorderZonePx),
-    crSizeNS);   { #154: the bar's own Cursor given back off the zone }
+  TyLendCursor(Self, FTopEdgeCursor, OnTopEdge(Y), crSizeNS);   { #154: the bar's own Cursor given back off the zone }
   {$ENDIF}
-  if (FEngine <> nil) and not (csDesigning in ComponentState) then
-    FEngine.TitleBarMouseMove(Shift, X, Y);
+  if ActionEngine <> nil then
+    ActionEngine.TitleBarMouseMove(Shift, X, Y);
 end;
 
 procedure TTyCustomTitleBar.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
   inherited MouseUp(Button, Shift, X, Y);
-  if (FEngine <> nil) and not (csDesigning in ComponentState) then
-    FEngine.TitleBarMouseUp(Button, Shift, X, Y);
+  if ActionEngine <> nil then
+    ActionEngine.TitleBarMouseUp(Button, Shift, X, Y);
 end;
 
 procedure TTyCustomTitleBar.DblClick;
 begin
   inherited DblClick;
   if FIconPressed then Exit;   // the icon's double-click closed the window in MouseDown
-  if (FEngine <> nil) and not (csDesigning in ComponentState) then
-    FEngine.TitleBarDblClick;
+  if ActionEngine = nil then Exit;
+  {$IFDEF LCLWin32}
+  // A native maximize must release capture on the actual originating control.
+  if GetCaptureControl = Self then SetCaptureControl(nil);
+  {$ENDIF}
+  ActionEngine.TitleBarDblClick;
 end;
 
 procedure TTyCustomTitleBar.CMBiDiModeChanged(var Message: TLMessage);
@@ -3506,6 +3745,7 @@ begin
   FreeAndNil(FSharpBackdrop);
   FreeAndNil(FGlassBackdrop);
   FreeAndNil(FBgCache);       // nil: a Surface freed below drops it through DropBackgroundCache
+  DetachTitleBars;
   if FTitleBar <> nil then FTitleBar.FEngine := nil;
   // NIL it, don't just free it: the window is still alive until inherited Destroy, so a late
   // size message (-> Resizing -> the engine) must find no engine rather than a dangling one.
@@ -3549,6 +3789,7 @@ begin
   // An unassigned bar takes the system's buttons with it; an assigned one gets them through
   // ArmEngine -> ApplyResizeStrategy.
   if AValue = nil then ApplyWindowFrame;
+  SyncTitleBars;
 end;
 
 { Designate (or clear) the primary application menu bar. The cross-platform split:
@@ -3629,6 +3870,7 @@ begin
   // A title bar associated from the .lfm had its engine-arming deferred (see
   // SetTitleBar); now that streaming has finished, wire it to the live engine.
   ArmEngine;
+  SyncTitleBars;
   // A Controller streamed from the .lfm: SetController deferred during csLoading; apply now
   // that the title bar + every sub-component is assigned. (ApplyChromeTheme calls
   // ApplyWindowEffects itself, so the no-controller case still gets effects just below.)
@@ -3731,6 +3973,7 @@ begin
   begin
     FTitleBar := nil;
     if FEngine <> nil then FEngine.TitleBar := nil;
+    SyncTitleBars;
     // the window's own buttons go with the bar (a window without a bar shows none)
     if not (csDestroying in ComponentState) then ApplyWindowFrame;
   end
@@ -4085,10 +4328,11 @@ var
   i: Integer;
 begin
   inherited;
-  for i := 0 to ControlCount - 1 do
-    if Controls[i] is TTyCustomTitleBar then
-      TTyCustomTitleBar(Controls[i]).HostIconChanged;
-  if (FTitleBar <> nil) and (FTitleBar.Parent <> Self) then FTitleBar.HostIconChanged;
+  if FBars <> nil then
+    for i := 0 to FBars.Count - 1 do
+      TTyCustomTitleBar(FBars[i]).HostIconChanged;
+  if (FTitleBar <> nil) and (FTitleBar.FBarHost <> Self) then
+    FTitleBar.HostIconChanged;
 end;
 
 procedure TTyForm.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -4926,6 +5170,7 @@ begin
   if not (csDesigning in ComponentState) then
     UpdateFollowWatch;
   ApplyWindowEffects;  // re-apply corners + shadow (theme may have changed border-radius/window-shadow)
+  SyncTitleBars;
   ApplyResizeStrategy; // refresh the NC subclass's edge-band fill colour to the new theme background
                        // (Win32 borderless-WS_THICKFRAME stripe fix); self-guards csDesigning/no-handle
   // Build the photo/glass snapshot NOW (offscreen, no paint needed) so it is ready BEFORE the

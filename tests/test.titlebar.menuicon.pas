@@ -196,6 +196,18 @@ begin
   end;
 end;
 
+procedure SupplyIcon(ABar: TTyCustomTitleBar);
+var
+  ic: TIcon;
+begin
+  ic := SolidIcon(clBlue, 16);
+  try
+    ABar.Icon := ic;
+  finally
+    ic.Free;
+  end;
+end;
+
 function Item(ABar: TTyCustomTitleBar; AIndex: Integer): TMenuItem;
 begin
   Result := ABar.DefaultWindowMenu.Items[AIndex];
@@ -667,6 +679,10 @@ var f: TProbeForm; b: TMenuProbeBar; ic: TRect; cx, cy: Integer;
 begin
   f := NewProbeForm(b);
   try
+    {$IFDEF LCLCocoa}
+    Ignore('Cocoa icon gestures are covered by TSecondaryTitleBarTest');
+    {$ENDIF}
+    SupplyIcon(b);
     b.ShowIcon := True;
     ic := b.CaptionLayout.Icon;
     cx := (ic.Left + ic.Right) div 2;
@@ -694,6 +710,10 @@ begin
   try
     f.OnCloseQuery := @RefuseClose;
     FCloseAsked := 0;
+    {$IFDEF LCLCocoa}
+    Ignore('Cocoa icon gestures are covered by TSecondaryTitleBarTest');
+    {$ENDIF}
+    SupplyIcon(b);
     b.ShowIcon := True;
     ic := b.CaptionLayout.Icon;
     cx := (ic.Left + ic.Right) div 2;
@@ -1107,6 +1127,10 @@ var b: TMenuProbeBar; m: TPopupMenu; ic: TRect; cx, cy: Integer;
 begin
   b := NewProbe(nil);
   try
+    {$IFDEF LCLCocoa}
+    Ignore('Cocoa icon gestures are covered by TSecondaryTitleBarTest');
+    {$ENDIF}
+    SupplyIcon(b);
     b.ShowIcon := True;
     ic := b.CaptionLayout.Icon;
     cx := (ic.Left + ic.Right) div 2;
@@ -1160,6 +1184,7 @@ begin
   {$IFDEF LCLWin32}
   f := NewProbeForm(b);
   try
+    SupplyIcon(b);
     b.ShowIcon := True;
     ic := b.CaptionLayout.Icon;
     b.InjectMouseDown(mbLeft, [], (ic.Left + ic.Right) div 2, (ic.Top + ic.Bottom) div 2);

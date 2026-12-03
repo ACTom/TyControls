@@ -10600,6 +10600,8 @@ type
     property ShowMinimize;
     property ShowMaximize;
     property ShowClose;
+    property Secondary;
+    property AutoSecondary;
     property ShowIcon;
     property Icon;
     property MacTrafficLights;
