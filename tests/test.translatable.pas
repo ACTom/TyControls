@@ -20,7 +20,7 @@ interface
 uses
   Classes, SysUtils, TypInfo, StrUtils, LCLType, Forms, Controls, fpcunit, testregistry,
   LResources, Translations, LCLTranslator,
-  tyControls.Alert, tyControls.Dialogs, tyControls.CoolBar,
+  tyControls.Alert, tyControls.Dialogs, tyControls.Dialogs.About, tyControls.CoolBar,
   test.designregistry;
 
 type
@@ -183,11 +183,14 @@ const
     '#: test.prompt' + LineEnding + 'msgid "Enter a name:"' + LineEnding +
     'msgstr "ENTER A NAME:"' + LineEnding + LineEnding +
     '#: test.band' + LineEnding + 'msgid "Standard"' + LineEnding +
-    'msgstr "STANDARD"' + LineEnding;
+    'msgstr "STANDARD"' + LineEnding + LineEnding +
+    '#: test.about' + LineEnding + 'msgid "About detail"' + LineEnding +
+    'msgstr "ABOUT DETAIL"' + LineEnding;
 var
   form: TForm;
   alert: TTyAlert;
   dlg: TTyInputDialog;
+  about: TTyAboutDialog;
   bar: TTyCoolBar;
   band: TTyCoolBand;
   ss: TStringStream;
@@ -207,6 +210,11 @@ begin
     dlg := TTyInputDialog.Create(form);
     dlg.Name := 'Dlg1';
     dlg.Prompt := 'Enter a name:';
+    about := TTyAboutDialog.Create(form);
+    about.Name := 'About1';
+    about.ReleaseNotes := 'About detail';
+    about.Credits := 'About detail';
+    about.LicenseText := 'About detail';
     bar := TTyCoolBar.Create(form);
     bar.Name := 'Bar1';
     bar.Parent := form;
@@ -216,6 +224,9 @@ begin
     AssertEquals('a control''s prose', 'DISK ALMOST FULL', alert.Description);
     AssertEquals('a non-visual component''s prose', 'ENTER A NAME:', dlg.Prompt);
     AssertEquals('a collection item''s prose', 'STANDARD', band.Text);
+    AssertEquals('About release notes', 'ABOUT DETAIL', about.ReleaseNotes);
+    AssertEquals('About credits', 'ABOUT DETAIL', about.Credits);
+    AssertEquals('About license text', 'ABOUT DETAIL', about.LicenseText);
   finally
     LRSTranslator := old;
     tr.Free;
