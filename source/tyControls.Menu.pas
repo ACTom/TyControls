@@ -2,7 +2,7 @@ unit tyControls.Menu;
 {$mode objfpc}{$H+}
 interface
 uses Classes, SysUtils, Types, Controls, Graphics, Forms, ExtCtrls, LCLType, LCLProc, LCLIntf, LMessages, Menus,
-  ImgList,
+  ImgList, {$IFDEF LCLCocoa}LazMethodList,{$ENDIF}
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller, tyControls.Accel,
   tyControls.PlatformWS, tyControls.ImageCollection, tyControls.ImageDraw;
 
@@ -410,6 +410,9 @@ type
   TTyCustomMenuBar = class(TTyCustomControl)
   private
     FMenu: TMainMenu;
+    {$IFDEF LCLCocoa}
+    FMenuChangeHandlers: TMethodList;
+    {$ENDIF}
     FOpenIndex: Integer;      // index of the open top dropdown, or -1 (none open)
     FHotIndex: Integer;       // hovered top cell, or -1
     FPopup: TTyMenuPopup;     // lazy dropdown host for the open top item
@@ -419,6 +422,9 @@ type
     FHoverPollTimer: TTimer;  // non-Win32: poll the cursor to switch top menus on hover while a
                               // dropdown is open (its mouse grab starves the bar's own MouseMove)
     FBarSig: string;          // #175: the top items as last painted
+    {$IFDEF LCLCocoa}
+    procedure NotifyMenuChanged;
+    {$ENDIF}
     procedure MenuIdle(Sender: TObject; var Done: Boolean);
     function TopSignature: string;
     procedure StartHoverPoll;
@@ -487,6 +493,11 @@ type
     { #175: repaint (and refit) when the menu's top items changed; run when the app goes idle. }
     procedure CheckMenuChanged;
   public
+    {$IFDEF LCLCocoa}
+    { The form uses these to keep its native menu in sync with the bar's Menu property. }
+    procedure AddHandlerOnMenuChange(const AHandler: TNotifyEvent);
+    procedure RemoveHandlerOnMenuChange(const AHandler: TNotifyEvent);
+    {$ENDIF}
     { Test seams. OpenTop is the single door into a top-level item -- click, hover-switch
       and Alt mnemonic all arrive there -- so driving it directly exercises the disabled
       and childless rules without a window handle or a real menu grab. }
@@ -2394,6 +2405,9 @@ end;
 
 destructor TTyCustomMenuBar.Destroy;
 begin
+  {$IFDEF LCLCocoa}
+  FreeAndNil(FMenuChangeHandlers);
+  {$ENDIF}
   TyAccelUnregister(Self);
   if Assigned(Application) then Application.RemoveAllHandlersOfObject(Self);
   Application.RemoveAsyncCalls(Self);   // cancel any pending DeferredOpenTop
@@ -2401,6 +2415,24 @@ begin
   FreeAndNil(FPopup);
   inherited Destroy;
 end;
+
+{$IFDEF LCLCocoa}
+procedure TTyCustomMenuBar.AddHandlerOnMenuChange(const AHandler: TNotifyEvent);
+begin
+  if FMenuChangeHandlers = nil then FMenuChangeHandlers := TMethodList.Create;
+  FMenuChangeHandlers.Add(TMethod(AHandler));
+end;
+
+procedure TTyCustomMenuBar.RemoveHandlerOnMenuChange(const AHandler: TNotifyEvent);
+begin
+  if FMenuChangeHandlers <> nil then FMenuChangeHandlers.Remove(TMethod(AHandler));
+end;
+
+procedure TTyCustomMenuBar.NotifyMenuChanged;
+begin
+  if FMenuChangeHandlers <> nil then FMenuChangeHandlers.CallNotifyEvents(Self);
+end;
+{$ENDIF}
 
 function TTyCustomMenuBar.AccelPos(AIndex: Integer): Integer;
 begin
@@ -2422,6 +2454,9 @@ begin
   FBarSig := TopSignature;
   ApplyAutoSizeWidth;   // the cell set changed -> refit when enabled
   Invalidate;
+  {$IFDEF LCLCocoa}
+  NotifyMenuChanged;
+  {$ENDIF}
 end;
 
 procedure TTyCustomMenuBar.SetAutoSizeWidth(AValue: Boolean);
@@ -2440,6 +2475,9 @@ begin
     FMenu := nil;
     ApplyAutoSizeWidth;   // no cells left -> refit (to bare padding) when enabled
     Invalidate;
+    {$IFDEF LCLCocoa}
+    NotifyMenuChanged;
+    {$ENDIF}
   end;
 end;
 

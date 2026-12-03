@@ -607,6 +607,9 @@ type
     FSurface: TTyCustomFormSurface;   // Phase 1: runtime child content-host (covers the WS_THICKFRAME dead band)
     FMovingSurfaceControls: Boolean;  // see MovingSurfaceControls
     FMenuBar: TTyCustomMenuBar;       // the primary menu bar (shortcut dispatch / mac global bar)
+    {$IFDEF LCLCocoa}
+    FCocoaBarMenu: TMainMenu;         // the last Form.Menu supplied by the bar
+    {$ENDIF}
     FTakenMenu: TMainMenu;            // #78: a menu taken out of Form.Menu; still serves its shortcuts
     FResizable: Boolean;              // window edge-resize opt-out (default True); see SetResizable
     FController: TTyCustomStyleController;   // set by ApplyChromeTheme; used by Paint
@@ -707,6 +710,9 @@ type
     procedure SetupChrome;
     procedure SetTitleBar(AValue: TTyCustomTitleBar);
     procedure SetMenuBar(AValue: TTyCustomMenuBar);
+    {$IFDEF LCLCocoa}
+    procedure CocoaMenuBarChanged(Sender: TObject);
+    {$ENDIF}
     procedure WireTitleBarButtons;
     procedure ArmEngine;
     function GetTitleHeight: Integer;
@@ -3743,6 +3749,9 @@ end;
 
 destructor TTyForm.Destroy;
 begin
+  {$IFDEF LCLCocoa}
+  if FMenuBar <> nil then FMenuBar.RemoveHandlerOnMenuChange(@CocoaMenuBarChanged);
+  {$ENDIF}
   // FSurface is owned by the form (streamed) — the inherited destructor frees it; just drop our ref.
   FSurface := nil;
   if FThemeListener <> nil then   // #314: off the controller an embedded form listened to
@@ -3829,6 +3838,10 @@ begin
   if (FMenuBar <> nil) and (Menu = FMenuBar.Menu) then
     Menu := nil;
   {$ENDIF}
+  {$IFDEF LCLCocoa}
+  if FMenuBar <> nil then FMenuBar.RemoveHandlerOnMenuChange(@CocoaMenuBarChanged);
+  FCocoaBarMenu := nil;
+  {$ENDIF}
   FMenuBar := AValue;
   if AValue <> nil then
   begin
@@ -3836,11 +3849,30 @@ begin
     {$IFDEF DARWIN}
     // Hand the bar's TMainMenu to the inherited Form.Menu (the global bar) and hide
     // the in-window bar; the OS draws the menu at the top of the screen.
+    {$IFDEF LCLCocoa}
+    CocoaMenuBarChanged(AValue);
+    AValue.AddHandlerOnMenuChange(@CocoaMenuBarChanged);
+    {$ELSE}
     Menu := AValue.Menu;
+    {$ENDIF}
     AValue.Visible := False;
     {$ENDIF}
   end;
 end;
+
+{$IFDEF LCLCocoa}
+procedure TTyForm.CocoaMenuBarChanged(Sender: TObject);
+var
+  barMenu: TMainMenu;
+begin
+  if (Sender <> FMenuBar) or (csDestroying in ComponentState) then Exit;
+  barMenu := FMenuBar.Menu;
+  { LCL manages native menu installation and its shortcuts through Form.Menu. An empty bar
+    only clears a menu that this association supplied. }
+  if (barMenu <> nil) or (Menu = FCocoaBarMenu) then Menu := barMenu;
+  FCocoaBarMenu := barMenu;
+end;
+{$ENDIF}
 
 function TTyForm.IsShortcut(var Message: TLMKey): Boolean;
 begin
@@ -4007,6 +4039,9 @@ begin
   begin
     {$IFDEF DARWIN}
     if Menu = FMenuBar.Menu then Menu := nil;
+    {$ENDIF}
+    {$IFDEF LCLCocoa}
+    FCocoaBarMenu := nil;
     {$ENDIF}
     FMenuBar := nil;
   end

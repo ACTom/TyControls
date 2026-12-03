@@ -437,6 +437,11 @@ type
     procedure TestPrimaryMenuBarDispatchesShortcut;
     procedure TestMenuBarAssociationAndFreeNotification;
     procedure TestNoMenuBarLeavesShortcutToInherited;
+    {$IFDEF LCLCocoa}
+    procedure TestCocoaMainMenuAssignedAfterMenuBar;
+    procedure TestCocoaMainMenuReplacedWhileMenuBarAssociated;
+    procedure TestCocoaEmptyMenuBarKeepsExplicitFormMenu;
+    {$ENDIF}
     procedure TestTheWindowNeverCarriesANativeMenu;
     procedure TestAFormWithAMenuComesUpItsDesignedSize;
     procedure TestTheDesignerDoesNotMakeANewMainMenuTheFormMenu;
@@ -3228,6 +3233,73 @@ begin
   end;
 end;
 
+{$IFDEF LCLCocoa}
+procedure TTyMenuFormTest.TestCocoaMainMenuAssignedAfterMenuBar;
+var
+  frm: TTyFormAccess;
+  bar: TTyMenuBar;
+  mm: TMainMenu;
+begin
+  frm := TTyFormAccess.CreateNew(nil);
+  mm := TMainMenu.Create(nil);  // no owner to auto-assign it to Form.Menu
+  try
+    bar := TTyMenuBar.Create(frm);
+    bar.Parent := frm;
+    frm.MenuBar := bar;
+    bar.Menu := mm;
+    AssertTrue('Cocoa takes the application menu from Form.Menu', frm.Menu = mm);
+  finally
+    frm.Free;
+    mm.Free;
+  end;
+end;
+
+procedure TTyMenuFormTest.TestCocoaMainMenuReplacedWhileMenuBarAssociated;
+var
+  frm: TTyFormAccess;
+  bar: TTyMenuBar;
+  first, second: TMainMenu;
+begin
+  frm := TTyFormAccess.CreateNew(nil);
+  first := TMainMenu.Create(nil);
+  second := TMainMenu.Create(nil);
+  try
+    bar := TTyMenuBar.Create(frm);
+    bar.Parent := frm;
+    bar.Menu := first;
+    frm.MenuBar := bar;
+    AssertTrue('setup: the first menu is linked to the form', frm.Menu = first);
+    bar.Menu := second;
+    AssertTrue('Cocoa follows the replacement application menu', frm.Menu = second);
+    bar.Menu := nil;
+    AssertTrue('clearing the associated menu clears the form menu', frm.Menu = nil);
+  finally
+    frm.Free;
+    first.Free;
+    second.Free;
+  end;
+end;
+
+procedure TTyMenuFormTest.TestCocoaEmptyMenuBarKeepsExplicitFormMenu;
+var
+  frm: TTyFormAccess;
+  bar: TTyMenuBar;
+  mm: TMainMenu;
+begin
+  frm := TTyFormAccess.CreateNew(nil);
+  mm := TMainMenu.Create(nil);
+  try
+    frm.Menu := mm;
+    bar := TTyMenuBar.Create(frm);
+    bar.Parent := frm;
+    frm.MenuBar := bar;
+    AssertTrue('an empty bar leaves the existing application menu installed', frm.Menu = mm);
+  finally
+    frm.Free;
+    mm.Free;
+  end;
+end;
+{$ENDIF}
 
 {$IFDEF LCLWin32}
 function Win32GetMenu(AWnd: THandle): THandle; stdcall; external 'user32' name 'GetMenu';
