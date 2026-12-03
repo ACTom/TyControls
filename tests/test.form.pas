@@ -3589,10 +3589,19 @@ begin
 end;
 
 procedure TFormStyleOverrideTest.TestOverrideSurvivesMaximizeRestore;
-var F: TTyFormAccess; Ctl: TTyStyleController;
+const
+  {$IF DEFINED(LCLQt5) or DEFINED(LCLQt6) or DEFINED(LCLCocoa)}
+  ReapplyEffects = False;
+  {$ELSE}
+  ReapplyEffects = True;
+  {$ENDIF}
+var
+  F: TTyFormAccess;
+  Ctl: TTyStyleController;
+  applies: Cardinal;
 begin
-  { Third timing: engine maximize/restore re-applies the effects (ApplyMaximizedState), and the
-    override + theme values must survive both transitions. }
+  { The override and theme values must survive both transitions. Qt and Cocoa
+    keep the existing appearance throughout. }
   NeedWidgetSet;
   F := TTyFormAccess.CreateNew(nil);
   Ctl := TTyStyleController.Create(nil);
@@ -3604,12 +3613,16 @@ begin
     F.ApplyChromeTheme(Ctl);
     F.StyleOverride := 'window-shadow: false;';
     AssertFalse('precondition: shadow off before maximize', TyLastWindowEffect.Shadow);
+    applies := TyWindowEffectApplies;
     F.Engine.ToggleMaximize;
-    AssertTrue('maximize re-applied with Maximized=True', TyLastWindowEffect.Maximized);
+    AssertEquals('effects refreshed on maximize', ReapplyEffects, TyWindowEffectApplies > applies);
+    AssertEquals('maximized effects', ReapplyEffects, TyLastWindowEffect.Maximized);
     AssertFalse('shadow-off survives maximize', TyLastWindowEffect.Shadow);
     AssertEquals('theme radius still resolved while maximized', 9, TyLastWindowEffect.RadiusPx);
+    applies := TyWindowEffectApplies;
     F.Engine.ToggleMaximize;
-    AssertFalse('restore re-applied with Maximized=False', TyLastWindowEffect.Maximized);
+    AssertEquals('effects refreshed on restore', ReapplyEffects, TyWindowEffectApplies > applies);
+    AssertFalse('normal effects after restore', TyLastWindowEffect.Maximized);
     AssertFalse('shadow-off survives restore', TyLastWindowEffect.Shadow);
   finally
     Ctl.Free; F.Free;

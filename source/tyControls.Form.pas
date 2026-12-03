@@ -2242,11 +2242,16 @@ begin
   end;
   if FForm is TTyForm then
   begin
-    // corners must go square when maximized and round again when restored
-    TTyForm(FForm).ApplyWindowEffects;
-    // refresh the NC strategy: when (un)maximized the WM_NCCALCSIZE inset must turn off/on
-    // (a maximized window must NOT keep the resize border, else content overhangs the work area).
-    TTyForm(FForm).ApplyResizeStrategy;
+    // Qt's frameless window has no native effects or resize insets to update.
+    {$IF not (DEFINED(LCLQt5) or DEFINED(LCLQt6))}
+    // AppKit owns the corners during Cocoa zoom. The frame, appearance and shadow
+    // settings are independent of the zoom state.
+    if not (ftrNativeZoom in TyFrameTraits) then
+    begin
+      TTyForm(FForm).ApplyWindowEffects;   // update the corners
+      TTyForm(FForm).ApplyResizeStrategy;  // update the resize insets or edge zones
+    end;
+    {$ENDIF}
     { #193: the engine's own maximize is a SetBounds the system knows nothing of, so nothing but
       this tells WindowState: wsMaximized from the maximize to the restore, as for the system's
       own maximize -- which the system reports itself, and a restore of it too. }
