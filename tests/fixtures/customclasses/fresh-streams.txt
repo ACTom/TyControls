@@ -782,6 +782,13 @@
     Top = 0
     Width = 0
   end
+# TTyLabeledEdit
+    Left = 0
+    Height = 28
+    Top = 0
+    Width = 140
+    TabOrder = 0
+  end
 # TTyLColorPicker
     Left = 0
     Height = 160

@@ -9,8 +9,8 @@ unit umain;
       - NumbersOnly   digits only
       - ReadOnly      read-only (OnClick still fires on it)
       - Alignment     text alignment (taCenter / taRightJustify)
-    The first input box hooks OnChange to echo its content live into the
-    bottom status-bar TTyLabel.
+    The first field is a TTyLabeledEdit. Clicking its label focuses the
+    edit, and OnChange echoes the text into the status bar.
     The button rows at the bottom drive TTyEdit's RUNTIME api, which the
     keyboard reaches too:
       - Undo / Redo / CanUndo / CanRedo   the built-in undo stack (Ctrl+Z / Ctrl+Y)
@@ -28,7 +28,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls,
   tyControls.Controller, tyControls.Form, tyControls.BuiltinThemes,
-  tyControls.TyLabel, tyControls.Edit, tyControls.ComboBox, tyControls.ToggleSwitch,
+  tyControls.TyLabel, tyControls.Edit, tyControls.LabeledEdit, tyControls.ComboBox, tyControls.ToggleSwitch,
   tyControls.Button;
 
 type
@@ -36,8 +36,7 @@ type
     Bar: TTyTitleBar;
     DarkSwitch: TTyToggleSwitch;
     ThemeCombo: TTyComboBox;
-    LblHint: TTyLabel;
-    EdHint: TTyEdit;
+    EdHint: TTyLabeledEdit;
     LblPassword: TTyLabel;
     EdPassword: TTyEdit;
     LblUpper: TTyLabel;
@@ -141,8 +140,7 @@ end;
 
 procedure TMainForm.EditChanged(Sender: TObject);
 begin
-  // read TTyEdit.Text live
-  LblStatus.Caption := Format(rsCurInputFmt, [(Sender as TTyEdit).Text]);
+  LblStatus.Caption := Format(rsCurInputFmt, [EdHint.Text]);
   UpdateUndoRedo;   // every edit changes what the undo stack can offer
 end;
 

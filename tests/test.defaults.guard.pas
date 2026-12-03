@@ -62,10 +62,10 @@ uses
   tyControls.Terminal, tyControls.ToggleSwitch, tyControls.ToolBar, tyControls.ToolBarEx,
   tyControls.ToolGroupPanel, tyControls.ToolWindows, tyControls.ToolWindows.Manager, tyControls.TrackBar,
   tyControls.TrackEdit, tyControls.Transfer, tyControls.TreeSelect, tyControls.TreeView,
-  tyControls.TyLabel, tyControls.UpDown, tyControls.URLEdit, tyControls.ValueListEditor;
+  tyControls.TyLabel, tyControls.LabeledEdit, tyControls.UpDown, tyControls.URLEdit, tyControls.ValueListEditor;
 
 const
-  Palette: array[0..263] of TComponentClass = (
+  Palette: array[0..264] of TComponentClass = (
     TTyAboutDialog, TTyAccordion, TTyActivityBar, TTyActivityIndicator,
     TTyAdvancedComboBox, TTyAdvancedListBox, TTyAlert, TTyAnalogClock,
     TTyArrow, TTyBadge, TTyBalloonHint, TTyBevel,
@@ -93,7 +93,7 @@ const
     TTyGlyphImageList, TTyGradientTrackBar, TTyGridCell, TTyGridPanel,
     TTyGroupBox, TTyHeaderControl, TTyHSColorPicker, TTyHtmlLabel,
     TTyIconBrowserDialog, TTyIconFont, TTyImage, TTyImageCollection,
-    TTyImagesMenu, TTyImageView, TTyInputDialog, TTyLabel,
+    TTyImagesMenu, TTyImageView, TTyInputDialog, TTyLabel, TTyLabeledEdit,
     TTyLColorPicker, TTyLevelMeter, TTyLinkLabel, TTyListBox,
     TTyListGroupPanel, TTyListView, TTyLucideIconFont, TTyLucideImageList,
     TTyMaskEdit, TTyMemo, TTyMenuBar, TTyMenuButton,

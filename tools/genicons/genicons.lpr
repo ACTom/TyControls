@@ -59,6 +59,13 @@ end;
 procedure GButton(b: TBGRABitmap); begin RRect(b,3,7,21,17,3,Ink); Line(b,8,12,16,12,Acc,2.4); end;
 procedure GLabel(b: TBGRABitmap); begin PolyL(b,[PointF(6,18),PointF(12,6),PointF(18,18)],Ink); Line(b,8.6,13.2,15.4,13.2,Ink); end;
 procedure GEdit(b: TBGRABitmap); begin RRect(b,3,7,21,17,2,Ink); Line(b,7,9.5,7,14.5,Acc,2); Line(b,10,12,16,12,Faint,1.3); end;
+procedure GLabeledEdit(b: TBGRABitmap);
+begin
+  Line(b,3,5,12,5,Ink);
+  RRect(b,3,9,21,19,2,Ink);
+  Line(b,7,11.5,7,16.5,Acc,2);
+  Line(b,10,14,16,14,Faint,1.3);
+end;
 { TTyNumericEdit: an edit box with accent digit bars + a decimal dot }
 procedure GNumericEdit(b: TBGRABitmap); begin RRect(b,3,7,21,17,2,Ink); Line(b,8,10,8,14,Acc,1.6); Line(b,11,10,11,14,Acc,1.6); Line(b,14,10,14,14,Acc,1.6); FillCirc(b,16.6,13.4,0.95,Acc); end;
 { TTyCurrencyEdit: an edit box with an accent coin + vertical bar ($) }
@@ -1066,10 +1073,11 @@ begin
 end;
 
 const
-  Glyphs: array[0..199] of TGlyph = (
+  Glyphs: array[0..200] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
+    (Name:'TTyLabeledEdit';     Draw:@GLabeledEdit),
     (Name:'TTyNumericEdit';     Draw:@GNumericEdit),
     (Name:'TTyCurrencyEdit';    Draw:@GCurrencyEdit),
     (Name:'TTyMaskEdit';        Draw:@GMaskEdit),

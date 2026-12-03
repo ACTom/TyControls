@@ -19,7 +19,7 @@ msgstr "TTyEdit 示例"
 msgid "Dark"
 msgstr "暗色"
 
-#: tmainform.lblhint.caption
+#: tmainform.edhint.editlabel.caption
 msgid "TextHint + OnChange"
 msgstr "占位提示 + OnChange"
 

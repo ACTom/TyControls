@@ -1351,7 +1351,7 @@ The following seven keys share one rule block (transparent background + `--on-su
 
 | typeKey | What it paints | Resolved by |
 |---|---|---|
-| `TyLabel` | Static caption text | `TTyLabel` |
+| `TyLabel` | Static caption text | `TTyLabel`, `TTyLabeledEdit.EditLabel` |
 | `TyHtmlLabel` | Rich text block (drawn run by run, underline/strikethrough bands) | `TTyHtmlLabel` |
 | `TyLinkLabel` | The link label's **box** (font/content, not the link ink) | `TTyLinkLabel` |
 | `TyShadowLabel` | Text with a drop shadow | `TTyShadowLabel` |
@@ -1373,7 +1373,7 @@ States: `:disabled` only (`opacity`).
 
 | typeKey | What it paints | Resolved by | States / variants |
 |---|---|---|---|
-| `TyEdit` | Single-line input | `TTyEdit` and the family members that do not override the key (`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`); the display strip of `TTyCalculator` also resolves it explicitly | `:hover` `:focus` `:disabled` |
+| `TyEdit` | Single-line input | `TTyEdit` and the family members that do not override the key (`TTyLabeledEdit`/`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`). The display strip of `TTyCalculator` also resolves it explicitly | `:hover` `:focus` `:disabled` |
 | `TySpinEdit` | Numeric spinner input | `TTySpinEdit` | `:hover` `:focus` `:disabled` |
 | `TyMemo` | Multi-line text box | `TTyMemo` | `:hover` `:focus` `:disabled` |
 | `TyComboBox` | Dropdown field (the dropdown arrow uses `color`) | `TTyComboBox` and the 11 other members of its family; `TTyTreeSelect` shares it deliberately (§8.5) | `:hover` `:focus` `:disabled` |

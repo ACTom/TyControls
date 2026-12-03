@@ -1,6 +1,6 @@
 # TyControls
 
-Lazarus 自绘控件库。200 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
+Lazarus 自绘控件库。201 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
 
 > **English:** [README.en.md](README.en.md) · **更新日志:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -36,7 +36,7 @@ Lazarus 自绘控件库。200 个控件全部由 BGRABitmap 绘制,外观由 `.t
 
 ## 特性
 
-- **200 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、20 个自绘对话框、22 个数据感知控件,一套配齐
+- **201 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、20 个自绘对话框、22 个数据感知控件,一套配齐
 - **数据感知控件**:单独的 `tycontrols_db` 包,22 个控件绑上 `TDataSource` 的字段就能用,其中数据表格 `TTyDBGrid` 的行为照 LCL `TDBGrid`
 - **属性表格**:`TTyPropertyGrid` 在程序运行时列出任意对象的 published 属性,改了直接写回,可多选、按名字过滤、分类显示
 - **终端**:`TTyTerminalView` 照 xterm.js 解析输出、编码按键;示例里接上 ConPTY / PTY 就是一个能用的 shell 窗口
@@ -84,7 +84,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 
 ## 控件清单
 
-200 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
+201 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
 
 ### 核心 · `TyControls`(2)
 
@@ -118,11 +118,12 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyTag` | 可关闭的标签胶囊 |
 | `TTyBadge` | 数字 / 圆点角标,可吸附到任意控件 |
 
-### 文本与数值输入 · `TyControls Edits`(17)
+### 文本与数值输入 · `TyControls Edits`(18)
 
 | 控件 | 说明 |
 |---|---|
 | `TTyEdit` | 单行文本框:选区、剪贴板、词级导航 |
+| [`TTyLabeledEdit`](docs/controls/labelededit.md) | 带标签的单行文本框，标签可放在上、下、左、右四侧 |
 | `TTyMemo` | 多行文本框 |
 | `TTyRichEdit` | 富文本编辑：RTF 和纯文本、格式、列表、表格(选中单元格、拖列宽行高、底色、边框、表格属性)、图片、链接和书签，100 MB 的文件也不卡；也能当展示页用——用 `TTyRichBuilder` 在代码里搭首页、帮助页 |
 | `TTyRichEditRuler` | 富文本的标尺：缩进和制表位，可以拖动 |
@@ -461,7 +462,7 @@ CharImage1.GlyphName := 'house';
 | [combobox](examples/classic/combobox/) | `TTyComboBox`:只读下拉、可编辑前缀补全、程序控制展开收起 |
 | [containers](examples/classic/containers/) | 布局容器:分隔线、凹凸线、自绘面板、分组容器、滚动与折叠面板、网格面板、相对布局、CoolBar 等 |
 | [datetimepicker](examples/classic/datetimepicker/) | `TTyDateTimePicker`:日期、时间、可空、只读、限定范围、12 小时制、跟随系统格式 |
-| [edit](examples/classic/edit/) | `TTyEdit`:提示文字、密码、大小写、长度和字符限制、对齐、撤销重做、剪贴板、选区 API |
+| [edit](examples/classic/edit/) | `TTyLabeledEdit` 和 `TTyEdit` 的标签、提示文字、密码、大小写、长度和字符限制、对齐、撤销重做、剪贴板和选区 API |
 | [filedialog](examples/classic/filedialog/) | 六个文件对话框:普通、带图片预览、自定义预览 |
 | [gauge](examples/classic/gauge/) | 仪表一族:弧形 / 环形 / 线性仪表、指针表、电平表、旋钮、时钟、迷你趋势图、星级、忙碌指示 |
 | [groupbox](examples/classic/groupbox/) | `TTyGroupBox`:标题对齐、无标题样式、助记符 |

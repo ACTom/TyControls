@@ -50,7 +50,7 @@ uses
   tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel, tyControls.TrackBar,
   tyControls.MultiTrackBar,
   tyControls.TrackEdit, tyControls.Transfer, tyControls.TreeSelect, tyControls.TreeView,
-  tyControls.TyLabel, tyControls.URLEdit, tyControls.UpDown, tyControls.ValueListEditor,
+  tyControls.TyLabel, tyControls.LabeledEdit, tyControls.URLEdit, tyControls.UpDown, tyControls.ValueListEditor,
   tyControls.PropertyGrid,
   { The property-editor base classes. None of them is ever dropped on a form, so nothing else
     in this uses list drags them in — but InheritsFromAnEditorBase resolves them by name, and
@@ -470,7 +470,7 @@ initialization
     TTyStyleController, TTyNativeStyler, TTyButton, TTyGlyphButton, TTyGlyphContainerButton,
     TTySpeedButton, TTyDropDownButton, TTyMenuButton, TTyColorButton, TTyButtonGroup, TTyLabel,
     TTyHtmlLabel, TTyLinkLabel, TTyShadowLabel, TTyGlowLabel, TTyTag, TTyBadge, TTyEdit,
-    TTyNumericEdit, TTyCurrencyEdit, TTyMaskEdit, TTyURLEdit, TTyComboEdit, TTyTrackEdit,
+    TTyLabeledEdit, TTyNumericEdit, TTyCurrencyEdit, TTyMaskEdit, TTyURLEdit, TTyComboEdit, TTyTrackEdit,
     TTyCalcEdit, TTyCalcCurrencyEdit, TTyCalculator, TTyMemo, TTyRichEdit, TTyRichEditRuler,
     TTyTerminalView,
     TTySpinEdit, TTyFloatSpinEdit, TTyUpDown,

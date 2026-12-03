@@ -55,6 +55,7 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | 控件 | 说明 |
 |------|------|
 | [TTyEdit](edit.md) | 单行文本框：选区、剪贴板、词级导航、IME |
+| [TTyLabeledEdit](labelededit.md) | 带四向标签的单行文本框，对应 LCL 的 TLabeledEdit |
 | [TTyNumericEdit](numericedit.md) | 数值编辑框（输入过滤 + 失焦分组格式化 + 限幅，Phase 4 参考实现） |
 | [TTyCurrencyEdit](currencyedit.md) | 货币编辑框（NumericEdit + 货币符号，仅显示态加符号） |
 | [TTyMaskEdit](maskedit.md) | 掩码编辑框（日期 / 电话 / IP；LCL / Delphi 的掩码语言，就地覆写录入 + 自动字面量） |

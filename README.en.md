@@ -1,6 +1,6 @@
 # TyControls
 
-A custom-drawn component library for Lazarus. All 200 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
+A custom-drawn component library for Lazarus. All 201 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
 
 > **中文:** [README.md](README.md) · **Changelog:** [CHANGELOG.en.md](CHANGELOG.en.md)
 
@@ -36,7 +36,7 @@ Every example, every tab page, in light and dark: see the [gallery](docs/gallery
 
 ## Features
 
-- **200 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
+- **201 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
 - **Data-aware controls**: a separate package, `tycontrols_db`, with 22 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
 - **Property grid**: `TTyPropertyGrid` lists any object's published properties at run time and writes edits straight back, with multiselect, a name filter and categories
 - **Terminal**: `TTyTerminalView` parses output and encodes keys after xterm.js; in the example, hooked up to ConPTY / a PTY, it is a working shell window
@@ -84,7 +84,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 
 ## Control list
 
-200 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
+201 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
 
 ### Core · `TyControls` (2)
 
@@ -118,11 +118,12 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyTag` | Closable tag pill |
 | `TTyBadge` | Numeric / dot badge that can attach to any control |
 
-### Text & numeric input · `TyControls Edits` (17)
+### Text & numeric input · `TyControls Edits` (18)
 
 | Control | Description |
 |---|---|
 | `TTyEdit` | Single-line edit: selection, clipboard, word navigation |
+| `TTyLabeledEdit` | Single-line edit with an attached label on any of its four sides |
 | `TTyMemo` | Multi-line edit |
 | `TTyRichEdit` | Rich text editing: RTF and plain text, formats, lists, tables (cells selected, columns and rows sized by dragging, shading, borders, table properties), pictures, links and bookmarks; 100 MB files without lag. Also a page to show - a home or help page built from code with `TTyRichBuilder` |
 | `TTyRichEditRuler` | The rich edit's ruler: indents and tab stops, draggable |
@@ -461,7 +462,7 @@ The repository also has a theme editor, `tools/themebuilder`: the preview follow
 | [combobox](examples/classic/combobox/) | `TTyComboBox`: read-only list, editable with prefix autocomplete, opening and closing from code |
 | [containers](examples/classic/containers/) | Layout containers: dividers, bevels, paint panel, group containers, scrolling and collapsible panels, grid panel, relative layout, cool bar and more |
 | [datetimepicker](examples/classic/datetimepicker/) | `TTyDateTimePicker`: date, time, nullable, read-only, limited range, 12-hour clock, OS date format |
-| [edit](examples/classic/edit/) | `TTyEdit`: text hint, password, case and length limits, digits only, alignment, undo/redo, clipboard, selection API |
+| [edit](examples/classic/edit/) | `TTyLabeledEdit` and `TTyEdit` with a bound label, text hint, password masking, case and length limits, digits only, alignment, undo/redo, clipboard and selection API |
 | [filedialog](examples/classic/filedialog/) | The six file dialogs: plain, with picture preview, with a custom preview |
 | [gauge](examples/classic/gauge/) | The gauge family: arc / ring / linear gauges, needle meter, level meter, knobs, clock, sparkline, rating, busy indicators |
 | [groupbox](examples/classic/groupbox/) | `TTyGroupBox`: caption alignment, the untitled style, mnemonics |

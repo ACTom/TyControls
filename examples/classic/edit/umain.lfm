@@ -36,18 +36,16 @@ object MainForm: TMainForm
       OnChange = ThemeComboChange
     end
   end
-  object LblHint: TTyLabel
-    Left = 24
-    Height = 22
-    Top = 57
-    Width = 130
-    Caption = 'TextHint + OnChange'
-  end
-  object EdHint: TTyEdit
+  object EdHint: TTyLabeledEdit
     Left = 160
     Height = 30
     Top = 52
     Width = 260
+    LabelPosition = lpLeft
+    LabelSpacing = 6
+    EditLabel.AutoSize = False
+    EditLabel.Width = 130
+    EditLabel.Caption = 'TextHint + OnChange'
     TextHint = 'Type here, echoed live below…'
     OnChange = EditChanged
   end

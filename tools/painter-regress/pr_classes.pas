@@ -129,6 +129,7 @@ uses
   tyControls.ImageView,
   tyControls.KeyTips,
   tyControls.LColorPicker,
+  tyControls.LabeledEdit,
   tyControls.LevelMeter,
   tyControls.LinkLabel,
   tyControls.ListBox,
@@ -511,6 +512,9 @@ begin
   Reg(TTyImageView);
   Reg(TTyCustomLColorPicker);
   Reg(TTyLColorPicker);
+  Reg(TTyBoundLabel);
+  Reg(TTyCustomLabeledEdit);
+  Reg(TTyLabeledEdit);
   Reg(TTyCustomLevelMeter);
   Reg(TTyLevelMeter);
   Reg(TTyCustomLinkLabel);

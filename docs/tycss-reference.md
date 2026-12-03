@@ -1306,7 +1306,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 | typeKey | 画什么 | 谁解析 |
 |---|---|---|
-| `TyLabel` | 静态标题文字 | `TTyLabel` |
+| `TyLabel` | 静态标题文字 | `TTyLabel`、`TTyLabeledEdit.EditLabel` |
 | `TyHtmlLabel` | 富文本块(逐 run 绘制、下划线/删除线带) | `TTyHtmlLabel` |
 | `TyLinkLabel` | 超链接标签的**盒子**(字体/内容,不含链接墨色) | `TTyLinkLabel` |
 | `TyShadowLabel` | 带投影的文字 | `TTyShadowLabel` |
@@ -1328,7 +1328,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 | typeKey | 画什么 | 谁解析 | 状态 / 变体 |
 |---|---|---|---|
-| `TyEdit` | 单行输入框 | `TTyEdit` 及同族未重写键的控件(`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`);`TTyCalculator` 的显示条也显式解析它 | `:hover` `:focus` `:disabled` |
+| `TyEdit` | 单行输入框 | `TTyEdit` 及同族未重写键的控件(`TTyLabeledEdit`/`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`)。`TTyCalculator` 的显示条也显式解析它 | `:hover` `:focus` `:disabled` |
 | `TySpinEdit` | 数字微调输入框 | `TTySpinEdit` | `:hover` `:focus` `:disabled` |
 | `TyMemo` | 多行文本框 | `TTyMemo` | `:hover` `:focus` `:disabled` |
 | `TyComboBox` | 下拉框字段(下拉箭头用 `color`) | `TTyComboBox` 及同族的另外 11 个控件;`TTyTreeSelect` 刻意共用(§8.5) | `:hover` `:focus` `:disabled` |

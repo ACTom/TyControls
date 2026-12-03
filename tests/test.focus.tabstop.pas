@@ -16,7 +16,7 @@ uses
   tyControls.TreeView, tyControls.ListView, tyControls.ToggleSwitch,
   tyControls.Menu, tyControls.RibbonBackstage,
   { focusable side, added when the tables were extended from 47 classes to all 105 }
-  tyControls.MaskEdit, tyControls.URLEdit, tyControls.ComboEdit, tyControls.NumericEdit,
+  tyControls.LabeledEdit, tyControls.MaskEdit, tyControls.URLEdit, tyControls.ComboEdit, tyControls.NumericEdit,
   tyControls.CurrencyEdit, tyControls.CalcEdit, tyControls.CalcCurrencyEdit,
   tyControls.TrackEdit, tyControls.FloatSpinEdit, tyControls.SpinEdit,
   tyControls.ComboBox, tyControls.AdvancedComboBox, tyControls.CheckComboBox,
@@ -260,7 +260,7 @@ begin
       and inherit its `default True` — listed individually because a DESCENDANT can re-set
       TabStop in its own constructor and the declared default lives on the ancestor, so the
       pair only stays consistent if each concrete class is checked. }
-    TTyMaskEdit, TTyURLEdit, TTyComboEdit, TTyNumericEdit, TTyCurrencyEdit,
+    TTyLabeledEdit, TTyMaskEdit, TTyURLEdit, TTyComboEdit, TTyNumericEdit, TTyCurrencyEdit,
     TTyCalcEdit, TTyCalcCurrencyEdit, TTyTrackEdit, TTyFloatSpinEdit, TTySpinEdit,
     { the drop-down family: the FIELD takes the tab stop and owns the keyboard (typing,
       Alt+Down, arrows through the list). Their popup lists are separately forced to

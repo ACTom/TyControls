@@ -99,7 +99,7 @@ const
     intermediate classes. Columns: subject, expected parent, the class whose split activates
     the row. A final-class row checks Subject.ClassParent.ClassParent (the custom class's
     parent); an intermediate row (subject <> activator) checks Subject.ClassParent. }
-  CChain: array[0..66, 0..2] of string = (
+  CChain: array[0..67, 0..2] of string = (
     ('TTyDropDownButton', 'TTyCustomButton', 'TTyDropDownButton'),
     ('TTyMenuButton', 'TTyCustomButton', 'TTyMenuButton'),
     ('TTyColorButton', 'TTyCustomButton', 'TTyColorButton'),
@@ -109,6 +109,7 @@ const
     ('TTyToolButton', 'TTyGlyphButtonBase', 'TTyToolButton'),
     ('TTyColorToolButton', 'TTyCustomToolButton', 'TTyColorToolButton'),
     ('TTyRibbonAppMenu', 'TTyCustomMenuButton', 'TTyRibbonAppMenu'),
+    ('TTyLabeledEdit', 'TTyCustomEdit', 'TTyLabeledEdit'),
     ('TTyNumericEdit', 'TTyCustomEdit', 'TTyNumericEdit'),
     ('TTyMaskEdit', 'TTyCustomEdit', 'TTyMaskEdit'),
     ('TTyURLEdit', 'TTyCustomEdit', 'TTyURLEdit'),
@@ -1170,7 +1171,7 @@ initialization
     'TTyLabel', 'TTyHtmlLabel', 'TTyLinkLabel', 'TTyShadowLabel', 'TTyGlowLabel', 'TTyTag',
     'TTyBadge',
     // T4 edits I
-    'TTyEdit', 'TTyNumericEdit', 'TTyCurrencyEdit', 'TTyMaskEdit', 'TTyURLEdit', 'TTyComboEdit',
+    'TTyEdit', 'TTyLabeledEdit', 'TTyNumericEdit', 'TTyCurrencyEdit', 'TTyMaskEdit', 'TTyURLEdit', 'TTyComboEdit',
     'TTyTrackEdit', 'TTyCalcEdit', 'TTyCalcCurrencyEdit',
     // T5 edits II
     'TTyCalculator', 'TTyMemo', 'TTyRichEdit', 'TTyRichEditRuler', 'TTySpinEdit', 'TTyFloatSpinEdit',

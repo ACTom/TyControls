@@ -10,6 +10,7 @@ uses
   test.Css.Values, test.StyleModel, test.accent, test.gradient, test.bevelborder, test.nineslice, test.metric, test.glyph, test.chevron, test.navarrow, test.fieldpad, test.skins, test.fontcascade, test.controlfont, test.stylemetric, test.chrome.overlay, test.styletoken, test.listview.inset, test.treeview.inset, test.treeview.lines, test.darktext, test.painter, test.controller,
   test.controller.hotreload, test.base,
   test.baseevents,
+  test.labelededit,
   test.eventfiring,
   test.base.drawframe, test.formgradientbg, test.button, test.skinfit, test.englishfit, test.utf8, test.designeditors, test.focus.tabstop, test.tylabel, test.edit, test.edit.word, test.edit.undo, test.numericedit, test.currencyedit, test.maskedit, test.urledit, test.comboedit, test.trackedit, test.trailingcursor, test.devicescale, test.devicescale.painter, test.devicescale.support, test.devicescale.sweep, test.devicescale.controls, test.devicescale.grid, test.devicescale.canvasimages, test.colorbox, test.colorcombobox, test.colorlistbox, test.fontcombobox, test.fontlistbox, test.fontfamilies, test.fontsizecombobox, test.checklistbox,
   test.mrucombobox, test.comboboxex, test.officelistbox, test.officecombobox, test.colorgrid, test.colorvariants, test.colorpalette, test.lcolorpicker,
