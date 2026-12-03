@@ -903,7 +903,6 @@ begin
     '  border-radius: var(--radius);' + LineEnding +
     '}' + LineEnding +
     'TyPageControl:hover  { border-color: var(--input-border-hover); }' + LineEnding +
-    'TyPageControl:focus  { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
     'TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
     'TyTabSheet {' + LineEnding +
     '  background: var(--surface);' + LineEnding +
@@ -917,6 +916,7 @@ begin
     '}' + LineEnding +
     'TyTab:hover  { background: var(--surface-tab-hover); }' + LineEnding +
     'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus  { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
     '' + LineEnding +
     '/* ── v1.9 controls ─────────────────────────────────────────────────────── */' + LineEnding +
     '' + LineEnding +

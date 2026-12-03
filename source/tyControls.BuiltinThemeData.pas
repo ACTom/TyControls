@@ -330,7 +330,6 @@ begin
     '  border-radius: var(--radius);' + LineEnding +
     '}' + LineEnding +
     'TyPageControl:hover  { border-color: var(--input-border-hover); }' + LineEnding +
-    'TyPageControl:focus  { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
     'TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
     'TyTabSheet {' + LineEnding +
     '  background: var(--surface);' + LineEnding +
@@ -344,6 +343,7 @@ begin
     '}' + LineEnding +
     'TyTab:hover  { background: var(--surface-tab-hover); }' + LineEnding +
     'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus  { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
     '' + LineEnding +
     '/* ── v1.9 controls ─────────────────────────────────────────────────────── */' + LineEnding +
     '' + LineEnding +
@@ -981,7 +981,6 @@ begin
     '  border-radius: var(--radius);' + LineEnding +
     '}' + LineEnding +
     'TyPageControl:hover  { border-color: var(--input-border-hover); }' + LineEnding +
-    'TyPageControl:focus  { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
     'TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
     'TyTabSheet {' + LineEnding +
     '  background: var(--surface);' + LineEnding +
@@ -995,6 +994,7 @@ begin
     '}' + LineEnding +
     'TyTab:hover  { background: var(--surface-tab-hover); }' + LineEnding +
     'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus  { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
     '' + LineEnding +
     'TySpinEdit {' + LineEnding +
     '  background: var(--input-bg);' + LineEnding +
@@ -3280,6 +3280,7 @@ begin
     'TyPageControl:disabled, TyTabControl:disabled, TyTabSet:disabled { color: var(--ink-disabled); }' + LineEnding +
     'TyTab        { render-style: bevel3d; background: var(--surface); color: var(--on-surface); padding: var(--pad-control); }' + LineEnding +
     'TyTab:active { render-style: bevel3d; background: var(--surface); color: var(--accent); }   /* the page shown: navy caption */' + LineEnding +
+    'TyTab:focus  { border-color: var(--accent); }' + LineEnding +
     'TyMenuView, TyMenuPopup { render-style: bevel3d; background: var(--surface); color: var(--on-surface); padding: var(--pad-control); }' + LineEnding +
     '' + LineEnding +
     '/* Scroll bar and track bar: a raised grey thumb on a light channel -- no pill, no accent. */' + LineEnding +
@@ -4832,7 +4833,6 @@ begin
     '  shadow: 0px 1px 3px #0000001F;' + LineEnding +
     '}' + LineEnding +
     'TyPageControl:hover  { border-color: var(--input-border-hover); }' + LineEnding +
-    'TyPageControl:focus  { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
     'TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
     'TyTabSheet {' + LineEnding +
     '  background: var(--surface);' + LineEnding +
@@ -4847,6 +4847,7 @@ begin
     '}' + LineEnding +
     'TyTab:hover  { background: var(--surface-tab-hover); }' + LineEnding +
     'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus  { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
     '' + LineEnding +
     '/* ── v1.9 controls ─────────────────────────────────────────────────────── */' + LineEnding +
     '' + LineEnding +

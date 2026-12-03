@@ -327,7 +327,6 @@ TyPageControl {
   border-radius: var(--radius);
 }
 TyPageControl:hover  { border-color: darken(--border, 10%); }
-TyPageControl:focus  { border-color: var(--accent); outline: 2px var(--focus-ring); }
 TyPageControl:disabled { opacity: 0.5; }
 TyTabSheet {
   background: alpha(#FFFFFF, 0);
@@ -341,6 +340,7 @@ TyTab {
 }
 TyTab:hover  { color: var(--accent); }
 TyTab:active { color: var(--accent); font-weight: 700; }   /* active = accent + bold, no bg (photo shows) */
+TyTab:focus  { border-color: var(--focus-ring); border-width: 1px; }
 
 TySpinEdit {
   background: alpha(#FFFFFF, 0);

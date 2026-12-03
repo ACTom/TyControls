@@ -41,6 +41,7 @@ type
     procedure TestActivePageTogglesDesignVisibleFlag;
     procedure TestRemovePageCompactsAndReselects;
     procedure TestCaptionFeedsTabLabel;
+    procedure TestFocusMarksActiveTabInsteadOfPageFrame;
     procedure TestTabHeightRealignsThePages;
     procedure TestTabHeightZeroHidesTheStrip;
     // Controller propagation (ported from test.tabcontrol.pas)
@@ -54,6 +55,18 @@ type
   end;
 
 implementation
+
+type
+  TPCRenderAccess = class(TTyPageControl)
+  public
+    HasFocus: Boolean;
+    function Focused: Boolean; override;
+  end;
+
+function TPCRenderAccess.Focused: Boolean;
+begin
+  Result := HasFocus;
+end;
 
 function TPCAccess.ClientTopInset: Integer;
 var r: TRect;
@@ -322,6 +335,53 @@ end;
   bounds: LCL defers alignment while the parent form has no handle (the headless runner never
   makes one), so a page's Top stays 0 here no matter what — the same limitation the AutoSize
   tests document. }
+
+procedure TPageControlTest.TestFocusMarksActiveTabInsteadOfPageFrame;
+var
+  Pager: TPCRenderAccess;
+  Unfocused, Focused: TBitmap;
+  BodyY, X: Integer;
+
+  function SamePixels(const Area: TRect): Boolean;
+  var
+    Col, Row: Integer;
+  begin
+    for Row := Area.Top to Area.Bottom - 1 do
+      for Col := Area.Left to Area.Right - 1 do
+        if Unfocused.Canvas.Pixels[Col, Row] <> Focused.Canvas.Pixels[Col, Row] then
+          Exit(False);
+    Result := True;
+  end;
+
+begin
+  Pager := TPCRenderAccess.Create(FForm);
+  Pager.Parent := FForm;
+  Pager.SetBounds(0, 0, 300, 200);
+  Pager.Font.PixelsPerInch := 96;
+  Pager.Controller := TTyStyleController.Create(FForm);
+  Pager.AddPage('First page');
+  Pager.AddPage('Second page');
+
+  Unfocused := TBitmap.Create;
+  Focused := TBitmap.Create;
+  try
+    Unfocused.SetSize(Pager.Width, Pager.Height);
+    Focused.SetSize(Pager.Width, Pager.Height);
+    Pager.RenderTo(Unfocused.Canvas, Pager.ClientRect, 96);
+    Pager.HasFocus := True;
+    Pager.RenderTo(Focused.Canvas, Pager.ClientRect, 96);
+
+    BodyY := Pager.Height div 2;
+    for X := 0 to 3 do
+      AssertEquals('focus leaves the page border alone',
+        Unfocused.Canvas.Pixels[X, BodyY], Focused.Canvas.Pixels[X, BodyY]);
+    AssertFalse('focus marks the active tab', SamePixels(Pager.TabRect(0)));
+    AssertTrue('focus leaves the inactive tab alone', SamePixels(Pager.TabRect(1)));
+  finally
+    Focused.Free;
+    Unfocused.Free;
+  end;
+end;
 
 { 1) The strip's height IS the client rect's top inset, which is what an alClient page aligns
   to. Reported from a real run: "TabHeight 我设置为 30 了,也看不到 tab 标签" — SetTabHeight

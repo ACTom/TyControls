@@ -423,6 +423,7 @@ type
       Strip-only mode keeps the frame's TOP border as a baseline rail — the tabs must
       still sit on a line — and drops the rest of the box. }
     function HasPageBody: Boolean; virtual;
+    function ActiveTabHasFocus: Boolean; virtual;
     { The page box RenderTo frames, for a strip AW x AH at APPI: the control less the band,
       pushed back into the band by 1px so the active tab merges into the frame -- which edge
       follows the band. With no band (TabHeight = 0) the box is the whole control: an overlap
@@ -1174,6 +1175,11 @@ end;
 function TTyCustomTabStrip.HasPageBody: Boolean;
 begin
   Result := True;
+end;
+
+function TTyCustomTabStrip.ActiveTabHasFocus: Boolean;
+begin
+  Result := False;
 end;
 
 procedure TTyCustomTabStrip.EnsureTimer;
@@ -2868,7 +2874,10 @@ begin
       { Determine state }
       TabStates := [];
       if I = FTabIndex then
-        Include(TabStates, tysActive)
+      begin
+        Include(TabStates, tysActive);
+        if ActiveTabHasFocus then Include(TabStates, tysFocused);
+      end
       else if I = FHoverTab then
         Include(TabStates, tysHover)
       else

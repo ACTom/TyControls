@@ -347,7 +347,6 @@ TyPageControl {
   shadow: 0px 1px 3px #0000001F;
 }
 TyPageControl:hover  { border-color: var(--input-border-hover); }
-TyPageControl:focus  { border-color: var(--accent); outline: 2px var(--focus-ring); }
 TyPageControl:disabled { opacity: var(--disabled-opacity); }
 TyTabSheet {
   background: var(--surface);
@@ -362,6 +361,7 @@ TyTab {
 }
 TyTab:hover  { background: var(--surface-tab-hover); }
 TyTab:active { background: var(--surface); color: var(--accent); }
+TyTab:focus  { border-color: var(--focus-ring); border-width: 1px; }
 
 /* ── v1.9 controls ─────────────────────────────────────────────────────── */
 

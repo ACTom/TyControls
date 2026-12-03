@@ -28,6 +28,7 @@ type
     { The page's TabVisible -- except at design time, where every tab shows (the
       Delphi rule: you cannot click what is not there). }
     function  GetTabVisibleAt(AIndex: Integer): Boolean; override;
+    function  ActiveTabHasFocus: Boolean; override;
     procedure DoImagesChanged; override;
     function  GetStyleTypeKey: string; override;
     procedure DoSelectTab(AIndex: Integer); override;
@@ -214,6 +215,11 @@ type
 function TTyCustomPageControl.GetStyleTypeKey: string;
 begin
   Result := 'TyPageControl';
+end;
+
+function TTyCustomPageControl.ActiveTabHasFocus: Boolean;
+begin
+  Result := tysFocused in CurrentStates;
 end;
 
 function TTyCustomPageControl.ChromeFreeRect: TRect;
