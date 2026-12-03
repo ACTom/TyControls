@@ -18,7 +18,7 @@ unit tyControls.PlatformWS;
 interface
 
 uses
-  Classes, Controls, Forms, Types, LCLType, tyControls.Types;
+  Classes, Controls, Forms, Graphics, Types, LCLType, tyControls.Types;
 
 { ---- platform facts ---------------------------------------------------------------------- }
 
@@ -109,6 +109,10 @@ procedure TyReleasePopupGrab(APopup: TCustomForm);
   clear. No-op elsewhere (Win32/GTK use SetWindowRgn on the top-level directly). }
 procedure TyMaskPopupWindow(AForm: TCustomForm; AContentCtl: TWinControl; ARgn: HRGN);
 procedure TyClearPopupWindowMask(AForm: TCustomForm; AContentCtl: TWinControl);
+{ Cocoa has no window-region API in LCL. Enable per-pixel window transparency after the
+  handle is created, then clear the live view canvas before painting the masked popup. }
+function TyEnablePopupTransparency(AForm: TCustomForm): Boolean;
+procedure TyClearPopupCanvas(ACanvas: TCanvas; const ARect: TRect);
 { Win32: toggle WS_EX_NOACTIVATE so a passive popup (autocomplete dropdown) never steals focus. No-op
   elsewhere. Call before Show. }
 procedure TySetPopupNoActivate(AForm: TCustomForm; ANoActivate: Boolean);
@@ -404,6 +408,22 @@ end;
 procedure TyClearPopupWindowMask(AForm: TCustomForm; AContentCtl: TWinControl);
 begin
   {$IF DEFINED(LCLQt5) OR DEFINED(LCLQt6)} TyQtClearWindowMaskDeep(AForm, AContentCtl); {$IFEND}
+end;
+
+function TyEnablePopupTransparency(AForm: TCustomForm): Boolean;
+begin
+  {$IFDEF LCLCocoa}
+  Result := TyCocoaEnablePopupTransparency(AForm);
+  {$ELSE}
+  Result := False;
+  {$ENDIF}
+end;
+
+procedure TyClearPopupCanvas(ACanvas: TCanvas; const ARect: TRect);
+begin
+  {$IFDEF LCLCocoa}
+  TyCocoaClearPopupCanvas(ACanvas, ARect);
+  {$ENDIF}
 end;
 
 procedure TySetPopupNoActivate(AForm: TCustomForm; ANoActivate: Boolean);

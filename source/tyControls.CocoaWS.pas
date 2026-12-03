@@ -30,7 +30,7 @@ interface
 {$interfaces corba}          // ICocoaIMEControl is a CORBA (non-refcounted, GUID) interface
 
 uses
-  Types, Controls, Forms,
+  Types, Controls, Forms, Graphics,
   CocoaAll,
   LCLVersion,                // lcl_fullversion: the implementation picks the IME unit by it
   tyControls.Types,          // TTyWindowFrame & co.
@@ -56,6 +56,8 @@ procedure TyCocoaApplyAppearance(AForm: TCustomForm; AShadow, ADark: Boolean);
 function TyCocoaFloatingLevel: PtrInt;
 function TyCocoaWindowLevel(AForm: TCustomForm; out ALevel: PtrInt): Boolean;
 procedure TyCocoaSetWindowLevel(AForm: TCustomForm; ALevel: PtrInt);
+function TyCocoaEnablePopupTransparency(AForm: TCustomForm): Boolean;
+procedure TyCocoaClearPopupCanvas(ACanvas: TCanvas; const ARect: TRect);
 {$ENDIF}
 
 implementation
@@ -63,6 +65,7 @@ implementation
 {$IFDEF LCLCocoa}
 
 uses
+  MacOSAll, CocoaGDIObjects, CocoaUtils,
   { ICocoaIMEControl + TCocoaIMEParameters. Lazarus 4.0 moved them from CocoaPrivate to
     CocoaFullControlEdit. A uses clause cannot ask a unit of its own clause which Lazarus it is,
     so the question is asked here, of LCLVersion in the interface's -- the same with the package
@@ -138,7 +141,7 @@ var
   r: TRect;
   tl, br: TPoint;
 begin
-  Result := Rect(0, 0, 0, 0);
+  Result := Types.Rect(0, 0, 0, 0);
   if FTarget = nil then Exit;
   r := FTarget.ImeCaretBoundClient;              // client device px; (0,0,0,0) = unfocused -> decline
   if (r.Right = 0) and (r.Bottom = 0) then Exit;
@@ -147,7 +150,7 @@ begin
   // ClientToScreen is point-based in LCL -> convert the two corners (LCL-Cocoa flips to NS coords).
   tl := ctl.ClientToScreen(r.TopLeft);
   br := ctl.ClientToScreen(r.BottomRight);
-  Result := Rect(tl.x, tl.y, br.x, br.y);
+  Result := Types.Rect(tl.x, tl.y, br.x, br.y);
 end;
 
 { ---- the window frame -------------------------------------------------------------------------- }
@@ -205,6 +208,27 @@ begin
   if (AForm = nil) or not AForm.HandleAllocated then Exit;
   // LCL-Cocoa: a form's Handle is its TCocoaWindowContent, an NSView inside the window
   Result := NSView(AForm.Handle).window;
+end;
+
+function TyCocoaEnablePopupTransparency(AForm: TCustomForm): Boolean;
+var win: NSWindow;
+begin
+  win := FormWindow(AForm);
+  Result := win <> nil;
+  if not Result then Exit;
+  win.setOpaque(False);
+  win.setBackgroundColor(NSColor.clearColor);
+end;
+
+procedure TyCocoaClearPopupCanvas(ACanvas: TCanvas; const ARect: TRect);
+var dc: TCocoaContext;
+begin
+  if ACanvas = nil then Exit;
+  dc := TCocoaContext(ACanvas.Handle);
+  if (dc = nil) or not dc.isControlDC or (dc.CGContext = nil) then Exit;
+  { Cocoa's LCL callback fills the form background before Paint. Clear that fill in
+    the view's LCL coordinates so the pixels outside the popup path retain alpha zero. }
+  CGContextClearRect(dc.CGContext, RectToCGRect(ARect));
 end;
 
 function GetButtons(AWin: NSWindow; out ABtn: TSystemButtons): Boolean;
