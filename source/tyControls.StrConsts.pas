@@ -131,6 +131,17 @@ resourcestring
   rsDlgFindTitle       = 'Find';
   rsDlgReplaceTitle    = 'Replace';
 
+  // --- About dialog ---
+  rsDlgAboutBuild        = 'Build %s';
+  rsDlgAboutWebsite      = 'Website';
+  rsDlgAboutSupport      = 'Support';
+  rsDlgAboutReportIssue  = 'Report an issue';
+  rsDlgAboutDetails      = 'Details';
+  rsDlgAboutOverview     = 'Overview';
+  rsDlgAboutReleaseNotes = 'Release notes';
+  rsDlgAboutCredits      = 'Credits';
+  rsDlgAboutLicense      = 'License';
+
   // --- Input-family dialogs (S2) — user-facing, translated ---
   rsDlgFolderPath      = 'Folder path (type or paste, then Enter)';
   rsDlgNewFolder       = 'New Folder';

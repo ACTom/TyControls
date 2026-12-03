@@ -258,6 +258,18 @@ msgstr "关于 TyControls"
 msgid "A skinnable / styleable Lazarus component library"
 msgstr "可换肤 / 可样式化的 Lazarus 控件库"
 
+#: mainform.rsaboutreleasenotes
+msgid "The About dialog now includes an overview and copyable details."
+msgstr "关于对话框现包含概览和可复制的详细信息。"
+
+#: mainform.rsaboutcredits
+msgid "Developed by ACTom and the TyControls contributors."
+msgstr "由 ACTom 和 TyControls 贡献者开发。"
+
+#: mainform.rsaboutlicensetext
+msgid "See COPYING.LGPL.txt and COPYING.modifiedLGPL.txt in the project repository."
+msgstr "参阅项目仓库中的 COPYING.LGPL.txt 和 COPYING.modifiedLGPL.txt。"
+
 #: mainform.rsaboutshown
 msgid "About: dialog shown"
 msgstr "关于：已显示对话框"

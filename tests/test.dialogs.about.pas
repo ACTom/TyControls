@@ -1,8 +1,10 @@
 unit test.dialogs.about;
 {$mode objfpc}{$H+}
 interface
-uses Classes, SysUtils, fpcunit, testregistry,
-  tyControls.Dialogs.About;
+uses Classes, SysUtils, Graphics, LCLType, fpcunit, testregistry,
+  tyControls.Button, tyControls.Controller, tyControls.Dialogs.About, tyControls.Image,
+  tyControls.Memo, tyControls.ScrollBox, tyControls.StrConsts, tyControls.TabSet,
+  tyControls.TyLabel;
 type
   { The About dialog's contract: every optional field (description / copyright / license /
     homepage) becomes a body row ONLY when non-empty, so the dialog shrinks to what it has. }
@@ -11,8 +13,16 @@ type
     procedure TestAllFieldsPresent;
     procedure TestHidesEmptyFields;
     procedure TestMultilineDescription;
+    procedure TestDescriptionWrapsIntoMoreSpace;
+    procedure TestLongDescriptionKeepsDialogOnScreen;
+    procedure TestHomepageHasKeyboardAction;
+    procedure TestDetailsUseAvailableSections;
+    procedure TestAppIconIsCopied;
+    procedure TestExplicitControllerThemesTheContent;
   end;
 implementation
+
+type TAboutFormAccess = class(TTyAboutForm) end;
 
 procedure TAboutDialogTest.TestAllFieldsPresent;
 var d: TTyAboutForm;
@@ -45,6 +55,163 @@ begin
   try
     AssertEquals('a 2-line description becomes 2 rows', 2, d.RowCount);
   finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestDescriptionWrapsIntoMoreSpace;
+var d: TTyAboutForm;
+    shortHeight, i: Integer;
+    longDescription: string;
+begin
+  d := TyBuildAboutDialog('', 'MyApp', '', 'A short intro.', '', '', '');
+  try
+    shortHeight := d.ClientHeight;
+    longDescription := '';
+    for i := 1 to 20 do longDescription := longDescription + 'A sentence with several words. ';
+    d.SetInfo('MyApp', '', longDescription, '', '', '');
+    AssertTrue('unbroken paragraph wraps and makes room for extra lines',
+      d.ClientHeight > shortHeight);
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestLongDescriptionKeepsDialogOnScreen;
+var d: TTyAboutForm;
+    i: Integer;
+    longDescription: string;
+    overview: TTyScrollBox;
+    key: Word;
+begin
+  longDescription := '';
+  for i := 1 to 100 do longDescription := longDescription + 'More about this application' + LineEnding;
+  d := TyBuildAboutDialog('', 'MyApp', '', longDescription, '', '', '');
+  try
+    AssertTrue('overview fits a normal desktop at its current DPI', d.ClientHeight < d.Px(640));
+    overview := nil;
+    for i := 0 to d.ComponentCount - 1 do
+      if d.Components[i] is TTyScrollBox then overview := TTyScrollBox(d.Components[i]);
+    AssertNotNull('long overview has a scrolling viewport', overview);
+    key := VK_END;
+    TAboutFormAccess(d).KeyDown(key, []);
+    AssertTrue('End scrolls to more of the overview', overview.ScrollY > 0);
+    AssertEquals('the overview consumes the End key', 0, Integer(key));
+    d.SetInfo('MyApp', '', '', '', '', '');
+    AssertEquals('changing to compact resets the scroll position', 0, overview.ScrollY);
+    AssertTrue('hidden rows no longer expand the overview', overview.ContentHeight <= overview.ClientHeight);
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestHomepageHasKeyboardAction;
+var d: TTyAboutForm;
+    i: Integer;
+    button: TTyButton;
+begin
+  d := TyBuildAboutDialog('', 'MyApp', '', '', '', '', 'https://example.com');
+  try
+    button := nil;
+    for i := 0 to d.ComponentCount - 1 do
+      if (d.Components[i] is TTyButton) and
+        (TTyButton(d.Components[i]).Hint = 'https://example.com') then
+        button := TTyButton(d.Components[i]);
+    AssertNotNull('homepage is available as an action with its destination', button);
+    AssertTrue('tab can reach the homepage', button.TabStop);
+    AssertTrue('button activates a link', Assigned(button.OnClick));
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestDetailsUseAvailableSections;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    i: Integer;
+    tabs: TTyTabSet;
+    memo: TTyMemo;
+begin
+  info := Default(TTyAboutInfo);
+  info.AppName := 'MyApp';
+  info.ReleaseNotes := 'Initial release';
+  info.Credits := '  ';
+  info.LicenseText := 'Full license goes here.';
+  d := TyBuildAboutDialog('', info);
+  try
+    tabs := nil;
+    memo := nil;
+    for i := 0 to d.ComponentCount - 1 do
+      if d.Components[i] is TTyTabSet then tabs := TTyTabSet(d.Components[i])
+      else if d.Components[i] is TTyMemo then memo := TTyMemo(d.Components[i]);
+    AssertNotNull('detail tabs', tabs);
+    AssertNotNull('detail text', memo);
+    AssertTrue('details action is available', d.Buttons[1].Visible);
+    AssertFalse('shows the overview by default', tabs.Visible);
+
+    d.Buttons[1].Click;
+    AssertTrue('details action shows the pane', tabs.Visible and memo.Visible);
+    AssertEquals('ignores empty credits', 2, tabs.Tabs.Count);
+    AssertEquals(rsDlgAboutReleaseNotes, tabs.Tabs[0]);
+    AssertEquals(info.ReleaseNotes, memo.Text);
+    tabs.TabIndex := 1;
+    AssertEquals(rsDlgAboutLicense, tabs.Tabs[1]);
+    AssertEquals(info.LicenseText, memo.Text);
+    AssertTrue('the license is readable and copyable', memo.ReadOnly and memo.WordWrap);
+    AssertFalse('Enter in the reader remains available to the default button', memo.WantReturns);
+    tabs.Tabs.Move(1, 0);
+    tabs.TabIndex := 1;
+    AssertEquals('reordering keeps the content attached to its tab', info.ReleaseNotes, memo.Text);
+
+    d.Buttons[1].Click;
+    AssertFalse('overview action hides detail controls', tabs.Visible or memo.Visible);
+    d.SetInfo(Default(TTyAboutInfo));
+    AssertFalse('no details action for a compact dialog', d.Buttons[1].Visible);
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestAppIconIsCopied;
+var icon: TBitmap;
+    info: TTyAboutInfo;
+    d: TTyAboutForm;
+    image: TTyImage;
+    i: Integer;
+begin
+  info := Default(TTyAboutInfo);
+  icon := TBitmap.Create;
+  try
+    icon.SetSize(24, 24);
+    icon.Canvas.Brush.Color := clBlue;
+    icon.Canvas.FillRect(0, 0, 24, 24);
+    info.AppIcon := icon;
+    d := TyBuildAboutDialog('', info);
+  finally icon.Free; end;
+  try
+    image := nil;
+    for i := 0 to d.ComponentCount - 1 do
+      if d.Components[i] is TTyImage then image := TTyImage(d.Components[i]);
+    AssertNotNull('image control', image);
+    AssertTrue('supplied icon is visible', image.Visible);
+    AssertEquals('icon remains valid after the caller frees its graphic', 24, image.Picture.Width);
+    d.SetInfo(Default(TTyAboutInfo));
+    AssertFalse('an empty icon has no slot', image.Visible);
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestExplicitControllerThemesTheContent;
+var controller: TTyCustomStyleController;
+    d: TTyAboutForm;
+    i, count: Integer;
+begin
+  controller := TTyCustomStyleController.Create(nil);
+  try
+    d := TyBuildAboutDialog('', 'MyApp', '1.0', 'Description', '', '', '');
+    try
+      d.Controller := controller;
+      d.ApplyControllerNow;
+      count := 0;
+      for i := 0 to d.ComponentCount - 1 do
+        if (d.Components[i] is TTyLabel) and TTyLabel(d.Components[i]).Visible then
+        begin
+          AssertTrue('visible labels use the dialog controller',
+            TTyLabel(d.Components[i]).Controller = controller);
+          Inc(count);
+        end;
+      AssertEquals('name, version and description', 3, count);
+    finally d.Free; end;
+  finally controller.Free; end;
 end;
 
 initialization

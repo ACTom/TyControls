@@ -157,6 +157,9 @@ resourcestring
   rsProgDone       = 'Progress: completed';
   rsAboutTitle     = 'About TyControls';
   rsAboutDesc      = 'A skinnable / styleable Lazarus component library';
+  rsAboutReleaseNotes = 'The About dialog now includes an overview and copyable details.';
+  rsAboutCredits = 'Developed by ACTom and the TyControls contributors.';
+  rsAboutLicenseText = 'See COPYING.LGPL.txt and COPYING.modifiedLGPL.txt in the project repository.';
   rsAboutShown     = 'About: dialog shown';
   rsVersionFmt     = 'Version %s';
   rsThemeApplied   = 'Theme: "%s" — open any dialog now, it adopts the app theme';
@@ -561,10 +564,20 @@ begin
 end;
 
 procedure TDialogsMainForm.BtnAboutClick(Sender: TObject);
+var info: TTyAboutInfo;
 begin
-  // Global one-liner: a themed About box. Empty fields (here: copyright) are hidden.
-  TyShowAbout(rsAboutTitle, 'TyControls', Format(rsVersionFmt, [TyVersion]), rsAboutDesc,
-    '', 'LGPL', 'https://github.com/ACTom/TyControls');
+  info := Default(TTyAboutInfo);
+  info.AppName := 'TyControls';
+  info.Version := Format(rsVersionFmt, [TyVersion]);
+  info.AppIcon := Application.Icon;
+  info.Description := rsAboutDesc;
+  info.Homepage := 'https://github.com/ACTom/TyControls';
+  info.IssueURL := info.Homepage + '/issues';
+  info.License := 'LGPL';
+  info.ReleaseNotes := rsAboutReleaseNotes;
+  info.Credits := rsAboutCredits;
+  info.LicenseText := rsAboutLicenseText;
+  TyShowAbout(rsAboutTitle, info);
   Log(rsAboutShown);
 end;
 

@@ -72,6 +72,14 @@ type
     property OnShow;
     property OnClose;
     property OnCanClose;
+    property AppIcon;
+    property Build;
+    property Developer;
+    property SupportURL;
+    property IssueURL;
+    property ReleaseNotes;
+    property Credits;
+    property LicenseText;
   end;
 
   TGenAccordion = class(TTyCustomAccordion)

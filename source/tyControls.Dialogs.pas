@@ -624,6 +624,7 @@ begin
     if (mf is TTyForm) and (TTyForm(mf).Controller <> nil) then
       c := TTyForm(mf).Controller;
   end;
+  if c = nil then c := Controller;           // keep an explicitly themed stand-alone dialog coherent
   if c = nil then Exit;
   if Controller <> c then Controller := c;   // themes the form bg + chrome (title bar) via SetController
   ApplyControllerToChildren(Self, c);          // then recurse the body controls
