@@ -21,6 +21,7 @@ type
     procedure TestExplicitControllerThemesTheContent;
     procedure TestStandaloneDialogUsesTheGlobalController;
     procedure TestThemeChangeUpdatesTheWindowBackground;
+    procedure TestChangingControllerRebindsTheWindowAndContent;
   end;
 implementation
 
@@ -250,6 +251,47 @@ begin
     end;
   finally
     controller.Free;
+  end;
+end;
+
+procedure TAboutDialogTest.TestChangingControllerRebindsTheWindowAndContent;
+var
+  original, replacement: TTyCustomStyleController;
+  d: TTyAboutForm;
+  i: Integer;
+begin
+  original := TTyCustomStyleController.Create(nil);
+  replacement := TTyCustomStyleController.Create(nil);
+  try
+    d := TyBuildAboutDialog('', 'MyApp', '1.0', '', '', '', '');
+    try
+      d.Controller := original;
+      TAboutFormAccess(d).DoShow;
+      d.Controller := replacement;
+      replacement.LoadThemeCss('TyForm { background: #101010; }');
+      AssertEquals('the replacement controller updates the window',
+        RGBToColor($10, $10, $10), ColorToRGB(d.Color));
+
+      d.ApplyChromeTheme(original);
+      original.LoadThemeCss('TyForm { background: #FFFFFF; }');
+      AssertEquals('applying chrome directly also changes the watched controller',
+        clWhite, ColorToRGB(d.Color));
+
+      d.Controller := replacement;
+      FreeAndNil(original);
+      for i := 0 to d.ComponentCount - 1 do
+        if d.Components[i] is TTyLabel then
+          AssertSame('labels follow the new controller', replacement,
+            TTyLabel(d.Components[i]).Controller);
+      d.Controller := nil;
+      AssertSame('clearing the controller returns to the global theme',
+        TyDefaultController, d.Controller);
+    finally
+      d.Free;
+    end;
+  finally
+    replacement.Free;
+    original.Free;
   end;
 end;
 
