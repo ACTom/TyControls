@@ -118,8 +118,46 @@ msgstr ""
 msgid "Unterminated rule block"
 msgstr ""
 
+#: tycontrols.strconsts.rsdlgaboutbuild
+#, object-pascal-format
+msgid "Build %s"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlgaboutcredits
+msgid "Credits"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlgaboutdetails
+msgctxt "tycontrols.strconsts.rsdlgaboutdetails"
+msgid "Details"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlgaboutlicense
+msgid "License"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlgaboutoverview
+msgid "Overview"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlgaboutreleasenotes
+msgid "Release notes"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlgaboutreportissue
+msgid "Report an issue"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlgaboutsupport
+msgid "Support"
+msgstr ""
+
 #: tycontrols.strconsts.rsdlgabouttitle
 msgid "About"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlgaboutwebsite
+msgid "Website"
 msgstr ""
 
 #: tycontrols.strconsts.rsdlgalpha
@@ -485,6 +523,7 @@ msgid "Up"
 msgstr ""
 
 #: tycontrols.strconsts.rsfdviewdetails
+msgctxt "tycontrols.strconsts.rsfdviewdetails"
 msgid "Details"
 msgstr ""
 

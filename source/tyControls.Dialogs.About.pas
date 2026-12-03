@@ -2,283 +2,674 @@ unit tyControls.Dialogs.About;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Graphics, Controls, Forms, LCLIntf,
-  tyControls.Types, tyControls.Base, tyControls.Painter, tyControls.Controller,
-  tyControls.StyleModel, tyControls.Dialogs, tyControls.StrConsts;
+  Classes, SysUtils, Graphics, Controls, Forms, Types,
+  tyControls.Controller, tyControls.Dialogs, tyControls.Button, tyControls.Image,
+  tyControls.Memo, tyControls.Panel, tyControls.ScrollBox, tyControls.TabSet,
+  tyControls.TyLabel;
 
 type
-  { About dialog form: an accent header band (app name + version, themed by reusing the
-    primary-button style so the band tracks the theme's accent + on-accent text) over a body
-    of OPTIONAL info rows — description (one row per line), copyright, license — and a clickable
-    homepage link. Every empty field is simply omitted, so the dialog shrinks to exactly what it
-    carries. Everything is drawn in Paint (TTyLabel is fully theme-driven and would ignore the
-    per-row size/weight/colour this dialog needs); the homepage link is hit-tested in MouseDown. }
+  { All fields are optional. A supplied graphic is copied when the form is built. }
+  TTyAboutInfo = record
+    AppName, Version, Build, Developer, Description, Copyright, License: string;
+    Homepage, SupportURL, IssueURL, ReleaseNotes, Credits, LicenseText: string;
+    AppIcon: TGraphic;
+  end;
+
   TTyAboutForm = class(TTyDialog)
   private
-    FAppName, FVersion, FDescription, FCopyright, FLicense, FHomepage: string;
-    FRows: array of record Text: string; Size, Weight: Integer; Link: Boolean; end;
-    FLinkRect: TRect;   // homepage hit-box, refreshed each Paint (empty when no homepage)
-    procedure AddRow(const AText: string; ASize, AWeight: Integer; ALink: Boolean);
-    procedure DoLayout;                       // (re)build FRows for the current fields + size the form
-    function  BandHeight: Integer;
-    function  EffectiveController: TTyStyleController;   // Controller, else the global default (nil-safe)
+    FAppName: string;
+    FOverview: TTyScrollBox;
+    FBody, FIdentity: TTyPanel;
+    FIcon: TTyImage;
+    FNameLabel, FVersionLabel, FDeveloperLabel: TTyLabel;
+    FDescriptionLabel, FCopyrightLabel, FLicenseLabel: TTyLabel;
+    FLinks: array[0..2] of TTyButton;
+    FDetailsButton: TTyButton;
+    FDetailsTabs: TTyTabSet;
+    FDetailsText: TTyMemo;
+    FSections: array of string;
+    FLayoutController: TTyStyleController;
+    FShowingDetails, FLayoutBusy, FFitPending: Boolean;
+    function NewLabel(AParent: TWinControl; const AStyle: string): TTyLabel;
+    function NewLink(const ACaption: string): TTyButton;
+    procedure OpenLink(Sender: TObject);
+    procedure FocusLink(Sender: TObject);
+    procedure AddSection(const AHeading, AText: string);
+    procedure SelectSection(Sender: TObject);
+    procedure ToggleDetails(Sender: TObject);
+    procedure ShowSectionView(AShowDetails: Boolean);
+    procedure WatchTheme;
+    procedure ThemeChanged(Sender: TObject);
+    function LayoutMetric(const AName: string; AFallback: Integer): Integer;
+    function OverviewGutter: Integer;
+    function PositionOverview(AWidth: Integer): Integer;
+    procedure PositionContent;
+    procedure FitContent;
+    procedure RefitAfterScaling(Data: PtrInt);
   protected
-    procedure Paint; override;
-    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
-    procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
+    procedure DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
+      const AXProportion, AYProportion: Double); override;
+    procedure DoShow; override;
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    procedure LayoutContent; override;
+    procedure TextChanged; override;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
-    procedure SetInfo(const AAppName, AVersion, ADescription, ACopyright, ALicense, AHomepage: string);
-    // Test/introspection seam: how many body rows the current fields produced (empty
-    // fields contribute none — the "hide when empty" contract).
+    destructor Destroy; override;
+    procedure SetInfo(const AAppName, AVersion, ADescription, ACopyright,
+      ALicense, AHomepage: string); overload;
+    procedure SetInfo(const AInfo: TTyAboutInfo); overload;
+    { Count the original description lines, copyright, license summary and homepage. }
     function RowCount: Integer;
   end;
 
-{ Construct + configure (no show). Caller shows / frees. ATitle '' keeps the default caption. }
+{ Construct and configure. The caller shows and frees the form. An empty title uses
+  the translated default caption. }
 function TyBuildAboutDialog(const ATitle, AAppName, AVersion, ADescription,
-  ACopyright, ALicense, AHomepage: string): TTyAboutForm;
-{ Build + ShowModal + free. }
+  ACopyright, ALicense, AHomepage: string): TTyAboutForm; overload;
+function TyBuildAboutDialog(const ATitle: string; const AInfo: TTyAboutInfo): TTyAboutForm; overload;
 procedure TyShowAbout(const ATitle, AAppName, AVersion, ADescription,
-  ACopyright, ALicense, AHomepage: string);
+  ACopyright, ALicense, AHomepage: string); overload;
+procedure TyShowAbout(const ATitle: string; const AInfo: TTyAboutInfo); overload;
 
 type
-  { NOT a TTyComponent (unlike every other non-visual component in the library): its
-    published `Version` is the HOST APPLICATION's version — the string this dialog puts
-    on screen — while the shared base publishes the library's own. Inheriting would let
-    the design-time editor registered for (string, TTyComponent, 'Version') attach to
-    this app-version field and pop the TyControls About box from it, which is exactly
-    backwards. The name belongs to the app here, so this class stays on TComponent. }
+  { Version belongs to the host application. TTyComponent publishes the library's
+    version and has a design-time property editor attached to it. }
   TTyAboutDialog = class(TComponent)
   private
-    FTitle, FAppName, FVersion, FDescription, FCopyright, FLicense, FHomepage: string;
+    FTitle: TCaption;
+    FInfo: TTyAboutInfo;
+    FAppIcon: TPicture;
     FOnShow: TNotifyEvent;
     FOnClose: TCloseEvent;
     FOnCanClose: TCloseQueryEvent;
+    function HasAppIcon: Boolean;
+    procedure SetAppIcon(AValue: TPicture);
   public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure Execute;
   published
     property Title: TCaption read FTitle write FTitle;
-    property AppName: string read FAppName write FAppName;
-    property Version: string read FVersion write FVersion;
-    property Description: TCaption read FDescription write FDescription;
-    property Copyright: string read FCopyright write FCopyright;
-    property License: string read FLicense write FLicense;
-    property Homepage: string read FHomepage write FHomepage;
+    property AppName: string read FInfo.AppName write FInfo.AppName;
+    property Version: string read FInfo.Version write FInfo.Version;
+    property Description: TCaption read FInfo.Description write FInfo.Description;
+    property Copyright: string read FInfo.Copyright write FInfo.Copyright;
+    property License: string read FInfo.License write FInfo.License;
+    property Homepage: string read FInfo.Homepage write FInfo.Homepage;
     property OnShow: TNotifyEvent read FOnShow write FOnShow;
     property OnClose: TCloseEvent read FOnClose write FOnClose;
     property OnCanClose: TCloseQueryEvent read FOnCanClose write FOnCanClose;
+    property AppIcon: TPicture read FAppIcon write SetAppIcon stored HasAppIcon;
+    property Build: string read FInfo.Build write FInfo.Build;
+    property Developer: string read FInfo.Developer write FInfo.Developer;
+    property SupportURL: string read FInfo.SupportURL write FInfo.SupportURL;
+    property IssueURL: string read FInfo.IssueURL write FInfo.IssueURL;
+    property ReleaseNotes: string read FInfo.ReleaseNotes write FInfo.ReleaseNotes;
+    property Credits: string read FInfo.Credits write FInfo.Credits;
+    property LicenseText: string read FInfo.LicenseText write FInfo.LicenseText;
   end;
 
 implementation
 
-{ 96-PPI design numbers. The lengths go through Px where they are used (see TTyDialog.Px);
-  the font sizes do not -- the painter takes a logical size and scales it itself. }
+uses
+  Math, LCLIntf, LCLType, StdCtrls,
+  tyControls.ScrollContent, tyControls.StrConsts, tyControls.Types;
+
 const
-  cAboutW   = 380;   // fixed content width (like the other dialogs' fixed geometry)
-  cBandPadV = 14;    // band top/bottom padding
-  cNameH    = 32;    // app-name line height inside the band
-  cVerH     = 20;    // version line height inside the band
-  cHeadGap  = 14;    // band -> first body row
-  cRowH     = 22;    // body row height
-  cBodyGap  = 6;     // gap between body rows
-  cBotPad   = 16;    // content bottom padding (= TyDlgPad)
-  cNameSz   = 20;    // app-name font size (logical)
-  cVerSz    = 11;
-  cDescSz   = 11;
-  cMetaSz   = 10;    // copyright / license
-  cLinkSz   = 11;
+  AboutWebsite = 0;
+  AboutSupport = 1;
+  AboutIssues = 2;
+  OverviewStyle = 'background: var(--surface); border-width: 0; padding: 0;';
+  IdentityStyle = 'background: var(--surface-chrome); border-width: 0; padding: 0;';
+  AppNameStyle = 'font-size: var(--about-title-size); font-weight: var(--font-weight-bold);';
+  VersionStyle = 'font-weight: var(--font-weight-bold);';
+  MetadataStyle = 'font-size: var(--font-size-sm);';
+
+function LegacyInfo(const AAppName, AVersion, ADescription, ACopyright,
+  ALicense, AHomepage: string): TTyAboutInfo;
+begin
+  Result := Default(TTyAboutInfo);
+  Result.AppName := AAppName;
+  Result.Version := AVersion;
+  Result.Description := ADescription;
+  Result.Copyright := ACopyright;
+  Result.License := ALicense;
+  Result.Homepage := AHomepage;
+end;
+
+procedure SetLabelText(ALabel: TTyLabel; const AText: string);
+begin
+  { Label captions parse accelerator markers. Application metadata is literal text. }
+  ALabel.Caption := StringReplace(Trim(AText), '&', '&&', [rfReplaceAll]);
+  ALabel.Visible := ALabel.Caption <> '';
+end;
+
+function LabelHeight(ALabel: TTyLabel; AWidth: Integer): Integer;
+var idealW: Integer;
+begin
+  Result := 0;
+  if not ALabel.Visible then Exit;
+  ALabel.Width := AWidth;
+  idealW := 0;
+  ALabel.InvalidatePreferredSize;
+  ALabel.GetPreferredSize(idealW, Result, True);
+end;
+
+procedure SetLinkURL(AButton: TTyButton; const AURL: string);
+begin
+  AButton.Hint := Trim(AURL);
+  AButton.Visible := AButton.Hint <> '';
+end;
 
 { TTyAboutForm }
 
 constructor TTyAboutForm.CreateNew(AOwner: TComponent; Num: Integer);
+var
+  closeButton: TTyButton;
+  viewport: TTyScrollContent;
 begin
   inherited CreateNew(AOwner, Num);
-  Caption := rsDlgAboutTitle;   // builders may override
-  AddButton(rsMsgBtnClose, mrCancel, True, True);   // Close = default + cancel (Enter/Esc/X)
+  Caption := rsDlgAboutTitle;
+
+  FOverview := TTyScrollBox.Create(Self);
+  FOverview.Parent := Self;
+  FOverview.StyleOverride := OverviewStyle;
+  viewport := TTyScrollContent.Create(Self);
+  viewport.Parent := FOverview;
+  { One child establishes the scroll range even when some of its labels are hidden. }
+  FBody := TTyPanel.Create(Self);
+  FBody.Parent := viewport;
+  FBody.StyleOverride := OverviewStyle;
+
+  FIdentity := TTyPanel.Create(Self);
+  FIdentity.Parent := FBody;
+  FIdentity.StyleOverride := IdentityStyle;
+
+  FIcon := TTyImage.Create(Self);
+  FIcon.Parent := FIdentity;
+  FIcon.Stretch := True;
+  FIcon.Proportional := True;
+  FIcon.Center := True;
+  FIcon.Transparent := True;
+  FIcon.Visible := False;
+
+  FNameLabel := NewLabel(FIdentity, AppNameStyle);
+  FVersionLabel := NewLabel(FIdentity, VersionStyle);
+  FDeveloperLabel := NewLabel(FIdentity, MetadataStyle);
+  FDescriptionLabel := NewLabel(FBody, '');
+  FCopyrightLabel := NewLabel(FBody, MetadataStyle);
+  FLicenseLabel := NewLabel(FBody, MetadataStyle);
+
+  FLinks[AboutWebsite] := NewLink(rsDlgAboutWebsite);
+  FLinks[AboutSupport] := NewLink(rsDlgAboutSupport);
+  FLinks[AboutIssues] := NewLink(rsDlgAboutReportIssue);
+
+  FDetailsTabs := TTyTabSet.Create(Self);
+  FDetailsTabs.Visible := False;
+  FDetailsTabs.Parent := Self;
+  FDetailsTabs.MultiLine := True;
+  FDetailsTabs.OnChange := @SelectSection;
+
+  FDetailsText := TTyMemo.Create(Self);
+  FDetailsText.Visible := False;
+  FDetailsText.Parent := Self;
+  FDetailsText.ReadOnly := True;
+  FDetailsText.WantReturns := False;
+  FDetailsText.WordWrap := True;
+  FDetailsText.ScrollBars := ssAutoVertical;
+
+  closeButton := AddButton(rsMsgBtnClose, mrCancel, True, True);
+  closeButton.StyleClass := 'primary';
+  FDetailsButton := AddButton(rsDlgAboutDetails, mrNone);
+  FDetailsButton.StyleClass := 'ghost';
+  FDetailsButton.OnClick := @ToggleDetails;
+  FDetailsButton.Visible := False;
+  ActiveControl := closeButton;
+
+  TextChanged;
 end;
 
-function TTyAboutForm.EffectiveController: TTyStyleController;
+destructor TTyAboutForm.Destroy;
 begin
-  Result := Controller;
-  if Result = nil then Result := TyDefaultController;
+  FLayoutBusy := True;
+  if FFitPending then Application.RemoveAsyncCalls(Self);
+  if FLayoutController <> nil then FLayoutController.RemoveChangeListener(@ThemeChanged);
+  inherited Destroy;
 end;
 
-function TTyAboutForm.BandHeight: Integer;
+function TTyAboutForm.NewLabel(AParent: TWinControl; const AStyle: string): TTyLabel;
 begin
-  Result := 2 * Px(cBandPadV) + Px(cNameH);
-  if FVersion <> '' then Inc(Result, Px(cVerH));
+  Result := TTyLabel.Create(Self);
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.StyleOverride := AStyle;
+  Result.Visible := False;
+  Result.Parent := AParent;
 end;
 
-procedure TTyAboutForm.AddRow(const AText: string; ASize, AWeight: Integer; ALink: Boolean);
-var n: Integer;
+function TTyAboutForm.NewLink(const ACaption: string): TTyButton;
 begin
-  n := Length(FRows);
-  SetLength(FRows, n + 1);
-  FRows[n].Text := AText;
-  FRows[n].Size := ASize;
-  FRows[n].Weight := AWeight;
-  FRows[n].Link := ALink;
+  Result := TTyButton.Create(Self);
+  Result.Visible := False;
+  Result.Parent := FBody;
+  Result.StyleClass := 'about-link';
+  Result.Caption := ACaption;
+  Result.Cursor := crHandPoint;
+  Result.ShowHint := True;
+  Result.OnEnter := @FocusLink;
+  Result.OnClick := @OpenLink;
 end;
 
-procedure TTyAboutForm.DoLayout;
-var sl: TStringList; i, contentH: Integer;
+procedure TTyAboutForm.OpenLink(Sender: TObject);
 begin
-  SetLength(FRows, 0);
-  { Description: one row per non-blank line (caller controls wrapping via line breaks). }
-  if Trim(FDescription) <> '' then
+  OpenURL(TTyButton(Sender).Hint);
+end;
+
+procedure TTyAboutForm.FocusLink(Sender: TObject);
+begin
+  FOverview.ScrollInView(TTyButton(Sender));
+end;
+
+procedure TTyAboutForm.AddSection(const AHeading, AText: string);
+var index: Integer;
+begin
+  if Trim(AText) = '' then Exit;
+  index := Length(FSections);
+  SetLength(FSections, index + 1);
+  FSections[index] := AText;
+  { The tab strip moves the associated object along with the caption when reordered. }
+  FDetailsTabs.Tabs.AddObject(AHeading, TObject(PtrInt(index + 1)));
+end;
+
+procedure TTyAboutForm.SelectSection(Sender: TObject);
+var index, section: Integer;
+begin
+  index := FDetailsTabs.TabIndex;
+  section := -1;
+  if (index >= 0) and (index < FDetailsTabs.Tabs.Count) then
+    section := PtrInt(FDetailsTabs.Tabs.Objects[index]) - 1;
+  if (section >= 0) and (section < Length(FSections)) then
+    FDetailsText.Text := FSections[section]
+  else
+    FDetailsText.Text := '';
+end;
+
+procedure TTyAboutForm.ToggleDetails(Sender: TObject);
+begin
+  ShowSectionView(not FShowingDetails);
+  FitContent;
+  if FShowingDetails and Showing and FDetailsTabs.CanFocus then
+    FDetailsTabs.SetFocus;
+end;
+
+procedure TTyAboutForm.ShowSectionView(AShowDetails: Boolean);
+begin
+  FShowingDetails := AShowDetails;
+  FOverview.Visible := not AShowDetails;
+  FDetailsTabs.Visible := AShowDetails;
+  FDetailsText.Visible := AShowDetails;
+  if AShowDetails then
+    FDetailsButton.Caption := rsDlgAboutOverview
+  else
+    FDetailsButton.Caption := rsDlgAboutDetails;
+end;
+
+procedure TTyAboutForm.WatchTheme;
+var c: TTyStyleController;
+begin
+  c := Controller;
+  if c = nil then c := TyDefaultController;
+  if c = FLayoutController then Exit;
+  if FLayoutController <> nil then
   begin
-    sl := TStringList.Create;
-    try
-      sl.Text := FDescription;
-      for i := 0 to sl.Count - 1 do
-        if Trim(sl[i]) <> '' then AddRow(sl[i], cDescSz, 400, False);
-    finally
-      sl.Free;
-    end;
+    FLayoutController.RemoveChangeListener(@ThemeChanged);
+    FLayoutController.RemoveFreeNotification(Self);
   end;
-  if Trim(FCopyright) <> '' then AddRow(FCopyright, cMetaSz, 400, False);
-  if Trim(FLicense) <> '' then AddRow(FLicense, cMetaSz, 400, False);
-  if Trim(FHomepage) <> '' then AddRow(FHomepage, cLinkSz, 400, True);
+  FLayoutController := c;
+  c.FreeNotification(Self);
+  c.AddChangeListener(@ThemeChanged);
+end;
 
-  contentH := BandHeight;
-  if Length(FRows) > 0 then
-    contentH := contentH + Px(cHeadGap) + Length(FRows) * Px(cRowH) + (Length(FRows) - 1) * Px(cBodyGap);
-  contentH := contentH + Px(cBotPad);
-  AutoSizeToContent(Px(cAboutW), contentH);
+procedure TTyAboutForm.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  if (Operation = opRemove) and (AComponent = FLayoutController) then
+    FLayoutController := nil;
+  inherited Notification(AComponent, Operation);
+end;
+
+procedure TTyAboutForm.ThemeChanged(Sender: TObject);
+begin
+  FitContent;
+end;
+
+function TTyAboutForm.LayoutMetric(const AName: string; AFallback: Integer): Integer;
+begin
+  if Controller <> nil then Result := Px(Controller.Metric(AName, AFallback))
+  else Result := Px(TyDefaultController.Metric(AName, AFallback));
+end;
+
+function TTyAboutForm.OverviewGutter: Integer;
+begin
+  { Reserve the gutter before measuring labels. Laying them out twice with different
+    widths in Resize makes LCL retry alignment until it reports a ChangeBounds loop. }
+  Result := Max(1, LayoutMetric('--scrollbar-size', TyScrollbarSize));
+end;
+
+function TTyAboutForm.PositionOverview(AWidth: Integer): Integer;
+var
+  gap, tightGap, inset, iconSize, nameLeft, nameWidth, cardHeight: Integer;
+  nameH, versionH, developerH, textH, textY: Integer;
+  bodyWidth, x, y, rowHeight, linkWidth, labelH: Integer;
+  link: TTyButton;
+
+  procedure PlaceBodyLabel(ALabel: TTyLabel; AGap: Integer);
+  begin
+    if not ALabel.Visible then Exit;
+    labelH := LabelHeight(ALabel, bodyWidth);
+    Inc(y, AGap);
+    ALabel.SetBounds(gap, y, bodyWidth, labelH);
+    Inc(y, ALabel.Height);
+  end;
+
+begin
+  gap := LayoutMetric('--pad-card', 12);
+  tightGap := LayoutMetric('--pad-control', 4);
+  inset := LayoutMetric('--pad-container', 8) + tightGap;
+  iconSize := 0;
+  nameLeft := inset;
+  if FIcon.Visible then
+  begin
+    iconSize := Min(LayoutMetric('--about-icon-size', 56), Max(1, AWidth div 4));
+    Inc(nameLeft, iconSize + gap);
+  end;
+  nameWidth := Max(1, AWidth - nameLeft - inset);
+  nameH := LabelHeight(FNameLabel, nameWidth);
+  versionH := LabelHeight(FVersionLabel, nameWidth);
+  developerH := LabelHeight(FDeveloperLabel, nameWidth);
+  textH := nameH;
+  if versionH > 0 then Inc(textH, tightGap + versionH);
+  if developerH > 0 then Inc(textH, tightGap + developerH);
+  cardHeight := Max(textH, iconSize) + 2 * inset;
+  FIdentity.SetBounds(0, inset, AWidth, cardHeight);
+  if FIcon.Visible then
+    FIcon.SetBounds(inset, (cardHeight - iconSize) div 2, iconSize, iconSize);
+  textY := (cardHeight - textH) div 2;
+  FNameLabel.SetBounds(nameLeft, textY, nameWidth, nameH);
+  Inc(textY, nameH);
+  if versionH > 0 then
+  begin
+    Inc(textY, tightGap);
+    FVersionLabel.SetBounds(nameLeft, textY, nameWidth, versionH);
+    Inc(textY, versionH);
+  end;
+  if developerH > 0 then FDeveloperLabel.SetBounds(nameLeft, textY + tightGap, nameWidth, developerH);
+
+  y := FIdentity.Top + FIdentity.Height;
+  bodyWidth := Max(1, AWidth - 2 * gap);
+  PlaceBodyLabel(FDescriptionLabel, gap);
+  PlaceBodyLabel(FCopyrightLabel, tightGap);
+  PlaceBodyLabel(FLicenseLabel, tightGap);
+
+  x := gap;
+  rowHeight := 0;
+  for link in FLinks do
+  begin
+    if not link.Visible then Continue;
+    if rowHeight = 0 then Inc(y, gap);
+    linkWidth := Min(bodyWidth, WidthToShow(link, 0));
+    if (x > gap) and (x + linkWidth > AWidth - gap) then
+    begin
+      Inc(y, rowHeight + tightGap);
+      x := gap;
+      rowHeight := 0;
+    end;
+    link.SetBounds(x, y, linkWidth, Px(TyDlgEditH));
+    Inc(x, link.Width + tightGap);
+    rowHeight := Max(rowHeight, link.Height);
+  end;
+  Result := y + rowHeight;
+end;
+
+procedure TTyAboutForm.PositionContent;
+var r: TRect;
+    pad, contentW, y, tabWidth, tabHeight, gutter, bodyW, bodyH, bodyLeft: Integer;
+begin
+  r := ContentRect;
+  pad := Px(TyDlgPad);
+  contentW := Max(1, r.Right - r.Left - 2 * pad);
+  if FShowingDetails then
+  begin
+    FDetailsTabs.Width := contentW;
+    FDetailsTabs.InvalidatePreferredSize;
+    tabHeight := 0;
+    tabWidth := 0;
+    FDetailsTabs.GetPreferredSize(tabWidth, tabHeight, True);
+    y := TyStackRow(FDetailsTabs, r.Left + pad, r.Top + pad, contentW,
+      Max(tabHeight, Px(FDetailsTabs.TabHeight)), LayoutMetric('--pad-control', 4));
+    FDetailsText.SetBounds(r.Left + pad, y, contentW, Max(1, r.Bottom - y));
+    Exit;
+  end;
+
+  FOverview.SetBounds(r.Left + pad, r.Top, contentW, Max(1, r.Bottom - r.Top));
+  gutter := OverviewGutter;
+  bodyW := Max(1, contentW - gutter);
+  bodyH := PositionOverview(bodyW);
+  if bodyH > FOverview.ClientHeight then bodyLeft := 0
+  else bodyLeft := gutter div 2;
+  FBody.SetBounds(bodyLeft, -FOverview.ScrollY, bodyW, bodyH);
+  FOverview.UpdateScrollRange;
+end;
+
+procedure TTyAboutForm.FitContent;
+var
+  r, workArea: TRect;
+  targetMonitor: TMonitor;
+  desiredW, desiredH, maxHeight: Integer;
+begin
+  if FLayoutBusy or (FDetailsButton = nil) then Exit;
+  FLayoutBusy := True;
+  try
+    if HandleAllocated and Visible then targetMonitor := Monitor
+    else if Application.MainForm <> nil then targetMonitor := Application.MainForm.Monitor
+    else targetMonitor := Screen.PrimaryMonitor;
+    if targetMonitor <> nil then workArea := targetMonitor.WorkareaRect
+    else workArea := Screen.WorkAreaRect;
+
+    desiredW := LayoutMetric('--about-width', 408);
+    if workArea.Right > workArea.Left then
+      desiredW := Min(desiredW, Max(Px(120), workArea.Right - workArea.Left - Px(4 * TyDlgPad)));
+    if FShowingDetails then desiredH := LayoutMetric('--about-details-height', 288)
+    else desiredH := Min(PositionOverview(Max(1, desiredW - OverviewGutter)),
+      LayoutMetric('--about-overview-height', 416));
+    r := ContentRect;
+    if workArea.Bottom > workArea.Top then
+    begin
+      maxHeight := workArea.Bottom - workArea.Top - (ClientHeight - (r.Bottom - r.Top)) -
+        Px(2 * TyDlgPad);
+      desiredH := Min(desiredH, Max(Px(48), maxHeight));
+    end;
+    AutoSizeToContent(desiredW, desiredH);
+    PositionContent;
+    { Switching to details can increase the size after the window was positioned. }
+    if Visible and (workArea.Bottom > workArea.Top) then
+      Top := EnsureRange(Top, workArea.Top, Max(workArea.Top, workArea.Bottom - Height));
+  finally
+    FLayoutBusy := False;
+  end;
+end;
+
+procedure TTyAboutForm.LayoutContent;
+begin
+  inherited LayoutContent;
+  if FLayoutBusy or (FDetailsButton = nil) then Exit;
+  FLayoutBusy := True;
+  try
+    PositionContent;
+  finally
+    FLayoutBusy := False;
+  end;
+end;
+
+procedure TTyAboutForm.DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
+  const AXProportion, AYProportion: Double);
+var wasBusy: Boolean;
+begin
+  wasBusy := FLayoutBusy;
+  FLayoutBusy := True;
+  try
+    inherited DoAutoAdjustLayout(AMode, AXProportion, AYProportion);
+  finally
+    FLayoutBusy := wasBusy;
+  end;
+  { The widgetset may still be positioning the window on its new monitor. }
+  if (AMode = lapAutoAdjustForDPI) and Showing and not FFitPending then
+  begin
+    FFitPending := True;
+    Application.QueueAsyncCall(@RefitAfterScaling, 0);
+  end;
+end;
+
+procedure TTyAboutForm.RefitAfterScaling(Data: PtrInt);
+begin
+  FFitPending := False;
+  if Showing then FitContent;
+end;
+
+procedure TTyAboutForm.DoShow;
+begin
+  ApplyOwnerController;
+  WatchTheme;
+  FitContent;
+  inherited DoShow;
+end;
+
+procedure TTyAboutForm.KeyDown(var Key: Word; Shift: TShiftState);
+var y: Integer;
+begin
+  if not FShowingDetails and (Shift = []) and (Key in [VK_PRIOR, VK_NEXT, VK_HOME, VK_END]) and
+    (FOverview.ContentHeight > FOverview.ClientHeight) then
+  begin
+    y := FOverview.ScrollY;
+    case Key of
+      VK_PRIOR: Dec(y, FOverview.ClientHeight);
+      VK_NEXT: Inc(y, FOverview.ClientHeight);
+      VK_HOME: y := 0;
+      VK_END: y := FOverview.ContentHeight;
+    end;
+    FOverview.ScrollTo(0, y);
+    Key := 0;
+  end;
+  inherited KeyDown(Key, Shift);
+end;
+
+procedure TTyAboutForm.TextChanged;
+begin
+  inherited TextChanged;
+  if (FNameLabel <> nil) and (FAppName = '') and not FLayoutBusy then
+  begin
+    SetLabelText(FNameLabel, Caption);
+    FitContent;
+  end;
+end;
+
+procedure TTyAboutForm.SetInfo(const AAppName, AVersion, ADescription, ACopyright,
+  ALicense, AHomepage: string);
+begin
+  SetInfo(LegacyInfo(AAppName, AVersion, ADescription, ACopyright, ALicense, AHomepage));
+end;
+
+procedure TTyAboutForm.SetInfo(const AInfo: TTyAboutInfo);
+var versionText: string;
+begin
+  FAppName := Trim(AInfo.AppName);
+  if FAppName <> '' then SetLabelText(FNameLabel, FAppName)
+  else SetLabelText(FNameLabel, Caption);
+  versionText := Trim(AInfo.Version);
+  if Trim(AInfo.Build) <> '' then
+  begin
+    if versionText = '' then versionText := Format(rsDlgAboutBuild, [Trim(AInfo.Build)])
+    else versionText := versionText + '  /  ' + Format(rsDlgAboutBuild, [Trim(AInfo.Build)]);
+  end;
+  SetLabelText(FVersionLabel, versionText);
+  SetLabelText(FDeveloperLabel, AInfo.Developer);
+  SetLabelText(FDescriptionLabel, AInfo.Description);
+  SetLabelText(FCopyrightLabel, AInfo.Copyright);
+  SetLabelText(FLicenseLabel, AInfo.License);
+  SetLinkURL(FLinks[AboutWebsite], AInfo.Homepage);
+  SetLinkURL(FLinks[AboutSupport], AInfo.SupportURL);
+  SetLinkURL(FLinks[AboutIssues], AInfo.IssueURL);
+  FIcon.Picture.Assign(AInfo.AppIcon);
+  FIcon.Visible := (FIcon.Picture.Graphic <> nil) and not FIcon.Picture.Graphic.Empty;
+
+  SetLength(FSections, 0);
+  FDetailsTabs.Tabs.BeginUpdate;
+  try
+    FDetailsTabs.Tabs.Clear;
+    AddSection(rsDlgAboutReleaseNotes, AInfo.ReleaseNotes);
+    AddSection(rsDlgAboutCredits, AInfo.Credits);
+    AddSection(rsDlgAboutLicense, AInfo.LicenseText);
+  finally
+    FDetailsTabs.Tabs.EndUpdate;
+  end;
+  if FDetailsTabs.Tabs.Count > 0 then FDetailsTabs.TabIndex := 0;
+  SelectSection(Self);
+  FDetailsButton.Visible := Length(FSections) > 0;
+  ShowSectionView(False);
+  FOverview.ScrollTo(0, 0);
+  FitContent;
 end;
 
 function TTyAboutForm.RowCount: Integer;
+var lines: TStringList;
+    line: string;
 begin
-  Result := Length(FRows);
-end;
-
-procedure TTyAboutForm.SetInfo(const AAppName, AVersion, ADescription, ACopyright, ALicense, AHomepage: string);
-begin
-  FAppName := AAppName;
-  FVersion := AVersion;
-  FDescription := ADescription;
-  FCopyright := ACopyright;
-  FLicense := ALicense;
-  FHomepage := AHomepage;
-  DoLayout;
-  Invalidate;
-end;
-
-procedure TTyAboutForm.Paint;
-var
-  P: TTyPainter;
-  S: TTyStyleSet;
-  fill: TTyFill;
-  r, band, rowR: TRect;
-  accent, onAccent, bodyCol: TTyColor;
-  nm: string;
-  i, y, tw, lx, uy: Integer;
-begin
-  inherited Paint;
-  if (Canvas = nil) or (not HandleAllocated) then Exit;   // crash-safe: GUI-only
-
-  { Colours from the active theme: the band reuses the primary-button style (accent fill +
-    on-accent text); body text uses the label colour. Guarded so a resolve hiccup can never
-    crash Paint. }
-  accent   := TyRGB($3B, $82, $F6);   // default-theme accent (fallback)
-  onAccent := TyRGB(255, 255, 255);
-  bodyCol  := TyRGB($1F, $29, $37);
+  Result := Ord(FCopyrightLabel.Visible) + Ord(FLicenseLabel.Visible) +
+    Ord(FLinks[AboutWebsite].Visible);
+  if not FDescriptionLabel.Visible then Exit;
+  lines := TStringList.Create;
   try
-    S := EffectiveController.Model.ResolveStyle('TyButton', 'primary', []);
-    if S.Background.Kind = tfkSolid then accent := S.Background.Color;
-    if TyAlphaOf(S.TextColor) > 0 then onAccent := S.TextColor;
-    S := EffectiveController.Model.ResolveStyle('TyLabel', '', []);
-    if TyAlphaOf(S.TextColor) > 0 then bodyCol := S.TextColor;
-  except
-    // keep the fallbacks
-  end;
-
-  r := ContentRect;
-  P := TTyPainter.Create;
-  try
-    P.BeginPaint(Canvas, ClientRect, Font.PixelsPerInch);
-
-    { Header band. }
-    band := Rect(r.Left, r.Top, r.Right, r.Top + BandHeight);
-    fill := Default(TTyFill);
-    fill.Kind := tfkSolid;
-    fill.Color := accent;
-    P.FillBackground(band, fill, TyUniformCorners(0));
-
-    nm := FAppName;
-    if nm = '' then nm := Caption;
-    if FVersion <> '' then
-    begin
-      P.DrawText(Rect(band.Left, band.Top + Px(cBandPadV), band.Right, band.Top + Px(cBandPadV) + Px(cNameH)),
-        nm, Font.Name, cNameSz, 700, onAccent, taCenter, tlCenter, True);
-      P.DrawText(Rect(band.Left, band.Bottom - Px(cBandPadV) - Px(cVerH), band.Right, band.Bottom - Px(cBandPadV)),
-        FVersion, Font.Name, cVerSz, 400, onAccent, taCenter, tlCenter, True);
-    end
-    else
-      P.DrawText(band, nm, Font.Name, cNameSz, 700, onAccent, taCenter, tlCenter, True);
-
-    { Body rows. }
-    FLinkRect := Rect(0, 0, 0, 0);
-    y := r.Top + BandHeight + Px(cHeadGap);
-    for i := 0 to High(FRows) do
-    begin
-      rowR := Rect(r.Left + Px(cBotPad), y, r.Right - Px(cBotPad), y + Px(cRowH));
-      if FRows[i].Link then
-      begin
-        P.DrawText(rowR, FRows[i].Text, Font.Name, FRows[i].Size, FRows[i].Weight,
-          accent, taCenter, tlCenter, True);
-        { manual underline (DrawText has no underline): a hairline under the centred text }
-        tw := P.MeasureText(FRows[i].Text, Font.Name, FRows[i].Size, FRows[i].Weight).cx;
-        if tw > (rowR.Right - rowR.Left) then tw := rowR.Right - rowR.Left;
-        lx := (rowR.Left + rowR.Right - tw) div 2;
-        uy := rowR.Bottom - Px(3);
-        fill.Color := accent;
-        P.FillBackground(Rect(lx, uy, lx + tw, uy + 1), fill, TyUniformCorners(0));
-        FLinkRect := rowR;
-      end
-      else
-        P.DrawText(rowR, FRows[i].Text, Font.Name, FRows[i].Size, FRows[i].Weight,
-          bodyCol, taCenter, tlCenter, True);
-      Inc(y, Px(cRowH) + Px(cBodyGap));
-    end;
-
-    P.EndPaint;
+    lines.Text := FDescriptionLabel.Caption;
+    for line in lines do
+      if Trim(line) <> '' then Inc(Result);
   finally
-    P.Free;
+    lines.Free;
   end;
 end;
 
-procedure TTyAboutForm.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
-begin
-  inherited MouseDown(Button, Shift, X, Y);
-  if (Button = mbLeft) and (FHomepage <> '') and PtInRect(FLinkRect, Point(X, Y)) then
-    OpenURL(FHomepage);
-end;
-
-procedure TTyAboutForm.MouseMove(Shift: TShiftState; X, Y: Integer);
-begin
-  inherited MouseMove(Shift, X, Y);
-  if (FHomepage <> '') and PtInRect(FLinkRect, Point(X, Y)) then
-    Cursor := crHandPoint
-  else
-    Cursor := crDefault;
-end;
-
-{ Globals }
+{ Free functions }
 
 function TyBuildAboutDialog(const ATitle, AAppName, AVersion, ADescription,
   ACopyright, ALicense, AHomepage: string): TTyAboutForm;
 begin
+  Result := TyBuildAboutDialog(ATitle,
+    LegacyInfo(AAppName, AVersion, ADescription, ACopyright, ALicense, AHomepage));
+end;
+
+function TyBuildAboutDialog(const ATitle: string; const AInfo: TTyAboutInfo): TTyAboutForm;
+begin
   Result := TTyAboutForm.CreateNew(Application);
-  if ATitle <> '' then Result.Caption := ATitle;
-  Result.SetInfo(AAppName, AVersion, ADescription, ACopyright, ALicense, AHomepage);
+  try
+    if ATitle <> '' then Result.Caption := ATitle;
+    Result.SetInfo(AInfo);
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 procedure TyShowAbout(const ATitle, AAppName, AVersion, ADescription,
   ACopyright, ALicense, AHomepage: string);
+begin
+  TyShowAbout(ATitle,
+    LegacyInfo(AAppName, AVersion, ADescription, ACopyright, ALicense, AHomepage));
+end;
+
+procedure TyShowAbout(const ATitle: string; const AInfo: TTyAboutInfo);
 var d: TTyAboutForm;
 begin
-  d := TyBuildAboutDialog(ATitle, AAppName, AVersion, ADescription, ACopyright, ALicense, AHomepage);
+  d := TyBuildAboutDialog(ATitle, AInfo);
   try
     d.ShowModal;
   finally
@@ -288,10 +679,35 @@ end;
 
 { TTyAboutDialog }
 
+constructor TTyAboutDialog.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FAppIcon := TPicture.Create;
+end;
+
+destructor TTyAboutDialog.Destroy;
+begin
+  FAppIcon.Free;
+  inherited Destroy;
+end;
+
+function TTyAboutDialog.HasAppIcon: Boolean;
+begin
+  Result := (FAppIcon.Graphic <> nil) and not FAppIcon.Graphic.Empty;
+end;
+
+procedure TTyAboutDialog.SetAppIcon(AValue: TPicture);
+begin
+  FAppIcon.Assign(AValue);
+end;
+
 procedure TTyAboutDialog.Execute;
 var d: TTyAboutForm;
+    info: TTyAboutInfo;
 begin
-  d := TyBuildAboutDialog(FTitle, FAppName, FVersion, FDescription, FCopyright, FLicense, FHomepage);
+  info := FInfo;
+  info.AppIcon := FAppIcon.Graphic;
+  d := TyBuildAboutDialog(FTitle, info);
   try
     TyForwardDialogEvents(Self, d, FOnShow, FOnClose, FOnCanClose);
     d.ShowModal;

@@ -27,6 +27,28 @@ uses tyControls.Dialogs;
 
 > **注意**：`TyMessage` 全局函数（`TyShowMessage`、`TyMessageDlg` 等）仅需 `uses tyControls.Dialogs`，无需在窗体上放置任何组件。`TTyMessage` 组件是可选的设计期辅助。
 
+### 关于对话框 · `TTyAboutDialog`
+
+在 IDE 中配置 `TTyAboutDialog`，由菜单或按钮调用 `Execute`。运行时也可以引用 `tyControls.Dialogs.About`，用 `TyShowAbout` 直接打开。简版只需要应用名和版本。
+
+```pascal
+TyShowAbout('', 'My App', '1.2.0', '', '', '', '');
+```
+
+内容较多时，通过 `TTyAboutInfo` 传入应用图标、简介和链接。`License` 显示许可证简称。`ReleaseNotes`、`Credits` 和 `LicenseText` 填写任意一项就会出现「详细信息」，其中的长文本可以滚动和复制。
+
+```pascal
+Info := Default(TTyAboutInfo); // Info 的类型为 TTyAboutInfo
+Info.AppName := 'My App';
+Info.Version := '1.2.0';
+Info.AppIcon := Application.Icon;
+Info.Homepage := 'https://example.org';
+Info.ReleaseNotes := 'Added export presets.';
+TyShowAbout('', Info);
+```
+
+`Developer`、`Build`、`SupportURL` 和 `IssueURL` 也可按需填写。对话框继承应用主题。Esc 关闭，Enter 激活聚焦的按钮或执行默认的关闭动作。`examples/dialogs` 展示了简版和带详情的版本。
+
 ---
 
 ## 3. TTyDialog — 自定义对话框基类

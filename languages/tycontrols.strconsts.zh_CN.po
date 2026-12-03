@@ -417,6 +417,44 @@ msgstr "替换"
 msgid "Folder path (type or paste, then Enter)"
 msgstr "文件夹路径(输入或粘贴后回车)"
 
+#: tycontrols.strconsts.rsdlgaboutbuild
+#, object-pascal-format
+msgid "Build %s"
+msgstr "构建 %s"
+
+#: tycontrols.strconsts.rsdlgaboutcredits
+msgid "Credits"
+msgstr "致谢"
+
+#: tycontrols.strconsts.rsdlgaboutdetails
+msgctxt "tycontrols.strconsts.rsdlgaboutdetails"
+msgid "Details"
+msgstr "详细信息"
+
+#: tycontrols.strconsts.rsdlgaboutlicense
+msgid "License"
+msgstr "许可证"
+
+#: tycontrols.strconsts.rsdlgaboutoverview
+msgid "Overview"
+msgstr "概览"
+
+#: tycontrols.strconsts.rsdlgaboutreleasenotes
+msgid "Release notes"
+msgstr "发行说明"
+
+#: tycontrols.strconsts.rsdlgaboutreportissue
+msgid "Report an issue"
+msgstr "反馈问题"
+
+#: tycontrols.strconsts.rsdlgaboutsupport
+msgid "Support"
+msgstr "技术支持"
+
+#: tycontrols.strconsts.rsdlgaboutwebsite
+msgid "Website"
+msgstr "官网"
+
 #: tycontrols.strconsts.rsdlgabouttitle
 msgid "About"
 msgstr "关于"
@@ -541,6 +579,7 @@ msgid "Up"
 msgstr "上一级"
 
 #: tycontrols.strconsts.rsfdviewdetails
+msgctxt "tycontrols.strconsts.rsfdviewdetails"
 msgid "Details"
 msgstr "详细信息"
 
