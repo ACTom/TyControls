@@ -19,6 +19,8 @@ type
     procedure TestDetailsUseAvailableSections;
     procedure TestAppIconIsCopied;
     procedure TestExplicitControllerThemesTheContent;
+    procedure TestStandaloneDialogUsesTheGlobalController;
+    procedure TestThemeChangeUpdatesTheWindowBackground;
   end;
 implementation
 
@@ -212,6 +214,43 @@ begin
       AssertEquals('name, version and description', 3, count);
     finally d.Free; end;
   finally controller.Free; end;
+end;
+
+procedure TAboutDialogTest.TestStandaloneDialogUsesTheGlobalController;
+var d: TTyAboutForm;
+begin
+  d := TyBuildAboutDialog('', 'MyApp', '1.0', '', '', '', '');
+  try
+    TAboutFormAccess(d).DoShow;
+    AssertSame('a standalone dialog uses the global controller for its window',
+      TyDefaultController, d.Controller);
+  finally
+    d.Free;
+  end;
+end;
+
+procedure TAboutDialogTest.TestThemeChangeUpdatesTheWindowBackground;
+var
+  controller: TTyCustomStyleController;
+  d: TTyAboutForm;
+begin
+  controller := TTyCustomStyleController.Create(nil);
+  try
+    controller.LoadThemeCss('TyForm { background: #FFFFFF; }');
+    d := TyBuildAboutDialog('', 'MyApp', '1.0', '', '', '', '');
+    try
+      d.Controller := controller;
+      TAboutFormAccess(d).DoShow;
+      AssertEquals('light window background', clWhite, ColorToRGB(d.Color));
+      controller.LoadThemeCss('TyForm { background: #101010; }');
+      AssertEquals('dark window background after the theme changes',
+        RGBToColor($10, $10, $10), ColorToRGB(d.Color));
+    finally
+      d.Free;
+    end;
+  finally
+    controller.Free;
+  end;
 end;
 
 initialization

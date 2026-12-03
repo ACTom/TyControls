@@ -367,6 +367,7 @@ end;
 
 procedure TTyAboutForm.ThemeChanged(Sender: TObject);
 begin
+  if Controller = FLayoutController then ApplyChromeTheme(FLayoutController);
   FitContent;
 end;
 
@@ -566,6 +567,9 @@ end;
 procedure TTyAboutForm.DoShow;
 begin
   ApplyOwnerController;
+  { A stand-alone modal can still follow the global theme. Assign it to the form
+    so the widgetset background and window chrome use it as well as the controls. }
+  if Controller = nil then Controller := TyDefaultController;
   WatchTheme;
   FitContent;
   inherited DoShow;
