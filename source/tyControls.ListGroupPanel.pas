@@ -31,6 +31,7 @@ const
   TyListGroupDefaultTriggerHeight  = 28;
   TyListGroupHeaderHeightVar = '--listgroup-header-height';
   TyListGroupItemHeightVar   = '--listgroup-item-height';
+  TyListGroupSeparatorHeightVar = '--listgroup-separator-height';
   TyListGroupChevronSizeVar  = '--listgroup-chevron-size';
   TyListGroupCollapsedWidthVar = '--listgroup-collapsed-width';
   TyListGroupTriggerHeightVar  = '--listgroup-trigger-height';
@@ -40,12 +41,12 @@ const
   TyListGroupItemIndentVar   = '--listgroup-item-indent';
 
 type
-  { The kind of thing a layout entry describes: a group header band, or one item row. }
-  TTyListGroupPartKind = (lgpHeader, lgpItem);
+  TTyListGroupPartKind = (lgpHeader, lgpItem, lgpSeparator);
 
   { One laid-out rectangle in CONTENT space (y measured from 0 at the top of the first
     header, growing downward; a scroll offset is applied by the control at paint/hit time).
-    For a header, GroupIndex is the group and ItemIndex is -1; for an item, both are set. }
+    For a header, GroupIndex is the group and ItemIndex is -1. Items and separators
+    both carry their index in the group's item collection. }
   TTyListGroupPart = record
     Kind: TTyListGroupPartKind;
     GroupIndex: Integer;
@@ -85,8 +86,8 @@ function TyListGroupLayout(const AGroups: TTyListGroupShapes;
 function TyListGroupContentHeight(const AParts: TTyListGroupParts): Integer;
 
 { Hit-test APt (already in CONTENT space — the caller adds the scroll offset back) against
-  the parts. Returns the FIRST part whose rect contains APt. An item hit wins naturally
-  because item rects never overlap their header. Miss -> Hit=False. }
+  the parts. Returns the first interactive part whose rect contains APt. Separators
+  take layout space but do not receive hits. }
 function TyListGroupHitTest(const AParts: TTyListGroupParts; const APt: TPoint): TTyListGroupHit;
 
 { The collapsed rail's fallback cell: the caption's first UTF-8 glyph ('' for an empty
@@ -107,13 +108,17 @@ type
   TTyListGroup = class;
   TTyListGroups = class;
 
+  TTyListGroupItemKind = (lgikItem, lgikSeparator);
+
   TTyListGroupItem = class(TCollectionItem)
   private
     FCaption: string;
     FImageIndex: Integer;
     FTag: PtrInt;
+    FKind: TTyListGroupItemKind;
     procedure SetCaption(const AValue: TCaption);
     procedure SetImageIndex(AValue: Integer);
+    procedure SetKind(AValue: TTyListGroupItemKind);
   protected
     function GetDisplayName: string; override;
   public
@@ -125,6 +130,7 @@ type
     { The stable routing key for click handlers: indexes drift when groups or items
       are added and removed, a Tag does not. Invisible, so no repaint on write. }
     property Tag: PtrInt read FTag write FTag default 0;
+    property Kind: TTyListGroupItemKind read FKind write SetKind default lgikItem;
   end;
 
   TTyListGroupItems = class(TOwnedCollection)
@@ -132,6 +138,7 @@ type
     FGroup: TTyListGroup;
     function GetItem(AIndex: Integer): TTyListGroupItem;
     procedure SetItem(AIndex: Integer; AValue: TTyListGroupItem);
+    procedure ItemBecameSeparator(AItemID: Integer);
   protected
     { Bubble every item change up through the owning group, so the panel re-clamps and
       repaints no matter which level the edit came in at. Update ONLY, never Notify:
@@ -199,7 +206,7 @@ type
 
     A vertical stack of named GROUPS. Each group is a header band (caption + a chevron,
     reusing the ExPanel chevron geometry) that toggles the group open/closed. When open a
-    group shows its ITEMS, one caption per row. Clicking a header toggles Expanded (and fires
+    group shows its items and optional separator rules. Clicking a header toggles Expanded (and fires
     OnGroupToggle); clicking an item selects it (SelectedGroup/SelectedItem) and fires
     OnItemClick.
 
@@ -247,27 +254,32 @@ type
     { #167: the selected group's and item's collection IDs -- they stay with the objects when
       rows go in or out, where the indexes do not, and never dangle as a reference would. }
     FSelGroupID, FSelItemID: Integer;
+    FUpdateDepth: Integer;
+    FScrollClampPending, FRepaintPending: Boolean;
     FOnItemDblClick: TTyListGroupItemEvent;
     FOnCollapsedChange: TNotifyEvent;
     procedure SetCollapsed(AValue: Boolean);
     procedure SetShowCollapseTrigger(AValue: Boolean);
     procedure SetCollapsedWidth(AValue: Integer);
     procedure SetGroups(AValue: TTyListGroups);
-    { Any change to the group model: re-clamp selection, hover and scroll, repaint. }
+    { Collection changes invalidate the hover and the view. }
     procedure GroupsChanged;
+    procedure RequestViewUpdate(AClampScroll: Boolean = False; ARepaint: Boolean = True);
+    procedure FlushViewUpdate;
+    procedure ClearSelection;
+    procedure ResolveSelection;
     { The rail width / the trigger band's height in device px (0 when the trigger is off). }
     function EffCollapsedWPx(APPI: Integer): Integer;
     function EffTriggerHPx(APPI: Integer): Integer;
     procedure SetHeaderHeight(AValue: Integer);
     procedure SetItemHeight(AValue: Integer);
     procedure SetImages(AValue: TCustomImageList);
-    function ScaledHeaderHeight: Integer;
-    function ScaledItemHeight: Integer;
     function BandHeight(const AToken: string; AValue: Integer; AExplicit: Boolean): Integer;
     { Effective band heights in DEVICE px at APPI: the theme metric token when set, else the
       published property. The token WINS so airiness is a skin decision (see the const notes). }
     function EffHeaderHPx(APPI: Integer): Integer;
     function EffItemHPx(APPI: Integer): Integer;
+    function EffSeparatorHPx(APPI: Integer): Integer;
     { Draw the AImages icon AIndex, sized to fit, left-aligned at AX, vertically centred in
       [ATop, ATop+ARowH); returns the x just past it (AX unchanged if nothing drawn). AInk is
       the row's text colour: a font glyph of our own list is drawn in it. }
@@ -275,9 +287,11 @@ type
     { Build the pure shapes array from the live group model. }
     function BuildShapes: TTyListGroupShapes;
     { The device-space layout (content coords, no scroll applied), for the current client width. }
-    function BuildLayout: TTyListGroupParts;
+    function BuildLayout(APPI, AWidth: Integer): TTyListGroupParts;
     function MaxScrollOffset: Integer;
     procedure ClampScroll;
+    function GetSelGroup: Integer;
+    function GetSelItem: Integer;
     procedure SetSelGroup(AValue: Integer);
     procedure SetSelItem(AValue: Integer);
     { #143: the row of AParts the keyboard is on (its own, else the selected item); -1 none. }
@@ -307,6 +321,11 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
+    { Batch changes to the view. Calls nest; the outer EndUpdate clamps scrolling and
+      requests the repaint. Model edits and their events are synchronous. }
+    procedure BeginUpdate;
+    procedure EndUpdate;
+
     { Model mutation. }
     function AddGroup(const ACaption: string; AImageIndex: Integer = -1): Integer;
     function AddItem(AGroupIndex: Integer; const ACaption: string; AImageIndex: Integer = -1): Integer;
@@ -318,7 +337,8 @@ type
 
     { Toggle a group's expand state (fires OnGroupToggle on a real change). }
     procedure ToggleGroup(AGroupIndex: Integer);
-    { Select an item (fires OnItemClick on a real change). Pass (-1,-1) to clear. }
+    { Select an item (fires OnItemClick on a real change). A separator leaves the
+      selection alone. Pass (-1,-1) to clear. }
     procedure SelectItem(AGroupIndex, AItemIndex: Integer);
 
     { Per-group accessors. }
@@ -326,8 +346,8 @@ type
     property GroupCaption[AGroup: Integer]: string read GetGroupCaption write SetGroupCaption;
 
     { The currently-selected item (both -1 when nothing is selected). }
-    property SelectedGroup: Integer read FSelGroup write SetSelGroup;
-    property SelectedItem: Integer read FSelItem write SetSelItem;
+    property SelectedGroup: Integer read GetSelGroup write SetSelGroup;
+    property SelectedItem: Integer read GetSelItem write SetSelItem;
 
     { Current vertical scroll offset (device px, 0..MaxScrollOffset); wheel-driven. }
     property ScrollOffset: Integer read FScrollOffset;
@@ -435,6 +455,9 @@ type
 
 implementation
 
+uses
+  tyControls.ToolBar;
+
 { ---- the group model ---- }
 
 constructor TTyListGroupItem.Create(ACollection: TCollection);
@@ -446,13 +469,19 @@ begin
 end;
 
 procedure TTyListGroupItem.Assign(ASource: TPersistent);
+var
+  item: TTyListGroupItem;
 begin
   if ASource is TTyListGroupItem then
   begin
-    FCaption := TTyListGroupItem(ASource).FCaption;
-    FImageIndex := TTyListGroupItem(ASource).FImageIndex;
-    FTag := TTyListGroupItem(ASource).FTag;
-    Changed(False);
+    item := TTyListGroupItem(ASource);
+    FCaption := item.FCaption;
+    FImageIndex := item.FImageIndex;
+    FTag := item.FTag;
+    if FKind <> item.FKind then
+      Kind := item.FKind
+    else
+      Changed(False);
   end
   else
     inherited Assign(ASource);
@@ -477,6 +506,15 @@ begin
   Changed(False);
 end;
 
+procedure TTyListGroupItem.SetKind(AValue: TTyListGroupItemKind);
+begin
+  if FKind = AValue then Exit;
+  FKind := AValue;
+  if (FKind = lgikSeparator) and (Collection is TTyListGroupItems) then
+    TTyListGroupItems(Collection).ItemBecameSeparator(ID);
+  Changed(False);
+end;
+
 constructor TTyListGroupItems.Create(AGroup: TTyListGroup);
 begin
   inherited Create(AGroup, TTyListGroupItem);
@@ -496,6 +534,16 @@ end;
 procedure TTyListGroupItems.SetItem(AIndex: Integer; AValue: TTyListGroupItem);
 begin
   TTyListGroupItem(inherited Items[AIndex]).Assign(AValue);
+end;
+
+procedure TTyListGroupItems.ItemBecameSeparator(AItemID: Integer);
+var
+  panel: TTyCustomListGroupPanel;
+begin
+  if (FGroup = nil) or not (FGroup.Collection is TTyListGroups) then Exit;
+  panel := TTyListGroups(FGroup.Collection).FPanel;
+  if (panel <> nil) and (panel.FSelGroupID = FGroup.ID) and (panel.FSelItemID = AItemID) then
+    panel.ClearSelection;
 end;
 
 procedure TTyListGroupItems.Update(AItem: TCollectionItem);
@@ -626,14 +674,17 @@ end;
 
 { ---- pure geometry ---- }
 
-function TyListGroupLayout(const AGroups: TTyListGroupShapes;
-  AHeaderH, AItemHeight, AClientW: Integer): TTyListGroupParts;
+function BuildListGroupParts(const AGroups: TTyListGroupShapes;
+  AHeaderH, AItemHeight, AClientW: Integer; AModel: TTyListGroups;
+  ASeparatorHeight: Integer): TTyListGroupParts;
 var
-  g, it, y, n, hh, ih: Integer;
+  g, it, y, n, hh, ih, sh, rowH: Integer;
+  items: TTyListGroupItems;
 begin
   Result := nil;
   hh := AHeaderH;  if hh < 1 then hh := 1;
   ih := AItemHeight;  if ih < 1 then ih := 1;
+  sh := ASeparatorHeight;  if sh < 1 then sh := 1;
   // Count parts first so we can size the array once (header per group + items of expanded groups).
   n := 0;
   for g := 0 to High(AGroups) do
@@ -653,17 +704,34 @@ begin
     Result[n].Rect := Rect(0, y, AClientW, y + hh);
     Inc(y, hh);
     Inc(n);
-    if AGroups[g].Expanded then
-      for it := 0 to AGroups[g].ItemCount - 1 do
+    if not AGroups[g].Expanded then Continue;
+    items := nil;
+    if AModel <> nil then items := AModel[g].Items;
+    for it := 0 to AGroups[g].ItemCount - 1 do
+    begin
+      if (items <> nil) and (items[it].Kind = lgikSeparator) then
+      begin
+        Result[n].Kind := lgpSeparator;
+        rowH := sh;
+      end
+      else
       begin
         Result[n].Kind := lgpItem;
-        Result[n].GroupIndex := g;
-        Result[n].ItemIndex := it;
-        Result[n].Rect := Rect(0, y, AClientW, y + ih);
-        Inc(y, ih);
-        Inc(n);
+        rowH := ih;
       end;
+      Result[n].GroupIndex := g;
+      Result[n].ItemIndex := it;
+      Result[n].Rect := Rect(0, y, AClientW, y + rowH);
+      Inc(y, rowH);
+      Inc(n);
+    end;
   end;
+end;
+
+function TyListGroupLayout(const AGroups: TTyListGroupShapes;
+  AHeaderH, AItemHeight, AClientW: Integer): TTyListGroupParts;
+begin
+  Result := BuildListGroupParts(AGroups, AHeaderH, AItemHeight, AClientW, nil, 0);
 end;
 
 function TyListGroupContentHeight(const AParts: TTyListGroupParts): Integer;
@@ -683,7 +751,7 @@ begin
   Result.GroupIndex := -1;
   Result.ItemIndex := -1;
   for i := 0 to High(AParts) do
-    if PtInRect(AParts[i].Rect, APt) then
+    if (AParts[i].Kind <> lgpSeparator) and PtInRect(AParts[i].Rect, APt) then
     begin
       Result.Hit := True;
       Result.Kind := AParts[i].Kind;
@@ -700,8 +768,7 @@ begin
   inherited Create(AOwner);
   FHeaderHeight := TyListGroupDefaultHeaderHeight;
   FItemHeight := TyListGroupDefaultItemHeight;
-  FSelGroup := -1;
-  FSelItem := -1;
+  ClearSelection;
   FGroups := TTyListGroups.Create(Self);
   FHoverGroup := -1;
   FHoverItem := -1;
@@ -726,30 +793,87 @@ begin
 end;
 
 procedure TTyCustomListGroupPanel.GroupsChanged;
-var g, i: Integer;
 begin
-  { #167: the selection follows its item -- a group or an item put in above it left it on
-    the old index, i.e. on another item. Gone, it is cleared. }
-  if FSelGroup >= 0 then
+  FHoverKind := lgpHeader;
+  FHoverGroup := -1;
+  FHoverItem := -1;
+  RequestViewUpdate(True);
+end;
+
+procedure TTyCustomListGroupPanel.BeginUpdate;
+begin
+  Inc(FUpdateDepth);
+end;
+
+procedure TTyCustomListGroupPanel.EndUpdate;
+begin
+  if FUpdateDepth = 0 then Exit;
+  Dec(FUpdateDepth);
+  if FUpdateDepth = 0 then FlushViewUpdate;
+end;
+
+procedure TTyCustomListGroupPanel.RequestViewUpdate(AClampScroll, ARepaint: Boolean);
+begin
+  FScrollClampPending := FScrollClampPending or AClampScroll;
+  FRepaintPending := FRepaintPending or ARepaint;
+  if FUpdateDepth = 0 then FlushViewUpdate;
+end;
+
+procedure TTyCustomListGroupPanel.FlushViewUpdate;
+begin
+  ResolveSelection;
+  if FScrollClampPending then
   begin
-    FSelGroup := -1;
-    FSelItem := -1;
-    for g := 0 to FGroups.Count - 1 do
-      if FGroups[g].ID = FSelGroupID then
-      begin
-        for i := 0 to FGroups[g].Items.Count - 1 do
-          if FGroups[g].Items[i].ID = FSelItemID then
+    FScrollClampPending := False;
+    ClampScroll;
+  end;
+  if FRepaintPending then
+  begin
+    FRepaintPending := False;
+    Invalidate;
+  end;
+end;
+
+procedure TTyCustomListGroupPanel.ClearSelection;
+begin
+  FSelGroup := -1;
+  FSelItem := -1;
+  FSelGroupID := -1;
+  FSelItemID := -1;
+end;
+
+procedure TTyCustomListGroupPanel.ResolveSelection;
+var
+  g, i: Integer;
+  items: TTyListGroupItems;
+begin
+  if (FGroups = nil) or (FSelGroupID < 0) then Exit;
+  { Most edits keep the selected item at the same index. Check that first so appends
+    do not scan the collections. Reordered items are found by the IDs they kept. }
+  if (FSelGroup < FGroups.Count) and (FGroups[FSelGroup].ID = FSelGroupID) then
+  begin
+    items := FGroups[FSelGroup].Items;
+    if (FSelItem < items.Count) and (items[FSelItem].ID = FSelItemID)
+      and (items[FSelItem].Kind = lgikItem) then Exit;
+  end;
+  for g := 0 to FGroups.Count - 1 do
+    if FGroups[g].ID = FSelGroupID then
+    begin
+      items := FGroups[g].Items;
+      for i := 0 to items.Count - 1 do
+        if items[i].ID = FSelItemID then
+        begin
+          if items[i].Kind = lgikItem then
           begin
             FSelGroup := g;
             FSelItem := i;
-            Break;
+            Exit;
           end;
-        Break;
-      end;
-  end;
-  ClearHover;
-  ClampScroll;
-  Invalidate;
+          Break;
+        end;
+      Break;
+    end;
+  ClearSelection;
 end;
 
 function TTyCustomListGroupPanel.GetStyleTypeKey: string;
@@ -760,26 +884,11 @@ begin
   Result := 'TyListGroupPanel';
 end;
 
-{ ONE source of truth for the band heights. Hit-testing / scrolling (via BuildLayout) and the
-  paint (RenderTo) MUST agree, or the mouse lands on a different row than the one drawn — and the
-  error accumulates one row at a time downward. Both now read the theme metric (EffHeaderHPx /
-  EffItemHPx); these just evaluate it at the control's own PPI, the PPI mouse coords are in.
-  (The earlier bug: paint used the token, these still used FHeaderHeight/FItemHeight, so under a
-  skin that sets --listgroup-item-height the two diverged.) }
-function TTyCustomListGroupPanel.ScaledHeaderHeight: Integer;
-begin
-  Result := EffHeaderHPx(Font.PixelsPerInch);
-end;
-
-function TTyCustomListGroupPanel.ScaledItemHeight: Integer;
-begin
-  Result := EffItemHPx(Font.PixelsPerInch);
-end;
-
 function TTyCustomListGroupPanel.BuildShapes: TTyListGroupShapes;
 var
   g: Integer;
 begin
+  Result := nil;
   SetLength(Result, FGroups.Count);
   for g := 0 to FGroups.Count - 1 do
   begin
@@ -788,16 +897,18 @@ begin
   end;
 end;
 
-function TTyCustomListGroupPanel.BuildLayout: TTyListGroupParts;
+function TTyCustomListGroupPanel.BuildLayout(APPI, AWidth: Integer): TTyListGroupParts;
 begin
-  Result := TyListGroupLayout(BuildShapes, ScaledHeaderHeight, ScaledItemHeight, Width);
+  { Painting and interaction use the same band heights at their respective PPIs. }
+  Result := BuildListGroupParts(BuildShapes, EffHeaderHPx(APPI), EffItemHPx(APPI), AWidth,
+    FGroups, EffSeparatorHPx(APPI));
 end;
 
 function TTyCustomListGroupPanel.MaxScrollOffset: Integer;
 var
   contentH, bw: Integer;
 begin
-  contentH := TyListGroupContentHeight(BuildLayout);
+  contentH := TyListGroupContentHeight(BuildLayout(Font.PixelsPerInch, Width));
   // Content is painted inside the frame INTERIOR (inset by the border on top and bottom), so the
   // scrollable range is against the interior height, not the full Height — else the last row's
   // bottom stays hidden behind the border and can never be scrolled fully into view. The
@@ -813,12 +924,28 @@ var
   i: Integer;
 begin
   for i := 0 to High(AParts) do
-    if (AParts[i].GroupIndex = FKeyGroup) and (AParts[i].ItemIndex = FKeyItem) then Exit(i);
+    if (AParts[i].Kind <> lgpSeparator) and (AParts[i].GroupIndex = FKeyGroup)
+      and (AParts[i].ItemIndex = FKeyItem) then Exit(i);
+  ResolveSelection;
   if FSelGroup >= 0 then
     for i := 0 to High(AParts) do
       if (AParts[i].Kind = lgpItem) and (AParts[i].GroupIndex = FSelGroup)
          and (AParts[i].ItemIndex = FSelItem) then Exit(i);
   Result := -1;
+end;
+
+function AdjacentInteractivePart(const AParts: TTyListGroupParts; AIndex,
+  AStep: Integer): Integer;
+var
+  i: Integer;
+begin
+  i := AIndex + AStep;
+  while (i >= 0) and (i <= High(AParts)) do
+  begin
+    if AParts[i].Kind <> lgpSeparator then Exit(i);
+    Inc(i, AStep);
+  end;
+  Result := AIndex;
 end;
 
 procedure TTyCustomListGroupPanel.ScrollIntoView(const AContentRect: TRect);
@@ -831,31 +958,34 @@ begin
     FScrollOffset := AContentRect.Top
   else if AContentRect.Bottom > FScrollOffset + viewH then
     FScrollOffset := AContentRect.Bottom - viewH;
-  ClampScroll;
+  RequestViewUpdate(True);
 end;
 
 procedure TTyCustomListGroupPanel.KeyDown(var Key: Word; Shift: TShiftState);
 var
   parts: TTyListGroupParts;
-  cur: Integer;
+  cur, next: Integer;
 begin
   inherited KeyDown(Key, Shift);
   if (Key = 0) or not IsEnabled or (Shift * [ssCtrl, ssAlt] <> []) then Exit;
-  parts := BuildLayout;
+  parts := BuildLayout(Font.PixelsPerInch, Width);
   if Length(parts) = 0 then Exit;
   cur := KeyPartIndex(parts);
   case Key of
     VK_UP:
-      if cur < 0 then cur := High(parts) else if cur > 0 then Dec(cur);
+      begin
+        if cur < 0 then cur := Length(parts);
+        cur := AdjacentInteractivePart(parts, cur, -1);
+      end;
     VK_DOWN:
-      if cur < 0 then cur := 0 else if cur < High(parts) then Inc(cur);
+      cur := AdjacentInteractivePart(parts, cur, 1);
     VK_HOME: cur := 0;
-    VK_END: cur := High(parts);
+    VK_END: cur := AdjacentInteractivePart(parts, Length(parts), -1);
     VK_LEFT:
       if cur >= 0 then
         if parts[cur].Kind = lgpItem then
         begin
-          while (cur > 0) and (parts[cur].Kind = lgpItem) do Dec(cur);   // its header
+          while (cur > 0) and (parts[cur].Kind <> lgpHeader) do Dec(cur);
         end
         else if GroupExpanded(parts[cur].GroupIndex) then
           ToggleGroup(parts[cur].GroupIndex);
@@ -863,8 +993,11 @@ begin
       if (cur >= 0) and (parts[cur].Kind = lgpHeader) then
         if not GroupExpanded(parts[cur].GroupIndex) then
           ToggleGroup(parts[cur].GroupIndex)
-        else if (cur < High(parts)) and (parts[cur + 1].Kind = lgpItem) then
-          Inc(cur);
+        else
+        begin
+          next := AdjacentInteractivePart(parts, cur, 1);
+          if parts[next].Kind = lgpItem then cur := next;
+        end;
     VK_SPACE:
       if (cur >= 0) and (parts[cur].Kind = lgpHeader) then
         ToggleGroup(parts[cur].GroupIndex);
@@ -878,13 +1011,13 @@ begin
   FKeyItem := parts[cur].ItemIndex;
   if parts[cur].Kind = lgpItem then SelectItem(FKeyGroup, FKeyItem);
   ScrollIntoView(parts[cur].Rect);
-  Invalidate;
 end;
 
 procedure TTyCustomListGroupPanel.ClampScroll;
 var
   m: Integer;
 begin
+  if FScrollOffset = 0 then Exit;  // no layout is needed to clamp an already valid offset
   m := MaxScrollOffset;
   if FScrollOffset > m then FScrollOffset := m;
   if FScrollOffset < 0 then FScrollOffset := 0;
@@ -913,16 +1046,19 @@ begin
     designed width), and juggling it mid-load would capture half-loaded geometry. }
   if not (csLoading in ComponentState) then
   begin
-    if FCollapsed then
-    begin
-      FExpandedWidth := Width;
-      Width := EffCollapsedWPx(Font.PixelsPerInch);
-    end
-    else if FExpandedWidth > 0 then
-      Width := FExpandedWidth;
-    ClearHover;
-    ClampScroll;
-    Invalidate;
+    BeginUpdate;
+    try
+      if FCollapsed then
+      begin
+        FExpandedWidth := Width;
+        Width := EffCollapsedWPx(Font.PixelsPerInch);
+      end
+      else if FExpandedWidth > 0 then
+        Width := FExpandedWidth;
+      GroupsChanged;
+    finally
+      EndUpdate;
+    end;
     if Assigned(FOnCollapsedChange) then FOnCollapsedChange(Self);
   end;
 end;
@@ -931,8 +1067,7 @@ procedure TTyCustomListGroupPanel.SetShowCollapseTrigger(AValue: Boolean);
 begin
   if FShowCollapseTrigger = AValue then Exit;
   FShowCollapseTrigger := AValue;
-  ClampScroll;    // the band changes the scroll viewport
-  Invalidate;
+  RequestViewUpdate(True);    // the band changes the scroll viewport
 end;
 
 procedure TTyCustomListGroupPanel.SetCollapsedWidth(AValue: Integer);
@@ -951,8 +1086,7 @@ begin
   if (FHeaderHeight = AValue) and FHeaderHeightExplicit then Exit;
   FHeaderHeight := AValue;
   FHeaderHeightExplicit := True;
-  ClampScroll;
-  Invalidate;
+  RequestViewUpdate(True);
 end;
 
 procedure TTyCustomListGroupPanel.SetItemHeight(AValue: Integer);
@@ -961,8 +1095,7 @@ begin
   if (FItemHeight = AValue) and FItemHeightExplicit then Exit;   // see SetHeaderHeight
   FItemHeight := AValue;
   FItemHeightExplicit := True;
-  ClampScroll;
-  Invalidate;
+  RequestViewUpdate(True);
 end;
 
 function TTyCustomListGroupPanel.AddGroup(const ACaption: string; AImageIndex: Integer): Integer;
@@ -971,6 +1104,7 @@ var
 begin
   FGroups.BeginUpdate;
   try
+    Result := FGroups.Count;
     g := FGroups.Add;
     g.FCaption := ACaption;
     g.FImageIndex := AImageIndex;
@@ -978,7 +1112,6 @@ begin
   finally
     FGroups.EndUpdate;
   end;
-  Result := g.Index;
 end;
 
 procedure TTyCustomListGroupPanel.SetImages(AValue: TCustomImageList);
@@ -987,7 +1120,7 @@ begin
   if FImages <> nil then FImages.RemoveFreeNotification(Self);
   FImages := AValue;
   if FImages <> nil then FImages.FreeNotification(Self);
-  Invalidate;
+  RequestViewUpdate;
 end;
 
 procedure TTyCustomListGroupPanel.Notification(AComponent: TComponent; Operation: TOperation);
@@ -1023,6 +1156,12 @@ begin
   if Result < 1 then Result := 1;
 end;
 
+function TTyCustomListGroupPanel.EffSeparatorHPx(APPI: Integer): Integer;
+begin
+  Result := MulDiv(StyleMetric(TyListGroupSeparatorHeightVar, TyToolSeparatorWidth), APPI, 96);
+  if Result < 1 then Result := 1;
+end;
+
 function TTyCustomListGroupPanel.DrawRowIcon(P: TTyPainter; AX, ATop, ARowH, AIndex: Integer;
   AInk: TTyColor): Integer;
 var
@@ -1042,28 +1181,34 @@ function TTyCustomListGroupPanel.AddItem(AGroupIndex: Integer; const ACaption: s
   AImageIndex: Integer): Integer;
 var
   it: TTyListGroupItem;
+  items: TTyListGroupItems;
 begin
   if (AGroupIndex < 0) or (AGroupIndex >= FGroups.Count) then Exit(-1);
+  items := FGroups[AGroupIndex].Items;
   FGroups.BeginUpdate;
   try
-    it := FGroups[AGroupIndex].Items.Add;
+    Result := items.Count;
+    it := items.Add;
     it.FCaption := ACaption;
     it.FImageIndex := AImageIndex;
   finally
     FGroups.EndUpdate;
   end;
-  Result := it.Index;
 end;
 
 procedure TTyCustomListGroupPanel.Clear;
 begin
-  FGroups.Clear;
-  FSelGroup := -1;
-  FSelItem := -1;
-  FHoverGroup := -1;
-  FHoverItem := -1;
-  FScrollOffset := 0;
-  Invalidate;
+  BeginUpdate;
+  try
+    ClearSelection;
+    FKeyGroup := -1;
+    FKeyItem := -1;
+    FScrollOffset := 0;
+    FGroups.Clear;
+    GroupsChanged;
+  finally
+    EndUpdate;
+  end;
 end;
 
 function TTyCustomListGroupPanel.GroupCount: Integer;
@@ -1103,9 +1248,8 @@ procedure TTyCustomListGroupPanel.SetGroupExpanded(AGroup: Integer; AValue: Bool
 begin
   if (AGroup < 0) or (AGroup >= FGroups.Count) then Exit;
   if FGroups[AGroup].Expanded = AValue then Exit;
-  FGroups[AGroup].FExpanded := AValue;  // direct: the repaint below covers it
-  ClampScroll;
-  Invalidate;
+  FGroups[AGroup].FExpanded := AValue;  // direct: the refresh below covers it
+  RequestViewUpdate(True);
   if Assigned(FOnGroupToggle) then FOnGroupToggle(Self, AGroup);
 end;
 
@@ -1130,44 +1274,63 @@ end;
 
 procedure TTyCustomListGroupPanel.SelectItem(AGroupIndex, AItemIndex: Integer);
 var
-  valid: Boolean;
+  item: TTyListGroupItem;
+  groupID, itemID: Integer;
 begin
-  valid := (AGroupIndex >= 0) and (AGroupIndex < GroupCount)
-    and (AItemIndex >= 0) and (AItemIndex < ItemCount(AGroupIndex));
-  if not valid then
+  groupID := -1;
+  itemID := -1;
+  if (AItemIndex >= 0) and (AItemIndex < ItemCount(AGroupIndex)) then
+  begin
+    item := FGroups[AGroupIndex].Items[AItemIndex];
+    if item.Kind = lgikSeparator then Exit;
+    groupID := FGroups[AGroupIndex].ID;
+    itemID := item.ID;
+  end
+  else
   begin
     AGroupIndex := -1;
     AItemIndex := -1;
   end;
-  if (FSelGroup = AGroupIndex) and (FSelItem = AItemIndex) then Exit;
   FSelGroup := AGroupIndex;
   FSelItem := AItemIndex;
-  if valid then
-  begin
-    FSelGroupID := FGroups[AGroupIndex].ID;
-    FSelItemID := FGroups[AGroupIndex].Items[AItemIndex].ID;
-  end;
-  Invalidate;
-  if valid and Assigned(FOnItemClick) then FOnItemClick(Self, AGroupIndex, AItemIndex);
+  if (FSelGroupID = groupID) and (FSelItemID = itemID) then Exit;
+  FSelGroupID := groupID;
+  FSelItemID := itemID;
+  RequestViewUpdate;
+  if (AGroupIndex >= 0) and Assigned(FOnItemClick) then
+    FOnItemClick(Self, AGroupIndex, AItemIndex);
+end;
+
+function TTyCustomListGroupPanel.GetSelGroup: Integer;
+begin
+  ResolveSelection;
+  Result := FSelGroup;
+end;
+
+function TTyCustomListGroupPanel.GetSelItem: Integer;
+begin
+  ResolveSelection;
+  Result := FSelItem;
 end;
 
 procedure TTyCustomListGroupPanel.SetSelGroup(AValue: Integer);
 begin
-  SelectItem(AValue, FSelItem);
+  SelectItem(AValue, SelectedItem);
 end;
 
 procedure TTyCustomListGroupPanel.SetSelItem(AValue: Integer);
 begin
-  SelectItem(FSelGroup, AValue);
+  SelectItem(SelectedGroup, AValue);
 end;
 
 procedure TTyCustomListGroupPanel.ClearHover;
 begin
   if (FHoverGroup <> -1) or (FHoverItem <> -1) then
   begin
+    FHoverKind := lgpHeader;
     FHoverGroup := -1;
     FHoverItem := -1;
-    Invalidate;
+    RequestViewUpdate;
   end;
 end;
 
@@ -1193,7 +1356,7 @@ begin
     end;
     Exit;
   end;
-  parts := BuildLayout;
+  parts := BuildLayout(Font.PixelsPerInch, Width);
   // Map device Y -> content Y: undo the top-border inset the paint adds, then add the scroll.
   hit := TyListGroupHitTest(parts, Point(X, Y - bw + FScrollOffset));
   if hit.Hit then
@@ -1207,6 +1370,7 @@ begin
       { #167: every click on an item is an OnItemClick -- on the selected one too, which
         SelectItem (no change, no event) passed over. The second press of a double-click is
         the OnItemDblClick, as LCL's controls have no second click there. }
+      ResolveSelection;
       if (hit.GroupIndex = FSelGroup) and (hit.ItemIndex = FSelItem) then
       begin
         if not (ssDouble in Shift) and Assigned(FOnItemClick) then
@@ -1235,7 +1399,7 @@ var
   newGroup, newItem, bw: Integer;
 begin
   inherited MouseMove(Shift, X, Y);
-  parts := BuildLayout;
+  parts := BuildLayout(Font.PixelsPerInch, Width);
   bw := MulDiv(CurrentStyle.BorderWidth, Font.PixelsPerInch, 96);
   hit := TyListGroupHitTest(parts, Point(X, Y - bw + FScrollOffset));
   if hit.Hit then
@@ -1255,7 +1419,7 @@ begin
     FHoverKind := newKind;
     FHoverGroup := newGroup;
     FHoverItem := newItem;
-    Invalidate;
+    RequestViewUpdate;
   end;
 end;
 
@@ -1274,7 +1438,7 @@ begin
   if inherited DoMouseWheel(Shift, WheelDelta, MousePos) then Exit(True);
   m := MaxScrollOffset;
   if m <= 0 then Exit(False);   // nothing to scroll
-  step := ScaledItemHeight * 3;
+  step := EffItemHPx(Font.PixelsPerInch) * 3;
   old := FScrollOffset;
   if WheelDelta > 0 then
     Dec(FScrollOffset, step)
@@ -1282,29 +1446,31 @@ begin
     Inc(FScrollOffset, step);
   if FScrollOffset > m then FScrollOffset := m;
   if FScrollOffset < 0 then FScrollOffset := 0;
-  if FScrollOffset <> old then Invalidate;
+  if FScrollOffset <> old then RequestViewUpdate;
   Result := True;
 end;
 
 procedure TTyCustomListGroupPanel.Resize;
 begin
   inherited Resize;
-  ClampScroll;
+  RequestViewUpdate(True, False);
 end;
 
 procedure TTyCustomListGroupPanel.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
 var
   P: TTyPainter;
   BoxStyle, HdrStyle, ItemStyle: TTyStyleSet;
+  separatorFill: TTyFill;
   R, partR, textR, chevRect, pillR: TRect;
   parts: TTyListGroupParts;
-  i, hdrHPx, itemHPx, chevSize, insetPx, contentL, trigH, railIcon, railX, railSep: Integer;
+  i, chevSize, insetPx, contentL, trigH, railIcon, railX, railSep, ruleInset, ruleY: Integer;
   states: TTyStateSet;
   kind: TTyGlyphKind;
   savedClip, trigR: TRect;
   cap: string;
-  selected, hovered, leftSider: Boolean;
+  selected, hovered, leftSider, separatorFillReady: Boolean;
 begin
+  ResolveSelection;
   P := TTyPainter.Create;
   try
     R := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
@@ -1312,15 +1478,14 @@ begin
     BoxStyle := CurrentStyle;
     DrawFrame(P, R, BoxStyle);
 
-    hdrHPx := EffHeaderHPx(APPI);
-    itemHPx := EffItemHPx(APPI);
     chevSize := P.Scale(ActiveController.Metric(TyListGroupChevronSizeVar, TyListGroupDefaultChevronSize));
     insetPx := P.Scale(ActiveController.Metric(TyListGroupItemInsetVar, TyListGroupDefaultItemInset));
     if insetPx < 0 then insetPx := 0;
 
     // Recompute the layout in DEVICE space using APPI (RenderTo may be called with a test
     // PPI that differs from Font.PixelsPerInch), so paint geometry == the pure layout.
-    parts := TyListGroupLayout(BuildShapes, hdrHPx, itemHPx, R.Right - R.Left);
+    parts := BuildLayout(APPI, R.Right - R.Left);
+    separatorFillReady := False;
 
     // Clip everything to the frame interior so scrolled content never paints over the border.
     // Rows additionally stop ABOVE the collapse-trigger band: it owns the bottom strip, and
@@ -1341,6 +1506,25 @@ begin
       OffsetRect(partR, 0, P.Scale(BoxStyle.BorderWidth) - FScrollOffset);
       // Skip parts entirely outside the visible band (the trigger strip is not row space).
       if (partR.Bottom <= R.Top) or (partR.Top >= R.Bottom - trigH) then Continue;
+
+      if parts[i].Kind = lgpSeparator then
+      begin
+        if not separatorFillReady then
+        begin
+          separatorFill := Default(TTyFill);
+          separatorFill.Kind := tfkSolid;
+          separatorFill.Color := TyToolRuleInk(PartStyle('TyToolSeparator', StyleClass,
+            TyStatesUnlessDisabled(Self, [tysNormal])),
+            StyleMetric(TyToolRuleAlphaVar, TyToolRuleGhostAlpha));
+          separatorFillReady := True;
+        end;
+        ruleInset := (partR.Right - partR.Left - 1) div 2;
+        if ruleInset > insetPx then ruleInset := insetPx;
+        ruleY := (partR.Top + partR.Bottom) div 2;
+        P.FillBackground(Rect(partR.Left + ruleInset, ruleY,
+          partR.Right - ruleInset, ruleY + 1), separatorFill, 0);
+        Continue;
+      end;
 
       if parts[i].Kind = lgpHeader then
       begin

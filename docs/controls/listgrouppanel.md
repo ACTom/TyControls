@@ -6,6 +6,7 @@
 
 - 每个分组有一段**标题栏（header band）**：内含一个展开/折叠三角形箭头（chevron，复用 `TTyExPanel` 的箭头几何）和分组 `Caption`。点击标题栏即切换该分组的 `Expanded` 状态（并触发 `OnGroupToggle`）。
 - 分组**展开时**在其标题栏下方显示该分组的**条目（item）**，每行一个条目 `Caption`（可选 `ImageIndex`）。点击某条目即选中它（`SelectedGroup` / `SelectedItem`），并触发 `OnItemClick`——每次点击都触发，点已经选中的条目也一样。
+- 将条目的 `Kind` 设为 `lgikSeparator` 可在组内插入一条水平分隔线。分隔行占用一个条目索引，参与布局和滚动。鼠标、键盘和选中操作会跳过它。
 
 **滚动策略**：当所有分组堆叠后的内容高度超过控件高度时，内容会被**裁剪（clip）到客户区**，并由**鼠标滚轮**平移（`FScrollOffset`）——本控件**不内嵌子滚动条**，以便把整套布局保留在纯几何函数里（便于 headless 测试）。内容比客户区矮时，偏移固定为 0。
 
@@ -21,6 +22,7 @@
 | 外框 typeKey | `TyListGroupPanel`（**自有**：背景+边框+圆角） |
 | 分组标题 typeKey | `TyListGroupHeader`（自己的键） |
 | 条目行 typeKey | `TyListGroupItem`（自己的键） |
+| 分隔线 typeKey | `TyToolSeparator`（共用工具栏分隔线颜色） |
 | 基类 | `TTyCustomControl`（→ `TCustomControl`，windowed，可获取焦点/鼠标捕获） |
 | 默认尺寸 | 200 × 260（逻辑像素） |
 | 默认标题栏高度 | 26 逻辑像素（常量 `TyListGroupDefaultHeaderHeight`；被 `--listgroup-header-height` 覆盖） |
@@ -37,6 +39,7 @@ uses tyControls.ListGroupPanel;
 | 控件外框（背景/边框/圆角，即侧边栏的底） | `TyListGroupPanel` | — |
 | 分组标题（**仅当设了 `background` 才填底**；右侧 chevron 取其 `TextColor`；可选左侧图标） | `TyListGroupHeader` | `:hover` / `:selected`（该分组**已展开**） |
 | 条目行（选中态画成**内缩圆角药丸**，非满宽色条；可选左侧图标） | `TyListGroupItem` | `:hover` / `:active`（**选中**） / `:disabled` |
+| 条目分隔线 | `TyToolSeparator` | 常态 / `:disabled` |
 
 **关键设计**：分组标题**不设 `background` = 无底色带**(现代侧边栏的样子,不是默认灰带);选中条目的**内缩量与圆角由主题驱动**——控件负责内缩+抠圆角,`--listgroup-item-inset` 定内缩、`border-radius` 定圆角、`background` 定色。所有颜色/尺寸均主题驱动,控件代码中**无硬编码**。
 
@@ -44,7 +47,9 @@ uses tyControls.ListGroupPanel;
 
 **尺寸令牌**(均可选,未设走兜底常量/已发布属性):`--listgroup-header-height`、`--listgroup-item-height`、`--listgroup-chevron-size`(14,chevron 所在方槽的边长;chevron 本身是全库统一的展开标记,大小取 `--glyph-chevron-size`)、`--listgroup-icon-size`(16)、`--listgroup-icon-gap`(6)、`--listgroup-item-inset`(4)。高度令牌**优先于**已发布的 `HeaderHeight`/`ItemHeight`——"行距留白"是皮肤的决定,单实例仍可覆盖。
 
-**没有更细的子部件键**:chevron 三角、图标槽、药丸的内缩都由上表三个键 + `--listgroup-*` 尺寸令牌控制,不存在第四个键。外框键 `TyListGroupPanel` 在内置主题里与 `TyPanel` 等键写在同一条规则中(取值相同、名字独立),所以默认观感不变;第三方主题若只覆盖了 `TyPanel`,需要补上 `TyListGroupPanel`(主题层按 typeKey 全有全无地回落)。要让侧边栏贴边平铺,写 `TyListGroupPanel { border-radius: 0px; border-width: 0px; }`,**不要**去改 `TyPanel`。
+分隔行的高度由 `--listgroup-separator-height` 控制，默认 8 逻辑像素。横线居中，两侧按 `--listgroup-item-inset` 缩进，在图标轨道中也会绘制。横线使用 `TyToolSeparator` 的边框色。边框透明时，改用该样式的文字色和 `--tool-rule-alpha` 透明度。
+
+chevron 三角、图标槽和药丸的内缩由上表中的样式和 `--listgroup-*` 尺寸令牌控制。外框键 `TyListGroupPanel` 在内置主题里与 `TyPanel` 等键写在同一条规则中(取值相同、名字独立),所以默认观感不变;第三方主题若只覆盖了 `TyPanel`,需要补上 `TyListGroupPanel`(主题层按 typeKey 全有全无地回落)。要让侧边栏贴边平铺,写 `TyListGroupPanel { border-radius: 0px; border-width: 0px; }`。
 
 ```css
 /* base(light.tycss)给的中性外观,每个主题继承: */
@@ -64,6 +69,7 @@ TyListGroupItem:active   { background: var(--selection); color: var(--accent); }
 
 | 成员 | 说明 |
 |------|------|
+| `procedure BeginUpdate` / `procedure EndUpdate` | 批量修改分组、条目、展开状态或选中时合并刷新。调用可嵌套，最外层 `EndUpdate` 钳制滚动偏移并请求一次重绘。请用 `try…finally` 配对 |
 | `function AddGroup(const ACaption: string): Integer` | 新增一个分组（默认折叠），返回其索引 |
 | `function AddItem(AGroupIndex: Integer; const ACaption: string; AImageIndex: Integer = -1): Integer` | 向指定分组追加条目，返回条目索引；分组索引非法时返回 `-1` |
 | `procedure Clear` | 清空所有分组、选中与滚动偏移 |
@@ -72,12 +78,14 @@ TyListGroupItem:active   { background: var(--selection); color: var(--accent); }
 | `function ItemCaption(AGroupIndex, AItemIndex: Integer): string` | 条目文字 |
 | `function ItemImageIndex(AGroupIndex, AItemIndex: Integer): Integer` | 条目图标索引（无则 `-1`） |
 
+批量修改期间，模型和选中状态立即生效，`OnGroupToggle` 和 `OnItemClick` 仍按原有条件同步触发。滚动偏移在批量刷新时按最终内容高度重新钳制。
+
 ### 3.2 展开 / 选中
 
 | 成员 | 说明 |
 |------|------|
 | `procedure ToggleGroup(AGroupIndex: Integer)` | 翻转分组展开状态（真变化时触发 `OnGroupToggle`） |
-| `procedure SelectItem(AGroupIndex, AItemIndex: Integer)` | 选中条目（真变化时触发 `OnItemClick`）；传入非法索引则清空选中为 `(-1, -1)` |
+| `procedure SelectItem(AGroupIndex, AItemIndex: Integer)` | 选中条目（真变化时触发 `OnItemClick`）。传入非法索引则清空选中为 `(-1, -1)`。传入分隔行的索引会保留当前选中 |
 | `property Expanded[AGroup: Integer]: Boolean` | 读/写某分组的展开状态（写入并触发 `OnGroupToggle`） |
 | `property GroupCaption[AGroup: Integer]: string` | 读/写分组标题 |
 | `property SelectedGroup: Integer` | 当前选中条目所属分组（无选中为 `-1`） |
@@ -107,8 +115,8 @@ TyListGroupItem:active   { background: var(--selection); color: var(--accent); }
 TTyListGroupShape = record Expanded: Boolean; ItemCount: Integer; end;
 TTyListGroupShapes = array of TTyListGroupShape;
 
-{ 一条布局项：标题栏 or 条目，及其矩形。ItemIndex 对标题栏为 -1。 }
-TTyListGroupPartKind = (lgpHeader, lgpItem);
+{ 一条布局项，可以是标题栏、普通条目或分隔行。ItemIndex 对标题栏为 -1。 }
+TTyListGroupPartKind = (lgpHeader, lgpItem, lgpSeparator);
 TTyListGroupPart = record
   Kind: TTyListGroupPartKind;
   GroupIndex: Integer;
@@ -127,7 +135,7 @@ end;
 |------|------|
 | `TyListGroupLayout(const AGroups; AHeaderH, AItemHeight, AClientW): TTyListGroupParts` | 自上而下堆叠：每个分组产出 1 个标题栏项；仅**展开**的分组再产出其条目项。空的展开分组只产出标题栏。所有矩形宽度为 `[0..AClientW]`，y 从 0 开始（不含滚动偏移），按视觉顺序返回。 |
 | `TyListGroupContentHeight(const AParts): Integer` | 布局总高 = 最后一项底边（无分组时为 0）。 |
-| `TyListGroupHitTest(const AParts; const APt): TTyListGroupHit` | 对**内容坐标**的点做命中测试（调用方需先把滚动偏移加回去），返回首个包含该点的布局项；未命中 `Hit=False`。 |
+| `TyListGroupHitTest(const AParts; const APt): TTyListGroupHit` | 对**内容坐标**的点做命中测试（调用方需先把滚动偏移加回去），返回首个包含该点的可交互布局项。落在分隔行或内容以外时返回 `Hit=False`。 |
 
 **已覆盖的测试场景**：全部折叠（仅标题栏）、部分展开（仅展开分组贡献条目）、条目矩形只属于展开分组、空分组仅标题栏、内容高度堆叠、标题栏 vs 条目命中、内容下方未命中、矩形满宽。
 
@@ -148,10 +156,12 @@ property Groups: TTyListGroups;          // published 嵌套集合,OI 可编辑�
 //   Caption / ImageIndex / Tag
 //   Expanded                            — 设计器默认展开,AddGroup 门面保持历史默认收起
 //   Items: TTyListGroupItems            — 该组自己的条目集合
-//     每条 TTyListGroupItem: Caption / ImageIndex / Tag
+//     每条 TTyListGroupItem: Caption / ImageIndex / Tag / Kind
 ```
 
 `Tag`(分组和条目各有)是点击路由的稳定键:增删分组后索引会漂移,`Tag` 不会——`OnItemClick` 里按 `Groups[g].Items[i].Tag` 分发,比按索引分发经得起改版。
+
+普通条目的 `Kind` 默认为 `lgikItem`。在结构编辑器里选中一个条目，再到 Object Inspector 把 `Kind` 改为 `lgikSeparator`，即可显示分隔线。改成分隔行时会清除该条目的选中状态。
 
 侧边栏现在可以完全在设计器里搭:双击控件(或右键「编辑分组...」)打开专用的**结构编辑器**——一棵树看全所有分组和条目,右侧「加分组 / 加条目 / 删除 / 上移 / 下移」原地增删排序;加条目落在当前选中的分组里(选中条目时插在它下面)。树里选中任何分组或条目,Object Inspector 直接显示它的属性,当场改,随 `.lfm` 存盘。窗口是非模态的,可以一直开着边搭边调;IDE 的组件树(OI 上方)同样递归列出 Groups→Items,两边都能选。代码 API(`AddGroup`/`AddItem`/`ItemCaption`/`Expanded[]` 等)全部保留,底层同一个集合。
 
@@ -187,14 +197,20 @@ begin
   Panel.Align := alLeft;
   Panel.Width := 220;
 
-  g := Panel.AddGroup('联系人');
-  Panel.AddItem(g, 'Alice');
-  Panel.AddItem(g, 'Bob');
-  Panel.Expanded[g] := True;      // 默认展开这一组
+  Panel.BeginUpdate;
+  try
+    g := Panel.AddGroup('联系人');
+    Panel.AddItem(g, 'Alice');
+    Panel.Groups[g].Items.Add.Kind := lgikSeparator;
+    Panel.AddItem(g, 'Bob');
+    Panel.Expanded[g] := True;      // 初始展开这一组
 
-  g := Panel.AddGroup('任务');
-  Panel.AddItem(g, '写报告');
-  Panel.AddItem(g, '发布版本');
+    g := Panel.AddGroup('任务');
+    Panel.AddItem(g, '写报告');
+    Panel.AddItem(g, '发布版本');
+  finally
+    Panel.EndUpdate;
+  end;
 
   Panel.OnItemClick := @HandleItemClick;
   Panel.OnGroupToggle := @HandleGroupToggle;
