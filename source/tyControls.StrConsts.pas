@@ -10,6 +10,11 @@ interface
   docs/superpowers/specs/2026-06-25-i18n-design.md. Deep CSS-syntax errors keep an English
   msgid (their .po msgstr == msgid) per spec decision 5. }
 resourcestring
+  rsTyWindowMenuRestore  = '&Restore';
+  rsTyWindowMenuMinimize = 'Mi&nimize';
+  rsTyWindowMenuMaximize = 'Ma&ximize';
+  rsTyWindowMenuClose    = '&Close';
+
   // --- Shell list view: file-size units ---
   // Shown in the Size column. Hard-coded English before, so a translated build showed
   // '1.2 KB' among otherwise translated headers.

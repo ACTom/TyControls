@@ -67,7 +67,7 @@ uses
   test.pagecontrol.streaming,
   test.version,
   test.windoweffects,
-  test.windowframe,
+  test.windowframe, test.titlebar.secondary,
   test.packageconditionals,
   test.accel,
   test.i18n.columns,
