@@ -18,10 +18,12 @@
 |---|---|---|
 | 页控件外框 | `TyPageControl` | `.tycss` 中控件本体的选择器前缀 |
 | 页面板 | `TyTabSheet` | 每页背景 |
-| 页签头 | `TyTab` | 单个标签头（`:active` 为当前页） |
+| 页签头 | `TyTab` | 单个标签头（`:active` 为当前页，`:focus` 在控件获得焦点时标记当前页签） |
 | 关闭 × 底片 | `TyTabClose` | `TabsClosable = True` 时悬停底片。按钮的其余样式用 `--tab-close-*` 令牌 |
 
 （标签头沿用 `TyTab` / `TyTabClose` 选择器；控件本体用 `TyPageControl`，主题未显式定义时由 seed 派生默认值。）
+
+默认主题把焦点提示画在当前页签头上，页面外框使用普通边框。自定义主题仍可用 `TyPageControl:focus` 设置获得焦点时的页面外框。
 
 ## 3. 属性与方法
 

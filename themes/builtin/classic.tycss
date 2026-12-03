@@ -242,6 +242,7 @@ TyPageControl, TyTabControl, TyTabSet { render-style: bevel3d; background: var(-
 TyPageControl:disabled, TyTabControl:disabled, TyTabSet:disabled { color: var(--ink-disabled); }
 TyTab        { render-style: bevel3d; background: var(--surface); color: var(--on-surface); padding: var(--pad-control); }
 TyTab:active { render-style: bevel3d; background: var(--surface); color: var(--accent); }   /* the page shown: navy caption */
+TyTab:focus  { border-color: var(--accent); }
 TyMenuView, TyMenuPopup { render-style: bevel3d; background: var(--surface); color: var(--on-surface); padding: var(--pad-control); }
 
 /* Scroll bar and track bar: a raised grey thumb on a light channel -- no pill, no accent. */
