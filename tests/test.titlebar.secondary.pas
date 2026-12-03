@@ -45,6 +45,10 @@ type
     procedure ChangingPrimaryTransfersButtonsAndKeepsSwitches;
     procedure StateIsDerivedAndDecorationCanOptOut;
     procedure WithNoPrimaryOrParentTheBarIsIndependent;
+    procedure TemporaryRemovalPreservesTheAssociation;
+    procedure MovingPrimaryToAnotherFormReleasesTheOldOne;
+    procedure MovingTheContainingPanelTransfersOnlyOnce;
+    procedure AnOrdinaryFormCannotKeepAnotherWindowsActions;
     procedure DeletingPrimaryReleasesSecondaries;
     procedure SecondaryUsesWindowMenuAtItsOwnCoordinates;
     procedure ACustomMenuAndHostControlsKeepTheirInput;
@@ -216,6 +220,86 @@ begin
   AssertTrue(B.CloseButton.Visible);
   A.Press(Point(14, 16), True);
   AssertFalse(F.Engine.Maximized);
+end;
+
+procedure TSecondaryTitleBarTest.TemporaryRemovalPreservesTheAssociation;
+var
+  i: Integer;
+begin
+  F.Design(True);
+  try
+    for i := 1 to 6 do
+    begin
+      B.Parent := nil;
+      AssertTrue(F.TitleBar = B);
+      B.Parent := R;
+      AssertTrue(B.Visible and B.CloseButton.Visible);
+      AssertTrue(A.Secondary and not A.CloseButton.Visible);
+    end;
+  finally
+    F.Design(False);
+  end;
+end;
+
+procedure TSecondaryTitleBarTest.MovingPrimaryToAnotherFormReleasesTheOldOne;
+var
+  other: TSplitForm;
+begin
+  other := TSplitForm.CreateNew(nil);
+  try
+    B.Parent := nil;
+    B.Parent := other;
+    AssertTrue('previous association released', F.TitleBar = nil);
+    AssertFalse(A.Secondary);
+    other.TitleBar := B;
+    F.TitleBar := nil;
+    AssertTrue(Assigned(B.MaxButton.OnClick));
+    B.Press(Point(60, 16), True);
+    AssertTrue(other.Engine.Maximized);
+    AssertFalse(F.Engine.Maximized);
+  finally
+    other.Free;
+  end;
+end;
+
+procedure TSecondaryTitleBarTest.MovingTheContainingPanelTransfersOnlyOnce;
+var
+  other: TSplitForm;
+begin
+  other := TSplitForm.CreateNew(nil);
+  try
+    R.Parent := other;
+    other.TitleBar := B;
+    AssertTrue(F.TitleBar = nil);
+    AssertTrue(other.TitleBar = B);
+    F.TitleBar := A;
+    AssertTrue(Assigned(B.CloseButton.OnClick));
+    AssertFalse(B.Secondary);
+  finally
+    other.Free;
+  end;
+end;
+
+procedure TSecondaryTitleBarTest.AnOrdinaryFormCannotKeepAnotherWindowsActions;
+var
+  plain: TForm;
+  rejected: Boolean;
+begin
+  plain := TForm.CreateNew(nil);
+  try
+    B.Parent := plain;
+    AssertTrue(F.TitleBar = nil);
+    AssertFalse(Assigned(B.CloseButton.OnClick));
+    rejected := False;
+    try
+      F.TitleBar := B;   // ownership alone cannot override a live parent
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue(rejected);
+  finally
+    plain.Free;
+  end;
 end;
 
 procedure TSecondaryTitleBarTest.DeletingPrimaryReleasesSecondaries;
