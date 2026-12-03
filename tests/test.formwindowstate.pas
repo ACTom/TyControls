@@ -10,8 +10,7 @@ interface
 
 uses
   Classes, SysUtils, Types, Controls, Forms, fpcunit, testregistry,
-  {$IFDEF MSWINDOWS} Windows, {$ENDIF}
-  {$IFDEF LCLWin32} LMessages, {$ENDIF}
+  {$IFDEF LCLWin32} Windows, LMessages, {$ENDIF}
   tyControls.Form;
 
 type
@@ -176,7 +175,7 @@ begin
     AssertTrue('setup: the system''s maximize', f.Engine.NativeMaximized);
     f.Engine.ToggleMaximize;        // the caption button
     AssertEquals('state', Ord(wsNormal), Ord(f.WindowState));
-    {$IFDEF MSWINDOWS}
+    {$IFDEF LCLWin32}
     AssertFalse('the system restored it', IsZoomed(f.Handle));
     {$ENDIF}
   finally
@@ -336,11 +335,12 @@ begin
   try
     f.Engine.ToggleMaximize;
     f.WindowState := wsMinimized;
-    {$IFDEF MSWINDOWS}
+    AssertEquals('minimized state', Ord(wsMinimized), Ord(f.WindowState));
+    {$IFDEF LCLWin32}
     AssertTrue('setup: minimized', IsIconic(f.Handle));
     {$ENDIF}
     f.WindowState := wsNormal;
-    {$IFDEF MSWINDOWS}
+    {$IFDEF LCLWin32}
     AssertFalse('back on the screen', IsIconic(f.Handle));
     {$ENDIF}
     AssertFalse('and not maximized', f.Engine.Maximized);

@@ -1062,6 +1062,9 @@ begin
   F := NewMacForm;
   try
     F.SetBounds(100, 100, 800, 600);
+    F.HandleNeeded;
+    TyTestPlatform.FrameApplies := 0;
+    TyTestPlatform.AppearanceApplies := 0;
     F.Engine.ToggleMaximize;
     AssertEquals('one zoom request', 1, TyTestPlatform.ZoomRequests);
     AssertTrue('to zoom in', TyTestPlatform.Zoomed);
@@ -1069,6 +1072,8 @@ begin
     AssertFalse('the chrome waits for the system''s report', F.Engine.Maximized);
     F.InjectResizing(wsMaximized);
     AssertTrue('and adopts it', F.Engine.NativeMaximized);
+    AssertEquals('zoom keeps the existing native frame settings', 0, TyTestPlatform.FrameApplies);
+    AssertEquals('zoom keeps the window appearance', 0, TyTestPlatform.AppearanceApplies);
   finally
     F.Free;
   end;
@@ -1079,12 +1084,17 @@ var F: TFrameFormAccess;
 begin
   F := NewMacForm;
   try
+    F.HandleNeeded;
     TyTestPlatform.Zoomed := True;
     F.InjectResizing(wsMaximized);
+    TyTestPlatform.FrameApplies := 0;
+    TyTestPlatform.AppearanceApplies := 0;
     F.Engine.ToggleMaximize;
     AssertEquals('one zoom request', 1, TyTestPlatform.ZoomRequests);
     AssertFalse('to zoom out', TyTestPlatform.Zoomed);
     AssertFalse('the chrome is back to normal', F.Engine.Maximized);
+    AssertEquals('restore keeps the existing native frame settings', 0, TyTestPlatform.FrameApplies);
+    AssertEquals('restore keeps the window appearance', 0, TyTestPlatform.AppearanceApplies);
   finally
     F.Free;
   end;

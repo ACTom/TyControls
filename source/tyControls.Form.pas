@@ -3291,11 +3291,19 @@ begin
   end;
   if FForm is TTyForm then
   begin
-    // corners must go square when maximized and round again when restored
-    TTyForm(FForm).ApplyWindowEffects;
-    // refresh the NC strategy: when (un)maximized the WM_NCCALCSIZE inset must turn off/on
-    // (a maximized window must NOT keep the resize border, else content overhangs the work area).
-    TTyForm(FForm).ApplyResizeStrategy;
+    {$IF DEFINED(LCLQt5) or DEFINED(LCLQt6)}
+    // Qt's resize zone overlays the client. Update it once, after the state
+    // changes, for both work-area and window-manager transitions.
+    TTyForm(FForm).ApplyResizeEdges;
+    {$ELSE}
+    // AppKit owns the corners during Cocoa zoom. The frame, appearance and shadow
+    // settings are independent of the zoom state.
+    if not (ftrNativeZoom in TyFrameTraits) then
+    begin
+      TTyForm(FForm).ApplyWindowEffects;   // update the corners
+      TTyForm(FForm).ApplyResizeStrategy;  // update the resize insets or edge zones
+    end;
+    {$ENDIF}
     { #193: the engine's own maximize is a SetBounds the system knows nothing of, so nothing but
       this tells WindowState: wsMaximized from the maximize to the restore, as for the system's
       own maximize -- which the system reports itself, and a restore of it too. }
@@ -3421,7 +3429,7 @@ begin
     Wa := Mon.WorkareaRect
   else
     Wa := Screen.WorkAreaRect;
-  {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
+  {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3)}
   { #304: the resize zone off first. LCL-GTK2 sizes the window around the client, so with its
     ring still on the window would come out 2 * zone larger than the work area -- larger than the
     screen, which a window manager may take for a full-screen window (xfwm4 did, and the restore
