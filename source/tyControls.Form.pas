@@ -135,9 +135,10 @@ type
       into the bar: the .lfm said hide, the form said show, and the form spoke last. }
     FShowMinimize, FShowMaximize, FShowClose: Boolean;
     FOffered: TTyCaptionButtonFlags;
-    { macOS: whether the window's own traffic lights stand in for the three buttons below. }
     FAutoSecondary: Boolean;
     FBarHost: TTyForm;
+    FPrimaryForm: TTyForm;  // inverse of TitleBar, even while the parent or engine is nil
+    procedure Unbind;
     procedure UpdateBarHost;
     procedure SetAutoSecondary(AValue: Boolean);
     function GetSecondary: Boolean;
@@ -204,6 +205,7 @@ type
       APt: a context request from there bubbled up from it and is not the bar's. }
     function HostChildAt(const APt: TPoint): Boolean;
   private
+    { macOS: whether the window's own traffic lights stand in for the three buttons below. }
     FMacTrafficLights: Boolean;
     { The system's button group as last read from the window (SyncSystemButtons); all zero while
       the bar does not use it. The layout reads this copy, never the window, so one pass cannot
@@ -1421,14 +1423,18 @@ end;
   Resolve through the nearest form, including when a bar is inside a frame. }
 function TTyTitleBar.ActionBar: TTyTitleBar;
 var
-  host: TCustomForm;
+  host, primaryHost: TCustomForm;
+  primary: TTyTitleBar;
 begin
   Result := Self;
-  if not FAutoSecondary then Exit;
+  if not FAutoSecondary or (FPrimaryForm <> nil) then Exit;
   host := GetParentForm(Self, False);
-  if (host is TTyForm) and not (csDestroying in host.ComponentState)
-    and (TTyForm(host).TitleBar <> nil) then
-    Result := TTyForm(host).TitleBar;
+  if not (host is TTyForm) or (csDestroying in host.ComponentState) then Exit;
+  primary := TTyForm(host).TitleBar;
+  if (primary = nil) or (csDestroying in primary.ComponentState) then Exit;
+  // A containing panel can move before its bars get their next layout pass.
+  primaryHost := GetParentForm(primary, False);
+  if (primaryHost = nil) or (primaryHost = host) then Result := primary;
 end;
 
 function TTyTitleBar.GetSecondary: Boolean;
@@ -1483,6 +1489,9 @@ begin
   if not (csDestroying in ComponentState) then
   begin
     host := GetParentForm(Self, False);
+    // A nil host can be temporary during streaming, designer switches or a move.
+    if (host <> nil) and (FPrimaryForm <> nil) and (FPrimaryForm <> host) then
+      FPrimaryForm.TitleBar := nil;
     if (host is TTyForm) and not (csDestroying in host.ComponentState) then
       next := TTyForm(host);
   end;
@@ -3193,28 +3202,41 @@ begin
   FreeAndNil(FSharpBackdrop);
   FreeAndNil(FGlassBackdrop);
   DetachTitleBars;
-  if FTitleBar <> nil then FTitleBar.FEngine := nil;
+  if FTitleBar <> nil then FTitleBar.Unbind;
   // NIL it, don't just free it: the window is still alive until inherited Destroy, so a late
   // size message (-> Resizing -> the engine) must find no engine rather than a dangling one.
   FreeAndNil(FEngine);
   inherited Destroy;
 end;
 
+procedure TTyTitleBar.Unbind;
+begin
+  FPrimaryForm := nil;
+  FEngine := nil;
+  if csDestroying in ComponentState then Exit;
+  // Notification(opInsert) can precede construction of the buttons.
+  if MinButton <> nil then MinButton.OnClick := nil;
+  if MaxButton <> nil then MaxButton.OnClick := nil;
+  if CloseButton <> nil then CloseButton.OnClick := nil;
+end;
+
 procedure TTyForm.SetTitleBar(AValue: TTyTitleBar);
+var
+  host: TCustomForm;
 begin
   if AValue = FTitleBar then Exit;
-  if (AValue <> nil) and (AValue.Owner <> Self) and (GetParentForm(AValue) <> Self) then
-    raise EInvalidOperation.Create('TTyTitleBar can only be associated with the form it belongs to');
-  // unwire old bar
+  if AValue <> nil then
+  begin
+    host := GetParentForm(AValue, False);
+    if ((host <> nil) and (host <> Self)) or ((host = nil) and (AValue.Owner <> Self)) then
+      raise EInvalidOperation.Create('TTyTitleBar can only be associated with the form it belongs to');
+    // An ancestor may have moved without calling SetParent on the bar itself.
+    if (AValue.FPrimaryForm <> nil) and (AValue.FPrimaryForm <> Self) then
+      AValue.FPrimaryForm.TitleBar := nil;
+  end;
   if FTitleBar <> nil then
   begin
-    FTitleBar.FEngine := nil;
-    // The buttons are created in the bar's ctor body. When SetTitleBar runs from
-    // the owner-form Notification(opInsert) — which TComponent.Create fires BEFORE
-    // the bar's ctor body — they may still be nil, so guard every deref.
-    if FTitleBar.MinButton <> nil then FTitleBar.MinButton.OnClick := nil;
-    if FTitleBar.MaxButton <> nil then FTitleBar.MaxButton.OnClick := nil;
-    if FTitleBar.CloseButton <> nil then FTitleBar.CloseButton.OnClick := nil;
+    FTitleBar.Unbind;
     { The window's buttons stood in for this bar's; without an engine it shows its own again. }
     if not (csDestroying in FTitleBar.ComponentState) then
       FTitleBar.SyncSystemButtons;
@@ -3223,6 +3245,8 @@ begin
   if FEngine <> nil then FEngine.TitleBar := AValue;
   if AValue <> nil then
   begin
+    AValue.FPrimaryForm := Self;
+    AValue.UpdateBarHost;
     AValue.FreeNotification(Self);
     SyncCaptionButtons;   // reflect current BorderIcons onto the bar immediately
     // Arm the live engine ONLY at runtime — never in the designer (dragging the
@@ -3417,6 +3441,7 @@ begin
     TitleBar := TTyTitleBar(AComponent)          // routes through SetTitleBar
   else if (Operation = opRemove) and (AComponent = FTitleBar) then
   begin
+    FTitleBar.Unbind;
     FTitleBar := nil;
     if FEngine <> nil then FEngine.TitleBar := nil;
     SyncTitleBars;
