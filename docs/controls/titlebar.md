@@ -4,7 +4,31 @@
 
 `TTyTitleBar` 是 TyControls 自绘窗框方案的标题栏控件。它自绘背景并在**阅读起始侧**渲染窗口标题文本，另一侧自动放置三个 `TTyCaptionButton` 系统按钮（最小化、最大化/还原、关闭），按钮随控件宽度动态布局。左到右窗口下这就是「标题在左、按钮在右」；`BiDiMode = bdRightToLeft` 时整条栏镜像（见 §5「右到左」）。
 
-`TTyTitleBar` 现在是 **`TTyForm` 的子组件**——由 `TTyForm` 构造函数代码创建并停靠在顶部（`alTop`，"条带 0"），通过窗体的只读 `TitleBar` 属性访问。它**不再单独出现在 Lazarus 调色板**上（不可单独拖放）。你仍可在代码里独立创建一个 `TTyTitleBar` 用作装饰性标题区域，但常规用法是继承 `TTyForm` 后用 `TitleBar` 访问它。新窗口模型详见 [ttyform.md](ttyform.md)。
+`TTyTitleBar` 可以放在窗体或嵌套面板中。使用 Lazarus 设计器或代码设置 `TTyForm.TitleBar`，选择负责窗口操作的主标题栏。新建窗体时，第一条放到窗体上的栏会自动关联，之后可随时改选。
+
+### 左右分栏与辅助标题栏
+
+在左右面板顶部各放一个 `TTyTitleBar`，中间用 `TTySplitter` 分隔。将窗体的 `TitleBar` 指向始终可见的那一条。另一条自动成为辅助栏。参见 [Splitter 示例](../../examples/classic/splitter/umain.lfm)。
+
+```pascal
+TitleBar := RightBar;
+LeftBar.Caption := '工作区';
+LeftBar.ShowIcon := True;
+// LeftBar.Secondary 为 True，RightBar.Secondary 为 False。
+```
+
+| 属性 | 默认值 | 用途 |
+|---|---|---|
+| `Secondary` | 只读 | 由最近的窗体和它的 `TitleBar` 关联推导，不写入 `.lfm`。 |
+| `AutoSecondary` | `True` | 设为 `False` 可让未关联的栏保持独立，适用于已有的装饰栏。显式选择为主栏仍然有效。 |
+| `ShowIcon`、`Icon` | `False`、空 | 每条栏独立设置。依次使用本栏、窗体和程序的图标。 |
+
+- 辅助栏不显示三个自绘窗口按钮，也不预留它们的空间。原有的按钮开关保持不变，改选主栏时重新生效。没有主栏或置于普通 `TForm` 时，栏保持独立。
+- 拖动和双击空白处使用同一窗体的窗口引擎。双击服从 `CaptionAction` 和窗体允许的操作。只在运行期启用，设计器中可正常选取各栏。
+- 默认菜单和可用操作取自主栏，右键在点击处弹出。辅助栏自设的 `PopupMenu` 优先。没有自设菜单时沿用主栏的菜单。窗口化子控件保留自己的鼠标输入。
+- Windows 和 Linux 上，单击可见图标打开菜单，双击在主栏允许关闭时请求关闭。没有图像的槽位按空白处理。macOS 的自绘应用图标与标题文字使用相同的窗口手势。
+- macOS 分栏时，主栏的 `MacTrafficLights` 决定是否使用原生按钮。按钮固定在窗口左上角，各栏只为覆盖的区域留空。左栏收起后，右栏会自动避让。分隔条本身由应用布局，可设置最小展开宽度或把分隔条放在按钮下方。手工定位的子控件也应避开 `CaptionLayout.SystemButtons`。
+
 
 ### 可定制内容区（Q2）
 
@@ -30,7 +54,7 @@
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `Caption` | `string` | `''` | 标题栏显示的文本。赋值时若值变化则触发 `Invalidate`。 |
-| `Align` | `TAlign` | `alNone` | 对齐方式（继承自 LCL，现 published）。作为 `TTyForm` 子组件时由窗体设为 `alTop`。 |
+| `Align` | `TAlign` | `alNone` | 对齐方式（继承自 LCL，现 published）。新建标题栏时设为 `alTop`。 |
 | `Anchors` | `TAnchors` | `[akLeft, akTop]` | 锚定（继承自 LCL，现 published）。 |
 | `ButtonWidth` | `Integer` | `46` | 每个系统按钮的宽度（逻辑像素）。写入时重排按钮并刷新右侧内缩（`RightInset`）。 |
 | `ShowIcon` | `Boolean` | `False` | 在标题栏阅读起始侧显示图标。默认关，升级后标题栏样子不变。见 §6「图标」。 |
@@ -45,7 +69,7 @@
 | `MaxButton` | `TTyCaptionButton` | 最大化/还原按钮（`Kind = cbkMax`，最大化后切换为 `cbkRestore`）。 |
 | `CloseButton` | `TTyCaptionButton` | 关闭按钮（`Kind = cbkClose`）。 |
 | `CaptionLayout` | `function: TTyCaptionLayout` | 系统按钮簇与内容区当前的几何（`MinBtn`/`MaxBtn`/`CloseBtn`/`Band`/`Content`/`Icon`/`SystemButtons`，均为客户区设备像素；`SystemButtons` 是 macOS 系统按钮的槽位，没有时为空）。**这是按钮 x 的唯一权威**：`LayoutButtons`、`AdjustClientRect`、`CaptionSpan` 全部读它。宿主要在标题栏上放东西时，问它按钮在哪一侧，别自己算。 |
-| `WindowMenu` | `function: TPopupMenu` | 标题栏要弹的窗口菜单：设了 `PopupMenu` 就是它，否则是 `DefaultWindowMenu`；窗口什么都不提供（没有一项可见）时为 nil。右键、单击图标、Alt+Space 都弹这一个。 |
+| `WindowMenu` | `function: TPopupMenu` | 标题栏要弹的窗口菜单：设了 `PopupMenu` 就是它，否则是 `DefaultWindowMenu`；窗口什么都不提供（没有一项可见）时为 nil。右键、非 macOS 上单击可见图标或按 Alt+Space 都弹这一个。 |
 | `DefaultWindowMenu` | `function: TPopupMenu` | 库自带的窗口菜单（`TTyPopupMenu`），每次调用都按窗口当前状态刷新可见 / 可用，并用标题栏的样式控制器上主题。各项位置见常量 `TyWindowMenuRestoreIndex` … `TyWindowMenuCloseIndex`。**不会**赋给 `PopupMenu`。 |
 | `ShowWindowMenu` | `function: Boolean` | 在 `WindowMenuAnchor` 处弹 `WindowMenu`。设计期或没有菜单可弹时返回 False。 |
 | `WindowMenuAnchor` | `function: TPoint` | 没有指针位置时菜单挂在哪（屏幕坐标）：显示图标时挂在图标下沿的阅读起始边，否则挂在标题栏阅读起始角的下沿。 |
@@ -110,13 +134,13 @@
 
 点菜单项等于点对应的标题按钮，走的是同一条路：在 `TTyForm` 上就是上面那三个接线，独立使用的标题栏就是你给按钮挂的 `OnClick`。
 
-- **设了 `PopupMenu`，用你的。** 右键、单击图标、Alt+Space 都弹你的菜单。
+- **设了 `PopupMenu`，用你的。** 右键、非 macOS 上单击可见图标或按 Alt+Space 都弹你的菜单。
 - **点在标题栏上的其他窗口化控件上**（菜单栏、主题下拉框之类），标题栏不弹，右键请求照常冒泡到窗体。点在三个标题按钮上、或者标题栏上的图形控件（`TTyLabel` 等）上，算作标题栏本身。
 - **菜单键**（键盘上的菜单键）弹在 `WindowMenuAnchor`。焦点在标题栏上的窗口化控件里时不弹，和右键点在它上面一样，请求照常冒泡到窗体。
 - **Alt+Space**：`TTyForm` 收到 Alt+Space 时弹同一个菜单，和原生窗口一样。Linux 上不少窗口管理器自己占用了这个组合键（GNOME、KDE 的窗口菜单），这时按键先被它们拿走，到不了程序里。
 - **macOS** 上不显示「Alt+F4」，也不接 Alt（Option）+Space：mac 没有这个关窗键，Option+Space 是输入不换行空格。
 
-**从 3.0 升级：右键标题栏不再弹窗体的 `PopupMenu`。** 3.0 的标题栏自己没有菜单，右键请求冒泡到窗体，给窗体设的 `PopupMenu` 在标题栏上也会弹出来。4.0 起标题栏有自己的窗口菜单，右键在标题栏上就到此为止，不再往上冒泡（点在标题栏里的窗口化控件上的除外，见上）。要旧的效果，把窗体的菜单也设给标题栏：`TitleBar.PopupMenu := PopupMenu;`（或在设计器里选标题栏，`PopupMenu` 选同一个菜单）。注意这样一来单击图标和 Alt+Space 也弹这个菜单。
+旧项目如需继续使用窗体的右键菜单，可将 `TitleBar.PopupMenu` 指向该菜单。
 
 ### 图标
 
@@ -130,7 +154,7 @@
 - **跟着变**：给标题栏的 `Icon`、窗体的 `Icon` 或 `Application.Icon` 换图，标题栏马上重画成新图（窗体和程序图标的变化由 `TTyForm` 转告；标题栏放在别的窗体上时，换了窗体图标要自己调一下标题栏的 `HostIconChanged`）。缩放好的图标留着复用，不是每次重画都重新缩放。
 - **尺寸**走主题令牌，逻辑像素，按 DPI 缩放：`--titlebar-icon-size`（图标边长，经典 16、现代 20）、`--titlebar-icon-gap`（图标与标题的间距，经典 6、现代 8）；图标前面的边距沿用 `--titlebar-padding`。图标不会比标题栏高，垂直居中。
 - **让位**：标题文字和标题栏上**对齐的**子控件（`Align = alLeft` 等）一起往后挪出图标的位置。自由放置（`alNone`）的子控件保持你写的坐标，不会被挪动（与 §1「范围说明」一致）——标题栏里放菜单栏又要开图标的话，把菜单栏设成 `alLeft`，参考 `examples/classic/toolwindows`。
-- **鼠标**：单击图标弹窗口菜单，挂在图标正下方；菜单开着时再单击图标只关菜单，不会关了又弹；双击图标关闭窗口（能关闭时）。图标不属于拖动区，按在图标上不会拖动窗口，双击图标也不会最大化或卷起。
+- 图标手势见上文的分栏规则。Windows 和 Linux 上，菜单展开时再单击图标只会收起菜单。
 - **右到左**：图标随整条栏镜像到右边，菜单挂在图标的右下角。
 - `ShowIcon = False` 时布局与没有这个功能时逐像素一致（`TyTitleBarLayoutFor` 收到的图标尺寸为 0，就是原来的 `TyCaptionLayoutFor`）。
 
@@ -233,7 +257,7 @@ macOS 上 `TTyForm` 是带标题栏的系统窗口，红黄绿按钮由系统画
 ### 配合 TTyForm（推荐方式）
 
 ```pascal
-// 窗体继承自 TTyForm，标题栏通过只读 TitleBar 属性访问，由窗体负责创建与管理。
+// 在设计器中把 TitleBar 指向一条 TTyTitleBar。
 type
   TMainForm = class(TTyForm)
   end;
@@ -273,10 +297,10 @@ end;
 
 ## 7. 注意事项
 
-1. **由 TTyForm 管理：** 作为 `TTyForm` 子组件时，`TitleBar` 的 `Parent` 是窗体、`Align = alTop`；不要手动重设其 `Parent`。通过窗体只读 `TitleBar` 属性访问它。
+1. 主栏通过窗体的 `TitleBar` 属性指定，可以放在窗体的子容器内。
 2. **按钮宽度可配：** `ButtonWidth` 现为 published 属性（默认 46）；写入后自动重排按钮并刷新右侧内缩，无需子类化。
 3. **Caption 与窗体 Caption 不同步：** `TTyTitleBar.Caption` 与窗体 `Caption` 是独立属性，修改窗体 `Caption` 不会自动更新标题栏，需手动赋值 `TitleBar.Caption := Caption`。
 4. **子按钮 StyleClass 自动设置：** 三个 `TTyCaptionButton` 子控件的 `StyleClass` 由其 `Kind` 属性自动设置（`'min'`、`'max'`/`'restore'`、`'close'`），无需手动干预。
 5. **设计期皮肤未换肤：** 与全库一致，标题栏自绘**皮肤**在 Lazarus 设计器中以内置默认外观呈现（设计器无运行期主题），布局/几何则是 WYSIWYG 的。详见 [ttyform.md](ttyform.md) 第 6 节。
-6. **macOS 的设计期与运行期：** 设计器里标题栏显示的是自己的三个按钮，没有系统按钮的槽位；运行时（`MacTrafficLights = True`）换成窗口的红黄绿按钮，标题和左侧子控件会右移一个槽位的宽度。在 macOS 上布置靠左的标题栏子控件时，留意运行时这段位移。
+6. **macOS 的设计期与运行期：** 设计器里只有主栏或独立栏显示自己的按钮，没有系统按钮的槽位；运行时（`MacTrafficLights = True`）换成窗口的红黄绿按钮，标题和左侧子控件会右移一个槽位的宽度。在 macOS 上布置靠左的标题栏子控件时，留意运行时这段位移。
 7. **窗体放进页签时：** 标题栏所在的 `TTyForm` 被放到另一个控件上（嵌入）时，标题栏只是一个标题条：拖不动、顶边不缩放、双击没有反应，最小化和最大化按钮隐藏，关闭按钮调用窗体的 `Close`；它从不作用到宿主窗口。窗体拿下来变回窗口后一切恢复。见 [ttyform.md](ttyform.md) 第 9 节。

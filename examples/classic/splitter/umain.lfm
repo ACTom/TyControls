@@ -1,67 +1,52 @@
 object MainForm: TMainForm
   Left = 0
-  Height = 520
+  Height = 540
   Top = 0
-  Width = 760
+  Width = 1040
   Caption = 'Splitter example'
-  ClientHeight = 520
-  ClientWidth = 760
+  ClientHeight = 540
+  ClientWidth = 1040
+  Constraints.MinHeight = 360
+  Constraints.MinWidth = 900
   Position = poScreenCenter
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
   TitleBar = Bar
-  object Bar: TTyTitleBar
-    Left = 0
-    Height = 34
-    Top = 0
-    Width = 760
-    Align = alTop
-    Caption = 'Splitter  · TyControls'
-    TitleAlignment = taLeftJustify
-    object DarkSwitch: TTyToggleSwitch
-      Left = 412
-      Height = 24
-      Top = 5
-      Width = 74
-      Anchors = [akTop, akRight]
-      Caption = 'Dark'
-      OnChange = DarkSwitchChange
-    end
-    object ThemeCombo: TTyComboBox
-      Left = 494
-      Height = 26
-      Top = 4
-      Width = 120
-      Anchors = [akTop, akRight]
-      OnChange = ThemeComboChange
-    end
-  end
   object LblStatus: TTyLabel
     Left = 0
-    Height = 30
-    Top = 490
-    Width = 760
+    Height = 34
+    Top = 506
+    Width = 1040
     Align = alBottom
     Alignment = taCenter
-    Caption = 'Drag any splitter · OnCanResize caps a pane at 400 px · the top band only resizes on mouse-up (rsLine)'
+    Caption = 'Drag either title bar to move the window. Double-click to maximize or restore. Right-click for the window menu.'
   end
   object ClientHost: TTyPanel
     Left = 0
-    Height = 456
-    Top = 34
-    Width = 760
+    Height = 506
+    Top = 0
+    Width = 1040
     Align = alClient
     object LeftPanel: TTyPanel
       Left = 0
-      Height = 456
+      Height = 506
       Top = 0
-      Width = 220
+      Width = 238
       Align = alLeft
       Caption = 'Left column (alLeft)'
+      object SideBar: TTyTitleBar
+        Left = 0
+        Height = 34
+        Top = 0
+        Width = 238
+        Align = alTop
+        Caption = 'Workspace'
+        ShowIcon = True
+      end
     end
     object VSplit: TTySplitter
-      Left = 220
-      Height = 456
+      Left = 238
+      Height = 506
       Top = 0
       Width = 6
       Align = alLeft
@@ -70,58 +55,110 @@ object MainForm: TMainForm
       OnCanResize = HandleCanResize
       OnMoved = HandleMoved
     end
-    object RightHost: TTyPanel
-      Left = 226
-      Height = 456
+    object RightPane: TTyPanel
+      Left = 244
+      Height = 506
       Top = 0
-      Width = 348
+      Width = 796
       Align = alClient
-      object TopPanel: TTyPanel
+      object Bar: TTyTitleBar
         Left = 0
-        Height = 200
+        Height = 34
         Top = 0
-        Width = 348
+        Width = 796
         Align = alTop
-        Caption = 'Top band (alTop) · rsLine: lands on mouse-up'
+        Caption = 'Splitter  · TyControls'
+        TitleAlignment = taCenter
+        object SidebarButton: TTyButton
+          Left = 8
+          Height = 26
+          Top = 4
+          Width = 106
+          Align = alLeft
+          BorderSpacing.Around = 3
+          Caption = 'Hide sidebar'
+          OnClick = ToggleSidebar
+        end
+        object DarkSwitch: TTyToggleSwitch
+          Left = 432
+          Height = 26
+          Top = 4
+          Width = 78
+          Align = alRight
+          BorderSpacing.Around = 3
+          Caption = 'Dark'
+          OnChange = DarkSwitchChange
+        end
+        object ThemeCombo: TTyComboBox
+          Left = 518
+          Height = 26
+          Top = 4
+          Width = 126
+          Align = alRight
+          BorderSpacing.Around = 3
+          OnChange = ThemeComboChange
+        end
       end
-      object HSplit: TTySplitter
+      object RightBody: TTyPanel
         Left = 0
-        Height = 6
-        Top = 200
-        Width = 348
-        Align = alTop
-        MinSize = 80
-        ResizeStyle = rsLine
-        OnCanResize = HandleCanResize
-        OnMoved = HandleMoved
-      end
-      object BottomPanel: TTyPanel
-        Left = 0
-        Height = 250
-        Top = 206
-        Width = 348
+        Height = 472
+        Top = 34
+        Width = 796
         Align = alClient
-        Caption = 'Bottom band (alClient)'
+        object RightHost: TTyPanel
+          Left = 0
+          Height = 472
+          Top = 0
+          Width = 610
+          Align = alClient
+          object TopPanel: TTyPanel
+            Left = 0
+            Height = 204
+            Top = 0
+            Width = 610
+            Align = alTop
+            Caption = 'Top band (alTop) · rsLine: lands on mouse-up'
+          end
+          object HSplit: TTySplitter
+            Left = 0
+            Height = 6
+            Top = 204
+            Width = 610
+            Align = alTop
+            MinSize = 80
+            ResizeStyle = rsLine
+            OnCanResize = HandleCanResize
+            OnMoved = HandleMoved
+          end
+          object BottomPanel: TTyPanel
+            Left = 0
+            Height = 262
+            Top = 210
+            Width = 610
+            Align = alClient
+            Caption = 'Bottom band (alClient)'
+          end
+        end
+        object InspectorPanel: TTyPanel
+          Left = 616
+          Height = 472
+          Top = 0
+          Width = 180
+          Align = alRight
+          Caption = 'Inspector (alRight)'
+        end
+        object RSplit: TTySplitter
+          Left = 610
+          Height = 472
+          Top = 0
+          Width = 6
+          Align = alRight
+          MinSize = 100
+          ResizeStyle = rsUpdate
+          OnCanResize = HandleCanResize
+          OnMoved = HandleMoved
+        end
       end
-    end
-    object InspectorPanel: TTyPanel
-      Left = 580
-      Height = 456
-      Top = 0
-      Width = 180
-      Align = alRight
-      Caption = 'Inspector (alRight)'
-    end
-    object RSplit: TTySplitter
-      Left = 574
-      Height = 456
-      Top = 0
-      Width = 6
-      Align = alRight
-      MinSize = 100
-      ResizeStyle = rsUpdate
-      OnCanResize = HandleCanResize
-      OnMoved = HandleMoved
     end
   end
 end
