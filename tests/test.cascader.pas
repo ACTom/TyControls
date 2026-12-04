@@ -99,6 +99,7 @@ type
     procedure TestSetPathFiresOnChangeOnceAndReassignIsSilent;
     procedure TestSetPathNormalisesABadPath;
     procedure TestEditingNodesRevalidatesTheSelectionSilently;
+    procedure TestNestedBatchesValidateDeepEditsOnlyAtTheEnd;
     procedure TestSelectByTextSelectsAndRejects;
     procedure TestButtonRectFollowsTheThemeMetric;
     procedure TestTextRectStopsAtTheButton;
@@ -993,6 +994,64 @@ begin
   finally
     C.Free;
   end;
+end;
+
+type
+  TCascaderBatchProbe = class(TTyCascader)
+  public
+    Refreshes: Integer;
+    procedure Invalidate; override;
+  end;
+
+procedure TCascaderBatchProbe.Invalidate;
+begin
+  Inc(Refreshes);
+  inherited;
+end;
+
+procedure TTyCascaderControlTest.TestNestedBatchesValidateDeepEditsOnlyAtTheEnd;
+var
+  C: TCascaderBatchProbe;
+  P: TTyCascaderPanel;
+  Leaves: TTyCascaderNodes;
+begin
+  C := TCascaderBatchProbe.Create(FForm);
+  C.Parent := FForm;
+  C.Controller := FCtl;
+  BuildFixture(C.Nodes);
+  Leaves := C.Nodes[0].Children[0].Children;
+  C.Path := Pth([0, 0, 1]);
+  C.OnChange := @HandleChange;
+  P := BoundPanel(C, 300, 120);
+  C.Refreshes := 0;
+  C.BeginUpdate;
+  try
+    C.BeginUpdate;
+    try
+      Leaves.Delete(1);
+      Leaves.AddNode('replacement');
+    finally
+      C.EndUpdate;
+    end;
+    AssertEquals('inner batch left the draft alone', '0,0,1', PathText(P.Path));
+    AssertEquals('no intermediate refreshes', 0, C.Refreshes);
+  finally
+    C.EndUpdate;
+  end;
+  AssertEquals('one final refresh', 1, C.Refreshes);
+  AssertEquals('the replacement kept its path', 'replacement', C.SelectedNode.Caption);
+  AssertEquals('the open draft still points to that slot', '0,0,1', PathText(P.Path));
+  C.Nodes.BeginUpdate;
+  try
+    Leaves.Delete(1);
+    C.Nodes.AddNode('another root');
+  finally
+    C.Nodes.EndUpdate;
+  end;
+  AssertEquals('invalid path trimmed', '0,0', PathText(C.Path));
+  AssertEquals('invalid draft trimmed', '0,0', PathText(P.Path));
+  AssertEquals('one refresh for the root collection batch', 2, C.Refreshes);
+  AssertEquals('node edits stay silent', 0, FChanged);
 end;
 
 procedure TTyCascaderControlTest.TestEditingNodesRevalidatesTheSelectionSilently;

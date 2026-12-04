@@ -131,7 +131,6 @@ type
   protected
     function GetOwner: TPersistent; override;
     procedure Update(AItem: TCollectionItem); override;
-    procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
     { Bubble a change to the ROOT list and fire its OnChange there. A sub-list has no hook
       of its own: the control only ever wires the root, so a caption edited four levels down
       still reaches it. }
@@ -513,6 +512,10 @@ type
     function DroppedDown: Boolean;
     { Clear the selection (Path := []). Fires OnChange when something was selected. }
     procedure Clear;
+    { Batch edits at any depth. The outermost EndUpdate revalidates both the
+      selected path and the popup draft against the completed tree. }
+    procedure BeginUpdate;
+    procedure EndUpdate;
     { The node Path selects, or nil when nothing is. }
     function SelectedNode: TTyCascaderNode;
     { How many levels are selected. }
@@ -733,6 +736,9 @@ procedure TTyCascaderNodes.DoNodesChanged;
 var
   up: TPersistent;
 begin
+  // A descendant's Update can reach a parent that is still batching.
+  // Its outermost TCollection.EndUpdate will propagate the change.
+  if UpdateCount > 0 then Exit;
   // Walk to the ROOT list and fire there. Only the root carries a hook (the control wires
   // exactly one), so a caption edited four levels down still reaches the repaint.
   up := FOwner;
@@ -748,13 +754,9 @@ end;
 procedure TTyCascaderNodes.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
-  DoNodesChanged;   // a property of some node changed
-end;
-
-procedure TTyCascaderNodes.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
-begin
-  inherited Notify(AItem, AAction);
-  DoNodesChanged;   // an option was added / removed
+  // Update also runs after insertion or removal. Notify runs inside the
+  // mutation, even in a batch, when paths can still be temporarily invalid.
+  DoNodesChanged;
 end;
 
 { --- pure rules: paths and columns ---------------------------------------------------- }
@@ -1826,6 +1828,16 @@ end;
 procedure TTyCustomCascader.SetNodes(AValue: TTyCascaderNodes);
 begin
   FNodes.Assign(AValue);   // fires NodesChanged
+end;
+
+procedure TTyCustomCascader.BeginUpdate;
+begin
+  FNodes.BeginUpdate;
+end;
+
+procedure TTyCustomCascader.EndUpdate;
+begin
+  if FNodes.UpdateCount > 0 then FNodes.EndUpdate;
 end;
 
 procedure TTyCustomCascader.NodesChanged(Sender: TObject);
