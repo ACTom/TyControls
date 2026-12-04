@@ -58,7 +58,17 @@ uses tyControls.ListGroupPanel;
 :root { --listgroup-item-indent: 8px; }
 ```
 
-也可以只给一个面板设置 `Panel.StyleOverride := '--listgroup-item-indent: 8px;';`。这两个变量都可在 `StyleOverride` 中覆盖。内置主题用 `--pad-group-header` 设置两级共用的内边距。要分别调整，可设置 `TyListGroupHeader` 和 `TyListGroupItem` 的 `padding`。
+**只改一个面板**时，在对象查看器里选中该面板，打开它的 `StyleOverride`，直接填写声明。
+
+```css
+--listgroup-item-indent: 0px;
+```
+
+等效的代码是 `Panel.StyleOverride := '--listgroup-item-indent: 0px;';`。控件的 `StyleOverride` 不接受选择器或花括号。写在主题或控制器的 `StyleOverride` 中时，把变量放在 `:root` 下。写在 `TyListGroupPanel { … }` 中的变量不会参与缩进计算。
+
+在默认设置下，缩进为零时子项和分隔线仍从 20px 开始。要与 14px 处的组标题对齐，可再加一行 `--listgroup-item-inset: 0px;`，这也会取消选中背景两侧的内缩。内置主题用 `--pad-group-header` 设置两级共用的内边距。要分别调整，可设置 `TyListGroupHeader` 和 `TyListGroupItem` 的 `padding`。
+
+`v3.0.4` 只从控制器读取这两个缩进变量。若主题生效而单个面板不生效，确认项目使用的是包含 `08711565`（3.0）或 `9ece5be7`（4.0）的源码，并重新编译控件包和项目。
 
 **其他尺寸**均为逻辑像素。展开标记的槽宽由 `--listgroup-chevron-size` 控制，默认 14，标记大小取 `--glyph-chevron-size`。图标大小 `--listgroup-icon-size` 默认 16，图标与文字的间距 `--listgroup-icon-gap` 默认 6。行高优先读取 `StyleOverride`，其次是显式设置的 `HeaderHeight` 或 `ItemHeight`，再取主题中的 `--listgroup-header-height` 或 `--listgroup-item-height`。
 

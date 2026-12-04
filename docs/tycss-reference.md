@@ -237,7 +237,13 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 这一条不起作用,沿用主题的值。取值是词的令牌,值如果只是一个引用(`var(--x)` 或 `--x`),
 读到的是它指向的值;指不到东西时同样沿用主题的值。
 
-目前按控件读令牌的是:`TTyListView`(含 `TTyShellListView`)读的全部尺寸令牌,即
+`TTyListGroupPanel` 支持在控件的 `StyleOverride` 中直接写 `--listgroup-item-indent: 0px;`，
+无需选择器或花括号。也可覆盖 `--listgroup-item-inset`、`--listgroup-header-height`、
+`--listgroup-item-height` 和 `--listgroup-separator-height`。主题或控制器的 `StyleOverride`
+用 `:root` 设置这些变量。`TyListGroupPanel { … }` 中的变量不参与这些尺寸的计算。
+见[列表分组面板](controls/listgrouppanel.md)。
+
+同样支持按控件设置的令牌包括 `TTyListView`（含 `TTyShellListView`）使用的全部尺寸令牌，即
 `--listview-*`、`--row-height` 和 `--scrollbar-size`;`TTyTreeView`(含 `TTyShellTreeView`)的
 `--treeview-margin`、`--treeview-icon-gap` 和 §3.5 的四个树线令牌;`TTyMemo` 的 `--memo-tab-size`;
 `TTyTabSet` 和 `TTyPageControl` 的关闭按钮令牌(§3.8);`TTyToolBar` 的 `--toolbar-icon-size`(§3.9);
