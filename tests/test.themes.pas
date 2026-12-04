@@ -240,18 +240,9 @@ begin
 end;
 
 procedure TTestThemes.TestToolRuleAlphaReachesEveryBuiltinInBothModes;
-{ The declaration is worth nothing to a SKIN unless the skin can see it. It is declared in
-  the base :root ONLY, and RebuildMergedVars seeds the merged set from the base layer before
-  the user :root and the active @mode overlay it — so every built-in should read the same 50
-  in both modes without restating it. This sweep proves that inheritance instead of assuming
-  it; without it, "a skin can retune the rule" would be a claim about a code path nothing
-  exercises across the shipped skins.
-
-  It pins TODAY'S truth: no shipped skin overrides the token, so all 17 x 2 inherit 50. That
-  is deliberate rather than lazy — the first skin to retune it SHOULD have to come here, the
-  way a deliberate alias divergence has to enter ALIAS_EXEMPTIONS. What must not happen is a
-  retune landing by accident, or a theme setting a value the length parser cannot read (which
-  fails SILENTLY back to the control constant and looks like nothing happened).
+{ Each built-in declares the opacity shared by tool rules and the list-group separator's
+  default ink. Check the effective value in both modes to catch an accidental override or
+  a value the length parser cannot read.
 
   If you are that first skin: docs/controls/toolbar.md names office/macos/aero/ubuntu as the
   four whose dark fallback is thin and explains what they would each need. Relax this to a

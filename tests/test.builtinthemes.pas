@@ -27,6 +27,7 @@ type
     procedure TestNamesCountAndContents;
     procedure TestAllBuiltinsLoad;
     procedure TestAllBuiltinsDrawGapControls;
+    procedure TestBuiltinNavigationAndDialogRulesAreExplicit;
     procedure TestEveryBuiltinCarriesTheEmbeddedEditVariant;
     procedure TestDraculaPalette;
     procedure TestNordPalette;
@@ -46,6 +47,8 @@ type
     procedure TestAeroTabRampIsOneColdFamilyInBothModes;
   end;
 implementation
+
+uses tyControls.Css.Parser;
 
 function ThemesPath(const AName: string): string;
 begin
@@ -162,6 +165,66 @@ begin
       s := m.ResolveStyle('TyButton', '', []);
       AssertTrue(n[i] + ' dark has bg', tpBackground in s.Present);
     finally m.Free; end;
+  end;
+end;
+
+{ Inspect the selected theme on its own. ResolveStyle and Metric can both
+  return values from the base layer when a skin omits a rule or token. }
+procedure TBuiltinThemesTest.TestBuiltinNavigationAndDialogRulesAreExplicit;
+const
+  Keys: array[0..14] of string = (
+    'TyListGroupPanel', 'TyListGroupHeader', 'TyListGroupItem', 'TyListGroupSeparator',
+    'TyToolSeparator', 'TyPageControl', 'TyTabSheet', 'TyTabSet', 'TyTab', 'TyTabClose',
+    'TyPopover', 'TyPopoverTitle', 'TyForm', 'TyTitleBar', 'TyCaptionButton');
+  Metrics: array[0..17] of string = (
+    'listgroup-header-height', 'listgroup-item-height', 'listgroup-item-indent',
+    'listgroup-item-inset', 'listgroup-separator-height', 'listgroup-chevron-size',
+    'listgroup-icon-size', 'listgroup-icon-gap', 'about-width', 'about-title-size',
+    'about-icon-size', 'about-overview-height', 'about-details-height',
+    'popover-arrow-size', 'popover-offset', 'popover-title-gap',
+    'pad-group-header', 'tool-rule-alpha');
+var
+  Names: TStringArray;
+  Parser: TTyCssParser;
+  Sheet: TTyCssStylesheet;
+  I, J: Integer;
+
+  function HasRule(const Key, Variant: string; State: TTyState): Boolean;
+  var
+    R: Integer;
+    Rule: TTyCssRule;
+    Sel: TTyCssSelector;
+  begin
+    for R := 0 to Sheet.Rules.Count - 1 do
+    begin
+      Rule := TTyCssRule(Sheet.Rules[R]);
+      if Length(Rule.Declarations) = 0 then Continue;
+      for Sel in Rule.Selectors do
+        if (Sel.TypeName = Key) and (Sel.Variant = Variant)
+          and ((not Sel.HasState and (State = tysNormal))
+            or (Sel.HasState and (Sel.State = State))) then Exit(True);
+    end;
+    Result := False;
+  end;
+
+begin
+  Names := TyBuiltinThemeNames;
+  for I := 0 to High(Names) do
+  begin
+    Parser := TTyCssParser.Create(TyBuiltinThemeCss(Names[I]));
+    try
+      Sheet := Parser.Parse;
+      try
+        for J := 0 to High(Keys) do
+          AssertTrue(Names[I] + ' ' + Keys[J], HasRule(Keys[J], '', tysNormal));
+        AssertTrue(Names[I] + ' TyListGroupHeader:selected', HasRule('TyListGroupHeader', '', tysSelected));
+        AssertTrue(Names[I] + ' TyListGroupItem:active', HasRule('TyListGroupItem', '', tysActive));
+        AssertTrue(Names[I] + ' TyTab:focus', HasRule('TyTab', '', tysFocused));
+        AssertTrue(Names[I] + ' TyButton.about-link', HasRule('TyButton', 'about-link', tysNormal));
+        for J := 0 to High(Metrics) do
+          AssertTrue(Names[I] + ' --' + Metrics[J], Sheet.RootVars.Values[Metrics[J]] <> '');
+      finally Sheet.Free; end;
+    finally Parser.Free; end;
   end;
 end;
 

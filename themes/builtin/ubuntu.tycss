@@ -189,3 +189,43 @@ TyLabel.on-titlebar, TyCheckBox.on-titlebar, TyToggleSwitch.on-titlebar {
 /* #118: this theme dresses these keys itself, which drops the base layer's :disabled --
    so it is restated here (see light.tycss). */
 TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }
+
+/* Navigation and dialogs share the active palette in both modes. */
+:root {
+  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;
+  --about-overview-height: 416px; --about-details-height: 288px;
+  --listgroup-header-height: 26px; --listgroup-item-height: 24px;
+  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;
+  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;
+  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;
+  --pad-group-header: 0px 14px;
+  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;
+}
+
+TyButton.about-link { border-color: var(--btn-border); }
+TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }
+TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }
+
+TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }
+TyListGroupPanel:disabled { color: var(--muted); }
+TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }
+TyListGroupHeader:hover { color: var(--on-surface); }
+TyListGroupHeader:selected { color: var(--accent); }
+TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }
+TyListGroupItem:hover { background: var(--surface-hover); }
+TyListGroupItem:active { background: var(--selection); color: var(--accent); }
+TyListGroupItem:disabled { color: var(--muted); }
+TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }
+/* The unset color uses TyToolSeparator. The unset width is one device pixel. */
+TyListGroupSeparator { border-style: solid; }
+
+TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }
+TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }
+TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }
+TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }
+TyTabSheet { background: var(--surface); }
+TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }
+TyTab:hover { background: var(--surface-tab-hover); }
+TyTab:active { background: var(--surface); color: var(--accent); }
+TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }
+TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }
