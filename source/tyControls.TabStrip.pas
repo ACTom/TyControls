@@ -285,11 +285,9 @@ type
       still sit on a line — and drops the rest of the box. }
     function HasPageBody: Boolean; virtual;
     function ActiveTabHasFocus: Boolean; virtual;
-    { The page box RenderTo frames, for a strip AW x AH at APPI: the control less the band,
-      pushed back into the band by 1px so the active tab merges into the frame -- which edge
-      follows the band. With no band (TabHeight = 0) the box is the whole control: an overlap
-      there would pull the frame's border off it. One definition for the strip's own paint
-      and for a page container's chrome layer. }
+    function FrameOverlapsTabs: Boolean; virtual;
+    { Shared by the strip's paint and the page's chrome layer. A caption strip or
+      ribbon extends its rail or frame one logical pixel into the tab band. }
     function PageBodyRectAt(AW, AH, APPI: Integer): TRect;
     procedure SetController(AValue: TTyStyleController); override;
     { Drops the Images reference when the list is freed. The setter also registers a
@@ -872,6 +870,11 @@ end;
 function TTyCustomTabStrip.ActiveTabHasFocus: Boolean;
 begin
   Result := False;
+end;
+
+function TTyCustomTabStrip.FrameOverlapsTabs: Boolean;
+begin
+  Result := True;
 end;
 
 procedure TTyCustomTabStrip.EnsureTimer;
@@ -1819,7 +1822,7 @@ begin
   TabH := BandThicknessPx;
   Result := Rect(0, 0, AW, AH);
   InsetForBand(Result);
-  if TabH > 0 then
+  if (TabH > 0) and FrameOverlapsTabs then
     GrowTowardBand(Result, Min(MulDiv(1, APPI, 96), TabH));
 end;
 
@@ -2187,10 +2190,6 @@ begin
     { Fill the content area with the form's photo (image theme) or the opaque parent bg
       (solid) FIRST, so a transparent content surface (e.g. green's ribbon body) shows the
       photo instead of a white hole; DrawFrame's own (possibly transparent) fill goes on top. }
-    { The content frame overlaps the strip by 1px so the active tab merges into it — but with
-      NO strip (TabHeight = 0) that would pull the frame's border off the control. Which
-      EDGE it overlaps follows the band, so a bottom band's frame reaches down and a side
-      band's reaches sideways; at tpTop this is the old `ContentTop := TabH - 1px`. }
     Body := PageBodyRectAt(W, H, APPI);
     if not FillSharpBackdrop(P, Body) then
       TyFillParentBg(Self, P, Body, BoxStyle);

@@ -1088,8 +1088,7 @@ begin
   AssertTrue('precondition: the page sits below the band', pg.Top > 0);
 end;
 
-{ With the band down the left side, the frame's line along it is pushed 1px into the band
-  and its other px lands on the page's first column. }
+{ The page must carry the entire two-pixel border next to the tab band. }
 procedure TChromeHostsTest.TestASideBandKeepsTheFrameOnThePage;
 var
   pc: TTyPageControl;
@@ -1102,6 +1101,8 @@ begin
   try
     AssertTrue('the frame''s line along the band, on the page''s first column',
       IsRed(bmp.GetPixel(0, pg.Height div 2)));
+    AssertTrue('the second column of the frame alongside the band',
+      IsRed(bmp.GetPixel(1, pg.Height div 2)));
     AssertTrue('the far side', IsRed(bmp.GetPixel(pg.Width - 2, pg.Height div 2)));
   finally
     bmp.Free;
