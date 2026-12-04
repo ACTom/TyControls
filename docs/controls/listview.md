@@ -106,7 +106,27 @@ end;
 
 **③ 后代重写** —— `TTyShellListView` 走的就是这条:override `GetItemCount` + `GetItemText` 即可,不需要接口、不需要事件。
 
-> **虚拟模式的失效防护:** 控件观察不到你改自己的存储。改完 `ItemCount` 或底层数据后**必须调 `ItemsChanged`**,它会重设内部数组长度、把 `ItemIndex` / 锚点钳回范围、按需重排。绘制与命中对越界索引一律防御性钳制,不会崩,但选中状态可能已经不是你想要的。批量修改用 `BeginUpdate` / `EndUpdate` 包住。
+虚拟模式下，改变 `ItemCount` 会通知控件。行数不变而底层数据变动时，调用 `LV.ItemsChanged`，或用 `LV.BeginUpdate` / `LV.EndUpdate` 包住修改。控件会调整内部数组长度、把焦点和锚点限制在有效范围内，并按需重排。虚拟行的选择按索引保存，数据换位后需要应用自行恢复选择。
+
+### 批量更新
+
+同时修改行、列、分组或排序时，用 `LV.BeginUpdate`，在 `finally` 中调用 `LV.EndUpdate`。可以嵌套。最外层结束时，控件统一整理行顺序、调整表头和滚动条，再请求重绘。
+
+```pascal
+LV.BeginUpdate;
+try
+  LV.Columns.Add.Text := '文件名';
+  for i := 0 to Files.Count - 1 do
+    LV.Items.Add.Caption := Files[i];
+  LV.SortColumn := 0;
+finally
+  LV.EndUpdate;
+end;
+```
+
+- 只改内置行时，也可用 `LV.Items.BeginUpdate` / `LV.Items.EndUpdate`。增删、移动后，焦点和选择跟随仍在集合中的行。逐行的 `OnInsert` 和 `OnDeletion` 仍立即触发，删除回调中仍能读取 `Items[AIndex].Data`。
+- 只改分组时，可以用 `LV.Groups.BeginUpdate` / `LV.Groups.EndUpdate`。批量改列请用控件级的 `LV.BeginUpdate`。单独使用 `LV.Columns.BeginUpdate` 会暂存列位置和宽度设置，表头仍可能多次请求重绘。
+- 批量期间主动绘制或做命中测试时，控件会按当前数据提前计算显示顺序和布局。
 
 ---
 
