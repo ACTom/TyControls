@@ -22,7 +22,7 @@
 | 外框 typeKey | `TyListGroupPanel`（**自有**：背景+边框+圆角） |
 | 分组标题 typeKey | `TyListGroupHeader`（自己的键） |
 | 条目行 typeKey | `TyListGroupItem`（自己的键） |
-| 分隔线 typeKey | `TyToolSeparator`（共用工具栏分隔线颜色） |
+| 分隔线 typeKey | `TyListGroupSeparator`（未指定线色时沿用 `TyToolSeparator`） |
 | 基类 | `TTyCustomControl`（→ `TCustomControl`，windowed，可获取焦点/鼠标捕获） |
 | 默认尺寸 | 200 × 260（逻辑像素） |
 | 默认标题栏高度 | 26 逻辑像素（常量 `TyListGroupDefaultHeaderHeight`；被 `--listgroup-header-height` 覆盖） |
@@ -32,14 +32,14 @@
 uses tyControls.ListGroupPanel;
 ```
 
-**三个键全部是自己的**：早期版本里,分组标题/条目行借了 `TyTreeHeaderSection` / `TyListItem`——但这两个键**同时被 `TTyTreeView` / `TTyListView` 的列头/行用着**，导致想给侧边导航换装就会毁掉数据控件的列头,侧边栏的观感**主题根本够不着**。那两个已经拆开了;剩下的**外框**直到本次才拆:它从前返回 `'TyPanel'`,于是"行能调、承载行的侧边栏本身调不了"——`TyPanel { border-radius }` 会把导航栏像卡片一样抠圆,而"贴边、无圆角"这句话无处可说。现在三层各有其名:
+外框、分组标题、条目和组内分隔线各有独立的选择器。
 
 | 视觉元素 | typeKey | 用到的状态 |
 |----------|---------|-----------|
 | 控件外框（背景/边框/圆角，即侧边栏的底） | `TyListGroupPanel` | — |
 | 分组标题（**仅当设了 `background` 才填底**；右侧 chevron 取其 `TextColor`；可选左侧图标） | `TyListGroupHeader` | `:hover` / `:selected`（该分组**已展开**） |
 | 条目行（选中态画成**内缩圆角药丸**，非满宽色条；可选左侧图标） | `TyListGroupItem` | `:hover` / `:active`（**选中**） / `:disabled` |
-| 条目分隔线 | `TyToolSeparator` | 常态 / `:disabled` |
+| 条目分隔线 | `TyListGroupSeparator` | 常态 / `:disabled` |
 
 **关键设计**：分组标题**不设 `background` = 无底色带**(现代侧边栏的样子,不是默认灰带);选中条目的**内缩量与圆角由主题驱动**——控件负责内缩+抠圆角,`--listgroup-item-inset` 定内缩、`border-radius` 定圆角、`background` 定色。所有颜色/尺寸均主题驱动,控件代码中**无硬编码**。
 
@@ -47,7 +47,17 @@ uses tyControls.ListGroupPanel;
 
 **尺寸令牌**(均可选,未设走兜底常量/已发布属性):`--listgroup-header-height`、`--listgroup-item-height`、`--listgroup-chevron-size`(14,chevron 所在方槽的边长;chevron 本身是全库统一的展开标记,大小取 `--glyph-chevron-size`)、`--listgroup-icon-size`(16)、`--listgroup-icon-gap`(6)、`--listgroup-item-inset`(4)。高度令牌**优先于**已发布的 `HeaderHeight`/`ItemHeight`——"行距留白"是皮肤的决定,单实例仍可覆盖。
 
-分隔行的高度由 `--listgroup-separator-height` 控制，默认 8 逻辑像素。横线在行内垂直居中，左端与同级条目的图标槽对齐，无图标时与文字起点对齐，右端与条目内容区的右边缘对齐。两端都计入 `--listgroup-item-inset` 和 `TyListGroupItem` 的左右内边距，左端还计入 `--listgroup-item-indent`。折叠成图标栏时，横线与居中的图标槽等宽。横线使用 `TyToolSeparator` 的边框色。边框透明时，改用该样式的文字色和 `--tool-rule-alpha` 透明度。
+分隔行的高度由 `--listgroup-separator-height` 控制，默认 8 逻辑像素。横线在行内垂直居中，左端与同级条目的图标槽对齐，无图标时与文字起点对齐，右端与条目内容区的右边缘对齐。两端都计入 `--listgroup-item-inset` 和 `TyListGroupItem` 的左右内边距，左端还计入 `--listgroup-item-indent`。折叠成图标栏时，横线与居中的图标槽等宽。
+
+`TyListGroupSeparator` 只影响组内分隔线。线色和粗细可以分别设置，也可以用 `TyListGroupSeparator.nav` 限定到 `StyleClass = 'nav'` 的列表。
+
+```css
+TyListGroupSeparator { border-color: var(--accent); border-width: 2px; }
+```
+
+- 未设置 `border-color` 时，沿用 `TyToolSeparator` 的边框色。工具栏边框透明时，沿用其文字色和 `--tool-rule-alpha`。
+- 未设置 `border-width` 时，线宽始终为 1 个设备像素。显式设置的宽度随 DPI 缩放，最大不超过分隔行高度。
+- 将 `border-color` 设为 `transparent`、`border-width` 设为 `0` 或 `border-style` 设为 `none` 可隐藏横线并保留行高。
 
 chevron 三角、图标槽和药丸的内缩由上表中的样式和 `--listgroup-*` 尺寸令牌控制。外框键 `TyListGroupPanel` 在内置主题里与 `TyPanel` 等键写在同一条规则中(取值相同、名字独立),所以默认观感不变;第三方主题若只覆盖了 `TyPanel`,需要补上 `TyListGroupPanel`(主题层按 typeKey 全有全无地回落)。要让侧边栏贴边平铺,写 `TyListGroupPanel { border-radius: 0px; border-width: 0px; }`。
 

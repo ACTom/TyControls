@@ -588,7 +588,7 @@ begin
 end;
 
 const
-  GGRID: array[0..205] of string = (
+  GGRID: array[0..206] of string = (
     'TyForm|', 'TyButton|', 'TyButton|primary', 'TyButton|danger', 'TyLabel|',
     'TyEdit|', 'TyCheckBox|', 'TyRadioButton|', 'TyPanel|', 'TyComboBox|',
     'TyScrollBar|', 'TyScrollThumb|', 'TyTitleBar|', 'TyCaptionButton|',
@@ -622,7 +622,7 @@ const
     'TyGridFixed|', 'TyGridHeader|', 'TyGridHeaderGroup|', 'TyGridHeaderSection|',
     'TyGridHyperlink|', 'TyGridIndicator|', 'TyGridLine|', 'TyGridProgress|',
     'TyGridProgressFill|', 'TyGridRating|', 'TyGridRatingEmpty|', 'TyGridSelection|',
-    'TyGridSelectionFrame|', 'TyListGroupHeader|', 'TyListGroupItem|', 'TyNotification|',
+    'TyGridSelectionFrame|', 'TyListGroupHeader|', 'TyListGroupItem|', 'TyListGroupSeparator|', 'TyNotification|',
     'TyNotificationClose|', 'TyPagination|', 'TyPaginationItem|', 'TyPopover|',
     'TyPopoverTitle|', 'TySegmented|', 'TySegmentedItem|', 'TySteps|',
     'TyStepsConnector|', 'TyStepsItem|', 'TyTag|', 'TyTagClose|',

@@ -668,6 +668,11 @@ TyListGroupItem||1 => pres[0,1,4,5,7,] bg=k1/FFF5F5F5 ut=0 txt=FF1F2937 bd=00000
 TyListGroupItem||2 => pres[0,1,4,5,7,] bg=k1/4C3B82F6 ut=0 txt=FF3B82F6 bd=00000000/0/0 rad=6/6,6,6,6 pad=14,0,14,0 fnt=/9/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
 TyListGroupItem||3 => pres[1,4,5,7,] bg=k0 ut=0 txt=FF1F2937 bd=00000000/0/0 rad=6/6,6,6,6 pad=14,0,14,0 fnt=/9/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
 TyListGroupItem||4 => pres[1,4,5,7,] bg=k0 ut=0 txt=801F2937 bd=00000000/0/0 rad=6/6,6,6,6 pad=14,0,14,0 fnt=/9/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
+TyListGroupSeparator||0 => pres[11,] bg=k0 ut=0 txt=00000000 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
+TyListGroupSeparator||1 => pres[11,] bg=k0 ut=0 txt=00000000 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
+TyListGroupSeparator||2 => pres[11,] bg=k0 ut=0 txt=00000000 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
+TyListGroupSeparator||3 => pres[11,] bg=k0 ut=0 txt=00000000 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
+TyListGroupSeparator||4 => pres[11,] bg=k0 ut=0 txt=00000000 bd=00000000/0/0 rad=0/0,0,0,0 pad=0,0,0,0 fnt=/0/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
 TyNotification||0 => pres[0,1,2,3,4,5,7,] bg=k1/FFFFFFFF ut=0 txt=FF1F2937 bd=FFD1D5DB/1/0 rad=6/6,6,6,6 pad=14,12,14,12 fnt=/9/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
 TyNotification||1 => pres[0,1,2,3,4,5,7,] bg=k1/FFFFFFFF ut=0 txt=FF1F2937 bd=FFBCC0C5/1/0 rad=6/6,6,6,6 pad=14,12,14,12 fnt=/9/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0
 TyNotification||2 => pres[0,1,2,3,4,5,7,] bg=k1/FFFFFFFF ut=0 txt=FF1F2937 bd=FFD1D5DB/1/0 rad=6/6,6,6,6 pad=14,12,14,12 fnt=/9/0 op=1000 sh=00000000/0/0,0 ol=00000000/0/0

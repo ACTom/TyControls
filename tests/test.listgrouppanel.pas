@@ -48,6 +48,7 @@ type
     procedure TestSeparatorTakesSpaceWithoutTakingClicks;
     procedure TestKeyboardSkipsSeparators;
     procedure TestSeparatorAlignsWithItemContent;
+    procedure TestSeparatorStyleOverridesColorAndWidthIndependently;
     procedure TestSeparatorUsesThemedRuleInIconRail;
     procedure TestRailCharTakesTheFirstGlyph;
     procedure TestCollapsedGroupHasNoItemHits;
@@ -1165,6 +1166,56 @@ begin
     // Leading inset + padding + child indent. The trailing edge has no indent.
     CheckRule(96, 48, 30, 186);
     CheckRule(144, 72, 45, 179);
+  finally
+    Bmp.Free;
+  end;
+end;
+
+procedure TTyListGroupPanelTest.TestSeparatorStyleOverridesColorAndWidthIndependently;
+var
+  P: TPanelAccess;
+  Ctl: TTyStyleController;
+  Bmp: TBitmap;
+
+  procedure CheckRule(const Css: string; Ink: TColor; FirstY, LastY: Integer);
+  var
+    Y: Integer;
+    Expected: TColor;
+  begin
+    Ctl.LoadThemeCss(':root { --listgroup-separator-height: 8; }'
+      + 'TyListGroupPanel { background: #FFFFFF; border-width: 0px; }'
+      + 'TyToolSeparator.nav { border: 7px solid #FF0000; }' + Css);
+    P.RenderTo(Bmp.Canvas, Rect(0, 0, Bmp.Width, Bmp.Height), 144);
+    // At 144 PPI the 8px separator occupies rows 30..41 below the 20px header.
+    for Y := 30 to 42 do
+    begin
+      if (Y >= FirstY) and (Y <= LastY) then Expected := Ink else Expected := clWhite;
+      AssertEquals(Format('%s, row %d', [Css, Y]), Expected,
+        ColorToRGB(Bmp.Canvas.Pixels[Bmp.Width div 2, Y]));
+    end;
+  end;
+
+begin
+  Ctl := TTyStyleController.Create(FForm);
+  P := TPanelAccess.Create(FForm);
+  P.Parent := FForm;
+  P.Controller := Ctl;
+  P.StyleClass := 'nav';
+  P.HeaderHeight := 20;
+  P.Groups.Add.Items.Add.Kind := lgikSeparator;
+  Bmp := TBitmap.Create;
+  try
+    Bmp.SetSize(200, 80);
+    CheckRule('', clRed, 36, 36);
+    CheckRule('TyListGroupSeparator { border-color: #0000FF; }', clBlue, 36, 36);
+    CheckRule('TyListGroupSeparator { border-width: 2px; }', clRed, 35, 37);
+    CheckRule('TyListGroupSeparator.nav { border: 20px solid #0000FF; }', clBlue, 30, 41);
+    CheckRule('TyListGroupSeparator { border-width: 0; }', clWhite, 30, 41);
+    CheckRule('TyListGroupSeparator { border-color: transparent; }', clWhite, 30, 41);
+    CheckRule('TyListGroupSeparator { border-style: none; }', clWhite, 30, 41);
+    P.Enabled := False;
+    CheckRule('TyListGroupSeparator.nav:disabled { border: 2px solid #0000FF; }',
+      clBlue, 35, 37);
   finally
     Bmp.Free;
   end;

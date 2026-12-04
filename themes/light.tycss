@@ -1229,6 +1229,8 @@ TyListGroupItem          { color: var(--on-surface); border-radius: var(--radius
 TyListGroupItem:hover    { background: var(--surface-hover); }
 TyListGroupItem:active   { background: var(--selection); color: var(--accent); }   /* selected: soft accent pill */
 TyListGroupItem:disabled { color: var(--muted); }
+/* Omit border-color to keep the TyToolSeparator ink and border-width for a one-device-pixel line. */
+TyListGroupSeparator { border-style: solid; }
 
 /* ── Keys the CODE resolves that this file deliberately does NOT define ─────────────────
    Not drift — each of these is an OPT-IN hook whose painter has an explicit fallback, and

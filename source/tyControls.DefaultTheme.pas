@@ -1262,6 +1262,8 @@ begin
     'TyListGroupItem:hover    { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active   { background: var(--selection); color: var(--accent); }   /* selected: soft accent pill */' + LineEnding +
     'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    '/* Omit border-color to keep the TyToolSeparator ink and border-width for a one-device-pixel line. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
     '' + LineEnding +
     '/* ── Keys the CODE resolves that this file deliberately does NOT define ─────────────────' + LineEnding +
     '   Not drift — each of these is an OPT-IN hook whose painter has an explicit fallback, and' + LineEnding +
