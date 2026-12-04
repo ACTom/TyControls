@@ -41,6 +41,8 @@ type
   end;
 
   TDBGridEventProbe = class(TDBGridProbe)
+  private
+    FNumberRow, FPaintedNumber: Integer;
   public
     { #286: a grid derived from this one may narrow the clip before a cell's host is asked
       (NarrowOn), as TNarrowGrid does in the draw grid's tests; Calls counts the cells
@@ -51,6 +53,7 @@ type
     Narrow: TRect;
     Calls, ClipChanged: Integer;
     function Snapshot: TBGRABitmap;
+    function PaintedNumber(ARow: Integer): Integer;
     procedure IndicatorSlot(out ALeft, ARight: Integer);
     function IndicatorInk: TBGRAPixel;
     function InsertInk: TBGRAPixel;
@@ -63,6 +66,7 @@ type
     procedure Release(const APt: TPoint);
     procedure Hover(ACol, ARow: Integer);
   protected
+    function RowNumberAt(APos: Integer): Integer; override;
     function DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean; override;
   end;
 
@@ -135,6 +139,11 @@ type
     { the indicator }
     procedure TestIndicatorFollowsTheDataSetState;
     procedure TestIndicatorMirrorsRightToLeft;
+    procedure TestRowNumbersFollowTheRecordWindow;
+    procedure TestRowNumbersAfterPrefetch;
+    procedure TestRowNumbersReadPositionOncePerFrame;
+    procedure TestUnavailableRecordNumbersStayBlank;
+    procedure TestRowNumbersShareTheBandWithStatusMarks;
     { multiselect }
     procedure TestPlainClickSelectsTheRecordAlone;
     procedure TestCtrlClickToggles;
@@ -177,10 +186,17 @@ type
 implementation
 
 uses
-  tyControls.StyleModel, test.db.edits;
+  fpjson, fpjsondataset, tyControls.StyleModel, test.db.edits;
 
 type
   TGridAcc = class(TTyCustomGrid);
+
+  TCountingJSON = class(TJSONDataSet)
+  public
+    Reads: Integer;
+    UnknownPosition: Boolean;
+    function GetRecNo: Integer; override;
+  end;
 
 const
   CInk = 90;   // the colour distance from the empty row's pixel that counts as ink
@@ -239,6 +255,21 @@ begin
   finally
     bmp.Free;
   end;
+end;
+
+function TDBGridEventProbe.RowNumberAt(APos: Integer): Integer;
+begin
+  Result := inherited RowNumberAt(APos);
+  if APos = FNumberRow then FPaintedNumber := Result;
+end;
+
+{ Observe the actual numbers requested by the painter. Zero means no number drawn. }
+function TDBGridEventProbe.PaintedNumber(ARow: Integer): Integer;
+begin
+  FNumberRow := ARow;
+  FPaintedNumber := 0;
+  Snapshot.Free;
+  Result := FPaintedNumber;
 end;
 
 function TDBGridEventProbe.DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean;
@@ -695,6 +726,156 @@ begin
   AssertTrue('a mark', k.Count > 0);
   AssertTrue(Format('the triangle turned round, its base on the right (%d / %d)',
     [k.Left, k.Right]), k.Right > (k.Left * 3) div 2);
+end;
+
+procedure TDBGridEventsTest.TestRowNumbersFollowTheRecordWindow;
+var
+  n, active: Integer;
+begin
+  AssertFalse('off by default', FGrid.ShowRowNumbers);
+  AssertEquals('no number', 0, FGrid.PaintedNumber(0));
+  FGrid.ShowRowNumbers := True;
+  AssertEquals('first record', 1, FGrid.PaintedNumber(0));
+  DS.MoveBy(29);
+  n := DS.RecNo;
+  active := FGrid.DataLink.ActiveRecord;
+  AssertTrue('past the first window', n > FGrid.RowCount);
+  AssertEquals('current record', n, FGrid.PaintedNumber(active));
+  AssertEquals('top of this window', n - active, FGrid.PaintedNumber(0));
+  AssertEquals('no cursor movement', n, DS.RecNo);
+  AssertEquals('same active buffer', active, FGrid.DataLink.ActiveRecord);
+  DS.Last;
+  AssertEquals('last record', CFixRowCount, FGrid.PaintedNumber(FGrid.Row));
+  FRows.DS.IndexFieldNames := 'Flag';
+  DS.First;
+  AssertTrue('the order changed', ID <> 1);
+  AssertEquals('position in the new order', 1, FGrid.PaintedNumber(FGrid.Row));
+end;
+
+{ This dataset reports its internal cursor in GetRecNo. Growing the record
+  window can leave that cursor at the end of a prefetch. }
+function TCountingJSON.GetRecNo: Integer;
+begin
+  Inc(Reads);
+  if UnknownPosition then Result := -1
+  else Result := inherited GetRecNo;
+end;
+
+function NewCountingJSON(AOwner: TComponent): TCountingJSON;
+var
+  i: Integer;
+begin
+  Result := TCountingJSON.Create(AOwner);
+  Result.FieldDefs.Add('ID', ftInteger);
+  Result.Rows := TJSONArray.Create;
+  for i := 1 to 100 do
+    Result.Rows.Add(TJSONObject.Create(['ID', i]));
+  Result.Open;
+end;
+
+procedure TDBGridEventsTest.TestRowNumbersAfterPrefetch;
+var
+  table: TCountingJSON;
+begin
+  table := NewCountingJSON(FRows);
+  FRows.Src.DataSet := table;
+  FGrid.ShowRowNumbers := True;
+  FGrid.Height := 550;
+  AssertTrue('larger record window', FGrid.DataLink.BufferCount > 10);
+  AssertEquals('first row is still current', 1, ID);
+  AssertEquals('number the active buffer after prefetch', 1, FGrid.PaintedNumber(0));
+  table.UnknownPosition := True;
+  AssertEquals('unknown RecNo', 0, FGrid.PaintedNumber(0));
+end;
+
+procedure TDBGridEventsTest.TestRowNumbersReadPositionOncePerFrame;
+var
+  table: TCountingJSON;
+  bands: Integer;
+begin
+  table := NewCountingJSON(FRows);
+  FRows.Src.DataSet := table;
+  FGrid.ShowRowNumbers := True;
+  FGrid.Snapshot.Free;
+  bands := TGridAcc(FGrid).CellPaintBands;
+  FGrid.InvalidateRow(1);
+  FGrid.InvalidateRow(5);
+  table.Reads := 0;
+  FGrid.Snapshot.Free;
+  AssertEquals('two separate repaints', bands + 2, TGridAcc(FGrid).CellPaintBands);
+  AssertTrue('at most one RecNo for both bands', table.Reads <= 1);
+end;
+
+procedure TDBGridEventsTest.TestUnavailableRecordNumbersStayBlank;
+var
+  other: TNonSeqDataSet;
+begin
+  FGrid.ShowRowNumbers := True;
+  DS.Edit;
+  AssertEquals('editing an existing record', 1, FGrid.PaintedNumber(FGrid.Row));
+  DS.Cancel;
+  DS.Append;
+  AssertEquals('no position before post', 0, FGrid.PaintedNumber(FGrid.Row));
+  DS.Cancel;
+  FRows.DS.Filtered := True;
+  AssertEquals('filtered positions can have gaps', 0, FGrid.PaintedNumber(0));
+  FRows.DS.Filtered := False;
+  other := TNonSeqDataSet.Create(nil);
+  try
+    FillRowsTable(other);
+    FRows.Src.DataSet := other;
+    AssertEquals('unsequenced dataset', 0, FGrid.PaintedNumber(0));
+  finally
+    FRows.Src.DataSet := FRows.DS;
+    other.Free;
+  end;
+  DS.First;
+  AssertEquals('numbers return on rebind', 1, FGrid.PaintedNumber(0));
+  FGrid.Options := FGrid.Options - [dgIndicator];
+  AssertEquals('no indicator', 0, FGrid.PaintedNumber(0));
+end;
+
+procedure TDBGridEventsTest.TestRowNumbersShareTheBandWithStatusMarks;
+var
+  b: TBGRABitmap;
+  mode: TBiDiMode;
+  i0, i1, x, y, markLeft, markRight, marks, numbers: Integer;
+  r, e: TRect;
+begin
+  FGrid.AutoFillColumns := True;
+  FGrid.ShowRowNumbers := True;
+  for mode in [bdLeftToRight, bdRightToLeft] do
+  begin
+    FForm.BiDiMode := mode;
+    FGrid.IndicatorSlot(i0, i1);
+    AssertTrue('extra room for digits', i1 - i0 > TyDBGridIndicatorWidth);
+    AssertEquals('auto-fill leaves room for numbers',
+      FGrid.ClientWidth - FGrid.VScrollBar.Width - (i1 - i0), FGrid.Columns.TotalWidth);
+    if mode = bdLeftToRight then markLeft := i0
+    else markLeft := i1 - TyDBGridIndicatorWidth;
+    markRight := markLeft + TyDBGridIndicatorWidth;
+    b := FGrid.Snapshot;
+    try
+      { Compare the current record with the next. Both the status mark and the
+        number should differ, each in its own part of the indicator band. }
+      r := FGrid.CellRect(0, 0);
+      e := FGrid.CellRect(0, 1);
+      marks := 0;
+      numbers := 0;
+      for y := 0 to r.Bottom - r.Top - 1 do
+        for x := i0 to i1 - 1 do
+          if Dist(b.GetPixel(x, r.Top + y), b.GetPixel(x, e.Top + y)) > CInk then
+            if (x >= markLeft) and (x < markRight) then Inc(marks) else Inc(numbers);
+      AssertTrue('mark on the outer edge', marks > 0);
+      AssertTrue('number beside the mark', numbers > 0);
+    finally
+      b.Free;
+    end;
+  end;
+  FGrid.ShowRowNumbers := False;
+  FGrid.IndicatorSlot(i0, i1);
+  AssertEquals('original band restored', TyDBGridIndicatorWidth, i1 - i0);
+  AssertFalse('no spurious horizontal bar', FGrid.HScrollBar.Visible);
 end;
 
 { ---------------------------------------------------------------- multiselect ------ }

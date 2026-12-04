@@ -95,6 +95,10 @@
 
 ## 7. 指示列
 
+`ShowRowNumbers` 默认关闭。打开后，`dgIndicator` 指示列会自动加宽，在状态标记旁显示从 1 开始的记录序号。序号随数据集排序变化，滚动时连续编号。绘制行号不会切换当前记录。数据集已过滤、不支持顺序定位、正在插入记录或未提供有效的 `RecNo` 时，行号留空。关闭 `dgIndicator` 会同时隐藏状态标记和行号。
+
+行号沿用 `TyGridIndicator` 和 `TyGridIndicatorActive` 的文字样式。可在 [DBGrid 示例](../../examples/classic/dbgrid/) 中点击列标题排序，比较行号和订单 ID。
+
 指示列（`dgIndicator`）在当前记录那一行画状态：
 
 | 状态 | 标记 | 主题令牌 |

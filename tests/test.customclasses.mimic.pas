@@ -3184,6 +3184,7 @@ type
     property OnSelectEditor;
     property OnTitleClick;
     property OnUserCheckboxState;
+    property ShowRowNumbers;
   end;
 
   TGenDBImage = class(TTyCustomDBImage)

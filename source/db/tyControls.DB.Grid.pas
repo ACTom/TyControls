@@ -88,7 +88,8 @@ unit tyControls.DB.Grid;
   inserting -- and every other selected row (dgMultiselect) with a dot. A theme replaces a
   mark with an icon-font glyph: '--glyph-dbgrid-browse', '-edit', '-insert', '-selected';
   otherwise the grid draws it with the painter in the indicator column's text colour. It turns
-  round with the reading direction.
+  round with the reading direction. ShowRowNumbers adds the record's one-based position
+  beside the mark when the dataset supplies reliable sequential numbers.
 
   MULTISELECT (dgMultiselect, LCL's rules): a click selects the record clicked alone, Ctrl+click
   (and Ctrl+*) toggles it, Shift+Up / Shift+Down extend or shrink the run, the other moves select
@@ -326,6 +327,7 @@ type
     { Moves DataOp has made (a MoveBy that went somewhere, a First, an Append, ...): a
       gesture compares it before and after to tell whether the record changed. }
     FMoveCount: Integer;
+    FFirstRowNumber: Integer;  // per frame, -1 unread, 0 unavailable
     FSelectedRows: TTyBookmarkList;
     { Which rows are selected, worked out once per paint (RowIsSelected). }
     FSelRowCache: array of Boolean;
@@ -360,6 +362,8 @@ type
     procedure SetExtraOptions(AValue: TDBGridExtraOptions);
     { Push Options onto the string grid underneath. }
     procedure ApplyOptions;
+    procedure UpdateNumberWidth;
+    function FirstBufferedNumber: Integer;
     procedure AddAutomaticColumns;
     procedure RemoveAutomaticColumns;
     procedure LinkColumns;
@@ -492,6 +496,10 @@ type
       triangle browsing, a bar editing, a bar in the insert colour inserting -- and a dot on
       the other selected rows under dgMultiselect. }
     function IndicatorFor(ARow: Integer): TTyDBGridIndicator;
+    procedure SetShowRowNumbers(AValue: Boolean); override;
+    procedure RenderRowNumbers(P: TTyPainter; const M: TTyGridMetrics;
+      AHeaderH, ASlotLeft, ASlotRight: Integer); override;
+    function RowNumberAt(APos: Integer): Integer; override;
     procedure RenderChrome(P: TTyPainter; const M: TTyGridMetrics); override;
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer); override;
     procedure RenderHeaderSections(P: TTyPainter; const M: TTyGridMetrics;
@@ -678,6 +686,7 @@ type
     property OnSelectEditor;
     property OnTitleClick;
     property OnUserCheckboxState;
+    property ShowRowNumbers;
   end;
 
 implementation
@@ -1535,6 +1544,7 @@ begin
   finally
     Dec(FLayoutLock);
   end;
+  UpdateNumberWidth;
   UpdateBufferCount;
   Invalidate;
 end;
@@ -1659,6 +1669,8 @@ end;
 
 procedure TTyCustomDBGrid.Paint;
 begin
+  { Font metrics and the number of digits can change between layouts. }
+  UpdateNumberWidth;
   { A theme that changes the row height reaches no hook of ours before the next paint. }
   if (FDataLink <> nil) and FDataLink.Active and (FDataLink.BufferCount <> RecordCapacity) then
     UpdateBufferCount;
@@ -2716,6 +2728,78 @@ end;
 
 { ---- the indicator ------------------------------------------------------------------ }
 
+procedure TTyCustomDBGrid.SetShowRowNumbers(AValue: Boolean);
+begin
+  if AValue = ShowRowNumbers then Exit;
+  inherited SetShowRowNumbers(AValue);
+  if AValue then UpdateNumberWidth
+  else IndicatorWidth := TyDBGridIndicatorWidth;
+end;
+
+procedure TTyCustomDBGrid.UpdateNumberWidth;
+var
+  normal, active: TTyStyleSet;
+  digits: string;
+
+  function WidthFor(const S: TTyStyleSet): Integer;
+  begin
+    Result := UnscaleI(TyMeasureRenderedTextWidth(digits, S.FontName,
+      ResolveFontSize(S), S.FontWeight, Dpi));
+  end;
+
+begin
+  if not ShowRowNumbers or (csDestroying in ComponentState) then Exit;
+  if not DataSetIsSequenced then
+  begin
+    IndicatorWidth := TyDBGridIndicatorWidth;
+    Exit;
+  end;
+  { Keep the same width throughout the dataset, including when the current
+    number is bold. The number painter leaves four logical pixels at the
+    trailing edge. Leave the same gap next to the mark. }
+  digits := StringOfChar('8', Length(IntToStr(Max(1, FDataLink.DataSet.RecordCount))));
+  normal := GridPart('TyGridIndicator', []);
+  active := GridPart('TyGridIndicatorActive', []);
+  if not (tpFontWeight in active.Present) then active.FontWeight := normal.FontWeight;
+  IndicatorWidth := TyDBGridIndicatorWidth + 8 + Max(WidthFor(normal), WidthFor(active));
+end;
+
+function TTyCustomDBGrid.FirstBufferedNumber: Integer;
+var
+  ds: TDataSet;
+  n, active: Integer;
+begin
+  Result := 0;
+  if not DataSetIsSequenced or (RowCount = 0) then Exit;
+  ds := FDataLink.DataSet;
+  if not (ds.State in [dsBrowse, dsEdit]) then Exit;
+  active := FDataLink.ActiveRecord;
+  if (active < 0) or (active >= FDataLink.RecordCount) then Exit;
+  { Prefetch can leave the dataset's internal cursor past the active buffer.
+    Synchronize it without navigating or changing the current record. }
+  ds.UpdateCursorPos;
+  n := ds.RecNo;
+  if (n <= active) or (Int64(n) - active + RowCount - 1 > ds.RecordCount) then Exit;
+  Result := n - active;
+end;
+
+procedure TTyCustomDBGrid.RenderRowNumbers(P: TTyPainter; const M: TTyGridMetrics;
+  AHeaderH, ASlotLeft, ASlotRight: Integer);
+begin
+  if not ShowRowNumbers then Exit;
+  if FFirstRowNumber < 0 then FFirstRowNumber := FirstBufferedNumber;
+  if FFirstRowNumber = 0 then Exit;
+  if RtlLayout then Dec(ASlotRight, ScaleI(TyDBGridIndicatorWidth))
+  else Inc(ASlotLeft, ScaleI(TyDBGridIndicatorWidth));
+  inherited RenderRowNumbers(P, M, AHeaderH, ASlotLeft, ASlotRight);
+end;
+
+function TTyCustomDBGrid.RowNumberAt(APos: Integer): Integer;
+begin
+  { The display order is exactly the data link's buffer order. }
+  Result := FFirstRowNumber + APos;
+end;
+
 function TTyCustomDBGrid.IndicatorFor(ARow: Integer): TTyDBGridIndicator;
 begin
   Result := dgiNone;
@@ -2774,6 +2858,9 @@ begin
   else
     insertInk := ink;
   mirror := RtlLayout;
+  if ShowRowNumbers then
+    if mirror then i0 := Max(i0, i1 - ScaleI(TyDBGridIndicatorWidth))
+    else i1 := Min(i1, i0 + ScaleI(TyDBGridIndicatorWidth));
   for r := 0 to RowCount - 1 do
   begin
     kind := IndicatorFor(r);
@@ -2806,6 +2893,9 @@ procedure TTyCustomDBGrid.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: I
 var
   r: Integer;
 begin
+  { Several dirty bands can ask for row numbers in one frame. Read RecNo
+    once, and only if the indicator is drawn. }
+  FFirstRowNumber := -1;
   { Every cell of a row asks whether the row is selected (CellStates): ask the bookmarks once
     per row and frame. }
   SetLength(FSelRowCache, 0);

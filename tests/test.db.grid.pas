@@ -697,11 +697,13 @@ begin
     c.FieldName := 'Name';
     g.Options := g.Options + [dgDisplayMemoText] - [dgIndicator];
     g.OptionsExtra := [dgeAutoColumns];
+    g.ShowRowNumbers := True;
     ms.WriteComponent(dm);
     ms.Position := 0;
     ms.ReadComponent(dm2);
     g2 := dm2.FindComponent('Grid') as TTyDBGrid;
     AssertNotNull('read back', g2);
+    AssertTrue('record numbers survive streaming', g2.ShowRowNumbers);
     AssertSame('DataSource', dm2.FindComponent('Src'), g2.DataSource);
     AssertEquals('two columns', 2, g2.Columns.Count);
     AssertEquals('FieldName', 'Amount', g2.Columns[0].FieldName);

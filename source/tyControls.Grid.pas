@@ -1168,7 +1168,6 @@ type
     procedure SetHeaderGroups(AValue: TTyGridHeaderGroups);
     procedure SetGroupHeaderHeight(AValue: Integer);
     procedure SetAlternateRows(AValue: Boolean);
-    procedure SetShowRowNumbers(AValue: Boolean);
     { 把"以行下标为键"的旁挂表整体平移(行高、隐藏行)。 }
     { 行数缩小时,把落在新行数之外的**按行记账的状态**清掉。走各自的记录点,
       所以这一步跟着 RowCount 一起可撤销。
@@ -1185,6 +1184,8 @@ type
       这边是 Name=Value 的 Name —— 存法不同,但规则是同一条。
       **新增一张按列记账的旁挂表时,这里和 ShiftCells 的列分支都要加。** }
     procedure ShiftColKeyedTable(AList: TStringList; AFromIndex, ADelta: Integer);
+  protected
+    procedure SetShowRowNumbers(AValue: Boolean); virtual;
     { 把行号画进行头槽。ShowRowNumbers 关着时整段跳过。 }
     { 行号画在**调用方给的那条屏幕槽**里(ASlotLeft..ASlotRight),不自己再算一遍 ——
       那条槽与铺底色用的是同一个 IndicatorBandX。 }
@@ -1196,6 +1197,7 @@ type
     { The number display position APos shows in the row header: APos + 1 here; the string
       grid's group footer rows (#274) use up none. }
     function  RowNumberAt(APos: Integer): Integer; virtual;
+  private
     { #273: a row that is one band rather than cells (a group heading) can ask the vertical
       grid lines to leave out [AFrom, ATo) in screen x. HasRowLineGaps says whether any row
       may, so that a grid without such rows keeps drawing each line in one stroke. }

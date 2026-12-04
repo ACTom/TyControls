@@ -105,9 +105,10 @@ object MainForm: TMainForm
       end
       item
         FieldName = 'Note'
-        Width = 260
+        Width = 228
       end>
     Options = [dgEditing, dgTitles, dgIndicator, dgColumnResize, dgColumnMove, dgColLines, dgRowLines, dgTabs, dgAlwaysShowSelection, dgConfirmDelete, dgCancelOnExit, dgMultiselect, dgDisplayMemoText]
+    ShowRowNumbers = True
     OnTitleClick = GridTitleClick
   end
   object LblStatus: TTyLabel
