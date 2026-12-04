@@ -661,7 +661,33 @@ begin
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
     'TyPanel:disabled, TyScrollBox:disabled, TyExPanel:disabled, TyChart:disabled, TyCalculator:disabled, TyBevel:disabled, TySizeBox:disabled, TyControlBar:disabled, TyCoolBar:disabled, TyColorGrid:disabled, TyShape:disabled, TyStarShape:disabled, TyArrow:disabled, TyImageView:disabled, TyImage:disabled, TyPreviewBox:disabled, TyListGroupPanel:disabled, TyGroupBox:disabled, TyToolGroupPanel:disabled, TyStatusBar:disabled, TyTreeHeaderSection:disabled, TyListViewHeaderSection:disabled { color: var(--muted); }' + LineEnding +
-    'TyCalendar:disabled, TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyCalendar:disabled, TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { background: var(--surface); border-color: var(--border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding;
 end;
 
 function TyBuiltinSystemCss: string;
@@ -1250,7 +1276,33 @@ begin
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
     'TyPanel:disabled, TyScrollBox:disabled, TyExPanel:disabled, TyChart:disabled, TyCalculator:disabled, TyBevel:disabled, TySizeBox:disabled, TyControlBar:disabled, TyCoolBar:disabled, TyColorGrid:disabled, TyShape:disabled, TyStarShape:disabled, TyArrow:disabled, TyImageView:disabled, TyImage:disabled, TyPreviewBox:disabled, TyListGroupPanel:disabled, TyGroupBox:disabled, TyToolGroupPanel:disabled, TyStatusBar:disabled, TyTreeHeaderSection:disabled, TyListViewHeaderSection:disabled { color: var(--muted); }' + LineEnding +
-    'TyCalendar:disabled, TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyCalendar:disabled, TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { background: var(--surface); border-color: var(--border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding;
 end;
 
 function SkinCss_adwaita: string;
@@ -1454,7 +1506,47 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_aero: string;
@@ -2024,7 +2116,47 @@ begin
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
     'TyControlBar:disabled, TyCoolBar:disabled { color: var(--muted); }' + LineEnding +
-    'TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_antdesign: string;
@@ -2266,10 +2398,10 @@ begin
     '/* padding is RESTATED, not inherited: any rule for a typeKey suppresses the whole base layer for' + LineEnding +
     '   it (UserHasTypeKey), so leaving padding off the base rule here made it 0 — the sider rows sat' + LineEnding +
     '   flush against the panel border. 14px inline is Ant''s sider breathing room. */' + LineEnding +
-    'TyListGroupHeader          { color: var(--muted); font-weight: normal; padding: 0px 14px; }' + LineEnding +
+    'TyListGroupHeader          { color: var(--muted); font-weight: normal; padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover    { color: var(--ink); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--listgroup-accent-ink); }   /* the group is OPEN */' + LineEnding +
-    'TyListGroupItem          { color: var(--ink); border-radius: 6; padding: 0px 14px; }' + LineEnding +
+    'TyListGroupItem          { color: var(--ink); border-radius: 6; padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover    { background: alpha(var(--accent), 0.06); }' + LineEnding +
     'TyListGroupItem:active   { background: alpha(var(--accent), 0.10); color: var(--listgroup-accent-ink); }   /* selected: Ant''s #E6F4FF pill */' + LineEnding +
     '' + LineEnding +
@@ -2302,7 +2434,39 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_bootstrap: string;
@@ -2755,7 +2919,47 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_breeze: string;
@@ -2994,7 +3198,47 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_classic: string;
@@ -3266,7 +3510,39 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyCalendar:disabled, TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyCalendar:disabled, TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { background: var(--face); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_fluent: string;
@@ -3591,7 +3867,47 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_macos: string;
@@ -3860,7 +4176,47 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_material3: string;
@@ -4082,7 +4438,47 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { background: var(--tonal); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_office: string;
@@ -4418,7 +4814,47 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--line-field); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_showcase: string;
@@ -5013,7 +5449,33 @@ begin
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
     'TyPanel:disabled, TyScrollBox:disabled, TyExPanel:disabled, TyChart:disabled, TyCalculator:disabled, TyBevel:disabled, TySizeBox:disabled, TyControlBar:disabled, TyCoolBar:disabled, TyColorGrid:disabled, TyShape:disabled, TyStarShape:disabled, TyArrow:disabled, TyImageView:disabled, TyImage:disabled, TyPreviewBox:disabled, TyListGroupPanel:disabled, TyGroupBox:disabled, TyToolGroupPanel:disabled, TyStatusBar:disabled, TyTreeHeaderSection:disabled, TyListViewHeaderSection:disabled { color: var(--muted); }' + LineEnding +
-    'TyCalendar:disabled, TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyCalendar:disabled, TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding;
 end;
 
 function SkinCss_ubuntu: string;
@@ -5201,7 +5663,47 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_win10: string;
@@ -5450,7 +5952,47 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled, TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--button-border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_win11: string;
@@ -5729,7 +6271,47 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function SkinCss_xp: string;
@@ -6094,7 +6676,47 @@ begin
     '' + LineEnding +
     '/* #118: this theme dresses these keys itself, which drops the base layer''s :disabled --' + LineEnding +
     '   so it is restated here (see light.tycss). */' + LineEnding +
-    'TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding;
+    'TyBadge:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '' + LineEnding +
+    '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
+    ':root {' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
+    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
+    '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
+    '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
+    '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
+    '  --pad-group-header: 0px 14px;' + LineEnding +
+    '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
+    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
+    'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
+    'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '' + LineEnding +
+    'TyListGroupPanel { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); }' + LineEnding +
+    'TyListGroupPanel:disabled { color: var(--muted); }' + LineEnding +
+    'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
+    'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
+    'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
+    'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    'TyToolSeparator { background: var(--chrome-bar-bg); border-color: var(--border); border-width: var(--input-border-width); }' + LineEnding +
+    '/* The unset color uses TyToolSeparator. The unset width is one device pixel. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    'TyTabControl, TyTabSet, TyPageControl { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); }' + LineEnding +
+    'TyTabControl:hover, TyTabSet:hover, TyPageControl:hover { border-color: var(--input-border-hover); }' + LineEnding +
+    'TyTabControl:focus, TyTabSet:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
+    'TyTabControl:disabled, TyTabSet:disabled, TyPageControl:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    'TyTabSheet { background: var(--surface); }' + LineEnding +
+    'TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: var(--pad-control); border-radius: var(--radius) var(--radius) 0 0; }' + LineEnding +
+    'TyTab:hover { background: var(--surface-tab-hover); }' + LineEnding +
+    'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
+    'TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    'TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding;
 end;
 
 function TyBuiltinSkinNames: TStringArray;
