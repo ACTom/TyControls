@@ -242,7 +242,13 @@ unit, an undefined variable) has no effect and the theme's value stands. For a t
 word, a value that is only a reference (`var(--x)` or `--x`) reads as what it refers to; one that
 refers to nothing leaves the theme's value standing too.
 
-Controls that read their tokens this way so far: `TTyListView` (and `TTyShellListView`), for every
+For one `TTyListGroupPanel`, enter `--listgroup-item-indent: 0px;` directly in the control's
+`StyleOverride`, without a selector or braces. It also accepts `--listgroup-item-inset`,
+`--listgroup-header-height`, `--listgroup-item-height` and `--listgroup-separator-height`.
+In a theme or the controller's `StyleOverride`, put these tokens in `:root`.
+Tokens inside a `TyListGroupPanel { … }` rule do not set these dimensions.
+
+Other controls that read their tokens this way include `TTyListView` (and `TTyShellListView`), for every
 length token it reads -- `--listview-*`, `--row-height` and `--scrollbar-size`; `TTyTreeView` (and
 `TTyShellTreeView`), for `--treeview-margin`, `--treeview-icon-gap` and the four tree-line tokens of
 §3.5; `TTyMemo`, for `--memo-tab-size`; `TTyPopover`, for its six `--popover-*` tokens (it is not a

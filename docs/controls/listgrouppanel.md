@@ -58,7 +58,17 @@ uses tyControls.ListGroupPanel;
 :root { --listgroup-item-indent: 8px; }
 ```
 
-也可以只给一个面板设置 `Panel.StyleOverride := '--listgroup-item-indent: 8px;';`。这两个变量都可在 `StyleOverride` 中覆盖。内置主题用 `--pad-group-header` 设置两级共用的内边距。要分别调整，可设置 `TyListGroupHeader` 和 `TyListGroupItem` 的 `padding`。
+**只改一个面板**时，在对象查看器里选中该面板，打开它的 `StyleOverride`，直接填写声明。
+
+```css
+--listgroup-item-indent: 0px;
+```
+
+等效的代码是 `Panel.StyleOverride := '--listgroup-item-indent: 0px;';`。控件的 `StyleOverride` 不接受选择器或花括号。写在主题或控制器的 `StyleOverride` 中时，把变量放在 `:root` 下。写在 `TyListGroupPanel { … }` 中的变量不会参与缩进计算。
+
+在默认设置下，缩进为零时子项和分隔线仍从 20px 开始。要与 14px 处的组标题对齐，可再加一行 `--listgroup-item-inset: 0px;`，这也会取消选中背景两侧的内缩。内置主题用 `--pad-group-header` 设置两级共用的内边距。要分别调整，可设置 `TyListGroupHeader` 和 `TyListGroupItem` 的 `padding`。
+
+`v3.0.4` 只从控制器读取这两个缩进变量。若主题生效而单个面板不生效，确认项目使用的是包含 `08711565`（3.0）或 `9ece5be7`（4.0）的源码，并重新编译控件包和项目。
 
 选择 `tdModern` 时，`--pad-group-header` 为 `4px 20px`，`--listgroup-item-inset` 为 4px，`--listgroup-item-indent` 为 22px。此时标题从 20px 开始，子项和分隔线从 46px 开始。Ant Design 也随密度调整内边距。若要保留之前固定的 14px，可在控制器的 `StyleOverride` 中写 `:root { --pad-group-header: 0px 14px; }`。
 
