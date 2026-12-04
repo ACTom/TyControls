@@ -94,7 +94,7 @@ Beyond the baseline, these events are published per control:
 | `TTyComboBox` | `OnCloseUp` | `TNotifyEvent` | Dropdown closed |
 | `TTyCheckBox` | `OnChange` | `TNotifyEvent` | `Checked` actually changed |
 | `TTyRadioButton` | `OnChange` | `TNotifyEvent` | `Checked` actually changed; siblings being unchecked each fire their own `OnChange` |
-| `TTyScrollBar` | `OnScroll` | `TScrollEvent` | Keyboard / track / button scrolling; `(Sender; ScrollCode: TScrollCode; var ScrollPos: Integer)` — the handler may rewrite `ScrollPos` |
+| `TTyScrollBar` | `OnScroll` | `TTyScrollEvent` | Scrolling by key, track click, arrow button, thumb drag, or wheel. The handler may change `var ScrollPos: Int64` to override the proposed position. |
 | `TTyTrackBar` | `OnChange` | `TNotifyEvent` | `Position` changed (including wheel steps) |
 | `TTyCustomTabStrip` (`TTyTabSet` / `TTyPageControl`) | `OnChanging` | `TTyTabChangingEvent` | Before a tab switch; `(Sender; ANewIndex: Integer; var AllowChange: Boolean)` — set `AllowChange := False` to veto |
 | `TTyCustomTabStrip` (same) | `OnReorder` | `TTyTabReorderEvent` | Once, after a drag reorder; `(Sender; AFromIndex, AToIndex: Integer)` |
@@ -104,7 +104,7 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 
 > **`TTyForm` uses the standard `TForm` lifecycle events.** `TTyForm` *is* a `TForm`, so `OnCloseQuery` / `OnClose` / `OnShow` / `OnActivate` / `WindowState` are the standard published form events. See [controls/ttyform.md](controls/ttyform.md).
 
-> **Wheel stepping:** `TTyScrollBar` and `TTyTrackBar` support wheel steps with LCL conventions: wheel-up decreases a scroll bar's `Position` (content scrolls up) but increases a track bar's. Scroll-bar wheel writes `Position` directly (fires `OnChange`), bypassing `DoScroll`, so it does not fire `OnScroll`.
+> Wheeling up decreases `TTyScrollBar.Position` and increases `TTyTrackBar.Position`. The scroll bar sends `scLineUp` or `scLineDown` through `OnScroll` for each step, then `scEndScroll` after committing the position. A position change fires `OnChange`.
 
 > **TitleBar mouse events are free.** `TTyTitleBar` implements window dragging and double-click-maximize via method overrides, so its published `OnMouseDown` / `OnMouseMove` / `OnMouseUp` / `OnDblClick` slots are available to the application — attaching handlers does not break chrome behavior.
 

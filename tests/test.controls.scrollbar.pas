@@ -75,10 +75,11 @@ type
     FBar: TTyScrollBar;
     FLastCode: TScrollCode;
     FFired: Integer;
-    FClampTo: Integer;     // when >= 0, the handler overrides ScrollPos with it
+    FLastPos: Int64;
+    FClampTo: Int64;     // when >= 0, the handler overrides ScrollPos with it
     FWheelEventFired: Boolean;
     procedure OnScrollHandler(Sender: TObject; ScrollCode: TScrollCode;
-      var ScrollPos: Integer);
+      var ScrollPos: Int64);
     procedure OnWheelHandler(Sender: TObject; Shift: TShiftState;
       WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
   protected
@@ -98,15 +99,15 @@ type
     procedure TestWheelStillFiresInheritedOnMouseWheel;
   end;
 
-  { Regression: Int32 overflow at large range (100k-node tree ~ 1.8M px content)
-    on a tall track (>= 1300 px).  The old 32-bit arithmetic wrapped negative so
-    the thumb and drag both snapped to the top.  The new Int64-widened path must
-    place the thumb at the BOTTOM for Position=Max and map a drag to the track
-    bottom back to a Position near Max. }
   TTyScrollBarHugeRangeTest = class(TTestCase)
   published
     procedure TestHugeRangeThumbAtMaxIsAtBottom;
-    procedure TestHugeRangeDragToBottomYieldsMaxPosition;
+    procedure TestFullInt64RangeThumbGeometry;
+    procedure TestFullInt64RangeDeferredDrag;
+    procedure TestLargeMinClampsWhenRangeBecomesValid;
+    procedure TestInt64StepsSaturateAtBothEnds;
+    procedure TestAnimationPreservesInt64Endpoints;
+    procedure TestInt64PropertiesRoundTrip;
   end;
 
   { LiveTracking —— goThumbTracking 所需要的那道缝。
@@ -120,10 +121,10 @@ type
     FBar: TTyScrollBar;
     FChanges: Integer;
     FCodes: string;
-    FLastTrackProposal: Integer;
+    FLastTrackProposal: Int64;
     procedure OnBarChange(Sender: TObject);
     procedure OnBarScroll(Sender: TObject; ScrollCode: TScrollCode;
-      var ScrollPos: Integer);
+      var ScrollPos: Int64);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -153,10 +154,10 @@ type
     procedure SetHoverState(AValue: Boolean);
     procedure SetPressedState(AValue: Boolean);
     procedure SetDraggingState(AValue: Boolean);
-    function DisplayPos: Single;
+    function DisplayPos: Int64;
     function AdvanceAnimation(AMs: Integer): Boolean;
-    procedure SetPositionAnimating(AValue: Integer);
-    procedure SetPositionSnapped(AValue: Integer);
+    procedure SetPositionAnimating(AValue: Int64);
+    procedure SetPositionSnapped(AValue: Int64);
   end;
 
   { 用受控时钟驱动缓动 —— 真机上定时器被饿死时每拍的真实间隔远大于名义间隔,
@@ -168,8 +169,8 @@ type
     function TickElapsedMs: Integer; override;
   public
     procedure Tick(AMs: Integer);
-    function DisplayPos: Single;
-    procedure SetPositionAnimating(AValue: Integer);
+    function DisplayPos: Int64;
+    procedure SetPositionAnimating(AValue: Int64);
   end;
 { 喂受控时钟的滚动条:让"缓动按真实时间推进"这条能在无头环境下被验证。 }
 function TFakeClockScroll.TickElapsedMs: Integer;
@@ -183,12 +184,12 @@ begin
   HandleTimerTick;
 end;
 
-function TFakeClockScroll.DisplayPos: Single;
+function TFakeClockScroll.DisplayPos: Int64;
 begin
   Result := inherited DisplayPos;
 end;
 
-procedure TFakeClockScroll.SetPositionAnimating(AValue: Integer);
+procedure TFakeClockScroll.SetPositionAnimating(AValue: Int64);
 begin
   inherited SetPositionAnimating(AValue);
 end;
@@ -235,11 +236,11 @@ procedure TScrollAccess.SetDraggingState(AValue: Boolean);
 begin
   FDragging := AValue;
 end;
-function TScrollAccess.DisplayPos: Single;
+function TScrollAccess.DisplayPos: Int64;
 begin
   Result := inherited DisplayPos;
 end;
-procedure TScrollAccess.SetPositionSnapped(AValue: Integer);
+procedure TScrollAccess.SetPositionSnapped(AValue: Int64);
 begin
   inherited SetPositionSnapped(AValue);
 end;
@@ -248,7 +249,7 @@ function TScrollAccess.AdvanceAnimation(AMs: Integer): Boolean;
 begin
   Result := inherited AdvanceAnimation(AMs);
 end;
-procedure TScrollAccess.SetPositionAnimating(AValue: Integer);
+procedure TScrollAccess.SetPositionAnimating(AValue: Int64);
 begin
   inherited SetPositionAnimating(AValue);
 end;
@@ -878,10 +879,11 @@ end;
 { TTyScrollBarOnScrollTest }
 
 procedure TTyScrollBarOnScrollTest.OnScrollHandler(Sender: TObject;
-  ScrollCode: TScrollCode; var ScrollPos: Integer);
+  ScrollCode: TScrollCode; var ScrollPos: Int64);
 begin
   Inc(FFired);
   FLastCode := ScrollCode;
+  FLastPos := ScrollPos;
   if FClampTo >= 0 then
     ScrollPos := FClampTo;   // prove the var parameter is honored
 end;
@@ -1044,19 +1046,15 @@ end;
 
 procedure TTyScrollBarOnScrollTest.TestVarScrollPosIsHonored;
 var
-  SA: TScrollAccess;
+  Key: Word;
 begin
-  SA := TScrollAccess.Create(nil);
-  try
-    SA.Kind := sbVertical; SA.Min := 0; SA.Max := 100; SA.SmallChange := 1;
-    SA.Position := 50;
-    SA.OnScroll := @OnScrollHandler;
-    FClampTo := 5;   // handler overrides the proposed pos with 5
-    SA.DoKeyDown(VK_DOWN, []);
-    AssertEquals('var ScrollPos override is committed', 5, SA.Position);
-  finally
-    SA.Free;
-  end;
+  FBar.Max := Int64(1) shl 40;
+  FBar.Position := FBar.Max - 1;
+  FClampTo := FBar.Max - 42;
+  Key := VK_DOWN;
+  FBar.ScrollByKey(Key);
+  AssertEquals('handler sees the full proposed position', FBar.Max, FLastPos);
+  AssertEquals('var ScrollPos override is committed', FClampTo, FBar.Position);
 end;
 
 procedure TTyScrollBarOnScrollTest.TestWheelDownDecreasesPosition;
@@ -1119,36 +1117,8 @@ begin
   end;
 end;
 
-{ TTyScrollBarHugeRangeTest
-  Parameters chosen to reproduce the original Int32 overflow:
-    Kind=sbVertical, Min=0, Max=1800000, PageSize=380
-    Track: the scrollbar gets Width=12, Height=1320.
-    ButtonSize = 12 (cross-axis width of a vertical bar).
-    Track rect = [12 .. 1308)  → TrackLen = 1296 px.
-    Span = 1800000 + 380 = 1800380.
-    ThumbLen = (380 * 1296) div 1800380 ≈ 0 → clamped up to MinThumb = 12.
-    FreeSpace = 1296 - 12 = 1284.
-    Travel = 1800000.
-
-  OLD code (overflowed):
-    Offset = (Pos0 * FreeSpace) div Travel
-           = (1800000 * 1284) div 1800000   →  1800000 * 1284 overflows Int32
-               (= 2_311_200_000 > 2^31-1)   →  wraps to negative → Offset < 0.
-    Result: thumb snapped to top instead of bottom.
-
-  NEW code:
-    Offset = Integer((Int64(1800000) * 1284) div 1800000) = 1284 = FreeSpace ✓.
-
-  Drag test (inverse path):
-    DragThumbTo maps (NewTop - TrackStart) back to position.
-    For a drag to the very bottom of the track (TrackStart + FreeSpace = 12 + 1284 = 1296):
-    OLD: NewPos = FMin + ((1284) * 1800000) div 1284
-               = 0 + (1284 * 1800000) div 1284  →  1284 * 1800000 = 2_311_200_000 overflows
-               → wraps negative → NewPos clamped to FMin = 0.
-    NEW: NewPos = 0 + Integer((Int64(1284) * 1800000) div 1284) = 1800000 = Max ✓.
-
-  The tests use the pure arithmetic path (TyScrollThumbRect + inline DragThumbTo
-  formula) so they run headlessly without needing a window handle. }
+{ A 100k-node tree can span 1.8 million pixels. On this tall track, the
+  position-to-pixel product was already larger than High(Integer). }
 
 procedure TTyScrollBarHugeRangeTest.TestHugeRangeThumbAtMaxIsAtBottom;
 const
@@ -1181,50 +1151,176 @@ begin
     (ThumbR.Top - TrackTop) = FreeSpace);
 end;
 
-procedure TTyScrollBarHugeRangeTest.TestHugeRangeDragToBottomYieldsMaxPosition;
-{ Replicate DragThumbTo's exact arithmetic so the test runs headlessly.
-  For a drag landing at TrackStart + FreeSpace (= track bottom), the inverse
-  mapping must return Position near Max (>= Max * 0.95), NOT 0. }
-const
-  FMin      = 0;
-  FMax      = 1800000;
-  PageSize  = 380;
-  TrackTop  = 12;
-  TrackBottom = 1308;
+procedure TTyScrollBarHugeRangeTest.TestFullInt64RangeThumbGeometry;
 var
-  Track, ThumbR: TRect;
-  ThumbLen, FreeSpace, TrackStart, NewTop, Travel, NewPos: Integer;
+  Track, Thumb: TRect;
+  MinPos, MaxPos: Int64;
 begin
-  Track      := Rect(0, TrackTop, 12, TrackBottom);
-  TrackStart := TrackTop;   { sbVertical: TrackStart = Track.Top }
+  MinPos := Low(Int64);
+  MaxPos := High(Int64);
+  Track := Rect(0, 0, 10, 300);
+  Thumb := TyScrollThumbRect(Track, sbVertical, MinPos, MaxPos, 0, MaxPos);
+  AssertEquals('page is just under a third of the total span', 99, Thumb.Height);
+  AssertEquals('zero is halfway through the range', 100, Thumb.Top);
+  Thumb := TyScrollThumbRect(Track, sbVertical, MinPos, MaxPos, MaxPos - 1, MaxPos);
+  AssertEquals('the last unit remains distinguishable from the endpoint', 299, Thumb.Bottom);
+  Thumb := TyScrollThumbRect(Track, sbVertical, MinPos, MaxPos, MaxPos, MaxPos);
+  AssertEquals('Max reaches the exact end of the track', 300, Thumb.Bottom);
+end;
 
-  ThumbR  := TyScrollThumbRect(Track, sbVertical, FMin, FMax, FMax, PageSize);
-  ThumbLen := ThumbR.Bottom - ThumbR.Top;
+procedure TTyScrollBarHugeRangeTest.TestFullInt64RangeDeferredDrag;
+var
+  Bar: TTyScrollBar;
+  Track, Thumb: TRect;
+  MinPos, MaxPos: Int64;
+begin
+  MinPos := Low(Int64);
+  MaxPos := High(Int64);
+  Bar := TTyScrollBar.Create(nil);
+  try
+    Bar.Kind := sbHorizontal;
+    Bar.MirrorHorizontal := True;
+    Bar.LiveTracking := False;
+    Bar.SetBounds(0, 0, 200, 16);
+    Bar.Min := MinPos;
+    Bar.Max := MaxPos;
+    Bar.PageSize := 1;
+    Bar.Position := MinPos;
+    Track := TyScrollTrackRect(Bar.ClientRect, Bar.Kind, TyScrollButtonSize(Bar.ClientRect, Bar.Kind));
+    Thumb := TyScrollThumbRect(Track, Bar.Kind, MinPos, MaxPos, MinPos, Bar.PageSize, True);
+    Bar.BeginThumbDrag(Thumb.Left);
+    Bar.DragThumbTo(Thumb.Left - (Track.Width - Thumb.Width) div 2);
+    AssertEquals('half of the full range rounded down', Int64(-1), Int64(Bar.TrackPosition));
+    Bar.DragThumbTo(Track.Left);
+    AssertEquals('the mirrored track ends at Max', MaxPos, Int64(Bar.TrackPosition));
+    AssertEquals('the drag has not committed yet', MinPos, Int64(Bar.Position));
+    Bar.EndThumbDrag;
+    AssertEquals('release commits the exact endpoint', MaxPos, Int64(Bar.Position));
+  finally
+    Bar.Free;
+  end;
+end;
 
-  FreeSpace := (TrackBottom - TrackTop) - ThumbLen;
-  if FreeSpace < 1 then FreeSpace := 1;
+procedure TTyScrollBarHugeRangeTest.TestLargeMinClampsWhenRangeBecomesValid;
+var
+  Bar: TTyScrollBar;
+  MinPos: Int64;
+begin
+  MinPos := Int64(1) shl 40;
+  Bar := TTyScrollBar.Create(nil);
+  try
+    Bar.Min := MinPos;
+    Bar.Max := MinPos + 100;
+    AssertEquals('the position is within the configured range', MinPos, Bar.Position);
+  finally
+    Bar.Free;
+  end;
+end;
 
-  Travel := FMax - FMin;
+procedure TTyScrollBarHugeRangeTest.TestInt64StepsSaturateAtBothEnds;
+var
+  Bar: TScrollAccess;
+  MinPos, MaxPos, Page: Int64;
+  Key: Word;
+begin
+  MinPos := Low(Int64);
+  MaxPos := High(Int64);
+  Page := Int64(1) shl 40;
+  Bar := TScrollAccess.Create(nil);
+  try
+    Bar.Min := MinPos;
+    Bar.Max := MaxPos;
+    Bar.PageSize := Page;
+    Bar.Position := 10;
+    Key := VK_NEXT;
+    Bar.ScrollByKey(Key);
+    AssertEquals('PageDown uses the full PageSize by default', Page + 10, Int64(Bar.Position));
+    Bar.LargeChange := MaxPos;
+    Key := VK_NEXT;
+    Bar.ScrollByKey(Key);
+    AssertEquals('paging past Max stops there', MaxPos, Int64(Bar.Position));
+    Bar.SmallChange := MaxPos;
+    Bar.Position := MinPos + 1;
+    Bar.CallMouseWheel(120);
+    AssertEquals('wheeling past Min stops there', MinPos, Int64(Bar.Position));
+    Bar.SmallChange := MaxPos div 2 + 1;
+    Bar.Position := 1;
+    Bar.CallMouseDown(mbLeft, Bar.Width div 2, Bar.Height - 2);
+    AssertEquals('the arrow takes a full SmallChange step', MaxPos div 2 + 2, Int64(Bar.Position));
+    Bar.RepeatStep;
+    AssertEquals('the arrow repeat saturates at Max', MaxPos, Int64(Bar.Position));
+    Bar.CallMouseUp(mbLeft, Bar.Width div 2, Bar.Height - 2);
+  finally
+    Bar.Free;
+  end;
+end;
 
-  { Simulate drag arriving exactly at the track bottom (TrackStart + FreeSpace). }
-  NewTop := TrackStart + FreeSpace;   { clamped upper limit in DragThumbTo }
+procedure TTyScrollBarHugeRangeTest.TestAnimationPreservesInt64Endpoints;
+var
+  Bar: TScrollAccess;
+  MinPos, MaxPos: Int64;
+begin
+  MinPos := Low(Int64);
+  MaxPos := High(Int64);
+  Bar := TScrollAccess.Create(nil);
+  try
+    Bar.Min := MinPos;
+    Bar.Max := MaxPos;
+    Bar.Position := MinPos;
+    Bar.SetPositionAnimating(MaxPos);
+    AssertTrue('the animation starts exactly at Min', Bar.DisplayPos = MinPos);
+    Bar.AdvanceAnimation(60);
+    AssertTrue('midway through the full span', (Bar.DisplayPos > MinPos) and (Bar.DisplayPos < MaxPos));
+    Bar.AdvanceAnimation(60);
+    AssertTrue('settles exactly at Max', Bar.DisplayPos = MaxPos);
+    Bar.SetPositionAnimating(MinPos + 1);
+    Bar.AdvanceAnimation(120);
+    AssertTrue('settles one unit away from Min', Bar.DisplayPos = MinPos + 1);
+  finally
+    Bar.Free;
+  end;
+end;
 
-  { NEW (Int64-widened) formula — must NOT overflow: }
-  NewPos := FMin + Integer((Int64(NewTop - TrackStart) * Travel) div FreeSpace);
-  if NewPos < FMin then NewPos := FMin;
-  if NewPos > FMax then NewPos := FMax;
-
-  AssertTrue(
-    Format('huge-range drag to bottom: Position must be near Max (%d), ' +
-           'got %d (must be >= %d)', [FMax, NewPos, FMax * 95 div 100]),
-    NewPos >= (FMax * 95 div 100));
-
-  { Belt-and-suspenders: the old Int32 formula would have given 0 (or negative
-    clamped to 0).  Verify the result is NOT stuck at the bottom (0). }
-  AssertTrue(
-    Format('huge-range drag to bottom: Position must not be 0 (old overflow), got %d',
-           [NewPos]),
-    NewPos > 0);
+procedure TTyScrollBarHugeRangeTest.TestInt64PropertiesRoundTrip;
+var
+  Bar, Restored: TTyScrollBar;
+  Binary, FormText: TMemoryStream;
+  MinPos, MaxPos, Step: Int64;
+begin
+  MinPos := Low(Int64);
+  MaxPos := High(Int64);
+  Step := Int64(1) shl 40;
+  Bar := TTyScrollBar.Create(nil);
+  Restored := TTyScrollBar.Create(nil);
+  Binary := TMemoryStream.Create;
+  FormText := TMemoryStream.Create;
+  try
+    Bar.Min := MinPos;
+    Bar.Max := MaxPos;
+    Bar.Position := MaxPos - 1;
+    Bar.PageSize := Step;
+    Bar.SmallChange := Step + 1;
+    Bar.LargeChange := Step + 2;
+    Binary.WriteComponent(Bar);
+    Binary.Position := 0;
+    ObjectBinaryToText(Binary, FormText);
+    FormText.Position := 0;
+    Binary.Clear;
+    ObjectTextToBinary(FormText, Binary);
+    Binary.Position := 0;
+    Binary.ReadComponent(Restored);
+    AssertEquals('Min', MinPos, Int64(Restored.Min));
+    AssertEquals('Max', MaxPos, Int64(Restored.Max));
+    AssertEquals('Position', MaxPos - 1, Int64(Restored.Position));
+    AssertEquals('PageSize', Step, Int64(Restored.PageSize));
+    AssertEquals('SmallChange', Step + 1, Int64(Restored.SmallChange));
+    AssertEquals('LargeChange', Step + 2, Int64(Restored.LargeChange));
+  finally
+    FormText.Free;
+    Binary.Free;
+    Restored.Free;
+    Bar.Free;
+  end;
 end;
 
 { 镜像式赋值(宿主滚完之后把位置同步给滑块)**必须直接落位**。
@@ -1303,7 +1399,7 @@ begin
 end;
 
 procedure TTyScrollBarLiveTrackingTest.OnBarScroll(Sender: TObject;
-  ScrollCode: TScrollCode; var ScrollPos: Integer);
+  ScrollCode: TScrollCode; var ScrollPos: Int64);
 begin
   FCodes := FCodes + GetEnumName(TypeInfo(TScrollCode), Ord(ScrollCode)) + ';';
   if ScrollCode = scTrack then FLastTrackProposal := ScrollPos;
@@ -1470,7 +1566,7 @@ type
     FForm: TForm;
     FCodes: string;
     FChanges: Integer;
-    procedure Scrolled(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Integer);
+    procedure Scrolled(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Int64);
     procedure Changed(Sender: TObject);
   protected
     procedure SetUp; override;
@@ -1496,7 +1592,7 @@ type
   TTrack180 = class(TTyTrackBar);
   TCal180 = class(TTyCalendar);
 
-procedure TInput180Test.Scrolled(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Integer);
+procedure TInput180Test.Scrolled(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Int64);
 begin
   FCodes := FCodes + IntToStr(Ord(ScrollCode)) + ',';
 end;

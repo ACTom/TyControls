@@ -64,7 +64,7 @@ type
     procedure DarkSwitchChange(Sender: TObject);
     procedure BarChange(Sender: TObject);
     procedure BarScroll(Sender: TObject; ScrollCode: TScrollCode;
-      var ScrollPos: Integer);
+      var ScrollPos: Int64);
     procedure BtnSnapClick(Sender: TObject);
     procedure BtnEaseClick(Sender: TObject);
     procedure SwAnimChange(Sender: TObject);
@@ -189,10 +189,10 @@ end;
   OnChange, by contrast, only ever reports the value after the fact.
 
   Note which gestures reach here: the arrow buttons, a track click, the arrow keys,
-  PageUp/PageDown, Home/End and a thumb drag (scTrack, then scPosition + scEndScroll on
-  release). The mouse wheel writes Position directly, so it fires OnChange only. }
+  PageUp/PageDown, Home/End, the mouse wheel and a thumb drag (scTrack, then scPosition
+  + scEndScroll on release). }
 procedure TMainForm.BarScroll(Sender: TObject; ScrollCode: TScrollCode;
-  var ScrollPos: Integer);
+  var ScrollPos: Int64);
 var
   who: string;
 begin

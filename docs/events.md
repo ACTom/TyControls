@@ -97,7 +97,7 @@ TyControls 的全部控件继承自两个基类之一（`tyControls.Base`）：
 | `TTyComboBox` | `OnCloseUp` | `TNotifyEvent` | 下拉列表收起时 |
 | `TTyCheckBox` | `OnChange` | `TNotifyEvent` | `Checked` 实际改变时（设为当前值不触发） |
 | `TTyRadioButton` | `OnChange` | `TNotifyEvent` | `Checked` 实际改变时；选中某个单选钮时，被**取消选中的同组兄弟**各自经过自己的 `SetChecked` 也会**各自触发**其 `OnChange` |
-| `TTyScrollBar` | `OnScroll` | `TScrollEvent` | 键盘 / 轨道点击 / 按钮触发的滚动；签名为 `(Sender; ScrollCode: TScrollCode; var ScrollPos: Integer)`，可在 handler 中改写 `ScrollPos` 覆盖目标位置 |
+| `TTyScrollBar` | `OnScroll` | `TTyScrollEvent` | 响应键盘、轨道点击、端部按钮、鼠标拖动和滚轮。处理方法可改写 `var ScrollPos: Int64` 来覆盖目标位置。 |
 | `TTyTrackBar` | `OnChange` | `TNotifyEvent` | `Position` 变化时（含滚轮步进） |
 | `TTyCustomTabStrip`(`TTyTabSet` / `TTyPageControl` 继承) | `OnChanging` | `TTyTabChangingEvent` | 切换页签**之前**；签名 `(Sender; ANewIndex: Integer; var AllowChange: Boolean)`，把 `AllowChange := False` 即可**否决**切换 |
 | `TTyCustomTabStrip`(同上) | `OnReorder` | `TTyTabReorderEvent` | 拖拽重排松手后触发一次；签名 `(Sender; AFromIndex, AToIndex: Integer)` |
@@ -107,7 +107,7 @@ TyControls 的全部控件继承自两个基类之一（`tyControls.Base`）：
 
 > **`TTyForm` 使用标准 `TForm` 生命周期事件：** 自绘窗框窗口现在通过继承 `TTyForm = class(TForm)` 获得（旧的非可视控制器 `TTyFormChrome` 已**移除**）。`TTyForm` *就是*一个 `TForm`，因此 `OnCloseQuery` / `OnClose` / `OnShow` / `OnActivate` / `WindowState` 等都是标准的、已 published 的窗体事件，直接在对象查看器里挂接即可。旧 `TTyFormChrome` 的自定义 `OnMinimize` / `OnMaximize` / `OnRestore` 事件**已废弃**——标题栏最小化按钮设 `WindowState := wsMinimized`、最大化由引擎 `ToggleMaximize` 处理、关闭走标准 `Close`（`OnCloseQuery` → `OnClose`）。详见 [controls/ttyform.md](controls/ttyform.md)。
 
-> **滚轮步进：** `TTyScrollBar` 与 `TTyTrackBar` 现支持鼠标滚轮步进。约定与原生 LCL 一致：ScrollBar 滚轮上滚减小 `Position`（向上滚动内容）；TrackBar 滚轮上滚**增大** `Position`（与滑块方向一致，二者相反）。ScrollBar 滚轮直接改写 `Position`（触发 `OnChange`），**不**经过 `DoScroll`，因此**不**触发 `OnScroll`。
+> 滚轮上滚会减小 `TTyScrollBar.Position`，会增大 `TTyTrackBar.Position`。滚动条每个滚轮步通过 `OnScroll` 发出 `scLineUp` 或 `scLineDown`，提交位置后发出 `scEndScroll`。位置变化时触发 `OnChange`。
 
 > **TitleBar 鼠标事件已释放：** `TTyTitleBar`（`TTyForm` 的标题栏子组件）原先把鼠标事件用于窗口拖动 / 双击最大化。现在改为**方法覆写**（`MouseDown/Move/Up`、`DblClick` 内先调 `inherited`、再委托给 `TTyForm` 拥有的 `TTyChromeEngine`），从而把**published 的 `OnMouseDown/OnMouseMove/OnMouseUp/OnDblClick` 事件槽位释放给用户**——挂接它们不会破坏窗框的拖动 / 最大化逻辑。
 

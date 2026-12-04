@@ -1135,7 +1135,7 @@ type
     procedure SetBackgroundMode(AValue: TTyGridBackgroundMode);
     procedure SetBackgroundScope(AValue: TTyGridBackgroundScope);
     procedure VScrollChange(Sender: TObject);
-    procedure VScrollScroll(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Integer);
+    procedure VScrollScroll(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Int64);
     procedure HScrollChange(Sender: TObject);
     procedure SetScrollBarAutoHide(const AValue: TTyScrollBarAutoHide);
     { 把「指针在本控件身上」转发给两条内嵌条。见 MouseEnter。 }
@@ -5479,7 +5479,7 @@ begin
   Result := TTyColumns;
 end;
 
-procedure TTyCustomGrid.VScrollScroll(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Integer);
+procedure TTyCustomGrid.VScrollScroll(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Int64);
 begin
   { #168:拖纵向滑块的过程(scTrack)与收尾(scEndScroll)交给 ThumbTracking —— 字符串网格
     在那里问宿主要提示文字(OnScrollHint),从前那个钩子没有调用点。 }
