@@ -9,8 +9,56 @@ type
     procedure TestAddItem;
     procedure TestImageIndexOutOfRange;
     procedure TestImageIndexSurvivesSort;
+    procedure TestBatchRenamesSyncOnceAndKeepTheSelectedRow;
   end;
 implementation
+
+type
+  TComboExProbe = class(TTyComboBoxEx)
+  public
+    Syncs, Changes: Integer;
+    procedure CountChange(Sender: TObject);
+  protected
+    procedure DoItemsChanged; override;
+  end;
+
+procedure TComboExProbe.CountChange(Sender: TObject);
+begin
+  Inc(Changes);
+end;
+
+procedure TComboExProbe.DoItemsChanged;
+begin
+  Inc(Syncs);
+  inherited;
+end;
+
+procedure TComboBoxExTest.TestBatchRenamesSyncOnceAndKeepTheSelectedRow;
+var
+  C: TComboExProbe;
+begin
+  C := TComboExProbe.Create(nil);
+  try
+    C.AddItem('a', 5);
+    C.AddItem('b', 9);
+    C.ItemIndex := 1;
+    C.OnChange := @C.CountChange;
+    C.Syncs := 0;
+    C.ItemsEx.BeginUpdate;
+    try
+      C.ItemsEx[0].Caption := 'b';
+      C.ItemsEx[1].Caption := 'c';
+      AssertEquals('no intermediate sync', 0, C.Syncs);
+    finally
+      C.ItemsEx.EndUpdate;
+    end;
+    AssertEquals('the projected list notified once', 1, C.Syncs);
+    AssertEquals('selection did not jump to the old text', 1, C.ItemIndex);
+    AssertEquals('renamed selection', 'c', C.Text);
+    AssertEquals('original image', 9, C.ImageIndexOf(C.ItemIndex));
+    AssertEquals('no user change event', 0, C.Changes);
+  finally C.Free; end;
+end;
 
 procedure TComboBoxExTest.TestAddItem;
 var c: TTyComboBoxEx;

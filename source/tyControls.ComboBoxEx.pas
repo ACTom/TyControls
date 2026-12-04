@@ -726,8 +726,8 @@ end;
 
 procedure TTyCustomComboBoxEx.SyncItemsFromEx;
 var
-  i: Integer;
-  InOrder: Boolean;
+  i, FirstRename: Integer;
+  InOrder, SelectedRenamed: Boolean;
 begin
   if FSyncing or (FItemsEx = nil) or (csDestroying in ComponentState) then Exit;
   FSyncing := True;
@@ -736,17 +736,41 @@ begin
       and leave the selection alone. Not available on a Sorted list, where TStringList
       refuses an indexed write. }
     InOrder := (not Items.Sorted) and (Items.Count = FItemsEx.Count);
+    FirstRename := -1;
     if InOrder then
       for i := 0 to Items.Count - 1 do
+      begin
         if Items.Objects[i] <> FItemsEx[i] then
         begin
           InOrder := False;
           Break;
         end;
+        if (FirstRename < 0) and (Items[i] <> FItemsEx[i].Caption) then
+          FirstRename := i;
+      end;
     if InOrder then
     begin
-      for i := 0 to Items.Count - 1 do
-        if Items[i] <> FItemsEx[i].Caption then Items[i] := FItemsEx[i].Caption;
+      if FirstRename < 0 then Exit;
+      SelectedRenamed := (ItemIndex >= FirstRename) and (ItemIndex < Items.Count)
+        and (Items[ItemIndex] <> FItemsEx[ItemIndex].Caption);
+      Items.BeginUpdate;
+      try
+        for i := FirstRename to Items.Count - 1 do
+          if Items[i] <> FItemsEx[i].Caption then Items[i] := FItemsEx[i].Caption;
+        // By EndUpdate the base list no longer knows which Put renamed
+        // the selection. Keep its row even if another now has its old text.
+        if SelectedRenamed then
+        begin
+          BeginQuietChange;
+          try
+            SelectItem(ItemIndex);
+          finally
+            EndQuietChange;
+          end;
+        end;
+      finally
+        Items.EndUpdate;
+      end;
       Exit;
     end;
     { Structural change: rebuild the projection. BeginUpdate collapses it into one

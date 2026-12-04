@@ -46,6 +46,7 @@ uses tyControls.ComboBoxEx, tyControls.ImageCollection;
 | `AddItem(ACaption; AImageIndex; AOverlayImageIndex; ASelectedImageIndex; AIndent; AData)` | 一次调用建好一行(除 `ACaption` 外全部有默认值 `-1` / `nil`)。 |
 | `Insert(AIndex): TTyComboExItem` | 在指定位置插入。 |
 | `ComboItems[i]`(default) | 按索引取条目,`ItemsEx[0]` 即可。 |
+| `ItemsEx.BeginUpdate` / `ItemsEx.EndUpdate` | 批量增删图文条目或修改标题时，包住整个循环，并在 `finally` 中结束。最外层结束时统一同步到 `Items`。仅修改标题且顺序未变时，选中行保留，显示新标题。 |
 | `CaseSensitive: Boolean`(published,默认 `False`) | 内建文本比较是否区分大小写(影响 `stText` / `stBoth`)。 |
 | `SortType: TTyListItemsSortType`(published,默认 `stNone`) | `stNone` / `stData` / `stText` / `stBoth`。**赋值即立刻排序**(否则在 Object Inspector 里改了看不出动静)。 |
 | `OnCompare: TTyListCompareEvent`(published) | `stData` / `stBoth` 时由它决定顺序(只有应用知道自己的 `Data` 是什么);没挂处理器时退回按文本比,排序不会变成静默的空操作。 |
