@@ -162,6 +162,21 @@ uses tyControls.TreeView, tyControls.Columns;
 `Clear` 是例外：它在两种模式下是同一件事（"这棵树空了"），所以条目模式下它**照做**，
 连 `Items` 一起清空，然后退回虚拟模式。
 
+#### 批量更新
+
+`Tree.BeginUpdate` / `Tree.EndUpdate` 两种模式都可用，支持嵌套。最外层的
+`EndUpdate` 统一更新布局与滚动条，并按需重绘。用 `try … finally` 保证配对。
+
+- **条目模式**。增删或移动条目后，树在批次结束时统一重建。批次内可以继续使用条目对象，
+  新条目的 `Node` 此时为 `nil`。重建后请从条目重新获取 `Node`，旧节点指针已失效。
+  仍在树中的条目保留选中状态和焦点。只改标题等属性时不会重建节点。
+- **虚拟模式**。`AddChild` 立即返回可用的节点，选中和展开操作也立即生效。
+  `DeleteNode` 和 `Clear` 在释放节点前照常触发 `OnFreeNode`，删除正在编辑的节点会立即取消编辑。
+  `TTyShellTreeView` 继承这对方法。
+
+原有的 `Tree.Items.BeginUpdate` / `Tree.Items.EndUpdate` 仍可用于批量填充集合，
+也可嵌套在控件级批次内。数据源冲突可能在 `EndUpdate` 重建节点时抛出。
+
 #### 为什么是"扁平集合 + `Level`"而不是对象树
 
 `TTyTreeNodes` 是 `TCollection`，顺序就是**前序遍历序**，父子关系由 `Level` 缩进推出。
@@ -409,11 +424,16 @@ begin
   Tree.Parent := Self;
   Tree.Align  := alClient;
 
-  Root := Tree.Items.AddChild(nil,  'This PC');
-  Docs := Tree.Items.AddChild(Root, 'Documents');
-          Tree.Items.AddChild(Docs, 'report.odt');
-          Tree.Items.AddChild(Root, 'Pictures');
-  Root.Expanded := True;
+  Tree.BeginUpdate;
+  try
+    Root := Tree.Items.AddChild(nil,  'This PC');
+    Docs := Tree.Items.AddChild(Root, 'Documents');
+    Tree.Items.AddChild(Docs, 'report.odt');
+    Tree.Items.AddChild(Root, 'Pictures');
+    Root.Expanded := True;
+  finally
+    Tree.EndUpdate;
+  end;
 
   // 树上显示的字就是条目的 Text
   Assert(Tree.NodeText[Docs.Node] = 'Documents');
@@ -422,9 +442,6 @@ begin
   // 注意:此时再挂 OnGetText 会抛 ETyTreeItemMode —— 两个数据源不能同时用
 end;
 ```
-
-批量建树请包在 `Tree.Items.BeginUpdate` / `EndUpdate` 里：每次结构变更都会重物化
-一次整棵树，批处理里只做一次。
 
 ### 6.2 虚拟模式：多列 + 数据在节点 + 排序 + 就地编辑
 
@@ -565,7 +582,7 @@ Tree.OnNodeMoved := @OnMoved;
 | `CustomSort(SortProc, Node = nil)` | 用一个**普通函数**（非方法指针）排序；结束后归还 app 原来的 `OnCompareNodes` |
 | `Items: TTyTreeNodes` | 可流式化、设计期可编辑的节点集合。`Items.AddChild(nil, 'Root')` 这一行移植过来现在编得过也真的建树。详见第 3.5 节 |
 | `NodeText[Node]: string` | LCL `Node.Text` 的等价物（只读）。节点是**记录**不是类，挂不了成员，所以按本控件既有约定挂到控件上做带下标属性——与 `NodeSelected[]` / `NodeVisible[]` 同一条命名规则。两种模式都答"屏幕上那一行真正显示的字" |
-| `NodeItem[Node]: TTyTreeNodeItem` | 记录节点 → 条目对象的 O(1) 反查；虚拟模式下恒为 `nil` |
+| `NodeItem[Node]: TTyTreeNodeItem` | 由记录节点查条目。平时为 O(1)，批次中条目下标变动后可能需要遍历集合。虚拟模式下恒为 `nil` |
 | `IsItemMode: Boolean` | 当前数据源是 `Items` 还是事件。模式是从 `Items` 空不空推出来的，所以必须能读出来 |
 | `SupportsItemModel: Boolean`（virtual） | 这个后代**能不能**用条目模型。自己拥有数据源的后代覆写成 `False` |
 | `NodeMemSize: Integer` | 一个节点占多少字节。"一百万个节点要多少内存"是这个控件该能回答的问题，也是"虚拟模式一个字节都不多占"唯一的可断言形式 |
