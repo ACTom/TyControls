@@ -45,7 +45,22 @@ uses tyControls.ListGroupPanel;
 
 **图标**:`AddGroup(caption, AImageIndex)` / `AddItem(gi, caption, AImageIndex)` 带图标索引,`Images: TTyVirtualImageList` 供图(同 `TTyComboBoxEx`)。索引 < 0 或未设 `Images` = 纯文字。
 
-**尺寸令牌**(均可选,未设走兜底常量/已发布属性):`--listgroup-header-height`、`--listgroup-item-height`、`--listgroup-chevron-size`(14,chevron 所在方槽的边长;chevron 本身是全库统一的展开标记,大小取 `--glyph-chevron-size`)、`--listgroup-icon-size`(16)、`--listgroup-icon-gap`(6)、`--listgroup-item-inset`(4)。高度令牌**优先于**已发布的 `HeaderHeight`/`ItemHeight`——"行距留白"是皮肤的决定,单实例仍可覆盖。
+**层级缩进**分为组标题和子项两级。标题从 `TyListGroupHeader` 的左内边距开始。子项的起点是 `TyListGroupItem` 的左内边距加上两项尺寸。
+
+| TyCSS 变量 | 默认值 | 作用 |
+|---|---|---|
+| `--listgroup-item-indent` | 16px | 子项和分隔线左端的额外缩进，保持选中背景和右端不动 |
+| `--listgroup-item-inset` | 6px | 选中背景和子项内容两侧的内缩，包括分隔线两端 |
+
+默认主题的标题和子项左右内边距都是 14px，所以标题从 14px 开始，子项从 36px 开始。以下设置把子项起点改为 28px，标题和选中背景保持原位。
+
+```css
+:root { --listgroup-item-indent: 8px; }
+```
+
+也可以只给一个面板设置 `Panel.StyleOverride := '--listgroup-item-indent: 8px;';`。这两个变量都可在 `StyleOverride` 中覆盖。内置主题用 `--pad-group-header` 设置两级共用的内边距。要分别调整，可设置 `TyListGroupHeader` 和 `TyListGroupItem` 的 `padding`。
+
+**其他尺寸**均为逻辑像素。展开标记的槽宽由 `--listgroup-chevron-size` 控制，默认 14，标记大小取 `--glyph-chevron-size`。图标大小 `--listgroup-icon-size` 默认 16，图标与文字的间距 `--listgroup-icon-gap` 默认 6。行高优先读取 `StyleOverride`，其次是显式设置的 `HeaderHeight` 或 `ItemHeight`，再取主题中的 `--listgroup-header-height` 或 `--listgroup-item-height`。
 
 分隔行的高度由 `--listgroup-separator-height` 控制，默认 8 逻辑像素。横线在行内垂直居中，左端与同级条目的图标槽对齐，无图标时与文字起点对齐，右端与条目内容区的右边缘对齐。两端都计入 `--listgroup-item-inset` 和 `TyListGroupItem` 的左右内边距，左端还计入 `--listgroup-item-indent`。折叠成图标栏时，横线与居中的图标槽等宽。
 
@@ -59,7 +74,7 @@ TyListGroupSeparator { border-color: var(--accent); border-width: 2px; }
 - 未设置 `border-width` 时，线宽始终为 1 个设备像素。显式设置的宽度随 DPI 缩放，最大不超过分隔行高度。
 - 将 `border-color` 设为 `transparent`、`border-width` 设为 `0` 或 `border-style` 设为 `none` 可隐藏横线并保留行高。
 
-chevron 三角、图标槽和药丸的内缩由上表中的样式和 `--listgroup-*` 尺寸令牌控制。外框键 `TyListGroupPanel` 在内置主题里与 `TyPanel` 等键写在同一条规则中(取值相同、名字独立),所以默认观感不变;第三方主题若只覆盖了 `TyPanel`,需要补上 `TyListGroupPanel`(主题层按 typeKey 全有全无地回落)。要让侧边栏贴边平铺,写 `TyListGroupPanel { border-radius: 0px; border-width: 0px; }`。
+各套内置主题都为 `TyListGroupPanel`、`TyListGroupHeader`、`TyListGroupItem` 和 `TyListGroupSeparator` 定义了规则。第三方主题如果只改了 `TyPanel`，还需单独设置列表外框 `TyListGroupPanel`。要让侧边栏贴边平铺，可写 `TyListGroupPanel { border-radius: 0px; border-width: 0px; }`。
 
 ```css
 /* base(light.tycss)给的中性外观,每个主题继承: */
@@ -106,8 +121,8 @@ TyListGroupItem:active   { background: var(--selection); color: var(--accent); }
 
 | 成员 | 默认 | 说明 |
 |------|------|------|
-| `HeaderHeight: Integer` | 26 | 标题栏逻辑高度（`--listgroup-header-height` 优先） |
-| `ItemHeight: Integer` | 24 | 条目行逻辑高度（`--listgroup-item-height` 优先） |
+| `HeaderHeight: Integer` | 26 | 组标题逻辑高度，未显式设置时取主题的 `--listgroup-header-height` |
+| `ItemHeight: Integer` | 24 | 条目行逻辑高度，未显式设置时取主题的 `--listgroup-item-height` |
 | `Images: TTyVirtualImageList` | `nil` | 分组/条目图标源（按 `ImageIndex` 取；`nil` = 纯文字） |
 | `OnGroupToggle: TTyListGroupToggleEvent` | — | `procedure(Sender; AGroupIndex)`，分组展开状态真变化时触发 |
 | `OnItemClick: TTyListGroupItemEvent` | — | `procedure(Sender; AGroupIndex, AItemIndex)`。每次鼠标点击条目都触发（已选中的也触发，双击的第二下除外）；键盘或代码改变选中时也触发 |

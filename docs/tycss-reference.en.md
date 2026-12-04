@@ -1516,8 +1516,8 @@ key; they share one rule block.
 | `TyTransferTitle` | The title band on each side of the transfer box | `TTyTransfer` | — |
 | `TyCascaderPanel` | The cascading multi-column panel | `TTyCascaderPanel` | — |
 | `TyCascaderItem` | One row in the cascader panel | `TTyCascaderPanel` | `:hover` `:selected` `:disabled` |
-| `TyListGroupHeader` | The navigation accordion's group row (**no fill**, just muted ink + a right-side arrow; `:selected` = the group is expanded) | `TTyListGroupPanel` | `:hover` `:selected` |
-| `TyListGroupItem` | A navigation item; `:active` = selected, drawn as a soft inset rounded pill | `TTyListGroupPanel` | `:hover` `:active` `:disabled` |
+| `TyListGroupHeader` | Group header. Left padding sets the icon or text position. Built-in themes use `--pad-group-header` for the `padding` of both levels. `:selected` marks an open group. | `TTyListGroupPanel` | `:hover` `:selected` |
+| `TyListGroupItem` | Child item. `--listgroup-item-inset` (6px) insets both sides. `--listgroup-item-indent` (16px) adds to the left padding. Separators align with the child content. Both tokens work in a panel's `StyleOverride`. `:active` marks the selected item. | `TTyListGroupPanel` | `:hover` `:active` `:disabled` |
 | `TyListGroupSeparator` | Separator within a group. `border-color` defaults to the `TyToolSeparator` line color. The line is one device pixel thick unless `border-width` is set. Explicit widths scale with DPI up to `--listgroup-separator-height`. | `TTyListGroupPanel` | `:disabled` |
 
 > `TTyTreeSelect` has **no key of its own**, and should not: it resolves `TyComboBox` (it is a combo box with a dropdown
