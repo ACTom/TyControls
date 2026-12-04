@@ -481,10 +481,8 @@ type
       maximize must be undone from FSavedBounds. }
     FNativeMaximize: Boolean;
     FSavedBounds: TRect;
-    { #304: the widgetset keeps the window's resize zone (TySetResizeEdges: a ring outside the
-      client on GTK2, the window's outer zone taken before the children on Qt) -- or would, were
-      the window resizable now -- and reports the pointer there through EdgeMouse, so the form's
-      own client mouse events never resize. }
+    { The widgetset owns the edges even while resizing is disabled (#304).
+      The form's client mouse handlers must not start another resize. }
     FEdgesByWidgetset: Boolean;
     { The engine's own edge resize, from a press at AScreenPt on the AHit edge, and its drag. }
     procedure BeginEdgeResize(AHit: TTyBorderHit; const AScreenPt: TPoint);
@@ -809,16 +807,9 @@ type
     { The minimum size goes into the frame (TTyWindowFrame.MinSize). }
     procedure DoConstraintsChange(Sender: TObject); override;
     {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
-    { #304. Neither GTK nor Qt draws a frame around a borderless window, so the window keeps a
-      resize zone of its own, BorderZonePx wide, along its edges, which the widgetset keeps
-      (TySetResizeEdges) and reports the pointer in to the chrome engine (EdgeMouse): on GTK2 a
-      ring outside the client, the way a native frame is, filled with the form's Color; on Qt the
-      window's outer zone, over its children, the client being the whole window as on Windows.
-      Either way every child keeps its place relative to the others -- the aligned ones and the
-      ones placed by Left/Top alike -- so a form file lays out as it does on Windows and macOS,
-      where the system's frame holds the edges. Elsewhere (GTK3) AdjustClientRect insets the
-      children instead. Applied when the handle is made and again whenever the zone's width
-      changes: Resizable, maximize / restore, roll-up, full screen, a new PPI. }
+    { The resize zone lies outside the client on GTK2 and over it on GTK3 and Qt.
+      Both preserve the coordinates of placed and aligned children (#304). Refresh
+      it when the handle, window state, resize policy or PPI changes. }
     procedure ApplyResizeEdges(AMaximizing: Boolean = False);
     procedure DestroyWnd; override;
     {$IFDEF LCLGtk2}
@@ -828,7 +819,7 @@ type
     function GetClientOrigin: TPoint; override;
     {$ENDIF}
     { The fallback where the widgetset does not keep the zone (TySetResizeEdges answered
-      ezmNone -- GTK3): the rect the children are aligned in is inset instead, so the aligned
+      ezmNone). The rect the children are aligned in is inset, so the aligned
       children stop short of the edges and the form's own edge strip receives the mouse. A
       control placed by Left / Top is not moved by this, which is what the zone kept by the
       widgetset fixes (#304).
@@ -3684,7 +3675,7 @@ begin
     Wa := Mon.WorkareaRect
   else
     Wa := Screen.WorkAreaRect;
-  {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3)}
+  {$IFDEF LCLGtk2}
   { #304: the resize zone off first. LCL-GTK2 sizes the window around the client, so with its
     ring still on the window would come out 2 * zone larger than the work area -- larger than the
     screen, which a window manager may take for a full-screen window (xfwm4 did, and the restore

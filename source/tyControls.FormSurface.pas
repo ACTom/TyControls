@@ -396,11 +396,8 @@ begin
   { The move keeps every control's Left / Top, which mean the same place on the form only when
     the Surface's top-left IS the form's client origin and it is the client's size -- checked on
     the rectangles as they are now, not on the properties that usually make them so (a form's
-    BorderWidth puts an alClient Surface at (BorderWidth, BorderWidth)). At run time on GTK3 the
-    form insets its alignment rectangle by a resize gutter, so the Surface does not sit at the
-    origin there and the move is refused. In the designer no form has the gutter (#304), on GTK2
-    the resize ring is outside the client and on Qt the resize zone lies over it, so none of them
-    moves the Surface off it. }
+    BorderWidth puts an alClient Surface at (BorderWidth, BorderWidth)). The resize zone
+    preserves the client origin on GTK2, GTK3 and Qt (#304). }
   if (surf.Left <> 0) or (surf.Top <> 0) or (surf.Width <> AForm.ClientWidth)
      or (surf.Height <> AForm.ClientHeight) then
     Exit(rsTySurfaceMoveNotFilling);

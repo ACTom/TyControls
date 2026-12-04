@@ -121,9 +121,9 @@ function TyEmbeddedWindowIsChild(AForm: TCustomForm): Boolean;
 
 { #304. Give a borderless top-level form a resize zone AZone px wide along its window's edges,
   where neither GTK nor Qt draws a frame to hold them. The widgetset shows the resize cursor
-  there and, on a left press, resizes the window: AOnMouse answers which edges a point is on
-  (emHover), so the form keeps the hit test, and carries the form's own resize (emPress /
-  emDrag / emRelease) where the window manager does not take it. AZone <= 0 takes the zone away.
+  there and resizes the window on a left press. GTK2 and Qt call AOnMouse for the hit test
+  (emHover) and for a resize driven by the form (emPress / emDrag / emRelease).
+  AZone <= 0 takes the zone away.
   The answer says where the zone is (TTyEdgeZoneMode) -- for AZone <= 0, where it would be:
   - GTK2, ezmOutsideClient: a ring outside the client, the way a native frame is. The client
     widget is inset by AZone on every side, the ring is filled with the form's Color, and a press
@@ -134,7 +134,9 @@ function TyEmbeddedWindowIsChild(AForm: TCustomForm): Boolean;
     the child under it sees it. Not an inset client: LCL-Qt reads a form's size back from its
     client rect (GetWindowSize), so an inset client is taken for a smaller window on the next move
     the window manager reports -- measured, one title-bar drag shrank 520 x 360 to 460 x 300.
-  - GTK3, Win32, Cocoa, and a form that is not its own top-level window: ezmNone, and the caller
+  - GTK3 uses ezmOverClient. Input-only windows sit over the children and hand a press
+    directly to GDK for an interactive resize.
+  - Win32, Cocoa, and a form that is not its own top-level window: ezmNone, and the caller
     keeps the edges some other way. }
 function TySetResizeEdges(AForm: TCustomForm; AZone: Integer;
   AOnMouse: TTyEdgeMouseEvent): TTyEdgeZoneMode;
@@ -525,9 +527,11 @@ begin
   Result := TyQtSetResizeEdges(AForm, AZone, AOnMouse);
   {$ELSE}{$IFDEF LCLGTK2}
   Result := TyGtk2SetResizeRing(AForm, AZone, AOnMouse);
+  {$ELSE}{$IFDEF LCLGTK3}
+  Result := TyGtk3SetResizeEdges(AForm, AZone);
   {$ELSE}
   Result := ezmNone;
-  {$ENDIF}{$IFEND}
+  {$ENDIF}{$ENDIF}{$IFEND}
 end;
 
 function TyEdgeZoneAction(AEvent: TTyEdgePointer; ALeftButton, AButtonsDown, AResizing,

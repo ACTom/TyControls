@@ -92,7 +92,7 @@ type
       zone and every child moves with it (GTK2). }
     ezmOutsideClient,
     { The window's outer zone, over whatever lies there: the client is the whole window and the
-      pointer in the zone is taken before the children see it (Qt). }
+      pointer in the zone is taken before the children see it (GTK3, Qt). }
     ezmOverClient);
 
   // tysSelected is APPENDED last so existing ordinals (and the golden baseline)

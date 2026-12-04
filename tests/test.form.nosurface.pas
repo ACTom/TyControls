@@ -41,6 +41,11 @@ type
     procedure TestASurfaceFormIsNotInsetAndKeepsThePassthrough;
     procedure TestAResizableDialogIsLaidOutEdgeToEdgeInEitherMode;
     {$ENDIF}
+    {$IFDEF LCLGTK3}
+    procedure TestGtk3ResizeZonesFollowWindowState;
+    procedure TestGtk3SavesMovedWindowPositionOnMaximize;
+    {$ENDIF}
+    procedure TestPlacedControlKeepsItsOffsetFromTitleBar;
     procedure TestTheSolidBackgroundPicturesAreTheSame;
     procedure TestTheGradientBackgroundPicturesAreTheSame;
     procedure TestAWindowedChildErasesToTheSameThemedColour;
@@ -50,6 +55,7 @@ implementation
 
 uses
   {$IFDEF LCLWin32}Windows,{$ENDIF}
+  {$IFDEF LCLGTK3}LazGtk3, LazGdk3, LazGLib2, gtk3widgets, tyControls.PlatformWS,{$ENDIF}
   Types, Controls, Forms, Graphics, ExtCtrls, LCLType, LCLIntf, LMessages,
   tyControls.Types, tyControls.Base, tyControls.Controller, tyControls.Form, tyControls.FormSurface,
   tyControls.Panel, tyControls.Button, tyControls.Dialogs.Font;
@@ -130,6 +136,90 @@ begin
   Pump;
   Result := f;
 end;
+
+procedure TFormNoSurfaceTest.TestPlacedControlKeepsItsOffsetFromTitleBar;
+var
+  f: TNsForm;
+  bar: TTyTitleBar;
+  btn: TTyButton;
+  withSurface: Boolean;
+begin
+  // #304: an alignment gutter moves the title bar but leaves the button behind.
+  for withSurface := True downto False do
+  begin
+    f := TNsForm(NewForm(True, withSurface));
+    bar := TTyTitleBar.Create(f);
+    bar.Align := alTop;
+    bar.Parent := f.Host;
+    btn := TTyButton.Create(f);
+    btn.Parent := f.Host;
+    btn.SetBounds(10, 40, 100, 28);
+    Pump;
+    AssertSame(f.Host, bar.Parent);
+    AssertEquals('X from the title bar', 10, btn.Left - bar.Left);
+    AssertEquals('Y from the title bar', 40, btn.Top - bar.Top);
+  end;
+end;
+
+{$IFDEF LCLGTK3}
+procedure TFormNoSurfaceTest.TestGtk3ResizeZonesFollowWindowState;
+var
+  f: TNsForm;
+
+  function EdgeCount: Integer;
+  var
+    top: PGtkWidget;
+    edges: PGList;
+  begin
+    Pump;
+    top := TGtk3Widget(f.Handle).Widget;
+    edges := gdk_window_get_children_with_user_data(gtk_widget_get_window(top),
+      gtk_bin_get_child(PGtkBin(top)));
+    Result := g_list_length(edges);
+    g_list_free(edges);
+  end;
+
+begin
+  f := TNsForm(NewForm(True, False));
+  AssertEquals('four sides and four corners', 8, EdgeCount);
+  f.Resizable := False;
+  AssertEquals('fixed window', 0, EdgeCount);
+  f.Resizable := True;
+  AssertEquals('resizable again', 8, EdgeCount);
+  f.FEngine.ToggleMaximize;
+  AssertEquals('maximized', 0, EdgeCount);
+  f.FEngine.ToggleMaximize;
+  AssertEquals('restored', 8, EdgeCount);
+  RecreateWnd(f);
+  AssertEquals('recreated handle', 8, EdgeCount);
+end;
+
+procedure TFormNoSurfaceTest.TestGtk3SavesMovedWindowPositionOnMaximize;
+var
+  f: TNsForm;
+  window: PGtkWindow;
+  x, y: Integer;
+  deadline: QWord;
+begin
+  // X11 reports top-level coordinates. A left/top edge drag changes them
+  // outside the LCL, just as moving the GtkWindow directly does here.
+  if TyIsGtk3Wayland then Exit;
+  f := TNsForm(NewForm(True, False));
+  window := PGtkWindow(TGtk3Widget(f.Handle).Widget);
+  gtk_window_move(window, -3600, 90);
+  deadline := GetTickCount64 + 1500;
+  repeat
+    Pump;
+    gtk_window_get_position(window, @x, @y);
+    if (x = f.Left) and (y = f.Top) and (y = 90) then Break;
+    Sleep(10);
+  until GetTickCount64 >= deadline;
+  f.FEngine.ToggleMaximize;
+  AssertEquals('saved screen X', x, f.FEngine.SavedBounds.Left);
+  AssertEquals('saved screen Y', y, f.FEngine.SavedBounds.Top);
+  f.FEngine.ToggleMaximize;
+end;
+{$ENDIF}
 
 function AddPanel(f: TNsForm): TTyPanel;
 begin

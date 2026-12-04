@@ -52,8 +52,7 @@ type
 
   { Pure Linux resize-gutter math: TyResizeGutterRect insets AClient by AZone on each
     side only when (ANeedsGutter and AResizable and not AMaximized); else unchanged.
-    ANeedsGutter is True only where the widgetset does not keep the resize zone itself
-    (GTK3 -- see TResizeEdgesTest for GTK2's and Qt's). }
+    ANeedsGutter is True only where the widgetset does not keep the resize zone itself. }
   TResizeGutterTest = class(TTestCase)
   published
     procedure TestInsetsWhenAllConditionsMet;
@@ -64,7 +63,7 @@ type
   end;
 
   { #304: the resize zone a GTK / Qt form's widgetset keeps along the window edges -- a ring
-    outside the client on GTK2, the window's outer zone over the children on Qt. The pure parts
+    outside the client on GTK2, the window's outer zone over the children on GTK3 and Qt. The pure parts
     (how wide, what each way of keeping it means for the form, which edges a hit names, where an
     edge drag leaves the window, what the Qt zone does with each pointer event) and the chrome
     engine's half (TTyChromeEngine.EdgeMouse, and the client no longer resizing), the engine
@@ -1045,7 +1044,7 @@ procedure TResizeEdgesTest.TestEffectNoneIsTheGutter;
 var E: TTyEdgeZoneEffect;
 begin
   E := TyEdgeZoneEffect(6, ezmNone);
-  AssertTrue('GTK3: the form insets its children', E.Gutter);
+  AssertTrue('fallback alignment gutter', E.Gutter);
   AssertEquals('the widgetset insets nothing', 0, E.ClientInset);
   AssertFalse('the client edges resize', E.ByWidgetset);
   AssertFalse('no zone wanted: no gutter', TyEdgeZoneEffect(0, ezmNone).Gutter);

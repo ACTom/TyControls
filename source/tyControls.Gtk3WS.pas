@@ -6,7 +6,7 @@ unit tyControls.Gtk3WS;
   functions only from inside its own {$IFDEF LCLGTK3}, so nothing off GTK3 ever names them.
 
   This is deliberately NOT a copy of the GTK2 helpers -- only the facilities that are both needed
-  and portable to GTK3 are here (the WM-driven move, the Wayland-popup machinery, and the IME
+  and portable to GTK3 are here (WM-driven moves and resizes, Wayland popups, and the IME
   take-commit read). The library's GTK3 dependency has three tiers, and only one moves: (1) the
   LCL's cross-platform API; (2) GTK3's frozen native C entry points; (3) LCL-GTK3's INTERNAL classes,
   reached in exactly ONE place (Gtk3NativeWidget) -- so an upstream change is a one-function repair. }
@@ -19,6 +19,9 @@ uses Classes, Types, Forms, Controls, tyControls.Types;   // Classes: TNotifyEve
 { Begin a WM-driven interactive move of AForm's window (mouse-DOWN, button held). Returns True when
   the system move started -- the caller must NOT then reposition by hand. }
 function TyGtk3StartSystemMove(AForm: TCustomForm): Boolean;
+
+{ Input-only resize edges over the client of a top-level window (#304). }
+function TyGtk3SetResizeEdges(AForm: TCustomForm; AZone: Integer): TTyEdgeZoneMode;
 
 { True when this GTK3 build is running under a Wayland compositor. Wayland forbids a client from
   placing its own top-levels and has no shape extension, so popups must be positioned by the
@@ -56,7 +59,7 @@ implementation
 
 {$IFDEF LCLGTK3}
 uses
-  SysUtils, LazGtk3, LazGdk3, LazGLib2, LazGObject2, gtk3int, gtk3procs, gtk3widgets;
+  SysUtils, Math, LCLMessageGlue, LazGtk3, LazGdk3, LazGLib2, LazGObject2, gtk3int, gtk3procs, gtk3widgets;
 
 { The native GtkWidget behind an LCL handle. This is the whole of tier 3: under GTK3 the Handle is a
   TGtk3Widget INSTANCE that owns the widget, so a raw cast would read an object header as a widget. }
@@ -105,6 +108,190 @@ begin
   P := Mouse.CursorPos;   // LCL screen coords == root-window coords
   gtk_window_begin_move_drag(PGtkWindow(Top), 1, P.X, P.Y, gtk_get_current_event_time());
   Result := True;
+end;
+
+{ #304. LCL-GTK3 sizes the GtkWindow by the form's Width / Height. An inset
+  would cost client space. Put input-only GDK windows over the eight edges
+  instead. They have cursors and receive presses but never paint or change
+  the allocation of the children. GTK keeps a drag started in a child there. }
+type
+  TGtkEdge = GDK_WINDOW_EDGE_NORTH_WEST..GDK_WINDOW_EDGE_SOUTH_EAST;
+  TTyGtk3Edges = class
+    Form: TCustomForm;
+    ConfigureId: gulong;
+    Zone: Integer;
+    Windows: array[TGtkEdge] of PGdkWindow;
+    procedure Layout(Host: PGtkWidget);
+    procedure Clear(Host: PGtkWidget);
+  end;
+
+const
+  EdgeDataKey = 'tycontrols-resize-edges';
+  EdgeCursors: array[TGtkEdge] of TGdkCursorType = (
+    GDK_TOP_LEFT_CORNER, GDK_TOP_SIDE, GDK_TOP_RIGHT_CORNER,
+    GDK_LEFT_SIDE, GDK_RIGHT_SIDE,
+    GDK_BOTTOM_LEFT_CORNER, GDK_BOTTOM_SIDE, GDK_BOTTOM_RIGHT_CORNER);
+
+procedure TTyGtk3Edges.Layout(Host: PGtkWidget);
+var
+  Top: PGtkWidget;
+  Parent: PGdkWindow;
+  W, H, L, R, T, B: Integer;
+
+  procedure Place(Edge: TGtkEdge; X1, Y1, X2, Y2: Integer);
+  var
+    Attr: TGdkWindowAttr;
+  begin
+    if (X1 >= X2) or (Y1 >= Y2) then
+    begin
+      if Windows[Edge] <> nil then gdk_window_hide(Windows[Edge]);
+      Exit;
+    end;
+    if Windows[Edge] = nil then
+    begin
+      Attr := Default(TGdkWindowAttr);
+      Attr.window_type := GDK_WINDOW_CHILD;
+      Attr.wclass := GDK_INPUT_ONLY;
+      Attr.event_mask := 1 shl Ord(GDK_BUTTON_PRESS_MASK);
+      Attr.x := X1;
+      Attr.y := Y1;
+      Attr.width := X2 - X1;
+      Attr.height := Y2 - Y1;
+      Attr.cursor := gdk_cursor_new_for_display(gdk_window_get_display(Parent), EdgeCursors[Edge]);
+      Windows[Edge] := gdk_window_new(Parent, @Attr, [GDK_WA_X, GDK_WA_Y, GDK_WA_CURSOR]);
+      if Attr.cursor <> nil then g_object_unref(Attr.cursor);
+      gtk_widget_register_window(Host, Windows[Edge]);
+    end
+    else
+      gdk_window_move_resize(Windows[Edge], X1, Y1, X2 - X1, Y2 - Y1);
+    gdk_window_show(Windows[Edge]);
+  end;
+
+begin
+  if not gtk_widget_get_mapped(Host) then Exit;
+  Top := gtk_widget_get_toplevel(Host);
+  Parent := gtk_widget_get_window(Top);
+  W := gtk_widget_get_allocated_width(Top);
+  H := gtk_widget_get_allocated_height(Top);
+  L := Min(Zone, W);
+  R := Max(L, W - Zone);
+  T := Min(Zone, H);
+  B := Max(T, H - Zone);
+  Place(GDK_WINDOW_EDGE_NORTH_WEST, 0, 0, L, T);
+  Place(GDK_WINDOW_EDGE_NORTH, L, 0, R, T);
+  Place(GDK_WINDOW_EDGE_NORTH_EAST, R, 0, W, T);
+  Place(GDK_WINDOW_EDGE_WEST, 0, T, L, B);
+  Place(GDK_WINDOW_EDGE_EAST, R, T, W, B);
+  Place(GDK_WINDOW_EDGE_SOUTH_WEST, 0, B, L, H);
+  Place(GDK_WINDOW_EDGE_SOUTH, L, B, R, H);
+  Place(GDK_WINDOW_EDGE_SOUTH_EAST, R, B, W, H);
+end;
+
+procedure TTyGtk3Edges.Clear(Host: PGtkWidget);
+var
+  E: TGtkEdge;
+begin
+  for E := Low(TGtkEdge) to High(TGtkEdge) do
+    if Windows[E] <> nil then
+    begin
+      gtk_widget_unregister_window(Host, Windows[E]);
+      gdk_window_destroy(Windows[E]);
+      Windows[E] := nil;
+    end;
+end;
+
+procedure EdgeMap(Host: PGtkWidget; Data: gpointer); cdecl;
+begin
+  TTyGtk3Edges(Data).Layout(Host);
+end;
+
+procedure EdgeAllocate(Host: PGtkWidget; Allocation: PGtkAllocation; Data: gpointer); cdecl;
+begin
+  TTyGtk3Edges(Data).Layout(Host);
+end;
+
+procedure EdgeUnmap(Host: PGtkWidget; Data: gpointer); cdecl;
+begin
+  TTyGtk3Edges(Data).Clear(Host);
+end;
+
+procedure EdgeFree(Data: gpointer); cdecl;
+begin
+  TTyGtk3Edges(Data).Free;
+end;
+
+// LCL-GTK3 can report the new size without the move when the window manager
+// drags the top or left edge. The next maximize would then save a stale origin.
+function EdgeConfigure(Top: PGtkWidget; Event: PGdkEvent; Data: gpointer): gboolean; cdecl;
+var
+  F: TCustomForm;
+  X, Y: gint;
+begin
+  Result := False;
+  F := TTyGtk3Edges(g_object_get_data(PGObject(Data), EdgeDataKey)).Form;
+  if (csDestroying in F.ComponentState) or not gtk_widget_get_mapped(Top) then Exit;
+  gtk_window_get_position(PGtkWindow(Top), @X, @Y);
+  if (X < Low(SmallInt)) or (X > High(SmallInt)) or
+     (Y < Low(SmallInt)) or (Y > High(SmallInt)) then Exit;
+  if (F.Left <> X) or (F.Top <> Y) then LCLSendMoveMsg(F, X, Y);
+end;
+
+function EdgePress(Host: PGtkWidget; Event: PGdkEvent; Data: gpointer): gboolean; cdecl;
+var
+  E: TGtkEdge;
+begin
+  Result := False;
+  for E := Low(TGtkEdge) to High(TGtkEdge) do
+    if Event^.button.window = TTyGtk3Edges(Data).Windows[E] then
+    begin
+      Result := True;
+      if (Event^.type_ = GDK_BUTTON_PRESS) and (Event^.button.button = 1) then
+        gdk_window_begin_resize_drag_for_device(gtk_widget_get_window(gtk_widget_get_toplevel(Host)),
+          E, gdk_event_get_device(Event), 1, Trunc(Event^.button.x_root),
+          Trunc(Event^.button.y_root), Event^.button.time);
+      Exit;
+    end;
+end;
+
+function TyGtk3SetResizeEdges(AForm: TCustomForm; AZone: Integer): TTyEdgeZoneMode;
+var
+  Top, Host: PGtkWidget;
+  Edges: TTyGtk3Edges;
+begin
+  Result := ezmNone;
+  Top := Gtk3NativeWidget(AForm);
+  if (Top = nil) or not Gtk3IsGtkWindow(PGObject(Top)) then Exit;
+  // The GtkWindow's own 'event' handler dispatches to LCL first. Register the
+  // input windows on its container so only presses on our edges stop there.
+  Host := gtk_bin_get_child(PGtkBin(Top));
+  if Host = nil then Exit;
+  Result := ezmOverClient;
+  Edges := TTyGtk3Edges(g_object_get_data(PGObject(Host), EdgeDataKey));
+  if AZone <= 0 then
+  begin
+    if Edges = nil then Exit;
+    if Edges.ConfigureId <> 0 then g_signal_handler_disconnect(PGObject(Top), Edges.ConfigureId);
+    g_signal_handlers_disconnect_matched(PGObject(Host), [G_SIGNAL_MATCH_DATA], 0, 0, nil, nil, Edges);
+    Edges.Clear(Host);
+    g_object_set_data(PGObject(Host), EdgeDataKey, nil);
+    Exit;
+  end;
+  if Edges = nil then
+  begin
+    Edges := TTyGtk3Edges.Create;
+    Edges.Form := AForm;
+    g_object_set_data_full(PGObject(Host), EdgeDataKey, Edges, @EdgeFree);
+    // Wayland has no screen coordinates for top-level windows.
+    if not TyGtk3IsWayland then
+      Edges.ConfigureId := g_signal_connect_object(PGTypeInstance(Top), 'configure-event',
+        TGCallback(@EdgeConfigure), PGObject(Host), []);
+    g_signal_connect_data(PGObject(Host), 'map', TGCallback(@EdgeMap), Edges, nil, []);
+    g_signal_connect_data(PGObject(Host), 'size-allocate', TGCallback(@EdgeAllocate), Edges, nil, []);
+    g_signal_connect_data(PGObject(Host), 'unmap', TGCallback(@EdgeUnmap), Edges, nil, []);
+    g_signal_connect_data(PGObject(Host), 'button-press-event', TGCallback(@EdgePress), Edges, nil, []);
+  end;
+  Edges.Zone := AZone;
+  Edges.Layout(Host);
 end;
 
 function TyGtk3TakeImeCommit(const ATruncated: string): string;
