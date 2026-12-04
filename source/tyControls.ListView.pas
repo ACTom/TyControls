@@ -65,6 +65,7 @@ type
     FData:       Pointer;
     FStates:     TTyListItemStates;
     FGroupIndex: Integer;
+    FStateRow:   Integer;   { row owning this item's selection/focus at the last remap }
     function  OwnerImages: TCustomImageList;
     procedure SetCaption(const AValue: TCaption);
     procedure SetSubItems(AValue: TStrings);
@@ -122,6 +123,7 @@ type
     FOwner:    TPersistent;
     FOnChange: TNotifyEvent;
     FOnItemNotify: TTyListItemsNotifyEvent;
+    FEndingUpdate: Boolean;
     function GetItem(AIndex: Integer): TTyListItem;
     procedure SetItem(AIndex: Integer; AValue: TTyListItem);
   protected
@@ -131,6 +133,7 @@ type
   public
     constructor Create(AOwner: TPersistent);
     function Add: TTyListItem;
+    procedure EndUpdate; override;
     property Items[AIndex: Integer]: TTyListItem read GetItem write SetItem; default;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     property OnItemNotify: TTyListItemsNotifyEvent read FOnItemNotify write FOnItemNotify;
@@ -167,7 +170,6 @@ type
     procedure SetItem(AIndex: Integer; AValue: TTyListGroup);
   protected
     function GetOwner: TPersistent; override;
-    procedure Notify(Item: TCollectionItem; Action: TCollectionNotification); override;
     procedure Update(Item: TCollectionItem); override;
   public
     constructor Create(AOwner: TPersistent);
@@ -285,10 +287,9 @@ type
     FSavedCursor:      TCursor;
     FCursorOverridden: Boolean;
     FSelected:    array of Boolean;
-    { #141: the collection item at each row when the rows were last counted (not in OwnerData
-      mode). The state above is kept by row number; this is how it follows its item when items
-      are inserted, deleted or moved -- it stayed on the row number, so on other data. }
-    FRowItems:    array of TObject;
+    { #141: each surviving item carries its old row in FStateRow. No references to
+      deleted items survive until EndUpdate, even if the allocator reuses an address. }
+    FStateRowCount: Integer;
     { order maps (private only) }
     FOrder:   array of Integer;   { display pos -> item index }
     FRank:    array of Integer;   { item index -> display pos }
@@ -329,6 +330,7 @@ type
     FSearchTimeout: Integer;
     { batching }
     FUpdateCount: Integer;
+    FRefreshing: Boolean;
     { events }
     FOnGetItemText:   TTyListGetTextEvent;
     FOnGetItemImage:  TTyListGetImageEvent;
@@ -369,8 +371,10 @@ type
     FOnGetItemGroup:  TTyListGetGroupEvent;
     FOnGroupCollapsed: TTyListGroupEvent;
 
+    function BatchActive: Boolean;
+    procedure RefreshItems(ALayout: Boolean);
+    procedure SyncSelectionRows(AIndex: Integer = -1);
     procedure ItemsCollectionChanged(Sender: TObject);
-    procedure ForgetRowItem(AItem: TObject);
     procedure ItemsCollectionNotify(Sender: TObject; AItem: TCollectionItem;
       AAction: TCollectionNotification);
     function  GetColumns: TTyColumns;
@@ -831,16 +835,18 @@ const
 
 constructor TTyListItem.Create(ACollection: TCollection);
 begin
-  inherited Create(ACollection);
   FSubItems := TStringList.Create;
   TStringList(FSubItems).OnChange := @SubItemsChanged;
   FImageIndex := -1;
   FStates := [];
   FGroupIndex := -1;
+  FStateRow := -1;
+  inherited Create(ACollection);   { joins the collection and raises OnInsert }
 end;
 
 destructor TTyListItem.Destroy;
 begin
+  Collection := nil;   { raise OnDeletion while SubItems and Data are still available }
   FSubItems.Free;
   inherited Destroy;
 end;
@@ -996,16 +1002,27 @@ end;
 procedure TTyListItems.Notify(Item: TCollectionItem; Action: TCollectionNotification);
 begin
   inherited Notify(Item, Action);
-  // Per-item first: the control turns it into OnDeletion while the row (and its Data)
-  // still exists. FOnChange resizes the control's arrays and would invalidate the index.
+  { Lifetime events must run even during BeginUpdate. TCollection calls Update after
+    the actual insertion/removal, or once at EndUpdate, to refresh the view. }
   if Assigned(FOnItemNotify) then FOnItemNotify(Self, Item, Action);
-  if Assigned(FOnChange) then FOnChange(Self);
 end;
 
 procedure TTyListItems.Update(Item: TCollectionItem);
 begin
   inherited Update(Item);
   if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TTyListItems.EndUpdate;
+begin
+  { Update(nil) also fires on individual structural edits. Only a batch needs
+    to settle deferred header and scrollbar layout before the next paint. }
+  FEndingUpdate := True;
+  try
+    inherited EndUpdate;
+  finally
+    FEndingUpdate := False;
+  end;
 end;
 
 { ---------------------------------------------------------------------------
@@ -1077,12 +1094,6 @@ end;
 procedure TTyListGroups.SetItem(AIndex: Integer; AValue: TTyListGroup);
 begin
   inherited Items[AIndex] := AValue;
-end;
-
-procedure TTyListGroups.Notify(Item: TCollectionItem; Action: TCollectionNotification);
-begin
-  inherited Notify(Item, Action);
-  if Assigned(FOnChange) then FOnChange(Self);
 end;
 
 procedure TTyListGroups.Update(Item: TCollectionItem);
@@ -1385,6 +1396,13 @@ begin
     FOrder[i] := i;   { display i shows item i }
     FRank[i]  := i;   { item i sits at display i }
   end;
+  if (FSortColumn >= 0) and (cnt > 1) then
+  begin
+    SetLength(FSortBuf, cnt);
+    MergeSortOrder(0, cnt - 1);
+    SetLength(FSortBuf, 0);
+    SyncRank;
+  end;
 end;
 
 { ---------------------------------------------------------------------------
@@ -1561,17 +1579,20 @@ procedure TTyListView.SyncArrays;
 var
   cnt: Integer;
 begin
+  { A paint or hit test explicitly requested during a batch needs current rows:
+    the count alone cannot detect a move, a deletion + add, or a vanished group. }
+  if BatchActive or (FGroups.UpdateCount > 0) then
+  begin
+    RefreshItems(True);
+    Exit;
+  end;
   cnt := GetItemCount;
   { Contract: judge staleness by FRank, not FOrder. FRank is always ItemCount long; FOrder is
     only the VISIBLE count under grouping (shorter whenever a group is collapsed), so testing
     it here would force a needless rebuild every pass once anything is collapsed. In the flat
     path the two lengths always move together, so this is behaviourally identical there. }
   if Length(FRank) <> cnt then
-  begin
-    RebuildOrder;
-    if FSortColumn >= 0 then
-      Sort;   { re-permutes FOrder + SyncRank (#125: whatever AutoSort says, as LCL's) }
-  end
+    RebuildOrder
   else if UseGroupedLayout then
     RefreshGroupMap;   { metrics may have changed (resize / scrollbar flip); keep Tops fresh }
   if Length(FSelected) <> cnt then
@@ -1650,7 +1671,7 @@ begin
     FSelected[AItem] := True;
   FItemIndex := AItem;
   FAnchor    := AItem;
-  Invalidate;
+  if not BatchActive then Invalidate;
   { LCL order: Change first, then DoSelectItem (customlistview.inc:405-406). }
   DoChange(AItem, ctState);
   FireSelectionDelta(before);
@@ -2040,38 +2061,14 @@ begin
 end;
 
 procedure TTyListView.Sort;
-var
-  cnt: Integer;
 begin
+  if BatchActive then Exit;
   { Rule 4: rows move under a sort. Commit + close the editor first so it never hangs over a
     stale cell. (FEditItem is an item index, so a commit lands on the right row regardless.)
     EndEdit clears FEditItem before CommitEdit, so the caption write this triggers cannot
     recurse back into Sort. }
   EndEdit(True);
-  if UseGroupedLayout then
-  begin
-    { Grouped: the order build already sorts each bucket by the same comparator. }
-    BuildGroupedOrder;
-    Invalidate;
-    Exit;
-  end;
-  cnt := GetItemCount;
-  if Length(FOrder) <> cnt then
-    RebuildOrder;
-  if FSortColumn < 0 then
-  begin
-    { Not sorting: restore identity order (selection/focus untouched). }
-    RebuildOrder;
-    Invalidate;
-    Exit;
-  end;
-  if cnt > 1 then
-  begin
-    SetLength(FSortBuf, cnt);
-    MergeSortOrder(0, cnt - 1);
-    SetLength(FSortBuf, 0);
-  end;
-  SyncRank;
+  RebuildOrder;
   Invalidate;
 end;
 
@@ -2084,41 +2081,65 @@ begin
   Inc(FUpdateCount);
 end;
 
+function TTyListView.BatchActive: Boolean;
+begin
+  Result := FRefreshing or (FUpdateCount > 0) or
+    (not FOwnerData and (FItems <> nil) and (FItems.UpdateCount > 0));
+end;
+
 procedure TTyListView.EndUpdate;
 begin
   if FUpdateCount > 0 then Dec(FUpdateCount);
-  if FUpdateCount = 0 then
-    ItemsChanged;
+  if BatchActive then Exit;
+  RefreshItems(True);
+  Invalidate;
 end;
 
 procedure TTyListView.ItemsChanged;
+begin
+  if BatchActive then Exit;
+  RefreshItems(FItems.FEndingUpdate);
+  Invalidate;
+end;
+
+procedure TTyListView.RefreshItems(ALayout: Boolean);
 var
   cnt: Integer;
 begin
-  if FUpdateCount > 0 then Exit;
-  if FOwnerData then
-  begin
-    SetLength(FRowItems, 0);
-    FPressItem := -1;   { #253: the app's rows changed, and nothing says which one was pressed }
-  end
-  else
-    RemapRowsToItems;
-  cnt := GetItemCount;
-  { Rule 5: if the row being edited vanished (Clear / shorter ItemCount / deletion), CANCEL the
-    edit — never commit into a row that no longer exists. }
-  if (FEditor <> nil) and (FEditItem >= 0) and (FEditItem >= cnt) then
-    EndEdit(False);
-  SetLength(FSelected, cnt);   { keep existing bits; new slots default False }
-  RebuildOrder;                { identity order + rank }
-  ClampIndex(FItemIndex);
-  ClampIndex(FAnchor);
-  ClampIndex(FHot);
-  if FSortColumn >= 0 then   { #125: AutoSort is the header click only, as LCL's }
-    Sort                       { rule 9: a sort commits the surviving edit (EndEdit inside Sort) }
-  else if (FEditor <> nil) and (FEditItem >= 0) and (FEditItem < GetItemCount) then
-    { No sort, but RebuildOrder may have moved the edited row: follow it (edit survives, rule 9). }
-    FEditor.BoundsRect := EditorBoundsFor(FEditItem);
-  Invalidate;
+  if FRefreshing then Exit;
+  FRefreshing := True;
+  try
+    if FOwnerData then
+    begin
+      FStateRowCount := 0;
+      FPressItem := -1;   { #253: no identity to follow in the app's store }
+    end
+    else
+      RemapRowsToItems;
+    { Rule 5: cancel a vanished edit. Rule 9: commit a surviving edit before
+      sorting. Its caption write belongs to this refresh, so must not re-enter it. }
+    if (FEditor <> nil) and (FEditItem >= 0) then
+    begin
+      if FEditItem >= GetItemCount then EndEdit(False)
+      else if FSortColumn >= 0 then EndEdit(True);
+    end;
+    cnt := GetItemCount;
+    SetLength(FSelected, cnt);
+    ClampIndex(FItemIndex);
+    ClampIndex(FAnchor);
+    ClampIndex(FHot);
+    RebuildOrder;   { flat or grouped, including the sort, in one pass }
+    if ALayout then
+    begin
+      UpdateScrollBars;
+      ApplyHeaderAutoSize;
+      if UseGroupedLayout then RefreshGroupMap;
+    end;
+    if (FEditor <> nil) and (FEditItem >= 0) and (FEditItem < cnt) then
+      FEditor.BoundsRect := EditorBoundsFor(FEditItem);
+  finally
+    FRefreshing := False;
+  end;
 end;
 
 procedure TTyListView.ItemsCollectionChanged(Sender: TObject);
@@ -2129,52 +2150,78 @@ end;
 
 procedure TTyListView.ItemsCollectionNotify(Sender: TObject; AItem: TCollectionItem;
   AAction: TCollectionNotification);
+var
+  idx: Integer;
 begin
+  if (AItem = nil) or (AAction = cnDeleting) then Exit;
+  if AAction = cnAdded then TTyListItem(AItem).FStateRow := -1;
   if FOwnerData then Exit;     { no collection lifetime to report in virtual mode }
-  if AItem = nil then Exit;
+  { FPC appends before cnAdded and clears from the end. Index scans the collection,
+    so use the last position directly on these two common bulk paths. }
+  idx := FItems.Count - 1;
+  if (idx < 0) or (FItems[idx] <> AItem) then idx := AItem.Index;
   case AAction of
-    cnAdded:      DoInsert(AItem.Index);
+    cnAdded:
+      begin
+        { A plain append leaves existing indices alone. Let OnInsert and batch
+          callers select the new row without remapping the entire collection. }
+        if idx = FStateRowCount then
+        begin
+          TTyListItem(AItem).FStateRow := idx;
+          Inc(FStateRowCount);
+        end;
+        DoInsert(idx);
+      end;
     { cnExtracting ONLY. Delete(i) fires cnDeleting and then, through the item's destructor,
       cnExtracting (collect.inc:391-398); Clear and the destructor go straight to the item's
       Free and fire cnExtracting alone (:362-365). Reacting to both would report every
       Delete twice and every Clear once -- an inconsistency the host cannot compensate for.
       cnExtracting is the one path every removal takes, and it still runs BEFORE the item
       leaves the list, which is what keeps the index and the Data payload valid. }
-    cnExtracting:
-      begin
-        ForgetRowItem(AItem);
-        DoDeletion(AItem.Index);
-      end;
+    cnExtracting: DoDeletion(idx);
   end;
 end;
 
-procedure TTyListView.ForgetRowItem(AItem: TObject);
-var
-  i: Integer;
+procedure TTyListView.SyncSelectionRows(AIndex: Integer);
 begin
-  for i := 0 to High(FRowItems) do
-    if FRowItems[i] = AItem then
-    begin
-      FRowItems[i] := nil;
-      Exit;
-    end;
+  { Public selection calls address today's item indices, even before EndUpdate. }
+  if FRefreshing or FOwnerData or not BatchActive then Exit;
+  if (AIndex >= 0) and (AIndex < FStateRowCount) and (FItems.Count = FStateRowCount)
+     and (FItems[AIndex].FStateRow = AIndex) and not Assigned(FOnSelectItem) then Exit;
+  RemapRowsToItems;
 end;
 
 procedure TTyListView.RemapRowsToItems;
 var
   i, n, r: Integer;
+  rows: array of Integer;
   sel: array of Boolean;
 
   function NewRow(ARow: Integer): Integer;
   begin
     Result := -1;
-    if (ARow >= 0) and (ARow <= High(FRowItems)) and (FRowItems[ARow] <> nil) then
-      Result := TCollectionItem(FRowItems[ARow]).Index;
+    if (ARow >= 0) and (ARow < Length(rows)) then Result := rows[ARow];
   end;
 
 begin
   n := FItems.Count;
-  if Length(FRowItems) > 0 then
+  { Appends and property edits usually leave all old rows in place. }
+  if n = FStateRowCount then
+  begin
+    i := 0;
+    while (i < n) and (FItems[i].FStateRow = i) do Inc(i);
+    if i = n then Exit;
+  end;
+  SetLength(rows, FStateRowCount);
+  for i := 0 to High(rows) do rows[i] := -1;   { deleted unless found below }
+  for i := 0 to n - 1 do
+  begin
+    r := FItems[i].FStateRow;
+    if (r >= 0) and (r < Length(rows)) then rows[r] := i;
+    FItems[i].FStateRow := i;
+  end;
+  FStateRowCount := n;
+  if Length(rows) > 0 then
   begin
     SetLength(sel, n);
     for i := 0 to High(FSelected) do
@@ -2194,8 +2241,6 @@ begin
     FHot := NewRow(FHot);
     FPressItem := NewRow(FPressItem);   { #253: the pressed row is its item's, or nobody's }
   end;
-  SetLength(FRowItems, n);
-  for i := 0 to n - 1 do FRowItems[i] := FItems.Items[i];
 end;
 
 procedure TTyListView.DoInsert(AIndex: Integer);
@@ -2248,7 +2293,7 @@ end;
 
 procedure TTyListView.HeaderChanged(Sender: TObject);
 begin
-  if csLoading in ComponentState then Exit;
+  if (csLoading in ComponentState) or FAutoSizing then Exit;
   { #125: one sort state. Header.SortColumn / SortDirection set by the host (or assigned with
     the header) sort the list as this control's own two properties do. }
   if (FHeader.SortColumn <> FSortColumn) or (FHeader.SortDirection <> FSortDirection) then
@@ -2258,6 +2303,8 @@ begin
     FSortDirection := FHeader.SortDirection;
     if FSortColumn >= 0 then Sort;
   end;
+  { Mirror the sort state immediately, even in a batch mixing view and header setters. }
+  if BatchActive then Exit;
   ApplyHeaderAutoSize;
   Invalidate;
 end;
@@ -2296,6 +2343,7 @@ function TTyListView.SelCount: Integer;
 var
   i: Integer;
 begin
+  SyncSelectionRows;
   if FMultiSelect then
   begin
     EnsureSelectedLen;
@@ -2316,6 +2364,7 @@ var
   before: TTyIntArray;
 begin
   if not FMultiSelect then Exit;
+  SyncSelectionRows;
   EnsureSelectedLen;
   { Decide whether anything WOULD change before asking OnChanging: a Select All over an
     already-full selection is not a change and must not raise a veto prompt. }
@@ -2328,7 +2377,7 @@ begin
   before := SnapshotSelection;
   for i := 0 to High(FSelected) do
     FSelected[i] := True;
-  Invalidate;
+  if not BatchActive then Invalidate;
   DoChange(-1, ctState);
   FireSelectionDelta(before);
 end;
@@ -2339,6 +2388,7 @@ var
   anyChanged: Boolean;
   before: TTyIntArray;
 begin
+  SyncSelectionRows;
   anyChanged := FItemIndex <> -1;
   if FMultiSelect then
   begin
@@ -2353,7 +2403,7 @@ begin
     for i := 0 to High(FSelected) do
       FSelected[i] := False;
   FItemIndex := -1;
-  Invalidate;
+  if not BatchActive then Invalidate;
   DoChange(-1, ctState);
   FireSelectionDelta(before);
 end;
@@ -2363,6 +2413,7 @@ var
   i, cnt: Integer;
 begin
   { AIndex is an ITEM index; pass -1 to get the first. }
+  SyncSelectionRows;
   cnt := GetItemCount;
   Result := False;
   if FMultiSelect then
@@ -2384,11 +2435,13 @@ end;
 
 function TTyListView.GetItemIndex: Integer;
 begin
+  if FItemIndex >= 0 then SyncSelectionRows(FItemIndex);
   Result := FItemIndex;
 end;
 
 procedure TTyListView.SetItemIndex(AValue: Integer);
 begin
+  SyncSelectionRows(AValue);
   if (AValue < 0) or (AValue >= GetItemCount) then AValue := -1;
   if FItemIndex = AValue then Exit;
   SetSingleSelection(AValue);
@@ -2396,6 +2449,7 @@ end;
 
 function TTyListView.GetSelected(AIndex: Integer): Boolean;
 begin
+  SyncSelectionRows(AIndex);
   Result := IsSelectedItem(AIndex);
 end;
 
@@ -2404,6 +2458,7 @@ var
   before: TTyIntArray;
 begin
   if (AIndex < 0) or (AIndex >= GetItemCount) then Exit;
+  SyncSelectionRows(AIndex);
   if FMultiSelect then
   begin
     EnsureSelectedLen;
@@ -2411,7 +2466,7 @@ begin
     if not CanChange(AIndex, ctState) then Exit;
     before := SnapshotSelection;
     FSelected[AIndex] := AValue;
-    Invalidate;
+    if not BatchActive then Invalidate;
     DoChange(AIndex, ctState);
     FireSelectionDelta(before);
   end
@@ -2431,7 +2486,7 @@ begin
   FCheckboxes := AValue;
   { Report mode only shifts the main column's icon+text at PAINT time; cell geometry and the
     content extent are unchanged, so a repaint is all that is needed (no UpdateScrollBars). }
-  Invalidate;
+  if not BatchActive then Invalidate;
 end;
 
 function TTyListView.GetChecked(AIndex: Integer): Boolean;
@@ -2453,7 +2508,7 @@ begin
     the checkbox path has its own gate (a host that wants to refuse a tick simply does not
     write Checked), and a second veto for the same action is a trap, not a feature. }
   DoChange(AIndex, ctState);
-  Invalidate;
+  if not BatchActive then Invalidate;
 end;
 
 procedure TTyListView.SetItemChecked(AIndex: Integer; AValue: Boolean);
@@ -2692,6 +2747,7 @@ begin
   if FEditor = nil then Exit;
   if FReadOnly then Exit;                          { opt-in, like toEditable }
   if (AIndex < 0) or (AIndex >= GetItemCount) then Exit;
+  SyncSelectionRows;
   allow := True;
   if Assigned(FOnEditing) then FOnEditing(Self, AIndex, allow);   { item index; may veto }
   if not allow then Exit;
@@ -2720,6 +2776,11 @@ begin
   if FEditor = nil then Exit;          { rule 2 }
   if FEditItem < 0 then Exit;
   if FEndingEdit then Exit;            { re-entry guard: Visible:=False / SetFocus refire OnExit }
+  if ACommit then
+  begin
+    SyncSelectionRows;
+    if FEditItem < 0 then Exit;       { its row was deleted during the batch }
+  end;
   FEndingEdit := True;
   try
     item := FEditItem;                 { rule 6/9: an ITEM index — stable across any re-sort }
@@ -2732,10 +2793,10 @@ begin
         committing into it. }
       if (item >= 0) and (item < GetItemCount) then
         CommitEdit(item, txt)
-      else
+      else if not BatchActive then
         Invalidate;
     end
-    else
+    else if not BatchActive then
       Invalidate;
     { Rule 7: a keyboard commit/cancel returns focus to the list; a focus-loss commit does
       NOT (focus is already elsewhere), so the caller passes ARestoreFocus accordingly. }
@@ -2779,7 +2840,7 @@ begin
     selection move. A descendant that overrides CommitEdit WITHOUT calling inherited (the
     shell view renames on disk instead) owns this notification itself. }
   DoChange(AIndex, ctText);
-  Invalidate;
+  if not BatchActive then Invalidate;
 end;
 
 procedure TTyListView.EditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -2836,6 +2897,7 @@ begin
   FRowHeightExplicit := True;   { even if the value equals the fallback, the host meant to pin it }
   if FRowHeight = AValue then Exit;
   FRowHeight := AValue;
+  if BatchActive then Exit;
   UpdateScrollBars;
   Invalidate;
 end;
@@ -2848,6 +2910,7 @@ begin
   { A view switch changes the scrolling axis: reset offsets so nothing is stranded. }
   FOffsetX := 0;
   FOffsetY := 0;
+  if BatchActive then Exit;
   UpdateScrollBars;
   Invalidate;
 end;
@@ -2856,6 +2919,7 @@ procedure TTyListView.SetShowColumnHeaders(AValue: Boolean);
 begin
   if FShowColumnHeaders = AValue then Exit;
   FShowColumnHeaders := AValue;
+  if BatchActive then Exit;
   UpdateScrollBars;
   Invalidate;
 end;
@@ -2864,14 +2928,14 @@ procedure TTyListView.SetGridLines(AValue: Boolean);
 begin
   if FGridLines = AValue then Exit;
   FGridLines := AValue;
-  Invalidate;
+  if not BatchActive then Invalidate;
 end;
 
 procedure TTyListView.SetRowSelect(AValue: Boolean);
 begin
   if FRowSelect = AValue then Exit;
   FRowSelect := AValue;
-  Invalidate;
+  if not BatchActive then Invalidate;
 end;
 
 procedure TTyListView.SetHotTrack(AValue: Boolean);
@@ -2879,7 +2943,7 @@ begin
   if FHotTrack = AValue then Exit;
   FHotTrack := AValue;
   if not FHotTrack then FHot := -1;
-  Invalidate;
+  if not BatchActive then Invalidate;
 end;
 
 procedure TTyListView.SetMultiSelect(AValue: Boolean);
@@ -2888,6 +2952,7 @@ var
   before: TTyIntArray;
 begin
   if FMultiSelect = AValue then Exit;
+  SyncSelectionRows;
   EnsureSelectedLen;
   { Snapshot under the OLD mode: SnapshotSelection reads the bits in multi mode and the
     focused item in single mode, so collapsing to single is exactly where the difference
@@ -2921,7 +2986,7 @@ begin
   ClearAllBits;
   if FMultiSelect and (FItemIndex >= 0) and (FItemIndex < Length(FSelected)) then
     FSelected[FItemIndex] := True;
-  Invalidate;
+  if not BatchActive then Invalidate;
   DoChange(-1, ctState);
   FireSelectionDelta(before);
 end;
@@ -2935,6 +3000,7 @@ end;
 procedure TTyListView.SetHeader(AValue: TTyHeader);
 begin
   FHeader.Assign(AValue);
+  if BatchActive then Exit;
   UpdateScrollBars;
   Invalidate;
 end;
@@ -2953,6 +3019,7 @@ begin
   if FSortDirection = AValue then Exit;
   FSortDirection := AValue;
   FHeader.SortDirection := AValue;   // #125
+  if BatchActive then Exit;
   if FSortColumn >= 0 then Sort else Invalidate;
 end;
 
@@ -2986,7 +3053,7 @@ begin
   FLargeImages := AValue;
   if FLargeImages <> nil then FLargeImages.FreeNotification(Self);
   ResolveItemIcons;
-  Invalidate;
+  if not BatchActive then Invalidate;
 end;
 
 procedure TTyListView.SetSmallImages(AValue: TCustomImageList);
@@ -2996,7 +3063,7 @@ begin
   FSmallImages := AValue;
   if FSmallImages <> nil then FSmallImages.FreeNotification(Self);
   ResolveItemIcons;
-  Invalidate;
+  if not BatchActive then Invalidate;
 end;
 
 procedure TTyListView.SetGroupView(AValue: Boolean);
@@ -3007,6 +3074,7 @@ begin
   { The content extent changes wholesale; reset scroll so nothing is stranded off-content. }
   FOffsetX := 0;
   FOffsetY := 0;
+  if BatchActive then Exit;
   RebuildOrder;    { flat <-> grouped: FOrder/FRank lengths + FGroupMap all re-derive }
   ClampIndex(FItemIndex);
   ClampIndex(FAnchor);
@@ -3024,7 +3092,7 @@ end;
   membership and the concat of expanded buckets both depend on it). }
 procedure TTyListView.GroupsChanged(Sender: TObject);
 begin
-  if csLoading in ComponentState then Exit;
+  if (csLoading in ComponentState) or BatchActive then Exit;
   if not UseGroupedLayout then
   begin
     { Groups edited while not actually grouping: nothing to reorder, just reflect a caption
@@ -3751,7 +3819,9 @@ var
   cell, clientBox, saved: TRect;
   states: TTyStateSet;
 begin
-  UpdateScrollBars;
+  if FRefreshing then Exit;
+  { During a batch SyncArrays refreshes the group map before sizing the bars. }
+  if not BatchActive and (FGroups.UpdateCount = 0) then UpdateScrollBars;
   SyncArrays;
 
   P := TTyPainter.Create;
@@ -3827,10 +3897,10 @@ begin
     FResizeH := Height;
     EndEdit(True);
   end;
-  UpdateScrollBars;
+  if not BatchActive then UpdateScrollBars;
   if not (csLoading in ComponentState) then
     FHeader.Columns.SpringTo(UnscaleI(ClientWidth), FSpringW);   // #155
-  ApplyHeaderAutoSize;   // #125
+  if not BatchActive then ApplyHeaderAutoSize;   // #125
 end;
 
 { ---------------------------------------------------------------------------

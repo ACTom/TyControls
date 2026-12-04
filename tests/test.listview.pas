@@ -68,6 +68,33 @@ type
     function XGetItemGroup(AItem: Integer): Integer;
   end;
 
+  TListViewBatchProbe = class(TTyListViewAccess)
+  protected
+    function GetItemGroup(AItemIndex: Integer): Integer; override;
+  public
+    Invalidations, GroupCalls: Integer;
+    procedure Invalidate; override;
+  end;
+
+  TListViewBatchTest = class(TTestCase)
+  private
+    FLV: TListViewBatchProbe;
+    FInserted, FDeleted: Integer;
+    procedure Inserted(Sender: TObject; AIndex: Integer);
+    procedure Deleted(Sender: TObject; AIndex: Integer);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestItemsBatchRefreshesOnceAndTracksSurvivingRows;
+    procedure TestItemsBatchStillReportsEachLiveItem;
+    procedure TestMixedBatchBuildsGroupedSortOnce;
+    procedure TestGroupsBatchRebuildsOnceAfterRemoval;
+    procedure TestBatchSizesHeaderToFinalViewport;
+    procedure TestSelectionWrittenDuringBatchFollowsItsItem;
+    procedure TestSortedBatchCommitsSurvivingEditBeforeRebuilding;
+  end;
+
   { -----------------------------------------------------------------------
     DATA ACCESS — collection mode + OwnerData fan-out through the four accessors
     ----------------------------------------------------------------------- }
@@ -515,6 +542,222 @@ type
   end;
 
 implementation
+
+procedure TListViewBatchProbe.Invalidate;
+begin
+  Inc(Invalidations);
+  inherited Invalidate;
+end;
+
+function TListViewBatchProbe.GetItemGroup(AItemIndex: Integer): Integer;
+begin
+  Inc(GroupCalls);
+  Result := inherited GetItemGroup(AItemIndex);
+end;
+
+procedure TListViewBatchTest.SetUp;
+begin
+  FLV := TListViewBatchProbe.Create(nil);
+  FLV.Font.PixelsPerInch := 96;
+  FLV.SetBounds(0, 0, 300, 200);
+end;
+
+procedure TListViewBatchTest.TearDown;
+begin
+  FLV.Free;
+end;
+
+procedure TListViewBatchTest.TestItemsBatchRefreshesOnceAndTracksSurvivingRows;
+begin
+  FLV.Items.Add.Caption := 'gone';
+  FLV.Items.Add.Caption := 'keep';
+  FLV.MultiSelect := True;
+  FLV.ItemIndex := 1;
+  FLV.Selected[0] := True;
+  FLV.SortColumn := 0;
+  FLV.Invalidations := 0;
+  BeginPoison;
+  try
+    FLV.Items.BeginUpdate;
+    try
+      FLV.Items.Delete(0);
+      FLV.Items.BeginUpdate;
+      FLV.BeginUpdate;
+      try
+        FLV.Items.Add.Caption := 'a';
+      finally
+        FLV.EndUpdate;
+        FLV.Items.EndUpdate;
+      end;
+      AssertEquals('the outer collection batch is still open', 0, FLV.Invalidations);
+    finally
+      FLV.Items.EndUpdate;
+    end;
+  finally
+    EndPoison;
+  end;
+  AssertEquals('one refresh even with sorting enabled', 1, FLV.Invalidations);
+  AssertEquals('a sorts first', 1, FLV.OrderAt(0));
+  AssertEquals('focus follows keep', 0, FLV.ItemIndex);
+  AssertTrue('keep stays selected', FLV.Selected[0]);
+  AssertFalse('the new item is unselected', FLV.Selected[1]);
+end;
+
+procedure TListViewBatchTest.Inserted(Sender: TObject; AIndex: Integer);
+begin
+  Inc(FInserted);
+  AssertEquals('row is already in Items', FLV.Items.Count - 1, AIndex);
+  AssertTrue('subitems are ready', FLV.Items[AIndex].SubItems <> nil);
+  FLV.Items[AIndex].SubItems.Add('payload');
+  FLV.Items[AIndex].Data := Self;
+end;
+
+procedure TListViewBatchTest.Deleted(Sender: TObject; AIndex: Integer);
+begin
+  Inc(FDeleted);
+  AssertTrue('payload is still live', FLV.Items[AIndex].Data = Pointer(Self));
+  AssertEquals('payload', FLV.Items[AIndex].SubItems[0]);
+end;
+
+procedure TListViewBatchTest.TestItemsBatchStillReportsEachLiveItem;
+begin
+  FLV.OnInsert := @Inserted;
+  FLV.Items.BeginUpdate;
+  try
+    FLV.Items.Add;
+    FLV.Items.Add;
+    AssertEquals(2, FInserted);
+    FLV.OnDeletion := @Deleted;
+    FLV.Items.Delete(0);
+    AssertEquals(1, FDeleted);
+    FLV.Items.Clear;
+    AssertEquals(2, FDeleted);
+  finally
+    FLV.OnDeletion := nil;
+    FLV.Items.EndUpdate;
+  end;
+end;
+
+procedure TListViewBatchTest.TestMixedBatchBuildsGroupedSortOnce;
+begin
+  FLV.Items.Add.Caption := 'a';
+  FLV.ItemIndex := 0;
+  FLV.Invalidations := 0;
+  FLV.GroupCalls := 0;
+  FLV.BeginUpdate;
+  try
+    FLV.GroupView := True;
+    FLV.Groups.Add.Caption := 'G';
+    FLV.Items[0].GroupIndex := 0;
+    FLV.BeginUpdate;
+    try
+      FLV.Columns.Add.Text := 'Name';
+      FLV.Header.SortColumn := 0;
+      FLV.SortDirection := sdDescending;
+      FLV.Items.BeginUpdate;
+      try
+        FLV.Items.Add.Caption := 'b';
+        FLV.Items[1].GroupIndex := 0;
+      finally
+        FLV.Items.EndUpdate;
+      end;
+    finally
+      FLV.EndUpdate;
+    end;
+    AssertEquals('no intermediate grouping', 0, FLV.GroupCalls);
+    AssertEquals('no intermediate refresh', 0, FLV.Invalidations);
+  finally
+    FLV.EndUpdate;
+  end;
+  AssertEquals('visit each item once', 2, FLV.GroupCalls);
+  AssertEquals('one refresh', 1, FLV.Invalidations);
+  AssertEquals('sort column comes from the header', 0, FLV.SortColumn);
+  AssertTrue('direction comes from the view', FLV.Header.SortDirection = sdDescending);
+  AssertEquals('b sorts first within G', 1, FLV.OrderAt(0));
+  AssertEquals('focus stays on a', 0, FLV.ItemIndex);
+end;
+
+procedure TListViewBatchTest.TestGroupsBatchRebuildsOnceAfterRemoval;
+begin
+  FLV.Groups.Add.Caption := 'old';
+  FLV.Items.Add.GroupIndex := 0;
+  FLV.GroupView := True;
+  FLV.GroupCalls := 0;
+  FLV.Groups.BeginUpdate;
+  try
+    FLV.Groups.Delete(0);
+    FLV.Groups.Add.Collapsed := True;
+    AssertEquals(0, FLV.GroupCalls);
+  finally
+    FLV.Groups.EndUpdate;
+  end;
+  AssertEquals(1, FLV.GroupCalls);
+  AssertEquals('row is hidden in the new group', -1, FLV.XItemToDisplay(0));
+end;
+
+procedure TListViewBatchTest.TestBatchSizesHeaderToFinalViewport;
+var
+  i: Integer;
+begin
+  FLV.BeginUpdate;
+  try
+    FLV.Columns.Add.Width := 100;
+    FLV.Columns.Add.Width := 50;
+    FLV.Header.AutoSizeIndex := 1;
+    FLV.Header.Options := FLV.Header.Options + [hoAutoResize];
+    for i := 1 to 30 do FLV.Items.Add;
+    AssertEquals('autosize waits for the rows', 50, FLV.Columns[1].Width);
+  finally
+    FLV.EndUpdate;
+  end;
+  AssertTrue('the rows need a vertical bar', FLV.XVBar.Visible);
+  AssertEquals('the last column fits beside the bar',
+    FLV.ClientWidth - FLV.XVBar.Width, FLV.Columns.TotalWidth);
+  AssertFalse('no unnecessary horizontal bar', FLV.XHBar.Visible);
+end;
+
+procedure TListViewBatchTest.TestSelectionWrittenDuringBatchFollowsItsItem;
+begin
+  FLV.MultiSelect := True;
+  FLV.Items.Add.Caption := 'old';
+  FLV.ItemIndex := 0;
+  FLV.Invalidations := 0;
+  FLV.BeginUpdate;
+  try
+    FLV.Items.Delete(0);
+    FLV.Items.Add.Caption := 'new';
+    FLV.ItemIndex := 0;
+    FLV.Items.Add.Caption := 'second';
+    FLV.Selected[1] := True;
+    FLV.Items[1].Index := 0;
+    AssertEquals('selection repaint waits for EndUpdate', 0, FLV.Invalidations);
+  finally
+    FLV.EndUpdate;
+  end;
+  AssertEquals('focus follows new to its final index', 1, FLV.ItemIndex);
+  AssertEquals('both new rows are selected', 2, FLV.SelCount);
+end;
+
+procedure TListViewBatchTest.TestSortedBatchCommitsSurvivingEditBeforeRebuilding;
+begin
+  FLV.Columns.Add;
+  FLV.GroupView := True;
+  FLV.SortColumn := 0;
+  FLV.Items.Add.Caption := 'before';
+  FLV.ReadOnly := False;
+  FLV.BeginEdit(0);
+  FLV.XEditor.Text := 'after';
+  FLV.GroupCalls := 0;
+  FLV.BeginUpdate;
+  try
+    TTyListItem(FLV.Items.Insert(0)).Caption := 'middle';
+  finally
+    FLV.EndUpdate;
+  end;
+  AssertEquals('edit follows the original item', 'after', FLV.Items[1].Caption);
+  AssertEquals('commit and insertion share a single rebuild', 2, FLV.GroupCalls);
+  AssertEquals('sort sees the new caption', 1, FLV.OrderAt(0));
+end;
 
 { ===========================================================================
   TTyListViewAccess
@@ -3077,6 +3320,7 @@ begin
 end;
 
 initialization
+  RegisterTest(TListViewBatchTest);
   RegisterTest(TListView155Test);
   RegisterTest(TListView165Test);
   RegisterTest(TListViewDataTest);
