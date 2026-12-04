@@ -1166,6 +1166,11 @@ begin
     // Leading inset + padding + child indent. The trailing edge has no indent.
     CheckRule(96, 48, 30, 186);
     CheckRule(144, 72, 45, 179);
+    P.StyleOverride := '--listgroup-item-indent: 8px; --listgroup-item-inset: 2px;';
+    CheckRule(96, 48, 18, 188);
+    CheckRule(144, 72, 27, 182);
+    P.StyleOverride := '';
+    CheckRule(96, 48, 30, 186);
   finally
     Bmp.Free;
   end;

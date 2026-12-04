@@ -1516,7 +1516,7 @@ begin
     DrawFrame(P, R, BoxStyle);
 
     chevSize := P.Scale(ActiveController.Metric(TyListGroupChevronSizeVar, TyListGroupDefaultChevronSize));
-    insetPx := P.Scale(ActiveController.Metric(TyListGroupItemInsetVar, TyListGroupDefaultItemInset));
+    insetPx := P.Scale(StyleMetric(TyListGroupItemInsetVar, TyListGroupDefaultItemInset));
     if insetPx < 0 then insetPx := 0;
     if FCollapsed then
     begin
@@ -1525,7 +1525,7 @@ begin
       railX := (R.Left + R.Right - railIcon) div 2;
     end
     else
-      indentPx := P.Scale(ActiveController.Metric(TyListGroupItemIndentVar, TyListGroupDefaultItemIndent));
+      indentPx := P.Scale(StyleMetric(TyListGroupItemIndentVar, TyListGroupDefaultItemIndent));
 
     // Recompute the layout in DEVICE space using APPI (RenderTo may be called with a test
     // PPI that differs from Font.PixelsPerInch), so paint geometry == the pure layout.
