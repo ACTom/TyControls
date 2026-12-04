@@ -29,6 +29,7 @@ type
       Delphi rule: you cannot click what is not there). }
     function  GetTabVisibleAt(AIndex: Integer): Boolean; override;
     function  ActiveTabHasFocus: Boolean; override;
+    function  FrameOverlapsTabs: Boolean; override;
     procedure DoImagesChanged; override;
     function  GetStyleTypeKey: string; override;
     procedure DoSelectTab(AIndex: Integer); override;
@@ -220,6 +221,12 @@ end;
 function TTyCustomPageControl.ActiveTabHasFocus: Boolean;
 begin
   Result := tysFocused in CurrentStates;
+end;
+
+function TTyCustomPageControl.FrameOverlapsTabs: Boolean;
+begin
+  // Keep the whole border and outline on the page, clear of the tab backgrounds.
+  Result := False;
 end;
 
 function TTyCustomPageControl.ChromeFreeRect: TRect;

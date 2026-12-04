@@ -42,6 +42,7 @@ type
     procedure TestRemovePageCompactsAndReselects;
     procedure TestCaptionFeedsTabLabel;
     procedure TestFocusMarksActiveTabInsteadOfPageFrame;
+    procedure TestPageOutlineKeepsItsFullWidthNextToTabs;
     procedure TestTabHeightRealignsThePages;
     procedure TestTabHeightZeroHidesTheStrip;
     // Controller propagation (ported from test.tabcontrol.pas)
@@ -380,6 +381,58 @@ begin
   finally
     Focused.Free;
     Unfocused.Free;
+  end;
+end;
+
+procedure TPageControlTest.TestPageOutlineKeepsItsFullWidthNextToTabs;
+var
+  Pager: TPCRenderAccess;
+  Bmp: TBitmap;
+  Side: TTabPosition;
+  Body, Tab: TRect;
+  PPI, I, D, X, Y: Integer;
+begin
+  Pager := TPCRenderAccess.Create(FForm);
+  Pager.Parent := FForm;
+  Pager.SetBounds(0, 0, 360, 240);
+  Pager.Controller := TTyStyleController.Create(FForm);
+  Pager.Controller.LoadThemeCssAdditive('TyPageControl:focus { outline: 2px #0000ff; }');
+  Pager.AddPage('One');
+  Pager.AddPage('Two');
+  Pager.HasFocus := True;
+  Bmp := TBitmap.Create;
+  try
+    Bmp.SetSize(Pager.Width, Pager.Height);
+    for PPI in [96, 144] do
+    begin
+      Pager.Font.PixelsPerInch := PPI;
+      for Side := Low(TTabPosition) to High(TTabPosition) do
+      begin
+        Pager.TabPosition := Side;
+        Pager.RenderTo(Bmp.Canvas, Pager.ClientRect, PPI);
+        Body := Pager.DisplayRect;
+        // Both the active and inactive header used to cover part of the outline.
+        for I := 0 to 1 do
+        begin
+          Tab := Pager.TabRect(I);
+          X := (Tab.Left + Tab.Right) div 2;
+          Y := (Tab.Top + Tab.Bottom) div 2;
+          for D := 0 to 2 * PPI div 96 - 1 do
+          begin
+            case Side of
+              tpTop:    Y := Body.Top + D;
+              tpBottom: Y := Body.Bottom - 1 - D;
+              tpLeft:   X := Body.Left + D;
+              tpRight:  X := Body.Right - 1 - D;
+            end;
+            AssertEquals(Format('outline at (%d, %d), %d PPI', [X, Y, PPI]),
+              clBlue, ColorToRGB(Bmp.Canvas.Pixels[X, Y]));
+          end;
+        end;
+      end;
+    end;
+  finally
+    Bmp.Free;
   end;
 end;
 
