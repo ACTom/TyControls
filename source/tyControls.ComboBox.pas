@@ -329,6 +329,8 @@ type
       BEFORE the selection is re-pinned, so a subclass keeping a side model per row
       (TTyComboBoxEx's ItemsEx) can reconcile it while the list is still the truth. }
     procedure DoItemsChanged; virtual;
+    { Refresh an open popup after Items changes, with selection events muted. }
+    procedure SyncOpenItems; virtual;
     function ItemsStored: Boolean;
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     // Field content paint (default: the selected item's text). A subclass draws a
@@ -2011,6 +2013,12 @@ begin
   Result := FItemsStreamed;
 end;
 
+procedure TTyCustomComboBox.SyncOpenItems;
+begin
+  FPopupList.Items.Assign(FItems);
+  FPopupList.SelectItem(FItemIndex);
+end;
+
 procedure TTyCustomComboBox.ItemsChanged(Sender: TObject);
 begin
   { Subclass side models reconcile first — they may change what Items holds in Objects[],
@@ -2030,8 +2038,7 @@ begin
     begin
       FPopupList.OnChange := nil;
       try
-        FPopupList.Items.Assign(FItems);
-        FPopupList.SelectItem(FItemIndex);
+        SyncOpenItems;
       finally
         FPopupList.OnChange := @PopupListChange;
       end;

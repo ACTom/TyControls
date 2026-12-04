@@ -59,6 +59,7 @@ uses tyControls.CheckComboBox;
 - 字段上按空格、`↓` / `↑` / `Home` / `End` 或键入字符 → 打开弹层(字段显示的是勾选汇总,不是某一行,所以这些键不在字段上挪一个看不见的选中项);弹层里方向键移动高亮,空格勾选。
 - 点弹层外部 / 按 `Esc` / `Enter` → 关闭弹层(不影响已勾选状态)。
 - 代码里 `Checked[i] := True/False` 编程勾选;若弹层正开着也会同步。
+- 批量设置不同的勾选状态时，先调用 `Items.BeginUpdate`，在 `finally` 中调用 `Items.EndUpdate`。每行的状态立即生效，`OnItemChange` 仍逐项触发，重绘请求合并到最外层 `Items.EndUpdate`。`CheckAll` 自带批量更新。
 
 ---
 
