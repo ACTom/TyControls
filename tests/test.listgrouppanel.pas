@@ -47,6 +47,7 @@ type
     procedure TestSelectAfterReorderInBatch;
     procedure TestSeparatorTakesSpaceWithoutTakingClicks;
     procedure TestKeyboardSkipsSeparators;
+    procedure TestSeparatorAlignsWithItemContent;
     procedure TestSeparatorUsesThemedRuleInIconRail;
     procedure TestRailCharTakesTheFirstGlyph;
     procedure TestCollapsedGroupHasNoItemHits;
@@ -1131,6 +1132,44 @@ begin
   AssertEquals('Left reaches the group header across separators', 1, P.SelectedItem);
 end;
 
+procedure TTyListGroupPanelTest.TestSeparatorAlignsWithItemContent;
+var
+  P: TPanelAccess;
+  Ctl: TTyStyleController;
+  Bmp: TBitmap;
+
+  procedure CheckRule(APPI, Y, L, R: Integer);
+  begin
+    P.RenderTo(Bmp.Canvas, Rect(0, 0, Bmp.Width, Bmp.Height), APPI);
+    AssertEquals('clear before the item content', clWhite, ColorToRGB(Bmp.Canvas.Pixels[L-1, Y]));
+    AssertEquals('starts at the icon or text slot', clRed, ColorToRGB(Bmp.Canvas.Pixels[L, Y]));
+    AssertEquals('ends at the content edge', clRed, ColorToRGB(Bmp.Canvas.Pixels[R-1, Y]));
+    AssertEquals('clear in the trailing padding', clWhite, ColorToRGB(Bmp.Canvas.Pixels[R, Y]));
+  end;
+begin
+  Ctl := TTyStyleController.Create(FForm);
+  Ctl.LoadThemeCss(':root { --listgroup-header-height: 20; --listgroup-item-height: 24;'
+    + ' --listgroup-separator-height: 8; --listgroup-item-inset: 4; --listgroup-item-indent: 18; }'
+    + 'TyListGroupPanel { background: #FFFFFF; border-width: 0px; }'
+    + 'TyListGroupItem.nav { padding: 0px 10px 0px 8px; }'
+    + 'TyToolSeparator { border-color: #FF0000; }');
+  P := TPanelAccess.Create(FForm);
+  P.Parent := FForm;
+  P.Controller := Ctl;
+  P.StyleClass := 'nav';
+  P.Groups.Add.Items.Add.Caption := 'One';
+  P.Groups[0].Items.Add.Kind := lgikSeparator;
+  Bmp := TBitmap.Create;
+  try
+    Bmp.SetSize(200, 100);
+    // Leading inset + padding + child indent. The trailing edge has no indent.
+    CheckRule(96, 48, 30, 186);
+    CheckRule(144, 72, 45, 179);
+  finally
+    Bmp.Free;
+  end;
+end;
+
 procedure TTyListGroupPanelTest.TestSeparatorUsesThemedRuleInIconRail;
 var
   P: TPanelAccess;
@@ -1143,7 +1182,7 @@ begin
   Ctl := TTyStyleController.Create(nil);
   bmp := TBitmap.Create;
   try
-    Ctl.LoadThemeCss(':root { --listgroup-separator-height: 8; }'
+    Ctl.LoadThemeCss(':root { --listgroup-separator-height: 8; --listgroup-icon-size: 20; }'
       + 'TyListGroupPanel { background: #FFFFFF; border-width: 0px; }'
       + 'TyToolSeparator { background: #0000FF; border-color: #D00000; }');
     P.Parent := FForm;
@@ -1163,9 +1202,11 @@ begin
       ink := pixels.GetPixel(36, 34);
       AssertTrue('the panel background continues above the rule',
         (ink.red > 220) and (ink.green > 220) and (ink.blue > 220));
-      ink := pixels.GetPixel(2, 36);
-      AssertTrue('the rule is inset in the rail',
-        (ink.red > 220) and (ink.green > 220) and (ink.blue > 220));
+      // A 20px icon at 144 PPI occupies columns 21..50 of this 72px rail.
+      AssertTrue('starts at the centered icon slot',
+        (pixels.GetPixel(20, 36).green > 220) and (pixels.GetPixel(21, 36).green < 40));
+      AssertTrue('ends at the centered icon slot',
+        (pixels.GetPixel(50, 36).green < 40) and (pixels.GetPixel(51, 36).green > 220));
     finally
       pixels.Free;
     end;
