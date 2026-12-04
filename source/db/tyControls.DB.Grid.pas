@@ -1153,7 +1153,8 @@ end;
 
 procedure TTyBookmarkList.Changed;
 begin
-  if FGrid <> nil then FGrid.Invalidate;
+  if (FGrid <> nil) and not (csDestroying in FGrid.ComponentState) then
+    FGrid.Invalidate;
 end;
 
 function TTyBookmarkList.GetCount: Integer;
@@ -1664,12 +1665,13 @@ end;
 
 procedure TTyCustomDBGrid.LinkActiveChanged;
 begin
-  if csDestroying in ComponentState then Exit;
   { The cell under an open editor is gone (its text, when there was a record to write it
     to, went in through UpdateData first). }
-  if EditorMode then EndEdit(False);
-  { The bookmarks are the dataset's: a closed (or another) dataset has none of them. }
+  if not (csDestroying in ComponentState) and EditorMode then EndEdit(False);
+  { The owner can destroy the dataset before the grid. Even during teardown, release
+    the selection here while the dataset that made the bookmarks still exists. }
   if FSelectedRows <> nil then FSelectedRows.Clear;
+  if csDestroying in ComponentState then Exit;
   { Opened: make the automatic columns, find the fields, size the window. Closed: drop the
     automatic columns, forget the fields, no rows. }
   LayoutChanged;

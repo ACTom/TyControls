@@ -144,6 +144,7 @@ type
     procedure TestSelectedRowsRefreshDropsStaleBookmarks;
     procedure TestSelectedRowsAreDrawnSelectedWithADot;
     procedure TestClosingEmptiesTheSelection;
+    procedure TestClosingDuringOwnerDestructionReleasesSelection;
     { titles and headers }
     procedure TestTitleClickFiresAndDoesNotSort;
     procedure TestDividerDragIsSizedNotATitleClick;
@@ -860,6 +861,19 @@ begin
   AssertEquals('two', 2, FGrid.SelectedRows.Count);
   FRows.DS.Close;
   AssertEquals('closed: none', 0, FGrid.SelectedRows.Count);
+end;
+
+{ The DBGrid example creates its dataset after the grid. The form marks both as
+  destroying before the dataset closes. Check at close, before the dataset is freed. }
+procedure TDBGridEventsTest.TestClosingDuringOwnerDestructionReleasesSelection;
+begin
+  Multiselect;
+  FGrid.ClickCellWith(ColOf('Name'), 1, []);
+  FGrid.ClickCellWith(ColOf('Name'), 2, [ssCtrl]);
+  AssertEquals('two selected', 2, FGrid.SelectedRows.Count);
+  FForm.Destroying;
+  FRows.DS.Close;
+  AssertEquals('release the bookmarks before the dataset is freed', 0, FGrid.SelectedRows.Count);
 end;
 
 { ---------------------------------------------------------- titles and headers ----- }
