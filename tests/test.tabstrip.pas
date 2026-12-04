@@ -2,7 +2,7 @@ unit test.tabstrip;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Forms, LCLType, fpcunit, testregistry,
+  Classes, SysUtils, Types, Controls, Forms, LCLType, LMessages, fpcunit, testregistry,
   tyControls.TabStrip;
 type
   { Concrete strip backed by a plain caption list, so the page-agnostic header
@@ -11,6 +11,7 @@ type
   private
     FCaps: TStringList;
     FReorderFrom, FReorderTo: Integer;
+    FInvalidations: Integer;
   protected
     function GetTabCount: Integer; override;
     function GetTabCaption(AIndex: Integer): string; override;
@@ -20,6 +21,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    procedure Invalidate; override;
     procedure AddCap(const S: string);
     procedure CallMouseDown(Btn: TMouseButton; X, Y: Integer; Shift: TShiftState = []);
     procedure CallMouseMove(X, Y: Integer; Shift: TShiftState = []);
@@ -83,6 +85,7 @@ type
   published
     procedure TestHeaderRectsOrderedInReadingOrder;
     procedure TestClickSelectsTab;
+    procedure TestDirectFocusChangesRepaintWithoutEnterOrExit;
     procedure TestScrollOverflowAndIntoView;
     procedure TestDropIndexAtMidpoints;
     procedure TestClosableWidensAndCloseRectInside;
@@ -133,6 +136,12 @@ begin
   FCaps := TStringList.Create;
   FReorderFrom := -1;
   FReorderTo := -1;
+end;
+
+procedure TStripAccess.Invalidate;
+begin
+  Inc(FInvalidations);
+  inherited;
 end;
 
 destructor TStripAccess.Destroy;
@@ -413,6 +422,21 @@ begin
   R1 := FStrip.TyTabHeaderRect(1);
   FStrip.CallMouseDown(mbLeft, (R1.Left + R1.Right) div 2, (R1.Top + R1.Bottom) div 2);
   AssertEquals('click selects tab 1', 1, FStrip.TabIndex);
+end;
+
+procedure TTabStripTest.TestDirectFocusChangesRepaintWithoutEnterOrExit;
+begin
+  Build3;
+  FStrip.TabIndex := 1;
+  // Moving focus to a child editor keeps the strip in the LCL focus path.
+  // There is no CM_EXIT/CM_ENTER pair, only these two widgetset messages.
+  FStrip.FInvalidations := 0;
+  FStrip.Perform(LM_KILLFOCUS, 0, 0);
+  AssertTrue('remove the old focus ring', FStrip.FInvalidations > 0);
+  FStrip.FInvalidations := 0;
+  FStrip.Perform(LM_SETFOCUS, 0, 0);
+  AssertTrue('restore the focus ring', FStrip.FInvalidations > 0);
+  AssertEquals('focus does not change the active tab', 1, FStrip.TabIndex);
 end;
 
 procedure TTabStripTest.TestScrollOverflowAndIntoView;
