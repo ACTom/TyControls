@@ -33,6 +33,9 @@ type
   { The move rules — the actual logic of this control. All take plain arrays / bare
     TStringLists: no control, no handle, no theme. }
   TTyTransferRulesTest = class(TTestCase)
+  private
+    FNotifications: Integer;
+    procedure CountChanges(Sender: TObject);
   published
     procedure TestMoveIndicesTakesHighlightedOnly;
     procedure TestMoveIndicesWithNothingHighlightedTakesNothing;
@@ -42,6 +45,7 @@ type
     procedure TestNormalizeOnEmptyList;
     procedure TestCanMoveRules;
     procedure TestApplyMoveRemovesAndAppends;
+    procedure TestMoveBatchesSourceAndTargetNotifications;
     procedure TestApplyMovePreservesSourceOrder;
     procedure TestApplyMoveUnsortedIndicesGiveTheSameLists;
     procedure TestApplyMoveIgnoresOutOfRange;
@@ -478,6 +482,38 @@ begin
   AssertFalse('nothing highlighted, plain move', TyTransferCanMove(0, 5, False));
   AssertTrue('something highlighted, plain move', TyTransferCanMove(1, 5, False));
   AssertTrue('non-empty pane, move all', TyTransferCanMove(0, 5, True));
+end;
+
+procedure TTyTransferRulesTest.CountChanges(Sender: TObject);
+begin
+  Inc(FNotifications);
+end;
+
+procedure TTyTransferRulesTest.TestMoveBatchesSourceAndTargetNotifications;
+var
+  Src, Dst: TStringList;
+begin
+  Src := TStringList.Create;
+  Dst := TStringList.Create;
+  try
+    Src.AddStrings(['a', 'b', 'c', 'd']);
+    Src.OnChange := @CountChanges;
+    Dst.OnChange := @CountChanges;
+    FNotifications := 0;
+    Dst.BeginUpdate;
+    try
+      AssertEquals(3, TyTransferApplyMove(Src, Dst, [3, 1, 0]));
+      AssertEquals('source notified once, target still batching', 1, FNotifications);
+    finally
+      Dst.EndUpdate;
+    end;
+    AssertEquals('each pane notified once', 2, FNotifications);
+    AssertEquals('source keeps the unmoved row', 'c', Src[0]);
+    AssertEquals('appended in source order', 'a,b,d', Dst.CommaText);
+  finally
+    Dst.Free;
+    Src.Free;
+  end;
 end;
 
 procedure TTyTransferRulesTest.TestApplyMoveRemovesAndAppends;
