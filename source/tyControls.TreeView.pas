@@ -446,6 +446,11 @@ type
     FItemMode:         Boolean;
     FRebuildingItems:  Boolean;
     FPendingConflict:  string;
+    FUpdateDepth:      Integer;
+    FItemsPending:     Boolean;
+    FAutoSizePending:  Boolean;
+    { Each step includes the work of the preceding one. }
+    FViewPending:      (vpNone, vpPaint, vpScroll, vpLayout);
     FDefaultNodeHeight: Integer;         { classic fallback (18); the density value comes
                                            from GetDefaultNodeHeight unless explicitly pinned }
     FHeightsDefault: Integer;            { the default row height the nodes were last given;
@@ -832,6 +837,7 @@ type
     function  ComputeExpandedSubtreeHeight(Node: PTyTreeNode): Integer;
     function  GetExpanded(Node: PTyTreeNode): Boolean;
     procedure SetExpanded(Node: PTyTreeNode; AValue: Boolean);
+    procedure ChangeExpanded(Node: PTyTreeNode; AValue: Boolean);
   protected
     { ③d C1: incremental type-to-find state. Protected (not private) so tests can
       drive/inspect it via a descendant; FEditing is also the ③e edit-suppression
@@ -880,6 +886,7 @@ type
     procedure DoFreeNode(Node: PTyTreeNode); virtual;
     { Items were turned into nodes again (RebuildFromItems): every node before it is gone. }
     procedure DoItemsRebuilt; virtual;
+    procedure RequestRepaint;
     { True while RebuildFromItems replaces the nodes -- a node freed now comes back, as the
       same item's new node, once DoItemsRebuilt runs. }
     function  RebuildingItems: Boolean;
@@ -1011,6 +1018,10 @@ type
     property  NodeMemSize: Integer read FNodeAllocSize;
     property  NodeItem[Node: PTyTreeNode]: TTyTreeNodeItem read GetNodeItem;
     property  NodeText[Node: PTyTreeNode]: string read GetNodeText;
+    { Batches nest. Virtual nodes remain live. New Items get their nodes at
+      the outer EndUpdate, which also synchronises the view in both modes. }
+    procedure BeginUpdate;
+    procedure EndUpdate;
     procedure SetChildCount(Node: PTyTreeNode; NewCount: Cardinal);
     function  AddChild(AParent: PTyTreeNode): PTyTreeNode;
     procedure DeleteNode(Node: PTyTreeNode);
@@ -1841,7 +1852,9 @@ begin
   BeginUpdate;
   try
     Result := TTyTreeNodeItem(inherited Add);
-    if AIndex < Result.Index then Result.Index := AIndex;
+    { Add appends. Reading Index here would search the whole collection even
+      for each new root in a batch. }
+    if AIndex < Count - 1 then Result.Index := AIndex;
     { 直接写字段:SetLevel 会按"前一项"夹紧,而这里的落点是算准的,
       在插入的瞬间前一项可能还没就位。 }
     Result.FLevel := ALevel;
@@ -2154,7 +2167,7 @@ begin
       this tree after it is freed, because the destructor, finding nil, unregisters nothing. }
     FImages.UnRegisterChanges(FImageChangeLink);
     FImages := nil;
-    Invalidate;
+    RequestRepaint;
   end;
 end;
 
@@ -2215,7 +2228,7 @@ begin
 
   if didChange then
     DoTreeChange(Node);
-  Invalidate;
+  RequestRepaint;
 end;
 
 { ClearAllSelectedFull — FIX 3 helper: walk the ENTIRE structural tree
@@ -2256,7 +2269,7 @@ begin
     DoTreeChange(prev)
   else
     DoTreeChange(nil);
-  Invalidate;
+  RequestRepaint;
 end;
 
 { ── A2 ── check propagation pure helpers ─────────────────────────────────── }
@@ -2453,7 +2466,7 @@ begin
   end;
   if didAny then
   begin
-    Invalidate;
+    RequestRepaint;
     if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
   end;
 end;
@@ -2511,7 +2524,7 @@ begin
       finally
         FSuppressChanging := False;
       end;
-      Invalidate;
+      RequestRepaint;
     end;
     Exit;
   end;
@@ -2535,7 +2548,7 @@ begin
   { AutoExpand runs after the notification, so a handler reading Expanded[] sees the
     state the user is about to see. }
   ApplyAutoExpand(prevFocus, AValue);
-  Invalidate;
+  RequestRepaint;
 end;
 
 { MoveFocusOnly — move keyboard focus without touching the selection set.
@@ -2551,7 +2564,7 @@ begin
   FFocusedNode := AValue;
   DoFocusChanged(AValue);
   ApplyAutoExpand(prevFocus, AValue);
-  Invalidate;
+  RequestRepaint;
 end;
 
 { #72. A keyboard or mouse move to ANode. In a multi-select tree a plain move collapses the
@@ -2586,7 +2599,7 @@ begin
     FRangeAnchor := ANode;
     MoveFocusOnly(ANode);
   end;
-  Invalidate;
+  RequestRepaint;
   if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
 end;
 
@@ -2863,7 +2876,7 @@ begin
 
   { ── OnChecked + repaint ── }
   if Assigned(FOnChecked) then FOnChecked(Self, Node);
-  Invalidate;
+  RequestRepaint;
 end;
 
 { ── C1 ── display property setters ─────────────────────────────────────────── }
@@ -2911,14 +2924,14 @@ procedure TTyCustomTreeView.SetShowButtons(AValue: Boolean);
 begin
   if FShowButtons = AValue then Exit;
   FShowButtons := AValue;
-  Invalidate;
+  RequestRepaint;
 end;
 
 procedure TTyCustomTreeView.SetShowTreeLines(AValue: Boolean);
 begin
   if FShowTreeLines = AValue then Exit;
   FShowTreeLines := AValue;
-  Invalidate;
+  RequestRepaint;
 end;
 
 procedure TTyCustomTreeView.SetShowRoot(AValue: Boolean);
@@ -2932,14 +2945,14 @@ procedure TTyCustomTreeView.SetToggleOnDblClick(AValue: Boolean);
 begin
   if FToggleOnDblClick = AValue then Exit;
   FToggleOnDblClick := AValue;
-  Invalidate;
+  RequestRepaint;
 end;
 
 procedure TTyCustomTreeView.SetHotTrack(AValue: Boolean);
 begin
   if FHotTrack = AValue then Exit;
   FHotTrack := AValue;
-  Invalidate;
+  RequestRepaint;
 end;
 
 { ── B1 ── Options set + check array properties ──────────────────────────────── }
@@ -2999,7 +3012,7 @@ begin
   { #75: measure the nodes there are when the option comes on; back to the default row
     height when it goes off ("off: every node uses DefaultNodeHeight"). }
   if HeightRuleChanged then RestampNodeHeights;
-  Invalidate;
+  RequestRepaint;
 end;
 
 function TTyCustomTreeView.GetCheckType(Node: PTyTreeNode): TTyCheckType;
@@ -3013,7 +3026,7 @@ begin
   if Node = nil then Exit;
   if Node^.CheckType = AValue then Exit;
   Node^.CheckType := AValue;
-  Invalidate;
+  RequestRepaint;
 end;
 
 function TTyCustomTreeView.GetCheckState(Node: PTyTreeNode): TTyCheckState;
@@ -3029,7 +3042,7 @@ begin
   Node^.CheckState := AValue;
   ApplyAutoTristate(Node);   { #73: from code too, not only a click }
   ItemsFollowNodeChecks;     { #141 }
-  Invalidate;
+  RequestRepaint;
 end;
 
 function TTyCustomTreeView.GetChecked(Node: PTyTreeNode): Boolean;
@@ -3188,7 +3201,7 @@ begin
   if FOffsetY > 0 then FOffsetY := 0;
 
   UpdateScrollBars;   // sync the scrollbar thumb to the new offset
-  Invalidate;
+  RequestRepaint;
   RepositionEditor;   // ③e E4: keep an open editor glued to its cell after scroll
 end;
 
@@ -3267,6 +3280,11 @@ var
   SBThick, viewW, viewH, contH, PPI: Integer;
   wantVScroll, wantHScroll: Boolean;
 begin
+  if FUpdateDepth > 0 then
+  begin
+    if FViewPending < vpScroll then FViewPending := vpScroll;
+    Exit;
+  end;
   PPI     := Font.PixelsPerInch;
   SBThick := MulDiv(ActiveController.Metric('--scrollbar-size', TyScrollbarSize), PPI, 96);
 
@@ -3407,6 +3425,13 @@ begin
     FHScroll.Visible := False;
     FOffsetX := 0;
   end;
+  { ContentRect now excludes the bars the final node count requires. }
+  if FAutoSizePending and not FAutoSizing then
+  try
+    ApplyHeaderAutoSize;
+  finally
+    FAutoSizePending := False;
+  end;
 end;
 
 { VScrollChange — fired by the vertical scrollbar when the user drags/clicks it.
@@ -3417,7 +3442,7 @@ begin
   FSyncingScroll := True;
   try
     FOffsetY := -FVScroll.Position;
-    Invalidate;
+    RequestRepaint;
   finally
     FSyncingScroll := False;
   end;
@@ -3431,7 +3456,7 @@ begin
   FSyncingScroll := True;
   try
     FOffsetX := -FHScroll.Position;
-    Invalidate;
+    RequestRepaint;
   finally
     FSyncingScroll := False;
   end;
@@ -3469,7 +3494,7 @@ begin
 
   FOffsetY := FOffsetY + Delta;
   UpdateScrollBars;   // clamps FOffsetY and syncs thumb
-  Invalidate;
+  RequestRepaint;
   RepositionEditor;   // ③e E4: keep an open editor glued to its cell after wheel scroll
   Result := True;
 end;
@@ -3492,6 +3517,11 @@ var
   PPI, contentW: Integer;
 begin
   if FAutoSizing then Exit;
+  if FUpdateDepth > 0 then
+  begin
+    FAutoSizePending := True;
+    Exit;
+  end;
   if (FHeader <> nil) and (hoAutoResize in FHeader.Options) and
      (FHeader.AutoSizeIndex >= 0) and
      (FHeader.AutoSizeIndex < FHeader.Columns.Count) and
@@ -3515,7 +3545,7 @@ procedure TTyCustomTreeView.SetEmptyListMessage(const AValue: TCaption);
 begin
   if FEmptyListMessage = AValue then Exit;
   FEmptyListMessage := AValue;
-  Invalidate;   // #126: an empty tree shows it
+  RequestRepaint;   // #126: an empty tree shows it
 end;
 
 { B (columns): header/column change handler }
@@ -3523,13 +3553,10 @@ procedure TTyCustomTreeView.HeaderChanged(Sender: TObject);
 begin
   { Guard: skip during destruction (FRoot is nil after Clear+FreeNodeMem). }
   if FRoot = nil then Exit;
-  { Recompute the horizontal range from column total width (when columns exist),
-    invalidate the layout cache, and request a repaint.
-    When Columns.Count = 0 FRangeX stays 0 — the ③a paint pass accumulates it. }
-  if (FHeader <> nil) and (FHeader.Columns.Count > 0) then
-    FRangeX := MulDiv(FHeader.Columns.TotalWidth, Font.PixelsPerInch, 96)
-  else
-    FRangeX := 0;
+  { During a batch flush ApplyHeaderAutoSize synchronises its own width
+    change. The outer layout will reposition the editor and repaint. }
+  if FAutoSizing and FAutoSizePending then Exit;
+  { InvalidateTreeLayout recomputes the horizontal range from the columns. }
   InvalidateTreeLayout;
   { E2/E3: when the sort key changes programmatically (not via _HandleHeaderClick),
     and auto-sort is active, re-sort the tree.  The FSorting guard prevents
@@ -3541,7 +3568,7 @@ begin
       (FHeader.SortDirection <> FSortedDirection)) then
     SortTree(FHeader.SortColumn, FHeader.SortDirection);
   ApplyHeaderAutoSize;   // #126
-  Invalidate;
+  RequestRepaint;
 end;
 
 procedure TTyCustomTreeView.SetHeader(AValue: TTyHeader);
@@ -3799,7 +3826,7 @@ end;
 { 虚拟结构 API 的守卫。物化自己要用 AddChild/SetChildCount,所以留一个后门。 }
 procedure TTyCustomTreeView.GuardVirtualStructure(const AWhat: string);
 begin
-  if FItemMode and not FRebuildingItems then
+  if (FItemMode or FItemsPending) and not FRebuildingItems then
     ItemModeConflict(AWhat);
 end;
 
@@ -3836,12 +3863,26 @@ end;
 function TTyCustomTreeView.GetNodeItem(Node: PTyTreeNode): TTyTreeNodeItem;
 var
   ref: Cardinal;
+  i: Integer;
 begin
   Result := nil;
   if (not FItemMode) or (Node = nil) or (Node = FRoot) or (FItems = nil) then Exit;
   ref := PCardinal(PByte(Node) + TreeNodeSize)^;
-  if (ref = 0) or (ref > Cardinal(FItems.Count)) then Exit;
-  Result := FItems[Integer(ref) - 1];
+  if (ref > 0) and (ref <= Cardinal(FItems.Count)) then
+  begin
+    Result := FItems[Integer(ref) - 1];
+    if Result.FNode = Node then Exit;
+    Result := nil;
+  end;
+  { Inserting or removing an item during a batch can shift a live node's
+    index. Never return the item that took its place. }
+  if FItemsPending or FItems.FStructural then
+    for i := 0 to FItems.Count - 1 do
+      if FItems[i].FNode = Node then
+      begin
+        StampItemRef(Node, i);
+        Exit(FItems[i]);
+      end;
 end;
 
 { LCL `Node.Text` 的等价物 —— 两种模式都答"屏幕上那一行真正显示的字"。
@@ -3860,7 +3901,10 @@ procedure TTyCustomTreeView.ItemsStructureChanged;
 begin
   if csLoading in ComponentState then Exit;   { 到 Loaded 再一次性物化 }
   if FSyncingItems then Exit;                 { the nodes are already in this order (#141) }
-  RebuildFromItems;
+  if FRebuildingItems then Exit;
+  { Emptying Items hands the tree back to the virtual API immediately. }
+  FItemsPending := (FUpdateDepth > 0) and (FItems.Count > 0);
+  if not FItemsPending then RebuildFromItems;
 end;
 
 { 属性变了(标题 / 图标 / 展开 / 复选):只回写那一个节点,不动树形。
@@ -3868,9 +3912,9 @@ end;
 procedure TTyCustomTreeView.ItemStateChanged(AItem: TTyTreeNodeItem);
 begin
   if csLoading in ComponentState then Exit;
-  if not FItemMode then Exit;
+  if not FItemMode or FItemsPending then Exit;
   ApplyItemToNode(AItem);
-  Invalidate;
+  RequestRepaint;
 end;
 
 procedure TTyCustomTreeView.ApplyItemToNode(AItem: TTyTreeNodeItem);
@@ -4002,6 +4046,8 @@ begin
   for i := 0 to FItems.Count - 1 do
   begin
     node := FItems[i].FNode;
+    { DoFreeNode must still find a surviving item after an insertion or move. }
+    if FItemMode and (node <> nil) then StampItemRef(node, i);
     keepSel[i] := FItemMode and (node <> nil) and (nsSelected in node^.States);
     if FItemMode and (node <> nil) and (node = FFocusedNode) then keepFocus := i;
     if FItemMode and (node <> nil) and (node = FRangeAnchor) then keepAnchor := i;
@@ -4009,11 +4055,13 @@ begin
   keepX := FOffsetX;
   keepY := FOffsetY;
 
+  BeginUpdate;
   FRebuildingItems := True;
   try
-    FItemMode := True;
-    UpdateNodeAllocSize;      { 必须在 Clear 之前:新节点要按新步长分配 }
+    { Keep the old allocation stride and mode during OnFreeNode. }
     Clear;
+    FItemMode := True;
+    UpdateNodeAllocSize;
     SetLength(stack, FItems.Count + 1);
     for i := 0 to FItems.Count - 1 do
     begin
@@ -4036,12 +4084,12 @@ begin
       if keepSel[i] then InternalSetSelected(FItems[i].FNode, True);
     if keepFocus >= 0 then FFocusedNode := FItems[keepFocus].FNode;
     if keepAnchor >= 0 then FRangeAnchor := FItems[keepAnchor].FNode;
+    FOffsetX := keepX;
+    FOffsetY := keepY;          { clamped to the new content by EndUpdate }
   finally
     FRebuildingItems := False;
+    EndUpdate;
   end;
-  FOffsetX := keepX;
-  FOffsetY := keepY;          { clamped to the new content by the layout below }
-  InvalidateTreeLayout;
   DoItemsRebuilt;
 end;
 
@@ -4098,12 +4146,67 @@ begin
   end;
 end;
 
+procedure TTyCustomTreeView.BeginUpdate;
+begin
+  Inc(FUpdateDepth);
+end;
+
+procedure TTyCustomTreeView.EndUpdate;
+begin
+  if FUpdateDepth = 0 then Exit;
+  Dec(FUpdateDepth);
+  if FUpdateDepth > 0 then Exit;
+  try
+    if FItemsPending then
+    begin
+      FItemsPending := False;
+      { The rebuild runs in its own batch and flushes any earlier view
+        changes together with the new nodes. }
+      RebuildFromItems;
+    end;
+  finally
+    { Reset before calling out, including when the rebuild raised. }
+    case FViewPending of
+      vpLayout:
+        begin
+          FViewPending := vpNone;
+          InvalidateTreeLayout;
+        end;
+      vpScroll:
+        begin
+          FViewPending := vpNone;
+          UpdateScrollBars;
+          RepositionEditor;
+          Invalidate;
+        end;
+      vpPaint:
+        begin
+          FViewPending := vpNone;
+          Invalidate;
+        end;
+    end;
+  end;
+end;
+
+procedure TTyCustomTreeView.RequestRepaint;
+begin
+  if FUpdateDepth = 0 then Invalidate
+  else if FViewPending = vpNone then FViewPending := vpPaint;
+end;
+
 procedure TTyCustomTreeView.InvalidateTreeLayout;
 begin
   // B1: mark the position cache dirty and recompute FRangeY.
   // FRangeY = ContentHeight (the scrollable content height, root phantom row excluded).
   FCacheValid := False;
   FRangeY     := ContentHeight;
+  { Both are cheap and must be current for hit testing and ScrollIntoView,
+    even between mutations. In particular the cache can point at freed nodes. }
+  if FUpdateDepth > 0 then
+  begin
+    FViewPending := vpLayout;
+    Exit;
+  end;
   // Reset FRangeX.  When columns exist, the horizontal range is TotalWidth
   // (driven by the column model, not by measured text).  When there are no
   // columns (③a path), reset to 0 so the next paint pass re-accumulates
@@ -4113,7 +4216,7 @@ begin
   else
     FRangeX := 0;
   UpdateScrollBars;
-  Invalidate;
+  RequestRepaint;
   { ③e E4: central layout hub — covers expand/collapse, per-node height change,
     column resize/reorder (via HeaderChanged) and structural growth. DeleteNode /
     Clear CancelEdit *before* they reach here, so FEditNode is already nulled and
@@ -4210,6 +4313,7 @@ end;
 procedure TTyCustomTreeView.DeleteNode(Node: PTyTreeNode);
 var
   nodeParent: PTyTreeNode;
+  item:       TTyTreeNodeItem;
   dh, dc:     Integer;
   anc:        PTyTreeNode;   { ③e E4: ancestor walk to detect the edited subtree }
 begin
@@ -4297,6 +4401,11 @@ begin
 
   // Fire OnFreeNode so app can release managed fields in the data blob
   DoFreeNode(Node);
+  if FItemMode then
+  begin
+    item := GetNodeItem(Node);
+    if item <> nil then item.FNode := nil;
+  end;
 
   // Unlink from siblings
   if Node^.PrevSibling <> nil then
@@ -4654,7 +4763,7 @@ begin
     a drag. Also drop the node-drag mouse capture (FIX 5) if we took it. }
   OverrideCursor(False, crDefault);
   if HandleAllocated and MouseCapture then MouseCapture := False;
-  Invalidate;
+  RequestRepaint;
 end;
 
 { ③f F3: seed the active-drag state directly (test/descendant seam — see the
@@ -4702,10 +4811,10 @@ begin
     Clear 的语义在两种模式下是同一件事("这棵树空了"),不像 AddChild 那样
     在问"谁来决定结构"。清空 Items 会回流到 RebuildFromItems,由它退回虚拟
     模式并走下面真正的清空。物化自己的那次 Clear 走 FRebuildingItems 后门。 }
-  if FItemMode and not FRebuildingItems and (FItems <> nil) and (FItems.Count > 0) then
+  if not FRebuildingItems and (FItems <> nil) and (FItems.Count > 0) then
   begin
     FItems.Clear;
-    Exit;
+    if FItemMode or (FRoot^.ChildCount = 0) then Exit;
   end;
   { ③e E4: any active edit is on a node about to be freed — CANCEL it (no commit)
     BEFORE the teardown so FEditNode can't dangle. (DeleteNode's own subtree check
@@ -4719,11 +4828,13 @@ begin
   if (FDragNode <> nil) or FDragActive then EndNodeDrag;
   { A1: mark FRoot with nsClearing so DeleteNode skips the O(siblings) index
     re-sequence during bulk teardown, keeping Clear O(n). }
+  BeginUpdate;
   Include(FRoot^.States, nsClearing);
   try
     while FRoot^.FirstChild <> nil do DeleteNode(FRoot^.FirstChild);
   finally
     Exclude(FRoot^.States, nsClearing);
+    EndUpdate;
   end;
   { FIX 1: make bookkeeping authoritative after teardown — DeleteNode decrements
     per-node, but Clear guarantees all nodes are gone so these must be 0/nil. }
@@ -4925,6 +5036,18 @@ begin
 end;
 
 procedure TTyCustomTreeView.SetExpanded(Node: PTyTreeNode; AValue: Boolean);
+begin
+  { A lazy tree (including ShellTreeView) can replace a whole branch inside
+    DoExpanding. Lay it out only once the expanded height is known. }
+  BeginUpdate;
+  try
+    ChangeExpanded(Node, AValue);
+  finally
+    EndUpdate;
+  end;
+end;
+
+procedure TTyCustomTreeView.ChangeExpanded(Node: PTyTreeNode; AValue: Boolean);
 { Height-bookkeeping invariant (asserted by B1):
     RootNode^.TotalHeight = sum of NodeHeight for every visible (nsVisible + reachable via
     nsExpanded ancestors) node.
@@ -7222,7 +7345,7 @@ begin
             MoveFocusOnly(node);
             if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
           end;
-          Invalidate;
+          RequestRepaint;
           if Assigned(FOnNodeClick) then FOnNodeClick(Self, node);
         end
         else
@@ -7500,7 +7623,7 @@ begin
     if hitColIdx <> FHotHeaderColumn then
     begin
       FHotHeaderColumn := hitColIdx;
-      Invalidate;
+      RequestRepaint;
     end;
     hitColIdx := NoColumn;
   end;
@@ -7548,7 +7671,7 @@ begin
 
       if FDropMode <> dmNone then OverrideCursor(True, crDrag)
       else                        OverrideCursor(True, crNoDrop);
-      Invalidate;
+      RequestRepaint;
       Exit;   { skip the normal hover/hot-node update while a drag is active }
     end;
   end;
@@ -7595,7 +7718,7 @@ begin
        (coDraggable in (FHeader.Columns.Items[FDragColumn] as TTyColumn).Options) then
     begin
       FDragging := True;
-      Invalidate;
+      RequestRepaint;
     end;
 
     if FDragging then
@@ -7624,10 +7747,10 @@ begin
       if targetPos <> FDragTargetPos then
       begin
         FDragTargetPos := targetPos;
-        Invalidate;
+        RequestRepaint;
       end
       else
-        Invalidate;  { always repaint to update ghost position }
+        RequestRepaint;  { always repaint to update ghost position }
     end;
     Exit;
   end;
@@ -7648,7 +7771,7 @@ begin
   if node <> FHotNode then
   begin
     FHotNode := node;
-    Invalidate;
+    RequestRepaint;
   end;
 
 end;
@@ -7721,7 +7844,7 @@ begin
     FDragging      := False;
     FDragTargetPos := 0;
     if HandleAllocated then MouseCapture := False;
-    Invalidate;
+    RequestRepaint;
   end;
 end;
 
@@ -7748,12 +7871,12 @@ begin
   if FHotHeaderColumn <> NoColumn then
   begin
     FHotHeaderColumn := NoColumn;
-    Invalidate;
+    RequestRepaint;
   end;
   if FHotNode <> nil then
   begin
     FHotNode := nil;
-    Invalidate;
+    RequestRepaint;
   end;
 end;
 
@@ -7813,7 +7936,7 @@ begin
       if cur <> nil then
       begin
         InternalSetSelected(cur, not (nsSelected in cur^.States));
-        Invalidate;
+        RequestRepaint;
         if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
       end;
       Key := 0;
@@ -8303,7 +8426,7 @@ begin
   if Assigned(FOnHeaderClick) then
     FOnHeaderClick(Self, ColIndex);
 
-  Invalidate;
+  RequestRepaint;
 end;
 
 { ── E2 ── SortTree (recursive, lazy-aware) ───────────────────────────────── }
@@ -8350,7 +8473,7 @@ begin
     { The visible order changed — invalidate the position cache }
     FCacheValid := False;
     FRangeY     := ContentHeight;
-    Invalidate;
+    RequestRepaint;
   finally
     FSorting := False;
   end;
@@ -8451,7 +8574,7 @@ begin
     (FinishEdit is the shared teardown). CanSetFocus (the same guard MouseDown
     uses) no-ops cleanly headless / without a handle, so Options=[] is unaffected. }
   if CanSetFocus then SetFocus;
-  Invalidate;
+  RequestRepaint;
 end;
 
 { RepositionEditor — re-glue the open editor to its cell after a layout/scroll
@@ -8468,6 +8591,11 @@ var
   r, cr: TRect;
 begin
   if not FEditing or FEndingEdit then Exit;
+  if FUpdateDepth > 0 then
+  begin
+    if FViewPending < vpScroll then FViewPending := vpScroll;
+    Exit;
+  end;
   if GetCellRect(FEditNode, FEditColumn, r) and not IsRectEmpty(r) then
   begin
     { FIX 4 (adversarial): GetCellRect returns True for a cell scrolled only
@@ -8748,21 +8876,21 @@ begin
     stays scrolled with nothing left to scroll it. UpdateScrollBars zeroes the
     offset of any bar it hides. }
   UpdateScrollBars;
-  Invalidate;
+  RequestRepaint;
 end;
 
 procedure TTyCustomTreeView.SetHideSelection(AValue: Boolean);
 begin
   if FHideSelection = AValue then Exit;
   FHideSelection := AValue;
-  Invalidate;
+  RequestRepaint;
 end;
 
 procedure TTyCustomTreeView.SetShowSeparators(AValue: Boolean);
 begin
   if FShowSeparators = AValue then Exit;
   FShowSeparators := AValue;
-  Invalidate;
+  RequestRepaint;
 end;
 
 { ── per-node Visible (comctrls.pp:3179) ──────────────────────────────────── }
@@ -8865,7 +8993,7 @@ begin
   if FOffsetY < minOff then FOffsetY := minOff;
   if FOffsetY > 0 then FOffsetY := 0;
   UpdateScrollBars;
-  Invalidate;
+  RequestRepaint;
   RepositionEditor;
 end;
 
@@ -8880,7 +9008,7 @@ begin
   FOffsetX := -AValue;
   if FOffsetX > 0 then FOffsetX := 0;
   UpdateScrollBars;   { clamps against FRangeX and the viewport width }
-  Invalidate;
+  RequestRepaint;
   RepositionEditor;
 end;
 

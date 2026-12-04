@@ -47,6 +47,8 @@ type
     the contract routes the tests through this subclass. }
   TTyShellTreeViewAccess = class(TTyShellTreeView)
   public
+    Invalidations: Integer;
+    procedure Invalidate; override;
     { node -> the absolute directory path it maps to (the protected NodePath). }
     function XNodePath(ANode: PTyTreeNode): string;
     procedure XKey(AKey: Word);
@@ -100,6 +102,7 @@ type
     { PopulateRoots seeds one node per TyFsRoots, and the roots include the kind
       expected for this OS (a drive on Windows; '/' on Unix). }
     procedure TestPopulateRootsSeedsRootsWithExpectedKind;
+    procedure TestFolderFillRepaintsOnce;
     { SelectPath(temp root) sets SelectedPath to that path; Directory reads it back. }
     procedure TestSelectPathSetsSelectedPathAndDirectoryReadsBack;
     { Expanding a directory node yields children that are ALL directories and NONE
@@ -155,6 +158,12 @@ var k: Word;
 begin
   k := AKey;
   KeyDown(k, []);
+end;
+
+procedure TTyShellTreeViewAccess.Invalidate;
+begin
+  Inc(Invalidations);
+  inherited Invalidate;
 end;
 
 function TTyShellTreeViewAccess.XNodePath(ANode: PTyTreeNode): string;
@@ -663,6 +672,39 @@ begin
   AssertTrue('naming the folder moved to', SamePath(FPathChangeSeen, FTree.XNodePath(FTree.FocusedNode)));
   AssertTrue('SelectedPath is the focused folder''s',
     SamePath(FTree.SelectedPath, FTree.XNodePath(FTree.FocusedNode)));
+end;
+
+procedure TShellTreeViewTest.TestFolderFillRepaintsOnce;
+var node: PTyTreeNode;
+begin
+  FTree.Root := FRoot;
+  node := FTree.GetFirst;
+  FTree.Invalidations := 0;
+  FTree.Expanded[node] := True;
+  AssertTrue(ChildHasBaseName(node, 'a'));
+  AssertTrue(ChildHasBaseName(node, 'd'));
+  AssertEquals('lazy population and expansion', 1, FTree.Invalidations);
+  FTree.Invalidations := 0;
+  FTree.Refresh(node);
+  AssertEquals('replace the children', 1, FTree.Invalidations);
+  FTree.Invalidations := 0;
+  FTree.BeginUpdate;
+  try
+    FTree.UpdateView;
+    AssertTrue(FTree.SelectPath(FDirA));
+    AssertTrue(SamePath(FTree.SelectedPath, FDirA));
+    AssertEquals('shell updates nest inside a caller batch', 0, FTree.Invalidations);
+  finally
+    FTree.EndUpdate;
+  end;
+  AssertEquals(1, FTree.Invalidations);
+  FTree.Invalidations := 0;
+  FTree.UpdateView;
+  AssertEquals('reload and restore the focus', 1, FTree.Invalidations);
+  AssertTrue(SamePath(FTree.SelectedPath, FDirA));
+  FTree.Invalidations := 0;
+  FTree.PopulateRoots;
+  AssertEquals('discard the old branch and seed the roots', 1, FTree.Invalidations);
 end;
 
 initialization

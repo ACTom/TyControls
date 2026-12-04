@@ -77,6 +77,31 @@ type
 implementation
 
 type
+  TBatchTree = class(TTyTreeView)
+  public
+    Invalidations: Integer;
+    procedure Invalidate; override;
+  end;
+
+  TTreeViewBatchTest = class(TTestCase)
+  private
+    Tree: TBatchTree;
+    Frees, LastData: Integer;
+    LastText: string;
+    procedure FreeNode(Sender: TTyCustomTreeView; Node: PTyTreeNode);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure ItemsEndUpdateLaysOutOnce;
+    procedure NestedItemChangesPreserveTheSelectedItem;
+    procedure StateOnlyBatchKeepsExistingNodes;
+    procedure VirtualChangesAreLiveBeforeLayout;
+    procedure BatchFitsHeaderToFinalViewport;
+    procedure ClearCanSwitchModesDuringABatch;
+    procedure FailedEndUpdateDoesNotLockTheTree;
+  end;
+
   TItemsHostForm = class(TForm)
   published
     Tree: TTyTreeView;
@@ -862,6 +887,220 @@ begin
   AssertTrue('and focused', FTree.FocusedNode = b.Node);
 end;
 
+procedure TBatchTree.Invalidate;
+begin
+  Inc(Invalidations);
+  inherited Invalidate;
+end;
+
+procedure TTreeViewBatchTest.SetUp;
+begin
+  Tree := TBatchTree.Create(nil);
+  Tree.Font.PixelsPerInch := 96;
+  Tree.SetBounds(0, 0, 200, 100);
+  Tree.DefaultNodeHeight := 20;
+  Tree.OnFreeNode := @FreeNode;
+  Frees := 0;
+  Tree.Invalidations := 0;
+end;
+
+procedure TTreeViewBatchTest.FreeNode(Sender: TTyCustomTreeView; Node: PTyTreeNode);
+begin
+  Inc(Frees);
+  if Sender.GetNodeData(Node) <> nil then
+    LastData := PInteger(Sender.GetNodeData(Node))^;
+  if Sender.NodeItem[Node] <> nil then
+    LastText := Sender.NodeItem[Node].Text;
+end;
+
+procedure TTreeViewBatchTest.TearDown;
+begin
+  Tree.Free;
+end;
+
+procedure TTreeViewBatchTest.ItemsEndUpdateLaysOutOnce;
+var i: Integer;
+begin
+  Tree.Items.BeginUpdate;
+  try
+    for i := 1 to 500 do Tree.Items.AddChild(nil, IntToStr(i));
+  finally
+    Tree.Items.EndUpdate;
+  end;
+  AssertEquals('materialising one collection batch repaints once', 1, Tree.Invalidations);
+  AssertEquals(10000, Tree.VScroll.Max + Tree.VScroll.PageSize);
+  AssertEquals('500', Tree.NodeText[Tree.RootNode^.LastChild]);
+  Tree.Invalidations := 0;
+  Tree.Items.Clear;
+  AssertEquals('teardown also repaints once', 1, Tree.Invalidations);
+  AssertFalse(Tree.VScroll.Visible);
+end;
+
+procedure TTreeViewBatchTest.NestedItemChangesPreserveTheSelectedItem;
+var root, child: TTyTreeNodeItem;
+begin
+  root := Tree.Items.AddChild(nil, 'keep');
+  Tree.Selected := root.Node;
+  Tree.Invalidations := 0;
+  Tree.BeginUpdate;
+  try
+    Tree.Items.AddFirst(nil, 'new first');
+    Tree.BeginUpdate;
+    try
+      Tree.Items.BeginUpdate;
+      try
+        child := Tree.Items.AddChild(root, 'child');
+        root.Expanded := True;
+      finally
+        Tree.Items.EndUpdate;
+      end;
+    finally
+      Tree.EndUpdate;
+    end;
+    AssertEquals(0, Frees);
+    AssertEquals(0, Tree.Invalidations);
+    AssertNull('new items materialise at the outer EndUpdate', child.Node);
+    AssertSame('the old node still belongs to keep', root, Tree.NodeItem[Tree.Selected]);
+  finally
+    Tree.EndUpdate;
+  end;
+  AssertEquals(1, Frees);
+  AssertEquals('OnFreeNode saw the item after its index changed', 'keep', LastText);
+  AssertEquals(1, Tree.Invalidations);
+  AssertTrue(Tree.Selected = root.Node);
+  AssertTrue(Tree.FocusedNode = root.Node);
+  AssertTrue(Tree.Expanded[root.Node]);
+  AssertEquals(60, Tree.RangeY);
+  AssertEquals('child', Tree.NodeText[child.Node]);
+end;
+
+procedure TTreeViewBatchTest.StateOnlyBatchKeepsExistingNodes;
+var item: TTyTreeNodeItem;
+begin
+  item := Tree.Items.AddChild(nil, 'before');
+  Tree.Invalidations := 0;
+  Tree.EndUpdate;
+  Tree.BeginUpdate;
+  Tree.EndUpdate;
+  AssertEquals('empty or unmatched update', 0, Tree.Invalidations);
+  Tree.BeginUpdate;
+  try
+    item.Text := 'after';
+    Tree.Checked[item.Node] := True;
+    Tree.Selected := item.Node;
+    AssertEquals(0, Tree.Invalidations);
+    AssertTrue(Tree.Selected = item.Node);
+  finally
+    Tree.EndUpdate;
+  end;
+  AssertEquals(0, Frees);
+  AssertEquals(1, Tree.Invalidations);
+  AssertEquals('after', Tree.NodeText[item.Node]);
+  AssertTrue(Tree.Checked[item.Node]);
+end;
+
+procedure TTreeViewBatchTest.VirtualChangesAreLiveBeforeLayout;
+var first, last: PTyTreeNode;
+    i, top: Integer;
+begin
+  Tree.NodeDataSize := SizeOf(Integer);
+  first := Tree.AddChild(nil);
+  PInteger(Tree.GetNodeData(first))^ := 42;
+  Tree.Selected := first;
+  Tree.Invalidations := 0;
+  Tree.BeginUpdate;
+  try
+    Tree.BeginUpdate;
+    try
+      for i := 1 to 50 do last := Tree.AddChild(nil);
+      AssertTrue(Tree.GetNodeAtOffset(0, top) = first);
+      Tree.DeleteNode(first);
+      AssertEquals('OnFreeNode is synchronous', 1, Frees);
+      AssertEquals('node data was still readable', 42, LastData);
+      AssertNull(Tree.FocusedNode);
+      AssertEquals(0, Tree.SelectionCount);
+      AssertTrue('cached node was dropped', Tree.GetNodeAtOffset(0, top) = Tree.GetFirst);
+      Tree.NodeHeight[last] := 30;
+      Tree.Selected := last;
+      Tree.ScrollIntoView(last);
+    finally
+      Tree.EndUpdate;
+    end;
+    AssertEquals(50, Integer(Tree.RootNodeCount));
+    AssertFalse('scrollbar has not been laid out yet', Tree.VScroll.Visible);
+    AssertEquals('inner EndUpdate is still batched', 0, Tree.Invalidations);
+  finally
+    Tree.EndUpdate;
+  end;
+  AssertEquals(1, Tree.Invalidations);
+  AssertEquals(1010, Tree.VScroll.Max + Tree.VScroll.PageSize);
+  AssertTrue(Tree.VScroll.Visible);
+  AssertEquals(Tree.VScroll.Max, Tree.VScroll.Position);
+  AssertTrue(Tree.Selected = last);
+end;
+
+procedure TTreeViewBatchTest.BatchFitsHeaderToFinalViewport;
+begin
+  Tree.BeginUpdate;
+  try
+    Tree.RootNodeCount := 12;
+    Tree.Header.Columns.Add;
+    Tree.Header.AutoSizeIndex := 0;
+    Tree.Header.Options := [hoVisible, hoAutoResize];
+  finally
+    Tree.EndUpdate;
+  end;
+  AssertTrue('the rows need vertical scrolling', Tree.VScroll.Visible);
+  AssertFalse('the column fits beside the vertical bar', Tree.HScroll.Visible);
+  AssertEquals(Tree.ContentRect.Width, Tree.RangeX);
+  AssertEquals(1, Tree.Invalidations);
+end;
+
+procedure TTreeViewBatchTest.ClearCanSwitchModesDuringABatch;
+begin
+  Tree.Items.AddChild(nil, 'old');
+  Tree.Invalidations := 0;
+  Tree.BeginUpdate;
+  try
+    Tree.Clear;
+    AssertEquals(1, Frees);
+    Tree.Items.AddChild(nil, 'pending');
+    Tree.Clear;
+    Tree.RootNodeCount := 10;
+    AssertEquals(0, Tree.Invalidations);
+  finally
+    Tree.EndUpdate;
+  end;
+  AssertEquals(1, Tree.Invalidations);
+  AssertFalse(Tree.IsItemMode);
+  AssertEquals(0, Tree.Items.Count);
+  AssertEquals(10, Integer(Tree.RootNodeCount));
+end;
+
+procedure TTreeViewBatchTest.FailedEndUpdateDoesNotLockTheTree;
+var raised: Boolean;
+begin
+  Tree.NodeDataSize := SizeOf(Integer);
+  raised := False;
+  try
+    Tree.BeginUpdate;
+    try
+      Tree.Items.AddChild(nil, 'conflicts with NodeDataSize');
+    finally
+      Tree.EndUpdate;
+    end;
+  except
+    on ETyTreeItemMode do raised := True;
+  end;
+  AssertTrue(raised);
+  Tree.Items.Clear;
+  Tree.Invalidations := 0;
+  Tree.RootNodeCount := 12;
+  AssertEquals(1, Tree.Invalidations);
+  AssertTrue(Tree.VScroll.Visible);
+end;
+
 initialization
+  RegisterTest(TTreeViewBatchTest);
   RegisterTest(TTreeViewItemsTest);
 end.

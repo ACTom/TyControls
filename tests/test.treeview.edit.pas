@@ -110,6 +110,7 @@ type
     procedure TearDown; override;
   published
     procedure TestScrollRepositionsEditor;
+    procedure TestBatchRepositionsAtEndButCancelsBeforeFree;
     procedure TestScrollOutCommits;
     procedure TestPartialScrollUnderHeaderCommits;
     procedure TestDeleteEditedNodeCancels;
@@ -820,6 +821,33 @@ begin
   AssertTrue('cell still resolves', FTree.GetCellRect(node3, 0, cellTop));
   AssertTrue('editor glued to repositioned cell',
     topAfter.Top = TEditTreeAccess(FTree).EditorBoundsFromCellPub(node3, 0, cellTop).Top);
+end;
+
+procedure TTreeEditE4Test.TestBatchRepositionsAtEndButCancelsBeforeFree;
+var node: PTyTreeNode;
+    before: Integer;
+begin
+  node := NodeAt(3);
+  AssertTrue(FTree.EditNode(node, 0));
+  before := TEditTreeAccess(FTree).Editor.Top;
+  FTree.BeginUpdate;
+  try
+    FTree.ScrolledTop := 400;
+    FTree.ScrolledTop := 22;
+  finally
+    FTree.EndUpdate;
+  end;
+  AssertTrue('temporary scroll-out does not close the editor', FTree.IsEditing);
+  AssertTrue(TEditTreeAccess(FTree).Editor.Top < before);
+  FTree.BeginUpdate;
+  try
+    FTree.DeleteNode(node);
+    AssertEquals('deletion cancels immediately', 1, FCancelledFired);
+    AssertNull(FTree.EditedNode);
+  finally
+    FTree.EndUpdate;
+  end;
+  AssertFalse(FTree.IsEditing);
 end;
 
 { Scrolling the edited node entirely out of the viewport commits + closes it. }

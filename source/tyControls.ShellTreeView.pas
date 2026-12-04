@@ -1092,19 +1092,24 @@ procedure TTyCustomShellTreeView.PopulateRoots;
 var
   i: Integer;
 begin
-  Clear;
-  SetLength(FNodes, 0);
-  if FRoot = '' then
-  begin
-    FRoots := TopLevelPlaces;   { TyFsRoots, with the user's common folders before them if asked (#245) }
-    for i := 0 to High(FRoots) do
-      AddPathNode(nil, FRoots[i].Path, True);
-  end
-  else
-  begin
-    { A scoped tree has exactly one top-level node and no curated places above it. }
-    SetLength(FRoots, 0);
-    AddPathNode(nil, FRoot, True);
+  BeginUpdate;
+  try
+    Clear;
+    SetLength(FNodes, 0);
+    if FRoot = '' then
+    begin
+      FRoots := TopLevelPlaces;   { TyFsRoots, with the user's common folders before them if asked (#245) }
+      for i := 0 to High(FRoots) do
+        AddPathNode(nil, FRoots[i].Path, True);
+    end
+    else
+    begin
+      { A scoped tree has exactly one top-level node and no curated places above it. }
+      SetLength(FRoots, 0);
+      AddPathNode(nil, FRoot, True);
+    end;
+  finally
+    EndUpdate;
   end;
 end;
 
@@ -1178,6 +1183,7 @@ begin
   end;
 
   Inc(FBusy);   { we are about to hold node pointers across expands }
+  BeginUpdate;
   try
     { Find the root node that contains the target. }
     match := nil;
@@ -1234,6 +1240,7 @@ begin
       FLastPathError := speUnreachable;
   finally
     Dec(FBusy);
+    EndUpdate;
     DrainPendingRefresh;
   end;
 end;
@@ -1357,6 +1364,7 @@ begin
   end;
 
   Inc(FBusy);
+  BeginUpdate;
   try
     focus := FSelectedPath;
     SetLength(keep, 0);
@@ -1398,6 +1406,7 @@ begin
     end;
   finally
     Dec(FBusy);
+    EndUpdate;
     DrainPendingRefresh;
   end;
 end;
@@ -1421,6 +1430,7 @@ begin
   end;
 
   Inc(FBusy);
+  BeginUpdate;
   try
     wasExpanded := nsExpanded in ANode^.States;
     ResetBranch(ANode);
@@ -1429,6 +1439,7 @@ begin
       Expanded[ANode] := True;   { the normal lazy path -> children come back fresh }
   finally
     Dec(FBusy);
+    EndUpdate;
     DrainPendingRefresh;
   end;
 end;
@@ -1565,7 +1576,7 @@ begin
     { Detach rather than free: the switch is a toggle, and FImages/FIcons stay
       owned by this control either way (the destructor frees them). }
     Images := nil;
-  Invalidate;
+  RequestRepaint;
 end;
 
 procedure TTyCustomShellTreeView.Loaded;
