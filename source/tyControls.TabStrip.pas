@@ -289,6 +289,7 @@ type
     { Shared by the strip's paint and the page's chrome layer. A caption strip or
       ribbon extends its rail or frame one logical pixel into the tab band. }
     function PageBodyRectAt(AW, AH, APPI: Integer): TRect;
+    function PageFrameStyle: TTyStyleSet;
     procedure SetController(AValue: TTyStyleController); override;
     { Drops the Images reference when the list is freed. The setter also registers a
       FreeNotification, because opRemove only reaches us for a component we asked about:
@@ -1826,6 +1827,27 @@ begin
     GrowTowardBand(Result, Min(MulDiv(1, APPI, 96), TabH));
 end;
 
+function TTyCustomTabStrip.PageFrameStyle: TTyStyleSet;
+var
+  C: TTyCorners;
+begin
+  Result := CurrentStyle;
+  if FrameOverlapsTabs or (TabHeight <= 0) or (NearestVisibleTab(-1, 1, False) < 0) then
+    Exit;
+
+  // Square only the edge that meets the visible tabs, after any RTL mirroring.
+  C := TyEffectiveCorners(Result);
+  case EffectiveBandSide of
+    tpTop:    begin C.TL := 0; C.TR := 0; end;
+    tpBottom: begin C.BL := 0; C.BR := 0; end;
+    tpLeft:   begin C.TL := 0; C.BL := 0; end;
+    tpRight:  begin C.TR := 0; C.BR := 0; end;
+  end;
+  Result.Radius := C;
+  // An all-zero Radius would otherwise fall back to the old uniform value.
+  Result.BorderRadius := Max(Max(C.TL, C.TR), Max(C.BL, C.BR));
+end;
+
 { The AThick-px sliver of ARect that lies ALONG the band -- the baseline rail a caption-only
   strip keeps when it drops the rest of the page box. At tpTop this is
   `Rect(0, Top, W, Top + AThick)`, the row the frame's top border occupied. }
@@ -2175,7 +2197,7 @@ begin
       of a header that already moved. }
     P.BeginPaint(ACanvas, ARect, APPI, Rtl);
 
-    BoxStyle := CurrentStyle;
+    BoxStyle := PageFrameStyle;
     TabH := BandThicknessPx;
     Band := BandRect;
 

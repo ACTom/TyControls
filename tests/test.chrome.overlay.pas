@@ -1079,6 +1079,8 @@ begin
     AssertTrue('the left side of the frame, over the page', IsRed(bmp.GetPixel(1, midY)));
     AssertTrue('the right side', IsRed(bmp.GetPixel(pg.Width - 2, midY)));
     AssertTrue('the bottom', IsRed(bmp.GetPixel(midX, pg.Height - 2)));
+    AssertTrue('square corner against the tabs on the left', IsRed(bmp.GetPixel(1, 1)));
+    AssertTrue('square corner against the tabs on the right', IsRed(bmp.GetPixel(pg.Width - 2, 1)));
     AssertFalse('outside the rounded far corner, not the page',
       IsBlue(bmp.GetPixel(0, pg.Height - 1)));
     AssertTrue('inside the frame the page is itself', IsBlue(bmp.GetPixel(midX, midY)));
