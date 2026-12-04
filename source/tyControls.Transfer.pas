@@ -546,9 +546,20 @@ begin
       moved.AddObject(ASource[idx[i]], ASource.Objects[idx[i]]);   // #167: the row's object goes too
     // ...but delete BACKWARD, so an earlier removal never shifts a later index onto the
     // wrong row. (Normalisation is what makes "backward" well-defined here.)
-    for i := High(idx) downto 0 do
-      ASource.Delete(idx[i]);
-    ATarget.AddStrings(moved);
+    // Notify each pane once, after both contain their final rows.
+    ATarget.BeginUpdate;
+    try
+      ASource.BeginUpdate;
+      try
+        for i := High(idx) downto 0 do
+          ASource.Delete(idx[i]);
+        ATarget.AddStrings(moved);
+      finally
+        ASource.EndUpdate;
+      end;
+    finally
+      ATarget.EndUpdate;
+    end;
     Result := moved.Count;
   finally
     moved.Free;
