@@ -123,6 +123,8 @@ type
     FEditCol: Integer;                // which COLUMN that editor sits over: 0 = key, 1 = value
     FEndingEdit: Boolean;
     FRebuilding: Boolean;
+    FUpdateCount: Integer;
+    FUpdatePending: Boolean;
     FDropMode: Boolean;               // a boolean/enum/colour dropdown is open (suppresses OnExit commit)
     FDropSeeding: Boolean;            // guard while seeding the dropdown's selection
     FDropKind: TTyValueDropKind;      // which pick list is dropped (enum text vs colour swatches)
@@ -152,7 +154,7 @@ type
     function FlatAtY(AY: Integer): Integer;           // flat index at client Y (or -1)
     function TriangleHit(AFlat, AX: Integer): Boolean;
     function OverSplit(AX: Integer): Boolean;
-    procedure RebuildFlat;
+    procedure RebuildFlat(AForce: Boolean = False);
     procedure AppendFlat(ARow: TTyValueRow; ALevel: Integer);
     procedure FreeRows;
     function GetKey(AIndex: Integer): string;
@@ -295,6 +297,10 @@ type
     // TTyValueRow.AddChild (the simple AddRow / InsertRow / DeleteRow / SetExpanded rebuild
     // on their own; direct child mutation is invisible to the control until UpdateRows).
     procedure UpdateRows;
+    { Defer rebuilds of the visible list until the outermost EndUpdate. Clear, DeleteRow
+      and changes to RowCount still rebuild immediately so no freed row stays on display. }
+    procedure BeginUpdate;
+    procedure EndUpdate;
     // Expand / collapse a row (rebuilds the visible list).
     procedure SetExpanded(ARow: TTyValueRow; AExpanded: Boolean);
     // Start editing the VISIBLE row at flat index AFlat (no-op when ReadOnly / read-only row).
@@ -609,10 +615,16 @@ begin
       AppendFlat(ARow.Child[i], ALevel + 1);
 end;
 
-procedure TTyValueListEditor.RebuildFlat;
+procedure TTyValueListEditor.RebuildFlat(AForce: Boolean);
 var i, j, newIdx: Integer; sel: TTyValueRow; picked: array of TTyValueRow;
 begin
   if FRebuilding then Exit;
+  if (FUpdateCount > 0) and not AForce then
+  begin
+    FUpdatePending := True;
+    Exit;
+  end;
+  FUpdatePending := False;
   if FEditFlat >= 0 then EndEdit(True);   // commit before the flat indices change
   FRebuilding := True;
   try
@@ -885,7 +897,7 @@ procedure TTyValueListEditor.Clear;
 begin
   if FEditFlat >= 0 then EndEdit(False);
   FreeRows;
-  RebuildFlat;
+  RebuildFlat(True);
 end;
 
 function TTyValueListEditor.GetRowCount: Integer;
@@ -910,7 +922,7 @@ begin
     FRoot[i] := TTyValueRow.Create;   // grown rows are blank; the caller names them
     Inc(i);
   end;
-  RebuildFlat;
+  RebuildFlat(True);
 end;
 
 function TTyValueListEditor.DisplayRowCount: Integer;
@@ -944,6 +956,18 @@ end;
 procedure TTyValueListEditor.UpdateRows;
 begin
   RebuildFlat;
+end;
+
+procedure TTyValueListEditor.BeginUpdate;
+begin
+  Inc(FUpdateCount);
+end;
+
+procedure TTyValueListEditor.EndUpdate;
+begin
+  if FUpdateCount = 0 then Exit;
+  Dec(FUpdateCount);
+  if (FUpdateCount = 0) and FUpdatePending then RebuildFlat;
 end;
 
 function TTyValueListEditor.Row(AIndex: Integer): TTyValueRow;
@@ -1032,7 +1056,7 @@ begin
   FRoot[AIndex].Free;
   for i := AIndex to High(FRoot) - 1 do FRoot[i] := FRoot[i + 1];
   SetLength(FRoot, Length(FRoot) - 1);
-  RebuildFlat;
+  RebuildFlat(True);
 end;
 
 procedure TTyValueListEditor.SetExpanded(ARow: TTyValueRow; AExpanded: Boolean);

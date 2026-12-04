@@ -79,6 +79,7 @@ uses tyControls.ValueListEditor;
 | `DeleteRow(i)` / `Clear` | 删根行 / 清空。 |
 | `SetExpanded(ARow, bool)` | 展开/收起。 |
 | `UpdateRows` | 直接 `AddChild` 加了子行后调用,刷新可见列表。 |
+| `BeginUpdate` / `EndUpdate` | 批量更新，可嵌套。根行数据立即可用，新增行、展开或收起行以及 `UpdateRows` 引起的可见列表重建会合并到最外层 `EndUpdate`。 |
 | `SetRowValue(ARow, AText)` | 按行对象改值(触发 `OnValueChanged`,并**向上更新复合父行**——见 §6)。 |
 | `InvokeRowDialog(flat)` | 编程触发 `vekFont`/`vekDialog` 行的对话框(等同点"…")。 |
 | `KeyColumnWidth` | 键列宽 / 分隔线位置(逻辑 px,默认 110,可拖)。 |
@@ -130,6 +131,21 @@ VLE.UpdateRows;                        // 直接加子行后刷新
 
 VLE.OnValueChanged := @HandleChange;   // (Sender; ARow: TTyValueRow)
 ```
+
+批量填充时，用 `try … finally` 保证每次 `BeginUpdate` 都有对应的 `EndUpdate`。
+
+```pascal
+VLE.BeginUpdate;
+try
+  VLE.Clear;
+  VLE.AddRow('宽度', '1280');
+  VLE.InsertRow('高度', '720');
+finally
+  VLE.EndUpdate;
+end;
+```
+
+批量更新期间，`DeleteRow`、`Clear` 和修改 `RowCount` 会立即重建可见列表，连同此前的改动一起显示，避免引用已经释放的行。重建后，仍然可见的选中行会保持选中。空批次和多余的 `EndUpdate` 都不会触发重建。
 
 ---
 

@@ -28,6 +28,9 @@ type
     procedure TestValuesByKey;
     procedure TestValueMayContainAnything;
     procedure TestDeleteRow;
+    procedure TestNestedUpdatesDeferTheDisplayAndKeepSelection;
+    procedure TestRemovedRowsLeaveTheDisplayDuringAnUpdate;
+    procedure TestEmptyUpdateLeavesAnEditOpen;
     procedure TestKeyColumnWidthClamp;
     procedure TestReadOnlyBlocksEdit;
     procedure TestOutOfRangeSafe;
@@ -158,6 +161,75 @@ begin
     AssertEquals('one row left', 1, e.RowCount);
     AssertEquals('remaining key', 'Height', e.Keys[0]);
     AssertEquals('display count follows', 1, e.DisplayRowCount);
+  finally e.Free; end;
+end;
+
+procedure TValueListEditorTest.TestNestedUpdatesDeferTheDisplayAndKeepSelection;
+var e: TTyValueListEditor; r: TTyValueRow;
+begin
+  e := MakeWH;
+  try
+    e.MultiSelect := True;
+    e.ItemIndex := 1;
+    e.Selected[0] := True;
+    e.EndUpdate;   // an unmatched call must not cancel the next BeginUpdate
+    e.BeginUpdate;
+    r := e.AddRow('Group', '');
+    r.AddChild('Child', '');
+    e.BeginUpdate;
+    AssertEquals('insert before Height', 1, e.InsertRow('Depth', '25', False));
+    e.UpdateRows;
+    e.EndUpdate;
+    e.SetExpanded(r, False);
+    AssertEquals('root rows are available immediately', 4, e.RowCount);
+    AssertEquals('inner update left the display alone', 2, e.DisplayRowCount);
+    AssertEquals('the list still shows Height here', 'Height', e.Items[1]);
+    e.EndUpdate;
+    AssertEquals('the group is collapsed', 4, e.DisplayRowCount);
+    AssertEquals('Depth is on display', 'Depth', e.Items[1]);
+    AssertEquals('focus follows Height', 2, e.ItemIndex);
+    AssertTrue('Width and Height stay selected', e.Selected[0] and e.Selected[2]);
+    AssertFalse('Depth is not selected', e.Selected[1]);
+    e.SetExpanded(r, True);
+    AssertEquals('outside a batch changes show immediately', 5, e.DisplayRowCount);
+  finally e.Free; end;
+end;
+
+procedure TValueListEditorTest.TestRemovedRowsLeaveTheDisplayDuringAnUpdate;
+var e: TTyValueListEditor;
+begin
+  e := MakeWH;
+  try
+    e.Row(0).AddChild('Unit', 'px');
+    e.UpdateRows;
+    e.ItemIndex := 2;   // Height
+    e.BeginUpdate;
+    e.AddRow('Depth', '25');
+    e.DeleteRow(0);
+    AssertEquals('Width and its child are gone, Depth is now shown', 2, e.DisplayRowCount);
+    AssertEquals('Height is still current', 0, e.ItemIndex);
+    AssertEquals('first row', 'Height', e.Items[0]);
+    e.ItemIndex := 1;
+    e.RowCount := 1;
+    AssertEquals('trimmed row is off the display', 1, e.DisplayRowCount);
+    AssertEquals('trimmed row is no longer selected', -1, e.ItemIndex);
+    e.Clear;
+    e.AddRow('New', '');
+    AssertEquals('Clear emptied the list and adds are still deferred', 0, e.Items.Count);
+    e.EndUpdate;
+    AssertEquals('replacement row is shown', 'New', e.Items[0]);
+  finally e.Free; end;
+end;
+
+procedure TValueListEditorTest.TestEmptyUpdateLeavesAnEditOpen;
+var e: TTyValueListEditor;
+begin
+  e := MakeWH;
+  try
+    e.BeginEdit(0);
+    e.BeginUpdate;
+    e.EndUpdate;
+    AssertEquals('no rebuild to commit the edit', 0, e.EditingRow);
   finally e.Free; end;
 end;
 
