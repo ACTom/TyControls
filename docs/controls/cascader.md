@@ -53,6 +53,19 @@ uses tyControls.Cascader;
 
 ### `TTyCascaderNodes`（`TCollection`）
 
+批量修改选项时，用 `BeginUpdate` 和 `EndUpdate` 包住操作。两者支持嵌套，也可以在根集合 `Nodes` 上调用。最外层结束时，控件按最终的选项树校验选中路径和弹窗草稿，统一更新面板。路径按下标定位，在同一批操作里替换同一位置的节点会保留路径。修改选项树本身不会触发控件的 `OnChange`。
+
+```pascal
+Cascader.BeginUpdate;
+try
+  Cascader.Nodes.Clear;
+  Cascader.Nodes.AddNode('浙江').Children.AddNode('杭州');
+  Cascader.Nodes.AddNode('江苏').Children.AddNode('南京');
+finally
+  Cascader.EndUpdate;
+end;
+```
+
 | 成员 | 说明 |
 |------|------|
 | `Items[i]` / `default` | `TTyCascaderNode`。 |
