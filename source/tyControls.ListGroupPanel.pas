@@ -1463,7 +1463,7 @@ var
   separatorFill: TTyFill;
   R, partR, textR, chevRect, pillR, ruleR: TRect;
   parts: TTyListGroupParts;
-  i, chevSize, insetPx, indentPx, contentL, trigH, railIcon, railX, railSep: Integer;
+  i, chevSize, insetPx, indentPx, contentL, trigH, railIcon, railX, railSep, rulePx: Integer;
   states: TTyStateSet;
   kind: TTyGlyphKind;
   savedClip, trigR: TRect;
@@ -1476,6 +1476,34 @@ var
     Result := ARow;
     Inc(Result.Left, insetPx + P.Scale(AStyle.Padding.Left) + indentPx);
     Dec(Result.Right, insetPx + P.Scale(AStyle.Padding.Right));
+  end;
+
+  procedure PrepareSeparator(const ARow: TRect);
+  var
+    S: TTyStyleSet;
+    St: TTyStateSet;
+  begin
+    St := TyStatesUnlessDisabled(Self, [tysNormal]);
+    S := PartStyle('TyListGroupSeparator', StyleClass, St);
+    separatorFill := Default(TTyFill);
+    separatorFill.Kind := tfkSolid;
+    // Fall back per property so a width-only rule keeps the old toolbar ink.
+    if tpBorderColor in S.Present then
+      separatorFill.Color := S.BorderColor
+    else
+      separatorFill.Color := TyToolRuleInk(PartStyle('TyToolSeparator', StyleClass, St),
+        StyleMetric(TyToolRuleAlphaVar, TyToolRuleGhostAlpha));
+    rulePx := 1;  // The original hairline is one device pixel at every DPI.
+    if tpBorderWidth in S.Present then rulePx := P.Scale(S.BorderWidth);
+    if (tpBorderStyle in S.Present) and (S.BorderStyle = tbsNone) then rulePx := 0;
+    if rulePx > ARow.Bottom - ARow.Top then rulePx := ARow.Bottom - ARow.Top;
+
+    // All separators share the same band height and horizontal content bounds.
+    if FCollapsed then
+      ruleR := Rect(railX, 0, railX + railIcon, 0)
+    else
+      ruleR := ItemContentRect(ARow, PartStyle('TyListGroupItem', StyleClass, St));
+    separatorReady := True;
   end;
 
 begin
@@ -1526,24 +1554,11 @@ begin
 
       if parts[i].Kind = lgpSeparator then
       begin
-        if not separatorReady then
-        begin
-          states := TyStatesUnlessDisabled(Self, [tysNormal]);
-          separatorFill := Default(TTyFill);
-          separatorFill.Kind := tfkSolid;
-          separatorFill.Color := TyToolRuleInk(PartStyle('TyToolSeparator', StyleClass, states),
-            StyleMetric(TyToolRuleAlphaVar, TyToolRuleGhostAlpha));
-          // All rows span the panel. Keep the rule steady as the selection or hover moves.
-          if FCollapsed then
-            ruleR := Rect(railX, 0, railX + railIcon, 0)
-          else
-            ruleR := ItemContentRect(partR, PartStyle('TyListGroupItem', StyleClass, states));
-          separatorReady := True;
-        end;
-        ruleR.Top := (partR.Top + partR.Bottom) div 2;
-        ruleR.Bottom := ruleR.Top + 1;
-        if ruleR.Left < ruleR.Right then
-          P.FillBackground(ruleR, separatorFill, 0);
+        if not separatorReady then PrepareSeparator(partR);
+        if (rulePx <= 0) or (ruleR.Left >= ruleR.Right) then Continue;
+        ruleR.Top := partR.Top + (partR.Bottom - partR.Top - rulePx + 1) div 2;
+        ruleR.Bottom := ruleR.Top + rulePx;
+        P.FillBackground(ruleR, separatorFill, 0);
         Continue;
       end;
 

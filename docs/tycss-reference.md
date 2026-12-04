@@ -1631,6 +1631,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyCascaderItem` | 级联面板中的一行 | `TTyCascaderPanel` | `:hover` `:selected` `:disabled` |
 | `TyListGroupHeader` | 导航手风琴的分组行(**无底色**,只有弱化墨色 + 右侧箭头;`:selected` = 该组已展开) | `TTyListGroupPanel` | `:hover` `:selected` |
 | `TyListGroupItem` | 导航项;`:active` = 选中,画成柔和内缩圆角药丸 | `TTyListGroupPanel` | `:hover` `:active` `:disabled` |
+| `TyListGroupSeparator` | 组内分隔线。未设 `border-color` 时沿用 `TyToolSeparator` 的线色。未设 `border-width` 时保持 1 个设备像素，显式宽度随 DPI 缩放，上限为 `--listgroup-separator-height` | `TTyListGroupPanel` | `:disabled` |
 
 > `TTyTreeSelect` **没有**自己的键,也不该有:它解析 `TyComboBox`(它就是一个下拉树的组合框),
 > 弹出体是真的 `TTyTreeView`、由 `TyTreeView` 着色。写 `TyTreeSelect { … }` 是**永不命中的死 CSS**。

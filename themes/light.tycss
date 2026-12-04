@@ -1501,6 +1501,8 @@ TyListGroupItem          { color: var(--on-surface); border-radius: var(--radius
 TyListGroupItem:hover    { background: var(--surface-hover); }
 TyListGroupItem:active   { background: var(--selection); color: var(--accent); }   /* selected: soft accent pill */
 TyListGroupItem:disabled { color: var(--muted); }
+/* Omit border-color to keep the TyToolSeparator ink and border-width for a one-device-pixel line. */
+TyListGroupSeparator { border-style: solid; }
 
 /* ── ToolWindow (IDE 侧栏 / 底栏) ──────────────────────────────────────── */
 /* 容器键写全整套属性 —— 皮肤只要给某个 typeKey 写了基础规则(无 variant、无 state),

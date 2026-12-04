@@ -1534,6 +1534,8 @@ begin
     'TyListGroupItem:hover    { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active   { background: var(--selection); color: var(--accent); }   /* selected: soft accent pill */' + LineEnding +
     'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
+    '/* Omit border-color to keep the TyToolSeparator ink and border-width for a one-device-pixel line. */' + LineEnding +
+    'TyListGroupSeparator { border-style: solid; }' + LineEnding +
     '' + LineEnding +
     '/* ── ToolWindow (IDE 侧栏 / 底栏) ──────────────────────────────────────── */' + LineEnding +
     '/* 容器键写全整套属性 —— 皮肤只要给某个 typeKey 写了基础规则(无 variant、无 state),' + LineEnding +

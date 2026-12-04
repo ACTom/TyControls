@@ -1679,6 +1679,7 @@ key; they share one rule block.
 | `TyCascaderItem` | One row in the cascader panel | `TTyCascaderPanel` | `:hover` `:selected` `:disabled` |
 | `TyListGroupHeader` | The navigation accordion's group row (**no fill**, just muted ink + a right-side arrow; `:selected` = the group is expanded) | `TTyListGroupPanel` | `:hover` `:selected` |
 | `TyListGroupItem` | A navigation item; `:active` = selected, drawn as a soft inset rounded pill | `TTyListGroupPanel` | `:hover` `:active` `:disabled` |
+| `TyListGroupSeparator` | Separator within a group. `border-color` defaults to the `TyToolSeparator` line color. The line is one device pixel thick unless `border-width` is set. Explicit widths scale with DPI up to `--listgroup-separator-height`. | `TTyListGroupPanel` | `:disabled` |
 
 > `TTyTreeSelect` has **no key of its own**, and should not: it resolves `TyComboBox` (it is a combo box with a dropdown
 > tree), and its popup body is a real `TTyTreeView` colored by `TyTreeView`. Writing `TyTreeSelect { … }` is **dead CSS
