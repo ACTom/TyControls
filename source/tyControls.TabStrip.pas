@@ -424,6 +424,8 @@ type
       still sit on a line — and drops the rest of the box. }
     function HasPageBody: Boolean; virtual;
     function ActiveTabHasFocus: Boolean; virtual;
+    procedure WMSetFocus(var Message: TLMSetFocus); message LM_SETFOCUS;
+    procedure WMKillFocus(var Message: TLMKillFocus); message LM_KILLFOCUS;
     function FrameOverlapsTabs: Boolean; virtual;
     { Shared by the strip's paint and the page's chrome layer. A caption strip or
       ribbon extends its rail or frame one logical pixel into the tab band. }
@@ -1179,6 +1181,21 @@ end;
 function TTyCustomTabStrip.ActiveTabHasFocus: Boolean;
 begin
   Result := False;
+end;
+
+{ The focus ring follows the strip's own window. When focus moves between
+  the strip and an editor on its page, LCL keeps the strip in the focus path
+  and skips DoExit/DoEnter. Repaint on the direct focus change as well. }
+procedure TTyCustomTabStrip.WMSetFocus(var Message: TLMSetFocus);
+begin
+  inherited;
+  if not (csDestroying in ComponentState) then Invalidate;
+end;
+
+procedure TTyCustomTabStrip.WMKillFocus(var Message: TLMKillFocus);
+begin
+  if not (csDestroying in ComponentState) then Invalidate;
+  inherited;  // preserve LCL's EditingDone notification
 end;
 
 function TTyCustomTabStrip.FrameOverlapsTabs: Boolean;
