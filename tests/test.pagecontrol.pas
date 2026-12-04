@@ -43,6 +43,7 @@ type
     procedure TestCaptionFeedsTabLabel;
     procedure TestFocusMarksActiveTabInsteadOfPageFrame;
     procedure TestPageOutlineKeepsItsFullWidthNextToTabs;
+    procedure TestOnlyCornersNextToVisibleTabsAreSquare;
     procedure TestTabHeightRealignsThePages;
     procedure TestTabHeightZeroHidesTheStrip;
     // Controller propagation (ported from test.tabcontrol.pas)
@@ -431,6 +432,59 @@ begin
         end;
       end;
     end;
+  finally
+    Bmp.Free;
+  end;
+end;
+
+procedure TPageControlTest.TestOnlyCornersNextToVisibleTabsAreSquare;
+var
+  Pager: TPCRenderAccess;
+  Bmp: TBitmap;
+
+  procedure CheckCorners(TL, TR, BR, BL: Boolean);
+  var
+    R: TRect;
+  begin
+    Pager.RenderTo(Bmp.Canvas, Pager.ClientRect, 96);
+    R := Pager.DisplayRect;
+    // A square corner has border ink one pixel in from both edges.
+    AssertEquals('top left', TL, ColorToRGB(Bmp.Canvas.Pixels[R.Left+1, R.Top+1]) = clRed);
+    AssertEquals('top right', TR, ColorToRGB(Bmp.Canvas.Pixels[R.Right-2, R.Top+1]) = clRed);
+    AssertEquals('bottom right', BR, ColorToRGB(Bmp.Canvas.Pixels[R.Right-2, R.Bottom-2]) = clRed);
+    AssertEquals('bottom left', BL, ColorToRGB(Bmp.Canvas.Pixels[R.Left+1, R.Bottom-2]) = clRed);
+  end;
+
+begin
+  Pager := TPCRenderAccess.Create(FForm);
+  Pager.Parent := FForm;
+  Pager.SetBounds(0, 0, 300, 200);
+  Pager.Font.PixelsPerInch := 96;
+  Pager.Controller := TTyStyleController.Create(FForm);
+  Pager.StyleOverride := 'border: 3px solid #ff0000; border-radius: 12px;';
+  Pager.AddPage('One');
+  Bmp := TBitmap.Create;
+  try
+    Bmp.SetSize(Pager.Width, Pager.Height);
+    Pager.TabPosition := tpTop;
+    CheckCorners(True, True, False, False);
+    Pager.TabPosition := tpBottom;
+    CheckCorners(False, False, True, True);
+    Pager.TabPosition := tpLeft;
+    CheckCorners(True, False, False, True);
+    Pager.TabPosition := tpRight;
+    CheckCorners(False, True, True, False);
+    Pager.BiDiMode := bdRightToLeft;
+    CheckCorners(True, False, False, True);
+    Pager.TabHeight := 0;
+    CheckCorners(False, False, False, False);
+    Pager.TabPosition := tpTop;
+    Pager.TabHeight := 28;
+    Pager.Pages[0].TabVisible := False;
+    CheckCorners(False, False, False, False);
+    Pager.Pages[0].TabVisible := True;
+    Pager.StyleOverride := 'border: 3px solid #ff0000; border-radius: 12px 12px 0px 0px;';
+    CheckCorners(True, True, True, True);
   finally
     Bmp.Free;
   end;

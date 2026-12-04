@@ -234,7 +234,7 @@ var
   ppi, band: Integer;
 begin
   ppi := Font.PixelsPerInch;
-  band := TyFrameChromeBand(CurrentStyle, ppi);
+  band := TyFrameChromeBand(PageFrameStyle, ppi);
   if band = 0 then Exit(Rect(0, 0, Width, Height));
   Result := PageBodyRectAt(Width, Height, ppi);
   InflateRect(Result, -band, -band);
@@ -245,7 +245,7 @@ var
   S: TTyStyleSet;
   body: TRect;
 begin
-  S := CurrentStyle;
+  S := PageFrameStyle;
   { Dimmed with the control. Plain alpha, no base colour: the layer goes over the page. }
   if tpOpacity in S.Present then APainter.Opacity := S.Opacity;
   body := PageBodyRectAt(Width, Height, Font.PixelsPerInch);
@@ -260,7 +260,7 @@ var
 begin
   ppi := Font.PixelsPerInch;
   body := PageBodyRectAt(Width, Height, ppi);
-  Result := TyFrameChromeSignature(Self, CurrentStyle, ppi) + '|b' + IntToStr(body.Left)
+  Result := TyFrameChromeSignature(Self, PageFrameStyle, ppi) + '|b' + IntToStr(body.Left)
     + ',' + IntToStr(body.Top) + ',' + IntToStr(body.Right) + ',' + IntToStr(body.Bottom);
 end;
 
