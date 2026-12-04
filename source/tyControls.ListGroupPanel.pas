@@ -1396,14 +1396,23 @@ var
   P: TTyPainter;
   BoxStyle, HdrStyle, ItemStyle: TTyStyleSet;
   separatorFill: TTyFill;
-  R, partR, textR, chevRect, pillR: TRect;
+  R, partR, textR, chevRect, pillR, ruleR: TRect;
   parts: TTyListGroupParts;
-  i, chevSize, insetPx, contentL, trigH, railIcon, railX, railSep, ruleInset, ruleY: Integer;
+  i, chevSize, insetPx, indentPx, contentL, trigH, railIcon, railX, railSep: Integer;
   states: TTyStateSet;
   kind: TTyGlyphKind;
   savedClip, trigR: TRect;
   cap: string;
-  selected, hovered, leftSider, separatorFillReady: Boolean;
+  selected, hovered, leftSider, separatorReady: Boolean;
+
+  // The leading edge is the icon slot, or the caption start on an iconless row.
+  function ItemContentRect(const ARow: TRect; const AStyle: TTyStyleSet): TRect;
+  begin
+    Result := ARow;
+    Inc(Result.Left, insetPx + P.Scale(AStyle.Padding.Left) + indentPx);
+    Dec(Result.Right, insetPx + P.Scale(AStyle.Padding.Right));
+  end;
+
 begin
   ResolveSelection;
   P := TTyPainter.Create;
@@ -1416,11 +1425,19 @@ begin
     chevSize := P.Scale(ActiveController.Metric(TyListGroupChevronSizeVar, TyListGroupDefaultChevronSize));
     insetPx := P.Scale(ActiveController.Metric(TyListGroupItemInsetVar, TyListGroupDefaultItemInset));
     if insetPx < 0 then insetPx := 0;
+    if FCollapsed then
+    begin
+      railIcon := P.Scale(ActiveController.Metric(TyListGroupIconSizeVar, TyListGroupDefaultIconSize));
+      if railIcon < 1 then railIcon := 1;
+      railX := (R.Left + R.Right - railIcon) div 2;
+    end
+    else
+      indentPx := P.Scale(ActiveController.Metric(TyListGroupItemIndentVar, TyListGroupDefaultItemIndent));
 
     // Recompute the layout in DEVICE space using APPI (RenderTo may be called with a test
     // PPI that differs from Font.PixelsPerInch), so paint geometry == the pure layout.
     parts := BuildLayout(APPI, R.Right - R.Left);
-    separatorFillReady := False;
+    separatorReady := False;
 
     // Clip everything to the frame interior so scrolled content never paints over the border.
     // Rows additionally stop ABOVE the collapse-trigger band: it owns the bottom strip, and
@@ -1444,20 +1461,24 @@ begin
 
       if parts[i].Kind = lgpSeparator then
       begin
-        if not separatorFillReady then
+        if not separatorReady then
         begin
+          states := TyStatesUnlessDisabled(Self, [tysNormal]);
           separatorFill := Default(TTyFill);
           separatorFill.Kind := tfkSolid;
-          separatorFill.Color := TyToolRuleInk(PartStyle('TyToolSeparator', StyleClass,
-            TyStatesUnlessDisabled(Self, [tysNormal])),
+          separatorFill.Color := TyToolRuleInk(PartStyle('TyToolSeparator', StyleClass, states),
             StyleMetric(TyToolRuleAlphaVar, TyToolRuleGhostAlpha));
-          separatorFillReady := True;
+          // All rows span the panel. Keep the rule steady as the selection or hover moves.
+          if FCollapsed then
+            ruleR := Rect(railX, 0, railX + railIcon, 0)
+          else
+            ruleR := ItemContentRect(partR, PartStyle('TyListGroupItem', StyleClass, states));
+          separatorReady := True;
         end;
-        ruleInset := (partR.Right - partR.Left - 1) div 2;
-        if ruleInset > insetPx then ruleInset := insetPx;
-        ruleY := (partR.Top + partR.Bottom) div 2;
-        P.FillBackground(Rect(partR.Left + ruleInset, ruleY,
-          partR.Right - ruleInset, ruleY + 1), separatorFill, 0);
+        ruleR.Top := (partR.Top + partR.Bottom) div 2;
+        ruleR.Bottom := ruleR.Top + 1;
+        if ruleR.Left < ruleR.Right then
+          P.FillBackground(ruleR, separatorFill, 0);
         Continue;
       end;
 
@@ -1494,8 +1515,6 @@ begin
             P.FillBackground(Rect(partR.Left + railSep, partR.Top,
               partR.Right - railSep, partR.Top + 1), RailRuleFill(HdrStyle), 0);
           end;
-          railIcon := P.Scale(ActiveController.Metric(TyListGroupIconSizeVar, TyListGroupDefaultIconSize));
-          railX := (partR.Left + partR.Right - railIcon) div 2;
           if DrawRowIcon(P, railX, partR.Top, partR.Bottom - partR.Top,
             FGroups[parts[i].GroupIndex].ImageIndex) = railX then
             // No icon: the caption's first glyph keeps the slot identifiable.
@@ -1556,8 +1575,6 @@ begin
         // caption and hierarchy indent are dropped.
         if FCollapsed then
         begin
-          railIcon := P.Scale(ActiveController.Metric(TyListGroupIconSizeVar, TyListGroupDefaultIconSize));
-          railX := (partR.Left + partR.Right - railIcon) div 2;
           if DrawRowIcon(P, railX, partR.Top, partR.Bottom - partR.Top,
             ItemImageIndex(parts[i].GroupIndex, parts[i].ItemIndex)) = railX then
             // No icon: the caption's first glyph keeps the slot identifiable.
@@ -1571,13 +1588,10 @@ begin
         // clearly deeper than its group header), then the optional icon, then the caption. The
         // indent is its own token — NOT the pill inset — so the step is tunable independently of
         // how far the pill floats off the edges.
-        contentL := pillR.Left + P.Scale(ItemStyle.Padding.Left)
-          + P.Scale(ActiveController.Metric(TyListGroupItemIndentVar, TyListGroupDefaultItemIndent));
-        contentL := DrawRowIcon(P, contentL, partR.Top, partR.Bottom - partR.Top,
+        textR := ItemContentRect(partR, ItemStyle);
+        textR.Left := DrawRowIcon(P, textR.Left, partR.Top, partR.Bottom - partR.Top,
           ItemImageIndex(parts[i].GroupIndex, parts[i].ItemIndex));
         cap := ItemCaption(parts[i].GroupIndex, parts[i].ItemIndex);
-        textR := Rect(contentL, partR.Top, pillR.Right - P.Scale(ItemStyle.Padding.Right),
-          partR.Bottom);
         P.DrawText(textR, cap, ItemStyle.FontName, ResolveFontSize(ItemStyle),
           ItemStyle.FontWeight, ItemStyle.TextColor, taLeftJustify, tlCenter, True);
       end;
