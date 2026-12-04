@@ -31,6 +31,7 @@ uses tyControls.CheckListBox;
 | `AllowGrayed: Boolean` | **published**,默认 False。用户切换时是否经过 `cbGrayed`。与 `TTyCheckBox` 同名同默认。 |
 | `Toggle(AIndex)` | 按状态环推进一格:关→开→关;`AllowGrayed` 打开时 关→灰→开→关(LCL `NextStateMap`)。**禁用行不动**。 |
 | `CheckAll(AState, aAllowGrayed=True, aAllowDisabled=True)` | 把所有行置为 `AState`;两个开关分别用于跳过已是 `cbGrayed` 的行、跳过被 `ItemEnabled` 关掉的行。 |
+| `Items.BeginUpdate` / `Items.EndUpdate` | 连续写入 `Checked[]`、`State[]` 或 `ItemEnabled[]` 时，状态立即生效，重绘请求合并到最外层 `Items.EndUpdate`。请在 `finally` 中结束更新。`CheckAll` 自带批量更新。 |
 | `CheckedCount: Integer` | 已勾选的行数(`cbGrayed` 计入)。 |
 | `OnClickCheck: TNotifyEvent` | 用户点复选框或按空格切换了某行时触发；代码里调 `Toggle` / 写 `Checked[]` 不触发，和 LCL 一样。 |
 

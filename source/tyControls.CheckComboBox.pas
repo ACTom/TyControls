@@ -61,9 +61,11 @@ type
     FSeparator: string;
     FEmptyText: string;
     FAllowGrayed: Boolean;
+    FUpdatingPopup: Boolean;
     FOnItemChange: TTyCheckItemChangeEvent;
     function EnsureState(AIndex: Integer): TTyCheckComboItemState;
     procedure SweepStates;
+    procedure SyncState(AIndex: Integer);
     function GetChecked(AIndex: Integer): Boolean;
     procedure SetChecked(AIndex: Integer; AValue: Boolean);
     function GetState(AIndex: Integer): TCheckBoxState;
@@ -87,6 +89,8 @@ type
       representations get translated at the boundary, in both directions. }
     procedure PushChecksToList(AList: TTyCheckListBox);
     procedure PullChecksFromList(AList: TTyCheckListBox);
+    procedure DoItemsChanged; override;
+    procedure SyncOpenItems; override;
     { Read-only view of a row's state for the popup list, which paints tri-state and
       disabled rows the base checklist cannot express. Out-of-range answers the
       harmless default rather than raising, because paint code runs mid-resize. }
@@ -163,6 +167,9 @@ type
   end;
 
 implementation
+
+type
+  TCheckItemsAccess = class(TStringList);  // TStrings.UpdateCount is protected
 
 { Items.Objects[] may hold nil, one of our state objects, or the application's own object.
   The class test must never run on the popup checklist's raw 0/1 flags: TObject(1) has no
@@ -349,20 +356,37 @@ begin
   if st <> nil then Result := st.State;
 end;
 
-procedure TTyCheckComboBox.SetState(AIndex: Integer; AValue: TCheckBoxState);
+procedure TTyCheckComboBox.SyncState(AIndex: Integer);
 var
-  lst: TTyListBox;   // PopupList (nil when the dropdown is closed — no side effect)
+  lst: TTyCheckListBox;
+  batching, tick: Boolean;
+begin
+  batching := TCheckItemsAccess(Items).UpdateCount > 0;
+  if (PopupList is TTyCheckListBox) and (AIndex < PopupList.Items.Count) then
+  begin
+    lst := TTyCheckListBox(PopupList);
+    { Keep flags readable from OnItemChange while deferring the popup's repaint too. }
+    if batching and not FUpdatingPopup then
+    begin
+      lst.Items.BeginUpdate;
+      FUpdatingPopup := True;
+    end;
+    tick := GetChecked(AIndex);
+    if lst.Checked[AIndex] <> tick then
+      lst.Checked[AIndex] := tick
+    else if not batching then
+      lst.Invalidate;   // enabled or grayed changed without changing the binary flag
+  end;
+  { The outermost Items.EndUpdate calls ItemsChanged even if only a state object changed. }
+  if not batching then Invalidate;
+end;
+
+procedure TTyCheckComboBox.SetState(AIndex: Integer; AValue: TCheckBoxState);
 begin
   if (AIndex < 0) or (AIndex >= Items.Count) then Exit;
   if GetState(AIndex) = AValue then Exit;
   EnsureState(AIndex).State := AValue;
-  { Keep a live popup in sync (programmatic set while the dropdown is open). The popup
-    keeps raw 0/1 flags, so cbGrayed lands there as NOT ticked — its own painter reads the
-    tri-state back off us, so the flag is only the fallback path's opinion. }
-  lst := PopupList;
-  if (lst is TTyCheckListBox) and (AIndex < lst.Items.Count) then
-    TTyCheckListBox(lst).Checked[AIndex] := (AValue = cbChecked);
-  Invalidate;
+  SyncState(AIndex);
   DoItemChange(AIndex);
 end;
 
@@ -393,7 +417,7 @@ begin
   if (AIndex < 0) or (AIndex >= Items.Count) then Exit;
   if GetItemEnabled(AIndex) = AValue then Exit;
   EnsureState(AIndex).Enabled := AValue;
-  Invalidate;
+  SyncState(AIndex);
   { No OnItemChange: LCL fires that for STATE changes only, and an app watching for
     "the user ticked something" must not be woken by a row merely being greyed. }
 end;
@@ -427,7 +451,6 @@ begin
   st.Data := nil;
   FStates.Add(st);
   Items.AddObject(AItem, st);
-  Invalidate;
 end;
 
 procedure TTyCheckComboBox.AssignItems(AItems: TStrings);
@@ -448,12 +471,25 @@ end;
 
 procedure TTyCheckComboBox.CheckAll(AState: TCheckBoxState; AAllowGrayed: Boolean;
   AAllowDisabled: Boolean);
-var i: Integer;
+var i: Integer; started: Boolean;
 begin
-  for i := 0 to Items.Count - 1 do
-    if (AAllowGrayed or (GetState(i) <> cbGrayed))
-    and (AAllowDisabled or GetItemEnabled(i)) then
+  started := False;
+  try
+    for i := 0 to Items.Count - 1 do
+    begin
+      if GetState(i) = AState then Continue;
+      if (not AAllowGrayed) and (GetState(i) = cbGrayed) then Continue;
+      if (not AAllowDisabled) and (not GetItemEnabled(i)) then Continue;
+      if not started then
+      begin
+        Items.BeginUpdate;
+        started := True;
+      end;
       SetState(i, AState);
+    end;
+  finally
+    if started then Items.EndUpdate;
+  end;
 end;
 
 procedure TTyCheckComboBox.Toggle(AIndex: Integer);
@@ -517,17 +553,52 @@ begin
 end;
 
 procedure TTyCheckComboBox.PushChecksToList(AList: TTyCheckListBox);
-var i: Integer;
+var i: Integer; tick, started: Boolean;
 begin
   if AList = nil then Exit;
-  for i := 0 to AList.Items.Count - 1 do
-  begin
-    { Clear first, unconditionally: a checklist slot still holding one of our state
-      pointers already reads as checked there, so `Checked[i] := True` would short-circuit
-      and leave the pointer sitting in the popup's list. }
-    AList.Checked[i] := False;
-    if (i < Items.Count) and GetChecked(i) then AList.Checked[i] := True;
+  started := False;
+  try
+    for i := 0 to AList.Items.Count - 1 do
+    begin
+      tick := GetChecked(i);
+      { Compare the raw slot. A state pointer copied by Items.Assign also reads
+        as unchecked in a checklist, but must be replaced even for that state. }
+      if PtrInt(AList.Items.Objects[i]) = Ord(tick) then Continue;
+      if not started then
+      begin
+        AList.Items.BeginUpdate;
+        started := True;
+      end;
+      AList.Checked[i] := tick;
+    end;
+  finally
+    if started then AList.Items.EndUpdate;
   end;
+end;
+
+procedure TTyCheckComboBox.DoItemsChanged;
+begin
+  { The popup list lives until combo destruction. Finish its batch even if an
+    OnItemChange handler closed the popup before Items.EndUpdate. }
+  if FUpdatingPopup then
+  begin
+    FUpdatingPopup := False;
+    PopupList.Items.EndUpdate;
+  end;
+  inherited DoItemsChanged;
+end;
+
+procedure TTyCheckComboBox.SyncOpenItems;
+begin
+  { Equals compares captions. When only the ticks changed keep the user's
+    highlight and scroll position. After a refill translate the copied pointers. }
+  if not (PopupList is TTyCheckListBox) then
+  begin
+    inherited SyncOpenItems;
+    Exit;
+  end;
+  if not Items.Equals(PopupList.Items) then inherited SyncOpenItems;
+  PushChecksToList(TTyCheckListBox(PopupList));
 end;
 
 procedure TTyCheckComboBox.PullChecksFromList(AList: TTyCheckListBox);

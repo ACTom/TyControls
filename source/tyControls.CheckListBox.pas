@@ -135,8 +135,9 @@ procedure TTyCheckListBox.SetItemFlags(AIndex: Integer; AFlags: PtrInt);
 begin
   if (AIndex < 0) or (AIndex >= Items.Count) then Exit;
   if PtrInt(Items.Objects[AIndex]) = AFlags then Exit;
+  { TStringList.PutObject notifies the list box, once at the outermost EndUpdate
+    when the caller batches the writes. }
   Items.Objects[AIndex] := TObject(AFlags);
-  Invalidate;
 end;
 
 function TTyCheckListBox.GetState(AIndex: Integer): TCheckBoxState;
@@ -197,13 +198,25 @@ end;
 
 procedure TTyCheckListBox.CheckAll(AState: TCheckBoxState; aAllowGrayed: Boolean;
   aAllowDisabled: Boolean);
-var i: Integer;
+var i: Integer; started: Boolean;
 begin
-  for i := 0 to Items.Count - 1 do
-  begin
-    if (not aAllowGrayed) and (GetState(i) = cbGrayed) then Continue;
-    if (not aAllowDisabled) and (not GetItemEnabled(i)) then Continue;
-    SetState(i, AState);
+  { EndUpdate notifies even for an empty batch. Start on the first changed row. }
+  started := False;
+  try
+    for i := 0 to Items.Count - 1 do
+    begin
+      if GetState(i) = AState then Continue;
+      if (not aAllowGrayed) and (GetState(i) = cbGrayed) then Continue;
+      if (not aAllowDisabled) and (not GetItemEnabled(i)) then Continue;
+      if not started then
+      begin
+        Items.BeginUpdate;
+        started := True;
+      end;
+      SetState(i, AState);
+    end;
+  finally
+    if started then Items.EndUpdate;
   end;
 end;
 
