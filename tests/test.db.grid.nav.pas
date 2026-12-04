@@ -109,6 +109,7 @@ type
     procedure TestNonSequencedBarHasThreePositions;
     procedure TestNonSequencedBarMovesByDirection;
     procedure TestNoBarWhenEveryRecordFits;
+    procedure TestAutoFillKeepsTheRecordBarOnResize;
   end;
 
 { The numbered rows (dbfixtures' TDbRowsFixture layout), into ADS, which is created here. }
@@ -660,6 +661,28 @@ begin
   AssertTrue('forty: a bar', FGrid.VScrollBar.Visible);
   FGrid.DataSource := nil;
   AssertFalse('no dataset: no bar', FGrid.VScrollBar.Visible);
+end;
+
+procedure TDBGridNavTest.TestAutoFillKeepsTheRecordBarOnResize;
+var
+  i: Integer;
+begin
+  { Design columns, auto-fill and then an active dataset, as in the DBGrid example. }
+  FGrid.SetBounds(0, 0, 1000, 572);
+  for i := 0 to FRows.DS.FieldCount - 1 do
+    FGrid.Columns.Add.FieldName := FRows.DS.Fields[i].FieldName;
+  FGrid.AutoFillColumns := True;
+  FGrid.DataSource := FRows.Src;
+  AssertTrue('more records than the window', FGrid.VScrollBar.Visible);
+  AssertFalse('no horizontal bar at startup', FGrid.HScrollBar.Visible);
+  FGrid.Width := 950;
+  AssertTrue('the records still need the bar', FGrid.VScrollBar.Visible);
+  AssertFalse('the columns fit beside the record bar', FGrid.HScrollBar.Visible);
+  AssertEquals('full height for the record bar', FGrid.ClientHeight, FGrid.VScrollBar.Height);
+  AssertEquals('range in records', CFixRowCount - 1, FGrid.VScrollBar.Max);
+  AssertEquals('page in records', FGrid.DataLink.BufferCount, FGrid.VScrollBar.PageSize);
+  AssertEquals('room for the indicator and record bar',
+    FGrid.ClientWidth - FGrid.VScrollBar.Width - TyDBGridIndicatorWidth, FGrid.Columns.TotalWidth);
 end;
 
 initialization

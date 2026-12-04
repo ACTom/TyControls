@@ -1642,6 +1642,10 @@ begin
   { The string grid decides whether the vertical bar shows from the content height, which
     here is the records' answer (ContentHeightPx), so it leaves room for the bar the records
     want; the range and position are the records' too (UpdateRecordBar). }
+  { Auto-fitting columns notifies the header during the inherited pass. That pass
+    already sees the new widths. A nested pass would reset FMeasuringBars too
+    soon and measure the buffered rows instead of the whole dataset. }
+  if FMeasuringBars then Exit;
   FMeasuringBars := True;
   try
     inherited UpdateScrollBars;
