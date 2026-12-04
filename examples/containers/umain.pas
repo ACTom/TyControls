@@ -1,10 +1,9 @@
 unit umain;
 
 { Phase-5 container & layout demo. Every control is placed in the designer (umain.lfm) and
-  streamed in at run time by TTyForm; the code only does the "structural assembly" -- the parts
-  that can't be expressed as .lfm properties: relative-layout rules
+  streamed in at run time by TTyForm. The code sets up relative-layout rules
   (SetRules), header sections (AddSection) with their sort/alignment seed, grouped lists
-  (AddGroup/AddItem) and the icon bitmaps they draw, Rebar band widths (SetBandWidth), the
+  with icons and a separator, Rebar band widths (SetBandWidth), the
   check-group's initial checks, the host side of TTyScrollPanel's edge auto-pan, and theme
   loading. Theming goes through the global TyDefaultController. }
 
@@ -316,14 +315,22 @@ begin
 
   // Outlook-style collapsible grouped list (accordion). The trailing index picks an icon
   // out of ListGroups.Images (built in BuildListIcons) -- that icon column IS the Outlook look.
-  g := ListGroups.AddGroup(rsGrpContact, 0);
-  ListGroups.AddItem(g, rsPersonA, 1);
-  ListGroups.AddItem(g, rsPersonB, 1);
-  ListGroups.AddItem(g, rsPersonC, 1);
-  ListGroups.Expanded[g] := True;
-  g := ListGroups.AddGroup(rsGrpTask, 2);
-  ListGroups.AddItem(g, rsTaskReport, 3);
-  ListGroups.AddItem(g, rsTaskPublish, 3);
+  ListGroups.BeginUpdate;
+  try
+    g := ListGroups.AddGroup(rsGrpContact, 0);
+    ListGroups.AddItem(g, rsPersonA, 1);
+    // The separator takes an item index. Clicks ignore it and arrow keys skip it.
+    ListGroups.Groups[g].Items.Add.Kind := lgikSeparator;
+    ListGroups.AddItem(g, rsPersonB, 1);
+    ListGroups.AddItem(g, rsPersonC, 1);
+    ListGroups.Expanded[g] := True;
+
+    g := ListGroups.AddGroup(rsGrpTask, 2);
+    ListGroups.AddItem(g, rsTaskReport, 3);
+    ListGroups.AddItem(g, rsTaskPublish, 3);
+  finally
+    ListGroups.EndUpdate;
+  end;
 end;
 
 { The grouped list's icon set. Bitmaps are runtime data (a .lfm cannot carry them), so the
