@@ -18,6 +18,11 @@ construction: the font lives inside it rather than in an LCL resource, so smart 
 the whole thing from an application that never names it — measured at 979 KB with the unit
 against 0 bytes without it.
 
+The one exception: `source/tyControls.Dialogs.About.pas` contains the outlines of five Lucide
+icons (globe, circle-help, bug, external-link, chevron-right), copied from the same font for
+the About dialog's rows. An application that uses the About dialog ships those five, under
+the same licences, and not the font.
+
 Two licences apply, both reproduced verbatim in `assets/lucide/LICENSE`: **ISC** for Lucide,
 and **MIT** for the subset of icons derived from Feather (the file lists them by name).
 
