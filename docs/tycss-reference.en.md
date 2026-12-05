@@ -1540,11 +1540,22 @@ ListView / ValueListEditor do not do this.
 
 | typeKey | What it paints | Resolved by | States |
 |---|---|---|---|
-| `TyPageControl` | The multi-page control's page container frame | `TTyPageControl` | `:hover` `:focus` `:disabled` |
+| `TyPageControl` | The multi-page control's page container frame. While no visible active tab can carry the focus, the frame is also in the class `.no-active-tab` (see below) | `TTyPageControl` | `:hover` `:focus` `:disabled` |
 | `TyTabSheet` | The page body: an opaque surface fill only, **no border**, so the OS form background cannot show through | `TTyTabSheet` | — |
 | `TyTabSet` | A tab strip with **no page body** | `TTyTabSet` | `:hover` `:focus` `:disabled` |
-| `TyTab` | A single tab header (`:active` here means **selected**, not pressed) | The tab strip engine (`TTyPageControl` / `TTyTabSet`); ribbon tab headers resolve it too | `:hover` `:active` |
+| `TyTab` | A single tab header (`:active` here means **selected**, not pressed) | The tab strip engine (`TTyPageControl` / `TTyTabSet`); ribbon tab headers resolve it too | `:hover` `:active` `:focus` (page control only: the active tab, while the control has the keyboard focus; it resolves as `[:active, :focus]`) |
 | `TyTabClose` | The rounded backdrop behind a hovered close × (the × stroke itself uses `TyTab`'s `color`, tier-b) | The tab strip engine | none |
+
+> **Where a page control shows its focus.** `TTyPageControl` marks the keyboard focus on the **active tab**
+> (`TyTab:focus`); the built-in themes write no `TyPageControl:focus`, so the page frame keeps its plain
+> border. When no visible active tab can carry the focus -- `TabHeight = 0`, no pages, every tab hidden, no
+> page selected, or the active tab scrolled out of an overflowing strip -- the frame resolves with the class
+> `no-active-tab` as well, and every built-in theme rings it there:
+> `TyPageControl.no-active-tab:focus { outline: 2px var(--focus-ring); }`, in the token that theme's
+> `TyTab:focus` uses (`--accent` in classic). An active tab that is only partly on show still counts as
+> visible. A theme that writes any `TyPageControl` rule replaces the built-in ones for that key, this one
+> included, so it carries its own if it wants one. `TTyTabSet` puts no `:focus` on its tabs: its own
+> `TyTabSet:focus` applies. Why the page control differs: [controls/pagecontrol.md](controls/pagecontrol.md).
 
 > Because `HasPageBody = False`, `TyTabSet` **skips `DrawFrame`** and draws only a baseline rail, so it actually consumes
 > just `border-color` and `border-width`; writing `background` / `border-radius` / `shadow` draws nothing.
