@@ -97,7 +97,7 @@ TyControls 的全部控件继承自两个基类之一（`tyControls.Base`）：
 | `TTyComboBox` | `OnCloseUp` | `TNotifyEvent` | 下拉列表收起时 |
 | `TTyCheckBox` | `OnChange` | `TNotifyEvent` | `Checked` 实际改变时（设为当前值不触发） |
 | `TTyRadioButton` | `OnChange` | `TNotifyEvent` | `Checked` 实际改变时；选中某个单选钮时，被**取消选中的同组兄弟**各自经过自己的 `SetChecked` 也会**各自触发**其 `OnChange` |
-| `TTyScrollBar` | `OnScroll` | `TTyScrollEvent` | 响应键盘、轨道点击、端部按钮、鼠标拖动和滚轮。处理方法可改写 `var ScrollPos: Int64` 来覆盖目标位置。 |
+| `TTyScrollBar` | `OnScroll` | `TScrollEvent` | 响应键盘、轨道点击、端部按钮、鼠标拖动和滚轮。签名与 LCL 的 `TScrollBar` 相同；处理方法可改写 `var ScrollPos: Integer` 来覆盖目标位置。 |
 | `TTyTrackBar` | `OnChange` | `TNotifyEvent` | `Position` 变化时（含滚轮步进） |
 | `TTyCustomTabStrip`(`TTyTabSet` / `TTyPageControl` 继承) | `OnChanging` | `TTyTabChangingEvent` | 切换页签**之前**；签名 `(Sender; ANewIndex: Integer; var AllowChange: Boolean)`，把 `AllowChange := False` 即可**否决**切换 |
 | `TTyCustomTabStrip`(同上) | `OnReorder` | `TTyTabReorderEvent` | 拖拽重排松手后触发一次；签名 `(Sender; AFromIndex, AToIndex: Integer)` |

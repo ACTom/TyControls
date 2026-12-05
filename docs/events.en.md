@@ -94,7 +94,7 @@ Beyond the baseline, these events are published per control:
 | `TTyComboBox` | `OnCloseUp` | `TNotifyEvent` | Dropdown closed |
 | `TTyCheckBox` | `OnChange` | `TNotifyEvent` | `Checked` actually changed |
 | `TTyRadioButton` | `OnChange` | `TNotifyEvent` | `Checked` actually changed; siblings being unchecked each fire their own `OnChange` |
-| `TTyScrollBar` | `OnScroll` | `TTyScrollEvent` | Scrolling by key, track click, arrow button, thumb drag, or wheel. The handler may change `var ScrollPos: Int64` to override the proposed position. |
+| `TTyScrollBar` | `OnScroll` | `TScrollEvent` | Scrolling by key, track click, arrow button, thumb drag, or wheel. The same signature as the LCL's `TScrollBar`; the handler may change `var ScrollPos: Integer` to override the proposed position. |
 | `TTyTrackBar` | `OnChange` | `TNotifyEvent` | `Position` changed (including wheel steps) |
 | `TTyCustomTabStrip` (`TTyTabSet` / `TTyPageControl`) | `OnChanging` | `TTyTabChangingEvent` | Before a tab switch; `(Sender; ANewIndex: Integer; var AllowChange: Boolean)` — set `AllowChange := False` to veto |
 | `TTyCustomTabStrip` (same) | `OnReorder` | `TTyTabReorderEvent` | Once, after a drag reorder; `(Sender; AFromIndex, AToIndex: Integer)` |

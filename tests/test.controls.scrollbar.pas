@@ -75,11 +75,11 @@ type
     FBar: TTyScrollBar;
     FLastCode: TScrollCode;
     FFired: Integer;
-    FLastPos: Int64;
-    FClampTo: Int64;     // when >= 0, the handler overrides ScrollPos with it
+    FLastPos: Integer;
+    FClampTo: Integer;     // when >= 0, the handler overrides ScrollPos with it
     FWheelEventFired: Boolean;
     procedure OnScrollHandler(Sender: TObject; ScrollCode: TScrollCode;
-      var ScrollPos: Int64);
+      var ScrollPos: Integer);
     procedure OnWheelHandler(Sender: TObject; Shift: TShiftState;
       WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
   protected
@@ -99,15 +99,33 @@ type
     procedure TestWheelStillFiresInheritedOnMouseWheel;
   end;
 
+  { The range is Integer (#323), the arithmetic on it is not: from Low(Integer) to High(Integer)
+    is 2^32 - 1 units, and a position times a pixel count, a step past the end or a Single
+    lerp of an endpoint all leave the Integer range on the way. }
   TTyScrollBarHugeRangeTest = class(TTestCase)
   published
     procedure TestHugeRangeThumbAtMaxIsAtBottom;
-    procedure TestFullInt64RangeThumbGeometry;
-    procedure TestFullInt64RangeDeferredDrag;
+    procedure TestFullIntegerRangeThumbGeometry;
+    procedure TestFullIntegerRangeDeferredDrag;
     procedure TestLargeMinClampsWhenRangeBecomesValid;
-    procedure TestInt64StepsSaturateAtBothEnds;
-    procedure TestAnimationPreservesInt64Endpoints;
-    procedure TestInt64PropertiesRoundTrip;
+    procedure TestIntegerStepsSaturateAtBothEnds;
+    procedure TestAnimationPreservesIntegerEndpoints;
+    procedure TestIntegerPropertiesRoundTrip;
+  end;
+
+  { #323: a TScrollBar replaced by a TTyScrollBar needs no change -- the range properties are
+    the LCL's Integer and OnScroll is the LCL's TScrollEvent, whether the handler is assigned
+    in code or bound from a form file. }
+  TTyScrollBarLclCompatTest = class(TTestCase)
+  private
+    FSetTo: Integer;
+    FSeen: Integer;
+    procedure Scrolled(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Integer);
+  published
+    procedure TestRangePropertiesHaveTheLclTypes;
+    procedure TestAnLclScrollEventIsAssignedInCode;
+    procedure TestAHandlerBoundFromAFormFileWritesTheWholeValue;
+    procedure TestOnScrollRoundTripsThroughAFormFile;
   end;
 
   { LiveTracking —— goThumbTracking 所需要的那道缝。
@@ -121,10 +139,10 @@ type
     FBar: TTyScrollBar;
     FChanges: Integer;
     FCodes: string;
-    FLastTrackProposal: Int64;
+    FLastTrackProposal: Integer;
     procedure OnBarChange(Sender: TObject);
     procedure OnBarScroll(Sender: TObject; ScrollCode: TScrollCode;
-      var ScrollPos: Int64);
+      var ScrollPos: Integer);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -154,10 +172,10 @@ type
     procedure SetHoverState(AValue: Boolean);
     procedure SetPressedState(AValue: Boolean);
     procedure SetDraggingState(AValue: Boolean);
-    function DisplayPos: Int64;
+    function DisplayPos: Integer;
     function AdvanceAnimation(AMs: Integer): Boolean;
-    procedure SetPositionAnimating(AValue: Int64);
-    procedure SetPositionSnapped(AValue: Int64);
+    procedure SetPositionAnimating(AValue: Integer);
+    procedure SetPositionSnapped(AValue: Integer);
   end;
 
   { 用受控时钟驱动缓动 —— 真机上定时器被饿死时每拍的真实间隔远大于名义间隔,
@@ -169,8 +187,8 @@ type
     function TickElapsedMs: Integer; override;
   public
     procedure Tick(AMs: Integer);
-    function DisplayPos: Int64;
-    procedure SetPositionAnimating(AValue: Int64);
+    function DisplayPos: Integer;
+    procedure SetPositionAnimating(AValue: Integer);
   end;
 { 喂受控时钟的滚动条:让"缓动按真实时间推进"这条能在无头环境下被验证。 }
 function TFakeClockScroll.TickElapsedMs: Integer;
@@ -184,12 +202,12 @@ begin
   HandleTimerTick;
 end;
 
-function TFakeClockScroll.DisplayPos: Int64;
+function TFakeClockScroll.DisplayPos: Integer;
 begin
   Result := inherited DisplayPos;
 end;
 
-procedure TFakeClockScroll.SetPositionAnimating(AValue: Int64);
+procedure TFakeClockScroll.SetPositionAnimating(AValue: Integer);
 begin
   inherited SetPositionAnimating(AValue);
 end;
@@ -236,11 +254,11 @@ procedure TScrollAccess.SetDraggingState(AValue: Boolean);
 begin
   FDragging := AValue;
 end;
-function TScrollAccess.DisplayPos: Int64;
+function TScrollAccess.DisplayPos: Integer;
 begin
   Result := inherited DisplayPos;
 end;
-procedure TScrollAccess.SetPositionSnapped(AValue: Int64);
+procedure TScrollAccess.SetPositionSnapped(AValue: Integer);
 begin
   inherited SetPositionSnapped(AValue);
 end;
@@ -249,7 +267,7 @@ function TScrollAccess.AdvanceAnimation(AMs: Integer): Boolean;
 begin
   Result := inherited AdvanceAnimation(AMs);
 end;
-procedure TScrollAccess.SetPositionAnimating(AValue: Int64);
+procedure TScrollAccess.SetPositionAnimating(AValue: Integer);
 begin
   inherited SetPositionAnimating(AValue);
 end;
@@ -879,7 +897,7 @@ end;
 { TTyScrollBarOnScrollTest }
 
 procedure TTyScrollBarOnScrollTest.OnScrollHandler(Sender: TObject;
-  ScrollCode: TScrollCode; var ScrollPos: Int64);
+  ScrollCode: TScrollCode; var ScrollPos: Integer);
 begin
   Inc(FFired);
   FLastCode := ScrollCode;
@@ -1048,7 +1066,7 @@ procedure TTyScrollBarOnScrollTest.TestVarScrollPosIsHonored;
 var
   Key: Word;
 begin
-  FBar.Max := Int64(1) shl 40;
+  FBar.Max := High(Integer);
   FBar.Position := FBar.Max - 1;
   FClampTo := FBar.Max - 42;
   Key := VK_DOWN;
@@ -1151,13 +1169,14 @@ begin
     (ThumbR.Top - TrackTop) = FreeSpace);
 end;
 
-procedure TTyScrollBarHugeRangeTest.TestFullInt64RangeThumbGeometry;
+{ Max - Min is 2^32 - 1 and the span with the page 1.5 x 2^32: neither is an Integer. }
+procedure TTyScrollBarHugeRangeTest.TestFullIntegerRangeThumbGeometry;
 var
   Track, Thumb: TRect;
-  MinPos, MaxPos: Int64;
+  MinPos, MaxPos: Integer;
 begin
-  MinPos := Low(Int64);
-  MaxPos := High(Int64);
+  MinPos := Low(Integer);
+  MaxPos := High(Integer);
   Track := Rect(0, 0, 10, 300);
   Thumb := TyScrollThumbRect(Track, sbVertical, MinPos, MaxPos, 0, MaxPos);
   AssertEquals('page is just under a third of the total span', 99, Thumb.Height);
@@ -1168,14 +1187,16 @@ begin
   AssertEquals('Max reaches the exact end of the track', 300, Thumb.Bottom);
 end;
 
-procedure TTyScrollBarHugeRangeTest.TestFullInt64RangeDeferredDrag;
+{ Dragged back out, the distance along the range is 2^32 - 1 again: the drag must reach -1 at
+  the middle and exactly Max at the end, not wrap round to the bottom. }
+procedure TTyScrollBarHugeRangeTest.TestFullIntegerRangeDeferredDrag;
 var
   Bar: TTyScrollBar;
   Track, Thumb: TRect;
-  MinPos, MaxPos: Int64;
+  MinPos, MaxPos: Integer;
 begin
-  MinPos := Low(Int64);
-  MaxPos := High(Int64);
+  MinPos := Low(Integer);
+  MaxPos := High(Integer);
   Bar := TTyScrollBar.Create(nil);
   try
     Bar.Kind := sbHorizontal;
@@ -1190,23 +1211,25 @@ begin
     Thumb := TyScrollThumbRect(Track, Bar.Kind, MinPos, MaxPos, MinPos, Bar.PageSize, True);
     Bar.BeginThumbDrag(Thumb.Left);
     Bar.DragThumbTo(Thumb.Left - (Track.Width - Thumb.Width) div 2);
-    AssertEquals('half of the full range rounded down', Int64(-1), Int64(Bar.TrackPosition));
+    AssertEquals('half of the full range rounded down', -1, Bar.TrackPosition);
     Bar.DragThumbTo(Track.Left);
-    AssertEquals('the mirrored track ends at Max', MaxPos, Int64(Bar.TrackPosition));
-    AssertEquals('the drag has not committed yet', MinPos, Int64(Bar.Position));
+    AssertEquals('the mirrored track ends at Max', MaxPos, Bar.TrackPosition);
+    AssertEquals('the drag has not committed yet', MinPos, Bar.Position);
     Bar.EndThumbDrag;
-    AssertEquals('release commits the exact endpoint', MaxPos, Int64(Bar.Position));
+    AssertEquals('release commits the exact endpoint', MaxPos, Bar.Position);
   finally
     Bar.Free;
   end;
 end;
 
+{ Min set first, past the default Max of 100: the range is inverted until Max follows, and the
+  position must end up inside the range then. }
 procedure TTyScrollBarHugeRangeTest.TestLargeMinClampsWhenRangeBecomesValid;
 var
   Bar: TTyScrollBar;
-  MinPos: Int64;
+  MinPos: Integer;
 begin
-  MinPos := Int64(1) shl 40;
+  MinPos := 1 shl 30;
   Bar := TTyScrollBar.Create(nil);
   try
     Bar.Min := MinPos;
@@ -1217,15 +1240,17 @@ begin
   end;
 end;
 
-procedure TTyScrollBarHugeRangeTest.TestInt64StepsSaturateAtBothEnds;
+{ Position + step taken in 32 bits wraps past High(Integer) to the far end; every step stops at
+  Min or Max instead. }
+procedure TTyScrollBarHugeRangeTest.TestIntegerStepsSaturateAtBothEnds;
 var
   Bar: TScrollAccess;
-  MinPos, MaxPos, Page: Int64;
+  MinPos, MaxPos, Page: Integer;
   Key: Word;
 begin
-  MinPos := Low(Int64);
-  MaxPos := High(Int64);
-  Page := Int64(1) shl 40;
+  MinPos := Low(Integer);
+  MaxPos := High(Integer);
+  Page := 1 shl 20;
   Bar := TScrollAccess.Create(nil);
   try
     Bar.Min := MinPos;
@@ -1234,62 +1259,65 @@ begin
     Bar.Position := 10;
     Key := VK_NEXT;
     Bar.ScrollByKey(Key);
-    AssertEquals('PageDown uses the full PageSize by default', Page + 10, Int64(Bar.Position));
+    AssertEquals('PageDown uses the full PageSize by default', Page + 10, Bar.Position);
     Bar.LargeChange := MaxPos;
     Key := VK_NEXT;
     Bar.ScrollByKey(Key);
-    AssertEquals('paging past Max stops there', MaxPos, Int64(Bar.Position));
+    AssertEquals('paging past Max stops there', MaxPos, Bar.Position);
     Bar.SmallChange := MaxPos;
     Bar.Position := MinPos + 1;
     Bar.CallMouseWheel(120);
-    AssertEquals('wheeling past Min stops there', MinPos, Int64(Bar.Position));
+    AssertEquals('wheeling past Min stops there', MinPos, Bar.Position);
     Bar.SmallChange := MaxPos div 2 + 1;
     Bar.Position := 1;
     Bar.CallMouseDown(mbLeft, Bar.Width div 2, Bar.Height - 2);
-    AssertEquals('the arrow takes a full SmallChange step', MaxPos div 2 + 2, Int64(Bar.Position));
+    AssertEquals('the arrow takes a full SmallChange step', MaxPos div 2 + 2, Bar.Position);
     Bar.RepeatStep;
-    AssertEquals('the arrow repeat saturates at Max', MaxPos, Int64(Bar.Position));
+    AssertEquals('the arrow repeat saturates at Max', MaxPos, Bar.Position);
     Bar.CallMouseUp(mbLeft, Bar.Width div 2, Bar.Height - 2);
   finally
     Bar.Free;
   end;
 end;
 
-procedure TTyScrollBarHugeRangeTest.TestAnimationPreservesInt64Endpoints;
+{ A Single lerp turns High(Integer) into 2^31, which is no Integer: the eased thumb at Max must
+  be exactly Max. }
+procedure TTyScrollBarHugeRangeTest.TestAnimationPreservesIntegerEndpoints;
 var
   Bar: TScrollAccess;
-  MinPos, MaxPos: Int64;
+  MinPos, MaxPos: Integer;
 begin
-  MinPos := Low(Int64);
-  MaxPos := High(Int64);
+  MinPos := Low(Integer);
+  MaxPos := High(Integer);
   Bar := TScrollAccess.Create(nil);
   try
     Bar.Min := MinPos;
     Bar.Max := MaxPos;
     Bar.Position := MinPos;
     Bar.SetPositionAnimating(MaxPos);
-    AssertTrue('the animation starts exactly at Min', Bar.DisplayPos = MinPos);
+    AssertEquals('the animation starts exactly at Min', MinPos, Bar.DisplayPos);
     Bar.AdvanceAnimation(60);
     AssertTrue('midway through the full span', (Bar.DisplayPos > MinPos) and (Bar.DisplayPos < MaxPos));
     Bar.AdvanceAnimation(60);
-    AssertTrue('settles exactly at Max', Bar.DisplayPos = MaxPos);
+    AssertEquals('settles exactly at Max', MaxPos, Bar.DisplayPos);
     Bar.SetPositionAnimating(MinPos + 1);
     Bar.AdvanceAnimation(120);
-    AssertTrue('settles one unit away from Min', Bar.DisplayPos = MinPos + 1);
+    AssertEquals('settles one unit away from Min', MinPos + 1, Bar.DisplayPos);
   finally
     Bar.Free;
   end;
 end;
 
-procedure TTyScrollBarHugeRangeTest.TestInt64PropertiesRoundTrip;
+procedure TTyScrollBarHugeRangeTest.TestIntegerPropertiesRoundTrip;
 var
   Bar, Restored: TTyScrollBar;
   Binary, FormText: TMemoryStream;
-  MinPos, MaxPos, Step: Int64;
+  MinPos, MaxPos, Step: Integer;
+  Text: string;
 begin
-  MinPos := Low(Int64);
-  MaxPos := High(Int64);
-  Step := Int64(1) shl 40;
+  MinPos := Low(Integer);
+  MaxPos := High(Integer);
+  Step := 1 shl 30;
   Bar := TTyScrollBar.Create(nil);
   Restored := TTyScrollBar.Create(nil);
   Binary := TMemoryStream.Create;
@@ -1304,22 +1332,211 @@ begin
     Binary.WriteComponent(Bar);
     Binary.Position := 0;
     ObjectBinaryToText(Binary, FormText);
+    SetString(Text, PChar(FormText.Memory), FormText.Size);
+    AssertTrue('the form text holds Low(Integer)', Pos('Min = -2147483648', Text) > 0);
+    AssertTrue('and High(Integer)', Pos('Max = 2147483647', Text) > 0);
     FormText.Position := 0;
     Binary.Clear;
     ObjectTextToBinary(FormText, Binary);
     Binary.Position := 0;
     Binary.ReadComponent(Restored);
-    AssertEquals('Min', MinPos, Int64(Restored.Min));
-    AssertEquals('Max', MaxPos, Int64(Restored.Max));
-    AssertEquals('Position', MaxPos - 1, Int64(Restored.Position));
-    AssertEquals('PageSize', Step, Int64(Restored.PageSize));
-    AssertEquals('SmallChange', Step + 1, Int64(Restored.SmallChange));
-    AssertEquals('LargeChange', Step + 2, Int64(Restored.LargeChange));
+    AssertEquals('Min', MinPos, Restored.Min);
+    AssertEquals('Max', MaxPos, Restored.Max);
+    AssertEquals('Position', MaxPos - 1, Restored.Position);
+    AssertEquals('PageSize', Step, Restored.PageSize);
+    AssertEquals('SmallChange', Step + 1, Restored.SmallChange);
+    AssertEquals('LargeChange', Step + 2, Restored.LargeChange);
   finally
     FormText.Free;
     Binary.Free;
     Restored.Free;
     Bar.Free;
+  end;
+end;
+
+type
+  { What a form is to its .lfm: the root whose published methods the file binds by name. }
+  TScrollHostForm = class(TWinControl)
+  private
+    FSetTo: Integer;
+    FSeen: Integer;
+    FCalls: Integer;
+  published
+    Bar: TTyScrollBar;
+    procedure BarScroll(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Integer);
+  end;
+
+procedure TScrollHostForm.BarScroll(Sender: TObject; ScrollCode: TScrollCode;
+  var ScrollPos: Integer);
+begin
+  Inc(FCalls);
+  FSeen := ScrollPos;
+  ScrollPos := FSetTo;
+end;
+
+{ TTyScrollBarLclCompatTest }
+
+procedure TTyScrollBarLclCompatTest.Scrolled(Sender: TObject; ScrollCode: TScrollCode;
+  var ScrollPos: Integer);
+begin
+  FSeen := ScrollPos;
+  ScrollPos := FSetTo;
+end;
+
+{ Property by property against the LCL's own TScrollBar: the very same type, not one that
+  merely holds the same values. The steps are the exception the LCL makes itself: its
+  SmallChange and LargeChange are TScrollBarInc (1..32767); here they are Integer, which holds
+  every TScrollBarInc both ways round (LargeChange needs its 0, "page by PageSize"). }
+procedure TTyScrollBarLclCompatTest.TestRangePropertiesHaveTheLclTypes;
+const
+  Same: array[0..5] of string = ('Min', 'Max', 'Position', 'PageSize', 'OnChange', 'OnScroll');
+  Steps: array[0..1] of string = ('SmallChange', 'LargeChange');
+var
+  n: string;
+  ty, lcl: PPropInfo;
+  lclData: PTypeData;
+begin
+  for n in Same do
+  begin
+    ty := GetPropInfo(TTyScrollBar, n);
+    lcl := GetPropInfo(TScrollBar, n);
+    AssertTrue(n + ' is published on both', (ty <> nil) and (lcl <> nil));
+    AssertEquals(n + ' has the LCL''s type', string(lcl^.PropType^.Name),
+      string(ty^.PropType^.Name));
+    AssertTrue(n + ' is the very same type', lcl^.PropType = ty^.PropType);
+  end;
+  for n in Steps do
+  begin
+    ty := GetPropInfo(TTyScrollBar, n);
+    lcl := GetPropInfo(TScrollBar, n);
+    AssertTrue(n + ' is published on both', (ty <> nil) and (lcl <> nil));
+    AssertTrue(n + ' is an Integer', ty^.PropType = TypeInfo(Integer));
+    lclData := GetTypeData(lcl^.PropType);
+    AssertTrue(n + ': the LCL''s is a range inside it',
+      (lcl^.PropType^.Kind = tkInteger) and
+      (lclData^.OrdType in [otSByte, otUByte, otSWord, otUWord, otSLong]));
+  end;
+end;
+
+{ Compile-time proof first: a variable of the LCL's TScrollEvent, and a TScrollBar's own
+  OnScroll, go into OnScroll as they are and come back out. Then the value the handler writes
+  is the position, a negative one too. }
+procedure TTyScrollBarLclCompatTest.TestAnLclScrollEventIsAssignedInCode;
+var
+  handler: StdCtrls.TScrollEvent;
+  lcl: TScrollBar;
+  bar: TTyScrollBar;
+  key: Word;
+begin
+  handler := @Scrolled;
+  lcl := TScrollBar.Create(nil);
+  bar := TTyScrollBar.Create(nil);
+  try
+    lcl.OnScroll := handler;
+    bar.OnScroll := lcl.OnScroll;
+    handler := nil;
+    handler := bar.OnScroll;
+    AssertTrue('the handler comes back out', Assigned(handler));
+    bar.Min := -100;
+    bar.Max := 100;
+    bar.Position := 0;
+    FSetTo := -5;
+    key := VK_DOWN;
+    bar.ScrollByKey(key);
+    AssertEquals('the handler saw the proposed value', 1, FSeen);
+    AssertEquals('the negative value it wrote is the position', -5, bar.Position);
+  finally
+    bar.Free;
+    lcl.Free;
+  end;
+end;
+
+{ A form file binds OnScroll by name through RTTI: nothing compares the handler's signature with
+  the property's type, so the handler is called through the property's type. With a 64-bit
+  ScrollPos a handler written for TScrollBar wrote only the low half: -5 came back as
+  4294967291 and the bar went to Max. }
+procedure TTyScrollBarLclCompatTest.TestAHandlerBoundFromAFormFileWritesTheWholeValue;
+const
+  Lfm =
+    'object Host: TScrollHostForm' + LineEnding +
+    '  object Bar: TTyScrollBar' + LineEnding +
+    '    Min = -100' + LineEnding +
+    '    Max = 100' + LineEnding +
+    '    OnScroll = BarScroll' + LineEnding +
+    '  end' + LineEnding +
+    'end' + LineEnding;
+var
+  host: TScrollHostForm;
+  txt: TStringStream;
+  bin: TMemoryStream;
+  key: Word;
+begin
+  host := TScrollHostForm.Create(nil);
+  txt := TStringStream.Create(Lfm);
+  bin := TMemoryStream.Create;
+  try
+    ObjectTextToBinary(txt, bin);
+    bin.Position := 0;
+    bin.ReadComponent(host);
+    AssertNotNull('the bar was read', host.Bar);
+    AssertTrue('OnScroll is bound', Assigned(host.Bar.OnScroll));
+    host.FSetTo := -5;
+    key := VK_DOWN;
+    host.Bar.ScrollByKey(key);
+    AssertEquals('the handler ran once', 1, host.FCalls);
+    AssertEquals('it saw the proposed value', 1, host.FSeen);
+    AssertEquals('what it wrote is the position', -5, host.Bar.Position);
+  finally
+    bin.Free;
+    txt.Free;
+    host.Free;
+  end;
+end;
+
+{ Written to a form file and read into another root, OnScroll names the handler and is bound to
+  the new root's method. }
+procedure TTyScrollBarLclCompatTest.TestOnScrollRoundTripsThroughAFormFile;
+var
+  a, b: TScrollHostForm;
+  bin, txt: TMemoryStream;
+  s: string;
+  key: Word;
+begin
+  a := TScrollHostForm.Create(nil);
+  b := TScrollHostForm.Create(nil);
+  bin := TMemoryStream.Create;
+  txt := TMemoryStream.Create;
+  try
+    a.Name := 'Host';
+    a.Bar := TTyScrollBar.Create(a);
+    a.Bar.Name := 'Bar';
+    a.Bar.Parent := a;
+    a.Bar.Min := -100;
+    a.Bar.OnScroll := @a.BarScroll;
+    bin.WriteComponent(a);
+    bin.Position := 0;
+    ObjectBinaryToText(bin, txt);
+    SetString(s, PChar(txt.Memory), txt.Size);
+    AssertTrue('the form file names the handler', Pos('OnScroll = BarScroll', s) > 0);
+    txt.Position := 0;
+    bin.Clear;
+    ObjectTextToBinary(txt, bin);
+    bin.Position := 0;
+    bin.ReadComponent(b);
+    AssertNotNull('the bar was read', b.Bar);
+    AssertEquals('Min', -100, b.Bar.Min);
+    b.FSetTo := -7;
+    key := VK_UP;
+    b.Bar.ScrollByKey(key);
+    AssertEquals('the new root''s handler ran', 1, b.FCalls);
+    AssertEquals('the old root''s did not', 0, a.FCalls);
+    AssertEquals('it saw the proposed value', -1, b.FSeen);
+    AssertEquals('what it wrote is the position', -7, b.Bar.Position);
+  finally
+    txt.Free;
+    bin.Free;
+    b.Free;
+    a.Free;
   end;
 end;
 
@@ -1399,7 +1616,7 @@ begin
 end;
 
 procedure TTyScrollBarLiveTrackingTest.OnBarScroll(Sender: TObject;
-  ScrollCode: TScrollCode; var ScrollPos: Int64);
+  ScrollCode: TScrollCode; var ScrollPos: Integer);
 begin
   FCodes := FCodes + GetEnumName(TypeInfo(TScrollCode), Ord(ScrollCode)) + ';';
   if ScrollCode = scTrack then FLastTrackProposal := ScrollPos;
@@ -1566,7 +1783,7 @@ type
     FForm: TForm;
     FCodes: string;
     FChanges: Integer;
-    procedure Scrolled(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Int64);
+    procedure Scrolled(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Integer);
     procedure Changed(Sender: TObject);
   protected
     procedure SetUp; override;
@@ -1592,7 +1809,7 @@ type
   TTrack180 = class(TTyTrackBar);
   TCal180 = class(TTyCalendar);
 
-procedure TInput180Test.Scrolled(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Int64);
+procedure TInput180Test.Scrolled(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Integer);
 begin
   FCodes := FCodes + IntToStr(Ord(ScrollCode)) + ',';
 end;
@@ -1825,5 +2042,6 @@ initialization
   RegisterTest(TTyScrollBarAnimationTest);
   RegisterTest(TTyScrollBarOnScrollTest);
   RegisterTest(TTyScrollBarHugeRangeTest);
+  RegisterTest(TTyScrollBarLclCompatTest);
   RegisterTest(TTyScrollBarLiveTrackingTest);
 end.
