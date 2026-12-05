@@ -237,9 +237,11 @@ TyBadge { background: var(--danger); color: on(var(--danger)); border-radius: 10
 TyListGroupHeader          { color: var(--muted); font-weight: normal; padding: var(--pad-group-header); }
 TyListGroupHeader:hover    { color: var(--ink); }
 TyListGroupHeader:selected { color: var(--listgroup-accent-ink); }   /* the group is OPEN */
+TyListGroupHeader:disabled { color: var(--ink-disabled); }
 TyListGroupItem          { color: var(--ink); border-radius: 6; padding: var(--pad-group-header); }
 TyListGroupItem:hover    { background: alpha(var(--accent), 0.06); }
 TyListGroupItem:active   { background: alpha(var(--accent), 0.10); color: var(--listgroup-accent-ink); }   /* selected: Ant's #E6F4FF pill */
+TyListGroupItem:disabled { color: var(--ink-disabled); }
 
 /* Airy Ant-Pro rhythm: 36px group bands and 40px item rows (the metric token wins over the control's
    26/24 property fallback). Identical in both modes, so one top-level :root — as bootstrap/classic

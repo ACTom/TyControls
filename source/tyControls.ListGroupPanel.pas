@@ -116,9 +116,13 @@ type
     FImageIndex: Integer;
     FTag: PtrInt;
     FKind: TTyListGroupItemKind;
+    FVisible, FEnabled: Boolean;
     procedure SetCaption(const AValue: TCaption);
     procedure SetImageIndex(AValue: Integer);
     procedure SetKind(AValue: TTyListGroupItemKind);
+    procedure SetVisible(AValue: Boolean);
+    procedure SetEnabled(AValue: Boolean);
+    procedure AvailabilityChanged;
   protected
     function GetDisplayName: string; override;
   public
@@ -131,6 +135,8 @@ type
       are added and removed, a Tag does not. Invisible, so no repaint on write. }
     property Tag: PtrInt read FTag write FTag default 0;
     property Kind: TTyListGroupItemKind read FKind write SetKind default lgikItem;
+    property Visible: Boolean read FVisible write SetVisible default True;
+    property Enabled: Boolean read FEnabled write SetEnabled default True;
   end;
 
   TTyListGroupItems = class(TOwnedCollection)
@@ -138,7 +144,6 @@ type
     FGroup: TTyListGroup;
     function GetItem(AIndex: Integer): TTyListGroupItem;
     procedure SetItem(AIndex: Integer; AValue: TTyListGroupItem);
-    procedure ItemBecameSeparator(AItemID: Integer);
   protected
     { Bubble every item change up through the owning group, so the panel re-clamps and
       repaints no matter which level the edit came in at. Update ONLY, never Notify:
@@ -159,12 +164,16 @@ type
     FCaption: string;
     FImageIndex: Integer;
     FExpanded: Boolean;
+    FVisible, FEnabled: Boolean;
     FItems: TTyListGroupItems;
     FTag: PtrInt;
     procedure SetCaption(const AValue: TCaption);
     procedure SetImageIndex(AValue: Integer);
     procedure SetExpanded(AValue: Boolean);
+    procedure SetVisible(AValue: Boolean);
+    procedure SetEnabled(AValue: Boolean);
     procedure SetItems(AValue: TTyListGroupItems);
+    procedure ForgetRow(AItemID: Integer);
   protected
     function GetDisplayName: string; override;
   public
@@ -181,6 +190,9 @@ type
     property Items: TTyListGroupItems read FItems write SetItems;
     { The stable routing key, as on TTyListGroupItem. }
     property Tag: PtrInt read FTag write FTag default 0;
+    { Applies to the header and its rows without changing their own flags. }
+    property Visible: Boolean read FVisible write SetVisible default True;
+    property Enabled: Boolean read FEnabled write SetEnabled default True;
   end;
 
   TTyListGroups = class(TOwnedCollection)
@@ -268,6 +280,7 @@ type
     procedure FlushViewUpdate;
     procedure ClearSelection;
     procedure ResolveSelection;
+    function RowAvailable(AGroup, AItem: Integer): Boolean;
     { The rail width / the trigger band's height in device px (0 when the trigger is off). }
     function EffCollapsedWPx(APPI: Integer): Integer;
     function EffTriggerHPx(APPI: Integer): Integer;
@@ -282,7 +295,8 @@ type
     function EffSeparatorHPx(APPI: Integer): Integer;
     { Draw the AImages icon AIndex, sized to fit, left-aligned at AX, vertically centred in
       [ATop, ATop+ARowH); returns the x just past it (AX unchanged if nothing drawn). }
-    function DrawRowIcon(P: TTyPainter; AX, ATop, ARowH, AIndex: Integer): Integer;
+    function DrawRowIcon(P: TTyPainter; AX, ATop, ARowH, AIndex: Integer;
+      ADisabled: Boolean): Integer;
     { Build the pure shapes array from the live group model. }
     function BuildShapes: TTyListGroupShapes;
     { The device-space layout (content coords, no scroll applied), for the current client width. }
@@ -295,6 +309,8 @@ type
     procedure SetSelItem(AValue: Integer);
     { #143: the row of AParts the keyboard is on (its own, else the selected item); -1 none. }
     function KeyPartIndex(const AParts: TTyListGroupParts): Integer;
+    function AdjacentInteractivePart(const AParts: TTyListGroupParts;
+      AIndex, AStep: Integer): Integer;
     procedure ScrollIntoView(const AContentRect: TRect);
     procedure ClearHover;
     function GroupExpanded(AGroup: Integer): Boolean;
@@ -336,8 +352,8 @@ type
 
     { Toggle a group's expand state (fires OnGroupToggle on a real change). }
     procedure ToggleGroup(AGroupIndex: Integer);
-    { Select an item (fires OnItemClick on a real change). A separator leaves the
-      selection alone. Pass (-1,-1) to clear. }
+    { Select an item (fires OnItemClick on a real change). Hidden, disabled
+      and separator rows leave the selection alone. Pass (-1,-1) to clear. }
     procedure SelectItem(AGroupIndex, AItemIndex: Integer);
 
     { Per-group accessors. }
@@ -401,6 +417,8 @@ begin
   { Fields BEFORE inherited: joining the collection fires Changed->Update, which walks
     the model -- everything a walker reads must already hold its default. }
   FImageIndex := -1;
+  FVisible := True;
+  FEnabled := True;
   inherited Create(ACollection);
 end;
 
@@ -414,10 +432,10 @@ begin
     FCaption := item.FCaption;
     FImageIndex := item.FImageIndex;
     FTag := item.FTag;
-    if FKind <> item.FKind then
-      Kind := item.FKind
-    else
-      Changed(False);
+    FVisible := item.FVisible;
+    FEnabled := item.FEnabled;
+    FKind := item.FKind;
+    AvailabilityChanged;
   end
   else
     inherited Assign(ASource);
@@ -446,8 +464,28 @@ procedure TTyListGroupItem.SetKind(AValue: TTyListGroupItemKind);
 begin
   if FKind = AValue then Exit;
   FKind := AValue;
-  if (FKind = lgikSeparator) and (Collection is TTyListGroupItems) then
-    TTyListGroupItems(Collection).ItemBecameSeparator(ID);
+  AvailabilityChanged;
+end;
+
+procedure TTyListGroupItem.SetVisible(AValue: Boolean);
+begin
+  if FVisible = AValue then Exit;
+  FVisible := AValue;
+  AvailabilityChanged;
+end;
+
+procedure TTyListGroupItem.SetEnabled(AValue: Boolean);
+begin
+  if FEnabled = AValue then Exit;
+  FEnabled := AValue;
+  AvailabilityChanged;
+end;
+
+procedure TTyListGroupItem.AvailabilityChanged;
+begin
+  if (not FVisible or not FEnabled or (FKind = lgikSeparator))
+    and (Collection is TTyListGroupItems) and (TTyListGroupItems(Collection).Group <> nil) then
+    TTyListGroupItems(Collection).Group.ForgetRow(ID);
   Changed(False);
 end;
 
@@ -472,16 +510,6 @@ begin
   TTyListGroupItem(inherited Items[AIndex]).Assign(AValue);
 end;
 
-procedure TTyListGroupItems.ItemBecameSeparator(AItemID: Integer);
-var
-  panel: TTyListGroupPanel;
-begin
-  if (FGroup = nil) or not (FGroup.Collection is TTyListGroups) then Exit;
-  panel := TTyListGroups(FGroup.Collection).FPanel;
-  if (panel <> nil) and (panel.FSelGroupID = FGroup.ID) and (panel.FSelItemID = AItemID) then
-    panel.ClearSelection;
-end;
-
 procedure TTyListGroupItems.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
@@ -494,6 +522,8 @@ begin
     panel's layout walk reads Items/Expanded off every group -- including this one. }
   FImageIndex := -1;
   FExpanded := True;
+  FVisible := True;
+  FEnabled := True;
   FItems := TTyListGroupItems.Create(Self);
   inherited Create(ACollection);
 end;
@@ -511,6 +541,9 @@ begin
     FCaption := TTyListGroup(ASource).FCaption;
     FImageIndex := TTyListGroup(ASource).FImageIndex;
     FExpanded := TTyListGroup(ASource).FExpanded;
+    FVisible := TTyListGroup(ASource).FVisible;
+    FEnabled := TTyListGroup(ASource).FEnabled;
+    if not (FVisible and FEnabled) then ForgetRow(-1);
     FTag := TTyListGroup(ASource).FTag;
     FItems.Assign(TTyListGroup(ASource).FItems);
     Changed(False);
@@ -543,6 +576,43 @@ begin
   if FExpanded = AValue then Exit;
   FExpanded := AValue;
   Changed(False);
+end;
+
+procedure TTyListGroup.SetVisible(AValue: Boolean);
+begin
+  if FVisible = AValue then Exit;
+  FVisible := AValue;
+  if not FVisible then ForgetRow(-1);
+  Changed(False);
+end;
+
+procedure TTyListGroup.SetEnabled(AValue: Boolean);
+begin
+  if FEnabled = AValue then Exit;
+  FEnabled := AValue;
+  if not FEnabled then ForgetRow(-1);
+  Changed(False);
+end;
+
+procedure TTyListGroup.ForgetRow(AItemID: Integer);
+var
+  panel: TTyListGroupPanel;
+begin
+  { Forget the selection immediately, even if the row becomes available
+    again before EndUpdate. A negative item ID applies to the whole group. }
+  if not (Collection is TTyListGroups) then Exit;
+  panel := TTyListGroups(Collection).FPanel;
+  if panel = nil then Exit;
+  if (panel.FSelGroupID = ID) and ((AItemID < 0) or (panel.FSelItemID = AItemID)) then
+    panel.ClearSelection;
+  if (panel.FKeyGroup >= 0) and (panel.FKeyGroup < Collection.Count)
+    and (Collection.Items[panel.FKeyGroup] = Self)
+    and ((AItemID < 0) or ((panel.FKeyItem >= 0) and (panel.FKeyItem < FItems.Count)
+      and (FItems[panel.FKeyItem].ID = AItemID))) then
+  begin
+    panel.FKeyGroup := -1;
+    panel.FKeyItem := -1;
+  end;
 end;
 
 procedure TTyListGroup.SetItems(AValue: TTyListGroupItems);
@@ -621,10 +691,11 @@ begin
   hh := AHeaderH;  if hh < 1 then hh := 1;
   ih := AItemHeight;  if ih < 1 then ih := 1;
   sh := ASeparatorHeight;  if sh < 1 then sh := 1;
-  // Count parts first so we can size the array once (header per group + items of expanded groups).
+  // Reserve space for the visible groups, then trim any skipped item slots.
   n := 0;
   for g := 0 to High(AGroups) do
   begin
+    if (AModel <> nil) and not AModel[g].Visible then Continue;
     Inc(n);   // the header
     if AGroups[g].Expanded and (AGroups[g].ItemCount > 0) then
       Inc(n, AGroups[g].ItemCount);
@@ -634,6 +705,7 @@ begin
   n := 0;
   for g := 0 to High(AGroups) do
   begin
+    if (AModel <> nil) and not AModel[g].Visible then Continue;
     Result[n].Kind := lgpHeader;
     Result[n].GroupIndex := g;
     Result[n].ItemIndex := -1;
@@ -645,6 +717,7 @@ begin
     if AModel <> nil then items := AModel[g].Items;
     for it := 0 to AGroups[g].ItemCount - 1 do
     begin
+      if (items <> nil) and not items[it].Visible then Continue;
       if (items <> nil) and (items[it].Kind = lgikSeparator) then
       begin
         Result[n].Kind := lgpSeparator;
@@ -662,6 +735,7 @@ begin
       Inc(n);
     end;
   end;
+  if Length(Result) <> n then SetLength(Result, n);
 end;
 
 function TyListGroupLayout(const AGroups: TTyListGroupShapes;
@@ -855,13 +929,22 @@ begin
   if Result < 0 then Result := 0;
 end;
 
+function TTyListGroupPanel.RowAvailable(AGroup, AItem: Integer): Boolean;
+var
+  g: TTyListGroup;
+begin
+  g := FGroups[AGroup];
+  Result := g.Visible and g.Enabled and
+    ((AItem < 0) or (g.Items[AItem].Visible and g.Items[AItem].Enabled));
+end;
+
 function TTyListGroupPanel.KeyPartIndex(const AParts: TTyListGroupParts): Integer;
 var
   i: Integer;
 begin
   for i := 0 to High(AParts) do
     if (AParts[i].Kind <> lgpSeparator) and (AParts[i].GroupIndex = FKeyGroup)
-      and (AParts[i].ItemIndex = FKeyItem) then Exit(i);
+      and (AParts[i].ItemIndex = FKeyItem) and RowAvailable(FKeyGroup, FKeyItem) then Exit(i);
   ResolveSelection;
   if FSelGroup >= 0 then
     for i := 0 to High(AParts) do
@@ -870,7 +953,7 @@ begin
   Result := -1;
 end;
 
-function AdjacentInteractivePart(const AParts: TTyListGroupParts; AIndex,
+function TTyListGroupPanel.AdjacentInteractivePart(const AParts: TTyListGroupParts; AIndex,
   AStep: Integer): Integer;
 var
   i: Integer;
@@ -878,10 +961,12 @@ begin
   i := AIndex + AStep;
   while (i >= 0) and (i <= High(AParts)) do
   begin
-    if AParts[i].Kind <> lgpSeparator then Exit(i);
+    if (AParts[i].Kind <> lgpSeparator)
+      and RowAvailable(AParts[i].GroupIndex, AParts[i].ItemIndex) then Exit(i);
     Inc(i, AStep);
   end;
   Result := AIndex;
+  if Result > High(AParts) then Result := -1;  // all rows disabled, starting from End
 end;
 
 procedure TTyListGroupPanel.ScrollIntoView(const AContentRect: TRect);
@@ -915,7 +1000,7 @@ begin
       end;
     VK_DOWN:
       cur := AdjacentInteractivePart(parts, cur, 1);
-    VK_HOME: cur := 0;
+    VK_HOME: cur := AdjacentInteractivePart(parts, -1, 1);
     VK_END: cur := AdjacentInteractivePart(parts, Length(parts), -1);
     VK_LEFT:
       if cur >= 0 then
@@ -1098,7 +1183,8 @@ begin
   if Result < 1 then Result := 1;
 end;
 
-function TTyListGroupPanel.DrawRowIcon(P: TTyPainter; AX, ATop, ARowH, AIndex: Integer): Integer;
+function TTyListGroupPanel.DrawRowIcon(P: TTyPainter; AX, ATop, ARowH, AIndex: Integer;
+  ADisabled: Boolean): Integer;
 var
   sz: Integer;
 begin
@@ -1108,7 +1194,7 @@ begin
   if sz < 1 then sz := 1;
   { In-layer, both branches: our list renders the vector at sz, a foreign list is materialised.
     APPI: this control composites at device px, so P's PPI is the device PPI. }
-  TyBlitImageScaled(P, FImages, AIndex, AX, ATop + (ARowH - sz) div 2, sz, False);
+  TyBlitImageScaled(P, FImages, AIndex, AX, ATop + (ARowH - sz) div 2, sz, ADisabled);
   Result := AX + sz + P.Scale(ActiveController.Metric(TyListGroupIconGapVar, TyListGroupDefaultIconGap));
 end;
 
@@ -1204,6 +1290,7 @@ end;
 procedure TTyListGroupPanel.ToggleGroup(AGroupIndex: Integer);
 begin
   if (AGroupIndex < 0) or (AGroupIndex >= GroupCount) then Exit;
+  if not RowAvailable(AGroupIndex, -1) then Exit;
   SetGroupExpanded(AGroupIndex, not GroupExpanded(AGroupIndex));
 end;
 
@@ -1217,7 +1304,7 @@ begin
   if (AItemIndex >= 0) and (AItemIndex < ItemCount(AGroupIndex)) then
   begin
     item := FGroups[AGroupIndex].Items[AItemIndex];
-    if item.Kind = lgikSeparator then Exit;
+    if (item.Kind = lgikSeparator) or not RowAvailable(AGroupIndex, AItemIndex) then Exit;
     groupID := FGroups[AGroupIndex].ID;
     itemID := item.ID;
   end
@@ -1294,7 +1381,7 @@ begin
   parts := BuildLayout(Font.PixelsPerInch, Width);
   // Map device Y -> content Y: undo the top-border inset the paint adds, then add the scroll.
   hit := TyListGroupHitTest(parts, Point(X, Y - bw + FScrollOffset));
-  if hit.Hit then
+  if hit.Hit and RowAvailable(hit.GroupIndex, hit.ItemIndex) then
   begin
     FKeyGroup := hit.GroupIndex;   // the keyboard goes on from the row the user clicked
     FKeyItem := hit.ItemIndex;
@@ -1337,7 +1424,7 @@ begin
   parts := BuildLayout(Font.PixelsPerInch, Width);
   bw := MulDiv(CurrentStyle.BorderWidth, Font.PixelsPerInch, 96);
   hit := TyListGroupHitTest(parts, Point(X, Y - bw + FScrollOffset));
-  if hit.Hit then
+  if hit.Hit and RowAvailable(hit.GroupIndex, hit.ItemIndex) then
   begin
     newKind := hit.Kind;
     newGroup := hit.GroupIndex;
@@ -1404,6 +1491,7 @@ var
   savedClip, trigR: TRect;
   cap: string;
   selected, hovered, leftSider, separatorReady: Boolean;
+  panelEnabled, rowDisabled, separatorDisabled: Boolean;
 
   // The leading edge is the icon slot, or the caption start on an iconless row.
   function ItemContentRect(const ARow: TRect; const AStyle: TTyStyleSet): TRect;
@@ -1418,7 +1506,7 @@ var
     S: TTyStyleSet;
     St: TTyStateSet;
   begin
-    St := TyStatesUnlessDisabled(Self, [tysNormal]);
+    if rowDisabled then St := [tysDisabled] else St := [tysNormal];
     S := PartStyle('TyListGroupSeparator', StyleClass, St);
     separatorFill := Default(TTyFill);
     separatorFill.Kind := tfkSolid;
@@ -1433,12 +1521,13 @@ var
     if (tpBorderStyle in S.Present) and (S.BorderStyle = tbsNone) then rulePx := 0;
     if rulePx > ARow.Bottom - ARow.Top then rulePx := ARow.Bottom - ARow.Top;
 
-    // All separators share the same band height and horizontal content bounds.
+    // Reuse these bounds and style while the separator state stays the same.
     if FCollapsed then
       ruleR := Rect(railX, 0, railX + railIcon, 0)
     else
       ruleR := ItemContentRect(ARow, PartStyle('TyListGroupItem', StyleClass, St));
     separatorReady := True;
+    separatorDisabled := rowDisabled;
   end;
 
 begin
@@ -1466,6 +1555,7 @@ begin
     // PPI that differs from Font.PixelsPerInch), so paint geometry == the pure layout.
     parts := BuildLayout(APPI, R.Right - R.Left);
     separatorReady := False;
+    panelEnabled := IsEnabled;
 
     // Clip everything to the frame interior so scrolled content never paints over the border.
     // Rows additionally stop ABOVE the collapse-trigger band: it owns the bottom strip, and
@@ -1487,9 +1577,10 @@ begin
       // Skip parts entirely outside the visible band (the trigger strip is not row space).
       if (partR.Bottom <= R.Top) or (partR.Top >= R.Bottom - trigH) then Continue;
 
+      rowDisabled := not panelEnabled or not RowAvailable(parts[i].GroupIndex, parts[i].ItemIndex);
       if parts[i].Kind = lgpSeparator then
       begin
-        if not separatorReady then PrepareSeparator(partR);
+        if not separatorReady or (separatorDisabled <> rowDisabled) then PrepareSeparator(partR);
         if (rulePx <= 0) or (ruleR.Left >= ruleR.Right) then Continue;
         ruleR.Top := partR.Top + (partR.Bottom - partR.Top - rulePx + 1) div 2;
         ruleR.Bottom := ruleR.Top + rulePx;
@@ -1504,13 +1595,14 @@ begin
           or ((FHoverGroup < 0) and Focused and (FKeyItem = -1)
               and (FKeyGroup = parts[i].GroupIndex));
         states := [];
-        if GroupExpanded(parts[i].GroupIndex) then Include(states, tysSelected)
+        if rowDisabled then Include(states, tysDisabled)
+        else if GroupExpanded(parts[i].GroupIndex) then Include(states, tysSelected)
         else if hovered then Include(states, tysHover)
         else Include(states, tysNormal);
         // Its OWN key, not the tree column header's: TyTreeHeaderSection is shared with
         // TreeView/ListView, so borrowing it made the sider un-restyleable. tysSelected = the
         // group is OPEN (a skin tints the open group accent through it).
-        HdrStyle := PartStyle('TyListGroupHeader', StyleClass, TyStatesUnlessDisabled(Self, states));   // font (#113), disabled (#118)
+        HdrStyle := PartStyle('TyListGroupHeader', StyleClass, states);
 
         // Fill ONLY when the theme gives a background: a modern sider leaves the group row
         // unfilled (no grey band), so the absence of a bg must mean "no band", not a default.
@@ -1524,14 +1616,14 @@ begin
           // The rail's hierarchy cue (real-machine feedback: a rail of same-sized icons
           // reads as one flat list): a short inset rule ABOVE each group but the first.
           // With captions and indents gone, section breaks are the only structure left.
-          if parts[i].GroupIndex > 0 then
+          if i > 0 then
           begin
             railSep := (partR.Right - partR.Left) div 5;
             P.FillBackground(Rect(partR.Left + railSep, partR.Top,
               partR.Right - railSep, partR.Top + 1), RailRuleFill(HdrStyle), 0);
           end;
           if DrawRowIcon(P, railX, partR.Top, partR.Bottom - partR.Top,
-            FGroups[parts[i].GroupIndex].ImageIndex) = railX then
+            FGroups[parts[i].GroupIndex].ImageIndex, rowDisabled) = railX then
             // No icon: the caption's first glyph keeps the slot identifiable.
             P.DrawText(partR, TyListGroupRailChar(GetGroupCaption(parts[i].GroupIndex)),
               HdrStyle.FontName, ResolveFontSize(HdrStyle), HdrStyle.FontWeight,
@@ -1553,7 +1645,7 @@ begin
         // Optional group icon on the left, then the caption between icon and chevron.
         contentL := partR.Left + P.Scale(HdrStyle.Padding.Left);
         contentL := DrawRowIcon(P, contentL, partR.Top, partR.Bottom - partR.Top,
-          FGroups[parts[i].GroupIndex].ImageIndex);
+          FGroups[parts[i].GroupIndex].ImageIndex, rowDisabled);
         cap := GetGroupCaption(parts[i].GroupIndex);
         if cap <> '' then
         begin
@@ -1570,12 +1662,13 @@ begin
         hovered := (FHoverKind = lgpItem) and (FHoverGroup = parts[i].GroupIndex)
           and (FHoverItem = parts[i].ItemIndex);
         states := [];
-        if selected then Include(states, tysActive)
+        if rowDisabled then Include(states, tysDisabled)
+        else if selected then Include(states, tysActive)
         else if hovered then Include(states, tysHover)
         else Include(states, tysNormal);
         // Its OWN key (was TyListItem, shared with every list): so a selected item can be a
         // soft INSET ROUNDED pill instead of a full-bleed saturated bar.
-        ItemStyle := PartStyle('TyListGroupItem', StyleClass, TyStatesUnlessDisabled(Self, states),
+        ItemStyle := PartStyle('TyListGroupItem', StyleClass, states,
           not selected);   // the panel's font (#113); the selected item keeps its ink
 
         // The pill: inset from the row's four edges (so it floats, not a full-width bar) and
@@ -1591,7 +1684,7 @@ begin
         if FCollapsed then
         begin
           if DrawRowIcon(P, railX, partR.Top, partR.Bottom - partR.Top,
-            ItemImageIndex(parts[i].GroupIndex, parts[i].ItemIndex)) = railX then
+            ItemImageIndex(parts[i].GroupIndex, parts[i].ItemIndex), rowDisabled) = railX then
             // No icon: the caption's first glyph keeps the slot identifiable.
             P.DrawText(partR, TyListGroupRailChar(ItemCaption(parts[i].GroupIndex, parts[i].ItemIndex)),
               ItemStyle.FontName, ResolveFontSize(ItemStyle), ItemStyle.FontWeight,
@@ -1605,7 +1698,7 @@ begin
         // how far the pill floats off the edges.
         textR := ItemContentRect(partR, ItemStyle);
         textR.Left := DrawRowIcon(P, textR.Left, partR.Top, partR.Bottom - partR.Top,
-          ItemImageIndex(parts[i].GroupIndex, parts[i].ItemIndex));
+          ItemImageIndex(parts[i].GroupIndex, parts[i].ItemIndex), rowDisabled);
         cap := ItemCaption(parts[i].GroupIndex, parts[i].ItemIndex);
         P.DrawText(textR, cap, ItemStyle.FontName, ResolveFontSize(ItemStyle),
           ItemStyle.FontWeight, ItemStyle.TextColor, taLeftJustify, tlCenter, True);
@@ -1626,7 +1719,7 @@ begin
         R.Bottom - P.Scale(BoxStyle.BorderWidth) - trigH,
         R.Right - P.Scale(BoxStyle.BorderWidth),
         R.Bottom - P.Scale(BoxStyle.BorderWidth));
-      HdrStyle := PartStyle('TyListGroupHeader', StyleClass, [tysNormal]);
+      HdrStyle := PartStyle('TyListGroupHeader', StyleClass, TyStatesUnlessDisabled(Self, [tysNormal]));
       if tpBackground in HdrStyle.Present then
         P.FillBackground(trigR, HdrStyle.Background, TyEffectiveCorners(HdrStyle));
       leftSider := Align <> alRight;

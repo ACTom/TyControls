@@ -218,7 +218,9 @@ begin
         for J := 0 to High(Keys) do
           AssertTrue(Names[I] + ' ' + Keys[J], HasRule(Keys[J], '', tysNormal));
         AssertTrue(Names[I] + ' TyListGroupHeader:selected', HasRule('TyListGroupHeader', '', tysSelected));
+        AssertTrue(Names[I] + ' TyListGroupHeader:disabled', HasRule('TyListGroupHeader', '', tysDisabled));
         AssertTrue(Names[I] + ' TyListGroupItem:active', HasRule('TyListGroupItem', '', tysActive));
+        AssertTrue(Names[I] + ' TyListGroupItem:disabled', HasRule('TyListGroupItem', '', tysDisabled));
         AssertTrue(Names[I] + ' TyTab:focus', HasRule('TyTab', '', tysFocused));
         AssertTrue(Names[I] + ' TyButton.about-link', HasRule('TyButton', 'about-link', tysNormal));
         for J := 0 to High(Metrics) do
