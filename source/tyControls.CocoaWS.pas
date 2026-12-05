@@ -65,7 +65,7 @@ implementation
 {$IFDEF LCLCocoa}
 
 uses
-  MacOSAll, CocoaGDIObjects, CocoaUtils,
+  MacOSAll, CocoaGDIObjects,
   { ICocoaIMEControl + TCocoaIMEParameters. Lazarus 4.0 moved them from CocoaPrivate to
     CocoaFullControlEdit. A uses clause cannot ask a unit of its own clause which Lazarus it is,
     so the question is asked here, of LCLVersion in the interface's -- the same with the package
@@ -228,7 +228,9 @@ begin
   if (dc = nil) or not dc.isControlDC or (dc.CGContext = nil) then Exit;
   { Cocoa's LCL callback fills the form background before Paint. Clear that fill in
     the view's LCL coordinates so the pixels outside the popup path retain alpha zero. }
-  CGContextClearRect(dc.CGContext, RectToCGRect(ARect));
+  { #317: CGRectMake, not CocoaUtils' RectToCGRect -- Lazarus 4.8 and 5.0 no longer have it. }
+  CGContextClearRect(dc.CGContext, CGRectMake(ARect.Left, ARect.Top,
+    ARect.Right - ARect.Left, ARect.Bottom - ARect.Top));
 end;
 
 function GetButtons(AWin: NSWindow; out ABtn: TSystemButtons): Boolean;
