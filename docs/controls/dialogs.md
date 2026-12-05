@@ -49,6 +49,10 @@ TyShowAbout('', Info);
 
 `Developer`、`Build`、`SupportURL` 和 `IssueURL` 也可按需填写。对话框继承应用主题。Esc 关闭，Enter 激活聚焦的按钮或执行默认的关闭动作。[经典对话框示例](../../examples/classic/dialogs/tydialogs.lpi)的 About 按钮会打开带详情的版本。
 
+`Homepage`、`SupportURL` 和 `IssueURL` 各是一个按钮：「官网」「技术支持」「反馈问题」（英文界面是 Website、Support、Report an issue）。对话框里不再印出网址，鼠标停在按钮上时提示里是网址；点按钮，或用 Tab 移到按钮上按 Enter，会用系统浏览器打开它。4.0 以前 `Homepage` 是一行可以点的网址文字，读者在对话框里就能看到网址；如果应用希望网址一直看得见，可以把它写进 `Description`。
+
+对话框的宽度、概览和详细信息的高度、应用名的字号、图标大小，以及这三个按钮的样式（样式类 `about-link`），主题都可以改，见 [tycss 参考](../tycss-reference.md) §3.12。
+
 ---
 
 ## 3. TTyDialog — 自定义对话框基类

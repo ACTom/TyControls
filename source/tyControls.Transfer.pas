@@ -631,7 +631,7 @@ procedure TTyTransferArrowButton.DrawContent(APainter: TTyPainter;
   const AContentRect: TRect; const AStyle: TTyStyleSet);
 var
   kind: TTyGlyphKind;
-  cell, iconArea: TRect;
+  cell, iconArea, pad: TRect;
   arrows, i, sizePx, gapPx, marginPx: Integer;
 begin
   if TyTransferMoveIsRightward(FMove) then kind := tgChevronRight else kind := tgChevronLeft;
@@ -657,11 +657,12 @@ begin
   // their heads, rendering as '--'. Recover the full button rect (AContentRect + that padding)
   // and inset it by a small ICON margin instead, so both arrows keep a readable size.
   marginPx := APainter.Scale(ActiveController.Metric(TyTransferArrowMarginVar, TyTransferArrowMargin));
+  pad := TyButtonPaddingPx(AStyle, APainter.PPI);   // #331: the insets RenderTo took
   iconArea := Rect(
-    AContentRect.Left   - APainter.Scale(AStyle.Padding.Left)   + marginPx,
-    AContentRect.Top    - ContentInsetTop                       + marginPx,
-    AContentRect.Right  + APainter.Scale(AStyle.Padding.Right)  - marginPx,
-    AContentRect.Bottom + ContentInsetBottom                    - marginPx);
+    AContentRect.Left   - pad.Left            + marginPx,
+    AContentRect.Top    - ContentInsetTop     + marginPx,
+    AContentRect.Right  + pad.Right           - marginPx,
+    AContentRect.Bottom + ContentInsetBottom  - marginPx);
   for i := 0 to arrows - 1 do
   begin
     cell := TyTransferArrowRect(iconArea, arrows, i, sizePx, gapPx);

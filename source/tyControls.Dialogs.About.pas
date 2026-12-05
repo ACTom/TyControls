@@ -428,7 +428,7 @@ function TTyAboutForm.PositionOverview(AWidth: Integer): Integer;
 var
   gap, tightGap, inset, iconSize, nameLeft, nameWidth, cardHeight: Integer;
   nameH, versionH, developerH, textH, textY: Integer;
-  bodyWidth, x, y, rowHeight, linkWidth, labelH: Integer;
+  bodyWidth, x, y, rowHeight, linkWidth, linkHeight, labelH: Integer;
   link: TTyButton;
 
   procedure PlaceBodyLabel(ALabel: TTyLabel; AGap: Integer);
@@ -479,6 +479,13 @@ begin
   PlaceBodyLabel(FCopyrightLabel, tightGap);
   PlaceBodyLabel(FLicenseLabel, tightGap);
 
+  { The links are sized as the dialog's own buttons are (TTyDialog.ButtonHeight): the
+    density's control height, or what the tallest of them is comfortable at when that is
+    more. A literal height left them squeezed under a roomier theme, at modern density and
+    at 175 % (#319). }
+  linkHeight := Px(TyDensityHeight(Controller, TyDlgEditH));
+  for link in FLinks do
+    if link.Visible then linkHeight := Max(linkHeight, link.ComfortableHeight);
   x := gap;
   rowHeight := 0;
   for link in FLinks do
@@ -492,7 +499,7 @@ begin
       x := gap;
       rowHeight := 0;
     end;
-    link.SetBounds(x, y, linkWidth, Px(TyDlgEditH));
+    link.SetBounds(x, y, linkWidth, linkHeight);
     Inc(x, link.Width + tightGap);
     rowHeight := Max(rowHeight, link.Height);
   end;

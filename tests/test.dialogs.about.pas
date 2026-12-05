@@ -1,8 +1,10 @@
 unit test.dialogs.about;
 {$mode objfpc}{$H+}
 interface
-uses Classes, SysUtils, Graphics, LCLType, fpcunit, testregistry,
-  tyControls.Base, tyControls.Button, tyControls.Controller, tyControls.Dialogs.About,
+uses Classes, SysUtils, Graphics, LCLType, Forms, fpcunit, testregistry,
+  test.dpi.support,
+  tyControls.Base, tyControls.Button, tyControls.Controller, tyControls.Dialogs,
+  tyControls.Dialogs.About,
   tyControls.Image, tyControls.Memo, tyControls.Panel, tyControls.ScrollBox,
   tyControls.ScrollContent, tyControls.StrConsts, tyControls.TabSet, tyControls.TyLabel,
   tyControls.Types;
@@ -17,6 +19,8 @@ type
     procedure TestDescriptionWrapsIntoMoreSpace;
     procedure TestLongDescriptionKeepsDialogOnScreen;
     procedure TestHomepageHasKeyboardAction;
+    procedure TestTheLinksAreNeverUnderTheirComfortableHeight;
+    procedure TestTheLinksAreAsTallAsTheDialogsButtonsAtModernDensity;
     procedure TestDetailsUseAvailableSections;
     procedure TestCompactSurfacesFollowTheForm;
     procedure TestAppIconIsCopied;
@@ -122,6 +126,111 @@ begin
     AssertTrue('tab can reach the homepage', button.TabStop);
     AssertTrue('button activates a link', Assigned(button.OnClick));
   finally d.Free; end;
+end;
+
+function LinkInfo: TTyAboutInfo;
+begin
+  Result := Default(TTyAboutInfo);
+  Result.AppName := 'MyApp';
+  Result.Homepage := 'https://example.com';
+  Result.SupportURL := 'https://example.com/support';
+  Result.IssueURL := 'https://example.com/issues';
+end;
+
+{ The Website, Support and Report-an-issue buttons. }
+function LinkCount(ADialog: TTyAboutForm; var ALinks: array of TTyButton): Integer;
+var i: Integer;
+begin
+  Result := 0;
+  for i := 0 to ADialog.ComponentCount - 1 do
+    if (ADialog.Components[i] is TTyButton) and
+      (TTyButton(ADialog.Components[i]).StyleClass = 'about-link') and
+      TTyButton(ADialog.Components[i]).Visible and (Result <= High(ALinks)) then
+    begin
+      ALinks[Result] := TTyButton(ADialog.Components[i]);
+      Inc(Result);
+    end;
+end;
+
+{ #319. The links were given the 30 px of an edit box whatever their padding said, so a theme
+  with roomier buttons squeezed them (the dialog fit sweep caught it at modern density and at
+  175 %). They are placed at the height they are comfortable at, as the dialog's own buttons
+  are. }
+procedure TAboutDialogTest.TestTheLinksAreNeverUnderTheirComfortableHeight;
+var
+  controller: TTyStyleController;
+  d: TTyAboutForm;
+  links: array[0..2] of TTyButton;
+  i, n: Integer;
+begin
+  controller := TTyStyleController.Create(nil);
+  try
+    controller.LoadThemeCss('TyButton.about-link { padding: 14px 10px; }');
+    d := TyBuildAboutDialog('', LinkInfo);
+    try
+      d.Controller := controller;
+      TAboutFormAccess(d).DoShow;
+      n := LinkCount(d, links);
+      AssertEquals('precondition: three links', 3, n);
+      for i := 0 to n - 1 do
+      begin
+        AssertTrue(Format('precondition: "%s" is comfortable at more than an edit box (%d > %d)',
+          [links[i].Caption, links[i].ComfortableHeight, d.Px(TyDlgEditH)]),
+          links[i].ComfortableHeight > d.Px(TyDlgEditH));
+        AssertTrue(Format('"%s" is %d high, its comfortable height is %d',
+          [links[i].Caption, links[i].Height, links[i].ComfortableHeight]),
+          links[i].Height >= links[i].ComfortableHeight);
+      end;
+    finally d.Free; end;
+  finally controller.Free; end;
+end;
+
+{ #319, the density half. At modern density a dialog's buttons are --control-height tall when
+  that is more than they need; the links stood at the classic 30 px beside a 38 px Close button
+  in the default theme. The token is raised here so that it, not the buttons' padding, is what
+  decides whatever font the runner measures with. Asked at 96 and at 168 PPI, where the token
+  has to be scaled as well. }
+procedure TAboutDialogTest.TestTheLinksAreAsTallAsTheDialogsButtonsAtModernDensity;
+const
+  CPPIs: array[0..1] of Integer = (96, 168);
+var
+  controller: TTyStyleController;
+  d: TTyAboutForm;
+  links: array[0..2] of TTyButton;
+  i, n, p, savePPI: Integer;
+  saveScaled: Boolean;
+begin
+  savePPI := TyTestScreenPPI;
+  saveScaled := Application.Scaled;
+  controller := TTyStyleController.Create(nil);
+  try
+    controller.Density := tdModern;
+    controller.StyleOverride := ':root { --control-height: 48px; }';
+    Application.Scaled := False;
+    for p := 0 to High(CPPIs) do
+    begin
+      TyTestSimulateScreen(CPPIs[p]);
+      d := TyBuildAboutDialog('', LinkInfo);
+      try
+        d.Controller := controller;
+        TAboutFormAccess(d).DoShow;
+        n := LinkCount(d, links);
+        AssertEquals('precondition: three links', 3, n);
+        for i := 0 to n - 1 do
+        begin
+          AssertTrue(Format('precondition at %d PPI: the Close button (%d) is taller than "%s" needs (%d)',
+            [CPPIs[p], d.Buttons[0].Height, links[i].Caption, links[i].ComfortableHeight]),
+            d.Buttons[0].Height > links[i].ComfortableHeight);
+          AssertEquals(Format('at %d PPI "%s" is as tall as the Close button',
+            [CPPIs[p], links[i].Caption]), d.Buttons[0].Height, links[i].Height);
+        end;
+      finally d.Free; end;
+    end;
+  finally
+    controller.Free;
+    TyTestSimulateScreen(savePPI);
+    Application.Scaled := saveScaled;
+  end;
 end;
 
 procedure TAboutDialogTest.TestDetailsUseAvailableSections;
