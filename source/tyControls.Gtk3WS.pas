@@ -270,6 +270,17 @@ begin
   if (F.Left <> X) or (F.Top <> Y) then LCLSendMoveMsg(F, X, Y);
 end;
 
+{ #325: the release that ends the form's own resize can be lost -- the window manager or a popup
+  takes the grab before it comes. Without this the engine would stay resizing, and the motion of
+  the next drag anywhere on the form would resize it. A later left press, or a motion without the
+  left button, ends it where it is (emRelease reads no point). }
+procedure EndLostDrag(Host: PGtkWidget; Edges: TTyGtk3Edges);
+begin
+  if not Edges.Dragging then Exit;
+  Edges.Dragging := False;
+  Edges.Ask(Host, emRelease, nil, 0, 0, 0, 0);
+end;
+
 function EdgePress(Host: PGtkWidget; Event: PGdkEvent; Data: gpointer): gboolean; cdecl;
 var
   E: TGtkEdge;
@@ -277,6 +288,10 @@ var
 begin
   Result := False;
   Edges := TTyGtk3Edges(Data);
+  { Only a single left press: the double-click event that follows a second press on an edge
+    would end the drag that press has just begun. }
+  if (Event^.type_ = GDK_BUTTON_PRESS) and (Event^.button.button = 1) then
+    EndLostDrag(Host, Edges);
   for E := Low(TGtkEdge) to High(TGtkEdge) do
     if Event^.button.window = Edges.Windows[E] then
     begin
@@ -302,6 +317,8 @@ var
   Edges: TTyGtk3Edges;
 begin
   Edges := TTyGtk3Edges(Data);
+  if Edges.Dragging and not (GDK_BUTTON1_MASK in Event^.motion.state) then
+    EndLostDrag(Host, Edges);
   Result := Edges.Dragging;
   if Result then
     Edges.Ask(Host, emDrag, nil, 0, 0, Event^.motion.x_root, Event^.motion.y_root);
