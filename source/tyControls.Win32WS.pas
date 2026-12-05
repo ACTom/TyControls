@@ -291,6 +291,48 @@ function RuleInForce: Boolean; forward;
 function ModelNormalInset(Wnd: HWND; AResizable: Boolean; AModel: TTyNcFrameModel): TRect; forward;
 function InsetSize(const R: TRect): TSize; forward;
 
+{ #326 / #327. The rect the system gives a window it maximizes is right for an ordinary window --
+  the work area, with the window's invisible frame hung around it -- and wrong for a TTyForm in
+  two cases, where AProposed (the system's) is replaced by the rect returned in ARect (True):
+    - no WS_CAPTION (window-shadow: false; XP; Vista / 7 without composition or with the system
+      frame): the system covers the whole MONITOR with a captionless window, frame and all --
+      measured (-7,-7,1927,1087) on a 1920 x 1040 work area, under the taskbar and onto the next
+      monitor. The window has no frame to hide, so its rect is the work area.
+    - a maximum size (Constraints.MaxWidth / MaxHeight, the visible window) smaller than the work
+      area: the system puts that window at the frame's offset, so its left and top edges are cut
+      off under the work area's own (a 600 x 400 window showed 592 x 392). The window is that size
+      at the work area's corner.
+  The work area is the one of the monitor the system is maximizing onto, AProposed's. }
+function MaximizedWindowRect(Wnd: HWND; const AProposed: TRect; out ARect: TRect): Boolean;
+var
+  mon: TMonitor;
+  wa: TRect;
+  ctl: TWinControl;
+  w, h: Integer;
+begin
+  Result := False;
+  mon := Screen.MonitorFromRect(AProposed, mdNearest);
+  if mon = nil then Exit;
+  wa := mon.WorkareaRect;
+  if (wa.Right <= wa.Left) or (wa.Bottom <= wa.Top) then Exit;
+  w := wa.Right - wa.Left;
+  h := wa.Bottom - wa.Top;
+  ctl := FindControl(Wnd);
+  if ctl <> nil then
+    with ctl.Constraints do
+    begin
+      if (MaxWidth > 0) and (MaxWidth < w) then w := MaxWidth;
+      if (MaxHeight > 0) and (MaxHeight < h) then h := MaxHeight;
+      if MinWidth > w then w := MinWidth;
+      if MinHeight > h then h := MinHeight;
+    end;
+  if ((GetWindowLongPtr(Wnd, GWL_STYLE) and WS_CAPTION) = WS_CAPTION)
+     and (w = wa.Right - wa.Left) and (h = wa.Bottom - wa.Top) then
+    Exit;   // the system's own rect is right
+  ARect := Rect(wa.Left, wa.Top, wa.Left + w, wa.Top + h);
+  Result := True;
+end;
+
 function NcWndProc(Wnd: HWND; Msg: UINT; WP: WPARAM; LP: LPARAM): LRESULT; stdcall;
 var
   resizing: Boolean;
@@ -306,6 +348,9 @@ var
   hit: LRESULT;        // WM_NCHITTEST: what the system says, where a frame of its is left
   ctl: TWinControl;    // WM_GETMINMAXINFO: the form, for its Constraints
   ins: TSize;
+  pos: PWindowPos;     // WM_WINDOWPOSCHANGING
+  maxRect: TRect;      // ..the rect a maximized window is given (MaximizedWindowRect)
+  seen: TRect;         // WM_NCCALCSIZE: the part of a maximized window that is seen
 begin
   st := FindState(Wnd);
   if st = nil then
@@ -331,7 +376,7 @@ begin
         if not maxed then maxed := IsZoomed(Wnd);   // native maximize / Aero-Snap
         if maxed then
         begin
-          // Maximized: pin the client to the monitor WORK AREA (LCL-sourced) so it can never
+          // Maximized: pin the client within the monitor WORK AREA (LCL-sourced) so it can never
           // overhang under the taskbar. Robust for BOTH maximize paths. A maximized window shows
           // no sizing band, so there is no edge strip to reason about here. (Empty work area ->
           // leave client = window: a safe fallback, since the engine already sized to the work area.)
@@ -345,15 +390,33 @@ begin
           if mon <> nil then wa := mon.WorkareaRect else wa := st^.WorkArea;
           if (wa.Right > wa.Left) and (wa.Bottom > wa.Top) then
           begin
-            // what the window overhangs the work area by: the LCL's size of a maximized form is
-            // the work area (TyWin32FormInset)
-            st^.MaxInset.cx := Max(0, (ncp^.rgrc[0].Right - ncp^.rgrc[0].Left) - (wa.Right - wa.Left));
-            st^.MaxInset.cy := Max(0, (ncp^.rgrc[0].Bottom - ncp^.rgrc[0].Top) - (wa.Bottom - wa.Top));
+            { #327: the client is the part of the window that is SEEN, not the whole work area --
+              they differ where a maximum size keeps the window smaller (a 600 x 400 window read
+              ClientWidth 1920 and laid its content out beyond itself). Seen: the window within
+              the work area; the engine's maximize also keeps the window's invisible frame, which
+              is not seen either (the system's hangs its frame off the work area). }
+            seen := Rect(ncp^.rgrc[0].Left, ncp^.rgrc[0].Top, ncp^.rgrc[0].Right, ncp^.rgrc[0].Bottom);
+            if not IsZoomed(Wnd) then
+            begin
+              Inc(seen.Left, st^.NormalInset.Left);
+              Inc(seen.Top, st^.NormalInset.Top);
+              Dec(seen.Right, st^.NormalInset.Right);
+              Dec(seen.Bottom, st^.NormalInset.Bottom);
+            end;
+            seen.Left := Max(seen.Left, wa.Left);
+            seen.Top := Max(seen.Top, wa.Top);
+            seen.Right := Min(seen.Right, wa.Right);
+            seen.Bottom := Min(seen.Bottom, wa.Bottom);
+            if (seen.Right <= seen.Left) or (seen.Bottom <= seen.Top) then
+              seen := wa;   // nothing of it on the work area (degenerate): the work area, as before
+            // what the LCL's size of a maximized form leaves out of its window (TyWin32FormInset)
+            st^.MaxInset.cx := Max(0, (ncp^.rgrc[0].Right - ncp^.rgrc[0].Left) - (seen.Right - seen.Left));
+            st^.MaxInset.cy := Max(0, (ncp^.rgrc[0].Bottom - ncp^.rgrc[0].Top) - (seen.Bottom - seen.Top));
             st^.Pinned := True;
-            ncp^.rgrc[0].Left   := wa.Left;
-            ncp^.rgrc[0].Top    := wa.Top;
-            ncp^.rgrc[0].Right  := wa.Right;
-            ncp^.rgrc[0].Bottom := wa.Bottom;
+            ncp^.rgrc[0].Left   := seen.Left;
+            ncp^.rgrc[0].Top    := seen.Top;
+            ncp^.rgrc[0].Right  := seen.Right;
+            ncp^.rgrc[0].Bottom := seen.Bottom;
             { The engine's maximize on the top-only model keeps the window's frame, and the DWM
               draws its 1 px line just outside the client: pinned to the work area, the VISIBLE
               window overhung it by that line (measured, DWMWA_EXTENDED_FRAME_BOUNDS -1,0
@@ -460,6 +523,26 @@ begin
         // We route through st^.OrigProc (the captured LCL proc), NOT a raw DefWindowProc, so the
         // subclass chain is preserved exactly like the fall-through below.
         Exit(CallWindowProc(orig, Wnd, Msg, WP, LPARAM(-1)));
+      end;
+    WM_WINDOWPOSCHANGING:
+      begin
+        Result := CallWindowProc(orig, Wnd, Msg, WP, LP);
+        { #326 / #327: a window the system maximizes -- SW_MAXIMIZE, WindowState := wsMaximized,
+          SC_MAXIMIZE, Win+Up, a restore of a minimized maximized window, a move to another
+          monitor -- is placed by MaximizedWindowRect where the system's rect is wrong for it.
+          The system has already set the maximized state when it asks. }
+        pos := PWindowPos(LP);
+        if (pos <> nil) and ((pos^.flags and (SWP_NOSIZE or SWP_NOMOVE)) = 0)
+           and st^.Resizable and IsZoomed(Wnd) and not IsIconic(Wnd)
+           and ((GetWindowLongPtr(Wnd, GWL_STYLE) and WS_CHILD) = 0)
+           and MaximizedWindowRect(Wnd, Rect(pos^.x, pos^.y, pos^.x + pos^.cx, pos^.y + pos^.cy), maxRect) then
+        begin
+          pos^.x := maxRect.Left;
+          pos^.y := maxRect.Top;
+          pos^.cx := maxRect.Right - maxRect.Left;
+          pos^.cy := maxRect.Bottom - maxRect.Top;
+        end;
+        Exit;
       end;
     WM_WINDOWPOSCHANGED:
       begin

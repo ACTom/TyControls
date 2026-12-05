@@ -23,6 +23,7 @@ type
     FForms: TList;
     procedure Pump;
     function NewForm(const ACss: string = ''; AShow: Boolean = True): TObject;
+    function NewOnScreen(const ACss: string): TObject;
     procedure UseOs(AKind: Integer; AComposition: Boolean);
   protected
     procedure SetUp; override;
@@ -64,6 +65,9 @@ type
     procedure TestAnEntryCutOutOfTheChainIsDroppedWithItsWindow;
     procedure TestAChildMadeTopLevelInPlaceIsReleased;
     procedure TestTheEventHooksLiveOnlyWhileAFormAdopts;
+    procedure TestACodeMaximizeWithoutAFramePutsTheVisibleRectOnTheWorkArea;
+    procedure TestAMaximizedClientIsTheWindowItGot;
+    procedure TestTheTitleBarsMaximizeOnScreenOnEveryModel;
   end;
 {$ENDIF}
 
@@ -1254,6 +1258,181 @@ begin
   LCLIntf.GetWindowSize(f.Handle, w, h);
   AssertEquals('width', 0, w);
   AssertEquals('height', 0, h);
+end;
+
+{ A shown form ON the screen (the runner's desktop): the native maximize only runs there -- off
+  the screen the title bar's maximize falls back to the engine's. }
+function TWin32FullClientTest.NewOnScreen(const ACss: string): TObject;
+var
+  f: TFcForm;
+  wa: TRect;
+begin
+  f := TFcForm.CreateNew(nil);
+  FForms.Add(f);
+  if ACss <> '' then f.StyleOverride := ACss;
+  wa := Screen.PrimaryMonitor.WorkareaRect;
+  f.SetBounds(wa.Left + 64, wa.Top + 64, 460, 300);
+  f.Visible := True;
+  Pump;
+  Result := f;
+end;
+
+procedure TWin32FullClientTest.TestACodeMaximizeWithoutAFramePutsTheVisibleRectOnTheWorkArea;
+const
+  Css: array[0..3] of string = ('window-shadow: false', '', 'window-frame: system', 'window-shadow: false');
+var
+  i: Integer;
+  f: TFcForm;
+  wa, v, r0: TRect;
+  tag: string;
+begin
+  // #326. Red if a maximize the SYSTEM runs on the window without a frame (no WS_CAPTION) gives it
+  // the system's rect for a captionless window: the whole monitor and the frame around it --
+  // measured (-7,-7,1927,1087) on a 1920 x 1040 work area, under the taskbar and onto the next
+  // monitor. WindowState := wsMaximized in code is such a maximize, and so is SW_MAXIMIZE.
+  for i := Low(Css) to High(Css) do
+  begin
+    tag := Format('[%s #%d] ', [Css[i], i]);
+    f := TFcForm(NewOnScreen(Css[i]));
+    r0 := WinRect(f.Handle);
+    if i = High(Css) then
+      ShowWindow(f.Handle, SW_MAXIMIZE)
+    else
+      f.WindowState := wsMaximized;
+    Pump;
+    wa := WorkArea(f);
+    v := VisibleRect(f.Handle);
+    AssertTrue(tag + 'maximized by the system', IsZoomed(f.Handle));
+    AssertTrue(tag + 'the visible rect is the work area: ' + RectStr(v) + ' vs ' + RectStr(wa),
+      SameRect(v, wa));
+    AssertEquals(tag + 'Width', wa.Width, f.Width);
+    AssertEquals(tag + 'Height', wa.Height, f.Height);
+    AssertEquals(tag + 'ClientWidth', wa.Width, f.ClientWidth);
+    f.WindowState := wsNormal;
+    Pump;
+    AssertTrue(tag + 'restored: the same rect, ' + RectStr(r0) + ' vs ' + RectStr(WinRect(f.Handle)),
+      SameRect(r0, WinRect(f.Handle)));
+    AssertEquals(tag + 'restored: Width', 460, f.Width);
+    AssertEquals(tag + 'restored: Height', 300, f.Height);
+  end;
+end;
+
+procedure TWin32FullClientTest.TestAMaximizedClientIsTheWindowItGot;
+const
+  Css: array[0..2] of string = ('', 'window-frame: system', 'window-shadow: false');
+var
+  i, path: Integer;
+  f: TFcForm;
+  wa, v, r0, c: TRect;
+  p: Windows.POINT;
+  cr: Windows.RECT;
+  tag: string;
+begin
+  // #327. Red if a maximized window that Constraints.MaxWidth / MaxHeight keep smaller than the
+  // work area has its client pinned to the whole work area: a 600 x 400 window read ClientWidth
+  // 1920 and laid its content out beyond itself. The client is the window it got -- 600 x 400 at
+  // the work area's corner -- on every model, through the title bar's maximize (the system's
+  // where the window has a caption, the engine's without one) and through the engine's own
+  // (a window off the screen).
+  for path := 0 to 1 do
+    for i := Low(Css) to High(Css) do
+    begin
+      tag := Format('[%s, %s] ', [Css[i], BoolToStr(path = 0, 'on screen', 'off screen')]);
+      if path = 0 then
+        f := TFcForm(NewOnScreen(Css[i]))
+      else
+        f := TFcForm(NewForm(Css[i]));
+      f.Constraints.MaxWidth := 600;
+      f.Constraints.MaxHeight := 400;
+      Pump;
+      r0 := WinRect(f.Handle);
+      f.EngineToggleMaximize;
+      Pump;
+      wa := WorkArea(f);
+      v := VisibleRect(f.Handle);
+      AssertTrue(tag + 'the visible window is the maximum size at the work area''s corner: ' + RectStr(v),
+        SameRect(v, Rect(wa.Left, wa.Top, wa.Left + 600, wa.Top + 400)));
+      GetClientRect(f.Handle, @cr);
+      p.X := 0;
+      p.Y := 0;
+      Windows.ClientToScreen(f.Handle, p);
+      c := Rect(p.X, p.Y, p.X + cr.Right, p.Y + cr.Bottom);
+      { the top-only model's engine maximize gives the DWM's 1 px line room inside the client }
+      if (path = 1) and (Css[i] = 'window-frame: system') then
+        InflateRect(c, 1, 0);
+      if (path = 1) and (Css[i] = 'window-frame: system') then
+        Inc(c.Bottom);
+      AssertTrue(tag + 'the client is that window: ' + RectStr(c), SameRect(c, v));
+      AssertEquals(tag + 'ClientWidth', cr.Right, f.ClientWidth);
+      AssertEquals(tag + 'ClientHeight', cr.Bottom, f.ClientHeight);
+      AssertEquals(tag + 'Width', 600, f.Width);
+      AssertEquals(tag + 'Height', 400, f.Height);
+      f.EngineToggleMaximize;
+      Pump;
+      AssertTrue(tag + 'restored: the same rect, ' + RectStr(r0) + ' vs ' + RectStr(WinRect(f.Handle)),
+        SameRect(r0, WinRect(f.Handle)));
+      AssertEquals(tag + 'restored: Width', 460, f.Width);
+    end;
+end;
+
+procedure TWin32FullClientTest.TestTheTitleBarsMaximizeOnScreenOnEveryModel;
+const
+  Kinds: array[0..3] of TTyOsFrameKind = (ofkThinFrame, ofkThinFrame, ofkHiddenBorder, ofkThinFrame);
+  Css: array[0..3] of string = ('', 'window-frame: system', '', 'window-shadow: false');
+  Native: array[0..3] of Boolean = (True, True, True, False);
+var
+  i: Integer;
+  f: TFcForm;
+  wa, v, r0: TRect;
+  tag: string;
+
+  procedure CheckRestored(const AWhat: string);
+  begin
+    AssertFalse(tag + AWhat + ': not maximized by the system', IsZoomed(f.Handle));
+    AssertTrue(tag + AWhat + ': WindowState', f.WindowState = wsNormal);
+    AssertTrue(tag + AWhat + ': the same window rect, ' + RectStr(r0) + ' vs ' + RectStr(WinRect(f.Handle)),
+      SameRect(r0, WinRect(f.Handle)));
+    AssertEquals(tag + AWhat + ': Width', 460, f.Width);
+    AssertEquals(tag + AWhat + ': Height', 300, f.Height);
+  end;
+
+begin
+  // #330. The #313 assertions (TestTheEnginePutsTheVisibleRectOnTheWorkArea,
+  // TestTheLclSizeIsTheVisibleWindowOnEveryModel) for the path users take: a form ON the screen,
+  // maximized through the title bar's maximize. Every other test puts its form off the screen,
+  // where that maximize falls back to the engine's; on the screen it is the system's wherever
+  // the window has a caption (full-client, window-frame: system, Windows 11's top-only), and the
+  // engine's without one (window-shadow: false).
+  for i := Low(Css) to High(Css) do
+  begin
+    UseOs(Ord(Kinds[i]), True);
+    tag := Format('[kind %d, %s] ', [Ord(Kinds[i]), Css[i]]);
+    f := TFcForm(NewOnScreen(Css[i]));
+    r0 := WinRect(f.Handle);
+    f.EngineToggleMaximize;
+    Pump;
+    wa := WorkArea(f);
+    AssertEquals(tag + 'the system''s maximize exactly where the window has a caption',
+      Native[i], IsZoomed(f.Handle));
+    AssertTrue(tag + 'WindowState', f.WindowState = wsMaximized);
+    v := VisibleRect(f.Handle);
+    AssertTrue(tag + 'the visible rect is the work area: ' + RectStr(v) + ' vs ' + RectStr(wa),
+      SameRect(v, wa));
+    AssertEquals(tag + 'Width is the work area', wa.Width, f.Width);
+    AssertEquals(tag + 'Height is the work area', wa.Height, f.Height);
+    AssertEquals(tag + 'ClientHeight', wa.Height, f.ClientHeight);
+    f.EngineToggleMaximize;
+    Pump;
+    CheckRestored('restored by the title bar');
+    f.EngineToggleMaximize;
+    Pump;
+    f.WindowState := wsNormal;
+    Pump;
+    CheckRestored('restored by WindowState');
+    FForms.Remove(f);
+    f.Free;
+    Pump;
+  end;
 end;
 
 initialization

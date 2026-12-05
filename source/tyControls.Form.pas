@@ -1730,6 +1730,11 @@ end;
 
 procedure TTyCaptionButton.Click;
 begin
+  { #328: the bar may sit on another form since its last layout -- a panel holding it moved, and
+    no notification of the LCL's reaches a control when one of its ancestors is given a new
+    parent (only its windows are made again, and only where there are windows). The bar finds
+    its form first, so the click is that form's and never the one the bar came from. }
+  if Parent is TTyCustomTitleBar then TTyCustomTitleBar(Parent).UpdateBarHost;
   inherited Click;
 end;
 
@@ -1915,16 +1920,30 @@ procedure TTyCustomTitleBar.UpdateBarHost;
 var
   host: TCustomForm;
   prev, next: TTyForm;
+  moved: Boolean;
 begin
   next := nil;
+  moved := False;
   if not (csDestroying in ComponentState) then
   begin
     host := GetParentForm(Self, False);
     // A nil host can be temporary during streaming, designer switches or a move.
     if (host <> nil) and (FPrimaryForm <> nil) and (FPrimaryForm <> host) then
+    begin
       FPrimaryForm.TitleBar := nil;
+      moved := True;
+    end;
     if (host is TTyForm) and not (csDestroying in host.ComponentState) then
       next := TTyForm(host);
+  end;
+  { #328: a window's bar that moved to a form without one is that form's bar now -- its buttons
+    act on the window they are in. (A form that has a bar keeps it; this one is then a secondary
+    there, or independent.) Its UpdateBarHost, from SetTitleBar, moves the host. }
+  if moved and (next <> nil) and (next.TitleBar = nil) and not InDesigner
+     and not (csLoading in next.ComponentState) then
+  begin
+    next.TitleBar := Self;
+    Exit;
   end;
   prev := FBarHost;
   if prev = next then Exit;

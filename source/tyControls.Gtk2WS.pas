@@ -48,7 +48,8 @@ implementation
 
 {$IFDEF LCLGTK2}
 uses gtk2, gdk2, glib2, Gtk2Proc,   // Gtk2Proc: GetControlWindow (the control's client GdkWindow)
-  Graphics;                         // the resize ring is painted the form's Color
+  Graphics,                         // the resize ring is painted the form's Color
+  tyControls.PlatformWS;            // TyEdgePressResizesInForm -- implementation-section cycle, legal
 
 function TyGtk2StartSystemMove(AForm: TCustomForm): Boolean;
 var
@@ -370,7 +371,7 @@ begin
           except for a modal dialog, which a WM that manages dialogs will not move or resize
           interactively: the form resizes that one itself, through the press's implicit pointer
           grab on this window. }
-        if not (fsModal in ring.Form.FormState) then
+        if not TyEdgePressResizesInForm(ring.Form.FormState) then
           gtk_window_begin_resize_drag(GTK_WINDOW(widget), RingWindowEdge(edges), 1,
             Trunc(x_root), Trunc(y_root), time)
         else

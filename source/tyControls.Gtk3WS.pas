@@ -20,8 +20,14 @@ uses Classes, Types, Forms, Controls, tyControls.Types;   // Classes: TNotifyEve
   the system move started -- the caller must NOT then reposition by hand. }
 function TyGtk3StartSystemMove(AForm: TCustomForm): Boolean;
 
-{ Input-only resize edges over the client of a top-level window (#304). }
-function TyGtk3SetResizeEdges(AForm: TCustomForm; AZone: Integer): TTyEdgeZoneMode;
+{ Input-only resize edges over the client of a top-level window (#304). A press there is the
+  window manager's resize, or a modal form's own through AOnMouse (#325). }
+function TyGtk3SetResizeEdges(AForm: TCustomForm; AZone: Integer;
+  AOnMouse: TTyEdgeMouseEvent): TTyEdgeZoneMode;
+
+{ #325. Tell the window manager the smallest AForm's window may be resized to (AHas), or that
+  there is no such size (not AHas). LCL-GTK3 gives a borderless form no geometry hint of its own. }
+procedure TyGtk3SetMinSize(AForm: TCustomForm; AHas: Boolean; const ASize: TSize);
 
 { True when this GTK3 build is running under a Wayland compositor. Wayland forbids a client from
   placing its own top-levels and has no shape extension, so popups must be positioned by the
@@ -59,7 +65,8 @@ implementation
 
 {$IFDEF LCLGTK3}
 uses
-  SysUtils, Math, LCLMessageGlue, LazGtk3, LazGdk3, LazGLib2, LazGObject2, gtk3int, gtk3procs, gtk3widgets;
+  SysUtils, Math, LCLMessageGlue, LazGtk3, LazGdk3, LazGLib2, LazGObject2, gtk3int, gtk3procs, gtk3widgets,
+  tyControls.PlatformWS;   // TyEdgePressResizesInForm -- implementation-section cycle, legal
 
 { The native GtkWidget behind an LCL handle. This is the whole of tier 3: under GTK3 the Handle is a
   TGtk3Widget INSTANCE that owns the widget, so a raw cast would read an object header as a widget. }
@@ -121,12 +128,17 @@ type
     ConfigureId: gulong;
     Zone: Integer;
     Windows: array[TGtkEdge] of PGdkWindow;
+    OnMouse: TTyEdgeMouseEvent;
+    Dragging: Boolean;   // #325: the form's own resize is under way (no window manager resize)
     procedure Layout(Host: PGtkWidget);
     procedure Clear(Host: PGtkWidget);
+    function Ask(Host: PGtkWidget; AKind: TTyEdgeMouse; AEdge: PGdkWindow;
+      AX, AY, ARootX, ARootY: gdouble): TTyWindowEdges;
   end;
 
 const
   EdgeDataKey = 'tycontrols-resize-edges';
+  MinSizeDataKey = 'tycontrols-min-size';   // #325: a minimum size of ours is on the window
   EdgeCursors: array[TGtkEdge] of TGdkCursorType = (
     GDK_TOP_LEFT_CORNER, GDK_TOP_SIDE, GDK_TOP_RIGHT_CORNER,
     GDK_LEFT_SIDE, GDK_RIGHT_SIDE,
@@ -152,7 +164,10 @@ var
       Attr := Default(TGdkWindowAttr);
       Attr.window_type := GDK_WINDOW_CHILD;
       Attr.wclass := GDK_INPUT_ONLY;
-      Attr.event_mask := 1 shl Ord(GDK_BUTTON_PRESS_MASK);
+      // the release and the held-button motion: a modal form resizes itself (#325) through the
+      // press's implicit grab on this window
+      Attr.event_mask := (1 shl Ord(GDK_BUTTON_PRESS_MASK)) or (1 shl Ord(GDK_BUTTON_RELEASE_MASK))
+        or (1 shl Ord(GDK_BUTTON1_MOTION_MASK));
       Attr.x := X1;
       Attr.y := Y1;
       Attr.width := X2 - X1;
@@ -191,6 +206,7 @@ procedure TTyGtk3Edges.Clear(Host: PGtkWidget);
 var
   E: TGtkEdge;
 begin
+  Dragging := False;
   for E := Low(TGtkEdge) to High(TGtkEdge) do
     if Windows[E] <> nil then
     begin
@@ -198,6 +214,24 @@ begin
       gdk_window_destroy(Windows[E]);
       Windows[E] := nil;
     end;
+end;
+
+{ #325. The form's answer for a point (AX, AY) of the edge window AEdge -- in window px for the
+  form, the whole window's size alongside, as the GTK2 ring asks. }
+function TTyGtk3Edges.Ask(Host: PGtkWidget; AKind: TTyEdgeMouse; AEdge: PGdkWindow;
+  AX, AY, ARootX, ARootY: gdouble): TTyWindowEdges;
+var
+  Top: PGtkWidget;
+  EX, EY: gint;
+begin
+  Result := [];
+  if not Assigned(OnMouse) then Exit;
+  EX := 0;
+  EY := 0;
+  if AEdge <> nil then gdk_window_get_position(AEdge, @EX, @EY);
+  Top := gtk_widget_get_toplevel(Host);
+  Result := OnMouse(AKind, Point(EX + Trunc(AX), EY + Trunc(AY)), Point(Trunc(ARootX), Trunc(ARootY)),
+    Size(gtk_widget_get_allocated_width(Top), gtk_widget_get_allocated_height(Top)));
 end;
 
 procedure EdgeMap(Host: PGtkWidget; Data: gpointer); cdecl;
@@ -239,13 +273,22 @@ end;
 function EdgePress(Host: PGtkWidget; Event: PGdkEvent; Data: gpointer): gboolean; cdecl;
 var
   E: TGtkEdge;
+  Edges: TTyGtk3Edges;
 begin
   Result := False;
+  Edges := TTyGtk3Edges(Data);
   for E := Low(TGtkEdge) to High(TGtkEdge) do
-    if Event^.button.window = TTyGtk3Edges(Data).Windows[E] then
+    if Event^.button.window = Edges.Windows[E] then
     begin
       Result := True;
-      if (Event^.type_ = GDK_BUTTON_PRESS) and (Event^.button.button = 1) then
+      if (Event^.type_ <> GDK_BUTTON_PRESS) or (Event^.button.button <> 1) then Exit;
+      { #325: the window manager's resize -- except for a modal form, which a window manager that
+        manages dialogs may refuse to resize interactively: that one resizes itself, as on GTK2,
+        through the press's implicit grab on this window (EdgeMotion / EdgeRelease). }
+      if TyEdgePressResizesInForm(Edges.Form.FormState) and Assigned(Edges.OnMouse) then
+        Edges.Dragging := Edges.Ask(Host, emPress, Event^.button.window, Event^.button.x,
+          Event^.button.y, Event^.button.x_root, Event^.button.y_root) <> []
+      else
         gdk_window_begin_resize_drag_for_device(gtk_widget_get_window(gtk_widget_get_toplevel(Host)),
           E, gdk_event_get_device(Event), 1, Trunc(Event^.button.x_root),
           Trunc(Event^.button.y_root), Event^.button.time);
@@ -253,7 +296,30 @@ begin
     end;
 end;
 
-function TyGtk3SetResizeEdges(AForm: TCustomForm; AZone: Integer): TTyEdgeZoneMode;
+{ #325: the form's own resize goes on while the press that began it is held. }
+function EdgeMotion(Host: PGtkWidget; Event: PGdkEvent; Data: gpointer): gboolean; cdecl;
+var
+  Edges: TTyGtk3Edges;
+begin
+  Edges := TTyGtk3Edges(Data);
+  Result := Edges.Dragging;
+  if Result then
+    Edges.Ask(Host, emDrag, nil, 0, 0, Event^.motion.x_root, Event^.motion.y_root);
+end;
+
+function EdgeRelease(Host: PGtkWidget; Event: PGdkEvent; Data: gpointer): gboolean; cdecl;
+var
+  Edges: TTyGtk3Edges;
+begin
+  Edges := TTyGtk3Edges(Data);
+  Result := Edges.Dragging and (Event^.button.button = 1);
+  if not Result then Exit;
+  Edges.Dragging := False;
+  Edges.Ask(Host, emRelease, nil, 0, 0, Event^.button.x_root, Event^.button.y_root);
+end;
+
+function TyGtk3SetResizeEdges(AForm: TCustomForm; AZone: Integer;
+  AOnMouse: TTyEdgeMouseEvent): TTyEdgeZoneMode;
 var
   Top, Host: PGtkWidget;
   Edges: TTyGtk3Edges;
@@ -289,9 +355,31 @@ begin
     g_signal_connect_data(PGObject(Host), 'size-allocate', TGCallback(@EdgeAllocate), Edges, nil, []);
     g_signal_connect_data(PGObject(Host), 'unmap', TGCallback(@EdgeUnmap), Edges, nil, []);
     g_signal_connect_data(PGObject(Host), 'button-press-event', TGCallback(@EdgePress), Edges, nil, []);
+    g_signal_connect_data(PGObject(Host), 'motion-notify-event', TGCallback(@EdgeMotion), Edges, nil, []);
+    g_signal_connect_data(PGObject(Host), 'button-release-event', TGCallback(@EdgeRelease), Edges, nil, []);
   end;
   Edges.Zone := AZone;
+  Edges.OnMouse := AOnMouse;
   Edges.Layout(Host);
+end;
+
+procedure TyGtk3SetMinSize(AForm: TCustomForm; AHas: Boolean; const ASize: TSize);
+var
+  Top: PGtkWidget;
+  Geometry: TGdkGeometry;
+begin
+  Top := Gtk3NativeWidget(AForm);
+  if (Top = nil) or not Gtk3IsGtkWindow(PGObject(Top)) then Exit;
+  // No minimum, and none given before: the hints are left as they are, whoever set them.
+  if not AHas and (g_object_get_data(PGObject(Top), MinSizeDataKey) = nil) then Exit;
+  Geometry := Default(TGdkGeometry);
+  Geometry.min_width := ASize.cx;
+  Geometry.min_height := ASize.cy;
+  if AHas then
+    gtk_window_set_geometry_hints(PGtkWindow(Top), nil, @Geometry, [GDK_HINT_MIN_SIZE])
+  else
+    gtk_window_set_geometry_hints(PGtkWindow(Top), nil, @Geometry, []);
+  g_object_set_data(PGObject(Top), MinSizeDataKey, Pointer(PtrUInt(Ord(AHas))));
 end;
 
 function TyGtk3TakeImeCommit(const ATruncated: string): string;
