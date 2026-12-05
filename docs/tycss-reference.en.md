@@ -637,6 +637,44 @@ New in 3.0.5. Earlier versions ignore the token.
 A 4.0 scroll box also has `HorzScrollBar.Visible` and `VertScrollBar.Visible`, named as in the
 LCL; they read and write this token in the box's own `StyleOverride`.
 
+### 3.12 The About dialog
+
+A few sizes of the About dialog (`TTyAboutDialog`, `TyShowAbout`) come from the five tokens below.
+The dialog follows the application's theme, so they go in the theme, or in the `:root` of the
+controller's `StyleOverride`. Apart from the font size they are logical pixels and scale with the DPI.
+
+| Token | Default | Meaning |
+|---|---|---|
+| `--about-title-size` | `22px` | The font size of the application's name, in points like `font-size` (§5.9). |
+| `--about-icon-size` | `56px` | The side of the application's icon, at most a quarter of the content's width. Without an icon it takes no room. |
+| `--about-width` | `408px` | The width of the content. On a screen too small for it the dialog is narrowed to the work area. |
+| `--about-overview-height` | `416px` | The most height the overview takes; more content scrolls inside it, less makes the dialog only as tall as it needs. |
+| `--about-details-height` | `288px` | The height of the Details page's content, the tabs and the text box together. |
+
+```css
+/* A wider About dialog with a smaller name */
+:root { --about-width: 480px; --about-title-size: 18px; }
+```
+
+The Website, Support and Report an issue buttons carry the style class `about-link`. The built-in
+theme gives them only another background and border colour:
+
+```css
+TyButton.about-link { background: var(--surface); border-color: var(--border); }
+```
+
+Corners, padding, font and the hover and pressed looks are those of a plain `TyButton`, and a theme
+can restyle this one kind of button alone. They are as tall as the buttons at the bottom of the
+dialog, by the same rule: 30 pixels at classic density, `--control-height` at modern density, and
+taller when their padding needs more than that around a line of text.
+
+The overview is drawn on `--surface` and the block with the application's name on
+`--surface-chrome`. When there are no details (`ReleaseNotes`, `Credits` and `LicenseText` are all
+empty) and the window background is an opaque solid colour, these blocks and the button strip take
+the window's background with no border, and the dialog is one surface.
+
+New in 4.0. The earlier About dialog reads none of these tokens and has no `about-link` buttons.
+
 ---
 
 ## 4. Selectors and Style Resolution
@@ -1343,7 +1381,8 @@ The following six keys **share one rule block** with byte-identical values, each
 
 States: `:hover` `:focus` `:active` `:disabled`.
 Variants: `.primary` (`:hover`/`:active`), `.danger` (`:hover`/`:active`),
-`.ghost` (transparent at rest; full set of `:hover`/`:active`/`:selected`/`:focus`/`:disabled`).
+`.ghost` (transparent at rest; full set of `:hover`/`:active`/`:selected`/`:focus`/`:disabled`),
+`.about-link` (on `TyButton` only: the About dialog's link buttons, background and border colour only; see §3.12).
 
 One more family member sits in a block of its own:
 
@@ -1696,7 +1735,7 @@ key; they share one rule block.
 Any identifier can be a variant; it matches as soon as the control's `StyleClass` property contains the corresponding token
 (space-separated, several allowed). The "variants" columns above list only what **the built-in theme actually defines**:
 
-- The button family's `.primary` / `.danger` / `.ghost`;
+- The button family's `.primary` / `.danger` / `.ghost`, and `TyButton`'s `.about-link` (given to its link buttons by the About dialog, §3.12);
 - `TyCaptionButton`'s `.close` / `.min` / `.max` (assigned to the three title bar buttons automatically by the form chrome);
 - `TyTag`'s `.accent` / `.danger`;
 - The `.info` / `.success` / `.warning` / `.error` of `TyAlert` / `TyNotification`:
