@@ -126,7 +126,8 @@ end;
 
 - 只改内置行时，也可用 `LV.Items.BeginUpdate` / `LV.Items.EndUpdate`。增删、移动后，焦点和选择跟随仍在集合中的行。逐行的 `OnInsert` 和 `OnDeletion` 仍立即触发，删除回调中仍能读取 `Items[AIndex].Data`。
 - 只改分组时，可以用 `LV.Groups.BeginUpdate` / `LV.Groups.EndUpdate`。批量改列请用控件级的 `LV.BeginUpdate`。单独使用 `LV.Columns.BeginUpdate` 会暂存列位置和宽度设置，表头仍可能多次请求重绘。
-- 批量期间主动绘制或做命中测试时，控件会按当前数据提前计算显示顺序和布局。
+- 批量期间主动绘制或做命中测试时，控件会按当前数据提前计算显示顺序和布局。正在编辑的单元格不受影响，编辑框跟着自己的行走；有排序列时，到最外层 `EndUpdate` 才像批量之外的排序一样提交编辑。
+- 批量期间读 `Selected[i]`、`ItemIndex` 或用 `GetNextSelected` 遍历选中项，开销和批量之外一样。
 
 ---
 
