@@ -212,6 +212,7 @@ const
   RuleStyle = 'background: var(--border); border-width: 0; border-radius: 0; padding: 0;';
   MidDot = ' '#$C2#$B7' ';
   BackMark = #$E2#$80#$B9;          // a single left-pointing angle quotation mark
+  BackMarkRTL = #$E2#$80#$BA;       // ... and the right-pointing one, the way back right to left
   { A page of a long text is never shorter than this, for a few lines of it (96-PPI px). }
   PageMinHeight = 240;
 
@@ -459,10 +460,18 @@ var
     Result := UTF8Copy(AText, 1, head) + Dots + UTF8Copy(AText, n - (ACount - head) + 1, ACount - head);
   end;
 
+  function Fits(const S: string): Boolean;
+  var
+    w: Integer;
+  begin
+    w := APainter.MeasureText(S, AFontName, AFontSize, AWeight).cx;
+    Result := w <= AWidth;
+  end;
+
 begin
   Result := '';
   if (AText = '') or (AWidth <= 0) then Exit;
-  if APainter.MeasureText(AText, AFontName, AFontSize, AWeight).cx <= AWidth then
+  if Fits(AText) then
     Exit(AText);
   n := UTF8Length(AText);
   lo := 0;
@@ -471,7 +480,7 @@ begin
   begin
     k := (lo + hi) div 2;
     s := Keep(k);
-    if APainter.MeasureText(s, AFontName, AFontSize, AWeight).cx <= AWidth then
+    if Fits(s) then
     begin
       Result := s;
       lo := k + 1;
@@ -878,6 +887,11 @@ begin
   pad := Px(TyDlgPad);
   gap := LayoutMetric('--pad-control', 4);
   vpad := LayoutMetric('--pad-container', 8);
+  { The mark points the way back: left, or right where the text reads right to left. }
+  if IsRightToLeft then
+    FBackButton.Caption := BackMarkRTL + ' ' + rsDlgAboutBack
+  else
+    FBackButton.Caption := BackMark + ' ' + rsDlgAboutBack;
   w := 0;
   h := 0;
   FBackButton.InvalidatePreferredSize;
@@ -1206,10 +1220,12 @@ end;
 procedure TTyAboutForm.KeyDown(var Key: Word; Shift: TShiftState);
 var y: Integer;
 begin
-  { On a page, Backspace and Alt+Left go back, as in a browser. Esc still closes. }
+  { On a page, Backspace and Alt+Left go back, as in a browser; right to left, Alt+Right too,
+    the way the Back mark points there. Esc still closes. }
   if FShowing >= 0 then
   begin
-    if ((Key = VK_BACK) and (Shift = [])) or ((Key = VK_LEFT) and (Shift = [ssAlt])) then
+    if ((Key = VK_BACK) and (Shift = [])) or
+      ((Shift = [ssAlt]) and ((Key = VK_LEFT) or ((Key = VK_RIGHT) and IsRightToLeft))) then
     begin
       ShowPage(-1);
       Key := 0;

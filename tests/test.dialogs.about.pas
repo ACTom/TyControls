@@ -2,6 +2,7 @@ unit test.dialogs.about;
 {$mode objfpc}{$H+}
 interface
 uses Classes, SysUtils, Graphics, Controls, Forms, LCLType, fpcunit, testregistry,
+  BGRABitmap, BGRABitmapTypes, test.devicescale.support, test.dpi.support,
   tyControls.Base, tyControls.Button, tyControls.Controller, tyControls.Dialogs.About,
   tyControls.Image, tyControls.Memo, tyControls.Panel, tyControls.ScrollBox,
   tyControls.ScrollContent, tyControls.StrConsts, tyControls.TyLabel, tyControls.Types;
@@ -47,6 +48,7 @@ type
     procedure TestPageHeaderIsOneLine;
     procedure TestPageTextHasNoFrame;
     procedure TestTheWindowIsAsTallAsThePage;
+    procedure TestAtHighPPI;
   end;
 implementation
 
@@ -866,6 +868,7 @@ end;
 procedure TAboutDialogTest.TestRightToLeftBackIsAtTheStart;
 var d: TTyAboutForm;
     back, title: TRect;
+    key: Word;
 begin
   d := TyBuildAboutDialog('', FullInfo);
   try
@@ -875,12 +878,20 @@ begin
     title := FormRect(FindLabel(d, rsDlgAboutCredits), d);
     AssertTrue(Format('right to left, Back is on the right of the title: %d, %d',
       [back.Left, title.Left]), back.Left > title.Left);
+    AssertEquals('right to left, its mark points right, the way back there',
+      #$E2#$80#$BA, Copy(FindBack(d).Caption, 1, 3));
+    key := VK_RIGHT;
+    TAboutFormAccess(d).KeyDown(key, [ssAlt]);
+    AssertEquals('right to left, Alt+Right goes back too', -1, d.ShowingPage);
     d.BiDiMode := bdLeftToRight;
-    FindBack(d).Click;
     OpenCredits(d);
     back := FormRect(FindBack(d), d);
     title := FormRect(FindLabel(d, rsDlgAboutCredits), d);
     AssertTrue('left to right, on its left', back.Left < title.Left);
+    AssertEquals('left to right, its mark points left', #$E2#$80#$B9, Copy(FindBack(d).Caption, 1, 3));
+    key := VK_RIGHT;
+    TAboutFormAccess(d).KeyDown(key, [ssAlt]);
+    AssertEquals('left to right, Alt+Right is not back', 1, d.ShowingPage);
   finally d.Free; end;
 end;
 
@@ -966,6 +977,65 @@ begin
     AssertTrue(Format('without the description too: %d, %d', [page.ContentHeight, page.ClientHeight]),
       Abs(page.ClientHeight - page.ContentHeight) <= 1);
   finally d.Free; end;
+end;
+
+{ On a 144- and a 192-PPI screen the page is laid out in that screen's pixels: as wide as
+  --about-width there, the window exactly as tall as the page, and a row's icon as much larger as
+  the text beside it, inside its box. }
+procedure TAboutDialogTest.TestAtHighPPI;
+var
+  saveScreen: Integer;
+  saveScaled: Boolean;
+  ppi: Integer;
+
+  procedure Check(APPI: Integer);
+  var d: TTyAboutForm;
+      info: TTyAboutInfo;
+      page: TTyScrollBox;
+      b: TBGRABitmap;
+      x, y, lo, hi: Integer;
+      p: TBGRAPixel;
+  begin
+    TyTestSimulateScreen(APPI);
+    info := FullInfo;
+    d := TyBuildAboutDialog('', info);
+    try
+      AssertEquals('precondition: the dialog is at the screen''s PPI', APPI, d.Font.PixelsPerInch);
+      page := FindPage(d);
+      AssertTrue(Format('%d PPI: the page (%d) fills the content (%d)',
+        [APPI, page.ContentHeight, page.ClientHeight]), Abs(page.ClientHeight - page.ContentHeight) <= 1);
+      AssertEquals(Format('%d PPI: the page is --about-width wide', [APPI]),
+        d.Px(TyDefaultController.Metric('--about-width', 0)), FindLabel(d, info.Description).Width);
+      b := TyPaintOwnSurface(FindRow(d, rsDlgAboutWebsite), 1);
+      try
+        lo := MaxInt;
+        hi := -1;
+        for y := 0 to b.Height - 1 do
+          for x := 0 to d.Px(34) - 1 do
+          begin
+            p := b.GetPixel(x, y);
+            if (255 - p.red) + (255 - p.green) + (255 - p.blue) > 60 then
+            begin
+              if x < lo then lo := x;
+              if x + 1 > hi then hi := x + 1;
+            end;
+          end;
+        AssertTrue(Format('%d PPI: the globe is %d px wide, for a 16-px box scaled (%d)',
+          [APPI, hi - lo, d.Px(16)]), (hi - lo >= d.Px(14)) and (hi - lo <= d.Px(16)));
+      finally b.Free; end;
+    finally d.Free; end;
+  end;
+
+begin
+  saveScreen := TyTestScreenPPI;
+  saveScaled := Application.Scaled;
+  Application.Scaled := False;
+  try
+    for ppi in [144, 192] do Check(ppi);
+  finally
+    Application.Scaled := saveScaled;
+    TyTestSimulateScreen(saveScreen);
+  end;
 end;
 
 initialization
