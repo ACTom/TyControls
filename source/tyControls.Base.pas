@@ -536,8 +536,11 @@ type
     { CurrentStyle as it would be in AStates: the theme, this control's font, StyleOverride
       (#113). For a control whose parts are drawn with its OWN type key in states of their own
       -- a segment, a button in a group -- so that the font and every StyleOverride
-      declaration reach each part as they reach the control. }
-    function StyleInState(const AStates: TTyStateSet): TTyStyleSet;
+      declaration reach each part as they reach the control. AExtraClass is a class the
+      control is in for the moment, after StyleClass and any on-titlebar: a theme rule
+      written for it (`TyKey.class:state`) applies on top of the plain ones (#324). }
+    function StyleInState(const AStates: TTyStateSet;
+      const AExtraClass: string = ''): TTyStyleSet;
     { The style a PART of this control draws its text with (#113): AKey's own theme rule -- a
       list row, a cell, a tab, a header section -- with this control's font and StyleOverride's
       text declarations (font-family, font-size, font-weight, color) laid over it, by
@@ -3282,12 +3285,17 @@ begin
   Result := StyleInState(CurrentStates);
 end;
 
-function TTyCustomControl.StyleInState(const AStates: TTyStateSet): TTyStyleSet;
+function TTyCustomControl.StyleInState(const AStates: TTyStateSet;
+  const AExtraClass: string): TTyStyleSet;
 var
   model: TTyStyleModel;
+  cls: string;
 begin
   model := ActiveController.Model;
-  Result := model.ResolveStyle(GetStyleTypeKey, TyStyleClassFor(Self, FStyleClass), AStates);
+  cls := TyStyleClassFor(Self, FStyleClass);
+  if AExtraClass <> '' then
+    if cls = '' then cls := AExtraClass else cls := cls + ' ' + AExtraClass;
+  Result := model.ResolveStyle(GetStyleTypeKey, cls, AStates);
   TyApplyControlFont(Result, Self, AStates);   // #92, #112
   // A9 layer 2: overlay the per-instance override last. Recompute only when stale —
   // the override text changed or the theme version bumped (so var(--...) re-binds).
