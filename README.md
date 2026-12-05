@@ -123,7 +123,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | 控件 | 说明 |
 |---|---|
 | `TTyEdit` | 单行文本框:选区、剪贴板、词级导航 |
-| [`TTyLabeledEdit`](docs/controls/labelededit.md) | 带标签的单行文本框，标签可放在上、下、左、右四侧 |
+| `TTyLabeledEdit` | 带标签的单行文本框，标签可放在上、下、左、右四侧 |
 | `TTyMemo` | 多行文本框 |
 | `TTyRichEdit` | 富文本编辑：RTF 和纯文本、格式、列表、表格(选中单元格、拖列宽行高、底色、边框、表格属性)、图片、链接和书签，100 MB 的文件也不卡；也能当展示页用——用 `TTyRichBuilder` 在代码里搭首页、帮助页 |
 | `TTyRichEditRuler` | 富文本的标尺：缩进和制表位，可以拖动 |
