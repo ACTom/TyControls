@@ -34,8 +34,9 @@ type
     F: TSplitForm;
     L, R: TPanel;
     A, B: TSplitBar;
-    Asked: Integer;
+    Asked, OtherAsked: Integer;
     procedure RefuseClose(Sender: TObject; var CanClose: Boolean);
+    procedure RefuseOtherClose(Sender: TObject; var CanClose: Boolean);
     procedure MakeIcon;
     procedure Mac;
   protected
@@ -49,6 +50,8 @@ type
     procedure MovingPrimaryToAnotherFormReleasesTheOldOne;
     procedure MovingTheContainingPanelTransfersOnlyOnce;
     procedure AnOrdinaryFormCannotKeepAnotherWindowsActions;
+    procedure AMovedBarsCloseButtonClosesTheFormItIsOnNow;
+    procedure AShownBarIsLetGoAsItsPanelMoves;
     procedure DeletingPrimaryReleasesSecondaries;
     procedure SecondaryUsesWindowMenuAtItsOwnCoordinates;
     procedure ACustomMenuAndHostControlsKeepTheirInput;
@@ -134,6 +137,7 @@ begin
   F.TitleBar := B;
   F.OnCloseQuery := @RefuseClose;
   Asked := 0;
+  OtherAsked := 0;
 end;
 
 procedure TSecondaryTitleBarTest.TearDown;
@@ -146,6 +150,21 @@ procedure TSecondaryTitleBarTest.RefuseClose(Sender: TObject; var CanClose: Bool
 begin
   Inc(Asked);
   CanClose := False;
+end;
+
+procedure TSecondaryTitleBarTest.RefuseOtherClose(Sender: TObject; var CanClose: Boolean);
+begin
+  Inc(OtherAsked);
+  CanClose := False;
+end;
+
+type
+  TCaptionButtonAccess = class(TTyCaptionButton);
+
+{ What a click on a caption button runs (TControl.Click, which the button overrides). }
+procedure ClickButton(AButton: TTyCaptionButton);
+begin
+  TCaptionButtonAccess(AButton).Click;
 end;
 
 procedure TSecondaryTitleBarTest.MakeIcon;
@@ -299,6 +318,56 @@ begin
     AssertTrue(rejected);
   finally
     plain.Free;
+  end;
+end;
+
+procedure TSecondaryTitleBarTest.AMovedBarsCloseButtonClosesTheFormItIsOnNow;
+var
+  other: TSplitForm;
+begin
+  // #328. Red if the panel holding F's title bar moves to another form and the bar's close
+  // button still closes F: F let go of the bar only at the bar's next layout, and an ancestor's
+  // move reaches no method of the bar's. Nothing here has a window, so no layout runs.
+  other := TSplitForm.CreateNew(nil);
+  try
+    other.OnCloseQuery := @RefuseOtherClose;
+    R.Parent := other;
+    ClickButton(B.CloseButton);
+    AssertEquals('the form the bar came from is not asked to close', 0, Asked);
+    AssertEquals('the form it is on now is', 1, OtherAsked);
+    AssertTrue('F let go of it', F.TitleBar = nil);
+    AssertTrue('and the form it is on now took it', other.TitleBar = B);
+    ClickButton(B.MaxButton);
+    AssertFalse('the max button: not F''s window', F.Engine.Maximized);
+    AssertTrue('but the one it is on now', other.Engine.Maximized);
+  finally
+    other.Free;
+  end;
+end;
+
+procedure TSecondaryTitleBarTest.AShownBarIsLetGoAsItsPanelMoves;
+var
+  other: TSplitForm;
+begin
+  // #328. Red if a bar on shown forms, let go by F as its windows are made again under the new
+  // form (the LCL destroys a moved control's windows and makes them again in the new place, and
+  // the bar lays itself out then), is left without a form to act on: the new form, which has no
+  // bar of its own, takes it.
+  other := TSplitForm.CreateNew(nil);
+  try
+    other.SetBounds(100, 100, 600, 400);
+    F.Show;
+    other.Show;
+    Application.ProcessMessages;
+    AssertTrue('setup: the bar has a window', B.HandleAllocated);
+    R.Parent := other;
+    AssertTrue('the bar''s window is made again under the new form', B.HandleAllocated);
+    AssertTrue('F let go of it at once', F.TitleBar = nil);
+    AssertTrue('the form it is on now took it', other.TitleBar = B);
+  finally
+    other.Free;
+    F.Hide;
+    Application.ProcessMessages;
   end;
 end;
 

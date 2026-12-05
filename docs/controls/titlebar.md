@@ -6,6 +6,8 @@
 
 `TTyTitleBar` 可以放在窗体或嵌套面板中。使用 Lazarus 设计器或代码设置 `TTyForm.TitleBar`，选择负责窗口操作的主标题栏。新建窗体时，第一条放到窗体上的栏会自动关联，之后可随时改选。
 
+主标题栏（或装着它的面板）挪到另一个窗体上后，它的按钮作用于它现在所在的窗口，不再作用于原窗体：新窗体还没有主栏时，这条栏就成为新窗体的主栏；新窗体已有主栏时，它按 `AutoSecondary` 成为辅助栏或保持独立；挪到普通 `TForm` 上则保持独立。
+
 ### 左右分栏与辅助标题栏
 
 在左右面板顶部各放一个 `TTyTitleBar`，中间用 `TTySplitter` 分隔。将窗体的 `TitleBar` 指向始终可见的那一条。另一条自动成为辅助栏。参见 [Splitter 示例](../../examples/classic/splitter/umain.lfm)。
