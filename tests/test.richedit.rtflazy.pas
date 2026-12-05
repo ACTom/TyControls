@@ -1645,7 +1645,7 @@ var
 
   function Find(const AHay: TBytes; AFrom: Int64; const ANeedle: TBytes; ANeedleAt, ACount: Int64): Int64;
   var
-    p: Int64;
+    p: SizeInt;
   begin
     for p := AFrom to Int64(Length(AHay)) - ACount do
       if (AHay[p] = ANeedle[ANeedleAt]) and CompareMem(@AHay[p], @ANeedle[ANeedleAt], ACount) then

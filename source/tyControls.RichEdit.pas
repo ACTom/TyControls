@@ -5861,7 +5861,7 @@ end;
 function TTyCustomRichEdit.ObjectAt(X, Y: Integer; APos: TTyRichPos): TTyRichPos;
 var
   t: TTyRichText;
-  k: Integer;
+  k, offset: Integer;
   q, start: TTyRichPos;
   area, r0, r1: TRect;
   vx, vy: Int64;
@@ -5873,8 +5873,9 @@ begin
   vx := (Int64(X) - area.Left) * FScale + FScrollX;
   vy := (Int64(Y) - area.Top) * FScale;
   // the hit test gives an object's nearer edge: the object after it or the one before
-  for q := APos downto APos - 1 do
+  for offset := 0 to 1 do
   begin
+    q := APos - offset;
     if (q < 0) or (q >= t.Length) then Continue;
     k := HeldBlockOf(q);
     if k < 0 then Continue;
@@ -7015,7 +7016,7 @@ function TTyCustomRichEdit.CharBoxAt(X, Y: Integer): TTyRichPos;
 var
   t: TTyRichText;
   q, c, start: TTyRichPos;
-  k, p: Integer;
+  k, p, offset: Integer;
   area, r0, r1: TRect;
   vx, vy: Int64;
   L: TTyBlockLayout;
@@ -7029,8 +7030,9 @@ begin
   vx := (Int64(X) - area.Left) * FScale + FScrollX;
   vy := (Int64(Y) - area.Top) * FScale;
   // the hit test gives a character's nearer edge: the character after it or the one before
-  for c := q downto q - 1 do
+  for offset := 0 to 1 do
   begin
+    c := q - offset;
     if (c < 0) or (c >= t.Length) then Continue;
     p := t.ParaOfPos(c);
     // (a paragraph's end is no character to be on)
@@ -10582,7 +10584,8 @@ function TyRichMakePicture(const ABytes: TBytes; AKind: TTyRichImageKind;
   AMaxWidthTwips: Integer; out APicture: TTyRichPicture): TTyRichPictureMade;
 var
   w, h, xppm, yppm, base, hs, i, len, bits, comp, used, entry, masks, pal, need, off: Int64;
-  tag, typ, cnt, ifd, e, dirs, dw, dh: Int64;
+  tag, typ, cnt, ifd, dirs, dw, dh: Int64;
+  e: Integer; // TIFF directory entry counts are 16-bit.
   le: Boolean;
   seen: TBits;
   entries: Int64;

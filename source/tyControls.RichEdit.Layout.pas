@@ -3087,11 +3087,15 @@ begin
     Word has it (a collapsed bookmark stays before what is typed) }
   lo := rs;
   hi := re;
-  for c := rs to re - 1 do
+  c := rs;
+  while c < re do
+  begin
     case UnseenKind(c) of
       2: if c < hi then hi := c;
       3, 4: lo := c + 1;
     end;
+    Inc(c);
+  end;
   if lo <= hi then Result := lo else Result := rs;
 end;
 

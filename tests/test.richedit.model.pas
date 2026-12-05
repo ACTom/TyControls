@@ -95,6 +95,7 @@ type
     procedure TestPlainParagraphsAllocateNothing;
     procedure TestRunsFollowEditsInsideTheParagraph;
     procedure TestObjectIsOneCharacter;
+    procedure TestParagraphStartPast32BitRange;
     procedure TestCharFormatChangesOnlyTheMaskedFields;
     procedure TestRevertGivesBackRunsFormatsAndObjects;
     procedure TestLoaderParsesOnlyWhatIsAsked;
@@ -797,6 +798,30 @@ begin
     d.Free;
   end;
   AssertEquals('the document frees its objects', 0, TCountedOpaque.Live);
+end;
+
+procedure TTyRichModelTest.TestParagraphStartPast32BitRange;
+var
+  d: TDocAccess;
+  prefix: TTyRichPieces;
+  p: TTyRichPos;
+  i: Integer;
+begin
+  // Share the plain paragraph's bytes to place the last paragraph at 2^31.
+  d := NewDoc(StringOfChar('a', (1 shl 20) - 1) + #10 + 'x');
+  try
+    prefix := d.Text.PieceSnapshot(0, d.Text.ParaStart(1));
+    for i := 1 to 2047 do d.Text.RestorePieces(0, prefix);
+    p := d.Text.ParaStart(d.Text.ParaCount - 1);
+    AssertEquals(Int64(1) shl 31, p);
+    d.InsertObject(p, TTyRichBookmarkMark.CreateNew(rbmStart, 'm')).Free;
+    d.InsertObject(p + 1, TTyRichBookmarkMark.CreateNew(rbmEnd, 'm')).Free;
+    AssertTrue('before the marks', d.AtParaStart(p));
+    AssertTrue('after both zero-width marks', d.AtParaStart(p + 2));
+    AssertFalse('after the visible character', d.AtParaStart(p + 3));
+  finally
+    d.Free;
+  end;
 end;
 
 procedure TTyRichModelTest.TestCharFormatChangesOnlyTheMaskedFields;

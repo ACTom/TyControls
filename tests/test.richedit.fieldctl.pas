@@ -479,10 +479,12 @@ begin
   if rs = re then Exit(APos);
   lo := rs;
   hi := re;
-  for c := rs to re - 1 do
+  c := rs;
+  while c < re do
   begin
     if IsClose(c) or (Doc.ObjectAt(c) is TTyRichBookmarkMark) then lo := c + 1;
     if IsOpen(c) and (c < hi) then hi := c;
+    Inc(c);
   end;
   if lo <= hi then Result := lo else Result := rs;
 end;
@@ -490,11 +492,16 @@ end;
 { What a person sees between two places: the characters with a width (a paragraph's end one). }
 function TTyRichFieldControlTest.Seen(AFrom, ATo: TTyRichPos): Integer;
 var
-  c: TTyRichPos;
+  c, stop: TTyRichPos;
 begin
   Result := 0;
-  for c := Math.Min(AFrom, ATo) to Math.Max(AFrom, ATo) - 1 do
+  c := Math.Min(AFrom, ATo);
+  stop := Math.Max(AFrom, ATo);
+  while c < stop do
+  begin
     if not Unseen(c) then Inc(Result);
+    Inc(c);
+  end;
 end;
 
 { A client point on character AChar: AThird of its width in (1 its left part, 2 its right). }
@@ -1686,7 +1693,8 @@ var
 
   procedure CheckAll(const ADoc: string; AInWord: Boolean);
   var
-    q, m: TTyRichPos;
+    q: TTyRichPos;
+    m: SizeInt;
     t0: Integer;
   begin
     for m := 0 to Doc.Text.Length - 1 do
@@ -1829,7 +1837,7 @@ var
 
   procedure Collect;
   var
-    p: TTyRichPos;
+    p: SizeInt;
     t, a, b: Integer;
   begin
     tops := nil;
@@ -2281,7 +2289,8 @@ procedure TTyRichFieldControlTest.TestALinkOverTwoParagraphsEndsAtItsClose;
 var
   url: string;
   p: TPoint;
-  q, c: TTyRichPos;
+  q: SizeInt;
+  c: TTyRichPos;
 begin
   Load(Rtf(Head + 'x {|field{|*|fldinst HYPERLINK "http://two.test/"}{|fldrslt one|par two}} tail|par}'));
   FRich.ReadOnly := True;

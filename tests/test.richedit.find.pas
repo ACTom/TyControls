@@ -438,7 +438,7 @@ var
   i, j: Integer;
   w: UTF8String;
   want: string;
-  k, g, e: Int64;
+  k, g, e: SizeInt;
   phrases: Integer;
 begin
   phrases := 0;

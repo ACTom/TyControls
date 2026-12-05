@@ -5537,7 +5537,7 @@ var
   lo: TTyRichLayouter;
   L, R: TTyBlockLayout;
   i, len: Integer;
-  p: TTyRichPos;
+  p: SizeInt;
   rc: TRect;
 begin
   d := NewDoc('Hello wide world of words');
@@ -5584,7 +5584,7 @@ var
   d, e, e2: TTyRichDocument;
   lo: TTyRichLayouter;
   RR, RE, RR2, RE2: TTyBlockLayout;
-  p: TTyRichPos;
+  p: SizeInt;
   rc: TRect;
   h0: Integer;
 

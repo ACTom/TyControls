@@ -195,7 +195,7 @@ end;
 
 function IndexOfStr(const AHay: TBytes; const ANeedle: RawByteString; AFrom: Int64 = 0): Int64;
 var
-  i: Int64;
+  i: SizeInt;
 begin
   if ANeedle = '' then Exit(-1);
   for i := AFrom to Int64(Length(AHay)) - Length(ANeedle) do

@@ -1385,7 +1385,7 @@ var
   p: TPoint;
   file0, s: RawByteString;
   d: TTyRichDocument;
-  k: TTyRichPos;
+  k: SizeInt;
 begin
   LoadText('first line'#13#10'abcd');
   pic := TTyRichPicture.Create(rpfPng, PngOf(40, 30), 600, 450);
@@ -1689,9 +1689,9 @@ begin
       [moved, d.HistoryBytes]));
     AssertTrue(Format('the move''s step holds %d bytes', [d.HistoryBytes]),
       d.HistoryBytes < moved div 3);
-    { (and it counts what it holds: the pieces of the paragraphs moved, which the delete and
-      the fragment share - 24 bytes a paragraph -, and a value's place for each, 17) }
-    AssertTrue('the step counts its pieces and its parts', d.HistoryBytes >= 1000 * (24 + 17));
+    // Each paragraph has a shared piece, a value pointer, a length and an ownership flag.
+    AssertTrue('the step counts its pieces and its parts', d.HistoryBytes >=
+      1000 * (SizeOf(TTyRichPiece) + SizeOf(Pointer) + SizeOf(Int64) + SizeOf(Boolean)));
     added := t.AddedBytes;
     AssertTrue('a copy', d.Execute(TTyRichCopy.Create(t.ParaStart(10), t.ParaStart(1010) -
       t.ParaStart(10), t.Length)));

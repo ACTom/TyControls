@@ -1188,7 +1188,7 @@ end;
 procedure TTyRichObjectsTest.TestNoHandlesWhereNothingCanBeResized;
 var
   cmd: TTyRichResizeObject;
-  k: TTyRichPos;
+  k: SizeInt;
   p: TTyRichPos;
   rs: TTyRichHandleRects;
   got: TTyRichHandle;
@@ -1311,7 +1311,8 @@ end;
 procedure TTyRichObjectsTest.TestAPictureInACellAndAsTheOnlyContent;
 var
   rtf: RawByteString;
-  p, k: TTyRichPos;
+  p: TTyRichPos;
+  k: SizeInt;
   pic: TTyRichPicture;
   r: TRect;
   w, h: Integer;
@@ -1787,7 +1788,8 @@ var
   file0, saved: TBytes;
   jpg: TBytes;
   rtf, s: RawByteString;
-  p, k: TTyRichPos;
+  p: TTyRichPos;
+  k: SizeInt;
   pic: TTyRichPicture;
   d: TTyRichDocument;
   {$IFDEF WINDOWS}

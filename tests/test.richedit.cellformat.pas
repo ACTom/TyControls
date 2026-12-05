@@ -302,7 +302,7 @@ end;
 procedure TTyRichCellFormatTest.Snapshot;
 var
   t: TTyRichText;
-  p: TTyRichPos;
+  p: SizeInt;
   k: Integer;
 begin
   t := FRich.Document.Text;
@@ -364,7 +364,8 @@ procedure TTyRichCellFormatTest.CheckFormattedExactly(const AMsg: string;
 var
   t: TTyRichText;
   k: Integer;
-  p, ps: TTyRichPos;
+  p: SizeInt;
+  ps: TTyRichPos;
   f: TTyCharFormat;
   missed, changed: string;
 begin
@@ -393,7 +394,7 @@ end;
 procedure TTyRichCellFormatTest.CheckUnchanged(const AMsg: string);
 var
   t: TTyRichText;
-  p: TTyRichPos;
+  p: SizeInt;
   k: Integer;
 begin
   t := FRich.Document.Text;
@@ -475,7 +476,7 @@ var
   procedure Check(const AMsg, AFrom, ATo: string; const AInside, AOutside: array of string);
   var
     i, k, depth: Integer;
-    p: TTyRichPos;
+    p: SizeInt;
   begin
     FRich.SelStart := t.ParaStart(ParaOfText(AFrom)) + 2;
     FRich.SelLength := t.ParaStart(ParaOfText(ATo)) + 2 - FRich.SelStart;
@@ -715,7 +716,7 @@ end;
 procedure TTyRichCellFormatTest.TestTextInsideOneCellIsText;
 var
   s: TTyRichPos;
-  p: TTyRichPos;
+  p: SizeInt;
 begin
   MakePriceTable;
   Snapshot;
@@ -821,7 +822,7 @@ end;
 function TTyRichCellFormatTest.ExpectRows(R0, R1: Integer; AFrom, ATo: TTyRichPos): TBooleanDynArray;
 var
   t: TTyRichText;
-  p: TTyRichPos;
+  p: SizeInt;
   r, c: Integer;
 begin
   t := FRich.Document.Text;
@@ -837,7 +838,8 @@ procedure TTyRichCellFormatTest.CheckBoldExactly(const AMsg: string; const AExpe
 var
   t: TTyRichText;
   k: Integer;
-  p, ps: TTyRichPos;
+  p: SizeInt;
+  ps: TTyRichPos;
   missed, changed: string;
 begin
   t := FRich.Document.Text;
@@ -972,7 +974,7 @@ end;
 function TTyRichCellFormatTest.Ids: TIds;
 var
   t: TTyRichText;
-  p: TTyRichPos;
+  p: SizeInt;
   k: Integer;
 begin
   t := FRich.Document.Text;

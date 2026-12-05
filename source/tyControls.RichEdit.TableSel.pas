@@ -1115,10 +1115,12 @@ var
   p: TTyRichPos;
   o: TTyRichObject;
 begin
-  for p := AFrom to ATo - 1 do
+  p := AFrom;
+  while p < ATo do
   begin
     o := ADoc.ObjectAt(p);
     if not ((o is TTyRichBookmarkMark) or (o is TTyRichFieldMark)) then Exit(False);
+    Inc(p);
   end;
   Result := True;
 end;

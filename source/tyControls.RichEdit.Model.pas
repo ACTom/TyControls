@@ -5960,17 +5960,18 @@ end;
 
 function TTyRichDocument.AtParaStart(APos: TTyRichPos): Boolean;
 var
-  p, p0: TTyRichPos;
+  p: TTyRichPos;
   o: TTyRichObject;
 begin
   if (APos < 0) or (APos > FText.Length) then Exit(False);
-  p0 := FText.ParaStart(FText.ParaOfPos(APos));
+  p := FText.ParaStart(FText.ParaOfPos(APos));
   BeginRead;
   try
-    for p := p0 to APos - 1 do
+    while p < APos do
     begin
       o := ObjectAt(p);
       if not ((o is TTyRichBookmarkMark) or (o is TTyRichFieldMark)) then Exit(False);
+      Inc(p);
     end;
   finally
     EndRead;

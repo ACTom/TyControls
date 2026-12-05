@@ -869,12 +869,14 @@ var
   m: TTyRichObject;
 begin
   Result := 0;
-  for q := AFrom to ATo - 1 do
+  q := AFrom;
+  while q < ATo do
   begin
     m := ADoc.ObjectAt(q);
     if (m is TTyRichFieldMark) and (TTyRichFieldMark(m).Kind = rfmOpen) and
       (Copy(TyRichFieldInstruction(ADoc, TTyRichFieldMark(m)), 1, Length(APrefix)) = APrefix) then
       Inc(Result);
+    Inc(q);
   end;
 end;
 
@@ -919,12 +921,14 @@ var
     m: TTyRichObject;
   begin
     Result := 0;
-    for q := AOpen + 1 to AClose - 1 do
+    q := AOpen + 1;
+    while q < AClose do
     begin
       m := ADoc.ObjectAt(q);
       if (m is TTyRichFieldMark) and (TTyRichFieldMark(m).Kind = rfmOpen) and
         (ADoc.Text.ParaOfPos(q) = ADoc.Text.ParaOfPos(ADoc.FieldPartner(q))) then
         Inc(Result);
+      Inc(q);
     end;
   end;
 
@@ -1066,7 +1070,7 @@ procedure TTyRichFieldPasteTest.TestAFieldInsideOneMadeTheModelsOwnIsOwnedToo;
 var
   y: TFieldProbe;
   clip, saved: RawByteString;
-  q: TTyRichPos;
+  q: SizeInt;
   m: TTyRichObject;
   opens, owned: Integer;
   back: TTyRichDocument;

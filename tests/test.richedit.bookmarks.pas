@@ -644,7 +644,8 @@ end;
   them rests at one position, and a key's step passes them. }
 procedure TTyRichBookmarksTest.TestTheCaretNeverRestsBetweenBookmarkMarks;
 var
-  p, rest: TTyRichPos;
+  p: Integer;
+  start, rest: TTyRichPos;
 begin
   Load(Rtf(Head + 'ab{|*|bkmkstart m}{|*|bkmkend m}cd|par}'));
   FRich.SelStart := 2;
@@ -663,7 +664,7 @@ begin
   FRich.SelStart := rest;
   FRich.Press(VK_DELETE, []);
   AssertTrue('c went', TextOf(4, 1) = 'd');
-  AssertTrue('the bookmark stays', FRich.FindBookmark('m', p, rest));
+  AssertTrue('the bookmark stays', FRich.FindBookmark('m', start, rest));
 end;
 
 { A deletion that holds one end of a bookmark and not the other leaves both: the bookmark
