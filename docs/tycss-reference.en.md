@@ -647,7 +647,7 @@ controller's `StyleOverride`. Apart from the font size they are logical pixels a
 |---|---|---|
 | `--about-title-size` | `22px` | The font size of the application's name, in points like `font-size` (§5.9). |
 | `--about-icon-size` | `64px` | The side of the application's icon, no wider than the page. Without an icon it takes no room. |
-| `--about-width` | `420px` | The width of the page. On a screen too small for it the dialog is narrowed to the work area. |
+| `--about-width` | `420px` | The width of the page; the window adds the dialog's padding on both sides. On a screen too small for it the dialog is narrowed to the work area. |
 
 ```css
 /* A wider About dialog with a smaller name */

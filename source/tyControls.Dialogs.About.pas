@@ -1155,8 +1155,10 @@ begin
     desiredW := LayoutMetric('--about-width', 420);
     if workArea.Right > workArea.Left then
       desiredW := Min(desiredW, Max(Px(120), workArea.Right - workArea.Left - Px(4 * TyDlgPad)));
-    { A page of a long text keeps the main page's height: the window does not jump. }
-    desiredH := PositionPage(Max(1, desiredW - 2 * Px(TyDlgPad)));
+    { The page is desiredW wide: AutoSizeToContent gives the content area the dialog's padding
+      on both sides, and PositionContent insets the page by the same. A page of a long text
+      keeps the main page's height: the window does not jump. }
+    desiredH := PositionPage(Max(1, desiredW));
     if FShowing >= 0 then desiredH := Max(desiredH, Px(PageMinHeight));
     r := ContentRect;
     if workArea.Bottom > workArea.Top then
@@ -1166,6 +1168,10 @@ begin
       desiredH := Min(desiredH, Max(Px(48), maxHeight));
     end;
     AutoSizeToContent(desiredW, desiredH);
+    { AutoSizeToContent leaves room under the content; the page brings its own. }
+    r := ContentRect;
+    if r.Bottom - r.Top <> desiredH then
+      ClientHeight := ClientHeight + desiredH - (r.Bottom - r.Top);
     PositionContent;
     { A taller page after the window was placed. }
     if Visible and (workArea.Bottom > workArea.Top) then
