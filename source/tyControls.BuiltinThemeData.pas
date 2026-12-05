@@ -665,8 +665,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -675,7 +674,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { background: var(--surface); border-color: var(--border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -1281,8 +1279,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -1291,7 +1288,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { background: var(--surface); border-color: var(--border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -1512,8 +1508,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -1522,7 +1517,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -2123,8 +2117,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -2133,7 +2126,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -2444,8 +2436,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
     '  --listgroup-separator-height: 8px; --tool-rule-alpha: 50;' + LineEnding +
@@ -2453,7 +2444,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -2929,8 +2919,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -2939,7 +2928,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -3209,8 +3197,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -3219,7 +3206,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -3522,8 +3508,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -3532,7 +3517,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { background: var(--face); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -3880,8 +3864,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -3890,7 +3873,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -4190,8 +4172,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -4200,7 +4181,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -4453,8 +4433,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -4463,7 +4442,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { background: var(--tonal); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -4830,8 +4808,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -4840,7 +4817,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--line-field); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -5466,8 +5442,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -5476,7 +5451,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -5681,8 +5655,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -5691,7 +5664,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -5971,8 +5943,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -5981,7 +5952,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--button-border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -6291,8 +6261,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -6301,7 +6270,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +
@@ -6697,8 +6665,7 @@ begin
     '' + LineEnding +
     '/* Navigation and dialogs share the active palette in both modes. */' + LineEnding +
     ':root {' + LineEnding +
-    '  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;' + LineEnding +
-    '  --about-overview-height: 416px; --about-details-height: 288px;' + LineEnding +
+    '  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;' + LineEnding +
     '  --listgroup-header-height: 26px; --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;' + LineEnding +
@@ -6707,7 +6674,6 @@ begin
     '  --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
-    'TyButton.about-link { border-color: var(--btn-border); }' + LineEnding +
     'TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }' + LineEnding +
     'TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }' + LineEnding +
     '' + LineEnding +

@@ -321,8 +321,7 @@ TyBadge:disabled { opacity: var(--disabled-opacity); }
 
 /* Navigation and dialogs share the active palette in both modes. */
 :root {
-  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;
-  --about-overview-height: 416px; --about-details-height: 288px;
+  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;
   --listgroup-header-height: 26px; --listgroup-item-height: 24px;
   --listgroup-item-indent: 16px; --listgroup-item-inset: 6px;
   --listgroup-icon-size: 16px; --listgroup-icon-gap: 6px; --listgroup-chevron-size: 14px;
@@ -331,7 +330,6 @@ TyBadge:disabled { opacity: var(--disabled-opacity); }
   --popover-arrow-size: 8px; --popover-offset: 4px; --popover-title-gap: 6px;
 }
 
-TyButton.about-link { border-color: var(--border); }
 TyPopover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-container); font-size: var(--font-size-base); }
 TyPopoverTitle { color: var(--on-surface); font-size: var(--font-size-title); font-weight: var(--font-weight-bold); }
 
