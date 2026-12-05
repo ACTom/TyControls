@@ -245,4 +245,6 @@ TyTab { background: var(--surface-tab-rest); color: var(--on-surface); padding: 
 TyTab:hover { background: var(--surface-tab-hover); }
 TyTab:active { background: var(--surface); color: var(--accent); }
 TyTab:focus { border-color: var(--focus-ring); border-width: 1px; }
+/* With no visible active tab to carry the focus, the page frame takes it (#324). */
+TyPageControl.no-active-tab:focus { outline: 2px var(--focus-ring); }
 TyTabClose { background: var(--overlay-hover); border-radius: var(--radius); }

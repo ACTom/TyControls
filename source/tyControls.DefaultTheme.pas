@@ -918,6 +918,8 @@ begin
     'TyTab:hover  { background: var(--surface-tab-hover); }' + LineEnding +
     'TyTab:active { background: var(--surface); color: var(--accent); }' + LineEnding +
     'TyTab:focus  { border-color: var(--focus-ring); border-width: 1px; }' + LineEnding +
+    '/* With no visible active tab to carry the focus, the page frame takes it (#324). */' + LineEnding +
+    'TyPageControl.no-active-tab:focus { outline: 2px var(--focus-ring); }' + LineEnding +
     '' + LineEnding +
     '/* ── v1.9 controls ─────────────────────────────────────────────────────── */' + LineEnding +
     '' + LineEnding +

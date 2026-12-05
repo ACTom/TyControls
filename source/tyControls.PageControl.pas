@@ -5,6 +5,16 @@ uses
   Classes, SysUtils, Types, Controls,
   tyControls.Types, tyControls.Controller, tyControls.Base, tyControls.Painter,
   tyControls.TabStrip, tyControls.TabSheet;
+
+const
+  { #324. The class the page frame resolves in while no visible active tab can carry the
+    focus: TabHeight = 0, no pages, every tab hidden, no page selected, or the active tab
+    scrolled out of an overflowing strip. The focus is drawn on the active tab (TyTab:focus);
+    in these cases a theme marks it on the frame instead, with
+    `TyPageControl.no-active-tab:focus { ... }`. The built-in themes ring the frame in the
+    colour their tab marks focus with. }
+  TyPageNoActiveTabClass = 'no-active-tab';
+
 type
   { A TPageControl-faithful designer container: TTyTabSheet pages owned by the form,
     parented to the control, streamed via the default GetChildren (Owner=Root). The
@@ -30,6 +40,8 @@ type
     function  GetTabVisibleAt(AIndex: Integer): Boolean; override;
     function  ActiveTabHasFocus: Boolean; override;
     function  FrameOverlapsTabs: Boolean; override;
+    { TyPageNoActiveTabClass while no visible active tab can carry the focus (#324). }
+    function  PageFrameStyleClass: string; override;
     procedure DoImagesChanged; override;
     function  GetStyleTypeKey: string; override;
     procedure DoSelectTab(AIndex: Integer); override;
@@ -227,6 +239,16 @@ function TTyCustomPageControl.FrameOverlapsTabs: Boolean;
 begin
   // Keep the whole border and outline on the page, clear of the tab backgrounds.
   Result := False;
+end;
+
+function TTyCustomPageControl.PageFrameStyleClass: string;
+begin
+  Result := inherited PageFrameStyleClass;
+  if ActiveTabOnScreen then Exit;
+  if Result = '' then
+    Result := TyPageNoActiveTabClass
+  else
+    Result := Result + ' ' + TyPageNoActiveTabClass;
 end;
 
 function TTyCustomPageControl.ChromeFreeRect: TRect;
