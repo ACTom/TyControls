@@ -68,7 +68,7 @@ uses tyControls.ListGroupPanel;
 
 在默认设置下，缩进为零时子项和分隔线仍从 20px 开始。要与 14px 处的组标题对齐，可再加一行 `--listgroup-item-inset: 0px;`，这也会取消选中背景两侧的内缩。内置主题用 `--pad-group-header` 设置两级共用的内边距。要分别调整，可设置 `TyListGroupHeader` 和 `TyListGroupItem` 的 `padding`。
 
-`v3.0.4` 只从控制器读取这两个缩进变量。若主题生效而单个面板不生效，确认项目使用的是包含 `08711565`（3.0）或 `9ece5be7`（4.0）的源码，并重新编译控件包和项目。
+`v3.0.4` 只从控制器读取这两个缩进变量。若主题生效而单个面板不生效，说明控件包还是 3.0.5 之前（3.0 线）或 4.0 之前（4.0 线）的版本：升级后重新编译控件包和项目。
 
 选择 `tdModern` 时，`--pad-group-header` 为 `4px 20px`，`--listgroup-item-inset` 为 4px，`--listgroup-item-indent` 为 22px。此时标题从 20px 开始，子项和分隔线从 46px 开始。Ant Design 也随密度调整内边距。若要保留之前固定的 14px，可在控制器的 `StyleOverride` 中写 `:root { --pad-group-header: 0px 14px; }`。
 
