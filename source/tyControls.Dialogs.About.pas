@@ -3,7 +3,7 @@ unit tyControls.Dialogs.About;
 interface
 uses
   Classes, SysUtils, Graphics, Controls, Forms, Types,
-  tyControls.Types, tyControls.Painter,
+  tyControls.Types, tyControls.Painter, tyControls.Base,
   tyControls.Controller, tyControls.Dialogs, tyControls.Button, tyControls.Image,
   tyControls.Memo, tyControls.Panel, tyControls.ScrollBox, tyControls.ScrollContent,
   tyControls.TabSet, tyControls.TyLabel;
@@ -11,6 +11,42 @@ uses
 type
   { #332: the icons of the About dialog's rows -- five Lucide icons. aiNone draws nothing. }
   TTyAboutIcon = (aiNone, aiGlobe, aiHelp, aiBug, aiExternal, aiChevron);
+
+  { #332: one row of the About dialog -- a leading icon, the label, a muted value at the end
+    (shortened in the middle when it does not fit) and a trailing mark. It takes the focus by
+    Tab; Enter and Space click it as they click a button, and so does a click inside it. Right
+    to left mirrors the whole row. }
+  TTyAboutRow = class(TTyCustomControl)
+  private
+    FValue, FURL, FShownValue: string;
+    FIcon, FTrailing: TTyAboutIcon;
+    FKeyPress: Word;
+    procedure SetValue(const AValue: string);
+    procedure SetIcon(AValue: TTyAboutIcon);
+    procedure SetTrailing(AValue: TTyAboutIcon);
+    procedure SetURL(const AValue: string);
+  protected
+    function GetStyleTypeKey: string; override;
+    procedure Paint; override;
+    procedure TextChanged; override;
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    procedure KeyUp(var Key: Word; Shift: TShiftState); override;
+    procedure DoExit; override;
+    { The value as the last paint drew it: shortened in the middle when it did not fit. }
+    property ShownValue: string read FShownValue;
+  public
+    constructor Create(AOwner: TComponent); override;
+    property Caption;
+    { Drawn muted at the end of the row -- an address, a licence's name. Empty draws nothing. }
+    property Value: string read FValue write SetValue;
+    { At the reading start; aiNone leaves no room for one. }
+    property Icon: TTyAboutIcon read FIcon write SetIcon default aiNone;
+    { At the reading end: aiExternal for a link, aiChevron for a page further on. }
+    property Trailing: TTyAboutIcon read FTrailing write SetTrailing default aiNone;
+    { The whole address, shown as the row's hint. }
+    property URL: string read FURL write SetURL;
+    property OnClick;
+  end;
 
   { All fields are optional. A supplied graphic is copied when the form is built. }
   TTyAboutInfo = record
@@ -82,7 +118,8 @@ procedure TyShowAbout(const ATitle, AAppName, AVersion, ADescription,
 procedure TyShowAbout(const ATitle: string; const AInfo: TTyAboutInfo); overload;
 
 { #332: draws AIcon in AColor, filled, in the square centred in ARect -- in the painter's
-  coordinates, the control's pixels, like every other painter call. }
+  coordinates, the control's pixels, like every other painter call. A painter armed right to
+  left turns the chevron to point left. }
 procedure TyDrawAboutIcon(APainter: TTyPainter; AIcon: TTyAboutIcon; const ARect: TRect;
   AColor: TTyColor);
 
@@ -153,7 +190,7 @@ type
 implementation
 
 uses
-  Math, LCLIntf, LCLType, StdCtrls, BGRABitmapTypes, BGRACanvas2D,
+  Math, LCLIntf, LCLType, LazUTF8, StdCtrls, BGRABitmapTypes, BGRACanvas2D,
   tyControls.ColorMath, tyControls.StrConsts;
 
 const
@@ -327,18 +364,23 @@ const
 procedure TyDrawAboutIcon(APainter: TTyPainter; AIcon: TTyAboutIcon; const ARect: TRect;
   AColor: TTyColor);
 var
-  dev: TRect;
   side: Integer;
   ctx: TBGRACanvas2D;
 begin
   if (AIcon = aiNone) or (APainter = nil) then Exit;
-  dev := APainter.Dev(ARect);
-  side := Min(dev.Right - dev.Left, dev.Bottom - dev.Top);
+  side := Min(ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
   if side <= 0 then Exit;
+  { Canvas2D takes layout pixels: the painter has already scaled it to the device. }
   ctx := APainter.Bitmap.Canvas2D;
   ctx.save;
   try
-    ctx.translate((dev.Left + dev.Right - side) / 2, (dev.Top + dev.Bottom - side) / 2);
+    ctx.translate((ARect.Left + ARect.Right - side) / 2, (ARect.Top + ARect.Bottom - side) / 2);
+    { The chevron points the way a page further on lies: the way the text reads. }
+    if (AIcon = aiChevron) and APainter.RightToLeft then
+    begin
+      ctx.translate(side, 0);
+      ctx.scale(-1, 1);
+    end;
     ctx.scale(side / 24, side / 24);
     ctx.fillMode := fmWinding;
     ctx.fillStyle(TyColorToBGRA(AColor));
@@ -347,6 +389,212 @@ begin
     ctx.fill;
   finally
     ctx.restore;
+  end;
+end;
+
+{ AText in at most AWidth: whole when it fits, else its start and its end with an ellipsis
+  between -- an address keeps its host and its last part. Empty when not even the ellipsis
+  fits. Counted in characters, never cutting one in two. }
+function TyMiddleEllipsis(APainter: TTyPainter; const AText, AFontName: string;
+  AFontSize, AWeight, AWidth: Integer): string;
+const
+  Dots = #$E2#$80#$A6;
+var
+  n, lo, hi, k: Integer;
+  s: string;
+
+  function Keep(ACount: Integer): string;
+  var
+    head: Integer;
+  begin
+    head := (ACount + 1) div 2;
+    Result := UTF8Copy(AText, 1, head) + Dots + UTF8Copy(AText, n - (ACount - head) + 1, ACount - head);
+  end;
+
+begin
+  Result := '';
+  if (AText = '') or (AWidth <= 0) then Exit;
+  if APainter.MeasureText(AText, AFontName, AFontSize, AWeight).cx <= AWidth then
+    Exit(AText);
+  n := UTF8Length(AText);
+  lo := 0;
+  hi := n - 1;
+  while lo <= hi do
+  begin
+    k := (lo + hi) div 2;
+    s := Keep(k);
+    if APainter.MeasureText(s, AFontName, AFontSize, AWeight).cx <= AWidth then
+    begin
+      Result := s;
+      lo := k + 1;
+    end
+    else
+      hi := k - 1;
+  end;
+end;
+
+{ TTyAboutRow }
+
+constructor TTyAboutRow.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  TabStop := True;
+  StyleOverride := 'background: transparent; border-width: 0; padding: 0;';
+end;
+
+function TTyAboutRow.GetStyleTypeKey: string;
+begin
+  Result := 'TyPanel';
+end;
+
+procedure TTyAboutRow.SetValue(const AValue: string);
+begin
+  if FValue = AValue then Exit;
+  FValue := AValue;
+  Invalidate;
+end;
+
+procedure TTyAboutRow.SetIcon(AValue: TTyAboutIcon);
+begin
+  if FIcon = AValue then Exit;
+  FIcon := AValue;
+  Invalidate;
+end;
+
+procedure TTyAboutRow.SetTrailing(AValue: TTyAboutIcon);
+begin
+  if FTrailing = AValue then Exit;
+  FTrailing := AValue;
+  Invalidate;
+end;
+
+procedure TTyAboutRow.SetURL(const AValue: string);
+begin
+  FURL := AValue;
+  Hint := AValue;
+  ShowHint := AValue <> '';
+end;
+
+procedure TTyAboutRow.TextChanged;
+begin
+  inherited TextChanged;
+  Invalidate;
+end;
+
+procedure TTyAboutRow.KeyDown(var Key: Word; Shift: TShiftState);
+begin
+  if not IsEnabled then Exit;
+  inherited KeyDown(Key, Shift);
+  { As a button: held down it only waits, the key-up clicks. Enter is taken here, so the row
+    it clicks is the focused one, not the dialog's default button. }
+  if (Key = VK_SPACE) or (Key = VK_RETURN) then
+  begin
+    FKeyPress := Key;
+    Key := 0;
+  end;
+end;
+
+procedure TTyAboutRow.KeyUp(var Key: Word; Shift: TShiftState);
+begin
+  inherited KeyUp(Key, Shift);
+  if (Key <> 0) and (Key = FKeyPress) then
+  begin
+    FKeyPress := 0;
+    Key := 0;
+    Click;
+  end;
+end;
+
+procedure TTyAboutRow.DoExit;
+begin
+  FKeyPress := 0;
+  inherited DoExit;
+end;
+
+procedure TTyAboutRow.Paint;
+var
+  P: TTyPainter;
+  S, FrameS: TTyStyleSet;
+  full, lead, trail, lab, ring: TRect;
+  fill: TTyFill;
+  pad, gap, x, right, cy, side, fs, inset: Integer;
+  ink, muted: TTyColor;
+  rtl: Boolean;
+
+  { Laid out left to right; right to left, the same rectangle seen in a mirror. }
+  function Place(const R: TRect): TRect;
+  begin
+    if rtl then
+      Result := TyMirrorRectX(R, full.Right)
+    else
+      Result := R;
+  end;
+
+begin
+  rtl := IsRightToLeft;
+  P := TTyPainter.Create;
+  try
+    P.BeginPaint(Canvas, ClientRect, Font.PixelsPerInch, rtl);
+    S := CurrentStyle;
+    full := Rect(0, 0, ClientWidth, ClientHeight);
+    FrameS := S;
+    FrameS.Background := Default(TTyFill);
+    FrameS.BorderWidth := 0;
+    Exclude(FrameS.Present, tpOutline);
+    DrawFrame(P, full, FrameS);
+    if FPressed or FHover then
+    begin
+      fill := Default(TTyFill);
+      fill.Kind := tfkSolid;
+      if FPressed then
+        fill.Color := StyleColor('--surface-active', TyRGBA(0, 0, 0, 26))
+      else
+        fill.Color := StyleColor('--surface-hover', TyRGBA(0, 0, 0, 10));
+      P.FillBackground(full, fill, StyleMetric('--radius-sm', 3));
+    end;
+    ink := StyleColor('--on-surface', S.TextColor);
+    muted := StyleColor('--muted', ink);
+    pad := P.Scale(StyleMetric('--pad-card', 12));
+    gap := P.Scale(2 * StyleMetric('--pad-control', 4));
+    cy := full.Bottom div 2;
+    x := full.Left + pad;
+    right := full.Right - pad;
+    if FIcon <> aiNone then
+    begin
+      side := P.Scale(16);
+      lead := Rect(x, cy - side div 2, x + side, cy - side div 2 + side);
+      TyDrawAboutIcon(P, FIcon, Place(lead), ink);
+      x := lead.Right + gap;
+    end;
+    if FTrailing <> aiNone then
+    begin
+      side := P.Scale(14);
+      trail := Rect(right - side, cy - side div 2, right, cy - side div 2 + side);
+      TyDrawAboutIcon(P, FTrailing, Place(trail), muted);
+      right := trail.Left - gap;
+    end;
+    fs := ResolveFontSize(S);
+    if (Caption <> '') and (right > x) then
+    begin
+      lab := Rect(x, full.Top, Min(right,
+        x + P.MeasureText(Caption, S.FontName, fs, S.FontWeight).cx), full.Bottom);
+      P.DrawText(Place(lab), Caption, S.FontName, fs, S.FontWeight, ink, taLeftJustify,
+        tlCenter, True);
+      x := lab.Right + gap;
+    end;
+    FShownValue := TyMiddleEllipsis(P, FValue, S.FontName, fs, S.FontWeight, right - x);
+    if FShownValue <> '' then
+      P.DrawText(Place(Rect(x, full.Top, right, full.Bottom)), FShownValue, S.FontName, fs,
+        S.FontWeight, muted, taRightJustify, tlCenter, False);
+    if Focused then
+    begin
+      inset := P.Scale(2);
+      ring := Rect(full.Left + inset, full.Top + inset, full.Right - inset, full.Bottom - inset);
+      P.StrokeBorder(ring, StyleMetric('--radius-sm', 3), 1, StyleColor('--focus-ring', ink));
+    end;
+    P.EndPaint;
+  finally
+    P.Free;
   end;
 end;
 
