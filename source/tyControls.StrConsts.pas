@@ -129,6 +129,10 @@ resourcestring
   rsDlgAboutReleaseNotes = 'Release notes';
   rsDlgAboutCredits      = 'Credits';
   rsDlgAboutLicense      = 'License';
+  { #332: the version pill ("Version 3.0.5") and the way back from a page of the About
+    dialog. }
+  rsDlgAboutVersion      = 'Version %s';
+  rsDlgAboutBack         = 'Back';
 
   // --- Input-family dialogs (S2) — user-facing, translated ---
   rsDlgFolderPath      = 'Folder path (type or paste, then Enter)';

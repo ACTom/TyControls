@@ -1,24 +1,38 @@
 unit test.dialogs.about;
 {$mode objfpc}{$H+}
 interface
-uses Classes, SysUtils, Graphics, LCLType, fpcunit, testregistry,
+uses Classes, SysUtils, Graphics, Controls, Forms, LCLType, fpcunit, testregistry,
   tyControls.Base, tyControls.Button, tyControls.Controller, tyControls.Dialogs.About,
-  tyControls.Image, tyControls.Memo, tyControls.Panel, tyControls.ScrollBox,
-  tyControls.ScrollContent, tyControls.StrConsts, tyControls.TabSet, tyControls.TyLabel,
-  tyControls.Types;
+  tyControls.Image, tyControls.Panel, tyControls.ScrollBox, tyControls.ScrollContent,
+  tyControls.StrConsts, tyControls.TyLabel, tyControls.Types;
 type
-  { The About dialog's contract: every optional field (description / copyright / license /
-    homepage) becomes a body row ONLY when non-empty, so the dialog shrinks to what it has. }
+  { The About dialog's contract. RowCount keeps its 3.0.4 meaning: the description's lines,
+    the copyright, the license name and the homepage, each only when given.
+
+    #332: one centred page -- the icon, the name, the developer, a version pill, the
+    description, a group of link rows, a group of rows for the long texts and a footer. Every
+    field shows in its place when it is given and leaves no trace when it is not; the window is
+    as tall as its content, and only a page too tall for the screen scrolls, the button bar
+    outside it. }
   TAboutDialogTest = class(TTestCase)
   published
     procedure TestAllFieldsPresent;
     procedure TestHidesEmptyFields;
     procedure TestMultilineDescription;
     procedure TestDescriptionWrapsIntoMoreSpace;
-    procedure TestLongDescriptionKeepsDialogOnScreen;
+    procedure TestEveryFieldShowsInItsPlace;
+    procedure TestEmptyAndBlankFieldsLeaveNoTrace;
+    procedure TestVersionPrefixIsNotRepeated;
+    procedure TestLicenseWithoutTextGoesToTheFooter;
+    procedure TestLinkRowsOpenTheirAddresses;
     procedure TestHomepageHasKeyboardAction;
-    procedure TestDetailsUseAvailableSections;
-    procedure TestCompactSurfacesFollowTheForm;
+    procedure TestApplicationIconWhenNoneIsGiven;
+    procedure TestCentredOnOneAxis;
+    procedure TestCompactIsShorter;
+    procedure TestEverythingFitsAtModernDensity;
+    procedure TestLongDescriptionScrollsOnlyTheBody;
+    procedure TestLongNameWraps;
+    procedure TestThePageIsOneBackground;
     procedure TestAppIconIsCopied;
     procedure TestExplicitControllerThemesTheContent;
     procedure TestChangingControllerRebindsTheWindowAndContent;
@@ -28,6 +42,119 @@ implementation
 type
   TAboutFormAccess = class(TTyAboutForm) end;
   TAboutSurfaceAccess = class(TTyCustomControl) end;
+  TAboutRowAccess = class(TTyAboutRow) end;
+
+const
+  Dot = ' '#$C2#$B7' ';
+
+var
+  Opened: TStringList;
+
+function RecordURL(const AURL: string): Boolean;
+begin
+  Opened.Add(AURL);
+  Result := True;
+end;
+
+{ Every field, with the values the design was drawn with. }
+function FullInfo: TTyAboutInfo;
+begin
+  Result := Default(TTyAboutInfo);
+  Result.AppName := 'TyControls';
+  Result.Developer := 'ACTom';
+  Result.Version := '3.0.5';
+  Result.Build := '2026.12.05';
+  Result.Description := 'Cross-platform, skinnable controls for Lazarus.';
+  Result.Copyright := '(c) 2025-2026 ACTom';
+  Result.License := 'Modified LGPL';
+  Result.Homepage := 'https://github.com/ACTom/TyControls';
+  Result.SupportURL := 'https://github.com/ACTom/TyControls/discussions';
+  Result.IssueURL := 'https://github.com/ACTom/TyControls/issues';
+  Result.ReleaseNotes := '3.0.5: the About dialog shows release notes, credits and the license.';
+  Result.Credits := 'ACTom and the TyControls contributors';
+  Result.LicenseText := 'This library is free software; see COPYING.modifiedLGPL.txt.';
+end;
+
+function FindLabel(d: TTyAboutForm; const ACaption: string): TTyLabel;
+var i: Integer;
+begin
+  Result := nil;
+  for i := 0 to d.ComponentCount - 1 do
+    if (d.Components[i] is TTyLabel) and (TTyLabel(d.Components[i]).Caption = ACaption) then
+      Exit(TTyLabel(d.Components[i]));
+end;
+
+function VisibleLabels(d: TTyAboutForm): Integer;
+var i: Integer;
+begin
+  Result := 0;
+  for i := 0 to d.ComponentCount - 1 do
+    if (d.Components[i] is TTyLabel) and TTyLabel(d.Components[i]).Visible then Inc(Result);
+end;
+
+function FindRow(d: TTyAboutForm; const ACaption: string): TTyAboutRow;
+var i: Integer;
+begin
+  Result := nil;
+  for i := 0 to d.ComponentCount - 1 do
+    if (d.Components[i] is TTyAboutRow) and (TTyAboutRow(d.Components[i]).Caption = ACaption) then
+      Exit(TTyAboutRow(d.Components[i]));
+end;
+
+function FindPage(d: TTyAboutForm): TTyScrollBox;
+var i: Integer;
+begin
+  Result := nil;
+  for i := 0 to d.ComponentCount - 1 do
+    if d.Components[i] is TTyScrollBox then Exit(TTyScrollBox(d.Components[i]));
+end;
+
+function FindImage(d: TTyAboutForm): TTyImage;
+var i: Integer;
+begin
+  Result := nil;
+  for i := 0 to d.ComponentCount - 1 do
+    if d.Components[i] is TTyImage then Exit(TTyImage(d.Components[i]));
+end;
+
+{ The groups: the panels that hold rows. }
+function FindGroups(d: TTyAboutForm): TList;
+var i: Integer;
+begin
+  Result := TList.Create;
+  for i := 0 to d.ComponentCount - 1 do
+    if (d.Components[i] is TTyAboutRow) and (TControl(d.Components[i]).Parent is TTyPanel) and
+      (Result.IndexOf(TControl(d.Components[i]).Parent) < 0) then
+      Result.Add(TControl(d.Components[i]).Parent);
+end;
+
+function FormRect(AControl: TControl; d: TTyAboutForm): TRect;
+var p: TPoint;
+begin
+  p := AControl.ClientToParent(Point(0, 0), d);
+  Result := Rect(p.X, p.Y, p.X + AControl.Width, p.Y + AControl.Height);
+end;
+
+{ Where the button bar starts. Not the bar's Top: the align pass that puts it at the bottom
+  does not run on a form without a window. }
+function ButtonBarTop(d: TTyAboutForm): Integer;
+begin
+  Result := d.ContentRect.Bottom;
+end;
+
+{ The six rows, in the order they stand. }
+function RowCaption(AIndex: Integer): string;
+begin
+  case AIndex of
+    0: Result := rsDlgAboutWebsite;
+    1: Result := rsDlgAboutSupport;
+    2: Result := rsDlgAboutReportIssue;
+    3: Result := rsDlgAboutReleaseNotes;
+    4: Result := rsDlgAboutCredits;
+  else
+    Result := rsDlgAboutLicense;
+  end;
+end;
 
 procedure TAboutDialogTest.TestAllFieldsPresent;
 var d: TTyAboutForm;
@@ -78,147 +205,385 @@ begin
   finally d.Free; end;
 end;
 
-procedure TAboutDialogTest.TestLongDescriptionKeepsDialogOnScreen;
+procedure TAboutDialogTest.TestEveryFieldShowsInItsPlace;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    lab: TTyLabel;
+    row: TTyAboutRow;
+    i: Integer;
+begin
+  info := FullInfo;
+  d := TyBuildAboutDialog('', info);
+  try
+    lab := FindLabel(d, info.AppName);
+    AssertTrue('the name', (lab <> nil) and lab.Visible);
+    lab := FindLabel(d, info.Developer);
+    AssertTrue('the developer', (lab <> nil) and lab.Visible);
+    lab := FindLabel(d, Format(rsDlgAboutVersion, ['3.0.5']) + Dot + Format(rsDlgAboutBuild, ['2026.12.05']));
+    AssertTrue('the version and the build, in one pill', (lab <> nil) and lab.Visible);
+    lab := FindLabel(d, info.Description);
+    AssertTrue('the description', (lab <> nil) and lab.Visible);
+    lab := FindLabel(d, info.Copyright);
+    AssertTrue('the copyright, as the footer', (lab <> nil) and lab.Visible);
+    for i := 0 to 5 do
+    begin
+      row := FindRow(d, RowCaption(i));
+      AssertTrue('row ' + RowCaption(i), (row <> nil) and row.Visible);
+    end;
+    AssertEquals('the website row shows the address without its scheme',
+      'github.com/ACTom/TyControls', FindRow(d, rsDlgAboutWebsite).Value);
+    AssertEquals('the support row', 'github.com/ACTom/TyControls/discussions',
+      FindRow(d, rsDlgAboutSupport).Value);
+    AssertEquals('the issue row', 'github.com/ACTom/TyControls/issues',
+      FindRow(d, rsDlgAboutReportIssue).Value);
+    AssertEquals('the website row''s hint is the whole address', info.Homepage,
+      FindRow(d, rsDlgAboutWebsite).URL);
+    AssertEquals('the license row shows the license''s name', 'Modified LGPL',
+      FindRow(d, rsDlgAboutLicense).Value);
+    AssertEquals('a link row ends with the external mark', Ord(aiExternal),
+      Ord(FindRow(d, rsDlgAboutWebsite).Trailing));
+    AssertEquals('a long-text row ends with the chevron', Ord(aiChevron),
+      Ord(FindRow(d, rsDlgAboutCredits).Trailing));
+    AssertEquals('the website row starts with the globe', Ord(aiGlobe),
+      Ord(FindRow(d, rsDlgAboutWebsite).Icon));
+    AssertEquals('the support row with the question mark', Ord(aiHelp),
+      Ord(FindRow(d, rsDlgAboutSupport).Icon));
+    AssertEquals('the issue row with the bug', Ord(aiBug),
+      Ord(FindRow(d, rsDlgAboutReportIssue).Icon));
+    AssertEquals('only Close in the button bar', 1, d.ButtonCount);
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestEmptyAndBlankFieldsLeaveNoTrace;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    groups: TList;
+    i: Integer;
+begin
+  info := Default(TTyAboutInfo);
+  info.AppName := 'MyApp';
+  info.Version := '1.0';
+  info.Developer := '  ';
+  info.Description := #10;
+  info.Copyright := '  ';
+  info.Homepage := '  ';
+  info.SupportURL := #10;
+  info.ReleaseNotes := '  ';
+  info.Credits := #10;
+  info.LicenseText := ' ';
+  d := TyBuildAboutDialog('', info);
+  try
+    for i := 0 to 5 do
+      AssertFalse('no row ' + RowCaption(i), FindRow(d, RowCaption(i)).Visible);
+    groups := FindGroups(d);
+    try
+      AssertEquals('two groups exist', 2, groups.Count);
+      for i := 0 to groups.Count - 1 do
+        AssertFalse('an empty group is not shown', TControl(groups[i]).Visible);
+    finally groups.Free; end;
+    AssertEquals('only the name and the version', 2, VisibleLabels(d));
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestVersionPrefixIsNotRepeated;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    lab: TTyLabel;
+begin
+  info := Default(TTyAboutInfo);
+  info.AppName := 'MyApp';
+  info.Version := 'Version 3.0.5';
+  d := TyBuildAboutDialog('', info);
+  try
+    lab := FindLabel(d, 'Version 3.0.5');
+    AssertTrue('a version that says so already is shown as it is', (lab <> nil) and lab.Visible);
+    info.Version := 'version 3.0.5';
+    d.SetInfo(info);
+    lab := FindLabel(d, 'version 3.0.5');
+    AssertTrue('in any case', (lab <> nil) and lab.Visible);
+    info.Version := '';
+    info.Build := '42';
+    d.SetInfo(info);
+    lab := FindLabel(d, Format(rsDlgAboutBuild, ['42']));
+    AssertTrue('the build alone', (lab <> nil) and lab.Visible);
+    info.Build := '';
+    d.SetInfo(info);
+    AssertEquals('neither: no pill', 1, VisibleLabels(d));
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestLicenseWithoutTextGoesToTheFooter;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    lab: TTyLabel;
+begin
+  info := Default(TTyAboutInfo);
+  info.AppName := 'MyApp';
+  info.License := 'MIT';
+  info.Copyright := '(c) Me';
+  d := TyBuildAboutDialog('', info);
+  try
+    AssertFalse('no license row without the text', FindRow(d, rsDlgAboutLicense).Visible);
+    lab := FindLabel(d, '(c) Me' + Dot + 'MIT');
+    AssertTrue('the license''s name joins the copyright', (lab <> nil) and lab.Visible);
+    info.Copyright := '';
+    d.SetInfo(info);
+    lab := FindLabel(d, 'MIT');
+    AssertTrue('or stands alone', (lab <> nil) and lab.Visible);
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestLinkRowsOpenTheirAddresses;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    saved: TTyAboutOpenURLFunc;
+begin
+  info := FullInfo;
+  d := TyBuildAboutDialog('', info);
+  saved := TyAboutOpenURL;
+  Opened := TStringList.Create;
+  try
+    AssertTrue('out of the box a link opens with the system''s browser', Assigned(saved));
+    TyAboutOpenURL := @RecordURL;
+    TAboutRowAccess(FindRow(d, rsDlgAboutWebsite)).Click;
+    TAboutRowAccess(FindRow(d, rsDlgAboutSupport)).Click;
+    TAboutRowAccess(FindRow(d, rsDlgAboutReportIssue)).Click;
+    AssertEquals('three addresses opened', 3, Opened.Count);
+    AssertEquals('the website, whole', info.Homepage, Opened[0]);
+    AssertEquals('the support page', info.SupportURL, Opened[1]);
+    AssertEquals('the issue tracker', info.IssueURL, Opened[2]);
+  finally
+    TyAboutOpenURL := saved;
+    FreeAndNil(Opened);
+    d.Free;
+  end;
+end;
+
+procedure TAboutDialogTest.TestHomepageHasKeyboardAction;
+var d: TTyAboutForm;
+    row: TTyAboutRow;
+begin
+  d := TyBuildAboutDialog('', 'MyApp', '', '', '', '', 'https://example.com');
+  try
+    row := FindRow(d, rsDlgAboutWebsite);
+    AssertNotNull('the homepage is a row', row);
+    AssertEquals('with its destination', 'https://example.com', row.URL);
+    AssertTrue('tab can reach the homepage', row.TabStop);
+    AssertTrue('the row activates the link', Assigned(row.OnClick));
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestApplicationIconWhenNoneIsGiven;
+var d: TTyAboutForm;
+    saved: TIcon;
+    bmp: TBitmap;
+begin
+  saved := TIcon.Create;
+  try
+    saved.Assign(Application.Icon);
+    try
+      if Application.Icon.Empty then
+      begin
+        bmp := TBitmap.Create;
+        try
+          bmp.SetSize(16, 16);
+          bmp.Canvas.Brush.Color := clRed;
+          bmp.Canvas.FillRect(0, 0, 16, 16);
+          Application.Icon.Assign(bmp);
+        finally bmp.Free; end;
+      end;
+      AssertFalse('the application has an icon to fall back to', Application.Icon.Empty);
+      d := TyBuildAboutDialog('', 'MyApp', '1.0', '', '', '', '');
+      try
+        AssertTrue('no icon given: the application''s', FindImage(d).Visible);
+      finally d.Free; end;
+      Application.Icon.Clear;
+      d := TyBuildAboutDialog('', 'MyApp', '1.0', '', '', '', '');
+      try
+        AssertFalse('neither: no icon and no room for one', FindImage(d).Visible);
+      finally d.Free; end;
+    finally
+      Application.Icon.Assign(saved);
+    end;
+  finally saved.Free; end;
+end;
+
+procedure TAboutDialogTest.TestCentredOnOneAxis;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    icon, name, pill: TRect;
+    bmp: TBitmap;
+begin
+  info := FullInfo;
+  bmp := TBitmap.Create;
+  try
+    bmp.SetSize(32, 32);
+    bmp.Canvas.Brush.Color := clGreen;
+    bmp.Canvas.FillRect(0, 0, 32, 32);
+    info.AppIcon := bmp;
+    d := TyBuildAboutDialog('', info);
+  finally bmp.Free; end;
+  try
+    AssertTrue('the icon is shown', FindImage(d).Visible);
+    icon := FormRect(FindImage(d), d);
+    name := FormRect(FindLabel(d, info.AppName), d);
+    pill := FormRect(FindLabel(d, Format(rsDlgAboutVersion, ['3.0.5']) + Dot +
+      Format(rsDlgAboutBuild, ['2026.12.05'])), d);
+    { Twice the centres, in whole pixels. }
+    AssertTrue(Format('the icon and the name share the axis: %d, %d',
+      [icon.Left + icon.Right, name.Left + name.Right]),
+      Abs((icon.Left + icon.Right) - (name.Left + name.Right)) <= 2);
+    AssertTrue(Format('the pill too: %d, %d', [pill.Left + pill.Right, name.Left + name.Right]),
+      Abs((pill.Left + pill.Right) - (name.Left + name.Right)) <= 2);
+    AssertTrue('the pill is narrower than the page', pill.Right - pill.Left < name.Right - name.Left);
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestCompactIsShorter;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    full: Integer;
+begin
+  info := FullInfo;
+  d := TyBuildAboutDialog('', info);
+  try
+    full := d.ClientHeight;
+    info := Default(TTyAboutInfo);
+    info.AppName := 'MyApp';
+    info.Version := '1.0';
+    d.SetInfo(info);
+    AssertTrue(Format('the name and the version alone: %d, everything: %d', [d.ClientHeight, full]),
+      d.ClientHeight < full);
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestEverythingFitsAtModernDensity;
+var d: TTyAboutForm;
+    old: TTyDensity;
+    i: Integer;
+    r: TRect;
+    work: TRect;
+begin
+  old := TyDefaultController.Density;
+  TyDefaultController.Density := tdModern;
+  try
+    d := TyBuildAboutDialog('', FullInfo);
+    try
+      for i := 0 to 5 do
+      begin
+        r := FormRect(FindRow(d, RowCaption(i)), d);
+        AssertTrue(Format('row %s ends (%d) above the button bar (%d)',
+          [RowCaption(i), r.Bottom, ButtonBarTop(d)]), r.Bottom <= ButtonBarTop(d));
+      end;
+      work := Screen.PrimaryMonitor.WorkareaRect;
+      AssertTrue('the window fits the screen', d.Height <= work.Bottom - work.Top);
+      AssertEquals('nothing scrolls', 0, FindPage(d).ScrollY);
+      AssertTrue('the page needs no scrolling',
+        FindPage(d).ContentHeight <= FindPage(d).ClientHeight);
+    finally d.Free; end;
+  finally
+    TyDefaultController.Density := old;
+  end;
+end;
+
+procedure TAboutDialogTest.TestLongDescriptionScrollsOnlyTheBody;
 var d: TTyAboutForm;
     i: Integer;
     longDescription: string;
-    overview: TTyScrollBox;
+    page: TTyScrollBox;
     key: Word;
+    work: TRect;
 begin
   longDescription := '';
   for i := 1 to 100 do longDescription := longDescription + 'More about this application' + LineEnding;
   d := TyBuildAboutDialog('', 'MyApp', '', longDescription, '', '', '');
   try
-    AssertTrue('overview fits a normal desktop at its current DPI', d.ClientHeight < d.Px(640));
-    overview := nil;
-    for i := 0 to d.ComponentCount - 1 do
-      if d.Components[i] is TTyScrollBox then overview := TTyScrollBox(d.Components[i]);
-    AssertNotNull('long overview has a scrolling viewport', overview);
+    work := Screen.PrimaryMonitor.WorkareaRect;
+    AssertTrue('the window stays within the screen', d.Height <= work.Bottom - work.Top);
+    page := FindPage(d);
+    AssertNotNull('the page scrolls', page);
+    AssertTrue('a page taller than the window scrolls', page.ContentHeight > page.ClientHeight);
+    AssertTrue('the button bar is outside the scrolling page',
+      ButtonBarTop(d) >= page.Top + page.Height);
     key := VK_END;
     TAboutFormAccess(d).KeyDown(key, []);
-    AssertTrue('End scrolls to more of the overview', overview.ScrollY > 0);
-    AssertEquals('the overview consumes the End key', 0, Integer(key));
+    AssertTrue('End scrolls to more of the page', page.ScrollY > 0);
+    AssertEquals('the page consumes the End key', 0, Integer(key));
     d.SetInfo('MyApp', '', '', '', '', '');
-    AssertEquals('changing to compact resets the scroll position', 0, overview.ScrollY);
-    AssertTrue('hidden rows no longer expand the overview', overview.ContentHeight <= overview.ClientHeight);
+    AssertEquals('a short page starts at the top again', 0, page.ScrollY);
+    AssertTrue('and does not scroll', page.ContentHeight <= page.ClientHeight);
   finally d.Free; end;
 end;
 
-procedure TAboutDialogTest.TestHomepageHasKeyboardAction;
+procedure TAboutDialogTest.TestLongNameWraps;
 var d: TTyAboutForm;
-    i: Integer;
-    button: TTyButton;
+    i, oneLine: Integer;
+    longName: string;
+    lab: TTyLabel;
 begin
-  d := TyBuildAboutDialog('', 'MyApp', '', '', '', '', 'https://example.com');
+  d := TyBuildAboutDialog('', 'MyApp', '', '', '', '', '');
   try
-    button := nil;
-    for i := 0 to d.ComponentCount - 1 do
-      if (d.Components[i] is TTyButton) and
-        (TTyButton(d.Components[i]).Hint = 'https://example.com') then
-        button := TTyButton(d.Components[i]);
-    AssertNotNull('homepage is available as an action with its destination', button);
-    AssertTrue('tab can reach the homepage', button.TabStop);
-    AssertTrue('button activates a link', Assigned(button.OnClick));
+    oneLine := FindLabel(d, 'MyApp').Height;
+    longName := '';
+    for i := 1 to 9 do longName := longName + 'Abcdefgh ';
+    longName := Trim(longName) + 'ij';
+    d.SetInfo(longName, '', '', '', '', '');
+    lab := FindLabel(d, longName);
+    AssertNotNull('the long name', lab);
+    AssertTrue(Format('wraps onto more lines: %d, one line %d', [lab.Height, oneLine]),
+      lab.Height > oneLine);
+    AssertTrue('and stays within the page', lab.Width <= lab.Parent.ClientWidth);
   finally d.Free; end;
 end;
 
-procedure TAboutDialogTest.TestDetailsUseAvailableSections;
-var d: TTyAboutForm;
-    info: TTyAboutInfo;
-    i: Integer;
-    tabs: TTyTabSet;
-    memo: TTyMemo;
-begin
-  info := Default(TTyAboutInfo);
-  info.AppName := 'MyApp';
-  info.ReleaseNotes := 'Initial release';
-  info.Credits := '  ';
-  info.LicenseText := 'Full license goes here.';
-  d := TyBuildAboutDialog('', info);
-  try
-    tabs := nil;
-    memo := nil;
-    for i := 0 to d.ComponentCount - 1 do
-      if d.Components[i] is TTyTabSet then tabs := TTyTabSet(d.Components[i])
-      else if d.Components[i] is TTyMemo then memo := TTyMemo(d.Components[i]);
-    AssertNotNull('detail tabs', tabs);
-    AssertNotNull('detail text', memo);
-    AssertTrue('details action is available', d.Buttons[1].Visible);
-    AssertFalse('shows the overview by default', tabs.Visible);
-
-    d.Buttons[1].Click;
-    AssertTrue('details action shows the pane', tabs.Visible and memo.Visible);
-    AssertEquals('ignores empty credits', 2, tabs.Tabs.Count);
-    AssertEquals(rsDlgAboutReleaseNotes, tabs.Tabs[0]);
-    AssertEquals(info.ReleaseNotes, memo.Text);
-    tabs.TabIndex := 1;
-    AssertEquals(rsDlgAboutLicense, tabs.Tabs[1]);
-    AssertEquals(info.LicenseText, memo.Text);
-    AssertTrue('the license is readable and copyable', memo.ReadOnly and memo.WordWrap);
-    AssertFalse('Enter in the reader remains available to the default button', memo.WantReturns);
-    tabs.Tabs.Move(1, 0);
-    tabs.TabIndex := 1;
-    AssertEquals('reordering keeps the content attached to its tab', info.ReleaseNotes, memo.Text);
-
-    d.Buttons[1].Click;
-    AssertFalse('overview action hides detail controls', tabs.Visible or memo.Visible);
-    d.SetInfo(Default(TTyAboutInfo));
-    AssertFalse('no details action for a compact dialog', d.Buttons[1].Visible);
-  finally d.Free; end;
-end;
-
-procedure TAboutDialogTest.TestCompactSurfacesFollowTheForm;
+procedure TAboutDialogTest.TestThePageIsOneBackground;
 var
   controller: TTyStyleController;
   d: TTyAboutForm;
-  info: TTyAboutInfo;
   i: Integer;
-  windowStyle, surfaceStyle: TTyStyleSet;
-  viewport: TTyScrollContent;
+  windowColor: TTyColor;
+  groups: TList;
+  checked: Integer;
 
-  procedure CheckSurface(AControl: TTyCustomControl);
+  function Ground(AControl: TControl): TTyStyleSet;
   begin
-    surfaceStyle := TAboutSurfaceAccess(AControl).CurrentStyle;
-    AssertTrue(AControl.ClassName + ' uses the form background',
-      (surfaceStyle.Background.Kind = tfkSolid) and
-      (surfaceStyle.Background.Color = windowStyle.Background.Color));
-    AssertEquals(AControl.ClassName + ' has no separate frame', 0, surfaceStyle.BorderWidth);
+    Result := TAboutSurfaceAccess(TTyCustomControl(AControl)).CurrentStyle;
   end;
 
 begin
   controller := TTyStyleController.Create(nil);
   try
-    controller.LoadThemeCss('TyForm { background: #E8E9EC; }');
-    info := Default(TTyAboutInfo);
-    info.AppName := 'MyApp';
-    d := TyBuildAboutDialog('', info);
+    controller.LoadThemeCss('TyForm { background: #E8E9EC; } :root { --surface: #FFFFFF; }');
+    d := TyBuildAboutDialog('', FullInfo);
     try
       d.Controller := controller;
       TAboutFormAccess(d).DoShow;
-      windowStyle := d.CurrentStyle;
-      viewport := nil;
+      windowColor := d.CurrentStyle.Background.Color;
+      checked := 0;
       for i := 0 to d.ComponentCount - 1 do
-      begin
-        if d.Components[i] is TTyScrollContent then
-          viewport := TTyScrollContent(d.Components[i]);
-        if (d.Components[i] is TTyPanel) or (d.Components[i] is TTyScrollContent) then
-          CheckSurface(TTyCustomControl(d.Components[i]));
-      end;
-      AssertNotNull('overview viewport', viewport);
-      CheckSurface(TTyCustomControl(d.Buttons[0].Parent));
-
-      info.ReleaseNotes := 'Initial release';
-      d.SetInfo(info);
-      surfaceStyle := TAboutSurfaceAccess(TTyCustomControl(viewport)).CurrentStyle;
-      AssertTrue('overview restores its themed surface when there are details',
-        surfaceStyle.Background.Color <> windowStyle.Background.Color);
-
-      info.ReleaseNotes := '';
-      d.SetInfo(info);
-      controller.LoadThemeCss('TyForm { background: #24272C; }');
-      windowStyle := d.CurrentStyle;
-      CheckSurface(viewport);
-      CheckSurface(TTyCustomControl(d.Buttons[0].Parent));
+        if (d.Components[i] is TTyScrollBox) or (d.Components[i] is TTyScrollContent) or
+          ((d.Components[i] is TTyPanel) and (TControl(d.Components[i]).Parent is TTyScrollContent)) then
+        begin
+          AssertTrue(d.Components[i].ClassName + ' is the window''s colour',
+            (Ground(TControl(d.Components[i])).Background.Kind = tfkSolid) and
+            (Ground(TControl(d.Components[i])).Background.Color = windowColor));
+          AssertEquals(d.Components[i].ClassName + ' has no frame of its own', 0,
+            Ground(TControl(d.Components[i])).BorderWidth);
+          Inc(checked);
+        end;
+      AssertEquals('the scroll box, its viewport and the page', 3, checked);
+      groups := FindGroups(d);
+      try
+        for i := 0 to groups.Count - 1 do
+        begin
+          AssertTrue('a group stands out from the page',
+            Ground(TControl(groups[i])).Background.Color <> windowColor);
+          AssertTrue('a group has its border', Ground(TControl(groups[i])).BorderWidth > 0);
+        end;
+      finally groups.Free; end;
+      controller.LoadThemeCss('TyForm { background: #24272C; } :root { --surface: #303030; }');
+      AssertTrue('a new theme: the page follows the window',
+        Ground(FindPage(d)).Background.Color = d.CurrentStyle.Background.Color);
     finally d.Free; end;
   finally controller.Free; end;
 end;
@@ -228,8 +593,9 @@ var icon: TBitmap;
     info: TTyAboutInfo;
     d: TTyAboutForm;
     image: TTyImage;
-    nameLabel, versionLabel: TTyLabel;
-    i, nameWithIconLeft: Integer;
+    nameLabel: TTyLabel;
+    nameTopWithIcon: Integer;
+    saved: TIcon;
 begin
   info := Default(TTyAboutInfo);
   info.AppName := 'MyApp';
@@ -242,32 +608,28 @@ begin
     info.AppIcon := icon;
     d := TyBuildAboutDialog('', info);
   finally icon.Free; end;
+  saved := TIcon.Create;
   try
-    image := nil;
-    nameLabel := nil;
-    versionLabel := nil;
-    for i := 0 to d.ComponentCount - 1 do
-      if d.Components[i] is TTyImage then image := TTyImage(d.Components[i])
-      else if d.Components[i] is TTyLabel then
-      begin
-        if TTyLabel(d.Components[i]).Caption = info.AppName then
-          nameLabel := TTyLabel(d.Components[i]);
-        if TTyLabel(d.Components[i]).Caption = info.Version then
-          versionLabel := TTyLabel(d.Components[i]);
-      end;
-    AssertNotNull('image control', image);
-    AssertNotNull('app name', nameLabel);
-    AssertNotNull('version', versionLabel);
-    AssertTrue('supplied icon is visible', image.Visible);
-    AssertEquals('icon remains valid after the caller frees its graphic', 24, image.Picture.Width);
-    nameWithIconLeft := nameLabel.Left;
-    AssertEquals('name and version share the text column', nameWithIconLeft, versionLabel.Left);
-    info.AppIcon := nil;
-    d.SetInfo(info);
-    AssertFalse('an empty icon has no slot', image.Visible);
-    AssertTrue('app name moves into the space vacated by the icon', nameLabel.Left < nameWithIconLeft);
-    AssertEquals('version also moves to the new text column', nameLabel.Left, versionLabel.Left);
-  finally d.Free; end;
+    saved.Assign(Application.Icon);
+    try
+      image := FindImage(d);
+      nameLabel := FindLabel(d, info.AppName);
+      AssertNotNull('image control', image);
+      AssertNotNull('app name', nameLabel);
+      AssertTrue('supplied icon is visible', image.Visible);
+      AssertEquals('icon remains valid after the caller frees its graphic', 24, image.Picture.Width);
+      nameTopWithIcon := nameLabel.Top;
+      AssertTrue('the name is under the icon', nameTopWithIcon >= image.Top + image.Height);
+      Application.Icon.Clear;
+      info.AppIcon := nil;
+      d.SetInfo(info);
+      AssertFalse('no icon at all has no slot', image.Visible);
+      AssertTrue('the name moves up into the space', nameLabel.Top < nameTopWithIcon);
+    finally
+      Application.Icon.Assign(saved);
+      d.Free;
+    end;
+  finally saved.Free; end;
 end;
 
 procedure TAboutDialogTest.TestExplicitControllerThemesTheContent;
@@ -303,7 +665,7 @@ begin
   original := TTyStyleController.Create(nil);
   replacement := TTyStyleController.Create(nil);
   try
-    d := TyBuildAboutDialog('', 'MyApp', '1.0', '', '', '', '');
+    d := TyBuildAboutDialog('', FullInfo);
     try
       d.Controller := original;
       TAboutFormAccess(d).DoShow;
@@ -322,7 +684,10 @@ begin
       for i := 0 to d.ComponentCount - 1 do
         if d.Components[i] is TTyLabel then
           AssertSame('labels follow the new controller', replacement,
-            TTyLabel(d.Components[i]).Controller);
+            TTyLabel(d.Components[i]).Controller)
+        else if d.Components[i] is TTyAboutRow then
+          AssertSame('rows follow the new controller', replacement,
+            TTyAboutRow(d.Components[i]).Controller);
       d.Controller := nil;
       AssertSame('clearing the controller returns to the global theme',
         TyDefaultController, d.Controller);
