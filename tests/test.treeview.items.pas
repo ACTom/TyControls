@@ -76,11 +76,16 @@ type
 
 implementation
 
+uses
+  test.danglingrefs;
+
 type
   TBatchTree = class(TTyTreeView)
   public
     Invalidations: Integer;
     procedure Invalidate; override;
+    { A drag of ASource that ends on ATarget. }
+    procedure Drop(ASource, ATarget: PTyTreeNode; AMode: TTyTreeDropMode);
   end;
 
   TTreeViewBatchTest = class(TTestCase)
@@ -88,7 +93,14 @@ type
     Tree: TBatchTree;
     Frees, LastData: Integer;
     LastText: string;
+    Moved: string;
     procedure FreeNode(Sender: TTyCustomTreeView; Node: PTyTreeNode);
+    procedure CompareByText(Sender: TTyCustomTreeView; Node1, Node2: PTyTreeNode;
+      Column: Integer; var CompareResult: Integer);
+    procedure NodeMoved(Sender: TTyCustomTreeView; Node: PTyTreeNode);
+    { 'a .a1 b' -- one dot for each level: the items in their order, then the nodes. }
+    function ItemShape: string;
+    function NodeShape: string;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -100,6 +112,16 @@ type
     procedure BatchFitsHeaderToFinalViewport;
     procedure ClearCanSwitchModesDuringABatch;
     procedure FailedEndUpdateDoesNotLockTheTree;
+    { #321: whatever writes the nodes' order back to the items, inside a batch that added rows. }
+    procedure SortInATreeBatchSortsEveryRowUnderItsParent;
+    procedure SortInAnItemsBatchSortsEveryRowUnderItsParent;
+    procedure SortInAnItemsBatchKeepsALevelSetThere;
+    procedure SortInAnItemsBatchKeepsAMoveMadeThere;
+    procedure SortOfAnOldNodeInABatchSortsItsNewChildren;
+    procedure MoveInABatchKeepsTheNewRowsUnderTheirParents;
+    procedure DropInABatchMovesEveryCarriedRow;
+    procedure DropInAnItemsBatchMovesEveryCarriedRow;
+    procedure ExpandUnderTheHeaderSortInABatchKeepsTheParents;
   end;
 
   TItemsHostForm = class(TForm)
@@ -1098,6 +1120,285 @@ begin
   Tree.RootNodeCount := 12;
   AssertEquals(1, Tree.Invalidations);
   AssertTrue(Tree.VScroll.Visible);
+end;
+
+procedure TBatchTree.Drop(ASource, ATarget: PTyTreeNode; AMode: TTyTreeDropMode);
+begin
+  SetActiveDragState(ASource, ATarget, AMode);
+  MouseUp(mbLeft, [], 0, 0);
+end;
+
+procedure TTreeViewBatchTest.CompareByText(Sender: TTyCustomTreeView; Node1, Node2: PTyTreeNode;
+  Column: Integer; var CompareResult: Integer);
+begin
+  CompareResult := CompareStr(Sender.NodeItem[Node1].Text, Sender.NodeItem[Node2].Text);
+end;
+
+procedure TTreeViewBatchTest.NodeMoved(Sender: TTyCustomTreeView; Node: PTyTreeNode);
+begin
+  Moved := Moved + Sender.NodeItem[Node].Text + ' ';
+end;
+
+function TTreeViewBatchTest.ItemShape: string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to Tree.Items.Count - 1 do
+  begin
+    if i > 0 then Result := Result + ' ';
+    Result := Result + StringOfChar('.', Tree.Items[i].Level) + Tree.Items[i].Text;
+  end;
+end;
+
+function TTreeViewBatchTest.NodeShape: string;
+
+  procedure Walk(AParent: PTyTreeNode; ALevel: Integer);
+  var
+    n: PTyTreeNode;
+  begin
+    n := Tree.GetFirstChild(AParent);
+    while n <> nil do
+    begin
+      if Result <> '' then Result := Result + ' ';
+      Result := Result + StringOfChar('.', ALevel) + Tree.NodeText[n];
+      Walk(n, ALevel + 1);
+      n := Tree.GetNextSibling(n);
+    end;
+  end;
+
+begin
+  Result := '';
+  Walk(nil, 0);
+end;
+
+{ #321, the reviewer's case. Rows added in a batch have no nodes yet; the sort walked the old
+  nodes and moved the rows it did not find to the end of the list, where b2 became c's child
+  and a was not sorted. M: no CatchUpNodes in SortTree. }
+procedure TTreeViewBatchTest.SortInATreeBatchSortsEveryRowUnderItsParent;
+var
+  b, c: TTyTreeNodeItem;
+begin
+  Tree.OnCompareNodes := @CompareByText;
+  c := Tree.Items.AddChild(nil, 'c');
+  b := Tree.Items.AddChild(nil, 'b');
+  Tree.Items.AddChild(b, 'b1');
+  Tree.FullExpand;
+  Tree.BeginUpdate;
+  try
+    Tree.Items.AddChild(nil, 'a');
+    Tree.Items.AddChild(c, 'c1');
+    Tree.Items.AddChild(b, 'b2');
+    Tree.SortTree(0, sdAscending);
+    AssertEquals('sorted in the batch, each row under its parent',
+      'a b .b1 .b2 c .c1', ItemShape);
+  finally
+    Tree.EndUpdate;
+  end;
+  AssertEquals('a b .b1 .b2 c .c1', ItemShape);
+  AssertEquals('the nodes show the same', ItemShape, NodeShape);
+end;
+
+{ #321: the same through Items.BeginUpdate, where the tree hears of the new rows only at the
+  collection's EndUpdate (before 0b3f18a9 this crashed). M: NodesBehindItems without
+  FItems.FStructural. }
+procedure TTreeViewBatchTest.SortInAnItemsBatchSortsEveryRowUnderItsParent;
+var
+  b, c: TTyTreeNodeItem;
+begin
+  Tree.OnCompareNodes := @CompareByText;
+  c := Tree.Items.AddChild(nil, 'c');
+  b := Tree.Items.AddChild(nil, 'b');
+  Tree.Items.AddChild(b, 'b1');
+  Tree.FullExpand;
+  Tree.Items.BeginUpdate;
+  try
+    Tree.Items.AddChild(nil, 'a');
+    Tree.Items.AddChild(c, 'c1');
+    Tree.Items.AddChild(b, 'b2');
+    Tree.SortTree(0, sdAscending);
+  finally
+    Tree.Items.EndUpdate;
+  end;
+  AssertEquals('a b .b1 .b2 c .c1', ItemShape);
+  AssertEquals(ItemShape, NodeShape);
+end;
+
+{ #321: a Level changed in Items.BeginUpdate is a new shape the nodes do not have yet; the sort
+  wrote the old one back. M: no FStructural mark in TTyTreeNodeItem.SetLevel. }
+procedure TTreeViewBatchTest.SortInAnItemsBatchKeepsALevelSetThere;
+begin
+  Tree.OnCompareNodes := @CompareByText;
+  Tree.Items.AddChild(nil, 'b');
+  Tree.Items.AddChild(nil, 'a');
+  Tree.Items.AddChild(nil, 'c');
+  Tree.Items.BeginUpdate;
+  try
+    Tree.Items[2].Level := 1;   { c under a }
+    Tree.SortTree(0, sdAscending);
+  finally
+    Tree.Items.EndUpdate;
+  end;
+  AssertEquals('a .c b', ItemShape);
+  AssertEquals(ItemShape, NodeShape);
+end;
+
+{ #321: as for a move made there. M: no TTyTreeNodeItem.SetIndex override. }
+procedure TTreeViewBatchTest.SortInAnItemsBatchKeepsAMoveMadeThere;
+var
+  b: TTyTreeNodeItem;
+begin
+  Tree.OnCompareNodes := @CompareByText;
+  b := Tree.Items.AddChild(nil, 'b');
+  Tree.Items.AddChild(b, 'b1');
+  Tree.Items.AddChild(nil, 'a');
+  Tree.Items.BeginUpdate;
+  try
+    Tree.Items[2].Index := 1;   { a between b and b1: b1 is a's now }
+    Tree.SortTree(0, sdAscending);
+  finally
+    Tree.Items.EndUpdate;
+  end;
+  AssertEquals('a .b1 b', ItemShape);
+  AssertEquals(ItemShape, NodeShape);
+end;
+
+{ #321: AlphaSort of a node the app held from before the batch sorts the children added in it
+  too, and the root rows stay where they are. M: no CatchUpNodes in Sort. }
+procedure TTreeViewBatchTest.SortOfAnOldNodeInABatchSortsItsNewChildren;
+var
+  b: TTyTreeNodeItem;
+  old: PTyTreeNode;
+begin
+  b := Tree.Items.AddChild(nil, 'b');
+  Tree.Items.AddChild(b, 'b3');
+  Tree.Items.AddChild(b, 'b1');
+  Tree.Items.AddChild(nil, 'z');
+  old := b.Node;
+  Tree.BeginUpdate;
+  try
+    Tree.Items.AddChild(b, 'b2');
+    Tree.Items.AddChild(nil, 'a');
+    AssertTrue(Tree.AlphaSort(old));
+  finally
+    Tree.EndUpdate;
+  end;
+  AssertEquals('b .b1 .b2 .b3 z a', ItemShape);
+  AssertEquals(ItemShape, NodeShape);
+end;
+
+{ #321: MoveNode writes the nodes' order back to the items; y1, added to y in the batch, went to
+  the end of the list and under x. M: no CatchUpNodes in MoveNode. }
+procedure TTreeViewBatchTest.MoveInABatchKeepsTheNewRowsUnderTheirParents;
+var
+  x, y: TTyTreeNodeItem;
+begin
+  x := Tree.Items.AddChild(nil, 'x');
+  y := Tree.Items.AddChild(nil, 'y');
+  Tree.BeginUpdate;
+  try
+    Tree.Items.AddChild(y, 'y1');
+    AssertTrue('the move is made', Tree.MoveNode(y.Node, x.Node, dmAbove));
+  finally
+    Tree.EndUpdate;
+  end;
+  AssertEquals('y .y1 x', ItemShape);
+  AssertEquals(ItemShape, NodeShape);
+end;
+
+{ #321: a drop of several rows in such a batch. The first move made the nodes again under the
+  nodes the drop had collected, and OnNodeMoved was handed freed ones. M: no CatchUpNodes in
+  DropDragged. }
+procedure TTreeViewBatchTest.DropInABatchMovesEveryCarriedRow;
+var
+  x, y, z: TTyTreeNodeItem;
+begin
+  Tree.Options := Tree.Options + [toMultiSelect];
+  x := Tree.Items.AddChild(nil, 'x');
+  y := Tree.Items.AddChild(nil, 'y');
+  z := Tree.Items.AddChild(nil, 'z');
+  Tree.SelectAll;
+  Tree.NodeSelected[x.Node] := False;
+  AssertEquals('setup: both carried', 2, Tree.SelectionCount);
+  Tree.OnNodeMoved := @NodeMoved;
+  Moved := '';
+  BeginPoison;
+  try
+    Tree.BeginUpdate;
+    try
+      Tree.Items.AddChild(y, 'y1');
+      Tree.Drop(y.Node, x.Node, dmAbove);
+    finally
+      Tree.EndUpdate;
+    end;
+  finally
+    EndPoison;
+  end;
+  AssertEquals('each moved row reported with its own node', 'y z ', Moved);
+  AssertEquals('y .y1 z x', ItemShape);
+  AssertEquals(ItemShape, NodeShape);
+end;
+
+{ #321: the same in Items.BeginUpdate, where the first move's own writes to the items must not
+  count as the nodes falling behind again: the next move would make them all again under the
+  drop. M: ItemsFollowNodeOrder leaves FItems.FStructural set by its moves. }
+procedure TTreeViewBatchTest.DropInAnItemsBatchMovesEveryCarriedRow;
+var
+  x, y, z: TTyTreeNodeItem;
+begin
+  Tree.Options := Tree.Options + [toMultiSelect];
+  y := Tree.Items.AddChild(nil, 'y');
+  z := Tree.Items.AddChild(nil, 'z');
+  x := Tree.Items.AddChild(nil, 'x');
+  Tree.SelectAll;
+  Tree.NodeSelected[x.Node] := False;
+  Tree.OnNodeMoved := @NodeMoved;
+  Moved := '';
+  BeginPoison;
+  try
+    Tree.Items.BeginUpdate;
+    try
+      Tree.Items.AddChild(y, 'y1');
+      Tree.Drop(y.Node, x.Node, dmBelow);
+    finally
+      Tree.Items.EndUpdate;
+    end;
+  finally
+    EndPoison;
+  end;
+  AssertEquals('each moved row reported with its own node', 'y z ', Moved);
+  AssertEquals('x y .y1 z', ItemShape);
+  AssertEquals(ItemShape, NodeShape);
+end;
+
+{ #321: under the header's sort, a subtree opening is put in that order -- and the items
+  followed the nodes, which did not have p2 yet: it went under q. Its place comes when the
+  nodes are made, and the items follow that sort too. M: no NodesBehindItems refusal in
+  ItemsFollowNodeOrder (p2 under q); no FOrderPending follow in RebuildFromItems (the items
+  keep p3 first). }
+procedure TTreeViewBatchTest.ExpandUnderTheHeaderSortInABatchKeepsTheParents;
+var
+  p: TTyTreeNodeItem;
+begin
+  Tree.OnCompareNodes := @CompareByText;
+  Tree.Header.Columns.Add;
+  Tree.Header.Options := Tree.Header.Options + [hoHeaderClickAutoSort];
+  p := Tree.Items.AddChild(nil, 'p');
+  Tree.Items.AddChild(p, 'p3');
+  Tree.Items.AddChild(p, 'p1');
+  Tree.Items.AddChild(nil, 'q');
+  Tree.Header.SortColumn := 0;
+  AssertEquals('setup: the closed subtree is not sorted yet', 'p .p3 .p1 q', ItemShape);
+  Tree.BeginUpdate;
+  try
+    Tree.Items.AddChild(p, 'p2');
+    Tree.Expanded[p.Node] := True;
+  finally
+    Tree.EndUpdate;
+  end;
+  AssertEquals('p .p1 .p2 .p3 q', ItemShape);
+  AssertEquals(ItemShape, NodeShape);
+  AssertTrue(Tree.Expanded[p.Node]);
 end;
 
 initialization

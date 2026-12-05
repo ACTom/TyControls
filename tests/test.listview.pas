@@ -79,9 +79,15 @@ type
   TListViewBatchTest = class(TTestCase)
   private
     FLV: TListViewBatchProbe;
-    FInserted, FDeleted: Integer;
+    FInserted, FDeleted, FEdits, FSelects: Integer;
     procedure Inserted(Sender: TObject; AIndex: Integer);
     procedure Deleted(Sender: TObject; AIndex: Integer);
+    procedure CountEdit(Sender: TObject; AIndex: Integer; var AText: string);
+    procedure DeleteAOnRename(Sender: TObject; AIndex: Integer; AChange: TTyItemChange);
+    procedure CountSelect(Sender: TObject; AIndex: Integer; ASelected: Boolean);
+    { Selected[i] over every row, and the GetNextSelected walk: how many each finds and how
+      long each takes, in ms. }
+    procedure ReadSelection(out AByIndex, AByWalk: Integer; out AIndexMs, AWalkMs: QWord);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -93,6 +99,10 @@ type
     procedure TestBatchSizesHeaderToFinalViewport;
     procedure TestSelectionWrittenDuringBatchFollowsItsItem;
     procedure TestSortedBatchCommitsSurvivingEditBeforeRebuilding;
+    { #322 }
+    procedure TestRefreshInsideAnUpdateKeepsTheEdit;
+    procedure TestCommitAtEndUpdateFollowsTheRowsItsHandlerRemoved;
+    procedure TestSelectionReadsInsideAnUpdateCostWhatTheyCostOutside;
   end;
 
   { -----------------------------------------------------------------------
@@ -757,6 +767,138 @@ begin
   AssertEquals('edit follows the original item', 'after', FLV.Items[1].Caption);
   AssertEquals('commit and insertion share a single rebuild', 2, FLV.GroupCalls);
   AssertEquals('sort sees the new caption', 1, FLV.OrderAt(0));
+end;
+
+procedure TListViewBatchTest.CountEdit(Sender: TObject; AIndex: Integer; var AText: string);
+begin
+  Inc(FEdits);
+end;
+
+procedure TListViewBatchTest.DeleteAOnRename(Sender: TObject; AIndex: Integer;
+  AChange: TTyItemChange);
+begin
+  if (AChange = ctText) and (FLV.Items.Count > 0) and (FLV.Items[0].Caption = 'a') then
+    FLV.Items.Delete(0);
+end;
+
+procedure TListViewBatchTest.CountSelect(Sender: TObject; AIndex: Integer; ASelected: Boolean);
+begin
+  Inc(FSelects);
+end;
+
+procedure TListViewBatchTest.ReadSelection(out AByIndex, AByWalk: Integer;
+  out AIndexMs, AWalkMs: QWord);
+var
+  i: Integer;
+  t: QWord;
+begin
+  AByIndex := 0;
+  t := GetTickCount64;
+  for i := 0 to FLV.Items.Count - 1 do
+    if FLV.Selected[i] then Inc(AByIndex);
+  AIndexMs := GetTickCount64 - t;
+  AByWalk := 0;
+  i := -1;
+  t := GetTickCount64;
+  while FLV.GetNextSelected(i) do Inc(AByWalk);
+  AWalkMs := GetTickCount64 - t;
+end;
+
+{ #322: inside an update, a hit test or a paint brings the rows up to date, sort included, and
+  that refresh committed the cell being edited -- whatever the user was typing. It keeps the
+  edit now (the editor follows its row); the refresh at EndUpdate commits it, as a sort outside
+  an update does (rule 9). M: RefreshItems commits whenever there is a sort column. }
+procedure TListViewBatchTest.TestRefreshInsideAnUpdateKeepsTheEdit;
+begin
+  FLV.Columns.Add;
+  FLV.SortColumn := 0;
+  FLV.Items.Add.Caption := 'b';
+  FLV.Items.Add.Caption := 'd';
+  FLV.ReadOnly := False;
+  FLV.OnEdited := @CountEdit;
+  FLV.BeginEdit(1);
+  FLV.XEditor.Text := 'typed';
+  FLV.Items.BeginUpdate;
+  try
+    FLV.Items.Add.Caption := 'a';
+    FLV.GetItemAt(2, 2);   { asks for the rows as they are now }
+    AssertEquals('the refresh sorted: a first', 2, FLV.OrderAt(0));
+    AssertTrue('still editing', FLV.Editing);
+    AssertEquals('OnEdited has not run', 0, FEdits);
+    AssertEquals('nothing written', 'd', FLV.Items[1].Caption);
+    AssertEquals('the typing is still there', 'typed', FLV.XEditor.Text);
+  finally
+    FLV.Items.EndUpdate;
+  end;
+  AssertFalse(FLV.Editing);
+  AssertEquals('committed at EndUpdate', 1, FEdits);
+  AssertEquals('typed', FLV.Items[1].Caption);
+end;
+
+{ #322: the commit in a refresh runs the host's OnEdited and OnChange, and the rows they took
+  away were not followed -- the refresh had mapped the rows to their items before. The focus
+  stayed on row 2, which was e by then. M: no RemapRowsToItems after that EndEdit. }
+procedure TListViewBatchTest.TestCommitAtEndUpdateFollowsTheRowsItsHandlerRemoved;
+begin
+  FLV.Columns.Add;
+  FLV.SortColumn := 0;
+  FLV.Items.Add.Caption := 'a';
+  FLV.Items.Add.Caption := 'b';
+  FLV.Items.Add.Caption := 'c';
+  FLV.Items.Add.Caption := 'e';
+  FLV.ItemIndex := 2;
+  FLV.ReadOnly := False;
+  FLV.BeginEdit(3);
+  FLV.XEditor.Text := 'f';
+  FLV.OnChange := @DeleteAOnRename;
+  FLV.Items.BeginUpdate;
+  try
+    FLV.Items.Add.Caption := 'z';
+  finally
+    FLV.Items.EndUpdate;
+  end;
+  AssertEquals('the handler took a away', 4, FLV.Items.Count);
+  AssertEquals('the rename landed', 'f', FLV.Items[2].Caption);
+  AssertEquals('the focus stays on c', 'c', FLV.Items[FLV.ItemIndex].Caption);
+end;
+
+{ #322: with OnSelectItem assigned, every Selected[i] inside an update mapped every row to its
+  item again, and so did every GetNextSelected: a loop over the selection was quadratic. Each
+  read now looks at its own row. M: the read keeps the OnSelectItem condition (Selected[i]);
+  GetNextSelected brings all the rows up to date on each call (the walk). }
+procedure TListViewBatchTest.TestSelectionReadsInsideAnUpdateCostWhatTheyCostOutside;
+const
+  N = 10000;
+var
+  i, byIndex, byWalk: Integer;
+  outIndex, outWalk, inIndex, inWalk: QWord;
+begin
+  FLV.MultiSelect := True;
+  FLV.Items.BeginUpdate;
+  try
+    for i := 1 to N do FLV.Items.Add.Caption := IntToStr(i);
+  finally
+    FLV.Items.EndUpdate;
+  end;
+  FLV.SelectAll;
+  FLV.OnSelectItem := @CountSelect;
+  ReadSelection(byIndex, byWalk, outIndex, outWalk);
+  AssertEquals(N, byIndex);
+  AssertEquals(N, byWalk);
+  FLV.Items.BeginUpdate;
+  try
+    FLV.Items.Delete(0);   { every row moves up one }
+    ReadSelection(byIndex, byWalk, inIndex, inWalk);
+  finally
+    FLV.Items.EndUpdate;
+  end;
+  AssertEquals('each surviving row is still selected', N - 1, byIndex);
+  AssertEquals(N - 1, byWalk);
+  AssertEquals('reading reports nothing', 0, FSelects);
+  AssertTrue(Format('Selected[i]: %d ms in an update, %d ms outside', [inIndex, outIndex]),
+    inIndex <= 5 * outIndex + 60);
+  AssertTrue(Format('GetNextSelected: %d ms in an update, %d ms outside', [inWalk, outWalk]),
+    inWalk <= 5 * outWalk + 60);
 end;
 
 { ===========================================================================
