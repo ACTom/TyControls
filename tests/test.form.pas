@@ -91,6 +91,8 @@ type
     procedure TestZoneTakesHoverAndAPressThatStartsInIt;
     procedure TestZoneLeavesADragFromAChild;
     procedure TestZoneCarriesItsOwnResize;
+    procedure TestAModalFormResizesItselfFromItsEdges;
+    procedure TestTheWindowManagerIsToldTheFramesMinimum;
   end;
 
   { Pure Windows NC hit-test mapper (TyNcHitTest): window-relative point -> HT* code.
@@ -1075,6 +1077,58 @@ begin
   AssertTrue('left release ends it', TyEdgeZoneAction(epRelease, True, False, True, False) = eaRelease);
   AssertTrue('another button''s release does not', TyEdgeZoneAction(epRelease, False, True, True, False) = eaSwallow);
   AssertTrue('another press during it', TyEdgeZoneAction(epPress, False, True, True, True) = eaSwallow);
+end;
+
+procedure TResizeEdgesTest.TestAModalFormResizesItselfFromItsEdges;
+begin
+  // #325. Red if a press in a modal form's resize zone goes to the window manager -- which on
+  // GTK3 went for every form, and a window manager that manages dialogs may not resize one
+  // interactively -- or if any other form's stops going there. GTK2 and GTK3 both ask this.
+  AssertTrue('a modal form: its own resize', TyEdgePressResizesInForm([fsModal]));
+  AssertTrue('shown modal, whatever else', TyEdgePressResizesInForm([fsVisible, fsShowing, fsModal]));
+  AssertFalse('any other: the window manager''s', TyEdgePressResizesInForm([fsVisible, fsShowing]));
+  AssertFalse('nothing at all', TyEdgePressResizesInForm([]));
+end;
+
+procedure TResizeEdgesTest.TestTheWindowManagerIsToldTheFramesMinimum;
+var
+  fr: TTyWindowFrame;
+  sz: TSize;
+  f: TTyForm;
+  bar: TTyTitleBar;
+begin
+  // #325. Red if the minimum size a window manager is told is not the frame's -- Constraints and
+  // the title bar's -- or is told when there is none (GTK3 gave a borderless form no hint at all,
+  // so a window-manager resize went below both).
+  fr := Default(TTyWindowFrame);
+  AssertFalse('no minimum: no hint', TyWindowMinSizeHint(fr, sz));
+  fr.MinSize.cx := 320;
+  AssertTrue('a minimum width: a hint', TyWindowMinSizeHint(fr, sz));
+  AssertEquals('its width', 320, sz.cx);
+  AssertEquals('and no height', 0, sz.cy);
+  fr.MinSize.cx := 0;
+  fr.MinSize.cy := 200;
+  AssertTrue('a minimum height alone: a hint too', TyWindowMinSizeHint(fr, sz));
+  AssertEquals('its height', 200, sz.cy);
+  // the frame a form asks for, as TyApplyWindowFrame is handed it on a change of Constraints
+  // (SetUp has the test platform record it)
+  f := TTyForm.CreateNew(nil);
+  try
+    f.SetBounds(0, 0, 800, 500);
+    bar := TTyTitleBar.Create(f);
+    bar.Parent := f;
+    bar.Align := alTop;
+    f.Constraints.MinHeight := 240;
+    AssertTrue('setup: the frame went to the platform', TyTestPlatform.LastFrameForm = f);
+    AssertTrue('a form with a title bar: a hint', TyWindowMinSizeHint(TyTestPlatform.LastFrame, sz));
+    AssertTrue('no narrower than the title bar''s buttons', sz.cx > 0);
+    AssertEquals('Constraints.MinHeight', 240, sz.cy);
+    f.Constraints.MinWidth := 2000;
+    AssertTrue('still a hint', TyWindowMinSizeHint(TyTestPlatform.LastFrame, sz));
+    AssertEquals('a larger Constraints.MinWidth wins', 2000, sz.cx);
+  finally
+    f.Free;
+  end;
 end;
 
 { TNcHitTestTest — pure Windows NC hit-test mapper.

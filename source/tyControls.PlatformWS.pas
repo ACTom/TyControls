@@ -135,11 +135,23 @@ function TyEmbeddedWindowIsChild(AForm: TCustomForm): Boolean;
     client rect (GetWindowSize), so an inset client is taken for a smaller window on the next move
     the window manager reports -- measured, one title-bar drag shrank 520 x 360 to 460 x 300.
   - GTK3 uses ezmOverClient. Input-only windows sit over the children and hand a press
-    directly to GDK for an interactive resize.
+    directly to GDK for an interactive resize (a modal dialog resizes itself, as on GTK2).
   - Win32, Cocoa, and a form that is not its own top-level window: ezmNone, and the caller
     keeps the edges some other way. }
 function TySetResizeEdges(AForm: TCustomForm; AZone: Integer;
   AOnMouse: TTyEdgeMouseEvent): TTyEdgeZoneMode;
+
+{ #325. Whether a left press in a borderless form's resize zone is the form's own resize (the
+  chrome engine through AOnMouse: emPress / emDrag / emRelease) rather than the window manager's
+  -- a form in AFormState. A modal form's is: a window manager that manages dialogs may refuse to
+  move or resize one interactively. GTK2 and GTK3 hand every other press to the window manager. }
+function TyEdgePressResizesInForm(AFormState: TFormState): Boolean;
+
+{ #325. The minimum size a window manager is told for a borderless form's window, from the frame
+  the form asks for (TTyForm.WindowFrame: Constraints.MinWidth / MinHeight, and no narrower than
+  its title bar's content). False when the frame asks for none: the hint is then taken off. On
+  GTK3 the window is the form's Width x Height, so the size is the frame's as it is. }
+function TyWindowMinSizeHint(const AFrame: TTyWindowFrame; out ASize: TSize): Boolean;
 
 type
   { One pointer event in a ezmOverClient zone, and what the zone does with it. }
@@ -528,10 +540,24 @@ begin
   {$ELSE}{$IFDEF LCLGTK2}
   Result := TyGtk2SetResizeRing(AForm, AZone, AOnMouse);
   {$ELSE}{$IFDEF LCLGTK3}
-  Result := TyGtk3SetResizeEdges(AForm, AZone);
+  Result := TyGtk3SetResizeEdges(AForm, AZone, AOnMouse);
   {$ELSE}
   Result := ezmNone;
   {$ENDIF}{$ENDIF}{$IFEND}
+end;
+
+function TyEdgePressResizesInForm(AFormState: TFormState): Boolean;
+begin
+  Result := fsModal in AFormState;
+end;
+
+function TyWindowMinSizeHint(const AFrame: TTyWindowFrame; out ASize: TSize): Boolean;
+begin
+  ASize.cx := AFrame.MinSize.cx;
+  ASize.cy := AFrame.MinSize.cy;
+  if ASize.cx < 0 then ASize.cx := 0;
+  if ASize.cy < 0 then ASize.cy := 0;
+  Result := (ASize.cx > 0) or (ASize.cy > 0);
 end;
 
 function TyEdgeZoneAction(AEvent: TTyEdgePointer; ALeftButton, AButtonsDown, AResizing,
@@ -741,6 +767,11 @@ begin
 end;
 
 procedure TyApplyWindowFrame(AForm: TCustomForm; const AFrame: TTyWindowFrame);
+{$IFDEF LCLGTK3}
+var
+  minSize: TSize;
+  hasMin: Boolean;
+{$ENDIF}
 begin
   if TyTestPlatform.Active then
   begin
@@ -751,6 +782,13 @@ begin
   end;
   {$IFDEF LCLCocoa}
   TyCocoaApplyWindowFrame(AForm, AFrame);
+  {$ENDIF}
+  {$IFDEF LCLGTK3}
+  { #325: the window manager resizes a borderless window from its edges (TyGtk3SetResizeEdges)
+    and is told its minimum size here -- LCL-GTK3 gives a bsNone form no geometry hint -- so a
+    drag stops where Constraints and the title bar do. Called again whenever either changes. }
+  hasMin := TyWindowMinSizeHint(AFrame, minSize);   // apart: FPC does not fix the argument order
+  TyGtk3SetMinSize(AForm, hasMin, minSize);
   {$ENDIF}
 end;
 
