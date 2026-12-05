@@ -23,7 +23,8 @@ interface
 
 uses
   Classes, SysUtils, TypInfo, Forms, Controls, Menus, LCLType, LMessages, fpcunit, testregistry,
-  test.designregistry, tyControls.IconFont, tyControls.ImageCollection, tyControls.Form;
+  test.designregistry, tyControls.IconFont, tyControls.ImageCollection, tyControls.Form,
+  tyControls.TabSet, tyControls.PageControl, tyControls.TreeView;
 
 type
   TDanglingRefsTest = class(TTestCase)
@@ -35,6 +36,7 @@ type
     procedure TestAWatchedIconFontCanBeFreedWhileItsFormLives;
     procedure TestAWatchedImageListCanBeFreedWhileItsFormLives;
     procedure TestATyFormLetsGoOfAMenuItTookOver;
+    procedure TestAControlLetsGoOfAListTakenOffItsOwner;
   end;
 
 { Between the two, freed memory is poisoned and held back (see the implementation). }
@@ -419,6 +421,69 @@ begin
     end;
   finally
     f.Free;
+  end;
+end;
+
+{ #318: the controls that keep a TChangeLink on their image list. The tab controls all keep it
+  through TTyCustomTabStrip; the page control is named as well, as the one used most. }
+type
+  TLinkHolder = record
+    Cls: TComponentClass;
+    Prop: string;
+  end;
+
+const
+  CLinkHolders: array[0..2] of TLinkHolder = (
+    (Cls: TTyTabSet; Prop: 'Images'),
+    (Cls: TTyPageControl; Prop: 'Images'),
+    (Cls: TTyTreeView; Prop: 'Images'));
+
+function NamedList(AOwner: TComponent): TTyVirtualImageList;
+begin
+  Result := TTyVirtualImageList.Create(AOwner);
+  Result.Names.Text := 'a';
+end;
+
+{ #318. RemoveComponent tells the owner's components a list is gone while the list lives on. A
+  control that only nils its field there leaves its TChangeLink on the list; given another list
+  later, the link moves its Sender there but stays on the first one's table too, and once the
+  control is freed (the link with it) the first list's next change calls through the freed link.
+  Poisoned, so that call faults instead of finding the old block. }
+procedure TDanglingRefsTest.TestAControlLetsGoOfAListTakenOffItsOwner;
+var
+  i: Integer;
+  form: TForm;
+  first, second: TTyVirtualImageList;
+  c: TComponent;
+begin
+  for i := Low(CLinkHolders) to High(CLinkHolders) do
+  begin
+    form := TForm.CreateNew(nil);
+    first := nil;
+    second := nil;
+    try
+      first := NamedList(form);
+      second := NamedList(nil);
+      c := CLinkHolders[i].Cls.Create(form);
+      SetObjectProp(c, CLinkHolders[i].Prop, first);
+      form.RemoveComponent(first);
+      AssertTrue(c.ClassName + '.' + CLinkHolders[i].Prop + ' let go of the list',
+        GetObjectProp(c, CLinkHolders[i].Prop) = nil);
+      SetObjectProp(c, CLinkHolders[i].Prop, second);
+      BeginPoison;
+      try
+        c.Free;
+        first.Names.Add('b');    // faulted here: a link left on it
+        second.Names.Add('b');
+      finally
+        EndPoison;
+      end;
+      AssertEquals(CLinkHolders[i].Cls.ClassName + ': the first list lives on', 2, first.Names.Count);
+    finally
+      first.Free;
+      second.Free;
+      form.Free;
+    end;
   end;
 end;
 

@@ -2044,9 +2044,12 @@ begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FImages) then
   begin
-    { Do NOT UnRegisterChanges here: the list is already being destroyed, and reaching into it
-      during its own destructor is how a use-after-free starts. TImageList drops its links
-      itself when it goes. }
+    { #318: unregister BEFORE the field goes. opRemove comes from the list's destructor -- where
+      its link table is still alive: TCustomImageList.Destroy walks and frees it only after
+      inherited Destroy, which is what sends this (imglist.inc, Lazarus 3.0 and 4.x alike) --
+      and also from RemoveComponent, where the list lives on: a link left on it then calls into
+      this tree after it is freed, because the destructor, finding nil, unregisters nothing. }
+    FImages.UnRegisterChanges(FImageChangeLink);
     FImages := nil;
     RequestRepaint;
   end;
