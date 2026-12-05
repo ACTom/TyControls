@@ -152,6 +152,10 @@ msgstr ""
 msgid "Unterminated rule block"
 msgstr ""
 
+#: tycontrols.strconsts.rsdlgaboutback
+msgid "Back"
+msgstr ""
+
 #: tycontrols.strconsts.rsdlgaboutbuild
 #, object-pascal-format
 msgid "Build %s"
@@ -188,6 +192,11 @@ msgstr ""
 
 #: tycontrols.strconsts.rsdlgabouttitle
 msgid "About"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlgaboutversion
+#, object-pascal-format
+msgid "Version %s"
 msgstr ""
 
 #: tycontrols.strconsts.rsdlgaboutwebsite

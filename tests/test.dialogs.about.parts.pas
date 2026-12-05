@@ -57,6 +57,9 @@ type
     procedure TestUrlIsTheHint;
     procedure TestTwiceTheDeviceScale;
     procedure TestChevronPointsTheReadingWay;
+    procedure TestLeadingIconIsMuted;
+    procedure TestDividerAbove;
+    procedure TestPreferredHeightFollowsTheFont;
   end;
 
 implementation
@@ -555,6 +558,66 @@ procedure TAboutRowTest.TestChevronPointsTheReadingWay;
 begin
   Check(False);
   Check(True);
+end;
+
+{ The leading icon is drawn muted, as the value and the trailing mark: the label alone is ink. }
+procedure TAboutRowTest.TestLeadingIconIsMuted;
+var
+  b: TBGRABitmap;
+begin
+  FRow.Icon := aiGlobe;
+  b := Shot;
+  try
+    AssertTrue(Format('the icon is muted: darkest %d, the label''s %d',
+      [Darkest(b, Rect(0, 0, CLabelFrom, CRowH)), Darkest(b, Rect(CLabelFrom, 0, CRowW, CRowH))]),
+      Darkest(b, Rect(0, 0, CLabelFrom, CRowH)) > Darkest(b, Rect(CLabelFrom, 0, CRowW, CRowH)) + 60);
+  finally
+    b.Free;
+  end;
+end;
+
+{ A row under another in a group draws a hairline in --border across its top, the whole width;
+  the first row of a group draws none. }
+procedure TAboutRowTest.TestDividerAbove;
+var
+  b: TBGRABitmap;
+  border: TTyColor;
+begin
+  FRow.Caption := '';
+  border := FRow.StyleColor('--border', TyRGBA(1, 2, 3, 255));
+  b := Shot;
+  try
+    AssertTrue('no divider by default', SameRGB(b.GetPixel(CRowW div 2, 0), TyRGBA(255, 255, 255, 255)));
+  finally
+    b.Free;
+  end;
+  FRow.DividerAbove := True;
+  b := Shot;
+  try
+    AssertTrue('the divider, at the top', SameRGB(b.GetPixel(CRowW div 2, 0), border));
+    AssertTrue('... from the start', SameRGB(b.GetPixel(0, 0), border));
+    AssertTrue('... to the end', SameRGB(b.GetPixel(CRowW - 1, 0), border));
+    AssertTrue('one pixel high', SameRGB(b.GetPixel(CRowW div 2, 1), TyRGBA(255, 255, 255, 255)));
+  finally
+    b.Free;
+  end;
+end;
+
+{ A row is as high as its text with room above and below, and grows with its font. }
+procedure TAboutRowTest.TestPreferredHeightFollowsTheFont;
+var
+  w, h1, h2: Integer;
+begin
+  w := 0;
+  h1 := 0;
+  FRow.GetPreferredSize(w, h1, True);
+  AssertTrue(Format('room for a line and for the icon: %d', [h1]), h1 >= 16 + 8);
+  FRow.Font.Size := 3 * 9;
+  FRow.InvalidatePreferredSize;
+  w := 0;
+  h2 := 0;
+  FRow.GetPreferredSize(w, h2, True);
+  AssertTrue(Format('a larger font, a taller row: %d, then %d', [h1, h2]), h2 > h1 + 10);
 end;
 
 initialization

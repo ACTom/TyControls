@@ -6,7 +6,7 @@ uses
   tyControls.Types, tyControls.Painter, tyControls.Base,
   tyControls.Controller, tyControls.Dialogs, tyControls.Button, tyControls.Image,
   tyControls.Memo, tyControls.Panel, tyControls.ScrollBox, tyControls.ScrollContent,
-  tyControls.TabSet, tyControls.TyLabel;
+  tyControls.TyLabel;
 
 type
   { #332: the icons of the About dialog's rows -- five Lucide icons. aiNone draws nothing. }
@@ -21,12 +21,18 @@ type
     FValue, FURL, FShownValue: string;
     FIcon, FTrailing: TTyAboutIcon;
     FKeyPress: Word;
+    FDividerAbove: Boolean;
     procedure SetValue(const AValue: string);
     procedure SetIcon(AValue: TTyAboutIcon);
     procedure SetTrailing(AValue: TTyAboutIcon);
     procedure SetURL(const AValue: string);
+    procedure SetDividerAbove(AValue: Boolean);
   protected
     function GetStyleTypeKey: string; override;
+    { A line of the font, or the icon if taller, with --pad-container above and below -- at
+      most half a line, so that a roomy density does not make a list of tall bars. }
+    procedure CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
+      WithThemeSpace: Boolean); override;
     procedure Paint; override;
     procedure TextChanged; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -45,6 +51,8 @@ type
     property Trailing: TTyAboutIcon read FTrailing write SetTrailing default aiNone;
     { The whole address, shown as the row's hint. }
     property URL: string read FURL write SetURL;
+    { A hairline in --border across the top: a row under another in a group. }
+    property DividerAbove: Boolean read FDividerAbove write SetDividerAbove default False;
     property OnClick;
   end;
 
@@ -55,37 +63,38 @@ type
     AppIcon: TGraphic;
   end;
 
+  { #332: how a link row opens its address -- LCLIntf.OpenURL unless a test puts its own in. }
+  TTyAboutOpenURLFunc = function(const AURL: string): Boolean;
+
+  { #332: one centred page on the window's own background -- the icon, the name, the
+    developer, a version pill, the description, a group of link rows, a group of rows for the
+    long texts and a footer. A field that is not given leaves no trace; the window is as tall as
+    the page, and only a page too tall for the screen scrolls, inside the button bar. }
   TTyAboutForm = class(TTyDialog)
   private
-    FAppName: string;
-    FOverview: TTyScrollBox;
+    FInfo: TTyAboutInfo;             // as last given, without the icon; RowCount reads it
+    FPage: TTyScrollBox;
     FViewport: TTyScrollContent;
-    FBody, FIdentity: TTyPanel;
+    FBody: TTyPanel;
     FIcon: TTyImage;
-    FNameLabel, FVersionLabel, FDeveloperLabel: TTyLabel;
-    FDescriptionLabel, FCopyrightLabel, FLicenseLabel: TTyLabel;
-    FLinks: array[0..2] of TTyButton;
-    FDetailsButton: TTyButton;
-    FDetailsTabs: TTyTabSet;
-    FDetailsText: TTyMemo;
-    FSections: array of string;
+    FNameLabel, FDeveloperLabel, FVersionLabel, FDescriptionLabel, FFooterLabel: TTyLabel;
+    FLinkGroup, FTextGroup: TTyPanel;
+    FRows: array[0..5] of TTyAboutRow;
     FLayoutController: TTyCustomStyleController;
-    FWatchingTheme: Boolean;
-    FShowingDetails, FLayoutBusy, FFitPending: Boolean;
-    function NewLabel(AParent: TWinControl; const AStyle: string): TTyLabel;
-    function NewLink(const ACaption: string): TTyButton;
+    FWatchingTheme, FLayoutBusy, FFitPending: Boolean;
+    function NewLabel(const AStyle: string): TTyLabel;
+    function NewGroup: TTyPanel;
+    function NewRow(AGroup: TTyPanel; const ACaption: string;
+      AIcon, ATrailing: TTyAboutIcon): TTyAboutRow;
     procedure OpenLink(Sender: TObject);
-    procedure FocusLink(Sender: TObject);
-    procedure AddSection(const AHeading, AText: string);
-    procedure SelectSection(Sender: TObject);
-    procedure ToggleDetails(Sender: TObject);
-    procedure ShowSectionView(AShowDetails: Boolean);
+    procedure RowEntered(Sender: TObject);
     procedure WatchTheme;
     procedure ThemeChanged(Sender: TObject);
-    procedure UpdateOverviewStyle;
+    procedure UpdatePageStyle;
     function LayoutMetric(const AName: string; AFallback: Integer): Integer;
-    function OverviewGutter: Integer;
-    function PositionOverview(AWidth: Integer): Integer;
+    function PageGutter: Integer;
+    function PlaceGroup(AGroup: TTyPanel; AFirst, ALast, AWidth, ATop: Integer): Integer;
+    function PositionPage(AWidth: Integer): Integer;
     procedure PositionContent;
     procedure FitContent;
     procedure RefitAfterScaling(Data: PtrInt);
@@ -116,6 +125,10 @@ function TyBuildAboutDialog(const ATitle: string; const AInfo: TTyAboutInfo): TT
 procedure TyShowAbout(const ATitle, AAppName, AVersion, ADescription,
   ACopyright, ALicense, AHomepage: string); overload;
 procedure TyShowAbout(const ATitle: string; const AInfo: TTyAboutInfo); overload;
+
+var
+  { #332: what a link row opens its address with. }
+  TyAboutOpenURL: TTyAboutOpenURLFunc;
 
 { #332: draws AIcon in AColor, filled, in the square centred in ARect -- in the painter's
   coordinates, the control's pixels, like every other painter call. A painter armed right to
@@ -190,18 +203,29 @@ type
 implementation
 
 uses
-  Math, LCLIntf, LCLType, LazUTF8, StdCtrls, BGRABitmapTypes, BGRACanvas2D,
-  tyControls.ColorMath, tyControls.StrConsts;
+  Math, StrUtils, LCLIntf, LCLType, LazUTF8, StdCtrls, BGRABitmapTypes, BGRACanvas2D,
+  tyControls.ColorMath, tyControls.Css.Values, tyControls.StrConsts;
 
 const
-  AboutWebsite = 0;
-  AboutSupport = 1;
-  AboutIssues = 2;
-  OverviewStyle = 'background: var(--surface); border-width: 0; padding: 0;';
-  IdentityStyle = 'background: var(--surface-chrome); border-width: 0; padding: 0;';
+  RowWebsite = 0;
+  RowSupport = 1;
+  RowIssues = 2;
+  RowReleaseNotes = 3;
+  RowCredits = 4;
+  RowLicense = 5;
+  { The page where the window's background is not one solid colour (an image skin). }
+  PageStyle = 'background: var(--surface); border-width: 0; border-radius: 0; padding: 0;';
+  GroupStyle = 'background: var(--surface); border: 1px solid var(--border); ' +
+    'border-radius: var(--radius); padding: 0;';
   AppNameStyle = 'font-size: var(--about-title-size); font-weight: var(--font-weight-bold);';
-  VersionStyle = 'font-weight: var(--font-weight-bold);';
-  MetadataStyle = 'font-size: var(--font-size-sm);';
+  DeveloperStyle = 'color: var(--muted);';
+  FooterStyle = 'font-size: var(--font-size-sm); color: var(--muted);';
+  MidDot = ' '#$C2#$B7' ';
+
+function TyDefaultAboutOpenURL(const AURL: string): Boolean;
+begin
+  Result := OpenURL(AURL);
+end;
 
 function LegacyInfo(const AAppName, AVersion, ADescription, ACopyright,
   ALicense, AHomepage: string): TTyAboutInfo;
@@ -233,10 +257,41 @@ begin
   ALabel.GetPreferredSize(idealW, Result, True);
 end;
 
-procedure SetLinkURL(AButton: TTyButton; const AURL: string);
+{ An address as a row shows it: without http:// or https://. }
+function WithoutScheme(const AURL: string): string;
 begin
-  AButton.Hint := Trim(AURL);
-  AButton.Visible := AButton.Hint <> '';
+  Result := AURL;
+  if AnsiStartsText('https://', Result) then Delete(Result, 1, 8)
+  else if AnsiStartsText('http://', Result) then Delete(Result, 1, 7);
+end;
+
+procedure SetLinkRow(ARow: TTyAboutRow; const AURL: string);
+begin
+  ARow.URL := Trim(AURL);
+  ARow.Value := WithoutScheme(ARow.URL);
+  ARow.Visible := ARow.URL <> '';
+end;
+
+{ "Version 3.0.5 - Build 2026.12.05" (a middle dot between), "Build 42", "Version 3.0.5" or nothing. A version that
+  already begins with the word -- the translated one or the English -- is not given it twice. }
+function VersionText(const AVersion, ABuild: string): string;
+var
+  v, b, prefix: string;
+  p: Integer;
+begin
+  v := Trim(AVersion);
+  b := Trim(ABuild);
+  if v <> '' then
+  begin
+    p := Pos('%s', rsDlgAboutVersion);
+    prefix := '';
+    if p > 0 then prefix := Trim(Copy(rsDlgAboutVersion, 1, p - 1));
+    if not (((prefix <> '') and AnsiStartsText(prefix, v)) or AnsiStartsText('Version', v)) then
+      v := Format(rsDlgAboutVersion, [v]);
+  end;
+  if b <> '' then b := Format(rsDlgAboutBuild, [b]);
+  if (v <> '') and (b <> '') then Result := v + MidDot + b
+  else Result := v + b;
 end;
 
 { #332: the five icons the rows draw, copied from the bundled Lucide font
@@ -475,6 +530,35 @@ begin
   ShowHint := AValue <> '';
 end;
 
+procedure TTyAboutRow.SetDividerAbove(AValue: Boolean);
+begin
+  if FDividerAbove = AValue then Exit;
+  FDividerAbove := AValue;
+  Invalidate;
+end;
+
+procedure TTyAboutRow.CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
+  WithThemeSpace: Boolean);
+var
+  S: TTyStyleSet;
+  meas: TBitmap;
+  ppi, lineH: Integer;
+begin
+  inherited CalculatePreferredSize(PreferredWidth, PreferredHeight, WithThemeSpace);
+  S := CurrentStyle;
+  ppi := Font.PixelsPerInch;
+  meas := TBitmap.Create;
+  try
+    meas.SetSize(1, 1);
+    TyConfigureMeasureFont(meas.Canvas, S.FontName, ResolveFontSize(S), S.FontWeight, ppi);
+    lineH := TyNaturalLineHeight(meas.Canvas);
+  finally
+    meas.Free;
+  end;
+  PreferredHeight := Max(lineH, Max(MulDiv(16, ppi, 96), lineH * 6 div 7)) +
+    2 * Min(MulDiv(StyleMetric('--pad-container', 8), ppi, 96), lineH div 2);
+end;
+
 procedure TTyAboutRow.TextChanged;
 begin
   inherited TextChanged;
@@ -517,7 +601,7 @@ var
   S, FrameS: TTyStyleSet;
   full, lead, trail, lab, ring: TRect;
   fill: TTyFill;
-  pad, gap, x, right, cy, side, fs, inset: Integer;
+  pad, gap, x, right, cy, side, fs, valueFs, lineH, inset: Integer;
   ink, muted: TTyColor;
   rtl: Boolean;
 
@@ -552,6 +636,9 @@ begin
         fill.Color := StyleColor('--surface-hover', TyRGBA(0, 0, 0, 10));
       P.FillBackground(full, fill, StyleMetric('--radius-sm', 3));
     end;
+    if FDividerAbove then
+      P.DrawRule(full.Left, full.Top, full.Right, full.Top,
+        TyColorToBGRA(StyleColor('--border', TyRGBA(0, 0, 0, 40))));
     ink := StyleColor('--on-surface', S.TextColor);
     muted := StyleColor('--muted', ink);
     pad := P.Scale(StyleMetric('--pad-card', 12));
@@ -559,21 +646,25 @@ begin
     cy := full.Bottom div 2;
     x := full.Left + pad;
     right := full.Right - pad;
+    fs := ResolveFontSize(S);
+    { The icons go with the text: 16 and 14 px beside the classic font, larger beside a
+      larger one. The value is in the small font. }
+    lineH := P.MeasureText('Ag', S.FontName, fs, S.FontWeight).cy;
+    valueFs := Min(fs, StyleMetric('--font-size-sm', fs));
     if FIcon <> aiNone then
     begin
-      side := P.Scale(16);
+      side := Max(P.Scale(16), lineH * 6 div 7);
       lead := Rect(x, cy - side div 2, x + side, cy - side div 2 + side);
-      TyDrawAboutIcon(P, FIcon, Place(lead), ink);
+      TyDrawAboutIcon(P, FIcon, Place(lead), muted);
       x := lead.Right + gap;
     end;
     if FTrailing <> aiNone then
     begin
-      side := P.Scale(14);
+      side := Max(P.Scale(14), lineH * 3 div 4);
       trail := Rect(right - side, cy - side div 2, right, cy - side div 2 + side);
       TyDrawAboutIcon(P, FTrailing, Place(trail), muted);
       right := trail.Left - gap;
     end;
-    fs := ResolveFontSize(S);
     if (Caption <> '') and (right > x) then
     begin
       lab := Rect(x, full.Top, Min(right,
@@ -582,9 +673,9 @@ begin
         tlCenter, True);
       x := lab.Right + gap;
     end;
-    FShownValue := TyMiddleEllipsis(P, FValue, S.FontName, fs, S.FontWeight, right - x);
+    FShownValue := TyMiddleEllipsis(P, FValue, S.FontName, valueFs, S.FontWeight, right - x);
     if FShownValue <> '' then
-      P.DrawText(Place(Rect(x, full.Top, right, full.Bottom)), FShownValue, S.FontName, fs,
+      P.DrawText(Place(Rect(x, full.Top, right, full.Bottom)), FShownValue, S.FontName, valueFs,
         S.FontWeight, muted, taRightJustify, tlCenter, False);
     if Focused then
     begin
@@ -606,56 +697,46 @@ begin
   inherited CreateNew(AOwner, Num);
   Caption := rsDlgAboutTitle;
 
-  FOverview := TTyScrollBox.Create(Self);
-  FOverview.Parent := Self;
+  FPage := TTyScrollBox.Create(Self);
+  FPage.Parent := Self;
   FViewport := TTyScrollContent.Create(Self);
-  FViewport.Parent := FOverview;
-  { One child establishes the scroll range even when some of its labels are hidden. }
+  FViewport.Parent := FPage;
+  { One child establishes the scroll range even when some of its parts are hidden. }
   FBody := TTyPanel.Create(Self);
   FBody.Parent := FViewport;
 
-  FIdentity := TTyPanel.Create(Self);
-  FIdentity.Parent := FBody;
-
   FIcon := TTyImage.Create(Self);
-  FIcon.Parent := FIdentity;
+  FIcon.Parent := FBody;
   FIcon.Stretch := True;
   FIcon.Proportional := True;
   FIcon.Center := True;
   FIcon.Transparent := True;
   FIcon.Visible := False;
 
-  FNameLabel := NewLabel(FIdentity, AppNameStyle);
-  FVersionLabel := NewLabel(FIdentity, VersionStyle);
-  FDeveloperLabel := NewLabel(FIdentity, MetadataStyle);
-  FDescriptionLabel := NewLabel(FBody, '');
-  FCopyrightLabel := NewLabel(FBody, MetadataStyle);
-  FLicenseLabel := NewLabel(FBody, MetadataStyle);
+  FNameLabel := NewLabel(AppNameStyle);
+  FDeveloperLabel := NewLabel(DeveloperStyle);
+  FVersionLabel := NewLabel('');
+  FVersionLabel.WordWrap := False;
+  FVersionLabel.Transparent := False;
+  FDescriptionLabel := NewLabel('');
 
-  FLinks[AboutWebsite] := NewLink(rsDlgAboutWebsite);
-  FLinks[AboutSupport] := NewLink(rsDlgAboutSupport);
-  FLinks[AboutIssues] := NewLink(rsDlgAboutReportIssue);
+  FLinkGroup := NewGroup;
+  FRows[RowWebsite] := NewRow(FLinkGroup, rsDlgAboutWebsite, aiGlobe, aiExternal);
+  FRows[RowSupport] := NewRow(FLinkGroup, rsDlgAboutSupport, aiHelp, aiExternal);
+  FRows[RowIssues] := NewRow(FLinkGroup, rsDlgAboutReportIssue, aiBug, aiExternal);
+  FRows[RowWebsite].OnClick := @OpenLink;
+  FRows[RowSupport].OnClick := @OpenLink;
+  FRows[RowIssues].OnClick := @OpenLink;
 
-  FDetailsTabs := TTyTabSet.Create(Self);
-  FDetailsTabs.Visible := False;
-  FDetailsTabs.Parent := Self;
-  FDetailsTabs.MultiLine := True;
-  FDetailsTabs.OnChange := @SelectSection;
+  FTextGroup := NewGroup;
+  FRows[RowReleaseNotes] := NewRow(FTextGroup, rsDlgAboutReleaseNotes, aiNone, aiChevron);
+  FRows[RowCredits] := NewRow(FTextGroup, rsDlgAboutCredits, aiNone, aiChevron);
+  FRows[RowLicense] := NewRow(FTextGroup, rsDlgAboutLicense, aiNone, aiChevron);
 
-  FDetailsText := TTyMemo.Create(Self);
-  FDetailsText.Visible := False;
-  FDetailsText.Parent := Self;
-  FDetailsText.ReadOnly := True;
-  FDetailsText.WantReturns := False;
-  FDetailsText.WordWrap := True;
-  FDetailsText.ScrollBars := ssAutoVertical;
+  FFooterLabel := NewLabel(FooterStyle);
 
   closeButton := AddButton(rsMsgBtnClose, mrCancel, True, True);
   closeButton.StyleClass := 'primary';
-  FDetailsButton := AddButton(rsDlgAboutDetails, mrNone);
-  FDetailsButton.StyleClass := 'ghost';
-  FDetailsButton.OnClick := @ToggleDetails;
-  FDetailsButton.Visible := False;
   ActiveControl := closeButton;
 
   TextChanged;
@@ -670,81 +751,46 @@ begin
   inherited Destroy;
 end;
 
-function TTyAboutForm.NewLabel(AParent: TWinControl; const AStyle: string): TTyLabel;
+function TTyAboutForm.NewLabel(const AStyle: string): TTyLabel;
 begin
   Result := TTyLabel.Create(Self);
   Result.AutoSize := False;
   Result.WordWrap := True;
+  Result.Alignment := taCenter;
   Result.StyleOverride := AStyle;
   Result.Visible := False;
-  Result.Parent := AParent;
+  Result.Parent := FBody;
 end;
 
-function TTyAboutForm.NewLink(const ACaption: string): TTyButton;
+function TTyAboutForm.NewGroup: TTyPanel;
 begin
-  Result := TTyButton.Create(Self);
+  Result := TTyPanel.Create(Self);
+  Result.StyleOverride := GroupStyle;
   Result.Visible := False;
   Result.Parent := FBody;
-  Result.StyleClass := 'about-link';
+end;
+
+function TTyAboutForm.NewRow(AGroup: TTyPanel; const ACaption: string;
+  AIcon, ATrailing: TTyAboutIcon): TTyAboutRow;
+begin
+  Result := TTyAboutRow.Create(Self);
   Result.Caption := ACaption;
+  Result.Icon := AIcon;
+  Result.Trailing := ATrailing;
   Result.Cursor := crHandPoint;
-  Result.ShowHint := True;
-  Result.OnEnter := @FocusLink;
-  Result.OnClick := @OpenLink;
+  Result.Visible := False;
+  Result.OnEnter := @RowEntered;
+  Result.Parent := AGroup;
 end;
 
 procedure TTyAboutForm.OpenLink(Sender: TObject);
 begin
-  OpenURL(TTyButton(Sender).Hint);
+  if Assigned(TyAboutOpenURL) then TyAboutOpenURL(TTyAboutRow(Sender).URL);
 end;
 
-procedure TTyAboutForm.FocusLink(Sender: TObject);
+procedure TTyAboutForm.RowEntered(Sender: TObject);
 begin
-  FOverview.ScrollInView(TTyButton(Sender));
-end;
-
-procedure TTyAboutForm.AddSection(const AHeading, AText: string);
-var index: Integer;
-begin
-  if Trim(AText) = '' then Exit;
-  index := Length(FSections);
-  SetLength(FSections, index + 1);
-  FSections[index] := AText;
-  { The tab strip moves the associated object along with the caption when reordered. }
-  FDetailsTabs.Tabs.AddObject(AHeading, TObject(PtrInt(index + 1)));
-end;
-
-procedure TTyAboutForm.SelectSection(Sender: TObject);
-var index, section: Integer;
-begin
-  index := FDetailsTabs.TabIndex;
-  section := -1;
-  if (index >= 0) and (index < FDetailsTabs.Tabs.Count) then
-    section := PtrInt(FDetailsTabs.Tabs.Objects[index]) - 1;
-  if (section >= 0) and (section < Length(FSections)) then
-    FDetailsText.Text := FSections[section]
-  else
-    FDetailsText.Text := '';
-end;
-
-procedure TTyAboutForm.ToggleDetails(Sender: TObject);
-begin
-  ShowSectionView(not FShowingDetails);
-  FitContent;
-  if FShowingDetails and Showing and FDetailsTabs.CanFocus then
-    FDetailsTabs.SetFocus;
-end;
-
-procedure TTyAboutForm.ShowSectionView(AShowDetails: Boolean);
-begin
-  FShowingDetails := AShowDetails;
-  FOverview.Visible := not AShowDetails;
-  FDetailsTabs.Visible := AShowDetails;
-  FDetailsText.Visible := AShowDetails;
-  if AShowDetails then
-    FDetailsButton.Caption := rsDlgAboutOverview
-  else
-    FDetailsButton.Caption := rsDlgAboutDetails;
+  FPage.ScrollInView(TControl(Sender));
 end;
 
 procedure TTyAboutForm.WatchTheme;
@@ -791,29 +837,37 @@ begin
   FitContent;
 end;
 
-procedure TTyAboutForm.UpdateOverviewStyle;
+{ One background: the page and the button bar are the window's colour, so only the groups and
+  the pill stand out from it. Where the window has no one colour (an image skin), the page takes
+  --surface. The pill is the accent, faint, over that ground, worked out here because a token
+  cannot be mixed in a StyleOverride. }
+procedure TTyAboutForm.UpdatePageStyle;
 var
   windowFill: TTyFill;
-  overviewCSS, identityCSS, flatCSS: string;
+  css: string;
+  ground, accent: TTyColor;
 begin
-  overviewCSS := OverviewStyle;
-  identityCSS := IdentityStyle;
-  flatCSS := '';
   windowFill := CurrentStyle.Background;
-  if (Length(FSections) = 0) and (windowFill.Kind = tfkSolid) and
-    (TyAlphaOf(windowFill.Color) = 255) then
+  if (windowFill.Kind = tfkSolid) and (TyAlphaOf(windowFill.Color) = 255) then
   begin
-    { The controls clip and scroll independently but form one surface in the compact view. }
-    flatCSS := 'background: ' + TyColorToHex(windowFill.Color, False) +
+    css := 'background: ' + TyColorToHex(windowFill.Color, False) +
       '; border-width: 0; border-radius: 0; padding: 0;';
-    overviewCSS := flatCSS;
-    identityCSS := flatCSS;
+    ground := windowFill.Color;
+    ButtonBar.StyleOverride := css;
+  end
+  else
+  begin
+    css := PageStyle;
+    ground := FBody.StyleColor('--surface', TyRGBA(255, 255, 255, 255));
+    ButtonBar.StyleOverride := '';
   end;
-  FOverview.StyleOverride := overviewCSS;
-  FViewport.StyleOverride := flatCSS;
-  FBody.StyleOverride := overviewCSS;
-  FIdentity.StyleOverride := identityCSS;
-  ButtonBar.StyleOverride := flatCSS;
+  FPage.StyleOverride := css;
+  FViewport.StyleOverride := css;
+  FBody.StyleOverride := css;
+  accent := FBody.StyleColor('--accent', TyRGBA(59, 130, 246, 255));
+  FVersionLabel.StyleOverride := 'background: ' +
+    TyColorToHex(TyMix(ground, accent, 12), False) + '; color: ' + TyColorToHex(accent, False) +
+    '; border-width: 0; border-radius: 999px; padding: 2px 10px; font-size: var(--font-size-sm);';
 end;
 
 function TTyAboutForm.LayoutMetric(const AName: string; AFallback: Integer): Integer;
@@ -822,123 +876,118 @@ begin
   else Result := Px(TyDefaultController.Metric(AName, AFallback));
 end;
 
-function TTyAboutForm.OverviewGutter: Integer;
+function TTyAboutForm.PageGutter: Integer;
 begin
-  { Reserve the gutter before measuring labels. Laying them out twice with different
-    widths in Resize makes LCL retry alignment until it reports a ChangeBounds loop. }
   Result := Max(1, LayoutMetric('--scrollbar-size', TyScrollbarSize));
 end;
 
-function TTyAboutForm.PositionOverview(AWidth: Integer): Integer;
+{ The visible rows of AGroup one under the other inside its border, a hairline between two;
+  the group around them, at ATop. Returns where the group ends. }
+function TTyAboutForm.PlaceGroup(AGroup: TTyPanel; AFirst, ALast, AWidth, ATop: Integer): Integer;
 var
-  gap, tightGap, inset, iconSize, nameLeft, nameWidth, cardHeight: Integer;
-  nameH, versionH, developerH, textH, textY: Integer;
-  bodyWidth, x, y, rowHeight, linkWidth, linkHeight, labelH: Integer;
-  link: TTyButton;
+  i, y, edge, w, h: Integer;
+  first: Boolean;
+begin
+  edge := Px(1);
+  y := edge;
+  first := True;
+  for i := AFirst to ALast do
+  begin
+    if not FRows[i].Visible then Continue;
+    FRows[i].DividerAbove := not first;
+    first := False;
+    w := 0;
+    h := 0;
+    FRows[i].InvalidatePreferredSize;
+    FRows[i].GetPreferredSize(w, h, True);
+    FRows[i].SetBounds(edge, y, Max(1, AWidth - 2 * edge), h);
+    Inc(y, h);
+  end;
+  AGroup.SetBounds(0, ATop, AWidth, y + edge);
+  Result := ATop + y + edge;
+end;
 
-  procedure PlaceBodyLabel(ALabel: TTyLabel; AGap: Integer);
+{ The page, AWidth wide, from the top down on one axis; returns its height. }
+function TTyAboutForm.PositionPage(AWidth: Integer): Integer;
+var
+  gap, y, size, w, h: Integer;
+  started: Boolean;
+
+  procedure Space(AGap: Integer);
+  begin
+    if started then Inc(y, AGap);
+    started := True;
+  end;
+
+  procedure PlaceLabel(ALabel: TTyLabel; AGap: Integer);
   begin
     if not ALabel.Visible then Exit;
-    labelH := LabelHeight(ALabel, bodyWidth);
-    Inc(y, AGap);
-    ALabel.SetBounds(gap, y, bodyWidth, labelH);
-    Inc(y, ALabel.Height);
+    Space(AGap);
+    h := LabelHeight(ALabel, AWidth);
+    ALabel.SetBounds(0, y, AWidth, h);
+    Inc(y, h);
   end;
 
 begin
   gap := LayoutMetric('--pad-card', 12);
-  tightGap := LayoutMetric('--pad-control', 4);
-  inset := LayoutMetric('--pad-container', 8) + tightGap;
-  iconSize := 0;
-  nameLeft := inset;
+  y := gap + LayoutMetric('--pad-container', 8);
+  started := False;
   if FIcon.Visible then
   begin
-    iconSize := Min(LayoutMetric('--about-icon-size', 56), Max(1, AWidth div 4));
-    Inc(nameLeft, iconSize + gap);
+    Space(gap);
+    size := Min(LayoutMetric('--about-icon-size', 64), AWidth);
+    FIcon.SetBounds((AWidth - size) div 2, y, size, size);
+    Inc(y, size);
   end;
-  nameWidth := Max(1, AWidth - nameLeft - inset);
-  nameH := LabelHeight(FNameLabel, nameWidth);
-  versionH := LabelHeight(FVersionLabel, nameWidth);
-  developerH := LabelHeight(FDeveloperLabel, nameWidth);
-  textH := nameH;
-  if versionH > 0 then Inc(textH, tightGap + versionH);
-  if developerH > 0 then Inc(textH, tightGap + developerH);
-  cardHeight := Max(textH, iconSize) + 2 * inset;
-  FIdentity.SetBounds(0, inset, AWidth, cardHeight);
-  if FIcon.Visible then
-    FIcon.SetBounds(inset, (cardHeight - iconSize) div 2, iconSize, iconSize);
-  textY := (cardHeight - textH) div 2;
-  FNameLabel.SetBounds(nameLeft, textY, nameWidth, nameH);
-  Inc(textY, nameH);
-  if versionH > 0 then
+  PlaceLabel(FNameLabel, gap);
+  PlaceLabel(FDeveloperLabel, 0);
+  if FVersionLabel.Visible then
   begin
-    Inc(textY, tightGap);
-    FVersionLabel.SetBounds(nameLeft, textY, nameWidth, versionH);
-    Inc(textY, versionH);
+    Space(gap);
+    w := 0;
+    h := 0;
+    FVersionLabel.InvalidatePreferredSize;
+    FVersionLabel.GetPreferredSize(w, h, True);
+    w := Min(w, AWidth);
+    FVersionLabel.SetBounds((AWidth - w) div 2, y, w, h);
+    Inc(y, h);
   end;
-  if developerH > 0 then FDeveloperLabel.SetBounds(nameLeft, textY + tightGap, nameWidth, developerH);
-
-  y := FIdentity.Top + FIdentity.Height;
-  bodyWidth := Max(1, AWidth - 2 * gap);
-  PlaceBodyLabel(FDescriptionLabel, gap);
-  PlaceBodyLabel(FCopyrightLabel, tightGap);
-  PlaceBodyLabel(FLicenseLabel, tightGap);
-
-  { The links are sized as the dialog's own buttons are (TTyDialog.ButtonHeight): the
-    density's control height, or what the tallest of them is comfortable at when that is
-    more. A literal height left them squeezed under a roomier theme, at modern density and
-    at 175 % (#319). }
-  linkHeight := Px(TyDensityHeight(Controller, TyDlgEditH));
-  for link in FLinks do
-    if link.Visible then linkHeight := Max(linkHeight, link.ComfortableHeight);
-  x := gap;
-  rowHeight := 0;
-  for link in FLinks do
+  PlaceLabel(FDescriptionLabel, gap);
+  if FLinkGroup.Visible then
   begin
-    if not link.Visible then Continue;
-    if rowHeight = 0 then Inc(y, gap);
-    linkWidth := Min(bodyWidth, WidthToShow(link, 0));
-    if (x > gap) and (x + linkWidth > AWidth - gap) then
-    begin
-      Inc(y, rowHeight + tightGap);
-      x := gap;
-      rowHeight := 0;
-    end;
-    link.SetBounds(x, y, linkWidth, linkHeight);
-    Inc(x, link.Width + tightGap);
-    rowHeight := Max(rowHeight, link.Height);
+    Space(gap);
+    y := PlaceGroup(FLinkGroup, RowWebsite, RowIssues, AWidth, y);
   end;
-  Result := y + rowHeight;
+  if FTextGroup.Visible then
+  begin
+    Space(gap);
+    y := PlaceGroup(FTextGroup, RowReleaseNotes, RowLicense, AWidth, y);
+  end;
+  PlaceLabel(FFooterLabel, gap);
+  { The button bar has its own padding above the button. }
+  Result := y + LayoutMetric('--pad-container', 8);
 end;
 
+{ The page fills the content area; the body is inset by the dialog's padding on both sides.
+  Only a page taller than the area scrolls, and then the body gives the bar its width. }
 procedure TTyAboutForm.PositionContent;
 var r: TRect;
-    pad, contentW, y, tabWidth, tabHeight, gutter, bodyW, bodyH, bodyLeft: Integer;
+    pad, w, h, bodyW, bodyH: Integer;
 begin
   r := ContentRect;
   pad := Px(TyDlgPad);
-  contentW := Max(1, r.Right - r.Left - 2 * pad);
-  if FShowingDetails then
+  w := Max(1, r.Right - r.Left);
+  h := Max(1, r.Bottom - r.Top);
+  FPage.SetBounds(r.Left, r.Top, w, h);
+  bodyW := Max(1, w - 2 * pad);
+  bodyH := PositionPage(bodyW);
+  if bodyH > h then
   begin
-    FDetailsTabs.Width := contentW;
-    FDetailsTabs.InvalidatePreferredSize;
-    tabHeight := 0;
-    tabWidth := 0;
-    FDetailsTabs.GetPreferredSize(tabWidth, tabHeight, True);
-    y := TyStackRow(FDetailsTabs, r.Left + pad, r.Top + pad, contentW,
-      Max(tabHeight, Px(FDetailsTabs.TabHeight)), LayoutMetric('--pad-control', 4));
-    FDetailsText.SetBounds(r.Left + pad, y, contentW, Max(1, r.Bottom - y));
-    Exit;
+    bodyW := Max(1, w - 2 * pad - PageGutter);
+    bodyH := PositionPage(bodyW);
   end;
-
-  FOverview.SetBounds(r.Left + pad, r.Top, contentW, Max(1, r.Bottom - r.Top));
-  gutter := OverviewGutter;
-  bodyW := Max(1, contentW - gutter);
-  bodyH := PositionOverview(bodyW);
-  if bodyH > FOverview.ClientHeight then bodyLeft := 0
-  else bodyLeft := gutter div 2;
-  FBody.SetBounds(bodyLeft, -FOverview.ScrollY, bodyW, bodyH);
-  FOverview.UpdateScrollRange;
+  FBody.SetBounds(pad, -FPage.ScrollY, bodyW, bodyH);
+  FPage.UpdateScrollRange;
 end;
 
 procedure TTyAboutForm.FitContent;
@@ -947,22 +996,20 @@ var
   targetMonitor: TMonitor;
   desiredW, desiredH, maxHeight: Integer;
 begin
-  if FLayoutBusy or (FDetailsButton = nil) then Exit;
+  if FLayoutBusy or (FBody = nil) then Exit;
   FLayoutBusy := True;
   try
-    UpdateOverviewStyle;
+    UpdatePageStyle;
     if HandleAllocated and Visible then targetMonitor := Monitor
     else if Application.MainForm <> nil then targetMonitor := Application.MainForm.Monitor
     else targetMonitor := Screen.PrimaryMonitor;
     if targetMonitor <> nil then workArea := targetMonitor.WorkareaRect
     else workArea := Screen.WorkAreaRect;
 
-    desiredW := LayoutMetric('--about-width', 408);
+    desiredW := LayoutMetric('--about-width', 420);
     if workArea.Right > workArea.Left then
       desiredW := Min(desiredW, Max(Px(120), workArea.Right - workArea.Left - Px(4 * TyDlgPad)));
-    if FShowingDetails then desiredH := LayoutMetric('--about-details-height', 288)
-    else desiredH := Min(PositionOverview(Max(1, desiredW - OverviewGutter)),
-      LayoutMetric('--about-overview-height', 416));
+    desiredH := PositionPage(Max(1, desiredW - 2 * Px(TyDlgPad)));
     r := ContentRect;
     if workArea.Bottom > workArea.Top then
     begin
@@ -972,7 +1019,7 @@ begin
     end;
     AutoSizeToContent(desiredW, desiredH);
     PositionContent;
-    { Switching to details can increase the size after the window was positioned. }
+    { A taller page after the window was placed. }
     if Visible and (workArea.Bottom > workArea.Top) then
       Top := EnsureRange(Top, workArea.Top, Max(workArea.Top, workArea.Bottom - Height));
   finally
@@ -983,7 +1030,7 @@ end;
 procedure TTyAboutForm.LayoutContent;
 begin
   inherited LayoutContent;
-  if FLayoutBusy or (FDetailsButton = nil) then Exit;
+  if FLayoutBusy or (FBody = nil) then Exit;
   FLayoutBusy := True;
   try
     PositionContent;
@@ -1031,17 +1078,17 @@ end;
 procedure TTyAboutForm.KeyDown(var Key: Word; Shift: TShiftState);
 var y: Integer;
 begin
-  if not FShowingDetails and (Shift = []) and (Key in [VK_PRIOR, VK_NEXT, VK_HOME, VK_END]) and
-    (FOverview.ContentHeight > FOverview.ClientHeight) then
+  if (Shift = []) and (Key in [VK_PRIOR, VK_NEXT, VK_HOME, VK_END]) and
+    (FPage.ContentHeight > FPage.ClientHeight) then
   begin
-    y := FOverview.ScrollY;
+    y := FPage.ScrollY;
     case Key of
-      VK_PRIOR: Dec(y, FOverview.ClientHeight);
-      VK_NEXT: Inc(y, FOverview.ClientHeight);
+      VK_PRIOR: Dec(y, FPage.ClientHeight);
+      VK_NEXT: Inc(y, FPage.ClientHeight);
       VK_HOME: y := 0;
-      VK_END: y := FOverview.ContentHeight;
+      VK_END: y := FPage.ContentHeight;
     end;
-    FOverview.ScrollTo(0, y);
+    FPage.ScrollTo(0, y);
     Key := 0;
   end;
   inherited KeyDown(Key, Shift);
@@ -1050,7 +1097,7 @@ end;
 procedure TTyAboutForm.TextChanged;
 begin
   inherited TextChanged;
-  if (FNameLabel <> nil) and (FAppName = '') and not FLayoutBusy then
+  if (FNameLabel <> nil) and (Trim(FInfo.AppName) = '') and not FLayoutBusy then
   begin
     SetLabelText(FNameLabel, Caption);
     FitContent;
@@ -1064,43 +1111,51 @@ begin
 end;
 
 procedure TTyAboutForm.SetInfo(const AInfo: TTyAboutInfo);
-var versionText: string;
+var
+  licenseName, footer: string;
+  hasLicenseText: Boolean;
 begin
-  FAppName := Trim(AInfo.AppName);
-  if FAppName <> '' then SetLabelText(FNameLabel, FAppName)
+  FInfo := AInfo;
+  FInfo.AppIcon := nil;
+  if Trim(AInfo.AppName) <> '' then SetLabelText(FNameLabel, AInfo.AppName)
   else SetLabelText(FNameLabel, Caption);
-  versionText := Trim(AInfo.Version);
-  if Trim(AInfo.Build) <> '' then
-  begin
-    if versionText = '' then versionText := Format(rsDlgAboutBuild, [Trim(AInfo.Build)])
-    else versionText := versionText + '  /  ' + Format(rsDlgAboutBuild, [Trim(AInfo.Build)]);
-  end;
-  SetLabelText(FVersionLabel, versionText);
   SetLabelText(FDeveloperLabel, AInfo.Developer);
+  SetLabelText(FVersionLabel, VersionText(AInfo.Version, AInfo.Build));
   SetLabelText(FDescriptionLabel, AInfo.Description);
-  SetLabelText(FCopyrightLabel, AInfo.Copyright);
-  SetLabelText(FLicenseLabel, AInfo.License);
-  SetLinkURL(FLinks[AboutWebsite], AInfo.Homepage);
-  SetLinkURL(FLinks[AboutSupport], AInfo.SupportURL);
-  SetLinkURL(FLinks[AboutIssues], AInfo.IssueURL);
-  FIcon.Picture.Assign(AInfo.AppIcon);
+
+  SetLinkRow(FRows[RowWebsite], AInfo.Homepage);
+  SetLinkRow(FRows[RowSupport], AInfo.SupportURL);
+  SetLinkRow(FRows[RowIssues], AInfo.IssueURL);
+  FRows[RowReleaseNotes].Visible := Trim(AInfo.ReleaseNotes) <> '';
+  FRows[RowCredits].Visible := Trim(AInfo.Credits) <> '';
+  { The license's name: at the end of its row when there is a text to read, else in the
+    footer after the copyright. }
+  licenseName := Trim(AInfo.License);
+  hasLicenseText := Trim(AInfo.LicenseText) <> '';
+  FRows[RowLicense].Visible := hasLicenseText;
+  if hasLicenseText then FRows[RowLicense].Value := licenseName
+  else FRows[RowLicense].Value := '';
+  footer := Trim(AInfo.Copyright);
+  if (licenseName <> '') and not hasLicenseText then
+  begin
+    if footer <> '' then footer := footer + MidDot;
+    footer := footer + licenseName;
+  end;
+  SetLabelText(FFooterLabel, footer);
+  FLinkGroup.Visible := FRows[RowWebsite].Visible or FRows[RowSupport].Visible or
+    FRows[RowIssues].Visible;
+  FTextGroup.Visible := FRows[RowReleaseNotes].Visible or FRows[RowCredits].Visible or
+    FRows[RowLicense].Visible;
+
+  if (AInfo.AppIcon <> nil) and not AInfo.AppIcon.Empty then
+    FIcon.Picture.Assign(AInfo.AppIcon)
+  else if not Application.Icon.Empty then
+    FIcon.Picture.Assign(Application.Icon)
+  else
+    FIcon.Picture.Clear;
   FIcon.Visible := (FIcon.Picture.Graphic <> nil) and not FIcon.Picture.Graphic.Empty;
 
-  SetLength(FSections, 0);
-  FDetailsTabs.Tabs.BeginUpdate;
-  try
-    FDetailsTabs.Tabs.Clear;
-    AddSection(rsDlgAboutReleaseNotes, AInfo.ReleaseNotes);
-    AddSection(rsDlgAboutCredits, AInfo.Credits);
-    AddSection(rsDlgAboutLicense, AInfo.LicenseText);
-  finally
-    FDetailsTabs.Tabs.EndUpdate;
-  end;
-  if FDetailsTabs.Tabs.Count > 0 then FDetailsTabs.TabIndex := 0;
-  SelectSection(Self);
-  FDetailsButton.Visible := Length(FSections) > 0;
-  ShowSectionView(False);
-  FOverview.ScrollTo(0, 0);
+  FPage.ScrollTo(0, 0);
   FitContent;
 end;
 
@@ -1108,8 +1163,8 @@ function TTyAboutForm.RowCount: Integer;
 var lines: TStringList;
     line: string;
 begin
-  Result := Ord(FCopyrightLabel.Visible) + Ord(FLicenseLabel.Visible) +
-    Ord(FLinks[AboutWebsite].Visible);
+  Result := Ord(Trim(FInfo.Copyright) <> '') + Ord(Trim(FInfo.License) <> '') +
+    Ord(Trim(FInfo.Homepage) <> '');
   if not FDescriptionLabel.Visible then Exit;
   lines := TStringList.Create;
   try
@@ -1199,4 +1254,6 @@ begin
   end;
 end;
 
+initialization
+  TyAboutOpenURL := @TyDefaultAboutOpenURL;
 end.
