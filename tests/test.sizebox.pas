@@ -6,7 +6,7 @@ uses
   fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Base,
-  tyControls.Css.Values, tyControls.SizeBox;
+  tyControls.Css.Values, tyControls.SizeBox, tyControls.Form;
 type
   { Pure-geometry tests: no window handle, drive the unit-level functions directly. }
   TSizeBoxGeomTest = class(TTestCase)
@@ -41,6 +41,12 @@ type
     procedure TestDragOutsideGripDoesNothing;
     procedure TestButtonlessMoveStopsDrag;
     procedure TestGripDotsDerivedFromBorderColor;
+    { #315: a form that cannot be resized is not resized by its grip }
+    procedure TestAFixedTyFormIsNotResizedByItsGrip;
+    procedure TestAFixedBorderFormIsNotResizedByItsGrip;
+    procedure TestAMaximizedFormIsNotResizedByItsGrip;
+    procedure TestASizeableFormIsResizedByItsGrip;
+    procedure TestAnIdleGripShowsTheOrdinaryCursorAndNoDots;
   end;
 
 implementation
@@ -444,6 +450,173 @@ begin
     end;
   finally
     Bmp.Free;
+    F.Free;
+    Ctl.Free;
+  end;
+end;
+
+{ ---- #315 ------------------------------------------------------------------------------------ }
+
+{ A grip owned by AForm, at its bottom-right corner, no explicit Target: it resizes AForm. }
+function GripOn(AForm: TCustomForm): TSizeBoxAccess;
+begin
+  Result := TSizeBoxAccess.Create(AForm);
+  Result.Parent := AForm;
+  Result.Font.PixelsPerInch := 96;
+  Result.SetBounds(AForm.ClientWidth - 16, AForm.ClientHeight - 16, 16, 16);
+end;
+
+{ Press the grip's corner dot and drag it 50 x 30; the size AForm has afterwards. }
+function DragGrip(AForm: TCustomForm; AGrip: TSizeBoxAccess): TSize;
+begin
+  AGrip.PressLeft([], 15, 15);
+  AGrip.DragTo([ssLeft], 15 + 50, 15 + 30);
+  AGrip.ReleaseLeft([ssLeft], 15 + 50, 15 + 30);
+  Result.cx := AForm.Width;
+  Result.cy := AForm.Height;
+end;
+
+procedure TSizeBoxControlTest.TestAFixedTyFormIsNotResizedByItsGrip;
+var
+  F: TTyForm;
+  sz: TSize;
+begin
+  // Red if the grip resizes a TTyForm whose Resizable is False.
+  F := TTyForm.CreateNew(nil);
+  try
+    F.SetBounds(0, 0, 400, 300);
+    F.Resizable := False;
+    sz := DragGrip(F, GripOn(F));
+    AssertEquals('width kept', 400, sz.cx);
+    AssertEquals('height kept', 300, sz.cy);
+  finally
+    F.Free;
+  end;
+end;
+
+
+procedure TSizeBoxControlTest.TestAFixedBorderFormIsNotResizedByItsGrip;
+var
+  F: TForm;
+  sz: TSize;
+begin
+  // Red if the grip resizes an LCL form whose border is not a sizeable one.
+  F := TForm.CreateNew(nil);
+  try
+    F.BorderStyle := bsSingle;
+    F.SetBounds(0, 0, 400, 300);
+    sz := DragGrip(F, GripOn(F));
+    AssertEquals('width kept', 400, sz.cx);
+    AssertEquals('height kept', 300, sz.cy);
+  finally
+    F.Free;
+  end;
+end;
+
+procedure TSizeBoxControlTest.TestAMaximizedFormIsNotResizedByItsGrip;
+var
+  F: TForm;
+  sz: TSize;
+begin
+  // Red if the grip resizes a maximized form (a maximized window has no size to drag).
+  F := TForm.CreateNew(nil);
+  try
+    F.SetBounds(0, 0, 400, 300);
+    F.WindowState := wsMaximized;
+    AssertTrue('setup: maximized', F.WindowState = wsMaximized);
+    sz := DragGrip(F, GripOn(F));
+    AssertEquals('width kept', 400, sz.cx);
+    AssertEquals('height kept', 300, sz.cy);
+  finally
+    F.Free;
+  end;
+end;
+
+procedure TSizeBoxControlTest.TestASizeableFormIsResizedByItsGrip;
+var
+  F: TForm;
+  T: TTyForm;
+  sz: TSize;
+begin
+  // Red if the gate stops a form that CAN be resized (the grip must still work).
+  F := TForm.CreateNew(nil);
+  T := TTyForm.CreateNew(nil);
+  try
+    F.BorderStyle := bsSizeable;
+    F.SetBounds(0, 0, 400, 300);
+    sz := DragGrip(F, GripOn(F));
+    AssertEquals('LCL form: width grew', 450, sz.cx);
+    AssertEquals('LCL form: height grew', 330, sz.cy);
+    T.SetBounds(0, 0, 400, 300);
+    AssertTrue('setup: resizable', T.Resizable);
+    sz := DragGrip(T, GripOn(T));
+    AssertEquals('TTyForm: width grew', 450, sz.cx);
+    AssertEquals('TTyForm: height grew', 330, sz.cy);
+  finally
+    T.Free;
+    F.Free;
+  end;
+end;
+
+procedure TSizeBoxControlTest.TestAnIdleGripShowsTheOrdinaryCursorAndNoDots;
+var
+  Ctl: TTyStyleController;
+  F: TTyForm;
+  Sb: TSizeBoxAccess;
+
+  function DotPixels: Integer;
+  var
+    Bmp: TBitmap;
+    Reread: TBGRABitmap;
+    x, y: Integer;
+    px: TBGRAPixel;
+  begin
+    Result := 0;
+    Bmp := TBitmap.Create;
+    try
+      Bmp.PixelFormat := pf32bit;
+      Bmp.SetSize(24, 24);
+      Bmp.Canvas.Brush.Color := clWhite;
+      Bmp.Canvas.FillRect(0, 0, 24, 24);
+      Sb.RenderTo(Bmp.Canvas, Rect(0, 0, 24, 24), 96);
+      Reread := TBGRABitmap.Create(Bmp);
+      try
+        for x := 0 to 23 do
+          for y := 0 to 23 do
+          begin
+            px := Reread.GetPixel(x, y);
+            if (px.blue > px.red + 40) and (px.blue > px.green) then Inc(Result);
+          end;
+      finally
+        Reread.Free;
+      end;
+    finally
+      Bmp.Free;
+    end;
+  end;
+
+begin
+  // Red if a grip that cannot resize its form still shows the resize cursor or its dots, or
+  // keeps hiding them once the form can be resized again.
+  Ctl := TTyStyleController.Create(nil);
+  F := TTyForm.CreateNew(nil);
+  try
+    Ctl.LoadThemeCss('TyPanel, TySizeBox { background: none; border-width: 0px; border-color: #2060E0; }');
+    F.SetBounds(0, 0, 400, 300);
+    Sb := GripOn(F);
+    Sb.Controller := Ctl;
+    AssertTrue('setup: an active grip draws its dots', DotPixels > 0);
+    Sb.DragTo([], 8, 8);
+    AssertEquals('active: the resize cursor', Ord(crSizeNWSE), Ord(Sb.Cursor));
+    F.Resizable := False;
+    Sb.DragTo([], 8, 8);
+    AssertEquals('idle: the ordinary cursor', Ord(crDefault), Ord(Sb.Cursor));
+    AssertEquals('idle: no dots', 0, DotPixels);
+    F.Resizable := True;
+    Sb.DragTo([], 9, 9);
+    AssertEquals('active again: the resize cursor', Ord(crSizeNWSE), Ord(Sb.Cursor));
+    AssertTrue('active again: the dots', DotPixels > 0);
+  finally
     F.Free;
     Ctl.Free;
   end;

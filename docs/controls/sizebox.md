@@ -130,6 +130,7 @@ end;
 - **自有 typeKey：** `GetStyleTypeKey` 返回 `'TySizeBox'`。要单独把握把做扁平（去框、去 3D），改 `TySizeBox` 规则；**不要**去改 `TyPanel`——那会重涂全应用的面板。
 - **颜色必须主题驱动：** 高光/阴影两层都由 `border-color`（或 `color`）经 `TyLighten`/`TyDarken` 派生，切勿在控件代码里写死颜色；换主题即换握把色。两个混合量（55 / 30）以及 +1 设备像素的阴影偏移目前仍是代码字面量，主题改不了。
 - **Target 回退顺序：** `nil` → 拥有者窗体（`Owner is TCustomForm`）→ `Parent`。若既无窗体拥有者也无父控件，拖动无效果（安全 no-op）。
+- **窗体不能调整大小时握把不起作用：** 目标是不能调整大小的窗体时——`Resizable = False` 的 `TTyForm`、`BorderStyle` 不是 `bsSizeable` / `bsSizeToolWin` 的 LCL 窗体、或已经最大化的窗体——握把不画点阵、显示普通光标、拖动不改尺寸，和状态栏的尺寸手柄一样；窗体重新可以调整大小后自动恢复。目标不是窗体（比如一个面板）时总是可以拖。设计期照常显示。是否起作用可以用公开函数 `GripActive` 查询。
 - **仅在握把命中区起拖：** `MouseDown` 先用 `TySizeGripHit` 判定命中，只有落在右下三角握把区才开始拖动；点在左上等区域按下不触发缩放。
 - **屏幕坐标测 delta：** 记录 `FMouseStart` 为屏幕坐标，拖动时以屏幕坐标求位移——容器随缩放在指针下伸缩时仍 1:1 跟随（本地坐标会漂移）。
 - **目标释放安全：** `Target` 赋值时登记 `FreeNotification`；目标被 `Free` 时 `Notification` 把 `FTarget` 置 `nil`，不留悬垂引用。
