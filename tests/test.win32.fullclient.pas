@@ -66,6 +66,7 @@ type
     procedure TestAChildMadeTopLevelInPlaceIsReleased;
     procedure TestTheEventHooksLiveOnlyWhileAFormAdopts;
     procedure TestACodeMaximizeWithoutAFramePutsTheVisibleRectOnTheWorkArea;
+    procedure TestAMaximizedClientIsTheWindowItGot;
   end;
 {$ENDIF}
 
@@ -1313,6 +1314,64 @@ begin
     AssertEquals(tag + 'restored: Width', 460, f.Width);
     AssertEquals(tag + 'restored: Height', 300, f.Height);
   end;
+end;
+
+procedure TWin32FullClientTest.TestAMaximizedClientIsTheWindowItGot;
+const
+  Css: array[0..2] of string = ('', 'window-frame: system', 'window-shadow: false');
+var
+  i, path: Integer;
+  f: TFcForm;
+  wa, v, r0, c: TRect;
+  p: Windows.POINT;
+  cr: Windows.RECT;
+  tag: string;
+begin
+  // #327. Red if a maximized window that Constraints.MaxWidth / MaxHeight keep smaller than the
+  // work area has its client pinned to the whole work area: a 600 x 400 window read ClientWidth
+  // 1920 and laid its content out beyond itself. The client is the window it got -- 600 x 400 at
+  // the work area's corner -- on every model, through the title bar's maximize (the system's
+  // where the window has a caption, the engine's without one) and through the engine's own
+  // (a window off the screen).
+  for path := 0 to 1 do
+    for i := Low(Css) to High(Css) do
+    begin
+      tag := Format('[%s, %s] ', [Css[i], BoolToStr(path = 0, 'on screen', 'off screen')]);
+      if path = 0 then
+        f := TFcForm(NewOnScreen(Css[i]))
+      else
+        f := TFcForm(NewForm(Css[i]));
+      f.Constraints.MaxWidth := 600;
+      f.Constraints.MaxHeight := 400;
+      Pump;
+      r0 := WinRect(f.Handle);
+      f.EngineToggleMaximize;
+      Pump;
+      wa := WorkArea(f);
+      v := VisibleRect(f.Handle);
+      AssertTrue(tag + 'the visible window is the maximum size at the work area''s corner: ' + RectStr(v),
+        SameRect(v, Rect(wa.Left, wa.Top, wa.Left + 600, wa.Top + 400)));
+      GetClientRect(f.Handle, @cr);
+      p.X := 0;
+      p.Y := 0;
+      Windows.ClientToScreen(f.Handle, p);
+      c := Rect(p.X, p.Y, p.X + cr.Right, p.Y + cr.Bottom);
+      { the top-only model's engine maximize gives the DWM's 1 px line room inside the client }
+      if (path = 1) and (Css[i] = 'window-frame: system') then
+        InflateRect(c, 1, 0);
+      if (path = 1) and (Css[i] = 'window-frame: system') then
+        Inc(c.Bottom);
+      AssertTrue(tag + 'the client is that window: ' + RectStr(c), SameRect(c, v));
+      AssertEquals(tag + 'ClientWidth', cr.Right, f.ClientWidth);
+      AssertEquals(tag + 'ClientHeight', cr.Bottom, f.ClientHeight);
+      AssertEquals(tag + 'Width', 600, f.Width);
+      AssertEquals(tag + 'Height', 400, f.Height);
+      f.EngineToggleMaximize;
+      Pump;
+      AssertTrue(tag + 'restored: the same rect, ' + RectStr(r0) + ' vs ' + RectStr(WinRect(f.Handle)),
+        SameRect(r0, WinRect(f.Handle)));
+      AssertEquals(tag + 'restored: Width', 460, f.Width);
+    end;
 end;
 
 initialization
