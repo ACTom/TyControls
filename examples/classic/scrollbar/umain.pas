@@ -64,7 +64,7 @@ type
     procedure DarkSwitchChange(Sender: TObject);
     procedure BarChange(Sender: TObject);
     procedure BarScroll(Sender: TObject; ScrollCode: TScrollCode;
-      var ScrollPos: Int64);
+      var ScrollPos: Integer);
     procedure BtnSnapClick(Sender: TObject);
     procedure BtnEaseClick(Sender: TObject);
     procedure SwAnimChange(Sender: TObject);
@@ -192,7 +192,7 @@ end;
   PageUp/PageDown, Home/End, the mouse wheel and a thumb drag (scTrack, then scPosition
   + scEndScroll on release). }
 procedure TMainForm.BarScroll(Sender: TObject; ScrollCode: TScrollCode;
-  var ScrollPos: Int64);
+  var ScrollPos: Integer);
 var
   who: string;
 begin

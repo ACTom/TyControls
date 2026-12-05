@@ -292,6 +292,7 @@ type
     procedure TestAssigningLinesReplacesTheContent;
     procedure TestLinesGoIntoTheFormFileOnlyWhenSetThroughThem;
     procedure TestATallDocumentScrollsToItsLastLine;
+    procedure TestADocumentPast2To31PixelsKeepsTheBarInRange;
     procedure TestAPaintDrawsOnlyTheBlocksInItsClip;
     procedure TestADeferredPaintLeavesPicturesForLater;
     procedure TestKeysAndWheelScrollAndZoom;
@@ -2085,6 +2086,42 @@ begin
   FRich.VBar.Position := FRich.VBar.Max;
   FRich.UpdateView;
   AssertTrue('the last of two million lines is on screen', InView(last));
+  FRich.VBar.Position := 0;
+  FRich.UpdateView;
+  AssertEquals('and back to the first', 0, FRich.TopParagraph);
+end;
+
+{ #323: the bar's range is an Integer, a document's height is not. Two million lines of a big
+  font at 500 % are more than 2^31 pixels: the bar gets at most ScrollBarLimit units of several
+  pixels each, its middle is the document's middle and its end the last line. }
+procedure TTyRichEditControlTest.TestADocumentPast2To31PixelsKeepsTheBarInRange;
+var
+  last: Integer;
+  total: Int64;
+begin
+  FreeAndNil(FRich);
+  FRich := NewProbe;
+  FRich.ParentFont := False;
+  FRich.Font.Size := 200;
+  LoadBig;
+  FRich.Zoom := 500;
+  FRich.UpdateView;
+  total := FRich.Document.Text.TotalHeight;
+  AssertTrue(Format('the document is taller than 2^31 pixels (%d)', [total]),
+    total > Int64(High(Integer)));
+  AssertTrue(Format('the range is within the limit (%d)', [FRich.VBar.Max]),
+    (FRich.VBar.Max > 0) and (FRich.VBar.Max <= CRichScrollBarRange));
+  AssertTrue('a page is part of it', (FRich.VBar.PageSize > 0) and
+    (FRich.VBar.PageSize < FRich.VBar.Max));
+  FRich.VBar.Position := FRich.VBar.Max div 2;
+  FRich.UpdateView;
+  AssertTrue(Format('the middle (%d)', [FRich.TopParagraph]),
+    Abs(FRich.TopParagraph - BigLines div 2) < BigLines div 100);
+  last := BigLines - 1;
+  FRich.VBar.Position := FRich.VBar.Max;
+  FRich.UpdateView;
+  AssertTrue('the last line is on screen', InView(last));
+  AssertEquals('the bar at its end', FRich.VBar.Max, FRich.VBar.Position);
   FRich.VBar.Position := 0;
   FRich.UpdateView;
   AssertEquals('and back to the first', 0, FRich.TopParagraph);

@@ -6,7 +6,7 @@
 
 `TyScrollThumbRect` 是该单元导出的独立几何工具函数，可在自绘场景中单独使用。
 
-滚动范围、位置、页面大小和步长使用有符号的 `Int64`。鼠标坐标和轨道尺寸使用像素，类型为 `Integer`。
+`Min`、`Max`、`Position`、`PageSize` 和 LCL / VCL 的 `TScrollBar` 一样是 `Integer`；`SmallChange`、`LargeChange` 也是 `Integer`，放得下 LCL 的 `TScrollBarInc`（1..32767）；`OnScroll` 用的就是 LCL 的 `TScrollEvent`。所以把 `TScrollBar` 换成 `TTyScrollBar`，代码和窗体文件都不用改。滑块几何在内部按 `Int64` 计算，`Min = Low(Integer)`、`Max = High(Integer)` 这样的满范围下，滑块的位置、拖动和缓动照样准确。
 
 ## 2. 单元与 typeKey
 
@@ -25,17 +25,17 @@
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `Kind` | `TTyScrollBarKind` | `sbVertical` | 方向。`sbVertical`：竖向；`sbHorizontal`：横向。改变时**宽高对调**（与 LCL 的 `TScrollBar` 一致，粗细跟着转到新的横轴上），随后重绘；流式载入期间（`csLoading`）不动，`.lfm` 里的尺寸本来就是对的。 |
-| `Min` | `Int64` | `0` | 最小位置值。赋值时若 `Position < Min` 则把 `Position` 移到 `Min`，经 `Position` 的 setter 走，所以会触发 `OnChange`（流式载入期间只落值、不发事件）。 |
-| `Max` | `Int64` | `100` | 最大位置值。赋值时若 `Position > Max` 则把 `Position` 移到 `Max`，同样触发 `OnChange`（流式载入期间不发）。 |
-| `Position` | `Int64` | `0` | 当前位置，范围 `[Min, Max]`。赋值时自动夹紧；仅在值真正变化时触发 `OnChange`。 |
-| `PageSize` | `Int64` | `10` | 页面大小（可见内容大小），决定 thumb 在轨道中的比例长度。不可为负（负值被夹为 0）。**当 `LargeChange = 0`（默认）时它也是**点击轨道空白处和 `PageUp`/`PageDown` 的步进量。 |
-| `LargeChange` | `Int64` | `0` | **（API parity 新增）** 翻页步进量：点轨道、`PageUp`/`PageDown`、`scPageUp`/`scPageDown`。早前 `PageSize` 身兼两职，于是**滑块比例与翻页步长无法分开选**：把 `PageSize` 调小去瘦滑块，翻页也跟着变成一行。LCL 里两者分开（`stdctrls.pp:106`；`PageSize` 只喂 `ScrollInfo.nPage`，`LargeChange` 只驱动翻页）。**默认值有意与 LCL 不同**：LCL 是 `1`，而本库的列表框 / 网格 / 备忘录 / 树 / 滚动容器全都内嵌这个滑块并把 `PageSize` 设为视口大小，跟随 LCL 会让每一次点轨道只走 1 个单位。`0` = “按 `PageSize` 翻页”，即这个属性存在之前的行为。 |
-| `SmallChange` | `Int64` | `1` | 单步步进量：点击端部箭头按钮、按方向键各步进 ±`SmallChange`。最小为 1（赋值 <1 被夹为 1）。 |
+| `Min` | `Integer` | `0` | 最小位置值。赋值时若 `Position < Min` 则把 `Position` 移到 `Min`，经 `Position` 的 setter 走，所以会触发 `OnChange`（流式载入期间只落值、不发事件）。 |
+| `Max` | `Integer` | `100` | 最大位置值。赋值时若 `Position > Max` 则把 `Position` 移到 `Max`，同样触发 `OnChange`（流式载入期间不发）。 |
+| `Position` | `Integer` | `0` | 当前位置，范围 `[Min, Max]`。赋值时自动夹紧；仅在值真正变化时触发 `OnChange`。 |
+| `PageSize` | `Integer` | `10` | 页面大小（可见内容大小），决定 thumb 在轨道中的比例长度。不可为负（负值被夹为 0）。**当 `LargeChange = 0`（默认）时它也是**点击轨道空白处和 `PageUp`/`PageDown` 的步进量。 |
+| `LargeChange` | `Integer` | `0` | **（API parity 新增）** 翻页步进量：点轨道、`PageUp`/`PageDown`、`scPageUp`/`scPageDown`。早前 `PageSize` 身兼两职，于是**滑块比例与翻页步长无法分开选**：把 `PageSize` 调小去瘦滑块，翻页也跟着变成一行。LCL 里两者分开（`stdctrls.pp:106`；`PageSize` 只喂 `ScrollInfo.nPage`，`LargeChange` 只驱动翻页）。**默认值有意与 LCL 不同**：LCL 是 `1`，而本库的列表框 / 网格 / 备忘录 / 树 / 滚动容器全都内嵌这个滑块并把 `PageSize` 设为视口大小，跟随 LCL 会让每一次点轨道只走 1 个单位。`0` = “按 `PageSize` 翻页”，即这个属性存在之前的行为。 |
+| `SmallChange` | `Integer` | `1` | 单步步进量：点击端部箭头按钮、按方向键各步进 ±`SmallChange`。最小为 1（赋值 <1 被夹为 1）。 |
 | `AnimationsEnabled` | `Boolean` | `True` | **（API parity 新增 published）** 控制程序化 Position 变化（键盘 / 滚轮 / 轨道点击）时 thumb 的缓动动画（约 120 ms，EaseOutCubic）；实时拖拽与无头环境瞬时跟随。 |
 | `LiveTracking` | `Boolean` | `True` | **（新增）** 拖动 thumb 时 `Position` 是**持续跟随**（`True`，出厂值，也是本控件一贯的行为）还是**只在松手时落一次**（`False`）。这就是 LCL `goThumbTracking` 所需要的那道缝，详见下方 §4「拖动的两种提交方式」。 |
 | `AutoHide` | `TTyScrollBarAutoHide` | `sbahDefault` | **（新增）** 滚动条闲下来之后要不要淡出。`sbahDefault` 跟主题走（令牌 `--scrollbar-auto-hide`）；`sbahNever` 永远显示、`sbahAuto` 一定淡出，两者都压过主题。延时没有属性，要调改主题。详见下方 §7「自动隐藏」。 |
 | `OnChange` | `TNotifyEvent` | `nil` | Position 真实变化时触发（包括 `DragThumbTo` 引起的变化）。 |
-| `OnScroll` | `TTyScrollEvent` | `nil` | 响应键盘、轨道点击、端部按钮、鼠标拖动和滚轮。处理方法可改写 `ScrollPos` 来覆盖目标位置。松开端部按钮、轨道或滑块时，以及每个滚轮步完成后，各触发一次 `scEndScroll`。 |
+| `OnScroll` | `TScrollEvent` | `nil` | 响应键盘、轨道点击、端部按钮、鼠标拖动和滚轮。签名 `(Sender; ScrollCode: TScrollCode; var ScrollPos: Integer)`，处理方法可改写 `ScrollPos` 来覆盖目标位置。松开端部按钮、轨道或滑块时，以及每个滚轮步完成后，各触发一次 `scEndScroll`（经 `ScrollByKey` 转来的键不发，见下文「键盘操作」）。 |
 | `Align` | `TAlign` | — | 布局对齐方式。 |
 | `Anchors` | `TAnchors` | — | 锚点布局。 |
 | `StyleClass` | `string` | `''` | CSS 变体类名。 |
@@ -46,11 +46,9 @@
 ```pascal
 TTyScrollBarKind = (sbHorizontal, sbVertical);
 TTyScrollBarAutoHide = (sbahDefault, sbahNever, sbahAuto);
-TTyScrollEvent = procedure(Sender: TObject; ScrollCode: TScrollCode;
-  var ScrollPos: Int64) of object;
 ```
 
-已有的 `OnScroll` 处理方法需将 `var ScrollPos` 的类型改为 `Int64`。已有 `.lfm` 文件可以继续加载。
+`OnScroll` 的类型就是 LCL `StdCtrls` 单元里的 `TScrollEvent`，即 `procedure(Sender: TObject; ScrollCode: TScrollCode; var ScrollPos: Integer) of object`。给 `TScrollBar` 写的处理方法，无论在代码里赋值还是在窗体文件里绑定，都能直接挂到 `TTyScrollBar` 上。
 
 注意：枚举定义中 `sbHorizontal` 序数值为 0，`sbVertical` 为 1；但 `Kind` 属性的默认值为 `sbVertical`。
 
@@ -93,7 +91,7 @@ TTyScrollEvent = procedure(Sender: TObject; ScrollCode: TScrollCode;
 `LiveTracking = False` 时**这里才是整个拖动手势唯一一次写 `Position`**（因而也是唯一一次
 `OnChange`）。通常在 `OnMouseUp` 中调用。
 
-#### `property TrackPosition: Int64`（只读）
+#### `property TrackPosition: Integer`（只读）
 
 thumb **当前所在**的位置值。除了 `LiveTracking = False` 的拖动过程中，它恒等于 `Position`；
 在那段过程里 thumb 已经动了而 `Position` 还没动，两者之差就是这个模式本身。宿主想在拖动中做
@@ -186,10 +184,12 @@ Grid.HScrollBar.LiveTracking := False;
 
 ```pascal
 function TyScrollThumbRect(const ATrack: TRect; AKind: TTyScrollBarKind;
-  AMin, AMax, APosition, APageSize: Int64; ARightToLeft: Boolean = False): TRect;
+  AMin, AMax, APosition, APageSize: Integer; ARightToLeft: Boolean = False): TRect;
 ```
 
 纯函数，无副作用，根据参数计算 thumb 在轨道矩形内的像素位置。
+
+参数是 `Integer`，下面的运算都按 `Int64` 做：满范围时 `AMax - AMin` 可达 2^32 - 1，`Span` 还要再加上一页，两者都超出 `Integer`；`Pos0 * FreeSpace` 和 `APageSize * TrackLen` 两个乘积也只有放在 `Int64` 里才不会溢出。
 
 **算法：**
 
@@ -227,7 +227,7 @@ function TyScrollTrackRect(const AClient: TRect; AKind: TTyScrollBarKind;
 | 事件 | 类型 | 触发时机 |
 |------|------|----------|
 | `OnChange` | `TNotifyEvent` | `Position` 属性值真实变化时（包括 `DragThumbTo` 间接触发） |
-| `OnScroll` | `TTyScrollEvent` | 处理方法可改写 `var ScrollPos: Int64` 来覆盖目标位置。鼠标手势以一次 `scEndScroll` 收尾。 |
+| `OnScroll` | `TScrollEvent` | 处理方法可改写 `var ScrollPos: Integer` 来覆盖目标位置。鼠标手势以一次 `scEndScroll` 收尾。 |
 
 > 滚轮上滚按 `SmallChange` 减小 `Position`。每一步通过 `OnScroll` 发出 `scLineUp` 或 `scLineDown`，提交位置后发出 `scEndScroll`。位置变化时触发 `OnChange`。基线事件见 [事件一览](../events.md)。
 

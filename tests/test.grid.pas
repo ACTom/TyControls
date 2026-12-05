@@ -12918,7 +12918,7 @@ begin
 end;
 
 procedure TGrid168Test.TestOnScrollHintAsksWhileTheThumbIsDragged;
-var pos: Int64;
+var pos: Integer;
 begin
   Columns(2);
   FG.RowCount := 100;

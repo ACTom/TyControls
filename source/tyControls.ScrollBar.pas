@@ -39,8 +39,6 @@ const
 type
   TTyScrollBar = class;
   TTyScrollBarKind = (sbHorizontal, sbVertical);
-  TTyScrollEvent = procedure(Sender: TObject; ScrollCode: TScrollCode;
-    var ScrollPos: Int64) of object;
 
   { 自动隐藏的三态。**不能是 Boolean**：Boolean 一旦被碰过就永远脱离主题
     控制，换主题不跟着变——在一个主打换肤的库里这是硬伤。 }
@@ -78,17 +76,17 @@ type
   private
     FKind: TTyScrollBarKind;
     FMirrorH: Boolean;
-    FMin, FMax, FPosition, FPageSize: Int64;
-    FSmallChange, FLargeChange: Int64;
+    FMin, FMax, FPosition, FPageSize: Integer;
+    FSmallChange, FLargeChange: Integer;
     FOnChange: TNotifyEvent;
-    FOnScroll: TTyScrollEvent;
+    FOnScroll: TScrollEvent;
     FDragGrabOffset: Integer;
     FDragStartTop: Integer;
     FLiveTracking: Boolean;
     { The value the thumb is being DRAGGED to while LiveTracking is off. It is the painted
       position for the duration of the drag and becomes Position on mouse-up; FPosition is
       left alone until then, which is the whole point of the mode. }
-    FTrackPos: Int64;
+    FTrackPos: Integer;
     FAnimEnabled: Boolean;
     FAutoHide: TTyScrollBarAutoHide;
     { 上一次缓动滴答的时刻(0 = 还没开始)。用来算真实经过时间。 }
@@ -96,7 +94,7 @@ type
     { 本次位置变化要不要立刻刷自己(只在拖动中置位)。 }
     FNeedImmediateRepaint: Boolean;
     FPosAnim: TTyAnimator;      // 0..1 traversal from FAnimFrom to FPosition
-    FAnimFrom: Int64;
+    FAnimFrom: Integer;
     FTimer: TTimer;            // lazy; only created when actually animating
     { ——— 自动隐藏。整组字段和上面那套位置缓动毫无关系,别把两边的字段串着用。 }
     FFadeLevel: Single;         // 1 = 完全显示，0 = 完全隐藏
@@ -126,17 +124,19 @@ type
       on the track, at FRepeatAt along it -- the paging stops when the thumb reaches it. }
     FRepeatTimer: TTimer;
     FRepeatCode: TScrollCode;
-    FRepeatStep: Int64;
+    FRepeatStep: Integer;
     FRepeatTrack: Boolean;
     FRepeatAt: TPoint;
     { #180: something scrolled since the press -- the release ends it with scEndScroll, as a
       native scroll bar's does. }
     FPressScrolled: Boolean;
     procedure RepeatTimerFire(Sender: TObject);
-    procedure StartRepeat(ACode: TScrollCode; AStep: Int64; ATrack: Boolean; const AAt: TPoint);
+    procedure StartRepeat(ACode: TScrollCode; AStep: Integer; ATrack: Boolean; const AAt: TPoint);
     procedure StopRepeat;
     procedure EndScroll;
-    procedure ScrollByStep(ACode: TScrollCode; AStep: Int64);
+    { Position + AStep, stopped at Min / Max: the sum is taken in Int64, so a step near
+      High(Integer) cannot wrap round to the other end. }
+    procedure ScrollByStep(ACode: TScrollCode; AStep: Integer);
     function TrackRect: TRect;
     function TrackLength: Integer;
     function PosAlong(X, Y: Integer): Integer;
@@ -148,15 +148,15 @@ type
     procedure SetAutoHide(const AValue: TTyScrollBarAutoHide);
     procedure ButtonRects(const AClient: TRect; out ALo, AHi: TRect);
     procedure SetKind(const AValue: TTyScrollBarKind);
-    procedure SetMin(const AValue: Int64);
-    procedure SetMax(const AValue: Int64);
-    procedure SetPosition(const AValue: Int64);
-    procedure SetPageSize(const AValue: Int64);
-    procedure SetSmallChange(const AValue: Int64);
-    procedure SetLargeChange(const AValue: Int64);
+    procedure SetMin(const AValue: Integer);
+    procedure SetMax(const AValue: Integer);
+    procedure SetPosition(const AValue: Integer);
+    procedure SetPageSize(const AValue: Integer);
+    procedure SetSmallChange(const AValue: Integer);
+    procedure SetLargeChange(const AValue: Integer);
     { How far one page action moves: LargeChange when set, PageSize otherwise. }
-    function EffectiveLargeChange: Int64;
-    function GetTrackPosition: Int64;
+    function EffectiveLargeChange: Integer;
+    function GetTrackPosition: Integer;
     procedure EnsureTimer;
     procedure HandleTimer(Sender: TObject);
     procedure EnsureHideTimer;
@@ -236,11 +236,11 @@ type
     // override via the var parameter); then commit Position := APos. This keeps
     // OnChange firing too (via the Position setter). Used by the user-driven
     // keyboard/track-paging paths.
-    procedure DoScroll(ACode: TScrollCode; var APos: Int64);
-    procedure ScrollTo(ACode: TScrollCode; AProposed: Int64);
+    procedure DoScroll(ACode: TScrollCode; var APos: Integer);
+    procedure ScrollTo(ACode: TScrollCode; AProposed: Integer);
     // Current displayed (possibly mid-animation) thumb position, eased between
     // the from/to endpoints. At rest this equals the logical FPosition.
-    function DisplayPos: Int64;
+    function DisplayPos: Integer;
     // Steppable animation seam (no wall-clock): advance the thumb ease by AMs and
     // return True iff the eased progress changed. The lazy TTimer drives it at
     // runtime; tests drive it directly via an access subclass.
@@ -248,7 +248,7 @@ type
     // Force the *animating* path toward AValue (clamped) regardless of handle
     // state. Runtime always routes through SetPosition (which snaps headless);
     // this is the test seam so the animation is reachable without a window.
-    procedure SetPositionAnimating(AValue: Int64);
+    procedure SetPositionAnimating(AValue: Integer);
     { 一拍推进多少毫秒(真实经过时间)。测试用受控时钟覆写它。 }
     function TickElapsedMs: Integer; virtual;
     procedure HandleTimerTick;
@@ -278,7 +278,7 @@ type
       给"镜像"用:宿主(网格/列表/树)自己滚完之后,把结果同步给滑块。
       内容已经动了,滑块再缓动追上去就是不跟手 —— 用户看到的是内容在动、
       滑块慢半拍。缓动只在"用户点滑道让它跳过去"那种场景才有意义。 }
-    procedure SetPositionSnapped(AValue: Int64);
+    procedure SetPositionSnapped(AValue: Integer);
     { 滚动条从不拿焦点(#56):滚动条是给鼠标用的,键盘滚动归被滚动的那个控件。LCL 的 Tab 与
       方向键导航都按 CanFocus 筛(TWinControl.GetTabOrderList),所以这一句堵住了每一条路。 }
     function CanFocus: Boolean; override;
@@ -304,7 +304,7 @@ type
       LiveTracking=False drag -- there the thumb has moved and Position has not yet. A host
       that wants to preview the pending value (a row-number tooltip beside the thumb, say)
       reads this; everything else should keep reading Position. }
-    property TrackPosition: Int64 read GetTrackPosition;
+    property TrackPosition: Integer read GetTrackPosition;
     { 本条现在实际的自动隐藏延时，毫秒；-1 表示关（一直显示）。
       属性压过主题：sbahNever 恒为 -1；sbahAuto 在主题说关时用回退值。 }
     function EffectiveAutoHideMs: Integer;
@@ -398,16 +398,16 @@ type
       TTyScrollBox deliberately leaves it off: see the note on its horizontal bar. }
     property MirrorHorizontal: Boolean read FMirrorH write SetMirrorHorizontal default False;
     property Kind: TTyScrollBarKind read FKind write SetKind default sbVertical;
-    property Min: Int64 read FMin write SetMin default 0;
-    property Max: Int64 read FMax write SetMax default 100;
-    property Position: Int64 read FPosition write SetPosition default 0;
+    property Min: Integer read FMin write SetMin default 0;
+    property Max: Integer read FMax write SetMax default 100;
+    property Position: Integer read FPosition write SetPosition default 0;
     { PageSize sizes the THUMB (thumb : track = PageSize : (Max-Min)+PageSize). It also
       used to be the only page STEP, so a proportional thumb and a page jump could not
       be chosen independently: shrinking the thumb shrank the page click with it. LCL
       keeps the two apart -- PageSize feeds ScrollInfo.nPage (include/scrollbar.inc:55)
       while LargeChange drives scPageUp/scPageDown (:195,199). }
-    property PageSize: Int64 read FPageSize write SetPageSize default 10;
-    property SmallChange: Int64 read FSmallChange write SetSmallChange default 1;
+    property PageSize: Integer read FPageSize write SetPageSize default 10;
+    property SmallChange: Integer read FSmallChange write SetSmallChange default 1;
     { The page step: a track click, PgUp/PgDn, scPageUp/scPageDown. LCL: stdctrls.pp:106.
 
       DIFFERENT DEFAULT, deliberately. LCL's is 1, which would make a track click on
@@ -415,9 +415,11 @@ type
       scroll box all embed one -- crawl by a single unit instead of a screenful. 0 here
       means "page by PageSize", i.e. exactly what this bar did before the property
       existed, so nothing that ships today changes; set it to page by something else. }
-    property LargeChange: Int64 read FLargeChange write SetLargeChange default 0;
+    property LargeChange: Integer read FLargeChange write SetLargeChange default 0;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
-    property OnScroll: TTyScrollEvent read FOnScroll write FOnScroll;
+    { The LCL's own event type (StdCtrls.TScrollEvent, var ScrollPos: Integer), so a handler
+      written for a TScrollBar is a handler for this bar too. }
+    property OnScroll: TScrollEvent read FOnScroll write FOnScroll;
   end;
 
   { TTyScrollBar publishes TTyCustomScrollBar's properties; everything lives in TTyCustomScrollBar. }
@@ -490,8 +492,11 @@ type
     property Anchors;
   end;
 
+{ The thumb's rectangle on ATrack. The arguments are Integers, the arithmetic is Int64: with
+  Min = Low(Integer) and Max = High(Integer) the range alone is 2^32 - 1, and the products
+  (position x free pixels, page x track pixels) stay below 2^63 only when taken in Int64. }
 function TyScrollThumbRect(const ATrack: TRect; AKind: TTyScrollBarKind;
-  AMin, AMax, APosition, APageSize: Int64; ARightToLeft: Boolean = False): TRect;
+  AMin, AMax, APosition, APageSize: Integer; ARightToLeft: Boolean = False): TRect;
 
 { THE ONLY PLACE THE HORIZONTAL AXIS IS EVER FLIPPED.
 
@@ -522,71 +527,6 @@ implementation
 uses
   LCLIntf;
 
-const
-  ScrollSignBit = QWord(1) shl 63;
-
-{ Flipping the sign bit maps signed positions in order onto [0, High(QWord)].
-  The distance from Low(Int64) to High(Int64) fits there. }
-function ScrollDistance(AFrom, ATo: Int64): QWord; inline;
-begin
-  Result := (QWord(ATo) xor ScrollSignBit) - (QWord(AFrom) xor ScrollSignBit);
-end;
-
-function ScrollPositionAt(AFrom: Int64; ADistance: QWord): Int64; inline;
-begin
-  Result := Int64(((QWord(AFrom) xor ScrollSignBit) + ADistance) xor ScrollSignBit);
-end;
-
-{ APart <= AWhole. Dividing first keeps the main product within ADistance.
-  The remainder product fits because the fraction has 32-bit terms. }
-function ScaleScrollDistance(ADistance: QWord; APart, AWhole: Cardinal;
-  ARoundNearest: Boolean = False): QWord;
-var
-  RemainderProduct: QWord;
-begin
-  RemainderProduct := (ADistance mod AWhole) * APart;
-  if ARoundNearest then
-    RemainderProduct := RemainderProduct + QWord(AWhole div 2);
-  Result := (ADistance div AWhole) * APart + RemainderProduct div AWhole;
-end;
-
-{ Multiply into a 96-bit result, with its lower 32 bits in ALow. }
-procedure MultiplyScrollPixels(AUnits: QWord; APixels: Cardinal;
-  out AHigh, ALow: QWord); inline;
-begin
-  ALow := (AUnits and High(Cardinal)) * APixels;
-  AHigh := (AUnits shr 32) * APixels + (ALow shr 32);
-  ALow := ALow and High(Cardinal);
-end;
-
-function ScrollPixels(APixels: Integer; APart, ARest: QWord): Integer;
-var
-  Lo, Hi, Pixels: Integer;
-  LeftHigh, LeftLow, RightHigh, RightLow: QWord;
-begin
-  if (APixels <= 0) or (APart = 0) then Exit(0);
-  if ARest = 0 then Exit(APixels);
-  if (APart <= High(QWord) div Cardinal(APixels)) and
-     (ARest <= High(QWord) - APart) then
-    Exit(Integer((Cardinal(APixels) * APart) div (APart + ARest)));
-
-  { Find the greatest pixel count whose fraction is at most APart / (APart + ARest).
-    Rearranging avoids forming the sum, which can itself exceed High(QWord). }
-  Lo := 0;
-  Hi := APixels;
-  while Lo < Hi do
-  begin
-    Pixels := Hi - (Hi - Lo) div 2;
-    MultiplyScrollPixels(APart, APixels - Pixels, LeftHigh, LeftLow);
-    MultiplyScrollPixels(ARest, Pixels, RightHigh, RightLow);
-    if (LeftHigh > RightHigh) or ((LeftHigh = RightHigh) and (LeftLow >= RightLow)) then
-      Lo := Pixels
-    else
-      Hi := Pixels - 1;
-  end;
-  Result := Lo;
-end;
-
 function TyScrollMirrorOffset(AOffset, AFreeSpace: Integer; AKind: TTyScrollBarKind;
   ARightToLeft: Boolean): Integer;
 begin
@@ -597,10 +537,10 @@ begin
 end;
 
 function TyScrollThumbRect(const ATrack: TRect; AKind: TTyScrollBarKind;
-  AMin, AMax, APosition, APageSize: Int64; ARightToLeft: Boolean): TRect;
+  AMin, AMax, APosition, APageSize: Integer; ARightToLeft: Boolean): TRect;
 var
   TrackLen, ThumbLen, FreeSpace, Offset, Cross: Integer;
-  Travel, Pos0: QWord;
+  Travel, Pos0: Int64;
 begin
   if AKind = sbVertical then
     TrackLen := ATrack.Bottom - ATrack.Top
@@ -612,16 +552,18 @@ begin
     Result := ATrack;
     Exit;
   end;
-  Travel := ScrollDistance(AMin, AMax);
-  ThumbLen := ScrollPixels(TrackLen, QWord(APageSize), Travel);
+  { Travel is at most 2^32 - 1 and the span at most 2^32 + 2^31: neither fits an Integer.
+    Both products below are under 2^63. }
+  Travel := Int64(AMax) - AMin;
+  ThumbLen := Integer((Int64(APageSize) * TrackLen) div (Travel + APageSize));
   if AKind = sbVertical then
     Cross := ATrack.Right - ATrack.Left
   else
     Cross := ATrack.Bottom - ATrack.Top;
   ThumbLen := EnsureRange(ThumbLen, Math.Max(6, Cross), TrackLen);
   FreeSpace := TrackLen - ThumbLen;
-  Pos0 := ScrollDistance(AMin, EnsureRange(APosition, AMin, AMax));
-  Offset := ScrollPixels(FreeSpace, Pos0, Travel - Pos0);
+  Pos0 := Int64(EnsureRange(APosition, AMin, AMax)) - AMin;
+  Offset := Integer((Pos0 * FreeSpace) div Travel);
   Offset := TyScrollMirrorOffset(Offset, FreeSpace, AKind, ARightToLeft);
   if AKind = sbVertical then
     Result := Rect(ATrack.Left, ATrack.Top + Offset,
@@ -1227,20 +1169,29 @@ begin
   Result := FPosAnim.Advance(AMs);
 end;
 
-function TTyCustomScrollBar.DisplayPos: Int64;
+function TTyCustomScrollBar.DisplayPos: Integer;
 const
-  AnimationScale = 1 shl 24;  // the animator returns Single progress
+  AnimationScale = 1 shl 24;  // the eased fraction, in whole steps
 var
-  StartPos, EndPos: Int64;
-  Progress: Cardinal;
+  StartPos, EndPos: Integer;
+  Progress: Int64;
 begin
+  { Mid-drag with LiveTracking off, the thumb is ahead of Position on purpose -- that gap IS
+    the mode. Everything that PAINTS the thumb goes through here, so putting the exception in
+    this one function is what keeps the hit test and the paint agreeing: MouseDown's thumb-rect
+    test uses FPosition, and during such a drag the hit test is irrelevant (we already have the
+    capture), while at rest FTrackPos = FPosition and the two are the same number again. }
   if FDragging and not FLiveTracking then
     Exit(FTrackPos);
   if not FPosAnim.Running then
     Exit(FPosition);
 
-  { Keep the logical endpoints exact. The eased fraction alone is floating point. }
-  Progress := Round(FPosAnim.Eased * AnimationScale);
+  { The endpoints stay exact. A Single holds only 24 bits: lerping in it, High(Integer) comes
+    out as 2^31, which is no Integer, and the thumb at Max was painted at the top. The eased
+    fraction becomes a whole number of steps and the interpolation is done in Int64 (a range of
+    2^32 times 2^24 steps). }
+  Progress := EnsureRange(Round(FPosAnim.Eased * AnimationScale), Int64(0),
+    Int64(AnimationScale));
   StartPos := FAnimFrom;
   EndPos := FPosition;
   if StartPos > EndPos then
@@ -1249,13 +1200,13 @@ begin
     EndPos := FAnimFrom;
     Progress := AnimationScale - Progress;
   end;
-  Result := ScrollPositionAt(StartPos, ScaleScrollDistance(
-    ScrollDistance(StartPos, EndPos), Progress, AnimationScale, True));
+  Result := Integer(StartPos + ((Int64(EndPos) - StartPos) * Progress + AnimationScale div 2)
+    div AnimationScale);
 end;
 
-procedure TTyCustomScrollBar.SetPositionAnimating(AValue: Int64);
+procedure TTyCustomScrollBar.SetPositionAnimating(AValue: Integer);
 var
-  Clamped: Int64;
+  Clamped: Integer;
 begin
   Clamped := EnsureRange(AValue, FMin, FMax);
   // Arm the ease from the currently displayed thumb position to the new target,
@@ -1268,9 +1219,9 @@ begin
   Invalidate;
 end;
 
-procedure TTyCustomScrollBar.SetPositionSnapped(AValue: Int64);
+procedure TTyCustomScrollBar.SetPositionSnapped(AValue: Integer);
 var
-  Clamped: Int64;
+  Clamped: Integer;
 begin
   Clamped := EnsureRange(AValue, FMin, FMax);
 
@@ -1311,9 +1262,11 @@ begin
   Invalidate;
 end;
 
-{ Recheck both ends when either bound changes. Setting Min before Max can leave
-  the range temporarily inverted. During streaming, store the value silently. }
-procedure TTyCustomScrollBar.SetMin(const AValue: Int64);
+{ Recheck both ends when either bound changes: setting Min before Max can leave the range
+  inverted for a moment (Min 1000 against the default Max 100), and the position must land in
+  the range once Max catches up. A Min or a Max that moves Position does it through the setter,
+  so OnChange says so (#180); while the form is read the value is only stored. }
+procedure TTyCustomScrollBar.SetMin(const AValue: Integer);
 begin
   if FMin = AValue then Exit;
   FMin := AValue;
@@ -1324,7 +1277,7 @@ begin
   Invalidate;
 end;
 
-procedure TTyCustomScrollBar.SetMax(const AValue: Int64);
+procedure TTyCustomScrollBar.SetMax(const AValue: Integer);
 begin
   if FMax = AValue then Exit;
   FMax := AValue;
@@ -1335,9 +1288,9 @@ begin
   Invalidate;
 end;
 
-procedure TTyCustomScrollBar.SetPosition(const AValue: Int64);
+procedure TTyCustomScrollBar.SetPosition(const AValue: Integer);
 var
-  Clamped: Int64;
+  Clamped: Integer;
 begin
   Clamped := EnsureRange(AValue, FMin, FMax);
   if FPosition = Clamped then Exit;
@@ -1392,7 +1345,7 @@ begin
   NoteActivity;
 end;
 
-procedure TTyCustomScrollBar.SetPageSize(const AValue: Int64);
+procedure TTyCustomScrollBar.SetPageSize(const AValue: Integer);
 begin
   if FPageSize = AValue then Exit;
   if AValue < 0 then
@@ -1402,7 +1355,7 @@ begin
   Invalidate;
 end;
 
-procedure TTyCustomScrollBar.SetSmallChange(const AValue: Int64);
+procedure TTyCustomScrollBar.SetSmallChange(const AValue: Integer);
 begin
   if AValue < 1 then
     FSmallChange := 1
@@ -1410,7 +1363,7 @@ begin
     FSmallChange := AValue;
 end;
 
-procedure TTyCustomScrollBar.SetLargeChange(const AValue: Int64);
+procedure TTyCustomScrollBar.SetLargeChange(const AValue: Integer);
 begin
   // Negative is meaningless (a page action would scroll backwards); 0 is the "follow
   // PageSize" sentinel, so it is the floor rather than 1.
@@ -1423,7 +1376,7 @@ end;
 { FTrackPos is only meaningful for the duration of a deferred drag; outside one the pending
   value IS the committed value, and deriving that here rather than keeping the field in sync
   from every setter leaves exactly one place that can be wrong. }
-function TTyCustomScrollBar.GetTrackPosition: Int64;
+function TTyCustomScrollBar.GetTrackPosition: Integer;
 begin
   if FDragging and not FLiveTracking then
     Result := FTrackPos
@@ -1431,21 +1384,21 @@ begin
     Result := FPosition;
 end;
 
-function TTyCustomScrollBar.EffectiveLargeChange: Int64;
+function TTyCustomScrollBar.EffectiveLargeChange: Integer;
 begin
   if FLargeChange > 0 then Result := FLargeChange else Result := FPageSize;
   if Result < 1 then Result := 1;   // a page action that moves nothing is a dead control
 end;
 
-procedure TTyCustomScrollBar.DoScroll(ACode: TScrollCode; var APos: Int64);
+procedure TTyCustomScrollBar.DoScroll(ACode: TScrollCode; var APos: Integer);
 begin
   if Assigned(FOnScroll) then
     FOnScroll(Self, ACode, APos);
 end;
 
-procedure TTyCustomScrollBar.ScrollTo(ACode: TScrollCode; AProposed: Int64);
+procedure TTyCustomScrollBar.ScrollTo(ACode: TScrollCode; AProposed: Integer);
 var
-  P: Int64;
+  P: Integer;
 begin
   // Clamp the proposed value first, let the OnScroll handler optionally adjust
   // it (honoring its var parameter), then commit through the Position setter
@@ -1455,14 +1408,13 @@ begin
   Position := P;
 end;
 
-procedure TTyCustomScrollBar.ScrollByStep(ACode: TScrollCode; AStep: Int64);
+procedure TTyCustomScrollBar.ScrollByStep(ACode: TScrollCode; AStep: Integer);
+var
+  Target: Int64;
 begin
-  if (AStep > 0) and (FPosition > High(Int64) - AStep) then
-    ScrollTo(ACode, FMax)
-  else if (AStep < 0) and (FPosition < Low(Int64) - AStep) then
-    ScrollTo(ACode, FMin)
-  else
-    ScrollTo(ACode, FPosition + AStep);
+  { Saturated to the Integer range; ScrollTo then clamps it to [Min, Max]. }
+  Target := EnsureRange(Int64(FPosition) + AStep, Int64(Low(Integer)), Int64(High(Integer)));
+  ScrollTo(ACode, Integer(Target));
 end;
 
 function TTyCustomScrollBar.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
@@ -1488,14 +1440,14 @@ end;
   value, as it may for every other code. }
 procedure TTyCustomScrollBar.EndScroll;
 var
-  P: Int64;
+  P: Integer;
 begin
   P := FPosition;
   DoScroll(scEndScroll, P);
   if P <> FPosition then Position := P;
 end;
 
-procedure TTyCustomScrollBar.StartRepeat(ACode: TScrollCode; AStep: Int64; ATrack: Boolean;
+procedure TTyCustomScrollBar.StartRepeat(ACode: TScrollCode; AStep: Integer; ATrack: Boolean;
   const AAt: TPoint);
 begin
   FRepeatCode := ACode;
@@ -1963,8 +1915,7 @@ end;
 procedure TTyCustomScrollBar.DragThumbTo(APosAlongTrack: Integer);
 var
   Track, ThumbR: TRect;
-  ThumbLen, FreeSpace, NewTop, TrackStart, Off: Integer;
-  NewPos: Int64;
+  ThumbLen, FreeSpace, NewTop, TrackStart, Off, NewPos: Integer;
 begin
   if not FDragging then Exit;
   Track := TrackRect;
@@ -1989,11 +1940,12 @@ begin
     is at); what the mirror decides is only how that distance-from-the-left is read back as a
     distance-from-the-ORIGIN. }
   Off := TyScrollMirrorOffset(NewTop - TrackStart, FreeSpace, FKind, Mirrored);
+  { Max - Min is up to 2^32 - 1, so the whole sum is taken in Int64; only the result, which
+    lies in [Min, Max], is an Integer again. }
   if FMax <= FMin then
     NewPos := FMax
   else
-    NewPos := ScrollPositionAt(FMin,
-      ScaleScrollDistance(ScrollDistance(FMin, FMax), Off, FreeSpace));
+    NewPos := Integer(FMin + ((Int64(FMax) - FMin) * Off) div FreeSpace);
   // Live drag tracking fires scTrack with the proposed value (handler may
   // adjust it); commit through the Position setter (clamps + OnChange).
   DoScroll(scTrack, NewPos);
@@ -2020,7 +1972,7 @@ end;
 
 procedure TTyCustomScrollBar.EndThumbDrag;
 var
-  P: Int64;
+  P: Integer;
   wasDragging: Boolean;
 begin
   wasDragging := FDragging;
