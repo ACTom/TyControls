@@ -67,6 +67,7 @@ type
     procedure TestTheEventHooksLiveOnlyWhileAFormAdopts;
     procedure TestACodeMaximizeWithoutAFramePutsTheVisibleRectOnTheWorkArea;
     procedure TestAMaximizedClientIsTheWindowItGot;
+    procedure TestTheTitleBarsMaximizeOnScreenOnEveryModel;
   end;
 {$ENDIF}
 
@@ -1372,6 +1373,66 @@ begin
         SameRect(r0, WinRect(f.Handle)));
       AssertEquals(tag + 'restored: Width', 460, f.Width);
     end;
+end;
+
+procedure TWin32FullClientTest.TestTheTitleBarsMaximizeOnScreenOnEveryModel;
+const
+  Kinds: array[0..3] of TTyOsFrameKind = (ofkThinFrame, ofkThinFrame, ofkHiddenBorder, ofkThinFrame);
+  Css: array[0..3] of string = ('', 'window-frame: system', '', 'window-shadow: false');
+  Native: array[0..3] of Boolean = (True, True, True, False);
+var
+  i: Integer;
+  f: TFcForm;
+  wa, v, r0: TRect;
+  tag: string;
+
+  procedure CheckRestored(const AWhat: string);
+  begin
+    AssertFalse(tag + AWhat + ': not maximized by the system', IsZoomed(f.Handle));
+    AssertTrue(tag + AWhat + ': WindowState', f.WindowState = wsNormal);
+    AssertTrue(tag + AWhat + ': the same window rect, ' + RectStr(r0) + ' vs ' + RectStr(WinRect(f.Handle)),
+      SameRect(r0, WinRect(f.Handle)));
+    AssertEquals(tag + AWhat + ': Width', 460, f.Width);
+    AssertEquals(tag + AWhat + ': Height', 300, f.Height);
+  end;
+
+begin
+  // #330. The #313 assertions (TestTheEnginePutsTheVisibleRectOnTheWorkArea,
+  // TestTheLclSizeIsTheVisibleWindowOnEveryModel) for the path users take: a form ON the screen,
+  // maximized through the title bar's maximize. Every other test puts its form off the screen,
+  // where that maximize falls back to the engine's; on the screen it is the system's wherever
+  // the window has a caption (full-client, window-frame: system, Windows 11's top-only), and the
+  // engine's without one (window-shadow: false).
+  for i := Low(Css) to High(Css) do
+  begin
+    UseOs(Ord(Kinds[i]), True);
+    tag := Format('[kind %d, %s] ', [Ord(Kinds[i]), Css[i]]);
+    f := TFcForm(NewOnScreen(Css[i]));
+    r0 := WinRect(f.Handle);
+    f.EngineToggleMaximize;
+    Pump;
+    wa := WorkArea(f);
+    AssertEquals(tag + 'the system''s maximize exactly where the window has a caption',
+      Native[i], IsZoomed(f.Handle));
+    AssertTrue(tag + 'WindowState', f.WindowState = wsMaximized);
+    v := VisibleRect(f.Handle);
+    AssertTrue(tag + 'the visible rect is the work area: ' + RectStr(v) + ' vs ' + RectStr(wa),
+      SameRect(v, wa));
+    AssertEquals(tag + 'Width is the work area', wa.Width, f.Width);
+    AssertEquals(tag + 'Height is the work area', wa.Height, f.Height);
+    AssertEquals(tag + 'ClientHeight', wa.Height, f.ClientHeight);
+    f.EngineToggleMaximize;
+    Pump;
+    CheckRestored('restored by the title bar');
+    f.EngineToggleMaximize;
+    Pump;
+    f.WindowState := wsNormal;
+    Pump;
+    CheckRestored('restored by WindowState');
+    FForms.Remove(f);
+    f.Free;
+    Pump;
+  end;
 end;
 
 initialization
