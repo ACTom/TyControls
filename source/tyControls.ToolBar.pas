@@ -1897,7 +1897,7 @@ end;
 procedure TTyCustomToolButton.DrawContent(APainter: TTyPainter; const AContentRect: TRect;
   const AStyle: TTyStyleSet);
 var
-  divX, bw, w: Integer;
+  divX, bw, w, padR: Integer;
   mainRect, arrowRect, part, chevRect: TRect;
   pressed: TTyStyleSet;
   corners: TTyCorners;
@@ -1909,12 +1909,12 @@ begin
     Exit;
   end;
   { #299. SplitParts over the box RenderTo painted: its width is the content box's right edge
-    plus the right padding RenderTo inset it by, its paddings the ones it inset (APainter.Scale
-    IS the MulDiv the hit test uses). The hit test reads the same routine, so the drawn
-    divider is the first pixel that answers, on either side. }
-  w := AContentRect.Right + APainter.Scale(AStyle.Padding.Right);
-  if not SplitParts(w, APainter.PPI, AContentRect.Left, APainter.Scale(AStyle.Padding.Right),
-    part, mainRect) then
+    plus the right padding RenderTo inset it by, its paddings the ones it inset
+    (TyButtonPaddingPx, which the hit test reads too). The hit test reads the same routine, so
+    the drawn divider is the first pixel that answers, on either side. }
+  padR := TyButtonPaddingPx(AStyle, APainter.PPI).Right;   // #331: the inset RenderTo took
+  w := AContentRect.Right + padR;
+  if not SplitParts(w, APainter.PPI, AContentRect.Left, padR, part, mainRect) then
   begin
     // No room for an arrow, so nothing hit-tests as one either: glyph + caption, full box.
     inherited DrawContent(APainter, AContentRect, AStyle);
@@ -1989,7 +1989,7 @@ begin
   if not (FStyle in [tbsDropDown, tbsButtonDrop]) then Exit;
   { #299. SplitParts' main part: the content box is the button inset by its padding, so the
     button's width is its right edge plus the right padding. }
-  padR := MulDiv(CurrentStyle.Padding.Right, APPI, 96);
+  padR := TyButtonPaddingPx(CurrentStyle, APPI).Right;   // #331: the inset RenderTo took
   if not SplitParts(AContentBox.Right + padR, APPI, AContentBox.Left, padR, arrow, main) then
     Exit;   // no room for an arrow: the whole box
   Result.Left := main.Left;

@@ -1099,14 +1099,16 @@ end;
 
 function TTyGlyphButtonBase.PaintContentBox(APPI: Integer; const AStyle: TTyStyleSet): TRect;
 var
+  pad: TRect;
   padTop, padBottom: Integer;
 begin
-  // RenderTo's own inset, step by step: the padding, the top and bottom given way (#241).
-  padTop := MulDiv(AStyle.Padding.Top, APPI, 96);
-  padBottom := MulDiv(AStyle.Padding.Bottom, APPI, 96);
+  { RenderTo's own inset, step by step: the padding in its conversion (#331), the top and
+    bottom given way (#241). }
+  pad := TyButtonPaddingPx(AStyle, APPI);
+  padTop := pad.Top;
+  padBottom := pad.Bottom;
   FitPaddingV(ClientHeight, APPI, AStyle, padTop, padBottom);
-  Result := Rect(MulDiv(AStyle.Padding.Left, APPI, 96), padTop,
-    ClientWidth - MulDiv(AStyle.Padding.Right, APPI, 96), ClientHeight - padBottom);
+  Result := Rect(pad.Left, padTop, ClientWidth - pad.Right, ClientHeight - padBottom);
 end;
 
 function TTyGlyphButtonBase.GlyphArea(const AContentBox: TRect; APPI: Integer): TRect;
@@ -1786,6 +1788,7 @@ procedure TTyGlyphButtonBase.CalculatePreferredSize(var PreferredWidth, Preferre
 var
   S: TTyStyleSet;
   ppi, glyphPx, padX: Integer;
+  pad: TRect;
 begin
   // TTyButton contributes the caption plus the theme's horizontal padding, and leaves
   // PreferredHeight at 0 ("no preference on this axis") — both are kept as they are.
@@ -1799,7 +1802,8 @@ begin
   S := CurrentStyle;
   glyphPx := MeasureGlyphSlot(ppi, S);
   if glyphPx < 1 then Exit;
-  padX := MulDiv(S.Padding.Left + S.Padding.Right, ppi, 96);
+  pad := TyButtonPaddingPx(S, ppi);   // #331: the insets RenderTo takes
+  padX := pad.Left + pad.Right;
   { #228. Icon-only: DrawContent draws the glyph alone, so the glyph and the padding are the
     whole width. The caption's width used to stay in, and an auto-sized icon-only tool was
     as wide as with its caption showing. }

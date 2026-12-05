@@ -384,15 +384,16 @@ procedure TTyCustomColorButton.CalculatePreferredSize(var PreferredWidth, Prefer
   WithThemeSpace: Boolean);
 var
   S: TTyStyleSet;
-  ppi, padH, padV, swatch, minSwatch: Integer;
+  ppi, padH, swatch, minSwatch: Integer;
+  pad: TRect;
 begin
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   S := CurrentStyle;
   // RenderTo 用这四条内边距把客户区内缩成 DrawContent 拿到的内容区,所以量的时候
-  // 必须用同一组数、同一个换算。
-  padH := MulDiv(S.Padding.Left + S.Padding.Right, ppi, 96);
-  padV := MulDiv(S.Padding.Top + S.Padding.Bottom, ppi, 96);
+  // 必须用同一组数、同一个换算(#331:每条边各自换算,不是两边加起来再换算)。
+  pad := TyButtonPaddingPx(S, ppi);
+  padH := pad.Left + pad.Right;
   // 色块是正方形,边长 = 内容区高度(DrawContent 里的 cw := 内容区高)。高度不归我们
   // 管(见下面的 PreferredHeight),所以直接读当前的客户区高度——排版把行高定成多少,
   // 色块就是多大的方块。
