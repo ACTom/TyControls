@@ -291,6 +291,29 @@ function RuleInForce: Boolean; forward;
 function ModelNormalInset(Wnd: HWND; AResizable: Boolean; AModel: TTyNcFrameModel): TRect; forward;
 function InsetSize(const R: TRect): TSize; forward;
 
+{ #326. The rect the system gives a window it maximizes is right for an ordinary window -- the
+  work area, with the window's invisible frame hung around it -- and wrong for a TTyForm without
+  WS_CAPTION (window-shadow: false; XP; Vista / 7 without composition or with the system frame):
+  the system covers the whole MONITOR with a captionless window, frame and all -- measured
+  (-7,-7,1927,1087) on a 1920 x 1040 work area, under the taskbar and onto the next monitor. The
+  window has no frame to hide, so its rect is the work area (ARect, True) -- the one of the
+  monitor the system is maximizing onto, AProposed's (the system's rect). }
+function MaximizedWindowRect(Wnd: HWND; const AProposed: TRect; out ARect: TRect): Boolean;
+var
+  mon: TMonitor;
+  wa: TRect;
+begin
+  Result := False;
+  if (GetWindowLongPtr(Wnd, GWL_STYLE) and WS_CAPTION) = WS_CAPTION then
+    Exit;   // the system's own rect is right
+  mon := Screen.MonitorFromRect(AProposed, mdNearest);
+  if mon = nil then Exit;
+  wa := mon.WorkareaRect;
+  if (wa.Right <= wa.Left) or (wa.Bottom <= wa.Top) then Exit;
+  ARect := wa;
+  Result := True;
+end;
+
 function NcWndProc(Wnd: HWND; Msg: UINT; WP: WPARAM; LP: LPARAM): LRESULT; stdcall;
 var
   resizing: Boolean;
@@ -306,6 +329,8 @@ var
   hit: LRESULT;        // WM_NCHITTEST: what the system says, where a frame of its is left
   ctl: TWinControl;    // WM_GETMINMAXINFO: the form, for its Constraints
   ins: TSize;
+  pos: PWindowPos;     // WM_WINDOWPOSCHANGING
+  maxRect: TRect;      // ..the rect a maximized window is given (MaximizedWindowRect)
 begin
   st := FindState(Wnd);
   if st = nil then
@@ -460,6 +485,26 @@ begin
         // We route through st^.OrigProc (the captured LCL proc), NOT a raw DefWindowProc, so the
         // subclass chain is preserved exactly like the fall-through below.
         Exit(CallWindowProc(orig, Wnd, Msg, WP, LPARAM(-1)));
+      end;
+    WM_WINDOWPOSCHANGING:
+      begin
+        Result := CallWindowProc(orig, Wnd, Msg, WP, LP);
+        { #326: a window the system maximizes -- SW_MAXIMIZE, WindowState := wsMaximized,
+          SC_MAXIMIZE, Win+Up, a restore of a minimized maximized window, a move to another
+          monitor -- is placed by MaximizedWindowRect where the system's rect is wrong for it.
+          The system has already set the maximized state when it asks. }
+        pos := PWindowPos(LP);
+        if (pos <> nil) and ((pos^.flags and (SWP_NOSIZE or SWP_NOMOVE)) = 0)
+           and st^.Resizable and IsZoomed(Wnd) and not IsIconic(Wnd)
+           and ((GetWindowLongPtr(Wnd, GWL_STYLE) and WS_CHILD) = 0)
+           and MaximizedWindowRect(Wnd, Rect(pos^.x, pos^.y, pos^.x + pos^.cx, pos^.y + pos^.cy), maxRect) then
+        begin
+          pos^.x := maxRect.Left;
+          pos^.y := maxRect.Top;
+          pos^.cx := maxRect.Right - maxRect.Left;
+          pos^.cy := maxRect.Bottom - maxRect.Top;
+        end;
+        Exit;
       end;
     WM_WINDOWPOSCHANGED:
       begin

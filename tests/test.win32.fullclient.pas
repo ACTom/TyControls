@@ -23,6 +23,7 @@ type
     FForms: TList;
     procedure Pump;
     function NewForm(const ACss: string = ''; AShow: Boolean = True): TObject;
+    function NewOnScreen(const ACss: string): TObject;
     procedure UseOs(AKind: Integer; AComposition: Boolean);
   protected
     procedure SetUp; override;
@@ -64,6 +65,7 @@ type
     procedure TestAnEntryCutOutOfTheChainIsDroppedWithItsWindow;
     procedure TestAChildMadeTopLevelInPlaceIsReleased;
     procedure TestTheEventHooksLiveOnlyWhileAFormAdopts;
+    procedure TestACodeMaximizeWithoutAFramePutsTheVisibleRectOnTheWorkArea;
   end;
 {$ENDIF}
 
@@ -1254,6 +1256,63 @@ begin
   LCLIntf.GetWindowSize(f.Handle, w, h);
   AssertEquals('width', 0, w);
   AssertEquals('height', 0, h);
+end;
+
+{ A shown form ON the screen (the runner's desktop): the native maximize only runs there -- off
+  the screen the title bar's maximize falls back to the engine's. }
+function TWin32FullClientTest.NewOnScreen(const ACss: string): TObject;
+var
+  f: TFcForm;
+  wa: TRect;
+begin
+  f := TFcForm.CreateNew(nil);
+  FForms.Add(f);
+  if ACss <> '' then f.StyleOverride := ACss;
+  wa := Screen.PrimaryMonitor.WorkareaRect;
+  f.SetBounds(wa.Left + 64, wa.Top + 64, 460, 300);
+  f.Visible := True;
+  Pump;
+  Result := f;
+end;
+
+procedure TWin32FullClientTest.TestACodeMaximizeWithoutAFramePutsTheVisibleRectOnTheWorkArea;
+const
+  Css: array[0..3] of string = ('window-shadow: false', '', 'window-frame: system', 'window-shadow: false');
+var
+  i: Integer;
+  f: TFcForm;
+  wa, v, r0: TRect;
+  tag: string;
+begin
+  // #326. Red if a maximize the SYSTEM runs on the window without a frame (no WS_CAPTION) gives it
+  // the system's rect for a captionless window: the whole monitor and the frame around it --
+  // measured (-7,-7,1927,1087) on a 1920 x 1040 work area, under the taskbar and onto the next
+  // monitor. WindowState := wsMaximized in code is such a maximize, and so is SW_MAXIMIZE.
+  for i := Low(Css) to High(Css) do
+  begin
+    tag := Format('[%s #%d] ', [Css[i], i]);
+    f := TFcForm(NewOnScreen(Css[i]));
+    r0 := WinRect(f.Handle);
+    if i = High(Css) then
+      ShowWindow(f.Handle, SW_MAXIMIZE)
+    else
+      f.WindowState := wsMaximized;
+    Pump;
+    wa := WorkArea(f);
+    v := VisibleRect(f.Handle);
+    AssertTrue(tag + 'maximized by the system', IsZoomed(f.Handle));
+    AssertTrue(tag + 'the visible rect is the work area: ' + RectStr(v) + ' vs ' + RectStr(wa),
+      SameRect(v, wa));
+    AssertEquals(tag + 'Width', wa.Width, f.Width);
+    AssertEquals(tag + 'Height', wa.Height, f.Height);
+    AssertEquals(tag + 'ClientWidth', wa.Width, f.ClientWidth);
+    f.WindowState := wsNormal;
+    Pump;
+    AssertTrue(tag + 'restored: the same rect, ' + RectStr(r0) + ' vs ' + RectStr(WinRect(f.Handle)),
+      SameRect(r0, WinRect(f.Handle)));
+    AssertEquals(tag + 'restored: Width', 460, f.Width);
+    AssertEquals(tag + 'restored: Height', 300, f.Height);
+  end;
 end;
 
 initialization
