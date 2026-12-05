@@ -328,6 +328,13 @@ type
       gesture compares it before and after to tell whether the record changed. }
     FMoveCount: Integer;
     FFirstRowNumber: Integer;  // per frame, -1 unread, 0 unavailable
+    { #329: the indicator's width before ShowRowNumbers widened it, which turning the numbers
+      off puts back; and what the numbers' width was last measured for -- the digits, the
+      PPI, the two fonts -- so that the digits are measured again only when one of those
+      changes, and never from a paint (FPainting). }
+    FPlainIndicatorWidth: Integer;
+    FNumberWidthKey: string;
+    FPainting: Boolean;
     FSelectedRows: TTyBookmarkList;
     { Which rows are selected, worked out once per paint (RowIsSelected). }
     FSelRowCache: array of Boolean;
@@ -375,6 +382,8 @@ type
     { Enter in the editor writes the field and leaves the record where it is; Enter on the
       grid goes to the next record. }
     function EnterInTheEditorMovesDown: Boolean; override;
+    { #329: a theme, the font, StyleOverride or the PPI may measure the row numbers wider. }
+    procedure StyleLayoutChanged; override;
     { --- what the data link reports --- }
     procedure LinkActiveChanged; virtual;
     procedure LinkDataSetChanged; virtual;
@@ -1317,6 +1326,7 @@ begin
   { A header click is the application's to sort the dataset with, not the grid's. }
   Header.Options := Header.Options - [hoHeaderClickAutoSort];
   IndicatorWidth := TyDBGridIndicatorWidth;
+  FPlainIndicatorWidth := TyDBGridIndicatorWidth;
   FSelectedRows := TTyBookmarkList.Create(Self);
   FControlLink := TTyDBGridControlLink.Create;
   { The string grid asks its host edit-link event before every editor; this grid asks the
@@ -1629,6 +1639,9 @@ begin
   finally
     FUpdatingBuffer := False;
   end;
+  { #329: a dataset that reads its records in packets may have just read more, and their
+    count may have another digit. }
+  UpdateNumberWidth;
   UpdateRecordBar;
 end;
 
@@ -1669,12 +1682,23 @@ end;
 
 procedure TTyCustomDBGrid.Paint;
 begin
-  { Font metrics and the number of digits can change between layouts. }
+  { #329: the row numbers keep their width through a paint; the next scroll or layout
+    measures them. }
+  FPainting := True;
+  try
+    { A theme that changes the row height reaches no hook of ours before the next paint. }
+    if (FDataLink <> nil) and FDataLink.Active and (FDataLink.BufferCount <> RecordCapacity) then
+      UpdateBufferCount;
+    inherited Paint;
+  finally
+    FPainting := False;
+  end;
+end;
+
+procedure TTyCustomDBGrid.StyleLayoutChanged;
+begin
+  inherited StyleLayoutChanged;
   UpdateNumberWidth;
-  { A theme that changes the row height reaches no hook of ours before the next paint. }
-  if (FDataLink <> nil) and FDataLink.Active and (FDataLink.BufferCount <> RecordCapacity) then
-    UpdateBufferCount;
-  inherited Paint;
 end;
 
 { ---- the data link's events --------------------------------------------------------- }
@@ -2731,15 +2755,18 @@ end;
 procedure TTyCustomDBGrid.SetShowRowNumbers(AValue: Boolean);
 begin
   if AValue = ShowRowNumbers then Exit;
+  { #329: off again, the indicator has the width it had before the numbers widened it. }
+  if AValue then FPlainIndicatorWidth := IndicatorWidth;
   inherited SetShowRowNumbers(AValue);
+  FNumberWidthKey := '';
   if AValue then UpdateNumberWidth
-  else IndicatorWidth := TyDBGridIndicatorWidth;
+  else IndicatorWidth := FPlainIndicatorWidth;
 end;
 
 procedure TTyCustomDBGrid.UpdateNumberWidth;
 var
   normal, active: TTyStyleSet;
-  digits: string;
+  digits, key: string;
 
   function WidthFor(const S: TTyStyleSet): Integer;
   begin
@@ -2748,10 +2775,12 @@ var
   end;
 
 begin
-  if not ShowRowNumbers or (csDestroying in ComponentState) then Exit;
+  if not ShowRowNumbers or FPainting or (csDestroying in ComponentState) then Exit;
   if not DataSetIsSequenced then
   begin
-    IndicatorWidth := TyDBGridIndicatorWidth;
+    { No numbers to show: the width the grid had without them. }
+    FNumberWidthKey := '';
+    IndicatorWidth := FPlainIndicatorWidth;
     Exit;
   end;
   { Keep the same width throughout the dataset, including when the current
@@ -2761,6 +2790,12 @@ begin
   normal := GridPart('TyGridIndicator', []);
   active := GridPart('TyGridIndicatorActive', []);
   if not (tpFontWeight in active.Present) then active.FontWeight := normal.FontWeight;
+  { #329: measure only what has not been measured. }
+  key := Format('%d %d %s %d %d %s %d %d', [Length(digits), Dpi, normal.FontName,
+    ResolveFontSize(normal), normal.FontWeight, active.FontName, ResolveFontSize(active),
+    active.FontWeight]);
+  if key = FNumberWidthKey then Exit;
+  FNumberWidthKey := key;
   IndicatorWidth := TyDBGridIndicatorWidth + 8 + Max(WidthFor(normal), WidthFor(active));
 end;
 

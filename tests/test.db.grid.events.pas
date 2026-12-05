@@ -65,6 +65,8 @@ type
     procedure DragTo(const APt: TPoint);
     procedure Release(const APt: TPoint);
     procedure Hover(ACol, ARow: Integer);
+    { The grid's own Paint, on its canvas (Snapshot renders without it). }
+    procedure PaintNow;
   protected
     function RowNumberAt(APos: Integer): Integer; override;
     function DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean; override;
@@ -144,6 +146,10 @@ type
     procedure TestRowNumbersReadPositionOncePerFrame;
     procedure TestUnavailableRecordNumbersStayBlank;
     procedure TestRowNumbersShareTheBandWithStatusMarks;
+    { #329 }
+    procedure TestRowNumbersOffRestoreTheIndicatorWidth;
+    procedure TestRowNumberWidthFollowsTheRecordsFetchedNotThePaint;
+    procedure TestRowNumberWidthFollowsTheFont;
     { multiselect }
     procedure TestPlainClickSelectsTheRecordAlone;
     procedure TestCtrlClickToggles;
@@ -196,6 +202,14 @@ type
     Reads: Integer;
     UnknownPosition: Boolean;
     function GetRecNo: Integer; override;
+  end;
+
+  { #329: a dataset that reads its records in packets counts only those it has read, so its
+    RecordCount grows as the cursor moves on. Fetched (0: all) is how many it has read. }
+  TFetchingJSON = class(TJSONDataSet)
+  public
+    Fetched: Integer;
+    function GetRecordCount: Integer; override;
   end;
 
 const
@@ -364,6 +378,11 @@ var
 begin
   r := CellRect(ACol, ARow);
   MouseMove([], (r.Left + r.Right) div 2, (r.Top + r.Bottom) div 2);
+end;
+
+procedure TDBGridEventProbe.PaintNow;
+begin
+  Paint;
 end;
 
 { ================================================================ TDBGridEventsTest ===== }
@@ -876,6 +895,72 @@ begin
   FGrid.IndicatorSlot(i0, i1);
   AssertEquals('original band restored', TyDBGridIndicatorWidth, i1 - i0);
   AssertFalse('no spurious horizontal bar', FGrid.HScrollBar.Visible);
+end;
+
+function TFetchingJSON.GetRecordCount: Integer;
+begin
+  Result := inherited GetRecordCount;
+  if (Fetched > 0) and (Fetched < Result) then Result := Fetched;
+end;
+
+function NewFetchingJSON(AOwner: TComponent): TFetchingJSON;
+var
+  i: Integer;
+begin
+  Result := TFetchingJSON.Create(AOwner);
+  Result.FieldDefs.Add('ID', ftInteger);
+  Result.Rows := TJSONArray.Create;
+  for i := 1 to 120 do
+    Result.Rows.Add(TJSONObject.Create(['ID', i]));
+  Result.Fetched := 9;
+  Result.Open;
+end;
+
+{ #329: turning the numbers off set the indicator to 12, whatever width the grid had, and so
+  did a dataset that has no numbers to show. M: either branch sets TyDBGridIndicatorWidth. }
+procedure TDBGridEventsTest.TestRowNumbersOffRestoreTheIndicatorWidth;
+begin
+  FGrid.IndicatorWidth := 20;
+  FGrid.ShowRowNumbers := True;
+  AssertTrue('the numbers widen it', FGrid.IndicatorWidth > 20);
+  FRows.DS.Filtered := True;
+  AssertEquals('filtered, no numbers: the width it had', 20, FGrid.IndicatorWidth);
+  FRows.DS.Filtered := False;
+  AssertTrue('numbers again', FGrid.IndicatorWidth > 20);
+  FGrid.ShowRowNumbers := False;
+  AssertEquals('off: the width it had', 20, FGrid.IndicatorWidth);
+end;
+
+{ #329: the width followed the digits only because every paint measured them again. Such a
+  dataset tells the grid it has read more records only by scrolling: the scroll measures, a
+  paint does not. M: UpdateBufferCount does not measure (the scroll); Paint measures. }
+procedure TDBGridEventsTest.TestRowNumberWidthFollowsTheRecordsFetchedNotThePaint;
+var
+  table: TFetchingJSON;
+  oneDigit: Integer;
+begin
+  table := NewFetchingJSON(FRows);
+  FRows.Src.DataSet := table;
+  FGrid.ShowRowNumbers := True;
+  FGrid.HandleNeeded;   { the window the paint draws on, made before the records arrive }
+  oneDigit := FGrid.IndicatorWidth;
+  table.Fetched := 120;
+  FGrid.PaintNow;
+  AssertEquals('a paint measures nothing', oneDigit, FGrid.IndicatorWidth);
+  table.Next;
+  AssertTrue('three digits after the scroll that read them', FGrid.IndicatorWidth > oneDigit);
+end;
+
+{ #329: a larger font is measured when it is set, not at the next paint.
+  M: StyleLayoutChanged does not measure. }
+procedure TDBGridEventsTest.TestRowNumberWidthFollowsTheFont;
+var
+  w: Integer;
+begin
+  FGrid.ShowRowNumbers := True;
+  w := FGrid.IndicatorWidth;
+  FGrid.Font.Size := 24;
+  AssertTrue('larger digits, a wider band', FGrid.IndicatorWidth > w);
 end;
 
 { ---------------------------------------------------------------- multiselect ------ }
