@@ -515,6 +515,10 @@ msgstr "替换"
 msgid "Folder path (type or paste, then Enter)"
 msgstr "文件夹路径(输入或粘贴后回车)"
 
+#: tycontrols.strconsts.rsdlgaboutback
+msgid "Back"
+msgstr "返回"
+
 #: tycontrols.strconsts.rsdlgaboutbuild
 #, object-pascal-format
 msgid "Build %s"
@@ -548,6 +552,11 @@ msgstr "反馈问题"
 #: tycontrols.strconsts.rsdlgaboutsupport
 msgid "Support"
 msgstr "技术支持"
+
+#: tycontrols.strconsts.rsdlgaboutversion
+#, object-pascal-format
+msgid "Version %s"
+msgstr "版本 %s"
 
 #: tycontrols.strconsts.rsdlgaboutwebsite
 msgid "Website"
