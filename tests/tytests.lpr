@@ -144,6 +144,7 @@ uses
   test.dialogs.find,
   test.dialogs.progress,
   test.dialogs.about,
+  test.dialogs.about.icons,
   test.gauge,
   test.circularprogress,
   test.activityindicator,
