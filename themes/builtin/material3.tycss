@@ -244,6 +244,7 @@ TyListGroupPanel:disabled { color: var(--muted); }
 TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }
 TyListGroupHeader:hover { color: var(--on-surface); }
 TyListGroupHeader:selected { color: var(--accent); }
+TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }
 TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }
 TyListGroupItem:hover { background: var(--surface-hover); }
 TyListGroupItem:active { background: var(--selection); color: var(--accent); }

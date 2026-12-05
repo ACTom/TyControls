@@ -1530,6 +1530,7 @@ begin
     'TyListGroupHeader          { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover    { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }   /* the group is OPEN */' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem          { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover    { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active   { background: var(--selection); color: var(--accent); }   /* selected: soft accent pill */' + LineEnding +

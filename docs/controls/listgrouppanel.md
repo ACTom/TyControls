@@ -37,7 +37,7 @@ uses tyControls.ListGroupPanel;
 | 视觉元素 | typeKey | 用到的状态 |
 |----------|---------|-----------|
 | 控件外框（背景/边框/圆角，即侧边栏的底） | `TyListGroupPanel` | — |
-| 分组标题（**仅当设了 `background` 才填底**；右侧 chevron 取其 `TextColor`；可选左侧图标） | `TyListGroupHeader` | `:hover` / `:selected`（该分组**已展开**） |
+| 分组标题（可带背景、展开箭头和图标） | `TyListGroupHeader` | `:hover` / `:selected`（**已展开**） / `:disabled` |
 | 条目行（选中态画成**内缩圆角药丸**，非满宽色条；可选左侧图标） | `TyListGroupItem` | `:hover` / `:active`（**选中**） / `:disabled` |
 | 条目分隔线 | `TyListGroupSeparator` | 常态 / `:disabled` |
 
@@ -121,8 +121,8 @@ TyListGroupItem:active   { background: var(--selection); color: var(--accent); }
 
 | 成员 | 说明 |
 |------|------|
-| `procedure ToggleGroup(AGroupIndex: Integer)` | 翻转分组展开状态（真变化时触发 `OnGroupToggle`） |
-| `procedure SelectItem(AGroupIndex, AItemIndex: Integer)` | 选中条目（真变化时触发 `OnItemClick`）。传入非法索引则清空选中为 `(-1, -1)`。传入分隔行的索引会保留当前选中 |
+| `procedure ToggleGroup(AGroupIndex: Integer)` | 切换可见且已启用的分组的展开状态，触发 `OnGroupToggle` |
+| `procedure SelectItem(AGroupIndex, AItemIndex: Integer)` | 选中条目，选中变化时触发 `OnItemClick`。传入非法索引会清空选择。传入隐藏行、禁用行或分隔行的索引会保留当前选择 |
 | `property Expanded[AGroup: Integer]: Boolean` | 读/写某分组的展开状态（写入并触发 `OnGroupToggle`） |
 | `property GroupCaption[AGroup: Integer]: string` | 读/写分组标题 |
 | `property SelectedGroup: Integer` | 当前选中条目所属分组（无选中为 `-1`） |
@@ -190,10 +190,10 @@ end;
 ```pascal
 property Groups: TTyListGroups;          // published 嵌套集合,OI 可编辑、进 .lfm
 // 每个 TTyListGroup:
-//   Caption / ImageIndex / Tag
+//   Caption / ImageIndex / Tag / Visible / Enabled
 //   Expanded                            — 设计器默认展开,AddGroup 门面保持历史默认收起
 //   Items: TTyListGroupItems            — 该组自己的条目集合
-//     每条 TTyListGroupItem: Caption / ImageIndex / Tag / Kind
+//     每条 TTyListGroupItem 有 Caption / ImageIndex / Tag / Kind / Visible / Enabled
 ```
 
 `Tag`(分组和条目各有)是点击路由的稳定键:增删分组后索引会漂移,`Tag` 不会——`OnItemClick` 里按 `Groups[g].Items[i].Tag` 分发,比按索引分发经得起改版。
@@ -201,6 +201,21 @@ property Groups: TTyListGroups;          // published 嵌套集合,OI 可编辑�
 普通条目的 `Kind` 默认为 `lgikItem`。在结构编辑器里选中一个条目，再到 Object Inspector 把 `Kind` 改为 `lgikSeparator`，即可显示分隔线。改成分隔行时会清除该条目的选中状态。
 
 侧边栏现在可以完全在设计器里搭:双击控件(或右键「编辑分组...」)打开专用的**结构编辑器**——一棵树看全所有分组和条目,右侧「加分组 / 加条目 / 删除 / 上移 / 下移」原地增删排序;加条目落在当前选中的分组里(选中条目时插在它下面)。树里选中任何分组或条目,Object Inspector 直接显示它的属性,当场改,随 `.lfm` 存盘。窗口是非模态的,可以一直开着边搭边调;IDE 的组件树(OI 上方)同样递归列出 Groups→Items,两边都能选。代码 API(`AddGroup`/`AddItem`/`ItemCaption`/`Expanded[]` 等)全部保留,底层同一个集合。
+
+### 隐藏和禁用
+
+分组、条目和分隔行都有 `Visible`、`Enabled` 属性，默认均为 `True`。在结构编辑器中选中组或项后，可在对象查看器里修改。旧版 `.lfm` 无需改动。
+
+```pascal
+Panel.Groups[0].Items[1].Visible := False;  // 隐藏一个条目
+Panel.Groups[1].Enabled := False;           // 禁用整组
+```
+
+- 隐藏的行不占高度。隐藏分组时，标题和所有子项一起隐藏。集合数量、索引和 `Tag` 不变，事件仍传入原集合索引。
+- 禁用的行保留位置并使用 `:disabled` 样式。鼠标和键盘跳过这些行。禁用分组也会禁用组内所有条目。即使分组隐藏或禁用，仍可通过 `Groups[g].Expanded` 设置下次显示时的展开状态。
+- 更改分组的状态不会改写子项的属性或分组的展开状态。隐藏或禁用当前选中项或其分组，会立即清除选择，不触发点击事件。恢复显示或启用后不会自动选回。批量操作期间也遵循此规则。
+
+所有内置主题都显式定义了 `TyListGroupHeader:disabled` 和 `TyListGroupItem:disabled`。分隔行也可用 `TyListGroupSeparator:disabled` 单独设置线色和粗细。
 
 ### 整栏收缩（侧边栏折叠）
 

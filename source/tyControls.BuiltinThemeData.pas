@@ -695,6 +695,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -1323,6 +1324,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -1563,6 +1565,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -2173,6 +2176,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -2435,9 +2439,11 @@ begin
     'TyListGroupHeader          { color: var(--muted); font-weight: normal; padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover    { color: var(--ink); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--listgroup-accent-ink); }   /* the group is OPEN */' + LineEnding +
+    'TyListGroupHeader:disabled { color: var(--ink-disabled); }' + LineEnding +
     'TyListGroupItem          { color: var(--ink); border-radius: 6; padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover    { background: alpha(var(--accent), 0.06); }' + LineEnding +
     'TyListGroupItem:active   { background: alpha(var(--accent), 0.10); color: var(--listgroup-accent-ink); }   /* selected: Ant''s #E6F4FF pill */' + LineEnding +
+    'TyListGroupItem:disabled { color: var(--ink-disabled); }' + LineEnding +
     '' + LineEnding +
     '/* Airy Ant-Pro rhythm: 36px group bands and 40px item rows (the metric token wins over the control''s' + LineEnding +
     '   26/24 property fallback). Identical in both modes, so one top-level :root — as bootstrap/classic' + LineEnding +
@@ -2976,6 +2982,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -3255,6 +3262,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: var(--ink-disabled); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -3576,6 +3584,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: var(--ink-disabled); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -3936,6 +3945,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -4252,6 +4262,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: var(--field-disabled-ink); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -4521,6 +4532,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -4897,6 +4909,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -5544,6 +5557,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -5768,6 +5782,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -6057,6 +6072,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -6379,6 +6395,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: var(--disabled-ink); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +
@@ -6784,6 +6801,7 @@ begin
     'TyListGroupHeader { color: var(--muted); font-size: var(--font-size-base); font-weight: var(--font-weight-bold); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupHeader:hover { color: var(--on-surface); }' + LineEnding +
     'TyListGroupHeader:selected { color: var(--accent); }' + LineEnding +
+    'TyListGroupHeader:disabled { color: alpha(var(--on-surface), 0.38); }' + LineEnding +
     'TyListGroupItem { color: var(--on-surface); border-radius: var(--radius); font-size: var(--font-size-base); padding: var(--pad-group-header); }' + LineEnding +
     'TyListGroupItem:hover { background: var(--surface-hover); }' + LineEnding +
     'TyListGroupItem:active { background: var(--selection); color: var(--accent); }' + LineEnding +

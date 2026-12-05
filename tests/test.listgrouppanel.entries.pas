@@ -26,9 +26,12 @@ type
     procedure TagsRideAlongStreamingAndAssign;
     procedure SeparatorKindSurvivesStreamingAndAssign;
     procedure ConvertingSelectedItemToSeparatorClearsSelection;
+    procedure AvailabilitySurvivesStreamingAndAssign;
   end;
 
 implementation
+
+uses TypInfo;
 
 type
   THostForm = class(TForm)
@@ -247,6 +250,64 @@ begin
   FPanel.SelectItem(0, 0);
   FPanel.Groups[0].Items[0].Kind := lgikSeparator;
   AssertEquals('a visible separator cannot remain selected', -1, FPanel.SelectedItem);
+end;
+
+procedure TListGroupEntriesTest.AvailabilitySurvivesStreamingAndAssign;
+var
+  dst: TTyListGroupPanel;
+  binary: TMemoryStream;
+  lfm: TStringStream;
+  g: TTyListGroup;
+
+  procedure Check(AEntry: TPersistent; AVisible, AEnabled: Boolean);
+  begin
+    AssertTrue(AEntry.ClassName + '.Visible is published',
+      GetPropInfo(AEntry, 'Visible') <> nil);
+    AssertTrue(AEntry.ClassName + '.Enabled is published',
+      GetPropInfo(AEntry, 'Enabled') <> nil);
+    AssertEquals('Visible', AVisible, GetOrdProp(AEntry, 'Visible') <> 0);
+    AssertEquals('Enabled', AEnabled, GetOrdProp(AEntry, 'Enabled') <> 0);
+  end;
+
+  procedure CheckModel(APanel: TTyListGroupPanel);
+  begin
+    Check(APanel.Groups[0], True, True);
+    Check(APanel.Groups[0].Items[0], True, True);
+    Check(APanel.Groups[1], False, False);
+    Check(APanel.Groups[1].Items[0], False, True);
+    Check(APanel.Groups[1].Items[1], True, False);
+  end;
+begin
+  dst := TTyListGroupPanel.Create(nil);
+  binary := TMemoryStream.Create;
+  lfm := TStringStream.Create('');
+  try
+    FPanel.AddGroup('Existing');
+    FPanel.AddItem(0, 'Existing row');
+    Check(FPanel.Groups[0], True, True);
+    Check(FPanel.Groups[0].Items[0], True, True);
+    g := FPanel.Groups.Add;
+    SetOrdProp(g, 'Visible', 0);
+    SetOrdProp(g, 'Enabled', 0);
+    SetOrdProp(g.Items.Add, 'Visible', 0);
+    SetOrdProp(g.Items.Add, 'Enabled', 0);
+    binary.WriteComponent(FPanel);
+    binary.Position := 0;
+    ObjectBinaryToText(binary, lfm);
+    AssertEquals('default visibility stays out of old form files', 0,
+      Pos('Visible = True', lfm.DataString));
+    AssertEquals('default enabled state stays out of old form files', 0,
+      Pos('Enabled = True', lfm.DataString));
+    binary.Position := 0;
+    binary.ReadComponent(dst);
+    CheckModel(dst);
+    FPanel.Groups.Assign(dst.Groups);
+    CheckModel(FPanel);
+  finally
+    lfm.Free;
+    binary.Free;
+    dst.Free;
+  end;
 end;
 
 initialization

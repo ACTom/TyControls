@@ -47,6 +47,11 @@ type
     procedure TestSelectAfterReorderInBatch;
     procedure TestSeparatorTakesSpaceWithoutTakingClicks;
     procedure TestKeyboardSkipsSeparators;
+    procedure TestHiddenRowsKeepIndicesButTakeNoSpace;
+    procedure TestDisabledRowsIgnoreClicksAndActions;
+    procedure TestKeyboardSkipsUnavailableRows;
+    procedure TestLosingAvailabilityClearsSelectionDuringBatch;
+    procedure TestDisabledStylesFollowEachVisibleRow;
     procedure TestSeparatorAlignsWithItemContent;
     procedure TestSeparatorStyleOverridesColorAndWidthIndependently;
     procedure TestSeparatorUsesThemedRuleInIconRail;
@@ -1133,6 +1138,228 @@ begin
   AssertEquals('Left reaches the group header across separators', 1, P.SelectedItem);
 end;
 
+procedure TTyListGroupPanelTest.TestHiddenRowsKeepIndicesButTakeNoSpace;
+var
+  P: TPanelAccess;
+  G: TTyListGroup;
+  click: TItemProbe;
+begin
+  P := TPanelAccess.Create(FForm);
+  P.Parent := FForm;
+  P.Font.PixelsPerInch := 96;
+  P.HeaderHeight := 20;
+  P.ItemHeight := 20;
+  P.SetBounds(0, 0, 180, 50);
+  P.Groups.Add.Items.Add.Caption := 'A';
+  G := P.Groups.Add;
+  G.Items.Add.Caption := 'B';
+  G.Items.Add.Kind := lgikSeparator;
+  G.Items.Add.Caption := 'C';
+  P.CallWheel(-120);
+  AssertTrue('start scrolled', P.ScrollOffset > 0);
+  P.Groups[0].Visible := False;
+  G.Items[0].Visible := False;
+  G.Items[1].Visible := False;
+  AssertEquals('only the second header and C remain', 0, P.ScrollOffset);
+  AssertEquals(2, P.GroupCount);
+  AssertEquals(3, P.ItemCount(1));
+  click := TItemProbe.Create;
+  try
+    P.OnItemClick := @click.Handle;
+    P.DoMouseDown(10, 31);
+    AssertEquals('event uses original group index', 1, click.LastGroup);
+    AssertEquals('event uses original item index', 2, click.LastItem);
+    P.SelectItem(0, 0);
+    P.SelectItem(1, 0);
+    AssertEquals('hidden rows cannot replace C', 1, click.Count);
+    AssertEquals(2, P.SelectedItem);
+    G.Visible := False;
+    P.DoMouseDown(10, 31);
+    P.PressKey(VK_HOME);
+    AssertEquals('all hidden', -1, P.SelectedGroup);
+    G.Visible := True;
+    AssertTrue('expansion survives hiding', G.Expanded);
+    AssertFalse('item stays hidden', G.Items[0].Visible);
+  finally
+    click.Free;
+  end;
+end;
+
+procedure TTyListGroupPanelTest.TestDisabledRowsIgnoreClicksAndActions;
+var
+  P: TPanelAccess;
+  clicks: TItemProbe;
+  toggles: TToggleProbe;
+begin
+  P := TPanelAccess.Create(FForm);
+  P.Parent := FForm;
+  P.Font.PixelsPerInch := 96;
+  P.HeaderHeight := 20;
+  P.ItemHeight := 20;
+  P.Groups.Add.Items.Add.Enabled := False;
+  P.Groups[0].Items.Add.Caption := 'Active';
+  P.Groups.Add.Items.Add.Caption := 'Inherited';
+  P.Groups[1].Enabled := False;
+  P.SelectItem(0, 1);
+  clicks := TItemProbe.Create;
+  toggles := TToggleProbe.Create;
+  try
+    P.OnItemClick := @clicks.Handle;
+    P.OnItemDblClick := @clicks.Handle;
+    P.OnGroupToggle := @toggles.Handle;
+    P.DoMouseDown(10, 30);
+    P.DoDblClick(10, 30);
+    P.DoMouseDown(10, 70);
+    P.DoDblClick(10, 90);
+    P.ToggleGroup(1);
+    P.SelectItem(1, 0);
+    P.SelectItem(0, 0);
+    AssertEquals(0, toggles.Count);
+    AssertEquals(0, clicks.Count);
+    AssertEquals(1, P.SelectedItem);
+    AssertTrue(P.Groups[1].Items[0].Enabled);
+    P.Groups[1].Enabled := True;
+    P.DoMouseDown(10, 90);
+    AssertEquals('disabled rows kept their height', 1, clicks.Count);
+    AssertEquals(1, clicks.LastGroup);
+  finally
+    toggles.Free;
+    clicks.Free;
+  end;
+end;
+
+procedure TTyListGroupPanelTest.TestKeyboardSkipsUnavailableRows;
+var
+  P: TPanelAccess;
+  G: TTyListGroup;
+begin
+  P := TPanelAccess.Create(FForm);
+  P.Parent := FForm;
+  P.Groups.Add.Enabled := False;
+  G := P.Groups.Add;
+  G.Items.Add.Enabled := False;
+  G.Items.Add.Visible := False;
+  G.Items.Add.Caption := 'first';
+  G.Items.Add.Enabled := False;
+  G.Items.Add.Caption := 'last';
+  P.Groups.Add.Items.Add.Caption := 'disabled group';
+  P.Groups[2].Enabled := False;
+  P.PressKey(VK_HOME);
+  P.PressKey(VK_RIGHT);
+  AssertEquals(1, P.SelectedGroup);
+  AssertEquals(2, P.SelectedItem);
+  P.PressKey(VK_DOWN);
+  AssertEquals(4, P.SelectedItem);
+  P.PressKey(VK_UP);
+  AssertEquals(2, P.SelectedItem);
+  P.PressKey(VK_END);
+  AssertEquals(1, P.SelectedGroup);
+  AssertEquals(4, P.SelectedItem);
+  G.Enabled := False;
+  P.PressKey(VK_HOME);
+  P.PressKey(VK_UP);
+  P.PressKey(VK_END);
+  P.PressKey(VK_DOWN);
+  P.PressKey(VK_SPACE);
+  AssertTrue('no interactive header to toggle', G.Expanded);
+  AssertEquals(-1, P.SelectedGroup);
+end;
+
+procedure TTyListGroupPanelTest.TestLosingAvailabilityClearsSelectionDuringBatch;
+var
+  P: TPanelAccess;
+  G: TTyListGroup;
+  item: TTyListGroupItem;
+  clicks: TItemProbe;
+begin
+  P := TPanelAccess.Create(FForm);
+  G := P.Groups.Add;
+  item := G.Items.Add;
+  G.Items.Add.Caption := 'other';
+  P.SelectItem(0, 0);
+  clicks := TItemProbe.Create;
+  try
+    P.OnItemClick := @clicks.Handle;
+    P.InvalidationCount := 0;
+    P.BeginUpdate;
+    try
+      item.Index := 1;
+      G.Items[0].Enabled := False;
+      AssertEquals('an unrelated change keeps the selected ID', 1, P.SelectedItem);
+      item.Visible := False;
+      item.Visible := True;
+      AssertEquals('showing a row does not reselect it', -1, P.SelectedItem);
+      P.SelectItem(0, 1);
+      G.Enabled := False;
+      G.Enabled := True;
+      AssertEquals(-1, P.SelectedGroup);
+      P.SelectItem(0, 1);
+      item.Assign(G.Items[0]);
+      AssertEquals(-1, P.SelectedItem);
+      AssertEquals('only explicit selections fired', 2, clicks.Count);
+      AssertEquals(0, P.InvalidationCount);
+    finally
+      P.EndUpdate;
+    end;
+    AssertEquals(1, P.InvalidationCount);
+  finally
+    clicks.Free;
+  end;
+end;
+
+procedure TTyListGroupPanelTest.TestDisabledStylesFollowEachVisibleRow;
+var
+  P: TPanelAccess;
+  Ctl: TTyStyleController;
+  G: TTyListGroup;
+  Bmp: TBitmap;
+
+  procedure CheckRows;
+  var
+    x: Integer;
+  begin
+    x := P.Width div 2;
+    Bmp.SetSize(P.Width, 120);
+    P.RenderTo(Bmp.Canvas, Rect(0, 0, P.Width, 120), 96);
+    AssertEquals('no rule above first visible group', clBlue, ColorToRGB(Bmp.Canvas.Pixels[x, 0]));
+    AssertEquals('inherited disabled item', clRed, ColorToRGB(Bmp.Canvas.Pixels[x, 30]));
+    AssertEquals('inherited disabled separator', clBlue, ColorToRGB(Bmp.Canvas.Pixels[x, 44]));
+    AssertEquals('enabled separator', clRed, ColorToRGB(Bmp.Canvas.Pixels[x, 72]));
+    AssertEquals('individually disabled item', clRed, ColorToRGB(Bmp.Canvas.Pixels[x, 86]));
+  end;
+begin
+  Ctl := TTyStyleController.Create(FForm);
+  Ctl.LoadThemeCss(':root { --listgroup-separator-height: 8; }'
+    + 'TyListGroupPanel { background: #FFFFFF; border-width: 0px; }'
+    + 'TyListGroupHeader:disabled { background: #0000FF; }'
+    + 'TyListGroupItem:disabled { background: #FF0000; }'
+    + 'TyListGroupSeparator { border-color: #FF0000; }'
+    + 'TyListGroupSeparator:disabled { border-color: #0000FF; }');
+  P := TPanelAccess.Create(FForm);
+  P.Parent := FForm;
+  P.Controller := Ctl;
+  P.Font.PixelsPerInch := 96;
+  P.HeaderHeight := 20;
+  P.ItemHeight := 20;
+  P.Groups.Add.Visible := False;
+  G := P.Groups.Add;
+  G.Enabled := False;
+  G.Items.Add;
+  G.Items.Add.Kind := lgikSeparator;
+  G := P.Groups.Add;
+  G.Items.Add.Kind := lgikSeparator;
+  G.Items.Add.Enabled := False;
+  Bmp := TBitmap.Create;
+  try
+    P.DoMouseMove(20, 30);
+    CheckRows;
+    P.Collapsed := True;
+    CheckRows;
+  finally
+    Bmp.Free;
+  end;
+end;
+
 procedure TTyListGroupPanelTest.TestSeparatorAlignsWithItemContent;
 var
   P: TPanelAccess;
@@ -1231,8 +1458,7 @@ var
   P: TPanelAccess;
   Ctl: TTyStyleController;
   bmp: TBitmap;
-  pixels: TBGRABitmap;
-  ink: TBGRAPixel;
+  ink: TColor;
 begin
   P := TPanelAccess.Create(FForm);
   Ctl := TTyStyleController.Create(nil);
@@ -1250,22 +1476,15 @@ begin
     bmp.PixelFormat := pf32bit;
     bmp.SetSize(72, 96);
     P.RenderTo(bmp.Canvas, Rect(0, 0, 72, 96), 144);
-    pixels := TBGRABitmap.Create(bmp);
-    try
-      ink := pixels.GetPixel(36, 36);
-      AssertTrue('a scaled horizontal rule is centered in the separator band',
-        (ink.red > 180) and (ink.green < 40) and (ink.blue < 40));
-      ink := pixels.GetPixel(36, 34);
-      AssertTrue('the panel background continues above the rule',
-        (ink.red > 220) and (ink.green > 220) and (ink.blue > 220));
-      // A 20px icon at 144 PPI occupies columns 21..50 of this 72px rail.
-      AssertTrue('starts at the centered icon slot',
-        (pixels.GetPixel(20, 36).green > 220) and (pixels.GetPixel(21, 36).green < 40));
-      AssertTrue('ends at the centered icon slot',
-        (pixels.GetPixel(50, 36).green < 40) and (pixels.GetPixel(51, 36).green > 220));
-    finally
-      pixels.Free;
-    end;
+    // Read the rendered canvas directly. On GTK the bitmap copy can be stale.
+    ink := RGBToColor($D0, 0, 0);
+    AssertEquals('centered in the band', ink, ColorToRGB(bmp.Canvas.Pixels[36, 36]));
+    AssertEquals('clear above the rule', clWhite, ColorToRGB(bmp.Canvas.Pixels[36, 34]));
+    // A 20px icon at 144 PPI occupies columns 21..50 of this 72px rail.
+    AssertEquals('before slot', clWhite, ColorToRGB(bmp.Canvas.Pixels[20, 36]));
+    AssertEquals('slot start', ink, ColorToRGB(bmp.Canvas.Pixels[21, 36]));
+    AssertEquals('slot end', ink, ColorToRGB(bmp.Canvas.Pixels[50, 36]));
+    AssertEquals('after slot', clWhite, ColorToRGB(bmp.Canvas.Pixels[51, 36]));
   finally
     bmp.Free;
     P.Free;
