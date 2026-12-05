@@ -155,6 +155,9 @@ begin
   TyInvalidateTextMeasureCache;
   FCtls := TList.Create;
   FForm := TForm.CreateNew(nil);
+  { The pictures come from RenderTo onto a bitmap, not from the window's paint, so the form's
+    buffering plays no part; set anyway, so nothing here depends on the session type. }
+  FForm.DoubleBuffered := False;
   FForm.SetBounds(-4000, -4000, 800, 400);
 end;
 
