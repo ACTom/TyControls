@@ -46,6 +46,7 @@ type
     procedure TestTheLicensePageNamesTheLicense;
     procedure TestPageHeaderIsOneLine;
     procedure TestPageTextHasNoFrame;
+    procedure TestTheWindowIsAsTallAsThePage;
   end;
 implementation
 
@@ -942,6 +943,28 @@ begin
     AssertEquals('no border', 0, s.BorderWidth);
     AssertTrue('no focus ring', not (tpOutline in s.Present) or (s.OutlineWidth = 0));
     AssertTrue('the window''s colour', s.Background.Color = d.CurrentStyle.Background.Color);
+  finally d.Free; end;
+end;
+
+{ The page is measured at the width it is laid out at, and the window is made exactly as tall:
+  no strip of nothing under the footer, and the page as wide as --about-width. }
+procedure TAboutDialogTest.TestTheWindowIsAsTallAsThePage;
+var d: TTyAboutForm;
+    page: TTyScrollBox;
+    info: TTyAboutInfo;
+begin
+  info := FullInfo;
+  d := TyBuildAboutDialog('', info);
+  try
+    page := FindPage(d);
+    AssertTrue(Format('the page (%d) fills the window''s content (%d)',
+      [page.ContentHeight, page.ClientHeight]), Abs(page.ClientHeight - page.ContentHeight) <= 1);
+    AssertEquals('the page is --about-width wide', d.Px(TyDefaultController.Metric('--about-width', 0)),
+      FindLabel(d, info.Description).Width);
+    info.Description := '';
+    d.SetInfo(info);
+    AssertTrue(Format('without the description too: %d, %d', [page.ContentHeight, page.ClientHeight]),
+      Abs(page.ClientHeight - page.ContentHeight) <= 1);
   finally d.Free; end;
 end;
 

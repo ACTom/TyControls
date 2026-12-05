@@ -66,7 +66,7 @@ TyShowAbout('', Info);
 - 在长文本页面里，点「返回」、按 Backspace 或 Alt+← 回到主页，焦点回到刚才那一行。
 - Esc 随时关闭对话框。
 - 窗口高度跟着内容走。只有内容高过屏幕时正文才滚动，按钮栏始终在滚动区外。
-- 对话框继承应用主题。主题可以用 `--about-title-size`（名称字号）、`--about-icon-size`（图标边长，默认 64px）和 `--about-width`（窗口宽度，默认 420px）调整。
+- 对话框继承应用主题。主题可以用 `--about-title-size`（名称字号）、`--about-icon-size`（图标边长，默认 64px）和 `--about-width`（内容宽度，默认 420px，窗口两侧另有边距）调整。
 
 `examples/dialogs` 展示了简版和带详情的版本。
 
