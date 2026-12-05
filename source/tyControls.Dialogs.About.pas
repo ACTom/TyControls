@@ -80,6 +80,14 @@ type
     FNameLabel, FDeveloperLabel, FVersionLabel, FDescriptionLabel, FFooterLabel: TTyLabel;
     FLinkGroup, FTextGroup: TTyPanel;
     FRows: array[0..5] of TTyAboutRow;
+    { The page a long-text row opens, in place of the main page: a way back and the page's
+      name over a hairline, the text under it. }
+    FShowing: Integer;               // -1 the main page; 0, 1, 2 release notes, credits, license
+    FPageRow: TTyAboutRow;           // the row that opened it, to have the focus back
+    FBackButton: TTyButton;
+    FPageTitle: TTyLabel;
+    FPageRule: TTyPanel;
+    FPageText: TTyMemo;
     FLayoutController: TTyStyleController;
     FWatchingTheme, FLayoutBusy, FFitPending: Boolean;
     function NewLabel(const AStyle: string): TTyLabel;
@@ -87,6 +95,10 @@ type
     function NewRow(AGroup: TTyPanel; const ACaption: string;
       AIcon, ATrailing: TTyAboutIcon): TTyAboutRow;
     procedure OpenLink(Sender: TObject);
+    procedure OpenPage(Sender: TObject);
+    procedure BackClicked(Sender: TObject);
+    procedure ShowPage(AIndex: Integer);
+    procedure PositionSubPage;
     procedure RowEntered(Sender: TObject);
     procedure WatchTheme;
     procedure ThemeChanged(Sender: TObject);
@@ -115,6 +127,9 @@ type
     procedure SetInfo(const AInfo: TTyAboutInfo); overload;
     { Count the original description lines, copyright, license summary and homepage. }
     function RowCount: Integer;
+    { #332: -1 on the main page; 0, 1 or 2 on the page of the release notes, the credits or
+      the license. }
+    function ShowingPage: Integer;
   end;
 
 { Construct and configure. The caller shows and frees the form. An empty title uses
@@ -194,7 +209,11 @@ const
   AppNameStyle = 'font-size: var(--about-title-size); font-weight: var(--font-weight-bold);';
   DeveloperStyle = 'color: var(--muted);';
   FooterStyle = 'font-size: var(--font-size-sm); color: var(--muted);';
+  RuleStyle = 'background: var(--border); border-width: 0; border-radius: 0; padding: 0;';
   MidDot = ' '#$C2#$B7' ';
+  BackMark = #$E2#$80#$B9;          // a single left-pointing angle quotation mark
+  { A page of a long text is never shorter than this, for a few lines of it (96-PPI px). }
+  PageMinHeight = 240;
 
 function TyDefaultAboutOpenURL(const AURL: string): Boolean;
 begin
@@ -709,6 +728,34 @@ begin
 
   FFooterLabel := NewLabel(FooterStyle);
 
+  FShowing := -1;
+  FRows[RowReleaseNotes].OnClick := @OpenPage;
+  FRows[RowCredits].OnClick := @OpenPage;
+  FRows[RowLicense].OnClick := @OpenPage;
+  FBackButton := TTyButton.Create(Self);
+  FBackButton.Visible := False;
+  FBackButton.StyleClass := 'ghost';
+  FBackButton.Caption := BackMark + ' ' + rsDlgAboutBack;
+  FBackButton.OnClick := @BackClicked;
+  FBackButton.Parent := Self;
+  FPageTitle := TTyLabel.Create(Self);
+  FPageTitle.AutoSize := False;
+  FPageTitle.Layout := tlCenter;
+  FPageTitle.StyleOverride := 'font-weight: var(--font-weight-bold);';
+  FPageTitle.Visible := False;
+  FPageTitle.Parent := Self;
+  FPageRule := TTyPanel.Create(Self);
+  FPageRule.StyleOverride := RuleStyle;
+  FPageRule.Visible := False;
+  FPageRule.Parent := Self;
+  FPageText := TTyMemo.Create(Self);
+  FPageText.Visible := False;
+  FPageText.ReadOnly := True;
+  FPageText.WantReturns := False;
+  FPageText.WordWrap := True;
+  FPageText.ScrollBars := ssAutoVertical;
+  FPageText.Parent := Self;
+
   closeButton := AddButton(rsMsgBtnClose, mrCancel, True, True);
   closeButton.StyleClass := 'primary';
   ActiveControl := closeButton;
@@ -765,6 +812,98 @@ end;
 procedure TTyAboutForm.RowEntered(Sender: TObject);
 begin
   FPage.ScrollInView(TControl(Sender));
+end;
+
+procedure TTyAboutForm.OpenPage(Sender: TObject);
+var i: Integer;
+begin
+  for i := RowReleaseNotes to RowLicense do
+    if Sender = FRows[i] then
+    begin
+      FPageRow := FRows[i];
+      ShowPage(i - RowReleaseNotes);
+    end;
+end;
+
+procedure TTyAboutForm.BackClicked(Sender: TObject);
+begin
+  ShowPage(-1);
+end;
+
+{ The page of a long text in place of the main page, in the same window, or (-1) the main page
+  again. The text takes the focus; back on the main page, the row that opened the page has it. }
+procedure TTyAboutForm.ShowPage(AIndex: Integer);
+var title, body: string;
+    onPage: Boolean;
+begin
+  FShowing := AIndex;
+  onPage := AIndex >= 0;
+  if onPage then
+  begin
+    case AIndex of
+      0: begin title := rsDlgAboutReleaseNotes; body := FInfo.ReleaseNotes; end;
+      1: begin title := rsDlgAboutCredits; body := FInfo.Credits; end;
+    else
+      title := rsDlgAboutLicense;
+      if Trim(FInfo.License) <> '' then title := title + MidDot + Trim(FInfo.License);
+      body := FInfo.LicenseText;
+    end;
+    SetLabelText(FPageTitle, title);
+    FPageText.Text := body;
+  end;
+  FPage.Visible := not onPage;
+  FBackButton.Visible := onPage;
+  FPageTitle.Visible := onPage;
+  FPageRule.Visible := onPage;
+  FPageText.Visible := onPage;
+  FitContent;
+  if onPage then
+  begin
+    if not IsVisible or FPageText.CanFocus then ActiveControl := FPageText;
+  end
+  else if FPageRow <> nil then
+  begin
+    if FPageRow.Visible and (not IsVisible or FPageRow.CanFocus) then ActiveControl := FPageRow;
+    FPageRow := nil;
+  end;
+end;
+
+{ The way back at the reading start of a header row, the page's name after it, a hairline under
+  them across the window, and the text under that. }
+procedure TTyAboutForm.PositionSubPage;
+var r, back, title: TRect;
+    pad, gap, vpad, w, h, titleH, headH, y: Integer;
+begin
+  r := ContentRect;
+  pad := Px(TyDlgPad);
+  gap := LayoutMetric('--pad-control', 4);
+  vpad := LayoutMetric('--pad-container', 8);
+  w := 0;
+  h := 0;
+  FBackButton.InvalidatePreferredSize;
+  FBackButton.GetPreferredSize(w, h, True);
+  w := WidthToShow(FBackButton, 0);
+  { The height the button takes, its size floor included, not only the one it asks for. }
+  FBackButton.SetBounds(FBackButton.Left, FBackButton.Top, w, h);
+  h := FBackButton.Height;
+  titleH := LabelHeight(FPageTitle, Max(1, r.Right - r.Left - 2 * pad - w - gap));
+  headH := Max(h, titleH);
+  y := r.Top + vpad;
+  { Each centred on the header's middle. }
+  back := Rect(r.Left + pad, y + (headH - h) div 2, r.Left + pad + w, y + (headH - h) div 2 + h);
+  title := Rect(back.Right + gap, y + (headH - titleH) div 2, Max(back.Right + gap, r.Right - pad),
+    y + (headH - titleH) div 2 + titleH);
+  if IsRightToLeft then
+  begin
+    back := TyMirrorRectX(back, r.Left + r.Right);
+    title := TyMirrorRectX(title, r.Left + r.Right);
+  end;
+  FBackButton.BoundsRect := back;
+  FPageTitle.BoundsRect := title;
+  y := y + headH + vpad;
+  FPageRule.SetBounds(r.Left, y, Max(1, r.Right - r.Left), Max(1, Px(1)));
+  y := y + FPageRule.Height + vpad;
+  FPageText.SetBounds(r.Left + pad, y, Max(1, r.Right - r.Left - 2 * pad), Max(1, r.Bottom - vpad - y));
 end;
 
 procedure TTyAboutForm.WatchTheme;
@@ -838,6 +977,8 @@ begin
   FPage.StyleOverride := css;
   FViewport.StyleOverride := css;
   FBody.StyleOverride := css;
+  { A page's text is part of the window, not a box in it -- not even when it has the focus. }
+  FPageText.StyleOverride := css + ' outline: 0px transparent;';
   accent := FBody.StyleColor('--accent', TyRGBA(59, 130, 246, 255));
   FVersionLabel.StyleOverride := 'background: ' +
     TyColorToHex(TyMix(ground, accent, 12), False) + '; color: ' + TyColorToHex(accent, False) +
@@ -948,6 +1089,11 @@ procedure TTyAboutForm.PositionContent;
 var r: TRect;
     pad, w, h, bodyW, bodyH: Integer;
 begin
+  if FShowing >= 0 then
+  begin
+    PositionSubPage;
+    Exit;
+  end;
   r := ContentRect;
   pad := Px(TyDlgPad);
   w := Max(1, r.Right - r.Left);
@@ -983,7 +1129,9 @@ begin
     desiredW := LayoutMetric('--about-width', 420);
     if workArea.Right > workArea.Left then
       desiredW := Min(desiredW, Max(Px(120), workArea.Right - workArea.Left - Px(4 * TyDlgPad)));
+    { A page of a long text keeps the main page's height: the window does not jump. }
     desiredH := PositionPage(Max(1, desiredW - 2 * Px(TyDlgPad)));
+    if FShowing >= 0 then desiredH := Max(desiredH, Px(PageMinHeight));
     r := ContentRect;
     if workArea.Bottom > workArea.Top then
     begin
@@ -1052,7 +1200,16 @@ end;
 procedure TTyAboutForm.KeyDown(var Key: Word; Shift: TShiftState);
 var y: Integer;
 begin
-  if (Shift = []) and (Key in [VK_PRIOR, VK_NEXT, VK_HOME, VK_END]) and
+  { On a page, Backspace and Alt+Left go back, as in a browser. Esc still closes. }
+  if FShowing >= 0 then
+  begin
+    if ((Key = VK_BACK) and (Shift = [])) or ((Key = VK_LEFT) and (Shift = [ssAlt])) then
+    begin
+      ShowPage(-1);
+      Key := 0;
+    end;
+  end
+  else if (Shift = []) and (Key in [VK_PRIOR, VK_NEXT, VK_HOME, VK_END]) and
     (FPage.ContentHeight > FPage.ClientHeight) then
   begin
     y := FPage.ScrollY;
@@ -1089,6 +1246,8 @@ var
   licenseName, footer: string;
   hasLicenseText: Boolean;
 begin
+  FPageRow := nil;
+  if FShowing >= 0 then ShowPage(-1);
   FInfo := AInfo;
   FInfo.AppIcon := nil;
   if Trim(AInfo.AppName) <> '' then SetLabelText(FNameLabel, AInfo.AppName)
@@ -1131,6 +1290,11 @@ begin
 
   FPage.ScrollTo(0, 0);
   FitContent;
+end;
+
+function TTyAboutForm.ShowingPage: Integer;
+begin
+  Result := FShowing;
 end;
 
 function TTyAboutForm.RowCount: Integer;

@@ -3,8 +3,8 @@ unit test.dialogs.about;
 interface
 uses Classes, SysUtils, Graphics, Controls, Forms, LCLType, fpcunit, testregistry,
   tyControls.Base, tyControls.Button, tyControls.Controller, tyControls.Dialogs.About,
-  tyControls.Image, tyControls.Panel, tyControls.ScrollBox, tyControls.ScrollContent,
-  tyControls.StrConsts, tyControls.TyLabel, tyControls.Types;
+  tyControls.Image, tyControls.Memo, tyControls.Panel, tyControls.ScrollBox,
+  tyControls.ScrollContent, tyControls.StrConsts, tyControls.TyLabel, tyControls.Types;
 type
   { The About dialog's contract. RowCount keeps its 3.0.4 meaning: the description's lines,
     the copyright, the license name and the homepage, each only when given.
@@ -36,6 +36,16 @@ type
     procedure TestAppIconIsCopied;
     procedure TestExplicitControllerThemesTheContent;
     procedure TestChangingControllerRebindsTheWindowAndContent;
+    procedure TestARowOpensItsPage;
+    procedure TestBackReturnsAndRefocusesTheRow;
+    procedure TestEscapeStillCloses;
+    procedure TestPageTextIsReadOnlyAndCopyable;
+    procedure TestThemeChangeKeepsThePage;
+    procedure TestRightToLeftBackIsAtTheStart;
+    procedure TestSetInfoReturnsToTheMainPage;
+    procedure TestTheLicensePageNamesTheLicense;
+    procedure TestPageHeaderIsOneLine;
+    procedure TestPageTextHasNoFrame;
   end;
 implementation
 
@@ -698,6 +708,241 @@ begin
     replacement.Free;
     original.Free;
   end;
+end;
+
+{ ---- the pages of the long texts ---------------------------------------------------------- }
+
+function FindMemo(d: TTyAboutForm): TTyMemo;
+var i: Integer;
+begin
+  Result := nil;
+  for i := 0 to d.ComponentCount - 1 do
+    if d.Components[i] is TTyMemo then Exit(TTyMemo(d.Components[i]));
+end;
+
+function FindBack(d: TTyAboutForm): TTyButton;
+var i: Integer;
+    c: string;
+begin
+  Result := nil;
+  for i := 0 to d.ComponentCount - 1 do
+    if d.Components[i] is TTyButton then
+    begin
+      c := TTyButton(d.Components[i]).Caption;
+      if (Length(c) >= Length(rsDlgAboutBack)) and
+        (Copy(c, Length(c) - Length(rsDlgAboutBack) + 1, MaxInt) = rsDlgAboutBack) then
+        Exit(TTyButton(d.Components[i]));
+    end;
+end;
+
+{ Visible, and every parent up to the dialog visible: what the user would see. IsVisible asks
+  the dialog too, which a test never shows. }
+function Shown(AControl: TControl; d: TTyAboutForm): Boolean;
+begin
+  Result := True;
+  while (AControl <> nil) and (AControl <> d) do
+  begin
+    if not AControl.Visible then Exit(False);
+    AControl := AControl.Parent;
+  end;
+end;
+
+procedure OpenCredits(d: TTyAboutForm);
+begin
+  TAboutRowAccess(FindRow(d, rsDlgAboutCredits)).Click;
+end;
+
+procedure TAboutDialogTest.TestARowOpensItsPage;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    w, h, i: Integer;
+    groups: TList;
+begin
+  info := FullInfo;
+  d := TyBuildAboutDialog('', info);
+  try
+    AssertEquals('the main page first', -1, d.ShowingPage);
+    AssertFalse('no way back on the main page', FindBack(d).Visible);
+    w := d.ClientWidth;
+    h := d.ClientHeight;
+    OpenCredits(d);
+    AssertEquals('the credits', 1, d.ShowingPage);
+    AssertEquals('their text', info.Credits, FindMemo(d).Text);
+    AssertTrue('the text shows', Shown(FindMemo(d), d));
+    AssertTrue('the way back shows', Shown(FindBack(d), d));
+    groups := FindGroups(d);
+    try
+      for i := 0 to groups.Count - 1 do
+        AssertFalse('the main page''s groups are gone', Shown(TControl(groups[i]), d));
+    finally groups.Free; end;
+    AssertEquals('the window keeps its width', w, d.ClientWidth);
+    AssertEquals('and its height', h, d.ClientHeight);
+    AssertTrue('the text takes the focus', d.ActiveControl = FindMemo(d));
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestBackReturnsAndRefocusesTheRow;
+var d: TTyAboutForm;
+    key: Word;
+begin
+  d := TyBuildAboutDialog('', FullInfo);
+  try
+    OpenCredits(d);
+    FindBack(d).Click;
+    AssertEquals('Back: the main page', -1, d.ShowingPage);
+    AssertTrue('the groups again', Shown(FindRow(d, rsDlgAboutCredits), d));
+    AssertFalse('the text is gone', Shown(FindMemo(d), d));
+    AssertTrue('the focus is back on the row that opened the page',
+      d.ActiveControl = FindRow(d, rsDlgAboutCredits));
+
+    OpenCredits(d);
+    key := VK_BACK;
+    TAboutFormAccess(d).KeyDown(key, []);
+    AssertEquals('Backspace goes back', -1, d.ShowingPage);
+    AssertEquals('and is taken', 0, Integer(key));
+
+    OpenCredits(d);
+    key := VK_LEFT;
+    TAboutFormAccess(d).KeyDown(key, [ssAlt]);
+    AssertEquals('Alt+Left goes back', -1, d.ShowingPage);
+    AssertEquals('and is taken', 0, Integer(key));
+
+    key := VK_BACK;
+    TAboutFormAccess(d).KeyDown(key, []);
+    AssertEquals('on the main page Backspace is left alone', VK_BACK, Integer(key));
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestEscapeStillCloses;
+var d: TTyAboutForm;
+    key: Word;
+begin
+  d := TyBuildAboutDialog('', FullInfo);
+  try
+    OpenCredits(d);
+    key := VK_ESCAPE;
+    TAboutFormAccess(d).KeyDown(key, []);
+    AssertEquals('Esc on a page closes the dialog, as anywhere', Ord(mrCancel), Ord(d.ModalResult));
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestPageTextIsReadOnlyAndCopyable;
+var d: TTyAboutForm;
+    memo: TTyMemo;
+begin
+  d := TyBuildAboutDialog('', FullInfo);
+  try
+    memo := FindMemo(d);
+    AssertNotNull('the page''s text', memo);
+    AssertTrue('read only', memo.ReadOnly);
+    AssertTrue('wrapped', memo.WordWrap);
+    AssertFalse('Enter is left to the dialog', memo.WantReturns);
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestThemeChangeKeepsThePage;
+var d: TTyAboutForm;
+    controller: TTyStyleController;
+    onPage: Integer;
+begin
+  controller := TTyStyleController.Create(nil);
+  try
+    d := TyBuildAboutDialog('', FullInfo);
+    try
+      TAboutFormAccess(d).DoShow;    { from here on the dialog follows its theme }
+      OpenCredits(d);
+      controller.Density := tdModern;
+      d.Controller := controller;
+      AssertEquals('still on the credits', 1, d.ShowingPage);
+      AssertTrue('their text still shows', Shown(FindMemo(d), d));
+      onPage := d.ClientHeight;
+      FindBack(d).Click;
+      AssertEquals('the page is as tall as the main page under the new theme', d.ClientHeight, onPage);
+    finally d.Free; end;
+  finally controller.Free; end;
+end;
+
+procedure TAboutDialogTest.TestRightToLeftBackIsAtTheStart;
+var d: TTyAboutForm;
+    back, title: TRect;
+begin
+  d := TyBuildAboutDialog('', FullInfo);
+  try
+    d.BiDiMode := bdRightToLeft;
+    OpenCredits(d);
+    back := FormRect(FindBack(d), d);
+    title := FormRect(FindLabel(d, rsDlgAboutCredits), d);
+    AssertTrue(Format('right to left, Back is on the right of the title: %d, %d',
+      [back.Left, title.Left]), back.Left > title.Left);
+    d.BiDiMode := bdLeftToRight;
+    FindBack(d).Click;
+    OpenCredits(d);
+    back := FormRect(FindBack(d), d);
+    title := FormRect(FindLabel(d, rsDlgAboutCredits), d);
+    AssertTrue('left to right, on its left', back.Left < title.Left);
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestSetInfoReturnsToTheMainPage;
+var d: TTyAboutForm;
+begin
+  d := TyBuildAboutDialog('', FullInfo);
+  try
+    OpenCredits(d);
+    d.SetInfo(FullInfo);
+    AssertEquals('new information: the main page', -1, d.ShowingPage);
+    AssertTrue('its rows', Shown(FindRow(d, rsDlgAboutCredits), d));
+  finally d.Free; end;
+end;
+
+procedure TAboutDialogTest.TestTheLicensePageNamesTheLicense;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+begin
+  info := FullInfo;
+  d := TyBuildAboutDialog('', info);
+  try
+    TAboutRowAccess(FindRow(d, rsDlgAboutLicense)).Click;
+    AssertEquals('the license', 2, d.ShowingPage);
+    AssertEquals('its text', info.LicenseText, FindMemo(d).Text);
+    AssertNotNull('the title names the license', FindLabel(d, rsDlgAboutLicense + Dot + info.License));
+    FindBack(d).Click;
+    TAboutRowAccess(FindRow(d, rsDlgAboutReleaseNotes)).Click;
+    AssertEquals('the release notes', 0, d.ShowingPage);
+    AssertEquals('their text', info.ReleaseNotes, FindMemo(d).Text);
+    AssertNotNull('the title', FindLabel(d, rsDlgAboutReleaseNotes));
+  finally d.Free; end;
+end;
+
+{ The way back and the page's name stand on one line: their middles at one height. }
+procedure TAboutDialogTest.TestPageHeaderIsOneLine;
+var d: TTyAboutForm;
+    back, title: TRect;
+begin
+  d := TyBuildAboutDialog('', FullInfo);
+  try
+    OpenCredits(d);
+    back := FormRect(FindBack(d), d);
+    title := FormRect(FindLabel(d, rsDlgAboutCredits), d);
+    AssertTrue(Format('twice the middles: Back %d, the title %d',
+      [back.Top + back.Bottom, title.Top + title.Bottom]),
+      Abs((back.Top + back.Bottom) - (title.Top + title.Bottom)) <= 2);
+  finally d.Free; end;
+end;
+
+{ A page's text is part of the window: no border, and no focus ring when it has the focus. }
+procedure TAboutDialogTest.TestPageTextHasNoFrame;
+var d: TTyAboutForm;
+    s: TTyStyleSet;
+begin
+  d := TyBuildAboutDialog('', FullInfo);
+  try
+    OpenCredits(d);
+    s := TAboutSurfaceAccess(TTyCustomControl(FindMemo(d))).StyleInState([tysFocused]);
+    AssertEquals('no border', 0, s.BorderWidth);
+    AssertTrue('no focus ring', not (tpOutline in s.Present) or (s.OutlineWidth = 0));
+    AssertTrue('the window''s colour', s.Background.Color = d.CurrentStyle.Background.Color);
+  finally d.Free; end;
 end;
 
 initialization
