@@ -35,23 +35,40 @@ uses tyControls.Dialogs;
 TyShowAbout('', 'My App', '1.2.0', '', '', '', '');
 ```
 
-内容较多时，通过 `TTyAboutInfo` 传入应用图标、简介和链接。`License` 显示许可证简称。`ReleaseNotes`、`Credits` 和 `LicenseText` 填写任意一项就会出现「详细信息」，其中的长文本可以滚动和复制。
+内容较多时，通过 `TTyAboutInfo` 传入。
 
 ```pascal
 Info := Default(TTyAboutInfo); // Info 的类型为 TTyAboutInfo
 Info.AppName := 'My App';
 Info.Version := '1.2.0';
-Info.AppIcon := Application.Icon;
+Info.Developer := 'My Company';
 Info.Homepage := 'https://example.org';
 Info.ReleaseNotes := 'Added export presets.';
 TyShowAbout('', Info);
 ```
 
-`Developer`、`Build`、`SupportURL` 和 `IssueURL` 也可按需填写。对话框继承应用主题。Esc 关闭，Enter 激活聚焦的按钮或执行默认的关闭动作。[经典对话框示例](../../examples/classic/dialogs/tydialogs.lpi)的 About 按钮会打开带详情的版本。
+对话框是一页沿中轴排列的内容。没填的字段不出现，也不留空位：
 
-`Homepage`、`SupportURL` 和 `IssueURL` 各是一个按钮：「官网」「技术支持」「反馈问题」（英文界面是 Website、Support、Report an issue）。对话框里不再印出网址，鼠标停在按钮上时提示里是网址；点按钮，或用 Tab 移到按钮上按 Enter，会用系统浏览器打开它。4.0 以前 `Homepage` 是一行可以点的网址文字，读者在对话框里就能看到网址；如果应用希望网址一直看得见，可以把它写进 `Description`。
+| 字段 | 位置 |
+|---|---|
+| `AppIcon` | 顶部的图标。不填时用 `Application.Icon`；两者都没有就不留图标位。 |
+| `AppName` | 图标下方的大号名称。不填时用窗口标题。 |
+| `Developer` | 名称下方，弱化颜色。 |
+| `Version`、`Build` | 一个胶囊标签，例如「版本 1.2.0 · 构建 42」。`Version` 已经以「Version」或「版本」开头时不再重复。 |
+| `Description` | 居中的正文，自动换行。 |
+| `Homepage`、`SupportURL`、`IssueURL` | 第一组列表：「官网」「技术支持」「反馈问题」。行尾显示网址，点击后用系统浏览器打开。 |
+| `ReleaseNotes`、`Credits`、`LicenseText` | 第二组列表：「发行说明」「致谢」「许可证」。点击后在同一窗口里打开这段文字。 |
+| `License` | 有 `LicenseText` 时显示在「许可证」一行的末尾；没有时接在页脚的版权后面。 |
+| `Copyright` | 页脚。 |
 
-对话框的宽度、概览和详细信息的高度、应用名的字号、图标大小，以及这三个按钮的样式（样式类 `about-link`），主题都可以改，见 [tycss 参考](../tycss-reference.md) §3.12。
+- 长文本页面顶部有「‹ 返回」和页面标题，下面的文字只读，可以滚动、选中和复制。
+- Tab 在各行和「关闭」之间移动，Enter 或空格打开当前行。
+- 在长文本页面里，点「返回」、按 Backspace 或 Alt+← 回到主页，焦点回到刚才那一行。
+- Esc 随时关闭对话框。
+- 窗口高度跟着内容走。只有内容高过屏幕时正文才滚动，按钮栏始终在滚动区外。
+- 对话框继承应用主题。主题可以用 `--about-title-size`（名称字号）、`--about-icon-size`（图标边长，默认 64px）和 `--about-width`（窗口宽度，默认 420px）调整，见 [tycss 参考](../tycss-reference.md) §3.12。
+
+[经典对话框示例](../../examples/classic/dialogs/tydialogs.lpi)展示了简版和带详情的版本。
 
 ---
 

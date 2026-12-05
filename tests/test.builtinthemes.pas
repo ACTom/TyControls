@@ -177,11 +177,11 @@ const
     'TyListGroupPanel', 'TyListGroupHeader', 'TyListGroupItem', 'TyListGroupSeparator',
     'TyToolSeparator', 'TyPageControl', 'TyTabSheet', 'TyTabSet', 'TyTab', 'TyTabClose',
     'TyPopover', 'TyPopoverTitle', 'TyForm', 'TyTitleBar', 'TyCaptionButton');
-  Metrics: array[0..17] of string = (
+  Metrics: array[0..15] of string = (
     'listgroup-header-height', 'listgroup-item-height', 'listgroup-item-indent',
     'listgroup-item-inset', 'listgroup-separator-height', 'listgroup-chevron-size',
     'listgroup-icon-size', 'listgroup-icon-gap', 'about-width', 'about-title-size',
-    'about-icon-size', 'about-overview-height', 'about-details-height',
+    'about-icon-size',
     'popover-arrow-size', 'popover-offset', 'popover-title-gap',
     'pad-group-header', 'tool-rule-alpha');
 var
@@ -223,7 +223,16 @@ begin
         AssertTrue(Names[I] + ' TyListGroupItem:active', HasRule('TyListGroupItem', '', tysActive));
         AssertTrue(Names[I] + ' TyListGroupItem:disabled', HasRule('TyListGroupItem', '', tysDisabled));
         AssertTrue(Names[I] + ' TyTab:focus', HasRule('TyTab', '', tysFocused));
-        AssertTrue(Names[I] + ' TyButton.about-link', HasRule('TyButton', 'about-link', tysNormal));
+        { #332: the About dialog is one page as tall as its content, and its rows are its own
+          controls: the two heights and the link buttons' rule are gone; its icon is 64 and its
+          width 420 in every skin. }
+        AssertFalse(Names[I] + ' TyButton.about-link is gone', HasRule('TyButton', 'about-link', tysNormal));
+        AssertEquals(Names[I] + ' --about-overview-height is gone', '',
+          Sheet.RootVars.Values['about-overview-height']);
+        AssertEquals(Names[I] + ' --about-details-height is gone', '',
+          Sheet.RootVars.Values['about-details-height']);
+        AssertEquals(Names[I] + ' --about-icon-size', '64px', Trim(Sheet.RootVars.Values['about-icon-size']));
+        AssertEquals(Names[I] + ' --about-width', '420px', Trim(Sheet.RootVars.Values['about-width']));
         for J := 0 to High(Metrics) do
           AssertTrue(Names[I] + ' --' + Metrics[J], Sheet.RootVars.Values[Metrics[J]] <> '');
       finally Sheet.Free; end;

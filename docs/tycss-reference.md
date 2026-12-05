@@ -608,37 +608,28 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 
 ### 3.12 关于对话框
 
-关于对话框(`TTyAboutDialog`、`TyShowAbout`)的几个尺寸由下面五个令牌决定。对话框跟着应用的主题走,所以这些
+关于对话框(`TTyAboutDialog`、`TyShowAbout`)的几个尺寸由下面三个令牌决定。对话框跟着应用的主题走,所以这些
 令牌写在主题里,或写进控制器 `StyleOverride` 的 `:root`。除字号外,单位都是逻辑像素,随 DPI 缩放。
 
 | 令牌 | 默认 | 含义 |
 |---|---|---|
 | `--about-title-size` | `22px` | 应用名的字号。和 `font-size` 一样按 pt 算(§5.9)。 |
-| `--about-icon-size` | `56px` | 应用图标的边长,最多占内容宽度的四分之一。没给图标时不占位置。 |
-| `--about-width` | `408px` | 内容区的宽度。屏幕放不下时按工作区收窄。 |
-| `--about-overview-height` | `416px` | 概览最多这么高,内容再多就在概览里滚动;内容少时对话框只取需要的高度。 |
-| `--about-details-height` | `288px` | 「详细信息」页的内容高度,页签和文本框都在里面。 |
+| `--about-icon-size` | `64px` | 应用图标的边长,不超过页面宽度。没给图标时不占位置。 |
+| `--about-width` | `420px` | 页面的宽度。屏幕放不下时按工作区收窄。 |
 
 ```css
 /* 宽一些、应用名小一些的关于对话框 */
 :root { --about-width: 480px; --about-title-size: 18px; }
 ```
 
-官网、技术支持、反馈问题三个按钮带样式类 `about-link`。内置主题只给它们换了底色和边框色:
+高度没有令牌:窗口和页面一样高,只有页面高过屏幕时才在按钮条上方滚动。
 
-```css
-TyButton.about-link { background: var(--surface); border-color: var(--border); }
-```
+窗体背景是不透明的纯色时,页面和底部的按钮条都用这个颜色,整个对话框是一块面;图片皮肤下页面用
+`--surface`。两组列表行用 `--surface` 做底、`--border` 描边、`--radius` 圆角,行和行之间是一条 `--border`
+细线;悬停和按下时行底是 `--surface-hover`、`--surface-active`,焦点框是 `--focus-ring`。开发者、行尾的网址和
+页脚用 `--muted`。版本号胶囊是 `--accent` 的字,底色是 `--accent` 淡淡地混进页面底色。
 
-圆角、内边距、字号和悬停、按下的样子都和普通 `TyButton` 一样,主题可以只改这一类按钮。它们的高度和对话框底部
-的按钮一个算法:经典密度下 30 像素,现代密度下是 `--control-height`;内边距加大、一行字放不下时,按钮跟着
-变高。
-
-概览用 `--surface` 做底,应用名那一块用 `--surface-chrome`。没有「详细信息」(`ReleaseNotes`、`Credits`、
-`LicenseText` 都没填)、窗体背景又是不透明的纯色时,这几块和底部的按钮条都改用窗体背景、不画边框,整个
-对话框是一块面。
-
-4.0 新增。之前的关于对话框不读这些令牌,也没有 `about-link` 这一类按钮。
+3.0.5 新增。更早的版本不读这些令牌。
 
 ---
 
@@ -1332,8 +1323,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 状态:`:hover` `:focus` `:active` `:disabled`。
 变体:`.primary`(`:hover`/`:active`)、`.danger`(`:hover`/`:active`)、
-`.ghost`(平时透明,`:hover`/`:active`/`:selected`/`:focus`/`:disabled` 齐全)、
-`.about-link`(只在 `TyButton` 上,关于对话框的链接按钮,只改底色和边框色,见 §3.12)。
+`.ghost`(平时透明,`:hover`/`:active`/`:selected`/`:focus`/`:disabled` 齐全)。
 
 同族但独立成块的还有一个:
 
@@ -1692,7 +1682,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 任何标识符都可以当变体,只要控件的 `StyleClass` 属性包含对应 token(空格分隔、可多个)即可匹配。
 上表里的"变体"列只是**内置主题实际定义过的**那些:
 
-- 按钮族的 `.primary` / `.danger` / `.ghost`,以及 `TyButton` 的 `.about-link`(关于对话框自动赋给它的链接按钮,§3.12);
+- 按钮族的 `.primary` / `.danger` / `.ghost`;
 - `TyCaptionButton` 的 `.close` / `.min` / `.max`(由窗体镶边自动赋给三个标题栏按钮);
 - `TyTag` 的 `.accent` / `.danger`;
 - `TyAlert` / `TyNotification` 的 `.info` / `.success` / `.warning` / `.error`

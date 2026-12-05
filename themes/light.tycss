@@ -178,8 +178,7 @@
      值必须等于代码里的 TyScrollBarEmbeddedRadiusDef。 */
   --radius-scroll-embedded: 0px;
   --font-size-base: 9px; --font-size-title: 9px;
-  --about-title-size: 22px; --about-icon-size: 56px; --about-width: 408px;
-  --about-overview-height: 416px; --about-details-height: 288px;
+  --about-title-size: 22px; --about-icon-size: 64px; --about-width: 420px;
   /* Tool-bar 1px rules — TTyToolSeparator's inset line and the tbsDropDown split divider —
      when the variant's border-color resolves FULLY transparent. That is the `ghost` case a
      flat bar (the default) hands every tool, and a rule drawn in it is drawn in nothing; the
@@ -483,7 +482,6 @@ TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyChar
   font-weight: var(--font-weight-normal);
 }
 TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }
-TyButton.about-link { background: var(--surface); border-color: var(--border); }
 
 TyEdit {
   background: var(--input-bg);

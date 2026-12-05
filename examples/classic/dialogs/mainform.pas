@@ -569,8 +569,10 @@ begin
   info := Default(TTyAboutInfo);
   info.AppName := 'TyControls';
   info.Version := Format(rsVersionFmt, [TyVersion]);
+  info.Developer := 'ACTom';
   info.AppIcon := Application.Icon;
   info.Description := rsAboutDesc;
+  info.Copyright := 'Copyright (c) 2025-2026 ACTom';
   info.Homepage := 'https://github.com/ACTom/TyControls';
   info.IssueURL := info.Homepage + '/issues';
   info.License := 'LGPL';
