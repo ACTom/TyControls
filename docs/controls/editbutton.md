@@ -102,7 +102,8 @@ end;
 
 需要注意的地方：
 
-- **图标**：LCL 的 `Glyph` 和 `NumGlyphs` 没有保留。改用 `Images` 加 `ImageName`（或 `ImageIndex`），和其他图标按钮一样。窗体文件里的 `Glyph.Data` 需要删掉，再给按钮指定图片列表。
+- **图标**：LCL 的 `Glyph` 和 `NumGlyphs` 没有保留。改用 `Images` 加 `ImageName`（或 `ImageIndex`），和其他图标按钮一样，给按钮指定图片列表。
+- **窗体文件**：LCL 写进窗体的 `NumGlyphs`（它没有默认值，每个窗体里都有）、`Glyph.Data` 和 `ImageWidth` 读入时直接跳过，窗体照常打开。`Color`、`ParentColor`、`ParentFont`、`BorderStyle`、`BiDiMode`、`ParentBiDiMode` 没有对应属性（外观由主题决定），LCL 只在改过它们时才写进窗体；窗体里有这几行的话，迁移前从 .lfm 里删掉，否则打开时会报找不到属性。
 - **Button**：`Button.Enabled`、`Button.Visible`、`Button.Caption`、`Button.Hint`、`Button.Width`、`Button.Cursor`、`Button.Flat` 和 `Button.Click` 的用法和 LCL 一样。因为按钮不是单独的控件，以下用法无法沿用：`Button.Glyph`、`Button.Parent`、`Button.SetBounds`、`Button.Font`、`Button.Color`。
 - **Edit**：LCL 的公开属性 `Edit`（内部的 `TEdit`）没有对应项。`TTyEditButton` 自己就是输入框，`Text`、`SelStart`、`SelText`、`ReadOnly` 等直接在控件上用。
 - **Spacing**：LCL 里 `Spacing` 默认 4，是输入框和外面按钮之间的空隙。这里按钮在边框里面，默认 0，窗体里没写 `Spacing` 时按钮紧贴文字区的内边距。

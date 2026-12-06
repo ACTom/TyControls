@@ -17,7 +17,8 @@ uses
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Base, tyControls.Edit,
   tyControls.ImageCollection, tyControls.ImageDraw,
-  tyControls.EditButton, tyControls.ComboEdit, tyControls.Painter, tyControls.GlyphButtons;
+  tyControls.EditButton, tyControls.ComboEdit, tyControls.Painter, tyControls.GlyphButtons,
+  tyControls.FileNameEdit, tyControls.DirectoryEdit;
 
 type
   TEditButtonTest = class(TTestCase)
@@ -87,6 +88,7 @@ type
     procedure TestTheTextScrollsShortOfARightButton;
     procedure TestAHostThatOwnsItsImageListFreesCleanly;
     procedure TestUnlinkLetsGoOfTheList;
+    procedure TestAFormConvertedFromLclLoads;
   end;
 
 implementation
@@ -1567,6 +1569,74 @@ begin
   end;
 end;
 
+{ Review: a form converted from LCL did not load. This is what LCL 3.0 / 4.4 write for a fresh
+  TEditButton, TFileNameEdit and TDirectoryEdit -- NumGlyphs has no default, so it is in every
+  form -- and for one with a glyph and an image width, read with only the class names changed.
+  What LCL streams that this library has no use for is read past. }
+procedure TEditButtonTest.TestAFormConvertedFromLclLoads;
+const
+  cLcl =
+    'object Form1: TPicsForm'#10 +
+    '  Left = 0'#10 + '  Height = 240'#10 + '  Top = 0'#10 + '  Width = 320'#10 +
+    '  Caption = ''Form1'''#10 +
+    '  object EditButton1: TTyEditButton'#10 +
+    '    Left = 0'#10 + '    Height = 23'#10 + '    Top = 0'#10 + '    Width = 103'#10 +
+    '    ButtonWidth = 23'#10 + '    MaxLength = 0'#10 + '    NumGlyphs = 1'#10 +
+    '    PasswordChar = #0'#10 + '    TabOrder = 0'#10 + '    Text = ''EditButton1'''#10 +
+    '  end'#10 +
+    '  object FileNameEdit1: TTyFileNameEdit'#10 +
+    '    Left = 0'#10 + '    Height = 23'#10 + '    Top = 0'#10 + '    Width = 103'#10 +
+    '    FileName = ''FileNameEdit1'''#10 + '    FilterIndex = 0'#10 +
+    '    HideDirectories = False'#10 + '    ButtonWidth = 23'#10 + '    NumGlyphs = 1'#10 +
+    '    MaxLength = 0'#10 + '    TabOrder = 1'#10 + '    Text = ''FileNameEdit1'''#10 +
+    '  end'#10 +
+    '  object DirectoryEdit1: TTyDirectoryEdit'#10 +
+    '    Left = 0'#10 + '    Height = 23'#10 + '    Top = 0'#10 + '    Width = 103'#10 +
+    '    Directory = ''DirectoryEdit1'''#10 + '    ShowHidden = False'#10 +
+    '    ButtonWidth = 23'#10 + '    NumGlyphs = 1'#10 + '    MaxLength = 0'#10 +
+    '    TabOrder = 2'#10 + '    Text = ''DirectoryEdit1'''#10 +
+    '  end'#10 +
+    '  object EditButton2: TTyEditButton'#10 +
+    '    Left = 0'#10 + '    Height = 23'#10 + '    Top = 0'#10 + '    Width = 103'#10 +
+    '    ButtonWidth = 23'#10 +
+    '    Glyph.Data = {'#10 +
+    '      F6000000424DF600000000000000360000002800000008000000080000000100'#10 +
+    '      180000000000C0000000640000006400000000000000000000000000FF0000FF'#10 +
+    '      0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000'#10 +
+    '      FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF00'#10 +
+    '      00FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF'#10 +
+    '      0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000'#10 +
+    '      FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF00'#10 +
+    '      00FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF0000FF'#10 +
+    '    }'#10 +
+    '    ImageWidth = 16'#10 + '    MaxLength = 0'#10 + '    NumGlyphs = 1'#10 +
+    '    PasswordChar = #0'#10 + '    TabOrder = 3'#10 + '    Text = ''EditButton2'''#10 +
+    '  end'#10 +
+    'end'#10;
+var
+  f: TPicsForm;
+  eb: TTyEditButton;
+  fe: TTyFileNameEdit;
+  de: TTyDirectoryEdit;
+begin
+  f := TPicsForm.CreateNew(nil);
+  try
+    ReadText(cLcl, f);
+    eb := f.FindComponent('EditButton1') as TTyEditButton;
+    AssertEquals('TEditButton: ButtonWidth read', 23, eb.ButtonWidth);
+    AssertEquals('and Text', 'EditButton1', eb.Text);
+    AssertEquals('PasswordChar #0 is no masking', '', eb.PasswordChar);
+    fe := f.FindComponent('FileNameEdit1') as TTyFileNameEdit;
+    AssertEquals('TFileNameEdit: FileName read', 'FileNameEdit1', fe.FileName);
+    de := f.FindComponent('DirectoryEdit1') as TTyDirectoryEdit;
+    AssertEquals('TDirectoryEdit: Directory read', 'DirectoryEdit1', de.Directory);
+    eb := f.FindComponent('EditButton2') as TTyEditButton;
+    AssertEquals('a glyph and an image width read past, the rest kept', 'EditButton2', eb.Text);
+  finally
+    f.Free;
+  end;
+end;
+
 { What TTyComboEdit and TTySpinEdit do with their trailing widget right to left: nothing -- the
   edit family is not mirrored, so the widget stays where it is. The edit button does the same;
   Layout alone says where its button goes. }
@@ -1617,6 +1687,6 @@ begin
 end;
 
 initialization
-  RegisterClasses([TPicsForm, TTyEditButton, TTyImageCollection]);
+  RegisterClasses([TPicsForm, TTyEditButton, TTyImageCollection, TTyFileNameEdit, TTyDirectoryEdit]);
   RegisterTest(TEditButtonTest);
 end.

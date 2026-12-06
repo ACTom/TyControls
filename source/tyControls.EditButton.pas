@@ -180,6 +180,12 @@ type
       the pointer stays on one control). Virtual for a test. }
     procedure HintZoneChanged; virtual;
     procedure Loaded; override;
+    { A form converted from LCL's TEditButton, TFileNameEdit or TDirectoryEdit loads: what LCL
+      streams there that this control has no use for -- NumGlyphs, which has no default and so
+      is in every such form, a Glyph (Glyph.Data) and ImageWidth -- is read past and dropped
+      (TTyRetiredPaths). The rest of LCL's (Color, ParentColor, ParentFont, BorderStyle,
+      BiDiMode, ParentBiDiMode) are written only when set; the docs list them. }
+    procedure ReadState(Reader: TReader); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     { The button's width when ButtonWidth is 0, LOGICAL px: the theme's --field-button-width,
       read live so it follows density. TTyCustomComboEdit answers the drop zone's width. }
@@ -524,6 +530,18 @@ begin
   inherited Destroy;
   FreeAndNil(FImageRef);
   FreeAndNil(FButton);
+end;
+
+procedure TTyCustomEditButton.ReadState(Reader: TReader);
+var
+  retired: TTyRetiredPaths;
+begin
+  retired := TTyRetiredPaths.Create(Reader, Self, ['NumGlyphs', 'Glyph', 'ImageWidth']);
+  try
+    inherited ReadState(Reader);
+  finally
+    retired.Free;
+  end;
 end;
 
 procedure TTyCustomEditButton.Loaded;

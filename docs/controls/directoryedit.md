@@ -61,4 +61,4 @@ end;
 - **对话框**：弹出的是 TyControls 的主题化选择文件夹对话框，不是系统对话框。
 - **ShowHidden**：LCL 发布了这个属性但不起作用，这里它决定对话框是否列出隐藏的文件夹。
 - **按钮**：`Glyph`、`NumGlyphs`、`ImageWidth` 没有保留，改用 `Images` 和 `ImageName`。`Button.Enabled`、`Button.Visible` 等用法见 [TTyEditButton](editbutton.md) 的迁移说明。
-- **未发布的属性**：`Color`、`ParentColor`、`ParentFont`、`BorderStyle`、`BidiMode` 没有发布，外观由主题决定。
+- **窗体文件**：`NumGlyphs`（每个 LCL 窗体里都有）、`Glyph.Data` 和 `ImageWidth` 读入时直接跳过。`Color`、`ParentColor`、`ParentFont`、`BorderStyle`、`BidiMode`、`ParentBidiMode` 没有对应属性，外观由主题决定；LCL 只在改过它们时才写进窗体，有的话迁移前从 .lfm 里删掉。

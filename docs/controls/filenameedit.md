@@ -75,4 +75,4 @@ end;
 - **OnFolderChange**：LCL 发布了这个事件但不会触发，这里对话框换文件夹时会触发。
 - **HideDirectories**：LCL 要等下次设置 `FileName` 才生效，这里改了立刻生效，所以窗体文件里属性的先后顺序不影响结果。
 - **按钮**：`Glyph`、`NumGlyphs`、`ImageWidth` 没有保留，改用 `Images` 和 `ImageName`。`Button.Enabled`、`Button.Visible` 等用法见 [TTyEditButton](editbutton.md) 的迁移说明。
-- **未发布的属性**：`Color`、`ParentColor`、`ParentFont`、`BorderStyle`、`BidiMode` 没有发布，外观由主题决定。
+- **窗体文件**：`NumGlyphs`（每个 LCL 窗体里都有）、`Glyph.Data` 和 `ImageWidth` 读入时直接跳过。`Color`、`ParentColor`、`ParentFont`、`BorderStyle`、`BidiMode`、`ParentBidiMode` 没有对应属性，外观由主题决定；LCL 只在改过它们时才写进窗体，有的话迁移前从 .lfm 里删掉。
