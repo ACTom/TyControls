@@ -900,7 +900,14 @@ begin
   other.SetFocus;
   Forms.Application.ProcessMessages;
   AssertEquals('and gone again when the focus leaves', 0, TEdX(FEd).RightRes(96));
-  TEdX(FEd).DoEnterNow;   // no real focus needed for the scroll arithmetic
+  { A focus visit the widgetset has not reported yet: Focused still answers False inside DoEnter
+    on some widgetsets, and the button that comes with the visit must not cover the caret. As
+    a click brings it: no AutoSelect, whose SelectAll would scroll the caret into view itself. }
+  FEd.AutoSelect := False;
+  TEdX(FEd).DoEnterNow;
+  AssertFalse('precondition: not Focused', FEd.Focused);
+  AssertEquals('the button came with the visit', bw, TEdX(FEd).RightRes(96));
+  AssertTrue('and the caret at the end is kept in view, not under it', CaretInTextArea);
   TEdX(FEd).DoExitNow;
   AssertTrue('the text keeps no scroll past its end once the room is back',
     FEd.ScrollX <= FEd.CaretPixelXAt(60, 96) - (FEd.Width - TEdX(FEd).PadRight) + 2);
