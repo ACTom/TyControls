@@ -17,7 +17,7 @@ uses
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Base, tyControls.Edit,
   tyControls.ImageCollection, tyControls.ImageDraw,
-  tyControls.EditButton, tyControls.ComboEdit;
+  tyControls.EditButton, tyControls.ComboEdit, tyControls.Painter;
 
 type
   TEditButtonTest = class(TTestCase)
@@ -34,6 +34,7 @@ type
     function TextPoint: TPoint;
     function PixelAt(const APt: TPoint; ADoubleBuffered: Boolean): TBGRAPixel;
     procedure CheckTextArea(APPI: Integer; ALayout: TLeftRight);
+    procedure CheckIconInset(APPI: Integer);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -54,6 +55,9 @@ type
     procedure TestButtonOnlyWhenFocused;
     procedure TestButtonWidthFollowsTheThemeAndThePPI;
     procedure TestImagesResolveLikeAGlyphButton;
+    procedure TestAnImageButtonGivesItsIconTheFieldsInset96;
+    procedure TestAnImageButtonGivesItsIconTheFieldsInset168;
+    procedure TestACaptionButtonIsAsWideAsItsCaption;
     procedure TestAWrongClassImagesReferenceIsRefused;
     procedure TestTheCursorOverTheButton;
     procedure TestTheButtonHintIsShownOverTheButtonOnly;
@@ -87,6 +91,7 @@ type
     function PadRight: Integer;
     function AlignOff(APPI: Integer): Integer;
     function TypeKey: string;
+    function CaptionWidth(const AText: string; APPI: Integer): Integer;
   end;
 
   TComboX = class(TTyComboEdit)
@@ -190,6 +195,12 @@ end;
 function TEdX.TypeKey: string;
 begin
   Result := GetStyleTypeKey;
+end;
+
+function TEdX.CaptionWidth(const AText: string; APPI: Integer): Integer;
+begin
+  Result := TyMeasureRenderedTextWidth(AText, CurrentStyle.FontName,
+    ResolveFontSize(CurrentStyle), CurrentStyle.FontWeight, APPI);
 end;
 
 procedure TComboX.DoPress(X, Y: Integer);
@@ -729,6 +740,90 @@ begin
   { The list going drops it. }
   list.Free;
   AssertTrue('a freed list is dropped', FEd.Images = nil);
+end;
+
+{ The theme's button width is cut for a chevron; an icon gets the inset the field gives its
+  text -- the horizontal padding, 6 px here -- on both sides. }
+procedure TEditButtonTest.CheckIconInset(APPI: Integer);
+var
+  bmp: TBitmap;
+  px: TBGRABitmap;
+  r: TRect;
+  x, y, first, last, pad, h: Integer;
+  c: TBGRAPixel;
+  tag: string;
+begin
+  Build;
+  tag := Format('%d PPI: ', [APPI]);
+  FEd.Images := SquareList(FForm, ['open'], BGRA(255, 0, 255));
+  FEd.ImageName := 'open';
+  FEd.Font.PixelsPerInch := APPI;
+  h := MulDiv(28, APPI, 96);
+  FEd.SetBounds(10, 10, MulDiv(160, APPI, 96), h);
+  pad := MulDiv(6, APPI, 96);
+  r := FEd.ButtonRect(APPI);
+  AssertEquals(tag + 'auto width: the icon and the padding on both sides',
+    MulDiv(16, APPI, 96) + 2 * pad, r.Right - r.Left);
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(FEd.Width, h);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(0, 0, FEd.Width, h);
+    FEd.DoubleBuffered := True;
+    TEdX(FEd).RenderTo(bmp.Canvas, Rect(0, 0, FEd.Width, h), APPI);
+    px := TBGRABitmap.Create(bmp);
+    try
+      first := MaxInt;
+      last := -1;
+      for x := r.Left to r.Right - 1 do
+        for y := 0 to h - 1 do
+        begin
+          c := px.GetPixel(x, y);
+          if (c.red > 200) and (c.green < 80) and (c.blue > 200) then
+          begin
+            if x < first then first := x;
+            if x > last then last := x;
+          end;
+        end;
+      AssertTrue(tag + 'precondition: the icon is drawn', last >= 0);
+      AssertTrue(tag + Format('the icon keeps the inset on the text side (%d < %d)',
+        [first - r.Left, pad - 1]), first - r.Left >= pad - 1);
+      AssertTrue(tag + Format('and on the frame side (%d < %d)', [r.Right - 1 - last, pad - 1]),
+        r.Right - 1 - last >= pad - 1);
+    finally
+      px.Free;
+    end;
+  finally
+    bmp.Free;
+  end;
+end;
+
+procedure TEditButtonTest.TestAnImageButtonGivesItsIconTheFieldsInset96;
+begin
+  CheckIconInset(96);
+end;
+
+procedure TEditButtonTest.TestAnImageButtonGivesItsIconTheFieldsInset168;
+begin
+  CheckIconInset(168);
+end;
+
+procedure TEditButtonTest.TestACaptionButtonIsAsWideAsItsCaption;
+var
+  w: Integer;
+begin
+  Build;
+  FEd.ButtonCaption := 'Browse';
+  w := TEdX(FEd).CaptionWidth('Browse', 96);
+  AssertEquals('auto width: the caption and the padding on both sides', w + 12,
+    FEd.ButtonRect(96).Right - FEd.ButtonRect(96).Left);
+  FEd.ButtonCaption := '';
+  AssertEquals('the ellipsis keeps the theme''s width', 18,
+    FEd.ButtonRect(96).Right - FEd.ButtonRect(96).Left);
+  FEd.ButtonCaption := 'Browse';
+  FEd.ButtonWidth := 30;
+  AssertEquals('an explicit ButtonWidth wins', 30, FEd.ButtonRect(96).Right - FEd.ButtonRect(96).Left);
 end;
 
 procedure TEditButtonTest.TestAWrongClassImagesReferenceIsRefused;

@@ -2,7 +2,7 @@ unit tyControls.DirectoryEdit;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Dialogs, LazFileUtils,
+  Classes, SysUtils, Types, Controls, Dialogs, LCLType, LazFileUtils,
   EditBtn,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Edit,
   tyControls.EditButton, tyControls.Dialogs.SelectPath;
@@ -44,6 +44,8 @@ type
     { The folder icon, unless an image or a caption is set. }
     procedure PaintButtonContent(APainter: TTyPainter; const ARect: TRect;
       const AStyle: TTyStyleSet; AInk: TTyColor); override;
+    { The folder icon is content: the button is as wide as it with the field's padding. }
+    function ButtonContentWidth(APPI: Integer): Integer; override;
 
     { The text, as LCL's (which also writes both to the form file). }
     property Directory: string read GetDirectory write SetDirectory;
@@ -215,6 +217,14 @@ procedure TTyCustomDirectoryEdit.ButtonClick;
 begin
   inherited ButtonClick;   // OnButtonClick
   RunDialog;               // then FocusOnButtonClick, after the picker (ClickButton), as LCL
+end;
+
+function TTyCustomDirectoryEdit.ButtonContentWidth(APPI: Integer): Integer;
+begin
+  if HasOwnButtonContent then
+    Result := inherited ButtonContentWidth(APPI)
+  else
+    Result := MulDiv(TyEditButtonIconSize, APPI, 96);
 end;
 
 procedure TTyCustomDirectoryEdit.PaintButtonContent(APainter: TTyPainter; const ARect: TRect;

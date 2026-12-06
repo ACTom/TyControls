@@ -7,6 +7,11 @@ uses
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller,
   tyControls.Edit, tyControls.ImageDraw;
 
+const
+  { The largest an icon on an edit button is drawn, logical px: an LCL TEditButton glyph's size.
+    The image, the file and the folder icons; the auto width measures the button by it. }
+  TyEditButtonIconSize = 16;
+
 type
   TTyCustomEditButton = class;
 
@@ -174,8 +179,14 @@ type
     function ButtonShown: Boolean;
     { The button responds: the control enabled, Button.Enabled, Button.Visible, not ReadOnly. }
     function ButtonUsable: Boolean;
-    { The button's width in device px at APPI. }
+    { The button's width in device px at APPI: ButtonWidth when set; else the theme's width, or
+      the content (ButtonContentWidth) with the field's horizontal padding on both sides when
+      that is wider. }
     function ButtonWidthPx(APPI: Integer): Integer;
+    { The width, device px at APPI, of what the button shows of its own -- an image (its icon
+      size), a caption (its text) -- or 0 for a mark sized to the theme's width (the ellipsis,
+      a chevron). A descendant with a default picture answers its size. }
+    function ButtonContentWidth(APPI: Integer): Integer; virtual;
     { The state the button is drawn in: [tysDisabled] when it does not respond, else pressed
       (held, pointer on it), hovered or normal. }
     function ButtonStates: TTyStateSet;
@@ -324,7 +335,7 @@ begin
   side := ARect.Right - ARect.Left;
   if ARect.Bottom - ARect.Top < side then side := ARect.Bottom - ARect.Top;
   side := side - 2 * APainter.Scale(1);
-  if side > APainter.Scale(16) then side := APainter.Scale(16);
+  if side > APainter.Scale(TyEditButtonIconSize) then side := APainter.Scale(TyEditButtonIconSize);
   if side < 6 then Exit;
   x0 := ARect.Left + (ARect.Right - ARect.Left - side) div 2;
   y0 := ARect.Top + (ARect.Bottom - ARect.Top - side) div 2;
@@ -619,13 +630,44 @@ begin
   Result := ActiveController.Metric('--field-button-width', TyFieldButtonWidth);
 end;
 
+function TTyCustomEditButton.ButtonContentWidth(APPI: Integer): Integer;
+var
+  S: TTyStyleSet;
+begin
+  if APPI <= 0 then APPI := 96;
+  if FImageRef.DrawnIndex >= 0 then
+    Exit(MulDiv(TyEditButtonIconSize, APPI, 96));   // PaintButtonContent's largest icon
+  if FButtonCaption <> '' then
+  begin
+    S := CurrentStyle;
+    Exit(TyMeasureRenderedTextWidth(FButtonCaption, S.FontName, ResolveFontSize(S),
+      S.FontWeight, APPI));
+  end;
+  Result := 0;   // the ellipsis: a mark like a chevron, sized to the theme's width
+end;
+
 function TTyCustomEditButton.ButtonWidthPx(APPI: Integer): Integer;
+var
+  content: Integer;
+  S: TTyStyleSet;
 begin
   if APPI <= 0 then APPI := 96;
   if FButtonWidth > 0 then
     Result := MulDiv(FButtonWidth, APPI, 96)
   else
+  begin
     Result := MulDiv(ThemeButtonWidth, APPI, 96);
+    { The theme's width is cut for a chevron or a spin arrow. Content of the button's own -- an
+      icon, a caption -- gets the inset the field gives its text, its horizontal padding, on
+      both sides: an icon at 168 PPI nearly filled the 18 px column and sat on the frame. }
+    content := ButtonContentWidth(APPI);
+    if content > 0 then
+    begin
+      S := CurrentStyle;
+      content := content + MulDiv(S.Padding.Left, APPI, 96) + MulDiv(S.Padding.Right, APPI, 96);
+      if content > Result then Result := content;
+    end;
+  end;
   if Result < 0 then Result := 0;
 end;
 
@@ -940,7 +982,7 @@ begin
     side := ARect.Right - ARect.Left;
     if ARect.Bottom - ARect.Top < side then side := ARect.Bottom - ARect.Top;
     sz := side - 2 * APainter.Scale(1);
-    if sz > APainter.Scale(16) then sz := APainter.Scale(16);
+    if sz > APainter.Scale(TyEditButtonIconSize) then sz := APainter.Scale(TyEditButtonIconSize);
     if sz < 1 then sz := 1;
     bmp := TyRenderImageScaled(APainter, FImageRef.Images, idx, sz, not ButtonUsable, AInk);
     if bmp <> nil then

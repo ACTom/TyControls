@@ -2,7 +2,7 @@ unit tyControls.FileNameEdit;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Dialogs, LazFileUtils,
+  Classes, SysUtils, Types, Controls, Dialogs, LCLType, LazFileUtils,
   EditBtn,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Edit,
   tyControls.EditButton, tyControls.Dialogs.FileDialog;
@@ -73,6 +73,8 @@ type
     { The file icon, unless an image or a caption is set (then as TTyEditButton draws them). }
     procedure PaintButtonContent(APainter: TTyPainter; const ARect: TRect;
       const AStyle: TTyStyleSet; AInk: TTyColor); override;
+    { The file icon is content: the button is as wide as it with the field's padding. }
+    function ButtonContentWidth(APPI: Integer): Integer; override;
 
     property FileName: string read FFileName write SetFileName;
     property InitialDir: string read FInitialDir write FInitialDir;
@@ -328,6 +330,14 @@ end;
 procedure TTyCustomFileNameEdit.DoFolderChange(Sender: TObject);
 begin
   if Assigned(FOnFolderChange) then FOnFolderChange(Self);
+end;
+
+function TTyCustomFileNameEdit.ButtonContentWidth(APPI: Integer): Integer;
+begin
+  if HasOwnButtonContent then
+    Result := inherited ButtonContentWidth(APPI)
+  else
+    Result := MulDiv(TyEditButtonIconSize, APPI, 96);
 end;
 
 procedure TTyCustomFileNameEdit.PaintButtonContent(APainter: TTyPainter; const ARect: TRect;

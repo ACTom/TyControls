@@ -39,6 +39,7 @@ type
     procedure TestCancelChangesNothing;
     procedure TestTheButtonRunsTheDialog;
     procedure TestOnFolderChangeComesFromTheDialog;
+    procedure TestTheDefaultIconGetsTheFieldsInset;
   end;
 
   { The file dialogs' OnFolderChange (LCL's TOpenDialog has it). }
@@ -72,6 +73,7 @@ type
     SeenOptions: TOpenOptions;
     SeenFolderHook: Boolean;
     function ExecuteDialog(ADialog: TTyCustomFileDialog): Boolean; override;
+    function Pad: Integer;
     function MakeDialog(AKind: TDialogKind): TTyCustomFileDialog;
   end;
 
@@ -92,6 +94,11 @@ begin
   ADialog.Files.Text := AnswerFiles;
   ADialog.FilterIndex := AnswerFilter;
   Result := OK;
+end;
+
+function TFNX.Pad: Integer;
+begin
+  Result := CurrentStyle.Padding.Left + CurrentStyle.Padding.Right;
 end;
 
 function TFNX.MakeDialog(AKind: TDialogKind): TTyCustomFileDialog;
@@ -365,6 +372,23 @@ begin
   e.ClickButton;
   AssertEquals('read-only: it does not', 1, e.Ran);
   AssertTrue('precondition: a button to hit', p.X > 0);
+end;
+
+{ The default file icon is content: the button is as wide as it with the field's padding on
+  both sides -- not the 18 px a chevron gets, where it sat on the frame. }
+procedure TFileNameEditTest.TestTheDefaultIconGetsTheFieldsInset;
+var
+  e: TFNX;
+  w: Integer;
+begin
+  e := NewFNX(FForm);
+  e.Font.PixelsPerInch := 96;
+  w := 16 + e.Pad;
+  if w < 18 then w := 18;
+  AssertEquals('auto width at 96 PPI', w, e.ButtonRect(96).Right - e.ButtonRect(96).Left);
+  e.ButtonCaption := 'X';
+  AssertTrue('a caption of its own measures the caption instead',
+    e.ButtonRect(96).Right - e.ButtonRect(96).Left <> w);
 end;
 
 procedure TFileNameEditTest.TestOnFolderChangeComesFromTheDialog;

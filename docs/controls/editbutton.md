@@ -11,7 +11,7 @@
 | 属性 | 默认值 | 用途 |
 |---|---|---|
 | `ButtonCaption` | 空 | 按钮上的文字 |
-| `ButtonWidth` | 0 | 按钮宽度，96 PPI 下的逻辑像素。0 表示用主题的 `--field-button-width`，会跟着密度变化 |
+| `ButtonWidth` | 0 | 按钮宽度，96 PPI 下的逻辑像素。0 表示自动：主题的 `--field-button-width`(会跟着密度变化);按钮上有图标或文字时，至少是图标或文字的宽度加上两边各一份输入框的左右内边距，和文字在输入框里留的边一样 |
 | `ButtonHint` | 空 | 鼠标停在按钮上时显示的提示。停在文字上显示控件自己的 `Hint`。要显示提示，`ShowHint` 得打开 |
 | `ButtonCursor` | `crDefault` | 鼠标在按钮上时的光标。`crDefault` 就是箭头 |
 | `ButtonOnlyWhenFocused` | `False` | 为 `True` 时只在输入框获得焦点时显示按钮，没有焦点时文字占满整个宽度。设计器里总是显示 |

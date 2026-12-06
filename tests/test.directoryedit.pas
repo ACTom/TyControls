@@ -32,6 +32,7 @@ type
     procedure TestTheChoiceIsWrittenBack;
     procedure TestOnAcceptDirectoryChangesOrVetoes;
     procedure TestShowHiddenReachesThePicker;
+    procedure TestTheDefaultIconGetsTheFieldsInset;
   end;
 
   { The folder picker's ShowHidden. }
@@ -60,6 +61,7 @@ type
     SeenOptions: TOpenOptions;
     SeenShowHidden: Boolean;
     function ExecuteDialog(ADialog: TTySelectPathDialog): Boolean; override;
+    function Pad: Integer;
     function MakeDialog: TTySelectPathDialog;
   end;
 
@@ -73,6 +75,11 @@ begin
   SeenShowHidden := ADialog.ShowHidden;
   Result := OK;
   if OK then ADialog.Directory := Answer;
+end;
+
+function TDEX.Pad: Integer;
+begin
+  Result := CurrentStyle.Padding.Left + CurrentStyle.Padding.Right;
 end;
 
 function TDEX.MakeDialog: TTySelectPathDialog;
@@ -187,6 +194,23 @@ begin
   e.Answer := 'elsewhere';
   e.RunDialog;
   AssertEquals('vetoed: kept', FDir + PathDelim + 'sub', e.Directory);
+end;
+
+{ The default folder icon is content: the button is as wide as it with the field's padding on
+  both sides -- not the 18 px a chevron gets, where it sat on the frame. }
+procedure TDirectoryEditTest.TestTheDefaultIconGetsTheFieldsInset;
+var
+  e: TDEX;
+  w: Integer;
+begin
+  e := NewDEX(FForm);
+  e.Font.PixelsPerInch := 96;
+  w := 16 + e.Pad;
+  if w < 18 then w := 18;
+  AssertEquals('auto width at 96 PPI', w, e.ButtonRect(96).Right - e.ButtonRect(96).Left);
+  e.ButtonCaption := 'X';
+  AssertTrue('a caption of its own measures the caption instead',
+    e.ButtonRect(96).Right - e.ButtonRect(96).Left <> w);
 end;
 
 procedure TDirectoryEditTest.TestShowHiddenReachesThePicker;
