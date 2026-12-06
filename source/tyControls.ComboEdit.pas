@@ -34,6 +34,9 @@ type
     procedure DropDown;
   protected
     property OnDropDown: TNotifyEvent read FOnDropDown write FOnDropDown;
+    { The chevron at rest on the field's ground, as it always was: the constructor's value, so
+      a descendant that publishes Flat writes only a change. }
+    property Flat default True;
   end;
 
   { TTyComboEdit publishes TTyCustomComboEdit's properties; everything lives in TTyCustomComboEdit. }

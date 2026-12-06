@@ -2,7 +2,7 @@ unit tyControls.EditButton;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType, LMessages, ImgList,
+  Classes, SysUtils, Types, Controls, Graphics, Forms, LCLType, LCLIntf, LMessages, ImgList,
   BGRABitmap,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller,
   tyControls.Edit, tyControls.ImageDraw;
@@ -86,8 +86,11 @@ type
     resting state unfilled, as the spin buttons are.
 
     A click is the button's: mouse DOWN on the button and UP still on it, as on a button (press,
-    drag off, release does nothing), and it neither places the caret nor takes the focus unless
-    FocusOnButtonClick. ReadOnly, Button.Enabled = False and a disabled control turn the button
+    drag off, release does nothing). It places no caret and fires none of the edit's OnClick,
+    OnDblClick, OnMouseDown or OnMouseUp, as LCL's separate button. It does not move the focus
+    into the edit unless FocusOnButtonClick -- on Win32 and Qt; LCL-GTK2 focuses a control
+    before the press reaches it, here as for LCL's own TEditButton. A press that lost its mouse
+    capture (a modal dialog run from the click) is let go of. ReadOnly, Button.Enabled = False and a disabled control turn the button
     off: nothing lights, nothing fires, and it is drawn in the disabled look. Button.Visible =
     False takes it away and gives the text its room. DirectInput = False makes the text the
     button's and the program's only: typing, paste and the input method do nothing there.
@@ -114,9 +117,10 @@ type
     FLayout: TLeftRight;
     FSpacing: Integer;
     FOnButtonClick: TNotifyEvent;
-    { This focus visit: set in DoEnter, cleared in DoExit. What ButtonOnlyWhenFocused asks --
-      Focused itself already answers False inside DoExit on some widgetsets. }
-    FBtnInFocus: Boolean;
+    { The focus came in with the left button held and brought the button with it (GTK2 focuses
+      before the press arrives): that press is the text's. Cleared by the next press. }
+    FBtnFocusPress: Boolean;
+    FBtnOverForHint: Boolean;  // the pointer was over the button at the last move (the hint's side)
     FBtnHot: Boolean;          // the pointer is over a usable button
     FBtnPressOnButton: Boolean;// the left button went down on the button (usable or not), not yet up
     FBtnHeld: Boolean;      // ...and the button took it: it is held
@@ -143,6 +147,10 @@ type
       the field inside its frame there. }
     procedure PaintButton(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet);
     procedure CMHintShow(var Message: TLMessage); message CM_HINTSHOW;
+    { ShowModal sends it to the control holding the capture: the press is over. }
+    procedure WMCancelMode(var Message: TLMessage); message LM_CANCELMODE;
+    { Drops a press in progress: not held, not drawn pressed, its release not the button's. }
+    procedure CancelButtonPress;
   protected
     { The button's reserve: its width plus Spacing, at the side Layout gives it, while it is
       shown (ButtonShown); 0 otherwise. }
@@ -162,6 +170,15 @@ type
     procedure MouseLeave; override;
     procedure DoEnter; override;
     procedure DoExit; override;
+    { Not for a press that began on the button: the edit's OnClick / OnDblClick are the text's. }
+    procedure Click; override;
+    procedure DblClick; override;
+    { Whether the left mouse button is down now (GetKeyState). Virtual for a test. }
+    function LeftButtonIsDown: Boolean; virtual;
+    { The pointer crossed between the text and the button while they have different hints:
+      the hint showing is cancelled so the other one comes (LCL 3.0 does not ask again while
+      the pointer stays on one control). Virtual for a test. }
+    procedure HintZoneChanged; virtual;
     procedure Loaded; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     { The button's width when ButtonWidth is 0, LOGICAL px: the theme's --field-button-width,
@@ -527,7 +544,7 @@ procedure TTyCustomEditButton.SetButtonCaption(const AValue: TCaption);
 begin
   if FButtonCaption = AValue then Exit;
   FButtonCaption := AValue;
-  Invalidate;
+  ReservesChanged;   // the auto width follows the caption
 end;
 
 procedure TTyCustomEditButton.SetButtonWidth(AValue: Integer);
@@ -626,7 +643,8 @@ end;
 
 procedure TTyCustomEditButton.ImageRefChanged(Sender: TObject);
 begin
-  Invalidate;
+  if ComponentState * [csDestroying] <> [] then Exit;
+  ReservesChanged;   // an image coming or going changes the auto width
 end;
 
 { ---- geometry ---- }
@@ -679,7 +697,7 @@ end;
 
 function TTyCustomEditButton.ButtonShown: Boolean;
 begin
-  Result := FButtonVisible and ((not FButtonOnlyWhenFocused) or FBtnInFocus
+  Result := FButtonVisible and ((not FButtonOnlyWhenFocused) or InFocusVisit
     or (csDesigning in ComponentState));
 end;
 
@@ -770,10 +788,53 @@ begin
   Invalidate;
 end;
 
-procedure TTyCustomEditButton.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TTyCustomEditButton.CancelButtonPress;
 begin
+  if FBtnPressOnButton or FBtnHeld or FBtnHeldInside then Invalidate;
+  FBtnPressOnButton := False;
+  FBtnHeld := False;
+  FBtnHeldInside := False;
+end;
+
+procedure TTyCustomEditButton.WMCancelMode(var Message: TLMessage);
+begin
+  inherited;
+  CancelButtonPress;
+end;
+
+function TTyCustomEditButton.LeftButtonIsDown: Boolean;
+begin
+  Result := GetKeyState(VK_LBUTTON) < 0;
+end;
+
+procedure TTyCustomEditButton.HintZoneChanged;
+begin
+  Application.CancelHint;
+end;
+
+procedure TTyCustomEditButton.Click;
+begin
+  if FBtnPressOnButton then Exit;   // LCL's WMLButtonUp clicks before MouseUp runs
+  inherited Click;
+end;
+
+procedure TTyCustomEditButton.DblClick;
+begin
+  if FBtnPressOnButton then Exit;
+  inherited DblClick;
+end;
+
+procedure TTyCustomEditButton.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  focusPress: Boolean;
+begin
+  { Every press starts afresh: a press whose release never came (the capture went) is over. }
+  CancelButtonPress;
+  focusPress := FBtnFocusPress;
+  FBtnFocusPress := False;
   if not IsEnabled then Exit;
-  if (Button = mbLeft) and PtInRect(ButtonRect(Font.PixelsPerInch), Point(X, Y)) then
+  if (Button = mbLeft) and not focusPress
+     and PtInRect(ButtonRect(Font.PixelsPerInch), Point(X, Y)) then
   begin
     { The button's press, usable or not: no caret, no selection, no focus, and its release
       (MouseUp) is the button's too. #159: a read-only field's button does nothing. }
@@ -788,6 +849,7 @@ begin
     Exit;
   end;
   inherited MouseDown(Button, Shift, X, Y);
+  FBtnFocusPress := False;   // a focus this press gave (Win32 order) is not the next press's
 end;
 
 procedure TTyCustomEditButton.MouseMove(Shift: TShiftState; X, Y: Integer);
@@ -804,12 +866,19 @@ begin
   end;
   { Not while a text selection is being dragged across it: that gesture is the text's. }
   SetBtnHot(over and ButtonUsable and (FBtnHeld or not (ssLeft in Shift)));
+  if over <> FBtnOverForHint then
+  begin
+    FBtnOverForHint := over;
+    if (FButtonHint <> '') and (GetShortHint(FButtonHint) <> GetShortHint(Hint)) then
+      HintZoneChanged;
+  end;
 end;
 
 procedure TTyCustomEditButton.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   wasPressed, inside: Boolean;
 begin
+  FBtnFocusPress := False;
   if (Button = mbLeft) and FBtnPressOnButton then
   begin
     wasPressed := FBtnHeld;
@@ -828,6 +897,7 @@ procedure TTyCustomEditButton.MouseLeave;
 begin
   inherited MouseLeave;
   SetBtnHot(False);
+  FBtnOverForHint := False;
   if FBtnHeldInside then
   begin
     FBtnHeldInside := False;
@@ -836,15 +906,21 @@ begin
 end;
 
 procedure TTyCustomEditButton.DoEnter;
+var
+  wasShown: Boolean;
 begin
-  FBtnInFocus := True;
-  inherited DoEnter;
+  wasShown := ButtonShown;
+  inherited DoEnter;   // InFocusVisit from here on
   if FButtonOnlyWhenFocused then ReservesChanged;
+  { LCL-GTK2 focuses the control before the press reaches it: a button that appears with this
+    focus would sit under a press meant for the text. That press is the text's. A button that
+    was there all along is the button's, as on Win32. }
+  FBtnFocusPress := (not wasShown) and ButtonShown and LeftButtonIsDown;
 end;
 
 procedure TTyCustomEditButton.DoExit;
 begin
-  FBtnInFocus := False;
+  FBtnFocusPress := False;
   inherited DoExit;
   if FButtonOnlyWhenFocused then
   begin
@@ -866,7 +942,7 @@ begin
   r := ButtonRect(Font.PixelsPerInch);
   if PtInRect(r, info^.CursorPos) then
   begin
-    info^.HintStr := FButtonHint;
+    info^.HintStr := GetShortHint(FButtonHint);   // 'Short|Long', as LCL's
     info^.CursorRect := r;
   end
   else if not IsRectEmpty(r) then

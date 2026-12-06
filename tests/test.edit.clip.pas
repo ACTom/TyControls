@@ -30,6 +30,7 @@ type
     procedure TestAScrolledLineLeavesThePaddingAndBorderAlone;
     procedure TestAScrolledLineLeavesALeftButtonAlone;
     procedure TestAScrolledLineStopsShortOfARightButton;
+    procedure TestTheWindowsOwnPaintIsClippedToo;
   end;
 
 implementation
@@ -238,6 +239,58 @@ begin
       end;
     end;
   AssertEquals('no ink in the right padding, the button or on the border', 0, worst);
+end;
+
+{ The tests above paint through RenderTo, which never reads DoubleBuffered. This one goes through
+  the window's own paint (PaintTo sends the control its paint message, Paint renders into the
+  canvas it is given), on a shown form, with DoubleBuffered off and on. }
+procedure TEditTextClipTest.TestTheWindowsOwnPaintIsClippedToo;
+var
+  e: TClipEdit;
+  n, ink, worst: Integer;
+  db: Boolean;
+  bmp: TBitmap;
+  px: TBGRABitmap;
+begin
+  worst := 0;
+  FForm.Show;
+  for db := False to True do
+    for n := 40 to 47 do
+    begin
+      e := TClipEdit.Create(FForm);
+      try
+        e.Controller := FCtl;
+        e.Parent := FForm;
+        e.Font.PixelsPerInch := 96;
+        e.SetBounds(10, 10, 160, 28);
+        e.DoubleBuffered := db;
+        e.Text := StringOfChar('m', n) + 'W';
+        e.SelStart := n + 1;
+        Application.ProcessMessages;
+        AssertTrue('precondition: a window to paint', e.HandleAllocated);
+        AssertTrue('precondition: scrolled', e.ScrollX > 0);
+        bmp := TBitmap.Create;
+        try
+          bmp.PixelFormat := pf32bit;
+          bmp.SetSize(e.Width, e.Height);
+          bmp.Canvas.Brush.Color := clWhite;
+          bmp.Canvas.FillRect(0, 0, e.Width, e.Height);
+          e.PaintTo(bmp.Canvas, 0, 0);
+          px := TBGRABitmap.Create(bmp);
+          try
+            ink := InkColumns(px, 0, e.TextStart, 0, px.Height);
+            if ink > worst then worst := ink;
+          finally
+            px.Free;
+          end;
+        finally
+          bmp.Free;
+        end;
+      finally
+        e.Free;
+      end;
+    end;
+  AssertEquals('through the window''s paint: no ink left of the text area', 0, worst);
 end;
 
 initialization

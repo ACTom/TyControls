@@ -12,7 +12,7 @@ unit test.editbutton;
 interface
 
 uses
-  Classes, SysUtils, Types, TypInfo, Controls, Graphics, Forms, LCLType, LMessages, ImgList,
+  Classes, SysUtils, Types, TypInfo, Controls, Graphics, Forms, LCLType, LCLIntf, LMessages, ImgList,
   fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Base, tyControls.Edit,
@@ -27,8 +27,15 @@ type
     FEd: TTyEditButton;
     FClicks: Integer;
     FDrops: Integer;
+    FOnClicks, FOnDblClicks, FDone: Integer;
+    FCancelOnDrop: TControl;
     procedure CountClick(Sender: TObject);
     procedure CountDrop(Sender: TObject);
+    procedure CountOnClick(Sender: TObject);
+    procedure CountOnDblClick(Sender: TObject);
+    procedure CountDone(Sender: TObject);
+    procedure DropThenCancel(Sender: TObject);
+    function CaretInTextArea: Boolean;
     procedure Build(const ACss: string = '');
     function BtnCenter: TPoint;
     function TextPoint: TPoint;
@@ -69,6 +76,15 @@ type
     procedure TestAnOpacityThemeFadesTheDisabledButton;
     procedure TestRightToLeftKeepsTheButtonWhereLayoutPutsIt;
     procedure TestTheComboEditChevronFiresOnDropDownThroughTheBase;
+    procedure TestALostCaptureLetsGoOfTheButton;
+    procedure TestAModalDropDownDoesNotLeaveTheChevronPressed;
+    procedure TestTheButtonFiresNoOnClickOrOnDblClick;
+    procedure TestAWidthChangeKeepsTheCaretInView;
+    procedure TestAPressThatBroughtTheFocusIsATextPress;
+    procedure TestCrossingBetweenTextAndButtonCancelsTheHint;
+    procedure TestDirectInputOffFiresNoEditingDone;
+    procedure TestTheComboEditsFlatDefaultIsItsConstructors;
+    procedure TestTheTextScrollsShortOfARightButton;
   end;
 
 implementation
@@ -93,6 +109,24 @@ type
     function AlignOff(APPI: Integer): Integer;
     function TypeKey: string;
     function CaptionWidth(const AText: string; APPI: Integer): Integer;
+  public
+    FCutTo: string;
+    FLeftDown: Boolean;
+    FHintZones: Integer;
+    procedure WriteClipboardText(const S: string); override;
+    function LeftButtonIsDown: Boolean; override;
+    procedure HintZoneChanged; override;
+    procedure DoKeyDown(AKey: Word; AShift: TShiftState);
+    procedure DoIme(const S: string);
+    procedure DoInjectAt(const S: string);
+    procedure DoEnterNow;
+    procedure DoExitNow;
+    function States: TTyStateSet;
+  end;
+
+  TComboFlatPub = class(TTyComboEdit)
+  published
+    property Flat;
   end;
 
   TComboX = class(TTyComboEdit)
@@ -110,6 +144,8 @@ type
   end;
 
   TPicsForm = class(TForm);
+
+  TEdAccess = class(TTyCustomEdit);
 
 const
   cCss =
@@ -196,6 +232,54 @@ end;
 function TEdX.TypeKey: string;
 begin
   Result := GetStyleTypeKey;
+end;
+
+procedure TEdX.WriteClipboardText(const S: string);
+begin
+  FCutTo := S;
+end;
+
+function TEdX.LeftButtonIsDown: Boolean;
+begin
+  Result := FLeftDown;
+end;
+
+procedure TEdX.HintZoneChanged;
+begin
+  Inc(FHintZones);
+end;
+
+procedure TEdX.DoKeyDown(AKey: Word; AShift: TShiftState);
+var
+  k: Word;
+begin
+  k := AKey;
+  KeyDown(k, AShift);
+end;
+
+procedure TEdX.DoIme(const S: string);
+begin
+  HandleImeCommit(S);
+end;
+
+procedure TEdX.DoInjectAt(const S: string);
+begin
+  InjectStringAt(S);
+end;
+
+procedure TEdX.DoEnterNow;
+begin
+  DoEnter;
+end;
+
+procedure TEdX.DoExitNow;
+begin
+  DoExit;
+end;
+
+function TEdX.States: TTyStateSet;
+begin
+  Result := ButtonStates;
 end;
 
 function TEdX.CaptionWidth(const AText: string; APPI: Integer): Integer;
@@ -293,10 +377,46 @@ begin
   Inc(FDrops);
 end;
 
+procedure TEditButtonTest.CountOnClick(Sender: TObject);
+begin
+  Inc(FOnClicks);
+end;
+
+procedure TEditButtonTest.CountOnDblClick(Sender: TObject);
+begin
+  Inc(FOnDblClicks);
+end;
+
+procedure TEditButtonTest.CountDone(Sender: TObject);
+begin
+  Inc(FDone);
+end;
+
+{ What ShowModal does to the control holding the capture before its window runs. }
+procedure TEditButtonTest.DropThenCancel(Sender: TObject);
+begin
+  Inc(FDrops);
+  FCancelOnDrop.Perform(LM_CANCELMODE, 0, 0);
+end;
+
+{ The live caret is drawn inside the text area: right of the left padding and reserve, left of
+  the right padding and reserve. }
+function TEditButtonTest.CaretInTextArea: Boolean;
+var
+  x: Integer;
+begin
+  x := FEd.CaretDrawX(96) - FEd.ScrollX;
+  Result := (x >= TEdX(FEd).TextStart(96))
+    and (x <= FEd.Width - TEdX(FEd).PadRight - TEdX(FEd).RightRes(96));
+end;
+
 procedure TEditButtonTest.SetUp;
 begin
   FClicks := 0;
   FDrops := 0;
+  FOnClicks := 0;
+  FOnDblClicks := 0;
+  FDone := 0;
 end;
 
 procedure TEditButtonTest.Build(const ACss: string);
@@ -634,6 +754,37 @@ begin
   TEdX(FEd).FClip := 'pasted';
   FEd.PasteFromClipboard;
   AssertEquals('paste does nothing', 'abc', FEd.Text);
+  FEd.SelStart := 0;
+  FEd.InjectDelete;
+  AssertEquals('Delete does nothing', 'abc', FEd.Text);
+  FEd.SelectAll;
+  FEd.CutToClipboard;
+  AssertEquals('cut leaves the text', 'abc', FEd.Text);
+  AssertEquals('and only copies it', 'abc', TEdX(FEd).FCutTo);
+  FEd.SelStart := 3;
+  TEdX(FEd).DoKeyDown(VK_BACK, [ssCtrl]);
+  AssertEquals('Ctrl+Backspace (word) does nothing', 'abc', FEd.Text);
+  FEd.SelStart := 0;
+  TEdX(FEd).DoKeyDown(VK_DELETE, [ssCtrl]);
+  AssertEquals('Ctrl+Delete (word) does nothing', 'abc', FEd.Text);
+  TEdX(FEd).DoIme('xyz');
+  AssertEquals('an input-method commit does nothing', 'abc', FEd.Text);
+  TEdX(FEd).DoInjectAt('xyz');
+  AssertEquals('nor an insert from the input path', 'abc', FEd.Text);
+  AssertTrue('the input method is told the text is locked', FEd.ImeIsReadOnly);
+  FEd.DirectInput := True;
+  FEd.SelStart := 3;
+  TEdX(FEd).DoKey('q');
+  FEd.DirectInput := False;
+  AssertEquals('precondition: an undo step', 'abcq', FEd.Text);
+  TEdX(FEd).DoKeyDown(VK_Z, [ssCtrl]);
+  AssertEquals('Ctrl+Z does nothing', 'abcq', FEd.Text);
+  FEd.DirectInput := True;
+  TEdX(FEd).DoKeyDown(VK_Z, [ssCtrl]);
+  FEd.DirectInput := False;
+  AssertEquals('precondition: undone with input on', 'abc', FEd.Text);
+  TEdX(FEd).DoKeyDown(VK_Y, [ssCtrl]);
+  AssertEquals('Ctrl+Y does nothing', 'abc', FEd.Text);
   FEd.SelectAll;
   FEd.SelText := 'code';
   AssertEquals('SelText from code goes in', 'code', FEd.Text);
@@ -688,13 +839,21 @@ begin
   AssertFalse('not focused: no button', TEdX(FEd).Shown);
   AssertEquals('so no reserve -- the text gets the room', 0, TEdX(FEd).RightRes(96));
   AssertTrue('and no button to hit', IsRectEmpty(FEd.ButtonRect(96)));
+  FEd.Text := StringOfChar('m', 60);
+  FEd.SelStart := 60;
   FEd.SetFocus;
   Forms.Application.ProcessMessages;
   AssertTrue('precondition: focused', FEd.Focused);
   AssertEquals('focused: the button''s reserve', bw, TEdX(FEd).RightRes(96));
+  AssertTrue('and the caret at the end of the scrolled text is in view, not under the button',
+    CaretInTextArea);
   other.SetFocus;
   Forms.Application.ProcessMessages;
   AssertEquals('and gone again when the focus leaves', 0, TEdX(FEd).RightRes(96));
+  TEdX(FEd).DoEnterNow;   // no real focus needed for the scroll arithmetic
+  TEdX(FEd).DoExitNow;
+  AssertTrue('the text keeps no scroll past its end once the room is back',
+    FEd.ScrollX <= FEd.CaretPixelXAt(60, 96) - (FEd.Width - TEdX(FEd).PadRight) + 2);
 end;
 
 procedure TEditButtonTest.TestButtonWidthFollowsTheThemeAndThePPI;
@@ -891,8 +1050,9 @@ begin
   FEd.Hint := 'the field';
   FEd.ButtonHint := 'pick a file';
   AssertEquals('over the button: ButtonHint', 'pick a file', HintAt(BtnCenter));
-  AssertTrue('and the hint is asked again on leaving the button',
-    EqualRect(info.CursorRect, FEd.ButtonRect(96)));
+  FEd.ButtonHint := 'Pick|Pick a file to open';
+  AssertEquals('Short|Long: the short part, as LCL''s GetShortHint', 'Pick', HintAt(BtnCenter));
+  FEd.ButtonHint := 'pick a file';
   AssertEquals('over the text: the control''s own hint', 'the field', HintAt(TextPoint));
   FEd.ButtonHint := '';
   AssertEquals('no ButtonHint: the control''s hint over the button too', 'the field',
@@ -1076,6 +1236,240 @@ begin
     field's 255 (the painter blends in linear light, so not exactly half). }
   AssertTrue('read-only: the face faded toward the field ' + PxStr(c),
     (c.green > 230) and (c.red > 60) and (c.red < 230) and (c.blue > 60) and (c.blue < 230));
+end;
+
+{ Review: a button whose click runs a modal dialog loses the mouse capture (ShowModal sends
+  LM_CANCELMODE), so the release never comes. The press must not stay held -- drawn pressed,
+  and swallowing the next text click's release, which left a drag-select running. }
+procedure TEditButtonTest.TestALostCaptureLetsGoOfTheButton;
+var
+  caretWas: Integer;
+begin
+  Build;
+  FEd.Text := 'some text here';
+  TEdX(FEd).DoPress(BtnCenter.X, BtnCenter.Y);
+  AssertTrue('precondition: pressed', TEdX(FEd).States = [tysActive]);
+  FEd.Perform(LM_CANCELMODE, 0, 0);
+  AssertTrue('the capture went: not pressed any more', TEdX(FEd).States <> [tysActive]);
+  TEdX(FEd).DoRelease(BtnCenter.X, BtnCenter.Y);
+  AssertEquals('a release after it is no click', 0, FClicks);
+  TEdX(FEd).DoPress(30, FEd.Height div 2);
+  TEdX(FEd).DoRelease(30, FEd.Height div 2);
+  caretWas := FEd.CaretPos;
+  TEdX(FEd).DoMove(90, FEd.Height div 2);
+  AssertEquals('the next text click ended: a plain move does not drag the caret', caretWas,
+    FEd.CaretPos);
+  { the same with the press still held when the next press comes (no cancel-mode at all) }
+  TEdX(FEd).DoPress(BtnCenter.X, BtnCenter.Y);
+  TEdX(FEd).DoPress(30, FEd.Height div 2);
+  TEdX(FEd).DoRelease(30, FEd.Height div 2);
+  caretWas := FEd.CaretPos;
+  TEdX(FEd).DoMove(90, FEd.Height div 2);
+  AssertEquals('a press starts afresh: the stale press is dropped', caretWas, FEd.CaretPos);
+end;
+
+procedure TEditButtonTest.TestAModalDropDownDoesNotLeaveTheChevronPressed;
+var
+  combo: TComboX;
+  pt: TPoint;
+  caretWas: Integer;
+  c: TBGRAPixel;
+  bmp: TBitmap;
+  px: TBGRABitmap;
+begin
+  Build;
+  combo := TComboX.Create(FForm);
+  combo.Controller := FCtl;
+  combo.Parent := FForm;
+  combo.Font.PixelsPerInch := 96;
+  combo.SetBounds(10, 60, 160, 28);
+  combo.Text := 'some text here';
+  FCancelOnDrop := combo;
+  combo.OnDropDown := @DropThenCancel;
+  pt := CenterPoint(combo.BtnRect);
+  combo.DoPress(pt.X, pt.Y);
+  AssertEquals('precondition: dropped on the press', 1, FDrops);
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(combo.Width, combo.Height);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(0, 0, combo.Width, combo.Height);
+    combo.DoubleBuffered := True;
+    TEdAccess(combo).RenderTo(bmp.Canvas, Rect(0, 0, combo.Width, combo.Height), 96);
+    px := TBGRABitmap.Create(bmp);
+    try
+      c := px.GetPixel(combo.BtnRect.Left + 3, 4);
+    finally
+      px.Free;
+    end;
+  finally
+    bmp.Free;
+  end;
+  AssertFalse('the popup took the capture: the chevron is not drawn pressed ' + PxStr(c),
+    IsColor(c, 0, 0, 255));
+  combo.DoPress(30, combo.Height div 2);
+  combo.DoRelease(30, combo.Height div 2);
+  caretWas := combo.CaretPos;
+  TEdAccess(combo).MouseMove([], 90, combo.Height div 2);
+  AssertEquals('the next text click ended normally', caretWas, combo.CaretPos);
+end;
+
+{ Review: TControl's own click handling (WMLButtonUp -> Click, WMLButtonDblClk -> DblClick)
+  fired the edit's OnClick / OnDblClick for a click on the button. In LCL the button is its own
+  control, and the edit's events do not run. }
+procedure TEditButtonTest.TestTheButtonFiresNoOnClickOrOnDblClick;
+var
+  b, t: LPARAM;
+begin
+  Build;
+  FEd.OnClick := @CountOnClick;
+  FEd.OnDblClick := @CountOnDblClick;
+  b := MakeLParam(BtnCenter.X, BtnCenter.Y);
+  t := MakeLParam(30, FEd.Height div 2);
+  FEd.Perform(LM_LBUTTONDOWN, MK_LBUTTON, b);
+  FEd.Perform(LM_LBUTTONUP, 0, b);
+  AssertEquals('precondition: the button clicked', 1, FClicks);
+  AssertEquals('the edit''s OnClick did not run', 0, FOnClicks);
+  FEd.Perform(LM_LBUTTONDBLCLK, MK_LBUTTON, b);
+  FEd.Perform(LM_LBUTTONUP, 0, b);
+  AssertEquals('nor OnDblClick for a double click on the button', 0, FOnDblClicks);
+  FEd.Perform(LM_LBUTTONDOWN, MK_LBUTTON, t);
+  FEd.Perform(LM_LBUTTONUP, 0, t);
+  AssertEquals('control: a click on the text is the edit''s', 1, FOnClicks);
+  FEd.Perform(LM_LBUTTONDBLCLK, MK_LBUTTON, t);
+  FEd.Perform(LM_LBUTTONUP, 0, t);
+  AssertEquals('and so is a double click there', 1, FOnDblClicks);
+end;
+
+{ Review: a caption or an image changes the auto width, and so the text area; the scroll of a
+  focused field has to follow, or the caret ends up under the button. }
+procedure TEditButtonTest.TestAWidthChangeKeepsTheCaretInView;
+var
+  other: TTyEdit;
+begin
+  Build;
+  other := TTyEdit.Create(FForm);
+  other.Parent := FForm;
+  other.SetBounds(10, 60, 100, 28);
+  FForm.Show;
+  FEd.Text := StringOfChar('m', 60);
+  FEd.SetFocus;
+  Forms.Application.ProcessMessages;
+  FEd.SelStart := 60;
+  AssertTrue('precondition: in view', CaretInTextArea);
+  FEd.ButtonCaption := 'A wide caption here';
+  AssertTrue('a caption made the button wider: the caret is still in view', CaretInTextArea);
+  FEd.ButtonCaption := '';
+  FEd.Images := SquareList(FForm, ['open'], BGRA(255, 0, 255));
+  FEd.ImageName := 'open';
+  AssertTrue('so does an image', CaretInTextArea);
+end;
+
+{ Review: LCL-GTK2 focuses the control before the press reaches it, so with
+  ButtonOnlyWhenFocused the button appeared under a press that was meant for the text of an
+  unfocused field, and opened the dialog. A press that brought the button in is a text press. }
+procedure TEditButtonTest.TestAPressThatBroughtTheFocusIsATextPress;
+var
+  pt: TPoint;
+begin
+  Build;
+  FEd.Text := 'some text here';
+  FEd.SelStart := 0;
+  FEd.ButtonOnlyWhenFocused := True;
+  TEdX(FEd).FLeftDown := True;     // the GTK2 order: the focus comes with the button held
+  TEdX(FEd).DoEnterNow;
+  TEdX(FEd).FLeftDown := False;
+  pt := BtnCenter;                 // the button is there now
+  TEdX(FEd).DoPress(pt.X, pt.Y);
+  TEdX(FEd).DoRelease(pt.X, pt.Y);
+  AssertEquals('the press that brought the button in did not click it', 0, FClicks);
+  AssertTrue('it placed the caret instead', FEd.CaretPos > 0);
+  TEdX(FEd).DoPress(pt.X, pt.Y);
+  TEdX(FEd).DoRelease(pt.X, pt.Y);
+  AssertEquals('the next press is the button''s', 1, FClicks);
+  { a button that was there all along is the button's even on that first press }
+  TEdX(FEd).DoExitNow;
+  FEd.ButtonOnlyWhenFocused := False;
+  TEdX(FEd).FLeftDown := True;
+  TEdX(FEd).DoEnterNow;
+  TEdX(FEd).FLeftDown := False;
+  TEdX(FEd).DoPress(pt.X, pt.Y);
+  TEdX(FEd).DoRelease(pt.X, pt.Y);
+  AssertEquals('an always-shown button clicks on the press that focused the field', 2, FClicks);
+end;
+
+{ Review: LCL 3.0 does not ask for a hint again while the pointer stays on the same control, so
+  crossing between the text and the button must cancel the hint showing, or the other one never
+  comes. Only when the two differ. }
+procedure TEditButtonTest.TestCrossingBetweenTextAndButtonCancelsTheHint;
+begin
+  Build;
+  FEd.Hint := 'the field';
+  FEd.ButtonHint := 'Pick|Pick a file';
+  TEdX(FEd).DoMove(TextPoint.X, TextPoint.Y);
+  TEdX(FEd).DoMove(BtnCenter.X, BtnCenter.Y);
+  AssertEquals('onto the button: the shown hint is cancelled', 1, TEdX(FEd).FHintZones);
+  TEdX(FEd).DoMove(BtnCenter.X + 1, BtnCenter.Y);
+  AssertEquals('moving about on it: not again', 1, TEdX(FEd).FHintZones);
+  TEdX(FEd).DoMove(TextPoint.X, TextPoint.Y);
+  AssertEquals('back onto the text: cancelled again', 2, TEdX(FEd).FHintZones);
+  FEd.ButtonHint := 'the field';
+  TEdX(FEd).DoMove(BtnCenter.X, BtnCenter.Y);
+  TEdX(FEd).DoMove(TextPoint.X, TextPoint.Y);
+  AssertEquals('the same hint on both: nothing to cancel', 2, TEdX(FEd).FHintZones);
+end;
+
+{ Review: with DirectInput False LCL's inner edit is read-only, and a read-only edit fires no
+  OnEditingDone. }
+procedure TEditButtonTest.TestDirectInputOffFiresNoEditingDone;
+begin
+  Build;
+  FEd.OnEditingDone := @CountDone;
+  FEd.EditingDone;
+  AssertEquals('precondition: it fires with input on', 1, FDone);
+  FEd.DirectInput := False;
+  FEd.EditingDone;
+  AssertEquals('DirectInput False: not', 1, FDone);
+end;
+
+{ Review: TTyCustomComboEdit's constructor turns Flat on while Flat is declared default False, so
+  a descendant that publishes it would not write a combo edit's Flat = False. }
+procedure TEditButtonTest.TestTheComboEditsFlatDefaultIsItsConstructors;
+var
+  c: TComboFlatPub;
+  pi: PPropInfo;
+begin
+  c := TComboFlatPub.Create(nil);
+  try
+    pi := GetPropInfo(c, 'Flat');
+    AssertNotNull('published here', pi);
+    AssertEquals('the constructor''s value', Ord(True), GetOrdProp(c, pi));
+    AssertEquals('is the declared default', pi^.Default, GetOrdProp(c, pi));
+  finally
+    c.Free;
+  end;
+end;
+
+{ The right-hand twin of TestTheTextScrollsShortOfTheButtonOnEitherSide. }
+procedure TEditButtonTest.TestTheTextScrollsShortOfARightButton;
+var
+  tw: Integer;
+begin
+  Build;
+  FEd.Text := StringOfChar('m', 60);
+  FEd.SelStart := 60;
+  AssertTrue('precondition: scrolled', FEd.ScrollX > 0);
+  AssertTrue('the caret at the end stays left of the button', CaretInTextArea);
+  FEd.SelStart := 0;
+  AssertEquals('back at the start the text is unscrolled', 0, FEd.ScrollX);
+  AssertEquals('at the text start', TEdX(FEd).TextStart(96), FEd.CaretDrawX(96));
+  FEd.Text := 'ab';
+  FEd.Alignment := taCenter;
+  tw := FEd.CaretPixelXAt(2, 96) - FEd.CaretPixelXAt(0, 96);
+  AssertEquals('centred in the view left of the button',
+    ((FEd.Width - TEdX(FEd).PadRight - TEdX(FEd).RightRes(96) - TEdX(FEd).TextStart(96)) - tw) div 2,
+    TEdX(FEd).AlignOff(96));
 end;
 
 { What TTyComboEdit and TTySpinEdit do with their trailing widget right to left: nothing -- the

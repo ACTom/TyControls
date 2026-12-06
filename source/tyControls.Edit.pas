@@ -49,6 +49,9 @@ type
     // with the control's own cursor kept to be put back when it leaves.
     FTrailingArrow: Boolean;
     FCursorBeforeTrailing: TCursor;
+    { #334: this focus visit -- set as DoEnter starts, cleared as DoExit starts. Focused itself
+      answers late or early inside those two on some widgetsets. }
+    FFocusVisit: Boolean;
     // Multi-click sequence tracking (LCL has no native triple-click): the last press's
     // client position + tick and the running count, advanced by TyAdvanceClickCount.
     // 1 = caret, 2 = word, 3 = line.
@@ -266,6 +269,10 @@ type
       the caret kept in sight and the field repainted. Call it after anything that changes
       what LeftReserve or RightReserve answer. }
     procedure ReservesChanged;
+    { #334. True from the start of DoEnter to the start of DoExit: the field has the focus for
+      everything that lays the text out around it (the caret kept in view, a widget shown only
+      while focused). }
+    property InFocusVisit: Boolean read FFocusVisit;
     { #334. True while the USER may not change the text -- typing, Backspace / Delete, cut,
       paste, undo / redo, the input method, the menu's editing items. ReadOnly by default; a
       subclass adds its own lock (TTyEditButton.DirectInput = False). Code still writes Text
@@ -904,6 +911,7 @@ end;
 
 procedure TTyCustomEdit.DoEnter;
 begin
+  FFocusVisit := True;
   inherited DoEnter;
   { AutoSelect on KEYBOARD focus only -- csLButtonDown is LCL's own test for "this focus came
     from a click" (include/customedit.inc:634), and a click has to be allowed to place the
@@ -925,6 +933,7 @@ end;
 
 procedure TTyCustomEdit.DoExit;
 begin
+  FFocusVisit := False;
   inherited DoExit;
   FAutoSelected := False;   // the next focus visit gets its own auto-select (LCL does this too)
   TyImeSetFocus(FImeHook, False);   // GTK2: stop our IM context composing (no-op elsewhere)
@@ -935,7 +944,9 @@ end;
 
 procedure TTyCustomEdit.EditingDone;
 begin
-  if not FReadOnly then inherited EditingDone;
+  { #334: nor while the user may not edit the text another way (an edit button's DirectInput =
+    False), as LCL's edit button, whose inner edit is read-only then. }
+  if not UserInputLocked then inherited EditingDone;
 end;
 
 procedure TTyCustomEdit.Resize;
@@ -1639,7 +1650,7 @@ var
 begin
   ppi := Font.PixelsPerInch;
   ClampScrollX(ppi);
-  if Focused then EnsureCaretVisible(ppi);
+  if FFocusVisit then EnsureCaretVisible(ppi);
   Invalidate;
 end;
 
