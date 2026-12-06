@@ -87,7 +87,9 @@ const
     (U: 'tyControls.ComboBox'; K: 'TyComboBox,TyListBox,TyTextHint'),
     (U: 'tyControls.DateTimePicker'; K: 'TyCalendar,TyCheckBox,TyDateTimePicker,TyTextSelection'),
     (U: 'tyControls.Divider'; K: 'TyDivider'),
-    (U: 'tyControls.Edit'; K: 'TyEdit,TyTextHint,TyTextSelection'),
+    { TyButton: the fill and ink of the buttons drawn inside a field (spin halves, the edit
+      button and its file / folder / combo descendants, which have no rows of their own) }
+    (U: 'tyControls.Edit'; K: 'TyButton,TyEdit,TyTextHint,TyTextSelection'),
     (U: 'tyControls.Empty'; K: 'TyEmpty,TyEmptyImage'),
     (U: 'tyControls.ExPanel'; K: 'TyExPanel,TyExPanelActions,TyExPanelHeader'),
     (U: 'tyControls.Form'; K: 'TyCaptionButton,TyForm,TyTitleBar'),
