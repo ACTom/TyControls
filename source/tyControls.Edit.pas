@@ -242,6 +242,30 @@ type
       a descendant that manages the cursor over its widget itself (TTyFloatSpinEdit, whose spin
       buttons run the field's full height and keep their own arrow). }
     function TrailingShowsArrow: Boolean; virtual;
+    { #334. The LEADING twin of the trailing hook: a subclass reserves LeftReserve device-px at
+      the LEFT of the text area (default 0 => plain edit, byte-identical) and paints its widget
+      there via PaintLeading; LeadingZone returns the same rect (client px). Everything that
+      starts the text at the left padding -- caret, hit test, selection band, alignment,
+      scrolling, the input method, the paint -- starts it LeftReserve further in. }
+    function LeftReserve(APPI: Integer): Integer; virtual;
+    procedure PaintLeading(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet); virtual;
+    function LeadingZone(APPI: Integer): TRect;
+    { #334. Whether client point (X, Y) is over a widget rather than over text: where the
+      control's cursor gives way to ZoneCursor (when TrailingShowsArrow). The default is the
+      trailing zone or the leading zone, whichever is reserved. }
+    function PointInWidget(X, Y: Integer): Boolean; virtual;
+    { #334. The cursor shown over a widget (PointInWidget). crArrow; a subclass whose widget
+      has a cursor of its own (TTyEditButton.ButtonCursor) answers that. }
+    function ZoneCursor: TCursor; virtual;
+    { #334. A reserve changed while the text stays: the scroll is re-fitted to the new view,
+      the caret kept in sight and the field repainted. Call it after anything that changes
+      what LeftReserve or RightReserve answer. }
+    procedure ReservesChanged;
+    { #334. True while the USER may not change the text -- typing, Backspace / Delete, cut,
+      paste, undo / redo, the input method, the menu's editing items. ReadOnly by default; a
+      subclass adds its own lock (TTyEditButton.DirectInput = False). Code still writes Text
+      and SelText either way, as on a read-only edit. }
+    function UserInputLocked: Boolean; virtual;
     // Filter text about to be inserted (typing / paste / IME). Default returns AText unchanged so
     // plain edits are byte-identical. Called at the single insertion chokepoints (InjectKey after
     // any selected text is deleted, and InjectStringAt), so a subclass sees the residual FText +
@@ -562,6 +586,32 @@ type
   Vertical padding is kept: it does not move a centred glyph (the two pads are equal), and
   dropping it would let a widget draw over the frame. }
 function TyTrailingZone(const ABox: TRect; AReserve, APadTop, APadBottom: Integer): TRect;
+{ #334. The same strip at the LEFT edge, for the leading hook: flush to the field's left edge. }
+function TyLeadingZone(const ABox: TRect; AReserve, APadTop, APadBottom: Integer): TRect;
+
+{ How far in from the control's edge a field's frame reaches: its border, or its focus ring when
+  that reaches further -- DrawFrame strokes the ring INSIDE the bounds, OutlineOffset in and
+  OutlineWidth wide. A button inside the field (a spin half, an edit button) fills no further
+  out than this, so it never covers the frame. TyFieldFrameInset is in logical px (for corner
+  radii), TyFieldFrameInsetPx in device px, scaled piece by piece the way DrawFrame scales
+  them. (Were TySpinFrameInset / TySpinFrameInsetPx, which now call these.) }
+function TyFieldFrameInset(const AFieldStyle: TTyStyleSet): Integer;
+function TyFieldFrameInsetPx(APainter: TTyPainter; const AFieldStyle: TTyStyleSet): Integer;
+{ #334. AFieldStyle as DrawFrame draws it: a render-style preset (classic's inset3d well)
+  expanded into the border it stands for, and the corners that frame has. }
+function TyFrameStyle(const AFieldStyle: TTyStyleSet; out ACorners: TTyCorners): TTyStyleSet;
+{ #334. TyButton's style for AStates as a button inside a field draws it: a theme that shows the
+  disabled state only as an opacity has it applied to the fill and the ink. }
+function TyFieldButtonStyle(AController: TTyCustomStyleController;
+  const AStates: TTyStateSet): TTyStyleSet;
+{ Fill a button that sits inside a field with TyButton's background for AStates, and return the
+  ink TyButton gives its content in those states. The fill is clipped to AInner, the field inside
+  its frame (TyFieldFrameInsetPx), and rounded only where it meets one of the field's own rounded
+  corners -- a square fill there would poke through the rounding. The look of TTySpinButtons'
+  hover / pressed halves (#334: shared with the edit button). }
+function TyFillFieldButton(APainter: TTyPainter; AController: TTyCustomStyleController;
+  const AButton, AInner: TRect; const AFieldStyle: TTyStyleSet;
+  const AStates: TTyStateSet): TTyColor;
 
 implementation
 
@@ -570,6 +620,114 @@ begin
   if AReserve <= 0 then Exit(Rect(0, 0, 0, 0));
   Result := Rect(ABox.Right - AReserve, ABox.Top + APadTop,
                  ABox.Right, ABox.Bottom - APadBottom);
+end;
+
+function TyLeadingZone(const ABox: TRect; AReserve, APadTop, APadBottom: Integer): TRect;
+begin
+  if AReserve <= 0 then Exit(Rect(0, 0, 0, 0));
+  Result := Rect(ABox.Left, ABox.Top + APadTop,
+                 ABox.Left + AReserve, ABox.Bottom - APadBottom);
+end;
+
+{ A render-style preset gives a 2 px border the style itself does not state, and square
+  corners. Without this a button inside a classic field filled straight over the sunken frame
+  (#334), and so did a spin button's hover. }
+function TyFrameStyle(const AFieldStyle: TTyStyleSet; out ACorners: TTyCorners): TTyStyleSet;
+begin
+  Result := AFieldStyle;
+  ACorners := TyEffectiveCorners(Result);
+  TyApplyRenderStyle(Result, ACorners);
+end;
+
+function TyFieldFrameInset(const AFieldStyle: TTyStyleSet): Integer;
+var
+  ring: Integer;
+  s: TTyStyleSet;
+  c: TTyCorners;
+begin
+  s := TyFrameStyle(AFieldStyle, c);
+  Result := s.BorderWidth;
+  if (tpOutline in s.Present) and (s.OutlineWidth > 0) then
+  begin
+    ring := s.OutlineOffset + s.OutlineWidth;
+    if ring > Result then Result := ring;
+  end;
+  if Result < 0 then Result := 0;
+end;
+
+function TyFieldFrameInsetPx(APainter: TTyPainter; const AFieldStyle: TTyStyleSet): Integer;
+var
+  ring: Integer;
+  s: TTyStyleSet;
+  c: TTyCorners;
+begin
+  s := TyFrameStyle(AFieldStyle, c);
+  Result := APainter.Scale(s.BorderWidth);
+  if (tpOutline in s.Present) and (s.OutlineWidth > 0) then
+  begin
+    ring := APainter.Scale(s.OutlineOffset) + APainter.Scale(s.OutlineWidth);
+    if ring > Result then Result := ring;
+  end;
+  if Result < 0 then Result := 0;
+end;
+
+function TyFieldButtonStyle(AController: TTyCustomStyleController;
+  const AStates: TTyStateSet): TTyStyleSet;
+
+  function Faded(AColor: TTyColor; AOpacity: Single): TTyColor;
+  var
+    a: Integer;
+  begin
+    a := Round(((AColor shr 24) and $FF) * AOpacity);
+    if a < 0 then a := 0;
+    if a > 255 then a := 255;
+    Result := (AColor and $00FFFFFF) or (TTyColor(a) shl 24);
+  end;
+
+begin
+  Result := AController.Model.ResolveStyle('TyButton', '', AStates);
+  { A theme that draws a disabled button by fading the whole of it (opacity) says nothing else
+    about the disabled state: the fill and the ink take the fade here, as the button would. }
+  if (tpOpacity in Result.Present) and (Result.Opacity < 1) then
+  begin
+    Result.TextColor := Faded(Result.TextColor, Result.Opacity);
+    if Result.Background.Kind = tfkSolid then
+      Result.Background.Color := Faded(Result.Background.Color, Result.Opacity);
+  end;
+end;
+
+function TyFillFieldButton(APainter: TTyPainter; AController: TTyCustomStyleController;
+  const AButton, AInner: TRect; const AFieldStyle: TTyStyleSet;
+  const AStates: TTyStateSet): TTyColor;
+var
+  hs: TTyStyleSet;
+  fillR: TRect;
+  c, fc: TTyCorners;
+  inset: Integer;
+begin
+  hs := TyFieldButtonStyle(AController, AStates);
+  Result := hs.TextColor;
+  if not IntersectRect(fillR, AButton, AInner) then Exit;
+  { Square everywhere but where the fill meets the field's own outer corner (square all round
+    in a render-style well). }
+  TyFrameStyle(AFieldStyle, c);
+  inset := TyFieldFrameInset(AFieldStyle);
+  fc := TyCorners(0, 0, 0, 0);
+  if fillR.Right >= AInner.Right then
+  begin
+    if fillR.Top <= AInner.Top then fc.TR := c.TR - inset;
+    if fillR.Bottom >= AInner.Bottom then fc.BR := c.BR - inset;
+  end;
+  if fillR.Left <= AInner.Left then
+  begin
+    if fillR.Top <= AInner.Top then fc.TL := c.TL - inset;
+    if fillR.Bottom >= AInner.Bottom then fc.BL := c.BL - inset;
+  end;
+  if fc.TL < 0 then fc.TL := 0;
+  if fc.TR < 0 then fc.TR := 0;
+  if fc.BR < 0 then fc.BR := 0;
+  if fc.BL < 0 then fc.BL := 0;
+  APainter.FillBackground(fillR, hs.Background, fc);
 end;
 
 procedure TTyCustomEdit.ReadState(Reader: TReader);
@@ -915,12 +1073,12 @@ function TTyCustomEdit.TeHasSelection: Boolean;          begin Result := HasSele
 // production reads Clipboard.AsText (consistent with TyClipboardHasText).
 function TTyCustomEdit.TeCanPaste: Boolean;              begin Result := ReadClipboardText <> ''; end;
 function TTyCustomEdit.TeHasText: Boolean;               begin Result := UTF8Length(FText) > 0; end;
-function TTyCustomEdit.TeIsReadOnly: Boolean;            begin Result := FReadOnly; end;
+function TTyCustomEdit.TeIsReadOnly: Boolean;            begin Result := UserInputLocked; end;
 
 // ---- ITyImeEditable (macOS IME composition seam; see tyControls.CocoaWS) ----
 
 function  TTyCustomEdit.ImeTargetControl: TWinControl;   begin Result := Self; end;
-function  TTyCustomEdit.ImeIsReadOnly: Boolean;          begin Result := FReadOnly or (not IsEnabled); end;
+function  TTyCustomEdit.ImeIsReadOnly: Boolean;          begin Result := UserInputLocked or (not IsEnabled); end;
 function  TTyCustomEdit.ImeCaretBoundClient: TRect;      begin Result := GetImeCaretRect; end;
 function  TTyCustomEdit.ImeCaretIndex: Integer;          begin Result := SelStart; end;
 // Bracket the WHOLE composition in one undo step (mirrors HandleImeCommit): BeginUndoStep captures the
@@ -1115,7 +1273,7 @@ var
   Before, After: string;
   APPI: Integer;
 begin
-  if FReadOnly then Exit;
+  if UserInputLocked then Exit;
   if FCaret = 0 then Exit;
   BeginUndoStep(uskDelete);
   Len := UTF8Length(FText);
@@ -1140,7 +1298,7 @@ var
   Before, After: string;
   APPI: Integer;
 begin
-  if FReadOnly then Exit;
+  if UserInputLocked then Exit;
   Len := UTF8Length(FText);
   if FCaret >= Len then Exit;
   BeginUndoStep(uskDelete);
@@ -1378,8 +1536,8 @@ var
   S: TTyStyleSet;
 begin
   S := CurrentStyle;
-  // Same inset logic as RenderTo: left padding scaled at APPI
-  Result := MulDiv(S.Padding.Left, APPI, 96);
+  // Same inset logic as RenderTo: left padding scaled at APPI, then the leading widget (#334)
+  Result := MulDiv(S.Padding.Left, APPI, 96) + LeftReserve(APPI);
 end;
 
 function TTyCustomEdit.AlignOffset(APPI: Integer): Integer;
@@ -1392,7 +1550,7 @@ begin
   if FAlignment = taLeftJustify then Exit;
   if ClientWidth <= 0 then Exit;
   S := CurrentStyle;
-  StartX := MulDiv(S.Padding.Left, APPI, 96);
+  StartX := MulDiv(S.Padding.Left, APPI, 96) + LeftReserve(APPI);
   RightPad := MulDiv(S.Padding.Right, APPI, 96) + RightReserve(APPI);
   ViewWidth := ClientWidth - StartX - RightPad;
   if ViewWidth <= 0 then Exit;
@@ -1431,15 +1589,68 @@ begin
   Result := True;
 end;
 
+function TTyCustomEdit.LeftReserve(APPI: Integer): Integer;
+begin
+  Result := 0;   // plain edit reserves nothing on the left (byte-identical)
+end;
+
+procedure TTyCustomEdit.PaintLeading(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet);
+begin
+  // default: no leading widget
+end;
+
+function TTyCustomEdit.LeadingZone(APPI: Integer): TRect;
+var
+  S: TTyStyleSet;
+begin
+  S := CurrentStyle;
+  Result := TyLeadingZone(Rect(0, 0, ClientWidth, ClientHeight), LeftReserve(APPI),
+    MulDiv(S.Padding.Top, APPI, 96), MulDiv(S.Padding.Bottom, APPI, 96));
+end;
+
+function TTyCustomEdit.PointInWidget(X, Y: Integer): Boolean;
+var
+  ppi: Integer;
+begin
+  ppi := Font.PixelsPerInch;
+  Result := ((RightReserve(ppi) > 0) and PtInRect(TrailingZone(ppi), Point(X, Y)))
+         or ((LeftReserve(ppi) > 0) and PtInRect(LeadingZone(ppi), Point(X, Y)));
+end;
+
+function TTyCustomEdit.ZoneCursor: TCursor;
+begin
+  Result := crArrow;
+end;
+
+procedure TTyCustomEdit.ReservesChanged;
+var
+  ppi: Integer;
+begin
+  ppi := Font.PixelsPerInch;
+  ClampScrollX(ppi);
+  if Focused then EnsureCaretVisible(ppi);
+  Invalidate;
+end;
+
+function TTyCustomEdit.UserInputLocked: Boolean;
+begin
+  Result := FReadOnly;
+end;
+
 { Swap in the arrow over the trailing widget and put the control's own cursor back on the way
   out -- the way TTySpinButtons does over the spin buttons. }
 procedure TTyCustomEdit.SetTrailingArrow(AOn: Boolean);
 begin
-  if AOn = FTrailingArrow then Exit;
+  if AOn = FTrailingArrow then
+  begin
+    { Still over the widget, whose cursor may have changed since (#334: ButtonCursor). }
+    if AOn and (Cursor <> ZoneCursor) then Cursor := ZoneCursor;
+    Exit;
+  end;
   if AOn then
   begin
     FCursorBeforeTrailing := Cursor;
-    Cursor := crArrow;
+    Cursor := ZoneCursor;
   end
   else
     Cursor := FCursorBeforeTrailing;
@@ -1792,7 +2003,7 @@ var
 begin
   if ClientWidth <= 0 then Exit;
   S := CurrentStyle;
-  StartX := MulDiv(S.Padding.Left, APPI, 96);
+  StartX := MulDiv(S.Padding.Left, APPI, 96) + LeftReserve(APPI);
   RightPad := MulDiv(S.Padding.Right, APPI, 96) + RightReserve(APPI);
   ViewWidth := (ClientWidth - StartX - RightPad);
   if ViewWidth < 0 then ViewWidth := 0;
@@ -1814,7 +2025,7 @@ var
 begin
   if ClientWidth <= 0 then Exit;
   S := CurrentStyle;
-  StartX := MulDiv(S.Padding.Left, APPI, 96);
+  StartX := MulDiv(S.Padding.Left, APPI, 96) + LeftReserve(APPI);
   RightPad := MulDiv(S.Padding.Right, APPI, 96) + RightReserve(APPI);
   ViewRight := ClientWidth - RightPad;
   ViewWidth := ViewRight - StartX;
@@ -2077,7 +2288,7 @@ end;
 procedure TTyCustomEdit.CutToClipboard;
 begin
   if FPasswordChar <> '' then Exit;
-  if FReadOnly then begin CopyToClipboard; Exit; end;
+  if UserInputLocked then begin CopyToClipboard; Exit; end;
   if not HasSelection then Exit;
   BeginUndoStep(uskCut);
   WriteClipboardText(SelText);
@@ -2097,7 +2308,7 @@ var
   Filtered: string;
   TextBefore: string;
 begin
-  if FReadOnly then Exit;
+  if UserInputLocked then Exit;
   S := ReadClipboardText;
   if S = '' then Exit;  // truly empty clipboard: full no-op
   { #156: nothing to delete and nothing that would go in -- a NumbersOnly field handed letters,
@@ -2150,7 +2361,7 @@ procedure TTyCustomEdit.InjectStringAt(const AStr: string);
 var Before, After, Ins: string; InsLen, room, APPI: Integer;
 begin
   if AStr = '' then Exit;
-  if FReadOnly and not FSelTextByCode then Exit;
+  if UserInputLocked and not FSelTextByCode then Exit;
   // Subclass filter (numeric-only etc.); selection is already deleted by the caller (paste/IME),
   // so FText/FCaret here are the residual text + insert point the filter judges against.
   Ins := FilterInsert(AStr);
@@ -2304,8 +2515,7 @@ begin
     { Not while a text selection is being dragged: that gesture began on text and keeps the
       I-beam until the release, even out over the widget. A drag that began on the widget
       (TTyTrackEdit's slider) does not reach here, so it keeps the arrow the same way. }
-    SetTrailingArrow(TrailingShowsArrow and (RightReserve(Font.PixelsPerInch) > 0)
-      and PtInRect(TrailingZone(Font.PixelsPerInch), Point(X, Y)));
+    SetTrailingArrow(TrailingShowsArrow and PointInWidget(X, Y));
 end;
 
 procedure TTyCustomEdit.MouseLeave;
@@ -2339,7 +2549,7 @@ var
   Before, After, TextBefore, Ch: string;
   APPI: Integer;
 begin
-  if FReadOnly then Exit;
+  if UserInputLocked then Exit;
   if (AChar = '') or (AChar[1] < #32) then Exit;
   // NumbersOnly: reject any non-digit input (LCL TEdit.NumbersOnly = digits 0-9).
   if FNumbersOnly and ((Length(AChar) <> 1) or (AChar[1] < '0') or (AChar[1] > '9')) then
@@ -2397,7 +2607,7 @@ var
   Before, After: string;
   APPI: Integer;
 begin
-  if FReadOnly then Exit;
+  if UserInputLocked then Exit;
   if HasSelection then
   begin
     DeleteSelection;
@@ -2426,7 +2636,7 @@ var
   Before, After: string;
   APPI: Integer;
 begin
-  if FReadOnly then Exit;
+  if UserInputLocked then Exit;
   if HasSelection then
   begin
     DeleteSelection;
@@ -2486,7 +2696,7 @@ var
   TextBefore, Filtered: string;
   i: Integer;
 begin
-  if FReadOnly or not IsEnabled then Exit;
+  if UserInputLocked or not IsEnabled then Exit;
   if ACommitUtf8 = '' then Exit;
   TextBefore := FText;
   BeginUndoStep(uskTyping);
@@ -2619,7 +2829,7 @@ begin
   if ( (Key = VK_Z) and TyIsShortcutShift(Shift) and (ssShift in Shift) )
      or ( (Key = VK_Y) and TyIsShortcutShift(Shift) ) then
   begin
-    if not FReadOnly then Redo;   // #156: as the context menu, nothing on a read-only edit
+    if not UserInputLocked then Redo;   // #156: as the context menu, nothing on a read-only edit
     Key := 0;
     Exit;
   end;
@@ -2627,7 +2837,7 @@ begin
   // Undo: Ctrl/Cmd+Z (no Shift)
   if (Key = VK_Z) and TyIsShortcutShift(Shift) and not (ssShift in Shift) then
   begin
-    if not FReadOnly then Undo;
+    if not UserInputLocked then Undo;
     Key := 0;
     Exit;
   end;
@@ -2851,7 +3061,8 @@ var
   EffSize: Integer;
   TextClipRight: Integer;
   HintColor: TTyColor;
-  Reserve: Integer;
+  Reserve, LeadReserve, FrameIn: Integer;
+  StripCorners: TTyCorners;
 begin
   P := TTyPainter.Create;
   try
@@ -2870,6 +3081,9 @@ begin
     // Reserve a trailing-widget zone on the right (Reserve=0 for a plain edit -> unchanged).
     Reserve := RightReserve(APPI);
     ContentRect.Right := ContentRect.Right - Reserve;
+    // ...and a leading one on the left (#334; LeadReserve=0 for a plain edit -> unchanged).
+    LeadReserve := LeftReserve(APPI);
+    ContentRect.Left := ContentRect.Left + LeadReserve;
 
     // Horizontal alignment offset: shifts the text-start / caret / selection
     // band right by AOff under taCenter/taRightJustify (0 when left-aligned or
@@ -3001,6 +3215,29 @@ begin
     if Reserve > 0 then
       PaintTrailing(P, TyTrailingZone(Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top),
         Reserve, P.Scale(S.Padding.Top), P.Scale(S.Padding.Bottom)), S);
+    // 5. Leading widget (#334: an edit button laid out on the left) in the reserved left zone.
+    if LeadReserve > 0 then
+    begin
+      { Scrolled text is drawn from FScrollX left of the text area -- its clip starts there --
+        so its first glyphs would show under the widget: the strip from the frame to the text
+        area gets the field's ground back first. Only then: unscrolled text starts at the text
+        area. }
+      if (FScrollX > 0) and (tpBackground in S.Present) then
+      begin
+        FrameIn := TyFieldFrameInsetPx(P, S);
+        TyFrameStyle(S, StripCorners);
+        StripCorners.TL := StripCorners.TL - TyFieldFrameInset(S);
+        StripCorners.BL := StripCorners.BL - TyFieldFrameInset(S);
+        if StripCorners.TL < 0 then StripCorners.TL := 0;
+        if StripCorners.BL < 0 then StripCorners.BL := 0;
+        StripCorners.TR := 0;
+        StripCorners.BR := 0;
+        P.FillBackground(Rect(FrameIn, FrameIn, ContentRect.Left,
+          (ARect.Bottom - ARect.Top) - FrameIn), S.Background, StripCorners);
+      end;
+      PaintLeading(P, TyLeadingZone(Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top),
+        LeadReserve, P.Scale(S.Padding.Top), P.Scale(S.Padding.Bottom)), S);
+    end;
 
     P.EndPaint;
   finally

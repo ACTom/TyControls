@@ -906,6 +906,11 @@ procedure TyDrawDropChevron(APainter: TTyPainter; AController: TTyCustomStyleCon
   own --cascader-button-width (TyDropZonePad). }
 function TyDropZoneWidth(AController: TTyCustomStyleController): Integer;
 function TyDropZonePad(AController: TTyCustomStyleController): Integer;
+{ v3/D. Expand a render-style family preset (bevel3d / inset3d) into the border style, width
+  and colour and the square corners it stands for -- only what the theme did not set itself.
+  What DrawFrame draws from; exported (#334) so a widget inside a field measures the same frame
+  the field drew. }
+procedure TyApplyRenderStyle(var AStyle: TTyStyleSet; var ACorners: TTyCorners);
 { Every OTHER disclosure chevron -- a tree node's, a submenu's, a list group's, an expander's,
   a cascader branch's -- through one routine, so they are one mark: TTyPainter.DrawChevron at
   --glyph-chevron-size, centred in AZoneRect (the slot places it, it does not size it), in the

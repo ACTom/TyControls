@@ -397,54 +397,23 @@ function TTySpinButtons.PaintHalf(APainter: TTyPainter; AController: TTyCustomSt
   const AHalf, AInner: TRect; const AFieldStyle: TTyStyleSet; ADir: Integer): TTyColor;
 var
   st: TTyStateSet;
-  hs: TTyStyleSet;
-  fillR: TRect;
-  c, fc: TTyCorners;
 begin
   Result := AFieldStyle.TextColor;
   st := StateOf(ADir);
   if (st = [tysNormal]) or (not FOwner.Enabled) then Exit;
-  hs := AController.Model.ResolveStyle('TyButton', '', st);
-  Result := hs.TextColor;
-  if not IntersectRect(fillR, AHalf, AInner) then Exit;
   { Square everywhere but the field's own outer corner: the up half meets it top right, the down
-    half bottom right, and a square fill there would poke through the rounding. }
-  c := TyEffectiveCorners(AFieldStyle);
-  fc := TyCorners(0, 0, 0, 0);
-  if fillR.Right >= AInner.Right then
-  begin
-    if fillR.Top <= AInner.Top then fc.TR := c.TR - TySpinFrameInset(AFieldStyle);
-    if fillR.Bottom >= AInner.Bottom then fc.BR := c.BR - TySpinFrameInset(AFieldStyle);
-    if fc.TR < 0 then fc.TR := 0;
-    if fc.BR < 0 then fc.BR := 0;
-  end;
-  APainter.FillBackground(fillR, hs.Background, fc);
+    half bottom right (TyFillFieldButton, shared with the edit button since #334). }
+  Result := TyFillFieldButton(APainter, AController, AHalf, AInner, AFieldStyle, st);
 end;
 
 function TySpinFrameInset(const AFieldStyle: TTyStyleSet): Integer;
-var
-  ring: Integer;
 begin
-  Result := AFieldStyle.BorderWidth;
-  if (tpOutline in AFieldStyle.Present) and (AFieldStyle.OutlineWidth > 0) then
-  begin
-    ring := AFieldStyle.OutlineOffset + AFieldStyle.OutlineWidth;
-    if ring > Result then Result := ring;
-  end;
-  if Result < 0 then Result := 0;
+  Result := TyFieldFrameInset(AFieldStyle);
 end;
 
 function TySpinFrameInsetPx(APainter: TTyPainter; const AFieldStyle: TTyStyleSet): Integer;
-var
-  ring: Integer;
 begin
-  Result := APainter.Scale(AFieldStyle.BorderWidth);
-  if (tpOutline in AFieldStyle.Present) and (AFieldStyle.OutlineWidth > 0) then
-  begin
-    ring := APainter.Scale(AFieldStyle.OutlineOffset) + APainter.Scale(AFieldStyle.OutlineWidth);
-    if ring > Result then Result := ring;
-  end;
-  if Result < 0 then Result := 0;
+  Result := TyFieldFrameInsetPx(APainter, AFieldStyle);
 end;
 
 function TySpinUpButtonRect(const ALocal: TRect; APPI: Integer; ABtnWDev: Integer = 0): TRect;
