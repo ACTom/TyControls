@@ -195,6 +195,11 @@ type
     procedure Resize; override;
     function GetStyleTypeKey: string; override;
     procedure DoChange;
+    { #335. The text has changed -- typed, pasted, deleted, written from code, read from a form.
+      Runs first, before OnChange and the change handlers, and also while the form is read:
+      the place for a descendant to bring state it derives from the text up to date (LCL's
+      TCustomAbstractGroupedEdit.EditChange), so OnChange already sees it. Empty here. }
+    procedure EditChange; virtual;
     { The one text writer. AByCode=True is a PROGRAMMATIC assignment (the published Text
       setter): the caret parks at the end and Modified comes back False. AByCode=False is a
       write that stands in for a keystroke, which only TTyMaskEdit needs -- it rebuilds the
@@ -946,8 +951,14 @@ end;
 
 // ---- Change notification ----
 
+procedure TTyCustomEdit.EditChange;
+begin
+  // default: nothing derives from the text
+end;
+
 procedure TTyCustomEdit.DoChange;
 begin
+  EditChange;   // #335: before anything that reports the change
   // Suppressed while a composite op (InjectKey-over-selection, Cut, Paste) runs
   // its inner mutators under FSuspendUndo: the inner DeleteSelection /
   // InjectStringAt must NOT fire OnChange — the composite op fires it once at the

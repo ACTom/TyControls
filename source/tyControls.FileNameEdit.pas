@@ -44,9 +44,6 @@ type
     FFileNameChangeLock: Integer;
     procedure SetFileName(const AValue: string);
     procedure SetHideDirectories(AValue: Boolean);
-    { Registered first on the edit's OnChange list: the text the user types is the file name
-      (LCL's EditChange). }
-    procedure HandleTextChange(Sender: TObject);
     { Puts FileName into the text -- its name only under HideDirectories. }
     procedure ShowFileName;
   protected
@@ -63,6 +60,8 @@ type
     { The button's click: OnButtonClick, then the dialog. }
     procedure ButtonClick; override;
     procedure DoFolderChange(Sender: TObject); virtual;
+    { The text the user types is the file name, taken before OnChange runs (LCL's EditChange). }
+    procedure EditChange; override;
     { The file icon, unless an image or a caption is set (then as TTyEditButton draws them). }
     procedure PaintButtonContent(APainter: TTyPainter; const ARect: TRect;
       const AStyle: TTyStyleSet; AInk: TTyColor); override;
@@ -193,7 +192,6 @@ begin
   FDialogOptions := DefaultOpenDialogOptions;
   FFilterIndex := 0;
   FHideDirectories := False;
-  AddHandlerOnChange(@HandleTextChange, True);
 end;
 
 destructor TTyCustomFileNameEdit.Destroy;
@@ -231,8 +229,9 @@ begin
   if FFileName <> '' then ShowFileName;
 end;
 
-procedure TTyCustomFileNameEdit.HandleTextChange(Sender: TObject);
+procedure TTyCustomFileNameEdit.EditChange;
 begin
+  inherited EditChange;
   if FFileNameChangeLock > 0 then Exit;
   Inc(FFileNameChangeLock);
   try

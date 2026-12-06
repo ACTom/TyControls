@@ -22,8 +22,10 @@ type
     FAcceptAs: string;
     FAccepted: string;
     FFolderChanges: Integer;
+    FSeen: TStringList;
     procedure Accept(Sender: TObject; var Value: string);
     procedure CountFolder(Sender: TObject);
+    procedure RecordFileName(Sender: TObject);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -40,6 +42,7 @@ type
     procedure TestTheButtonRunsTheDialog;
     procedure TestOnFolderChangeComesFromTheDialog;
     procedure TestTheDefaultIconGetsTheFieldsInset;
+    procedure TestOnChangeSeesTheFileNameAlready;
   end;
 
   { The file dialogs' OnFolderChange (LCL's TOpenDialog has it). }
@@ -143,6 +146,11 @@ end;
 procedure TFileNameEditTest.CountFolder(Sender: TObject);
 begin
   Inc(FFolderChanges);
+end;
+
+procedure TFileNameEditTest.RecordFileName(Sender: TObject);
+begin
+  FSeen.Add(TTyFileNameEdit(Sender).FileName + '|' + TTyFileNameEdit(Sender).Text);
 end;
 
 function NewFNX(AOwner: TForm): TFNX;
@@ -397,6 +405,31 @@ begin
   e.ButtonCaption := 'X';
   AssertTrue('a caption of its own measures the caption instead',
     e.ButtonRect(96).Right - e.ButtonRect(96).Left <> w);
+end;
+
+{ #335 review: the user's OnChange ran before the edit had taken the text as the file name, so
+  it read the name of one keystroke before. LCL updates FileName first. }
+procedure TFileNameEditTest.TestOnChangeSeesTheFileNameAlready;
+var
+  e: TFNX;
+  i: Integer;
+begin
+  FSeen := TStringList.Create;
+  try
+    e := NewFNX(FForm);
+    e.OnChange := @RecordFileName;
+    e.InjectKey('a');
+    e.InjectKey('b');
+    e.Text := 'c.txt';
+    e.SelectAll;
+    e.InjectKey('d');
+    AssertEquals('one OnChange per change', 4, FSeen.Count);
+    for i := 0 to FSeen.Count - 1 do
+      AssertEquals('OnChange #' + IntToStr(i) + ': FileName is the text already',
+        Copy(FSeen[i], Pos('|', FSeen[i]) + 1, MaxInt), Copy(FSeen[i], 1, Pos('|', FSeen[i]) - 1));
+  finally
+    FreeAndNil(FSeen);
+  end;
 end;
 
 procedure TFileNameEditTest.TestOnFolderChangeComesFromTheDialog;
