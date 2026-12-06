@@ -39,6 +39,7 @@ uses
   tyControls.CheckComboBox, tyControls.ColorBox, tyControls.OfficeComboBox, tyControls.Grid,
   tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
   tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
+  tyControls.EditButton,
   test.customclasses;
 
 type
@@ -52,6 +53,7 @@ type
     procedure TestNoDeclaredPropertyEditorIsUnregistered;
     procedure TestEditorsSitOnTheCustomClass;
     procedure TestNeverStoredPropertiesHideOnTheCustomClass;
+    procedure TestEveryImageNameAndIndexHasItsEditor;
   end;
 
 implementation
@@ -601,6 +603,58 @@ begin
   end;
 end;
 
+{ #334 review: the edit button's ImageName / ImageIndex had no editor -- only the glyph buttons'
+  were registered -- so the inspector showed a bare edit box where every other control lists the
+  list's names and pictures. Every palette class that publishes the pair has to be covered by a
+  registration on itself or an ancestor (the IDE matches by InheritsFrom). }
+procedure TDesignEditorsTest.TestEveryImageNameAndIndexHasItsEditor;
+var
+  regs, pop, gaps: TStringList;
+  i, j: Integer;
+  ty, base, prop, ed: string;
+  cls, bcls: TClass;
+  found: Boolean;
+
+  procedure Check(const AProp, AEditor: string);
+  var
+    k: Integer;
+  begin
+    if GetPropInfo(cls, AProp) = nil then Exit;
+    found := False;
+    for k := 0 to regs.Count - 1 do
+    begin
+      if not SplitEditorRegistration(regs[k], ty, base, prop, ed) then Continue;
+      if not SameText(Squeezed(prop), '''' + AProp + '''') and not SameText(Squeezed(prop), AProp)
+      then Continue;
+      if not SameText(Squeezed(ed), AEditor) then Continue;
+      bcls := GetClass(Squeezed(base));
+      if (bcls <> nil) and cls.InheritsFrom(bcls) then begin found := True; Break; end;
+    end;
+    if not found then gaps.Add(cls.ClassName + '.' + AProp);
+  end;
+
+begin
+  regs := Registrations;
+  pop := RegisteredPopulation;
+  gaps := TStringList.Create;
+  try
+    for i := 0 to pop.Count - 1 do
+    begin
+      cls := TClass(pop.Objects[i]);
+      if cls = nil then Continue;
+      Check('ImageName', 'TTyImageNamePropertyEditor');
+      Check('ImageIndex', 'TTyImageIndexPropertyEditor');
+    end;
+    j := gaps.Count;
+    AssertEquals('palette classes whose ImageName / ImageIndex no editor covers:' + LineEnding +
+      gaps.Text, 0, j);
+  finally
+    gaps.Free;
+    pop.Free;
+    regs.Free;
+  end;
+end;
+
 initialization
   { Name -> class, so a base parsed out of the registrations can be resolved. Not the list under
     test: TestEveryRegistrationTargetsARealProperty fails (with the name) when it falls behind
@@ -610,6 +664,7 @@ initialization
     TTyGraphicControl, TTyCustomControl, TTyComponent, TTyStyleController, TTyForm,
     TTyFrame,
     TTyFormSurface, TTyPopupMenu, TTyPopover, TTyIconFont, TTyCharImage, TTyGlyphButtonBase,
+    TTyCustomEditButton,
     TTyRibbonPage, TTyCustomFileDialog, TTyFilterComboBox, TTySelectPathDialog,
     TTyShellComboBox, TTyShellListView, TTyShellTreeView,
     { 4.0: property editors registered on the custom classes, LCL style. }

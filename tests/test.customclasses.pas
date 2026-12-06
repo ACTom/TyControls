@@ -61,6 +61,9 @@ type
 function CustomClassesSplit: TStrings;
 function PublishedNames(AClass: TClass): TStringList;
 function LclRootOf(AClass: TClass): TClass;
+{ The registered (palette) classes plus the stream-only ones, sorted, Objects[] the class; the
+  caller frees it. Shared with test.designeditors. }
+function RegisteredPopulation: TStringList;
 
 implementation
 
