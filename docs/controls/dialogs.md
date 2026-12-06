@@ -413,7 +413,7 @@ if TySelectDirectory('选择输出目录', 'C:\Users', dir) then
 然后才是各个盘 —— 和文件对话框用同样的名字、同样的图标(4.0;之前只有盘符)。常用文件夹里面的文件夹显示在它下面,
 而不是盘符底下那条长路径上。窗体的 `TopPlaces` 是虚方法,后代可以换成自己的位置。
 
-**组件 `TTySelectPathDialog`**:`Caption`、`Root`、`Directory`(进出两用:先设好就预选,确定后是选中的文件夹),外加和 LCL `TSelectDirectoryDialog` 一样的 `Options: TOpenOptions`(默认 `[]`)和 `OnHelpClicked`。`BuildForm` 返回 `Execute` 要显示的窗体(不显示,调用方释放)。
+**组件 `TTySelectPathDialog`**:`Caption`、`Root`、`Directory`(进出两用:先设好就预选,确定后是选中的文件夹),外加和 LCL `TSelectDirectoryDialog` 一样的 `Options: TOpenOptions`(默认 `[]`)和 `OnHelpClicked`。`ShowHidden`(默认 `True`,4.0 新增)决定目录树列不列出隐藏的文件夹;设为 `False` 就不列,[TTyDirectoryEdit](directoryedit.md) 的 `ShowHidden` 用的就是它。`BuildForm` 返回 `Execute` 要显示的窗体(不显示,调用方释放)。
 
 `Options` 里 LCL 的 25 个选项:
 
@@ -425,8 +425,8 @@ if TySelectDirectory('选择输出目录', 'C:\Users', dir) then
 | | `ofNoReadOnlyReturn` | 选中的文件夹不可写就报错、不关。 |
 | | `ofShowHelp` | 按钮栏多一个「帮助」,点了触发 `OnHelpClicked`。 |
 | | `ofNoResolveLinks` | 没有它时,确定后 `Directory` 里的符号链接换成实际路径(同 LCL;只在 Linux / macOS 上有区别)。 |
-| 不起作用 | `ofForceShowHidden` | 目录树本来就列出隐藏的文件夹。 |
-| | `ofEnableSizing`、`ofViewDetail` | 总能缩放;没有别的视图。 |
+| | `ofForceShowHidden` | 列出隐藏的文件夹,`ShowHidden` 为 `False` 时也列。 |
+| 不起作用 | `ofEnableSizing`、`ofViewDetail` | 总能缩放;没有别的视图。 |
 | | `ofReadOnly`、`ofHideReadOnly`、`ofNoValidate`、`ofShareAware`、`ofNoTestFileCreate`、`ofNoNetworkButton`、`ofNoLongNames`、`ofOldStyleDialog`、`ofNoDereferenceLinks`、`ofDontAddToRecent` | Windows 文件对话框的遗留,见 [文件对话框](filedialog.md#options)。 |
 | 不适用 | `ofNoChangeDir` | 这个对话框没有 `InitialDir`,`Directory` 本来就是进出两用。 |
 | | `ofOverwritePrompt` | 选文件夹不会覆盖什么。 |

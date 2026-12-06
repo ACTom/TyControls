@@ -60,6 +60,7 @@ uses
   tyControls.ComboBoxEx,
   tyControls.EditButton,
   tyControls.FileNameEdit,
+  tyControls.DirectoryEdit,
   tyControls.ComboEdit,
   tyControls.Component,
   tyControls.ControlBar,
@@ -356,6 +357,8 @@ begin
   Reg(TTyEditButton);
   Reg(TTyCustomFileNameEdit);
   Reg(TTyFileNameEdit);
+  Reg(TTyCustomDirectoryEdit);
+  Reg(TTyDirectoryEdit);
   Reg(TTyCustomComboEdit);
   Reg(TTyComboEdit);
   Reg(TTyComponent);

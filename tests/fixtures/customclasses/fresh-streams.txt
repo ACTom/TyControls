@@ -478,6 +478,13 @@
     Step =  1.0000000000000000E+000
     ValueFormat = '%.0f'
   end
+# TTyDirectoryEdit
+    Left = 0
+    Height = 28
+    Top = 0
+    Width = 140
+    TabOrder = 0
+  end
 # TTyDivider
     Left = 0
     Height = 24

@@ -143,6 +143,14 @@ msgstr "选择一个文件…"
 msgid "Text files|*.txt|All files|*.*"
 msgstr "文本文件|*.txt|所有文件|*.*"
 
+#: tmainform.l34.caption
+msgid "Folder (TTyDirectoryEdit):"
+msgstr "文件夹（TTyDirectoryEdit）："
+
+#: tmainform.fdirectory.texthint
+msgid "Choose a folder…"
+msgstr "选择一个文件夹…"
+
 #: tmainform.fecho.caption
 msgid "Clamped value = 42.00"
 msgstr "限幅值 = 42.00"

@@ -471,6 +471,21 @@ object MainForm: TMainForm
     TextHint = 'Choose a file…'
     OnChange = FileNameChange
   end
+  object L34: TTyLabel
+    Left = 410
+    Height = 20
+    Top = 892
+    Width = 260
+    Caption = 'Folder (TTyDirectoryEdit):'
+  end
+  object FDirectory: TTyDirectoryEdit
+    Left = 410
+    Height = 28
+    Top = 916
+    Width = 200
+    TextHint = 'Choose a folder…'
+    OnChange = DirectoryChange
+  end
   object FEcho: TTyLabel
     Left = 24
     Height = 20

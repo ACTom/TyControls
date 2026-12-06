@@ -62,6 +62,7 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | [TTyURLEdit](urledit.md) | URL 编辑框（尾部"打开"按钮，默认浏览器打开） |
 | [TTyEditButton](editbutton.md) | 带按钮的编辑框（对应 LCL 的 TEditButton，按钮在边框内，可放左侧或右侧） |
 | [TTyFileNameEdit](filenameedit.md) | 选择文件的编辑框（对应 LCL 的 TFileNameEdit，弹出主题化的文件对话框） |
+| [TTyDirectoryEdit](directoryedit.md) | 选择文件夹的编辑框（对应 LCL 的 TDirectoryEdit，弹出主题化的文件夹选择器） |
 | [TTyComboEdit](comboedit.md) | 带下拉箭头的编辑按钮（TTyEditButton 派生，OnDropDown 弹任意 popup，组合式基座） |
 | [TTyTrackEdit](trackedit.md) | 数值编辑框 + 内嵌迷你滑块（拖动设值，NumericEdit 派生） |
 | [TTyCalculator](calculator.md) | 四则运算计算器（显示 + 5×4 键盘阵，可键盘输入；供下拉复用） |

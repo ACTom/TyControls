@@ -8,7 +8,7 @@ uses
   tyControls.ImageCollection, tyControls.ShellIcons, tyControls.ShellPlaces,
   tyControls.Controller;
 
-function TySubdirectories(const APath: string): TStringArray;
+function TySubdirectories(const APath: string; AShowHidden: Boolean = True): TStringArray;
 function TyPathHasSubdir(const APath: string): Boolean;
 function TyDriveRoots: TStringArray;
 
@@ -46,6 +46,7 @@ type
     FIcons: TTyVirtualImageList;        // owned by the form: what the tree draws from
     FNewBtn: TTyButton;    // "New Folder" action button; enabled only when a node is selected
     FOptions: TOpenOptions;
+    FShowHidden: Boolean;
     procedure BuildIcons;
     // Reveal APath in the tree (expand roots->leaf lazily) and return its node, or the
     // deepest reachable one; nil if no root is a prefix. Best-effort (visual feedback only).
@@ -113,6 +114,9 @@ type
     property  Root: string read FRoot write FRoot;
     { LCL's TOpenOptions as a folder picker reads them; see TySelectPathCheck. }
     property  Options: TOpenOptions read FOptions write FOptions;
+    { #336. Hidden folders are listed (True, as the picker always did), or left out. Set it
+      before Directory: a folder's children are read when it is first opened. }
+    property  ShowHidden: Boolean read FShowHidden write FShowHidden;
   end;
 
 { Construct-only builder: create + configure + populate roots + size. No ShowModal. }
@@ -128,9 +132,11 @@ type
     FOnClose: TCloseEvent;
     FOnCanClose: TCloseQueryEvent;
     FOptions: TOpenOptions;
+    FShowHidden: Boolean;
     FOnHelpClicked: TNotifyEvent;
     procedure FormHelpClick(Sender: TObject);
   public
+    constructor Create(AOwner: TComponent); override;
     { The form Execute shows -- roots, the pre-selected Directory, Options, Help under
       ofShowHelp, the three events forwarded -- without showing it. The caller frees it. }
     function BuildForm: TTySelectPathForm;
@@ -152,11 +158,14 @@ type
     property Options: TOpenOptions read FOptions write FOptions default [];
     { The Help button (shown with ofShowHelp) was clicked. Sender is this component. }
     property OnHelpClicked: TNotifyEvent read FOnHelpClicked write FOnHelpClicked;
+    { #336. Hidden folders are listed (the default, as the picker always did) or left out;
+      ofForceShowHidden in Options lists them either way. }
+    property ShowHidden: Boolean read FShowHidden write FShowHidden default True;
   end;
 
 implementation
 
-function TySubdirectories(const APath: string): TStringArray;
+function TySubdirectories(const APath: string; AShowHidden: Boolean = True): TStringArray;
 var
   entries: TTyFsEntryArray;
   list: TStringList;
@@ -164,9 +173,13 @@ var
 begin
   Result := nil;
   { Delegate the enumeration to the shell FileSystem unit (UTF8-correct, one code
-    path) but keep this helper's own contract: subdirectory NAMES, hidden included,
-    case-insensitively sorted. fotFolders drops files; fotHidden keeps hidden dirs. }
-  entries := TyFsReadDirectory(APath, '*', [fotFolders, fotHidden]);
+    path) but keep this helper's own contract: subdirectory NAMES, case-insensitively
+    sorted. fotFolders drops files; fotHidden keeps hidden dirs -- unless AShowHidden is
+    False (#336: TTyDirectoryEdit.ShowHidden). }
+  if AShowHidden then
+    entries := TyFsReadDirectory(APath, '*', [fotFolders, fotHidden])
+  else
+    entries := TyFsReadDirectory(APath, '*', [fotFolders]);
   list := TStringList.Create;
   try
     list.CaseSensitive := False;
@@ -244,6 +257,7 @@ begin
   Constraints.MinHeight := Px(320);
   FPaths := TStringList.Create;
   FCaptions := TStringList.Create;
+  FShowHidden := True;
   BuildIcons;
   FTree := TTyTreeView.Create(Self);
   FTree.Parent := Self;
@@ -415,7 +429,7 @@ procedure TTySelectPathForm.PopulateChildren(Node: PTyTreeNode);
 var subs: TStringArray; i: Integer; base: string;
 begin
   base := IncludeTrailingPathDelimiter(NodePath(Node));
-  subs := TySubdirectories(NodePath(Node));
+  subs := TySubdirectories(NodePath(Node), FShowHidden);
   for i := 0 to High(subs) do
     AddPathNode(Node, base + subs[i]);
 end;
@@ -737,11 +751,19 @@ end;
 
 { TTySelectPathDialog }
 
+constructor TTySelectPathDialog.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FShowHidden := True;
+end;
+
 function TTySelectPathDialog.BuildForm: TTySelectPathForm;
 var btn: TTyButton;
 begin
   Result := TyBuildSelectPathDialog(FCaption, FRoot);
   Result.Options := FOptions;
+  { Before Directory: revealing it reads the folders on the way. }
+  Result.ShowHidden := FShowHidden or (ofForceShowHidden in FOptions);
   Result.Directory := FDirectory;              // pre-select the current directory (in)
   if ofShowHelp in FOptions then
   begin

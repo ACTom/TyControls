@@ -1,6 +1,6 @@
 # TyControls
 
-Lazarus 自绘控件库。203 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
+Lazarus 自绘控件库。204 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
 
 > **English:** [README.en.md](README.en.md) · **更新日志:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -36,7 +36,7 @@ Lazarus 自绘控件库。203 个控件全部由 BGRABitmap 绘制,外观由 `.t
 
 ## 特性
 
-- **203 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、20 个自绘对话框、22 个数据感知控件,一套配齐
+- **204 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、20 个自绘对话框、22 个数据感知控件,一套配齐
 - **数据感知控件**:单独的 `tycontrols_db` 包,22 个控件绑上 `TDataSource` 的字段就能用,其中数据表格 `TTyDBGrid` 的行为照 LCL `TDBGrid`
 - **属性表格**:`TTyPropertyGrid` 在程序运行时列出任意对象的 published 属性,改了直接写回,可多选、按名字过滤、分类显示
 - **终端**:`TTyTerminalView` 照 xterm.js 解析输出、编码按键;示例里接上 ConPTY / PTY 就是一个能用的 shell 窗口
@@ -84,7 +84,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 
 ## 控件清单
 
-203 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
+204 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
 
 ### 核心 · `TyControls`(2)
 
@@ -118,7 +118,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyTag` | 可关闭的标签胶囊 |
 | `TTyBadge` | 数字 / 圆点角标,可吸附到任意控件 |
 
-### 文本与数值输入 · `TyControls Edits`(20)
+### 文本与数值输入 · `TyControls Edits`(21)
 
 | 控件 | 说明 |
 |---|---|
@@ -136,6 +136,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyURLEdit` | 网址输入框,尾部带打开按钮 |
 | `TTyEditButton` | 输入框里带一个按钮,常见的「…」选择框,按钮可在左侧或右侧 |
 | `TTyFileNameEdit` | 选择文件的输入框,按钮弹出主题化的打开 / 保存对话框 |
+| `TTyDirectoryEdit` | 选择文件夹的输入框,按钮弹出主题化的文件夹选择器 |
 | `TTyComboEdit` | 文本框 + 下拉箭头,下拉内容自定义 |
 | `TTyTrackEdit` | 内嵌滑块的数值输入框 |
 | `TTyCalcEdit` | 内嵌计算器的输入框 |
@@ -472,7 +473,7 @@ CharImage1.GlyphName := 'house';
 | [htmllabel](examples/classic/htmllabel/) | `TTyHtmlLabel`:行内标记与链接、换行、AutoSize |
 | [icons](examples/classic/icons/) | 图标与图片:图标字体、内置 Lucide 图标、图像列表、`TTyImage` 的缩放方式 |
 | [imageview](examples/classic/imageview/) | `TTyImageView`:平移缩放、适应窗口、无损滤镜 |
-| [inputs](examples/classic/inputs/) | 富输入控件:数值、货币、掩码、网址、带按钮的输入框、选择文件、滑块输入、颜色字体选择、各种下拉和列表、名值编辑器 |
+| [inputs](examples/classic/inputs/) | 富输入控件:数值、货币、掩码、网址、带按钮的输入框、选择文件和文件夹、滑块输入、颜色字体选择、各种下拉和列表、名值编辑器 |
 | [label](examples/classic/label/) | `TTyLabel`:对齐、透明、AutoSize、自动换行、垂直位置、助记符 |
 | [labels](examples/classic/labels/) | 链接标签、投影标签、发光标签 |
 | [listbox](examples/classic/listbox/) | `TTyListBox`:多选、排序、行高、程序选择与滚动 |

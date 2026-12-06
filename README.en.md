@@ -1,6 +1,6 @@
 # TyControls
 
-A custom-drawn component library for Lazarus. All 203 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
+A custom-drawn component library for Lazarus. All 204 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
 
 > **中文:** [README.md](README.md) · **Changelog:** [CHANGELOG.en.md](CHANGELOG.en.md)
 
@@ -36,7 +36,7 @@ Every example, every tab page, in light and dark: see the [gallery](docs/gallery
 
 ## Features
 
-- **203 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
+- **204 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
 - **Data-aware controls**: a separate package, `tycontrols_db`, with 22 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
 - **Property grid**: `TTyPropertyGrid` lists any object's published properties at run time and writes edits straight back, with multiselect, a name filter and categories
 - **Terminal**: `TTyTerminalView` parses output and encodes keys after xterm.js; in the example, hooked up to ConPTY / a PTY, it is a working shell window
@@ -84,7 +84,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 
 ## Control list
 
-203 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
+204 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
 
 ### Core · `TyControls` (2)
 
@@ -118,7 +118,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyTag` | Closable tag pill |
 | `TTyBadge` | Numeric / dot badge that can attach to any control |
 
-### Text & numeric input · `TyControls Edits` (20)
+### Text & numeric input · `TyControls Edits` (21)
 
 | Control | Description |
 |---|---|
@@ -136,6 +136,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyURLEdit` | URL field with a trailing open button |
 | `TTyEditButton` | Edit with a button inside it, the usual "…" picker; the button on the left or the right |
 | `TTyFileNameEdit` | File name edit whose button opens the themed open / save dialog |
+| `TTyDirectoryEdit` | Folder edit whose button opens the themed folder picker |
 | `TTyComboEdit` | Edit plus a dropdown arrow; you decide what drops down |
 | `TTyTrackEdit` | Numeric field with an inline slider |
 | `TTyCalcEdit` | Field with an inline calculator |
@@ -472,7 +473,7 @@ The repository also has a theme editor, `tools/themebuilder`: the preview follow
 | [htmllabel](examples/classic/htmllabel/) | `TTyHtmlLabel`: inline markup and links, word wrap, AutoSize |
 | [icons](examples/classic/icons/) | Icons and images: icon fonts, the bundled Lucide icons, image lists, `TTyImage` scaling modes |
 | [imageview](examples/classic/imageview/) | `TTyImageView`: pan and zoom, fit to window, non-destructive filters |
-| [inputs](examples/classic/inputs/) | Rich inputs: numeric, currency, masked, URL, edit with a button, file name, slider field, colour and font pickers, assorted dropdowns and lists, a value list editor |
+| [inputs](examples/classic/inputs/) | Rich inputs: numeric, currency, masked, URL, edit with a button, file and folder name, slider field, colour and font pickers, assorted dropdowns and lists, a value list editor |
 | [label](examples/classic/label/) | `TTyLabel`: alignment, transparency, AutoSize, word wrap, vertical layout, mnemonics |
 | [labels](examples/classic/labels/) | Link, shadow and glow labels |
 | [listbox](examples/classic/listbox/) | `TTyListBox`: multiselect, sorting, row height, selecting and scrolling from code |
