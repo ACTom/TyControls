@@ -33,8 +33,8 @@ type
     FFileName: string;
     FDialogFiles: TStrings;
     FDialogKind: TTyDialogKind;
-    FDialogTitle: string;
-    FFilter: string;
+    FDialogTitle: TTranslateString;
+    FFilter: TTranslateString;
     FFilterIndex: Integer;
     FDefaultExt: string;
     FHideDirectories: Boolean;
@@ -73,10 +73,12 @@ type
     property OnAcceptFileName: TTyAcceptFileNameEvent read FOnAcceptFileName write FOnAcceptFileName;
     property OnFolderChange: TNotifyEvent read FOnFolderChange write FOnFolderChange;
     property DialogKind: TTyDialogKind read FDialogKind write FDialogKind default dkOpen;
-    property DialogTitle: string read FDialogTitle write FDialogTitle;
+    { The title and the filter are prose the user reads ("Images (*.png)|*.png"), so LCL's
+      translator reaches them: TTranslateString, which it requires. }
+    property DialogTitle: TTranslateString read FDialogTitle write FDialogTitle;
     property DialogOptions: TOpenOptions read FDialogOptions write FDialogOptions
       default DefaultOpenDialogOptions;
-    property Filter: string read FFilter write FFilter;
+    property Filter: TTranslateString read FFilter write FFilter;
     property FilterIndex: Integer read FFilterIndex write FFilterIndex default 0;
     property DefaultExt: string read FDefaultExt write FDefaultExt;
     { The text shows the file's name only; FileName keeps the whole path. }

@@ -19,7 +19,7 @@ type
     with ''. The button shows a folder icon unless it is given an image or a caption. }
   TTyCustomDirectoryEdit = class(TTyCustomEditButton)
   private
-    FDialogTitle: string;
+    FDialogTitle: TTranslateString;
     FRootDir: string;
     FOnAcceptDir: TTyAcceptFileNameEvent;
     FShowHidden: Boolean;
@@ -48,7 +48,8 @@ type
     { Where the picker starts when Directory is not an existing folder. }
     property RootDir: string read FRootDir write FRootDir;
     property OnAcceptDirectory: TTyAcceptFileNameEvent read FOnAcceptDir write FOnAcceptDir;
-    property DialogTitle: string read FDialogTitle write FDialogTitle;
+    { TTranslateString: LCL's translator reaches it. }
+    property DialogTitle: TTranslateString read FDialogTitle write FDialogTitle;
     property DialogOptions: TOpenOptions read FDialogOptions write FDialogOptions
       default DefaultOpenDialogOptions;
     { Hidden folders are listed in the picker (also with ofForceShowHidden in DialogOptions). }

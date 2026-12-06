@@ -21,6 +21,7 @@ uses
   Classes, SysUtils, TypInfo, StrUtils, LCLType, Forms, Controls, fpcunit, testregistry,
   LResources, Translations, LCLTranslator,
   tyControls.Alert, tyControls.Dialogs, tyControls.Dialogs.About, tyControls.CoolBar,
+  tyControls.FileNameEdit, tyControls.DirectoryEdit,
   test.designregistry;
 
 type
@@ -28,6 +29,7 @@ type
   published
     procedure TestEveryProsePropertyIsTranslatable;
     procedure TestAProsePropertyReallyTranslates;
+    procedure TestTheFileAndFolderEditsTranslate;
   end;
 
 implementation
@@ -227,6 +229,56 @@ begin
     AssertEquals('About release notes', 'ABOUT DETAIL', about.ReleaseNotes);
     AssertEquals('About credits', 'ABOUT DETAIL', about.Credits);
     AssertEquals('About license text', 'ABOUT DETAIL', about.LicenseText);
+  finally
+    LRSTranslator := old;
+    tr.Free;
+    form.Free;
+    ss.Free;
+  end;
+end;
+
+{ #335 / #336: the file and folder edits hand their dialog a title and (the file edit) a filter the
+  user reads -- "Open picture", "Images (*.png)|*.png". The name guard above sees the titles; the
+  filter's name says nothing, so it is held here, through the translator itself. Declared plain
+  `string`, all three stayed English in a translated UI. }
+procedure TTranslatableTest.TestTheFileAndFolderEditsTranslate;
+const
+  PO =
+    'msgid ""' + LineEnding +
+    'msgstr "Content-Type: text/plain; charset=UTF-8\n"' + LineEnding + LineEnding +
+    '#: test.title' + LineEnding + 'msgid "Open picture"' + LineEnding +
+    'msgstr "OPEN PICTURE"' + LineEnding + LineEnding +
+    '#: test.filter' + LineEnding + 'msgid "Images (*.png)|*.png"' + LineEnding +
+    'msgstr "IMAGES (*.png)|*.png"' + LineEnding + LineEnding +
+    '#: test.folder' + LineEnding + 'msgid "Choose a folder"' + LineEnding +
+    'msgstr "CHOOSE A FOLDER"' + LineEnding;
+var
+  form: TForm;
+  fe: TTyFileNameEdit;
+  de: TTyDirectoryEdit;
+  ss: TStringStream;
+  tr: TPOTranslator;
+  old: TAbstractTranslator;
+begin
+  form := TForm.CreateNew(nil);
+  ss := TStringStream.Create(PO);
+  tr := TPOTranslator.Create(TPOFile.Create(ss, True));
+  old := LRSTranslator;
+  LRSTranslator := tr;
+  try
+    fe := TTyFileNameEdit.Create(form);
+    fe.Name := 'FileEdit1';
+    fe.Parent := form;
+    fe.DialogTitle := 'Open picture';
+    fe.Filter := 'Images (*.png)|*.png';
+    de := TTyDirectoryEdit.Create(form);
+    de.Name := 'DirEdit1';
+    de.Parent := form;
+    de.DialogTitle := 'Choose a folder';
+    tr.UpdateTranslation(form);
+    AssertEquals('the file edit''s dialog title', 'OPEN PICTURE', fe.DialogTitle);
+    AssertEquals('the file edit''s filter', 'IMAGES (*.png)|*.png', fe.Filter);
+    AssertEquals('the folder edit''s dialog title', 'CHOOSE A FOLDER', de.DialogTitle);
   finally
     LRSTranslator := old;
     tr.Free;
