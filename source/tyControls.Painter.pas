@@ -942,6 +942,17 @@ function TyWrapTextToWidth(const AText, AFontName: string;
   TyWrapTextCJK breaks on (each such glyph is its own wrap atom); exported so other wrap
   implementations (TTyMemo's visual-row builder) break at the same codepoints. }
 function TyIsCJKCodepoint(AValue: Cardinal): Boolean;
+{ #339: kinsoku, the rule Chinese and Japanese typesetting keep at the edges of a line, as CSS
+  `line-break: normal` has it. A line never begins with a codepoint TyNoBreakBefore holds
+  (closing brackets and quotes, the stops and commas, the middle dot, the iteration marks, the
+  ellipses) and never ends with one TyNoBreakAfter holds (opening brackets and quotes).
+  TyKinsokuAllowsBreak asks both of a break between APrev and ANext, and keeps a doubled dash
+  together. Only CJK and fullwidth punctuation and the curly quotes are
+  in the sets: ASCII punctuation already travels with the Latin word it follows. All three
+  wrappers -- TyWrapTextCJK, TTyMemo's visual rows, TTyHtmlLabel -- break by it. }
+function TyNoBreakBefore(ACodepoint: Cardinal): Boolean;
+function TyNoBreakAfter(ACodepoint: Cardinal): Boolean;
+function TyKinsokuAllowsBreak(APrev, ANext: Cardinal): Boolean;
 { Split AText on the line breaks the author wrote — CR, LF and CRLF alike — keeping a blank
   line between paragraphs as content and never returning nothing (an empty caption is one
   empty line, so it still measures as one line tall).
@@ -1541,7 +1552,7 @@ var
   cur, buf: string;
   bufSpaceBefore, pendingSpace, firstAtom: Boolean;
   i, cpLen: Integer;
-  cp: Cardinal;
+  cp, prevCP: Cardinal;
   s: string;
 
   { Decode one UTF-8 codepoint at 1-based p; returns its byte length. Malformed
@@ -1567,8 +1578,9 @@ var
     Result := TyIsCJKCodepoint(AValue);
   end;
 
-  { Greedily append one atom (a western word or a single CJK glyph) to the
-    current line, starting a new line when it would overflow AMaxWidthPx. }
+  { Greedily append one atom (a western word, or a single CJK glyph with any punctuation
+    kinsoku binds to it) to the current line, starting a new line when it would overflow
+    AMaxWidthPx. }
   procedure PlaceAtom(const AAtom: string; ASpaceBefore: Boolean);
   var t: string;
   begin
@@ -1610,6 +1622,7 @@ begin
   bufSpaceBefore := False;
   pendingSpace := False;
   firstAtom := True;
+  prevCP := 0;
   i := 1;
   while i <= Length(AText) do
   begin
@@ -1621,20 +1634,21 @@ begin
       FlushBuf;
       pendingSpace := True;
     end
-    else if IsCJKChar(cp) then                   // each CJK glyph is its own atom
+    else
     begin
-      FlushBuf;
-      PlaceAtom(s, pendingSpace and not firstAtom);
-      pendingSpace := False;
-      firstAtom := False;
-    end
-    else                                         // grow the current western word
-    begin
+      { The atom being built ends where a break may fall: beside a CJK glyph (each is its own
+        atom), but not before a closing mark or after an opening one (#339) -- there the mark
+        joins the glyph beside it, and the two go to the next line together. Between two
+        western letters there is no break: the word grows. }
+      if (buf <> '') and (IsCJKChar(prevCP) or IsCJKChar(cp)) and
+        TyKinsokuAllowsBreak(prevCP, cp) then
+        FlushBuf;
       if buf = '' then
         bufSpaceBefore := pendingSpace and not firstAtom;
       buf := buf + s;
       pendingSpace := False;
       firstAtom := False;
+      prevCP := cp;
     end;
   end;
   FlushBuf;
@@ -1682,6 +1696,46 @@ begin
     ((AValue >= $FF00) and (AValue <= $FF60)) or   // fullwidth forms
     ((AValue >= $FFE0) and (AValue <= $FFE6)) or   // fullwidth signs
     ((AValue >= $20000) and (AValue <= $2FA1F));   // CJK Ext B-F (SMP)
+end;
+
+function TyNoBreakBefore(ACodepoint: Cardinal): Boolean;
+begin
+  case ACodepoint of
+    $2019, $201D,                          // ’ ”
+    $2025, $2026,                          // ‥ …
+    $3001, $3002,                          // 、 。
+    $3005, $303B,                          // 々 〻
+    $3009, $300B, $300D, $300F, $3011,     // 〉 》 」 』 】
+    $3015, $3017, $3019, $301B, $301E, $301F, // 〕 〗 〙 〛 〞 〟
+    $309D, $309E, $30FB, $30FD, $30FE,     // ゝ ゞ ・ ヽ ヾ
+    $FE50, $FE51, $FE52, $FE54, $FE55, $FE56, $FE57, // small , 、 . ; : ? !
+    $FF01, $FF09, $FF0C, $FF0E, $FF1A, $FF1B, $FF1F, // ！ ） ， ． ： ； ？
+    $FF3D, $FF5D, $FF60, $FF61, $FF63, $FF64: // ］ ｝ ｠ ｡ ｣ ､
+      Result := True;
+  else
+    Result := False;
+  end;
+end;
+
+function TyNoBreakAfter(ACodepoint: Cardinal): Boolean;
+begin
+  case ACodepoint of
+    $2018, $201C,                          // ‘ “
+    $3008, $300A, $300C, $300E, $3010,     // 〈 《 「 『 【
+    $3014, $3016, $3018, $301A, $301D,     // 〔 〖 〘 〚 〝
+    $FF08, $FF3B, $FF5B, $FF5F, $FF62:     // （ ［ ｛ ｟ ｢
+      Result := True;
+  else
+    Result := False;
+  end;
+end;
+
+function TyKinsokuAllowsBreak(APrev, ANext: Cardinal): Boolean;
+begin
+  { An ellipsis never begins a line (TyNoBreakBefore), so a pair of them stays together by
+    that alone; a dash may, but not halfway through a doubled one (——). }
+  Result := not TyNoBreakBefore(ANext) and not TyNoBreakAfter(APrev) and
+    not ((APrev = $2014) and (ANext = $2014));
 end;
 
 procedure TyWrapTextCJK(const AText: string; AMaxWidthPx: Integer;

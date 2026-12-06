@@ -59,6 +59,7 @@ type
     procedure TestSingleFlipScrollbarRangeCoversAllRows; // (e)
     procedure TestFirstCreationScrollbarRangeCoversAllRows; // (e2)
     procedure TestWrapBreaksAtCJKNotEarlySpace;        // (f)
+    procedure TestWrapKeepsCJKPunctuationOffTheEdges;  // (g) #339
   end;
 
 implementation
@@ -582,6 +583,66 @@ begin
   AssertTrue('scenario 2 needs at least one row', Length(Rows) > 0);
   AssertEquals('break lands before the Latin word (after the last CJK), not inside it',
     6, Rows[0].EndCol);
+end;
+
+procedure TTyMemoWrapTest.TestWrapKeepsCJKPunctuationOffTheEdges;
+// #339: a closing punctuation mark never begins a row and an opening bracket never ends one
+// (kinsoku, as CSS line-break: normal has it). Where the fit falls on such a spot, the glyph
+// before the mark goes down with it. Widths are measured, so the test is font-independent.
+var
+  Line: string;
+  W: TTyIntArray;
+  Rows: TTyVisualRowArray;
+begin
+  SetUpMemo('TyMemo { background:#101010; color:#F0F0F0; padding:0px; font-size:14px; }', 300, 120);
+  FMemo.ProbeSetWordWrap(True);
+
+  // (1) the fit falls right before a full stop: the stop does not start the next row.
+  Line := '一二三四五。六七八';
+  LoadLines([Line]);
+  W := FMemo.ProbeMeasureLineWidths(Line, 96);
+  Rows := FMemo.ProbeBuildVisualRows(W[5], 96);      // exactly five glyphs fit
+  AssertTrue('two rows at least', Length(Rows) > 1);
+  AssertEquals('the glyph before the stop goes down with it', 4, Rows[0].EndCol);
+  AssertEquals('the next row starts with that glyph', '五', UTF8Copy(Line, Rows[1].StartCol + 1, 1));
+
+  // (2) the fit falls right after an opening bracket: the bracket does not end the row.
+  Line := '一二三四「五六」七';
+  LoadLines([Line]);
+  W := FMemo.ProbeMeasureLineWidths(Line, 96);
+  Rows := FMemo.ProbeBuildVisualRows(W[5], 96);
+  AssertEquals('the bracket goes down with what it opens', 4, Rows[0].EndCol);
+
+  // (3) a Latin word with a stop after it: the break moves back to the space before the word.
+  Line := 'ab LGPL。xyz';
+  LoadLines([Line]);
+  W := FMemo.ProbeMeasureLineWidths(Line, 96);
+  Rows := FMemo.ProbeBuildVisualRows(W[7], 96);      // 'ab LGPL' fits, the stop does not
+  AssertTrue('the stop does not start a row', UTF8Copy(Line, Rows[1].StartCol + 1, 1) <> '。');
+  AssertEquals('the break is at the space', 3, Rows[0].EndCol);
+
+  // (4) one over-long word cut by characters: not right before the stop either.
+  Line := 'abcdefghij。xyz';
+  LoadLines([Line]);
+  W := FMemo.ProbeMeasureLineWidths(Line, 96);
+  Rows := FMemo.ProbeBuildVisualRows(W[10], 96);     // the word fits, the stop does not
+  AssertEquals('the cut moves back a letter, which goes down with the stop', 9, Rows[0].EndCol);
+
+  // (5) an opening curly quote before a Latin word: only ASCII punctuation is a non-word
+  // codepoint, so the quote belongs to the word and the boundary is before it, after the
+  // space. The quote goes down with its word; the rule never leaves it ending a row.
+  Line := 'say ' + #$E2#$80#$9C + 'hello world';
+  LoadLines([Line]);
+  W := FMemo.ProbeMeasureLineWidths(Line, 96);
+  Rows := FMemo.ProbeBuildVisualRows(W[8], 96);      // 'say “hel' fits, the word does not
+  AssertEquals('the quote goes down with its word', 4, Rows[0].EndCol);
+
+  // (6) no such mark at the fit: the row packs to the fit as before.
+  Line := '一二三四五六七八';
+  LoadLines([Line]);
+  W := FMemo.ProbeMeasureLineWidths(Line, 96);
+  Rows := FMemo.ProbeBuildVisualRows(W[5], 96);
+  AssertEquals('plain CJK still breaks at the fit', 5, Rows[0].EndCol);
 end;
 
 initialization
