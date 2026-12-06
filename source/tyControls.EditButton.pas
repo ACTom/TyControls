@@ -661,7 +661,6 @@ end;
 
 procedure TTyCustomEditButton.ImageRefChanged(Sender: TObject);
 begin
-  if ComponentState * [csDestroying] <> [] then Exit;
   ReservesChanged;   // an image coming or going changes the auto width
 end;
 
