@@ -3061,8 +3061,8 @@ var
   EffSize: Integer;
   TextClipRight: Integer;
   HintColor: TTyColor;
-  Reserve, LeadReserve, FrameIn: Integer;
-  StripCorners: TTyCorners;
+  Reserve, LeadReserve: Integer;
+  OldClip: TRect;
 begin
   P := TTyPainter.Create;
   try
@@ -3171,12 +3171,24 @@ begin
         TextClipRight := ContentRect.Right;
         if (tpBorderColor in S.Present) and (S.BorderWidth > 0) then
           TextClipRight := TextClipRight - P.Scale(S.BorderWidth);
-        P.DrawText(
-          Rect(ContentRect.Left - FScrollX, ContentRect.Top,
-               TextClipRight,
-               ContentRect.Bottom),
-          DisplayText, S.FontName, EffSize, S.FontWeight,
-          S.TextColor, taLeftJustify, tlCenter, False);  // clip+scroll, never ellipsize
+        { #338. The scroll moves the text's rectangle left of the text area, and the text is
+          clipped to its rectangle only -- so the glyph the left edge cuts was drawn over the
+          left padding, the border and a leading widget. Held to the text area as well. The
+          painter's layer is in raster pixels (Dev). An unscrolled line starts at the text area
+          and is drawn as it always was. }
+        OldClip := P.Bitmap.ClipRect;
+        P.Bitmap.ClipRect := TRect.Intersect(OldClip,
+          P.Dev(Rect(ContentRect.Left, ContentRect.Top, TextClipRight, ContentRect.Bottom)));
+        try
+          P.DrawText(
+            Rect(ContentRect.Left - FScrollX, ContentRect.Top,
+                 TextClipRight,
+                 ContentRect.Bottom),
+            DisplayText, S.FontName, EffSize, S.FontWeight,
+            S.TextColor, taLeftJustify, tlCenter, False);  // clip+scroll, never ellipsize
+        finally
+          P.Bitmap.ClipRect := OldClip;
+        end;
       end
       else
         P.DrawText(
@@ -3217,27 +3229,8 @@ begin
         Reserve, P.Scale(S.Padding.Top), P.Scale(S.Padding.Bottom)), S);
     // 5. Leading widget (#334: an edit button laid out on the left) in the reserved left zone.
     if LeadReserve > 0 then
-    begin
-      { Scrolled text is drawn from FScrollX left of the text area -- its clip starts there --
-        so its first glyphs would show under the widget: the strip from the frame to the text
-        area gets the field's ground back first. Only then: unscrolled text starts at the text
-        area. }
-      if (FScrollX > 0) and (tpBackground in S.Present) then
-      begin
-        FrameIn := TyFieldFrameInsetPx(P, S);
-        TyFrameStyle(S, StripCorners);
-        StripCorners.TL := StripCorners.TL - TyFieldFrameInset(S);
-        StripCorners.BL := StripCorners.BL - TyFieldFrameInset(S);
-        if StripCorners.TL < 0 then StripCorners.TL := 0;
-        if StripCorners.BL < 0 then StripCorners.BL := 0;
-        StripCorners.TR := 0;
-        StripCorners.BR := 0;
-        P.FillBackground(Rect(FrameIn, FrameIn, ContentRect.Left,
-          (ARect.Bottom - ARect.Top) - FrameIn), S.Background, StripCorners);
-      end;
       PaintLeading(P, TyLeadingZone(Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top),
         LeadReserve, P.Scale(S.Padding.Top), P.Scale(S.Padding.Bottom)), S);
-    end;
 
     P.EndPaint;
   finally
