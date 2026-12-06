@@ -3,7 +3,8 @@ unit test.dialogs.about;
 interface
 uses Classes, SysUtils, Graphics, Controls, Forms, LCLType, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes, test.devicescale.support, test.dpi.support,
-  tyControls.Base, tyControls.Button, tyControls.Controller, tyControls.Dialogs.About,
+  tyControls.Base, tyControls.Button, tyControls.ColorMath, tyControls.Controller,
+  tyControls.Dialogs.About,
   tyControls.Image, tyControls.Memo, tyControls.Panel, tyControls.ScrollBox,
   tyControls.ScrollContent, tyControls.StrConsts, tyControls.TyLabel, tyControls.Types;
 type
@@ -14,7 +15,12 @@ type
     description, a group of link rows, a group of rows for the long texts and a footer. Every
     field shows in its place when it is given and leaves no trace when it is not; the window is
     as tall as its content, and only a page too tall for the screen scrolls, the button bar
-    outside it. }
+    outside it.
+
+    #337, as option A of #332 drew it: the window is --surface under its own title bar, a
+    --border hairline runs over the button bar, Back is a link in the accent, and opening a
+    page leaves the focus on Close (the text would show its caret), the keys still scrolling
+    the text. }
   TAboutDialogTest = class(TTestCase)
   published
     procedure TestAllFieldsPresent;
@@ -34,6 +40,7 @@ type
     procedure TestLongDescriptionScrollsOnlyTheBody;
     procedure TestLongNameWraps;
     procedure TestThePageIsOneBackground;
+    procedure TestARuleRunsOverTheButtonBar;
     procedure TestAppIconIsCopied;
     procedure TestExplicitControllerThemesTheContent;
     procedure TestStandaloneDialogUsesTheGlobalController;
@@ -49,6 +56,8 @@ type
     procedure TestTheLicensePageNamesTheLicense;
     procedure TestPageHeaderIsOneLine;
     procedure TestPageTextHasNoFrame;
+    procedure TestBackReadsAsALink;
+    procedure TestTheKeysScrollAPageFromClose;
     procedure TestTheWindowIsAsTallAsThePage;
     procedure TestAtHighPPI;
   end;
@@ -58,6 +67,7 @@ type
   TAboutFormAccess = class(TTyAboutForm) end;
   TAboutSurfaceAccess = class(TTyCustomControl) end;
   TAboutRowAccess = class(TTyAboutRow) end;
+  TAboutMemoAccess = class(TTyMemo) end;
 
 const
   Dot = ' '#$C2#$B7' ';
@@ -574,6 +584,9 @@ begin
       d.Controller := controller;
       TAboutFormAccess(d).DoShow;
       windowColor := d.CurrentStyle.Background.Color;
+      { #337: option A puts the content on --surface, not on the window's grey. }
+      AssertTrue(Format('the window is --surface, not TyForm''s grey: %s',
+        [TyColorToHex(windowColor, True)]), windowColor = TyRGBA($FF, $FF, $FF, $FF));
       checked := 0;
       for i := 0 to d.ComponentCount - 1 do
         if (d.Components[i] is TTyScrollBox) or (d.Components[i] is TTyScrollContent) or
@@ -590,14 +603,13 @@ begin
       groups := FindGroups(d);
       try
         for i := 0 to groups.Count - 1 do
-        begin
-          AssertTrue('a group stands out from the page',
-            Ground(TControl(groups[i])).Background.Color <> windowColor);
+          { On the same ground as the page, a group is told apart by its border. }
           AssertTrue('a group has its border', Ground(TControl(groups[i])).BorderWidth > 0);
-        end;
       finally groups.Free; end;
       controller.LoadThemeCss('TyForm { background: #24272C; } :root { --surface: #303030; }');
-      AssertTrue('a new theme: the page follows the window',
+      AssertTrue('a new theme: the window follows --surface',
+        d.CurrentStyle.Background.Color = TyRGBA($30, $30, $30, $FF));
+      AssertTrue('and the page the window',
         Ground(FindPage(d)).Background.Color = d.CurrentStyle.Background.Color);
     finally d.Free; end;
   finally controller.Free; end;
@@ -691,13 +703,14 @@ var
 begin
   controller := TTyCustomStyleController.Create(nil);
   try
-    controller.LoadThemeCss('TyForm { background: #FFFFFF; }');
+    { #337: the window is --surface. }
+    controller.LoadThemeCss(':root { --surface: #FFFFFF; }');
     d := TyBuildAboutDialog('', 'MyApp', '1.0', '', '', '', '');
     try
       d.Controller := controller;
       TAboutFormAccess(d).DoShow;
       AssertEquals('light window background', clWhite, ColorToRGB(d.Color));
-      controller.LoadThemeCss('TyForm { background: #101010; }');
+      controller.LoadThemeCss(':root { --surface: #101010; }');
       AssertEquals('dark window background after the theme changes',
         RGBToColor($10, $10, $10), ColorToRGB(d.Color));
     finally
@@ -722,12 +735,13 @@ begin
       d.Controller := original;
       TAboutFormAccess(d).DoShow;
       d.Controller := replacement;
-      replacement.LoadThemeCss('TyForm { background: #101010; }');
+      { #337: the window is --surface. }
+      replacement.LoadThemeCss(':root { --surface: #101010; }');
       AssertEquals('the replacement controller updates the window',
         RGBToColor($10, $10, $10), ColorToRGB(d.Color));
 
       d.ApplyChromeTheme(original);
-      original.LoadThemeCss('TyForm { background: #FFFFFF; }');
+      original.LoadThemeCss(':root { --surface: #FFFFFF; }');
       AssertEquals('applying chrome directly also changes the watched controller',
         clWhite, ColorToRGB(d.Color));
 
@@ -819,7 +833,9 @@ begin
     finally groups.Free; end;
     AssertEquals('the window keeps its width', w, d.ClientWidth);
     AssertEquals('and its height', h, d.ClientHeight);
-    AssertTrue('the text takes the focus', d.ActiveControl = FindMemo(d));
+    { #337: not the text, which would draw its caret on the first letter; Close, as when the
+      dialog opens. }
+    AssertTrue('the focus is on Close', d.ActiveControl = d.Buttons[0]);
   finally d.Free; end;
 end;
 
@@ -982,6 +998,49 @@ begin
 end;
 
 { A page's text is part of the window: no border, and no focus ring when it has the focus. }
+{ #337: a --border hairline across the window on the button bar's top edge, on the main page and
+  on a page of a long text. }
+procedure TAboutDialogTest.TestARuleRunsOverTheButtonBar;
+var
+  controller: TTyCustomStyleController;
+  d: TTyAboutForm;
+
+  function Rules: Integer;
+  var i: Integer;
+      p: TTyPanel;
+  begin
+    Result := 0;
+    for i := 0 to d.ComponentCount - 1 do
+      if d.Components[i] is TTyPanel then
+      begin
+        p := TTyPanel(d.Components[i]);
+        if (p.Parent = TAboutFormAccess(d).ButtonBar) and Shown(p, d) and (p.Top = 0) and
+          (p.Left = 0) and
+          (p.Width = d.ClientWidth) and (p.Height = d.Px(1)) then
+        begin
+          AssertTrue('the rule is --border',
+            TAboutSurfaceAccess(TTyCustomControl(p)).CurrentStyle.Background.Color =
+            TyRGBA($D1, $D5, $DB, $FF));
+          Inc(Result);
+        end;
+      end;
+  end;
+
+begin
+  controller := TTyCustomStyleController.Create(nil);
+  try
+    controller.LoadThemeCss(':root { --surface: #FFFFFF; --border: #D1D5DB; }');
+    d := TyBuildAboutDialog('', FullInfo);
+    try
+      d.Controller := controller;
+      TAboutFormAccess(d).DoShow;
+      AssertEquals('one rule over the button bar on the main page', 1, Rules);
+      OpenCredits(d);
+      AssertEquals('and on a page', 1, Rules);
+    finally d.Free; end;
+  finally controller.Free; end;
+end;
+
 procedure TAboutDialogTest.TestPageTextHasNoFrame;
 var d: TTyAboutForm;
     s: TTyStyleSet;
@@ -993,6 +1052,86 @@ begin
     AssertEquals('no border', 0, s.BorderWidth);
     AssertTrue('no focus ring', not (tpOutline in s.Present) or (s.OutlineWidth = 0));
     AssertTrue('the window''s colour', s.Background.Color = d.CurrentStyle.Background.Color);
+  finally d.Free; end;
+end;
+
+{ #337: Back is a link in the accent, set apart from the page's title in the text colour. }
+procedure TAboutDialogTest.TestBackReadsAsALink;
+var
+  controller: TTyCustomStyleController;
+  d: TTyAboutForm;
+  back: TTyButton;
+begin
+  controller := TTyCustomStyleController.Create(nil);
+  try
+    controller.LoadThemeCss(':root { --accent: #2F6FDC; --on-surface: #1F2937; } ' +
+      'TyButton { color: var(--on-surface); } TyButton.ghost { color: var(--on-surface); }');
+    d := TyBuildAboutDialog('', FullInfo);
+    try
+      d.Controller := controller;
+      TAboutFormAccess(d).DoShow;
+      OpenCredits(d);
+      back := FindBack(d);
+      AssertTrue(Format('Back is in the accent: %s',
+        [TyColorToHex(TAboutSurfaceAccess(TTyCustomControl(back)).CurrentStyle.TextColor, True)]),
+        TAboutSurfaceAccess(TTyCustomControl(back)).CurrentStyle.TextColor =
+        TyRGBA($2F, $6F, $DC, $FF));
+      AssertEquals('still a flat button', 'ghost', back.StyleClass);
+    finally d.Free; end;
+  finally controller.Free; end;
+end;
+
+{ #337: with the focus left on Close, the keys that scroll the text still scroll it; in the text
+  itself they are the text's own. }
+procedure TAboutDialogTest.TestTheKeysScrollAPageFromClose;
+var
+  d: TTyAboutForm;
+  info: TTyAboutInfo;
+  memo: TAboutMemoAccess;
+  i, top: Integer;
+  key: Word;
+
+  procedure Press(AKey: Word);
+  begin
+    key := AKey;
+    TAboutFormAccess(d).KeyDown(key, []);
+  end;
+
+begin
+  info := FullInfo;
+  info.Credits := '';
+  for i := 1 to 200 do info.Credits := info.Credits + 'Credit line ' + IntToStr(i) + LineEnding;
+  d := TyBuildAboutDialog('', info);
+  try
+    OpenCredits(d);
+    memo := TAboutMemoAccess(FindMemo(d));
+    AssertTrue('a text taller than its box', memo.MaxTopLine > 0);
+    AssertEquals('at its start', 0, memo.TopLine);
+    Press(VK_DOWN);
+    AssertEquals('Down: a line further', 1, memo.TopLine);
+    AssertEquals('the key is used', 0, key);
+    Press(VK_UP);
+    AssertEquals('Up: back again', 0, memo.TopLine);
+    Press(VK_NEXT);
+    AssertTrue(Format('Page Down: a page further, %d', [memo.TopLine]), memo.TopLine > 1);
+    top := memo.TopLine;
+    Press(VK_PRIOR);
+    AssertTrue('Page Up: back', memo.TopLine < top);
+    Press(VK_END);
+    AssertEquals('End: the last page', memo.MaxTopLine, memo.TopLine);
+    Press(VK_HOME);
+    AssertEquals('Home: the first', 0, memo.TopLine);
+    AssertTrue('the focus never moved', d.ActiveControl = d.Buttons[0]);
+    { In the text the keys move the caret, as in any text box: the dialog leaves them alone. }
+    d.ActiveControl := memo;
+    Press(VK_DOWN);
+    AssertEquals('in the text, the key is the text''s', VK_DOWN, key);
+    AssertEquals('and the dialog scrolled nothing', 0, memo.TopLine);
+    { On the main page the keys are not the text's at all. }
+    FindBack(d).Click;
+    d.ActiveControl := d.Buttons[0];
+    Press(VK_DOWN);
+    AssertEquals('on the main page Down is not taken', VK_DOWN, key);
   finally d.Free; end;
 end;
 

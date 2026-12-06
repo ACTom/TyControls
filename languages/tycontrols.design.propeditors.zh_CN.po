@@ -9,23 +9,6 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: tycontrols.design.propeditors.rsdtabouttitle
-msgid "About TyControls"
-msgstr "关于 TyControls"
-
-#: tycontrols.design.propeditors.rsdtabouttagline
-msgid "BGRABitmap-drawn, .tycss-themed LCL control library"
-msgstr "BGRABitmap 全自绘、.tycss 主题化的 LCL 控件库"
-
-#: tycontrols.design.propeditors.rsdtaboutversion
-#, object-pascal-format
-msgid "Version %s"
-msgstr "版本 %s"
-
-#: tycontrols.design.propeditors.rsdtaboutlicense
-msgid "Modified LGPL (LCL-compatible linking exception)"
-msgstr "修改版 LGPL（与 LCL 兼容的链接例外）"
-
 #: tycontrols.design.propeditors.rsdtsurfacepurposetext
 msgid ""
 "TTyFormSurface is no longer needed and will be removed in TyControls 5.0.\n"

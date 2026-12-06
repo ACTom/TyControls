@@ -69,7 +69,11 @@ type
   { #332: one centred page on the window's own background -- the icon, the name, the
     developer, a version pill, the description, a group of link rows, a group of rows for the
     long texts and a footer. A field that is not given leaves no trace; the window is as tall as
-    the page, and only a page too tall for the screen scrolls, inside the button bar. }
+    the page, and only a page too tall for the screen scrolls, inside the button bar.
+
+    #337, as option A drew it: the window is --surface under its own title bar (the library's
+    other dialogs stay on the window's grey), a --border hairline runs over the button bar, and
+    Back is a link in the accent. }
   TTyAboutForm = class(TTyDialog)
   private
     FInfo: TTyAboutInfo;             // as last given, without the icon; RowCount reads it
@@ -88,6 +92,7 @@ type
     FPageTitle: TTyLabel;
     FPageRule: TTyPanel;
     FPageText: TTyMemo;
+    FBarRule: TTyPanel;              // #337: the hairline over the button bar
     FLayoutController: TTyCustomStyleController;
     FWatchingTheme, FLayoutBusy, FFitPending: Boolean;
     function NewLabel(const AStyle: string): TTyLabel;
@@ -220,6 +225,10 @@ implementation
 uses
   Math, StrUtils, LCLIntf, LCLType, LazUTF8, StdCtrls, BGRABitmapTypes, BGRACanvas2D,
   tyControls.ColorMath, tyControls.Css.Values, tyControls.StrConsts;
+
+type
+  { The text of a page scrolls by its protected view (KeyDown, #337). }
+  TTyAboutTextAccess = class(TTyMemo);
 
 const
   RowWebsite = 0;
@@ -724,6 +733,8 @@ var closeButton: TTyButton;
 begin
   inherited CreateNew(AOwner, Num);
   Caption := rsDlgAboutTitle;
+  { #337: the content on --surface, as in option A; the title bar keeps its own colour. }
+  StyleOverride := 'background: var(--surface);';
 
   FPage := TTyScrollBox.Create(Self);
   FPage.Parent := Self;
@@ -770,6 +781,8 @@ begin
   FBackButton := TTyButton.Create(Self);
   FBackButton.Visible := False;
   FBackButton.StyleClass := 'ghost';
+  { #337: a link, told apart from the page's title beside it. }
+  FBackButton.StyleOverride := 'color: var(--accent);';
   FBackButton.Caption := BackMark + ' ' + rsDlgAboutBack;
   FBackButton.OnClick := @BackClicked;
   FBackButton.Parent := Self;
@@ -790,6 +803,11 @@ begin
   FPageText.WordWrap := True;
   FPageText.ScrollBars := ssAutoVertical;
   FPageText.Parent := Self;
+  { The hairline lies on the button bar's top edge, a child of the bar, so it is never laid
+    over the page or the text. }
+  FBarRule := TTyPanel.Create(Self);
+  FBarRule.StyleOverride := RuleStyle;
+  FBarRule.Parent := ButtonBar;
 
   closeButton := AddButton(rsMsgBtnClose, mrCancel, True, True);
   closeButton.StyleClass := 'primary';
@@ -866,7 +884,9 @@ begin
 end;
 
 { The page of a long text in place of the main page, in the same window, or (-1) the main page
-  again. The text takes the focus; back on the main page, the row that opened the page has it. }
+  again. The focus stays on Close, as when the dialog opens (#337: in the text, a read-only box
+  draws its caret on the first letter) and KeyDown scrolls the text from there; back on the main
+  page, the row that opened the page has it. }
 procedure TTyAboutForm.ShowPage(AIndex: Integer);
 var title, body: string;
     onPage: Boolean;
@@ -894,7 +914,8 @@ begin
   FitContent;
   if onPage then
   begin
-    if not IsVisible or FPageText.CanFocus then ActiveControl := FPageText;
+    if (ButtonCount > 0) and (not IsVisible or Buttons[0].CanFocus) then
+      ActiveControl := Buttons[0];
   end
   else if FPageRow <> nil then
   begin
@@ -990,10 +1011,10 @@ begin
   FitContent;
 end;
 
-{ One background: the page and the button bar are the window's colour, so only the groups and
-  the pill stand out from it. Where the window has no one colour (an image skin), the page takes
-  --surface. The pill is the accent, faint, over that ground, worked out here because a token
-  cannot be mixed in a StyleOverride. }
+{ One background: the page and the button bar are the window's colour -- --surface since #337 --
+  so only the groups and the pill stand out from it. Where the window has no one colour (a
+  translucent --surface), the page takes --surface. The pill is the accent, faint, over that
+  ground, worked out here because a token cannot be mixed in a StyleOverride. }
 procedure TTyAboutForm.UpdatePageStyle;
 var
   windowFill: TTyFill;
@@ -1129,6 +1150,9 @@ procedure TTyAboutForm.PositionContent;
 var r: TRect;
     pad, w, h, bodyW, bodyH: Integer;
 begin
+  { #337: the hairline over the button bar, across the window, on every page. }
+  if FBarRule <> nil then
+    FBarRule.SetBounds(0, 0, Max(1, ClientWidth), Max(1, Px(1)));
   if FShowing >= 0 then
   begin
     PositionSubPage;
@@ -1245,6 +1269,7 @@ end;
 
 procedure TTyAboutForm.KeyDown(var Key: Word; Shift: TShiftState);
 var y: Integer;
+    memo: TTyAboutTextAccess;
 begin
   { On a page, Backspace and Alt+Left go back, as in a browser; right to left, Alt+Right too,
     the way the Back mark points there. Esc still closes. }
@@ -1254,6 +1279,22 @@ begin
       ((Shift = [ssAlt]) and ((Key = VK_LEFT) or ((Key = VK_RIGHT) and IsRightToLeft))) then
     begin
       ShowPage(-1);
+      Key := 0;
+    end
+    { #337: the focus stays on Close, so the keys that scroll the text scroll it from anywhere
+      but the text itself, where they move its caret. }
+    else if (Shift = []) and (ActiveControl <> FPageText) and
+      (Key in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT, VK_HOME, VK_END]) then
+    begin
+      memo := TTyAboutTextAccess(FPageText);
+      case Key of
+        VK_UP: memo.SetTopLine(memo.TopLine - 1);
+        VK_DOWN: memo.SetTopLine(memo.TopLine + 1);
+        VK_PRIOR: memo.SetTopLine(memo.TopLine - Max(1, memo.VisibleRows - 1));
+        VK_NEXT: memo.SetTopLine(memo.TopLine + Max(1, memo.VisibleRows - 1));
+        VK_HOME: memo.SetTopLine(0);
+        VK_END: memo.SetTopLine(memo.MaxTopLine);
+      end;
       Key := 0;
     end;
   end

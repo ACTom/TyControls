@@ -61,12 +61,13 @@ TyShowAbout('', Info);
 | `License` | 有 `LicenseText` 时显示在「许可证」一行的末尾；没有时接在页脚的版权后面。 |
 | `Copyright` | 页脚。 |
 
-- 长文本页面顶部有「‹ 返回」和页面标题，下面的文字只读，可以滚动、选中和复制。
+- 长文本页面顶部有「‹ 返回」链接和页面标题，下面的文字只读，可以滚动、选中和复制。
 - Tab 在各行和「关闭」之间移动，Enter 或空格打开当前行。
+- 打开长文本页面后焦点仍在「关闭」上，方向键、Page Up / Page Down 和 Home / End 滚动文字；按 Tab 可以移到「返回」和文字上。
 - 在长文本页面里，点「返回」、按 Backspace 或 Alt+← 回到主页，焦点回到刚才那一行。
 - Esc 随时关闭对话框。
 - 窗口高度跟着内容走。只有内容高过屏幕时正文才滚动，按钮栏始终在滚动区外。
-- 对话框继承应用主题。主题可以用 `--about-title-size`（名称字号）、`--about-icon-size`（图标边长，默认 64px）和 `--about-width`（内容宽度，默认 420px，窗口两侧另有边距）调整，见 [tycss 参考](../tycss-reference.md) §3.12。
+- 对话框继承应用主题。正文用 `--surface` 做底（标题栏保持自己的颜色），按钮栏上方有一条 `--border` 细线，「返回」是 `--accent` 色。主题可以用 `--about-title-size`（名称字号）、`--about-icon-size`（图标边长，默认 64px）和 `--about-width`（内容宽度，默认 420px，窗口两侧另有边距）调整，见 [tycss 参考](../tycss-reference.md) §3.12。
 
 [经典对话框示例](../../examples/classic/dialogs/tydialogs.lpi)展示了简版和带详情的版本。
 

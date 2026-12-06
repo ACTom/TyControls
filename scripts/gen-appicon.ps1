@@ -10,6 +10,10 @@
 # <XPManifest> block links a manifest that declares <dpiAware>False</dpiAware>,
 # i.e. Windows bitmap-stretches the window on a HiDPI screen and none of the
 # per-monitor DPI code ever runs.
+#
+# And the mark at 256 px goes into designtime/tycontrols_mark.lrs: the About box that
+# the Object Inspector opens from every control's Version shows it (#333). Only the
+# design-time package includes that file, so no application carries it.
 
 $ErrorActionPreference = 'Stop'
 $root     = Split-Path $PSScriptRoot -Parent
@@ -17,13 +21,16 @@ $genLpi   = Join-Path $root 'tools/genappicon/genappicon.lpi'
 $genExe   = Join-Path $root 'tools/genappicon/genappicon.exe'
 $examples = Join-Path $root 'examples'
 $tmpIco   = Join-Path ([System.IO.Path]::GetTempPath()) 'tycontrols-appicon.ico'
+$tmpPngs  = Join-Path ([System.IO.Path]::GetTempPath()) 'tycontrols-appicon-png'
+$markLrs  = Join-Path $root 'designtime/tycontrols_mark.lrs'
+$lazres   = 'C:\lazarus\tools\lazres.exe'
 
 Write-Host '== building genappicon =='
 & lazbuild $genLpi
 if ($LASTEXITCODE -ne 0) { throw 'genappicon build failed' }
 
 Write-Host '== rendering the mark =='
-& $genExe $tmpIco
+& $genExe $tmpIco $tmpPngs
 if ($LASTEXITCODE -ne 0) { throw 'genappicon run failed' }
 $icoBytes = [System.IO.File]::ReadAllBytes($tmpIco)
 
@@ -80,5 +87,10 @@ foreach ($lpi in $projects) {
   if ($t -ne $orig) { [System.IO.File]::WriteAllText($lpi.FullName, $t, $utf8NoBom) }
 }
 
+Write-Host '== packing the mark for the design-time About box =='
+& $lazres $markLrs ((Join-Path $tmpPngs 'ty-256.png') + '=tycontrols_mark')
+if ($LASTEXITCODE -ne 0) { throw 'lazres failed' }
+
 Remove-Item $tmpIco -ErrorAction SilentlyContinue
+Remove-Item $tmpPngs -Recurse -ErrorAction SilentlyContinue
 Write-Host "icons written: $copied; <Icon> flag added: $iconFlag; DpiAware added: $dpiFixed"

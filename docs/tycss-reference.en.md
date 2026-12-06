@@ -657,8 +657,10 @@ controller's `StyleOverride`. Apart from the font size they are logical pixels a
 No token sets a height: the window is as tall as its page, and only a page taller than the screen
 scrolls, above the button strip.
 
-When the window background is an opaque solid colour, the page and the button strip at the bottom
-take that colour, and the dialog is one surface; under an image skin the page is `--surface`. The two
+The dialog's window is `--surface` (the title bar keeps its own colour), the page and the button strip
+at the bottom lie on it, and a `--border` hairline runs over the button strip; the library's other
+dialogs stay on the window's own background. On a page of a long text, "‹ Back" is a link in
+`--accent`. The two
 groups of rows are drawn on `--surface` with a `--border` outline and `--radius` corners, a `--border`
 hairline between two rows; a row's ground is `--surface-hover` under the pointer and `--surface-active`
 when pressed, and its focus ring is `--focus-ring`. The developer, the addresses at the rows' ends and
