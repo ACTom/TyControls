@@ -37,6 +37,10 @@
         <Filename Value="designtime/tyControls.Design.NewItems.pas"/>
         <UnitName Value="tyControls.Design.NewItems"/>
       </Item>
+      <Item>
+        <Filename Value="designtime/tyControls.Design.About.pas"/>
+        <UnitName Value="tyControls.Design.About"/>
+      </Item>
     </Files>
     <i18n>
       <EnableI18N Value="True"/>

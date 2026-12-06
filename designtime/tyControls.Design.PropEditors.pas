@@ -14,7 +14,7 @@ uses
   tyControls.StyleModel, tyControls.BuiltinThemes, tyControls.ThemeRegistry,
   tyControls.IconFont, tyControls.Icons.Lucide, tyControls.ImageCollection,
   tyControls.Ribbon, tyControls.Popover, tyControls.Form, tyControls.Menu,
-  tyControls.Dialogs, tyControls.Dialogs.About, tyControls.Dialogs.IconBrowser,
+  tyControls.Dialogs, tyControls.Design.About, tyControls.Dialogs.IconBrowser,
   tyControls.Dialogs.SelectPath, tyControls.Dialogs.FileDialog,
   tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView,
   tyControls.FilterComboBox, tyControls.CharImage, tyControls.GlyphButtons, tyControls.ValueListEditor,
@@ -162,7 +162,7 @@ type
   end;
 
   { Editor for the read-only `Version` property: shows TyVersion in the Object Inspector and
-    opens the About dialog (version + clickable homepage link) when the '...' button is clicked. }
+    opens the library's About dialog (tyControls.Design.About) when the '...' button is clicked. }
   TTyVersionEditor = class(TStringPropertyEditor)
   public
     function GetAttributes: TPropertyAttributes; override;
@@ -198,10 +198,6 @@ resourcestring
 implementation
 
 resourcestring
-  rsDtAboutTitle   = 'About TyControls';
-  rsDtAboutTagline = 'BGRABitmap-drawn, .tycss-themed LCL control library';
-  rsDtAboutVersion = 'Version %s';
-  rsDtAboutLicense = 'Modified LGPL (LCL-compatible linking exception)';
   rsDtSurfacePurposeTitle = 'Why this control exists';
   rsDtSurfacePurposeText =
     'TyFormSurface is the content host of a TTyForm —the panel every control on the form lives on.' +
@@ -231,23 +227,17 @@ resourcestring
     'the modes THIS theme declares — the blank entry is the empty string, meaning no mode ' +
     'override at all. A single-mode theme therefore offers only the blank entry.';
 
-{ The design-time 'Version' property (OI '...' button) opens the library's OWN themed
-  TTyAboutDialog —so what you see at design time is exactly the dialog consumers ship, custom
-  title bar and all. Empty fields (here: copyright) are omitted by the dialog. }
-procedure ShowTyAboutDialog;
-begin
-  TyShowAbout(rsDtAboutTitle, 'TyControls', Format(rsDtAboutVersion, [TyVersion]),
-    rsDtAboutTagline, '', rsDtAboutLicense, TyHomepageUrl);
-end;
-
 function TTyVersionEditor.GetAttributes: TPropertyAttributes;
 begin
   Result := [paReadOnly, paDialog];   // greyed value + '...' button that opens the dialog
 end;
 
+{ The library's OWN themed About dialog -- what applications ship, custom title bar and all --
+  filled in by tyControls.Design.About: the TyControls mark, the developer, the links, the
+  credits and the license text (#333). }
 procedure TTyVersionEditor.Edit;
 begin
-  ShowTyAboutDialog;
+  TyShowDesignAbout;
 end;
 
 function TTySurfacePurposeEditor.GetAttributes: TPropertyAttributes;

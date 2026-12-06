@@ -1,23 +1,6 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8"
 
-#: tycontrols.design.propeditors.rsdtaboutlicense
-msgid "Modified LGPL (LCL-compatible linking exception)"
-msgstr ""
-
-#: tycontrols.design.propeditors.rsdtabouttagline
-msgid "BGRABitmap-drawn, .tycss-themed LCL control library"
-msgstr ""
-
-#: tycontrols.design.propeditors.rsdtabouttitle
-msgid "About TyControls"
-msgstr ""
-
-#: tycontrols.design.propeditors.rsdtaboutversion
-#, object-pascal-format
-msgid "Version %s"
-msgstr ""
-
 #: tycontrols.design.propeditors.rsdtfontfilefilter
 msgid "Font files (*.ttf;*.otf;*.ttc)|*.ttf;*.otf;*.ttc|All files|*"
 msgstr ""

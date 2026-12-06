@@ -120,6 +120,7 @@ uses
   test.dialogs.progress,
   test.dialogs.about,
   test.dialogs.about.parts,
+  test.design.about,
   test.gauge,
   test.circularprogress,
   test.activityindicator,
