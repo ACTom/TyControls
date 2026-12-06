@@ -1359,7 +1359,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 | typeKey | 画什么 | 谁解析 | 状态 / 变体 |
 |---|---|---|---|
-| `TyEdit` | 单行输入框 | `TTyEdit` 及同族未重写键的控件(`TTyLabeledEdit`/`TTyEditButton`/`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`)。`TTyCalculator` 的显示条也显式解析它 | `:hover` `:focus` `:disabled` |
+| `TyEdit` | 单行输入框 | `TTyEdit` 及同族未重写键的控件(`TTyLabeledEdit`/`TTyEditButton`/`TTyFileNameEdit`/`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`)。`TTyCalculator` 的显示条也显式解析它 | `:hover` `:focus` `:disabled` |
 | `TySpinEdit` | 数字微调输入框 | `TTySpinEdit` | `:hover` `:focus` `:disabled` |
 | `TyMemo` | 多行文本框 | `TTyMemo` | `:hover` `:focus` `:disabled` |
 | `TyComboBox` | 下拉框字段(下拉箭头用 `color`) | `TTyComboBox` 及同族的另外 11 个控件;`TTyTreeSelect` 刻意共用(§8.5) | `:hover` `:focus` `:disabled` |

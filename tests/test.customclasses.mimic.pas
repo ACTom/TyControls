@@ -33,10 +33,10 @@ uses
   tyControls.DB.Image, tyControls.DB.Lists, tyControls.DB.Navigator, tyControls.DateTimePicker,
   tyControls.Dial, tyControls.Dialogs, tyControls.Dialogs.About, tyControls.Dialogs.IconBrowser,
   tyControls.Dialogs.Progress, tyControls.Divider, tyControls.DropButtons, tyControls.Edit,
-  tyControls.EditButton, tyControls.Empty, tyControls.ExPanel, tyControls.FilterComboBox,
-  tyControls.FloatSpinEdit, tyControls.FontComboBox, tyControls.FontListBox,
-  tyControls.FontSizeComboBox, tyControls.Form, tyControls.FormSurface, tyControls.Gauge,
-  tyControls.GearActivityIndicator, tyControls.GearDial, tyControls.GlowLabel,
+  tyControls.EditButton, tyControls.Empty, tyControls.ExPanel, tyControls.FileNameEdit,
+  tyControls.FilterComboBox, tyControls.FloatSpinEdit, tyControls.FontComboBox,
+  tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.Form, tyControls.FormSurface,
+  tyControls.Gauge, tyControls.GearActivityIndicator, tyControls.GearDial, tyControls.GlowLabel,
   tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid, tyControls.GridPanel,
   tyControls.GroupBox, tyControls.HSColorPicker, tyControls.HeaderControl, tyControls.Hint,
   tyControls.HtmlLabel, tyControls.IconFont, tyControls.Icons.Lucide, tyControls.Image,
@@ -4834,6 +4834,94 @@ type
     property StyleClass;
     property StyleOverride;
     property Controller;
+  end;
+
+  TGenFileNameEdit = class(TTyCustomFileNameEdit)
+  published
+    property FileName;
+    property InitialDir;
+    property OnAcceptFileName;
+    property OnFolderChange;
+    property DialogKind;
+    property DialogTitle;
+    property DialogOptions;
+    property Filter;
+    property FilterIndex;
+    property DefaultExt;
+    property HideDirectories;
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property AutoSize;
+    property BorderWidth;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property Action;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property OnEditingDone;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Text;
+    property ReadOnly;
+    property MaxLength;
+    property HideSelection;
+    property AutoSelect;
+    property TextHint;
+    property Alignment;
+    property Align;
+    property Anchors;
+    property OnChange;
+    property ButtonCaption;
+    property ButtonCursor;
+    property ButtonHint;
+    property ButtonOnlyWhenFocused;
+    property ButtonWidth;
+    property DirectInput;
+    property Flat;
+    property FocusOnButtonClick;
+    property Images;
+    property ImageName;
+    property ImageIndex;
+    property Layout;
+    property Spacing;
+    property OnButtonClick;
   end;
 
   TGenFilterComboBox = class(TTyCustomFilterComboBox)
@@ -11970,7 +12058,7 @@ type
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..191, 0..1] of TClass = (
+  CGenMimics: array[0..192, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -12044,6 +12132,7 @@ const
     (TGenEmpty, TTyEmpty),
     (TGenExPanel, TTyExPanel),
     (TGenExPanelActions, TTyExPanelActions),
+    (TGenFileNameEdit, TTyFileNameEdit),
     (TGenFilterComboBox, TTyFilterComboBox),
     (TGenFloatSpinEdit, TTyFloatSpinEdit),
     (TGenFontComboBox, TTyFontComboBox),

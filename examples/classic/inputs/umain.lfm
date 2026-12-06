@@ -455,6 +455,22 @@ object MainForm: TMainForm
     ShowHint = True
     OnButtonClick = PickButtonClick
   end
+  object L33: TTyLabel
+    Left = 410
+    Height = 20
+    Top = 830
+    Width = 260
+    Caption = 'File name (TTyFileNameEdit):'
+  end
+  object FFileName: TTyFileNameEdit
+    Left = 410
+    Height = 28
+    Top = 854
+    Width = 200
+    Filter = 'Text files|*.txt|All files|*.*'
+    TextHint = 'Choose a file…'
+    OnChange = FileNameChange
+  end
   object FEcho: TTyLabel
     Left = 24
     Height = 20

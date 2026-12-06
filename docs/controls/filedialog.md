@@ -61,6 +61,7 @@ if Dlg.Execute then
 | `PinnedFolders: TStrings` | 应用固定在「位置」里的文件夹,一行一个完整路径,列在「固定」下面。不存在的文件夹打开时不列。4.0 新增。 |
 | `ShowRecentFolders: Boolean` | 要不要列「最近」这一组,并在确定后把这次的文件夹记进去。默认 `True`。4.0 新增。 |
 | `OnPlaces` | 位置列好了、还没显示:应用可以往里加、删、调顺序。每次建对话框触发一次,`Sender` 是对话框组件。4.0 新增。 |
+| `OnFolderChange` | 对话框换到另一个文件夹时触发,刚打开时显示的第一个文件夹也算;同一个文件夹刷新不触发。`Sender` 是对话框组件。和 LCL `TOpenDialog.OnFolderChange` 一样。4.0 新增。 |
 | `OnShow`/`OnClose`/`OnCanClose` | 转发给内部表单。 |
 | `OnHelpClicked` | 点了「帮助」按钮(`ofShowHelp` 时才有),`Sender` 是对话框组件。 |
 | `BuildForm: TTyFileDialogForm` | `Execute` 要显示的那个窗体(已按属性设好、已加帮助按钮、事件已转发),不显示;调用方负责释放。 |

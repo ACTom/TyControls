@@ -147,6 +147,8 @@ type
     FOptions:    TOpenOptions;
     FPreviewAllowsText: Boolean;   { seeds FPreview.AllowText each refresh (picture=False) }
     FOnPreview:  TTyFileDialogPreviewEvent;
+    FOnFolderChange: TNotifyEvent;
+    FFolderReported: string;   { the folder OnFolderChange last reported }
     { #246: the left pane and the places. }
     FLeftPane:   TTyFileDialogLeftPane;
     FPlaces:     TTyFilePlaces;   { the places as RefreshPlaces last listed them }
@@ -250,6 +252,9 @@ type
       hook to render an unrecognised format yourself. Seeded before ShowModal. }
     property PreviewAllowsText: Boolean read FPreviewAllowsText write FPreviewAllowsText;
     property OnPreview: TTyFileDialogPreviewEvent read FOnPreview write FOnPreview;
+    { #335. The list moved to another folder (LCL's TOpenDialog.OnFolderChange), the first
+      folder it shows included. Sender is the form. }
+    property OnFolderChange: TNotifyEvent read FOnFolderChange write FOnFolderChange;
   end;
 
 { Construct-only builder: create + set the two flags + OK/Cancel + size + layout. }
@@ -280,7 +285,9 @@ type
     FPinnedFolders: TStrings;
     FShowRecentFolders: Boolean;
     FOnPlaces: TTyFilePlacesEvent;
+    FOnFolderChange: TNotifyEvent;
     procedure FormHelpClick(Sender: TObject);
+    procedure FormFolderChange(Sender: TObject);
     procedure SetPinnedFolders(AValue: TStrings);
   protected
     { Subclasses override to pick the variant. }
@@ -344,6 +351,9 @@ type
       folders -- and is about to show them, in the left pane and in the folder drop-down:
       add to APlaces, remove from it, reorder it. Fires each time the dialog is built. }
     property OnPlaces: TTyFilePlacesEvent read FOnPlaces write FOnPlaces;
+    { #335. The dialog moved to another folder, the first one it shows included -- LCL's
+      TOpenDialog.OnFolderChange. Sender is this component. }
+    property OnFolderChange: TNotifyEvent read FOnFolderChange write FOnFolderChange;
   end;
 
   { Open a single/multiple existing file(s). }
@@ -945,6 +955,13 @@ begin
       FSyncing := False;
     end;
   end;
+  { #335: last, so a handler sees the dialog already showing the folder. Once per folder: the
+    list reports a refresh of the same one too. }
+  if (FList.Directory <> FFolderReported) then
+  begin
+    FFolderReported := FList.Directory;
+    if Assigned(FOnFolderChange) then FOnFolderChange(Self);
+  end;
 end;
 
 procedure TTyFileDialogForm.FilterChange(Sender: TObject);
@@ -1468,6 +1485,7 @@ var
   btn: TTyButton;
 begin
   Result := BuildFileDialogFor(SaveMode, PreviewMode, FTitle, Self);
+  Result.OnFolderChange := @FormFolderChange;   { #335: before the first folder is shown }
   Result.InitialDir := FInitialDir;
   if FFilter <> '' then Result.Filter := FFilter else Result.Filter := DefaultFilter;
   Result.FilterIndex := FFilterIndex;
@@ -1488,6 +1506,11 @@ end;
 procedure TTyCustomFileDialog.FormHelpClick(Sender: TObject);
 begin
   if Assigned(FOnHelpClicked) then FOnHelpClicked(Self);
+end;
+
+procedure TTyCustomFileDialog.FormFolderChange(Sender: TObject);
+begin
+  if Assigned(FOnFolderChange) then FOnFolderChange(Self);
 end;
 
 procedure TTyCustomFileDialog.ApplyResult(AOK: Boolean; const AFileName: string;

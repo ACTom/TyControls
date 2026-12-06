@@ -131,6 +131,18 @@ msgstr "带按钮的输入框（TTyEditButton）："
 msgid "Choose a colour"
 msgstr "选择颜色"
 
+#: tmainform.l33.caption
+msgid "File name (TTyFileNameEdit):"
+msgstr "文件名（TTyFileNameEdit）："
+
+#: tmainform.ffilename.texthint
+msgid "Choose a file…"
+msgstr "选择一个文件…"
+
+#: tmainform.ffilename.filter
+msgid "Text files|*.txt|All files|*.*"
+msgstr "文本文件|*.txt|所有文件|*.*"
+
 #: tmainform.fecho.caption
 msgid "Clamped value = 42.00"
 msgstr "限幅值 = 42.00"

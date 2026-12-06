@@ -538,6 +538,13 @@
     Width = 0
     TabOrder = 0
   end
+# TTyFileNameEdit
+    Left = 0
+    Height = 28
+    Top = 0
+    Width = 140
+    TabOrder = 0
+  end
 # TTyFilterComboBox
     Left = 0
     Height = 26

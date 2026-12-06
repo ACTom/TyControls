@@ -27,7 +27,7 @@ uses
   tyControls.ComboBox, tyControls.CheckBox, tyControls.Shape, tyControls.Popup,
   tyControls.ToggleSwitch, tyControls.Dialogs.SelectPath, tyControls.Dialogs.About, tyControls.Types,
   tyControls.Icons.Lucide, tyControls.ToolBar, tyControls.ColorPalette, tyControls.ColorToolButton,
-  tyControls.EditButton, tyControls.Dialogs.Color;
+  tyControls.EditButton, tyControls.Dialogs.Color, tyControls.FileNameEdit;
 
 type
   TMainForm = class(TTyForm)
@@ -94,6 +94,8 @@ type
     FCalcCurr: TTyCalcCurrencyEdit;
     L32: TTyLabel;
     FPick: TTyEditButton;
+    L33: TTyLabel;
+    FFileName: TTyFileNameEdit;
     FEcho: TTyLabel;
     PickPreview: TTyShape;        // swatch that echoes the last colour pick
     LblPick: TTyLabel;
@@ -115,6 +117,7 @@ type
     procedure RangedChange(Sender: TObject);
     procedure ComboDrop(Sender: TObject);
     procedure PickButtonClick(Sender: TObject);
+    procedure FileNameChange(Sender: TObject);
     procedure LumChange(Sender: TObject);
     procedure VleChange(Sender: TObject; ARow: TTyValueRow);
     procedure VleEditDialog(Sender: TObject; ARow: TTyValueRow);
@@ -450,6 +453,12 @@ begin
   finally
     dlg.Free;
   end;
+end;
+
+procedure TMainForm.FileNameChange(Sender: TObject);
+begin
+  // TTyFileNameEdit opens the themed file dialog itself; the host only reads FileName.
+  FEcho.Caption := FFileName.FileName;
 end;
 
 procedure TMainForm.DropGridPick(Sender: TObject);

@@ -21,7 +21,7 @@ uses
   LResources, tyControls.Types, tyControls.Component,
   tyControls.Base, tyControls.Controller, tyControls.StyleModel,
   tyControls.Button, tyControls.TyLabel, tyControls.Edit, tyControls.LabeledEdit, tyControls.NumericEdit,
-  tyControls.CurrencyEdit, tyControls.MaskEdit, tyControls.URLEdit, tyControls.EditButton,
+  tyControls.CurrencyEdit, tyControls.MaskEdit, tyControls.URLEdit, tyControls.EditButton, tyControls.FileNameEdit,
   tyControls.ComboEdit,
   tyControls.TrackEdit, tyControls.ColorBox, tyControls.ColorListBox, tyControls.FontComboBox,
   tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.CheckListBox,
@@ -193,7 +193,7 @@ begin
      TTyTag, TTyBadge]);
   // Text edits: single/multi-line, formatted, calculator, spin.
   RegisterComponents('TyControls Edits',
-    [TTyEdit, TTyLabeledEdit, TTyNumericEdit, TTyCurrencyEdit, TTyMaskEdit, TTyURLEdit, TTyEditButton,
+    [TTyEdit, TTyLabeledEdit, TTyNumericEdit, TTyCurrencyEdit, TTyMaskEdit, TTyURLEdit, TTyEditButton, TTyFileNameEdit,
      TTyComboEdit,
      TTyTrackEdit, TTyCalcEdit, TTyCalcCurrencyEdit, TTyCalculator,
      TTyMemo, TTyRichEdit, TTyRichEditRuler, TTyTerminalView, TTySpinEdit, TTyFloatSpinEdit,
