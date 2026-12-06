@@ -47,6 +47,8 @@ type
     procedure TearDown; override;
   published
     procedure TestThePickerListsHiddenFoldersOnlyWithShowHidden;
+    procedure TestAPreselectedFolderInsideAHiddenOneIsKept;
+    procedure TestANearerAncestorNeverOverwritesThePathField;
   end;
 
 implementation
@@ -247,6 +249,22 @@ begin
   {$ENDIF}
 end;
 
+procedure MakeHidden(const APath: string);
+begin
+  ForceDirectories(APath);
+  {$IFDEF MSWINDOWS}
+  FileSetAttr(APath, faDirectory or faHidden);
+  {$ENDIF}
+end;
+
+procedure DropHidden(const APath: string);
+begin
+  {$IFDEF MSWINDOWS}
+  FileSetAttr(APath, faDirectory);
+  {$ENDIF}
+  RemoveDir(APath);
+end;
+
 procedure TSelectPathShowHiddenTest.TearDown;
 begin
   {$IFDEF MSWINDOWS}
@@ -255,6 +273,88 @@ begin
   RemoveDir(FRoot + PathDelim + '.hidden');
   RemoveDir(FRoot + PathDelim + 'shown');
   RemoveDir(FRoot);
+end;
+
+{ #336 review: ShowHidden off hid the hidden folders on the way to the preselected one too, so the
+  picker stopped at the nearest visible ancestor, wrote it into the path field, and OK returned
+  it -- C:\Users\x\AppData\Roaming\App came back as C:\Users\x. The folders on the path are
+  always listed; only other hidden folders are left out; and no ancestor overwrites the field.
+  The temp folder here is itself under a hidden AppData on Windows, the reported case. }
+procedure TSelectPathShowHiddenTest.TestAPreselectedFolderInsideAHiddenOneIsKept;
+var
+  target: string;
+  dlg: TTySelectPathDialog;
+  f: TTySelectPathForm;
+  root, child: PTyTreeNode;
+  names: string;
+begin
+  target := FRoot + PathDelim + '.hidden' + PathDelim + 'inner';
+  ForceDirectories(target);
+  MakeHidden(FRoot + PathDelim + '.other');
+  try
+    { rooted at the test folder: what the tree lists }
+    dlg := TTySelectPathDialog.Create(nil);
+    try
+      dlg.Root := FRoot;
+      dlg.ShowHidden := False;
+      dlg.Directory := target;
+      f := dlg.BuildForm;
+      try
+        AssertEquals('the preselected folder is the selection', target, f.Directory);
+        AssertEquals('and the tree''s focused node', 'inner', f.NodeText(f.Tree.FocusedNode));
+        root := f.Tree.GetFirst;
+        names := '';
+        child := f.Tree.GetFirstChild(root);
+        while child <> nil do
+        begin
+          names := names + f.NodeText(child) + ';';
+          child := f.Tree.GetNextSibling(child);
+        end;
+        AssertEquals('the hidden folder on the path is listed, the other hidden one is not',
+          '.hidden;shown;', names);
+      finally
+        f.Free;
+      end;
+    finally
+      dlg.Free;
+    end;
+    { not rooted: down from the drive, through whatever hidden folders the temp folder is in }
+    dlg := TTySelectPathDialog.Create(nil);
+    try
+      dlg.ShowHidden := False;
+      dlg.Directory := target;
+      f := dlg.BuildForm;
+      try
+        AssertEquals('from the drive down, OK keeps the folder', target, f.Directory);
+      finally
+        f.Free;
+      end;
+    finally
+      dlg.Free;
+    end;
+  finally
+    RemoveDir(target);
+    DropHidden(FRoot + PathDelim + '.other');
+  end;
+end;
+
+{ Where the tree cannot reach the folder asked for, it focuses the nearest ancestor it can; that
+  ancestor must not replace the requested folder in the path field. }
+procedure TSelectPathShowHiddenTest.TestANearerAncestorNeverOverwritesThePathField;
+var
+  f: TTySelectPathForm;
+  asked: string;
+begin
+  asked := FRoot + PathDelim + 'shown' + PathDelim + 'not-made-yet';
+  f := TyBuildSelectPathDialog('', FRoot);
+  try
+    f.Directory := asked;
+    AssertEquals('precondition: the tree stopped at the ancestor', 'shown',
+      f.NodeText(f.Tree.FocusedNode));
+    AssertEquals('the path field still holds the folder asked for', asked, f.PathEdit.Text);
+  finally
+    f.Free;
+  end;
 end;
 
 procedure TSelectPathShowHiddenTest.CountFolder(Sender: TObject);

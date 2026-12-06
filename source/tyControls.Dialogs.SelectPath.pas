@@ -47,6 +47,9 @@ type
     FNewBtn: TTyButton;    // "New Folder" action button; enabled only when a node is selected
     FOptions: TOpenOptions;
     FShowHidden: Boolean;
+    { The folder Directory was last set to: the folders on the way to it are listed even when
+      ShowHidden leaves hidden ones out (a preselected ~/.config/app has to be reachable). }
+    FKeepPath: string;
     procedure BuildIcons;
     // Reveal APath in the tree (expand roots->leaf lazily) and return its node, or the
     // deepest reachable one; nil if no root is a prefix. Best-effort (visual feedback only).
@@ -425,13 +428,39 @@ begin
     Result := FPaths[idx];
 end;
 
+function TyIsSelfOrAncestorPath(const ABase, ADir: string): Boolean;
+begin
+  { component-aware, so 'C:\Us' is not taken for a parent of 'C:\Users' }
+  Result := SameFileName(ABase, ADir) or
+    ((Length(ADir) > Length(ABase)) and
+     SameFileName(Copy(ADir, 1, Length(ABase)), ABase) and
+     (ADir[Length(ABase) + 1] = PathDelim));
+end;
+
 procedure TTySelectPathForm.PopulateChildren(Node: PTyTreeNode);
-var subs: TStringArray; i: Integer; base: string;
+var subs, shown: TStringArray; i, j: Integer; base: string; keep: Boolean;
 begin
   base := IncludeTrailingPathDelimiter(NodePath(Node));
-  subs := TySubdirectories(NodePath(Node), FShowHidden);
+  if FShowHidden or (FKeepPath = '') then
+  begin
+    subs := TySubdirectories(NodePath(Node), FShowHidden);
+    for i := 0 to High(subs) do
+      AddPathNode(Node, base + subs[i]);
+    Exit;
+  end;
+  { #336: ShowHidden hides the OTHER hidden folders. One on the way to the preselected folder
+    is listed all the same -- else the picker stopped at the nearest visible ancestor and OK
+    returned that. Both lists come sorted the same way, so the order is kept. }
+  subs := TySubdirectories(NodePath(Node), True);
+  shown := TySubdirectories(NodePath(Node), False);
+  j := 0;
   for i := 0 to High(subs) do
-    AddPathNode(Node, base + subs[i]);
+  begin
+    keep := (j <= High(shown)) and SameFileName(shown[j], subs[i]);
+    if keep then Inc(j)
+    else keep := TyIsSelfOrAncestorPath(ExcludeTrailingPathDelimiter(base + subs[i]), FKeepPath);
+    if keep then AddPathNode(Node, base + subs[i]);
+  end;
 end;
 
 procedure TTySelectPathForm.PopulateRoots;
@@ -586,10 +615,7 @@ function TTySelectPathForm.RevealPath(const APath: string): PTyTreeNode;
   // component-aware so 'C:\Us' is not treated as a prefix of 'C:\Users').
   function IsSelfOrAncestor(const ABase, ADir: string): Boolean;
   begin
-    Result := SameFileName(ABase, ADir) or
-      ((Length(ADir) > Length(ABase)) and
-       SameFileName(Copy(ADir, 1, Length(ABase)), ABase) and
-       (ADir[Length(ABase) + 1] = PathDelim));
+    Result := TyIsSelfOrAncestorPath(ABase, ADir);
   end;
 
 var
@@ -682,14 +708,25 @@ begin
 end;
 
 procedure TTySelectPathForm.SetDirectory(const APath: string);
-var node: PTyTreeNode;
+var node: PTyTreeNode; target: string;
 begin
   if Trim(APath) = '' then Exit;
+  target := ExcludeTrailingPathDelimiter(Trim(APath));
+  FKeepPath := target;   // before revealing it: its hidden ancestors are listed (#336)
   node := RevealPath(APath);
   if node <> nil then
   begin
     FTree.FocusedNode := node;    // fires TreeFocusChanged -> syncs the path field
     FTree.ScrollIntoView(node);   // FocusedNode does not scroll on its own; bring a deep node into view
+    { The tree stopped short (a folder it cannot list): the node it reached is only the nearest
+      ancestor, and it must not stand in for the folder asked for -- the path field keeps that,
+      so OK without touching anything returns it. }
+    if (FPathEdit <> nil)
+       and not SameFileName(ExcludeTrailingPathDelimiter(NodePath(node)), target) then
+    begin
+      FSyncing := True;
+      try FPathEdit.Text := APath; finally FSyncing := False; end;
+    end;
   end;
 end;
 
