@@ -160,6 +160,61 @@ var
     without a word. }
   TyImageListWarningProc: TTyImageListWarningProc = nil;
 
+type
+  { #334. The icon a control keeps for itself, the 4.0 way (#308): Images + ImageName +
+    ImageIndex. Written once for the glyph buttons and the edit button, which must agree on
+    every rule below, rather than copied into each.
+
+    The NAME is the durable state and the index is a view of it: reading ImageIndex answers
+    ImageName's position in the list when the list knows the name, else the index last written.
+    A written name supersedes any index written before it. An index written before there is a
+    list to look it up in (a form read before the list is fixed up) stays PENDING and becomes a
+    name once a list arrives -- or, for a list of ours with no name there yet, once that list
+    changes. A list without names never gives one, and keeps drawing by the index.
+
+    The host creates it BEFORE its inherited constructor (a paint or a layout pass may ask what
+    is drawn while the control is being built), forwards Notification, calls Unlink before its
+    inherited destructor and frees it after, and calls TyImageListGuardLoaded from Loaded.
+    AOnChange runs whenever what is drawn may have changed; the host repaints. }
+  TTyImageRef = class
+  private
+    FHost: TComponent;
+    FOnChange: TNotifyEvent;
+    FImages: TCustomImageList;
+    FLink: TChangeLink;
+    FImageName: string;
+    { The index LAST WRITTEN. Not the icon while ImageName names one the list knows. }
+    FImageIndex: Integer;
+    { An ImageIndex write not yet turned into an ImageName. Cleared by a later ImageName write
+      (the later write wins), so a later list can never overwrite a name. }
+    FPending: Boolean;
+    procedure Changed;
+    procedure ListChanged(Sender: TObject);
+    procedure SetImages(AValue: TCustomImageList);
+    procedure SetImageName(const AValue: string);
+    function GetImageIndex: Integer;
+    procedure SetImageIndex(AValue: Integer);
+  public
+    constructor Create(AHost: TComponent; AOnChange: TNotifyEvent);
+    destructor Destroy; override;
+    { FImageName := AValue without touching the index (the index-to-name path); True when it
+      changed. }
+    function AssignName(const AValue: string): Boolean;
+    { Turn a pending ImageIndex into an ImageName once a list is there to look it up in. }
+    procedure Resolve;
+    { Whether ImageIndex is written to a form: only as the fallback a name cannot hold. }
+    function IndexIsStored: Boolean;
+    { The item of Images that is drawn, or -1: no list, or no such item in it. }
+    function DrawnIndex: Integer;
+    { The host's Notification: drops the list when it goes. }
+    procedure Notification(AComponent: TComponent; Operation: TOperation);
+    { Off the list's change links, for the host's destructor (before its inherited Destroy). }
+    procedure Unlink;
+    property Images: TCustomImageList read FImages write SetImages;
+    property ImageName: string read FImageName write SetImageName;
+    property ImageIndex: Integer read GetImageIndex write SetImageIndex;
+  end;
+
 implementation
 
 uses
@@ -825,6 +880,164 @@ begin
     Exit(TyRenderImage(AList, AIndex, P.Dev(ASizePx), P.RasterPPI, AGhosted, AInk));
   Result := ForeignScaled(AList, AIndex, ASizePx, P.PPI, P.DeviceScale, AGhosted, lw, lh);
   if Result <> nil then Result := Result.Duplicate as TBGRABitmap;   // the caller's to free
+end;
+
+{ TTyImageRef }
+
+constructor TTyImageRef.Create(AHost: TComponent; AOnChange: TNotifyEvent);
+begin
+  inherited Create;
+  FHost := AHost;
+  FOnChange := AOnChange;
+  FImageIndex := -1;
+  FPending := False;
+  FLink := TChangeLink.Create;
+  FLink.OnChange := @ListChanged;
+end;
+
+destructor TTyImageRef.Destroy;
+begin
+  Unlink;
+  FreeAndNil(FLink);
+  inherited Destroy;
+end;
+
+procedure TTyImageRef.Unlink;
+begin
+  if (FImages <> nil) and (FLink <> nil) then FImages.UnRegisterChanges(FLink);
+end;
+
+procedure TTyImageRef.Changed;
+begin
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TTyImageRef.SetImages(AValue: TCustomImageList);
+begin
+  { A 3.x form names an image collection here, and the reader hands it over unchecked: it is
+    refused before anything treats it as a list (see TyAcceptImageList). }
+  if not TyAcceptImageList(FHost, TObject(AValue), 'Images') then Exit;
+  if FImages = AValue then Exit;
+  if FImages <> nil then
+  begin
+    FImages.UnRegisterChanges(FLink);
+    FImages.RemoveFreeNotification(FHost);
+  end;
+  FImages := AValue;
+  if FImages <> nil then
+  begin
+    FImages.FreeNotification(FHost);
+    FImages.RegisterChanges(FLink);
+  end;
+  { A list arriving is when a remembered ImageIndex can become a name -- the host's own list
+    fixed up after the .lfm was read, or one a container lends. }
+  Resolve;
+  Changed;
+end;
+
+procedure TTyImageRef.ListChanged(Sender: TObject);
+begin
+  { Names added, removed, re-ordered or re-drawn: the picture may differ. }
+  if csDestroying in FHost.ComponentState then Exit;
+  Resolve;   // an index the list could not name yet may have a name now
+  Changed;
+end;
+
+procedure TTyImageRef.SetImageName(const AValue: string);
+var
+  hadIndex: Boolean;
+begin
+  { A written name is the whole truth: it supersedes any index written before it -- pending or
+    remembered -- so '' shows no image and a name the list lacks shows none either, instead of
+    the item the older index pointed at. (Resolve, turning an index into a name, goes through
+    AssignName and keeps the index.) }
+  FPending := False;
+  hadIndex := FImageIndex <> -1;
+  FImageIndex := -1;
+  if not AssignName(AValue) and hadIndex then Changed;
+end;
+
+function TTyImageRef.AssignName(const AValue: string): Boolean;
+begin
+  Result := FImageName <> AValue;
+  if not Result then Exit;
+  FImageName := AValue;
+  Changed;
+end;
+
+function TTyImageRef.GetImageIndex: Integer;
+var
+  n: Integer;
+begin
+  { DERIVED whenever it can be: ImageName is the state, this is a view of it. That is what
+    makes "set the name, read the index" and "set the index, read the name" agree without a
+    precedence rule. }
+  if (FImages <> nil) and (FImageName <> '') then
+  begin
+    n := TyImageIndexOfName(FImages, FImageName);
+    if n >= 0 then Exit(n);
+  end;
+  // Nothing resolvable (no list yet, no name, or a name this list does not carry) -> report
+  // what was last asked for.
+  Result := FImageIndex;
+end;
+
+procedure TTyImageRef.SetImageIndex(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;   // one "no icon" value, not a range of them
+  FImageIndex := AValue;
+  // Mark FIRST: the request exists whether or not it can be served right now, and marking it
+  // only when it can be served is how a streamed ImageIndex would silently vanish.
+  FPending := True;
+  Resolve;
+  Changed;   // a list without names draws by this index
+end;
+
+procedure TTyImageRef.Resolve;
+var
+  n: string;
+begin
+  if not FPending then Exit;     // nothing outstanding: never touch a host's ImageName
+  if FImages = nil then Exit;    // still not resolvable; a list arriving retries
+  { The name to keep: the index's name in the list -- '' for a list that has no names, which
+    then keeps drawing by FImageIndex. -1 clears the icon, as LCL's does. }
+  if FImageIndex < 0 then n := '' else n := TyImageNameOfIndex(FImages, FImageIndex);
+  AssignName(n);   // keeps FImageIndex: it is what is drawn until a name stands for it
+  { A list of ours that has no name there YET -- an AutoFill list whose collection is read later
+    in the form, so it is empty when this index is fixed up -- keeps the request open: its next
+    change (ListChanged) turns the index into the name, and the name is what is saved. A list
+    without names never will, so the request is done with. }
+  FPending := (n = '') and (FImageIndex >= 0) and not TyImageIsBaked(FImages);
+end;
+
+function TTyImageRef.IndexIsStored: Boolean;
+begin
+  // The NAME is the durable state; the index streams only as the fallback a name cannot hold
+  // -- a list with no names, or plain index-only use. When a name IS set, streaming the index
+  // alongside would let a stale index clobber the name after a reorder.
+  Result := (FImageName = '') and (FImageIndex >= 0);
+end;
+
+function TTyImageRef.DrawnIndex: Integer;
+begin
+  Result := -1;
+  if FImages = nil then Exit;
+  Result := GetImageIndex;
+  if (Result < 0) or (Result >= TyImageCount(FImages)) then Result := -1;
+end;
+
+procedure TTyImageRef.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  if (Operation = opRemove) and (AComponent = FImages) and (AComponent <> nil) then
+  begin
+    { Off the list's links BEFORE the field goes: opRemove also comes from RemoveComponent, and
+      then the list lives on -- a link left on it would call into the host after it is freed,
+      since the destructor, finding no list, unregisters nothing. A list that is being destroyed
+      still has its link table here (TCustomImageList.Destroy clears it after inherited Destroy). }
+    FImages.UnRegisterChanges(FLink);
+    FImages := nil;
+    if not (csDestroying in FHost.ComponentState) then Changed;
+  end;
 end;
 
 finalization

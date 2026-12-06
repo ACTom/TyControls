@@ -58,6 +58,7 @@ uses
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Button, tyControls.Controller, tyControls.IconFont,
   tyControls.ImageCollection, tyControls.Base,
+  tyControls.ImageDraw,    // the one image draw, name <-> index, the wrong-class guard, TTyImageRef
   tyControls.Css.Values;   // TyMix: a disabled colour bar faded toward the background (#295)
 
 const
@@ -157,19 +158,10 @@ type
     FGlyphName: string;
     FGlyphSize: Integer;
     FGlyphColor: TTyColor;
-    FImages: TCustomImageList;
-    { The list's own change notification: a list whose names or pictures change repaints the
-      button and re-measures it (an image that comes or goes moves the glyph slot). }
-    FImagesLink: TChangeLink;
-    FImageName: string;
-    { The index LAST WRITTEN through ImageIndex. It is not the icon while ImageName names one
-      the list knows -- the name is (see ImageIndex) -- it is what a write asked for, kept so
-      a request no list can serve yet survives, and the icon of a list that has no names. }
-    FImageIndex: Integer;
-    { True while an ImageIndex write has not yet been turned into an ImageName because there
-      was no list to look it up in. Cleared the moment it is resolved, and by a write of
-      ImageName (the later write wins), so a later list can never overwrite a name. }
-    FImageIndexPending: Boolean;
+    { Images + ImageName + ImageIndex (#308), kept by the shared TTyImageRef (#334) so the edit
+      button follows the same rules. Its change notification repaints the button and re-measures
+      it (an image that comes or goes moves the glyph slot). }
+    FImageRef: TTyImageRef;
     { True while TControl.SetAction runs: its ActionChange is an assignment, not a change. }
     FAssigningAction: Boolean;
     FGlyphKind: TTyGlyphKind;  { painter (vector) glyph icon source -- an alternative to a
@@ -196,19 +188,14 @@ type
     procedure SetGlyphName(const AValue: string);
     procedure SetGlyphSize(AValue: Integer);
     procedure SetGlyphColor(AValue: TTyColor);
+    function GetImages: TCustomImageList;
     procedure SetImages(AValue: TCustomImageList);
+    function GetImageName: string;
     procedure SetImageName(const AValue: string);
-    { FImageName := AValue without touching the index (the index-to-name path); True when it
-      changed. }
-    function AssignImageName(const AValue: string): Boolean;
     function GetImageIndex: Integer;
     procedure SetImageIndex(AValue: Integer);
     function ImageIndexIsStored: Boolean;
-    { Turn a pending ImageIndex into an ImageName once a list is there to look it up in. Run
-      by SetImageIndex and by SetImages -- a list arriving, the button's own fixed up after an
-      .lfm is read or one a tool bar lends, is the moment a remembered index can be served. }
-    procedure ResolveImageIndex;
-    procedure ImagesChanged(Sender: TObject);
+    procedure ImageRefChanged(Sender: TObject);
     procedure SetGlyphKind(AValue: TTyGlyphKind);
     procedure SetShowCaption(AValue: Boolean);
     { The glyph bitmap for ASource, ARenderPx LAYOUT px square on APainter's layer: the image
@@ -448,7 +435,7 @@ type
       list of its own is lent the bar's. Nilled via FreeNotification.
       Typed TCustomImageList since 4.0 (it was the collection itself): a 3.x form that names
       a collection here loads with the property empty, and the designer says what to do. }
-    property Images: TCustomImageList read FImages write SetImages;
+    property Images: TCustomImageList read GetImages write SetImages;
     { The NAME of the item of Images to draw (TTyVirtualImageList.Names). The durable icon
       state: re-ordering the list does not change which icon the button shows. A written name
       is the whole truth: it drops any ImageIndex written before it, so '' shows no image and
@@ -456,7 +443,7 @@ type
       never the item an older index pointed at. A list without names (a plain LCL TImageList)
       cannot resolve a name at all: there a non-empty ImageName shows no image, and the way to
       address that list is ImageIndex with ImageName left empty. }
-    property ImageName: string read FImageName write SetImageName;
+    property ImageName: string read GetImageName write SetImageName;
     { The item of Images by POSITION -- another spelling of ImageName on a list that has
       names: writing it looks the position up and stores the NAME, reading it reports the
       name's position. On a list without names (an LCL TImageList) the index is the icon.
@@ -904,8 +891,7 @@ function TyBidiFlipGlyphLayout(ALayout: TTyGlyphLayout; AFlip: Boolean): TTyGlyp
 implementation
 
 uses
-  ActnList,
-  tyControls.ImageDraw;   // the one image draw, name <-> index, the wrong-class guard
+  ActnList;
 
 const
   BidiGlyphLayout: array[Boolean, TTyGlyphLayout] of TTyGlyphLayout =
@@ -1005,6 +991,8 @@ end;
 
 constructor TTyGlyphButtonBase.Create(AOwner: TComponent);
 begin
+  { Before inherited: a paint or an auto-size pass during construction asks what is drawn. }
+  FImageRef := TTyImageRef.Create(Self, @ImageRefChanged);   // #308 / #334
   inherited Create(AOwner);
   FGlyphSize := 0;
   FGlyphColor := TyGlyphButtonColorDefault;
@@ -1017,17 +1005,13 @@ begin
   FGlyphKind := tgNone;   // #129
   FShowColorBar := False;      // #295
   FColorBarColor := clDefault;
-  FImageIndex := -1;           // #308
-  FImageIndexPending := False;
-  FImagesLink := TChangeLink.Create;
-  FImagesLink.OnChange := @ImagesChanged;
 end;
 
 destructor TTyGlyphButtonBase.Destroy;
 begin
-  if FImages <> nil then FImages.UnRegisterChanges(FImagesLink);
-  FreeAndNil(FImagesLink);
+  FImageRef.Unlink;
   inherited Destroy;
+  FreeAndNil(FImageRef);
 end;
 
 { TTyGlyphActionLink }
@@ -1347,120 +1331,54 @@ begin
   Invalidate;
 end;
 
+function TTyGlyphButtonBase.GetImages: TCustomImageList;
+begin
+  Result := FImageRef.Images;
+end;
+
 procedure TTyGlyphButtonBase.SetImages(AValue: TCustomImageList);
 begin
-  { A 3.x form names an image collection here, and the reader hands it over unchecked: it is
-    refused before anything treats it as a list (see TyAcceptImageList). }
-  if not TyAcceptImageList(Self, TObject(AValue), 'Images') then Exit;
-  if FImages = AValue then Exit;
-  if FImages <> nil then
-  begin
-    FImages.UnRegisterChanges(FImagesLink);
-    FImages.RemoveFreeNotification(Self);
-  end;
-  FImages := AValue;
-  if FImages <> nil then
-  begin
-    FImages.FreeNotification(Self);
-    FImages.RegisterChanges(FImagesLink);
-  end;
   { A list arriving is when a remembered ImageIndex can become a name -- the button's own list
-    fixed up after the .lfm was read, or the one a tool bar lends. }
-  ResolveImageIndex;
+    fixed up after the .lfm was read, or the one a tool bar lends (TTyImageRef). }
+  FImageRef.Images := AValue;
+end;
+
+procedure TTyGlyphButtonBase.ImageRefChanged(Sender: TObject);
+begin
+  { Names added, removed, re-ordered or re-drawn, or a new list, name or index: the picture may
+    differ, and an image that came or went moves the glyph slot -- TTyButton.Invalidate re-fits
+    an auto-sized button. }
   Invalidate;
 end;
 
-procedure TTyGlyphButtonBase.ImagesChanged(Sender: TObject);
+function TTyGlyphButtonBase.GetImageName: string;
 begin
-  { Names added, removed, re-ordered or re-drawn: the picture may differ, and an image that
-    came or went moves the glyph slot -- TTyButton.Invalidate re-fits an auto-sized button. }
-  if csDestroying in ComponentState then Exit;
-  ResolveImageIndex;   // an index the list could not name yet may have a name now
-  Invalidate;
+  Result := FImageRef.ImageName;
 end;
 
 procedure TTyGlyphButtonBase.SetImageName(const AValue: string);
-var
-  hadIndex: Boolean;
 begin
-  { A written name is the whole truth: it supersedes any index written before it -- pending or
-    remembered -- so '' shows no image and a name the list lacks shows none either, instead of
-    the item the older index pointed at. The last write wins, and a list arriving later must not
-    turn the older index into a name over this one. (ResolveImageIndex, turning an index into a
-    name, goes through AssignImageName and keeps the index.) }
-  FImageIndexPending := False;
-  hadIndex := FImageIndex <> -1;
-  FImageIndex := -1;
-  if not AssignImageName(AValue) and hadIndex then Invalidate;
-end;
-
-function TTyGlyphButtonBase.AssignImageName(const AValue: string): Boolean;
-begin
-  Result := FImageName <> AValue;
-  if not Result then Exit;
-  FImageName := AValue;
-  Invalidate;
+  FImageRef.ImageName := AValue;
 end;
 
 function TTyGlyphButtonBase.GetImageIndex: Integer;
-var
-  n: Integer;
 begin
-  { DERIVED whenever it can be: ImageName is the state, this is a view of it. That is what
-    makes "set the name, read the index" and "set the index, read the name" agree without a
-    precedence rule. }
-  if (FImages <> nil) and (FImageName <> '') then
-  begin
-    n := TyImageIndexOfName(FImages, FImageName);
-    if n >= 0 then Exit(n);
-  end;
-  // Nothing resolvable (no list yet, no name, or a name this list does not carry) -> report
-  // what was last asked for.
-  Result := FImageIndex;
+  Result := FImageRef.ImageIndex;
 end;
 
 procedure TTyGlyphButtonBase.SetImageIndex(AValue: Integer);
 begin
-  if AValue < -1 then AValue := -1;   // one "no icon" value, not a range of them
-  FImageIndex := AValue;
-  // Mark FIRST: the request exists whether or not it can be served right now, and marking it
-  // only when it can be served is how a streamed ImageIndex would silently vanish.
-  FImageIndexPending := True;
-  ResolveImageIndex;
-  Invalidate;   // a list without names draws by this index
-end;
-
-procedure TTyGlyphButtonBase.ResolveImageIndex;
-var
-  n: string;
-begin
-  if not FImageIndexPending then Exit;   // nothing outstanding: never touch a host's ImageName
-  if FImages = nil then Exit;            // still not resolvable; a list arriving retries
-  { The name to keep: the index's name in the list -- '' for a list that has no names, which
-    then keeps drawing by FImageIndex. -1 clears the icon, as LCL's does. }
-  if FImageIndex < 0 then n := '' else n := TyImageNameOfIndex(FImages, FImageIndex);
-  AssignImageName(n);   // keeps FImageIndex: it is what is drawn until a name stands for it
-  { A list of ours that has no name there YET -- an AutoFill list whose collection is read later
-    in the form, so it is empty when this index is fixed up -- keeps the request open: its next
-    change (ImagesChanged) turns the index into the name, and the name is what is saved. A list
-    without names never will, so the request is done with. }
-  FImageIndexPending := (n = '') and (FImageIndex >= 0) and not TyImageIsBaked(FImages);
+  FImageRef.ImageIndex := AValue;
 end;
 
 function TTyGlyphButtonBase.ImageIndexIsStored: Boolean;
 begin
-  // The NAME is the durable state; the index streams only as the fallback a name cannot hold
-  // -- a list with no names, or plain index-only use. When a name IS set, streaming the index
-  // alongside would let a stale index clobber the name after a reorder.
-  Result := (FImageName = '') and (FImageIndex >= 0);
+  Result := FImageRef.IndexIsStored;
 end;
 
 function TTyGlyphButtonBase.DrawnImageIndex: Integer;
 begin
-  Result := -1;
-  if FImages = nil then Exit;
-  Result := GetImageIndex;
-  if (Result < 0) or (Result >= TyImageCount(FImages)) then Result := -1;
+  Result := FImageRef.DrawnIndex;
 end;
 
 procedure TTyGlyphButtonBase.Loaded;
@@ -1471,7 +1389,7 @@ end;
 
 function TTyGlyphButtonBase.ShowsNothingOfItsOwn: Boolean;
 begin
-  Result := (FImageName = '') and (GetImageIndex < 0) and (FGlyphName = '')
+  Result := (FImageRef.ImageName = '') and (GetImageIndex < 0) and (FGlyphName = '')
     and not FHasGlyphKind;
 end;
 
@@ -1580,8 +1498,8 @@ begin
   { The base is state-BLIND on purpose: AStates is accepted and not read, so this answers
     the published source and nothing else. That is what makes the seam free — every button
     that does not override it draws the same four fields it always did. }
-  Result.Images     := FImages;
-  Result.ImageName  := FImageName;
+  Result.Images     := FImageRef.Images;
+  Result.ImageName  := FImageRef.ImageName;
   Result.ImageIndex := DrawnImageIndex;
   Result.IconFont   := FIconFont;
   Result.GlyphName  := FGlyphName;
@@ -1841,16 +1759,7 @@ begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FIconFont) then
     FIconFont := nil;
-  if (Operation = opRemove) and (AComponent = FImages) then
-  begin
-    { Off the list's links BEFORE the field goes: opRemove also comes from RemoveComponent, and
-      then the list lives on -- a link left on it would call into this button after it is freed,
-      since the destructor, finding no list, unregisters nothing. A list that is being destroyed
-      still has its link table here (TCustomImageList.Destroy clears it after inherited Destroy). }
-    FImages.UnRegisterChanges(FImagesLink);
-    FImages := nil;
-    if not (csDestroying in ComponentState) then Invalidate;
-  end;
+  FImageRef.Notification(AComponent, Operation);   // the list going drops it (TTyImageRef)
 end;
 
 procedure TTyGlyphButtonBase.DrawContent(APainter: TTyPainter;
