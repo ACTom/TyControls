@@ -17,7 +17,7 @@ uses
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Base, tyControls.Edit,
   tyControls.ImageCollection, tyControls.ImageDraw,
-  tyControls.EditButton, tyControls.ComboEdit, tyControls.Painter;
+  tyControls.EditButton, tyControls.ComboEdit, tyControls.Painter, tyControls.GlyphButtons;
 
 type
   TEditButtonTest = class(TTestCase)
@@ -85,6 +85,8 @@ type
     procedure TestDirectInputOffFiresNoEditingDone;
     procedure TestTheComboEditsFlatDefaultIsItsConstructors;
     procedure TestTheTextScrollsShortOfARightButton;
+    procedure TestAHostThatOwnsItsImageListFreesCleanly;
+    procedure TestUnlinkLetsGoOfTheList;
   end;
 
 implementation
@@ -316,6 +318,52 @@ end;
 function TPlainX.LeadZone(APPI: Integer): TRect;
 begin
   Result := LeadingZone(APPI);
+end;
+
+{ Freed blocks are filled with $7F and kept (test.danglingrefs' quarantine): a stale reference
+  then meets garbage every time instead of whatever the heap put there next. }
+const
+  CQuarantineMax = 16384;
+var
+  GOldMM: TMemoryManager;
+  GQuarantine: array[0..CQuarantineMax - 1] of Pointer;
+  GQuarantined: Integer;
+
+function PoisonFreemem(p: Pointer): PtrUInt;
+begin
+  if p = nil then Exit(0);
+  if GQuarantined >= CQuarantineMax then Exit(GOldMM.Freemem(p));
+  Result := GOldMM.MemSize(p);
+  FillChar(p^, Result, $7F);
+  GQuarantine[GQuarantined] := p;
+  Inc(GQuarantined);
+end;
+
+function PoisonFreememSize(p: Pointer; ASize: PtrUInt): PtrUInt;
+begin
+  Result := PoisonFreemem(p);
+end;
+
+procedure BeginPoison;
+var
+  mm: TMemoryManager;
+begin
+  GetMemoryManager(GOldMM);
+  mm := GOldMM;
+  mm.Freemem := @PoisonFreemem;
+  mm.FreememSize := @PoisonFreememSize;
+  GQuarantined := 0;
+  SetMemoryManager(mm);
+end;
+
+procedure EndPoison;
+var
+  i: Integer;
+begin
+  SetMemoryManager(GOldMM);
+  for i := 0 to GQuarantined - 1 do
+    GOldMM.Freemem(GQuarantine[i]);
+  GQuarantined := 0;
 end;
 
 function IsColor(const C: TBGRAPixel; R, G, B: Byte): Boolean;
@@ -1470,6 +1518,53 @@ begin
   AssertEquals('centred in the view left of the button',
     ((FEd.Width - TEdX(FEd).PadRight - TEdX(FEd).RightRes(96) - TEdX(FEd).TextStart(96)) - tw) div 2,
     TEdX(FEd).AlignOff(96));
+end;
+
+{ Review: the host's destructor unlinked its image reference, freed its own components (an image
+  list it owns among them) and then freed the reference -- which unlinked again, from the freed
+  list. The glyph buttons share the reference, so both are run. }
+procedure TEditButtonTest.TestAHostThatOwnsItsImageListFreesCleanly;
+var
+  eb: TTyEditButton;
+  gb: TTyGlyphButton;
+begin
+  BeginPoison;
+  try
+    eb := TTyEditButton.Create(nil);
+    eb.Images := TTyVirtualImageList.Create(eb);
+    eb.Free;
+    gb := TTyGlyphButton.Create(nil);
+    gb.Images := TTyVirtualImageList.Create(gb);
+    gb.Free;
+  finally
+    EndPoison;
+  end;
+  AssertTrue('freed without touching the freed list', True);
+end;
+
+{ The contract the destructor relies on, asked directly: the second unlink runs after the host
+  has freed its own components, and only a reference already let go of cannot reach the freed
+  list. (Above, that late read of LCL's non-virtual UnRegisterChanges is a silent read of freed
+  memory, which no poison turns into a crash -- hence this.) }
+procedure TEditButtonTest.TestUnlinkLetsGoOfTheList;
+var
+  host: TComponent;
+  list: TTyVirtualImageList;
+  ref: TTyImageRef;
+begin
+  host := TComponent.Create(nil);
+  list := TTyVirtualImageList.Create(nil);
+  ref := TTyImageRef.Create(host, nil);
+  try
+    ref.Images := list;
+    AssertTrue('precondition: linked', ref.Images = list);
+    ref.Unlink;
+    AssertTrue('unlinked: the list is let go of', ref.Images = nil);
+  finally
+    ref.Free;
+    list.Free;
+    host.Free;
+  end;
 end;
 
 { What TTyComboEdit and TTySpinEdit do with their trailing widget right to left: nothing -- the

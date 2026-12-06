@@ -905,6 +905,10 @@ end;
 procedure TTyImageRef.Unlink;
 begin
   if (FImages <> nil) and (FLink <> nil) then FImages.UnRegisterChanges(FLink);
+  { And let go of it: the host frees its own components after this (an image list it owns
+    among them, freed without a notification) and this reference after that, whose destructor
+    unlinks again -- from a list that may be gone by then. }
+  FImages := nil;
 end;
 
 procedure TTyImageRef.Changed;
