@@ -15,6 +15,12 @@ const
 type
   TTyCustomEditButton = class;
 
+  { What the file and folder edits ask before they write a chosen name: Value may be changed,
+    or set to '' to refuse it. LCL's TAcceptFileNameEvent, declared here rather than taken from
+    LCL's EditBtn, which would bring LCL's calendar, calculator and time pop-ups into every
+    program that uses them. A handler written for LCL's assigns as it is. }
+  TTyAcceptFileNameEvent = procedure(Sender: TObject; var Value: String) of object;
+
   { The pictures TyDrawEditButtonIcon draws: a file (TTyFileNameEdit) and a folder
     (TTyDirectoryEdit). }
   TTyEditButtonIcon = (ebiFile, ebiFolder);

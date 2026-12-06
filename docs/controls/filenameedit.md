@@ -62,7 +62,11 @@ end;
 
 ## 从 LCL 的 TFileNameEdit 迁移
 
-把类名 `TFileNameEdit` 改成 `TTyFileNameEdit`，`uses` 里加上 `tyControls.FileNameEdit`。属性名、默认值和含义都和 LCL 一样。`DialogKind` 用的就是 LCL `EditBtn` 单元里的 `TDialogKind`，窗体文件里的 `DialogKind = dkSave` 照常读入，代码里写 `dkSave` 也不用改；`OnAcceptFileName` 的类型也是 LCL 的 `TAcceptFileNameEvent`。
+把类名 `TFileNameEdit` 改成 `TTyFileNameEdit`，`uses` 里加上 `tyControls.FileNameEdit`。属性名、默认值和含义都和 LCL 一样。
+
+`DialogKind` 的类型是 `TTyDialogKind`，取值和 LCL 的 `TDialogKind` 同名同序（`dkOpen`、`dkSave`、`dkPictureOpen`、`dkPictureSave`），所以窗体文件里的 `DialogKind = dkSave` 照常读入，代码里写 `dkSave` 也不用改。`OnAcceptFileName` 的类型是 `TTyAcceptFileNameEvent`，参数和 LCL 的 `TAcceptFileNameEvent` 一样（`Sender: TObject; var Value: String`），原来的事件处理方法直接能用。这两个类型是 TyControls 自己声明的，没有用 LCL 的 `EditBtn` 单元：那个单元会把 LCL 的日历、计算器和时间弹出窗体一起编进程序。
+
+如果某个单元的 `uses` 里同时还有 `EditBtn`，`dkSave` 这些名字两边都有，编译器按 `uses` 里靠后的那个算，可能报类型不匹配。这时写全名 `tyControls.FileNameEdit.dkSave`，或者把不再需要的 `EditBtn` 从 `uses` 里去掉。
 
 和 LCL 不同的地方：
 

@@ -3,14 +3,10 @@ unit tyControls.DirectoryEdit;
 interface
 uses
   Classes, SysUtils, Types, Controls, Dialogs, LCLType, LazFileUtils,
-  EditBtn,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Edit,
   tyControls.EditButton, tyControls.Dialogs.SelectPath;
 
 type
-  { LCL's own event type, from EditBtn (as TTyFileNameEdit's). }
-  TAcceptFileNameEvent = EditBtn.TAcceptFileNameEvent;
-
   { #336. An edit whose button opens a folder picker and writes the chosen folder back -- LCL's
     TDirectoryEdit (editbtn.pas), on TTyCustomEditButton (#334). The published properties carry
     LCL's names, defaults and meaning; the picker is TyControls' own TTySelectPathDialog.
@@ -25,7 +21,7 @@ type
   private
     FDialogTitle: string;
     FRootDir: string;
-    FOnAcceptDir: TAcceptFileNameEvent;
+    FOnAcceptDir: TTyAcceptFileNameEvent;
     FShowHidden: Boolean;
     FDialogOptions: TOpenOptions;
     function GetDirectory: string;
@@ -51,7 +47,7 @@ type
     property Directory: string read GetDirectory write SetDirectory;
     { Where the picker starts when Directory is not an existing folder. }
     property RootDir: string read FRootDir write FRootDir;
-    property OnAcceptDirectory: TAcceptFileNameEvent read FOnAcceptDir write FOnAcceptDir;
+    property OnAcceptDirectory: TTyAcceptFileNameEvent read FOnAcceptDir write FOnAcceptDir;
     property DialogTitle: string read FDialogTitle write FDialogTitle;
     property DialogOptions: TOpenOptions read FDialogOptions write FDialogOptions
       default DefaultOpenDialogOptions;

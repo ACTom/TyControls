@@ -3,24 +3,17 @@ unit tyControls.FileNameEdit;
 interface
 uses
   Classes, SysUtils, Types, Controls, Dialogs, LCLType, LazFileUtils,
-  EditBtn,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Edit,
   tyControls.EditButton, tyControls.Dialogs.FileDialog;
 
 type
-  { LCL's own types, from EditBtn, so a form converted from TFileNameEdit loads (DialogKind =
-    dkSave streams by name) and code that names them compiles against either unit. The same
-    in Lazarus 3.0, 4.4, 4.8 and 5.0. }
-  TDialogKind = EditBtn.TDialogKind;
-  TAcceptFileNameEvent = EditBtn.TAcceptFileNameEvent;
+  { Which dialog the button opens. LCL's TDialogKind with LCL's identifiers in LCL's order, so a
+    form converted from TFileNameEdit loads (DialogKind = dkSave streams by name). Our own type,
+    not EditBtn's: that unit brings LCL's calendar, calculator and time pop-ups into every
+    program. A unit that uses EditBtn as well may have to qualify the names
+    (tyControls.FileNameEdit.dkSave). }
+  TTyDialogKind = (dkOpen, dkSave, dkPictureOpen, dkPictureSave);
 
-const
-  dkOpen = EditBtn.dkOpen;
-  dkSave = EditBtn.dkSave;
-  dkPictureOpen = EditBtn.dkPictureOpen;
-  dkPictureSave = EditBtn.dkPictureSave;
-
-type
   { #335. An edit whose button opens a file dialog and writes the chosen file back -- LCL's
     TFileNameEdit (editbtn.pas), on TTyCustomEditButton (#334). The published properties carry
     LCL's names, defaults and meaning; the dialogs are TyControls' own (TTyOpenDialog,
@@ -39,14 +32,14 @@ type
     FDialogOptions: TOpenOptions;
     FFileName: string;
     FDialogFiles: TStrings;
-    FDialogKind: TDialogKind;
+    FDialogKind: TTyDialogKind;
     FDialogTitle: string;
     FFilter: string;
     FFilterIndex: Integer;
     FDefaultExt: string;
     FHideDirectories: Boolean;
     FInitialDir: string;
-    FOnAcceptFileName: TAcceptFileNameEvent;
+    FOnAcceptFileName: TTyAcceptFileNameEvent;
     FOnFolderChange: TNotifyEvent;
     FFileNameChangeLock: Integer;
     procedure SetFileName(const AValue: string);
@@ -60,13 +53,13 @@ type
     { The dialog for AKind, set up from the properties -- the file name, InitialDir, Filter /
       FilterIndex, DialogOptions, DialogTitle, DefaultExt -- with OnFolderChange hooked to
       DoFolderChange. The caller frees it. As LCL's, a descendant returns its own. }
-    function CreateDialog(AKind: TDialogKind): TTyCustomFileDialog; virtual;
+    function CreateDialog(AKind: TTyDialogKind): TTyCustomFileDialog; virtual;
     { Shows ADialog; True when the user chose. ADialog.Execute here; the seam a test or a
       descendant that answers without a window overrides. }
     function ExecuteDialog(ADialog: TTyCustomFileDialog): Boolean; virtual;
     { Takes the chosen file -- through OnAcceptFileName -- with the multiple selection
       (DialogFiles) and the filter the user left the dialog on. }
-    procedure SaveDialogResult(AKind: TDialogKind; ADialog: TTyCustomFileDialog); virtual;
+    procedure SaveDialogResult(AKind: TTyDialogKind; ADialog: TTyCustomFileDialog); virtual;
     { The button's click: OnButtonClick, then the dialog. }
     procedure ButtonClick; override;
     procedure DoFolderChange(Sender: TObject); virtual;
@@ -78,9 +71,9 @@ type
 
     property FileName: string read FFileName write SetFileName;
     property InitialDir: string read FInitialDir write FInitialDir;
-    property OnAcceptFileName: TAcceptFileNameEvent read FOnAcceptFileName write FOnAcceptFileName;
+    property OnAcceptFileName: TTyAcceptFileNameEvent read FOnAcceptFileName write FOnAcceptFileName;
     property OnFolderChange: TNotifyEvent read FOnFolderChange write FOnFolderChange;
-    property DialogKind: TDialogKind read FDialogKind write FDialogKind default dkOpen;
+    property DialogKind: TTyDialogKind read FDialogKind write FDialogKind default dkOpen;
     property DialogTitle: string read FDialogTitle write FDialogTitle;
     property DialogOptions: TOpenOptions read FDialogOptions write FDialogOptions
       default DefaultOpenDialogOptions;
@@ -253,7 +246,7 @@ begin
   end;
 end;
 
-function TTyCustomFileNameEdit.CreateDialog(AKind: TDialogKind): TTyCustomFileDialog;
+function TTyCustomFileNameEdit.CreateDialog(AKind: TTyDialogKind): TTyCustomFileDialog;
 var
   dir: string;
 begin
@@ -288,7 +281,7 @@ begin
   Result := ADialog.Execute;
 end;
 
-procedure TTyCustomFileNameEdit.SaveDialogResult(AKind: TDialogKind;
+procedure TTyCustomFileNameEdit.SaveDialogResult(AKind: TTyDialogKind;
   ADialog: TTyCustomFileDialog);
 var
   fn: string;
@@ -310,7 +303,7 @@ end;
 procedure TTyCustomFileNameEdit.RunDialog;
 var
   d: TTyCustomFileDialog;
-  kind: TDialogKind;
+  kind: TTyDialogKind;
 begin
   kind := FDialogKind;
   d := CreateDialog(kind);

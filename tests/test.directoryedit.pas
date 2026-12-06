@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Types, TypInfo, Controls, Forms, Dialogs, LazFileUtils,
-  fpcunit, testregistry, EditBtn,
+  fpcunit, testregistry,
   tyControls.Edit, tyControls.EditButton, tyControls.Dialogs.SelectPath, tyControls.TreeView,
   tyControls.DirectoryEdit;
 

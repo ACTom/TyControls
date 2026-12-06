@@ -12,7 +12,7 @@ interface
 
 uses
   Classes, SysUtils, Types, TypInfo, Controls, Forms, Dialogs, LazFileUtils,
-  fpcunit, testregistry, EditBtn,
+  fpcunit, testregistry,
   tyControls.Edit, tyControls.EditButton, tyControls.Dialogs.FileDialog, tyControls.FileNameEdit;
 
 type
@@ -29,7 +29,7 @@ type
     procedure TearDown; override;
   published
     procedure TestDefaultsAreLclsAndTheConstructors;
-    procedure TestTheLclDialogKindTypeIsTheOne;
+    procedure TestAConvertedFormLoadsItsDialogKind;
     procedure TestFileNameIsTheTextAndHideDirectoriesShowsTheName;
     procedure TestTheDialogGetsTheProperties;
     procedure TestEachKindGetsItsDialog;
@@ -74,7 +74,7 @@ type
     SeenFolderHook: Boolean;
     function ExecuteDialog(ADialog: TTyCustomFileDialog): Boolean; override;
     function Pad: Integer;
-    function MakeDialog(AKind: TDialogKind): TTyCustomFileDialog;
+    function MakeDialog(AKind: TTyDialogKind): TTyCustomFileDialog;
   end;
 
 function TFNX.ExecuteDialog(ADialog: TTyCustomFileDialog): Boolean;
@@ -101,7 +101,7 @@ begin
   Result := CurrentStyle.Padding.Left + CurrentStyle.Padding.Right;
 end;
 
-function TFNX.MakeDialog(AKind: TDialogKind): TTyCustomFileDialog;
+function TFNX.MakeDialog(AKind: TTyDialogKind): TTyCustomFileDialog;
 begin
   Result := CreateDialog(AKind);
 end;
@@ -171,37 +171,45 @@ begin
   AssertTrue('Button is public', e.Button <> nil);
 end;
 
-procedure TFileNameEditTest.TestTheLclDialogKindTypeIsTheOne;
-var
-  f: TForm;
-  txt: TStringStream;
-  bin: TMemoryStream;
-  e: TTyFileNameEdit;
-  k: EditBtn.TDialogKind;
-begin
-  AssertTrue('the property is typed with LCL''s TDialogKind',
-    GetPropInfo(TTyFileNameEdit, 'DialogKind')^.PropType = TypeInfo(EditBtn.TDialogKind));
-  k := EditBtn.dkSave;   // LCL's identifier assigns straight in
-  f := TForm.CreateNew(nil);
-  txt := TStringStream.Create('object F: TForm'#10 +
-    '  object Ed: TTyFileNameEdit'#10 +
-    '    DialogKind = dkPictureSave'#10 +
-    '    FileName = ''x.png'''#10 +
-    '  end'#10 + 'end'#10);
-  bin := TMemoryStream.Create;
-  try
-    ObjectTextToBinary(txt, bin);
-    bin.Position := 0;
-    bin.ReadComponent(f);
-    e := f.FindComponent('Ed') as TTyFileNameEdit;
-    AssertTrue('a converted form loads its DialogKind', e.DialogKind = dkPictureSave);
-    e.DialogKind := k;
-    AssertTrue('and LCL''s constant is ours', e.DialogKind = dkSave);
-  finally
-    bin.Free;
-    txt.Free;
-    f.Free;
+{ Our own TTyDialogKind, with LCL's identifiers -- not EditBtn's type, whose unit drags LCL's
+  calendar, calculator and time pop-ups into every program -- so a form converted from
+  TFileNameEdit still loads: DialogKind streams by name. }
+procedure TFileNameEditTest.TestAConvertedFormLoadsItsDialogKind;
+
+  function Load(const AKind: string): TTyDialogKind;
+  var
+    f: TForm;
+    txt: TStringStream;
+    bin: TMemoryStream;
+  begin
+    f := TForm.CreateNew(nil);
+    txt := TStringStream.Create('object F: TForm'#10 +
+      '  object Ed: TTyFileNameEdit'#10 +
+      '    DialogKind = ' + AKind + #10 +
+      '    FileName = ''x.png'''#10 +
+      '  end'#10 + 'end'#10);
+    bin := TMemoryStream.Create;
+    try
+      ObjectTextToBinary(txt, bin);
+      bin.Position := 0;
+      bin.ReadComponent(f);
+      Result := (f.FindComponent('Ed') as TTyFileNameEdit).DialogKind;
+    finally
+      bin.Free;
+      txt.Free;
+      f.Free;
+    end;
   end;
+
+begin
+  AssertTrue('the property is typed with our TTyDialogKind',
+    GetPropInfo(TTyFileNameEdit, 'DialogKind')^.PropType = TypeInfo(TTyDialogKind));
+  AssertTrue('DialogKind = dkSave loads', Load('dkSave') = dkSave);
+  AssertTrue('DialogKind = dkPictureOpen loads', Load('dkPictureOpen') = dkPictureOpen);
+  AssertTrue('DialogKind = dkPictureSave loads', Load('dkPictureSave') = dkPictureSave);
+  AssertEquals('LCL''s identifiers, in LCL''s order', 'dkOpen,dkSave,dkPictureOpen,dkPictureSave',
+    GetEnumName(TypeInfo(TTyDialogKind), 0) + ',' + GetEnumName(TypeInfo(TTyDialogKind), 1) + ',' +
+    GetEnumName(TypeInfo(TTyDialogKind), 2) + ',' + GetEnumName(TypeInfo(TTyDialogKind), 3));
 end;
 
 procedure TFileNameEditTest.TestFileNameIsTheTextAndHideDirectoriesShowsTheName;

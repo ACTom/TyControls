@@ -54,7 +54,7 @@ end;
 
 ## 从 LCL 的 TDirectoryEdit 迁移
 
-把类名 `TDirectoryEdit` 改成 `TTyDirectoryEdit`，`uses` 里加上 `tyControls.DirectoryEdit`。属性名、默认值和含义都和 LCL 一样，`OnAcceptDirectory` 的类型就是 LCL 的 `TAcceptFileNameEvent`。
+把类名 `TDirectoryEdit` 改成 `TTyDirectoryEdit`，`uses` 里加上 `tyControls.DirectoryEdit`。属性名、默认值和含义都和 LCL 一样。`OnAcceptDirectory` 的类型是 `TTyAcceptFileNameEvent`，参数和 LCL 的 `TAcceptFileNameEvent` 一样（`Sender: TObject; var Value: String`），原来的事件处理方法直接能用；它是 TyControls 自己声明的，不需要 LCL 的 `EditBtn` 单元。
 
 和 LCL 不同的地方：
 
