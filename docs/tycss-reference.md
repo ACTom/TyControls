@@ -1314,7 +1314,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 | typeKey | 画什么 | 谁解析 |
 |---|---|---|
-| `TyButton` | 普通按钮外框 + 文字 | `TTyButton`(及同族未重写键的控件:`TTyGlyphButton`、`TTyColorButton`、`TTyDropDownButton`、`TTyMenuButton`、`TTyTransferArrowButton`)。输入框边框里的按钮(`TTyEditButton` 及其派生、`TTyComboEdit` 的箭头、数字框的增减按钮)取它的 `background` / `color`:平时(`TTyEditButton` 非 `Flat` 时)、`:hover`、`:active`、`:disabled`;只给 `opacity` 的 `:disabled` 会把底色和文字一起变淡 |
+| `TyButton` | 普通按钮外框 + 文字 | `TTyButton`(及同族未重写键的控件:`TTyGlyphButton`、`TTyColorButton`、`TTyDropDownButton`、`TTyMenuButton`、`TTyTransferArrowButton`)。输入框边框里的按钮(`TTyEditButton` 及其派生、`TTyComboEdit` 的箭头、数字框的增减按钮)取它的 `background` / `color`:平时(`TTyEditButton` 非 `Flat` 时)、`:hover`、`:active`、`:disabled`;只给 `opacity` 的 `:disabled` 会把底色和文字一起变淡;`render-style` 是 `bevel3d` / `inset3d` 时,非 `Flat` 的 `TTyEditButton` 画成这种立体按钮 |
 | `TySpeedButton` | 工具条上的快捷按钮 | `TTySpeedButton` |
 | `TyGlyphContainerButton` | 带图标容器的按钮 | `TTyGlyphContainerButton` |
 | `TyRibbonAppMenu` | Ribbon 左上角的应用菜单按钮 | `TTyRibbonAppMenu` |

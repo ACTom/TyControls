@@ -905,12 +905,14 @@ var
   col, inner, content: TRect;
   st: TTyStateSet;
   ink: TTyColor;
-  frame: TTyStyleSet;
+  frame, btn: TTyStyleSet;
   corners: TTyCorners;
   line: Integer;
-  divider: TRect;
+  divider, face: TRect;
   lineFill: TTyFill;
+  bevel: Boolean;
 begin
+  bevel := False;
   w := ButtonWidthPx(APainter.PPI);
   if (w <= 0) or (AZone.Right <= AZone.Left) then Exit;
   padT := APainter.Scale(AStyle.Padding.Top);
@@ -938,11 +940,28 @@ begin
   else if FFlat and (st = [tysDisabled]) then
     ink := TyFieldButtonStyle(ActiveController, [tysDisabled]).TextColor
   else
-    ink := TyFillFieldButton(APainter, ActiveController, col, inner, AStyle, st);
+  begin
+    { A skin whose button is a 3D bevel (classic: bevel3d at rest and hovered, inset3d pressed)
+      gets that skin's button, not flat, inside the well: face and bevel through
+      TyFillSubElement, the routine its scroll-bar thumbs and switch knobs are drawn by. Flat
+      stays a fill. Every other skin: the face fill, the spin buttons' look. }
+    btn := TyFieldButtonStyle(ActiveController, st);
+    frame := TyFrameStyle(btn, corners);
+    bevel := (not FFlat) and TyBorderVisible(frame) and (frame.BorderStyle in [tbsOutset, tbsInset]);
+    if bevel then
+    begin
+      if IntersectRect(face, col, inner) then
+        TyFillSubElement(APainter, face, btn, TyUniformCorners(0));
+      ink := btn.TextColor;
+    end
+    else
+      ink := TyFillFieldButton(APainter, ActiveController, col, inner, AStyle, st);
+  end;
   { Not flat: the face is also parted from the text by a hairline in the field's border colour
     -- in a theme whose button face is the field's own white it is what makes the button a
-    button. A 3D well (classic) has no such colour; there the grey face does it. }
-  if not FFlat then
+    button. A 3D well (classic) has no such colour; there the grey face does it, and a bevelled
+    button needs none. }
+  if (not FFlat) and not bevel then
   begin
     frame := TyFrameStyle(AStyle, corners);
     if TyBorderVisible(frame) and (frame.BorderStyle = tbsSolid) then

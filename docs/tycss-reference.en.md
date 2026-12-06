@@ -1364,7 +1364,7 @@ The following six keys **share one rule block** with byte-identical values, each
 
 | typeKey | What it paints | Resolved by |
 |---|---|---|
-| `TyButton` | Regular button frame + text | `TTyButton` (and the family members that do not override the key: `TTyGlyphButton`, `TTyColorButton`, `TTyDropDownButton`, `TTyMenuButton`, `TTyTransferArrowButton`). A button inside a field's frame (`TTyEditButton` and its descendants, the arrow of `TTyComboEdit`, the spin buttons) takes its `background` / `color`: at rest (a `TTyEditButton` that is not `Flat`), `:hover`, `:active`, `:disabled`; a `:disabled` that only gives `opacity` fades the fill and the ink together |
+| `TyButton` | Regular button frame + text | `TTyButton` (and the family members that do not override the key: `TTyGlyphButton`, `TTyColorButton`, `TTyDropDownButton`, `TTyMenuButton`, `TTyTransferArrowButton`). A button inside a field's frame (`TTyEditButton` and its descendants, the arrow of `TTyComboEdit`, the spin buttons) takes its `background` / `color`: at rest (a `TTyEditButton` that is not `Flat`), `:hover`, `:active`, `:disabled`; a `:disabled` that only gives `opacity` fades the fill and the ink together; with `render-style: bevel3d` / `inset3d` a `TTyEditButton` that is not `Flat` is drawn as that 3D button |
 | `TySpeedButton` | Toolbar speed buttons | `TTySpeedButton` |
 | `TyGlyphContainerButton` | Buttons with a glyph container | `TTyGlyphContainerButton` |
 | `TyRibbonAppMenu` | The application menu button at the ribbon's top-left | `TTyRibbonAppMenu` |

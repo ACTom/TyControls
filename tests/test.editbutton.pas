@@ -65,6 +65,7 @@ type
     procedure TestTheLeftButtonFillsTheLeftOfTheField;
     procedure TestFlatDropsTheDivider;
     procedure TestA3DWellKeepsItsFrame;
+    procedure TestA3DSkinButtonIsRaisedAndSinksWhenPressed;
     procedure TestAnOpacityThemeFadesTheDisabledButton;
     procedure TestRightToLeftKeepsTheButtonWhereLayoutPutsIt;
     procedure TestTheComboEditChevronFiresOnDropDownThroughTheBase;
@@ -1015,6 +1016,45 @@ begin
   AssertFalse('nor the inner one ' + PxStr(c), IsColor(c, 0, 255, 0));
   c := PixelAt(Point(FEd.Width - 3, y), True);
   AssertTrue('inside the well, the face ' + PxStr(c), IsColor(c, 0, 255, 0));
+end;
+
+{ Classic draws TyButton as a raised bevel (bevel3d) that sinks when pressed (inset3d); the
+  edit button, not flat, is that skin's button: raised at rest -- light left edge, dark right --
+  and sunk while pressed. Flat stays a fill. }
+procedure TEditButtonTest.TestA3DSkinButtonIsRaisedAndSinksWhenPressed;
+var
+  r: TRect;
+  y, lx, rx: Integer;
+  restL, restR, downL, flatL: TBGRAPixel;
+  db: Boolean;
+begin
+  Build('TyEdit { render-style: inset3d; background: #FFFFFF; color: #000000; padding: 4px 6px; }' +
+    'TyButton { render-style: bevel3d; background: #C0C0C0; color: #000000; }' +
+    'TyButton:hover { render-style: bevel3d; background: #D0D0D0; color: #000000; }' +
+    'TyButton:active { render-style: inset3d; background: #C0C0C0; color: #000000; }');
+  FEd.ButtonCaption := ' ';
+  r := FEd.ButtonRect(96);
+  y := FEd.Height div 2;
+  lx := r.Left;              // the button's text-side edge (the field's well starts further out)
+  rx := FEd.Width - 3;       // its frame-side edge, just inside the 2 px well
+  for db := False to True do
+  begin
+    TEdX(FEd).DoLeave;
+    restL := PixelAt(Point(lx, y), db);
+    restR := PixelAt(Point(rx, y), db);
+    AssertTrue('at rest the left edge is the bevel''s light ' + PxStr(restL), restL.red > $D8);
+    AssertTrue('and the right edge its shadow ' + PxStr(restR), restR.red < $A8);
+    TEdX(FEd).DoPress(BtnCenter.X, BtnCenter.Y);
+    downL := PixelAt(Point(lx, y), db);
+    AssertTrue('pressed, the left edge is in shadow: sunk ' + PxStr(downL), downL.red < $A8);
+    TEdX(FEd).DoRelease(BtnCenter.X, BtnCenter.Y);
+    FEd.Flat := True;
+    TEdX(FEd).DoMove(BtnCenter.X, BtnCenter.Y);
+    flatL := PixelAt(Point(lx, y), db);
+    AssertTrue('flat, hovered: a fill, no bevel ' + PxStr(flatL), Abs(flatL.red - $D0) < 12);
+    TEdX(FEd).DoLeave;
+    FEd.Flat := False;
+  end;
 end;
 
 { The built-in light and dark themes draw a disabled button by fading it (opacity) and say

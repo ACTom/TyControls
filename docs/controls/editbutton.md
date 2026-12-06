@@ -17,7 +17,7 @@
 | `ButtonOnlyWhenFocused` | `False` | 为 `True` 时只在输入框获得焦点时显示按钮，没有焦点时文字占满整个宽度。设计器里总是显示 |
 | `DirectInput` | `True` | 为 `False` 时不能直接输入：打字、粘贴、剪切、删除、撤销和输入法都不起作用，只能通过按钮或代码修改 `Text`。文字仍然可以选中和复制 |
 | `FocusOnButtonClick` | `False` | 点按钮时焦点默认留在原处。设为 `True` 后，点完按钮焦点移到输入框，`AutoSelect` 打开时全选文字 |
-| `Flat` | `False` | `False` 时按钮平时也有底色（`TyButton` 的普通底色），`True` 时平时不画底色，只在悬停和按下时显示 |
+| `Flat` | `False` | `False` 时按钮平时也有底色（`TyButton` 的普通底色）；在按钮是立体样式的皮肤里（classic，`TyButton` 用 `render-style: bevel3d`），它就画成这种立体按钮，按下时凹下去。`True` 时平时不画底色，只在悬停和按下时显示一块底色 |
 | `Layout` | `taLeftJustify` | 和 LCL 的含义一样，表示**文字**在哪一侧：`taLeftJustify` 文字在左、按钮在右；`taRightJustify` 文字在右、按钮在左 |
 | `Spacing` | 0 | 文字区和按钮之间额外留出的距离，逻辑像素 |
 | `Images` / `ImageName` / `ImageIndex` | 空 / 空 / -1 | 按钮上的图标，规则和图标按钮一样：`ImageName` 是保存在窗体里的名字，换了列表里的顺序也不会错；`ImageIndex` 是按位置取，没有名字的图片列表只能用它 |
