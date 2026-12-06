@@ -2734,6 +2734,7 @@ var
   TextClipRight: Integer;
   HintColor: TTyColor;
   Reserve: Integer;
+  OldClip: TRect;
 begin
   P := TTyPainter.Create;
   try
@@ -2839,12 +2840,24 @@ begin
         TextClipRight := ContentRect.Right;
         if (tpBorderColor in S.Present) and (S.BorderWidth > 0) then
           TextClipRight := TextClipRight - P.Scale(S.BorderWidth);
-        P.DrawText(
-          Rect(ContentRect.Left - FScrollX, ContentRect.Top,
-               TextClipRight,
-               ContentRect.Bottom),
-          DisplayText, S.FontName, EffSize, S.FontWeight,
-          S.TextColor, taLeftJustify, tlCenter, False);  // clip+scroll, never ellipsize
+        { #338. The scroll moves the text's rectangle left of the text area, and the text is
+          clipped to its rectangle only -- so the glyph the left edge cuts was drawn over the
+          left padding and the border. Held to the text area as well. The
+          painter's layer is in raster pixels (Dev). An unscrolled line starts at the text area
+          and is drawn as it always was. }
+        OldClip := P.Bitmap.ClipRect;
+        P.Bitmap.ClipRect := TRect.Intersect(OldClip,
+          P.Dev(Rect(ContentRect.Left, ContentRect.Top, TextClipRight, ContentRect.Bottom)));
+        try
+          P.DrawText(
+            Rect(ContentRect.Left - FScrollX, ContentRect.Top,
+                 TextClipRight,
+                 ContentRect.Bottom),
+            DisplayText, S.FontName, EffSize, S.FontWeight,
+            S.TextColor, taLeftJustify, tlCenter, False);  // clip+scroll, never ellipsize
+        finally
+          P.Bitmap.ClipRect := OldClip;
+        end;
       end
       else
         P.DrawText(

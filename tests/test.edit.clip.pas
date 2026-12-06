@@ -1,0 +1,186 @@
+unit test.edit.clip;
+{$mode objfpc}{$H+}
+
+{ #338: a scrolled line of an edit is drawn from left of its text area -- the scroll moves the
+  text's rectangle left -- and the glyph cut by the left edge used to show over the left padding
+  and the border. The text is clipped to the text area: the paddings and the reserve, inside the
+  frame.
+
+  Rendered through RenderTo with DoubleBuffered set both ways (it must not matter). Field white,
+  text black, border mid grey: a pixel darker than the border is ink. }
+
+interface
+
+uses
+  Classes, SysUtils, Types, Controls, Graphics, Forms, fpcunit, testregistry,
+  BGRABitmap, BGRABitmapTypes,
+  tyControls.Types, tyControls.Controller, tyControls.Edit;
+
+type
+  TEditTextClipTest = class(TTestCase)
+  private
+    FCtl: TTyStyleController;
+    FForm: TForm;
+    function Render(AEdit: TTyEdit; ADoubleBuffered: Boolean): TBGRABitmap;
+    function InkColumns(ABmp: TBGRABitmap; AFromX, AToX, ATop, ABottom: Integer): Integer;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestAScrolledLineLeavesThePaddingAndBorderAlone;
+    procedure TestAScrolledLineStopsShortOfTheRightPadding;
+  end;
+
+implementation
+
+type
+  TClipEdit = class(TTyEdit)
+  public
+    procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+    function TextStart: Integer;
+  end;
+
+const
+  cCss =
+    'TyEdit { background: #FFFFFF; color: #000000; border-color: #808080; ' +
+      'border-width: 1px; border-radius: 0px; padding: 4px 6px; }';
+
+procedure TClipEdit.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+begin
+  inherited RenderTo(ACanvas, ARect, APPI);
+end;
+
+function TClipEdit.TextStart: Integer;
+begin
+  Result := TextStartX(Font.PixelsPerInch);
+end;
+
+procedure TEditTextClipTest.SetUp;
+begin
+  FCtl := TTyStyleController.Create(nil);
+  FCtl.LoadThemeCss(cCss);
+  FForm := TForm.CreateNew(nil);
+  FForm.SetBounds(-4000, -4000, 400, 200);
+end;
+
+procedure TEditTextClipTest.TearDown;
+begin
+  FreeAndNil(FForm);
+  FreeAndNil(FCtl);
+end;
+
+function TEditTextClipTest.Render(AEdit: TTyEdit; ADoubleBuffered: Boolean): TBGRABitmap;
+var
+  bmp: TBitmap;
+  r: TRect;
+begin
+  AEdit.DoubleBuffered := ADoubleBuffered;
+  r := Rect(0, 0, AEdit.Width, AEdit.Height);
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(r.Right, r.Bottom);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(r);
+    TClipEdit(AEdit).RenderTo(bmp.Canvas, r, 96);
+    Result := TBGRABitmap.Create(bmp);
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ How many columns of [AFromX, AToX) hold a pixel darker than the border grey. }
+function TEditTextClipTest.InkColumns(ABmp: TBGRABitmap; AFromX, AToX, ATop, ABottom: Integer): Integer;
+var
+  x, y: Integer;
+  c: TBGRAPixel;
+  hit: Boolean;
+begin
+  Result := 0;
+  for x := AFromX to AToX - 1 do
+  begin
+    hit := False;
+    for y := ATop to ABottom - 1 do
+    begin
+      c := ABmp.GetPixel(x, y);
+      if (c.red < 100) and (c.green < 100) and (c.blue < 100) then hit := True;
+    end;
+    if hit then Inc(Result);
+  end;
+end;
+
+{ Several lengths: wherever the scroll stops, some glyph straddles the edge in one of them. }
+procedure TEditTextClipTest.TestAScrolledLineLeavesThePaddingAndBorderAlone;
+var
+  e: TClipEdit;
+  n, ink, worst: Integer;
+  db: Boolean;
+  bmp: TBGRABitmap;
+begin
+  worst := 0;
+  for db := False to True do
+    for n := 40 to 47 do
+    begin
+      e := TClipEdit.Create(FForm);
+      try
+        e.Controller := FCtl;
+        e.Font.PixelsPerInch := 96;
+        e.Parent := FForm;
+        e.SetBounds(10, 10, 160, 28);
+        e.Text := StringOfChar('m', n) + 'W';
+        e.SelStart := n + 1;
+        AssertTrue('precondition: scrolled', e.ScrollX > 0);
+        bmp := Render(e, db);
+        try
+          ink := InkColumns(bmp, 0, e.TextStart, 0, bmp.Height);
+          if ink > worst then worst := ink;
+        finally
+          bmp.Free;
+        end;
+      finally
+        e.Free;
+      end;
+    end;
+  AssertEquals('no ink in the left padding or on the border of a scrolled line', 0, worst);
+end;
+
+{ Scrolled to the middle the line overflows on both sides: the right end stops before the
+  right padding as well. }
+procedure TEditTextClipTest.TestAScrolledLineStopsShortOfTheRightPadding;
+var
+  e: TClipEdit;
+  n, ink, worst: Integer;
+  db: Boolean;
+  bmp: TBGRABitmap;
+begin
+  worst := 0;
+  for db := False to True do
+    for n := 40 to 47 do
+    begin
+      e := TClipEdit.Create(FForm);
+      try
+        e.Controller := FCtl;
+        e.Font.PixelsPerInch := 96;
+        e.Parent := FForm;
+        e.SetBounds(10, 10, 160, 28);
+        e.Text := StringOfChar('m', n) + 'W';
+        e.SelStart := n + 1;
+        e.SelStart := n div 2;   // back into the middle: scrolled, and overflowing on the right
+        AssertTrue('precondition: scrolled', e.ScrollX > 0);
+        bmp := Render(e, db);
+        try
+          ink := InkColumns(bmp, e.Width - 6, e.Width, 0, bmp.Height);
+          if ink > worst then worst := ink;
+        finally
+          bmp.Free;
+        end;
+      finally
+        e.Free;
+      end;
+    end;
+  AssertEquals('no ink in the right padding or on the border', 0, worst);
+end;
+
+initialization
+  RegisterTest(TEditTextClipTest);
+end.
