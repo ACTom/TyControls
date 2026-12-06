@@ -510,6 +510,13 @@
     Width = 140
     TabOrder = 0
   end
+# TTyEditButton
+    Left = 0
+    Height = 28
+    Top = 0
+    Width = 140
+    TabOrder = 0
+  end
 # TTyEmpty
     Left = 0
     Height = 140

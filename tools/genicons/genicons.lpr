@@ -74,6 +74,14 @@ procedure GCurrencyEdit(b: TBGRABitmap); begin RRect(b,3,7,21,17,2,Ink); Circ(b,
 procedure GMaskEdit(b: TBGRABitmap); begin RRect(b,3,7,21,17,2,Ink); Line(b,6,14.5,9,14.5,Acc,1.5); Line(b,11,14.5,14,14.5,Faint,1.5); Line(b,16,14.5,19,14.5,Faint,1.5); end;
 { TTyURLEdit: an edit box with an accent open-arrow (->) }
 procedure GURLEdit(b: TBGRABitmap); begin RRect(b,3,7,21,17,2,Ink); Line(b,8,12,15,12,Acc,1.6); PolyL(b,[PointF(12.5,9.5),PointF(15,12),PointF(12.5,14.5)],Acc,1.6); end;
+{ TTyEditButton: an edit box with an accent caret + a button divider and three dots on the right }
+procedure GEditButton(b: TBGRABitmap);
+begin
+  RRect(b,3,7,21,17,2,Ink);
+  Line(b,6,9.5,6,14.5,Acc,1.6);
+  Line(b,14.5,7.5,14.5,16.5,Faint,1);
+  FillCirc(b,15.9,12,0.9,Ink); FillCirc(b,17.9,12,0.9,Ink); FillCirc(b,19.9,12,0.9,Ink);
+end;
 { TTyComboEdit: an edit box with an accent caret + a drop chevron on the right }
 procedure GComboEdit(b: TBGRABitmap); begin RRect(b,3,7,21,17,2,Ink); Line(b,6,9.5,6,14.5,Acc,1.6); PolyL(b,[PointF(14,10.8),PointF(16.5,13.4),PointF(19,10.8)],Ink,1.4); end;
 { TTyTrackEdit: an edit box with a mini slider (faint track + accent thumb) }
@@ -1073,7 +1081,7 @@ begin
 end;
 
 const
-  Glyphs: array[0..200] of TGlyph = (
+  Glyphs: array[0..201] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1082,6 +1090,7 @@ const
     (Name:'TTyCurrencyEdit';    Draw:@GCurrencyEdit),
     (Name:'TTyMaskEdit';        Draw:@GMaskEdit),
     (Name:'TTyURLEdit';         Draw:@GURLEdit),
+    (Name:'TTyEditButton';      Draw:@GEditButton),
     (Name:'TTyComboEdit';       Draw:@GComboEdit),
     (Name:'TTyTrackEdit';       Draw:@GTrackEdit),
     (Name:'TTyColorBox';        Draw:@GColorBox),

@@ -438,6 +438,23 @@ object MainForm: TMainForm
     CurrencySymbol = ' €'
     SymbolBefore = False
   end
+  object L32: TTyLabel
+    Left = 410
+    Height = 20
+    Top = 724
+    Width = 260
+    Caption = 'Edit with a button (TTyEditButton):'
+  end
+  object FPick: TTyEditButton
+    Left = 410
+    Height = 28
+    Top = 748
+    Width = 200
+    TextHint = '#RRGGBB'
+    ButtonHint = 'Choose a colour'
+    ShowHint = True
+    OnButtonClick = PickButtonClick
+  end
   object FEcho: TTyLabel
     Left = 24
     Height = 20

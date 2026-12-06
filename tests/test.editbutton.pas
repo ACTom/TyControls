@@ -1,0 +1,998 @@
+unit test.editbutton;
+{$mode objfpc}{$H+}
+
+{ #334: TTyEditButton -- an edit with a button inside its frame, LCL's TEditButton -- and the
+  leading hook it added to TTyCustomEdit (Layout = taRightJustify puts the button at the left).
+
+  Pixel cases use a theme in colours no other part of the control is drawn in: the field white,
+  TyButton green at rest, red hovered, blue pressed, yellow disabled. They render through RenderTo
+  and set DoubleBuffered explicitly, both ways, so a session that double-buffers and one that does
+  not draw the same. }
+
+interface
+
+uses
+  Classes, SysUtils, Types, TypInfo, Controls, Graphics, Forms, LCLType, LMessages, ImgList,
+  fpcunit, testregistry,
+  BGRABitmap, BGRABitmapTypes,
+  tyControls.Types, tyControls.Controller, tyControls.Base, tyControls.Edit,
+  tyControls.ImageCollection, tyControls.ImageDraw,
+  tyControls.EditButton, tyControls.ComboEdit;
+
+type
+  TEditButtonTest = class(TTestCase)
+  private
+    FCtl: TTyStyleController;
+    FForm: TForm;
+    FEd: TTyEditButton;
+    FClicks: Integer;
+    FDrops: Integer;
+    procedure CountClick(Sender: TObject);
+    procedure CountDrop(Sender: TObject);
+    procedure Build(const ACss: string = '');
+    function BtnCenter: TPoint;
+    function TextPoint: TPoint;
+    function PixelAt(const APt: TPoint; ADoubleBuffered: Boolean): TBGRAPixel;
+    procedure CheckTextArea(APPI: Integer; ALayout: TLeftRight);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestDefaultsAreTheConstructorValues;
+    procedure TestTextAreaExcludesTheButtonRight96;
+    procedure TestTextAreaExcludesTheButtonRight168;
+    procedure TestTextAreaExcludesTheButtonLeft96;
+    procedure TestTextAreaExcludesTheButtonLeft168;
+    procedure TestTheTextScrollsShortOfTheButtonOnEitherSide;
+    procedure TestAPlainEditReservesNothingOnTheLeft;
+    procedure TestAClickFiresOnButtonClickOnce;
+    procedure TestPressInsideReleaseOutsideDoesNothing;
+    procedure TestAButtonThatIsOffDoesNothing;
+    procedure TestTheButtonObjectIsLclsButton;
+    procedure TestDirectInputOffLocksTheTextButNotTheButton;
+    procedure TestFocusOnButtonClick;
+    procedure TestButtonOnlyWhenFocused;
+    procedure TestButtonWidthFollowsTheThemeAndThePPI;
+    procedure TestImagesResolveLikeAGlyphButton;
+    procedure TestAWrongClassImagesReferenceIsRefused;
+    procedure TestTheCursorOverTheButton;
+    procedure TestTheButtonHintIsShownOverTheButtonOnly;
+    procedure TestHoverPressedFlatAndDisabledLookDifferent;
+    procedure TestTheLeftButtonFillsTheLeftOfTheField;
+    procedure TestFlatDropsTheDivider;
+    procedure TestA3DWellKeepsItsFrame;
+    procedure TestAnOpacityThemeFadesTheDisabledButton;
+    procedure TestRightToLeftKeepsTheButtonWhereLayoutPutsIt;
+    procedure TestTheComboEditChevronFiresOnDropDownThroughTheBase;
+  end;
+
+implementation
+
+type
+  TEdX = class(TTyEditButton)
+  public
+    FClip: string;
+    function ReadClipboardText: string; override;
+    procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+    procedure DoMove(X, Y: Integer; AShift: TShiftState = []);
+    procedure DoPress(X, Y: Integer);
+    procedure DoRelease(X, Y: Integer);
+    procedure DoLeave;
+    procedure DoKey(const AChar: TUTF8Char);
+    function TextStart(APPI: Integer): Integer;
+    function RightRes(APPI: Integer): Integer;
+    function LeftRes(APPI: Integer): Integer;
+    function Shown: Boolean;
+    function PadLeft: Integer;
+    function PadRight: Integer;
+    function AlignOff(APPI: Integer): Integer;
+    function TypeKey: string;
+  end;
+
+  TComboX = class(TTyComboEdit)
+  public
+    procedure DoPress(X, Y: Integer);
+    procedure DoRelease(X, Y: Integer);
+    function BtnRect: TRect;
+  end;
+
+  TPlainX = class(TTyEdit)
+  public
+    function TextStart(APPI: Integer): Integer;
+    function LeftRes(APPI: Integer): Integer;
+    function LeadZone(APPI: Integer): TRect;
+  end;
+
+  TPicsForm = class(TForm);
+
+const
+  cCss =
+    'TyEdit { background: #FFFFFF; color: #000000; border-color: #808080; ' +
+      'border-width: 1px; border-radius: 0px; padding: 4px 6px; }' +
+    'TyButton { background: #00FF00; color: #000000; }' +
+    'TyButton:hover { background: #FF0000; color: #000000; }' +
+    'TyButton:active { background: #0000FF; color: #FFFFFF; }' +
+    'TyButton:disabled { background: #FFFF00; color: #808080; }';
+
+function TEdX.ReadClipboardText: string;
+begin
+  Result := FClip;
+end;
+
+procedure TEdX.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+begin
+  inherited RenderTo(ACanvas, ARect, APPI);
+end;
+
+procedure TEdX.DoMove(X, Y: Integer; AShift: TShiftState);
+begin
+  MouseMove(AShift, X, Y);
+end;
+
+procedure TEdX.DoPress(X, Y: Integer);
+begin
+  MouseDown(mbLeft, [ssLeft], X, Y);
+end;
+
+procedure TEdX.DoRelease(X, Y: Integer);
+begin
+  MouseUp(mbLeft, [], X, Y);
+end;
+
+procedure TEdX.DoLeave;
+begin
+  MouseLeave;
+end;
+
+procedure TEdX.DoKey(const AChar: TUTF8Char);
+var
+  k: TUTF8Char;
+begin
+  k := AChar;
+  UTF8KeyPress(k);
+end;
+
+function TEdX.TextStart(APPI: Integer): Integer;
+begin
+  Result := TextStartX(APPI);
+end;
+
+function TEdX.RightRes(APPI: Integer): Integer;
+begin
+  Result := RightReserve(APPI);
+end;
+
+function TEdX.LeftRes(APPI: Integer): Integer;
+begin
+  Result := LeftReserve(APPI);
+end;
+
+function TEdX.Shown: Boolean;
+begin
+  Result := ButtonShown;
+end;
+
+function TEdX.PadLeft: Integer;
+begin
+  Result := CurrentStyle.Padding.Left;
+end;
+
+function TEdX.PadRight: Integer;
+begin
+  Result := CurrentStyle.Padding.Right;
+end;
+
+function TEdX.AlignOff(APPI: Integer): Integer;
+begin
+  Result := AlignOffset(APPI);
+end;
+
+function TEdX.TypeKey: string;
+begin
+  Result := GetStyleTypeKey;
+end;
+
+procedure TComboX.DoPress(X, Y: Integer);
+begin
+  MouseDown(mbLeft, [ssLeft], X, Y);
+end;
+
+procedure TComboX.DoRelease(X, Y: Integer);
+begin
+  MouseUp(mbLeft, [], X, Y);
+end;
+
+function TComboX.BtnRect: TRect;
+begin
+  Result := ButtonRect(Font.PixelsPerInch);
+end;
+
+function TPlainX.TextStart(APPI: Integer): Integer;
+begin
+  Result := TextStartX(APPI);
+end;
+
+function TPlainX.LeftRes(APPI: Integer): Integer;
+begin
+  Result := LeftReserve(APPI);
+end;
+
+function TPlainX.LeadZone(APPI: Integer): TRect;
+begin
+  Result := LeadingZone(APPI);
+end;
+
+function IsColor(const C: TBGRAPixel; R, G, B: Byte): Boolean;
+begin
+  Result := (Abs(C.red - R) < 40) and (Abs(C.green - G) < 40) and (Abs(C.blue - B) < 40);
+end;
+
+function PxStr(const C: TBGRAPixel): string;
+begin
+  Result := Format('(%d,%d,%d)', [C.red, C.green, C.blue]);
+end;
+
+procedure ReadText(const AText: string; ARoot: TComponent);
+var
+  txt: TStringStream;
+  bin: TMemoryStream;
+begin
+  txt := TStringStream.Create(AText);
+  bin := TMemoryStream.Create;
+  try
+    ObjectTextToBinary(txt, bin);
+    bin.Position := 0;
+    bin.ReadComponent(ARoot);
+  finally
+    bin.Free;
+    txt.Free;
+  end;
+end;
+
+{ A list over a collection of solid AColor squares, one per name, in that order. }
+function SquareList(AOwner: TComponent; const ANames: array of string;
+  AColor: TBGRAPixel): TTyVirtualImageList;
+var
+  coll: TTyImageCollection;
+  m: TBGRABitmap;
+  i: Integer;
+begin
+  coll := TTyImageCollection.Create(AOwner);
+  m := TBGRABitmap.Create(32, 32, AColor);
+  try
+    for i := 0 to High(ANames) do coll.AddBitmap(ANames[i], m);
+  finally
+    m.Free;
+  end;
+  Result := TTyVirtualImageList.Create(AOwner);
+  Result.Collection := coll;
+  for i := 0 to High(ANames) do Result.Names.Add(ANames[i]);
+end;
+
+{ TEditButtonTest }
+
+procedure TEditButtonTest.CountClick(Sender: TObject);
+begin
+  Inc(FClicks);
+end;
+
+procedure TEditButtonTest.CountDrop(Sender: TObject);
+begin
+  Inc(FDrops);
+end;
+
+procedure TEditButtonTest.SetUp;
+begin
+  FClicks := 0;
+  FDrops := 0;
+end;
+
+procedure TEditButtonTest.Build(const ACss: string);
+begin
+  FCtl := TTyStyleController.Create(nil);
+  if ACss <> '' then FCtl.LoadThemeCss(ACss) else FCtl.LoadThemeCss(cCss);
+  FForm := TForm.CreateNew(nil);
+  FForm.Color := clWhite;
+  FForm.SetBounds(-4000, -4000, 400, 160);
+  FEd := TEdX.Create(FForm);
+  FEd.Controller := FCtl;
+  FEd.Font.PixelsPerInch := 96;
+  FEd.Parent := FForm;
+  FEd.SetBounds(10, 10, 160, 28);
+  FEd.OnButtonClick := @CountClick;
+end;
+
+procedure TEditButtonTest.TearDown;
+begin
+  FreeAndNil(FForm);
+  FreeAndNil(FCtl);
+  FEd := nil;
+end;
+
+function TEditButtonTest.BtnCenter: TPoint;
+begin
+  Result := CenterPoint(FEd.ButtonRect(FEd.Font.PixelsPerInch));
+end;
+
+function TEditButtonTest.TextPoint: TPoint;
+begin
+  Result := Point(FEd.Width div 2, FEd.Height div 2);
+end;
+
+function TEditButtonTest.PixelAt(const APt: TPoint; ADoubleBuffered: Boolean): TBGRAPixel;
+var
+  bmp: TBitmap;
+  px: TBGRABitmap;
+  r: TRect;
+begin
+  FEd.DoubleBuffered := ADoubleBuffered;
+  r := Rect(0, 0, FEd.Width, FEd.Height);
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(r.Right, r.Bottom);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(r);
+    TEdX(FEd).RenderTo(bmp.Canvas, r, FEd.Font.PixelsPerInch);
+    px := TBGRABitmap.Create(bmp);
+    try
+      Result := px.GetPixel(APt.X, APt.Y);
+    finally
+      px.Free;
+    end;
+  finally
+    bmp.Free;
+  end;
+end;
+
+procedure TEditButtonTest.TestDefaultsAreTheConstructorValues;
+
+  procedure CheckOrd(const AName: string; AValue: Int64);
+  var
+    pi: PPropInfo;
+  begin
+    pi := GetPropInfo(FEd, AName);
+    AssertNotNull(AName + ' is published', pi);
+    AssertEquals(AName + ': the constructor sets the declared default', pi^.Default,
+      GetOrdProp(FEd, pi));
+    AssertEquals(AName + ': the expected default', AValue, GetOrdProp(FEd, pi));
+  end;
+
+begin
+  Build;
+  CheckOrd('ButtonWidth', 0);
+  CheckOrd('ButtonCursor', crDefault);
+  CheckOrd('ButtonOnlyWhenFocused', Ord(False));
+  CheckOrd('DirectInput', Ord(True));
+  CheckOrd('FocusOnButtonClick', Ord(False));
+  CheckOrd('Flat', Ord(False));
+  CheckOrd('Layout', Ord(taLeftJustify));
+  CheckOrd('Spacing', 0);
+  CheckOrd('ImageIndex', -1);
+  AssertEquals('ButtonCaption', '', FEd.ButtonCaption);
+  AssertTrue('Button.Enabled', FEd.Button.Enabled);
+  AssertTrue('Button.Visible', FEd.Button.Visible);
+  AssertNull('Button.Enabled / .Visible are not published (LCL: not stored)',
+    GetPropInfo(FEd, 'ButtonEnabled'));
+  AssertNull('nor is Button', GetPropInfo(FEd, 'Button'));
+  AssertEquals('ButtonHint', '', FEd.ButtonHint);
+  AssertEquals('ImageName', '', FEd.ImageName);
+  AssertTrue('Images', FEd.Images = nil);
+  AssertNotNull('OnButtonClick is published', GetPropInfo(FEd, 'OnButtonClick'));
+  AssertEquals('the TyEdit typeKey: it looks like an edit', 'TyEdit', TEdX(FEd).TypeKey);
+end;
+
+procedure TEditButtonTest.CheckTextArea(APPI: Integer; ALayout: TLeftRight);
+var
+  bw, pl, pr, w, start, len, xEnd, limit: Integer;
+  tag: string;
+begin
+  Build;
+  tag := Format('%d PPI, Layout %d: ', [APPI, Ord(ALayout)]);
+  FEd.Font.PixelsPerInch := APPI;
+  FEd.SetBounds(10, 10, MulDiv(160, APPI, 96), MulDiv(28, APPI, 96));
+  FEd.Layout := ALayout;
+  bw := MulDiv(18, APPI, 96);   // TyFieldButtonWidth: the theme sets no --field-button-width
+  pl := MulDiv(TEdX(FEd).PadLeft, APPI, 96);
+  pr := MulDiv(TEdX(FEd).PadRight, APPI, 96);
+  AssertEquals(tag + 'the button''s width', bw, FEd.ButtonRect(APPI).Right - FEd.ButtonRect(APPI).Left);
+  if ALayout = taRightJustify then
+  begin
+    AssertEquals(tag + 'the button is at the left edge', 0, FEd.ButtonRect(APPI).Left);
+    start := pl + bw;
+    AssertEquals(tag + 'nothing reserved at the right', 0, TEdX(FEd).RightRes(APPI));
+  end
+  else
+  begin
+    AssertEquals(tag + 'the button is at the right edge', FEd.Width, FEd.ButtonRect(APPI).Right);
+    start := pl;
+    AssertEquals(tag + 'nothing reserved at the left', 0, TEdX(FEd).LeftRes(APPI));
+  end;
+  FEd.Text := 'abc';
+  AssertEquals(tag + 'the text starts past the padding and, on the left, the button',
+    start, TEdX(FEd).TextStart(APPI));
+  AssertEquals(tag + 'the caret before the first character there', start, FEd.CaretPixelXAt(0, APPI));
+  { Hit test: a click a pixel inside the text start puts the caret before the first character;
+    one at the far end of the text, after the last. }
+  AssertEquals(tag + 'hit at the text''s left end', 0, FEd.CaretIndexAtX(start + 1));
+  len := 3;
+  xEnd := FEd.CaretPixelXAt(len, APPI);
+  AssertEquals(tag + 'hit at the text''s right end', len, FEd.CaretIndexAtX(xEnd + 1));
+  AssertEquals(tag + 'and a pixel before its first character still before it',
+    0, FEd.CaretIndexAtX(start - 1));
+  { The right end of the view: a long text with the caret at its end is scrolled so the caret
+    stands left of the right padding and, on the right, of the button. }
+  FEd.Text := StringOfChar('m', 60);
+  FEd.SelStart := 60;
+  w := FEd.Width;
+  if ALayout = taRightJustify then limit := w - pr else limit := w - pr - bw;
+  AssertTrue(tag + Format('the caret at the end stays short of the button (%d > %d)',
+    [FEd.CaretDrawX(APPI) - FEd.ScrollX, limit]),
+    FEd.CaretDrawX(APPI) - FEd.ScrollX <= limit);
+  AssertTrue(tag + 'and the text did scroll', FEd.ScrollX > 0);
+end;
+
+procedure TEditButtonTest.TestTextAreaExcludesTheButtonRight96;
+begin
+  CheckTextArea(96, taLeftJustify);
+end;
+
+procedure TEditButtonTest.TestTextAreaExcludesTheButtonRight168;
+begin
+  CheckTextArea(168, taLeftJustify);
+end;
+
+procedure TEditButtonTest.TestTextAreaExcludesTheButtonLeft96;
+begin
+  CheckTextArea(96, taRightJustify);
+end;
+
+procedure TEditButtonTest.TestTextAreaExcludesTheButtonLeft168;
+begin
+  CheckTextArea(168, taRightJustify);
+end;
+
+{ Scrolled back to the start, the first character comes back to the text start -- right of the
+  button when it is on the left: the scroll clamp and the caret scroll both start there. }
+procedure TEditButtonTest.TestTheTextScrollsShortOfTheButtonOnEitherSide;
+var
+  start, tw: Integer;
+begin
+  Build;
+  FEd.Layout := taRightJustify;
+  FEd.Text := StringOfChar('m', 60);
+  FEd.SelStart := 60;
+  AssertTrue('precondition: scrolled', FEd.ScrollX > 0);
+  FEd.SelStart := 0;
+  start := TEdX(FEd).TextStart(96);
+  AssertEquals('back at the start the text is unscrolled', 0, FEd.ScrollX);
+  AssertTrue('and the caret is right of the button',
+    FEd.CaretDrawX(96) - FEd.ScrollX >= FEd.ButtonRect(96).Right);
+  AssertEquals('at the text start', start, FEd.CaretDrawX(96) - FEd.ScrollX);
+  { Centre alignment measures the view between the button and the right padding. }
+  FEd.Text := 'ab';
+  FEd.Alignment := taCenter;
+  tw := FEd.CaretPixelXAt(2, 96) - FEd.CaretPixelXAt(0, 96);
+  AssertEquals('centred in the view that excludes the button',
+    ((FEd.Width - TEdX(FEd).PadRight - start) - tw) div 2, TEdX(FEd).AlignOff(96));
+end;
+
+{ The leading hook's default reserves nothing: a plain edit's text still starts at its left
+  padding, and it has no leading zone. (The pixels are compared with main's build by the
+  A/B probe; see the report.) }
+procedure TEditButtonTest.TestAPlainEditReservesNothingOnTheLeft;
+var
+  e: TPlainX;
+begin
+  e := TPlainX.Create(nil);
+  try
+    e.Font.PixelsPerInch := 96;
+    e.SetBounds(0, 0, 160, 28);
+    e.Text := 'abc';
+    AssertEquals('no leading reserve', 0, e.LeftRes(96));
+    AssertTrue('no leading zone', IsRectEmpty(e.LeadZone(96)));
+    AssertEquals('the text starts at the left padding',
+      MulDiv(e.CurrentStyle.Padding.Left, 96, 96), e.TextStart(96));
+    AssertEquals('at 168 PPI too', MulDiv(e.CurrentStyle.Padding.Left, 168, 96), e.TextStart(168));
+    AssertEquals('the caret before the first character there', e.TextStart(96), e.CaretPixelXAt(0, 96));
+  finally
+    e.Free;
+  end;
+end;
+
+procedure TEditButtonTest.TestAClickFiresOnButtonClickOnce;
+begin
+  Build;
+  TEdX(FEd).DoPress(BtnCenter.X, BtnCenter.Y);
+  AssertEquals('the press alone does not click', 0, FClicks);
+  TEdX(FEd).DoRelease(BtnCenter.X, BtnCenter.Y);
+  AssertEquals('press and release on the button: one click', 1, FClicks);
+  TEdX(FEd).DoPress(TextPoint.X, TextPoint.Y);
+  TEdX(FEd).DoRelease(BtnCenter.X, BtnCenter.Y);
+  AssertEquals('a press on the text released on the button is no click', 1, FClicks);
+  FEd.ClickButton;
+  AssertEquals('ClickButton clicks', 2, FClicks);
+end;
+
+procedure TEditButtonTest.TestPressInsideReleaseOutsideDoesNothing;
+begin
+  Build;
+  FEd.Text := 'hello';
+  FEd.SelStart := 2;
+  TEdX(FEd).DoPress(BtnCenter.X, BtnCenter.Y);
+  TEdX(FEd).DoMove(TextPoint.X, TextPoint.Y, [ssLeft]);
+  TEdX(FEd).DoRelease(TextPoint.X, TextPoint.Y);
+  AssertEquals('dragged off and released: nothing', 0, FClicks);
+  AssertEquals('and the press placed no caret', 2, FEd.CaretPos);
+  AssertEquals('nor selected anything (no AutoSelect on the button''s release)', 0, FEd.SelLength);
+  { Off and back on again: the release is on the button, so it is a click, as on a button. }
+  TEdX(FEd).DoPress(BtnCenter.X, BtnCenter.Y);
+  TEdX(FEd).DoMove(TextPoint.X, TextPoint.Y, [ssLeft]);
+  TEdX(FEd).DoMove(BtnCenter.X, BtnCenter.Y, [ssLeft]);
+  TEdX(FEd).DoRelease(BtnCenter.X, BtnCenter.Y);
+  AssertEquals('back on the button and released there: a click', 1, FClicks);
+end;
+
+procedure TEditButtonTest.TestAButtonThatIsOffDoesNothing;
+
+  procedure TryBoth(const AWhy: string);
+  begin
+    TEdX(FEd).DoPress(BtnCenter.X, BtnCenter.Y);
+    TEdX(FEd).DoRelease(BtnCenter.X, BtnCenter.Y);
+    FEd.ClickButton;
+    AssertEquals(AWhy + ': neither a click nor ClickButton fires', 0, FClicks);
+  end;
+
+begin
+  Build;
+  FEd.Text := 'hello';
+  FEd.ReadOnly := True;
+  TryBoth('ReadOnly');
+  AssertEquals('ReadOnly: the press on the button placed no caret either', 5, FEd.CaretPos);
+  FEd.ReadOnly := False;
+  FEd.Button.Enabled := False;
+  TryBoth('Button.Enabled = False');
+  FEd.Button.Enabled := True;
+  FEd.Enabled := False;
+  TryBoth('the control disabled');
+  FEd.Enabled := True;
+  FEd.Button.Visible := False;
+  FEd.ClickButton;
+  AssertEquals('Button.Visible = False: no button to click', 0, FClicks);
+  FEd.Button.Visible := True;
+  FEd.ClickButton;
+  AssertEquals('control: all back on, it clicks', 1, FClicks);
+end;
+
+{ LCL code reaches the button through Button: Enabled and Visible live there only, the rest is
+  the edit's own state through a second door. }
+procedure TEditButtonTest.TestTheButtonObjectIsLclsButton;
+var
+  bw, start: Integer;
+begin
+  Build;
+  FEd.Text := 'abc';
+  bw := FEd.ButtonRect(96).Right - FEd.ButtonRect(96).Left;
+  start := TEdX(FEd).TextStart(96);
+  FEd.Button.Enabled := False;
+  FEd.Button.Click;
+  TEdX(FEd).DoPress(BtnCenter.X, BtnCenter.Y);
+  TEdX(FEd).DoRelease(BtnCenter.X, BtnCenter.Y);
+  AssertEquals('Button.Enabled := False turns the button off', 0, FClicks);
+  FEd.Button.Enabled := True;
+  FEd.Button.Click;
+  AssertEquals('Button.Click clicks it', 1, FClicks);
+  AssertEquals('precondition: a button is reserved', bw, TEdX(FEd).RightRes(96));
+  FEd.Button.Visible := False;
+  AssertEquals('Button.Visible := False: no reserve, the text gets the room', 0,
+    TEdX(FEd).RightRes(96));
+  AssertTrue('and no button to hit', IsRectEmpty(FEd.ButtonRect(96)));
+  FEd.Layout := taRightJustify;
+  AssertEquals('on the left too: the text starts at the padding', start, TEdX(FEd).TextStart(96));
+  FEd.Button.Visible := True;
+  AssertEquals('back: the text starts past the button', start + bw, TEdX(FEd).TextStart(96));
+  FEd.Button.Caption := 'Browse';
+  AssertEquals('Button.Caption is ButtonCaption', 'Browse', FEd.ButtonCaption);
+  FEd.ButtonCaption := 'Pick';
+  AssertEquals('and the other way', 'Pick', FEd.Button.Caption);
+  FEd.Button.Hint := 'h';
+  AssertEquals('Button.Hint is ButtonHint', 'h', FEd.ButtonHint);
+  FEd.Button.Width := 40;
+  AssertEquals('Button.Width is ButtonWidth', 40, FEd.ButtonWidth);
+  FEd.Button.Cursor := crHandPoint;
+  AssertTrue('Button.Cursor is ButtonCursor', FEd.ButtonCursor = crHandPoint);
+  FEd.Button.Flat := True;
+  AssertTrue('Button.Flat is Flat', FEd.Flat);
+  FEd.ImageIndex := 3;
+  AssertEquals('Button.ImageIndex is ImageIndex', 3, FEd.Button.ImageIndex);
+  AssertTrue('the button is owned by the edit', FEd.Button.GetNamePath <> '');
+end;
+
+procedure TEditButtonTest.TestDirectInputOffLocksTheTextButNotTheButton;
+begin
+  Build;
+  FEd.DirectInput := False;
+  FEd.Text := 'abc';
+  AssertEquals('code still writes Text', 'abc', FEd.Text);
+  FEd.SelStart := 3;
+  TEdX(FEd).DoKey('x');
+  AssertEquals('typing does nothing', 'abc', FEd.Text);
+  FEd.InjectBackspace;
+  AssertEquals('Backspace does nothing', 'abc', FEd.Text);
+  TEdX(FEd).FClip := 'pasted';
+  FEd.PasteFromClipboard;
+  AssertEquals('paste does nothing', 'abc', FEd.Text);
+  FEd.SelectAll;
+  FEd.SelText := 'code';
+  AssertEquals('SelText from code goes in', 'code', FEd.Text);
+  AssertTrue('the menu sees the text locked', FEd.TeIsReadOnly);
+  FEd.ClickButton;
+  AssertEquals('the button still fires', 1, FClicks);
+  FEd.DirectInput := True;
+  FEd.SelStart := 4;
+  TEdX(FEd).DoKey('x');
+  AssertEquals('control: with DirectInput typing goes in', 'codex', FEd.Text);
+end;
+
+procedure TEditButtonTest.TestFocusOnButtonClick;
+var
+  other: TTyEdit;
+begin
+  Build;
+  other := TTyEdit.Create(FForm);
+  other.Parent := FForm;
+  other.SetBounds(10, 60, 100, 28);
+  FForm.Show;
+  other.SetFocus;
+  Forms.Application.ProcessMessages;
+  AssertTrue('precondition: the focus is elsewhere', FForm.ActiveControl = other);
+  TEdX(FEd).DoPress(BtnCenter.X, BtnCenter.Y);
+  TEdX(FEd).DoRelease(BtnCenter.X, BtnCenter.Y);
+  Forms.Application.ProcessMessages;
+  AssertEquals('precondition: clicked', 1, FClicks);
+  AssertTrue('FocusOnButtonClick False: the focus stays where it was', FForm.ActiveControl = other);
+  FEd.FocusOnButtonClick := True;
+  TEdX(FEd).DoPress(BtnCenter.X, BtnCenter.Y);
+  TEdX(FEd).DoRelease(BtnCenter.X, BtnCenter.Y);
+  Forms.Application.ProcessMessages;
+  AssertTrue('FocusOnButtonClick True: the edit takes it', FForm.ActiveControl = FEd);
+end;
+
+procedure TEditButtonTest.TestButtonOnlyWhenFocused;
+var
+  other: TTyEdit;
+  bw: Integer;
+begin
+  Build;
+  other := TTyEdit.Create(FForm);
+  other.Parent := FForm;
+  other.SetBounds(10, 60, 100, 28);
+  FForm.Show;
+  other.SetFocus;
+  Forms.Application.ProcessMessages;
+  bw := FEd.ButtonRect(96).Right - FEd.ButtonRect(96).Left;
+  AssertEquals('precondition: a button is reserved', bw, TEdX(FEd).RightRes(96));
+  FEd.ButtonOnlyWhenFocused := True;
+  AssertFalse('not focused: no button', TEdX(FEd).Shown);
+  AssertEquals('so no reserve -- the text gets the room', 0, TEdX(FEd).RightRes(96));
+  AssertTrue('and no button to hit', IsRectEmpty(FEd.ButtonRect(96)));
+  FEd.SetFocus;
+  Forms.Application.ProcessMessages;
+  AssertTrue('precondition: focused', FEd.Focused);
+  AssertEquals('focused: the button''s reserve', bw, TEdX(FEd).RightRes(96));
+  other.SetFocus;
+  Forms.Application.ProcessMessages;
+  AssertEquals('and gone again when the focus leaves', 0, TEdX(FEd).RightRes(96));
+end;
+
+procedure TEditButtonTest.TestButtonWidthFollowsTheThemeAndThePPI;
+begin
+  Build(cCss + ':root { --field-button-width: 30px; }');
+  AssertEquals('ButtonWidth 0: the theme''s --field-button-width', 30,
+    FEd.ButtonRect(96).Right - FEd.ButtonRect(96).Left);
+  FCtl.LoadThemeCss(cCss + ':root { --field-button-width: 22px; }');
+  AssertEquals('read live: the theme changed', 22,
+    FEd.ButtonRect(96).Right - FEd.ButtonRect(96).Left);
+  AssertEquals('scaled at 168 PPI', MulDiv(22, 168, 96), TEdX(FEd).RightRes(168));
+  FEd.ButtonWidth := 25;
+  AssertEquals('an explicit width, logical px', 25, TEdX(FEd).RightRes(96));
+  AssertEquals('scaled by the PPI', MulDiv(25, 168, 96), TEdX(FEd).RightRes(168));
+  FEd.Spacing := 4;
+  AssertEquals('Spacing adds to the reserve, scaled',
+    MulDiv(25, 168, 96) + MulDiv(4, 168, 96), TEdX(FEd).RightRes(168));
+  AssertEquals('but not to the button', 25, FEd.ButtonRect(96).Right - FEd.ButtonRect(96).Left);
+end;
+
+procedure TEditButtonTest.TestImagesResolveLikeAGlyphButton;
+var
+  list: TTyVirtualImageList;
+begin
+  Build;
+  list := SquareList(FForm, ['open', 'save'], BGRA(255, 0, 255));
+  { An index written before there is a list stays pending and becomes the name. }
+  FEd.ImageIndex := 1;
+  AssertEquals('no list yet: the index is kept', 1, FEd.ImageIndex);
+  AssertEquals('and no name', '', FEd.ImageName);
+  FEd.Images := list;
+  AssertEquals('the list arrives: the index becomes its name', 'save', FEd.ImageName);
+  { The name is the state: a reorder keeps the icon, the index follows. }
+  list.Names.Exchange(0, 1);
+  AssertEquals('reordered: the name stays', 'save', FEd.ImageName);
+  AssertEquals('and the index follows it', 0, FEd.ImageIndex);
+  AssertFalse('the index is not streamed beside a name', IsStoredProp(FEd, 'ImageIndex'));
+  { A written name wins over an earlier index. }
+  FEd.ImageIndex := 1;
+  FEd.ImageName := 'nope';
+  AssertEquals('a name the list lacks: no image', -1, FEd.ImageIndex);
+  FEd.ImageName := 'open';
+  AssertEquals('ImageName -> ImageIndex', 1, FEd.ImageIndex);
+  { The list going drops it. }
+  list.Free;
+  AssertTrue('a freed list is dropped', FEd.Images = nil);
+end;
+
+procedure TEditButtonTest.TestAWrongClassImagesReferenceIsRefused;
+var
+  f: TPicsForm;
+  ed: TTyEditButton;
+begin
+  f := TPicsForm.CreateNew(nil);
+  try
+    ReadText('object Root: TPicsForm'#10 +
+      '  object Ed: TTyEditButton'#10 +
+      '    Images = Pics'#10 +
+      '    ImageName = ''save'''#10 +
+      '  end'#10 +
+      '  object Pics: TTyImageCollection'#10 +
+      '  end'#10 +
+      'end'#10, f);
+    ed := f.FindComponent('Ed') as TTyEditButton;
+    AssertTrue('a 3.x form naming an image collection: Images stays empty', ed.Images = nil);
+    AssertEquals('its ImageName is kept for the list the user adds', 'save', ed.ImageName);
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TEditButtonTest.TestTheCursorOverTheButton;
+begin
+  Build;
+  AssertTrue('precondition: the I-beam', FEd.Cursor = crIBeam);
+  TEdX(FEd).DoMove(BtnCenter.X, BtnCenter.Y);
+  AssertTrue('ButtonCursor crDefault: the arrow over the button', FEd.Cursor = crArrow);
+  TEdX(FEd).DoMove(TextPoint.X, TextPoint.Y);
+  AssertTrue('the I-beam back over the text', FEd.Cursor = crIBeam);
+  FEd.ButtonCursor := crHandPoint;
+  TEdX(FEd).DoMove(BtnCenter.X, BtnCenter.Y);
+  AssertTrue('ButtonCursor over the button', FEd.Cursor = crHandPoint);
+  TEdX(FEd).DoLeave;
+  AssertTrue('leaving puts the I-beam back', FEd.Cursor = crIBeam);
+  FEd.ReadOnly := True;
+  TEdX(FEd).DoMove(BtnCenter.X, BtnCenter.Y);
+  AssertTrue('ReadOnly: still not the I-beam, the button is no text', FEd.Cursor = crHandPoint);
+end;
+
+procedure TEditButtonTest.TestTheButtonHintIsShownOverTheButtonOnly;
+var
+  info: THintInfo;
+  msg: TLMessage;
+
+  function HintAt(const APt: TPoint): string;
+  begin
+    info := Default(THintInfo);
+    info.HintControl := FEd;
+    info.CursorPos := APt;
+    info.HintStr := FEd.Hint;
+    msg := Default(TLMessage);
+    msg.Msg := CM_HINTSHOW;
+    msg.LParam := LPARAM(@info);
+    FEd.Dispatch(msg);
+    Result := info.HintStr;
+  end;
+
+begin
+  Build;
+  FEd.Hint := 'the field';
+  FEd.ButtonHint := 'pick a file';
+  AssertEquals('over the button: ButtonHint', 'pick a file', HintAt(BtnCenter));
+  AssertTrue('and the hint is asked again on leaving the button',
+    EqualRect(info.CursorRect, FEd.ButtonRect(96)));
+  AssertEquals('over the text: the control''s own hint', 'the field', HintAt(TextPoint));
+  FEd.ButtonHint := '';
+  AssertEquals('no ButtonHint: the control''s hint over the button too', 'the field',
+    HintAt(BtnCenter));
+end;
+
+procedure TEditButtonTest.TestHoverPressedFlatAndDisabledLookDifferent;
+var
+  db: Boolean;
+  r: TRect;
+  pt: TPoint;
+  c: TBGRAPixel;
+  tag: string;
+begin
+  Build;
+  FEd.ButtonCaption := ' ';   // a blank caption: nothing drawn over the probe pixel
+  r := FEd.ButtonRect(96);
+  pt := Point(r.Left + 3, r.Top + 4);   // inside the frame, clear of the content
+  for db := False to True do
+  begin
+    tag := Format('DoubleBuffered=%s: ', [BoolToStr(db, True)]);
+    FEd.Flat := False;
+    TEdX(FEd).DoLeave;
+    c := PixelAt(pt, db);
+    AssertTrue(tag + 'at rest, not flat: TyButton''s face (green) ' + PxStr(c), IsColor(c, 0, 255, 0));
+    TEdX(FEd).DoMove(BtnCenter.X, BtnCenter.Y);
+    c := PixelAt(pt, db);
+    AssertTrue(tag + 'hovered: :hover (red) ' + PxStr(c), IsColor(c, 255, 0, 0));
+    TEdX(FEd).DoPress(BtnCenter.X, BtnCenter.Y);
+    c := PixelAt(pt, db);
+    AssertTrue(tag + 'pressed: :active (blue) ' + PxStr(c), IsColor(c, 0, 0, 255));
+    TEdX(FEd).DoMove(TextPoint.X, TextPoint.Y, [ssLeft]);
+    c := PixelAt(pt, db);
+    AssertTrue(tag + 'dragged off: up again (green) ' + PxStr(c), IsColor(c, 0, 255, 0));
+    TEdX(FEd).DoRelease(TextPoint.X, TextPoint.Y);
+    FEd.Flat := True;
+    c := PixelAt(pt, db);
+    AssertTrue(tag + 'flat at rest: the field''s ground (white) ' + PxStr(c), IsColor(c, 255, 255, 255));
+    TEdX(FEd).DoMove(BtnCenter.X, BtnCenter.Y);
+    c := PixelAt(pt, db);
+    AssertTrue(tag + 'flat hovered: red ' + PxStr(c), IsColor(c, 255, 0, 0));
+    TEdX(FEd).DoLeave;
+    FEd.Flat := False;
+    FEd.ReadOnly := True;
+    TEdX(FEd).DoMove(BtnCenter.X, BtnCenter.Y);
+    c := PixelAt(pt, db);
+    AssertTrue(tag + 'read-only: :disabled (yellow), and hovering does not light it ' + PxStr(c),
+      IsColor(c, 255, 255, 0));
+    FEd.ReadOnly := False;
+    FEd.Button.Enabled := False;
+    c := PixelAt(pt, db);
+    AssertTrue(tag + 'Button.Enabled False: :disabled (yellow) ' + PxStr(c), IsColor(c, 255, 255, 0));
+    FEd.Button.Enabled := True;
+    TEdX(FEd).DoLeave;
+    { The fill stays inside the border: the border's pixel at the button's outer edge is the
+      border's grey, not the fill. }
+    c := PixelAt(Point(r.Right - 1, (r.Top + r.Bottom) div 2), db);
+    AssertTrue(tag + 'the border is not painted over ' + PxStr(c), IsColor(c, 128, 128, 128));
+  end;
+end;
+
+procedure TEditButtonTest.TestTheLeftButtonFillsTheLeftOfTheField;
+var
+  c: TBGRAPixel;
+begin
+  Build;
+  FEd.ButtonCaption := ' ';
+  FEd.Layout := taRightJustify;
+  c := PixelAt(Point(3, 4), True);
+  AssertTrue('Layout taRightJustify: the button''s face at the left ' + PxStr(c), IsColor(c, 0, 255, 0));
+  c := PixelAt(Point(FEd.Width - 4, 4), True);
+  AssertTrue('and the field''s ground at the right ' + PxStr(c), IsColor(c, 255, 255, 255));
+  c := PixelAt(Point(0, FEd.Height div 2), False);
+  AssertTrue('the left border is not painted over ' + PxStr(c), IsColor(c, 128, 128, 128));
+end;
+
+{ Not flat, the button is parted from the text by a hairline in the field's border colour --
+  in a theme whose button face is the field's own colour it is what makes the button visible.
+  Flat, there is none. }
+procedure TEditButtonTest.TestFlatDropsTheDivider;
+var
+  r: TRect;
+  c: TBGRAPixel;
+  db: Boolean;
+begin
+  Build;
+  FEd.ButtonCaption := ' ';
+  r := FEd.ButtonRect(96);
+  for db := False to True do
+  begin
+    c := PixelAt(Point(r.Left, (r.Top + r.Bottom) div 2), db);
+    AssertTrue('not flat: the border grey at the button''s inner edge ' + PxStr(c),
+      IsColor(c, 128, 128, 128));
+    FEd.Flat := True;
+    TEdX(FEd).DoMove(BtnCenter.X, BtnCenter.Y);
+    c := PixelAt(Point(r.Left, (r.Top + r.Bottom) div 2), db);
+    AssertTrue('flat, even hovered: no line, the hover fill ' + PxStr(c), IsColor(c, 255, 0, 0));
+    TEdX(FEd).DoLeave;
+    FEd.Flat := False;
+  end;
+  FEd.Layout := taRightJustify;
+  r := FEd.ButtonRect(96);
+  c := PixelAt(Point(r.Right - 1, (r.Top + r.Bottom) div 2), True);
+  AssertTrue('on the left, the line is at its right edge ' + PxStr(c), IsColor(c, 128, 128, 128));
+end;
+
+{ Classic's field is a render-style well: a 2 px sunken bevel the style never states as a
+  border. The button stays inside it. (The spin buttons' hover fill used the same measure.) }
+procedure TEditButtonTest.TestA3DWellKeepsItsFrame;
+var
+  c: TBGRAPixel;
+  y: Integer;
+begin
+  Build('TyEdit { render-style: inset3d; background: #FFFFFF; color: #000000; padding: 4px 6px; }' +
+    'TyButton { background: #00FF00; color: #000000; }');
+  FEd.ButtonCaption := ' ';
+  y := FEd.Height div 2;
+  c := PixelAt(Point(FEd.Width - 1, y), True);
+  AssertFalse('the outer bevel pixel is not the button''s face ' + PxStr(c), IsColor(c, 0, 255, 0));
+  c := PixelAt(Point(FEd.Width - 2, y), True);
+  AssertFalse('nor the inner one ' + PxStr(c), IsColor(c, 0, 255, 0));
+  c := PixelAt(Point(FEd.Width - 3, y), True);
+  AssertTrue('inside the well, the face ' + PxStr(c), IsColor(c, 0, 255, 0));
+end;
+
+{ The built-in light and dark themes draw a disabled button by fading it (opacity) and say
+  nothing else; the button inside the field fades the same. }
+procedure TEditButtonTest.TestAnOpacityThemeFadesTheDisabledButton;
+var
+  c: TBGRAPixel;
+  r: TRect;
+begin
+  Build('TyEdit { background: #FFFFFF; color: #000000; border-color: #808080; ' +
+      'border-width: 1px; border-radius: 0px; padding: 4px 6px; }' +
+    'TyButton { background: #00FF00; color: #000000; }' +
+    'TyButton:disabled { opacity: 0.5; }');
+  FEd.ButtonCaption := ' ';
+  FEd.ReadOnly := True;
+  r := FEd.ButtonRect(96);
+  c := PixelAt(Point(r.Left + 3, r.Top + 4), True);
+  { Half strength over white: green, the other two channels between the face's 0 and the
+    field's 255 (the painter blends in linear light, so not exactly half). }
+  AssertTrue('read-only: the face faded toward the field ' + PxStr(c),
+    (c.green > 230) and (c.red > 60) and (c.red < 230) and (c.blue > 60) and (c.blue < 230));
+end;
+
+{ What TTyComboEdit and TTySpinEdit do with their trailing widget right to left: nothing -- the
+  edit family is not mirrored, so the widget stays where it is. The edit button does the same;
+  Layout alone says where its button goes. }
+procedure TEditButtonTest.TestRightToLeftKeepsTheButtonWhereLayoutPutsIt;
+var
+  ltr: TRect;
+  combo: TComboX;
+begin
+  Build;
+  combo := TComboX.Create(FForm);
+  combo.Parent := FForm;
+  combo.SetBounds(10, 60, 160, 28);
+  ltr := FEd.ButtonRect(96);
+  FForm.BiDiMode := bdRightToLeft;
+  FEd.BiDiMode := bdRightToLeft;
+  combo.BiDiMode := bdRightToLeft;
+  AssertTrue('right to left, the edit button''s button stays at the right',
+    EqualRect(ltr, FEd.ButtonRect(96)));
+  AssertEquals('as the combo edit''s chevron does', combo.Width, combo.BtnRect.Right);
+  FEd.Layout := taRightJustify;
+  AssertEquals('Layout still moves it', 0, FEd.ButtonRect(96).Left);
+end;
+
+procedure TEditButtonTest.TestTheComboEditChevronFiresOnDropDownThroughTheBase;
+var
+  combo: TComboX;
+  pt: TPoint;
+begin
+  Build;
+  combo := TComboX.Create(FForm);
+  combo.Parent := FForm;
+  combo.Font.PixelsPerInch := 96;
+  combo.SetBounds(10, 60, 160, 28);
+  combo.OnDropDown := @CountDrop;
+  AssertTrue('a combo edit is an edit button', TObject(combo) is TTyCustomEditButton);
+  AssertEquals('its button is the drop zone''s width',
+    MulDiv(TyDropZoneWidth(combo.Controller), 96, 96), combo.BtnRect.Right - combo.BtnRect.Left);
+  pt := CenterPoint(combo.BtnRect);
+  combo.DoPress(pt.X, pt.Y);
+  AssertEquals('it drops on the press, as before', 1, FDrops);
+  combo.DoRelease(pt.X, pt.Y);
+  AssertEquals('and the release does not drop it again', 1, FDrops);
+  combo.ClickButton;
+  AssertEquals('ClickButton drops it', 2, FDrops);
+  combo.ReadOnly := True;
+  combo.DoPress(pt.X, pt.Y);
+  AssertEquals('read-only, it does not (#159)', 2, FDrops);
+end;
+
+initialization
+  RegisterClasses([TPicsForm, TTyEditButton, TTyImageCollection]);
+  RegisterTest(TEditButtonTest);
+end.

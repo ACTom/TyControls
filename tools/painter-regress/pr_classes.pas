@@ -58,6 +58,7 @@ uses
   tyControls.Columns,
   tyControls.ComboBox,
   tyControls.ComboBoxEx,
+  tyControls.EditButton,
   tyControls.ComboEdit,
   tyControls.Component,
   tyControls.ControlBar,
@@ -350,6 +351,8 @@ begin
   Reg(TTyComboBoxExPopupList);
   Reg(TTyCustomComboBoxEx);
   Reg(TTyComboBoxEx);
+  Reg(TTyCustomEditButton);
+  Reg(TTyEditButton);
   Reg(TTyCustomComboEdit);
   Reg(TTyComboEdit);
   Reg(TTyComponent);

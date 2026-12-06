@@ -1364,7 +1364,7 @@ The following six keys **share one rule block** with byte-identical values, each
 
 | typeKey | What it paints | Resolved by |
 |---|---|---|
-| `TyButton` | Regular button frame + text | `TTyButton` (and the family members that do not override the key: `TTyGlyphButton`, `TTyColorButton`, `TTyDropDownButton`, `TTyMenuButton`, `TTyTransferArrowButton`) |
+| `TyButton` | Regular button frame + text | `TTyButton` (and the family members that do not override the key: `TTyGlyphButton`, `TTyColorButton`, `TTyDropDownButton`, `TTyMenuButton`, `TTyTransferArrowButton`). A button inside a field's frame (`TTyEditButton` and its descendants, the arrow of `TTyComboEdit`, the spin buttons) takes its `background` / `color`: at rest (a `TTyEditButton` that is not `Flat`), `:hover`, `:active`, `:disabled`; a `:disabled` that only gives `opacity` fades the fill and the ink together |
 | `TySpeedButton` | Toolbar speed buttons | `TTySpeedButton` |
 | `TyGlyphContainerButton` | Buttons with a glyph container | `TTyGlyphContainerButton` |
 | `TyRibbonAppMenu` | The application menu button at the ribbon's top-left | `TTyRibbonAppMenu` |
@@ -1409,7 +1409,7 @@ States: `:disabled` only (`opacity`).
 
 | typeKey | What it paints | Resolved by | States / variants |
 |---|---|---|---|
-| `TyEdit` | Single-line input | `TTyEdit` and the family members that do not override the key (`TTyLabeledEdit`/`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`). The display strip of `TTyCalculator` also resolves it explicitly | `:hover` `:focus` `:disabled` |
+| `TyEdit` | Single-line input | `TTyEdit` and the family members that do not override the key (`TTyLabeledEdit`/`TTyEditButton`/`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`). The display strip of `TTyCalculator` also resolves it explicitly | `:hover` `:focus` `:disabled` |
 | `TySpinEdit` | Numeric spinner input | `TTySpinEdit` | `:hover` `:focus` `:disabled` |
 | `TyMemo` | Multi-line text box | `TTyMemo` | `:hover` `:focus` `:disabled` |
 | `TyComboBox` | Dropdown field (the dropdown arrow uses `color`) | `TTyComboBox` and the 11 other members of its family; `TTyTreeSelect` shares it deliberately (§8.5) | `:hover` `:focus` `:disabled` |

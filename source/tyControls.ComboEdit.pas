@@ -4,21 +4,30 @@ interface
 uses
   Classes, SysUtils, Types, Controls, LCLType,
   tyControls.Types, tyControls.Painter, tyControls.StyleModel, tyControls.Edit,
-  tyControls.Base, tyControls.Controller;
+  tyControls.Base, tyControls.Controller, tyControls.EditButton;
 
 type
   { An edit with a trailing drop-down button. Clicking the button (or calling DropDown)
     fires OnDropDown, where the caller shows an arbitrary popup (colour grid, calculator,
     date picker, …) and writes the chosen value back into Text. The base for the richer
-    combo-style edits. Reuses the TTyEdit text engine + 'TyEdit' theme via the
-    RightReserve/PaintTrailing hooks. }
-  TTyCustomComboEdit = class(TTyCustomEdit)
+    combo-style edits.
+
+    #334: an edit button (TTyCustomEditButton) whose button is a drop chevron: the drop zone's
+    width (TyDropZoneWidth, as before), fired on the PRESS as a drop-down opens, flat at rest
+    as it always was, and lit under the pointer and while pressed like the spin buttons.
+    ReadOnly turns it off (#159). What TTyComboEdit publishes is unchanged. }
+  TTyCustomComboEdit = class(TTyCustomEditButton)
   private
     FOnDropDown: TNotifyEvent;
   protected
-    function RightReserve(APPI: Integer): Integer; override;
-    procedure PaintTrailing(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet); override;
-    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    { Read the drop-button width live (like TTyComboBox.ButtonWidthLogical), so the trailing
+      chevron zone tracks the theme's density and lines up with a combo box's. }
+    function ThemeButtonWidth: Integer; override;
+    function ButtonClicksOnPress: Boolean; override;
+    procedure PaintButtonContent(APainter: TTyPainter; const ARect: TRect;
+      const AStyle: TTyStyleSet; AInk: TTyColor); override;
+    { The button's click is the drop-down. }
+    procedure ButtonClick; override;
   public
     constructor Create(AOwner: TComponent); override;
     // Fire OnDropDown (also triggered by clicking the trailing button).
@@ -101,29 +110,29 @@ implementation
 constructor TTyCustomComboEdit.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
+  Flat := True;   // the chevron at rest on the field's ground, as it always was
 end;
 
-function TTyCustomComboEdit.RightReserve(APPI: Integer): Integer;
+function TTyCustomComboEdit.ThemeButtonWidth: Integer;
 begin
-  { Read the drop-button width live (like TTyComboBox.ButtonWidthLogical), so the
-    trailing chevron zone tracks the theme's density and lines up with a combo box's.
-    No constructor cache. }
-  Result := MulDiv(TyDropZoneWidth(ActiveController), APPI, 96);
+  Result := TyDropZoneWidth(ActiveController);
 end;
 
-procedure TTyCustomComboEdit.PaintTrailing(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet);
+function TTyCustomComboEdit.ButtonClicksOnPress: Boolean;
 begin
-  TyDrawDropChevron(APainter, ActiveController, AZone, AStyle.TextColor);   // like TTyComboBox
+  Result := True;
 end;
 
-procedure TTyCustomComboEdit.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TTyCustomComboEdit.PaintButtonContent(APainter: TTyPainter; const ARect: TRect;
+  const AStyle: TTyStyleSet; AInk: TTyColor);
 begin
-  if (Button = mbLeft) and PtInRect(TrailingZone(Font.PixelsPerInch), Point(X, Y)) then
-  begin
-    if not ReadOnly then DropDown;   // #159: read-only, the button is off, as LCL's TEditButton
-    Exit;   // consumed by the button
-  end;
-  inherited MouseDown(Button, Shift, X, Y);
+  TyDrawDropChevron(APainter, ActiveController, ARect, AInk);   // like TTyComboBox
+end;
+
+procedure TTyCustomComboEdit.ButtonClick;
+begin
+  inherited ButtonClick;
+  DropDown;
 end;
 
 procedure TTyCustomComboEdit.DropDown;

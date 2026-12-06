@@ -130,6 +130,10 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <UnitName Value="tyControls.URLEdit"/>
       </Item>
       <Item>
+        <Filename Value="source/tyControls.EditButton.pas"/>
+        <UnitName Value="tyControls.EditButton"/>
+      </Item>
+      <Item>
         <Filename Value="source/tyControls.ComboEdit.pas"/>
         <UnitName Value="tyControls.ComboEdit"/>
       </Item>

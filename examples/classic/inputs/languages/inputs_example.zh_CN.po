@@ -123,6 +123,14 @@ msgstr "计算器数值(TTyCalcEdit,点尾部小按钮):"
 msgid "Calculator currency (SymbolBefore = False → 1,234.50 €):"
 msgstr "计算器货币（SymbolBefore = False → 1,234.50 €）："
 
+#: tmainform.l32.caption
+msgid "Edit with a button (TTyEditButton):"
+msgstr "带按钮的输入框（TTyEditButton）："
+
+#: tmainform.fpick.buttonhint
+msgid "Choose a colour"
+msgstr "选择颜色"
+
 #: tmainform.fecho.caption
 msgid "Clamped value = 42.00"
 msgstr "限幅值 = 42.00"

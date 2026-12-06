@@ -26,7 +26,8 @@ uses
   tyControls.CalcEdit, tyControls.CalcCurrencyEdit, tyControls.TyLabel,
   tyControls.ComboBox, tyControls.CheckBox, tyControls.Shape, tyControls.Popup,
   tyControls.ToggleSwitch, tyControls.Dialogs.SelectPath, tyControls.Dialogs.About, tyControls.Types,
-  tyControls.Icons.Lucide, tyControls.ToolBar, tyControls.ColorPalette, tyControls.ColorToolButton;
+  tyControls.Icons.Lucide, tyControls.ToolBar, tyControls.ColorPalette, tyControls.ColorToolButton,
+  tyControls.EditButton, tyControls.Dialogs.Color;
 
 type
   TMainForm = class(TTyForm)
@@ -91,6 +92,8 @@ type
     FVLE: TTyValueListEditor;
     FCalcEdit: TTyCalcEdit;
     FCalcCurr: TTyCalcCurrencyEdit;
+    L32: TTyLabel;
+    FPick: TTyEditButton;
     FEcho: TTyLabel;
     PickPreview: TTyShape;        // swatch that echoes the last colour pick
     LblPick: TTyLabel;
@@ -111,6 +114,7 @@ type
     procedure DarkSwitchChange(Sender: TObject);
     procedure RangedChange(Sender: TObject);
     procedure ComboDrop(Sender: TObject);
+    procedure PickButtonClick(Sender: TObject);
     procedure LumChange(Sender: TObject);
     procedure VleChange(Sender: TObject; ARow: TTyValueRow);
     procedure VleEditDialog(Sender: TObject; ARow: TTyValueRow);
@@ -428,6 +432,24 @@ begin
   w := (180 * FCombo.Font.PixelsPerInch) div 96;
   h := (96 * FCombo.Font.PixelsPerInch) div 96;
   FDropPopup.Popup(FCombo, w, h);
+end;
+
+procedure TMainForm.PickButtonClick(Sender: TObject);
+var
+  dlg: TTyColorDialog;
+  c: TColor;
+begin
+  { TTyEditButton only fires OnButtonClick: the host opens whatever dialog it likes and writes
+    the answer back into the text, as here the library's own colour dialog. }
+  dlg := TTyColorDialog.Create(nil);
+  try
+    if not dlg.Execute then Exit;
+    c := TyColorToLCL(dlg.Color);
+    FPick.Text := Format('#%.2X%.2X%.2X', [Red(c), Green(c), Blue(c)]);
+    FEcho.Caption := FPick.Text;
+  finally
+    dlg.Free;
+  end;
 end;
 
 procedure TMainForm.DropGridPick(Sender: TObject);
