@@ -34,6 +34,7 @@ type
     procedure TestWordWrapWraps;
     procedure TestWordWrapCJK;
     procedure TestWordWrapKeepsAuthoredLineBreaks;
+    procedure TestWordWrapKeepsCJKPunctuationOffTheEdges;
     procedure TestWordWrapLayoutBottom;
     procedure TestFocusControlOnClick;
     procedure TestTransparentDefault;
@@ -328,6 +329,44 @@ begin
     L.Clear;
     TyWrapTextCJK('aaa bbb ccc ddd eee fff ggg hhh', 40, bmp.Canvas, L);
     AssertTrue('width still folds a long segment', L.Count > 1);
+  finally
+    L.Free;
+    bmp.Free;
+  end;
+end;
+
+{ #339: TyWrapTextCJK -- TTyLabel's, the hints', the notifications' and the panels' wrap --
+  never begins a line with a closing punctuation mark and never ends one with an opening
+  bracket; where the width falls on such a spot, the glyph before the mark goes down with it. }
+procedure TLabelTest.TestWordWrapKeepsCJKPunctuationOffTheEdges;
+var
+  bmp: TBitmap;
+  L: TStringList;
+  i: Integer;
+begin
+  bmp := TBitmap.Create;
+  L := TStringList.Create;
+  try
+    bmp.SetSize(8, 8);
+    bmp.Canvas.Font.Name := 'Tahoma';
+    bmp.Canvas.Font.Size := 9;
+
+    TyWrapTextCJK('一二三四五。六七八', bmp.Canvas.TextWidth('一二三四五'), bmp.Canvas, L);
+    AssertTrue('two lines at least', L.Count > 1);
+    AssertEquals('the glyph before the stop goes down with it', '一二三四', L[0]);
+    AssertEquals('so the next line starts with it', '五。', Copy(L[1], 1, Length('五。')));
+
+    TyWrapTextCJK('一二三四「五六」七', bmp.Canvas.TextWidth('一二三四五'), bmp.Canvas, L);
+    AssertEquals('an opening bracket does not end a line', '一二三四', L[0]);
+    AssertEquals('it goes down with what it opens', '「五六」七', L[1]);
+
+    TyWrapTextCJK('ab LGPL。xyz', bmp.Canvas.TextWidth('ab LGPL'), bmp.Canvas, L);
+    AssertEquals('a Latin word keeps the stop after it: the break is at the space', 'ab', L[0]);
+    for i := 1 to L.Count - 1 do
+      AssertTrue('no line starts with the stop: ' + L[i], Copy(L[i], 1, Length('。')) <> '。');
+
+    TyWrapTextCJK('一二三四五六七八', bmp.Canvas.TextWidth('一二三四五'), bmp.Canvas, L);
+    AssertEquals('plain CJK still fills the width', '一二三四五', L[0]);
   finally
     L.Free;
     bmp.Free;

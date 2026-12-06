@@ -27,6 +27,7 @@ type
     procedure TestAPieLegendListsTheSlices;
     procedure TestAnOpaqueLabelCoversWhatIsUnder;
     procedure TestCJKTextWraps;
+    procedure TestCJKPunctuationNeverBeginsALine;
     procedure TestTheGlowHasRoomOnTheLeft;
     procedure TestANegativeShadowHasRoomOnTheLeft;
     procedure TestListIconsScaleWithTheDPI;
@@ -249,6 +250,50 @@ begin
   h.CalculatePreferredSize(w2, h2, False);
   AssertTrue(Format('a CJK run wraps at the glyphs (%d against one line''s %d)', [h2, h1]),
     h2 >= 2 * h1);
+end;
+
+{ #339: an HTML label never begins a line with a closing punctuation mark: where the width falls
+  right before one, the glyph before it goes down with it. Read off the render -- the layout is
+  private: the first line ends after four glyphs, not after the fifth that would fit. }
+procedure TDisplay181Test.TestCJKPunctuationNeverBeginsALine;
+var h: THtml181; w4, w5, hh, lineH: Integer; b: TBitmap; ground: TColor;
+
+  { Pixels in R that are not the label's own ground (it paints one). }
+  function TextIn(const R: TRect): Integer;
+  var x, y: Integer;
+  begin
+    Result := 0;
+    for y := R.Top to R.Bottom - 1 do
+      for x := R.Left to R.Right - 1 do
+        if b.Canvas.Pixels[x, y] <> ground then Inc(Result);
+  end;
+
+begin
+  h := THtml181.Create(FForm);
+  h.Parent := FForm;
+  h.WordWrap := False;
+  h.Html := '一二三四';
+  w4 := 0; hh := 0;
+  h.CalculatePreferredSize(w4, hh, False);
+  h.Html := '一二三四五';
+  w5 := 0; lineH := 0;
+  h.CalculatePreferredSize(w5, lineH, False);
+  AssertTrue(Format('setup: a fifth glyph is wider (%d, %d)', [w4, w5]), w5 > w4);
+  h.WordWrap := True;
+  h.SetBounds(0, 0, w5, 4 * lineH);
+  h.Html := '一二三四五。六七';
+  b := NewGround(w5, 4 * lineH);
+  try
+    h.RenderTo(b.Canvas, Rect(0, 0, w5, 4 * lineH), 96);
+    ground := b.Canvas.Pixels[w5 div 2, 4 * lineH - 2];   // the empty fourth line
+    AssertEquals('setup: one ground where there is no text', 0,
+      TextIn(Rect(0, 3 * lineH, w5, 4 * lineH - 1)));
+    AssertTrue('setup: the text is drawn', TextIn(Rect(0, 0, w5, 2 * lineH)) > 0);
+    AssertEquals('the first line ends after four glyphs: the stop took the fifth down with it',
+      0, TextIn(Rect(w4, 0, w5, lineH * 3 div 5)));
+  finally
+    b.Free;
+  end;
 end;
 
 procedure TDisplay181Test.TestTheGlowHasRoomOnTheLeft;

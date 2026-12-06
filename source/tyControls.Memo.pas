@@ -3497,11 +3497,14 @@ begin
       end;
       // Prefer the last word boundary in (StartCol, Fit]. NextWordBoundary walks
       // forward to the end of the next word run; collect candidates up to Fit.
+      // #339: no break before a closing mark or after an opening one (kinsoku), whichever
+      // kind of break it is -- the word before the mark goes down with it.
       BreakCol := 0;
       Cand := NextWordBoundary(Line, StartCol);
       while (Cand <= Fit) and (Cand > StartCol) do
       begin
-        BreakCol := Cand;
+        if TyKinsokuAllowsBreak(CPs[Cand - 1], CPs[Cand]) then
+          BreakCol := Cand;
         if Cand >= Len then Break;
         Cand := NextWordBoundary(Line, Cand);
         if Cand <= BreakCol then Break;   // no further progress (defensive)
@@ -3512,8 +3515,9 @@ begin
       // fitting CJK glyph beats char-breaking inside the Latin word that follows.
       // Pure-Latin lines find no CJK candidate and keep today's rows byte-identical.
       for pcol := Fit downto StartCol + 1 do
-        if TyIsCJKCodepoint(CPs[pcol - 1])
-           or ((pcol < Len) and TyIsCJKCodepoint(CPs[pcol])) then
+        if (TyIsCJKCodepoint(CPs[pcol - 1])
+           or ((pcol < Len) and TyIsCJKCodepoint(CPs[pcol])))
+           and TyKinsokuAllowsBreak(CPs[pcol - 1], CPs[pcol]) then
         begin
           if pcol > BreakCol then BreakCol := pcol;
           Break;
@@ -3521,7 +3525,14 @@ begin
       if (BreakCol > StartCol) and (BreakCol <= Fit) then
         AddRow(li, StartCol, BreakCol)    // break at the latest legal boundary
       else
-        AddRow(li, StartCol, Fit);        // char-break (one unbreakable over-long word)
+      begin
+        // char-break (one unbreakable over-long word) -- still not on a kinsoku spot
+        BreakCol := Fit;
+        while (BreakCol > StartCol + 1) and
+          not TyKinsokuAllowsBreak(CPs[BreakCol - 1], CPs[BreakCol]) do
+          Dec(BreakCol);
+        AddRow(li, StartCol, BreakCol);
+      end;
       StartCol := Result[n - 1].EndCol;
     end;
   end;

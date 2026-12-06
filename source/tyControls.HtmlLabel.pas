@@ -462,24 +462,30 @@ var
   end;
 
   { #181: a CJK glyph is a wrap point of its own, as TyWrapTextCJK has it for TTyLabel. CJK
-    text has no spaces, so a run of it went out as one token and never wrapped. }
+    text has no spaces, so a run of it went out as one token and never wrapped.
+    #339: but not before a closing mark or after an opening one (kinsoku): the mark stays in
+    one token with the glyph beside it, and the two go to the next line together. }
   procedure PlaceWord(const AWord: string);
   var
     p, n, cl, start: Integer;
+    cp, prev: Cardinal;
   begin
     p := 1;
     n := Length(AWord);
     start := 1;
+    prev := 0;
     while p <= n do
     begin
       cl := UTF8CodepointSize(@AWord[p]);
       if cl < 1 then cl := 1;
-      if TyIsCJKCodepoint(UTF8CodepointToUnicode(@AWord[p], cl)) then
+      cp := UTF8CodepointToUnicode(@AWord[p], cl);
+      if (p > start) and (TyIsCJKCodepoint(prev) or TyIsCJKCodepoint(cp)) and
+        TyKinsokuAllowsBreak(prev, cp) then
       begin
-        if p > start then PlaceToken(Copy(AWord, start, p - start), False);
-        PlaceToken(Copy(AWord, p, cl), False);
-        start := p + cl;
+        PlaceToken(Copy(AWord, start, p - start), False);
+        start := p;
       end;
+      prev := cp;
       Inc(p, cl);
     end;
     if start <= n then PlaceToken(Copy(AWord, start, n - start + 1), False);
