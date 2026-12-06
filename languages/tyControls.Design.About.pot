@@ -1,0 +1,35 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8"
+
+#: tycontrols.design.about.rsdtaboutcreditbgra
+msgid "BGRABitmap: Johann Elsass and contributors (modified LGPL)"
+msgstr ""
+
+#: tycontrols.design.about.rsdtaboutcreditfeather
+msgid "Feather icons, which some Lucide icons come from: Cole Bemis (MIT)"
+msgstr ""
+
+#: tycontrols.design.about.rsdtaboutcreditlucide
+msgid "Lucide icons: Lucide Icons and contributors (ISC)"
+msgstr ""
+
+#: tycontrols.design.about.rsdtaboutcreditunicode
+msgid "Unicode character data: Unicode, Inc. (Unicode License v3)"
+msgstr ""
+
+#: tycontrols.design.about.rsdtaboutcreditxterm
+msgid "xterm.js (the terminal view): the xterm.js authors (MIT)"
+msgstr ""
+
+#: tycontrols.design.about.rsdtaboutlicense
+msgid "Modified LGPL"
+msgstr ""
+
+#: tycontrols.design.about.rsdtabouttagline
+msgid "BGRABitmap-drawn, .tycss-themed LCL control library"
+msgstr ""
+
+#: tycontrols.design.about.rsdtabouttitle
+msgid "About TyControls"
+msgstr ""
+
