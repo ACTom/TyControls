@@ -814,8 +814,6 @@ end;
 
 procedure TAdminMainForm.OpenAlerts(Sender: TObject);
 begin
-  { Opening the alerts marks the notifications read. }
-  BellBadge.Value := 0;
   OpenPage(apAlerts);
 end;
 
@@ -858,6 +856,8 @@ begin
   WorkspacePages.TabsClosable := OpenCount > 1;
 
   Page := TAdminPage(WorkspacePages.ActivePage.Tag);
+  { Seeing the alerts marks the notifications read, whichever way the page was opened. }
+  if Page = apAlerts then BellBadge.Value := 0;
   NavPage := Page;
   if Page = apStorage then NavPage := apFiles;
   ActiveGroup := -1;

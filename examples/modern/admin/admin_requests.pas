@@ -71,7 +71,7 @@ type
   private
     FBook: TAdminRequestBook;
     FMatches: array of Integer;
-    FCurrent: Integer;
+    FCurrent, FCurrentID: Integer;
     FLabelFilter: string;
     FRefreshing: Boolean;
     FOnNewRequest: TNotifyEvent;
@@ -124,6 +124,7 @@ resourcestring
   rsRequestRange = '%d requests, showing %d–%d';
   rsLabelFilter = 'Label: %s';
   rsMeta = '%s · %s · %s';
+  rsMetaPriority = ' · priority %d';
   rsCodeKind = '%s · %s';
   rsNoneSelected = 'Select a request';
   rsNotSet = 'Not set';
@@ -190,6 +191,7 @@ const
 begin
   FBook := ABook;
   FCurrent := -1;
+  FCurrentID := -1;
   LocalizeLists;
   AutoScale;
   { Align within the tab while the hidden form keeps its streamed controls and events. }
@@ -321,7 +323,7 @@ begin
       for Row := 0 to Count - 1 do
       begin
         Entry := FBook.Entries[EntryAtRow(Row)];
-        if EntryAtRow(Row) = FCurrent then Selected := Row;
+        if Entry.ID = FCurrentID then Selected := Row;
         RequestsGrid.Cells[ColRequest, Row] := Entry.Title;
         RequestsGrid.Cells[ColAmount, Row] := MoneyText(Entry.Amount);
         RequestsGrid.Cells[ColStatus, Row] := RequestStatusName(Entry.Status);
@@ -401,6 +403,13 @@ begin
       Center - Size div 2 + Size);
     Fill.Color := Palette.ResolveColorToken(Tint, TyRGB(234, 241, 255));
     APainter.FillBackground(Box, Fill, 7);
+    { The label colour picked on New request: a bar along the row's leading edge. }
+    if (Entry.LabelColor shr 24) <> 0 then
+    begin
+      Fill.Color := Entry.LabelColor;
+      APainter.FillBackground(Rect(ARect.Left + APainter.Scale(2), ARect.Top + APainter.Scale(6),
+        ARect.Left + APainter.Scale(5), ARect.Bottom - APainter.Scale(6)), Fill, 2);
+    end;
     APainter.DrawText(Box, UTF8Copy(RequestKindName(Entry.Kind), 1, 1), '',
       TyFontSizeFromPx(13), 700, Palette.ResolveColorToken(InkToken, TyRGB(36, 95, 199)),
       taCenter, tlCenter, True);
@@ -465,6 +474,10 @@ var
   Control: TControl;
 begin
   FCurrent := AIndex;
+  { The book inserts new requests at the front, which moves every index: the list finds
+    the shown request again by its ID. }
+  if AIndex >= 0 then FCurrentID := FBook.Entries[AIndex].ID
+  else FCurrentID := -1;
   for Index := 0 to DetailCard.ControlCount - 1 do
   begin
     Control := DetailCard.Controls[Index];
@@ -481,6 +494,8 @@ begin
     DetailTitle.Caption := Entry.Title;
     DetailMeta.Caption := Format(rsMeta, [RequestCode(Entry.ID), RequestKindName(Entry.Kind),
       FBook.DepartmentName(Entry.DepartmentID)]);
+    if Entry.Priority > 0 then
+      DetailMeta.Caption := DetailMeta.Caption + Format(rsMetaPriority, [Entry.Priority]);
     StatusTag.Caption := RequestStatusName(Entry.Status);
     StatusTag.StyleClass := StatusClasses[Entry.Status];
     UrgentTag.Visible := Entry.Urgent;
@@ -649,7 +664,8 @@ begin
   Entry := FBook.Entries[FCurrent];
   Entry.Rating := RatingStars.Value;
   FBook.Update(FCurrent, Entry, False);
-  ActionNote.Caption := Format(rsRated, [Entry.Rating]);
+  if Entry.Rating > 0 then ActionNote.Caption := Format(rsRated, [Entry.Rating])
+  else ActionNote.Caption := rsRateHint;
 end;
 
 procedure TAdminRequestsForm.ToastArea(Sender: TObject; var AArea: TRect);

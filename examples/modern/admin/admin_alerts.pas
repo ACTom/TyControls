@@ -97,6 +97,7 @@ type
     FSnoozed: Boolean;
     procedure LocalizeLists;
     procedure UpdateOpenCount;
+    function ClosableCount: Integer;
     procedure UpdateHealth;
     procedure Notify(AToast: TTyNotification; const ATitle, AMessage: string);
   public
@@ -125,6 +126,7 @@ resourcestring
   rsResolved3 = '07:30  Certificate for api.example.com renewed';
   rsAcknowledged = 'Acknowledged "%s".';
   rsAcknowledgedAll = 'Acknowledged %d alerts.';
+  rsAcknowledgedOne = 'Acknowledged 1 alert.';
   rsAcknowledgedTitle = 'Alerts acknowledged';
   rsResolvedEntry = '%s  %s';
   rsRetryTitle = 'Retrying the payment gateway';
@@ -148,6 +150,8 @@ resourcestring
   rsOutageDescription = 'settle.example.com has timed out since %s. Retrying every 30 seconds.';
   rsSnoozed = 'Pop-ups snoozed for one hour.';
   rsResumed = 'Pop-ups are back on.';
+  rsSnoozeButton = 'Snooze';
+  rsResumeButton = 'Resume pop-ups';
 
 function MountAlerts(AOwner: TComponent; APage: TTyTabSheet;
   AHost: TCustomForm): TAdminAlertsForm;
@@ -211,6 +215,23 @@ begin
   OpenCount.Value := Open;
   AlertList.Visible := Open > 0;
   AlertsEmpty.Visible := Open = 0;
+  { Acknowledge all closes what can be closed; with nothing left to close it has nothing
+    to do. While its question is open the button stays disabled (AckShown). }
+  if not AckPopover.Showing then AcknowledgeButton.Enabled := ClosableCount > 0;
+end;
+
+function TAdminAlertsForm.ClosableCount: Integer;
+var
+  Index: Integer;
+  Control: TControl;
+begin
+  Result := 0;
+  for Index := 0 to AlertList.ControlCount - 1 do
+  begin
+    Control := AlertList.Controls[Index];
+    if Control.Visible and (Control is TTyAlert) and TTyAlert(Control).Closable then
+      Inc(Result);
+  end;
 end;
 
 procedure TAdminAlertsForm.UpdateHealth;
@@ -256,7 +277,7 @@ end;
 
 procedure TAdminAlertsForm.AckHidden(Sender: TObject);
 begin
-  AcknowledgeButton.Enabled := True;
+  AcknowledgeButton.Enabled := ClosableCount > 0;
 end;
 
 procedure TAdminAlertsForm.AckConfirmClicked(Sender: TObject);
@@ -276,9 +297,10 @@ begin
         Inc(Closed);
       end;
     end;
-  EventNote.Caption := Format(rsAcknowledgedAll, [Closed]);
+  if Closed = 1 then EventNote.Caption := rsAcknowledgedOne
+  else EventNote.Caption := Format(rsAcknowledgedAll, [Closed]);
   AlertToast.NotificationType := atSuccess;
-  Notify(AlertToast, rsAcknowledgedTitle, Format(rsAcknowledgedAll, [Closed]));
+  Notify(AlertToast, rsAcknowledgedTitle, EventNote.Caption);
 end;
 
 procedure TAdminAlertsForm.AckCancelClicked(Sender: TObject);
@@ -405,7 +427,15 @@ end;
 
 procedure TAdminAlertsForm.SnoozeClicked(Sender: TObject);
 begin
+  { The button says what pressing it does: while pop-ups are snoozed it resumes them, so
+    the snooze stays visible after its panel closes. }
+  if FSnoozed then
+  begin
+    ResumeClicked(Sender);
+    Exit;
+  end;
   FSnoozed := True;
+  SnoozeButton.Caption := rsResumeButton;
   SnoozePopover.Show;
   EventNote.Caption := rsSnoozed;
 end;
@@ -413,6 +443,7 @@ end;
 procedure TAdminAlertsForm.ResumeClicked(Sender: TObject);
 begin
   FSnoozed := False;
+  SnoozeButton.Caption := rsSnoozeButton;
   SnoozePopover.Hide;
   EventNote.Caption := rsResumed;
 end;

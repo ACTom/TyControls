@@ -3199,6 +3199,7 @@ msgstr "没有未处理的告警，一切正常。"
 msgid "Resolved today"
 msgstr "今日已解决"
 
+#: admin_alerts.rssnoozebutton
 #: tadminalertsform.snoozebutton.caption
 msgid "Snooze"
 msgstr "暂停提醒"
@@ -3724,3 +3725,21 @@ msgstr "弹窗提醒已恢复。"
 #: admin_requests_data.rsnameseparator
 msgid ", "
 msgstr "、"
+
+#: admin_alerts.rsresumebutton
+msgid "Resume pop-ups"
+msgstr "恢复提醒"
+
+#: admin_alerts.rsacknowledgedone
+msgid "Acknowledged 1 alert."
+msgstr "已确认 1 条告警。"
+
+#: admin_request_form.rsdonenotify
+#, object-pascal-format
+msgid " Progress updates: %s."
+msgstr "进展会通过%s通知你。"
+
+#: admin_requests.rsmetapriority
+#, object-pascal-format
+msgid " · priority %d"
+msgstr " · 优先级 %d"

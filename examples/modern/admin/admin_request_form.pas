@@ -127,6 +127,8 @@ const
     the requester changes them. }
   DefaultApproverIDs: array[0..1] of Integer = (1002, 1008);
   FinanceThreshold = 10000;
+  { The colour button's own default, which the form file leaves unstated. }
+  DefaultLabelColor = $FF3B82F6;
 
 resourcestring
   rsStepDetails = 'Basic details';
@@ -149,6 +151,8 @@ resourcestring
   rsNeedDepartment = 'Approval routing: choose the paying department.';
   rsNeedApprovers = 'Approval routing: add at least one approver.';
   rsDoneNote = '%s is waiting for %s.';
+  { Its own separator: an English sentence follows a space, a Chinese one does not. }
+  rsDoneNotify = ' Progress updates: %s.';
   rsSubmittedToast = '%s "%s" is waiting for %s.';
 
 function MountNewRequest(AOwner: TComponent; ABook: TAdminRequestBook;
@@ -239,6 +243,7 @@ end;
 
 procedure TAdminNewRequestForm.RebuildDepartments;
 var
+  SelectedItem: TTyTreeNodeItem;
   Selected: PTyTreeNode;
 
   procedure AddChildren(AParent: TTyTreeNodeItem; AParentID: Integer);
@@ -252,7 +257,7 @@ var
         Child := DepartmentBox.Items.AddChild(AParent, Entry.Name);
         Child.Data := Pointer(PtrUInt(Entry.ID));
         Child.Expanded := True;
-        if Entry.ID = FDepartmentID then Selected := Child.Node;
+        if Entry.ID = FDepartmentID then SelectedItem := Child;
         AddChildren(Child, Entry.ID);
       end;
   end;
@@ -267,7 +272,7 @@ begin
     { The departments page can rename or remove a department, so the tree is built
       from the directory each time it opens. Drop the old node before its tree goes. }
     DepartmentBox.SelectedNode := nil;
-    Selected := nil;
+    SelectedItem := nil;
     DepartmentBox.Items.BeginUpdate;
     try
       DepartmentBox.Items.Clear;
@@ -275,6 +280,9 @@ begin
     finally
       DepartmentBox.Items.EndUpdate;
     end;
+    { The tree makes its nodes at EndUpdate: only now does the picked item have one. }
+    Selected := nil;
+    if SelectedItem <> nil then Selected := SelectedItem.Node;
     DepartmentBox.SelectedNode := Selected;
     if Selected = nil then FDepartmentID := 0;
   finally
@@ -521,8 +529,14 @@ begin
   Entry.Status := rqInReview;
   Entry.Stage := 1;
   Entry.Urgent := UrgentSwitch.Checked;
+  Entry.LabelColor := ColorBox.SelectedColor;
+  Entry.Priority := PriorityBar.Position;
+  if NotifyCheck.Checked and (ChannelGroup.ItemIndex >= 0) then
+    Entry.NotifyBy := ChannelGroup.Items[ChannelGroup.ItemIndex];
   FBook.Add(Entry);
   DoneNote.Caption := Format(rsDoneNote, [RequestCode(Entry.ID), StageName(Entry.Stage)]);
+  if Entry.NotifyBy <> '' then
+    DoneNote.Caption := DoneNote.Caption + Format(rsDoneNotify, [Entry.NotifyBy]);
   SubmitToast.Message := Format(rsSubmittedToast,
     [RequestCode(Entry.ID), Entry.Title, StageName(Entry.Stage)]);
   SubmitToast.Show;
@@ -540,6 +554,7 @@ begin
     DueBox.Date := DemoToday + 14;
     PriorityBar.Position := 60;
     UrgentSwitch.Checked := False;
+    ColorBox.SelectedColor := DefaultLabelColor;
     FDepartmentID := 0;
     DepartmentBox.ClearSelection;
     LocationBox.Clear;

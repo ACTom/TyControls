@@ -8,7 +8,7 @@ unit admin_requests_data;
 interface
 
 uses
-  Classes, SysUtils, admin_data;
+  Classes, SysUtils, tyControls.Types, admin_data;
 
 type
   TRequestStatus = (rqDraft, rqInReview, rqApproved, rqReturned);
@@ -28,6 +28,11 @@ type
     Stage: Integer;
     Urgent: Boolean;
     Rating: Double;
+    { What New request asks for beyond the essentials. The sample requests leave them at
+      zero: no label colour (fully transparent), no priority, no progress notices. }
+    LabelColor: TTyColor;
+    Priority: Integer;
+    NotifyBy: string;
   end;
   TRequestEntries = array of TRequestEntry;
   PDirectoryEntries = ^TDirectoryEntries;
