@@ -12880,6 +12880,8 @@ var
   canSel, wasGroup: Boolean;
   oldCol, oldRow: Integer;
 begin
+  { #346: a move a paint's rebuild made and has not told yet is told before this one }
+  if FReportPending then ReportGroupFocus;
   { 钳制到合法范围 —— 越界的光标会让绘制与命中都失去参照。 }
   if ACol < 0 then ACol := 0;
   if ARow < 0 then ARow := 0;
@@ -19462,6 +19464,7 @@ end;
 
 procedure TTyCustomStringGrid.LeaveGroupFocus(ANotify: Boolean);
 begin
+  if ANotify and FReportPending then ReportGroupFocus;    { the earlier move told first }
   if not FGroupFocused then Exit;
   FGroupFocused := False;
   FFocusGroupPath := '';
@@ -19763,6 +19766,9 @@ end;
 
 procedure TTyCustomStringGrid.RememberGroupRowCol(ACol: Integer);
 begin
+  { a move a paint's rebuild made and has not told yet is told first: told later, the column
+    remembered here would pass for part of it }
+  if FReportPending then ReportGroupFocus;
   { the column clamped and kept off hidden columns as MoveCursor keeps it (right, then left) }
   if ACol > Header.Columns.Count - 1 then ACol := Header.Columns.Count - 1;
   if ACol < 0 then ACol := 0;

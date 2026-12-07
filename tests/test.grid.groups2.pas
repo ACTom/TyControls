@@ -19,7 +19,10 @@ uses
 type
   { The batch-1 test grid, with the few more doors batch 2 needs. }
   TGroup2Grid = class(TGroupGrid)
+  protected
+    procedure CursorMoved(AOldCol, AOldRow: Integer); override;
   public
+    MoveLog: string;       { 'C' per CursorMoved }
     procedure KeyWith(AKey: Word; AShift: TShiftState);
     procedure CharKey(AChar: Char);
     procedure DoubleClickAt(X, Y: Integer);
@@ -260,6 +263,12 @@ end;
 procedure TGroup2Grid.TypeInEditor(const AText: string);
 begin
   InlineEditor.Text := AText;
+end;
+
+procedure TGroup2Grid.CursorMoved(AOldCol, AOldRow: Integer);
+begin
+  inherited CursorMoved(AOldCol, AOldRow);
+  MoveLog := MoveLog + 'C';
 end;
 
 procedure TGroup2Grid.LoseCapture;
@@ -2780,6 +2789,36 @@ begin
   AssertEquals('reported there', 1, FFocusEvents);
   Application.ProcessMessages;
   AssertEquals('and not again', 1, FFocusEvents);
+  { a move made before the report is due: the report first, then the move's own, each once }
+  G := NewTwoLevelGrid;
+  G.GroupByColumns([0, 2]);
+  G.Row := 2;
+  G.KeyWith(VK_UP, []);                    { N/X }
+  G.OnFocusedGroupChange := @HookPaintFocus;
+  FFocusEvents := 0;
+  FFocusLog := '';
+  G.MoveLog := '';
+  G.Cells[2, 2] := 'Z';
+  Paint;                                   { N/X gone: the cursor to N, not told yet }
+  G.Row := 0;
+  AssertEquals('the waiting report, then the move', '0:N;#0;', FFocusLog);
+  AssertEquals('the move''s CursorMoved once', 'C', G.MoveLog);
+  Application.ProcessMessages;
+  AssertEquals('nothing after', 2, FFocusEvents);
+  { a column remembered on a group row before the report: no CursorMoved (Col only) }
+  G.KeyWith(VK_UP, []);                    { E/X }
+  G.KeyWith(VK_DOWN, []);                  { #0 }
+  G.KeyWith(VK_UP, []);                    { E/X }
+  AssertEquals('setup: on E/X', '1:X', KeyOf(G));
+  G.MoveLog := '';
+  FFocusLog := '';
+  G.Cells[2, 0] := 'V';
+  G.Cells[2, 3] := 'V';                    { E/X gone: the cursor to E, not told yet }
+  Paint;
+  G.Col := 3;
+  AssertEquals('told before the column', '0:E;', FFocusLog);
+  AssertEquals('a remembered column is no CursorMoved', '', G.MoveLog);
+  AssertEquals('Col', 3, G.Col);
 end;
 
 { ==== review fixes: footer rows ==== }
