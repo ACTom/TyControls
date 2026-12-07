@@ -3054,6 +3054,8 @@ type
     function  GroupPathLevel(const APath: string): Integer;
     function  IsPathCollapsed(const APath: string; ALevel: Integer): Boolean;
     procedure SetPathCollapsed(const APath: string; ACollapsed: Boolean);
+    { #343: the rows are grouped by column ACol (FGroupCols as it stands) }
+    function  CellGroupsRows(ACol: Integer): Boolean;
     { --- #345: the grouping panel and the header menu --- }
     procedure SetShowGroupPanel(AValue: Boolean);
     function  GroupPanelChipText(ALevel: Integer): string;
@@ -12491,6 +12493,9 @@ begin
   { #348: a key or a parent of a tree from the data moves rows within the tree: so its order }
   if TreeFromKeys and ((ACol = FTreeKeyColumn) or (ACol = FTreeParentColumn)) then
     InvalidateOrder;
+  { #343: the rows are grouped by the cells of the grouped columns: a write to one regroups --
+    data filled in after the grouping was set (a form's) goes into its groups }
+  if CellGroupsRows(ACol) then InvalidateOrder;
   Invalidate;
   { #140: written while the user edits it, the cell's new value goes into the editor, as LCL's
     EditorDoSetValue does -- the commit used to write the user's draft over it. }
@@ -18599,6 +18604,15 @@ begin
   else if k >= 0 then FOpenedGroups.Delete(k);
 end;
 
+function TTyCustomStringGrid.CellGroupsRows(ACol: Integer): Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  for i := 0 to High(FGroupCols) do
+    if FGroupCols[i] = ACol then Exit(True);
+end;
+
 { ---- #345: the grouping panel and the header menu ------------------------- }
 
 procedure TTyCustomStringGrid.SetShowGroupPanel(AValue: Boolean);
@@ -23261,6 +23275,14 @@ begin
       if Assigned(FOnCellEdited) then
         FOnCellEdited(Self, FEditCol, FEditRow, oldTxt, newTxt, accept);
       if accept then SetEditText(FEditCol, FEditRow, newTxt);
+      { #343: a value that takes the row into another group: the row goes there, and the
+        cursor with it -- the group is opened if it is collapsed }
+      if accept and CellGroupsRows(FEditCol) and (FEditRow = FRow) and not FGroupFocused then
+      begin
+        RevealRow(FRow);
+        UpdateScrollBars;
+        ScrollIntoView(FCol, FRow);
+      end;
     end;
     Invalidate;
   finally

@@ -12,7 +12,8 @@ uses
   Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType, Menus, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid,
-  tyControls.Grid.Layout, tyControls.StrConsts, tyControls.Painter, test.grid.groups;
+  tyControls.Grid.Layout, tyControls.StrConsts, tyControls.Painter, tyControls.Edit,
+  test.grid.groups;
 
 type
   { The batch-1 test grid, with the few more doors batch 2 needs. }
@@ -33,6 +34,8 @@ type
     function  PanelH: Integer;
     function  FrozenH: Integer;
     function  MenuFor(ACol: Integer): TPopupMenu;
+    { review fixes }
+    procedure TypeInEditor(const AText: string);
   end;
 
   TGroup2HostForm = class(TForm)
@@ -62,6 +65,8 @@ type
     { The group headings in display order, each as level:key, and the data rows as #row. }
     function  Shown(G: TTyStringGrid): string;
     function  GroupCols(G: TTyStringGrid): string;
+    { A form read from AForm's text into a host owned by the fixture's form; its Grid. }
+    function  LoadFormGrid(const AForm: string): TGroup2Grid;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -136,6 +141,11 @@ type
     { --- review focus --- }
     procedure TestFormGroupingHiddenColumnsAndALayoutRoundTrip;
     procedure TestDefaultFootersAreNoDataRows;
+    { --- review fixes: data filled after a form grouped the rows --- }
+    procedure TestDataFilledAfterTheFormLoadsIsGrouped;
+    procedure TestRowsInsertedAndFilledAfterTheFormLoadAreGrouped;
+    procedure TestGroupsThatComeWithTheDataFollowTheRule;
+    procedure TestAnEditMovesTheRowToItsGroupAndTheCursorWithIt;
   end;
 
 implementation
@@ -213,6 +223,11 @@ end;
 function TGroup2Grid.MenuFor(ACol: Integer): TPopupMenu;
 begin
   Result := HeaderMenuFor(ACol) as TPopupMenu;
+end;
+
+procedure TGroup2Grid.TypeInEditor(const AText: string);
+begin
+  InlineEditor.Text := AText;
 end;
 
 function TGroup2Grid.SubtotalsOnRow(AGroupIndex: Integer): Boolean;
@@ -1993,6 +2008,160 @@ begin
   finally
     sl.Free;
   end;
+end;
+
+{ ==== review fixes: data filled after a form grouped the rows ==== }
+
+function TTyGridGroups2Test.LoadFormGrid(const AForm: string): TGroup2Grid;
+var
+  Dst: TGroup2HostForm;
+  Txt: TStringStream;
+  MS: TMemoryStream;
+begin
+  Dst := TGroup2HostForm.CreateNew(FForm);
+  Txt := TStringStream.Create(AForm);
+  MS := TMemoryStream.Create;
+  try
+    ObjectTextToBinary(Txt, MS);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    Result := Dst.FindComponent('Grid') as TGroup2Grid;
+  finally
+    MS.Free;
+    Txt.Free;
+  end;
+end;
+
+const
+  { column 0 grouped in the form file; no rows }
+  GroupedForm =
+    'object Group2HostFill: TGroup2HostForm'#10 +
+    '  object Grid: TGroup2Grid'#10 +
+    '    Header.Columns = <'#10 +
+    '      item'#10 +
+    '        GroupIndex = 0'#10 +
+    '      end'#10 +
+    '      item'#10 +
+    '      end>'#10 +
+    '  end'#10 +
+    'end'#10;
+
+{ Red if a write to a grouped column leaves the order as it was (StoreCell invalidates it for the
+  tree's key columns only): the rows stay in the one blank group they had while empty. }
+procedure TTyGridGroups2Test.TestDataFilledAfterTheFormLoadsIsGrouped;
+var
+  G: TGroup2Grid;
+begin
+  G := LoadFormGrid(GroupedForm);
+  G.RowCount := 3;
+  AssertEquals('built while the cells are empty: one blank group', 1, G.GroupCount);
+  G.Cells[0, 0] := 'a';
+  G.Cells[0, 1] := 'b';
+  G.Cells[0, 2] := 'a';
+  AssertEquals('grouped by what was written', '0:a #0 #2 0:b #1 ', Shown(G));
+  G.Cells[0, 1] := 'a';
+  AssertEquals('a value written over moves the row', '0:a #0 #1 #2 ', Shown(G));
+  { red if every write rebuilds the order: a sorted column's edit would move its row }
+  G.Cells[1, 0] := '1';
+  G.Cells[1, 1] := '2';
+  G.Cells[1, 2] := '3';
+  G.SortByColumn(1, sdAscending);
+  G.Cells[1, 0] := '9';
+  AssertEquals('a write to a column the rows are not grouped by leaves them where they are',
+    '0:a #0 #1 #2 ', Shown(G));
+end;
+
+{ Red as above, for rows added one at a time (InsertRow asks for the order each time). }
+procedure TTyGridGroups2Test.TestRowsInsertedAndFilledAfterTheFormLoadAreGrouped;
+const
+  K: array[0..3] of string = ('b', 'a', 'b', 'c');
+var
+  G: TGroup2Grid;
+  i: Integer;
+begin
+  G := LoadFormGrid(GroupedForm);
+  G.RowCount := 0;
+  for i := 0 to 3 do
+  begin
+    G.InsertRow(i);
+    AssertTrue('the order is asked for after each row', G.GroupCount > 0);
+    G.Cells[0, i] := K[i];
+  end;
+  AssertEquals('every row in its group', '0:a #1 0:b #0 #2 0:c #3 ', Shown(G));
+end;
+
+{ Red as above, under GroupsExpandedLevels = 0: the groups that come with the data start
+  collapsed, as the rule says (one blank group, collapsed, without the fix). }
+procedure TTyGridGroups2Test.TestGroupsThatComeWithTheDataFollowTheRule;
+const
+  Form =
+    'object Group2HostRule: TGroup2HostForm'#10 +
+    '  object Grid: TGroup2Grid'#10 +
+    '    GroupsExpandedLevels = 0'#10 +
+    '    Header.Columns = <'#10 +
+    '      item'#10 +
+    '        GroupIndex = 0'#10 +
+    '      end'#10 +
+    '      item'#10 +
+    '      end>'#10 +
+    '  end'#10 +
+    'end'#10;
+var
+  G: TGroup2Grid;
+begin
+  G := LoadFormGrid(Form);
+  G.RowCount := 3;
+  AssertEquals('one blank group while empty', '0: ', Shown(G));
+  G.Cells[0, 0] := 'a';
+  G.Cells[0, 1] := 'b';
+  G.Cells[0, 2] := 'a';
+  AssertEquals('two groups, both collapsed', '0:a 0:b ', Shown(G));
+  G.ExpandGroup(1);
+  AssertEquals('b opened', '0:a 0:b #1 ', Shown(G));
+  G.Cells[0, 0] := 'b';
+  AssertEquals('a row written into it is shown there', '0:a 0:b #0 #1 ', Shown(G));
+end;
+
+{ Red if the user's edit of a grouped cell leaves the row where it was until a rebuild, or if
+  the cursor is left on a row hidden in a collapsed group (the commit does not reveal it). }
+procedure TTyGridGroups2Test.TestAnEditMovesTheRowToItsGroupAndTheCursorWithIt;
+var
+  G: TGroup2Grid;
+  max0: Integer;
+begin
+  G := NewRegionGrid;                      { A #0 #2 #4 B #1 #3 }
+  G.GroupByColumn(0);
+  G.CollapseGroup(1);                      { B }
+  G.Col := 0;
+  G.Row := 0;
+  AssertTrue('editing', G.BeginEdit);
+  G.TypeInEditor('B');
+  G.EndEdit(True);
+  AssertEquals('the row is in B, which is opened for it', '0:A #2 #4 0:B #0 #1 #3 ', Shown(G));
+  AssertEquals('the cursor stays on the row', 0, G.Row);
+  AssertEquals('on no group row', -1, G.FocusedGroup);
+  { Tab commits and moves along the same row: the row must still be shown }
+  G.CollapseGroup(1);                      { B again }
+  G.Col := 0;
+  G.Row := 2;
+  AssertTrue('editing', G.BeginEdit);
+  G.TypeInEditor('B');
+  G.KeyWith(VK_TAB, []);
+  AssertEquals('Tab: the row went to B, opened', '0:A #4 0:B #0 #1 #2 #3 ', Shown(G));
+  AssertEquals('Tab: on the row', 2, G.Row);
+  AssertEquals('Tab: the next column', 1, G.Col);
+  AssertTrue('Tab: shown', G.DataPos(2) >= 0);
+  { a new group: one more row to scroll over (red if the commit leaves the bars as they were) }
+  G.Height := 80;
+  AssertTrue('setup: a vertical bar', (G.VScrollBar <> nil) and G.VScrollBar.Visible);
+  max0 := G.VScrollBar.Max;
+  G.Col := 0;
+  G.Row := 3;
+  AssertTrue('editing', G.BeginEdit);
+  G.TypeInEditor('C');
+  G.EndEdit(True);
+  AssertEquals('a group of its own', '0:A #4 0:B #0 #1 #2 0:C #3 ', Shown(G));
+  AssertTrue('the bar reaches the new row', G.VScrollBar.Max > max0);
 end;
 
 initialization

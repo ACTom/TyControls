@@ -1200,7 +1200,8 @@ begin
   G.GroupByColumn(0);
   AssertEquals('A = 60', 60, G.GroupAggregateValue(0, 1), 0);
   G.Cells[0, 1] := 'A';       { B's 1 now says A }
-  AssertEquals('an edit does not regroup', 60, G.GroupAggregateValue(0, 1), 0);
+  { a write to a grouped column regroups (it used to wait for a rebuild) }
+  AssertEquals('a grouped cell written regroups', 61, G.GroupAggregateValue(0, 1), 0);
   G.Reorder;
   AssertEquals('the rebuilt A holds the 1', 61, G.GroupAggregateValue(0, 1), 0);
   { Fewer rows, the same two groups: red if a change of RowCount stops dropping the values
