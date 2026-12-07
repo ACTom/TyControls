@@ -1558,6 +1558,7 @@ end;
   no rows -- 'Max 0', a value no row has -- instead of its own value, or answers a subtotal
   for them; a footer row is left out in that state already. }
 procedure TTyGridTree3Test.TestAParentWithEveryChildFilteredOutDrawsItsValue;
+var r: Integer;
 begin
   MakeTree7;
   FG.SetColumnAggregate(2, gagMax);
@@ -1576,6 +1577,23 @@ begin
   AssertEquals('a hidden child: the same', '42', FG.DisplayCellText(2, 5));
   FG.UnHideRow(6);
   AssertEquals('shown again: the subtotal again', rsGridMaxPrefix + '7', FG.DisplayCellText(2, 5));
+  { a host's aggregate is not asked about no rows }
+  FG.SetColumnAggregate(2, gagCustom);
+  FG.OnAggregate := @CustomAgg;
+  FG.HideRow(6);
+  FAggLog := '';
+  AssertEquals('gagCustom: no value', 0, FG.NodeSubtotalValue(5, 2), 0);
+  AssertEquals('and nobody asked', '', FAggLog);
+  { a grandchild the band counts makes a subtotal though the child between is filtered out }
+  FG.OnAggregate := nil;
+  FG.UnHideRow(6);
+  FG.SetColumnAggregate(2, gagSum);
+  for r := 0 to 6 do FG.Cells[3, r] := 'x';
+  FG.Cells[3, 2] := 'm';
+  FG.TreeFilterMode := tfmMatchOnly;
+  FG.SetColumnFilter(3, 'm');
+  AssertEquals('precondition: only A1a shown', 'd2', Kinds);
+  AssertEquals('A: A1a''s, through A1', 10, FG.NodeSubtotalValue(0, 2), 0);
 end;
 
 { Breaks when Space on a check-box cell that cannot be edited (a read-only column) is left to
