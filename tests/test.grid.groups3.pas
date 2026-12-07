@@ -125,6 +125,7 @@ type
     procedure TestTheHeadingsFollowTheCatalogue;
     procedure TestAnIntervalOnAnInnerLevel;
     procedure TestAnIntervalLeavesOnCompareCellsToTheOtherLevels;
+    procedure TestAnIntervalLeavesANumberLevelInNumberOrder;
     procedure TestChangingTheIntervalRegroups;
     procedure TestAFormFileIntervalGroups;
     { --- #356: exports that carry the group rows --- }
@@ -1146,6 +1147,25 @@ begin
   AssertEquals('years inside',
     '0:High 1:2023 #4 1:2024 #1 0:Medium 1:2023 #2 1:2024 #5 0:Low 1:2023 #0 1:2024 #3 ',
     Shown(G));
+end;
+
+{ Red if a level without an interval beside one loses its column's sort kind: amounts sorted
+  as numbers (9 before 10) would come as text (10 before 9), or the keys of a level that asks
+  for none are read anyway. }
+procedure TTyGridGroups3Test.TestAnIntervalLeavesANumberLevelInNumberOrder;
+const
+  A: array[0..3] of string = ('10', '9', '10', '9');
+var
+  G: TGroup2Grid;
+  i: Integer;
+begin
+  G := NewDateGrid(['2026-02-01', '2025-03-05', '2025-02-20', '2026-01-01']);
+  for i := 0 to 3 do G.Cells[2, i] := A[i];
+  Col(G, 2).SortKind := gskNumber;
+  G.GroupByColumns([2, 0]);
+  Col(G, 0).GroupInterval := giYear;
+  AssertEquals('9 before 10, years inside',
+    '0:9 1:2025 #1 1:2026 #3 0:10 1:2025 #2 1:2026 #0 ', Shown(G));
 end;
 
 { Red if an interval works on the outermost level only. }
