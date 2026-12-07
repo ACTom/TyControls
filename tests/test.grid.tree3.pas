@@ -81,6 +81,7 @@ type
     procedure CustomAgg(Sender: TObject; ACol, AGroupIndex: Integer;
       const ARows: array of Integer; var AValue: Double; var AText: string);
     procedure FooterTextOf(Sender: TObject; ACol, AGroupIndex: Integer; var AText: string);
+    procedure ReverseRows(Sender: TObject; ACol, ARow1, ARow2: Integer; var AResult: Integer);
     function  IsColour(ABmp: TBGRABitmap; X, Y: Integer; R, G, B: Byte): Boolean;
     function  CountColour(ABmp: TBGRABitmap; const ARect: TRect; R, G, B: Byte): Integer;
     function  ReadFragment(const AText: string): TTree3HostForm;
@@ -136,6 +137,11 @@ type
     procedure TestFooterAndGroupRowsAreDrawnAmongTheFixedRows;
     procedure TestAParentWithEveryChildFilteredOutDrawsItsValue;
     procedure TestSpaceOnAReadOnlyCheckBoxCellTogglesTheNode;
+    { #368: a parent showing a subtotal is sorted by it }
+    procedure TestSortingOrdersParentsByTheirSubtotal;
+    procedure TestAParentShowingItsOwnValueIsSortedByIt;
+    procedure TestACustomSubtotalSortsByItsValueAndATextColumnByItsText;
+    procedure TestTheHostsComparisonComesFirst;
   end;
 
 implementation
@@ -367,6 +373,13 @@ procedure TTyGridTree3Test.FooterTextOf(Sender: TObject; ACol, AGroupIndex: Inte
   var AText: string);
 begin
   AText := '[' + IntToStr(AGroupIndex) + ']' + AText;
+end;
+
+{ the later data row first, whatever the cells say }
+procedure TTyGridTree3Test.ReverseRows(Sender: TObject; ACol, ARow1, ARow2: Integer;
+  var AResult: Integer);
+begin
+  AResult := ARow2 - ARow1;
 end;
 
 procedure TTyGridTree3Test.HostText(Sender: TObject; ACol, ARow: Integer; var AText: string);
@@ -1646,6 +1659,107 @@ begin
   AssertTrue('Space taken', FG.PressKey(VK_SPACE, []));
   AssertEquals('a read-only one cannot: the node toggles', 'uuuuu' + 'cc', Checks);
   AssertEquals('and the cell does not', '1', FG.Cells[3, 5]);
+end;
+
+{ #368. Red if a parent showing its subtotal is sorted by its own cell. A shows 180 (its own cell
+  empty), B 7 (empty), A1 30 (its own cell 100) against its leaf sibling A2's own 50. Red too if
+  switching the subtotals or the aggregate leaves the order as it was. }
+procedure TTyGridTree3Test.TestSortingOrdersParentsByTheirSubtotal;
+begin
+  MakeTree7;
+  FG.Cells[2, 4] := '50';
+  Col2.SortKind := gskNumber;
+  FG.SetColumnAggregate(2, gagSum);
+  FG.SortByColumn(2, sdAscending);
+  AssertEquals('no subtotals shown: A and B by their blank cells, A2 (50) before A1 (100)',
+    'd0,d4,d1,d2,d3,d5,d6', Kinds);
+  FG.TreeSubtotals := gtsOnParent;
+  AssertEquals('on parent, ascending: B (7) before A (180), A1 (30) before A2 (50)',
+    'd5,d6,d0,d1,d2,d3,d4', Kinds);
+  FG.SortByColumn(2, sdDescending);
+  AssertEquals('descending: A, then A2 (50) and A1 (30), whose A1b (20) comes before A1a (10)',
+    'd0,d4,d1,d3,d2,d5,d6', Kinds);
+  FG.SortByColumn(2, sdAscending);
+  FG.SetColumnAggregate(2, gagNone);
+  AssertEquals('no aggregate: the cells again', 'd0,d4,d1,d2,d3,d5,d6', Kinds);
+  FG.SetColumnAggregate(2, gagSum);
+  AssertEquals('the aggregate back: the subtotals again', 'd5,d6,d0,d1,d2,d3,d4', Kinds);
+  FG.TreeSubtotals := gtsFooter;
+  AssertEquals('footer mode: the cells, the footer rows after them',
+    'd0,d4,d1,d2,d3,f1,f0,d5,d6,f5', Kinds);
+end;
+
+{ #368. Red if a parent that shows its own value -- its only child filtered out -- is sorted as
+  if it had a subtotal of nothing (a blank, placed last whatever the direction). }
+procedure TTyGridTree3Test.TestAParentShowingItsOwnValueIsSortedByIt;
+begin
+  MakeTree7;
+  Col2.SortKind := gskNumber;
+  FG.SetColumnAggregate(2, gagSum);
+  FG.Cells[2, 5] := '500';
+  FG.TreeSubtotals := gtsOnParent;
+  FG.Cells[3, 6] := 'y';
+  FG.SetColumnFilter(3, 'x');
+  FG.SortByColumn(2, sdDescending);
+  AssertEquals('B (its own 500) before A (135)', 'd5,d0,d1,d3,d2,d4', Kinds);
+  AssertEquals('B draws its own value', '500', FG.DisplayCellText(2, 5));
+  { a blank among the siblings stays last whatever the direction, as a blank cell does }
+  FG.SetColumnFilter(3, '');
+  FG.Cells[2, 4] := '';
+  FG.SortByColumn(2, sdAscending);
+  FG.SortByColumn(2, sdDescending);
+  AssertEquals('A (130) before B (7); A2 blank after A1 (30)', 'd0,d1,d3,d2,d4,d5,d6', Kinds);
+end;
+
+{ #368. Red if a gagCustom column sorted as numbers is ordered by anything but OnAggregate's
+  AValue (CustomAgg: how many rows -- A 4, A1 2, B 1), or a column sorted as text by anything but
+  the text drawn ('Count 4' and the like, against the leaves' 'x'). }
+procedure TTyGridTree3Test.TestACustomSubtotalSortsByItsValueAndATextColumnByItsText;
+var
+  c3: TTyGridColumn;
+begin
+  MakeTree7;
+  Col2.SortKind := gskNumber;
+  FG.SetColumnAggregate(2, gagCustom);
+  FG.OnAggregate := @CustomAgg;
+  FG.TreeSubtotals := gtsOnParent;
+  FG.SortByColumn(2, sdAscending);
+  AssertEquals('by AValue: B (1) before A (4), A1 (2) before A2 (its own 5)',
+    'd5,d6,d0,d1,d2,d3,d4', Kinds);
+  FG.OnAggregate := nil;
+  FG.SetColumnAggregate(2, gagNone);
+  c3 := FG.Header.Columns.Items[3] as TTyGridColumn;
+  c3.SortKind := gskText;
+  FG.SetColumnAggregate(3, gagCount);
+  FG.SortByColumn(3, sdAscending);
+  AssertEquals('precondition: what A draws', rsGridCountPrefix + '4', FG.DisplayCellText(3, 0));
+  AssertEquals('by the text drawn: B (' + rsGridCountPrefix + '1) before A, A1 before A2 (x)',
+    'd5,d6,d0,d1,d2,d3,d4', Kinds);
+  { the whole text AggregateFormat writes: z1, z4 and z2 now come after the leaves' x }
+  c3.AggregateFormat := '"z"0';
+  FG.SortByColumn(3, sdAscending);
+  AssertEquals('by the formatted text: B (z1) before A (z4), A2 (x) before A1 (z2)',
+    'd5,d6,d0,d4,d1,d2,d3', Kinds);
+  { and OnGetGroupFooterText has the last word: [0]Count 4 before [5]Count 1 }
+  c3.AggregateFormat := '';
+  FG.OnGetGroupFooterText := @FooterTextOf;
+  FG.SortByColumn(3, sdAscending);
+  AssertEquals('by the host''s text: A ([0]...) before B ([5]...); A2 (x, compared as X)'
+    + ' before A1 ([1]...)', 'd0,d4,d1,d2,d3,d5,d6', Kinds);
+end;
+
+{ #368. Red if a parent's subtotal is compared before the host's OnCompareCells is asked: the
+  host orders every pair here (the later data row first). }
+procedure TTyGridTree3Test.TestTheHostsComparisonComesFirst;
+begin
+  MakeTree7;
+  Col2.SortKind := gskNumber;
+  FG.SetColumnAggregate(2, gagSum);
+  FG.TreeSubtotals := gtsOnParent;
+  FG.OnCompareCells := @ReverseRows;
+  FG.SortByColumn(2, sdAscending);
+  AssertEquals('the host''s order: B before A, A2 before A1, A1b before A1a',
+    'd5,d6,d0,d4,d1,d3,d2', Kinds);
 end;
 
 initialization

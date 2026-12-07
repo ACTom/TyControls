@@ -2990,6 +2990,11 @@ type
       subtotal (nothing to aggregate), the node shows its own value }
     FTreeCountedBelow: array of Integer;
     FTreeAggFor:       Cardinal;
+    { #368: while a tree's siblings are sorted under gtsOnParent, per sort key the text each
+      parent row is compared by -- the subtotal it shows -- and which rows have one. A key whose
+      column shows no subtotal has none: its rows are compared by their cells. }
+    FSubSortTexts:     array of array of string;
+    FSubSortSet:       array of array of Boolean;
     FFilterText: TStringList;
     FColFilters: TStringList;     { 列索引 -> 过滤文本(包含匹配,不区分大小写) }
     FValFilters: TStringList;     { 列索引 -> 允许值集合(换行分隔);空 = 该列不按值过滤 }
@@ -3205,6 +3210,15 @@ type
     { a node's subtotal of column ACol over its descendants the footer band counts; AText the
       host's text for gagCustom (OnAggregate) }
     function  NodeSubtotal(ARow, ACol: Integer; out AText: string): Double;
+    { the aggregate AKind of column ACol over ARows, as node ARow's subtotal (gagCustom asks
+      OnAggregate with ARow as the group index); AText the host's text }
+    function  SubtotalOfRows(ARow, ACol: Integer; AKind: TTyGridAggregate;
+      const ARows: TTyIntArray; out AText: string): Double;
+    { #368: FSubSortTexts / FSubSortSet for AKeys, from the rows the band counts (ACounted) --
+      taken while the order is built, where NodeSubtotal cannot ask for the band }
+    procedure PrepareSubtotalSort(const AKeys: TTyGridSortKeys; const ACounted: array of Boolean);
+    { #368: an on-parent subtotal changes what the tree's sort compares }
+    function  SubtotalsSortTree: Boolean;
     { the descendants of node ARow the footer band counts, in the tree's pre-order }
     function  NodeSubtotalRows(ARow: Integer): TTyIntArray;
     { FTreeCounted and FTreeCountedBelow for the data and the tree as they are (one pass, kept
@@ -4710,7 +4724,9 @@ type
     { #358. Where the tree's parents show the aggregates of their descendants (every column
       with an Aggregate): see TTyGridTreeSubtotals and NodeSubtotalValue. gtsOnParent draws them
       in the parent row's cells instead of its values -- never in the tree column, which keeps
-      the node's caption -- and changes no value (an edit, an export, a sort see the value).
+      the node's caption -- and changes no value (an edit, an export see the value). A sort
+      compares a parent by the subtotal it shows (#368): a column sorted as numbers by its value,
+      another by the text drawn.
       gtsFooter adds a footer row after the last descendant of each expanded parent, drawn as a
       group footer row (TyGridGroupFooter): it is no data row, takes no row number, and the
       cursor, a selection, a copy and an export pass it over. While the grid is grouped there
@@ -14740,7 +14756,7 @@ end;
 procedure TTyCustomStringGrid.BuildTreeOrder(const AKeys: TTyGridSortKeys);
 var
   cnt, i, p, n, cur, sp, r: Integer;
-  match, hidden, below, above: array of Boolean;
+  match, hidden, below, above, counted: array of Boolean;
   { children lists in data order, slot p + 1 for parent p (slot 0: the roots) }
   firstKid, lastKid, nextSib: array of Integer;
   kids, buf, stack: array of Integer;
@@ -14924,11 +14940,22 @@ begin
     for i := 0 to High(FAutoKinds) do FAutoKinds[i] := gskAuto;
     FAutoKindsValid := True;
     try
+      { #368: a parent showing a subtotal is sorted by it. The rows a subtotal counts are the
+        band's -- those this order shows with every node open, which is Shows -- worked out
+        here: the band itself is taken from the order being built. }
+      if SubtotalsSortTree then
+      begin
+        SetLength(counted, cnt);
+        for i := 0 to cnt - 1 do counted[i] := Shows(i);
+        PrepareSubtotalSort(AKeys, counted);
+      end;
       SortSiblings(0);
       for i := 0 to cnt - 1 do
         if Opens(i) then SortSiblings(i + 1);
     finally
       FAutoKindsValid := False;
+      SetLength(FSubSortTexts, 0);
+      SetLength(FSubSortSet, 0);
     end;
   end;
 
@@ -15775,12 +15802,13 @@ var
   footers: Boolean;
 begin
   if FTreeSubtotals = AValue then Exit;
-  footers := (FTreeSubtotals = gtsFooter) or (AValue = gtsFooter);
+  { footer rows come or go; #368: or a sort compares parents by their subtotals, or stops }
+  footers := (FTreeSubtotals in [gtsFooter, gtsOnParent]) or (AValue in [gtsFooter, gtsOnParent]);
   FTreeSubtotals := AValue;
   if TreeColumn < 0 then Exit;
   if footers then
   begin
-    InvalidateOrder;          { footer rows come or go }
+    InvalidateOrder;
     UpdateScrollBars;
   end;
   Invalidate;
@@ -15882,13 +15910,113 @@ begin
   SetLength(Result, cnt);
 end;
 
+function TTyCustomStringGrid.SubtotalOfRows(ARow, ACol: Integer; AKind: TTyGridAggregate;
+  const ARows: TTyIntArray; out AText: string): Double;
+var
+  i, n: Integer;
+  acc: Double;
+  started: Boolean;
+begin
+  Result := 0;
+  AText := '';
+  case AKind of
+    gagCount:         Result := Length(ARows);
+    gagCountDistinct: Result := CountCellsOf(ACol, ARows, True);
+    gagCountFilled:   Result := CountCellsOf(ACol, ARows, False);
+    { #358: the node's own row as the group index -- a tree's subtotals are only there while
+      the grid is not grouped, so there is no group it could be taken for }
+    gagCustom:        CustomAggregate(ACol, ARow, ARows, Result, AText);
+  else
+    acc := 0;
+    n := 0;
+    started := False;
+    for i := 0 to High(ARows) do
+      AccumulateCell(ACol, ARows[i], AKind, acc, n, started);
+    if n > 0 then
+      if AKind = gagAvg then Result := acc / n else Result := acc;
+  end;
+end;
+
+function TTyCustomStringGrid.SubtotalsSortTree: Boolean;
+begin
+  Result := (FTreeSubtotals = gtsOnParent) and (TreeColumn >= 0);
+end;
+
+{ #368. Each sort key whose column shows a subtotal on a parent row (gtsOnParent, an aggregate
+  somebody computes, not the tree column) gets, for every parent with rows counted under it, the
+  text it is compared by: the subtotal's value where the column sorts as numbers (gagCustom:
+  OnAggregate's AValue), else the text drawn (the host's, or the aggregate's with its prefix or
+  AggregateFormat, then OnGetGroupFooterText's last word). A parent with none counted shows its
+  own value and is compared by it. The rows counted are those the order shows with every node
+  open -- the band's rows -- worked out by the caller while it builds the order. }
+procedure TTyCustomStringGrid.PrepareSubtotalSort(const AKeys: TTyGridSortKeys;
+  const ACounted: array of Boolean);
+var
+  k, kc, p, i, r, n, lvl, cnt: Integer;
+  agg: TTyGridAggregate;
+  kind: TTyGridSortKind;
+  under: TTyIntArray;
+  v: Double;
+  txt: string;
+begin
+  SetLength(FSubSortTexts, 0);
+  SetLength(FSubSortSet, 0);
+  if not SubtotalsSortTree or (Length(AKeys) = 0) then Exit;
+  n := RowCount;
+  SetLength(FSubSortTexts, Length(AKeys));
+  SetLength(FSubSortSet, Length(AKeys));
+  SetLength(under, n);
+  for k := 0 to High(AKeys) do
+  begin
+    kc := AKeys[k].Col;
+    if (kc < 0) or (kc = TreeColumn) or (kc >= Header.Columns.Count) then Continue;
+    agg := ColumnAggregate(kc);
+    if (agg = gagNone) or ((agg = gagCustom) and not Assigned(FOnAggregate)) then Continue;
+    kind := SortKindOf(kc);
+    SetLength(FSubSortTexts[k], n);
+    SetLength(FSubSortSet[k], n);
+    for p := 0 to n - 1 do
+    begin
+      FSubSortSet[k][p] := False;
+      if NodeChildCount(p) = 0 then Continue;
+      { its descendants the band counts, in the tree's pre-order, as NodeSubtotalRows takes them }
+      lvl := NodeLevelOf(p);
+      cnt := 0;
+      i := TreePrePos(p) + 1;
+      while i < n do
+      begin
+        r := TreePreRow(i);
+        if NodeLevelOf(r) <= lvl then Break;
+        if (r <= High(ACounted)) and ACounted[r] then
+        begin
+          under[cnt] := r;
+          Inc(cnt);
+        end;
+        Inc(i);
+      end;
+      if cnt = 0 then Continue;
+      v := SubtotalOfRows(p, kc, agg, Copy(under, 0, cnt), txt);
+      if kind = gskNumber then
+      begin
+        if IsNan(v) then txt := '' else txt := FloatToStr(v);
+      end
+      else
+      begin
+        if txt = '' then txt := AggregateText(kc, agg, v);
+        if Assigned(FOnGetGroupFooterText) then FOnGetGroupFooterText(Self, kc, p, txt);
+      end;
+      FSubSortTexts[k][p] := txt;
+      FSubSortSet[k][p] := True;
+    end;
+  end;
+end;
+
 function TTyCustomStringGrid.NodeSubtotal(ARow, ACol: Integer; out AText: string): Double;
 var
   kind: TTyGridAggregate;
   kidRows: TTyIntArray;
-  i, n, nCols, slot: Integer;
-  acc: Double;
-  started, cacheable: Boolean;
+  i, nCols, slot: Integer;
+  cacheable: Boolean;
   gen: Cardinal;
 begin
   Result := 0;
@@ -15924,22 +16052,7 @@ begin
     if FTreeAggValid[ACol][slot] then Exit(FTreeAggCache[ACol][slot]);
   end;
   gen := FGroupAggGen;
-  case kind of
-    gagCount:         Result := Length(kidRows);
-    gagCountDistinct: Result := CountCellsOf(ACol, kidRows, True);
-    gagCountFilled:   Result := CountCellsOf(ACol, kidRows, False);
-    { #358: the node's own row as the group index -- a tree's subtotals are only there while
-      the grid is not grouped, so there is no group it could be taken for }
-    gagCustom:        CustomAggregate(ACol, ARow, kidRows, Result, AText);
-  else
-    acc := 0;
-    n := 0;
-    started := False;
-    for i := 0 to High(kidRows) do
-      AccumulateCell(ACol, kidRows[i], kind, acc, n, started);
-    if n > 0 then
-      if kind = gagAvg then Result := acc / n else Result := acc;
-  end;
+  Result := SubtotalOfRows(ARow, ACol, kind, kidRows, AText);
   { a host asked in between that changed the grid dropped the cache: this answers the question,
     it is not kept }
   if (slot >= 0) and (gen = FGroupAggGen) and (ACol <= High(FTreeAggValid))
@@ -16936,11 +17049,40 @@ function TTyCustomStringGrid.CompareRowsByKeys(const AKeys: TTyGridSortKeys;
   ARow1, ARow2: Integer): Integer;
 var
   i, cmp: Integer;
+  a, b: string;
+  kind: TTyGridSortKind;
 begin
   Result := 0;
   for i := 0 to High(AKeys) do
   begin
     if AKeys[i].Col < 0 then Continue;
+
+    if (i <= High(FSubSortSet)) and (Length(FSubSortSet[i]) > 0) then
+    begin
+      { #368: a parent showing a subtotal is compared by it, by the same rules -- blanks
+        placed whatever the direction, the host's OnCompareCells asked first }
+      if (ARow1 >= 0) and (ARow1 <= High(FSubSortSet[i])) and FSubSortSet[i][ARow1] then
+        a := FSubSortTexts[i][ARow1]
+      else
+        a := GetCellText(AKeys[i].Col, ARow1);
+      if (ARow2 >= 0) and (ARow2 <= High(FSubSortSet[i])) and FSubSortSet[i][ARow2] then
+        b := FSubSortTexts[i][ARow2]
+      else
+        b := GetCellText(AKeys[i].Col, ARow2);
+      kind := SortKindOf(AKeys[i].Col);
+      if BlankVerdictOfTexts(kind, a, b, cmp) then
+      begin
+        if cmp <> 0 then Exit(cmp);
+        Continue;
+      end;
+      Result := 0;
+      if Assigned(FOnCompareCells) then
+        FOnCompareCells(Self, AKeys[i].Col, ARow1, ARow2, Result);
+      if Result = 0 then Result := CompareCellTexts(kind, a, b);
+      if AKeys[i].Dir = sdDescending then Result := -Result;
+      if Result <> 0 then Exit;
+      Continue;
+    end;
 
     { 空值先判,且**不翻方向**。 }
 
@@ -21477,9 +21619,12 @@ procedure TTyCustomStringGrid.AggregatesChanged;
 begin
   InvalidateAggregates;
   { Whether there are footer rows at all depends on there being an aggregate. #353: and the
-    order of the groups on the aggregate of GroupSortColumn. #358: a tree's footer rows too. }
+    order of the groups on the aggregate of GroupSortColumn. #358: a tree's footer rows too.
+    #368: and a sorted tree's order on its parents' subtotals. }
   if (((FGroupFooters <> gfNone) or (FGroupSortColumn >= 0)) and (Length(FGroupCols) > 0))
-     or ((FTreeSubtotals = gtsFooter) and (TreeColumn >= 0)) then
+     or ((FTreeSubtotals = gtsFooter) and (TreeColumn >= 0))
+     { #368: a sorted tree compares its parents by their subtotals }
+     or (SubtotalsSortTree and (Length(EffectiveSortKeys) > 0)) then
   begin
     InvalidateOrder;
     UpdateScrollBars;
