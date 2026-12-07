@@ -59,6 +59,7 @@ type
     procedure TestTheWindowIsAsTallAsThePage;
     procedure TestAtHighPPI;
     procedure TestALongVersionEndsInAnEllipsis;
+    procedure TestAnAddressWithoutASchemeOpens;
   end;
 implementation
 
@@ -1222,6 +1223,55 @@ begin
     AssertEquals('a version that fits is whole', start, pill.Caption);
     AssertFalse('with no hint', pill.ShowHint);
   finally d.Free; end;
+end;
+
+{ #378: a link given without a scheme opens as https://, an e-mail address (an @ and no /) as
+  mailto:; a link that has a scheme opens as it was given. A host and its port are not a scheme. }
+procedure TAboutDialogTest.TestAnAddressWithoutASchemeOpens;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    saved: TTyAboutOpenURLFunc;
+begin
+  AssertEquals('https://www.example.com', TyAboutLinkTarget('www.example.com'));
+  AssertEquals('https://example.com/support', TyAboutLinkTarget('example.com/support'));
+  AssertEquals('mailto:help@example.com', TyAboutLinkTarget('help@example.com'));
+  AssertEquals('an @ in a path is not an e-mail address', 'https://example.com/@team',
+    TyAboutLinkTarget('example.com/@team'));
+  AssertEquals('https://example.com:8080/x', TyAboutLinkTarget('example.com:8080/x'));
+  AssertEquals('https://localhost:8080', TyAboutLinkTarget('localhost:8080'));
+  AssertEquals('https://example.com', TyAboutLinkTarget('//example.com'));
+  AssertEquals('https://example.com', TyAboutLinkTarget('https://example.com'));
+  AssertEquals('http://example.com', TyAboutLinkTarget('http://example.com'));
+  AssertEquals('HTTPS://EXAMPLE.COM', TyAboutLinkTarget('HTTPS://EXAMPLE.COM'));
+  AssertEquals('ftp://files.example.com', TyAboutLinkTarget('ftp://files.example.com'));
+  AssertEquals('file:///C:/Docs/Help.html', TyAboutLinkTarget('file:///C:/Docs/Help.html'));
+  AssertEquals('mailto:help@example.com', TyAboutLinkTarget('mailto:help@example.com'));
+  AssertEquals('tel:+15551234', TyAboutLinkTarget('tel:+15551234'));
+  AssertEquals('', TyAboutLinkTarget(''));
+
+  info := FullInfo;
+  info.Homepage := 'www.example.com';
+  info.SupportURL := 'help@example.com';
+  info.IssueURL := 'https://example.com/issues';
+  d := TyBuildAboutDialog('', info);
+  saved := TyAboutOpenURL;
+  Opened := TStringList.Create;
+  try
+    TyAboutOpenURL := @RecordURL;
+    TAboutRowAccess(FindRow(d, rsDlgAboutWebsite)).Click;
+    TAboutRowAccess(FindRow(d, rsDlgAboutSupport)).Click;
+    TAboutRowAccess(FindRow(d, rsDlgAboutReportIssue)).Click;
+    AssertEquals('three addresses opened', 3, Opened.Count);
+    AssertEquals('the website, on the web', 'https://www.example.com', Opened[0]);
+    AssertEquals('support, by e-mail', 'mailto:help@example.com', Opened[1]);
+    AssertEquals('the issue tracker as it was given', info.IssueURL, Opened[2]);
+    AssertEquals('the row still shows the address as it was given', 'www.example.com',
+      FindRow(d, rsDlgAboutWebsite).URL);
+  finally
+    TyAboutOpenURL := saved;
+    FreeAndNil(Opened);
+    d.Free;
+  end;
 end;
 
 initialization

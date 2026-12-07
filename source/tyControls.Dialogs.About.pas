@@ -150,6 +150,12 @@ var
   { #332: what a link row opens its address with. }
   TyAboutOpenURL: TTyAboutOpenURLFunc;
 
+{ #378: the address a link row hands TyAboutOpenURL. A link given without a scheme --
+  "www.example.com" -- opens as https://, and an e-mail address (an @ and no /) as mailto:; a
+  link with a scheme -- https:, mailto:, file:, tel: ... -- goes as it was given. A host and its
+  port ("example.com:8080", "localhost:8080") is not a scheme. }
+function TyAboutLinkTarget(const ALink: string): string;
+
 { #332: draws AIcon in AColor, filled, in the square centred in ARect -- in the painter's
   coordinates, the control's pixels, like every other painter call. A painter armed right to
   left turns the chevron to point left. }
@@ -229,6 +235,38 @@ const
 function TyDefaultAboutOpenURL(const AURL: string): Boolean;
 begin
   Result := OpenURL(AURL);
+end;
+
+function TyAboutLinkTarget(const ALink: string): string;
+var
+  colon: Integer;
+  scheme: string;
+begin
+  Result := Trim(ALink);
+  if Result = '' then Exit;
+  { A scheme: a letter, then letters, digits, "+", "-" or ".", up to a colon (RFC 3986). }
+  colon := 0;
+  if Result[1] in ['A'..'Z', 'a'..'z'] then
+  begin
+    colon := 2;
+    while (colon <= Length(Result)) and
+      (Result[colon] in ['A'..'Z', 'a'..'z', '0'..'9', '+', '-', '.']) do
+      Inc(colon);
+    if (colon > Length(Result)) or (Result[colon] <> ':') then colon := 0;
+  end;
+  { ...but a host with a port after its colon is not one: example.com:8080, localhost:8080. }
+  if (colon > 0) and (colon < Length(Result)) and (Result[colon + 1] in ['0'..'9']) then
+  begin
+    scheme := Copy(Result, 1, colon - 1);
+    if (Pos('.', scheme) > 0) or SameText(scheme, 'localhost') then colon := 0;
+  end;
+  if colon > 0 then Exit;
+  if Copy(Result, 1, 2) = '//' then
+    Result := 'https:' + Result
+  else if (Pos('@', Result) > 0) and (Pos('/', Result) = 0) then
+    Result := 'mailto:' + Result
+  else
+    Result := 'https://' + Result;
 end;
 
 function LegacyInfo(const AAppName, AVersion, ADescription, ACopyright,
@@ -834,7 +872,7 @@ end;
 
 procedure TTyAboutForm.OpenLink(Sender: TObject);
 begin
-  if Assigned(TyAboutOpenURL) then TyAboutOpenURL(TTyAboutRow(Sender).URL);
+  if Assigned(TyAboutOpenURL) then TyAboutOpenURL(TyAboutLinkTarget(TTyAboutRow(Sender).URL));
 end;
 
 procedure TTyAboutForm.RowEntered(Sender: TObject);

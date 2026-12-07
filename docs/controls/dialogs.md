@@ -56,7 +56,7 @@ TyShowAbout('', Info);
 | `Developer` | 名称下方，弱化颜色。 |
 | `Version`、`Build` | 一个胶囊标签，例如「版本 1.2.0 · 构建 42」。`Version` 已经以「Version」或「版本」开头时不再重复。胶囊最宽与正文同宽，放不下时末尾显示「…」，鼠标停在上面可以看到完整的版本号。 |
 | `Description` | 居中的正文，自动换行。 |
-| `Homepage`、`SupportURL`、`IssueURL` | 第一组列表：「官网」「技术支持」「反馈问题」。行尾显示网址，点击后用系统浏览器打开。 |
+| `Homepage`、`SupportURL`、`IssueURL` | 第一组列表：「官网」「技术支持」「反馈问题」。行尾显示网址，点击后用系统浏览器打开。没写协议的网址（如 `www.example.com`）按 `https://` 打开，邮箱地址（含 `@`、不含 `/`）按 `mailto:` 打开；已写协议的原样打开。 |
 | `ReleaseNotes`、`Credits`、`LicenseText` | 第二组列表：「发行说明」「致谢」「许可证」。点击后在同一窗口里打开这段文字。 |
 | `License` | 有 `LicenseText` 时显示在「许可证」一行的末尾；没有时接在页脚的版权后面。 |
 | `Copyright` | 页脚。 |
