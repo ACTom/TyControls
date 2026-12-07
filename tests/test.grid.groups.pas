@@ -289,6 +289,7 @@ type
     { --- ported from main's grid batch 3 review (#364-#367) --- }
     procedure TestAPasteGoesOnPastAGroupsRows;
     procedure TestTheJsonExportParsesWhenAGroupRowIsLast;
+    procedure TestGroupRowsAreDrawnAmongTheFixedRows;
   end;
 
 implementation
@@ -3614,6 +3615,43 @@ begin
   G.GroupFooters := gfAlways;
   AssertEquals('precondition: b''s footer last', 'GddddFGdddF', Kinds(G));
   CheckParses('a footer row last', 7, 'r6');
+end;
+
+{ #366: Red if a group's heading row or footer row among the fixed rows (FixedRows) is not
+  drawn: the renderers left out a row whose rectangle ends above the frozen band's bottom,
+  meant for a row scrolled under the frozen rows, and every fixed row's does. }
+procedure TTyGridGroupsTest.TestGroupRowsAreDrawnAmongTheFixedRows;
+var
+  G: TGroupGrid;
+  B: TBGRABitmap;
+  r: TRect;
+begin
+  FCtl.LoadThemeCss(
+    ':root { --grid-group-footer-rule-width: 0px; }' +
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridGroupRow { background: #00FF00; color: #000000; }' +
+    'TyGridGroupFooter { background: #FF0000; color: #0000FF; }');
+  G := NewAbGrid;
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('precondition', 'GddddFGdddF', Kinds(G));
+  G.FixedRows := 6;                       { a's heading (0) and a's footer (5) are fixed }
+  B := G.Render;
+  try
+    r := G.RowRectAt(0);
+    AssertTrue('a''s heading among the fixed rows: its ground',
+      ColourIn(B, Rect(240, r.Top + 4, 320, r.Bottom - 4), 0, 255, 0) > 100);
+    r := G.RowRectAt(5);
+    AssertTrue('a''s footer among the fixed rows: its ground',
+      ColourIn(B, Rect(240, r.Top + 4, 320, r.Bottom - 4), 255, 0, 0) > 100);
+    AssertTrue('and its subtotal', ColourIn(B, Rect(G.ColLeft(1), r.Top,
+      G.ColLeft(1) + G.ColWidth(1), r.Bottom), 0, 0, 255) > 5);
+    r := G.RowRectAt(6);
+    AssertTrue('precondition: b''s heading, below the fixed rows, is drawn as before',
+      ColourIn(B, Rect(240, r.Top + 4, 320, r.Bottom - 4), 0, 255, 0) > 100);
+  finally
+    B.Free;
+  end;
 end;
 
 initialization
