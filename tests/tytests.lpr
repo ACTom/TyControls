@@ -29,6 +29,7 @@ uses
   test.progressbar,
   test.toggleswitch,
   test.trackbar, test.trackbar.frame,
+  test.button.paddingpx,
   test.groupbox,
   test.tabstrip, test.tabstrip.axis, test.tabstrip.multiline, test.tabstrip.close, test.toolbar.display,
   test.defaulttheme, test.spinedit, test.memo, test.memo.selection, test.memo.undo,

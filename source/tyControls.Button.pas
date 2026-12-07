@@ -232,6 +232,14 @@ type
   glance and testable without a painter, where four scattered comparisons are neither.
   AFlip = False is the identity row. }
 function TyBidiFlipBadgePosition(APos: TTyBadgePosition; AFlip: Boolean): TTyBadgePosition;
+{ #331. A button's padding in device px at APPI, each side converted on its own and rounded as
+  TTyPainter.Scale rounds it. The ONE conversion of the button family: RenderTo insets the
+  content box by it, and every measure -- the preferred width, the height floor, the content
+  box a descendant sizes a swatch or an icon by, the split of an arrow part -- adds back
+  exactly that. A sum converted in one go is rounded once where the paint rounds twice: at 125 %
+  and 175 % a 6 or 10 px padding is a half pixel a side, the two sides came to a pixel more than
+  their sum, and a caption the button was sized for to the pixel was drawn ellipsised. }
+function TyButtonPaddingPx(const AStyle: TTyStyleSet; APPI: Integer): TRect;
 
 implementation
 
@@ -245,6 +253,15 @@ const
 function TyBidiFlipBadgePosition(APos: TTyBadgePosition; AFlip: Boolean): TTyBadgePosition;
 begin
   Result := BidiBadgePos[AFlip, APos];
+end;
+
+function TyButtonPaddingPx(const AStyle: TTyStyleSet; APPI: Integer): TRect;
+begin
+  if APPI <= 0 then APPI := 96;   // as TTyPainter.BeginPaint takes an unset PPI
+  Result.Left := MulDiv(AStyle.Padding.Left, APPI, 96);
+  Result.Top := MulDiv(AStyle.Padding.Top, APPI, 96);
+  Result.Right := MulDiv(AStyle.Padding.Right, APPI, 96);
+  Result.Bottom := MulDiv(AStyle.Padding.Bottom, APPI, 96);
 end;
 
 constructor TTyButton.Create(AOwner: TComponent);
@@ -702,7 +719,7 @@ procedure TTyButton.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer
 var
   P: TTyPainter;
   S, NormalS, HoverS: TTyStyleSet;
-  ContentRect, BadgeArea: TRect;
+  ContentRect, BadgeArea, Pad: TRect;
   Eased: Single;
 begin
   P := TTyPainter.Create;
@@ -742,12 +759,13 @@ begin
     TyFillParentBg(Self, P, ContentRect, S);
     DrawFrame(P, ContentRect, S);
     BadgeArea := ContentRect;   // full client rect for badge positioning (pre-padding)
-    // Inset content by all four padding sides
+    // Inset content by all four padding sides -- in the conversion the measures add back (#331).
+    Pad := TyButtonPaddingPx(S, P.PPI);
     ContentRect := Rect(
-      ContentRect.Left   + P.Scale(S.Padding.Left),
-      ContentRect.Top    + P.Scale(S.Padding.Top),
-      ContentRect.Right  - P.Scale(S.Padding.Right),
-      ContentRect.Bottom - P.Scale(S.Padding.Bottom)
+      ContentRect.Left   + Pad.Left,
+      ContentRect.Top    + Pad.Top,
+      ContentRect.Right  - Pad.Right,
+      ContentRect.Bottom - Pad.Bottom
     );
     DrawContent(P, ContentRect, S);
     DrawBadge(P, BadgeArea);
@@ -770,6 +788,7 @@ procedure TTyButton.DoUpdateSizeConstraints;
 var
   S: TTyStyleSet;
   ppi, padH, pw, ph: Integer;
+  pad: TRect;
 begin
   if csDestroying in ComponentState then Exit;
   ppi := Font.PixelsPerInch;
@@ -787,8 +806,10 @@ begin
   if pw < 0 then pw := 0;
   { HEIGHT — the axis CalculatePreferredSize answers 0 on (see there), so it is computed
     here: the stacked ink plus the SAME top/bottom padding RenderTo insets by before
-    DrawContent ever sees the box. }
-  padH := MulDiv(S.Padding.Top + S.Padding.Bottom, ppi, 96);
+    DrawContent ever sees the box -- the insets RenderTo takes, not their sum rounded once
+    (#331). }
+  pad := TyButtonPaddingPx(S, ppi);
+  padH := pad.Top + pad.Bottom;
   Constraints.MinWidth  := pw;
   Constraints.MinHeight := MeasureContentHeight(ppi) + padH;
 end;
@@ -870,13 +891,17 @@ procedure TTyButton.CalculatePreferredSize(var PreferredWidth, PreferredHeight: 
 var
   S: TTyStyleSet;
   ppi, tw, th: Integer;
+  pad: TRect;
 begin
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   S := CurrentStyle;
   MeasureCaption(ppi, tw, th);
-  // The SAME padding RenderTo insets ContentRect by before handing it to DrawContent.
-  PreferredWidth := tw + MulDiv(S.Padding.Left + S.Padding.Right, ppi, 96);
+  { The SAME padding RenderTo insets ContentRect by before handing it to DrawContent, side by
+    side in its own conversion (#331): the sum rounded once was a pixel short at 125 % and
+    175 %, and the caption the button was sized for came out ellipsised. }
+  pad := TyButtonPaddingPx(S, ppi);
+  PreferredWidth := tw + pad.Left + pad.Right;
   if PreferredWidth < 1 then PreferredWidth := 1;
   { WIDTH ONLY — 0 is LCL's "no preference on this axis", so the button keeps its height.
     A button grows sideways to fit a longer caption; its height is a LAYOUT decision, owned

@@ -228,9 +228,11 @@ end;
 
 procedure TyButtonContentSpanX(AWidth, APPI: Integer; const AStyle: TTyStyleSet;
   out ALeft, ARight: Integer);
+var pad: TRect;
 begin
-  ALeft  := MulDiv(AStyle.Padding.Left, APPI, 96);
-  ARight := AWidth - MulDiv(AStyle.Padding.Right, APPI, 96);
+  pad := TyButtonPaddingPx(AStyle, APPI);   // #331: the insets RenderTo takes
+  ALeft  := pad.Left;
+  ARight := AWidth - pad.Right;
 end;
 
 function TyDropArrowHit(AClickX, AWidthPx, AArrowWidthPx: Integer): Boolean;
@@ -432,7 +434,7 @@ begin
     unchanged) so the drawn edge is still the first hit pixel — the edge probe in
     tests/test.dropbuttons.pas is unaffected. }
   chevronRect := Rect(zoneLeft, AContentRect.Top,
-    AContentRect.Right + APainter.Scale(AStyle.Padding.Right), AContentRect.Bottom);
+    AContentRect.Right + TyButtonPaddingPx(AStyle, APainter.PPI).Right, AContentRect.Bottom);
   if IsRightToLeft then chevronRect := TyMirrorRectX(chevronRect, Width);
   TyDrawDropChevron(APainter, ActiveController, chevronRect, AStyle.TextColor);
 end;

@@ -317,6 +317,7 @@ procedure TTyFileNavButton.CalculatePreferredSize(var PreferredWidth, PreferredH
 var
   S: TTyStyleSet;
   ppi: Integer;
+  pad: TRect;
 begin
   { The width a glyph button asks for is its own HEIGHT, because its mark fills the box, and
     that width is the floor LCL holds it to (TTyButton.DoUpdateSizeConstraints) -- measured at
@@ -328,8 +329,11 @@ begin
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   S := CurrentStyle;
-  PreferredWidth := MulDiv(ActiveController.Metric('--glyph-arrow-size', TyNavArrowSize)
-    + S.Padding.Left + S.Padding.Right, ppi, 96);
+  { The mark as MeasureContentHeight scales it, and the padding as RenderTo insets it (#331):
+    one sum scaled in one go came out a pixel off at 125 % and 175 %. }
+  pad := TyButtonPaddingPx(S, ppi);
+  PreferredWidth := MulDiv(ActiveController.Metric('--glyph-arrow-size', TyNavArrowSize),
+    ppi, 96) + pad.Left + pad.Right;
   PreferredHeight := 0;
 end;
 
