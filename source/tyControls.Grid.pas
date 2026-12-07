@@ -4605,8 +4605,8 @@ type
       (TyTreeCheckBox). A click on it, or Space on the cursor's row, toggles the node: a
       checked node is cleared, any other checked, its descendants with it; OnNodeChecking may
       refuse, OnNodeChecked tells it once per toggle, for the node toggled. Space on a check-box
-      cell toggles that cell, as before; elsewhere it no longer opens the editor. See
-      NodeChecked. }
+      cell that can be edited toggles that cell, as before; elsewhere it no longer opens the
+      editor. See NodeChecked. }
     property TreeCheckBoxes: Boolean read FTreeCheckBoxes write SetTreeCheckBoxes default False;
     property OnNodeChecking: TTyGridNodeAllowEvent read FOnNodeChecking write FOnNodeChecking;
     property OnNodeChecked: TTyGridNodeEvent read FOnNodeChecked write FOnNodeChecked;
@@ -16127,11 +16127,12 @@ begin
   { #359: a grouped grid's tree column is a plain column -- its keys are not the tree's }
   if not TreeInForce or FEditing then Exit;
   { #357: Space toggles the cursor row's check box, as TTyTreeView's -- unless the cell under
-    the cursor is a check-box cell, whose own key it is (NavKeyDown). Its character is then not
-    typed (KeyPress). }
+    the cursor is a check-box cell Space toggles, whose own key it is (NavKeyDown). Review: one
+    that cannot be edited (EditorKindFor answers it gekNone) cannot take it, so the node does.
+    Its character is then not typed (KeyPress). }
   if (Key = VK_SPACE) and FTreeCheckBoxes
      and (Shift * [ssShift, ssCtrl, ssAlt] = [])
-     and (FRow >= 0) and (FRow < RowCount) and not IsCheckCell(FCol, FRow) then
+     and (FRow >= 0) and (FRow < RowCount) and (EditorKindFor(FCol, FRow) <> gekCheckBox) then
   begin
     UserToggleNodeCheck(FRow);
     FTreeSpaceKey := True;

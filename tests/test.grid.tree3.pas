@@ -134,6 +134,7 @@ type
     procedure TestTheJsonExportParsesWhenAFooterRowIsLast;
     procedure TestFooterAndGroupRowsAreDrawnAmongTheFixedRows;
     procedure TestAParentWithEveryChildFilteredOutDrawsItsValue;
+    procedure TestSpaceOnAReadOnlyCheckBoxCellTogglesTheNode;
   end;
 
 implementation
@@ -1575,6 +1576,28 @@ begin
   AssertEquals('a hidden child: the same', '42', FG.DisplayCellText(2, 5));
   FG.UnHideRow(6);
   AssertEquals('shown again: the subtotal again', rsGridMaxPrefix + '7', FG.DisplayCellText(2, 5));
+end;
+
+{ Breaks when Space on a check-box cell that cannot be edited (a read-only column) is left to
+  the cell, which cannot take it: then neither the cell nor the node toggled. Only a cell Space
+  can toggle keeps it. }
+procedure TTyGridTree3Test.TestSpaceOnAReadOnlyCheckBoxCellTogglesTheNode;
+var c: TTyGridColumn;
+begin
+  MakeTree7;
+  FG.TreeCheckBoxes := True;
+  c := FG.Header.Columns.Items[3] as TTyGridColumn;
+  c.EditorKind := gekCheckBox;
+  FG.Cells[3, 5] := '';
+  FG.Col := 3;
+  FG.Row := 5;
+  FG.PressKey(VK_SPACE, []);
+  AssertEquals('precondition: an editable check-box cell takes Space', '1', FG.Cells[3, 5]);
+  AssertEquals('precondition: not the node', 'uuuuuuu', Checks);
+  c.ReadOnly := True;
+  AssertTrue('Space taken', FG.PressKey(VK_SPACE, []));
+  AssertEquals('a read-only one cannot: the node toggles', 'uuuuu' + 'cc', Checks);
+  AssertEquals('and the cell does not', '1', FG.Cells[3, 5]);
 end;
 
 initialization
