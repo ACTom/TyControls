@@ -10567,6 +10567,10 @@ type
     property OnNodeCollapsing;
     property OnNodeExpanded;
     property OnNodeCollapsed;
+    property TreeLines;
+    property TreeExpander;
+    property ShowTreeButtons;
+    property ShowTreeRoot;
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;

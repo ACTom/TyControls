@@ -432,8 +432,10 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--grid-tree-lines-color` | 颜色 | 表格线的颜色 | 线的颜色。 |
 | `--grid-tree-expander` | `chevron` / `plus-minus` | `chevron` | 同 `--treeview-expander`。`TreeIndent` 小于方框时,方框缩小到放得下。 |
 | `--grid-tree-root` | `1` / `0` | `1` | `0`:根节点不画展开符号,也不占缩进,永远展开。 |
+| `--grid-tree-buttons` | `1` / `0` | `1` | `0`:不画展开符号,原来画符号的地方点了也没反应;按键和双击照样展开、折叠。 |
 
-表格没有 `ShowTreeLines`、`ShowButtons` 这样的开关,线和展开符号只由令牌决定。
+表格的 `TreeLines`、`TreeExpander`、`ShowTreeButtons`、`ShowTreeRoot` 四个属性是这几个令牌的视图:设属性就是往表格自己的
+`StyleOverride` 里写对应的令牌,窗体文件里只存 `StyleOverride`。
 
 ```text
 --grid-tree-lines: classic; --grid-tree-lines-style: dotted; --grid-tree-expander: plus-minus;

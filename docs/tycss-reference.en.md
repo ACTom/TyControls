@@ -444,8 +444,11 @@ theme sets them; the defaults below are the control's own.
 | `--grid-tree-lines-color` | a colour | the grid lines' colour | The lines' colour. |
 | `--grid-tree-expander` | `chevron` / `plus-minus` | `chevron` | As `--treeview-expander`. With a `TreeIndent` too small for the box, the box shrinks to fit. |
 | `--grid-tree-root` | `1` / `0` | `1` | `0`: the roots get no expander and no indent, and always show their children. |
+| `--grid-tree-buttons` | `1` / `0` | `1` | `0`: no expanders are drawn and a click where one would be does nothing; keys and double-click still expand and collapse. |
 
-A grid has no `ShowTreeLines` or `ShowButtons`: the tokens alone decide.
+The grid's `TreeLines`, `TreeExpander`, `ShowTreeButtons` and `ShowTreeRoot` are views of these
+tokens: setting one writes its token into the grid's own `StyleOverride`, and the form file stores
+`StyleOverride` only.
 
 ```text
 --grid-tree-lines: classic; --grid-tree-lines-style: dotted; --grid-tree-expander: plus-minus;

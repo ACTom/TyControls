@@ -534,6 +534,12 @@ type
     what is under it. }
   TTyGridTreeFilterMode = (tfmWithAncestors, tfmMatchOnly, tfmFullBranch);
 
+  { #347: the tree column's lines, a view of --grid-tree-lines (TTyStringGrid.TreeLines).
+    tlTheme: this grid says nothing, the theme's value holds; the others name a value. }
+  TTyGridTreeLines = (tlTheme, tlNone, tlGuides, tlClassic);
+  { #347: the tree column's expand mark, a view of --grid-tree-expander. }
+  TTyGridTreeExpander = (teTheme, teChevron, tePlusMinus);
+
   TTyGridUndoKind = (gukCell, gukRowCount, gukCellAttr, gukRowHeight,
                      gukRowHidden,
                      { 列结构。删列记 gukColDelete(带整列的快照,撤销 = 插回去),
@@ -1703,6 +1709,11 @@ type
     function  TreeSlotLineX(const ACellR: TRect; ALevel, ASize: Integer): Integer;
     { --grid-tree-expander: plus-minus }
     function  TreeMarkBoxed: Boolean;
+    { #347: the lines --grid-tree-lines gives this grid: tlNone, tlGuides or tlClassic, never
+      tlTheme. What DrawTreeLines draws. }
+    function  TreeLinesInForce: TTyGridTreeLines;
+    { #347: --grid-tree-buttons is not 0: the expand marks are drawn and can be clicked. }
+    function  TreeButtonsShown: Boolean;
     { --grid-tree-lines-color, or the grid's line colour }
     function  TreeLineColor(const AFrame: TTyStyleSet): TBGRAPixel;
     { The tree lines through row ARow's tree cell (--grid-tree-lines), clipped to it; drawn
@@ -2825,6 +2836,18 @@ type
       themselves by the sort keys (stable; none = the data order). Fills FOrder. }
     procedure BuildTreeOrder(const AKeys: TTyGridSortKeys);
     procedure SetTreeFilterMode(AValue: TTyGridTreeFilterMode);
+    { #347: the tree look properties, views of the --grid-tree-* tokens }
+    function  GetTreeLines: TTyGridTreeLines;
+    procedure SetTreeLines(AValue: TTyGridTreeLines);
+    function  GetTreeExpander: TTyGridTreeExpander;
+    procedure SetTreeExpander(AValue: TTyGridTreeExpander);
+    function  GetShowTreeButtons: Boolean;
+    procedure SetShowTreeButtons(AValue: Boolean);
+    function  GetShowTreeRoot: Boolean;
+    procedure SetShowTreeRoot(AValue: Boolean);
+    { #347: a 1/0 token as a Boolean view: written into StyleOverride, or taken out of it when
+      the value is the one the theme gives without it }
+    procedure SetTreeSwitchToken(const AName: string; AValue: Boolean);
     function  AnyAncestorCollapsed(const AOpen: array of Integer;
       ALevel: Integer): Boolean;
     function  GetGroupCol: Integer;
@@ -4055,6 +4078,28 @@ type
       read FOnNodeCollapsing write FOnNodeCollapsing;
     property OnNodeExpanded: TTyGridNodeEvent read FOnNodeExpanded write FOnNodeExpanded;
     property OnNodeCollapsed: TTyGridNodeEvent read FOnNodeCollapsed write FOnNodeCollapsed;
+    { #347. How the tree column looks, as views of its tokens in this grid's own StyleOverride
+      (the TTyToolBar.Display pattern): setting one writes the token there, so a form file
+      holds StyleOverride and nothing else (`stored False`), and the two cannot disagree.
+      TreeLines / TreeExpander: the theme value (tlTheme / teTheme) is this grid saying
+      nothing; reading gives what this grid's StyleOverride says. ShowTreeButtons /
+      ShowTreeRoot read the value in force; set to what the theme gives, the grid's own
+      declaration is taken out again.
+        TreeLines        --grid-tree-lines      none / guides / classic
+        TreeExpander     --grid-tree-expander   chevron / plus-minus
+        ShowTreeButtons  --grid-tree-buttons    1 / 0: no expand marks; a click where one
+                                                would be does nothing, keys and double-click
+                                                still expand and collapse
+        ShowTreeRoot     --grid-tree-root       1 / 0: the roots have no mark and no indent
+                                                and always show their children }
+    property TreeLines: TTyGridTreeLines read GetTreeLines write SetTreeLines stored False
+      default tlTheme;
+    property TreeExpander: TTyGridTreeExpander read GetTreeExpander write SetTreeExpander
+      stored False default teTheme;
+    property ShowTreeButtons: Boolean read GetShowTreeButtons write SetShowTreeButtons
+      stored False default True;
+    property ShowTreeRoot: Boolean read GetShowTreeRoot write SetShowTreeRoot stored False
+      default True;
     { 列头下面一条**内嵌筛选行**:每列一个输入位,打进去就按那一列筛。
       支持 `>100` `<=5` `<>x` `a..b`,`;` 分隔的多个条件之间是 OR。
       它是自己一条带,不是数据行 —— 行数、寻址、导出都不受影响。 }
@@ -4270,6 +4315,10 @@ type
     property OnNodeCollapsing;
     property OnNodeExpanded;
     property OnNodeCollapsed;
+    property TreeLines;
+    property TreeExpander;
+    property ShowTreeButtons;
+    property ShowTreeRoot;
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;
@@ -4389,7 +4438,8 @@ implementation
 uses
   Forms,   { #168: THintWindow, HintWindowClass, Mouse }
   LCLIntf, { #255: InvalidateRect }
-  tyControls.TreeLines;   { #280: the tree view's lines and boxed +/- }
+  tyControls.TreeLines,   { #280: the tree view's lines and boxed +/- }
+  tyControls.Css.Parser;  { #347: TyOverrideWith -- the tree look properties write StyleOverride }
 
 const
   { "没设颜色"的哨兵:alpha = 0 的颜色在本库里恒不可见,拿来当"无"最省事,
@@ -5554,12 +5604,43 @@ begin
   FSpringW := UnscaleI(ClientWidth);   { #155:读进来的列宽是按这个宽度定的 }
 end;
 
+const
+  { #347: the tree column's tokens the published tree properties are views of }
+  TyGridTreeLinesToken    = '--grid-tree-lines';
+  TyGridTreeExpanderToken = '--grid-tree-expander';
+  TyGridTreeRootToken     = '--grid-tree-root';
+  TyGridTreeButtonsToken  = '--grid-tree-buttons';
+  TyGridTreeLinesWords: array[TTyGridTreeLines] of string =
+    ('', 'none', 'guides', 'classic');
+  TyGridTreeExpanderWords: array[TTyGridTreeExpander] of string =
+    ('', 'chevron', 'plus-minus');
+
+{ #347. The lines a word of --grid-tree-lines names; any other word, and none, tlTheme. }
+function TyGridTreeLinesOf(const AText: string): TTyGridTreeLines;
+var
+  v: TTyGridTreeLines;
+begin
+  for v := Succ(tlTheme) to High(TTyGridTreeLines) do
+    if SameText(Trim(AText), TyGridTreeLinesWords[v]) then Exit(v);
+  Result := tlTheme;
+end;
+
+{ #347. The expander a word of --grid-tree-expander names; any other word, teTheme. }
+function TyGridTreeExpanderOf(const AText: string): TTyGridTreeExpander;
+var
+  v: TTyGridTreeExpander;
+begin
+  for v := Succ(teTheme) to High(TTyGridTreeExpander) do
+    if SameText(Trim(AText), TyGridTreeExpanderWords[v]) then Exit(v);
+  Result := teTheme;
+end;
+
 procedure TTyCustomGrid.StyleLayoutChanged;
 var
   flat: Boolean;
 begin
   inherited StyleLayoutChanged;
-  flat := Trim(StyleToken('--grid-tree-root', '1')) = '0';
+  flat := Trim(StyleToken(TyGridTreeRootToken, '1')) = '0';
   if flat = FTreeRootFlat then Exit;
   FTreeRootFlat := flat;
   if FTreeColumn < 0 then Exit;
@@ -9644,7 +9725,18 @@ end;
 
 function TTyCustomGrid.TreeMarkBoxed: Boolean;
 begin
-  Result := SameText(Trim(StyleToken('--grid-tree-expander', 'chevron')), 'plus-minus');
+  Result := TyGridTreeExpanderOf(StyleToken(TyGridTreeExpanderToken, 'chevron')) = tePlusMinus;
+end;
+
+function TTyCustomGrid.TreeLinesInForce: TTyGridTreeLines;
+begin
+  Result := TyGridTreeLinesOf(StyleToken(TyGridTreeLinesToken, 'none'));
+  if Result = tlTheme then Result := tlNone;      { a word it does not know: none, as before }
+end;
+
+function TTyCustomGrid.TreeButtonsShown: Boolean;
+begin
+  Result := Trim(StyleToken(TyGridTreeButtonsToken, '1')) <> '0';
 end;
 
 function TTyCustomGrid.TreeLineColor(const AFrame: TTyStyleSet): TBGRAPixel;
@@ -9671,8 +9763,12 @@ var
 
 begin
   if FTreeColumn < 0 then Exit;
-  kind := TyTreeLinesKind(Trim(StyleToken('--grid-tree-lines', 'none')), tlkNone);
-  if kind = tlkNone then Exit;
+  case TreeLinesInForce of
+    tlGuides:  kind := tlkGuides;
+    tlClassic: kind := tlkClassic;
+  else
+    Exit;
+  end;
   vis := CellVisibleRect(FTreeColumn, ARow);
   if IsRectEmpty(vis) then Exit;
   { the geometry TreeMarkRect gives the mark, so that the lines meet it: laid out in the
@@ -9713,7 +9809,8 @@ begin
     if (kind = tlkClassic) and (slot >= 0) then
     begin
       half := 0;
-      if TreeMarkBoxed and NodeHasChildren(ARow) then
+      { #347: no box where no mark is drawn -- the elbow runs through the junction }
+      if TreeMarkBoxed and TreeButtonsShown and NodeHasChildren(ARow) then
       begin
         half := TreeBoxHalf(P, ARow);     { the box as DrawTreeMark sizes it }
         if half < 1 then half := 0;
@@ -9790,6 +9887,8 @@ var
 begin
   Result := Rect(0, 0, 0, 0);
   if FTreeColumn < 0 then Exit;
+  { #347: --grid-tree-buttons: 0 -- no mark is drawn, and none is there to click }
+  if not TreeButtonsShown then Exit;
   if not NodeHasChildren(ARow) then Exit;      { 没孩子就没有三角可点 }
   slot := TreeSlotLevel(ARow);
   if slot < 0 then Exit;                       { #280: --grid-tree-root: 0, a root }
@@ -13280,6 +13379,81 @@ begin
   InvalidateOrder;
   UpdateScrollBars;
   Invalidate;
+end;
+
+function TTyCustomStringGrid.GetTreeLines: TTyGridTreeLines;
+var
+  s: string;
+begin
+  if OwnStyleToken(TyGridTreeLinesToken, s) then
+    Result := TyGridTreeLinesOf(s)      { read as DrawTreeLines reads it }
+  else
+    Result := tlTheme;
+end;
+
+procedure TTyCustomStringGrid.SetTreeLines(AValue: TTyGridTreeLines);
+begin
+  { Set to the value it shows, nothing is rewritten: the Object Inspector, a copy and Assign
+    all do that, and a word written by hand -- another case -- has to survive it (as
+    TTyToolBar.Display). tlTheme's word is '': the declaration is taken out. }
+  if GetTreeLines = AValue then Exit;
+  StyleOverride := TyOverrideWith(StyleOverride, TyGridTreeLinesToken,
+    TyGridTreeLinesWords[AValue]);
+end;
+
+function TTyCustomStringGrid.GetTreeExpander: TTyGridTreeExpander;
+var
+  s: string;
+begin
+  if OwnStyleToken(TyGridTreeExpanderToken, s) then
+    Result := TyGridTreeExpanderOf(s)
+  else
+    Result := teTheme;
+end;
+
+procedure TTyCustomStringGrid.SetTreeExpander(AValue: TTyGridTreeExpander);
+begin
+  if GetTreeExpander = AValue then Exit;     { see SetTreeLines }
+  StyleOverride := TyOverrideWith(StyleOverride, TyGridTreeExpanderToken,
+    TyGridTreeExpanderWords[AValue]);
+end;
+
+function TTyCustomStringGrid.GetShowTreeButtons: Boolean;
+begin
+  Result := TreeButtonsShown;
+end;
+
+procedure TTyCustomStringGrid.SetShowTreeButtons(AValue: Boolean);
+begin
+  if GetShowTreeButtons = AValue then Exit;  { see SetTreeLines }
+  SetTreeSwitchToken(TyGridTreeButtonsToken, AValue);
+end;
+
+function TTyCustomStringGrid.GetShowTreeRoot: Boolean;
+begin
+  Result := Trim(StyleToken(TyGridTreeRootToken, '1')) <> '0';
+end;
+
+procedure TTyCustomStringGrid.SetShowTreeRoot(AValue: Boolean);
+begin
+  if GetShowTreeRoot = AValue then Exit;     { see SetTreeLines }
+  SetTreeSwitchToken(TyGridTreeRootToken, AValue);
+end;
+
+procedure TTyCustomStringGrid.SetTreeSwitchToken(const AName: string; AValue: Boolean);
+var
+  themed: string;
+begin
+  { What the theme gives without this grid's own declaration: when that is the value asked
+    for, the declaration goes, and StyleOverride is what it was before the grid said
+    anything. Otherwise 1 or 0 is written. }
+  themed := Trim(ActiveController.Model.ResolveToken(AName));
+  if (themed <> '0') = AValue then
+    StyleOverride := TyOverrideWith(StyleOverride, AName, '')
+  else if AValue then
+    StyleOverride := TyOverrideWith(StyleOverride, AName, '1')
+  else
+    StyleOverride := TyOverrideWith(StyleOverride, AName, '0');
 end;
 
 procedure TTyCustomStringGrid.EnsureOrder;

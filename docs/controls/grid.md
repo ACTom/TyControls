@@ -59,6 +59,7 @@ end;
 | `GroupRowFormat` | 分组行标题的格式串,默认 `'%s  (%d)'`。见下面《分组与汇总》 |
 | `TreeColumn` / `TreeIndent` | 画成树的那一列(默认 -1,不画)和每级缩进(默认 16)。只有 `TTyStringGrid` 有。见下面《树形列》 |
 | `TreeFilterMode` | 有树形列时筛选显示哪些行,默认 `tfmWithAncestors`(连同祖先)。见下面《树形列》 |
+| `TreeLines` / `TreeExpander` / `ShowTreeButtons` / `ShowTreeRoot` | 树形列的连线、展开符号、要不要展开符号、根层要不要展开符号。都是 `--grid-tree-*` 令牌的视图,窗体里只存 `StyleOverride`。见下面《树线和展开符号》 |
 | `ShowFilterButtons` | 列头上显示筛选漏斗,点开是带搜索框与逐值计数的下拉 |
 | `MinEditorWidth` | 编辑器的最小宽度(逻辑像素)。0 = 完全跟着格走。设大于 0 后,窄列上的编辑器会向右加宽到这个宽度 —— 加宽的是**编辑器**,列宽一点没动,也不会越过网格右缘 |
 | `SelectionMode` | `gsmCell`(默认)/ `gsmRow` / `gsmColumn` |
@@ -495,6 +496,10 @@ end;
 | `TreeColumn` | `Integer` | `-1` | 画成树的列。-1 不画 |
 | `TreeIndent` | `Integer` | `16` | 每级缩进,逻辑像素。展开符号画在本级的那一格缩进里 |
 | `TreeFilterMode` | `tfmWithAncestors` / `tfmMatchOnly` / `tfmFullBranch` | `tfmWithAncestors` | 筛选时显示哪些行,见下面《排序和筛选》 |
+| `TreeLines` | `tlTheme` / `tlNone` / `tlGuides` / `tlClassic` | `tlTheme` | 连线,见下面《树线和展开符号》 |
+| `TreeExpander` | `teTheme` / `teChevron` / `tePlusMinus` | `teTheme` | 展开符号 |
+| `ShowTreeButtons` | `Boolean` | `True` | 画不画展开符号 |
+| `ShowTreeRoot` | `Boolean` | `True` | 根层画不画展开符号、占不占缩进 |
 | `OnGetNodeLevel` | `(Sender: TObject; ARow: Integer; var ALevel: Integer)` | | 这一行的层级 |
 | `OnGetHasChildren` | `(Sender: TObject; ARow: Integer; var AHas: Boolean)` | | 这一行有没有孩子。可以不接 |
 | `OnNodeExpanding` / `OnNodeCollapsing` | `(Sender: TObject; ARow: Integer; var AAllow: Boolean)` | | 节点要展开 / 折叠了。`AAllow := False` 不让 |
@@ -617,19 +622,35 @@ end;
 这几个令牌写在表格的 `StyleOverride` 里只管这一个表格,写在主题的 `:root` 里管所有表格。
 内置主题都没有设它们,表格出厂只画缩进和三角。
 
-| 令牌 | 取值 | 默认 |
-|---|---|---|
-| `--grid-tree-lines` | `none` / `guides` / `classic` | `none` |
-| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / 一到两个长度 | `solid` |
-| `--grid-tree-lines-color` | 颜色 | 表格线的颜色 |
-| `--grid-tree-expander` | `chevron` / `plus-minus` | `chevron` |
-| `--grid-tree-root` | `1` / `0` | `1` |
+| 令牌 | 取值 | 默认 | 属性 |
+|---|---|---|---|
+| `--grid-tree-lines` | `none` / `guides` / `classic` | `none` | `TreeLines` |
+| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / 一到两个长度 | `solid` | |
+| `--grid-tree-lines-color` | 颜色 | 表格线的颜色 | |
+| `--grid-tree-expander` | `chevron` / `plus-minus` | `chevron` | `TreeExpander` |
+| `--grid-tree-buttons` | `1` / `0` | `1` | `ShowTreeButtons` |
+| `--grid-tree-root` | `1` / `0` | `1` | `ShowTreeRoot` |
 
 ```text
 --grid-tree-lines: classic; --grid-tree-lines-style: dotted; --grid-tree-expander: plus-minus;
 ```
 
 `--grid-tree-root: 0` 时根节点不画展开符号,也不占缩进,永远展开:代码、按键、双击都折不起来,也没有事件。
+`--grid-tree-buttons: 0` 时不画展开符号,在原来画符号的地方点击什么也不做;缩进照留,按键和双击照样展开、折叠。
+
+对象检查器里设的四个属性是这几个令牌的视图(和 `TTyToolBar.Display` 一个做法):设属性就是往表格自己的
+`StyleOverride` 里写那个令牌,窗体文件里只存 `StyleOverride`,两边不会对不上。
+
+- `TreeLines`(`tlTheme` / `tlNone` / `tlGuides` / `tlClassic`)和 `TreeExpander`(`teTheme` / `teChevron` / `tePlusMinus`):
+  `tlTheme` / `teTheme` 是表格自己不说,用主题的;设回它就从 `StyleOverride` 里拿掉那条声明。读到的是表格自己 `StyleOverride` 里写的。
+- `ShowTreeButtons`、`ShowTreeRoot`:读到的是当前生效的值(表格自己没写就是主题的)。设成主题本来给的值,表格自己的那条声明就拿掉。
+
+```pascal
+Grid.TreeLines := tlClassic;        // StyleOverride 里多一条 --grid-tree-lines: classic
+Grid.TreeExpander := tePlusMinus;
+Grid.ShowTreeRoot := False;         // --grid-tree-root: 0
+Grid.TreeLines := tlTheme;          // 那条声明又拿掉了
+```
 各个取值的含义和树视图的 `--treeview-*` 一样,见 [tycss 参考 §3.7](../tycss-reference.md#37-数据表格)。
 
 ### 不支持的
