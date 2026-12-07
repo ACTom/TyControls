@@ -216,6 +216,7 @@ msgstr "查询"
 #: tadminmainform.rolesresetbutton.caption
 #: tadminmainform.usersresetbutton.caption
 #: tadminmanagementframe.resetbutton.caption
+#: tadminnewrequestform.resetbutton.caption
 msgid "Reset"
 msgstr "重置"
 
@@ -247,6 +248,7 @@ msgstr "所属角色"
 #: admin_management.rsstatus
 #: tadminmainform.rolesgrid.header.columns[4].text
 #: tadminmainform.usersgrid.header.columns[4].text
+#: admin_requests.rscolumnstatus
 msgid "Status"
 msgstr "状态"
 
@@ -315,6 +317,7 @@ msgid "Enter a name"
 msgstr "请输入姓名"
 
 #: tadminentrydialog.detaillabel.caption
+#: admin_request_form.rschannelemail
 msgid "Email"
 msgstr "邮箱"
 
@@ -329,6 +332,7 @@ msgstr "启用此用户"
 #: tadminconfirmdialog.cancelbutton.caption
 #: tadminentrydialog.cancelbutton.caption
 #: tadminrecorddialog.cancelbutton.caption
+#: tadminalertsform.ackcancel.caption
 msgid "Cancel"
 msgstr "取消"
 
@@ -384,6 +388,7 @@ msgstr "林书言"
 #: admin_data.rsdepartmentlead2
 #: admin_data.rsnoticepublisher3
 #: admin_data.rsuser02
+#: admin_requests_data.rsapproversc
 msgid "Qinghe Gu"
 msgstr "顾青禾"
 
@@ -938,6 +943,8 @@ msgid "Audience options for announcements"
 msgstr "公告的可见范围"
 
 #: admin_data.rsdictionary3
+#: tadminnewrequestform.prioritykey.caption
+#: tadminnewrequestform.prioritylabel.caption
 msgid "Priority"
 msgstr "优先级"
 
@@ -1410,6 +1417,8 @@ msgstr "图标"
 
 #: admin_management.rsdepartment
 #: tadminentrydialog.departmentlabel.caption
+#: tadminnewrequestform.departmentkey.caption
+#: tadminnewrequestform.departmentlabel.caption
 msgid "Department"
 msgstr "部门"
 
@@ -1431,6 +1440,7 @@ msgid "Details"
 msgstr "详情"
 
 #: admin_management.rstype
+#: tadminnewrequestform.kindkey.caption
 msgid "Type"
 msgstr "类型"
 
@@ -1450,6 +1460,8 @@ msgid "Key"
 msgstr "键名"
 
 #: admin_management.rstitle
+#: tadminnewrequestform.titlekey.caption
+#: tadminnewrequestform.titlelabel.caption
 msgid "Title"
 msgstr "标题"
 
@@ -1458,6 +1470,7 @@ msgid "Publisher"
 msgstr "发布人"
 
 #: admin_management.rssummary
+#: tadminnewrequestform.summarytitle.caption
 msgid "Summary"
 msgstr "摘要"
 
@@ -1589,11 +1602,13 @@ msgid "Published"
 msgstr "已发布"
 
 #: admin_management.rsdraft
+#: admin_requests_data.rsstatusdraft
 msgid "Draft"
 msgstr "草稿"
 
 #: admin_operations.rsschemaavailable
 #: admin_management.rsavailable
+#: tadminnewrequestform.approversbox.lefttitle
 msgid "Available"
 msgstr "可用"
 
@@ -2417,6 +2432,7 @@ msgid "No request selected"
 msgstr "未选择请求"
 
 #: admin_operations.rsrequestsubmitted
+#: admin_requests_data.rsstagesubmitted
 msgid "Submitted"
 msgstr "已提交"
 
@@ -2474,10 +2490,12 @@ msgid "Shanghai"
 msgstr "上海"
 
 #: admin_operations_data.rshangzhou
+#: tadminnewrequestform.locationbox.nodes[0].children[0].children[0].caption
 msgid "Hangzhou"
 msgstr "杭州"
 
 #: admin_operations_data.rsshenzhen
+#: tadminnewrequestform.locationbox.nodes[2].children[0].children[1].caption
 msgid "Shenzhen"
 msgstr "深圳"
 
@@ -2626,6 +2644,7 @@ msgid "Snapshot review"
 msgstr "快照审核"
 
 #: admin_operations_data.rssubmitrequest
+#: tadminnewrequestform.submitbutton.caption
 msgid "Submit request"
 msgstr "提交申请"
 
@@ -2634,6 +2653,7 @@ msgid "Team review"
 msgstr "团队审批"
 
 #: admin_operations_data.rsfinancereview
+#: admin_requests_data.rsstagefinance
 msgid "Finance review"
 msgstr "财务审批"
 
@@ -2646,6 +2666,8 @@ msgid "Resolve request"
 msgstr "完成申请"
 
 #: admin_operations_data.rsapproved
+#: admin_requests_data.rsstatusapproved
+#: admin_requests.rsfilterapproved
 msgid "Approved"
 msgstr "已通过"
 
@@ -2804,3 +2826,892 @@ msgstr "通过"
 #: tadminoperationsform.processfile.title
 msgid "Import process definition"
 msgstr "导入流程定义"
+
+#: tadminnewrequestform.caption
+#: tadminnewrequestform.pagetitle.caption
+#: tadminnewrequestform.anotherbutton.caption
+#: tadminrequestsform.newrequestbutton.caption
+#: tadminmainform.nav.groups[5].items[1].caption
+#: tadminmainform.newrequestpage.caption
+msgid "New request"
+msgstr "新建申请"
+
+#: tadminnewrequestform.pagesubtitle.caption
+msgid "Raise a purchase or service request and choose who approves it."
+msgstr "发起采购或服务申请，并指定审批人。"
+
+#: tadminnewrequestform.summarynote.caption
+msgid "Updates as you fill in the form."
+msgstr "随填写内容实时更新。"
+
+#: tadminnewrequestform.amountkey.caption
+#: tadminrequestsform.amountkey.caption
+#: admin_requests.rscolumnamount
+msgid "Amount"
+msgstr "金额"
+
+#: tadminnewrequestform.duekey.caption
+#: tadminnewrequestform.duelabel.caption
+#: tadminrequestsform.duekey.caption
+msgid "Due date"
+msgstr "截止日期"
+
+#: tadminnewrequestform.locationkey.caption
+#: tadminnewrequestform.locationlabel.caption
+#: tadminrequestsform.locationkey.caption
+msgid "Deliver to"
+msgstr "收货地点"
+
+#: tadminnewrequestform.approverskey.caption
+#: tadminnewrequestform.approverslabel.caption
+#: tadminrequestsform.approverskey.caption
+msgid "Approvers"
+msgstr "审批人"
+
+#: tadminnewrequestform.notifykey.caption
+msgid "Updates"
+msgstr "进展通知"
+
+#: tadminnewrequestform.routingalert.message
+#: admin_request_form.rsmanagertitle
+msgid "Two sign-offs"
+msgstr "两级审批"
+
+#: tadminnewrequestform.routingalert.description
+#: admin_request_form.rsmanagernote
+msgid "Your approvers, then Finance."
+msgstr "先由审批人审批，再由财务复核。"
+
+#: tadminnewrequestform.titlebox.texthint
+msgid "What do you need?"
+msgstr "需要采购或办理什么？"
+
+#: tadminnewrequestform.kindlabel.caption
+msgid "Request type"
+msgstr "申请类型"
+
+#: tadminnewrequestform.amountlabel.caption
+msgid "Amount (CNY)"
+msgstr "金额（元）"
+
+#: tadminnewrequestform.colorlabel.caption
+msgid "Label colour"
+msgstr "标签颜色"
+
+#: tadminnewrequestform.colorbox.dialogcaption
+msgid "Choose a label colour"
+msgstr "选择标签颜色"
+
+#: tadminnewrequestform.urgencylabel.caption
+msgid "Urgency"
+msgstr "紧急程度"
+
+#: tadminnewrequestform.urgentswitch.caption
+msgid "Mark as urgent"
+msgstr "标记为加急"
+
+#: tadminnewrequestform.detailshint.caption
+msgid "Urgent requests skip the queue and notify approvers at once. Use the label colour to find the request again in your list."
+msgstr "加急申请会优先处理并立即通知审批人。标签颜色便于之后在列表中找到这条申请。"
+
+#: tadminnewrequestform.departmentbox.texthint
+msgid "Choose the paying department"
+msgstr "选择承担费用的部门"
+
+#: tadminnewrequestform.locationbox.nodes[0].caption
+msgid "East China"
+msgstr "华东"
+
+#: tadminnewrequestform.locationbox.nodes[0].children[0].caption
+msgid "Zhejiang"
+msgstr "浙江"
+
+#: tadminnewrequestform.locationbox.nodes[0].children[0].children[1].caption
+msgid "Ningbo"
+msgstr "宁波"
+
+#: tadminnewrequestform.locationbox.nodes[0].children[1].caption
+msgid "Jiangsu"
+msgstr "江苏"
+
+#: tadminnewrequestform.locationbox.nodes[0].children[1].children[0].caption
+msgid "Nanjing"
+msgstr "南京"
+
+#: tadminnewrequestform.locationbox.nodes[0].children[1].children[1].caption
+msgid "Suzhou"
+msgstr "苏州"
+
+#: tadminnewrequestform.locationbox.nodes[1].caption
+msgid "North China"
+msgstr "华北"
+
+#: tadminnewrequestform.locationbox.nodes[1].children[0].caption
+msgid "Beijing"
+msgstr "北京"
+
+#: tadminnewrequestform.locationbox.nodes[1].children[0].children[0].caption
+msgid "Chaoyang"
+msgstr "朝阳区"
+
+#: tadminnewrequestform.locationbox.nodes[1].children[0].children[1].caption
+msgid "Haidian"
+msgstr "海淀区"
+
+#: tadminnewrequestform.locationbox.nodes[2].caption
+msgid "South China"
+msgstr "华南"
+
+#: tadminnewrequestform.locationbox.nodes[2].children[0].caption
+msgid "Guangdong"
+msgstr "广东"
+
+#: tadminnewrequestform.locationbox.nodes[2].children[0].children[0].caption
+msgid "Guangzhou"
+msgstr "广州"
+
+#: tadminnewrequestform.approversbox.righttitle
+msgid "Approvers, in order"
+msgstr "审批人（按顺序）"
+
+#: tadminnewrequestform.routinghint.caption
+msgid "Jiangsu has no delivery coverage yet, so it cannot be chosen. Approvers sign off one after another, top to bottom."
+msgstr "江苏暂未开通配送，因此不可选。审批人按从上到下的顺序依次审批。"
+
+#: tadminnewrequestform.notelabel.caption
+msgid "Justification"
+msgstr "申请理由"
+
+#: tadminnewrequestform.notifycheck.caption
+msgid "Email me when the request is decided"
+msgstr "审批有结果时通知我"
+
+#: tadminnewrequestform.channellabel.caption
+msgid "Send approval updates by"
+msgstr "审批进展通知方式"
+
+#: tadminnewrequestform.donetitle.caption
+#: tadminnewrequestform.submittoast.title
+#: admin_requests.rssubmittedtitle
+msgid "Request submitted"
+msgstr "申请已提交"
+
+#: tadminnewrequestform.viewrequestsbutton.caption
+msgid "View my requests"
+msgstr "查看我的申请"
+
+#: tadminnewrequestform.backbutton.caption
+msgid "Back"
+msgstr "上一步"
+
+#: tadminnewrequestform.nextbutton.caption
+msgid "Next"
+msgstr "下一步"
+
+#: tadminrequestsform.caption
+#: tadminrequestsform.pagetitle.caption
+#: tadminmainform.nav.groups[5].items[2].caption
+#: tadminmainform.requestspage.caption
+msgid "My requests"
+msgstr "我的申请"
+
+#: tadminrequestsform.pagesubtitle.caption
+msgid "Track the requests you raised and where each one is in approval."
+msgstr "查看你发起的申请及各自的审批进度。"
+
+#: tadminrequestsform.openlabel.caption
+msgid "Open requests"
+msgstr "审批中的申请"
+
+#: tadminrequestsform.opennote.caption
+msgid "In review now"
+msgstr "正在审批中"
+
+#: tadminrequestsform.approvedlabel.caption
+msgid "Approved in November"
+msgstr "11 月已通过"
+
+#: tadminrequestsform.approvednote.caption
+msgid "6 more than October"
+msgstr "比 10 月多 6 条"
+
+#: tadminrequestsform.turnaroundlabel.caption
+msgid "Average approval time"
+msgstr "平均审批时长"
+
+#: tadminrequestsform.turnaroundvalue.caption
+msgid "1.8 days"
+msgstr "1.8 天"
+
+#: tadminrequestsform.turnaroundnote.caption
+msgid "0.4 days faster"
+msgstr "比上月快 0.4 天"
+
+#: tadminrequestsform.returnedlabel.caption
+#: admin_requests_data.rsstatusreturned
+#: admin_requests.rsfilterreturned
+msgid "Returned"
+msgstr "已退回"
+
+#: tadminrequestsform.returnednote.caption
+msgid "Sent back for changes"
+msgstr "已退回待修改"
+
+#: tadminrequestsform.urgenttag.caption
+msgid "Urgent"
+msgstr "加急"
+
+#: tadminrequestsform.progresslabel.caption
+msgid "Approval progress"
+msgstr "审批进度"
+
+#: tadminrequestsform.nextlabel.caption
+#: admin_requests.rsnextstep
+msgid "Next step"
+msgstr "下一步操作"
+
+#: tadminrequestsform.requestsempty.description
+msgid "No requests match this filter."
+msgstr "没有符合筛选条件的申请。"
+
+#: tadminalertsform.caption
+#: tadminalertsform.pagetitle.caption
+#: tadminmainform.nav.groups[3].items[4].caption
+#: tadminmainform.alertspage.caption
+msgid "Alerts"
+msgstr "告警中心"
+
+#: tadminalertsform.pagesubtitle.caption
+msgid "Incidents from monitored services, and how you hear about them."
+msgstr "查看监控服务的故障，并设置提醒方式。"
+
+#: tadminalertsform.acknowledgebutton.caption
+msgid "Acknowledge all"
+msgstr "全部确认"
+
+#: tadminalertsform.healthtitle.caption
+msgid "Health check"
+msgstr "健康检查"
+
+#: tadminalertsform.healthdetail.caption
+msgid "Last checked today at 09:40."
+msgstr "今天 09:40 最近一次检查。"
+
+#: tadminalertsform.runcheckbutton.caption
+msgid "Run check"
+msgstr "立即检查"
+
+#: tadminalertsform.settingstitle.caption
+#: tadminmainform.bellbutton.hint
+msgid "Notifications"
+msgstr "通知"
+
+#: tadminalertsform.tipbutton.hint
+msgid "Why do errors stay?"
+msgstr "为什么错误弹窗不会自动关闭？"
+
+#: tadminalertsform.cornerlabel.caption
+msgid "Show pop-ups at the"
+msgstr "弹窗位置"
+
+#: tadminalertsform.keeperrorscheck.caption
+msgid "Keep error pop-ups until I close them"
+msgstr "错误弹窗保留到我手动关闭"
+
+#: tadminalertsform.pausecheck.caption
+msgid "Pause pop-ups while I point at them"
+msgstr "鼠标停留时暂停弹窗计时"
+
+#: tadminalertsform.animatecheck.caption
+msgid "Animate panels and confirmations"
+msgstr "面板和确认框使用动画"
+
+#: tadminalertsform.trylabel.caption
+msgid "Try it"
+msgstr "试一试"
+
+#: tadminalertsform.testbutton.caption
+msgid "Send a test"
+msgstr "发送测试"
+
+#: tadminalertsform.outagebutton.caption
+msgid "Simulate an outage"
+msgstr "模拟故障"
+
+#: tadminalertsform.trynote.caption
+msgid "A simulated outage reopens the payment gateway alert."
+msgstr "模拟故障会重新打开支付网关告警。"
+
+#: tadminalertsform.opentitle.caption
+msgid "Open alerts"
+msgstr "未处理告警"
+
+#: tadminalertsform.opennote.caption
+msgid "Most severe first. Close an alert to acknowledge it."
+msgstr "按严重程度排序。关闭告警即表示已确认。"
+
+#: tadminalertsform.gatewayalert.message
+#: admin_alerts.rsoutagetitle
+msgid "Payment gateway unreachable"
+msgstr "支付网关无法访问"
+
+#: tadminalertsform.gatewayalert.description
+msgid "settle.example.com has timed out since 09:42. Retrying every 30 seconds."
+msgstr "settle.example.com 自 09:42 起超时，每 30 秒重试一次。"
+
+#: tadminalertsform.gatewayalert.actions[0].caption
+msgid "Retry now"
+msgstr "立即重试"
+
+#: tadminalertsform.diskalert.message
+msgid "Archive disk at 86%"
+msgstr "归档磁盘已用 86%"
+
+#: tadminalertsform.diskalert.description
+msgid "Writes stop at 90%. Free some space or extend the volume."
+msgstr "使用率达到 90% 将停止写入，请清理空间或扩容。"
+
+#: tadminalertsform.diskalert.actions[0].caption
+msgid "Clean up"
+msgstr "清理"
+
+#: tadminalertsform.maintenancealert.message
+msgid "Maintenance tonight, 23:00–23:30"
+msgstr "今晚 23:00–23:30 系统维护"
+
+#: tadminalertsform.maintenancealert.description
+msgid "Sign-in may be slow while the database restarts."
+msgstr "数据库重启期间，登录可能较慢。"
+
+#: tadminalertsform.backupalert.message
+msgid "Nightly backup finished"
+msgstr "夜间备份已完成"
+
+#: tadminalertsform.backupalert.description
+msgid "4.2 GB copied to cold storage in 6 minutes."
+msgstr "6 分钟内已将 4.2 GB 复制到冷存储。"
+
+#: tadminalertsform.alertsempty.description
+msgid "No open alerts. You are all caught up."
+msgstr "没有未处理的告警，一切正常。"
+
+#: tadminalertsform.resolvedlabel.caption
+msgid "Resolved today"
+msgstr "今日已解决"
+
+#: tadminalertsform.snoozebutton.caption
+msgid "Snooze"
+msgstr "暂停提醒"
+
+#: tadminalertsform.acktext.caption
+msgid "Open alerts move to the history and stop paging the on-call engineer."
+msgstr "未处理告警将移入历史记录，不再呼叫值班工程师。"
+
+#: tadminalertsform.ackconfirm.caption
+msgid "Acknowledge"
+msgstr "确认"
+
+#: tadminalertsform.tiptext.caption
+msgid "Error pop-ups stay until someone closes them, so an outage is never missed."
+msgstr "错误弹窗会一直保留到有人关闭，确保故障不会被漏看。"
+
+#: tadminalertsform.snoozetext.caption
+msgid "Pop-ups are muted for one hour. New alerts still appear in this list."
+msgstr "弹窗已静音 1 小时，新告警仍会出现在列表中。"
+
+#: tadminalertsform.resumebutton.caption
+msgid "Resume now"
+msgstr "立即恢复"
+
+#: tadminalertsform.ackpopover.title
+msgid "Acknowledge all open alerts?"
+msgstr "确认全部未处理告警？"
+
+#: tadminalertsform.snoozepopover.title
+msgid "Snoozed"
+msgstr "已暂停提醒"
+
+#: admin_requests_data.rskindpurchase
+msgid "Purchase"
+msgstr "采购"
+
+#: admin_requests_data.rskindreimbursement
+msgid "Reimbursement"
+msgstr "报销"
+
+#: admin_requests_data.rskindservice
+msgid "Service"
+msgstr "服务"
+
+#: admin_requests_data.rskindother
+msgid "Other"
+msgstr "其他"
+
+#: admin_requests_data.rsstatusinreview
+#: admin_requests.rsfilterinreview
+msgid "In review"
+msgstr "审批中"
+
+#: admin_requests_data.rsstagemanager
+msgid "Manager review"
+msgstr "主管审批"
+
+#: admin_requests_data.rsstagedone
+msgid "Done"
+msgstr "完成"
+
+#: admin_requests_data.rsrequestcode
+#, object-pascal-format
+msgid "REQ-%d"
+msgstr "REQ-%d"
+
+#: admin_requests_data.rsmoney
+#, object-pascal-format
+msgid "¥%s"
+msgstr "¥%s"
+
+#: admin_requests_data.rsrequest01
+msgid "Laptops for the Platform team"
+msgstr "平台组笔记本电脑"
+
+#: admin_requests_data.rsrequest02
+msgid "Conference travel to Shenzhen"
+msgstr "深圳参会差旅"
+
+#: admin_requests_data.rsrequest03
+msgid "Annual design tool licences"
+msgstr "设计工具年度授权"
+
+#: admin_requests_data.rsrequest04
+msgid "Replace the office printer"
+msgstr "更换办公室打印机"
+
+#: admin_requests_data.rsrequest05
+msgid "Team offsite catering"
+msgstr "团队外出活动餐饮"
+
+#: admin_requests_data.rsrequest06
+msgid "Cloud credits top-up"
+msgstr "云服务额度充值"
+
+#: admin_requests_data.rsrequest07
+msgid "Customer gift boxes"
+msgstr "客户礼盒"
+
+#: admin_requests_data.rsrequest08
+msgid "Monitor arms for Support"
+msgstr "客户成功部显示器支架"
+
+#: admin_requests_data.rsrequest09
+msgid "Training course fees"
+msgstr "培训课程费用"
+
+#: admin_requests_data.rsrequest10
+msgid "Network switch maintenance"
+msgstr "网络交换机维保"
+
+#: admin_requests_data.rsrequest11
+msgid "Taxi receipts for November"
+msgstr "11 月出租车票报销"
+
+#: admin_requests_data.rsrequest12
+msgid "Booth space at the trade fair"
+msgstr "展会展位费用"
+
+#: admin_requests_data.rslabelhardware
+msgid "Hardware"
+msgstr "硬件"
+
+#: admin_requests_data.rslabelbudget
+msgid "Q4 budget"
+msgstr "四季度预算"
+
+#: admin_requests_data.rslabeltravel
+msgid "Travel"
+msgstr "差旅"
+
+#: admin_requests_data.rslabelsoftware
+msgid "Software"
+msgstr "软件"
+
+#: admin_requests_data.rslabelevent
+msgid "Event"
+msgstr "活动"
+
+#: admin_requests_data.rslabelcloud
+msgid "Cloud"
+msgstr "云服务"
+
+#: admin_requests_data.rslabelgifts
+msgid "Customer care"
+msgstr "客户关怀"
+
+#: admin_requests_data.rslabelfacilities
+msgid "Facilities"
+msgstr "行政设施"
+
+#: admin_requests_data.rslabeltraining
+msgid "Training"
+msgstr "培训"
+
+#: admin_requests_data.rslocationhangzhou
+msgid "East China / Zhejiang / Hangzhou"
+msgstr "华东 / 浙江 / 杭州"
+
+#: admin_requests_data.rslocationningbo
+msgid "East China / Zhejiang / Ningbo"
+msgstr "华东 / 浙江 / 宁波"
+
+#: admin_requests_data.rslocationchaoyang
+msgid "North China / Beijing / Chaoyang"
+msgstr "华北 / 北京 / 朝阳区"
+
+#: admin_requests_data.rslocationshenzhen
+msgid "South China / Guangdong / Shenzhen"
+msgstr "华南 / 广东 / 深圳"
+
+#: admin_requests_data.rslocationguangzhou
+msgid "South China / Guangdong / Guangzhou"
+msgstr "华南 / 广东 / 广州"
+
+#: admin_requests_data.rsapproversa
+msgid "Qinghe Gu, Yunchuan Song"
+msgstr "顾青禾、宋云川"
+
+#: admin_requests_data.rsapproversb
+msgid "Jingming Zhou, Yunchuan Song"
+msgstr "周景明、宋云川"
+
+#: admin_requests_data.rsnotequote
+msgid "Attach the supplier quote and resubmit."
+msgstr "请附上供应商报价后重新提交。"
+
+#: admin_requests_data.rsnotequantity
+msgid "Reduce the quantity to 40 boxes."
+msgstr "请将数量减少到 40 盒。"
+
+#: admin_requests_data.rsnotebudget
+msgid "Split the cost across two quarters."
+msgstr "请将费用分摊到两个季度。"
+
+#: admin_request_form.rsstepdetails
+msgid "Basic details"
+msgstr "基本信息"
+
+#: admin_request_form.rssteprouting
+msgid "Approval routing"
+msgstr "审批流转"
+
+#: admin_request_form.rsstepreview
+msgid "Review and submit"
+msgstr "确认并提交"
+
+#: admin_request_form.rschannelsms
+msgid "SMS"
+msgstr "短信"
+
+#: admin_request_form.rschannelinapp
+msgid "In-app message"
+msgstr "站内信"
+
+#: admin_request_form.rsnotset
+#: admin_requests.rsnotset
+msgid "Not set"
+msgstr "未填写"
+
+#: admin_request_form.rsnoupdates
+msgid "Off"
+msgstr "关闭"
+
+#: admin_request_form.rspriorityvalue
+#, object-pascal-format
+msgid "%d of 100"
+msgstr "%d / 100"
+
+#: admin_request_form.rspriorityurgent
+#, object-pascal-format
+msgid "%d of 100, urgent"
+msgstr "%d / 100，加急"
+
+#: admin_request_form.rsfinancetitle
+msgid "Supplier quote needed"
+msgstr "需要供应商报价"
+
+#: admin_request_form.rsfinancenote
+msgid "Finance asks for one over ¥10,000."
+msgstr "超过 ¥10,000 需财务审核报价。"
+
+#: admin_request_form.rsnotready
+msgid "This request is not ready yet"
+msgstr "申请信息还不完整"
+
+#: admin_request_form.rsneedtitle
+msgid "Basic details: add a title."
+msgstr "基本信息：请填写标题。"
+
+#: admin_request_form.rsneedamount
+msgid "Basic details: enter an amount above zero."
+msgstr "基本信息：请输入大于零的金额。"
+
+#: admin_request_form.rsneeddepartment
+msgid "Approval routing: choose the paying department."
+msgstr "审批流转：请选择承担费用的部门。"
+
+#: admin_request_form.rsneedapprovers
+msgid "Approval routing: add at least one approver."
+msgstr "审批流转：至少添加一位审批人。"
+
+#: admin_request_form.rsdonenote
+#: admin_requests.rssubmittedmessage
+#, object-pascal-format
+msgid "%s is waiting for %s."
+msgstr "%s 正在等待%s。"
+
+#: admin_request_form.rssubmittedtoast
+#, object-pascal-format
+msgid "%s \"%s\" is waiting for %s."
+msgstr "%s“%s”正在等待%s。"
+
+#: admin_requests.rsfilterall
+msgid "All"
+msgstr "全部"
+
+#: admin_requests.rsfilterdrafts
+msgid "Drafts"
+msgstr "草稿"
+
+#: admin_requests.rscolumnrequest
+msgid "Request"
+msgstr "申请"
+
+#: admin_requests.rscolumnsubmitted
+msgid "Submitted on"
+msgstr "提交日期"
+
+#: admin_requests.rsnorequests
+msgid "No requests"
+msgstr "暂无申请"
+
+#: admin_requests.rsonerequest
+msgid "One request"
+msgstr "共 1 条申请"
+
+#: admin_requests.rsrequestrange
+#, object-pascal-format
+msgid "%d requests, showing %d–%d"
+msgstr "共 %d 条申请，显示第 %d–%d 条"
+
+#: admin_requests.rslabelfilter
+#, object-pascal-format
+msgid "Label: %s"
+msgstr "标签：%s"
+
+#: admin_requests.rsmeta
+#, object-pascal-format
+msgid "%s · %s · %s"
+msgstr "%s · %s · %s"
+
+#: admin_requests.rscodekind
+#, object-pascal-format
+msgid "%s · %s"
+msgstr "%s · %s"
+
+#: admin_requests.rsnoneselected
+msgid "Select a request"
+msgstr "请选择一条申请"
+
+#: admin_requests.rsdraftnote
+msgid "Not submitted yet. Submit it to start the approval."
+msgstr "尚未提交。提交后开始审批。"
+
+#: admin_requests.rswaitingnote
+#, object-pascal-format
+msgid "Waiting for %s since %s."
+msgstr "正在等待%s（自 %s 起）。"
+
+#: admin_requests.rsreturnednote
+#, object-pascal-format
+msgid "%s returned it on %s: %s"
+msgstr "%s于 %s 退回：%s"
+
+#: admin_requests.rsapprovednote
+#, object-pascal-format
+msgid "Approved on %s. Purchasing has the go-ahead."
+msgstr "已于 %s 通过，采购可以执行。"
+
+#: admin_requests.rsratetitle
+msgid "How was it handled?"
+msgstr "对处理结果满意吗？"
+
+#: admin_requests.rsratehint
+msgid "Your rating helps approvers improve."
+msgstr "你的评价能帮助审批人改进。"
+
+#: admin_requests.rsrated
+#, object-pascal-format
+msgid "Thanks. You rated it %.1f of 5."
+msgstr "感谢评价：%.1f / 5 分。"
+
+#: admin_requests.rssubmitaction
+msgid "Submit for approval"
+msgstr "提交审批"
+
+#: admin_requests.rsremindaction
+msgid "Send a reminder"
+msgstr "催办"
+
+#: admin_requests.rsresubmitaction
+msgid "Resubmit"
+msgstr "重新提交"
+
+#: admin_requests.rsremindertitle
+msgid "Reminder sent"
+msgstr "已发送提醒"
+
+#: admin_requests.rsremindermessage
+#, object-pascal-format
+msgid "%s will get a reminder about %s."
+msgstr "已提醒%s处理 %s。"
+
+#: admin_requests.rsremindernote
+msgid "Reminder sent just now."
+msgstr "刚刚已发送提醒。"
+
+#: admin_requests.rsresubmittedtitle
+msgid "Request resubmitted"
+msgstr "申请已重新提交"
+
+#: admin_requests.rslabelremoved
+#, object-pascal-format
+msgid "Removed the label \"%s\"."
+msgstr "已移除标签“%s”。"
+
+#: admin_alerts.rstopright
+msgid "Top right"
+msgstr "右上角"
+
+#: admin_alerts.rsbottomright
+msgid "Bottom right"
+msgstr "右下角"
+
+#: admin_alerts.rsresolved1
+msgid "09:12  Cache hit rate back above 90%"
+msgstr "09:12　缓存命中率回升至 90% 以上"
+
+#: admin_alerts.rsresolved2
+msgid "08:47  Mail relay queue drained"
+msgstr "08:47　邮件中继队列已清空"
+
+#: admin_alerts.rsresolved3
+msgid "07:30  Certificate for api.example.com renewed"
+msgstr "07:30　api.example.com 证书已续期"
+
+#: admin_alerts.rsacknowledged
+#, object-pascal-format
+msgid "Acknowledged \"%s\"."
+msgstr "已确认“%s”。"
+
+#: admin_alerts.rsacknowledgedall
+#, object-pascal-format
+msgid "Acknowledged %d alerts."
+msgstr "已确认 %d 条告警。"
+
+#: admin_alerts.rsacknowledgedtitle
+msgid "Alerts acknowledged"
+msgstr "告警已确认"
+
+#: admin_alerts.rsresolvedentry
+#, object-pascal-format
+msgid "%s  %s"
+msgstr "%s　%s"
+
+#: admin_alerts.rsretrytitle
+msgid "Retrying the payment gateway"
+msgstr "正在重试支付网关"
+
+#: admin_alerts.rsretrymessage
+msgid "A test charge is on its way to settle.example.com."
+msgstr "已向 settle.example.com 发起一笔测试扣款。"
+
+#: admin_alerts.rsretrynote
+#, object-pascal-format
+msgid "Retried at %s. Still timing out."
+msgstr "已于 %s 重试，仍然超时。"
+
+#: admin_alerts.rscleanedtitle
+msgid "Archive disk at 61%"
+msgstr "归档磁盘已用 61%"
+
+#: admin_alerts.rscleanednote
+msgid "Removed 120 GB of exports older than 90 days."
+msgstr "已删除 90 天前的导出文件，共 120 GB。"
+
+#: admin_alerts.rscleaned
+msgid "Cleaned up the archive disk."
+msgstr "已清理归档磁盘。"
+
+#: admin_alerts.rschecking
+#, object-pascal-format
+msgid "Checking %d of %d services…"
+msgstr "正在检查第 %d / %d 个服务…"
+
+#: admin_alerts.rsallreachable
+#, object-pascal-format
+msgid "All %d services reachable"
+msgstr "全部 %d 个服务可达"
+
+#: admin_alerts.rssomedown
+#, object-pascal-format
+msgid "%d of %d services reachable"
+msgstr "%d / %d 个服务可达"
+
+#: admin_alerts.rscheckedat
+#, object-pascal-format
+msgid "Last checked today at %s."
+msgstr "今天 %s 最近一次检查。"
+
+#: admin_alerts.rscheckpassedtitle
+msgid "Health check passed"
+msgstr "健康检查通过"
+
+#: admin_alerts.rscheckpassed
+msgid "Every service answered within 300 ms."
+msgstr "所有服务均在 300 毫秒内响应。"
+
+#: admin_alerts.rscheckfailedtitle
+msgid "Health check found a problem"
+msgstr "健康检查发现问题"
+
+#: admin_alerts.rscheckfailed
+msgid "The payment gateway did not answer."
+msgstr "支付网关没有响应。"
+
+#: admin_alerts.rstesttitle
+msgid "Test notification"
+msgstr "测试通知"
+
+#: admin_alerts.rstestmessage
+msgid "Pop-ups appear here when a new alert opens."
+msgstr "有新告警时，弹窗会出现在这里。"
+
+#: admin_alerts.rsoutagemessage
+#, object-pascal-format
+msgid "settle.example.com stopped answering at %s."
+msgstr "settle.example.com 于 %s 停止响应。"
+
+#: admin_alerts.rsoutagedescription
+#, object-pascal-format
+msgid "settle.example.com has timed out since %s. Retrying every 30 seconds."
+msgstr "settle.example.com 自 %s 起超时，每 30 秒重试一次。"
+
+#: admin_alerts.rssnoozed
+msgid "Pop-ups snoozed for one hour."
+msgstr "弹窗已暂停 1 小时。"
+
+#: admin_alerts.rsresumed
+msgid "Pop-ups are back on."
+msgstr "弹窗提醒已恢复。"
+
+#: admin_requests_data.rsnameseparator
+msgid ", "
+msgstr "、"

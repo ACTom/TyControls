@@ -8,7 +8,8 @@ type
   TAdminPage = (apOverview, apUsers, apRoles, apMenus, apDepartments,
     apPositions, apDictionaries, apSettings, apAnnouncements, apOperationLogs,
     apLoginLogs, apFiles, apStorage, apClients, apOnlineUsers, apScheduledJobs,
-    apCache, apServer, apCodegen, apApiDocs, apFlows, apPending, apCompleted);
+    apCache, apServer, apCodegen, apApiDocs, apFlows, apPending, apCompleted,
+    apNewRequest, apRequests, apAlerts);
   TDirectoryPage = apUsers..apRoles;
   TManagementPage = apMenus..apClients;
   TAdminPermission = (pmAnalytics, pmDirectory, pmRoles, pmCatalogs, pmAudit,

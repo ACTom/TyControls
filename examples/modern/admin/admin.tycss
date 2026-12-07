@@ -51,6 +51,10 @@
   --admin-violet-ink: #704EB9;
   --admin-amber-tint: #FFF1DB;
   --admin-amber-ink: #9E5F0C;
+  --admin-red-tint: #FBE9EB;
+  --admin-red-ink: #B22E3A;
+  /* Warnings take the amber ink, so a warning bar reads like the rest of the palette. */
+  --warning: var(--admin-amber-ink);
 
   /* TyCSS font sizes are points. At 96 PPI, 10pt is about 13px. */
   --admin-body-size: 10;
@@ -125,6 +129,8 @@
     --admin-violet-ink: #CFBCFF;
     --admin-amber-tint: #503D29;
     --admin-amber-ink: #FFD096;
+    --admin-red-tint: #4C2A33;
+    --admin-red-ink: #FDA8AB;
 
     --grid-header-bg: #1D3148;
     --grid-header-color: #C5D7ED;
@@ -227,9 +233,9 @@ TySegmentedItem.admin-range:selected { background: var(--surface); color: var(--
 
 TyEdit.global-search { background: var(--surface-chrome); border-color: var(--border); border-width: 1px; border-radius: 6px; padding: 4px 10px; color: var(--on-surface); font-size: var(--admin-body-size); }
 TyEdit.global-search:hover, TyEdit.global-search:focus { border-color: var(--accent); }
-TyEdit.admin-field, TyComboBox.admin-field { background: var(--input-bg); color: var(--on-surface); border-color: var(--input-border); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin-body-size); }
-TyEdit.admin-field:hover, TyComboBox.admin-field:hover { border-color: var(--input-border-hover); }
-TyEdit.admin-field:focus, TyComboBox.admin-field:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }
+TyEdit.admin-field, TyComboBox.admin-field, TyCascader.admin-field { background: var(--input-bg); color: var(--on-surface); border-color: var(--input-border); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin-body-size); }
+TyEdit.admin-field:hover, TyComboBox.admin-field:hover, TyCascader.admin-field:hover { border-color: var(--input-border-hover); }
+TyEdit.admin-field:focus, TyComboBox.admin-field:focus, TyCascader.admin-field:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }
 TyButton.admin-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin-body-size); font-weight: 600; }
 TyButton.admin-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 TyButton.admin-primary:active { background: var(--accent-active); }
@@ -285,3 +291,47 @@ TyCheckBox.overview-task {
   font-size: var(--admin-body-size);
   padding: 0;
 }
+
+/* Requests and alerts. */
+TyLabel.detail-value { color: var(--on-surface); font-size: var(--admin-body-size); font-weight: 600; }
+TyLabel.tip-text { color: var(--admin-banner-ink); font-size: var(--admin-body-size); }
+TyMemo.admin-note { background: var(--input-bg); color: var(--on-surface); border-color: var(--input-border); border-width: 1px; border-radius: 6px; padding: 7px 9px; font-size: var(--admin-body-size); }
+TyMemo.admin-note:hover { border-color: var(--input-border-hover); }
+TyMemo.admin-note:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }
+TyGroupBox.admin-plain { background: none; color: var(--on-surface); border-width: 0; padding: 0; font-size: var(--admin-body-size); }
+TyTransfer.admin-field { background: var(--input-bg); color: var(--on-surface); border-color: var(--input-border); border-radius: 8px; font-size: var(--admin-body-size); }
+TyTransferTitle.admin-field { background: var(--surface-chrome); color: var(--admin-secondary-ink); border-color: var(--border); font-size: var(--admin-meta-size); font-weight: 600; padding: 0 10px; }
+
+TyTag.admin-tag { background: var(--surface-sunk); color: var(--admin-secondary-ink); border-width: 0; border-radius: 5px; font-size: var(--admin-meta-size); font-weight: 600; padding: 0 8px; }
+TyTag.admin-blue { background: var(--admin-blue-tint); color: var(--admin-blue-ink); }
+TyTag.admin-teal { background: var(--admin-teal-tint); color: var(--admin-teal-ink); }
+TyTag.admin-amber { background: var(--admin-amber-tint); color: var(--admin-amber-ink); }
+TyTag.admin-red { background: var(--admin-red-tint); color: var(--admin-red-ink); }
+TyTagClose.admin-tag { color: var(--muted); }
+TyTagClose.admin-tag:hover { background: var(--surface-active); color: var(--on-surface); border-radius: 4px; }
+
+TyBadge.admin-unread { background: var(--admin-red-ink); color: var(--on-accent); border-width: 0; font-size: 6; font-weight: 700; padding: 0 4px; }
+TyBadge.admin-count { background: var(--admin-blue-tint); color: var(--admin-blue-ink); border-width: 0; font-size: var(--admin-meta-size); font-weight: 700; padding: 1px 7px; }
+TyBadge.admin-dot { background: var(--success); }
+TyBadge.admin-dot-danger { background: var(--admin-red-ink); }
+
+TyAlert.admin-alert { border-radius: 8px; padding: 10px 12px; font-size: var(--admin-body-size); }
+TyAlert.admin-alert-error { background: alpha(var(--admin-red-ink), 0.08); border-color: alpha(var(--admin-red-ink), 0.32); color: var(--admin-red-ink); }
+TyAlertAction.admin-alert { font-size: var(--admin-meta-size); border-radius: 5px; padding: 3px 9px; }
+
+TyStepsItem.error { background: var(--admin-red-tint); color: var(--admin-red-ink); border-color: var(--admin-red-ink); }
+TyStepsItem.error:selected { background: var(--admin-red-ink); color: var(--on-accent); border-color: var(--admin-red-ink); }
+TyStepsItem.error:disabled { background: var(--admin-red-tint); color: var(--admin-red-ink); border-color: var(--admin-red-ink); }
+
+TyRating.admin-rating { color: var(--input-border); }
+TyRatingStar.admin-rating { background: var(--channel-4); }
+TySparkline.admin-spark { background: none; border-width: 0; padding: 0; color: var(--border); }
+TySparklineFill.admin-spark, TySparklineDot.admin-spark { background: var(--channel-1); }
+TySparklineFill.admin-spark-teal, TySparklineDot.admin-spark-teal { background: var(--channel-2); }
+TySparklineFill.admin-spark-violet, TySparklineDot.admin-spark-violet { background: var(--channel-3); }
+TySparklineFill.admin-spark-amber, TySparklineDot.admin-spark-amber { background: var(--channel-4); }
+
+TyPopover.admin-popover { background: var(--surface); color: var(--on-surface); border-color: var(--border); border-width: 1px; border-radius: 10px; padding: 14px; font-size: var(--admin-body-size); }
+TyPopoverTitle.admin-popover { color: var(--on-surface); font-size: var(--admin-body-size); font-weight: 700; }
+TyPopover.admin-tip { background: var(--admin-banner-bg); color: var(--admin-banner-ink); border-width: 0; border-radius: 8px; padding: 10px 12px; font-size: var(--admin-body-size); }
+TyPanel.admin-tip { background: var(--admin-banner-bg); border-width: 0; padding: 0; }

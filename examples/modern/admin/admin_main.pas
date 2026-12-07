@@ -16,7 +16,7 @@ uses
   tyControls.TreeView, tyControls.CheckListBox, tyControls.ListBox, tyControls.DateTimePicker,
   admin_management,
   tyControls.ScrollBox, tyControls.ScrollContent, tyControls.CheckBox, tyControls.ProgressBar,
-  tyControls.Controller;
+  tyControls.Badge, tyControls.Controller, admin_request_form;
 
 type
   TDirectoryView = record
@@ -52,6 +52,8 @@ type
     Breadcrumb: TTyBreadcrumb;
     QuickSearch: TTyEdit;
     QuickSearchButton: TTyGlyphButton;
+    BellButton: TTyGlyphButton;
+    BellBadge: TTyBadge;
     WorkspacePages: TTyPageControl;
     OverviewPage: TTyTabSheet;
     OverviewArea: TTyPanel;
@@ -225,6 +227,9 @@ type
     FlowsPage: TTyTabSheet;
     PendingPage: TTyTabSheet;
     CompletedPage: TTyTabSheet;
+    NewRequestPage: TTyTabSheet;
+    RequestsPage: TTyTabSheet;
+    AlertsPage: TTyTabSheet;
     ActionIcons: TTyLucideIconFont;
     NavIcons: TTyLucideImageList;
     BrandIcons: TTyLucideImageList;
@@ -273,11 +278,13 @@ type
     procedure ImportUsers(Sender: TObject);
     procedure ExportUsers(Sender: TObject);
     procedure RefreshUsers(Sender: TObject);
+    procedure OpenAlerts(Sender: TObject);
   private
     FPages: array[TAdminPage] of TTyTabSheet;
     FMounted: array[TAdminPage] of Boolean;
     FManagement: TManagementCatalogs;
     FManagementFrames: array[TManagementPage] of TAdminManagementFrame;
+    FNewRequest: TAdminNewRequestForm;
     FUserFilters: TUserFilters;
     FEntryDepartmentIDs: TRowIndexes;
     FMemberIndexes, FCandidateIndexes: TRowIndexes;
@@ -300,6 +307,9 @@ type
     procedure OpenPage(APage: TAdminPage);
     procedure MountPage(APage: TAdminPage);
     procedure OpenStorageSettings(Sender: TObject);
+    procedure HideStrayPopovers;
+    procedure OpenNewRequest(Sender: TObject);
+    procedure OpenRequests(Sender: TObject);
     procedure ManagementChanged(Sender: TObject);
     procedure RebuildDepartmentTree;
     procedure ResetUserFilters;
@@ -326,7 +336,8 @@ implementation
 
 uses
   Math, SysUtils, DateUtils, Graphics, Dialogs, LCLType, LazUTF8, CSVDocument,
-  admin_confirm_dialog, admin_operations, tyControls.Dialogs.FileDialog,
+  admin_confirm_dialog, admin_operations, admin_requests_data, admin_requests, admin_alerts,
+  tyControls.Dialogs.FileDialog, tyControls.Popover,
   tyControls.Types, modern_design_theme, tyControls.StyleModel, tyControls.FontUnits;
 
 {$R *.lfm}
@@ -340,7 +351,7 @@ const
   UserCSVColumns: array[0..7] of string = ('account', 'name', 'email', 'phone',
     'department_id', 'role_id', 'enabled', 'created_on');
   EnglishPages: array[TAdminPage] of string = (
-    'Analytics', 'Users', 'Roles', 'Menus', 'Departments', 'Positions', 'Dictionaries', 'Parameters', 'Announcements', 'Operation logs', 'Login logs', 'Files', 'Storage settings', 'Clients', 'Online users', 'Scheduled jobs', 'Cache monitoring', 'Server monitoring', 'Code generation', 'API docs', 'Definitions', 'Pending', 'Completed');
+    'Analytics', 'Users', 'Roles', 'Menus', 'Departments', 'Positions', 'Dictionaries', 'Parameters', 'Announcements', 'Operation logs', 'Login logs', 'Files', 'Storage settings', 'Clients', 'Online users', 'Scheduled jobs', 'Cache monitoring', 'Server monitoring', 'Code generation', 'API docs', 'Definitions', 'Pending', 'Completed', 'New request', 'My requests', 'Alerts');
   ColSelect = 0;
   ColIdentity = 1;
   ColRoleOrScope = 2;
@@ -544,6 +555,7 @@ begin
   ActiveIcons.GlyphColor := Theme.Model.ResolveColorToken('--admin-teal-ink', TyRGB(8, 120, 99));
   OrdersIcons.GlyphColor := Theme.Model.ResolveColorToken('--admin-violet-ink', TyRGB(112, 78, 185));
   RevenueIcons.GlyphColor := Theme.Model.ResolveColorToken('--admin-amber-ink', TyRGB(158, 95, 12));
+  if Assigned(FNewRequest) then FNewRequest.ApplyAppearance;
   ApplyChromeTheme(Theme);
 end;
 
@@ -710,9 +722,25 @@ procedure TAdminMainForm.MountPage(APage: TAdminPage);
 var
   Frame: TAdminManagementFrame;
   Kind: TAdminOpsPage;
+  Book: TAdminRequestBook;
 begin
   if FMounted[APage] or (APage in [apOverview, apUsers, apRoles]) then Exit;
-  if APage in [Low(TManagementPage)..High(TManagementPage)] then
+  if APage in [apNewRequest, apRequests] then
+  begin
+    { Both request pages share one book; it reads the live department and user lists. }
+    Book := RequestBook(Self);
+    Book.Bind(@FManagement[apDepartments], @FData[apUsers]);
+    if APage = apNewRequest then
+    begin
+      FNewRequest := MountNewRequest(Self, Book, FPages[APage], Self);
+      FNewRequest.OnOpenRequests := @OpenRequests;
+    end
+    else
+      MountRequests(Self, Book, FPages[APage], Self).OnNewRequest := @OpenNewRequest;
+  end
+  else if APage = apAlerts then
+    MountAlerts(Self, FPages[APage], Self)
+  else if APage in [Low(TManagementPage)..High(TManagementPage)] then
   begin
     Frame := TAdminManagementFrame.Create(FPages[APage]);
     try
@@ -752,6 +780,45 @@ begin
   OpenPage(apStorage);
 end;
 
+procedure TAdminMainForm.HideStrayPopovers;
+var
+  FormIndex, Index: Integer;
+  Page: TComponent;
+  Popover: TTyPopover;
+begin
+  { A pop-over belongs to its page. One that waits for an answer stays up when the user
+    clicks elsewhere on the page, but not once the page itself is gone. }
+  for FormIndex := 0 to ComponentCount - 1 do
+    if Components[FormIndex] is TCustomForm then
+    begin
+      Page := Components[FormIndex];
+      for Index := 0 to Page.ComponentCount - 1 do
+        if Page.Components[Index] is TTyPopover then
+        begin
+          Popover := TTyPopover(Page.Components[Index]);
+          if Popover.Showing and (Popover.Target <> nil) and not Popover.Target.IsVisible then
+            Popover.Hide;
+        end;
+    end;
+end;
+
+procedure TAdminMainForm.OpenNewRequest(Sender: TObject);
+begin
+  OpenPage(apNewRequest);
+end;
+
+procedure TAdminMainForm.OpenRequests(Sender: TObject);
+begin
+  OpenPage(apRequests);
+end;
+
+procedure TAdminMainForm.OpenAlerts(Sender: TObject);
+begin
+  { Opening the alerts marks the notifications read. }
+  BellBadge.Value := 0;
+  OpenPage(apAlerts);
+end;
+
 procedure TAdminMainForm.ManagementChanged(Sender: TObject);
 var
   I: Integer;
@@ -784,6 +851,7 @@ var
   GroupIndex, ItemIndex, OpenCount, ActiveGroup, ActiveItem: Integer;
 begin
   if not FReady or (WorkspacePages.ActivePage = nil) then Exit;
+  HideStrayPopovers;
   OpenCount := 0;
   for Page := Low(TAdminPage) to High(TAdminPage) do
     if FPages[Page].TabVisible then Inc(OpenCount);
