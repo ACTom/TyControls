@@ -57,6 +57,7 @@ end;
 | `ShowGroupSubtotals` | 分组行上按列显示小计(默认开)。哪些列有小计,看列的汇总方式,和汇总带用同一份设置。见下面《分组与汇总》 |
 | `GroupFooters` | 每组末尾加不加一行组尾,把小计写在各自的列下面:`gfNone`(默认,不加)/ `gfWhenExpanded` / `gfAlways`。见下面《分组与汇总》 |
 | `GroupRowFormat` | 分组行标题的格式串,默认 `'%s  (%d)'`。见下面《分组与汇总》 |
+| `HideGroupedColumns` | 分组期间把被分组的列收起来(默认关),列的 `Visible` 不变。见下面《分组与汇总》 |
 | `TreeColumn` / `TreeIndent` | 画成树的那一列(默认 -1,不画)和每级缩进(默认 16)。只有 `TTyStringGrid` 有。见下面《树形列》 |
 | `TreeFilterMode` | 有树形列时筛选显示哪些行,默认 `tfmWithAncestors`(连同祖先)。见下面《树形列》 |
 | `ShowFilterButtons` | 列头上显示筛选漏斗,点开是带搜索框与逐值计数的下拉 |
@@ -709,6 +710,9 @@ TTyGridColumn(Grid.Header.Columns.Items[colAmount]).AggregateFormat := '#,##0.00
   中间空着的数不算一层(0 和 2 是两层),相同的按列序。`GroupByColumns` 是写这两个列属性的快捷方法:给的列依次写
   0、1、2……,其余的列写 -1,`GroupDirection` 不动;它照旧忘掉所有折叠的组。
 - 每一级的组按自己那一列的 `GroupDirection` 排。点列头排序只排组里面的行,不改变组的顺序。
+- `HideGroupedColumns := True`:按哪一列分组,那一列就从表里收起来(不画、点不到、光标和键盘跳过它、
+  `AutoFillColumns` 把它的宽度分给别的列、只导可见列时不导它),取消分组后回来。它的 `Visible` 不改,
+  所以保存版式、保存窗体时还是用户原来设的样子。
 - 分组后行先按分组列排在一起(外层在前),组内按用户的排序键排。
 - 分组键文字相同的行是一组。`SortIgnoreCase` 开着(默认)时不分大小写,组的标题用这一组遇到的第一个键。
 - `OnGetGroupKey` 换掉分组键,比如日期按月、名字按首字母、金额按区间分。每次重排时,每一行、每个分组列各问一次,
@@ -786,6 +790,7 @@ end;
 | `GroupRowFormat` | `string` | `'%s  (%d)'` | 分组行标题 |
 | `ShowGroupSubtotals` | `Boolean` | `True` | 分组行上画小计 |
 | `GroupFooters` | `gfNone` / `gfWhenExpanded` / `gfAlways` | `gfNone` | 组尾行 |
+| `HideGroupedColumns` | `Boolean` | `False` | 分组期间收起被分组的列,`Visible` 不变 |
 | 列的 `GroupIndex` | `Integer` | `-1` | 按这一列分组的层级,-1 不分组 |
 | 列的 `GroupDirection` | `sdAscending` / `sdDescending` | `sdAscending` | 这一级各组的顺序 |
 | 列的 `Aggregate` | `TTyGridAggregate` | `gagNone` | 这一列的汇总方式 |

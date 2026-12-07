@@ -68,6 +68,9 @@ type
 
   { The width a new column starts at, asked of the owner (#127); <= 0 = TTyColumn's own. }
   TTyColumnWidthQuery = function: Integer of object;
+  TTyColumn = class;    { forward }
+  { #344: does the owner keep AColumn out of the layout although it is Visible? }
+  TTyColumnHiddenQuery = function(AColumn: TTyColumn): Boolean of object;
 
   { Header option flags (mirrors VTV's TVTHeaderOption subset) }
   TTyHeaderOption = (
@@ -230,6 +233,7 @@ type
       first-column add hook can reach the header's MainColumn. }
     FOwnerHeader: TTyCustomHeader;
     FNewColumnWidth: TTyColumnWidthQuery;
+    FColumnHidden: TTyColumnHiddenQuery;
 
     procedure RebuildPositionMap;
     { #152: the Width and Position written while the collection updated. }
@@ -253,6 +257,12 @@ type
       DefaultColWidth, as LCL's columns follow the grid's (grids.pas GetDefaultWidth). Not
       asked of columns a form file is reading in: the grid answers 0 then. }
     property NewColumnWidth: TTyColumnWidthQuery read FNewColumnWidth write FNewColumnWidth;
+    { #344: the one hook an owner has into which columns are laid out: a Visible column it
+      answers True for is left out like a hidden one (its Visible is not touched). The grid
+      hides the columns it groups by while HideGroupedColumns is on. }
+    property ColumnHidden: TTyColumnHiddenQuery read FColumnHidden write FColumnHidden;
+    { #344: AColumn takes part in the layout -- Visible, and not kept out by ColumnHidden. }
+    function  Shown(AColumn: TTyColumn): Boolean;
 
     { Typed collection surface, matching TGridColumns (grids.pas:661 `function Add:
       TGridColumn`, :670 `property Items[Index]: TGridColumn ... default`).
@@ -1111,7 +1121,7 @@ begin
     colIndex := FPositionToIndex[i];
     if (colIndex < 0) or (colIndex >= Count) then Continue;
     col := Items[colIndex] as TTyColumn;
-    if coVisible in col.FOptions then
+    if Shown(col) then
     begin
       col.FLeft := running;
       Inc(running, col.FWidth);
@@ -1133,9 +1143,15 @@ begin
     colIndex := FPositionToIndex[i];
     if (colIndex < 0) or (colIndex >= Count) then Continue;
     col := Items[colIndex] as TTyColumn;
-    if coVisible in col.FOptions then
+    if Shown(col) then
       Inc(Result, col.FWidth);
   end;
+end;
+
+function TTyColumns.Shown(AColumn: TTyColumn): Boolean;
+begin
+  Result := (AColumn <> nil) and (coVisible in AColumn.FOptions);
+  if Result and Assigned(FColumnHidden) then Result := not FColumnHidden(AColumn);
 end;
 
 function TTyCustomHeader.IsHeightStored: Boolean;
@@ -1275,7 +1291,7 @@ begin
     colIndex := FPositionToIndex[i];
     if (colIndex < 0) or (colIndex >= Count) then Continue;
     col := Items[colIndex] as TTyColumn;
-    if not (coVisible in col.FOptions) then Continue;
+    if not Shown(col) then Continue;
 
     span := col.Span(AAxis);
 
@@ -1329,7 +1345,7 @@ begin
     colIndex := FPositionToIndex[i];
     if (colIndex < 0) or (colIndex >= Count) then Continue;
     col := Items[colIndex] as TTyColumn;
-    if not (coVisible in col.FOptions) then Continue;
+    if not Shown(col) then Continue;
     if not (coResizable in col.FOptions) then Continue;
 
     { The grip is the span's TRAILING edge -- read off the same span the body hit test
@@ -1380,7 +1396,7 @@ begin
     colIndex := FPositionToIndex[i];
     if (colIndex < 0) or (colIndex >= Count) then Continue;
     col := Items[colIndex] as TTyColumn;
-    if not (coVisible in col.FOptions) then Continue;
+    if not Shown(col) then Continue;
     if colIndex = AAutoSizeIndex then Continue;
     Inc(others, col.FWidth);
   end;
@@ -1424,7 +1440,7 @@ begin
     colIndex := FPositionToIndex[i];
     if (colIndex < 0) or (colIndex >= Count) then Continue;
     col := Items[colIndex] as TTyColumn;
-    if not (coVisible in col.FOptions) then Continue;
+    if not Shown(col) then Continue;
     if not (coAutoSpring in col.FOptions) then Continue;
     springCols[springCount] := colIndex;
     Inc(springCount);
@@ -1479,7 +1495,7 @@ begin
   for i := 0 to Count - 1 do
   begin
     col := Items[i];
-    if not (coVisible in col.FOptions) then Continue;
+    if not Shown(col) then Continue;
     if col.FSizePriority <= 0 then
     begin
       Dec(budget, col.FWidth);

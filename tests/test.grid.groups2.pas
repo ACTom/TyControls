@@ -58,6 +58,14 @@ type
     procedure TestColumnsClearedStraightUngroup;
     procedure TestAssignCarriesTheGrouping;
     procedure TestADirectionChangeKeepsTheCollapsedGroups;
+    { --- #344: HideGroupedColumns --- }
+    procedure TestHideGroupedColumnsStreams;
+    procedure TestAGroupedColumnLeavesTheLayoutWhileGrouped;
+    procedure TestItsVisibleIsNeverWritten;
+    procedure TestTheCursorNeverLandsInAHiddenGroupedColumn;
+    procedure TestTheSavedLayoutKeepsTheUsersVisible;
+    procedure TestExportOfVisibleColumnsLeavesItOut;
+    procedure TestAutoFillGivesItsWidthToTheOthers;
   end;
 
 implementation
@@ -472,6 +480,158 @@ begin
   G.CollapseGroup(0);
   Col(G, 0).GroupDirection := sdDescending;
   AssertEquals('B first, A still collapsed', '0:B #1 #3 0:A ', Shown(G));
+end;
+
+{ ==== #344: HideGroupedColumns ==== }
+
+{ Red if HideGroupedColumns is written at its default, or not published (not read back). }
+procedure TTyGridGroups2Test.TestHideGroupedColumnsStreams;
+var
+  Src, Dst: TGroup2HostForm;
+  MS: TMemoryStream;
+  Txt: TStringStream;
+begin
+  Src := TGroup2HostForm.CreateNew(nil);
+  Dst := TGroup2HostForm.CreateNew(nil);
+  MS := TMemoryStream.Create;
+  Txt := TStringStream.Create('');
+  try
+    Src.Name := 'Group2Host3';
+    Src.Grid := TTyStringGrid.Create(Src);
+    Src.Grid.Name := 'Grid';
+    Src.Grid.Parent := Src;
+    AssertFalse('off by default', Src.Grid.HideGroupedColumns);
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    ObjectBinaryToText(MS, Txt);
+    AssertEquals('the default is not written', 0, Pos('HideGroupedColumns', Txt.DataString));
+    Src.Grid.HideGroupedColumns := True;
+    MS.Clear;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    AssertTrue('read back', (Dst.FindComponent('Grid') as TTyStringGrid).HideGroupedColumns);
+  finally
+    Txt.Free;
+    MS.Free;
+    Dst.Free;
+    Src.Free;
+  end;
+end;
+
+{ Red if a grouped column keeps its place while HideGroupedColumns is on (width, hit), or does
+  not come back when ungrouped or when the property is turned off. }
+procedure TTyGridGroups2Test.TestAGroupedColumnLeavesTheLayoutWhileGrouped;
+var
+  G: TGroup2Grid;
+  left1, y: Integer;
+begin
+  G := NewRegionGrid;
+  G.HideGroupedColumns := True;
+  left1 := G.ColLeft(1);
+  AssertEquals('not grouped: shown', G.Scale(80), G.ColWidth(1));
+  G.GroupByColumn(1);
+  AssertEquals('grouped: no width', 0, G.ColWidth(1));
+  AssertTrue('hidden', G.IsHiddenColumn(1));
+  AssertEquals('column 2 stands where it stood', left1, G.ColLeft(2));
+  y := G.RowRectAt(1).Top + 3;
+  AssertEquals('a click there is on column 2', 2, G.HitAt(left1 + 5, y).Col);
+  G.HideGroupedColumns := False;
+  AssertEquals('turned off: back', G.Scale(80), G.ColWidth(1));
+  AssertFalse('not hidden', G.IsHiddenColumn(1));
+  G.HideGroupedColumns := True;
+  AssertEquals('on again: gone', 0, G.ColWidth(1));
+  G.UngroupRows;
+  AssertEquals('ungrouped: back', G.Scale(80), G.ColWidth(1));
+  AssertEquals('column 2 after it again', left1 + G.Scale(80), G.ColLeft(2));
+end;
+
+{ Red if hiding a grouped column writes its Visible (or coVisible), so that ungrouping, the form
+  or the layout loses what the user set. }
+procedure TTyGridGroups2Test.TestItsVisibleIsNeverWritten;
+var
+  G: TGroup2Grid;
+begin
+  G := NewRegionGrid;
+  G.HideGroupedColumns := True;
+  G.GroupByColumn(1);
+  AssertTrue('Visible stays True', Col(G, 1).Visible);
+  AssertTrue('coVisible stays', coVisible in Col(G, 1).Options);
+  G.HideColumn(1);                       { the user hides it as well }
+  G.UngroupRows;
+  AssertFalse('the user''s Visible is kept', Col(G, 1).Visible);
+  AssertEquals('so it stays hidden', 0, G.ColWidth(1));
+  G.ShowColumn(1);
+  AssertEquals('and comes back when shown', G.Scale(80), G.ColWidth(1));
+end;
+
+{ Red if the cursor can stand in, or move into, a grouped column hidden by HideGroupedColumns. }
+procedure TTyGridGroups2Test.TestTheCursorNeverLandsInAHiddenGroupedColumn;
+var
+  G: TGroup2Grid;
+begin
+  G := NewRegionGrid;
+  G.Col := 1;
+  G.HideGroupedColumns := True;
+  G.GroupByColumn(1);
+  AssertFalse('moved off the column that went', G.Col = 1);
+  G.Col := 0;
+  G.KeyWith(VK_RIGHT, []);
+  AssertEquals('Right steps over it', 2, G.Col);
+  G.KeyWith(VK_LEFT, []);
+  AssertEquals('Left steps over it', 0, G.Col);
+  G.Col := 1;
+  AssertFalse('nor can code put it there', G.Col = 1);
+end;
+
+{ Red if the saved layout records the grouped column as hidden (the user's Visible lost on the
+  next load). }
+procedure TTyGridGroups2Test.TestTheSavedLayoutKeepsTheUsersVisible;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewRegionGrid;
+  G.HideGroupedColumns := True;
+  G.GroupByColumn(1);
+  G.HideColumn(3);
+  s := G.SaveLayoutToString;
+  H := NewRegionGrid;
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  AssertTrue('the grouped column was visible for the user', Col(H, 1).Visible);
+  AssertFalse('the column the user hid is hidden', Col(H, 3).Visible);
+end;
+
+{ Red if the export of the visible columns still writes a grouped column HideGroupedColumns
+  hides. }
+procedure TTyGridGroups2Test.TestExportOfVisibleColumnsLeavesItOut;
+var
+  G: TGroup2Grid;
+  csv: string;
+begin
+  G := NewRegionGrid;
+  G.HideGroupedColumns := True;
+  G.GroupByColumn(0);
+  csv := G.SaveToCSVText(',', -1, -1, -1, -1, False, True);
+  AssertEquals('no key column in the visible export', 0, Pos('A', csv));
+  csv := G.SaveToCSVText(',', -1, -1, -1, -1, False, False);
+  AssertTrue('the full export still has it', Pos('A', csv) > 0);
+end;
+
+{ Red if AutoFillColumns still counts the hidden grouped column (it keeps part of the width and
+  the others do not fill the view). }
+procedure TTyGridGroups2Test.TestAutoFillGivesItsWidthToTheOthers;
+var
+  G: TGroup2Grid;
+  before: Integer;
+begin
+  G := NewRegionGrid;
+  G.AutoFillColumns := True;
+  G.HideGroupedColumns := True;
+  before := G.ColWidth(0);
+  G.GroupByColumn(1);
+  AssertTrue('the shown columns are wider', G.ColWidth(0) > before);
+  AssertTrue('and fill the view', G.ColWidth(0) + G.ColWidth(2) + G.ColWidth(3) >= 4 * before - 3);
 end;
 
 initialization

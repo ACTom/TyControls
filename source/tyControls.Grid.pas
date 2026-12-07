@@ -1385,6 +1385,13 @@ type
     { 网格自己的列类;列还没建时返回 nil。 }
     function  GridColumn(ACol: Integer): TTyGridColumn;
   protected
+    { #344: does the grid keep this Visible column out of the layout? The default keeps
+      none. Wired to Header.Columns.ColumnHidden, so the column model's own layout (auto
+      fill, auto size, spring, hit) leaves it out as well. A change of the answer is the
+      descendant's to announce (ColumnsShownChanged). }
+    function  ColumnKeptOut(AColumn: TTyColumn): Boolean; virtual;
+    { #344: the columns ColumnKeptOut keeps out have changed: lay the columns out again. }
+    procedure ColumnsShownChanged;
     { #114: what AutoSize asks for -- see the body. }
     procedure CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
       WithThemeSpace: Boolean); override;
@@ -1394,7 +1401,12 @@ type
       自己去记集合运算。隐藏列不占宽度、不被绘制、光标也不会停上去。 }
     procedure HideColumn(ACol: Integer);
     procedure ShowColumn(ACol: Integer);
+    { #344: True also for a column the grid keeps out of the layout itself although its
+      Visible is on (a grouped column under TTyStringGrid.HideGroupedColumns). }
     function  IsHiddenColumn(ACol: Integer): Boolean;
+    { #344: the column takes part in the layout: Visible, and not kept out (ColumnKeptOut).
+      Laying out, painting, hitting, the cursor and the visible-only export all ask this. }
+    function  ColumnShown(ACol: Integer): Boolean;
     { 从 AFrom 起沿 AStep(+1 = 往阅读终点那头)**按屏幕次序**找第一个**可见**列;
       找不到就原样返回。 }
     function  NextVisibleCol(AFrom, AStep: Integer): Integer;
@@ -2676,6 +2688,7 @@ type
     FOnFillCells: TTyGridFillEvent;
     FShowFilterButtons: Boolean;
     FShowGroupSubtotals: Boolean;
+    FHideGroupedColumns: Boolean;    { #344 }
     FSelectionMode: TTyGridSelectionMode;
     FGroups: array of TTyGridGroupInfo;
     { #274: footer rows. A footer sits in FOrder as -(Length(FGroups) + group + 1), after
@@ -3201,6 +3214,9 @@ type
     function  RowLineGap(APos: Integer; const M: TTyGridMetrics;
       out AFrom, ATo: Integer): Boolean; override;
     procedure SetGroupFooters(AValue: TTyGridGroupFooters);
+    procedure SetHideGroupedColumns(AValue: Boolean);
+    { #344: a grouped column is kept out of the layout while HideGroupedColumns is on. }
+    function  ColumnKeptOut(AColumn: TTyColumn): Boolean; override;
     procedure SetOnGetGroupKey(AValue: TTyGridGroupKeyEvent);
     { #274: whether a gagCustom column has an aggregate at all depends on it }
     procedure SetOnAggregate(AValue: TTyGridAggregateEvent);
@@ -4117,6 +4133,12 @@ type
       the inner ones first. gfNone (the default) is the grid as it always was. }
     property GroupFooters: TTyGridGroupFooters
       read FGroupFooters write SetGroupFooters default gfNone;
+    { #344: a column the rows are grouped by leaves the columns while it is grouped by -- not
+      painted, not hit, passed over by the cursor, left out of the visible-only export -- and
+      comes back when it is ungrouped. Its Visible is never written, so a saved layout or form
+      keeps what the user set. }
+    property HideGroupedColumns: Boolean
+      read FHideGroupedColumns write SetHideGroupedColumns default False;
     { 撤销栈最多留多少条;超出丢最老的。0 = 不记录(彻底关掉撤销)。 }
     property UndoLimit: Integer read FUndoLimit write SetUndoLimit default 100;
     { 排序是只换显示序,还是像 Excel 那样真的换数据。见 TTyGridSortMode。 }
@@ -4319,6 +4341,7 @@ type
     property FilterRowHeight;
     property ShowGroupSubtotals;
     property GroupFooters;
+    property HideGroupedColumns;
     property UndoLimit;
     property SortMode;
     property OnFillCells;
@@ -5141,6 +5164,7 @@ begin
   FHeader.Host := Self;
   TTyGridHeader(FHeader).FGrid := Self;   { #169 }
   FHeader.Columns.NewColumnWidth := @NewColumnWidth;   { #127 }
+  FHeader.Columns.ColumnHidden := @ColumnKeptOut;      { #344 }
   FHeader.OnChange := @HeaderChanged;
   FRowCount := 0;
   FDefaultRowHeight := 22;              { fallback; unused while FDefaultRowHeightExplicit=False }
@@ -5504,7 +5528,7 @@ begin
   for i := 0 to n - 1 do
   begin
     c := TTyColumn(FHeader.Columns.Items[i]);
-    if coVisible in c.Options then
+    if FHeader.Columns.Shown(c) then   { #344 }
       Inc(logical, c.Width);
   end;
 
@@ -6110,7 +6134,7 @@ begin
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
     c := TTyColumn(FHeader.Columns.Items[i]);
-    if coVisible in c.Options then Inc(logical, c.Width);
+    if FHeader.Columns.Shown(c) then Inc(logical, c.Width);   { #344 }
   end;
   Result := ScaleI(logical);
 end;
@@ -7163,7 +7187,26 @@ function TTyCustomGrid.IsHiddenColumn(ACol: Integer): Boolean;
 begin
   Result := False;
   if (ACol < 0) or (ACol >= FHeader.Columns.Count) then Exit;
-  Result := not (coVisible in TTyColumn(FHeader.Columns.Items[ACol]).Options);
+  Result := not ColumnShown(ACol);
+end;
+
+function TTyCustomGrid.ColumnShown(ACol: Integer): Boolean;
+begin
+  Result := (ACol >= 0) and (ACol < FHeader.Columns.Count)
+    and FHeader.Columns.Shown(FHeader.Columns.Items[ACol]);
+end;
+
+function TTyCustomGrid.ColumnKeptOut(AColumn: TTyColumn): Boolean;
+begin
+  Result := False;
+end;
+
+procedure TTyCustomGrid.ColumnsShownChanged;
+begin
+  InvalidateColumnCache;
+  FHeader.Columns.UpdatePositions;
+  UpdateScrollBars;     { the auto fill and the horizontal range follow the columns shown }
+  Invalidate;
 end;
 
 function TTyCustomGrid.NextVisibleCol(AFrom, AStep: Integer): Integer;
@@ -7365,7 +7408,7 @@ begin
     for i := 0 to FHeader.Columns.Count - 1 do
     begin
       col := TTyColumn(FHeader.Columns.Items[i]);
-      if not (coVisible in col.Options) then Continue;
+      if not FHeader.Columns.Shown(col) then Continue;   { #344 }
       if col.Text = '' then Continue;
       sz := bmp.TextSize(col.Text);
       if sz.cy <= 0 then Continue;
@@ -7870,8 +7913,9 @@ begin
       CellRect 本来就有 `w <= 0 then Exit` 的空矩形出口,于是渲染那几个
       没有 coVisible 守卫的循环(选区底色、勾选框/进度条/评分/色块)
       会自动变对 —— 不必去每个循环里补守卫,那样迟早漏一个。
-      从前这里记的是整宽,于是隐藏列拿到一个**压在下一个可见列位置上**的矩形。 }
-    if coVisible in c.Options then
+      从前这里记的是整宽,于是隐藏列拿到一个**压在下一个可见列位置上**的矩形。
+      #344: a column the grid keeps out (ColumnKeptOut) is hidden here alike. }
+    if FHeader.Columns.Shown(c) then
     begin
       FColWidthPx[i] := ScaleI(c.Width);
       Inc(logical, c.Width);
@@ -8072,7 +8116,7 @@ begin
     所以重叠处必须让固定列赢 —— 与绘制顺序保持一致。 }
   for i := FHeader.Columns.Count - 1 downto 0 do
   begin
-    if not (coVisible in TTyColumn(FHeader.Columns.Items[i]).Options) then Continue;
+    if not ColumnShown(i) then Continue;   { #344 }
     l := ColumnLeftPx(i);
     w := ColumnWidthPx(i);
     if (w > 0) and (AX >= l) and (AX < l + w) then
@@ -8229,7 +8273,7 @@ begin
   for p := FFixedCols to FHeader.Columns.Count - 1 do
   begin
     i := ColumnAtPlace(p);
-    if not (coVisible in FHeader.Columns.Items[i].Options) then Continue;
+    if not ColumnShown(i) then Continue;   { #344 }
     l := ColumnLeftPx(i);
     w := ColumnWidthPx(i);
     if ToReadingRect(Rect(l, 0, l + w, 0)).Right > frozen then Exit(i);
@@ -8302,7 +8346,7 @@ begin
   right := ViewportW;
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
-    if not (coVisible in FHeader.Columns.Items[i].Options) then Continue;
+    if not ColumnShown(i) then Continue;   { #344 }
     l := ColumnLeftPx(i);
     w := ColumnWidthPx(i);
     if w <= 0 then Continue;
@@ -8602,7 +8646,7 @@ var
     for j := 0 to FHeader.Columns.Count - 1 do
     begin
       c := TTyColumn(FHeader.Columns.Items[j]);
-      if not (coVisible in c.Options) then Continue;
+      if not FHeader.Columns.Shown(c) then Continue;   { #344 }
       if SameMergedCell(j, DisplayToData(row), j, DisplayToData(row + 1)) then Continue;
       cx := ColumnLeftPx(j);
       PutRule(P, Rect(cx, r.Bottom - 1 - hHalf, cx + ColumnWidthPx(j), r.Bottom - 1 - hHalf + hw),
@@ -8642,7 +8686,7 @@ begin
     x1 := 0;
     for i := 0 to FHeader.Columns.Count - 1 do
     begin
-      if not (coVisible in TTyColumn(FHeader.Columns.Items[i]).Options) then Continue;
+      if not ColumnShown(i) then Continue;   { #344 }
       l := ColumnLeftPx(i);
       if l < x0 then x0 := l;
       if l + ColumnWidthPx(i) > x1 then x1 := l + ColumnWidthPx(i);
@@ -8698,7 +8742,7 @@ begin
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
     col := TTyColumn(FHeader.Columns.Items[i]);
-    if not (coVisible in col.Options) then Continue;
+    if not FHeader.Columns.Shown(col) then Continue;   { #344 }
     x := ColumnLeftPx(i) + ColumnWidthPx(i);
     if (x <= 0) or (x > M.ClientW) then Continue;
     { the edge of a frozen band keeps its line across every row }
@@ -8821,7 +8865,7 @@ begin
   tol := ScaleI(4);
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
-    if not (coVisible in TTyColumn(FHeader.Columns.Items[i]).Options) then Continue;
+    if not ColumnShown(i) then Continue;   { #344 }
     { #155:coResizable 关掉的列,分隔线不认 —— 从前照样能拖宽。 }
     if not (coResizable in TTyColumn(FHeader.Columns.Items[i]).Options) then Continue;
     { goFixedColSizing:关掉时冻结列的分隔线不认。判据与 ClipColToBody
@@ -9264,7 +9308,7 @@ begin
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
     col := FHeader.Columns.Items[i];
-    if not (coVisible in col.Options) then Continue;
+    if not FHeader.Columns.Shown(col) then Continue;   { #344 }
     l := ColumnLeftPx(i);
     w := ColumnWidthPx(i);
     if (w <= 0) or (l >= M.ClientW) or (l + w <= 0) then Continue;
@@ -10009,7 +10053,7 @@ begin
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
     col := TTyColumn(FHeader.Columns.Items[i]);
-    if not (coVisible in col.Options) then Continue;
+    if not FHeader.Columns.Shown(col) then Continue;   { #344 }
     l := ColumnLeftPx(i);
     w := ColumnWidthPx(i);
     if w <= 0 then Continue;
@@ -10108,7 +10152,7 @@ begin
     for i := 0 to FHeader.Columns.Count - 1 do
     begin
       col := TTyColumn(FHeader.Columns.Items[i]);
-      if not (coVisible in col.Options) then Continue;
+      if not FHeader.Columns.Shown(col) then Continue;   { #344 }
       dataRow := DisplayToData(row);
       { 分组行不是数据行(它的"数据行号"是负数),它有自己的渲染路径。
         不挡的话宿主的钩子每帧都会收到 ARow = -1, -2 …,
@@ -10162,7 +10206,7 @@ begin
     for i := 0 to FHeader.Columns.Count - 1 do
     begin
       col := TTyColumn(FHeader.Columns.Items[i]);
-      if not (coVisible in col.Options) then Continue;
+      if not FHeader.Columns.Shown(col) then Continue;   { #344 }
 
       dataRow := DisplayToData(row);
       if dataRow < 0 then Continue;     { 分组行:见 RenderCellBorders 里的说明 }
@@ -10699,7 +10743,7 @@ begin
     for colIdx := 0 to Header.Columns.Count - 1 do
     begin
       col := TTyColumn(Header.Columns.Items[colIdx]);
-      if not (coVisible in col.Options) then Continue;
+      if not FHeader.Columns.Shown(col) then Continue;   { #344 }
 
       { 可见矩形为空 = 完全被冻结带盖住或滚出视口 → 连问都不必问宿主。 }
       dataRow := DisplayToData(row);
@@ -16948,7 +16992,7 @@ begin
 
     for colIdx := 0 to Header.Columns.Count - 1 do
     begin
-      if not (coVisible in TTyColumn(Header.Columns.Items[colIdx]).Options) then Continue;
+      if not ColumnShown(colIdx) then Continue;   { #344 }
       txt := GetCellText(colIdx, ARow);
       if txt = '' then Continue;
 
@@ -17190,6 +17234,28 @@ begin
   Invalidate;
 end;
 
+procedure TTyCustomStringGrid.SetHideGroupedColumns(AValue: Boolean);
+begin
+  if FHideGroupedColumns = AValue then Exit;
+  FHideGroupedColumns := AValue;
+  if Length(FGroupCols) = 0 then Exit;
+  ColumnsShownChanged;
+  if not (csLoading in ComponentState) then KeepCursorOffHiddenColumn;
+end;
+
+function TTyCustomStringGrid.ColumnKeptOut(AColumn: TTyColumn): Boolean;
+var
+  i, c: Integer;
+begin
+  Result := False;
+  if not FHideGroupedColumns or (AColumn = nil) then Exit;
+  { FGroupCols as it stands -- not GroupColsNow: this is asked while the columns are laid
+    out, and a regrouping from in here would drop the layout being built }
+  c := AColumn.Index;
+  for i := 0 to High(FGroupCols) do
+    if FGroupCols[i] = c then Exit(True);
+end;
+
 function TTyCustomStringGrid.GroupCaption(AGroupIndex: Integer): string;
 var
   covered: TBooleanDynArray;
@@ -17328,7 +17394,7 @@ begin
     for i := 0 to Header.Columns.Count - 1 do
     begin
       if ACovered[i] then Continue;
-      if not (coVisible in TTyColumn(Header.Columns.Items[i]).Options) then Continue;
+      if not ColumnShown(i) then Continue;   { #344 }
       if GroupFooterText(AGroupIndex, i) = '' then Continue;
       if gen <> FGroupsGen then Exit;
       l := ColumnLeftPx(i);
@@ -17389,7 +17455,7 @@ begin
     c := ColumnAtPlace(p);
     if (c < 0) or (c >= Header.Columns.Count) then Continue;
     { #282: a hidden column's subtotal is not drawn, so it is not joined either }
-    if not (coVisible in TTyColumn(Header.Columns.Items[c]).Options) then Continue;
+    if not ColumnShown(c) then Continue;   { #344 }
     if (Length(AOnly) > 0) and ((c > High(AOnly)) or not AOnly[c]) then Continue;
     txt := GroupFooterText(AGroupIndex, c);
     if gen <> FGroupsGen then Exit;      { #276: a host regrouped: the index is stale }
@@ -17790,7 +17856,7 @@ begin
   for i := 0 to Header.Columns.Count - 1 do
   begin
     cRef := TTyColumn(Header.Columns.Items[i]);
-    if not (coVisible in cRef.Options) then Continue;
+    if not Header.Columns.Shown(cRef) then Continue;   { #344 }
     if (i <= High(ASkip)) and ASkip[i] then Continue;   { #273: in the caption instead }
     txt := GroupFooterText(AGroupIndex, i);
     if gen <> FGroupsGen then Exit;      { #276: a host regrouped: the index is stale }
@@ -18345,7 +18411,7 @@ begin
   for i := 0 to Header.Columns.Count - 1 do
   begin
     cRef := TTyColumn(Header.Columns.Items[i]);
-    if not (coVisible in cRef.Options) then Continue;
+    if not Header.Columns.Shown(cRef) then Continue;   { #344 }
     txt := FooterText(i);
     if txt = '' then Continue;
     l := ColumnLeftPx(i);
@@ -18997,6 +19063,12 @@ begin
     FGroupFooterCount := 0;
   end;
   InvalidateOrder;
+  { #344: other columns are grouped by now -- other columns are hidden }
+  if FHideGroupedColumns then
+  begin
+    ColumnsShownChanged;
+    KeepCursorOffHiddenColumn;
+  end;
   UpdateScrollBars;
   Invalidate;
 end;
@@ -19619,7 +19691,7 @@ var
   function Wanted(AIdx: Integer): Boolean;
   begin
     Result := (not AVisibleColumnsOnly)
-              or (coVisible in Header.Columns.Items[AIdx].Options);
+              or ColumnShown(AIdx);    { #344: a column the grid hides is not exported }
   end;
 
 begin
