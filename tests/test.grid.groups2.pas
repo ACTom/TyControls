@@ -169,6 +169,7 @@ type
     procedure TestALayoutOfAGridNeverGroupedIsVersionOne;
     procedure TestAnUngroupingIsSavedAndUngroups;
     procedure TestSavingManyCollapsedGroupsIsNearLinear;
+    procedure TestExpandAllForgetsGroupsFilteredOut;
     { --- review fixes: the grouping panel --- }
     procedure TestADropThatChangesNothingForgetsNothing;
     procedure TestAChipPressWhoseReleaseIsLostIsForgotten;
@@ -2453,6 +2454,23 @@ begin
   AssertTrue(Format('near linear: %d ms against %d ms', [t2, t1]), t2 <= 3 * t1 + 60);
 end;
 
+{ Red if ExpandAllGroups keeps the collapsed path of a group the grid does not have now
+  (filtered out): it comes back collapsed when the filter goes. (Its lookup is the sorted path
+  set now.) }
+procedure TTyGridGroups2Test.TestExpandAllForgetsGroupsFilteredOut;
+var
+  G: TGroup2Grid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.CollapseGroup(0);                      { A }
+  G.CollapseGroup(1);                      { B }
+  G.SetColumnFilter(0, 'A');               { B is not there now }
+  G.ExpandAllGroups;
+  G.ClearFilters;
+  AssertEquals('both open', '0:A #0 #2 #4 0:B #1 #3 ', Shown(G));
+end;
+
 { ==== review fixes: the grouping panel ==== }
 
 { Red if a drop that leaves the grouping as it is regroups all the same (GroupByColumns:
@@ -2819,6 +2837,16 @@ begin
   AssertEquals('told before the column', '0:E;', FFocusLog);
   AssertEquals('a remembered column is no CursorMoved', '', G.MoveLog);
   AssertEquals('Col', 3, G.Col);
+  { the group row left for the selection (SelectAll) while a report waits: each told once }
+  G.KeyWith(VK_DOWN, []);                  { E/V }
+  AssertEquals('setup: on E/V', '1:V', KeyOf(G));
+  FFocusLog := '';
+  G.Cells[2, 0] := 'U';
+  G.Cells[2, 3] := 'U';                    { E/V gone: the cursor to E, not told yet }
+  Paint;
+  AssertEquals('setup: Row', 0, G.Row);
+  G.SelectAll;
+  AssertEquals('the report, then the leave (onto Row)', '0:E;#0;', FFocusLog);
 end;
 
 { ==== review fixes: footer rows ==== }
