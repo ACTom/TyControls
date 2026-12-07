@@ -148,6 +148,12 @@ type
     procedure TestAnEditMovesTheRowToItsGroupAndTheCursorWithIt;
     { --- review fixes: kept-out columns --- }
     procedure TestAKeptOutColumnIsAnsweredInConstantTime;
+    { --- review fixes: layouts --- }
+    procedure TestALayoutLoadedBeforeTheDataKeepsItsOpenGroups;
+    procedure TestAnOpenGroupFilteredOutComesBackOpen;
+    procedure TestALayoutOfAGridNeverGroupedIsVersionOne;
+    procedure TestAnUngroupingIsSavedAndUngroups;
+    procedure TestSavingManyCollapsedGroupsIsNearLinear;
   end;
 
 implementation
@@ -1440,7 +1446,7 @@ end;
 { ==== #352: groups that start collapsed ==== }
 
 { Rows over three levels: (E X p) (E X q) (E Y p) (N X p) in columns 0, 2, 3. }
-function TTyGridGroups2Test.NewThreeLevelGrid: TGroup2Grid;
+procedure FillThreeLevels(G: TTyStringGrid);
 const
   K0: array[0..3] of string = ('E', 'E', 'E', 'N');
   K2: array[0..3] of string = ('X', 'X', 'Y', 'X');
@@ -1448,15 +1454,20 @@ const
 var
   i: Integer;
 begin
-  Result := NewGrid;
-  Result.RowCount := 4;
+  G.RowCount := 4;
   for i := 0 to 3 do
   begin
-    Result.Cells[0, i] := K0[i];
-    Result.Cells[1, i] := IntToStr(i);
-    Result.Cells[2, i] := K2[i];
-    Result.Cells[3, i] := K3[i];
+    G.Cells[0, i] := K0[i];
+    G.Cells[1, i] := IntToStr(i);
+    G.Cells[2, i] := K2[i];
+    G.Cells[3, i] := K3[i];
   end;
+end;
+
+function TTyGridGroups2Test.NewThreeLevelGrid: TGroup2Grid;
+begin
+  Result := NewGrid;
+  FillThreeLevels(Result);
 end;
 
 { Red if GroupsExpandedLevels does not decide which levels start collapsed (N = -1, 0, 1, 2). }
@@ -2210,6 +2221,161 @@ begin
   t2 := Measure(4000);
   WriteLn(Format('[#344] kept-out columns: 2000 %d ms, 4000 %d ms', [t1, t2]));
   AssertTrue(Format('constant per column: %d ms against %d ms', [t2, t1]), t2 <= 3 * t1 + 60);
+end;
+
+{ ==== review fixes: layouts ==== }
+
+{ Red if the layout leaves the open groups out where groups start collapsed (or the load does
+  not keep them for groups that appear later): loaded before its rows, every group at a level
+  the rule collapses comes up collapsed. }
+procedure TTyGridGroups2Test.TestALayoutLoadedBeforeTheDataKeepsItsOpenGroups;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewThreeLevelGrid;
+  G.GroupsExpandedLevels := 1;
+  G.GroupByColumns([0, 2]);
+  G.ExpandGroup(1);                        { E/X }
+  G.CollapseGroup(3);                      { N }
+  AssertEquals('setup', '0:E 1:X #0 #1 1:Y 0:N ', Shown(G));
+  s := G.SaveLayoutToString;
+  AssertTrue('the open groups are written', Pos('|opened=', s) > 0);
+  H := NewGrid;
+  H.RowCount := 0;
+  H.GroupsExpandedLevels := 1;
+  AssertTrue('loads with no rows', H.LoadLayoutFromString(s));
+  FillThreeLevels(H);
+  AssertEquals('the rows arrive: each group as the layout had it', Shown(G), Shown(H));
+  { saved under the rule, read where every group starts open: the same groups }
+  H := NewGrid;
+  H.RowCount := 0;
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  FillThreeLevels(H);
+  AssertEquals('under -1 too', Shown(G), Shown(H));
+  { saved where every group starts open: no list of open groups }
+  G.GroupsExpandedLevels := -1;
+  AssertEquals('no open list under -1', 0, Pos('|opened=', G.SaveLayoutToString));
+end;
+
+{ Red if an open group filtered out when the layout is saved is not written (it comes back
+  collapsed under GroupsExpandedLevels). }
+procedure TTyGridGroups2Test.TestAnOpenGroupFilteredOutComesBackOpen;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewThreeLevelGrid;
+  G.GroupsExpandedLevels := 1;
+  G.GroupByColumns([0, 2]);
+  G.ExpandGroup(1);                        { E/X }
+  G.SetColumnFilter(0, 'N');               { E and its groups are not there now }
+  AssertEquals('only N', '0:N 1:X ', Shown(G));
+  s := G.SaveLayoutToString;
+  G.ClearFilters;
+  AssertEquals('E/X is open', '0:E 1:X #0 #1 1:Y 0:N 1:X ', Shown(G));
+  H := NewGrid;
+  H.RowCount := 0;
+  H.GroupsExpandedLevels := 1;
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  FillThreeLevels(H);
+  AssertEquals('E/X comes back open', Shown(G), Shown(H));
+  { the same with the rows there when it loads }
+  H := NewThreeLevelGrid;
+  H.GroupsExpandedLevels := 1;
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  AssertEquals('E/X open there too', Shown(G), Shown(H));
+end;
+
+{ Red if a grid that has never been grouped writes TYGRIDLAYOUT/2 (a 3.x build refuses it,
+  column widths and all) or anything but what edc8aff0 wrote. }
+procedure TTyGridGroups2Test.TestALayoutOfAGridNeverGroupedIsVersionOne;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewRegionGrid;
+  AssertEquals('the 3.x string, byte for byte',
+    'TYGRIDLAYOUT/1|cols=80:1:0,80:1:1,80:1:2,80:1:3|sort=|frozen=0,0,0,0',
+    G.SaveLayoutToString);
+  G.SortByColumn(1, sdDescending);
+  Col(G, 2).Width := 50;
+  s := G.SaveLayoutToString;
+  AssertEquals('sorted, a width changed',
+    'TYGRIDLAYOUT/1|cols=80:1:0,80:1:1,50:1:2,80:1:3|sort=1:1|frozen=0,0,0,0', s);
+  H := NewRegionGrid;
+  AssertTrue('it loads', H.LoadLayoutFromString(s));
+  AssertEquals('its width', 50, Col(H, 2).Width);
+  G.GroupsExpandedLevels := 0;
+  AssertEquals('GroupsExpandedLevels alone groups nothing', 1,
+    Pos('TYGRIDLAYOUT/1|', G.SaveLayoutToString));
+  G.GroupByColumn(0);
+  AssertEquals('grouped: /2', 1, Pos('TYGRIDLAYOUT/2|', G.SaveLayoutToString));
+end;
+
+{ Red if a grid the user has ungrouped writes /1 (which loads without touching the grouping): a
+  form grouped at design time would come back grouped. }
+procedure TTyGridGroups2Test.TestAnUngroupingIsSavedAndUngroups;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.UngroupRows;
+  s := G.SaveLayoutToString;
+  AssertEquals('/2', 1, Pos('TYGRIDLAYOUT/2|', s));
+  AssertTrue('with no groups', Pos('|groups=|', s) > 0);
+  H := NewRegionGrid;
+  Col(H, 0).GroupIndex := 0;               { as a form would have it }
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  AssertEquals('ungrouped', '', GroupCols(H));
+end;
+
+{ Red if saving a layout looks every remembered collapsed path up by a scan of the groups
+  (GroupIndexOfPath without a hint): twice the groups take four times as long. }
+procedure TTyGridGroups2Test.TestSavingManyCollapsedGroupsIsNearLinear;
+var
+  t1, t2: QWord;
+
+  function Measure(N: Integer): QWord;
+  var
+    G: TGroup2Grid;
+    k, rep: Integer;
+    s, shut: string;
+    t: QWord;
+  begin
+    G := NewGrid;
+    G.UndoLimit := 0;
+    G.RowCount := N;
+    for k := 0 to N - 1 do
+    begin
+      G.Cells[0, k] := Format('k%.6d', [k]);
+      if Odd(k) then G.Cells[1, k] := 'x' else G.Cells[1, k] := 'y';
+    end;
+    G.GroupByColumn(0);
+    G.CollapseAllGroups;
+    G.SetColumnFilter(1, 'x');             { half the groups are not there: remembered only }
+    AssertEquals('half the groups shown', N div 2, G.GroupCount);
+    Result := High(QWord);                 { the best of three: a busy machine slows one }
+    for rep := 1 to 3 do
+    begin
+      t := GetTickCount64;
+      s := G.SaveLayoutToString;
+      t := GetTickCount64 - t;
+      if t < Result then Result := t;
+    end;
+    shut := Copy(s, Pos('|collapsed=', s) + Length('|collapsed='), MaxInt);
+    AssertEquals(Format('%d: every group collapsed is written', [N]), N,
+      Length(shut) - Length(StringReplace(shut, ',', '', [rfReplaceAll])) + 1);
+    G.Free;
+  end;
+
+begin
+  t1 := Measure(20000);
+  t2 := Measure(40000);
+  WriteLn(Format('[#351] layout of collapsed groups: 20000 %d ms, 40000 %d ms', [t1, t2]));
+  AssertTrue(Format('near linear: %d ms against %d ms', [t2, t1]), t2 <= 3 * t1 + 60);
 end;
 
 initialization

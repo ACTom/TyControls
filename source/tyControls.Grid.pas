@@ -2698,6 +2698,9 @@ type
     { #343: a column left a grouped grid; FGroupCols is worked out again at the next
       question (GroupColsNow) -- not while the column is still on its way out. }
     FGroupColsStale: Boolean;
+    { #351: the rows have been grouped at some time: a layout saved ungrouped then says so
+      (TYGRIDLAYOUT/2 with no groups); one of a grid never grouped is the /1 string 3.x reads }
+    FGroupedOnce: Boolean;
     FFilterPopup: TTyPopover;
     FFilterList: TTyGridFilterList;
     FFilterCol: Integer;
@@ -3056,6 +3059,12 @@ type
     procedure SetPathCollapsed(const APath: string; ACollapsed: Boolean);
     { #343: the rows are grouped by column ACol (FGroupCols as it stands) }
     function  CellGroupsRows(ACol: Integer): Boolean;
+    { #351: the paths of the groups the grid has now, sorted for a binary search (the caller
+      frees it); after EnsureOrder }
+    function  GroupPathSet: TStringList;
+    { #351, #352: the layout's lists of collapsed and of open groups -- the groups the grid has
+      now and the states it remembers for the ones it has not (filtered out); '' ungrouped }
+    procedure LayoutGroupStates(out ACollapsed, AOpened: string);
     { --- #345: the grouping panel and the header menu --- }
     procedure SetShowGroupPanel(AValue: Boolean);
     function  GroupPanelChipText(ALevel: Integer): string;
@@ -11368,6 +11377,17 @@ end;
 
 { ---- TTyStringGrid -------------------------------------------------------- }
 
+{ #351: a list of group paths: one entry per path, sorted byte by byte (no locale: a path names
+  exactly one group, #289), so that IndexOf is a binary search. A list assigned to another
+  passes these on (TStrings.Assign copies the options). }
+procedure TyGroupPathList(AList: TStringList);
+begin
+  AList.CaseSensitive := True;
+  AList.UseLocale := False;
+  AList.Duplicates := dupIgnore;
+  AList.Sorted := True;
+end;
+
 constructor TTyCustomStringGrid.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
@@ -11383,6 +11403,10 @@ begin
   FCollapsed.CaseSensitive := True;
   FOpenedGroups := TStringList.Create;     { #352 }
   FOpenedGroups.CaseSensitive := True;
+  { #351: both are asked once per group at every rebuild and may hold every group's path (a
+    layout's): kept sorted byte by byte, so that a path is found by a binary search }
+  TyGroupPathList(FCollapsed);
+  TyGroupPathList(FOpenedGroups);
   FGroupsExpandedLevels := -1;
   FAttrs := TTyGridCellAttrStore.Create;
   { 撤销的记录点。挂在存储上而不是挂在每个功能上 —— 收口一处、漏不掉。 }
@@ -20432,14 +20456,91 @@ begin
   Result := True;
 end;
 
+{ #351: the paths of AList, escaped, joined with ',' -- in one string built once (a string grown
+  path by path is copied over and over: 50 000 collapsed groups) }
+function TyJoinLayoutPaths(AList: TStrings): string;
+var
+  e: array of string;
+  i, n, p: Integer;
+begin
+  Result := '';
+  if AList.Count = 0 then Exit;
+  SetLength(e, AList.Count);
+  n := -1;
+  for i := 0 to AList.Count - 1 do
+  begin
+    e[i] := TyLayoutEscape(AList[i]);
+    Inc(n, Length(e[i]) + 1);
+  end;
+  SetLength(Result, n);
+  p := 1;
+  for i := 0 to High(e) do
+  begin
+    if i > 0 then
+    begin
+      Result[p] := ',';
+      Inc(p);
+    end;
+    if e[i] <> '' then Move(e[i][1], Result[p], Length(e[i]));
+    Inc(p, Length(e[i]));
+  end;
+end;
+
+function TTyCustomStringGrid.GroupPathSet: TStringList;
+var
+  i: Integer;
+begin
+  Result := TStringList.Create;
+  Result.CaseSensitive := True;
+  Result.UseLocale := False;
+  Result.Capacity := Length(FGroups);
+  for i := 0 to High(FGroups) do Result.Add(FGroups[i].Path);
+  TyGroupPathList(Result);       { sorted once }
+end;
+
+procedure TTyCustomStringGrid.LayoutGroupStates(out ACollapsed, AOpened: string);
+var
+  cur, shut, open: TStringList;
+  i: Integer;
+begin
+  ACollapsed := '';
+  AOpened := '';
+  if GetGroupCol < 0 then Exit;
+  EnsureOrder;
+  cur := GroupPathSet;
+  shut := TStringList.Create;
+  open := TStringList.Create;
+  try
+    shut.CaseSensitive := True;
+    shut.UseLocale := False;
+    open.CaseSensitive := True;
+    open.UseLocale := False;
+    for i := 0 to High(FGroups) do
+      if FGroups[i].Collapsed then shut.Add(FGroups[i].Path)
+      else open.Add(FGroups[i].Path);
+    { the states it remembers for groups it has not now (filtered out) }
+    for i := 0 to FCollapsed.Count - 1 do
+      if cur.IndexOf(FCollapsed[i]) < 0 then shut.Add(FCollapsed[i]);
+    for i := 0 to FOpenedGroups.Count - 1 do
+      if cur.IndexOf(FOpenedGroups[i]) < 0 then open.Add(FOpenedGroups[i]);
+    shut.Sort;
+    open.Sort;
+    ACollapsed := TyJoinLayoutPaths(shut);
+    AOpened := TyJoinLayoutPaths(open);
+  finally
+    open.Free;
+    shut.Free;
+    cur.Free;
+  end;
+end;
+
 function TTyCustomStringGrid.SaveLayoutToString: string;
 var
   i: Integer;
   c: TTyColumn;          { 别叫 col —— 与网格的 Col 属性撞名 }
   colTxt, sorts: string; { 别叫 cols —— 同理,与 Cols[] 属性撞名 }
-  grp, shut: string;
+  grp, shut, open: string;
   gc: TTyGridColumn;
-  paths: TStringList;
 begin
   colTxt := '';
   for i := 0 to Header.Columns.Count - 1 do
@@ -20468,32 +20569,21 @@ begin
     if grp <> '' then grp := grp + ',';
     grp := grp + Format('%d:%d:%d', [i, gc.GroupIndex, Ord(gc.GroupDirection)]);
   end;
-  shut := '';
-  paths := TStringList.Create;
-  try
-    paths.Sorted := True;
-    paths.CaseSensitive := True;
-    paths.Duplicates := dupIgnore;
-    if GetGroupCol >= 0 then
-    begin
-      EnsureOrder;
-      for i := 0 to High(FGroups) do
-        if FGroups[i].Collapsed then paths.Add(FGroups[i].Path);
-      for i := 0 to FCollapsed.Count - 1 do
-        if GroupIndexOfPath(FCollapsed[i]) < 0 then paths.Add(FCollapsed[i]);
-    end;
-    for i := 0 to paths.Count - 1 do
-    begin
-      if shut <> '' then shut := shut + ',';
-      shut := shut + TyLayoutEscape(paths[i]);
-    end;
-  finally
-    paths.Free;
-  end;
+  LayoutGroupStates(shut, open);
 
+  { #351: a grid that has never been grouped writes the /1 string, byte for byte what 3.x
+    writes and reads; /2 only when there is grouping to carry (an ungrouping included) }
+  if (grp = '') and not FGroupedOnce then
+    Exit(Format('%s|cols=%s|sort=%s|frozen=%d,%d,%d,%d',
+      [TyGridLayoutTag1, colTxt, sorts,
+       FFixedCols, EffectiveFixedColsRight, FFixedRows, FFixedRowsBottom]));
   Result := Format('%s|cols=%s|sort=%s|frozen=%d,%d,%d,%d|groups=%s|collapsed=%s',
     [TyGridLayoutTag, colTxt, sorts,
      FFixedCols, EffectiveFixedColsRight, FFixedRows, FFixedRowsBottom, grp, shut]);
+  { #352: where groups start collapsed (GroupsExpandedLevels), the open ones too -- they come
+    back open however late their rows arrive }
+  if (FGroupsExpandedLevels >= 0) and (GetGroupCol >= 0) then
+    Result := Result + '|opened=' + open;
 end;
 
 function TTyCustomStringGrid.LoadLayoutFromString(const AText: string): Boolean;
@@ -20512,6 +20602,9 @@ var
   newShut: TStringList;
   path: string;
   gc: TTyGridColumn;
+  { #352 }
+  hasOpened: Boolean;
+  newOpen: TStringList;
 
   function Field(const ASrc, AName: string): string;
   var j: Integer;
@@ -20520,6 +20613,32 @@ var
     for j := 0 to parts.Count - 1 do
       if Copy(parts[j], 1, Length(AName) + 1) = AName + '=' then
         Exit(Copy(parts[j], Length(AName) + 2, MaxInt));
+  end;
+
+  function HasField(const AName: string): Boolean;
+  var j: Integer;
+  begin
+    Result := False;
+    for j := 0 to parts.Count - 1 do
+      if Copy(parts[j], 1, Length(AName) + 1) = AName + '=' then Exit(True);
+  end;
+
+  { #351: a list of escaped paths into AList; False for one that is not escaped right }
+  function ReadPaths(const AName: string; AList: TStringList): Boolean;
+  var j: Integer;
+  begin
+    Result := False;
+    one.DelimitedText := Field(AText, AName);
+    if Field(AText, AName) = '' then one.Clear;
+    AList.Sorted := False;
+    AList.Capacity := one.Count;
+    for j := 0 to one.Count - 1 do
+    begin
+      if not TyLayoutUnescape(one[j], path) then Exit;
+      AList.Add(path);
+    end;
+    TyGroupPathList(AList);      { sorted once }
+    Result := True;
   end;
 
   function ParseIntStrict(const ATxt: string; out AValue: Integer): Boolean;
@@ -20536,6 +20655,7 @@ begin
   fields := TStringList.Create;
   newShut := TStringList.Create;
   newShut.CaseSensitive := True;     { a path names exactly one group (#289) }
+  newOpen := TStringList.Create;     { #352 }
   try
     parts.Delimiter := '|';
     parts.StrictDelimiter := True;
@@ -20606,6 +20726,7 @@ begin
     SetLength(newGrpCol, 0);
     SetLength(newGrpLevel, 0);
     SetLength(newGrpDir, 0);
+    hasOpened := False;
     if isV2 then
     begin
       one.DelimitedText := Field(AText, 'groups');
@@ -20628,13 +20749,10 @@ begin
         for n := 0 to i - 1 do
           if newGrpCol[n] = newGrpCol[i] then Exit;      { a column named twice }
       end;
-      one.DelimitedText := Field(AText, 'collapsed');
-      if Field(AText, 'collapsed') = '' then one.Clear;
-      for i := 0 to one.Count - 1 do
-      begin
-        if not TyLayoutUnescape(one[i], path) then Exit;
-        newShut.Add(path);
-      end;
+      if not ReadPaths('collapsed', newShut) then Exit;
+      { #352: the open groups, written where groups start collapsed (absent: an older /2) }
+      hasOpened := HasField('opened');
+      if not ReadPaths('opened', newOpen) then Exit;
     end;
 
     { --- 全部合法,现在才动控件 --- }
@@ -20699,15 +20817,23 @@ begin
         end;
         FGroupColsStale := False;
         ApplyGroupCols(ColumnsGroupCols, True);
+        { the layout's states go in as paths: they apply to each group whenever it appears --
+          one there now, one whose rows come later, one filtered out now }
         FCollapsed.Assign(newShut);
-        { #352: the layout says which groups are collapsed -- every other group the grid has
-          is open, also at a level GroupsExpandedLevels would start collapsed }
-        if FGroupsExpandedLevels >= 0 then
+        if hasOpened then
+          FOpenedGroups.Assign(newOpen)       { #352 }
+        else if FGroupsExpandedLevels >= 0 then
         begin
+          { #352: saved where every group started open (no list of open ones): what it does not
+            list as collapsed was open -- the groups the grid has now, also at a level
+            GroupsExpandedLevels would start collapsed }
           InvalidateOrder;
           EnsureOrder;
+          newOpen.Sorted := False;
           for i := 0 to High(FGroups) do
-            if newShut.IndexOf(FGroups[i].Path) < 0 then FOpenedGroups.Add(FGroups[i].Path);
+            if newShut.IndexOf(FGroups[i].Path) < 0 then newOpen.Add(FGroups[i].Path);
+          TyGroupPathList(newOpen);
+          FOpenedGroups.Assign(newOpen);
         end;
         InvalidateOrder;
       end;
@@ -20718,6 +20844,7 @@ begin
     Invalidate;
     Result := True;
   finally
+    newOpen.Free;
     newShut.Free;
     fields.Free;
     one.Free;
@@ -20881,6 +21008,7 @@ begin
   if same and not AForce then Exit;
   SetLength(FGroupCols, n);
   for i := 0 to n - 1 do FGroupCols[i] := ACols[i];
+  if n > 0 then FGroupedOnce := True;     { #351 }
   FCollapsed.Clear;        { 层级变了,旧的折叠路径不再有意义 }
   FOpenedGroups.Clear;     { #352: GroupsExpandedLevels starts the new groups afresh }
   { a group index or a path taken before this names nothing now }
@@ -22369,13 +22497,20 @@ end;
 procedure TTyCustomStringGrid.ExpandAllGroups;
 var
   i: Integer;
+  cur: TStringList;
 begin
   { #279: each collapsed group through ChangeGroups (its events, and it may refuse). }
   ExpandGroupsToLevel(MaxInt);
   { What it always did besides: forget the collapsed paths of groups the grid does not
     have now (filtered out), so they do not come back collapsed. They have no group to ask. }
-  for i := FCollapsed.Count - 1 downto 0 do
-    if GroupIndexOfPath(FCollapsed[i]) < 0 then FCollapsed.Delete(i);
+  EnsureOrder;
+  cur := GroupPathSet;        { #351: one lookup per path, not a scan of every group }
+  try
+    for i := FCollapsed.Count - 1 downto 0 do
+      if cur.IndexOf(FCollapsed[i]) < 0 then FCollapsed.Delete(i);
+  finally
+    cur.Free;
+  end;
   InvalidateOrder;
   UpdateScrollBars;
   Invalidate;
