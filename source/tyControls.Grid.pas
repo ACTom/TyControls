@@ -18242,16 +18242,15 @@ begin
 end;
 
 function TTyCustomStringGrid.ColumnKeptOut(AColumn: TTyColumn): Boolean;
-var
-  i, c: Integer;
 begin
   Result := False;
   if not FHideGroupedColumns or (AColumn = nil) then Exit;
-  { FGroupCols as it stands -- not GroupColsNow: this is asked while the columns are laid
-    out, and a regrouping from in here would drop the layout being built }
-  c := AColumn.Index;
-  for i := 0 to High(FGroupCols) do
-    if FGroupCols[i] = c then Exit(True);
+  { The column's own GroupIndex, which the grouping is worked out from (#343): asked of every
+    column on every row painted, so in constant time -- not its Index (a scan of the
+    collection) looked up in FGroupCols. Reading it regroups nothing (not GroupColsNow: this
+    is asked while the columns are laid out, and a regrouping from in here would drop the
+    layout being built). }
+  Result := (AColumn is TTyGridColumn) and (TTyGridColumn(AColumn).FGroupLevel > 0);
 end;
 
 function TTyCustomStringGrid.GroupCaption(AGroupIndex: Integer): string;

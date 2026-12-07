@@ -146,6 +146,8 @@ type
     procedure TestRowsInsertedAndFilledAfterTheFormLoadAreGrouped;
     procedure TestGroupsThatComeWithTheDataFollowTheRule;
     procedure TestAnEditMovesTheRowToItsGroupAndTheCursorWithIt;
+    { --- review fixes: kept-out columns --- }
+    procedure TestAKeptOutColumnIsAnsweredInConstantTime;
   end;
 
 implementation
@@ -2162,6 +2164,52 @@ begin
   G.EndEdit(True);
   AssertEquals('a group of its own', '0:A #4 0:B #0 #1 #2 0:C #3 ', Shown(G));
   AssertTrue('the bar reaches the new row', G.VScrollBar.Max > max0);
+end;
+
+{ Red if HideGroupedColumns asks for a column's Index (a scan of the collection) each time a
+  column is asked whether it is shown -- every column of every row painted: twice the columns
+  take four times as long. }
+procedure TTyGridGroups2Test.TestAKeptOutColumnIsAnsweredInConstantTime;
+var
+  t1, t2: QWord;
+
+  function Measure(C: Integer): QWord;
+  var
+    G: TGroup2Grid;
+    i, rep, block, shown: Integer;
+    t: QWord;
+  begin
+    G := NewGrid;
+    G.Header.Columns.BeginUpdate;
+    try
+      for i := 4 to C - 1 do G.Header.Columns.Add;
+    finally
+      G.Header.Columns.EndUpdate;
+    end;
+    G.HideGroupedColumns := True;
+    G.GroupByColumns([1, C - 2]);
+    Result := High(QWord);                 { the best of three: a busy machine slows one }
+    for block := 1 to 3 do
+    begin
+      t := GetTickCount64;
+      for rep := 1 to 100 do
+      begin
+        shown := 0;
+        for i := 0 to C - 1 do
+          if G.Header.Columns.Shown(G.Header.Columns.Items[i]) then Inc(shown);
+      end;
+      t := GetTickCount64 - t;
+      if t < Result then Result := t;
+    end;
+    AssertEquals(Format('%d: two kept out', [C]), C - 2, shown);
+    G.Free;
+  end;
+
+begin
+  t1 := Measure(2000);
+  t2 := Measure(4000);
+  WriteLn(Format('[#344] kept-out columns: 2000 %d ms, 4000 %d ms', [t1, t2]));
+  AssertTrue(Format('constant per column: %d ms against %d ms', [t2, t1]), t2 <= 3 * t1 + 60);
 end;
 
 initialization
