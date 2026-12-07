@@ -238,8 +238,10 @@ type
                       gagCountDistinct, gagCountFilled, gagCustom);
 
   { What a display position of a grouped grid holds: a data row, a group's heading row, or
-    a group's footer row (#274). The last two are synthetic -- no data row behind them. }
-  TTyGridRowKind = (grkData, grkGroup, grkGroupFooter);
+    a group's footer row (#274). The last two are synthetic -- no data row behind them.
+    #358: grkTreeFooter, the footer row of a tree node (TreeSubtotals = gtsFooter), synthetic
+    too; only a grid that is not grouped has them. }
+  TTyGridRowKind = (grkData, grkGroup, grkGroupFooter, grkTreeFooter);
   { When a group gets a footer row of its own, with its subtotals under their columns:
     never (gfNone, the default), only while it is expanded, or also right under the heading
     of a collapsed group. A group under a collapsed ancestor never shows one. }
@@ -569,6 +571,11 @@ type
   TTyGridTreeLines = (tlTheme, tlNone, tlGuides, tlClassic);
   { #347: the tree column's expand mark, a view of --grid-tree-expander. }
   TTyGridTreeExpander = (teTheme, teChevron, tePlusMinus);
+  { #358: where a tree's parents show the aggregates of their descendants: nowhere (gtsNone),
+    in the parent row's own cells (gtsOnParent: only the text drawn there changes), or in a
+    footer row after the last descendant of each expanded parent (gtsFooter). The prefix keeps
+    the names off ComCtrls' TTickStyle (tsNone). }
+  TTyGridTreeSubtotals = (gtsNone, gtsOnParent, gtsFooter);
 
   TTyGridUndoKind = (gukCell, gukRowCount, gukCellAttr, gukRowHeight,
                      gukRowHidden,
@@ -590,7 +597,17 @@ type
                      gukTreeRowMove,
                      { #268: the flags of rows an undo took away, given back when the redo
                        brings the rows back (Rows = those rows). }
-                     gukTreeFlagsBack);
+                     gukTreeFlagsBack,
+                     { #357: the check states of the rows a smaller row count took away, the
+                       states before (Rows: each row shl 2 or its state), as gukTreeCollapsed --
+                       one entry for them all: every row has a state once the tree was read,
+                       and an entry each would overflow the step on a large grid.
+                       gukTreeRowShift carries the check state of the row that came out in
+                       OldCheck, gukTreeRowMove moves the check states with the flags. }
+                     gukTreeCheck,
+                     { #357: the check states of rows an undo took away, given back when the
+                       redo brings the rows back (Rows as gukTreeCheck's), as gukTreeFlagsBack. }
+                     gukTreeCheckBack);
 
   { 逐格属性的**值快照**。撤销栈不能存 TTyGridCellAttr 的引用 ——
     那个对象会被后来的 MoveEntry 就地改写、被 Remove 释放。
@@ -668,6 +685,7 @@ type
     OldCount:  Integer;
     OldHeight: Integer;
     OldHidden: Boolean;
+    OldCheck:  Byte;         { #357: a tree node's stored check state (see FTreeChecks) }
     AttrKey:   string;
     Attr:      TTyGridAttrSnapshot;
     { 列结构:gukColDelete 用 Col(插回哪儿)+ ColSnap(整列的身份);
@@ -710,6 +728,11 @@ type
   TTyGridNodeAllowEvent = procedure(Sender: TObject; ARow: Integer;
     var AAllow: Boolean) of object;
   TTyGridNodeEvent = procedure(Sender: TObject; ARow: Integer) of object;
+  { #357: the icon of tree node ARow, an item of TreeImages. AImageIndex arrives -1 and
+    AImageName ''; a name the list resolves wins over the index, as everywhere an icon has
+    both. }
+  TTyGridNodeImageEvent = procedure(Sender: TObject; ARow: Integer;
+    var AImageIndex: Integer; var AImageName: string) of object;
 
   { 拖填充柄产生的一次填充。宿主可以接管(自定义序列、跨列规则等):
     置 AHandled := True 之后控件就不再动数据了。 }
@@ -1799,6 +1822,11 @@ type
       under its text. #350: what a tree view draws in the same theme (the base theme gives the
       grid's tokens the tree view's values); a root has no line of its own. }
     procedure DrawTreeLines(P: TTyPainter; ARow: Integer; const AFrame: TTyStyleSet);
+    { The lines of DrawTreeLines through the tree cell ACell (in view: AVis) of display position
+      APos: node ANode's ancestors' verticals and, with AOwn, ANode's own elbow. #358: a tree
+      footer row of ANode carries its ancestors' lines only. }
+    procedure DrawTreeLinesIn(P: TTyPainter; ANode, APos: Integer; const ACell, AVis: TRect;
+      AOwn: Boolean; const AFrame: TTyStyleSet);
     { #280. classic: whether the line of node ANode's level goes on below display position
       APos -- a row with ANode's parent is SHOWN after APos. NodeHasNextSibling answers for
       the data; after a sort, a filter or hidden rows the shown rows are what the lines are
@@ -1818,6 +1846,18 @@ type
     function  TreeBoxLimit(ARow: Integer): Integer;
     { the half of row ARow's boxed +/-: the default size, smaller when the slot is }
     function  TreeBoxHalf(P: TTyPainter; ARow: Integer): Integer;
+    { #357. Where row ARow's mark slot ends in its tree cell, in the cell's reading space and
+      before the cell's padding: what follows it (the string grid's check box and icon slots,
+      then the text) starts there. The classic elbow runs to it. }
+    function  TreeMarkEnd(ARow: Integer): Integer;
+    { #357. How much the check box and icon slots of row ARow's tree cell take, gap included:
+      the text moves right by it (TreeContentLeft). None in the base grid. }
+    function  TreeAdornWidth(ARow: Integer): Integer; virtual;
+    { #357. Draws those slots of row ARow (shown at display position ADisplayPos) in its tree
+      cell, after the lines and the mark; AInk is the colour of the cell's text. Nothing in
+      the base grid. }
+    procedure DrawTreeAdornments(P: TTyPainter; ARow, ADisplayPos: Integer; AInk: TTyColor;
+      const AFrame: TTyStyleSet); virtual;
 
     { 单元格内容。基类不画任何内容(它不知道数据从哪来)——由派生类改写。
       在 chrome 之后、格线之前调用。 }
@@ -2863,6 +2903,36 @@ type
     FNodeChangeDepth:  Integer;
     FNodeChangeCount:  Integer;
     FNodeChanges:      array of record Row: Integer; Collapsed: Boolean; end;
+    { #357: the node icons and check boxes }
+    FTreeImages:       TCustomImageList;
+    FTreeImagesLink:   TChangeLink;
+    FOnGetNodeImage:   TTyGridNodeImageEvent;
+    FTreeCheckBoxes:   Boolean;
+    FOnNodeChecking:   TTyGridNodeAllowEvent;
+    FOnNodeChecked:    TTyGridNodeEvent;
+    { #357: each data row's check state, moved with its row wherever FTreeCollapsedRows is
+      (missing = 0): 0 a row nobody has decided for yet, which takes its parent's state when
+      the tree is next read (SyncTreeChecks: checked under a checked node, else unchecked);
+      1 unchecked, 2 checked, 3 mixed. A node with rows under it holds what its children
+      say, worked out again each time the tree is read, and at the next question after a
+      state is written. }
+    FTreeChecks:       array of Byte;
+    FTreeChecksFor:    Cardinal;   { the index build SyncTreeChecks last ran for, plus one }
+    FTreeChecksSyncing: Boolean;
+    { a state was written since: the parents follow at the next question (SyncTreeChecks) }
+    FTreeChecksStale:  Boolean;
+    FTreeSpaceKey:     Boolean;    { #357: KeyDown toggled a node with Space: its character is not typed }
+    { #358: the parents' subtotals. FTreeFooters: the order holds tree footer rows, coded as
+      -(node + 1) (a tree's order has no groups to share the codes with). The cache of
+      the subtotals, [column][node], is of aggregate generation FTreeAggFor (plus one) -- the
+      data, the filter, the order and the tree do not change without a new one; FTreeCounted:
+      the rows the footer band counts, the only ones a subtotal counts too. }
+    FTreeSubtotals:    TTyGridTreeSubtotals;
+    FTreeFooters:      Boolean;
+    FTreeAggValid:     array of array of Boolean;
+    FTreeAggCache:     array of array of Double;
+    FTreeCounted:      array of Boolean;
+    FTreeAggFor:       Cardinal;
     FFilterText: TStringList;
     FColFilters: TStringList;     { 列索引 -> 过滤文本(包含匹配,不区分大小写) }
     FValFilters: TStringList;     { 列索引 -> 允许值集合(换行分隔);空 = 该列不按值过滤 }
@@ -3031,6 +3101,59 @@ type
     procedure SettleTreeRow(ARow: Integer);
     { #352: the settled marks move with their rows as the collapsed flags do }
     procedure ShiftTreeSettled(AFrom, ADelta: Integer);
+    { --- #357: node icons and check boxes --- }
+    procedure SetTreeImages(AValue: TCustomImageList);
+    procedure TreeImagesChanged(Sender: TObject);
+    procedure SetOnGetNodeImage(AValue: TTyGridNodeImageEvent);
+    procedure SetTreeCheckBoxes(AValue: Boolean);
+    function  GetNodeChecked(ARow: Integer): Boolean;
+    procedure SetNodeChecked(ARow: Integer; AValue: Boolean);
+    function  GetNodeCheckState(ARow: Integer): TCheckBoxState;
+    procedure SetNodeCheckState(ARow: Integer; AValue: TCheckBoxState);
+    { the icon slot is there: TreeImages has items }
+    function  TreeIconsShown: Boolean;
+    { row ARow's stored check state (FTreeChecks), as it is }
+    function  TreeCheckByte(ARow: Integer): Byte;
+    { #357: the one writer of FTreeChecks }
+    procedure SetTreeCheckByte(ARow: Integer; AValue: Byte);
+    { #357: an entry of kind AKind holding the check states of the rows from AFrom on that have
+      one (Rows: each row shl 2 or its state; none: no Rows), and recording it on the undo stack
+      (RecordTreeChecks) }
+    function  TreeChecksEntry(AKind: TTyGridUndoKind; AFrom: Integer): TTyGridUndoEntry;
+    procedure RecordTreeChecks(AKind: TTyGridUndoKind; AFrom: Integer);
+    { #357: the check states from AFrom on move by one row, as ShiftTreeFlags moves the
+      collapsed flags: ADelta = +1 opens a row at AFrom holding AValue, -1 takes row AFrom's
+      out and returns it. Nothing is recorded. }
+    function  ShiftTreeChecks(AFrom, ADelta: Integer; AValue: Byte): Byte;
+    { #357: the states for the tree as it is now: rows nobody decided for yet take their
+      parent's (checked under a checked node, else unchecked), and every node with rows under
+      it holds what its children say -- all checked, none, or mixed. Once per build of the tree
+      index and once after any number of writes; asked before any state is read. }
+    procedure SyncTreeChecks;
+    { #357: the states of the tree as it is now, the parents left for later: SyncTreeChecks
+      when the tree was read again since it last ran (rows nobody decided for are given their
+      parent's state before anything is written, as the parent is then) }
+    procedure PrepareTreeChecks;
+    { #357: node ARow set to AValue (1 unchecked, 2 checked, 3 mixed): a node with rows under it
+      takes 1 or 2 down to every descendant and keeps what they then say; its ancestors follow. }
+    procedure PutNodeCheck(ARow: Integer; AValue: Byte);
+    { #357: the user's toggle of node ARow (a click on its box, Space): OnNodeChecking may
+      refuse it; a node that is checked is cleared, any other is checked, with its subtree, and
+      OnNodeChecked tells it once, after its parents followed. }
+    procedure UserToggleNodeCheck(ARow: Integer);
+    { --- #358: the parents' subtotals --- }
+    procedure SetTreeSubtotals(AValue: TTyGridTreeSubtotals);
+    { gtsFooter with an aggregate somebody computes: a tree's own order gets footer rows }
+    function  TreeFootersWanted: Boolean;
+    { a node's subtotal of column ACol over its descendants the footer band counts; AText the
+      host's text for gagCustom (OnAggregate) }
+    function  NodeSubtotal(ARow, ACol: Integer; out AText: string): Double;
+    { the descendants of node ARow the footer band counts, in the tree's pre-order }
+    function  NodeSubtotalRows(ARow: Integer): TTyIntArray;
+    { the parent row ARow draws its subtotal in column ACol instead of its value (gtsOnParent) }
+    function  ShowsSubtotalOnParent(ACol, ARow: Integer): Boolean;
+    procedure RenderTreeFooter(P: TTyPainter; APos, ANode: Integer; const M: TTyGridMetrics;
+      const AFrame: TTyStyleSet);
     function  AnyAncestorCollapsed(const AOpen: array of Integer;
       ALevel: Integer): Boolean;
     function  GetGroupCol: Integer;
@@ -3633,6 +3756,13 @@ type
     procedure TreeStartOver; override;
     { #359: a tree column and no grouping (TreeOrderApplies) }
     function  TreeInForce: Boolean; override;
+    { #357: the check box slot (TreeCheckBoxes), the icon slot (TreeImages with items) and the
+      tree view's icon gap after them; none while the grid is grouped }
+    function  TreeAdornWidth(ARow: Integer): Integer; override;
+    procedure DrawTreeAdornments(P: TTyPainter; ARow, ADisplayPos: Integer; AInk: TTyColor;
+      const AFrame: TTyStyleSet); override;
+    { #357: TreeImages freed or taken off its owner }
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure HandleAttrChanging(const AKey: string);
     function  SnapshotAttr(const AKey: string): TTyGridAttrSnapshot;
     procedure RestoreAttr(const AKey: string; const ASnap: TTyGridAttrSnapshot);
@@ -3902,6 +4032,30 @@ type
     procedure ExpandNode(ARow: Integer; ARecursive: Boolean = False);
     procedure CollapseNode(ARow: Integer; ARecursive: Boolean = False);
     procedure ExpandNodesToLevel(ALevel: Integer);
+    { #357. A node's check state, as TTyTreeView's Checked / CheckState with its tri-state
+      tracking: a node with rows under it follows its children -- checked when all are, unchecked
+      when none is, cbGrayed (mixed) otherwise -- and writing cbChecked or cbUnchecked to it
+      writes that to every descendant. A node with none holds what it is given, cbGrayed too.
+      NodeChecked is True only for cbChecked. A write from code fires no event (as the tree
+      view's); the states are kept whether TreeCheckBoxes shows them or not, and while the
+      grid is grouped. They move with their rows: inserted, deleted, moved, sorted, undone. }
+    property  NodeChecked[ARow: Integer]: Boolean read GetNodeChecked write SetNodeChecked;
+    property  NodeCheckState[ARow: Integer]: TCheckBoxState
+      read GetNodeCheckState write SetNodeCheckState;
+    { #357. Row ARow's check box slot in its tree cell, in screen coordinates and cut to the
+      part of the cell in view, as TreeToggleRect is: what a click toggles. Empty without
+      TreeCheckBoxes, without a tree in force, or out of view. }
+    function  TreeCheckRect(ARow: Integer): TRect;
+    { #357. The item of TreeImages drawn for row ARow (OnGetNodeImage resolved through the
+      list), -1 for none. }
+    function  NodeImageIndex(ARow: Integer): Integer;
+    { #358. Node ARow's subtotal of column ACol: the column's aggregate over the node's
+      descendants that the footer band counts (filtered out or hidden ones are not), collapsed
+      or not -- what TreeSubtotals draws. 0 / '' for a row with no rows under it or a column
+      without an aggregate. The text is the subtotal's as drawn: AggregateFormat (or the
+      prefix), OnAggregate's text for gagCustom, then OnGetGroupFooterText. }
+    function  NodeSubtotalValue(ARow, ACol: Integer): Double;
+    function  NodeSubtotalText(ARow, ACol: Integer): string;
 
     { --- 内嵌筛选行 ---
       在筛选行里打的**表达式**(`>100`、`a..b`、`x;y`……见 TyGridParseFilterExpr)。
@@ -4431,6 +4585,32 @@ type
       load); a row added later starts as its level says. No event tells a start state. }
     property TreeExpandedLevels: Integer read FTreeExpandedLevels write SetTreeExpandedLevels
       default -1;
+    { #357. The image list the nodes' icons come from. With items in it, every tree cell has an
+      icon slot after the mark (and the check box), as wide as the list's images, and the text
+      moves right past it; OnGetNodeImage says which item each row shows (none: the slot stays
+      empty, so siblings line up). Drawn at the device's size in the cell text's ink (an icon
+      glyph takes the selection's ink on a selected row). }
+    property TreeImages: TCustomImageList read FTreeImages write SetTreeImages;
+    property OnGetNodeImage: TTyGridNodeImageEvent read FOnGetNodeImage write SetOnGetNodeImage;
+    { #357. A check box in every tree cell, after the mark, drawn as TTyTreeView draws its own
+      (TyTreeCheckBox). A click on it, or Space on the cursor's row, toggles the node: a
+      checked node is cleared, any other checked, its descendants with it; OnNodeChecking may
+      refuse, OnNodeChecked tells it once per toggle, for the node toggled. Space on a check-box
+      cell toggles that cell, as before; elsewhere it no longer opens the editor. See
+      NodeChecked. }
+    property TreeCheckBoxes: Boolean read FTreeCheckBoxes write SetTreeCheckBoxes default False;
+    property OnNodeChecking: TTyGridNodeAllowEvent read FOnNodeChecking write FOnNodeChecking;
+    property OnNodeChecked: TTyGridNodeEvent read FOnNodeChecked write FOnNodeChecked;
+    { #358. Where the tree's parents show the aggregates of their descendants (every column
+      with an Aggregate): see TTyGridTreeSubtotals and NodeSubtotalValue. gtsOnParent draws them
+      in the parent row's cells instead of its values -- never in the tree column, which keeps
+      the node's caption -- and changes no value (an edit, an export, a sort see the value).
+      gtsFooter adds a footer row after the last descendant of each expanded parent, drawn as a
+      group footer row (TyGridGroupFooter): it is no data row, takes no row number, and the
+      cursor, a selection, a copy and an export pass it over. While the grid is grouped there
+      are none (#359). }
+    property TreeSubtotals: TTyGridTreeSubtotals read FTreeSubtotals write SetTreeSubtotals
+      default gtsNone;
     { 列头下面一条**内嵌筛选行**:每列一个输入位,打进去就按那一列筛。
       支持 `>100` `<=5` `<>x` `a..b`,`;` 分隔的多个条件之间是 OR。
       它是自己一条带,不是数据行 —— 行数、寻址、导出都不受影响。 }
@@ -4690,6 +4870,12 @@ type
     property TreeKeyColumn;
     property TreeParentColumn;
     property TreeExpandedLevels;
+    property TreeImages;
+    property OnGetNodeImage;
+    property TreeCheckBoxes;
+    property OnNodeChecking;
+    property OnNodeChecked;
+    property TreeSubtotals;
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;
@@ -4828,6 +5014,12 @@ const
   NoDateSentinel = -1.0e18;
   { 星级的满分。绘制与命中都用它,别各写一个 5。 }
   TyGridRatingMax = 5;
+  { #357: what TTyCustomStringGrid.FTreeChecks holds for a row: nobody decided for it yet,
+    unchecked, checked, mixed }
+  TyNodeCheckNew       = 0;
+  TyNodeCheckUnchecked = 1;
+  TyNodeCheckChecked   = 2;
+  TyNodeCheckMixed     = 3;
 
 type
   { UTF8KeyPress is protected on TWinControl: TypeIntoCell hands the key that opened an
@@ -8184,7 +8376,9 @@ end;
 procedure TTyCustomGrid.SetImages(AValue: TCustomImageList);
 begin
   if FImages = AValue then Exit;
-  if FImages <> nil then FImages.RemoveFreeNotification(Self);
+  { #357: the free notification stays on the old list -- the string grid's TreeImages may be
+    the same list and rely on it (a component is on a list's notification list once, so one
+    property's RemoveFreeNotification took it from the other's); one more costs nothing }
   FImages := AValue;
   { An image list on another form, or with no owner, is freed without the owner's broadcast
     ever reaching the grid; the next paint then drew from freed memory. }
@@ -10372,8 +10566,24 @@ begin
   if not TreeInForce or (ACol <> FTreeColumn) then Exit;
   { 每一级缩进一格,再给三角留出一格宽 —— 有没有孩子都留,
     否则同级的兄弟会因为"有没有孩子"而左右错开。
-    #280: under --grid-tree-root: 0 every level one step less -- a root none at all. }
+    #280: under --grid-tree-root: 0 every level one step less -- a root none at all.
+    #357: then the check box and icon slots, when the string grid has them. }
+  Result := TreeMarkEnd(ARow) + TreeAdornWidth(ARow);
+end;
+
+function TTyCustomGrid.TreeMarkEnd(ARow: Integer): Integer;
+begin
   Result := (TreeSlotLevel(ARow) + 1) * ScaleI(FTreeIndent);
+end;
+
+function TTyCustomGrid.TreeAdornWidth(ARow: Integer): Integer;
+begin
+  Result := 0;
+end;
+
+procedure TTyCustomGrid.DrawTreeAdornments(P: TTyPainter; ARow, ADisplayPos: Integer;
+  AInk: TTyColor; const AFrame: TTyStyleSet);
+begin
 end;
 
 function TTyCustomGrid.TreeSlotLevel(ARow: Integer): Integer;
@@ -10419,9 +10629,23 @@ end;
 procedure TTyCustomGrid.DrawTreeLines(P: TTyPainter; ARow: Integer;
   const AFrame: TTyStyleSet);
 var
+  vis: TRect;
+begin
+  if FTreeColumn < 0 then Exit;
+  if not (TreeLinesInForce in [tlGuides, tlClassic]) then Exit;
+  vis := CellVisibleRect(FTreeColumn, ARow);
+  if IsRectEmpty(vis) then Exit;
+  { the geometry TreeMarkRect gives the mark, so that the lines meet it: laid out in the
+    whole cell (#287), as its text is, and cut below to the part in view }
+  DrawTreeLinesIn(P, ARow, DataToDisplay(ARow), CellRect(FTreeColumn, ARow), vis, True, AFrame);
+end;
+
+procedure TTyCustomGrid.DrawTreeLinesIn(P: TTyPainter; ANode, APos: Integer;
+  const ACell, AVis: TRect; AOwn: Boolean; const AFrame: TTyStyleSet);
+var
   kind: TTyTreeLinesKind;
   pen: TTyTreeLinePen;
-  vis, cell, cellR, oldClip, clipR: TRect;
+  cell, cellR, oldClip, clipR: TRect;
   sz, slot, a, aSlot, half, rowTop, rowH, contentTop, pos: Integer;
 
   { a reading-space x on screen: one pixel reflected as ToScreenRect reflects a rect }
@@ -10431,18 +10655,13 @@ var
   end;
 
 begin
-  if FTreeColumn < 0 then Exit;
   case TreeLinesInForce of
     tlGuides:  kind := tlkGuides;
     tlClassic: kind := tlkClassic;
   else
     Exit;
   end;
-  vis := CellVisibleRect(FTreeColumn, ARow);
-  if IsRectEmpty(vis) then Exit;
-  { the geometry TreeMarkRect gives the mark, so that the lines meet it: laid out in the
-    whole cell (#287), as its text is, and cut below to the part in view }
-  cell := CellRect(FTreeColumn, ARow);
+  cell := ACell;
   cellR := ToReadingRect(cell);
   rowTop := cell.Top;
   rowH := cell.Bottom - cell.Top;
@@ -10453,18 +10672,20 @@ begin
     edge, and a grid keeps its picture when it scrolls and paints only the strip that comes
     into view -- the dashes of that strip did not meet the ones kept unless the scroll was a
     whole number of dash periods. }
-  TyGridRowExtent(DataToDisplay(ARow), GridMetrics, contentTop, a);
+  TyGridRowExtent(APos, GridMetrics, contentTop, a);
   pen := TyTreeLinePen(P, TreeLineColor(AFrame),
     Trim(StyleToken('--grid-tree-lines-style', 'solid')), cell.Left, cell.Top - contentTop);
   oldClip := P.Bitmap.ClipRect;
-  if not IntersectRect(clipR, oldClip, P.Dev(vis)) then Exit;
+  if not IntersectRect(clipR, oldClip, P.Dev(AVis)) then Exit;
   P.Bitmap.ClipRect := clipR;
   try
     { the ancestors' verticals: guides always, classic while the ancestor has a sibling SHOWN
       below this row (not one in the data: after a sort or a filter the line ran on past the
       last shown sibling to the bottom of the grid) }
-    pos := DataToDisplay(ARow);
-    a := NodeParent(ARow);
+    pos := APos;
+    { #358: through a footer row of ANode, classic lines take ANode's own level too -- its line
+      runs on to a sibling shown below; its children's guide ends at its last child }
+    if AOwn or (kind <> tlkClassic) then a := NodeParent(ANode) else a := ANode;
     while a >= 0 do
     begin
       aSlot := TreeSlotLevel(a);
@@ -10476,19 +10697,20 @@ begin
     { classic: the row's own elbow, to where its content starts. #350: a root has none, as a
       root of the tree view has none -- the roots were joined by a line of their own, which
       the tree view never drew. }
-    slot := TreeSlotLevel(ARow);
-    if (kind = tlkClassic) and (slot >= 0) and (NodeParent(ARow) >= 0) then
+    slot := TreeSlotLevel(ANode);
+    if AOwn and (kind = tlkClassic) and (slot >= 0) and (NodeParent(ANode) >= 0) then
     begin
       half := 0;
       { #347: no box where no mark is drawn -- the elbow runs through the junction }
-      if TreeMarkBoxed and TreeButtonsShown and NodeHasChildren(ARow) then
+      if TreeMarkBoxed and TreeButtonsShown and NodeHasChildren(ANode) then
       begin
-        half := TreeBoxHalf(P, ARow);     { the box as DrawTreeMark sizes it }
+        half := TreeBoxHalf(P, ANode);    { the box as DrawTreeMark sizes it }
         if half < 1 then half := 0;
       end;
-      { a node's line always comes down from its parent's row }
+      { a node's line always comes down from its parent's row. #357: to the end of the mark's
+        slot, as the tree view's runs to its indent: a check box or an icon is not crossed }
       TyTreeOwnElbow(pen, PX(TreeSlotLineX(cellR, slot, sz)), rowTop, rowH,
-        PX(cellR.Left + TreeContentLeft(FTreeColumn, ARow)), TreeLineContinues(ARow, pos),
+        PX(cellR.Left + TreeMarkEnd(ANode)), TreeLineContinues(ANode, pos),
         half);
     end;
   finally
@@ -11411,6 +11633,8 @@ begin
           { 展开时朝下、折叠时朝阅读前进的方向 —— 与分组行的三角同一个约定,
             也确实是同一个函数(见 DrawToggleGlyph)。 }
           DrawTreeMark(P, dataRow, treeTg, NodeCollapsedOf(dataRow), ap.TextColor, AFrame);
+        { #357: the check box and the icon, between the mark and the text }
+        DrawTreeAdornments(P, dataRow, row, ap.TextColor, AFrame);
       end;
 
       txt := DisplayCellText(colIdx, dataRow);
@@ -11632,6 +11856,11 @@ end;
 destructor TTyCustomStringGrid.Destroy;
 begin
   if FReportQueued then Application.RemoveAsyncCalls(Self);    { #346 }
+  { #357: off the tree images' change list before the link goes }
+  if (FTreeImages <> nil) and (FTreeImagesLink <> nil) then
+    FTreeImages.UnRegisterChanges(FTreeImagesLink);
+  FTreeImages := nil;
+  FreeAndNil(FTreeImagesLink);
   { 先摘回调,别在半毁对象上回调。**每一个**编辑器都要摘:漏掉的那几个
     (spin/slider/memo/calc/mask)的 OnExit 仍指着 EditorExit,焦点恰好在它们
     身上时会把 EndEdit(True) 打进一个已经拆了一半的网格。 }
@@ -12085,6 +12314,7 @@ begin
     e.Row := AFromIndex;
     if ADelta > 0 then e.OldCount := 1 else e.OldCount := -1;
     e.OldHidden := ShiftTreeFlags(AFromIndex, e.OldCount, False);
+    e.OldCheck := ShiftTreeChecks(AFromIndex, e.OldCount, TyNodeCheckNew);     { #357 }
     if not FUndoBusy and (FUndoLimit <> 0) then RecordUndo(e);
   end;
 end;
@@ -12126,6 +12356,7 @@ procedure TTyCustomStringGrid.MoveTreeFlags(const APairs: array of Integer;
   AInverse: Boolean);
 var
   vals, settled: array of Boolean;
+  checks: array of Byte;
   i, n, src, dst: Integer;
 begin
   n := Length(APairs) div 2;
@@ -12133,16 +12364,19 @@ begin
   { read every flag first, then write: the rows that move are each other's destinations }
   SetLength(vals, n);
   SetLength(settled, n);
+  SetLength(checks, n);
   for i := 0 to n - 1 do
   begin
     if AInverse then src := APairs[2 * i + 1] else src := APairs[2 * i];
     vals[i] := TreeFlag(src);
     settled[i] := (src < Length(FTreeSettled)) and FTreeSettled[src];   { #352 }
+    checks[i] := TreeCheckByte(src);                                   { #357 }
   end;
   for i := 0 to n - 1 do
   begin
     if AInverse then dst := APairs[2 * i] else dst := APairs[2 * i + 1];
     SetNodeCollapsedFlag(dst, vals[i], False);
+    SetTreeCheckByte(dst, checks[i]);
     if settled[i] then SettleTreeRow(dst)
     else if dst < Length(FTreeSettled) then FTreeSettled[dst] := False;
   end;
@@ -12257,6 +12491,13 @@ begin
   if not FUndoBusy then
     for i := ANewCount to High(FTreeCollapsedRows) do
       if FTreeCollapsedRows[i] then SetNodeCollapsedFlag(i, False, True);
+  { #357: their check states as well, in one entry (see gukTreeCheck); the array is trimmed
+    with them }
+  if not FUndoBusy and (Length(FTreeChecks) > ANewCount) then
+  begin
+    RecordTreeChecks(gukTreeCheck, ANewCount);
+    SetLength(FTreeChecks, ANewCount);
+  end;
   { #352: rows that come again start as their levels say (an undo trims them once its step is
     done, as it does the flags) }
   if not FUndoBusy and (Length(FTreeSettled) > ANewCount) then
@@ -12366,6 +12607,7 @@ end;
 function TTyCustomStringGrid.ApplyUndoStep(const AStep: TTyGridUndoStep): TTyGridUndoStep;
 var
   i, n, i2: Integer;
+  back: TTyGridUndoEntry;
   e: TTyGridUndoEntry;
   gone: array of Integer;
 begin
@@ -12427,9 +12669,15 @@ begin
           Result[n].Row := e.Row;
           Result[n].OldCount := -e.OldCount;
           if e.OldCount > 0 then
-            Result[n].OldHidden := ShiftTreeFlags(e.Row, -1, False)
+          begin
+            Result[n].OldHidden := ShiftTreeFlags(e.Row, -1, False);
+            Result[n].OldCheck := ShiftTreeChecks(e.Row, -1, TyNodeCheckNew);   { #357 }
+          end
           else
+          begin
             ShiftTreeFlags(e.Row, 1, e.OldHidden);
+            ShiftTreeChecks(e.Row, 1, e.OldCheck);
+          end;
           InvalidateOrder;
         end;
       gukTreeRowMove:
@@ -12450,6 +12698,25 @@ begin
             as it takes any row's (below), so there is nothing to record for it here }
           for i2 := 0 to High(e.Rows) do SetNodeCollapsedFlag(e.Rows[i2], True, False);
           InvalidateOrder;
+          Continue;
+        end;
+      gukTreeCheck:
+        begin
+          { #357: as gukTreeCollapsed; the opposite holds the states as they are now }
+          Result[n].Kind := gukTreeCheck;
+          SetLength(Result[n].Rows, Length(e.Rows));
+          for i2 := 0 to High(e.Rows) do
+            Result[n].Rows[i2] := (e.Rows[i2] shr 2) shl 2 or TreeCheckByte(e.Rows[i2] shr 2);
+          for i2 := 0 to High(e.Rows) do
+            SetTreeCheckByte(e.Rows[i2] shr 2, e.Rows[i2] and 3);
+          FTreeChecksStale := True;          { the parents follow }
+        end;
+      gukTreeCheckBack:
+        begin
+          { #357: as gukTreeFlagsBack -- the next undo takes the states again with their rows }
+          for i2 := 0 to High(e.Rows) do
+            SetTreeCheckByte(e.Rows[i2] shr 2, e.Rows[i2] and 3);
+          FTreeChecksStale := True;
           Continue;
         end;
       { --- 列结构。三种互为对方的反记录,所以重做自然成立。 --- }
@@ -12505,8 +12772,17 @@ begin
     Result[0].Kind := gukTreeFlagsBack;
     Result[0].Rows := gone;
   end;
+  { #357: so do the check states, in one entry }
+  back := TreeChecksEntry(gukTreeCheckBack, RowCount);
+  if Length(back.Rows) > 0 then
+  begin
+    SetLength(Result, Length(Result) + 1);
+    for i2 := High(Result) downto 1 do Result[i2] := Result[i2 - 1];
+    Result[0] := back;
+  end;
   if Length(FTreeCollapsedRows) > RowCount then SetLength(FTreeCollapsedRows, RowCount);
   if Length(FTreeSettled) > RowCount then SetLength(FTreeSettled, RowCount);   { #352 }
+  if Length(FTreeChecks) > RowCount then SetLength(FTreeChecks, RowCount);     { #357 }
   { 反记录也要倒着存,这样重做时再倒一次就回到原顺序。 }
 end;
 
@@ -12863,6 +13139,8 @@ var
   c, r: Integer;
 begin
   inherited Loaded;
+  { #357: the wrong-class image lists refused while this form was read (TreeImages) }
+  TyImageListGuardLoaded(Self);
   { #343: the grouping the form's columns were saved with }
   ColumnGroupingChanged(False);
   { #127:窗体里存着的排序在这里种下排序键(见 SeedSort)。 }
@@ -13108,6 +13386,15 @@ begin
   begin
     FPressOnToggle := True;   { #168 }
     ToggleNode(hit.Row);
+    Exit;
+  end;
+  { #357: so is a node's check box -- and, as on TTyTreeView, a click on it only toggles it:
+    the cursor stays, nothing is edited (nor by the double-click its presses make) }
+  if (Button = mbLeft) and FTreeCheckBoxes and (TreeColumn >= 0) and (hit.Part = ghpCell)
+     and PtInRect(TreeCheckRect(hit.Row), Point(X, Y)) then
+  begin
+    FPressOnToggle := True;
+    UserToggleNodeCheck(hit.Row);
     Exit;
   end;
   { 点筛选行 = 在那一列的筛选位里开编辑器。 }
@@ -13370,6 +13657,16 @@ var
   vc: string;
 begin
   inherited KeyPress(Key);
+  { #357: the space of the Space that toggled a node is not typed into the cell }
+  if FTreeSpaceKey then
+  begin
+    FTreeSpaceKey := False;
+    if Key = ' ' then
+    begin
+      Key := #0;
+      Exit;
+    end;
+  end;
   if not IsEnabled then Exit;
   if FEditing then Exit;              { 编辑器自己收键 }
   { #346: on a group row - + * act on the group, and nothing types. The character a pad key
@@ -13524,6 +13821,7 @@ begin
   c0 := FCol;
   w0 := FRow;
   FGroupPadKey := #0;     { #346: a new key; the last one's character has come or never will }
+  FTreeSpaceKey := False; { #357: the same }
   NavKeyDown(Key, Shift);
   { #168:键盘挪了选区也是选区变了 —— 从前只有鼠标那条路发 OnSelectionChanged。
     途中已经发过(Ctrl+A 之类)就不再发第二遍。 }
@@ -13835,6 +14133,11 @@ begin
   if FBuildingOrder then Exit;
   FBuildingOrder := True;
   FOrderChangedWhileBuilding := False;
+  { #358: no footer rows until a build puts some in (BuildGroups, BuildTreeOrder) -- a count
+    left from an order of another kind numbered the rows of this one }
+  FTreeFooters := False;
+  FGroupFooterCount := 0;
+  SetLength(FFooterPos, 0);
   try
   { #352: the nodes' start states, before the order is built from them -- here, or where the
     order is made to follow them (SyncTreeOrder), so that the order always has the states
@@ -14150,6 +14453,74 @@ var
     lastKid[ASlot] := kids[m - 1];
   end;
 
+  { #358. After the last row shown of each node that is shown and has rows shown under it --
+    an open one: a collapsed node has none -- that node's footer row, -(node + 1); nested ones
+    close innermost first. The nodes around the row being placed are a chain of ancestors (a
+    stack): each row closes those it is not under. }
+  procedure AddFooters;
+  var
+    dst, open, openAt, footPos: array of Integer;
+    m, nOpen, nFoot, k, r, lvl: Integer;
+
+    function Under(ARow, AAncestor: Integer): Boolean;
+    var x: Integer;
+    begin
+      lvl := NodeLevelOf(AAncestor);
+      x := NodeParent(ARow);
+      while (x >= 0) and (x <> AAncestor) and (NodeLevelOf(x) > lvl) do x := NodeParent(x);
+      Result := x = AAncestor;
+    end;
+
+    procedure Close;
+    begin
+      Dec(nOpen);
+      { a footer only for a node that had a row shown after it }
+      if m <= openAt[nOpen] then Exit;
+      if nFoot >= Length(footPos) then SetLength(footPos, 2 * nFoot + 8);
+      footPos[nFoot] := m;
+      Inc(nFoot);
+      if m >= Length(dst) then SetLength(dst, 2 * m + 8);
+      dst[m] := -(open[nOpen] + 1);
+      Inc(m);
+    end;
+
+  begin
+    SetLength(dst, n + 16);
+    SetLength(open, 16);
+    SetLength(openAt, 16);
+    SetLength(footPos, 0);
+    m := 0;
+    nOpen := 0;
+    nFoot := 0;
+    for k := 0 to n - 1 do
+    begin
+      r := FOrder[k];
+      while (nOpen > 0) and not Under(r, open[nOpen - 1]) do Close;
+      if m >= Length(dst) then SetLength(dst, 2 * m + 8);
+      dst[m] := r;
+      Inc(m);
+      if firstKid[r + 1] >= 0 then
+      begin
+        if nOpen >= Length(open) then
+        begin
+          SetLength(open, 2 * nOpen);
+          SetLength(openAt, 2 * nOpen);
+        end;
+        open[nOpen] := r;
+        openAt[nOpen] := m;
+        Inc(nOpen);
+      end;
+    end;
+    while nOpen > 0 do Close;
+    if nFoot = 0 then Exit;
+    SetLength(dst, m);
+    FOrder := dst;
+    FTreeFooters := True;
+    { RowNumberAt and ShowsRowNumber read the footers as they read a grouped grid's }
+    FGroupFooterCount := nFoot;
+    FFooterPos := Copy(footPos, 0, nFoot);
+  end;
+
 begin
   cnt := RowCount;
   EnsureTreeIndex;
@@ -14238,6 +14609,9 @@ begin
     cur := stack[sp];
   until False;
   SetLength(FOrder, n);
+  { #358: footer rows. Not in the order a physical sort or the footer band takes (every node
+    open), which is of rows only. }
+  if not FTreeOrderIgnoresCollapse and TreeFootersWanted then AddFooters;
 end;
 
 procedure TTyCustomStringGrid.SetTreeFilterMode(AValue: TTyGridTreeFilterMode);
@@ -14487,8 +14861,10 @@ var
 begin
   Result := False;
   if FBuildingOrder or not FOrderValid then Exit;
-  { nothing to follow: no node starts any way, and none is collapsed }
-  if (FTreeExpandedLevels < 0) and (FTreeCollapsedCount = 0) then Exit;
+  { nothing to follow: no node starts any way, none is collapsed, and no footer row (#358)
+    follows the tree's shape }
+  if (FTreeExpandedLevels < 0) and (FTreeCollapsedCount = 0) and not TreeFootersWanted then
+    Exit;
   { the common case: the order was built from the tree index as it is }
   if FTreeIdxValid and (FOrderTreeGen = FTreeIdxGen + 1)
      and ((FTreeExpandedLevels < 0) or (FTreeStartFor = FTreeIdxGen + 1)) then Exit;
@@ -14496,8 +14872,9 @@ begin
   EnsureTreeIndex;
   Result := ApplyTreeStart;
   { a row that went under another node (its level written) is hidden or shown as that
-    node is collapsed or not: the order follows a tree of other parents as well }
-  if not Result and (FTreeCollapsedCount > 0) then
+    node is collapsed or not: the order follows a tree of other parents as well. #358: and the
+    footer rows go after other rows }
+  if not Result and ((FTreeCollapsedCount > 0) or TreeFootersWanted) then
     if Length(FOrderParents) <> Length(FTreeParents) then
       Result := True
     else
@@ -14555,6 +14932,727 @@ begin
     and not (TreeRootFlat and (NodeParent(ARow) < 0))
     and NodeHasChildren(ARow);
   if want <> TreeFlag(ARow) then SetNodeCollapsedFlag(ARow, want, False);
+end;
+
+{ ---- #357: node icons and check boxes ---------------------------------------- }
+
+const
+  { the tree view's check box: a 16 px slot, a 12 px box in it (TTyTreeView.NodeCaptionSlots,
+    RenderTo), the box inset by 3 px for the mixed mark }
+  TyGridTreeCheckSlot  = 16;
+  TyGridTreeCheckBox   = 12;
+  TyGridTreeMixedInset = 3;
+  { what TTyTreeView reads for the gap between its check box or icon and its caption }
+  TyGridTreeIconGap    = 2;
+
+procedure TTyCustomStringGrid.SetTreeImages(AValue: TCustomImageList);
+begin
+  if FTreeImages = AValue then Exit;
+  { a form file names a component for it, and the reader does not check its class }
+  if not TyAcceptImageList(Self, TObject(AValue), 'TreeImages') then Exit;
+  if FTreeImagesLink = nil then
+  begin
+    FTreeImagesLink := TChangeLink.Create;
+    FTreeImagesLink.OnChange := @TreeImagesChanged;
+  end;
+  { the free notification stays on the old list: Images may be the same list and rely on it,
+    and one more notification costs nothing }
+  if FTreeImages <> nil then FTreeImages.UnRegisterChanges(FTreeImagesLink);
+  FTreeImages := AValue;
+  if FTreeImages <> nil then
+  begin
+    FTreeImages.RegisterChanges(FTreeImagesLink);
+    { a list on another form, or with no owner, is freed without the owner's broadcast ever
+      reaching the grid }
+    FTreeImages.FreeNotification(Self);
+  end;
+  TreeImagesChanged(nil);
+end;
+
+procedure TTyCustomStringGrid.TreeImagesChanged(Sender: TObject);
+begin
+  { the icons, and with the list's items the slot and the text's place, may be others now }
+  if (TreeColumn >= 0) and not (csDestroying in ComponentState) then Invalidate;
+end;
+
+procedure TTyCustomStringGrid.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent <> nil) and (AComponent = FTreeImages) then
+  begin
+    { off its change list first: a list taken off its owner lives on, and would call a freed
+      link after the grid is gone }
+    if FTreeImagesLink <> nil then FTreeImages.UnRegisterChanges(FTreeImagesLink);
+    FTreeImages := nil;
+    TreeImagesChanged(nil);
+  end;
+end;
+
+procedure TTyCustomStringGrid.SetOnGetNodeImage(AValue: TTyGridNodeImageEvent);
+begin
+  FOnGetNodeImage := AValue;
+  if (TreeColumn >= 0) and (FTreeImages <> nil) then Invalidate;
+end;
+
+procedure TTyCustomStringGrid.SetTreeCheckBoxes(AValue: Boolean);
+begin
+  if FTreeCheckBoxes = AValue then Exit;
+  FTreeCheckBoxes := AValue;
+  if TreeColumn >= 0 then Invalidate;    { the slot moves the text }
+end;
+
+function TTyCustomStringGrid.TreeIconsShown: Boolean;
+begin
+  Result := (FTreeImages <> nil) and (FTreeImages.Width > 0) and (TyImageCount(FTreeImages) > 0);
+end;
+
+
+function TTyCustomStringGrid.TreeAdornWidth(ARow: Integer): Integer;
+begin
+  { asked by TreeContentLeft only for a tree in force: #359, a grouped grid's tree column is a
+    plain column, with no check box and no icon }
+  Result := 0;
+  if FTreeCheckBoxes then Inc(Result, ScaleI(TyGridTreeCheckSlot));
+  if TreeIconsShown then Inc(Result, ScaleI(FTreeImages.Width));
+  { the tree view's gap between them and the caption (--treeview-icon-gap): the tree column
+    looks like a tree view (#350) }
+  if Result > 0 then Inc(Result, ScaleI(StyleMetric('--treeview-icon-gap', TyGridTreeIconGap)));
+end;
+
+{ The slot AOffset px past the end of row ARow's mark slot, AWidth wide, as tall (at most the
+  row's height) and centred in the row, in screen coordinates. Laid out in the whole cell, as
+  its text is (from its content rectangle and the cell's padding), and reflected once. }
+function TreeSlotRectOf(AGrid: TTyCustomStringGrid; ARow, AOffset, AWidth: Integer): TRect;
+var
+  cell, cellR: TRect;
+  h, x: Integer;
+begin
+  Result := Rect(0, 0, 0, 0);
+  cell := TyGridCellContentRect(AGrid.CellRect(AGrid.TreeColumn, ARow), AGrid.GridMetrics);
+  if IsRectEmpty(cell) then Exit;
+  cellR := AGrid.ToReadingRect(cell);
+  x := cellR.Left + AGrid.ScaleI(AGrid.GridPart('TyGridCell', []).Padding.Left)
+    + AGrid.TreeMarkEnd(ARow) + AOffset;
+  h := AWidth;
+  if h > cell.Bottom - cell.Top then h := cell.Bottom - cell.Top;
+  Result := Rect(x, cell.Top + ((cell.Bottom - cell.Top) - h) div 2, x + AWidth,
+    cell.Top + ((cell.Bottom - cell.Top) - h) div 2 + h);
+  if Result.Right > cellR.Right then Result.Right := cellR.Right;
+  if Result.Right <= Result.Left then Exit(Rect(0, 0, 0, 0));
+  Result := AGrid.ToScreenRect(Result);
+end;
+
+function TTyCustomStringGrid.TreeCheckRect(ARow: Integer): TRect;
+begin
+  Result := Rect(0, 0, 0, 0);
+  if not FTreeCheckBoxes or not TreeInForce or (ARow < 0) or (ARow >= RowCount) then Exit;
+  { what is drawn of it, and so what can be clicked: the part of the cell in view (#287) }
+  if not IntersectRect(Result, TreeSlotRectOf(Self, ARow, 0, ScaleI(TyGridTreeCheckSlot)),
+    CellVisibleRect(TreeColumn, ARow)) then
+    Result := Rect(0, 0, 0, 0);
+end;
+
+function TTyCustomStringGrid.NodeImageIndex(ARow: Integer): Integer;
+var
+  nm: string;
+  n: Integer;
+begin
+  Result := -1;
+  if (FTreeImages = nil) or (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
+  if not Assigned(FOnGetNodeImage) then Exit;
+  nm := '';
+  FOnGetNodeImage(Self, ARow, Result, nm);
+  if FTreeImages = nil then Exit(-1);       { the host let go of the list in there }
+  { the name is the durable key, the index its fallback (TTyImageRef's rule) }
+  if nm <> '' then
+  begin
+    n := TyImageIndexOfName(FTreeImages, nm);
+    if n >= 0 then Result := n;
+  end;
+  if (Result < 0) or (Result >= TyImageCount(FTreeImages)) then Result := -1;
+end;
+
+procedure TTyCustomStringGrid.DrawTreeAdornments(P: TTyPainter; ARow, ADisplayPos: Integer;
+  AInk: TTyColor; const AFrame: TTyStyleSet);
+var
+  vis, oldClip, clipR, slot, box: TRect;
+  x, sz, idx, h: Integer;
+  state: TCheckBoxState;
+  states: TTyStateSet;
+  cb, tv, node: TTyStyleSet;
+  ink: TTyColor;
+begin
+  if not (FTreeCheckBoxes or TreeIconsShown) then Exit;
+  vis := CellVisibleRect(TreeColumn, ARow);
+  if IsRectEmpty(vis) then Exit;
+  { laid out in the whole cell, drawn where the cell is in view and this paint paints }
+  oldClip := P.Bitmap.ClipRect;
+  if not IntersectRect(clipR, oldClip, P.Dev(vis)) then Exit;
+  P.Bitmap.ClipRect := clipR;
+  try
+    x := 0;
+    if FTreeCheckBoxes then
+    begin
+      slot := TreeSlotRectOf(Self, ARow, 0, ScaleI(TyGridTreeCheckSlot));
+      x := ScaleI(TyGridTreeCheckSlot);
+      if not IsRectEmpty(slot) then
+      begin
+        { TTyTreeView's box, drawn as it draws it (RenderTo, the check slot): its key and
+          states -- checked is :active, a box on the selection's fill :selected -- its size,
+          and where a skin leaves a part out, the tree view's own colours (#350: the tree
+          column looks like the tree view in every skin) }
+        state := GetNodeCheckState(ARow);
+        if state = cbChecked then
+          states := [tysActive]
+        else if IsCellSelected(TreeColumn, ARow) and not CursorStandsOut(TreeColumn, ARow) then
+          states := [tysSelected]
+        else
+          states := [];
+        cb := GridPart('TyTreeCheckBox', TyStatesUnlessDisabled(Self, states));
+        tv := ActiveController.Model.ResolveStyle('TyTreeView', '', TyStatesUnlessDisabled(Self, []));
+        node := ActiveController.Model.ResolveStyle('TyTreeNode', '', TyStatesUnlessDisabled(Self, []));
+        h := ScaleI(TyGridTreeCheckBox);
+        if h > (slot.Bottom - slot.Top) - ScaleI(2) then h := (slot.Bottom - slot.Top) - ScaleI(2);
+        if h < 4 then h := 4;
+        box.Left := slot.Left + ((slot.Right - slot.Left) - h) div 2;
+        box.Top := slot.Top + ((slot.Bottom - slot.Top) - h) div 2;
+        box.Right := box.Left + h;
+        box.Bottom := box.Top + h;
+        if tpBackground in cb.Present then
+          P.FillBackground(box, cb.Background, cb.BorderRadius, True)
+        else
+          P.FillBackground(box, tv.Background, 2, True);
+        if tpBorderColor in cb.Present then
+          P.StrokeBorder(box, cb.BorderRadius, cb.BorderWidth, cb.BorderColor)
+        else
+          P.StrokeBorder(box, 2, 1, tv.BorderColor);
+        if state = cbChecked then
+        begin
+          if tpTextColor in cb.Present then ink := cb.TextColor else ink := node.TextColor;
+          P.DrawGlyph(box, tgCheck, ink, 2);
+        end
+        else if state = cbGrayed then
+        begin
+          if tpTextColor in cb.Present then ink := cb.TextColor else ink := tv.TextColor;
+          P.Bitmap.FillRect(P.Dev(Rect(
+            box.Left + ScaleI(TyGridTreeMixedInset), box.Top + ScaleI(TyGridTreeMixedInset),
+            box.Right - ScaleI(TyGridTreeMixedInset), box.Bottom - ScaleI(TyGridTreeMixedInset))),
+            TyColorToBGRA(ink));
+        end;
+      end;
+    end;
+    if TreeIconsShown then
+    begin
+      idx := NodeImageIndex(ARow);
+      if (idx >= 0) and (FTreeImages <> nil) then
+      begin
+        sz := ScaleI(FTreeImages.Width);
+        slot := TreeSlotRectOf(Self, ARow, x, sz);
+        if not IsRectEmpty(slot) then
+        begin
+          { the list's size at this PPI, no taller than the row; in the cell text's ink, so a
+            glyph of the list follows the theme and the selection as the text does }
+          h := sz;
+          if h > (slot.Bottom - slot.Top) then h := slot.Bottom - slot.Top;
+          if h > 0 then
+            TyBlitImageScaled(P, FTreeImages, idx,
+              slot.Left + ((slot.Right - slot.Left) - h) div 2,
+              slot.Top + ((slot.Bottom - slot.Top) - h) div 2, h, False, AInk);
+        end;
+      end;
+    end;
+  finally
+    P.Bitmap.ClipRect := oldClip;
+  end;
+end;
+
+function TTyCustomStringGrid.TreeCheckByte(ARow: Integer): Byte;
+begin
+  if (ARow >= 0) and (ARow < Length(FTreeChecks)) then
+    Result := FTreeChecks[ARow]
+  else
+    Result := TyNodeCheckNew;
+end;
+
+procedure TTyCustomStringGrid.SetTreeCheckByte(ARow: Integer; AValue: Byte);
+var
+  n, i: Integer;
+begin
+  if ARow < 0 then Exit;
+  if TreeCheckByte(ARow) = AValue then Exit;
+  if ARow >= Length(FTreeChecks) then
+  begin
+    n := Length(FTreeChecks);
+    SetLength(FTreeChecks, ARow + 1);
+    for i := n to ARow do FTreeChecks[i] := TyNodeCheckNew;
+  end;
+  FTreeChecks[ARow] := AValue;
+end;
+
+function TTyCustomStringGrid.TreeChecksEntry(AKind: TTyGridUndoKind;
+  AFrom: Integer): TTyGridUndoEntry;
+var
+  i, n: Integer;
+begin
+  Result := Default(TTyGridUndoEntry);
+  Result.Kind := AKind;
+  if AFrom < 0 then AFrom := 0;
+  n := 0;
+  for i := AFrom to High(FTreeChecks) do
+    if FTreeChecks[i] <> TyNodeCheckNew then Inc(n);
+  SetLength(Result.Rows, n);
+  n := 0;
+  for i := AFrom to High(FTreeChecks) do
+    if FTreeChecks[i] <> TyNodeCheckNew then
+    begin
+      Result.Rows[n] := i shl 2 or FTreeChecks[i];
+      Inc(n);
+    end;
+end;
+
+procedure TTyCustomStringGrid.RecordTreeChecks(AKind: TTyGridUndoKind; AFrom: Integer);
+var
+  e: TTyGridUndoEntry;
+begin
+  if FUndoBusy or (FUndoLimit = 0) then Exit;
+  e := TreeChecksEntry(AKind, AFrom);
+  if Length(e.Rows) > 0 then RecordUndo(e);
+end;
+
+function TTyCustomStringGrid.ShiftTreeChecks(AFrom, ADelta: Integer; AValue: Byte): Byte;
+var
+  len, i: Integer;
+begin
+  Result := TyNodeCheckNew;
+  if AFrom < 0 then Exit;
+  len := Length(FTreeChecks);
+  if ADelta > 0 then
+  begin
+    if AFrom >= len then
+    begin
+      { nothing at or after AFrom: nothing moves; a state for the new row is written }
+      SetTreeCheckByte(AFrom, AValue);
+      Exit;
+    end;
+    SetLength(FTreeChecks, len + 1);
+    for i := len downto AFrom + 1 do FTreeChecks[i] := FTreeChecks[i - 1];
+    FTreeChecks[AFrom] := AValue;
+  end
+  else
+  begin
+    if AFrom >= len then Exit;
+    Result := FTreeChecks[AFrom];
+    for i := AFrom to len - 2 do FTreeChecks[i] := FTreeChecks[i + 1];
+    SetLength(FTreeChecks, len - 1);
+  end;
+end;
+
+procedure TTyCustomStringGrid.SyncTreeChecks;
+var
+  n, i, r, p: Integer;
+  { per row, what its children hold: 1 one is checked, 2 one is not (a mixed one is both);
+    in the first pass only the children decided for count }
+  kids: array of Byte;
+
+  function Verdict(AKids: Byte): Byte;
+  begin
+    case AKids of
+      1: Result := TyNodeCheckChecked;
+      2: Result := TyNodeCheckUnchecked;
+    else
+      Result := TyNodeCheckMixed;
+    end;
+  end;
+
+  procedure Tell(AParent: Integer; AValue: Byte);
+  begin
+    if AParent < 0 then Exit;
+    case AValue of
+      TyNodeCheckChecked:   kids[AParent] := kids[AParent] or 1;
+      TyNodeCheckUnchecked: kids[AParent] := kids[AParent] or 2;
+      TyNodeCheckMixed:     kids[AParent] := kids[AParent] or 3;
+    end;
+  end;
+
+begin
+  if (TreeColumn < 0) or FTreeChecksSyncing or FTreeIdxBuilding then Exit;
+  EnsureTreeIndex;
+  if (FTreeChecksFor = FTreeIdxGen + 1) and not FTreeChecksStale then Exit;
+  FTreeChecksSyncing := True;
+  try
+    n := RowCount;
+    if Length(FTreeChecks) < n then
+    begin
+      i := Length(FTreeChecks);
+      SetLength(FTreeChecks, n);
+      for r := i to n - 1 do FTreeChecks[r] := TyNodeCheckNew;
+    end;
+    SetLength(kids, n);
+    { 1. up the tree, the children decided for so far: a node's state as its children said it
+      before the rows nobody decided for came (a row added under a node that has since become
+      mixed is not checked because the node once was) }
+    for i := 0 to n - 1 do kids[i] := 0;
+    for i := n - 1 downto 0 do
+    begin
+      r := TreePreRow(i);
+      if (kids[r] <> 0) and (NodeChildCount(r) > 0) then FTreeChecks[r] := Verdict(kids[r]);
+      if FTreeChecks[r] <> TyNodeCheckNew then Tell(NodeParent(r), FTreeChecks[r]);
+    end;
+    { 2. down the tree: a row nobody decided for takes a checked parent's state (a node
+      checked before its children were loaded keeps them checked), else unchecked }
+    for i := 0 to n - 1 do
+    begin
+      r := TreePreRow(i);
+      if FTreeChecks[r] <> TyNodeCheckNew then Continue;
+      p := NodeParent(r);
+      if (p >= 0) and (FTreeChecks[p] = TyNodeCheckChecked) then
+        FTreeChecks[r] := TyNodeCheckChecked
+      else
+        FTreeChecks[r] := TyNodeCheckUnchecked;
+    end;
+    { 3. up again, every child counted: a node with rows under it holds what they say }
+    for i := 0 to n - 1 do kids[i] := 0;
+    for i := n - 1 downto 0 do
+    begin
+      r := TreePreRow(i);
+      if NodeChildCount(r) > 0 then FTreeChecks[r] := Verdict(kids[r]);
+      Tell(NodeParent(r), FTreeChecks[r]);
+    end;
+    FTreeChecksFor := FTreeIdxGen + 1;
+    FTreeChecksStale := False;
+  finally
+    FTreeChecksSyncing := False;
+  end;
+end;
+
+procedure TTyCustomStringGrid.PrepareTreeChecks;
+begin
+  if TreeColumn < 0 then Exit;
+  EnsureTreeIndex;
+  if FTreeChecksFor <> FTreeIdxGen + 1 then SyncTreeChecks;
+end;
+
+procedure TTyCustomStringGrid.PutNodeCheck(ARow: Integer; AValue: Byte);
+var
+  i, lvl, n: Integer;
+begin
+  if (ARow < 0) or (ARow >= RowCount) then Exit;
+  if TreeColumn < 0 then
+  begin
+    SetTreeCheckByte(ARow, AValue);      { no tree: every row is a node of its own }
+    Invalidate;
+    Exit;
+  end;
+  { the rows nobody decided for take their parents' states before this write changes them }
+  PrepareTreeChecks;
+  if NodeChildCount(ARow) > 0 then
+  begin
+    { a node with rows under it holds what they say: mixed is theirs to make }
+    if AValue = TyNodeCheckMixed then Exit;
+    { checked or cleared, its whole subtree with it: the rows after it in the tree's pre-order
+      while they are deeper }
+    n := RowCount;
+    lvl := NodeLevelOf(ARow);
+    i := TreePrePos(ARow) + 1;
+    while (i < n) and (NodeLevelOf(TreePreRow(i)) > lvl) do
+    begin
+      SetTreeCheckByte(TreePreRow(i), AValue);
+      Inc(i);
+    end;
+  end;
+  SetTreeCheckByte(ARow, AValue);
+  { the parents follow at the next question about a state (SyncTreeChecks, once for any number
+    of writes): a loop that writes every row costs one pass, not one per row }
+  FTreeChecksStale := True;
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.GetNodeCheckState(ARow: Integer): TCheckBoxState;
+var
+  v: Byte;
+begin
+  Result := cbUnchecked;
+  if (ARow < 0) or (ARow >= RowCount) then Exit;
+  SyncTreeChecks;
+  v := TreeCheckByte(ARow);
+  if v = TyNodeCheckChecked then Result := cbChecked
+  else if v = TyNodeCheckMixed then Result := cbGrayed;
+end;
+
+procedure TTyCustomStringGrid.SetNodeCheckState(ARow: Integer; AValue: TCheckBoxState);
+begin
+  case AValue of
+    cbChecked: PutNodeCheck(ARow, TyNodeCheckChecked);
+    cbGrayed:  PutNodeCheck(ARow, TyNodeCheckMixed);
+  else
+    PutNodeCheck(ARow, TyNodeCheckUnchecked);
+  end;
+end;
+
+function TTyCustomStringGrid.GetNodeChecked(ARow: Integer): Boolean;
+begin
+  Result := GetNodeCheckState(ARow) = cbChecked;
+end;
+
+procedure TTyCustomStringGrid.SetNodeChecked(ARow: Integer; AValue: Boolean);
+begin
+  if AValue then PutNodeCheck(ARow, TyNodeCheckChecked)
+  else PutNodeCheck(ARow, TyNodeCheckUnchecked);
+end;
+
+procedure TTyCustomStringGrid.UserToggleNodeCheck(ARow: Integer);
+var
+  allow: Boolean;
+begin
+  if not FTreeCheckBoxes or not TreeInForce or (ARow < 0) or (ARow >= RowCount) then Exit;
+  { TTyTreeView's ToggleCheck: asked first, told once after, for the node toggled }
+  allow := True;
+  if Assigned(FOnNodeChecking) then FOnNodeChecking(Self, ARow, allow);
+  if not allow or (ARow >= RowCount) then Exit;
+  if GetNodeCheckState(ARow) = cbChecked then
+    PutNodeCheck(ARow, TyNodeCheckUnchecked)
+  else
+    PutNodeCheck(ARow, TyNodeCheckChecked);       { a mixed node is checked, as the tree view's }
+  if Assigned(FOnNodeChecked) then FOnNodeChecked(Self, ARow);
+end;
+
+{ ---- #358: the parents' subtotals --------------------------------------------- }
+
+procedure TTyCustomStringGrid.SetTreeSubtotals(AValue: TTyGridTreeSubtotals);
+var
+  footers: Boolean;
+begin
+  if FTreeSubtotals = AValue then Exit;
+  footers := (FTreeSubtotals = gtsFooter) or (AValue = gtsFooter);
+  FTreeSubtotals := AValue;
+  if TreeColumn < 0 then Exit;
+  if footers then
+  begin
+    InvalidateOrder;          { footer rows come or go }
+    UpdateScrollBars;
+  end;
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.TreeFootersWanted: Boolean;
+begin
+  { #274's rule: no footer rows when no column has an aggregate anybody computes. (Asked
+    where a tree's own order is built or followed: a grouped grid's is not.) }
+  Result := (FTreeSubtotals = gtsFooter) and HasAnyAggregate;
+end;
+
+function TTyCustomStringGrid.ShowsSubtotalOnParent(ACol, ARow: Integer): Boolean;
+var
+  kind: TTyGridAggregate;
+begin
+  { the cheap questions first: this is asked of every cell painted }
+  Result := (FTreeSubtotals = gtsOnParent) and (ACol <> TreeColumn) and TreeInForce
+    and (ARow >= 0) and (ARow < RowCount) and (NodeChildCount(ARow) > 0);
+  if not Result then Exit;
+  kind := ColumnAggregate(ACol);
+  Result := (kind <> gagNone) and ((kind <> gagCustom) or Assigned(FOnAggregate));
+end;
+
+{ The rows the footer band counts, as marks: a subtotal counts those of a node's descendants. }
+procedure TyGridMarkCounted(AGrid: TTyCustomStringGrid; var AMarks: array of Boolean;
+  const ARows: TTyIntArray);
+var
+  i: Integer;
+begin
+  for i := 0 to High(AMarks) do AMarks[i] := False;
+  for i := 0 to High(ARows) do
+    if (ARows[i] >= 0) and (ARows[i] <= High(AMarks)) then AMarks[ARows[i]] := True;
+end;
+
+function TTyCustomStringGrid.NodeSubtotalRows(ARow: Integer): TTyIntArray;
+var
+  i, n, cnt, lvl, r: Integer;
+begin
+  SetLength(Result, 0);
+  if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
+  n := RowCount;
+  if (FTreeAggFor <> FGroupAggGen + 1) or (Length(FTreeCounted) <> n) then
+  begin
+    { the band's rows: those the filter lets through, as the tree shows them with every node
+      open (#288) -- a node's subtotal adds up to what the band adds up }
+    SetLength(FTreeCounted, n);
+    TyGridMarkCounted(Self, FTreeCounted, FooterBandRows);
+    SetLength(FTreeAggValid, 0);           { the subtotals counted other rows }
+    SetLength(FTreeAggCache, 0);
+    FTreeAggFor := FGroupAggGen + 1;
+  end;
+  { the node's descendants: the rows after it in the tree's pre-order while they are deeper }
+  lvl := NodeLevelOf(ARow);
+  SetLength(Result, 16);
+  cnt := 0;
+  i := TreePrePos(ARow) + 1;
+  while i < n do
+  begin
+    r := TreePreRow(i);
+    if NodeLevelOf(r) <= lvl then Break;
+    if (r <= High(FTreeCounted)) and FTreeCounted[r] then
+    begin
+      if cnt >= Length(Result) then SetLength(Result, 2 * cnt);
+      Result[cnt] := r;
+      Inc(cnt);
+    end;
+    Inc(i);
+  end;
+  SetLength(Result, cnt);
+end;
+
+function TTyCustomStringGrid.NodeSubtotal(ARow, ACol: Integer; out AText: string): Double;
+var
+  kind: TTyGridAggregate;
+  kidRows: TTyIntArray;
+  i, n, nCols, slot: Integer;
+  acc: Double;
+  started, cacheable: Boolean;
+  gen: Cardinal;
+begin
+  Result := 0;
+  AText := '';
+  nCols := Header.Columns.Count;
+  if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) or (ACol < 0) or (ACol >= nCols) then
+    Exit;
+  kind := ColumnAggregate(ACol);
+  if kind = gagNone then Exit;
+  EnsureTreeIndex;
+  kidRows := NodeSubtotalRows(ARow);         { brings the band's kidRows up to date first }
+  { kept until the data, the filter, the order or the tree changes -- #272's rules: not on a grid
+    fed by OnGetCellText, never for gagCustom (the host answers as it likes) }
+  slot := -1;
+  cacheable := not Assigned(FOnGetCellText) and (kind <> gagCustom);
+  if cacheable then
+  begin
+    { per column, one value per row -- only the columns asked about take room }
+    if Length(FTreeAggValid) <> nCols then
+    begin
+      SetLength(FTreeAggValid, 0);
+      SetLength(FTreeAggCache, 0);
+      SetLength(FTreeAggValid, nCols);
+      SetLength(FTreeAggCache, nCols);
+    end;
+    if Length(FTreeAggValid[ACol]) <> RowCount then
+    begin
+      SetLength(FTreeAggValid[ACol], RowCount);
+      SetLength(FTreeAggCache[ACol], RowCount);
+      for i := 0 to RowCount - 1 do FTreeAggValid[ACol][i] := False;
+    end;
+    slot := ARow;
+    if FTreeAggValid[ACol][slot] then Exit(FTreeAggCache[ACol][slot]);
+  end;
+  gen := FGroupAggGen;
+  case kind of
+    gagCount:         Result := Length(kidRows);
+    gagCountDistinct: Result := CountCellsOf(ACol, kidRows, True);
+    gagCountFilled:   Result := CountCellsOf(ACol, kidRows, False);
+    { #358: the node's own row as the group index -- a tree's subtotals are only there while
+      the grid is not grouped, so there is no group it could be taken for }
+    gagCustom:        CustomAggregate(ACol, ARow, kidRows, Result, AText);
+  else
+    acc := 0;
+    n := 0;
+    started := False;
+    for i := 0 to High(kidRows) do
+      AccumulateCell(ACol, kidRows[i], kind, acc, n, started);
+    if n > 0 then
+      if kind = gagAvg then Result := acc / n else Result := acc;
+  end;
+  { a host asked in between that changed the grid dropped the cache: this answers the question,
+    it is not kept }
+  if (slot >= 0) and (gen = FGroupAggGen) and (ACol <= High(FTreeAggValid))
+     and (slot <= High(FTreeAggValid[ACol])) then
+  begin
+    FTreeAggCache[ACol][slot] := Result;
+    FTreeAggValid[ACol][slot] := True;
+  end;
+end;
+
+function TTyCustomStringGrid.NodeSubtotalValue(ARow, ACol: Integer): Double;
+var
+  txt: string;
+begin
+  Result := 0;
+  if NodeChildCount(ARow) = 0 then Exit;
+  Result := NodeSubtotal(ARow, ACol, txt);
+end;
+
+function TTyCustomStringGrid.NodeSubtotalText(ARow, ACol: Integer): string;
+var
+  kind: TTyGridAggregate;
+  v: Double;
+  txt: string;
+begin
+  Result := '';
+  if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) or (NodeChildCount(ARow) = 0) then
+    Exit;
+  kind := ColumnAggregate(ACol);
+  if (kind = gagCustom) and not Assigned(FOnAggregate) then kind := gagNone;
+  if kind <> gagNone then
+  begin
+    v := NodeSubtotal(ARow, ACol, txt);
+    if txt <> '' then Result := txt else Result := AggregateText(ACol, kind, v);
+  end;
+  { the last word a group's subtotal has (#275), with the node's row as the group index }
+  if Assigned(FOnGetGroupFooterText) then FOnGetGroupFooterText(Self, ACol, ARow, Result);
+end;
+
+procedure TTyCustomStringGrid.RenderTreeFooter(P: TTyPainter; APos, ANode: Integer;
+  const M: TTyGridMetrics; const AFrame: TTyStyleSet);
+var
+  r, band, colR, sub: TRect;
+  fS: TTyStyleSet;
+  ink: TTyColor;
+  w, l, i: Integer;
+  txt: string;
+begin
+  r := TyGridRowRect(APos, M);
+  if (r.Bottom <= M.FrozenTop) or (r.Top >= M.ClientH) then Exit;
+  if (ANode < 0) or (ANode >= RowCount) then Exit;
+  { a group footer row's look and key (#274, #349) }
+  fS := GridPart('TyGridGroupFooter', CurrentStates);
+  if tpTextColor in fS.Present then ink := fS.TextColor else ink := AFrame.TextColor;
+  if tpBackground in fS.Present then
+    P.FillBackground(r, fS.Background, 0);
+  { the rule starts where the node's mark slot ends in the tree column, under what its row
+    shows after the mark -- as a group footer's starts under its heading -- and runs to the
+    row's end: the lines through the row (below) pass before it. Reading space, reflected once. }
+  l := ColumnLeftPx(TreeColumn);
+  w := ColumnWidthPx(TreeColumn);
+  colR := ToReadingRect(Rect(l, 0, l + w, 0));
+  band := ToReadingRect(r);
+  band.Left := colR.Left + TreeMarkEnd(ANode);
+  band := ToScreenRect(band);
+  if band.Right > band.Left then
+  begin
+    w := ScaleI(StyleMetric('--grid-group-footer-rule-width', 1));
+    if w > 0 then
+      PutRule(P, Rect(band.Left, band.Top, band.Right, band.Top + w), True,
+        TyColorToBGRA(StyleColor('--grid-group-footer-rule-color', AFrame.BorderColor)), 0, 0, 0);
+  end;
+  { the tree's lines through it: the node's ancestors' verticals, as through the node's own row
+    (the node's own children's line ends at its last child) }
+  l := ColumnLeftPx(TreeColumn);
+  w := ColumnWidthPx(TreeColumn);
+  colR := Rect(l, r.Top, l + w, r.Bottom);
+  if ClipColToBody(M, TreeColumn, l, w) then
+    DrawTreeLinesIn(P, ANode, APos, colR, Rect(l, r.Top, l + w, r.Bottom), False, AFrame);
+  { the subtotals under their columns, as a group footer's (DrawGroupSubtotals) }
+  for i := 0 to Header.Columns.Count - 1 do
+  begin
+    if not ColumnShown(i) then Continue;
+    txt := NodeSubtotalText(ANode, i);
+    if txt = '' then Continue;
+    l := ColumnLeftPx(i);
+    w := ColumnWidthPx(i);
+    if not ClipColToBody(M, i, l, w) then Continue;
+    if (l >= M.ClientW) or (l + w <= 0) then Continue;
+    sub := Rect(l + ScaleI(4), r.Top, l + w - ScaleI(4), r.Bottom);
+    if sub.Right > sub.Left then
+      P.DrawText(sub, txt, fS.FontName, ResolveFontSize(fS), fS.FontWeight,
+        ink, taRightJustify, tlCenter, True);
+  end;
 end;
 
 function TTyCustomStringGrid.TreeKeyText(ARow: Integer; AParent: Boolean): string;
@@ -14988,6 +16086,18 @@ begin
   Result := False;
   { #359: a grouped grid's tree column is a plain column -- its keys are not the tree's }
   if not TreeInForce or FEditing then Exit;
+  { #357: Space toggles the cursor row's check box, as TTyTreeView's -- unless the cell under
+    the cursor is a check-box cell, whose own key it is (NavKeyDown). Its character is then not
+    typed (KeyPress). }
+  if (Key = VK_SPACE) and FTreeCheckBoxes
+     and (Shift * [ssShift, ssCtrl, ssAlt] = [])
+     and (FRow >= 0) and (FRow < RowCount) and not IsCheckCell(FCol, FRow) then
+  begin
+    UserToggleNodeCheck(FRow);
+    FTreeSpaceKey := True;
+    Key := 0;
+    Exit(True);
+  end;
   alt := (Shift * [ssAlt, ssCtrl, ssShift] = [ssAlt]) and (Key in [VK_LEFT, VK_RIGHT]);
   pad := (Shift * [ssAlt, ssCtrl] = []) and (Key in [VK_ADD, VK_SUBTRACT, VK_MULTIPLY]);
   if not (alt or pad) then Exit;
@@ -16478,6 +17588,10 @@ end;
 
 function TTyCustomStringGrid.DisplayCellText(ACol, ARow: Integer): string;
 begin
+  { #358: a tree's parent row draws its descendants' subtotal (TreeSubtotals = gtsOnParent) in
+    a column with an aggregate -- the drawn text only: the value, which an edit, an export and
+    a sort read, is the cell's. OnGetFormat formats a value, so not this. }
+  if ShowsSubtotalOnParent(ACol, ARow) then Exit(NodeSubtotalText(ARow, ACol));
   Result := GetCellText(ACol, ARow);
   if Assigned(FOnGetFormat) then FOnGetFormat(Self, ACol, ARow, Result);
 end;
@@ -18396,6 +19510,13 @@ begin
   if v >= 0 then Exit;
   AGroupIndex := -v - 1;
   Result := grkGroup;
+  if FTreeFooters then
+  begin
+    { #358: a tree's order has no groups: its synthetic rows are its nodes' footers, coded
+      -(node + 1) }
+    Result := grkTreeFooter;
+    Exit;
+  end;
   if AGroupIndex >= Length(FGroups) then
   begin
     Dec(AGroupIndex, Length(FGroups));
@@ -18414,8 +19535,9 @@ var
   gi: Integer;
 begin
   { A footer row is not a row of the table: it has no number. (A heading row keeps the one
-    it always had.) }
-  Result := (FGroupFooterCount = 0) or not IsGroupFooterRow(APos, gi);
+    it always had.) #358: nor has a tree's footer row. }
+  Result := (FGroupFooterCount = 0)
+    or not (RowKindAt(APos, gi) in [grkGroupFooter, grkTreeFooter]);
 end;
 
 function TTyCustomStringGrid.HasRowLineGaps: Boolean;
@@ -19444,8 +20566,10 @@ end;
 procedure TTyCustomStringGrid.AggregatesChanged;
 begin
   InvalidateAggregates;
-  { Whether there are footer rows at all depends on there being an aggregate. }
-  if (FGroupFooters <> gfNone) and (Length(FGroupCols) > 0) then
+  { Whether there are footer rows at all depends on there being an aggregate. #358: a tree's
+    too. }
+  if ((FGroupFooters <> gfNone) and (Length(FGroupCols) > 0))
+     or ((FTreeSubtotals = gtsFooter) and (TreeColumn >= 0)) then
   begin
     InvalidateOrder;
     UpdateScrollBars;
@@ -22542,8 +23666,9 @@ var
 begin
   EnsureOrder;
   { #268: the rows a collapsed tree node hides are not in the display order, yet they move
-    with the others -- take the order they would have if every node were open. }
-  if (TreeColumn >= 0) and (FTreeCollapsedCount > 0) then
+    with the others -- take the order they would have if every node were open. #358: and
+    without the footer rows, which are no rows to move anything to. }
+  if (TreeColumn >= 0) and ((FTreeCollapsedCount > 0) or FTreeFooters) then
   begin
     FTreeOrderIgnoresCollapse := True;
     try
@@ -24226,6 +25351,7 @@ var
     case RowKindAt(pos, gIdx) of
       grkGroup:       RenderGroupRow(P, pos, gIdx, M, AFrame);
       grkGroupFooter: RenderGroupFooter(P, pos, gIdx, M, AFrame);
+      grkTreeFooter:  RenderTreeFooter(P, pos, gIdx, M, AFrame);     { #358 }
     end;
   end;
 
@@ -24275,7 +25401,7 @@ begin
   { #274: clipped to the band the row belongs to, as data cells are -- a heading or footer
     row that has scrolled partly under the frozen rows, the bottom frozen rows or the footer
     band used to be drawn into them (headings did so before footer rows existed). }
-  if (GetGroupCol >= 0) and TyGridDrawSlots(M, firstRow, lastRow) then
+  if ((GetGroupCol >= 0) or FTreeFooters) and TyGridDrawSlots(M, firstRow, lastRow) then
     for slot := firstRow to lastRow do
     begin
       pos := TyGridRowAtSlot(slot, M);

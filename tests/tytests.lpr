@@ -259,6 +259,7 @@ uses
   test.grid.objects, test.grid.options, test.grid.hooks, test.grid.colmove,
   test.grid.tree,
   test.grid.tree2,
+  test.grid.tree3,
   test.grid.groups,
   test.grid.groups2,
   test.grid.reveal,

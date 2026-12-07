@@ -10574,6 +10574,12 @@ type
     property TreeKeyColumn;
     property TreeParentColumn;
     property TreeExpandedLevels;
+    property TreeImages;
+    property OnGetNodeImage;
+    property TreeCheckBoxes;
+    property OnNodeChecking;
+    property OnNodeChecked;
+    property TreeSubtotals;
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;

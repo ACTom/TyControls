@@ -409,6 +409,7 @@ TyGridButton                按钮单元格(:hover / :active)
 
 ### 树形单元格
 - 树形列:缩进、展开符号、树线,按树排序和筛选,按需加载子节点。见下面《树形列》
+- 节点图标、三态勾选框(父节点跟着孩子走)、父行小计(画在父行上,或者每个父节点一行尾行)
 
 ### 编辑
 - 列级声明:`EditorKind` / `ReadOnly` / `PickList` / `Aggregate` / `AggregateFormat` / `Format` /
@@ -540,6 +541,12 @@ Grid.TreeParentColumn := 2;     // 父编号
 | `ShowTreeRoot` | `Boolean` | `True` | 根层画不画展开符号、占不占缩进 |
 | `TreeKeyColumn` / `TreeParentColumn` | `Integer` | `-1` | 编号列和父编号列。两个都设了就按它们建树,见上面《编号列和父编号列》 |
 | `TreeExpandedLevels` | `Integer` | `-1` | 开头展开几层:层级小于它的节点一开始展开,其余一开始折叠。0 = 全部折叠,-1 = 全部展开。见下面《展开和折叠》 |
+| `TreeImages` | `TCustomImageList` | `nil` | 节点图标从哪个图像列表取,见下面《节点图标》 |
+| `TreeCheckBoxes` | `Boolean` | `False` | 每个节点一个勾选框,见下面《勾选框》 |
+| `TreeSubtotals` | `gtsNone` / `gtsOnParent` / `gtsFooter` | `gtsNone` | 父节点显示子孙的汇总,见下面《父行小计》 |
+| `OnGetNodeImage` | `(Sender: TObject; ARow: Integer; var AImageIndex: Integer; var AImageName: string)` | | 这一行的图标 |
+| `OnNodeChecking` | `(Sender: TObject; ARow: Integer; var AAllow: Boolean)` | | 用户要切换这一行的勾选框了。`AAllow := False` 不让 |
+| `OnNodeChecked` | `(Sender: TObject; ARow: Integer)` | | 用户切换了这一行的勾选框 |
 | `OnGetNodeLevel` | `(Sender: TObject; ARow: Integer; var ALevel: Integer)` | | 这一行的层级 |
 | `OnGetHasChildren` | `(Sender: TObject; ARow: Integer; var AHas: Boolean)` | | 这一行有没有孩子。可以不接 |
 | `OnNodeExpanding` / `OnNodeCollapsing` | `(Sender: TObject; ARow: Integer; var AAllow: Boolean)` | | 节点要展开 / 折叠了。`AAllow := False` 不让 |
@@ -564,6 +571,10 @@ Grid.TreeParentColumn := 2;     // 父编号
 | `ExpandNodesToLevel(ALevel)` | 层级小于 `ALevel` 的节点展开,其余折叠。0 = 全部折叠 |
 | `ExpandAllNodes` / `CollapseAllNodes` | 全部展开 / 全部折叠 |
 | `TreeContentLeft(列, 行)` / `TreeToggleRect(行)` | 文字的左边界、展开符号的点击矩形。宿主自绘或自己做命中时用,和表格画的是同一份 |
+| `NodeChecked[行]` / `NodeCheckState[行]` | 节点的勾选状态,可读写。见下面《勾选框》 |
+| `TreeCheckRect(行)` | 勾选框的点击矩形,只算看得见的那部分;没有勾选框时是空矩形 |
+| `NodeImageIndex(行)` | 这一行画的是 `TreeImages` 的第几项,没有图标是 -1 |
+| `NodeSubtotalValue(行, 列)` / `NodeSubtotalText(行, 列)` | 节点在这一列的小计的值 / 文字。注意参数顺序:行在前 |
 
 ### 展开和折叠
 
@@ -712,6 +723,90 @@ Grid.TreeLines := tlTheme;          // 那条声明又拿掉了
 ```
 各个取值的含义和树视图的 `--treeview-*` 一样,见 [tycss 参考 §3.7](../tycss-reference.md#37-数据表格)。
 
+### 节点图标
+
+`TreeImages` 设一个图像列表,`OnGetNodeImage` 告诉表格每一行显示列表里的哪一项:
+
+```pascal
+Grid.TreeImages := VirtualImageList1;
+Grid.OnGetNodeImage := @GridGetNodeImage;
+
+procedure TForm1.GridGetNodeImage(Sender: TObject; ARow: Integer;
+  var AImageIndex: Integer; var AImageName: string);
+begin
+  if Grid.NodeChildCount(ARow) = 0 then
+    AImageName := 'file'
+  else if Grid.NodeCollapsed(ARow) then
+    AImageName := 'folder'
+  else
+    AImageName := 'folder-open';
+end;
+```
+
+- 图标画在展开符号(有勾选框时在勾选框)后面、文字前面。列表里有图像时,每个树形格都给图标留出位置,宽度是列表图像的宽度,文字往后让;
+  这一行没给图标的,位置空着,同级的文字照样对齐。图标和文字之间隔开 `--treeview-icon-gap`(树视图的令牌,默认 2px)。
+- 名字和序号都可以给:列表认得这个名字就用名字(列表重排之后还是那一个),否则用序号。`AImageIndex` 进来是 -1、`AImageName` 是空串,
+  都不改就没有图标。
+- 按当前的 DPI 画,大小是列表图像的宽度乘上缩放。字体图标(比如 `TTyVirtualImageList` 的 `IconFont`)用这一格文字的颜色画,
+  选中的行跟着换成选中的文字色。
+- 画到一行就问一次 `OnGetNodeImage`,所以图标可以跟着节点变,比如上面展开和折叠用两个图标。
+- `NodeImageIndex(行)` 是这一行实际画的那一项,没有图标时是 -1。
+
+### 勾选框
+
+`TreeCheckBoxes := True` 给每个节点一个勾选框,画在展开符号后面,样子和树视图(`TTyTreeView`)的勾选框一样:
+同一个主题键 `TyTreeCheckBox`,勾上时 `:active`,在选中的格子上 `:selected`,同样的大小。
+
+- 父节点跟着孩子走:孩子都勾上就是勾上,都没勾就是没勾,不一样就是半选。勾上或者清掉一个父节点,它下面所有的行跟着勾上或者清掉。
+- 点勾选框,或者按空格(光标所在的那一行),切换这个节点:勾上的清掉,没勾的和半选的勾上。点勾选框不挪光标、不进编辑,
+  和点展开符号一样。光标所在的格子是勾选框格(`gekCheckBox`)时,空格照旧切换那一格。开了 `TreeCheckBoxes` 以后,
+  空格不再用来开编辑器,敲别的字照样开。
+- `OnNodeChecking` 先问,`AAllow := False` 就不切换;切换之后发一次 `OnNodeChecked`,`ARow` 是用户点的那一行,
+  这时它的子孙和祖先都已经跟着变了。和树视图的 `OnChecking` / `OnChecked` 一样,一次切换只发一次,不为跟着变的每一行各发一次;
+  代码改状态不发事件。
+- 代码里用 `NodeChecked[行]`(只有勾上时是 `True`)和 `NodeCheckState[行]`(`cbUnchecked` / `cbChecked` / `cbGrayed`,
+  和勾选框格的 `CellCheckState` 同一个类型)读写。给有孩子的节点写 `cbGrayed` 不起作用 —— 它的状态由孩子定;
+  没有孩子的节点可以是半选,它的祖先也就跟着是半选。
+- 状态记在行上:插行、删行、搬行、物理排序、撤销、重做之后还在原来那个节点上。切换本身不进撤销,和折叠一样。
+- 新加的行在下一次用到状态时定下来:加在勾上的节点下面就是勾上(展开时才加载的孩子跟着父节点走),其余的没勾。
+- 按编号列和父编号列建的树也一样;改了父编号,节点挪到新的父节点下面,新旧两个父节点都重新跟着孩子算。
+  没有孩子了的父节点保留它最后的状态。
+- 不显示勾选框时状态也在,`NodeChecked` 照样能读写。
+- `TreeCheckRect(行)` 是勾选框的点击矩形(只算看得见的那部分),宿主自己做命中时用。
+
+### 父行小计
+
+`TreeSubtotals` 让父节点显示它下面各行的汇总。汇总方式用列的 `Aggregate`(或 `SetColumnAggregate`),
+和底部汇总带、分组小计是同一份设置,写法也一样(`AggregateFormat`,见《分组与汇总》的《汇总方式》)。
+
+| 取值 | 效果 |
+|---|---|
+| `gtsNone`(默认) | 不显示 |
+| `gtsOnParent` | 父行在设了汇总方式的每一列里画它所有子孙的汇总,代替格子里的值 |
+| `gtsFooter` | 每个展开的父节点,在它最后一个子孙后面加一行尾行,汇总画在各自的列下面 |
+
+```pascal
+Grid.SetColumnAggregate(colAmount, gagSum);
+TTyGridColumn(Grid.Header.Columns.Items[colAmount]).AggregateFormat := '#,##0.00';
+Grid.TreeSubtotals := gtsOnParent;
+```
+
+- 算的是这个节点所有子孙格子里的值,中间几级父行自己格子里的值也算(`gtsOnParent` 下那些格子画的是它们自己的小计,
+  但汇总读的是值)。所以父行的格子一般留空。被筛掉的行、`HideRow` 藏起的行不算,折叠的节点下面的照算 ——
+  和底部汇总带数的是同一批行。
+- `gtsOnParent` 只改画出来的文字,格子的值不变:编辑、复制、导出、排序、筛选看到的都是值。树形列不换(那是节点的名字),
+  没设汇总方式的列不换,没有孩子的行画它自己的值。
+- 尾行和组尾行一个样子,用同一个主题键 `TyGridGroupFooter` 和同一组令牌 `--grid-group-footer-*`。顶上那条线从这个节点的展开符号那一格之后开始。
+  树线从线的左边穿过尾行:祖先的引导线照画,`classic` 下这个节点后面还有兄弟时,它那一级的竖线也接着往下;它自己孩子的引导线到最后一个孩子为止。
+- 尾行不是数据行:不占行号,光标、选区、复制、导出都跳过它,点它点不到格子。折叠的节点没有尾行,子孙全被筛掉的节点也没有;
+  没有一列设了汇总方式时一行尾行也不加。`RowKindAt(位置, out 组号)` 对尾行答 `grkTreeFooter`,这时 `组号` 是那个节点的行号。
+- 汇总跟着变:改格子、筛选、改层级(或者编号、父编号)、增删行之后都重新算,尾行也跟着挪到新的位置。
+- `NodeSubtotalValue(行, 列)` / `NodeSubtotalText(行, 列)` 就是画出来的值和文字。
+- `gagCustom` 列:每个父节点问一次 `OnAggregate`,`AGroupIndex` 是这个节点的行号(数据行,和 `Cells[列, 行]` 的一样),
+  `ARows` 是参与汇总的子孙,按树的先序排。最后一道 `OnGetGroupFooterText` 的 `AGroupIndex` 也是节点的行号。
+  表格分组期间没有父行小计,所以行号不会和组号混在一起;处理函数里要分辨,看 `Grid.GroupCount > 0`。
+  数据来自 `OnGetCellText` 的表格不留小计,每次都重新算,和组小计一样。
+
 ### 和分组同时用
 
 分组和树形列可以都设,但同一时间只有分组起作用:
@@ -720,7 +815,11 @@ Grid.TreeLines := tlTheme;          // 那条声明又拿掉了
   都不动节点;`Alt+←` / `Alt+→` 折叠、展开的是分组。
 - 折叠的节点不藏行:每一组的行、行数、小计、组尾,还有底部汇总带,都算上所有通过筛选的行。
   显示顺序按分组排,树的排序和 `TreeFilterMode` 不起作用,`TreeExpandedLevels` 也不定节点一开始的样子。
+- 树形列当普通列,所以也没有节点图标和勾选框(不问 `OnGetNodeImage`,点原来的位置、按空格都不切换),没有父行小计和树的尾行。
+  图标虽然不是树的结构,还是归树形列管:它由 `TreeImages` 和按节点回答的 `OnGetNodeImage` 给出,常常就是在说节点展开还是折叠;
+  普通列要图标,用显示方式 `gcdImage` 的列。
 - 节点的状态留着。取消分组后树回来,哪些节点折叠、哪些展开,和分组前一样;没人动过的节点照旧按层级来。
+  勾选状态也留着,分组期间 `NodeChecked` 照样能读写,取消分组后一起回来。
   分组期间光标挪到折叠的组里,打开的只是组。代码调 `CollapseNode`、`ExpandNode` 这些方法照样改节点的状态,
   取消分组后看得到。
 - 结果跟属性设的先后无关:先设 `TreeColumn` 还是先给列设 `GroupIndex`、窗体文件里这些属性按什么顺序存,都一样。
