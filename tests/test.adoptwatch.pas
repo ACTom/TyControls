@@ -42,6 +42,11 @@ type
     procedure AdjustSize; override;
   end;
 
+{ The check TWatchedContent makes, for a watched control of another class (#382: a ribbon
+  group): is AControl now showing on AHome, and if so, anywhere but AHomeBounds? }
+procedure LookAt(AControl: TControl; AHome: TWinControl; const AHomeBounds: TRect;
+  var AShownOnHome, AShownMisplaced: Integer);
+
 { A form that counts its layout passes, with the watched content on it at ABounds, shown or
   hidden and aligned as the test says. The form owns the content. }
 function NewWatchedHome(out AContent: TWatchedContent; const ABounds: TRect;
@@ -49,11 +54,17 @@ function NewWatchedHome(out AContent: TWatchedContent; const ABounds: TRect;
 
 implementation
 
+procedure LookAt(AControl: TControl; AHome: TWinControl; const AHomeBounds: TRect;
+  var AShownOnHome, AShownMisplaced: Integer);
+begin
+  if (AHome = nil) or (AControl.Parent <> AHome) or not AControl.Visible then Exit;
+  Inc(AShownOnHome);
+  if not EqualRect(AControl.BoundsRect, AHomeBounds) then Inc(AShownMisplaced);
+end;
+
 procedure TWatchedContent.Look;
 begin
-  if not Watching or (Home = nil) or (Parent <> Home) or not Visible then Exit;
-  Inc(ShownOnHome);
-  if not EqualRect(BoundsRect, HomeBounds) then Inc(ShownMisplaced);
+  if Watching then LookAt(Self, Home, HomeBounds, ShownOnHome, ShownMisplaced);
 end;
 
 procedure TWatchedContent.SetParent(NewParent: TWinControl);
