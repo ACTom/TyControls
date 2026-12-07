@@ -169,7 +169,7 @@ LV.Sort;
 | `RowSelect` | `Boolean` | `True` | 整行高亮,而非仅第 0 列 |
 | `HotTrack` | `Boolean` | `False` | 鼠标悬停高亮(分组视图下也高亮指针下面那一项) |
 | `LargeImages` | `TTyVirtualImageList` | `nil` | `lvsIcon` / `lvsTile` 用 |
-| `SmallImages` | `TTyVirtualImageList` | `nil` | 其余模式用；表头列图标在 `Header.Images` 为空时也取它 |
+| `SmallImages` | `TTyVirtualImageList` | `nil` | 其余模式用；表头列图标在 `Header.Images` 为空时也取它。列表是 `TTyVirtualImageList` / `TTyLucideImageList` 时，其中的字形图标跟着该项的文字色画（选中、禁用时也跟着变），图片不染色，见 [imagecollection.md](imagecollection.md#字形图标的颜色305-起)；`LargeImages`、`Header.Images` 同理 |
 | `Header.Images` | `TTyVirtualImageList` | `nil` | **列头图标**的图像源，按 `TTyColumn.ImageIndex` 取图；为空时回退到 `SmallImages` |
 
 #### 列头图标

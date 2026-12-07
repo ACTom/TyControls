@@ -294,9 +294,10 @@ type
     function EffItemHPx(APPI: Integer): Integer;
     function EffSeparatorHPx(APPI: Integer): Integer;
     { Draw the AImages icon AIndex, sized to fit, left-aligned at AX, vertically centred in
-      [ATop, ATop+ARowH); returns the x just past it (AX unchanged if nothing drawn). }
+      [ATop, ATop+ARowH); returns the x just past it (AX unchanged if nothing drawn). AInk is
+      the row's text colour: a font glyph of our own list is drawn in it. }
     function DrawRowIcon(P: TTyPainter; AX, ATop, ARowH, AIndex: Integer;
-      ADisabled: Boolean): Integer;
+      AInk: TTyColor; ADisabled: Boolean): Integer;
     { Build the pure shapes array from the live group model. }
     function BuildShapes: TTyListGroupShapes;
     { The device-space layout (content coords, no scroll applied), for the current client width. }
@@ -1184,7 +1185,7 @@ begin
 end;
 
 function TTyListGroupPanel.DrawRowIcon(P: TTyPainter; AX, ATop, ARowH, AIndex: Integer;
-  ADisabled: Boolean): Integer;
+  AInk: TTyColor; ADisabled: Boolean): Integer;
 var
   sz: Integer;
 begin
@@ -1194,7 +1195,7 @@ begin
   if sz < 1 then sz := 1;
   { In-layer, both branches: our list renders the vector at sz, a foreign list is materialised.
     APPI: this control composites at device px, so P's PPI is the device PPI. }
-  TyBlitImageScaled(P, FImages, AIndex, AX, ATop + (ARowH - sz) div 2, sz, ADisabled);
+  TyBlitImageScaled(P, FImages, AIndex, AX, ATop + (ARowH - sz) div 2, sz, ADisabled, AInk);
   Result := AX + sz + P.Scale(ActiveController.Metric(TyListGroupIconGapVar, TyListGroupDefaultIconGap));
 end;
 
@@ -1623,7 +1624,7 @@ begin
               partR.Right - railSep, partR.Top + 1), RailRuleFill(HdrStyle), 0);
           end;
           if DrawRowIcon(P, railX, partR.Top, partR.Bottom - partR.Top,
-            FGroups[parts[i].GroupIndex].ImageIndex, rowDisabled) = railX then
+            FGroups[parts[i].GroupIndex].ImageIndex, HdrStyle.TextColor, rowDisabled) = railX then
             // No icon: the caption's first glyph keeps the slot identifiable.
             P.DrawText(partR, TyListGroupRailChar(GetGroupCaption(parts[i].GroupIndex)),
               HdrStyle.FontName, ResolveFontSize(HdrStyle), HdrStyle.FontWeight,
@@ -1645,7 +1646,7 @@ begin
         // Optional group icon on the left, then the caption between icon and chevron.
         contentL := partR.Left + P.Scale(HdrStyle.Padding.Left);
         contentL := DrawRowIcon(P, contentL, partR.Top, partR.Bottom - partR.Top,
-          FGroups[parts[i].GroupIndex].ImageIndex, rowDisabled);
+          FGroups[parts[i].GroupIndex].ImageIndex, HdrStyle.TextColor, rowDisabled);
         cap := GetGroupCaption(parts[i].GroupIndex);
         if cap <> '' then
         begin
@@ -1684,7 +1685,7 @@ begin
         if FCollapsed then
         begin
           if DrawRowIcon(P, railX, partR.Top, partR.Bottom - partR.Top,
-            ItemImageIndex(parts[i].GroupIndex, parts[i].ItemIndex), rowDisabled) = railX then
+            ItemImageIndex(parts[i].GroupIndex, parts[i].ItemIndex), ItemStyle.TextColor, rowDisabled) = railX then
             // No icon: the caption's first glyph keeps the slot identifiable.
             P.DrawText(partR, TyListGroupRailChar(ItemCaption(parts[i].GroupIndex, parts[i].ItemIndex)),
               ItemStyle.FontName, ResolveFontSize(ItemStyle), ItemStyle.FontWeight,
@@ -1698,7 +1699,7 @@ begin
         // how far the pill floats off the edges.
         textR := ItemContentRect(partR, ItemStyle);
         textR.Left := DrawRowIcon(P, textR.Left, partR.Top, partR.Bottom - partR.Top,
-          ItemImageIndex(parts[i].GroupIndex, parts[i].ItemIndex), rowDisabled);
+          ItemImageIndex(parts[i].GroupIndex, parts[i].ItemIndex), ItemStyle.TextColor, rowDisabled);
         cap := ItemCaption(parts[i].GroupIndex, parts[i].ItemIndex);
         P.DrawText(textR, cap, ItemStyle.FontName, ResolveFontSize(ItemStyle),
           ItemStyle.FontWeight, ItemStyle.TextColor, taLeftJustify, tlCenter, True);
