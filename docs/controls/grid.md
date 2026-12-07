@@ -160,7 +160,8 @@ end;
   `Selection` 的 `Left` / `Right` 是屏幕两头那两列的下标(可能 `Left > Right`)。
   列只能在自己的冻结带(左固定 / 正文 / 右冻结)和自己的分组表头里换位,`MoveColumn` 同样;
   拖不过去的位置不触发 `OnColumnMove`。CSV / HTML 导出仍按下标顺序,保证 CSV 往返不变
-- **分组**:`GroupByColumn(列)`,多级用 `GroupByColumns([地区列, 城市列])`(从外到内)。点分组行折叠/展开。见下面《分组与汇总》
+- **分组**:`GroupByColumn(列)`,多级用 `GroupByColumns([地区列, 城市列])`(从外到内)。双击分组行或点它的展开符号
+  折叠/展开,光标也能停在分组行上用键盘展开折叠。见下面《分组与汇总》
   设计期在列上设 `GroupIndex` / `GroupDirection` 也行,存进窗体
 - **树形列**:`TreeColumn` 指定一列画成树,层级由 `OnGetNodeLevel` 给。见下面《树形列》
 - **版式持久化**:`SaveLayoutToString` / `LoadLayoutFromString` 把列宽、列序、
@@ -774,7 +775,20 @@ end;
 
 ### 展开和折叠
 
-- 点分组行任何地方都切换。
+- 单击分组行是把光标放到这一行上;双击它、或者点它的展开符号才切换。`GroupToggle := gtRowClick` 改回单击整行
+  任何地方都切换(4.0 之前的样子),这时单击也照样把光标放上去。
+- 光标可以停在分组行上:上 / 下、Page Up / Page Down、Ctrl+Home / Ctrl+End 会停在分组行上(回车和 Tab 照旧
+  从数据行走到数据行),组尾行不停。光标在分组行上时:
+  - ← 或 `-`(小键盘的和主键盘的都算)折叠;已经折叠的组,← 移到上一级的分组行;→ 或 `+` 展开;
+    `*` 展开这个组和它下面的所有组;回车切换;Home / End 到第一行 / 最后一行。RTL 下 ← → 对调。
+  - 不能编辑:F2、打字、Delete、空格、粘贴都不起作用。选区里没有单元格,`SelectAll` 把光标放回数据行。
+  - `FocusedGroup` 是这一组的组号(光标在数据行上时是 -1),变了就发 `OnFocusedGroupChange`。`Row` 仍然是
+    光标最后待过的那个数据行。
+  - 这一行用选中的数据行那套外观画(`TyGridCell:selected`,不在焦点上又开着 `HideSelectionWhenInactive`
+    时用 `TyGridCellSelectedInactive`)。
+  - 这一组因为筛选、重新分组没了的话,光标落到还显示着的上一级分组行;都没有就回到 `Row`,`Row` 也没显示
+    就到第一行。
+- 光标在数据行上时,Alt+← 折叠包着它的最内层分组,光标落到那个分组行上;Alt+→ 展开它。
 - 每个组的折叠状态各记各的(按从外到内的键记),重新排序、筛选之后还在原来那个组上。
 - 状态真的变了的组,先问 `OnGroupExpanding` / `OnGroupCollapsing`,再发 `OnGroupExpanded` / `OnGroupCollapsed`,
   不管是点的还是调的方法。一次调用改好几个组时,被拒的组不变,其余照做;`…ed` 事件在显示顺序排好之后才发,
@@ -791,6 +805,9 @@ end;
 | `ShowGroupSubtotals` | `Boolean` | `True` | 分组行上画小计 |
 | `GroupFooters` | `gfNone` / `gfWhenExpanded` / `gfAlways` | `gfNone` | 组尾行 |
 | `HideGroupedColumns` | `Boolean` | `False` | 分组期间收起被分组的列,`Visible` 不变 |
+| `GroupToggle` | `gtButton` / `gtRowClick` | `gtButton` | 单击分组行是选中它,还是切换它 |
+| `FocusedGroup` | `Integer`,只读 | | 光标所在的分组行的组号,不在分组行上时 -1 |
+| `OnFocusedGroupChange` | `TNotifyEvent` | | `FocusedGroup` 变了 |
 | 列的 `GroupIndex` | `Integer` | `-1` | 按这一列分组的层级,-1 不分组 |
 | 列的 `GroupDirection` | `sdAscending` / `sdDescending` | `sdAscending` | 这一级各组的顺序 |
 | 列的 `Aggregate` | `TTyGridAggregate` | `gagNone` | 这一列的汇总方式 |
@@ -827,7 +844,6 @@ end;
 
 ### 不支持的
 
-- 分组没有键盘操作:光标跳过分组行和组尾行,展开、折叠要用鼠标或代码。
 - 一列只有一种汇总方式。同一列又要和又要平均,用 `gagCustom` 自己写,或者再加一列。
 - 分组和树形列不能同时用,分组优先。
 - 数据表格(`TTyDBGrid`)不分组,见 [dbgrid.md](dbgrid.md#9-排序与筛选)。

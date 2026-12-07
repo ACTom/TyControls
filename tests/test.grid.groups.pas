@@ -787,6 +787,9 @@ begin
   G.Col := 1;
   G.Row := 4;
   G.PressKey(VK_DOWN);
+  { #346: a group row holds the cursor now; a footer still does not }
+  AssertEquals('the cursor steps over the footer onto B''s heading', 1, G.FocusedGroup);
+  G.PressKey(VK_DOWN);
   AssertEquals('the cursor steps over the footer', 1, G.Row);
   { from the very last data row, down stays: the last position is B's footer }
   G.Row := 3;
@@ -2186,6 +2189,7 @@ var
 begin
   G := NewRegionGrid;
   G.GroupByColumn(0);
+  G.GroupToggle := gtRowClick;     { #346: the click that toggles anywhere on the row }
   WatchGroups(G);
   r := G.RowRectAt(0);
   G.ClickAt(100, (r.Top + r.Bottom) div 2);

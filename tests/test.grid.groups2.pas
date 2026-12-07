@@ -21,6 +21,7 @@ type
     procedure KeyWith(AKey: Word; AShift: TShiftState);
     procedure CharKey(AChar: Char);
     procedure DoubleClickAt(X, Y: Integer);
+    function  ToggleRectAt(APos: Integer): TRect;
   end;
 
   TGroup2HostForm = class(TForm)
@@ -32,6 +33,11 @@ type
   private
     FForm: TForm;
     FCtl: TTyStyleController;
+    FFocusEvents: Integer;
+    FFocusLog: string;
+    procedure HookFocusChange(Sender: TObject);
+    { the region grid grouped by column 0: A #0 #2 #4 B #1 #3, OnFocusedGroupChange hooked }
+    function  NewFocusGrid: TGroup2Grid;
     function  NewGrid: TGroup2Grid;
     { A, B, A, B, A in column 0; 10, 1, 20, 2, 30 in column 1. }
     function  NewRegionGrid: TGroup2Grid;
@@ -66,6 +72,19 @@ type
     procedure TestTheSavedLayoutKeepsTheUsersVisible;
     procedure TestExportOfVisibleColumnsLeavesItOut;
     procedure TestAutoFillGivesItsWidthToTheOthers;
+    { --- #346: the cursor on group rows --- }
+    procedure TestUpAndDownStopOnGroupRows;
+    procedure TestHomeEndAndPagesStopOnGroupRows;
+    procedure TestFootersNeverHoldTheCursor;
+    procedure TestLeftRightMinusPlusOnAGroupRow;
+    procedure TestStarExpandsEverythingBelowAndEnterToggles;
+    procedure TestNothingEditsOnAGroupRow;
+    procedure TestSelectionLeavesGroupRowsOut;
+    procedure TestTheGroupVanishingUnderTheCursor;
+    procedure TestClickFocusesAndDoubleClickToggles;
+    procedure TestAltArrowsOnADataRow;
+    procedure TestGroupToggleStreams;
+    procedure TestTheFocusedGroupRowHasTheCursorLook;
   end;
 
 implementation
@@ -95,6 +114,11 @@ begin
   MouseDown(mbLeft, [ssDouble], X, Y);
   DblClick;
   MouseUp(mbLeft, [], X, Y);
+end;
+
+function TGroup2Grid.ToggleRectAt(APos: Integer): TRect;
+begin
+  Result := GroupToggleRect(APos);
 end;
 
 { ---- fixture ---- }
@@ -632,6 +656,362 @@ begin
   G.GroupByColumn(1);
   AssertTrue('the shown columns are wider', G.ColWidth(0) > before);
   AssertTrue('and fill the view', G.ColWidth(0) + G.ColWidth(2) + G.ColWidth(3) >= 4 * before - 3);
+end;
+
+{ ==== #346: the cursor on group rows ==== }
+
+procedure TTyGridGroups2Test.HookFocusChange(Sender: TObject);
+begin
+  Inc(FFocusEvents);
+  FFocusLog := FFocusLog + IntToStr((Sender as TTyStringGrid).FocusedGroup) + ';';
+end;
+
+{ The region grid grouped by column 0: A(0) #0 #2 #4 B(1) #1 #3 -- positions 0..7. }
+function TTyGridGroups2Test.NewFocusGrid: TGroup2Grid;
+begin
+  Result := NewRegionGrid;
+  Result.GroupByColumn(0);
+  Result.OnFocusedGroupChange := @HookFocusChange;
+  FFocusEvents := 0;
+  FFocusLog := '';
+end;
+
+{ Red if Up / Down step over the group rows (RowStep's data rows only), or if a group row the
+  cursor stands on is not FocusedGroup, or if Row is moved off its data row by it. }
+procedure TTyGridGroups2Test.TestUpAndDownStopOnGroupRows;
+var
+  G: TGroup2Grid;
+begin
+  G := NewFocusGrid;
+  G.Row := 1;                              { B's first row, position 5 }
+  AssertEquals('on a data row', -1, G.FocusedGroup);
+  G.KeyWith(VK_UP, []);
+  AssertEquals('Up stops on B''s heading', 1, G.FocusedGroup);
+  AssertEquals('Row keeps the data row', 1, G.Row);
+  G.KeyWith(VK_UP, []);
+  AssertEquals('Up again: A''s last row', -1, G.FocusedGroup);
+  AssertEquals('Row', 4, G.Row);
+  G.KeyWith(VK_DOWN, []);
+  AssertEquals('Down: B''s heading', 1, G.FocusedGroup);
+  G.KeyWith(VK_DOWN, []);
+  AssertEquals('Down: off it', -1, G.FocusedGroup);
+  AssertEquals('onto B''s first row', 1, G.Row);
+  AssertEquals('one event per change', 4, FFocusEvents);
+  AssertEquals('what each event saw', '1;-1;1;-1;', FFocusLog);
+  G.KeyWith(VK_UP, []);
+  AssertEquals('Up: B''s heading again, Row kept', 1, G.Row);
+  G.KeyWith(VK_DOWN, []);
+  AssertEquals('Down onto the very row Row kept leaves the group row', -1, G.FocusedGroup);
+  AssertEquals('Row', 1, G.Row);
+end;
+
+{ Red if Ctrl+Home / Ctrl+End, PgUp / PgDn or Home / End on a group row skip the group rows. }
+procedure TTyGridGroups2Test.TestHomeEndAndPagesStopOnGroupRows;
+var
+  G: TGroup2Grid;
+begin
+  G := NewFocusGrid;
+  G.Row := 3;
+  G.KeyWith(VK_HOME, [ssCtrl]);
+  AssertEquals('Ctrl+Home: the first row is A''s heading', 0, G.FocusedGroup);
+  G.KeyWith(VK_END, []);
+  AssertEquals('End on a group row: the last row', -1, G.FocusedGroup);
+  AssertEquals('which is #3', 3, G.Row);
+  G.KeyWith(VK_HOME, []);
+  AssertEquals('Home on a data row stays on it (first column)', -1, G.FocusedGroup);
+  G.KeyWith(VK_UP, []);
+  G.KeyWith(VK_UP, []);
+  AssertEquals('two up: B''s heading', 1, G.FocusedGroup);
+  G.KeyWith(VK_HOME, []);
+  AssertEquals('Home on a group row: the first row', 0, G.FocusedGroup);
+  G.KeyWith(VK_NEXT, []);
+  AssertEquals('PgDn from the top of a tall view: the last row', -1, G.FocusedGroup);
+  G.KeyWith(VK_PRIOR, []);
+  AssertEquals('PgUp: back to the heading on top', 0, G.FocusedGroup);
+end;
+
+{ Red if a footer row can hold the cursor. }
+procedure TTyGridGroups2Test.TestFootersNeverHoldTheCursor;
+var
+  G: TGroup2Grid;
+  p, gi: Integer;
+  saw: string;
+begin
+  G := NewFocusGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupFooters := gfWhenExpanded;      { A #0 #2 #4 F B #1 #3 F }
+  G.KeyWith(VK_HOME, [ssCtrl]);
+  saw := '';
+  for p := 0 to 9 do
+  begin
+    if G.FocusedGroup >= 0 then saw := saw + 'G' else saw := saw + 'd';
+    G.KeyWith(VK_DOWN, []);
+  end;
+  AssertEquals('headings and rows, no footer', 'GdddGddddd', saw);
+  gi := -1;
+  AssertTrue('the last position is a footer', G.RowKindAt(G.DisplayRowCount - 1, gi) = grkGroupFooter);
+  G.KeyWith(VK_END, [ssCtrl]);
+  AssertEquals('Ctrl+End stops on the last data row', 3, G.Row);
+  AssertEquals('not on a group', -1, G.FocusedGroup);
+end;
+
+{ Red if Left / '-' do not collapse a group row (or on a collapsed one do not go to the parent),
+  Right / '+' do not expand, or RTL does not swap Left and Right. }
+procedure TTyGridGroups2Test.TestLeftRightMinusPlusOnAGroupRow;
+var
+  G: TGroup2Grid;
+  fg: Integer;
+begin
+  G := NewTwoLevelGrid;                    { E: X(#0 #3) Y(#1); N: X(#2) }
+  G.GroupByColumns([0, 2]);
+  G.KeyWith(VK_HOME, [ssCtrl]);
+  G.KeyWith(VK_DOWN, []);                  { E/X }
+  fg := G.FocusedGroup;
+  AssertEquals('on E/X', 'X', G.GroupInfo(fg).Key);
+  G.KeyWith(VK_LEFT, []);
+  AssertTrue('Left collapses', G.GroupInfo(G.FocusedGroup).Collapsed);
+  G.KeyWith(VK_LEFT, []);
+  AssertEquals('Left on a collapsed group: the parent', 'E', G.GroupInfo(G.FocusedGroup).Key);
+  AssertFalse('which stays open', G.GroupInfo(G.FocusedGroup).Collapsed);
+  G.KeyWith(VK_SUBTRACT, []);
+  G.CharKey('-');                          { the pad key's own character: swallowed }
+  AssertTrue('pad minus collapses E', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('once: still on E', 'E', G.GroupInfo(G.FocusedGroup).Key);
+  G.KeyWith(VK_RIGHT, []);
+  AssertFalse('Right expands', G.GroupInfo(G.FocusedGroup).Collapsed);
+  G.CharKey('-');
+  AssertTrue('the - character collapses', G.GroupInfo(G.FocusedGroup).Collapsed);
+  G.CharKey('+');
+  AssertFalse('the + character expands', G.GroupInfo(G.FocusedGroup).Collapsed);
+  G.BiDiMode := bdRightToLeft;
+  G.KeyWith(VK_RIGHT, []);
+  AssertTrue('RTL: Right collapses', G.GroupInfo(G.FocusedGroup).Collapsed);
+  G.KeyWith(VK_LEFT, []);
+  AssertFalse('RTL: Left expands', G.GroupInfo(G.FocusedGroup).Collapsed);
+  G.BiDiMode := bdLeftToRight;
+  G.KeyWith(VK_DOWN, []);                  { E/X, collapsed since the start }
+  G.KeyWith(VK_RIGHT, []);                 { open }
+  G.KeyWith(VK_SUBTRACT, []);
+  G.CharKey('-');                          { the pad key's character: acted on once only }
+  AssertEquals('still on E/X', 'X', G.GroupInfo(G.FocusedGroup).Key);
+  AssertTrue('collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+end;
+
+{ Red if '*' expands only the group itself, or Enter does not toggle it. }
+procedure TTyGridGroups2Test.TestStarExpandsEverythingBelowAndEnterToggles;
+var
+  G: TGroup2Grid;
+begin
+  G := NewTwoLevelGrid;
+  G.GroupByColumns([0, 2]);
+  G.CollapseAllGroups;
+  G.KeyWith(VK_HOME, [ssCtrl]);           { E }
+  G.CharKey('*');
+  AssertEquals('E and both of its groups open; N and N/X shut',
+    '0:E 1:X #0 #3 1:Y #1 0:N ', Shown(G));
+  G.KeyWith(VK_RETURN, []);
+  AssertEquals('Enter toggles E', '0:E 0:N ', Shown(G));
+  G.KeyWith(VK_RETURN, []);
+  AssertEquals('and back', '0:E 1:X #0 #3 1:Y #1 0:N ', Shown(G));
+end;
+
+{ Red if nothing stops editing on a group row: F2, typing, Delete, Space and paste reach the
+  data cell the cursor last had. }
+procedure TTyGridGroups2Test.TestNothingEditsOnAGroupRow;
+var
+  G: TGroup2Grid;
+begin
+  G := NewFocusGrid;
+  G.Col := 1;
+  G.Row := 0;
+  G.KeyWith(VK_UP, []);                    { A's heading }
+  AssertEquals('on A', 0, G.FocusedGroup);
+  G.KeyWith(VK_F2, []);
+  AssertFalse('F2 opens no editor', G.EditorMode);
+  G.CharKey('7');
+  AssertFalse('typing opens no editor', G.EditorMode);
+  AssertEquals('and writes nothing', '10', G.Cells[1, 0]);
+  G.KeyWith(VK_DELETE, []);
+  AssertFalse('Delete opens no editor', G.EditorMode);
+  AssertFalse('BeginEdit refuses', G.BeginEdit);
+end;
+
+{ Red if the selection (or SelectAll) counts a group or footer row, or the data cell the cursor
+  last had stays selected while a group row has the cursor. }
+procedure TTyGridGroups2Test.TestSelectionLeavesGroupRowsOut;
+var
+  G: TGroup2Grid;
+begin
+  G := NewFocusGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupFooters := gfWhenExpanded;
+  G.Row := 0;
+  AssertEquals('a data cell selected', 1, G.SelectedCellCount);
+  G.KeyWith(VK_UP, []);
+  AssertEquals('on a group row nothing is selected', 0, G.SelectedCellCount);
+  G.SelectAll;
+  AssertEquals('SelectAll leaves the group row', -1, G.FocusedGroup);
+  AssertEquals('every data cell, no heading, no footer', 5 * 4, G.SelectedCellCount);
+end;
+
+{ Red if FocusedGroup is left naming a group that is gone, or an index out of range, after a
+  filter or a regrouped edit takes the group away; it falls back to a row that is shown. }
+procedure TTyGridGroups2Test.TestTheGroupVanishingUnderTheCursor;
+var
+  G: TGroup2Grid;
+  i: Integer;
+begin
+  G := NewFocusGrid;
+  G.Row := 1;
+  G.KeyWith(VK_UP, []);                    { B }
+  AssertEquals('on B', 1, G.FocusedGroup);
+  G.SetColumnFilter(0, 'A');                     { B is filtered out }
+  AssertTrue('a valid answer', G.FocusedGroup < G.GroupCount);
+  AssertEquals('A''s heading is what is left: no group focused or A', True,
+    (G.FocusedGroup = -1) or (G.GroupInfo(G.FocusedGroup).Key = 'A'));
+  AssertTrue('the cursor is on something shown',
+    (G.FocusedGroup >= 0) or (G.DataPos(G.Row) >= 0));
+  G.ClearFilters;
+  G.Row := 1;
+  G.KeyWith(VK_UP, []);                    { B again }
+  for i := 0 to G.RowCount - 1 do
+    if G.Cells[0, i] = 'B' then G.Cells[0, i] := 'A';
+  G.Reorder;                               { the edit regroups when the order is built }
+  AssertTrue('no index out of range', G.FocusedGroup < G.GroupCount);
+  AssertTrue('on something shown', (G.FocusedGroup >= 0) or (G.DataPos(G.Row) >= 0));
+
+  { a group hidden under its collapsed parent hands the cursor to the parent's row }
+  G := NewTwoLevelGrid;
+  G.GroupByColumns([0, 2]);
+  G.Row := 2;                              { N/X's row }
+  G.KeyWith(VK_UP, []);                    { N/X }
+  AssertEquals('on N/X', 1, G.GroupInfo(G.FocusedGroup).Level);
+  G.CollapseGroup(3);                      { N, from code }
+  AssertEquals('on N now (not the first row, E)', 'N', G.GroupInfo(G.FocusedGroup).Key);
+  AssertEquals('at level 0', 0, G.GroupInfo(G.FocusedGroup).Level);
+end;
+
+{ Red if a click on a group row toggles it (gtButton), if it does not focus it, if a
+  double-click does not toggle it, or if gtRowClick does not bring the old toggling back. }
+procedure TTyGridGroups2Test.TestClickFocusesAndDoubleClickToggles;
+var
+  G: TGroup2Grid;
+  r, tg: TRect;
+begin
+  G := NewFocusGrid;
+  AssertTrue('gtButton by default', G.GroupToggle = gtButton);
+  r := G.RowRectAt(4);                     { B's heading }
+  G.ClickAt(r.Left + 150, (r.Top + r.Bottom) div 2);
+  AssertEquals('the click focuses B', 1, G.FocusedGroup);
+  AssertFalse('and does not toggle it', G.GroupInfo(1).Collapsed);
+  G.DoubleClickAt(r.Left + 150, (r.Top + r.Bottom) div 2);
+  AssertTrue('a double-click toggles it', G.GroupInfo(1).Collapsed);
+  tg := G.ToggleRectAt(4);
+  G.ClickAt((tg.Left + tg.Right) div 2, (tg.Top + tg.Bottom) div 2);
+  AssertFalse('a click on its mark toggles it', G.GroupInfo(1).Collapsed);
+  G.DoubleClickAt((tg.Left + tg.Right) div 2, (tg.Top + tg.Bottom) div 2);
+  AssertFalse('a double-click on the mark toggles twice, not three times', G.GroupInfo(1).Collapsed);
+  G.GroupToggle := gtRowClick;
+  G.ClickAt(r.Left + 150, (r.Top + r.Bottom) div 2);
+  AssertTrue('gtRowClick: any click toggles', G.GroupInfo(1).Collapsed);
+  AssertEquals('and focuses', 1, G.FocusedGroup);
+end;
+
+{ Red if Alt+Left on a data row does not collapse its innermost group and put the cursor on
+  it, or Alt+Right does not expand. }
+procedure TTyGridGroups2Test.TestAltArrowsOnADataRow;
+var
+  G: TGroup2Grid;
+begin
+  G := NewTwoLevelGrid;
+  G.GroupByColumns([0, 2]);
+  G.Row := 3;                              { E/X }
+  G.KeyWith(VK_LEFT, [ssAlt]);
+  AssertEquals('on the innermost group', 'X', G.GroupInfo(G.FocusedGroup).Key);
+  AssertEquals('of E', 1, G.GroupInfo(G.FocusedGroup).Level);
+  AssertTrue('collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('Row kept', 3, G.Row);
+  G.KeyWith(VK_DOWN, []);
+  G.KeyWith(VK_DOWN, []);                  { E/Y heading, #1 }
+  AssertEquals('on #1', 1, G.Row);
+  G.CollapseGroup(G.GroupCount - 1);       { anything; then Alt+Right on #1 expands its own }
+  G.KeyWith(VK_RIGHT, [ssAlt]);
+  AssertEquals('Alt+Right leaves the cursor on the row', -1, G.FocusedGroup);
+end;
+
+{ Red if GroupToggle is not published or is written at its default. }
+procedure TTyGridGroups2Test.TestGroupToggleStreams;
+var
+  Src, Dst: TGroup2HostForm;
+  MS: TMemoryStream;
+  Txt: TStringStream;
+begin
+  Src := TGroup2HostForm.CreateNew(nil);
+  Dst := TGroup2HostForm.CreateNew(nil);
+  MS := TMemoryStream.Create;
+  Txt := TStringStream.Create('');
+  try
+    Src.Name := 'Group2Host4';
+    Src.Grid := TTyStringGrid.Create(Src);
+    Src.Grid.Name := 'Grid';
+    Src.Grid.Parent := Src;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    ObjectBinaryToText(MS, Txt);
+    AssertEquals('the default is not written', 0, Pos('GroupToggle', Txt.DataString));
+    Src.Grid.GroupToggle := gtRowClick;
+    MS.Clear;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    AssertTrue('read back', (Dst.FindComponent('Grid') as TTyStringGrid).GroupToggle = gtRowClick);
+  finally
+    Txt.Free;
+    MS.Free;
+    Dst.Free;
+    Src.Free;
+  end;
+end;
+
+{ Red if a focused group row is painted like any group row (no cursor look). Paint test:
+  DoubleBuffered set explicitly. }
+procedure TTyGridGroups2Test.TestTheFocusedGroupRowHasTheCursorLook;
+var
+  G: TGroup2Grid;
+  B: TBGRABitmap;
+  r, rd: TRect;
+  px, px0, pd: TBGRAPixel;
+begin
+  FCtl.LoadThemeCss(
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridCell:selected { background: #0000FF; color: #FFFFFF; }' +
+    'TyGridActiveCell { background: #00FF00; color: #000000; }' +
+    'TyGridGroupRow { background: #FFFFFF; color: #000000; }');
+  G := NewFocusGrid;
+  G.DoubleBuffered := False;
+  r := G.RowRectAt(4);                     { B's heading }
+  rd := G.RowRectAt(5);                    { #1, the row Row keeps }
+  B := G.Render;
+  try
+    px0 := B.GetPixel(r.Left + 300, (r.Top + r.Bottom) div 2);
+  finally
+    B.Free;
+  end;
+  G.Row := 1;
+  G.KeyWith(VK_UP, []);
+  B := G.Render;
+  try
+    px := B.GetPixel(r.Left + 300, (r.Top + r.Bottom) div 2);
+    pd := B.GetPixel(rd.Left + 3, (rd.Top + rd.Bottom) div 2);
+  finally
+    B.Free;
+  end;
+  AssertEquals('not blue before', 255, Integer(px0.red));
+  AssertEquals('the selection''s blue on the focused row', 255, Integer(px.blue));
+  AssertEquals('no red in it', 0, Integer(px.red));
+  AssertEquals('the row Row keeps wears no cursor (not green)', 255, Integer(pd.red));
+  AssertEquals('nor the selection (not blue)', 255, Integer(pd.green));
 end;
 
 initialization

@@ -244,6 +244,10 @@ type
     never (gfNone, the default), only while it is expanded, or also right under the heading
     of a collapsed group. A group under a collapsed ancestor never shows one. }
   TTyGridGroupFooters = (gfNone, gfWhenExpanded, gfAlways);
+  { #346: what a click on a group row does. gtButton (the default): the click puts the cursor
+    on the row; a double-click, or a click on its expand mark, toggles it. gtRowClick: any
+    click toggles it, as every click did before 4.0 (and puts the cursor on it as well). }
+  TTyGridGroupToggle = (gtButton, gtRowClick);
 
   { 宿主自带编辑器的扩展点。
 
@@ -2694,6 +2698,18 @@ type
     { #274: footer rows. A footer sits in FOrder as -(Length(FGroups) + group + 1), after
       every heading code -(group + 1); FGroupFooterCount is how many FOrder holds. }
     FGroupFooters: TTyGridGroupFooters;
+    { #346: the cursor on a group's heading row: FGroupFocused, and that group's path (its
+      index moves with every rebuild; FFocusGroupHint is where it was last found). Row keeps
+      the data row the cursor last had. }
+    FGroupFocused: Boolean;
+    FFocusGroupPath: string;
+    FFocusGroupHint: Integer;
+    FKeepingGroupFocus: Boolean;
+    FGroupToggle: TTyGridGroupToggle;
+    FOnFocusedGroupChange: TNotifyEvent;
+    FGroupPadKey: Char;          { #346: the pad key KeyDown acted on -- its character is not }
+    FPressOnGroup: Boolean;      { #346: this press landed on a group row }
+    FHeadPos: array of Integer;  { #346: each group's heading position, -1 = not shown }
     FGroupFooterCount: Integer;
     FFooterPos: array of Integer;   { the footers' display positions, ascending }
     FOnGetGroupText: TTyGridGroupTextEvent;
@@ -2901,6 +2917,36 @@ type
     procedure GroupColumnGoing;
     { #343: FGroupCols brought up to date after a column left (see FGroupColsStale). }
     procedure GroupColsNow;
+    { --- #346: the cursor on a group row --- }
+    function  GetFocusedGroup: Integer;
+    { where group AGroupIndex's heading is shown (-1: not shown); after EnsureOrder }
+    function  GroupHeadingPos(AGroupIndex: Integer): Integer;
+    { the path of the group around APath's group ('' for an outermost one) }
+    function  GroupParentPath(const APath: string): string;
+    { the display position of the cursor: the focused heading's, or its data row's (-1) }
+    function  CursorPos: Integer;
+    { the display position ADelta stops away from APos, the stops being the data rows and
+      the group headings (a footer row is passed over), clamped to the first / last stop.
+      APos -1 (not shown): a step down starts before the first row, a step up after the last. }
+    function  StopStep(APos, ADelta: Integer): Integer;
+    { the cursor onto display position APos: a heading takes the group focus, a data row is
+      MoveCursor(ACol, its row) }
+    procedure MoveCursorToPos(ACol, APos: Integer);
+    procedure FocusGroupRow(AGroupIndex: Integer);
+    { the cursor off the group row, back on Row; ANotify: OnFocusedGroupChange }
+    procedure LeaveGroupFocus(ANotify: Boolean);
+    procedure FocusedGroupChanged;
+    { after a rebuild: a focused heading that is no longer shown hands the cursor to the
+      nearest heading above it that is, else to Row, else to the first row shown }
+    procedure KeepGroupFocusValid;
+    procedure ScrollPosIntoView(APos: Integer);
+    { Up / Down, PgUp / PgDn, Ctrl+Home / End (and Home / End on a group row) over the stops
+      of a grouped grid }
+    function  GroupNavKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+    { the keys of a focused group row }
+    function  GroupRowKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+    { '-' collapse (or up to the parent), '+' expand, '*' expand all below, 't' toggle }
+    procedure GroupRowAction(AGroupIndex: Integer; AAction: Char);
     procedure KeepCursorOffHiddenColumn;
     procedure ShiftColumnState(ACol, ADelta: Integer);
     function  NextMatch(const AText: string; ACaseSensitive, AWholeCell, AEditable: Boolean;
@@ -3348,6 +3394,10 @@ type
       cell under the cursor cannot be edited -- in one that can, they type. True = the key
       was the tree's (Key is 0). }
     function  TreeKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+    { #346. On a data row of a grouped grid, Alt+Left collapses the innermost group around it
+      and puts the cursor on that group's row; Alt+Right expands it. Mirrored under RTL, as
+      the tree's. True = the key was the grouping's (Key is 0). }
+    function  GroupAltKeyDown(var Key: Word; Shift: TShiftState): Boolean;
     { #281. A double-click on a tree cell that cannot be edited toggles its node -- unless
       its presses were on the mark, which toggled it already. True = it was the tree's. }
     function  TreeDblClick: Boolean;
@@ -4139,6 +4189,19 @@ type
       keeps what the user set. }
     property HideGroupedColumns: Boolean
       read FHideGroupedColumns write SetHideGroupedColumns default False;
+    { #346: what a click on a group row does -- see TTyGridGroupToggle. }
+    property GroupToggle: TTyGridGroupToggle read FGroupToggle write FGroupToggle
+      default gtButton;
+    { #346: the group whose row the cursor is on; -1 while it is on a data row. Up / Down,
+      PgUp / PgDn and Ctrl+Home / End stop on group rows (Enter and Tab do not, they go on
+      from data row to data row). Row keeps the data row the cursor last had, and nothing on
+      a group row edits. A group that goes away under the cursor (a filter, a regrouped edit)
+      hands it to the nearest group row above it that is shown, else to Row, else to the
+      first row shown. A footer row never holds the cursor. }
+    property FocusedGroup: Integer read GetFocusedGroup;
+    { #346: FocusedGroup changed (also when the cursor leaves a group row). }
+    property OnFocusedGroupChange: TNotifyEvent
+      read FOnFocusedGroupChange write FOnFocusedGroupChange;
     { 撤销栈最多留多少条;超出丢最老的。0 = 不记录(彻底关掉撤销)。 }
     property UndoLimit: Integer read FUndoLimit write SetUndoLimit default 100;
     { 排序是只换显示序,还是像 Excel 那样真的换数据。见 TTyGridSortMode。 }
@@ -4342,6 +4405,8 @@ type
     property ShowGroupSubtotals;
     property GroupFooters;
     property HideGroupedColumns;
+    property GroupToggle;
+    property OnFocusedGroupChange;
     property UndoLimit;
     property SortMode;
     property OnFillCells;
@@ -10870,6 +10935,8 @@ begin
   FShowFilterButtons := False;
   FShowGroupSubtotals := True;
   FGroupFooters := gfNone;
+  FGroupToggle := gtButton;     { #346 }
+  FFocusGroupHint := -1;
   FCaptionGroup := -1;
   FFilterAllValues := TStringList.Create;
   FFilterChecked := TStringList.Create;
@@ -12234,7 +12301,7 @@ end;
 
 procedure TTyCustomStringGrid.MoveCursor(ACol, ARow: Integer);
 var
-  canSel: Boolean;
+  canSel, wasGroup: Boolean;
   oldCol, oldRow: Integer;
 begin
   { 钳制到合法范围 —— 越界的光标会让绘制与命中都失去参照。 }
@@ -12242,7 +12309,8 @@ begin
   if ARow < 0 then ARow := 0;
   if ACol > Header.Columns.Count - 1 then ACol := Header.Columns.Count - 1;
   if ARow > RowCount - 1 then ARow := RowCount - 1;
-  if (ACol = FCol) and (ARow = FRow) then Exit;
+  { #346: from a group row onto the data row Row still names is a move all the same }
+  if (ACol = FCol) and (ARow = FRow) and not FGroupFocused then Exit;
 
   { **隐藏列上不能停光标** —— 停上去的话编辑器会在一个看不见的地方打开。
     沿本次移动的方向找下一个可见列;方向不明(直接赋值)时先往右找、再往左找。
@@ -12274,8 +12342,10 @@ begin
 
   oldCol := FCol;
   oldRow := FRow;
+  wasGroup := FGroupFocused;
   FCol := ACol;
   FRow := ARow;
+  LeaveGroupFocus(False);      { #346: told below, once the cursor stands on its row }
 
   { **光标一动,选区锚点就跟着走** —— 除非正在 Shift 扩选。
 
@@ -12289,13 +12359,15 @@ begin
   { #285: a cursor sent to a row inside a collapsed group or under a collapsed node was
     nowhere on screen. Only when the ROW changed: a step sideways on a row the user has just
     collapsed away must not open it again. }
-  if FRow <> oldRow then RevealRow(FRow);
+  { #346: and when it comes off a group row: Row was kept, not revealed, while it was there. }
+  if (FRow <> oldRow) or wasGroup then RevealRow(FRow);
 
   { 光标走到哪,视口跟到哪 —— 除非这一次是被 goDontScrollPartCell 摁住的点击。 }
   if not FSuppressScrollIntoView then ScrollIntoView(FCol, FRow);
   Invalidate;
   { The hidden-column and read-only skips above can land the cursor back where it was. }
   if (FCol <> oldCol) or (FRow <> oldRow) then CursorMoved(oldCol, oldRow);
+  if wasGroup then FocusedGroupChanged;    { #346 }
 end;
 
 procedure TTyCustomStringGrid.MouseDown(Button: TMouseButton; Shift: TShiftState;
@@ -12303,6 +12375,7 @@ procedure TTyCustomStringGrid.MouseDown(Button: TMouseButton; Shift: TShiftState
 var
   hit: TTyGridHit;
   gPos, gIdx: Integer;
+  gPath: string;
 begin
   { #48. A press on the grid first leaves the edited cell, the way moving to another cell
     does: a valid value is committed and the gesture goes on; one OnValidateCell refuses
@@ -12323,6 +12396,7 @@ begin
   FCellPress := False;
   FSortArmedCol := -1;
   FPressOnToggle := False;
+  FPressOnGroup := False;
   if not IsEnabled then Exit;
 
   { 填充柄优先于一切:它压在选区右下角那一格上,不先判它就会被当成
@@ -12355,13 +12429,24 @@ begin
   if Button <> mbLeft then Exit;
 
   { 命中走 CellAt —— 与绘制同源,所以点哪格就选哪格,不会错位。 }
-  { 分组行整行都可点(不只三角)—— 目标大、好点。 }
+  { #346: a press on a group row puts the cursor on it. It toggles the group only on its
+    expand mark (GroupToggleRect, the rectangle the mark is drawn in) -- or anywhere on the
+    row under gtRowClick, as every press did before; a double-click toggles it (DblClick). }
   if GetGroupCol >= 0 then
   begin
     gPos := TyGridRowAt(Y, GridMetrics);
     if (gPos >= 0) and IsGroupRow(gPos, gIdx) then
     begin
-      ToggleGroup(gIdx);
+      FPressOnGroup := True;
+      gPath := FGroups[gIdx].Path;
+      if HandleAllocated and CanFocus then SetFocus;
+      FocusGroupRow(gIdx);
+      if (FGroupToggle = gtRowClick) or PtInRect(GroupToggleRect(gPos), Point(X, Y)) then
+      begin
+        FPressOnToggle := True;
+        gIdx := GroupIndexOfPath(gPath, gIdx);
+        if gIdx >= 0 then ToggleGroup(gIdx);
+      end;
       Exit;
     end;
   end;
@@ -12591,6 +12676,17 @@ begin
   inherited KeyPress(Key);
   if not IsEnabled then Exit;
   if FEditing then Exit;              { 编辑器自己收键 }
+  { #346: on a group row - + * act on the group, and nothing types. The character a pad key
+    sends after KeyDown acted on it is passed over. }
+  if FGroupFocused then
+  begin
+    if (FGroupPadKey <> #0) and (Key = FGroupPadKey) then
+      FGroupPadKey := #0
+    else if Key in ['-', '+', '*'] then
+      GroupRowAction(GetFocusedGroup, Key);
+    if Key >= #32 then Key := #0;
+    Exit;
+  end;
   if Key < #32 then Exit;             { 控制字符不算录入 }
   if EditorKindFor(FCol, FRow) in [gekNone, gekCheckBox] then Exit;
 
@@ -12706,6 +12802,7 @@ begin
   if Length(UTF8Key) <= 1 then Exit;
   if not IsEnabled then Exit;
   if FEditing then Exit;              { 编辑器自己收键 }
+  if FGroupFocused then Exit;         { #346: nothing types on a group row }
   if EditorKindFor(FCol, FRow) in [gekNone, gekCheckBox] then Exit;
   { ValidChars 是一串**字符**,所以用整字去找:一个汉字要么整个在里面,要么不在。
     逐字节找会把汉字的某个字节当成 ASCII 命中。 }
@@ -12730,6 +12827,7 @@ begin
   n0 := Length(FSelRects);
   c0 := FCol;
   w0 := FRow;
+  FGroupPadKey := #0;     { #346: a new key; the last one's character has come or never will }
   NavKeyDown(Key, Shift);
   { #168:键盘挪了选区也是选区变了 —— 从前只有鼠标那条路发 OnSelectionChanged。
     途中已经发过(Ctrl+A 之类)就不再发第二遍。 }
@@ -12749,6 +12847,10 @@ begin
   navKey := Key;
   inherited KeyDown(Key, Shift);
   if not IsEnabled then Exit;
+  { #346: a grouped grid's keys first -- the grouping wins over a tree column }
+  if GroupRowKeyDown(Key, Shift) then Exit;
+  if GroupAltKeyDown(Key, Shift) then Exit;
+  if not FEditing and GroupNavKeyDown(Key, Shift) then Exit;
   if TreeKeyDown(Key, Shift) then Exit;     { #281: after the host's OnKeyDown }
 
   { 只有**导航键 + Shift** 才算扩选。Ctrl+A / Ctrl+C / Ctrl+V 都不该动锚点
@@ -13137,6 +13239,8 @@ var
   begin
     g := Length(FGroups);
     SetLength(FGroups, g + 1);
+    SetLength(FHeadPos, g + 1);
+    FHeadPos[g] := -1;
     FGroups[g].Key := AKey;
     FGroups[g].Count := 0;
     FGroups[g].Level := ALevel;
@@ -13146,11 +13250,15 @@ var
     openIdx[ALevel] := g;
     { 分组行进显示序 —— 但只有在**所有祖先都展开**时才看得见。 }
     if not AnyAncestorCollapsed(openIdx, ALevel) then
+    begin
+      FHeadPos[g] := n;       { #346 }
       Emit(-(g + 1));
+    end;
   end;
 
 begin
   SetLength(FGroups, 0);
+  SetLength(FHeadPos, 0);          { #346 }
   SetLength(FGroupAggValid, 0);    { #272: the groups are new, so are their subtotals }
   SetLength(FGroupAggCache, 0);
   Inc(FGroupAggGen);
@@ -13432,6 +13540,7 @@ begin
   GroupColsNow;     { #343 }
   if FOrderValid and (Length(FRank) = RowCount) then Exit;
   RebuildOrder;
+  if FGroupFocused then KeepGroupFocusValid;    { #346 }
 end;
 
 function TTyCustomStringGrid.DisplayToData(APos: Integer): Integer;
@@ -13864,6 +13973,35 @@ begin
       end;
   end;
   Key := 0;
+end;
+
+function TTyCustomStringGrid.GroupAltKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+var
+  p, gi, dir: Integer;
+  path: string;
+begin
+  Result := False;
+  if (GetGroupCol < 0) or FEditing or FGroupFocused then Exit;
+  if (Shift * [ssAlt, ssCtrl, ssShift] <> [ssAlt]) or not (Key in [VK_LEFT, VK_RIGHT]) then Exit;
+  p := DataToDisplay(FRow);
+  if p < 0 then Exit;
+  { the innermost group around a row shown is the nearest heading above it }
+  gi := -1;
+  Dec(p);
+  while (p >= 0) and (RowKindAt(p, gi) <> grkGroup) do Dec(p);
+  if p < 0 then Exit;
+  Result := True;
+  if Key = VK_LEFT then dir := ArrowColStep(-1) else dir := ArrowColStep(1);
+  Key := 0;
+  if dir < 0 then
+  begin
+    path := FGroups[gi].Path;
+    CollapseGroup(gi);
+    gi := GroupIndexOfPath(path);
+    if gi >= 0 then FocusGroupRow(gi);
+  end
+  else
+    ExpandGroup(gi);
 end;
 
 function TTyCustomStringGrid.TreeDblClick: Boolean;
@@ -14418,6 +14556,13 @@ begin
   c := NextVisibleCol(FCol, 1);
   if IsHiddenColumn(c) then c := NextVisibleCol(FCol, -1);
   if IsHiddenColumn(c) then Exit;    { every column hidden }
+  { #346: on a group row the cursor stays there; only the column it comes back to moves }
+  if FGroupFocused then
+  begin
+    FCol := c;
+    AnchorSelection;
+    Exit;
+  end;
   MoveCursor(c, FRow);
   AnchorSelection;
 end;
@@ -14726,12 +14871,13 @@ end;
 
 function TTyCustomStringGrid.IsActiveCell(ACol, ARow: Integer): Boolean;
 begin
-  Result := (ACol = FCol) and (ARow = FRow);
+  { #346: while a group row has the cursor, the data row Row keeps is not the cursor's }
+  Result := (ACol = FCol) and (ARow = FRow) and not FGroupFocused;
 end;
 
 function TTyCustomStringGrid.IsActiveRow(ARow: Integer): Boolean;
 begin
-  Result := ARow = FRow;
+  Result := (ARow = FRow) and not FGroupFocused;    { #346 }
 end;
 
 { goEditing = not ReadOnly。**直接读写 FReadOnly** 而不是走属性:
@@ -14781,6 +14927,7 @@ var
   firstRow, lastRow, pos, d, lc, vc, newCol, newRow: Integer;
 begin
   if (Header.Columns.Count = 0) or (RowCount = 0) then Exit;
+  if FGroupFocused then Exit;    { #346: a group row is no cell to pull into view }
   newCol := FCol;
   newRow := FRow;
 
@@ -17885,6 +18032,327 @@ begin
   ChangeGroups([key], [FCollapsed.IndexOf(key) < 0], [AIndex]);
 end;
 
+{ ---- #346: the cursor on a group row --------------------------------------- }
+
+function TTyCustomStringGrid.GroupHeadingPos(AGroupIndex: Integer): Integer;
+begin
+  Result := -1;
+  if (AGroupIndex >= 0) and (AGroupIndex <= High(FHeadPos)) then Result := FHeadPos[AGroupIndex];
+end;
+
+function TTyCustomStringGrid.GetFocusedGroup: Integer;
+begin
+  Result := -1;
+  if not FGroupFocused then Exit;
+  EnsureOrder;                  { may hand the cursor on from a group that is gone }
+  if not FGroupFocused then Exit;
+  Result := GroupIndexOfPath(FFocusGroupPath, FFocusGroupHint);
+  if Result >= 0 then FFocusGroupHint := Result;
+end;
+
+function TTyCustomStringGrid.GroupParentPath(const APath: string): string;
+var
+  i, n, last: Integer;
+begin
+  { a path is parts of 'length:key' (GroupPathPart); the parent is the path less its last }
+  i := 1;
+  last := 1;
+  while i <= Length(APath) do
+  begin
+    last := i;
+    n := 0;
+    while (i <= Length(APath)) and (APath[i] in ['0'..'9']) do
+    begin
+      n := n * 10 + Ord(APath[i]) - Ord('0');
+      Inc(i);
+    end;
+    Inc(i, n + 1);              { the colon and the key }
+  end;
+  Result := Copy(APath, 1, last - 1);
+end;
+
+function TTyCustomStringGrid.CursorPos: Integer;
+begin
+  if FGroupFocused then
+    Result := GroupHeadingPos(GetFocusedGroup)
+  else
+    Result := DataToDisplay(FRow);
+end;
+
+function TTyCustomStringGrid.StopStep(APos, ADelta: Integer): Integer;
+var
+  cnt, pos, p, dir, gi: Integer;
+begin
+  Result := APos;
+  cnt := DisplayRowCount;
+  if cnt <= 0 then Exit(-1);
+  if APos < 0 then
+    if ADelta >= 0 then APos := -1 else APos := cnt;
+  if ADelta > cnt then ADelta := cnt
+  else if ADelta < -cnt then ADelta := -cnt;
+  pos := APos + ADelta;
+  if pos < 0 then pos := 0;
+  if pos > cnt - 1 then pos := cnt - 1;
+  if ADelta >= 0 then dir := 1 else dir := -1;
+  p := pos;
+  while (p >= 0) and (p < cnt) and (RowKindAt(p, gi) = grkGroupFooter) do Inc(p, dir);
+  if (p < 0) or (p >= cnt) then
+  begin
+    p := pos;     { the end is a footer: the nearest stop back from it }
+    while (p >= 0) and (p < cnt) and (RowKindAt(p, gi) = grkGroupFooter) do Dec(p, dir);
+  end;
+  if (p >= 0) and (p < cnt) then Result := p;
+end;
+
+procedure TTyCustomStringGrid.MoveCursorToPos(ACol, APos: Integer);
+var
+  gi: Integer;
+begin
+  if APos < 0 then Exit;
+  case RowKindAt(APos, gi) of
+    grkGroup:
+      begin
+        if (ACol >= 0) and (ACol < Header.Columns.Count) then FCol := ACol;
+        FocusGroupRow(gi);
+      end;
+    grkData: MoveCursor(ACol, DisplayToData(APos));
+  end;
+end;
+
+procedure TTyCustomStringGrid.FocusGroupRow(AGroupIndex: Integer);
+var
+  isNew: Boolean;
+  pos: Integer;
+begin
+  EnsureOrder;
+  if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
+  { an edit open on a data row is committed first, as a move to another cell commits it }
+  if FEditing and not TryEndEdit(True) then begin RefocusEditor; Exit; end;
+  if (AGroupIndex > High(FGroups)) then Exit;     { the commit may have regrouped }
+  isNew := not FGroupFocused or (FGroups[AGroupIndex].Path <> FFocusGroupPath);
+  FGroupFocused := True;
+  FFocusGroupPath := FGroups[AGroupIndex].Path;
+  FFocusGroupHint := AGroupIndex;
+  { no data cell is selected while a group row has the cursor }
+  SetLength(FSelRects, 0);
+  AnchorSelection;
+  pos := GroupHeadingPos(AGroupIndex);
+  if (pos >= 0) and not FSuppressScrollIntoView then ScrollPosIntoView(pos);
+  Invalidate;
+  if isNew then FocusedGroupChanged;
+end;
+
+procedure TTyCustomStringGrid.LeaveGroupFocus(ANotify: Boolean);
+begin
+  if not FGroupFocused then Exit;
+  FGroupFocused := False;
+  FFocusGroupPath := '';
+  FFocusGroupHint := -1;
+  Invalidate;
+  if ANotify then FocusedGroupChanged;
+end;
+
+procedure TTyCustomStringGrid.FocusedGroupChanged;
+begin
+  if Assigned(FOnFocusedGroupChange) then FOnFocusedGroupChange(Self);
+end;
+
+procedure TTyCustomStringGrid.KeepGroupFocusValid;
+var
+  path: string;
+  g, p, gi: Integer;
+begin
+  if FKeepingGroupFocus or not FGroupFocused then Exit;
+  FKeepingGroupFocus := True;
+  try
+    path := FFocusGroupPath;
+    while path <> '' do
+    begin
+      g := GroupIndexOfPath(path, FFocusGroupHint);
+      if (g >= 0) and (GroupHeadingPos(g) >= 0) then
+      begin
+        FFocusGroupHint := g;
+        if path <> FFocusGroupPath then
+        begin
+          FFocusGroupPath := path;
+          FocusedGroupChanged;
+        end;
+        Exit;
+      end;
+      path := GroupParentPath(path);
+    end;
+    { neither the group nor one around it is shown: Row, if it is shown, else the first row }
+    if DataToDisplay(FRow) < 0 then
+    begin
+      p := StopStep(-1, 1);
+      if (p >= 0) and (RowKindAt(p, gi) = grkGroup) then
+      begin
+        FFocusGroupPath := FGroups[gi].Path;
+        FFocusGroupHint := gi;
+        FocusedGroupChanged;
+        Exit;
+      end;
+      if p >= 0 then
+      begin
+        FRow := DisplayToData(p);
+        AnchorSelection;
+      end;
+    end;
+    LeaveGroupFocus(True);
+  finally
+    FKeepingGroupFocus := False;
+  end;
+end;
+
+procedure TTyCustomStringGrid.ScrollPosIntoView(APos: Integer);
+var
+  M: TTyGridMetrics;
+  body, r: TRect;
+begin
+  if APos < 0 then Exit;
+  M := GridMetrics;
+  body := TyGridPaneRect(M, gpBody);
+  r := TyGridRowRect(APos, M);
+  if r.Top < body.Top then
+    SetScrollY(FScrollY - (body.Top - r.Top))
+  else if r.Bottom > body.Bottom then
+    SetScrollY(FScrollY + (r.Bottom - body.Bottom));
+end;
+
+function TTyCustomStringGrid.GroupNavKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+var
+  p, c: Integer;
+begin
+  Result := False;
+  if GetGroupCol < 0 then Exit;
+  { Shift extends a selection, which is of data rows: the data-row steps below do that }
+  if ssShift in Shift then Exit;
+  c := FCol;
+  case Key of
+    VK_UP:    p := StopStep(CursorPos, -1);
+    VK_DOWN:  p := StopStep(CursorPos, 1);
+    VK_PRIOR: p := StopStep(CursorPos, -PageRowStep);
+    VK_NEXT:  p := StopStep(CursorPos, PageRowStep);
+    VK_HOME, VK_END:
+      begin
+        { on a data row Home / End stay the first / last column; Ctrl takes the first / last
+          cell, and on a group row (no columns to go to) the first / last row }
+        if not ((ssCtrl in Shift) or FGroupFocused) then Exit;
+        if Key = VK_HOME then
+        begin
+          p := StopStep(-1, 1);
+          if ssCtrl in Shift then c := FirstVisibleCol;
+        end
+        else
+        begin
+          p := StopStep(DisplayRowCount, -1);
+          if ssCtrl in Shift then c := LastVisibleCol;
+        end;
+      end;
+  else
+    Exit;
+  end;
+  Result := True;
+  Key := 0;
+  if p < 0 then Exit;
+  MoveCursorToPos(c, p);
+  { a move that is not extending the selection drops the Ctrl+click blocks (#140) }
+  if Length(FSelRects) > 0 then
+  begin
+    SetLength(FSelRects, 0);
+    Invalidate;
+  end;
+end;
+
+procedure TTyCustomStringGrid.GroupRowAction(AGroupIndex: Integer; AAction: Char);
+var
+  path, up: string;
+  i, n, lvl: Integer;
+  paths: array of string;
+  states: array of Boolean;
+  hints: array of Integer;
+begin
+  EnsureOrder;
+  if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
+  path := FGroups[AGroupIndex].Path;
+  case AAction of
+    '-':
+      if not FGroups[AGroupIndex].Collapsed then
+        CollapseGroup(AGroupIndex)
+      else
+      begin
+        { a collapsed group: up to the group around it }
+        up := GroupParentPath(path);
+        if up = '' then Exit;
+        i := GroupIndexOfPath(up);
+        if (i >= 0) and (GroupHeadingPos(i) >= 0) then FocusGroupRow(i);
+      end;
+    '+':
+      if FGroups[AGroupIndex].Collapsed then ExpandGroup(AGroupIndex);
+    '*':
+      begin
+        { the group and every group below it, in one call (one rebuild, their events) }
+        lvl := FGroups[AGroupIndex].Level;
+        n := 0;
+        SetLength(paths, Length(FGroups));
+        SetLength(states, Length(FGroups));
+        SetLength(hints, Length(FGroups));
+        for i := 0 to High(FGroups) do
+          if (i = AGroupIndex) or ((FGroups[i].Level > lvl)
+             and (Copy(FGroups[i].Path, 1, Length(path)) = path)) then
+          begin
+            paths[n] := FGroups[i].Path;
+            states[n] := False;
+            hints[n] := i;
+            Inc(n);
+          end;
+        SetLength(paths, n);
+        SetLength(states, n);
+        SetLength(hints, n);
+        ChangeGroups(paths, states, hints);
+      end;
+    't':
+      ToggleGroup(AGroupIndex);
+  end;
+end;
+
+function TTyCustomStringGrid.GroupRowKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+var
+  g: Integer;
+begin
+  Result := False;
+  if not FGroupFocused or FEditing then Exit;
+  g := GetFocusedGroup;
+  if g < 0 then Exit;
+  Result := True;
+  case Key of
+    { left and right follow the eye, as the cursor's do: mirrored, Left opens }
+    VK_LEFT:
+      if Shift * [ssAlt, ssCtrl] = [] then
+      begin
+        if ArrowColStep(-1) < 0 then GroupRowAction(g, '-') else GroupRowAction(g, '+');
+      end
+      else Result := False;
+    VK_RIGHT:
+      if Shift * [ssAlt, ssCtrl] = [] then
+      begin
+        if ArrowColStep(1) > 0 then GroupRowAction(g, '+') else GroupRowAction(g, '-');
+      end
+      else Result := False;
+    { the pad keys; the character each of them also sends is not acted on again (KeyPress) }
+    VK_SUBTRACT: begin GroupRowAction(g, '-'); FGroupPadKey := '-'; end;
+    VK_ADD:      begin GroupRowAction(g, '+'); FGroupPadKey := '+'; end;
+    VK_MULTIPLY: begin GroupRowAction(g, '*'); FGroupPadKey := '*'; end;
+    VK_RETURN:   GroupRowAction(g, 't');
+    { nothing on a group row edits, empties, checks or pastes }
+    VK_F2, VK_DELETE, VK_BACK, VK_SPACE: ;
+    Ord('V'), Ord('X'): Result := ssCtrl in Shift;
+  else
+    Result := False;
+  end;
+  if Result then Key := 0;
+end;
+
 function TTyCustomStringGrid.GroupToggleRect(APos: Integer): TRect;
 var
   r: TRect;
@@ -17909,7 +18377,7 @@ procedure TTyCustomStringGrid.RenderGroupRow(P: TTyPainter; APos, AGroupIndex: I
   const M: TTyGridMetrics; const AFrame: TTyStyleSet);
 var
   r, tr, tg: TRect;
-  gS: TTyStyleSet;
+  gS, selS: TTyStyleSet;
   ink: TTyColor;
   info: TTyGridGroupInfo;
   keyRight: Integer;
@@ -17926,6 +18394,16 @@ begin
   if tpBackground in gS.Present then
     P.FillBackground(r, gS.Background, 0);
   if tpTextColor in gS.Present then ink := gS.TextColor else ink := AFrame.TextColor;
+  { #346: the row the cursor is on wears what a selected data row wears (TyGridCell:selected,
+    or TyGridCellSelectedInactive while the grid is unfocused and hides it) }
+  if FGroupFocused and (AGroupIndex >= 0) and (AGroupIndex <= High(FGroups))
+     and (FGroups[AGroupIndex].Path = FFocusGroupPath) then
+  begin
+    selS := SelectionFillStyle;
+    if (tpBackground in selS.Present) and (selS.Background.Kind <> tfkNone) then
+      P.FillBackground(r, selS.Background, 0);
+    if tpTextColor in selS.Present then ink := selS.TextColor;
+  end;
 
   { 折叠三角:展开时朝下,折叠时朝阅读前进的方向 —— 与树的约定一致,同一个函数。 }
   tg := GroupToggleRect(APos);
@@ -18583,6 +19061,7 @@ begin
   if FReadOnly then Exit;
   { No fill handle outside cell-selection mode — keep "what's drawn" == "what's hit". }
   if FSelectionMode <> gsmCell then Exit;
+  if FGroupFocused then Exit;     { #346: no cell selected }
   { #139: the fill works on a run of data rows, so it is offered only while the rows on screen
     are that run -- sorted, filtered, grouped or with hidden rows, it wrote into rows the user
     could not see. }
@@ -19059,9 +19538,12 @@ begin
   if n = 0 then
   begin
     SetLength(FGroups, 0);
+    SetLength(FHeadPos, 0);
     SetLength(FGroupKeys, 0);
     FGroupFooterCount := 0;
   end;
+  { #346: the groups are others now: the cursor leaves the group row it was on }
+  if FGroupFocused then LeaveGroupFocus(True);
   InvalidateOrder;
   { #344: other columns are grouped by now -- other columns are hidden }
   if FHideGroupedColumns then
@@ -20568,6 +21050,12 @@ function TTyCustomStringGrid.ActiveSelectionRect: TRect;
 var
   a, c: Integer;
 begin
+  { #346: a group row has the cursor -- no row holds a selected cell (Top > Bottom) }
+  if FGroupFocused then
+  begin
+    c := ColumnPlace(FCol);
+    Exit(Rect(c, -1, c, -2));
+  end;
   a := DataToDisplay(FSelAnchorRow);
   c := DataToDisplay(FRow);
   { 被筛掉的行没有显示位置(-1)。把 -1 直接喂给 Min 的话选区就从 -1 起算,
@@ -20644,6 +21132,7 @@ var
 begin
   SetLength(FSelRects, 0);
   if (Header.Columns.Count = 0) or (RowCount = 0) then Exit;
+  LeaveGroupFocus(True);     { #346: the selection is of data rows; the cursor goes to one }
 
   { 显示序的两端**未必是数据行**:有分组时首行必是组标题,最后一组折叠着的话
     末行也是。组行的 DisplayToData 是负数,直接拿它当锚点的话
@@ -20692,6 +21181,7 @@ procedure TTyCustomStringGrid.SelectRange(ACol1, ARow1, ACol2, ARow2: Integer);
 begin
   if (Header.Columns.Count = 0) or (RowCount = 0) then Exit;
   SetLength(FSelRects, 0);
+  LeaveGroupFocus(True);     { #346 }
   FSelAnchorCol := ClampCol(ACol1);
   FSelAnchorRow := ClampRow(ARow1);
   FCol := ClampCol(ACol2);
@@ -20999,6 +21489,8 @@ end;
 
 function TTyCustomStringGrid.BeginEdit: Boolean;
 begin
+  { #346: the cursor is on a group row: there is no cell to edit (Row is only kept) }
+  if FGroupFocused then Exit(False);
   Result := BeginEdit(FCol, FRow);
 end;
 
@@ -21721,6 +22213,13 @@ procedure TTyCustomStringGrid.DblClick;
 begin
   if FEditing and not TryEndEdit(True) then begin RefocusEditor; Exit; end;   { #48 }
   inherited DblClick;
+  { #346: a double-click on a group row toggles it -- unless its presses did already (on the
+    mark, or under gtRowClick) }
+  if FPressOnGroup then
+  begin
+    if not FPressOnToggle and FGroupFocused then GroupRowAction(GetFocusedGroup, 't');
+    Exit;
+  end;
   if TreeDblClick then Exit;                { #281 }
   { 只有双击**单元格**才进编辑。行号槽、列头、末行以下的空白都不是格子 ——
     在那些地方双击时用户的手根本没碰当前光标格。
@@ -21774,6 +22273,7 @@ begin
     default cell-selection mode gets them. Row/column selection reads as a highlighted
     band, not a framed cell. }
   if FSelectionMode <> gsmCell then Exit;
+  if FGroupFocused then Exit;     { #346: no cell selected }
   b := SelectionBoundsRect;
   if IsRectEmpty(b) then Exit;
   r := ActiveSelectionRect;
@@ -21806,6 +22306,7 @@ begin
   { #197: the cursor's own ring, for the modes that have no frame of their own to show it by. }
   w := ScaleI(StyleMetric('--grid-focus-ring-width', 0));
   if (w <= 0) or not FShowFocusCell or (FCol < 0) or (FRow < 0) then Exit;
+  if FGroupFocused then Exit;     { #346: the group row shows the cursor itself }
   if (FCol >= Header.Columns.Count) or not (Focused or not FHideSelectionWhenInactive) then Exit;
   ring := CellVisibleRect(FCol, FRow);
   if IsRectEmpty(ring) then Exit;
