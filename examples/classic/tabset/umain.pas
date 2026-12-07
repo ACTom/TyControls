@@ -65,8 +65,8 @@ implementation
   LCL's LFM translator only rewrites TTranslateString-typed properties, and a TStrings
   collection is neither. The same goes for every status line built here with Format(). Both
   come from resourcestrings instead, which SetDefaultLang DOES translate, and FormCreate
-  pushes the tab lists back into the two strips once. (antdesign_pro does the same thing for
-  its code-built Sider and breadcrumb.) }
+  pushes the tab lists back into the two strips once. (examples/modern/admin does the same
+  thing for its segmented controls, chart labels and breadcrumb.) }
 resourcestring
   rsTabOverview   = '&Overview';
   rsTabDetail     = '&Detail';

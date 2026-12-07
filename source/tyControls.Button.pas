@@ -997,7 +997,7 @@ begin
     one to each registered control), and the new theme brings a different font and padding —
     so the width an AutoSize button needs changed too. Without re-fitting here the button
     keeps the old theme's width and the caption is ellipsised, which is exactly what the
-    demo's tool-bar buttons did when the skin was switched to antdesign.
+    demo's tool-bar buttons did when it switched to the antdesign skin.
     TTyBadge re-measures from its own Invalidate override for the same reason.
     FRefitting guards the re-entry: AdjustSize -> SetBounds -> Invalidate would recurse. }
   if not FRefitting and not (csDestroying in ComponentState) then

@@ -416,14 +416,13 @@ The repository also has a theme editor, `tools/themebuilder`: the preview follow
 
 ## Examples
 
-62 examples, each of which builds on its own: `lazbuild examples/<group>/<name>/<project>.lpi`. `examples/classic/` holds the 52 classic examples, `examples/modern/` ten desktop apps built at the Modern density (`tdModern`). They show English or Chinese text to match the OS. Every classic example has a theme picker and a dark switch in its title bar; each modern one carries its own stylesheet and can switch to dark too.
+61 examples, each of which builds on its own: `lazbuild examples/<group>/<name>/<project>.lpi`. `examples/classic/` holds the 52 classic examples, `examples/modern/` nine desktop apps built at the Modern density (`tdModern`). They show English or Chinese text to match the OS. Every classic example has a theme picker and a dark switch in its title bar; each modern one carries its own stylesheet and can switch to dark too.
 
 **Modern desktop apps** (`examples/modern/`)
 
 | Example | Contents |
 |---|---|
-| [admin](examples/modern/admin/) | Admin console: grouped side navigation (analytics, system management, logs, monitoring, workflow and more), user and role tables, paging, charts, record and deactivation dialogs, accent colours |
-| [antdesign](examples/modern/antdesign/) | Ant Design Pro-style admin (sider + 6 pages), runtime theming |
+| [admin](examples/modern/admin/) | Admin console: grouped side navigation (analytics, system management, logs, monitoring, workflow and more), user and role tables, paging, charts, record and deactivation dialogs, accent colours; a step-by-step new request form (tree select, cascader, transfer), my requests with approval progress, tags and ratings, and an alerts page (alert bars, pop-up notifications, popover confirmations, a notification bell with a badge) |
 | [board](examples/modern/board/) | Project board: to do, in progress, in review and done columns; filter by tag, search, edit a task and its checklist |
 | [calendar](examples/modern/calendar/) | Calendar: month and week views, calendars shown or hidden by check box; create, edit and delete events (all day, start and end, location, notes) |
 | [chat](examples/modern/chat/) | Chat and contacts: conversation list, grouped contacts, an emoji menu, a settings window; send with Enter or Ctrl+Enter |

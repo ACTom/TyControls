@@ -416,14 +416,13 @@ CharImage1.GlyphName := 'house';
 
 ## 示例
 
-62 个示例,每个都可独立构建:`lazbuild examples/<分组>/<名称>/<工程>.lpi`。`examples/classic/` 下是 52 个经典示例,`examples/modern/` 下是 10 个用 Modern 密度(`tdModern`)做的桌面应用。界面跟随系统语言显示中文或英文;经典示例的标题栏上都能换主题、切亮暗,Modern 示例各带一份自己的样式表,也能切亮暗。
+61 个示例,每个都可独立构建:`lazbuild examples/<分组>/<名称>/<工程>.lpi`。`examples/classic/` 下是 52 个经典示例,`examples/modern/` 下是 9 个用 Modern 密度(`tdModern`)做的桌面应用。界面跟随系统语言显示中文或英文;经典示例的标题栏上都能换主题、切亮暗,Modern 示例各带一份自己的样式表,也能切亮暗。
 
 **Modern 桌面应用**(`examples/modern/`)
 
 | 示例 | 内容 |
 |---|---|
-| [admin](examples/modern/admin/) | 后台管理:分组侧边导航(分析、系统管理、日志、监控、工作流等),用户和角色表格、分页、图表,编辑记录和停用确认的对话框,强调色 |
-| [antdesign](examples/modern/antdesign/) | 仿 Ant Design Pro 后台(侧边导航 + 6 页),运行时换肤 |
+| [admin](examples/modern/admin/) | 后台管理:分组侧边导航(分析、系统管理、日志、监控、工作流等),用户和角色表格、分页、图表,编辑记录和停用确认的对话框,强调色;分步填写的新建申请(树形选择、级联选择、穿梭框),带审批进度、标签和评分的我的申请,告警中心(警告条、弹出通知、气泡确认、通知铃铛角标) |
 | [board](examples/modern/board/) | 项目看板:待办、进行中、审核中、已完成四列任务,按标签筛选、搜索,编辑任务和清单 |
 | [calendar](examples/modern/calendar/) | 日历:月视图和周视图,勾选要显示的日历,新建、编辑、删除日程(全天、起止时间、地点、备注) |
 | [chat](examples/modern/chat/) | 聊天与联系人:会话列表、分组联系人、表情菜单、设置窗口,可选 Enter 或 Ctrl+Enter 发送 |
