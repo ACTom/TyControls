@@ -99,7 +99,20 @@ begin
   ClosePopup;
 end;
 
+{ #380: hold a window's layout while a control comes or goes. Each step (parent, align,
+  bounds, visibility) is a change to it, and a window on screen lays itself out again after
+  every one -- the window jumping, or the control showing for a moment where it is not yet
+  placed. Held, it lays out once, when it is released. Not on a parent being destroyed:
+  nothing there is laid out again. TTyPopover holds its content's form the same way. }
+function HoldLayout(AParent: TWinControl): Boolean;
+begin
+  Result := (AParent <> nil) and not (csDestroying in AParent.ComponentState);
+  if Result then AParent.DisableAlign;
+end;
+
 procedure TTyPopupSurface.AdoptContent(AControl: TControl);
+var
+  held: Boolean;
 begin
   if AControl = nil then Exit;
   if FContent <> nil then ReleaseContent;
@@ -108,23 +121,42 @@ begin
   FOrigAlign := AControl.Align;
   FOrigBounds := AControl.BoundsRect;
   FOrigVisible := AControl.Visible;
-  AControl.Parent := Self;
-  AControl.Align := alClient;
-  AControl.Visible := True;
+  { #380: taken in and made to fill this popup in one layout pass of its own. The parent it
+    leaves sees one change, the leaving (Parent goes first), so it lays out once as it is. }
+  held := HoldLayout(Self);
+  try
+    AControl.Parent := Self;
+    AControl.Align := alClient;
+    AControl.Visible := True;
+  finally
+    if held then EnableAlign;
+  end;
 end;
 
 procedure TTyPopupSurface.ReleaseContent;
 var
   c: TControl;
+  home: TWinControl;
+  held: Boolean;
 begin
   if FContent = nil then Exit;
   c := FContent;
   FContent := nil;                 // clear first (SetParent can re-enter via alignment)
-  c.Align := alNone;
-  c.Parent := FOrigParent;
-  c.BoundsRect := FOrigBounds;
-  c.Align := FOrigAlign;
-  c.Visible := FOrigVisible;
+  home := FOrigParent;
+  held := HoldLayout(home);
+  try
+    { #380: hidden FIRST, and its own visibility given back LAST. Moved back while it still
+      showed, it appeared on its parent at this popup's coordinates for a moment, even when
+      the parent had it hidden, and the parent laid itself out after every step. }
+    c.Visible := False;
+    c.Align := alNone;
+    c.Parent := home;
+    c.BoundsRect := FOrigBounds;
+    c.Align := FOrigAlign;
+    c.Visible := FOrigVisible;
+  finally
+    if held then home.EnableAlign;
+  end;
 end;
 
 procedure TTyPopupSurface.ShowAt(const AScreenRect: TRect; AAnchor: TControl = nil);
