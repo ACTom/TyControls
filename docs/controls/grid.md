@@ -795,6 +795,9 @@ end;
   - 这一组因为筛选、重新分组没了的话,光标落到还显示着的上一级分组行;都没有就回到 `Row`,`Row` 也没显示
     就到第一行。
 - 光标在数据行上时,Alt+← 折叠包着它的最内层分组,光标落到那个分组行上;Alt+→ 展开它。
+- `GroupsExpandedLevels`:一开始展开几级。-1(默认)全部展开;N 是前 N 级展开、更深的折叠(0 = 全部折叠)。
+  设置分组、改分组、载入窗体时生效,之后新出现的组(数据里来了新的键)也照此处理;用户或代码展开、折叠过的组
+  保持它自己的状态。再设一次这个属性,所有组按它重新来过。`ExpandAllGroups` 等方法照旧。
 - 每个组的折叠状态各记各的(按从外到内的键记),重新排序、筛选之后还在原来那个组上。
 - 状态真的变了的组,先问 `OnGroupExpanding` / `OnGroupCollapsing`,再发 `OnGroupExpanded` / `OnGroupCollapsed`,
   不管是点的还是调的方法。一次调用改好几个组时,被拒的组不变,其余照做;`…ed` 事件在显示顺序排好之后才发,
@@ -812,6 +815,7 @@ end;
 | `GroupFooters` | `gfNone` / `gfWhenExpanded` / `gfAlways` | `gfWhenExpanded` | 组尾行 |
 | `HideGroupedColumns` | `Boolean` | `False` | 分组期间收起被分组的列,`Visible` 不变 |
 | `GroupToggle` | `gtButton` / `gtRowClick` | `gtButton` | 单击分组行是选中它,还是切换它 |
+| `GroupsExpandedLevels` | `Integer` | `-1` | 一开始展开几级,-1 全部展开 |
 | `FocusedGroup` | `Integer`,只读 | | 光标所在的分组行的组号,不在分组行上时 -1 |
 | `OnFocusedGroupChange` | `TNotifyEvent` | | `FocusedGroup` 变了 |
 | 列的 `GroupIndex` | `Integer` | `-1` | 按这一列分组的层级,-1 不分组 |

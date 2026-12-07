@@ -2728,6 +2728,12 @@ type
       column's caption and the subtotals in; -1 when a caller asks it directly. }
     FCaptionGroup: Integer;
     FCollapsed: TStringList;                   { 记住哪些组被折叠(按分组值) }
+    { #352: GroupsExpandedLevels (-1 = every group starts expanded), and the groups at a level
+      it starts collapsed that the user or code has expanded since, by path. A group's state:
+      at a level below it, collapsed when FCollapsed has its path; at or below it, collapsed
+      unless FOpenedGroups has it (IsPathCollapsed). SetPathCollapsed keeps both lists. }
+    FGroupsExpandedLevels: Integer;
+    FOpenedGroups: TStringList;
     { 行序间接层。FOrder[显示序]=数据行(**只含通过过滤的行**);
       FRank[数据行]=显示序,被过滤掉的行为 -1。两者互为逆。
       惰性重建:改行数/改过滤/排序才失效,改单元格内容**不**失效
@@ -2947,6 +2953,12 @@ type
     function  GroupRowKeyDown(var Key: Word; Shift: TShiftState): Boolean;
     { '-' collapse (or up to the parent), '+' expand, '*' expand all below, 't' toggle }
     procedure GroupRowAction(AGroupIndex: Integer; AAction: Char);
+    { --- #352: groups that start collapsed --- }
+    procedure SetGroupsExpandedLevels(AValue: Integer);
+    { the level of the group a path names (0 = outermost) }
+    function  GroupPathLevel(const APath: string): Integer;
+    function  IsPathCollapsed(const APath: string; ALevel: Integer): Boolean;
+    procedure SetPathCollapsed(const APath: string; ACollapsed: Boolean);
     procedure KeepCursorOffHiddenColumn;
     procedure ShiftColumnState(ACol, ADelta: Integer);
     function  NextMatch(const AText: string; ACaseSensitive, AWholeCell, AEditable: Boolean;
@@ -4199,6 +4211,13 @@ type
     { #346: what a click on a group row does -- see TTyGridGroupToggle. }
     property GroupToggle: TTyGridGroupToggle read FGroupToggle write FGroupToggle
       default gtButton;
+    { #352: how many grouping levels start expanded: -1 (the default) every level, N the
+      first N (0 = every group starts collapsed). Applied when the grouping is set or changes
+      (Loaded included) and to groups that turn up later (a new key); a group the user or
+      code expanded or collapsed keeps its state. Setting it applies it to every group again.
+      ExpandAllGroups, CollapseAllGroups, ExpandGroupsToLevel work as before. }
+    property GroupsExpandedLevels: Integer read FGroupsExpandedLevels
+      write SetGroupsExpandedLevels default -1;
     { #346: the group whose row the cursor is on; -1 while it is on a data row. Up / Down,
       PgUp / PgDn and Ctrl+Home / End stop on group rows (Enter and Tab do not, they go on
       from data row to data row). Row keeps the data row the cursor last had, and nothing on
@@ -4414,6 +4433,7 @@ type
     property HideGroupedColumns;
     property GroupToggle;
     property OnFocusedGroupChange;
+    property GroupsExpandedLevels;
     property UndoLimit;
     property SortMode;
     property OnFillCells;
@@ -10907,6 +10927,9 @@ begin
   { #289: a path names exactly one group -- it is folded already when the groups ignore
     case, and the list must not fold it again when they do not }
   FCollapsed.CaseSensitive := True;
+  FOpenedGroups := TStringList.Create;     { #352 }
+  FOpenedGroups.CaseSensitive := True;
+  FGroupsExpandedLevels := -1;
   FAttrs := TTyGridCellAttrStore.Create;
   { 撤销的记录点。挂在存储上而不是挂在每个功能上 —— 收口一处、漏不掉。 }
   FAttrs.OnChanging := @HandleAttrChanging;
@@ -11071,6 +11094,7 @@ begin
   FValFilters.Free;
   FAggregates.Free;
   FCollapsed.Free;
+  FOpenedGroups.Free;
   FAttrs.Free;
   FFilterAllValues.Free;   // 列值筛选的两张表,构造里建了,这里原先漏了(#16)
   FFilterChecked.Free;
@@ -13252,7 +13276,7 @@ var
     FGroups[g].Count := 0;
     FGroups[g].Level := ALevel;
     FGroups[g].Path := APath;
-    FGroups[g].Collapsed := FCollapsed.IndexOf(APath) >= 0;
+    FGroups[g].Collapsed := IsPathCollapsed(APath, ALevel);     { #352 }
     SetLength(FGroups[g].Rows, 0);
     openIdx[ALevel] := g;
     { 分组行进显示序 —— 但只有在**所有祖先都展开**时才看得见。 }
@@ -17666,8 +17690,7 @@ begin
     { The state is read from FCollapsed, not from a group record: an earlier group of this
       very call has already changed it, and a host's ...ing event may have dropped the
       order (rows added under a group it opens). Each group is found again by its path. }
-    k := FCollapsed.IndexOf(paths[i]);
-    isCollapsed := k >= 0;
+    isCollapsed := IsPathCollapsed(paths[i], GroupPathLevel(paths[i]));    { #352 }
     if isCollapsed = ACollapse[i] then Continue;
     if i <= High(AHints) then g := GroupIndexOfPath(paths[i], AHints[i])
     else g := GroupIndexOfPath(paths[i]);
@@ -17680,12 +17703,7 @@ begin
     else if Assigned(FOnGroupExpanding) then FOnGroupExpanding(Self, g, allow);
     if FGroupingGen <> grouping then Exit;
     if not allow then Continue;
-    k := FCollapsed.IndexOf(paths[i]);     { the event may have changed the list }
-    if ACollapse[i] then
-    begin
-      if k < 0 then FCollapsed.Add(paths[i]);
-    end
-    else if k >= 0 then FCollapsed.Delete(k);
+    SetPathCollapsed(paths[i], ACollapse[i]);     { #352: both lists; read afresh }
     done[n] := paths[i];
     doneCollapse[n] := ACollapse[i];
     doneHint[n] := g;
@@ -17708,6 +17726,69 @@ begin
     end
     else if Assigned(FOnGroupExpanded) then FOnGroupExpanded(Self, g);
   end;
+end;
+
+{ ---- #352: groups that start collapsed ----------------------------------- }
+
+procedure TTyCustomStringGrid.SetGroupsExpandedLevels(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  if FGroupsExpandedLevels = AValue then Exit;
+  FGroupsExpandedLevels := AValue;
+  { applied to every group again: the toggles made under the old rule are let go }
+  FCollapsed.Clear;
+  FOpenedGroups.Clear;
+  if Length(FGroupCols) = 0 then Exit;
+  InvalidateOrder;
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.GroupPathLevel(const APath: string): Integer;
+var
+  i, n: Integer;
+begin
+  { one 'length:key' part per level (GroupPathPart) }
+  Result := -1;
+  i := 1;
+  while i <= Length(APath) do
+  begin
+    Inc(Result);
+    n := 0;
+    while (i <= Length(APath)) and (APath[i] in ['0'..'9']) do
+    begin
+      n := n * 10 + Ord(APath[i]) - Ord('0');
+      Inc(i);
+    end;
+    Inc(i, n + 1);
+  end;
+  if Result < 0 then Result := 0;
+end;
+
+function TTyCustomStringGrid.IsPathCollapsed(const APath: string; ALevel: Integer): Boolean;
+begin
+  if (FGroupsExpandedLevels >= 0) and (ALevel >= FGroupsExpandedLevels) then
+    Result := FOpenedGroups.IndexOf(APath) < 0
+  else
+    Result := FCollapsed.IndexOf(APath) >= 0;
+end;
+
+procedure TTyCustomStringGrid.SetPathCollapsed(const APath: string; ACollapsed: Boolean);
+var
+  k: Integer;
+begin
+  k := FCollapsed.IndexOf(APath);
+  if ACollapsed then
+  begin
+    if k < 0 then FCollapsed.Add(APath);
+  end
+  else if k >= 0 then FCollapsed.Delete(k);
+  k := FOpenedGroups.IndexOf(APath);
+  if not ACollapsed then
+  begin
+    if k < 0 then FOpenedGroups.Add(APath);
+  end
+  else if k >= 0 then FOpenedGroups.Delete(k);
 end;
 
 function TTyCustomStringGrid.GroupIndexOfPath(const APath: string; AHint: Integer): Integer;
@@ -18056,7 +18137,7 @@ begin
     也不是按单个键 —— 按单个键的话,"华东/上海"和"华北/上海"会被一起折叠。 }
   key := FGroups[AIndex].Path;
   { #279: through ChangeGroups, so a toggle (and the click that toggles) has its events. }
-  ChangeGroups([key], [FCollapsed.IndexOf(key) < 0], [AIndex]);
+  ChangeGroups([key], [not FGroups[AIndex].Collapsed], [AIndex]);    { #352 }
 end;
 
 { ---- #346: the cursor on a group row --------------------------------------- }
@@ -18639,7 +18720,8 @@ begin
       for i := 0 to RowCount - 1 do
         if RowPassesFilter(i) then Add(i);
   end
-  else if (Length(FGroupCols) > 0) and (FCollapsed.Count > 0) then
+  else if (Length(FGroupCols) > 0)
+     and ((FCollapsed.Count > 0) or (FGroupsExpandedLevels >= 0)) then   { #352 }
   begin
     { a group's rows are all in it, collapsed or not; the outer level holds every row }
     for i := 0 to High(FGroups) do
@@ -19369,6 +19451,7 @@ begin
   one := TStringList.Create;
   fields := TStringList.Create;
   newShut := TStringList.Create;
+  newShut.CaseSensitive := True;     { a path names exactly one group (#289) }
   try
     parts.Delimiter := '|';
     parts.StrictDelimiter := True;
@@ -19533,6 +19616,15 @@ begin
         FGroupColsStale := False;
         ApplyGroupCols(ColumnsGroupCols, True);
         FCollapsed.Assign(newShut);
+        { #352: the layout says which groups are collapsed -- every other group the grid has
+          is open, also at a level GroupsExpandedLevels would start collapsed }
+        if FGroupsExpandedLevels >= 0 then
+        begin
+          InvalidateOrder;
+          EnsureOrder;
+          for i := 0 to High(FGroups) do
+            if newShut.IndexOf(FGroups[i].Path) < 0 then FOpenedGroups.Add(FGroups[i].Path);
+        end;
         InvalidateOrder;
       end;
     finally
@@ -19706,6 +19798,7 @@ begin
   SetLength(FGroupCols, n);
   for i := 0 to n - 1 do FGroupCols[i] := ACols[i];
   FCollapsed.Clear;        { 层级变了,旧的折叠路径不再有意义 }
+  FOpenedGroups.Clear;     { #352: GroupsExpandedLevels starts the new groups afresh }
   { a group index or a path taken before this names nothing now }
   Inc(FGroupingGen);
   Inc(FGroupsGen);

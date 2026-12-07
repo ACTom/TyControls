@@ -48,6 +48,8 @@ type
     function  NewRegionGrid: TGroup2Grid;
     { Two levels: (E, X), (E, Y), (N, X), (E, X) in columns 0 and 2, 1..4 in column 1. }
     function  NewTwoLevelGrid: TGroup2Grid;
+    { Rows over three levels: (E X p) (E X q) (E Y p) (N X p) in columns 0, 2, 3. }
+    function  NewThreeLevelGrid: TGroup2Grid;
     function  Col(G: TTyStringGrid; AIndex: Integer): TTyGridColumn;
     { The group headings in display order, each as level:key, and the data rows as #row. }
     function  Shown(G: TTyStringGrid): string;
@@ -104,6 +106,12 @@ type
     procedure TestALayoutLeavesTheTreeAlone;
     procedure TestTheStateStreamCarriesTheGrouping;
     procedure TestACollapsedGroupFilteredOutIsSaved;
+    { --- #352: groups that start collapsed --- }
+    procedure TestGroupsExpandedLevelsDecidesTheStart;
+    procedure TestANewGroupFollowsTheRule;
+    procedure TestTheUsersTogglesOutliveARebuild;
+    procedure TestGroupsExpandedLevelsLoadsFromTheForm;
+    procedure TestALayoutUnderTheRuleKeepsItsOpenGroups;
   end;
 
 implementation
@@ -1351,6 +1359,157 @@ begin
   H := NewRegionGrid;
   AssertTrue('loads', H.LoadLayoutFromString(s));
   AssertEquals('B comes up collapsed', '0:A #0 #2 #4 0:B ', Shown(H));
+end;
+
+{ ==== #352: groups that start collapsed ==== }
+
+{ Rows over three levels: (E X p) (E X q) (E Y p) (N X p) in columns 0, 2, 3. }
+function TTyGridGroups2Test.NewThreeLevelGrid: TGroup2Grid;
+const
+  K0: array[0..3] of string = ('E', 'E', 'E', 'N');
+  K2: array[0..3] of string = ('X', 'X', 'Y', 'X');
+  K3: array[0..3] of string = ('p', 'q', 'p', 'p');
+var
+  i: Integer;
+begin
+  Result := NewGrid;
+  Result.RowCount := 4;
+  for i := 0 to 3 do
+  begin
+    Result.Cells[0, i] := K0[i];
+    Result.Cells[1, i] := IntToStr(i);
+    Result.Cells[2, i] := K2[i];
+    Result.Cells[3, i] := K3[i];
+  end;
+end;
+
+{ Red if GroupsExpandedLevels does not decide which levels start collapsed (N = -1, 0, 1, 2). }
+procedure TTyGridGroups2Test.TestGroupsExpandedLevelsDecidesTheStart;
+var
+  G: TGroup2Grid;
+begin
+  G := NewThreeLevelGrid;
+  AssertEquals('-1 by default', -1, G.GroupsExpandedLevels);
+  G.GroupByColumns([0, 2, 3]);
+  AssertEquals('-1: everything open',
+    '0:E 1:X 2:p #0 2:q #1 1:Y 2:p #2 0:N 1:X 2:p #3 ', Shown(G));
+  G.GroupsExpandedLevels := 0;
+  AssertEquals('0: everything collapsed', '0:E 0:N ', Shown(G));
+  G.GroupsExpandedLevels := 1;
+  AssertEquals('1: the outer level open', '0:E 1:X 1:Y 0:N 1:X ', Shown(G));
+  G.GroupsExpandedLevels := 2;
+  AssertEquals('2: two levels open', '0:E 1:X 2:p 2:q 1:Y 2:p 0:N 1:X 2:p ', Shown(G));
+  G.UngroupRows;
+  G.GroupByColumns([0, 2]);
+  AssertEquals('applies when grouping is set', '0:E 1:X #0 #1 1:Y #2 0:N 1:X #3 ', Shown(G));
+  G.GroupsExpandedLevels := 1;
+  G.GroupByColumns([2, 0]);
+  AssertEquals('and when it changes', '0:X 1:E 1:N 0:Y 1:E ', Shown(G));
+end;
+
+{ Red if a group first seen after the grouping was set (a new key) ignores the rule. }
+procedure TTyGridGroups2Test.TestANewGroupFollowsTheRule;
+var
+  G: TGroup2Grid;
+begin
+  G := NewThreeLevelGrid;
+  G.GroupsExpandedLevels := 1;
+  G.GroupByColumns([0, 2]);
+  G.RowCount := 5;
+  G.Cells[0, 4] := 'S';
+  G.Cells[2, 4] := 'Z';
+  G.Reorder;
+  AssertEquals('S open, S/Z collapsed', '0:E 1:X 1:Y 0:N 1:X 0:S 1:Z ', Shown(G));
+end;
+
+{ Red if a rebuild puts back the rule over the user's own toggles. }
+procedure TTyGridGroups2Test.TestTheUsersTogglesOutliveARebuild;
+var
+  G: TGroup2Grid;
+begin
+  G := NewThreeLevelGrid;
+  G.GroupsExpandedLevels := 1;
+  G.GroupByColumns([0, 2]);
+  G.ExpandGroup(1);                        { E/X }
+  G.CollapseGroup(3);                      { N }
+  G.SortByColumn(1, sdDescending);
+  AssertEquals('E/X open, N shut after a sort', '0:E 1:X #1 #0 1:Y 0:N ', Shown(G));
+  G.Reorder;
+  AssertEquals('and after a rebuild', '0:E 1:X #1 #0 1:Y 0:N ', Shown(G));
+  G.ExpandAllGroups;
+  AssertEquals('ExpandAllGroups as before', '0:E 1:X #1 #0 1:Y #2 0:N 1:X #3 ', Shown(G));
+  G.GroupsExpandedLevels := 2;
+  G.GroupsExpandedLevels := 1;
+  AssertEquals('setting it again applies the rule afresh', '0:E 1:X 1:Y 0:N 1:X ', Shown(G));
+  G.ExpandGroup(1);                        { E/X }
+  G.GroupByColumns([0, 2]);
+  AssertEquals('grouping again starts the groups afresh', '0:E 1:X 1:Y 0:N 1:X ', Shown(G));
+  { the footer band totals every row, the ones in groups the rule collapsed too }
+  G.SetColumnAggregate(1, gagSum);
+  AssertEquals('0+1+2+3', 6.0, G.AggregateValue(1), 0.001);
+  G.CollapseGroup(0);                      { E, a level the rule leaves open }
+  AssertTrue('E collapsed', G.GroupInfo(0).Collapsed);
+  G.GroupsExpandedLevels := 2;
+  AssertFalse('setting the levels opens it again', G.GroupInfo(0).Collapsed);
+end;
+
+{ Red if GroupsExpandedLevels is not published, is written at its default, or is not applied
+  when the form loads. }
+procedure TTyGridGroups2Test.TestGroupsExpandedLevelsLoadsFromTheForm;
+const
+  Form =
+    'object Group2Host5: TGroup2HostForm'#10 +
+    '  object Grid: TGroup2Grid'#10 +
+    '    GroupsExpandedLevels = 0'#10 +
+    '    Header.Columns = <'#10 +
+    '      item'#10 +
+    '        GroupIndex = 0'#10 +
+    '      end'#10 +
+    '      item'#10 +
+    '      end>'#10 +
+    '    RowCount = 3'#10 +
+    '  end'#10 +
+    'end'#10;
+var
+  Dst: TGroup2HostForm;
+  Txt: TStringStream;
+  MS: TMemoryStream;
+  G: TGroup2Grid;
+begin
+  Dst := TGroup2HostForm.CreateNew(nil);
+  Txt := TStringStream.Create(Form);
+  MS := TMemoryStream.Create;
+  try
+    ObjectTextToBinary(Txt, MS);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    G := Dst.FindComponent('Grid') as TGroup2Grid;
+    AssertEquals('read', 0, G.GroupsExpandedLevels);
+    G.Cells[0, 0] := 'a'; G.Cells[0, 1] := 'b'; G.Cells[0, 2] := 'a';
+    G.Reorder;
+    AssertEquals('every group starts collapsed', '0:a 0:b ', Shown(G));
+  finally
+    MS.Free;
+    Txt.Free;
+    Dst.Free;
+  end;
+end;
+
+{ Red if a layout loaded under GroupsExpandedLevels lets the rule collapse the groups the layout
+  had open. }
+procedure TTyGridGroups2Test.TestALayoutUnderTheRuleKeepsItsOpenGroups;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewThreeLevelGrid;
+  G.GroupByColumns([0, 2]);
+  G.CollapseGroup(3);                      { N }
+  s := G.SaveLayoutToString;
+  H := NewThreeLevelGrid;
+  H.GroupsExpandedLevels := 1;
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  AssertEquals('the layout''s states, not the rule''s', Shown(G), Shown(H));
 end;
 
 initialization
