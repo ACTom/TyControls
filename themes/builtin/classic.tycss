@@ -42,7 +42,8 @@
   --treeview-lines:       classic;
   --treeview-lines-style: dotted;
   /* #362. In the grey of the era. Without it the lines took the tree view's border colour, and
-     this skin's TyTreeView rule (an inset3d well) gives none: they were drawn transparent. */
+     this skin's TyTreeView rule (an inset3d well) gives none: they were drawn transparent --
+     in the tree view, and in a grid's tree column that copies its look (#350). */
   --treeview-lines-color: var(--border);
 }
 

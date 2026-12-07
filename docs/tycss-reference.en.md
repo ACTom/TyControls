@@ -434,18 +434,23 @@ width is `IndicatorWidth`. Scroll bars are themed as everywhere else (`TyScrollB
 
 The tree column of `TTyStringGrid` (`TreeColumn`) draws its lines and expanders the way §3.5
 describes, with a token for each of the tree view's (see
-[§3.5 Tree lines and expanders](#35-tree-lines-and-expanders)). Neither the base layer nor a built-in
-theme sets them; the defaults below are the control's own.
+[§3.5 Tree lines and expanders](#35-tree-lines-and-expanders)). The base layer sets the first three
+to the tree view's tokens through `var()`, so under every theme and skin the tree column is drawn as
+a tree view is drawn there, and a skin that changes the tree view's tokens changes the grid's too.
+As in the tree view, a root has no line of its own in its row.
 
 | Token | Values | Default | Meaning |
 |---|---|---|---|
-| `--grid-tree-lines` | `none` / `guides` / `classic` | `none` | As `--treeview-lines`. The default is `none`, where the tree view's is `guides`. |
-| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / one or two lengths | `solid` | As `--treeview-lines-style`. |
-| `--grid-tree-lines-color` | a colour | the grid lines' colour | The lines' colour. |
-| `--grid-tree-expander` | `chevron` / `plus-minus` | `chevron` | As `--treeview-expander`. With a `TreeIndent` too small for the box, the box shrinks to fit. |
+| `--grid-tree-lines` | `none` / `guides` / `classic` | `var(--treeview-lines)` | As `--treeview-lines`. |
+| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / one or two lengths | `var(--treeview-lines-style)` | As `--treeview-lines-style`. |
+| `--grid-tree-lines-color` | a colour | the tree view's line colour | The lines' colour. Unset, it is what a tree view's is: `--treeview-lines-color`, or else a tree view's border colour. |
+| `--grid-tree-expander` | `chevron` / `plus-minus` | `var(--treeview-expander)` | As `--treeview-expander`. With a `TreeIndent` too small for the box, the box shrinks to fit. |
 | `--grid-tree-root` | `1` / `0` | `1` | `0`: the roots get no expander and no indent, and always show their children. |
+| `--grid-tree-buttons` | `1` / `0` | `1` | `0`: no expanders are drawn and a click where one would be does nothing; keys and double-click still expand and collapse. |
 
-A grid has no `ShowTreeLines` or `ShowButtons`: the tokens alone decide.
+The grid's `TreeLines`, `TreeExpander`, `ShowTreeButtons` and `ShowTreeRoot` are views of these
+tokens: setting one writes its token into the grid's own `StyleOverride`, and the form file stores
+`StyleOverride` only.
 
 ```text
 --grid-tree-lines: classic; --grid-tree-lines-style: dotted; --grid-tree-expander: plus-minus;

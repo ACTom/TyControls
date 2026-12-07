@@ -245,7 +245,7 @@ type
     procedure TestClassicRunsFromTheLineToTheContent;
     procedure TestDottedLinesHaveGaps;
     procedure TestPlusMinusIsASquareThatTurnsFromMinusToPlus;
-    procedure TestTheLineColourIsTheGridLinesUnlessSet;
+    procedure TestTheLineColourIsATreeViewsUnlessSet;
     procedure TestRootZeroStartsWhereAPlainCellsTextWould;
     procedure TestTheMarkIsHitWhereItIsDrawn;
     procedure TestRightToLeftMirrorsTheLines;
@@ -1592,7 +1592,8 @@ begin
 end;
 
 { Breaks when any new token changes the look of a tree column that sets none of them. The
-  hashes were taken before the tokens existed. }
+  hashes were taken before the tokens existed. #350 gave the grid the tree view's lines by
+  default; TreeLines := tlNone is the look it had before. }
 procedure TTyGridTreeTest.TestDefaultsDrawExactlyWhatTheyDrew;
 var
   a, b: TBGRABitmap;
@@ -1600,6 +1601,7 @@ var
   pa, pb: TBGRAPixel;
 begin
   MakeWideFour;
+  FG.TreeLines := tlNone;
   FG.ToggleNode(6);
   AssertEquals('as before the tokens',
     '0B928812 7EC5FBA3 A0B7ACC3 36139545 3A9F76C5 5C5E4B85 3B4E86BF ', TreeIndentHash);
@@ -1666,7 +1668,8 @@ begin
   end;
 end;
 
-{ Breaks when the default (none) draws a line. }
+{ Breaks when none draws a line. (#350: the default is the tree view's lines, guides in the
+  default theme -- no longer none.) }
 procedure TTyGridTreeTest.TestNoneDrawsNoLines;
 var bmp: TBGRABitmap;
 begin
@@ -1674,7 +1677,8 @@ begin
   FG.StyleOverride := '--grid-tree-lines-color: #ff0000';
   bmp := FG.Render;
   try
-    AssertEquals('no line without --grid-tree-lines', 0, RedIn(bmp, Rect(0, 0, 400, 300)));
+    AssertTrue('without --grid-tree-lines of its own: the tree view''s guides',
+      RedIn(bmp, Rect(0, 0, 400, 300)) > 0);
   finally
     bmp.Free;
   end;
@@ -1790,8 +1794,8 @@ begin
 end;
 
 { Breaks when the lines ignore --grid-tree-lines-color, or default to anything but the
-  grid's line colour. }
-procedure TTyGridTreeTest.TestTheLineColourIsTheGridLinesUnlessSet;
+  colour a tree view's lines have (#350: it was the grid's line colour). }
+procedure TTyGridTreeTest.TestTheLineColourIsATreeViewsUnlessSet;
 var
   bmp: TBGRABitmap;
   band: TRect;
@@ -1799,14 +1803,14 @@ var
 begin
   FCtl.LoadThemeCss(
     'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
-    'TyGridCell { color: #000000; } TyGridLine { background: #0000FF; }');
+    'TyGridCell { color: #000000; } TyTreeView { border-color: #0000FF; }');
   MakeWideFour;
   FG.StyleOverride := '--grid-tree-lines: guides';
   band := CellBand(0, 3);
   bmp := FG.Render;
   try
     p := bmp.GetPixel(band.Left + 8, band.Top + 2);
-    AssertTrue(Format('the grid''s line colour (%d,%d,%d)', [p.red, p.green, p.blue]),
+    AssertTrue(Format('a tree view''s line colour (%d,%d,%d)', [p.red, p.green, p.blue]),
       (p.blue > 200) and (p.red < 60) and (p.green < 60));
   finally
     bmp.Free;
@@ -2168,8 +2172,10 @@ begin
   AssertEquals('a theme that sets it', 8, FG.DisplayRowCount);
 end;
 
-{ Breaks when classic draws a root's elbow from the row's top though no root is shown above
-  it (TreeLineFromAbove, the AFromAbove of TyTreeOwnElbow). }
+{ Breaks when classic draws anything of a root's own in the root's row -- a line from the
+  row's top, a stub or a line on down to the next root. #350: batch 1 drew the roots' elbows
+  (nothing above the first one); the tree view draws none, and the grid now draws as it does.
+  The line of a root that has a sibling still runs through its descendants' rows. }
 procedure TTyGridTreeTest.TestClassicDrawsNothingAboveTheFirstRoot;
 var
   pass, midY, y: Integer;
@@ -2188,15 +2194,18 @@ begin
     try
       band := CellBand(0, 0);
       midY := band.Top + (band.Bottom - band.Top) div 2;
-      for y := band.Top to midY - 6 do
-        AssertFalse(Format('pass %d: nothing above the first root''s elbow (y %d)', [pass, y]),
-          IsRed(bmp, band.Left + 8, y));
-      AssertTrue('pass ' + IntToStr(pass) + ': its line goes on down to row 6',
-        IsRed(bmp, band.Left + 8, band.Bottom - 2));
+      for y := band.Top to band.Bottom - 1 do
+        if Abs(y - midY) > 6 then             { pass 1: the root's box is outlined in red }
+          AssertFalse(Format('pass %d: nothing of the first root''s own (y %d)', [pass, y]),
+            IsRed(bmp, band.Left + 8, y));
+      AssertTrue('pass ' + IntToStr(pass) + ': its line runs through its child''s row',
+        IsRed(bmp, CellBand(0, 1).Left + 8, CellBand(0, 1).Top + 1));
       band := CellBand(0, 6);
-      for y := band.Top to band.Top + 3 do
-        AssertTrue(Format('pass %d: a later root''s line comes from above (y %d)', [pass, y]),
-          IsRed(bmp, band.Left + 8, y));
+      midY := band.Top + (band.Bottom - band.Top) div 2;
+      for y := band.Top to band.Bottom - 1 do
+        if Abs(y - midY) > 6 then
+          AssertFalse(Format('pass %d: nor of a later root''s (y %d)', [pass, y]),
+            IsRed(bmp, band.Left + 8, y));
     finally
       bmp.Free;
     end;
@@ -2226,8 +2235,10 @@ begin
       band := CellBand(0, p);
       if band.Bottom > FG.Height - 20 then Break;    { above the bottom scroll bar }
       x := band.Left + FG.NodeLevelOf(r) * 16 + 8;
+      { #350: a root has no elbow of its own, as the tree view's roots have none }
       AssertEquals(Format('%s: %s (shown %d) goes on down (a ├, not a └)',
-        [AWhat, FG.Cells[0, r], p]), ShownSiblingAfter(r, p), IsRed(bmp, x, band.Bottom - 2));
+        [AWhat, FG.Cells[0, r], p]), (FG.NodeParent(r) >= 0) and ShownSiblingAfter(r, p),
+        IsRed(bmp, x, band.Bottom - 2));
       a := FG.NodeParent(r);
       while a >= 0 do
       begin
@@ -2490,7 +2501,9 @@ begin
   for pass := 0 to 2 do
   begin
     MakeWideFour;
-    FG.StyleOverride := '--grid-tree-expander: plus-minus; --grid-tree-lines-color: #ff0000';
+    { #350: no lines -- the default ones are red too here, and the box is measured by its red }
+    FG.StyleOverride := '--grid-tree-expander: plus-minus; --grid-tree-lines-color: #ff0000; ' +
+      '--grid-tree-lines: none';
     case pass of
       0: ;                                          { room: the default size }
       1: FG.TreeIndent := 7;                        { a slot of 7 px }
@@ -3056,8 +3069,9 @@ begin
   end;
 end;
 
-{ Breaks when TTyCustomGrid.TreeLineFromAbove says a line comes down to the first root (row
-  0) of a draw grid. }
+{ Breaks when a draw grid (the base grid's DrawTreeLines) draws a line in a root's own row.
+  #350: batch 1 drew a later root's line from above; neither root has one now, as in a tree
+  view. }
 procedure TTyGridTreeTest.TestADrawGridDrawsNothingAboveItsFirstRoot;
 var
   D: TDrawTree;
@@ -3085,8 +3099,9 @@ begin
   band2 := D.CellVisibleRect(0, 2);
   bmp := D.Render;
   try
-    AssertTrue('precondition: a later root has its line from above',
-      IsRed(bmp, band2.Left + 8, band2.Top + 2));
+    AssertTrue('precondition: the child row has its root''s line',
+      IsRed(bmp, band0.Left + 8, D.CellVisibleRect(0, 1).Top + 2));
+    AssertFalse('nothing comes down to a later root', IsRed(bmp, band2.Left + 8, band2.Top + 2));
     AssertFalse('nothing comes down to the first root', IsRed(bmp, band0.Left + 8, band0.Top + 2));
   finally
     bmp.Free;

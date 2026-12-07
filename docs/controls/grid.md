@@ -59,6 +59,9 @@ end;
 | `GroupRowFormat` | 分组行标题的格式串,默认 `'%s  (%d)'`。见下面《分组与汇总》 |
 | `TreeColumn` / `TreeIndent` | 画成树的那一列(默认 -1,不画)和每级缩进(默认 16)。只有 `TTyStringGrid` 有。见下面《树形列》 |
 | `TreeFilterMode` | 有树形列时筛选显示哪些行,默认 `tfmWithAncestors`(连同祖先)。见下面《树形列》 |
+| `TreeLines` / `TreeExpander` / `ShowTreeButtons` / `ShowTreeRoot` | 树形列的连线、展开符号、要不要展开符号、根层要不要展开符号。都是 `--grid-tree-*` 令牌的视图,窗体里只存 `StyleOverride`。见下面《树线和展开符号》 |
+| `TreeKeyColumn` / `TreeParentColumn` | 编号列和父编号列(默认 -1)。两个都设了,表格按它们建树,行可以是任意顺序。见下面《编号列和父编号列》 |
+| `TreeExpandedLevels` | 树一开始展开几层(默认 -1,全部展开;0 = 全部折叠)。见下面《展开和折叠》 |
 | `ShowFilterButtons` | 列头上显示筛选漏斗,点开是带搜索框与逐值计数的下拉 |
 | `MinEditorWidth` | 编辑器的最小宽度(逻辑像素)。0 = 完全跟着格走。设大于 0 后,窄列上的编辑器会向右加宽到这个宽度 —— 加宽的是**编辑器**,列宽一点没动,也不会越过网格右缘 |
 | `SelectionMode` | `gsmCell`(默认)/ `gsmRow` / `gsmColumn` |
@@ -465,7 +468,7 @@ Grid.InvalidateRange(Rect(c1, r1, c2, r2));    // 一块,四个数都算在内,�
 ## 树形列
 
 `TTyStringGrid` 可以把一列画成树:每行按层级缩进,有孩子的行前面画展开符号,折叠的节点藏起它下面的行。
-树不存在表格里,每一行是第几级由宿主在 `OnGetNodeLevel` 里回答。
+树不存在表格里,每一行是第几级由宿主在 `OnGetNodeLevel` 里回答;数据带编号和父编号的,也可以交给表格按这两列建树(见下面《编号列和父编号列》)。
 
 ```pascal
 Grid.TreeColumn := 0;
@@ -488,6 +491,29 @@ end;
 - 没接 `OnGetHasChildren` 时,下面紧跟着更深一级的行就是有孩子,不用接这个事件也有展开符号。
   接了它就全听它的,`AHas` 进来是 `False`。还没加载孩子的节点可以在这里答 `True`。
 
+### 编号列和父编号列
+
+数据常常是一行一条记录,带自己的编号和父记录的编号,顺序也不定。这时不用写 `OnGetNodeLevel`:
+设 `TreeKeyColumn`(编号在哪一列)和 `TreeParentColumn`(父编号在哪一列),表格自己按这两列的值找出每一行的父行和层级,
+按树的顺序显示。行在数据里是什么顺序都行。
+
+```pascal
+Grid.TreeColumn := 1;           // 名称列画成树
+Grid.TreeKeyColumn := 0;        // 编号
+Grid.TreeParentColumn := 2;     // 父编号
+```
+
+- 比的是格子的文字(和筛选、排序读的一样,先问 `OnGetCellText`),原样比,区分大小写,不去空格。
+- 父编号为空、找不到对应的行、或者就是自己的编号,这一行是根。
+- 父子成环(A 的父是 B,B 的父是 A)时,环上的每一行都当作根显示,一行也不丢;挂在环上某一行下面的行照样在它下面。
+- 两行编号相同时,孩子挂到数据里靠前的那一行下面。编号为空的行不能当谁的父行。
+- 两个都设了才按编号建树,只设一个时照旧用 `OnGetNodeLevel`。
+- 显示顺序是这片森林的先序:一行,然后它的整棵子树;同一个父行的孩子按数据顺序,排序时按排序键排(见下面《排序和筛选》)。
+- 改了编号或父编号所在列的格子、增删行、搬行,树会重读、重排。折叠状态记在行上,跟着行走。
+  增删列时这两个属性跟着各自的列走,删掉的那一列就变回 -1。
+- 节点查询(`NodeParent`、`NodeChildCount`、`NodeHasNextSibling`……)、筛选、折叠、按键都照常。`NodeHasNextSibling` 问的是数据顺序里后面还有没有同一个父行的行。
+- 十万行、顺序打乱的数据,建树和排出显示顺序在本机约 0.4 秒,和行数大致成正比。
+
 ### 属性和事件
 
 | 成员 | 类型 / 取值 | 默认 | 说明 |
@@ -495,6 +521,12 @@ end;
 | `TreeColumn` | `Integer` | `-1` | 画成树的列。-1 不画 |
 | `TreeIndent` | `Integer` | `16` | 每级缩进,逻辑像素。展开符号画在本级的那一格缩进里 |
 | `TreeFilterMode` | `tfmWithAncestors` / `tfmMatchOnly` / `tfmFullBranch` | `tfmWithAncestors` | 筛选时显示哪些行,见下面《排序和筛选》 |
+| `TreeLines` | `tlTheme` / `tlNone` / `tlGuides` / `tlClassic` | `tlTheme` | 连线,见下面《树线和展开符号》 |
+| `TreeExpander` | `teTheme` / `teChevron` / `tePlusMinus` | `teTheme` | 展开符号 |
+| `ShowTreeButtons` | `Boolean` | `True` | 画不画展开符号 |
+| `ShowTreeRoot` | `Boolean` | `True` | 根层画不画展开符号、占不占缩进 |
+| `TreeKeyColumn` / `TreeParentColumn` | `Integer` | `-1` | 编号列和父编号列。两个都设了就按它们建树,见上面《编号列和父编号列》 |
+| `TreeExpandedLevels` | `Integer` | `-1` | 开头展开几层:层级小于它的节点一开始展开,其余一开始折叠。0 = 全部折叠,-1 = 全部展开。见下面《展开和折叠》 |
 | `OnGetNodeLevel` | `(Sender: TObject; ARow: Integer; var ALevel: Integer)` | | 这一行的层级 |
 | `OnGetHasChildren` | `(Sender: TObject; ARow: Integer; var AHas: Boolean)` | | 这一行有没有孩子。可以不接 |
 | `OnNodeExpanding` / `OnNodeCollapsing` | `(Sender: TObject; ARow: Integer; var AAllow: Boolean)` | | 节点要展开 / 折叠了。`AAllow := False` 不让 |
@@ -528,6 +560,15 @@ end;
 - 一次调用改好几个节点时(`ExpandNodesToLevel`、`CollapseAllNodes`、`ARecursive`),被拒的节点不变,其余照做。
   `…ed` 事件在整次调用的显示顺序排好之后才发。
 - 折叠状态记在节点自己那一行上:`InsertRow`、`DeleteRow`、`MoveRow`、物理排序、撤销、重做之后还在原来那个节点上。
+- `TreeExpandedLevels` 定节点一开始的样子:设成 N,层级小于 N 的节点展开,N 级和更深的折叠(没有孩子的行没有这个状态;
+  `--grid-tree-root: 0` 时根照旧永远展开)。0 = 全部折叠,-1(默认)= 全部展开。
+  - 用户或代码展开、折叠过的节点(点、按键、双击、`ToggleNode`、`ExpandNode`、`CollapseAllNodes`……,
+    要的就是它现在的样子也算)从此保持给它的样子;没人动过的节点一直按自己的层级来,
+    所以后来插入的行、后来才有了孩子的行、层级改了的行,都按层级定。
+  - 从头再来(每个节点都按层级)的时候:载入窗体、第一次设 `TreeColumn`、设 `TreeKeyColumn` / `TreeParentColumn`、
+    设 `TreeExpandedLevels` 本身、行重新装进来(`RowCount` 从 0 起、`Clear`、导入 CSV)。树换到另一列不算。
+  - 这是一开始的状态,不是一次折叠:不发 `OnNodeCollapsing` / `OnNodeCollapsed`,也不进撤销。
+  - 运行时把它设回 -1,所有节点马上展开。
 - 代码把光标放到折叠的节点下面(`Row := …`)时,表格从外到内展开它上面折叠的节点,照常发事件;被拒的话这一行就还藏着。
   被筛掉的行不会因此显示出来。
 - 展开符号和树线按整个格子排,和文字一样。格子被冻结列遮住一部分时,只画露出来的部分,点被遮住的那部分什么也点不到。
@@ -595,6 +636,7 @@ end;
 ```
 
 第一层放好后调一次 `Grid.CollapseAllNodes`:表格里的节点默认是展开的,还没加载的节点要先折起来。
+也可以一开始就设 `TreeExpandedLevels := 0`,之后插进来的行同样按层级折着。
 `Objects` 不归表格管,`TNodeInfo` 由宿主释放。
 
 ### 排序和筛选
@@ -615,21 +657,40 @@ end;
 ### 树线和展开符号
 
 这几个令牌写在表格的 `StyleOverride` 里只管这一个表格,写在主题的 `:root` 里管所有表格。
-内置主题都没有设它们,表格出厂只画缩进和三角。
+默认跟树视图(`TTyTreeView`)一样:在每一套主题和皮肤下,树形列的连线、线型、展开符号和根层都和同一主题下的树视图画得一样。
+基础主题里这几个令牌就写成树视图令牌的 `var()`,所以皮肤改了树视图,表格跟着变 —— 默认主题是引导线加三角,
+`classic` 和 `xp` 皮肤是点线连线加方框 +/-。和树视图一样,根节点自己那一行不画线;
+有下一个兄弟的根,它的竖线照样穿过它的子孙。要原来那样只画缩进和三角,设 `TreeLines := tlNone`。
 
-| 令牌 | 取值 | 默认 |
-|---|---|---|
-| `--grid-tree-lines` | `none` / `guides` / `classic` | `none` |
-| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / 一到两个长度 | `solid` |
-| `--grid-tree-lines-color` | 颜色 | 表格线的颜色 |
-| `--grid-tree-expander` | `chevron` / `plus-minus` | `chevron` |
-| `--grid-tree-root` | `1` / `0` | `1` |
+| 令牌 | 取值 | 默认 | 属性 |
+|---|---|---|---|
+| `--grid-tree-lines` | `none` / `guides` / `classic` | 树视图的,`var(--treeview-lines)` | `TreeLines` |
+| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / 一到两个长度 | 树视图的,`var(--treeview-lines-style)` | |
+| `--grid-tree-lines-color` | 颜色 | 树视图的线色:`--treeview-lines-color`,没设就是树视图的边框色 | |
+| `--grid-tree-expander` | `chevron` / `plus-minus` | 树视图的,`var(--treeview-expander)` | `TreeExpander` |
+| `--grid-tree-buttons` | `1` / `0` | `1` | `ShowTreeButtons` |
+| `--grid-tree-root` | `1` / `0` | `1` | `ShowTreeRoot` |
 
 ```text
 --grid-tree-lines: classic; --grid-tree-lines-style: dotted; --grid-tree-expander: plus-minus;
 ```
 
 `--grid-tree-root: 0` 时根节点不画展开符号,也不占缩进,永远展开:代码、按键、双击都折不起来,也没有事件。
+`--grid-tree-buttons: 0` 时不画展开符号,在原来画符号的地方点击什么也不做;缩进照留,按键和双击照样展开、折叠。
+
+对象检查器里设的四个属性是这几个令牌的视图(和 `TTyToolBar.Display` 一个做法):设属性就是往表格自己的
+`StyleOverride` 里写那个令牌,窗体文件里只存 `StyleOverride`,两边不会对不上。
+
+- `TreeLines`(`tlTheme` / `tlNone` / `tlGuides` / `tlClassic`)和 `TreeExpander`(`teTheme` / `teChevron` / `tePlusMinus`):
+  `tlTheme` / `teTheme` 是表格自己不说,用主题的;设回它就从 `StyleOverride` 里拿掉那条声明。读到的是表格自己 `StyleOverride` 里写的。
+- `ShowTreeButtons`、`ShowTreeRoot`:读到的是当前生效的值(表格自己没写就是主题的)。设成主题本来给的值,表格自己的那条声明就拿掉。
+
+```pascal
+Grid.TreeLines := tlClassic;        // StyleOverride 里多一条 --grid-tree-lines: classic
+Grid.TreeExpander := tePlusMinus;
+Grid.ShowTreeRoot := False;         // --grid-tree-root: 0
+Grid.TreeLines := tlTheme;          // 那条声明又拿掉了
+```
 各个取值的含义和树视图的 `--treeview-*` 一样,见 [tycss 参考 §3.7](../tycss-reference.md#37-数据表格)。
 
 ### 不支持的

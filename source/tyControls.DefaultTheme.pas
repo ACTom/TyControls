@@ -362,6 +362,11 @@ begin
     '  --grid-line-h-width: 1px;' + LineEnding +
     '  --grid-line-v-style: solid;' + LineEnding +
     '  --grid-line-v-width: 1px;' + LineEnding +
+    '  /* #350: a grid''s tree column looks like the tree view in every theme and skin -- a skin that' + LineEnding +
+    '     changes the tree view''s lines or expander changes the grid''s with them. */' + LineEnding +
+    '  --grid-tree-expander: var(--treeview-expander);' + LineEnding +
+    '  --grid-tree-lines: var(--treeview-lines);' + LineEnding +
+    '  --grid-tree-lines-style: var(--treeview-lines-style);' + LineEnding +
     '  --header-control-height: 26px;' + LineEnding +
     '  --header-section-width: 100px;' + LineEnding +
     '  --listgroup-chevron-size: 14px;' + LineEnding +
