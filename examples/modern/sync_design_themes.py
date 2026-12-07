@@ -71,8 +71,6 @@ def sync_project(project, density, check):
     density_patch = ":root {\n" + "\n".join(f"  {value}" for value in shared) + "\n}\n" if shared else ""
     header = f"/* Generated from {theme.name} by sync_design_themes.py. */\n"
     preview = lfm_style(header + source + "\n" + density_patch + (patch + "\n" if patch else ""))
-    # Ant Design uses its example CSS as a patch above the built-in theme.
-    theme_override = lfm_style(header + source + "\n")
 
     stale = []
     for form in sorted(project.parent.glob("*.lfm")):
@@ -83,8 +81,7 @@ def sync_project(project, density, check):
             stale.append(form.relative_to(MODERN))
             continue
         properties = GENERATED_PROPERTIES.sub("", match[1])
-        style = theme_override if "    ThemeName = " in properties else preview
-        body = f"    Density = tdModern\n    Mode = '{mode}'\n" + style + properties
+        body = f"    Density = tdModern\n    Mode = '{mode}'\n" + preview + properties
         updated = lfm[:match.start(1)] + body + lfm[match.end(1):]
         if updated != lfm:
             if check:
