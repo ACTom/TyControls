@@ -812,6 +812,7 @@ end;
   横着在列头上拖照旧是换列序。
 - 在带里拖动标签换级;拖出带外取消按它分组;单击标签切换这一级的方向(`GroupDirection`)。
 - 表格自己没有 `PopupMenu` 时,右击列头弹出菜单:按此列分组 / 取消分组 / 全部展开 / 全部折叠(可翻译)。
+  这时窗体的 `PopupMenu` 不会跟着再弹一个。
   `OnHeaderRightClick` 照旧先发。
 - 列的 `Groupable := False` 不让这一列拖进带里,菜单里也没有「按此列分组」;代码照样能按它分组。
 - 带的高度是令牌 `--grid-group-panel-height`(36px),在上冻结带里,列头、筛选行、固定行都在它下面。
@@ -881,7 +882,7 @@ end;
     光标最后待过的那个数据行。
   - Tab / Shift+Tab 走到屏幕上的下一行 / 上一行(和下 / 上一样,分组行也停),落在那一行的第一列 / 最后一列;
     已经是最后一行 / 第一行时 Tab 不拦,焦点照常移到下一个控件。
-  - 设 `Col`、Ctrl+← / →、Shift+Home / End 只记下这一列,光标还在分组行上,不会走到 `Row` 那个数据行去、
+  - 设 `Col`、Ctrl+← / →(Alt+← / → 同)、Shift+Home / End 只记下这一列,光标还在分组行上,不会走到 `Row` 那个数据行去、
     也不会展开折叠着的组;之后走到数据行上时落在这一列。
   - 这一行用选中的数据行那套外观画(`TyGridCell:selected`,不在焦点上又开着 `HideSelectionWhenInactive`
     时用 `TyGridCellSelectedInactive`)。
