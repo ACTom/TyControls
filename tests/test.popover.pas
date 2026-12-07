@@ -9,7 +9,8 @@ uses
   testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Popover,
-  test.danglingrefs;   // BeginPoison / EndPoison: freeing a popover with a press waiting
+  test.danglingrefs,   // BeginPoison / EndPoison: freeing a popover with a press waiting
+  test.adoptwatch;     // #380: the watched content and the form that counts its layout passes
 
 type
   { Pure-rules tests: every function here takes plain integers / enums, so they run with no
@@ -256,36 +257,6 @@ type
 
   TFormAccess = class(TForm);
 
-  { #380: a content control that watches itself being handed back. Each change to its parent,
-    its visibility or its bounds is checked as it lands: is it now SHOWING on its own form
-    (Home), and if so, is it where it belongs there (HomeBounds)? }
-  TWatchedContent = class(TWinControl)
-  protected
-    procedure SetParent(NewParent: TWinControl); override;
-    procedure SetVisible(Value: Boolean); override;
-    procedure ChangeBounds(ALeft, ATop, AWidth, AHeight: Integer;
-      KeepBase: Boolean); override;
-  public
-    Home: TWinControl;
-    HomeBounds: TRect;
-    Watching: Boolean;
-    ShownOnHome: Integer;      // changes after which it was showing on Home
-    ShownMisplaced: Integer;   // the ones of those where it was not at HomeBounds
-    procedure Look;
-  end;
-
-  { #380: a form that counts its layout passes. A form on screen lays itself out again after
-    every change to a control on it, unless the changes are made under one hold on its layout
-    (DisableAlign), and then once, when the hold comes off (DoAllAutoSize). This form is not
-    on screen, so LCL only notes the first kind; it is counted as the pass it would be. }
-  TLayoutCountForm = class(TForm)
-  protected
-    procedure DoAllAutoSize; override;
-  public
-    Passes: Integer;
-    procedure AdjustSize; override;
-  end;
-
 function TPopAccess.PointerPressedOn(AControl: TControl): Boolean;
 begin
   Result := PressAnywhere or ((AControl <> nil) and (AControl = PressOn));
@@ -357,61 +328,6 @@ end;
 function TPopAccess.PopoverStyle: TTyStyleSet;
 begin
   Result := inherited PopoverStyle;
-end;
-
-procedure TWatchedContent.Look;
-begin
-  if not Watching or (Home = nil) or (Parent <> Home) or not Visible then Exit;
-  Inc(ShownOnHome);
-  if not EqualRect(BoundsRect, HomeBounds) then Inc(ShownMisplaced);
-end;
-
-procedure TWatchedContent.SetParent(NewParent: TWinControl);
-begin
-  inherited SetParent(NewParent);
-  Look;
-end;
-
-procedure TWatchedContent.SetVisible(Value: Boolean);
-begin
-  inherited SetVisible(Value);
-  Look;
-end;
-
-procedure TWatchedContent.ChangeBounds(ALeft, ATop, AWidth, AHeight: Integer;
-  KeepBase: Boolean);
-begin
-  inherited ChangeBounds(ALeft, ATop, AWidth, AHeight, KeepBase);
-  Look;
-end;
-
-procedure TLayoutCountForm.DoAllAutoSize;
-begin
-  Inc(Passes);
-  inherited DoAllAutoSize;
-end;
-
-procedure TLayoutCountForm.AdjustSize;
-begin
-  // Nothing holds the layout: a form on screen would run its pass right here.
-  if AutoSizingLockCount = 0 then Inc(Passes);
-  inherited AdjustSize;
-end;
-
-{ #380's set-up: a form that counts its layout passes, with the watched content on it at its
-  designed place, shown or hidden and aligned as the test says. }
-function NewWatchedHome(out AContent: TWatchedContent; AVisible: Boolean;
-  AAlign: TAlign): TLayoutCountForm;
-begin
-  Result := TLayoutCountForm.CreateNew(nil);
-  Result.SetBounds(0, 0, 400, 300);
-  AContent := TWatchedContent.Create(Result);
-  AContent.Parent := Result;
-  AContent.SetBounds(CPanelL, CPanelT, CContentW, CContentH);
-  AContent.Align := AAlign;
-  AContent.Visible := AVisible;
-  AContent.Home := Result;
-  AContent.HomeBounds := AContent.BoundsRect;
 end;
 
 { ============================== TTyPopoverRulesTest ============================== }
@@ -1248,7 +1164,8 @@ begin
   // at the popup's coordinates, and the form re-laid itself out after every step (Parent,
   // bounds, align, visibility), which on screen is the window jumping.
   FCtl.LoadThemeCss(ThemeCss);
-  F := NewWatchedHome(W, False, alNone);
+  F := NewWatchedHome(W, Rect(CPanelL, CPanelT, CPanelL + CContentW, CPanelT + CContentH),
+    False, alNone);
   P := TPopAccess.Create(nil);
   try
     P.Controller := FCtl;
@@ -1279,7 +1196,8 @@ begin
   // where it belongs -- never at the place it held in the popup (the user's patch, giving
   // back the visibility first, only helped a content that was hidden).
   FCtl.LoadThemeCss(ThemeCss);
-  F := NewWatchedHome(W, True, alNone);
+  F := NewWatchedHome(W, Rect(CPanelL, CPanelT, CPanelL + CContentW, CPanelT + CContentH),
+    True, alNone);
   P := TPopAccess.Create(nil);
   try
     P.Controller := FCtl;
@@ -1310,7 +1228,8 @@ begin
   // align and taking it off the form are one change to the form, so one layout pass, not one
   // for each step.
   FCtl.LoadThemeCss(ThemeCss);
-  F := NewWatchedHome(W, True, alTop);
+  F := NewWatchedHome(W, Rect(CPanelL, CPanelT, CPanelL + CContentW, CPanelT + CContentH),
+    True, alTop);
   P := TPopAccess.Create(nil);
   try
     P.Controller := FCtl;
