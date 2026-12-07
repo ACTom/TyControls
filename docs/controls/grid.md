@@ -823,6 +823,49 @@ end;
 
 - 没分组的表格没有组:`GroupCount` 是 0,`GroupFooterText` 返回空串。
 
+#### 按年、月、日或首字母分组
+
+按月、按首字母这几种最常用的分法不用写 `OnGetGroupKey`,在列上设 `GroupInterval` 就行(设计期也能设):
+
+```pascal
+TTyGridColumn(Grid.Header.Columns.Items[colDate]).GroupInterval := giMonth;
+Grid.GroupByColumn(colDate);          // 2026年1月、2026年2月……
+```
+
+| 取值 | 按什么分 | 组标题 |
+|---|---|---|
+| `giValue`(默认) | 格子里的文字,和以前一样 | 文字本身 |
+| `giFirstLetter` | 去掉首尾空白后的第一个字符,转成大写。按整个字符算,一个汉字就是一个“字母” | 那个字母 |
+| `giYear` / `giMonth` / `giDay` | 格子里日期的年 / 年月 / 年月日 | 年(资源串 `rsGridGroupYear`,中文目录是 `2026年`)、月(`rsGridGroupMonth`,月份名取用户系统的语言,中文目录写成 `2026年1月`)、日(短日期格式) |
+
+- 日期按表格的日期排序(`SortKind = gskDate`)那样读:用户的日期格式(`DefaultFormatSettings`)。读不成日期的格子进空值组,
+  空值组排在哪由 `BlanksPosition` 决定。
+- 日期组按日期排,不按标题文字排:组的键(`GroupInfo.Key`)是 `yyyy`、`yyyy-mm`、`yyyy-mm-dd`,与语言和日期格式无关,
+  折叠状态、保存的版式记的也是它;标题才是按语言写出来的。
+- 组里的行按列头排序排,和用 `OnGetGroupKey` 时一样,不按这一列的完整日期排。
+- 接了 `OnGetGroupKey` 时它照样先问,`AKey` 进来仍是格子里的文字。它改了键,就用它的键(标题照写这个键);
+  没改,就按 `GroupInterval` 分。所以一个事件管别的列、`GroupInterval` 管日期列,两者可以并用。
+- 改 `GroupInterval` 会立即重新分组。
+
+#### 按小计给组排序
+
+```pascal
+Grid.SetColumnAggregate(colAmount, gagSum);
+Grid.GroupSortColumn := colAmount;    // 各地区按金额合计排
+TTyGridColumn(Grid.Header.Columns.Items[colRegion]).GroupDirection := sdDescending;   // 卖得最多的在前
+```
+
+- `GroupSortColumn`(默认 -1,按键排)指向一个设了汇总方式的列时,每一级的组都按这一列的小计排,方向用该级的
+  `GroupDirection`。小计相同的组保持按键排出来的先后(也就是该级方向上的键序)。
+- 小计就是组尾行、分组行上显示的那个数:计数类按个数,`gagCustom` 用 `OnAggregate` 给的 `AValue`(不看 `AText`)。
+  `OnAggregate` 返回 NaN 的组当空值处理,排在哪由 `BlanksPosition` 决定,与方向无关。
+- 这一列的格子改了(编辑、粘贴、`Cells[]`)、筛选变了、汇总方式变了、调了 `CalcFooter`,组的顺序跟着变。汇总方式是
+  `gagCustom` 时宿主可能读任何列,所以任何格子写了新值都会重排。数据来自 `OnGetCellText` 的表格,宿主改了数据要调
+  `CalcFooter(列)`。
+- 这一列没有汇总方式(或者是 `gagCustom` 却没接 `OnAggregate`)时组还是按键排,也不多花时间。
+- 插列、删列时它跟着自己那一列走,那一列被删了就变回 -1。
+- 折叠的组还是折叠的(折叠按键记,不按位置)。
+
 ### 分组面板
 
 `ShowGroupPanel := True` 在列头上方加一条带,终端用户自己就能分组:
@@ -923,6 +966,38 @@ end;
 - 代码把光标放到折叠的组里的行上(`Row := …`)时,表格展开包着它的每一级组,照常发事件;被拒的话这一行就还藏着。
   被筛掉的行不会因此显示出来。
 
+### 分组行吸顶
+
+`StickyGroupRows := True` 后,滚动浏览一个大组时它的分组行不会跟着滚走:
+
+- 正文最上面那些行所属的分组行固定在列头下方(分组面板、筛选行、冻结行也都在它上面),每级一行,外层在上。
+  这些行滚出视野之前一直在那里;下一组的标题滚上来时把它推上去,内层的从外层下面滑走。组尾行算这一组的,
+  组尾行滚过去之前分组行不会被推走。本来就在冻结行里的分组行不再固定一份。
+- 固定的分组行就是那个分组行画在这里的样子:底色、展开符号、标题、小计、格线、光标在它上面时的选中外观、冻结列、
+  RTL、各种 PPI 都一样;被它盖住的行透不出来。最下面一行的下沿画冻结带那条边(`--grid-frozen-line-width` /
+  `-color`,有阴影时 `--grid-frozen-shadow-size` / `-color`),没有新的令牌。
+- 它和普通分组行一样能点:单击把光标放上去(不滚动,它就在屏幕上),点展开符号或双击切换,光标在它上面时的按键也一样。
+  从固定的分组行上展开、折叠一个组之后,这个组自己的分组行正好落在固定行原来的位置,不会一折叠就滚到看不见的地方。
+  被推上去、一半藏在外层下面的那一行,光标落到它上面时会整行滚进来。
+- 键盘、`ScrollIntoView`、`Row := …` 把一行滚进来时,停在会固定在它上面的那几行分组行下面,不会被盖住。
+- 只在打开时多花一点:重排时多记每个位置属于哪个组。没分组时这个属性什么也不做。
+
+### 导出和复制
+
+`ExportGroupRows := True` 后,CSV 导出(`SaveToCSVText` 和以它为基础的流、文件版本)、HTML 导出(`SaveToHTMLText` /
+`SaveToHTMLFile`)和复制(`SelectionAsText`、`CopySelectionToClipboard`、剪切)在表格里显示分组行、组尾行的地方各写一行:
+
+| 行 | 写什么 |
+|---|---|
+| 分组行 | 第一个导出的列写组标题(`GroupRowFormat` 和 `OnGetGroupText` 写出来的那段文字);这一行在表格里显示小计时(折叠的组、`gfNone`),小计写在各自的列下。第一个导出的列自己的小计加在标题后面的括号里,和表格把被标题盖住的小计并进标题一样 |
+| 组尾行 | 小计写在各自的列下,别的格子空着 |
+
+- 写哪几列跟着各个导出自己的规则走:CSV 的列范围和“只导可见列”、复制按屏幕上的列序;标题写在其中第一列。
+  文字和数据一样加引号、转义。
+- 折叠的组里的行照旧不导出(只有它的分组行,开着组尾行 `gfAlways` 时还有组尾行)。
+- 默认 `False`:只导数据行,和以前一样。
+- JSON 导出(`SaveToJSONText`)不受影响,永远只写数据行 —— 分组行在 JSON 里没有合适的形状。
+
 ### 成员
 
 | 成员 | 类型 / 取值 | 默认 | 说明 |
@@ -939,6 +1014,10 @@ end;
 | 列的 `GroupDirection` | `sdAscending` / `sdDescending` | `sdAscending` | 这一级各组的顺序 |
 | 列的 `Groupable` | `Boolean` | `True` | 用户能不能从分组面板、列头菜单按这一列分组 |
 | `ShowGroupPanel` | `Boolean` | `False` | 列头上方的分组面板 |
+| `GroupSortColumn` | `Integer` | `-1` | 按这一列的小计给各级的组排序,-1 按键排 |
+| `StickyGroupRows` | `Boolean` | `False` | 滚动时分组行固定在列头下方 |
+| `ExportGroupRows` | `Boolean` | `False` | CSV、HTML 导出和复制带上分组行、组尾行 |
+| 列的 `GroupInterval` | `giValue` / `giFirstLetter` / `giYear` / `giMonth` / `giDay` | `giValue` | 按值、首字母、年、月、日分组 |
 | 列的 `Aggregate` | `TTyGridAggregate` | `gagNone` | 这一列的汇总方式 |
 | 列的 `AggregateFormat` | `string` | 空 | 汇总文字的 `FormatFloat` 格式串 |
 | `OnGetGroupKey` | `(Sender: TObject; ACol, ARow: Integer; var AKey: string)` | | 分组键 |
