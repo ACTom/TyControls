@@ -3329,6 +3329,10 @@ begin
     '  --treeview-expander:    plus-minus;' + LineEnding +
     '  --treeview-lines:       classic;' + LineEnding +
     '  --treeview-lines-style: dotted;' + LineEnding +
+    '  /* #350. In the grey of the era. Without it the lines took the tree''s border colour, and this' + LineEnding +
+    '     skin''s TyTreeView rule (an inset3d well) gives none: connectors and boxes were drawn' + LineEnding +
+    '     transparent, in the tree view and in a grid''s tree column alike. */' + LineEnding +
+    '  --treeview-lines-color: var(--border);' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
     '/* --accent is the brand seed; the runtime accent-picker recolours the skin through it. */' + LineEnding +

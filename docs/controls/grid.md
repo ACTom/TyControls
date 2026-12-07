@@ -620,14 +620,17 @@ end;
 ### 树线和展开符号
 
 这几个令牌写在表格的 `StyleOverride` 里只管这一个表格,写在主题的 `:root` 里管所有表格。
-内置主题都没有设它们,表格出厂只画缩进和三角。
+默认跟树视图(`TTyTreeView`)一样:在每一套主题和皮肤下,树形列的连线、线型、展开符号和根层都和同一主题下的树视图画得一样。
+基础主题里这几个令牌就写成树视图令牌的 `var()`,所以皮肤改了树视图,表格跟着变 —— 默认主题是引导线加三角,
+`classic` 和 `xp` 皮肤是点线连线加方框 +/-。和树视图一样,根节点自己那一行不画线;
+有下一个兄弟的根,它的竖线照样穿过它的子孙。要原来那样只画缩进和三角,设 `TreeLines := tlNone`。
 
 | 令牌 | 取值 | 默认 | 属性 |
 |---|---|---|---|
-| `--grid-tree-lines` | `none` / `guides` / `classic` | `none` | `TreeLines` |
-| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / 一到两个长度 | `solid` | |
-| `--grid-tree-lines-color` | 颜色 | 表格线的颜色 | |
-| `--grid-tree-expander` | `chevron` / `plus-minus` | `chevron` | `TreeExpander` |
+| `--grid-tree-lines` | `none` / `guides` / `classic` | 树视图的,`var(--treeview-lines)` | `TreeLines` |
+| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / 一到两个长度 | 树视图的,`var(--treeview-lines-style)` | |
+| `--grid-tree-lines-color` | 颜色 | 树视图的线色:`--treeview-lines-color`,没设就是树视图的边框色 | |
+| `--grid-tree-expander` | `chevron` / `plus-minus` | 树视图的,`var(--treeview-expander)` | `TreeExpander` |
 | `--grid-tree-buttons` | `1` / `0` | `1` | `ShowTreeButtons` |
 | `--grid-tree-root` | `1` / `0` | `1` | `ShowTreeRoot` |
 

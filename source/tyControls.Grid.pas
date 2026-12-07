@@ -1714,15 +1714,13 @@ type
     function  TreeLinesInForce: TTyGridTreeLines;
     { #347: --grid-tree-buttons is not 0: the expand marks are drawn and can be clicked. }
     function  TreeButtonsShown: Boolean;
-    { --grid-tree-lines-color, or the grid's line colour }
+    { --grid-tree-lines-color; #350: without it the colour a tree view's lines have in the
+      same theme -- --treeview-lines-color, or a tree view's border colour }
     function  TreeLineColor(const AFrame: TTyStyleSet): TBGRAPixel;
     { The tree lines through row ARow's tree cell (--grid-tree-lines), clipped to it; drawn
-      under its text. Nothing under the default, none. }
+      under its text. #350: what a tree view draws in the same theme (the base theme gives the
+      grid's tokens the tree view's values); a root has no line of its own. }
     procedure DrawTreeLines(P: TTyPainter; ARow: Integer; const AFrame: TTyStyleSet);
-    { #280. classic: whether row ARow, shown at display position APos, has a line coming
-      down to its elbow from the row's top -- a node always does (from its parent), a root
-      only when a root is shown before it. }
-    function  TreeLineFromAbove(ARow, APos: Integer): Boolean; virtual;
     { #280. classic: whether the line of node ANode's level goes on below display position
       APos -- a row with ANode's parent is SHOWN after APos. NodeHasNextSibling answers for
       the data; after a sort, a filter or hidden rows the shown rows are what the lines are
@@ -2704,11 +2702,10 @@ type
     FTreeOrderIgnoresCollapse: Boolean;
     { #280: what the tree lines need to know about the rows SHOWN, worked out once per build
       of the order (FOrderBuilds counts them; FTreeShownFor = the build it was worked out for,
-      plus one): the display position of the first root shown, and per parent (slot p + 1,
-      slot 0 for the roots) the display position of its last child shown, -1 for none. }
+      plus one): per parent (slot p + 1, slot 0 for the roots) the display position of its
+      last child shown, -1 for none. }
     FOrderBuilds:      Cardinal;
     FTreeShownFor:     Cardinal;
-    FTreeFirstRootPos: Integer;
     FTreeLastShown:    array of Integer;
     FTreeFilterMode: TTyGridTreeFilterMode;
     { #279: the nodes one call changed, told after the order is rebuilt once for all }
@@ -3321,7 +3318,6 @@ type
     { #280: the shown rows' facts for the tree lines, worked out again after the order was
       rebuilt }
     procedure EnsureTreeShown;
-    function  TreeLineFromAbove(ARow, APos: Integer): Boolean; override;
     function  TreeLineContinues(ANode, APos: Integer): Boolean; override;
     procedure HandleAttrChanging(const AKey: string);
     function  SnapshotAttr(const AKey: string): TTyGridAttrSnapshot;
@@ -9740,11 +9736,16 @@ begin
 end;
 
 function TTyCustomGrid.TreeLineColor(const AFrame: TTyStyleSet): TBGRAPixel;
+var
+  tv: TTyStyleSet;
 begin
   if StyleToken('--grid-tree-lines-color', '') <> '' then
-    Result := TyColorToBGRA(StyleColor('--grid-tree-lines-color', AFrame.BorderColor))
-  else
-    Result := GridLineColor(AFrame);
+    Exit(TyColorToBGRA(StyleColor('--grid-tree-lines-color', AFrame.BorderColor)));
+  { #350: the colour a tree view's lines have in the same theme, as the tree view works it
+    out -- its --treeview-lines-color, or its border colour. It was the grid lines' colour,
+    which a tree view next to the grid does not use. }
+  tv := ActiveController.Model.ResolveStyle('TyTreeView', '', []);
+  Result := TyColorToBGRA(StyleColor('--treeview-lines-color', tv.BorderColor));
 end;
 
 procedure TTyCustomGrid.DrawTreeLines(P: TTyPainter; ARow: Integer;
@@ -9804,9 +9805,11 @@ begin
           (kind = tlkClassic) and TreeLineContinues(a, pos));
       a := NodeParent(a);
     end;
-    { classic: the row's own elbow, to where its content starts }
+    { classic: the row's own elbow, to where its content starts. #350: a root has none, as a
+      root of the tree view has none -- the roots were joined by a line of their own, which
+      the tree view never drew. }
     slot := TreeSlotLevel(ARow);
-    if (kind = tlkClassic) and (slot >= 0) then
+    if (kind = tlkClassic) and (slot >= 0) and (NodeParent(ARow) >= 0) then
     begin
       half := 0;
       { #347: no box where no mark is drawn -- the elbow runs through the junction }
@@ -9815,19 +9818,14 @@ begin
         half := TreeBoxHalf(P, ARow);     { the box as DrawTreeMark sizes it }
         if half < 1 then half := 0;
       end;
+      { a node's line always comes down from its parent's row }
       TyTreeOwnElbow(pen, PX(TreeSlotLineX(cellR, slot, sz)), rowTop, rowH,
         PX(cellR.Left + TreeContentLeft(FTreeColumn, ARow)), TreeLineContinues(ARow, pos),
-        half, TreeLineFromAbove(ARow, pos));
+        half);
     end;
   finally
     P.Bitmap.ClipRect := oldClip;
   end;
-end;
-
-function TTyCustomGrid.TreeLineFromAbove(ARow, APos: Integer): Boolean;
-begin
-  { the base grid shows its rows in data order, all of them: row 0 is the first root }
-  Result := (NodeParent(ARow) >= 0) or (ARow > 0);
 end;
 
 function TTyCustomGrid.TreeLineContinues(ANode, APos: Integer): Boolean;
@@ -13822,7 +13820,6 @@ begin
   EnsureOrder;
   if FTreeShownFor = FOrderBuilds + 1 then Exit;
   { one pass over the rows shown; the last write for a parent is its last child shown }
-  FTreeFirstRootPos := -1;
   SetLength(FTreeLastShown, RowCount + 1);
   for p := 0 to High(FTreeLastShown) do FTreeLastShown[p] := -1;
   for pos := 0 to High(FOrder) do
@@ -13830,7 +13827,6 @@ begin
     r := FOrder[pos];
     if r < 0 then Continue;               { a group row }
     p := NodeParent(r);
-    if (p < 0) and (FTreeFirstRootPos < 0) then FTreeFirstRootPos := pos;
     FTreeLastShown[p + 1] := pos;
   end;
   FTreeShownFor := FOrderBuilds + 1;
@@ -13845,15 +13841,6 @@ begin
   EnsureTreeShown;
   p := NodeParent(ANode);
   if p + 1 < Length(FTreeLastShown) then Result := FTreeLastShown[p + 1] > APos;
-end;
-
-function TTyCustomStringGrid.TreeLineFromAbove(ARow, APos: Integer): Boolean;
-begin
-  if NodeParent(ARow) >= 0 then Exit(True);
-  { a root: only when another root is shown above it. The first root's line came down from
-    the row's top with nothing above it (#280). }
-  EnsureTreeShown;
-  Result := (FTreeFirstRootPos >= 0) and (FTreeFirstRootPos < APos);
 end;
 
 function TTyCustomStringGrid.TreeKeyDown(var Key: Word; Shift: TShiftState): Boolean;

@@ -12,7 +12,7 @@ uses
   fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid,
-  tyControls.Css.Parser,
+  tyControls.Css.Parser, tyControls.TreeView, tyControls.BuiltinThemes, tyControls.Painter,
   test.grid.tree;
 
 type
@@ -23,6 +23,15 @@ type
     function ButtonsShown: Boolean;
     function Boxed: Boolean;
     function RootFlat: Boolean;
+    { the colour DrawTreeLines draws with }
+    function LineColour: TBGRAPixel;
+  end;
+
+  { The tree view's look as it works it out, and its picture. }
+  TTv2Access = class(TTyTreeView)
+  public
+    function LineColour: TBGRAPixel;
+    function RenderBmp: TBGRABitmap;
   end;
 
   TTyGridTree2Test = class(TTestCase)
@@ -30,7 +39,11 @@ type
     FForm: TForm;
     FCtl: TTyStyleController;
     FG: TTree2Grid;
+    FLevels: array of Integer;
     procedure LevelFromCell(Sender: TObject; ARow: Integer; var ALevel: Integer);
+    procedure LevelFromArray(Sender: TObject; ARow: Integer; var ALevel: Integer);
+    function  RedIn(ABmp: TBGRABitmap): Integer;
+    function  RedInRect(ABmp: TBGRABitmap; const R: TRect): Integer;
     { A grid of ALevels.Length rows: column 0 says 'n<row>', column 1 holds the level, the
       tree is drawn in column 0 and its levels are read from column 1. }
     function  MakeTree(const ALevels: array of Integer): TTree2Grid;
@@ -55,6 +68,13 @@ type
     procedure TestWithoutButtonsNoMarkIsDrawnOrClicked;
     procedure TestWithoutButtonsKeysAndDoubleClickStillToggle;
     procedure TestWithoutButtonsTheElbowRunsThroughTheJunction;
+    { T3: the tree view's look by default (#350) }
+    procedure TestTheBaseThemeGivesTheGridTheTreeViewsTokens;
+    procedure TestEverySkinGivesTheGridTheTreeViewsLook;
+    procedure TestAClassicGridTreeIsDrawnAsATreeViewIs;
+    procedure TestARootHasNoLineOfItsOwn;
+    procedure TestTheLineColourIsTheTreeViewsUnlessSet;
+    procedure TestTreeLinesNoneGivesTheOldLook;
   end;
 
 implementation
@@ -79,6 +99,35 @@ end;
 function TTree2Grid.RootFlat: Boolean;
 begin
   Result := TreeRootFlat;
+end;
+
+function TTree2Grid.LineColour: TBGRAPixel;
+begin
+  Result := TreeLineColor(CurrentStyle);
+end;
+
+{ ---- TTv2Access ---- }
+
+function TTv2Access.LineColour: TBGRAPixel;
+begin
+  { as the tree view's paint reads it }
+  Result := TyColorToBGRA(StyleColor('--treeview-lines-color', CurrentStyle.BorderColor));
+end;
+
+function TTv2Access.RenderBmp: TBGRABitmap;
+var b: TBitmap;
+begin
+  b := TBitmap.Create;
+  try
+    b.PixelFormat := pf32bit;
+    b.SetSize(Width, Height);
+    b.Canvas.Brush.Color := clWhite;
+    b.Canvas.FillRect(0, 0, Width, Height);
+    RenderTo(b.Canvas, Rect(0, 0, Width, Height), 96);
+    Result := TBGRABitmap.Create(b);
+  finally
+    b.Free;
+  end;
 end;
 
 { ---- fixture ---- }
@@ -154,6 +203,26 @@ begin
   if (X < 0) or (Y < 0) or (X >= ABmp.Width) or (Y >= ABmp.Height) then Exit(False);
   c := ABmp.GetPixel(X, Y);
   Result := (c.red > 200) and (c.green < 90) and (c.blue < 90);
+end;
+
+procedure TTyGridTree2Test.LevelFromArray(Sender: TObject; ARow: Integer;
+  var ALevel: Integer);
+begin
+  if (ARow >= 0) and (ARow < Length(FLevels)) then ALevel := FLevels[ARow];
+end;
+
+function TTyGridTree2Test.RedIn(ABmp: TBGRABitmap): Integer;
+begin
+  Result := RedInRect(ABmp, Rect(0, 0, ABmp.Width, ABmp.Height));
+end;
+
+function TTyGridTree2Test.RedInRect(ABmp: TBGRABitmap; const R: TRect): Integer;
+var x, y: Integer;
+begin
+  Result := 0;
+  for y := R.Top to R.Bottom - 1 do
+    for x := R.Left to R.Right - 1 do
+      if IsRed(ABmp, x, y) then Inc(Result);
 end;
 
 function TTyGridTree2Test.InkIn(ABmp: TBGRABitmap; const R: TRect): Integer;
@@ -467,6 +536,302 @@ begin
   try
     AssertTrue('no box: the line comes down to the junction', IsRed(bmp, x, mid - 2));
     AssertTrue('and meets the stub there', IsRed(bmp, x, mid));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ ---- T3 (#350) ---- }
+
+{ the lines a tree view's token names, as TyTreeLinesKind reads it (guides for anything else) }
+function TvLines(const AText: string): TTyGridTreeLines;
+begin
+  if SameText(Trim(AText), 'classic') then Result := tlClassic
+  else if SameText(Trim(AText), 'none') then Result := tlNone
+  else Result := tlGuides;
+end;
+
+function SamePixel(const A, B: TBGRAPixel): Boolean;
+begin
+  Result := (A.red = B.red) and (A.green = B.green) and (A.blue = B.blue);
+end;
+
+{ Breaks when the base theme stops giving the grid's tree tokens the tree view's values
+  (themes/light.tycss: --grid-tree-* as var(--treeview-*)), or when a theme's own value for
+  the grid no longer wins over them. }
+procedure TTyGridTree2Test.TestTheBaseThemeGivesTheGridTheTreeViewsTokens;
+begin
+  MakeTree([0, 1, 1]);
+  AssertEquals('the tree view''s lines', 'guides', FG.StyleToken('--grid-tree-lines', ''));
+  AssertEquals(Ord(tlGuides), Ord(FG.LinesInForce));
+  AssertEquals('its style', 'solid', FG.StyleToken('--grid-tree-lines-style', ''));
+  AssertEquals('its expander', 'chevron', FG.StyleToken('--grid-tree-expander', ''));
+  FCtl.LoadThemeCss(BaseCss + ':root { --treeview-lines: classic; ' +
+    '--treeview-lines-style: dotted; --treeview-expander: plus-minus; }');
+  AssertEquals('a theme that changes the tree view changes the grid', Ord(tlClassic),
+    Ord(FG.LinesInForce));
+  AssertEquals('dotted', FG.StyleToken('--grid-tree-lines-style', ''));
+  AssertTrue(FG.Boxed);
+  FCtl.LoadThemeCss(BaseCss + ':root { --treeview-lines: classic; --grid-tree-lines: none; }');
+  AssertEquals('a theme''s word for the grid itself wins', Ord(tlNone), Ord(FG.LinesInForce));
+end;
+
+{ Breaks when, under some theme or skin, the grid's tree column draws other lines, another
+  dash, another expander, another root level or another colour than a tree view does there. }
+procedure TTyGridTree2Test.TestEverySkinGivesTheGridTheTreeViewsLook;
+var
+  c: TTyStyleController;
+  tv: TTv2Access;
+  names: TStringArray;
+  i, m: Integer;
+  bad: TStringList;
+
+  procedure Check(const AWhere: string);
+  var gc, tc: TBGRAPixel;
+  begin
+    if Ord(FG.LinesInForce) <> Ord(TvLines(tv.StyleToken('--treeview-lines', 'guides'))) then
+      bad.Add(AWhere + ': lines ' + FG.StyleToken('--grid-tree-lines', '?') + ' / ' +
+        tv.StyleToken('--treeview-lines', 'guides'));
+    if not SameText(Trim(FG.StyleToken('--grid-tree-lines-style', 'solid')),
+                    Trim(tv.StyleToken('--treeview-lines-style', 'solid'))) then
+      bad.Add(AWhere + ': style');
+    if FG.Boxed <> SameText(Trim(tv.StyleToken('--treeview-expander', 'chevron')), 'plus-minus') then
+      bad.Add(AWhere + ': expander');
+    if FG.ShowTreeRoot <> tv.ShowRoot then bad.Add(AWhere + ': root');
+    gc := FG.LineColour;
+    tc := tv.LineColour;
+    if not SamePixel(gc, tc) then
+      bad.Add(Format('%s: colour %d,%d,%d / %d,%d,%d',
+        [AWhere, gc.red, gc.green, gc.blue, tc.red, tc.green, tc.blue]));
+  end;
+
+begin
+  TyRegisterBuiltinThemes;
+  names := TyBuiltinThemeNames;
+  AssertTrue('precondition: the skins are there', Length(names) > 2);
+  c := TTyStyleController.Create(nil);
+  bad := TStringList.Create;
+  try
+    MakeTree([0, 1, 2, 1]);
+    FG.Controller := c;
+    tv := TTv2Access.Create(FForm);
+    tv.Controller := c;
+    Check('default light');
+    c.Mode := 'dark';
+    Check('default dark');
+    for i := 0 to High(names) do
+    begin
+      c.ThemeName := names[i];
+      for m := 0 to 1 do
+      begin
+        if m = 0 then c.Mode := 'light' else c.Mode := 'dark';
+        Check(names[i] + ' ' + c.Mode);
+      end;
+    end;
+    AssertEquals('the grid differs from the tree view:' + LineEnding + bad.Text, 0, bad.Count);
+    FG.Controller := FCtl;
+    tv.Controller := FCtl;
+  finally
+    bad.Free;
+    c.Free;
+  end;
+end;
+
+{ Breaks when the classic skin's grid tree draws its lines, its boxes or its roots other than a
+  tree view does there: every red pixel of the indent slots, row by row, measured from the
+  start of the first slot (a tree view starts its slots after --treeview-margin). Batch 1's
+  grid joined its roots with a line of their own; the tree view never did. }
+procedure TTyGridTree2Test.TestAClassicGridTreeIsDrawnAsATreeViewIs;
+const
+  ROWS = 5;
+  W = 3 * 16;                       { three levels of slots }
+var
+  tv: TTv2Access;
+  a, a1: TTyTreeNodeItem;
+  gb, tb: TBGRABitmap;
+  tTop: array[0..ROWS - 1] of Integer;
+  gx0, tx0, r, dx, dy, y, miss, gTop: Integer;
+  part: TTyTreeHitPart;
+  n, last: PTyTreeNode;
+  first: string;
+begin
+  TyRegisterBuiltinThemes;
+  FCtl.ThemeName := 'classic';
+  MakeTree([0, 1, 2, 1, 0]);
+  TTyColumn(FG.Header.Columns.Items[0]).Width := 200;
+  FG.GridLineStyle := glsNone;      { a grid line on a row's last pixel row would hide the lines' }
+  FG.StyleOverride := '--grid-tree-lines-color: #ff0000';
+  tv := TTv2Access.Create(FForm);
+  tv.Controller := FCtl;
+  tv.Font.PixelsPerInch := 96;
+  tv.SetBounds(0, 0, 300, 200);
+  tv.DefaultNodeHeight := 20;
+  tv.Indent := 16;
+  tv.ShowRoot := True;
+  tv.StyleOverride := '--treeview-lines-color: #ff0000';
+  a := tv.Items.AddChild(nil, 'n0');
+  a1 := tv.Items.AddChild(a, 'n1');
+  tv.Items.AddChild(a1, 'n2');
+  tv.Items.AddChild(a, 'n3');
+  tv.Items.AddChild(nil, 'n4');
+  a.Expanded := True;
+  a1.Expanded := True;
+  AssertEquals('precondition: the skin''s lines', 'classic', FG.StyleToken('--grid-tree-lines', ''));
+
+  { the tree view's row tops, and the first slot's start: row 0's expander }
+  r := -1;
+  last := nil;
+  for y := 0 to tv.Height - 1 do
+  begin
+    n := tv.GetNodeAtPoint(tv.Width div 2, y, part);
+    if (n <> nil) and (n <> last) then
+    begin
+      Inc(r);
+      last := n;
+      if r < ROWS then tTop[r] := y;
+    end;
+  end;
+  AssertTrue('precondition: the tree view shows five rows', r >= ROWS - 1);
+  tx0 := -1;
+  for dx := 0 to tv.Width - 1 do
+    if (tv.GetNodeAtPoint(dx, tTop[0] + 4, part) <> nil) and (part = hpButton) then
+    begin
+      tx0 := dx;
+      Break;
+    end;
+  AssertTrue('precondition: row 0 has an expander', tx0 >= 0);
+  gx0 := FG.MarkRect(0).Left;
+
+  gb := FG.Render;
+  tb := tv.RenderBmp;
+  try
+    miss := 0;
+    first := '';
+    for r := 0 to ROWS - 1 do
+    begin
+      gTop := FG.CellVisibleRect(0, r).Top;
+      for dy := 0 to 19 do
+        for dx := 0 to W - 1 do
+          if IsRed(gb, gx0 + dx, gTop + dy) <> IsRed(tb, tx0 + dx, tTop[r] + dy) then
+          begin
+            Inc(miss);
+            if first = '' then
+              first := Format('row %d, x %d, y %d: grid %s, tree view %s', [r, dx, dy,
+                BoolToStr(IsRed(gb, gx0 + dx, gTop + dy), 'red', 'not'),
+                BoolToStr(IsRed(tb, tx0 + dx, tTop[r] + dy), 'red', 'not')]);
+          end;
+    end;
+    AssertTrue('precondition: there are lines to compare', RedIn(gb) > 20);
+    AssertEquals('pixels that differ; the first: ' + first, 0, miss);
+  finally
+    tb.Free;
+    gb.Free;
+  end;
+end;
+
+{ Breaks when classic draws a root's own elbow again: a line from the row above, a stub to
+  its content or on down to the next root, in the root's own row -- in the string grid or in a
+  draw grid (the base grid's tree lines). }
+procedure TTyGridTree2Test.TestARootHasNoLineOfItsOwn;
+var
+  bmp: TBGRABitmap;
+  band: TRect;
+  D: TDrawTree;
+  c: TTyColumn;
+begin
+  MakeTree([0, 1, 1, 0, 1, 0]);
+  FG.StyleOverride := '--grid-tree-lines: classic; --grid-tree-lines-color: #ff0000';
+  bmp := FG.Render;
+  try
+    AssertEquals('root row 0', 0, RedInRect(bmp, FG.CellVisibleRect(0, 0)));
+    AssertEquals('root row 3', 0, RedInRect(bmp, FG.CellVisibleRect(0, 3)));
+    AssertEquals('root row 5, the last', 0, RedInRect(bmp, FG.CellVisibleRect(0, 5)));
+    band := FG.CellVisibleRect(0, 1);
+    AssertTrue('a child keeps its elbow', IsRed(bmp, band.Left + 16 + 8,
+      band.Top + (band.Bottom - band.Top) div 2));
+    AssertTrue('and its root''s line, which goes on to the next root',
+      IsRed(bmp, band.Left + 8, band.Top + 2));
+  finally
+    bmp.Free;
+  end;
+
+  D := TDrawTree.Create(FForm);
+  D.Parent := FForm;
+  D.Controller := FCtl;
+  D.Font.PixelsPerInch := 96;
+  D.SetBounds(0, 0, 300, 200);
+  c := D.Header.Columns.Add as TTyColumn;
+  c.Width := 200;
+  D.Header.Options := D.Header.Options - [hoVisible];
+  D.DefaultRowHeight := 20;
+  D.RowCount := 3;
+  SetLength(FLevels, 3);
+  FLevels[0] := 0; FLevels[1] := 1; FLevels[2] := 0;
+  D.SetLevels(@LevelFromArray);
+  D.SetTree(0);
+  D.SetIndent(16);
+  D.StyleOverride := '--grid-tree-lines: classic; --grid-tree-lines-color: #ff0000';
+  bmp := D.Render;
+  try
+    AssertEquals('a draw grid''s first root', 0, RedInRect(bmp, D.CellVisibleRect(0, 0)));
+    AssertEquals('and its second', 0, RedInRect(bmp, D.CellVisibleRect(0, 2)));
+    band := D.CellVisibleRect(0, 1);
+    AssertTrue('precondition: its child has its elbow', IsRed(bmp, band.Left + 16 + 8,
+      band.Top + (band.Bottom - band.Top) div 2));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when the lines take the grid lines' colour again, or ignore --treeview-lines-color
+  or the grid's own --grid-tree-lines-color. }
+procedure TTyGridTree2Test.TestTheLineColourIsTheTreeViewsUnlessSet;
+var
+  bmp: TBGRABitmap;
+  band: TRect;
+  p: TBGRAPixel;
+begin
+  FCtl.LoadThemeCss(BaseCss + 'TyTreeView { border-color: #0000FF; } ' +
+    'TyGridLine { background: #00FF00; }');
+  MakeTree([0, 1, 2]);
+  FG.TreeLines := tlGuides;
+  band := FG.CellVisibleRect(0, 2);
+  bmp := FG.Render;
+  try
+    p := bmp.GetPixel(band.Left + 8, band.Top + 2);
+    AssertTrue(Format('a tree view''s border colour, not the grid lines'' (%d,%d,%d)',
+      [p.red, p.green, p.blue]), (p.blue > 200) and (p.red < 60) and (p.green < 60));
+  finally
+    bmp.Free;
+  end;
+  FCtl.LoadThemeCss(BaseCss + ':root { --treeview-lines-color: #FF00FF; } ' +
+    'TyTreeView { border-color: #0000FF; }');
+  p := FG.LineColour;
+  AssertTrue(Format('the tree view''s lines colour (%d,%d,%d)', [p.red, p.green, p.blue]),
+    (p.red > 200) and (p.blue > 200) and (p.green < 60));
+  FG.StyleOverride := '--grid-tree-lines: guides; --grid-tree-lines-color: #ff0000';
+  p := FG.LineColour;
+  AssertTrue(Format('the grid''s own (%d,%d,%d)', [p.red, p.green, p.blue]),
+    (p.red > 200) and (p.blue < 60) and (p.green < 60));
+end;
+
+{ Breaks when the default stops drawing the tree view's guides, or tlNone draws a line. }
+procedure TTyGridTree2Test.TestTreeLinesNoneGivesTheOldLook;
+var
+  bmp: TBGRABitmap;
+begin
+  MakeTree([0, 1, 2, 1, 0, 1]);
+  FG.StyleOverride := '--grid-tree-lines-color: #ff0000';
+  bmp := FG.Render;
+  try
+    AssertTrue('by default the tree view''s guides', RedIn(bmp) > 20);
+  finally
+    bmp.Free;
+  end;
+  FG.TreeLines := tlNone;
+  bmp := FG.Render;
+  try
+    AssertEquals('tlNone: none', 0, RedIn(bmp));
   finally
     bmp.Free;
   end;

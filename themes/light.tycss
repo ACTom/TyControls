@@ -329,6 +329,11 @@
   --grid-line-h-width: 1px;
   --grid-line-v-style: solid;
   --grid-line-v-width: 1px;
+  /* #350: a grid's tree column looks like the tree view in every theme and skin -- a skin that
+     changes the tree view's lines or expander changes the grid's with them. */
+  --grid-tree-expander: var(--treeview-expander);
+  --grid-tree-lines: var(--treeview-lines);
+  --grid-tree-lines-style: var(--treeview-lines-style);
   --header-control-height: 26px;
   --header-section-width: 100px;
   --listgroup-chevron-size: 14px;

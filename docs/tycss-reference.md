@@ -423,14 +423,15 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 **树形列**
 
 `TTyStringGrid` 的树形列(`TreeColumn`)画树线和展开符号,用的是 §3.5 那套画法,令牌一一对应
-(见 [§3.5 树线与展开符号](#35-树线与展开符号))。基础层和内置主题都没有设这几个令牌,下表的默认值是控件自己的。
+(见 [§3.5 树线与展开符号](#35-树线与展开符号))。基础层把前三个写成树视图令牌的 `var()`,所以树形列在每一套主题和皮肤下
+都和同一主题下的树视图画得一样,皮肤改树视图的令牌就连表格一起改了。和树视图一样,根节点自己那一行不画线。
 
 | 令牌 | 取值 | 默认 | 含义 |
 |---|---|---|---|
-| `--grid-tree-lines` | `none` / `guides` / `classic` | `none` | 同 `--treeview-lines`。注意默认是 `none`,树视图是 `guides`。 |
-| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / 一到两个长度 | `solid` | 同 `--treeview-lines-style`。 |
-| `--grid-tree-lines-color` | 颜色 | 表格线的颜色 | 线的颜色。 |
-| `--grid-tree-expander` | `chevron` / `plus-minus` | `chevron` | 同 `--treeview-expander`。`TreeIndent` 小于方框时,方框缩小到放得下。 |
+| `--grid-tree-lines` | `none` / `guides` / `classic` | `var(--treeview-lines)` | 同 `--treeview-lines`。 |
+| `--grid-tree-lines-style` | `solid` / `dotted` / `dashed` / 一到两个长度 | `var(--treeview-lines-style)` | 同 `--treeview-lines-style`。 |
+| `--grid-tree-lines-color` | 颜色 | 树视图的线色 | 线的颜色。没设时和树视图一样:`--treeview-lines-color`,再没有就是树视图的边框色。 |
+| `--grid-tree-expander` | `chevron` / `plus-minus` | `var(--treeview-expander)` | 同 `--treeview-expander`。`TreeIndent` 小于方框时,方框缩小到放得下。 |
 | `--grid-tree-root` | `1` / `0` | `1` | `0`:根节点不画展开符号,也不占缩进,永远展开。 |
 | `--grid-tree-buttons` | `1` / `0` | `1` | `0`:不画展开符号,原来画符号的地方点了也没反应;按键和双击照样展开、折叠。 |
 
