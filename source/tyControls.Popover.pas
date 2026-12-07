@@ -1732,7 +1732,19 @@ end;
 // ---------------------------------------------------------------------------
 // Content adoption
 // ---------------------------------------------------------------------------
+{ #380: hold the content's own form still while the content comes or goes. Each step (align,
+  parent, bounds, visibility) is a change to that form, and a form on screen lays itself out
+  again after every one -- the window jumping. Held, it lays out once, when it is released.
+  Not on a parent being destroyed: nothing there is laid out again. }
+function HoldLayout(AParent: TWinControl): Boolean;
+begin
+  Result := (AParent <> nil) and not (csDestroying in AParent.ComponentState);
+  if Result then AParent.DisableAlign;
+end;
+
 procedure TTyCustomPopover.AdoptContent;
+var
+  held: Boolean;
 begin
   if (FContent = nil) or FAdopted or (FWin = nil) then Exit;
   // Remember its whole life before we borrow it — TTyPopupSurface's contract.
@@ -1741,24 +1753,42 @@ begin
   FOrigBounds := FContent.BoundsRect;
   FOrigVisible := FContent.Visible;
   FAdopted := True;
-  FContent.Align := alNone;   // the frame's content rect places it, not an align rule
-  FContent.Parent := FWin;
+  held := HoldLayout(FOrigParent);
+  try
+    FContent.Align := alNone;   // the frame's content rect places it, not an align rule
+    FContent.Parent := FWin;
+  finally
+    if held then FOrigParent.EnableAlign;
+  end;
+  // The window is not up yet while BeginShowing adopts, so showing it here shows nothing
+  // before it is placed.
   FContent.Visible := True;
 end;
 
 procedure TTyCustomPopover.ReleaseContent;
 var
-  c: TWinControl;
+  c, home: TWinControl;
+  held: Boolean;
 begin
   if not FAdopted then Exit;
   FAdopted := False;   // clear FIRST: SetParent can re-enter through alignment
   c := FContent;
   if c = nil then Exit;
-  c.Align := alNone;
-  c.Parent := FOrigParent;
-  c.BoundsRect := FOrigBounds;
-  c.Align := FOrigAlign;
-  c.Visible := FOrigVisible;
+  home := FOrigParent;
+  held := HoldLayout(home);
+  try
+    { #380: hidden FIRST, and its own visibility given back LAST. Moved back while it still
+      showed, it appeared on its form at the place it held in the popup -- for a moment, and
+      even when the form had it hidden. }
+    c.Visible := False;
+    c.Align := alNone;
+    c.Parent := home;
+    c.BoundsRect := FOrigBounds;
+    c.Align := FOrigAlign;
+    c.Visible := FOrigVisible;
+  finally
+    if held then home.EnableAlign;
+  end;
 end;
 
 // ---------------------------------------------------------------------------

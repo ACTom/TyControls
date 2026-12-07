@@ -336,7 +336,7 @@ Pop.ShowAt(Grid.ClientToScreen(CellRect));
 ## 8. 注意事项
 
 - **非可视组件,不是控件:** 它没有尺寸、没有 `Parent`、不参与对齐。弹窗的大小来自 `Content` 的**设计期尺寸**——**要改大小,改容器,不是改 popover**。
-- **`Content` 是借来的,不是拥有的:** `Show` 收养它(记下原 `Parent` / `Align` / `BoundsRect` / `Visible`,置 `Align := alNone`、挂进弹窗窗口、置 `Visible := True`),`Hide` **逐项原样交还**。两次 `Show` 之间,设计器搭的那个窗体和原来一模一样。
+- **`Content` 是借来的,不是拥有的:** `Show` 收养它(记下原 `Parent` / `Align` / `BoundsRect` / `Visible`,置 `Align := alNone`、挂进弹窗窗口、置 `Visible := True`),`Hide` **逐项原样交还**:先把它藏起来,藏着放回原窗体、恢复位置和 `Align`,最后才还它原来的 `Visible`——所以它不会带着弹窗里的坐标在原窗体上闪一下,原来隐藏的也不会露面。收养和交还时原窗体的布局都先压住(`DisableAlign` / `EnableAlign`),窗体只在最后重排一次,不会每一步跳一下。两次 `Show` 之间,设计器搭的那个窗体和原来一模一样。
 - **`Content` 在弹窗立着时被改写 → 先 `Hide`:** 从活着的弹窗底下换掉内容会把旧的那个**遗弃在我们的窗口里**;setter 因此先送它回家,并让调用者自己用新内容重新 `Show`。
 - **`Content` 被销毁 → 弹窗自己下来:** `Notification` 丢掉收养关系(**不做交还**——已经没有东西可还了),把 `Content` 置 `nil`,然后 `Hide`。内容刚死掉的 popover 已经没有什么可展示的了。
 - **`Placement` 只是偏好:** 别假定 `Geometry.Side` 就是你请求的那一侧。真正落在哪一侧看 `Side`,是否翻转过看 `Flipped`。
