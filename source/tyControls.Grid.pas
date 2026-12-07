@@ -1581,6 +1581,17 @@ type
       用行带的话,冻结列那一侧就漏掉了。 }
     procedure DrawInPane(P: TTyPainter; APane: TTyGridPane;
       const M: TTyGridMetrics; ADraw: TTyGridBandDraw);
+    { #355: the display position hit at client height AY -- TyGridRowAt, unless a descendant
+      draws something over the rows there (pinned group rows), whose position it answers
+      then. CellAt and the other hit tests ask this. }
+    function  RowPosAt(AY: Integer; const M: TTyGridMetrics): Integer; virtual;
+    { #355: how far down the client a row at display position APos must lie to be seen -- the
+      body's top, unless rows are pinned over the top of the body. ScrollIntoView brings a
+      row below it. }
+    function  RowViewTop(APos: Integer; const M: TTyGridMetrics): Integer; virtual;
+    { #355: the bottom of the band at the top of the body that a scroll's fast path draws
+      anew instead of moving its pixels (rows pinned there); 0 when there is none. }
+    function  PinnedBandBottom(const M: TTyGridMetrics): Integer; virtual;
 
     { --- 横轴镜像(RTL)-------------------------------------------------------
 
@@ -2503,6 +2514,18 @@ type
     Path:     string;
   end;
 
+  { #355: a group heading pinned under the column headers (StickyGroupRows): its display
+    position, its group, and where it is drawn -- Top and Height in client pixels, across the
+    whole width; Top may lie above the body while the next heading pushes it out. }
+  TTyGridPinnedRow = record
+    Pos, Group: Integer;
+    Top, Height: Integer;
+    { the end of its group has pushed it up from its place: it may lie partly under an outer
+      pinned row, or above the body }
+    Pushed: Boolean;
+  end;
+  TTyGridPinnedRows = array of TTyGridPinnedRow;
+
   { 覆盖某列汇总文字的钩子(比如加货币符号、或做自定义统计)。 }
   TTyGridGetFooterTextEvent = procedure(Sender: TObject; ACol: Integer;
     var AText: string) of object;
@@ -2832,6 +2855,14 @@ type
     FGroupSortColumn: Integer;
     { #356: CSV / HTML export and copying write a line per group heading and footer }
     FExportGroupRows: Boolean;
+    { #355: the headings of the groups the top rows belong to stay pinned under the headers.
+      While it is on, BuildGroups also keeps, for each display position, the innermost group
+      it belongs to (FPosGroup), and for each group its parent and its last position. }
+    FStickyGroupRows: Boolean;
+    FPosGroup: array of Integer;
+    FGroupParent: array of Integer;
+    FGroupEndPos: array of Integer;
+    FPinnedPass: Boolean;     { the pinned rows are being drawn (RenderPinnedGroupRows) }
     { 行序间接层。FOrder[显示序]=数据行(**只含通过过滤的行**);
       FRank[数据行]=显示序,被过滤掉的行为 -1。两者互为逆。
       惰性重建:改行数/改过滤/排序才失效,改单元格内容**不**失效
@@ -3164,6 +3195,18 @@ type
     { inside RebuildOrder, after BuildGroups: each level's groups in the order of their
       subtotals, and the groups cut again }
     procedure OrderGroupsBySubtotal;
+    { --- #355: sticky group rows --- }
+    procedure SetStickyGroupRows(AValue: Boolean);
+    { the group of level ALevel display position APos belongs to (a heading: its own group
+      at its level; a footer: its group's), -1 for none; from FPosGroup (StickyGroupRows) }
+    function  GroupAtLevel(APos, ALevel: Integer): Integer;
+    { display position APos is a heading pinned now; ARow where and how }
+    function  PinnedRowOf(APos: Integer; out ARow: TTyGridPinnedRow): Boolean;
+    { the pinned rows drawn over the rows: each as its group row would be drawn there (the
+      frame's ground, then what the frame paints, with the metrics of a scroll that puts its
+      heading there), then the frozen band's edge under them }
+    procedure RenderPinnedGroupRows(P: TTyPainter; const M: TTyGridMetrics;
+      const AFrame: TTyStyleSet);
     { --- #356: exports that carry the group rows --- }
     { the texts of the line an export writes for display position APos, one per column of
       ACols (the columns written, in their order), when it holds a group heading or footer
@@ -3464,6 +3507,16 @@ type
     { 选区外框 + 填充柄,和焦点框。画在格线之上:外框的右缘和下缘就在格线那一像素上,
       画在格线之前会被盖掉。 }
     procedure RenderOverlay(P: TTyPainter; const M: TTyGridMetrics; const AFrame: TTyStyleSet); override;
+    { #355: the group headings pinned under the column headers at the scroll position of M,
+      outer level first (StickyGroupRows; empty otherwise). The probe goes down the body one
+      level at a time: the row under the levels pinned so far belongs to a group of the next
+      level whose heading has scrolled above that line -- that heading is pinned there, and
+      the next probe goes below it. A pinned row never reaches below the end of its group
+      (its last row or its footer): the next heading pushes it up as it arrives. }
+    function  PinnedGroupRows(const M: TTyGridMetrics): TTyGridPinnedRows;
+    function  RowPosAt(AY: Integer; const M: TTyGridMetrics): Integer; override;
+    function  RowViewTop(APos: Integer; const M: TTyGridMetrics): Integer; override;
+    function  PinnedBandBottom(const M: TTyGridMetrics): Integer; override;
     procedure RenderSelectionFrame(P: TTyPainter; const M: TTyGridMetrics;
       const AFrame: TTyStyleSet); virtual;
     procedure RenderGroupRow(P: TTyPainter; APos, AGroupIndex: Integer;
@@ -4538,6 +4591,16 @@ type
       rows only. JSON export never writes group rows. }
     property ExportGroupRows: Boolean read FExportGroupRows write FExportGroupRows
       default False;
+    { #355: the group rows of the rows at the top of the body stay pinned under the column
+      headers (and the grouping panel, the filter row and the frozen rows), one per level,
+      while those rows are in view; the next group's heading pushes them up as it arrives.
+      A pinned row is drawn as its group row would be there, and is clicked, double-clicked
+      and toggled like it -- toggled, the group's own heading takes its place. The keys and
+      ScrollIntoView bring a row into view below the pinned rows. The bottom of the pinned
+      rows takes the frozen band's edge (--grid-frozen-line-width / -color,
+      --grid-frozen-shadow-size / -color). }
+    property StickyGroupRows: Boolean read FStickyGroupRows write SetStickyGroupRows
+      default False;
     { #346: the group whose row the cursor is on; -1 while it is on a data row. Up / Down,
       PgUp / PgDn and Ctrl+Home / End stop on group rows (Enter and Tab do not, they go on
       from data row to data row). Row keeps the data row the cursor last had, and nothing on
@@ -4764,6 +4827,7 @@ type
     property ShowGroupPanel;
     property GroupSortColumn;
     property ExportGroupRows;
+    property StickyGroupRows;
     property UndoLimit;
     property SortMode;
     property OnFillCells;
@@ -6727,7 +6791,7 @@ procedure TTyCustomGrid.ScrollIntoView(ACol, ARow: Integer);
 var
   M: TTyGridMetrics;
   body, r, cell: TRect;
-  pos: Integer;
+  pos, viewTop: Integer;
 begin
   { 被筛掉/藏起来的行**没有可滚到的位置**。不挡的话 -1 会被几何层钳到内容顶端,
     于是视口"跳回表格最上面",而用户根本没要求滚动。 }
@@ -6737,10 +6801,12 @@ begin
   M := GridMetrics;
   body := TyGridPaneRect(M, gpBody);
 
-  { 纵向:用行矩形判断,最小移动量把它拉进正文区。 }
+  { 纵向:用行矩形判断,最小移动量把它拉进正文区。#355: below the rows a descendant pins
+    over the top of the body (RowViewTop). }
   r := TyGridRowRect(pos, M);
-  if r.Top < body.Top then
-    SetScrollY(FScrollY - (body.Top - r.Top))
+  viewTop := RowViewTop(pos, M);
+  if r.Top < viewTop then
+    SetScrollY(FScrollY - (viewTop - r.Top))
   else if r.Bottom > body.Bottom then
     SetScrollY(FScrollY + (r.Bottom - body.Bottom));
 
@@ -7902,6 +7968,8 @@ begin
   if (AX < ib0) or (AX >= ib1) then Exit;
 
   M := GridMetrics;
+  { #355: a row drawn over by a pinned group row is not there to be resized }
+  if RowPosAt(AY, M) <> TyGridRowAt(AY, M) then Exit;
   { 走绘制槽位:顶部固定行 + 正文窗口(固定行不在正文窗口里)。 }
   if not TyGridDrawSlots(M, first, last) then Exit;
   tol := ScaleI(3);
@@ -9137,12 +9205,12 @@ begin
   if IndicatorBandX(ib0, ib1) and (AX >= ib0) and (AX < ib1) then
   begin
     Result.Part := ghpIndicator;
-    Result.Row := TyGridRowAt(AY, M);
+    Result.Row := RowPosAt(AY, M);     { #355: a pinned group row over the rows }
     if Result.Row >= 0 then Result.Row := DisplayToData(Result.Row);
     Exit;
   end;
 
-  Result.Row := TyGridRowAt(AY, M);
+  Result.Row := RowPosAt(AY, M);     { #355 }
   if Result.Row < 0 then Exit;      { 末行之后的空白 }
   Result.Row := DisplayToData(Result.Row);   { 对外一律给数据行 }
   if Result.Row < 0 then                     { 分组行:不是单元格 }
@@ -11178,6 +11246,8 @@ begin
     edgeTop := Max(bodyTop, edge);
     if M.ScrollY > 0 then
       edgeTop := Max(edgeTop, bodyTop + ScaleI(StyleMetric('--grid-frozen-shadow-size', 0)));
+    { #355: rows pinned at the top of the body stay where they are while the rest moves }
+    edgeTop := Max(edgeTop, PinnedBandBottom(M));
     edgeBottom := Min(M.ClientH - M.FrozenBottom, R.Bottom - edge);
     canFast := (fastDy <> 0) and (edgeBottom - edgeTop > Abs(fastDy));
     if canFast then
@@ -11293,6 +11363,21 @@ begin
   finally
     P.Bitmap.ClipRect := oldClip;
   end;
+end;
+
+function TTyCustomGrid.RowPosAt(AY: Integer; const M: TTyGridMetrics): Integer;
+begin
+  Result := TyGridRowAt(AY, M);
+end;
+
+function TTyCustomGrid.RowViewTop(APos: Integer; const M: TTyGridMetrics): Integer;
+begin
+  Result := TyGridPaneRect(M, gpBody).Top;
+end;
+
+function TTyCustomGrid.PinnedBandBottom(const M: TTyGridMetrics): Integer;
+begin
+  Result := 0;
 end;
 
 function TTyCustomGrid.RowHeightOfDisplay(APos: Integer): Integer;
@@ -13239,7 +13324,7 @@ begin
     row under gtRowClick, as every press did before; a double-click toggles it (DblClick). }
   if GetGroupCol >= 0 then
   begin
-    gPos := TyGridRowAt(Y, GridMetrics);
+    gPos := RowPosAt(Y, GridMetrics);      { #355: a pinned group row is this row }
     if (gPos >= 0) and IsGroupRow(gPos, gIdx) then
     begin
       FPressOnGroup := True;
@@ -14081,11 +14166,19 @@ var
     groups is known (a footer is coded after every heading). }
   footPos: array of Integer;
   nFoot: Integer;
+  { #355: with StickyGroupRows, each position's innermost group }
+  sticky: Boolean;
+  posGroup: array of Integer;
 
-  procedure Emit(AValue: Integer);
+  procedure Emit(AValue, AGroup: Integer);
   begin
     if n >= Length(dst) then SetLength(dst, 2 * n + 16);
     dst[n] := AValue;
+    if sticky then
+    begin
+      if n >= Length(posGroup) then SetLength(posGroup, Length(dst));
+      posGroup[n] := AGroup;
+    end;
     Inc(n);
   end;
 
@@ -14095,13 +14188,16 @@ var
   var g: Integer;
   begin
     g := openIdx[ALevel];
-    if (g < 0) or not footers then Exit;
-    if AnyAncestorCollapsed(openIdx, ALevel) then Exit;
-    if FGroups[g].Collapsed and (FGroupFooters <> gfAlways) then Exit;
-    if nFoot >= Length(footPos) then SetLength(footPos, 2 * nFoot + 8);
-    footPos[nFoot] := n;
-    Inc(nFoot);
-    Emit(-(g + 1));
+    if g < 0 then Exit;
+    if footers and not AnyAncestorCollapsed(openIdx, ALevel)
+       and (not FGroups[g].Collapsed or (FGroupFooters = gfAlways)) then
+    begin
+      if nFoot >= Length(footPos) then SetLength(footPos, 2 * nFoot + 8);
+      footPos[nFoot] := n;
+      Inc(nFoot);
+      Emit(-(g + 1), g);
+    end;
+    if sticky then FGroupEndPos[g] := n - 1;    { #355: its last position, footer and all }
   end;
 
   procedure OpenGroup(ALevel: Integer; const AKey, APath: string);
@@ -14118,17 +14214,29 @@ var
     FGroups[g].Collapsed := IsPathCollapsed(APath, ALevel);     { #352 }
     SetLength(FGroups[g].Rows, 0);
     openIdx[ALevel] := g;
+    if sticky then             { #355 }
+    begin
+      SetLength(FGroupParent, g + 1);
+      SetLength(FGroupEndPos, g + 1);
+      if ALevel > 0 then FGroupParent[g] := openIdx[ALevel - 1] else FGroupParent[g] := -1;
+      FGroupEndPos[g] := -1;
+    end;
     { 分组行进显示序 —— 但只有在**所有祖先都展开**时才看得见。 }
     if not AnyAncestorCollapsed(openIdx, ALevel) then
     begin
       FHeadPos[g] := n;       { #346 }
-      Emit(-(g + 1));
+      Emit(-(g + 1), g);
     end;
   end;
 
 begin
   SetLength(FGroups, 0);
   SetLength(FHeadPos, 0);          { #346 }
+  SetLength(FPosGroup, 0);         { #355 }
+  SetLength(FGroupParent, 0);
+  SetLength(FGroupEndPos, 0);
+  sticky := FStickyGroupRows;
+  SetLength(posGroup, 0);
   SetLength(FGroupAggValid, 0);    { #272: the groups are new, so are their subtotals }
   SetLength(FGroupAggCache, 0);
   Inc(FGroupAggGen);
@@ -14207,7 +14315,7 @@ begin
 
     { 任何一级折叠着,这一行就不进显示序。 }
     if not anyCollapsed then
-      Emit(src[i]);
+      Emit(src[i], openIdx[depth - 1]);
   end;
   finally
     FAutoKindsValid := False;
@@ -14222,6 +14330,7 @@ begin
   FFooterPos := Copy(footPos, 0, nFoot);    { #274: for RowNumberAt }
   SetLength(dst, n);
   FOrder := dst;
+  if sticky then FPosGroup := Copy(posGroup, 0, n);    { #355 }
 end;
 
 { 这一级的**祖先**里有没有折叠着的(不含自己)。折叠的组下面连子分组行都不该露出来。 }
@@ -18909,11 +19018,31 @@ var
   doneHint: array of Integer;
   grouping: Cardinal;
   paths: array of string;
+  keepPath: string;
+  keepTop: Integer;
+  keepR: TRect;
+  keepRow: TTyGridPinnedRow;
 begin
   { #276: references of our own -- a caller may hand a group record's own Path, and a host
     event below that rebuilds the groups frees it }
   SetLength(paths, Length(APaths));
   for i := 0 to High(APaths) do paths[i] := APaths[i];
+  { #355: a group toggled while its heading is pinned: its heading takes the place of the
+    pinned row afterwards (collapsed, it would scroll away above otherwise) }
+  keepPath := '';
+  keepTop := 0;
+  if FStickyGroupRows and (Length(paths) > 0) then
+  begin
+    EnsureOrder;
+    if Length(AHints) > 0 then g := GroupIndexOfPath(paths[0], AHints[0])
+    else g := GroupIndexOfPath(paths[0]);
+    if (g >= 0) and PinnedRowOf(GroupHeadingPos(g), keepRow) then
+    begin
+      keepPath := paths[0];
+      { where it was pinned -- not higher than it is seen (a row pushed up under an outer one) }
+      keepTop := Max(keepRow.Top, RowViewTop(GroupHeadingPos(g), GridMetrics));
+    end;
+  end;
   SetLength(done, Length(APaths));
   SetLength(doneCollapse, Length(APaths));
   SetLength(doneHint, Length(APaths));
@@ -18951,6 +19080,16 @@ begin
   UpdateScrollBars;
   Invalidate;
   EnsureOrder;
+  if keepPath <> '' then      { #355 }
+  begin
+    g := GroupIndexOfPath(keepPath);
+    if g >= 0 then
+    begin
+      keepR := TyGridRowRect(GroupHeadingPos(g), GridMetrics);
+      if (GroupHeadingPos(g) >= 0) and (keepR.Top <> keepTop) then
+        SetScrollY(FScrollY + (keepR.Top - keepTop));
+    end;
+  end;
   for i := 0 to n - 1 do
   begin
     if FGroupingGen <> grouping then Exit;
@@ -19236,6 +19375,258 @@ begin
   if (lvl <= High(FGroupKeyByInterval)) and (first >= 0)
      and (first <= High(FGroupKeyByInterval[lvl])) and FGroupKeyByInterval[lvl][first] then
     Result := TyGridIntervalCaption(iv, Result);
+end;
+
+{ ---- #355: sticky group rows ---------------------------------------------- }
+
+procedure TTyCustomStringGrid.SetStickyGroupRows(AValue: Boolean);
+begin
+  if FStickyGroupRows = AValue then Exit;
+  FStickyGroupRows := AValue;
+  { the order is built again to keep (or drop) what the pinned rows are worked out from }
+  if Length(FGroupCols) > 0 then InvalidateOrder;
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.GroupAtLevel(APos, ALevel: Integer): Integer;
+begin
+  Result := -1;
+  if (APos < 0) or (APos > High(FPosGroup)) then Exit;
+  Result := FPosGroup[APos];
+  while (Result >= 0) and (Result <= High(FGroups)) and (FGroups[Result].Level > ALevel) do
+    Result := FGroupParent[Result];
+  if (Result < 0) or (Result > High(FGroups)) or (FGroups[Result].Level <> ALevel) then
+    Result := -1;
+end;
+
+function TTyCustomStringGrid.PinnedGroupRows(const M: TTyGridMetrics): TTyGridPinnedRows;
+var
+  body, hr: TRect;
+  y, lvl, pos, g, n, k, depth, hp: Integer;
+  ends: array of Integer;
+begin
+  SetLength(Result, 0);
+  if not FStickyGroupRows then Exit;
+  depth := Length(FGroupCols);
+  { what the order was built with (BuildGroups keeps it while StickyGroupRows is on) }
+  if (depth = 0) or (Length(FPosGroup) <> Length(FOrder)) or (M.RowCount <> Length(FOrder))
+     or (Length(FGroupEndPos) <> Length(FGroups)) then Exit;
+  body := TyGridPaneRect(M, gpBody);
+  if body.Bottom <= body.Top then Exit;
+  SetLength(Result, depth);
+  SetLength(ends, depth);
+  n := 0;
+  y := body.Top;
+  for lvl := 0 to depth - 1 do
+  begin
+    if y >= body.Bottom then Break;
+    pos := TyGridRowAt(y, M);
+    if pos < 0 then Break;
+    { the row under the levels pinned so far, and its group at this level. Past the end of
+      the group pinned one level up the row is a heading or a footer of a level above this
+      one: no group of this level, the probe ends. }
+    g := GroupAtLevel(pos, lvl);
+    if g < 0 then Break;
+    hp := GroupHeadingPos(g);
+    if hp < 0 then Break;
+    if hp < M.FixedRows then Continue;        { a frozen row: on screen already }
+    hr := TyGridRowRect(hp, M);
+    if hr.Top >= y then Break;                { on screen where it would be pinned }
+    Result[n].Pos := hp;
+    Result[n].Group := g;
+    Result[n].Height := hr.Bottom - hr.Top;
+    Result[n].Top := y;
+    Result[n].Pushed := False;
+    ends[n] := TyGridRowRect(FGroupEndPos[g], M).Bottom;
+    Inc(y, Result[n].Height);
+    Inc(n);
+  end;
+  SetLength(Result, n);
+  { the next heading pushes a row up: it never reaches below the end of its group }
+  for k := 0 to n - 1 do
+    if ends[k] - Result[k].Height < Result[k].Top then
+    begin
+      Result[k].Top := ends[k] - Result[k].Height;
+      Result[k].Pushed := True;
+    end;
+end;
+
+function TTyCustomStringGrid.PinnedRowOf(APos: Integer; out ARow: TTyGridPinnedRow): Boolean;
+var
+  pinned: TTyGridPinnedRows;
+  k: Integer;
+begin
+  Result := False;
+  ARow := Default(TTyGridPinnedRow);
+  if not FStickyGroupRows or FPinnedPass or (APos < 0) then Exit;
+  pinned := PinnedGroupRows(GridMetrics);
+  for k := 0 to High(pinned) do
+    if pinned[k].Pos = APos then
+    begin
+      ARow := pinned[k];
+      Exit(True);
+    end;
+end;
+
+function TTyCustomStringGrid.RowPosAt(AY: Integer; const M: TTyGridMetrics): Integer;
+var
+  pinned: TTyGridPinnedRows;
+  body: TRect;
+  k: Integer;
+begin
+  if FStickyGroupRows and not FPinnedPass then
+  begin
+    body := TyGridPaneRect(M, gpBody);
+    if (AY >= body.Top) and (AY < body.Bottom) then
+    begin
+      pinned := PinnedGroupRows(M);
+      { the outer level first: it is drawn last, over an inner one sliding up under it }
+      for k := 0 to High(pinned) do
+        if (AY >= pinned[k].Top) and (AY < pinned[k].Top + pinned[k].Height) then
+          Exit(pinned[k].Pos);
+    end;
+  end;
+  Result := inherited RowPosAt(AY, M);
+end;
+
+{ A row is seen below the headings that would be pinned over it with it right under them: the
+  groups it lies in -- all of a data row's, a footer's group and its ancestors, a heading's
+  ancestors -- except those whose heading is a frozen row. }
+function TTyCustomStringGrid.RowViewTop(APos: Integer; const M: TTyGridMetrics): Integer;
+var
+  g, gi, hp, h: Integer;
+  body, r: TRect;
+begin
+  Result := inherited RowViewTop(APos, M);
+  if not FStickyGroupRows or (Length(FGroupCols) = 0) then Exit;
+  if (APos < 0) or (APos > High(FPosGroup)) or (Length(FGroupParent) <> Length(FGroups)) then
+    Exit;
+  g := FPosGroup[APos];
+  if RowKindAt(APos, gi) = grkGroup then g := FGroupParent[g];
+  while (g >= 0) and (g <= High(FGroups)) do
+  begin
+    hp := GroupHeadingPos(g);
+    if hp >= M.FixedRows then
+    begin
+      r := TyGridRowRect(hp, M);
+      Inc(Result, r.Bottom - r.Top);
+    end;
+    g := FGroupParent[g];
+  end;
+  { a body too short for the headings and the row: as much of the row as there is room for }
+  body := TyGridPaneRect(M, gpBody);
+  r := TyGridRowRect(APos, M);
+  h := r.Bottom - r.Top;
+  if Result > body.Bottom - h then Result := body.Bottom - h;
+end;
+
+function TTyCustomStringGrid.PinnedBandBottom(const M: TTyGridMetrics): Integer;
+var
+  body: TRect;
+begin
+  Result := 0;
+  if not FStickyGroupRows or (Length(FGroupCols) = 0) then Exit;
+  { as tall as the pinned rows can be, one heading per level: the band drawn anew holds the
+    pinned rows of the frame before as well as of this one }
+  body := TyGridPaneRect(M, gpBody);
+  Result := body.Top + Length(FGroupCols) * M.RowH;
+  if Result > body.Bottom then Result := body.Bottom;
+end;
+
+procedure TTyCustomStringGrid.RenderPinnedGroupRows(P: TTyPainter; const M: TTyGridMetrics;
+  const AFrame: TTyStyleSet);
+var
+  pinned: TTyGridPinnedRows;
+  k, i, w, shadow, a, bottom: Integer;
+  band, clip, oldClip, devClip: TRect;
+  M2, savedM: TTyGridMetrics;
+  savedCached: Boolean;
+  line, sc: TBGRAPixel;
+  c: TTyColor;
+begin
+  if not FStickyGroupRows or FPinnedPass then Exit;
+  pinned := PinnedGroupRows(M);
+  if Length(pinned) = 0 then Exit;
+  { the body's rows, across the frozen columns too }
+  band := Rect(0, M.FrozenTop, M.ClientW, M.ClientH - M.FrozenBottom);
+  oldClip := P.Bitmap.ClipRect;
+  savedM := FMetricsCache;
+  savedCached := FMetricsCached;
+  FPinnedPass := True;
+  try
+    { the inner levels first: an outer row lies over an inner one sliding up under it }
+    for k := High(pinned) downto 0 do
+    begin
+      if not IntersectRect(clip, band,
+        Rect(0, pinned[k].Top, M.ClientW, pinned[k].Top + pinned[k].Height)) then Continue;
+      if M.ClipBottom > M.ClipTop then
+      begin
+        { a band of its own being painted (a scroll, a cell): only within it }
+        if clip.Top < M.ClipTop then clip.Top := M.ClipTop;
+        if clip.Bottom > M.ClipBottom then clip.Bottom := M.ClipBottom;
+        if clip.Bottom <= clip.Top then Continue;
+      end;
+      if not IntersectRect(devClip, oldClip, P.Dev(clip)) then Continue;
+      { the metrics of a scroll that puts the heading where it is pinned: everything below
+        draws it there as it draws it anywhere -- the row's look, its mark, its lines, the
+        cursor on it, the frozen columns, RTL }
+      M2 := M;
+      M2.ScrollY := M.ScrollY + (TyGridRowRect(pinned[k].Pos, M).Top - pinned[k].Top);
+      M2.ClipTop := clip.Top;
+      M2.ClipBottom := clip.Bottom;
+      FMetricsCache := M2;
+      FMetricsCached := True;
+      P.Bitmap.ClipRect := devClip;
+      { the frame's ground first: the rows under it must not show through a row that is
+        not opaque }
+      if tpBackground in AFrame.Present then P.FillBackground(clip, AFrame.Background, 0);
+      RenderBackgroundBitmap(P, M2, Rect(0, 0, ClientWidth, ClientHeight));
+      RenderChrome(P, M2);
+      RenderCellBackgrounds(P, M2);
+      RenderCells(P, M2, AFrame);
+      if GridLineStyle <> glsNone then RenderGridLines(P, M2, AFrame);
+      RenderCellBorders(P, M2);
+      RenderFrozenEdges(P, M2);
+    end;
+  finally
+    FPinnedPass := False;
+    P.Bitmap.ClipRect := oldClip;
+    FMetricsCache := savedM;
+    FMetricsCached := savedCached;
+  end;
+
+  { the edge under the pinned rows: the frozen band's (its line, its shadow) }
+  bottom := band.Top;
+  for k := 0 to High(pinned) do
+    if pinned[k].Top + pinned[k].Height > bottom then bottom := pinned[k].Top + pinned[k].Height;
+  if bottom > band.Bottom then bottom := band.Bottom;
+  if bottom <= band.Top then Exit;
+  w := ScaleI(StyleMetric('--grid-frozen-line-width', 1));
+  shadow := ScaleI(StyleMetric('--grid-frozen-shadow-size', 0));
+  if (w <= 0) and (shadow <= 0) then Exit;
+  if not IntersectRect(devClip, oldClip, P.Dev(band)) then Exit;
+  P.Bitmap.ClipRect := devClip;
+  try
+    if shadow > 0 then
+    begin
+      c := StyleColor('--grid-frozen-shadow-color', TyRGBA(0, 0, 0, 40));
+      for i := 0 to shadow - 1 do
+      begin
+        a := TyAlphaOf(c) * (shadow - i) div shadow;
+        sc := TyColorToBGRA(c);
+        sc.alpha := a;
+        P.Bitmap.FillRect(P.Dev(Rect(0, bottom + i, M.ClientW, bottom + i + 1)), sc,
+          dmDrawWithTransparency);
+      end;
+    end;
+    if w > 0 then
+    begin
+      line := TyColorToBGRA(StyleColor('--grid-frozen-line-color', AFrame.BorderColor));
+      PutRule(P, Rect(0, bottom - w, M.ClientW, bottom), True, line, 0, 0, 0);
+    end;
+  finally
+    P.Bitmap.ClipRect := oldClip;
+  end;
 end;
 
 { ---- #345: the grouping panel and the header menu ------------------------- }
@@ -20014,6 +20405,7 @@ procedure TTyCustomStringGrid.FocusGroupRow(AGroupIndex: Integer);
 var
   isNew: Boolean;
   pos: Integer;
+  pinned: TTyGridPinnedRow;
 begin
   EnsureOrder;
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
@@ -20028,7 +20420,11 @@ begin
   SetLength(FSelRects, 0);
   AnchorSelection;
   pos := GroupHeadingPos(AGroupIndex);
-  if (pos >= 0) and not FSuppressScrollIntoView then ScrollPosIntoView(pos);
+  { #355: a heading pinned in its place is on screen -- not scrolled to; one the next heading
+    has pushed up (under an outer one) is }
+  if (pos >= 0) and not FSuppressScrollIntoView
+     and not (PinnedRowOf(pos, pinned) and not pinned.Pushed) then
+    ScrollPosIntoView(pos);
   Invalidate;
   if isNew then FocusedGroupChanged;
 end;
@@ -20180,6 +20576,7 @@ begin
   M := GridMetrics;
   body := TyGridPaneRect(M, gpBody);
   r := TyGridRowRect(APos, M);
+  body.Top := RowViewTop(APos, M);        { #355: below the pinned group rows }
   if r.Top < body.Top then
     SetScrollY(FScrollY - (body.Top - r.Top))
   else if r.Bottom > body.Bottom then
@@ -20363,9 +20760,14 @@ function TTyCustomStringGrid.GroupToggleRect(APos: Integer): TRect;
 var
   r: TRect;
   box, cy, ind, gi: Integer;
+  pinned: TTyGridPinnedRow;
 begin
   Result := Rect(0, 0, 0, 0);
-  r := TyGridRowRect(APos, GridMetrics);
+  { #355: a pinned heading's mark is on its pinned row }
+  if PinnedRowOf(APos, pinned) then
+    r := Rect(0, pinned.Top, GridMetrics.ClientW, pinned.Top + pinned.Height)
+  else
+    r := TyGridRowRect(APos, GridMetrics);
   if r.Bottom <= r.Top then Exit;
   box := ScaleI(12);
   cy := (r.Top + r.Bottom) div 2;
@@ -24685,20 +25087,27 @@ var
     PutRule(P, Rect(ring.Right - w, ring.Top + w, ring.Right, ring.Bottom - w), False, c, onPx, offPx, ring.Top);
   end;
 
+  procedure FocusRing;
+  begin
+    { #197: the cursor's own ring, for the modes that have no frame of their own to show it by. }
+    w := ScaleI(StyleMetric('--grid-focus-ring-width', 0));
+    if (w <= 0) or not FShowFocusCell or (FCol < 0) or (FRow < 0) then Exit;
+    if FGroupFocused then Exit;     { #346: the group row shows the cursor itself }
+    if (FCol >= Header.Columns.Count) or not (Focused or not FHideSelectionWhenInactive) then Exit;
+    ring := CellVisibleRect(FCol, FRow);
+    if IsRectEmpty(ring) then Exit;
+    c := TyColorToBGRA(StyleColor('--grid-focus-ring-color', AFrame.BorderColor));
+    TyParseLineDash(StyleToken('--grid-focus-ring-style', 'solid'), onPx, offPx);
+    onPx := ScaleI(onPx);
+    offPx := ScaleI(offPx);
+    DrawInPane(P, CellPane(FCol, DataToDisplay(FRow)), M, @DrawRing);
+  end;
+
 begin
   RenderSelectionFrame(P, M, AFrame);
-  { #197: the cursor's own ring, for the modes that have no frame of their own to show it by. }
-  w := ScaleI(StyleMetric('--grid-focus-ring-width', 0));
-  if (w <= 0) or not FShowFocusCell or (FCol < 0) or (FRow < 0) then Exit;
-  if FGroupFocused then Exit;     { #346: the group row shows the cursor itself }
-  if (FCol >= Header.Columns.Count) or not (Focused or not FHideSelectionWhenInactive) then Exit;
-  ring := CellVisibleRect(FCol, FRow);
-  if IsRectEmpty(ring) then Exit;
-  c := TyColorToBGRA(StyleColor('--grid-focus-ring-color', AFrame.BorderColor));
-  TyParseLineDash(StyleToken('--grid-focus-ring-style', 'solid'), onPx, offPx);
-  onPx := ScaleI(onPx);
-  offPx := ScaleI(offPx);
-  DrawInPane(P, CellPane(FCol, DataToDisplay(FRow)), M, @DrawRing);
+  FocusRing;
+  { #355: the pinned group rows lie over everything the rows have drawn }
+  RenderPinnedGroupRows(P, M, AFrame);
 end;
 
 procedure TTyCustomStringGrid.RenderCells(P: TTyPainter; const M: TTyGridMetrics;

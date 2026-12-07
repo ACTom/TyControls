@@ -10585,6 +10585,7 @@ type
     property ShowGroupPanel;
     property GroupSortColumn;
     property ExportGroupRows;
+    property StickyGroupRows;
     property UndoLimit;
     property SortMode;
     property OnFillCells;

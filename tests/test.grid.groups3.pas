@@ -15,6 +15,17 @@ uses
   test.grid.groups, test.grid.groups2;
 
 type
+  { #355: the batch-2 test grid, with the pinned rows' geometry within reach. }
+  TGroup3Grid = class(TGroup2Grid)
+  public
+    { the pinned rows at the scroll position, each as key@top, outer first }
+    function  PinnedText: string;
+    function  PosAtY(Y: Integer): Integer;          { RowPosAt }
+    function  ViewTop(APos: Integer): Integer;      { RowViewTop }
+    function  Scroll: Integer;
+    procedure SetScroll(AValue: Integer);
+  end;
+
   TGroup3HostForm = class(TForm)
   published
     Grid: TTyStringGrid;
@@ -60,6 +71,13 @@ type
     function  NewExportGrid: TGroup2Grid;
     { The strings, each followed by LineEnding (a TStringList's Text). }
     function  Lines(const AItems: array of string): string;
+    { #355: rows 0..19 A, 20..39 B, 40..59 C in column 0, the row number in column 1, x for the
+      first ten of each, y for the others in column 2; grouped by columns 0 and 2, no footer
+      rows, StickyGroupRows on; 400 x 300, no header, 20 px rows. Display positions: A 0, A/x 1,
+      rows 0..9 at 2..11, A/y 12, rows 10..19 at 13..22, B 23, B/x 24, rows 20..29 at 25..34,
+      B/y 35, ... }
+    function  NewStickyGrid: TGroup3Grid;
+    function  PixelsEqual(A, B: TBGRABitmap; const R: TRect): Boolean;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -109,6 +127,26 @@ type
     procedure TestCopyCarriesTheGroupRowsItCrosses;
     procedure TestJsonAndUngroupedGridsAreUnchanged;
     procedure TestGroupLinesAreQuotedAndEscaped;
+    { --- #355: sticky group rows --- }
+    procedure TestStickyGroupRowsStreams;
+    procedure TestTheTopRowsGroupsArePinned;
+    procedure TestTheNextHeadingPushesThemUp;
+    procedure TestAFooterBelongsToItsGroup;
+    procedure TestAFrozenHeadingIsNotPinnedAgain;
+    procedure TestThePinnedRowsSitUnderTheHeaderStack;
+    procedure TestAPinnedRowIsHitAsItsGroupRow;
+    procedure TestAClickOnAPinnedRowFocusesItsGroup;
+    procedure TestAPinnedRowToggles;
+    procedure TestADoubleClickOnAPinnedRowToggles;
+    procedure TestTheCursorIsNeverLeftUnderThePinnedRows;
+    procedure TestAFocusedPinnedRowTogglesWithTheKeys;
+    procedure TestAPinnedRowTogglesRightToLeft;
+    procedure TestAPinnedRowIsDrawnLikeItsRow;
+    procedure TestThePinnedRowsHaveTheFrozenEdge;
+    procedure TestTheFastScrollKeepsThePinnedRows;
+    procedure TestAFocusedPinnedRowWearsTheCursor;
+    procedure TestAShortBodyBringsTheRowInAsFarAsItCan;
+    procedure TestAPushedPinnedRowIsBroughtInFull;
   end;
 
 implementation
@@ -1178,6 +1216,495 @@ begin
   AssertTrue('quoted in the CSV', Pos(LineEnding + '"<A>, 3",' + LineEnding,
     G.SaveToCSVText) > 0);
   AssertTrue('escaped in the HTML', Pos('<td>&lt;A&gt;, 3</td>', G.SaveToHTMLText) > 0);
+end;
+
+{ ==== #355: sticky group rows ==== }
+
+{ ---- TGroup3Grid ---- }
+
+function TGroup3Grid.PinnedText: string;
+var
+  pinned: TTyGridPinnedRows;
+  i: Integer;
+begin
+  Result := '';
+  pinned := PinnedGroupRows(GridMetrics);
+  for i := 0 to High(pinned) do
+  begin
+    if Result <> '' then Result := Result + ' ';
+    Result := Result + GroupInfo(pinned[i].Group).Key + '@' + IntToStr(pinned[i].Top);
+  end;
+end;
+
+function TGroup3Grid.PosAtY(Y: Integer): Integer;
+begin
+  Result := RowPosAt(Y, GridMetrics);
+end;
+
+function TGroup3Grid.ViewTop(APos: Integer): Integer;
+begin
+  Result := RowViewTop(APos, GridMetrics);
+end;
+
+function TGroup3Grid.Scroll: Integer;
+begin
+  Result := ScrollY;
+end;
+
+procedure TGroup3Grid.SetScroll(AValue: Integer);
+begin
+  ScrollY := AValue;
+end;
+
+{ ---- the fixture's sticky grid ---- }
+
+function TTyGridGroups3Test.NewStickyGrid: TGroup3Grid;
+var
+  i: Integer;
+  c: TTyColumn;
+begin
+  Result := TGroup3Grid.Create(FForm);
+  Result.Parent := FForm;
+  Result.Controller := FCtl;
+  Result.Font.PixelsPerInch := 96;
+  Result.SetBounds(0, 0, 400, 300);
+  for i := 0 to 3 do
+  begin
+    c := Result.Header.Columns.Add as TTyColumn;
+    c.Width := 80;
+  end;
+  Result.Header.Options := Result.Header.Options - [hoVisible];
+  Result.DefaultRowHeight := 20;
+  Result.GridLines := False;
+  Result.RowCount := 60;
+  for i := 0 to 59 do
+  begin
+    if i < 20 then Result.Cells[0, i] := 'A'
+    else if i < 40 then Result.Cells[0, i] := 'B'
+    else Result.Cells[0, i] := 'C';
+    Result.Cells[1, i] := IntToStr(i);
+    if i mod 20 < 10 then Result.Cells[2, i] := 'x' else Result.Cells[2, i] := 'y';
+  end;
+  Result.GroupFooters := gfNone;
+  Result.GroupByColumns([0, 2]);
+  Result.StickyGroupRows := True;
+end;
+
+function TTyGridGroups3Test.PixelsEqual(A, B: TBGRABitmap; const R: TRect): Boolean;
+var
+  x, y: Integer;
+begin
+  Result := False;
+  for y := R.Top to R.Bottom - 1 do
+    for x := R.Left to R.Right - 1 do
+      if A.GetPixel(x, y) <> B.GetPixel(x, y) then Exit;
+  Result := True;
+end;
+
+{ Red if StickyGroupRows is not published, is written at its default (False), or is not read
+  back. }
+procedure TTyGridGroups3Test.TestStickyGroupRowsStreams;
+var
+  Src, Dst: TGroup3HostForm;
+  MS: TMemoryStream;
+  Txt: TStringStream;
+begin
+  Src := TGroup3HostForm.CreateNew(nil);
+  Dst := TGroup3HostForm.CreateNew(nil);
+  MS := TMemoryStream.Create;
+  Txt := TStringStream.Create('');
+  try
+    Src.Name := 'Group3Host6';
+    Src.Grid := TTyStringGrid.Create(Src);
+    Src.Grid.Name := 'Grid';
+    Src.Grid.Parent := Src;
+    AssertFalse('False by default', Src.Grid.StickyGroupRows);
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    ObjectBinaryToText(MS, Txt);
+    AssertEquals('not written at its default', 0, Pos('StickyGroupRows', Txt.DataString));
+    Src.Grid.StickyGroupRows := True;
+    MS.Clear;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    AssertTrue('read back', (Dst.FindComponent('Grid') as TTyStringGrid).StickyGroupRows);
+  finally
+    Txt.Free;
+    MS.Free;
+    Dst.Free;
+    Src.Free;
+  end;
+end;
+
+{ Red if the group rows of the top row are not pinned under the headers, one per level, while
+  its rows are in view -- or if a heading still on screen where it would be pinned is pinned
+  over itself. Off, nothing is pinned. }
+procedure TTyGridGroups3Test.TestTheTopRowsGroupsArePinned;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  AssertEquals('at the top: the headings are where they are', '', G.PinnedText);
+  G.SetScroll(100);
+  AssertEquals('A and its x, one per level', 'A@0 x@20', G.PinnedText);
+  G.SetScroll(470);
+  AssertEquals('B and its x', 'B@0 x@20', G.PinnedText);
+  G.SetScroll(460);
+  AssertEquals('B''s heading on screen at the top: nothing pinned', '', G.PinnedText);
+  G.StickyGroupRows := False;
+  G.SetScroll(100);
+  AssertEquals('off: nothing pinned', '', G.PinnedText);
+end;
+
+{ Red if a pinned row stays where it is while the next heading arrives under it (it must be
+  pushed up by it), or if the next heading is not pinned in its place once it has arrived. }
+procedure TTyGridGroups3Test.TestTheNextHeadingPushesThemUp;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.SetScroll(205);         { A/y's heading 35 px from the top: x is pushed up 5 px }
+  AssertEquals('x pushed up', 'A@0 x@15', G.PinnedText);
+  AssertEquals('where they overlap, A (drawn over x) is hit', 0, G.PosAtY(17));
+  AssertEquals('x below A', 1, G.PosAtY(25));
+  G.SetScroll(220);         { A/y's heading exactly where x would be }
+  AssertEquals('y''s own heading there', 'A@0', G.PinnedText);
+  G.SetScroll(225);
+  AssertEquals('y pinned now', 'A@0 y@20', G.PinnedText);
+  G.SetScroll(450);         { B's heading 10 px from the top }
+  AssertEquals('A pushed up by B, y gone behind it', 'A@-10', G.PinnedText);
+end;
+
+{ Red if a footer row is not counted as its group's (the group would leave its pinned place
+  before its footer has scrolled past). }
+procedure TTyGridGroups3Test.TestAFooterBelongsToItsGroup;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupFooters := gfWhenExpanded;
+  { A 0, A/x 20, rows 40..239, x's footer 240..259, A/y 260 }
+  G.SetScroll(225);         { x's footer 35 px down }
+  AssertEquals('x still pinned, pushed by its footer''s end', 'A@0 x@15', G.PinnedText);
+end;
+
+{ Red if a heading in the frozen rows (always on screen) is pinned once more, or if the levels
+  under it are not pinned under the frozen rows. }
+procedure TTyGridGroups3Test.TestAFrozenHeadingIsNotPinnedAgain;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.FixedRows := 1;          { A's heading is frozen }
+  G.SetScroll(100);
+  AssertEquals('only x, under the frozen row', 'x@20', G.PinnedText);
+  AssertEquals('a row of A/x comes in under x alone', 40, G.ViewTop(6));
+end;
+
+{ Red if a body too short for the pinned rows and a row asks for the row to go further down
+  than there is room (it is brought as far into view as it can be). }
+procedure TTyGridGroups3Test.TestAShortBodyBringsTheRowInAsFarAsItCan;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.Height := 50;
+  AssertEquals('room for the row only below 30', 30, G.ViewTop(30));
+end;
+
+{ Red if a click on a pinned row the next heading has pushed up under an outer one leaves it
+  there, mostly hidden (it is brought into view below the outer pinned rows), or if the
+  scroll that brings a group row into view leaves it under them. }
+procedure TTyGridGroups3Test.TestAPushedPinnedRowIsBroughtInFull;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.CollapseGroup(1);          { A/x: its heading alone, 20..40 in the content }
+  G.SetScroll(15);
+  AssertEquals('x pushed up under A by its own end', 'A@0 x@5', G.PinnedText);
+  G.ClickAt(200, 22);          { below A, on what shows of x }
+  AssertEquals('on x', 'x', G.GroupInfo(G.FocusedGroup).Key);
+  AssertEquals('brought in below A', 20, G.RowRectAt(1).Top);
+  AssertEquals('so far and no further', 0, G.Scroll);
+end;
+
+{ Red if the pinned rows do not start under the whole header stack (the grouping panel and the
+  column headers shown), or do not scale with the PPI. }
+procedure TTyGridGroups3Test.TestThePinnedRowsSitUnderTheHeaderStack;
+var
+  G: TGroup3Grid;
+  top: Integer;
+begin
+  G := NewStickyGrid;
+  G.Header.Options := G.Header.Options + [hoVisible];
+  G.ShowGroupPanel := True;
+  top := G.FrozenH;
+  AssertTrue('a header stack', top > 36);
+  G.SetScroll(100);
+  AssertEquals('under the stack', 'A@' + IntToStr(top) + ' x@' + IntToStr(top + 20),
+    G.PinnedText);
+  G := NewStickyGrid;
+  G.Font.PixelsPerInch := 168;
+  G.SetScroll(175);          { five rows of 35 px }
+  AssertEquals('168 PPI', 'A@0 x@35', G.PinnedText);
+end;
+
+{ Red if a point on a pinned row is answered as the row it covers (a cell, or a data row) and
+  not as the group row drawn there. }
+procedure TTyGridGroups3Test.TestAPinnedRowIsHitAsItsGroupRow;
+var
+  G: TGroup3Grid;
+  hit: TTyGridHit;
+begin
+  G := NewStickyGrid;
+  G.SetScroll(600);          { B @0, B/x @20 }
+  AssertEquals('B and x pinned', 'B@0 x@20', G.PinnedText);
+  AssertEquals('slot 0 is B''s heading', 23, G.PosAtY(5));
+  AssertEquals('slot 1 is x''s heading', 24, G.PosAtY(25));
+  AssertEquals('under the stack, the rows as they are', 32, G.PosAtY(45));
+  hit := G.HitAt(200, 25);
+  AssertTrue('no cell under a pinned row', hit.Part = ghpNowhere);
+  G.StickyGroupRows := False;
+  AssertEquals('off: the row under it', 30, G.PosAtY(5));
+end;
+
+{ Red if a click on a pinned row does not put the cursor on its group, or scrolls to the group's
+  heading (it is on screen, pinned). }
+procedure TTyGridGroups3Test.TestAClickOnAPinnedRowFocusesItsGroup;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.SetScroll(600);
+  G.ClickAt(200, 30);
+  AssertTrue('a group focused', G.FocusedGroup >= 0);
+  AssertEquals('x', 'x', G.GroupInfo(G.FocusedGroup).Key);
+  AssertEquals('of B', 1, G.GroupInfo(G.FocusedGroup).Level);
+  AssertFalse('not toggled', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('no scroll', 600, G.Scroll);
+end;
+
+{ Red if the pinned row's expand mark is not where it is drawn (the click lands on the row it
+  covers), or if the group toggled from its pinned row does not stay where it was: its own
+  heading takes the pinned row's place. }
+procedure TTyGridGroups3Test.TestAPinnedRowToggles;
+var
+  G: TGroup3Grid;
+  tg: TRect;
+begin
+  G := NewStickyGrid;
+  G.SetScroll(600);
+  tg := G.ToggleRectAt(24);
+  AssertTrue('the mark on the pinned row', (tg.Top >= 20) and (tg.Bottom <= 40));
+  G.ClickAt((tg.Left + tg.Right) div 2, (tg.Top + tg.Bottom) div 2);
+  AssertTrue('x collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('its heading where the pinned row was', 20, G.RowRectAt(24).Top);
+  AssertEquals('scrolled to it', 460, G.Scroll);
+  AssertEquals('nothing pinned over it', '', G.PinnedText);
+end;
+
+{ Red if a double-click on a pinned row does not toggle its group like any group row's. }
+procedure TTyGridGroups3Test.TestADoubleClickOnAPinnedRowToggles;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.SetScroll(600);
+  G.DoubleClickAt(200, 30);
+  AssertTrue('x collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('its heading where the pinned row was', 20, G.RowRectAt(24).Top);
+end;
+
+{ Red if the keys and code bring a row into view under the pinned rows (hidden by them) rather
+  than below them. }
+procedure TTyGridGroups3Test.TestTheCursorIsNeverLeftUnderThePinnedRows;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.SetScroll(600);
+  AssertEquals('a data row goes under its two group rows', 40, G.ViewTop(30));
+  AssertEquals('a heading of level 1 under one', 20, G.ViewTop(24));
+  AssertEquals('a heading of level 0 under none', 0, G.ViewTop(23));
+  G.Row := 25;               { position 30, under B and x at 600 }
+  AssertEquals('scrolled to below the stack', 560, G.Scroll);
+  AssertEquals('the row just under it', 40, G.RowRectAt(30).Top);
+  G.KeyWith(VK_UP, []);
+  AssertEquals('up: the next row comes in below the stack too', 540, G.Scroll);
+  G.StickyGroupRows := False;
+  AssertEquals('off: nothing to keep out from under', 0, G.ViewTop(30));
+end;
+
+{ Red if the keys that toggle a focused group row do not keep a pinned group's heading where
+  its pinned row was. }
+procedure TTyGridGroups3Test.TestAFocusedPinnedRowTogglesWithTheKeys;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.SetScroll(600);
+  G.ClickAt(200, 30);        { the cursor on the pinned x }
+  G.KeyWith(VK_LEFT, []);
+  AssertTrue('x collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('its heading where the pinned row was', 20, G.RowRectAt(24).Top);
+  G.KeyWith(VK_RIGHT, []);
+  AssertFalse('x expanded again', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('still there', 20, G.RowRectAt(24).Top);
+end;
+
+{ Red if a pinned row's expand mark is not mirrored with the grid (RTL), so the click lands on
+  nothing. }
+procedure TTyGridGroups3Test.TestAPinnedRowTogglesRightToLeft;
+var
+  G: TGroup3Grid;
+  tg: TRect;
+begin
+  G := NewStickyGrid;
+  G.BiDiMode := bdRightToLeft;
+  G.SetScroll(600);
+  tg := G.ToggleRectAt(24);
+  AssertTrue('mirrored: at the right', tg.Left > 300);
+  G.ClickAt((tg.Left + tg.Right) div 2, (tg.Top + tg.Bottom) div 2);
+  AssertTrue('x collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+end;
+
+{ Red if a pinned row is not drawn the way its group row is drawn in that place (background,
+  mark, caption), or lets the rows under it show through. }
+procedure TTyGridGroups3Test.TestAPinnedRowIsDrawnLikeItsRow;
+var
+  G: TGroup3Grid;
+  top, pinned: TBGRABitmap;
+begin
+  FCtl.LoadThemeCss(
+    ':root { --grid-group-footer-rule-width: 0px; --grid-frozen-line-width: 0px; }' +
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridGroupRow { background: rgba(0, 200, 0, 0.5); color: #0000FF; }');
+  G := NewStickyGrid;
+  G.DoubleBuffered := False;
+  top := G.Render;
+  G.SetScroll(100);
+  pinned := G.Render;
+  try
+    AssertTrue('A and x drawn as at the top', PixelsEqual(top, pinned, Rect(0, 0, 400, 40)));
+    AssertTrue('the rows under them do not show through: a row of A shows at the top otherwise',
+      not PixelsEqual(top, pinned, Rect(0, 40, 400, 60)));
+    G.SetScroll(205);        { x pushed 5 px up under A }
+    pinned.Free;
+    pinned := G.Render;
+    AssertTrue('A drawn over x sliding up under it', PixelsEqual(top, pinned, Rect(0, 0, 400, 20)));
+    G.SetScroll(100);
+    G.DoubleBuffered := True;
+    pinned.Free;
+    pinned := G.Render;
+    AssertTrue('double-buffered too', PixelsEqual(top, pinned, Rect(0, 0, 400, 40)));
+  finally
+    top.Free;
+    pinned.Free;
+  end;
+end;
+
+{ Red if the bottom of the pinned rows gets no edge from the theme's frozen-band line, or gets
+  one while nothing is pinned. }
+procedure TTyGridGroups3Test.TestThePinnedRowsHaveTheFrozenEdge;
+var
+  G: TGroup3Grid;
+  B: TBGRABitmap;
+begin
+  FCtl.LoadThemeCss(
+    ':root { --grid-group-footer-rule-width: 0px; --grid-frozen-line-width: 2px;' +
+    ' --grid-frozen-line-color: #FF0000; }' +
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridGroupRow { background: #FFFFFF; color: #000000; }');
+  G := NewStickyGrid;
+  G.DoubleBuffered := False;
+  B := G.Render;
+  try
+    AssertTrue('nothing pinned: no edge', B.GetPixel(200, 39) <> BGRA(255, 0, 0));
+  finally
+    B.Free;
+  end;
+  G.SetScroll(100);
+  B := G.Render;
+  try
+    AssertTrue('the edge under the stack', B.GetPixel(200, 39) = BGRA(255, 0, 0));
+    AssertTrue('two pixels', B.GetPixel(200, 38) = BGRA(255, 0, 0));
+    AssertTrue('not over the next row', B.GetPixel(200, 40) <> BGRA(255, 0, 0));
+  finally
+    B.Free;
+  end;
+end;
+
+{ Red if the scroll's fast path moves the pinned rows with the content (they are drawn again
+  where they stay): the frame it makes must be the one a full repaint makes. }
+procedure TTyGridGroups3Test.TestTheFastScrollKeepsThePinnedRows;
+var
+  G: TGroup3Grid;
+  fast, full: TBGRABitmap;
+  frames: Integer;
+begin
+  G := NewStickyGrid;
+  G.DoubleBuffered := False;
+  G.SetScroll(100);
+  G.Render.Free;
+  frames := G.FastFrames;
+  G.ScrollBy(30);
+  fast := G.Render;
+  try
+    AssertEquals('the fast path was taken', frames + 1, G.FastFrames);
+    G.Forget;
+    full := G.Render;
+    try
+      AssertTrue('down: the same frame', PixelsEqual(fast, full, Rect(0, 0, 400, 300)));
+    finally
+      full.Free;
+    end;
+  finally
+    fast.Free;
+  end;
+  G.ScrollBy(-50);
+  fast := G.Render;
+  try
+    G.Forget;
+    full := G.Render;
+    try
+      AssertTrue('up: the same frame', PixelsEqual(fast, full, Rect(0, 0, 400, 300)));
+    finally
+      full.Free;
+    end;
+  finally
+    fast.Free;
+  end;
+end;
+
+{ Red if the focused group's pinned row is not drawn with the cursor's look. }
+procedure TTyGridGroups3Test.TestAFocusedPinnedRowWearsTheCursor;
+var
+  G: TGroup3Grid;
+  B: TBGRABitmap;
+begin
+  FCtl.LoadThemeCss(
+    ':root { --grid-group-footer-rule-width: 0px; --grid-frozen-line-width: 0px; }' +
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridCell:selected { background: #0000FF; color: #FFFFFF; }' +
+    'TyGridCellSelectedInactive { background: #0000FF; color: #FFFFFF; }' +
+    'TyGridGroupRow { background: #FFFFFF; color: #000000; }');
+  G := NewStickyGrid;
+  G.DoubleBuffered := False;
+  G.SetScroll(600);
+  G.ClickAt(200, 30);
+  B := G.Render;
+  try
+    AssertTrue('the pinned x wears the cursor', B.GetPixel(300, 30) = BGRA(0, 0, 255));
+    AssertTrue('the pinned B does not', B.GetPixel(300, 10) <> BGRA(0, 0, 255));
+  finally
+    B.Free;
+  end;
 end;
 
 initialization
