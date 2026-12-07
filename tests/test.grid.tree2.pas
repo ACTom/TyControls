@@ -44,6 +44,15 @@ type
     procedure LevelFromArray(Sender: TObject; ARow: Integer; var ALevel: Integer);
     function  RedIn(ABmp: TBGRABitmap): Integer;
     function  RedInRect(ABmp: TBGRABitmap; const R: TRect): Integer;
+    { #348: a grid whose tree comes from its key column 2 and parent column 3; column 0 says
+      'n<row>', column 4 is free (values to sort or filter by) }
+    function  MakeKeyTree(const AKeys, AParents: array of string): TTree2Grid;
+    { the data rows in display order, comma separated }
+    function  Shown: string;
+    { every row's NodeParent / NodeLevelOf, in data order }
+    function  Parents: string;
+    function  Levels: string;
+    procedure KeyText(Sender: TObject; ACol, ARow: Integer; var AText: string);
     { A grid of ALevels.Length rows: column 0 says 'n<row>', column 1 holds the level, the
       tree is drawn in column 0 and its levels are read from column 1. }
     function  MakeTree(const ALevels: array of Integer): TTree2Grid;
@@ -75,6 +84,24 @@ type
     procedure TestARootHasNoLineOfItsOwn;
     procedure TestTheLineColourIsTheTreeViewsUnlessSet;
     procedure TestTreeLinesNoneGivesTheOldLook;
+    { T2: a tree from a key column and a parent column (#348) }
+    procedure TestKeysBuildTheTreeFromRowsInAnyOrder;
+    procedure TestAnOrphanAndAnEmptyParentAreRoots;
+    procedure TestASelfParentIsARoot;
+    procedure TestRowsInALoopAreShownAsRoots;
+    procedure TestTwoRowsWithOneKeyTakeChildrenOnTheFirst;
+    procedure TestEditingAKeyOrAParentRebuildsTheTree;
+    procedure TestAFilterShowsAncestorsAndBranchesOfAKeyTree;
+    procedure TestASortKeepsAKeyTreesRowsUnderTheirParents;
+    procedure TestRecursiveExpandAndCollapseReachAKeyTreesSubtree;
+    procedure TestRowZeroCanBeHiddenUnderItsParent;
+    procedure TestAKeyTreesCollapsedFlagFollowsItsRow;
+    procedure TestTheKeyColumnsFollowTheirColumns;
+    procedure TestTheKeyColumnsStream;
+    procedure TestRevealAndKeysWorkInAKeyTree;
+    procedure TestAHundredThousandRowsInRandomOrderBuildFast;
+    procedure TestTheKeysAreTheCellsTextAsTheHostGivesIt;
+    procedure TestSettingTheKeyColumnsOnAShownTreeReordersIt;
   end;
 
 implementation
@@ -835,6 +862,428 @@ begin
   finally
     bmp.Free;
   end;
+end;
+
+{ ---- T2 (#348) ---- }
+
+function TTyGridTree2Test.MakeKeyTree(const AKeys, AParents: array of string): TTree2Grid;
+var
+  i: Integer;
+  c: TTyColumn;
+begin
+  Result := TTree2Grid.Create(FForm);
+  Result.Parent := FForm;
+  Result.Controller := FCtl;
+  Result.Font.PixelsPerInch := 96;
+  Result.DoubleBuffered := False;
+  Result.SetBounds(0, 0, 400, 300);
+  for i := 0 to 4 do
+  begin
+    c := Result.Header.Columns.Add as TTyColumn;
+    c.Width := 70;
+  end;
+  Result.Header.Options := Result.Header.Options - [hoVisible];
+  Result.DefaultRowHeight := 20;
+  Result.RowCount := Length(AKeys);
+  for i := 0 to High(AKeys) do
+  begin
+    Result.Cells[0, i] := 'n' + IntToStr(i);
+    Result.Cells[2, i] := AKeys[i];
+    Result.Cells[3, i] := AParents[i];
+  end;
+  Result.TreeKeyColumn := 2;
+  Result.TreeParentColumn := 3;
+  Result.TreeColumn := 0;
+  FG := Result;
+end;
+
+function TTyGridTree2Test.Shown: string;
+var p: Integer;
+begin
+  Result := '';
+  for p := 0 to FG.DisplayRowCount - 1 do
+  begin
+    if Result <> '' then Result := Result + ',';
+    Result := Result + IntToStr(FG.DisplayRow(p));
+  end;
+end;
+
+function TTyGridTree2Test.Parents: string;
+var r: Integer;
+begin
+  Result := '';
+  for r := 0 to FG.RowCount - 1 do
+  begin
+    if Result <> '' then Result := Result + ',';
+    Result := Result + IntToStr(FG.NodeParent(r));
+  end;
+end;
+
+function TTyGridTree2Test.Levels: string;
+var r: Integer;
+begin
+  Result := '';
+  for r := 0 to FG.RowCount - 1 do
+  begin
+    if Result <> '' then Result := Result + ',';
+    Result := Result + IntToStr(FG.NodeLevelOf(r));
+  end;
+end;
+
+{ Breaks when the key and parent columns are not read (the levels still come from
+  OnGetNodeLevel, here unassigned: every row a root), or the order shown is the data's
+  instead of the forest's pre-order with siblings in data order. }
+procedure TTyGridTree2Test.TestKeysBuildTheTreeFromRowsInAnyOrder;
+begin
+  { rows: 0 C (under B), 1 A (root), 2 B (under A), 3 D (under A), 4 E (under C) }
+  MakeKeyTree(['C', 'A', 'B', 'D', 'E'], ['B', '', 'A', 'A', 'C']);
+  AssertEquals('parents', '2,-1,1,1,0', Parents);
+  AssertEquals('levels', '2,0,1,1,3', Levels);
+  AssertEquals('A, its children B (with C, E under it) and D', '1,2,0,4,3', Shown);
+  AssertEquals('child counts', 2, FG.NodeChildCount(1));
+  AssertTrue('B has a sibling after it', FG.NodeHasNextSibling(2));
+  AssertFalse('D has none', FG.NodeHasNextSibling(3));
+  AssertTrue(FG.NodeHasChildren(0));
+  AssertFalse(FG.NodeHasChildren(4));
+end;
+
+{ Breaks when a row whose parent is empty or names no row is not a root (lost, or hung under
+  some other row). }
+procedure TTyGridTree2Test.TestAnOrphanAndAnEmptyParentAreRoots;
+begin
+  MakeKeyTree(['A', 'B', 'C', 'D'], ['', 'nobody', 'A', '']);
+  AssertEquals('-1,-1,0,-1', Parents);
+  AssertEquals('every row shown', '0,2,1,3', Shown);
+end;
+
+{ Breaks when a row that names itself as its parent is not a root. }
+procedure TTyGridTree2Test.TestASelfParentIsARoot;
+begin
+  MakeKeyTree(['A', 'B', 'C'], ['A', 'A', 'B']);
+  AssertEquals('-1,0,1', Parents);
+  AssertEquals('0,1,2', Levels);
+end;
+
+{ Breaks when a loop of parents hangs the build, loses its rows, or leaves one of them under
+  another: each row in the loop is a root, and what hangs off the loop stays under its row. }
+procedure TTyGridTree2Test.TestRowsInALoopAreShownAsRoots;
+begin
+  { A -> C, B -> A, C -> B: a 3-cycle; D under A; E -> E}
+  MakeKeyTree(['A', 'B', 'C', 'D', 'E'], ['C', 'A', 'B', 'A', 'E']);
+  AssertEquals('the loop broken at every row of it', '-1,-1,-1,0,-1', Parents);
+  AssertEquals('0,0,0,1,0', Levels);
+  AssertEquals('no row lost', 5, FG.DisplayRowCount);
+  AssertEquals('0,3,1,2,4', Shown);
+end;
+
+{ Breaks when children of a key that two rows share attach to the second row. }
+procedure TTyGridTree2Test.TestTwoRowsWithOneKeyTakeChildrenOnTheFirst;
+begin
+  MakeKeyTree(['X', 'Y', 'X', 'Z'], ['', '', 'Y', 'X']);
+  AssertEquals('Z under the first X; the second X under Y', '-1,-1,1,0', Parents);
+  AssertEquals('0,3,1,2', Shown);
+end;
+
+{ Breaks when an edit of a key or parent cell leaves the tree and its order as they were. }
+procedure TTyGridTree2Test.TestEditingAKeyOrAParentRebuildsTheTree;
+begin
+  MakeKeyTree(['A', 'B', 'C'], ['', 'A', 'A']);
+  AssertEquals('0,1,2', Shown);
+  FG.Cells[3, 2] := 'B';                  { C moves under B }
+  AssertEquals('C under B now', 1, FG.NodeParent(2));
+  AssertEquals(2, FG.NodeLevelOf(2));
+  FG.Cells[3, 0] := 'C';                  { A under C: a loop A -> C -> B -> A }
+  AssertEquals('the loop shows each as a root', '-1,-1,-1', Parents);
+  FG.Cells[3, 0] := '';
+  FG.Cells[2, 1] := 'Q';                  { B's key changes: C's parent B names nobody }
+  AssertEquals('-1,0,-1', Parents);
+  AssertEquals('0,1,2', Shown);
+  FG.Cells[3, 1] := '';
+  FG.Cells[3, 0] := 'C';                  { A now under C, which comes after it }
+  AssertEquals('the roots B and C, A under C', '1,2,0', Shown);
+end;
+
+{ Breaks when a filter forgets that a key tree's rows are not in pre-order: the ancestors of a
+  match that come after it in the data are not shown (tfmWithAncestors), or the descendants of
+  a match that come before it (tfmFullBranch). }
+procedure TTyGridTree2Test.TestAFilterShowsAncestorsAndBranchesOfAKeyTree;
+begin
+  { every row before its parent in the data: 0 K (under L), 1 L (under M), 2 M (under R),
+    3 R (a root), 4 S (a root) }
+  MakeKeyTree(['K', 'L', 'M', 'R', 'S'], ['L', 'M', 'R', '', '']);
+  FG.Cells[4, 0] := 'hit';
+  FG.SetColumnFilter(4, 'hit');
+  AssertEquals('the match and every ancestor, in tree order', '3,2,1,0', Shown);
+  FG.TreeFilterMode := tfmMatchOnly;
+  AssertEquals('0', Shown);
+  FG.TreeFilterMode := tfmWithAncestors;
+  FG.SetColumnFilter(4, '');
+  FG.Cells[4, 0] := '';
+  FG.Cells[4, 2] := 'hit';
+  FG.SetColumnFilter(4, 'hit');
+  AssertEquals('M and its root', '3,2', Shown);
+  FG.TreeFilterMode := tfmFullBranch;
+  AssertEquals('and its whole branch, which comes before it in the data', '3,2,1,0', Shown);
+end;
+
+{ Breaks when a sort of a key tree takes rows away from under their parents. }
+procedure TTyGridTree2Test.TestASortKeepsAKeyTreesRowsUnderTheirParents;
+var
+  p, r, q: Integer;
+  seen: string;
+begin
+  MakeKeyTree(['C', 'A', 'B', 'D', 'E', 'F'], ['B', '', 'A', 'A', 'C', '']);
+  FG.Cells[4, 0] := '3'; FG.Cells[4, 1] := '9'; FG.Cells[4, 2] := '5';
+  FG.Cells[4, 3] := '1'; FG.Cells[4, 4] := '7'; FG.Cells[4, 5] := '2';
+  FG.SortKind := gskNumber;
+  FG.SortByColumn(4, sdAscending);
+  AssertEquals('F (2) before A (9); under A, D (1) before B (5)', '5,1,3,2,0,4', Shown);
+  { every row's parent is shown before it }
+  seen := ',';
+  for p := 0 to FG.DisplayRowCount - 1 do
+  begin
+    r := FG.DisplayRow(p);
+    q := FG.NodeParent(r);
+    if q >= 0 then
+      AssertTrue(Format('row %d after its parent %d', [r, q]), Pos(',' + IntToStr(q) + ',', seen) > 0);
+    seen := seen + IntToStr(r) + ',';
+  end;
+end;
+
+{ Breaks when ExpandNode / CollapseNode with ARecursive take the rows after the node in the
+  data for its subtree -- a key tree's subtree is anywhere in the data. }
+procedure TTyGridTree2Test.TestRecursiveExpandAndCollapseReachAKeyTreesSubtree;
+begin
+  { 0 C (under B), 1 A, 2 B (under A), 3 E (under C), 4 Z (root), 5 Y (under Z) }
+  MakeKeyTree(['C', 'A', 'B', 'E', 'Z', 'Y'], ['B', '', 'A', 'C', '', 'Z']);
+  FG.CollapseNode(1, True);
+  AssertTrue('A', FG.NodeCollapsed(1));
+  AssertTrue('B, after A in the data', FG.NodeCollapsed(2));
+  AssertTrue('C, before A in the data', FG.NodeCollapsed(0));
+  AssertFalse('Z is not under A', FG.NodeCollapsed(4));
+  AssertEquals('1,4,5', Shown);
+  FG.ExpandNode(1, True);
+  AssertFalse(FG.NodeCollapsed(1));
+  AssertFalse(FG.NodeCollapsed(2));
+  AssertFalse(FG.NodeCollapsed(0));
+  AssertEquals('1,2,0,3,4,5', Shown);
+end;
+
+{ Breaks when RowCollapsedByTree takes row 0 for a root (it is one only when the rows are in
+  tree order). }
+procedure TTyGridTree2Test.TestRowZeroCanBeHiddenUnderItsParent;
+begin
+  MakeKeyTree(['C', 'A'], ['A', '']);
+  FG.ToggleNode(1);
+  AssertTrue('row 0 is under the collapsed A', FG.RowCollapsedByTree(0));
+  AssertEquals('1', Shown);
+end;
+
+{ Breaks when a key tree's collapsed flag stays on its row number instead of its row when
+  rows come and go. }
+procedure TTyGridTree2Test.TestAKeyTreesCollapsedFlagFollowsItsRow;
+begin
+  MakeKeyTree(['C', 'A', 'B'], ['B', '', 'A']);
+  FG.ToggleNode(2);
+  AssertTrue(FG.NodeCollapsed(2));
+  FG.InsertRow(0);
+  AssertTrue('B is row 3 now, still collapsed', FG.NodeCollapsed(3));
+  AssertEquals('n2', FG.Cells[0, 3]);
+  AssertEquals('the new row is a root; C stays hidden', '0,2,3', Shown);
+end;
+
+{ Breaks when a column inserted or deleted in front of the key or parent column leaves them
+  naming the wrong column. }
+procedure TTyGridTree2Test.TestTheKeyColumnsFollowTheirColumns;
+begin
+  MakeKeyTree(['C', 'A'], ['A', '']);
+  { levels the other way round, for when the keys no longer make the tree }
+  FG.Cells[1, 0] := '0';
+  FG.Cells[1, 1] := '1';
+  FG.OnGetNodeLevel := @LevelFromCell;
+  AssertEquals('the keys make the tree, not OnGetNodeLevel', -1, FG.NodeParent(1));
+  FG.InsertColumn(1);
+  AssertEquals(3, FG.TreeKeyColumn);
+  AssertEquals(4, FG.TreeParentColumn);
+  AssertEquals('still a tree', 1, FG.NodeParent(0));
+  FG.DeleteColumn(3);
+  AssertEquals('the key column went', -1, FG.TreeKeyColumn);
+  AssertEquals(3, FG.TreeParentColumn);
+  FG.Cells[1, 0] := '0';
+  FG.Cells[1, 1] := '1';
+  AssertEquals('no tree from keys now: OnGetNodeLevel''s', 0, FG.NodeParent(1));
+  AssertEquals(-1, FG.NodeParent(0));
+end;
+
+{ Breaks when TreeKeyColumn / TreeParentColumn set on a tree that is shown leave its order as
+  it was. }
+procedure TTyGridTree2Test.TestSettingTheKeyColumnsOnAShownTreeReordersIt;
+begin
+  MakeKeyTree(['C', 'A', 'B'], ['B', '', 'A']);
+  FG.TreeParentColumn := -1;
+  AssertEquals('no tree from keys: every row a root, in data order', '0,1,2', Shown);
+  FG.TreeParentColumn := 3;
+  AssertEquals('A, B under it, C under B', '1,2,0', Shown);
+  FG.TreeKeyColumn := -1;
+  AssertEquals('0,1,2', Shown);
+end;
+
+procedure TTyGridTree2Test.KeyText(Sender: TObject; ACol, ARow: Integer; var AText: string);
+begin
+  { rows 0 C (under A) and 1 A, given by the host }
+  if ACol = 2 then
+    if ARow = 0 then AText := 'C' else AText := 'A';
+  if (ACol = 3) and (ARow = 0) then AText := 'A';
+end;
+
+{ Breaks when the keys are read from the stored cells only, not as the grid reads a cell's
+  text (OnGetCellText first, as a filter and a sort read it). }
+procedure TTyGridTree2Test.TestTheKeysAreTheCellsTextAsTheHostGivesIt;
+begin
+  MakeKeyTree(['', ''], ['', '']);
+  FG.OnGetCellText := @KeyText;
+  FG.TreeChanged;
+  AssertEquals('C under A', 1, FG.NodeParent(0));
+  AssertEquals('1,0', Shown);
+end;
+
+{ Breaks when TreeKeyColumn / TreeParentColumn do not stream, or stream their default. }
+procedure TTyGridTree2Test.TestTheKeyColumnsStream;
+var
+  ms: TMemoryStream;
+  src, dst: TTreeHostForm;
+  txt: TStringStream;
+begin
+  ms := TMemoryStream.Create;
+  txt := TStringStream.Create('');
+  src := TTreeHostForm.CreateNew(nil);
+  dst := TTreeHostForm.CreateNew(nil);
+  try
+    src.Name := 'TreeHost1';
+    src.Grid := TTyStringGrid.Create(src);
+    src.Grid.Name := 'Grid';
+    src.Grid.Parent := src;
+    AssertEquals(-1, src.Grid.TreeKeyColumn);
+    AssertEquals(-1, src.Grid.TreeParentColumn);
+    ms.WriteComponent(src);
+    ms.Position := 0;
+    ObjectBinaryToText(ms, txt);
+    AssertEquals('the default is not written', 0, Pos('TreeKeyColumn', txt.DataString));
+    AssertEquals(0, Pos('TreeParentColumn', txt.DataString));
+    src.Grid.TreeKeyColumn := 2;
+    src.Grid.TreeParentColumn := 3;
+    ms.Clear;
+    ms.WriteComponent(src);
+    ms.Position := 0;
+    ms.ReadComponent(dst);
+    AssertEquals('round trip', 2, dst.Grid.TreeKeyColumn);
+    AssertEquals(3, dst.Grid.TreeParentColumn);
+  finally
+    dst.Free;
+    src.Free;
+    txt.Free;
+    ms.Free;
+  end;
+end;
+
+{ Breaks when the cursor set on a hidden row of a key tree does not open its ancestors, or
+  Alt+Left does not go to the parent. }
+procedure TTyGridTree2Test.TestRevealAndKeysWorkInAKeyTree;
+begin
+  MakeKeyTree(['C', 'A', 'B'], ['B', '', 'A']);
+  FG.ReadOnly := True;
+  FG.Row := 1;
+  FG.CollapseNode(1, True);
+  AssertEquals('1', Shown);
+  FG.Row := 0;
+  AssertEquals('C''s ancestors opened', '1,2,0', Shown);
+  FG.Col := 0;
+  FG.PressKey(VK_LEFT, [ssAlt]);
+  AssertEquals('Alt+Left on a leaf: its parent', 2, FG.Row);
+end;
+
+{ Breaks when building a key tree is not about linear: a hundred thousand rows in random order,
+  with loops, self-parents, duplicate and empty keys among them, are built and shown, every
+  row, in well under a second. The time is written to the output. }
+procedure TTyGridTree2Test.TestAHundredThousandRowsInRandomOrderBuildFast;
+const
+  N = 100000;
+var
+  perm, parentOf: array of Integer;
+  i, j, cnt: Integer;
+  t50, t100: QWord;
+  c: TTyColumn;
+
+  { ACount rows: node k in row perm[k], the rows shuffled }
+  function Build(ACount: Integer): QWord;
+  var k, t: Integer;
+  begin
+    SetLength(perm, ACount);
+    for k := 0 to ACount - 1 do perm[k] := k;
+    for k := ACount - 1 downto 1 do
+    begin
+      j := Random(k + 1);
+      t := perm[k]; perm[k] := perm[j]; perm[j] := t;
+    end;
+    FreeAndNil(FG);
+    FG := TTree2Grid.Create(FForm);
+    FG.Parent := FForm;
+    FG.Controller := FCtl;
+    FG.SetBounds(0, 0, 400, 300);
+    FG.UndoLimit := 0;
+    for k := 0 to 3 do
+    begin
+      c := FG.Header.Columns.Add as TTyColumn;
+      c.Width := 80;
+    end;
+    FG.RowCount := ACount;
+    { row perm[i] holds node i; node i's parent is node parentOf[i] (-1 for a root) }
+    for k := 0 to ACount - 1 do
+    begin
+      FG.Cells[0, perm[k]] := 'n' + IntToStr(k);
+      FG.Cells[1, perm[k]] := 'k' + IntToStr(k);
+      if parentOf[k] >= 0 then FG.Cells[2, perm[k]] := 'k' + IntToStr(parentOf[k]);
+    end;
+    { trouble: loops of three, self-parents, a key two rows share, empty keys }
+    for k := 0 to 49 do
+    begin
+      j := 100 + k * 997;
+      FG.Cells[2, perm[j]] := 'k' + IntToStr(j + 2);
+      FG.Cells[2, perm[j + 1]] := 'k' + IntToStr(j);
+      FG.Cells[2, perm[j + 2]] := 'k' + IntToStr(j + 1);
+      FG.Cells[2, perm[j + 500]] := 'k' + IntToStr(j + 500);
+      FG.Cells[1, perm[j + 600]] := 'k' + IntToStr(j + 601);
+      FG.Cells[1, perm[j + 700]] := '';
+    end;
+    FG.TreeKeyColumn := 1;
+    FG.TreeParentColumn := 2;
+    FG.TreeColumn := 0;
+    { setting them built it once already; three builds more, timed }
+    Result := GetTickCount64;
+    for k := 1 to 3 do
+    begin
+      FG.TreeChanged;
+      cnt := FG.DisplayRowCount;
+    end;
+    Result := (GetTickCount64 - Result) div 3;
+    AssertEquals(Format('%d rows: every one shown', [ACount]), ACount, cnt);
+  end;
+
+begin
+  RandSeed := 348;
+  SetLength(parentOf, N);
+  for i := 0 to N - 1 do
+    if (i = 0) or (Random(100) = 0) then parentOf[i] := -1
+    else parentOf[i] := Random(i);       { an earlier node: a tree, about log n deep }
+  { and a chain four thousand deep, clear of the trouble above }
+  for i := 60000 to 63999 do parentOf[i] := i - 1;
+  t100 := Build(N);
+  AssertEquals('the chain''s last node is 4000 levels below its first''s parent', 4000,
+    FG.NodeLevelOf(perm[63999]) - FG.NodeLevelOf(perm[59999]));
+  t50 := Build(N div 2);
+  WriteLn(Format('[#348] key tree build: 100000 rows %d ms, 50000 rows %d ms', [t100, t50]));
+  AssertTrue(Format('100000 rows in %d ms', [t100]), t100 < 1000);
+  AssertTrue(Format('roughly linear: %d ms against %d ms', [t100, t50]), t100 <= 5 * t50 + 100);
 end;
 
 initialization

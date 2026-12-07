@@ -60,6 +60,7 @@ end;
 | `TreeColumn` / `TreeIndent` | 画成树的那一列(默认 -1,不画)和每级缩进(默认 16)。只有 `TTyStringGrid` 有。见下面《树形列》 |
 | `TreeFilterMode` | 有树形列时筛选显示哪些行,默认 `tfmWithAncestors`(连同祖先)。见下面《树形列》 |
 | `TreeLines` / `TreeExpander` / `ShowTreeButtons` / `ShowTreeRoot` | 树形列的连线、展开符号、要不要展开符号、根层要不要展开符号。都是 `--grid-tree-*` 令牌的视图,窗体里只存 `StyleOverride`。见下面《树线和展开符号》 |
+| `TreeKeyColumn` / `TreeParentColumn` | 编号列和父编号列(默认 -1)。两个都设了,表格按它们建树,行可以是任意顺序。见下面《编号列和父编号列》 |
 | `ShowFilterButtons` | 列头上显示筛选漏斗,点开是带搜索框与逐值计数的下拉 |
 | `MinEditorWidth` | 编辑器的最小宽度(逻辑像素)。0 = 完全跟着格走。设大于 0 后,窄列上的编辑器会向右加宽到这个宽度 —— 加宽的是**编辑器**,列宽一点没动,也不会越过网格右缘 |
 | `SelectionMode` | `gsmCell`(默认)/ `gsmRow` / `gsmColumn` |
@@ -466,7 +467,7 @@ Grid.InvalidateRange(Rect(c1, r1, c2, r2));    // 一块,四个数都算在内,�
 ## 树形列
 
 `TTyStringGrid` 可以把一列画成树:每行按层级缩进,有孩子的行前面画展开符号,折叠的节点藏起它下面的行。
-树不存在表格里,每一行是第几级由宿主在 `OnGetNodeLevel` 里回答。
+树不存在表格里,每一行是第几级由宿主在 `OnGetNodeLevel` 里回答;数据带编号和父编号的,也可以交给表格按这两列建树(见下面《编号列和父编号列》)。
 
 ```pascal
 Grid.TreeColumn := 0;
@@ -489,6 +490,29 @@ end;
 - 没接 `OnGetHasChildren` 时,下面紧跟着更深一级的行就是有孩子,不用接这个事件也有展开符号。
   接了它就全听它的,`AHas` 进来是 `False`。还没加载孩子的节点可以在这里答 `True`。
 
+### 编号列和父编号列
+
+数据常常是一行一条记录,带自己的编号和父记录的编号,顺序也不定。这时不用写 `OnGetNodeLevel`:
+设 `TreeKeyColumn`(编号在哪一列)和 `TreeParentColumn`(父编号在哪一列),表格自己按这两列的值找出每一行的父行和层级,
+按树的顺序显示。行在数据里是什么顺序都行。
+
+```pascal
+Grid.TreeColumn := 1;           // 名称列画成树
+Grid.TreeKeyColumn := 0;        // 编号
+Grid.TreeParentColumn := 2;     // 父编号
+```
+
+- 比的是格子的文字(和筛选、排序读的一样,先问 `OnGetCellText`),原样比,区分大小写,不去空格。
+- 父编号为空、找不到对应的行、或者就是自己的编号,这一行是根。
+- 父子成环(A 的父是 B,B 的父是 A)时,环上的每一行都当作根显示,一行也不丢;挂在环上某一行下面的行照样在它下面。
+- 两行编号相同时,孩子挂到数据里靠前的那一行下面。编号为空的行不能当谁的父行。
+- 两个都设了才按编号建树,只设一个时照旧用 `OnGetNodeLevel`。
+- 显示顺序是这片森林的先序:一行,然后它的整棵子树;同一个父行的孩子按数据顺序,排序时按排序键排(见下面《排序和筛选》)。
+- 改了编号或父编号所在列的格子、增删行、搬行,树会重读、重排。折叠状态记在行上,跟着行走。
+  增删列时这两个属性跟着各自的列走,删掉的那一列就变回 -1。
+- 节点查询(`NodeParent`、`NodeChildCount`、`NodeHasNextSibling`……)、筛选、折叠、按键都照常。`NodeHasNextSibling` 问的是数据顺序里后面还有没有同一个父行的行。
+- 十万行、顺序打乱的数据,建树和排出显示顺序在本机约 0.4 秒,和行数大致成正比。
+
 ### 属性和事件
 
 | 成员 | 类型 / 取值 | 默认 | 说明 |
@@ -500,6 +524,7 @@ end;
 | `TreeExpander` | `teTheme` / `teChevron` / `tePlusMinus` | `teTheme` | 展开符号 |
 | `ShowTreeButtons` | `Boolean` | `True` | 画不画展开符号 |
 | `ShowTreeRoot` | `Boolean` | `True` | 根层画不画展开符号、占不占缩进 |
+| `TreeKeyColumn` / `TreeParentColumn` | `Integer` | `-1` | 编号列和父编号列。两个都设了就按它们建树,见上面《编号列和父编号列》 |
 | `OnGetNodeLevel` | `(Sender: TObject; ARow: Integer; var ALevel: Integer)` | | 这一行的层级 |
 | `OnGetHasChildren` | `(Sender: TObject; ARow: Integer; var AHas: Boolean)` | | 这一行有没有孩子。可以不接 |
 | `OnNodeExpanding` / `OnNodeCollapsing` | `(Sender: TObject; ARow: Integer; var AAllow: Boolean)` | | 节点要展开 / 折叠了。`AAllow := False` 不让 |

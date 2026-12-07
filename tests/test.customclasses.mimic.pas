@@ -10571,6 +10571,8 @@ type
     property TreeExpander;
     property ShowTreeButtons;
     property ShowTreeRoot;
+    property TreeKeyColumn;
+    property TreeParentColumn;
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;

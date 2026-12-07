@@ -903,6 +903,11 @@ type
     FTreeParents:      array of Integer;
     FTreeChildCounts:  array of Integer;
     FTreeNextSibling:  array of Boolean;
+    { #348: a tree from a key and a parent column (TreeFromKeys) has its rows in any order:
+      FTreePre lists them in the tree's pre-order (a row, then its subtree) and FTreePrePos is
+      its inverse. Both empty when the rows are in pre-order themselves (OnGetNodeLevel). }
+    FTreePre:          array of Integer;
+    FTreePrePos:       array of Integer;
     { 隔行底色。按**显示行号**取,不是数据行号 —— 否则排序筛选之后条纹会跟着
       数据行乱跳,看起来像随机涂色。 }
     FAlternateRows:    Boolean;
@@ -1701,6 +1706,19 @@ type
     { The tree index is stale: the next question rebuilds it. Cheap; call it freely. }
     procedure DropTreeIndex;
     procedure EnsureTreeIndex;
+    { #348. True when the tree is built from a key and a parent column instead of
+      OnGetNodeLevel; TreeKeyText gives a row's key (AParent False) or its parent's key. The
+      base grid has no such columns. }
+    function  TreeFromKeys: Boolean; virtual;
+    function  TreeKeyText(ARow: Integer; AParent: Boolean): string; virtual;
+    { #348. The index from the keys: a row's parent is the first row whose key is its parent
+      text (none, or itself: a root); a row in a loop of parents is a root; levels and the
+      pre-order follow, siblings in data order. About linear in the rows. }
+    procedure BuildTreeIndexFromKeys;
+    { #348. The row at position APos of the tree's pre-order, and the position of row ARow:
+      the data order itself when the rows are in tree order (OnGetNodeLevel). }
+    function  TreePreRow(APos: Integer): Integer;
+    function  TreePrePos(ARow: Integer): Integer;
     { #280. The indent slot a row's mark and own line sit in: its level, one less under
       --grid-tree-root: 0, where a root (-1) has neither mark nor slot. }
     function  TreeSlotLevel(ARow: Integer): Integer;
@@ -2708,6 +2726,9 @@ type
     FTreeShownFor:     Cardinal;
     FTreeLastShown:    array of Integer;
     FTreeFilterMode: TTyGridTreeFilterMode;
+    { #348: the tree from an ID column and a parent ID column, -1 = not used }
+    FTreeKeyColumn:    Integer;
+    FTreeParentColumn: Integer;
     { #279: the nodes one call changed, told after the order is rebuilt once for all }
     FOnNodeExpanding:  TTyGridNodeAllowEvent;
     FOnNodeCollapsing: TTyGridNodeAllowEvent;
@@ -2845,6 +2866,10 @@ type
     { #347: a 1/0 token as a Boolean view: written into StyleOverride, or taken out of it when
       the value is the one the theme gives without it }
     procedure SetTreeSwitchToken(const AName: string; AValue: Boolean);
+    procedure SetTreeKeyColumn(AValue: Integer);
+    procedure SetTreeParentColumn(AValue: Integer);
+    { #348: the key or the parent column changed -- the tree is read again and reordered }
+    procedure TreeKeysChanged;
     function  AnyAncestorCollapsed(const AOpen: array of Integer;
       ALevel: Integer): Boolean;
     function  GetGroupCol: Integer;
@@ -3319,6 +3344,9 @@ type
       rebuilt }
     procedure EnsureTreeShown;
     function  TreeLineContinues(ANode, APos: Integer): Boolean; override;
+    { #348: TreeKeyColumn and TreeParentColumn are both set; the texts are the cells' }
+    function  TreeFromKeys: Boolean; override;
+    function  TreeKeyText(ARow: Integer; AParent: Boolean): string; override;
     procedure HandleAttrChanging(const AKey: string);
     function  SnapshotAttr(const AKey: string): TTyGridAttrSnapshot;
     procedure RestoreAttr(const AKey: string; const ASnap: TTyGridAttrSnapshot);
@@ -4096,6 +4124,14 @@ type
       stored False default True;
     property ShowTreeRoot: Boolean read GetShowTreeRoot write SetShowTreeRoot stored False
       default True;
+    { #348. A tree from the data: with both set (and TreeColumn), each row's parent is the
+      first row whose text in TreeKeyColumn equals its text in TreeParentColumn, the rows may
+      come in any order, and the grid shows them in tree order itself; OnGetNodeLevel is not
+      asked. A row whose parent text is empty, names no row or names itself is a root, and so
+      is every row of a loop of parents. Editing a cell of either column reads the tree again. }
+    property TreeKeyColumn: Integer read FTreeKeyColumn write SetTreeKeyColumn default -1;
+    property TreeParentColumn: Integer read FTreeParentColumn write SetTreeParentColumn
+      default -1;
     { 列头下面一条**内嵌筛选行**:每列一个输入位,打进去就按那一列筛。
       支持 `>100` `<=5` `<>x` `a..b`,`;` 分隔的多个条件之间是 OR。
       它是自己一条带,不是数据行 —— 行数、寻址、导出都不受影响。 }
@@ -4315,6 +4351,8 @@ type
     property TreeExpander;
     property ShowTreeButtons;
     property ShowTreeRoot;
+    property TreeKeyColumn;
+    property TreeParentColumn;
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;
@@ -9605,6 +9643,14 @@ begin
     SetLength(FTreeParents, FRowCount);
     SetLength(FTreeChildCounts, FRowCount);
     SetLength(FTreeNextSibling, FRowCount);
+    if TreeFromKeys then
+    begin
+      BuildTreeIndexFromKeys;                  { #348 }
+      FTreeIdxValid := True;
+      Exit;
+    end;
+    SetLength(FTreePre, 0);                    { the rows are in pre-order themselves }
+    SetLength(FTreePrePos, 0);
     SetLength(last, 16);
     depth := 0;
     prev := -1;
@@ -9638,6 +9684,175 @@ begin
   finally
     FTreeIdxBuilding := False;
   end;
+end;
+
+function TTyCustomGrid.TreeFromKeys: Boolean;
+begin
+  Result := False;
+end;
+
+function TTyCustomGrid.TreeKeyText(ARow: Integer; AParent: Boolean): string;
+begin
+  Result := '';
+end;
+
+{$push}{$Q-}{$R-}
+{ FNV-1a over the bytes of AText: the key table's hash }
+function TyGridKeyHash(const AText: string): LongWord;
+var
+  k: Integer;
+begin
+  Result := 2166136261;
+  for k := 1 to Length(AText) do
+    Result := (Result xor Ord(AText[k])) * 16777619;
+end;
+{$pop}
+
+procedure TTyCustomGrid.BuildTreeIndexFromKeys;
+var
+  n, i, j, p, d, len, mask, sp, pos, cur: Integer;
+  h: LongWord;
+  keys, pars: array of string;
+  { open addressing: 1 + the first row with a key, 0 for an empty slot }
+  table: array of Integer;
+  { 0 not yet walked, 1 on the walk under way, 2 settled }
+  state, path, pathAt: array of Integer;
+  firstKid, lastKid, nextSib, stack: array of Integer;
+
+  function RowOfKey(const AKey: string): Integer;
+  var s: LongWord;
+  begin
+    s := TyGridKeyHash(AKey) and LongWord(mask);
+    while table[s] <> 0 do
+    begin
+      if keys[table[s] - 1] = AKey then Exit(table[s] - 1);
+      s := (s + 1) and LongWord(mask);
+    end;
+    Result := -1;
+  end;
+
+begin
+  n := FRowCount;
+  SetLength(keys, n);
+  SetLength(pars, n);
+  for i := 0 to n - 1 do
+  begin
+    keys[i] := TreeKeyText(i, False);
+    pars[i] := TreeKeyText(i, True);
+  end;
+  { the key table, at most half full; a key two rows share names the first of them }
+  len := 16;
+  while len < 2 * n do len := len * 2;
+  mask := len - 1;
+  SetLength(table, len);
+  for i := 0 to len - 1 do table[i] := 0;
+  for i := 0 to n - 1 do
+  begin
+    if keys[i] = '' then Continue;           { an empty key names no row }
+    h := TyGridKeyHash(keys[i]) and LongWord(mask);
+    while (table[h] <> 0) and (keys[table[h] - 1] <> keys[i]) do
+      h := (h + 1) and LongWord(mask);
+    if table[h] = 0 then table[h] := i + 1;
+  end;
+  { each row's parent: the row its parent text names; empty or nobody is a root (and itself
+    is a loop of one, below) }
+  for i := 0 to n - 1 do
+  begin
+    p := -1;
+    if pars[i] <> '' then p := RowOfKey(pars[i]);
+    FTreeParents[i] := p;
+    FTreeChildCounts[i] := 0;
+    FTreeNextSibling[i] := False;
+  end;
+  { loops: walk up from each row not yet walked; a walk that comes back to a row of its own
+    found a loop, and every row of that loop becomes a root -- shown, not lost }
+  SetLength(state, n);
+  SetLength(path, n);
+  SetLength(pathAt, n);
+  for i := 0 to n - 1 do state[i] := 0;
+  for i := 0 to n - 1 do
+  begin
+    if state[i] <> 0 then Continue;
+    len := 0;
+    j := i;
+    while (j >= 0) and (state[j] = 0) do
+    begin
+      state[j] := 1;
+      path[len] := j;
+      pathAt[j] := len;
+      Inc(len);
+      j := FTreeParents[j];
+    end;
+    if (j >= 0) and (state[j] = 1) then
+      for d := pathAt[j] to len - 1 do FTreeParents[path[d]] := -1;
+    for d := 0 to len - 1 do state[path[d]] := 2;
+  end;
+  { children lists in data order (slot p + 1, slot 0 the roots), counts, next siblings }
+  SetLength(firstKid, n + 1);
+  SetLength(lastKid, n + 1);
+  SetLength(nextSib, n);
+  for i := 0 to n do begin firstKid[i] := -1; lastKid[i] := -1; end;
+  for i := 0 to n - 1 do
+  begin
+    nextSib[i] := -1;
+    p := FTreeParents[i];
+    if p >= 0 then Inc(FTreeChildCounts[p]);
+    if lastKid[p + 1] < 0 then
+      firstKid[p + 1] := i
+    else
+    begin
+      nextSib[lastKid[p + 1]] := i;
+      FTreeNextSibling[lastKid[p + 1]] := True;
+    end;
+    lastKid[p + 1] := i;
+  end;
+  { the pre-order walk gives each row its level and its place }
+  SetLength(FTreePre, n);
+  SetLength(FTreePrePos, n);
+  SetLength(stack, 16);
+  pos := 0;
+  sp := 0;
+  cur := firstKid[0];
+  repeat
+    while cur >= 0 do
+    begin
+      p := FTreeParents[cur];
+      if p < 0 then FTreeLevels[cur] := 0 else FTreeLevels[cur] := FTreeLevels[p] + 1;
+      FTreePre[pos] := cur;
+      FTreePrePos[cur] := pos;
+      Inc(pos);
+      if firstKid[cur + 1] >= 0 then
+      begin
+        if sp >= Length(stack) then SetLength(stack, 2 * Length(stack));
+        stack[sp] := nextSib[cur];
+        Inc(sp);
+        cur := firstKid[cur + 1];
+      end
+      else
+        cur := nextSib[cur];
+    end;
+    if sp = 0 then Break;
+    Dec(sp);
+    cur := stack[sp];
+  until False;
+end;
+
+function TTyCustomGrid.TreePreRow(APos: Integer): Integer;
+begin
+  EnsureTreeIndex;
+  if (APos >= 0) and (APos < Length(FTreePre)) then
+    Result := FTreePre[APos]
+  else
+    Result := APos;
+end;
+
+function TTyCustomGrid.TreePrePos(ARow: Integer): Integer;
+begin
+  EnsureTreeIndex;
+  if (ARow >= 0) and (ARow < Length(FTreePrePos)) then
+    Result := FTreePrePos[ARow]
+  else
+    Result := ARow;
 end;
 
 function TTyCustomGrid.NodeParent(ARow: Integer): Integer;
@@ -10838,6 +11053,8 @@ begin
   FFilterChecked.Duplicates := dupIgnore;
   FTreeColumn := -1;        { 默认不画树 }
   FTreeIndent := 16;
+  FTreeKeyColumn := -1;     { #348 }
+  FTreeParentColumn := -1;
   FDefaultCellDisplay := gcdText;
 
   { 一个复用的内联编辑器,盖在被编辑的单元格上。 }
@@ -11872,6 +12089,9 @@ begin
   { #271: a host may keep the levels in the cells: the tree is read again on the next
     question (the order is not rebuilt for an edit, as before). }
   DropTreeIndex;
+  { #348: a key or a parent of a tree from the data moves rows within the tree: so its order }
+  if TreeFromKeys and ((ACol = FTreeKeyColumn) or (ACol = FTreeParentColumn)) then
+    InvalidateOrder;
   Invalidate;
   { #140: written while the user edits it, the cell's new value goes into the editor, as LCL's
     EditorDoSetValue does -- the commit used to write the user's draft over it. }
@@ -13216,7 +13436,7 @@ end;
 
 procedure TTyCustomStringGrid.BuildTreeOrder(const AKeys: TTyGridSortKeys);
 var
-  cnt, i, p, n, cur, sp: Integer;
+  cnt, i, p, n, cur, sp, r: Integer;
   match, hidden, below, above: array of Boolean;
   { children lists in data order, slot p + 1 for parent p (slot 0: the roots) }
   firstKid, lastKid, nextSib: array of Integer;
@@ -13305,18 +13525,21 @@ begin
     if lastKid[p] < 0 then firstKid[p] := i else nextSib[lastKid[p]] := i;
     lastKid[p] := i;
   end;
-  { a descendant matches: children come after their parent, so one pass upwards }
+  { a descendant matches: children come after their parent in the tree's pre-order, so one
+    pass upwards along it (#348: a tree from the data has its rows in any order) }
   if FTreeFilterMode <> tfmMatchOnly then
     for i := cnt - 1 downto 0 do
     begin
-      p := NodeParent(i);
-      if (p >= 0) and (match[i] or below[i]) then below[p] := True;
+      r := TreePreRow(i);
+      p := NodeParent(r);
+      if (p >= 0) and (match[r] or below[r]) then below[p] := True;
     end;
   { an ancestor matches: one pass downwards }
   for i := 0 to cnt - 1 do
   begin
-    p := NodeParent(i);
-    above[i] := (FTreeFilterMode = tfmFullBranch) and (p >= 0)
+    r := TreePreRow(i);
+    p := NodeParent(r);
+    above[r] := (FTreeFilterMode = tfmFullBranch) and (p >= 0)
       and (match[p] or above[p]);
   end;
 
@@ -13454,6 +13677,48 @@ begin
     StyleOverride := TyOverrideWith(StyleOverride, AName, '0');
 end;
 
+procedure TTyCustomStringGrid.SetTreeKeyColumn(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  if FTreeKeyColumn = AValue then Exit;
+  FTreeKeyColumn := AValue;
+  TreeKeysChanged;
+end;
+
+procedure TTyCustomStringGrid.SetTreeParentColumn(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  if FTreeParentColumn = AValue then Exit;
+  FTreeParentColumn := AValue;
+  TreeKeysChanged;
+end;
+
+procedure TTyCustomStringGrid.TreeKeysChanged;
+begin
+  if csLoading in ComponentState then
+  begin
+    DropTreeIndex;          { nothing is shown yet: read when it is }
+    Exit;
+  end;
+  InvalidateOrder;          { the tree's order is a new one }
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.TreeFromKeys: Boolean;
+begin
+  Result := (FTreeKeyColumn >= 0) and (FTreeParentColumn >= 0);
+end;
+
+function TTyCustomStringGrid.TreeKeyText(ARow: Integer; AParent: Boolean): string;
+begin
+  { the cell's text, as a filter and a sort read it (OnGetCellText first) }
+  if AParent then
+    Result := GetCellText(FTreeParentColumn, ARow)
+  else
+    Result := GetCellText(FTreeKeyColumn, ARow);
+end;
+
 procedure TTyCustomStringGrid.EnsureOrder;
 begin
   if FOrderValid and (Length(FRank) = RowCount) then Exit;
@@ -13535,7 +13800,9 @@ var
   p: Integer;
 begin
   Result := False;
-  if (TreeColumn < 0) or (FTreeCollapsedCount = 0) or (ARow <= 0) then Exit;
+  { #348: row 0 is a root only when the rows are in tree order -- in a tree from the data it
+    may be anyone's child }
+  if (TreeColumn < 0) or (FTreeCollapsedCount = 0) or (ARow < 0) then Exit;
   { 只要祖先链上有任何一个是折叠的,这一行就不显示。#271: the chain comes from the tree
     index, not from an upward scan asking the host about every row above. }
   p := NodeParent(ARow);
@@ -13752,13 +14019,14 @@ begin
     SetNodeState(ARow, False);
     if ARecursive then
     begin
-      { the subtree is the rows after ARow that are deeper; asked again each step, since
-        an expanding node may add rows }
+      { the subtree is the rows after ARow in the tree's pre-order that are deeper (#348: the
+        data order, unless the tree is from the data); asked again each step, since an
+        expanding node may add rows }
       lv := NodeLevelOf(ARow);
-      r := ARow + 1;
-      while (r < RowCount) and (NodeLevelOf(r) > lv) do
+      r := TreePrePos(ARow) + 1;
+      while (r < RowCount) and (NodeLevelOf(TreePreRow(r)) > lv) do
       begin
-        SetNodeState(r, False);
+        SetNodeState(TreePreRow(r), False);
         Inc(r);
       end;
     end;
@@ -13778,10 +14046,10 @@ begin
     if ARecursive then
     begin
       lv := NodeLevelOf(ARow);
-      r := ARow + 1;
-      while (r < RowCount) and (NodeLevelOf(r) > lv) do
+      r := TreePrePos(ARow) + 1;                { see ExpandNode }
+      while (r < RowCount) and (NodeLevelOf(TreePreRow(r)) > lv) do
       begin
-        SetNodeState(r, True);
+        SetNodeState(TreePreRow(r), True);
         Inc(r);
       end;
     end;
@@ -16677,6 +16945,13 @@ begin
   i := Moved(TreeColumn);
   if gone then i := -1;
   TreeColumn := i;
+  { #348: the key and the parent column go with their columns too }
+  i := Moved(FTreeKeyColumn);
+  if gone then i := -1;
+  TreeKeyColumn := i;
+  i := Moved(FTreeParentColumn);
+  if gone then i := -1;
+  TreeParentColumn := i;
 
   { 插进一个分组的中间,分组就宽一列;删掉只剩一列的分组,分组就没了。 }
   for i := HeaderGroups.Count - 1 downto 0 do
