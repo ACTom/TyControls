@@ -774,6 +774,200 @@ object MainForm: TMainForm
         OnSelectionChanged = AnyGridSelectionChanged
       end
     end
+    object PgIds: TTyTabSheet
+      Caption = 'Tree from IDs'
+      object LblIdsHint: TTyLabel
+        Left = 8
+        Height = 34
+        Top = 4
+        Width = 1150
+        Align = alTop
+        BorderSpacing.Left = 8
+        BorderSpacing.Top = 4
+        BorderSpacing.Right = 8
+        WordWrap = True
+        Caption = 'TreeKeyColumn = "ID" and TreeParentColumn = "Parent ID" (set in the form) build the tree from rows stored in any order · TreeExpandedLevels = 2 starts the departments collapsed · type another ID into "Parent ID" and the row moves · "Group by site": while grouped the tree column is a plain column; ungroup and the nodes are as they were'
+      end
+      object TbIds1: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 38
+        Width = 1172
+        Align = alTop
+        object LblIdsLines: TTyLabel
+          Left = 8
+          Height = 20
+          Top = 10
+          Width = 76
+          Caption = 'TreeLines:'
+        end
+        object CbIdsLines: TTyComboBox
+          Left = 86
+          Height = 26
+          Top = 6
+          Width = 110
+          Items.Strings = (
+            'tlTheme'
+            'tlNone'
+            'tlGuides'
+            'tlClassic'
+          )
+          ItemIndex = 0
+          OnChange = IdsLookChange
+        end
+        object LblIdsMark: TTyLabel
+          Left = 210
+          Height = 20
+          Top = 10
+          Width = 96
+          Caption = 'TreeExpander:'
+        end
+        object CbIdsMark: TTyComboBox
+          Left = 308
+          Height = 26
+          Top = 6
+          Width = 130
+          Items.Strings = (
+            'teTheme'
+            'teChevron'
+            'tePlusMinus'
+          )
+          ItemIndex = 0
+          OnChange = IdsLookChange
+        end
+        object ChkIdsButtons: TTyCheckBox
+          Left = 454
+          Height = 22
+          Top = 8
+          Width = 150
+          Caption = 'ShowTreeButtons'
+          Checked = True
+          OnChange = IdsLookChange
+        end
+        object ChkIdsRoot: TTyCheckBox
+          Left = 614
+          Height = 22
+          Top = 8
+          Width = 130
+          Caption = 'ShowTreeRoot'
+          Checked = True
+          OnChange = IdsLookChange
+        end
+        object ChkIdsGroup: TTyCheckBox
+          Left = 760
+          Height = 22
+          Top = 8
+          Width = 140
+          Caption = 'Group by site'
+          OnChange = ChkIdsGroupChange
+        end
+      end
+      object TbIds2: TTyPanel
+        Left = 0
+        Height = 40
+        Top = 78
+        Width = 1172
+        Align = alTop
+        object BtnIdsExpand: TTyButton
+          Left = 8
+          Height = 26
+          Top = 6
+          Width = 100
+          Caption = 'Expand all'
+          OnClick = BtnIdsExpandClick
+        end
+        object BtnIdsCollapse: TTyButton
+          Left = 114
+          Height = 26
+          Top = 6
+          Width = 104
+          Caption = 'Collapse all'
+          OnClick = BtnIdsCollapseClick
+        end
+        object BtnIdsStart: TTyButton
+          Left = 224
+          Height = 26
+          Top = 6
+          Width = 150
+          Caption = 'Start over'
+          OnClick = BtnIdsStartClick
+        end
+        object LblIdsEvent: TTyLabel
+          Left = 388
+          Height = 20
+          Top = 10
+          Width = 776
+          Caption = 'The rows are stored out of order (Sales first, the root Aster Group twelfth): the grid puts them in tree order'
+        end
+      end
+      object GridIds: TTyStringGrid
+        Left = 0
+        Height = 532
+        Top = 118
+        Width = 1172
+        Align = alClient
+        DefaultRowHeight = 24
+        TreeColumn = 2
+        TreeKeyColumn = 0
+        TreeParentColumn = 1
+        TreeExpandedLevels = 2
+        Header.Columns = <
+          item
+            Text = 'ID'
+            Width = 70
+            Alignment = taRightJustify
+            ReadOnly = True
+            SortKind = gskNumber
+            Groupable = False
+          end
+          item
+            Text = 'Parent ID'
+            Width = 90
+            Alignment = taRightJustify
+            SortKind = gskNumber
+            Groupable = False
+          end
+          item
+            Text = 'Unit'
+            Width = 260
+            Alignment = taLeftJustify
+            ReadOnly = True
+            Groupable = False
+          end
+          item
+            Text = 'Site'
+            Width = 110
+            Alignment = taLeftJustify
+            ReadOnly = True
+          end
+          item
+            Text = 'Head'
+            Width = 140
+            Alignment = taLeftJustify
+            ReadOnly = True
+            Groupable = False
+          end
+          item
+            Text = 'Staff'
+            Width = 80
+            Alignment = taRightJustify
+            ReadOnly = True
+            SortKind = gskNumber
+            Groupable = False
+          end
+          item
+            Text = 'Budget (k)'
+            Width = 110
+            Alignment = taRightJustify
+            ReadOnly = True
+            SortKind = gskNumber
+            Groupable = False
+          end>
+        OnNodeExpanded = GridIdsNodeChanged
+        OnNodeCollapsed = GridIdsNodeChanged
+        OnSelectionChanged = AnyGridSelectionChanged
+      end
+    end
     object PgGroup: TTyTabSheet
       Caption = 'Grouping'
       object LblGroupHint: TTyLabel
@@ -786,7 +980,7 @@ object MainForm: TMainForm
         BorderSpacing.Top = 4
         BorderSpacing.Right = 8
         WordWrap = True
-        Caption = 'GroupRowFormat ''%2:s: %0:s (%1:d)'' names the column · "Customer" counts distinct customers (gagCountDistinct) · "Unit price" is gagCustom: OnAggregate averages it weighted by quantity · the AggregateFormat ''#,##0.00'' of "Amount" writes its subtotals and total · "By month" groups the dates by the month OnGetGroupKey answers · Footers and Subtotals switch between the three looks'
+        Caption = 'Region is grouped in the form (GroupIndex = 0 on its column) · drag a header into the band above the headers to group by it; drag a chip to reorder, out to ungroup, click it to flip · right-click a header for the menu · Up/Down stop on group rows, Enter folds one · "Unit price" is gagCustom: OnAggregate weighs it by quantity'
       end
       object TbGroup1: TTyPanel
         Left = 0
@@ -846,7 +1040,7 @@ object MainForm: TMainForm
             'gfWhenExpanded'
             'gfAlways'
           )
-          ItemIndex = 0
+          ItemIndex = 1
           OnChange = GroupLookChange
         end
         object ChkGrpSubtotals: TTyCheckBox
@@ -856,6 +1050,14 @@ object MainForm: TMainForm
           Width = 210
           Caption = 'Subtotals on the group row'
           Checked = True
+          OnChange = GroupLookChange
+        end
+        object ChkGrpHide: TTyCheckBox
+          Left = 880
+          Height = 22
+          Top = 8
+          Width = 190
+          Caption = 'Hide grouped columns'
           OnChange = GroupLookChange
         end
       end
@@ -908,16 +1110,19 @@ object MainForm: TMainForm
         ShowFooter = True
         FooterHeight = 26
         GroupRowFormat = '%2:s: %0:s (%1:d)'
+        ShowGroupPanel = True
         Header.Columns = <
           item
             Text = 'Order No.'
             Width = 110
             Alignment = taLeftJustify
+            Groupable = False
           end
           item
             Text = 'Region'
             Width = 110
             Alignment = taLeftJustify
+            GroupIndex = 0
           end
           item
             Text = 'Sales rep'
@@ -947,6 +1152,7 @@ object MainForm: TMainForm
             Alignment = taRightJustify
             SortKind = gskNumber
             Aggregate = gagSum
+            Groupable = False
           end
           item
             Text = 'Unit price'
@@ -954,6 +1160,7 @@ object MainForm: TMainForm
             Alignment = taRightJustify
             SortKind = gskNumber
             Aggregate = gagCustom
+            Groupable = False
           end
           item
             Text = 'Amount'
@@ -962,6 +1169,7 @@ object MainForm: TMainForm
             SortKind = gskNumber
             Aggregate = gagSum
             AggregateFormat = '#,##0.00'
+            Groupable = False
           end>
         OnAggregate = GridGroupAggregate
         OnGetGroupKey = GridGroupGetGroupKey

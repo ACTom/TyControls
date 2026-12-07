@@ -107,13 +107,21 @@ type
       BtnTreeLevel3: TTyButton;
     GridTree: TTyStringGrid;
 
+    PgIds: TTyTabSheet;
+    LblIdsHint, LblIdsLines, LblIdsMark, LblIdsEvent: TTyLabel;
+    TbIds1, TbIds2: TTyPanel;
+    CbIdsLines, CbIdsMark: TTyComboBox;
+    ChkIdsButtons, ChkIdsRoot, ChkIdsGroup: TTyCheckBox;
+    BtnIdsExpand, BtnIdsCollapse, BtnIdsStart: TTyButton;
+    GridIds: TTyStringGrid;
+
     PgGroup: TTyTabSheet;
     LblGroupHint, LblGrpFooters, LblGroupEvent: TTyLabel;
     TbGroup1, TbGroup2: TTyPanel;
     BtnGrpRegion, BtnGrpRep, BtnGrpMonth, BtnGrpNone, BtnGrpExpand,
       BtnGrpCollapse, BtnGrpLevel1: TTyButton;
     CbGrpFooters: TTyComboBox;
-    ChkGrpSubtotals: TTyCheckBox;
+    ChkGrpSubtotals, ChkGrpHide: TTyCheckBox;
     GridGroup: TTyStringGrid;
 
     PgEdit: TTyTabSheet;
@@ -250,6 +258,14 @@ type
       var ALevel: Integer);
     procedure GridTreeNodeExpanded(Sender: TObject; ARow: Integer);
     procedure GridTreeNodeCollapsed(Sender: TObject; ARow: Integer);
+
+    { 按编号建树页 }
+    procedure IdsLookChange(Sender: TObject);
+    procedure ChkIdsGroupChange(Sender: TObject);
+    procedure BtnIdsExpandClick(Sender: TObject);
+    procedure BtnIdsCollapseClick(Sender: TObject);
+    procedure BtnIdsStartClick(Sender: TObject);
+    procedure GridIdsNodeChanged(Sender: TObject; ARow: Integer);
 
     { 分组页 }
     procedure BtnGrpByClick(Sender: TObject);
@@ -439,6 +455,7 @@ type
     procedure SetupLook;
     procedure SetupSort;
     procedure SetupTree;
+    procedure SetupIds;
     procedure SetupGroup;
     procedure SetGroupEvent(const AText: string);
     procedure SetupEdit;
@@ -577,6 +594,51 @@ resourcestring
   rsNoNodeChanged    = 'Nothing changed — every node already was that way, so no event fired';
   rsTreeFilterOn  = 'Filter row on — type Paris under Name, or <20000 under Revenue: the rows that match keep their ancestors (TreeFilterMode = tfmWithAncestors)';
   rsTreeFilterOff = 'Filter row off';
+  { 按编号建树页的数据。城市沿用树形列页的。 }
+  rsOrgAster       = 'Aster Group';
+  rsOrgProducts    = 'Products';
+  rsOrgSales       = 'Sales';
+  rsOrgOperations  = 'Operations';
+  rsOrgDesign      = 'Design';
+  rsOrgEngineering = 'Engineering';
+  rsOrgEurope      = 'Europe';
+  rsOrgAsiaPacific = 'Asia Pacific';
+  rsOrgAmericas    = 'Americas';
+  rsOrgFinance     = 'Finance';
+  rsOrgPeople      = 'People';
+  rsOrgVisual      = 'Visual design';
+  rsOrgResearch    = 'User research';
+  rsOrgDesktop     = 'Desktop';
+  rsOrgMobile      = 'Mobile';
+  rsOrgQuality     = 'Quality';
+  rsOrgDach        = 'DACH';
+  rsOrgFrance      = 'France & Benelux';
+  rsOrgChina       = 'Greater China';
+  rsOrgJapan       = 'Japan & Korea';
+  rsOrgNorthAm     = 'North America';
+  rsOrgLatAm       = 'Latin America';
+  rsOrgRecruiting  = 'Recruiting';
+  rsOrgLearning    = 'Learning';
+  rsHeadSun      = 'Sun Hao';
+  rsHeadGao      = 'Gao Jing';
+  rsHeadXu       = 'Xu Lin';
+  rsHeadMa       = 'Ma Rui';
+  rsHeadWeber    = 'Anna Weber';
+  rsHeadBraun    = 'Lukas Braun';
+  rsHeadDubois   = 'Marie Dubois';
+  rsHeadBecker   = 'Jonas Becker';
+  rsHeadLaurent  = 'Camille Laurent';
+  rsHeadTan      = 'Tan Wei Ming';
+  rsHeadSato     = 'Sato Yuki';
+  rsHeadJohnson  = 'Emma Johnson';
+  rsHeadSmith    = 'Noah Smith';
+  rsHeadSilva    = 'Lucas Silva';
+  rsHeadWagner   = 'Sophie Wagner';
+  rsHeadHoffmann = 'Felix Hoffmann';
+  rsIdsGrouped   = 'Grouped by site — "Unit" is a plain column while grouped; the nodes keep their states';
+  rsIdsUngrouped = 'Not grouped — the tree is back, every node as it was before';
+  rsIdsStartOver = 'TreeExpandedLevels set again: every node starts as its level says, the departments collapsed';
+  rsGroupedInForm = 'Grouped by region — GroupIndex = 0 on the Region column, set in the form';
   { 分组页的数据。 }
   rsRepWang  = 'Wang Fang';
   rsRepLi    = 'Li Na';
@@ -916,6 +978,7 @@ begin
   SetupLook;
   SetupSort;
   SetupTree;
+  SetupIds;
   SetupGroup;
   SetupEdit;
   SetupData;
@@ -933,6 +996,7 @@ begin
   if Pages.ActivePage = PgLook then Result := GridLook
   else if Pages.ActivePage = PgSort then Result := GridSort
   else if Pages.ActivePage = PgTree then Result := GridTree
+  else if Pages.ActivePage = PgIds then Result := GridIds
   else if Pages.ActivePage = PgGroup then Result := GridGroup
   else if Pages.ActivePage = PgEdit then Result := GridEdit
   else if Pages.ActivePage = PgData then Result := GridData
@@ -1530,7 +1594,8 @@ begin
 end;
 
 { 四个开关只做一件事:把 --grid-tree-* 令牌写进这个表格的 StyleOverride。
-  用户代码也就是这么写 —— 线和符号是外观,外观走令牌,不是属性。 }
+  TreeLines、TreeExpander、ShowTreeRoot 这几个属性写的也是这几条令牌(见「按编号建树」页);
+  线是实线、点线还是虚线只有令牌。 }
 procedure TMainForm.TreeLookChange(Sender: TObject);
 const
   cLines: array[0..2] of string = ('none', 'guides', 'classic');
@@ -1614,6 +1679,124 @@ begin
   ReportTreeBatch;
 end;
 
+{ ============ 按编号建树 ============ }
+
+const
+  { 按编号建树页的列 }
+  ciId = 0; ciParent = 1; ciUnit = 2; ciSite = 3; ciHead = 4; ciStaff = 5; ciBudget = 6;
+
+{ 一张组织表:集团 › 事业部 › 部门 › 小组,四层。每行带自己的编号和上级的编号,
+  行的先后故意打乱 —— 表格按 TreeKeyColumn / TreeParentColumn(都在 umain.lfm 里)
+  自己排成树,不用 OnGetNodeLevel。TreeExpandedLevels = 2 也在 umain.lfm 里:
+  部门一开始是折起来的。这里只灌数据。 }
+procedure TMainForm.SetupIds;
+var
+  r: Integer;
+
+  procedure Add(AId, AParent: Integer; const AUnit, ASite, AHead: string;
+    AStaff, ABudget: Integer);
+  begin
+    GridIds.Cells[ciId, r] := IntToStr(AId);
+    if AParent > 0 then GridIds.Cells[ciParent, r] := IntToStr(AParent)
+    else GridIds.Cells[ciParent, r] := '';      { 空的上级编号:根 }
+    GridIds.Cells[ciUnit, r] := AUnit;
+    GridIds.Cells[ciSite, r] := ASite;
+    GridIds.Cells[ciHead, r] := AHead;
+    GridIds.Cells[ciStaff, r] := IntToStr(AStaff);
+    GridIds.Cells[ciBudget, r] := IntToStr(ABudget);
+    Inc(r);
+  end;
+
+begin
+  GridIds.BeginUpdate;
+  try
+    GridIds.RowCount := 24;
+    r := 0;
+    Add(20,  1,  rsOrgSales,       rsTreeBerlin,    rsHeadBraun,    5,  640);
+    Add(212, 21, rsOrgFrance,      rsTreeParis,     rsHeadLaurent,  7,  430);
+    Add(121, 12, rsOrgDesktop,     rsTreeShanghai,  rsRepLiu,       14, 980);
+    Add(31,  30, rsOrgFinance,     rsTreeShanghai,  rsHeadXu,       6,  300);
+    Add(222, 22, rsOrgJapan,       rsTreeTokyo,     rsHeadSato,     6,  470);
+    Add(11,  10, rsOrgDesign,      rsTreeShanghai,  rsRepChen,      4,  240);
+    Add(232, 23, rsOrgLatAm,       rsTreeSaoPaulo,  rsHeadSilva,    5,  280);
+    Add(321, 32, rsOrgRecruiting,  rsTreeBerlin,    rsHeadHoffmann, 4,  150);
+    Add(22,  20, rsOrgAsiaPacific, rsTreeSingapore, rsHeadTan,      3,  200);
+    Add(112, 11, rsOrgResearch,    rsTreeBerlin,    rsHeadWeber,    5,  220);
+    Add(30,  1,  rsOrgOperations,  rsTreeShanghai,  rsHeadGao,      4,  380);
+    Add(1,   0,  rsOrgAster,       rsTreeShanghai,  rsRepWang,      12, 3200);
+    Add(122, 12, rsOrgMobile,      rsTreeShenzhen,  rsRepZhao,      11, 760);
+    Add(211, 21, rsOrgDach,        rsTreeBerlin,    rsHeadBecker,   9,  520);
+    Add(10,  1,  rsOrgProducts,    rsTreeShanghai,  rsRepLi,        6,  860);
+    Add(231, 23, rsOrgNorthAm,     rsTreeNewYork,   rsHeadSmith,    10, 610);
+    Add(322, 32, rsOrgLearning,    rsTreeShanghai,  rsHeadMa,       3,  120);
+    Add(12,  10, rsOrgEngineering, rsTreeShanghai,  rsRepZhang,     5,  420);
+    Add(221, 22, rsOrgChina,       rsTreeShanghai,  rsHeadSun,      12, 690);
+    Add(111, 11, rsOrgVisual,      rsTreeShanghai,  rsRepYang,      7,  310);
+    Add(23,  20, rsOrgAmericas,    rsTreeNewYork,   rsHeadJohnson,  3,  190);
+    Add(32,  30, rsOrgPeople,      rsTreeBerlin,    rsHeadWagner,   5,  260);
+    Add(123, 12, rsOrgQuality,     rsTreeShenzhen,  rsRepHuang,     8,  410);
+    Add(21,  20, rsOrgEurope,      rsTreeBerlin,    rsHeadDubois,   3,  180);
+  finally
+    GridIds.EndUpdate;
+  end;
+end;
+
+{ 四个开关对应四个 published 属性。每个属性只是这个表格 StyleOverride 里一条
+  --grid-tree-* 令牌的视图:设它就是写那条令牌,窗体文件里也只存 StyleOverride。 }
+procedure TMainForm.IdsLookChange(Sender: TObject);
+begin
+  if csLoading in ComponentState then Exit;   { the .lfm's ItemIndex fires this early }
+  GridIds.TreeLines := TTyGridTreeLines(EnsureRange(CbIdsLines.ItemIndex, 0, 3));
+  GridIds.TreeExpander := TTyGridTreeExpander(EnsureRange(CbIdsMark.ItemIndex, 0, 2));
+  GridIds.ShowTreeButtons := ChkIdsButtons.Checked;
+  GridIds.ShowTreeRoot := ChkIdsRoot.Checked;
+  LblIdsEvent.Caption := 'GridIds.StyleOverride = ''' + GridIds.StyleOverride + '''';
+end;
+
+{ 分组和树形列可以都设,同一时间只有分组起作用:分组期间「单位」列是普通列,
+  每一行都显示;节点的折叠状态留着,取消分组后树照原样回来。 }
+procedure TMainForm.ChkIdsGroupChange(Sender: TObject);
+begin
+  if csLoading in ComponentState then Exit;
+  if ChkIdsGroup.Checked then
+  begin
+    TTyGridColumn(GridIds.Header.Columns.Items[ciSite]).GroupIndex := 0;
+    LblIdsEvent.Caption := rsIdsGrouped;
+  end
+  else
+  begin
+    TTyGridColumn(GridIds.Header.Columns.Items[ciSite]).GroupIndex := -1;
+    LblIdsEvent.Caption := rsIdsUngrouped;
+  end;
+end;
+
+procedure TMainForm.BtnIdsExpandClick(Sender: TObject);
+begin
+  GridIds.ExpandAllNodes;
+end;
+
+procedure TMainForm.BtnIdsCollapseClick(Sender: TObject);
+begin
+  GridIds.CollapseAllNodes;
+end;
+
+{ 设 TreeExpandedLevels 会让每个节点重新按层级来;值没变时什么也不做,
+  所以先设成 -1(全部展开)再设回 2。 }
+procedure TMainForm.BtnIdsStartClick(Sender: TObject);
+begin
+  GridIds.TreeExpandedLevels := -1;
+  GridIds.TreeExpandedLevels := 2;
+  LblIdsEvent.Caption := rsIdsStartOver;
+end;
+
+procedure TMainForm.GridIdsNodeChanged(Sender: TObject; ARow: Integer);
+begin
+  if GridIds.NodeCollapsed(ARow) then
+    LblIdsEvent.Caption := Format(rsNodeCollapsedFmt, [GridIds.Cells[ciUnit, ARow]])
+  else
+    LblIdsEvent.Caption := Format(rsNodeExpandedFmt, [GridIds.Cells[ciUnit, ARow]]);
+end;
+
 { ============ 分组 ============ }
 
 const
@@ -1667,9 +1850,9 @@ begin
   finally
     GridGroup.EndUpdate;
   end;
-  GridGroup.GroupByColumns([cgRegion]);
+  { 按大区分组写在 umain.lfm 里:「大区」列的 GroupIndex = 0。数据是之后才灌的,照样分好组。 }
   GroupLookChange(nil);
-  SetGroupEvent(rsGroupedByRegion);
+  SetGroupEvent(rsGroupedInForm);
 end;
 
 procedure TMainForm.SetGroupEvent(const AText: string);
@@ -1714,6 +1897,7 @@ begin
   else GridGroup.GroupFooters := gfNone;
   end;
   GridGroup.ShowGroupSubtotals := ChkGrpSubtotals.Checked;
+  GridGroup.HideGroupedColumns := ChkGrpHide.Checked;
   if Sender <> nil then
     SetGroupEvent(Format(rsGroupLookFmt, [cFooterNames[GridGroup.GroupFooters],
       BoolToStr(GridGroup.ShowGroupSubtotals, True)]));
