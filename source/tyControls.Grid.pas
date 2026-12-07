@@ -19285,7 +19285,11 @@ begin
 
   fS := GridPart('TyGridGroupFooter', CurrentStates);
   if tpTextColor in fS.Present then ink := fS.TextColor else ink := AFrame.TextColor;
-  { The footer's band starts where its heading's mark does, one indent step per level, so
+  { The row's ground runs edge to edge, as a heading's does: an inner level's footer filled
+    from its indent left a strip of the grid's ground at the reading start. }
+  if tpBackground in fS.Present then
+    P.FillBackground(r, fS.Background, 0);
+  { The footer's rule starts where its heading's mark does, one indent step per level, so
     the nesting reads the same at both ends of a group. Written in reading space, reflected
     once. }
   ind := FGroups[AGroupIndex].Level * ScaleI(StyleMetric('--grid-group-indent', 14));
@@ -19294,8 +19298,6 @@ begin
   band := ToScreenRect(band);
   if band.Right > band.Left then
   begin
-    if tpBackground in fS.Present then
-      P.FillBackground(band, fS.Background, 0);
     w := ScaleI(StyleMetric('--grid-group-footer-rule-width', 1));
     if w > 0 then
       PutRule(P, Rect(band.Left, band.Top, band.Right, band.Top + w), True,

@@ -41,6 +41,7 @@ type
     procedure ReleaseByMessage(X, Y: Integer);   { LM_LBUTTONUP, as a window gets it }
     function  ContextPopupHandled(X, Y: Integer): Boolean;   { DoContextPopup's answer }
     function  KeyTaken(AKey: Word; AShift: TShiftState): Boolean;   { KeyDown zeroed it }
+    function  RenderAt(APPI: Integer): TBGRABitmap;
   end;
 
   TGroup2HostForm = class(TForm)
@@ -175,6 +176,8 @@ type
     procedure TestColumnMovesOnAGroupRowOpenNothing;
     procedure TestTabFromAGroupRowGoesToTheNextRow;
     procedure TestNoEventFiresWhilePainting;
+    { --- review fixes: footer rows --- }
+    procedure TestAnInnerFooterRowIsFilledEdgeToEdge;
   end;
 
 implementation
@@ -282,6 +285,23 @@ begin
   k := AKey;
   KeyDown(k, AShift);
   Result := k = 0;
+end;
+
+function TGroup2Grid.RenderAt(APPI: Integer): TBGRABitmap;
+var
+  bmp: TBitmap;
+begin
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(Width, Height);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(0, 0, bmp.Width, bmp.Height);
+    RenderTo(bmp.Canvas, Rect(0, 0, Width, Height), APPI);
+    Result := TBGRABitmap.Create(bmp);
+  finally
+    bmp.Free;
+  end;
 end;
 
 function TGroup2Grid.SubtotalsOnRow(AGroupIndex: Integer): Boolean;
@@ -2760,6 +2780,87 @@ begin
   AssertEquals('reported there', 1, FFocusEvents);
   Application.ProcessMessages;
   AssertEquals('and not again', 1, FFocusEvents);
+end;
+
+{ ==== review fixes: footer rows ==== }
+
+{ Red if an inner level's footer row fills its background from its indent only (a strip of the
+  grid's ground at the reading start -- the trailing edge in RTL), at 96 or 168 PPI; or if its
+  rule leaves the indent (only the content is indented). }
+procedure TTyGridGroups2Test.TestAnInnerFooterRowIsFilledEdgeToEdge;
+var
+  ctl: TTyStyleController;
+  G: TGroup2Grid;
+  B: TBGRABitmap;
+  p, gi, foot, head, ppi, k, ind, y, ry: Integer;
+  rtl: Boolean;
+  r: TRect;
+
+  function Px(X, AY: Integer): TBGRAPixel;
+  begin
+    if rtl then X := G.Width - 1 - X;     { from the reading start }
+    Result := B.GetPixel(X, AY);
+  end;
+
+  function Tag: string;
+  begin
+    Result := Format(' (%d PPI, RTL %s)', [ppi, BoolToStr(rtl, True)]);
+  end;
+
+begin
+  ctl := TTyStyleController.Create(nil);
+  try
+    ctl.LoadThemeCss(
+      ':root { --grid-group-footer-rule-width: 1px; --grid-group-footer-rule-color: #0000FF; }' +
+      'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+      'TyGridCell { background: none; color: #000000; }' +
+      'TyGridGroupRow { background: #00FF00; color: #000000; }' +
+      'TyGridGroupFooter { background: #FF0000; color: #000000; }');
+    for k := 0 to 3 do
+    begin
+      ppi := 96 + 72 * (k div 2);
+      rtl := Odd(k);
+      G := NewTwoLevelGrid;                { E: X(#0 #3) Y(#1); N: X(#2) }
+      G.Controller := ctl;
+      G.Font.PixelsPerInch := ppi;
+      if ppi > 96 then G.SetBounds(0, 0, 700, 600);    { no scroll bars at 168 either }
+      G.DoubleBuffered := False;
+      if rtl then G.BiDiMode := bdRightToLeft;
+      G.SetColumnAggregate(1, gagSum);
+      G.GroupByColumns([0, 2]);
+      foot := -1;
+      head := -1;
+      for p := 0 to G.DisplayRowCount - 1 do
+        if (G.RowKindAt(p, gi) = grkGroupFooter) and (G.GroupInfo(gi).Level = 1) then
+        begin
+          if foot < 0 then foot := p;
+        end
+        else if (G.RowKindAt(p, gi) = grkGroup) and (G.GroupInfo(gi).Level = 1) and (head < 0) then
+          head := p;
+      AssertTrue('setup: an inner footer row' + Tag, foot >= 0);
+      ind := G.Scale(14);                  { one level's indent }
+      B := G.RenderAt(ppi);
+      try
+        r := G.RowRectAt(foot);
+        y := (r.Top + r.Bottom) div 2;
+        AssertTrue('the footer''s ground at the edge' + Tag, Px(1, y) = BGRA(255, 0, 0));
+        AssertTrue('and inside the indent' + Tag, Px(ind - 2, y) = BGRA(255, 0, 0));
+        AssertTrue('and past the columns' + Tag, Px(G.Width - 2, y) = BGRA(255, 0, 0));
+        ry := r.Top;                       { the rule, on the row's first line }
+        AssertTrue('the rule starts at the indent' + Tag, Px(ind + 2, ry) = BGRA(0, 0, 255));
+        AssertTrue('not before it' + Tag, Px(1, ry) <> BGRA(0, 0, 255));
+        r := G.RowRectAt(head);
+        AssertTrue('the heading of the same level: the edge as well' + Tag,
+          Px(1, (r.Top + r.Bottom) div 2) = BGRA(0, 255, 0));
+      finally
+        B.Free;
+      end;
+    end;
+  finally
+    for k := FForm.ComponentCount - 1 downto 0 do
+      if FForm.Components[k] is TTyStringGrid then FForm.Components[k].Free;
+    ctl.Free;
+  end;
 end;
 
 initialization
