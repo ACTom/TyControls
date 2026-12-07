@@ -13283,7 +13283,179 @@ begin
   AssertEquals('it is the oldest that go: two undos give the third value back', '3', FG.Cells[0, 0]);
 end;
 
+type
+  { #373: sizing rows where a band is frozen at the far end. Every gesture is a press, a drag
+    and a release at device coordinates, the way a user does it. }
+  TGridFrozenSizingTest = class(TTestCase)
+  private
+    FG: TStrGridAccess;
+    FForm: TForm;
+    FAsked: Integer;
+    procedure Sizing(Sender: TObject; AIndex: Integer; var ANewSize: Integer; var AAllow: Boolean);
+    procedure AddColumns(ACount, AWidth: Integer);
+    { Forty 24 px rows, two columns, the row header band on, one row frozen at the bottom. }
+    procedure BuildRows;
+    function GutterX: Integer;
+    { The top of the bottom frozen band. }
+    function BandTop: Integer;
+    { Scrolls so that a body row's lower edge lands AOffset px below BandTop; returns that row. }
+    function ScrollRowEdgeTo(AOffset: Integer): Integer;
+    procedure Drag(X1, Y1, X2, Y2: Integer);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestARowUnderTheBottomBandHasNoDividerThere;
+    procedure TestTheBottomFixedRowIsSizedByItsTopEdge;
+    procedure TestTheBottomFixedRowsLowerEdgeIsNoDivider;
+    procedure TestTopFixedAndBodyRowsKeepTheirDividers;
+  end;
+
+procedure TGridFrozenSizingTest.Sizing(Sender: TObject; AIndex: Integer; var ANewSize: Integer;
+  var AAllow: Boolean);
+begin
+  Inc(FAsked);
+end;
+
+procedure TGridFrozenSizingTest.SetUp;
+begin
+  FForm := TForm.CreateNew(nil);
+  FG := TStrGridAccess.Create(FForm);
+  FG.Parent := FForm;
+  FG.Font.PixelsPerInch := 96;
+  FG.SetBounds(0, 0, 300, 200);
+  FG.DefaultRowHeight := 24;
+  FG.OnRowSizing := @Sizing;
+  FG.OnColumnSizing := @Sizing;
+  FAsked := 0;
+end;
+
+procedure TGridFrozenSizingTest.TearDown;
+begin
+  FreeAndNil(FForm);
+end;
+
+procedure TGridFrozenSizingTest.AddColumns(ACount, AWidth: Integer);
+var i: Integer; c: TTyColumn;
+begin
+  for i := 0 to ACount - 1 do
+  begin
+    c := FG.Header.Columns.Add as TTyColumn;
+    c.Text := 'C' + IntToStr(i);
+    c.Width := AWidth;
+  end;
+end;
+
+procedure TGridFrozenSizingTest.BuildRows;
+begin
+  AddColumns(2, 100);
+  FG.RowCount := 40;
+  FG.ShowIndicator := True;
+  FG.Options := FG.Options + [goRowSizing];
+  FG.FixedRowsBottom := 1;
+  FG.ForceUpdateScrollBars;
+end;
+
+function TGridFrozenSizingTest.GutterX: Integer;
+var ib0, ib1: Integer;
+begin
+  AssertTrue('setup: the row header band', FG.IndicatorBandX(ib0, ib1));
+  Result := (ib0 + ib1) div 2;
+end;
+
+function TGridFrozenSizingTest.BandTop: Integer;
+var M: TTyGridMetrics;
+begin
+  M := FG.Metrics;
+  Result := M.ClientH - M.FrozenBottom;
+end;
+
+function TGridFrozenSizingTest.ScrollRowEdgeTo(AOffset: Integer): Integer;
+var M: TTyGridMetrics; i, s: Integer;
+begin
+  M := FG.Metrics;
+  for i := M.FixedRows to M.RowCount - 1 - TyGridFixedBottom(M) do
+  begin
+    s := TyGridRowRect(i, M).Bottom + M.ScrollY - (BandTop + AOffset);
+    if s < 0 then Continue;
+    FG.ScrollY := s;
+    AssertEquals('setup: body row ' + IntToStr(i) + '''s lower edge', BandTop + AOffset,
+      TyGridRowRect(i, FG.Metrics).Bottom);
+    Exit(i);
+  end;
+  Fail('setup: no body row reaches the bottom band');
+  Result := -1;
+end;
+
+procedure TGridFrozenSizingTest.Drag(X1, Y1, X2, Y2: Integer);
+begin
+  FG.PressMouseWithoutRelease(X1, Y1);
+  FG.MoveMouseTo(X2, Y2);
+  FG.ReleaseMouse(X2, Y2);
+end;
+
+{ #373: the bottom band covers the body rows scrolled under it. The lower edge of one of them
+  lies in the middle of the band, out of sight: a press there resizes nothing. }
+procedure TGridFrozenSizingTest.TestARowUnderTheBottomBandHasNoDividerThere;
+var row, y: Integer;
+begin
+  BuildRows;
+  row := ScrollRowEdgeTo(12);
+  y := BandTop + 12;
+  Drag(GutterX, y, GutterX, y + 20);
+  AssertEquals('the row under the band is not asked about', 0, FAsked);
+  AssertEquals('and keeps its height', 0, FG.RowHeights[row]);
+end;
+
+{ #373: a row frozen at the bottom is laid out from the viewport's lower side upwards, so the
+  edge that moves when it grows is its top one. That edge is its divider, and it wins over a body
+  row's lower edge 2 px above it: the band is drawn over the body. }
+procedure TGridFrozenSizingTest.TestTheBottomFixedRowIsSizedByItsTopEdge;
+var row, last, top: Integer;
+begin
+  BuildRows;
+  row := ScrollRowEdgeTo(-2);
+  last := FG.RowCount - 1;
+  top := BandTop;
+  AssertEquals('setup: the bottom row''s top edge is the band''s', top, FG.RowRectAt(last).Top);
+  Drag(GutterX, top, GutterX, top - 20);
+  AssertEquals('dragging its top edge 20 px up makes it 20 px taller', 44, FG.RowHeights[last]);
+  AssertEquals('and that edge followed the pointer', top - 20, FG.RowRectAt(last).Top);
+  AssertEquals('the body row beside it was not resized', 0, FG.RowHeights[row]);
+end;
+
+{ #373: its lower edge is the viewport's: it does not move when the row grows, so it is no
+  divider -- a drag there made the row grow upwards, away from the pointer. }
+procedure TGridFrozenSizingTest.TestTheBottomFixedRowsLowerEdgeIsNoDivider;
+var y: Integer;
+begin
+  BuildRows;
+  ScrollRowEdgeTo(12);
+  y := FG.Metrics.ClientH - 1;
+  Drag(GutterX, y, GutterX, y + 20);
+  AssertEquals('no row is asked about', 0, FAsked);
+  AssertEquals('the bottom row keeps its height', 0, FG.RowHeights[FG.RowCount - 1]);
+end;
+
+{ Rows frozen at the top and rows in the body are sized by their lower edges, as before. }
+procedure TGridFrozenSizingTest.TestTopFixedAndBodyRowsKeepTheirDividers;
+var y: Integer;
+begin
+  BuildRows;
+  FG.FixedRows := 1;
+  FG.ForceUpdateScrollBars;
+  y := FG.RowRectAt(0).Bottom;
+  AssertEquals('setup: the top fixed row ends where the top band does', FG.Metrics.FrozenTop, y);
+  Drag(GutterX, y + 2, GutterX, y + 12);
+  AssertEquals('the top fixed row grows by its lower edge, from the body side too', 34,
+    FG.RowHeights[0]);
+  y := FG.RowRectAt(1).Bottom;
+  Drag(GutterX, y, GutterX, y + 10);
+  AssertEquals('so does the first body row', 34, FG.RowHeights[1]);
+end;
+
 initialization
+  RegisterTest(TGridFrozenSizingTest);
   RegisterTest(TGrid169Test);
   RegisterTest(TGrid168Test);
   RegisterTest(TGrid170Test);
