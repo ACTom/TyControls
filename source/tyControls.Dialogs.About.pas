@@ -543,6 +543,10 @@ end;
 constructor TTyAboutRow.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
+  { #379: to assistive technology a row is a button -- it opens a link or a page; Lazarus 3.0
+    has no role for a link. Its caption names it (TextChanged), and what it shows at its end
+    -- an address, a license's name -- describes it (SetValue). }
+  AccessibleRole := larButton;
   TabStop := True;
   StyleOverride := 'background: transparent; border-width: 0; padding: 0;';
 end;
@@ -556,6 +560,7 @@ procedure TTyAboutRow.SetValue(const AValue: string);
 begin
   if FValue = AValue then Exit;
   FValue := AValue;
+  AccessibleDescription := AValue;
   Invalidate;
 end;
 
@@ -612,6 +617,7 @@ end;
 procedure TTyAboutRow.TextChanged;
 begin
   inherited TextChanged;
+  AccessibleName := Caption;
   Invalidate;
 end;
 

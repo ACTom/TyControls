@@ -60,6 +60,7 @@ type
     procedure TestAtHighPPI;
     procedure TestALongVersionEndsInAnEllipsis;
     procedure TestAnAddressWithoutASchemeOpens;
+    procedure TestTheRowsAreButtonsToAScreenReader;
   end;
 implementation
 
@@ -1272,6 +1273,38 @@ begin
     FreeAndNil(Opened);
     d.Free;
   end;
+end;
+
+{ #379: to assistive technology each row that opens a link or a page is a button (Lazarus 3.0 has
+  no link role), named by its caption; what the row shows at its end -- the address, the license's
+  name -- is its description. }
+procedure TAboutDialogTest.TestTheRowsAreButtonsToAScreenReader;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    row: TTyAboutRow;
+    i: Integer;
+begin
+  info := FullInfo;
+  d := TyBuildAboutDialog('', info);
+  try
+    for i := 0 to 5 do
+    begin
+      row := FindRow(d, RowCaption(i));
+      AssertNotNull(RowCaption(i), row);
+      AssertEquals(RowCaption(i) + ' is a button', Ord(larButton), Ord(row.AccessibleRole));
+      AssertEquals(RowCaption(i) + ' is named by its caption', RowCaption(i), row.AccessibleName);
+    end;
+    AssertEquals('the website row says where it goes', 'github.com/ACTom/TyControls',
+      FindRow(d, rsDlgAboutWebsite).AccessibleDescription);
+    AssertEquals('the license row names the license', info.License,
+      FindRow(d, rsDlgAboutLicense).AccessibleDescription);
+    AssertEquals('a row with nothing at its end has no description', '',
+      FindRow(d, rsDlgAboutCredits).AccessibleDescription);
+    info.Homepage := 'https://example.org/home';
+    d.SetInfo(info);
+    AssertEquals('and follows a new address', 'example.org/home',
+      FindRow(d, rsDlgAboutWebsite).AccessibleDescription);
+  finally d.Free; end;
 end;
 
 initialization
