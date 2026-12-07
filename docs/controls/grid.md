@@ -937,7 +937,9 @@ Grid.GroupByColumn(colDate);          // 2026年1月、2026年2月……
 | `giFirstLetter` | 去掉首尾空白后的第一个字符,转成大写。按整个字符算,一个汉字就是一个“字母” | 那个字母 |
 | `giYear` / `giMonth` / `giDay` | 格子里日期的年 / 年月 / 年月日 | 年(资源串 `rsGridGroupYear`,中文目录是 `2026年`)、月(`rsGridGroupMonth`,英文是 `November 2026` 这样,月份名取用户系统的语言;中文目录写成 `2026年1月`)、日(短日期格式)。两个资源串都是 `FormatDateTime` 的格式(`yyyy`、`mmmm yyyy`),翻译时可以随意调换年和月的位置 |
 
-- 日期按表格的日期排序(`SortKind = gskDate`)那样读:用户的日期格式(`DefaultFormatSettings`)。读不成日期的格子进空值组,
+- 日期按表格的日期排序(`SortKind = gskDate`)那样读:先认 ISO 8601(`2026-07-03`,月、日可以是一位数,后面可以跟 `T` 或空格和
+  `hh:nn` / `hh:nn:ss`),不管用户的日期格式是什么;不是这个样子的再按用户的日期格式(`DefaultFormatSettings`)读。
+  样子像 ISO 却不是真日期的(`2026-13-01`)不算日期。读不成日期的格子进空值组,
   空值组排在哪由 `BlanksPosition` 决定。
 - 日期组按日期排,不按标题文字排:组的键(`GroupInfo.Key`)是 `yyyy`、`yyyy-mm`、`yyyy-mm-dd`,与语言和日期格式无关,
   折叠状态、保存的版式记的也是它;标题才是按语言写出来的。

@@ -5494,10 +5494,72 @@ end;
 
 { ---- #354: dates and group intervals ---------------------------------------- }
 
+{ ISO 8601 as data is written in whatever the locale: yyyy-mm-dd (a month or a day of one or two
+  digits), optionally 'T' or a space and hh:nn or hh:nn:ss; spaces around it are ignored.
+  1 = it is one and ADate holds it; 0 = it is shaped like one but names no day or no time
+  (2026-13-01, 25:00); -1 = it is not shaped like one. }
+function TyGridIsoDate(const AText: string; out ADate: TDateTime): Integer;
+var
+  s: string;
+  p, n, y, m, d, hh, nn, ss: Integer;
+  t: TDateTime;
+
+  { AMin to AMax digits at p }
+  function Num(AMin, AMax: Integer; out AValue: Integer): Boolean;
+  var
+    start: Integer;
+  begin
+    start := p;
+    AValue := 0;
+    while (p <= n) and (s[p] in ['0'..'9']) and (p - start < AMax) do
+    begin
+      AValue := AValue * 10 + Ord(s[p]) - Ord('0');
+      Inc(p);
+    end;
+    Result := p - start >= AMin;
+  end;
+
+  function Take(ACh: Char): Boolean;
+  begin
+    Result := (p <= n) and (s[p] = ACh);
+    if Result then Inc(p);
+  end;
+
+begin
+  Result := -1;
+  ADate := 0;
+  s := Trim(AText);
+  n := Length(s);
+  p := 1;
+  if not (Num(4, 4, y) and Take('-') and Num(1, 2, m) and Take('-') and Num(1, 2, d)) then Exit;
+  hh := 0;
+  nn := 0;
+  ss := 0;
+  if p <= n then
+  begin
+    if not (s[p] in ['T', 't', ' ']) then Exit;
+    Inc(p);
+    if not (Num(1, 2, hh) and Take(':') and Num(2, 2, nn)) then Exit;
+    if Take(':') and not Num(2, 2, ss) then Exit;
+    if p <= n then Exit;
+  end;
+  Result := 0;
+  if not TryEncodeDate(y, m, d, ADate) then Exit;
+  if not TryEncodeTime(hh, nn, ss, 0, t) then Exit;
+  ADate := ADate + t;
+  Result := 1;
+end;
+
 { A cell's text read as a date, NoDateSentinel when it is none -- the one reading the date sort
-  (gskDate) and the date intervals share: the user's date format (DefaultFormatSettings). }
+  (gskDate) and the date intervals share: ISO 8601 (TyGridIsoDate) whatever the locale, else
+  the user's date format (DefaultFormatSettings). A text shaped like ISO that names no date is
+  none; it is not read again in the user's format. }
 function TyGridDateOf(const AText: string): TDateTime;
 begin
+  case TyGridIsoDate(AText, Result) of
+    1: Exit;
+    0: Exit(NoDateSentinel);
+  end;
   Result := StrToDateTimeDef(AText, NoDateSentinel);
 end;
 
@@ -8171,6 +8233,8 @@ begin
     pos := TyGridRowAtSlot(slot, M);
     if pos < 0 then Continue;
     r := TyGridRowRect(pos, M);
+    { #355: nor is a row whose bottom a pinned row covers -- the pointer may be just below }
+    if (r.Bottom > r.Top) and (RowPosAt(r.Bottom - 1, M) <> pos) then Continue;
     if Abs(AY - r.Bottom) <= tol then Exit(pos);
   end;
 end;
@@ -15945,6 +16009,10 @@ end;
 
 procedure TTyCustomStringGrid.EnsureOrder;
 begin
+  { asked from inside the build (#353's subtotals, a host event): the order is the one being
+    built, half done -- nothing is rebuilt, and the cursor is not handed on from it (Row has
+    no position yet); the build's own caller does that once it is done }
+  if FBuildingOrder then Exit;
   GroupColsNow;     { #343 }
   if not (FOrderValid and (Length(FRank) = RowCount)) then
   begin
@@ -20657,6 +20725,8 @@ begin
     pinned rows of the frame before as well as of this one }
   body := TyGridPaneRect(M, gpBody);
   Result := body.Top + Length(FGroupCols) * M.RowH;
+  { and the frozen band's shadow drawn below them }
+  Inc(Result, ScaleI(StyleMetric('--grid-frozen-shadow-size', 0)));
   if Result > body.Bottom then Result := body.Bottom;
 end;
 
@@ -21209,6 +21279,9 @@ begin
   for lvl := 0 to depth - 1 do ivs[lvl] := LevelInterval(lvl);
   for lvl := 0 to depth - 1 do
   begin
+    { #354: a level without an interval, and no host to ask, is ordered as before by its
+      column's own comparison (OnCompareCells, the column's sort kind) -- no keys of its own }
+    if (ivs[lvl] = giValue) and not Assigned(FOnGetGroupKey) then Continue;
     SetLength(asked[lvl], rc);
     if ivs[lvl] in [giYear, giMonth, giDay] then SetLength(byIv[lvl], rc);
     for i := 0 to High(keyRows) do
@@ -21245,6 +21318,7 @@ begin
     { #354: an interval's keys (a letter, 'yyyy-mm') are ordered as text -- the way the dates
       they stand for are }
     if ivs[lvl] <> giValue then FGroupKeyKinds[lvl] := gskText;
+    if Length(asked[lvl]) = 0 then Continue;      { no keys: compared as cells }
     if FGroupKeyKinds[lvl] in [gskNumber, gskDate] then
       for i := 0 to High(keyRows) do
       begin
@@ -21262,7 +21336,15 @@ begin
       end;
   end;
   SetLength(buf, Length(FOrder));
-  Sort(0, High(FOrder));
+  { a level compared as cells judges a column of gskAuto once for the pass, as a sort does }
+  SetLength(FAutoKinds, Header.Columns.Count);
+  for i := 0 to High(FAutoKinds) do FAutoKinds[i] := gskAuto;
+  FAutoKindsValid := True;
+  try
+    Sort(0, High(FOrder));
+  finally
+    FAutoKindsValid := False;
+  end;
 end;
 
 function TTyCustomStringGrid.CompareGroupKeys(ALevel, ARowA, ARowB: Integer;

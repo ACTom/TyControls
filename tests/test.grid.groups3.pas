@@ -68,6 +68,8 @@ type
     { Column 0: '1999-07' (a key shaped like a month's) for the cells that read 'x'; other
       keys left as they come. }
     procedure HookKeyForX(Sender: TObject; ACol, ARow: Integer; var AKey: string);
+    { OnCompareCells: column 2 by priority, High before Medium before Low }
+    procedure HookPriority(Sender: TObject; ACol, ARow1, ARow2: Integer; var AResult: Integer);
     { Two columns, Region and Amount: A 10, B 1, A 20, B 2, A 30; grouped by Region, a sum on
       Amount, footer rows when expanded (the default), GroupRowFormat '%s (%d)'. }
     function  NewExportGrid: TGroup2Grid;
@@ -104,6 +106,7 @@ type
     procedure TestAnEditElsewhereMovesNoRow;
     procedure TestNoAggregateCostsNothing;
     procedure TestAHostThatUngroupsInsideOnAggregate;
+    procedure TestTheCursorLeavingAnEmptiedGroupGoesBackToRow;
     { --- #354: built-in group intervals --- }
     procedure TestGroupIntervalStreams;
     procedure TestTheIntervalGoesWithTheColumn;
@@ -116,8 +119,13 @@ type
     procedure TestRowsInsideFollowTheHeaderSort;
     procedure TestOnGetGroupKeyStillWins;
     procedure TestIntervalKeysAreNotReadAsDates;
+    procedure TestIsoDatesAreReadWhateverTheUserFormat;
+    procedure TestAnIsoDateColumnSortsByDate;
+    procedure TestAnIsoShapedTextThatIsNoDateIsNoDate;
     procedure TestTheHeadingsFollowTheCatalogue;
     procedure TestAnIntervalOnAnInnerLevel;
+    procedure TestAnIntervalLeavesOnCompareCellsToTheOtherLevels;
+    procedure TestAnIntervalLeavesANumberLevelInNumberOrder;
     procedure TestChangingTheIntervalRegroups;
     procedure TestAFormFileIntervalGroups;
     { --- #356: exports that carry the group rows --- }
@@ -147,6 +155,7 @@ type
     procedure TestAPinnedRowIsDrawnLikeItsRow;
     procedure TestThePinnedRowsHaveTheFrozenEdge;
     procedure TestTheFastScrollKeepsThePinnedRows;
+    procedure TestTheFastScrollKeepsTheShadowUnderThePinnedRows;
     procedure TestAFocusedPinnedRowWearsTheCursor;
     procedure TestAShortBodyBringsTheRowInAsFarAsItCan;
     procedure TestAPushedPinnedRowIsBroughtInFull;
@@ -154,6 +163,7 @@ type
     procedure TestCodeTogglingAPushedRowBringsItBelow;
     procedure TestAPressOnTheMarkOfARowHalfOutOfViewToggles;
     procedure TestNoRowIsResizedUnderAPinnedRow;
+    procedure TestACoveredRowsEdgeIsNotTakenFromBelowThePinnedRows;
   end;
 
 implementation
@@ -692,6 +702,28 @@ begin
   AssertEquals('grouped again: by the sum', 'BAC', TopKeys(G));
 end;
 
+{ Red if the cursor on a group row that empties is handed on in the middle of the order build
+  (the subtotals ask for the order from inside it, and the half-built order has no position
+  for Row): it lands on another group instead of going back to Row, as it does by key. }
+procedure TTyGridGroups3Test.TestTheCursorLeavingAnEmptiedGroupGoesBackToRow;
+var
+  G: TGroup2Grid;
+  k: Integer;
+begin
+  for k := 0 to 1 do
+  begin
+    G := NewSalesGrid;
+    if k = 1 then G.GroupSortColumn := 1;      { B A C by the sum }
+    G.Row := 1;                                 { in B }
+    G.ClickAt(200, 6 * 20 + 10);                { C's heading, position 6 both ways }
+    AssertEquals('on C', 'C', G.GroupInfo(G.FocusedGroup).Key);
+    G.HideRow(2);
+    G.HideRow(5);                               { C has no rows left }
+    AssertEquals('back on a data row (' + IntToStr(k) + ')', -1, G.FocusedGroup);
+    AssertEquals('Row (' + IntToStr(k) + ')', 1, G.Row);
+  end;
+end;
+
 { ==== #354: built-in group intervals ==== }
 
 function TTyGridGroups3Test.NewDateGrid(const ADates: array of string): TGroup2Grid;
@@ -720,6 +752,22 @@ begin
   Result := '';
   for p := 0 to G.DisplayRowCount - 1 do
     if G.RowKindAt(p, gi) = grkGroup then Result := Result + G.GroupCaption(gi) + '|';
+end;
+
+procedure TTyGridGroups3Test.HookPriority(Sender: TObject; ACol, ARow1, ARow2: Integer;
+  var AResult: Integer);
+
+  function Rank(const S: string): Integer;
+  begin
+    if S = 'High' then Result := 0
+    else if S = 'Medium' then Result := 1
+    else Result := 2;
+  end;
+
+begin
+  if ACol <> 2 then Exit;
+  AResult := Rank(TTyStringGrid(Sender).Cells[2, ARow1])
+    - Rank(TTyStringGrid(Sender).Cells[2, ARow2]);
 end;
 
 procedure TTyGridGroups3Test.HookKeyForX(Sender: TObject; ACol, ARow: Integer;
@@ -922,19 +970,87 @@ begin
     '1999-07|M2-N 2026|M3-N 2026|', Captions(G));
 end;
 
-{ Red if a date column's interval keys are compared as dates of the user's format, which may
-  read 'yyyy-mm-dd' otherwise: under yyyy-dd-mm, '2026-01-05' (the 5th of January) reads as
-  the 1st of May and would come after '2026-02-03'. }
+{ Red if day groups on a column sorted as dates are not in date order when the cells are in a
+  user format that puts the day before the month (yyyy/dd/mm): their keys are compared as text,
+  'yyyy-mm-dd', never as dates read in that format. }
 procedure TTyGridGroups3Test.TestIntervalKeysAreNotReadAsDates;
 var
   G: TGroup2Grid;
 begin
-  G := NewDateGrid(['2026-03-02', '2026-05-01']);     { yyyy-dd-mm: 3 February, 5 January }
-  DefaultFormatSettings.ShortDateFormat := 'yyyy-dd-mm';
+  G := NewDateGrid(['2026/03/02', '2026/05/01']);     { yyyy/dd/mm: 3 February, 5 January }
+  DefaultFormatSettings.DateSeparator := '/';
+  DefaultFormatSettings.ShortDateFormat := 'yyyy/dd/mm';
   Col(G, 0).SortKind := gskDate;
   Col(G, 0).GroupInterval := giDay;
   G.GroupByColumn(0);
   AssertEquals('5 January before 3 February', '0:2026-01-05 #1 0:2026-02-03 #0 ', Shown(G));
+end;
+
+{ Red if ISO 8601 text (yyyy-mm-dd, one-digit month or day, a time after 'T' or a space) is not
+  read as a date under a user format that has another separator, or if text in the user's own
+  format no longer is -- or if a text that only starts like ISO (two-digit year, a zone, spaces
+  around it trimmed) is taken for one. }
+procedure TTyGridGroups3Test.TestIsoDatesAreReadWhateverTheUserFormat;
+var
+  G: TGroup2Grid;
+  saved: TFormatSettings;
+begin
+  saved := DefaultFormatSettings;
+  try
+    G := NewDateGrid(['2026-07-03', '2026-08-17', '2026-07-31T10:30', '2026-8-1 09:05:07',
+      '2026/7/9', ' 2026-08-17 ', '26-07-03', '2026-07-03T10:30Z', 'n/a', '2026-07-03_10:30']);
+    DefaultFormatSettings.DateSeparator := '/';
+    DefaultFormatSettings.ShortDateFormat := 'yyyy/m/d';
+    Col(G, 0).GroupInterval := giMonth;
+    G.GroupByColumn(0);
+    AssertEquals('two months, and the blank group',
+      '0:2026-07 #0 #2 #4 0:2026-08 #1 #3 #5 0: #6 #7 #8 #9 ', Shown(G));
+  finally
+    DefaultFormatSettings := saved;
+  end;
+end;
+
+{ Red if a column sorted as dates (gskDate) orders ISO texts as text ('2026-10-01' before
+  '2026-9-30'), drops the time of day, or can no longer read the user's own format beside them. }
+procedure TTyGridGroups3Test.TestAnIsoDateColumnSortsByDate;
+var
+  G: TGroup2Grid;
+  saved: TFormatSettings;
+begin
+  saved := DefaultFormatSettings;
+  try
+    G := NewDateGrid(['2026-10-01', '2026-9-30 18:00', '2026-02-15', '15/03/2026', 'soon',
+      '2026-09-30T08:15']);
+    DefaultFormatSettings.DateSeparator := '/';
+    DefaultFormatSettings.ShortDateFormat := 'd/m/yyyy';
+    Col(G, 0).SortKind := gskDate;
+    G.SortByColumn(0, sdAscending);
+    AssertEquals('by date and time, the text that is no date last', '#2 #3 #5 #1 #0 #4 ',
+      Shown(G));
+  finally
+    DefaultFormatSettings := saved;
+  end;
+end;
+
+{ Red if a text shaped like ISO 8601 that names no day or no time (month 13, the 30th of
+  February, 25 o'clock) is read some other way -- under a user format yyyy-dd-mm,
+  '2026-13-01' would be the 13th of January. }
+procedure TTyGridGroups3Test.TestAnIsoShapedTextThatIsNoDateIsNoDate;
+var
+  G: TGroup2Grid;
+  saved: TFormatSettings;
+begin
+  saved := DefaultFormatSettings;
+  try
+    G := NewDateGrid(['2026-13-01', '2026-03-02', '2026-02-30', '2026-01-05T25:00']);
+    DefaultFormatSettings.DateSeparator := '-';
+    DefaultFormatSettings.ShortDateFormat := 'yyyy-dd-mm';
+    Col(G, 0).GroupInterval := giMonth;
+    G.GroupByColumn(0);
+    AssertEquals('ISO first; the others no dates', '0:2026-03 #1 0: #0 #2 #3 ', Shown(G));
+  finally
+    DefaultFormatSettings := saved;
+  end;
 end;
 
 { The catalogue entries of AIds, cut out of the shipped Chinese catalogue, as a catalogue of
@@ -1008,6 +1124,48 @@ begin
     end;
   end;
   AssertEquals('English again', 'yyyy', rsGridGroupYear);
+end;
+
+{ Red if an interval on one level makes the levels without one ordered by their texts rather
+  than by the column's comparison (OnCompareCells): High, Medium, Low became High, Low,
+  Medium. }
+procedure TTyGridGroups3Test.TestAnIntervalLeavesOnCompareCellsToTheOtherLevels;
+const
+  P: array[0..5] of string = ('Low', 'High', 'Medium', 'Low', 'High', 'Medium');
+var
+  G: TGroup2Grid;
+  i: Integer;
+begin
+  G := NewDateGrid(['2023-01-05', '2024-02-01', '2023-03-03', '2024-04-04', '2023-05-05',
+    '2024-06-06']);
+  for i := 0 to 5 do G.Cells[2, i] := P[i];
+  G.OnCompareCells := @HookPriority;
+  G.GroupByColumns([2, 0]);
+  AssertEquals('by the host''s comparison', 'HighMediumLow', TopKeys(G));
+  Col(G, 0).GroupInterval := giYear;
+  AssertEquals('the same with an interval inside', 'HighMediumLow', TopKeys(G));
+  AssertEquals('years inside',
+    '0:High 1:2023 #4 1:2024 #1 0:Medium 1:2023 #2 1:2024 #5 0:Low 1:2023 #0 1:2024 #3 ',
+    Shown(G));
+end;
+
+{ Red if a level without an interval beside one loses its column's sort kind: amounts sorted
+  as numbers (9 before 10) would come as text (10 before 9), or the keys of a level that asks
+  for none are read anyway. }
+procedure TTyGridGroups3Test.TestAnIntervalLeavesANumberLevelInNumberOrder;
+const
+  A: array[0..3] of string = ('10', '9', '10', '9');
+var
+  G: TGroup2Grid;
+  i: Integer;
+begin
+  G := NewDateGrid(['2026-02-01', '2025-03-05', '2025-02-20', '2026-01-01']);
+  for i := 0 to 3 do G.Cells[2, i] := A[i];
+  Col(G, 2).SortKind := gskNumber;
+  G.GroupByColumns([2, 0]);
+  Col(G, 0).GroupInterval := giYear;
+  AssertEquals('9 before 10, years inside',
+    '0:9 1:2025 #1 1:2026 #3 0:10 1:2025 #2 1:2026 #0 ', Shown(G));
 end;
 
 { Red if an interval works on the outermost level only. }
@@ -1563,6 +1721,21 @@ begin
   AssertEquals('off: the edge of the row at 20', 5, G.DividerAt(5, 20));
 end;
 
+{ Red if the edge of a row the pinned rows cover is taken from just below them (the pointer is
+  on a row that is shown, the edge it lies near is the covered row's). }
+procedure TTyGridGroups3Test.TestACoveredRowsEdgeIsNotTakenFromBelowThePinnedRows;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.ShowIndicator := True;
+  G.SetScroll(100);           { A and x pinned over 0..40; position 6 lies under x }
+  AssertEquals('just below the pinned rows: not the covered row''s edge', -1, G.DividerAt(5, 41));
+  AssertEquals('the next edge down is the shown row''s', 7, G.DividerAt(5, 59));
+  G.StickyGroupRows := False;
+  AssertEquals('off: the edge of position 6', 6, G.DividerAt(5, 41));
+end;
+
 { Red if code that toggles a group whose pinned row is pushed up under an outer one puts its
   heading where that row was (under the outer one) instead of below it. }
 procedure TTyGridGroups3Test.TestCodeTogglingAPushedRowBringsItBelow;
@@ -1803,6 +1976,55 @@ begin
   fast := G.Render;
   try
     AssertEquals('the fast path was taken', frames + 1, G.FastFrames);
+    G.Forget;
+    full := G.Render;
+    try
+      AssertTrue('down: the same frame', PixelsEqual(fast, full, Rect(0, 0, 400, 300)));
+    finally
+      full.Free;
+    end;
+  finally
+    fast.Free;
+  end;
+  G.ScrollBy(-50);
+  fast := G.Render;
+  try
+    G.Forget;
+    full := G.Render;
+    try
+      AssertTrue('up: the same frame', PixelsEqual(fast, full, Rect(0, 0, 400, 300)));
+    finally
+      full.Free;
+    end;
+  finally
+    fast.Free;
+  end;
+end;
+
+{ Red if the scroll's fast path moves the shadow under the pinned rows with the content: the
+  shadow lies below the pinned rows, so the band drawn anew must take it in too. }
+procedure TTyGridGroups3Test.TestTheFastScrollKeepsTheShadowUnderThePinnedRows;
+var
+  G: TGroup3Grid;
+  fast, full: TBGRABitmap;
+  frames: Integer;
+begin
+  FCtl.LoadThemeCss(
+    ':root { --grid-group-footer-rule-width: 0px; --grid-frozen-line-width: 0px;' +
+    ' --grid-frozen-shadow-size: 4px; --grid-frozen-shadow-color: #FF0000; }' +
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridGroupRow { background: #FFFFFF; color: #000000; }');
+  G := NewStickyGrid;
+  G.DoubleBuffered := False;
+  G.SetScroll(100);
+  G.Render.Free;
+  frames := G.FastFrames;
+  G.ScrollBy(30);
+  fast := G.Render;
+  try
+    AssertEquals('the fast path was taken', frames + 1, G.FastFrames);
+    AssertTrue('a shadow under the pinned rows', fast.GetPixel(200, 41).green < 255);
     G.Forget;
     full := G.Render;
     try
