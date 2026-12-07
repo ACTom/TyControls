@@ -2809,6 +2809,8 @@ type
     FReleasingLeft: Boolean;     { #345: see CancelChipPress }
     FChipHover: Integer;
     FHeaderMenu: TComponent;      { a TTyPopupMenu, made on first use }
+    { #353: the column whose subtotal orders the groups at every level, -1 = by key }
+    FGroupSortColumn: Integer;
     { 行序间接层。FOrder[显示序]=数据行(**只含通过过滤的行**);
       FRank[数据行]=显示序,被过滤掉的行为 -1。两者互为逆。
       惰性重建:改行数/改过滤/排序才失效,改单元格内容**不**失效
@@ -3134,6 +3136,13 @@ type
     procedure CancelChipPress;
     procedure WMLButtonUp(var Message: TLMLButtonUp); message LM_LBUTTONUP;
     procedure LMGridCancelMode(var Message: TLMessage); message LM_CANCELMODE;
+    { --- #353: groups ordered by a subtotal --- }
+    procedure SetGroupSortColumn(AValue: Integer);
+    { GroupSortColumn names a column with an aggregate someone computes, on a grouped grid }
+    function  GroupSortApplies: Boolean;
+    { inside RebuildOrder, after BuildGroups: each level's groups in the order of their
+      subtotals, and the groups cut again }
+    procedure OrderGroupsBySubtotal;
     procedure KeepCursorOffHiddenColumn;
     procedure ShiftColumnState(ACol, ADelta: Integer);
     function  NextMatch(const AText: string; ACaseSensitive, AWholeCell, AEditable: Boolean;
@@ -4475,6 +4484,16 @@ type
       TTyGridColumn.Groupable keeps a column out of both. Theme keys TyGridGroupPanel and
       TyGridGroupChip (:hover, :active). }
     property ShowGroupPanel: Boolean read FShowGroupPanel write SetShowGroupPanel default False;
+    { #353: the column whose subtotal orders the groups, -1 (the default) = by their keys.
+      With a column that has an aggregate (Aggregate or SetColumnAggregate; gagCustom with an
+      OnAggregate, whose AValue counts), the groups of every level are ordered by that
+      column's subtotal in the level's GroupDirection; groups with equal subtotals keep the
+      order their keys give them. The order follows edits of that column (of any column for
+      gagCustom), filtering, a change of the aggregate and CalcFooter. Without an aggregate
+      on it the groups stay in key order. Follows its column when columns are inserted or
+      deleted. }
+    property GroupSortColumn: Integer read FGroupSortColumn write SetGroupSortColumn
+      default -1;
     { #346: the group whose row the cursor is on; -1 while it is on a data row. Up / Down,
       PgUp / PgDn and Ctrl+Home / End stop on group rows (Enter and Tab do not, they go on
       from data row to data row). Row keeps the data row the cursor last had, and nothing on
@@ -4699,6 +4718,7 @@ type
     property OnFocusedGroupChange;
     property GroupsExpandedLevels;
     property ShowGroupPanel;
+    property GroupSortColumn;
     property UndoLimit;
     property SortMode;
     property OnFillCells;
@@ -11529,6 +11549,7 @@ begin
   FPanelDropIndex := -1;
   FChipPress := -1;
   FChipHover := -1;
+  FGroupSortColumn := -1;       { #353 }
   FCaptionGroup := -1;
   FFilterAllValues := TStringList.Create;
   FFilterChecked := TStringList.Create;
@@ -13680,6 +13701,12 @@ procedure TTyCustomStringGrid.CalcFooter(ACol: Integer);
 var
   g, nCols: Integer;
 begin
+  { #353: the subtotals the groups are ordered by are among the ones asked for again }
+  if ((ACol < 0) or (ACol = FGroupSortColumn)) and GroupSortApplies then
+  begin
+    InvalidateOrder;
+    UpdateScrollBars;
+  end;
   if ACol < 0 then
   begin
     InvalidateAggregates;
@@ -13879,6 +13906,8 @@ begin
     必须在排序**之后** —— 否则同组的行不相邻,切不出段。 }
   if GetGroupCol >= 0 then
     BuildGroups;
+  { #353: the groups in the order of a subtotal -- worked out from the groups just cut }
+  if GroupSortApplies then OrderGroupsBySubtotal;
   end;
 
   { 顺手记下"显示序是不是恒等"。合并、拖行都要问这件事,
@@ -17913,6 +17942,11 @@ begin
   if gone then TreeKeyColumn := -1 else FTreeKeyColumn := i;
   i := Moved(FTreeParentColumn);
   if gone then TreeParentColumn := -1 else FTreeParentColumn := i;
+  { #353: the column the groups are ordered by goes with its column too; the column change
+    itself asks for the order }
+  i := Moved(FGroupSortColumn);
+  if gone then i := -1;
+  FGroupSortColumn := i;
 
   { 插进一个分组的中间,分组就宽一列;删掉只剩一列的分组,分组就没了。 }
   for i := HeaderGroups.Count - 1 downto 0 do
@@ -18864,6 +18898,167 @@ begin
   Result := False;
   for i := 0 to High(FGroupCols) do
     if FGroupCols[i] = ACol then Exit(True);
+  { #353: the groups are ordered by the subtotals of this column -- or, for gagCustom, by
+    what the host makes of any columns it likes }
+  if (FGroupSortColumn >= 0) and (Length(FGroupCols) > 0) and GroupSortApplies then
+    Result := (ACol = FGroupSortColumn) or (ColumnAggregate(FGroupSortColumn) = gagCustom);
+end;
+
+{ ---- #353: groups ordered by a subtotal ------------------------------------ }
+
+procedure TTyCustomStringGrid.SetGroupSortColumn(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  if FGroupSortColumn = AValue then Exit;
+  FGroupSortColumn := AValue;
+  if Length(FGroupCols) = 0 then Exit;
+  InvalidateOrder;
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.GroupSortApplies: Boolean;
+begin
+  Result := False;
+  if (FGroupSortColumn < 0) or (FGroupSortColumn >= Header.Columns.Count) then Exit;
+  if Length(FGroupCols) = 0 then Exit;
+  case ColumnAggregate(FGroupSortColumn) of
+    gagNone: Exit;
+    gagCustom: if not Assigned(FOnAggregate) then Exit;    { nobody computes it }
+  end;
+  Result := True;
+end;
+
+{ BuildGroups has cut the groups in key order, in pre-order (a group's children follow it).
+  Here the children of each group, and the outermost groups, are put in the order of their
+  subtotals -- a stable sort, so equal ones keep the order their keys gave them -- the data
+  rows are laid out again group by group, and BuildGroups cuts them once more. The groups are
+  the same ones with the same paths: the collapsed stay collapsed. A subtotal that is no
+  number (NaN, from OnAggregate) is placed as a blank is, before or after the others whatever
+  the direction. }
+procedure TTyCustomStringGrid.OrderGroupsBySubtotal;
+var
+  n, g, i, k, p, sortCol, depth, total, nRows: Integer;
+  vals: array of Double;
+  dirs: array of TTySortDirection;
+  kidCount, kidStart, kids, fill, buf, parentOf, lastAt, laid: array of Integer;
+  gen: Cardinal;
+  txt: string;
+
+  function Cmp(A, B: Integer): Integer;
+  var
+    na, nb: Boolean;
+  begin
+    na := IsNan(vals[A]);
+    nb := IsNan(vals[B]);
+    if na or nb then
+    begin
+      if na and nb then Exit(0);
+      if (FBlanksPosition = gbpLast) = na then Exit(1) else Exit(-1);
+    end;
+    if vals[A] < vals[B] then Result := -1
+    else if vals[A] > vals[B] then Result := 1
+    else Result := 0;
+    if dirs[FGroups[A].Level] = sdDescending then Result := -Result;
+  end;
+
+  procedure SortRange(ALo, AHi: Integer);
+  var
+    mid, a, b, j: Integer;
+  begin
+    if ALo >= AHi then Exit;
+    mid := (ALo + AHi) div 2;
+    SortRange(ALo, mid);
+    SortRange(mid + 1, AHi);
+    if Cmp(kids[mid], kids[mid + 1]) <= 0 then Exit;
+    for j := ALo to AHi do buf[j] := kids[j];
+    a := ALo;
+    b := mid + 1;
+    for j := ALo to AHi do
+      if a > mid then begin kids[j] := buf[b]; Inc(b); end
+      else if b > AHi then begin kids[j] := buf[a]; Inc(a); end
+      else if Cmp(buf[a], buf[b]) <= 0 then begin kids[j] := buf[a]; Inc(a); end
+      else begin kids[j] := buf[b]; Inc(b); end;
+  end;
+
+  { slot 0 holds the outermost groups, slot g + 1 the children of group g }
+  procedure Lay(ASlot: Integer);
+  var
+    j, m, gg: Integer;
+  begin
+    for j := kidStart[ASlot] to kidStart[ASlot] + kidCount[ASlot] - 1 do
+    begin
+      gg := kids[j];
+      if kidCount[gg + 1] > 0 then
+        Lay(gg + 1)
+      else
+        for m := 0 to High(FGroups[gg].Rows) do
+        begin
+          laid[nRows] := FGroups[gg].Rows[m];
+          Inc(nRows);
+        end;
+    end;
+  end;
+
+begin
+  n := Length(FGroups);
+  depth := Length(FGroupCols);
+  if (n = 0) or (depth = 0) then Exit;
+  sortCol := FGroupSortColumn;
+  SetLength(dirs, depth);
+  for i := 0 to depth - 1 do dirs[i] := GroupLevelDirection(i);
+  { the subtotals as the grid shows them (gagCustom: OnAggregate's AValue). A host that
+    changes the grid from inside OnAggregate leaves the order to be built again. }
+  SetLength(vals, n);
+  gen := FGroupsGen;
+  for g := 0 to n - 1 do
+  begin
+    vals[g] := GroupAggregate(g, sortCol, txt);
+    if (gen <> FGroupsGen) or FOrderChangedWhileBuilding or (Length(FGroups) <> n) then Exit;
+  end;
+  { each group's parent: the last group opened one level up }
+  SetLength(parentOf, n);
+  SetLength(lastAt, depth);
+  SetLength(kidCount, n + 1);
+  for i := 0 to n do kidCount[i] := 0;
+  total := 0;
+  for g := 0 to n - 1 do
+  begin
+    if FGroups[g].Level = 0 then
+    begin
+      p := -1;
+      Inc(total, Length(FGroups[g].Rows));
+    end
+    else
+      p := lastAt[FGroups[g].Level - 1];
+    lastAt[FGroups[g].Level] := g;
+    parentOf[g] := p;
+    Inc(kidCount[p + 1]);
+  end;
+  SetLength(kidStart, n + 1);
+  k := 0;
+  for i := 0 to n do
+  begin
+    kidStart[i] := k;
+    Inc(k, kidCount[i]);
+  end;
+  SetLength(kids, n);
+  SetLength(fill, n + 1);
+  for i := 0 to n do fill[i] := 0;
+  for g := 0 to n - 1 do
+  begin
+    p := parentOf[g] + 1;
+    kids[kidStart[p] + fill[p]] := g;
+    Inc(fill[p]);
+  end;
+  SetLength(buf, n);
+  for i := 0 to n do SortRange(kidStart[i], kidStart[i] + kidCount[i] - 1);
+  SetLength(laid, total);
+  nRows := 0;
+  Lay(0);
+  SetLength(laid, nRows);
+  FOrder := laid;
+  BuildGroups;
 end;
 
 { ---- #345: the grouping panel and the header menu ------------------------- }
@@ -19444,8 +19639,9 @@ end;
 procedure TTyCustomStringGrid.AggregatesChanged;
 begin
   InvalidateAggregates;
-  { Whether there are footer rows at all depends on there being an aggregate. }
-  if (FGroupFooters <> gfNone) and (Length(FGroupCols) > 0) then
+  { Whether there are footer rows at all depends on there being an aggregate. #353: and the
+    order of the groups on the aggregate of GroupSortColumn. }
+  if ((FGroupFooters <> gfNone) or (FGroupSortColumn >= 0)) and (Length(FGroupCols) > 0) then
   begin
     InvalidateOrder;
     UpdateScrollBars;

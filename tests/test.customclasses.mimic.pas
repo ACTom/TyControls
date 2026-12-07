@@ -10583,6 +10583,7 @@ type
     property OnFocusedGroupChange;
     property GroupsExpandedLevels;
     property ShowGroupPanel;
+    property GroupSortColumn;
     property UndoLimit;
     property SortMode;
     property OnFillCells;

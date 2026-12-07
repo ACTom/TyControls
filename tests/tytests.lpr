@@ -261,6 +261,7 @@ uses
   test.grid.tree2,
   test.grid.groups,
   test.grid.groups2,
+  test.grid.groups3,
   test.grid.reveal,
   test.alert, test.notification, test.empty, test.segmented,
   test.pagination, test.steps, test.breadcrumb, test.transfer,
