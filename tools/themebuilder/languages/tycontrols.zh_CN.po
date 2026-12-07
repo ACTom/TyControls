@@ -960,14 +960,12 @@ msgid "Collapse all groups"
 msgstr "全部折叠"
 
 #: tycontrols.strconsts.rsgridgroupyear
-#, object-pascal-format
-msgid "%d"
-msgstr "%d年"
+msgid "yyyy"
+msgstr "yyyy年"
 
 #: tycontrols.strconsts.rsgridgroupmonth
-#, object-pascal-format
-msgid "%0:s %1:d"
-msgstr "%1:d年%2:d月"
+msgid "mmmm yyyy"
+msgstr "yyyy年m月"
 
 #: tycontrols.strconsts.rsterminalmenuclear
 msgctxt "tycontrols.strconsts.rsterminalmenuclear"

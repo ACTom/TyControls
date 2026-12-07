@@ -335,11 +335,12 @@ resourcestring
   rsGridMenuUngroup     = 'Ungroup';
   rsGridMenuExpandAll   = 'Expand all groups';
   rsGridMenuCollapseAll = 'Collapse all groups';
-  { #354: the heading of a group of one year (%0:d the year) and of one month (%0:s the month's
-    name in the user's language, %1:d the year, %2:d the month's number) -- a translation
-    puts them in its own order and may leave the name out. }
-  rsGridGroupYear  = '%d';
-  rsGridGroupMonth = '%0:s %1:d';
+  { #354: the heading of a group of one year and of one month, as FormatDateTime patterns of
+    the group's first day -- mmmm is the month's name in the user's language. Patterns, not
+    Format strings: LazUtils drops a translated Format string whose arguments do not come in
+    the same order, and a translation must be free to put the year first. }
+  rsGridGroupYear  = 'yyyy';
+  rsGridGroupMonth = 'mmmm yyyy';
   rsGridPickColor   = 'Select colour';
   { 勾选框判真时额外认的**本地化**词(中文 .po 里是 '是')。内建的 1/true/yes/y
     永远认,不受它影响。

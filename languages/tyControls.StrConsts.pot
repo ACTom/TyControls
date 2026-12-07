@@ -692,8 +692,7 @@ msgid "(blank)"
 msgstr ""
 
 #: tycontrols.strconsts.rsgridgroupmonth
-#, object-pascal-format
-msgid "%0:s %1:d"
+msgid "mmmm yyyy"
 msgstr ""
 
 #: tycontrols.strconsts.rsgridgrouppanelhint
@@ -706,8 +705,7 @@ msgid "%s  (%d)"
 msgstr ""
 
 #: tycontrols.strconsts.rsgridgroupyear
-#, object-pascal-format
-msgid "%d"
+msgid "yyyy"
 msgstr ""
 
 #: tycontrols.strconsts.rsgridmaxprefix

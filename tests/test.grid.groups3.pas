@@ -10,6 +10,7 @@ uses
   Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType, LCLIntf, Math,
   fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
+  Translations,       { TPOFile, TranslateUnitResourceStrings: the shipped Chinese headings }
   tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid,
   tyControls.Grid.Layout, tyControls.StrConsts,
   test.grid.groups, test.grid.groups2;
@@ -114,6 +115,7 @@ type
     procedure TestRowsInsideFollowTheHeaderSort;
     procedure TestOnGetGroupKeyStillWins;
     procedure TestIntervalKeysAreNotReadAsDates;
+    procedure TestTheHeadingsFollowTheCatalogue;
     procedure TestAnIntervalOnAnInnerLevel;
     procedure TestChangingTheIntervalRegroups;
     procedure TestAFormFileIntervalGroups;
@@ -808,8 +810,9 @@ begin
   Col(G, 0).GroupInterval := giYear;
   G.GroupByColumn(0);
   AssertEquals('by year, in date order', '0:2024 #3 0:2025 #1 0:2026 #0 #2 ', Shown(G));
-  AssertEquals('the headings', Format(rsGridGroupYear, [2024]) + '|' +
-    Format(rsGridGroupYear, [2025]) + '|' + Format(rsGridGroupYear, [2026]) + '|', Captions(G));
+  AssertEquals('the headings', FormatDateTime(rsGridGroupYear, EncodeDate(2024, 1, 1)) + '|' +
+    FormatDateTime(rsGridGroupYear, EncodeDate(2025, 1, 1)) + '|' +
+    FormatDateTime(rsGridGroupYear, EncodeDate(2026, 1, 1)) + '|', Captions(G));
   Col(G, 0).GroupDirection := sdDescending;
   AssertEquals('descending', '0:2026 #0 #2 0:2025 #1 0:2024 #3 ', Shown(G));
 end;
@@ -827,10 +830,7 @@ begin
   AssertEquals('by month, in date order',
     '0:2025-10 #2 0:2026-01 #4 0:2026-02 #1 #3 0:2026-10 #0 ', Shown(G));
   AssertEquals('headed with the month''s name',
-    Format(rsGridGroupMonth, ['M10-N', 2025, 10]) + '|' +
-    Format(rsGridGroupMonth, ['M1-N', 2026, 1]) + '|' +
-    Format(rsGridGroupMonth, ['M2-N', 2026, 2]) + '|' +
-    Format(rsGridGroupMonth, ['M10-N', 2026, 10]) + '|', Captions(G));
+    'M10-N 2025|M1-N 2026|M2-N 2026|M10-N 2026|', Captions(G));
   AssertTrue('the name is in the heading', Pos('M2-N', Captions(G)) > 0);
 end;
 
@@ -914,8 +914,7 @@ begin
     '0:1999-07 #0 #2 0:2026-02 #1 0:2026-03 #3 ', Shown(G));
   AssertTrue('asked with the cell''s text', Pos('2026-02-20;', FKeyLog) > 0);
   AssertEquals('the handler''s key is its own heading, even shaped like a month''s',
-    '1999-07|' + Format(rsGridGroupMonth, ['M2-N', 2026, 2]) + '|' +
-    Format(rsGridGroupMonth, ['M3-N', 2026, 3]) + '|', Captions(G));
+    '1999-07|M2-N 2026|M3-N 2026|', Captions(G));
 end;
 
 { Red if a date column's interval keys are compared as dates of the user's format, which may
@@ -931,6 +930,79 @@ begin
   Col(G, 0).GroupInterval := giDay;
   G.GroupByColumn(0);
   AssertEquals('5 January before 3 February', '0:2026-01-05 #1 0:2026-02-03 #0 ', Shown(G));
+end;
+
+{ The catalogue entries of AIds, cut out of the shipped Chinese catalogue, as a catalogue of
+  their own -- so that a test translates only them. }
+function ShippedZhEntries(const AIds: array of string): string;
+var
+  sl: TStringList;
+  i, k: Integer;
+  take: Boolean;
+begin
+  Result := 'msgid ""' + LineEnding + 'msgstr ""' + LineEnding +
+    '"Content-Type: text/plain; charset=UTF-8\n"' + LineEnding +
+    '"Language: zh_CN\n"' + LineEnding + LineEnding;
+  sl := TStringList.Create;
+  try
+    sl.LoadFromFile(ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'languages' + PathDelim
+      + 'tycontrols.strconsts.zh_CN.po');
+    take := False;
+    for i := 0 to sl.Count - 1 do
+    begin
+      if Copy(sl[i], 1, 3) = '#: ' then
+      begin
+        take := False;
+        for k := 0 to High(AIds) do
+          if sl[i] = '#: tycontrols.strconsts.' + AIds[k] then take := True;
+      end;
+      if take then Result := Result + sl[i] + LineEnding;
+    end;
+  finally
+    sl.Free;
+  end;
+end;
+
+{ Red if the headings are not written with rsGridGroupYear / rsGridGroupMonth as the shipped
+  Chinese catalogue has them (2026年, 2026年2月) -- the English year format writes the key
+  itself, so only a translation shows that the year goes through it. }
+procedure TTyGridGroups3Test.TestTheHeadingsFollowTheCatalogue;
+const
+  EnPo =
+    'msgid ""' + LineEnding + 'msgstr ""' + LineEnding +
+    '"Content-Type: text/plain; charset=UTF-8\n"' + LineEnding + LineEnding +
+    '#: tycontrols.strconsts.rsgridgroupyear' + LineEnding +
+    'msgid "yyyy"' + LineEnding + 'msgstr "yyyy"' + LineEnding + LineEnding +
+    '#: tycontrols.strconsts.rsgridgroupmonth' + LineEnding +
+    'msgid "mmmm yyyy"' + LineEnding + 'msgstr "mmmm yyyy"' + LineEnding;
+var
+  G: TGroup2Grid;
+  po: TPOFile;
+begin
+  G := NewDateGrid(['2026-02-01', '2025-11-30']);
+  po := TPOFile.Create(True);
+  try
+    po.ReadPOText(ShippedZhEntries(['rsgridgroupyear', 'rsgridgroupmonth']));
+    AssertTrue('translated', TranslateUnitResourceStrings('tyControls.StrConsts', po));
+  finally
+    po.Free;
+  end;
+  try
+    Col(G, 0).GroupInterval := giYear;
+    G.GroupByColumn(0);
+    AssertEquals('years', '2025年|2026年|', Captions(G));
+    Col(G, 0).GroupInterval := giMonth;
+    AssertEquals('months, the name left out', '2025年11月|2026年2月|', Captions(G));
+  finally
+    po := TPOFile.Create(True);      { English again: there is no call that takes it back }
+    try
+      po.ReadPOText(EnPo);
+      TranslateUnitResourceStrings('tyControls.StrConsts', po);
+    finally
+      po.Free;
+    end;
+  end;
+  AssertEquals('English again', 'yyyy', rsGridGroupYear);
 end;
 
 { Red if an interval works on the outermost level only. }

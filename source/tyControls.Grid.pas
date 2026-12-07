@@ -5344,8 +5344,8 @@ begin
 end;
 
 { The heading a date interval's key is shown as: the year (rsGridGroupYear), the month in the
-  user's language (rsGridGroupMonth) or the day in the short date format. A key that is not
-  one the interval made is shown as it is. }
+  user's language (rsGridGroupMonth) -- date patterns of the group's first day -- or the day
+  in the short date format. A key that is not one the interval made is shown as it is. }
 function TyGridIntervalCaption(AInterval: TTyGridGroupInterval; const AKey: string): string;
 var
   y, m, d: Integer;
@@ -5358,10 +5358,11 @@ begin
   try
     case AInterval of
       giYear:
-        if (Length(AKey) = 4) and (y >= 0) then Result := Format(rsGridGroupYear, [y]);
+        if (Length(AKey) = 4) and TryEncodeDate(y, 1, 1, dt) then
+          Result := FormatDateTime(rsGridGroupYear, dt);
       giMonth:
-        if (Length(AKey) = 7) and (y >= 0) and (m >= 1) and (m <= 12) then
-          Result := Format(rsGridGroupMonth, [DefaultFormatSettings.LongMonthNames[m], y, m]);
+        if (Length(AKey) = 7) and TryEncodeDate(y, m, 1, dt) then
+          Result := FormatDateTime(rsGridGroupMonth, dt);
       giDay:
         if (Length(AKey) = 10) and (y >= 1) and (m >= 1) and (d >= 1)
            and TryEncodeDate(y, m, d, dt) then
