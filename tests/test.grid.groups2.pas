@@ -55,6 +55,9 @@ type
     FFocusEvents: Integer;
     FFocusLog: string;
     FFormPopups: Integer;
+    FInRender: Boolean;        { set around a Render: HookPaintFocus notes an event inside it }
+    FPaintLog: string;
+    procedure HookPaintFocus(Sender: TObject);
     procedure HookFocusChange(Sender: TObject);
     { rows 0, 2, 4 ... roots, the odd rows their children }
     procedure HookTwoLevels(Sender: TObject; ARow: Integer; var ALevel: Integer);
@@ -171,6 +174,7 @@ type
     { --- review fixes: the cursor on group rows --- }
     procedure TestColumnMovesOnAGroupRowOpenNothing;
     procedure TestTabFromAGroupRowGoesToTheNextRow;
+    procedure TestNoEventFiresWhilePainting;
   end;
 
 implementation
@@ -2629,6 +2633,10 @@ begin
   AssertEquals('Shift+End: the last column', 3, G.Col);
   G.Col := -5;
   AssertEquals('clamped as Col always is', 0, G.Col);
+  G.HideColumn(1);
+  G.Col := 1;
+  AssertEquals('a hidden column passed over, to the right', 2, G.Col);
+  G.ShowColumn(1);
   { the remembered column is where the cursor lands on a data row }
   G.Col := 2;
   G.KeyWith(VK_DOWN, []);                  { E/Y }
@@ -2676,6 +2684,82 @@ begin
   G.KeyWith(VK_HOME, [ssCtrl]);
   AssertFalse('no goTabs: left', G.KeyTaken(VK_TAB, []));
   AssertEquals('no goTabs: not moved', '0:E', KeyOf(G));
+end;
+
+procedure TTyGridGroups2Test.HookPaintFocus(Sender: TObject);
+begin
+  Inc(FFocusEvents);
+  if FInRender then FPaintLog := FPaintLog + 'X';
+  FFocusLog := FFocusLog + KeyOf(Sender as TTyStringGrid) + ';';
+end;
+
+{ Red if the order built while painting hands the cursor on from a group row that is gone and
+  fires OnFocusedGroupChange right there (inside the paint), or if the change is not reported
+  afterwards, once, with the cursor already where it went. }
+procedure TTyGridGroups2Test.TestNoEventFiresWhilePainting;
+var
+  G: TGroup2Grid;
+  B: TBGRABitmap;
+
+  procedure Paint;
+  begin
+    FInRender := True;
+    try
+      B := G.Render;
+      B.Free;
+    finally
+      FInRender := False;
+    end;
+  end;
+
+begin
+  G := NewTwoLevelGrid;                    { E: X(#0 #3) Y(#1); N: X(#2) }
+  G.GroupByColumns([0, 2]);
+  G.Row := 2;
+  G.KeyWith(VK_UP, []);                    { N/X }
+  AssertEquals('setup', '1:X', KeyOf(G));
+  G.OnFocusedGroupChange := @HookPaintFocus;
+  FFocusEvents := 0;
+  FFocusLog := '';
+  FPaintLog := '';
+  { N/X goes: the write leaves the order to be built -- by the next paint }
+  G.Cells[2, 2] := 'Z';
+  Paint;
+  AssertEquals('nothing fired inside the paint', '', FPaintLog);
+  AssertEquals('nor yet', 0, FFocusEvents);
+  Application.ProcessMessages;
+  AssertEquals('afterwards, once', 1, FFocusEvents);
+  AssertEquals('the cursor on N already when it fired', '0:N;', FFocusLog);
+  Paint;
+  Application.ProcessMessages;
+  AssertEquals('a paint more reports nothing more', 1, FFocusEvents);
+  { two changes before the report: one event, for where the cursor ended }
+  G.KeyWith(VK_DOWN, []);                  { N/Z }
+  AssertEquals('setup: on N/Z', '1:Z', KeyOf(G));
+  FFocusEvents := 0;
+  FFocusLog := '';
+  G.Cells[2, 2] := 'W';                    { N/Z goes: the cursor to N }
+  Paint;
+  G.Cells[0, 2] := 'S';                    { N goes too: the cursor to Row, shown in S/W }
+  Paint;
+  AssertEquals('none inside either paint', '', FPaintLog);
+  Application.ProcessMessages;
+  AssertEquals('one event for both', 1, FFocusEvents);
+  AssertEquals('it saw the cursor where it ended', '#2;', FFocusLog);
+  { a question asked outside a paint before the report is due reports it there, once }
+  G.KeyWith(VK_HOME, [ssCtrl]);            { E }
+  FFocusEvents := 0;
+  FFocusLog := '';
+  G.Cells[0, 0] := 'Q';
+  G.Cells[0, 1] := 'Q';
+  G.Cells[0, 2] := 'Q';
+  G.Cells[0, 3] := 'Q';                    { E is gone }
+  Paint;
+  AssertEquals('not inside the paint', 0, FFocusEvents);
+  AssertTrue('asked outside it', G.GroupCount > 0);
+  AssertEquals('reported there', 1, FFocusEvents);
+  Application.ProcessMessages;
+  AssertEquals('and not again', 1, FFocusEvents);
 end;
 
 initialization

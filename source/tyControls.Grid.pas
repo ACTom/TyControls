@@ -2754,6 +2754,15 @@ type
     FFocusGroupPath: string;
     FFocusGroupHint: Integer;
     FKeepingGroupFocus: Boolean;
+    { #346: KeepGroupFocusValid moved the cursor -- silently, as it runs inside EnsureOrder, which
+      a paint may call. The cursor as it stood before (FReportCol ... FReportPath) is reported
+      against where it is now by ReportGroupFocus: outside a paint, once. FRendering counts the
+      paints in progress; FReportQueued: a report waits for the message loop. }
+    FReportPending, FReportQueued, FReporting: Boolean;
+    FReportCol, FReportRow: Integer;
+    FReportFocused: Boolean;
+    FReportPath: string;
+    FRendering: Integer;
     FGroupToggle: TTyGridGroupToggle;
     FOnFocusedGroupChange: TNotifyEvent;
     FGroupPadKey: Char;          { #346: the pad key KeyDown acted on -- its character is not }
@@ -3044,6 +3053,11 @@ type
     { after a rebuild: a focused heading that is no longer shown hands the cursor to the
       nearest heading above it that is, else to Row, else to the first row shown }
     procedure KeepGroupFocusValid;
+    { the move KeepGroupFocusValid made, reported as MoveCursor reports one: CursorMoved, then
+      OnFocusedGroupChange. Inside a paint it is put off to the message loop (AsyncGroupFocus);
+      a change made while one waits is reported with it, once. }
+    procedure ReportGroupFocus;
+    procedure AsyncGroupFocus(Data: PtrInt);
     procedure ScrollPosIntoView(APos: Integer);
     { Up / Down, PgUp / PgDn, Ctrl+Home / End (and Home / End on a group row) over the stops
       of a grouped grid }
@@ -3196,6 +3210,9 @@ type
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     { #345: the capture taken away while a chip is held: the chip is let go (CancelChipPress) }
     procedure CaptureChanged; override;
+    { #346: counted in FRendering -- what the order built in a paint moves is reported after it.
+      (Paint asks for the order before RenderTo only for an open editor, on a data row.) }
+    procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer); override;
     { #345: the right-click on a header that showed the grid's own header menu (MouseDown) is
       handled -- left unhandled, the window passes it on to its parent, and the form's
       PopupMenu showed as well }
@@ -11567,6 +11584,7 @@ end;
 
 destructor TTyCustomStringGrid.Destroy;
 begin
+  if FReportQueued then Application.RemoveAsyncCalls(Self);    { #346 }
   { 先摘回调,别在半毁对象上回调。**每一个**编辑器都要摘:漏掉的那几个
     (spin/slider/memo/calc/mask)的 OnExit 仍指着 EditorExit,焦点恰好在它们
     身上时会把 EndEdit(True) 打进一个已经拆了一半的网格。 }
@@ -14385,9 +14403,14 @@ end;
 procedure TTyCustomStringGrid.EnsureOrder;
 begin
   GroupColsNow;     { #343 }
-  if FOrderValid and (Length(FRank) = RowCount) then Exit;
-  RebuildOrder;
-  if FGroupFocused then KeepGroupFocusValid;    { #346 }
+  if not (FOrderValid and (Length(FRank) = RowCount)) then
+  begin
+    RebuildOrder;
+    if FGroupFocused then KeepGroupFocusValid;    { #346 }
+  end;
+  { #346: a move KeepGroupFocusValid made (here, or in a paint since) is told now -- or, inside
+    a paint, once it is over }
+  if FReportPending then ReportGroupFocus;
 end;
 
 function TTyCustomStringGrid.DisplayToData(APos: Integer): Integer;
@@ -19452,10 +19475,15 @@ end;
 
 procedure TTyCustomStringGrid.KeepGroupFocusValid;
 var
-  path: string;
-  g, p, gi: Integer;
+  path, oldPath: string;
+  g, p, gi, oldCol, oldRow: Integer;
 begin
   if FKeepingGroupFocus or not FGroupFocused then Exit;
+  { the state is put in place here, silently -- this runs inside EnsureOrder, which a paint may
+    call; ReportGroupFocus tells of it afterwards }
+  oldCol := FCol;
+  oldRow := FRow;
+  oldPath := FFocusGroupPath;
   FKeepingGroupFocus := True;
   try
     path := FFocusGroupPath;
@@ -19468,7 +19496,7 @@ begin
         if path <> FFocusGroupPath then
         begin
           FFocusGroupPath := path;
-          FocusedGroupChanged;
+          Invalidate;
         end;
         Exit;
       end;
@@ -19482,7 +19510,7 @@ begin
       begin
         FFocusGroupPath := FGroups[gi].Path;
         FFocusGroupHint := gi;
-        FocusedGroupChanged;
+        Invalidate;
         Exit;
       end;
       if p >= 0 then
@@ -19491,9 +19519,73 @@ begin
         AnchorSelection;
       end;
     end;
-    LeaveGroupFocus(True);
+    LeaveGroupFocus(False);
   finally
     FKeepingGroupFocus := False;
+    { what moved, against the cursor as it stood before the first move not yet reported }
+    if not FReportPending and ((FCol <> oldCol) or (FRow <> oldRow) or not FGroupFocused
+       or (FFocusGroupPath <> oldPath)) then
+    begin
+      FReportPending := True;
+      FReportCol := oldCol;
+      FReportRow := oldRow;
+      FReportFocused := True;
+      FReportPath := oldPath;
+    end;
+  end;
+end;
+
+procedure TTyCustomStringGrid.ReportGroupFocus;
+var
+  wasOnGroup: Boolean;
+  path: string;
+  oldCol, oldRow: Integer;
+begin
+  if not FReportPending or FReporting or FKeepingGroupFocus or FBuildingOrder then Exit;
+  if csDestroying in ComponentState then Exit;
+  if FRendering > 0 then
+  begin
+    { a paint: told once it is over, from the message loop }
+    if not FReportQueued then
+    begin
+      FReportQueued := True;
+      Application.QueueAsyncCall(@AsyncGroupFocus, 0);
+    end;
+    Exit;
+  end;
+  wasOnGroup := FReportFocused;
+  path := FReportPath;
+  FReporting := True;
+  try
+    { as MoveCursor tells of a move: CursorMoved, then OnFocusedGroupChange. A move a handler
+      makes meanwhile that this settles again is told here with it (the loop), not twice. }
+    while FReportPending do
+    begin
+      FReportPending := False;
+      oldCol := FReportCol;
+      oldRow := FReportRow;
+      if (FCol <> oldCol) or (FRow <> oldRow) then CursorMoved(oldCol, oldRow);
+    end;
+  finally
+    FReporting := False;
+  end;
+  if (FGroupFocused <> wasOnGroup) or (FGroupFocused and (FFocusGroupPath <> path)) then
+    FocusedGroupChanged;
+end;
+
+procedure TTyCustomStringGrid.AsyncGroupFocus(Data: PtrInt);
+begin
+  FReportQueued := False;
+  ReportGroupFocus;
+end;
+
+procedure TTyCustomStringGrid.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+begin
+  Inc(FRendering);
+  try
+    inherited RenderTo(ACanvas, ARect, APPI);
+  finally
+    Dec(FRendering);
   end;
 end;
 
