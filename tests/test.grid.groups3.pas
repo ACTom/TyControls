@@ -25,6 +25,8 @@ type
     FForm: TForm;
     FCtl: TTyStyleController;
     FAggCalls: Integer;
+    FSavedFormat: TFormatSettings;
+    FKeyLog: string;
     function  NewGrid: TGroup2Grid;
     { Column 0 the region, column 1 the amount, column 2 the rep:
         #0 A 10 x   #1 B 1 y   #2 C 25 x   #3 A 20 y   #4 B 2 x   #5 C 25 y
@@ -45,6 +47,14 @@ type
     { gagCustom: ungroups the grid on its first call, then the sum of column 1. }
     procedure HookUngroupOnce(Sender: TObject; ACol, AGroupIndex: Integer;
       const ARows: array of Integer; var AValue: Double; var AText: string);
+    { Dates in column 0 (amounts 1..n in column 1), and the date format set to yyyy-mm-dd with
+      month names M1-N .. M12-N, so the headings are known. }
+    function  NewDateGrid(const ADates: array of string): TGroup2Grid;
+    { The headings in display order, each GroupCaption followed by '|'. }
+    function  Captions(G: TTyStringGrid): string;
+    { Column 0: '1999-07' (a key shaped like a month's) for the cells that read 'x'; other
+      keys left as they come. }
+    procedure HookKeyForX(Sender: TObject; ACol, ARow: Integer; var AKey: string);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -69,6 +79,20 @@ type
     procedure TestAnEditElsewhereMovesNoRow;
     procedure TestNoAggregateCostsNothing;
     procedure TestAHostThatUngroupsInsideOnAggregate;
+    { --- #354: built-in group intervals --- }
+    procedure TestGroupIntervalStreams;
+    procedure TestTheIntervalGoesWithTheColumn;
+    procedure TestFirstLetterGroups;
+    procedure TestYearGroups;
+    procedure TestMonthGroupsAreInDateOrder;
+    procedure TestDayGroups;
+    procedure TestNonDatesGoToTheBlankGroup;
+    procedure TestTheDateIsReadAsTheDateSortReadsIt;
+    procedure TestRowsInsideFollowTheHeaderSort;
+    procedure TestOnGetGroupKeyStillWins;
+    procedure TestAnIntervalOnAnInnerLevel;
+    procedure TestChangingTheIntervalRegroups;
+    procedure TestAFormFileIntervalGroups;
   end;
 
 implementation
@@ -87,10 +111,13 @@ begin
     'TyGridGroupRow { background: #FFFFFF; color: #000000; }' +
     'TyGridGroupFooter { background: #FFFFFF; color: #000000; }');
   FAggCalls := 0;
+  FSavedFormat := DefaultFormatSettings;
+  FKeyLog := '';
 end;
 
 procedure TTyGridGroups3Test.TearDown;
 begin
+  DefaultFormatSettings := FSavedFormat;
   FreeAndNil(FForm);
   FreeAndNil(FCtl);
 end;
@@ -602,6 +629,301 @@ begin
   AssertEquals('every row shown', 6, G.DisplayRowCount);
   G.GroupByColumn(0);
   AssertEquals('grouped again: by the sum', 'BAC', TopKeys(G));
+end;
+
+{ ==== #354: built-in group intervals ==== }
+
+function TTyGridGroups3Test.NewDateGrid(const ADates: array of string): TGroup2Grid;
+var
+  i: Integer;
+begin
+  DefaultFormatSettings.DateSeparator := '-';
+  DefaultFormatSettings.ShortDateFormat := 'yyyy-mm-dd';
+  DefaultFormatSettings.TimeSeparator := ':';
+  for i := 1 to 12 do DefaultFormatSettings.LongMonthNames[i] := 'M' + IntToStr(i) + '-N';
+  Result := NewGrid;
+  Result.RowCount := Length(ADates);
+  for i := 0 to High(ADates) do
+  begin
+    Result.Cells[0, i] := ADates[i];
+    Result.Cells[1, i] := IntToStr(i + 1);
+  end;
+  Result.GroupFooters := gfNone;
+  Result.GroupRowFormat := '%s';
+end;
+
+function TTyGridGroups3Test.Captions(G: TTyStringGrid): string;
+var
+  p, gi: Integer;
+begin
+  Result := '';
+  for p := 0 to G.DisplayRowCount - 1 do
+    if G.RowKindAt(p, gi) = grkGroup then Result := Result + G.GroupCaption(gi) + '|';
+end;
+
+procedure TTyGridGroups3Test.HookKeyForX(Sender: TObject; ACol, ARow: Integer;
+  var AKey: string);
+begin
+  FKeyLog := FKeyLog + AKey + ';';
+  if (ACol = 0) and (AKey = 'x') then AKey := '1999-07';
+end;
+
+{ Red if GroupInterval is not published, is written at its default (giValue), or is not read
+  back. }
+procedure TTyGridGroups3Test.TestGroupIntervalStreams;
+var
+  Src, Dst: TGroup3HostForm;
+  MS: TMemoryStream;
+  Txt: TStringStream;
+begin
+  Src := TGroup3HostForm.CreateNew(nil);
+  Dst := TGroup3HostForm.CreateNew(nil);
+  MS := TMemoryStream.Create;
+  Txt := TStringStream.Create('');
+  try
+    Src.Name := 'Group3Host3';
+    Src.Grid := TTyStringGrid.Create(Src);
+    Src.Grid.Name := 'Grid';
+    Src.Grid.Parent := Src;
+    Src.Grid.Header.Columns.Add;
+    Src.Grid.Header.Columns.Add;
+    AssertTrue('giValue by default', Col(Src.Grid, 0).GroupInterval = giValue);
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    ObjectBinaryToText(MS, Txt);
+    AssertEquals('not written at its default', 0, Pos('GroupInterval', Txt.DataString));
+    Col(Src.Grid, 1).GroupInterval := giMonth;
+    MS.Clear;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    AssertTrue('read back',
+      Col(Dst.FindComponent('Grid') as TTyStringGrid, 1).GroupInterval = giMonth);
+    AssertTrue('the other column keeps the default',
+      Col(Dst.FindComponent('Grid') as TTyStringGrid, 0).GroupInterval = giValue);
+  finally
+    Txt.Free;
+    MS.Free;
+    Dst.Free;
+    Src.Free;
+  end;
+end;
+
+{ Red if Assign or the column snapshot (a deleted column undone) leaves GroupInterval behind. }
+procedure TTyGridGroups3Test.TestTheIntervalGoesWithTheColumn;
+var
+  G, B: TGroup2Grid;
+begin
+  G := NewGrid;
+  B := NewGrid;
+  Col(G, 2).GroupInterval := giYear;
+  B.Header.Columns.Assign(G.Header.Columns);
+  AssertTrue('Assign carries it', Col(B, 2).GroupInterval = giYear);
+  G.DeleteColumn(2);
+  AssertTrue('another column at index 2', Col(G, 2).GroupInterval = giValue);
+  G.Undo;
+  AssertTrue('the undone delete brings it back', Col(G, 2).GroupInterval = giYear);
+end;
+
+{ Red if the first-letter interval groups by anything but the first character of the trimmed
+  text, upper-cased, with a multi-byte character taken whole: a and A are one group, so are
+  e-acute in either case, and a Chinese character is a letter of its own. }
+procedure TTyGridGroups3Test.TestFirstLetterGroups;
+var
+  G: TGroup2Grid;
+begin
+  G := NewDateGrid(['apple', 'Avocado', ' banana', 'blueberry', #$C3#$A9'clair',
+    #$C3#$89'cume', #$E4#$B8#$AD#$E5#$9B#$BD, #$E4#$B8#$AD#$E6#$96#$87, '']);
+  Col(G, 0).GroupInterval := giFirstLetter;
+  G.GroupByColumn(0);
+  AssertEquals('one group per first letter',
+    '0:A #0 #1 0:B #2 #3 0:' + #$C3#$89 + ' #4 #5 0:' + #$E4#$B8#$AD + ' #6 #7 0: #8 ',
+    Shown(G));
+  AssertEquals('the heading is the letter', 'A|B|' + #$C3#$89 + '|' + #$E4#$B8#$AD + '|' +
+    rsGridGroupBlank + '|', Captions(G));
+end;
+
+{ Red if the year interval does not group by the year of the date, order the groups by date,
+  or head them with rsGridGroupYear. }
+procedure TTyGridGroups3Test.TestYearGroups;
+var
+  G: TGroup2Grid;
+begin
+  G := NewDateGrid(['2026-11-01', '2025-03-05', '2026-01-31', '2024-12-31']);
+  Col(G, 0).SortKind := gskDate;             { the keys are years, not dates }
+  Col(G, 0).GroupInterval := giYear;
+  G.GroupByColumn(0);
+  AssertEquals('by year, in date order', '0:2024 #3 0:2025 #1 0:2026 #0 #2 ', Shown(G));
+  AssertEquals('the headings', Format(rsGridGroupYear, [2024]) + '|' +
+    Format(rsGridGroupYear, [2025]) + '|' + Format(rsGridGroupYear, [2026]) + '|', Captions(G));
+  Col(G, 0).GroupDirection := sdDescending;
+  AssertEquals('descending', '0:2026 #0 #2 0:2025 #1 0:2024 #3 ', Shown(G));
+end;
+
+{ Red if month groups are ordered by their heading's text (M1-N, M10-N, M2-N ...) rather than
+  by date, mix the same month of two years, or are headed otherwise than rsGridGroupMonth with
+  the user's month name. }
+procedure TTyGridGroups3Test.TestMonthGroupsAreInDateOrder;
+var
+  G: TGroup2Grid;
+begin
+  G := NewDateGrid(['2026-10-05', '2026-02-20', '2025-10-01', '2026-02-01', '2026-01-31']);
+  Col(G, 0).GroupInterval := giMonth;
+  G.GroupByColumn(0);
+  AssertEquals('by month, in date order',
+    '0:2025-10 #2 0:2026-01 #4 0:2026-02 #1 #3 0:2026-10 #0 ', Shown(G));
+  AssertEquals('headed with the month''s name',
+    Format(rsGridGroupMonth, ['M10-N', 2025, 10]) + '|' +
+    Format(rsGridGroupMonth, ['M1-N', 2026, 1]) + '|' +
+    Format(rsGridGroupMonth, ['M2-N', 2026, 2]) + '|' +
+    Format(rsGridGroupMonth, ['M10-N', 2026, 10]) + '|', Captions(G));
+  AssertTrue('the name is in the heading', Pos('M2-N', Captions(G)) > 0);
+end;
+
+{ Red if the day interval keeps the time of day (two groups for one day), or is not headed by
+  the date in the short date format. }
+procedure TTyGridGroups3Test.TestDayGroups;
+var
+  G: TGroup2Grid;
+begin
+  G := NewDateGrid(['2026-11-30 17:30', '2026-12-01', '2026-11-30 09:00']);
+  Col(G, 0).GroupInterval := giDay;
+  G.GroupByColumn(0);
+  AssertEquals('one group a day', '0:2026-11-30 #0 #2 0:2026-12-01 #1 ', Shown(G));
+  DefaultFormatSettings.ShortDateFormat := 'dd.mm.yyyy';
+  DefaultFormatSettings.DateSeparator := '.';
+  AssertEquals('headed in the short date format', '30.11.2026|01.12.2026|', Captions(G));
+end;
+
+{ Red if a cell that is no date makes a group of its own text instead of going to the blank
+  group, or if that group is not placed as blanks are. }
+procedure TTyGridGroups3Test.TestNonDatesGoToTheBlankGroup;
+var
+  G: TGroup2Grid;
+begin
+  G := NewDateGrid(['n/a', '2026-02-20', '', 'soon', '2025-01-01']);
+  Col(G, 0).GroupInterval := giMonth;
+  G.GroupByColumn(0);
+  AssertEquals('the blank group last', '0:2025-01 #4 0:2026-02 #1 0: #0 #2 #3 ', Shown(G));
+  AssertTrue('headed (blank)', Pos(rsGridGroupBlank, Captions(G)) > 0);
+  G.BlanksPosition := gbpFirst;
+  AssertEquals('first with gbpFirst', '0: #0 #2 #3 0:2025-01 #4 0:2026-02 #1 ', Shown(G));
+end;
+
+{ Red if the interval reads a date otherwise than the grid's date sort (the user's short date
+  format): 05/03/2026 is the 5th of March under dd/mm/yyyy. }
+procedure TTyGridGroups3Test.TestTheDateIsReadAsTheDateSortReadsIt;
+var
+  G: TGroup2Grid;
+begin
+  G := NewDateGrid(['05/03/2026', '20/01/2026', '01/05/2026']);
+  DefaultFormatSettings.DateSeparator := '/';
+  DefaultFormatSettings.ShortDateFormat := 'dd/mm/yyyy';
+  Col(G, 0).GroupInterval := giMonth;
+  G.GroupByColumn(0);
+  AssertEquals('by the month under dd/mm/yyyy',
+    '0:2026-01 #1 0:2026-03 #0 0:2026-05 #2 ', Shown(G));
+  Col(G, 0).SortKind := gskDate;
+  G.UngroupRows;
+  G.SortByColumn(0, sdAscending);
+  AssertEquals('the date sort agrees', '#1 #0 #2 ', Shown(G));
+end;
+
+{ Red if the rows inside an interval group are ordered by the grouped column's full value
+  instead of the header sort (the group column put before the user's keys). }
+procedure TTyGridGroups3Test.TestRowsInsideFollowTheHeaderSort;
+var
+  G: TGroup2Grid;
+begin
+  G := NewDateGrid(['2026-02-01', '2026-02-20', '2026-02-10']);
+  G.Cells[1, 0] := '9';
+  G.Cells[1, 1] := '1';
+  G.Cells[1, 2] := '5';
+  Col(G, 1).SortKind := gskNumber;
+  Col(G, 0).GroupInterval := giMonth;
+  G.GroupByColumn(0);
+  G.SortByColumn(1, sdAscending);
+  AssertEquals('by the amount inside the month', '0:2026-02 #1 #2 #0 ', Shown(G));
+end;
+
+{ Red if OnGetGroupKey is not asked with the cell's text, or if the interval overrides a key
+  the handler changed -- or if a handler that leaves a key alone switches the interval off. }
+procedure TTyGridGroups3Test.TestOnGetGroupKeyStillWins;
+var
+  G: TGroup2Grid;
+begin
+  G := NewDateGrid(['x', '2026-02-20', 'x', '2026-03-01']);
+  Col(G, 0).GroupInterval := giMonth;
+  G.OnGetGroupKey := @HookKeyForX;
+  G.GroupByColumn(0);
+  AssertEquals('the handler''s key, and the interval for the others',
+    '0:1999-07 #0 #2 0:2026-02 #1 0:2026-03 #3 ', Shown(G));
+  AssertTrue('asked with the cell''s text', Pos('2026-02-20;', FKeyLog) > 0);
+  AssertEquals('the handler''s key is its own heading, even shaped like a month''s',
+    '1999-07|' + Format(rsGridGroupMonth, ['M2-N', 2026, 2]) + '|' +
+    Format(rsGridGroupMonth, ['M3-N', 2026, 3]) + '|', Captions(G));
+end;
+
+{ Red if an interval works on the outermost level only. }
+procedure TTyGridGroups3Test.TestAnIntervalOnAnInnerLevel;
+var
+  G: TGroup2Grid;
+begin
+  G := NewDateGrid(['2026-02-01', '2026-03-05', '2026-02-20', '2025-02-01']);
+  G.Cells[2, 0] := 'E';
+  G.Cells[2, 1] := 'E';
+  G.Cells[2, 2] := 'N';
+  G.Cells[2, 3] := 'E';
+  Col(G, 0).GroupInterval := giYear;
+  G.GroupByColumns([2, 0]);
+  AssertEquals('years inside the regions',
+    '0:E 1:2025 #3 1:2026 #0 #1 0:N 1:2026 #2 ', Shown(G));
+end;
+
+{ Red if setting GroupInterval on a grouped column leaves the groups as they were. }
+procedure TTyGridGroups3Test.TestChangingTheIntervalRegroups;
+var
+  G: TGroup2Grid;
+begin
+  G := NewDateGrid(['2026-02-01', '2026-03-05', '2026-02-20']);
+  G.GroupByColumn(0);
+  AssertEquals('by value', 3, G.GroupCount);
+  Col(G, 0).GroupInterval := giMonth;
+  AssertEquals('by month', '0:2026-02 #0 #2 0:2026-03 #1 ', Shown(G));
+  Col(G, 0).GroupInterval := giYear;
+  AssertEquals('by year', '0:2026 #0 #1 #2 ', Shown(G));
+  Col(G, 0).GroupInterval := giValue;
+  AssertEquals('by value again', 3, G.GroupCount);
+end;
+
+{ Red if an interval set in the form file on a column grouped in the form file is not applied
+  to the data filled in afterwards. }
+procedure TTyGridGroups3Test.TestAFormFileIntervalGroups;
+const
+  Form =
+    'object Group3Host4: TGroup3HostForm'#10 +
+    '  object Grid: TGroup2Grid'#10 +
+    '    GroupFooters = gfNone'#10 +
+    '    Header.Columns = <'#10 +
+    '      item'#10 +
+    '        GroupIndex = 0'#10 +
+    '        GroupInterval = giYear'#10 +
+    '      end'#10 +
+    '      item'#10 +
+    '      end>'#10 +
+    '  end'#10 +
+    'end'#10;
+var
+  G: TGroup2Grid;
+begin
+  DefaultFormatSettings.DateSeparator := '-';
+  DefaultFormatSettings.ShortDateFormat := 'yyyy-mm-dd';
+  G := LoadFormGrid(Form);
+  G.RowCount := 3;
+  G.Cells[0, 0] := '2026-05-01';
+  G.Cells[0, 1] := '2025-05-01';
+  G.Cells[0, 2] := '2026-01-01';
+  AssertEquals('by year', '0:2025 #1 0:2026 #0 #2 ', Shown(G));
 end;
 
 initialization

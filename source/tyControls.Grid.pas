@@ -248,6 +248,9 @@ type
     on the row; a double-click, or a click on its expand mark, toggles it. gtRowClick: any
     click toggles it, as every click did before 4.0 (and puts the cursor on it as well). }
   TTyGridGroupToggle = (gtButton, gtRowClick);
+  { #354: what a grouped column's rows are grouped by: the cell's text (giValue, the
+    default), its first letter, or the year, month or day of the date it holds. }
+  TTyGridGroupInterval = (giValue, giFirstLetter, giYear, giMonth, giDay);
 
   { 宿主自带编辑器的扩展点。
 
@@ -385,6 +388,8 @@ type
     FGroupDirection: TTySortDirection;
     FGoing: Boolean;     { #343: being destroyed -- see TTyCustomStringGrid.ColumnsGroupCols }
     FNotGroupable: Boolean;    { #345: Groupable, stored the other way round (zero = True) }
+    FGroupInterval: TTyGridGroupInterval;    { #354 }
+    procedure SetGroupInterval(AValue: TTyGridGroupInterval);
     function  GetGroupable: Boolean;
     procedure SetGroupable(AValue: Boolean);
     function  GetGroupIndex: Integer;
@@ -497,6 +502,16 @@ type
       property of its own, not a member of Options: a set member would make every column
       saved with an explicit Options non-groupable when loaded.) }
     property Groupable: Boolean read GetGroupable write SetGroupable default True;
+    { #354: what the rows are grouped by while this column is grouped: the cell's text
+      (giValue, the default); its first character, trimmed and upper-cased (a letter of any
+      script, a Chinese character is one); or the year, month or day of the date the cell
+      holds, read as the grid's date sort reads one (the user's date format). Date groups
+      are ordered by date, headed by the year (rsGridGroupYear), the month in the user's
+      language (rsGridGroupMonth) or the day (the short date format); their keys
+      (GroupInfo.Key) are 'yyyy', 'yyyy-mm', 'yyyy-mm-dd'. A cell that is no date goes into
+      the blank group. An OnGetGroupKey that changes a key has the last word for it. }
+    property GroupInterval: TTyGridGroupInterval read FGroupInterval write SetGroupInterval
+      default giValue;
   end;
 
   { The column class a grid's header creates (TTyCustomGrid.ColumnClass). }
@@ -655,6 +670,7 @@ type
     GroupIndex:       Integer;      { #343 }
     GroupDirection:   TTySortDirection;
     NotGroupable:     Boolean;      { #345: Groupable the other way round, so a zeroed one is True }
+    GroupInterval:    TTyGridGroupInterval;    { #354; zeroed = giValue }
     { --- 那一列上的旁挂状态(按列记账的三张表) --- }
     FilterExpr:       string;
     ColFilter:        string;
@@ -2787,6 +2803,9 @@ type
     { #278: per level, how its keys are compared: the column's kind when every key reads
       as that kind, else text }
     FGroupKeyKinds: array of TTyGridSortKind;
+    { #354: per level of a date interval, [level][data row]: the key is the interval's (not one
+      OnGetGroupKey changed), so its heading is the year, month or day it stands for }
+    FGroupKeyByInterval: array of array of Boolean;
     { #277: the group GroupRowText is being asked for, so that its default can fill the
       column's caption and the subtotals in; -1 when a caller asks it directly. }
     FCaptionGroup: Integer;
@@ -3143,6 +3162,14 @@ type
     { inside RebuildOrder, after BuildGroups: each level's groups in the order of their
       subtotals, and the groups cut again }
     procedure OrderGroupsBySubtotal;
+    { --- #354: group intervals --- }
+    { the interval of level ALevel's column }
+    function  LevelInterval(ALevel: Integer): TTyGridGroupInterval;
+    { the keys are asked for row by row (OnGetGroupKey, or an interval on some level) rather
+      than read off the cells }
+    function  GroupKeysAsked: Boolean;
+    { a group's key as its heading shows it: a date interval's key as its year, month or day }
+    function  GroupKeyCaption(AGroupIndex: Integer): string;
     procedure KeepCursorOffHiddenColumn;
     procedure ShiftColumnState(ACol, ADelta: Integer);
     function  NextMatch(const AText: string; ACaseSensitive, AWholeCell, AEditable: Boolean;
@@ -5191,6 +5218,79 @@ begin
   end;
 end;
 
+{ ---- #354: dates and group intervals ---------------------------------------- }
+
+{ A cell's text read as a date, NoDateSentinel when it is none -- the one reading the date sort
+  (gskDate) and the date intervals share: the user's date format (DefaultFormatSettings). }
+function TyGridDateOf(const AText: string): TDateTime;
+begin
+  Result := StrToDateTimeDef(AText, NoDateSentinel);
+end;
+
+{ The key a cell's text is grouped by under AInterval: its first character, trimmed and
+  upper-cased (a whole UTF-8 character); or 'yyyy', 'yyyy-mm', 'yyyy-mm-dd' of the date it
+  holds, which order as text the way the dates do. '' (the blank group) when there is no
+  letter or no date. }
+function TyGridIntervalKey(AInterval: TTyGridGroupInterval; const AText: string): string;
+var
+  t: string;
+  d: TDateTime;
+  y, m, dd: Word;
+begin
+  case AInterval of
+    giFirstLetter:
+      begin
+        t := Trim(AText);
+        if t = '' then Exit('');
+        Result := UTF8UpperCase(UTF8Copy(t, 1, 1));
+      end;
+    giYear, giMonth, giDay:
+      begin
+        d := TyGridDateOf(AText);
+        if d = NoDateSentinel then Exit('');
+        DecodeDate(d, y, m, dd);
+        case AInterval of
+          giYear:  Result := Format('%.4d', [y]);
+          giMonth: Result := Format('%.4d-%.2d', [y, m]);
+        else
+          Result := Format('%.4d-%.2d-%.2d', [y, m, dd]);
+        end;
+      end;
+  else
+    Result := AText;
+  end;
+end;
+
+{ The heading a date interval's key is shown as: the year (rsGridGroupYear), the month in the
+  user's language (rsGridGroupMonth) or the day in the short date format. A key that is not
+  one the interval made is shown as it is. }
+function TyGridIntervalCaption(AInterval: TTyGridGroupInterval; const AKey: string): string;
+var
+  y, m, d: Integer;
+  dt: TDateTime;
+begin
+  Result := AKey;
+  y := StrToIntDef(Copy(AKey, 1, 4), -1);
+  m := StrToIntDef(Copy(AKey, 6, 2), -1);
+  d := StrToIntDef(Copy(AKey, 9, 2), -1);
+  try
+    case AInterval of
+      giYear:
+        if (Length(AKey) = 4) and (y >= 0) then Result := Format(rsGridGroupYear, [y]);
+      giMonth:
+        if (Length(AKey) = 7) and (y >= 0) and (m >= 1) and (m <= 12) then
+          Result := Format(rsGridGroupMonth, [DefaultFormatSettings.LongMonthNames[m], y, m]);
+      giDay:
+        if (Length(AKey) = 10) and (y >= 1) and (m >= 1) and (d >= 1)
+           and TryEncodeDate(y, m, d, dt) then
+          Result := DateToStr(dt);
+    end;
+  except
+    { a translation Format cannot follow is no reason to raise inside a paint }
+    on E: Exception do Result := AKey;
+  end;
+end;
+
 { ---- TTyGridColumn -------------------------------------------------------- }
 
 constructor TTyGridColumn.Create(ACollection: TCollection);
@@ -5234,6 +5334,21 @@ begin
   if (Collection <> nil) and (Collection.Owner is TTyGridHeader) then
     g := TTyGridHeader(Collection.Owner).FGrid;
   if g is TTyCustomStringGrid then TTyCustomStringGrid(g).ColumnGroupingChanged(False);
+end;
+
+procedure TTyGridColumn.SetGroupInterval(AValue: TTyGridGroupInterval);
+var
+  g: TTyCustomGrid;
+begin
+  if FGroupInterval = AValue then Exit;
+  FGroupInterval := AValue;
+  { #354: a grouped column's rows are cut by other keys now -- the same columns at the same
+    levels, so it is regrouped as a direction change is (the order built again) }
+  g := nil;
+  if (Collection <> nil) and (Collection.Owner is TTyGridHeader) then
+    g := TTyGridHeader(Collection.Owner).FGrid;
+  if (FGroupLevel > 0) and (g is TTyCustomStringGrid) then
+    TTyCustomStringGrid(g).ColumnGroupingChanged(True);
 end;
 
 procedure TTyGridColumn.SetGroupDirection(AValue: TTySortDirection);
@@ -5361,7 +5476,8 @@ begin
     FCellDisplay := TTyGridColumn(ASource).CellDisplay;
     FUseCellDisplay := TTyGridColumn(ASource).UseCellDisplay;
     FNotGroupable := not TTyGridColumn(ASource).Groupable;     { #345 }
-    { #343: through the setters, so the grid regroups }
+    { #343: through the setters, so the grid regroups (#354: the interval too) }
+    GroupInterval := TTyGridColumn(ASource).GroupInterval;
     GroupDirection := TTyGridColumn(ASource).GroupDirection;
     GroupIndex := TTyGridColumn(ASource).GroupIndex;
   end;
@@ -11892,6 +12008,7 @@ begin
     Result.GroupIndex := c.GroupIndex;           { #343 }
     Result.GroupDirection := c.GroupDirection;
     Result.NotGroupable := not c.Groupable;      { #345 }
+    Result.GroupInterval := c.GroupInterval;     { #354 }
   end;
 
   { 那一列上的旁挂状态也是它身份的一部分 —— 列回来了而筛选没回来,
@@ -11953,6 +12070,7 @@ begin
     c.CharCase := ASnap.CharCase;
     c.DropDownWidth := ASnap.DropDownWidth;
     { #343: the column comes back at the level it was grouped at (its setter regroups) }
+    c.GroupInterval := ASnap.GroupInterval;      { #354 }
     c.GroupDirection := ASnap.GroupDirection;
     c.GroupIndex := ASnap.GroupIndex;
     c.Groupable := not ASnap.NotGroupable;       { #345 }
@@ -15364,8 +15482,8 @@ begin
   if kind = gskDate then
   begin
     { 空/非法排最后,且与升降序无关 —— 与数值那条一致。 }
-    da := StrToDateTimeDef(a, NoDateSentinel);
-    db := StrToDateTimeDef(b, NoDateSentinel);
+    da := TyGridDateOf(a);      { #354: the reading the date intervals share }
+    db := TyGridDateOf(b);
     if (da = NoDateSentinel) and (db = NoDateSentinel) then Result := 0
     else if da = NoDateSentinel then Result := 1
     else if db = NoDateSentinel then Result := -1
@@ -15445,8 +15563,8 @@ begin
   end
   else if kind = gskDate then
   begin
-    blankA := blankA or (StrToDateTimeDef(a, NoDateSentinel) = NoDateSentinel);
-    blankB := blankB or (StrToDateTimeDef(b, NoDateSentinel) = NoDateSentinel);
+    blankA := blankA or (TyGridDateOf(a) = NoDateSentinel);
+    blankB := blankB or (TyGridDateOf(b) = NoDateSentinel);
   end;
 
   Result := blankA or blankB;
@@ -15588,7 +15706,7 @@ begin
       if s = '' then Continue;
       any := True;
       if allNum and IsNan(StrToFloatDef(s, NaN)) then allNum := False;
-      if allDate and (StrToDateTimeDef(s, NoDateSentinel) = NoDateSentinel) then allDate := False;
+      if allDate and (TyGridDateOf(s) = NoDateSentinel) then allDate := False;
       if not (allNum or allDate) then Break;
     end;
   finally
@@ -18711,7 +18829,7 @@ begin
   info := GroupInfo(AGroupIndex);    { brings the order up to date }
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
   gen := FGroupsGen;
-  key := info.Key;
+  key := GroupKeyCaption(AGroupIndex);      { #354: a date interval's year, month or day }
   if Trim(key) = '' then key := rsGridGroupBlank;
   { GroupRowText stays the one place a caption is formatted (a subclass may override it);
     FCaptionGroup lets its default reach the column's caption and the subtotals. }
@@ -19059,6 +19177,47 @@ begin
   SetLength(laid, nRows);
   FOrder := laid;
   BuildGroups;
+end;
+
+{ ---- #354: group intervals ------------------------------------------------- }
+
+function TTyCustomStringGrid.LevelInterval(ALevel: Integer): TTyGridGroupInterval;
+var
+  c: TTyGridColumn;
+begin
+  Result := giValue;
+  if (ALevel < 0) or (ALevel > High(FGroupCols)) then Exit;
+  c := GridColumn(FGroupCols[ALevel]);
+  if c <> nil then Result := c.GroupInterval;
+end;
+
+function TTyCustomStringGrid.GroupKeysAsked: Boolean;
+var
+  lvl: Integer;
+begin
+  Result := Assigned(FOnGetGroupKey);
+  if Result then Exit;
+  for lvl := 0 to High(FGroupCols) do
+    if LevelInterval(lvl) <> giValue then Exit(True);
+end;
+
+function TTyCustomStringGrid.GroupKeyCaption(AGroupIndex: Integer): string;
+var
+  lvl, first: Integer;
+  iv: TTyGridGroupInterval;
+begin
+  Result := '';
+  if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
+  Result := FGroups[AGroupIndex].Key;
+  lvl := FGroups[AGroupIndex].Level;
+  iv := LevelInterval(lvl);
+  if not (iv in [giYear, giMonth, giDay]) or (Result = '') then Exit;
+  if Length(FGroups[AGroupIndex].Rows) = 0 then Exit;
+  { the group is named by its first row's key (BuildGroups): that row says whose key it is }
+  first := FGroups[AGroupIndex].Rows[0];
+  if (lvl <= High(FGroupKeyByInterval)) and (first >= 0)
+     and (first <= High(FGroupKeyByInterval[lvl])) and FGroupKeyByInterval[lvl][first] then
+    Result := TyGridIntervalCaption(iv, Result);
 end;
 
 { ---- #345: the grouping panel and the header menu ------------------------- }
@@ -19427,8 +19586,11 @@ var
   depth, lvl, i, n, rc: Integer;
   buf, keyCols, keyRows: array of Integer;
   asked: array of array of string;
-  key: string;
+  key, raw: string;
   dirs: array of TTySortDirection;
+  ivs: array of TTyGridGroupInterval;
+  byIv: array of array of Boolean;
+  isIv: Boolean;
 
   function Cmp(A, B: Integer): Integer;
   var l: Integer;
@@ -19471,6 +19633,7 @@ var
 
 begin
   depth := Length(FGroupCols);
+  SetLength(FGroupKeyByInterval, 0);      { #354 }
   if depth = 0 then
   begin
     SetLength(FGroupKeys, 0);
@@ -19478,7 +19641,8 @@ begin
   end;
   SetLength(dirs, depth);
   for lvl := 0 to depth - 1 do dirs[lvl] := GroupLevelDirection(lvl);
-  if not Assigned(FOnGetGroupKey) then
+  { #354: with an interval on some level the keys are asked for as with OnGetGroupKey }
+  if not GroupKeysAsked then
   begin
     { #289: the rows are sorted by the grouped columns already (EffectiveSortKeys); this
       pass only orders their ties by text, stably, so that each text's rows stand together.
@@ -19504,16 +19668,26 @@ begin
   keyRows := Copy(FOrder, 0, Length(FOrder));
   rc := RowCount;
   SetLength(asked, depth);
+  SetLength(ivs, depth);
+  SetLength(byIv, depth);
+  for lvl := 0 to depth - 1 do ivs[lvl] := LevelInterval(lvl);
   for lvl := 0 to depth - 1 do
   begin
     SetLength(asked[lvl], rc);
+    if ivs[lvl] in [giYear, giMonth, giDay] then SetLength(byIv[lvl], rc);
     for i := 0 to High(keyRows) do
     begin
       n := keyRows[i];
       if (n < 0) or (n >= rc) then Continue;
       key := GetCellText(keyCols[lvl], n);
+      raw := key;
       if Assigned(FOnGetGroupKey) then FOnGetGroupKey(Self, keyCols[lvl], n, key);
+      { #354: the interval's key -- unless the host's OnGetGroupKey changed it, which then
+        has the last word (the handler is asked with the cell's text, as it always was) }
+      isIv := (ivs[lvl] <> giValue) and (key = raw);
+      if isIv then key := TyGridIntervalKey(ivs[lvl], raw);
       asked[lvl][n] := key;
+      if Length(byIv[lvl]) > 0 then byIv[lvl][n] := isIv;
     end;
   end;
   FGroupKeys := asked;
@@ -19524,6 +19698,7 @@ begin
     FOrderChangedWhileBuilding := True;
     Exit;
   end;
+  FGroupKeyByInterval := byIv;
   { #278: each level's keys are ordered the way its column's cells are (number, date) when
     every key reads as that kind -- a host that left them as they were -- and as text
     otherwise (keys of its own making, a month's name). }
@@ -19531,6 +19706,9 @@ begin
   for lvl := 0 to depth - 1 do
   begin
     FGroupKeyKinds[lvl] := SortKindOf(keyCols[lvl]);
+    { #354: an interval's keys (a letter, 'yyyy-mm') are ordered as text -- the way the dates
+      they stand for are }
+    if ivs[lvl] <> giValue then FGroupKeyKinds[lvl] := gskText;
     if FGroupKeyKinds[lvl] in [gskNumber, gskDate] then
       for i := 0 to High(keyRows) do
       begin
@@ -19540,7 +19718,7 @@ begin
         if key = '' then Continue;
         if ((FGroupKeyKinds[lvl] = gskNumber) and IsNan(StrToFloatDef(key, NaN)))
            or ((FGroupKeyKinds[lvl] = gskDate)
-               and (StrToDateTimeDef(key, NoDateSentinel) = NoDateSentinel)) then
+               and (TyGridDateOf(key) = NoDateSentinel)) then
         begin
           FGroupKeyKinds[lvl] := gskText;
           Break;
@@ -22894,8 +23072,9 @@ begin
   SetLength(Result, 0);
   { #278: with OnGetGroupKey the groups are ordered by their keys afterwards
     (OrderByGroupKeys, a stable sort), so here only the user's keys -- the grouped columns
-    among them, which then order the rows inside a group by their real value. }
-  if Assigned(FOnGetGroupKey) and (Length(FGroupCols) > 0) then
+    among them, which then order the rows inside a group by their real value. #354: so with
+    an interval on some level. }
+  if (Length(FGroupCols) > 0) and GroupKeysAsked then
   begin
     for i := 0 to High(FSortKeys) do
     begin
