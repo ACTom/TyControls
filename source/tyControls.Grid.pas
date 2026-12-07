@@ -18808,9 +18808,12 @@ begin
                 TyJsonQuote(GetCellText(cIdx, dataRow));
       end;
       line := line + '}';
-      if pos < DisplayRowCount - 1 then line := line + ',';
       sb.Add(line);
     end;
+    { a comma after every object but the last -- #365: not after every display position but
+      the last, for a group row last on screen (a collapsed group's heading, a group's footer)
+      left one before ']' }
+    for pos := 0 to sb.Count - 2 do sb[pos] := sb[pos] + ',';
 
     if sb.Count = 0 then Exit('[]');
     Result := '[' + LineEnding + sb.Text + ']';

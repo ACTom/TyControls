@@ -288,9 +288,13 @@ type
     procedure TestTiesAreOrderedByTextInTheSortDirection;
     { --- ported from main's grid batch 3 review (#364-#367) --- }
     procedure TestAPasteGoesOnPastAGroupsRows;
+    procedure TestTheJsonExportParsesWhenAGroupRowIsLast;
   end;
 
 implementation
+
+uses
+  fpjson, jsonparser;
 
 { ---- TGroupGrid ---- }
 
@@ -3572,6 +3576,44 @@ begin
   AssertEquals('from the last row, past b''s footer: two rows added', 9, G.RowCount);
   AssertEquals('each line on its row', 'u,v,w',
     G.Cells[0, 6] + ',' + G.Cells[0, 7] + ',' + G.Cells[0, 8]);
+end;
+
+{ #365: Red if SaveToJSONText decides the comma after an object by the display position, so
+  that a group row last on screen -- the heading of a collapsed last group, or the last
+  group's footer row (gfAlways) -- leaves a comma before the closing bracket and the text is
+  no JSON. }
+procedure TTyGridGroupsTest.TestTheJsonExportParsesWhenAGroupRowIsLast;
+var
+  G: TGroupGrid;
+
+  procedure CheckParses(const AWhere: string; ACount: Integer; const ALast: string);
+  var
+    s: string;
+    j: TJSONData;
+  begin
+    s := G.SaveToJSONText;
+    AssertTrue(AWhere + ': no comma before '']''',
+      Pos(',' + LineEnding + ']', s) = 0);
+    j := GetJSON(s);
+    try
+      AssertTrue(AWhere + ': an array', j is TJSONArray);
+      AssertEquals(AWhere + ': one object per data row shown', ACount, j.Count);
+      AssertEquals(AWhere + ': the last is ' + ALast, ALast,
+        TJSONObject(j.Items[ACount - 1]).Strings['col0']);
+    finally
+      j.Free;
+    end;
+  end;
+
+begin
+  G := NewAbGrid;
+  G.CollapseGroup(1);
+  AssertEquals('precondition: b''s heading last', 'GddddG', Kinds(G));
+  CheckParses('a collapsed last group', 4, 'r3');
+  G.ExpandGroup(1);
+  G.GroupFooters := gfAlways;
+  AssertEquals('precondition: b''s footer last', 'GddddFGdddF', Kinds(G));
+  CheckParses('a footer row last', 7, 'r6');
 end;
 
 initialization
