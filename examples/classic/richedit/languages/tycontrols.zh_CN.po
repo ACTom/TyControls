@@ -939,6 +939,26 @@ msgstr "(全选)"
 msgid "(blank)"
 msgstr "(空)"
 
+#: tycontrols.strconsts.rsgridgrouppanelhint
+msgid "Drag a column header here to group by that column"
+msgstr "把列头拖到这里,按这一列分组"
+
+#: tycontrols.strconsts.rsgridmenugroupby
+msgid "Group by this column"
+msgstr "按此列分组"
+
+#: tycontrols.strconsts.rsgridmenuungroup
+msgid "Ungroup"
+msgstr "取消分组"
+
+#: tycontrols.strconsts.rsgridmenuexpandall
+msgid "Expand all groups"
+msgstr "全部展开"
+
+#: tycontrols.strconsts.rsgridmenucollapseall
+msgid "Collapse all groups"
+msgstr "全部折叠"
+
 #: tycontrols.strconsts.rsterminalmenuclear
 msgctxt "tycontrols.strconsts.rsterminalmenuclear"
 msgid "Clear"
