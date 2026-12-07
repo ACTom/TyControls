@@ -633,8 +633,6 @@ object AdminRequestsForm: TAdminRequestsForm
           SelectionMode = gsmRow
           ShowFocusCell = False
           AutoFillColumns = True
-          VertScrollBarMode = gsbNever
-          HorzScrollBarMode = gsbNever
           OnDrawCell = DrawRequestCell
           OnSelectionChanged = RequestSelected
           OnCanEditCell = DenyEditing

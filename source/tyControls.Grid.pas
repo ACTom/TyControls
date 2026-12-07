@@ -6899,17 +6899,25 @@ begin
     ContentWidthPx 正是 `行头槽 + 各可见列宽之和`,两边必须按同一个式子算,
     否则铺完仍差一条槽那么宽。冻结列也是列,一起参与。
     用 ViewportW 而不是 ClientWidth:纵向滚动条占掉的那一条不能算进去,
-    否则最后一列会钻到它底下。不会来回震荡 —— 纵条出不出现取决于内容
-    **高度**,与列宽无关。 }
+    否则最后一列会钻到它底下。
+
+    #372: the width handed over is TyFitLogicalWidth's, not UnscaleI's. UnscaleI rounds,
+    and at a fractional scale (120, 144 PPI) the logical width it gives can scale back one
+    pixel wider than the viewport. That pixel brought a horizontal bar; when the rows only
+    fit without that bar's strip it brought the vertical one too; the narrower viewport was
+    then filled exactly, both bars went, and the next layout round found the pixel again --
+    LCL gave up after 2000 rounds ("InvalidatePreferredSize loop detected"). Filled columns
+    that never overshoot keep the horizontal bar out, so the vertical bar depends on the
+    rows alone and the bars settle. }
   if FAutoFillColumns and not FSyncingScroll then
-    FHeader.Columns.DistributeFill(UnscaleI(ViewportW)
+    FHeader.Columns.DistributeFill(TyFitLogicalWidth(ViewportW, Dpi)
       - IfThen(FShowIndicator, FIndicatorWidth, 0), FMinColWidth, FMaxColWidth);   { #127 }
   { #127:喂给 ApplyAutoSize 的也是列可用的宽度(与铺满同一个式子)。从前给的是
     ClientWidth - 冻结列宽,而 ApplyAutoSize 自己又减了一遍所有可见列(冻结列在内),
     冻结列就被减了两次;用 ClientWidth 也没让出纵向滚动条那一条。 }
   if (hoAutoResize in FHeader.Options) and (FHeader.AutoSizeIndex >= 0)
      and not FSyncingScroll then
-    FHeader.Columns.ApplyAutoSize(UnscaleI(ViewportW)
+    FHeader.Columns.ApplyAutoSize(TyFitLogicalWidth(ViewportW, Dpi)
       - IfThen(FShowIndicator, FIndicatorWidth, 0), FHeader.AutoSizeIndex,
       FMinColWidth, FMaxColWidth);
 

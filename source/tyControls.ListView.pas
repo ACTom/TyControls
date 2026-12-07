@@ -2476,7 +2476,8 @@ begin
   try
     w := ClientWidth;
     if (FVScroll <> nil) and FVScroll.Visible then Dec(w, FVScroll.Width);
-    FHeader.Columns.ApplyAutoSize(MulDiv(w, 96, Font.PixelsPerInch), FHeader.AutoSizeIndex);
+    { #372: a width that scales back inside w -- MulDiv(w, 96, PPI) can round up a pixel. }
+    FHeader.Columns.ApplyAutoSize(TyFitLogicalWidth(w, Font.PixelsPerInch), FHeader.AutoSizeIndex);
     UpdateScrollBars;
   finally
     FAutoSizing := False;
