@@ -20,7 +20,8 @@ uses
   tyControls.ListGroupPanel, tyControls.ValueListEditor, tyControls.ListView.Layout,
   tyControls.Columns, tyControls.TreeView, tyControls.TabSheet, tyControls.Controller,
   tyControls.Types, StdCtrls, tyControls.ScrollBar, tyControls.Memo, tyControls.ToolWindows,
-  tyControls.Icons.Lucide, tyControls.DB.Navigator, test.devicescale.support;
+  tyControls.Icons.Lucide, tyControls.DB.Navigator, tyControls.ColorPalette, tyControls.ColorGrid,
+  test.devicescale.support;
 
 type
   TDeviceScaleControlsTest = class(TDeviceScaleCase)
@@ -52,6 +53,12 @@ type
     function BuildHeader(AParent: TWinControl; APPI: Integer): TControl;
     function BuildHsvSquare(AParent: TWinControl; APPI: Integer): TControl;
     function BuildHueBar(AParent: TWinControl; APPI: Integer): TControl;
+    function BuildNoColorPalette(AParent: TWinControl; APPI: Integer): TControl;
+    function BuildNoneColorGrid(AParent: TWinControl; APPI: Integer): TControl;
+    function BuildBigNoneColorGrid(AParent: TWinControl; APPI: Integer): TControl;
+    function BuildNoColorPaletteRtl(AParent: TWinControl; APPI: Integer): TControl;
+    function BuildBigNoColorPaletteRtl(AParent: TWinControl; APPI: Integer): TControl;
+    procedure CheckSwatchInk(const AName: string; ABuild: TTyBuildForScale; AW, AH: Integer);
     function BuildListViewReport(AParent: TWinControl; APPI: Integer): TControl;
     function BuildListViewMarquee(AParent: TWinControl; APPI: Integer): TControl;
     function BuildListBoxScrolled(AParent: TWinControl; APPI: Integer): TControl;
@@ -89,6 +96,13 @@ type
     procedure TestHeaderDividers;
     procedure TestColourSquare;
     procedure TestHueBar;
+    { The No Color swatch's diagonal (a Canvas2D path) on the palette's No Color row and in a
+      colour grid's clNone cell }
+    procedure TestNoColorPalette;
+    procedure TestNoneColorGrid;
+    procedure TestNoneSwatchLineWidth;
+    procedure TestNoColorPaletteMirrored;
+    procedure TestNoneSwatchLineWidthMirrored;
     { Task 11: lists and their clips. }
     procedure TestListViewReport;
     procedure TestListViewMarquee;
@@ -515,6 +529,150 @@ end;
 procedure TDeviceScaleControlsTest.TestHueBar;
 begin
   CheckScale('TTyHueBar', @BuildHueBar, 18, 120);
+end;
+
+function TDeviceScaleControlsTest.BuildNoColorPalette(AParent: TWinControl; APPI: Integer): TControl;
+var
+  p: TTyColorPalette;
+begin
+  p := TTyColorPalette.Create(AParent);
+  p.AutoSize := False;
+  p.Sections := [cpsNoColor, cpsStandard];
+  p.Parent := AParent;
+  TControlAccess(p).Font.PixelsPerInch := APPI;
+  Result := p;
+end;
+
+function TDeviceScaleControlsTest.BuildNoneColorGrid(AParent: TWinControl; APPI: Integer): TControl;
+var
+  g: TTyColorGrid;
+begin
+  g := TTyColorGrid.Create(AParent);
+  g.Parent := AParent;
+  TControlAccess(g).Font.PixelsPerInch := APPI;
+  g.ClearColors;
+  g.Columns := 3;
+  g.AddColor(clRed);
+  g.AddColor(clNone);
+  g.AddColor(clBlue);
+  Result := g;
+end;
+
+{ Red when the diagonal is mapped to the layer twice -- the Canvas2D preset takes layout pixels
+  at the device scale, and the swatch mapped them again: twice the length, twice the width, at
+  twice the place, out of its box on a Retina screen. }
+procedure TDeviceScaleControlsTest.TestNoColorPalette;
+begin
+  CheckScale('TTyColorPalette-nocolor', @BuildNoColorPalette, 240, 90);
+end;
+
+{ The mirrored diagonal: its own branch. }
+function TDeviceScaleControlsTest.BuildNoColorPaletteRtl(AParent: TWinControl; APPI: Integer): TControl;
+begin
+  Result := BuildNoColorPalette(AParent, APPI);
+  Result.BiDiMode := bdRightToLeft;
+end;
+
+procedure TDeviceScaleControlsTest.TestNoColorPaletteMirrored;
+begin
+  CheckScale('TTyColorPalette-nocolor-rtl', @BuildNoColorPaletteRtl, 240, 90);
+end;
+
+procedure TDeviceScaleControlsTest.TestNoneColorGrid;
+begin
+  CheckScale('TTyColorGrid-none', @BuildNoneColorGrid, 120, 44);
+end;
+
+{ One clNone cell filling the grid: a long diagonal. }
+function TDeviceScaleControlsTest.BuildBigNoneColorGrid(AParent: TWinControl; APPI: Integer): TControl;
+var
+  g: TTyColorGrid;
+begin
+  g := TTyColorGrid.Create(AParent);
+  g.Parent := AParent;
+  TControlAccess(g).Font.PixelsPerInch := APPI;
+  g.ClearColors;
+  g.Columns := 1;
+  g.AddColor(clNone);
+  Result := g;
+end;
+
+{ How much darker than the picture's lightest pixel each pixel is, summed: the ink it holds. }
+function InkMass(B: TBGRABitmap): Double;
+var
+  x, y, r, g, bl, l, top: Integer;
+  p: TBGRAPixel;
+begin
+  top := 0;
+  for y := 0 to B.Height - 1 do
+    for x := 0 to B.Width - 1 do
+    begin
+      p := B.GetPixel(x, y);
+      r := p.red;
+      g := p.green;
+      bl := p.blue;
+      l := (r + g + bl) div 3;
+      if l > top then top := l;
+    end;
+  Result := 0;
+  for y := 0 to B.Height - 1 do
+    for x := 0 to B.Width - 1 do
+    begin
+      p := B.GetPixel(x, y);
+      r := p.red;
+      g := p.green;
+      bl := p.blue;
+      Result := Result + (top - (r + g + bl) div 3);
+    end;
+end;
+
+{ Red when the diagonal's width is mapped to the layer twice. At S = 2 a line twice as long
+  and twice as wide holds four times the ink it holds at S = 1 (the cell's outline scales the
+  same way); four times as wide, about six and a half. CheckScale's 2:1 comparison forgives a
+  line one layout pixel too wide. }
+procedure TDeviceScaleControlsTest.CheckSwatchInk(const AName: string; ABuild: TTyBuildForScale;
+  AW, AH: Integer);
+var
+  raster, ref: TBGRABitmap;
+  ratio: Double;
+begin
+  TyPaintAtBothScales(ABuild, AW, AH, raster, ref);
+  try
+    AssertEquals(AName + ': the raster is twice the size', 2 * AW, raster.Width);
+    ratio := InkMass(raster) / InkMass(ref);
+    AssertTrue(Format('%s: the ink at S = 2 is %.2f times that at S = 1, not about 4',
+      [AName, ratio]), (ratio > 3.4) and (ratio < 4.8));
+  finally
+    raster.Free;
+    ref.Free;
+  end;
+end;
+
+procedure TDeviceScaleControlsTest.TestNoneSwatchLineWidth;
+begin
+  CheckSwatchInk('clNone cell', @BuildBigNoneColorGrid, 60, 60);
+end;
+
+{ The mirrored branch (a colour grid does not mirror; the palette does): the No Color row alone,
+  its swatch made large so the diagonal is most of the ink. A doubled line there falls off the
+  card, and too little ink is left. }
+function TDeviceScaleControlsTest.BuildBigNoColorPaletteRtl(AParent: TWinControl; APPI: Integer): TControl;
+var
+  p: TTyColorPalette;
+begin
+  p := TTyColorPalette.Create(AParent);
+  p.AutoSize := False;
+  p.Sections := [cpsNoColor];
+  p.StyleOverride := '--colorpalette-swatch-size: 48';
+  p.BiDiMode := bdRightToLeft;
+  p.Parent := AParent;
+  TControlAccess(p).Font.PixelsPerInch := APPI;
+  Result := p;
+end;
+
+procedure TDeviceScaleControlsTest.TestNoneSwatchLineWidthMirrored;
+begin
+  CheckSwatchInk('No Color swatch, right to left', @BuildBigNoColorPaletteRtl, 160, 72);
 end;
 
 { ---- Task 11 ---- }

@@ -217,19 +217,22 @@ begin
   fill.Kind := tfkSolid;
   if AColor = clNone then
   begin
+    { The layer's Canvas2D takes LAYOUT pixels: at a device scale the painter has preset its
+      scale and stroke scale. Mapping the ends and the width with Dev as well drew the line at
+      twice its place, length and width on a 2x layer (a Retina screen), out of its box. }
     ctx := P.Bitmap.Canvas2D;
     ctx.strokeStyle(TyColorToBGRA(AInk));
-    ctx.lineWidth := Max(1, P.Dev(P.Scale(1)));
+    ctx.lineWidth := Max(1, P.Scale(1));
     ctx.beginPath;
     if P.RightToLeft then
     begin
-      ctx.moveTo(P.Dev(ARect.Left), P.Dev(ARect.Top));
-      ctx.lineTo(P.Dev(ARect.Right), P.Dev(ARect.Bottom));
+      ctx.moveTo(ARect.Left, ARect.Top);
+      ctx.lineTo(ARect.Right, ARect.Bottom);
     end
     else
     begin
-      ctx.moveTo(P.Dev(ARect.Left), P.Dev(ARect.Bottom));
-      ctx.lineTo(P.Dev(ARect.Right), P.Dev(ARect.Top));
+      ctx.moveTo(ARect.Left, ARect.Bottom);
+      ctx.lineTo(ARect.Right, ARect.Top);
     end;
     ctx.stroke;
     Exit;
