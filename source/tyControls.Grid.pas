@@ -15608,7 +15608,9 @@ var
   txt: string;
 begin
   r := TyGridRowRect(APos, M);
-  if (r.Bottom <= M.FrozenTop) or (r.Top >= M.ClientH) then Exit;
+  { #358 review: a row among the fixed rows ends above the frozen band's bottom too -- not
+    left out for it; DrawInRowBand cuts each row to its band }
+  if r.Top >= M.ClientH then Exit;
   if (ANode < 0) or (ANode >= RowCount) then Exit;
   { a group footer row's look and key (#274, #349) }
   fS := GridPart('TyGridGroupFooter', CurrentStates);
@@ -20585,7 +20587,9 @@ var
   ind, w: Integer;
 begin
   r := TyGridRowRect(APos, M);
-  if (r.Bottom <= M.FrozenTop) or (r.Top >= M.ClientH) then Exit;
+  { #358 review: a row among the fixed rows ends above the frozen band's bottom too -- not
+    left out for it; DrawInRowBand cuts each row to its band }
+  if r.Top >= M.ClientH then Exit;
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
 
   fS := GridPart('TyGridGroupFooter', CurrentStates);
@@ -21124,7 +21128,9 @@ var
   gen: Cardinal;
 begin
   r := TyGridRowRect(APos, M);
-  if (r.Bottom <= M.FrozenTop) or (r.Top >= M.ClientH) then Exit;
+  { #358 review: a row among the fixed rows ends above the frozen band's bottom too -- not
+    left out for it; DrawInRowBand cuts each row to its band }
+  if r.Top >= M.ClientH then Exit;
 
   info := GroupInfo(AGroupIndex);
   gen := FGroupsGen;

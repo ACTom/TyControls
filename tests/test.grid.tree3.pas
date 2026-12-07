@@ -132,6 +132,7 @@ type
     procedure TestAPasteGoesOnPastTheFooterRows;
     procedure TestAPasteGoesOnPastAGroupsRows;
     procedure TestTheJsonExportParsesWhenAFooterRowIsLast;
+    procedure TestFooterAndGroupRowsAreDrawnAmongTheFixedRows;
   end;
 
 implementation
@@ -1510,6 +1511,45 @@ begin
   AssertEquals('precondition: a group footer last', 'g,d4,d5,d6,g',
     Copy(Kinds, Length(Kinds) - 11, 12));
   CheckParses('a grouped grid');
+end;
+
+{ Breaks when a tree's footer row, a group's heading row or a group's footer row among the
+  fixed rows (FixedRows) is not drawn: the renderers left out a row whose rectangle ends above
+  the frozen band's bottom, which every fixed row's does. }
+procedure TTyGridTree3Test.TestFooterAndGroupRowsAreDrawnAmongTheFixedRows;
+var
+  bmp: TBGRABitmap;
+  r: Integer;
+begin
+  MakeTree7;
+  FG.SetColumnAggregate(2, gagSum);
+  FG.TreeSubtotals := gtsFooter;
+  FCtl.StyleOverride := 'TyGridGroupFooter { background: #FF0000; color: #0000FF; } ' +
+    'TyGridGroupRow { background: #00FF00; color: #000000; }';
+  FG.FixedRows := 5;
+  bmp := FG.Render;
+  try
+    { A1's footer at position 4, the last fixed row }
+    AssertTrue('a tree footer row among the fixed rows: its ground',
+      IsColour(bmp, 200, 4 * 20 + 10, 255, 0, 0));
+    AssertTrue('and its subtotal', CountColour(bmp, Rect(160, 4 * 20, 240, 5 * 20), 0, 0, 255) > 5);
+  finally
+    bmp.Free;
+  end;
+  FG.FixedRows := 0;
+  FG.TreeSubtotals := gtsNone;
+  for r := 0 to 6 do
+    if r < 4 then FG.Cells[3, r] := 'a' else FG.Cells[3, r] := 'b';
+  FG.GroupByColumn(3);
+  AssertEquals('precondition', 'g,d0,d1,d2,d3,g,g,d4,d5,d6,g', Kinds);
+  FG.FixedRows := 6;
+  bmp := FG.Render;
+  try
+    AssertTrue('a group''s heading row among the fixed rows', IsColour(bmp, 200, 10, 0, 255, 0));
+    AssertTrue('a group''s footer row among them', IsColour(bmp, 200, 5 * 20 + 10, 255, 0, 0));
+  finally
+    bmp.Free;
+  end;
 end;
 
 initialization
