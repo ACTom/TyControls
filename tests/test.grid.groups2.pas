@@ -9,7 +9,8 @@ unit test.grid.groups2;
 interface
 
 uses
-  Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType, Menus, fpcunit, testregistry,
+  Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType, LCLIntf, LMessages, Menus,
+  fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid,
   tyControls.Grid.Layout, tyControls.StrConsts, tyControls.Painter, tyControls.Edit,
@@ -36,6 +37,8 @@ type
     function  MenuFor(ACol: Integer): TPopupMenu;
     { review fixes }
     procedure TypeInEditor(const AText: string);
+    procedure LoseCapture;                 { the mouse capture taken away (CaptureChanged) }
+    procedure ReleaseByMessage(X, Y: Integer);   { LM_LBUTTONUP, as a window gets it }
   end;
 
   TGroup2HostForm = class(TForm)
@@ -49,6 +52,7 @@ type
     FCtl: TTyStyleController;
     FFocusEvents: Integer;
     FFocusLog: string;
+    FFormPopups: Integer;
     procedure HookFocusChange(Sender: TObject);
     { rows 0, 2, 4 ... roots, the odd rows their children }
     procedure HookTwoLevels(Sender: TObject; ARow: Integer; var ALevel: Integer);
@@ -67,6 +71,8 @@ type
     function  GroupCols(G: TTyStringGrid): string;
     { A form read from AForm's text into a host owned by the fixture's form; its Grid. }
     function  LoadFormGrid(const AForm: string): TGroup2Grid;
+    { the fixture form's OnContextPopup: counted (FFormPopups), and taken (no menu shows) }
+    procedure HookFormContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -154,6 +160,11 @@ type
     procedure TestALayoutOfAGridNeverGroupedIsVersionOne;
     procedure TestAnUngroupingIsSavedAndUngroups;
     procedure TestSavingManyCollapsedGroupsIsNearLinear;
+    { --- review fixes: the grouping panel --- }
+    procedure TestADropThatChangesNothingForgetsNothing;
+    procedure TestAChipPressWhoseReleaseIsLostIsForgotten;
+    procedure TestAChipReleasedThroughItsMessageStillClicks;
+    procedure TestAHeaderRightClickIsNotPassedToTheForm;
   end;
 
 implementation
@@ -236,6 +247,16 @@ end;
 procedure TGroup2Grid.TypeInEditor(const AText: string);
 begin
   InlineEditor.Text := AText;
+end;
+
+procedure TGroup2Grid.LoseCapture;
+begin
+  CaptureChanged;
+end;
+
+procedure TGroup2Grid.ReleaseByMessage(X, Y: Integer);
+begin
+  Perform(LM_LBUTTONUP, 0, PtrInt(Word(X) or (PtrUInt(Word(Y)) shl 16)));
 end;
 
 function TGroup2Grid.SubtotalsOnRow(AGroupIndex: Integer): Boolean;
@@ -2376,6 +2397,151 @@ begin
   t2 := Measure(40000);
   WriteLn(Format('[#351] layout of collapsed groups: 20000 %d ms, 40000 %d ms', [t1, t2]));
   AssertTrue(Format('near linear: %d ms against %d ms', [t2, t1]), t2 <= 3 * t1 + 60);
+end;
+
+{ ==== review fixes: the grouping panel ==== }
+
+{ Red if a drop that leaves the grouping as it is regroups all the same (GroupByColumns:
+  the collapsed groups forgotten, the GroupIndex values written afresh). }
+procedure TTyGridGroups2Test.TestADropThatChangesNothingForgetsNothing;
+var
+  G: TGroup2Grid;
+  r0: TRect;
+  y, hy: Integer;
+  before: string;
+begin
+  G := PanelGrid(NewTwoLevelGrid);         { E: X(#0 #3) Y(#1); N: X(#2) }
+  Col(G, 0).GroupIndex := 0;
+  Col(G, 2).GroupIndex := 3;               { a gap, as a form may have it }
+  G.CollapseGroup(2);                      { E/Y }
+  before := Shown(G);
+  AssertEquals('setup', '0:E 1:X #0 #3 1:Y 0:N 1:X #2 ', before);
+  { chip 0 dragged and let go in its own slot (the marker after it) }
+  r0 := G.ChipRect(0);
+  y := G.PanelH div 2;
+  G.PressMouseWithoutRelease(r0.Left + 4, y);
+  G.MoveMouseTo(r0.Right - 2, y);
+  AssertEquals('setup: the marker after chip 0', 1, G.PanelDropIndex);
+  G.ReleaseMouse(r0.Right - 2, y);
+  AssertEquals('the chip: the same levels', '0 2 ', GroupCols(G));
+  AssertEquals('the chip: E/Y still collapsed', before, Shown(G));
+  AssertEquals('the chip: GroupIndex as it was', 3, Col(G, 2).GroupIndex);
+  { column 2's header dragged onto its own level }
+  hy := G.PanelH + 4;
+  G.PressMouseWithoutRelease(G.ColLeft(2) + 20, hy);
+  G.MoveMouseTo(G.ColLeft(2) + 30, hy);
+  G.MoveMouseTo(G.MarkerX(2), y);
+  AssertEquals('setup: the marker after chip 1', 2, G.PanelDropIndex);
+  G.ReleaseMouse(G.MarkerX(2), y);
+  AssertEquals('the header: the same levels', '0 2 ', GroupCols(G));
+  AssertEquals('the header: E/Y still collapsed', before, Shown(G));
+  AssertEquals('the header: GroupIndex as it was', 3, Col(G, 2).GroupIndex);
+  { a drop that does change the levels still regroups }
+  G.PressMouseWithoutRelease(r0.Left + 4, y);
+  G.MoveMouseTo(G.MarkerX(2), y);
+  G.ReleaseMouse(G.MarkerX(2), y);
+  AssertEquals('moved inside', '2 0 ', GroupCols(G));
+end;
+
+{ Red if a chip stays pressed after its release was lost: the next click anywhere flips that
+  level's direction (no reset in MouseDown), or a release after the capture was cancelled or
+  taken away still acts (no reset on LM_CANCELMODE / CaptureChanged). }
+procedure TTyGridGroups2Test.TestAChipPressWhoseReleaseIsLostIsForgotten;
+var
+  G: TGroup2Grid;
+  r1, cell: TRect;
+  y: Integer;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumns([0, 2]);
+  r1 := G.ChipRect(1);
+  y := G.PanelH div 2;
+  { pressed; its release never comes; then a click on a data cell }
+  G.PressMouseWithoutRelease(r1.Left + 4, y);
+  cell := G.RowRectAt(2);                  { E/X's first row }
+  G.ClickAt(G.ColLeft(1) + 10, (cell.Top + cell.Bottom) div 2);
+  AssertTrue('the click flips nothing', Col(G, 2).GroupDirection = sdAscending);
+  AssertEquals('it is a click on the cell', 0, G.Row);
+  AssertEquals('and its column', 1, G.Col);
+  { cancel mode (a modal dialog opening sends it) }
+  G.PressMouseWithoutRelease(r1.Left + 4, y);
+  G.Perform(LM_CANCELMODE, 0, 0);
+  G.ReleaseMouse(r1.Left + 4, y);
+  AssertTrue('cancelled: the release flips nothing', Col(G, 2).GroupDirection = sdAscending);
+  { the capture taken away }
+  G.PressMouseWithoutRelease(r1.Left + 4, y);
+  G.MoveMouseTo(r1.Left + 40, y);          { dragged, the marker shown }
+  G.LoseCapture;
+  AssertEquals('no marker left behind', -1, G.PanelDropIndex);
+  G.ReleaseMouse(r1.Left + 4, y);
+  AssertTrue('the capture lost: the release flips nothing', Col(G, 2).GroupDirection = sdAscending);
+  AssertEquals('nor moves a level', '0 2 ', GroupCols(G));
+  { and a plain click still flips }
+  G.ClickAt(r1.Left + 4, y);
+  AssertTrue('a click flips', Col(G, 2).GroupDirection = sdDescending);
+end;
+
+{ Red if the capture LCL lets go of on the release itself (before MouseUp) counts as a lost
+  one: a click on a chip would never flip it. }
+procedure TTyGridGroups2Test.TestAChipReleasedThroughItsMessageStillClicks;
+var
+  G: TGroup2Grid;
+  r1: TRect;
+  y: Integer;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumns([0, 2]);
+  r1 := G.ChipRect(1);
+  y := G.PanelH div 2;
+  G.HandleNeeded;
+  G.PressMouseWithoutRelease(r1.Left + 4, y);
+  SetCaptureControl(G);
+  try
+    AssertTrue('setup: the grid holds the capture', GetCaptureControl = G);
+    G.ReleaseByMessage(r1.Left + 4, y);
+    AssertTrue('the capture is let go', GetCaptureControl <> G);
+    AssertTrue('and the click flips the level', Col(G, 2).GroupDirection = sdDescending);
+  finally
+    SetCaptureControl(nil);
+  end;
+end;
+
+procedure TTyGridGroups2Test.HookFormContextPopup(Sender: TObject; MousePos: TPoint;
+  var Handled: Boolean);
+begin
+  Inc(FFormPopups);
+  Handled := True;
+end;
+
+{ Red if the context-menu request of a right-click on a header, where the grid shows its own
+  header menu, is left unhandled: Windows passes it on to the parent window, and the form's
+  PopupMenu shows too. Through real windows: the passing on is the system's. }
+procedure TTyGridGroups2Test.TestAHeaderRightClickIsNotPassedToTheForm;
+{$IFDEF MSWINDOWS}
+var
+  G: TGroup2Grid;
+  cell: TRect;
+  p: TPoint;
+{$ENDIF}
+begin
+  {$IFDEF MSWINDOWS}
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumn(0);
+  FForm.OnContextPopup := @HookFormContextPopup;
+  FFormPopups := 0;
+  G.HandleNeeded;
+  cell := G.RowRectAt(1);
+  p := G.ClientToScreen(Point(G.ColLeft(1) + 10, (cell.Top + cell.Bottom) div 2));
+  SendMessage(G.Handle, LM_CONTEXTMENU, WPARAM(G.Handle), LPARAM(Word(p.X) or (Word(p.Y) shl 16)));
+  AssertEquals('setup: on a cell (no menu of the grid''s) it goes on to the form', 1, FFormPopups);
+  p := G.ClientToScreen(Point(G.ColLeft(1) + 10, G.PanelH + 4));
+  SendMessage(G.Handle, LM_CONTEXTMENU, WPARAM(G.Handle), LPARAM(Word(p.X) or (Word(p.Y) shl 16)));
+  AssertEquals('on a header it stops at the grid', 1, FFormPopups);
+  G.ShowGroupPanel := False;               { no header menu then: it goes on as before }
+  p := G.ClientToScreen(Point(G.ColLeft(1) + 10, 4));
+  SendMessage(G.Handle, LM_CONTEXTMENU, WPARAM(G.Handle), LPARAM(Word(p.X) or (Word(p.Y) shl 16)));
+  AssertEquals('no panel: goes on', 2, FFormPopups);
+  {$ENDIF}
 end;
 
 initialization

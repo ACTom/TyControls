@@ -2792,6 +2792,7 @@ type
     FChipPress: Integer;
     FChipPressX, FChipPressY: Integer;
     FChipDragging: Boolean;
+    FReleasingLeft: Boolean;     { #345: see CancelChipPress }
     FChipHover: Integer;
     FHeaderMenu: TComponent;      { a TTyPopupMenu, made on first use }
     { 行序间接层。FOrder[显示序]=数据行(**只含通过过滤的行**);
@@ -3074,6 +3075,12 @@ type
     procedure PlaceGroupColumn(ACol, AIndex: Integer);
     procedure HeaderMenuClick(Sender: TObject);
     procedure ShowHeaderMenu(ACol, X, Y: Integer);
+    { #345: a chip press ends without acting: its release was lost (another press came, cancel
+      mode, the capture taken away). FReleasingLeft: inside LM_LBUTTONUP, where LCL lets go of
+      the capture before MouseUp -- that release is the chip's own. }
+    procedure CancelChipPress;
+    procedure WMLButtonUp(var Message: TLMLButtonUp); message LM_LBUTTONUP;
+    procedure LMGridCancelMode(var Message: TLMessage); message LM_CANCELMODE;
     procedure KeepCursorOffHiddenColumn;
     procedure ShiftColumnState(ACol, ADelta: Integer);
     function  NextMatch(const AText: string; ACaseSensitive, AWholeCell, AEditable: Boolean;
@@ -3184,6 +3191,12 @@ type
     procedure Loaded; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    { #345: the capture taken away while a chip is held: the chip is let go (CancelChipPress) }
+    procedure CaptureChanged; override;
+    { #345: the right-click on a header that showed the grid's own header menu (MouseDown) is
+      handled -- left unhandled, the window passes it on to its parent, and the form's
+      PopupMenu showed as well }
+    procedure DoContextPopup(MousePos: TPoint; var Handled: Boolean); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure ThumbTracking(AActive: Boolean; APos: Integer); override;
     { #168 }
@@ -12918,6 +12931,9 @@ begin
     too (dragging a column wider, moving a column, the double-click auto-fit), or the grid
     would change shape under an editor that stays. Scrolling does not come through here;
     the editor follows its cell instead (EditorFollowCell). }
+  { #345: a chip pressed before whose release never came (the capture went elsewhere) is not
+    this press's: left armed, this press's release would flip or move its level }
+  CancelChipPress;
   FGestureRefused := False;
   if FEditing and not TryEndEdit(True) then
   begin
@@ -18836,6 +18852,14 @@ begin
     if at > n then at := n;
     Insert(ACol, res, at);
   end;
+  { a drop that leaves the grouping as it is changes nothing: regrouping would forget every
+    collapsed group and write the columns' GroupIndex afresh }
+  if Length(res) = Length(gcols) then
+  begin
+    i := 0;
+    while (i <= High(res)) and (res[i] = gcols[i]) do Inc(i);
+    if i > High(res) then Exit;
+  end;
   RegroupAs(res);
 end;
 
@@ -18897,6 +18921,49 @@ begin
   if not HandleAllocated then Exit;      { nothing to show it from (headless) }
   pt := ClientToScreen(Point(X, Y));
   TTyPopupMenu(FHeaderMenu).PopUp(pt.X, pt.Y);
+end;
+
+procedure TTyCustomStringGrid.CancelChipPress;
+begin
+  if FChipPress < 0 then Exit;
+  FChipPress := -1;
+  FChipDragging := False;
+  FPanelDropIndex := -1;       { the chip's marker }
+  Invalidate;
+end;
+
+procedure TTyCustomStringGrid.WMLButtonUp(var Message: TLMLButtonUp);
+begin
+  FReleasingLeft := True;
+  try
+    inherited;
+  finally
+    FReleasingLeft := False;
+  end;
+end;
+
+procedure TTyCustomStringGrid.LMGridCancelMode(var Message: TLMessage);
+begin
+  inherited;
+  CancelChipPress;
+end;
+
+procedure TTyCustomStringGrid.CaptureChanged;
+begin
+  inherited CaptureChanged;
+  if not FReleasingLeft and (GetCaptureControl <> Self) then CancelChipPress;
+end;
+
+procedure TTyCustomStringGrid.DoContextPopup(MousePos: TPoint; var Handled: Boolean);
+var
+  hit: TTyGridHit;
+begin
+  inherited DoContextPopup(MousePos, Handled);    { OnContextPopup first; it may take it }
+  if Handled or (PopupMenu <> nil) or not FShowGroupPanel then Exit;
+  if (MousePos.X = -1) and (MousePos.Y = -1) then Exit;    { the menu key: no header menu }
+  { where MouseDown showed the header menu (the same hit) }
+  hit := CellAt(MousePos.X, MousePos.Y);
+  if (hit.Part = ghpHeader) and (hit.Col >= 0) then Handled := True;
 end;
 
 function TTyCustomStringGrid.GroupIndexOfPath(const APath: string; AHint: Integer): Integer;
