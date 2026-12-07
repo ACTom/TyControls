@@ -4,7 +4,8 @@ interface
 uses
   Classes, SysUtils, Types, Controls, Forms, LCLType, fpcunit, testregistry,
   tyControls.Base, tyControls.Ribbon, tyControls.PopupSurface, tyControls.Button,
-  Menus, tyControls.Menu, tyControls.RibbonGallery, tyControls.RibbonAppMenu, tyControls.RibbonBackstage;
+  Menus, tyControls.Menu, tyControls.RibbonGallery, tyControls.RibbonAppMenu, tyControls.RibbonBackstage,
+  test.adoptwatch;   // #382: the form that counts its layout passes, and LookAt
 
 type
   { Cracker for the protected designer-path members (SetDesigning). }
@@ -42,6 +43,9 @@ type
     procedure AGroupMovedAwayIsForgotten;
     { Freed while the overflow fly-out holds it, where the page is not its parent. }
     procedure AGroupFreedInTheFlyOutIsForgotten;
+    { #382: the More fly-out takes the groups that do not fit, and gives them back. }
+    procedure MoreTakesTheGroupsOutInOnePagePass;
+    procedure TheGroupsGoBackHiddenInOnePagePass;
   end;
 
 implementation
@@ -60,6 +64,50 @@ begin
   AlignControls(nil, r);
 end;
 
+type
+  TRibbonGroupClass = class of TTyRibbonGroup;
+
+  { #382: a group that watches itself the way test.adoptwatch's TWatchedContent does: after
+    every change to its parent, visibility or bounds, is it showing on Home, and where. }
+  TWatchedGroup = class(TTyRibbonGroup)
+  protected
+    procedure SetParent(NewParent: TWinControl); override;
+    procedure SetVisible(Value: Boolean); override;
+    procedure ChangeBounds(ALeft, ATop, AWidth, AHeight: Integer;
+      KeepBase: Boolean); override;
+  public
+    Home: TWinControl;
+    HomeBounds: TRect;
+    Watching: Boolean;
+    ShownOnHome: Integer;
+    ShownMisplaced: Integer;
+    procedure Look;
+  end;
+
+procedure TWatchedGroup.Look;
+begin
+  if Watching then LookAt(Self, Home, HomeBounds, ShownOnHome, ShownMisplaced);
+end;
+
+procedure TWatchedGroup.SetParent(NewParent: TWinControl);
+begin
+  inherited SetParent(NewParent);
+  Look;
+end;
+
+procedure TWatchedGroup.SetVisible(Value: Boolean);
+begin
+  inherited SetVisible(Value);
+  Look;
+end;
+
+procedure TWatchedGroup.ChangeBounds(ALeft, ATop, AWidth, AHeight: Integer;
+  KeepBase: Boolean);
+begin
+  inherited ChangeBounds(ALeft, ATop, AWidth, AHeight, KeepBase);
+  Look;
+end;
+
 const
   GroupW = 100;
   GroupGap = 9;   // the page's inter-group gap at 96 PPI
@@ -67,12 +115,14 @@ const
 { A page AWidth wide with three 100-px groups, laid out once; the groups come back in visual
   order, the ones that did not fit last. }
 function MakeGroupPage(AForm: TForm; AWidth: Integer; out A, B, C: TTyRibbonGroup;
-  AGroupOwner: TComponent = nil; AOwnGroups: Boolean = True): TRibbonPageAccess;
+  AGroupOwner: TComponent = nil; AOwnGroups: Boolean = True;
+  AGroupClass: TRibbonGroupClass = nil): TRibbonPageAccess;
 var
   g: array[0..2] of TTyRibbonGroup;
   i, j: Integer;
   t: TTyRibbonGroup;
 begin
+  if AGroupClass = nil then AGroupClass := TTyRibbonGroup;
   Result := TRibbonPageAccess.Create(AForm);
   Result.Parent := AForm;
   Result.Align := alNone;
@@ -81,8 +131,8 @@ begin
   Result.Visible := True;
   for i := 0 to 2 do
   begin
-    if AOwnGroups then g[i] := TTyRibbonGroup.Create(AForm)
-    else g[i] := TTyRibbonGroup.Create(AGroupOwner);
+    if AOwnGroups then g[i] := AGroupClass.Create(AForm)
+    else g[i] := AGroupClass.Create(AGroupOwner);
     g[i].Parent := Result;
     g[i].Width := GroupW;
   end;
@@ -579,6 +629,97 @@ begin
     form.Free;
     a.Free;
     b.Free;
+  end;
+end;
+
+function MoreButtonOf(APage: TTyRibbonPage): TTyButton;
+var
+  i: Integer;
+begin
+  Result := nil;
+  for i := 0 to APage.ControlCount - 1 do
+    if APage.Controls[i] is TTyButton then Result := TTyButton(APage.Controls[i]);
+end;
+
+function FlyOutOf(APage: TTyRibbonPage): TTyPopupSurface;
+var
+  i: Integer;
+begin
+  Result := nil;
+  for i := 0 to APage.ComponentCount - 1 do
+    if APage.Components[i] is TTyPopupSurface then Result := TTyPopupSurface(APage.Components[i]);
+end;
+
+{ A page 150 px wide has room for one of its three groups: the More fly-out takes two. }
+procedure TRibbonTest.MoreTakesTheGroupsOutInOnePagePass;
+var
+  form: TLayoutCountForm;
+  page: TRibbonPageAccess;
+  a, b, c: TTyRibbonGroup;
+  fly: TTyPopupSurface;
+begin
+  NeedWidgetSet;
+  form := TLayoutCountForm.CreateNew(nil);
+  try
+    page := MakeGroupPage(form, 150, a, b, c, nil, True, TWatchedGroup);
+    AssertFalse('precondition: the second group does not fit', b.Visible);
+    AssertFalse('precondition: nor the third', c.Visible);
+    AssertNotNull('precondition: the more button is there', MoreButtonOf(page));
+    form.Passes := 0;
+    MoreButtonOf(page).Click;
+    fly := FlyOutOf(page);
+    AssertNotNull('the fly-out was made', fly);
+    AssertSame('it holds the second group', TWinControl(fly), b.Parent);
+    AssertSame('and the third', TWinControl(fly), c.Parent);
+    AssertTrue('both show there', b.Visible and c.Visible);
+    // Each group leaving was a page layout pass of its own, and on screen each pass -- the
+    // fly-out not up yet -- hid again the groups already in it: only the last one showed.
+    AssertEquals('the page lays out once, with the fly-out up', 1, form.Passes);
+    fly.ClosePopup;
+  finally
+    form.Free;
+  end;
+end;
+
+procedure TRibbonTest.TheGroupsGoBackHiddenInOnePagePass;
+var
+  form: TLayoutCountForm;
+  page: TRibbonPageAccess;
+  a, b, c: TTyRibbonGroup;
+  fly: TTyPopupSurface;
+begin
+  NeedWidgetSet;
+  form := TLayoutCountForm.CreateNew(nil);
+  try
+    page := MakeGroupPage(form, 150, a, b, c, nil, True, TWatchedGroup);
+    MoreButtonOf(page).Click;
+    fly := FlyOutOf(page);
+    AssertSame('precondition: the fly-out holds the second group', TWinControl(fly), b.Parent);
+    AssertSame('precondition: and the third', TWinControl(fly), c.Parent);
+    // Neither has room on the page, so there is no place there it may show.
+    TWatchedGroup(b).Home := page;
+    TWatchedGroup(c).Home := page;
+    TWatchedGroup(b).Watching := True;
+    TWatchedGroup(c).Watching := True;
+    form.Passes := 0;
+    fly.ClosePopup;
+    // They went back still showing -- on the page, for a moment, at the place each held in
+    // the fly-out -- and the page laid itself out after every group, and once more at the end.
+    AssertEquals('the second group never showed on the page as it came back',
+      0, TWatchedGroup(b).ShownOnHome);
+    AssertEquals('nor the third', 0, TWatchedGroup(c).ShownOnHome);
+    AssertEquals('the page lays out once, with the groups back', 1, form.Passes);
+    AssertSame('back on the page', TWinControl(page), b.Parent);
+    AssertSame('both of them', TWinControl(page), c.Parent);
+    AssertFalse('still no room: hidden', b.Visible or c.Visible);
+    TWatchedGroup(b).Watching := False;
+    TWatchedGroup(c).Watching := False;
+    page.Width := 600;
+    page.Lay;
+    AssertTrue('and still the page''s to show again: with room they come back',
+      b.Visible and c.Visible);
+  finally
+    form.Free;
   end;
 end;
 

@@ -1632,11 +1632,21 @@ begin
   end;
 end;
 
+{ #382: hold a control's layout while groups move out of it or back. Each move was a layout pass
+  of its own (and each pass runs LayoutOverflow); held, it lays out once, when the hold comes
+  off. Not on a control being destroyed: nothing there is laid out again. }
+function HoldLayout(AControl: TWinControl): Boolean;
+begin
+  Result := (AControl <> nil) and not (csDestroying in AControl.ComponentState);
+  if Result then AControl.DisableAlign;
+end;
+
 procedure TTyCustomRibbonPage.MoreClick(Sender: TObject);
 var
   i, x, bandH: Integer;
   tl: TPoint;
   g: TTyCustomRibbonGroup;
+  held: Boolean;
 begin
   if (FOverflowFrom < 0) or (FOverflowFrom >= Length(FVisualGroups)) then Exit;
   if FPopup = nil then
@@ -1647,44 +1657,70 @@ begin
   end;
   bandH := ClientHeight;
   x := 0;
-  FMovingGroups := True;
+  { #382: the page's layout held until the fly-out is up. Each group leaving was a page layout
+    pass, and each pass's LayoutOverflow -- the fly-out not up yet -- hid again the groups already
+    moved into it: only the last one showed. Held, the page lays out once, with the fly-out up,
+    and LayoutOverflow leaves the fly-out's groups alone. }
+  held := HoldLayout(Self);
   try
-    for i := FOverflowFrom to High(FVisualGroups) do
+    FMovingGroups := True;
+    try
+      for i := FOverflowFrom to High(FVisualGroups) do
+      begin
+        g := FVisualGroups[i];
+        if not g.FOverflowed then Continue;   // one the application hid stays hidden
+        g.Parent := FPopup;                   // move the overflow groups into the flyout
+        g.Align := alNone;
+        g.SetBounds(x, 0, g.Width, bandH);
+        PageShowGroup(g, True, True);         // shown in the fly-out, still overflowed on the page
+        Inc(x, g.Width);
+      end;
+    finally
+      FMovingGroups := False;
+    end;
+    if x > 0 then
     begin
-      g := FVisualGroups[i];
-      if not g.FOverflowed then Continue;   // one the application hid stays hidden
-      g.Parent := FPopup;                   // move the overflow groups into the flyout
-      g.Align := alNone;
-      g.SetBounds(x, 0, g.Width, bandH);
-      PageShowGroup(g, True, True);         // shown in the fly-out, still overflowed on the page
-      Inc(x, g.Width);
+      tl := FMoreBtn.ClientToScreen(Point(0, FMoreBtn.Height));
+      FPopup.ShowAt(Rect(tl.x, tl.y, tl.x + x, tl.y + bandH));
     end;
   finally
-    FMovingGroups := False;
+    if held then EnableAlign;
   end;
-  if x <= 0 then Exit;
-  tl := FMoreBtn.ClientToScreen(Point(0, FMoreBtn.Height));
-  FPopup.ShowAt(Rect(tl.x, tl.y, tl.x + x, tl.y + bandH));
 end;
 
 procedure TTyCustomRibbonPage.OverflowPopupClosed(Sender: TObject);
 var
   i: Integer;
   g: TTyCustomRibbonGroup;
+  held: Boolean;
 begin
-  FMovingGroups := True;
+  { #382: the page's layout held while the groups come back -- taken with the first one, so a
+    close that brings nothing back (the fly-out's deactivation can close it twice) is no pass
+    at all -- and the layout below done under it: the page lays out once, at the end, not after
+    every group and once more. }
+  held := False;
   try
-    for i := 0 to High(FVisualGroups) do
-    begin
-      g := FVisualGroups[i];
-      if g.Parent <> FPopup then Continue;
-      g.Parent := Self;                     // restore to the page (still overflowing -> hidden)
-      if g.FOverflowed then PageShowGroup(g, False, True);
+    FMovingGroups := True;
+    try
+      for i := 0 to High(FVisualGroups) do
+      begin
+        g := FVisualGroups[i];
+        if g.Parent <> FPopup then Continue;
+        if not held then held := HoldLayout(Self);
+        { #382: hidden BEFORE it goes back. It went back still showing: on the page, for a
+          moment, at the place it held in the fly-out. Hidden the way the page hides a group with
+          no room, so LayoutOverflow may show it again; one the application hid while it was in
+          the fly-out is left as the application left it. }
+        if g.Visible then PageShowGroup(g, False, True);
+        g.Parent := Self;
+      end;
+    finally
+      FMovingGroups := False;
     end;
+    LayoutOverflow;
   finally
-    FMovingGroups := False;
+    if held then EnableAlign;
   end;
-  LayoutOverflow;
 end;
 
 procedure TTyCustomRibbonPage.AdoptGroup(AGroup: TTyCustomRibbonGroup);
