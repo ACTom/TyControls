@@ -165,6 +165,11 @@ type
     procedure HookVirtText(Sender: TObject; ACol, ARow: Integer; var AText: string);
     procedure HookCustomValue(Sender: TObject; ACol, AGroupIndex: Integer;
       const ARows: array of Integer; var AValue: Double; var AText: string);
+  private
+    { --- ported from main's grid batch 3 review (#364-#367) --- }
+    { Seven rows: 'r0'..'r6' in column 0, 1..7 in column 1 (summed), 'a' (rows 0-3) or 'b'
+      (rows 4-6) in column 3; grouped by column 3, without footers: G d d d d G d d d. }
+    function  NewAbGrid: TGroupGrid;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -281,6 +286,8 @@ type
     procedure TestAKeyOfSpacesIsNamedBlank;
     procedure TestOnGetGroupTextIsNotGivenAnIndexASubtotalUnmade;
     procedure TestTiesAreOrderedByTextInTheSortDirection;
+    { --- ported from main's grid batch 3 review (#364-#367) --- }
+    procedure TestAPasteGoesOnPastAGroupsRows;
   end;
 
 implementation
@@ -3523,6 +3530,48 @@ begin
   AssertEquals('ascending', '1=2 1.0=2 ', KeysOf(G));
   G.SortByColumn(0, sdDescending);
   AssertEquals('descending: the texts too', '1.0=2 1=2 ', KeysOf(G));
+end;
+
+{ ==== ported from main's grid batch 3 review (#364-#367) ==== }
+
+function TTyGridGroupsTest.NewAbGrid: TGroupGrid;
+var
+  i: Integer;
+begin
+  Result := NewGrid;
+  Result.RowCount := 7;
+  for i := 0 to 6 do
+  begin
+    Result.Cells[0, i] := 'r' + IntToStr(i);
+    Result.Cells[1, i] := IntToStr(i + 1);
+    if i < 4 then Result.Cells[3, i] := 'a' else Result.Cells[3, i] := 'b';
+  end;
+  Result.SetColumnAggregate(1, gagSum);
+  Result.GroupByColumn(3);
+end;
+
+{ #364: Red if a pasted block's lines are laid on display positions, so that a line landing
+  on a group's footer row or heading row is dropped and the rows after it get the lines meant
+  for the rows above them, or if the rows a paste adds at the end are counted with the group
+  rows as if those took lines. }
+procedure TTyGridGroupsTest.TestAPasteGoesOnPastAGroupsRows;
+var
+  G: TGroupGrid;
+begin
+  G := NewAbGrid;
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('precondition: a footer and a heading after row 3', 'GddddFGdddF', Kinds(G));
+  G.Col := 0;
+  G.Row := 3;
+  G.PasteFromText('p' + LineEnding + 'q' + LineEnding + 'r');
+  AssertEquals('on rows 3, 4 and 5', 'p,q,r,r6',
+    G.Cells[0, 3] + ',' + G.Cells[0, 4] + ',' + G.Cells[0, 5] + ',' + G.Cells[0, 6]);
+  AssertEquals('no row added', 7, G.RowCount);
+  G.Row := 6;
+  G.PasteFromText('u' + LineEnding + 'v' + LineEnding + 'w');
+  AssertEquals('from the last row, past b''s footer: two rows added', 9, G.RowCount);
+  AssertEquals('each line on its row', 'u,v,w',
+    G.Cells[0, 6] + ',' + G.Cells[0, 7] + ',' + G.Cells[0, 8]);
 end;
 
 initialization

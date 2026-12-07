@@ -18631,10 +18631,12 @@ end;
 procedure TTyStringGrid.PasteFromText(const AText: string);
 var
   lines: TStringList;
-  i, j, c, targetRow, startPos, startPlace, needRows, needCols, maxCols: Integer;
+  i, j, c, targetRow, startPos, startPlace, needRows, needCols, maxCols, nTargets, p,
+    oldCount: Integer;
   parts: TStringArray;
   txt, cellTxt: string;
   allow: Boolean;
+  targets: array of Integer;
 begin
   { ReadOnly 拒绝**整个**粘贴 —— Ctrl+V 手势(PasteFromClipboard)与这个文本入口
     一视同仁:宿主把自己的"粘贴"菜单接到这里,接出来的必须还是只读表。
@@ -18671,13 +18673,43 @@ begin
       退回显示位置 0 —— 与选区那处(SelectionAsText 的 startPos)同一个答案。 }
     if startPos < 0 then startPos := 0;
 
+    { 粘贴按**显示序**落位:从光标所在的显示行往下铺,这样"看到哪就粘到哪",与复制端对称。
+      #364: line by line onto the data rows shown from there on -- a group's heading or footer
+      row takes no line (it used to swallow one, and the rows after it got the lines meant for
+      the rows above them). Worked out before anything is written: a write may move rows in
+      the order. }
+    SetLength(targets, lines.Count);
+    nTargets := 0;
+    p := startPos;
+    while (nTargets < lines.Count) and (p < DisplayRowCount) do
+    begin
+      targetRow := DisplayToData(p);
+      if targetRow >= 0 then
+      begin
+        targets[nTargets] := targetRow;
+        Inc(nTargets);
+      end;
+      Inc(p);
+    end;
+
     { **智能粘贴**:块比网格大就把网格撑大。
       从前这里是 `if targetRow < 0 then Break` —— 粘 100 行进 10 行的网格,
-      **静默丢掉 90 行**。丢数据是最不该静默的一类失败。 }
+      **静默丢掉 90 行**。丢数据是最不该静默的一类失败。
+      #364: as many rows as there are lines left over after the data rows shown, and those
+      lines go on the new rows, in their order (a group row counted as one that took a line). }
     if FAutoGrowOnPaste then
     begin
-      needRows := startPos + lines.Count - DisplayRowCount;
-      if needRows > 0 then RowCount := RowCount + needRows;
+      needRows := lines.Count - nTargets;
+      if needRows > 0 then
+      begin
+        oldCount := RowCount;
+        RowCount := RowCount + needRows;
+        for i := oldCount to RowCount - 1 do
+        begin
+          targets[nTargets] := i;
+          Inc(nTargets);
+        end;
+      end;
 
       maxCols := 0;
       for i := 0 to lines.Count - 1 do
@@ -18691,12 +18723,9 @@ begin
 
     { 列也按**屏幕次序**往右铺,与复制端对称(#111)。 }
     startPlace := ColumnPlace(FCol);
-    for i := 0 to lines.Count - 1 do
+    for i := 0 to nTargets - 1 do
     begin
-      { 粘贴按**显示序**落位:从光标所在的显示行往下铺,
-        这样"看到哪就粘到哪",与复制端对称。 }
-      targetRow := DisplayToData(startPos + i);
-      if targetRow < 0 then Continue;     { 撑不动(比如分组行)就跳过这一行,不是整体放弃 }
+      targetRow := targets[i];
       parts := lines[i].Split(#9);
       for j := 0 to High(parts) do
       begin
