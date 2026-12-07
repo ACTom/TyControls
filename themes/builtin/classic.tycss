@@ -41,6 +41,9 @@
   --treeview-expander:    plus-minus;
   --treeview-lines:       classic;
   --treeview-lines-style: dotted;
+  /* #362. In the grey of the era. Without it the lines took the tree view's border colour, and
+     this skin's TyTreeView rule (an inset3d well) gives none: they were drawn transparent. */
+  --treeview-lines-color: var(--border);
 }
 
 /* --accent is the brand seed; the runtime accent-picker recolours the skin through it. */

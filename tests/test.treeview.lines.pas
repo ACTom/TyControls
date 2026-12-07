@@ -82,6 +82,7 @@ type
     procedure TestAColumnTreeDrawsTheSame;
     procedure TestRightToLeftKeepsTheLinesInTheSlots;
     procedure TestClassicSkinsPairBoxesWithDottedConnectors;
+    procedure TestEverySkinDrawsItsLinesWhereTheyShow;
   end;
 
 implementation
@@ -796,6 +797,65 @@ begin
       AssertEquals(n + ': style', 'solid', FTree.StyleToken('--treeview-lines-style', 'solid'));
       AssertEquals(n + ': expander', 'chevron', FTree.StyleToken('--treeview-expander', 'chevron'));
     end;
+  end;
+end;
+
+{ #362. The tokens above can all be right while nothing shows: the lines take the tree's border
+  colour unless --treeview-lines-color says otherwise, and classic's TyTreeView rule (an inset3d
+  well) has none -- its connectors and boxes were drawn transparent. So: Alpha's line, under its
+  expander through its descendants' rows, differs from the ground in every skin and mode. }
+procedure TTreeViewLinesTest.TestEverySkinDrawsItsLinesWhereTheyShow;
+var
+  names: TStringArray;
+  bad: TStringList;
+  i, m: Integer;
+
+  procedure Check(const AWhere: string);
+  var
+    bmp: TBGRABitmap;
+    ground, p: TBGRAPixel;
+    x, y, y0, y1, shown: Integer;
+  begin
+    x := SlotX(0);
+    y0 := RowTop(1);
+    y1 := RowTop(4);
+    bmp := Render;
+    try
+      ground := bmp.GetPixel(bmp.Width - 20, RowTop(2) + 2);
+      shown := 0;
+      for y := y0 to y1 - 1 do
+      begin
+        p := bmp.GetPixel(x, y);
+        if Abs(p.red - ground.red) + Abs(p.green - ground.green) + Abs(p.blue - ground.blue) > 24 then
+          Inc(shown);
+      end;
+      { a dotted line shows on every other pixel }
+      if shown < (y1 - y0) div 3 then
+        bad.Add(Format('%s: %d of %d pixels show', [AWhere, shown, y1 - y0]));
+    finally
+      bmp.Free;
+    end;
+  end;
+
+begin
+  TyRegisterBuiltinThemes;
+  names := TyBuiltinThemeNames;
+  AssertTrue('precondition: the pack is there', Length(names) > 2);
+  bad := TStringList.Create;
+  try
+    Check('default');
+    for i := 0 to High(names) do
+    begin
+      FCtl.ThemeName := names[i];
+      for m := 0 to 1 do
+      begin
+        if m = 0 then FCtl.Mode := 'light' else FCtl.Mode := 'dark';
+        Check(names[i] + ' ' + FCtl.Mode);
+      end;
+    end;
+    AssertEquals('lines that do not show:' + LineEnding + bad.Text, 0, bad.Count);
+  finally
+    bad.Free;
   end;
 end;
 
