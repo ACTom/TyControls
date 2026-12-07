@@ -9,15 +9,20 @@ unit test.grid.groups2;
 interface
 
 uses
-  Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType, Menus, fpcunit, testregistry,
+  Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType, LCLIntf, LMessages, Menus,
+  fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid,
-  tyControls.Grid.Layout, tyControls.StrConsts, tyControls.Painter, test.grid.groups;
+  tyControls.Grid.Layout, tyControls.StrConsts, tyControls.Painter, tyControls.Edit,
+  test.grid.groups;
 
 type
   { The batch-1 test grid, with the few more doors batch 2 needs. }
   TGroup2Grid = class(TGroupGrid)
+  protected
+    procedure CursorMoved(AOldCol, AOldRow: Integer); override;
   public
+    MoveLog: string;       { 'C' per CursorMoved }
     procedure KeyWith(AKey: Word; AShift: TShiftState);
     procedure CharKey(AChar: Char);
     procedure DoubleClickAt(X, Y: Integer);
@@ -33,6 +38,13 @@ type
     function  PanelH: Integer;
     function  FrozenH: Integer;
     function  MenuFor(ACol: Integer): TPopupMenu;
+    { review fixes }
+    procedure TypeInEditor(const AText: string);
+    procedure LoseCapture;                 { the mouse capture taken away (CaptureChanged) }
+    procedure ReleaseByMessage(X, Y: Integer);   { LM_LBUTTONUP, as a window gets it }
+    function  ContextPopupHandled(X, Y: Integer): Boolean;   { DoContextPopup's answer }
+    function  KeyTaken(AKey: Word; AShift: TShiftState): Boolean;   { KeyDown zeroed it }
+    function  RenderAt(APPI: Integer): TBGRABitmap;
   end;
 
   TGroup2HostForm = class(TForm)
@@ -46,6 +58,10 @@ type
     FCtl: TTyStyleController;
     FFocusEvents: Integer;
     FFocusLog: string;
+    FFormPopups: Integer;
+    FInRender: Boolean;        { set around a Render: HookPaintFocus notes an event inside it }
+    FPaintLog: string;
+    procedure HookPaintFocus(Sender: TObject);
     procedure HookFocusChange(Sender: TObject);
     { rows 0, 2, 4 ... roots, the odd rows their children }
     procedure HookTwoLevels(Sender: TObject; ARow: Integer; var ALevel: Integer);
@@ -62,6 +78,10 @@ type
     { The group headings in display order, each as level:key, and the data rows as #row. }
     function  Shown(G: TTyStringGrid): string;
     function  GroupCols(G: TTyStringGrid): string;
+    { A form read from AForm's text into a host owned by the fixture's form; its Grid. }
+    function  LoadFormGrid(const AForm: string): TGroup2Grid;
+    { the fixture form's OnContextPopup: counted (FFormPopups), and taken (no menu shows) }
+    procedure HookFormContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -136,6 +156,32 @@ type
     { --- review focus --- }
     procedure TestFormGroupingHiddenColumnsAndALayoutRoundTrip;
     procedure TestDefaultFootersAreNoDataRows;
+    { --- review fixes: data filled after a form grouped the rows --- }
+    procedure TestDataFilledAfterTheFormLoadsIsGrouped;
+    procedure TestRowsInsertedAndFilledAfterTheFormLoadAreGrouped;
+    procedure TestGroupsThatComeWithTheDataFollowTheRule;
+    procedure TestAnEditMovesTheRowToItsGroupAndTheCursorWithIt;
+    { --- review fixes: kept-out columns --- }
+    procedure TestAKeptOutColumnIsAnsweredInConstantTime;
+    { --- review fixes: layouts --- }
+    procedure TestALayoutLoadedBeforeTheDataKeepsItsOpenGroups;
+    procedure TestAnOpenGroupFilteredOutComesBackOpen;
+    procedure TestALayoutOfAGridNeverGroupedIsVersionOne;
+    procedure TestAnUngroupingIsSavedAndUngroups;
+    procedure TestSavingManyCollapsedGroupsIsNearLinear;
+    procedure TestExpandAllForgetsGroupsFilteredOut;
+    { --- review fixes: the grouping panel --- }
+    procedure TestADropThatChangesNothingForgetsNothing;
+    procedure TestAChipPressWhoseReleaseIsLostIsForgotten;
+    procedure TestAChipReleasedThroughItsMessageStillClicks;
+    procedure TestAHeaderRightClickIsNotPassedToTheForm;
+    procedure TestTheGridsOwnPopupMenuStillShows;
+    { --- review fixes: the cursor on group rows --- }
+    procedure TestColumnMovesOnAGroupRowOpenNothing;
+    procedure TestTabFromAGroupRowGoesToTheNextRow;
+    procedure TestNoEventFiresWhilePainting;
+    { --- review fixes: footer rows --- }
+    procedure TestAnInnerFooterRowIsFilledEdgeToEdge;
   end;
 
 implementation
@@ -213,6 +259,59 @@ end;
 function TGroup2Grid.MenuFor(ACol: Integer): TPopupMenu;
 begin
   Result := HeaderMenuFor(ACol) as TPopupMenu;
+end;
+
+procedure TGroup2Grid.TypeInEditor(const AText: string);
+begin
+  InlineEditor.Text := AText;
+end;
+
+procedure TGroup2Grid.CursorMoved(AOldCol, AOldRow: Integer);
+begin
+  inherited CursorMoved(AOldCol, AOldRow);
+  MoveLog := MoveLog + 'C';
+end;
+
+procedure TGroup2Grid.LoseCapture;
+begin
+  CaptureChanged;
+end;
+
+procedure TGroup2Grid.ReleaseByMessage(X, Y: Integer);
+begin
+  Perform(LM_LBUTTONUP, 0, PtrInt(Word(X) or (PtrUInt(Word(Y)) shl 16)));
+end;
+
+function TGroup2Grid.ContextPopupHandled(X, Y: Integer): Boolean;
+begin
+  Result := False;
+  DoContextPopup(Point(X, Y), Result);
+end;
+
+function TGroup2Grid.KeyTaken(AKey: Word; AShift: TShiftState): Boolean;
+var
+  k: Word;
+begin
+  k := AKey;
+  KeyDown(k, AShift);
+  Result := k = 0;
+end;
+
+function TGroup2Grid.RenderAt(APPI: Integer): TBGRABitmap;
+var
+  bmp: TBitmap;
+begin
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(Width, Height);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(0, 0, bmp.Width, bmp.Height);
+    RenderTo(bmp.Canvas, Rect(0, 0, Width, Height), APPI);
+    Result := TBGRABitmap.Create(bmp);
+  finally
+    bmp.Free;
+  end;
 end;
 
 function TGroup2Grid.SubtotalsOnRow(AGroupIndex: Integer): Boolean;
@@ -1423,7 +1522,7 @@ end;
 { ==== #352: groups that start collapsed ==== }
 
 { Rows over three levels: (E X p) (E X q) (E Y p) (N X p) in columns 0, 2, 3. }
-function TTyGridGroups2Test.NewThreeLevelGrid: TGroup2Grid;
+procedure FillThreeLevels(G: TTyStringGrid);
 const
   K0: array[0..3] of string = ('E', 'E', 'E', 'N');
   K2: array[0..3] of string = ('X', 'X', 'Y', 'X');
@@ -1431,15 +1530,20 @@ const
 var
   i: Integer;
 begin
-  Result := NewGrid;
-  Result.RowCount := 4;
+  G.RowCount := 4;
   for i := 0 to 3 do
   begin
-    Result.Cells[0, i] := K0[i];
-    Result.Cells[1, i] := IntToStr(i);
-    Result.Cells[2, i] := K2[i];
-    Result.Cells[3, i] := K3[i];
+    G.Cells[0, i] := K0[i];
+    G.Cells[1, i] := IntToStr(i);
+    G.Cells[2, i] := K2[i];
+    G.Cells[3, i] := K3[i];
   end;
+end;
+
+function TTyGridGroups2Test.NewThreeLevelGrid: TGroup2Grid;
+begin
+  Result := NewGrid;
+  FillThreeLevels(Result);
 end;
 
 { Red if GroupsExpandedLevels does not decide which levels start collapsed (N = -1, 0, 1, 2). }
@@ -1992,6 +2096,837 @@ begin
     AssertEquals('CSV: a header and 5 rows', 6, sl.Count);
   finally
     sl.Free;
+  end;
+end;
+
+{ ==== review fixes: data filled after a form grouped the rows ==== }
+
+function TTyGridGroups2Test.LoadFormGrid(const AForm: string): TGroup2Grid;
+var
+  Dst: TGroup2HostForm;
+  Txt: TStringStream;
+  MS: TMemoryStream;
+begin
+  Dst := TGroup2HostForm.CreateNew(FForm);
+  Txt := TStringStream.Create(AForm);
+  MS := TMemoryStream.Create;
+  try
+    ObjectTextToBinary(Txt, MS);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    Result := Dst.FindComponent('Grid') as TGroup2Grid;
+  finally
+    MS.Free;
+    Txt.Free;
+  end;
+end;
+
+const
+  { column 0 grouped in the form file; no rows }
+  GroupedForm =
+    'object Group2HostFill: TGroup2HostForm'#10 +
+    '  object Grid: TGroup2Grid'#10 +
+    '    Header.Columns = <'#10 +
+    '      item'#10 +
+    '        GroupIndex = 0'#10 +
+    '      end'#10 +
+    '      item'#10 +
+    '      end>'#10 +
+    '  end'#10 +
+    'end'#10;
+
+{ Red if a write to a grouped column leaves the order as it was (StoreCell invalidates it for the
+  tree's key columns only): the rows stay in the one blank group they had while empty. }
+procedure TTyGridGroups2Test.TestDataFilledAfterTheFormLoadsIsGrouped;
+var
+  G: TGroup2Grid;
+begin
+  G := LoadFormGrid(GroupedForm);
+  G.RowCount := 3;
+  AssertEquals('built while the cells are empty: one blank group', 1, G.GroupCount);
+  G.Cells[0, 0] := 'a';
+  G.Cells[0, 1] := 'b';
+  G.Cells[0, 2] := 'a';
+  AssertEquals('grouped by what was written', '0:a #0 #2 0:b #1 ', Shown(G));
+  G.Cells[0, 1] := 'a';
+  AssertEquals('a value written over moves the row', '0:a #0 #1 #2 ', Shown(G));
+  { red if every write rebuilds the order: a sorted column's edit would move its row }
+  G.Cells[1, 0] := '1';
+  G.Cells[1, 1] := '2';
+  G.Cells[1, 2] := '3';
+  G.SortByColumn(1, sdAscending);
+  G.Cells[1, 0] := '9';
+  AssertEquals('a write to a column the rows are not grouped by leaves them where they are',
+    '0:a #0 #1 #2 ', Shown(G));
+end;
+
+{ Red as above, for rows added one at a time (InsertRow asks for the order each time). }
+procedure TTyGridGroups2Test.TestRowsInsertedAndFilledAfterTheFormLoadAreGrouped;
+const
+  K: array[0..3] of string = ('b', 'a', 'b', 'c');
+var
+  G: TGroup2Grid;
+  i: Integer;
+begin
+  G := LoadFormGrid(GroupedForm);
+  G.RowCount := 0;
+  for i := 0 to 3 do
+  begin
+    G.InsertRow(i);
+    AssertTrue('the order is asked for after each row', G.GroupCount > 0);
+    G.Cells[0, i] := K[i];
+  end;
+  AssertEquals('every row in its group', '0:a #1 0:b #0 #2 0:c #3 ', Shown(G));
+end;
+
+{ Red as above, under GroupsExpandedLevels = 0: the groups that come with the data start
+  collapsed, as the rule says (one blank group, collapsed, without the fix). }
+procedure TTyGridGroups2Test.TestGroupsThatComeWithTheDataFollowTheRule;
+const
+  Form =
+    'object Group2HostRule: TGroup2HostForm'#10 +
+    '  object Grid: TGroup2Grid'#10 +
+    '    GroupsExpandedLevels = 0'#10 +
+    '    Header.Columns = <'#10 +
+    '      item'#10 +
+    '        GroupIndex = 0'#10 +
+    '      end'#10 +
+    '      item'#10 +
+    '      end>'#10 +
+    '  end'#10 +
+    'end'#10;
+var
+  G: TGroup2Grid;
+begin
+  G := LoadFormGrid(Form);
+  G.RowCount := 3;
+  AssertEquals('one blank group while empty', '0: ', Shown(G));
+  G.Cells[0, 0] := 'a';
+  G.Cells[0, 1] := 'b';
+  G.Cells[0, 2] := 'a';
+  AssertEquals('two groups, both collapsed', '0:a 0:b ', Shown(G));
+  G.ExpandGroup(1);
+  AssertEquals('b opened', '0:a 0:b #1 ', Shown(G));
+  G.Cells[0, 0] := 'b';
+  AssertEquals('a row written into it is shown there', '0:a 0:b #0 #1 ', Shown(G));
+end;
+
+{ Red if the user's edit of a grouped cell leaves the row where it was until a rebuild, or if
+  the cursor is left on a row hidden in a collapsed group (the commit does not reveal it). }
+procedure TTyGridGroups2Test.TestAnEditMovesTheRowToItsGroupAndTheCursorWithIt;
+var
+  G: TGroup2Grid;
+  max0: Integer;
+begin
+  G := NewRegionGrid;                      { A #0 #2 #4 B #1 #3 }
+  G.GroupByColumn(0);
+  G.CollapseGroup(1);                      { B }
+  G.Col := 0;
+  G.Row := 0;
+  AssertTrue('editing', G.BeginEdit);
+  G.TypeInEditor('B');
+  G.EndEdit(True);
+  AssertEquals('the row is in B, which is opened for it', '0:A #2 #4 0:B #0 #1 #3 ', Shown(G));
+  AssertEquals('the cursor stays on the row', 0, G.Row);
+  AssertEquals('on no group row', -1, G.FocusedGroup);
+  { Tab commits and moves along the same row: the row must still be shown }
+  G.CollapseGroup(1);                      { B again }
+  G.Col := 0;
+  G.Row := 2;
+  AssertTrue('editing', G.BeginEdit);
+  G.TypeInEditor('B');
+  G.KeyWith(VK_TAB, []);
+  AssertEquals('Tab: the row went to B, opened', '0:A #4 0:B #0 #1 #2 #3 ', Shown(G));
+  AssertEquals('Tab: on the row', 2, G.Row);
+  AssertEquals('Tab: the next column', 1, G.Col);
+  AssertTrue('Tab: shown', G.DataPos(2) >= 0);
+  { a new group: one more row to scroll over (red if the commit leaves the bars as they were) }
+  G.Height := 80;
+  AssertTrue('setup: a vertical bar', (G.VScrollBar <> nil) and G.VScrollBar.Visible);
+  max0 := G.VScrollBar.Max;
+  G.Col := 0;
+  G.Row := 3;
+  AssertTrue('editing', G.BeginEdit);
+  G.TypeInEditor('C');
+  G.EndEdit(True);
+  AssertEquals('a group of its own', '0:A #4 0:B #0 #1 #2 0:C #3 ', Shown(G));
+  AssertTrue('the bar reaches the new row', G.VScrollBar.Max > max0);
+end;
+
+{ Red if HideGroupedColumns asks for a column's Index (a scan of the collection) each time a
+  column is asked whether it is shown -- every column of every row painted: twice the columns
+  take four times as long. }
+procedure TTyGridGroups2Test.TestAKeptOutColumnIsAnsweredInConstantTime;
+var
+  t1, t2: QWord;
+
+  function Measure(C: Integer): QWord;
+  var
+    G: TGroup2Grid;
+    i, rep, block, shown: Integer;
+    t: QWord;
+  begin
+    G := NewGrid;
+    G.Header.Columns.BeginUpdate;
+    try
+      for i := 4 to C - 1 do G.Header.Columns.Add;
+    finally
+      G.Header.Columns.EndUpdate;
+    end;
+    G.HideGroupedColumns := True;
+    G.GroupByColumns([1, C - 2]);
+    Result := High(QWord);                 { the best of three: a busy machine slows one }
+    for block := 1 to 3 do
+    begin
+      t := GetTickCount64;
+      for rep := 1 to 100 do
+      begin
+        shown := 0;
+        for i := 0 to C - 1 do
+          if G.Header.Columns.Shown(G.Header.Columns.Items[i]) then Inc(shown);
+      end;
+      t := GetTickCount64 - t;
+      if t < Result then Result := t;
+    end;
+    AssertEquals(Format('%d: two kept out', [C]), C - 2, shown);
+    G.Free;
+  end;
+
+begin
+  t1 := Measure(2000);
+  t2 := Measure(4000);
+  WriteLn(Format('[#344] kept-out columns: 2000 %d ms, 4000 %d ms', [t1, t2]));
+  AssertTrue(Format('constant per column: %d ms against %d ms', [t2, t1]), t2 <= 3 * t1 + 60);
+end;
+
+{ ==== review fixes: layouts ==== }
+
+{ Red if the layout leaves the open groups out where groups start collapsed (or the load does
+  not keep them for groups that appear later): loaded before its rows, every group at a level
+  the rule collapses comes up collapsed. }
+procedure TTyGridGroups2Test.TestALayoutLoadedBeforeTheDataKeepsItsOpenGroups;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewThreeLevelGrid;
+  G.GroupsExpandedLevels := 1;
+  G.GroupByColumns([0, 2]);
+  G.ExpandGroup(1);                        { E/X }
+  G.CollapseGroup(3);                      { N }
+  AssertEquals('setup', '0:E 1:X #0 #1 1:Y 0:N ', Shown(G));
+  s := G.SaveLayoutToString;
+  AssertTrue('the open groups are written', Pos('|opened=', s) > 0);
+  H := NewGrid;
+  H.RowCount := 0;
+  H.GroupsExpandedLevels := 1;
+  AssertTrue('loads with no rows', H.LoadLayoutFromString(s));
+  FillThreeLevels(H);
+  AssertEquals('the rows arrive: each group as the layout had it', Shown(G), Shown(H));
+  { saved under the rule, read where every group starts open: the same groups }
+  H := NewGrid;
+  H.RowCount := 0;
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  FillThreeLevels(H);
+  AssertEquals('under -1 too', Shown(G), Shown(H));
+  { saved where every group starts open: no list of open groups }
+  G.GroupsExpandedLevels := -1;
+  AssertEquals('no open list under -1', 0, Pos('|opened=', G.SaveLayoutToString));
+end;
+
+{ Red if an open group filtered out when the layout is saved is not written (it comes back
+  collapsed under GroupsExpandedLevels). }
+procedure TTyGridGroups2Test.TestAnOpenGroupFilteredOutComesBackOpen;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewThreeLevelGrid;
+  G.GroupsExpandedLevels := 1;
+  G.GroupByColumns([0, 2]);
+  G.ExpandGroup(1);                        { E/X }
+  G.SetColumnFilter(0, 'N');               { E and its groups are not there now }
+  AssertEquals('only N', '0:N 1:X ', Shown(G));
+  s := G.SaveLayoutToString;
+  G.ClearFilters;
+  AssertEquals('E/X is open', '0:E 1:X #0 #1 1:Y 0:N 1:X ', Shown(G));
+  H := NewGrid;
+  H.RowCount := 0;
+  H.GroupsExpandedLevels := 1;
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  FillThreeLevels(H);
+  AssertEquals('E/X comes back open', Shown(G), Shown(H));
+  { the same with the rows there when it loads }
+  H := NewThreeLevelGrid;
+  H.GroupsExpandedLevels := 1;
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  AssertEquals('E/X open there too', Shown(G), Shown(H));
+end;
+
+{ Red if a grid that has never been grouped writes TYGRIDLAYOUT/2 (a 3.x build refuses it,
+  column widths and all) or anything but what edc8aff0 wrote. }
+procedure TTyGridGroups2Test.TestALayoutOfAGridNeverGroupedIsVersionOne;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewRegionGrid;
+  AssertEquals('the 3.x string, byte for byte',
+    'TYGRIDLAYOUT/1|cols=80:1:0,80:1:1,80:1:2,80:1:3|sort=|frozen=0,0,0,0',
+    G.SaveLayoutToString);
+  G.SortByColumn(1, sdDescending);
+  Col(G, 2).Width := 50;
+  s := G.SaveLayoutToString;
+  AssertEquals('sorted, a width changed',
+    'TYGRIDLAYOUT/1|cols=80:1:0,80:1:1,50:1:2,80:1:3|sort=1:1|frozen=0,0,0,0', s);
+  H := NewRegionGrid;
+  AssertTrue('it loads', H.LoadLayoutFromString(s));
+  AssertEquals('its width', 50, Col(H, 2).Width);
+  G.GroupsExpandedLevels := 0;
+  AssertEquals('GroupsExpandedLevels alone groups nothing', 1,
+    Pos('TYGRIDLAYOUT/1|', G.SaveLayoutToString));
+  G.GroupByColumn(0);
+  AssertEquals('grouped: /2', 1, Pos('TYGRIDLAYOUT/2|', G.SaveLayoutToString));
+end;
+
+{ Red if a grid the user has ungrouped writes /1 (which loads without touching the grouping): a
+  form grouped at design time would come back grouped. }
+procedure TTyGridGroups2Test.TestAnUngroupingIsSavedAndUngroups;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.UngroupRows;
+  s := G.SaveLayoutToString;
+  AssertEquals('/2', 1, Pos('TYGRIDLAYOUT/2|', s));
+  AssertTrue('with no groups', Pos('|groups=|', s) > 0);
+  H := NewRegionGrid;
+  Col(H, 0).GroupIndex := 0;               { as a form would have it }
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  AssertEquals('ungrouped', '', GroupCols(H));
+end;
+
+{ Red if saving a layout looks every remembered collapsed path up by a scan of the groups
+  (GroupIndexOfPath without a hint): twice the groups take four times as long. }
+procedure TTyGridGroups2Test.TestSavingManyCollapsedGroupsIsNearLinear;
+var
+  t1, t2: QWord;
+
+  function Measure(N: Integer): QWord;
+  var
+    G: TGroup2Grid;
+    k, rep: Integer;
+    s, shut: string;
+    t: QWord;
+  begin
+    G := NewGrid;
+    G.UndoLimit := 0;
+    G.RowCount := N;
+    for k := 0 to N - 1 do
+    begin
+      G.Cells[0, k] := Format('k%.6d', [k]);
+      if Odd(k) then G.Cells[1, k] := 'x' else G.Cells[1, k] := 'y';
+    end;
+    G.GroupByColumn(0);
+    G.CollapseAllGroups;
+    G.SetColumnFilter(1, 'x');             { half the groups are not there: remembered only }
+    AssertEquals('half the groups shown', N div 2, G.GroupCount);
+    Result := High(QWord);                 { the best of three: a busy machine slows one }
+    for rep := 1 to 3 do
+    begin
+      t := GetTickCount64;
+      s := G.SaveLayoutToString;
+      t := GetTickCount64 - t;
+      if t < Result then Result := t;
+    end;
+    shut := Copy(s, Pos('|collapsed=', s) + Length('|collapsed='), MaxInt);
+    AssertEquals(Format('%d: every group collapsed is written', [N]), N,
+      Length(shut) - Length(StringReplace(shut, ',', '', [rfReplaceAll])) + 1);
+    G.Free;
+  end;
+
+begin
+  t1 := Measure(20000);
+  t2 := Measure(40000);
+  WriteLn(Format('[#351] layout of collapsed groups: 20000 %d ms, 40000 %d ms', [t1, t2]));
+  AssertTrue(Format('near linear: %d ms against %d ms', [t2, t1]), t2 <= 3 * t1 + 60);
+end;
+
+{ Red if ExpandAllGroups keeps the collapsed path of a group the grid does not have now
+  (filtered out): it comes back collapsed when the filter goes. (Its lookup is the sorted path
+  set now.) }
+procedure TTyGridGroups2Test.TestExpandAllForgetsGroupsFilteredOut;
+var
+  G: TGroup2Grid;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.CollapseGroup(0);                      { A }
+  G.CollapseGroup(1);                      { B }
+  G.SetColumnFilter(0, 'A');               { B is not there now }
+  G.ExpandAllGroups;
+  G.ClearFilters;
+  AssertEquals('both open', '0:A #0 #2 #4 0:B #1 #3 ', Shown(G));
+end;
+
+{ ==== review fixes: the grouping panel ==== }
+
+{ Red if a drop that leaves the grouping as it is regroups all the same (GroupByColumns:
+  the collapsed groups forgotten, the GroupIndex values written afresh). }
+procedure TTyGridGroups2Test.TestADropThatChangesNothingForgetsNothing;
+var
+  G: TGroup2Grid;
+  r0: TRect;
+  y, hy: Integer;
+  before: string;
+begin
+  G := PanelGrid(NewTwoLevelGrid);         { E: X(#0 #3) Y(#1); N: X(#2) }
+  Col(G, 0).GroupIndex := 0;
+  Col(G, 2).GroupIndex := 3;               { a gap, as a form may have it }
+  G.CollapseGroup(2);                      { E/Y }
+  before := Shown(G);
+  AssertEquals('setup', '0:E 1:X #0 #3 1:Y 0:N 1:X #2 ', before);
+  { chip 0 dragged and let go in its own slot (the marker after it) }
+  r0 := G.ChipRect(0);
+  y := G.PanelH div 2;
+  G.PressMouseWithoutRelease(r0.Left + 4, y);
+  G.MoveMouseTo(r0.Right - 2, y);
+  AssertEquals('setup: the marker after chip 0', 1, G.PanelDropIndex);
+  G.ReleaseMouse(r0.Right - 2, y);
+  AssertEquals('the chip: the same levels', '0 2 ', GroupCols(G));
+  AssertEquals('the chip: E/Y still collapsed', before, Shown(G));
+  AssertEquals('the chip: GroupIndex as it was', 3, Col(G, 2).GroupIndex);
+  { column 2's header dragged onto its own level }
+  hy := G.PanelH + 4;
+  G.PressMouseWithoutRelease(G.ColLeft(2) + 20, hy);
+  G.MoveMouseTo(G.ColLeft(2) + 30, hy);
+  G.MoveMouseTo(G.MarkerX(2), y);
+  AssertEquals('setup: the marker after chip 1', 2, G.PanelDropIndex);
+  G.ReleaseMouse(G.MarkerX(2), y);
+  AssertEquals('the header: the same levels', '0 2 ', GroupCols(G));
+  AssertEquals('the header: E/Y still collapsed', before, Shown(G));
+  AssertEquals('the header: GroupIndex as it was', 3, Col(G, 2).GroupIndex);
+  { a drop that does change the levels still regroups }
+  G.PressMouseWithoutRelease(r0.Left + 4, y);
+  G.MoveMouseTo(G.MarkerX(2), y);
+  G.ReleaseMouse(G.MarkerX(2), y);
+  AssertEquals('moved inside', '2 0 ', GroupCols(G));
+end;
+
+{ Red if a chip stays pressed after its release was lost: the next click anywhere flips that
+  level's direction (no reset in MouseDown), or a release after the capture was cancelled or
+  taken away still acts (no reset on LM_CANCELMODE / CaptureChanged). }
+procedure TTyGridGroups2Test.TestAChipPressWhoseReleaseIsLostIsForgotten;
+var
+  G: TGroup2Grid;
+  r1, cell: TRect;
+  y: Integer;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumns([0, 2]);
+  r1 := G.ChipRect(1);
+  y := G.PanelH div 2;
+  { pressed; its release never comes; then a click on a data cell }
+  G.PressMouseWithoutRelease(r1.Left + 4, y);
+  cell := G.RowRectAt(2);                  { E/X's first row }
+  G.ClickAt(G.ColLeft(1) + 10, (cell.Top + cell.Bottom) div 2);
+  AssertTrue('the click flips nothing', Col(G, 2).GroupDirection = sdAscending);
+  AssertEquals('it is a click on the cell', 0, G.Row);
+  AssertEquals('and its column', 1, G.Col);
+  { cancel mode (a modal dialog opening sends it) }
+  G.PressMouseWithoutRelease(r1.Left + 4, y);
+  G.Perform(LM_CANCELMODE, 0, 0);
+  G.ReleaseMouse(r1.Left + 4, y);
+  AssertTrue('cancelled: the release flips nothing', Col(G, 2).GroupDirection = sdAscending);
+  { the capture taken away }
+  G.PressMouseWithoutRelease(r1.Left + 4, y);
+  G.MoveMouseTo(r1.Left + 40, y);          { dragged, the marker shown }
+  G.LoseCapture;
+  AssertEquals('no marker left behind', -1, G.PanelDropIndex);
+  G.ReleaseMouse(r1.Left + 4, y);
+  AssertTrue('the capture lost: the release flips nothing', Col(G, 2).GroupDirection = sdAscending);
+  AssertEquals('nor moves a level', '0 2 ', GroupCols(G));
+  { and a plain click still flips }
+  G.ClickAt(r1.Left + 4, y);
+  AssertTrue('a click flips', Col(G, 2).GroupDirection = sdDescending);
+end;
+
+{ Red if the capture LCL lets go of on the release itself (before MouseUp) counts as a lost
+  one: a click on a chip would never flip it. }
+procedure TTyGridGroups2Test.TestAChipReleasedThroughItsMessageStillClicks;
+var
+  G: TGroup2Grid;
+  r1: TRect;
+  y: Integer;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumns([0, 2]);
+  r1 := G.ChipRect(1);
+  y := G.PanelH div 2;
+  G.HandleNeeded;
+  G.PressMouseWithoutRelease(r1.Left + 4, y);
+  SetCaptureControl(G);
+  try
+    AssertTrue('setup: the grid holds the capture', GetCaptureControl = G);
+    G.ReleaseByMessage(r1.Left + 4, y);
+    AssertTrue('the capture is let go', GetCaptureControl <> G);
+    AssertTrue('and the click flips the level', Col(G, 2).GroupDirection = sdDescending);
+  finally
+    SetCaptureControl(nil);
+  end;
+end;
+
+procedure TTyGridGroups2Test.HookFormContextPopup(Sender: TObject; MousePos: TPoint;
+  var Handled: Boolean);
+begin
+  Inc(FFormPopups);
+  Handled := True;
+end;
+
+{ Red if the context-menu request of a right-click on a header, where the grid shows its own
+  header menu, is left unhandled: Windows passes it on to the parent window, and the form's
+  PopupMenu shows too. Through real windows: the passing on is the system's. }
+procedure TTyGridGroups2Test.TestAHeaderRightClickIsNotPassedToTheForm;
+{$IFDEF MSWINDOWS}
+var
+  G: TGroup2Grid;
+  cell: TRect;
+  p: TPoint;
+{$ENDIF}
+begin
+  {$IFDEF MSWINDOWS}
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumn(0);
+  FForm.OnContextPopup := @HookFormContextPopup;
+  FFormPopups := 0;
+  G.HandleNeeded;
+  cell := G.RowRectAt(1);
+  p := G.ClientToScreen(Point(G.ColLeft(1) + 10, (cell.Top + cell.Bottom) div 2));
+  SendMessage(G.Handle, LM_CONTEXTMENU, WPARAM(G.Handle), LPARAM(Word(p.X) or (Word(p.Y) shl 16)));
+  AssertEquals('setup: on a cell (no menu of the grid''s) it goes on to the form', 1, FFormPopups);
+  p := G.ClientToScreen(Point(G.ColLeft(1) + 10, G.PanelH + 4));
+  SendMessage(G.Handle, LM_CONTEXTMENU, WPARAM(G.Handle), LPARAM(Word(p.X) or (Word(p.Y) shl 16)));
+  AssertEquals('on a header it stops at the grid', 1, FFormPopups);
+  G.ShowGroupPanel := False;               { no header menu then: it goes on as before }
+  p := G.ClientToScreen(Point(G.ColLeft(1) + 10, 4));
+  SendMessage(G.Handle, LM_CONTEXTMENU, WPARAM(G.Handle), LPARAM(Word(p.X) or (Word(p.Y) shl 16)));
+  AssertEquals('no panel: goes on', 2, FFormPopups);
+  {$ENDIF}
+end;
+
+{ Red if the grid takes the context-menu request where it shows no header menu of its own: a
+  PopupMenu of its own (LCL shows that one when the request is left to it), the menu key, a
+  cell. }
+procedure TTyGridGroups2Test.TestTheGridsOwnPopupMenuStillShows;
+var
+  G: TGroup2Grid;
+  hy: Integer;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumn(0);
+  hy := G.PanelH + 4;
+  AssertTrue('a header: taken', G.ContextPopupHandled(G.ColLeft(1) + 10, hy));
+  AssertFalse('the menu key: left', G.ContextPopupHandled(-1, -1));
+  AssertFalse('a cell: left', G.ContextPopupHandled(G.ColLeft(1) + 10, G.RowRectAt(1).Top + 2));
+  G.PopupMenu := TPopupMenu.Create(FForm);
+  AssertFalse('a PopupMenu of its own: left to LCL, which shows it',
+    G.ContextPopupHandled(G.ColLeft(1) + 10, hy));
+end;
+
+{ ==== review fixes: the cursor on group rows ==== }
+
+function KeyOf(G: TTyStringGrid): string;
+begin
+  if G.FocusedGroup < 0 then Exit('#' + IntToStr(G.Row));
+  Result := IntToStr(G.GroupInfo(G.FocusedGroup).Level) + ':' + G.GroupInfo(G.FocusedGroup).Key;
+end;
+
+function GroupOf(G: TTyStringGrid; ALevel: Integer; const AKey: string): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to G.GroupCount - 1 do
+    if (G.GroupInfo(i).Level = ALevel) and (G.GroupInfo(i).Key = AKey) then Exit(i);
+  Result := -1;
+end;
+
+{ Red if a column move on a group row (setting Col, Ctrl+Left / Right, Shift+Home) goes to the
+  data row Row keeps -- opening the group the user has just collapsed around it. }
+procedure TTyGridGroups2Test.TestColumnMovesOnAGroupRowOpenNothing;
+var
+  G: TGroup2Grid;
+begin
+  G := NewTwoLevelGrid;                    { E: X(#0 #3) Y(#1); N: X(#2) }
+  G.GroupByColumns([0, 2]);
+  G.Col := 1;
+  G.Row := 3;
+  G.KeyWith(VK_LEFT, [ssAlt]);             { E/X collapsed, the cursor on it, Row kept }
+  AssertEquals('setup: on E/X', '1:X', KeyOf(G));
+  AssertTrue('setup: collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  G.Col := 2;
+  AssertEquals('Col: still on the group row', '1:X', KeyOf(G));
+  AssertTrue('Col: E/X still collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('Col: remembered', 2, G.Col);
+  AssertEquals('Col: Row as it was', 3, G.Row);
+  G.KeyWith(VK_LEFT, [ssCtrl]);
+  AssertEquals('Ctrl+Left: on the group row', '1:X', KeyOf(G));
+  AssertTrue('Ctrl+Left: still collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('Ctrl+Left: a column back', 1, G.Col);
+  G.KeyWith(VK_END, [ssShift]);
+  AssertEquals('Shift+End: on the group row', '1:X', KeyOf(G));
+  AssertTrue('Shift+End: still collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('Shift+End: the last column', 3, G.Col);
+  G.Col := -5;
+  AssertEquals('clamped as Col always is', 0, G.Col);
+  G.HideColumn(1);
+  G.Col := 1;
+  AssertEquals('a hidden column passed over, to the right', 2, G.Col);
+  G.ShowColumn(1);
+  { the remembered column is where the cursor lands on a data row }
+  G.Col := 2;
+  G.KeyWith(VK_DOWN, []);                  { E/Y }
+  G.KeyWith(VK_DOWN, []);                  { #1 }
+  AssertEquals('down onto a data row', '#1', KeyOf(G));
+  AssertEquals('in the remembered column', 2, G.Col);
+  AssertTrue('E/X was left collapsed all along', G.GroupInfo(GroupOf(G, 1, 'X')).Collapsed);
+end;
+
+{ Red if Tab / Shift+Tab on a group row go to the data row Row keeps (opening a collapsed
+  group) instead of the next / previous row on screen, or if Tab on the last row keeps the key
+  (the focus could not leave the grid). }
+procedure TTyGridGroups2Test.TestTabFromAGroupRowGoesToTheNextRow;
+var
+  G: TGroup2Grid;
+begin
+  G := NewTwoLevelGrid;                    { E: X(#0 #3) Y(#1); N: X(#2) }
+  G.GroupByColumns([0, 2]);
+  G.Col := 2;
+  G.Row := 3;
+  G.KeyWith(VK_LEFT, [ssAlt]);             { E/X collapsed, the cursor on it }
+  G.KeyWith(VK_TAB, []);
+  AssertEquals('Tab: the next row on screen', '1:Y', KeyOf(G));
+  AssertTrue('E/X left collapsed', G.GroupInfo(GroupOf(G, 1, 'X')).Collapsed);
+  G.KeyWith(VK_TAB, []);
+  AssertEquals('Tab onto a data row', '#1', KeyOf(G));
+  AssertEquals('at the start of it', 0, G.Col);
+  G.KeyWith(VK_UP, []);                    { E/Y }
+  G.KeyWith(VK_TAB, [ssShift]);
+  AssertEquals('Shift+Tab: the row above', '1:X', KeyOf(G));
+  AssertTrue('E/X still collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  G.KeyWith(VK_TAB, [ssShift]);
+  AssertEquals('Shift+Tab: E', '0:E', KeyOf(G));
+  AssertFalse('Shift+Tab on the first row leaves the key', G.KeyTaken(VK_TAB, [ssShift]));
+  AssertEquals('and the cursor where it was', '0:E', KeyOf(G));
+  { the last row a group row: Tab is left alone, the focus moves on }
+  G.CollapseGroup(GroupOf(G, 0, 'N'));
+  G.KeyWith(VK_END, [ssCtrl]);
+  AssertEquals('setup: on N, the last row', '0:N', KeyOf(G));
+  AssertFalse('Tab on the last row leaves the key', G.KeyTaken(VK_TAB, []));
+  AssertEquals('and the cursor where it was', '0:N', KeyOf(G));
+  AssertTrue('N still collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  { without goTabs Tab is the dialog's, on a group row too }
+  G.Options := G.Options - [goTabs];
+  G.KeyWith(VK_HOME, [ssCtrl]);
+  AssertFalse('no goTabs: left', G.KeyTaken(VK_TAB, []));
+  AssertEquals('no goTabs: not moved', '0:E', KeyOf(G));
+end;
+
+procedure TTyGridGroups2Test.HookPaintFocus(Sender: TObject);
+begin
+  Inc(FFocusEvents);
+  if FInRender then FPaintLog := FPaintLog + 'X';
+  FFocusLog := FFocusLog + KeyOf(Sender as TTyStringGrid) + ';';
+end;
+
+{ Red if the order built while painting hands the cursor on from a group row that is gone and
+  fires OnFocusedGroupChange right there (inside the paint), or if the change is not reported
+  afterwards, once, with the cursor already where it went. }
+procedure TTyGridGroups2Test.TestNoEventFiresWhilePainting;
+var
+  G: TGroup2Grid;
+  B: TBGRABitmap;
+
+  procedure Paint;
+  begin
+    FInRender := True;
+    try
+      B := G.Render;
+      B.Free;
+    finally
+      FInRender := False;
+    end;
+  end;
+
+begin
+  G := NewTwoLevelGrid;                    { E: X(#0 #3) Y(#1); N: X(#2) }
+  G.GroupByColumns([0, 2]);
+  G.Row := 2;
+  G.KeyWith(VK_UP, []);                    { N/X }
+  AssertEquals('setup', '1:X', KeyOf(G));
+  G.OnFocusedGroupChange := @HookPaintFocus;
+  FFocusEvents := 0;
+  FFocusLog := '';
+  FPaintLog := '';
+  { N/X goes: the write leaves the order to be built -- by the next paint }
+  G.Cells[2, 2] := 'Z';
+  Paint;
+  AssertEquals('nothing fired inside the paint', '', FPaintLog);
+  AssertEquals('nor yet', 0, FFocusEvents);
+  Application.ProcessMessages;
+  AssertEquals('afterwards, once', 1, FFocusEvents);
+  AssertEquals('the cursor on N already when it fired', '0:N;', FFocusLog);
+  Paint;
+  Application.ProcessMessages;
+  AssertEquals('a paint more reports nothing more', 1, FFocusEvents);
+  { two changes before the report: one event, for where the cursor ended }
+  G.KeyWith(VK_DOWN, []);                  { N/Z }
+  AssertEquals('setup: on N/Z', '1:Z', KeyOf(G));
+  FFocusEvents := 0;
+  FFocusLog := '';
+  G.Cells[2, 2] := 'W';                    { N/Z goes: the cursor to N }
+  Paint;
+  G.Cells[0, 2] := 'S';                    { N goes too: the cursor to Row, shown in S/W }
+  Paint;
+  AssertEquals('none inside either paint', '', FPaintLog);
+  Application.ProcessMessages;
+  AssertEquals('one event for both', 1, FFocusEvents);
+  AssertEquals('it saw the cursor where it ended', '#2;', FFocusLog);
+  { a question asked outside a paint before the report is due reports it there, once }
+  G.KeyWith(VK_HOME, [ssCtrl]);            { E }
+  FFocusEvents := 0;
+  FFocusLog := '';
+  G.Cells[0, 0] := 'Q';
+  G.Cells[0, 1] := 'Q';
+  G.Cells[0, 2] := 'Q';
+  G.Cells[0, 3] := 'Q';                    { E is gone }
+  Paint;
+  AssertEquals('not inside the paint', 0, FFocusEvents);
+  AssertTrue('asked outside it', G.GroupCount > 0);
+  AssertEquals('reported there', 1, FFocusEvents);
+  Application.ProcessMessages;
+  AssertEquals('and not again', 1, FFocusEvents);
+  { a move made before the report is due: the report first, then the move's own, each once }
+  G := NewTwoLevelGrid;
+  G.GroupByColumns([0, 2]);
+  G.Row := 2;
+  G.KeyWith(VK_UP, []);                    { N/X }
+  G.OnFocusedGroupChange := @HookPaintFocus;
+  FFocusEvents := 0;
+  FFocusLog := '';
+  G.MoveLog := '';
+  G.Cells[2, 2] := 'Z';
+  Paint;                                   { N/X gone: the cursor to N, not told yet }
+  G.Row := 0;
+  AssertEquals('the waiting report, then the move', '0:N;#0;', FFocusLog);
+  AssertEquals('the move''s CursorMoved once', 'C', G.MoveLog);
+  Application.ProcessMessages;
+  AssertEquals('nothing after', 2, FFocusEvents);
+  { a column remembered on a group row before the report: no CursorMoved (Col only) }
+  G.KeyWith(VK_UP, []);                    { E/X }
+  G.KeyWith(VK_DOWN, []);                  { #0 }
+  G.KeyWith(VK_UP, []);                    { E/X }
+  AssertEquals('setup: on E/X', '1:X', KeyOf(G));
+  G.MoveLog := '';
+  FFocusLog := '';
+  G.Cells[2, 0] := 'V';
+  G.Cells[2, 3] := 'V';                    { E/X gone: the cursor to E, not told yet }
+  Paint;
+  G.Col := 3;
+  AssertEquals('told before the column', '0:E;', FFocusLog);
+  AssertEquals('a remembered column is no CursorMoved', '', G.MoveLog);
+  AssertEquals('Col', 3, G.Col);
+  { the group row left for the selection (SelectAll) while a report waits: each told once }
+  G.KeyWith(VK_DOWN, []);                  { E/V }
+  AssertEquals('setup: on E/V', '1:V', KeyOf(G));
+  FFocusLog := '';
+  G.Cells[2, 0] := 'U';
+  G.Cells[2, 3] := 'U';                    { E/V gone: the cursor to E, not told yet }
+  Paint;
+  AssertEquals('setup: Row', 0, G.Row);
+  G.SelectAll;
+  AssertEquals('the report, then the leave (onto Row)', '0:E;#0;', FFocusLog);
+end;
+
+{ ==== review fixes: footer rows ==== }
+
+{ Red if an inner level's footer row fills its background from its indent only (a strip of the
+  grid's ground at the reading start -- the trailing edge in RTL), at 96 or 168 PPI; or if its
+  rule leaves the indent (only the content is indented). }
+procedure TTyGridGroups2Test.TestAnInnerFooterRowIsFilledEdgeToEdge;
+var
+  ctl: TTyStyleController;
+  G: TGroup2Grid;
+  B: TBGRABitmap;
+  p, gi, foot, head, ppi, k, ind, y, ry: Integer;
+  rtl: Boolean;
+  r: TRect;
+
+  function Px(X, AY: Integer): TBGRAPixel;
+  begin
+    if rtl then X := G.Width - 1 - X;     { from the reading start }
+    Result := B.GetPixel(X, AY);
+  end;
+
+  function Tag: string;
+  begin
+    Result := Format(' (%d PPI, RTL %s)', [ppi, BoolToStr(rtl, True)]);
+  end;
+
+begin
+  ctl := TTyStyleController.Create(nil);
+  try
+    ctl.LoadThemeCss(
+      ':root { --grid-group-footer-rule-width: 1px; --grid-group-footer-rule-color: #0000FF; }' +
+      'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+      'TyGridCell { background: none; color: #000000; }' +
+      'TyGridGroupRow { background: #00FF00; color: #000000; }' +
+      'TyGridGroupFooter { background: #FF0000; color: #000000; }');
+    for k := 0 to 3 do
+    begin
+      ppi := 96 + 72 * (k div 2);
+      rtl := Odd(k);
+      G := NewTwoLevelGrid;                { E: X(#0 #3) Y(#1); N: X(#2) }
+      G.Controller := ctl;
+      G.Font.PixelsPerInch := ppi;
+      if ppi > 96 then G.SetBounds(0, 0, 700, 600);    { no scroll bars at 168 either }
+      G.DoubleBuffered := False;
+      if rtl then G.BiDiMode := bdRightToLeft;
+      G.SetColumnAggregate(1, gagSum);
+      G.GroupByColumns([0, 2]);
+      foot := -1;
+      head := -1;
+      for p := 0 to G.DisplayRowCount - 1 do
+        if (G.RowKindAt(p, gi) = grkGroupFooter) and (G.GroupInfo(gi).Level = 1) then
+        begin
+          if foot < 0 then foot := p;
+        end
+        else if (G.RowKindAt(p, gi) = grkGroup) and (G.GroupInfo(gi).Level = 1) and (head < 0) then
+          head := p;
+      AssertTrue('setup: an inner footer row' + Tag, foot >= 0);
+      ind := G.Scale(14);                  { one level's indent }
+      B := G.RenderAt(ppi);
+      try
+        r := G.RowRectAt(foot);
+        y := (r.Top + r.Bottom) div 2;
+        AssertTrue('the footer''s ground at the edge' + Tag, Px(1, y) = BGRA(255, 0, 0));
+        AssertTrue('and inside the indent' + Tag, Px(ind - 2, y) = BGRA(255, 0, 0));
+        AssertTrue('and past the columns' + Tag, Px(G.Width - 2, y) = BGRA(255, 0, 0));
+        ry := r.Top;                       { the rule, on the row's first line }
+        AssertTrue('the rule starts at the indent' + Tag, Px(ind + 2, ry) = BGRA(0, 0, 255));
+        AssertTrue('not before it' + Tag, Px(1, ry) <> BGRA(0, 0, 255));
+        r := G.RowRectAt(head);
+        AssertTrue('the heading of the same level: the edge as well' + Tag,
+          Px(1, (r.Top + r.Bottom) div 2) = BGRA(0, 255, 0));
+      finally
+        B.Free;
+      end;
+    end;
+  finally
+    for k := FForm.ComponentCount - 1 downto 0 do
+      if FForm.Components[k] is TTyStringGrid then FForm.Components[k].Free;
+    ctl.Free;
   end;
 end;
 

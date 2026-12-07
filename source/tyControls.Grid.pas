@@ -2703,6 +2703,9 @@ type
     { #343: a column left a grouped grid; FGroupCols is worked out again at the next
       question (GroupColsNow) -- not while the column is still on its way out. }
     FGroupColsStale: Boolean;
+    { #351: the rows have been grouped at some time: a layout saved ungrouped then says so
+      (TYGRIDLAYOUT/2 with no groups); one of a grid never grouped is the /1 string 3.x reads }
+    FGroupedOnce: Boolean;
     FFilterPopup: TTyPopover;
     FFilterList: TTyGridFilterList;
     FFilterCol: Integer;
@@ -2756,6 +2759,15 @@ type
     FFocusGroupPath: string;
     FFocusGroupHint: Integer;
     FKeepingGroupFocus: Boolean;
+    { #346: KeepGroupFocusValid moved the cursor -- silently, as it runs inside EnsureOrder, which
+      a paint may call. The cursor as it stood before (FReportCol ... FReportPath) is reported
+      against where it is now by ReportGroupFocus: outside a paint, once. FRendering counts the
+      paints in progress; FReportQueued: a report waits for the message loop. }
+    FReportPending, FReportQueued, FReporting: Boolean;
+    FReportCol, FReportRow: Integer;
+    FReportFocused: Boolean;
+    FReportPath: string;
+    FRendering: Integer;
     FGroupToggle: TTyGridGroupToggle;
     FOnFocusedGroupChange: TNotifyEvent;
     FGroupPadKey: Char;          { #346: the pad key KeyDown acted on -- its character is not }
@@ -2794,6 +2806,7 @@ type
     FChipPress: Integer;
     FChipPressX, FChipPressY: Integer;
     FChipDragging: Boolean;
+    FReleasingLeft: Boolean;     { #345: see CancelChipPress }
     FChipHover: Integer;
     FHeaderMenu: TComponent;      { a TTyPopupMenu, made on first use }
     { 行序间接层。FOrder[显示序]=数据行(**只含通过过滤的行**);
@@ -3076,12 +3089,20 @@ type
     { after a rebuild: a focused heading that is no longer shown hands the cursor to the
       nearest heading above it that is, else to Row, else to the first row shown }
     procedure KeepGroupFocusValid;
+    { the move KeepGroupFocusValid made, reported as MoveCursor reports one: CursorMoved, then
+      OnFocusedGroupChange. Inside a paint it is put off to the message loop (AsyncGroupFocus);
+      a change made while one waits is reported with it, once. }
+    procedure ReportGroupFocus;
+    procedure AsyncGroupFocus(Data: PtrInt);
     procedure ScrollPosIntoView(APos: Integer);
     { Up / Down, PgUp / PgDn, Ctrl+Home / End (and Home / End on a group row) over the stops
       of a grouped grid }
     function  GroupNavKeyDown(var Key: Word; Shift: TShiftState): Boolean;
     { the keys of a focused group row }
     function  GroupRowKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+    { a column move on a group row (Col :=, Ctrl+Left / Right, Shift+Home / End): only the
+      column is remembered -- no data row is entered, no collapsed group opened }
+    procedure RememberGroupRowCol(ACol: Integer);
     { '-' collapse (or up to the parent), '+' expand, '*' expand all below, 't' toggle }
     procedure GroupRowAction(AGroupIndex: Integer; AAction: Char);
     { --- #352: groups that start collapsed --- }
@@ -3090,6 +3111,14 @@ type
     function  GroupPathLevel(const APath: string): Integer;
     function  IsPathCollapsed(const APath: string; ALevel: Integer): Boolean;
     procedure SetPathCollapsed(const APath: string; ACollapsed: Boolean);
+    { #343: the rows are grouped by column ACol (FGroupCols as it stands) }
+    function  CellGroupsRows(ACol: Integer): Boolean;
+    { #351: the paths of the groups the grid has now, sorted for a binary search (the caller
+      frees it); after EnsureOrder }
+    function  GroupPathSet: TStringList;
+    { #351, #352: the layout's lists of collapsed and of open groups -- the groups the grid has
+      now and the states it remembers for the ones it has not (filtered out); '' ungrouped }
+    procedure LayoutGroupStates(out ACollapsed, AOpened: string);
     { --- #345: the grouping panel and the header menu --- }
     procedure SetShowGroupPanel(AValue: Boolean);
     function  GroupPanelChipText(ALevel: Integer): string;
@@ -3099,6 +3128,12 @@ type
     procedure PlaceGroupColumn(ACol, AIndex: Integer);
     procedure HeaderMenuClick(Sender: TObject);
     procedure ShowHeaderMenu(ACol, X, Y: Integer);
+    { #345: a chip press ends without acting: its release was lost (another press came, cancel
+      mode, the capture taken away). FReleasingLeft: inside LM_LBUTTONUP, where LCL lets go of
+      the capture before MouseUp -- that release is the chip's own. }
+    procedure CancelChipPress;
+    procedure WMLButtonUp(var Message: TLMLButtonUp); message LM_LBUTTONUP;
+    procedure LMGridCancelMode(var Message: TLMessage); message LM_CANCELMODE;
     procedure KeepCursorOffHiddenColumn;
     procedure ShiftColumnState(ACol, ADelta: Integer);
     function  NextMatch(const AText: string; ACaseSensitive, AWholeCell, AEditable: Boolean;
@@ -3209,6 +3244,17 @@ type
     procedure Loaded; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    { #345: the capture taken away while a chip is held: the chip is let go (CancelChipPress) }
+    procedure CaptureChanged; override;
+    { #346: counted in FRendering -- what the order built in a paint moves is reported after it.
+      (Paint asks for the order before RenderTo only for an open editor, on a data row.)
+      Review: the order follows a tree index read again since it was built before a pixel is
+      painted (FollowTree) -- inside that count too. }
+    procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer); override;
+    { #345: the right-click on a header that showed the grid's own header menu (MouseDown) is
+      handled -- left unhandled, the window passes it on to its parent, and the form's
+      PopupMenu showed as well }
+    procedure DoContextPopup(MousePos: TPoint; var Handled: Boolean); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure ThumbTracking(AActive: Boolean; APos: Integer); override;
     { #168 }
@@ -3587,9 +3633,6 @@ type
     procedure TreeStartOver; override;
     { #359: a tree column and no grouping (TreeOrderApplies) }
     function  TreeInForce: Boolean; override;
-    { review: the order follows a tree index read again since it was built before a pixel is
-      painted (FollowTree) }
-    procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer); override;
     procedure HandleAttrChanging(const AKey: string);
     function  SnapshotAttr(const AKey: string): TTyGridAttrSnapshot;
     procedure RestoreAttr(const AKey: string; const ASnap: TTyGridAttrSnapshot);
@@ -11414,6 +11457,17 @@ end;
 
 { ---- TTyStringGrid -------------------------------------------------------- }
 
+{ #351: a list of group paths: one entry per path, sorted byte by byte (no locale: a path names
+  exactly one group, #289), so that IndexOf is a binary search. A list assigned to another
+  passes these on (TStrings.Assign copies the options). }
+procedure TyGroupPathList(AList: TStringList);
+begin
+  AList.CaseSensitive := True;
+  AList.UseLocale := False;
+  AList.Duplicates := dupIgnore;
+  AList.Sorted := True;
+end;
+
 constructor TTyCustomStringGrid.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
@@ -11429,6 +11483,10 @@ begin
   FCollapsed.CaseSensitive := True;
   FOpenedGroups := TStringList.Create;     { #352 }
   FOpenedGroups.CaseSensitive := True;
+  { #351: both are asked once per group at every rebuild and may hold every group's path (a
+    layout's): kept sorted byte by byte, so that a path is found by a binary search }
+  TyGroupPathList(FCollapsed);
+  TyGroupPathList(FOpenedGroups);
   FGroupsExpandedLevels := -1;
   FAttrs := TTyGridCellAttrStore.Create;
   { 撤销的记录点。挂在存储上而不是挂在每个功能上 —— 收口一处、漏不掉。 }
@@ -11573,6 +11631,7 @@ end;
 
 destructor TTyCustomStringGrid.Destroy;
 begin
+  if FReportQueued then Application.RemoveAsyncCalls(Self);    { #346 }
   { 先摘回调,别在半毁对象上回调。**每一个**编辑器都要摘:漏掉的那几个
     (spin/slider/memo/calc/mask)的 OnExit 仍指着 EditorExit,焦点恰好在它们
     身上时会把 EndEdit(True) 打进一个已经拆了一半的网格。 }
@@ -12541,6 +12600,9 @@ begin
   { #348: a key or a parent of a tree from the data moves rows within the tree: so its order }
   else if (ACol = FTreeKeyColumn) or (ACol = FTreeParentColumn) then
     InvalidateOrder;
+  { #343: the rows are grouped by the cells of the grouped columns: a write to one regroups --
+    data filled in after the grouping was set (a form's) goes into its groups }
+  if CellGroupsRows(ACol) then InvalidateOrder;
   Invalidate;
   { #140: written while the user edits it, the cell's new value goes into the editor, as LCL's
     EditorDoSetValue does -- the commit used to write the user's draft over it. }
@@ -12772,6 +12834,13 @@ begin
       Exit;
     end;
   end;
+  { #346: on a group row Col is only remembered -- moving to the data row Row keeps would open
+    the group the user collapsed around it }
+  if FGroupFocused then
+  begin
+    RememberGroupRowCol(AValue);
+    Exit;
+  end;
   MoveCursor(AValue, FRow);
 end;
 
@@ -12860,6 +12929,8 @@ var
   canSel, wasGroup: Boolean;
   oldCol, oldRow: Integer;
 begin
+  { #346: a move a paint's rebuild made and has not told yet is told before this one }
+  if FReportPending then ReportGroupFocus;
   { 钳制到合法范围 —— 越界的光标会让绘制与命中都失去参照。 }
   if ACol < 0 then ACol := 0;
   if ARow < 0 then ARow := 0;
@@ -12939,6 +13010,9 @@ begin
     too (dragging a column wider, moving a column, the double-click auto-fit), or the grid
     would change shape under an editor that stays. Scrolling does not come through here;
     the editor follows its cell instead (EditorFollowCell). }
+  { #345: a chip pressed before whose release never came (the capture went elsewhere) is not
+    this press's: left armed, this press's release would flip or move its level }
+  CancelChipPress;
   FGestureRefused := False;
   if FEditing and not TryEndEdit(True) then
   begin
@@ -14008,16 +14082,6 @@ begin
   Result := TreeOrderApplies;
 end;
 
-procedure TTyCustomStringGrid.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
-begin
-  { review: before the frame is laid out. A tree index read again since the order was built
-    (a cell written while the levels come from OnGetNodeLevel) can start nodes otherwise or
-    put rows under a collapsed node: the order, the scroll range and the whole picture
-    follow here, not halfway through the frame. }
-  FollowTree;
-  inherited RenderTo(ACanvas, ARect, APPI);
-end;
-
 procedure TTyCustomStringGrid.BuildTreeOrder(const AKeys: TTyGridSortKeys);
 var
   cnt, i, p, n, cur, sp, r: Integer;
@@ -14505,9 +14569,14 @@ end;
 procedure TTyCustomStringGrid.EnsureOrder;
 begin
   GroupColsNow;     { #343 }
-  if FOrderValid and (Length(FRank) = RowCount) then Exit;
-  RebuildOrder;
-  if FGroupFocused then KeepGroupFocusValid;    { #346 }
+  if not (FOrderValid and (Length(FRank) = RowCount)) then
+  begin
+    RebuildOrder;
+    if FGroupFocused then KeepGroupFocusValid;    { #346 }
+  end;
+  { #346: a move KeepGroupFocusValid made (here, or in a paint since) is told now -- or, inside
+    a paint, once it is over }
+  if FReportPending then ReportGroupFocus;
 end;
 
 function TTyCustomStringGrid.DisplayToData(APos: Integer): Integer;
@@ -18427,16 +18496,15 @@ begin
 end;
 
 function TTyCustomStringGrid.ColumnKeptOut(AColumn: TTyColumn): Boolean;
-var
-  i, c: Integer;
 begin
   Result := False;
   if not FHideGroupedColumns or (AColumn = nil) then Exit;
-  { FGroupCols as it stands -- not GroupColsNow: this is asked while the columns are laid
-    out, and a regrouping from in here would drop the layout being built }
-  c := AColumn.Index;
-  for i := 0 to High(FGroupCols) do
-    if FGroupCols[i] = c then Exit(True);
+  { The column's own GroupIndex, which the grouping is worked out from (#343): asked of every
+    column on every row painted, so in constant time -- not its Index (a scan of the
+    collection) looked up in FGroupCols. Reading it regroups nothing (not GroupColsNow: this
+    is asked while the columns are laid out, and a regrouping from in here would drop the
+    layout being built). }
+  Result := (AColumn is TTyGridColumn) and (TTyGridColumn(AColumn).FGroupLevel > 0);
 end;
 
 function TTyCustomStringGrid.GroupCaption(AGroupIndex: Integer): string;
@@ -18789,6 +18857,15 @@ begin
   else if k >= 0 then FOpenedGroups.Delete(k);
 end;
 
+function TTyCustomStringGrid.CellGroupsRows(ACol: Integer): Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  for i := 0 to High(FGroupCols) do
+    if FGroupCols[i] = ACol then Exit(True);
+end;
+
 { ---- #345: the grouping panel and the header menu ------------------------- }
 
 procedure TTyCustomStringGrid.SetShowGroupPanel(AValue: Boolean);
@@ -18989,6 +19066,14 @@ begin
     if at > n then at := n;
     Insert(ACol, res, at);
   end;
+  { a drop that leaves the grouping as it is changes nothing: regrouping would forget every
+    collapsed group and write the columns' GroupIndex afresh }
+  if Length(res) = Length(gcols) then
+  begin
+    i := 0;
+    while (i <= High(res)) and (res[i] = gcols[i]) do Inc(i);
+    if i > High(res) then Exit;
+  end;
   RegroupAs(res);
 end;
 
@@ -19050,6 +19135,49 @@ begin
   if not HandleAllocated then Exit;      { nothing to show it from (headless) }
   pt := ClientToScreen(Point(X, Y));
   TTyPopupMenu(FHeaderMenu).PopUp(pt.X, pt.Y);
+end;
+
+procedure TTyCustomStringGrid.CancelChipPress;
+begin
+  if FChipPress < 0 then Exit;
+  FChipPress := -1;
+  FChipDragging := False;
+  FPanelDropIndex := -1;       { the chip's marker }
+  Invalidate;
+end;
+
+procedure TTyCustomStringGrid.WMLButtonUp(var Message: TLMLButtonUp);
+begin
+  FReleasingLeft := True;
+  try
+    inherited;
+  finally
+    FReleasingLeft := False;
+  end;
+end;
+
+procedure TTyCustomStringGrid.LMGridCancelMode(var Message: TLMessage);
+begin
+  inherited;
+  CancelChipPress;
+end;
+
+procedure TTyCustomStringGrid.CaptureChanged;
+begin
+  inherited CaptureChanged;
+  if not FReleasingLeft and (GetCaptureControl <> Self) then CancelChipPress;
+end;
+
+procedure TTyCustomStringGrid.DoContextPopup(MousePos: TPoint; var Handled: Boolean);
+var
+  hit: TTyGridHit;
+begin
+  inherited DoContextPopup(MousePos, Handled);    { OnContextPopup first; it may take it }
+  if Handled or (PopupMenu <> nil) or not FShowGroupPanel then Exit;
+  if (MousePos.X = -1) and (MousePos.Y = -1) then Exit;    { the menu key: no header menu }
+  { where MouseDown showed the header menu (the same hit) }
+  hit := CellAt(MousePos.X, MousePos.Y);
+  if (hit.Part = ghpHeader) and (hit.Col >= 0) then Handled := True;
 end;
 
 function TTyCustomStringGrid.GroupIndexOfPath(const APath: string; AHint: Integer): Integer;
@@ -19338,7 +19466,11 @@ begin
 
   fS := GridPart('TyGridGroupFooter', CurrentStates);
   if tpTextColor in fS.Present then ink := fS.TextColor else ink := AFrame.TextColor;
-  { The footer's band starts where its heading's mark does, one indent step per level, so
+  { The row's ground runs edge to edge, as a heading's does: an inner level's footer filled
+    from its indent left a strip of the grid's ground at the reading start. }
+  if tpBackground in fS.Present then
+    P.FillBackground(r, fS.Background, 0);
+  { The footer's rule starts where its heading's mark does, one indent step per level, so
     the nesting reads the same at both ends of a group. Written in reading space, reflected
     once. }
   ind := FGroups[AGroupIndex].Level * ScaleI(StyleMetric('--grid-group-indent', 14));
@@ -19347,8 +19479,6 @@ begin
   band := ToScreenRect(band);
   if band.Right > band.Left then
   begin
-    if tpBackground in fS.Present then
-      P.FillBackground(band, fS.Background, 0);
     w := ScaleI(StyleMetric('--grid-group-footer-rule-width', 1));
     if w > 0 then
       PutRule(P, Rect(band.Left, band.Top, band.Right, band.Top + w), True,
@@ -19513,6 +19643,7 @@ end;
 
 procedure TTyCustomStringGrid.LeaveGroupFocus(ANotify: Boolean);
 begin
+  if ANotify and FReportPending then ReportGroupFocus;    { the earlier move told first }
   if not FGroupFocused then Exit;
   FGroupFocused := False;
   FFocusGroupPath := '';
@@ -19528,10 +19659,15 @@ end;
 
 procedure TTyCustomStringGrid.KeepGroupFocusValid;
 var
-  path: string;
-  g, p, gi: Integer;
+  path, oldPath: string;
+  g, p, gi, oldCol, oldRow: Integer;
 begin
   if FKeepingGroupFocus or not FGroupFocused then Exit;
+  { the state is put in place here, silently -- this runs inside EnsureOrder, which a paint may
+    call; ReportGroupFocus tells of it afterwards }
+  oldCol := FCol;
+  oldRow := FRow;
+  oldPath := FFocusGroupPath;
   FKeepingGroupFocus := True;
   try
     path := FFocusGroupPath;
@@ -19544,7 +19680,7 @@ begin
         if path <> FFocusGroupPath then
         begin
           FFocusGroupPath := path;
-          FocusedGroupChanged;
+          Invalidate;
         end;
         Exit;
       end;
@@ -19558,7 +19694,7 @@ begin
       begin
         FFocusGroupPath := FGroups[gi].Path;
         FFocusGroupHint := gi;
-        FocusedGroupChanged;
+        Invalidate;
         Exit;
       end;
       if p >= 0 then
@@ -19567,9 +19703,79 @@ begin
         AnchorSelection;
       end;
     end;
-    LeaveGroupFocus(True);
+    LeaveGroupFocus(False);
   finally
     FKeepingGroupFocus := False;
+    { what moved, against the cursor as it stood before the first move not yet reported }
+    if not FReportPending and ((FCol <> oldCol) or (FRow <> oldRow) or not FGroupFocused
+       or (FFocusGroupPath <> oldPath)) then
+    begin
+      FReportPending := True;
+      FReportCol := oldCol;
+      FReportRow := oldRow;
+      FReportFocused := True;
+      FReportPath := oldPath;
+    end;
+  end;
+end;
+
+procedure TTyCustomStringGrid.ReportGroupFocus;
+var
+  wasOnGroup: Boolean;
+  path: string;
+  oldCol, oldRow: Integer;
+begin
+  if not FReportPending or FReporting or FKeepingGroupFocus or FBuildingOrder then Exit;
+  if csDestroying in ComponentState then Exit;
+  if FRendering > 0 then
+  begin
+    { a paint: told once it is over, from the message loop }
+    if not FReportQueued then
+    begin
+      FReportQueued := True;
+      Application.QueueAsyncCall(@AsyncGroupFocus, 0);
+    end;
+    Exit;
+  end;
+  wasOnGroup := FReportFocused;
+  path := FReportPath;
+  FReporting := True;
+  try
+    { as MoveCursor tells of a move: CursorMoved, then OnFocusedGroupChange. A move a handler
+      makes meanwhile that this settles again is told here with it (the loop), not twice. }
+    while FReportPending do
+    begin
+      FReportPending := False;
+      oldCol := FReportCol;
+      oldRow := FReportRow;
+      if (FCol <> oldCol) or (FRow <> oldRow) then CursorMoved(oldCol, oldRow);
+    end;
+  finally
+    FReporting := False;
+  end;
+  if (FGroupFocused <> wasOnGroup) or (FGroupFocused and (FFocusGroupPath <> path)) then
+    FocusedGroupChanged;
+end;
+
+procedure TTyCustomStringGrid.AsyncGroupFocus(Data: PtrInt);
+begin
+  FReportQueued := False;
+  ReportGroupFocus;
+end;
+
+procedure TTyCustomStringGrid.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+begin
+  Inc(FRendering);
+  try
+    { review: before the frame is laid out. A tree index read again since the order was built
+      (a cell written while the levels come from OnGetNodeLevel) can start nodes otherwise or
+      put rows under a collapsed node: the order, the scroll range and the whole picture
+      follow here, not halfway through the frame. Inside the paint's count, so what the
+      rebuilt order moves is reported after the paint (#346). }
+    FollowTree;
+    inherited RenderTo(ACanvas, ARect, APPI);
+  finally
+    Dec(FRendering);
   end;
 end;
 
@@ -19687,13 +19893,15 @@ end;
 
 function TTyCustomStringGrid.GroupRowKeyDown(var Key: Word; Shift: TShiftState): Boolean;
 var
-  g: Integer;
+  g, p: Integer;
+  keep: Boolean;      { acted on, and the key left standing (Tab on the last row) }
 begin
   Result := False;
   if not FGroupFocused or FEditing then Exit;
   g := GetFocusedGroup;
   if g < 0 then Exit;
   Result := True;
+  keep := False;
   case Key of
     { left and right follow the eye, as the cursor's do: mirrored, Left opens }
     VK_LEFT:
@@ -19701,13 +19909,32 @@ begin
       begin
         if ArrowColStep(-1) < 0 then GroupRowAction(g, '-') else GroupRowAction(g, '+');
       end
-      else Result := False;
+      else
+        RememberGroupRowCol(ColumnStep(FCol, ArrowColStep(-1)));   { a column move only }
     VK_RIGHT:
       if Shift * [ssAlt, ssCtrl] = [] then
       begin
         if ArrowColStep(1) > 0 then GroupRowAction(g, '+') else GroupRowAction(g, '-');
       end
-      else Result := False;
+      else
+        RememberGroupRowCol(ColumnStep(FCol, ArrowColStep(1)));
+    { Home / End without Ctrl are the first / last row (GroupNavKeyDown); with Shift they are
+      the first / last column, which a group row only remembers }
+    VK_HOME: if Shift * [ssShift, ssCtrl] = [ssShift] then RememberGroupRowCol(FirstVisibleCol)
+             else Result := False;
+    VK_END:  if Shift * [ssShift, ssCtrl] = [ssShift] then RememberGroupRowCol(LastVisibleCol)
+             else Result := False;
+    { Tab / Shift+Tab go on to the next / previous row on screen, as Down / Up do -- to its
+      first / last column; on the last / first row the key is left, and the focus moves on }
+    VK_TAB:
+      if not (goTabs in Options) or (Shift * [ssCtrl, ssAlt] <> []) then Result := False
+      else
+      begin
+        if ssShift in Shift then p := StopStep(CursorPos, -1) else p := StopStep(CursorPos, 1);
+        if (p < 0) or (p = CursorPos) then keep := True
+        else if ssShift in Shift then MoveCursorToPos(LastVisibleCol, p)
+        else MoveCursorToPos(FirstVisibleCol, p);
+      end;
     { the pad keys; the character each of them also sends is not acted on again (KeyPress) }
     VK_SUBTRACT: begin GroupRowAction(g, '-'); FGroupPadKey := '-'; end;
     VK_ADD:      begin GroupRowAction(g, '+'); FGroupPadKey := '+'; end;
@@ -19719,7 +19946,25 @@ begin
   else
     Result := False;
   end;
-  if Result then Key := 0;
+  if Result and not keep then Key := 0;
+end;
+
+procedure TTyCustomStringGrid.RememberGroupRowCol(ACol: Integer);
+begin
+  { a move a paint's rebuild made and has not told yet is told first: told later, the column
+    remembered here would pass for part of it }
+  if FReportPending then ReportGroupFocus;
+  { the column clamped and kept off hidden columns as MoveCursor keeps it (right, then left) }
+  if ACol > Header.Columns.Count - 1 then ACol := Header.Columns.Count - 1;
+  if ACol < 0 then ACol := 0;
+  if IsHiddenColumn(ACol) then
+  begin
+    ACol := NextVisibleCol(ACol, 1);
+    if IsHiddenColumn(ACol) then ACol := NextVisibleCol(ACol, -1);
+  end;
+  if ACol = FCol then Exit;
+  FCol := ACol;
+  Invalidate;
 end;
 
 function TTyCustomStringGrid.GroupToggleRect(APos: Integer): TRect;
@@ -20610,14 +20855,91 @@ begin
   Result := True;
 end;
 
+{ #351: the paths of AList, escaped, joined with ',' -- in one string built once (a string grown
+  path by path is copied over and over: 50 000 collapsed groups) }
+function TyJoinLayoutPaths(AList: TStrings): string;
+var
+  e: array of string;
+  i, n, p: Integer;
+begin
+  Result := '';
+  if AList.Count = 0 then Exit;
+  SetLength(e, AList.Count);
+  n := -1;
+  for i := 0 to AList.Count - 1 do
+  begin
+    e[i] := TyLayoutEscape(AList[i]);
+    Inc(n, Length(e[i]) + 1);
+  end;
+  SetLength(Result, n);
+  p := 1;
+  for i := 0 to High(e) do
+  begin
+    if i > 0 then
+    begin
+      Result[p] := ',';
+      Inc(p);
+    end;
+    if e[i] <> '' then Move(e[i][1], Result[p], Length(e[i]));
+    Inc(p, Length(e[i]));
+  end;
+end;
+
+function TTyCustomStringGrid.GroupPathSet: TStringList;
+var
+  i: Integer;
+begin
+  Result := TStringList.Create;
+  Result.CaseSensitive := True;
+  Result.UseLocale := False;
+  Result.Capacity := Length(FGroups);
+  for i := 0 to High(FGroups) do Result.Add(FGroups[i].Path);
+  TyGroupPathList(Result);       { sorted once }
+end;
+
+procedure TTyCustomStringGrid.LayoutGroupStates(out ACollapsed, AOpened: string);
+var
+  cur, shut, open: TStringList;
+  i: Integer;
+begin
+  ACollapsed := '';
+  AOpened := '';
+  if GetGroupCol < 0 then Exit;
+  EnsureOrder;
+  cur := GroupPathSet;
+  shut := TStringList.Create;
+  open := TStringList.Create;
+  try
+    shut.CaseSensitive := True;
+    shut.UseLocale := False;
+    open.CaseSensitive := True;
+    open.UseLocale := False;
+    for i := 0 to High(FGroups) do
+      if FGroups[i].Collapsed then shut.Add(FGroups[i].Path)
+      else open.Add(FGroups[i].Path);
+    { the states it remembers for groups it has not now (filtered out) }
+    for i := 0 to FCollapsed.Count - 1 do
+      if cur.IndexOf(FCollapsed[i]) < 0 then shut.Add(FCollapsed[i]);
+    for i := 0 to FOpenedGroups.Count - 1 do
+      if cur.IndexOf(FOpenedGroups[i]) < 0 then open.Add(FOpenedGroups[i]);
+    shut.Sort;
+    open.Sort;
+    ACollapsed := TyJoinLayoutPaths(shut);
+    AOpened := TyJoinLayoutPaths(open);
+  finally
+    open.Free;
+    shut.Free;
+    cur.Free;
+  end;
+end;
+
 function TTyCustomStringGrid.SaveLayoutToString: string;
 var
   i: Integer;
   c: TTyColumn;          { 别叫 col —— 与网格的 Col 属性撞名 }
   colTxt, sorts: string; { 别叫 cols —— 同理,与 Cols[] 属性撞名 }
-  grp, shut: string;
+  grp, shut, open: string;
   gc: TTyGridColumn;
-  paths: TStringList;
 begin
   colTxt := '';
   for i := 0 to Header.Columns.Count - 1 do
@@ -20646,32 +20968,21 @@ begin
     if grp <> '' then grp := grp + ',';
     grp := grp + Format('%d:%d:%d', [i, gc.GroupIndex, Ord(gc.GroupDirection)]);
   end;
-  shut := '';
-  paths := TStringList.Create;
-  try
-    paths.Sorted := True;
-    paths.CaseSensitive := True;
-    paths.Duplicates := dupIgnore;
-    if GetGroupCol >= 0 then
-    begin
-      EnsureOrder;
-      for i := 0 to High(FGroups) do
-        if FGroups[i].Collapsed then paths.Add(FGroups[i].Path);
-      for i := 0 to FCollapsed.Count - 1 do
-        if GroupIndexOfPath(FCollapsed[i]) < 0 then paths.Add(FCollapsed[i]);
-    end;
-    for i := 0 to paths.Count - 1 do
-    begin
-      if shut <> '' then shut := shut + ',';
-      shut := shut + TyLayoutEscape(paths[i]);
-    end;
-  finally
-    paths.Free;
-  end;
+  LayoutGroupStates(shut, open);
 
+  { #351: a grid that has never been grouped writes the /1 string, byte for byte what 3.x
+    writes and reads; /2 only when there is grouping to carry (an ungrouping included) }
+  if (grp = '') and not FGroupedOnce then
+    Exit(Format('%s|cols=%s|sort=%s|frozen=%d,%d,%d,%d',
+      [TyGridLayoutTag1, colTxt, sorts,
+       FFixedCols, EffectiveFixedColsRight, FFixedRows, FFixedRowsBottom]));
   Result := Format('%s|cols=%s|sort=%s|frozen=%d,%d,%d,%d|groups=%s|collapsed=%s',
     [TyGridLayoutTag, colTxt, sorts,
      FFixedCols, EffectiveFixedColsRight, FFixedRows, FFixedRowsBottom, grp, shut]);
+  { #352: where groups start collapsed (GroupsExpandedLevels), the open ones too -- they come
+    back open however late their rows arrive }
+  if (FGroupsExpandedLevels >= 0) and (GetGroupCol >= 0) then
+    Result := Result + '|opened=' + open;
 end;
 
 function TTyCustomStringGrid.LoadLayoutFromString(const AText: string): Boolean;
@@ -20690,6 +21001,9 @@ var
   newShut: TStringList;
   path: string;
   gc: TTyGridColumn;
+  { #352 }
+  hasOpened: Boolean;
+  newOpen: TStringList;
 
   function Field(const ASrc, AName: string): string;
   var j: Integer;
@@ -20698,6 +21012,32 @@ var
     for j := 0 to parts.Count - 1 do
       if Copy(parts[j], 1, Length(AName) + 1) = AName + '=' then
         Exit(Copy(parts[j], Length(AName) + 2, MaxInt));
+  end;
+
+  function HasField(const AName: string): Boolean;
+  var j: Integer;
+  begin
+    Result := False;
+    for j := 0 to parts.Count - 1 do
+      if Copy(parts[j], 1, Length(AName) + 1) = AName + '=' then Exit(True);
+  end;
+
+  { #351: a list of escaped paths into AList; False for one that is not escaped right }
+  function ReadPaths(const AName: string; AList: TStringList): Boolean;
+  var j: Integer;
+  begin
+    Result := False;
+    one.DelimitedText := Field(AText, AName);
+    if Field(AText, AName) = '' then one.Clear;
+    AList.Sorted := False;
+    AList.Capacity := one.Count;
+    for j := 0 to one.Count - 1 do
+    begin
+      if not TyLayoutUnescape(one[j], path) then Exit;
+      AList.Add(path);
+    end;
+    TyGroupPathList(AList);      { sorted once }
+    Result := True;
   end;
 
   function ParseIntStrict(const ATxt: string; out AValue: Integer): Boolean;
@@ -20714,6 +21054,7 @@ begin
   fields := TStringList.Create;
   newShut := TStringList.Create;
   newShut.CaseSensitive := True;     { a path names exactly one group (#289) }
+  newOpen := TStringList.Create;     { #352 }
   try
     parts.Delimiter := '|';
     parts.StrictDelimiter := True;
@@ -20784,6 +21125,7 @@ begin
     SetLength(newGrpCol, 0);
     SetLength(newGrpLevel, 0);
     SetLength(newGrpDir, 0);
+    hasOpened := False;
     if isV2 then
     begin
       one.DelimitedText := Field(AText, 'groups');
@@ -20806,13 +21148,10 @@ begin
         for n := 0 to i - 1 do
           if newGrpCol[n] = newGrpCol[i] then Exit;      { a column named twice }
       end;
-      one.DelimitedText := Field(AText, 'collapsed');
-      if Field(AText, 'collapsed') = '' then one.Clear;
-      for i := 0 to one.Count - 1 do
-      begin
-        if not TyLayoutUnescape(one[i], path) then Exit;
-        newShut.Add(path);
-      end;
+      if not ReadPaths('collapsed', newShut) then Exit;
+      { #352: the open groups, written where groups start collapsed (absent: an older /2) }
+      hasOpened := HasField('opened');
+      if not ReadPaths('opened', newOpen) then Exit;
     end;
 
     { --- 全部合法,现在才动控件 --- }
@@ -20877,15 +21216,23 @@ begin
         end;
         FGroupColsStale := False;
         ApplyGroupCols(ColumnsGroupCols, True);
+        { the layout's states go in as paths: they apply to each group whenever it appears --
+          one there now, one whose rows come later, one filtered out now }
         FCollapsed.Assign(newShut);
-        { #352: the layout says which groups are collapsed -- every other group the grid has
-          is open, also at a level GroupsExpandedLevels would start collapsed }
-        if FGroupsExpandedLevels >= 0 then
+        if hasOpened then
+          FOpenedGroups.Assign(newOpen)       { #352 }
+        else if FGroupsExpandedLevels >= 0 then
         begin
+          { #352: saved where every group started open (no list of open ones): what it does not
+            list as collapsed was open -- the groups the grid has now, also at a level
+            GroupsExpandedLevels would start collapsed }
           InvalidateOrder;
           EnsureOrder;
+          newOpen.Sorted := False;
           for i := 0 to High(FGroups) do
-            if newShut.IndexOf(FGroups[i].Path) < 0 then FOpenedGroups.Add(FGroups[i].Path);
+            if newShut.IndexOf(FGroups[i].Path) < 0 then newOpen.Add(FGroups[i].Path);
+          TyGroupPathList(newOpen);
+          FOpenedGroups.Assign(newOpen);
         end;
         InvalidateOrder;
       end;
@@ -20896,6 +21243,7 @@ begin
     Invalidate;
     Result := True;
   finally
+    newOpen.Free;
     newShut.Free;
     fields.Free;
     one.Free;
@@ -21059,6 +21407,7 @@ begin
   if same and not AForce then Exit;
   SetLength(FGroupCols, n);
   for i := 0 to n - 1 do FGroupCols[i] := ACols[i];
+  if n > 0 then FGroupedOnce := True;     { #351 }
   FCollapsed.Clear;        { 层级变了,旧的折叠路径不再有意义 }
   FOpenedGroups.Clear;     { #352: GroupsExpandedLevels starts the new groups afresh }
   { a group index or a path taken before this names nothing now }
@@ -22547,13 +22896,20 @@ end;
 procedure TTyCustomStringGrid.ExpandAllGroups;
 var
   i: Integer;
+  cur: TStringList;
 begin
   { #279: each collapsed group through ChangeGroups (its events, and it may refuse). }
   ExpandGroupsToLevel(MaxInt);
   { What it always did besides: forget the collapsed paths of groups the grid does not
     have now (filtered out), so they do not come back collapsed. They have no group to ask. }
-  for i := FCollapsed.Count - 1 downto 0 do
-    if GroupIndexOfPath(FCollapsed[i]) < 0 then FCollapsed.Delete(i);
+  EnsureOrder;
+  cur := GroupPathSet;        { #351: one lookup per path, not a scan of every group }
+  try
+    for i := FCollapsed.Count - 1 downto 0 do
+      if cur.IndexOf(FCollapsed[i]) < 0 then FCollapsed.Delete(i);
+  finally
+    cur.Free;
+  end;
   InvalidateOrder;
   UpdateScrollBars;
   Invalidate;
@@ -23452,6 +23808,14 @@ begin
       if Assigned(FOnCellEdited) then
         FOnCellEdited(Self, FEditCol, FEditRow, oldTxt, newTxt, accept);
       if accept then SetEditText(FEditCol, FEditRow, newTxt);
+      { #343: a value that takes the row into another group: the row goes there, and the
+        cursor with it -- the group is opened if it is collapsed }
+      if accept and CellGroupsRows(FEditCol) and (FEditRow = FRow) and not FGroupFocused then
+      begin
+        RevealRow(FRow);
+        UpdateScrollBars;
+        ScrollIntoView(FCol, FRow);
+      end;
     end;
     Invalidate;
   finally
