@@ -9,7 +9,7 @@ unit test.grid.groups2;
 interface
 
 uses
-  Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType, fpcunit, testregistry,
+  Classes, SysUtils, Types, Graphics, Controls, Forms, LCLType, Menus, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid,
   tyControls.Grid.Layout, tyControls.StrConsts, tyControls.Painter, test.grid.groups;
@@ -25,6 +25,14 @@ type
     function  SubtotalsOnRow(AGroupIndex: Integer): Boolean;
     { where no vertical grid line crosses heading row APos (RowLineGap), as (from, to) }
     function  HeadingGap(APos: Integer): TPoint;
+    { #345 }
+    function  ChipRect(ALevel: Integer): TRect;
+    function  ChipAt(X, Y: Integer): Integer;
+    function  DropIndexAt(X: Integer): Integer;
+    function  MarkerX(AIndex: Integer): Integer;
+    function  PanelH: Integer;
+    function  FrozenH: Integer;
+    function  MenuFor(ACol: Integer): TPopupMenu;
   end;
 
   TGroup2HostForm = class(TForm)
@@ -112,6 +120,22 @@ type
     procedure TestTheUsersTogglesOutliveARebuild;
     procedure TestGroupsExpandedLevelsLoadsFromTheForm;
     procedure TestALayoutUnderTheRuleKeepsItsOpenGroups;
+    { --- #345: the grouping panel and the header menu --- }
+    procedure TestShowGroupPanelAndGroupableStream;
+    procedure TestThePanelIsInTheFrozenBand;
+    procedure TestChipGeometryLeftToRightAndMirrored;
+    procedure TestChipGeometryAt168Ppi;
+    procedure TestTheDropLandsWhereTheMarkerIs;
+    procedure TestDraggingAHeaderIntoThePanelGroupsThere;
+    procedure TestAChipDraggedAlongTheBandReLevels;
+    procedure TestAChipDraggedOutUngroups;
+    procedure TestAClickOnAChipFlipsItsDirection;
+    procedure TestANonGroupableColumnIsRefused;
+    procedure TestTheHeaderMenu;
+    procedure TestThePanelIsPaintedFromItsKeys;
+    { --- review focus --- }
+    procedure TestFormGroupingHiddenColumnsAndALayoutRoundTrip;
+    procedure TestDefaultFootersAreNoDataRows;
   end;
 
 implementation
@@ -154,6 +178,41 @@ var
 begin
   if not RowLineGap(APos, GridMetrics, a, b) then Exit(Point(-1, -1));
   Result := Point(a, b);
+end;
+
+function TGroup2Grid.ChipRect(ALevel: Integer): TRect;
+begin
+  Result := GroupChipRect(ALevel);
+end;
+
+function TGroup2Grid.ChipAt(X, Y: Integer): Integer;
+begin
+  Result := GroupChipAt(X, Y);
+end;
+
+function TGroup2Grid.DropIndexAt(X: Integer): Integer;
+begin
+  Result := GroupPanelDropIndex(X);
+end;
+
+function TGroup2Grid.MarkerX(AIndex: Integer): Integer;
+begin
+  Result := GroupPanelMarkerX(AIndex);
+end;
+
+function TGroup2Grid.PanelH: Integer;
+begin
+  Result := HeaderTopPx;
+end;
+
+function TGroup2Grid.FrozenH: Integer;
+begin
+  Result := FrozenHeightPx;
+end;
+
+function TGroup2Grid.MenuFor(ACol: Integer): TPopupMenu;
+begin
+  Result := HeaderMenuFor(ACol) as TPopupMenu;
 end;
 
 function TGroup2Grid.SubtotalsOnRow(AGroupIndex: Integer): Boolean;
@@ -1510,6 +1569,430 @@ begin
   H.GroupsExpandedLevels := 1;
   AssertTrue('loads', H.LoadLayoutFromString(s));
   AssertEquals('the layout''s states, not the rule''s', Shown(G), Shown(H));
+end;
+
+{ ==== #345: the grouping panel and the header menu ==== }
+
+{ The two-level grid with its header shown and the panel on, grouped by columns 0 and 2. }
+function PanelGrid(AGrid: TGroup2Grid): TGroup2Grid;
+begin
+  Result := AGrid;
+  Result.Header.Options := Result.Header.Options + [hoVisible, hoDrag];
+  Result.ShowGroupPanel := True;
+end;
+
+{ Red if ShowGroupPanel or Groupable is not published, or is written at its default. }
+procedure TTyGridGroups2Test.TestShowGroupPanelAndGroupableStream;
+var
+  Src, Dst: TGroup2HostForm;
+  MS: TMemoryStream;
+  Txt: TStringStream;
+begin
+  Src := TGroup2HostForm.CreateNew(nil);
+  Dst := TGroup2HostForm.CreateNew(nil);
+  MS := TMemoryStream.Create;
+  Txt := TStringStream.Create('');
+  try
+    Src.Name := 'Group2Host7';
+    Src.Grid := TTyStringGrid.Create(Src);
+    Src.Grid.Name := 'Grid';
+    Src.Grid.Parent := Src;
+    Src.Grid.Header.Columns.Add;
+    AssertFalse('the panel is off by default', Src.Grid.ShowGroupPanel);
+    AssertTrue('a column is groupable by default', Col(Src.Grid, 0).Groupable);
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    ObjectBinaryToText(MS, Txt);
+    AssertEquals('ShowGroupPanel at its default is not written', 0, Pos('ShowGroupPanel', Txt.DataString));
+    AssertEquals('Groupable at its default is not written', 0, Pos('Groupable', Txt.DataString));
+    Src.Grid.ShowGroupPanel := True;
+    Col(Src.Grid, 0).Groupable := False;
+    MS.Clear;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    AssertTrue('the panel read back', (Dst.FindComponent('Grid') as TTyStringGrid).ShowGroupPanel);
+    AssertFalse('Groupable read back', Col(Dst.FindComponent('Grid') as TTyStringGrid, 0).Groupable);
+  finally
+    Txt.Free;
+    MS.Free;
+    Dst.Free;
+    Src.Free;
+  end;
+end;
+
+{ Red if the panel's height is left out of the frozen band (the rows and the header slide up
+  under it), or if a press in it is taken for the header. }
+procedure TTyGridGroups2Test.TestThePanelIsInTheFrozenBand;
+var
+  G: TGroup2Grid;
+  before: Integer;
+begin
+  G := NewTwoLevelGrid;
+  G.Header.Options := G.Header.Options + [hoVisible];
+  before := G.FrozenH;
+  G.ShowGroupPanel := True;
+  AssertEquals('36 px at 96 PPI', G.Scale(36), G.PanelH);
+  AssertEquals('the frozen band grows by it', before + G.PanelH, G.FrozenH);
+  AssertEquals('the panel is no header', Ord(ghpNowhere), Ord(G.HitAt(10, G.PanelH div 2).Part));
+  AssertEquals('the header starts below it', Ord(ghpHeader), Ord(G.HitAt(10, G.PanelH + 3).Part));
+  AssertEquals('the first row is below the header', 0, G.DisplayRow(0));
+  AssertTrue('and drawn below the frozen band', G.RowRectAt(0).Top >= G.FrozenH);
+  { a fixed row sits under the header, the panel above both }
+  G.ShowGroupPanel := False;
+  G.FixedRows := 1;
+  before := G.RowRectAt(0).Top;
+  G.ShowGroupPanel := True;
+  AssertEquals('the fixed row moves down by the panel', before + G.PanelH, G.RowRectAt(0).Top);
+end;
+
+{ Red if the chips are not laid out from the reading start in level order, if hit and paint
+  read different rectangles, or if RTL does not mirror them. }
+procedure TTyGridGroups2Test.TestChipGeometryLeftToRightAndMirrored;
+var
+  G: TGroup2Grid;
+  r0, r1: TRect;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumns([0, 2]);
+  r0 := G.ChipRect(0);
+  r1 := G.ChipRect(1);
+  AssertEquals('chip 0 starts at the reading start', G.Scale(8), r0.Left);
+  AssertTrue('chip 1 after it', r1.Left > r0.Right);
+  AssertEquals('inside the panel', G.Scale(6), r0.Top);
+  AssertEquals('as tall as the panel less its margins', G.PanelH - G.Scale(6), r0.Bottom);
+  AssertEquals('hit: chip 0', 0, G.ChipAt((r0.Left + r0.Right) div 2, (r0.Top + r0.Bottom) div 2));
+  AssertEquals('hit: chip 1', 1, G.ChipAt((r1.Left + r1.Right) div 2, (r1.Top + r1.Bottom) div 2));
+  AssertEquals('between them: none', -1, G.ChipAt(r0.Right + 1, (r0.Top + r0.Bottom) div 2));
+  G.BiDiMode := bdRightToLeft;
+  r0 := G.ChipRect(0);
+  r1 := G.ChipRect(1);
+  AssertTrue('RTL: chip 0 at the right', r0.Right > G.ClientWidth - G.Scale(20));
+  AssertTrue('RTL: chip 1 to its left', r1.Right < r0.Left);
+  AssertEquals('RTL hit: chip 1', 1, G.ChipAt((r1.Left + r1.Right) div 2, (r1.Top + r1.Bottom) div 2));
+end;
+
+{ Red if the panel or its chips are not scaled to the PPI. }
+procedure TTyGridGroups2Test.TestChipGeometryAt168Ppi;
+var
+  G: TGroup2Grid;
+  r0: TRect;
+  i: Integer;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.Font.PixelsPerInch := 168;
+  G.GroupByColumns([0, 2]);
+  AssertEquals('63 px at 168 PPI', 63, G.PanelH);
+  r0 := G.ChipRect(0);
+  AssertEquals('scaled start', G.Scale(8), r0.Left);
+  AssertEquals('scaled margin', G.Scale(6), r0.Top);
+  AssertEquals('hit at 168', 0, G.ChipAt(r0.Left + 2, r0.Top + 2));
+  G.BiDiMode := bdRightToLeft;
+  r0 := G.ChipRect(0);
+  AssertEquals('RTL 168: the drop before chip 0 lands at 0', 0, G.DropIndexAt(r0.Right - 2));
+  AssertEquals('RTL 168: past it, 1', 1, G.DropIndexAt(r0.Left + 2));
+  { review focus 4: where the marker is drawn is where the drop lands }
+  for i := 0 to 2 do
+    AssertEquals('RTL 168: a drop at marker ' + IntToStr(i), i, G.DropIndexAt(G.MarkerX(i)));
+end;
+
+{ Red if the drop index does not follow the middle of the chips in reading order, or the
+  marker is drawn elsewhere than between the chips the drop lands between. }
+procedure TTyGridGroups2Test.TestTheDropLandsWhereTheMarkerIs;
+var
+  G: TGroup2Grid;
+  r0, r1: TRect;
+  i, x: Integer;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumns([0, 2]);
+  r0 := G.ChipRect(0);
+  r1 := G.ChipRect(1);
+  AssertEquals('before chip 0''s middle: 0', 0, G.DropIndexAt(r0.Left + 2));
+  AssertEquals('past it: 1', 1, G.DropIndexAt(r0.Right - 2));
+  AssertEquals('past chip 1''s middle: 2', 2, G.DropIndexAt(r1.Right - 2));
+  AssertEquals('far along: 2', 2, G.DropIndexAt(G.ClientWidth - 5));
+  AssertTrue('marker 0 before chip 0', G.MarkerX(0) <= r0.Left);
+  AssertTrue('marker 1 between the chips', (G.MarkerX(1) >= r0.Right) and (G.MarkerX(1) <= r1.Left));
+  AssertTrue('marker 2 after chip 1', G.MarkerX(2) >= r1.Right);
+  { each marker is where a drop at it lands }
+  for i := 0 to 2 do
+    AssertEquals('a drop at marker ' + IntToStr(i), i, G.DropIndexAt(G.MarkerX(i)));
+  G.BiDiMode := bdRightToLeft;
+  for i := 0 to 2 do
+  begin
+    x := G.MarkerX(i);
+    AssertEquals('RTL: a drop at marker ' + IntToStr(i), i, G.DropIndexAt(x));
+  end;
+  AssertTrue('RTL: marker 0 right of chip 0', G.MarkerX(0) >= G.ChipRect(0).Right);
+end;
+
+{ Red if a header dragged into the panel does not group by its column at the marker, or if
+  the drag reorders the columns meanwhile, or sorts when let go. }
+procedure TTyGridGroups2Test.TestDraggingAHeaderIntoThePanelGroupsThere;
+var
+  G: TGroup2Grid;
+  r0: TRect;
+  hy: Integer;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumn(2);
+  r0 := G.ChipRect(0);
+  hy := G.PanelH + 4;                      { in the header band }
+  G.PressMouseWithoutRelease(G.ColLeft(1) + 20, hy);
+  G.MoveMouseTo(G.ColLeft(1) + 30, hy);
+  G.MoveMouseTo(r0.Left + 1, G.PanelH div 2);
+  AssertEquals('the marker before chip 0', 0, G.PanelDropIndex);
+  AssertEquals('no column moved', 1, G.Header.Columns.Items[1].Position);
+  G.ReleaseMouse(r0.Left + 1, G.PanelH div 2);
+  AssertEquals('column 1 outermost, column 2 inside', '1 2 ', GroupCols(G));
+  AssertEquals('no marker after the drop', -1, G.PanelDropIndex);
+  AssertEquals('not sorted by the drag', -1, G.SortColumn);
+  { a header let go below the panel groups nothing }
+  G.PressMouseWithoutRelease(G.ColLeft(0) + 20, hy);
+  G.MoveMouseTo(G.ColLeft(0) + 20, G.PanelH div 2);
+  G.MoveMouseTo(G.ColLeft(0) + 20, hy);    { back onto the very header it left }
+  G.ReleaseMouse(G.ColLeft(0) + 20, hy);
+  AssertEquals('dragged back out: nothing changes', '1 2 ', GroupCols(G));
+  AssertEquals('and the drag was no click: not sorted', -1, G.SortColumn);
+end;
+
+{ Red if a chip dragged along the band does not move to the level where it is dropped. }
+procedure TTyGridGroups2Test.TestAChipDraggedAlongTheBandReLevels;
+var
+  G: TGroup2Grid;
+  r0, r1: TRect;
+  y: Integer;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumns([0, 2]);
+  r0 := G.ChipRect(0);
+  r1 := G.ChipRect(1);
+  y := G.PanelH div 2;
+  G.PressMouseWithoutRelease((r1.Left + r1.Right) div 2, y);
+  G.MoveMouseTo(r0.Left + 2, y);
+  AssertEquals('the marker before chip 0', 0, G.PanelDropIndex);
+  G.ReleaseMouse(r0.Left + 2, y);
+  AssertEquals('column 2 is outermost now', '2 0 ', GroupCols(G));
+  { three levels: the outermost dragged between the other two }
+  G := PanelGrid(NewThreeLevelGrid);
+  G.GroupByColumns([0, 2, 3]);
+  r0 := G.ChipRect(0);
+  r1 := G.ChipRect(2);
+  G.PressMouseWithoutRelease(r0.Left + 4, y);
+  G.MoveMouseTo(r1.Left + 2, y);
+  AssertEquals('the marker before chip 2', 2, G.PanelDropIndex);
+  G.ReleaseMouse(r1.Left + 2, y);
+  AssertEquals('column 0 in the middle', '2 0 3 ', GroupCols(G));
+end;
+
+{ Red if a chip dropped outside the panel stays grouped. }
+procedure TTyGridGroups2Test.TestAChipDraggedOutUngroups;
+var
+  G: TGroup2Grid;
+  r0: TRect;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumns([0, 2]);
+  r0 := G.ChipRect(0);
+  G.PressMouseWithoutRelease(r0.Left + 4, G.PanelH div 2);
+  G.MoveMouseTo(r0.Left + 4, G.PanelH + 80);
+  AssertEquals('no marker outside the band', -1, G.PanelDropIndex);
+  G.ReleaseMouse(r0.Left + 4, G.PanelH + 80);
+  AssertEquals('only column 2 left', '2 ', GroupCols(G));
+end;
+
+{ Red if a click on a chip does not flip its column's GroupDirection, or changes the levels. }
+procedure TTyGridGroups2Test.TestAClickOnAChipFlipsItsDirection;
+var
+  G: TGroup2Grid;
+  r1: TRect;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumns([0, 2]);
+  r1 := G.ChipRect(1);
+  G.ClickAt(r1.Left + 4, G.PanelH div 2);
+  AssertTrue('column 2 descending', Col(G, 2).GroupDirection = sdDescending);
+  AssertTrue('column 0 as it was', Col(G, 0).GroupDirection = sdAscending);
+  AssertEquals('the same levels', '0 2 ', GroupCols(G));
+  G.ClickAt(r1.Left + 4, G.PanelH div 2);
+  AssertTrue('and back', Col(G, 2).GroupDirection = sdAscending);
+end;
+
+{ Red if a column with Groupable False can still be dropped into the panel or offers "Group
+  by this column", or if code can no longer group by it. }
+procedure TTyGridGroups2Test.TestANonGroupableColumnIsRefused;
+var
+  G: TGroup2Grid;
+  hy, i: Integer;
+  m: TPopupMenu;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  Col(G, 1).Groupable := False;
+  hy := G.PanelH + 4;
+  G.PressMouseWithoutRelease(G.ColLeft(1) + 20, hy);
+  G.MoveMouseTo(G.ColLeft(1) + 20, G.PanelH div 2);
+  AssertEquals('no marker for it', -1, G.PanelDropIndex);
+  G.ReleaseMouse(G.ColLeft(1) + 20, G.PanelH div 2);
+  AssertEquals('not grouped', '', GroupCols(G));
+  m := G.MenuFor(1);
+  for i := 0 to m.Items.Count - 1 do
+    AssertFalse('no "Group by" item', m.Items[i].Caption = rsGridMenuGroupBy);
+  G.GroupByColumn(1);
+  AssertEquals('code may still group by it', '1 ', GroupCols(G));
+end;
+
+{ Red if the header menu lacks an item, offers one that does nothing here, or an item does
+  something else than it says. }
+procedure TTyGridGroups2Test.TestTheHeaderMenu;
+var
+  G: TGroup2Grid;
+  m: TPopupMenu;
+
+  function Item(const ACaption: string): TMenuItem;
+  var
+    i: Integer;
+  begin
+    Result := nil;
+    for i := 0 to m.Items.Count - 1 do
+      if m.Items[i].Caption = ACaption then Exit(m.Items[i]);
+  end;
+
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  m := G.MenuFor(0);
+  AssertEquals('four items', 4, m.Items.Count);
+  AssertNotNull('Group by this column', Item(rsGridMenuGroupBy));
+  AssertFalse('Ungroup: nothing to ungroup', Item(rsGridMenuUngroup).Enabled);
+  AssertFalse('Expand all: no groups', Item(rsGridMenuExpandAll).Enabled);
+  Item(rsGridMenuGroupBy).Click;
+  AssertEquals('grouped by column 0', '0 ', GroupCols(G));
+  m := G.MenuFor(2);
+  Item(rsGridMenuGroupBy).Click;
+  AssertEquals('column 2 goes inside', '0 2 ', GroupCols(G));
+  m := G.MenuFor(0);
+  AssertNull('no "Group by" on a grouped column', Item(rsGridMenuGroupBy));
+  AssertTrue('Collapse all enabled', Item(rsGridMenuCollapseAll).Enabled);
+  Item(rsGridMenuCollapseAll).Click;
+  AssertEquals('all collapsed', '0:E 0:N ', Shown(G));
+  m := G.MenuFor(0);
+  Item(rsGridMenuExpandAll).Click;
+  AssertEquals('all expanded', '0:E 1:X #0 #3 1:Y #1 0:N 1:X #2 ', Shown(G));
+  m := G.MenuFor(0);
+  Item(rsGridMenuUngroup).Click;
+  AssertEquals('column 0 ungrouped', '2 ', GroupCols(G));
+end;
+
+{ Red if the band or a chip is not painted from TyGridGroupPanel / TyGridGroupChip. Paint test,
+  DoubleBuffered set explicitly. }
+procedure TTyGridGroups2Test.TestThePanelIsPaintedFromItsKeys;
+var
+  G: TGroup2Grid;
+  B: TBGRABitmap;
+  r0: TRect;
+  px: TBGRAPixel;
+begin
+  FCtl.LoadThemeCss(
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridGroupPanel { background: #00FF00; color: #000000; }' +
+    'TyGridGroupChip { background: #0000FF; color: #FFFFFF; }');
+  G := PanelGrid(NewTwoLevelGrid);
+  G.DoubleBuffered := False;
+  G.GroupByColumns([0, 2]);
+  r0 := G.ChipRect(0);
+  B := G.Render;
+  try
+    px := B.GetPixel(G.ClientWidth - 4, 3);
+    AssertTrue('the band is TyGridGroupPanel''s', (px.green = 255) and (px.red = 0) and (px.blue = 0));
+    px := B.GetPixel(r0.Left + 2, r0.Bottom - 3);
+    AssertTrue('a chip is TyGridGroupChip''s', (px.blue = 255) and (px.red = 0) and (px.green = 0));
+  finally
+    B.Free;
+  end;
+end;
+
+{ ==== review focus ==== }
+
+{ Review focus 1. Red if a form saved with GroupIndex on two columns and HideGroupedColumns on,
+  then a column move and a layout round trip, loses a level or writes a hidden column's
+  Visible. }
+procedure TTyGridGroups2Test.TestFormGroupingHiddenColumnsAndALayoutRoundTrip;
+var
+  Src, Dst: TGroup2HostForm;
+  MS: TMemoryStream;
+  G: TTyStringGrid;
+  H: TGroup2Grid;
+  s: string;
+  i: Integer;
+begin
+  Src := TGroup2HostForm.CreateNew(nil);
+  Dst := TGroup2HostForm.CreateNew(nil);
+  MS := TMemoryStream.Create;
+  try
+    Src.Name := 'Group2Host8';
+    Src.Grid := TTyStringGrid.Create(Src);
+    Src.Grid.Name := 'Grid';
+    Src.Grid.Parent := Src;
+    for i := 0 to 3 do Src.Grid.Header.Columns.Add;
+    Col(Src.Grid, 0).GroupIndex := 1;
+    Col(Src.Grid, 2).GroupIndex := 0;
+    Src.Grid.HideGroupedColumns := True;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    G := Dst.FindComponent('Grid') as TTyStringGrid;
+    AssertEquals('loaded grouped', '2 0 ', GroupCols(G));
+    AssertTrue('both hidden', G.IsHiddenColumn(0) and G.IsHiddenColumn(2));
+    AssertTrue('their Visible kept', Col(G, 0).Visible and Col(G, 2).Visible);
+    G.MoveColumn(3, 1);
+    s := G.SaveLayoutToString;
+    H := NewGrid;
+    H.HideGroupedColumns := True;
+    AssertTrue('loads', H.LoadLayoutFromString(s));
+    AssertEquals('the same columns at the same levels', '2 0 ', GroupCols(H));
+    AssertTrue('still hidden', H.IsHiddenColumn(0) and H.IsHiddenColumn(2));
+    AssertTrue('their Visible kept', Col(H, 0).Visible and Col(H, 2).Visible);
+    AssertEquals('the move kept', G.Header.Columns.Items[3].Position,
+      H.Header.Columns.Items[3].Position);
+  finally
+    MS.Free;
+    Dst.Free;
+    Src.Free;
+  end;
+end;
+
+{ Review focus 5. Red if, with footer rows by default, a footer or a group row is counted,
+  selected, numbered or exported as a data row (frozen rows, zebra, row numbers, row
+  selection). }
+procedure TTyGridGroups2Test.TestDefaultFootersAreNoDataRows;
+var
+  G: TGroup2Grid;
+  p, gi, numbered: Integer;
+  sl: TStringList;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.FixedRows := 1;
+  G.AlternateRows := True;
+  G.ShowIndicator := True;
+  G.SelectionMode := gsmRow;
+  G.GroupByColumn(0);
+  AssertTrue('footer rows by default', Pos('F', Shown(G)) > 0);
+  G.SelectAll;
+  AssertEquals('select all: 5 rows x 4 columns', 20, G.SelectedCellCount);
+  numbered := 0;
+  for p := 0 to G.DisplayRowCount - 1 do
+    if (G.RowKindAt(p, gi) = grkGroupFooter) and G.ShowsNumber(p) then Inc(numbered);
+  AssertEquals('no footer is numbered', 0, numbered);
+  sl := TStringList.Create;
+  try
+    sl.Text := G.SaveToCSVText(',');
+    while (sl.Count > 0) and (sl[sl.Count - 1] = '') do sl.Delete(sl.Count - 1);
+    AssertEquals('CSV: a header and 5 rows', 6, sl.Count);
+  finally
+    sl.Free;
+  end;
 end;
 
 initialization

@@ -691,6 +691,26 @@ msgstr ""
 msgid "(blank)"
 msgstr ""
 
+#: tycontrols.strconsts.rsgridgrouppanelhint
+msgid "Drag a column header here to group by that column"
+msgstr ""
+
+#: tycontrols.strconsts.rsgridmenugroupby
+msgid "Group by this column"
+msgstr ""
+
+#: tycontrols.strconsts.rsgridmenuungroup
+msgid "Ungroup"
+msgstr ""
+
+#: tycontrols.strconsts.rsgridmenuexpandall
+msgid "Expand all groups"
+msgstr ""
+
+#: tycontrols.strconsts.rsgridmenucollapseall
+msgid "Collapse all groups"
+msgstr ""
+
 #: tycontrols.strconsts.rsgridgrouprow
 #, object-pascal-format
 msgid "%s  (%d)"

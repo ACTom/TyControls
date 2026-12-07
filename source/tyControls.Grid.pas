@@ -384,6 +384,9 @@ type
     FGroupLevel: Integer;
     FGroupDirection: TTySortDirection;
     FGoing: Boolean;     { #343: being destroyed -- see TTyCustomStringGrid.ColumnsGroupCols }
+    FNotGroupable: Boolean;    { #345: Groupable, stored the other way round (zero = True) }
+    function  GetGroupable: Boolean;
+    procedure SetGroupable(AValue: Boolean);
     function  GetGroupIndex: Integer;
     procedure SetGroupIndex(AValue: Integer);
     procedure SetGroupDirection(AValue: TTySortDirection);
@@ -489,6 +492,11 @@ type
       groups and never the groups. }
     property GroupDirection: TTySortDirection read FGroupDirection write SetGroupDirection
       default sdAscending;
+    { #345: may the user group by this column -- drag its header into the grouping panel, or
+      choose "Group by this column" in the header menu? Code may group by any column. (A
+      property of its own, not a member of Options: a set member would make every column
+      saved with an explicit Options non-groupable when loaded.) }
+    property Groupable: Boolean read GetGroupable write SetGroupable default True;
   end;
 
   { The column class a grid's header creates (TTyCustomGrid.ColumnClass). }
@@ -640,6 +648,7 @@ type
     DropDownWidth:    Integer;
     GroupIndex:       Integer;      { #343 }
     GroupDirection:   TTySortDirection;
+    NotGroupable:     Boolean;      { #345: Groupable the other way round, so a zeroed one is True }
     { --- 那一列上的旁挂状态(按列记账的三张表) --- }
     FilterExpr:       string;
     ColFilter:        string;
@@ -1489,6 +1498,11 @@ type
     function HeaderHeightPx: Integer; virtual;
     function GroupLevelCount: Integer;
     function GroupBandHeightPx: Integer; virtual;
+    { #345: a band the grid draws above the whole header stack (the string grid's grouping
+      panel); 0 = none. The header bands, the filter row and the frozen rows are measured
+      from below it; RenderTopBand paints it. }
+    function HeaderTopPx: Integer; virtual;
+    procedure RenderTopBand(P: TTyPainter; const M: TTyGridMetrics); virtual;
     { 内嵌筛选行那条带的高度(设备像素);关着时 0。 }
     function FilterRowHeightPx: Integer; virtual;
     procedure SetShowFilterRow(AValue: Boolean);
@@ -2734,6 +2748,17 @@ type
       unless FOpenedGroups has it (IsPathCollapsed). SetPathCollapsed keeps both lists. }
     FGroupsExpandedLevels: Integer;
     FOpenedGroups: TStringList;
+    { #345: the grouping panel. A header pressed while it is shown (FPanelDragCol), the chip
+      pressed (FChipPress, by level) and where a drop into the panel would land
+      (FPanelDropIndex, an insertion index among the chips; -1 = no drop). }
+    FShowGroupPanel: Boolean;
+    FPanelDragCol: Integer;
+    FPanelDropIndex: Integer;
+    FChipPress: Integer;
+    FChipPressX, FChipPressY: Integer;
+    FChipDragging: Boolean;
+    FChipHover: Integer;
+    FHeaderMenu: TComponent;      { a TTyPopupMenu, made on first use }
     { 行序间接层。FOrder[显示序]=数据行(**只含通过过滤的行**);
       FRank[数据行]=显示序,被过滤掉的行为 -1。两者互为逆。
       惰性重建:改行数/改过滤/排序才失效,改单元格内容**不**失效
@@ -2959,6 +2984,15 @@ type
     function  GroupPathLevel(const APath: string): Integer;
     function  IsPathCollapsed(const APath: string; ALevel: Integer): Boolean;
     procedure SetPathCollapsed(const APath: string; ACollapsed: Boolean);
+    { --- #345: the grouping panel and the header menu --- }
+    procedure SetShowGroupPanel(AValue: Boolean);
+    function  GroupPanelChipText(ALevel: Integer): string;
+    { groups by ACols (outer first) as GroupByColumns does, the directions kept }
+    procedure RegroupAs(const ACols: TTyIntArray);
+    { column ACol into the grouping at insertion index AIndex (out of it with AIndex -1) }
+    procedure PlaceGroupColumn(ACol, AIndex: Integer);
+    procedure HeaderMenuClick(Sender: TObject);
+    procedure ShowHeaderMenu(ACol, X, Y: Integer);
     procedure KeepCursorOffHiddenColumn;
     procedure ShiftColumnState(ACol, ADelta: Integer);
     function  NextMatch(const AText: string; ACaseSensitive, AWholeCell, AEditable: Boolean;
@@ -3280,6 +3314,22 @@ type
     procedure SetHideGroupedColumns(AValue: Boolean);
     { #344: a grouped column is kept out of the layout while HideGroupedColumns is on. }
     function  ColumnKeptOut(AColumn: TTyColumn): Boolean; override;
+    { #345: the grouping panel is the band above the header stack. }
+    function  HeaderTopPx: Integer; override;
+    procedure RenderTopBand(P: TTyPainter; const M: TTyGridMetrics); override;
+    { #345: chip ALevel's rectangle in the panel (screen; empty when there is none). Chips
+      run from the reading start in level order: a caption and the direction's arrow. Painting
+      and hitting both read it. }
+    function  GroupChipRect(ALevel: Integer): TRect;
+    function  GroupChipAt(X, Y: Integer): Integer;
+    { #345: the insertion index (0 .. levels) a drop at X lands on -- before the first chip
+      whose middle is further along the reading direction -- and the x its marker is drawn at }
+    function  GroupPanelDropIndex(X: Integer): Integer;
+    function  GroupPanelMarkerX(AIndex: Integer): Integer;
+    { #345: the header menu for column ACol (a TTyPopupMenu the grid owns): Group by this
+      column / Ungroup / Expand all groups / Collapse all groups }
+    function  HeaderMenuFor(ACol: Integer): TComponent;
+    property  PanelDropIndex: Integer read FPanelDropIndex;
     procedure SetOnGetGroupKey(AValue: TTyGridGroupKeyEvent);
     { #274: whether a gagCustom column has an aggregate at all depends on it }
     procedure SetOnAggregate(AValue: TTyGridAggregateEvent);
@@ -4218,6 +4268,15 @@ type
       ExpandAllGroups, CollapseAllGroups, ExpandGroupsToLevel work as before. }
     property GroupsExpandedLevels: Integer read FGroupsExpandedLevels
       write SetGroupsExpandedLevels default -1;
+    { #345: a band above the column headers that lists the grouped columns as chips, in level
+      order, each with its direction (a short hint when nothing is grouped). Drag a column
+      header into it to group by that column at the place it is dropped; drag a chip along
+      it to change its level, out of it to ungroup; click a chip to flip its direction. With
+      it shown and no PopupMenu of the grid's own, a right click on a column header opens a
+      menu: Group by this column / Ungroup / Expand all groups / Collapse all groups.
+      TTyGridColumn.Groupable keeps a column out of both. Theme keys TyGridGroupPanel and
+      TyGridGroupChip (:hover, :active). }
+    property ShowGroupPanel: Boolean read FShowGroupPanel write SetShowGroupPanel default False;
     { #346: the group whose row the cursor is on; -1 while it is on a data row. Up / Down,
       PgUp / PgDn and Ctrl+Home / End stop on group rows (Enter and Tab do not, they go on
       from data row to data row). Row keeps the data row the cursor last had, and nothing on
@@ -4434,6 +4493,7 @@ type
     property GroupToggle;
     property OnFocusedGroupChange;
     property GroupsExpandedLevels;
+    property ShowGroupPanel;
     property UndoLimit;
     property SortMode;
     property OnFillCells;
@@ -4549,6 +4609,7 @@ implementation
 uses
   Forms,   { #168: THintWindow, HintWindowClass, Mouse }
   LCLIntf, { #255: InvalidateRect }
+  Menus, tyControls.Menu,  { #345: the header menu }
   tyControls.TreeLines;   { #280: the tree view's lines and boxed +/- }
 
 const
@@ -4925,6 +4986,16 @@ begin
   Result := FGroupLevel - 1;
 end;
 
+function TTyGridColumn.GetGroupable: Boolean;
+begin
+  Result := not FNotGroupable;
+end;
+
+procedure TTyGridColumn.SetGroupable(AValue: Boolean);
+begin
+  FNotGroupable := not AValue;
+end;
+
 procedure TTyGridColumn.SetGroupIndex(AValue: Integer);
 var
   g: TTyCustomGrid;
@@ -5063,6 +5134,7 @@ begin
     FDropDownWidth := TTyGridColumn(ASource).DropDownWidth;
     FCellDisplay := TTyGridColumn(ASource).CellDisplay;
     FUseCellDisplay := TTyGridColumn(ASource).UseCellDisplay;
+    FNotGroupable := not TTyGridColumn(ASource).Groupable;     { #345 }
     { #343: through the setters, so the grid regroups }
     GroupDirection := TTyGridColumn(ASource).GroupDirection;
     GroupIndex := TTyGridColumn(ASource).GroupIndex;
@@ -5631,7 +5703,7 @@ function TTyCustomGrid.FrozenHeightPx: Integer;
 var
   i, px: Integer;
 begin
-  px := 0;
+  px := HeaderTopPx;      { #345: the grouping panel, above everything }
   if hoVisible in FHeader.Options then Inc(px, HeaderHeightPx);
   { 分组带也在上冻结带里 —— 漏了它固定行和正文都会往上顶,压住分组标题。 }
   Inc(px, GroupBandHeightPx);
@@ -6571,13 +6643,13 @@ var
 begin
   want := crDefault;
 
-  hdrH := 0;
+  hdrH := HeaderTopPx;    { #345 }
   if hoVisible in FHeader.Options then
-    hdrH := HeaderHeightPx + GroupBandHeightPx;
+    hdrH := HeaderTopPx + HeaderHeightPx + GroupBandHeightPx;
 
   { 列分隔线:只在列头带里认(与 MouseDown 同一条判定)。 }
-  if (hoColumnResize in FHeader.Options) and (hdrH > 0) and (Y < hdrH)
-     and (Y >= GroupBandHeightPx) and (DividerAtX(X) >= 0) then
+  if (hoColumnResize in FHeader.Options) and (hdrH > HeaderTopPx) and (Y < hdrH)
+     and (Y >= HeaderTopPx + GroupBandHeightPx) and (DividerAtX(X) >= 0) then
     want := crHSplit
   { 行分隔线:只在行头槽里认(同样与 MouseDown 同源)。 }
   else if (Y >= hdrH) and (RowDividerAtY(X, Y) >= 0) then
@@ -6665,7 +6737,7 @@ function TTyCustomGrid.HeaderPaintRect: TRect;
 begin
   Result := Rect(0, 0, ClientWidth, 0);
   if hoVisible in FHeader.Options then
-    Result.Bottom := Min(ClientHeight, GroupBandHeightPx + HeaderHeightPx);
+    Result.Bottom := Min(ClientHeight, HeaderTopPx + GroupBandHeightPx + HeaderHeightPx);
 end;
 
 procedure TTyCustomGrid.CMMouseLeave(var Msg: TLMessage);
@@ -7543,6 +7615,15 @@ begin
   { 每一级占一条 —— 从前这里只乘 1,于是 Level>0 的组没有地方画,
     渲染循环索性把它们整个跳过:Level 是 published 却设了等于没设。 }
   Result := ScaleI(FGroupHeaderHeight) * GroupLevelCount;
+end;
+
+function TTyCustomGrid.HeaderTopPx: Integer;
+begin
+  Result := 0;
+end;
+
+procedure TTyCustomGrid.RenderTopBand(P: TTyPainter; const M: TTyGridMetrics);
+begin
 end;
 
 function TTyCustomGrid.FilterRowHeightPx: Integer;
@@ -8625,7 +8706,7 @@ end;
 function TTyCustomGrid.CellAt(AX, AY: Integer): TTyGridHit;
 var
   M: TTyGridMetrics;
-  ib0, ib1: Integer;
+  ib0, ib1, topH: Integer;
 begin
   Result.Part := ghpNowhere;
   Result.Col := -1;
@@ -8639,9 +8720,12 @@ begin
     不返回列头命中 —— 否则点一下分组标题会把下面某一列排序掉。 }
   { 内嵌筛选行:紧贴在列头之下、还在冻结带里。**先于**单元格判定,
     否则它下面那条判断会把它当成正文的第一行。 }
+  { #345: the band above the header stack (the grouping panel) is no part of the table }
+  topH := HeaderTopPx;
+  if AY < topH then Exit;
   if (FilterRowHeightPx > 0)
-     and (AY >= HeaderHeightPx + GroupBandHeightPx)
-     and (AY < HeaderHeightPx + GroupBandHeightPx + FilterRowHeightPx) then
+     and (AY >= topH + HeaderHeightPx + GroupBandHeightPx)
+     and (AY < topH + HeaderHeightPx + GroupBandHeightPx + FilterRowHeightPx) then
   begin
     Result.Part := ghpFilterRow;
     Result.Col := ColumnAtX(AX);
@@ -8649,9 +8733,9 @@ begin
   end;
 
   if (hoVisible in FHeader.Options)
-     and (AY < HeaderHeightPx + GroupBandHeightPx) then
+     and (AY < topH + HeaderHeightPx + GroupBandHeightPx) then
   begin
-    if AY < GroupBandHeightPx then Exit;   { 分组带:不是叶子列头 }
+    if AY < topH + GroupBandHeightPx then Exit;   { 分组带:不是叶子列头 }
     Result.Part := ghpHeader;
     Result.Col := ColumnAtX(AX);
     Exit;
@@ -8900,7 +8984,7 @@ begin
   frame := CurrentStyle;
   line := TyColorToBGRA(StyleColor('--grid-frozen-line-color', frame.BorderColor));
   c := StyleColor('--grid-frozen-shadow-color', TyRGBA(0, 0, 0, 40));
-  bandTop := GroupBandHeightPx + FilterRowHeightPx;
+  bandTop := HeaderTopPx + GroupBandHeightPx + FilterRowHeightPx;    { #345 }
   if hoVisible in FHeader.Options then Inc(bandTop, HeaderHeightPx);
   band := M.ClientW - M.FrozenRight;
 
@@ -8990,9 +9074,11 @@ begin
   FLastDownHit := CellAt(X, Y);
   if Button <> mbLeft then Exit;
 
+  { #345: a press in the band above the header stack is the descendant's (the grouping panel) }
+  if Y < HeaderTopPx then Exit;
   hdrH := 0;
   if hoVisible in FHeader.Options then
-    hdrH := HeaderHeightPx + GroupBandHeightPx;
+    hdrH := HeaderTopPx + HeaderHeightPx + GroupBandHeightPx;
 
   { 行分隔线在**行头槽**里拖 —— 与列分隔线在列头里拖对称。
     放在单元格上会和框选拖拽抢手势。 }
@@ -9294,7 +9380,9 @@ begin
     两条独立的表达式,靠 `r.Right = l + w` 恰好相等。LTR 下永远看不出来,
     换边时只要有一处漏改就是"漏斗画在一头、点在另一头"。 }
   cx := HeaderFunnelCenterX(ACol);
-  cy := AHeaderH div 2;
+  { #345: where the band is drawn -- below the grouping panel and the header groups, as
+    RenderHeaderSections puts it (bandTop + AHeaderH div 2) }
+  cy := HeaderTopPx + GroupBandHeightPx + AHeaderH div 2;
   Result := Rect(cx - ScaleI(7), cy - ScaleI(7), cx + ScaleI(7), cy + ScaleI(7));
 end;
 
@@ -9395,7 +9483,7 @@ begin
   imgList := HeaderImageList;
 
   { 列头带**在分组带之下**。没有分组时 bandTop = 0,与从前逐像素一致。 }
-  bandTop := GroupBandHeightPx;
+  bandTop := HeaderTopPx + GroupBandHeightPx;     { #345: below the grouping panel }
 
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
@@ -9649,12 +9737,16 @@ end;
 
 procedure TTyCustomGrid.RenderChrome(P: TTyPainter; const M: TTyGridMetrics);
 var
-  headerH, indW, bandH, ind0, ind1, ruleW: Integer;
+  headerH, indW, bandH, ind0, ind1, ruleW, topH: Integer;
   fixR, shown: TRect;
 begin
-  headerH := 0;
+  { #345: the band above the header stack (the grouping panel) first; headerH is where the
+    header stack ends, measured from the top of the control }
+  topH := HeaderTopPx;
+  if topH > 0 then RenderTopBand(P, M);
+  headerH := topH;
   if hoVisible in FHeader.Options then
-    headerH := HeaderHeightPx + GroupBandHeightPx;
+    headerH := topH + HeaderHeightPx + GroupBandHeightPx;
   { 行头槽与固定列区要从**整条表头区之下**开始 —— 筛选行也在表头这一侧,
     不减掉它的话行头槽会从筛选行底下钻上来。 }
   bandH := headerH + FilterRowHeightPx;
@@ -9685,10 +9777,10 @@ begin
     whole still costs half of what it costs shown: with twelve columns that was most of the
     time a paint of one cell took, and of the strip a scroll uncovers. Everything the header
     draws lies inside this rectangle, so leaving it out changes no pixel. }
-  if (headerH > 0)
-     and IntersectRect(shown, P.Dev(Rect(0, 0, M.ClientW, headerH)), P.Bitmap.ClipRect) then
+  if (headerH > topH)
+     and IntersectRect(shown, P.Dev(Rect(0, topH, M.ClientW, headerH)), P.Bitmap.ClipRect) then
   begin
-    FillRegion(P, Rect(0, 0, M.ClientW, headerH), 'TyGridHeader');
+    FillRegion(P, Rect(0, topH, M.ClientW, headerH), 'TyGridHeader');
     { 分组带先画(在上),列头带画在它下面。 }
     RenderHeaderGroups(P, M);
     RenderHeaderSections(P, M, HeaderHeightPx);
@@ -10205,7 +10297,7 @@ begin
       lastCol := FHeader.Columns.Count - 1;
     if not ColumnSpanX(g.FirstCol, lastCol, l, r0) then Continue;
 
-    rc := Rect(l, g.Level * lvlH, r0, (g.Level + 1) * lvlH);
+    rc := Rect(l, HeaderTopPx + g.Level * lvlH, r0, HeaderTopPx + (g.Level + 1) * lvlH);   { #345 }
     if tpBackground in secS.Present then
       P.FillBackground(rc, secS.Background, 0);
     if g.Text <> '' then
@@ -10215,12 +10307,12 @@ begin
     if rc.Right - 1 < M.ClientW then
       P.DrawRule(rc.Right - 1, rc.Top, rc.Right - 1, rc.Bottom, line);
     { 级与级之间也要有分隔,否则两级看起来是一整块。 }
-    if rc.Bottom < h then
+    if rc.Bottom < HeaderTopPx + h then
       P.DrawRule(rc.Left, rc.Bottom - 1, rc.Right, rc.Bottom - 1, line);
   end;
 
   { 分组带与列头带之间的横分隔线。 }
-  P.DrawRule(0, h - 1, M.ClientW, h - 1, line);
+  P.DrawRule(0, HeaderTopPx + h - 1, M.ClientW, HeaderTopPx + h - 1, line);
 end;
 
 procedure TTyCustomGrid.RenderCellBorders(P: TTyPainter; const M: TTyGridMetrics);
@@ -10662,6 +10754,9 @@ begin
   end
   else
     SetLength(Result.HeaderBands, 0);
+  { #345: the grouping panel is the band above them all }
+  if HeaderTopPx > 0 then
+    Insert(HeaderTopPx, Result.HeaderBands, 0);
   Result.ScrollX := FScrollX;
   Result.ScrollY := FScrollY;
 end;
@@ -10967,6 +11062,10 @@ begin
   FGroupFooters := gfWhenExpanded;      { #349 }
   FGroupToggle := gtButton;     { #346 }
   FFocusGroupHint := -1;
+  FPanelDragCol := -1;          { #345 }
+  FPanelDropIndex := -1;
+  FChipPress := -1;
+  FChipHover := -1;
   FCaptionGroup := -1;
   FFilterAllValues := TStringList.Create;
   FFilterChecked := TStringList.Create;
@@ -11095,6 +11194,7 @@ begin
   FAggregates.Free;
   FCollapsed.Free;
   FOpenedGroups.Free;
+  FHeaderMenu.Free;    { #345 }
   FAttrs.Free;
   FFilterAllValues.Free;   // 列值筛选的两张表,构造里建了,这里原先漏了(#16)
   FFilterChecked.Free;
@@ -11303,6 +11403,7 @@ begin
     Result.DropDownWidth := c.DropDownWidth;
     Result.GroupIndex := c.GroupIndex;           { #343 }
     Result.GroupDirection := c.GroupDirection;
+    Result.NotGroupable := not c.Groupable;      { #345 }
   end;
 
   { 那一列上的旁挂状态也是它身份的一部分 —— 列回来了而筛选没回来,
@@ -11366,6 +11467,7 @@ begin
     { #343: the column comes back at the level it was grouped at (its setter regroups) }
     c.GroupDirection := ASnap.GroupDirection;
     c.GroupIndex := ASnap.GroupIndex;
+    c.Groupable := not ASnap.NotGroupable;       { #345 }
   end;
 
   k := IntToStr(ACol);
@@ -12428,7 +12530,23 @@ begin
   FSortArmedCol := -1;
   FPressOnToggle := False;
   FPressOnGroup := False;
+  FPanelDragCol := -1;
   if not IsEnabled then Exit;
+
+  { #345: a press in the grouping panel: on a chip it may be a click (flip its direction) or
+    the start of a drag (re-level, or out to ungroup) -- MouseMove / MouseUp tell }
+  if FShowGroupPanel and (Y >= 0) and (Y < HeaderTopPx) then
+  begin
+    if Button = mbLeft then
+    begin
+      FChipPress := GroupChipAt(X, Y);
+      FChipPressX := X;
+      FChipPressY := Y;
+      FChipDragging := False;
+      if FChipPress >= 0 then Invalidate;
+    end;
+    Exit;
+  end;
 
   { 填充柄优先于一切:它压在选区右下角那一格上,不先判它就会被当成
     "在那一格上按下"而重置选区。 }
@@ -12448,6 +12566,8 @@ begin
     if (hit.Part = ghpHeader) and (hit.Col >= 0) then
     begin
       if Assigned(OnHeaderRightClick) then OnHeaderRightClick(Self, hit.Col);
+      { #345: with the grouping panel shown and no menu of the grid's own, its header menu }
+      if FShowGroupPanel and (PopupMenu = nil) then ShowHeaderMenu(hit.Col, X, Y);
     end
     else if hit.Part = ghpCell then
     begin
@@ -12507,6 +12627,11 @@ begin
     ShowColumnFilterDropDown(hit.Col);
     Exit;
   end;
+  { #345: a header pressed while the grouping panel is shown may be dragged into it }
+  if (hit.Part = ghpHeader) and (hit.Col >= 0) and FShowGroupPanel
+     and (FPressedHeaderCol >= 0) and (GridColumn(hit.Col) <> nil)
+     and GridColumn(hit.Col).Groupable then
+    FPanelDragCol := hit.Col;
   if (hit.Part = ghpHeader) and (hit.Col >= 0)
      and (hoHeaderClickAutoSort in Header.Options)
      and (coAllowClick in TTyColumn(Header.Columns.Items[hit.Col]).Options) then   { #155 }
@@ -12592,13 +12717,56 @@ end;
 procedure TTyCustomStringGrid.MouseUp(Button: TMouseButton; Shift: TShiftState;
   X, Y: Integer);
 var
-  bc, br, sc: Integer;
+  bc, br, sc, lvl: Integer;
   hit: TTyGridHit;
+  gcols: TTyIntArray;
+  gc: TTyGridColumn;
 begin
   if FGestureRefused then
   begin
     FGestureRefused := False;   { the release of a refused press ends nothing it never began }
     Exit;
+  end;
+  { #345: a chip let go of: a click flips its direction; dragged, it goes where it was
+    dropped in the panel, or out of the grouping when dropped outside it }
+  if FChipPress >= 0 then
+  begin
+    lvl := FChipPress;
+    FChipPress := -1;
+    gcols := GroupColumns;
+    if (Button = mbLeft) and (lvl <= High(gcols)) then
+      if not FChipDragging then
+      begin
+        gc := GridColumn(gcols[lvl]);
+        if gc <> nil then
+          if gc.GroupDirection = sdAscending then gc.GroupDirection := sdDescending
+          else gc.GroupDirection := sdAscending;
+      end
+      else if (Y >= 0) and (Y < HeaderTopPx) and (X >= 0) and (X < ClientWidth) then
+        PlaceGroupColumn(gcols[lvl], GroupPanelDropIndex(X))
+      else
+        PlaceGroupColumn(gcols[lvl], -1);
+    FChipDragging := False;
+    FPanelDropIndex := -1;
+    Invalidate;
+    inherited MouseUp(Button, Shift, X, Y);
+    Exit;
+  end;
+  { #345: a header dropped into the grouping panel groups by its column there }
+  if FPanelDragCol >= 0 then
+  begin
+    lvl := FPanelDragCol;
+    FPanelDragCol := -1;
+    if (Button = mbLeft) and (FPanelDropIndex >= 0) and (Y >= 0) and (Y < HeaderTopPx) then
+    begin
+      FSortArmedCol := -1;
+      PlaceGroupColumn(lvl, FPanelDropIndex);
+    end;
+    if FPanelDropIndex >= 0 then
+    begin
+      FPanelDropIndex := -1;
+      Invalidate;
+    end;
   end;
   { 松开才真正填 —— 拖的过程里只记目标。 }
   if FFillDragging then
@@ -14114,7 +14282,7 @@ begin
   { HeaderHeightPx, the one source for the band's height: the raw Header.Height is only
     its floor -- density and an auto-height caption raise it -- and the filter row is
     PAINTED below the band as it really is. }
-  bandTop := HeaderHeightPx + GroupBandHeightPx;
+  bandTop := HeaderTopPx + HeaderHeightPx + GroupBandHeightPx;     { #345 }
   h := FilterRowHeightPx;
   l := ColumnLeftPx(ACol);
   w := ColumnWidthPx(ACol);
@@ -15156,8 +15324,47 @@ procedure TTyCustomStringGrid.MouseMove(Shift: TShiftState; X, Y: Integer);
 var
   hit: TTyGridHit;
   txt, cmt: string;
+  h: Integer;
 begin
   if FGestureRefused and (ssLeft in Shift) then Exit;   { the refused press is still held }
+  { #345: a chip held: past 4 px it is dragged -- the marker shows where it would go, none
+    outside the panel (it would ungroup) }
+  if FChipPress >= 0 then
+  begin
+    if not FChipDragging and ((Abs(X - FChipPressX) >= ScaleI(4))
+       or (Abs(Y - FChipPressY) >= ScaleI(4))) then
+      FChipDragging := True;
+    if FChipDragging then
+    begin
+      if (Y >= 0) and (Y < HeaderTopPx) then FPanelDropIndex := GroupPanelDropIndex(X)
+      else FPanelDropIndex := -1;
+      Invalidate;
+    end;
+    Exit;
+  end;
+  { #345: a header dragged up into the panel: the marker, and no column reordering meanwhile }
+  if (FPanelDragCol >= 0) and (ssLeft in Shift) then
+    if (Y >= 0) and (Y < HeaderTopPx) then
+    begin
+      FPanelDropIndex := GroupPanelDropIndex(X);
+      FHeaderDragMoved := True;     { a drag, not a click: no sort when it is let go }
+      Invalidate;
+      Exit;
+    end
+    else if FPanelDropIndex >= 0 then
+    begin
+      FPanelDropIndex := -1;
+      Invalidate;
+    end;
+  if FShowGroupPanel then
+  begin
+    h := GroupChipAt(X, Y);
+    if h <> FChipHover then
+    begin
+      FChipHover := h;
+      Invalidate;
+    end;
+  end;
   inherited MouseMove(Shift, X, Y);
   if not IsEnabled then Exit;
 
@@ -16407,8 +16614,8 @@ begin
   { 锚在该列列头上。 }
   l := ColumnLeftPx(ACol);
   w := ColumnWidthPx(ACol);
-  scr.TopLeft := ClientToScreen(Point(l, 0));
-  scr.BottomRight := ClientToScreen(Point(l + w, HeaderHeightPx));
+  scr.TopLeft := ClientToScreen(Point(l, HeaderTopPx));     { #345: below the panel }
+  scr.BottomRight := ClientToScreen(Point(l + w, HeaderTopPx + HeaderHeightPx));
   FFilterPopup.ShowAt(scr);
 end;
 
@@ -17789,6 +17996,269 @@ begin
     if k < 0 then FOpenedGroups.Add(APath);
   end
   else if k >= 0 then FOpenedGroups.Delete(k);
+end;
+
+{ ---- #345: the grouping panel and the header menu ------------------------- }
+
+procedure TTyCustomStringGrid.SetShowGroupPanel(AValue: Boolean);
+begin
+  if FShowGroupPanel = AValue then Exit;
+  FShowGroupPanel := AValue;
+  FPanelDropIndex := -1;
+  FChipPress := -1;
+  InvalidateRowMetrics;
+  UpdateScrollBars;     { the frozen band grew or shrank }
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.HeaderTopPx: Integer;
+begin
+  if FShowGroupPanel then
+    Result := ScaleI(StyleMetric('--grid-group-panel-height', 36))
+  else
+    Result := 0;
+end;
+
+function TTyCustomStringGrid.GroupPanelChipText(ALevel: Integer): string;
+var
+  gcols: TTyIntArray;
+begin
+  Result := '';
+  gcols := GroupColumns;
+  if (ALevel < 0) or (ALevel > High(gcols)) then Exit;
+  Result := TTyColumn(Header.Columns.Items[gcols[ALevel]]).Text;
+  if Result = '' then Result := IntToStr(gcols[ALevel] + 1);
+end;
+
+function TTyCustomStringGrid.GroupChipRect(ALevel: Integer): TRect;
+var
+  gcols: TTyIntArray;
+  i, x, w, h, m, ppi: Integer;
+  cS: TTyStyleSet;
+begin
+  Result := Rect(0, 0, 0, 0);
+  h := HeaderTopPx;
+  if h <= 0 then Exit;
+  gcols := GroupColumns;
+  if (ALevel < 0) or (ALevel > High(gcols)) then Exit;
+  cS := GridPart('TyGridGroupChip', []);
+  ppi := Font.PixelsPerInch;
+  if ppi <= 0 then ppi := 96;
+  m := ScaleI(6);
+  { reading space: from the start, padding, caption, a gap, the arrow, padding; chips 6 px
+    apart. Reflected once. }
+  x := ScaleI(8);
+  for i := 0 to ALevel do
+  begin
+    w := ScaleI(8) + TyMeasureRenderedTextWidth(GroupPanelChipText(i), cS.FontName,
+      ResolveFontSize(cS), cS.FontWeight, ppi) + ScaleI(6) + ScaleI(10) + ScaleI(8);
+    if i = ALevel then
+      Result := ToScreenRect(Rect(x, m, x + w, h - m))
+    else
+      Inc(x, w + ScaleI(6));
+  end;
+end;
+
+function TTyCustomStringGrid.GroupChipAt(X, Y: Integer): Integer;
+var
+  i: Integer;
+begin
+  Result := -1;
+  if (Y < 0) or (Y >= HeaderTopPx) then Exit;
+  for i := 0 to High(GroupColumns) do
+    if PtInRect(GroupChipRect(i), Point(X, Y)) then Exit(i);
+end;
+
+function TTyCustomStringGrid.GroupPanelDropIndex(X: Integer): Integer;
+var
+  i, n, rx: Integer;
+  r: TRect;
+begin
+  n := Length(GroupColumns);
+  rx := ToReadingX(X);
+  for i := 0 to n - 1 do
+  begin
+    r := ToReadingRect(GroupChipRect(i));
+    if rx < (r.Left + r.Right) div 2 then Exit(i);
+  end;
+  Result := n;
+end;
+
+function TTyCustomStringGrid.GroupPanelMarkerX(AIndex: Integer): Integer;
+var
+  n, rx: Integer;
+begin
+  n := Length(GroupColumns);
+  if n = 0 then
+    rx := ScaleI(8)
+  else if AIndex < n then
+    rx := ToReadingRect(GroupChipRect(AIndex)).Left - ScaleI(3)
+  else
+    rx := ToReadingRect(GroupChipRect(n - 1)).Right + ScaleI(3);
+  Result := ToReadingX(rx);       { the reflection is its own inverse }
+end;
+
+procedure TTyCustomStringGrid.RenderTopBand(P: TTyPainter; const M: TTyGridMetrics);
+var
+  band, r, rr, tr, ar: TRect;
+  pS, cS: TTyStyleSet;
+  st: TTyStateSet;
+  ink: TTyColor;
+  i, n, x, mid, bw, rad: Integer;
+  line: TBGRAPixel;
+  fill: TTyFill;
+  c: TTyGridColumn;
+begin
+  band := Rect(0, 0, M.ClientW, HeaderTopPx);
+  if band.Bottom <= 0 then Exit;
+  pS := GridPart('TyGridGroupPanel', CurrentStates);
+  if tpBackground in pS.Present then P.FillBackground(band, pS.Background, 0);
+  if tpBorderColor in pS.Present then
+  begin
+    line := TyColorToBGRA(pS.BorderColor);
+    PutRule(P, Rect(0, band.Bottom - ScaleI(1), M.ClientW, band.Bottom), True, line, 0, 0, 0);
+  end;
+  n := Length(GroupColumns);
+  if n = 0 then
+  begin
+    { the hint, from the reading start }
+    if tpTextColor in pS.Present then ink := pS.TextColor else ink := CurrentStyle.TextColor;
+    tr := ToScreenRect(Rect(ScaleI(10), 0, M.ClientW - ScaleI(10), band.Bottom));
+    P.DrawText(tr, rsGridGroupPanelHint, pS.FontName, ResolveFontSize(pS), pS.FontWeight,
+      ink, taLeftJustify, tlCenter, True);
+  end;
+  for i := 0 to n - 1 do
+  begin
+    st := [];
+    if i = FChipHover then Include(st, tysHover);
+    if i = FChipPress then Include(st, tysActive);
+    cS := GridPart('TyGridGroupChip', st);
+    r := GroupChipRect(i);
+    rad := ScaleI(cS.BorderRadius);
+    if tpBackground in cS.Present then P.FillBackground(r, cS.Background, rad);
+    bw := cS.BorderWidth;
+    if bw < 1 then bw := 1;
+    if tpBorderColor in cS.Present then P.StrokeBorder(r, rad, ScaleI(bw), cS.BorderColor);
+    if tpTextColor in cS.Present then ink := cS.TextColor else ink := CurrentStyle.TextColor;
+    rr := ToReadingRect(r);
+    tr := ToScreenRect(Rect(rr.Left + ScaleI(8), rr.Top, rr.Right - ScaleI(8 + 10 + 6), rr.Bottom));
+    P.DrawText(tr, GroupPanelChipText(i), cS.FontName, ResolveFontSize(cS), cS.FontWeight,
+      ink, taLeftJustify, tlCenter, True);
+    mid := (rr.Top + rr.Bottom) div 2;
+    ar := ToScreenRect(Rect(rr.Right - ScaleI(8 + 10), mid - ScaleI(4), rr.Right - ScaleI(8),
+      mid + ScaleI(4)));
+    c := GridColumn(GroupColumns[i]);
+    DrawSortMark(P, ar, (c = nil) or (c.GroupDirection = sdAscending), ink);
+  end;
+  { where a drop would land }
+  if FPanelDropIndex >= 0 then
+  begin
+    x := GroupPanelMarkerX(FPanelDropIndex);
+    fill := Default(TTyFill);
+    fill.Kind := tfkSolid;
+    fill.Color := StyleColor('--grid-group-panel-marker-color', CurrentStyle.TextColor);
+    P.FillBackground(Rect(x - ScaleI(1), ScaleI(4), x + ScaleI(1), band.Bottom - ScaleI(4)),
+      fill, 0);
+  end;
+end;
+
+procedure TTyCustomStringGrid.RegroupAs(const ACols: TTyIntArray);
+var
+  a: array of Integer;
+  i: Integer;
+begin
+  SetLength(a, Length(ACols));
+  for i := 0 to High(ACols) do a[i] := ACols[i];
+  GroupByColumns(a);
+end;
+
+procedure TTyCustomStringGrid.PlaceGroupColumn(ACol, AIndex: Integer);
+var
+  gcols, res: TTyIntArray;
+  i, n, at: Integer;
+begin
+  gcols := GroupColumns;
+  { the column comes out of the list first; an index past where it stood moves down one }
+  at := AIndex;
+  n := 0;
+  SetLength(res, Length(gcols) + 1);
+  for i := 0 to High(gcols) do
+    if gcols[i] = ACol then
+    begin
+      if (at >= 0) and (i < at) then Dec(at);
+    end
+    else
+    begin
+      res[n] := gcols[i];
+      Inc(n);
+    end;
+  SetLength(res, n);
+  if at >= 0 then
+  begin
+    if at > n then at := n;
+    Insert(ACol, res, at);
+  end;
+  RegroupAs(res);
+end;
+
+function TTyCustomStringGrid.HeaderMenuFor(ACol: Integer): TComponent;
+var
+  menu: TTyPopupMenu;
+  c: TTyGridColumn;
+
+  procedure AddItem(const ACaption: string; ATag: Integer; AEnabled: Boolean);
+  var
+    it: TMenuItem;
+  begin
+    it := TMenuItem.Create(menu);
+    it.Caption := ACaption;
+    it.Tag := ATag;
+    it.Enabled := AEnabled;
+    it.OnClick := @HeaderMenuClick;
+    menu.Items.Add(it);
+  end;
+
+begin
+  if FHeaderMenu = nil then
+  begin
+    FHeaderMenu := TTyPopupMenu.Create(nil);
+    TTyPopupMenu(FHeaderMenu).Controller := Controller;
+  end;
+  menu := TTyPopupMenu(FHeaderMenu);
+  menu.Items.Clear;
+  menu.Tag := ACol;
+  c := GridColumn(ACol);
+  { Tag: 1 group by, 2 ungroup, 3 expand all, 4 collapse all }
+  if (c <> nil) and c.Groupable and not IsGroupColumn(ACol) then
+    AddItem(rsGridMenuGroupBy, 1, True);
+  AddItem(rsGridMenuUngroup, 2, IsGroupColumn(ACol));
+  AddItem(rsGridMenuExpandAll, 3, GetGroupCol >= 0);
+  AddItem(rsGridMenuCollapseAll, 4, GetGroupCol >= 0);
+  Result := menu;
+end;
+
+procedure TTyCustomStringGrid.HeaderMenuClick(Sender: TObject);
+var
+  hc: Integer;
+begin
+  if (FHeaderMenu = nil) or not (Sender is TMenuItem) then Exit;
+  hc := TTyPopupMenu(FHeaderMenu).Tag;
+  case TMenuItem(Sender).Tag of
+    1: PlaceGroupColumn(hc, Length(GroupColumns));       { the innermost level }
+    2: PlaceGroupColumn(hc, -1);
+    3: ExpandAllGroups;
+    4: CollapseAllGroups;
+  end;
+end;
+
+procedure TTyCustomStringGrid.ShowHeaderMenu(ACol, X, Y: Integer);
+var
+  pt: TPoint;
+begin
+  HeaderMenuFor(ACol);
+  if not HandleAllocated then Exit;      { nothing to show it from (headless) }
+  pt := ClientToScreen(Point(X, Y));
+  TTyPopupMenu(FHeaderMenu).PopUp(pt.X, pt.Y);
 end;
 
 function TTyCustomStringGrid.GroupIndexOfPath(const APath: string; AHint: Integer): Integer;

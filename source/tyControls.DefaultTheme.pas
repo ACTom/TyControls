@@ -137,6 +137,15 @@ begin
     '  --grid-group-footer-bg:         alpha(var(--on-surface), 0.03);' + LineEnding +
     '  --grid-group-footer-color:      var(--on-surface);' + LineEnding +
     '  --grid-group-footer-rule-color: var(--border);' + LineEnding +
+    '  /* #345: the grouping panel above the column headers and its chips */' + LineEnding +
+    '  --grid-group-panel-bg:          var(--surface-chrome);' + LineEnding +
+    '  --grid-group-panel-color:       var(--muted);' + LineEnding +
+    '  --grid-group-panel-marker-color: var(--accent);' + LineEnding +
+    '  --grid-group-chip-bg:           var(--surface);' + LineEnding +
+    '  --grid-group-chip-color:        var(--on-surface);' + LineEnding +
+    '  --grid-group-chip-border:       var(--border);' + LineEnding +
+    '  --grid-group-chip-hover-bg:     var(--surface-hover);' + LineEnding +
+    '  --grid-group-chip-active-bg:    var(--surface-active);' + LineEnding +
     '  --scroll-handle:    var(--border);          /* resting scroll thumb/handle */' + LineEnding +
     '  --input-border-hover: var(--border-hover);  /* neutral inputs hover border */' + LineEnding +
     '  /* on-* declared here but WIRED only in the §3 bug-fix commit */' + LineEnding +
@@ -352,6 +361,7 @@ begin
     '  --grid-group-footer-rule-width: 1px;' + LineEnding +
     '  --grid-group-font-weight: 600;' + LineEnding +
     '  --grid-group-indent: 14px;' + LineEnding +
+    '  --grid-group-panel-height: 36px;' + LineEnding +
     '  --grid-header-bevel: none;' + LineEnding +
     '  --grid-header-padding-end: 4px;' + LineEnding +
     '  --grid-header-padding-start: 6px;' + LineEnding +
@@ -1244,6 +1254,12 @@ begin
     '/* A group''s footer row (GroupFooters, #274): its subtotals under their columns, with a' + LineEnding +
     '   hairline along its top (--grid-group-footer-rule-color / -width, like the summary band''s). */' + LineEnding +
     'TyGridGroupFooter { background: var(--grid-group-footer-bg); color: var(--grid-group-footer-color); }' + LineEnding +
+    '/* #345: the grouping panel (ShowGroupPanel) -- its band with a rule along its foot and the' + LineEnding +
+    '   hint''s ink, and one chip per grouped column; :active is the chip being pressed or dragged. */' + LineEnding +
+    'TyGridGroupPanel { background: var(--grid-group-panel-bg); color: var(--grid-group-panel-color); border-color: var(--border); }' + LineEnding +
+    'TyGridGroupChip  { background: var(--grid-group-chip-bg); color: var(--grid-group-chip-color); border-color: var(--grid-group-chip-border); border-width: 1px; border-radius: var(--radius-sm); }' + LineEnding +
+    'TyGridGroupChip:hover  { background: var(--grid-group-chip-hover-bg); }' + LineEnding +
+    'TyGridGroupChip:active { background: var(--grid-group-chip-active-bg); }' + LineEnding +
     '/* 格线与选区。格线单独成键,皮肤想去掉格子只需把它设成透明。 */' + LineEnding +
     'TyGridLine      { background: var(--grid-line-color); }' + LineEnding +
     '/* 单元格图形。各自成键,不借复选框/进度条的键 —— 借来的键在外观层够不着,' + LineEnding +

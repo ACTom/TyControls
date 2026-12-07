@@ -412,6 +412,11 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--grid-group-indent` | 长度 | `14px` | 每级分组的缩进。 |
 | `--grid-group-footer-bg`、`--grid-group-footer-color` | 颜色或 `none` | `--on-surface` 的 3% 淡色、`--on-surface` | 组尾行(`GroupFooters`)。规则:`TyGridGroupFooter`。`classic`、`xp` 不铺底色。 |
 | `--grid-group-footer-rule-color`、`--grid-group-footer-rule-width` | 颜色、长度 | `--border`、`1px` | 组尾行顶上的线。`0` 去掉。 |
+| `--grid-group-panel-height` | 长度 | `36px` | 分组面板(`ShowGroupPanel`)的高度。 |
+| `--grid-group-panel-bg`、`--grid-group-panel-color` | 颜色 | `--surface-chrome`、`--muted` | 分组面板的底色、提示文字色。规则:`TyGridGroupPanel`(`border-color` 是底边线)。 |
+| `--grid-group-panel-marker-color` | 颜色 | `--accent` | 拖进面板时标出落点的竖线。 |
+| `--grid-group-chip-bg`、`--grid-group-chip-color`、`--grid-group-chip-border` | 颜色 | `--surface`、`--on-surface`、`--border` | 面板里的标签。规则:`TyGridGroupChip`。 |
+| `--grid-group-chip-hover-bg`、`--grid-group-chip-active-bg` | 颜色 | `--surface-hover`、`--surface-active` | 标签悬停 / 按住或拖动时(`:hover`、`:active`)。 |
 | `--grid-footer-bg`、`--grid-footer-color` | 颜色或 `none` | `none`、`--on-surface` | 汇总行。 |
 | `--grid-footer-rule-color`、`--grid-footer-rule-width` | 颜色、长度 | `--border`、`1px` | 汇总行上方的线。`0` 去掉。 |
 
@@ -1497,8 +1502,10 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyGridHeaderSection` | 一个列头单元格 | `:hover` `:selected` `:active` |
 | `TyGridHeaderGroup` | 分组表头带(横跨若干列的上层标题) | — |
 | `TyGridFilterRow` | 内嵌筛选行(底色跟表面走、边框跟输入框走,以示"这里能打字") | — |
-| `TyGridGroupRow` | 分组带。内置 `background: none` **是刻意的**当前观感;想要 chrome 底色自行声明 | — |
-| `TyGridGroupFooter` | 组尾行(`GroupFooters`),内置 `background: none` | — |
+| `TyGridGroupRow` | 分组行。4.0 起内置一层淡底色和半粗标题(`--grid-group-bg`、`--grid-group-font-weight`) | — |
+| `TyGridGroupFooter` | 组尾行(`GroupFooters`),4.0 起内置更淡的底色 | — |
+| `TyGridGroupPanel` | 分组面板(`ShowGroupPanel`):底色、提示文字色、底边线色 | — |
+| `TyGridGroupChip` | 分组面板里的标签 | `:hover`、`:active`(按住或拖着) |
 | `TyGridSummaryRow` | 汇总/页脚带。**刻意没有 `border-color`** —— `RenderFooter` 不读,写了是死属性 | — |
 | `TyGridLine` | 格线,只读 `background`;设成透明即可去掉格子 | — |
 | `TyGridCheckBox` | 勾选框单元格 | `:selected` |

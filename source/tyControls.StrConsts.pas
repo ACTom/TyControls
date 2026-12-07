@@ -329,6 +329,12 @@ resourcestring
   rsGridCountFilledPrefix   = 'Filled ';
   { #277: the caption of the group of rows whose grouped cell is empty. }
   rsGridGroupBlank  = '(blank)';
+  { #345: the grouping panel's hint while nothing is grouped, and the header menu. }
+  rsGridGroupPanelHint = 'Drag a column header here to group by that column';
+  rsGridMenuGroupBy     = 'Group by this column';
+  rsGridMenuUngroup     = 'Ungroup';
+  rsGridMenuExpandAll   = 'Expand all groups';
+  rsGridMenuCollapseAll = 'Collapse all groups';
   rsGridPickColor   = 'Select colour';
   { 勾选框判真时额外认的**本地化**词(中文 .po 里是 '是')。内建的 1/true/yes/y
     永远认,不受它影响。

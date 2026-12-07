@@ -266,6 +266,8 @@ TyGridLine                  格线(读 background)
 TyGridSelectionFrame        选区外框 + 填充柄(color: 是柄的描边色)
 TyGridGroupRow              分组行的底色与文字色(折叠三角也用这个文字色)
 TyGridGroupFooter           组尾行(GroupFooters)的底色与文字色
+TyGridGroupPanel            分组面板(ShowGroupPanel)的底色、提示文字色、底边线色
+TyGridGroupChip             分组面板里的标签(:hover;按住或拖着时 :active)
 TyGridSummaryRow            汇总带的文字色与字体(带底走 FillRegion 的同一个键)
 TyGridCheckBox              勾选框单元格(:selected = 已勾选)
 TyGridProgress / TyGridProgressFill   进度条单元格的槽与填充
@@ -733,6 +735,25 @@ end;
 
 - 没分组的表格没有组:`GroupCount` 是 0,`GroupFooterText` 返回空串。
 
+### 分组面板
+
+`ShowGroupPanel := True` 在列头上方加一条带,终端用户自己就能分组:
+
+- 带里按层级顺序列出分组列,每列一个标签:列标题加一个表示方向的箭头。没有分组时显示一句提示
+  (资源串 `rsGridGroupPanelHint`,可翻译)。
+- 把列头拖进带里,就按这一列分组;放在哪两个标签之间,它就是那一级(拖的时候有一条竖线标出落点)。
+  横着在列头上拖照旧是换列序。
+- 在带里拖动标签换级;拖出带外取消按它分组;单击标签切换这一级的方向(`GroupDirection`)。
+- 表格自己没有 `PopupMenu` 时,右击列头弹出菜单:按此列分组 / 取消分组 / 全部展开 / 全部折叠(可翻译)。
+  `OnHeaderRightClick` 照旧先发。
+- 列的 `Groupable := False` 不让这一列拖进带里,菜单里也没有「按此列分组」;代码照样能按它分组。
+- 带的高度是令牌 `--grid-group-panel-height`(36px),在上冻结带里,列头、筛选行、固定行都在它下面。
+  RTL 下标签从右往左排。
+- 主题键 `TyGridGroupPanel`(带的底色、提示文字色、底边线色)和 `TyGridGroupChip`(标签;`:hover`、按住或拖着时
+  `:active`),令牌 `--grid-group-panel-bg`、`--grid-group-panel-color`、`--grid-group-panel-marker-color`、
+  `--grid-group-chip-bg`、`--grid-group-chip-color`、`--grid-group-chip-border`、`--grid-group-chip-hover-bg`、
+  `--grid-group-chip-active-bg`。
+
 ### 分组行的标题
 
 `GroupRowFormat` 是 `Format` 的格式串,有四个参数:
@@ -820,6 +841,8 @@ end;
 | `OnFocusedGroupChange` | `TNotifyEvent` | | `FocusedGroup` 变了 |
 | 列的 `GroupIndex` | `Integer` | `-1` | 按这一列分组的层级,-1 不分组 |
 | 列的 `GroupDirection` | `sdAscending` / `sdDescending` | `sdAscending` | 这一级各组的顺序 |
+| 列的 `Groupable` | `Boolean` | `True` | 用户能不能从分组面板、列头菜单按这一列分组 |
+| `ShowGroupPanel` | `Boolean` | `False` | 列头上方的分组面板 |
 | 列的 `Aggregate` | `TTyGridAggregate` | `gagNone` | 这一列的汇总方式 |
 | 列的 `AggregateFormat` | `string` | 空 | 汇总文字的 `FormatFloat` 格式串 |
 | `OnGetGroupKey` | `(Sender: TObject; ACol, ARow: Integer; var AKey: string)` | | 分组键 |
