@@ -127,14 +127,25 @@ begin
     '  --grid-indicator-active-color:  var(--on-surface);' + LineEnding +
     '  --grid-filter-bg:               var(--surface);' + LineEnding +
     '  --grid-filter-color:            var(--on-surface);' + LineEnding +
-    '  --grid-group-bg:                none;' + LineEnding +
+    '  /* #349: a group row stands out from the data rows -- a light tint of the text colour (so' + LineEnding +
+    '     dark mode tints the other way), a semibold caption; a footer row a fainter tint. */' + LineEnding +
+    '  --grid-group-bg:                alpha(var(--on-surface), 0.06);' + LineEnding +
     '  --grid-group-color:             var(--on-surface);' + LineEnding +
     '  --grid-footer-bg:               none;' + LineEnding +
     '  --grid-footer-color:            var(--on-surface);' + LineEnding +
     '  --grid-footer-rule-color:       var(--border);' + LineEnding +
-    '  --grid-group-footer-bg:         none;' + LineEnding +
+    '  --grid-group-footer-bg:         alpha(var(--on-surface), 0.03);' + LineEnding +
     '  --grid-group-footer-color:      var(--on-surface);' + LineEnding +
     '  --grid-group-footer-rule-color: var(--border);' + LineEnding +
+    '  /* #345: the grouping panel above the column headers and its chips */' + LineEnding +
+    '  --grid-group-panel-bg:          var(--surface-chrome);' + LineEnding +
+    '  --grid-group-panel-color:       var(--muted);' + LineEnding +
+    '  --grid-group-panel-marker-color: var(--accent);' + LineEnding +
+    '  --grid-group-chip-bg:           var(--surface);' + LineEnding +
+    '  --grid-group-chip-color:        var(--on-surface);' + LineEnding +
+    '  --grid-group-chip-border:       var(--border);' + LineEnding +
+    '  --grid-group-chip-hover-bg:     var(--surface-hover);' + LineEnding +
+    '  --grid-group-chip-active-bg:    var(--surface-active);' + LineEnding +
     '  --scroll-handle:    var(--border);          /* resting scroll thumb/handle */' + LineEnding +
     '  --input-border-hover: var(--border-hover);  /* neutral inputs hover border */' + LineEnding +
     '  /* on-* declared here but WIRED only in the §3 bug-fix commit */' + LineEnding +
@@ -348,7 +359,9 @@ begin
     '  --grid-frozen-line-width: 1px;' + LineEnding +
     '  --grid-frozen-shadow-size: 0px;' + LineEnding +
     '  --grid-group-footer-rule-width: 1px;' + LineEnding +
+    '  --grid-group-font-weight: 600;' + LineEnding +
     '  --grid-group-indent: 14px;' + LineEnding +
+    '  --grid-group-panel-height: 36px;' + LineEnding +
     '  --grid-header-bevel: none;' + LineEnding +
     '  --grid-header-padding-end: 4px;' + LineEnding +
     '  --grid-header-padding-start: 6px;' + LineEnding +
@@ -1238,12 +1251,20 @@ begin
     '   Font is left undeclared on purpose (same as TyGridCell) so the bands keep following the' + LineEnding +
     '   grid''s own font; both keys DO read font-name/-size/-weight if a skin declares them.' + LineEnding +
     '   TyGridSummaryRow deliberately has no border-color: RenderFooter never reads one, so a' + LineEnding +
-    '   declaration here would be dead. A footer hairline needs a code change first. */' + LineEnding +
-    'TyGridGroupRow   { background: var(--grid-group-bg); color: var(--grid-group-color); }' + LineEnding +
+    '   declaration here would be dead. A footer hairline needs a code change first.' + LineEnding +
+    '   #349 (4.0): the group row does take a look of its own now -- --grid-group-bg tints it and' + LineEnding +
+    '   --grid-group-font-weight makes its caption semibold; the summary band stays as it was. */' + LineEnding +
+    'TyGridGroupRow   { background: var(--grid-group-bg); color: var(--grid-group-color); font-weight: var(--grid-group-font-weight); }' + LineEnding +
     'TyGridSummaryRow { background: var(--grid-footer-bg); color: var(--grid-footer-color); }' + LineEnding +
     '/* A group''s footer row (GroupFooters, #274): its subtotals under their columns, with a' + LineEnding +
     '   hairline along its top (--grid-group-footer-rule-color / -width, like the summary band''s). */' + LineEnding +
     'TyGridGroupFooter { background: var(--grid-group-footer-bg); color: var(--grid-group-footer-color); }' + LineEnding +
+    '/* #345: the grouping panel (ShowGroupPanel) -- its band with a rule along its foot and the' + LineEnding +
+    '   hint''s ink, and one chip per grouped column; :active is the chip being pressed or dragged. */' + LineEnding +
+    'TyGridGroupPanel { background: var(--grid-group-panel-bg); color: var(--grid-group-panel-color); border-color: var(--border); }' + LineEnding +
+    'TyGridGroupChip  { background: var(--grid-group-chip-bg); color: var(--grid-group-chip-color); border-color: var(--grid-group-chip-border); border-width: 1px; border-radius: var(--radius-sm); }' + LineEnding +
+    'TyGridGroupChip:hover  { background: var(--grid-group-chip-hover-bg); }' + LineEnding +
+    'TyGridGroupChip:active { background: var(--grid-group-chip-active-bg); }' + LineEnding +
     '/* 格线与选区。格线单独成键,皮肤想去掉格子只需把它设成透明。 */' + LineEnding +
     'TyGridLine      { background: var(--grid-line-color); }' + LineEnding +
     '/* 单元格图形。各自成键,不借复选框/进度条的键 —— 借来的键在外观层够不着,' + LineEnding +

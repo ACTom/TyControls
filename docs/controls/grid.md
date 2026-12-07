@@ -55,8 +55,9 @@ end;
 | `FixedColsRight` | 冻结在**右侧**的列数(与 `FixedCols` 对称) |
 | `ShowRowNumbers` | 在行头槽里画行号(按**显示序**,排序后屏幕第一行仍是 1)。需要 `ShowIndicator` 也打开 |
 | `ShowGroupSubtotals` | 分组行上按列显示小计(默认开)。哪些列有小计,看列的汇总方式,和汇总带用同一份设置。见下面《分组与汇总》 |
-| `GroupFooters` | 每组末尾加不加一行组尾,把小计写在各自的列下面:`gfNone`(默认,不加)/ `gfWhenExpanded` / `gfAlways`。见下面《分组与汇总》 |
+| `GroupFooters` | 每组末尾加不加一行组尾,把小计写在各自的列下面:`gfNone`(不加)/ `gfWhenExpanded`(默认)/ `gfAlways`。见下面《分组与汇总》 |
 | `GroupRowFormat` | 分组行标题的格式串,默认 `'%s  (%d)'`。见下面《分组与汇总》 |
+| `HideGroupedColumns` | 分组期间把被分组的列收起来(默认关),列的 `Visible` 不变。见下面《分组与汇总》 |
 | `TreeColumn` / `TreeIndent` | 画成树的那一列(默认 -1,不画)和每级缩进(默认 16)。只有 `TTyStringGrid` 有。见下面《树形列》 |
 | `TreeFilterMode` | 有树形列时筛选显示哪些行,默认 `tfmWithAncestors`(连同祖先)。见下面《树形列》 |
 | `TreeLines` / `TreeExpander` / `ShowTreeButtons` / `ShowTreeRoot` | 树形列的连线、展开符号、要不要展开符号、根层要不要展开符号。都是 `--grid-tree-*` 令牌的视图,窗体里只存 `StyleOverride`。见下面《树线和展开符号》 |
@@ -162,14 +163,19 @@ end;
   `Selection` 的 `Left` / `Right` 是屏幕两头那两列的下标(可能 `Left > Right`)。
   列只能在自己的冻结带(左固定 / 正文 / 右冻结)和自己的分组表头里换位,`MoveColumn` 同样;
   拖不过去的位置不触发 `OnColumnMove`。CSV / HTML 导出仍按下标顺序,保证 CSV 往返不变
-- **分组**:`GroupByColumn(列)`,多级用 `GroupByColumns([地区列, 城市列])`(从外到内)。点分组行折叠/展开。见下面《分组与汇总》
+- **分组**:`GroupByColumn(列)`,多级用 `GroupByColumns([地区列, 城市列])`(从外到内)。双击分组行或点它的展开符号
+  折叠/展开,光标也能停在分组行上用键盘展开折叠。见下面《分组与汇总》
+  设计期在列上设 `GroupIndex` / `GroupDirection` 也行,存进窗体
 - **树形列**:`TreeColumn` 指定一列画成树,层级由 `OnGetNodeLevel` 给。见下面《树形列》
 - **版式持久化**:`SaveLayoutToString` / `LoadLayoutFromString` 把列宽、列序、
   可见性、排序键、四向冻结数存成一个字符串;存到哪由宿主决定。
   读回来是**全有或全无**:版本认不出、字段不是数字、列数对不上,一律返回 False
   且**一点不改**现状 —— 半套版式比完全不还原更难排查。
   **不含行高与筛选**:行高可以有 RowCount 那么多条(那是数据不是版式);
-  筛选是"此刻想看什么",不该被版式一并复活
+  筛选是"此刻想看什么",不该被版式一并复活。
+  4.0 起版式串的头是 `TYGRIDLAYOUT/2`,还带分组:每个分组列的层级和方向,以及哪些组折叠着
+  (包括此刻被筛掉、看不到的组)。组键里有 `|`、`,`、`:` 也照样存得下。`TYGRIDLAYOUT/1` 的老串照样能读,
+  读它时分组不动。`SaveToStream` 的全状态里带的就是这个版式串
 - **排序模式**:`SortMode` 默认 `gsmDisplay`(只换显示序,数据不动)。
   设成 `gsmData` 后,排序会像 Excel 那样**真的把数据换位置**(文字、逐格属性、
   行高一起搬),排完显示序 == 数据序 —— 于是"排过序就不让合并/不让拖行"那几条
@@ -263,6 +269,8 @@ TyGridLine                  格线(读 background)
 TyGridSelectionFrame        选区外框 + 填充柄(color: 是柄的描边色)
 TyGridGroupRow              分组行的底色与文字色(折叠三角也用这个文字色)
 TyGridGroupFooter           组尾行(GroupFooters)的底色与文字色
+TyGridGroupPanel            分组面板(ShowGroupPanel)的底色、提示文字色、底边线色
+TyGridGroupChip             分组面板里的标签(:hover;按住或拖着时 :active)
 TyGridSummaryRow            汇总带的文字色与字体(带底走 FillRegion 的同一个键)
 TyGridCheckBox              勾选框单元格(:selected = 已勾选)
 TyGridProgress / TyGridProgressFill   进度条单元格的槽与填充
@@ -764,6 +772,14 @@ Grid.SetColumnAggregate(colAmount, gagSum);
 TTyGridColumn(Grid.Header.Columns.Items[colAmount]).AggregateFormat := '#,##0.00';
 ```
 
+- 分组记在列上:列的 `GroupIndex`(-1 不分组,0 是最外层,1 是下一层……)和 `GroupDirection`(这一级各组的顺序,
+  `sdAscending` / `sdDescending`)。在对象检查器里设了就存进窗体,载入时生效。层级按 `GroupIndex` 从小到大排,
+  中间空着的数不算一层(0 和 2 是两层),相同的按列序。`GroupByColumns` 是写这两个列属性的快捷方法:给的列依次写
+  0、1、2……,其余的列写 -1,`GroupDirection` 不动;它照旧忘掉所有折叠的组。
+- 每一级的组按自己那一列的 `GroupDirection` 排。点列头排序只排组里面的行,不改变组的顺序。
+- `HideGroupedColumns := True`:按哪一列分组,那一列就从表里收起来(不画、点不到、光标和键盘跳过它、
+  `AutoFillColumns` 把它的宽度分给别的列、只导可见列时不导它),取消分组后回来。它的 `Visible` 不改,
+  所以保存版式、保存窗体时还是用户原来设的样子。
 - 分组后行先按分组列排在一起(外层在前),组内按用户的排序键排。
 - 分组键文字相同的行是一组。`SortIgnoreCase` 开着(默认)时不分大小写,组的标题用这一组遇到的第一个键。
 - `OnGetGroupKey` 换掉分组键,比如日期按月、名字按首字母、金额按区间分。每次重排时,每一行、每个分组列各问一次,
@@ -779,6 +795,25 @@ end;
 ```
 
 - 没分组的表格没有组:`GroupCount` 是 0,`GroupFooterText` 返回空串。
+
+### 分组面板
+
+`ShowGroupPanel := True` 在列头上方加一条带,终端用户自己就能分组:
+
+- 带里按层级顺序列出分组列,每列一个标签:列标题加一个表示方向的箭头。没有分组时显示一句提示
+  (资源串 `rsGridGroupPanelHint`,可翻译)。
+- 把列头拖进带里,就按这一列分组;放在哪两个标签之间,它就是那一级(拖的时候有一条竖线标出落点)。
+  横着在列头上拖照旧是换列序。
+- 在带里拖动标签换级;拖出带外取消按它分组;单击标签切换这一级的方向(`GroupDirection`)。
+- 表格自己没有 `PopupMenu` 时,右击列头弹出菜单:按此列分组 / 取消分组 / 全部展开 / 全部折叠(可翻译)。
+  `OnHeaderRightClick` 照旧先发。
+- 列的 `Groupable := False` 不让这一列拖进带里,菜单里也没有「按此列分组」;代码照样能按它分组。
+- 带的高度是令牌 `--grid-group-panel-height`(36px),在上冻结带里,列头、筛选行、固定行都在它下面。
+  RTL 下标签从右往左排。
+- 主题键 `TyGridGroupPanel`(带的底色、提示文字色、底边线色)和 `TyGridGroupChip`(标签;`:hover`、按住或拖着时
+  `:active`),令牌 `--grid-group-panel-bg`、`--grid-group-panel-color`、`--grid-group-panel-marker-color`、
+  `--grid-group-chip-bg`、`--grid-group-chip-color`、`--grid-group-chip-border`、`--grid-group-chip-hover-bg`、
+  `--grid-group-chip-active-bg`。
 
 ### 分组行的标题
 
@@ -803,16 +838,19 @@ end;
 
 | 样子 | `ShowGroupSubtotals` | `GroupFooters` |
 |---|---|---|
-| 小计写在分组行上,对齐在各自的列下(默认) | `True` | `gfNone` |
-| 分组行只写标题,小计写在每组末尾的组尾行 | `False` | `gfWhenExpanded` 或 `gfAlways` |
-| 两处都写 | `True` | `gfWhenExpanded` 或 `gfAlways` |
+| 组名占满整行,展开的组末尾一行组尾行写小计;折叠的组把小计写在自己那一行上(默认) | `True` | `gfWhenExpanded` |
+| 小计写在分组行上、对齐在各自的列下,没有组尾行(4.0 之前的默认) | `True` | `gfNone` |
+| 分组行只写标题,小计都在组尾行上,折叠的组下面也有一行 | 不论 | `gfAlways` |
+| 分组行只写标题,折叠的组看不到小计 | `False` | `gfWhenExpanded` |
+
+分组行只在没有组尾行替它写小计时才写小计,同一组的小计不会两处都写;不写小计的分组行,标题一直铺到行尾。
 
 `GroupFooters` 的取值:
 
 | 取值 | 组尾行 |
 |---|---|
-| `gfNone`(默认) | 不加 |
-| `gfWhenExpanded` | 展开的组末尾加一行 |
+| `gfNone` | 不加 |
+| `gfWhenExpanded`(默认) | 展开的组末尾加一行 |
 | `gfAlways` | 也加在折叠的组的分组行下面 |
 
 - 多级分组时每一级各有组尾行,内层的在前。祖先折叠着的组没有组尾行。
@@ -825,7 +863,23 @@ end;
 
 ### 展开和折叠
 
-- 点分组行任何地方都切换。
+- 单击分组行是把光标放到这一行上;双击它、或者点它的展开符号才切换。`GroupToggle := gtRowClick` 改回单击整行
+  任何地方都切换(4.0 之前的样子),这时单击也照样把光标放上去。
+- 光标可以停在分组行上:上 / 下、Page Up / Page Down、Ctrl+Home / Ctrl+End 会停在分组行上(回车和 Tab 照旧
+  从数据行走到数据行),组尾行不停。光标在分组行上时:
+  - ← 或 `-`(小键盘的和主键盘的都算)折叠;已经折叠的组,← 移到上一级的分组行;→ 或 `+` 展开;
+    `*` 展开这个组和它下面的所有组;回车切换;Home / End 到第一行 / 最后一行。RTL 下 ← → 对调。
+  - 不能编辑:F2、打字、Delete、空格、粘贴都不起作用。选区里没有单元格,`SelectAll` 把光标放回数据行。
+  - `FocusedGroup` 是这一组的组号(光标在数据行上时是 -1),变了就发 `OnFocusedGroupChange`。`Row` 仍然是
+    光标最后待过的那个数据行。
+  - 这一行用选中的数据行那套外观画(`TyGridCell:selected`,不在焦点上又开着 `HideSelectionWhenInactive`
+    时用 `TyGridCellSelectedInactive`)。
+  - 这一组因为筛选、重新分组没了的话,光标落到还显示着的上一级分组行;都没有就回到 `Row`,`Row` 也没显示
+    就到第一行。
+- 光标在数据行上时,Alt+← 折叠包着它的最内层分组,光标落到那个分组行上;Alt+→ 展开它。
+- `GroupsExpandedLevels`:一开始展开几级。-1(默认)全部展开;N 是前 N 级展开、更深的折叠(0 = 全部折叠)。
+  设置分组、改分组、载入窗体时生效,之后新出现的组(数据里来了新的键)也照此处理;用户或代码展开、折叠过的组
+  保持它自己的状态。再设一次这个属性,所有组按它重新来过。`ExpandAllGroups` 等方法照旧。
 - 每个组的折叠状态各记各的(按从外到内的键记),重新排序、筛选之后还在原来那个组上。
 - 状态真的变了的组,先问 `OnGroupExpanding` / `OnGroupCollapsing`,再发 `OnGroupExpanded` / `OnGroupCollapsed`,
   不管是点的还是调的方法。一次调用改好几个组时,被拒的组不变,其余照做;`…ed` 事件在显示顺序排好之后才发,
@@ -840,7 +894,16 @@ end;
 |---|---|---|---|
 | `GroupRowFormat` | `string` | `'%s  (%d)'` | 分组行标题 |
 | `ShowGroupSubtotals` | `Boolean` | `True` | 分组行上画小计 |
-| `GroupFooters` | `gfNone` / `gfWhenExpanded` / `gfAlways` | `gfNone` | 组尾行 |
+| `GroupFooters` | `gfNone` / `gfWhenExpanded` / `gfAlways` | `gfWhenExpanded` | 组尾行 |
+| `HideGroupedColumns` | `Boolean` | `False` | 分组期间收起被分组的列,`Visible` 不变 |
+| `GroupToggle` | `gtButton` / `gtRowClick` | `gtButton` | 单击分组行是选中它,还是切换它 |
+| `GroupsExpandedLevels` | `Integer` | `-1` | 一开始展开几级,-1 全部展开 |
+| `FocusedGroup` | `Integer`,只读 | | 光标所在的分组行的组号,不在分组行上时 -1 |
+| `OnFocusedGroupChange` | `TNotifyEvent` | | `FocusedGroup` 变了 |
+| 列的 `GroupIndex` | `Integer` | `-1` | 按这一列分组的层级,-1 不分组 |
+| 列的 `GroupDirection` | `sdAscending` / `sdDescending` | `sdAscending` | 这一级各组的顺序 |
+| 列的 `Groupable` | `Boolean` | `True` | 用户能不能从分组面板、列头菜单按这一列分组 |
+| `ShowGroupPanel` | `Boolean` | `False` | 列头上方的分组面板 |
 | 列的 `Aggregate` | `TTyGridAggregate` | `gagNone` | 这一列的汇总方式 |
 | 列的 `AggregateFormat` | `string` | 空 | 汇总文字的 `FormatFloat` 格式串 |
 | `OnGetGroupKey` | `(Sender: TObject; ACol, ARow: Integer; var AKey: string)` | | 分组键 |
@@ -853,7 +916,7 @@ end;
 
 | 方法 | 说明 |
 |---|---|
-| `GroupByColumn(列)` / `GroupByColumns([列, …])` | 分组。空数组 = 取消分组 |
+| `GroupByColumn(列)` / `GroupByColumns([列, …])` | 分组。空数组 = 取消分组。写的是各列的 `GroupIndex` |
 | `UngroupRows` | 取消分组 |
 | `GroupColumn` / `GroupColumns` | 第一级分组列(没分组时 -1)/ 全部分组列,从外到内 |
 | `GroupCount` / `GroupInfo(组号)` | 组的个数 / 一个组的 `Key`、`Count`、`Collapsed`、`Rows`(数据行)、`Level`(0 是最外层)、`Path` |
@@ -873,9 +936,15 @@ end;
 `--grid-group-indent`,`--grid-group-footer-bg`、`--grid-group-footer-color`、`--grid-group-footer-rule-color`、
 `--grid-group-footer-rule-width`。默认值见 [tycss 参考 §3.7](../tycss-reference.md#37-数据表格)。
 
+4.0 起默认主题和内置皮肤给分组行一层淡底色、半粗的标题(`--grid-group-font-weight`,默认 600),组尾行更淡的底色、
+顶上一条线。`classic`、`xp` 皮肤是按钮面那种灰 / 窗口色的整条色带,组尾行不铺底色。想回到没有底色的样子:
+
+```text
+--grid-group-bg: none; --grid-group-footer-bg: none; --grid-group-font-weight: 400;
+```
+
 ### 不支持的
 
-- 分组没有键盘操作:光标跳过分组行和组尾行,展开、折叠要用鼠标或代码。
 - 一列只有一种汇总方式。同一列又要和又要平均,用 `gagCustom` 自己写,或者再加一列。
 - 分组和树形列不能同时用,分组优先。
 - 数据表格(`TTyDBGrid`)不分组,见 [dbgrid.md](dbgrid.md#9-排序与筛选)。

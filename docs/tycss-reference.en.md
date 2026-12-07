@@ -417,10 +417,16 @@ In a `StyleOverride`, `--grid-selection-frame-border-color` and `--grid-selectio
 | `--grid-indicator-bg`, `--grid-indicator-color` | a colour | the header's band, `--muted` | The row number slot. |
 | `--grid-indicator-active-color` | a colour | `--on-surface` | The number of the cursor's row. Rule: `TyGridIndicatorActive`, which may also have a background. |
 | `--grid-filter-bg`, `--grid-filter-color` | a colour | `--surface`, `--on-surface` | The filter row. |
-| `--grid-group-bg`, `--grid-group-color` | a colour or `none` | `none`, `--on-surface` | A group row. |
+| `--grid-group-bg`, `--grid-group-color` | a colour or `none` | `--on-surface` at 6%, `--on-surface` | A group row. `classic` and `xp` use the button face / window colour. |
+| `--grid-group-font-weight` | a font weight | `600` | The weight of a group row's caption. |
 | `--grid-group-indent` | a length | `14px` | Per group level. |
-| `--grid-group-footer-bg`, `--grid-group-footer-color` | a colour or `none` | `none`, `--on-surface` | A group footer row (`GroupFooters`). Rule: `TyGridGroupFooter`. |
+| `--grid-group-footer-bg`, `--grid-group-footer-color` | a colour or `none` | `--on-surface` at 3%, `--on-surface` | A group footer row (`GroupFooters`). Rule: `TyGridGroupFooter`. `classic` and `xp` have no fill. |
 | `--grid-group-footer-rule-color`, `--grid-group-footer-rule-width` | a colour, a length | `--border`, `1px` | The line along its top. `0` removes it. |
+| `--grid-group-panel-height` | a length | `36px` | The grouping panel (`ShowGroupPanel`). |
+| `--grid-group-panel-bg`, `--grid-group-panel-color` | a colour | `--surface-chrome`, `--muted` | The grouping panel's fill and hint ink. Rule: `TyGridGroupPanel` (`border-color` is the line along its foot). |
+| `--grid-group-panel-marker-color` | a colour | `--accent` | The line that marks where a drop into the panel lands. |
+| `--grid-group-chip-bg`, `--grid-group-chip-color`, `--grid-group-chip-border` | a colour | `--surface`, `--on-surface`, `--border` | A chip in the panel. Rule: `TyGridGroupChip`. |
+| `--grid-group-chip-hover-bg`, `--grid-group-chip-active-bg` | a colour | `--surface-hover`, `--surface-active` | A chip under the pointer / pressed or dragged (`:hover`, `:active`). |
 | `--grid-footer-bg`, `--grid-footer-color` | a colour or `none` | `none`, `--on-surface` | The summary row. |
 | `--grid-footer-rule-color`, `--grid-footer-rule-width` | a colour, a length | `--border`, `1px` | The line above it. `0` removes it. |
 
@@ -1555,8 +1561,10 @@ ListView / ValueListEditor do not do this.
 | `TyGridHeaderSection` | One column header cell | `:hover` `:selected` `:active` |
 | `TyGridHeaderGroup` | Grouped header band (an upper caption spanning several columns) | — |
 | `TyGridFilterRow` | The inline filter row (fill follows the surface, border follows inputs, signaling "you can type here") | — |
-| `TyGridGroupRow` | Group band. The built-in `background: none` **is the intended current look**; declare a chrome fill yourself if you want one | — |
-| `TyGridGroupFooter` | A group footer row (`GroupFooters`); built in with `background: none` | — |
+| `TyGridGroupRow` | A group row. From 4.0 built in with a light tint and a semibold caption (`--grid-group-bg`, `--grid-group-font-weight`) | — |
+| `TyGridGroupFooter` | A group footer row (`GroupFooters`); from 4.0 built in with a fainter tint | — |
+| `TyGridGroupPanel` | The grouping panel (`ShowGroupPanel`): fill, hint ink, the line along its foot | — |
+| `TyGridGroupChip` | A chip in the grouping panel | `:hover`, `:active` (pressed or dragged) |
 | `TyGridSummaryRow` | Summary/footer band. **Deliberately has no `border-color`**: `RenderFooter` never reads it, so writing one is a dead property | — |
 | `TyGridLine` | Grid lines, reads `background` only; set it transparent to remove the lines | — |
 | `TyGridCheckBox` | Check box cell | `:selected` |

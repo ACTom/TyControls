@@ -501,6 +501,9 @@ begin
   Result.DefaultRowHeight := 20;
   Result.GridLines := False;
   Result.RowCount := 10;
+  { #349: these batch-1 tests describe the group rows as they were laid out before 4.0 --
+    subtotals on the heading, footer rows only when asked for }
+  Result.GroupFooters := gfNone;
 end;
 
 function TTyGridGroupsTest.NewRegionGrid: TGroupGrid;
@@ -581,8 +584,9 @@ end;
 
 { ==== G1: footer rows (#274) ==== }
 
-{ Red if the footer kind is emitted whatever GroupFooters says, or if the default of
-  GroupFooters is not gfNone: a grid that never sets it keeps exactly its old order. }
+{ Red if the footer kind is emitted whatever GroupFooters says: gfNone keeps exactly the old
+  order. (#349: the default is gfWhenExpanded from 4.0 -- this fixture's grids set gfNone,
+  see NewGrid; the default itself is pinned in test.grid.groups2.) }
 procedure TTyGridGroupsTest.TestDefaultHasNoFooters;
 var
   G: TGroupGrid;
@@ -590,7 +594,7 @@ begin
   G := NewRegionGrid;
   G.SetColumnAggregate(1, gagSum);
   G.GroupByColumn(0);
-  AssertTrue('the default is gfNone', G.GroupFooters = gfNone);
+  AssertTrue('gfNone, as NewGrid sets it', G.GroupFooters = gfNone);
   AssertEquals('headings and rows only, as before', 'GdddGdd', Kinds(G));
   AssertEquals('7 display positions, as before', 7, G.DisplayRowCount);
   G := NewTwoLevelGrid;
@@ -786,6 +790,9 @@ begin
     over the footer and B's heading }
   G.Col := 1;
   G.Row := 4;
+  G.PressKey(VK_DOWN);
+  { #346: a group row holds the cursor now; a footer still does not }
+  AssertEquals('the cursor steps over the footer onto B''s heading', 1, G.FocusedGroup);
   G.PressKey(VK_DOWN);
   AssertEquals('the cursor steps over the footer', 1, G.Row);
   { from the very last data row, down stays: the last position is B's footer }
@@ -1874,7 +1881,7 @@ begin
 end;
 
 { Red if the groups are not ordered by key as text, honouring SortIgnoreCase and the
-  grid's sort direction. }
+  level's direction (#343: the column's GroupDirection, no longer the grid's sort). }
 procedure TTyGridGroupsTest.TestGroupsAreOrderedByKey;
 var
   G: TGroupGrid;
@@ -1896,7 +1903,9 @@ begin
   G.Reorder;
   AssertEquals('upper-cased keys: two groups', 'A=2 B=2 ', KeysOf(G));
   G.SortByColumn(1, sdDescending);
-  AssertEquals('the grid''s direction orders the groups', 'B=2 A=2 ', KeysOf(G));
+  AssertEquals('#343: the grid''s sort leaves the groups', 'A=2 B=2 ', KeysOf(G));
+  (G.Header.Columns.Items[2] as TTyGridColumn).GroupDirection := sdDescending;
+  AssertEquals('the level''s direction orders them', 'B=2 A=2 ', KeysOf(G));
 end;
 
 { Red if the user's sort keys are dropped, or if the grouped column, sorted by the user,
@@ -1911,7 +1920,10 @@ begin
   G.SortByColumn(0, sdAscending);
   AssertEquals('ascending: by date inside each month', '|41|3|20', DataOrder(G));
   G.SortByColumn(0, sdDescending);
-  AssertEquals('descending: months and dates both', '|02|3|14', DataOrder(G));
+  { #343: the sort orders inside the months; the months keep their GroupDirection }
+  AssertEquals('descending: the dates inside the months', '|14|3|02', DataOrder(G));
+  (G.Header.Columns.Items[0] as TTyGridColumn).GroupDirection := sdDescending;
+  AssertEquals('and the months by their own direction', '|02|3|14', DataOrder(G));
   G.SortByColumn(1, sdDescending);     { the numbers: 1 2 3 4 5 }
   AssertEquals('another column orders inside a group', '|20|3|41', DataOrder(G));
 end;
@@ -1951,7 +1963,9 @@ begin
     '2026-01-10=1 2026-01-31=1 2026-02-20=1 2026-03-01=1 2026-03-05=1 ', KeysOf(G));
   AssertEquals('order', '|4|1|3|2|0', DataOrder(G));
   G.SortByColumn(1, sdDescending);
-  AssertEquals('the grid''s direction orders the groups', '|0|2|3|1|4', DataOrder(G));
+  AssertEquals('#343: the grid''s sort leaves the groups', '|4|1|3|2|0', DataOrder(G));
+  (G.Header.Columns.Items[0] as TTyGridColumn).GroupDirection := sdDescending;
+  AssertEquals('the level''s direction orders them', '|0|2|3|1|4', DataOrder(G));
 end;
 
 { ==== G6: expanding and collapsing groups from code, with events (#279) ==== }
@@ -2179,6 +2193,7 @@ var
 begin
   G := NewRegionGrid;
   G.GroupByColumn(0);
+  G.GroupToggle := gtRowClick;     { #346: the click that toggles anywhere on the row }
   WatchGroups(G);
   r := G.RowRectAt(0);
   G.ClickAt(100, (r.Top + r.Bottom) div 2);
@@ -2946,7 +2961,7 @@ begin
   FKeyUpper := False;
   G.OnGetGroupKey := @HookGroupKey;      { column 1's keys as they arrive }
   AssertEquals('with it, a numeric column still by number', '1=1 2=1 10=1 ', KeysOf(G));
-  G.SortByColumn(3, sdDescending);
+  (G.Header.Columns.Items[1] as TTyGridColumn).GroupDirection := sdDescending;   { #343 }
   AssertEquals('and backwards', '10=1 2=1 1=1 ', KeysOf(G));
 
   G := NewDateGrid;                      { 2026-03-05, -01-31, -03-01, -02-20, -01-10 }
@@ -3002,9 +3017,11 @@ begin
   G := NewLongKeyGrid;                    { columns 80, 80, 160, 80: edges at 80, 160, 320 }
   G.SetColumnAggregate(3, gagSum);
   G.GroupByColumn(0);
-  G.GroupFooters := gfWhenExpanded;
+  { #349: a heading draws its subtotals only where no footer row carries them -- gfNone here;
+    the footer row's line and the heading of an expanded group are checked further down }
+  G.GroupFooters := gfNone;
   G.StyleOverride := LineCss;
-  AssertEquals('precondition', 'GdddddF', Kinds(G));
+  AssertEquals('precondition', 'Gddddd', Kinds(G));
   right := G.Scale(4) + G.Scale(12) + G.Scale(6) + G.CaptionWidth(0) + G.Scale(6);
   AssertTrue('precondition: the caption ends between 80 and 320', (right > 80) and (right < 320));
   G.GridLines := False;
@@ -3018,7 +3035,6 @@ begin
     AssertTrue('a line where the caption has ended', RedAt(B, 319, r) > 0);
     { (position 1 holds the cursor, whose frame lies over its cell's edges) }
     AssertTrue('a data row keeps its line at the first edge', RedAt(B, 79, G.RowRectAt(2)) > 0);
-    AssertTrue('so does a footer row', RedAt(B, 79, G.RowRectAt(6)) > 0);
     { within the caption's extent the heading looks as it does with no grid lines at all }
     diff := 0;
     for y := r.Top to r.Bottom - 2 do
@@ -3037,6 +3053,18 @@ begin
   try
     AssertEquals('dashed: no line through the caption', 0, RedAt(B, 79, G.RowRectAt(0)));
     AssertTrue('dashed: a data row keeps it', RedAt(B, 79, G.RowRectAt(2)) > 0);
+  finally
+    B.Free;
+  end;
+  { #349: footer rows on; the expanded heading draws no subtotal, so no line crosses it }
+  G.StyleOverride := LineCss;
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('precondition', 'GdddddF', Kinds(G));
+  B := G.Render;
+  try
+    r := G.RowRectAt(0);
+    AssertEquals('no line anywhere on the heading', 0, RedAt(B, 319, r));
+    AssertTrue('a footer row keeps its line at the first edge', RedAt(B, 79, G.RowRectAt(6)) > 0);
   finally
     B.Free;
   end;
@@ -3521,7 +3549,8 @@ begin
   G.GroupByColumn(0);
   G.SortByColumn(0, sdAscending);
   AssertEquals('ascending', '1=2 1.0=2 ', KeysOf(G));
-  G.SortByColumn(0, sdDescending);
+  { #343: the level's direction, not the grid's sort }
+  (G.Header.Columns.Items[0] as TTyGridColumn).GroupDirection := sdDescending;
   AssertEquals('descending: the texts too', '1.0=2 1=2 ', KeysOf(G));
 end;
 

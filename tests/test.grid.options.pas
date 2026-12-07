@@ -1317,10 +1317,16 @@ begin
   FGrid.Cells[0, 3] := 'B';
   FGrid.GroupByColumn(0);               // on screen: [A], 0, 1, [B], 2, 3
   FGrid.Row := 1;
+  { #346: the cursor stops on a group row now (Row keeps the data row meanwhile) }
   FGrid.PressKey(VK_DOWN, []);
-  AssertEquals('Down steps over the next group''s heading', 2, FGrid.Row);
+  AssertEquals('Down stops on the next group''s heading', 1, FGrid.FocusedGroup);
+  AssertEquals('Row is kept', 1, FGrid.Row);
+  FGrid.PressKey(VK_DOWN, []);
+  AssertEquals('and goes on to its first row', 2, FGrid.Row);
+  FGrid.PressKey(VK_UP, []);
   FGrid.PressKey(VK_UP, []);
   AssertEquals('and Up back over it', 1, FGrid.Row);
+  AssertEquals('onto a data row', -1, FGrid.FocusedGroup);
 end;
 
 procedure TGridOptionsTest.TestDownStepsOverAHiddenRow;

@@ -244,6 +244,10 @@ type
     never (gfNone, the default), only while it is expanded, or also right under the heading
     of a collapsed group. A group under a collapsed ancestor never shows one. }
   TTyGridGroupFooters = (gfNone, gfWhenExpanded, gfAlways);
+  { #346: what a click on a group row does. gtButton (the default): the click puts the cursor
+    on the row; a double-click, or a click on its expand mark, toggles it. gtRowClick: any
+    click toggles it, as every click did before 4.0 (and puts the cursor on it as well). }
+  TTyGridGroupToggle = (gtButton, gtRowClick);
 
   { 宿主自带编辑器的扩展点。
 
@@ -375,6 +379,17 @@ type
     FLayout:     TTextLayout;
     FValueChecked:   string;
     FValueUnchecked: string;
+    { #343: GroupIndex + 1, so that a column not yet through its constructor -- the header
+      hears of a new column from inside TCollectionItem.Create -- reads as not grouped }
+    FGroupLevel: Integer;
+    FGroupDirection: TTySortDirection;
+    FGoing: Boolean;     { #343: being destroyed -- see TTyCustomStringGrid.ColumnsGroupCols }
+    FNotGroupable: Boolean;    { #345: Groupable, stored the other way round (zero = True) }
+    function  GetGroupable: Boolean;
+    procedure SetGroupable(AValue: Boolean);
+    function  GetGroupIndex: Integer;
+    procedure SetGroupIndex(AValue: Integer);
+    procedure SetGroupDirection(AValue: TTySortDirection);
     procedure SetPickList(AValue: TStrings);
     procedure SetEditorKind(AValue: TTyGridEditorKind);
     procedure SetCellDisplay(AValue: TTyGridCellDisplay);
@@ -467,6 +482,21 @@ type
       是本库自己的三态功能的事,不是这条对标的事。 }
     property ValueChecked: string read FValueChecked write FValueChecked;
     property ValueUnchecked: string read FValueUnchecked write FValueUnchecked;
+    { #343: the rows are grouped by this column at this level: -1 (the default) not at all,
+      0 the outermost level, 1 the next, and so on. The levels are the columns' GroupIndex
+      values in ascending order -- a gap is no level (0 and 2 are two levels), and two
+      columns with the same value are taken in column order. A TTyStringGrid groups by
+      them; GroupByColumns writes them. }
+    property GroupIndex: Integer read GetGroupIndex write SetGroupIndex default -1;
+    { #343: the order of this level's groups. The header sort orders the rows inside the
+      groups and never the groups. }
+    property GroupDirection: TTySortDirection read FGroupDirection write SetGroupDirection
+      default sdAscending;
+    { #345: may the user group by this column -- drag its header into the grouping panel, or
+      choose "Group by this column" in the header menu? Code may group by any column. (A
+      property of its own, not a member of Options: a set member would make every column
+      saved with an explicit Options non-groupable when loaded.) }
+    property Groupable: Boolean read GetGroupable write SetGroupable default True;
   end;
 
   { The column class a grid's header creates (TTyCustomGrid.ColumnClass). }
@@ -622,6 +652,9 @@ type
     EditMask:         string;
     CharCase:         TEditCharCase;
     DropDownWidth:    Integer;
+    GroupIndex:       Integer;      { #343 }
+    GroupDirection:   TTySortDirection;
+    NotGroupable:     Boolean;      { #345: Groupable the other way round, so a zeroed one is True }
     { --- 那一列上的旁挂状态(按列记账的三张表) --- }
     FilterExpr:       string;
     ColFilter:        string;
@@ -1378,6 +1411,13 @@ type
     { 网格自己的列类;列还没建时返回 nil。 }
     function  GridColumn(ACol: Integer): TTyGridColumn;
   protected
+    { #344: does the grid keep this Visible column out of the layout? The default keeps
+      none. Wired to Header.Columns.ColumnHidden, so the column model's own layout (auto
+      fill, auto size, spring, hit) leaves it out as well. A change of the answer is the
+      descendant's to announce (ColumnsShownChanged). }
+    function  ColumnKeptOut(AColumn: TTyColumn): Boolean; virtual;
+    { #344: the columns ColumnKeptOut keeps out have changed: lay the columns out again. }
+    procedure ColumnsShownChanged;
     { #114: what AutoSize asks for -- see the body. }
     procedure CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
       WithThemeSpace: Boolean); override;
@@ -1387,7 +1427,12 @@ type
       自己去记集合运算。隐藏列不占宽度、不被绘制、光标也不会停上去。 }
     procedure HideColumn(ACol: Integer);
     procedure ShowColumn(ACol: Integer);
+    { #344: True also for a column the grid keeps out of the layout itself although its
+      Visible is on (a grouped column under TTyStringGrid.HideGroupedColumns). }
     function  IsHiddenColumn(ACol: Integer): Boolean;
+    { #344: the column takes part in the layout: Visible, and not kept out (ColumnKeptOut).
+      Laying out, painting, hitting, the cursor and the visible-only export all ask this. }
+    function  ColumnShown(ACol: Integer): Boolean;
     { 从 AFrom 起沿 AStep(+1 = 往阅读终点那头)**按屏幕次序**找第一个**可见**列;
       找不到就原样返回。 }
     function  NextVisibleCol(AFrom, AStep: Integer): Integer;
@@ -1466,6 +1511,11 @@ type
     function HeaderHeightPx: Integer; virtual;
     function GroupLevelCount: Integer;
     function GroupBandHeightPx: Integer; virtual;
+    { #345: a band the grid draws above the whole header stack (the string grid's grouping
+      panel); 0 = none. The header bands, the filter row and the frozen rows are measured
+      from below it; RenderTopBand paints it. }
+    function HeaderTopPx: Integer; virtual;
+    procedure RenderTopBand(P: TTyPainter; const M: TTyGridMetrics); virtual;
     { 内嵌筛选行那条带的高度(设备像素);关着时 0。 }
     function FilterRowHeightPx: Integer; virtual;
     procedure SetShowFilterRow(AValue: Boolean);
@@ -2641,6 +2691,13 @@ type
       单列分组是它只有一项的退化情形,所以老的 GroupByColumn / GroupColumn
       原样还能用 —— 不必让既有代码跟着改。 }
     FGroupCols: array of Integer;
+    { #343: the columns are the truth (GroupIndex, GroupDirection); FGroupCols is worked out
+      from them (ColumnsGroupCols). Held while GroupByColumns writes the columns, so they
+      are taken in once. }
+    FGroupColsSync: Integer;
+    { #343: a column left a grouped grid; FGroupCols is worked out again at the next
+      question (GroupColsNow) -- not while the column is still on its way out. }
+    FGroupColsStale: Boolean;
     FFilterPopup: TTyPopover;
     FFilterList: TTyGridFilterList;
     FFilterCol: Integer;
@@ -2681,11 +2738,24 @@ type
     FOnFillCells: TTyGridFillEvent;
     FShowFilterButtons: Boolean;
     FShowGroupSubtotals: Boolean;
+    FHideGroupedColumns: Boolean;    { #344 }
     FSelectionMode: TTyGridSelectionMode;
     FGroups: array of TTyGridGroupInfo;
     { #274: footer rows. A footer sits in FOrder as -(Length(FGroups) + group + 1), after
       every heading code -(group + 1); FGroupFooterCount is how many FOrder holds. }
     FGroupFooters: TTyGridGroupFooters;
+    { #346: the cursor on a group's heading row: FGroupFocused, and that group's path (its
+      index moves with every rebuild; FFocusGroupHint is where it was last found). Row keeps
+      the data row the cursor last had. }
+    FGroupFocused: Boolean;
+    FFocusGroupPath: string;
+    FFocusGroupHint: Integer;
+    FKeepingGroupFocus: Boolean;
+    FGroupToggle: TTyGridGroupToggle;
+    FOnFocusedGroupChange: TNotifyEvent;
+    FGroupPadKey: Char;          { #346: the pad key KeyDown acted on -- its character is not }
+    FPressOnGroup: Boolean;      { #346: this press landed on a group row }
+    FHeadPos: array of Integer;  { #346: each group's heading position, -1 = not shown }
     FGroupFooterCount: Integer;
     FFooterPos: array of Integer;   { the footers' display positions, ascending }
     FOnGetGroupText: TTyGridGroupTextEvent;
@@ -2704,6 +2774,23 @@ type
       column's caption and the subtotals in; -1 when a caller asks it directly. }
     FCaptionGroup: Integer;
     FCollapsed: TStringList;                   { 记住哪些组被折叠(按分组值) }
+    { #352: GroupsExpandedLevels (-1 = every group starts expanded), and the groups at a level
+      it starts collapsed that the user or code has expanded since, by path. A group's state:
+      at a level below it, collapsed when FCollapsed has its path; at or below it, collapsed
+      unless FOpenedGroups has it (IsPathCollapsed). SetPathCollapsed keeps both lists. }
+    FGroupsExpandedLevels: Integer;
+    FOpenedGroups: TStringList;
+    { #345: the grouping panel. A header pressed while it is shown (FPanelDragCol), the chip
+      pressed (FChipPress, by level) and where a drop into the panel would land
+      (FPanelDropIndex, an insertion index among the chips; -1 = no drop). }
+    FShowGroupPanel: Boolean;
+    FPanelDragCol: Integer;
+    FPanelDropIndex: Integer;
+    FChipPress: Integer;
+    FChipPressX, FChipPressY: Integer;
+    FChipDragging: Boolean;
+    FChipHover: Integer;
+    FHeaderMenu: TComponent;      { a TTyPopupMenu, made on first use }
     { 行序间接层。FOrder[显示序]=数据行(**只含通过过滤的行**);
       FRank[数据行]=显示序,被过滤掉的行为 -1。两者互为逆。
       惰性重建:改行数/改过滤/排序才失效,改单元格内容**不**失效
@@ -2899,6 +2986,14 @@ type
       ALevel: Integer): Boolean;
     function  GetGroupCol: Integer;
     function  IsGroupColumn(ACol: Integer): Boolean;
+    { #343: the grouped columns as the columns name them: GroupIndex >= 0, by GroupIndex,
+      a tie by the column's index. }
+    function  ColumnsGroupCols: TTyIntArray;
+    { #343: level ALevel's GroupDirection (its column's). }
+    function  GroupLevelDirection(ALevel: Integer): TTySortDirection;
+    { #343: the grid groups by ACols from now on. AForce: even when they are the grouped
+      columns already (GroupByColumns forgets the collapsed groups whatever it is given). }
+    procedure ApplyGroupCols(const ACols: TTyIntArray; AForce: Boolean);
     function  RowPassesFilter(ARow: Integer): Boolean;
     procedure EnsureOrder;
     procedure ResetOrder;
@@ -2916,6 +3011,58 @@ type
     procedure SetSortIgnoreCase(AValue: Boolean);
     procedure ReapplySort;
     procedure ColumnSortKindChanged(ACol: Integer);
+    { #343: a column's GroupIndex (ADirectionOnly False) or a grouped column's
+      GroupDirection changed. Waits for Loaded while the form is read. }
+    procedure ColumnGroupingChanged(ADirectionOnly: Boolean);
+    { #343: a column of this grid is being destroyed. }
+    procedure GroupColumnGoing;
+    { #343: FGroupCols brought up to date after a column left (see FGroupColsStale). }
+    procedure GroupColsNow;
+    { --- #346: the cursor on a group row --- }
+    function  GetFocusedGroup: Integer;
+    { where group AGroupIndex's heading is shown (-1: not shown); after EnsureOrder }
+    function  GroupHeadingPos(AGroupIndex: Integer): Integer;
+    { the path of the group around APath's group ('' for an outermost one) }
+    function  GroupParentPath(const APath: string): string;
+    { the display position of the cursor: the focused heading's, or its data row's (-1) }
+    function  CursorPos: Integer;
+    { the display position ADelta stops away from APos, the stops being the data rows and
+      the group headings (a footer row is passed over), clamped to the first / last stop.
+      APos -1 (not shown): a step down starts before the first row, a step up after the last. }
+    function  StopStep(APos, ADelta: Integer): Integer;
+    { the cursor onto display position APos: a heading takes the group focus, a data row is
+      MoveCursor(ACol, its row) }
+    procedure MoveCursorToPos(ACol, APos: Integer);
+    procedure FocusGroupRow(AGroupIndex: Integer);
+    { the cursor off the group row, back on Row; ANotify: OnFocusedGroupChange }
+    procedure LeaveGroupFocus(ANotify: Boolean);
+    procedure FocusedGroupChanged;
+    { after a rebuild: a focused heading that is no longer shown hands the cursor to the
+      nearest heading above it that is, else to Row, else to the first row shown }
+    procedure KeepGroupFocusValid;
+    procedure ScrollPosIntoView(APos: Integer);
+    { Up / Down, PgUp / PgDn, Ctrl+Home / End (and Home / End on a group row) over the stops
+      of a grouped grid }
+    function  GroupNavKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+    { the keys of a focused group row }
+    function  GroupRowKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+    { '-' collapse (or up to the parent), '+' expand, '*' expand all below, 't' toggle }
+    procedure GroupRowAction(AGroupIndex: Integer; AAction: Char);
+    { --- #352: groups that start collapsed --- }
+    procedure SetGroupsExpandedLevels(AValue: Integer);
+    { the level of the group a path names (0 = outermost) }
+    function  GroupPathLevel(const APath: string): Integer;
+    function  IsPathCollapsed(const APath: string; ALevel: Integer): Boolean;
+    procedure SetPathCollapsed(const APath: string; ACollapsed: Boolean);
+    { --- #345: the grouping panel and the header menu --- }
+    procedure SetShowGroupPanel(AValue: Boolean);
+    function  GroupPanelChipText(ALevel: Integer): string;
+    { groups by ACols (outer first) as GroupByColumns does, the directions kept }
+    procedure RegroupAs(const ACols: TTyIntArray);
+    { column ACol into the grouping at insertion index AIndex (out of it with AIndex -1) }
+    procedure PlaceGroupColumn(ACol, AIndex: Integer);
+    procedure HeaderMenuClick(Sender: TObject);
+    procedure ShowHeaderMenu(ACol, X, Y: Integer);
     procedure KeepCursorOffHiddenColumn;
     procedure ShiftColumnState(ACol, ADelta: Integer);
     function  NextMatch(const AText: string; ACaseSensitive, AWholeCell, AEditable: Boolean;
@@ -3220,6 +3367,11 @@ type
     function  JoinedSubtotals(AGroupIndex: Integer; const AOnly: TBooleanDynArray): string;
     { Does any column have an aggregate? No footer rows without one. }
     function  HasAnyAggregate: Boolean;
+    { #349: does group AGroupIndex's row draw its subtotals? Only where they show once:
+      ShowGroupSubtotals, and no footer row of its own carries them -- footers off (gfNone,
+      or no aggregate), or gfWhenExpanded with the group collapsed. Never under gfAlways.
+      A row that draws none runs its caption across. Painting and GroupCaption ask this. }
+    function  GroupRowShowsSubtotals(AGroupIndex: Integer): Boolean;
     { The aggregates changed: drop the cached values, and the order too when footers depend
       on there being an aggregate at all. }
     procedure AggregatesChanged;
@@ -3229,6 +3381,25 @@ type
     function  RowLineGap(APos: Integer; const M: TTyGridMetrics;
       out AFrom, ATo: Integer): Boolean; override;
     procedure SetGroupFooters(AValue: TTyGridGroupFooters);
+    procedure SetHideGroupedColumns(AValue: Boolean);
+    { #344: a grouped column is kept out of the layout while HideGroupedColumns is on. }
+    function  ColumnKeptOut(AColumn: TTyColumn): Boolean; override;
+    { #345: the grouping panel is the band above the header stack. }
+    function  HeaderTopPx: Integer; override;
+    procedure RenderTopBand(P: TTyPainter; const M: TTyGridMetrics); override;
+    { #345: chip ALevel's rectangle in the panel (screen; empty when there is none). Chips
+      run from the reading start in level order: a caption and the direction's arrow. Painting
+      and hitting both read it. }
+    function  GroupChipRect(ALevel: Integer): TRect;
+    function  GroupChipAt(X, Y: Integer): Integer;
+    { #345: the insertion index (0 .. levels) a drop at X lands on -- before the first chip
+      whose middle is further along the reading direction -- and the x its marker is drawn at }
+    function  GroupPanelDropIndex(X: Integer): Integer;
+    function  GroupPanelMarkerX(AIndex: Integer): Integer;
+    { #345: the header menu for column ACol (a TTyPopupMenu the grid owns): Group by this
+      column / Ungroup / Expand all groups / Collapse all groups }
+    function  HeaderMenuFor(ACol: Integer): TComponent;
+    property  PanelDropIndex: Integer read FPanelDropIndex;
     procedure SetOnGetGroupKey(AValue: TTyGridGroupKeyEvent);
     { #274: whether a gagCustom column has an aggregate at all depends on it }
     procedure SetOnAggregate(AValue: TTyGridAggregateEvent);
@@ -3360,6 +3531,10 @@ type
       cell under the cursor cannot be edited -- in one that can, they type. True = the key
       was the tree's (Key is 0). }
     function  TreeKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+    { #346. On a data row of a grouped grid, Alt+Left collapses the innermost group around it
+      and puts the cursor on that group's row; Alt+Right expands it. Mirrored under RTL, as
+      the tree's. True = the key was the grouping's (Key is 0). }
+    function  GroupAltKeyDown(var Key: Word; Shift: TShiftState): Boolean;
     { #281. A double-click on a tree cell that cannot be edited toggles its node -- unless
       its presses were on the mark, which toggled it already. True = it was the tree's. }
     function  TreeDblClick: Boolean;
@@ -3690,7 +3865,10 @@ type
     property  GroupColumn: Integer read GetGroupCol;
     { 全部分组列,从外到内。 }
     function  GroupColumns: TTyIntArray;
-    { 按多列分组(从外到内)。传空数组等于取消分组。 }
+    { 按多列分组(从外到内)。传空数组等于取消分组。
+      #343: a shortcut that writes the columns' GroupIndex (0, 1, ... on ACols, -1 on every
+      other column), which is where the grouping lives and is saved; GroupDirection is left
+      alone. It always forgets the collapsed groups, as it always did. }
     procedure GroupByColumns(const ACols: array of Integer);
     { 该显示位置是不是分组行;是则给出组号。 }
     function  IsGroupRow(APos: Integer; out AGroupIndex: Integer): Boolean;
@@ -4183,9 +4361,46 @@ type
       read FShowGroupSubtotals write SetShowGroupSubtotals default True;
     { #274: a footer row at the end of each group with its subtotals under their columns.
       Only when some column has an aggregate. With several levels each level has its own,
-      the inner ones first. gfNone (the default) is the grid as it always was. }
+      the inner ones first. #349 (4.0): gfWhenExpanded by default -- the group's name runs
+      across its row and its subtotals go into its footer while it is expanded, onto its row
+      while it is collapsed; gfNone is the grid as it was before. }
     property GroupFooters: TTyGridGroupFooters
-      read FGroupFooters write SetGroupFooters default gfNone;
+      read FGroupFooters write SetGroupFooters default gfWhenExpanded;
+    { #344: a column the rows are grouped by leaves the columns while it is grouped by -- not
+      painted, not hit, passed over by the cursor, left out of the visible-only export -- and
+      comes back when it is ungrouped. Its Visible is never written, so a saved layout or form
+      keeps what the user set. }
+    property HideGroupedColumns: Boolean
+      read FHideGroupedColumns write SetHideGroupedColumns default False;
+    { #346: what a click on a group row does -- see TTyGridGroupToggle. }
+    property GroupToggle: TTyGridGroupToggle read FGroupToggle write FGroupToggle
+      default gtButton;
+    { #352: how many grouping levels start expanded: -1 (the default) every level, N the
+      first N (0 = every group starts collapsed). Applied when the grouping is set or changes
+      (Loaded included) and to groups that turn up later (a new key); a group the user or
+      code expanded or collapsed keeps its state. Setting it applies it to every group again.
+      ExpandAllGroups, CollapseAllGroups, ExpandGroupsToLevel work as before. }
+    property GroupsExpandedLevels: Integer read FGroupsExpandedLevels
+      write SetGroupsExpandedLevels default -1;
+    { #345: a band above the column headers that lists the grouped columns as chips, in level
+      order, each with its direction (a short hint when nothing is grouped). Drag a column
+      header into it to group by that column at the place it is dropped; drag a chip along
+      it to change its level, out of it to ungroup; click a chip to flip its direction. With
+      it shown and no PopupMenu of the grid's own, a right click on a column header opens a
+      menu: Group by this column / Ungroup / Expand all groups / Collapse all groups.
+      TTyGridColumn.Groupable keeps a column out of both. Theme keys TyGridGroupPanel and
+      TyGridGroupChip (:hover, :active). }
+    property ShowGroupPanel: Boolean read FShowGroupPanel write SetShowGroupPanel default False;
+    { #346: the group whose row the cursor is on; -1 while it is on a data row. Up / Down,
+      PgUp / PgDn and Ctrl+Home / End stop on group rows (Enter and Tab do not, they go on
+      from data row to data row). Row keeps the data row the cursor last had, and nothing on
+      a group row edits. A group that goes away under the cursor (a filter, a regrouped edit)
+      hands it to the nearest group row above it that is shown, else to Row, else to the
+      first row shown. A footer row never holds the cursor. }
+    property FocusedGroup: Integer read GetFocusedGroup;
+    { #346: FocusedGroup changed (also when the cursor leaves a group row). }
+    property OnFocusedGroupChange: TNotifyEvent
+      read FOnFocusedGroupChange write FOnFocusedGroupChange;
     { 撤销栈最多留多少条;超出丢最老的。0 = 不记录(彻底关掉撤销)。 }
     property UndoLimit: Integer read FUndoLimit write SetUndoLimit default 100;
     { 排序是只换显示序,还是像 Excel 那样真的换数据。见 TTyGridSortMode。 }
@@ -4395,6 +4610,11 @@ type
     property FilterRowHeight;
     property ShowGroupSubtotals;
     property GroupFooters;
+    property HideGroupedColumns;
+    property GroupToggle;
+    property OnFocusedGroupChange;
+    property GroupsExpandedLevels;
+    property ShowGroupPanel;
     property UndoLimit;
     property SortMode;
     property OnFillCells;
@@ -4510,6 +4730,7 @@ implementation
 uses
   Forms,   { #168: THintWindow, HintWindowClass, Mouse }
   LCLIntf, { #255: InvalidateRect }
+  Menus, tyControls.Menu,  { #345: the header menu }
   tyControls.TreeLines,   { #280: the tree view's lines and boxed +/- }
   tyControls.Css.Parser;  { #347: TyOverrideWith -- the tree look properties write StyleOverride }
 
@@ -4878,10 +5099,64 @@ begin
   FMaxValue := 100;
   FLayout := tlCenter;      { 与从前写死在 CellAppearance 里的那个值一致 }
   FPickList := TStringList.Create;
+  FGroupLevel := 0;            { GroupIndex -1 }
+  FGroupDirection := sdAscending;
+end;
+
+function TTyGridColumn.GetGroupIndex: Integer;
+begin
+  Result := FGroupLevel - 1;
+end;
+
+function TTyGridColumn.GetGroupable: Boolean;
+begin
+  Result := not FNotGroupable;
+end;
+
+procedure TTyGridColumn.SetGroupable(AValue: Boolean);
+begin
+  FNotGroupable := not AValue;
+end;
+
+procedure TTyGridColumn.SetGroupIndex(AValue: Integer);
+var
+  g: TTyCustomGrid;
+begin
+  if AValue < -1 then AValue := -1;
+  if FGroupLevel = AValue + 1 then Exit;
+  FGroupLevel := AValue + 1;
+  { #343: the grid's grouped columns are worked out from the columns again }
+  g := nil;
+  if (Collection <> nil) and (Collection.Owner is TTyGridHeader) then
+    g := TTyGridHeader(Collection.Owner).FGrid;
+  if g is TTyCustomStringGrid then TTyCustomStringGrid(g).ColumnGroupingChanged(False);
+end;
+
+procedure TTyGridColumn.SetGroupDirection(AValue: TTySortDirection);
+var
+  g: TTyCustomGrid;
+begin
+  if FGroupDirection = AValue then Exit;
+  FGroupDirection := AValue;
+  { #343: a grouped column's level is ordered the other way now }
+  g := nil;
+  if (Collection <> nil) and (Collection.Owner is TTyGridHeader) then
+    g := TTyGridHeader(Collection.Owner).FGrid;
+  if (FGroupLevel > 0) and (g is TTyCustomStringGrid) then
+    TTyCustomStringGrid(g).ColumnGroupingChanged(True);
 end;
 
 destructor TTyGridColumn.Destroy;
+var
+  g: TTyCustomGrid;
 begin
+  { #343: a column leaving a grouped grid moves the indexes of the columns after it; the
+    grid works its grouped columns out again once the column is gone }
+  g := nil;
+  if (Collection <> nil) and (Collection.Owner is TTyGridHeader) then
+    g := TTyGridHeader(Collection.Owner).FGrid;
+  FGoing := True;
+  if g is TTyCustomStringGrid then TTyCustomStringGrid(g).GroupColumnGoing;
   FPickList.Free;
   inherited Destroy;
 end;
@@ -4981,6 +5256,10 @@ begin
     FDropDownWidth := TTyGridColumn(ASource).DropDownWidth;
     FCellDisplay := TTyGridColumn(ASource).CellDisplay;
     FUseCellDisplay := TTyGridColumn(ASource).UseCellDisplay;
+    FNotGroupable := not TTyGridColumn(ASource).Groupable;     { #345 }
+    { #343: through the setters, so the grid regroups }
+    GroupDirection := TTyGridColumn(ASource).GroupDirection;
+    GroupIndex := TTyGridColumn(ASource).GroupIndex;
   end;
 end;
 
@@ -5171,6 +5450,7 @@ begin
   FHeader.Host := Self;
   TTyGridHeader(FHeader).FGrid := Self;   { #169 }
   FHeader.Columns.NewColumnWidth := @NewColumnWidth;   { #127 }
+  FHeader.Columns.ColumnHidden := @ColumnKeptOut;      { #344 }
   FHeader.OnChange := @HeaderChanged;
   FRowCount := 0;
   FDefaultRowHeight := 22;              { fallback; unused while FDefaultRowHeightExplicit=False }
@@ -5534,7 +5814,7 @@ begin
   for i := 0 to n - 1 do
   begin
     c := TTyColumn(FHeader.Columns.Items[i]);
-    if coVisible in c.Options then
+    if FHeader.Columns.Shown(c) then   { #344 }
       Inc(logical, c.Width);
   end;
 
@@ -5545,7 +5825,7 @@ function TTyCustomGrid.FrozenHeightPx: Integer;
 var
   i, px: Integer;
 begin
-  px := 0;
+  px := HeaderTopPx;      { #345: the grouping panel, above everything }
   if hoVisible in FHeader.Options then Inc(px, HeaderHeightPx);
   { 分组带也在上冻结带里 —— 漏了它固定行和正文都会往上顶,压住分组标题。 }
   Inc(px, GroupBandHeightPx);
@@ -6171,7 +6451,7 @@ begin
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
     c := TTyColumn(FHeader.Columns.Items[i]);
-    if coVisible in c.Options then Inc(logical, c.Width);
+    if FHeader.Columns.Shown(c) then Inc(logical, c.Width);   { #344 }
   end;
   Result := ScaleI(logical);
 end;
@@ -6516,13 +6796,13 @@ var
 begin
   want := crDefault;
 
-  hdrH := 0;
+  hdrH := HeaderTopPx;    { #345 }
   if hoVisible in FHeader.Options then
-    hdrH := HeaderHeightPx + GroupBandHeightPx;
+    hdrH := HeaderTopPx + HeaderHeightPx + GroupBandHeightPx;
 
   { 列分隔线:只在列头带里认(与 MouseDown 同一条判定)。 }
-  if (hoColumnResize in FHeader.Options) and (hdrH > 0) and (Y < hdrH)
-     and (Y >= GroupBandHeightPx) and (DividerAtX(X) >= 0) then
+  if (hoColumnResize in FHeader.Options) and (hdrH > HeaderTopPx) and (Y < hdrH)
+     and (Y >= HeaderTopPx + GroupBandHeightPx) and (DividerAtX(X) >= 0) then
     want := crHSplit
   { 行分隔线:只在行头槽里认(同样与 MouseDown 同源)。 }
   else if (Y >= hdrH) and (RowDividerAtY(X, Y) >= 0) then
@@ -6610,7 +6890,7 @@ function TTyCustomGrid.HeaderPaintRect: TRect;
 begin
   Result := Rect(0, 0, ClientWidth, 0);
   if hoVisible in FHeader.Options then
-    Result.Bottom := Min(ClientHeight, GroupBandHeightPx + HeaderHeightPx);
+    Result.Bottom := Min(ClientHeight, HeaderTopPx + GroupBandHeightPx + HeaderHeightPx);
 end;
 
 procedure TTyCustomGrid.CMMouseLeave(var Msg: TLMessage);
@@ -7224,7 +7504,26 @@ function TTyCustomGrid.IsHiddenColumn(ACol: Integer): Boolean;
 begin
   Result := False;
   if (ACol < 0) or (ACol >= FHeader.Columns.Count) then Exit;
-  Result := not (coVisible in TTyColumn(FHeader.Columns.Items[ACol]).Options);
+  Result := not ColumnShown(ACol);
+end;
+
+function TTyCustomGrid.ColumnShown(ACol: Integer): Boolean;
+begin
+  Result := (ACol >= 0) and (ACol < FHeader.Columns.Count)
+    and FHeader.Columns.Shown(FHeader.Columns.Items[ACol]);
+end;
+
+function TTyCustomGrid.ColumnKeptOut(AColumn: TTyColumn): Boolean;
+begin
+  Result := False;
+end;
+
+procedure TTyCustomGrid.ColumnsShownChanged;
+begin
+  InvalidateColumnCache;
+  FHeader.Columns.UpdatePositions;
+  UpdateScrollBars;     { the auto fill and the horizontal range follow the columns shown }
+  Invalidate;
 end;
 
 function TTyCustomGrid.NextVisibleCol(AFrom, AStep: Integer): Integer;
@@ -7426,7 +7725,7 @@ begin
     for i := 0 to FHeader.Columns.Count - 1 do
     begin
       col := TTyColumn(FHeader.Columns.Items[i]);
-      if not (coVisible in col.Options) then Continue;
+      if not FHeader.Columns.Shown(col) then Continue;   { #344 }
       if col.Text = '' then Continue;
       sz := bmp.TextSize(col.Text);
       if sz.cy <= 0 then Continue;
@@ -7469,6 +7768,15 @@ begin
   { 每一级占一条 —— 从前这里只乘 1,于是 Level>0 的组没有地方画,
     渲染循环索性把它们整个跳过:Level 是 published 却设了等于没设。 }
   Result := ScaleI(FGroupHeaderHeight) * GroupLevelCount;
+end;
+
+function TTyCustomGrid.HeaderTopPx: Integer;
+begin
+  Result := 0;
+end;
+
+procedure TTyCustomGrid.RenderTopBand(P: TTyPainter; const M: TTyGridMetrics);
+begin
 end;
 
 function TTyCustomGrid.FilterRowHeightPx: Integer;
@@ -7931,8 +8239,9 @@ begin
       CellRect 本来就有 `w <= 0 then Exit` 的空矩形出口,于是渲染那几个
       没有 coVisible 守卫的循环(选区底色、勾选框/进度条/评分/色块)
       会自动变对 —— 不必去每个循环里补守卫,那样迟早漏一个。
-      从前这里记的是整宽,于是隐藏列拿到一个**压在下一个可见列位置上**的矩形。 }
-    if coVisible in c.Options then
+      从前这里记的是整宽,于是隐藏列拿到一个**压在下一个可见列位置上**的矩形。
+      #344: a column the grid keeps out (ColumnKeptOut) is hidden here alike. }
+    if FHeader.Columns.Shown(c) then
     begin
       FColWidthPx[i] := ScaleI(c.Width);
       Inc(logical, c.Width);
@@ -8133,7 +8442,7 @@ begin
     所以重叠处必须让固定列赢 —— 与绘制顺序保持一致。 }
   for i := FHeader.Columns.Count - 1 downto 0 do
   begin
-    if not (coVisible in TTyColumn(FHeader.Columns.Items[i]).Options) then Continue;
+    if not ColumnShown(i) then Continue;   { #344 }
     l := ColumnLeftPx(i);
     w := ColumnWidthPx(i);
     if (w > 0) and (AX >= l) and (AX < l + w) then
@@ -8290,7 +8599,7 @@ begin
   for p := FFixedCols to FHeader.Columns.Count - 1 do
   begin
     i := ColumnAtPlace(p);
-    if not (coVisible in FHeader.Columns.Items[i].Options) then Continue;
+    if not ColumnShown(i) then Continue;   { #344 }
     l := ColumnLeftPx(i);
     w := ColumnWidthPx(i);
     if ToReadingRect(Rect(l, 0, l + w, 0)).Right > frozen then Exit(i);
@@ -8363,7 +8672,7 @@ begin
   right := ViewportW;
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
-    if not (coVisible in FHeader.Columns.Items[i].Options) then Continue;
+    if not ColumnShown(i) then Continue;   { #344 }
     l := ColumnLeftPx(i);
     w := ColumnWidthPx(i);
     if w <= 0 then Continue;
@@ -8550,7 +8859,7 @@ end;
 function TTyCustomGrid.CellAt(AX, AY: Integer): TTyGridHit;
 var
   M: TTyGridMetrics;
-  ib0, ib1: Integer;
+  ib0, ib1, topH: Integer;
 begin
   Result.Part := ghpNowhere;
   Result.Col := -1;
@@ -8564,9 +8873,12 @@ begin
     不返回列头命中 —— 否则点一下分组标题会把下面某一列排序掉。 }
   { 内嵌筛选行:紧贴在列头之下、还在冻结带里。**先于**单元格判定,
     否则它下面那条判断会把它当成正文的第一行。 }
+  { #345: the band above the header stack (the grouping panel) is no part of the table }
+  topH := HeaderTopPx;
+  if AY < topH then Exit;
   if (FilterRowHeightPx > 0)
-     and (AY >= HeaderHeightPx + GroupBandHeightPx)
-     and (AY < HeaderHeightPx + GroupBandHeightPx + FilterRowHeightPx) then
+     and (AY >= topH + HeaderHeightPx + GroupBandHeightPx)
+     and (AY < topH + HeaderHeightPx + GroupBandHeightPx + FilterRowHeightPx) then
   begin
     Result.Part := ghpFilterRow;
     Result.Col := ColumnAtX(AX);
@@ -8574,9 +8886,9 @@ begin
   end;
 
   if (hoVisible in FHeader.Options)
-     and (AY < HeaderHeightPx + GroupBandHeightPx) then
+     and (AY < topH + HeaderHeightPx + GroupBandHeightPx) then
   begin
-    if AY < GroupBandHeightPx then Exit;   { 分组带:不是叶子列头 }
+    if AY < topH + GroupBandHeightPx then Exit;   { 分组带:不是叶子列头 }
     Result.Part := ghpHeader;
     Result.Col := ColumnAtX(AX);
     Exit;
@@ -8663,7 +8975,7 @@ var
     for j := 0 to FHeader.Columns.Count - 1 do
     begin
       c := TTyColumn(FHeader.Columns.Items[j]);
-      if not (coVisible in c.Options) then Continue;
+      if not FHeader.Columns.Shown(c) then Continue;   { #344 }
       if SameMergedCell(j, DisplayToData(row), j, DisplayToData(row + 1)) then Continue;
       cx := ColumnLeftPx(j);
       PutRule(P, Rect(cx, r.Bottom - 1 - hHalf, cx + ColumnWidthPx(j), r.Bottom - 1 - hHalf + hw),
@@ -8703,7 +9015,7 @@ begin
     x1 := 0;
     for i := 0 to FHeader.Columns.Count - 1 do
     begin
-      if not (coVisible in TTyColumn(FHeader.Columns.Items[i]).Options) then Continue;
+      if not ColumnShown(i) then Continue;   { #344 }
       l := ColumnLeftPx(i);
       if l < x0 then x0 := l;
       if l + ColumnWidthPx(i) > x1 then x1 := l + ColumnWidthPx(i);
@@ -8759,7 +9071,7 @@ begin
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
     col := TTyColumn(FHeader.Columns.Items[i]);
-    if not (coVisible in col.Options) then Continue;
+    if not FHeader.Columns.Shown(col) then Continue;   { #344 }
     x := ColumnLeftPx(i) + ColumnWidthPx(i);
     if (x <= 0) or (x > M.ClientW) then Continue;
     { the edge of a frozen band keeps its line across every row }
@@ -8825,7 +9137,7 @@ begin
   frame := CurrentStyle;
   line := TyColorToBGRA(StyleColor('--grid-frozen-line-color', frame.BorderColor));
   c := StyleColor('--grid-frozen-shadow-color', TyRGBA(0, 0, 0, 40));
-  bandTop := GroupBandHeightPx + FilterRowHeightPx;
+  bandTop := HeaderTopPx + GroupBandHeightPx + FilterRowHeightPx;    { #345 }
   if hoVisible in FHeader.Options then Inc(bandTop, HeaderHeightPx);
   band := M.ClientW - M.FrozenRight;
 
@@ -8882,7 +9194,7 @@ begin
   tol := ScaleI(4);
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
-    if not (coVisible in TTyColumn(FHeader.Columns.Items[i]).Options) then Continue;
+    if not ColumnShown(i) then Continue;   { #344 }
     { #155:coResizable 关掉的列,分隔线不认 —— 从前照样能拖宽。 }
     if not (coResizable in TTyColumn(FHeader.Columns.Items[i]).Options) then Continue;
     { goFixedColSizing:关掉时冻结列的分隔线不认。判据与 ClipColToBody
@@ -8915,9 +9227,11 @@ begin
   FLastDownHit := CellAt(X, Y);
   if Button <> mbLeft then Exit;
 
+  { #345: a press in the band above the header stack is the descendant's (the grouping panel) }
+  if Y < HeaderTopPx then Exit;
   hdrH := 0;
   if hoVisible in FHeader.Options then
-    hdrH := HeaderHeightPx + GroupBandHeightPx;
+    hdrH := HeaderTopPx + HeaderHeightPx + GroupBandHeightPx;
 
   { 行分隔线在**行头槽**里拖 —— 与列分隔线在列头里拖对称。
     放在单元格上会和框选拖拽抢手势。 }
@@ -9219,7 +9533,9 @@ begin
     两条独立的表达式,靠 `r.Right = l + w` 恰好相等。LTR 下永远看不出来,
     换边时只要有一处漏改就是"漏斗画在一头、点在另一头"。 }
   cx := HeaderFunnelCenterX(ACol);
-  cy := AHeaderH div 2;
+  { #345: where the band is drawn -- below the grouping panel and the header groups, as
+    RenderHeaderSections puts it (bandTop + AHeaderH div 2) }
+  cy := HeaderTopPx + GroupBandHeightPx + AHeaderH div 2;
   Result := Rect(cx - ScaleI(7), cy - ScaleI(7), cx + ScaleI(7), cy + ScaleI(7));
 end;
 
@@ -9320,12 +9636,12 @@ begin
   imgList := HeaderImageList;
 
   { 列头带**在分组带之下**。没有分组时 bandTop = 0,与从前逐像素一致。 }
-  bandTop := GroupBandHeightPx;
+  bandTop := HeaderTopPx + GroupBandHeightPx;     { #345: below the grouping panel }
 
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
     col := FHeader.Columns.Items[i];
-    if not (coVisible in col.Options) then Continue;
+    if not FHeader.Columns.Shown(col) then Continue;   { #344 }
     l := ColumnLeftPx(i);
     w := ColumnWidthPx(i);
     if (w <= 0) or (l >= M.ClientW) or (l + w <= 0) then Continue;
@@ -9574,12 +9890,16 @@ end;
 
 procedure TTyCustomGrid.RenderChrome(P: TTyPainter; const M: TTyGridMetrics);
 var
-  headerH, indW, bandH, ind0, ind1, ruleW: Integer;
+  headerH, indW, bandH, ind0, ind1, ruleW, topH: Integer;
   fixR, shown: TRect;
 begin
-  headerH := 0;
+  { #345: the band above the header stack (the grouping panel) first; headerH is where the
+    header stack ends, measured from the top of the control }
+  topH := HeaderTopPx;
+  if topH > 0 then RenderTopBand(P, M);
+  headerH := topH;
   if hoVisible in FHeader.Options then
-    headerH := HeaderHeightPx + GroupBandHeightPx;
+    headerH := topH + HeaderHeightPx + GroupBandHeightPx;
   { 行头槽与固定列区要从**整条表头区之下**开始 —— 筛选行也在表头这一侧,
     不减掉它的话行头槽会从筛选行底下钻上来。 }
   bandH := headerH + FilterRowHeightPx;
@@ -9610,10 +9930,10 @@ begin
     whole still costs half of what it costs shown: with twelve columns that was most of the
     time a paint of one cell took, and of the strip a scroll uncovers. Everything the header
     draws lies inside this rectangle, so leaving it out changes no pixel. }
-  if (headerH > 0)
-     and IntersectRect(shown, P.Dev(Rect(0, 0, M.ClientW, headerH)), P.Bitmap.ClipRect) then
+  if (headerH > topH)
+     and IntersectRect(shown, P.Dev(Rect(0, topH, M.ClientW, headerH)), P.Bitmap.ClipRect) then
   begin
-    FillRegion(P, Rect(0, 0, M.ClientW, headerH), 'TyGridHeader');
+    FillRegion(P, Rect(0, topH, M.ClientW, headerH), 'TyGridHeader');
     { 分组带先画(在上),列头带画在它下面。 }
     RenderHeaderGroups(P, M);
     RenderHeaderSections(P, M, HeaderHeightPx);
@@ -10274,7 +10594,7 @@ begin
   for i := 0 to FHeader.Columns.Count - 1 do
   begin
     col := TTyColumn(FHeader.Columns.Items[i]);
-    if not (coVisible in col.Options) then Continue;
+    if not FHeader.Columns.Shown(col) then Continue;   { #344 }
     l := ColumnLeftPx(i);
     w := ColumnWidthPx(i);
     if w <= 0 then Continue;
@@ -10334,7 +10654,7 @@ begin
       lastCol := FHeader.Columns.Count - 1;
     if not ColumnSpanX(g.FirstCol, lastCol, l, r0) then Continue;
 
-    rc := Rect(l, g.Level * lvlH, r0, (g.Level + 1) * lvlH);
+    rc := Rect(l, HeaderTopPx + g.Level * lvlH, r0, HeaderTopPx + (g.Level + 1) * lvlH);   { #345 }
     if tpBackground in secS.Present then
       P.FillBackground(rc, secS.Background, 0);
     if g.Text <> '' then
@@ -10344,12 +10664,12 @@ begin
     if rc.Right - 1 < M.ClientW then
       P.DrawRule(rc.Right - 1, rc.Top, rc.Right - 1, rc.Bottom, line);
     { 级与级之间也要有分隔,否则两级看起来是一整块。 }
-    if rc.Bottom < h then
+    if rc.Bottom < HeaderTopPx + h then
       P.DrawRule(rc.Left, rc.Bottom - 1, rc.Right, rc.Bottom - 1, line);
   end;
 
   { 分组带与列头带之间的横分隔线。 }
-  P.DrawRule(0, h - 1, M.ClientW, h - 1, line);
+  P.DrawRule(0, HeaderTopPx + h - 1, M.ClientW, HeaderTopPx + h - 1, line);
 end;
 
 procedure TTyCustomGrid.RenderCellBorders(P: TTyPainter; const M: TTyGridMetrics);
@@ -10373,7 +10693,7 @@ begin
     for i := 0 to FHeader.Columns.Count - 1 do
     begin
       col := TTyColumn(FHeader.Columns.Items[i]);
-      if not (coVisible in col.Options) then Continue;
+      if not FHeader.Columns.Shown(col) then Continue;   { #344 }
       dataRow := DisplayToData(row);
       { 分组行不是数据行(它的"数据行号"是负数),它有自己的渲染路径。
         不挡的话宿主的钩子每帧都会收到 ARow = -1, -2 …,
@@ -10427,7 +10747,7 @@ begin
     for i := 0 to FHeader.Columns.Count - 1 do
     begin
       col := TTyColumn(FHeader.Columns.Items[i]);
-      if not (coVisible in col.Options) then Continue;
+      if not FHeader.Columns.Shown(col) then Continue;   { #344 }
 
       dataRow := DisplayToData(row);
       if dataRow < 0 then Continue;     { 分组行:见 RenderCellBorders 里的说明 }
@@ -10791,6 +11111,9 @@ begin
   end
   else
     SetLength(Result.HeaderBands, 0);
+  { #345: the grouping panel is the band above them all }
+  if HeaderTopPx > 0 then
+    Insert(HeaderTopPx, Result.HeaderBands, 0);
   Result.ScrollX := FScrollX;
   Result.ScrollY := FScrollY;
 end;
@@ -10964,7 +11287,7 @@ begin
     for colIdx := 0 to Header.Columns.Count - 1 do
     begin
       col := TTyColumn(Header.Columns.Items[colIdx]);
-      if not (coVisible in col.Options) then Continue;
+      if not FHeader.Columns.Shown(col) then Continue;   { #344 }
 
       { 可见矩形为空 = 完全被冻结带盖住或滚出视口 → 连问都不必问宿主。 }
       dataRow := DisplayToData(row);
@@ -11056,6 +11379,9 @@ begin
   { #289: a path names exactly one group -- it is folded already when the groups ignore
     case, and the list must not fold it again when they do not }
   FCollapsed.CaseSensitive := True;
+  FOpenedGroups := TStringList.Create;     { #352 }
+  FOpenedGroups.CaseSensitive := True;
+  FGroupsExpandedLevels := -1;
   FAttrs := TTyGridCellAttrStore.Create;
   { 撤销的记录点。挂在存储上而不是挂在每个功能上 —— 收口一处、漏不掉。 }
   FAttrs.OnChanging := @HandleAttrChanging;
@@ -11090,7 +11416,13 @@ begin
   FFilterCol := -1;
   FShowFilterButtons := False;
   FShowGroupSubtotals := True;
-  FGroupFooters := gfNone;
+  FGroupFooters := gfWhenExpanded;      { #349 }
+  FGroupToggle := gtButton;     { #346 }
+  FFocusGroupHint := -1;
+  FPanelDragCol := -1;          { #345 }
+  FPanelDropIndex := -1;
+  FChipPress := -1;
+  FChipHover := -1;
   FCaptionGroup := -1;
   FFilterAllValues := TStringList.Create;
   FFilterChecked := TStringList.Create;
@@ -11221,6 +11553,8 @@ begin
   FValFilters.Free;
   FAggregates.Free;
   FCollapsed.Free;
+  FOpenedGroups.Free;
+  FHeaderMenu.Free;    { #345 }
   FAttrs.Free;
   FFilterAllValues.Free;   // 列值筛选的两张表,构造里建了,这里原先漏了(#16)
   FFilterChecked.Free;
@@ -11394,6 +11728,7 @@ var
   k: string;
 begin
   Result := Default(TTyGridColumnSnapshot);
+  Result.GroupIndex := -1;    { #343 }
   if (ACol < 0) or (ACol >= Header.Columns.Count) then Exit;
   b := TTyColumn(Header.Columns.Items[ACol]);
 
@@ -11426,6 +11761,9 @@ begin
     Result.EditMask := c.EditMask;
     Result.CharCase := c.CharCase;
     Result.DropDownWidth := c.DropDownWidth;
+    Result.GroupIndex := c.GroupIndex;           { #343 }
+    Result.GroupDirection := c.GroupDirection;
+    Result.NotGroupable := not c.Groupable;      { #345 }
   end;
 
   { 那一列上的旁挂状态也是它身份的一部分 —— 列回来了而筛选没回来,
@@ -11486,6 +11824,10 @@ begin
     c.EditMask := ASnap.EditMask;
     c.CharCase := ASnap.CharCase;
     c.DropDownWidth := ASnap.DropDownWidth;
+    { #343: the column comes back at the level it was grouped at (its setter regroups) }
+    c.GroupDirection := ASnap.GroupDirection;
+    c.GroupIndex := ASnap.GroupIndex;
+    c.Groupable := not ASnap.NotGroupable;       { #345 }
   end;
 
   k := IntToStr(ACol);
@@ -11501,6 +11843,7 @@ var
   empty: TTyGridColumnSnapshot;
 begin
   empty := Default(TTyGridColumnSnapshot);
+  empty.GroupIndex := -1;     { #343: a zeroed snapshot is no grouped column }
   RecordColumnUndo(AKind, ACol, ATo, empty);
 end;
 
@@ -12401,6 +12744,8 @@ var
   c, r: Integer;
 begin
   inherited Loaded;
+  { #343: the grouping the form's columns were saved with }
+  ColumnGroupingChanged(False);
   { #127:窗体里存着的排序在这里种下排序键(见 SeedSort)。 }
   if Header.SortColumn <> NoColumn then
     SeedSort(Header.SortColumn, Header.SortDirection);
@@ -12462,7 +12807,7 @@ end;
 
 procedure TTyCustomStringGrid.MoveCursor(ACol, ARow: Integer);
 var
-  canSel: Boolean;
+  canSel, wasGroup: Boolean;
   oldCol, oldRow: Integer;
 begin
   { 钳制到合法范围 —— 越界的光标会让绘制与命中都失去参照。 }
@@ -12470,7 +12815,8 @@ begin
   if ARow < 0 then ARow := 0;
   if ACol > Header.Columns.Count - 1 then ACol := Header.Columns.Count - 1;
   if ARow > RowCount - 1 then ARow := RowCount - 1;
-  if (ACol = FCol) and (ARow = FRow) then Exit;
+  { #346: from a group row onto the data row Row still names is a move all the same }
+  if (ACol = FCol) and (ARow = FRow) and not FGroupFocused then Exit;
 
   { **隐藏列上不能停光标** —— 停上去的话编辑器会在一个看不见的地方打开。
     沿本次移动的方向找下一个可见列;方向不明(直接赋值)时先往右找、再往左找。
@@ -12502,8 +12848,10 @@ begin
 
   oldCol := FCol;
   oldRow := FRow;
+  wasGroup := FGroupFocused;
   FCol := ACol;
   FRow := ARow;
+  LeaveGroupFocus(False);      { #346: told below, once the cursor stands on its row }
 
   { **光标一动,选区锚点就跟着走** —— 除非正在 Shift 扩选。
 
@@ -12517,13 +12865,15 @@ begin
   { #285: a cursor sent to a row inside a collapsed group or under a collapsed node was
     nowhere on screen. Only when the ROW changed: a step sideways on a row the user has just
     collapsed away must not open it again. }
-  if FRow <> oldRow then RevealRow(FRow);
+  { #346: and when it comes off a group row: Row was kept, not revealed, while it was there. }
+  if (FRow <> oldRow) or wasGroup then RevealRow(FRow);
 
   { 光标走到哪,视口跟到哪 —— 除非这一次是被 goDontScrollPartCell 摁住的点击。 }
   if not FSuppressScrollIntoView then ScrollIntoView(FCol, FRow);
   Invalidate;
   { The hidden-column and read-only skips above can land the cursor back where it was. }
   if (FCol <> oldCol) or (FRow <> oldRow) then CursorMoved(oldCol, oldRow);
+  if wasGroup then FocusedGroupChanged;    { #346 }
 end;
 
 procedure TTyCustomStringGrid.MouseDown(Button: TMouseButton; Shift: TShiftState;
@@ -12531,6 +12881,7 @@ procedure TTyCustomStringGrid.MouseDown(Button: TMouseButton; Shift: TShiftState
 var
   hit: TTyGridHit;
   gPos, gIdx: Integer;
+  gPath: string;
 begin
   { #48. A press on the grid first leaves the edited cell, the way moving to another cell
     does: a valid value is committed and the gesture goes on; one OnValidateCell refuses
@@ -12551,7 +12902,24 @@ begin
   FCellPress := False;
   FSortArmedCol := -1;
   FPressOnToggle := False;
+  FPressOnGroup := False;
+  FPanelDragCol := -1;
   if not IsEnabled then Exit;
+
+  { #345: a press in the grouping panel: on a chip it may be a click (flip its direction) or
+    the start of a drag (re-level, or out to ungroup) -- MouseMove / MouseUp tell }
+  if FShowGroupPanel and (Y >= 0) and (Y < HeaderTopPx) then
+  begin
+    if Button = mbLeft then
+    begin
+      FChipPress := GroupChipAt(X, Y);
+      FChipPressX := X;
+      FChipPressY := Y;
+      FChipDragging := False;
+      if FChipPress >= 0 then Invalidate;
+    end;
+    Exit;
+  end;
 
   { 填充柄优先于一切:它压在选区右下角那一格上,不先判它就会被当成
     "在那一格上按下"而重置选区。 }
@@ -12571,6 +12939,8 @@ begin
     if (hit.Part = ghpHeader) and (hit.Col >= 0) then
     begin
       if Assigned(OnHeaderRightClick) then OnHeaderRightClick(Self, hit.Col);
+      { #345: with the grouping panel shown and no menu of the grid's own, its header menu }
+      if FShowGroupPanel and (PopupMenu = nil) then ShowHeaderMenu(hit.Col, X, Y);
     end
     else if hit.Part = ghpCell then
     begin
@@ -12583,13 +12953,24 @@ begin
   if Button <> mbLeft then Exit;
 
   { 命中走 CellAt —— 与绘制同源,所以点哪格就选哪格,不会错位。 }
-  { 分组行整行都可点(不只三角)—— 目标大、好点。 }
+  { #346: a press on a group row puts the cursor on it. It toggles the group only on its
+    expand mark (GroupToggleRect, the rectangle the mark is drawn in) -- or anywhere on the
+    row under gtRowClick, as every press did before; a double-click toggles it (DblClick). }
   if GetGroupCol >= 0 then
   begin
     gPos := TyGridRowAt(Y, GridMetrics);
     if (gPos >= 0) and IsGroupRow(gPos, gIdx) then
     begin
-      ToggleGroup(gIdx);
+      FPressOnGroup := True;
+      gPath := FGroups[gIdx].Path;
+      if HandleAllocated and CanFocus then SetFocus;
+      FocusGroupRow(gIdx);
+      if (FGroupToggle = gtRowClick) or PtInRect(GroupToggleRect(gPos), Point(X, Y)) then
+      begin
+        FPressOnToggle := True;
+        gIdx := GroupIndexOfPath(gPath, gIdx);
+        if gIdx >= 0 then ToggleGroup(gIdx);
+      end;
       Exit;
     end;
   end;
@@ -12619,6 +13000,11 @@ begin
     ShowColumnFilterDropDown(hit.Col);
     Exit;
   end;
+  { #345: a header pressed while the grouping panel is shown may be dragged into it }
+  if (hit.Part = ghpHeader) and (hit.Col >= 0) and FShowGroupPanel
+     and (FPressedHeaderCol >= 0) and (GridColumn(hit.Col) <> nil)
+     and GridColumn(hit.Col).Groupable then
+    FPanelDragCol := hit.Col;
   if (hit.Part = ghpHeader) and (hit.Col >= 0)
      and (hoHeaderClickAutoSort in Header.Options)
      and (coAllowClick in TTyColumn(Header.Columns.Items[hit.Col]).Options) then   { #155 }
@@ -12704,13 +13090,56 @@ end;
 procedure TTyCustomStringGrid.MouseUp(Button: TMouseButton; Shift: TShiftState;
   X, Y: Integer);
 var
-  bc, br, sc: Integer;
+  bc, br, sc, lvl: Integer;
   hit: TTyGridHit;
+  gcols: TTyIntArray;
+  gc: TTyGridColumn;
 begin
   if FGestureRefused then
   begin
     FGestureRefused := False;   { the release of a refused press ends nothing it never began }
     Exit;
+  end;
+  { #345: a chip let go of: a click flips its direction; dragged, it goes where it was
+    dropped in the panel, or out of the grouping when dropped outside it }
+  if FChipPress >= 0 then
+  begin
+    lvl := FChipPress;
+    FChipPress := -1;
+    gcols := GroupColumns;
+    if (Button = mbLeft) and (lvl <= High(gcols)) then
+      if not FChipDragging then
+      begin
+        gc := GridColumn(gcols[lvl]);
+        if gc <> nil then
+          if gc.GroupDirection = sdAscending then gc.GroupDirection := sdDescending
+          else gc.GroupDirection := sdAscending;
+      end
+      else if (Y >= 0) and (Y < HeaderTopPx) and (X >= 0) and (X < ClientWidth) then
+        PlaceGroupColumn(gcols[lvl], GroupPanelDropIndex(X))
+      else
+        PlaceGroupColumn(gcols[lvl], -1);
+    FChipDragging := False;
+    FPanelDropIndex := -1;
+    Invalidate;
+    inherited MouseUp(Button, Shift, X, Y);
+    Exit;
+  end;
+  { #345: a header dropped into the grouping panel groups by its column there }
+  if FPanelDragCol >= 0 then
+  begin
+    lvl := FPanelDragCol;
+    FPanelDragCol := -1;
+    if (Button = mbLeft) and (FPanelDropIndex >= 0) and (Y >= 0) and (Y < HeaderTopPx) then
+    begin
+      FSortArmedCol := -1;
+      PlaceGroupColumn(lvl, FPanelDropIndex);
+    end;
+    if FPanelDropIndex >= 0 then
+    begin
+      FPanelDropIndex := -1;
+      Invalidate;
+    end;
   end;
   { 松开才真正填 —— 拖的过程里只记目标。 }
   if FFillDragging then
@@ -12819,6 +13248,17 @@ begin
   inherited KeyPress(Key);
   if not IsEnabled then Exit;
   if FEditing then Exit;              { 编辑器自己收键 }
+  { #346: on a group row - + * act on the group, and nothing types. The character a pad key
+    sends after KeyDown acted on it is passed over. }
+  if FGroupFocused then
+  begin
+    if (FGroupPadKey <> #0) and (Key = FGroupPadKey) then
+      FGroupPadKey := #0
+    else if Key in ['-', '+', '*'] then
+      GroupRowAction(GetFocusedGroup, Key);
+    if Key >= #32 then Key := #0;
+    Exit;
+  end;
   if Key < #32 then Exit;             { 控制字符不算录入 }
   if EditorKindFor(FCol, FRow) in [gekNone, gekCheckBox] then Exit;
 
@@ -12934,6 +13374,7 @@ begin
   if Length(UTF8Key) <= 1 then Exit;
   if not IsEnabled then Exit;
   if FEditing then Exit;              { 编辑器自己收键 }
+  if FGroupFocused then Exit;         { #346: nothing types on a group row }
   if EditorKindFor(FCol, FRow) in [gekNone, gekCheckBox] then Exit;
   { ValidChars 是一串**字符**,所以用整字去找:一个汉字要么整个在里面,要么不在。
     逐字节找会把汉字的某个字节当成 ASCII 命中。 }
@@ -12958,6 +13399,7 @@ begin
   n0 := Length(FSelRects);
   c0 := FCol;
   w0 := FRow;
+  FGroupPadKey := #0;     { #346: a new key; the last one's character has come or never will }
   NavKeyDown(Key, Shift);
   { #168:键盘挪了选区也是选区变了 —— 从前只有鼠标那条路发 OnSelectionChanged。
     途中已经发过(Ctrl+A 之类)就不再发第二遍。 }
@@ -12977,6 +13419,10 @@ begin
   navKey := Key;
   inherited KeyDown(Key, Shift);
   if not IsEnabled then Exit;
+  { #346: a grouped grid's keys first -- the grouping wins over a tree column }
+  if GroupRowKeyDown(Key, Shift) then Exit;
+  if GroupAltKeyDown(Key, Shift) then Exit;
+  if not FEditing and GroupNavKeyDown(Key, Shift) then Exit;
   if TreeKeyDown(Key, Shift) then Exit;     { #281: after the host's OnKeyDown }
 
   { 只有**导航键 + Shift** 才算扩选。Ctrl+A / Ctrl+C / Ctrl+V 都不该动锚点
@@ -13366,20 +13812,26 @@ var
   begin
     g := Length(FGroups);
     SetLength(FGroups, g + 1);
+    SetLength(FHeadPos, g + 1);
+    FHeadPos[g] := -1;
     FGroups[g].Key := AKey;
     FGroups[g].Count := 0;
     FGroups[g].Level := ALevel;
     FGroups[g].Path := APath;
-    FGroups[g].Collapsed := FCollapsed.IndexOf(APath) >= 0;
+    FGroups[g].Collapsed := IsPathCollapsed(APath, ALevel);     { #352 }
     SetLength(FGroups[g].Rows, 0);
     openIdx[ALevel] := g;
     { 分组行进显示序 —— 但只有在**所有祖先都展开**时才看得见。 }
     if not AnyAncestorCollapsed(openIdx, ALevel) then
+    begin
+      FHeadPos[g] := n;       { #346 }
       Emit(-(g + 1));
+    end;
   end;
 
 begin
   SetLength(FGroups, 0);
+  SetLength(FHeadPos, 0);          { #346 }
   SetLength(FGroupAggValid, 0);    { #272: the groups are new, so are their subtotals }
   SetLength(FGroupAggCache, 0);
   Inc(FGroupAggGen);
@@ -13877,8 +14329,10 @@ end;
 
 procedure TTyCustomStringGrid.EnsureOrder;
 begin
+  GroupColsNow;     { #343 }
   if FOrderValid and (Length(FRank) = RowCount) then Exit;
   RebuildOrder;
+  if FGroupFocused then KeepGroupFocusValid;    { #346 }
 end;
 
 function TTyCustomStringGrid.DisplayToData(APos: Integer): Integer;
@@ -14313,6 +14767,35 @@ begin
   Key := 0;
 end;
 
+function TTyCustomStringGrid.GroupAltKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+var
+  p, gi, dir: Integer;
+  path: string;
+begin
+  Result := False;
+  if (GetGroupCol < 0) or FEditing or FGroupFocused then Exit;
+  if (Shift * [ssAlt, ssCtrl, ssShift] <> [ssAlt]) or not (Key in [VK_LEFT, VK_RIGHT]) then Exit;
+  p := DataToDisplay(FRow);
+  if p < 0 then Exit;
+  { the innermost group around a row shown is the nearest heading above it }
+  gi := -1;
+  Dec(p);
+  while (p >= 0) and (RowKindAt(p, gi) <> grkGroup) do Dec(p);
+  if p < 0 then Exit;
+  Result := True;
+  if Key = VK_LEFT then dir := ArrowColStep(-1) else dir := ArrowColStep(1);
+  Key := 0;
+  if dir < 0 then
+  begin
+    path := FGroups[gi].Path;
+    CollapseGroup(gi);
+    gi := GroupIndexOfPath(path);
+    if gi >= 0 then FocusGroupRow(gi);
+  end
+  else
+    ExpandGroup(gi);
+end;
+
 function TTyCustomStringGrid.TreeDblClick: Boolean;
 var
   dr: Integer;
@@ -14393,7 +14876,7 @@ begin
   { HeaderHeightPx, the one source for the band's height: the raw Header.Height is only
     its floor -- density and an auto-height caption raise it -- and the filter row is
     PAINTED below the band as it really is. }
-  bandTop := HeaderHeightPx + GroupBandHeightPx;
+  bandTop := HeaderTopPx + HeaderHeightPx + GroupBandHeightPx;     { #345 }
   h := FilterRowHeightPx;
   l := ColumnLeftPx(ACol);
   w := ColumnWidthPx(ACol);
@@ -14839,6 +15322,9 @@ end;
 procedure TTyCustomStringGrid.DoHeaderChanged;
 begin
   inherited DoHeaderChanged;
+  { #343: columns added, removed or replaced straight through Header.Columns -- the grouped
+    columns are worked out again (nothing happens when they are the same) }
+  ColumnGroupingChanged(False);
   if FHeaderSortSync > 0 then Exit;
   if [csLoading, csDestroying] * ComponentState <> [] then Exit;
   if FColumnsReshaping = 0 then KeepCursorOffHiddenColumn;
@@ -14863,6 +15349,13 @@ begin
   c := NextVisibleCol(FCol, 1);
   if IsHiddenColumn(c) then c := NextVisibleCol(FCol, -1);
   if IsHiddenColumn(c) then Exit;    { every column hidden }
+  { #346: on a group row the cursor stays there; only the column it comes back to moves }
+  if FGroupFocused then
+  begin
+    FCol := c;
+    AnchorSelection;
+    Exit;
+  end;
   MoveCursor(c, FRow);
   AnchorSelection;
 end;
@@ -15171,12 +15664,13 @@ end;
 
 function TTyCustomStringGrid.IsActiveCell(ACol, ARow: Integer): Boolean;
 begin
-  Result := (ACol = FCol) and (ARow = FRow);
+  { #346: while a group row has the cursor, the data row Row keeps is not the cursor's }
+  Result := (ACol = FCol) and (ARow = FRow) and not FGroupFocused;
 end;
 
 function TTyCustomStringGrid.IsActiveRow(ARow: Integer): Boolean;
 begin
-  Result := ARow = FRow;
+  Result := (ARow = FRow) and not FGroupFocused;    { #346 }
 end;
 
 { goEditing = not ReadOnly。**直接读写 FReadOnly** 而不是走属性:
@@ -15226,6 +15720,7 @@ var
   firstRow, lastRow, pos, d, lc, vc, newCol, newRow: Integer;
 begin
   if (Header.Columns.Count = 0) or (RowCount = 0) then Exit;
+  if FGroupFocused then Exit;    { #346: a group row is no cell to pull into view }
   newCol := FCol;
   newRow := FRow;
 
@@ -15423,8 +15918,47 @@ procedure TTyCustomStringGrid.MouseMove(Shift: TShiftState; X, Y: Integer);
 var
   hit: TTyGridHit;
   txt, cmt: string;
+  h: Integer;
 begin
   if FGestureRefused and (ssLeft in Shift) then Exit;   { the refused press is still held }
+  { #345: a chip held: past 4 px it is dragged -- the marker shows where it would go, none
+    outside the panel (it would ungroup) }
+  if FChipPress >= 0 then
+  begin
+    if not FChipDragging and ((Abs(X - FChipPressX) >= ScaleI(4))
+       or (Abs(Y - FChipPressY) >= ScaleI(4))) then
+      FChipDragging := True;
+    if FChipDragging then
+    begin
+      if (Y >= 0) and (Y < HeaderTopPx) then FPanelDropIndex := GroupPanelDropIndex(X)
+      else FPanelDropIndex := -1;
+      Invalidate;
+    end;
+    Exit;
+  end;
+  { #345: a header dragged up into the panel: the marker, and no column reordering meanwhile }
+  if (FPanelDragCol >= 0) and (ssLeft in Shift) then
+    if (Y >= 0) and (Y < HeaderTopPx) then
+    begin
+      FPanelDropIndex := GroupPanelDropIndex(X);
+      FHeaderDragMoved := True;     { a drag, not a click: no sort when it is let go }
+      Invalidate;
+      Exit;
+    end
+    else if FPanelDropIndex >= 0 then
+    begin
+      FPanelDropIndex := -1;
+      Invalidate;
+    end;
+  if FShowGroupPanel then
+  begin
+    h := GroupChipAt(X, Y);
+    if h <> FChipHover then
+    begin
+      FChipHover := h;
+      Invalidate;
+    end;
+  end;
   inherited MouseMove(Shift, X, Y);
   if not IsEnabled then Exit;
 
@@ -16674,8 +17208,8 @@ begin
   { 锚在该列列头上。 }
   l := ColumnLeftPx(ACol);
   w := ColumnWidthPx(ACol);
-  scr.TopLeft := ClientToScreen(Point(l, 0));
-  scr.BottomRight := ClientToScreen(Point(l + w, HeaderHeightPx));
+  scr.TopLeft := ClientToScreen(Point(l, HeaderTopPx));     { #345: below the panel }
+  scr.BottomRight := ClientToScreen(Point(l + w, HeaderTopPx + HeaderHeightPx));
   FFilterPopup.ShowAt(scr);
 end;
 
@@ -17097,6 +17631,9 @@ begin
   if gone then i := NoColumn;
   if i <> Header.SortColumn then ShowSortInHeader(i, Header.SortDirection);
 
+  { #343: what ColumnsGroupCols will answer once the column is in or out -- the columns keep
+    their GroupIndex, only their indexes move. Kept in step here, because the column change
+    itself already asks for the order. }
   n := 0;
   for i := 0 to High(FGroupCols) do
   begin
@@ -17441,7 +17978,7 @@ begin
 
     for colIdx := 0 to Header.Columns.Count - 1 do
     begin
-      if not (coVisible in TTyColumn(Header.Columns.Items[colIdx]).Options) then Continue;
+      if not ColumnShown(colIdx) then Continue;   { #344 }
       txt := GetCellText(colIdx, ARow);
       if txt = '' then Continue;
 
@@ -17643,6 +18180,13 @@ begin
   ATo := 0;
   Result := IsGroupRow(APos, g);
   if not Result then Exit;
+  { #349: a heading that draws no subtotals is one band across the whole row }
+  if not GroupRowShowsSubtotals(g) then
+  begin
+    AFrom := 0;
+    ATo := M.ClientW;
+    Exit;
+  end;
   gS := GridPart('TyGridGroupRow', CurrentStates);
   txt := GroupCaptionLayout(g, M, gS, covered);
   ppi := Font.PixelsPerInch;
@@ -17681,6 +18225,28 @@ begin
   InvalidateOrder;
   UpdateScrollBars;
   Invalidate;
+end;
+
+procedure TTyCustomStringGrid.SetHideGroupedColumns(AValue: Boolean);
+begin
+  if FHideGroupedColumns = AValue then Exit;
+  FHideGroupedColumns := AValue;
+  if Length(FGroupCols) = 0 then Exit;
+  ColumnsShownChanged;
+  if not (csLoading in ComponentState) then KeepCursorOffHiddenColumn;
+end;
+
+function TTyCustomStringGrid.ColumnKeptOut(AColumn: TTyColumn): Boolean;
+var
+  i, c: Integer;
+begin
+  Result := False;
+  if not FHideGroupedColumns or (AColumn = nil) then Exit;
+  { FGroupCols as it stands -- not GroupColsNow: this is asked while the columns are laid
+    out, and a regrouping from in here would drop the layout being built }
+  c := AColumn.Index;
+  for i := 0 to High(FGroupCols) do
+    if FGroupCols[i] = c then Exit(True);
 end;
 
 function TTyCustomStringGrid.GroupCaption(AGroupIndex: Integer): string;
@@ -17785,7 +18351,9 @@ begin
   gen := FGroupsGen;
   base := GroupBaseCaption(AGroupIndex);
   Result := base;
-  if not FShowGroupSubtotals then Exit;     { no subtotal under any column: nothing to cover }
+  { no subtotal under any column: nothing to cover. #349: nor when a footer row carries them
+    -- the caption then runs across the row }
+  if not GroupRowShowsSubtotals(AGroupIndex) then Exit;
   { #276: a host event in the caption regrouped -- AGroupIndex is no group of the grid's now }
   if gen <> FGroupsGen then Exit;
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
@@ -17821,7 +18389,7 @@ begin
     for i := 0 to Header.Columns.Count - 1 do
     begin
       if ACovered[i] then Continue;
-      if not (coVisible in TTyColumn(Header.Columns.Items[i]).Options) then Continue;
+      if not ColumnShown(i) then Continue;   { #344 }
       if GroupFooterText(AGroupIndex, i) = '' then Continue;
       if gen <> FGroupsGen then Exit;
       l := ColumnLeftPx(i);
@@ -17882,7 +18450,7 @@ begin
     c := ColumnAtPlace(p);
     if (c < 0) or (c >= Header.Columns.Count) then Continue;
     { #282: a hidden column's subtotal is not drawn, so it is not joined either }
-    if not (coVisible in TTyColumn(Header.Columns.Items[c]).Options) then Continue;
+    if not ColumnShown(c) then Continue;   { #344 }
     if (Length(AOnly) > 0) and ((c > High(AOnly)) or not AOnly[c]) then Continue;
     txt := GroupFooterText(AGroupIndex, c);
     if gen <> FGroupsGen then Exit;      { #276: a host regrouped: the index is stale }
@@ -17930,8 +18498,7 @@ begin
     { The state is read from FCollapsed, not from a group record: an earlier group of this
       very call has already changed it, and a host's ...ing event may have dropped the
       order (rows added under a group it opens). Each group is found again by its path. }
-    k := FCollapsed.IndexOf(paths[i]);
-    isCollapsed := k >= 0;
+    isCollapsed := IsPathCollapsed(paths[i], GroupPathLevel(paths[i]));    { #352 }
     if isCollapsed = ACollapse[i] then Continue;
     if i <= High(AHints) then g := GroupIndexOfPath(paths[i], AHints[i])
     else g := GroupIndexOfPath(paths[i]);
@@ -17944,12 +18511,7 @@ begin
     else if Assigned(FOnGroupExpanding) then FOnGroupExpanding(Self, g, allow);
     if FGroupingGen <> grouping then Exit;
     if not allow then Continue;
-    k := FCollapsed.IndexOf(paths[i]);     { the event may have changed the list }
-    if ACollapse[i] then
-    begin
-      if k < 0 then FCollapsed.Add(paths[i]);
-    end
-    else if k >= 0 then FCollapsed.Delete(k);
+    SetPathCollapsed(paths[i], ACollapse[i]);     { #352: both lists; read afresh }
     done[n] := paths[i];
     doneCollapse[n] := ACollapse[i];
     doneHint[n] := g;
@@ -17972,6 +18534,332 @@ begin
     end
     else if Assigned(FOnGroupExpanded) then FOnGroupExpanded(Self, g);
   end;
+end;
+
+{ ---- #352: groups that start collapsed ----------------------------------- }
+
+procedure TTyCustomStringGrid.SetGroupsExpandedLevels(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  if FGroupsExpandedLevels = AValue then Exit;
+  FGroupsExpandedLevels := AValue;
+  { applied to every group again: the toggles made under the old rule are let go }
+  FCollapsed.Clear;
+  FOpenedGroups.Clear;
+  if Length(FGroupCols) = 0 then Exit;
+  InvalidateOrder;
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.GroupPathLevel(const APath: string): Integer;
+var
+  i, n: Integer;
+begin
+  { one 'length:key' part per level (GroupPathPart) }
+  Result := -1;
+  i := 1;
+  while i <= Length(APath) do
+  begin
+    Inc(Result);
+    n := 0;
+    while (i <= Length(APath)) and (APath[i] in ['0'..'9']) do
+    begin
+      n := n * 10 + Ord(APath[i]) - Ord('0');
+      Inc(i);
+    end;
+    Inc(i, n + 1);
+  end;
+  if Result < 0 then Result := 0;
+end;
+
+function TTyCustomStringGrid.IsPathCollapsed(const APath: string; ALevel: Integer): Boolean;
+begin
+  if (FGroupsExpandedLevels >= 0) and (ALevel >= FGroupsExpandedLevels) then
+    Result := FOpenedGroups.IndexOf(APath) < 0
+  else
+    Result := FCollapsed.IndexOf(APath) >= 0;
+end;
+
+procedure TTyCustomStringGrid.SetPathCollapsed(const APath: string; ACollapsed: Boolean);
+var
+  k: Integer;
+begin
+  k := FCollapsed.IndexOf(APath);
+  if ACollapsed then
+  begin
+    if k < 0 then FCollapsed.Add(APath);
+  end
+  else if k >= 0 then FCollapsed.Delete(k);
+  k := FOpenedGroups.IndexOf(APath);
+  if not ACollapsed then
+  begin
+    if k < 0 then FOpenedGroups.Add(APath);
+  end
+  else if k >= 0 then FOpenedGroups.Delete(k);
+end;
+
+{ ---- #345: the grouping panel and the header menu ------------------------- }
+
+procedure TTyCustomStringGrid.SetShowGroupPanel(AValue: Boolean);
+begin
+  if FShowGroupPanel = AValue then Exit;
+  FShowGroupPanel := AValue;
+  FPanelDropIndex := -1;
+  FChipPress := -1;
+  InvalidateRowMetrics;
+  UpdateScrollBars;     { the frozen band grew or shrank }
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.HeaderTopPx: Integer;
+begin
+  if FShowGroupPanel then
+    Result := ScaleI(StyleMetric('--grid-group-panel-height', 36))
+  else
+    Result := 0;
+end;
+
+function TTyCustomStringGrid.GroupPanelChipText(ALevel: Integer): string;
+var
+  gcols: TTyIntArray;
+begin
+  Result := '';
+  gcols := GroupColumns;
+  if (ALevel < 0) or (ALevel > High(gcols)) then Exit;
+  Result := TTyColumn(Header.Columns.Items[gcols[ALevel]]).Text;
+  if Result = '' then Result := IntToStr(gcols[ALevel] + 1);
+end;
+
+function TTyCustomStringGrid.GroupChipRect(ALevel: Integer): TRect;
+var
+  gcols: TTyIntArray;
+  i, x, w, h, m, ppi: Integer;
+  cS: TTyStyleSet;
+begin
+  Result := Rect(0, 0, 0, 0);
+  h := HeaderTopPx;
+  if h <= 0 then Exit;
+  gcols := GroupColumns;
+  if (ALevel < 0) or (ALevel > High(gcols)) then Exit;
+  cS := GridPart('TyGridGroupChip', []);
+  ppi := Font.PixelsPerInch;
+  if ppi <= 0 then ppi := 96;
+  m := ScaleI(6);
+  { reading space: from the start, padding, caption, a gap, the arrow, padding; chips 6 px
+    apart. Reflected once. }
+  x := ScaleI(8);
+  for i := 0 to ALevel do
+  begin
+    w := ScaleI(8) + TyMeasureRenderedTextWidth(GroupPanelChipText(i), cS.FontName,
+      ResolveFontSize(cS), cS.FontWeight, ppi) + ScaleI(6) + ScaleI(10) + ScaleI(8);
+    if i = ALevel then
+      Result := ToScreenRect(Rect(x, m, x + w, h - m))
+    else
+      Inc(x, w + ScaleI(6));
+  end;
+end;
+
+function TTyCustomStringGrid.GroupChipAt(X, Y: Integer): Integer;
+var
+  i: Integer;
+begin
+  Result := -1;
+  if (Y < 0) or (Y >= HeaderTopPx) then Exit;
+  for i := 0 to High(GroupColumns) do
+    if PtInRect(GroupChipRect(i), Point(X, Y)) then Exit(i);
+end;
+
+function TTyCustomStringGrid.GroupPanelDropIndex(X: Integer): Integer;
+var
+  i, n, rx: Integer;
+  r: TRect;
+begin
+  n := Length(GroupColumns);
+  rx := ToReadingX(X);
+  for i := 0 to n - 1 do
+  begin
+    r := ToReadingRect(GroupChipRect(i));
+    if rx < (r.Left + r.Right) div 2 then Exit(i);
+  end;
+  Result := n;
+end;
+
+function TTyCustomStringGrid.GroupPanelMarkerX(AIndex: Integer): Integer;
+var
+  n, rx: Integer;
+begin
+  n := Length(GroupColumns);
+  if n = 0 then
+    rx := ScaleI(8)
+  else if AIndex < n then
+    rx := ToReadingRect(GroupChipRect(AIndex)).Left - ScaleI(3)
+  else
+    rx := ToReadingRect(GroupChipRect(n - 1)).Right + ScaleI(3);
+  Result := ToReadingX(rx);       { the reflection is its own inverse }
+end;
+
+procedure TTyCustomStringGrid.RenderTopBand(P: TTyPainter; const M: TTyGridMetrics);
+var
+  band, r, rr, tr, ar: TRect;
+  pS, cS: TTyStyleSet;
+  st: TTyStateSet;
+  ink: TTyColor;
+  i, n, x, mid, bw, rad: Integer;
+  line: TBGRAPixel;
+  fill: TTyFill;
+  c: TTyGridColumn;
+begin
+  band := Rect(0, 0, M.ClientW, HeaderTopPx);
+  if band.Bottom <= 0 then Exit;
+  pS := GridPart('TyGridGroupPanel', CurrentStates);
+  if tpBackground in pS.Present then P.FillBackground(band, pS.Background, 0);
+  if tpBorderColor in pS.Present then
+  begin
+    line := TyColorToBGRA(pS.BorderColor);
+    PutRule(P, Rect(0, band.Bottom - ScaleI(1), M.ClientW, band.Bottom), True, line, 0, 0, 0);
+  end;
+  n := Length(GroupColumns);
+  if n = 0 then
+  begin
+    { the hint, from the reading start }
+    if tpTextColor in pS.Present then ink := pS.TextColor else ink := CurrentStyle.TextColor;
+    tr := ToScreenRect(Rect(ScaleI(10), 0, M.ClientW - ScaleI(10), band.Bottom));
+    P.DrawText(tr, rsGridGroupPanelHint, pS.FontName, ResolveFontSize(pS), pS.FontWeight,
+      ink, taLeftJustify, tlCenter, True);
+  end;
+  for i := 0 to n - 1 do
+  begin
+    st := [];
+    if i = FChipHover then Include(st, tysHover);
+    if i = FChipPress then Include(st, tysActive);
+    cS := GridPart('TyGridGroupChip', st);
+    r := GroupChipRect(i);
+    rad := ScaleI(cS.BorderRadius);
+    if tpBackground in cS.Present then P.FillBackground(r, cS.Background, rad);
+    bw := cS.BorderWidth;
+    if bw < 1 then bw := 1;
+    if tpBorderColor in cS.Present then P.StrokeBorder(r, rad, ScaleI(bw), cS.BorderColor);
+    if tpTextColor in cS.Present then ink := cS.TextColor else ink := CurrentStyle.TextColor;
+    rr := ToReadingRect(r);
+    tr := ToScreenRect(Rect(rr.Left + ScaleI(8), rr.Top, rr.Right - ScaleI(8 + 10 + 6), rr.Bottom));
+    P.DrawText(tr, GroupPanelChipText(i), cS.FontName, ResolveFontSize(cS), cS.FontWeight,
+      ink, taLeftJustify, tlCenter, True);
+    mid := (rr.Top + rr.Bottom) div 2;
+    ar := ToScreenRect(Rect(rr.Right - ScaleI(8 + 10), mid - ScaleI(4), rr.Right - ScaleI(8),
+      mid + ScaleI(4)));
+    c := GridColumn(GroupColumns[i]);
+    DrawSortMark(P, ar, (c = nil) or (c.GroupDirection = sdAscending), ink);
+  end;
+  { where a drop would land }
+  if FPanelDropIndex >= 0 then
+  begin
+    x := GroupPanelMarkerX(FPanelDropIndex);
+    fill := Default(TTyFill);
+    fill.Kind := tfkSolid;
+    fill.Color := StyleColor('--grid-group-panel-marker-color', CurrentStyle.TextColor);
+    P.FillBackground(Rect(x - ScaleI(1), ScaleI(4), x + ScaleI(1), band.Bottom - ScaleI(4)),
+      fill, 0);
+  end;
+end;
+
+procedure TTyCustomStringGrid.RegroupAs(const ACols: TTyIntArray);
+var
+  a: array of Integer;
+  i: Integer;
+begin
+  SetLength(a, Length(ACols));
+  for i := 0 to High(ACols) do a[i] := ACols[i];
+  GroupByColumns(a);
+end;
+
+procedure TTyCustomStringGrid.PlaceGroupColumn(ACol, AIndex: Integer);
+var
+  gcols, res: TTyIntArray;
+  i, n, at: Integer;
+begin
+  gcols := GroupColumns;
+  { the column comes out of the list first; an index past where it stood moves down one }
+  at := AIndex;
+  n := 0;
+  SetLength(res, Length(gcols) + 1);
+  for i := 0 to High(gcols) do
+    if gcols[i] = ACol then
+    begin
+      if (at >= 0) and (i < at) then Dec(at);
+    end
+    else
+    begin
+      res[n] := gcols[i];
+      Inc(n);
+    end;
+  SetLength(res, n);
+  if at >= 0 then
+  begin
+    if at > n then at := n;
+    Insert(ACol, res, at);
+  end;
+  RegroupAs(res);
+end;
+
+function TTyCustomStringGrid.HeaderMenuFor(ACol: Integer): TComponent;
+var
+  menu: TTyPopupMenu;
+  c: TTyGridColumn;
+
+  procedure AddItem(const ACaption: string; ATag: Integer; AEnabled: Boolean);
+  var
+    it: TMenuItem;
+  begin
+    it := TMenuItem.Create(menu);
+    it.Caption := ACaption;
+    it.Tag := ATag;
+    it.Enabled := AEnabled;
+    it.OnClick := @HeaderMenuClick;
+    menu.Items.Add(it);
+  end;
+
+begin
+  if FHeaderMenu = nil then
+  begin
+    FHeaderMenu := TTyPopupMenu.Create(nil);
+    TTyPopupMenu(FHeaderMenu).Controller := Controller;
+  end;
+  menu := TTyPopupMenu(FHeaderMenu);
+  menu.Items.Clear;
+  menu.Tag := ACol;
+  c := GridColumn(ACol);
+  { Tag: 1 group by, 2 ungroup, 3 expand all, 4 collapse all }
+  if (c <> nil) and c.Groupable and not IsGroupColumn(ACol) then
+    AddItem(rsGridMenuGroupBy, 1, True);
+  AddItem(rsGridMenuUngroup, 2, IsGroupColumn(ACol));
+  AddItem(rsGridMenuExpandAll, 3, GetGroupCol >= 0);
+  AddItem(rsGridMenuCollapseAll, 4, GetGroupCol >= 0);
+  Result := menu;
+end;
+
+procedure TTyCustomStringGrid.HeaderMenuClick(Sender: TObject);
+var
+  hc: Integer;
+begin
+  if (FHeaderMenu = nil) or not (Sender is TMenuItem) then Exit;
+  hc := TTyPopupMenu(FHeaderMenu).Tag;
+  case TMenuItem(Sender).Tag of
+    1: PlaceGroupColumn(hc, Length(GroupColumns));       { the innermost level }
+    2: PlaceGroupColumn(hc, -1);
+    3: ExpandAllGroups;
+    4: CollapseAllGroups;
+  end;
+end;
+
+procedure TTyCustomStringGrid.ShowHeaderMenu(ACol, X, Y: Integer);
+var
+  pt: TPoint;
+begin
+  HeaderMenuFor(ACol);
+  if not HandleAllocated then Exit;      { nothing to show it from (headless) }
+  pt := ClientToScreen(Point(X, Y));
+  TTyPopupMenu(FHeaderMenu).PopUp(pt.X, pt.Y);
 end;
 
 function TTyCustomStringGrid.GroupIndexOfPath(const APath: string; AHint: Integer): Integer;
@@ -18027,6 +18915,7 @@ var
   buf, keyCols, keyRows: array of Integer;
   asked: array of array of string;
   key: string;
+  dirs: array of TTySortDirection;
 
   function Cmp(A, B: Integer): Integer;
   var l: Integer;
@@ -18034,14 +18923,15 @@ var
     Result := 0;
     for l := 0 to depth - 1 do
     begin
-      { #278: the column's comparison, in the grid's direction; #289: where it ties on two
-        different texts ('1' and '1.0', two non-numbers in a number column), the text itself
-        -- a group is the rows of one key text, and they must stand together }
-      Result := CompareGroupKeys(l, A, B, FSortDir);
+      { #278: the column's comparison, in the level's direction (#343: its column's
+        GroupDirection); #289: where it ties on two different texts ('1' and '1.0', two
+        non-numbers in a number column), the text itself -- a group is the rows of one key
+        text, and they must stand together }
+      Result := CompareGroupKeys(l, A, B, dirs[l]);
       if Result = 0 then
       begin
         Result := CompareGroupKeyTexts(l, A, B);
-        if FSortDir = sdDescending then Result := -Result;
+        if dirs[l] = sdDescending then Result := -Result;
       end;
       if Result <> 0 then Break;
     end;
@@ -18073,6 +18963,8 @@ begin
     SetLength(FGroupKeys, 0);
     Exit;
   end;
+  SetLength(dirs, depth);
+  for lvl := 0 to depth - 1 do dirs[lvl] := GroupLevelDirection(lvl);
   if not Assigned(FOnGetGroupKey) then
   begin
     { #289: the rows are sorted by the grouped columns already (EffectiveSortKeys); this
@@ -18211,6 +19103,17 @@ begin
     end;
 end;
 
+function TTyCustomStringGrid.GroupRowShowsSubtotals(AGroupIndex: Integer): Boolean;
+begin
+  Result := FShowGroupSubtotals;
+  if not Result then Exit;
+  if (FGroupFooters = gfNone) or not HasAnyAggregate then Exit;     { no footer rows }
+  if FGroupFooters = gfAlways then Exit(False);                     { a footer always }
+  { gfWhenExpanded: the footer is there while the group is open }
+  Result := (AGroupIndex >= 0) and (AGroupIndex <= High(FGroups))
+    and FGroups[AGroupIndex].Collapsed;
+end;
+
 procedure TTyCustomStringGrid.SetOnAggregate(AValue: TTyGridAggregateEvent);
 begin
   if (TMethod(FOnAggregate).Code = TMethod(AValue).Code)
@@ -18279,7 +19182,7 @@ begin
   for i := 0 to Header.Columns.Count - 1 do
   begin
     cRef := TTyColumn(Header.Columns.Items[i]);
-    if not (coVisible in cRef.Options) then Continue;
+    if not Header.Columns.Shown(cRef) then Continue;   { #344 }
     if (i <= High(ASkip)) and ASkip[i] then Continue;   { #273: in the caption instead }
     txt := GroupFooterText(AGroupIndex, i);
     if gen <> FGroupsGen then Exit;      { #276: a host regrouped: the index is stale }
@@ -18305,7 +19208,328 @@ begin
     也不是按单个键 —— 按单个键的话,"华东/上海"和"华北/上海"会被一起折叠。 }
   key := FGroups[AIndex].Path;
   { #279: through ChangeGroups, so a toggle (and the click that toggles) has its events. }
-  ChangeGroups([key], [FCollapsed.IndexOf(key) < 0], [AIndex]);
+  ChangeGroups([key], [not FGroups[AIndex].Collapsed], [AIndex]);    { #352 }
+end;
+
+{ ---- #346: the cursor on a group row --------------------------------------- }
+
+function TTyCustomStringGrid.GroupHeadingPos(AGroupIndex: Integer): Integer;
+begin
+  Result := -1;
+  if (AGroupIndex >= 0) and (AGroupIndex <= High(FHeadPos)) then Result := FHeadPos[AGroupIndex];
+end;
+
+function TTyCustomStringGrid.GetFocusedGroup: Integer;
+begin
+  Result := -1;
+  if not FGroupFocused then Exit;
+  EnsureOrder;                  { may hand the cursor on from a group that is gone }
+  if not FGroupFocused then Exit;
+  Result := GroupIndexOfPath(FFocusGroupPath, FFocusGroupHint);
+  if Result >= 0 then FFocusGroupHint := Result;
+end;
+
+function TTyCustomStringGrid.GroupParentPath(const APath: string): string;
+var
+  i, n, last: Integer;
+begin
+  { a path is parts of 'length:key' (GroupPathPart); the parent is the path less its last }
+  i := 1;
+  last := 1;
+  while i <= Length(APath) do
+  begin
+    last := i;
+    n := 0;
+    while (i <= Length(APath)) and (APath[i] in ['0'..'9']) do
+    begin
+      n := n * 10 + Ord(APath[i]) - Ord('0');
+      Inc(i);
+    end;
+    Inc(i, n + 1);              { the colon and the key }
+  end;
+  Result := Copy(APath, 1, last - 1);
+end;
+
+function TTyCustomStringGrid.CursorPos: Integer;
+begin
+  if FGroupFocused then
+    Result := GroupHeadingPos(GetFocusedGroup)
+  else
+    Result := DataToDisplay(FRow);
+end;
+
+function TTyCustomStringGrid.StopStep(APos, ADelta: Integer): Integer;
+var
+  cnt, pos, p, dir, gi: Integer;
+begin
+  Result := APos;
+  cnt := DisplayRowCount;
+  if cnt <= 0 then Exit(-1);
+  if APos < 0 then
+    if ADelta >= 0 then APos := -1 else APos := cnt;
+  if ADelta > cnt then ADelta := cnt
+  else if ADelta < -cnt then ADelta := -cnt;
+  pos := APos + ADelta;
+  if pos < 0 then pos := 0;
+  if pos > cnt - 1 then pos := cnt - 1;
+  if ADelta >= 0 then dir := 1 else dir := -1;
+  p := pos;
+  while (p >= 0) and (p < cnt) and (RowKindAt(p, gi) = grkGroupFooter) do Inc(p, dir);
+  if (p < 0) or (p >= cnt) then
+  begin
+    p := pos;     { the end is a footer: the nearest stop back from it }
+    while (p >= 0) and (p < cnt) and (RowKindAt(p, gi) = grkGroupFooter) do Dec(p, dir);
+  end;
+  if (p >= 0) and (p < cnt) then Result := p;
+end;
+
+procedure TTyCustomStringGrid.MoveCursorToPos(ACol, APos: Integer);
+var
+  gi: Integer;
+begin
+  if APos < 0 then Exit;
+  case RowKindAt(APos, gi) of
+    grkGroup:
+      begin
+        if (ACol >= 0) and (ACol < Header.Columns.Count) then FCol := ACol;
+        FocusGroupRow(gi);
+      end;
+    grkData: MoveCursor(ACol, DisplayToData(APos));
+  end;
+end;
+
+procedure TTyCustomStringGrid.FocusGroupRow(AGroupIndex: Integer);
+var
+  isNew: Boolean;
+  pos: Integer;
+begin
+  EnsureOrder;
+  if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
+  { an edit open on a data row is committed first, as a move to another cell commits it }
+  if FEditing and not TryEndEdit(True) then begin RefocusEditor; Exit; end;
+  if (AGroupIndex > High(FGroups)) then Exit;     { the commit may have regrouped }
+  isNew := not FGroupFocused or (FGroups[AGroupIndex].Path <> FFocusGroupPath);
+  FGroupFocused := True;
+  FFocusGroupPath := FGroups[AGroupIndex].Path;
+  FFocusGroupHint := AGroupIndex;
+  { no data cell is selected while a group row has the cursor }
+  SetLength(FSelRects, 0);
+  AnchorSelection;
+  pos := GroupHeadingPos(AGroupIndex);
+  if (pos >= 0) and not FSuppressScrollIntoView then ScrollPosIntoView(pos);
+  Invalidate;
+  if isNew then FocusedGroupChanged;
+end;
+
+procedure TTyCustomStringGrid.LeaveGroupFocus(ANotify: Boolean);
+begin
+  if not FGroupFocused then Exit;
+  FGroupFocused := False;
+  FFocusGroupPath := '';
+  FFocusGroupHint := -1;
+  Invalidate;
+  if ANotify then FocusedGroupChanged;
+end;
+
+procedure TTyCustomStringGrid.FocusedGroupChanged;
+begin
+  if Assigned(FOnFocusedGroupChange) then FOnFocusedGroupChange(Self);
+end;
+
+procedure TTyCustomStringGrid.KeepGroupFocusValid;
+var
+  path: string;
+  g, p, gi: Integer;
+begin
+  if FKeepingGroupFocus or not FGroupFocused then Exit;
+  FKeepingGroupFocus := True;
+  try
+    path := FFocusGroupPath;
+    while path <> '' do
+    begin
+      g := GroupIndexOfPath(path, FFocusGroupHint);
+      if (g >= 0) and (GroupHeadingPos(g) >= 0) then
+      begin
+        FFocusGroupHint := g;
+        if path <> FFocusGroupPath then
+        begin
+          FFocusGroupPath := path;
+          FocusedGroupChanged;
+        end;
+        Exit;
+      end;
+      path := GroupParentPath(path);
+    end;
+    { neither the group nor one around it is shown: Row, if it is shown, else the first row }
+    if DataToDisplay(FRow) < 0 then
+    begin
+      p := StopStep(-1, 1);
+      if (p >= 0) and (RowKindAt(p, gi) = grkGroup) then
+      begin
+        FFocusGroupPath := FGroups[gi].Path;
+        FFocusGroupHint := gi;
+        FocusedGroupChanged;
+        Exit;
+      end;
+      if p >= 0 then
+      begin
+        FRow := DisplayToData(p);
+        AnchorSelection;
+      end;
+    end;
+    LeaveGroupFocus(True);
+  finally
+    FKeepingGroupFocus := False;
+  end;
+end;
+
+procedure TTyCustomStringGrid.ScrollPosIntoView(APos: Integer);
+var
+  M: TTyGridMetrics;
+  body, r: TRect;
+begin
+  if APos < 0 then Exit;
+  M := GridMetrics;
+  body := TyGridPaneRect(M, gpBody);
+  r := TyGridRowRect(APos, M);
+  if r.Top < body.Top then
+    SetScrollY(FScrollY - (body.Top - r.Top))
+  else if r.Bottom > body.Bottom then
+    SetScrollY(FScrollY + (r.Bottom - body.Bottom));
+end;
+
+function TTyCustomStringGrid.GroupNavKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+var
+  p, c: Integer;
+begin
+  Result := False;
+  if GetGroupCol < 0 then Exit;
+  { Shift extends a selection, which is of data rows: the data-row steps below do that }
+  if ssShift in Shift then Exit;
+  c := FCol;
+  case Key of
+    VK_UP:    p := StopStep(CursorPos, -1);
+    VK_DOWN:  p := StopStep(CursorPos, 1);
+    VK_PRIOR: p := StopStep(CursorPos, -PageRowStep);
+    VK_NEXT:  p := StopStep(CursorPos, PageRowStep);
+    VK_HOME, VK_END:
+      begin
+        { on a data row Home / End stay the first / last column; Ctrl takes the first / last
+          cell, and on a group row (no columns to go to) the first / last row }
+        if not ((ssCtrl in Shift) or FGroupFocused) then Exit;
+        if Key = VK_HOME then
+        begin
+          p := StopStep(-1, 1);
+          if ssCtrl in Shift then c := FirstVisibleCol;
+        end
+        else
+        begin
+          p := StopStep(DisplayRowCount, -1);
+          if ssCtrl in Shift then c := LastVisibleCol;
+        end;
+      end;
+  else
+    Exit;
+  end;
+  Result := True;
+  Key := 0;
+  if p < 0 then Exit;
+  MoveCursorToPos(c, p);
+  { a move that is not extending the selection drops the Ctrl+click blocks (#140) }
+  if Length(FSelRects) > 0 then
+  begin
+    SetLength(FSelRects, 0);
+    Invalidate;
+  end;
+end;
+
+procedure TTyCustomStringGrid.GroupRowAction(AGroupIndex: Integer; AAction: Char);
+var
+  path, up: string;
+  i, n, lvl: Integer;
+  paths: array of string;
+  states: array of Boolean;
+  hints: array of Integer;
+begin
+  EnsureOrder;
+  if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
+  path := FGroups[AGroupIndex].Path;
+  case AAction of
+    '-':
+      if not FGroups[AGroupIndex].Collapsed then
+        CollapseGroup(AGroupIndex)
+      else
+      begin
+        { a collapsed group: up to the group around it }
+        up := GroupParentPath(path);
+        if up = '' then Exit;
+        i := GroupIndexOfPath(up);
+        if (i >= 0) and (GroupHeadingPos(i) >= 0) then FocusGroupRow(i);
+      end;
+    '+':
+      if FGroups[AGroupIndex].Collapsed then ExpandGroup(AGroupIndex);
+    '*':
+      begin
+        { the group and every group below it, in one call (one rebuild, their events) }
+        lvl := FGroups[AGroupIndex].Level;
+        n := 0;
+        SetLength(paths, Length(FGroups));
+        SetLength(states, Length(FGroups));
+        SetLength(hints, Length(FGroups));
+        for i := 0 to High(FGroups) do
+          if (i = AGroupIndex) or ((FGroups[i].Level > lvl)
+             and (Copy(FGroups[i].Path, 1, Length(path)) = path)) then
+          begin
+            paths[n] := FGroups[i].Path;
+            states[n] := False;
+            hints[n] := i;
+            Inc(n);
+          end;
+        SetLength(paths, n);
+        SetLength(states, n);
+        SetLength(hints, n);
+        ChangeGroups(paths, states, hints);
+      end;
+    't':
+      ToggleGroup(AGroupIndex);
+  end;
+end;
+
+function TTyCustomStringGrid.GroupRowKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+var
+  g: Integer;
+begin
+  Result := False;
+  if not FGroupFocused or FEditing then Exit;
+  g := GetFocusedGroup;
+  if g < 0 then Exit;
+  Result := True;
+  case Key of
+    { left and right follow the eye, as the cursor's do: mirrored, Left opens }
+    VK_LEFT:
+      if Shift * [ssAlt, ssCtrl] = [] then
+      begin
+        if ArrowColStep(-1) < 0 then GroupRowAction(g, '-') else GroupRowAction(g, '+');
+      end
+      else Result := False;
+    VK_RIGHT:
+      if Shift * [ssAlt, ssCtrl] = [] then
+      begin
+        if ArrowColStep(1) > 0 then GroupRowAction(g, '+') else GroupRowAction(g, '-');
+      end
+      else Result := False;
+    { the pad keys; the character each of them also sends is not acted on again (KeyPress) }
+    VK_SUBTRACT: begin GroupRowAction(g, '-'); FGroupPadKey := '-'; end;
+    VK_ADD:      begin GroupRowAction(g, '+'); FGroupPadKey := '+'; end;
+    VK_MULTIPLY: begin GroupRowAction(g, '*'); FGroupPadKey := '*'; end;
+    VK_RETURN:   GroupRowAction(g, 't');
+    { nothing on a group row edits, empties, checks or pastes }
+    VK_F2, VK_DELETE, VK_BACK, VK_SPACE: ;
+    Ord('V'), Ord('X'): Result := ssCtrl in Shift;
+  else
+    Result := False;
+  end;
+  if Result then Key := 0;
 end;
 
 function TTyCustomStringGrid.GroupToggleRect(APos: Integer): TRect;
@@ -18332,7 +19556,7 @@ procedure TTyCustomStringGrid.RenderGroupRow(P: TTyPainter; APos, AGroupIndex: I
   const M: TTyGridMetrics; const AFrame: TTyStyleSet);
 var
   r, tr, tg: TRect;
-  gS: TTyStyleSet;
+  gS, selS: TTyStyleSet;
   ink: TTyColor;
   info: TTyGridGroupInfo;
   keyRight: Integer;
@@ -18349,6 +19573,16 @@ begin
   if tpBackground in gS.Present then
     P.FillBackground(r, gS.Background, 0);
   if tpTextColor in gS.Present then ink := gS.TextColor else ink := AFrame.TextColor;
+  { #346: the row the cursor is on wears what a selected data row wears (TyGridCell:selected,
+    or TyGridCellSelectedInactive while the grid is unfocused and hides it) }
+  if FGroupFocused and (AGroupIndex >= 0) and (AGroupIndex <= High(FGroups))
+     and (FGroups[AGroupIndex].Path = FFocusGroupPath) then
+  begin
+    selS := SelectionFillStyle;
+    if (tpBackground in selS.Present) and (selS.Background.Kind <> tfkNone) then
+      P.FillBackground(r, selS.Background, 0);
+    if tpTextColor in selS.Present then ink := selS.TextColor;
+  end;
 
   { 折叠三角:展开时朝下,折叠时朝阅读前进的方向 —— 与树的约定一致,同一个函数。 }
   tg := GroupToggleRect(APos);
@@ -18368,7 +19602,7 @@ begin
     left no caption at all.) The rest are drawn under their columns as before. }
   txt := GroupCaptionLayout(AGroupIndex, M, gS, covered);
   { #276: drawn only while AGroupIndex is still the group this row was laid out for }
-  if FShowGroupSubtotals and (gen = FGroupsGen) then
+  if GroupRowShowsSubtotals(AGroupIndex) and (gen = FGroupsGen) then     { #349 }
     DrawGroupSubtotals(P, AGroupIndex, r, M, gS, ink, covered);
 
   keyRight := ToReadingRect(Rect(0, 0, M.ClientW, 0)).Right - ScaleI(4);
@@ -18557,7 +19791,8 @@ begin
       for i := 0 to RowCount - 1 do
         if RowPassesFilter(i) then Add(i);
   end
-  else if (Length(FGroupCols) > 0) and (FCollapsed.Count > 0) then
+  else if (Length(FGroupCols) > 0)
+     and ((FCollapsed.Count > 0) or (FGroupsExpandedLevels >= 0)) then   { #352 }
   begin
     { a group's rows are all in it, collapsed or not; the outer level holds every row }
     for i := 0 to High(FGroups) do
@@ -18834,7 +20069,7 @@ begin
   for i := 0 to Header.Columns.Count - 1 do
   begin
     cRef := TTyColumn(Header.Columns.Items[i]);
-    if not (coVisible in cRef.Options) then Continue;
+    if not Header.Columns.Shown(cRef) then Continue;   { #344 }
     txt := FooterText(i);
     if txt = '' then Continue;
     l := ColumnLeftPx(i);
@@ -19006,6 +20241,7 @@ begin
   if FReadOnly then Exit;
   { No fill handle outside cell-selection mode — keep "what's drawn" == "what's hit". }
   if FSelectionMode <> gsmCell then Exit;
+  if FGroupFocused then Exit;     { #346: no cell selected }
   { #139: the fill works on a run of data rows, so it is offered only while the rows on screen
     are that run -- sorted, filtered, grouped or with hidden rows, it wrote into rows the user
     could not see. }
@@ -19128,8 +20364,10 @@ begin
 end;
 
 const
-  { 版式串的头。版本号独立于控件版本 —— 只有**格式**变了才动它。 }
-  TyGridLayoutTag = 'TYGRIDLAYOUT/1';
+  { 版式串的头。版本号独立于控件版本 —— 只有**格式**变了才动它。
+    #351: /2 adds |groups= and |collapsed=; a /1 string still loads, its grouping untouched. }
+  TyGridLayoutTag = 'TYGRIDLAYOUT/2';
+  TyGridLayoutTag1 = 'TYGRIDLAYOUT/1';
   { 全状态流(SaveToStream / LoadFromStream)的头。同一条纪律:版本号跟格式走。
     读的时候第一行不等于它就直接抛 —— 有头才分得清"这是我们的流"和
     "这是别人喂来的一段 CSV"。 }
@@ -19141,11 +20379,54 @@ const
     分隔符可配只会多出一个"存的时候用了什么"必须一起存下来的状态。 }
   TyGridStateDelim = ',';
 
+{ #351: a collapsed group's path in the layout string: '%', the string's separators ('|', ',',
+  ':', '='), quotes and control characters as %XX, so that any key survives. }
+function TyLayoutEscape(const AText: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to Length(AText) do
+    if (AText[i] in ['%', '|', ',', ':', '=', '"', '''']) or (AText[i] < ' ') then
+      Result := Result + '%' + IntToHex(Ord(AText[i]), 2)
+    else
+      Result := Result + AText[i];
+end;
+
+{ False for a '%' not followed by two hex digits. }
+function TyLayoutUnescape(const AText: string; out AResult: string): Boolean;
+var
+  i, v: Integer;
+begin
+  Result := False;
+  AResult := '';
+  i := 1;
+  while i <= Length(AText) do
+  begin
+    if AText[i] = '%' then
+    begin
+      if (i + 2 > Length(AText))
+         or not TryStrToInt('$' + Copy(AText, i + 1, 2), v) then Exit;
+      AResult := AResult + Chr(v);
+      Inc(i, 3);
+    end
+    else
+    begin
+      AResult := AResult + AText[i];
+      Inc(i);
+    end;
+  end;
+  Result := True;
+end;
+
 function TTyCustomStringGrid.SaveLayoutToString: string;
 var
   i: Integer;
   c: TTyColumn;          { 别叫 col —— 与网格的 Col 属性撞名 }
   colTxt, sorts: string; { 别叫 cols —— 同理,与 Cols[] 属性撞名 }
+  grp, shut: string;
+  gc: TTyGridColumn;
+  paths: TStringList;
 begin
   colTxt := '';
   for i := 0 to Header.Columns.Count - 1 do
@@ -19163,9 +20444,43 @@ begin
     sorts := sorts + Format('%d:%d', [FSortKeys[i].Col, Ord(FSortKeys[i].Dir)]);
   end;
 
-  Result := Format('%s|cols=%s|sort=%s|frozen=%d,%d,%d,%d',
+  { #351: the grouped columns as column:GroupIndex:GroupDirection, and the collapsed groups by
+    path -- the ones the grid has now and the ones it remembers for keys it has not (filtered
+    out), so that they come back collapsed }
+  grp := '';
+  for i := 0 to Header.Columns.Count - 1 do
+  begin
+    gc := GridColumn(i);
+    if (gc = nil) or (gc.GroupIndex < 0) then Continue;
+    if grp <> '' then grp := grp + ',';
+    grp := grp + Format('%d:%d:%d', [i, gc.GroupIndex, Ord(gc.GroupDirection)]);
+  end;
+  shut := '';
+  paths := TStringList.Create;
+  try
+    paths.Sorted := True;
+    paths.CaseSensitive := True;
+    paths.Duplicates := dupIgnore;
+    if GetGroupCol >= 0 then
+    begin
+      EnsureOrder;
+      for i := 0 to High(FGroups) do
+        if FGroups[i].Collapsed then paths.Add(FGroups[i].Path);
+      for i := 0 to FCollapsed.Count - 1 do
+        if GroupIndexOfPath(FCollapsed[i]) < 0 then paths.Add(FCollapsed[i]);
+    end;
+    for i := 0 to paths.Count - 1 do
+    begin
+      if shut <> '' then shut := shut + ',';
+      shut := shut + TyLayoutEscape(paths[i]);
+    end;
+  finally
+    paths.Free;
+  end;
+
+  Result := Format('%s|cols=%s|sort=%s|frozen=%d,%d,%d,%d|groups=%s|collapsed=%s',
     [TyGridLayoutTag, colTxt, sorts,
-     FFixedCols, EffectiveFixedColsRight, FFixedRows, FFixedRowsBottom]);
+     FFixedCols, EffectiveFixedColsRight, FFixedRows, FFixedRowsBottom, grp, shut]);
 end;
 
 function TTyCustomStringGrid.LoadLayoutFromString(const AText: string): Boolean;
@@ -19178,6 +20493,12 @@ var
   newW, newVis, newPos: array of Integer;
   newSortCol, newSortDir: array of Integer;
   fl, fr, ft, fb: Integer;
+  { #351 }
+  isV2: Boolean;
+  newGrpCol, newGrpLevel, newGrpDir: array of Integer;
+  newShut: TStringList;
+  path: string;
+  gc: TTyGridColumn;
 
   function Field(const ASrc, AName: string): string;
   var j: Integer;
@@ -19200,13 +20521,17 @@ begin
   parts := TStringList.Create;
   one := TStringList.Create;
   fields := TStringList.Create;
+  newShut := TStringList.Create;
+  newShut.CaseSensitive := True;     { a path names exactly one group (#289) }
   try
     parts.Delimiter := '|';
     parts.StrictDelimiter := True;
     parts.DelimitedText := AText;
     if parts.Count = 0 then Exit;
-    { 版本对不上就**什么都不做** —— 猜着读一个不认识的格式只会读出垃圾。 }
-    if parts[0] <> TyGridLayoutTag then Exit;
+    { 版本对不上就**什么都不做** —— 猜着读一个不认识的格式只会读出垃圾。
+      #351: /1 (no grouping in it) still reads; the grouping is then left as it is. }
+    isV2 := parts[0] = TyGridLayoutTag;
+    if not isV2 and (parts[0] <> TyGridLayoutTag1) then Exit;
 
     colsTxt := Field(AText, 'cols');
     sortTxt := Field(AText, 'sort');
@@ -19264,6 +20589,41 @@ begin
     if not ParseIntStrict(one[3], fb) then Exit;
     if (fl < 0) or (fr < 0) or (ft < 0) or (fb < 0) then Exit;
 
+    { --- #351: grouping (/2 only): column:level:direction, and the collapsed paths --- }
+    SetLength(newGrpCol, 0);
+    SetLength(newGrpLevel, 0);
+    SetLength(newGrpDir, 0);
+    if isV2 then
+    begin
+      one.DelimitedText := Field(AText, 'groups');
+      if Trim(Field(AText, 'groups')) = '' then one.Clear;
+      SetLength(newGrpCol, one.Count);
+      SetLength(newGrpLevel, one.Count);
+      SetLength(newGrpDir, one.Count);
+      for i := 0 to one.Count - 1 do
+      begin
+        fields.DelimitedText := one[i];
+        if fields.Count <> 3 then Exit;
+        if not ParseIntStrict(fields[0], newGrpCol[i]) then Exit;
+        if not ParseIntStrict(fields[1], newGrpLevel[i]) then Exit;
+        if not ParseIntStrict(fields[2], newGrpDir[i]) then Exit;
+        if (newGrpCol[i] < 0) or (newGrpCol[i] >= Header.Columns.Count)
+           or (GridColumn(newGrpCol[i]) = nil) then Exit;
+        if newGrpLevel[i] < 0 then Exit;
+        if (newGrpDir[i] < Ord(Low(TTySortDirection)))
+           or (newGrpDir[i] > Ord(High(TTySortDirection))) then Exit;
+        for n := 0 to i - 1 do
+          if newGrpCol[n] = newGrpCol[i] then Exit;      { a column named twice }
+      end;
+      one.DelimitedText := Field(AText, 'collapsed');
+      if Field(AText, 'collapsed') = '' then one.Clear;
+      for i := 0 to one.Count - 1 do
+      begin
+        if not TyLayoutUnescape(one[i], path) then Exit;
+        newShut.Add(path);
+      end;
+    end;
+
     { --- 全部合法,现在才动控件 --- }
     BeginUpdate;
     try
@@ -19303,6 +20663,41 @@ begin
       end;
       InvalidateOrder;
       InvalidateColumnCache;
+
+      { #351: the columns are written as GroupByColumns writes them, then the grouping is
+        taken in once; it forgets the collapsed groups, and the layout's go in instead }
+      if isV2 then
+      begin
+        Inc(FGroupColsSync);
+        try
+          for i := 0 to Header.Columns.Count - 1 do
+          begin
+            gc := GridColumn(i);
+            if gc <> nil then gc.GroupIndex := -1;
+          end;
+          for i := 0 to High(newGrpCol) do
+          begin
+            gc := GridColumn(newGrpCol[i]);
+            gc.GroupDirection := TTySortDirection(newGrpDir[i]);
+            gc.GroupIndex := newGrpLevel[i];
+          end;
+        finally
+          Dec(FGroupColsSync);
+        end;
+        FGroupColsStale := False;
+        ApplyGroupCols(ColumnsGroupCols, True);
+        FCollapsed.Assign(newShut);
+        { #352: the layout says which groups are collapsed -- every other group the grid has
+          is open, also at a level GroupsExpandedLevels would start collapsed }
+        if FGroupsExpandedLevels >= 0 then
+        begin
+          InvalidateOrder;
+          EnsureOrder;
+          for i := 0 to High(FGroups) do
+            if newShut.IndexOf(FGroups[i].Path) < 0 then FOpenedGroups.Add(FGroups[i].Path);
+        end;
+        InvalidateOrder;
+      end;
     finally
       EndUpdate;
     end;
@@ -19310,6 +20705,7 @@ begin
     Invalidate;
     Result := True;
   finally
+    newShut.Free;
     fields.Free;
     one.Free;
     parts.Free;
@@ -19322,36 +20718,158 @@ function TTyCustomStringGrid.IsGroupColumn(ACol: Integer): Boolean;
 var i: Integer;
 begin
   Result := False;
+  GroupColsNow;     { #343 }
   for i := 0 to High(FGroupCols) do
     if FGroupCols[i] = ACol then Exit(True);
 end;
 
 function TTyCustomStringGrid.GetGroupCol: Integer;
 begin
+  GroupColsNow;     { #343 }
   if Length(FGroupCols) = 0 then Result := -1 else Result := FGroupCols[0];
 end;
 
 function TTyCustomStringGrid.GroupColumns: TTyIntArray;
 var i: Integer;
 begin
+  GroupColsNow;     { #343 }
   SetLength(Result, Length(FGroupCols));
   for i := 0 to High(FGroupCols) do Result[i] := FGroupCols[i];
 end;
 
+{ #343: GroupByColumns is a shortcut that writes the columns: GroupIndex 0, 1, ... on the
+  columns of ACols (an index out of range and a column named twice are passed over) and -1 on
+  every other. GroupDirection is left as it is. }
 procedure TTyCustomStringGrid.GroupByColumns(const ACols: array of Integer);
 var
   i, n: Integer;
+  c: TTyGridColumn;
 begin
-  SetLength(FGroupCols, 0);
-  n := 0;
-  for i := 0 to High(ACols) do
-    if (ACols[i] >= 0) and (ACols[i] < Header.Columns.Count) then
+  Inc(FGroupColsSync);
+  try
+    for i := 0 to Header.Columns.Count - 1 do
     begin
-      SetLength(FGroupCols, n + 1);
-      FGroupCols[n] := ACols[i];
+      c := GridColumn(i);
+      if c <> nil then c.GroupIndex := -1;
+    end;
+    n := 0;
+    for i := 0 to High(ACols) do
+    begin
+      c := GridColumn(ACols[i]);
+      if (c = nil) or (c.GroupIndex >= 0) then Continue;
+      c.GroupIndex := n;
       Inc(n);
     end;
+  finally
+    Dec(FGroupColsSync);
+  end;
+  FGroupColsStale := False;
+  ApplyGroupCols(ColumnsGroupCols, True);
+end;
+
+function TTyCustomStringGrid.ColumnsGroupCols: TTyIntArray;
+var
+  i, j, n, v, gone: Integer;
+  c: TTyGridColumn;
+  levels: array of Integer;
+begin
+  SetLength(Result, 0);
+  n := 0;
+  gone := 0;
+  for i := 0 to Header.Columns.Count - 1 do
+  begin
+    c := GridColumn(i);
+    { a column being destroyed is still in the collection while it says so (cnExtracting):
+      it counts for nothing, and the columns after it are where they will be }
+    if (c <> nil) and c.FGoing then
+    begin
+      Inc(gone);
+      Continue;
+    end;
+    if (c = nil) or (c.GroupIndex < 0) then Continue;
+    { insertion by GroupIndex; an equal one goes after (column order breaks the tie) }
+    v := c.GroupIndex;
+    SetLength(Result, n + 1);
+    SetLength(levels, n + 1);
+    j := n;
+    while (j > 0) and (levels[j - 1] > v) do
+    begin
+      Result[j] := Result[j - 1];
+      levels[j] := levels[j - 1];
+      Dec(j);
+    end;
+    Result[j] := i - gone;
+    levels[j] := v;
+    Inc(n);
+  end;
+end;
+
+function TTyCustomStringGrid.GroupLevelDirection(ALevel: Integer): TTySortDirection;
+var
+  c: TTyGridColumn;
+begin
+  Result := sdAscending;
+  if (ALevel < 0) or (ALevel > High(FGroupCols)) then Exit;
+  c := GridColumn(FGroupCols[ALevel]);
+  if c <> nil then Result := c.GroupDirection;
+end;
+
+procedure TTyCustomStringGrid.ColumnGroupingChanged(ADirectionOnly: Boolean);
+begin
+  if [csLoading, csDestroying] * ComponentState <> [] then Exit;   { Loaded takes them in }
+  if FGroupColsSync > 0 then Exit;     { GroupByColumns takes them in once it is done }
+  if FColumnsReshaping > 0 then Exit;  { indexes in flux; ShiftColumnState keeps them }
+  if ADirectionOnly then
+  begin
+    { the same groups in another order: the collapsed ones stay collapsed }
+    InvalidateOrder;
+    UpdateScrollBars;
+    Invalidate;
+    Exit;
+  end;
+  FGroupColsStale := False;
+  ApplyGroupCols(ColumnsGroupCols, False);
+end;
+
+procedure TTyCustomStringGrid.GroupColumnGoing;
+begin
+  if csDestroying in ComponentState then Exit;
+  if Length(FGroupCols) > 0 then
+  begin
+    FGroupColsStale := True;
+    InvalidateOrder;
+  end;
+end;
+
+procedure TTyCustomStringGrid.GroupColsNow;
+begin
+  if not FGroupColsStale then Exit;
+  if [csLoading, csDestroying] * ComponentState <> [] then Exit;
+  if (FColumnsReshaping > 0) or FBuildingOrder then Exit;
+  FGroupColsStale := False;
+  ApplyGroupCols(ColumnsGroupCols, False);
+  { GroupByColumns took them in meanwhile, or nothing changed: either way they are current }
+end;
+
+procedure TTyCustomStringGrid.ApplyGroupCols(const ACols: TTyIntArray; AForce: Boolean);
+var
+  i, n: Integer;
+  same: Boolean;
+begin
+  n := Length(ACols);
+  same := n = Length(FGroupCols);
+  if same then
+    for i := 0 to n - 1 do
+      if ACols[i] <> FGroupCols[i] then
+      begin
+        same := False;
+        Break;
+      end;
+  if same and not AForce then Exit;
+  SetLength(FGroupCols, n);
+  for i := 0 to n - 1 do FGroupCols[i] := ACols[i];
   FCollapsed.Clear;        { 层级变了,旧的折叠路径不再有意义 }
+  FOpenedGroups.Clear;     { #352: GroupsExpandedLevels starts the new groups afresh }
   { a group index or a path taken before this names nothing now }
   Inc(FGroupingGen);
   Inc(FGroupsGen);
@@ -19361,10 +20879,19 @@ begin
   if n = 0 then
   begin
     SetLength(FGroups, 0);
+    SetLength(FHeadPos, 0);
     SetLength(FGroupKeys, 0);
     FGroupFooterCount := 0;
   end;
+  { #346: the groups are others now: the cursor leaves the group row it was on }
+  if FGroupFocused then LeaveGroupFocus(True);
   InvalidateOrder;
+  { #344: other columns are grouped by now -- other columns are hidden }
+  if FHideGroupedColumns then
+  begin
+    ColumnsShownChanged;
+    KeepCursorOffHiddenColumn;
+  end;
   UpdateScrollBars;
   Invalidate;
 end;
@@ -19987,7 +21514,7 @@ var
   function Wanted(AIdx: Integer): Boolean;
   begin
     Result := (not AVisibleColumnsOnly)
-              or (coVisible in Header.Columns.Items[AIdx].Options);
+              or ColumnShown(AIdx);    { #344: a column the grid hides is not exported }
   end;
 
 begin
@@ -20651,7 +22178,8 @@ begin
   for i := 0 to High(FGroupCols) do
   begin
     Result[i].Col := FGroupCols[i];
-    Result[i].Dir := FSortDir;
+    { #343: each level in its own direction; the header sort orders only inside a group }
+    Result[i].Dir := GroupLevelDirection(i);
   end;
   for i := 0 to High(FSortKeys) do
   begin
@@ -20863,6 +22391,12 @@ function TTyCustomStringGrid.ActiveSelectionRect: TRect;
 var
   a, c: Integer;
 begin
+  { #346: a group row has the cursor -- no row holds a selected cell (Top > Bottom) }
+  if FGroupFocused then
+  begin
+    c := ColumnPlace(FCol);
+    Exit(Rect(c, -1, c, -2));
+  end;
   a := DataToDisplay(FSelAnchorRow);
   c := DataToDisplay(FRow);
   { 被筛掉的行没有显示位置(-1)。把 -1 直接喂给 Min 的话选区就从 -1 起算,
@@ -20939,6 +22473,7 @@ var
 begin
   SetLength(FSelRects, 0);
   if (Header.Columns.Count = 0) or (RowCount = 0) then Exit;
+  LeaveGroupFocus(True);     { #346: the selection is of data rows; the cursor goes to one }
 
   { 显示序的两端**未必是数据行**:有分组时首行必是组标题,最后一组折叠着的话
     末行也是。组行的 DisplayToData 是负数,直接拿它当锚点的话
@@ -20987,6 +22522,7 @@ procedure TTyCustomStringGrid.SelectRange(ACol1, ARow1, ACol2, ARow2: Integer);
 begin
   if (Header.Columns.Count = 0) or (RowCount = 0) then Exit;
   SetLength(FSelRects, 0);
+  LeaveGroupFocus(True);     { #346 }
   FSelAnchorCol := ClampCol(ACol1);
   FSelAnchorRow := ClampRow(ARow1);
   FCol := ClampCol(ACol2);
@@ -21294,6 +22830,8 @@ end;
 
 function TTyCustomStringGrid.BeginEdit: Boolean;
 begin
+  { #346: the cursor is on a group row: there is no cell to edit (Row is only kept) }
+  if FGroupFocused then Exit(False);
   Result := BeginEdit(FCol, FRow);
 end;
 
@@ -22016,6 +23554,13 @@ procedure TTyCustomStringGrid.DblClick;
 begin
   if FEditing and not TryEndEdit(True) then begin RefocusEditor; Exit; end;   { #48 }
   inherited DblClick;
+  { #346: a double-click on a group row toggles it -- unless its presses did already (on the
+    mark, or under gtRowClick) }
+  if FPressOnGroup then
+  begin
+    if not FPressOnToggle and FGroupFocused then GroupRowAction(GetFocusedGroup, 't');
+    Exit;
+  end;
   if TreeDblClick then Exit;                { #281 }
   { 只有双击**单元格**才进编辑。行号槽、列头、末行以下的空白都不是格子 ——
     在那些地方双击时用户的手根本没碰当前光标格。
@@ -22069,6 +23614,7 @@ begin
     default cell-selection mode gets them. Row/column selection reads as a highlighted
     band, not a framed cell. }
   if FSelectionMode <> gsmCell then Exit;
+  if FGroupFocused then Exit;     { #346: no cell selected }
   b := SelectionBoundsRect;
   if IsRectEmpty(b) then Exit;
   r := ActiveSelectionRect;
@@ -22101,6 +23647,7 @@ begin
   { #197: the cursor's own ring, for the modes that have no frame of their own to show it by. }
   w := ScaleI(StyleMetric('--grid-focus-ring-width', 0));
   if (w <= 0) or not FShowFocusCell or (FCol < 0) or (FRow < 0) then Exit;
+  if FGroupFocused then Exit;     { #346: the group row shows the cursor itself }
   if (FCol >= Header.Columns.Count) or not (Focused or not FHideSelectionWhenInactive) then Exit;
   ring := CellVisibleRect(FCol, FRow);
   if IsRectEmpty(ring) then Exit;

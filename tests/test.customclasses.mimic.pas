@@ -10578,6 +10578,11 @@ type
     property FilterRowHeight;
     property ShowGroupSubtotals;
     property GroupFooters;
+    property HideGroupedColumns;
+    property GroupToggle;
+    property OnFocusedGroupChange;
+    property GroupsExpandedLevels;
+    property ShowGroupPanel;
     property UndoLimit;
     property SortMode;
     property OnFillCells;

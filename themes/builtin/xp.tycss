@@ -40,6 +40,11 @@
   --input-bg:      var(--field);
   --input-border:  var(--field-border);
   --grid-bg:       var(--field);
+  /* #349: a group row is a band of the Luna window colour across the white well, a footer
+     row a plain row under the field-edge rule -- no translucent tint in this idiom. */
+  --grid-group-bg:                var(--surface);
+  --grid-group-footer-bg:         none;
+  --grid-group-footer-rule-color: var(--field-border);
 }
 
 @mode light {
