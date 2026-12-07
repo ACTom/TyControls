@@ -457,6 +457,7 @@ type
     { --- resize and drag --- }
     procedure ResizeGripGrabsTheMirroredColumnEdgeNotTheLtrOne;
     procedure DraggingAwayFromTheReadingStartWidensTheColumn;
+    procedure TheRightFrozenBandIsSizedByItsInnerEdgeWhenMirrored;
     { --- header chrome --- }
     procedure AHeaderClickSortsTheColumnUnderThePointerNotItsLtrTwin;
     procedure TheFilterFunnelIsHitWhereItIsPainted;
@@ -3936,6 +3937,33 @@ begin
   AssertEquals('and dragging it back toward that edge narrows it',
     50, FG.Header.Columns.Items[0].Width);
   FG.PressUp(edge + 10, 4);
+end;
+
+{ #374 mirrored. The FixedColsRight band sits against the LEFT side, laid out from there towards
+  the body, so the edge that moves when it widens is its RIGHT one: that is its grip, and a drag
+  to the right widens it. Its left edge is the viewport's and grips nothing, and neither does the
+  edge of a body column scrolled under the band. }
+procedure TRtlGridTest.TheRightFrozenBandIsSizedByItsInnerEdgeWhenMirrored;
+var
+  last, inner: Integer;
+begin
+  Build(True, [60, 90, 50, 80, 70], 6, 200);
+  FG.FixedColsRight := 1;
+  FG.Header.Options := FG.Header.Options + [hoColumnResize];
+  FG.Remeasure;
+  last := FG.Header.Columns.Count - 1;
+  AssertEquals('setup: the band is against the left side', 0, FG.ColLeft(last));
+  inner := FG.ColLeft(last) + FG.ColWidth(last);
+  AssertEquals('its inner edge, facing the body, is its grip', last, FG.Divider(inner));
+  AssertEquals('its outer edge, the viewport''s, is no grip', -1, FG.Divider(FG.ColLeft(last)));
+  AssertTrue('setup: column 1''s trailing edge is under the band', FG.ColLeft(1) < inner - 4);
+  AssertEquals('nor is the edge of a body column under the band', -1, FG.Divider(FG.ColLeft(1)));
+  FG.PressDown(inner, 4);
+  FG.PressMove(inner + 30, 4);
+  FG.PressUp(inner + 30, 4);
+  AssertEquals('dragging the grip 30 px right widens it by 30',
+    100, FG.Header.Columns.Items[last].Width);
+  AssertEquals('and the grip followed the pointer', inner + 30, FG.ColLeft(last) + FG.ColWidth(last));
 end;
 
 { --- header chrome --------------------------------------------------------- }

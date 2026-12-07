@@ -1688,8 +1688,15 @@ type
 
     { 第 ACol 列的**尾缘** —— 拖它改的就是这一列的宽度。
       LTR 下是右缘,RTL 下是左缘。DividerAtX 与拖动位移都走它,
-      于是"看得见的那条分隔线"和"拖起来变宽的那一列"不可能是两列。 }
+      于是"看得见的那条分隔线"和"拖起来变宽的那一列"不可能是两列。
+      #374: a column pinned to the far end (ColumnPinnedToFarEnd) takes its leading edge instead. }
     function ColumnResizeEdgeX(ACol: Integer): Integer;
+    { #374: a column frozen on the right (FixedColsRight) is laid out from the viewport's far
+      side inwards. When it widens its outer edge stays against the viewport and the edge facing
+      the body moves, so that inner edge is the one it is sized by (ColumnResizeEdgeX) and a drag
+      away from the far side widens it (MouseMove). The rows frozen at the bottom do the same
+      (RowPinnedToFarEnd, #373). }
+    function ColumnPinnedToFarEnd(ACol: Integer): Boolean;
 
     { 方向键在列上走一步的**次序增量**。ADelta 是"往屏幕右边走 +1 / 左边走 -1",
       返回的是屏幕次序(ColumnPlace,阅读起点那头是 0)该加多少 —— RTL 下取反。
@@ -8999,9 +9006,16 @@ begin
   Result := ARight > ALeft;
 end;
 
+function TTyCustomGrid.ColumnPinnedToFarEnd(ACol: Integer): Boolean;
+begin
+  Result := (ACol >= FHeader.Columns.Count - EffectiveFixedColsRight)
+    and (ACol < FHeader.Columns.Count);
+end;
+
 function TTyCustomGrid.ColumnResizeEdgeX(ACol: Integer): Integer;
 begin
-  if RtlLayout then Result := ColumnLeftPx(ACol)
+  { Screen left: the trailing edge mirrored, or the leading edge of a pinned column unmirrored. }
+  if RtlLayout <> ColumnPinnedToFarEnd(ACol) then Result := ColumnLeftPx(ACol)
   else Result := ColumnLeftPx(ACol) + ColumnWidthPx(ACol);
 end;
 
@@ -9820,32 +9834,43 @@ end;
 
 function TTyCustomGrid.DividerAtX(AX: Integer): Integer;
 var
-  i, edge, tol: Integer;
+  i, pass, edge, tol, l, w: Integer;
+  frozen: Boolean;
+  M: TTyGridMetrics;
 begin
   Result := -1;
   if not (hoColumnResize in FHeader.Options) then Exit;
   tol := ScaleI(4);
-  for i := 0 to FHeader.Columns.Count - 1 do
-  begin
-    if not ColumnShown(i) then Continue;   { #344 }
-    { #155:coResizable 关掉的列,分隔线不认 —— 从前照样能拖宽。 }
-    if not (coResizable in TTyColumn(FHeader.Columns.Items[i]).Options) then Continue;
-    { goFixedColSizing:关掉时冻结列的分隔线不认。判据与 ClipColToBody
-      用的是同一对(前导 FixedCols + 尾部 FixedColsRight),两边不同步的话
-      会出现"能拖的列"和"画在冻结带里的列"对不上。 }
-    if not (goFixedColSizing in Options) then
-      if (i < FFixedCols)
-         or (i >= FHeader.Columns.Count - EffectiveFixedColsRight) then Continue;
-    { 抓的是这一列的**尾缘** —— LTR 右缘、RTL 左缘。走 ColumnResizeEdgeX,
-      拖动的位移(MouseMove)读的也是同一个定义,所以"抓住的线"与
-      "变宽的列"不可能是两列。 }
-    edge := ColumnResizeEdgeX(i);
-    if Abs(AX - edge) <= tol then
+  M := GridMetrics;
+  { #374: the frozen columns first. Their bands are drawn over the body, so where a frozen
+    column's edge and a body column's are both within reach -- a band's own boundary -- the
+    frozen one is what is in sight (the rows do the same, #373). }
+  for pass := 0 to 1 do
+    for i := 0 to FHeader.Columns.Count - 1 do
     begin
-      Result := i;
-      Exit;
+      frozen := (i < FFixedCols) or ColumnPinnedToFarEnd(i);
+      if frozen <> (pass = 0) then Continue;
+      if not ColumnShown(i) then Continue;   { #344 }
+      { #155:coResizable 关掉的列,分隔线不认 —— 从前照样能拖宽。 }
+      if not (coResizable in TTyColumn(FHeader.Columns.Items[i]).Options) then Continue;
+      { goFixedColSizing:关掉时冻结列的分隔线不认。判据与 ClipColToBody
+        用的是同一对(前导 FixedCols + 尾部 FixedColsRight),两边不同步的话
+        会出现"能拖的列"和"画在冻结带里的列"对不上。 }
+      if frozen and not (goFixedColSizing in Options) then Continue;
+      { 抓的是这一列的**尾缘** —— LTR 右缘、RTL 左缘(右侧冻结列反过来,#374)。
+        走 ColumnResizeEdgeX,拖动的位移(MouseMove)读的也是同一个定义,
+        所以"抓住的线"与"变宽的列"不可能是两列。 }
+      edge := ColumnResizeEdgeX(i);
+      { #374: a body column scrolled under a frozen band has its edge in there, out of sight;
+        only an edge in what ClipColToBody leaves of the column is a divider. }
+      if not frozen then
+      begin
+        l := ColumnLeftPx(i);
+        w := ColumnWidthPx(i);
+        if not (ClipColToBody(M, i, l, w) and (edge >= l) and (edge <= l + w)) then Continue;
+      end;
+      if Abs(AX - edge) <= tol then Exit(i);
     end;
-  end;
 end;
 
 procedure TTyCustomGrid.MouseDown(Button: TMouseButton; Shift: TShiftState;
@@ -9982,6 +10007,9 @@ begin
       它与 ColumnResizeEdgeX 用的是同一个反射,不可能差半格。 }
     delta := UnscaleI(ToReadingX(X) - ToReadingX(FResizeStartX));
     if delta <> 0 then FResizeMoved := True;
+    { #374: a column frozen on the right is held by its inner edge: towards the reading start
+      is wider. }
+    if ColumnPinnedToFarEnd(FResizeCol) then delta := -delta;
     newSize := FResizeStartW + delta;
     { 上下限 + 宿主否决,都在**赋值之前** —— 赋完再回退会闪一下。 }
     if (FMinColWidth > 0) and (newSize < FMinColWidth) then newSize := FMinColWidth;
