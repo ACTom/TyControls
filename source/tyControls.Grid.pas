@@ -2830,6 +2830,8 @@ type
     FHeaderMenu: TComponent;      { a TTyPopupMenu, made on first use }
     { #353: the column whose subtotal orders the groups at every level, -1 = by key }
     FGroupSortColumn: Integer;
+    { #356: CSV / HTML export and copying write a line per group heading and footer }
+    FExportGroupRows: Boolean;
     { 行序间接层。FOrder[显示序]=数据行(**只含通过过滤的行**);
       FRank[数据行]=显示序,被过滤掉的行为 -1。两者互为逆。
       惰性重建:改行数/改过滤/排序才失效,改单元格内容**不**失效
@@ -3162,6 +3164,12 @@ type
     { inside RebuildOrder, after BuildGroups: each level's groups in the order of their
       subtotals, and the groups cut again }
     procedure OrderGroupsBySubtotal;
+    { --- #356: exports that carry the group rows --- }
+    { the texts of the line an export writes for display position APos, one per column of
+      ACols (the columns written, in their order), when it holds a group heading or footer
+      and ExportGroupRows is on; False for a data row }
+    function  GroupLineCells(APos: Integer; const ACols: array of Integer;
+      out ACells: TStringArray): Boolean;
     { --- #354: group intervals --- }
     { the interval of level ALevel's column }
     function  LevelInterval(ALevel: Integer): TTyGridGroupInterval;
@@ -4521,6 +4529,15 @@ type
       deleted. }
     property GroupSortColumn: Integer read FGroupSortColumn write SetGroupSortColumn
       default -1;
+    { #356: CSV and HTML export (SaveToCSVText / SaveToHTMLText and the stream and file forms)
+      and copying (SelectionAsText, CopySelectionToClipboard) write a line where the grid
+      shows a group heading -- its caption in the first column written, and the subtotals
+      the heading row shows under their columns (a subtotal of the caption's own column in
+      brackets after it) -- and where it shows a footer row: its subtotals under their
+      columns. Rows inside collapsed groups are left out as before. Off (the default): data
+      rows only. JSON export never writes group rows. }
+    property ExportGroupRows: Boolean read FExportGroupRows write FExportGroupRows
+      default False;
     { #346: the group whose row the cursor is on; -1 while it is on a data row. Up / Down,
       PgUp / PgDn and Ctrl+Home / End stop on group rows (Enter and Tab do not, they go on
       from data row to data row). Row keeps the data row the cursor last had, and nothing on
@@ -4746,6 +4763,7 @@ type
     property GroupsExpandedLevels;
     property ShowGroupPanel;
     property GroupSortColumn;
+    property ExportGroupRows;
     property UndoLimit;
     property SortMode;
     property OnFillCells;
@@ -22138,12 +22156,51 @@ begin
 end;
 
 
+{ #356: a heading's line is its caption in the first column written -- with the subtotal of
+  that column in brackets after it, where the heading row shows subtotals, as the grid puts a
+  subtotal its caption covers (unless a GroupRowFormat that writes the subtotals has it
+  already) -- and the other subtotals its row shows under their columns. A footer's line is
+  its subtotals under their columns. }
+function TTyCustomStringGrid.GroupLineCells(APos: Integer; const ACols: array of Integer;
+  out ACells: TStringArray): Boolean;
+var
+  kind: TTyGridRowKind;
+  g, i: Integer;
+  shows: Boolean;
+  base, sub: string;
+  gen: Cardinal;
+begin
+  Result := False;
+  SetLength(ACells, Length(ACols));
+  if not FExportGroupRows then Exit;
+  kind := RowKindAt(APos, g);
+  if kind = grkData then Exit;
+  Result := True;
+  gen := FGroupsGen;
+  shows := (kind = grkGroupFooter) or GroupRowShowsSubtotals(g);
+  for i := 0 to High(ACols) do
+  begin
+    if shows then ACells[i] := GroupFooterText(g, ACols[i]);
+    if gen <> FGroupsGen then Exit;      { a host regrouped: the index is stale }
+  end;
+  if (kind <> grkGroup) or (Length(ACols) = 0) then Exit;
+  base := GroupBaseCaption(g);
+  sub := ACells[0];
+  if (sub <> '') and (not FormatUsesArgument(FGroupRowFormat, 3) or (Pos(sub, base) = 0)) then
+    base := base + ' (' + sub + ')';
+  ACells[0] := base;
+end;
+
 function TTyCustomStringGrid.SaveToHTMLText: string;
 var
   sb: TStringList;
   pos, cIdx, dataRow: Integer;
   line: string;
+  lineCols: array of Integer;
+  lineTexts: TStringArray;
 begin
+  SetLength(lineCols, Header.Columns.Count);
+  for cIdx := 0 to High(lineCols) do lineCols[cIdx] := cIdx;
   sb := TStringList.Create;
   try
     sb.Add('<table border="1" cellspacing="0" cellpadding="4">');
@@ -22156,7 +22213,18 @@ begin
     for pos := 0 to DisplayRowCount - 1 do
     begin
       dataRow := DisplayToData(pos);
-      if dataRow < 0 then Continue;             { 分组行不导出 }
+      if dataRow < 0 then
+      begin
+        { 分组行不导出 -- #356: unless ExportGroupRows asks for them }
+        if GroupLineCells(pos, lineCols, lineTexts) then
+        begin
+          line := '<tr>';
+          for cIdx := 0 to High(lineTexts) do
+            line := line + '<td>' + TyHtmlEscape(lineTexts[cIdx]) + '</td>';
+          sb.Add(line + '</tr>');
+        end;
+        Continue;
+      end;
       line := '<tr>';
       for cIdx := 0 to Header.Columns.Count - 1 do
         line := line + '<td>' + TyHtmlEscape(GetCellText(cIdx, dataRow)) + '</td>';
@@ -22204,10 +22272,12 @@ end;
 function TTyCustomStringGrid.SelectionAsText: string;
 var
   sel: TRect;
-  pos, p, dataRow: Integer;
+  pos, p, dataRow, n: Integer;
   sb: TStringList;
   line: string;
   first: Boolean;
+  lineCols: array of Integer;
+  lineTexts: TStringArray;
 begin
   { **用** ActiveSelectionRect,不自己再算一遍 Min/Max ——
     从前这里有第二份同样的算式,而"锚点被筛掉时返回 -1"那个坑只在那一份里修了:
@@ -22215,6 +22285,17 @@ begin
     剪贴板里却是从表顶一路到光标的所有行,还多一行空的。
     粘回去会覆盖用户从没选过的行。 }
   sel := ClipboardRect;               { 显示序空间,-1 已在那里处理过 }
+  { #356: the columns copied, in their order on screen -- a group row's line has one text
+    for each }
+  SetLength(lineCols, 0);
+  n := 0;
+  for p := sel.Left to sel.Right do
+  begin
+    if IsHiddenColumn(ColumnAtPlace(p)) then Continue;
+    SetLength(lineCols, n + 1);
+    lineCols[n] := ColumnAtPlace(p);
+    Inc(n);
+  end;
 
   sb := TStringList.Create;
   try
@@ -22223,7 +22304,12 @@ begin
     for pos := sel.Top to sel.Bottom do
     begin
       dataRow := DisplayToData(pos);
-      if dataRow < 0 then Continue;   { 分组行不是数据,别导成一行空格子 }
+      if dataRow < 0 then
+      begin
+        { 分组行不是数据,别导成一行空格子 -- #356: unless ExportGroupRows asks for its line }
+        if GroupLineCells(pos, lineCols, lineTexts) then sb.Add(string.Join(#9, lineTexts));
+        Continue;
+      end;
       line := '';
       first := True;
       for p := sel.Left to sel.Right do
@@ -22420,9 +22506,11 @@ function TTyCustomStringGrid.SaveToCSVText(ADelimiter: Char;
   AWriteTitles, AVisibleColumnsOnly: Boolean): string;
 var
   sb: TStringList;
-  pos, cIdx, dataRow, lastPos, lastCol: Integer;
+  pos, cIdx, dataRow, lastPos, lastCol, n: Integer;
   line: string;
   firstCol: Boolean;
+  lineCols: array of Integer;
+  lineTexts: TStringArray;
 
   { 这一列要不要导。AVisibleColumnsOnly 关着时一律导(既有行为)。 }
   function Wanted(AIdx: Integer): Boolean;
@@ -22443,6 +22531,17 @@ begin
   if ARowCount < 0 then lastPos := DisplayRowCount - 1
   else lastPos := AFromRow + ARowCount - 1;
   if lastPos > DisplayRowCount - 1 then lastPos := DisplayRowCount - 1;
+
+  { #356: the columns written -- a group row's line has one text for each }
+  SetLength(lineCols, 0);
+  n := 0;
+  for cIdx := AFromCol to lastCol do
+  begin
+    if not Wanted(cIdx) then Continue;
+    SetLength(lineCols, n + 1);
+    lineCols[n] := cIdx;
+    Inc(n);
+  end;
 
   sb := TStringList.Create;
   try
@@ -22467,8 +22566,22 @@ begin
     begin
       dataRow := DisplayToData(pos);
       { 分组行不导出 —— 与 HTML 导出同一条规矩。不跳的话每个组标题都变成
-        一条全空的记录(`,,,`),导回来或用 Excel 打开就是凭空多出的空行。 }
-      if dataRow < 0 then Continue;
+        一条全空的记录(`,,,`),导回来或用 Excel 打开就是凭空多出的空行。
+        #356: ExportGroupRows asks for them -- a heading's caption, the subtotals. }
+      if dataRow < 0 then
+      begin
+        if GroupLineCells(pos, lineCols, lineTexts) then
+        begin
+          line := '';
+          for cIdx := 0 to High(lineTexts) do
+          begin
+            if cIdx > 0 then line := line + ADelimiter;
+            line := line + TyCsvQuote(lineTexts[cIdx], ADelimiter);
+          end;
+          sb.Add(line);
+        end;
+        Continue;
+      end;
       line := '';
       firstCol := True;
       for cIdx := AFromCol to lastCol do

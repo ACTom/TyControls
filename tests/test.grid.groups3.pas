@@ -55,6 +55,11 @@ type
     { Column 0: '1999-07' (a key shaped like a month's) for the cells that read 'x'; other
       keys left as they come. }
     procedure HookKeyForX(Sender: TObject; ACol, ARow: Integer; var AKey: string);
+    { Two columns, Region and Amount: A 10, B 1, A 20, B 2, A 30; grouped by Region, a sum on
+      Amount, footer rows when expanded (the default), GroupRowFormat '%s (%d)'. }
+    function  NewExportGrid: TGroup2Grid;
+    { The strings, each followed by LineEnding (a TStringList's Text). }
+    function  Lines(const AItems: array of string): string;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -93,6 +98,16 @@ type
     procedure TestAnIntervalOnAnInnerLevel;
     procedure TestChangingTheIntervalRegroups;
     procedure TestAFormFileIntervalGroups;
+    { --- #356: exports that carry the group rows --- }
+    procedure TestExportGroupRowsStreams;
+    procedure TestCsvCarriesHeadingsAndFooters;
+    procedure TestTheCaptionsColumnsSubtotalFollowsTheCaption;
+    procedure TestAHeadingLineShowsWhatItsRowShows;
+    procedure TestCsvColumnsAndNesting;
+    procedure TestHtmlCarriesHeadingsAndFooters;
+    procedure TestCopyCarriesTheGroupRowsItCrosses;
+    procedure TestJsonAndUngroupedGridsAreUnchanged;
+    procedure TestGroupLinesAreQuotedAndEscaped;
   end;
 
 implementation
@@ -924,6 +939,229 @@ begin
   G.Cells[0, 1] := '2025-05-01';
   G.Cells[0, 2] := '2026-01-01';
   AssertEquals('by year', '0:2025 #1 0:2026 #0 #2 ', Shown(G));
+end;
+
+{ ==== #356: exports that carry the group rows ==== }
+
+function TTyGridGroups3Test.NewExportGrid: TGroup2Grid;
+const
+  K: array[0..4] of string = ('A', 'B', 'A', 'B', 'A');
+  V: array[0..4] of string = ('10', '1', '20', '2', '30');
+var
+  i: Integer;
+  c: TTyColumn;
+begin
+  Result := TGroup2Grid.Create(FForm);
+  Result.Parent := FForm;
+  Result.Controller := FCtl;
+  Result.Font.PixelsPerInch := 96;
+  Result.SetBounds(0, 0, 400, 300);
+  c := Result.Header.Columns.Add as TTyColumn;
+  c.Text := 'Region';
+  c := Result.Header.Columns.Add as TTyColumn;
+  c.Text := 'Amount';
+  Result.RowCount := 5;
+  for i := 0 to 4 do
+  begin
+    Result.Cells[0, i] := K[i];
+    Result.Cells[1, i] := V[i];
+  end;
+  Result.GroupRowFormat := '%s (%d)';
+  Result.SetColumnAggregate(1, gagSum);
+  Result.GroupByColumn(0);
+end;
+
+function TTyGridGroups3Test.Lines(const AItems: array of string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to High(AItems) do Result := Result + AItems[i] + LineEnding;
+end;
+
+{ Red if ExportGroupRows is not published, is written at its default (False), or is not read
+  back. }
+procedure TTyGridGroups3Test.TestExportGroupRowsStreams;
+var
+  Src, Dst: TGroup3HostForm;
+  MS: TMemoryStream;
+  Txt: TStringStream;
+begin
+  Src := TGroup3HostForm.CreateNew(nil);
+  Dst := TGroup3HostForm.CreateNew(nil);
+  MS := TMemoryStream.Create;
+  Txt := TStringStream.Create('');
+  try
+    Src.Name := 'Group3Host5';
+    Src.Grid := TTyStringGrid.Create(Src);
+    Src.Grid.Name := 'Grid';
+    Src.Grid.Parent := Src;
+    AssertFalse('False by default', Src.Grid.ExportGroupRows);
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    ObjectBinaryToText(MS, Txt);
+    AssertEquals('not written at its default', 0, Pos('ExportGroupRows', Txt.DataString));
+    Src.Grid.ExportGroupRows := True;
+    MS.Clear;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    AssertTrue('read back', (Dst.FindComponent('Grid') as TTyStringGrid).ExportGroupRows);
+  finally
+    Txt.Free;
+    MS.Free;
+    Dst.Free;
+    Src.Free;
+  end;
+end;
+
+{ Red if the CSV export writes no line for a heading (its caption) and a footer (its subtotals
+  under their columns) where they stand in the grid, or writes them while ExportGroupRows is
+  off. A collapsed group's heading carries the subtotals its row shows; its rows stay out. }
+procedure TTyGridGroups3Test.TestCsvCarriesHeadingsAndFooters;
+var
+  G: TGroup2Grid;
+begin
+  G := NewExportGrid;
+  AssertEquals('off: the data rows only', Lines(['Region,Amount', 'A,10', 'A,20', 'A,30',
+    'B,1', 'B,2']), G.SaveToCSVText);
+  G.ExportGroupRows := True;
+  AssertEquals('on: headings and footers where they stand', Lines(['Region,Amount',
+    'A (3),', 'A,10', 'A,20', 'A,30', ',Sum 60', 'B (2),', 'B,1', 'B,2', ',Sum 3']),
+    G.SaveToCSVText);
+  G.CollapseGroup(1);
+  AssertEquals('a collapsed group: its heading with the subtotal its row shows',
+    Lines(['Region,Amount', 'A (3),', 'A,10', 'A,20', 'A,30', ',Sum 60', 'B (2),Sum 3']),
+    G.SaveToCSVText);
+end;
+
+{ Red if a subtotal of the column the caption is written in is lost on a heading line (the
+  grid puts a covered subtotal in brackets after the caption), or is not under its column on a
+  footer line. }
+procedure TTyGridGroups3Test.TestTheCaptionsColumnsSubtotalFollowsTheCaption;
+var
+  G: TGroup2Grid;
+begin
+  G := NewExportGrid;
+  G.SetColumnAggregate(0, gagCount);
+  G.ExportGroupRows := True;
+  G.CollapseGroup(1);
+  AssertEquals('count in brackets on the heading, under its column on the footer',
+    Lines(['Region,Amount', 'A (3),', 'A,10', 'A,20', 'A,30', 'Count 3,Sum 60',
+      'B (2) (Count 2),Sum 3']), G.SaveToCSVText);
+end;
+
+{ Red if the subtotals on a heading line follow anything but the heading row: without footer
+  rows (gfNone) the row shows them, without ShowGroupSubtotals it does not. }
+procedure TTyGridGroups3Test.TestAHeadingLineShowsWhatItsRowShows;
+var
+  G: TGroup2Grid;
+begin
+  G := NewExportGrid;
+  G.ExportGroupRows := True;
+  G.GroupFooters := gfNone;
+  AssertEquals('no footers: the subtotals on the headings', Lines(['Region,Amount',
+    'A (3),Sum 60', 'A,10', 'A,20', 'A,30', 'B (2),Sum 3', 'B,1', 'B,2']), G.SaveToCSVText);
+  G.ShowGroupSubtotals := False;
+  AssertEquals('no subtotals on the rows', Lines(['Region,Amount',
+    'A (3),', 'A,10', 'A,20', 'A,30', 'B (2),', 'B,1', 'B,2']), G.SaveToCSVText);
+end;
+
+{ Red if the caption is not written in the first column exported (a range that starts at
+  column 1, a hidden column left out), or if the lines of a nested grouping are not in the
+  grid's order (headings outer first, footers inner first). }
+procedure TTyGridGroups3Test.TestCsvColumnsAndNesting;
+var
+  G: TGroup2Grid;
+begin
+  G := NewExportGrid;
+  G.ExportGroupRows := True;
+  AssertEquals('from column 1: the caption there', Lines(['Amount', 'A (3)', '10', '20',
+    '30', 'Sum 60', 'B (2)', '1', '2', 'Sum 3']), G.SaveToCSVText(',', -1, -1, 1, 1));
+  G.Header.Columns.Items[0].Visible := False;
+  AssertEquals('column 0 hidden: the caption in column 1', Lines(['Amount', 'A (3)', '10',
+    '20', '30', 'Sum 60', 'B (2)', '1', '2', 'Sum 3']),
+    G.SaveToCSVText(',', -1, -1, -1, -1, True, True));
+  G.Header.Columns.Items[0].Visible := True;
+  G.Cells[1, 0] := '10';
+  G.GroupByColumns([0, 1]);
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('two levels', Lines(['Region,Amount',
+    'A (3),', '10 (1),', 'A,10', ',Sum 10', '20 (1),', 'A,20', ',Sum 20', '30 (1),', 'A,30',
+    ',Sum 30', ',Sum 60',
+    'B (2),', '1 (1),', 'B,1', ',Sum 1', '2 (1),', 'B,2', ',Sum 2', ',Sum 3']),
+    G.SaveToCSVText);
+end;
+
+{ Red if the HTML export writes no row for a heading and a footer, or writes them while
+  ExportGroupRows is off. }
+procedure TTyGridGroups3Test.TestHtmlCarriesHeadingsAndFooters;
+var
+  G: TGroup2Grid;
+  html: string;
+begin
+  G := NewExportGrid;
+  AssertEquals('off: no heading', 0, Pos('A (3)', G.SaveToHTMLText));
+  G.ExportGroupRows := True;
+  html := G.SaveToHTMLText;
+  AssertEquals('on', Lines(['<table border="1" cellspacing="0" cellpadding="4">',
+    '<tr><th>Region</th><th>Amount</th></tr>',
+    '<tr><td>A (3)</td><td></td></tr>',
+    '<tr><td>A</td><td>10</td></tr>', '<tr><td>A</td><td>20</td></tr>',
+    '<tr><td>A</td><td>30</td></tr>',
+    '<tr><td></td><td>Sum 60</td></tr>',
+    '<tr><td>B (2)</td><td></td></tr>',
+    '<tr><td>B</td><td>1</td></tr>', '<tr><td>B</td><td>2</td></tr>',
+    '<tr><td></td><td>Sum 3</td></tr>',
+    '</table>']), html);
+end;
+
+{ Red if a copied range that crosses a footer and a heading leaves them out with
+  ExportGroupRows on, or takes them in with it off. }
+procedure TTyGridGroups3Test.TestCopyCarriesTheGroupRowsItCrosses;
+var
+  G: TGroup2Grid;
+begin
+  G := NewExportGrid;
+  G.SelectRange(0, 2, 1, 1);         { A's second row to B's first, across A's footer }
+  AssertEquals('off', Lines(['A'#9'20', 'A'#9'30', 'B'#9'1']), G.SelectionAsText);
+  G.ExportGroupRows := True;
+  AssertEquals('on', Lines(['A'#9'20', 'A'#9'30', #9'Sum 60', 'B (2)'#9, 'B'#9'1']),
+    G.SelectionAsText);
+  G.Header.Columns.Items[0].Visible := False;
+  AssertEquals('column 0 hidden: the caption in column 1',
+    Lines(['20', '30', 'Sum 60', 'B (2)', '1']), G.SelectionAsText);
+end;
+
+{ Red if the JSON export, which the issue leaves as it was, takes the group rows in, or if an
+  ungrouped grid exports anything else with ExportGroupRows on. }
+procedure TTyGridGroups3Test.TestJsonAndUngroupedGridsAreUnchanged;
+var
+  G: TGroup2Grid;
+  json, csv: string;
+begin
+  G := NewExportGrid;
+  json := G.SaveToJSONText;
+  G.ExportGroupRows := True;
+  AssertEquals('JSON as before', json, G.SaveToJSONText);
+  G.UngroupRows;
+  csv := G.SaveToCSVText;
+  G.ExportGroupRows := False;
+  AssertEquals('ungrouped: the same CSV', G.SaveToCSVText, csv);
+end;
+
+{ Red if a group line's texts are written into the CSV unquoted (a comma in a caption splits
+  it) or into the HTML unescaped. }
+procedure TTyGridGroups3Test.TestGroupLinesAreQuotedAndEscaped;
+var
+  G: TGroup2Grid;
+begin
+  G := NewExportGrid;
+  G.ExportGroupRows := True;
+  G.GroupRowFormat := '<%s>, %d';
+  AssertTrue('quoted in the CSV', Pos(LineEnding + '"<A>, 3",' + LineEnding,
+    G.SaveToCSVText) > 0);
+  AssertTrue('escaped in the HTML', Pos('<td>&lt;A&gt;, 3</td>', G.SaveToHTMLText) > 0);
 end;
 
 initialization

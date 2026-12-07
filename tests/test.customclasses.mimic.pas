@@ -10584,6 +10584,7 @@ type
     property GroupsExpandedLevels;
     property ShowGroupPanel;
     property GroupSortColumn;
+    property ExportGroupRows;
     property UndoLimit;
     property SortMode;
     property OnFillCells;
