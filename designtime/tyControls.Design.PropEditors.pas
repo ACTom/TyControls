@@ -993,8 +993,10 @@ begin
     The combo-box registrations are on the TTyCustomXxx classes (4.0): the IDE matches by
     InheritsFrom, so they reach the published TTyXxx and any descendant that publishes the
     property, as LCL's do on TCustomXxx. }
-  RegisterPropertyEditor(TypeInfo(string), TTyCustomFileDialog, 'Filter', TFileDlgFilterProperty);
-  RegisterPropertyEditor(TypeInfo(string), TTyCustomFilterComboBox, 'Filter', TFileDlgFilterProperty);
+  { #340: Filter is a TTranslateString (the IDE collects it for translation); the editor is
+    registered for that type, or it never fires }
+  RegisterPropertyEditor(TypeInfo(TTranslateString), TTyCustomFileDialog, 'Filter', TFileDlgFilterProperty);
+  RegisterPropertyEditor(TypeInfo(TTranslateString), TTyCustomFilterComboBox, 'Filter', TFileDlgFilterProperty);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomFileDialog, 'FileName', TFileNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomFileDialog, 'InitialDir', TDirectoryPropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTySelectPathDialog, 'Root', TDirectoryPropertyEditor);
