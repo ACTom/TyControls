@@ -517,8 +517,9 @@ function TyEffectiveFontSizeLogical(AFontSizeLogical: Integer): Integer;
   collapse to one space); CJK text carries no spaces, so each ideograph / kana / hangul
   syllable is its own break opportunity — without this a Chinese run is one unbreakable
   word and overflows a narrow box instead of wrapping. Walks UTF-8 by codepoint so a
-  multi-byte glyph is never split. ACanvas must already carry the target font so TextWidth
-  measures the drawn glyphs. Shared by TTyLabel and TTyNotification. }
+  multi-byte glyph is never split. A word wider than the whole line is broken where the
+  line runs out (#376, TyOverlongWordHead). ACanvas must already carry the target font so
+  TextWidth measures the drawn glyphs. Shared by TTyLabel and TTyNotification. }
 procedure TyWrapTextCJK(const AText: string; AMaxWidthPx: Integer;
   ACanvas: TCanvas; ALines: TStrings);
 { True for codepoints that participate in inter-character line breaking: Han, kana, hangul,
@@ -537,6 +538,18 @@ function TyIsCJKCodepoint(AValue: Cardinal): Boolean;
 function TyNoBreakBefore(ACodepoint: Cardinal): Boolean;
 function TyNoBreakAfter(ACodepoint: Cardinal): Boolean;
 function TyKinsokuAllowsBreak(APrev, ANext: Cardinal): Boolean;
+{ #376: where to cut a word that is wider than the whole line on its own -- an address, a path,
+  anything with no space to wrap at -- so that it is broken where the line runs out instead of
+  running on past the right edge. Returns the byte length of the head that goes on the line: the
+  longest run of whole codepoints that measures within AMaxWidthPx, one codepoint at least, moved
+  back off a spot kinsoku forbids (#339) -- how TTyMemo's visual rows break a word. Length(AWord)
+  when the word fits, is one codepoint, or AMaxWidthPx <= 0. A cut is never inside a UTF-8
+  sequence, so never inside what UTF-16 holds as a surrogate pair. ACanvas or ABmp must already
+  carry the font; TyWrapTextCJK measures on the one, TTyHtmlLabel on the other. }
+function TyOverlongWordHead(const AWord: string; AMaxWidthPx: Integer;
+  ACanvas: TCanvas): Integer; overload;
+function TyOverlongWordHead(const AWord: string; AMaxWidthPx: Integer;
+  ABmp: TBGRABitmap): Integer; overload;
 { Split AText on the line breaks the author wrote — CR, LF and CRLF alike — keeping a blank
   line between paragraphs as content and never returning nothing (an empty caption is one
   empty line, so it still measures as one line tall).
@@ -980,6 +993,90 @@ begin
   Result := TyEllipsisPrefix(line, best) + '...';
 end;
 
+{ Decode one UTF-8 codepoint of AText at 1-based p; returns its byte length. A malformed lead
+  or a truncated tail degrades to a single raw byte, so a walk never loops forever. }
+function TyDecodeUTF8At(const AText: string; p: Integer; out AValue: Cardinal): Integer;
+var k, len: Integer; bb: Byte;
+begin
+  bb := Byte(AText[p]);
+  if bb < $80 then begin AValue := bb; Exit(1); end
+  else if (bb and $E0) = $C0 then begin AValue := bb and $1F; len := 2; end
+  else if (bb and $F0) = $E0 then begin AValue := bb and $0F; len := 3; end
+  else if (bb and $F8) = $F0 then begin AValue := bb and $07; len := 4; end
+  else begin AValue := bb; Exit(1); end;
+  if p + len - 1 > Length(AText) then begin AValue := bb; Exit(1); end;
+  for k := 1 to len - 1 do
+    AValue := (AValue shl 6) or (Byte(AText[p + k]) and $3F);
+  Result := len;
+end;
+
+{ #376: TyOverlongWordHead for either measure -- the LCL canvas or the BGRA bitmap. }
+function OverlongWordHead(const AWord: string; AMaxWidthPx: Integer; ACanvas: TCanvas;
+  ABmp: TBGRABitmap): Integer;
+var
+  starts: array of Integer;   // the byte each codepoint starts at, then Length + 1
+  cps: array of Cardinal;
+  n, p, k, lo, hi, mid: Integer;
+
+  { The width of the first ACount codepoints. }
+  function HeadWidth(ACount: Integer): Integer;
+  var s: string;
+  begin
+    s := Copy(AWord, 1, starts[ACount] - 1);
+    if ABmp <> nil then
+      Result := ABmp.TextSize(s).cx
+    else
+      Result := ACanvas.TextWidth(s);
+  end;
+
+begin
+  Result := Length(AWord);
+  if (AMaxWidthPx <= 0) or (AWord = '') then Exit;
+  SetLength(starts, Length(AWord) + 1);
+  SetLength(cps, Length(AWord));
+  n := 0;
+  p := 1;
+  while p <= Length(AWord) do
+  begin
+    starts[n] := p;
+    Inc(p, TyDecodeUTF8At(AWord, p, cps[n]));
+    Inc(n);
+  end;
+  starts[n] := p;
+  if (n <= 1) or (HeadWidth(n) <= AMaxWidthPx) then Exit;
+  { The longest head that fits, by halves: k codepoints fit and k + 1 do not; one at least. }
+  k := 1;
+  lo := 1;
+  hi := n - 1;
+  while lo <= hi do
+  begin
+    mid := (lo + hi) div 2;
+    if HeadWidth(mid) <= AMaxWidthPx then
+    begin
+      k := mid;
+      lo := mid + 1;
+    end
+    else
+      hi := mid - 1;
+  end;
+  { Not before a closing mark, not after an opening one: the codepoint before goes down too. }
+  while (k > 1) and not TyKinsokuAllowsBreak(cps[k - 1], cps[k]) do
+    Dec(k);
+  Result := starts[k] - 1;
+end;
+
+function TyOverlongWordHead(const AWord: string; AMaxWidthPx: Integer;
+  ACanvas: TCanvas): Integer;
+begin
+  Result := OverlongWordHead(AWord, AMaxWidthPx, ACanvas, nil);
+end;
+
+function TyOverlongWordHead(const AWord: string; AMaxWidthPx: Integer;
+  ABmp: TBGRABitmap): Integer;
+begin
+  Result := OverlongWordHead(AWord, AMaxWidthPx, nil, ABmp);
+end;
+
 procedure TyWrapSegmentCJK(const AText: string; AMaxWidthPx: Integer;
   ACanvas: TCanvas; ALines: TStrings; ABase: Integer);
 var
@@ -989,21 +1086,9 @@ var
   cp, prevCP: Cardinal;
   s: string;
 
-  { Decode one UTF-8 codepoint at 1-based p; returns its byte length. Malformed
-    lead/truncated tail degrades to a single raw byte so we never loop forever. }
   function DecodeCP(p: Integer; out AValue: Cardinal): Integer;
-  var k, len: Integer; bb: Byte;
   begin
-    bb := Byte(AText[p]);
-    if bb < $80 then begin AValue := bb; Exit(1); end
-    else if (bb and $E0) = $C0 then begin AValue := bb and $1F; len := 2; end
-    else if (bb and $F0) = $E0 then begin AValue := bb and $0F; len := 3; end
-    else if (bb and $F8) = $F0 then begin AValue := bb and $07; len := 4; end
-    else begin AValue := bb; Exit(1); end;
-    if p + len - 1 > Length(AText) then begin AValue := bb; Exit(1); end;
-    for k := 1 to len - 1 do
-      AValue := (AValue shl 6) or (Byte(AText[p + k]) and $3F);
-    Result := len;
+    Result := TyDecodeUTF8At(AText, p, AValue);
   end;
 
   { The shared unit-level classifier (TyIsCJKCodepoint), aliased for brevity. }
@@ -1017,6 +1102,7 @@ var
     AMaxWidthPx. }
   procedure PlaceAtom(const AAtom: string; ASpaceBefore: Boolean);
   var t: string;
+      k: Integer;
   begin
     if cur = '' then
       t := AAtom
@@ -1027,10 +1113,23 @@ var
     if (AMaxWidthPx > 0) and (cur <> '') and (ACanvas.TextWidth(t) > AMaxWidthPx) then
     begin
       ALines.Add(cur);
-      cur := AAtom;
+      t := AAtom;
     end
-    else
+    else if cur <> '' then
+    begin
       cur := t;
+      Exit;
+    end;
+    { The atom begins a line. #376: one wider than the whole line is broken where the line runs
+      out -- each full line goes out, the rest is the line the next atom joins. }
+    k := TyOverlongWordHead(t, AMaxWidthPx, ACanvas);
+    while k < Length(t) do
+    begin
+      ALines.Add(Copy(t, 1, k));
+      Delete(t, 1, k);
+      k := TyOverlongWordHead(t, AMaxWidthPx, ACanvas);
+    end;
+    cur := t;
   end;
 
   procedure FlushBuf;
