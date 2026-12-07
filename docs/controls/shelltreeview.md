@@ -144,6 +144,7 @@ IDE 搞崩」)。本控件照抄了这个豁免:`csLoading` / `csDesigning` 下�
 ## 与 `TTySelectPathForm` 的关系
 
 `tyControls.Dialogs.SelectPath` 里的 `TySubdirectories` / `TyPathHasSubdir` 已委托到本控件同源的
-`tyControls.FileSystem`(`TyFsReadDirectory` / `TyFsHasSubdir`),消除了两处目录枚举逻辑的漂移。
+`tyControls.FileSystem`(`TyFsReadDirectory` / `TyFsHasEntry`,两者都把隐藏文件夹算在内,
+展开箭头和展开后列出的内容因此一致,#341),消除了两处目录枚举逻辑的漂移。
 `TyDriveRoots` 保持独立 —— 该选择器的根集是**仅驱动器**(Unix 只有 `/`),与 `TyFsRoots` 的更丰富根集
 (含主目录 + 挂载卷)语义不同,合并会改对话框的根列表。

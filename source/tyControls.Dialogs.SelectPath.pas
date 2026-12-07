@@ -127,8 +127,12 @@ end;
 function TyPathHasSubdir(const APath: string): Boolean;
 begin
   { Same semantics as Length(TySubdirectories(APath)) > 0 -- any subdirectory,
-    hidden counted -- but stops at the first hit instead of listing them all. }
-  Result := TyFsHasSubdir(APath);
+    hidden counted -- but stops at the first hit instead of listing them all. #341: it was
+    TyFsHasSubdir, which asks FindFirst for faDirectory only, and FindFirst leaves hidden
+    entries out of that (the hidden attribute on Windows, a dot name on Unix): a folder
+    holding only hidden ones had no arrow, and the folders the listing keeps could not be
+    reached. TyFsHasEntry reads every entry and applies fotHidden the way the listing does. }
+  Result := TyFsHasEntry(APath, [fotFolders, fotHidden]);
 end;
 
 { Deliberately NOT delegated to tyControls.FileSystem.TyFsRoots: this picker's root

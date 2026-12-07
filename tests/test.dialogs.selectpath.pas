@@ -12,6 +12,8 @@ type
   published
     procedure TestSubdirectoriesSortedFilesExcluded;
     procedure TestPathHasSubdir;
+    { #341 }
+    procedure TestPathHasSubdirCountsWhatIsListed;
   end;
 
   TSelectPathBuildTest = class(TTestCase)
@@ -23,6 +25,8 @@ type
     procedure TestDirectoryPreselectsPath;
     { #179 }
     procedure TestOkNeedsAFolderThatIsThere;
+    { #341 }
+    procedure TestAFolderWithOnlyAHiddenSubfolderHasAnArrow;
   end;
 
   TProbeSelectPath = class(TTySelectPathForm)
@@ -32,6 +36,24 @@ type
     Told: string;
   end;
 implementation
+
+{ A folder hidden the way the platform hides one: a dot name everywhere (FindFirst on Unix
+  reports it as faHidden), and on Windows the hidden attribute as well. }
+procedure MakeHidden(const APath: string);
+begin
+  ForceDirectories(APath);
+  {$IFDEF MSWINDOWS}
+  FileSetAttr(APath, faDirectory or faHidden);
+  {$ENDIF}
+end;
+
+procedure DropHidden(const APath: string);
+begin
+  {$IFDEF MSWINDOWS}
+  FileSetAttr(APath, faDirectory);
+  {$ENDIF}
+  RemoveDir(APath);
+end;
 
 procedure TSelectPathFsTest.MakeTree;
 begin
@@ -70,6 +92,26 @@ begin
     AssertTrue('alpha has child', TyPathHasSubdir(FRoot + PathDelim + 'alpha'));
     AssertFalse('beta empty', TyPathHasSubdir(FRoot + PathDelim + 'beta'));
   finally KillTree; end;
+end;
+
+{ #341: the probe the expand arrow is stamped from says what the listing says. The listing keeps
+  hidden folders, so a folder whose only subfolder is hidden has one to show -- the probe asked
+  FindFirst for faDirectory only, which leaves hidden entries out, and said it had none. }
+procedure TSelectPathFsTest.TestPathHasSubdirCountsWhatIsListed;
+var only: string;
+begin
+  MakeTree;
+  only := FRoot + PathDelim + 'beta' + PathDelim + '.only';
+  MakeHidden(only);
+  try
+    AssertEquals('setup: the listing of beta keeps its hidden subfolder', 1,
+      Length(TySubdirectories(FRoot + PathDelim + 'beta')));
+    AssertTrue('beta, holding only a hidden folder, has a subfolder',
+      TyPathHasSubdir(FRoot + PathDelim + 'beta'));
+  finally
+    DropHidden(only);
+    KillTree;
+  end;
 end;
 
 { TSelectPathBuildTest }
@@ -292,6 +334,42 @@ begin
     finally d.Free; end;
   finally
     RemoveDir(target);
+    RemoveDir(root);
+  end;
+end;
+
+{ #341: the expand arrow is there iff expanding lists something. Expanding lists hidden folders,
+  so a folder whose only subfolder is hidden has the arrow, and expanding it reaches that folder;
+  it had no arrow, and the hidden folder could not be reached from the tree. }
+procedure TSelectPathBuildTest.TestAFolderWithOnlyAHiddenSubfolderHasAnArrow;
+var
+  d: TTySelectPathForm;
+  root, only: string;
+  rootNode, node, child: PTyTreeNode;
+begin
+  root := IncludeTrailingPathDelimiter(GetTempDir) + 'tyselpath_hidden';
+  only := root + PathDelim + 'shown' + PathDelim + '.only';
+  MakeHidden(only);
+  try
+    d := TyBuildSelectPathDialog('Choose folder', root);
+    try
+      rootNode := d.Tree.GetFirst;
+      AssertTrue('root node exists', rootNode <> nil);
+      d.Tree.Expanded[rootNode] := True;
+      node := d.Tree.GetFirstChild(rootNode);
+      while (node <> nil) and (d.NodeText(node) <> 'shown') do
+        node := d.Tree.GetNextSibling(node);
+      AssertTrue('the tree lists shown', node <> nil);
+      AssertTrue('shown, holding only a hidden folder, has the expand arrow',
+        d.Tree.HasChildren[node]);
+      d.Tree.Expanded[node] := True;
+      child := d.Tree.GetFirstChild(node);
+      AssertTrue('expanding shown lists its hidden folder', child <> nil);
+      AssertEquals('and that is the hidden folder', '.only', d.NodeText(child));
+    finally d.Free; end;
+  finally
+    DropHidden(only);
+    RemoveDir(root + PathDelim + 'shown');
     RemoveDir(root);
   end;
 end;
