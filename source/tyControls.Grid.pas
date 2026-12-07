@@ -248,6 +248,9 @@ type
     on the row; a double-click, or a click on its expand mark, toggles it. gtRowClick: any
     click toggles it, as every click did before 4.0 (and puts the cursor on it as well). }
   TTyGridGroupToggle = (gtButton, gtRowClick);
+  { #354: what a grouped column's rows are grouped by: the cell's text (giValue, the
+    default), its first letter, or the year, month or day of the date it holds. }
+  TTyGridGroupInterval = (giValue, giFirstLetter, giYear, giMonth, giDay);
 
   { 宿主自带编辑器的扩展点。
 
@@ -385,6 +388,8 @@ type
     FGroupDirection: TTySortDirection;
     FGoing: Boolean;     { #343: being destroyed -- see TTyCustomStringGrid.ColumnsGroupCols }
     FNotGroupable: Boolean;    { #345: Groupable, stored the other way round (zero = True) }
+    FGroupInterval: TTyGridGroupInterval;    { #354 }
+    procedure SetGroupInterval(AValue: TTyGridGroupInterval);
     function  GetGroupable: Boolean;
     procedure SetGroupable(AValue: Boolean);
     function  GetGroupIndex: Integer;
@@ -497,6 +502,16 @@ type
       property of its own, not a member of Options: a set member would make every column
       saved with an explicit Options non-groupable when loaded.) }
     property Groupable: Boolean read GetGroupable write SetGroupable default True;
+    { #354: what the rows are grouped by while this column is grouped: the cell's text
+      (giValue, the default); its first character, trimmed and upper-cased (a letter of any
+      script, a Chinese character is one); or the year, month or day of the date the cell
+      holds, read as the grid's date sort reads one (the user's date format). Date groups
+      are ordered by date, headed by the year (rsGridGroupYear), the month in the user's
+      language (rsGridGroupMonth) or the day (the short date format); their keys
+      (GroupInfo.Key) are 'yyyy', 'yyyy-mm', 'yyyy-mm-dd'. A cell that is no date goes into
+      the blank group. An OnGetGroupKey that changes a key has the last word for it. }
+    property GroupInterval: TTyGridGroupInterval read FGroupInterval write SetGroupInterval
+      default giValue;
   end;
 
   { The column class a grid's header creates (TTyCustomGrid.ColumnClass). }
@@ -655,6 +670,7 @@ type
     GroupIndex:       Integer;      { #343 }
     GroupDirection:   TTySortDirection;
     NotGroupable:     Boolean;      { #345: Groupable the other way round, so a zeroed one is True }
+    GroupInterval:    TTyGridGroupInterval;    { #354; zeroed = giValue }
     { --- 那一列上的旁挂状态(按列记账的三张表) --- }
     FilterExpr:       string;
     ColFilter:        string;
@@ -1565,6 +1581,17 @@ type
       用行带的话,冻结列那一侧就漏掉了。 }
     procedure DrawInPane(P: TTyPainter; APane: TTyGridPane;
       const M: TTyGridMetrics; ADraw: TTyGridBandDraw);
+    { #355: the display position hit at client height AY -- TyGridRowAt, unless a descendant
+      draws something over the rows there (pinned group rows), whose position it answers
+      then. CellAt and the other hit tests ask this. }
+    function  RowPosAt(AY: Integer; const M: TTyGridMetrics): Integer; virtual;
+    { #355: how far down the client a row at display position APos must lie to be seen -- the
+      body's top, unless rows are pinned over the top of the body. ScrollIntoView brings a
+      row below it. }
+    function  RowViewTop(APos: Integer; const M: TTyGridMetrics): Integer; virtual;
+    { #355: the bottom of the band at the top of the body that a scroll's fast path draws
+      anew instead of moving its pixels (rows pinned there); 0 when there is none. }
+    function  PinnedBandBottom(const M: TTyGridMetrics): Integer; virtual;
 
     { --- 横轴镜像(RTL)-------------------------------------------------------
 
@@ -2487,6 +2514,18 @@ type
     Path:     string;
   end;
 
+  { #355: a group heading pinned under the column headers (StickyGroupRows): its display
+    position, its group, and where it is drawn -- Top and Height in client pixels, across the
+    whole width; Top may lie above the body while the next heading pushes it out. }
+  TTyGridPinnedRow = record
+    Pos, Group: Integer;
+    Top, Height: Integer;
+    { the end of its group has pushed it up from its place: it may lie partly under an outer
+      pinned row, or above the body }
+    Pushed: Boolean;
+  end;
+  TTyGridPinnedRows = array of TTyGridPinnedRow;
+
   { 覆盖某列汇总文字的钩子(比如加货币符号、或做自定义统计)。 }
   TTyGridGetFooterTextEvent = procedure(Sender: TObject; ACol: Integer;
     var AText: string) of object;
@@ -2787,6 +2826,9 @@ type
     { #278: per level, how its keys are compared: the column's kind when every key reads
       as that kind, else text }
     FGroupKeyKinds: array of TTyGridSortKind;
+    { #354: per level of a date interval, [level][data row]: the key is the interval's (not one
+      OnGetGroupKey changed), so its heading is the year, month or day it stands for }
+    FGroupKeyByInterval: array of array of Boolean;
     { #277: the group GroupRowText is being asked for, so that its default can fill the
       column's caption and the subtotals in; -1 when a caller asks it directly. }
     FCaptionGroup: Integer;
@@ -2809,6 +2851,18 @@ type
     FReleasingLeft: Boolean;     { #345: see CancelChipPress }
     FChipHover: Integer;
     FHeaderMenu: TComponent;      { a TTyPopupMenu, made on first use }
+    { #353: the column whose subtotal orders the groups at every level, -1 = by key }
+    FGroupSortColumn: Integer;
+    { #356: CSV / HTML export and copying write a line per group heading and footer }
+    FExportGroupRows: Boolean;
+    { #355: the headings of the groups the top rows belong to stay pinned under the headers.
+      While it is on, BuildGroups also keeps, for each display position, the innermost group
+      it belongs to (FPosGroup), and for each group its parent and its last position. }
+    FStickyGroupRows: Boolean;
+    FPosGroup: array of Integer;
+    FGroupParent: array of Integer;
+    FGroupEndPos: array of Integer;
+    FPinnedPass: Boolean;     { the pinned rows are being drawn (RenderPinnedGroupRows) }
     { 行序间接层。FOrder[显示序]=数据行(**只含通过过滤的行**);
       FRank[数据行]=显示序,被过滤掉的行为 -1。两者互为逆。
       惰性重建:改行数/改过滤/排序才失效,改单元格内容**不**失效
@@ -3134,6 +3188,39 @@ type
     procedure CancelChipPress;
     procedure WMLButtonUp(var Message: TLMLButtonUp); message LM_LBUTTONUP;
     procedure LMGridCancelMode(var Message: TLMessage); message LM_CANCELMODE;
+    { --- #353: groups ordered by a subtotal --- }
+    procedure SetGroupSortColumn(AValue: Integer);
+    { GroupSortColumn names a column with an aggregate someone computes, on a grouped grid }
+    function  GroupSortApplies: Boolean;
+    { inside RebuildOrder, after BuildGroups: each level's groups in the order of their
+      subtotals, and the groups cut again }
+    procedure OrderGroupsBySubtotal;
+    { --- #355: sticky group rows --- }
+    procedure SetStickyGroupRows(AValue: Boolean);
+    { the group of level ALevel display position APos belongs to (a heading: its own group
+      at its level; a footer: its group's), -1 for none; from FPosGroup (StickyGroupRows) }
+    function  GroupAtLevel(APos, ALevel: Integer): Integer;
+    { display position APos is a heading pinned now; ARow where and how }
+    function  PinnedRowOf(APos: Integer; out ARow: TTyGridPinnedRow): Boolean;
+    { the pinned rows drawn over the rows: each as its group row would be drawn there (the
+      frame's ground, then what the frame paints, with the metrics of a scroll that puts its
+      heading there), then the frozen band's edge under them }
+    procedure RenderPinnedGroupRows(P: TTyPainter; const M: TTyGridMetrics;
+      const AFrame: TTyStyleSet);
+    { --- #356: exports that carry the group rows --- }
+    { the texts of the line an export writes for display position APos, one per column of
+      ACols (the columns written, in their order), when it holds a group heading or footer
+      and ExportGroupRows is on; False for a data row }
+    function  GroupLineCells(APos: Integer; const ACols: array of Integer;
+      out ACells: TStringArray): Boolean;
+    { --- #354: group intervals --- }
+    { the interval of level ALevel's column }
+    function  LevelInterval(ALevel: Integer): TTyGridGroupInterval;
+    { the keys are asked for row by row (OnGetGroupKey, or an interval on some level) rather
+      than read off the cells }
+    function  GroupKeysAsked: Boolean;
+    { a group's key as its heading shows it: a date interval's key as its year, month or day }
+    function  GroupKeyCaption(AGroupIndex: Integer): string;
     procedure KeepCursorOffHiddenColumn;
     procedure ShiftColumnState(ACol, ADelta: Integer);
     function  NextMatch(const AText: string; ACaseSensitive, AWholeCell, AEditable: Boolean;
@@ -3420,6 +3507,16 @@ type
     { 选区外框 + 填充柄,和焦点框。画在格线之上:外框的右缘和下缘就在格线那一像素上,
       画在格线之前会被盖掉。 }
     procedure RenderOverlay(P: TTyPainter; const M: TTyGridMetrics; const AFrame: TTyStyleSet); override;
+    { #355: the group headings pinned under the column headers at the scroll position of M,
+      outer level first (StickyGroupRows; empty otherwise). The probe goes down the body one
+      level at a time: the row under the levels pinned so far belongs to a group of the next
+      level whose heading has scrolled above that line -- that heading is pinned there, and
+      the next probe goes below it. A pinned row never reaches below the end of its group
+      (its last row or its footer): the next heading pushes it up as it arrives. }
+    function  PinnedGroupRows(const M: TTyGridMetrics): TTyGridPinnedRows;
+    function  RowPosAt(AY: Integer; const M: TTyGridMetrics): Integer; override;
+    function  RowViewTop(APos: Integer; const M: TTyGridMetrics): Integer; override;
+    function  PinnedBandBottom(const M: TTyGridMetrics): Integer; override;
     procedure RenderSelectionFrame(P: TTyPainter; const M: TTyGridMetrics;
       const AFrame: TTyStyleSet); virtual;
     procedure RenderGroupRow(P: TTyPainter; APos, AGroupIndex: Integer;
@@ -4475,6 +4572,35 @@ type
       TTyGridColumn.Groupable keeps a column out of both. Theme keys TyGridGroupPanel and
       TyGridGroupChip (:hover, :active). }
     property ShowGroupPanel: Boolean read FShowGroupPanel write SetShowGroupPanel default False;
+    { #353: the column whose subtotal orders the groups, -1 (the default) = by their keys.
+      With a column that has an aggregate (Aggregate or SetColumnAggregate; gagCustom with an
+      OnAggregate, whose AValue counts), the groups of every level are ordered by that
+      column's subtotal in the level's GroupDirection; groups with equal subtotals keep the
+      order their keys give them. The order follows edits of that column (of any column for
+      gagCustom), filtering, a change of the aggregate and CalcFooter. Without an aggregate
+      on it the groups stay in key order. Follows its column when columns are inserted or
+      deleted. }
+    property GroupSortColumn: Integer read FGroupSortColumn write SetGroupSortColumn
+      default -1;
+    { #356: CSV and HTML export (SaveToCSVText / SaveToHTMLText and the stream and file forms)
+      and copying (SelectionAsText, CopySelectionToClipboard) write a line where the grid
+      shows a group heading -- its caption in the first column written, and the subtotals
+      the heading row shows under their columns (a subtotal of the caption's own column in
+      brackets after it) -- and where it shows a footer row: its subtotals under their
+      columns. Rows inside collapsed groups are left out as before. Off (the default): data
+      rows only. JSON export never writes group rows. }
+    property ExportGroupRows: Boolean read FExportGroupRows write FExportGroupRows
+      default False;
+    { #355: the group rows of the rows at the top of the body stay pinned under the column
+      headers (and the grouping panel, the filter row and the frozen rows), one per level,
+      while those rows are in view; the next group's heading pushes them up as it arrives.
+      A pinned row is drawn as its group row would be there, and is clicked, double-clicked
+      and toggled like it -- toggled, the group's own heading takes its place. The keys and
+      ScrollIntoView bring a row into view below the pinned rows. The bottom of the pinned
+      rows takes the frozen band's edge (--grid-frozen-line-width / -color,
+      --grid-frozen-shadow-size / -color). }
+    property StickyGroupRows: Boolean read FStickyGroupRows write SetStickyGroupRows
+      default False;
     { #346: the group whose row the cursor is on; -1 while it is on a data row. Up / Down,
       PgUp / PgDn and Ctrl+Home / End stop on group rows (Enter and Tab do not, they go on
       from data row to data row). Row keeps the data row the cursor last had, and nothing on
@@ -4699,6 +4825,9 @@ type
     property OnFocusedGroupChange;
     property GroupsExpandedLevels;
     property ShowGroupPanel;
+    property GroupSortColumn;
+    property ExportGroupRows;
+    property StickyGroupRows;
     property UndoLimit;
     property SortMode;
     property OnFillCells;
@@ -5171,6 +5300,80 @@ begin
   end;
 end;
 
+{ ---- #354: dates and group intervals ---------------------------------------- }
+
+{ A cell's text read as a date, NoDateSentinel when it is none -- the one reading the date sort
+  (gskDate) and the date intervals share: the user's date format (DefaultFormatSettings). }
+function TyGridDateOf(const AText: string): TDateTime;
+begin
+  Result := StrToDateTimeDef(AText, NoDateSentinel);
+end;
+
+{ The key a cell's text is grouped by under AInterval: its first character, trimmed and
+  upper-cased (a whole UTF-8 character); or 'yyyy', 'yyyy-mm', 'yyyy-mm-dd' of the date it
+  holds, which order as text the way the dates do. '' (the blank group) when there is no
+  letter or no date. }
+function TyGridIntervalKey(AInterval: TTyGridGroupInterval; const AText: string): string;
+var
+  t: string;
+  d: TDateTime;
+  y, m, dd: Word;
+begin
+  case AInterval of
+    giFirstLetter:
+      begin
+        t := Trim(AText);
+        if t = '' then Exit('');
+        Result := UTF8UpperCase(UTF8Copy(t, 1, 1));
+      end;
+    giYear, giMonth, giDay:
+      begin
+        d := TyGridDateOf(AText);
+        if d = NoDateSentinel then Exit('');
+        DecodeDate(d, y, m, dd);
+        case AInterval of
+          giYear:  Result := Format('%.4d', [y]);
+          giMonth: Result := Format('%.4d-%.2d', [y, m]);
+        else
+          Result := Format('%.4d-%.2d-%.2d', [y, m, dd]);
+        end;
+      end;
+  else
+    Result := AText;
+  end;
+end;
+
+{ The heading a date interval's key is shown as: the year (rsGridGroupYear), the month in the
+  user's language (rsGridGroupMonth) -- date patterns of the group's first day -- or the day
+  in the short date format. A key that is not one the interval made is shown as it is. }
+function TyGridIntervalCaption(AInterval: TTyGridGroupInterval; const AKey: string): string;
+var
+  y, m, d: Integer;
+  dt: TDateTime;
+begin
+  Result := AKey;
+  y := StrToIntDef(Copy(AKey, 1, 4), -1);
+  m := StrToIntDef(Copy(AKey, 6, 2), -1);
+  d := StrToIntDef(Copy(AKey, 9, 2), -1);
+  try
+    case AInterval of
+      giYear:
+        if (Length(AKey) = 4) and TryEncodeDate(y, 1, 1, dt) then
+          Result := FormatDateTime(rsGridGroupYear, dt);
+      giMonth:
+        if (Length(AKey) = 7) and TryEncodeDate(y, m, 1, dt) then
+          Result := FormatDateTime(rsGridGroupMonth, dt);
+      giDay:
+        if (Length(AKey) = 10) and (y >= 1) and (m >= 1) and (d >= 1)
+           and TryEncodeDate(y, m, d, dt) then
+          Result := DateToStr(dt);
+    end;
+  except
+    { a translation Format cannot follow is no reason to raise inside a paint }
+    on E: Exception do Result := AKey;
+  end;
+end;
+
 { ---- TTyGridColumn -------------------------------------------------------- }
 
 constructor TTyGridColumn.Create(ACollection: TCollection);
@@ -5214,6 +5417,21 @@ begin
   if (Collection <> nil) and (Collection.Owner is TTyGridHeader) then
     g := TTyGridHeader(Collection.Owner).FGrid;
   if g is TTyCustomStringGrid then TTyCustomStringGrid(g).ColumnGroupingChanged(False);
+end;
+
+procedure TTyGridColumn.SetGroupInterval(AValue: TTyGridGroupInterval);
+var
+  g: TTyCustomGrid;
+begin
+  if FGroupInterval = AValue then Exit;
+  FGroupInterval := AValue;
+  { #354: a grouped column's rows are cut by other keys now -- the same columns at the same
+    levels, so it is regrouped as a direction change is (the order built again) }
+  g := nil;
+  if (Collection <> nil) and (Collection.Owner is TTyGridHeader) then
+    g := TTyGridHeader(Collection.Owner).FGrid;
+  if (FGroupLevel > 0) and (g is TTyCustomStringGrid) then
+    TTyCustomStringGrid(g).ColumnGroupingChanged(True);
 end;
 
 procedure TTyGridColumn.SetGroupDirection(AValue: TTySortDirection);
@@ -5341,7 +5559,8 @@ begin
     FCellDisplay := TTyGridColumn(ASource).CellDisplay;
     FUseCellDisplay := TTyGridColumn(ASource).UseCellDisplay;
     FNotGroupable := not TTyGridColumn(ASource).Groupable;     { #345 }
-    { #343: through the setters, so the grid regroups }
+    { #343: through the setters, so the grid regroups (#354: the interval too) }
+    GroupInterval := TTyGridColumn(ASource).GroupInterval;
     GroupDirection := TTyGridColumn(ASource).GroupDirection;
     GroupIndex := TTyGridColumn(ASource).GroupIndex;
   end;
@@ -6573,7 +6792,7 @@ procedure TTyCustomGrid.ScrollIntoView(ACol, ARow: Integer);
 var
   M: TTyGridMetrics;
   body, r, cell: TRect;
-  pos: Integer;
+  pos, viewTop: Integer;
 begin
   { 被筛掉/藏起来的行**没有可滚到的位置**。不挡的话 -1 会被几何层钳到内容顶端,
     于是视口"跳回表格最上面",而用户根本没要求滚动。 }
@@ -6583,10 +6802,12 @@ begin
   M := GridMetrics;
   body := TyGridPaneRect(M, gpBody);
 
-  { 纵向:用行矩形判断,最小移动量把它拉进正文区。 }
+  { 纵向:用行矩形判断,最小移动量把它拉进正文区。#355: below the rows a descendant pins
+    over the top of the body (RowViewTop). }
   r := TyGridRowRect(pos, M);
-  if r.Top < body.Top then
-    SetScrollY(FScrollY - (body.Top - r.Top))
+  viewTop := RowViewTop(pos, M);
+  if r.Top < viewTop then
+    SetScrollY(FScrollY - (viewTop - r.Top))
   else if r.Bottom > body.Bottom then
     SetScrollY(FScrollY + (r.Bottom - body.Bottom));
 
@@ -7748,6 +7969,8 @@ begin
   if (AX < ib0) or (AX >= ib1) then Exit;
 
   M := GridMetrics;
+  { #355: a row drawn over by a pinned group row is not there to be resized }
+  if RowPosAt(AY, M) <> TyGridRowAt(AY, M) then Exit;
   { 走绘制槽位:顶部固定行 + 正文窗口(固定行不在正文窗口里)。 }
   if not TyGridDrawSlots(M, first, last) then Exit;
   tol := ScaleI(3);
@@ -8983,12 +9206,12 @@ begin
   if IndicatorBandX(ib0, ib1) and (AX >= ib0) and (AX < ib1) then
   begin
     Result.Part := ghpIndicator;
-    Result.Row := TyGridRowAt(AY, M);
+    Result.Row := RowPosAt(AY, M);     { #355: a pinned group row over the rows }
     if Result.Row >= 0 then Result.Row := DisplayToData(Result.Row);
     Exit;
   end;
 
-  Result.Row := TyGridRowAt(AY, M);
+  Result.Row := RowPosAt(AY, M);     { #355 }
   if Result.Row < 0 then Exit;      { 末行之后的空白 }
   Result.Row := DisplayToData(Result.Row);   { 对外一律给数据行 }
   if Result.Row < 0 then                     { 分组行:不是单元格 }
@@ -11024,6 +11247,8 @@ begin
     edgeTop := Max(bodyTop, edge);
     if M.ScrollY > 0 then
       edgeTop := Max(edgeTop, bodyTop + ScaleI(StyleMetric('--grid-frozen-shadow-size', 0)));
+    { #355: rows pinned at the top of the body stay where they are while the rest moves }
+    edgeTop := Max(edgeTop, PinnedBandBottom(M));
     edgeBottom := Min(M.ClientH - M.FrozenBottom, R.Bottom - edge);
     canFast := (fastDy <> 0) and (edgeBottom - edgeTop > Abs(fastDy));
     if canFast then
@@ -11139,6 +11364,21 @@ begin
   finally
     P.Bitmap.ClipRect := oldClip;
   end;
+end;
+
+function TTyCustomGrid.RowPosAt(AY: Integer; const M: TTyGridMetrics): Integer;
+begin
+  Result := TyGridRowAt(AY, M);
+end;
+
+function TTyCustomGrid.RowViewTop(APos: Integer; const M: TTyGridMetrics): Integer;
+begin
+  Result := TyGridPaneRect(M, gpBody).Top;
+end;
+
+function TTyCustomGrid.PinnedBandBottom(const M: TTyGridMetrics): Integer;
+begin
+  Result := 0;
 end;
 
 function TTyCustomGrid.RowHeightOfDisplay(APos: Integer): Integer;
@@ -11529,6 +11769,7 @@ begin
   FPanelDropIndex := -1;
   FChipPress := -1;
   FChipHover := -1;
+  FGroupSortColumn := -1;       { #353 }
   FCaptionGroup := -1;
   FFilterAllValues := TStringList.Create;
   FFilterChecked := TStringList.Create;
@@ -11871,6 +12112,7 @@ begin
     Result.GroupIndex := c.GroupIndex;           { #343 }
     Result.GroupDirection := c.GroupDirection;
     Result.NotGroupable := not c.Groupable;      { #345 }
+    Result.GroupInterval := c.GroupInterval;     { #354 }
   end;
 
   { 那一列上的旁挂状态也是它身份的一部分 —— 列回来了而筛选没回来,
@@ -11932,6 +12174,7 @@ begin
     c.CharCase := ASnap.CharCase;
     c.DropDownWidth := ASnap.DropDownWidth;
     { #343: the column comes back at the level it was grouped at (its setter regroups) }
+    c.GroupInterval := ASnap.GroupInterval;      { #354 }
     c.GroupDirection := ASnap.GroupDirection;
     c.GroupIndex := ASnap.GroupIndex;
     c.Groupable := not ASnap.NotGroupable;       { #345 }
@@ -13003,6 +13246,7 @@ var
   hit: TTyGridHit;
   gPos, gIdx: Integer;
   gPath: string;
+  onMark: Boolean;
 begin
   { #48. A press on the grid first leaves the edited cell, the way moving to another cell
     does: a valid value is committed and the gesture goes on; one OnValidateCell refuses
@@ -13082,14 +13326,17 @@ begin
     row under gtRowClick, as every press did before; a double-click toggles it (DblClick). }
   if GetGroupCol >= 0 then
   begin
-    gPos := TyGridRowAt(Y, GridMetrics);
+    gPos := RowPosAt(Y, GridMetrics);      { #355: a pinned group row is this row }
     if (gPos >= 0) and IsGroupRow(gPos, gIdx) then
     begin
       FPressOnGroup := True;
       gPath := FGroups[gIdx].Path;
+      { #355: on its mark where it is drawn now -- putting the cursor on it may scroll it (a
+        pinned row pushed up under another, a row half out of view) }
+      onMark := (FGroupToggle = gtRowClick) or PtInRect(GroupToggleRect(gPos), Point(X, Y));
       if HandleAllocated and CanFocus then SetFocus;
       FocusGroupRow(gIdx);
-      if (FGroupToggle = gtRowClick) or PtInRect(GroupToggleRect(gPos), Point(X, Y)) then
+      if onMark then
       begin
         FPressOnToggle := True;
         gIdx := GroupIndexOfPath(gPath, gIdx);
@@ -13680,6 +13927,12 @@ procedure TTyCustomStringGrid.CalcFooter(ACol: Integer);
 var
   g, nCols: Integer;
 begin
+  { #353: the subtotals the groups are ordered by are among the ones asked for again }
+  if ((ACol < 0) or (ACol = FGroupSortColumn)) and GroupSortApplies then
+  begin
+    InvalidateOrder;
+    UpdateScrollBars;
+  end;
   if ACol < 0 then
   begin
     InvalidateAggregates;
@@ -13879,6 +14132,8 @@ begin
     必须在排序**之后** —— 否则同组的行不相邻,切不出段。 }
   if GetGroupCol >= 0 then
     BuildGroups;
+  { #353: the groups in the order of a subtotal -- worked out from the groups just cut }
+  if GroupSortApplies then OrderGroupsBySubtotal;
   end;
 
   { 顺手记下"显示序是不是恒等"。合并、拖行都要问这件事,
@@ -13916,11 +14171,19 @@ var
     groups is known (a footer is coded after every heading). }
   footPos: array of Integer;
   nFoot: Integer;
+  { #355: with StickyGroupRows, each position's innermost group }
+  sticky: Boolean;
+  posGroup: array of Integer;
 
-  procedure Emit(AValue: Integer);
+  procedure Emit(AValue, AGroup: Integer);
   begin
     if n >= Length(dst) then SetLength(dst, 2 * n + 16);
     dst[n] := AValue;
+    if sticky then
+    begin
+      if n >= Length(posGroup) then SetLength(posGroup, Length(dst));
+      posGroup[n] := AGroup;
+    end;
     Inc(n);
   end;
 
@@ -13930,13 +14193,16 @@ var
   var g: Integer;
   begin
     g := openIdx[ALevel];
-    if (g < 0) or not footers then Exit;
-    if AnyAncestorCollapsed(openIdx, ALevel) then Exit;
-    if FGroups[g].Collapsed and (FGroupFooters <> gfAlways) then Exit;
-    if nFoot >= Length(footPos) then SetLength(footPos, 2 * nFoot + 8);
-    footPos[nFoot] := n;
-    Inc(nFoot);
-    Emit(-(g + 1));
+    if g < 0 then Exit;
+    if footers and not AnyAncestorCollapsed(openIdx, ALevel)
+       and (not FGroups[g].Collapsed or (FGroupFooters = gfAlways)) then
+    begin
+      if nFoot >= Length(footPos) then SetLength(footPos, 2 * nFoot + 8);
+      footPos[nFoot] := n;
+      Inc(nFoot);
+      Emit(-(g + 1), g);
+    end;
+    if sticky then FGroupEndPos[g] := n - 1;    { #355: its last position, footer and all }
   end;
 
   procedure OpenGroup(ALevel: Integer; const AKey, APath: string);
@@ -13953,17 +14219,29 @@ var
     FGroups[g].Collapsed := IsPathCollapsed(APath, ALevel);     { #352 }
     SetLength(FGroups[g].Rows, 0);
     openIdx[ALevel] := g;
+    if sticky then             { #355 }
+    begin
+      SetLength(FGroupParent, g + 1);
+      SetLength(FGroupEndPos, g + 1);
+      if ALevel > 0 then FGroupParent[g] := openIdx[ALevel - 1] else FGroupParent[g] := -1;
+      FGroupEndPos[g] := -1;
+    end;
     { 分组行进显示序 —— 但只有在**所有祖先都展开**时才看得见。 }
     if not AnyAncestorCollapsed(openIdx, ALevel) then
     begin
       FHeadPos[g] := n;       { #346 }
-      Emit(-(g + 1));
+      Emit(-(g + 1), g);
     end;
   end;
 
 begin
   SetLength(FGroups, 0);
   SetLength(FHeadPos, 0);          { #346 }
+  SetLength(FPosGroup, 0);         { #355 }
+  SetLength(FGroupParent, 0);
+  SetLength(FGroupEndPos, 0);
+  sticky := FStickyGroupRows;
+  SetLength(posGroup, 0);
   SetLength(FGroupAggValid, 0);    { #272: the groups are new, so are their subtotals }
   SetLength(FGroupAggCache, 0);
   Inc(FGroupAggGen);
@@ -14042,7 +14320,7 @@ begin
 
     { 任何一级折叠着,这一行就不进显示序。 }
     if not anyCollapsed then
-      Emit(src[i]);
+      Emit(src[i], openIdx[depth - 1]);
   end;
   finally
     FAutoKindsValid := False;
@@ -14057,6 +14335,7 @@ begin
   FFooterPos := Copy(footPos, 0, nFoot);    { #274: for RowNumberAt }
   SetLength(dst, n);
   FOrder := dst;
+  if sticky then FPosGroup := Copy(posGroup, 0, n);    { #355 }
 end;
 
 { 这一级的**祖先**里有没有折叠着的(不含自己)。折叠的组下面连子分组行都不该露出来。 }
@@ -15335,8 +15614,8 @@ begin
   if kind = gskDate then
   begin
     { 空/非法排最后,且与升降序无关 —— 与数值那条一致。 }
-    da := StrToDateTimeDef(a, NoDateSentinel);
-    db := StrToDateTimeDef(b, NoDateSentinel);
+    da := TyGridDateOf(a);      { #354: the reading the date intervals share }
+    db := TyGridDateOf(b);
     if (da = NoDateSentinel) and (db = NoDateSentinel) then Result := 0
     else if da = NoDateSentinel then Result := 1
     else if db = NoDateSentinel then Result := -1
@@ -15416,8 +15695,8 @@ begin
   end
   else if kind = gskDate then
   begin
-    blankA := blankA or (StrToDateTimeDef(a, NoDateSentinel) = NoDateSentinel);
-    blankB := blankB or (StrToDateTimeDef(b, NoDateSentinel) = NoDateSentinel);
+    blankA := blankA or (TyGridDateOf(a) = NoDateSentinel);
+    blankB := blankB or (TyGridDateOf(b) = NoDateSentinel);
   end;
 
   Result := blankA or blankB;
@@ -15559,7 +15838,7 @@ begin
       if s = '' then Continue;
       any := True;
       if allNum and IsNan(StrToFloatDef(s, NaN)) then allNum := False;
-      if allDate and (StrToDateTimeDef(s, NoDateSentinel) = NoDateSentinel) then allDate := False;
+      if allDate and (TyGridDateOf(s) = NoDateSentinel) then allDate := False;
       if not (allNum or allDate) then Break;
     end;
   finally
@@ -17913,6 +18192,11 @@ begin
   if gone then TreeKeyColumn := -1 else FTreeKeyColumn := i;
   i := Moved(FTreeParentColumn);
   if gone then TreeParentColumn := -1 else FTreeParentColumn := i;
+  { #353: the column the groups are ordered by goes with its column too; the column change
+    itself asks for the order }
+  i := Moved(FGroupSortColumn);
+  if gone then i := -1;
+  FGroupSortColumn := i;
 
   { 插进一个分组的中间,分组就宽一列;删掉只剩一列的分组,分组就没了。 }
   for i := HeaderGroups.Count - 1 downto 0 do
@@ -18677,7 +18961,7 @@ begin
   info := GroupInfo(AGroupIndex);    { brings the order up to date }
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
   gen := FGroupsGen;
-  key := info.Key;
+  key := GroupKeyCaption(AGroupIndex);      { #354: a date interval's year, month or day }
   if Trim(key) = '' then key := rsGridGroupBlank;
   { GroupRowText stays the one place a caption is formatted (a subclass may override it);
     FCaptionGroup lets its default reach the column's caption and the subtotals. }
@@ -18739,11 +19023,31 @@ var
   doneHint: array of Integer;
   grouping: Cardinal;
   paths: array of string;
+  keepPath: string;
+  keepTop: Integer;
+  keepR: TRect;
+  keepRow: TTyGridPinnedRow;
 begin
   { #276: references of our own -- a caller may hand a group record's own Path, and a host
     event below that rebuilds the groups frees it }
   SetLength(paths, Length(APaths));
   for i := 0 to High(APaths) do paths[i] := APaths[i];
+  { #355: a group toggled while its heading is pinned: its heading takes the place of the
+    pinned row afterwards (collapsed, it would scroll away above otherwise) }
+  keepPath := '';
+  keepTop := 0;
+  if FStickyGroupRows and (Length(paths) > 0) then
+  begin
+    EnsureOrder;
+    if Length(AHints) > 0 then g := GroupIndexOfPath(paths[0], AHints[0])
+    else g := GroupIndexOfPath(paths[0]);
+    if (g >= 0) and PinnedRowOf(GroupHeadingPos(g), keepRow) then
+    begin
+      keepPath := paths[0];
+      { where it was pinned -- not higher than it is seen (a row pushed up under an outer one) }
+      keepTop := Max(keepRow.Top, RowViewTop(GroupHeadingPos(g), GridMetrics));
+    end;
+  end;
   SetLength(done, Length(APaths));
   SetLength(doneCollapse, Length(APaths));
   SetLength(doneHint, Length(APaths));
@@ -18781,6 +19085,16 @@ begin
   UpdateScrollBars;
   Invalidate;
   EnsureOrder;
+  if keepPath <> '' then      { #355 }
+  begin
+    g := GroupIndexOfPath(keepPath);
+    if g >= 0 then
+    begin
+      keepR := TyGridRowRect(GroupHeadingPos(g), GridMetrics);
+      if (GroupHeadingPos(g) >= 0) and (keepR.Top <> keepTop) then
+        SetScrollY(FScrollY + (keepR.Top - keepTop));
+    end;
+  end;
   for i := 0 to n - 1 do
   begin
     if FGroupingGen <> grouping then Exit;
@@ -18864,6 +19178,460 @@ begin
   Result := False;
   for i := 0 to High(FGroupCols) do
     if FGroupCols[i] = ACol then Exit(True);
+  { #353: the groups are ordered by the subtotals of this column -- or, for gagCustom, by
+    what the host makes of any columns it likes }
+  if (FGroupSortColumn >= 0) and (Length(FGroupCols) > 0) and GroupSortApplies then
+    Result := (ACol = FGroupSortColumn) or (ColumnAggregate(FGroupSortColumn) = gagCustom);
+end;
+
+{ ---- #353: groups ordered by a subtotal ------------------------------------ }
+
+procedure TTyCustomStringGrid.SetGroupSortColumn(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  if FGroupSortColumn = AValue then Exit;
+  FGroupSortColumn := AValue;
+  if Length(FGroupCols) = 0 then Exit;
+  InvalidateOrder;
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.GroupSortApplies: Boolean;
+begin
+  Result := False;
+  if (FGroupSortColumn < 0) or (FGroupSortColumn >= Header.Columns.Count) then Exit;
+  if Length(FGroupCols) = 0 then Exit;
+  case ColumnAggregate(FGroupSortColumn) of
+    gagNone: Exit;
+    gagCustom: if not Assigned(FOnAggregate) then Exit;    { nobody computes it }
+  end;
+  Result := True;
+end;
+
+{ BuildGroups has cut the groups in key order, in pre-order (a group's children follow it).
+  Here the children of each group, and the outermost groups, are put in the order of their
+  subtotals -- a stable sort, so equal ones keep the order their keys gave them -- the data
+  rows are laid out again group by group, and BuildGroups cuts them once more. The groups are
+  the same ones with the same paths: the collapsed stay collapsed. A subtotal that is no
+  number (NaN, from OnAggregate) is placed as a blank is, before or after the others whatever
+  the direction. }
+procedure TTyCustomStringGrid.OrderGroupsBySubtotal;
+var
+  n, g, i, k, p, sortCol, depth, total, nRows: Integer;
+  vals: array of Double;
+  dirs: array of TTySortDirection;
+  kidCount, kidStart, kids, fill, buf, parentOf, lastAt, laid: array of Integer;
+  gen: Cardinal;
+  txt: string;
+
+  function Cmp(A, B: Integer): Integer;
+  var
+    na, nb: Boolean;
+  begin
+    na := IsNan(vals[A]);
+    nb := IsNan(vals[B]);
+    if na or nb then
+    begin
+      if na and nb then Exit(0);
+      if (FBlanksPosition = gbpLast) = na then Exit(1) else Exit(-1);
+    end;
+    if vals[A] < vals[B] then Result := -1
+    else if vals[A] > vals[B] then Result := 1
+    else Result := 0;
+    if dirs[FGroups[A].Level] = sdDescending then Result := -Result;
+  end;
+
+  procedure SortRange(ALo, AHi: Integer);
+  var
+    mid, a, b, j: Integer;
+  begin
+    if ALo >= AHi then Exit;
+    mid := (ALo + AHi) div 2;
+    SortRange(ALo, mid);
+    SortRange(mid + 1, AHi);
+    if Cmp(kids[mid], kids[mid + 1]) <= 0 then Exit;
+    for j := ALo to AHi do buf[j] := kids[j];
+    a := ALo;
+    b := mid + 1;
+    for j := ALo to AHi do
+      if a > mid then begin kids[j] := buf[b]; Inc(b); end
+      else if b > AHi then begin kids[j] := buf[a]; Inc(a); end
+      else if Cmp(buf[a], buf[b]) <= 0 then begin kids[j] := buf[a]; Inc(a); end
+      else begin kids[j] := buf[b]; Inc(b); end;
+  end;
+
+  { slot 0 holds the outermost groups, slot g + 1 the children of group g }
+  procedure Lay(ASlot: Integer);
+  var
+    j, m, gg: Integer;
+  begin
+    for j := kidStart[ASlot] to kidStart[ASlot] + kidCount[ASlot] - 1 do
+    begin
+      gg := kids[j];
+      if kidCount[gg + 1] > 0 then
+        Lay(gg + 1)
+      else
+        for m := 0 to High(FGroups[gg].Rows) do
+        begin
+          laid[nRows] := FGroups[gg].Rows[m];
+          Inc(nRows);
+        end;
+    end;
+  end;
+
+begin
+  n := Length(FGroups);
+  depth := Length(FGroupCols);
+  if (n = 0) or (depth = 0) then Exit;
+  sortCol := FGroupSortColumn;
+  SetLength(dirs, depth);
+  for i := 0 to depth - 1 do dirs[i] := GroupLevelDirection(i);
+  { the subtotals as the grid shows them (gagCustom: OnAggregate's AValue). A host that
+    changes the grid from inside OnAggregate leaves the order to be built again. }
+  SetLength(vals, n);
+  gen := FGroupsGen;
+  for g := 0 to n - 1 do
+  begin
+    vals[g] := GroupAggregate(g, sortCol, txt);
+    if (gen <> FGroupsGen) or FOrderChangedWhileBuilding or (Length(FGroups) <> n) then Exit;
+  end;
+  { each group's parent: the last group opened one level up }
+  SetLength(parentOf, n);
+  SetLength(lastAt, depth);
+  SetLength(kidCount, n + 1);
+  for i := 0 to n do kidCount[i] := 0;
+  total := 0;
+  for g := 0 to n - 1 do
+  begin
+    if FGroups[g].Level = 0 then
+    begin
+      p := -1;
+      Inc(total, Length(FGroups[g].Rows));
+    end
+    else
+      p := lastAt[FGroups[g].Level - 1];
+    lastAt[FGroups[g].Level] := g;
+    parentOf[g] := p;
+    Inc(kidCount[p + 1]);
+  end;
+  SetLength(kidStart, n + 1);
+  k := 0;
+  for i := 0 to n do
+  begin
+    kidStart[i] := k;
+    Inc(k, kidCount[i]);
+  end;
+  SetLength(kids, n);
+  SetLength(fill, n + 1);
+  for i := 0 to n do fill[i] := 0;
+  for g := 0 to n - 1 do
+  begin
+    p := parentOf[g] + 1;
+    kids[kidStart[p] + fill[p]] := g;
+    Inc(fill[p]);
+  end;
+  SetLength(buf, n);
+  for i := 0 to n do SortRange(kidStart[i], kidStart[i] + kidCount[i] - 1);
+  SetLength(laid, total);
+  nRows := 0;
+  Lay(0);
+  SetLength(laid, nRows);
+  FOrder := laid;
+  BuildGroups;
+end;
+
+{ ---- #354: group intervals ------------------------------------------------- }
+
+function TTyCustomStringGrid.LevelInterval(ALevel: Integer): TTyGridGroupInterval;
+var
+  c: TTyGridColumn;
+begin
+  Result := giValue;
+  if (ALevel < 0) or (ALevel > High(FGroupCols)) then Exit;
+  c := GridColumn(FGroupCols[ALevel]);
+  if c <> nil then Result := c.GroupInterval;
+end;
+
+function TTyCustomStringGrid.GroupKeysAsked: Boolean;
+var
+  lvl: Integer;
+begin
+  Result := Assigned(FOnGetGroupKey);
+  if Result then Exit;
+  for lvl := 0 to High(FGroupCols) do
+    if LevelInterval(lvl) <> giValue then Exit(True);
+end;
+
+function TTyCustomStringGrid.GroupKeyCaption(AGroupIndex: Integer): string;
+var
+  lvl, first: Integer;
+  iv: TTyGridGroupInterval;
+begin
+  Result := '';
+  if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
+  Result := FGroups[AGroupIndex].Key;
+  lvl := FGroups[AGroupIndex].Level;
+  iv := LevelInterval(lvl);
+  if not (iv in [giYear, giMonth, giDay]) or (Result = '') then Exit;
+  if Length(FGroups[AGroupIndex].Rows) = 0 then Exit;
+  { the group is named by its first row's key (BuildGroups): that row says whose key it is }
+  first := FGroups[AGroupIndex].Rows[0];
+  if (lvl <= High(FGroupKeyByInterval)) and (first >= 0)
+     and (first <= High(FGroupKeyByInterval[lvl])) and FGroupKeyByInterval[lvl][first] then
+    Result := TyGridIntervalCaption(iv, Result);
+end;
+
+{ ---- #355: sticky group rows ---------------------------------------------- }
+
+procedure TTyCustomStringGrid.SetStickyGroupRows(AValue: Boolean);
+begin
+  if FStickyGroupRows = AValue then Exit;
+  FStickyGroupRows := AValue;
+  { the order is built again to keep (or drop) what the pinned rows are worked out from }
+  if Length(FGroupCols) > 0 then InvalidateOrder;
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.GroupAtLevel(APos, ALevel: Integer): Integer;
+begin
+  Result := -1;
+  if (APos < 0) or (APos > High(FPosGroup)) then Exit;
+  Result := FPosGroup[APos];
+  while (Result >= 0) and (Result <= High(FGroups)) and (FGroups[Result].Level > ALevel) do
+    Result := FGroupParent[Result];
+  if (Result < 0) or (Result > High(FGroups)) or (FGroups[Result].Level <> ALevel) then
+    Result := -1;
+end;
+
+function TTyCustomStringGrid.PinnedGroupRows(const M: TTyGridMetrics): TTyGridPinnedRows;
+var
+  body, hr: TRect;
+  y, lvl, pos, g, n, k, depth, hp: Integer;
+  ends: array of Integer;
+begin
+  SetLength(Result, 0);
+  if not FStickyGroupRows then Exit;
+  depth := Length(FGroupCols);
+  { what the order was built with (BuildGroups keeps it while StickyGroupRows is on) }
+  if (depth = 0) or (Length(FPosGroup) <> Length(FOrder)) or (M.RowCount <> Length(FOrder))
+     or (Length(FGroupEndPos) <> Length(FGroups)) then Exit;
+  body := TyGridPaneRect(M, gpBody);
+  if body.Bottom <= body.Top then Exit;
+  SetLength(Result, depth);
+  SetLength(ends, depth);
+  n := 0;
+  y := body.Top;
+  for lvl := 0 to depth - 1 do
+  begin
+    if y >= body.Bottom then Break;
+    pos := TyGridRowAt(y, M);
+    if pos < 0 then Break;
+    { the row under the levels pinned so far, and its group at this level. Past the end of
+      the group pinned one level up the row is a heading or a footer of a level above this
+      one: no group of this level, the probe ends. }
+    g := GroupAtLevel(pos, lvl);
+    if g < 0 then Break;
+    hp := GroupHeadingPos(g);
+    if hp < 0 then Break;
+    if hp < M.FixedRows then Continue;        { a frozen row: on screen already }
+    hr := TyGridRowRect(hp, M);
+    if hr.Top >= y then Break;                { on screen where it would be pinned }
+    Result[n].Pos := hp;
+    Result[n].Group := g;
+    Result[n].Height := hr.Bottom - hr.Top;
+    Result[n].Top := y;
+    Result[n].Pushed := False;
+    ends[n] := TyGridRowRect(FGroupEndPos[g], M).Bottom;
+    Inc(y, Result[n].Height);
+    Inc(n);
+  end;
+  SetLength(Result, n);
+  { the next heading pushes a row up: it never reaches below the end of its group }
+  for k := 0 to n - 1 do
+    if ends[k] - Result[k].Height < Result[k].Top then
+    begin
+      Result[k].Top := ends[k] - Result[k].Height;
+      Result[k].Pushed := True;
+    end;
+end;
+
+function TTyCustomStringGrid.PinnedRowOf(APos: Integer; out ARow: TTyGridPinnedRow): Boolean;
+var
+  pinned: TTyGridPinnedRows;
+  k: Integer;
+begin
+  Result := False;
+  ARow := Default(TTyGridPinnedRow);
+  if not FStickyGroupRows or FPinnedPass or (APos < 0) then Exit;
+  pinned := PinnedGroupRows(GridMetrics);
+  for k := 0 to High(pinned) do
+    if pinned[k].Pos = APos then
+    begin
+      ARow := pinned[k];
+      Exit(True);
+    end;
+end;
+
+function TTyCustomStringGrid.RowPosAt(AY: Integer; const M: TTyGridMetrics): Integer;
+var
+  pinned: TTyGridPinnedRows;
+  body: TRect;
+  k: Integer;
+begin
+  if FStickyGroupRows and not FPinnedPass then
+  begin
+    body := TyGridPaneRect(M, gpBody);
+    if (AY >= body.Top) and (AY < body.Bottom) then
+    begin
+      pinned := PinnedGroupRows(M);
+      { the outer level first: it is drawn last, over an inner one sliding up under it }
+      for k := 0 to High(pinned) do
+        if (AY >= pinned[k].Top) and (AY < pinned[k].Top + pinned[k].Height) then
+          Exit(pinned[k].Pos);
+    end;
+  end;
+  Result := inherited RowPosAt(AY, M);
+end;
+
+{ A row is seen below the headings that would be pinned over it with it right under them: the
+  groups it lies in -- all of a data row's, a footer's group and its ancestors, a heading's
+  ancestors -- except those whose heading is a frozen row. }
+function TTyCustomStringGrid.RowViewTop(APos: Integer; const M: TTyGridMetrics): Integer;
+var
+  g, gi, hp, h: Integer;
+  body, r: TRect;
+begin
+  Result := inherited RowViewTop(APos, M);
+  if not FStickyGroupRows or (Length(FGroupCols) = 0) then Exit;
+  if (APos < 0) or (APos > High(FPosGroup)) or (Length(FGroupParent) <> Length(FGroups)) then
+    Exit;
+  g := FPosGroup[APos];
+  if RowKindAt(APos, gi) = grkGroup then g := FGroupParent[g];
+  while (g >= 0) and (g <= High(FGroups)) do
+  begin
+    hp := GroupHeadingPos(g);
+    if hp >= M.FixedRows then
+    begin
+      r := TyGridRowRect(hp, M);
+      Inc(Result, r.Bottom - r.Top);
+    end;
+    g := FGroupParent[g];
+  end;
+  { a body too short for the headings and the row: as much of the row as there is room for }
+  body := TyGridPaneRect(M, gpBody);
+  r := TyGridRowRect(APos, M);
+  h := r.Bottom - r.Top;
+  if Result > body.Bottom - h then Result := body.Bottom - h;
+end;
+
+function TTyCustomStringGrid.PinnedBandBottom(const M: TTyGridMetrics): Integer;
+var
+  body: TRect;
+begin
+  Result := 0;
+  if not FStickyGroupRows or (Length(FGroupCols) = 0) then Exit;
+  { as tall as the pinned rows can be, one heading per level: the band drawn anew holds the
+    pinned rows of the frame before as well as of this one }
+  body := TyGridPaneRect(M, gpBody);
+  Result := body.Top + Length(FGroupCols) * M.RowH;
+  if Result > body.Bottom then Result := body.Bottom;
+end;
+
+procedure TTyCustomStringGrid.RenderPinnedGroupRows(P: TTyPainter; const M: TTyGridMetrics;
+  const AFrame: TTyStyleSet);
+var
+  pinned: TTyGridPinnedRows;
+  k, i, w, shadow, a, bottom: Integer;
+  band, clip, oldClip, devClip: TRect;
+  M2, savedM: TTyGridMetrics;
+  savedCached: Boolean;
+  line, sc: TBGRAPixel;
+  c: TTyColor;
+begin
+  if not FStickyGroupRows or FPinnedPass then Exit;
+  pinned := PinnedGroupRows(M);
+  if Length(pinned) = 0 then Exit;
+  { the body's rows, across the frozen columns too }
+  band := Rect(0, M.FrozenTop, M.ClientW, M.ClientH - M.FrozenBottom);
+  oldClip := P.Bitmap.ClipRect;
+  savedM := FMetricsCache;
+  savedCached := FMetricsCached;
+  FPinnedPass := True;
+  try
+    { the inner levels first: an outer row lies over an inner one sliding up under it }
+    for k := High(pinned) downto 0 do
+    begin
+      if not IntersectRect(clip, band,
+        Rect(0, pinned[k].Top, M.ClientW, pinned[k].Top + pinned[k].Height)) then Continue;
+      if M.ClipBottom > M.ClipTop then
+      begin
+        { a band of its own being painted (a scroll, a cell): only within it }
+        if clip.Top < M.ClipTop then clip.Top := M.ClipTop;
+        if clip.Bottom > M.ClipBottom then clip.Bottom := M.ClipBottom;
+        if clip.Bottom <= clip.Top then Continue;
+      end;
+      if not IntersectRect(devClip, oldClip, P.Dev(clip)) then Continue;
+      { the metrics of a scroll that puts the heading where it is pinned: everything below
+        draws it there as it draws it anywhere -- the row's look, its mark, its lines, the
+        cursor on it, the frozen columns, RTL }
+      M2 := M;
+      M2.ScrollY := M.ScrollY + (TyGridRowRect(pinned[k].Pos, M).Top - pinned[k].Top);
+      M2.ClipTop := clip.Top;
+      M2.ClipBottom := clip.Bottom;
+      FMetricsCache := M2;
+      FMetricsCached := True;
+      P.Bitmap.ClipRect := devClip;
+      { the frame's ground first: the rows under it must not show through a row that is
+        not opaque }
+      if tpBackground in AFrame.Present then P.FillBackground(clip, AFrame.Background, 0);
+      RenderBackgroundBitmap(P, M2, Rect(0, 0, ClientWidth, ClientHeight));
+      RenderChrome(P, M2);
+      RenderCellBackgrounds(P, M2);
+      RenderCells(P, M2, AFrame);
+      if GridLineStyle <> glsNone then RenderGridLines(P, M2, AFrame);
+      RenderCellBorders(P, M2);
+      RenderFrozenEdges(P, M2);
+    end;
+  finally
+    FPinnedPass := False;
+    P.Bitmap.ClipRect := oldClip;
+    FMetricsCache := savedM;
+    FMetricsCached := savedCached;
+  end;
+
+  { the edge under the pinned rows: the frozen band's (its line, its shadow) }
+  bottom := band.Top;
+  for k := 0 to High(pinned) do
+    if pinned[k].Top + pinned[k].Height > bottom then bottom := pinned[k].Top + pinned[k].Height;
+  if bottom > band.Bottom then bottom := band.Bottom;
+  if bottom <= band.Top then Exit;
+  w := ScaleI(StyleMetric('--grid-frozen-line-width', 1));
+  shadow := ScaleI(StyleMetric('--grid-frozen-shadow-size', 0));
+  if (w <= 0) and (shadow <= 0) then Exit;
+  if not IntersectRect(devClip, oldClip, P.Dev(band)) then Exit;
+  P.Bitmap.ClipRect := devClip;
+  try
+    if shadow > 0 then
+    begin
+      c := StyleColor('--grid-frozen-shadow-color', TyRGBA(0, 0, 0, 40));
+      for i := 0 to shadow - 1 do
+      begin
+        a := TyAlphaOf(c) * (shadow - i) div shadow;
+        sc := TyColorToBGRA(c);
+        sc.alpha := a;
+        P.Bitmap.FillRect(P.Dev(Rect(0, bottom + i, M.ClientW, bottom + i + 1)), sc,
+          dmDrawWithTransparency);
+      end;
+    end;
+    if w > 0 then
+    begin
+      line := TyColorToBGRA(StyleColor('--grid-frozen-line-color', AFrame.BorderColor));
+      PutRule(P, Rect(0, bottom - w, M.ClientW, bottom), True, line, 0, 0, 0);
+    end;
+  finally
+    P.Bitmap.ClipRect := oldClip;
+  end;
 end;
 
 { ---- #345: the grouping panel and the header menu ------------------------- }
@@ -19232,8 +20000,11 @@ var
   depth, lvl, i, n, rc: Integer;
   buf, keyCols, keyRows: array of Integer;
   asked: array of array of string;
-  key: string;
+  key, raw: string;
   dirs: array of TTySortDirection;
+  ivs: array of TTyGridGroupInterval;
+  byIv: array of array of Boolean;
+  isIv: Boolean;
 
   function Cmp(A, B: Integer): Integer;
   var l: Integer;
@@ -19276,6 +20047,7 @@ var
 
 begin
   depth := Length(FGroupCols);
+  SetLength(FGroupKeyByInterval, 0);      { #354 }
   if depth = 0 then
   begin
     SetLength(FGroupKeys, 0);
@@ -19283,7 +20055,8 @@ begin
   end;
   SetLength(dirs, depth);
   for lvl := 0 to depth - 1 do dirs[lvl] := GroupLevelDirection(lvl);
-  if not Assigned(FOnGetGroupKey) then
+  { #354: with an interval on some level the keys are asked for as with OnGetGroupKey }
+  if not GroupKeysAsked then
   begin
     { #289: the rows are sorted by the grouped columns already (EffectiveSortKeys); this
       pass only orders their ties by text, stably, so that each text's rows stand together.
@@ -19309,16 +20082,26 @@ begin
   keyRows := Copy(FOrder, 0, Length(FOrder));
   rc := RowCount;
   SetLength(asked, depth);
+  SetLength(ivs, depth);
+  SetLength(byIv, depth);
+  for lvl := 0 to depth - 1 do ivs[lvl] := LevelInterval(lvl);
   for lvl := 0 to depth - 1 do
   begin
     SetLength(asked[lvl], rc);
+    if ivs[lvl] in [giYear, giMonth, giDay] then SetLength(byIv[lvl], rc);
     for i := 0 to High(keyRows) do
     begin
       n := keyRows[i];
       if (n < 0) or (n >= rc) then Continue;
       key := GetCellText(keyCols[lvl], n);
+      raw := key;
       if Assigned(FOnGetGroupKey) then FOnGetGroupKey(Self, keyCols[lvl], n, key);
+      { #354: the interval's key -- unless the host's OnGetGroupKey changed it, which then
+        has the last word (the handler is asked with the cell's text, as it always was) }
+      isIv := (ivs[lvl] <> giValue) and (key = raw);
+      if isIv then key := TyGridIntervalKey(ivs[lvl], raw);
       asked[lvl][n] := key;
+      if Length(byIv[lvl]) > 0 then byIv[lvl][n] := isIv;
     end;
   end;
   FGroupKeys := asked;
@@ -19329,6 +20112,7 @@ begin
     FOrderChangedWhileBuilding := True;
     Exit;
   end;
+  FGroupKeyByInterval := byIv;
   { #278: each level's keys are ordered the way its column's cells are (number, date) when
     every key reads as that kind -- a host that left them as they were -- and as text
     otherwise (keys of its own making, a month's name). }
@@ -19336,6 +20120,9 @@ begin
   for lvl := 0 to depth - 1 do
   begin
     FGroupKeyKinds[lvl] := SortKindOf(keyCols[lvl]);
+    { #354: an interval's keys (a letter, 'yyyy-mm') are ordered as text -- the way the dates
+      they stand for are }
+    if ivs[lvl] <> giValue then FGroupKeyKinds[lvl] := gskText;
     if FGroupKeyKinds[lvl] in [gskNumber, gskDate] then
       for i := 0 to High(keyRows) do
       begin
@@ -19345,7 +20132,7 @@ begin
         if key = '' then Continue;
         if ((FGroupKeyKinds[lvl] = gskNumber) and IsNan(StrToFloatDef(key, NaN)))
            or ((FGroupKeyKinds[lvl] = gskDate)
-               and (StrToDateTimeDef(key, NoDateSentinel) = NoDateSentinel)) then
+               and (TyGridDateOf(key) = NoDateSentinel)) then
         begin
           FGroupKeyKinds[lvl] := gskText;
           Break;
@@ -19444,8 +20231,9 @@ end;
 procedure TTyCustomStringGrid.AggregatesChanged;
 begin
   InvalidateAggregates;
-  { Whether there are footer rows at all depends on there being an aggregate. }
-  if (FGroupFooters <> gfNone) and (Length(FGroupCols) > 0) then
+  { Whether there are footer rows at all depends on there being an aggregate. #353: and the
+    order of the groups on the aggregate of GroupSortColumn. }
+  if ((FGroupFooters <> gfNone) or (FGroupSortColumn >= 0)) and (Length(FGroupCols) > 0) then
   begin
     InvalidateOrder;
     UpdateScrollBars;
@@ -19622,6 +20410,7 @@ procedure TTyCustomStringGrid.FocusGroupRow(AGroupIndex: Integer);
 var
   isNew: Boolean;
   pos: Integer;
+  pinned: TTyGridPinnedRow;
 begin
   EnsureOrder;
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
@@ -19636,7 +20425,11 @@ begin
   SetLength(FSelRects, 0);
   AnchorSelection;
   pos := GroupHeadingPos(AGroupIndex);
-  if (pos >= 0) and not FSuppressScrollIntoView then ScrollPosIntoView(pos);
+  { #355: a heading pinned in its place is on screen -- not scrolled to; one the next heading
+    has pushed up (under an outer one) is }
+  if (pos >= 0) and not FSuppressScrollIntoView
+     and not (PinnedRowOf(pos, pinned) and not pinned.Pushed) then
+    ScrollPosIntoView(pos);
   Invalidate;
   if isNew then FocusedGroupChanged;
 end;
@@ -19788,6 +20581,7 @@ begin
   M := GridMetrics;
   body := TyGridPaneRect(M, gpBody);
   r := TyGridRowRect(APos, M);
+  body.Top := RowViewTop(APos, M);        { #355: below the pinned group rows }
   if r.Top < body.Top then
     SetScrollY(FScrollY - (body.Top - r.Top))
   else if r.Bottom > body.Bottom then
@@ -19971,9 +20765,14 @@ function TTyCustomStringGrid.GroupToggleRect(APos: Integer): TRect;
 var
   r: TRect;
   box, cy, ind, gi: Integer;
+  pinned: TTyGridPinnedRow;
 begin
   Result := Rect(0, 0, 0, 0);
-  r := TyGridRowRect(APos, GridMetrics);
+  { #355: a pinned heading's mark is on its pinned row }
+  if PinnedRowOf(APos, pinned) then
+    r := Rect(0, pinned.Top, GridMetrics.ClientW, pinned.Top + pinned.Height)
+  else
+    r := TyGridRowRect(APos, GridMetrics);
   if r.Bottom <= r.Top then Exit;
   box := ScaleI(12);
   cy := (r.Top + r.Bottom) div 2;
@@ -21764,12 +22563,51 @@ begin
 end;
 
 
+{ #356: a heading's line is its caption in the first column written -- with the subtotal of
+  that column in brackets after it, where the heading row shows subtotals, as the grid puts a
+  subtotal its caption covers (unless a GroupRowFormat that writes the subtotals has it
+  already) -- and the other subtotals its row shows under their columns. A footer's line is
+  its subtotals under their columns. }
+function TTyCustomStringGrid.GroupLineCells(APos: Integer; const ACols: array of Integer;
+  out ACells: TStringArray): Boolean;
+var
+  kind: TTyGridRowKind;
+  g, i: Integer;
+  shows: Boolean;
+  base, sub: string;
+  gen: Cardinal;
+begin
+  Result := False;
+  SetLength(ACells, Length(ACols));
+  if not FExportGroupRows then Exit;
+  kind := RowKindAt(APos, g);
+  if kind = grkData then Exit;
+  Result := True;
+  gen := FGroupsGen;
+  shows := (kind = grkGroupFooter) or GroupRowShowsSubtotals(g);
+  for i := 0 to High(ACols) do
+  begin
+    if shows then ACells[i] := GroupFooterText(g, ACols[i]);
+    if gen <> FGroupsGen then Exit;      { a host regrouped: the index is stale }
+  end;
+  if (kind <> grkGroup) or (Length(ACols) = 0) then Exit;
+  base := GroupBaseCaption(g);
+  sub := ACells[0];
+  if (sub <> '') and (not FormatUsesArgument(FGroupRowFormat, 3) or (Pos(sub, base) = 0)) then
+    base := base + ' (' + sub + ')';
+  ACells[0] := base;
+end;
+
 function TTyCustomStringGrid.SaveToHTMLText: string;
 var
   sb: TStringList;
   pos, cIdx, dataRow: Integer;
   line: string;
+  lineCols: array of Integer;
+  lineTexts: TStringArray;
 begin
+  SetLength(lineCols, Header.Columns.Count);
+  for cIdx := 0 to High(lineCols) do lineCols[cIdx] := cIdx;
   sb := TStringList.Create;
   try
     sb.Add('<table border="1" cellspacing="0" cellpadding="4">');
@@ -21782,7 +22620,18 @@ begin
     for pos := 0 to DisplayRowCount - 1 do
     begin
       dataRow := DisplayToData(pos);
-      if dataRow < 0 then Continue;             { 分组行不导出 }
+      if dataRow < 0 then
+      begin
+        { 分组行不导出 -- #356: unless ExportGroupRows asks for them }
+        if GroupLineCells(pos, lineCols, lineTexts) then
+        begin
+          line := '<tr>';
+          for cIdx := 0 to High(lineTexts) do
+            line := line + '<td>' + TyHtmlEscape(lineTexts[cIdx]) + '</td>';
+          sb.Add(line + '</tr>');
+        end;
+        Continue;
+      end;
       line := '<tr>';
       for cIdx := 0 to Header.Columns.Count - 1 do
         line := line + '<td>' + TyHtmlEscape(GetCellText(cIdx, dataRow)) + '</td>';
@@ -21830,10 +22679,12 @@ end;
 function TTyCustomStringGrid.SelectionAsText: string;
 var
   sel: TRect;
-  pos, p, dataRow: Integer;
+  pos, p, dataRow, n: Integer;
   sb: TStringList;
   line: string;
   first: Boolean;
+  lineCols: array of Integer;
+  lineTexts: TStringArray;
 begin
   { **用** ActiveSelectionRect,不自己再算一遍 Min/Max ——
     从前这里有第二份同样的算式,而"锚点被筛掉时返回 -1"那个坑只在那一份里修了:
@@ -21841,6 +22692,17 @@ begin
     剪贴板里却是从表顶一路到光标的所有行,还多一行空的。
     粘回去会覆盖用户从没选过的行。 }
   sel := ClipboardRect;               { 显示序空间,-1 已在那里处理过 }
+  { #356: the columns copied, in their order on screen -- a group row's line has one text
+    for each }
+  SetLength(lineCols, 0);
+  n := 0;
+  for p := sel.Left to sel.Right do
+  begin
+    if IsHiddenColumn(ColumnAtPlace(p)) then Continue;
+    SetLength(lineCols, n + 1);
+    lineCols[n] := ColumnAtPlace(p);
+    Inc(n);
+  end;
 
   sb := TStringList.Create;
   try
@@ -21849,7 +22711,12 @@ begin
     for pos := sel.Top to sel.Bottom do
     begin
       dataRow := DisplayToData(pos);
-      if dataRow < 0 then Continue;   { 分组行不是数据,别导成一行空格子 }
+      if dataRow < 0 then
+      begin
+        { 分组行不是数据,别导成一行空格子 -- #356: unless ExportGroupRows asks for its line }
+        if GroupLineCells(pos, lineCols, lineTexts) then sb.Add(string.Join(#9, lineTexts));
+        Continue;
+      end;
       line := '';
       first := True;
       for p := sel.Left to sel.Right do
@@ -22046,9 +22913,11 @@ function TTyCustomStringGrid.SaveToCSVText(ADelimiter: Char;
   AWriteTitles, AVisibleColumnsOnly: Boolean): string;
 var
   sb: TStringList;
-  pos, cIdx, dataRow, lastPos, lastCol: Integer;
+  pos, cIdx, dataRow, lastPos, lastCol, n: Integer;
   line: string;
   firstCol: Boolean;
+  lineCols: array of Integer;
+  lineTexts: TStringArray;
 
   { 这一列要不要导。AVisibleColumnsOnly 关着时一律导(既有行为)。 }
   function Wanted(AIdx: Integer): Boolean;
@@ -22069,6 +22938,17 @@ begin
   if ARowCount < 0 then lastPos := DisplayRowCount - 1
   else lastPos := AFromRow + ARowCount - 1;
   if lastPos > DisplayRowCount - 1 then lastPos := DisplayRowCount - 1;
+
+  { #356: the columns written -- a group row's line has one text for each }
+  SetLength(lineCols, 0);
+  n := 0;
+  for cIdx := AFromCol to lastCol do
+  begin
+    if not Wanted(cIdx) then Continue;
+    SetLength(lineCols, n + 1);
+    lineCols[n] := cIdx;
+    Inc(n);
+  end;
 
   sb := TStringList.Create;
   try
@@ -22093,8 +22973,22 @@ begin
     begin
       dataRow := DisplayToData(pos);
       { 分组行不导出 —— 与 HTML 导出同一条规矩。不跳的话每个组标题都变成
-        一条全空的记录(`,,,`),导回来或用 Excel 打开就是凭空多出的空行。 }
-      if dataRow < 0 then Continue;
+        一条全空的记录(`,,,`),导回来或用 Excel 打开就是凭空多出的空行。
+        #356: ExportGroupRows asks for them -- a heading's caption, the subtotals. }
+      if dataRow < 0 then
+      begin
+        if GroupLineCells(pos, lineCols, lineTexts) then
+        begin
+          line := '';
+          for cIdx := 0 to High(lineTexts) do
+          begin
+            if cIdx > 0 then line := line + ADelimiter;
+            line := line + TyCsvQuote(lineTexts[cIdx], ADelimiter);
+          end;
+          sb.Add(line);
+        end;
+        Continue;
+      end;
       line := '';
       firstCol := True;
       for cIdx := AFromCol to lastCol do
@@ -22698,8 +23592,9 @@ begin
   SetLength(Result, 0);
   { #278: with OnGetGroupKey the groups are ordered by their keys afterwards
     (OrderByGroupKeys, a stable sort), so here only the user's keys -- the grouped columns
-    among them, which then order the rows inside a group by their real value. }
-  if Assigned(FOnGetGroupKey) and (Length(FGroupCols) > 0) then
+    among them, which then order the rows inside a group by their real value. #354: so with
+    an interval on some level. }
+  if (Length(FGroupCols) > 0) and GroupKeysAsked then
   begin
     for i := 0 to High(FSortKeys) do
     begin
@@ -24197,20 +25092,27 @@ var
     PutRule(P, Rect(ring.Right - w, ring.Top + w, ring.Right, ring.Bottom - w), False, c, onPx, offPx, ring.Top);
   end;
 
+  procedure FocusRing;
+  begin
+    { #197: the cursor's own ring, for the modes that have no frame of their own to show it by. }
+    w := ScaleI(StyleMetric('--grid-focus-ring-width', 0));
+    if (w <= 0) or not FShowFocusCell or (FCol < 0) or (FRow < 0) then Exit;
+    if FGroupFocused then Exit;     { #346: the group row shows the cursor itself }
+    if (FCol >= Header.Columns.Count) or not (Focused or not FHideSelectionWhenInactive) then Exit;
+    ring := CellVisibleRect(FCol, FRow);
+    if IsRectEmpty(ring) then Exit;
+    c := TyColorToBGRA(StyleColor('--grid-focus-ring-color', AFrame.BorderColor));
+    TyParseLineDash(StyleToken('--grid-focus-ring-style', 'solid'), onPx, offPx);
+    onPx := ScaleI(onPx);
+    offPx := ScaleI(offPx);
+    DrawInPane(P, CellPane(FCol, DataToDisplay(FRow)), M, @DrawRing);
+  end;
+
 begin
   RenderSelectionFrame(P, M, AFrame);
-  { #197: the cursor's own ring, for the modes that have no frame of their own to show it by. }
-  w := ScaleI(StyleMetric('--grid-focus-ring-width', 0));
-  if (w <= 0) or not FShowFocusCell or (FCol < 0) or (FRow < 0) then Exit;
-  if FGroupFocused then Exit;     { #346: the group row shows the cursor itself }
-  if (FCol >= Header.Columns.Count) or not (Focused or not FHideSelectionWhenInactive) then Exit;
-  ring := CellVisibleRect(FCol, FRow);
-  if IsRectEmpty(ring) then Exit;
-  c := TyColorToBGRA(StyleColor('--grid-focus-ring-color', AFrame.BorderColor));
-  TyParseLineDash(StyleToken('--grid-focus-ring-style', 'solid'), onPx, offPx);
-  onPx := ScaleI(onPx);
-  offPx := ScaleI(offPx);
-  DrawInPane(P, CellPane(FCol, DataToDisplay(FRow)), M, @DrawRing);
+  FocusRing;
+  { #355: the pinned group rows lie over everything the rows have drawn }
+  RenderPinnedGroupRows(P, M, AFrame);
 end;
 
 procedure TTyCustomStringGrid.RenderCells(P: TTyPainter; const M: TTyGridMetrics;

@@ -691,6 +691,10 @@ msgstr ""
 msgid "(blank)"
 msgstr ""
 
+#: tycontrols.strconsts.rsgridgroupmonth
+msgid "mmmm yyyy"
+msgstr ""
+
 #: tycontrols.strconsts.rsgridgrouppanelhint
 msgid "Drag a column header here to group by that column"
 msgstr ""
@@ -698,6 +702,10 @@ msgstr ""
 #: tycontrols.strconsts.rsgridgrouprow
 #, object-pascal-format
 msgid "%s  (%d)"
+msgstr ""
+
+#: tycontrols.strconsts.rsgridgroupyear
+msgid "yyyy"
 msgstr ""
 
 #: tycontrols.strconsts.rsgridmaxprefix

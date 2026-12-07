@@ -959,6 +959,14 @@ msgstr "全部展开"
 msgid "Collapse all groups"
 msgstr "全部折叠"
 
+#: tycontrols.strconsts.rsgridgroupyear
+msgid "yyyy"
+msgstr "yyyy年"
+
+#: tycontrols.strconsts.rsgridgroupmonth
+msgid "mmmm yyyy"
+msgstr "yyyy年m月"
+
 #: tycontrols.strconsts.rsterminalmenuclear
 msgctxt "tycontrols.strconsts.rsterminalmenuclear"
 msgid "Clear"
