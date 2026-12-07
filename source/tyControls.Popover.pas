@@ -1165,6 +1165,9 @@ begin
   FOrigBounds := FContent.BoundsRect;
   FOrigVisible := FContent.Visible;
   FAdopted := True;
+  // #381: watched while the content is away from it, so a parent freed in the meantime is let
+  // go of (Notification) instead of being handed the content back.
+  if FOrigParent <> nil then FOrigParent.FreeNotification(Self);
   held := HoldLayout(FOrigParent);
   try
     FContent.Align := alNone;   // the frame's content rect places it, not an align rule
@@ -1184,9 +1187,13 @@ var
 begin
   if not FAdopted then Exit;
   FAdopted := False;   // clear FIRST: SetParent can re-enter through alignment
+  { #381: nil if the parent was freed meanwhile (Notification): the content is then left
+    unparented. No longer watched -- unless it is the Target too, which shares the watch. }
+  home := FOrigParent;
+  FOrigParent := nil;
+  if (home <> nil) and (home <> FTarget) then home.RemoveFreeNotification(Self);
   c := FContent;
   if c = nil then Exit;
-  home := FOrigParent;
   held := HoldLayout(home);
   try
     { #380: hidden FIRST, and its own visibility given back LAST. Moved back while it still
@@ -1559,7 +1566,9 @@ end;
 procedure TTyPopover.SetTarget(AValue: TControl);
 begin
   if FTarget = AValue then Exit;
-  if FTarget <> nil then FTarget.RemoveFreeNotification(Self);
+  // #381: a Target that is also the borrowed content's parent keeps its watch for that.
+  if (FTarget <> nil) and not (FAdopted and (FTarget = FOrigParent)) then
+    FTarget.RemoveFreeNotification(Self);
   FTarget := AValue;
   if FTarget <> nil then FTarget.FreeNotification(Self);
 end;
@@ -1620,6 +1629,11 @@ procedure TTyPopover.Notification(AComponent: TComponent; Operation: TOperation)
 begin
   inherited Notification(AComponent, Operation);
   if Operation <> opRemove then Exit;
+  { #381: the borrowed content's own parent, freed while the popup has the content. It is let
+    go of, and the content is left unparented when it goes back: what LCL leaves of a freed
+    control's children (it never frees them; their owner does). On its own, not in the chain
+    below: the parent can be the Target as well. }
+  if AComponent = FOrigParent then FOrigParent := nil;
   if AComponent = FController then
     FController := nil          // fall back to TyDefaultController rather than dangle
   else if AComponent = FTarget then

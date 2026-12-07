@@ -94,6 +94,8 @@ type
     procedure TestShowWithoutTargetIsInert;
     procedure TestDesignTimeShowIsInert;
     procedure TestFreeingContentTakesThePopoverDown;
+    procedure TestHideAfterTheContentsParentIsFreedLeavesItUnparented;
+    procedure TestAParentThatIsAlsoTheTargetStaysWatched;
     procedure TestFreeingControllerFallsBackToTheDefault;
     procedure TestTitleInkFallsBackToTheBodyInk;
     procedure TestTitleInkUsesItsOwnTypeKey;
@@ -1313,6 +1315,82 @@ begin
     FreeAndNil(FPanel);
     AssertNull('the reference is dropped, not dangled', P.Content);
     AssertFalse('and the popup came down', P.Showing);
+  finally
+    P.Free;
+  end;
+end;
+
+{ #381's set-up: a content on a parent of its own (Host, owned by nobody, so the test can free
+  it), with the content owned by the form so it outlives that parent. }
+procedure NewHostedContent(AForm: TForm; out AHost, AContent: TWinControl);
+begin
+  AHost := TWinControl.Create(nil);
+  AHost.Parent := AForm;
+  AHost.SetBounds(0, 0, 300, 200);
+  AContent := TWinControl.Create(AForm);
+  AContent.Parent := AHost;
+  AContent.SetBounds(CPanelL, CPanelT, CContentW, CContentH);
+  AContent.Visible := False;
+end;
+
+procedure TTyPopoverComponentTest.TestHideAfterTheContentsParentIsFreedLeavesItUnparented;
+var
+  P: TPopAccess;
+  host, W: TWinControl;
+begin
+  // #381. The content's own parent is freed while the popup has the content. Hide used to
+  // hand the content back to it -- to freed memory. It is let go of instead, and the content
+  // is left unparented: what LCL leaves of a freed control's children (it never frees them;
+  // their owner does), with its own bounds, align and visibility given back.
+  FCtl.LoadThemeCss(ThemeCss);
+  NewHostedContent(FForm, host, W);
+  P := TPopAccess.Create(nil);
+  try
+    P.Controller := FCtl;
+    P.Content := W;
+    P.BeginShowing(Rect(100, 100, 180, 124), Rect(CWorkL, CWorkT, CWorkR, CWorkB), 96);
+    AssertTrue('in the popup', W.Parent <> host);
+    BeginPoison;   // a hand-back to the freed parent faults every time
+    try
+      host.Free;
+      P.Hide;
+    finally
+      EndPoison;
+    end;
+    AssertFalse('down', P.Showing);
+    AssertNull('left unparented', W.Parent);
+    AssertEquals('its own left', CPanelL, W.Left);
+    AssertEquals('its own top', CPanelT, W.Top);
+    AssertFalse('and hidden, as it was', W.Visible);
+  finally
+    P.Free;
+  end;
+end;
+
+procedure TTyPopoverComponentTest.TestAParentThatIsAlsoTheTargetStaysWatched;
+var
+  P: TPopAccess;
+  host, W: TWinControl;
+begin
+  // #381. The content's parent can be the Target too, and then the two share one watch:
+  // letting go of the Target while the popup is up must leave the parent watched.
+  FCtl.LoadThemeCss(ThemeCss);
+  NewHostedContent(FForm, host, W);
+  P := TPopAccess.Create(nil);
+  try
+    P.Controller := FCtl;
+    P.Content := W;
+    P.Target := host;
+    P.BeginShowing(Rect(100, 100, 180, 124), Rect(CWorkL, CWorkT, CWorkR, CWorkB), 96);
+    P.Target := nil;
+    BeginPoison;
+    try
+      host.Free;
+      P.Hide;
+    finally
+      EndPoison;
+    end;
+    AssertNull('left unparented, not handed to the freed parent', W.Parent);
   finally
     P.Free;
   end;
