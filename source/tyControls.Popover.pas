@@ -2553,6 +2553,7 @@ begin
     // whose content just died has nothing left to show.
     FAdopted := False;
     FContent := nil;
+    FOrigParent := nil;   // #381: nothing goes back to it now
     Hide;
   end;
 end;
