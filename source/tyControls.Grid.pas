@@ -1751,6 +1751,11 @@ type
     { 这一行折起来没有。基类没有折叠状态,恒 False;TTyStringGrid 改写。
       绘制在 TTyDrawGrid 这一层,而状态在派生类 —— 靠它把两边接起来。 }
     function  NodeCollapsedOf(ARow: Integer): Boolean; virtual;
+    { #359. The tree column is drawn, hit and keyed as a tree: a tree column is set and,
+      in TTyStringGrid, the grid is not grouped -- while it is, grouping wins and the tree
+      column is a plain column (no indent, mark or lines; a click or a tree key acts on no
+      node). The base grid has no grouping. }
+    function  TreeInForce: Boolean; virtual;
     procedure SetTreeColumn(AValue: Integer);
     procedure SetTreeIndent(AValue: Integer);
     procedure SetOnGetNodeLevel(AValue: TTyGridNodeLevelEvent);
@@ -2974,7 +2979,8 @@ type
     { #352. The start state of every node nobody has expanded or collapsed: collapsed from
       level TreeExpandedLevels down (never a root --grid-tree-root: 0 keeps open), expanded
       above it. Once per build of the tree index, before the order is built and before a
-      node's state is asked; no event, no undo -- a node starts so. }
+      node's state is asked; no event, no undo -- a node starts so. #359: not while the grid
+      is grouped, nor while a form is read (whether it is grouped is not known yet). }
     procedure ApplyTreeStart;
     { a node's collapsed flag as it is stored, without ApplyTreeStart first }
     function  TreeFlag(ARow: Integer): Boolean;
@@ -3549,6 +3555,8 @@ type
     function  TreeKeyText(ARow: Integer; AParent: Boolean): string; override;
     { #352: every node starts again as TreeExpandedLevels says }
     procedure TreeStartOver; override;
+    { #359: a tree column and no grouping (TreeOrderApplies) }
+    function  TreeInForce: Boolean; override;
     procedure HandleAttrChanging(const AKey: string);
     function  SnapshotAttr(const AKey: string): TTyGridAttrSnapshot;
     procedure RestoreAttr(const AKey: string; const ASnap: TTyGridAttrSnapshot);
@@ -9982,6 +9990,11 @@ begin
   Result := False;
 end;
 
+function TTyCustomGrid.TreeInForce: Boolean;
+begin
+  Result := FTreeColumn >= 0;
+end;
+
 procedure TTyCustomGrid.DropTreeIndex;
 begin
   FTreeIdxValid := False;
@@ -10279,7 +10292,8 @@ end;
 function TTyCustomGrid.TreeContentLeft(ACol, ARow: Integer): Integer;
 begin
   Result := 0;
-  if (FTreeColumn < 0) or (ACol <> FTreeColumn) then Exit;
+  { #359: a grouped string grid's tree column is a plain column -- no indent }
+  if not TreeInForce or (ACol <> FTreeColumn) then Exit;
   { 每一级缩进一格,再给三角留出一格宽 —— 有没有孩子都留,
     否则同级的兄弟会因为"有没有孩子"而左右错开。
     #280: under --grid-tree-root: 0 every level one step less -- a root none at all. }
@@ -10462,7 +10476,8 @@ var
   ind, sz, cx, cy, slot: Integer;
 begin
   Result := Rect(0, 0, 0, 0);
-  if FTreeColumn < 0 then Exit;
+  { #359: no mark on a grouped grid's tree column, and so none to click }
+  if not TreeInForce then Exit;
   { #347: --grid-tree-buttons: 0 -- no mark is drawn, and none is there to click }
   if not TreeButtonsShown then Exit;
   if not NodeHasChildren(ARow) then Exit;      { 没孩子就没有三角可点 }
@@ -11305,7 +11320,7 @@ begin
       if not ShouldDrawCellText(colIdx, dataRow) then Continue;
 
       { #280: the tree lines, under the text -- on an empty cell too, or they would break }
-      isTree := (FTreeColumn >= 0) and (colIdx = FTreeColumn);
+      isTree := (colIdx = FTreeColumn) and TreeInForce;          { #359 }
       if isTree then
       begin
         DrawTreeLines(P, dataRow, AFrame);
@@ -13712,7 +13727,9 @@ begin
   FBuildingOrder := True;
   FOrderChangedWhileBuilding := False;
   try
-  ApplyTreeStart;           { #352: the nodes' start states, before the order is built from them }
+  { #352: the nodes' start states, before the order is built from them. #359: none while
+    the grid is grouped. }
+  ApplyTreeStart;
   SetLength(FOrder, RowCount);
   SetLength(FRank, RowCount);
   for i := 0 to RowCount - 1 do FRank[i] := -1;   { 默认"不显示" }
@@ -13726,10 +13743,10 @@ begin
   begin
   n := 0;
   for i := 0 to RowCount - 1 do
-    { 折叠只是**多一条准入判断** —— 复用现成的行序间接层,
-      不给树另建一套显示序。 }
-    if RowPassesFilter(i)
-       and (FTreeOrderIgnoresCollapse or not RowCollapsedByTree(i)) then
+    { #359: no node hides a row here. This is a grid without a tree column, or a grouped
+      one, and while a grid is grouped grouping wins: its tree column is a plain column,
+      its groups, their counts and subtotals hold every row the filter lets through. }
+    if RowPassesFilter(i) then
     begin
       FOrder[n] := i;
       Inc(n);
@@ -13941,6 +13958,13 @@ function TTyCustomStringGrid.TreeOrderApplies: Boolean;
 begin
   { A grouped grid keeps the order it has always had: grouping wins. }
   Result := (TreeColumn >= 0) and (GetGroupCol < 0);
+end;
+
+function TTyCustomStringGrid.TreeInForce: Boolean;
+begin
+  { #359: while the grid is grouped its tree column is a plain column. The nodes keep their
+    states meanwhile, and the tree comes back with them when it is ungrouped. }
+  Result := TreeOrderApplies;
 end;
 
 procedure TTyCustomStringGrid.BuildTreeOrder(const AKeys: TTyGridSortKeys);
@@ -14295,6 +14319,10 @@ var
 begin
   if (FTreeExpandedLevels < 0) or (TreeColumn < 0) or FTreeStarting
      or FTreeIdxBuilding then Exit;
+  { #359: a grouped grid's tree column is a plain column -- no node starts any way until it
+    is a tree again, and then the nodes start as the index is then. While a form is read the
+    columns' grouping is not taken in yet (Loaded), so nothing starts either. }
+  if (csLoading in ComponentState) or not TreeOrderApplies then Exit;
   EnsureTreeIndex;
   if FTreeStartFor = FTreeIdxGen + 1 then Exit;
   FTreeStarting := True;
@@ -14410,10 +14438,12 @@ var
   p: Integer;
 begin
   Result := False;
+  { #359: while the grid is grouped its tree column is a plain column: no node hides a row }
+  if not TreeOrderApplies then Exit;
   { #348: row 0 is a root only when the rows are in tree order -- in a tree from the data it
     may be anyone's child }
   if FTreeExpandedLevels >= 0 then ApplyTreeStart;    { #352: before the count says "none" }
-  if (TreeColumn < 0) or (FTreeCollapsedCount = 0) or (ARow < 0) then Exit;
+  if (FTreeCollapsedCount = 0) or (ARow < 0) then Exit;
   { 只要祖先链上有任何一个是折叠的,这一行就不显示。#271: the chain comes from the tree
     index, not from an upward scan asking the host about every row above. }
   p := NodeParent(ARow);
@@ -14571,7 +14601,8 @@ begin
   if DataToDisplay(ARow) >= 0 then Exit;        { shown already }
   if not RowPassesFilter(ARow) then Exit;       { the user asked not to see it }
 
-  if TreeColumn >= 0 then
+  { #359: no node hides a row of a grouped grid -- its nodes are left as they are }
+  if TreeInForce then
   begin
     { outermost first, so that a host that fills a node as it opens has filled the parent
       before it is asked about the child }
@@ -14735,7 +14766,8 @@ var
   alt, pad: Boolean;
 begin
   Result := False;
-  if (TreeColumn < 0) or FEditing then Exit;
+  { #359: a grouped grid's tree column is a plain column -- its keys are not the tree's }
+  if not TreeInForce or FEditing then Exit;
   alt := (Shift * [ssAlt, ssCtrl, ssShift] = [ssAlt]) and (Key in [VK_LEFT, VK_RIGHT]);
   pad := (Shift * [ssAlt, ssCtrl] = []) and (Key in [VK_ADD, VK_SUBTRACT, VK_MULTIPLY]);
   if not (alt or pad) then Exit;
@@ -14801,7 +14833,7 @@ var
   dr: Integer;
 begin
   Result := False;
-  if (TreeColumn < 0) or FPressOnToggle then Exit;     { the presses on the mark toggled it }
+  if not TreeInForce or FPressOnToggle then Exit;      { the presses on the mark toggled it }
   if (FLastDownHit.Part <> ghpCell) or (FLastDownHit.Col <> TreeColumn) then Exit;
   dr := FLastDownHit.Row;
   if (dr < 0) or (dr >= RowCount) or not NodeHasChildren(dr) then Exit;
@@ -19747,8 +19779,8 @@ end;
   a collapsed group or tree node hides it or not -- the band totals the table, not the
   screen. In display order where one is at hand: the order itself when nothing is
   collapsed, the groups' rows one after the other when only groups are, the order a tree
-  would have with every node open; data order when a collapsed node hides rows of a flat or
-  grouped grid. }
+  would have with every node open; data order when it is asked while the order is built.
+  #359: a grouped grid's nodes hide nothing, so its collapsed nodes count for nothing here. }
 function TTyCustomStringGrid.FooterBandRows: TTyIntArray;
 var
   i, j, n: Integer;
@@ -19772,7 +19804,8 @@ begin
   if FBandRowsValid then Exit(FBandRows);
   SetLength(Result, 0);
   n := 0;
-  if (TreeColumn >= 0) and (FTreeCollapsedCount > 0) then
+  { #359: a grouped grid's collapsed nodes hide nothing -- its band is a grouped grid's }
+  if TreeInForce and (FTreeCollapsedCount > 0) then
   begin
     if TreeOrderApplies and not FBuildingOrder then
     begin

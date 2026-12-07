@@ -27,6 +27,14 @@ type
     function LineColour: TBGRAPixel;
   end;
 
+  { review: a root to read form fragments into }
+  TTree2HostForm = class(TForm)
+  published
+    Grid: TTree2Grid;
+    { the four-level tree's levels, as a form's own method can give them }
+    procedure LevelOfRow(Sender: TObject; ARow: Integer; var ALevel: Integer);
+  end;
+
   { The tree view's look as it works it out, and its picture. }
   TTv2Access = class(TTyTreeView)
   public
@@ -65,6 +73,19 @@ type
     function  IsDeclared(const AName: string): Boolean;
     function  IsRed(ABmp: TBGRABitmap; X, Y: Integer): Boolean;
     function  InkIn(ABmp: TBGRABitmap; const R: TRect): Integer;
+  private
+    { review }
+    FExpanding: string;           { the rows OnNodeExpanding was asked about; the band's rows }
+    procedure NoteBandRows(Sender: TObject; ACol, AGroupIndex: Integer;
+      const ARows: array of Integer; var AValue: Double; var AText: string);
+    { the four-level tree under TreeExpandedLevels AN, grouped by column 2 ('x' for A's rows
+      0..7, 'y' for B's 8 and 9) before the tree column is set when AGroupFirst, after it
+      otherwise }
+    procedure MakeGroupedFour(AN: Integer; AGroupFirst: Boolean);
+    { the data rows shown, comma separated, a group row as 'g' }
+    function  ShownWithGroups: string;
+    { a form fragment read into a new TTree2HostForm; its grid gets the fixture's look }
+    function  ReadFragment(const AText: string): TTree2HostForm;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -117,6 +138,13 @@ type
     procedure TestSettingTheLevelsOnAShownTreeAppliesThem;
     procedure TestANodeCodeDecidedKeepsItsState;
     procedure TestTheQuestionsThatCountTheCollapsedAskTheStartFirst;
+    { review of batch 2: grouping and a tree column at once (#359) }
+    procedure TestAGroupedGridHidesNoRowUnderACollapsedNode;
+    procedure TestAGroupedTreeColumnIsDrawnAndHitAsAPlainColumn;
+    procedure TestAGroupedGridLeavesTheNodesToTheGroups;
+    procedure TestUngroupingBringsTheTreeBackAsItWas;
+    procedure TestAGroupedTreeLoadsTheSameWhateverTheOrder;
+    procedure TestAGroupedTreesBandTakesItsRowsAsTheGroupsShowThem;
   end;
 
 implementation
@@ -1614,6 +1642,289 @@ begin
   AssertFalse('A1a1 started collapsed, and ExpandAllNodes opened it', FG.NodeCollapsed(3));
 end;
 
+{ ---- review of batch 2 ---- }
+
+procedure TTree2HostForm.LevelOfRow(Sender: TObject; ARow: Integer; var ALevel: Integer);
+begin
+  if (ARow >= 0) and (ARow <= High(FOURLV)) then ALevel := FOURLV[ARow];
+end;
+
+procedure TTyGridTree2Test.NoteBandRows(Sender: TObject; ACol, AGroupIndex: Integer;
+  const ARows: array of Integer; var AValue: Double; var AText: string);
+var i: Integer;
+begin
+  if AGroupIndex >= 0 then Exit;            { the band's only }
+  FExpanding := '';
+  for i := 0 to High(ARows) do
+  begin
+    if FExpanding <> '' then FExpanding := FExpanding + ',';
+    FExpanding := FExpanding + IntToStr(ARows[i]);
+  end;
+  AValue := Length(ARows);
+end;
+
+procedure TTyGridTree2Test.MakeGroupedFour(AN: Integer; AGroupFirst: Boolean);
+var
+  i: Integer;
+  c: TTyColumn;
+begin
+  FG := TTree2Grid.Create(FForm);
+  FG.Parent := FForm;
+  FG.Controller := FCtl;
+  FG.Font.PixelsPerInch := 96;
+  FG.DoubleBuffered := False;
+  FG.SetBounds(0, 0, 400, 300);
+  for i := 0 to 3 do
+  begin
+    c := FG.Header.Columns.Add as TTyColumn;
+    c.Width := 80;
+  end;
+  FG.Header.Options := FG.Header.Options - [hoVisible];
+  FG.DefaultRowHeight := 20;
+  FG.TreeExpandedLevels := AN;
+  FG.RowCount := Length(FOURLV);
+  for i := 0 to High(FOURLV) do
+  begin
+    FG.Cells[0, i] := FOURKEY[i];
+    FG.Cells[1, i] := IntToStr(FOURLV[i]);
+    if i < 8 then FG.Cells[2, i] := 'x' else FG.Cells[2, i] := 'y';
+    FG.Cells[3, i] := '1';
+  end;
+  FG.OnGetNodeLevel := @LevelFromCell;
+  if AGroupFirst then FG.GroupByColumn(2);
+  FG.TreeColumn := 0;
+  if not AGroupFirst then FG.GroupByColumn(2);
+end;
+
+function TTyGridTree2Test.ShownWithGroups: string;
+var
+  p, gi: Integer;
+  s: string;
+begin
+  Result := '';
+  for p := 0 to FG.DisplayRowCount - 1 do
+  begin
+    case FG.RowKindAt(p, gi) of
+      grkGroup:       s := 'g';
+      grkGroupFooter: Continue;
+    else
+      s := IntToStr(FG.DisplayRow(p));
+    end;
+    if Result <> '' then Result := Result + ',';
+    Result := Result + s;
+  end;
+end;
+
+function TTyGridTree2Test.ReadFragment(const AText: string): TTree2HostForm;
+var
+  txt: TStringStream;
+  ms: TMemoryStream;
+begin
+  Result := TTree2HostForm.CreateNew(nil);
+  txt := TStringStream.Create(AText);
+  ms := TMemoryStream.Create;
+  try
+    ObjectTextToBinary(txt, ms);
+    ms.Position := 0;
+    ms.ReadComponent(Result);
+  finally
+    ms.Free;
+    txt.Free;
+  end;
+  Result.Grid.Controller := FCtl;
+  Result.Grid.Font.PixelsPerInch := 96;
+  Result.Grid.DoubleBuffered := False;
+  Result.Grid.SetBounds(0, 0, 400, 300);
+  Result.Grid.Header.Options := Result.Grid.Header.Options - [hoVisible];
+  Result.Grid.DefaultRowHeight := 20;
+end;
+
+{ #359. Breaks when a collapsed tree node hides its rows from a grouped grid (the groups,
+  their counts and subtotals then leave them out), or when TreeExpandedLevels starts the
+  nodes of a tree column while the grid is grouped. }
+procedure TTyGridTree2Test.TestAGroupedGridHidesNoRowUnderACollapsedNode;
+begin
+  { the tree came first: its start states are there, and hide nothing while grouped }
+  MakeGroupedFour(0, False);
+  FG.SetColumnAggregate(3, gagSum);
+  AssertEquals('every row in its group', 'g,0,1,2,3,4,5,6,7,g,8,9', ShownWithGroups);
+  AssertEquals('A''s group counts all eight', 8, FG.GroupInfo(0).Count);
+  AssertEquals('B''s both', 2, FG.GroupInfo(1).Count);
+  AssertEquals('the subtotal sums them all', 8, FG.GroupAggregateValue(0, 3), 0);
+  AssertTrue('the nodes keep their state meanwhile', FG.NodeCollapsed(0));
+  FreeAndNil(FG);
+  { grouped first: no node starts any way while the grid is grouped }
+  MakeGroupedFour(0, True);
+  AssertEquals('g,0,1,2,3,4,5,6,7,g,8,9', ShownWithGroups);
+  AssertEquals('no node started collapsed', '', CollapsedRows);
+  FG.UngroupRows;
+  AssertEquals('a tree again: the nodes start as their levels say', '0,1,2,6,8',
+    CollapsedRows);
+  AssertEquals('0,8', Shown);
+end;
+
+{ #359. Breaks when a grouped grid draws its tree column as a tree (indent, lines, marks)
+  or a click where a mark would be toggles a node. }
+procedure TTyGridTree2Test.TestAGroupedTreeColumnIsDrawnAndHitAsAPlainColumn;
+var
+  bmp: TBGRABitmap;
+  cell: TRect;
+begin
+  MakeGroupedFour(-1, False);
+  FG.UngroupRows;
+  FG.StyleOverride := '--grid-tree-lines: guides; --grid-tree-lines-color: #ff0000';
+  bmp := FG.Render;
+  try
+    AssertTrue('precondition: a tree draws its lines', RedIn(bmp) > 0);
+  finally
+    bmp.Free;
+  end;
+  AssertTrue('precondition: and indents', FG.ContentLeft(1) > 0);
+  FG.GroupByColumn(2);
+  bmp := FG.Render;
+  try
+    AssertEquals('grouped: no line', 0, RedIn(bmp));
+  finally
+    bmp.Free;
+  end;
+  AssertEquals('no indent', 0, FG.ContentLeft(1));
+  AssertTrue('no mark', IsRectEmpty(FG.TreeToggleRect(0)));
+  { where row 0's mark sits in a tree: the first indent slot of its cell }
+  cell := FG.CellRect(0, 0);
+  FG.ClickAt(cell.Left + 8, (cell.Top + cell.Bottom) div 2);
+  AssertFalse('a click there toggles nothing', FG.NodeCollapsed(0));
+end;
+
+{ #359. Breaks when the tree's keys (numpad - + *) or a double-click act on a node of a
+  grouped grid: there Alt+Left / Alt+Right are the groups', and the tree's keys are no
+  one's. }
+procedure TTyGridTree2Test.TestAGroupedGridLeavesTheNodesToTheGroups;
+var
+  cell: TRect;
+begin
+  MakeGroupedFour(-1, False);
+  FG.ReadOnly := True;
+  FG.Col := 0;
+  FG.Row := 0;
+  FG.PressKey(VK_SUBTRACT, []);
+  AssertFalse('numpad - collapses no node', FG.NodeCollapsed(0));
+  FG.CollapseNode(1);                       { code still sets a node's state }
+  FG.Row := 1;
+  FG.PressKey(VK_ADD, []);
+  AssertTrue('numpad + expands none', FG.NodeCollapsed(1));
+  FG.PressKey(VK_MULTIPLY, []);
+  AssertTrue('numpad * neither', FG.NodeCollapsed(1));
+  cell := FG.CellRect(0, 1);
+  FG.DoubleClickAt(cell.Right - 10, (cell.Top + cell.Bottom) div 2);
+  AssertTrue('a double-click neither', FG.NodeCollapsed(1));
+  FG.PressKey(VK_LEFT, [ssAlt]);
+  AssertTrue('Alt+Left collapsed the group', FG.GroupInfo(0).Collapsed);
+  AssertTrue('and left the node as it was', FG.NodeCollapsed(1));
+end;
+
+{ #359. Breaks when what happens while the grid is grouped changes the tree's nodes: the
+  cursor put on a row of a collapsed group opens a collapsed node above it, a data change
+  starts the nodes the user toggled again. }
+procedure TTyGridTree2Test.TestUngroupingBringsTheTreeBackAsItWas;
+var
+  before, shownBefore: string;
+begin
+  MakeGroupedFour(1, False);
+  FG.UngroupRows;
+  FG.ToggleNode(1);                         { the user opens A1, collapsed by its level }
+  FG.ToggleNode(8);                         { and closes B }
+  before := CollapsedRows;
+  shownBefore := Shown;
+  AssertEquals('precondition', '2,6,8', before);
+  FG.GroupByColumn(2);
+  FG.CollapseGroup(0);
+  FG.Row := 3;                              { A1a1: under A1a (collapsed), in group x }
+  AssertFalse('the group opened for the cursor', FG.GroupInfo(0).Collapsed);
+  FG.Cells[3, 0] := '2';                    { data changes: the tree is read again }
+  FG.UngroupRows;
+  AssertEquals('the nodes as they were', before, CollapsedRows);
+  AssertEquals('the rows they hide too', shownBefore, Shown);
+end;
+
+{ #359. Breaks when a grouped grid with a tree column loads one way or the other depending on
+  the order its properties are read in -- for one, when the nodes start while the form is
+  read, before the columns' grouping is taken in (the levels come from the form's own
+  method, so they are there while it is read). }
+procedure TTyGridTree2Test.TestAGroupedTreeLoadsTheSameWhateverTheOrder;
+const
+  Cols =
+    '    Header.Columns = <'#10 +
+    '      item'#10 +
+    '      end'#10 +
+    '      item'#10 +
+    '      end'#10 +
+    '      item'#10 +
+    '        GroupIndex = 0'#10 +
+    '      end>'#10;
+  Tree =
+    '    TreeColumn = 0'#10 +
+    '    TreeExpandedLevels = 0'#10 +
+    '    OnGetNodeLevel = LevelOfRow'#10;
+  Rows =
+    '    RowCount = 10'#10;
+var
+  forms: array[0..1] of TTree2HostForm;
+  results: array[0..1] of string;
+  k, i: Integer;
+begin
+  forms[0] := ReadFragment('object TreeHost31: TTree2HostForm'#10 +
+    '  object Grid: TTree2Grid'#10 + Tree + Cols + Rows + '  end'#10 + 'end'#10);
+  forms[1] := ReadFragment('object TreeHost32: TTree2HostForm'#10 +
+    '  object Grid: TTree2Grid'#10 + Rows + Cols + Tree + '  end'#10 + 'end'#10);
+  try
+    for k := 0 to 1 do
+    begin
+      FG := forms[k].Grid;
+      { what the form's nodes are before the host touches the grid }
+      results[k] := CollapsedRows;
+      AssertEquals(Format('form %d: no node started while it was read', [k]), '', results[k]);
+      for i := 0 to High(FOURLV) do
+      begin
+        FG.Cells[0, i] := FOURKEY[i];
+        if i < 8 then FG.Cells[2, i] := 'x' else FG.Cells[2, i] := 'y';
+      end;
+      FG.TreeChanged;                       { the data is in: read again }
+      results[k] := ShownWithGroups + ' / ' + CollapsedRows;
+      AssertEquals(Format('form %d: grouped, every row, no node started', [k]),
+        'g,0,1,2,3,4,5,6,7,g,8,9 / ', results[k]);
+      (FG.Header.Columns.Items[2] as TTyGridColumn).GroupIndex := -1;
+      results[k] := results[k] + ' / ' + Shown + ' / ' + CollapsedRows;
+    end;
+    AssertEquals('ungrouped: a tree that starts as its levels say',
+      'g,0,1,2,3,4,5,6,7,g,8,9 /  / 0,8 / 0,1,2,6,8', results[0]);
+    AssertEquals('the other order loads the same', results[0], results[1]);
+  finally
+    FG := nil;
+    forms[0].Free;
+    forms[1].Free;
+  end;
+end;
+
+{ #359. Breaks when a grouped grid's collapsed nodes still count where the footer band takes
+  its rows from: they hide nothing there, so the band takes the rows as the groups show them
+  (OnAggregate gets them so), not in data order. }
+procedure TTyGridTree2Test.TestAGroupedTreesBandTakesItsRowsAsTheGroupsShowThem;
+var i: Integer;
+begin
+  MakeFourLevels(1);
+  AssertEquals('precondition', '1,2,6', CollapsedRows);
+  for i := 0 to 9 do
+    if i < 8 then FG.Cells[2, i] := 'y' else FG.Cells[2, i] := 'x';
+  FG.GroupByColumn(2);
+  FG.SetColumnAggregate(3, gagCustom);
+  FG.OnAggregate := @NoteBandRows;
+  FExpanding := '';
+  AssertEquals('every row', 10, FG.AggregateValue(3), 0);
+  AssertEquals('B''s group first, then A''s, as shown', '8,9,0,1,2,3,4,5,6,7', FExpanding);
+end;
+
 initialization
   RegisterTest(TTyGridTree2Test);
+  RegisterClass(TTree2HostForm);
+  RegisterClass(TTree2Grid);
 end.
