@@ -14847,6 +14847,10 @@ end;
 
 procedure TTyCustomStringGrid.EnsureOrder;
 begin
+  { asked from inside the build (#353's subtotals, a host event): the order is the one being
+    built, half done -- nothing is rebuilt, and the cursor is not handed on from it (Row has
+    no position yet); the build's own caller does that once it is done }
+  if FBuildingOrder then Exit;
   GroupColsNow;     { #343 }
   if not (FOrderValid and (Length(FRank) = RowCount)) then
   begin

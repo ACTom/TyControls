@@ -104,6 +104,7 @@ type
     procedure TestAnEditElsewhereMovesNoRow;
     procedure TestNoAggregateCostsNothing;
     procedure TestAHostThatUngroupsInsideOnAggregate;
+    procedure TestTheCursorLeavingAnEmptiedGroupGoesBackToRow;
     { --- #354: built-in group intervals --- }
     procedure TestGroupIntervalStreams;
     procedure TestTheIntervalGoesWithTheColumn;
@@ -690,6 +691,28 @@ begin
   AssertEquals('every row shown', 6, G.DisplayRowCount);
   G.GroupByColumn(0);
   AssertEquals('grouped again: by the sum', 'BAC', TopKeys(G));
+end;
+
+{ Red if the cursor on a group row that empties is handed on in the middle of the order build
+  (the subtotals ask for the order from inside it, and the half-built order has no position
+  for Row): it lands on another group instead of going back to Row, as it does by key. }
+procedure TTyGridGroups3Test.TestTheCursorLeavingAnEmptiedGroupGoesBackToRow;
+var
+  G: TGroup2Grid;
+  k: Integer;
+begin
+  for k := 0 to 1 do
+  begin
+    G := NewSalesGrid;
+    if k = 1 then G.GroupSortColumn := 1;      { B A C by the sum }
+    G.Row := 1;                                 { in B }
+    G.ClickAt(200, 6 * 20 + 10);                { C's heading, position 6 both ways }
+    AssertEquals('on C', 'C', G.GroupInfo(G.FocusedGroup).Key);
+    G.HideRow(2);
+    G.HideRow(5);                               { C has no rows left }
+    AssertEquals('back on a data row (' + IntToStr(k) + ')', -1, G.FocusedGroup);
+    AssertEquals('Row (' + IntToStr(k) + ')', 1, G.Row);
+  end;
 end;
 
 { ==== #354: built-in group intervals ==== }
