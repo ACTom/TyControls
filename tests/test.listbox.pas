@@ -77,6 +77,16 @@ type
   end;
 implementation
 
+{ #342: the type-ahead clock a test holds still or moves on, so keys typed in a row run together
+  however busy the machine is, and a pause is a number rather than a Sleep. }
+var
+  GTypeAheadNow: QWord = 1000000;
+
+function HeldTypeAheadClock: QWord;
+begin
+  Result := GTypeAheadNow;
+end;
+
 type
   TGestureProbe = class(TTyListBox)
   protected
@@ -1118,10 +1128,12 @@ begin
   FClicks := 0;
   FDowns := 0;
   FChecks := 0;
+  TyTypeAheadClock := @HeldTypeAheadClock;   // #342: typing runs on, a pause is a clock step
 end;
 
 procedure TListBoxGestureTest.TearDown;
 begin
+  TyTypeAheadClock := nil;
   FreeAndNil(FForm);
 end;
 
@@ -1236,7 +1248,7 @@ begin
   AssertEquals('and that is a click too', 1, FClicks);
   l.TypeChar('l');
   AssertEquals('more letters narrow it', 3, l.ItemIndex);
-  Sleep(700);
+  Inc(GTypeAheadNow, TyTypeAheadPauseMs + 1);   // #342: a pause, on the type-ahead clock
   l.TypeChar('A');
   AssertEquals('after a pause it starts again, case aside', 0, l.ItemIndex);
   l.TypeChar('p');
@@ -1244,7 +1256,7 @@ begin
   l.TypeChar('r');
   AssertEquals('apr moves on', 1, l.ItemIndex);
   l.SetTypeToFind(False);
-  Sleep(700);
+  Inc(GTypeAheadNow, TyTypeAheadPauseMs + 1);
   l.TypeChar('b');
   AssertEquals('switched off, typing finds nothing', 1, l.ItemIndex);
 end;

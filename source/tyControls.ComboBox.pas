@@ -2431,8 +2431,8 @@ begin
   inherited UTF8KeyPress(UTF8Key);
   if TyComboStyleHasEditBox(FStyle) then Exit;   // typing is the field's, not a jump between items
   if (UTF8Key = '') or (UTF8Key[1] < #32) then Exit;
-  nowTick := GetTickCount64;
-  if nowTick - FTypeAheadTick > 600 then FTypeAhead := '';   // restart after a pause
+  nowTick := TyTypeAheadTicks;
+  if nowTick - FTypeAheadTick > TyTypeAheadPauseMs then FTypeAhead := '';   // restart after a pause
   FTypeAheadTick := nowTick;
   FTypeAhead := FTypeAhead + UTF8Key;
   { #161: a growing prefix looks from the current item on -- 'Ap' after 'A' keeps Apple rather

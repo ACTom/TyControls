@@ -1560,8 +1560,8 @@ begin
   if not FTypeToFind or (UTF8Key = '') or (UTF8Key[1] < #32) then Exit;
   n := FItems.Count;
   if n = 0 then Exit;
-  nowTick := GetTickCount64;
-  if nowTick - FFindTick > 600 then FFindPrefix := '';
+  nowTick := TyTypeAheadTicks;
+  if nowTick - FFindTick > TyTypeAheadPauseMs then FFindPrefix := '';
   FFindTick := nowTick;
   FFindPrefix := FFindPrefix + UTF8Key;
   low := UTF8LowerCase(FFindPrefix);

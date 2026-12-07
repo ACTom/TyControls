@@ -773,6 +773,20 @@ procedure TyLendCursor(AControl: TControl; var ALoan: TTyCursorLoan; AOn: Boolea
 function TyAskKeyPress(AControl: TWinControl; var AUTF8Key: TUTF8Char): Boolean;
 function TyKeyPressAsked(const AUTF8Key: TUTF8Char): Boolean;
 
+const
+  { Keys typed closer together than this, in milliseconds, run into one type-ahead search (the
+    list box's, the combo box's, a pick-list cell's); a longer pause starts it over. }
+  TyTypeAheadPauseMs = 600;
+
+var
+  { The clock that pause is measured by, in milliseconds; nil is GetTickCount64. A test sets it
+    to hold the clock still or move it on, so the keys it types run together -- or do not --
+    however busy the machine is (#342). }
+  TyTypeAheadClock: function: QWord = nil;
+
+{ TyTypeAheadClock's reading, or GetTickCount64 when it is nil. }
+function TyTypeAheadTicks: QWord;
+
 { Shared font-size resolution for every ty control (windowed AND graphic — the label family
   each carried its own copy). Priority:
     1. the typeKey's own theme font-size (AStyle.FontSize);
@@ -3433,6 +3447,14 @@ type
 function TyKeyPressAsked(const AUTF8Key: TUTF8Char): Boolean;
 begin
   Result := (Length(AUTF8Key) = 1) and (AUTF8Key[1] >= #32) and (AUTF8Key[1] <= #126);
+end;
+
+function TyTypeAheadTicks: QWord;
+begin
+  if Assigned(TyTypeAheadClock) then
+    Result := TyTypeAheadClock()
+  else
+    Result := GetTickCount64;
 end;
 
 function TyAskKeyPress(AControl: TWinControl; var AUTF8Key: TUTF8Char): Boolean;
