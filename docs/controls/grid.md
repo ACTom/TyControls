@@ -51,7 +51,7 @@ end;
 | `ReadOnly` | 整表只读:**用户手势写不进数据**——编辑器开不出来,粘贴被拒,剪切退化为复制,填充柄消失(等价于 `Options` 里去掉 `goEditing`)。程序化写入(`Cells[..] :=` 等)不受管 —— 边界详见下文《`ReadOnly` / `goEditing` 的边界》 |
 | `SortColumn` / `SortDirection` | 当前排序列与方向(只读;用 `SortByColumn` / `ToggleSortColumn` 改) |
 | `ShowFooter` / `FooterHeight` | 底部汇总带 |
-| `FixedRowsBottom` | 冻结在**底部**的显示行数(与 `FixedRows` 对称)。常见用途是把合计行钉在视口下沿 |
+| `FixedRowsBottom` | 冻结在**底部**的显示行数(与 `FixedRows` 对称)。常见用途是把合计行钉在视口下沿。这几行从视口下沿往上排,所以改行高拖的是它们的**上**边线,往上拖变高;贴着视口下沿的那条线不能拖 |
 | `FixedColsRight` | 冻结在**右侧**的列数(与 `FixedCols` 对称) |
 | `ShowRowNumbers` | 在行头槽里画行号(按**显示序**,排序后屏幕第一行仍是 1)。需要 `ShowIndicator` 也打开 |
 | `ShowGroupSubtotals` | 分组行上按列显示小计(默认开)。哪些列有小计,看列的汇总方式,和汇总带用同一份设置。见下面《分组与汇总》 |

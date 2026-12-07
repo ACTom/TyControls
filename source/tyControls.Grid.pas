@@ -1300,10 +1300,18 @@ type
       "派生位一份副本都不许留" 的不变量,从外面只看 Options 是验不出来的
       (读数是现算的,副本躺在里面也照样对)。 }
     FOptions: TTyGridOptions;
-    { Y 落在哪一行的下边界附近(行头槽内才算)。不在分隔线上返回 -1。
+    { Y 落在哪一行的下边界附近(行头槽内才算;底部固定行是上边界,见 RowResizeEdgeY)。
+      不在分隔线上返回 -1。
       与列那边的 DividerAtX 对称,所以可见性也跟它一样是 protected ——
       行高拖拽的闸(goRowSizing)收口在这里,派生类要能问、测试要能钉。 }
     function  RowDividerAtY(AX, AY: Integer): Integer;
+    { #373: a row frozen at the bottom (FixedRowsBottom) is laid out from the viewport's lower
+      side upwards. When it grows its lower edge stays against the viewport and its top edge
+      moves, so the top edge is the one it is sized by (RowResizeEdgeY) and a drag upwards makes
+      it taller (MouseMove). APos is a display position. }
+    function  RowPinnedToFarEnd(APos: Integer; const M: TTyGridMetrics): Boolean;
+    { The edge row APos is sized by: its lower one, its top one if RowPinnedToFarEnd. }
+    function  RowResizeEdgeY(APos: Integer; const M: TTyGridMetrics): Integer;
     function GetStyleTypeKey: string; override;
     { 行数变了 → 行序间接层失效。基类无序可失效,派生类改写。 }
     procedure InvalidateGridOrder; virtual;
@@ -8236,12 +8244,30 @@ begin
   Invalidate;
 end;
 
+function TTyCustomGrid.RowPinnedToFarEnd(APos: Integer; const M: TTyGridMetrics): Boolean;
+var
+  n: Integer;
+begin
+  n := TyGridFixedBottom(M);
+  Result := (n > 0) and (APos >= M.RowCount - n) and (APos < M.RowCount);
+end;
+
+function TTyCustomGrid.RowResizeEdgeY(APos: Integer; const M: TTyGridMetrics): Integer;
+var
+  r: TRect;
+begin
+  r := TyGridRowRect(APos, M);
+  if RowPinnedToFarEnd(APos, M) then Result := r.Top
+  else Result := r.Bottom;
+end;
+
 function TTyCustomGrid.RowDividerAtY(AX, AY: Integer): Integer;
 var
   slot: Integer;   { 绘制槽位 }
   M: TTyGridMetrics;
-  first, last, pos: Integer;
+  first, last, pos, pass, edge: Integer;
   r: TRect;
+  frozen: Boolean;
   tol, ib0, ib1: Integer;
 begin
   Result := -1;
@@ -8258,18 +8284,27 @@ begin
   M := GridMetrics;
   { #355: a row drawn over by a pinned group row is not there to be resized }
   if RowPosAt(AY, M) <> TyGridRowAt(AY, M) then Exit;
-  { 走绘制槽位:顶部固定行 + 正文窗口(固定行不在正文窗口里)。 }
+  { 走绘制槽位:顶部固定行 + 正文窗口 + 底部固定行(固定行不在正文窗口里)。 }
   if not TyGridDrawSlots(M, first, last) then Exit;
   tol := ScaleI(3);
-  for slot := first to last do
-  begin
-    pos := TyGridRowAtSlot(slot, M);
-    if pos < 0 then Continue;
-    r := TyGridRowRect(pos, M);
-    { #355: nor is a row whose bottom a pinned row covers -- the pointer may be just below }
-    if (r.Bottom > r.Top) and (RowPosAt(r.Bottom - 1, M) <> pos) then Continue;
-    if Abs(AY - r.Bottom) <= tol then Exit(pos);
-  end;
+  { #373: the frozen rows first. Their bands are drawn over the body, so where a frozen row's
+    edge and a body row's are both within reach -- the band's own boundary -- the frozen one is
+    what is in sight. Then the body rows. }
+  for pass := 0 to 1 do
+    for slot := first to last do
+    begin
+      pos := TyGridRowAtSlot(slot, M);
+      if pos < 0 then Continue;
+      frozen := (pos < M.FixedRows) or RowPinnedToFarEnd(pos, M);
+      if frozen <> (pass = 0) then Continue;
+      r := TyGridRowRect(pos, M);
+      { #355: nor is a row whose bottom a pinned row covers -- the pointer may be just below.
+        #373: the same test leaves out a body row scrolled under the bottom band: the pixel
+        above its lower edge is in the band, where TyGridRowAt answers a bottom row. }
+      if (r.Bottom > r.Top) and (RowPosAt(r.Bottom - 1, M) <> pos) then Continue;
+      edge := RowResizeEdgeY(pos, M);
+      if Abs(AY - edge) <= tol then Exit(pos);
+    end;
 end;
 
 procedure TTyCustomGrid.HeaderGroupsChanged(Sender: TObject);
@@ -9924,6 +9959,8 @@ begin
   begin
     delta := UnscaleI(Y - FResizeStartY);
     if delta <> 0 then FResizeMoved := True;
+    { #373: a row frozen at the bottom is held by its top edge: upwards is taller. }
+    if RowPinnedToFarEnd(FResizeRow, GridMetrics) then delta := -delta;
     newSize := FResizeStartH + delta;
     { #170:拖过行的上沿不能变成 0 或负数 —— 那是"清掉行高",行会弹回默认高度,
       OnRowSizing 还收到一个负数。最小就是 1(或 MinRowHeight)。 }
