@@ -1874,7 +1874,7 @@ begin
 end;
 
 { Red if the groups are not ordered by key as text, honouring SortIgnoreCase and the
-  grid's sort direction. }
+  level's direction (#343: the column's GroupDirection, no longer the grid's sort). }
 procedure TTyGridGroupsTest.TestGroupsAreOrderedByKey;
 var
   G: TGroupGrid;
@@ -1896,7 +1896,9 @@ begin
   G.Reorder;
   AssertEquals('upper-cased keys: two groups', 'A=2 B=2 ', KeysOf(G));
   G.SortByColumn(1, sdDescending);
-  AssertEquals('the grid''s direction orders the groups', 'B=2 A=2 ', KeysOf(G));
+  AssertEquals('#343: the grid''s sort leaves the groups', 'A=2 B=2 ', KeysOf(G));
+  (G.Header.Columns.Items[2] as TTyGridColumn).GroupDirection := sdDescending;
+  AssertEquals('the level''s direction orders them', 'B=2 A=2 ', KeysOf(G));
 end;
 
 { Red if the user's sort keys are dropped, or if the grouped column, sorted by the user,
@@ -1911,7 +1913,10 @@ begin
   G.SortByColumn(0, sdAscending);
   AssertEquals('ascending: by date inside each month', '|41|3|20', DataOrder(G));
   G.SortByColumn(0, sdDescending);
-  AssertEquals('descending: months and dates both', '|02|3|14', DataOrder(G));
+  { #343: the sort orders inside the months; the months keep their GroupDirection }
+  AssertEquals('descending: the dates inside the months', '|14|3|02', DataOrder(G));
+  (G.Header.Columns.Items[0] as TTyGridColumn).GroupDirection := sdDescending;
+  AssertEquals('and the months by their own direction', '|02|3|14', DataOrder(G));
   G.SortByColumn(1, sdDescending);     { the numbers: 1 2 3 4 5 }
   AssertEquals('another column orders inside a group', '|20|3|41', DataOrder(G));
 end;
@@ -1951,7 +1956,9 @@ begin
     '2026-01-10=1 2026-01-31=1 2026-02-20=1 2026-03-01=1 2026-03-05=1 ', KeysOf(G));
   AssertEquals('order', '|4|1|3|2|0', DataOrder(G));
   G.SortByColumn(1, sdDescending);
-  AssertEquals('the grid''s direction orders the groups', '|0|2|3|1|4', DataOrder(G));
+  AssertEquals('#343: the grid''s sort leaves the groups', '|4|1|3|2|0', DataOrder(G));
+  (G.Header.Columns.Items[0] as TTyGridColumn).GroupDirection := sdDescending;
+  AssertEquals('the level''s direction orders them', '|0|2|3|1|4', DataOrder(G));
 end;
 
 { ==== G6: expanding and collapsing groups from code, with events (#279) ==== }
@@ -2946,7 +2953,7 @@ begin
   FKeyUpper := False;
   G.OnGetGroupKey := @HookGroupKey;      { column 1's keys as they arrive }
   AssertEquals('with it, a numeric column still by number', '1=1 2=1 10=1 ', KeysOf(G));
-  G.SortByColumn(3, sdDescending);
+  (G.Header.Columns.Items[1] as TTyGridColumn).GroupDirection := sdDescending;   { #343 }
   AssertEquals('and backwards', '10=1 2=1 1=1 ', KeysOf(G));
 
   G := NewDateGrid;                      { 2026-03-05, -01-31, -03-01, -02-20, -01-10 }
@@ -3521,7 +3528,8 @@ begin
   G.GroupByColumn(0);
   G.SortByColumn(0, sdAscending);
   AssertEquals('ascending', '1=2 1.0=2 ', KeysOf(G));
-  G.SortByColumn(0, sdDescending);
+  { #343: the level's direction, not the grid's sort }
+  (G.Header.Columns.Items[0] as TTyGridColumn).GroupDirection := sdDescending;
   AssertEquals('descending: the texts too', '1.0=2 1=2 ', KeysOf(G));
 end;
 

@@ -160,6 +160,7 @@ end;
   列只能在自己的冻结带(左固定 / 正文 / 右冻结)和自己的分组表头里换位,`MoveColumn` 同样;
   拖不过去的位置不触发 `OnColumnMove`。CSV / HTML 导出仍按下标顺序,保证 CSV 往返不变
 - **分组**:`GroupByColumn(列)`,多级用 `GroupByColumns([地区列, 城市列])`(从外到内)。点分组行折叠/展开。见下面《分组与汇总》
+  设计期在列上设 `GroupIndex` / `GroupDirection` 也行,存进窗体
 - **树形列**:`TreeColumn` 指定一列画成树,层级由 `OnGetNodeLevel` 给。见下面《树形列》
 - **版式持久化**:`SaveLayoutToString` / `LoadLayoutFromString` 把列宽、列序、
   可见性、排序键、四向冻结数存成一个字符串;存到哪由宿主决定。
@@ -703,6 +704,11 @@ Grid.SetColumnAggregate(colAmount, gagSum);
 TTyGridColumn(Grid.Header.Columns.Items[colAmount]).AggregateFormat := '#,##0.00';
 ```
 
+- 分组记在列上:列的 `GroupIndex`(-1 不分组,0 是最外层,1 是下一层……)和 `GroupDirection`(这一级各组的顺序,
+  `sdAscending` / `sdDescending`)。在对象检查器里设了就存进窗体,载入时生效。层级按 `GroupIndex` 从小到大排,
+  中间空着的数不算一层(0 和 2 是两层),相同的按列序。`GroupByColumns` 是写这两个列属性的快捷方法:给的列依次写
+  0、1、2……,其余的列写 -1,`GroupDirection` 不动;它照旧忘掉所有折叠的组。
+- 每一级的组按自己那一列的 `GroupDirection` 排。点列头排序只排组里面的行,不改变组的顺序。
 - 分组后行先按分组列排在一起(外层在前),组内按用户的排序键排。
 - 分组键文字相同的行是一组。`SortIgnoreCase` 开着(默认)时不分大小写,组的标题用这一组遇到的第一个键。
 - `OnGetGroupKey` 换掉分组键,比如日期按月、名字按首字母、金额按区间分。每次重排时,每一行、每个分组列各问一次,
@@ -780,6 +786,8 @@ end;
 | `GroupRowFormat` | `string` | `'%s  (%d)'` | 分组行标题 |
 | `ShowGroupSubtotals` | `Boolean` | `True` | 分组行上画小计 |
 | `GroupFooters` | `gfNone` / `gfWhenExpanded` / `gfAlways` | `gfNone` | 组尾行 |
+| 列的 `GroupIndex` | `Integer` | `-1` | 按这一列分组的层级,-1 不分组 |
+| 列的 `GroupDirection` | `sdAscending` / `sdDescending` | `sdAscending` | 这一级各组的顺序 |
 | 列的 `Aggregate` | `TTyGridAggregate` | `gagNone` | 这一列的汇总方式 |
 | 列的 `AggregateFormat` | `string` | 空 | 汇总文字的 `FormatFloat` 格式串 |
 | `OnGetGroupKey` | `(Sender: TObject; ACol, ARow: Integer; var AKey: string)` | | 分组键 |
@@ -792,7 +800,7 @@ end;
 
 | 方法 | 说明 |
 |---|---|
-| `GroupByColumn(列)` / `GroupByColumns([列, …])` | 分组。空数组 = 取消分组 |
+| `GroupByColumn(列)` / `GroupByColumns([列, …])` | 分组。空数组 = 取消分组。写的是各列的 `GroupIndex` |
 | `UngroupRows` | 取消分组 |
 | `GroupColumn` / `GroupColumns` | 第一级分组列(没分组时 -1)/ 全部分组列,从外到内 |
 | `GroupCount` / `GroupInfo(组号)` | 组的个数 / 一个组的 `Key`、`Count`、`Collapsed`、`Rows`(数据行)、`Level`(0 是最外层)、`Path` |

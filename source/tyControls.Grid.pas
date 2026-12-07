@@ -375,6 +375,14 @@ type
     FLayout:     TTextLayout;
     FValueChecked:   string;
     FValueUnchecked: string;
+    { #343: GroupIndex + 1, so that a column not yet through its constructor -- the header
+      hears of a new column from inside TCollectionItem.Create -- reads as not grouped }
+    FGroupLevel: Integer;
+    FGroupDirection: TTySortDirection;
+    FGoing: Boolean;     { #343: being destroyed -- see TTyCustomStringGrid.ColumnsGroupCols }
+    function  GetGroupIndex: Integer;
+    procedure SetGroupIndex(AValue: Integer);
+    procedure SetGroupDirection(AValue: TTySortDirection);
     procedure SetPickList(AValue: TStrings);
     procedure SetEditorKind(AValue: TTyGridEditorKind);
     procedure SetCellDisplay(AValue: TTyGridCellDisplay);
@@ -467,6 +475,16 @@ type
       是本库自己的三态功能的事,不是这条对标的事。 }
     property ValueChecked: string read FValueChecked write FValueChecked;
     property ValueUnchecked: string read FValueUnchecked write FValueUnchecked;
+    { #343: the rows are grouped by this column at this level: -1 (the default) not at all,
+      0 the outermost level, 1 the next, and so on. The levels are the columns' GroupIndex
+      values in ascending order -- a gap is no level (0 and 2 are two levels), and two
+      columns with the same value are taken in column order. A TTyStringGrid groups by
+      them; GroupByColumns writes them. }
+    property GroupIndex: Integer read GetGroupIndex write SetGroupIndex default -1;
+    { #343: the order of this level's groups. The header sort orders the rows inside the
+      groups and never the groups. }
+    property GroupDirection: TTySortDirection read FGroupDirection write SetGroupDirection
+      default sdAscending;
   end;
 
   { The column class a grid's header creates (TTyCustomGrid.ColumnClass). }
@@ -616,6 +634,8 @@ type
     EditMask:         string;
     CharCase:         TEditCharCase;
     DropDownWidth:    Integer;
+    GroupIndex:       Integer;      { #343 }
+    GroupDirection:   TTySortDirection;
     { --- 那一列上的旁挂状态(按列记账的三张表) --- }
     FilterExpr:       string;
     ColFilter:        string;
@@ -2609,6 +2629,13 @@ type
       单列分组是它只有一项的退化情形,所以老的 GroupByColumn / GroupColumn
       原样还能用 —— 不必让既有代码跟着改。 }
     FGroupCols: array of Integer;
+    { #343: the columns are the truth (GroupIndex, GroupDirection); FGroupCols is worked out
+      from them (ColumnsGroupCols). Held while GroupByColumns writes the columns, so they
+      are taken in once. }
+    FGroupColsSync: Integer;
+    { #343: a column left a grouped grid; FGroupCols is worked out again at the next
+      question (GroupColsNow) -- not while the column is still on its way out. }
+    FGroupColsStale: Boolean;
     FFilterPopup: TTyPopover;
     FFilterList: TTyGridFilterList;
     FFilterCol: Integer;
@@ -2829,6 +2856,14 @@ type
       ALevel: Integer): Boolean;
     function  GetGroupCol: Integer;
     function  IsGroupColumn(ACol: Integer): Boolean;
+    { #343: the grouped columns as the columns name them: GroupIndex >= 0, by GroupIndex,
+      a tie by the column's index. }
+    function  ColumnsGroupCols: TTyIntArray;
+    { #343: level ALevel's GroupDirection (its column's). }
+    function  GroupLevelDirection(ALevel: Integer): TTySortDirection;
+    { #343: the grid groups by ACols from now on. AForce: even when they are the grouped
+      columns already (GroupByColumns forgets the collapsed groups whatever it is given). }
+    procedure ApplyGroupCols(const ACols: TTyIntArray; AForce: Boolean);
     function  RowPassesFilter(ARow: Integer): Boolean;
     procedure EnsureOrder;
     procedure ResetOrder;
@@ -2846,6 +2881,13 @@ type
     procedure SetSortIgnoreCase(AValue: Boolean);
     procedure ReapplySort;
     procedure ColumnSortKindChanged(ACol: Integer);
+    { #343: a column's GroupIndex (ADirectionOnly False) or a grouped column's
+      GroupDirection changed. Waits for Loaded while the form is read. }
+    procedure ColumnGroupingChanged(ADirectionOnly: Boolean);
+    { #343: a column of this grid is being destroyed. }
+    procedure GroupColumnGoing;
+    { #343: FGroupCols brought up to date after a column left (see FGroupColsStale). }
+    procedure GroupColsNow;
     procedure KeepCursorOffHiddenColumn;
     procedure ShiftColumnState(ACol, ADelta: Integer);
     function  NextMatch(const AText: string; ACaseSensitive, AWholeCell, AEditable: Boolean;
@@ -3616,7 +3658,10 @@ type
     property  GroupColumn: Integer read GetGroupCol;
     { 全部分组列,从外到内。 }
     function  GroupColumns: TTyIntArray;
-    { 按多列分组(从外到内)。传空数组等于取消分组。 }
+    { 按多列分组(从外到内)。传空数组等于取消分组。
+      #343: a shortcut that writes the columns' GroupIndex (0, 1, ... on ACols, -1 on every
+      other column), which is where the grouping lives and is saved; GroupDirection is left
+      alone. It always forgets the collapsed groups, as it always did. }
     procedure GroupByColumns(const ACols: array of Integer);
     { 该显示位置是不是分组行;是则给出组号。 }
     function  IsGroupRow(APos: Integer; out AGroupIndex: Integer): Boolean;
@@ -4756,10 +4801,54 @@ begin
   FMaxValue := 100;
   FLayout := tlCenter;      { 与从前写死在 CellAppearance 里的那个值一致 }
   FPickList := TStringList.Create;
+  FGroupLevel := 0;            { GroupIndex -1 }
+  FGroupDirection := sdAscending;
+end;
+
+function TTyGridColumn.GetGroupIndex: Integer;
+begin
+  Result := FGroupLevel - 1;
+end;
+
+procedure TTyGridColumn.SetGroupIndex(AValue: Integer);
+var
+  g: TTyCustomGrid;
+begin
+  if AValue < -1 then AValue := -1;
+  if FGroupLevel = AValue + 1 then Exit;
+  FGroupLevel := AValue + 1;
+  { #343: the grid's grouped columns are worked out from the columns again }
+  g := nil;
+  if (Collection <> nil) and (Collection.Owner is TTyGridHeader) then
+    g := TTyGridHeader(Collection.Owner).FGrid;
+  if g is TTyCustomStringGrid then TTyCustomStringGrid(g).ColumnGroupingChanged(False);
+end;
+
+procedure TTyGridColumn.SetGroupDirection(AValue: TTySortDirection);
+var
+  g: TTyCustomGrid;
+begin
+  if FGroupDirection = AValue then Exit;
+  FGroupDirection := AValue;
+  { #343: a grouped column's level is ordered the other way now }
+  g := nil;
+  if (Collection <> nil) and (Collection.Owner is TTyGridHeader) then
+    g := TTyGridHeader(Collection.Owner).FGrid;
+  if (FGroupLevel > 0) and (g is TTyCustomStringGrid) then
+    TTyCustomStringGrid(g).ColumnGroupingChanged(True);
 end;
 
 destructor TTyGridColumn.Destroy;
+var
+  g: TTyCustomGrid;
 begin
+  { #343: a column leaving a grouped grid moves the indexes of the columns after it; the
+    grid works its grouped columns out again once the column is gone }
+  g := nil;
+  if (Collection <> nil) and (Collection.Owner is TTyGridHeader) then
+    g := TTyGridHeader(Collection.Owner).FGrid;
+  FGoing := True;
+  if g is TTyCustomStringGrid then TTyCustomStringGrid(g).GroupColumnGoing;
   FPickList.Free;
   inherited Destroy;
 end;
@@ -4859,6 +4948,9 @@ begin
     FDropDownWidth := TTyGridColumn(ASource).DropDownWidth;
     FCellDisplay := TTyGridColumn(ASource).CellDisplay;
     FUseCellDisplay := TTyGridColumn(ASource).UseCellDisplay;
+    { #343: through the setters, so the grid regroups }
+    GroupDirection := TTyGridColumn(ASource).GroupDirection;
+    GroupIndex := TTyGridColumn(ASource).GroupIndex;
   end;
 end;
 
@@ -11034,6 +11126,7 @@ var
   k: string;
 begin
   Result := Default(TTyGridColumnSnapshot);
+  Result.GroupIndex := -1;    { #343 }
   if (ACol < 0) or (ACol >= Header.Columns.Count) then Exit;
   b := TTyColumn(Header.Columns.Items[ACol]);
 
@@ -11066,6 +11159,8 @@ begin
     Result.EditMask := c.EditMask;
     Result.CharCase := c.CharCase;
     Result.DropDownWidth := c.DropDownWidth;
+    Result.GroupIndex := c.GroupIndex;           { #343 }
+    Result.GroupDirection := c.GroupDirection;
   end;
 
   { 那一列上的旁挂状态也是它身份的一部分 —— 列回来了而筛选没回来,
@@ -11126,6 +11221,9 @@ begin
     c.EditMask := ASnap.EditMask;
     c.CharCase := ASnap.CharCase;
     c.DropDownWidth := ASnap.DropDownWidth;
+    { #343: the column comes back at the level it was grouped at (its setter regroups) }
+    c.GroupDirection := ASnap.GroupDirection;
+    c.GroupIndex := ASnap.GroupIndex;
   end;
 
   k := IntToStr(ACol);
@@ -11141,6 +11239,7 @@ var
   empty: TTyGridColumnSnapshot;
 begin
   empty := Default(TTyGridColumnSnapshot);
+  empty.GroupIndex := -1;     { #343: a zeroed snapshot is no grouped column }
   RecordColumnUndo(AKind, ACol, ATo, empty);
 end;
 
@@ -12028,6 +12127,8 @@ var
   c, r: Integer;
 begin
   inherited Loaded;
+  { #343: the grouping the form's columns were saved with }
+  ColumnGroupingChanged(False);
   { #127:窗体里存着的排序在这里种下排序键(见 SeedSort)。 }
   if Header.SortColumn <> NoColumn then
     SeedSort(Header.SortColumn, Header.SortDirection);
@@ -13284,6 +13385,7 @@ end;
 
 procedure TTyCustomStringGrid.EnsureOrder;
 begin
+  GroupColsNow;     { #343 }
   if FOrderValid and (Length(FRank) = RowCount) then Exit;
   RebuildOrder;
 end;
@@ -14245,6 +14347,9 @@ end;
 procedure TTyCustomStringGrid.DoHeaderChanged;
 begin
   inherited DoHeaderChanged;
+  { #343: columns added, removed or replaced straight through Header.Columns -- the grouped
+    columns are worked out again (nothing happens when they are the same) }
+  ColumnGroupingChanged(False);
   if FHeaderSortSync > 0 then Exit;
   if [csLoading, csDestroying] * ComponentState <> [] then Exit;
   if FColumnsReshaping = 0 then KeepCursorOffHiddenColumn;
@@ -16503,6 +16608,9 @@ begin
   if gone then i := NoColumn;
   if i <> Header.SortColumn then ShowSortInHeader(i, Header.SortDirection);
 
+  { #343: what ColumnsGroupCols will answer once the column is in or out -- the columns keep
+    their GroupIndex, only their indexes move. Kept in step here, because the column change
+    itself already asks for the order. }
   n := 0;
   for i := 0 to High(FGroupCols) do
   begin
@@ -17426,6 +17534,7 @@ var
   buf, keyCols, keyRows: array of Integer;
   asked: array of array of string;
   key: string;
+  dirs: array of TTySortDirection;
 
   function Cmp(A, B: Integer): Integer;
   var l: Integer;
@@ -17433,14 +17542,15 @@ var
     Result := 0;
     for l := 0 to depth - 1 do
     begin
-      { #278: the column's comparison, in the grid's direction; #289: where it ties on two
-        different texts ('1' and '1.0', two non-numbers in a number column), the text itself
-        -- a group is the rows of one key text, and they must stand together }
-      Result := CompareGroupKeys(l, A, B, FSortDir);
+      { #278: the column's comparison, in the level's direction (#343: its column's
+        GroupDirection); #289: where it ties on two different texts ('1' and '1.0', two
+        non-numbers in a number column), the text itself -- a group is the rows of one key
+        text, and they must stand together }
+      Result := CompareGroupKeys(l, A, B, dirs[l]);
       if Result = 0 then
       begin
         Result := CompareGroupKeyTexts(l, A, B);
-        if FSortDir = sdDescending then Result := -Result;
+        if dirs[l] = sdDescending then Result := -Result;
       end;
       if Result <> 0 then Break;
     end;
@@ -17472,6 +17582,8 @@ begin
     SetLength(FGroupKeys, 0);
     Exit;
   end;
+  SetLength(dirs, depth);
+  for lvl := 0 to depth - 1 do dirs[lvl] := GroupLevelDirection(lvl);
   if not Assigned(FOnGetGroupKey) then
   begin
     { #289: the rows are sorted by the grouped columns already (EffectiveSortKeys); this
@@ -18721,35 +18833,156 @@ function TTyCustomStringGrid.IsGroupColumn(ACol: Integer): Boolean;
 var i: Integer;
 begin
   Result := False;
+  GroupColsNow;     { #343 }
   for i := 0 to High(FGroupCols) do
     if FGroupCols[i] = ACol then Exit(True);
 end;
 
 function TTyCustomStringGrid.GetGroupCol: Integer;
 begin
+  GroupColsNow;     { #343 }
   if Length(FGroupCols) = 0 then Result := -1 else Result := FGroupCols[0];
 end;
 
 function TTyCustomStringGrid.GroupColumns: TTyIntArray;
 var i: Integer;
 begin
+  GroupColsNow;     { #343 }
   SetLength(Result, Length(FGroupCols));
   for i := 0 to High(FGroupCols) do Result[i] := FGroupCols[i];
 end;
 
+{ #343: GroupByColumns is a shortcut that writes the columns: GroupIndex 0, 1, ... on the
+  columns of ACols (an index out of range and a column named twice are passed over) and -1 on
+  every other. GroupDirection is left as it is. }
 procedure TTyCustomStringGrid.GroupByColumns(const ACols: array of Integer);
 var
   i, n: Integer;
+  c: TTyGridColumn;
 begin
-  SetLength(FGroupCols, 0);
-  n := 0;
-  for i := 0 to High(ACols) do
-    if (ACols[i] >= 0) and (ACols[i] < Header.Columns.Count) then
+  Inc(FGroupColsSync);
+  try
+    for i := 0 to Header.Columns.Count - 1 do
     begin
-      SetLength(FGroupCols, n + 1);
-      FGroupCols[n] := ACols[i];
+      c := GridColumn(i);
+      if c <> nil then c.GroupIndex := -1;
+    end;
+    n := 0;
+    for i := 0 to High(ACols) do
+    begin
+      c := GridColumn(ACols[i]);
+      if (c = nil) or (c.GroupIndex >= 0) then Continue;
+      c.GroupIndex := n;
       Inc(n);
     end;
+  finally
+    Dec(FGroupColsSync);
+  end;
+  FGroupColsStale := False;
+  ApplyGroupCols(ColumnsGroupCols, True);
+end;
+
+function TTyCustomStringGrid.ColumnsGroupCols: TTyIntArray;
+var
+  i, j, n, v, gone: Integer;
+  c: TTyGridColumn;
+  levels: array of Integer;
+begin
+  SetLength(Result, 0);
+  n := 0;
+  gone := 0;
+  for i := 0 to Header.Columns.Count - 1 do
+  begin
+    c := GridColumn(i);
+    { a column being destroyed is still in the collection while it says so (cnExtracting):
+      it counts for nothing, and the columns after it are where they will be }
+    if (c <> nil) and c.FGoing then
+    begin
+      Inc(gone);
+      Continue;
+    end;
+    if (c = nil) or (c.GroupIndex < 0) then Continue;
+    { insertion by GroupIndex; an equal one goes after (column order breaks the tie) }
+    v := c.GroupIndex;
+    SetLength(Result, n + 1);
+    SetLength(levels, n + 1);
+    j := n;
+    while (j > 0) and (levels[j - 1] > v) do
+    begin
+      Result[j] := Result[j - 1];
+      levels[j] := levels[j - 1];
+      Dec(j);
+    end;
+    Result[j] := i - gone;
+    levels[j] := v;
+    Inc(n);
+  end;
+end;
+
+function TTyCustomStringGrid.GroupLevelDirection(ALevel: Integer): TTySortDirection;
+var
+  c: TTyGridColumn;
+begin
+  Result := sdAscending;
+  if (ALevel < 0) or (ALevel > High(FGroupCols)) then Exit;
+  c := GridColumn(FGroupCols[ALevel]);
+  if c <> nil then Result := c.GroupDirection;
+end;
+
+procedure TTyCustomStringGrid.ColumnGroupingChanged(ADirectionOnly: Boolean);
+begin
+  if [csLoading, csDestroying] * ComponentState <> [] then Exit;   { Loaded takes them in }
+  if FGroupColsSync > 0 then Exit;     { GroupByColumns takes them in once it is done }
+  if FColumnsReshaping > 0 then Exit;  { indexes in flux; ShiftColumnState keeps them }
+  if ADirectionOnly then
+  begin
+    { the same groups in another order: the collapsed ones stay collapsed }
+    InvalidateOrder;
+    UpdateScrollBars;
+    Invalidate;
+    Exit;
+  end;
+  FGroupColsStale := False;
+  ApplyGroupCols(ColumnsGroupCols, False);
+end;
+
+procedure TTyCustomStringGrid.GroupColumnGoing;
+begin
+  if csDestroying in ComponentState then Exit;
+  if Length(FGroupCols) > 0 then
+  begin
+    FGroupColsStale := True;
+    InvalidateOrder;
+  end;
+end;
+
+procedure TTyCustomStringGrid.GroupColsNow;
+begin
+  if not FGroupColsStale then Exit;
+  if [csLoading, csDestroying] * ComponentState <> [] then Exit;
+  if (FColumnsReshaping > 0) or FBuildingOrder then Exit;
+  FGroupColsStale := False;
+  ApplyGroupCols(ColumnsGroupCols, False);
+  { GroupByColumns took them in meanwhile, or nothing changed: either way they are current }
+end;
+
+procedure TTyCustomStringGrid.ApplyGroupCols(const ACols: TTyIntArray; AForce: Boolean);
+var
+  i, n: Integer;
+  same: Boolean;
+begin
+  n := Length(ACols);
+  same := n = Length(FGroupCols);
+  if same then
+    for i := 0 to n - 1 do
+      if ACols[i] <> FGroupCols[i] then
+      begin
+        same := False;
+        Break;
+      end;
+  if same and not AForce then Exit;
+  SetLength(FGroupCols, n);
+  for i := 0 to n - 1 do FGroupCols[i] := ACols[i];
   FCollapsed.Clear;        { 层级变了,旧的折叠路径不再有意义 }
   { a group index or a path taken before this names nothing now }
   Inc(FGroupingGen);
@@ -20050,7 +20283,8 @@ begin
   for i := 0 to High(FGroupCols) do
   begin
     Result[i].Col := FGroupCols[i];
-    Result[i].Dir := FSortDir;
+    { #343: each level in its own direction; the header sort orders only inside a group }
+    Result[i].Dir := GroupLevelDirection(i);
   end;
   for i := 0 to High(FSortKeys) do
   begin
