@@ -3,7 +3,7 @@ unit test.tylabel;
 interface
 uses
   Classes, SysUtils, Types, fpcunit, testregistry, Forms, Controls, StdCtrls,
-  Graphics, BGRABitmap, BGRABitmapTypes,
+  Graphics, BGRABitmap, BGRABitmapTypes, LazUTF8,
   tyControls.Base, tyControls.TyLabel, tyControls.Painter, tyControls.Controller,
   tyControls.ToolBar, test.captionfit;
 type
@@ -35,6 +35,8 @@ type
     procedure TestWordWrapCJK;
     procedure TestWordWrapKeepsAuthoredLineBreaks;
     procedure TestWordWrapKeepsCJKPunctuationOffTheEdges;
+    procedure TestWordWrapBreaksAWordWiderThanTheLine;
+    procedure TestWordWrapBreaksOnlyBetweenCodepoints;
     procedure TestWordWrapLayoutBottom;
     procedure TestFocusControlOnClick;
     procedure TestTransparentDefault;
@@ -367,6 +369,112 @@ begin
 
     TyWrapTextCJK('一二三四五六七八', bmp.Canvas.TextWidth('一二三四五'), bmp.Canvas, L);
     AssertEquals('plain CJK still fills the width', '一二三四五', L[0]);
+  finally
+    L.Free;
+    bmp.Free;
+  end;
+end;
+
+{ #376: a word with no space in it that is wider than the line -- an address -- is broken where
+  the line runs out, as TTyMemo breaks it, instead of running on past the right edge, where the
+  label's edge cut it off. It starts a line of its own, and each line holds the longest run of it
+  that fits; put back together the lines are the word. The words that fit still wrap at the
+  spaces, and a label measures the broken word within the width it was given. }
+procedure TLabelTest.TestWordWrapBreaksAWordWiderThanTheLine;
+const
+  Url = 'https://example.com/a/very/long/path/without/any/space/in/it/index.html';
+var
+  bmp: TBitmap;
+  L: TStringList;
+  lab: TTyLabel;
+  i, maxW, w1, h1, wN, hN: Integer;
+  joined: string;
+begin
+  bmp := TBitmap.Create;
+  L := TStringList.Create;
+  try
+    bmp.SetSize(8, 8);
+    bmp.Canvas.Font.Name := 'Tahoma';
+    bmp.Canvas.Font.Size := 9;
+    maxW := bmp.Canvas.TextWidth('https://example.com/a');
+    TyWrapTextCJK('see ' + Url, maxW, bmp.Canvas, L);
+    AssertEquals('the word before it stays on the first line', 'see', L[0]);
+    AssertTrue(Format('the address is broken over lines (%d)', [L.Count]), L.Count > 2);
+    AssertEquals('as much of it as fits on each', 'https://example.com/a', L[1]);
+    joined := '';
+    for i := 1 to L.Count - 1 do
+    begin
+      AssertTrue(Format('line %d "%s" is within the width (%d, %d)',
+        [i, L[i], bmp.Canvas.TextWidth(L[i]), maxW]), bmp.Canvas.TextWidth(L[i]) <= maxW);
+      joined := joined + L[i];
+    end;
+    AssertEquals('nothing is lost or added', Url, joined);
+
+    TyWrapTextCJK('aaa bbb ' + Url + ' ccc', maxW, bmp.Canvas, L);
+    AssertEquals('the words that fit still wrap at the space', 'aaa bbb', L[0]);
+    AssertEquals('and the word after the address is still there', 'ccc',
+      Copy(L[L.Count - 1], Length(L[L.Count - 1]) - 2, 3));
+
+    TyWrapTextCJK('abc', 1, bmp.Canvas, L);
+    AssertEquals('a line narrower than one letter still takes one', 3, L.Count);
+    AssertEquals('', 'a', L[0]);
+    AssertEquals('', 'c', L[2]);
+
+    TyWrapTextCJK('abcdefghij'#$E3#$80#$82, bmp.Canvas.TextWidth('abcdefghij'), bmp.Canvas, L);
+    AssertEquals('the full stop does not begin a line: the letter before it goes down with it',
+      'abcdefghi', L[0]);
+    AssertEquals('', 'j'#$E3#$80#$82, L[1]);
+  finally
+    L.Free;
+    bmp.Free;
+  end;
+
+  lab := TTyLabel.Create(nil);
+  try
+    lab.Font.PixelsPerInch := 96;
+    lab.WordWrap := True;
+    lab.Caption := Url;
+    lab.MeasureCaption(96, 0, w1, h1);
+    lab.MeasureCaption(96, w1 div 3, wN, hN);
+    AssertTrue(Format('a label measures it within the width (%d, %d)', [wN, w1 div 3]),
+      wN <= w1 div 3);
+    AssertTrue(Format('on three lines or more (%d, one line %d)', [hN, h1]), hN >= 3 * h1);
+  finally
+    lab.Free;
+  end;
+end;
+
+{ #376: the break falls between two codepoints, never inside one -- not in a two-byte letter,
+  not in a four-byte one (an emoji, a surrogate pair in UTF-16). }
+procedure TLabelTest.TestWordWrapBreaksOnlyBetweenCodepoints;
+var
+  bmp: TBitmap;
+  L: TStringList;
+  i, maxW: Integer;
+  long, joined: string;
+begin
+  long := '';
+  for i := 1 to 24 do
+    long := long + #$C3#$A9 + 'x' + #$F0#$9F#$98#$80;   // é x U+1F600
+  bmp := TBitmap.Create;
+  L := TStringList.Create;
+  try
+    bmp.SetSize(8, 8);
+    bmp.Canvas.Font.Name := 'Tahoma';
+    bmp.Canvas.Font.Size := 9;
+    for maxW := 20 to 40 do
+    begin
+      TyWrapTextCJK(long, maxW, bmp.Canvas, L);
+      AssertTrue(Format('broken at %d px', [maxW]), L.Count > 1);
+      joined := '';
+      for i := 0 to L.Count - 1 do
+      begin
+        AssertEquals(Format('line %d at %d px is whole codepoints', [i, maxW]), -1,
+          FindInvalidUTF8Codepoint(PChar(L[i]), Length(L[i])));
+        joined := joined + L[i];
+      end;
+      AssertEquals(Format('nothing lost at %d px', [maxW]), long, joined);
+    end;
   finally
     L.Free;
     bmp.Free;

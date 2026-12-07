@@ -493,9 +493,32 @@ var
   end;
 
   procedure PlaceToken(const ATok: string; AIsSpace: Boolean);
-  var w: Integer;
+  var w, k: Integer;
+      rest: string;
   begin
     w := bmp.TextSize(ATok).cx;
+    { #376: a token wider than the whole content box -- an address, a path, no space to wrap
+      at -- is broken where the line runs out, as TyWrapTextCJK breaks it: it starts a line of
+      its own, each full line goes out, and the rest goes on like any token. Every piece keeps
+      the run, so a link is a link on each of its lines. }
+    if FWordWrap and (AContentWidth > 0) and not AIsSpace and (w > AContentWidth) then
+    begin
+      k := TyOverlongWordHead(ATok, AContentWidth, bmp);
+      if k < Length(ATok) then
+      begin
+        if penX > AContentLeft then NewLine;
+        rest := ATok;
+        while k < Length(rest) do
+        begin
+          PlaceToken(Copy(rest, 1, k), False);
+          NewLine;
+          Delete(rest, 1, k);
+          k := TyOverlongWordHead(rest, AContentWidth, bmp);
+        end;
+        PlaceToken(rest, False);
+        Exit;
+      end;
+    end;
     if FWordWrap and (AContentWidth > 0) and (penX > AContentLeft)
        and (penX + w > AContentLeft + AContentWidth) then
     begin

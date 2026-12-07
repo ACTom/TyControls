@@ -49,6 +49,7 @@ type
     procedure TestLongMessageGrowsTheDialog;
     procedure TestWideMessageWidensBeforeGrowingTall;
     procedure TestShortMessageStaysNarrow;
+    procedure TestAnAddressWiderThanTheColumnWraps;
   end;
 
   TDialogBaseTest = class(TTestCase)
@@ -745,6 +746,28 @@ begin
   try
     AssertTrue(Format('a one-liner stays narrow (%d)', [d.ClientWidth]), d.ClientWidth < 420);
     AssertTrue('and short', d.ClientHeight < 220);
+  finally d.Free; end;
+end;
+
+{ #376: an address in a message, wider than the widest column the dialog allows, is broken over
+  lines inside the column instead of being cut off at its right edge. }
+procedure TMessageBuildTest.TestAnAddressWiderThanTheColumnWraps;
+var d: TTyDialog; lbl: TTyLabel; ppi, w1, h1, w, h: Integer; url: string;
+begin
+  url := 'https://example.com/downloads';
+  while Length(url) < 300 do url := url + '/a-folder-with-a-long-name';
+  d := TyBuildMessageDialog('Could not reach ' + url, mtError, [mbOK]);
+  try
+    lbl := MsgBodyLabel(d);
+    ppi := d.Font.PixelsPerInch;
+    if ppi <= 0 then ppi := 96;
+    lbl.MeasureCaption(ppi, 0, w1, h1);
+    lbl.MeasureCaption(ppi, lbl.Width, w, h);
+    AssertTrue(Format('the text is no wider than its column (%d, %d)', [w, lbl.Width]),
+      w <= lbl.Width);
+    AssertTrue(Format('the address takes several lines (%d, one line %d)', [h, h1]), h >= 3 * h1);
+    AssertTrue(Format('and the column is tall enough for them (%d, %d)', [lbl.Height, h]),
+      lbl.Height >= h);
   finally d.Free; end;
 end;
 

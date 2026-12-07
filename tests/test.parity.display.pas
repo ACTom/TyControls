@@ -28,6 +28,7 @@ type
     procedure TestAnOpaqueLabelCoversWhatIsUnder;
     procedure TestCJKTextWraps;
     procedure TestCJKPunctuationNeverBeginsALine;
+    procedure TestAWordWiderThanTheLabelBreaks;
     procedure TestTheGlowHasRoomOnTheLeft;
     procedure TestANegativeShadowHasRoomOnTheLeft;
     procedure TestListIconsScaleWithTheDPI;
@@ -294,6 +295,29 @@ begin
   finally
     b.Free;
   end;
+end;
+
+{ #376: a word wider than the whole label -- an address, a link's own text -- is broken where the
+  line runs out instead of running on past the right edge: the laid-out text is never wider than
+  the label, and the address takes three lines or more. }
+procedure TDisplay181Test.TestAWordWiderThanTheLabelBreaks;
+var h: THtml181; w1, h1, w2, h2: Integer;
+begin
+  h := THtml181.Create(FForm);
+  h.Parent := FForm;
+  h.WordWrap := True;
+  h.SetBounds(0, 0, 120, 20);
+  h.Html := 'x';
+  w1 := 0; h1 := 0;
+  h.CalculatePreferredSize(w1, h1, False);
+  h.Html := 'see <a href="https://example.com">' +
+    'https://example.com/a/very/long/path/without/any/space/in/it/index.html</a> end';
+  w2 := 0; h2 := 0;
+  h.CalculatePreferredSize(w2, h2, False);
+  AssertTrue(Format('the text stays within the label (%d, %d)', [w2, h.ClientWidth]),
+    w2 <= h.ClientWidth);
+  AssertTrue(Format('the address is broken over lines (%d, one line %d)', [h2, h1]),
+    h2 >= 4 * h1);
 end;
 
 procedure TDisplay181Test.TestTheGlowHasRoomOnTheLeft;
