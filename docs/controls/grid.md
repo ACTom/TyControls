@@ -518,7 +518,9 @@ Grid.TreeParentColumn := 2;     // 父编号
 - 两个都设了才按编号建树,只设一个时照旧用 `OnGetNodeLevel`。
 - 显示顺序是这片森林的先序:一行,然后它的整棵子树;同一个父行的孩子按数据顺序,排序时按排序键排(见下面《排序和筛选》)。
 - 改了编号或父编号所在列的格子、增删行、搬行,树会重读、重排。折叠状态记在行上,跟着行走。
-  增删列时这两个属性跟着各自的列走,删掉的那一列就变回 -1。
+  改别的列的格子(编辑、勾选、粘贴)树不重读;编号要是 `OnGetCellText` 从别的列算出来的,改完调一次 `TreeChanged`。
+  增删列时这两个属性跟着各自的列走,删掉的那一列就变回 -1。只是跟着列挪了位置,还是那棵树,节点的折叠状态不变;
+  删掉的是其中一列,树就换了,节点按 `TreeExpandedLevels` 从头来。
 - 节点查询(`NodeParent`、`NodeChildCount`、`NodeHasNextSibling`……)、筛选、折叠、按键都照常。`NodeHasNextSibling` 问的是数据顺序里后面还有没有同一个父行的行。
 - 十万行、顺序打乱的数据,建树和排出显示顺序在本机约 0.4 秒,和行数大致成正比。
 
@@ -579,7 +581,8 @@ Grid.TreeParentColumn := 2;     // 父编号
     才问它,而且在表格本来就要问这一行的时候问(画到这一行、按键或代码要它的状态、`ExpandAllNodes`),
     不会每次重读树都把每一行问一遍。
   - 从头再来(每个节点都按层级)的时候:载入窗体、第一次设 `TreeColumn`、设 `TreeKeyColumn` / `TreeParentColumn`、
-    设 `TreeExpandedLevels` 本身、行重新装进来(`RowCount` 从 0 起、`Clear`、导入 CSV)。树换到另一列不算。
+    设 `TreeExpandedLevels` 本身、行重新装进来(`RowCount` 从 0 起、`Clear`、导入 CSV)。树换到另一列不算,
+    增删列让 `TreeKeyColumn` / `TreeParentColumn` 跟着列挪位置也不算。
   - 这是一开始的状态,不是一次折叠:不发 `OnNodeCollapsing` / `OnNodeCollapsed`,也不进撤销。
   - 运行时把它设回 -1,所有节点马上展开。
 - 代码把光标放到折叠的节点下面(`Row := …`)时,表格从外到内展开它上面折叠的节点,照常发事件;被拒的话这一行就还藏着。

@@ -12533,11 +12533,13 @@ begin
   { 数据变了 → 汇总要重算。挂在这个收口点上,于是编辑、粘贴、填充、
     行置换、撤销全都自动失效 —— 与撤销的记录点是同一处口子。 }
   InvalidateAggregates;
-  { #271: a host may keep the levels in the cells: the tree is read again on the next
-    question (the order is not rebuilt for an edit, as before). }
-  DropTreeIndex;
+  { #271: a host may keep the levels in any cell: the tree is read again on the next
+    question (the order is not rebuilt for an edit, as before). Review: a tree from the key
+    and the parent column is read from those two only -- a write to another column (an edit,
+    a check box, a paste) leaves it as it is instead of reading and hashing every row again. }
+  if not TreeFromKeys then DropTreeIndex
   { #348: a key or a parent of a tree from the data moves rows within the tree: so its order }
-  if TreeFromKeys and ((ACol = FTreeKeyColumn) or (ACol = FTreeParentColumn)) then
+  else if (ACol = FTreeKeyColumn) or (ACol = FTreeParentColumn) then
     InvalidateOrder;
   Invalidate;
   { #140: written while the user edits it, the cell's new value goes into the editor, as LCL's
@@ -17834,13 +17836,14 @@ begin
   i := Moved(TreeColumn);
   if gone then i := -1;
   TreeColumn := i;
-  { #348: the key and the parent column go with their columns too }
+  { #348: the key and the parent column go with their columns too. Review: moved, they make
+    the same tree -- set silently, as SetTreeColumn leaves a tree that only moves to another
+    column, so the nodes the user opened and closed stay so. Gone, the tree is another one:
+    through the setter, which starts it over. }
   i := Moved(FTreeKeyColumn);
-  if gone then i := -1;
-  TreeKeyColumn := i;
+  if gone then TreeKeyColumn := -1 else FTreeKeyColumn := i;
   i := Moved(FTreeParentColumn);
-  if gone then i := -1;
-  TreeParentColumn := i;
+  if gone then TreeParentColumn := -1 else FTreeParentColumn := i;
 
   { 插进一个分组的中间,分组就宽一列;删掉只剩一列的分组,分组就没了。 }
   for i := HeaderGroups.Count - 1 downto 0 do

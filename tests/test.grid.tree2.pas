@@ -27,8 +27,11 @@ type
     { the colour DrawTreeLines draws with }
     function LineColour: TBGRAPixel;
   public
+    { review: how often the key tree's cells were read (TreeKeyText), two per row a build }
+    KeyReads: Integer;
     { review: the width and the rows the last frame was laid out with }
     FrameW, FrameRows: Integer;
+    function TreeKeyText(ARow: Integer; AParent: Boolean): string; override;
     procedure RenderBackgroundBitmap(P: TTyPainter; const M: TTyGridMetrics;
       const R: TRect); override;
   end;
@@ -155,8 +158,11 @@ type
     procedure TestUngroupingBringsTheTreeBackAsItWas;
     procedure TestAGroupedTreeLoadsTheSameWhateverTheOrder;
     procedure TestAGroupedTreesBandTakesItsRowsAsTheGroupsShowThem;
-    { review of batch 2: the start states and the order (#352), and their cost }
+    { review of batch 2: the start states and the order (#352), a column shift (#348), the
+      cost of both }
     procedure TestLevelsWrittenAfterTheRowsStartTheNodesAndTheOrderFollows;
+    procedure TestAColumnShiftKeepsTheNodesTheUserToggled;
+    procedure TestAWriteOutsideTheKeyColumnsKeepsTheKeyTree;
     procedure TestTheStartAsksTheHostOnlyAboutRowsItAsksAnyway;
     procedure TestALeafTheHostSaysHasChildrenStartsAsItsLevelSays;
   end;
@@ -188,6 +194,12 @@ end;
 function TTree2Grid.LineColour: TBGRAPixel;
 begin
   Result := TreeLineColor(CurrentStyle);
+end;
+
+function TTree2Grid.TreeKeyText(ARow: Integer; AParent: Boolean): string;
+begin
+  Inc(KeyReads);
+  Result := inherited TreeKeyText(ARow, AParent);
 end;
 
 procedure TTree2Grid.RenderBackgroundBitmap(P: TTyPainter; const M: TTyGridMetrics;
@@ -2072,6 +2084,74 @@ begin
     FG := nil;
     host.Free;
   end;
+end;
+
+{ #348, review. Breaks when a column inserted or deleted in front of the key and parent
+  columns moves them through their setters, which start the tree over: the nodes the user
+  opened or closed go back to their start states. }
+procedure TTyGridTree2Test.TestAColumnShiftKeepsTheNodesTheUserToggled;
+begin
+  MakeKeyTree(FOURKEY, FOURPAR);
+  FG.TreeExpandedLevels := 1;
+  AssertEquals('precondition', '1,2,6', CollapsedRows);
+  FG.ToggleNode(1);                         { the user opens A1 }
+  FG.ToggleNode(8);                         { and closes B }
+  AssertEquals('2,6,8', CollapsedRows);
+  FG.InsertColumn(0);
+  AssertEquals('precondition: the keys moved', 3, FG.TreeKeyColumn);
+  AssertEquals('a column put in front keeps them', '2,6,8', CollapsedRows);
+  FG.DeleteColumn(0);
+  AssertEquals(3, FG.TreeParentColumn);
+  AssertEquals('so does one taken out', '2,6,8', CollapsedRows);
+  AssertEquals('the same tree', '0,1,2,5,6,8', Shown);
+  { the parent column itself goes: no tree from keys now, every row a root -- a tree of
+    other rows, which starts over (B's state is not kept on a row with no children) }
+  FG.DeleteColumn(3);
+  AssertEquals(-1, FG.TreeParentColumn);
+  AssertEquals('started over', '', CollapsedRows);
+  AssertEquals('0,1,2,3,4,5,6,7,8,9', Shown);
+end;
+
+{ #348, review. Breaks when a write to a column the key tree is not built from drops its
+  index (every row's key and parent read again, and hashed, after each edit), or when a
+  write to the key or parent column does not -- or when a tree from OnGetNodeLevel stops
+  reading its levels again after a write to any cell (a host may keep them anywhere). }
+procedure TTyGridTree2Test.TestAWriteOutsideTheKeyColumnsKeepsTheKeyTree;
+var
+  keys, pars: array of string;
+  i: Integer;
+  bmp: TBGRABitmap;
+begin
+  SetLength(keys, 200);
+  SetLength(pars, 200);
+  for i := 0 to 199 do
+  begin
+    keys[i] := 'k' + IntToStr(i);
+    if i = 0 then pars[i] := '' else pars[i] := 'k' + IntToStr((i - 1) div 2);
+  end;
+  MakeKeyTree(keys, pars);
+  bmp := FG.Render;
+  bmp.Free;
+  FG.KeyReads := 0;
+  FG.Cells[4, 5] := 'x';
+  FG.Cells[1, 7] := 'y';
+  FG.Cells[0, 9] := 'z';                    { the tree column's own text }
+  bmp := FG.Render;
+  bmp.Free;
+  AssertEquals('row 9 still under row 4', 4, FG.NodeParent(9));
+  AssertEquals('no key read again', 0, FG.KeyReads);
+  FG.Cells[3, 9] := 'k0';
+  AssertEquals('a parent written: row 9 under row 0', 0, FG.NodeParent(9));
+  AssertEquals('every key and parent read again', 400, FG.KeyReads);
+  FG.KeyReads := 0;
+  FG.Cells[2, 9] := 'k9b';
+  AssertEquals('a key written: row 19 lost its parent', -1, FG.NodeParent(19));
+  AssertEquals(400, FG.KeyReads);
+  FreeAndNil(FG);
+  MakeTree([0, 1, 1]);
+  AssertEquals(1, FG.NodeLevelOf(1));
+  FG.Cells[1, 1] := '0';
+  AssertEquals('a level written to a cell is read', 0, FG.NodeLevelOf(1));
 end;
 
 { #352, review. Breaks when working out the start states asks OnGetHasChildren about every
