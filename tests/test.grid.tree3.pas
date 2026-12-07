@@ -131,11 +131,13 @@ type
     { review fixes }
     procedure TestAPasteGoesOnPastTheFooterRows;
     procedure TestAPasteGoesOnPastAGroupsRows;
+    procedure TestTheJsonExportParsesWhenAFooterRowIsLast;
   end;
 
 implementation
 
 uses
+  fpjson, jsonparser,
   tyControls.StrConsts;
 
 { ---- TTree3Grid ---- }
@@ -1471,6 +1473,43 @@ begin
   AssertEquals('from the last row, past b''s footer: two rows added', 9, FG.RowCount);
   AssertEquals('each line on its row', 'u,v,w',
     FG.Cells[0, 6] + ',' + FG.Cells[0, 7] + ',' + FG.Cells[0, 8]);
+end;
+
+{ Breaks when SaveToJSONText decides the comma after an object by the display position, so that
+  a footer row last on screen (a tree's, or a group's under gfAlways) leaves a comma before the
+  closing bracket and the text does not parse. }
+procedure TTyGridTree3Test.TestTheJsonExportParsesWhenAFooterRowIsLast;
+var
+  r: Integer;
+
+  procedure CheckParses(const AWhere: string);
+  var
+    j: TJSONData;
+  begin
+    j := GetJSON(FG.SaveToJSONText);
+    try
+      AssertTrue(AWhere + ': an array', j is TJSONArray);
+      AssertEquals(AWhere + ': one object per data row', 7, j.Count);
+      AssertEquals(AWhere + ': the last is B1', 'B1', TJSONObject(j.Items[6]).Strings['col0']);
+    finally
+      j.Free;
+    end;
+  end;
+
+begin
+  MakeTree7;
+  FG.SetColumnAggregate(2, gagSum);
+  FG.TreeSubtotals := gtsFooter;
+  AssertEquals('precondition: a footer row last', 'f5', Copy(Kinds, Length(Kinds) - 1, 2));
+  CheckParses('a tree');
+  FG.TreeSubtotals := gtsNone;
+  for r := 0 to 6 do
+    if r < 4 then FG.Cells[3, r] := 'a' else FG.Cells[3, r] := 'b';
+  FG.GroupFooters := gfAlways;
+  FG.GroupByColumn(3);
+  AssertEquals('precondition: a group footer last', 'g,d4,d5,d6,g',
+    Copy(Kinds, Length(Kinds) - 11, 12));
+  CheckParses('a grouped grid');
 end;
 
 initialization

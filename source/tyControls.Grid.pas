@@ -23184,9 +23184,11 @@ begin
                 TyJsonQuote(GetCellText(cIdx, dataRow));
       end;
       line := line + '}';
-      if pos < DisplayRowCount - 1 then line := line + ',';
       sb.Add(line);
     end;
+    { a comma after every object but the last -- #358 review: not after every display position
+      but the last, for a footer row last on screen (a tree's, a group's) left one before ']' }
+    for pos := 0 to sb.Count - 2 do sb[pos] := sb[pos] + ',';
 
     if sb.Count = 0 then Exit('[]');
     Result := '[' + LineEnding + sb.Text + ']';
