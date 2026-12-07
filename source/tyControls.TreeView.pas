@@ -3409,7 +3409,8 @@ begin
     FAutoSizing := True;
     try
       PPI      := Font.PixelsPerInch;
-      contentW := MulDiv(ContentRect.Width, 96, PPI);
+      { #372: a width that scales back inside the content area -- MulDiv can round up. }
+      contentW := TyFitLogicalWidth(ContentRect.Width, PPI);
       FHeader.Columns.ApplyAutoSize(contentW, FHeader.AutoSizeIndex);
       if FHeader.Columns.Count > 0 then
         FRangeX := MulDiv(FHeader.Columns.TotalWidth, Font.PixelsPerInch, 96);
@@ -7654,18 +7655,9 @@ begin
     col.Width := newWidth;  // setter clamps + UpdatePositions + fires HeaderChanged → repaint
     if Assigned(FOnColumnResized) then
       FOnColumnResized(Self, FResizeColumn);
-    { D4: if hoAutoResize is on, re-apply auto-size after a manual resize }
-    if (hoAutoResize in FHeader.Options) and (FHeader.AutoSizeIndex >= 0) and
-       (FHeader.AutoSizeIndex < FHeader.Columns.Count) then
-    begin
-      PPI := Font.PixelsPerInch;
-      FHeader.Columns.ApplyAutoSize(
-        MulDiv(ContentRect.Width, 96, PPI),
-        FHeader.AutoSizeIndex);
-      if FHeader.Columns.Count > 0 then
-        FRangeX := MulDiv(FHeader.Columns.TotalWidth, Font.PixelsPerInch, 96);
-      UpdateScrollBars;
-    end;
+    { D4: if hoAutoResize is on, re-apply auto-size after a manual resize -- through the one
+      routine that does it, so the width it fills is computed in one place (#372). }
+    ApplyHeaderAutoSize;
     Exit;
   end;
 

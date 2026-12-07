@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, SysUtils, fpcunit, testregistry,
-  tyControls.Columns, tyControls.TreeView;
+  tyControls.Columns, tyControls.TreeView, tyControls.ListView.Layout, tyControls.ListView;
 
 type
   TTreePaintProbe = class(TTyTreeView)
@@ -15,13 +15,25 @@ type
     procedure Invalidate; override;
   end;
 
+  TListBarProbe = class(TTyListView)
+  public
+    function HBarVisible: Boolean;
+  end;
+
   THeaderAutoSizeTest = class(TTestCase)
   published
     procedure TestTreeAutoSizeFollowsAColumnResize;
     procedure TestTreeEmptyListMessageRepaints;
+    procedure TestTreeAutoSizeFitsAtAnyScale;
+    procedure TestListAutoSizeFitsAtAnyScale;
   end;
 
 implementation
+
+function TListBarProbe.HBarVisible: Boolean;
+begin
+  Result := HScrollBar.Visible;
+end;
 
 procedure TTreePaintProbe.Invalidate;
 begin
@@ -66,6 +78,78 @@ begin
   finally
     t.Free;
   end;
+end;
+
+const
+  FitPpis: array[0..4] of Integer = (96, 120, 144, 168, 192);
+
+{ #372: the auto column fills the rest without running a pixel past it at any scale. Sized
+  as MulDiv(width, 96, PPI) it could round up, and the columns then scaled back one pixel
+  wider than the content area -- a horizontal scroll bar for nothing. Wide enough that the
+  other two columns (180 logical px) fit at 192 PPI too. }
+procedure THeaderAutoSizeTest.TestTreeAutoSizeFitsAtAnyScale;
+var
+  t: TTyTreeView;
+  c: TTyColumn;
+  k, w: Integer;
+  at: string;
+begin
+  for k := 0 to High(FitPpis) do
+    for w := 500 to 511 do
+    begin
+      at := Format('at %d PPI, %d px wide', [FitPpis[k], w]);
+      t := TTyTreeView.Create(nil);
+      try
+        t.Font.PixelsPerInch := FitPpis[k];
+        t.SetBounds(0, 0, w, 200);
+        c := t.Header.Columns.Add as TTyColumn;
+        c.Width := 100;
+        c := t.Header.Columns.Add as TTyColumn;
+        c.Width := 50;
+        c := t.Header.Columns.Add as TTyColumn;
+        c.Width := 80;
+        t.Header.AutoSizeIndex := 1;
+        t.Header.Options := [hoVisible, hoColumnResize, hoAutoResize];
+        AssertTrue(Format('the columns fit %s (%d of %d)', [at, t.RangeX, t.ContentRect.Width]),
+          t.RangeX <= t.ContentRect.Width);
+        AssertTrue(Format('and still fill it %s (%d of %d)', [at, t.RangeX, t.ContentRect.Width]),
+          t.RangeX >= t.ContentRect.Width - 1);
+      finally
+        t.Free;
+      end;
+    end;
+end;
+
+procedure THeaderAutoSizeTest.TestListAutoSizeFitsAtAnyScale;
+var
+  l: TListBarProbe;
+  c: TTyColumn;
+  k, w: Integer;
+  at: string;
+begin
+  for k := 0 to High(FitPpis) do
+    for w := 500 to 511 do
+    begin
+      at := Format('at %d PPI, %d px wide', [FitPpis[k], w]);
+      l := TListBarProbe.Create(nil);
+      try
+        l.Font.PixelsPerInch := FitPpis[k];
+        l.SetBounds(0, 0, w, 200);
+        l.ViewStyle := lvsReport;
+        c := l.Header.Columns.Add as TTyColumn;
+        c.Width := 100;
+        c := l.Header.Columns.Add as TTyColumn;
+        c.Width := 50;
+        c := l.Header.Columns.Add as TTyColumn;
+        c.Width := 80;
+        l.Items.Add.Caption := 'a';
+        l.Header.AutoSizeIndex := 1;
+        l.Header.Options := l.Header.Options + [hoAutoResize];
+        AssertFalse('no horizontal bar ' + at, l.HBarVisible);
+      finally
+        l.Free;
+      end;
+    end;
 end;
 
 initialization

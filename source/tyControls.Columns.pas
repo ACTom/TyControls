@@ -507,6 +507,13 @@ function TyColumnAxis(AOriginX, APPI: Integer): TTyColumnAxis; overload;
 function TyColumnAxis(AOriginX, APPI: Integer; ARightToLeft: Boolean;
   ABandLeft, ABandRight: Integer): TTyColumnAxis; overload;
 
+{ #372. The widest logical (96 PPI) width that, scaled to APPI the way a column is scaled
+  (MulDiv(w, APPI, 96)), still fits in ADevicePx. MulDiv(ADevicePx, 96, APPI) alone can round
+  UP -- at 144 PPI, 802 px gives 535, which scales back to 803 -- and columns filled to that
+  width end a pixel past the space they were filling: a horizontal scroll bar for nothing,
+  and with it a layout that never settles. Use this wherever columns are sized to fill. }
+function TyFitLogicalWidth(ADevicePx, APPI: Integer): Integer;
+
 implementation
 
 type
@@ -569,6 +576,15 @@ end;
 function TyColumnSpan(ALogicalLeft, ALogicalWidth, AOriginX, APPI: Integer): TTyColumnSpan;
 begin
   Result := TyColumnSpan(ALogicalLeft, ALogicalWidth, TyColumnAxis(AOriginX, APPI));
+end;
+
+function TyFitLogicalWidth(ADevicePx, APPI: Integer): Integer;
+begin
+  if APPI <= 0 then APPI := 96;
+  if ADevicePx <= 0 then Exit(0);
+  Result := MulDiv(ADevicePx, 96, APPI);
+  { At most one step back: rounding up never gains more than one logical pixel. }
+  while (Result > 0) and (MulDiv(Result, APPI, 96) > ADevicePx) do Dec(Result);
 end;
 
 { ---------------------------------------------------------------------------

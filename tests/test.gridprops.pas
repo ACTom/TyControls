@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, fpcunit, testregistry,
-  tyControls.Columns, tyControls.Grid;
+  tyControls.Types, tyControls.Columns, tyControls.Grid;
 
 type
   TGridProbe = class(TTyStringGrid)
@@ -20,6 +20,10 @@ type
     procedure Invalidate; override;
     function ViewW: Integer;
     function ViewH: Integer;
+    { #372 }
+    function ContentW: Integer;
+    function FitsOnlyWithoutTheHorizontalBar: Boolean;
+    procedure Relayout;
   end;
 
   TGridPropsTest = class(TTestCase)
@@ -45,6 +49,9 @@ type
     procedure TestMaxColWidthBoundsTheAutoFit;
     procedure TestMaxColWidthBoundsAutoSizeIndex;
     procedure TestAutoSortKindReadsTheColumn;
+    procedure TestFilledColumnsNeedNoBarAtAnyScale;
+    procedure TestAutoSizeColumnNeedsNoBarAtAnyScale;
+    procedure TestFilledColumnsSettleTheBars;
   end;
 
 implementation
@@ -63,6 +70,30 @@ end;
 function TGridProbe.ViewH: Integer;
 begin
   Result := ViewportH;
+end;
+
+function TGridProbe.ContentW: Integer;
+begin
+  Result := ContentWidthPx;
+end;
+
+{ The rows fit the client area, but not once a horizontal bar takes its strip: the height at
+  which a stray horizontal bar also brings the vertical one. }
+function TGridProbe.FitsOnlyWithoutTheHorizontalBar: Boolean;
+var
+  body: Integer;
+begin
+  body := ContentHeightPx - FixedRowsHeightPx;
+  Result := (body <= ClientHeight - FrozenHeightPx)
+    and (body > ClientHeight - ScaleI(ActiveController.Metric('--scrollbar-size', TyScrollbarSize))
+      - FrozenHeightPx);
+end;
+
+{ What every layout round does to the grid: LCL calls Resize again and again until nothing
+  asks for another round. }
+procedure TGridProbe.Relayout;
+begin
+  UpdateScrollBars;
 end;
 
 procedure TGridPropsTest.CanSort(Sender: TObject; ACol: Integer; var AAllow: Boolean);
@@ -407,6 +438,117 @@ begin
   finally
     g.Free;
   end;
+end;
+
+const
+  FillPpis: array[0..4] of Integer = (96, 120, 144, 168, 192);
+
+{ #372: filled columns fit the viewport at every scale. At 144 PPI a viewport 301 px wide was
+  filled with 201 logical px, which scale back to 302 -- a pixel too wide, so a horizontal
+  bar came for nothing. A run of widths, so each scale meets its rounding. }
+procedure TGridPropsTest.TestFilledColumnsNeedNoBarAtAnyScale;
+var
+  g: TGridProbe;
+  k, w: Integer;
+  at: string;
+begin
+  for k := 0 to High(FillPpis) do
+    for w := 300 to 311 do
+    begin
+      at := Format('at %d PPI, %d px wide', [FillPpis[k], w]);
+      g := NewGrid([50, 40, 80]);
+      try
+        g.Font.PixelsPerInch := FillPpis[k];
+        g.AutoFillColumns := True;
+        g.SetBounds(0, 0, w, 200);
+        g.Relayout;
+        AssertEquals('no horizontal bar ' + at, g.ClientHeight, g.ViewH);
+        AssertTrue(Format('the columns fit %s (%d of %d)', [at, g.ContentW, g.ViewW]),
+          g.ContentW <= g.ViewW);
+        AssertTrue(Format('and still fill it %s (%d of %d)', [at, g.ContentW, g.ViewW]),
+          g.ContentW >= g.ViewW - 1);
+      finally
+        g.Free;
+      end;
+    end;
+end;
+
+{ #372: Header.AutoSizeIndex fills the rest from the same width, so it rounds the same way. }
+procedure TGridPropsTest.TestAutoSizeColumnNeedsNoBarAtAnyScale;
+var
+  g: TGridProbe;
+  k, w: Integer;
+  at: string;
+begin
+  for k := 0 to High(FillPpis) do
+    for w := 400 to 411 do
+    begin
+      at := Format('at %d PPI, %d px wide', [FillPpis[k], w]);
+      g := NewGrid([50, 40, 80]);
+      try
+        g.Font.PixelsPerInch := FillPpis[k];
+        g.SetBounds(0, 0, w, 200);
+        g.Header.AutoSizeIndex := 1;
+        g.Header.Options := g.Header.Options + [hoAutoResize];
+        g.Relayout;
+        AssertEquals('no horizontal bar ' + at, g.ClientHeight, g.ViewH);
+        AssertTrue(Format('the columns fit %s (%d of %d)', [at, g.ContentW, g.ViewW]),
+          g.ContentW <= g.ViewW);
+        AssertTrue(Format('and still fill it %s (%d of %d)', [at, g.ContentW, g.ViewW]),
+          g.ContentW >= g.ViewW - 1);
+      finally
+        g.Free;
+      end;
+    end;
+end;
+
+{ #372: and the bars settle. With rows that fit only while no horizontal bar takes its strip,
+  the stray bar brought the vertical one too; the narrower viewport was then filled exactly,
+  both bars went, and the next layout round found the extra pixel again -- LCL gave up after
+  2000 rounds with "InvalidatePreferredSize loop detected" (the admin example, 144 PPI). }
+procedure TGridPropsTest.TestFilledColumnsSettleTheBars;
+var
+  g: TGridProbe;
+  k, w, h, round: Integer;
+  found, hv, vv: Boolean;
+  at: string;
+begin
+  for k := 0 to High(FillPpis) do
+    for w := 300 to 311 do
+    begin
+      g := NewGrid([50, 40, 80]);
+      try
+        g.Font.PixelsPerInch := FillPpis[k];
+        g.AutoFillColumns := True;
+        g.RowCount := 3;
+        found := False;
+        for h := 60 to 400 do
+        begin
+          g.SetBounds(0, 0, w, h);
+          if g.FitsOnlyWithoutTheHorizontalBar then
+          begin
+            found := True;
+            Break;
+          end;
+        end;
+        at := Format('at %d PPI, %d x %d px', [FillPpis[k], w, h]);
+        AssertTrue('setup: rows that fit only without the horizontal bar ' + at, found);
+        g.Relayout;
+        hv := g.HScrollBar.Visible;
+        vv := g.VScrollBar.Visible;
+        for round := 1 to 4 do
+        begin
+          g.Relayout;
+          AssertEquals(Format('the horizontal bar stays put, round %d %s', [round, at]), hv,
+            g.HScrollBar.Visible);
+          AssertEquals(Format('the vertical bar stays put, round %d %s', [round, at]), vv,
+            g.VScrollBar.Visible);
+        end;
+        AssertFalse('and the rows need neither bar ' + at, hv or vv);
+      finally
+        g.Free;
+      end;
+    end;
 end;
 
 initialization
