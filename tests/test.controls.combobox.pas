@@ -64,6 +64,7 @@ type
     procedure TestTheFieldsEventsAreTheCombos;
     procedure TestOneTabStopPerCombo;
     procedure TestTypeAheadKeepsTheCurrentItemWhileThePrefixGrows;
+    procedure TestTypeAheadStartsOverAfterAPauseOnItsClock;
     procedure TestItemsChangedWhileOpenArePickedRight;
     procedure TestNoCloseUpWithNothingOpen;
     procedure TestAnOpenListIsNotOpenedAgain;
@@ -160,6 +161,16 @@ type
     procedure TestMaxLengthCharCaseRoundTrip;
   end;
 implementation
+
+{ #342: the type-ahead clock a test holds still or moves on, so keys typed in a row run together
+  however busy the machine is, and a pause is a number rather than a Sleep. }
+var
+  GTypeAheadNow: QWord = 1000000;
+
+function HeldTypeAheadClock: QWord;
+begin
+  Result := GTypeAheadNow;
+end;
 
 procedure TChangeProbe.Handle(Sender: TObject);
 begin
@@ -791,10 +802,12 @@ begin
   FKeys := 0;
   FPresses := 0;
   FUtf8 := 0;
+  TyTypeAheadClock := @HeldTypeAheadClock;
 end;
 
 procedure TComboKeysTest.TearDown;
 begin
+  TyTypeAheadClock := nil;
   FreeAndNil(FForm);
 end;
 
@@ -931,6 +944,23 @@ begin
   AssertEquals('ap still names Apple: it stays', 'Apple', c.Text);
   c.DoTypeChar('r');
   AssertEquals('apr moves on', 'Apricot', c.Text);
+end;
+
+{ #342: keys typed within TyTypeAheadPauseMs run into one search, a longer pause starts it over --
+  measured by the type-ahead clock, never the machine's, so a busy machine cannot split "ap". }
+procedure TComboKeysTest.TestTypeAheadStartsOverAfterAPauseOnItsClock;
+var c: TComboAccess;
+begin
+  c := NewCombo(csDropDownList);
+  c.DoTypeChar('a');
+  AssertEquals('setup: a', 'Apple', c.Text);
+  Inc(GTypeAheadNow, TyTypeAheadPauseMs);
+  c.DoTypeChar('a');
+  AssertEquals('a pause of exactly the limit still runs on: "aa" names nothing, Apple stays',
+    'Apple', c.Text);
+  Inc(GTypeAheadNow, TyTypeAheadPauseMs + 1);
+  c.DoTypeChar('a');
+  AssertEquals('a longer pause starts over: "a" alone moves on to the next a', 'Apricot', c.Text);
 end;
 
 procedure TComboKeysTest.TestItemsChangedWhileOpenArePickedRight;

@@ -186,6 +186,16 @@ type
 
 implementation
 
+{ #342: the type-ahead clock a test holds still or moves on, so keys typed in a row run together
+  however busy the machine is, and a pause is a number rather than a Sleep. }
+var
+  GTypeAheadNow: QWord = 1000000;
+
+function HeldTypeAheadClock: QWord;
+begin
+  Result := GTypeAheadNow;
+end;
+
 { TTyCustomGrid and TTyListView keep their two scroll bars PROTECTED, so reach them the way
   this repo already reaches protected members from a test: a descendant declared here, used
   purely as a cast. }
@@ -1734,6 +1744,9 @@ var
   grid: TTyStringGrid;
 begin
   grid := NewEditorGrid(gekPickList, 'apple');
+  { #342: the two keys run into one search only within the type-ahead pause; held still, a busy
+    machine cannot let it pass between them. }
+  TyTypeAheadClock := @HeldTypeAheadClock;
   try
     (grid.Header.Columns[0] as TTyGridColumn).PickList.CommaText :=
       'apple,banana,blueberry,cherry';
@@ -1746,6 +1759,7 @@ begin
     AssertTheGridHasTheFocus(grid, 'after typing on');
     AssertNothingRaised('typing on a pick-list cell');
   finally
+    TyTypeAheadClock := nil;
     grid.Free;
   end;
 end;
