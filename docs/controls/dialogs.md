@@ -54,7 +54,7 @@ TyShowAbout('', Info);
 | `AppIcon` | 顶部的图标。不填时用 `Application.Icon`；两者都没有就不留图标位。 |
 | `AppName` | 图标下方的大号名称。不填时用窗口标题。 |
 | `Developer` | 名称下方，弱化颜色。 |
-| `Version`、`Build` | 一个胶囊标签，例如「版本 1.2.0 · 构建 42」。`Version` 已经以「Version」或「版本」开头时不再重复。 |
+| `Version`、`Build` | 一个胶囊标签，例如「版本 1.2.0 · 构建 42」。`Version` 已经以「Version」或「版本」开头时不再重复。胶囊最宽与正文同宽，放不下时末尾显示「…」，鼠标停在上面可以看到完整的版本号。 |
 | `Description` | 居中的正文，自动换行。 |
 | `Homepage`、`SupportURL`、`IssueURL` | 第一组列表：「官网」「技术支持」「反馈问题」。行尾显示网址，点击后用系统浏览器打开。 |
 | `ReleaseNotes`、`Credits`、`LicenseText` | 第二组列表：「发行说明」「致谢」「许可证」。点击后在同一窗口里打开这段文字。 |

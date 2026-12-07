@@ -58,6 +58,7 @@ type
     procedure TestTheKeysScrollAPageFromClose;
     procedure TestTheWindowIsAsTallAsThePage;
     procedure TestAtHighPPI;
+    procedure TestALongVersionEndsInAnEllipsis;
   end;
 implementation
 
@@ -1174,6 +1175,53 @@ begin
     Application.Scaled := saveScaled;
     TyTestSimulateScreen(saveScreen);
   end;
+end;
+
+{ #377: the version pill grows with its text up to the page's width and no further; a version too
+  long for that ends in an ellipsis inside the pill, and the pill's hint has the whole of it. A
+  version that fits is shown whole, with no hint. }
+procedure TAboutDialogTest.TestALongVersionEndsInAnEllipsis;
+const
+  Ellipsis = #$E2#$80#$A6;
+var d: TTyAboutForm;
+    info: TTyAboutInfo;
+    pill: TTyLabel;
+    i, w, h: Integer;
+    full, shown, start: string;
+begin
+  info := FullInfo;
+  info.Build := '';
+  info.Version := '3.0.5';
+  for i := 1 to 30 do info.Version := info.Version + '-nightly';
+  full := Format(rsDlgAboutVersion, [info.Version]);
+  start := Format(rsDlgAboutVersion, ['3.0.5']);
+  d := TyBuildAboutDialog('', info);
+  try
+    pill := nil;
+    for i := 0 to d.ComponentCount - 1 do
+      if (d.Components[i] is TTyLabel) and
+        (Copy(TTyLabel(d.Components[i]).Caption, 1, Length(start)) = start) then
+        pill := TTyLabel(d.Components[i]);
+    AssertNotNull('the pill', pill);
+    shown := pill.Caption;
+    AssertEquals('it ends in an ellipsis: ' + shown, Ellipsis,
+      Copy(shown, Length(shown) - Length(Ellipsis) + 1, Length(Ellipsis)));
+    AssertEquals('after the start of the version', Copy(full, 1, Length(shown) - Length(Ellipsis)),
+      Copy(shown, 1, Length(shown) - Length(Ellipsis)));
+    AssertTrue(Format('the pill is no wider than the page (%d, %d)', [pill.Width, pill.Parent.ClientWidth]),
+      pill.Width <= pill.Parent.ClientWidth);
+    w := 0;
+    h := 0;
+    pill.InvalidatePreferredSize;
+    pill.GetPreferredSize(w, h, True);
+    AssertTrue(Format('and what it shows fits in it (%d, %d)', [w, pill.Width]), w <= pill.Width);
+    AssertEquals('the hint has the whole version', full, pill.Hint);
+    AssertTrue('and shows', pill.ShowHint);
+    info.Version := '3.0.5';
+    d.SetInfo(info);
+    AssertEquals('a version that fits is whole', start, pill.Caption);
+    AssertFalse('with no hint', pill.ShowHint);
+  finally d.Free; end;
 end;
 
 initialization
