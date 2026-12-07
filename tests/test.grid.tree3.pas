@@ -129,11 +129,19 @@ type
     procedure TestAGroupedGridHasNoTreeSubtotals;
     procedure TestAHostsDataIsAddedUpAsItIsNow;
     procedure TestASubtotalIsWorkedOutOnce;
+    { review fixes }
+    procedure TestAPasteGoesOnPastTheFooterRows;
+    procedure TestAPasteGoesOnPastAGroupsRows;
+    procedure TestTheJsonExportParsesWhenAFooterRowIsLast;
+    procedure TestFooterAndGroupRowsAreDrawnAmongTheFixedRows;
+    procedure TestAParentWithEveryChildFilteredOutDrawsItsValue;
+    procedure TestSpaceOnAReadOnlyCheckBoxCellTogglesTheNode;
   end;
 
 implementation
 
 uses
+  fpjson, jsonparser,
   tyControls.StrConsts;
 
 { ---- TTree3Grid ---- }
@@ -1450,6 +1458,194 @@ begin
   FG.GroupByColumn(3);
   AssertEquals('a group''s rows, no tree footer among them', 0, Pos('f', Kinds));
   AssertTrue('the group row is one', Pos('g', Kinds) = 1);
+end;
+
+{ ---- review of batch 3 ---- }
+
+{ Breaks when a pasted block's lines are laid on display positions, so that a line landing on a
+  footer row is dropped and the rows after it get the wrong lines, or when the rows a paste
+  adds at the end are counted with the footer rows as if those took lines. }
+procedure TTyGridTree3Test.TestAPasteGoesOnPastTheFooterRows;
+begin
+  MakeTree7;
+  FG.SetColumnAggregate(2, gagSum);
+  FG.TreeSubtotals := gtsFooter;
+  AssertEquals('precondition', 'd0,d1,d2,d3,f1,d4,f0,d5,d6,f5', Kinds);
+  FG.Col := 3;
+  FG.Row := 2;
+  FG.PasteFromText('p' + LineEnding + 'q' + LineEnding + 'r');
+  AssertEquals('on A1a, A1b and, past A1''s footer, A2', 'p,q,r,x',
+    FG.Cells[3, 2] + ',' + FG.Cells[3, 3] + ',' + FG.Cells[3, 4] + ',' + FG.Cells[3, 5]);
+  AssertEquals('no row added', 7, FG.RowCount);
+  FG.Row := 6;
+  FG.PasteFromText('u' + LineEnding + 'v' + LineEnding + 'w');
+  AssertEquals('from the last row: two rows added for the two lines past it', 9, FG.RowCount);
+  AssertEquals('each line on its row', 'u,v,w',
+    FG.Cells[3, 6] + ',' + FG.Cells[3, 7] + ',' + FG.Cells[3, 8]);
+end;
+
+{ The same for a grouped grid: a line landing on a group's footer row or heading row was
+  dropped. Breaks when it is. }
+procedure TTyGridTree3Test.TestAPasteGoesOnPastAGroupsRows;
+var r: Integer;
+begin
+  MakeTree7;
+  for r := 0 to 6 do
+    if r < 4 then FG.Cells[3, r] := 'a' else FG.Cells[3, r] := 'b';
+  FG.SetColumnAggregate(2, gagSum);
+  FG.GroupByColumn(3);
+  AssertEquals('precondition: a footer and a heading after row 3', 'g,d0,d1,d2,d3,g,g,d4,d5,d6,g',
+    Kinds);
+  FG.Col := 0;
+  FG.Row := 3;
+  FG.PasteFromText('p' + LineEnding + 'q' + LineEnding + 'r');
+  AssertEquals('on rows 3, 4 and 5', 'p,q,r,B1',
+    FG.Cells[0, 3] + ',' + FG.Cells[0, 4] + ',' + FG.Cells[0, 5] + ',' + FG.Cells[0, 6]);
+  FG.Row := 6;
+  FG.PasteFromText('u' + LineEnding + 'v' + LineEnding + 'w');
+  AssertEquals('from the last row, past b''s footer: two rows added', 9, FG.RowCount);
+  AssertEquals('each line on its row', 'u,v,w',
+    FG.Cells[0, 6] + ',' + FG.Cells[0, 7] + ',' + FG.Cells[0, 8]);
+end;
+
+{ Breaks when SaveToJSONText decides the comma after an object by the display position, so that
+  a footer row last on screen (a tree's, or a group's under gfAlways) leaves a comma before the
+  closing bracket and the text does not parse. }
+procedure TTyGridTree3Test.TestTheJsonExportParsesWhenAFooterRowIsLast;
+var
+  r: Integer;
+
+  procedure CheckParses(const AWhere: string);
+  var
+    j: TJSONData;
+  begin
+    j := GetJSON(FG.SaveToJSONText);
+    try
+      AssertTrue(AWhere + ': an array', j is TJSONArray);
+      AssertEquals(AWhere + ': one object per data row', 7, j.Count);
+      AssertEquals(AWhere + ': the last is B1', 'B1', TJSONObject(j.Items[6]).Strings['col0']);
+    finally
+      j.Free;
+    end;
+  end;
+
+begin
+  MakeTree7;
+  FG.SetColumnAggregate(2, gagSum);
+  FG.TreeSubtotals := gtsFooter;
+  AssertEquals('precondition: a footer row last', 'f5', Copy(Kinds, Length(Kinds) - 1, 2));
+  CheckParses('a tree');
+  FG.TreeSubtotals := gtsNone;
+  for r := 0 to 6 do
+    if r < 4 then FG.Cells[3, r] := 'a' else FG.Cells[3, r] := 'b';
+  FG.GroupFooters := gfAlways;
+  FG.GroupByColumn(3);
+  AssertEquals('precondition: a group footer last', 'g,d4,d5,d6,g',
+    Copy(Kinds, Length(Kinds) - 11, 12));
+  CheckParses('a grouped grid');
+end;
+
+{ Breaks when a tree's footer row, a group's heading row or a group's footer row among the
+  fixed rows (FixedRows) is not drawn: the renderers left out a row whose rectangle ends above
+  the frozen band's bottom, which every fixed row's does. }
+procedure TTyGridTree3Test.TestFooterAndGroupRowsAreDrawnAmongTheFixedRows;
+var
+  bmp: TBGRABitmap;
+  r: Integer;
+begin
+  MakeTree7;
+  FG.SetColumnAggregate(2, gagSum);
+  FG.TreeSubtotals := gtsFooter;
+  FCtl.StyleOverride := 'TyGridGroupFooter { background: #FF0000; color: #0000FF; } ' +
+    'TyGridGroupRow { background: #00FF00; color: #000000; }';
+  FG.FixedRows := 5;
+  bmp := FG.Render;
+  try
+    { A1's footer at position 4, the last fixed row }
+    AssertTrue('a tree footer row among the fixed rows: its ground',
+      IsColour(bmp, 200, 4 * 20 + 10, 255, 0, 0));
+    AssertTrue('and its subtotal', CountColour(bmp, Rect(160, 4 * 20, 240, 5 * 20), 0, 0, 255) > 5);
+  finally
+    bmp.Free;
+  end;
+  FG.FixedRows := 0;
+  FG.TreeSubtotals := gtsNone;
+  for r := 0 to 6 do
+    if r < 4 then FG.Cells[3, r] := 'a' else FG.Cells[3, r] := 'b';
+  FG.GroupByColumn(3);
+  AssertEquals('precondition', 'g,d0,d1,d2,d3,g,g,d4,d5,d6,g', Kinds);
+  FG.FixedRows := 6;
+  bmp := FG.Render;
+  try
+    AssertTrue('a group''s heading row among the fixed rows', IsColour(bmp, 200, 10, 0, 255, 0));
+    AssertTrue('a group''s footer row among them', IsColour(bmp, 200, 5 * 20 + 10, 255, 0, 0));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when a parent whose descendants are all filtered out (or hidden) draws the aggregate of
+  no rows -- 'Max 0', a value no row has -- instead of its own value, or answers a subtotal
+  for them; a footer row is left out in that state already. }
+procedure TTyGridTree3Test.TestAParentWithEveryChildFilteredOutDrawsItsValue;
+var r: Integer;
+begin
+  MakeTree7;
+  FG.SetColumnAggregate(2, gagMax);
+  FG.Cells[2, 5] := '42';
+  FG.TreeSubtotals := gtsOnParent;
+  AssertEquals('precondition: B draws B1''s', rsGridMaxPrefix + '7', FG.DisplayCellText(2, 5));
+  FG.Cells[3, 6] := 'y';
+  FG.SetColumnFilter(3, 'x');
+  AssertEquals('precondition: B shown, B1 filtered out', 'd0,d1,d2,d3,d4,d5', Kinds);
+  AssertEquals('B draws its own value', '42', FG.DisplayCellText(2, 5));
+  AssertEquals('it has no subtotal', '', FG.NodeSubtotalText(5, 2));
+  AssertEquals('nor a value', 0, FG.NodeSubtotalValue(5, 2), 0);
+  AssertEquals('A still has one', rsGridMaxPrefix + '100', FG.DisplayCellText(2, 0));
+  FG.SetColumnFilter(3, '');
+  FG.HideRow(6);
+  AssertEquals('a hidden child: the same', '42', FG.DisplayCellText(2, 5));
+  FG.UnHideRow(6);
+  AssertEquals('shown again: the subtotal again', rsGridMaxPrefix + '7', FG.DisplayCellText(2, 5));
+  { a host's aggregate is not asked about no rows }
+  FG.SetColumnAggregate(2, gagCustom);
+  FG.OnAggregate := @CustomAgg;
+  FG.HideRow(6);
+  FAggLog := '';
+  AssertEquals('gagCustom: no value', 0, FG.NodeSubtotalValue(5, 2), 0);
+  AssertEquals('and nobody asked', '', FAggLog);
+  { a grandchild the band counts makes a subtotal though the child between is filtered out }
+  FG.OnAggregate := nil;
+  FG.UnHideRow(6);
+  FG.SetColumnAggregate(2, gagSum);
+  for r := 0 to 6 do FG.Cells[3, r] := 'x';
+  FG.Cells[3, 2] := 'm';
+  FG.TreeFilterMode := tfmMatchOnly;
+  FG.SetColumnFilter(3, 'm');
+  AssertEquals('precondition: only A1a shown', 'd2', Kinds);
+  AssertEquals('A: A1a''s, through A1', 10, FG.NodeSubtotalValue(0, 2), 0);
+end;
+
+{ Breaks when Space on a check-box cell that cannot be edited (a read-only column) is left to
+  the cell, which cannot take it: then neither the cell nor the node toggled. Only a cell Space
+  can toggle keeps it. }
+procedure TTyGridTree3Test.TestSpaceOnAReadOnlyCheckBoxCellTogglesTheNode;
+var c: TTyGridColumn;
+begin
+  MakeTree7;
+  FG.TreeCheckBoxes := True;
+  c := FG.Header.Columns.Items[3] as TTyGridColumn;
+  c.EditorKind := gekCheckBox;
+  FG.Cells[3, 5] := '';
+  FG.Col := 3;
+  FG.Row := 5;
+  FG.PressKey(VK_SPACE, []);
+  AssertEquals('precondition: an editable check-box cell takes Space', '1', FG.Cells[3, 5]);
+  AssertEquals('precondition: not the node', 'uuuuuuu', Checks);
+  c.ReadOnly := True;
+  AssertTrue('Space taken', FG.PressKey(VK_SPACE, []));
+  AssertEquals('a read-only one cannot: the node toggles', 'uuuuu' + 'cc', Checks);
+  AssertEquals('and the cell does not', '1', FG.Cells[3, 5]);
 end;
 
 initialization

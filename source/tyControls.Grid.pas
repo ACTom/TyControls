@@ -2986,6 +2986,9 @@ type
     FTreeAggValid:     array of array of Boolean;
     FTreeAggCache:     array of array of Double;
     FTreeCounted:      array of Boolean;
+    { #358 review: per node, how many of its descendants FTreeCounted marks -- none: no
+      subtotal (nothing to aggregate), the node shows its own value }
+    FTreeCountedBelow: array of Integer;
     FTreeAggFor:       Cardinal;
     FFilterText: TStringList;
     FColFilters: TStringList;     { 列索引 -> 过滤文本(包含匹配,不区分大小写) }
@@ -3204,6 +3207,11 @@ type
     function  NodeSubtotal(ARow, ACol: Integer; out AText: string): Double;
     { the descendants of node ARow the footer band counts, in the tree's pre-order }
     function  NodeSubtotalRows(ARow: Integer): TTyIntArray;
+    { FTreeCounted and FTreeCountedBelow for the data and the tree as they are (one pass, kept
+      until the aggregates change) }
+    procedure EnsureTreeCounted;
+    { #358 review: node ARow has descendants the footer band counts -- a subtotal of something }
+    function  NodeHasSubtotal(ARow: Integer): Boolean;
     { the parent row ARow draws its subtotal in column ACol instead of its value (gtsOnParent) }
     function  ShowsSubtotalOnParent(ACol, ARow: Integer): Boolean;
     procedure RenderTreeFooter(P: TTyPainter; APos, ANode: Integer; const M: TTyGridMetrics;
@@ -4148,7 +4156,8 @@ type
     function  NodeImageIndex(ARow: Integer): Integer;
     { #358. Node ARow's subtotal of column ACol: the column's aggregate over the node's
       descendants that the footer band counts (filtered out or hidden ones are not), collapsed
-      or not -- what TreeSubtotals draws. 0 / '' for a row with no rows under it or a column
+      or not -- what TreeSubtotals draws. 0 / '' for a row with no rows under it, or none the
+      band counts (all filtered out or hidden: such a parent draws its own value), or a column
       without an aggregate. The text is the subtotal's as drawn: AggregateFormat (or the
       prefix), OnAggregate's text for gagCustom, then OnGetGroupFooterText. }
     function  NodeSubtotalValue(ARow, ACol: Integer): Double;
@@ -4693,8 +4702,8 @@ type
       (TyTreeCheckBox). A click on it, or Space on the cursor's row, toggles the node: a
       checked node is cleared, any other checked, its descendants with it; OnNodeChecking may
       refuse, OnNodeChecked tells it once per toggle, for the node toggled. Space on a check-box
-      cell toggles that cell, as before; elsewhere it no longer opens the editor. See
-      NodeChecked. }
+      cell that can be edited toggles that cell, as before; elsewhere it no longer opens the
+      editor. See NodeChecked. }
     property TreeCheckBoxes: Boolean read FTreeCheckBoxes write SetTreeCheckBoxes default False;
     property OnNodeChecking: TTyGridNodeAllowEvent read FOnNodeChecking write FOnNodeChecking;
     property OnNodeChecked: TTyGridNodeEvent read FOnNodeChecked write FOnNodeChecked;
@@ -15793,7 +15802,10 @@ begin
     and (ARow >= 0) and (ARow < RowCount) and (NodeChildCount(ARow) > 0);
   if not Result then Exit;
   kind := ColumnAggregate(ACol);
-  Result := (kind <> gagNone) and ((kind <> gagCustom) or Assigned(FOnAggregate));
+  Result := (kind <> gagNone) and ((kind <> gagCustom) or Assigned(FOnAggregate))
+    { #358 review: and the aggregate is of something -- a parent whose descendants are all
+      filtered out or hidden draws its own value, as it gets no footer row then }
+    and NodeHasSubtotal(ARow);
 end;
 
 { The rows the footer band counts, as marks: a subtotal counts those of a node's descendants. }
@@ -15807,6 +15819,41 @@ begin
     if (ARows[i] >= 0) and (ARows[i] <= High(AMarks)) then AMarks[ARows[i]] := True;
 end;
 
+procedure TTyCustomStringGrid.EnsureTreeCounted;
+var
+  i, n, r, p: Integer;
+begin
+  n := RowCount;
+  if (FTreeAggFor = FGroupAggGen + 1) and (Length(FTreeCounted) = n)
+     and (Length(FTreeCountedBelow) = n) then Exit;
+  { the band's rows: those the filter lets through, as the tree shows them with every node
+    open (#288) -- a node's subtotal adds up to what the band adds up }
+  SetLength(FTreeCounted, n);
+  TyGridMarkCounted(Self, FTreeCounted, FooterBandRows);
+  { up the tree's pre-order: each node's count is its children's, theirs included }
+  SetLength(FTreeCountedBelow, n);
+  for i := 0 to n - 1 do FTreeCountedBelow[i] := 0;
+  for i := n - 1 downto 0 do
+  begin
+    r := TreePreRow(i);
+    p := NodeParent(r);
+    if (p >= 0) and (p < n) then
+      Inc(FTreeCountedBelow[p], FTreeCountedBelow[r] + Ord(FTreeCounted[r]));
+  end;
+  SetLength(FTreeAggValid, 0);           { the subtotals counted other rows }
+  SetLength(FTreeAggCache, 0);
+  FTreeAggFor := FGroupAggGen + 1;
+end;
+
+function TTyCustomStringGrid.NodeHasSubtotal(ARow: Integer): Boolean;
+begin
+  Result := False;
+  if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
+  EnsureTreeIndex;
+  EnsureTreeCounted;
+  Result := (ARow < Length(FTreeCountedBelow)) and (FTreeCountedBelow[ARow] > 0);
+end;
+
 function TTyCustomStringGrid.NodeSubtotalRows(ARow: Integer): TTyIntArray;
 var
   i, n, cnt, lvl, r: Integer;
@@ -15814,16 +15861,7 @@ begin
   SetLength(Result, 0);
   if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
   n := RowCount;
-  if (FTreeAggFor <> FGroupAggGen + 1) or (Length(FTreeCounted) <> n) then
-  begin
-    { the band's rows: those the filter lets through, as the tree shows them with every node
-      open (#288) -- a node's subtotal adds up to what the band adds up }
-    SetLength(FTreeCounted, n);
-    TyGridMarkCounted(Self, FTreeCounted, FooterBandRows);
-    SetLength(FTreeAggValid, 0);           { the subtotals counted other rows }
-    SetLength(FTreeAggCache, 0);
-    FTreeAggFor := FGroupAggGen + 1;
-  end;
+  EnsureTreeCounted;
   { the node's descendants: the rows after it in the tree's pre-order while they are deeper }
   lvl := NodeLevelOf(ARow);
   SetLength(Result, 16);
@@ -15917,7 +15955,7 @@ var
   txt: string;
 begin
   Result := 0;
-  if NodeChildCount(ARow) = 0 then Exit;
+  if not NodeHasSubtotal(ARow) then Exit;    { no rows under it, or none counted }
   Result := NodeSubtotal(ARow, ACol, txt);
 end;
 
@@ -15928,8 +15966,8 @@ var
   txt: string;
 begin
   Result := '';
-  if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) or (NodeChildCount(ARow) = 0) then
-    Exit;
+  { no rows under it, or none the band counts (all filtered out or hidden): nothing to aggregate }
+  if not NodeHasSubtotal(ARow) then Exit;
   kind := ColumnAggregate(ACol);
   if (kind = gagCustom) and not Assigned(FOnAggregate) then kind := gagNone;
   if kind <> gagNone then
@@ -15951,7 +15989,9 @@ var
   txt: string;
 begin
   r := TyGridRowRect(APos, M);
-  if (r.Bottom <= M.FrozenTop) or (r.Top >= M.ClientH) then Exit;
+  { #358 review: a row among the fixed rows ends above the frozen band's bottom too -- not
+    left out for it; DrawInRowBand cuts each row to its band }
+  if r.Top >= M.ClientH then Exit;
   if (ANode < 0) or (ANode >= RowCount) then Exit;
   { a group footer row's look and key (#274, #349) }
   fS := GridPart('TyGridGroupFooter', CurrentStates);
@@ -16434,11 +16474,12 @@ begin
   { #359: a grouped grid's tree column is a plain column -- its keys are not the tree's }
   if not TreeInForce or FEditing then Exit;
   { #357: Space toggles the cursor row's check box, as TTyTreeView's -- unless the cell under
-    the cursor is a check-box cell, whose own key it is (NavKeyDown). Its character is then not
-    typed (KeyPress). }
+    the cursor is a check-box cell Space toggles, whose own key it is (NavKeyDown). Review: one
+    that cannot be edited (EditorKindFor answers it gekNone) cannot take it, so the node does.
+    Its character is then not typed (KeyPress). }
   if (Key = VK_SPACE) and FTreeCheckBoxes
      and (Shift * [ssShift, ssCtrl, ssAlt] = [])
-     and (FRow >= 0) and (FRow < RowCount) and not IsCheckCell(FCol, FRow) then
+     and (FRow >= 0) and (FRow < RowCount) and (EditorKindFor(FCol, FRow) <> gekCheckBox) then
   begin
     UserToggleNodeCheck(FRow);
     FTreeSpaceKey := True;
@@ -21454,7 +21495,9 @@ var
   ind, w: Integer;
 begin
   r := TyGridRowRect(APos, M);
-  if (r.Bottom <= M.FrozenTop) or (r.Top >= M.ClientH) then Exit;
+  { #358 review: a row among the fixed rows ends above the frozen band's bottom too -- not
+    left out for it; DrawInRowBand cuts each row to its band }
+  if r.Top >= M.ClientH then Exit;
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
 
   fS := GridPart('TyGridGroupFooter', CurrentStates);
@@ -22004,7 +22047,9 @@ var
   gen: Cardinal;
 begin
   r := TyGridRowRect(APos, M);
-  if (r.Bottom <= M.FrozenTop) or (r.Top >= M.ClientH) then Exit;
+  { #358 review: a row among the fixed rows ends above the frozen band's bottom too -- not
+    left out for it; DrawInRowBand cuts each row to its band }
+  if r.Top >= M.ClientH then Exit;
 
   info := GroupInfo(AGroupIndex);
   gen := FGroupsGen;
@@ -23961,10 +24006,12 @@ end;
 procedure TTyCustomStringGrid.PasteFromText(const AText: string);
 var
   lines: TStringList;
-  i, j, c, targetRow, startPos, startPlace, needRows, needCols, maxCols: Integer;
+  i, j, c, targetRow, startPos, startPlace, needRows, needCols, maxCols, nTargets, p,
+    oldCount: Integer;
   parts: TStringArray;
   txt, cellTxt: string;
   allow: Boolean;
+  targets: array of Integer;
 begin
   { ReadOnly 拒绝**整个**粘贴 —— Ctrl+V 手势(PasteFromClipboard)与这个文本入口
     一视同仁:宿主把自己的"粘贴"菜单接到这里,接出来的必须还是只读表。
@@ -24001,13 +24048,44 @@ begin
       退回显示位置 0 —— 与选区那处(SelectionAsText 的 startPos)同一个答案。 }
     if startPos < 0 then startPos := 0;
 
+    { 粘贴按**显示序**落位:从光标所在的显示行往下铺,这样"看到哪就粘到哪",与复制端对称。
+      #358 review: line by line onto the data rows shown from there on -- a group's heading or
+      footer row, a tree's footer row, takes no line (it used to swallow one, and the rows after
+      it got the lines meant for the rows above them). Worked out before anything is written:
+      a write may move rows in the order. }
+    SetLength(targets, lines.Count);
+    nTargets := 0;
+    p := startPos;
+    while (nTargets < lines.Count) and (p < DisplayRowCount) do
+    begin
+      targetRow := DisplayToData(p);
+      if targetRow >= 0 then
+      begin
+        targets[nTargets] := targetRow;
+        Inc(nTargets);
+      end;
+      Inc(p);
+    end;
+
     { **智能粘贴**:块比网格大就把网格撑大。
       从前这里是 `if targetRow < 0 then Break` —— 粘 100 行进 10 行的网格,
-      **静默丢掉 90 行**。丢数据是最不该静默的一类失败。 }
+      **静默丢掉 90 行**。丢数据是最不该静默的一类失败。
+      #358 review: as many rows as there are lines left over after the data rows shown, and
+      those lines go on the new rows, in their order (a footer row counted as one that took a
+      line). }
     if FAutoGrowOnPaste then
     begin
-      needRows := startPos + lines.Count - DisplayRowCount;
-      if needRows > 0 then RowCount := RowCount + needRows;
+      needRows := lines.Count - nTargets;
+      if needRows > 0 then
+      begin
+        oldCount := RowCount;
+        RowCount := RowCount + needRows;
+        for i := oldCount to RowCount - 1 do
+        begin
+          targets[nTargets] := i;
+          Inc(nTargets);
+        end;
+      end;
 
       maxCols := 0;
       for i := 0 to lines.Count - 1 do
@@ -24021,12 +24099,9 @@ begin
 
     { 列也按**屏幕次序**往右铺,与复制端对称(#111)。 }
     startPlace := ColumnPlace(FCol);
-    for i := 0 to lines.Count - 1 do
+    for i := 0 to nTargets - 1 do
     begin
-      { 粘贴按**显示序**落位:从光标所在的显示行往下铺,
-        这样"看到哪就粘到哪",与复制端对称。 }
-      targetRow := DisplayToData(startPos + i);
-      if targetRow < 0 then Continue;     { 撑不动(比如分组行)就跳过这一行,不是整体放弃 }
+      targetRow := targets[i];
       parts := lines[i].Split(#9);
       for j := 0 to High(parts) do
       begin
@@ -24109,9 +24184,11 @@ begin
                 TyJsonQuote(GetCellText(cIdx, dataRow));
       end;
       line := line + '}';
-      if pos < DisplayRowCount - 1 then line := line + ',';
       sb.Add(line);
     end;
+    { a comma after every object but the last -- #358 review: not after every display position
+      but the last, for a footer row last on screen (a tree's, a group's) left one before ']' }
+    for pos := 0 to sb.Count - 2 do sb[pos] := sb[pos] + ',';
 
     if sb.Count = 0 then Exit('[]');
     Result := '[' + LineEnding + sb.Text + ']';
