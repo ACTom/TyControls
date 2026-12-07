@@ -350,6 +350,10 @@ type
     procedure SetCheckState(AValue: TTyCheckState);
   protected
     function GetDisplayName: string; override;
+    { #321: a move inside Items.BeginUpdate is a change of shape the tree hears of only at
+      EndUpdate; it is marked here, as SetLevel marks a new Level, so that a sort before then
+      knows its nodes are behind. }
+    procedure SetIndex(Value: Integer); override;
   public
     constructor Create(ACollection: TCollection); override;
     procedure Assign(ASource: TPersistent); override;
@@ -447,6 +451,9 @@ type
     FPendingConflict:  string;
     FUpdateDepth:      Integer;
     FItemsPending:     Boolean;
+    { #321: a subtree was sorted while the nodes were being made, before the items could
+      follow; RebuildFromItems has them follow once every node is there. }
+    FOrderPending:     Boolean;
     FAutoSizePending:  Boolean;
     { Each step includes the work of the preceding one. }
     FViewPending:      (vpNone, vpPaint, vpScroll, vpLayout);
@@ -777,6 +784,9 @@ type
     procedure ItemFollowsNode(Node: PTyTreeNode);
     procedure ItemsFollowNodeChecks;
     procedure ItemsFollowNodeOrder;
+    { #321: see the implementations. }
+    function  NodesBehindItems: Boolean;
+    procedure CatchUpNodes(var ANode, ATarget: PTyTreeNode);
     procedure StampItemRef(ANode: PTyTreeNode; AItemIndex: Integer);
     function  GetNodeItem(Node: PTyTreeNode): TTyTreeNodeItem;
     function  GetNodeText(Node: PTyTreeNode): string;
@@ -1474,7 +1484,16 @@ begin
   if AValue < 0 then AValue := 0;
   if FLevel = AValue then Exit;
   FLevel := AValue;
+  { #321: inside Items.BeginUpdate, Changed reaches nobody until EndUpdate. }
+  if Collection is TTyTreeNodes then TTyTreeNodes(Collection).FStructural := True;
   Changed(True);
+end;
+
+procedure TTyTreeNodeItem.SetIndex(Value: Integer);
+begin
+  if Value = Index then Exit;
+  if Collection is TTyTreeNodes then TTyTreeNodes(Collection).FStructural := True;
+  inherited SetIndex(Value);
 end;
 
 function TTyTreeNodeItem.OwnerImages: TCustomImageList;
@@ -3804,6 +3823,7 @@ var
   order: array of TTyTreeNodeItem;
   levels: array of Integer;
   n, i: Integer;
+  structural: Boolean;
 
   procedure Walk(AParent: PTyTreeNode; ALevel: Integer);
   var
@@ -3826,7 +3846,17 @@ var
   end;
 
 begin
-  if FRebuildingItems or (not FItemMode) or (FItems = nil) then Exit;
+  if (not FItemMode) or (FItems = nil) then Exit;
+  { #321: an expansion under the header's sort, while the nodes are being made. }
+  if FRebuildingItems then
+  begin
+    FOrderPending := True;
+    Exit;
+  end;
+  { #321: rows added or moved in a batch have no nodes yet, or old ones. The nodes' order
+    would put them at the end of the list -- under whatever row comes last there. They get
+    their place when their nodes are made, which sorts an expanded subtree again. }
+  if NodesBehindItems then Exit;
   { The items are a flat list in the tree's order with a Level each, so a moved or sorted
     node moves its item, and its subtree's, to where the node now stands. Read the order first,
     by the stamped index, then move: moving changes the indexes the stamps hold. }
@@ -3834,6 +3864,8 @@ begin
   SetLength(levels, FItems.Count);
   n := 0;
   Walk(FRoot, 0);
+  { These moves are the nodes' order already: they leave the nodes no further behind. }
+  structural := FItems.FStructural;
   FSyncingItems := True;
   FItems.BeginUpdate;
   try
@@ -3847,9 +3879,64 @@ begin
   finally
     FItems.EndUpdate;
     FSyncingItems := False;
+    FItems.FStructural := structural;
   end;
   for i := 0 to FItems.Count - 1 do
     StampItemRef(FItems[i].FNode, i);
+end;
+
+{ #321. True while the items have changed shape in a way the nodes do not show yet: a
+  structural change in Tree.BeginUpdate (made into nodes at the outer EndUpdate), or one inside
+  Items.BeginUpdate, which the tree hears of only at the collection's EndUpdate. }
+function TTyTreeView.NodesBehindItems: Boolean;
+begin
+  Result := (FItems <> nil) and not FRebuildingItems and not FSyncingItems
+    and (FItemsPending or FItems.FStructural);
+end;
+
+{ #321. Whatever reads the order from the nodes and writes it back to the items -- a sort, a
+  move -- brings the nodes up to date first, or it misses the rows added in the batch and puts
+  the rows it cannot place at the end of the list. That makes every node again, as EndUpdate
+  would have: ANode and ATarget, nodes the caller holds, come back as their items' new nodes
+  (nil when the item has gone), the root as the root. }
+procedure TTyTreeView.CatchUpNodes(var ANode, ATarget: PTyTreeNode);
+
+  function ItemOf(N: PTyTreeNode): TTyTreeNodeItem;
+  var
+    i: Integer;
+  begin
+    Result := nil;
+    if (N = nil) or (N = FRoot) then Exit;
+    { Not GetNodeItem: the stamps and the indexes may disagree by now. }
+    for i := 0 to FItems.Count - 1 do
+      if FItems[i].FNode = N then Exit(FItems[i]);
+  end;
+
+  function NodeOf(N: PTyTreeNode; AItem: TTyTreeNodeItem): PTyTreeNode;
+  begin
+    if (N = nil) or (N = FRoot) then Result := N
+    else if AItem <> nil then Result := AItem.FNode
+    else Result := nil;
+  end;
+
+var
+  a, b: TTyTreeNodeItem;
+begin
+  if (csLoading in ComponentState) or not NodesBehindItems then Exit;
+  if (FItems.Count = 0) and not FItemMode then
+  begin
+    { Emptied again before anything was made: the virtual nodes stay. }
+    FItemsPending := False;
+    FItems.FStructural := False;
+    Exit;
+  end;
+  a := ItemOf(ANode);
+  b := ItemOf(ATarget);
+  FItemsPending := False;
+  FItems.FStructural := False;
+  RebuildFromItems;
+  ANode := NodeOf(ANode, a);
+  ATarget := NodeOf(ATarget, b);
 end;
 
 { 物化:把扁平的(Level, Text)序列变成记录树。
@@ -3909,6 +3996,7 @@ begin
   keepX := FOffsetX;
   keepY := FOffsetY;
 
+  FOrderPending := False;
   BeginUpdate;
   FRebuildingItems := True;
   try
@@ -3943,6 +4031,12 @@ begin
   finally
     FRebuildingItems := False;
     EndUpdate;
+  end;
+  { #321: an item expanded under the header's sort had its subtree sorted as it opened. }
+  if FOrderPending then
+  begin
+    FOrderPending := False;
+    ItemsFollowNodeOrder;
   end;
   DoItemsRebuilt;
 end;
@@ -4389,6 +4483,8 @@ var
   childrenH: Integer;
 begin
   Result := False;
+  { #321: the move is written back to the items from the nodes' order. }
+  CatchUpNodes(ANode, ATarget);
   if not CanMoveNode(ANode, ATarget, AMode) then Exit;
 
   oldParent := ANode^.Parent;
@@ -4544,6 +4640,17 @@ var
 begin
   Result := False;
   if (FDragNode = nil) or (ATarget = nil) or (AMode = dmNone) then Exit;
+  { #321: a drop inside a batch that added rows. Each MoveNode below would make the nodes
+    again, under the nodes collected here; make them first. That ends the drag (Clear), whose
+    drop this still is. }
+  if not ATry and NodesBehindItems then
+  begin
+    n := FDragNode;
+    CatchUpNodes(n, ATarget);
+    if (n = nil) or (ATarget = nil) then Exit;
+    FDragNode := n;
+    FDragActive := True;
+  end;
 
   cnt := 0;
   { With one node selected the drag carries the pressed node whichever way it is found:
@@ -8144,6 +8251,14 @@ var
   cnt: Integer;
 begin
   if Node = nil then Exit;
+  { #321: a sort of its own (SortTree's levels have caught up already) sorts the children
+    added in this batch too, and writes the order back to the items. }
+  if not FSorting then
+  begin
+    child := nil;
+    CatchUpNodes(Node, child);
+    if Node = nil then Exit;
+  end;
 
   { Step 1: if DoInit, ensure children are materialised and each child is inited }
   if DoInit then
@@ -8277,10 +8392,16 @@ end;
 { SortTree: sort the whole (initialized+expanded) tree, rebuild the position
   cache, and request a repaint. }
 procedure TTyTreeView.SortTree(Column: Integer; ADirection: TTySortDirection);
+var
+  none, noTarget: PTyTreeNode;
 begin
   if FSorting then Exit;   { reentrancy guard }
   FSorting := True;
   try
+    { #321: every row is sorted, the ones added in this batch too, and the items follow. }
+    none := nil;
+    noTarget := nil;
+    CatchUpNodes(none, noTarget);
     { SortTreeNode sorts FRoot's children (DoInit=True) and recurses into every
       initialized+expanded subtree, materialising + InitNode-ing each level
       before comparing.  (Sorting the root here, NOT a separate Sort(FRoot) call
