@@ -18,7 +18,7 @@ uses
   test.bevel, test.divider, test.paintpanel, test.sizebox,
   test.radiogroup, test.checkgroup, test.toolgrouppanel,
   test.scrollbox, test.scrollbox.bars, test.scrollpanel, test.expanel,
-  test.gridpanel, test.gridcell, test.relativepanel,
+  test.gridpanel, test.gridcell, test.relativepanel, test.themedcolor,
   test.toolbarex, test.controlbar, test.coolbar,
   test.headercontrol, test.listgrouppanel, test.listgrouppanel.entries,
   test.listgrouppanel.editor, test.structureeditors,
