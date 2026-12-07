@@ -1110,13 +1110,15 @@ end;
   reported 'left' for both chevrons, which let a mirrored box with an unturned stroke through
   unnoticed. The two versions differ only at the apex, so the apex is what gets asked.
 
-  The apex is taken as the darkest pixel in that band rather than by comparing against an
-  assumed background: the stock theme is what these fixtures render on, and nothing else is
-  ever drawn inside a toggle box. 'Darkest minus lightest' doubles as the ink precondition --
-  a box with no glyph in it is flat, and returns 0 instead of pointing at a random pixel. }
+  The apex is taken as the pixel furthest from the band's mean brightness: the band is
+  mostly the row's ground, so the mean sits near it, and the glyph is whatever stands out --
+  dark on a plain row, light on a row drawn with the cursor's look (#346: a click on a group
+  row now puts the cursor there; the darkest pixel was then the ground). 'Darkest minus
+  lightest' doubles as the ink precondition -- a box with no glyph in it is flat, and returns
+  0 instead of pointing at a random pixel. }
 function ChevronTipHalf(A: TBGRABitmap; const ABox: TRect): Integer;
 var
-  x, y, y0, y1, lum, dark, light, tipX: Integer;
+  x, y, y0, y1, lum, dark, light, tipX, n, sum, far, d: Integer;
   p: TBGRAPixel;
 begin
   Result := 0;
@@ -1124,17 +1126,31 @@ begin
   y1 := y0 + 2;
   dark := MaxInt;
   light := -1;
-  tipX := -1;
+  n := 0;
+  sum := 0;
   for y := y0 to y1 do
     for x := ABox.Left + 1 to ABox.Right - 2 do
     begin
       if (x < 0) or (x >= A.Width) or (y < 0) or (y >= A.Height) then Continue;
       p := A.GetPixel(x, y);
       lum := (p.red * 299 + p.green * 587 + p.blue * 114) div 1000;
-      if lum < dark then begin dark := lum; tipX := x; end;
+      if lum < dark then dark := lum;
       if lum > light then light := lum;
+      Inc(n);
+      Inc(sum, lum);
     end;
-  if (tipX < 0) or (light - dark < 40) then Exit;
+  if (n = 0) or (light - dark < 40) then Exit;
+  tipX := -1;
+  far := -1;
+  for y := y0 to y1 do
+    for x := ABox.Left + 1 to ABox.Right - 2 do
+    begin
+      if (x < 0) or (x >= A.Width) or (y < 0) or (y >= A.Height) then Continue;
+      p := A.GetPixel(x, y);
+      lum := (p.red * 299 + p.green * 587 + p.blue * 114) div 1000;
+      d := Abs(lum * n - sum);
+      if d > far then begin far := d; tipX := x; end;
+    end;
   if tipX < (ABox.Left + ABox.Right) div 2 then Result := -1 else Result := 1;
 end;
 
