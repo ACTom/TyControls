@@ -13416,6 +13416,78 @@ begin
     GetCellText(ACol, ARow2));
 end;
 
+{ ---- #367: dates ------------------------------------------------------------- }
+
+{ ISO 8601 as data is written in whatever the locale: yyyy-mm-dd (a month or a day of one or two
+  digits), optionally 'T' or a space and hh:nn or hh:nn:ss; spaces around it are ignored.
+  1 = it is one and ADate holds it; 0 = it is shaped like one but names no day or no time
+  (2026-13-01, 25:00); -1 = it is not shaped like one. }
+function TyGridIsoDate(const AText: string; out ADate: TDateTime): Integer;
+var
+  s: string;
+  p, n, y, m, d, hh, nn, ss: Integer;
+  t: TDateTime;
+
+  { AMin to AMax digits at p }
+  function Num(AMin, AMax: Integer; out AValue: Integer): Boolean;
+  var
+    start: Integer;
+  begin
+    start := p;
+    AValue := 0;
+    while (p <= n) and (s[p] in ['0'..'9']) and (p - start < AMax) do
+    begin
+      AValue := AValue * 10 + Ord(s[p]) - Ord('0');
+      Inc(p);
+    end;
+    Result := p - start >= AMin;
+  end;
+
+  function Take(ACh: Char): Boolean;
+  begin
+    Result := (p <= n) and (s[p] = ACh);
+    if Result then Inc(p);
+  end;
+
+begin
+  Result := -1;
+  ADate := 0;
+  s := Trim(AText);
+  n := Length(s);
+  p := 1;
+  if not (Num(4, 4, y) and Take('-') and Num(1, 2, m) and Take('-') and Num(1, 2, d)) then Exit;
+  hh := 0;
+  nn := 0;
+  ss := 0;
+  if p <= n then
+  begin
+    if not (s[p] in ['T', 't', ' ']) then Exit;
+    Inc(p);
+    if not (Num(1, 2, hh) and Take(':') and Num(2, 2, nn)) then Exit;
+    if Take(':') and not Num(2, 2, ss) then Exit;
+    if p <= n then Exit;
+  end;
+  Result := 0;
+  if not TryEncodeDate(y, m, d, ADate) then Exit;
+  if not TryEncodeTime(hh, nn, ss, 0, t) then Exit;
+  ADate := ADate + t;
+  Result := 1;
+end;
+
+{ A cell's text read as a date, NoDateSentinel when it is none -- the one reading the date sort
+  (gskDate, and a gskAuto column found to hold dates) and the order of date group keys share:
+  ISO 8601 (TyGridIsoDate) whatever the locale, else the user's date format
+  (DefaultFormatSettings). A text shaped like ISO that names no date is none; it is not read
+  again in the user's format. }
+function TyGridDateOf(const AText: string): TDateTime;
+begin
+  case TyGridIsoDate(AText, Result) of
+    1: Exit;
+    0: Exit(NoDateSentinel);
+  end;
+  Result := StrToDateTimeDef(AText, NoDateSentinel);
+end;
+
 { #278: the comparison of two cell texts of a column of AKind, as CompareRows makes it once
   the host's OnCompareCells has had its say -- taken out so that keys that are no cells
   (OnGetGroupKey's) are ordered by the same rules. }
@@ -13432,8 +13504,8 @@ begin
   if kind = gskDate then
   begin
     { 空/非法排最后,且与升降序无关 —— 与数值那条一致。 }
-    da := StrToDateTimeDef(a, NoDateSentinel);
-    db := StrToDateTimeDef(b, NoDateSentinel);
+    da := TyGridDateOf(a);
+    db := TyGridDateOf(b);
     if (da = NoDateSentinel) and (db = NoDateSentinel) then Result := 0
     else if da = NoDateSentinel then Result := 1
     else if db = NoDateSentinel then Result := -1
@@ -13513,8 +13585,8 @@ begin
   end
   else if kind = gskDate then
   begin
-    blankA := blankA or (StrToDateTimeDef(a, NoDateSentinel) = NoDateSentinel);
-    blankB := blankB or (StrToDateTimeDef(b, NoDateSentinel) = NoDateSentinel);
+    blankA := blankA or (TyGridDateOf(a) = NoDateSentinel);
+    blankB := blankB or (TyGridDateOf(b) = NoDateSentinel);
   end;
 
   Result := blankA or blankB;
@@ -13656,7 +13728,7 @@ begin
       if s = '' then Continue;
       any := True;
       if allNum and IsNan(StrToFloatDef(s, NaN)) then allNum := False;
-      if allDate and (StrToDateTimeDef(s, NoDateSentinel) = NoDateSentinel) then allDate := False;
+      if allDate and (TyGridDateOf(s) = NoDateSentinel) then allDate := False;
       if not (allNum or allDate) then Break;
     end;
   finally
@@ -16951,7 +17023,7 @@ begin
         if key = '' then Continue;
         if ((FGroupKeyKinds[lvl] = gskNumber) and IsNan(StrToFloatDef(key, NaN)))
            or ((FGroupKeyKinds[lvl] = gskDate)
-               and (StrToDateTimeDef(key, NoDateSentinel) = NoDateSentinel)) then
+               and (TyGridDateOf(key) = NoDateSentinel)) then
         begin
           FGroupKeyKinds[lvl] := gskText;
           Break;

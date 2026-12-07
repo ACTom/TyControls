@@ -329,7 +329,9 @@ TyGridButton                按钮单元格(:hover / :active)
   `ShowRowNumbers` 的**视图**(两边同步,不是第二份存储)——
   见下面《`Options` 与 LCL 标志对照》
 - 多列排序:`SortByColumn` 单列、`AddSortColumn` 追加次级列(Shift+点列头)
-- 排序方式**跟着列走**(`TTyGridColumn.SortKind`:文本 / 数值 / 日期)
+- 排序方式**跟着列走**(`TTyGridColumn.SortKind`:文本 / 数值 / 日期)。日期先认 ISO 8601(`2026-07-03`,月、日可以是一位数,
+  后面可以跟 `T` 或空格和 `hh:nn` / `hh:nn:ss`),不管用户的日期格式是什么;不是这个样子的再按用户的日期格式
+  (`DefaultFormatSettings`)读。样子像 ISO 却不是真日期的(`2026-13-01`)不算日期
 - 排序细则:`BlanksPosition`(空值排前/后,**翻方向时位置不变**)、
   `SortIgnoreCase`、`OnCanSort`(接服务端排序)。`SortKind`、`BlanksPosition`、`SortIgnoreCase`
   和列的 `SortKind` 改了,当前的排序立刻按新规则重排

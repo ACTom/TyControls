@@ -290,6 +290,9 @@ type
     procedure TestAPasteGoesOnPastAGroupsRows;
     procedure TestTheJsonExportParsesWhenAGroupRowIsLast;
     procedure TestGroupRowsAreDrawnAmongTheFixedRows;
+    procedure TestAnIsoDateColumnSortsByDate;
+    procedure TestAnIsoShapedTextThatIsNoDateIsNoDate;
+    procedure TestIsoGroupKeysAreOrderedAsDates;
   end;
 
 implementation
@@ -3651,6 +3654,105 @@ begin
       ColourIn(B, Rect(240, r.Top + 4, 320, r.Bottom - 4), 0, 255, 0) > 100);
   finally
     B.Free;
+  end;
+end;
+
+{ #367: Red if a column sorted as dates (gskDate) orders ISO 8601 texts as text ('2026-10-01'
+  before '2026-9-30'), drops their time of day, or can no longer read the user's own format
+  beside them; then the same for a column of gskAuto, judged to hold dates only when every
+  cell it has reads as one. The user's format is set here to one with '/', so that the test
+  does not hang on this machine's settings. }
+procedure TTyGridGroupsTest.TestAnIsoDateColumnSortsByDate;
+const
+  D: array[0..5] of string = ('2026-10-01', '2026-9-30 18:00', '2026-02-15', '15/03/2026',
+    'soon', '2026-09-30T08:15');
+var
+  G: TGroupGrid;
+  saved: TFormatSettings;
+  i: Integer;
+begin
+  saved := DefaultFormatSettings;
+  try
+    DefaultFormatSettings.DateSeparator := '/';
+    DefaultFormatSettings.ShortDateFormat := 'd/m/yyyy';
+    G := NewGrid;
+    G.RowCount := 6;
+    for i := 0 to 5 do G.Cells[0, i] := D[i];
+    (G.Header.Columns.Items[0] as TTyGridColumn).SortKind := gskDate;
+    G.SortByColumn(0, sdAscending);
+    AssertEquals('gskDate: by date and time, the text that is no date last', '235104',
+      DataOrder(G));
+    G.Cells[0, 4] := '';                   { a blank cell has no say in what gskAuto finds }
+    (G.Header.Columns.Items[0] as TTyGridColumn).SortKind := gskAuto;
+    G.SortKind := gskAuto;
+    G.SortByColumn(0, sdAscending);
+    AssertEquals('gskAuto: found to hold dates, sorted as gskDate', '235104', DataOrder(G));
+  finally
+    DefaultFormatSettings := saved;
+  end;
+end;
+
+{ #367: Red if a text shaped like ISO 8601 that names no day or no time (month 13, the 30th
+  of February, 25 o'clock) is read some other way -- under a user format yyyy-dd-mm,
+  '2026-13-01' would be the 13th of January -- or if '2026-03-02' is not the 2nd of March. }
+procedure TTyGridGroupsTest.TestAnIsoShapedTextThatIsNoDateIsNoDate;
+const
+  D: array[0..4] of string = ('2026-13-01', '2026-03-02', '2026-02-30', '2026-01-05T25:00',
+    '2026-02-10');
+var
+  G: TGroupGrid;
+  saved: TFormatSettings;
+  i: Integer;
+begin
+  saved := DefaultFormatSettings;
+  try
+    DefaultFormatSettings.DateSeparator := '-';
+    DefaultFormatSettings.ShortDateFormat := 'yyyy-dd-mm';
+    G := NewGrid;
+    G.RowCount := 5;
+    for i := 0 to 4 do G.Cells[0, i] := D[i];
+    (G.Header.Columns.Items[0] as TTyGridColumn).SortKind := gskDate;
+    G.SortByColumn(0, sdAscending);
+    AssertEquals('ISO first; the others no dates, last', '41023', DataOrder(G));
+  finally
+    DefaultFormatSettings := saved;
+  end;
+end;
+
+{ #367: Red if the groups of a column sorted as dates are ordered as text when its texts are
+  ISO 8601 and the user's format has another separator: as text '2026-10-01' comes before
+  '2026-9-30', and '2026-09-30 18:00' before '2026-09-30T08:15'. Without OnGetGroupKey the
+  rows are sorted by the column's cells; with it, the host's keys are ordered as dates only
+  when every one of them reads as a date. }
+procedure TTyGridGroupsTest.TestIsoGroupKeysAreOrderedAsDates;
+const
+  D: array[0..3] of string = ('2026-10-01', '2026-9-30', '2026-09-30 18:00',
+    '2026-09-30T08:15');
+var
+  G: TGroupGrid;
+  saved: TFormatSettings;
+  i: Integer;
+begin
+  saved := DefaultFormatSettings;
+  try
+    DefaultFormatSettings.DateSeparator := '/';
+    DefaultFormatSettings.ShortDateFormat := 'd/m/yyyy';
+    G := NewGrid;
+    G.RowCount := 4;
+    for i := 0 to 3 do G.Cells[2, i] := D[i];
+    (G.Header.Columns.Items[2] as TTyGridColumn).SortKind := gskDate;
+    G.GroupByColumn(2);
+    AssertEquals('the cells: in date order',
+      '2026-9-30=1 2026-09-30T08:15=1 2026-09-30 18:00=1 2026-10-01=1 ', KeysOf(G));
+    G.UngroupRows;
+    FKeyUpper := False;
+    G.OnGetGroupKey := @HookGroupKey;      { the host's keys: the texts as they are }
+    G.GroupByColumn(2);
+    AssertTrue('precondition: the host was asked', FKeyCalls > 0);
+    AssertEquals('the host''s keys: in date order',
+      '2026-9-30=1 2026-09-30T08:15=1 2026-09-30 18:00=1 2026-10-01=1 ', KeysOf(G));
+  finally
+    DefaultFormatSettings := saved;
   end;
 end;
 
