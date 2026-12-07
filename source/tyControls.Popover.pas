@@ -33,7 +33,8 @@ unit tyControls.Popover;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Forms, Graphics, LCLType, LCLIntf,
+  Classes, SysUtils, Types, Controls, Forms, Graphics, ExtCtrls, LCLType, LCLIntf,
+  LCLVersion, LMessages,   // the user-input handler's signature differs by LCL version
   tyControls.Types, tyControls.Component, tyControls.Painter, tyControls.Base,
   tyControls.Controller, tyControls.StyleModel;
 
@@ -75,6 +76,13 @@ type
     ppBottom, ppBottomLeft, ppBottomRight,
     ppLeft, ppLeftTop, ppLeftBottom,
     ppRight, ppRightTop, ppRightBottom);
+
+  { What took a popover down.
+      phrCode         -- the application: Hide, or anything that hides on its behalf (the
+                         Content being freed or replaced while it is up).
+      phrClickOutside -- CloseOnClickOutside: the popup window lost the activation.
+      phrEscape       -- CloseOnEscape: Escape in the popup window. }
+  TTyPopoverHideReason = (phrCode, phrClickOutside, phrEscape);
 
   { Where the popup window goes and where its arrow points. Frame/TipX/TipY are in the SAME
     coordinate space as the work area handed to TyPopoverPlace (screen px at runtime; the
@@ -259,6 +267,36 @@ type
     FOrigAlign: TAlign;
     FOrigBounds: TRect;
     FOrigVisible: Boolean;
+    FHideReason: TTyPopoverHideReason;
+    { A press on Target took the activation away and the popover let it through: it waits,
+      still up, until that click is over (SettleTargetPress). FPressTimer polls the buttons in
+      case the button-up never reaches LCL; FPressUpSeen: the last poll saw them all up;
+      FSettleQueued: a button-up was announced and its settle may still be in the async
+      queue. }
+    FTargetPress: Boolean;
+    FPressUpSeen: Boolean;
+    FSettleQueued: Boolean;
+    FPressTimer: TTimer;
+    { The hide, with its reason: Hide is Dismiss(phrCode). The reason is recorded when the
+      dismissal starts (Showing drops). }
+    procedure Dismiss(AReason: TTyPopoverHideReason);
+    { The popup window lost the activation (its OnDeactivate). }
+    procedure WindowDeactivated;
+    { Start / stop waiting for the press on Target to be over. Dropping it settles nothing. }
+    procedure HoldForTargetPress;
+    procedure DropTargetPress;
+    procedure PressTimerTick(Sender: TObject);
+    { LCL announces every mouse and key message here before the control gets it: a button
+      coming up ends the press, and the settle is queued behind that message. The handler's
+      type is LCL's and changed with Lazarus 5.0 (a message number before, the message
+      itself from then on), so the handler only hands the number on. }
+    {$IF LCL_FULLVERSION >= 4990000}
+    procedure AppUserInput(Sender: TObject; var Msg: TLMessage);
+    {$ELSE}
+    procedure AppUserInput(Sender: TObject; Msg: Cardinal);
+    {$ENDIF}
+    procedure UserInputMessage(AMsg: Cardinal);
+    procedure AsyncSettle(Data: PtrInt);
     procedure SetTarget(AValue: TControl);
     procedure SetContent(AValue: TWinControl);
     procedure SetPlacement(AValue: TTyPopoverPlacement);
@@ -312,6 +350,37 @@ type
     { The controller whose theme this popover resolves against — never FController directly:
       a popover themed by the global default has Controller = nil. }
     function ActiveController: TTyStyleController;
+    { Whether the pointer is pressed on AControl right now. The popover asks it about Target
+      when its window loses the activation: a press there belongs to the Target, not to
+      CloseOnClickOutside. The answer is by position -- the pointer is inside the control's
+      screen rect (the one ShowFor anchors to), the control is visible, and the pointer is
+      not on the popup itself -- and not by the buttons: the activation leaves before the
+      press is delivered, and the widgetsets do not agree on whether a button already reads
+      as down by then. A deactivation that was no press (the keyboard, the application's own
+      code) while the pointer rests on Target is therefore held too, and dismissed a moment
+      later by the settle. Override to exempt more than the Target's rect, or less. }
+    function PointerPressedOn(AControl: TControl): Boolean; virtual;
+    { Whether a mouse button is down. Only the safety net reads it (TargetPressTick). }
+    function PointerButtonHeld: Boolean; virtual;
+    { Whether the popup window has the activation, i.e. whether a click away would still
+      reach CloseOnClickOutside: it is the form LCL will send the next deactivation to. }
+    function WindowActive: Boolean; virtual;
+    { The click of the press that was let through is over. Whatever answered it -- a Hide
+      (the toggle) or a Show -- has already dropped it and nothing happens here. Otherwise
+      the popover stays if its window is active again, and is dismissed as a click away
+      (phrClickOutside) if not: the Target was only an anchor. A running application gets
+      here by itself, right after the button-up message has been handled. }
+    procedure SettleTargetPress;
+    { The safety net for a press whose button-up never reaches LCL (the pointer was only
+      resting on Target, the release went to another application): polled by a timer while
+      a press waits, it settles once the buttons have been up for two polls running -- two,
+      because where the widgetset reports the physical buttons the first may come before the
+      button-up message, and its click, are delivered. }
+    procedure TargetPressTick;
+    { True between a press on Target taking the activation away and its settle. }
+    property TargetPressPending: Boolean read FTargetPress;
+    { The window, for the tests. }
+    property PopupWindow: TTyPopoverWindow read FWin;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -348,9 +417,14 @@ type
       ATipLocal, APPI: Integer): TTyPopoverLayout;
     { Whether the popup is currently up. }
     property Showing: Boolean read FShowing;
+    { What took the popover down the last time. Set when the dismissal starts, so it is
+      there as soon as Showing drops, inside OnHide, and until the popover is shown again;
+      phrCode before the first dismissal. }
+    property HideReason: TTyPopoverHideReason read FHideReason;
   published
     { The control the popover belongs to and points at. Show uses it; ShowFor/ShowAt override
-      it for one call without disturbing it. }
+      it for one call without disturbing it. A press on it is not a click outside (see
+      CloseOnClickOutside), whichever of the three put the popover up. }
     property Target: TControl read FTarget write SetTarget;
     { The container whose controls the popup shows. Fill it in the designer (a TTyPanel with
       your buttons in it, typically left Visible=False on the form) and point this at it: on
@@ -370,7 +444,11 @@ type
     property ShowArrow: Boolean read FShowArrow write SetShowArrow default True;
     { Dismiss when the user clicks away (the popup's window deactivating). On by default: that
       is what a flyout does. Turn it OFF for a popover whose content the user must answer —
-      it then stays until Hide, or Escape. }
+      it then stays until Hide, or Escape.
+      A press on Target is not a click away: the popover stays up for the Target's own
+      handler, so `if P.Showing then P.Hide else P.Show` in the Target's OnClick toggles it.
+      Once that click is over, a popover the handler did not touch -- and whose window did
+      not get the activation back -- is dismissed like any other click away. }
     property CloseOnClickOutside: Boolean read FCloseOnClickOutside
       write FCloseOnClickOutside default True;
     { Dismiss on Escape. Kept separate from CloseOnClickOutside so a "must answer" popover can
@@ -383,9 +461,9 @@ type
     { Fired after the popup is on screen (and after the content has been adopted into it, so a
       handler may focus a control inside). }
     property OnShow: TNotifyEvent read FOnShow write FOnShow;
-    { Fired once per dismissal, whatever caused it: a click away, Escape, or Hide. NOT fired
-      when the component is destroyed — a component going away is not a popover the user
-      dismissed. }
+    { Fired once per dismissal, whatever caused it: a click away, Escape, or Hide (HideReason
+      says which). NOT fired when the component is destroyed — a component going away is not
+      a popover the user dismissed. }
     property OnHide: TNotifyEvent read FOnHide write FOnHide;
   end;
 
@@ -395,6 +473,12 @@ uses
   BGRABitmapTypes, BGRACanvas2D,
   tyControls.PlatformWS,
   tyControls.Popup;        // TyPopupWorkArea (#148)
+
+const
+  { How often a press on Target that was let through polls the mouse buttons, in ms. Only
+    the safety net runs on it (TTyPopover.TargetPressTick): a click is settled by its own
+    button-up message. }
+  CTargetPressPollMs = 50;
 
 // ---------------------------------------------------------------------------
 // Pure rules / geometry
@@ -779,9 +863,9 @@ end;
 
 procedure TTyPopoverWindow.DoDeactivate(Sender: TObject);
 begin
-  // Lost focus (a click outside) -> dismiss, like any flyout — unless the app said not to.
-  if (FOwnerPop <> nil) and FOwnerPop.CloseOnClickOutside then
-    FOwnerPop.Hide;
+  // Lost focus -> the popover decides: a click outside dismisses it, like any flyout (unless
+  // the app said not to); a press on its Target does not.
+  if FOwnerPop <> nil then FOwnerPop.WindowDeactivated;
 end;
 
 procedure TTyPopoverWindow.KeyDown(var Key: Word; Shift: TShiftState);
@@ -790,7 +874,7 @@ begin
   if (Key = VK_ESCAPE) and (FOwnerPop <> nil) and FOwnerPop.CloseOnEscape then
   begin
     Key := 0;
-    FOwnerPop.Hide;
+    FOwnerPop.Dismiss(phrEscape);
   end;
 end;
 
@@ -864,7 +948,8 @@ begin
   // dismissed, and the handler's form may already be half torn down. The content still has
   // to go home — it belongs to that form, not to us.
   FOnHide := nil;
-  Hide;
+  Hide;   // drops a press that was waiting too: its input handler and its queued settle
+  FreeAndNil(FPressTimer);
   FreeAndNil(FWin);   // CreateNew(nil): owned by us, not by a form
   inherited Destroy;
 end;
@@ -1113,6 +1198,7 @@ var
   Lay: TTyPopoverLayout;
 begin
   if APPI <= 0 then APPI := 96;
+  DropTargetPress;   // a Show while a press on Target waits is that press's answer: it stays
   EnsureWindow;
   Result := GeometryIn(AAnchorScreen, AWorkArea, APPI);
   FWin.FSide := Result.Side;
@@ -1141,13 +1227,19 @@ begin
   ShowFor(FTarget);
 end;
 
-procedure TTyPopover.ShowFor(AControl: TControl);
+{ A control's rect on screen: what ShowFor anchors to, and what counts as "on the Target". }
+function ControlScreenRect(AControl: TControl): TRect;
 var
   tl: TPoint;
 begin
-  if AControl = nil then Exit;
   tl := AControl.ClientToScreen(Point(0, 0));
-  ShowAt(Rect(tl.X, tl.Y, tl.X + AControl.Width, tl.Y + AControl.Height));
+  Result := Rect(tl.X, tl.Y, tl.X + AControl.Width, tl.Y + AControl.Height);
+end;
+
+procedure TTyPopover.ShowFor(AControl: TControl);
+begin
+  if AControl = nil then Exit;
+  ShowAt(ControlScreenRect(AControl));
 end;
 
 procedure TTyPopover.ShowAt(const AAnchorScreen: TRect);
@@ -1172,6 +1264,11 @@ end;
 
 procedure TTyPopover.Hide;
 begin
+  Dismiss(phrCode);
+end;
+
+procedure TTyPopover.Dismiss(AReason: TTyPopoverHideReason);
+begin
   if not FShowing then
   begin
     // Not up, but the content may still be adopted if a Show never finished — put it back
@@ -1180,9 +1277,143 @@ begin
     Exit;
   end;
   FShowing := False;   // set FIRST: hiding the window can fire OnDeactivate straight back here
+  FHideReason := AReason;
+  DropTargetPress;     // whatever hid it has answered a press on Target that was waiting
   ReleaseContent;
   if (FWin <> nil) and FWin.Visible then FWin.Hide;
   if Assigned(FOnHide) then FOnHide(Self);
+end;
+
+// ---------------------------------------------------------------------------
+// Losing the activation: a click away, or a press on Target
+// ---------------------------------------------------------------------------
+procedure TTyPopover.WindowDeactivated;
+begin
+  if not FCloseOnClickOutside then Exit;
+  { A press on Target is the Target's to answer -- its handler may be this popover's toggle,
+    and must find it still showing. Hold the dismissal until that click is over. }
+  if FShowing and (FTarget <> nil) and PointerPressedOn(FTarget) then
+    HoldForTargetPress
+  else
+    Dismiss(phrClickOutside);
+end;
+
+function TTyPopover.PointerPressedOn(AControl: TControl): Boolean;
+var
+  p: TPoint;
+begin
+  Result := False;
+  if (AControl = nil) or not AControl.IsVisible then Exit;
+  // A graphic control with no parent is nowhere on screen (and ClientToScreen would raise).
+  if (AControl.Parent = nil) and not (AControl is TWinControl) then Exit;
+  p := Mouse.CursorPos;
+  // On the popup itself: that is no press on the Target.
+  if (FWin <> nil) and PtInRect(FWin.BoundsRect, p) then Exit;
+  Result := PtInRect(ControlScreenRect(AControl), p);
+end;
+
+function TTyPopover.PointerButtonHeld: Boolean;
+begin
+  Result := (GetKeyState(VK_LBUTTON) < 0) or (GetKeyState(VK_RBUTTON) < 0)
+    or (GetKeyState(VK_MBUTTON) < 0);
+end;
+
+function TTyPopover.WindowActive: Boolean;
+begin
+  Result := (FWin <> nil) and (Screen.FocusedForm = FWin);
+end;
+
+procedure TTyPopover.HoldForTargetPress;
+begin
+  { May be waiting already (the window came back and left again): the wait starts over, and
+    LCL keeps one copy of a handler however often it is added. }
+  FPressUpSeen := False;
+  FTargetPress := True;
+  Application.AddOnUserInputHandler(@AppUserInput);
+  if FPressTimer = nil then
+  begin
+    FPressTimer := TTimer.Create(nil);   // freed in Destroy
+    FPressTimer.Interval := CTargetPressPollMs;
+    FPressTimer.OnTimer := @PressTimerTick;
+  end;
+  FPressTimer.Enabled := True;
+end;
+
+procedure TTyPopover.DropTargetPress;
+begin
+  if not FTargetPress then Exit;
+  FTargetPress := False;
+  if FPressTimer <> nil then FPressTimer.Enabled := False;
+  if Application <> nil then
+  begin
+    Application.RemoveOnUserInputHandler(@AppUserInput);
+    if FSettleQueued then Application.RemoveAsyncCalls(Self);
+  end;
+  FSettleQueued := False;
+end;
+
+{$IF LCL_FULLVERSION >= 4990000}
+procedure TTyPopover.AppUserInput(Sender: TObject; var Msg: TLMessage);
+begin
+  UserInputMessage(Msg.Msg);
+end;
+{$ELSE}
+procedure TTyPopover.AppUserInput(Sender: TObject; Msg: Cardinal);
+begin
+  UserInputMessage(Msg);
+end;
+{$ENDIF}
+
+procedure TTyPopover.UserInputMessage(AMsg: Cardinal);
+begin
+  if not FTargetPress then Exit;
+  { Any button, on any control: the widgetset names the windowed control that got the
+    message, which is not the Target when that is a graphic control. }
+  case AMsg of
+    LM_LBUTTONUP, LM_RBUTTONUP, LM_MBUTTONUP, LM_XBUTTONUP:
+      begin
+        // The click fires while the control handles this message: settle behind it.
+        FSettleQueued := True;
+        Application.QueueAsyncCall(@AsyncSettle, 0);
+      end;
+  end;
+end;
+
+procedure TTyPopover.AsyncSettle(Data: PtrInt);
+begin
+  { Always this press's: dropping a press takes its queued settles out with it (and LCL takes
+    each call off the queue before making it, so dropping from inside one is safe). }
+  SettleTargetPress;
+end;
+
+procedure TTyPopover.SettleTargetPress;
+begin
+  if not FTargetPress then Exit;
+  DropTargetPress;
+  { Still up, so nothing answered the press. With the activation back it stays, and the next
+    click away finds it; without, nothing would ever dismiss it -- the Target was only an
+    anchor, and the press was a click away after all. }
+  if FShowing and FCloseOnClickOutside and not WindowActive then
+    Dismiss(phrClickOutside);
+end;
+
+procedure TTyPopover.TargetPressTick;
+begin
+  if not FTargetPress then Exit;
+  if PointerButtonHeld then
+    FPressUpSeen := False
+  else if not FPressUpSeen then
+    FPressUpSeen := True
+  else
+    SettleTargetPress;
+end;
+
+procedure TTyPopover.PressTimerTick(Sender: TObject);
+begin
+  if FTargetPress then
+    TargetPressTick
+  else
+    FPressTimer.Enabled := False;
 end;
 
 // ---------------------------------------------------------------------------
