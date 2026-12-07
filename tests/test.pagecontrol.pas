@@ -6,6 +6,12 @@ uses
   tyControls.Controller, tyControls.TabSheet, tyControls.PageControl,
   ComCtrls, Graphics, ImgList, tyControls.Edit;
 type
+  { A theme to draw a pager in for the #324 focus tests: a built-in theme name ('' = the
+    built-in base, themes/light.tycss) and a mode ('' = leave it). }
+  TPCFocusTheme = record
+    Theme, Mode: string;
+  end;
+
   { Reaches the protected client-rect seam, and counts realigns: Realign is not virtual, but
     it funnels through AlignControls, so an override counts the calls SetTabHeight triggers. }
   TPCAccess = class(TTyPageControl)
@@ -26,6 +32,8 @@ type
   private
     FForm: TForm;
     FPC: TTyPageControl;
+    function NewFocusPager(const ATheme: TPCFocusTheme): TTyPageControl;
+    function FocusChangesTheFrame(APager: TTyPageControl): Boolean;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -44,6 +52,12 @@ type
     procedure TestFocusMarksActiveTabInsteadOfPageFrame;
     procedure TestPageOutlineKeepsItsFullWidthNextToTabs;
     procedure TestOnlyCornersNextToVisibleTabsAreSquare;
+    // #324: with no visible active tab to carry it, the page frame shows the focus
+    procedure TestFocusRingsTheFrameWithoutATabStrip;
+    procedure TestFocusRingsTheFrameWithoutPages;
+    procedure TestFocusRingsTheFrameWhenEveryTabIsHidden;
+    procedure TestFocusRingsTheFrameWhenTheActiveTabIsScrolledOut;
+    procedure TestAVisibleActiveTabKeepsTheFrameUnringed;
     procedure TestTabHeightRealignsThePages;
     procedure TestTabHeightZeroHidesTheStrip;
     // Controller propagation (ported from test.tabcontrol.pas)
@@ -57,6 +71,20 @@ type
   end;
 
 implementation
+
+uses
+  tyControls.BuiltinThemes;
+
+const
+  { The light base, the dark default, and two skins that write their own page-control rules
+    (and so carry the frame rule themselves): win11, and classic, whose tab marks focus with
+    --accent rather than --focus-ring. }
+  cPCFocusThemes: array[0..4] of TPCFocusTheme = (
+    (Theme: '';        Mode: ''),
+    (Theme: 'default'; Mode: 'dark'),
+    (Theme: 'win11';   Mode: 'light'),
+    (Theme: 'win11';   Mode: 'dark'),
+    (Theme: 'classic'; Mode: 'light'));
 
 type
   TPCRenderAccess = class(TTyPageControl)
@@ -494,6 +522,207 @@ begin
   end;
 end;
 
+{ #324. A 300 x 200 pager in ATheme. RenderTo paints the same whether or not the window is
+  double-buffered; DoubleBuffered is set anyway, so nothing here leans on the session's default. }
+function TPageControlTest.NewFocusPager(const ATheme: TPCFocusTheme): TTyPageControl;
+var
+  Ctl: TTyStyleController;
+begin
+  Ctl := TTyStyleController.Create(FForm);
+  if ATheme.Theme <> '' then
+  begin
+    TyRegisterBuiltinThemes;
+    Ctl.ThemeName := ATheme.Theme;
+  end;
+  if ATheme.Mode <> '' then Ctl.Mode := ATheme.Mode;
+  Result := TPCRenderAccess.Create(FForm);
+  Result.Parent := FForm;
+  Result.DoubleBuffered := False;
+  Result.SetBounds(0, 0, 300, 200);
+  Result.Font.PixelsPerInch := 96;
+  Result.Controller := Ctl;
+end;
+
+{ Does focusing APager change its page frame? Rendered without and with the focus, compared on
+  the frame's four edges, four pixels deep at the middle of each -- the frame only, never a tab. }
+function TPageControlTest.FocusChangesTheFrame(APager: TTyPageControl): Boolean;
+var
+  Pager: TPCRenderAccess;
+  Idle, Focus: TBitmap;
+  Body: TRect;
+  D, MX, MY: Integer;
+
+  function Differs(X, Y: Integer): Boolean;
+  begin
+    Result := Idle.Canvas.Pixels[X, Y] <> Focus.Canvas.Pixels[X, Y];
+  end;
+
+begin
+  Pager := APager as TPCRenderAccess;
+  Idle := TBitmap.Create;
+  Focus := TBitmap.Create;
+  try
+    Idle.SetSize(Pager.Width, Pager.Height);
+    Focus.SetSize(Pager.Width, Pager.Height);
+    Pager.HasFocus := False;
+    Pager.RenderTo(Idle.Canvas, Pager.ClientRect, 96);
+    Pager.HasFocus := True;
+    Pager.RenderTo(Focus.Canvas, Pager.ClientRect, 96);
+    Pager.HasFocus := False;
+    Body := Pager.DisplayRect;
+    MX := (Body.Left + Body.Right) div 2;
+    MY := (Body.Top + Body.Bottom) div 2;
+    Result := False;
+    for D := 0 to 3 do
+      if Differs(Body.Left + D, MY) or Differs(Body.Right - 1 - D, MY)
+         or Differs(MX, Body.Top + D) or Differs(MX, Body.Bottom - 1 - D) then
+        Exit(True);
+  finally
+    Focus.Free;
+    Idle.Free;
+  end;
+end;
+
+{ #324. TabHeight = 0: no strip, so no tab to mark. A focused pager looked exactly like an
+  unfocused one; the frame takes the focus ring, and gives it back once a tab shows again. }
+procedure TPageControlTest.TestFocusRingsTheFrameWithoutATabStrip;
+var
+  I: Integer;
+  Pager: TTyPageControl;
+begin
+  for I := 0 to High(cPCFocusThemes) do
+  begin
+    Pager := NewFocusPager(cPCFocusThemes[I]);
+    Pager.AddPage('One');
+    Pager.AddPage('Two');
+    Pager.TabHeight := 0;
+    AssertTrue(Format('%s/%s: no strip, the frame shows the focus',
+      [cPCFocusThemes[I].Theme, cPCFocusThemes[I].Mode]), FocusChangesTheFrame(Pager));
+    Pager.TabHeight := 28;
+    AssertFalse(Format('%s/%s: the strip is back, the focus is the tab''s again',
+      [cPCFocusThemes[I].Theme, cPCFocusThemes[I].Mode]), FocusChangesTheFrame(Pager));
+    Pager.Free;
+  end;
+end;
+
+procedure TPageControlTest.TestFocusRingsTheFrameWithoutPages;
+var
+  I: Integer;
+  Pager: TTyPageControl;
+begin
+  for I := 0 to High(cPCFocusThemes) do
+  begin
+    Pager := NewFocusPager(cPCFocusThemes[I]);
+    AssertTrue(Format('%s/%s: no pages, the frame shows the focus',
+      [cPCFocusThemes[I].Theme, cPCFocusThemes[I].Mode]), FocusChangesTheFrame(Pager));
+    Pager.AddPage('One');
+    AssertFalse(Format('%s/%s: a page and its tab, the focus is the tab''s',
+      [cPCFocusThemes[I].Theme, cPCFocusThemes[I].Mode]), FocusChangesTheFrame(Pager));
+    Pager.Free;
+  end;
+end;
+
+procedure TPageControlTest.TestFocusRingsTheFrameWhenEveryTabIsHidden;
+var
+  I: Integer;
+  Pager: TTyPageControl;
+begin
+  for I := 0 to High(cPCFocusThemes) do
+  begin
+    Pager := NewFocusPager(cPCFocusThemes[I]);
+    Pager.AddPage('One');
+    Pager.AddPage('Two');
+    Pager.Pages[0].TabVisible := False;
+    Pager.Pages[1].TabVisible := False;
+    AssertTrue(Format('%s/%s: every tab hidden, the frame shows the focus',
+      [cPCFocusThemes[I].Theme, cPCFocusThemes[I].Mode]), FocusChangesTheFrame(Pager));
+    Pager.Pages[1].TabVisible := True;
+    AssertEquals('precondition: the shown page is the one whose tab is back', 1, Pager.ActivePageIndex);
+    AssertFalse(Format('%s/%s: its tab is back, the focus is the tab''s',
+      [cPCFocusThemes[I].Theme, cPCFocusThemes[I].Mode]), FocusChangesTheFrame(Pager));
+    Pager.Free;
+  end;
+end;
+
+{ The strip overflows and has been scrolled, so the active (first) tab is off the stretch of
+  band the headers are drawn in: once just under the back arrow -- still on the band, but
+  clipped away -- and once scrolled to the far end. }
+procedure TPageControlTest.TestFocusRingsTheFrameWhenTheActiveTabIsScrolledOut;
+var
+  I, N: Integer;
+  Pager: TTyPageControl;
+  Tab, Back: TRect;
+begin
+  for I := 0 to High(cPCFocusThemes) do
+  begin
+    Pager := NewFocusPager(cPCFocusThemes[I]);
+    for N := 0 to 9 do
+      Pager.AddPage('Page number ' + IntToStr(N));
+    Pager.ActivePageIndex := 0;
+    AssertTrue('precondition: the strip overflows', Pager.TyMaxHeaderScroll > 0);
+    Back := Pager.TyTabScrollLeftRect;
+    Tab := Pager.TabRect(0);
+    Pager.SetHeaderScroll(Tab.Right - Back.Right + 2);
+    Tab := Pager.TabRect(0);
+    AssertTrue(Format('precondition: the active tab ends under the back arrow (%d in %d..%d)',
+      [Tab.Right, Back.Left, Back.Right]), (Tab.Right > Back.Left) and (Tab.Right <= Back.Right));
+    AssertTrue(Format('%s/%s: the active tab under the arrow, the frame shows the focus',
+      [cPCFocusThemes[I].Theme, cPCFocusThemes[I].Mode]), FocusChangesTheFrame(Pager));
+    Pager.SetHeaderScroll(Pager.TyMaxHeaderScroll);
+    AssertTrue('precondition: the active tab is past the back arrow',
+      Pager.TabRect(0).Right <= Pager.TyTabScrollLeftRect.Right);
+    AssertTrue(Format('%s/%s: the active tab scrolled out, the frame shows the focus',
+      [cPCFocusThemes[I].Theme, cPCFocusThemes[I].Mode]), FocusChangesTheFrame(Pager));
+    Pager.SetHeaderScroll(0);
+    AssertFalse(Format('%s/%s: scrolled back, the focus is the tab''s',
+      [cPCFocusThemes[I].Theme, cPCFocusThemes[I].Mode]), FocusChangesTheFrame(Pager));
+    Pager.Free;
+  end;
+end;
+
+{ The look 3a350625 chose stays: with the active tab on show, the tab carries the focus and
+  the frame is drawn as it is without it -- on every side the band can be on, and with the
+  active tab only partly on show at the edge of an overflowing strip. }
+procedure TPageControlTest.TestAVisibleActiveTabKeepsTheFrameUnringed;
+var
+  I, N: Integer;
+  Side: TTabPosition;
+  Pager: TTyPageControl;
+  Tab, Back: TRect;
+begin
+  for I := 0 to High(cPCFocusThemes) do
+  begin
+    Pager := NewFocusPager(cPCFocusThemes[I]);
+    Pager.AddPage('One');
+    Pager.AddPage('Two');
+    for Side := Low(TTabPosition) to High(TTabPosition) do
+    begin
+      Pager.TabPosition := Side;
+      AssertFalse(Format('%s/%s, side %d: the tab shows, the frame is left alone',
+        [cPCFocusThemes[I].Theme, cPCFocusThemes[I].Mode, Ord(Side)]), FocusChangesTheFrame(Pager));
+    end;
+    Pager.TabPosition := tpTop;
+    for N := 2 to 9 do
+      Pager.AddPage('Page number ' + IntToStr(N));
+    Pager.ActivePageIndex := 0;
+    Back := Pager.TyTabScrollLeftRect;
+    Tab := Pager.TabRect(0);
+    AssertTrue('precondition: the strip overflows', Back.Right > Back.Left);
+    { Scroll until only a few pixels of the first tab are left beside the back arrow. }
+    Pager.SetHeaderScroll(Tab.Right - Back.Right - 4);
+    Tab := Pager.TabRect(0);
+    AssertTrue(Format('precondition: a sliver of the active tab is on show (%d..%d past %d)',
+      [Tab.Left, Tab.Right, Back.Right]), (Tab.Right > Back.Right) and (Tab.Left < Back.Right));
+    AssertFalse(Format('%s/%s: part of the active tab shows, the frame is left alone',
+      [cPCFocusThemes[I].Theme, cPCFocusThemes[I].Mode]), FocusChangesTheFrame(Pager));
+    Pager.Free;
+  end;
+end;
+
+{ 1) The strip's height IS the client rect's top inset, which is what an alClient page aligns
+  to. Reported from a real run: "TabHeight 我设置为 30 了,也看不到 tab 标签" — SetTabHeight
+  only called Invalidate (a repaint), never Realign, so the pages kept their old bounds and
+  covered the strip. This asserts the inset follows; TestTabHeightRealigns proves the realign. }
 procedure TPageControlTest.TestTabHeightRealignsThePages;
 var
   Acc: TPCAccess;

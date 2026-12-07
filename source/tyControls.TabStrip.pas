@@ -285,12 +285,26 @@ type
       still sit on a line — and drops the rest of the box. }
     function HasPageBody: Boolean; virtual;
     function ActiveTabHasFocus: Boolean; virtual;
+    { Is any of the active tab's header on show: a band to draw it on, a visible tab at
+      TabIndex, and its header at least partly inside the stretch of band between the overflow
+      arrows (HeaderClipBand) -- not scrolled off either end. }
+    function ActiveTabOnScreen: Boolean;
+    { The stretch of ABand the headers are drawn in: between the two overflow arrows when they
+      show, all of it otherwise. RenderTo clips the headers to it. The layout must be current. }
+    function HeaderClipBand(const ABand: TRect): TRect;
     procedure WMSetFocus(var Message: TLMSetFocus); message LM_SETFOCUS;
     procedure WMKillFocus(var Message: TLMKillFocus); message LM_KILLFOCUS;
     function FrameOverlapsTabs: Boolean; virtual;
     { Shared by the strip's paint and the page's chrome layer. A caption strip or
       ribbon extends its rail or frame one logical pixel into the tab band. }
     function PageBodyRectAt(AW, AH, APPI: Integer): TRect;
+    { The class the page frame resolves in on top of StyleClass, for the moment: '' (the
+      default) for none. TTyPageControl answers 'no-active-tab' while no visible active tab
+      can carry its focus (#324). }
+    function PageFrameStyleClass: string; virtual;
+    { The style the page frame is drawn in -- by the strip's paint and by a page container's
+      chrome layer alike: the control's own, in PageFrameStyleClass, with the corners that
+      meet the visible tabs squared. }
     function PageFrameStyle: TTyStyleSet;
     procedure SetController(AValue: TTyStyleController); override;
     { Drops the Images reference when the list is freed. The setter also registers a
@@ -1852,11 +1866,53 @@ begin
     GrowTowardBand(Result, Min(MulDiv(1, APPI, 96), TabH));
 end;
 
+function TTyCustomTabStrip.PageFrameStyleClass: string;
+begin
+  Result := '';
+end;
+
+function TTyCustomTabStrip.HeaderClipBand(const ABand: TRect): TRect;
+begin
+  if FShowScrollAffordance then
+    { The band BETWEEN the arrows, whichever end each of them is on. The old expression
+      named FScrollLeftRect.Right and FScrollRightRect.Left directly, which is the same
+      band only while the back arrow is the left one -- mirrored, it names an INVERTED
+      (empty) clip and every header disappears. Min/Max is the same two numbers in
+      left-to-right, so this is byte-identical there; and taken along the MAIN axis only,
+      so a side band clips top-and-bottom instead. }
+    if BandIsVertical then
+      Result := Rect(ABand.Left,
+                     Min(FScrollLeftRect.Bottom, FScrollRightRect.Bottom),
+                     ABand.Right,
+                     Max(FScrollLeftRect.Top,    FScrollRightRect.Top))
+    else
+      Result := Rect(Min(FScrollLeftRect.Right, FScrollRightRect.Right), ABand.Top,
+                     Max(FScrollLeftRect.Left,  FScrollRightRect.Left),  ABand.Bottom)
+  else
+    Result := ABand;
+end;
+
+function TTyCustomTabStrip.ActiveTabOnScreen: Boolean;
+var
+  Hdr, Seen: TRect;
+begin
+  { Asked of the geometry the paint uses, which answers every case at once: no tab selected
+    (an empty rect), a hidden tab (a header of no extent), TabHeight = 0 (a band of no
+    thickness, so nothing is inside the clip), and a header scrolled past either arrow. }
+  Hdr := HeaderRectShifted(FTabIndex);   // lays the strip out, so the arrows below are current
+  Result := IntersectRect(Seen, Hdr, HeaderClipBand(BandRect));
+end;
+
 function TTyCustomTabStrip.PageFrameStyle: TTyStyleSet;
 var
   C: TTyCorners;
+  Cls: string;
 begin
-  Result := CurrentStyle;
+  Cls := PageFrameStyleClass;
+  if Cls = '' then
+    Result := CurrentStyle
+  else
+    Result := StyleInState(CurrentStates, Cls);
   if FrameOverlapsTabs or (TabHeight <= 0) or (NearestVisibleTab(-1, 1, False) < 0) then
     Exit;
 
@@ -2276,23 +2332,9 @@ begin
       affordances so shifted headers do not paint over the arrows or past the
       control. When it fits, clip to the whole band (offset is 0 anyway). }
     SavedClip := P.Bitmap.ClipRect;
-    if FShowScrollAffordance then
-      { The band BETWEEN the arrows, whichever end each of them is on. The old expression
-        named FScrollLeftRect.Right and FScrollRightRect.Left directly, which is the same
-        band only while the back arrow is the left one -- mirrored, it names an INVERTED
-        (empty) clip and every header disappears. Min/Max is the same two numbers in
-        left-to-right, so this is byte-identical there; and taken along the MAIN axis only,
-        so a side band clips top-and-bottom instead. }
-      if BandIsVertical then
-        ClipBand := Rect(Band.Left,
-                         Min(FScrollLeftRect.Bottom, FScrollRightRect.Bottom),
-                         Band.Right,
-                         Max(FScrollLeftRect.Top,    FScrollRightRect.Top))
-      else
-        ClipBand := Rect(Min(FScrollLeftRect.Right, FScrollRightRect.Right), Band.Top,
-                         Max(FScrollLeftRect.Left,  FScrollRightRect.Left),  Band.Bottom)
-    else
-      ClipBand := Band;
+    { The same stretch ActiveTabOnScreen tests the active header against, so the page frame
+      takes the focus exactly when the header it would be drawn on is clipped away (#324). }
+    ClipBand := HeaderClipBand(Band);
     P.Bitmap.ClipRect := P.Dev(ClipBand);   // the layer counts device pixels (#83)
 
     LookRead := False;

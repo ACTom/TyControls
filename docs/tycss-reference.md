@@ -1345,11 +1345,21 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 | typeKey | 画什么 | 谁解析 | 状态 |
 |---|---|---|---|
-| `TyPageControl` | 多页控件的页容器外框 | `TTyPageControl` | `:hover` `:focus` `:disabled` |
+| `TyPageControl` | 多页控件的页容器外框。没有可见的当前页签能显示焦点时,外框还带类 `.no-active-tab`(见下) | `TTyPageControl` | `:hover` `:focus` `:disabled` |
 | `TyTabSheet` | 页体:只有不透明表面填充,**无边框**,以免透出 OS 窗体背景 | `TTyTabSheet` | — |
 | `TyTabSet` | 只有页签条、**没有页体**的标签条 | `TTyTabSet` | `:hover` `:focus` `:disabled` |
-| `TyTab` | 单个页签头(`:active` 在此表示**选中**而非按下) | 页签条引擎(`TTyPageControl` / `TTyTabSet`);Ribbon 的页签头也解析它 | `:hover` `:active` |
+| `TyTab` | 单个页签头(`:active` 在此表示**选中**而非按下) | 页签条引擎(`TTyPageControl` / `TTyTabSet`);Ribbon 的页签头也解析它 | `:hover` `:active` `:focus`(只有页控件用:控件有键盘焦点时的当前页签,按 `[:active, :focus]` 解析) |
 | `TyTabClose` | 关闭 × 悬停时的圆角底片(× 笔画本身用 `TyTab` 的 `color`,tier-b) | 页签条引擎 | 无状态 |
+
+> **页控件的焦点画在哪里。** `TTyPageControl` 把键盘焦点画在**当前页签**上(`TyTab:focus`);
+> 内置主题不写 `TyPageControl:focus`,页面外框保持普通边框。没有可见的当前页签能显示焦点时——
+> `TabHeight = 0`、一页都没有、所有页签都隐藏、没有选中页,或者当前页签被滚出了放不下的页签条——
+> 外框会多带一个类 `no-active-tab`,每个内置主题都在这时给它画焦点环:
+> `TyPageControl.no-active-tab:focus { outline: 2px var(--focus-ring); }`,颜色用该主题
+> `TyTab:focus` 用的那个令牌(classic 是 `--accent`)。当前页签只露出一部分也算可见。主题只要为
+> `TyPageControl` 写了任何规则,内置的这一键规则就整套不再生效(这条也在内),需要的话要自己写上。
+> `TTyTabSet` 不给页签加 `:focus`,用的是它自己的 `TyTabSet:focus`。页控件为什么和它不同,见
+> [controls/pagecontrol.md](controls/pagecontrol.md)。
 
 > `TyTabSet` 因为 `HasPageBody = False` 而**跳过 `DrawFrame`**,只画一条基线导轨,
 > 所以它实际只消费 `border-color` 与 `border-width`;写 `background` / `border-radius` /

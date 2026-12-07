@@ -54,6 +54,13 @@ type
     function RenderOwn: TBGRABitmap;
   end;
 
+  { A page control whose focus a test sets (#324). }
+  TOvlPager = class(TTyPageControl)
+  public
+    HasFocus: Boolean;
+    function Focused: Boolean; override;
+  end;
+
   TOvlLabel = class(TTyLabel)
   public
     procedure XRender(ACanvas: TCanvas);
@@ -121,6 +128,7 @@ type
     procedure TestAPageGetsThePageControlsFrame;
     procedure TestASideBandKeepsTheFrameOnThePage;
     procedure TestAPageControlsKeptLayerMatchesAFreshOne;
+    procedure TestAPageShowsTheFocusRingWhenNoTabCanCarryIt;
     procedure TestATallToolKeepsTheBarsHairlineOverIt;
     procedure TestABarsLayerIsItsLineAndNothingElse;
   end;
@@ -1127,6 +1135,74 @@ begin
   finally
     a.Free;
     b.Free;
+  end;
+end;
+
+function TOvlPager.Focused: Boolean;
+begin
+  Result := HasFocus;
+end;
+
+{ #324. With no tab strip (TabHeight = 0) the focus goes to the page frame -- and the page
+  covers that frame, so the ring has to come over the page with the rest of the chrome, and
+  go again once the strip is back and the active tab carries the focus. The frame is red
+  (PANEL_CSS); the ring is the theme's, from TyPageControl.no-active-tab:focus. Both
+  DoubleBuffered settings: the page draws the same either way. }
+procedure TChromeHostsTest.TestAPageShowsTheFocusRingWhenNoTabCanCarryIt;
+var
+  pc: TOvlPager;
+  pg: TOvlSheet;
+  idle, focus: TBGRABitmap;
+  midY: Integer;
+  buffered: Boolean;
+begin
+  for buffered := False to True do
+  begin
+    pc := TOvlPager.Create(FForm);
+    pc.Controller := FCtl;
+    pc.Font.PixelsPerInch := 96;
+    pc.StyleOverride := PANEL_CSS;
+    pc.DoubleBuffered := buffered;
+    pc.Parent := FForm;
+    pc.SetBounds(10, 10, 240, 160);
+    pc.TabHeight := 0;
+    pg := TOvlSheet.Create(FForm);
+    pg.Controller := FCtl;
+    pg.Font.PixelsPerInch := 96;
+    pg.Caption := 'Page';
+    pg.StyleOverride := 'background: #0000ff;';
+    pg.DoubleBuffered := buffered;
+    pg.Parent := pc;
+    pg.BoundsRect := pc.DisplayRect;
+    AssertEquals('precondition: the page covers the whole control', 0, pg.Left);
+    midY := pg.Height div 2;
+
+    idle := pg.Render;
+    pc.HasFocus := True;
+    focus := pg.Render;
+    try
+      AssertTrue('unfocused: the red frame over the page', IsRed(idle.GetPixel(1, midY)));
+      AssertFalse('focused: the ring over the page, not the plain frame',
+        IsRed(focus.GetPixel(1, midY)));
+      AssertFalse('focused: the ring, not the page', IsBlue(focus.GetPixel(1, midY)));
+      AssertTrue('inside the frame the page is itself',
+        IsBlue(focus.GetPixel(pg.Width div 2, midY)));
+    finally
+      idle.Free;
+      focus.Free;
+    end;
+
+    pc.TabHeight := 28;
+    pg.BoundsRect := pc.DisplayRect;
+    AssertTrue('precondition: the page sits below the strip', pg.Top > 0);
+    focus := pg.Render;
+    try
+      AssertTrue('the strip is back: the plain frame over the page, the tab has the focus',
+        IsRed(focus.GetPixel(1, pg.Height div 2)));
+    finally
+      focus.Free;
+    end;
+    pc.Free;
   end;
 end;
 

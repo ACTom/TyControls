@@ -29,6 +29,7 @@ type
     procedure TestAllBuiltinsDrawGapControls;
     procedure TestBuiltinNavigationAndDialogRulesAreExplicit;
     procedure TestEveryBuiltinCarriesTheEmbeddedEditVariant;
+    procedure TestEveryThemeRingsAPageFrameWithNoActiveTab;
     procedure TestDraculaPalette;
     procedure TestNordPalette;
     procedure TestAccentButtonInkSurvivesHover;
@@ -332,6 +333,78 @@ begin
   end;
   AssertEquals('themes whose embedded edit still draws a frame, so an editable combo box shows' +
     ' two:' + bad, '', bad);
+end;
+
+{ #324. A page control shows its focus on the active tab (TyTab:focus); when no visible active
+  tab can carry it, the page frame resolves with the 'no-active-tab' class, and every theme the
+  library ships rings it there in the colour its own tab marks focus with. A skin that writes a
+  TyPageControl rule drops the base layer's rules for the key, variants and all
+  (variant-dies-under-skin-base-rule), so each one has to carry the rule itself -- a skin
+  copied without it goes red here instead of shipping a focus nobody can see. The plain frame
+  stays unringed, focused or not: the tab is where the focus goes while it is on show. }
+procedure TBuiltinThemesTest.TestEveryThemeRingsAPageFrameWithNoActiveTab;
+const
+  cFiles: array[0..3] of string = ('light.tycss', 'dark.tycss', 'green.tycss',
+    '..' + PathDelim + 'examples' + PathDelim + 'theming' + PathDelim + 'green.tycss');
+var
+  n: TStringArray;
+  i, md: Integer;
+  m: TTyStyleModel;
+  bad: string;
+
+  function Ringed(const S: TTyStyleSet): Boolean;
+  begin
+    Result := (tpOutline in S.Present) and (S.OutlineWidth > 0) and (TyAlphaOf(S.OutlineColor) > 0);
+  end;
+
+  procedure Check(const AName: string);
+  var
+    plain, frame, idle, tab: TTyStyleSet;
+  begin
+    plain := m.ResolveStyle('TyPageControl', '', [tysFocused]);
+    frame := m.ResolveStyle('TyPageControl', 'no-active-tab', [tysFocused]);
+    idle  := m.ResolveStyle('TyPageControl', 'no-active-tab', [tysNormal]);
+    tab   := m.ResolveStyle('TyTab', '', [tysActive, tysFocused]);
+    if not Ringed(frame) then
+      bad := bad + LineEnding + '  ' + AName + ': no focus ring on a frame with no active tab'
+    else if frame.OutlineColor <> tab.BorderColor then
+      bad := bad + LineEnding + '  ' + AName + Format(': ring %.8x, the tab marks focus with %.8x',
+        [frame.OutlineColor, tab.BorderColor]);
+    if Ringed(plain) then
+      bad := bad + LineEnding + '  ' + AName + ': the frame is ringed while a tab can carry the focus';
+    if Ringed(idle) then
+      bad := bad + LineEnding + '  ' + AName + ': the frame is ringed without the focus';
+  end;
+
+begin
+  n := TyBuiltinThemeNames;
+  bad := '';
+  for i := 0 to High(n) do
+  begin
+    m := TTyStyleModel.Create;
+    try
+      m.LoadFromCss(TyBuiltinThemeCss(n[i]));
+      for md := 0 to 1 do
+      begin
+        if md = 0 then m.SetMode('light') else m.SetMode('dark');
+        Check(n[i] + BoolToStr(md = 0, ' (light)', ' (dark)'));
+      end;
+    finally m.Free; end;
+  end;
+  for i := 0 to High(cFiles) do
+  begin
+    m := TTyStyleModel.Create;
+    try
+      m.LoadFromFile(ThemesPath(cFiles[i]));
+      for md := 0 to 1 do
+      begin
+        if md = 0 then m.SetMode('light') else m.SetMode('dark');
+        Check(cFiles[i] + BoolToStr(md = 0, ' (light)', ' (dark)'));
+      end;
+    finally m.Free; end;
+  end;
+  AssertEquals('themes that leave a focused page control with no active tab unmarked:' + bad,
+    '', bad);
 end;
 
 procedure TBuiltinThemesTest.TestDraculaPalette;

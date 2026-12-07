@@ -246,6 +246,8 @@ TyPageControl:disabled, TyTabControl:disabled, TyTabSet:disabled { color: var(--
 TyTab        { render-style: bevel3d; background: var(--surface); color: var(--on-surface); padding: var(--pad-control); }
 TyTab:active { render-style: bevel3d; background: var(--surface); color: var(--accent); }   /* the page shown: navy caption */
 TyTab:focus  { border-color: var(--accent); }
+/* With no visible active tab to carry the focus, the page frame takes it (#324). */
+TyPageControl.no-active-tab:focus { outline: 2px var(--accent); }
 TyMenuView, TyMenuPopup { render-style: bevel3d; background: var(--surface); color: var(--on-surface); padding: var(--pad-control); }
 
 /* Scroll bar and track bar: a raised grey thumb on a light channel -- no pill, no accent. */
