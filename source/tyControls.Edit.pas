@@ -242,6 +242,16 @@ type
     // text area (default 0 => plain edit, byte-identical) and paints its widget there via
     // PaintTrailing; TrailingZone returns the same rect (client px) for hit-testing.
     function RightReserve(APPI: Integer): Integer; virtual;
+    { #369. Whether the RightReserve zone is the field's right inset itself. A drop zone holds
+      its own room either side of its arrow (--field-drop-pad), so the text runs to it, as in a
+      TTyComboBox. False (the default): the text stops one right padding short of the zone, as
+      beside a bare button column (a spin pair, the calculator button) or an edit button's
+      button. }
+    function RightReserveIsInset: Boolean; virtual;
+    { The text area's right inset: the right padding and RightReserve, or RightReserve alone
+      when the zone is the inset (RightReserveIsInset). The paint, the scroll and the
+      alignment all measure the text area with it; TextStartX is its left twin. }
+    function TextRightInset(APPI: Integer): Integer;
     procedure PaintTrailing(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet); virtual;
     function TrailingZone(APPI: Integer): TRect;
     { Whether TTyEdit shows the arrow while the pointer is over TrailingZone (#84). The zone
@@ -256,6 +266,9 @@ type
       starts the text at the left padding -- caret, hit test, selection band, alignment,
       scrolling, the input method, the paint -- starts it LeftReserve further in. }
     function LeftReserve(APPI: Integer): Integer; virtual;
+    { #369. The leading twin of RightReserveIsInset: the LeftReserve zone is the field's left
+      inset itself, and the text starts where it ends (TextStartX), with no left padding. }
+    function LeftReserveIsInset: Boolean; virtual;
     procedure PaintLeading(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet); virtual;
     function LeadingZone(APPI: Integer): TRect;
     { #334. Whether client point (X, Y) is over a widget rather than over text: where the
@@ -1554,26 +1567,24 @@ end;
 // ---- Text measurement helpers ----
 
 function TTyCustomEdit.TextStartX(APPI: Integer): Integer;
-var
-  S: TTyStyleSet;
 begin
-  S := CurrentStyle;
-  // Same inset logic as RenderTo: left padding scaled at APPI, then the leading widget (#334)
-  Result := MulDiv(S.Padding.Left, APPI, 96) + LeftReserve(APPI);
+  // Same inset logic as RenderTo: left padding scaled at APPI, then the leading widget (#334);
+  // the widget alone when its zone is the inset (#369, LeftReserveIsInset)
+  Result := LeftReserve(APPI);
+  if (Result <= 0) or not LeftReserveIsInset then
+    Result := Result + MulDiv(CurrentStyle.Padding.Left, APPI, 96);
 end;
 
 function TTyCustomEdit.AlignOffset(APPI: Integer): Integer;
 var
-  S: TTyStyleSet;
   Widths: TTyIntArray;
   StartX, RightPad, ViewWidth, TotalTextWidth, Slack: Integer;
 begin
   Result := 0;
   if FAlignment = taLeftJustify then Exit;
   if ClientWidth <= 0 then Exit;
-  S := CurrentStyle;
-  StartX := MulDiv(S.Padding.Left, APPI, 96) + LeftReserve(APPI);
-  RightPad := MulDiv(S.Padding.Right, APPI, 96) + RightReserve(APPI);
+  StartX := TextStartX(APPI);
+  RightPad := TextRightInset(APPI);
   ViewWidth := ClientWidth - StartX - RightPad;
   if ViewWidth <= 0 then Exit;
   Widths := MeasureCodepointWidths(APPI);
@@ -1590,6 +1601,18 @@ end;
 function TTyCustomEdit.RightReserve(APPI: Integer): Integer;
 begin
   Result := 0;   // plain edit reserves nothing on the right (byte-identical)
+end;
+
+function TTyCustomEdit.RightReserveIsInset: Boolean;
+begin
+  Result := False;
+end;
+
+function TTyCustomEdit.TextRightInset(APPI: Integer): Integer;
+begin
+  Result := RightReserve(APPI);
+  if (Result <= 0) or not RightReserveIsInset then
+    Result := Result + MulDiv(CurrentStyle.Padding.Right, APPI, 96);
 end;
 
 procedure TTyCustomEdit.PaintTrailing(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet);
@@ -1614,6 +1637,11 @@ end;
 function TTyCustomEdit.LeftReserve(APPI: Integer): Integer;
 begin
   Result := 0;   // plain edit reserves nothing on the left (byte-identical)
+end;
+
+function TTyCustomEdit.LeftReserveIsInset: Boolean;
+begin
+  Result := False;
 end;
 
 procedure TTyCustomEdit.PaintLeading(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet);
@@ -2018,15 +2046,13 @@ end;
 
 procedure TTyCustomEdit.ClampScrollX(APPI: Integer);
 var
-  S: TTyStyleSet;
   Widths: TTyIntArray;
   TotalTextWidth, ViewWidth, MaxScroll: Integer;
   RightPad, StartX: Integer;
 begin
   if ClientWidth <= 0 then Exit;
-  S := CurrentStyle;
-  StartX := MulDiv(S.Padding.Left, APPI, 96) + LeftReserve(APPI);
-  RightPad := MulDiv(S.Padding.Right, APPI, 96) + RightReserve(APPI);
+  StartX := TextStartX(APPI);
+  RightPad := TextRightInset(APPI);
   ViewWidth := (ClientWidth - StartX - RightPad);
   if ViewWidth < 0 then ViewWidth := 0;
   Widths := MeasureCodepointWidths(APPI);
@@ -2039,16 +2065,14 @@ end;
 
 procedure TTyCustomEdit.EnsureCaretVisible(APPI: Integer);
 var
-  S: TTyStyleSet;
   Widths: TTyIntArray;
   StartX, RightPad, ViewRight, ViewWidth, MaxScroll: Integer;
   Margin, TotalTextWidth: Integer;
   CaretPx: Integer;
 begin
   if ClientWidth <= 0 then Exit;
-  S := CurrentStyle;
-  StartX := MulDiv(S.Padding.Left, APPI, 96) + LeftReserve(APPI);
-  RightPad := MulDiv(S.Padding.Right, APPI, 96) + RightReserve(APPI);
+  StartX := TextStartX(APPI);
+  RightPad := TextRightInset(APPI);
   ViewRight := ClientWidth - RightPad;
   ViewWidth := ViewRight - StartX;
   if ViewWidth < 0 then ViewWidth := 0;
@@ -3106,6 +3130,13 @@ begin
     // ...and a leading one on the left (#334; LeadReserve=0 for a plain edit -> unchanged).
     LeadReserve := LeftReserve(APPI);
     ContentRect.Left := ContentRect.Left + LeadReserve;
+    { #369: a drop zone is the field's inset on its side itself, so that side's padding is not
+      taken twice -- the same insets TextStartX and TextRightInset give the scroll, the caret
+      and the alignment. }
+    if (Reserve > 0) and RightReserveIsInset then
+      ContentRect.Right := ContentRect.Right + P.Scale(S.Padding.Right);
+    if (LeadReserve > 0) and LeftReserveIsInset then
+      ContentRect.Left := ContentRect.Left - P.Scale(S.Padding.Left);
 
     // Horizontal alignment offset: shifts the text-start / caret / selection
     // band right by AOff under taCenter/taRightJustify (0 when left-aligned or

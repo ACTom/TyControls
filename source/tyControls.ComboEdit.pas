@@ -23,6 +23,11 @@ type
     { Read the drop-button width live (like TTyComboBox.ButtonWidthLogical), so the trailing
       chevron zone tracks the theme's density and lines up with a combo box's. }
     function ThemeButtonWidth: Integer; override;
+    { True: the drop zone holds its own room around the arrow, so it is the field's inset on
+      the side Layout gives it, and the text runs to it -- plus Spacing, without the padding
+      (#369). A plain edit button's button keeps the padding beside it. }
+    function RightReserveIsInset: Boolean; override;
+    function LeftReserveIsInset: Boolean; override;
     function ButtonClicksOnPress: Boolean; override;
     procedure PaintButtonContent(APainter: TTyPainter; const ARect: TRect;
       const AStyle: TTyStyleSet; AInk: TTyColor); override;
@@ -119,6 +124,19 @@ end;
 function TTyCustomComboEdit.ThemeButtonWidth: Integer;
 begin
   Result := TyDropZoneWidth(ActiveController);
+end;
+
+function TTyCustomComboEdit.RightReserveIsInset: Boolean;
+begin
+  { The zone is TyDropZoneWidth: the button column and --field-drop-pad either side of the V,
+    the arrow 10 px from the border in the default theme. The text ends where it begins, as in
+    a TTyComboBox, not one right padding before it as well (#369). }
+  Result := True;
+end;
+
+function TTyCustomComboEdit.LeftReserveIsInset: Boolean;
+begin
+  Result := True;   // the same zone, when Layout puts it on the left (#369)
 end;
 
 function TTyCustomComboEdit.ButtonClicksOnPress: Boolean;

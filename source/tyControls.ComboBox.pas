@@ -1766,13 +1766,18 @@ begin
     BottomY := ClientHeight;
   end;
   { Inset the editor to the same field rectangle RenderTo paints the text into:
-    the resolved Padding on all sides, stopping short of the chevron zone. Keeps
+    the resolved Padding on the left, top and bottom, and on the right the chevron zone. Keeps
     the embedded editor aligned with the frame on any theme. }
   S    := CurrentStyle;
   PadL := MulDiv(S.Padding.Left,   PPI, 96);
   PadT := MulDiv(S.Padding.Top,    PPI, 96);
   PadR := MulDiv(S.Padding.Right,  PPI, 96);
   PadB := MulDiv(S.Padding.Bottom, PPI, 96);
+  { #369. The chevron zone holds its own room either side of the V (--field-drop-pad), so it IS
+    the field's right inset, as for a pick-only combo's text: the editor runs to it. Taking the
+    right padding as well counted it twice -- a 48 px font size box gave its editor 2 px, and
+    the text was scrolled out of it. csSimple has no chevron and keeps the padding. }
+  if BtnW > 0 then PadR := 0;
   Lead := EditorLeadInset(BottomY - PadT - PadB, PPI);
   if IsRightToLeft then   // #153: the chevron on the left, the leading padding on the right
     FEditor.SetBounds(BtnW + PadR, PadT,
@@ -2637,12 +2642,14 @@ begin
     TextR := Types.Rect(R.Left + P.Scale(S.Padding.Left), R.Top + P.Scale(S.Padding.Top),
       R.Right - BtnW, R.Bottom - P.Scale(S.Padding.Bottom));
     { #244. In the editable styles an edit box lies over the text zone and shows the text,
-      and it stops one right padding short of the drop arrow (LayoutEditor). What the field
-      paints under it has to stop there too. It did not: the field's own copy of the item
-      text ran on into that gap, where its last letter -- or the dots of its ellipsis -- was
-      in view beside the edit box's text ("Microsoft YaHei UIII"). Narrowed here, before the
-      mirroring below, so every field paint (a font combo's, an image combo's) is held to it. }
-    if TyComboStyleHasEditBox(FStyle) then
+      and what the field paints under it has to stop where it does. It did not: the field's own
+      copy of the item text ran on into the gap beside the edit box, where its last letter --
+      or the dots of its ellipsis -- was in view ("Microsoft YaHei UIII"). With a drop arrow the
+      edit box runs to the chevron zone, as this text zone does (#369); only csSimple's stops
+      one right padding short of the field's edge (LayoutEditor), and so does what lies under
+      it. Narrowed here, before the mirroring below, so every field paint (a font combo's, an
+      image combo's) is held to it. }
+    if TyComboStyleHasEditBox(FStyle) and (BtnW = 0) then
       Dec(TextR.Right, P.Scale(S.Padding.Right));
     { #153: mirrored, the chevron and the text change sides -- one reflection of the finished
       slots, the one PointInChevron and LayoutEditor make too. Not an armed painter: a

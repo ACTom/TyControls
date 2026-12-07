@@ -37,7 +37,7 @@ uses tyControls.ComboEdit;
 
 在箭头上**按下**就触发 `DropDown` → `OnDropDown`(下拉框的习惯，不等松开)。控件自身**不带任何 popup**,弹什么、怎么写回 `Text` 完全由 `OnDropDown` 决定。`ReadOnly` 时箭头不起作用，按不可用的样子显示。点箭头不会把焦点移到输入框。
 
-箭头区宽度是主题的下拉区宽度(`--field-button-width` 加两边的 `--field-drop-pad`),和 `TTyComboBox` 对齐。
+箭头区宽度是主题的下拉区宽度(`--field-button-width` 加两边的 `--field-drop-pad`),和 `TTyComboBox` 对齐。箭头区两边自带留白，所以文字一直排到箭头区，不再另留一个内距(#369);[TTyEditButton](editbutton.md) 的按钮旁仍留一个内距。
 
 ---
 
