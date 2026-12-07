@@ -246,6 +246,7 @@ const
   FooterStyle = 'font-size: var(--font-size-sm); color: var(--muted);';
   RuleStyle = 'background: var(--border); border-width: 0; border-radius: 0; padding: 0;';
   MidDot = ' '#$C2#$B7' ';
+  Ellipsis = #$E2#$80#$A6;
   BackMark = #$E2#$80#$B9;          // a single left-pointing angle quotation mark
   BackMarkRTL = #$E2#$80#$BA;       // ... and the right-pointing one, the way back right to left
   { A page of a long text is never shorter than this, for a few lines of it (96-PPI px). }
@@ -1104,6 +1105,55 @@ var
     Inc(y, h);
   end;
 
+  { The pill's width with AText in it, and its height in h. }
+  function PillWidth(const AText: string): Integer;
+  begin
+    SetLabelText(FVersionLabel, AText);
+    Result := 0;
+    h := 0;
+    FVersionLabel.InvalidatePreferredSize;
+    FVersionLabel.GetPreferredSize(Result, h, True);
+  end;
+
+  { #377: the pill is as wide as its text up to the page's width, and no wider. A version too
+    long for that shows the longest start of it that fits with an ellipsis after it, and the
+    whole of it is the pill's hint. Measured by the pill itself, as it is drawn; from the version
+    each time, so a wider page or a smaller font shows more of it again. }
+  procedure FitPill;
+  var
+    full, shown: string;
+    lo, hi, mid, best: Integer;
+  begin
+    full := VersionText(FInfo.Version, FInfo.Build);
+    shown := full;
+    w := PillWidth(full);
+    if w > AWidth then
+    begin
+      best := 0;
+      lo := 0;
+      hi := UTF8Length(full) - 1;
+      while lo <= hi do
+      begin
+        mid := (lo + hi) div 2;
+        if PillWidth(TrimRight(UTF8Copy(full, 1, mid)) + Ellipsis) <= AWidth then
+        begin
+          best := mid;
+          lo := mid + 1;
+        end
+        else
+          hi := mid - 1;
+      end;
+      shown := TrimRight(UTF8Copy(full, 1, best)) + Ellipsis;
+      w := PillWidth(shown);
+    end;
+    if shown <> full then
+      FVersionLabel.Hint := full
+    else
+      FVersionLabel.Hint := '';
+    FVersionLabel.ShowHint := shown <> full;
+    w := Min(w, AWidth);
+  end;
+
 begin
   gap := LayoutMetric('--pad-card', 12);
   y := gap + LayoutMetric('--pad-container', 8);
@@ -1120,11 +1170,7 @@ begin
   if FVersionLabel.Visible then
   begin
     Space(gap);
-    w := 0;
-    h := 0;
-    FVersionLabel.InvalidatePreferredSize;
-    FVersionLabel.GetPreferredSize(w, h, True);
-    w := Min(w, AWidth);
+    FitPill;
     FVersionLabel.SetBounds((AWidth - w) div 2, y, w, h);
     Inc(y, h);
   end;
