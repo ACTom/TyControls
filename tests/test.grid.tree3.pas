@@ -128,6 +128,9 @@ type
     procedure TestAGroupedGridHasNoTreeSubtotals;
     procedure TestAHostsDataIsAddedUpAsItIsNow;
     procedure TestASubtotalIsWorkedOutOnce;
+    { review fixes }
+    procedure TestAPasteGoesOnPastTheFooterRows;
+    procedure TestAPasteGoesOnPastAGroupsRows;
   end;
 
 implementation
@@ -1420,6 +1423,54 @@ begin
   FG.GroupByColumn(3);
   AssertEquals('a group''s rows, no tree footer among them', 0, Pos('f', Kinds));
   AssertTrue('the group row is one', Pos('g', Kinds) = 1);
+end;
+
+{ ---- review of batch 3 ---- }
+
+{ Breaks when a pasted block's lines are laid on display positions, so that a line landing on a
+  footer row is dropped and the rows after it get the wrong lines, or when the rows a paste
+  adds at the end are counted with the footer rows as if those took lines. }
+procedure TTyGridTree3Test.TestAPasteGoesOnPastTheFooterRows;
+begin
+  MakeTree7;
+  FG.SetColumnAggregate(2, gagSum);
+  FG.TreeSubtotals := gtsFooter;
+  AssertEquals('precondition', 'd0,d1,d2,d3,f1,d4,f0,d5,d6,f5', Kinds);
+  FG.Col := 3;
+  FG.Row := 2;
+  FG.PasteFromText('p' + LineEnding + 'q' + LineEnding + 'r');
+  AssertEquals('on A1a, A1b and, past A1''s footer, A2', 'p,q,r,x',
+    FG.Cells[3, 2] + ',' + FG.Cells[3, 3] + ',' + FG.Cells[3, 4] + ',' + FG.Cells[3, 5]);
+  AssertEquals('no row added', 7, FG.RowCount);
+  FG.Row := 6;
+  FG.PasteFromText('u' + LineEnding + 'v' + LineEnding + 'w');
+  AssertEquals('from the last row: two rows added for the two lines past it', 9, FG.RowCount);
+  AssertEquals('each line on its row', 'u,v,w',
+    FG.Cells[3, 6] + ',' + FG.Cells[3, 7] + ',' + FG.Cells[3, 8]);
+end;
+
+{ The same for a grouped grid: a line landing on a group's footer row or heading row was
+  dropped. Breaks when it is. }
+procedure TTyGridTree3Test.TestAPasteGoesOnPastAGroupsRows;
+var r: Integer;
+begin
+  MakeTree7;
+  for r := 0 to 6 do
+    if r < 4 then FG.Cells[3, r] := 'a' else FG.Cells[3, r] := 'b';
+  FG.SetColumnAggregate(2, gagSum);
+  FG.GroupByColumn(3);
+  AssertEquals('precondition: a footer and a heading after row 3', 'g,d0,d1,d2,d3,g,g,d4,d5,d6,g',
+    Kinds);
+  FG.Col := 0;
+  FG.Row := 3;
+  FG.PasteFromText('p' + LineEnding + 'q' + LineEnding + 'r');
+  AssertEquals('on rows 3, 4 and 5', 'p,q,r,B1',
+    FG.Cells[0, 3] + ',' + FG.Cells[0, 4] + ',' + FG.Cells[0, 5] + ',' + FG.Cells[0, 6]);
+  FG.Row := 6;
+  FG.PasteFromText('u' + LineEnding + 'v' + LineEnding + 'w');
+  AssertEquals('from the last row, past b''s footer: two rows added', 9, FG.RowCount);
+  AssertEquals('each line on its row', 'u,v,w',
+    FG.Cells[0, 6] + ',' + FG.Cells[0, 7] + ',' + FG.Cells[0, 8]);
 end;
 
 initialization
