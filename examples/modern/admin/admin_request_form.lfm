@@ -1,0 +1,1346 @@
+object AdminNewRequestForm: TAdminNewRequestForm
+  Controller = PreviewTheme
+  Left = 0
+  Height = 670
+  Top = 0
+  Width = 1065
+  Caption = 'New request'
+  ClientHeight = 670
+  ClientWidth = 1065
+  DesignTimePPI = 96
+  ShowInTaskBar = stNever
+  object RequestArea: TTyPanel
+    Controller = PreviewTheme
+    Left = 0
+    Height = 670
+    Top = 0
+    Width = 1065
+    Align = alClient
+    StyleClass = 'admin-canvas'
+    object PageTitle: TTyLabel
+      Controller = PreviewTheme
+      Left = 20
+      Height = 29
+      Top = 13
+      Width = 600
+      AutoSize = False
+      Caption = 'New request'
+      StyleClass = 'page-heading'
+    end
+    object PageSubtitle: TTyLabel
+      Controller = PreviewTheme
+      Left = 20
+      Height = 18
+      Top = 43
+      Width = 700
+      AutoSize = False
+      Caption = 'Raise a purchase or service request and choose who approves it.'
+      StyleClass = 'help-text'
+    end
+    object ContentHost: TTyPanel
+      Controller = PreviewTheme
+      Left = 20
+      Height = 580
+      Top = 70
+      Width = 1025
+      Align = alClient
+      BorderSpacing.Left = 20
+      BorderSpacing.Top = 70
+      BorderSpacing.Right = 20
+      BorderSpacing.Bottom = 20
+      Constraints.MaxHeight = 580
+      StyleClass = 'admin-canvas'
+      TabOrder = 0
+      object SummaryCard: TTyCard
+        Controller = PreviewTheme
+        Left = 709
+        Height = 580
+        Top = 0
+        Width = 316
+        Align = alRight
+        BorderSpacing.Left = 12
+        ShowHeader = False
+        StyleClass = 'admin-card'
+        TabOrder = 1
+        object SummaryTitle: TTyLabel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 24
+          Top = 16
+          Width = 280
+          AutoSize = False
+          Caption = 'Summary'
+          StyleClass = 'card-title'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object SummaryNote: TTyLabel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 18
+          Top = 42
+          Width = 280
+          AutoSize = False
+          Caption = 'Updates as you fill in the form.'
+          StyleClass = 'help-text'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object SummaryRule: TTyPanel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 1
+          Top = 72
+          Width = 280
+          StyleClass = 'admin-edge'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object TitleKey: TTyLabel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 22
+          Top = 86
+          Width = 96
+          AutoSize = False
+          Caption = 'Title'
+          StyleClass = 'help-text'
+        end
+        object TitleValue: TTyLabel
+          Controller = PreviewTheme
+          Left = 118
+          Height = 22
+          Top = 86
+          Width = 180
+          AutoSize = True
+          Caption = ''
+          Layout = tlTop
+          WordWrap = True
+          StyleClass = 'detail-value'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object KindKey: TTyLabel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 22
+          Top = 134
+          Width = 96
+          AutoSize = False
+          Caption = 'Type'
+          StyleClass = 'help-text'
+        end
+        object KindValue: TTyLabel
+          Controller = PreviewTheme
+          Left = 118
+          Height = 22
+          Top = 134
+          Width = 180
+          AutoSize = True
+          Caption = ''
+          Layout = tlTop
+          WordWrap = True
+          StyleClass = 'detail-value'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object AmountKey: TTyLabel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 22
+          Top = 164
+          Width = 96
+          AutoSize = False
+          Caption = 'Amount'
+          StyleClass = 'help-text'
+        end
+        object AmountValue: TTyLabel
+          Controller = PreviewTheme
+          Left = 118
+          Height = 22
+          Top = 164
+          Width = 180
+          AutoSize = True
+          Caption = ''
+          Layout = tlTop
+          WordWrap = True
+          StyleClass = 'detail-value'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object DueKey: TTyLabel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 22
+          Top = 194
+          Width = 96
+          AutoSize = False
+          Caption = 'Due date'
+          StyleClass = 'help-text'
+        end
+        object DueValue: TTyLabel
+          Controller = PreviewTheme
+          Left = 118
+          Height = 22
+          Top = 194
+          Width = 180
+          AutoSize = True
+          Caption = ''
+          Layout = tlTop
+          WordWrap = True
+          StyleClass = 'detail-value'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object PriorityKey: TTyLabel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 22
+          Top = 224
+          Width = 96
+          AutoSize = False
+          Caption = 'Priority'
+          StyleClass = 'help-text'
+        end
+        object PriorityValue: TTyLabel
+          Controller = PreviewTheme
+          Left = 118
+          Height = 22
+          Top = 224
+          Width = 180
+          AutoSize = True
+          Caption = ''
+          Layout = tlTop
+          WordWrap = True
+          StyleClass = 'detail-value'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object DepartmentKey: TTyLabel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 22
+          Top = 254
+          Width = 96
+          AutoSize = False
+          Caption = 'Department'
+          StyleClass = 'help-text'
+        end
+        object DepartmentValue: TTyLabel
+          Controller = PreviewTheme
+          Left = 118
+          Height = 22
+          Top = 254
+          Width = 180
+          AutoSize = True
+          Caption = ''
+          Layout = tlTop
+          WordWrap = True
+          StyleClass = 'detail-value'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object LocationKey: TTyLabel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 22
+          Top = 284
+          Width = 96
+          AutoSize = False
+          Caption = 'Deliver to'
+          StyleClass = 'help-text'
+        end
+        object LocationValue: TTyLabel
+          Controller = PreviewTheme
+          Left = 118
+          Height = 22
+          Top = 284
+          Width = 180
+          AutoSize = True
+          Caption = ''
+          Layout = tlTop
+          WordWrap = True
+          StyleClass = 'detail-value'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object ApproversKey: TTyLabel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 22
+          Top = 332
+          Width = 96
+          AutoSize = False
+          Caption = 'Approvers'
+          StyleClass = 'help-text'
+        end
+        object ApproversValue: TTyLabel
+          Controller = PreviewTheme
+          Left = 118
+          Height = 22
+          Top = 332
+          Width = 180
+          AutoSize = True
+          Caption = ''
+          Layout = tlTop
+          WordWrap = True
+          StyleClass = 'detail-value'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object NotifyKey: TTyLabel
+          Controller = PreviewTheme
+          Left = 18
+          Height = 22
+          Top = 400
+          Width = 96
+          AutoSize = False
+          Caption = 'Updates'
+          StyleClass = 'help-text'
+        end
+        object NotifyValue: TTyLabel
+          Controller = PreviewTheme
+          Left = 118
+          Height = 22
+          Top = 400
+          Width = 180
+          AutoSize = True
+          Caption = ''
+          Layout = tlTop
+          WordWrap = True
+          StyleClass = 'detail-value'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object RoutingAlert: TTyAlert
+          Controller = PreviewTheme
+          Left = 16
+          Height = 70
+          Top = 494
+          Width = 284
+          AutoSize = True
+          Anchors = [akLeft, akRight, akBottom]
+          StyleClass = 'admin-alert'
+          Message = 'Two sign-offs'
+          Description = 'Your approvers, then Finance.'
+        end
+      end
+      object WizardCard: TTyCard
+        Controller = PreviewTheme
+        Left = 0
+        Height = 580
+        Top = 0
+        Width = 697
+        Align = alClient
+        ShowHeader = False
+        StyleClass = 'admin-card'
+        TabOrder = 0
+        object FlowSteps: TTySteps
+          Controller = PreviewTheme
+          Left = 24
+          Height = 62
+          Top = 16
+          Width = 649
+          Anchors = [akTop, akLeft, akRight]
+          Items.Strings = (
+            'Basic details'
+            'Approval routing'
+            'Review and submit')
+          StepIndex = 0
+          Clickable = True
+          OnChange = StepChanged
+          TabOrder = 0
+        end
+        object StepsRule: TTyPanel
+          Controller = PreviewTheme
+          Left = 0
+          Height = 1
+          Top = 92
+          Width = 697
+          StyleClass = 'admin-edge'
+          Anchors = [akTop, akLeft, akRight]
+        end
+        object DetailsStep: TTyPanel
+          Controller = PreviewTheme
+          Left = 24
+          Height = 400
+          Top = 108
+          Width = 649
+          Anchors = [akTop, akLeft, akRight, akBottom]
+          StyleClass = 'admin-white'
+          TabOrder = 1
+          object TitleLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 21
+            Top = 0
+            Width = 649
+            AutoSize = False
+            Caption = 'Title'
+            StyleClass = 'field-label'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object TitleBox: TTyEdit
+            Controller = PreviewTheme
+            Left = 0
+            Height = 38
+            Top = 22
+            Width = 649
+            Anchors = [akTop, akLeft, akRight]
+            StyleClass = 'admin-field'
+            TextHint = 'What do you need?'
+            OnChange = FieldChanged
+            TabOrder = 0
+          end
+          object KindLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 21
+            Top = 72
+            Width = 318
+            AutoSize = False
+            Caption = 'Request type'
+            StyleClass = 'field-label'
+          end
+          object KindBox: TTyComboBox
+            Controller = PreviewTheme
+            Left = 0
+            Height = 38
+            Top = 94
+            Width = 318
+            StyleClass = 'admin-field'
+            Items.Strings = (
+              'Purchase'
+              'Reimbursement'
+              'Service'
+              'Other')
+            ItemIndex = 0
+            OnChange = FieldChanged
+            TabOrder = 1
+          end
+          object AmountLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 331
+            Height = 21
+            Top = 72
+            Width = 318
+            AutoSize = False
+            Caption = 'Amount (CNY)'
+            StyleClass = 'field-label'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object AmountBox: TTyNumericEdit
+            Controller = PreviewTheme
+            Left = 331
+            Height = 38
+            Top = 94
+            Width = 318
+            Anchors = [akTop, akLeft, akRight]
+            StyleClass = 'admin-field'
+            TextHint = '0.00'
+            Alignment = taRightJustify
+            Decimals = 2
+            UseThousands = True
+            OnChange = FieldChanged
+            TabOrder = 2
+          end
+          object DueLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 21
+            Top = 144
+            Width = 318
+            AutoSize = False
+            Caption = 'Due date'
+            StyleClass = 'field-label'
+          end
+          object DueBox: TTyDateTimePicker
+            Controller = PreviewTheme
+            Left = 0
+            Height = 38
+            Top = 166
+            Width = 318
+            DateTime = 46005
+            DateFormat = 'yyyy-mm-dd'
+            OnChange = FieldChanged
+            TabOrder = 3
+          end
+          object ColorLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 331
+            Height = 21
+            Top = 144
+            Width = 318
+            AutoSize = False
+            Caption = 'Label colour'
+            StyleClass = 'field-label'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object ColorBox: TTyColorButton
+            Controller = PreviewTheme
+            Left = 331
+            Height = 38
+            Top = 166
+            Width = 150
+            StyleClass = 'admin-quiet'
+            ShowText = True
+            DialogCaption = 'Choose a label colour'
+            TabOrder = 4
+          end
+          object PriorityLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 21
+            Top = 216
+            Width = 318
+            AutoSize = False
+            Caption = 'Priority'
+            StyleClass = 'field-label'
+          end
+          object PriorityBar: TTyTrackBar
+            Controller = PreviewTheme
+            Left = 0
+            Height = 34
+            Top = 238
+            Width = 318
+            Position = 60
+            TickStyle = ttsNone
+            OnChange = FieldChanged
+            TabOrder = 5
+          end
+          object UrgencyLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 331
+            Height = 21
+            Top = 216
+            Width = 318
+            AutoSize = False
+            Caption = 'Urgency'
+            StyleClass = 'field-label'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object UrgentSwitch: TTyToggleSwitch
+            Controller = PreviewTheme
+            Left = 331
+            Height = 34
+            Top = 238
+            Width = 220
+            Caption = 'Mark as urgent'
+            OnChange = FieldChanged
+            TabOrder = 6
+          end
+          object DetailsHint: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 40
+            Top = 290
+            Width = 649
+            AutoSize = False
+            Caption = 'Urgent requests skip the queue and notify approvers at once. Use the label colour to find the request again in your list.'
+            Layout = tlTop
+            WordWrap = True
+            StyleClass = 'help-text'
+            Anchors = [akTop, akLeft, akRight]
+          end
+        end
+        object RoutingStep: TTyPanel
+          Controller = PreviewTheme
+          Left = 24
+          Height = 400
+          Top = 108
+          Width = 649
+          Anchors = [akTop, akLeft, akRight, akBottom]
+          StyleClass = 'admin-white'
+          Visible = False
+          TabOrder = 2
+          object DepartmentLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 21
+            Top = 0
+            Width = 318
+            AutoSize = False
+            Caption = 'Department'
+            StyleClass = 'field-label'
+          end
+          object DepartmentBox: TTyTreeSelect
+            Controller = PreviewTheme
+            Left = 0
+            Height = 38
+            Top = 22
+            Width = 318
+            StyleClass = 'admin-field'
+            TextHint = 'Choose the paying department'
+            OnChange = FieldChanged
+            OnDropDown = DepartmentsDropDown
+            TabOrder = 0
+          end
+          object LocationLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 331
+            Height = 21
+            Top = 0
+            Width = 318
+            AutoSize = False
+            Caption = 'Deliver to'
+            StyleClass = 'field-label'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object LocationBox: TTyCascader
+            Controller = PreviewTheme
+            Left = 331
+            Height = 38
+            Top = 22
+            Width = 318
+            Anchors = [akTop, akLeft, akRight]
+            StyleClass = 'admin-field'
+            Nodes = <
+              item
+                Caption = 'East China'
+                Children = <
+                  item
+                    Caption = 'Zhejiang'
+                    Children = <
+                      item
+                        Caption = 'Hangzhou'
+                        Children = <>
+                      end
+                      item
+                        Caption = 'Ningbo'
+                        Children = <>
+                      end>
+                  end
+                  item
+                    Caption = 'Jiangsu'
+                    Enabled = False
+                    Children = <
+                      item
+                        Caption = 'Nanjing'
+                        Children = <>
+                      end
+                      item
+                        Caption = 'Suzhou'
+                        Children = <>
+                      end>
+                  end>
+              end
+              item
+                Caption = 'North China'
+                Children = <
+                  item
+                    Caption = 'Beijing'
+                    Children = <
+                      item
+                        Caption = 'Chaoyang'
+                        Children = <>
+                      end
+                      item
+                        Caption = 'Haidian'
+                        Children = <>
+                      end>
+                  end>
+              end
+              item
+                Caption = 'South China'
+                Children = <
+                  item
+                    Caption = 'Guangdong'
+                    Children = <
+                      item
+                        Caption = 'Guangzhou'
+                        Children = <>
+                      end
+                      item
+                        Caption = 'Shenzhen'
+                        Children = <>
+                      end>
+                  end>
+              end>
+            Separator = ' / '
+            OnChange = FieldChanged
+            TabOrder = 1
+          end
+          object ApproversLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 21
+            Top = 72
+            Width = 649
+            AutoSize = False
+            Caption = 'Approvers'
+            StyleClass = 'field-label'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object ApproversBox: TTyTransfer
+            Controller = PreviewTheme
+            Left = 0
+            Height = 250
+            Top = 94
+            Width = 649
+            Anchors = [akTop, akLeft, akRight]
+            StyleClass = 'admin-field'
+            LeftTitle = 'Available'
+            RightTitle = 'Approvers, in order'
+            OnChange = FieldChanged
+            TabOrder = 2
+          end
+          object RoutingHint: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 40
+            Top = 354
+            Width = 649
+            AutoSize = False
+            Caption = 'Jiangsu has no delivery coverage yet, so it cannot be chosen. Approvers sign off one after another, top to bottom.'
+            Layout = tlTop
+            WordWrap = True
+            StyleClass = 'help-text'
+            Anchors = [akTop, akLeft, akRight]
+          end
+        end
+        object ReviewStep: TTyPanel
+          Controller = PreviewTheme
+          Left = 24
+          Height = 400
+          Top = 108
+          Width = 649
+          Anchors = [akTop, akLeft, akRight, akBottom]
+          StyleClass = 'admin-white'
+          Visible = False
+          TabOrder = 3
+          object NoteLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 21
+            Top = 0
+            Width = 649
+            AutoSize = False
+            Caption = 'Justification'
+            StyleClass = 'field-label'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object NoteBox: TTyMemo
+            Controller = PreviewTheme
+            Left = 0
+            Height = 110
+            Top = 22
+            Width = 649
+            Anchors = [akTop, akLeft, akRight]
+            StyleClass = 'admin-note'
+            TabOrder = 0
+          end
+          object NotifyCheck: TTyCheckBox
+            Controller = PreviewTheme
+            Left = 0
+            Height = 30
+            Top = 148
+            Width = 420
+            Caption = 'Email me when the request is decided'
+            Checked = True
+            State = cbChecked
+            OnChange = FieldChanged
+            TabOrder = 1
+          end
+          object ChannelLabel: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 21
+            Top = 192
+            Width = 649
+            AutoSize = False
+            Caption = 'Send approval updates by'
+            StyleClass = 'field-label'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object ChannelGroup: TTyRadioGroup
+            Controller = PreviewTheme
+            Left = 0
+            Height = 48
+            Top = 214
+            Width = 480
+            StyleClass = 'admin-plain'
+            Items.Strings = (
+              'Email'
+              'SMS'
+              'In-app message')
+            Columns = 3
+            ItemIndex = 0
+            OnSelectionChanged = FieldChanged
+            TabOrder = 2
+          end
+          object SubmitAlert: TTyAlert
+            Controller = PreviewTheme
+            Left = 0
+            Height = 62
+            Top = 274
+            Width = 649
+            AutoSize = True
+            Anchors = [akTop, akLeft, akRight]
+            AlertType = atError
+            StyleClass = 'admin-alert admin-alert-error'
+            Visible = False
+          end
+        end
+        object DoneStep: TTyPanel
+          Controller = PreviewTheme
+          Left = 24
+          Height = 400
+          Top = 108
+          Width = 649
+          Anchors = [akTop, akLeft, akRight, akBottom]
+          StyleClass = 'admin-white'
+          Visible = False
+          TabOrder = 4
+          object DoneTile: TTyPanel
+            Controller = PreviewTheme
+            Left = 296
+            Height = 56
+            Top = 70
+            Width = 56
+            Anchors = [akTop]
+            StyleClass = 'icon-teal'
+            object DoneIcon: TTyImage
+              Controller = PreviewTheme
+              Left = 0
+              Height = 56
+              Top = 0
+              Width = 56
+              Align = alClient
+              Center = True
+              Transparent = True
+              Images = DoneIcons
+              ImageName = 'check'
+              ImageWidth = 26
+            end
+          end
+          object DoneTitle: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 28
+            Top = 142
+            Width = 649
+            Alignment = taCenter
+            AutoSize = False
+            Caption = 'Request submitted'
+            StyleClass = 'card-title'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object DoneNote: TTyLabel
+            Controller = PreviewTheme
+            Left = 0
+            Height = 22
+            Top = 172
+            Width = 649
+            Alignment = taCenter
+            AutoSize = False
+            Caption = ''
+            StyleClass = 'help-text'
+            Anchors = [akTop, akLeft, akRight]
+          end
+          object ViewRequestsButton: TTyButton
+            Controller = PreviewTheme
+            Left = 186
+            Height = 38
+            Top = 214
+            Width = 150
+            Anchors = [akTop]
+            Caption = 'View my requests'
+            StyleClass = 'admin-primary'
+            OnClick = ViewRequestsClicked
+            TabOrder = 0
+          end
+          object AnotherButton: TTyButton
+            Controller = PreviewTheme
+            Left = 344
+            Height = 38
+            Top = 214
+            Width = 120
+            Anchors = [akTop]
+            Caption = 'New request'
+            StyleClass = 'admin-quiet'
+            OnClick = ResetClicked
+            TabOrder = 1
+          end
+        end
+        object FooterRule: TTyPanel
+          Controller = PreviewTheme
+          Left = 0
+          Height = 1
+          Top = 518
+          Width = 697
+          StyleClass = 'admin-edge'
+          Anchors = [akLeft, akRight, akBottom]
+        end
+        object ResetButton: TTyButton
+          Controller = PreviewTheme
+          Left = 24
+          Height = 38
+          Top = 530
+          Width = 84
+          Anchors = [akLeft, akBottom]
+          Caption = 'Reset'
+          StyleClass = 'admin-quiet'
+          OnClick = ResetClicked
+          TabOrder = 5
+        end
+        object BackButton: TTyButton
+          Controller = PreviewTheme
+          Left = 455
+          Height = 38
+          Top = 530
+          Width = 84
+          Anchors = [akRight, akBottom]
+          Caption = 'Back'
+          StyleClass = 'admin-quiet'
+          OnClick = BackClicked
+          TabOrder = 6
+        end
+        object NextButton: TTyButton
+          Controller = PreviewTheme
+          Left = 547
+          Height = 38
+          Top = 530
+          Width = 126
+          Anchors = [akRight, akBottom]
+          Caption = 'Next'
+          StyleClass = 'admin-primary'
+          OnClick = NextClicked
+          TabOrder = 7
+        end
+        object SubmitButton: TTyButton
+          Controller = PreviewTheme
+          Left = 547
+          Height = 38
+          Top = 530
+          Width = 126
+          Anchors = [akRight, akBottom]
+          Caption = 'Submit request'
+          StyleClass = 'admin-primary'
+          OnClick = SubmitClicked
+          Visible = False
+          TabOrder = 8
+        end
+      end
+    end
+  end
+  object SubmitToast: TTyNotification
+    Title = 'Request submitted'
+    NotificationType = atSuccess
+    OnGetHostArea = ToastArea
+    Left = 120
+    Top = 600
+  end
+  object DoneIcons: TTyLucideImageList
+    DefaultSize = 26
+    GlyphColor = -16222109
+    Names.Strings = (
+      'check')
+    Left = 200
+    Top = 600
+  end
+  object PreviewTheme: TTyStyleController
+    Density = tdModern
+    Mode = 'light'
+    StyleOverride =
+      '/* Generated from admin.tycss by sync_design_themes.py. */'#10 +
+      '/* TyControls Admin. Content surfaces and data colors are shared by both modes. */'#10 +
+      ':root {'#10 +
+      '  --accent: #245FC7;'#10 +
+      '  --on-accent: #FFFFFF;'#10 +
+      '  --accent-hover: lighten(--accent, 7%);'#10 +
+      '  --accent-active: darken(--accent, 12%);'#10 +
+      '  --focus-ring: lighten(--accent, 60%);'#10 +
+      '  --selection: lighten(--accent, 89%);'#10 +
+      '  --admin-accent-ink: darken(--accent, 9%);'#10 +
+      #10 +
+      '  --window: #F1F5F9;'#10 +
+      '  --surface: #FFFFFF;'#10 +
+      '  --surface-chrome: #F6F8FB;'#10 +
+      '  --surface-hover: #F2F7FF;'#10 +
+      '  --surface-active: #E8F0FE;'#10 +
+      '  --surface-sunk: #EDF3FA;'#10 +
+      '  --surface-track: var(--surface-sunk);'#10 +
+      '  --surface-listitem-hover: var(--surface-hover);'#10 +
+      '  --surface-caption-hover: var(--surface-hover);'#10 +
+      '  --surface-caption-active: var(--surface-active);'#10 +
+      '  --border: #DCE5F0;'#10 +
+      '  --input-bg: var(--surface);'#10 +
+      '  --input-border: #CBD8E8;'#10 +
+      '  --input-border-hover: lighten(--accent, 46%);'#10 +
+      '  --menu-popup-bg: var(--input-bg);'#10 +
+      '  --form-bg: var(--window);'#10 +
+      '  --titlebar-bg: var(--surface);'#10 +
+      '  --on-titlebar: #314966;'#10 +
+      '  --on-surface: #172D49;'#10 +
+      '  --muted: #586F8C;'#10 +
+      '  --admin-secondary-ink: #405876;'#10 +
+      '  --admin-disabled-ink: #8493A7;'#10 +
+      '  --admin-nav-icon: #4F709A;'#10 +
+      '  --success: #087863;'#10 +
+      '  --admin-error: #B22E3A;'#10 +
+      #10 +
+      '  --admin-banner-bg: #143557;'#10 +
+      '  --admin-banner-ink: #FFFFFF;'#10 +
+      '  --admin-banner-meta: #CDDEF5;'#10 +
+      '  --admin-chart-axis: #A7BBD3;'#10 +
+      '  --admin-tooltip-bg: #173455;'#10 +
+      '  --admin-tooltip-ink: #FFFFFF;'#10 +
+      '  --admin-progress-track: #E6EDF7;'#10 +
+      '  --admin-status-enabled: #E2F5EC;'#10 +
+      '  --admin-status-disabled: #F0F3F7;'#10 +
+      '  --admin-blue-tint: #EAF1FF;'#10 +
+      '  --admin-blue-ink: #245FC7;'#10 +
+      '  --admin-teal-tint: #DFF5EF;'#10 +
+      '  --admin-teal-ink: #087863;'#10 +
+      '  --admin-violet-tint: #F0EBFB;'#10 +
+      '  --admin-violet-ink: #704EB9;'#10 +
+      '  --admin-amber-tint: #FFF1DB;'#10 +
+      '  --admin-amber-ink: #9E5F0C;'#10 +
+      '  --admin-red-tint: #FBE9EB;'#10 +
+      '  --admin-red-ink: #B22E3A;'#10 +
+      '  /* Warnings take the amber ink, so a warning bar reads like the rest of the palette. */'#10 +
+      '  --warning: var(--admin-amber-ink);'#10 +
+      #10 +
+      '  /* TyCSS font sizes are points. At 96 PPI, 10pt is about 13px. */'#10 +
+      '  --admin-body-size: 10;'#10 +
+      '  --admin-meta-size: 9;'#10 +
+      '  --admin-section-size: 13;'#10 +
+      '  --admin-heading-size: 16;'#10 +
+      '  --admin-nav-group-height: 31px;'#10 +
+      '  --admin-nav-item-height: 34px;'#10 +
+      '  --admin-nav-icon-size: 16px;'#10 +
+      '  --admin-nav-indent: 18px;'#10 +
+      '  --grid-header-bg: #F2F6FB;'#10 +
+      '  --grid-header-color: #3F5876;'#10 +
+      '  --grid-header-font-size: var(--admin-meta-size);'#10 +
+      '  --grid-header-font-weight: 600;'#10 +
+      '  --grid-header-separator-height: 0%;'#10 +
+      '  --grid-line-color: #E5EDF5;'#10 +
+      '  --grid-line-extend: columns;'#10 +
+      '  --grid-selected-bg: var(--selection);'#10 +
+      '  --grid-selected-color: var(--on-surface);'#10 +
+      '  --grid-hover-bg: var(--surface-hover);'#10 +
+      '  --chart-donut-hole: 67;'#10 +
+      '  --channel-1: #2D6ED7;'#10 +
+      '  --channel-2: #19A48E;'#10 +
+      '  --channel-3: #8065CC;'#10 +
+      '  --channel-4: #E6AB4B;'#10 +
+      '}'#10 +
+      #10 +
+      '@mode dark {'#10 +
+      '  :root {'#10 +
+      '    --accent: #8AB7FC;'#10 +
+      '    --on-accent: #102033;'#10 +
+      '    --focus-ring: var(--accent);'#10 +
+      '    --selection: darken(--accent, 70%);'#10 +
+      '    --admin-accent-ink: var(--accent);'#10 +
+      #10 +
+      '    --window: #101B2A;'#10 +
+      '    --surface: #172639;'#10 +
+      '    --surface-chrome: #1C2D42;'#10 +
+      '    --surface-hover: #253A50;'#10 +
+      '    --surface-active: #29415B;'#10 +
+      '    --surface-sunk: #111E2E;'#10 +
+      '    --border: #334962;'#10 +
+      '    --input-bg: #1B2C40;'#10 +
+      '    --input-border: #415874;'#10 +
+      '    --input-border-hover: darken(--accent, 20%);'#10 +
+      '    --scroll-handle: #425B77;'#10 +
+      '    --scroll-handle-hover: #5E7A9A;'#10 +
+      '    --titlebar-bg: #142235;'#10 +
+      '    --on-titlebar: #E2EDF9;'#10 +
+      '    --on-surface: #EAF2FC;'#10 +
+      '    --muted: #9FB4CE;'#10 +
+      '    --admin-secondary-ink: #BCCFE5;'#10 +
+      '    --admin-disabled-ink: #8298B4;'#10 +
+      '    --admin-nav-icon: #9BB7D7;'#10 +
+      '    --success: #83DBC0;'#10 +
+      '    --admin-error: #FDA8AB;'#10 +
+      '    --danger: #F07480;'#10 +
+      #10 +
+      '    --admin-banner-bg: #203C60;'#10 +
+      '    --admin-banner-meta: #C3D7F1;'#10 +
+      '    --admin-chart-axis: #4B6480;'#10 +
+      '    --admin-tooltip-bg: #314B69;'#10 +
+      '    --admin-tooltip-ink: #EDF5FF;'#10 +
+      '    --admin-progress-track: #2A4059;'#10 +
+      '    --admin-status-enabled: #22463E;'#10 +
+      '    --admin-status-disabled: #2C3D53;'#10 +
+      '    --admin-blue-tint: #243E65;'#10 +
+      '    --admin-blue-ink: #A4C7FF;'#10 +
+      '    --admin-teal-tint: #21483F;'#10 +
+      '    --admin-teal-ink: #85DCC1;'#10 +
+      '    --admin-violet-tint: #3E345E;'#10 +
+      '    --admin-violet-ink: #CFBCFF;'#10 +
+      '    --admin-amber-tint: #503D29;'#10 +
+      '    --admin-amber-ink: #FFD096;'#10 +
+      '    --admin-red-tint: #4C2A33;'#10 +
+      '    --admin-red-ink: #FDA8AB;'#10 +
+      #10 +
+      '    --grid-header-bg: #1D3148;'#10 +
+      '    --grid-header-color: #C5D7ED;'#10 +
+      '    --grid-line-color: #2B4057;'#10 +
+      '    --channel-1: #77AAFA;'#10 +
+      '    --channel-2: #55C8AF;'#10 +
+      '    --channel-3: #AF94F4;'#10 +
+      '    --channel-4: #EDBA66;'#10 +
+      '  }'#10 +
+      '}'#10 +
+      #10 +
+      'TyTitleBar { background: var(--titlebar-bg); color: var(--on-titlebar); }'#10 +
+      'TyTitleBar.admin-chrome { font-size: var(--admin-body-size); font-weight: 600; }'#10 +
+      'TyButton.chrome-appearance {'#10 +
+      '  background: alpha(#FFFFFF, 0);'#10 +
+      '  color: var(--on-titlebar);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 5px;'#10 +
+      '  padding: 2px;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:hover { background: var(--surface-hover); }'#10 +
+      'TyButton.chrome-appearance:focus {'#10 +
+      '  background: var(--surface-hover);'#10 +
+      '  outline: 0px transparent;'#10 +
+      '}'#10 +
+      'TyButton.chrome-appearance:active { background: var(--surface-active); }'#10 +
+      'TyComboBox.chrome-appearance {'#10 +
+      '  background: var(--surface-chrome);'#10 +
+      '  color: var(--on-titlebar);'#10 +
+      '  border: 1px solid var(--border);'#10 +
+      '  border-radius: 5px;'#10 +
+      '  font-size: var(--admin-meta-size);'#10 +
+      '  padding: 2px 7px;'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:hover {'#10 +
+      '  background: var(--surface-hover);'#10 +
+      '  border-color: var(--input-border-hover);'#10 +
+      '}'#10 +
+      'TyComboBox.chrome-appearance:focus {'#10 +
+      '  border-color: var(--accent);'#10 +
+      '  outline: 2px var(--focus-ring);'#10 +
+      '}'#10 +
+      #10 +
+      'TyPanel.admin-white, TyListGroupPanel.admin-sider { background: var(--surface); border-width: 0; pad' +
+      'ding: 0; }'#10 +
+      'TyPanel.admin-canvas { background: var(--window); border-width: 0; padding: 0; }'#10 +
+      'TyPanel.admin-edge { background: var(--border); border-width: 0; padding: 0; }'#10 +
+      'TyPanel.brand-mark { background: var(--accent); border-width: 0; border-radius: 8px; padding: 0; }'#10 +
+      'TyPanel.icon-blue { background: var(--admin-blue-tint); border-width: 0; border-radius: 10px; paddin' +
+      'g: 0; }'#10 +
+      'TyPanel.icon-teal { background: var(--admin-teal-tint); border-width: 0; border-radius: 10px; paddin' +
+      'g: 0; }'#10 +
+      'TyPanel.icon-violet { background: var(--admin-violet-tint); border-width: 0; border-radius: 10px; pa' +
+      'dding: 0; }'#10 +
+      'TyPanel.icon-amber { background: var(--admin-amber-tint); border-width: 0; border-radius: 10px; padd' +
+      'ing: 0; }'#10 +
+      #10 +
+      'TyListGroupHeader.admin-sider { color: var(--muted); font-size: var(--admin-meta-size); font-weight:' +
+      ' 600; padding: 0 13px; }'#10 +
+      'TyListGroupHeader.admin-sider:hover, TyListGroupHeader.admin-sider:selected { color: var(--on-surfac' +
+      'e); }'#10 +
+      'TyListGroupItem.admin-sider { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); ' +
+      'border-radius: 6px; padding: 0 13px; }'#10 +
+      'TyListGroupItem.admin-sider:hover { background: var(--surface-hover); }'#10 +
+      'TyListGroupItem.admin-sider:active { background: var(--selection); color: var(--admin-accent-ink); f' +
+      'ont-weight: 600; }'#10 +
+      #10 +
+      'TyPageControl.admin-pages { background: var(--surface); border-width: 0; border-radius: 0; padding: ' +
+      '0 0 0 14px; }'#10 +
+      'TyTabSheet.admin-page { background: var(--window); border-width: 0; padding: 0; }'#10 +
+      'TyTab { background: var(--surface-chrome); color: var(--muted); padding: 0 11px; font-size: var(--ad' +
+      'min-body-size); border-radius: 6px 6px 0 0; }'#10 +
+      'TyTab:hover { background: var(--surface-hover); color: var(--admin-secondary-ink); }'#10 +
+      'TyTab:active { background: var(--selection); color: var(--admin-accent-ink); font-weight: 600; }'#10 +
+      'TyBreadcrumb.admin-crumb { background: none; color: var(--muted); padding: 3px 2px; }'#10 +
+      'TyBreadcrumbItem.admin-crumb { color: var(--muted); font-size: var(--admin-body-size); padding: 0 5p' +
+      'x; }'#10 +
+      'TyBreadcrumbItem.admin-crumb:hover { color: var(--admin-accent-ink); }'#10 +
+      'TyBreadcrumbItem.admin-crumb:selected { color: var(--on-surface); font-weight: 600; }'#10 +
+      #10 +
+      'TyLabel.brand-name { color: var(--on-surface); font-size: var(--admin-section-size); font-weight: 70' +
+      '0; }'#10 +
+      'TyLabel.page-heading { color: var(--on-surface); font-size: var(--admin-heading-size); font-weight: ' +
+      '700; }'#10 +
+      'TyLabel.help-text { color: var(--muted); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.card-title { color: var(--on-surface); font-size: var(--admin-section-size); font-weight: 70' +
+      '0; }'#10 +
+      'TyLabel.metric-label { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); font-we' +
+      'ight: 600; }'#10 +
+      'TyLabel.metric-value { color: var(--on-surface); font-size: 22; font-weight: 700; }'#10 +
+      'TyLabel.metric-delta { color: var(--success); font-size: var(--admin-meta-size); font-weight: 700; }' +
+      #10 +
+      'TyLabel.banner-title { color: var(--admin-banner-ink); font-size: 18; font-weight: 700; }'#10 +
+      'TyLabel.banner-note { color: var(--admin-banner-meta); font-size: var(--admin-body-size); }'#10 +
+      'TyLabel.banner-date { color: var(--admin-banner-ink); font-size: 11; font-weight: 600; }'#10 +
+      'TyLabel.banner-caption { color: var(--admin-banner-meta); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.legend-caption { color: var(--admin-secondary-ink); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.legend-value { color: var(--on-surface); font-size: var(--admin-body-size); font-weight: 700' +
+      '; }'#10 +
+      'TyLabel.action-message { color: var(--success); font-size: var(--admin-meta-size); }'#10 +
+      'TyLabel.field-label { color: var(--admin-secondary-ink); font-size: var(--admin-body-size); font-wei' +
+      'ght: 600; }'#10 +
+      'TyLabel.field-error { color: var(--admin-error); font-size: var(--admin-body-size); }'#10 +
+      #10 +
+      'TyCard.admin-card { background: var(--surface); border-color: var(--border); border-width: 1px; bord' +
+      'er-radius: 10px; padding: 0; }'#10 +
+      'TyCard.admin-card:hover { border-color: var(--border); }'#10 +
+      'TyCard.overview-banner { background: var(--admin-banner-bg); border-width: 0; border-radius: 10px; p' +
+      'adding: 0; }'#10 +
+      'TyChart.admin-chart { background: var(--surface); color: var(--muted); border-color: var(--admin-cha' +
+      'rt-axis); border-width: 0; padding: 0; font-size: var(--admin-body-size); }'#10 +
+      'TyChartTooltip { background: var(--admin-tooltip-bg); color: var(--admin-tooltip-ink); border-width:' +
+      ' 0; border-radius: 6px; padding: 8px; font-size: var(--admin-body-size); }'#10 +
+      'TyChartSeries1 { background: var(--channel-1); }'#10 +
+      'TyChartSeries2 { background: var(--channel-2); }'#10 +
+      'TyChartSeries3 { background: var(--channel-3); }'#10 +
+      'TyChartSeries4 { background: var(--channel-4); }'#10 +
+      #10 +
+      'TySegmented.admin-range { background: var(--surface-sunk); border-width: 0; border-radius: 7px; }'#10 +
+      'TySegmentedItem.admin-range { color: var(--muted); font-size: var(--admin-meta-size); border-radius:' +
+      ' 5px; padding: 2px 6px; }'#10 +
+      'TySegmentedItem.admin-range:hover { background: var(--surface-hover); }'#10 +
+      'TySegmentedItem.admin-range:selected { background: var(--surface); color: var(--admin-accent-ink); f' +
+      'ont-weight: 600; }'#10 +
+      #10 +
+      'TyEdit.global-search { background: var(--surface-chrome); border-color: var(--border); border-width:' +
+      ' 1px; border-radius: 6px; padding: 4px 10px; color: var(--on-surface); font-size: var(--admin-body-s' +
+      'ize); }'#10 +
+      'TyEdit.global-search:hover, TyEdit.global-search:focus { border-color: var(--accent); }'#10 +
+      'TyEdit.admin-field, TyComboBox.admin-field, TyCascader.admin-field { background: var(--input-bg); co' +
+      'lor: var(--on-surface); border-color: var(--input-border); border-width: 1px; border-radius: 6px; pa' +
+      'dding: 4px 9px; font-size: var(--admin-body-size); }'#10 +
+      'TyEdit.admin-field:hover, TyComboBox.admin-field:hover, TyCascader.admin-field:hover { border-color:' +
+      ' var(--input-border-hover); }'#10 +
+      'TyEdit.admin-field:focus, TyComboBox.admin-field:focus, TyCascader.admin-field:focus { border-color:' +
+      ' var(--accent); outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-primary { background: var(--accent); color: var(--on-accent); border-color: var(--acc' +
+      'ent); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin-body-size); fo' +
+      'nt-weight: 600; }'#10 +
+      'TyButton.admin-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }' +
+      #10 +
+      'TyButton.admin-primary:active { background: var(--accent-active); }'#10 +
+      'TyButton.admin-primary:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-quiet { background: var(--surface); color: var(--admin-secondary-ink); border-color: ' +
+      'var(--input-border); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin' +
+      '-body-size); }'#10 +
+      'TyButton.admin-quiet:hover { background: var(--surface-hover); border-color: var(--input-border-hove' +
+      'r); }'#10 +
+      'TyButton.admin-quiet:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-quiet:disabled { color: var(--admin-disabled-ink); border-color: var(--border); backg' +
+      'round: var(--surface-chrome); }'#10 +
+      'TyButton.admin-selection { background: none; color: var(--admin-accent-ink); border-width: 0; border' +
+      '-radius: 5px; padding: 2px 5px; font-size: var(--admin-meta-size); }'#10 +
+      'TyButton.admin-selection:hover { background: var(--surface-hover); }'#10 +
+      'TyButton.admin-selection:focus { outline: 2px var(--focus-ring); }'#10 +
+      'TyButton.admin-selection:disabled { color: var(--admin-disabled-ink); background: none; }'#10 +
+      #10 +
+      'TyGrid.admin-grid { background: var(--surface); color: var(--on-surface); border-width: 0; font-size' +
+      ': var(--admin-body-size); }'#10 +
+      'TyGridCell.admin-grid { font-size: var(--admin-body-size); padding: 2px 8px; }'#10 +
+      'TyGridButton.admin-grid { background: none; color: var(--admin-accent-ink); border-width: 0; border-' +
+      'radius: 5px; font-size: var(--admin-meta-size); }'#10 +
+      'TyGridButton.admin-grid:hover { background: var(--surface-hover); color: var(--admin-accent-ink); }'#10 +
+      'TyGridButton.admin-grid:active { background: var(--selection); }'#10 +
+      #10 +
+      'TyTreeView.admin-tree, TyListBox.admin-grants {'#10 +
+      '  background: var(--surface);'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  border-width: 0;'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '}'#10 +
+      'TyListBox.admin-inbox {'#10 +
+      '  background: var(--surface-chrome);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 6px;'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '}'#10 +
+      'TyListBox.admin-inbox:focus, TyListBox.admin-grants:focus { outline: 0px transparent; }'#10 +
+      'TyListItem.admin-grants { padding: 2px 6px; font-size: var(--admin-meta-size); }'#10 +
+      'TyListItem.admin-grants:selected { background: var(--selection); color: var(--admin-accent-ink); }'#10 +
+      #10 +
+      'TyPaginationItem.admin-pages { background: var(--surface); border-width: 1px; border-color: var(--bo' +
+      'rder); border-radius: 5px; color: var(--admin-secondary-ink); font-size: var(--admin-meta-size); pad' +
+      'ding: 2px 6px; }'#10 +
+      'TyPaginationItem.admin-pages:hover { border-color: var(--input-border-hover); color: var(--admin-acc' +
+      'ent-ink); }'#10 +
+      'TyPaginationItem.admin-pages:selected { background: var(--accent); border-color: var(--accent); colo' +
+      'r: var(--on-accent); }'#10 +
+      'TyPaginationItem.admin-pages:disabled { color: var(--admin-disabled-ink); border-color: var(--border' +
+      '); }'#10 +
+      #10 +
+      'TyScrollBox.overview-scroll, TyScrollContent.overview-scroll {'#10 +
+      '  background: var(--window);'#10 +
+      '  border-width: 0;'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      'TyProgressBar.overview-progress {'#10 +
+      '  background: var(--admin-progress-track);'#10 +
+      '  border-width: 0;'#10 +
+      '  border-radius: 4px;'#10 +
+      '}'#10 +
+      'TyCheckBox.overview-task {'#10 +
+      '  color: var(--on-surface);'#10 +
+      '  font-size: var(--admin-body-size);'#10 +
+      '  padding: 0;'#10 +
+      '}'#10 +
+      #10 +
+      '/* Requests and alerts. */'#10 +
+      'TyLabel.detail-value { color: var(--on-surface); font-size: var(--admin-body-size); font-weight: 600' +
+      '; }'#10 +
+      'TyLabel.tip-text { color: var(--admin-banner-ink); font-size: var(--admin-body-size); }'#10 +
+      'TyMemo.admin-note { background: var(--input-bg); color: var(--on-surface); border-color: var(--input' +
+      '-border); border-width: 1px; border-radius: 6px; padding: 7px 9px; font-size: var(--admin-body-size)' +
+      '; }'#10 +
+      'TyMemo.admin-note:hover { border-color: var(--input-border-hover); }'#10 +
+      'TyMemo.admin-note:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }'#10 +
+      'TyGroupBox.admin-plain { background: none; color: var(--on-surface); border-width: 0; padding: 0; fo' +
+      'nt-size: var(--admin-body-size); }'#10 +
+      'TyTransfer.admin-field { background: var(--input-bg); color: var(--on-surface); border-color: var(--' +
+      'input-border); border-radius: 8px; font-size: var(--admin-body-size); }'#10 +
+      'TyTransferTitle.admin-field { background: var(--surface-chrome); color: var(--admin-secondary-ink); ' +
+      'border-color: var(--border); font-size: var(--admin-meta-size); font-weight: 600; padding: 0 10px; }' +
+      #10 +
+      #10 +
+      'TyTag.admin-tag { background: var(--surface-sunk); color: var(--admin-secondary-ink); border-width: ' +
+      '0; border-radius: 5px; font-size: var(--admin-meta-size); font-weight: 600; padding: 0 8px; }'#10 +
+      'TyTag.admin-blue { background: var(--admin-blue-tint); color: var(--admin-blue-ink); }'#10 +
+      'TyTag.admin-teal { background: var(--admin-teal-tint); color: var(--admin-teal-ink); }'#10 +
+      'TyTag.admin-amber { background: var(--admin-amber-tint); color: var(--admin-amber-ink); }'#10 +
+      'TyTag.admin-red { background: var(--admin-red-tint); color: var(--admin-red-ink); }'#10 +
+      'TyTagClose.admin-tag { color: var(--muted); }'#10 +
+      'TyTagClose.admin-tag:hover { background: var(--surface-active); color: var(--on-surface); border-rad' +
+      'ius: 4px; }'#10 +
+      #10 +
+      'TyBadge.admin-unread { background: var(--admin-red-ink); color: var(--on-accent); border-width: 0; f' +
+      'ont-size: 6; font-weight: 700; padding: 0 4px; }'#10 +
+      'TyBadge.admin-count { background: var(--admin-blue-tint); color: var(--admin-blue-ink); border-width' +
+      ': 0; font-size: var(--admin-meta-size); font-weight: 700; padding: 1px 7px; }'#10 +
+      'TyBadge.admin-dot { background: var(--success); }'#10 +
+      'TyBadge.admin-dot-danger { background: var(--admin-red-ink); }'#10 +
+      #10 +
+      'TyAlert.admin-alert { border-radius: 8px; padding: 10px 12px; font-size: var(--admin-body-size); }'#10 +
+      'TyAlert.admin-alert-error { background: alpha(var(--admin-red-ink), 0.08); border-color: alpha(var(-' +
+      '-admin-red-ink), 0.32); color: var(--admin-red-ink); }'#10 +
+      'TyAlertAction.admin-alert { font-size: var(--admin-meta-size); border-radius: 5px; padding: 3px 9px;' +
+      ' }'#10 +
+      #10 +
+      'TyStepsItem.error { background: var(--admin-red-tint); color: var(--admin-red-ink); border-color: va' +
+      'r(--admin-red-ink); }'#10 +
+      'TyStepsItem.error:selected { background: var(--admin-red-ink); color: var(--on-accent); border-color' +
+      ': var(--admin-red-ink); }'#10 +
+      'TyStepsItem.error:disabled { background: var(--admin-red-tint); color: var(--admin-red-ink); border-' +
+      'color: var(--admin-red-ink); }'#10 +
+      #10 +
+      'TyRating.admin-rating { color: var(--input-border); }'#10 +
+      'TyRatingStar.admin-rating { background: var(--channel-4); }'#10 +
+      'TySparkline.admin-spark { background: none; border-width: 0; padding: 0; color: var(--border); }'#10 +
+      'TySparklineFill.admin-spark, TySparklineDot.admin-spark { background: var(--channel-1); }'#10 +
+      'TySparklineFill.admin-spark-teal, TySparklineDot.admin-spark-teal { background: var(--channel-2); }'#10 +
+      'TySparklineFill.admin-spark-violet, TySparklineDot.admin-spark-violet { background: var(--channel-3)' +
+      '; }'#10 +
+      'TySparklineFill.admin-spark-amber, TySparklineDot.admin-spark-amber { background: var(--channel-4); ' +
+      '}'#10 +
+      #10 +
+      'TyPopover.admin-popover { background: var(--surface); color: var(--on-surface); border-color: var(--' +
+      'border); border-width: 1px; border-radius: 10px; padding: 14px; font-size: var(--admin-body-size); }' +
+      #10 +
+      'TyPopoverTitle.admin-popover { color: var(--on-surface); font-size: var(--admin-body-size); font-wei' +
+      'ght: 700; }'#10 +
+      'TyPopover.admin-tip { background: var(--admin-banner-bg); color: var(--admin-banner-ink); border-wid' +
+      'th: 0; border-radius: 8px; padding: 10px 12px; font-size: var(--admin-body-size); }'#10 +
+      'TyPanel.admin-tip { background: var(--admin-banner-bg); border-width: 0; padding: 0; }'#10 +
+      ':root { --font-size-base: var(--admin-body-size); --font-size-sm: var(--admin-meta-size); --font-siz' +
+      'e-title: var(--admin-section-size); --listgroup-header-height: var(--admin-nav-group-height); --list' +
+      'group-item-height: var(--admin-nav-item-height); --listgroup-icon-size: var(--admin-nav-icon-size); ' +
+      '--listgroup-item-indent: var(--admin-nav-indent); }'#10
+    Left = 280
+    Top = 600
+  end
+end

@@ -64,8 +64,8 @@ foreach ($e in $exes) {
     continue
   }
 
-  # Poll rather than sleep a fixed amount: the heaviest examples (antdesign, demo,
-  # grid) take about five seconds to first paint on a warm machine, and a fixed wait
+  # Poll rather than sleep a fixed amount: the heaviest examples (demo, grid) take
+  # about five seconds to first paint on a warm machine, and a fixed wait
   # tuned to them would make the whole sweep several minutes longer for no gain.
   $shown = $false
   foreach ($s in 1..$TimeoutSec) {

@@ -267,6 +267,11 @@ object AdminMainForm: TAdminMainForm
               Caption = 'Server monitoring'
               ImageIndex = 19
               Tag = 17
+            end
+            item
+              Caption = 'Alerts'
+              ImageIndex = 32
+              Tag = 25
             end>
         end
         item
@@ -294,6 +299,16 @@ object AdminMainForm: TAdminMainForm
               Caption = 'Definitions'
               ImageIndex = 22
               Tag = 20
+            end
+            item
+              Caption = 'New request'
+              ImageIndex = 30
+              Tag = 23
+            end
+            item
+              Caption = 'My requests'
+              ImageIndex = 31
+              Tag = 24
             end>
         end
         item
@@ -346,7 +361,7 @@ object AdminMainForm: TAdminMainForm
         Left = 17
         Height = 38
         Top = 6
-        Width = 727
+        Width = 675
         Anchors = [akLeft, akTop, akRight]
         StyleClass = 'admin-crumb'
         OnCrumbClick = CrumbClicked
@@ -356,7 +371,7 @@ object AdminMainForm: TAdminMainForm
       end
       object QuickSearch: TTyEdit
         Controller = PreviewTheme
-        Left = 761
+        Left = 709
         Height = 38
         Top = 6
         Width = 204
@@ -369,7 +384,7 @@ object AdminMainForm: TAdminMainForm
       end
       object QuickSearchButton: TTyGlyphButton
         Controller = PreviewTheme
-        Left = 973
+        Left = 921
         Height = 38
         Top = 6
         Width = 72
@@ -382,6 +397,35 @@ object AdminMainForm: TAdminMainForm
         Enabled = False
         OnClick = RunQuickSearch
         TabOrder = 1
+      end
+      object BellButton: TTyGlyphButton
+        Controller = PreviewTheme
+        Left = 1001
+        Height = 38
+        Top = 6
+        Width = 44
+        Anchors = [akTop, akRight]
+        Hint = 'Notifications'
+        ShowHint = True
+        StyleClass = 'admin-quiet'
+        Alignment = taLeftJustify
+        IconFont = ActionIcons
+        GlyphName = 'bell'
+        GlyphSize = 16
+        ShowCaption = False
+        OnClick = OpenAlerts
+        TabOrder = 2
+        object BellBadge: TTyBadge
+          Controller = PreviewTheme
+          Left = 14
+          Height = 16
+          Top = 2
+          Width = 22
+          Target = BellButton
+          Value = 128
+          Position = bpTopRight
+          StyleClass = 'admin-unread'
+        end
       end
     end
     object WorkspacePages: TTyPageControl
@@ -2630,6 +2674,42 @@ object AdminMainForm: TAdminMainForm
         Tag = 22
         TabVisible = False
       end
+      object NewRequestPage: TTyTabSheet
+        Controller = PreviewTheme
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'New request'
+        StyleClass = 'admin-page'
+        ImageName = 'file-plus-2'
+        Tag = 23
+        TabVisible = False
+      end
+      object RequestsPage: TTyTabSheet
+        Controller = PreviewTheme
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'My requests'
+        StyleClass = 'admin-page'
+        ImageName = 'send'
+        Tag = 24
+        TabVisible = False
+      end
+      object AlertsPage: TTyTabSheet
+        Controller = PreviewTheme
+        Left = 0
+        Height = 670
+        Top = 34
+        Width = 1065
+        Caption = 'Alerts'
+        StyleClass = 'admin-page'
+        ImageName = 'bell-ring'
+        Tag = 25
+        TabVisible = False
+      end
     end
   end
   object ActionIcons: TTyLucideIconFont
@@ -2667,7 +2747,10 @@ object AdminMainForm: TAdminMainForm
       'activity'
       'wrench'
       'workflow'
-      'list-checks')
+      'list-checks'
+      'file-plus-2'
+      'send'
+      'bell-ring')
   end
   object BrandIcons: TTyLucideImageList
     DefaultSize = 17
@@ -2757,6 +2840,10 @@ object AdminMainForm: TAdminMainForm
       '  --admin-violet-ink: #704EB9;'#10 +
       '  --admin-amber-tint: #FFF1DB;'#10 +
       '  --admin-amber-ink: #9E5F0C;'#10 +
+      '  --admin-red-tint: #FBE9EB;'#10 +
+      '  --admin-red-ink: #B22E3A;'#10 +
+      '  /* Warnings take the amber ink, so a warning bar reads like the rest of the palette. */'#10 +
+      '  --warning: var(--admin-amber-ink);'#10 +
       #10 +
       '  /* TyCSS font sizes are points. At 96 PPI, 10pt is about 13px. */'#10 +
       '  --admin-body-size: 10;'#10 +
@@ -2831,6 +2918,8 @@ object AdminMainForm: TAdminMainForm
       '    --admin-violet-ink: #CFBCFF;'#10 +
       '    --admin-amber-tint: #503D29;'#10 +
       '    --admin-amber-ink: #FFD096;'#10 +
+      '    --admin-red-tint: #4C2A33;'#10 +
+      '    --admin-red-ink: #FDA8AB;'#10 +
       #10 +
       '    --grid-header-bg: #1D3148;'#10 +
       '    --grid-header-color: #C5D7ED;'#10 +
@@ -2960,12 +3049,13 @@ object AdminMainForm: TAdminMainForm
       ' 1px; border-radius: 6px; padding: 4px 10px; color: var(--on-surface); font-size: var(--admin-body-s' +
       'ize); }'#10 +
       'TyEdit.global-search:hover, TyEdit.global-search:focus { border-color: var(--accent); }'#10 +
-      'TyEdit.admin-field, TyComboBox.admin-field { background: var(--input-bg); color: var(--on-surface); ' +
-      'border-color: var(--input-border); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-siz' +
-      'e: var(--admin-body-size); }'#10 +
-      'TyEdit.admin-field:hover, TyComboBox.admin-field:hover { border-color: var(--input-border-hover); }'#10 +
-      'TyEdit.admin-field:focus, TyComboBox.admin-field:focus { border-color: var(--accent); outline: 2px v' +
-      'ar(--focus-ring); }'#10 +
+      'TyEdit.admin-field, TyComboBox.admin-field, TyCascader.admin-field { background: var(--input-bg); co' +
+      'lor: var(--on-surface); border-color: var(--input-border); border-width: 1px; border-radius: 6px; pa' +
+      'dding: 4px 9px; font-size: var(--admin-body-size); }'#10 +
+      'TyEdit.admin-field:hover, TyComboBox.admin-field:hover, TyCascader.admin-field:hover { border-color:' +
+      ' var(--input-border-hover); }'#10 +
+      'TyEdit.admin-field:focus, TyComboBox.admin-field:focus, TyCascader.admin-field:focus { border-color:' +
+      ' var(--accent); outline: 2px var(--focus-ring); }'#10 +
       'TyButton.admin-primary { background: var(--accent); color: var(--on-accent); border-color: var(--acc' +
       'ent); border-width: 1px; border-radius: 6px; padding: 4px 9px; font-size: var(--admin-body-size); fo' +
       'nt-weight: 600; }'#10 +
@@ -3036,6 +3126,72 @@ object AdminMainForm: TAdminMainForm
       '  font-size: var(--admin-body-size);'#10 +
       '  padding: 0;'#10 +
       '}'#10 +
+      #10 +
+      '/* Requests and alerts. */'#10 +
+      'TyLabel.detail-value { color: var(--on-surface); font-size: var(--admin-body-size); font-weight: 600' +
+      '; }'#10 +
+      'TyLabel.tip-text { color: var(--admin-banner-ink); font-size: var(--admin-body-size); }'#10 +
+      'TyMemo.admin-note { background: var(--input-bg); color: var(--on-surface); border-color: var(--input' +
+      '-border); border-width: 1px; border-radius: 6px; padding: 7px 9px; font-size: var(--admin-body-size)' +
+      '; }'#10 +
+      'TyMemo.admin-note:hover { border-color: var(--input-border-hover); }'#10 +
+      'TyMemo.admin-note:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }'#10 +
+      'TyGroupBox.admin-plain { background: none; color: var(--on-surface); border-width: 0; padding: 0; fo' +
+      'nt-size: var(--admin-body-size); }'#10 +
+      'TyTransfer.admin-field { background: var(--input-bg); color: var(--on-surface); border-color: var(--' +
+      'input-border); border-radius: 8px; font-size: var(--admin-body-size); }'#10 +
+      'TyTransferTitle.admin-field { background: var(--surface-chrome); color: var(--admin-secondary-ink); ' +
+      'border-color: var(--border); font-size: var(--admin-meta-size); font-weight: 600; padding: 0 10px; }' +
+      #10 +
+      #10 +
+      'TyTag.admin-tag { background: var(--surface-sunk); color: var(--admin-secondary-ink); border-width: ' +
+      '0; border-radius: 5px; font-size: var(--admin-meta-size); font-weight: 600; padding: 0 8px; }'#10 +
+      'TyTag.admin-blue { background: var(--admin-blue-tint); color: var(--admin-blue-ink); }'#10 +
+      'TyTag.admin-teal { background: var(--admin-teal-tint); color: var(--admin-teal-ink); }'#10 +
+      'TyTag.admin-amber { background: var(--admin-amber-tint); color: var(--admin-amber-ink); }'#10 +
+      'TyTag.admin-red { background: var(--admin-red-tint); color: var(--admin-red-ink); }'#10 +
+      'TyTagClose.admin-tag { color: var(--muted); }'#10 +
+      'TyTagClose.admin-tag:hover { background: var(--surface-active); color: var(--on-surface); border-rad' +
+      'ius: 4px; }'#10 +
+      #10 +
+      'TyBadge.admin-unread { background: var(--admin-red-ink); color: var(--on-accent); border-width: 0; f' +
+      'ont-size: 6; font-weight: 700; padding: 0 4px; }'#10 +
+      'TyBadge.admin-count { background: var(--admin-blue-tint); color: var(--admin-blue-ink); border-width' +
+      ': 0; font-size: var(--admin-meta-size); font-weight: 700; padding: 1px 7px; }'#10 +
+      'TyBadge.admin-dot { background: var(--success); }'#10 +
+      'TyBadge.admin-dot-danger { background: var(--admin-red-ink); }'#10 +
+      #10 +
+      'TyAlert.admin-alert { border-radius: 8px; padding: 10px 12px; font-size: var(--admin-body-size); }'#10 +
+      'TyAlert.admin-alert-error { background: alpha(var(--admin-red-ink), 0.08); border-color: alpha(var(-' +
+      '-admin-red-ink), 0.32); color: var(--admin-red-ink); }'#10 +
+      'TyAlertAction.admin-alert { font-size: var(--admin-meta-size); border-radius: 5px; padding: 3px 9px;' +
+      ' }'#10 +
+      #10 +
+      'TyStepsItem.error { background: var(--admin-red-tint); color: var(--admin-red-ink); border-color: va' +
+      'r(--admin-red-ink); }'#10 +
+      'TyStepsItem.error:selected { background: var(--admin-red-ink); color: var(--on-accent); border-color' +
+      ': var(--admin-red-ink); }'#10 +
+      'TyStepsItem.error:disabled { background: var(--admin-red-tint); color: var(--admin-red-ink); border-' +
+      'color: var(--admin-red-ink); }'#10 +
+      #10 +
+      'TyRating.admin-rating { color: var(--input-border); }'#10 +
+      'TyRatingStar.admin-rating { background: var(--channel-4); }'#10 +
+      'TySparkline.admin-spark { background: none; border-width: 0; padding: 0; color: var(--border); }'#10 +
+      'TySparklineFill.admin-spark, TySparklineDot.admin-spark { background: var(--channel-1); }'#10 +
+      'TySparklineFill.admin-spark-teal, TySparklineDot.admin-spark-teal { background: var(--channel-2); }'#10 +
+      'TySparklineFill.admin-spark-violet, TySparklineDot.admin-spark-violet { background: var(--channel-3)' +
+      '; }'#10 +
+      'TySparklineFill.admin-spark-amber, TySparklineDot.admin-spark-amber { background: var(--channel-4); ' +
+      '}'#10 +
+      #10 +
+      'TyPopover.admin-popover { background: var(--surface); color: var(--on-surface); border-color: var(--' +
+      'border); border-width: 1px; border-radius: 10px; padding: 14px; font-size: var(--admin-body-size); }' +
+      #10 +
+      'TyPopoverTitle.admin-popover { color: var(--on-surface); font-size: var(--admin-body-size); font-wei' +
+      'ght: 700; }'#10 +
+      'TyPopover.admin-tip { background: var(--admin-banner-bg); color: var(--admin-banner-ink); border-wid' +
+      'th: 0; border-radius: 8px; padding: 10px 12px; font-size: var(--admin-body-size); }'#10 +
+      'TyPanel.admin-tip { background: var(--admin-banner-bg); border-width: 0; padding: 0; }'#10 +
       ':root { --font-size-base: var(--admin-body-size); --font-size-sm: var(--admin-meta-size); --font-siz' +
       'e-title: var(--admin-section-size); --listgroup-header-height: var(--admin-nav-group-height); --list' +
       'group-item-height: var(--admin-nav-item-height); --listgroup-icon-size: var(--admin-nav-icon-size); ' +
