@@ -21,6 +21,7 @@ uses
   Classes, SysUtils, TypInfo, StrUtils, LCLType, Forms, Controls, fpcunit, testregistry,
   LResources, Translations, LCLTranslator,
   tyControls.Alert, tyControls.Dialogs, tyControls.Dialogs.About, tyControls.CoolBar,
+  tyControls.Dialogs.FileDialog, tyControls.FilterComboBox,
   test.designregistry;
 
 type
@@ -28,14 +29,16 @@ type
   published
     procedure TestEveryProsePropertyIsTranslatable;
     procedure TestAProsePropertyReallyTranslates;
+    procedure TestTheFileDialogsAndTheFilterComboTranslateTheirFilter;
   end;
 
 implementation
 
 const
-  { What a prose property's name ends with. }
-  CProseEndings: array[0..7] of string =
-    ('Caption', 'Title', 'Text', 'Hint', 'Description', 'Prompt', 'Message', 'Msg');
+  { What a prose property's name ends with. A file filter is prose too: 'Text files (*.txt)|*.txt'
+    -- the descriptions are what the user reads (#340). }
+  CProseEndings: array[0..8] of string =
+    ('Caption', 'Title', 'Text', 'Hint', 'Description', 'Prompt', 'Message', 'Msg', 'Filter');
 
   { Properties whose name ends like prose but whose value is data the program or the user supplies,
     never a string a translator writes. }
@@ -227,6 +230,58 @@ begin
     AssertEquals('About release notes', 'ABOUT DETAIL', about.ReleaseNotes);
     AssertEquals('About credits', 'ABOUT DETAIL', about.Credits);
     AssertEquals('About license text', 'ABOUT DETAIL', about.LicenseText);
+  finally
+    LRSTranslator := old;
+    tr.Free;
+    form.Free;
+    ss.Free;
+  end;
+end;
+
+{ #340: the open and save dialogs (the picture and preview ones inherit theirs) and the filter combo
+  box held their Filter as plain `string`, so a filter set in the Object Inspector stayed English
+  in a translated UI. }
+procedure TTranslatableTest.TestTheFileDialogsAndTheFilterComboTranslateTheirFilter;
+const
+  PO =
+    'msgid ""' + LineEnding +
+    'msgstr "Content-Type: text/plain; charset=UTF-8\n"' + LineEnding + LineEnding +
+    '#: test.filter' + LineEnding + 'msgid "Text files (*.txt)|*.txt"' + LineEnding +
+    'msgstr "TEXT FILES (*.txt)|*.txt"' + LineEnding;
+var
+  form: TForm;
+  od: TTyOpenDialog;
+  sd: TTySaveDialog;
+  pd: TTyOpenPictureDialog;
+  fc: TTyFilterComboBox;
+  ss: TStringStream;
+  tr: TPOTranslator;
+  old: TAbstractTranslator;
+begin
+  form := TForm.CreateNew(nil);
+  ss := TStringStream.Create(PO);
+  tr := TPOTranslator.Create(TPOFile.Create(ss, True));
+  old := LRSTranslator;
+  LRSTranslator := tr;
+  try
+    od := TTyOpenDialog.Create(form);
+    od.Name := 'Open1';
+    od.Filter := 'Text files (*.txt)|*.txt';
+    sd := TTySaveDialog.Create(form);
+    sd.Name := 'Save1';
+    sd.Filter := 'Text files (*.txt)|*.txt';
+    pd := TTyOpenPictureDialog.Create(form);
+    pd.Name := 'Picture1';
+    pd.Filter := 'Text files (*.txt)|*.txt';
+    fc := TTyFilterComboBox.Create(form);
+    fc.Name := 'Filters1';
+    fc.Parent := form;
+    fc.Filter := 'Text files (*.txt)|*.txt';
+    tr.UpdateTranslation(form);
+    AssertEquals('the open dialog''s filter', 'TEXT FILES (*.txt)|*.txt', od.Filter);
+    AssertEquals('the save dialog''s filter', 'TEXT FILES (*.txt)|*.txt', sd.Filter);
+    AssertEquals('the picture dialog''s filter', 'TEXT FILES (*.txt)|*.txt', pd.Filter);
+    AssertEquals('the filter combo''s filter', 'TEXT FILES (*.txt)|*.txt', fc.Filter);
   finally
     LRSTranslator := old;
     tr.Free;

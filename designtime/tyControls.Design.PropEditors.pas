@@ -764,8 +764,10 @@ begin
     button instead of a path typed from memory. All three editors are LCL's own; only the
     registrations are ours. TTyControls' file dialogs, folder picker and shell views mirror
     the LCL components whose identical properties the IDE already registers these on. }
-  RegisterPropertyEditor(TypeInfo(string), TTyCustomFileDialog, 'Filter', TFileDlgFilterProperty);
-  RegisterPropertyEditor(TypeInfo(string), TTyFilterComboBox, 'Filter', TFileDlgFilterProperty);
+  { #340: Filter is a TTranslateString (the IDE collects it for translation); the editor is
+    registered for that type, or it never fires }
+  RegisterPropertyEditor(TypeInfo(TTranslateString), TTyCustomFileDialog, 'Filter', TFileDlgFilterProperty);
+  RegisterPropertyEditor(TypeInfo(TTranslateString), TTyFilterComboBox, 'Filter', TFileDlgFilterProperty);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomFileDialog, 'FileName', TFileNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomFileDialog, 'InitialDir', TDirectoryPropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTySelectPathDialog, 'Root', TDirectoryPropertyEditor);

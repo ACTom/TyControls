@@ -15,7 +15,7 @@ unit tyControls.FilterComboBox;
 interface
 
 uses
-  Classes, SysUtils,
+  Classes, SysUtils, LCLType,
   tyControls.ComboBox, tyControls.FileSystem, tyControls.ShellListView;
 
 const
@@ -25,14 +25,14 @@ const
 type
   TTyFilterComboBox = class(TTyComboBox)
   private
-    FFilter: string;                { LCL filter string, verbatim }
+    FFilter: TTranslateString;      { LCL filter string, verbatim; translatable (#340) }
     FSpecs: TTyFsFilterSpecArray;   { TyFsParseFilter(FFilter); row i <-> FSpecs[i] }
     FFilterIndex: Integer;          { 1-based; the active segment }
     FUpdating: Boolean;             { set while SetFilter rebuilds Items, so DoSelect
                                       does not misfire OnFilterChange during the repopulate }
     FOnFilterChange: TNotifyEvent;
     FShellListView: TTyShellListView;
-    procedure SetFilter(const AValue: string);
+    procedure SetFilter(const AValue: TTranslateString);
     procedure SetFilterIndex(AValue: Integer);
     procedure SetShellListView(AValue: TTyShellListView);
     { Copy the active Mask into the linked list. The one line every host used to
@@ -75,7 +75,7 @@ type
       AClearStrings, AAddDescription, AAddFilter: Boolean);
   published
     { The LCL filter string. Writing it reparses and rebuilds the drop-down; fires no event. }
-    property Filter: string read FFilter write SetFilter;
+    property Filter: TTranslateString read FFilter write SetFilter;
     { The active segment, 1-based (LCL convention). }
     property FilterIndex: Integer read FFilterIndex write SetFilterIndex default DefaultFilterIndex;
     { The active mask changed (either by the user picking a row or by writing FilterIndex). }
@@ -170,7 +170,7 @@ begin
   PushMask;
 end;
 
-procedure TTyFilterComboBox.SetFilter(const AValue: string);
+procedure TTyFilterComboBox.SetFilter(const AValue: TTranslateString);
 var
   i, maxIdx: Integer;
 begin
