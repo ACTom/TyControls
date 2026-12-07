@@ -96,6 +96,31 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="admin_requests_data.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="admin_request_form.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="AdminNewRequestForm"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit>
+      <Unit>
+        <Filename Value="admin_requests.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="AdminRequestsForm"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit>
+      <Unit>
+        <Filename Value="admin_alerts.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="AdminAlertsForm"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit>
+      <Unit>
         <Filename Value="admin.tycss"/>
         <IsPartOfProject Value="True"/>
       </Unit>
