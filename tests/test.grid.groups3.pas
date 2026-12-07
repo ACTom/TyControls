@@ -151,6 +151,7 @@ type
     procedure TestAPinnedRowIsDrawnLikeItsRow;
     procedure TestThePinnedRowsHaveTheFrozenEdge;
     procedure TestTheFastScrollKeepsThePinnedRows;
+    procedure TestTheFastScrollKeepsTheShadowUnderThePinnedRows;
     procedure TestAFocusedPinnedRowWearsTheCursor;
     procedure TestAShortBodyBringsTheRowInAsFarAsItCan;
     procedure TestAPushedPinnedRowIsBroughtInFull;
@@ -1868,6 +1869,55 @@ begin
   fast := G.Render;
   try
     AssertEquals('the fast path was taken', frames + 1, G.FastFrames);
+    G.Forget;
+    full := G.Render;
+    try
+      AssertTrue('down: the same frame', PixelsEqual(fast, full, Rect(0, 0, 400, 300)));
+    finally
+      full.Free;
+    end;
+  finally
+    fast.Free;
+  end;
+  G.ScrollBy(-50);
+  fast := G.Render;
+  try
+    G.Forget;
+    full := G.Render;
+    try
+      AssertTrue('up: the same frame', PixelsEqual(fast, full, Rect(0, 0, 400, 300)));
+    finally
+      full.Free;
+    end;
+  finally
+    fast.Free;
+  end;
+end;
+
+{ Red if the scroll's fast path moves the shadow under the pinned rows with the content: the
+  shadow lies below the pinned rows, so the band drawn anew must take it in too. }
+procedure TTyGridGroups3Test.TestTheFastScrollKeepsTheShadowUnderThePinnedRows;
+var
+  G: TGroup3Grid;
+  fast, full: TBGRABitmap;
+  frames: Integer;
+begin
+  FCtl.LoadThemeCss(
+    ':root { --grid-group-footer-rule-width: 0px; --grid-frozen-line-width: 0px;' +
+    ' --grid-frozen-shadow-size: 4px; --grid-frozen-shadow-color: #FF0000; }' +
+    'TyGrid { background: #FFFFFF; color: #000000; border-width: 0px; }' +
+    'TyGridCell { background: none; color: #000000; }' +
+    'TyGridGroupRow { background: #FFFFFF; color: #000000; }');
+  G := NewStickyGrid;
+  G.DoubleBuffered := False;
+  G.SetScroll(100);
+  G.Render.Free;
+  frames := G.FastFrames;
+  G.ScrollBy(30);
+  fast := G.Render;
+  try
+    AssertEquals('the fast path was taken', frames + 1, G.FastFrames);
+    AssertTrue('a shadow under the pinned rows', fast.GetPixel(200, 41).green < 255);
     G.Forget;
     full := G.Render;
     try

@@ -19539,6 +19539,8 @@ begin
     pinned rows of the frame before as well as of this one }
   body := TyGridPaneRect(M, gpBody);
   Result := body.Top + Length(FGroupCols) * M.RowH;
+  { and the frozen band's shadow drawn below them }
+  Inc(Result, ScaleI(StyleMetric('--grid-frozen-shadow-size', 0)));
   if Result > body.Bottom then Result := body.Bottom;
 end;
 
