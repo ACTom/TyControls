@@ -5302,10 +5302,72 @@ end;
 
 { ---- #354: dates and group intervals ---------------------------------------- }
 
+{ ISO 8601 as data is written in whatever the locale: yyyy-mm-dd (a month or a day of one or two
+  digits), optionally 'T' or a space and hh:nn or hh:nn:ss; spaces around it are ignored.
+  1 = it is one and ADate holds it; 0 = it is shaped like one but names no day or no time
+  (2026-13-01, 25:00); -1 = it is not shaped like one. }
+function TyGridIsoDate(const AText: string; out ADate: TDateTime): Integer;
+var
+  s: string;
+  p, n, y, m, d, hh, nn, ss: Integer;
+  t: TDateTime;
+
+  { AMin to AMax digits at p }
+  function Num(AMin, AMax: Integer; out AValue: Integer): Boolean;
+  var
+    start: Integer;
+  begin
+    start := p;
+    AValue := 0;
+    while (p <= n) and (s[p] in ['0'..'9']) and (p - start < AMax) do
+    begin
+      AValue := AValue * 10 + Ord(s[p]) - Ord('0');
+      Inc(p);
+    end;
+    Result := p - start >= AMin;
+  end;
+
+  function Take(ACh: Char): Boolean;
+  begin
+    Result := (p <= n) and (s[p] = ACh);
+    if Result then Inc(p);
+  end;
+
+begin
+  Result := -1;
+  ADate := 0;
+  s := Trim(AText);
+  n := Length(s);
+  p := 1;
+  if not (Num(4, 4, y) and Take('-') and Num(1, 2, m) and Take('-') and Num(1, 2, d)) then Exit;
+  hh := 0;
+  nn := 0;
+  ss := 0;
+  if p <= n then
+  begin
+    if not (s[p] in ['T', 't', ' ']) then Exit;
+    Inc(p);
+    if not (Num(1, 2, hh) and Take(':') and Num(2, 2, nn)) then Exit;
+    if Take(':') and not Num(2, 2, ss) then Exit;
+    if p <= n then Exit;
+  end;
+  Result := 0;
+  if not TryEncodeDate(y, m, d, ADate) then Exit;
+  if not TryEncodeTime(hh, nn, ss, 0, t) then Exit;
+  ADate := ADate + t;
+  Result := 1;
+end;
+
 { A cell's text read as a date, NoDateSentinel when it is none -- the one reading the date sort
-  (gskDate) and the date intervals share: the user's date format (DefaultFormatSettings). }
+  (gskDate) and the date intervals share: ISO 8601 (TyGridIsoDate) whatever the locale, else
+  the user's date format (DefaultFormatSettings). A text shaped like ISO that names no date is
+  none; it is not read again in the user's format. }
 function TyGridDateOf(const AText: string): TDateTime;
 begin
+  case TyGridIsoDate(AText, Result) of
+    1: Exit;
+    0: Exit(NoDateSentinel);
+  end;
   Result := StrToDateTimeDef(AText, NoDateSentinel);
 end;
 

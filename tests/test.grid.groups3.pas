@@ -119,6 +119,9 @@ type
     procedure TestRowsInsideFollowTheHeaderSort;
     procedure TestOnGetGroupKeyStillWins;
     procedure TestIntervalKeysAreNotReadAsDates;
+    procedure TestIsoDatesAreReadWhateverTheUserFormat;
+    procedure TestAnIsoDateColumnSortsByDate;
+    procedure TestAnIsoShapedTextThatIsNoDateIsNoDate;
     procedure TestTheHeadingsFollowTheCatalogue;
     procedure TestAnIntervalOnAnInnerLevel;
     procedure TestAnIntervalLeavesOnCompareCellsToTheOtherLevels;
@@ -966,19 +969,87 @@ begin
     '1999-07|M2-N 2026|M3-N 2026|', Captions(G));
 end;
 
-{ Red if a date column's interval keys are compared as dates of the user's format, which may
-  read 'yyyy-mm-dd' otherwise: under yyyy-dd-mm, '2026-01-05' (the 5th of January) reads as
-  the 1st of May and would come after '2026-02-03'. }
+{ Red if day groups on a column sorted as dates are not in date order when the cells are in a
+  user format that puts the day before the month (yyyy/dd/mm): their keys are compared as text,
+  'yyyy-mm-dd', never as dates read in that format. }
 procedure TTyGridGroups3Test.TestIntervalKeysAreNotReadAsDates;
 var
   G: TGroup2Grid;
 begin
-  G := NewDateGrid(['2026-03-02', '2026-05-01']);     { yyyy-dd-mm: 3 February, 5 January }
-  DefaultFormatSettings.ShortDateFormat := 'yyyy-dd-mm';
+  G := NewDateGrid(['2026/03/02', '2026/05/01']);     { yyyy/dd/mm: 3 February, 5 January }
+  DefaultFormatSettings.DateSeparator := '/';
+  DefaultFormatSettings.ShortDateFormat := 'yyyy/dd/mm';
   Col(G, 0).SortKind := gskDate;
   Col(G, 0).GroupInterval := giDay;
   G.GroupByColumn(0);
   AssertEquals('5 January before 3 February', '0:2026-01-05 #1 0:2026-02-03 #0 ', Shown(G));
+end;
+
+{ Red if ISO 8601 text (yyyy-mm-dd, one-digit month or day, a time after 'T' or a space) is not
+  read as a date under a user format that has another separator, or if text in the user's own
+  format no longer is -- or if a text that only starts like ISO (two-digit year, a zone, spaces
+  around it trimmed) is taken for one. }
+procedure TTyGridGroups3Test.TestIsoDatesAreReadWhateverTheUserFormat;
+var
+  G: TGroup2Grid;
+  saved: TFormatSettings;
+begin
+  saved := DefaultFormatSettings;
+  try
+    G := NewDateGrid(['2026-07-03', '2026-08-17', '2026-07-31T10:30', '2026-8-1 09:05:07',
+      '2026/7/9', ' 2026-08-17 ', '26-07-03', '2026-07-03T10:30Z', 'n/a', '2026-07-03_10:30']);
+    DefaultFormatSettings.DateSeparator := '/';
+    DefaultFormatSettings.ShortDateFormat := 'yyyy/m/d';
+    Col(G, 0).GroupInterval := giMonth;
+    G.GroupByColumn(0);
+    AssertEquals('two months, and the blank group',
+      '0:2026-07 #0 #2 #4 0:2026-08 #1 #3 #5 0: #6 #7 #8 #9 ', Shown(G));
+  finally
+    DefaultFormatSettings := saved;
+  end;
+end;
+
+{ Red if a column sorted as dates (gskDate) orders ISO texts as text ('2026-10-01' before
+  '2026-9-30'), drops the time of day, or can no longer read the user's own format beside them. }
+procedure TTyGridGroups3Test.TestAnIsoDateColumnSortsByDate;
+var
+  G: TGroup2Grid;
+  saved: TFormatSettings;
+begin
+  saved := DefaultFormatSettings;
+  try
+    G := NewDateGrid(['2026-10-01', '2026-9-30 18:00', '2026-02-15', '15/03/2026', 'soon',
+      '2026-09-30T08:15']);
+    DefaultFormatSettings.DateSeparator := '/';
+    DefaultFormatSettings.ShortDateFormat := 'd/m/yyyy';
+    Col(G, 0).SortKind := gskDate;
+    G.SortByColumn(0, sdAscending);
+    AssertEquals('by date and time, the text that is no date last', '#2 #3 #5 #1 #0 #4 ',
+      Shown(G));
+  finally
+    DefaultFormatSettings := saved;
+  end;
+end;
+
+{ Red if a text shaped like ISO 8601 that names no day or no time (month 13, the 30th of
+  February, 25 o'clock) is read some other way -- under a user format yyyy-dd-mm,
+  '2026-13-01' would be the 13th of January. }
+procedure TTyGridGroups3Test.TestAnIsoShapedTextThatIsNoDateIsNoDate;
+var
+  G: TGroup2Grid;
+  saved: TFormatSettings;
+begin
+  saved := DefaultFormatSettings;
+  try
+    G := NewDateGrid(['2026-13-01', '2026-03-02', '2026-02-30', '2026-01-05T25:00']);
+    DefaultFormatSettings.DateSeparator := '-';
+    DefaultFormatSettings.ShortDateFormat := 'yyyy-dd-mm';
+    Col(G, 0).GroupInterval := giMonth;
+    G.GroupByColumn(0);
+    AssertEquals('ISO first; the others no dates', '0:2026-03 #1 0: #0 #2 #3 ', Shown(G));
+  finally
+    DefaultFormatSettings := saved;
+  end;
 end;
 
 { The catalogue entries of AIds, cut out of the shipped Chinese catalogue, as a catalogue of
