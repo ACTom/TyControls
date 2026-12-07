@@ -20091,6 +20091,9 @@ begin
   for lvl := 0 to depth - 1 do ivs[lvl] := LevelInterval(lvl);
   for lvl := 0 to depth - 1 do
   begin
+    { #354: a level without an interval, and no host to ask, is ordered as before by its
+      column's own comparison (OnCompareCells, the column's sort kind) -- no keys of its own }
+    if (ivs[lvl] = giValue) and not Assigned(FOnGetGroupKey) then Continue;
     SetLength(asked[lvl], rc);
     if ivs[lvl] in [giYear, giMonth, giDay] then SetLength(byIv[lvl], rc);
     for i := 0 to High(keyRows) do
@@ -20127,6 +20130,7 @@ begin
     { #354: an interval's keys (a letter, 'yyyy-mm') are ordered as text -- the way the dates
       they stand for are }
     if ivs[lvl] <> giValue then FGroupKeyKinds[lvl] := gskText;
+    if Length(asked[lvl]) = 0 then Continue;      { no keys: compared as cells }
     if FGroupKeyKinds[lvl] in [gskNumber, gskDate] then
       for i := 0 to High(keyRows) do
       begin
@@ -20144,7 +20148,15 @@ begin
       end;
   end;
   SetLength(buf, Length(FOrder));
-  Sort(0, High(FOrder));
+  { a level compared as cells judges a column of gskAuto once for the pass, as a sort does }
+  SetLength(FAutoKinds, Header.Columns.Count);
+  for i := 0 to High(FAutoKinds) do FAutoKinds[i] := gskAuto;
+  FAutoKindsValid := True;
+  try
+    Sort(0, High(FOrder));
+  finally
+    FAutoKindsValid := False;
+  end;
 end;
 
 function TTyCustomStringGrid.CompareGroupKeys(ALevel, ARowA, ARowB: Integer;

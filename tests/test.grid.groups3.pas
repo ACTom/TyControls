@@ -68,6 +68,8 @@ type
     { Column 0: '1999-07' (a key shaped like a month's) for the cells that read 'x'; other
       keys left as they come. }
     procedure HookKeyForX(Sender: TObject; ACol, ARow: Integer; var AKey: string);
+    { OnCompareCells: column 2 by priority, High before Medium before Low }
+    procedure HookPriority(Sender: TObject; ACol, ARow1, ARow2: Integer; var AResult: Integer);
     { Two columns, Region and Amount: A 10, B 1, A 20, B 2, A 30; grouped by Region, a sum on
       Amount, footer rows when expanded (the default), GroupRowFormat '%s (%d)'. }
     function  NewExportGrid: TGroup2Grid;
@@ -119,6 +121,7 @@ type
     procedure TestIntervalKeysAreNotReadAsDates;
     procedure TestTheHeadingsFollowTheCatalogue;
     procedure TestAnIntervalOnAnInnerLevel;
+    procedure TestAnIntervalLeavesOnCompareCellsToTheOtherLevels;
     procedure TestChangingTheIntervalRegroups;
     procedure TestAFormFileIntervalGroups;
     { --- #356: exports that carry the group rows --- }
@@ -745,6 +748,22 @@ begin
     if G.RowKindAt(p, gi) = grkGroup then Result := Result + G.GroupCaption(gi) + '|';
 end;
 
+procedure TTyGridGroups3Test.HookPriority(Sender: TObject; ACol, ARow1, ARow2: Integer;
+  var AResult: Integer);
+
+  function Rank(const S: string): Integer;
+  begin
+    if S = 'High' then Result := 0
+    else if S = 'Medium' then Result := 1
+    else Result := 2;
+  end;
+
+begin
+  if ACol <> 2 then Exit;
+  AResult := Rank(TTyStringGrid(Sender).Cells[2, ARow1])
+    - Rank(TTyStringGrid(Sender).Cells[2, ARow2]);
+end;
+
 procedure TTyGridGroups3Test.HookKeyForX(Sender: TObject; ACol, ARow: Integer;
   var AKey: string);
 begin
@@ -1031,6 +1050,29 @@ begin
     end;
   end;
   AssertEquals('English again', 'yyyy', rsGridGroupYear);
+end;
+
+{ Red if an interval on one level makes the levels without one ordered by their texts rather
+  than by the column's comparison (OnCompareCells): High, Medium, Low became High, Low,
+  Medium. }
+procedure TTyGridGroups3Test.TestAnIntervalLeavesOnCompareCellsToTheOtherLevels;
+const
+  P: array[0..5] of string = ('Low', 'High', 'Medium', 'Low', 'High', 'Medium');
+var
+  G: TGroup2Grid;
+  i: Integer;
+begin
+  G := NewDateGrid(['2023-01-05', '2024-02-01', '2023-03-03', '2024-04-04', '2023-05-05',
+    '2024-06-06']);
+  for i := 0 to 5 do G.Cells[2, i] := P[i];
+  G.OnCompareCells := @HookPriority;
+  G.GroupByColumns([2, 0]);
+  AssertEquals('by the host''s comparison', 'HighMediumLow', TopKeys(G));
+  Col(G, 0).GroupInterval := giYear;
+  AssertEquals('the same with an interval inside', 'HighMediumLow', TopKeys(G));
+  AssertEquals('years inside',
+    '0:High 1:2023 #4 1:2024 #1 0:Medium 1:2023 #2 1:2024 #5 0:Low 1:2023 #0 1:2024 #3 ',
+    Shown(G));
 end;
 
 { Red if an interval works on the outermost level only. }
