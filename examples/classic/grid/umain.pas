@@ -103,6 +103,8 @@ type
     TbTree1, TbTree2, TbTree3: TTyPanel;
     CbTreeLines, CbTreeStyle, CbTreeMark: TTyComboBox;
     ChkTreeRoot, ChkTreeFilter: TTyCheckBox;
+    LblTreeSub: TTyLabel;
+    CbTreeSub: TTyComboBox;
     BtnTreeExpand, BtnTreeCollapse, BtnTreeLevel1, BtnTreeLevel2,
       BtnTreeLevel3: TTyButton;
     GridTree: TTyStringGrid;
@@ -111,17 +113,21 @@ type
     LblIdsHint, LblIdsLines, LblIdsMark, LblIdsEvent: TTyLabel;
     TbIds1, TbIds2: TTyPanel;
     CbIdsLines, CbIdsMark: TTyComboBox;
-    ChkIdsButtons, ChkIdsRoot, ChkIdsGroup: TTyCheckBox;
+    ChkIdsButtons, ChkIdsRoot, ChkIdsGroup, ChkIdsChecks: TTyCheckBox;
     BtnIdsExpand, BtnIdsCollapse, BtnIdsStart: TTyButton;
     GridIds: TTyStringGrid;
+    IdsIcons: TTyIconFont;
+    IdsImages: TTyVirtualImageList;
 
     PgGroup: TTyTabSheet;
     LblGroupHint, LblGrpFooters, LblGroupEvent: TTyLabel;
-    TbGroup1, TbGroup2: TTyPanel;
+    TbGroup1, TbGroup2, TbGroup3: TTyPanel;
     BtnGrpRegion, BtnGrpRep, BtnGrpMonth, BtnGrpNone, BtnGrpExpand,
-      BtnGrpCollapse, BtnGrpLevel1: TTyButton;
-    CbGrpFooters: TTyComboBox;
-    ChkGrpSubtotals, ChkGrpHide: TTyCheckBox;
+      BtnGrpCollapse, BtnGrpLevel1, BtnGrpCsv: TTyButton;
+    CbGrpFooters, CbGrpDates: TTyComboBox;
+    ChkGrpSubtotals, ChkGrpHide, ChkGrpSticky, ChkGrpByAmount,
+      ChkGrpExport: TTyCheckBox;
+    LblGrpDates: TTyLabel;
     GridGroup: TTyStringGrid;
 
     PgEdit: TTyTabSheet;
@@ -258,6 +264,9 @@ type
       var ALevel: Integer);
     procedure GridTreeNodeExpanded(Sender: TObject; ARow: Integer);
     procedure GridTreeNodeCollapsed(Sender: TObject; ARow: Integer);
+    procedure CbTreeSubChange(Sender: TObject);
+    procedure GridTreeAggregate(Sender: TObject; ACol, AGroupIndex: Integer;
+      const ARows: array of Integer; var AValue: Double; var AText: string);
 
     { 按编号建树页 }
     procedure IdsLookChange(Sender: TObject);
@@ -266,6 +275,10 @@ type
     procedure BtnIdsCollapseClick(Sender: TObject);
     procedure BtnIdsStartClick(Sender: TObject);
     procedure GridIdsNodeChanged(Sender: TObject; ARow: Integer);
+    procedure ChkIdsChecksChange(Sender: TObject);
+    procedure GridIdsGetNodeImage(Sender: TObject; ARow: Integer;
+      var AImageIndex: Integer; var AImageName: string);
+    procedure GridIdsNodeChecked(Sender: TObject; ARow: Integer);
 
     { 分组页 }
     procedure BtnGrpByClick(Sender: TObject);
@@ -275,8 +288,10 @@ type
     procedure BtnGrpLevel1Click(Sender: TObject);
     procedure GridGroupAggregate(Sender: TObject; ACol, AGroupIndex: Integer;
       const ARows: array of Integer; var AValue: Double; var AText: string);
-    procedure GridGroupGetGroupKey(Sender: TObject; ACol, ARow: Integer;
-      var AKey: string);
+    procedure ChkGrpOptChange(Sender: TObject);
+    procedure ChkGrpByAmountChange(Sender: TObject);
+    procedure CbGrpDatesChange(Sender: TObject);
+    procedure BtnGrpCsvClick(Sender: TObject);
     procedure GridGroupExpanded(Sender: TObject; AGroupIndex: Integer);
     procedure GridGroupCollapsed(Sender: TObject; AGroupIndex: Integer);
 
@@ -638,6 +653,9 @@ resourcestring
   rsIdsGrouped   = 'Grouped by site — "Unit" is a plain column while grouped; the nodes keep their states';
   rsIdsUngrouped = 'Not grouped — the tree is back, every node as it was before';
   rsIdsStartOver = 'TreeExpandedLevels set again: every node starts as its level says, the departments collapsed';
+  rsIdsCheckedFmt = 'OnNodeChecked: %s · %d teams ticked, %d staff in them';
+  rsIdsChecksFmt  = 'TreeCheckBoxes = %s — the ticks stay while the boxes are hidden';
+  rsTreeSubFmt    = 'TreeSubtotals = %s — the rows above the shops have no numbers of their own: Staff, Orders and Revenue are gagSum, Avg order and Opened gagCustom (OnAggregate)';
   rsGroupedInForm = 'Grouped by region — GroupIndex = 0 on the Region column, set in the form';
   { 分组页的数据。 }
   rsRepWang  = 'Wang Fang';
@@ -652,7 +670,13 @@ resourcestring
   rsWeightedAvgFmt = 'avg %s';
   rsGroupedByRegion = 'Grouped by region — GroupByColumns([Region])';
   rsGroupedByRep    = 'Grouped by region, then by rep — each level has its own subtotals (and footers)';
-  rsGroupedByMonth  = 'Grouped by month — the date column is grouped by the key OnGetGroupKey returns (yyyy-mm), not by the day';
+  rsGroupedByDateFmt = 'Grouped by date — GroupInterval = %s on the Date column, no OnGetGroupKey needed';
+  rsGroupDatesFmt   = 'GroupInterval = %s on the Date column — it regroups at once';
+  rsGroupDatesIdleFmt = 'GroupInterval = %s on the Date column — press "By date" or drag Date into the band';
+  rsGroupOptFmt     = 'StickyGroupRows = %s · ExportGroupRows = %s';
+  rsGroupByAmount   = 'GroupSortColumn = Amount, GroupDirection = sdDescending: the largest Amount subtotal first · click a chip to flip';
+  rsGroupByKey      = 'GroupSortColumn = -1: the groups follow their keys again';
+  rsGroupCsvFmt     = 'Wrote %d lines to %s next to the program (ExportGroupRows = %s)';
   rsUngroupedNote   = 'Not grouped — the footer band at the bottom still totals every row';
   rsGroupLookFmt    = 'GroupFooters = %s · ShowGroupSubtotals = %s';
   rsGroupExpandedFmt  = 'Group expanded: %s  (OnGroupExpanded)';
@@ -1487,54 +1511,37 @@ const
   { 树形列页的列 }
   ctName = 0; ctStaff = 1; ctOrders = 2; ctRevenue = 3; ctAvg = 4; ctOpened = 5;
 
-{ 数据是一棵四层的树:大区 › 国家 › 城市 › 门店。只有门店有自己的数,上面三层是
-  孩子的合计(开业日期取最早的那家)。层级记在 FTreeLevels 里,按**数据行**下标 ——
+{ 数据是一棵四层的树:大区 › 国家 › 城市 › 门店。只有门店有自己的数,上面三层的格子
+  空着,画出来的是 TreeSubtotals 加出来的数(各列的 Aggregate 在 umain.lfm 里,
+  均单价和开业日期见 GridTreeAggregate)。层级记在 FTreeLevels 里,按**数据行**下标 ——
   点列头排序只改显示序,数据行不动,所以 OnGetNodeLevel 一直答得对。
   树的形状、线和展开符号全在 umain.lfm 里(TreeColumn、TreeIndent、StyleOverride)。 }
 procedure TMainForm.SetupTree;
-type
-  TNodeSums = record
-    Staff, Orders: Integer;
-    Revenue: Double;
-    Opened: TDateTime;
-  end;
 var
-  rows, seed, r: Integer;
-  sums: array of TNodeSums;
-  stack: array[0..3] of Integer;
+  rows, seed: Integer;
 
   procedure Node(ALevel: Integer; const AName: string);
   begin
     GridTree.Cells[ctName, rows] := AName;
     FTreeLevels[rows] := ALevel;
-    sums[rows].Staff := 0;
-    sums[rows].Orders := 0;
-    sums[rows].Revenue := 0;
-    sums[rows].Opened := 0;
-    stack[ALevel] := rows;
     Inc(rows);
   end;
 
   procedure Shop(const ACity: string; ANo: Integer);
   var
-    i, me: Integer;
+    orders: Integer;
+    revenue: Double;
   begin
     Inc(seed);
     Node(3, Format(rsTreeShopFmt, [ACity, ANo]));
-    me := rows - 1;
-    sums[me].Staff := 6 + (seed * 7) mod 15;
-    sums[me].Orders := 300 + (seed * 137) mod 900;
-    sums[me].Revenue := sums[me].Orders * (38 + (seed * 13) mod 40);
-    sums[me].Opened := EncodeDate(2014 + (seed * 3) mod 11, 1 + (seed * 5) mod 12,
-      1 + (seed * 11) mod 28);
-    for i := 0 to 2 do
-      with sums[stack[i]] do
-      begin
-        Inc(Staff, sums[me].Staff);
-        Inc(Orders, sums[me].Orders);
-        Revenue := Revenue + sums[me].Revenue;
-        if (Opened = 0) or (sums[me].Opened < Opened) then Opened := sums[me].Opened;
-      end;
+    orders := 300 + (seed * 137) mod 900;
+    revenue := orders * (38 + (seed * 13) mod 40);
+    GridTree.Cells[ctStaff, rows - 1] := IntToStr(6 + (seed * 7) mod 15);
+    GridTree.Cells[ctOrders, rows - 1] := IntToStr(orders);
+    GridTree.Cells[ctRevenue, rows - 1] := Format('%.0f', [revenue]);
+    GridTree.Cells[ctAvg, rows - 1] := Format('%.2f', [revenue / orders]);
+    GridTree.Cells[ctOpened, rows - 1] := FormatDateTime('yyyy-mm-dd',
+      EncodeDate(2014 + (seed * 3) mod 11, 1 + (seed * 5) mod 12, 1 + (seed * 11) mod 28));
   end;
 
   procedure City(const AName: string; AShops: Integer);
@@ -1550,7 +1557,6 @@ begin
   try
     GridTree.RowCount := 64;
     SetLength(FTreeLevels, 64);
-    SetLength(sums, 64);
     rows := 0;
     seed := 0;
     Node(0, rsTreeApac);
@@ -1576,14 +1582,6 @@ begin
         City(rsTreeSaoPaulo, 2);
     GridTree.RowCount := rows;
     SetLength(FTreeLevels, rows);
-    for r := 0 to rows - 1 do
-    begin
-      GridTree.Cells[ctStaff, r] := IntToStr(sums[r].Staff);
-      GridTree.Cells[ctOrders, r] := IntToStr(sums[r].Orders);
-      GridTree.Cells[ctRevenue, r] := Format('%.0f', [sums[r].Revenue]);
-      GridTree.Cells[ctAvg, r] := Format('%.2f', [sums[r].Revenue / sums[r].Orders]);
-      GridTree.Cells[ctOpened, r] := FormatDateTime('yyyy-mm-dd', sums[r].Opened);
-    end;
   finally
     GridTree.EndUpdate;
   end;
@@ -1624,6 +1622,49 @@ begin
     Status(rsTreeFilterOn)
   else
     Status(rsTreeFilterOff);
+end;
+
+procedure TMainForm.CbTreeSubChange(Sender: TObject);
+begin
+  if csLoading in ComponentState then Exit;
+  GridTree.TreeSubtotals := TTyGridTreeSubtotals(EnsureRange(CbTreeSub.ItemIndex, 0, 2));
+  Status(Format(rsTreeSubFmt, [CbTreeSub.Items[CbTreeSub.ItemIndex]]));
+end;
+
+{ 「均单价」和「开业」是 gagCustom:父行的均单价是营收合计除以订单合计(不能把各店的
+  均单价相加或平均),开业取最早的日期。ARows 是这个父节点下面要算的那些行 —— 中间几级
+  父行也在里面,它们的格子是空的,不影响结果。日期存成 yyyy-mm-dd,按文字比较就是按日期比较。 }
+procedure TMainForm.GridTreeAggregate(Sender: TObject; ACol, AGroupIndex: Integer;
+  const ARows: array of Integer; var AValue: Double; var AText: string);
+var
+  i: Integer;
+  orders, revenue: Double;
+  d, first: string;
+begin
+  case ACol of
+    ctAvg:
+      begin
+        orders := 0;
+        revenue := 0;
+        for i := 0 to High(ARows) do
+        begin
+          orders := orders + StrToFloatDef(GridTree.Cells[ctOrders, ARows[i]], 0);
+          revenue := revenue + StrToFloatDef(GridTree.Cells[ctRevenue, ARows[i]], 0);
+        end;
+        if orders > 0 then AValue := revenue / orders else AValue := 0;
+        AText := FormatFloat('0.00', AValue);
+      end;
+    ctOpened:
+      begin
+        first := '';
+        for i := 0 to High(ARows) do
+        begin
+          d := GridTree.Cells[ctOpened, ARows[i]];
+          if (d <> '') and ((first = '') or (d < first)) then first := d;
+        end;
+        AText := first;
+      end;
+  end;
 end;
 
 { 树是宿主的:控件问一行在第几层,其余(父行、孩子数、线怎么连)它自己从层级推出来。 }
@@ -1797,6 +1838,44 @@ begin
     LblIdsEvent.Caption := Format(rsNodeExpandedFmt, [GridIds.Cells[ciUnit, ARow]]);
 end;
 
+{ 图标:TreeImages 指向窗体里的 IdsImages(图标字体 IdsIcons 的三个符号,都在 umain.lfm 里),
+  OnGetNodeImage 按节点给名字 —— 根是公司,有下级的是部门,没有的是团队。字体图标用这一格
+  文字的颜色画,选中的行跟着变。 }
+procedure TMainForm.GridIdsGetNodeImage(Sender: TObject; ARow: Integer;
+  var AImageIndex: Integer; var AImageName: string);
+begin
+  if GridIds.Cells[ciParent, ARow] = '' then
+    AImageName := 'company'
+  else if GridIds.NodeChildCount(ARow) > 0 then
+    AImageName := 'department'
+  else
+    AImageName := 'team';
+end;
+
+{ 勾一个节点,它下面的都跟着勾上,上级按下级显示勾上、半选或没勾。一次点击只来一次事件,
+  这时整棵树已经跟着变好了,所以可以直接数勾上的团队。 }
+procedure TMainForm.GridIdsNodeChecked(Sender: TObject; ARow: Integer);
+var
+  r, teams, staff: Integer;
+begin
+  teams := 0;
+  staff := 0;
+  for r := 0 to GridIds.RowCount - 1 do
+    if GridIds.NodeChecked[r] and (GridIds.NodeChildCount(r) = 0) then
+    begin
+      Inc(teams);
+      Inc(staff, StrToIntDef(GridIds.Cells[ciStaff, r], 0));
+    end;
+  LblIdsEvent.Caption := Format(rsIdsCheckedFmt, [GridIds.Cells[ciUnit, ARow], teams, staff]);
+end;
+
+procedure TMainForm.ChkIdsChecksChange(Sender: TObject);
+begin
+  if csLoading in ComponentState then Exit;
+  GridIds.TreeCheckBoxes := ChkIdsChecks.Checked;
+  LblIdsEvent.Caption := Format(rsIdsChecksFmt, [BoolToStr(GridIds.TreeCheckBoxes, True)]);
+end;
+
 { ============ 分组 ============ }
 
 const
@@ -1860,7 +1939,7 @@ begin
   LblGroupEvent.Caption := AText;
 end;
 
-{ 四个按钮共用:Tag 1 大区、2 大区 + 销售、3 按月、0 取消分组。 }
+{ 四个按钮共用:Tag 1 大区、2 大区 + 销售、3 按日期、0 取消分组。 }
 procedure TMainForm.BtnGrpByClick(Sender: TObject);
 begin
   case (Sender as TComponent).Tag of
@@ -1873,9 +1952,10 @@ begin
          SetGroupEvent(rsGroupedByRep);
        end;
     3: begin
-         { 按日期列分组,键由 OnGetGroupKey 给(年-月)—— 见 GridGroupGetGroupKey。 }
+         { 日期列的 GroupInterval 在窗体里设成了 giMonth(「日期列」那个下拉框可以换):
+           按月、按年分组不用写 OnGetGroupKey。 }
          GridGroup.GroupByColumns([cgDate]);
-         SetGroupEvent(rsGroupedByMonth);
+         SetGroupEvent(Format(rsGroupedByDateFmt, [CbGrpDates.Items[CbGrpDates.ItemIndex]]));
        end;
   else
     GridGroup.UngroupRows;
@@ -1954,11 +2034,74 @@ begin
   AText := Format(rsWeightedAvgFmt, [FormatFloat('#,##0.00', AValue)]);
 end;
 
-{ 按月分组:日期列的组键取 yyyy-mm。其它列照旧按格子里的文字分。 }
-procedure TMainForm.GridGroupGetGroupKey(Sender: TObject; ACol, ARow: Integer;
-  var AKey: string);
+{ StickyGroupRows:滚动时一个组的分组行停在列头下面,下一组上来时把它推走。
+  ExportGroupRows:复制、CSV 和 HTML 在表格里显示分组行、组尾行的地方各写一行。 }
+procedure TMainForm.ChkGrpOptChange(Sender: TObject);
 begin
-  if (ACol = cgDate) and (Length(AKey) >= 7) then AKey := Copy(AKey, 1, 7);
+  if csLoading in ComponentState then Exit;
+  GridGroup.StickyGroupRows := ChkGrpSticky.Checked;
+  GridGroup.ExportGroupRows := ChkGrpExport.Checked;
+  SetGroupEvent(Format(rsGroupOptFmt, [BoolToStr(GridGroup.StickyGroupRows, True),
+    BoolToStr(GridGroup.ExportGroupRows, True)]));
+end;
+
+{ GroupSortColumn 指向设了汇总方式的列,各级的组就按这一列的小计排;方向是各级的
+  GroupDirection,也就是分组带上标签的箭头 —— 这里设成降序(金额大的在前),点标签可以反过来。 }
+procedure TMainForm.ChkGrpByAmountChange(Sender: TObject);
+var
+  i: Integer;
+  dir: TTySortDirection;
+begin
+  if csLoading in ComponentState then Exit;
+  if ChkGrpByAmount.Checked then dir := sdDescending else dir := sdAscending;
+  GridGroup.BeginUpdate;
+  try
+    for i := 0 to GridGroup.Header.Columns.Count - 1 do
+      TTyGridColumn(GridGroup.Header.Columns.Items[i]).GroupDirection := dir;
+    if ChkGrpByAmount.Checked then
+      GridGroup.GroupSortColumn := cgAmount
+    else
+      GridGroup.GroupSortColumn := -1;
+  finally
+    GridGroup.EndUpdate;
+  end;
+  if ChkGrpByAmount.Checked then SetGroupEvent(rsGroupByAmount)
+  else SetGroupEvent(rsGroupByKey);
+end;
+
+{ 日期列按天、按月还是按年分组。正按日期分组时立即重新分组。 }
+procedure TMainForm.CbGrpDatesChange(Sender: TObject);
+const
+  cIntervals: array[0..2] of TTyGridGroupInterval = (giDay, giMonth, giYear);
+var
+  c: TTyGridColumn;
+  nm: string;
+begin
+  if csLoading in ComponentState then Exit;
+  c := TTyGridColumn(GridGroup.Header.Columns.Items[cgDate]);
+  c.GroupInterval := cIntervals[EnsureRange(CbGrpDates.ItemIndex, 0, 2)];
+  nm := CbGrpDates.Items[CbGrpDates.ItemIndex];
+  if c.GroupIndex >= 0 then SetGroupEvent(Format(rsGroupDatesFmt, [nm]))
+  else SetGroupEvent(Format(rsGroupDatesIdleFmt, [nm]));
+end;
+
+{ 导出的 CSV 写在程序旁边。ExportGroupRows 开着时分组行、组尾行也各占一行
+  (折叠的组只有它的分组行),关掉再导一次比比行数。 }
+procedure TMainForm.BtnGrpCsvClick(Sender: TObject);
+var
+  fn: string;
+  sl: TStringList;
+begin
+  fn := ExtractFilePath(ParamStr(0)) + 'grid-groups.csv';
+  GridGroup.SaveToCSVFile(fn);
+  sl := TStringList.Create;
+  try
+    sl.Text := GridGroup.SaveToCSVText;
+    SetGroupEvent(Format(rsGroupCsvFmt, [sl.Count, ExtractFileName(fn),
+      BoolToStr(GridGroup.ExportGroupRows, True)]));
+  finally
+    sl.Free;
+  end;
 end;
 
 procedure TMainForm.GridGroupExpanded(Sender: TObject; AGroupIndex: Integer);

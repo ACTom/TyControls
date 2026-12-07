@@ -208,8 +208,8 @@ msgid "Tree column"
 msgstr "树形列"
 
 #: tmainform.lbltreehint.caption
-msgid "The levels come from OnGetNodeLevel, the grid holds no tree · click a header to sort: every row stays under its parent · type in the filter row: a match keeps its ancestors · Alt+Right / Alt+Left expand and collapse the node under the cursor, a double-click toggles it · the switches only write --grid-tree-* tokens into the grid's StyleOverride (the line below shows them)"
-msgstr "层级由 OnGetNodeLevel 回答,表格自己不持有树 · 点列头排序:每一行都留在它的父行下面 · 在筛选行里输入:匹配的行连同它的祖先一起留下 · Alt+→ / Alt+← 展开、折叠光标所在的节点,双击也能切换 · 这几个开关只是把 --grid-tree-* 令牌写进表格的 StyleOverride(下面一行就是写进去的内容)"
+msgid "The levels come from OnGetNodeLevel, the grid holds no tree · TreeSubtotals adds up the shops on the rows above · click a header to sort: every row stays under its parent · type in the filter row: a match keeps its ancestors · Alt+Right / Alt+Left expand and collapse the node under the cursor, a double-click toggles it · the switches only write --grid-tree-* tokens into StyleOverride (shown below)"
+msgstr "层级由 OnGetNodeLevel 回答,表格自己不持有树 · TreeSubtotals 把门店的数加到上面几级 · 点列头排序:每一行都留在它的父行下面 · 在筛选行里输入:匹配的行连同它的祖先一起留下 · Alt+→ / Alt+← 展开、折叠光标所在的节点,双击也能切换 · 这几个开关只是把 --grid-tree-* 令牌写进表格的 StyleOverride(下面一行就是写进去的内容)"
 
 #: tmainform.lbltreelines.caption
 msgid "Tree lines:"
@@ -293,8 +293,8 @@ msgid "Grouping"
 msgstr "分组"
 
 #: tmainform.lblgrouphint.caption
-msgid "Region is grouped in the form (GroupIndex = 0 on its column) · drag a header into the band above the headers to group by it; drag a chip to reorder, out to ungroup, click it to flip · right-click a header for the menu · Up/Down stop on group rows, Enter folds one · \"Unit price\" is gagCustom: OnAggregate weighs it by quantity"
-msgstr "「大区」的分组写在窗体里(那一列 GroupIndex = 0) · 把列头拖进列头上方那条带里就按它分组;拖动标签调层级、拖出去取消、点一下切换升降序 · 右键列头有分组菜单 · ↑/↓ 会停在分组行上,Enter 折叠或展开 · 「单价」是 gagCustom:OnAggregate 按数量加权"
+msgid "Region is grouped in the form (GroupIndex = 0 on its column) · drag a header into the band above the headers to group by it; drag a chip to reorder, out to ungroup, click it to flip · right-click a header for the menu · Up/Down stop on group rows, Enter folds one · \"Unit price\" is gagCustom: OnAggregate weighs it by quantity · \"Product\" groups by its first letter (GroupInterval)"
+msgstr "「大区」的分组写在窗体里(那一列 GroupIndex = 0) · 把列头拖进列头上方那条带里就按它分组;拖动标签调层级、拖出去取消、点一下切换升降序 · 右键列头有分组菜单 · ↑/↓ 会停在分组行上,Enter 折叠或展开 · 「单价」是 gagCustom:OnAggregate 按数量加权 · 「产品」按首字母分组(GroupInterval)"
 
 #: tmainform.btngrpregion.caption
 msgid "By region"
@@ -305,8 +305,8 @@ msgid "Region + rep"
 msgstr "大区 + 销售"
 
 #: tmainform.btngrpmonth.caption
-msgid "By month"
-msgstr "按月"
+msgid "By date"
+msgstr "按日期"
 
 #: tmainform.btngrpnone.caption
 msgid "Ungroup"
@@ -441,6 +441,7 @@ msgid "Unhide all"
 msgstr "全部取消隐藏"
 
 #: tmainform.btnexportcsv.caption
+#: tmainform.btngrpcsv.caption
 msgid "Export CSV"
 msgstr "导出 CSV"
 
@@ -837,8 +838,8 @@ msgid "Tree from IDs"
 msgstr "按编号建树"
 
 #: tmainform.lblidshint.caption
-msgid "TreeKeyColumn = \"ID\" and TreeParentColumn = \"Parent ID\" (set in the form) build the tree from rows stored in any order · TreeExpandedLevels = 2 starts the departments collapsed · type another ID into \"Parent ID\" and the row moves · \"Group by site\": while grouped the tree column is a plain column; ungroup and the nodes are as they were"
-msgstr "TreeKeyColumn =「编号」、TreeParentColumn =「上级编号」(窗体里设)把乱序存放的行建成树 · TreeExpandedLevels = 2:部门一开始折起来 · 在「上级编号」里改成别的编号,这一行就挪过去 · 「按地点分组」:分组期间树形列是普通列,取消分组后节点照原样"
+msgid "TreeKeyColumn = \"ID\" and TreeParentColumn = \"Parent ID\" (set in the form) build the tree from rows in any order · TreeExpandedLevels = 2 starts the departments collapsed · type another ID into \"Parent ID\" and the row moves · \"Group by site\": the tree column is plain until ungrouped · icons: TreeImages + OnGetNodeImage · ticking a box ticks its subtree"
+msgstr "TreeKeyColumn =「编号」、TreeParentColumn =「上级编号」(窗体里设)把乱序存放的行建成树 · TreeExpandedLevels = 2:部门一开始折起来 · 在「上级编号」里改成别的编号,这一行就挪过去 · 「按地点分组」:分组期间树形列是普通列,取消分组后节点照原样 · 图标:TreeImages + OnGetNodeImage · 勾一个框,它下面的跟着变,上级显示半选"
 
 #: tmainform.lblidslines.caption
 msgid "TreeLines:"
@@ -891,6 +892,30 @@ msgstr "负责人"
 #: tmainform.gridids.header.columns.budgetk
 msgid "Budget (k)"
 msgstr "预算(千)"
+
+#: tmainform.lbltreesub.caption
+msgid "TreeSubtotals:"
+msgstr "TreeSubtotals:"
+
+#: tmainform.chkidschecks.caption
+msgid "TreeCheckBoxes"
+msgstr "TreeCheckBoxes"
+
+#: tmainform.chkgrpsticky.caption
+msgid "Pin group rows"
+msgstr "分组行吸顶"
+
+#: tmainform.chkgrpbyamount.caption
+msgid "Groups by Amount, largest first"
+msgstr "组按金额排,大的在前"
+
+#: tmainform.lblgrpdates.caption
+msgid "Date column:"
+msgstr "日期列:"
+
+#: tmainform.chkgrpexport.caption
+msgid "Group rows in copies and CSV"
+msgstr "复制和 CSV 带上分组行"
 
 # --- code resourcestrings (msgid=Pascal source) ---
 
@@ -1920,10 +1945,6 @@ msgstr "已按大区分组 —— GroupByColumns([大区])"
 msgid "Grouped by region, then by rep — each level has its own subtotals (and footers)"
 msgstr "先按大区、再按销售分组 —— 每一级都有自己的小计(和组尾)"
 
-#: umain.rsgroupedbymonth
-msgid "Grouped by month — the date column is grouped by the key OnGetGroupKey returns (yyyy-mm), not by the day"
-msgstr "已按月分组 —— 日期列按 OnGetGroupKey 返回的键(yyyy-mm)分组，不是按天"
-
 #: umain.rsungroupednote
 msgid "Not grouped — the footer band at the bottom still totals every row"
 msgstr "未分组 —— 底部的汇总带照样合计所有行"
@@ -2129,3 +2150,51 @@ msgstr "销售"
 #: umain.rsorgvisual
 msgid "Visual design"
 msgstr "视觉设计"
+
+#: umain.rsidscheckedfmt
+#, object-pascal-format
+msgid "OnNodeChecked: %s · %d teams ticked, %d staff in them"
+msgstr "OnNodeChecked:%s · 勾上了 %d 个团队,共 %d 人"
+
+#: umain.rsidschecksfmt
+#, object-pascal-format
+msgid "TreeCheckBoxes = %s — the ticks stay while the boxes are hidden"
+msgstr "TreeCheckBoxes = %s —— 勾选框藏起来时,勾选状态还在"
+
+#: umain.rstreesubfmt
+#, object-pascal-format
+msgid "TreeSubtotals = %s — the rows above the shops have no numbers of their own: Staff, Orders and Revenue are gagSum, Avg order and Opened gagCustom (OnAggregate)"
+msgstr "TreeSubtotals = %s —— 门店以上几级没有自己的数:人数、订单、营收是 gagSum,均单价和开业是 gagCustom(OnAggregate)"
+
+#: umain.rsgroupedbydatefmt
+#, object-pascal-format
+msgid "Grouped by date — GroupInterval = %s on the Date column, no OnGetGroupKey needed"
+msgstr "已按日期分组 —— 日期列的 GroupInterval = %s,不用写 OnGetGroupKey"
+
+#: umain.rsgroupdatesfmt
+#, object-pascal-format
+msgid "GroupInterval = %s on the Date column — it regroups at once"
+msgstr "日期列的 GroupInterval = %s —— 立即重新分组"
+
+#: umain.rsgroupdatesidlefmt
+#, object-pascal-format
+msgid "GroupInterval = %s on the Date column — press \"By date\" or drag Date into the band"
+msgstr "日期列的 GroupInterval = %s —— 点「按日期」或把「日期」拖进分组带"
+
+#: umain.rsgroupoptfmt
+#, object-pascal-format
+msgid "StickyGroupRows = %s · ExportGroupRows = %s"
+msgstr "StickyGroupRows = %s · ExportGroupRows = %s"
+
+#: umain.rsgroupbyamount
+msgid "GroupSortColumn = Amount, GroupDirection = sdDescending: the largest Amount subtotal first · click a chip to flip"
+msgstr "GroupSortColumn = 金额、GroupDirection = sdDescending:金额小计大的在前 · 点标签可以反过来"
+
+#: umain.rsgroupbykey
+msgid "GroupSortColumn = -1: the groups follow their keys again"
+msgstr "GroupSortColumn = -1:组又按键排了"
+
+#: umain.rsgroupcsvfmt
+#, object-pascal-format
+msgid "Wrote %d lines to %s next to the program (ExportGroupRows = %s)"
+msgstr "写了 %d 行到程序旁边的 %s(ExportGroupRows = %s)"
