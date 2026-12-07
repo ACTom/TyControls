@@ -36,6 +36,7 @@ type
   protected
     procedure Paint; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     constructor CreateNew(AOwner: TComponent; Num: Integer = 0); reintroduce;
     { Re-parent AControl into this popup (fills it, alClient), remembering its original
@@ -121,6 +122,10 @@ begin
   FOrigAlign := AControl.Align;
   FOrigBounds := AControl.BoundsRect;
   FOrigVisible := AControl.Visible;
+  { #381: both ends watched while the control is borrowed, so one freed meanwhile is let go of
+    (Notification) instead of being handed the control, or handed back. }
+  AControl.FreeNotification(Self);
+  if FOrigParent <> nil then FOrigParent.FreeNotification(Self);
   { #380: taken in and made to fill this popup in one layout pass of its own. The parent it
     leaves sees one change, the leaving (Parent goes first), so it lays out once as it is. }
   held := HoldLayout(Self);
@@ -142,7 +147,12 @@ begin
   if FContent = nil then Exit;
   c := FContent;
   FContent := nil;                 // clear first (SetParent can re-enter via alignment)
+  { #381: nil if the parent was freed meanwhile -- the control is then left unparented. The
+    watches are not taken off: this is a form, and a form keeps free-notification links of its
+    own to controls on it (ActiveControl, DefaultControl...) that RemoveFreeNotification would
+    cut too. One left over is harmless: Notification acts only on what is borrowed now. }
   home := FOrigParent;
+  FOrigParent := nil;
   held := HoldLayout(home);
   try
     { #380: hidden FIRST, and its own visibility given back LAST. Moved back while it still
@@ -190,6 +200,18 @@ begin
   ReleaseContent;
   if Visible then Hide;
   if Assigned(FOnPopupClose) then FOnPopupClose(Self);
+end;
+
+procedure TTyPopupSurface.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if Operation <> opRemove then Exit;
+  { #381: an end of the borrowing freed while the control is borrowed. The control itself:
+    there is nothing left to hand back. Its parent: the control is left unparented when it goes
+    back -- what LCL leaves of a freed control's children (it never frees them; their owner
+    does). }
+  if AComponent = FContent then FContent := nil;
+  if AComponent = FOrigParent then FOrigParent := nil;
 end;
 
 procedure TTyPopupSurface.KeyDown(var Key: Word; Shift: TShiftState);

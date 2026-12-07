@@ -632,7 +632,8 @@ type
     procedure AddObserver(AObserver: TComponent);
     procedure RemoveObserver(AObserver: TComponent);
     { #296. ITyComponentReferrer: True when this popover holds AComponent -- as its Target,
-      Content or Controller, or as a registered observer. }
+      Content or Controller, as a registered observer, or (#381) as the parent of the content
+      it has borrowed. }
     function RefersTo(AComponent: TComponent): Boolean;
     { One line's height in device px at APPI in the TITLE's resolved font, from the stable
       reference glyph 'Ag' (so an empty title still measures a whole line). }
@@ -1453,6 +1454,7 @@ begin
   Result := (AComponent <> nil)
     and ((AComponent = FTarget) or (AComponent = FContent) or (AComponent = FController)
          or (AComponent = FShownFor)
+         or (FAdopted and (AComponent = FOrigParent))   // #381: the borrowed content's parent
          or ((FObservers <> nil) and (FObservers.IndexOf(AComponent) >= 0)));
 end;
 
@@ -1753,6 +1755,9 @@ begin
   FOrigBounds := FContent.BoundsRect;
   FOrigVisible := FContent.Visible;
   FAdopted := True;
+  // #381: watched while the content is away from it, so a parent freed in the meantime is let
+  // go of (Notification) instead of being handed the content back.
+  if FOrigParent <> nil then FOrigParent.FreeNotification(Self);
   held := HoldLayout(FOrigParent);
   try
     FContent.Align := alNone;   // the frame's content rect places it, not an align rule
@@ -1772,9 +1777,14 @@ var
 begin
   if not FAdopted then Exit;
   FAdopted := False;   // clear FIRST: SetParent can re-enter through alignment
+  { #381: nil if the parent was freed meanwhile (Notification): the content is then left
+    unparented. No longer watched -- unless this popover still refers to it otherwise (its
+    Target, an observer...), or it to this popover. }
+  home := FOrigParent;
+  FOrigParent := nil;
+  TyDropFreeNotificationLink(Self, home);
   c := FContent;
   if c = nil then Exit;
-  home := FOrigParent;
   held := HoldLayout(home);
   try
     { #380: hidden FIRST, and its own visibility given back LAST. Moved back while it still
@@ -2527,6 +2537,11 @@ begin
   if Operation <> opRemove then Exit;
   if FObservers <> nil then FObservers.Remove(AComponent);   // #296: an observer going away
   if AComponent = FShownFor then FShownFor := nil;
+  { #381: the borrowed content's own parent, freed while the popup has the content. It is let
+    go of, and the content is left unparented when it goes back: what LCL leaves of a freed
+    control's children (it never frees them; their owner does). On its own, not in the chain
+    below: the parent can be the Target as well. }
+  if AComponent = FOrigParent then FOrigParent := nil;
   if AComponent = FController then
     FController := nil          // fall back to TyDefaultController rather than dangle
   else if AComponent = FTarget then

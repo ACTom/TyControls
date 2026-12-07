@@ -4,7 +4,8 @@ interface
 uses
   Classes, SysUtils, Types, Controls, Forms, fpcunit, testregistry,
   tyControls.PopupSurface,
-  test.adoptwatch;   // #380: the watched content and the form that counts its layout passes
+  test.adoptwatch,     // #380: the watched content and the form that counts its layout passes
+  test.danglingrefs;   // #381: BeginPoison / EndPoison
 
 type
   TPopupSurfaceTest = class(TTestCase)
@@ -22,6 +23,8 @@ type
     procedure TestReleaseNeverShowsHiddenContentOnItsForm;
     procedure TestReleaseShowsContentOnlyWhereItBelongs;
     procedure TestAdoptLaysThePopupOutOnce;
+    procedure TestCloseAfterTheParentIsFreedLeavesItUnparented;
+    procedure TestFreeingTheBorrowedControlLetsGoOfIt;
   end;
 
 implementation
@@ -172,6 +175,70 @@ begin
     S.ReleaseContent;
     AssertSame('back home on release', TWinControl(F), W.Parent);
     AssertTrue('aligned as it was', W.Align = alTop);
+  finally
+    S.Free;
+    F.Free;
+  end;
+end;
+
+procedure TPopupSurfaceAdoptTest.TestCloseAfterTheParentIsFreedLeavesItUnparented;
+var
+  S: TTyPopupSurface;
+  F: TForm;
+  host, W: TWinControl;
+begin
+  // #381. The borrowed control's own parent is freed while the popup has the control.
+  // Closing used to hand it back to the freed parent. It is let go of instead, and the control
+  // is left unparented -- what LCL leaves of a freed control's children (it never frees them;
+  // their owner does) -- with its own bounds and visibility given back.
+  F := TForm.CreateNew(nil);
+  S := TTyPopupSurface.CreateNew(nil);
+  try
+    host := TWinControl.Create(nil);   // owned by nobody, so the test can free it
+    host.Parent := F;
+    W := TWinControl.Create(F);        // owned by the form: it outlives its parent
+    W.Parent := host;
+    W.BoundsRect := HomeRect;
+    S.AdoptContent(W);
+    BeginPoison;   // a hand-back to the freed parent faults every time
+    try
+      host.Free;
+      S.ClosePopup;
+    finally
+      EndPoison;
+    end;
+    AssertNull('left unparented', W.Parent);
+    AssertTrue('at its own bounds', EqualRect(HomeRect, W.BoundsRect));
+    AssertTrue('and showing, as it was', W.Visible);
+  finally
+    S.Free;
+    F.Free;
+  end;
+end;
+
+procedure TPopupSurfaceAdoptTest.TestFreeingTheBorrowedControlLetsGoOfIt;
+var
+  S: TTyPopupSurface;
+  F: TForm;
+  W: TWinControl;
+begin
+  // #381's other half here: the surface watched neither end. The borrowed control itself is
+  // freed while the popup has it (a ribbon page deleted while it is flown out); closing the
+  // popup used to hand the freed control back.
+  F := TForm.CreateNew(nil);
+  S := TTyPopupSurface.CreateNew(nil);
+  try
+    W := TWinControl.Create(F);
+    W.Parent := F;
+    S.AdoptContent(W);
+    BeginPoison;
+    try
+      W.Free;
+      S.ClosePopup;
+    finally
+      EndPoison;
+    end;
+    AssertEquals('nothing left in the popup', 0, S.ControlCount);
   finally
     S.Free;
     F.Free;
