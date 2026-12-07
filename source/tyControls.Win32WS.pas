@@ -105,7 +105,8 @@ implementation
 uses
   Windows,
   SysUtils,          // Win32MajorVersion / Win32MinorVersion (RTL globals) for the Vista/Win7 check
-  Types,             // listed AFTER Windows so Types.Rect/Point (functions) shadow Windows' TYPES
+  Math,              // Max / Min: the maximized client within the work area (#327)
+  Types,            // listed AFTER Windows so Types.Rect/Point (functions) shadow Windows' TYPES
   tyControls.Form;   // TyResolveNcHit (pure hit-test composer) — implementation-section cycle, legal
 
 type
@@ -229,7 +230,8 @@ var
   maxed: Boolean;
   savedTop: LongInt;   // WM_NCCALCSIZE: the flush-title-bar top to restore after DefWindowProc insets
   wa: TRect;           // WM_NCCALCSIZE: work area to pin the client to while maximized
-  mon: TMonitor;       // ..sourced from the monitor the window is on RIGHT NOW
+  mon: TMonitor;       // ..sourced from the monitor the window is going to
+  seen: TRect;         // WM_NCCALCSIZE: the part of a maximized window that is seen
 begin
   st := FindState(Wnd);
   if st = nil then
@@ -252,24 +254,41 @@ begin
         if not maxed then maxed := IsZoomed(Wnd);   // native maximize / Aero-Snap
         if maxed then
         begin
-          // Maximized: pin the client to the monitor WORK AREA (LCL-sourced) so it can never
+          // Maximized: pin the client within the monitor WORK AREA (LCL-sourced) so it can never
           // overhang under the taskbar. Robust for BOTH maximize paths. A maximized window shows
           // no sizing band, so there is no edge strip to reason about here. (Empty work area ->
           // leave client = window: a safe fallback, since the engine already sized to the work area.)
           //
-          // Take the work area of the monitor the window is on RIGHT NOW, not the one cached at the
+          // Take the work area of the monitor the window is GOING to, not the one cached at the
           // last TyWin32ApplyNcResize: the window may have been dragged to another monitor since
           // (a plain move refreshes nothing), and a NATIVE maximize — which Aero Snap now performs —
           // sends this message BEFORE the WM_SIZE that would refresh the cache. Pinning to the wrong
           // monitor's work area would put the client somewhere else entirely.
-          mon := Screen.MonitorFromWindow(Wnd);
+          // That monitor is the proposed rect's, rgrc[0]: this message comes inside SetWindowPos,
+          // before the window has moved, so the window's own monitor is still the old one when a
+          // maximized window is sent to another (Win+Shift+Arrow).
+          mon := Screen.MonitorFromRect(Rect(ncp^.rgrc[0].Left, ncp^.rgrc[0].Top,
+            ncp^.rgrc[0].Right, ncp^.rgrc[0].Bottom), mdNearest);
           if mon <> nil then wa := mon.WorkareaRect else wa := st^.WorkArea;
           if (wa.Right > wa.Left) and (wa.Bottom > wa.Top) then
           begin
-            ncp^.rgrc[0].Left   := wa.Left;
-            ncp^.rgrc[0].Top    := wa.Top;
-            ncp^.rgrc[0].Right  := wa.Right;
-            ncp^.rgrc[0].Bottom := wa.Bottom;
+            { #327: the client is the part of the window that is SEEN -- the window within the
+              work area -- not the whole work area. They differ where a maximum size
+              (Constraints.MaxWidth / MaxHeight) keeps the window smaller: a 600 x 400 window
+              read ClientWidth 1920 and laid its content out beyond itself. A window maximized to
+              the whole work area sees all of it, as before (the system's maximize hangs the
+              window's invisible frame off the work area; the engine's puts the window on it). }
+            seen := Rect(ncp^.rgrc[0].Left, ncp^.rgrc[0].Top, ncp^.rgrc[0].Right, ncp^.rgrc[0].Bottom);
+            seen.Left := Max(seen.Left, wa.Left);
+            seen.Top := Max(seen.Top, wa.Top);
+            seen.Right := Min(seen.Right, wa.Right);
+            seen.Bottom := Min(seen.Bottom, wa.Bottom);
+            if (seen.Right <= seen.Left) or (seen.Bottom <= seen.Top) then
+              seen := wa;   // nothing of it on the work area (degenerate): the work area, as before
+            ncp^.rgrc[0].Left   := seen.Left;
+            ncp^.rgrc[0].Top    := seen.Top;
+            ncp^.rgrc[0].Right  := seen.Right;
+            ncp^.rgrc[0].Bottom := seen.Bottom;
           end;
           Result := 0;
           Exit;
