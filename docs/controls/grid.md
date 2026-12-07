@@ -61,6 +61,7 @@ end;
 | `TreeFilterMode` | 有树形列时筛选显示哪些行,默认 `tfmWithAncestors`(连同祖先)。见下面《树形列》 |
 | `TreeLines` / `TreeExpander` / `ShowTreeButtons` / `ShowTreeRoot` | 树形列的连线、展开符号、要不要展开符号、根层要不要展开符号。都是 `--grid-tree-*` 令牌的视图,窗体里只存 `StyleOverride`。见下面《树线和展开符号》 |
 | `TreeKeyColumn` / `TreeParentColumn` | 编号列和父编号列(默认 -1)。两个都设了,表格按它们建树,行可以是任意顺序。见下面《编号列和父编号列》 |
+| `TreeExpandedLevels` | 树一开始展开几层(默认 -1,全部展开;0 = 全部折叠)。见下面《展开和折叠》 |
 | `ShowFilterButtons` | 列头上显示筛选漏斗,点开是带搜索框与逐值计数的下拉 |
 | `MinEditorWidth` | 编辑器的最小宽度(逻辑像素)。0 = 完全跟着格走。设大于 0 后,窄列上的编辑器会向右加宽到这个宽度 —— 加宽的是**编辑器**,列宽一点没动,也不会越过网格右缘 |
 | `SelectionMode` | `gsmCell`(默认)/ `gsmRow` / `gsmColumn` |
@@ -525,6 +526,7 @@ Grid.TreeParentColumn := 2;     // 父编号
 | `ShowTreeButtons` | `Boolean` | `True` | 画不画展开符号 |
 | `ShowTreeRoot` | `Boolean` | `True` | 根层画不画展开符号、占不占缩进 |
 | `TreeKeyColumn` / `TreeParentColumn` | `Integer` | `-1` | 编号列和父编号列。两个都设了就按它们建树,见上面《编号列和父编号列》 |
+| `TreeExpandedLevels` | `Integer` | `-1` | 开头展开几层:层级小于它的节点一开始展开,其余一开始折叠。0 = 全部折叠,-1 = 全部展开。见下面《展开和折叠》 |
 | `OnGetNodeLevel` | `(Sender: TObject; ARow: Integer; var ALevel: Integer)` | | 这一行的层级 |
 | `OnGetHasChildren` | `(Sender: TObject; ARow: Integer; var AHas: Boolean)` | | 这一行有没有孩子。可以不接 |
 | `OnNodeExpanding` / `OnNodeCollapsing` | `(Sender: TObject; ARow: Integer; var AAllow: Boolean)` | | 节点要展开 / 折叠了。`AAllow := False` 不让 |
@@ -558,6 +560,15 @@ Grid.TreeParentColumn := 2;     // 父编号
 - 一次调用改好几个节点时(`ExpandNodesToLevel`、`CollapseAllNodes`、`ARecursive`),被拒的节点不变,其余照做。
   `…ed` 事件在整次调用的显示顺序排好之后才发。
 - 折叠状态记在节点自己那一行上:`InsertRow`、`DeleteRow`、`MoveRow`、物理排序、撤销、重做之后还在原来那个节点上。
+- `TreeExpandedLevels` 定节点一开始的样子:设成 N,层级小于 N 的节点展开,N 级和更深的折叠(没有孩子的行没有这个状态;
+  `--grid-tree-root: 0` 时根照旧永远展开)。0 = 全部折叠,-1(默认)= 全部展开。
+  - 用户或代码展开、折叠过的节点(点、按键、双击、`ToggleNode`、`ExpandNode`、`CollapseAllNodes`……,
+    要的就是它现在的样子也算)从此保持给它的样子;没人动过的节点一直按自己的层级来,
+    所以后来插入的行、后来才有了孩子的行、层级改了的行,都按层级定。
+  - 从头再来(每个节点都按层级)的时候:载入窗体、第一次设 `TreeColumn`、设 `TreeKeyColumn` / `TreeParentColumn`、
+    设 `TreeExpandedLevels` 本身、行重新装进来(`RowCount` 从 0 起、`Clear`、导入 CSV)。树换到另一列不算。
+  - 这是一开始的状态,不是一次折叠:不发 `OnNodeCollapsing` / `OnNodeCollapsed`,也不进撤销。
+  - 运行时把它设回 -1,所有节点马上展开。
 - 代码把光标放到折叠的节点下面(`Row := …`)时,表格从外到内展开它上面折叠的节点,照常发事件;被拒的话这一行就还藏着。
   被筛掉的行不会因此显示出来。
 - 展开符号和树线按整个格子排,和文字一样。格子被冻结列遮住一部分时,只画露出来的部分,点被遮住的那部分什么也点不到。
@@ -625,6 +636,7 @@ end;
 ```
 
 第一层放好后调一次 `Grid.CollapseAllNodes`:表格里的节点默认是展开的,还没加载的节点要先折起来。
+也可以一开始就设 `TreeExpandedLevels := 0`,之后插进来的行同样按层级折着。
 `Objects` 不归表格管,`TNodeInfo` 由宿主释放。
 
 ### 排序和筛选

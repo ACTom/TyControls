@@ -40,6 +40,7 @@ type
     FCtl: TTyStyleController;
     FG: TTree2Grid;
     FLevels: array of Integer;
+    FEvents: Integer;             { #352: OnNodeCollapsed calls }
     procedure LevelFromCell(Sender: TObject; ARow: Integer; var ALevel: Integer);
     procedure LevelFromArray(Sender: TObject; ARow: Integer; var ALevel: Integer);
     function  RedIn(ABmp: TBGRABitmap): Integer;
@@ -53,6 +54,10 @@ type
     function  Parents: string;
     function  Levels: string;
     procedure KeyText(Sender: TObject; ACol, ARow: Integer; var AText: string);
+    { #352 }
+    procedure CountCollapsed(Sender: TObject; ARow: Integer);
+    function  CollapsedRows: string;
+    procedure MakeFourLevels(AN: Integer);
     { A grid of ALevels.Length rows: column 0 says 'n<row>', column 1 holds the level, the
       tree is drawn in column 0 and its levels are read from column 1. }
     function  MakeTree(const ALevels: array of Integer): TTree2Grid;
@@ -102,6 +107,16 @@ type
     procedure TestAHundredThousandRowsInRandomOrderBuildFast;
     procedure TestTheKeysAreTheCellsTextAsTheHostGivesIt;
     procedure TestSettingTheKeyColumnsOnAShownTreeReordersIt;
+    { T4: nodes that start collapsed (#352, the tree half) }
+    procedure TestExpandedLevelsDecideTheStartOfALevelTree;
+    procedure TestExpandedLevelsDecideTheStartOfAKeyTree;
+    procedure TestRowsAddedLaterFollowTheirLevel;
+    procedure TestTogglesStayWithTheirNodesThroughASort;
+    procedure TestRowsLoadedAgainStartOver;
+    procedure TestExpandedLevelsStreamAndApplyAfterTheLoad;
+    procedure TestSettingTheLevelsOnAShownTreeAppliesThem;
+    procedure TestANodeCodeDecidedKeepsItsState;
+    procedure TestTheQuestionsThatCountTheCollapsedAskTheStartFirst;
   end;
 
 implementation
@@ -1284,6 +1299,319 @@ begin
   WriteLn(Format('[#348] key tree build: 100000 rows %d ms, 50000 rows %d ms', [t100, t50]));
   AssertTrue(Format('100000 rows in %d ms', [t100]), t100 < 1000);
   AssertTrue(Format('roughly linear: %d ms against %d ms', [t100, t50]), t100 <= 5 * t50 + 100);
+end;
+
+{ ---- T4 (#352) ---- }
+
+const
+  { 0 A, 1 A1, 2 A1a, 3 A1a1, 4 A1a2, 5 A1b, 6 A2, 7 A2a, 8 B, 9 B1: nodes with children are
+    0 and 8 (level 0), 1 and 6 (level 1) and 2 (level 2); the level 3 rows are leaves }
+  FOURLV: array[0..9] of Integer = (0, 1, 2, 3, 3, 2, 1, 2, 0, 1);
+  FOURKEY: array[0..9] of string = ('A', 'A1', 'A1a', 'A1a1', 'A1a2', 'A1b', 'A2', 'A2a', 'B', 'B1');
+  FOURPAR: array[0..9] of string = ('', 'A', 'A1', 'A1a', 'A1a', 'A1', 'A', 'A2', '', 'B');
+
+procedure TTyGridTree2Test.CountCollapsed(Sender: TObject; ARow: Integer);
+begin
+  Inc(FEvents);
+end;
+
+function TTyGridTree2Test.CollapsedRows: string;
+var r: Integer;
+begin
+  Result := '';
+  for r := 0 to FG.RowCount - 1 do
+    if FG.NodeCollapsed(r) then
+    begin
+      if Result <> '' then Result := Result + ',';
+      Result := Result + IntToStr(r);
+    end;
+end;
+
+{ the four-level tree in data order with its levels in column 1, TreeExpandedLevels set to
+  AN before the tree column (as a form file sets it) }
+procedure TTyGridTree2Test.MakeFourLevels(AN: Integer);
+var
+  i: Integer;
+  c: TTyColumn;
+begin
+  FG := TTree2Grid.Create(FForm);
+  FG.Parent := FForm;
+  FG.Controller := FCtl;
+  FG.Font.PixelsPerInch := 96;
+  FG.SetBounds(0, 0, 400, 300);
+  for i := 0 to 4 do
+  begin
+    c := FG.Header.Columns.Add as TTyColumn;
+    c.Width := 70;
+  end;
+  FG.Header.Options := FG.Header.Options - [hoVisible];
+  FG.DefaultRowHeight := 20;
+  FG.TreeExpandedLevels := AN;
+  FG.RowCount := Length(FOURLV);
+  for i := 0 to High(FOURLV) do
+  begin
+    FG.Cells[0, i] := FOURKEY[i];
+    FG.Cells[1, i] := IntToStr(FOURLV[i]);
+  end;
+  FG.OnGetNodeLevel := @LevelFromCell;
+  FG.OnNodeCollapsed := @CountCollapsed;
+  FG.TreeColumn := 0;
+end;
+
+{ Breaks when TreeExpandedLevels does not decide which nodes of a tree from OnGetNodeLevel
+  start collapsed (a node of level N or deeper, with children), or when the start state is
+  told as a collapse (no event: the nodes start so). }
+procedure TTyGridTree2Test.TestExpandedLevelsDecideTheStartOfALevelTree;
+const
+  WANT: array[-1..3] of string = ('', '0,1,2,6,8', '1,2,6', '2', '');
+  SHOWNROWS: array[-1..3] of string = ('0,1,2,3,4,5,6,7,8,9', '0,8', '0,1,6,8,9',
+    '0,1,2,5,6,7,8,9', '0,1,2,3,4,5,6,7,8,9');
+var
+  n: Integer;
+begin
+  for n := -1 to 3 do
+  begin
+    FEvents := 0;
+    MakeFourLevels(n);
+    AssertEquals(Format('N = %d: shown', [n]), SHOWNROWS[n], Shown);
+    AssertEquals(Format('N = %d: collapsed', [n]), WANT[n], CollapsedRows);
+    AssertEquals('no event for a start state', 0, FEvents);
+    FreeAndNil(FG);
+  end;
+end;
+
+{ Breaks when the start states are not worked out for a tree from key and parent columns,
+  whose rows are in any order. }
+procedure TTyGridTree2Test.TestExpandedLevelsDecideTheStartOfAKeyTree;
+const
+  { the four-level tree's rows backwards }
+  WANT: array[-1..3] of string = ('', '1,3,7,8,9', '3,7,8', '7', '');
+var
+  n, i: Integer;
+  keys, pars: array of string;
+begin
+  SetLength(keys, 10);
+  SetLength(pars, 10);
+  for i := 0 to 9 do
+  begin
+    keys[i] := FOURKEY[9 - i];
+    pars[i] := FOURPAR[9 - i];
+  end;
+  for n := -1 to 3 do
+  begin
+    MakeKeyTree(keys, pars);
+    FG.TreeExpandedLevels := n;
+    AssertEquals(Format('N = %d: collapsed', [n]), WANT[n], CollapsedRows);
+    FreeAndNil(FG);
+  end;
+  MakeKeyTree(keys, pars);
+  FG.TreeExpandedLevels := 1;
+  AssertEquals('B with B1, then A with A2 and A1 closed', '1,0,9,3,8', Shown);
+  FG.ToggleNode(3);                        { the user opens A2 }
+  AssertFalse(FG.NodeCollapsed(3));
+  FG.TreeParentColumn := -1;
+  FG.TreeParentColumn := 3;
+  AssertTrue('the parent column set again: the tree starts over', FG.NodeCollapsed(3));
+end;
+
+{ Breaks when a row added later starts as the rows there were (expanded) instead of as its
+  level says, or when the nodes the user opened are closed again when the tree is read again. }
+procedure TTyGridTree2Test.TestRowsAddedLaterFollowTheirLevel;
+begin
+  MakeFourLevels(2);
+  AssertEquals('precondition', '2', CollapsedRows);
+  FG.ToggleNode(2);                        { the user opens A1a }
+  FG.ToggleNode(8);                        { and closes B, which the rows go in front of }
+  { a level 3 node with a level 4 child, under A1a; and a level 1 node with a child, under A }
+  FG.InsertRows(5, 2);
+  FG.Cells[0, 5] := 'X'; FG.Cells[1, 5] := '3';
+  FG.Cells[0, 6] := 'X1'; FG.Cells[1, 6] := '4';
+  FG.InsertRows(10, 2);
+  FG.Cells[0, 10] := 'Y'; FG.Cells[1, 10] := '1';
+  FG.Cells[0, 11] := 'Y1'; FG.Cells[1, 11] := '2';
+  AssertTrue('X (level 3) starts collapsed', FG.NodeCollapsed(5));
+  AssertFalse('Y (level 1) starts expanded', FG.NodeCollapsed(10));
+  AssertFalse('A1a stays as the user left it', FG.NodeCollapsed(2));
+  AssertTrue('so does B, moved down', FG.NodeCollapsed(12));
+  AssertEquals('X1 is hidden, Y1 is not; B1 neither', '0,1,2,3,4,5,7,8,9,10,11,12', Shown);
+  { a leaf that gets a child starts as its level says as well: A1a2 (level 3) }
+  FG.InsertRow(5);
+  FG.Cells[0, 5] := 'A1a2x';
+  FG.Cells[1, 5] := '4';
+  AssertTrue('A1a2, a leaf until now', FG.NodeCollapsed(4));
+end;
+
+{ Breaks when a sort -- of the display or of the data -- puts a node's start state or the
+  user's toggle on another row. }
+procedure TTyGridTree2Test.TestTogglesStayWithTheirNodesThroughASort;
+var
+  r, n: Integer;
+begin
+  MakeFourLevels(1);
+  for r := 0 to 9 do
+  begin
+    FG.Cells[2, r] := IntToStr(100 - r);
+    FG.Cells[3, r] := IntToStr(100 - r);
+  end;
+  FG.ToggleNode(1);                        { the user opens A1 }
+  AssertEquals('precondition', '2,6', CollapsedRows);
+  FG.SortByColumn(2, sdAscending);
+  AssertEquals('a sort of the display moves nothing', '2,6', CollapsedRows);
+  FG.SortMode := gsmData;
+  FG.SortByColumn(3, sdAscending);
+  AssertTrue('precondition: the data moved', FG.Cells[0, 1] <> 'A1');
+  n := 0;
+  for r := 0 to FG.RowCount - 1 do
+  begin
+    if FG.NodeCollapsed(r) then Inc(n);
+    if (FG.Cells[0, r] = 'A1a') or (FG.Cells[0, r] = 'A2') then
+      AssertTrue(FG.Cells[0, r] + ' still collapsed', FG.NodeCollapsed(r));
+    if FG.Cells[0, r] = 'A1' then
+      AssertFalse('A1 still open, where it went', FG.NodeCollapsed(r));
+  end;
+  AssertEquals('no other node collapsed', 2, n);
+end;
+
+{ Breaks when rows loaded again (RowCount from 0, a CSV load) keep the states of the rows
+  that were there instead of starting as their levels say. }
+procedure TTyGridTree2Test.TestRowsLoadedAgainStartOver;
+var
+  i: Integer;
+  csv: string;
+begin
+  MakeFourLevels(1);
+  FG.ToggleNode(1);
+  FG.ToggleNode(2);
+  AssertEquals('precondition: the user''s', '6', CollapsedRows);
+  FG.RowCount := 0;
+  FG.RowCount := Length(FOURLV);
+  for i := 0 to High(FOURLV) do
+  begin
+    FG.Cells[0, i] := FOURKEY[i];
+    FG.Cells[1, i] := IntToStr(FOURLV[i]);
+  end;
+  AssertEquals('RowCount from 0: as the levels say', '1,2,6', CollapsedRows);
+  FG.ToggleNode(1);
+  csv := '';
+  for i := 0 to High(FOURLV) do
+    csv := csv + FOURKEY[i] + ',' + IntToStr(FOURLV[i]) + LineEnding;
+  FG.LoadFromCSVText(csv, ',', False, -1, 0, False, False);
+  AssertEquals('a CSV load: as the levels say', '1,2,6', CollapsedRows);
+end;
+
+{ Breaks when TreeExpandedLevels does not stream, or a form that sets it loads its tree
+  without the start states (they are worked out when the rows come, after the load). }
+procedure TTyGridTree2Test.TestExpandedLevelsStreamAndApplyAfterTheLoad;
+var
+  ms: TMemoryStream;
+  src, dst: TTreeHostForm;
+  txt: TStringStream;
+  i: Integer;
+  c: TTyColumn;
+begin
+  ms := TMemoryStream.Create;
+  txt := TStringStream.Create('');
+  src := TTreeHostForm.CreateNew(nil);
+  dst := TTreeHostForm.CreateNew(nil);
+  try
+    src.Name := 'TreeHost1';
+    src.Grid := TTyStringGrid.Create(src);
+    src.Grid.Name := 'Grid';
+    src.Grid.Parent := src;
+    AssertEquals(-1, src.Grid.TreeExpandedLevels);
+    ms.WriteComponent(src);
+    ms.Position := 0;
+    ObjectBinaryToText(ms, txt);
+    AssertEquals('the default is not written', 0, Pos('TreeExpandedLevels', txt.DataString));
+    src.Grid.TreeExpandedLevels := 1;
+    src.Grid.TreeColumn := 0;
+    ms.Clear;
+    ms.WriteComponent(src);
+    ms.Position := 0;
+    ms.ReadComponent(dst);
+    AssertEquals('round trip', 1, dst.Grid.TreeExpandedLevels);
+    { the host fills the grid after the load }
+    dst.Grid.Controller := FCtl;
+    for i := 0 to 1 do
+    begin
+      c := dst.Grid.Header.Columns.Add as TTyColumn;
+      c.Width := 80;
+    end;
+    dst.Grid.RowCount := Length(FOURLV);
+    for i := 0 to High(FOURLV) do
+    begin
+      dst.Grid.Cells[0, i] := FOURKEY[i];
+      dst.Grid.Cells[1, i] := IntToStr(FOURLV[i]);
+    end;
+    dst.Grid.OnGetNodeLevel := @LevelFromCell;
+    AssertEquals('as the levels say', 5, dst.Grid.DisplayRowCount);
+    AssertTrue(dst.Grid.NodeCollapsed(1));
+    AssertFalse(dst.Grid.NodeCollapsed(0));
+  finally
+    dst.Free;
+    src.Free;
+    txt.Free;
+    ms.Free;
+  end;
+end;
+
+{ Breaks when TreeExpandedLevels set on a tree that is shown does not apply to it, -1
+  included (everything expanded), or when it collapses a root that --grid-tree-root: 0 keeps
+  open. }
+procedure TTyGridTree2Test.TestSettingTheLevelsOnAShownTreeAppliesThem;
+begin
+  MakeFourLevels(-1);
+  AssertEquals('', CollapsedRows);
+  FG.TreeExpandedLevels := 2;
+  AssertEquals('2', CollapsedRows);
+  FG.ToggleNode(6);
+  FG.TreeExpandedLevels := 1;
+  AssertEquals('from scratch: the user''s toggle too', '1,2,6', CollapsedRows);
+  FG.TreeExpandedLevels := -1;
+  AssertEquals('-1: all expanded', '', CollapsedRows);
+  FG.ShowTreeRoot := False;
+  FG.TreeExpandedLevels := 0;
+  AssertEquals('the roots stay open under --grid-tree-root: 0', '1,2,6', CollapsedRows);
+  FG.ShowTreeRoot := True;
+  FG.TreeExpandedLevels := 1;
+  FG.ToggleNode(1);
+  AssertEquals('precondition', '2,6', CollapsedRows);
+  FG.TreeColumn := 1;
+  AssertEquals('the tree moved to another column: the same tree', '2,6', CollapsedRows);
+  FG.TreeColumn := -1;
+  FG.TreeColumn := 0;
+  AssertEquals('a tree again: it starts over', '1,2,6', CollapsedRows);
+end;
+
+{ Breaks when code that asks a node for the state it already has leaves it to
+  TreeExpandedLevels (SetNodeState settles it either way), or when a settled mark stays on its
+  row number while the rows before it go. }
+procedure TTyGridTree2Test.TestANodeCodeDecidedKeepsItsState;
+begin
+  MakeFourLevels(1);
+  FG.CollapseNode(6);                      { A2: collapsed already, by its level }
+  FG.ExpandNode(0);                        { A: expanded already }
+  FG.Cells[1, 6] := '0';                   { A2 a root now: its level would open it }
+  AssertTrue('A2 stays as code asked', FG.NodeCollapsed(6));
+  FG.Cells[1, 6] := '1';
+  FG.ToggleNode(6);                        { open A2 }
+  FG.DeleteRow(3);                         { a leaf in front of it goes }
+  AssertEquals('A2', FG.Cells[0, 5]);
+  AssertFalse('A2 still open on its new row', FG.NodeCollapsed(5));
+end;
+
+{ Breaks when RowCollapsedByTree or ExpandAllNodes trust the count of collapsed nodes before
+  the start states are worked out for the tree as it is now: a node that has just got
+  children starts collapsed, and the count still says none. }
+procedure TTyGridTree2Test.TestTheQuestionsThatCountTheCollapsedAskTheStartFirst;
+begin
+  MakeFourLevels(3);
+  AssertEquals('precondition: the level 3 nodes are leaves', '', CollapsedRows);
+  FG.Cells[1, 5] := '4';                   { A1b under A1a2 (level 3) }
+  AssertTrue('A1b is hidden under A1a2, which starts collapsed', FG.RowCollapsedByTree(5));
+  FG.Cells[1, 4] := '4';                   { A1a2 under A1a1 (level 3) now }
+  FG.ExpandAllNodes;
+  AssertFalse('A1a1 started collapsed, and ExpandAllNodes opened it', FG.NodeCollapsed(3));
 end;
 
 initialization

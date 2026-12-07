@@ -10573,6 +10573,7 @@ type
     property ShowTreeRoot;
     property TreeKeyColumn;
     property TreeParentColumn;
+    property TreeExpandedLevels;
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;

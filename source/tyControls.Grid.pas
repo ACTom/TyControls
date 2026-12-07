@@ -908,6 +908,8 @@ type
       its inverse. Both empty when the rows are in pre-order themselves (OnGetNodeLevel). }
     FTreePre:          array of Integer;
     FTreePrePos:       array of Integer;
+    { #352: counts the builds of the tree index }
+    FTreeIdxGen:       Cardinal;
     { 隔行底色。按**显示行号**取,不是数据行号 —— 否则排序筛选之后条纹会跟着
       数据行乱跳,看起来像随机涂色。 }
     FAlternateRows:    Boolean;
@@ -1719,6 +1721,9 @@ type
       the data order itself when the rows are in tree order (OnGetNodeLevel). }
     function  TreePreRow(APos: Integer): Integer;
     function  TreePrePos(ARow: Integer): Integer;
+    { #352. The tree comes into being or is made of other rows: the string grid works its
+      nodes' start states (TreeExpandedLevels) out again from scratch. Nothing in the base. }
+    procedure TreeStartOver; virtual;
     { #280. The indent slot a row's mark and own line sit in: its level, one less under
       --grid-tree-root: 0, where a root (-1) has neither mark nor slot. }
     function  TreeSlotLevel(ARow: Integer): Integer;
@@ -2716,6 +2721,14 @@ type
       and ShiftTreeFlags. }
     FTreeCollapsedRows: array of Boolean;
     FTreeCollapsedCount: Integer;
+    { #352: the nodes the user or code expanded or collapsed (SetNodeState), one flag per data
+      row, moved with it as FTreeCollapsedRows is (missing = not). The others start, and stay,
+      as TreeExpandedLevels says for their level, worked out again each time the tree index
+      is (ApplyTreeStart). }
+    FTreeSettled: array of Boolean;
+    FTreeExpandedLevels: Integer;
+    FTreeStartFor: Cardinal;      { the index build ApplyTreeStart last ran for, plus one }
+    FTreeStarting: Boolean;
     { set while a physical sort takes the order of every row, collapsed or not }
     FTreeOrderIgnoresCollapse: Boolean;
     { #280: what the tree lines need to know about the rows SHOWN, worked out once per build
@@ -2870,6 +2883,18 @@ type
     procedure SetTreeParentColumn(AValue: Integer);
     { #348: the key or the parent column changed -- the tree is read again and reordered }
     procedure TreeKeysChanged;
+    procedure SetTreeExpandedLevels(AValue: Integer);
+    { #352. The start state of every node nobody has expanded or collapsed: collapsed from
+      level TreeExpandedLevels down (never a root --grid-tree-root: 0 keeps open), expanded
+      above it. Once per build of the tree index, before the order is built and before a
+      node's state is asked; no event, no undo -- a node starts so. }
+    procedure ApplyTreeStart;
+    { a node's collapsed flag as it is stored, without ApplyTreeStart first }
+    function  TreeFlag(ARow: Integer): Boolean;
+    { #352: the user or code decided this node's state: TreeExpandedLevels leaves it alone }
+    procedure SettleTreeRow(ARow: Integer);
+    { #352: the settled marks move with their rows as the collapsed flags do }
+    procedure ShiftTreeSettled(AFrom, ADelta: Integer);
     function  AnyAncestorCollapsed(const AOpen: array of Integer;
       ALevel: Integer): Boolean;
     function  GetGroupCol: Integer;
@@ -3347,6 +3372,8 @@ type
     { #348: TreeKeyColumn and TreeParentColumn are both set; the texts are the cells' }
     function  TreeFromKeys: Boolean; override;
     function  TreeKeyText(ARow: Integer; AParent: Boolean): string; override;
+    { #352: every node starts again as TreeExpandedLevels says }
+    procedure TreeStartOver; override;
     procedure HandleAttrChanging(const AKey: string);
     function  SnapshotAttr(const AKey: string): TTyGridAttrSnapshot;
     procedure RestoreAttr(const AKey: string; const ASnap: TTyGridAttrSnapshot);
@@ -4132,6 +4159,16 @@ type
     property TreeKeyColumn: Integer read FTreeKeyColumn write SetTreeKeyColumn default -1;
     property TreeParentColumn: Integer read FTreeParentColumn write SetTreeParentColumn
       default -1;
+    { #352. How many levels start expanded: a node of this level or deeper starts collapsed,
+      one above it expanded; 0 = every node starts collapsed, -1 (the default) = all start
+      expanded. A node keeps that start until the user or code expands or collapses it (a
+      click, a key, ToggleNode, ExpandNode, ExpandAllNodes, ...): from then on it keeps what
+      it was given. The tree starts over -- every node as the levels say -- when the form
+      loads, when TreeColumn is first set, when TreeKeyColumn or TreeParentColumn or this
+      property is set, and when the rows are loaded again (RowCount from 0, Clear, a CSV
+      load); a row added later starts as its level says. No event tells a start state. }
+    property TreeExpandedLevels: Integer read FTreeExpandedLevels write SetTreeExpandedLevels
+      default -1;
     { 列头下面一条**内嵌筛选行**:每列一个输入位,打进去就按那一列筛。
       支持 `>100` `<=5` `<>x` `a..b`,`;` 分隔的多个条件之间是 OR。
       它是自己一条带,不是数据行 —— 行数、寻址、导出都不受影响。 }
@@ -4353,6 +4390,7 @@ type
     property ShowTreeRoot;
     property TreeKeyColumn;
     property TreeParentColumn;
+    property TreeExpandedLevels;
     property ShowFilterRow;
     property FilterRowHeight;
     property ShowGroupSubtotals;
@@ -9643,6 +9681,7 @@ begin
     SetLength(FTreeParents, FRowCount);
     SetLength(FTreeChildCounts, FRowCount);
     SetLength(FTreeNextSibling, FRowCount);
+    Inc(FTreeIdxGen);                          { #352 }
     if TreeFromKeys then
     begin
       BuildTreeIndexFromKeys;                  { #348 }
@@ -9694,6 +9733,10 @@ end;
 function TTyCustomGrid.TreeKeyText(ARow: Integer; AParent: Boolean): string;
 begin
   Result := '';
+end;
+
+procedure TTyCustomGrid.TreeStartOver;
+begin
 end;
 
 {$push}{$Q-}{$R-}
@@ -10189,6 +10232,8 @@ procedure TTyCustomGrid.SetTreeColumn(AValue: Integer);
 begin
   if AValue < -1 then AValue := -1;
   if FTreeColumn = AValue then Exit;
+  { #352: a tree comes into being; moved to another column it is the same tree }
+  if (FTreeColumn < 0) and (AValue >= 0) then TreeStartOver;
   FTreeColumn := AValue;
   InvalidateGridOrder;      { 折叠会改变显示序 }
   UpdateScrollBars;
@@ -11055,6 +11100,7 @@ begin
   FTreeIndent := 16;
   FTreeKeyColumn := -1;     { #348 }
   FTreeParentColumn := -1;
+  FTreeExpandedLevels := -1; { #352: every node starts expanded }
   FDefaultCellDisplay := gcdText;
 
   { 一个复用的内联编辑器,盖在被编辑的单元格上。 }
@@ -11599,6 +11645,7 @@ var
 begin
   Result := False;
   if AFrom < 0 then Exit;
+  ShiftTreeSettled(AFrom, ADelta);           { #352 }
   len := Length(FTreeCollapsedRows);
   if ADelta > 0 then
   begin
@@ -11628,22 +11675,26 @@ end;
 procedure TTyCustomStringGrid.MoveTreeFlags(const APairs: array of Integer;
   AInverse: Boolean);
 var
-  vals: array of Boolean;
+  vals, settled: array of Boolean;
   i, n, src, dst: Integer;
 begin
   n := Length(APairs) div 2;
   if n = 0 then Exit;
   { read every flag first, then write: the rows that move are each other's destinations }
   SetLength(vals, n);
+  SetLength(settled, n);
   for i := 0 to n - 1 do
   begin
     if AInverse then src := APairs[2 * i + 1] else src := APairs[2 * i];
-    vals[i] := NodeCollapsed(src);
+    vals[i] := TreeFlag(src);
+    settled[i] := (src < Length(FTreeSettled)) and FTreeSettled[src];   { #352 }
   end;
   for i := 0 to n - 1 do
   begin
     if AInverse then dst := APairs[2 * i] else dst := APairs[2 * i + 1];
     SetNodeCollapsedFlag(dst, vals[i], False);
+    if settled[i] then SettleTreeRow(dst)
+    else if dst < Length(FTreeSettled) then FTreeSettled[dst] := False;
   end;
 end;
 
@@ -11756,6 +11807,10 @@ begin
   if not FUndoBusy then
     for i := ANewCount to High(FTreeCollapsedRows) do
       if FTreeCollapsedRows[i] then SetNodeCollapsedFlag(i, False, True);
+  { #352: rows that come again start as their levels say (an undo trims them once its step is
+    done, as it does the flags) }
+  if not FUndoBusy and (Length(FTreeSettled) > ANewCount) then
+    SetLength(FTreeSettled, ANewCount);
 end;
 
 procedure TTyCustomStringGrid.SetRowHidden(ARow: Integer; AHidden: Boolean);
@@ -11911,7 +11966,7 @@ begin
         begin
           Result[n].Kind := gukTreeCollapsed;
           Result[n].Row := e.Row;
-          Result[n].OldHidden := NodeCollapsed(e.Row);
+          Result[n].OldHidden := TreeFlag(e.Row);
           SetNodeCollapsedFlag(e.Row, e.OldHidden, False);
           InvalidateOrder;
         end;
@@ -12001,6 +12056,7 @@ begin
     Result[0].Rows := gone;
   end;
   if Length(FTreeCollapsedRows) > RowCount then SetLength(FTreeCollapsedRows, RowCount);
+  if Length(FTreeSettled) > RowCount then SetLength(FTreeSettled, RowCount);   { #352 }
   { 反记录也要倒着存,这样重做时再倒一次就回到原顺序。 }
 end;
 
@@ -13210,6 +13266,7 @@ begin
   FBuildingOrder := True;
   FOrderChangedWhileBuilding := False;
   try
+  ApplyTreeStart;           { #352: the nodes' start states, before the order is built from them }
   SetLength(FOrder, RowCount);
   SetLength(FRank, RowCount);
   for i := 0 to RowCount - 1 do FRank[i] := -1;   { 默认"不显示" }
@@ -13695,6 +13752,7 @@ end;
 
 procedure TTyCustomStringGrid.TreeKeysChanged;
 begin
+  TreeStartOver;            { #352: a tree of other rows }
   if csLoading in ComponentState then
   begin
     DropTreeIndex;          { nothing is shown yet: read when it is }
@@ -13708,6 +13766,104 @@ end;
 function TTyCustomStringGrid.TreeFromKeys: Boolean;
 begin
   Result := (FTreeKeyColumn >= 0) and (FTreeParentColumn >= 0);
+end;
+
+procedure TTyCustomStringGrid.TreeStartOver;
+begin
+  SetLength(FTreeSettled, 0);
+  FTreeStartFor := 0;       { worked out again on the next question, whatever the index }
+end;
+
+procedure TTyCustomStringGrid.SetTreeExpandedLevels(AValue: Integer);
+var
+  r: Integer;
+begin
+  if AValue < -1 then AValue := -1;
+  if FTreeExpandedLevels = AValue then Exit;
+  FTreeExpandedLevels := AValue;
+  TreeStartOver;
+  if (csLoading in ComponentState) or (TreeColumn < 0) then Exit;
+  { -1 on a tree that is shown: every node expanded now, as every node starts so }
+  if AValue < 0 then
+    for r := 0 to High(FTreeCollapsedRows) do
+      if FTreeCollapsedRows[r] then SetNodeCollapsedFlag(r, False, False);
+  InvalidateOrder;
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+function TTyCustomStringGrid.TreeFlag(ARow: Integer): Boolean;
+begin
+  Result := (ARow >= 0) and (ARow < Length(FTreeCollapsedRows)) and FTreeCollapsedRows[ARow];
+end;
+
+procedure TTyCustomStringGrid.SettleTreeRow(ARow: Integer);
+var
+  n, i: Integer;
+begin
+  if ARow < 0 then Exit;
+  if ARow >= Length(FTreeSettled) then
+  begin
+    n := Length(FTreeSettled);
+    SetLength(FTreeSettled, ARow + 1);
+    for i := n to ARow do FTreeSettled[i] := False;
+  end;
+  FTreeSettled[ARow] := True;
+end;
+
+procedure TTyCustomStringGrid.ShiftTreeSettled(AFrom, ADelta: Integer);
+var
+  len, i: Integer;
+begin
+  len := Length(FTreeSettled);
+  if ADelta > 0 then
+  begin
+    { a row an undo brings back keeps the state it is given; a new row starts as its level
+      says }
+    if AFrom >= len then
+    begin
+      if FUndoBusy then SettleTreeRow(AFrom);
+      Exit;
+    end;
+    SetLength(FTreeSettled, len + 1);
+    for i := len downto AFrom + 1 do FTreeSettled[i] := FTreeSettled[i - 1];
+    FTreeSettled[AFrom] := FUndoBusy;
+  end
+  else if AFrom < len then
+  begin
+    for i := AFrom to len - 2 do FTreeSettled[i] := FTreeSettled[i + 1];
+    SetLength(FTreeSettled, len - 1);
+  end;
+end;
+
+procedure TTyCustomStringGrid.ApplyTreeStart;
+var
+  r: Integer;
+  want: Boolean;
+begin
+  if (FTreeExpandedLevels < 0) or (TreeColumn < 0) or FTreeStarting
+     or FTreeIdxBuilding then Exit;
+  EnsureTreeIndex;
+  if FTreeStartFor = FTreeIdxGen + 1 then Exit;
+  FTreeStarting := True;
+  try
+    r := 0;
+    while r < RowCount do
+    begin
+      if not ((r < Length(FTreeSettled)) and FTreeSettled[r]) then
+      begin
+        { asked each build, so a row follows its level until somebody decides for it: a
+          leaf that gets children, a row whose level is still being written }
+        want := NodeHasChildren(r) and (NodeLevelOf(r) >= FTreeExpandedLevels)
+          and not (TreeRootFlat and (NodeParent(r) < 0));
+        if want <> TreeFlag(r) then SetNodeCollapsedFlag(r, want, False);
+      end;
+      Inc(r);
+    end;
+    FTreeStartFor := FTreeIdxGen + 1;
+  finally
+    FTreeStarting := False;
+  end;
 end;
 
 function TTyCustomStringGrid.TreeKeyText(ARow: Integer; AParent: Boolean): string;
@@ -13802,6 +13958,7 @@ begin
   Result := False;
   { #348: row 0 is a root only when the rows are in tree order -- in a tree from the data it
     may be anyone's child }
+  if FTreeExpandedLevels >= 0 then ApplyTreeStart;    { #352: before the count says "none" }
   if (TreeColumn < 0) or (FTreeCollapsedCount = 0) or (ARow < 0) then Exit;
   { 只要祖先链上有任何一个是折叠的,这一行就不显示。#271: the chain comes from the tree
     index, not from an upward scan asking the host about every row above. }
@@ -13816,7 +13973,8 @@ end;
 
 function TTyCustomStringGrid.NodeCollapsed(ARow: Integer): Boolean;
 begin
-  Result := (ARow >= 0) and (ARow < Length(FTreeCollapsedRows)) and FTreeCollapsedRows[ARow];
+  if FTreeExpandedLevels >= 0 then ApplyTreeStart;     { #352: the start states first }
+  Result := TreeFlag(ARow);
 end;
 
 function TTyCustomStringGrid.NodeCollapsedOf(ARow: Integer): Boolean;
@@ -13831,7 +13989,7 @@ var
   n, i: Integer;
 begin
   if ARow < 0 then Exit;
-  if NodeCollapsed(ARow) = AValue then Exit;
+  if TreeFlag(ARow) = AValue then Exit;
   if ARecord and not FUndoBusy and (FUndoLimit <> 0) then
   begin
     e := Default(TTyGridUndoEntry);
@@ -13912,7 +14070,12 @@ var
 begin
   Result := False;
   if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
-  if NodeCollapsed(ARow) = ACollapse then Exit;        { no change, no event }
+  if NodeCollapsed(ARow) = ACollapse then
+  begin
+    { no change, no event -- but asked for: TreeExpandedLevels no longer decides it (#352) }
+    if NodeHasChildren(ARow) then SettleTreeRow(ARow);
+    Exit;
+  end;
   { #280: under --grid-tree-root: 0 a root has no mark to open it again with, so nothing
     collapses one -- not a call, a key or a double-click -- and no event says it did }
   if ACollapse and TreeRootFlat and (NodeParent(ARow) < 0) then Exit;
@@ -13934,6 +14097,7 @@ begin
   if not allow then Exit;
   if (ARow >= RowCount) or (NodeCollapsed(ARow) = ACollapse) then Exit;
   SetNodeCollapsedFlag(ARow, ACollapse, False);
+  SettleTreeRow(ARow);                                 { #352 }
   n := FNodeChangeCount;
   if n >= Length(FNodeChanges) then SetLength(FNodeChanges, 2 * n + 8);
   FNodeChanges[n].Row := ARow;
@@ -14179,6 +14343,7 @@ procedure TTyCustomStringGrid.ExpandAllNodes;
 var
   r: Integer;
 begin
+  if FTreeExpandedLevels >= 0 then ApplyTreeStart;    { #352: before the count says "none" }
   if FTreeCollapsedCount = 0 then Exit;
   BeginNodeChanges;
   try
