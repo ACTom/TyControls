@@ -123,6 +123,11 @@ begin
       dot := Pos('.', propName);
       if dot > 0 then propName := Copy(propName, 1, dot - 1);
       if propName = '' then Continue;
+      { A non-visual component's place on the designer (Left, Top) is no published property:
+        TComponent's own DefineProperties writes and reads it (DesignInfo), and the IDE writes
+        it whenever the form is saved. }
+      if not cls.InheritsFrom(TControl)
+         and (SameText(propName, 'Left') or SameText(propName, 'Top')) then Continue;
 
       if GetPropInfo(cls, propName) = nil then
         bad.Add(Format('%s.%s (第 %d 行)', [cls.ClassName, propName, i + 1]));
