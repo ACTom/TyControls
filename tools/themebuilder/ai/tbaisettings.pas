@@ -203,6 +203,16 @@ begin
   Result := WriteReplacing(AFileName, AData);
 end;
 {$ELSE}
+const
+  { #361: FPC 3.2's BaseUnix declares O_NOFOLLOW for Linux, Solaris, FreeBSD and DragonFly
+    only. Darwin's is 0x0100 (<sys/fcntl.h>); elsewhere O_EXCL alone still refuses a link }
+  {$IF DECLARED(O_NOFOLLOW)}
+  cNoFollow = O_NOFOLLOW;
+  {$ELSEIF DEFINED(DARWIN)}
+  cNoFollow = $0100;
+  {$ELSE}
+  cNoFollow = 0;
+  {$ENDIF}
 var
   tmp: string;
   fd: cint;
@@ -216,7 +226,7 @@ begin
     new file, 0600 from the start, never one that exists (O_EXCL does not follow a link
     either; O_NOFOLLOW says so twice) }
   fpUnlink(PChar(tmp));
-  fd := fpOpen(PChar(tmp), O_WRONLY or O_CREAT or O_EXCL or O_NOFOLLOW, &600);
+  fd := fpOpen(PChar(tmp), O_WRONLY or O_CREAT or O_EXCL or cNoFollow, &600);
   if fd < 0 then Exit;
   try
     done := 0;
