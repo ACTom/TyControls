@@ -31,7 +31,7 @@ unit tyControls.Dialogs.FileDialog;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Dialogs, Forms, Graphics,
+  Classes, SysUtils, Types, Controls, Dialogs, Forms, Graphics, LCLType,
   LazFileUtils,
   tyControls.Dialogs, tyControls.Controller, tyControls.ShellTreeView, tyControls.ShellListView,
   tyControls.ShellComboBox, tyControls.FilterComboBox,
@@ -272,7 +272,9 @@ type
     =================================================================== }
   TTyCustomFileDialog = class(TTyComponent)
   private
-    FTitle, FFilter, FFileName, FInitialDir, FDefaultExt: string;
+    FTitle, FFileName, FInitialDir, FDefaultExt: string;
+    { #340: TTranslateString, as Title is, so LCL's form translator reaches the descriptions. }
+    FFilter: TTranslateString;
     FFilterIndex: Integer;
     FOptions: TOpenOptions;
     FFiles: TStrings;
@@ -317,7 +319,7 @@ type
       RTTI order is the 3.0 order. }
     property Version;
     property Title: TCaption read FTitle write FTitle;
-    property Filter: string read FFilter write FFilter;
+    property Filter: TTranslateString read FFilter write FFilter;
     property FilterIndex: Integer read FFilterIndex write FFilterIndex default DefaultFilterIndex;
     property FileName: string read FFileName write FFileName;
     property InitialDir: string read FInitialDir write FInitialDir;
@@ -402,7 +404,7 @@ function TySavePreviewDialog(var AFileName, ADefaultExt: string): Boolean;
 implementation
 
 uses
-  Math, TypInfo, LCLType, tyControls.Types, tyControls.Base;
+  Math, TypInfo, tyControls.Types, tyControls.Base;
 
 { The rsFd* / rsPvCannotPreview strings live in tyControls.StrConsts (already in uses)
   so they share the central package .po like every other user-facing string. }

@@ -52,7 +52,7 @@ if Dlg.Execute then
 | `Execute: Boolean` | 弹模态;确定返回 True。 |
 | `FileName: string` | 输入=预填名;输出=选中/解析后的结果。 |
 | `Files: TStrings` | 只读;Open 多选的全部结果(单选时含一项)。 |
-| `Filter` / `FilterIndex` | LCL 过滤串 / 生效段(1-based)。为空时回落到变体默认过滤器。 |
+| `Filter` / `FilterIndex` | LCL 过滤串 / 生效段(1-based)。为空时回落到变体默认过滤器。`Filter` 是 `TTranslateString`,在对象检查器里设的说明文字会随程序一起翻译。 |
 | `InitialDir: string` | 起始目录。 |
 | `DefaultExt: string` | Save:文件名无扩展名时补它。 |
 | `Options: TOpenOptions` | LCL 的选项类型,默认 `[]`。每个选项做什么见下文「Options」。 |
