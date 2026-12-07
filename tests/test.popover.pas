@@ -86,6 +86,9 @@ type
     procedure TestGeometryTipAimsAtTheTarget;
     procedure TestAdoptedContentLandsInTheContentRect;
     procedure TestHideReleasesContentExactlyAsItWas;
+    procedure TestReleaseNeverShowsHiddenContentOnItsForm;
+    procedure TestReleaseShowsContentOnlyWhereItBelongs;
+    procedure TestAdoptLaysTheFormOutOnce;
     procedure TestHideIsIdempotent;
     procedure TestShowWithoutTargetIsInert;
     procedure TestDesignTimeShowIsInert;
@@ -253,6 +256,36 @@ type
 
   TFormAccess = class(TForm);
 
+  { #380: a content control that watches itself being handed back. Each change to its parent,
+    its visibility or its bounds is checked as it lands: is it now SHOWING on its own form
+    (Home), and if so, is it where it belongs there (HomeBounds)? }
+  TWatchedContent = class(TWinControl)
+  protected
+    procedure SetParent(NewParent: TWinControl); override;
+    procedure SetVisible(Value: Boolean); override;
+    procedure ChangeBounds(ALeft, ATop, AWidth, AHeight: Integer;
+      KeepBase: Boolean); override;
+  public
+    Home: TWinControl;
+    HomeBounds: TRect;
+    Watching: Boolean;
+    ShownOnHome: Integer;      // changes after which it was showing on Home
+    ShownMisplaced: Integer;   // the ones of those where it was not at HomeBounds
+    procedure Look;
+  end;
+
+  { #380: a form that counts its layout passes. A form on screen lays itself out again after
+    every change to a control on it, unless the changes are made under one hold on its layout
+    (DisableAlign), and then once, when the hold comes off (DoAllAutoSize). This form is not
+    on screen, so LCL only notes the first kind; it is counted as the pass it would be. }
+  TLayoutCountForm = class(TForm)
+  protected
+    procedure DoAllAutoSize; override;
+  public
+    Passes: Integer;
+    procedure AdjustSize; override;
+  end;
+
 function TPopAccess.PointerPressedOn(AControl: TControl): Boolean;
 begin
   Result := PressAnywhere or ((AControl <> nil) and (AControl = PressOn));
@@ -324,6 +357,61 @@ end;
 function TPopAccess.PopoverStyle: TTyStyleSet;
 begin
   Result := inherited PopoverStyle;
+end;
+
+procedure TWatchedContent.Look;
+begin
+  if not Watching or (Home = nil) or (Parent <> Home) or not Visible then Exit;
+  Inc(ShownOnHome);
+  if not EqualRect(BoundsRect, HomeBounds) then Inc(ShownMisplaced);
+end;
+
+procedure TWatchedContent.SetParent(NewParent: TWinControl);
+begin
+  inherited SetParent(NewParent);
+  Look;
+end;
+
+procedure TWatchedContent.SetVisible(Value: Boolean);
+begin
+  inherited SetVisible(Value);
+  Look;
+end;
+
+procedure TWatchedContent.ChangeBounds(ALeft, ATop, AWidth, AHeight: Integer;
+  KeepBase: Boolean);
+begin
+  inherited ChangeBounds(ALeft, ATop, AWidth, AHeight, KeepBase);
+  Look;
+end;
+
+procedure TLayoutCountForm.DoAllAutoSize;
+begin
+  Inc(Passes);
+  inherited DoAllAutoSize;
+end;
+
+procedure TLayoutCountForm.AdjustSize;
+begin
+  // Nothing holds the layout: a form on screen would run its pass right here.
+  if AutoSizingLockCount = 0 then Inc(Passes);
+  inherited AdjustSize;
+end;
+
+{ #380's set-up: a form that counts its layout passes, with the watched content on it at its
+  designed place, shown or hidden and aligned as the test says. }
+function NewWatchedHome(out AContent: TWatchedContent; AVisible: Boolean;
+  AAlign: TAlign): TLayoutCountForm;
+begin
+  Result := TLayoutCountForm.CreateNew(nil);
+  Result.SetBounds(0, 0, 400, 300);
+  AContent := TWatchedContent.Create(Result);
+  AContent.Parent := Result;
+  AContent.SetBounds(CPanelL, CPanelT, CContentW, CContentH);
+  AContent.Align := AAlign;
+  AContent.Visible := AVisible;
+  AContent.Home := Result;
+  AContent.HomeBounds := AContent.BoundsRect;
 end;
 
 { ============================== TTyPopoverRulesTest ============================== }
@@ -1146,6 +1234,97 @@ begin
     AssertFalse('and hidden again, as it was', FPanel.Visible);
   finally
     P.Free;
+  end;
+end;
+
+procedure TTyPopoverComponentTest.TestReleaseNeverShowsHiddenContentOnItsForm;
+var
+  P: TPopAccess;
+  F: TLayoutCountForm;
+  W: TWatchedContent;
+begin
+  // #380. The usual content: a container left hidden on the form. Handing it back must not
+  // show it there, not even for a moment -- it used to arrive still visible from the popup,
+  // at the popup's coordinates, and the form re-laid itself out after every step (Parent,
+  // bounds, align, visibility), which on screen is the window jumping.
+  FCtl.LoadThemeCss(ThemeCss);
+  F := NewWatchedHome(W, False, alNone);
+  P := TPopAccess.Create(nil);
+  try
+    P.Controller := FCtl;
+    P.Content := W;
+    P.BeginShowing(Rect(100, 100, 180, 124), Rect(CWorkL, CWorkT, CWorkR, CWorkB), 96);
+    AssertTrue('shown in the popup', W.Visible and (W.Parent <> F));
+    W.Watching := True;
+    F.Passes := 0;
+    P.Hide;
+    AssertEquals('never shown on its form while it was handed back', 0, W.ShownOnHome);
+    AssertEquals('the form lays itself out once, with the content home', 1, F.Passes);
+    AssertSame('home', F, W.Parent);
+    AssertTrue('where it was', EqualRect(W.HomeBounds, W.BoundsRect));
+    AssertFalse('and hidden, as it was', W.Visible);
+  finally
+    P.Free;
+    F.Free;
+  end;
+end;
+
+procedure TTyPopoverComponentTest.TestReleaseShowsContentOnlyWhereItBelongs;
+var
+  P: TPopAccess;
+  F: TLayoutCountForm;
+  W: TWatchedContent;
+begin
+  // #380, a content the form shows too: it comes back showing, but only once it is back
+  // where it belongs -- never at the place it held in the popup (the user's patch, giving
+  // back the visibility first, only helped a content that was hidden).
+  FCtl.LoadThemeCss(ThemeCss);
+  F := NewWatchedHome(W, True, alNone);
+  P := TPopAccess.Create(nil);
+  try
+    P.Controller := FCtl;
+    P.Content := W;
+    P.BeginShowing(Rect(100, 100, 180, 124), Rect(CWorkL, CWorkT, CWorkR, CWorkB), 96);
+    AssertFalse('the popup holds it somewhere else', EqualRect(W.HomeBounds, W.BoundsRect));
+    W.Watching := True;
+    F.Passes := 0;
+    P.Hide;
+    AssertEquals('never shown on its form anywhere but its own place', 0, W.ShownMisplaced);
+    AssertEquals('the form lays itself out once, with the content home', 1, F.Passes);
+    AssertSame('home', F, W.Parent);
+    AssertTrue('where it was', EqualRect(W.HomeBounds, W.BoundsRect));
+    AssertTrue('and showing, as it was', W.Visible);
+  finally
+    P.Free;
+    F.Free;
+  end;
+end;
+
+procedure TTyPopoverComponentTest.TestAdoptLaysTheFormOutOnce;
+var
+  P: TPopAccess;
+  F: TLayoutCountForm;
+  W: TWatchedContent;
+begin
+  // #380, the other way: a content aligned on its form, taken into the popup. Dropping its
+  // align and taking it off the form are one change to the form, so one layout pass, not one
+  // for each step.
+  FCtl.LoadThemeCss(ThemeCss);
+  F := NewWatchedHome(W, True, alTop);
+  P := TPopAccess.Create(nil);
+  try
+    P.Controller := FCtl;
+    P.Content := W;
+    F.Passes := 0;
+    P.BeginShowing(Rect(100, 100, 180, 124), Rect(CWorkL, CWorkT, CWorkR, CWorkB), 96);
+    AssertTrue('taken into the popup', W.Parent <> F);
+    AssertEquals('the form lays itself out once', 1, F.Passes);
+    P.Hide;
+    AssertSame('and back home on Hide', F, W.Parent);
+    AssertTrue('aligned as it was', W.Align = alTop);
+  finally
+    P.Free;
+    F.Free;
   end;
 end;
 
