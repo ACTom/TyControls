@@ -3344,6 +3344,11 @@ begin
     '  --input-bg:      var(--field);' + LineEnding +
     '  --input-border:  var(--border);' + LineEnding +
     '  --grid-bg:       var(--field);' + LineEnding +
+    '  /* #349: a group row is a band of the button face across the white well, a footer row a' + LineEnding +
+    '     plain row under a shadow-grey rule -- no translucent tint in this idiom. */' + LineEnding +
+    '  --grid-group-bg:                var(--face);' + LineEnding +
+    '  --grid-group-footer-bg:         none;' + LineEnding +
+    '  --grid-group-footer-rule-color: darken(--surface, 30%);' + LineEnding +
     '  /* Everything that is not a field sits on the grey system face -- panels, tab pages, menus,' + LineEnding +
     '     the chrome bars -- as every Win9x window did. The scroll and track' + LineEnding +
     '     channels are the lighter grey between the face and the white wells. */' + LineEnding +
@@ -6461,6 +6466,11 @@ begin
     '  --input-bg:      var(--field);' + LineEnding +
     '  --input-border:  var(--field-border);' + LineEnding +
     '  --grid-bg:       var(--field);' + LineEnding +
+    '  /* #349: a group row is a band of the Luna window colour across the white well, a footer' + LineEnding +
+    '     row a plain row under the field-edge rule -- no translucent tint in this idiom. */' + LineEnding +
+    '  --grid-group-bg:                var(--surface);' + LineEnding +
+    '  --grid-group-footer-bg:         none;' + LineEnding +
+    '  --grid-group-footer-rule-color: var(--field-border);' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
     '@mode light {' + LineEnding +

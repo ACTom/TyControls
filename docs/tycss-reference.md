@@ -407,9 +407,10 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--grid-indicator-bg`、`--grid-indicator-color` | 颜色 | 同表头色带、`--muted` | 行号槽。 |
 | `--grid-indicator-active-color` | 颜色 | `--on-surface` | 光标所在行的行号。规则:`TyGridIndicatorActive`,也可以写背景。 |
 | `--grid-filter-bg`、`--grid-filter-color` | 颜色 | `--surface`、`--on-surface` | 筛选行。 |
-| `--grid-group-bg`、`--grid-group-color` | 颜色或 `none` | `none`、`--on-surface` | 分组行。 |
+| `--grid-group-bg`、`--grid-group-color` | 颜色或 `none` | `--on-surface` 的 6% 淡色、`--on-surface` | 分组行。`classic`、`xp` 用按钮面的灰色 / 窗口色。 |
+| `--grid-group-font-weight` | 字重 | `600` | 分组行标题的字重。 |
 | `--grid-group-indent` | 长度 | `14px` | 每级分组的缩进。 |
-| `--grid-group-footer-bg`、`--grid-group-footer-color` | 颜色或 `none` | `none`、`--on-surface` | 组尾行(`GroupFooters`)。规则:`TyGridGroupFooter`。 |
+| `--grid-group-footer-bg`、`--grid-group-footer-color` | 颜色或 `none` | `--on-surface` 的 3% 淡色、`--on-surface` | 组尾行(`GroupFooters`)。规则:`TyGridGroupFooter`。`classic`、`xp` 不铺底色。 |
 | `--grid-group-footer-rule-color`、`--grid-group-footer-rule-width` | 颜色、长度 | `--border`、`1px` | 组尾行顶上的线。`0` 去掉。 |
 | `--grid-footer-bg`、`--grid-footer-color` | 颜色或 `none` | `none`、`--on-surface` | 汇总行。 |
 | `--grid-footer-rule-color`、`--grid-footer-rule-width` | 颜色、长度 | `--border`、`1px` | 汇总行上方的线。`0` 去掉。 |

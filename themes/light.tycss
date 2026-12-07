@@ -94,12 +94,14 @@
   --grid-indicator-active-color:  var(--on-surface);
   --grid-filter-bg:               var(--surface);
   --grid-filter-color:            var(--on-surface);
-  --grid-group-bg:                none;
+  /* #349: a group row stands out from the data rows -- a light tint of the text colour (so
+     dark mode tints the other way), a semibold caption; a footer row a fainter tint. */
+  --grid-group-bg:                alpha(var(--on-surface), 0.06);
   --grid-group-color:             var(--on-surface);
   --grid-footer-bg:               none;
   --grid-footer-color:            var(--on-surface);
   --grid-footer-rule-color:       var(--border);
-  --grid-group-footer-bg:         none;
+  --grid-group-footer-bg:         alpha(var(--on-surface), 0.03);
   --grid-group-footer-color:      var(--on-surface);
   --grid-group-footer-rule-color: var(--border);
   --scroll-handle:    var(--border);          /* resting scroll thumb/handle */
@@ -315,6 +317,7 @@
   --grid-frozen-line-width: 1px;
   --grid-frozen-shadow-size: 0px;
   --grid-group-footer-rule-width: 1px;
+  --grid-group-font-weight: 600;
   --grid-group-indent: 14px;
   --grid-header-bevel: none;
   --grid-header-padding-end: 4px;
@@ -1200,8 +1203,10 @@ TyGridFilterRow { background: var(--grid-filter-bg); color: var(--grid-filter-co
    Font is left undeclared on purpose (same as TyGridCell) so the bands keep following the
    grid's own font; both keys DO read font-name/-size/-weight if a skin declares them.
    TyGridSummaryRow deliberately has no border-color: RenderFooter never reads one, so a
-   declaration here would be dead. A footer hairline needs a code change first. */
-TyGridGroupRow   { background: var(--grid-group-bg); color: var(--grid-group-color); }
+   declaration here would be dead. A footer hairline needs a code change first.
+   #349 (4.0): the group row does take a look of its own now -- --grid-group-bg tints it and
+   --grid-group-font-weight makes its caption semibold; the summary band stays as it was. */
+TyGridGroupRow   { background: var(--grid-group-bg); color: var(--grid-group-color); font-weight: var(--grid-group-font-weight); }
 TyGridSummaryRow { background: var(--grid-footer-bg); color: var(--grid-footer-color); }
 /* A group's footer row (GroupFooters, #274): its subtotals under their columns, with a
    hairline along its top (--grid-group-footer-rule-color / -width, like the summary band's). */

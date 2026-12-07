@@ -56,6 +56,11 @@
   --input-bg:      var(--field);
   --input-border:  var(--border);
   --grid-bg:       var(--field);
+  /* #349: a group row is a band of the button face across the white well, a footer row a
+     plain row under a shadow-grey rule -- no translucent tint in this idiom. */
+  --grid-group-bg:                var(--face);
+  --grid-group-footer-bg:         none;
+  --grid-group-footer-rule-color: darken(--surface, 30%);
   /* Everything that is not a field sits on the grey system face -- panels, tab pages, menus,
      the chrome bars -- as every Win9x window did. The scroll and track
      channels are the lighter grey between the face and the white wells. */

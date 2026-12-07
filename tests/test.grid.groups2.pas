@@ -22,6 +22,9 @@ type
     procedure CharKey(AChar: Char);
     procedure DoubleClickAt(X, Y: Integer);
     function  ToggleRectAt(APos: Integer): TRect;
+    function  SubtotalsOnRow(AGroupIndex: Integer): Boolean;
+    { where no vertical grid line crosses heading row APos (RowLineGap), as (from, to) }
+    function  HeadingGap(APos: Integer): TPoint;
   end;
 
   TGroup2HostForm = class(TForm)
@@ -85,6 +88,12 @@ type
     procedure TestAltArrowsOnADataRow;
     procedure TestGroupToggleStreams;
     procedure TestTheFocusedGroupRowHasTheCursorLook;
+    { --- #349: footer rows by default --- }
+    procedure TestGroupFootersDefaultsToWhenExpanded;
+    procedure TestWhereTheSubtotalsGo;
+    procedure TestAnExpandedGroupsCaptionRunsAcross;
+    procedure TestTheDefaultThemeTintsAGroupRow;
+    procedure TestAnExpandedHeadingDrawsNoSubtotal;
   end;
 
 implementation
@@ -119,6 +128,19 @@ end;
 function TGroup2Grid.ToggleRectAt(APos: Integer): TRect;
 begin
   Result := GroupToggleRect(APos);
+end;
+
+function TGroup2Grid.HeadingGap(APos: Integer): TPoint;
+var
+  a, b: Integer;
+begin
+  if not RowLineGap(APos, GridMetrics, a, b) then Exit(Point(-1, -1));
+  Result := Point(a, b);
+end;
+
+function TGroup2Grid.SubtotalsOnRow(AGroupIndex: Integer): Boolean;
+begin
+  Result := (GroupCount >= 0) and GroupRowShowsSubtotals(AGroupIndex);   { the order built }
 end;
 
 { ---- fixture ---- }
@@ -1012,6 +1034,165 @@ begin
   AssertEquals('no red in it', 0, Integer(px.red));
   AssertEquals('the row Row keeps wears no cursor (not green)', 255, Integer(pd.red));
   AssertEquals('nor the selection (not blue)', 255, Integer(pd.green));
+end;
+
+{ ==== #349: footer rows by default ==== }
+
+{ Red if GroupFooters still defaults to gfNone (constructor or the declared default). }
+procedure TTyGridGroups2Test.TestGroupFootersDefaultsToWhenExpanded;
+var
+  Src, Dst: TGroup2HostForm;
+  MS: TMemoryStream;
+  Txt: TStringStream;
+begin
+  Src := TGroup2HostForm.CreateNew(nil);
+  Dst := TGroup2HostForm.CreateNew(nil);
+  MS := TMemoryStream.Create;
+  Txt := TStringStream.Create('');
+  try
+    Src.Name := 'Group2Host6';
+    Src.Grid := TTyStringGrid.Create(Src);
+    Src.Grid.Name := 'Grid';
+    Src.Grid.Parent := Src;
+    AssertTrue('gfWhenExpanded', Src.Grid.GroupFooters = gfWhenExpanded);
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    ObjectBinaryToText(MS, Txt);
+    AssertEquals('the default is not written', 0, Pos('GroupFooters', Txt.DataString));
+    Src.Grid.GroupFooters := gfNone;
+    MS.Clear;
+    MS.WriteComponent(Src);
+    MS.Position := 0;
+    MS.ReadComponent(Dst);
+    AssertTrue('gfNone is written and read back',
+      (Dst.FindComponent('Grid') as TTyStringGrid).GroupFooters = gfNone);
+  finally
+    Txt.Free;
+    MS.Free;
+    Dst.Free;
+    Src.Free;
+  end;
+end;
+
+{ Red if a group row draws its subtotals where a footer row carries them, or leaves them off
+  where none does. The matrix {gfNone, gfWhenExpanded, gfAlways} x {expanded, collapsed} x
+  ShowGroupSubtotals, on the layout routine. }
+procedure TTyGridGroups2Test.TestWhereTheSubtotalsGo;
+const
+  { [footers][collapsed][show] -> on the group row }
+  Want: array[TTyGridGroupFooters, Boolean, Boolean] of Boolean = (
+    { gfNone }         ((False, True), (False, True)),
+    { gfWhenExpanded } ((False, False), (False, True)),
+    { gfAlways }       ((False, False), (False, False)));
+var
+  G: TGroup2Grid;
+  f: TTyGridGroupFooters;
+  c, s: Boolean;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  for f := Low(TTyGridGroupFooters) to High(TTyGridGroupFooters) do
+    for c := False to True do
+      for s := False to True do
+      begin
+        G.GroupFooters := f;
+        G.ShowGroupSubtotals := s;
+        if c then G.CollapseGroup(0) else G.ExpandGroup(0);
+        AssertEquals(Format('footers %d, collapsed %s, show %s',
+          [Ord(f), BoolToStr(c, True), BoolToStr(s, True)]),
+          Want[f, c, s], G.SubtotalsOnRow(0));
+      end;
+end;
+
+{ Red if an expanded group's caption still carries the subtotals of the columns it covers when
+  its footer row shows them (the default), or a collapsed one's lacks them. }
+procedure TTyGridGroups2Test.TestAnExpandedGroupsCaptionRunsAcross;
+var
+  G: TGroup2Grid;
+begin
+  G := NewRegionGrid;
+  G.SetColumnAggregate(0, gagCount);       { under the caption }
+  G.GroupByColumn(0);
+  AssertTrue('precondition: a subtotal to append', G.GroupFooterText(0, 0) <> '');
+  AssertEquals('expanded: no subtotal appended (the footer row has it)', 0,
+    Pos(G.GroupFooterText(0, 0), G.GroupCaption(0)));
+  G.CollapseGroup(0);
+  AssertTrue('collapsed: the subtotal moves into the caption',
+    Pos(G.GroupFooterText(0, 0), G.GroupCaption(0)) > 0);
+end;
+
+{ Red if the default theme draws a group row like a data row (no tint). Paint test,
+  DoubleBuffered set explicitly, the shipped default theme (no controller). }
+procedure TTyGridGroups2Test.TestTheDefaultThemeTintsAGroupRow;
+var
+  G: TGroup2Grid;
+  B: TBGRABitmap;
+  rg, rd: TRect;
+  pg, pd: TBGRAPixel;
+begin
+  G := NewRegionGrid;
+  G.Controller := nil;
+  G.DoubleBuffered := False;
+  G.GroupByColumn(0);
+  rg := G.RowRectAt(0);
+  rd := G.RowRectAt(1);
+  B := G.Render;
+  try
+    pg := B.GetPixel(rg.Right - 20, (rg.Top + rg.Bottom) div 2);
+    pd := B.GetPixel(rd.Right - 20, (rd.Top + rd.Bottom) div 2);
+  finally
+    B.Free;
+  end;
+  AssertTrue('the group row is tinted',
+    (pg.red <> pd.red) or (pg.green <> pd.green) or (pg.blue <> pd.blue));
+end;
+
+{ Red if the heading row still paints its subtotals under their columns while its footer row
+  carries them (the painting not asking GroupRowShowsSubtotals). Paint test, DoubleBuffered
+  set explicitly. }
+procedure TTyGridGroups2Test.TestAnExpandedHeadingDrawsNoSubtotal;
+var
+  G: TGroup2Grid;
+  B: TBGRABitmap;
+  r: TRect;
+  ink: Integer;
+
+  function InkUnderColumn1: Integer;
+  var
+    x, y: Integer;
+    px: TBGRAPixel;
+  begin
+    Result := 0;
+    B := G.Render;
+    try
+      for y := r.Top + 2 to r.Bottom - 3 do
+        for x := G.ColLeft(1) + 2 to G.ColLeft(1) + G.ColWidth(1) - 2 do
+        begin
+          px := B.GetPixel(x, y);
+          if px.red + px.green + px.blue < 400 then Inc(Result);
+        end;
+    finally
+      B.Free;
+    end;
+  end;
+
+begin
+  G := NewRegionGrid;
+  G.DoubleBuffered := False;
+  G.SetColumnAggregate(1, gagSum);
+  G.GroupByColumn(0);
+  r := G.RowRectAt(0);                     { A's heading, expanded: its footer has the sum }
+  ink := InkUnderColumn1;
+  AssertEquals('expanded: nothing under column 1 on the heading', 0, ink);
+  AssertTrue('expanded: no vertical line crosses the heading anywhere',
+    G.HeadingGap(0).Y >= G.ColLeft(3) + G.ColWidth(3));
+  G.CollapseGroup(0);
+  r := G.RowRectAt(0);
+  ink := InkUnderColumn1;
+  AssertTrue('collapsed: the sum is on the heading', ink > 0);
+  AssertTrue('collapsed: the lines stop only under the caption',
+    G.HeadingGap(0).Y < G.ColLeft(1));
 end;
 
 initialization

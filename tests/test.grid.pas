@@ -8163,6 +8163,9 @@ begin
     Bmp.SetSize(400, 300);
 
     G.SetColumnAggregate(1, gagSum);
+    { #349: subtotals on the group row are the layout without footer rows (the 4.0 default
+      puts an expanded group's subtotals into its footer row) }
+    G.GroupFooters := gfNone;
     G.GroupByColumn(0);
 
     AssertEquals('分组数', 2, G.GroupCount);

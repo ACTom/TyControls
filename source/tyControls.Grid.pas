@@ -3251,6 +3251,11 @@ type
     function  JoinedSubtotals(AGroupIndex: Integer; const AOnly: TBooleanDynArray): string;
     { Does any column have an aggregate? No footer rows without one. }
     function  HasAnyAggregate: Boolean;
+    { #349: does group AGroupIndex's row draw its subtotals? Only where they show once:
+      ShowGroupSubtotals, and no footer row of its own carries them -- footers off (gfNone,
+      or no aggregate), or gfWhenExpanded with the group collapsed. Never under gfAlways.
+      A row that draws none runs its caption across. Painting and GroupCaption ask this. }
+    function  GroupRowShowsSubtotals(AGroupIndex: Integer): Boolean;
     { The aggregates changed: drop the cached values, and the order too when footers depend
       on there being an aggregate at all. }
     procedure AggregatesChanged;
@@ -4180,9 +4185,11 @@ type
       read FShowGroupSubtotals write SetShowGroupSubtotals default True;
     { #274: a footer row at the end of each group with its subtotals under their columns.
       Only when some column has an aggregate. With several levels each level has its own,
-      the inner ones first. gfNone (the default) is the grid as it always was. }
+      the inner ones first. #349 (4.0): gfWhenExpanded by default -- the group's name runs
+      across its row and its subtotals go into its footer while it is expanded, onto its row
+      while it is collapsed; gfNone is the grid as it was before. }
     property GroupFooters: TTyGridGroupFooters
-      read FGroupFooters write SetGroupFooters default gfNone;
+      read FGroupFooters write SetGroupFooters default gfWhenExpanded;
     { #344: a column the rows are grouped by leaves the columns while it is grouped by -- not
       painted, not hit, passed over by the cursor, left out of the visible-only export -- and
       comes back when it is ungrouped. Its Visible is never written, so a saved layout or form
@@ -10934,7 +10941,7 @@ begin
   FFilterCol := -1;
   FShowFilterButtons := False;
   FShowGroupSubtotals := True;
-  FGroupFooters := gfNone;
+  FGroupFooters := gfWhenExpanded;      { #349 }
   FGroupToggle := gtButton;     { #346 }
   FFocusGroupHint := -1;
   FCaptionGroup := -1;
@@ -17341,6 +17348,13 @@ begin
   ATo := 0;
   Result := IsGroupRow(APos, g);
   if not Result then Exit;
+  { #349: a heading that draws no subtotals is one band across the whole row }
+  if not GroupRowShowsSubtotals(g) then
+  begin
+    AFrom := 0;
+    ATo := M.ClientW;
+    Exit;
+  end;
   gS := GridPart('TyGridGroupRow', CurrentStates);
   txt := GroupCaptionLayout(g, M, gS, covered);
   ppi := Font.PixelsPerInch;
@@ -17505,7 +17519,9 @@ begin
   gen := FGroupsGen;
   base := GroupBaseCaption(AGroupIndex);
   Result := base;
-  if not FShowGroupSubtotals then Exit;     { no subtotal under any column: nothing to cover }
+  { no subtotal under any column: nothing to cover. #349: nor when a footer row carries them
+    -- the caption then runs across the row }
+  if not GroupRowShowsSubtotals(AGroupIndex) then Exit;
   { #276: a host event in the caption regrouped -- AGroupIndex is no group of the grid's now }
   if gen <> FGroupsGen then Exit;
   if (AGroupIndex < 0) or (AGroupIndex > High(FGroups)) then Exit;
@@ -17933,6 +17949,17 @@ begin
     else
       Exit(True);
     end;
+end;
+
+function TTyCustomStringGrid.GroupRowShowsSubtotals(AGroupIndex: Integer): Boolean;
+begin
+  Result := FShowGroupSubtotals;
+  if not Result then Exit;
+  if (FGroupFooters = gfNone) or not HasAnyAggregate then Exit;     { no footer rows }
+  if FGroupFooters = gfAlways then Exit(False);                     { a footer always }
+  { gfWhenExpanded: the footer is there while the group is open }
+  Result := (AGroupIndex >= 0) and (AGroupIndex <= High(FGroups))
+    and FGroups[AGroupIndex].Collapsed;
 end;
 
 procedure TTyCustomStringGrid.SetOnAggregate(AValue: TTyGridAggregateEvent);
@@ -18423,7 +18450,7 @@ begin
     left no caption at all.) The rest are drawn under their columns as before. }
   txt := GroupCaptionLayout(AGroupIndex, M, gS, covered);
   { #276: drawn only while AGroupIndex is still the group this row was laid out for }
-  if FShowGroupSubtotals and (gen = FGroupsGen) then
+  if GroupRowShowsSubtotals(AGroupIndex) and (gen = FGroupsGen) then     { #349 }
     DrawGroupSubtotals(P, AGroupIndex, r, M, gS, ink, covered);
 
   keyRight := ToReadingRect(Rect(0, 0, M.ClientW, 0)).Right - ScaleI(4);

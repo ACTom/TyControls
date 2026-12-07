@@ -417,9 +417,10 @@ In a `StyleOverride`, `--grid-selection-frame-border-color` and `--grid-selectio
 | `--grid-indicator-bg`, `--grid-indicator-color` | a colour | the header's band, `--muted` | The row number slot. |
 | `--grid-indicator-active-color` | a colour | `--on-surface` | The number of the cursor's row. Rule: `TyGridIndicatorActive`, which may also have a background. |
 | `--grid-filter-bg`, `--grid-filter-color` | a colour | `--surface`, `--on-surface` | The filter row. |
-| `--grid-group-bg`, `--grid-group-color` | a colour or `none` | `none`, `--on-surface` | A group row. |
+| `--grid-group-bg`, `--grid-group-color` | a colour or `none` | `--on-surface` at 6%, `--on-surface` | A group row. `classic` and `xp` use the button face / window colour. |
+| `--grid-group-font-weight` | a font weight | `600` | The weight of a group row's caption. |
 | `--grid-group-indent` | a length | `14px` | Per group level. |
-| `--grid-group-footer-bg`, `--grid-group-footer-color` | a colour or `none` | `none`, `--on-surface` | A group footer row (`GroupFooters`). Rule: `TyGridGroupFooter`. |
+| `--grid-group-footer-bg`, `--grid-group-footer-color` | a colour or `none` | `--on-surface` at 3%, `--on-surface` | A group footer row (`GroupFooters`). Rule: `TyGridGroupFooter`. `classic` and `xp` have no fill. |
 | `--grid-group-footer-rule-color`, `--grid-group-footer-rule-width` | a colour, a length | `--border`, `1px` | The line along its top. `0` removes it. |
 | `--grid-footer-bg`, `--grid-footer-color` | a colour or `none` | `none`, `--on-surface` | The summary row. |
 | `--grid-footer-rule-color`, `--grid-footer-rule-width` | a colour, a length | `--border`, `1px` | The line above it. `0` removes it. |

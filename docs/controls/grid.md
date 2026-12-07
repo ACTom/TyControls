@@ -55,7 +55,7 @@ end;
 | `FixedColsRight` | 冻结在**右侧**的列数(与 `FixedCols` 对称) |
 | `ShowRowNumbers` | 在行头槽里画行号(按**显示序**,排序后屏幕第一行仍是 1)。需要 `ShowIndicator` 也打开 |
 | `ShowGroupSubtotals` | 分组行上按列显示小计(默认开)。哪些列有小计,看列的汇总方式,和汇总带用同一份设置。见下面《分组与汇总》 |
-| `GroupFooters` | 每组末尾加不加一行组尾,把小计写在各自的列下面:`gfNone`(默认,不加)/ `gfWhenExpanded` / `gfAlways`。见下面《分组与汇总》 |
+| `GroupFooters` | 每组末尾加不加一行组尾,把小计写在各自的列下面:`gfNone`(不加)/ `gfWhenExpanded`(默认)/ `gfAlways`。见下面《分组与汇总》 |
 | `GroupRowFormat` | 分组行标题的格式串,默认 `'%s  (%d)'`。见下面《分组与汇总》 |
 | `HideGroupedColumns` | 分组期间把被分组的列收起来(默认关),列的 `Visible` 不变。见下面《分组与汇总》 |
 | `TreeColumn` / `TreeIndent` | 画成树的那一列(默认 -1,不画)和每级缩进(默认 16)。只有 `TTyStringGrid` 有。见下面《树形列》 |
@@ -753,16 +753,19 @@ end;
 
 | 样子 | `ShowGroupSubtotals` | `GroupFooters` |
 |---|---|---|
-| 小计写在分组行上,对齐在各自的列下(默认) | `True` | `gfNone` |
-| 分组行只写标题,小计写在每组末尾的组尾行 | `False` | `gfWhenExpanded` 或 `gfAlways` |
-| 两处都写 | `True` | `gfWhenExpanded` 或 `gfAlways` |
+| 组名占满整行,展开的组末尾一行组尾行写小计;折叠的组把小计写在自己那一行上(默认) | `True` | `gfWhenExpanded` |
+| 小计写在分组行上、对齐在各自的列下,没有组尾行(4.0 之前的默认) | `True` | `gfNone` |
+| 分组行只写标题,小计都在组尾行上,折叠的组下面也有一行 | 不论 | `gfAlways` |
+| 分组行只写标题,折叠的组看不到小计 | `False` | `gfWhenExpanded` |
+
+分组行只在没有组尾行替它写小计时才写小计,同一组的小计不会两处都写;不写小计的分组行,标题一直铺到行尾。
 
 `GroupFooters` 的取值:
 
 | 取值 | 组尾行 |
 |---|---|
-| `gfNone`(默认) | 不加 |
-| `gfWhenExpanded` | 展开的组末尾加一行 |
+| `gfNone` | 不加 |
+| `gfWhenExpanded`(默认) | 展开的组末尾加一行 |
 | `gfAlways` | 也加在折叠的组的分组行下面 |
 
 - 多级分组时每一级各有组尾行,内层的在前。祖先折叠着的组没有组尾行。
@@ -803,7 +806,7 @@ end;
 |---|---|---|---|
 | `GroupRowFormat` | `string` | `'%s  (%d)'` | 分组行标题 |
 | `ShowGroupSubtotals` | `Boolean` | `True` | 分组行上画小计 |
-| `GroupFooters` | `gfNone` / `gfWhenExpanded` / `gfAlways` | `gfNone` | 组尾行 |
+| `GroupFooters` | `gfNone` / `gfWhenExpanded` / `gfAlways` | `gfWhenExpanded` | 组尾行 |
 | `HideGroupedColumns` | `Boolean` | `False` | 分组期间收起被分组的列,`Visible` 不变 |
 | `GroupToggle` | `gtButton` / `gtRowClick` | `gtButton` | 单击分组行是选中它,还是切换它 |
 | `FocusedGroup` | `Integer`,只读 | | 光标所在的分组行的组号,不在分组行上时 -1 |
@@ -841,6 +844,13 @@ end;
 分组行用 `TyGridGroupRow`,组尾行用 `TyGridGroupFooter`。令牌:`--grid-group-bg`、`--grid-group-color`、
 `--grid-group-indent`,`--grid-group-footer-bg`、`--grid-group-footer-color`、`--grid-group-footer-rule-color`、
 `--grid-group-footer-rule-width`。默认值见 [tycss 参考 §3.7](../tycss-reference.md#37-数据表格)。
+
+4.0 起默认主题和内置皮肤给分组行一层淡底色、半粗的标题(`--grid-group-font-weight`,默认 600),组尾行更淡的底色、
+顶上一条线。`classic`、`xp` 皮肤是按钮面那种灰 / 窗口色的整条色带,组尾行不铺底色。想回到没有底色的样子:
+
+```text
+--grid-group-bg: none; --grid-group-footer-bg: none; --grid-group-font-weight: 400;
+```
 
 ### 不支持的
 

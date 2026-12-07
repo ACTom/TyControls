@@ -501,6 +501,9 @@ begin
   Result.DefaultRowHeight := 20;
   Result.GridLines := False;
   Result.RowCount := 10;
+  { #349: these batch-1 tests describe the group rows as they were laid out before 4.0 --
+    subtotals on the heading, footer rows only when asked for }
+  Result.GroupFooters := gfNone;
 end;
 
 function TTyGridGroupsTest.NewRegionGrid: TGroupGrid;
@@ -581,8 +584,9 @@ end;
 
 { ==== G1: footer rows (#274) ==== }
 
-{ Red if the footer kind is emitted whatever GroupFooters says, or if the default of
-  GroupFooters is not gfNone: a grid that never sets it keeps exactly its old order. }
+{ Red if the footer kind is emitted whatever GroupFooters says: gfNone keeps exactly the old
+  order. (#349: the default is gfWhenExpanded from 4.0 -- this fixture's grids set gfNone,
+  see NewGrid; the default itself is pinned in test.grid.groups2.) }
 procedure TTyGridGroupsTest.TestDefaultHasNoFooters;
 var
   G: TGroupGrid;
@@ -590,7 +594,7 @@ begin
   G := NewRegionGrid;
   G.SetColumnAggregate(1, gagSum);
   G.GroupByColumn(0);
-  AssertTrue('the default is gfNone', G.GroupFooters = gfNone);
+  AssertTrue('gfNone, as NewGrid sets it', G.GroupFooters = gfNone);
   AssertEquals('headings and rows only, as before', 'GdddGdd', Kinds(G));
   AssertEquals('7 display positions, as before', 7, G.DisplayRowCount);
   G := NewTwoLevelGrid;
@@ -3013,9 +3017,11 @@ begin
   G := NewLongKeyGrid;                    { columns 80, 80, 160, 80: edges at 80, 160, 320 }
   G.SetColumnAggregate(3, gagSum);
   G.GroupByColumn(0);
-  G.GroupFooters := gfWhenExpanded;
+  { #349: a heading draws its subtotals only where no footer row carries them -- gfNone here;
+    the footer row's line and the heading of an expanded group are checked further down }
+  G.GroupFooters := gfNone;
   G.StyleOverride := LineCss;
-  AssertEquals('precondition', 'GdddddF', Kinds(G));
+  AssertEquals('precondition', 'Gddddd', Kinds(G));
   right := G.Scale(4) + G.Scale(12) + G.Scale(6) + G.CaptionWidth(0) + G.Scale(6);
   AssertTrue('precondition: the caption ends between 80 and 320', (right > 80) and (right < 320));
   G.GridLines := False;
@@ -3029,7 +3035,6 @@ begin
     AssertTrue('a line where the caption has ended', RedAt(B, 319, r) > 0);
     { (position 1 holds the cursor, whose frame lies over its cell's edges) }
     AssertTrue('a data row keeps its line at the first edge', RedAt(B, 79, G.RowRectAt(2)) > 0);
-    AssertTrue('so does a footer row', RedAt(B, 79, G.RowRectAt(6)) > 0);
     { within the caption's extent the heading looks as it does with no grid lines at all }
     diff := 0;
     for y := r.Top to r.Bottom - 2 do
@@ -3048,6 +3053,18 @@ begin
   try
     AssertEquals('dashed: no line through the caption', 0, RedAt(B, 79, G.RowRectAt(0)));
     AssertTrue('dashed: a data row keeps it', RedAt(B, 79, G.RowRectAt(2)) > 0);
+  finally
+    B.Free;
+  end;
+  { #349: footer rows on; the expanded heading draws no subtotal, so no line crosses it }
+  G.StyleOverride := LineCss;
+  G.GroupFooters := gfWhenExpanded;
+  AssertEquals('precondition', 'GdddddF', Kinds(G));
+  B := G.Render;
+  try
+    r := G.RowRectAt(0);
+    AssertEquals('no line anywhere on the heading', 0, RedAt(B, 319, r));
+    AssertTrue('a footer row keeps its line at the first edge', RedAt(B, 79, G.RowRectAt(6)) > 0);
   finally
     B.Free;
   end;

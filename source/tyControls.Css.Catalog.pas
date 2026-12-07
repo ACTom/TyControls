@@ -5,7 +5,7 @@ unit tyControls.Css.Catalog;
   Change the theme and re-run the script. test.css.catalog guards the two against drift.
 
   The machine-readable tycss vocabulary for the design-time StyleOverride editor:
-    - TyCatalogTokens   : the --custom-property names a theme defines (356 of them).
+    - TyCatalogTokens   : the --custom-property names a theme defines (357 of them).
                           OPEN axis -- a theme may invent more, so the editor SUGGESTS these but
                           must not reject an unknown one.
     - TyCatalogTypeKeys : the control selector heads (259 of them), for the
@@ -18,7 +18,7 @@ unit tyControls.Css.Catalog;
 interface
 
 const
-  TyCatalogTokens: array[0..355] of string = (
+  TyCatalogTokens: array[0..356] of string = (
     '--about-icon-size',
     '--about-title-size',
     '--about-width',
@@ -117,6 +117,7 @@ const
     '--grid-frozen-shadow-size',
     '--grid-group-bg',
     '--grid-group-color',
+    '--grid-group-font-weight',
     '--grid-group-footer-bg',
     '--grid-group-footer-color',
     '--grid-group-footer-rule-color',
