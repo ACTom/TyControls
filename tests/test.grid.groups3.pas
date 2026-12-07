@@ -25,6 +25,7 @@ type
     function  ViewTop(APos: Integer): Integer;      { RowViewTop }
     function  Scroll: Integer;
     procedure SetScroll(AValue: Integer);
+    function  DividerAt(X, Y: Integer): Integer;    { RowDividerAtY }
   end;
 
   TGroup3HostForm = class(TForm)
@@ -152,6 +153,7 @@ type
     procedure TestAPressOnAPushedRowsMarkToggles;
     procedure TestCodeTogglingAPushedRowBringsItBelow;
     procedure TestAPressOnTheMarkOfARowHalfOutOfViewToggles;
+    procedure TestNoRowIsResizedUnderAPinnedRow;
   end;
 
 implementation
@@ -1331,6 +1333,11 @@ begin
   ScrollY := AValue;
 end;
 
+function TGroup3Grid.DividerAt(X, Y: Integer): Integer;
+begin
+  Result := RowDividerAtY(X, Y);
+end;
+
 { ---- the fixture's sticky grid ---- }
 
 function TTyGridGroups3Test.NewStickyGrid: TGroup3Grid;
@@ -1539,6 +1546,21 @@ begin
   G.ClickAt((tg.Left + tg.Right) div 2, 2);
   AssertTrue('A collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
   AssertEquals('scrolled in', 0, G.Scroll);
+end;
+
+{ Red if the edge of a row a pinned row covers can still be dragged in the row header slot
+  (the row is not there to be seen), or if the edges below the pinned rows cannot. }
+procedure TTyGridGroups3Test.TestNoRowIsResizedUnderAPinnedRow;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.ShowIndicator := True;
+  G.SetScroll(100);           { A and x pinned over 0..40 }
+  AssertEquals('under the pinned rows: no edge', -1, G.DividerAt(5, 20));
+  AssertEquals('below them: the edge of the row there', 7, G.DividerAt(5, 60));
+  G.StickyGroupRows := False;
+  AssertEquals('off: the edge of the row at 20', 5, G.DividerAt(5, 20));
 end;
 
 { Red if code that toggles a group whose pinned row is pushed up under an outer one puts its
