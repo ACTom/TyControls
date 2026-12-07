@@ -7979,6 +7979,8 @@ begin
     pos := TyGridRowAtSlot(slot, M);
     if pos < 0 then Continue;
     r := TyGridRowRect(pos, M);
+    { #355: nor is a row whose bottom a pinned row covers -- the pointer may be just below }
+    if (r.Bottom > r.Top) and (RowPosAt(r.Bottom - 1, M) <> pos) then Continue;
     if Abs(AY - r.Bottom) <= tol then Exit(pos);
   end;
 end;

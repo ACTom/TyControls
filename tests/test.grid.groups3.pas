@@ -159,6 +159,7 @@ type
     procedure TestCodeTogglingAPushedRowBringsItBelow;
     procedure TestAPressOnTheMarkOfARowHalfOutOfViewToggles;
     procedure TestNoRowIsResizedUnderAPinnedRow;
+    procedure TestACoveredRowsEdgeIsNotTakenFromBelowThePinnedRows;
   end;
 
 implementation
@@ -1627,6 +1628,21 @@ begin
   AssertEquals('below them: the edge of the row there', 7, G.DividerAt(5, 60));
   G.StickyGroupRows := False;
   AssertEquals('off: the edge of the row at 20', 5, G.DividerAt(5, 20));
+end;
+
+{ Red if the edge of a row the pinned rows cover is taken from just below them (the pointer is
+  on a row that is shown, the edge it lies near is the covered row's). }
+procedure TTyGridGroups3Test.TestACoveredRowsEdgeIsNotTakenFromBelowThePinnedRows;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.ShowIndicator := True;
+  G.SetScroll(100);           { A and x pinned over 0..40; position 6 lies under x }
+  AssertEquals('just below the pinned rows: not the covered row''s edge', -1, G.DividerAt(5, 41));
+  AssertEquals('the next edge down is the shown row''s', 7, G.DividerAt(5, 59));
+  G.StickyGroupRows := False;
+  AssertEquals('off: the edge of position 6', 6, G.DividerAt(5, 41));
 end;
 
 { Red if code that toggles a group whose pinned row is pushed up under an outer one puts its
