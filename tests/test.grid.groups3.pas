@@ -149,6 +149,9 @@ type
     procedure TestAFocusedPinnedRowWearsTheCursor;
     procedure TestAShortBodyBringsTheRowInAsFarAsItCan;
     procedure TestAPushedPinnedRowIsBroughtInFull;
+    procedure TestAPressOnAPushedRowsMarkToggles;
+    procedure TestCodeTogglingAPushedRowBringsItBelow;
+    procedure TestAPressOnTheMarkOfARowHalfOutOfViewToggles;
   end;
 
 implementation
@@ -1501,6 +1504,56 @@ begin
   AssertEquals('on x', 'x', G.GroupInfo(G.FocusedGroup).Key);
   AssertEquals('brought in below A', 20, G.RowRectAt(1).Top);
   AssertEquals('so far and no further', 0, G.Scroll);
+end;
+
+{ Red if a press on the mark of a pinned row pushed up under an outer one is judged against
+  where the row is after the cursor has scrolled it in (the mark is not there any more, and
+  the press only focuses). }
+procedure TTyGridGroups3Test.TestAPressOnAPushedRowsMarkToggles;
+var
+  G: TGroup3Grid;
+  tg: TRect;
+begin
+  G := NewStickyGrid;
+  G.CollapseGroup(1);
+  G.SetScroll(15);
+  tg := G.ToggleRectAt(1);
+  AssertTrue('its mark half under A', (tg.Top < 20) and (tg.Bottom > 20));
+  G.ClickAt((tg.Left + tg.Right) div 2, 20);
+  AssertFalse('x expanded', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('and brought in below A', 20, G.RowRectAt(1).Top);
+end;
+
+{ Red if a press on the mark of a group row half out of view at the top is judged after the
+  cursor has scrolled the row in (no pinned rows here). }
+procedure TTyGridGroups3Test.TestAPressOnTheMarkOfARowHalfOutOfViewToggles;
+var
+  G: TGroup3Grid;
+  tg: TRect;
+begin
+  G := NewStickyGrid;
+  G.StickyGroupRows := False;
+  G.SetScroll(10);
+  tg := G.ToggleRectAt(0);
+  AssertTrue('its mark half out of view', (tg.Top < 0) and (tg.Bottom > 0));
+  G.ClickAt((tg.Left + tg.Right) div 2, 2);
+  AssertTrue('A collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('scrolled in', 0, G.Scroll);
+end;
+
+{ Red if code that toggles a group whose pinned row is pushed up under an outer one puts its
+  heading where that row was (under the outer one) instead of below it. }
+procedure TTyGridGroups3Test.TestCodeTogglingAPushedRowBringsItBelow;
+var
+  G: TGroup3Grid;
+begin
+  G := NewStickyGrid;
+  G.CollapseGroup(1);
+  G.SetScroll(15);
+  AssertEquals('x pushed', 'A@0 x@5', G.PinnedText);
+  G.ExpandGroup(1);
+  AssertEquals('its heading below A', 20, G.RowRectAt(1).Top);
+  AssertEquals('scrolled to it', 0, G.Scroll);
 end;
 
 { Red if the pinned rows do not start under the whole header stack (the grouping panel and the

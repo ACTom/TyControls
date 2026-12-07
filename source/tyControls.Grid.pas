@@ -13246,6 +13246,7 @@ var
   hit: TTyGridHit;
   gPos, gIdx: Integer;
   gPath: string;
+  onMark: Boolean;
 begin
   { #48. A press on the grid first leaves the edited cell, the way moving to another cell
     does: a valid value is committed and the gesture goes on; one OnValidateCell refuses
@@ -13330,9 +13331,12 @@ begin
     begin
       FPressOnGroup := True;
       gPath := FGroups[gIdx].Path;
+      { #355: on its mark where it is drawn now -- putting the cursor on it may scroll it (a
+        pinned row pushed up under another, a row half out of view) }
+      onMark := (FGroupToggle = gtRowClick) or PtInRect(GroupToggleRect(gPos), Point(X, Y));
       if HandleAllocated and CanFocus then SetFocus;
       FocusGroupRow(gIdx);
-      if (FGroupToggle = gtRowClick) or PtInRect(GroupToggleRect(gPos), Point(X, Y)) then
+      if onMark then
       begin
         FPressOnToggle := True;
         gIdx := GroupIndexOfPath(gPath, gIdx);
