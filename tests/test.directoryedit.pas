@@ -49,6 +49,7 @@ type
     procedure TestThePickerListsHiddenFoldersOnlyWithShowHidden;
     procedure TestAPreselectedFolderInsideAHiddenOneIsKept;
     procedure TestANearerAncestorNeverOverwritesThePathField;
+    procedure TestAFolderWithOnlyHiddenSubfoldersHasNoArrow;
   end;
 
 implementation
@@ -335,6 +336,61 @@ begin
   finally
     RemoveDir(target);
     DropHidden(FRoot + PathDelim + '.other');
+  end;
+end;
+
+{ #341: with ShowHidden off, a folder whose only subfolders are hidden showed an expand arrow that
+  expanded to nothing -- the arrow came from a probe that counted hidden folders. The arrow is
+  there iff expanding lists something: with ShowHidden on the hidden ones count, and a hidden
+  folder on the way to the preselected one is listed either way, so its parent keeps the arrow. }
+procedure TSelectPathShowHiddenTest.TestAFolderWithOnlyHiddenSubfoldersHasNoArrow;
+
+  function ArrowOn(AShowHidden: Boolean; const ADirectory, AName: string): Boolean;
+  var
+    dlg: TTySelectPathDialog;
+    f: TTySelectPathForm;
+    node: PTyTreeNode;
+  begin
+    Result := False;
+    dlg := TTySelectPathDialog.Create(nil);
+    try
+      dlg.Root := FRoot;
+      dlg.ShowHidden := AShowHidden;
+      dlg.Directory := ADirectory;
+      f := dlg.BuildForm;
+      try
+        node := f.Tree.GetFirstChild(f.Tree.GetFirst);
+        while (node <> nil) and (f.NodeText(node) <> AName) do
+          node := f.Tree.GetNextSibling(node);
+        AssertTrue('the tree lists ' + AName, node <> nil);
+        f.Tree.InitNode(node);
+        Result := f.Tree.HasChildren[node];
+      finally
+        f.Free;
+      end;
+    finally
+      dlg.Free;
+    end;
+  end;
+
+var
+  only: string;
+begin
+  only := FRoot + PathDelim + 'shown' + PathDelim + '.only';
+  MakeHidden(only);
+  try
+    AssertFalse('ShowHidden off: only a hidden subfolder, no arrow',
+      ArrowOn(False, FRoot + PathDelim + 'shown', 'shown'));
+    AssertTrue('ShowHidden on: the hidden subfolder is listed, so the arrow is there',
+      ArrowOn(True, FRoot + PathDelim + 'shown', 'shown'));
+    AssertTrue('ShowHidden off, but the hidden subfolder is on the way to the preselected one',
+      ArrowOn(False, only, 'shown'));
+    ForceDirectories(FRoot + PathDelim + 'shown' + PathDelim + 'plain');
+    AssertTrue('ShowHidden off: a visible subfolder still gives the arrow',
+      ArrowOn(False, FRoot + PathDelim + 'shown', 'shown'));
+  finally
+    RemoveDir(FRoot + PathDelim + 'shown' + PathDelim + 'plain');
+    DropHidden(only);
   end;
 end;
 

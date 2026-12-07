@@ -9,7 +9,7 @@ uses
   tyControls.Controller;
 
 function TySubdirectories(const APath: string; AShowHidden: Boolean = True): TStringArray;
-function TyPathHasSubdir(const APath: string): Boolean;
+function TyPathHasSubdir(const APath: string; AShowHidden: Boolean = True): Boolean;
 function TyDriveRoots: TStringArray;
 
 type
@@ -197,11 +197,17 @@ begin
   end;
 end;
 
-function TyPathHasSubdir(const APath: string): Boolean;
+function TyPathHasSubdir(const APath: string; AShowHidden: Boolean): Boolean;
 begin
-  { Same semantics as Length(TySubdirectories(APath)) > 0 -- any subdirectory,
-    hidden counted -- but stops at the first hit instead of listing them all. }
-  Result := TyFsHasSubdir(APath);
+  { Same semantics as Length(TySubdirectories(APath, AShowHidden)) > 0, but stops at the first
+    hit instead of listing them all. #341: it was TyFsHasSubdir, which asks the OS for
+    faDirectory only -- on Windows that leaves hidden folders out, so a folder holding only
+    hidden ones had no arrow with ShowHidden on; on Unix a dot folder counts, so it had one
+    with ShowHidden off. TyFsHasEntry reads every entry and applies fotHidden itself. }
+  if AShowHidden then
+    Result := TyFsHasEntry(APath, [fotFolders, fotHidden])
+  else
+    Result := TyFsHasEntry(APath, [fotFolders]);
 end;
 
 { Deliberately NOT delegated to tyControls.FileSystem.TyFsRoots: this picker's root
@@ -515,9 +521,15 @@ end;
 
 procedure TTySelectPathForm.TreeInitNode(Sender: TTyCustomTreeView;
   ParentNode, Node: PTyTreeNode; var InitStates: TTyNodeInitStates);
+var p: string;
 begin
-  { show an expand arrow iff this directory actually has subdirectories }
-  if TyPathHasSubdir(NodePath(Node)) then
+  { The expand arrow iff expanding lists something (#341): a subfolder ShowHidden lets through,
+    or -- ShowHidden off -- a hidden one on the way to the preselected folder, which
+    PopulateChildren lists all the same (#336). }
+  p := ExcludeTrailingPathDelimiter(NodePath(Node));   // the ancestor test's form; '/' -> ''
+  if TyPathHasSubdir(NodePath(Node), FShowHidden) or
+     (not FShowHidden and (FKeepPath <> '') and not SameFileName(p, FKeepPath) and
+      TyIsSelfOrAncestorPath(p, FKeepPath)) then
     Include(InitStates, ivsHasChildren);
 end;
 
