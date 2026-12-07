@@ -1811,7 +1811,7 @@ begin
   AssertEquals('the display order is left as it was', 3, G.DisplayRowCount);
   AssertEquals('row 3 still at position 1', 1, G.DataPos(3));
 
-  { grouped and a tree column: grouping orders the rows, a collapsed node still hides }
+  { grouped and a tree column: grouping wins, a collapsed node hides nothing (#359) }
   G.GroupByColumn(3);
   AssertEquals('grouped, node 0 collapsed: every row', 150, G.AggregateValue(1), 0);
   AssertEquals('grouped: five data rows', 5, G.AggregateValue(2), 0);

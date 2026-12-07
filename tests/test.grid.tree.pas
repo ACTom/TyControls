@@ -3024,8 +3024,12 @@ begin
   AssertEquals('asked twice (the host''s own call), told once', 'E0 E0 e0 ', FLog);
 end;
 
-{ Breaks when RowCollapsedByTree (the order of a grouped grid with a tree column) lets a
-  root's flag hide its children under --grid-tree-root: 0. }
+{ Breaks when RowCollapsedByTree lets a root's flag hide its children under
+  --grid-tree-root: 0, or when a grouped grid lets a collapsed node hide rows at all.
+  #359 changed what this test pinned: it said a grouped grid's collapsed root hid its
+  children until --grid-tree-root: 0. Grouping wins now: while the grid is grouped the tree
+  column is a plain column and no node hides a row; the root's flag counts again once the
+  grid is ungrouped, and --grid-tree-root: 0 then keeps the root open as before. }
 procedure TTyGridTreeTest.TestRootZeroOpensACollapsedRootOfAGroupedTree;
 
   function DataRowsShown: Integer;
@@ -3040,9 +3044,14 @@ begin
   MakeTree([0, 1, 1, 0]);
   FG.CollapseNode(0);
   FG.GroupByColumn(3);
-  AssertEquals('precondition: rows 1 and 2 hidden', 2, DataRowsShown);
+  AssertEquals('grouped: the collapsed root hides nothing', 4, DataRowsShown);
+  AssertFalse('nor does RowCollapsedByTree say so', FG.RowCollapsedByTree(1));
+  FG.UngroupRows;
+  AssertEquals('precondition: ungrouped, rows 1 and 2 hidden', 2, DataRowsShown);
+  AssertTrue(FG.RowCollapsedByTree(1));
   FG.StyleOverride := '--grid-tree-root: 0';
   AssertEquals('a root shows its children whatever its flag says', 4, DataRowsShown);
+  AssertFalse(FG.RowCollapsedByTree(1));
 end;
 
 { Breaks when DrawTreeLines does not cut the slot's width to the row's height as
