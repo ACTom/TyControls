@@ -65,6 +65,8 @@ function DemoToday: TDateTime;
 function RequestKindName(AKind: TRequestKind): string;
 function RequestStatusName(AStatus: TRequestStatus): string;
 function StageName(AStage: Integer): string;
+{ A stage's title on the approval rail: shorter than StageName, so four fit a narrow card. }
+function StageStepTitle(AStage: Integer): string;
 function RequestCode(AID: Integer): string;
 function MoneyText(AValue: Double): string;
 { The approvers of a request, in order: AEntry.Approvers split at rsNameSeparator. }
@@ -88,6 +90,8 @@ resourcestring
   rsStageManager = 'Manager review';
   rsStageFinance = 'Finance review';
   rsStageDone = 'Done';
+  rsStepManager = 'Manager';
+  rsStepFinance = 'Finance';
   rsRequestCode = 'REQ-%d';
   rsMoney = '¥%s';
   rsRequest01 = 'Laptops for the Platform team';
@@ -374,6 +378,16 @@ begin
     2: Result := rsStageFinance;
   else
     Result := rsStageDone;
+  end;
+end;
+
+function StageStepTitle(AStage: Integer): string;
+begin
+  case AStage of
+    1: Result := rsStepManager;
+    2: Result := rsStepFinance;
+  else
+    Result := StageName(AStage);
   end;
 end;
 

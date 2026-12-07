@@ -3256,6 +3256,15 @@ msgstr "审批中"
 msgid "Manager review"
 msgstr "主管审批"
 
+#: admin_requests_data.rsstepmanager
+msgid "Manager"
+msgstr "主管审批"
+
+#: admin_requests_data.rsstepfinance
+msgctxt "admin_requests_data.rsstepfinance"
+msgid "Finance"
+msgstr "财务审批"
+
 #: admin_requests_data.rsstagedone
 msgid "Done"
 msgstr "完成"

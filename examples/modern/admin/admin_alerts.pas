@@ -229,6 +229,10 @@ begin
     HealthStatus.Caption := Format(rsSomeDown, [Reachable, ServiceCount]);
     LiveDot.StyleClass := 'admin-dot admin-dot-danger';
   end;
+  { Between checks the bar shows the share of services that answered; while a check runs
+    it shows how far the check has got. }
+  if not CheckTimer.Enabled then
+    HealthProgress.Position := Reachable * 100 div ServiceCount;
 end;
 
 procedure TAdminAlertsForm.Notify(AToast: TTyNotification; const ATitle, AMessage: string);

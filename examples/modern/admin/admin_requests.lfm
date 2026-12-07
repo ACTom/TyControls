@@ -410,8 +410,8 @@ object AdminRequestsForm: TAdminRequestsForm
           Anchors = [akTop, akLeft, akRight]
           Items.Strings = (
             'Submitted'
-            'Manager review'
-            'Finance review'
+            'Manager'
+            'Finance'
             'Done')
           TabOrder = 0
         end

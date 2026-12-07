@@ -229,10 +229,10 @@ begin
   TranslateItem(StatusFilter.Items, 'Returned', rsFilterReturned);
   TranslateItem(StatusFilter.Items, 'Approved', rsFilterApproved);
   TranslateItem(StatusFilter.Items, 'Drafts', rsFilterDrafts);
-  TranslateItem(ProgressSteps.Items, 'Submitted', StageName(0));
-  TranslateItem(ProgressSteps.Items, 'Manager review', StageName(1));
-  TranslateItem(ProgressSteps.Items, 'Finance review', StageName(2));
-  TranslateItem(ProgressSteps.Items, 'Done', StageName(3));
+  TranslateItem(ProgressSteps.Items, 'Submitted', StageStepTitle(0));
+  TranslateItem(ProgressSteps.Items, 'Manager', StageStepTitle(1));
+  TranslateItem(ProgressSteps.Items, 'Finance', StageStepTitle(2));
+  TranslateItem(ProgressSteps.Items, 'Done', StageStepTitle(3));
   TranslateColumn(ColRequest, 'Request', rsColumnRequest);
   TranslateColumn(ColAmount, 'Amount', rsColumnAmount);
   TranslateColumn(ColStatus, 'Status', rsColumnStatus);
@@ -437,7 +437,7 @@ procedure TAdminRequestsForm.LayoutTags;
 var
   Tags: array[0..3] of TTyTag;
   Chip: TTyTag;
-  X, Gap: Integer;
+  X, Gap, W, H: Integer;
 begin
   Tags[0] := StatusTag;
   Tags[1] := UrgentTag;
@@ -448,9 +448,13 @@ begin
   for Chip in Tags do
     if Chip.Visible then
     begin
-      Chip.AdjustSize;
-      Chip.Left := X;
-      Inc(X, Chip.Width + Gap);
+      { Ask the chip for the width its new caption needs: AdjustSize is deferred while the
+        page lays itself out, so Width would still be the old caption's. }
+      W := 0;
+      H := 0;
+      Chip.GetPreferredSize(W, H, True, False);
+      Chip.SetBounds(X, Chip.Top, W, Chip.Height);
+      Inc(X, W + Gap);
     end;
 end;
 
