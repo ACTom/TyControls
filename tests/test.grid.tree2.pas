@@ -13,6 +13,7 @@ uses
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.Grid,
   tyControls.Css.Parser, tyControls.TreeView, tyControls.BuiltinThemes, tyControls.Painter,
+  tyControls.Grid.Layout,
   test.grid.tree;
 
 type
@@ -25,6 +26,11 @@ type
     function RootFlat: Boolean;
     { the colour DrawTreeLines draws with }
     function LineColour: TBGRAPixel;
+  public
+    { review: the width and the rows the last frame was laid out with }
+    FrameW, FrameRows: Integer;
+    procedure RenderBackgroundBitmap(P: TTyPainter; const M: TTyGridMetrics;
+      const R: TRect); override;
   end;
 
   { review: a root to read form fragments into }
@@ -75,7 +81,11 @@ type
     function  InkIn(ABmp: TBGRABitmap; const R: TRect): Integer;
   private
     { review }
+    FHasCalls: Integer;           { OnGetHasChildren calls }
     FExpanding: string;           { the rows OnNodeExpanding was asked about; the band's rows }
+    procedure HasFromNextRow(Sender: TObject; ARow: Integer; var AHas: Boolean);
+    procedure HasLazy(Sender: TObject; ARow: Integer; var AHas: Boolean);
+    procedure NoteExpanding(Sender: TObject; ARow: Integer; var AAllow: Boolean);
     procedure NoteBandRows(Sender: TObject; ACol, AGroupIndex: Integer;
       const ARows: array of Integer; var AValue: Double; var AText: string);
     { the four-level tree under TreeExpandedLevels AN, grouped by column 2 ('x' for A's rows
@@ -145,6 +155,10 @@ type
     procedure TestUngroupingBringsTheTreeBackAsItWas;
     procedure TestAGroupedTreeLoadsTheSameWhateverTheOrder;
     procedure TestAGroupedTreesBandTakesItsRowsAsTheGroupsShowThem;
+    { review of batch 2: the start states and the order (#352), and their cost }
+    procedure TestLevelsWrittenAfterTheRowsStartTheNodesAndTheOrderFollows;
+    procedure TestTheStartAsksTheHostOnlyAboutRowsItAsksAnyway;
+    procedure TestALeafTheHostSaysHasChildrenStartsAsItsLevelSays;
   end;
 
 implementation
@@ -174,6 +188,14 @@ end;
 function TTree2Grid.LineColour: TBGRAPixel;
 begin
   Result := TreeLineColor(CurrentStyle);
+end;
+
+procedure TTree2Grid.RenderBackgroundBitmap(P: TTyPainter; const M: TTyGridMetrics;
+  const R: TRect);
+begin
+  FrameW := M.ClientW;
+  FrameRows := M.RowCount;
+  inherited RenderBackgroundBitmap(P, M, R);
 end;
 
 { ---- TTv2Access ---- }
@@ -1649,6 +1671,44 @@ begin
   if (ARow >= 0) and (ARow <= High(FOURLV)) then ALevel := FOURLV[ARow];
 end;
 
+procedure TTyGridTree2Test.HasFromNextRow(Sender: TObject; ARow: Integer; var AHas: Boolean);
+var g: TTyStringGrid;
+begin
+  Inc(FHasCalls);
+  g := TTyStringGrid(Sender);
+  AHas := (ARow + 1 < g.RowCount)
+    and (StrToIntDef(g.Cells[1, ARow + 1], 0) > StrToIntDef(g.Cells[1, ARow], 0));
+end;
+
+procedure TTyGridTree2Test.HasLazy(Sender: TObject; ARow: Integer; var AHas: Boolean);
+var g: TTyStringGrid;
+begin
+  { children not loaded yet ('lazy' in column 2), or loaded below it }
+  Inc(FHasCalls);
+  g := TTyStringGrid(Sender);
+  AHas := (g.Cells[2, ARow] = 'lazy') or ((ARow + 1 < g.RowCount)
+    and (StrToIntDef(g.Cells[1, ARow + 1], 0) > StrToIntDef(g.Cells[1, ARow], 0)));
+end;
+
+procedure TTyGridTree2Test.NoteExpanding(Sender: TObject; ARow: Integer; var AAllow: Boolean);
+var
+  g: TTyStringGrid;
+  lv, k: Integer;
+begin
+  { the doc's lazy loading: a node's two children are put in below it as it first opens }
+  g := TTyStringGrid(Sender);
+  FExpanding := FExpanding + IntToStr(ARow) + ' ';
+  if g.Cells[2, ARow] <> 'lazy' then Exit;
+  g.Cells[2, ARow] := '';
+  lv := StrToIntDef(g.Cells[1, ARow], 0);
+  for k := 1 to 2 do
+  begin
+    g.InsertRow(ARow + 1);
+    g.Cells[0, ARow + 1] := g.Cells[0, ARow] + '.' + IntToStr(3 - k);
+    g.Cells[1, ARow + 1] := IntToStr(lv + 1);
+  end;
+end;
+
 procedure TTyGridTree2Test.NoteBandRows(Sender: TObject; ACol, AGroupIndex: Integer;
   const ARows: array of Integer; var AValue: Double; var AText: string);
 var i: Integer;
@@ -1921,6 +1981,174 @@ begin
   FExpanding := '';
   AssertEquals('every row', 10, FG.AggregateValue(3), 0);
   AssertEquals('B''s group first, then A''s, as shown', '8,9,0,1,2,3,4,5,6,7', FExpanding);
+end;
+
+{ #352, review. Breaks when TreeExpandedLevels works out a node's start state somewhere the
+  order does not follow (a paint asking the node's state after the levels were written): the
+  node is said to be collapsed while its rows stay shown, and a click on its mark "expands" it
+  with nothing to see. Also when the scroll range stays the one of the rows before. }
+procedure TTyGridTree2Test.TestLevelsWrittenAfterTheRowsStartTheNodesAndTheOrderFollows;
+var
+  host: TTree2HostForm;
+  bmp: TBGRABitmap;
+  r: Integer;
+begin
+  host := ReadFragment('object TreeHost33: TTree2HostForm'#10 +
+    '  object Grid: TTree2Grid'#10 +
+    '    Header.Columns = <'#10 +
+    '      item'#10 +
+    '      end'#10 +
+    '      item'#10 +
+    '      end>'#10 +
+    '    TreeColumn = 0'#10 +
+    '    TreeExpandedLevels = 0'#10 +
+    '  end'#10 +
+    'end'#10);
+  try
+    FG := host.Grid;
+    FG.OnGetNodeLevel := @LevelFromCell;
+    { the host fills the grid in code: the rows first, then their levels }
+    FG.RowCount := 3;
+    FG.Cells[1, 0] := '0';
+    FG.Cells[1, 1] := '1';
+    FG.Cells[1, 2] := '1';
+    { the paint first: the frame has the rows the node's state leaves }
+    bmp := FG.Render;
+    bmp.Free;
+    AssertEquals('the frame was laid out with one row', 1, FG.FrameRows);
+    AssertTrue('row 0 starts collapsed', FG.NodeCollapsed(0));
+    AssertEquals('and its rows are hidden', '0', Shown);
+    FG.ToggleNode(0);
+    AssertEquals('opened: its rows come', '0,1,2', Shown);
+    { the node's state asked first, by code }
+    FG.TreeExpandedLevels := -1;
+    FG.TreeExpandedLevels := 0;
+    for r := 0 to 2 do FG.Cells[1, r] := '';
+    FG.RowCount := 0;
+    FG.RowCount := 3;
+    AssertEquals('precondition: three roots', '0,1,2', Shown);
+    FG.Cells[1, 0] := '0';
+    FG.Cells[1, 1] := '1';
+    FG.Cells[1, 2] := '1';
+    AssertTrue('row 0 starts collapsed', FG.NodeCollapsed(0));
+    AssertEquals('the order follows', '0', Shown);
+    { and with a scroll range to follow: the frame is laid out after it }
+    FG.TreeExpandedLevels := -1;
+    FG.TreeExpandedLevels := 0;
+    for r := 0 to 2 do FG.Cells[1, r] := '';
+    FG.RowCount := 0;
+    FG.RowCount := 30;
+    AssertTrue('precondition: thirty rows need a scroll bar', FG.VScrollBar.Visible);
+    for r := 1 to 29 do FG.Cells[1, r] := '1';
+    bmp := FG.Render;
+    bmp.Free;
+    AssertFalse('one row needs no scroll bar', FG.VScrollBar.Visible);
+    AssertEquals('and the frame is as wide as the grid', FG.ClientWidth, FG.FrameW);
+    AssertEquals('one root, collapsed', '0', Shown);
+    { rows written under a node that is collapsed already go under it -- its state did not
+      change, its children did }
+    FG.Cells[1, 20] := '0';
+    bmp := FG.Render;
+    bmp.Free;
+    AssertEquals('row 20 a root now, collapsed with its children', '0,20', Shown);
+    FG.Cells[1, 20] := '1';
+    bmp := FG.Render;
+    bmp.Free;
+    AssertEquals('under row 0 again', '0', Shown);
+    { a node the user collapsed, without TreeExpandedLevels }
+    FG.TreeExpandedLevels := -1;
+    AssertEquals('precondition', 30, FG.DisplayRowCount);
+    FG.ToggleNode(0);
+    FG.ToggleNode(0);                       { open }
+    FG.Cells[1, 20] := '0';
+    FG.Cells[1, 21] := '1';
+    FG.ToggleNode(20);                      { closed: 21 .. 29 under it }
+    AssertEquals('precondition: 0 .. 20', 21, FG.DisplayRowCount);
+    FG.Cells[1, 25] := '0';                 { 25 .. 29 under a root of their own }
+    bmp := FG.Render;
+    bmp.Free;
+    AssertEquals('they come out from under row 20', 26, FG.DisplayRowCount);
+  finally
+    FG := nil;
+    host.Free;
+  end;
+end;
+
+{ #352, review. Breaks when working out the start states asks OnGetHasChildren about every
+  row each time the tree index is built (after each edit of a tree from OnGetNodeLevel),
+  instead of taking "has children" from the index and asking the host only about the rows
+  the grid asks about anyway. }
+procedure TTyGridTree2Test.TestTheStartAsksTheHostOnlyAboutRowsItAsksAnyway;
+var
+  i: Integer;
+  c: TTyColumn;
+  bmp: TBGRABitmap;
+begin
+  FG := TTree2Grid.Create(FForm);
+  FG.Parent := FForm;
+  FG.Controller := FCtl;
+  FG.Font.PixelsPerInch := 96;
+  FG.DoubleBuffered := False;
+  FG.SetBounds(0, 0, 400, 300);
+  for i := 0 to 3 do
+  begin
+    c := FG.Header.Columns.Add as TTyColumn;
+    c.Width := 80;
+  end;
+  FG.Header.Options := FG.Header.Options - [hoVisible];
+  FG.DefaultRowHeight := 20;
+  FG.TreeExpandedLevels := 0;
+  FG.RowCount := 1000;
+  { a hundred roots of nine children each }
+  for i := 0 to 999 do
+    if i mod 10 = 0 then FG.Cells[1, i] := '0' else FG.Cells[1, i] := '1';
+  FG.OnGetNodeLevel := @LevelFromCell;
+  FG.OnGetHasChildren := @HasFromNextRow;
+  FG.TreeColumn := 0;
+  AssertEquals('precondition: the roots, collapsed', 100, FG.DisplayRowCount);
+  FHasCalls := 0;
+  FG.Cells[3, 500] := 'x';                  { the index is read again }
+  AssertTrue('a node''s state asked: the start states first', FG.NodeCollapsed(500));
+  AssertEquals('they asked the host nothing', 0, FHasCalls);
+  FG.Cells[3, 500] := 'y';
+  bmp := FG.Render;
+  bmp.Free;
+  AssertTrue(Format('a paint asks about the rows it shows: %d calls', [FHasCalls]),
+    FHasCalls <= 3 * 15);
+  AssertEquals(100, FG.DisplayRowCount);
+end;
+
+{ #352, review. Breaks when a node with no rows under it yet, whose children OnGetHasChildren
+  says are to come (loaded as it opens), no longer starts as its level says -- and when
+  ExpandAllNodes passes over such a node. }
+procedure TTyGridTree2Test.TestALeafTheHostSaysHasChildrenStartsAsItsLevelSays;
+var
+  i: Integer;
+  bmp: TBGRABitmap;
+begin
+  MakeTree([0, 0, 0, 0]);
+  for i := 0 to 3 do FG.Cells[2, i] := 'lazy';
+  FG.Cells[2, 3] := '';                     { row 3 has no children }
+  FG.OnGetHasChildren := @HasLazy;
+  FG.OnNodeExpanding := @NoteExpanding;
+  FG.TreeExpandedLevels := 0;
+  bmp := FG.Render;
+  bmp.Free;
+  AssertTrue('a node to be loaded starts collapsed', FG.NodeCollapsed(1));
+  AssertFalse('a leaf has no state', FG.NodeCollapsed(3));
+  FG.ToggleNode(1);
+  AssertEquals('opened and loaded', '0,1,2,3,4,5', Shown);
+  { nodes nothing has asked about yet: ExpandAllNodes asks, and opens each }
+  FreeAndNil(FG);
+  MakeTree([0, 0, 0]);
+  for i := 0 to 2 do FG.Cells[2, i] := 'lazy';
+  FG.OnGetHasChildren := @HasLazy;
+  FG.OnNodeExpanding := @NoteExpanding;
+  FG.TreeExpandedLevels := 0;
+  FExpanding := '';
+  FG.ExpandAllNodes;
+  AssertEquals('each opened, below the ones loaded before it', '0 3 6 ', FExpanding);
+  AssertEquals('0,1,2,3,4,5,6,7,8', Shown);
 end;
 
 initialization

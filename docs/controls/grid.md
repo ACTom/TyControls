@@ -573,6 +573,11 @@ Grid.TreeParentColumn := 2;     // 父编号
   - 用户或代码展开、折叠过的节点(点、按键、双击、`ToggleNode`、`ExpandNode`、`CollapseAllNodes`……,
     要的就是它现在的样子也算)从此保持给它的样子;没人动过的节点一直按自己的层级来,
     所以后来插入的行、后来才有了孩子的行、层级改了的行,都按层级定。
+    显示出来的行跟着变:比如设计期设了 `TreeExpandedLevels`,代码先设 `RowCount`、再往格子里写层级,
+    写完显示的就是按层级折好的树,不会出现节点画成折叠、下面的行却还显示着的情况。
+  - 一个节点有没有孩子:下面有行的就算有,不问 `OnGetHasChildren`;下面还没有行的(展开时才加载的那种)
+    才问它,而且在表格本来就要问这一行的时候问(画到这一行、按键或代码要它的状态、`ExpandAllNodes`),
+    不会每次重读树都把每一行问一遍。
   - 从头再来(每个节点都按层级)的时候:载入窗体、第一次设 `TreeColumn`、设 `TreeKeyColumn` / `TreeParentColumn`、
     设 `TreeExpandedLevels` 本身、行重新装进来(`RowCount` 从 0 起、`Clear`、导入 CSV)。树换到另一列不算。
   - 这是一开始的状态,不是一次折叠:不发 `OnNodeCollapsing` / `OnNodeCollapsed`,也不进撤销。

@@ -2821,6 +2821,14 @@ type
     FTreeExpandedLevels: Integer;
     FTreeStartFor: Cardinal;      { the index build ApplyTreeStart last ran for, plus one }
     FTreeStarting: Boolean;
+    { review: with OnGetHasChildren, the rows with no rows under them whose start state was
+      worked out (the host asked) since the index build ApplyTreeStart last ran for; empty
+      without the event. See LeafStart. }
+    FTreeLeafAsked: array of Boolean;
+    { review: the tree index build a tree's order was last built from (or followed,
+      SyncTreeOrder), plus one; 0 = none. FOrderParents: that index's parents. }
+    FOrderTreeGen: Cardinal;
+    FOrderParents: array of Integer;
     { set while a physical sort takes the order of every row, collapsed or not }
     FTreeOrderIgnoresCollapse: Boolean;
     { #280: what the tree lines need to know about the rows SHOWN, worked out once per build
@@ -2978,10 +2986,32 @@ type
     procedure SetTreeExpandedLevels(AValue: Integer);
     { #352. The start state of every node nobody has expanded or collapsed: collapsed from
       level TreeExpandedLevels down (never a root --grid-tree-root: 0 keeps open), expanded
-      above it. Once per build of the tree index, before the order is built and before a
-      node's state is asked; no event, no undo -- a node starts so. #359: not while the grid
-      is grouped, nor while a form is read (whether it is grouped is not known yet). }
-    procedure ApplyTreeStart;
+      above it. Once per build of the tree index, as the order is built (RebuildOrder) or
+      made to follow it (SyncTreeOrder); no event, no undo -- a node starts so. #359: not while
+      the grid is grouped, nor while a form is read (whether it is grouped is not known yet).
+      Review: a row with rows under it has children -- the index says so, OnGetHasChildren is
+      not asked; a row with none is left to LeafStart. True = a flag the order hangs on (a
+      row with rows under it) changed. }
+    function  ApplyTreeStart: Boolean;
+    { Review. The order stands, and the tree index was read again since it was built (a cell
+      written while the levels come from OnGetNodeLevel): the start states of the index as it
+      is (ApplyTreeStart), and whether the order is stale for them -- a node started
+      otherwise, or, with a node collapsed, a row went under another parent. True = stale
+      (FOrderValid is False now). Not for every question about the order (a loop that writes
+      and asks would read the tree again each time): a paint and the questions about a
+      node's state ask, through FollowTree. }
+    function  SyncTreeOrder: Boolean;
+    { Review. SyncTreeOrder, and when the order was stale, the order, the scroll range and
+      the picture rebuilt for it. }
+    procedure FollowTree;
+    { Review. The start states for the tree as it is now, before a node's state is asked:
+      while the order is to be built anyway, ApplyTreeStart; while it stands, FollowTree. }
+    procedure TreeStartNow;
+    { Review. The start state of a row with no rows under it, which only OnGetHasChildren can
+      say has children (to be loaded as it opens): worked out the first time the grid asks
+      about the row after ApplyTreeStart (painting its mark, a key, a call), so that the host
+      is asked about the rows the grid asks about anyway. Its flag hides no row. }
+    procedure LeafStart(ARow: Integer);
     { a node's collapsed flag as it is stored, without ApplyTreeStart first }
     function  TreeFlag(ARow: Integer): Boolean;
     { #352: the user or code decided this node's state: TreeExpandedLevels leaves it alone }
@@ -3557,6 +3587,9 @@ type
     procedure TreeStartOver; override;
     { #359: a tree column and no grouping (TreeOrderApplies) }
     function  TreeInForce: Boolean; override;
+    { review: the order follows a tree index read again since it was built before a pixel is
+      painted (FollowTree) }
+    procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer); override;
     procedure HandleAttrChanging(const AKey: string);
     function  SnapshotAttr(const AKey: string): TTyGridAttrSnapshot;
     procedure RestoreAttr(const AKey: string; const ASnap: TTyGridAttrSnapshot);
@@ -13727,8 +13760,9 @@ begin
   FBuildingOrder := True;
   FOrderChangedWhileBuilding := False;
   try
-  { #352: the nodes' start states, before the order is built from them. #359: none while
-    the grid is grouped. }
+  { #352: the nodes' start states, before the order is built from them -- here, or where the
+    order is made to follow them (SyncTreeOrder), so that the order always has the states
+    the nodes have. #359: none while the grid is grouped. }
   ApplyTreeStart;
   SetLength(FOrder, RowCount);
   SetLength(FRank, RowCount);
@@ -13738,7 +13772,12 @@ begin
     sorted among siblings. The flat path below is left unindented inside the else so that
     its lines stay as they were. }
   if TreeOrderApplies then
-    BuildTreeOrder(EffectiveSortKeys)
+  begin
+    BuildTreeOrder(EffectiveSortKeys);
+    { review: the tree the order was built from, for SyncTreeOrder }
+    FOrderTreeGen := FTreeIdxGen + 1;
+    FOrderParents := Copy(FTreeParents, 0, Length(FTreeParents));
+  end
   else
   begin
   n := 0;
@@ -13965,6 +14004,16 @@ begin
   { #359: while the grid is grouped its tree column is a plain column. The nodes keep their
     states meanwhile, and the tree comes back with them when it is ungrouped. }
   Result := TreeOrderApplies;
+end;
+
+procedure TTyCustomStringGrid.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+begin
+  { review: before the frame is laid out. A tree index read again since the order was built
+    (a cell written while the levels come from OnGetNodeLevel) can start nodes otherwise or
+    put rows under a collapsed node: the order, the scroll range and the whole picture
+    follow here, not halfway through the frame. }
+  FollowTree;
+  inherited RenderTo(ACanvas, ARect, APPI);
 end;
 
 procedure TTyCustomStringGrid.BuildTreeOrder(const AKeys: TTyGridSortKeys);
@@ -14248,6 +14297,7 @@ procedure TTyCustomStringGrid.TreeStartOver;
 begin
   SetLength(FTreeSettled, 0);
   FTreeStartFor := 0;       { worked out again on the next question, whatever the index }
+  SetLength(FTreeLeafAsked, 0);
 end;
 
 procedure TTyCustomStringGrid.SetTreeExpandedLevels(AValue: Integer);
@@ -14312,11 +14362,12 @@ begin
   end;
 end;
 
-procedure TTyCustomStringGrid.ApplyTreeStart;
+function TTyCustomStringGrid.ApplyTreeStart: Boolean;
 var
-  r: Integer;
-  want: Boolean;
+  r, n: Integer;
+  want, lazy: Boolean;
 begin
+  Result := False;
   if (FTreeExpandedLevels < 0) or (TreeColumn < 0) or FTreeStarting
      or FTreeIdxBuilding then Exit;
   { #359: a grouped grid's tree column is a plain column -- no node starts any way until it
@@ -14327,23 +14378,117 @@ begin
   if FTreeStartFor = FTreeIdxGen + 1 then Exit;
   FTreeStarting := True;
   try
-    r := 0;
-    while r < RowCount do
+    n := RowCount;
+    { review: a row with no rows under it has children only when OnGetHasChildren says so;
+      it is asked about such a row when the grid asks about the row anyway (LeafStart) }
+    lazy := Assigned(FOnGetHasChildren);
+    if lazy then
     begin
-      if not ((r < Length(FTreeSettled)) and FTreeSettled[r]) then
+      SetLength(FTreeLeafAsked, n);
+      for r := 0 to n - 1 do FTreeLeafAsked[r] := False;
+    end
+    else
+      SetLength(FTreeLeafAsked, 0);
+    for r := 0 to n - 1 do
+    begin
+      if (r < Length(FTreeSettled)) and FTreeSettled[r] then Continue;
+      { asked each build, so a row follows its level until somebody decides for it: a leaf
+        that gets children, a row whose level is still being written }
+      if NodeChildCount(r) > 0 then
       begin
-        { asked each build, so a row follows its level until somebody decides for it: a
-          leaf that gets children, a row whose level is still being written }
-        want := NodeHasChildren(r) and (NodeLevelOf(r) >= FTreeExpandedLevels)
+        { review: rows under it (the next row of the tree's pre-order is deeper): it has
+          children, the index says so -- OnGetHasChildren is not asked about every row }
+        want := (NodeLevelOf(r) >= FTreeExpandedLevels)
           and not (TreeRootFlat and (NodeParent(r) < 0));
-        if want <> TreeFlag(r) then SetNodeCollapsedFlag(r, want, False);
-      end;
-      Inc(r);
+        if want <> TreeFlag(r) then
+        begin
+          SetNodeCollapsedFlag(r, want, False);
+          Result := True;
+        end;
+      end
+      else if not lazy and TreeFlag(r) then
+        SetNodeCollapsedFlag(r, False, False);     { a leaf has no state; it hides nothing }
     end;
     FTreeStartFor := FTreeIdxGen + 1;
   finally
     FTreeStarting := False;
   end;
+end;
+
+function TTyCustomStringGrid.SyncTreeOrder: Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  if FBuildingOrder or not FOrderValid then Exit;
+  { nothing to follow: no node starts any way, and none is collapsed }
+  if (FTreeExpandedLevels < 0) and (FTreeCollapsedCount = 0) then Exit;
+  { the common case: the order was built from the tree index as it is }
+  if FTreeIdxValid and (FOrderTreeGen = FTreeIdxGen + 1)
+     and ((FTreeExpandedLevels < 0) or (FTreeStartFor = FTreeIdxGen + 1)) then Exit;
+  if FTreeStarting or FTreeIdxBuilding or not TreeOrderApplies then Exit;
+  EnsureTreeIndex;
+  Result := ApplyTreeStart;
+  { a row that went under another node (its level written) is hidden or shown as that
+    node is collapsed or not: the order follows a tree of other parents as well }
+  if not Result and (FTreeCollapsedCount > 0) then
+    if Length(FOrderParents) <> Length(FTreeParents) then
+      Result := True
+    else
+      for i := 0 to High(FTreeParents) do
+        if FTreeParents[i] <> FOrderParents[i] then
+        begin
+          Result := True;
+          Break;
+        end;
+  if Result then
+  begin
+    { rebuilt from the index as it is -- not read again, as InvalidateOrder would have it }
+    FOrderValid := False;
+    FRowTopsValid := False;
+    InvalidateAggregates;
+  end
+  else
+  begin
+    { the order stands for this index too }
+    FOrderTreeGen := FTreeIdxGen + 1;
+    FOrderParents := Copy(FTreeParents, 0, Length(FTreeParents));
+  end;
+end;
+
+procedure TTyCustomStringGrid.FollowTree;
+begin
+  if not SyncTreeOrder then Exit;
+  EnsureOrder;
+  UpdateScrollBars;       { other rows are shown: the range follows }
+  Invalidate;
+end;
+
+procedure TTyCustomStringGrid.TreeStartNow;
+begin
+  if FTreeExpandedLevels < 0 then Exit;
+  if FOrderValid and not FBuildingOrder then
+    FollowTree         { the order follows a node that starts otherwise }
+  else
+    ApplyTreeStart;    { the order is built from them, now or on its next question }
+end;
+
+procedure TTyCustomStringGrid.LeafStart(ARow: Integer);
+var
+  want: Boolean;
+begin
+  if (ARow < 0) or (ARow >= Length(FTreeLeafAsked)) or FTreeLeafAsked[ARow] then Exit;
+  { the marks belong to the index ApplyTreeStart last ran for, and to a tree in force }
+  if FTreeStarting or not FTreeIdxValid or (FTreeStartFor <> FTreeIdxGen + 1)
+     or not TreeOrderApplies then Exit;
+  FTreeLeafAsked[ARow] := True;
+  if (ARow < Length(FTreeSettled)) and FTreeSettled[ARow] then Exit;
+  if NodeChildCount(ARow) > 0 then Exit;                 { ApplyTreeStart's }
+  { the host last, and only where its answer decides }
+  want := (NodeLevelOf(ARow) >= FTreeExpandedLevels)
+    and not (TreeRootFlat and (NodeParent(ARow) < 0))
+    and NodeHasChildren(ARow);
+  if want <> TreeFlag(ARow) then SetNodeCollapsedFlag(ARow, want, False);
 end;
 
 function TTyCustomStringGrid.TreeKeyText(ARow: Integer; AParent: Boolean): string;
@@ -14442,7 +14587,7 @@ begin
   if not TreeOrderApplies then Exit;
   { #348: row 0 is a root only when the rows are in tree order -- in a tree from the data it
     may be anyone's child }
-  if FTreeExpandedLevels >= 0 then ApplyTreeStart;    { #352: before the count says "none" }
+  TreeStartNow;           { #352: before the count says "none"; review: the order follows }
   if (FTreeCollapsedCount = 0) or (ARow < 0) then Exit;
   { 只要祖先链上有任何一个是折叠的,这一行就不显示。#271: the chain comes from the tree
     index, not from an upward scan asking the host about every row above. }
@@ -14457,7 +14602,11 @@ end;
 
 function TTyCustomStringGrid.NodeCollapsed(ARow: Integer): Boolean;
 begin
-  if FTreeExpandedLevels >= 0 then ApplyTreeStart;     { #352: the start states first }
+  if FTreeExpandedLevels >= 0 then
+  begin
+    TreeStartNow;         { #352: the start states first; review: the order follows them }
+    LeafStart(ARow);      { review: a row with no rows under it, asked about now }
+  end;
   Result := TreeFlag(ARow);
 end;
 
@@ -14858,7 +15007,13 @@ procedure TTyCustomStringGrid.ExpandAllNodes;
 var
   r: Integer;
 begin
-  if FTreeExpandedLevels >= 0 then ApplyTreeStart;    { #352: before the count says "none" }
+  if FTreeExpandedLevels >= 0 then
+  begin
+    TreeStartNow;         { #352: before the count says "none" }
+    { review: the rows with no rows under them nothing has asked about yet too -- this call
+      is about every row (a node still to be loaded starts collapsed, and opens here) }
+    for r := 0 to High(FTreeLeafAsked) do LeafStart(r);
+  end;
   if FTreeCollapsedCount = 0 then Exit;
   BeginNodeChanges;
   try
