@@ -1095,6 +1095,7 @@ TTyGridColumn(Grid.Header.Columns.Items[colRegion]).GroupDirection := sdDescendi
   文字和数据一样加引号、转义。
 - 折叠的组里的行照旧不导出(只有它的分组行,开着组尾行 `gfAlways` 时还有组尾行)。
 - 默认 `False`:只导数据行,和以前一样。
+- 树形列的组尾行(`TreeSubtotals = gtsFooter`)也一样:那一行写节点的小计,各在各的列下。
 - JSON 导出(`SaveToJSONText`)不受影响,永远只写数据行 —— 分组行在 JSON 里没有合适的形状。
 
 ### 成员

@@ -3333,7 +3333,7 @@ type
     { --- #356: exports that carry the group rows --- }
     { the texts of the line an export writes for display position APos, one per column of
       ACols (the columns written, in their order), when it holds a group heading or footer
-      and ExportGroupRows is on; False for a data row }
+      or a tree node's footer (#358) and ExportGroupRows is on; False for a data row }
     function  GroupLineCells(APos: Integer; const ACols: array of Integer;
       out ACells: TStringArray): Boolean;
     { --- #354: group intervals --- }
@@ -23690,7 +23690,7 @@ end;
   that column in brackets after it, where the heading row shows subtotals, as the grid puts a
   subtotal its caption covers (unless a GroupRowFormat that writes the subtotals has it
   already) -- and the other subtotals its row shows under their columns. A footer's line is
-  its subtotals under their columns. }
+  its subtotals under their columns, a tree node's footer's (#358) too. }
 function TTyCustomStringGrid.GroupLineCells(APos: Integer; const ACols: array of Integer;
   out ACells: TStringArray): Boolean;
 var
@@ -23706,6 +23706,13 @@ begin
   kind := RowKindAt(APos, g);
   if kind = grkData then Exit;
   Result := True;
+  if kind = grkTreeFooter then
+  begin
+    { #358: a tree node's footer row (g is the node's row) -- its subtotals under their
+      columns, as the grid shows them }
+    for i := 0 to High(ACols) do ACells[i] := NodeSubtotalText(g, ACols[i]);
+    Exit;
+  end;
   gen := FGroupsGen;
   shows := (kind = grkGroupFooter) or GroupRowShowsSubtotals(g);
   for i := 0 to High(ACols) do

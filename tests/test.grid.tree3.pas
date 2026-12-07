@@ -120,6 +120,7 @@ type
     procedure TestSubtotalsFollowEditsFilteringAndShape;
     procedure TestFooterRowsFollowTheExpandedParents;
     procedure TestFooterRowsAreNotDataRows;
+    procedure TestExportGroupRowsWritesAFooterRowsSubtotals;
     procedure TestFooterRowsFollowAShapeEditedInPlace;
     procedure TestAPhysicalSortWithFooterRowsMovesTheData;
     procedure TestCustomAggregateIsAskedPerNodeWithItsRow;
@@ -1240,6 +1241,35 @@ begin
   AssertEquals('the band: the same total', band, FG.AggregateValue(2), 0);
   FG.TreeSubtotals := gtsNone;
   AssertEquals('footer rows gone: every row numbered again', 6, FG.RowNumber(5));
+end;
+
+{ Red if ExportGroupRows writes a tree node's footer row as an empty line, or leaves it out: it
+  is a footer row the grid shows, so its line is the node's subtotals under their columns, as a
+  group footer's is (#356 meets #358). }
+procedure TTyGridTree3Test.TestExportGroupRowsWritesAFooterRowsSubtotals;
+var
+  csv: TStringList;
+begin
+  MakeTree7;
+  FG.SetColumnAggregate(2, gagSum);
+  Col2.AggregateFormat := '0';
+  FG.TreeSubtotals := gtsFooter;
+  AssertEquals('precondition', 'd0,d1,d2,d3,f1,d4,f0,d5,d6,f5', Kinds);
+  FG.ExportGroupRows := True;
+  csv := TStringList.Create;
+  try
+    csv.Text := FG.SaveToCSVText(',', -1, -1, -1, -1, False);
+    AssertEquals('the data rows and the three footer rows', 10, csv.Count);
+    AssertEquals('A1''s footer, after its last child', ',,30,', csv[4]);
+    AssertEquals('A''s footer', ',,135,', csv[6]);
+    AssertEquals('B''s footer', ',,7,', csv[9]);
+    FG.SelectAll;
+    csv.Text := FG.SelectionAsText;
+    AssertEquals('copied: the footer rows it crosses (not B''s, after the last row)', 9, csv.Count);
+    AssertEquals('copied: A1''s footer', #9#9'30'#9, csv[4]);
+  finally
+    csv.Free;
+  end;
 end;
 
 { Breaks when the footer rows stay where the old shape put them after a level is written in
