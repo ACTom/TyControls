@@ -19211,8 +19211,10 @@ begin
 end;
 
 const
-  { 版式串的头。版本号独立于控件版本 —— 只有**格式**变了才动它。 }
-  TyGridLayoutTag = 'TYGRIDLAYOUT/1';
+  { 版式串的头。版本号独立于控件版本 —— 只有**格式**变了才动它。
+    #351: /2 adds |groups= and |collapsed=; a /1 string still loads, its grouping untouched. }
+  TyGridLayoutTag = 'TYGRIDLAYOUT/2';
+  TyGridLayoutTag1 = 'TYGRIDLAYOUT/1';
   { 全状态流(SaveToStream / LoadFromStream)的头。同一条纪律:版本号跟格式走。
     读的时候第一行不等于它就直接抛 —— 有头才分得清"这是我们的流"和
     "这是别人喂来的一段 CSV"。 }
@@ -19224,11 +19226,54 @@ const
     分隔符可配只会多出一个"存的时候用了什么"必须一起存下来的状态。 }
   TyGridStateDelim = ',';
 
+{ #351: a collapsed group's path in the layout string: '%', the string's separators ('|', ',',
+  ':', '='), quotes and control characters as %XX, so that any key survives. }
+function TyLayoutEscape(const AText: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to Length(AText) do
+    if (AText[i] in ['%', '|', ',', ':', '=', '"', '''']) or (AText[i] < ' ') then
+      Result := Result + '%' + IntToHex(Ord(AText[i]), 2)
+    else
+      Result := Result + AText[i];
+end;
+
+{ False for a '%' not followed by two hex digits. }
+function TyLayoutUnescape(const AText: string; out AResult: string): Boolean;
+var
+  i, v: Integer;
+begin
+  Result := False;
+  AResult := '';
+  i := 1;
+  while i <= Length(AText) do
+  begin
+    if AText[i] = '%' then
+    begin
+      if (i + 2 > Length(AText))
+         or not TryStrToInt('$' + Copy(AText, i + 1, 2), v) then Exit;
+      AResult := AResult + Chr(v);
+      Inc(i, 3);
+    end
+    else
+    begin
+      AResult := AResult + AText[i];
+      Inc(i);
+    end;
+  end;
+  Result := True;
+end;
+
 function TTyCustomStringGrid.SaveLayoutToString: string;
 var
   i: Integer;
   c: TTyColumn;          { 别叫 col —— 与网格的 Col 属性撞名 }
   colTxt, sorts: string; { 别叫 cols —— 同理,与 Cols[] 属性撞名 }
+  grp, shut: string;
+  gc: TTyGridColumn;
+  paths: TStringList;
 begin
   colTxt := '';
   for i := 0 to Header.Columns.Count - 1 do
@@ -19246,9 +19291,43 @@ begin
     sorts := sorts + Format('%d:%d', [FSortKeys[i].Col, Ord(FSortKeys[i].Dir)]);
   end;
 
-  Result := Format('%s|cols=%s|sort=%s|frozen=%d,%d,%d,%d',
+  { #351: the grouped columns as column:GroupIndex:GroupDirection, and the collapsed groups by
+    path -- the ones the grid has now and the ones it remembers for keys it has not (filtered
+    out), so that they come back collapsed }
+  grp := '';
+  for i := 0 to Header.Columns.Count - 1 do
+  begin
+    gc := GridColumn(i);
+    if (gc = nil) or (gc.GroupIndex < 0) then Continue;
+    if grp <> '' then grp := grp + ',';
+    grp := grp + Format('%d:%d:%d', [i, gc.GroupIndex, Ord(gc.GroupDirection)]);
+  end;
+  shut := '';
+  paths := TStringList.Create;
+  try
+    paths.Sorted := True;
+    paths.CaseSensitive := True;
+    paths.Duplicates := dupIgnore;
+    if GetGroupCol >= 0 then
+    begin
+      EnsureOrder;
+      for i := 0 to High(FGroups) do
+        if FGroups[i].Collapsed then paths.Add(FGroups[i].Path);
+      for i := 0 to FCollapsed.Count - 1 do
+        if GroupIndexOfPath(FCollapsed[i]) < 0 then paths.Add(FCollapsed[i]);
+    end;
+    for i := 0 to paths.Count - 1 do
+    begin
+      if shut <> '' then shut := shut + ',';
+      shut := shut + TyLayoutEscape(paths[i]);
+    end;
+  finally
+    paths.Free;
+  end;
+
+  Result := Format('%s|cols=%s|sort=%s|frozen=%d,%d,%d,%d|groups=%s|collapsed=%s',
     [TyGridLayoutTag, colTxt, sorts,
-     FFixedCols, EffectiveFixedColsRight, FFixedRows, FFixedRowsBottom]);
+     FFixedCols, EffectiveFixedColsRight, FFixedRows, FFixedRowsBottom, grp, shut]);
 end;
 
 function TTyCustomStringGrid.LoadLayoutFromString(const AText: string): Boolean;
@@ -19261,6 +19340,12 @@ var
   newW, newVis, newPos: array of Integer;
   newSortCol, newSortDir: array of Integer;
   fl, fr, ft, fb: Integer;
+  { #351 }
+  isV2: Boolean;
+  newGrpCol, newGrpLevel, newGrpDir: array of Integer;
+  newShut: TStringList;
+  path: string;
+  gc: TTyGridColumn;
 
   function Field(const ASrc, AName: string): string;
   var j: Integer;
@@ -19283,13 +19368,16 @@ begin
   parts := TStringList.Create;
   one := TStringList.Create;
   fields := TStringList.Create;
+  newShut := TStringList.Create;
   try
     parts.Delimiter := '|';
     parts.StrictDelimiter := True;
     parts.DelimitedText := AText;
     if parts.Count = 0 then Exit;
-    { 版本对不上就**什么都不做** —— 猜着读一个不认识的格式只会读出垃圾。 }
-    if parts[0] <> TyGridLayoutTag then Exit;
+    { 版本对不上就**什么都不做** —— 猜着读一个不认识的格式只会读出垃圾。
+      #351: /1 (no grouping in it) still reads; the grouping is then left as it is. }
+    isV2 := parts[0] = TyGridLayoutTag;
+    if not isV2 and (parts[0] <> TyGridLayoutTag1) then Exit;
 
     colsTxt := Field(AText, 'cols');
     sortTxt := Field(AText, 'sort');
@@ -19347,6 +19435,41 @@ begin
     if not ParseIntStrict(one[3], fb) then Exit;
     if (fl < 0) or (fr < 0) or (ft < 0) or (fb < 0) then Exit;
 
+    { --- #351: grouping (/2 only): column:level:direction, and the collapsed paths --- }
+    SetLength(newGrpCol, 0);
+    SetLength(newGrpLevel, 0);
+    SetLength(newGrpDir, 0);
+    if isV2 then
+    begin
+      one.DelimitedText := Field(AText, 'groups');
+      if Trim(Field(AText, 'groups')) = '' then one.Clear;
+      SetLength(newGrpCol, one.Count);
+      SetLength(newGrpLevel, one.Count);
+      SetLength(newGrpDir, one.Count);
+      for i := 0 to one.Count - 1 do
+      begin
+        fields.DelimitedText := one[i];
+        if fields.Count <> 3 then Exit;
+        if not ParseIntStrict(fields[0], newGrpCol[i]) then Exit;
+        if not ParseIntStrict(fields[1], newGrpLevel[i]) then Exit;
+        if not ParseIntStrict(fields[2], newGrpDir[i]) then Exit;
+        if (newGrpCol[i] < 0) or (newGrpCol[i] >= Header.Columns.Count)
+           or (GridColumn(newGrpCol[i]) = nil) then Exit;
+        if newGrpLevel[i] < 0 then Exit;
+        if (newGrpDir[i] < Ord(Low(TTySortDirection)))
+           or (newGrpDir[i] > Ord(High(TTySortDirection))) then Exit;
+        for n := 0 to i - 1 do
+          if newGrpCol[n] = newGrpCol[i] then Exit;      { a column named twice }
+      end;
+      one.DelimitedText := Field(AText, 'collapsed');
+      if Field(AText, 'collapsed') = '' then one.Clear;
+      for i := 0 to one.Count - 1 do
+      begin
+        if not TyLayoutUnescape(one[i], path) then Exit;
+        newShut.Add(path);
+      end;
+    end;
+
     { --- 全部合法,现在才动控件 --- }
     BeginUpdate;
     try
@@ -19386,6 +19509,32 @@ begin
       end;
       InvalidateOrder;
       InvalidateColumnCache;
+
+      { #351: the columns are written as GroupByColumns writes them, then the grouping is
+        taken in once; it forgets the collapsed groups, and the layout's go in instead }
+      if isV2 then
+      begin
+        Inc(FGroupColsSync);
+        try
+          for i := 0 to Header.Columns.Count - 1 do
+          begin
+            gc := GridColumn(i);
+            if gc <> nil then gc.GroupIndex := -1;
+          end;
+          for i := 0 to High(newGrpCol) do
+          begin
+            gc := GridColumn(newGrpCol[i]);
+            gc.GroupDirection := TTySortDirection(newGrpDir[i]);
+            gc.GroupIndex := newGrpLevel[i];
+          end;
+        finally
+          Dec(FGroupColsSync);
+        end;
+        FGroupColsStale := False;
+        ApplyGroupCols(ColumnsGroupCols, True);
+        FCollapsed.Assign(newShut);
+        InvalidateOrder;
+      end;
     finally
       EndUpdate;
     end;
@@ -19393,6 +19542,7 @@ begin
     Invalidate;
     Result := True;
   finally
+    newShut.Free;
     fields.Free;
     one.Free;
     parts.Free;

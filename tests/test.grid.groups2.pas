@@ -39,6 +39,8 @@ type
     FFocusEvents: Integer;
     FFocusLog: string;
     procedure HookFocusChange(Sender: TObject);
+    { rows 0, 2, 4 ... roots, the odd rows their children }
+    procedure HookTwoLevels(Sender: TObject; ARow: Integer; var ALevel: Integer);
     { the region grid grouped by column 0: A #0 #2 #4 B #1 #3, OnFocusedGroupChange hooked }
     function  NewFocusGrid: TGroup2Grid;
     function  NewGrid: TGroup2Grid;
@@ -94,6 +96,14 @@ type
     procedure TestAnExpandedGroupsCaptionRunsAcross;
     procedure TestTheDefaultThemeTintsAGroupRow;
     procedure TestAnExpandedHeadingDrawsNoSubtotal;
+    { --- #351: layouts carry the grouping --- }
+    procedure TestALayoutCarriesTheGrouping;
+    procedure TestCollapsedKeysWithSeparatorsSurvive;
+    procedure TestAVersionOneLayoutStillLoads;
+    procedure TestAVersionTwoLayoutForOtherColumnsIsRefused;
+    procedure TestALayoutLeavesTheTreeAlone;
+    procedure TestTheStateStreamCarriesTheGrouping;
+    procedure TestACollapsedGroupFilteredOutIsSaved;
   end;
 
 implementation
@@ -1193,6 +1203,154 @@ begin
   AssertTrue('collapsed: the sum is on the heading', ink > 0);
   AssertTrue('collapsed: the lines stop only under the caption',
     G.HeadingGap(0).Y < G.ColLeft(1));
+end;
+
+procedure TTyGridGroups2Test.HookTwoLevels(Sender: TObject; ARow: Integer;
+  var ALevel: Integer);
+begin
+  ALevel := ARow mod 2;
+end;
+
+{ ==== #351: layouts carry the grouping ==== }
+
+{ Red if the layout leaves the grouped columns, their levels or directions, or the collapsed
+  groups out, or still writes the /1 tag. }
+procedure TTyGridGroups2Test.TestALayoutCarriesTheGrouping;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewTwoLevelGrid;
+  Col(G, 0).GroupIndex := 0;
+  Col(G, 2).GroupIndex := 3;
+  Col(G, 0).GroupDirection := sdDescending;
+  G.CollapseGroup(G.GroupCount - 1);       { E/Y: the last group, N first when descending }
+  s := G.SaveLayoutToString;
+  AssertEquals('the new tag', 1, Pos('TYGRIDLAYOUT/2|', s));
+  H := NewTwoLevelGrid;
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  AssertEquals('the same columns at the same levels', '0 2 ', GroupCols(H));
+  AssertEquals('the level itself', 3, Col(H, 2).GroupIndex);
+  AssertTrue('the direction', Col(H, 0).GroupDirection = sdDescending);
+  AssertEquals('the same groups collapsed', Shown(G), Shown(H));
+end;
+
+{ Red if a key holding |, , or : (or a quote) breaks the collapsed list. }
+procedure TTyGridGroups2Test.TestCollapsedKeysWithSeparatorsSurvive;
+const
+  K: array[0..4] of string = ('a|b', 'c,d', 'e:f', 'g"h', 'i%2Cj');
+var
+  G, H: TGroup2Grid;
+  i: Integer;
+  s: string;
+begin
+  G := NewGrid;
+  G.RowCount := 5;
+  for i := 0 to 4 do G.Cells[0, i] := K[i];
+  G.GroupByColumn(0);
+  G.CollapseAllGroups;
+  G.ExpandGroup(4);                        { i%2Cj stays open }
+  s := G.SaveLayoutToString;
+  H := NewGrid;
+  H.RowCount := 5;
+  for i := 0 to 4 do H.Cells[0, i] := K[i];
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  AssertEquals('each group as it was', Shown(G), Shown(H));
+  AssertEquals('all five keys are groups', 5, H.GroupCount);
+end;
+
+{ Red if a layout saved under /1 no longer loads, or if loading it touches the grouping. }
+procedure TTyGridGroups2Test.TestAVersionOneLayoutStillLoads;
+var
+  G: TGroup2Grid;
+  s: string;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.CollapseGroup(1);
+  s := G.SaveLayoutToString;
+  s := 'TYGRIDLAYOUT/1' + Copy(s, Pos('|', s), Pos('|groups=', s) - Pos('|', s));
+  Col(G, 1).Width := 33;
+  AssertTrue('a /1 string loads', G.LoadLayoutFromString(s));
+  AssertEquals('its widths apply', 80, Col(G, 1).Width);
+  AssertEquals('the grouping is untouched', '0:A #0 #2 #4 0:B ', Shown(G));
+end;
+
+{ Red if a /2 string for another number of columns is applied (in part). }
+procedure TTyGridGroups2Test.TestAVersionTwoLayoutForOtherColumnsIsRefused;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(1);
+  s := G.SaveLayoutToString;
+  H := NewRegionGrid;
+  H.Header.Columns.Add;
+  H.GroupByColumn(0);
+  AssertFalse('refused', H.LoadLayoutFromString(s));
+  AssertEquals('grouping untouched', '0 ', GroupCols(H));
+  AssertFalse('a grouped column out of range is refused too',
+    G.LoadLayoutFromString(StringReplace(s, '|groups=1:', '|groups=9:', [])));
+  AssertEquals('and G is as it was', '1 ', GroupCols(G));
+end;
+
+{ Red if loading a layout changes a tree node's collapsed state. }
+procedure TTyGridGroups2Test.TestALayoutLeavesTheTreeAlone;
+var
+  G: TGroup2Grid;
+  s: string;
+begin
+  G := NewRegionGrid;
+  G.TreeColumn := 1;
+  G.OnGetNodeLevel := @HookTwoLevels;
+  G.CollapseNode(0);
+  s := G.SaveLayoutToString;
+  G.ExpandNode(0);
+  G.CollapseNode(2);
+  AssertTrue('loads', G.LoadLayoutFromString(s));
+  AssertFalse('node 0 as the user left it', G.NodeCollapsed(0));
+  AssertTrue('node 2 as the user left it', G.NodeCollapsed(2));
+end;
+
+{ Red if SaveToStream's state leaves the grouping behind. }
+procedure TTyGridGroups2Test.TestTheStateStreamCarriesTheGrouping;
+var
+  G, H: TGroup2Grid;
+  MS: TMemoryStream;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  Col(G, 0).GroupDirection := sdDescending;
+  G.CollapseGroup(0);
+  MS := TMemoryStream.Create;
+  try
+    G.SaveToStream(MS);
+    MS.Position := 0;
+    H := NewGrid;
+    H.LoadFromStream(MS);
+    AssertEquals('grouped and collapsed the same', Shown(G), Shown(H));
+  finally
+    MS.Free;
+  end;
+end;
+
+
+{ Red if the layout keeps only the collapsed groups the grid shows now: one filtered out comes
+  back expanded. }
+procedure TTyGridGroups2Test.TestACollapsedGroupFilteredOutIsSaved;
+var
+  G, H: TGroup2Grid;
+  s: string;
+begin
+  G := NewRegionGrid;
+  G.GroupByColumn(0);
+  G.CollapseGroup(1);                      { B }
+  G.SetColumnFilter(0, 'A');               { B is not there now }
+  s := G.SaveLayoutToString;
+  H := NewRegionGrid;
+  AssertTrue('loads', H.LoadLayoutFromString(s));
+  AssertEquals('B comes up collapsed', '0:A #0 #2 #4 0:B ', Shown(H));
 end;
 
 initialization
