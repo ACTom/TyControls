@@ -1132,7 +1132,8 @@ var
   titleAlign: TAlignment;
   R, cellR: TRect;
   lay: TTyStepsLayout;
-  i, lineH, markerPx, gapPx, connGapPx, connSizePx: Integer;
+  markR: TRect;
+  i, lineH, markerPx, gapPx, connGapPx, connSizePx, markInset: Integer;
   padL, padT, padR, padB: Integer;
   vert, isLast: Boolean;
 begin
@@ -1211,13 +1212,19 @@ begin
         // What the marker SAYS. Both glyphs are the painter's own marks, each with a
         // '--glyph-check' / '--glyph-close' icon-font override token, so a theme can swap
         // them for its icon font without a code change (v3/C5).
+        // #371: a mark takes the middle half of the marker, like the digit beside it — a
+        // fixed inset let it reach the ring on a big marker. The box is inset rather than
+        // padded so an icon-font override, which fills its box, gets the same size.
+        markInset := (lay.MarkerRect.Right - lay.MarkerRect.Left) div 4;
+        markR := Rect(lay.MarkerRect.Left + markInset, lay.MarkerRect.Top + markInset,
+          lay.MarkerRect.Right - markInset, lay.MarkerRect.Bottom - markInset);
         case StepStatus(i) of
           sstFinish:
-            TyDrawGlyph(P, ActiveController, lay.MarkerRect, tgCheck, markTxtS.TextColor, 2);
+            TyDrawGlyph(P, ActiveController, markR, tgCheck, markTxtS.TextColor, 2, 0);
           sstError:
             // tgClose, not a mark of our own: an x IS the error mark on a step marker, and
             // inventing a TTyGlyphKind for it would collide with every other unit's.
-            TyDrawGlyph(P, ActiveController, lay.MarkerRect, tgClose, markTxtS.TextColor, 2);
+            TyDrawGlyph(P, ActiveController, markR, tgClose, markTxtS.TextColor, 2, 0);
         else
           // sstProcess / sstWait: the step's 1-based number. Not ellipsised — a marker is a
           // fixed square and '1…' would say less than a clipped digit does.

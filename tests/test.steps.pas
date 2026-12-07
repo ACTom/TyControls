@@ -69,6 +69,7 @@ type
     procedure TestTitleDoesNotTakeTheSelectedMarkerInk;
     procedure TestWaitingConnectorTakesDisabledInk;
     procedure TestErrorStepResolvesTheErrorVariant;
+    procedure TestFinishedAndErrorMarksTakeHalfTheMarker;
     procedure TestUndefinedStripKeyDrawsNothing;
     procedure TestUndefinedItemKeyStillDrawsTitlesInTheStripInk;
     procedure TestUndefinedConnectorKeyDrawsNoLine;
@@ -1097,6 +1098,92 @@ begin
     end;
   finally
     T.Free;
+  end;
+end;
+
+{ TestFinishedAndErrorMarksTakeHalfTheMarker
+  #371: the check of a finished step and the cross of a failed one were inset by a fixed
+  4 px, so on a big marker they nearly touched the ring. The mark takes the middle half of
+  the marker, at any --steps-marker-size: measure the blue ink of each mark on two sizes. }
+procedure TTyStepsControlTest.TestFinishedAndErrorMarksTakeHalfTheMarker;
+
+  { The bounding box of the strongly blue pixels in ARect (empty if there are none). }
+  function BlueBox(ABmp: TBGRABitmap; const ARect: TRect): TRect;
+  var
+    x, y: Integer;
+    px: TBGRAPixel;
+  begin
+    Result := Rect(MaxInt, MaxInt, -1, -1);
+    for y := ARect.Top to ARect.Bottom - 1 do
+      for x := ARect.Left to ARect.Right - 1 do
+      begin
+        if (x < 0) or (y < 0) or (x >= ABmp.Width) or (y >= ABmp.Height) then Continue;
+        px := ABmp.GetPixel(x, y);
+        if (px.blue > 180) and (px.red < 120) then
+        begin
+          if x < Result.Left then Result.Left := x;
+          if y < Result.Top then Result.Top := y;
+          if x + 1 > Result.Right then Result.Right := x + 1;
+          if y + 1 > Result.Bottom then Result.Bottom := y + 1;
+        end;
+      end;
+    if Result.Right < 0 then Result := Rect(0, 0, 0, 0);
+  end;
+
+  procedure CheckMark(const AWhat: string; ABmp: TBGRABitmap; const AMarker: TRect);
+  var
+    box: TRect;
+    side, w, h: Integer;
+  begin
+    box := BlueBox(ABmp, AMarker);
+    side := AMarker.Right - AMarker.Left;
+    w := box.Right - box.Left;
+    h := box.Bottom - box.Top;
+    AssertTrue(AWhat + ' is drawn', (w > 0) and (h > 0));
+    AssertTrue(Format('%s spans at most ~half the marker (%d of %d wide)', [AWhat, w, side]),
+      w <= side * 6 div 10);
+    AssertTrue(Format('%s spans at most ~half the marker (%d of %d high)', [AWhat, h, side]),
+      h <= side * 6 div 10);
+    AssertTrue(Format('%s is not a speck (%d of %d wide)', [AWhat, w, side]),
+      w >= side * 3 div 10);
+    AssertTrue(Format('%s sits in the middle (box %d..%d in %d..%d)',
+      [AWhat, box.Left, box.Right, AMarker.Left, AMarker.Right]),
+      Abs((box.Left + box.Right) - (AMarker.Left + AMarker.Right)) <= 4);
+  end;
+
+const
+  Sizes: array[0..1] of Integer = (24, 40);
+var
+  T: TStepsAccess;
+  Reread: TBGRABitmap;
+  k: Integer;
+begin
+  for k := 0 to High(Sizes) do
+  begin
+    // Only the marks are blue: the chips have no fill and no border.
+    FCtl.LoadThemeCss(
+      'TySteps { background: #FFFFFF; color: #111111; padding: 0px; font-size: 12px; }' +
+      ':root { --steps-marker-size: ' + IntToStr(Sizes[k]) + 'px; }' +
+      'TyStepsItem { border-radius: 0px; color: #3B82F6; }');
+    T := MakeSteps(FForm, FCtl, 3);
+    try
+      T.SetBounds(0, 0, 360, 90);
+      T.StepIndex := 2;
+      T.ErrorIndex := 1;
+      Reread := RenderSteps(T);
+      try
+        AssertEquals('the marker took the themed size', Sizes[k],
+          T.TyStepLayout(0).MarkerRect.Right - T.TyStepLayout(0).MarkerRect.Left);
+        CheckMark(Format('the check on a %d px marker', [Sizes[k]]), Reread,
+          T.TyStepLayout(0).MarkerRect);
+        CheckMark(Format('the cross on a %d px marker', [Sizes[k]]), Reread,
+          T.TyStepLayout(1).MarkerRect);
+      finally
+        Reread.Free;
+      end;
+    finally
+      T.Free;
+    end;
   end;
 end;
 
