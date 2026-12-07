@@ -19002,11 +19002,11 @@ begin
     if i = FChipPress then Include(st, tysActive);
     cS := GridPart('TyGridGroupChip', st);
     r := GroupChipRect(i);
-    rad := ScaleI(cS.BorderRadius);
+    rad := cS.BorderRadius;      { logical: FillBackground and StrokeBorder scale it }
     if tpBackground in cS.Present then P.FillBackground(r, cS.Background, rad);
     bw := cS.BorderWidth;
     if bw < 1 then bw := 1;
-    if tpBorderColor in cS.Present then P.StrokeBorder(r, rad, ScaleI(bw), cS.BorderColor);
+    if tpBorderColor in cS.Present then P.StrokeBorder(r, rad, bw, cS.BorderColor);
     if tpTextColor in cS.Present then ink := cS.TextColor else ink := CurrentStyle.TextColor;
     rr := ToReadingRect(r);
     tr := ToScreenRect(Rect(rr.Left + ScaleI(8), rr.Top, rr.Right - ScaleI(8 + 10 + 6), rr.Bottom));
