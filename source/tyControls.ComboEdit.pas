@@ -17,6 +17,8 @@ type
     FOnDropDown: TNotifyEvent;
   protected
     function RightReserve(APPI: Integer): Integer; override;
+    { True: the drop zone holds its own room around the arrow, so the text runs to it (#369). }
+    function RightReserveIsInset: Boolean; override;
     procedure PaintTrailing(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
   public
@@ -40,6 +42,14 @@ begin
     trailing chevron zone tracks the theme's density and lines up with a combo box's.
     No constructor cache. }
   Result := MulDiv(TyDropZoneWidth(ActiveController), APPI, 96);
+end;
+
+function TTyComboEdit.RightReserveIsInset: Boolean;
+begin
+  { The zone is TyDropZoneWidth: the button column and --field-drop-pad either side of the V,
+    the arrow 10 px from the border in the default theme. The text ends where it begins, as in
+    a TTyComboBox, not one right padding before it as well (#369). }
+  Result := True;
 end;
 
 procedure TTyComboEdit.PaintTrailing(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet);

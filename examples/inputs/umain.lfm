@@ -193,7 +193,7 @@ object MainForm: TMainForm
       Left = 372
       Height = 28
       Top = 448
-      Width = 48
+      Width = 56
       OnChange = FontPickChange
     end
     object L11: TTyLabel

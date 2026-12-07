@@ -1700,7 +1700,8 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
     **下拉字段的按钮区**:组合框族、组合编辑框、日期选择(下拉模式)、树选择、级联的按钮区宽
     `--field-button-width` 加两侧各 `--field-drop-pad`(默认 5,即 18 + 10 = 28),下拉 V 在其中
     居中、离右框约 10 px(Windows 11 约 16、GNOME 13、macOS 6.5–12;以前在 18 宽的区里居中,只有
-    5)。微调框的上下按钮只用 `--field-button-width`,不加这个余量。
+    5)。微调框的上下按钮只用 `--field-button-width`,不加这个余量。按钮区就是这些字段的右内距：文字(包括可编辑
+    组合框里的输入框)到按钮区为止，不再另扣一个右 `padding`(#369);微调框、计算器按钮旁的文字仍离按钮一个右内距。
 
     **文本字段的左右内距**:内置主题(light、auto、dark、system、green)里编辑框(及基于它的组合编辑框、
     掩码编辑框、数字 / 货币 / 浮点微调框等)、组合框族、微调框、级联、日期选择的 `padding` 都是

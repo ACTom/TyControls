@@ -233,6 +233,15 @@ type
     // text area (default 0 => plain edit, byte-identical) and paints its widget there via
     // PaintTrailing; TrailingZone returns the same rect (client px) for hit-testing.
     function RightReserve(APPI: Integer): Integer; virtual;
+    { #369. Whether the RightReserve zone is the field's right inset itself. A drop zone keeps
+      its own room either side of its arrow (--field-drop-pad), so the text runs to it, as in a
+      TTyComboBox. False (the default): the text stops one right padding short of the zone, as
+      beside a bare button column (a spin pair, the calculator button). }
+    function RightReserveIsInset: Boolean; virtual;
+    { The text area's right inset: the right padding and RightReserve, or RightReserve alone
+      when the zone is the inset (RightReserveIsInset). The paint, the scroll and the
+      alignment all measure the text area with it. }
+    function TextRightInset(APPI: Integer): Integer;
     procedure PaintTrailing(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet); virtual;
     function TrailingZone(APPI: Integer): TRect;
     { Whether TTyEdit shows the arrow while the pointer is over TrailingZone (#84). The zone
@@ -1275,7 +1284,7 @@ begin
   if ClientWidth <= 0 then Exit;
   S := CurrentStyle;
   StartX := MulDiv(S.Padding.Left, APPI, 96);
-  RightPad := MulDiv(S.Padding.Right, APPI, 96) + RightReserve(APPI);
+  RightPad := TextRightInset(APPI);
   ViewWidth := ClientWidth - StartX - RightPad;
   if ViewWidth <= 0 then Exit;
   Widths := MeasureCodepointWidths(APPI);
@@ -1292,6 +1301,18 @@ end;
 function TTyEdit.RightReserve(APPI: Integer): Integer;
 begin
   Result := 0;   // plain edit reserves nothing on the right (byte-identical)
+end;
+
+function TTyEdit.RightReserveIsInset: Boolean;
+begin
+  Result := False;
+end;
+
+function TTyEdit.TextRightInset(APPI: Integer): Integer;
+begin
+  Result := RightReserve(APPI);
+  if (Result <= 0) or not RightReserveIsInset then
+    Result := Result + MulDiv(CurrentStyle.Padding.Right, APPI, 96);
 end;
 
 procedure TTyEdit.PaintTrailing(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet);
@@ -1675,7 +1696,7 @@ begin
   if ClientWidth <= 0 then Exit;
   S := CurrentStyle;
   StartX := MulDiv(S.Padding.Left, APPI, 96);
-  RightPad := MulDiv(S.Padding.Right, APPI, 96) + RightReserve(APPI);
+  RightPad := TextRightInset(APPI);
   ViewWidth := (ClientWidth - StartX - RightPad);
   if ViewWidth < 0 then ViewWidth := 0;
   Widths := MeasureCodepointWidths(APPI);
@@ -1697,7 +1718,7 @@ begin
   if ClientWidth <= 0 then Exit;
   S := CurrentStyle;
   StartX := MulDiv(S.Padding.Left, APPI, 96);
-  RightPad := MulDiv(S.Padding.Right, APPI, 96) + RightReserve(APPI);
+  RightPad := TextRightInset(APPI);
   ViewRight := ClientWidth - RightPad;
   ViewWidth := ViewRight - StartX;
   if ViewWidth < 0 then ViewWidth := 0;
@@ -2753,6 +2774,10 @@ begin
     // Reserve a trailing-widget zone on the right (Reserve=0 for a plain edit -> unchanged).
     Reserve := RightReserve(APPI);
     ContentRect.Right := ContentRect.Right - Reserve;
+    { #369: a drop zone is the field's right inset itself, so the padding is not taken twice --
+      the same inset TextRightInset gives the scroll and the alignment. }
+    if (Reserve > 0) and RightReserveIsInset then
+      ContentRect.Right := ContentRect.Right + P.Scale(S.Padding.Right);
 
     // Horizontal alignment offset: shifts the text-start / caret / selection
     // band right by AOff under taCenter/taRightJustify (0 when left-aligned or

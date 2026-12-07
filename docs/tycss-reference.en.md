@@ -1749,7 +1749,9 @@ Engine-level limitations (each expanded in the sections above):
     **The drop fields' button zone**: the combo box family, the combo edit, the date picker (drop-down mode), the tree
     select and the cascader reserve `--field-button-width` plus `--field-drop-pad` on each side (default 5, so
     18 + 10 = 28). The drop V is centred in it, about 10 px from the right border (Windows 11 about 16, GNOME 13,
-    macOS 6.5-12; centred in the bare 18 it was 5). A spin edit's buttons use `--field-button-width` alone.
+    macOS 6.5-12; centred in the bare 18 it was 5). A spin edit's buttons use `--field-button-width` alone. The zone
+    is these fields' right inset: their text (an editable combo box's edit box too) runs to it, with no right
+    `padding` on top (#369); beside a spin pair or the calculator button the text keeps one right padding.
 
     **The text fields' side padding**: in the bundled themes (light, auto, dark, system, green) the edit (and what is
     built on it: the combo edit, the mask edit, the numeric, currency and float spin edits and so on), the combo box
