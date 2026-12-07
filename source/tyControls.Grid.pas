@@ -3050,6 +3050,9 @@ type
     function  GroupNavKeyDown(var Key: Word; Shift: TShiftState): Boolean;
     { the keys of a focused group row }
     function  GroupRowKeyDown(var Key: Word; Shift: TShiftState): Boolean;
+    { a column move on a group row (Col :=, Ctrl+Left / Right, Shift+Home / End): only the
+      column is remembered -- no data row is entered, no collapsed group opened }
+    procedure RememberGroupRowCol(ACol: Integer);
     { '-' collapse (or up to the parent), '+' expand, '*' expand all below, 't' toggle }
     procedure GroupRowAction(AGroupIndex: Integer; AAction: Char);
     { --- #352: groups that start collapsed --- }
@@ -12764,6 +12767,13 @@ begin
       Exit;
     end;
   end;
+  { #346: on a group row Col is only remembered -- moving to the data row Row keeps would open
+    the group the user collapsed around it }
+  if FGroupFocused then
+  begin
+    RememberGroupRowCol(AValue);
+    Exit;
+  end;
   MoveCursor(AValue, FRow);
 end;
 
@@ -19601,13 +19611,15 @@ end;
 
 function TTyCustomStringGrid.GroupRowKeyDown(var Key: Word; Shift: TShiftState): Boolean;
 var
-  g: Integer;
+  g, p: Integer;
+  keep: Boolean;      { acted on, and the key left standing (Tab on the last row) }
 begin
   Result := False;
   if not FGroupFocused or FEditing then Exit;
   g := GetFocusedGroup;
   if g < 0 then Exit;
   Result := True;
+  keep := False;
   case Key of
     { left and right follow the eye, as the cursor's do: mirrored, Left opens }
     VK_LEFT:
@@ -19615,13 +19627,32 @@ begin
       begin
         if ArrowColStep(-1) < 0 then GroupRowAction(g, '-') else GroupRowAction(g, '+');
       end
-      else Result := False;
+      else
+        RememberGroupRowCol(ColumnStep(FCol, ArrowColStep(-1)));   { a column move only }
     VK_RIGHT:
       if Shift * [ssAlt, ssCtrl] = [] then
       begin
         if ArrowColStep(1) > 0 then GroupRowAction(g, '+') else GroupRowAction(g, '-');
       end
-      else Result := False;
+      else
+        RememberGroupRowCol(ColumnStep(FCol, ArrowColStep(1)));
+    { Home / End without Ctrl are the first / last row (GroupNavKeyDown); with Shift they are
+      the first / last column, which a group row only remembers }
+    VK_HOME: if Shift * [ssShift, ssCtrl] = [ssShift] then RememberGroupRowCol(FirstVisibleCol)
+             else Result := False;
+    VK_END:  if Shift * [ssShift, ssCtrl] = [ssShift] then RememberGroupRowCol(LastVisibleCol)
+             else Result := False;
+    { Tab / Shift+Tab go on to the next / previous row on screen, as Down / Up do -- to its
+      first / last column; on the last / first row the key is left, and the focus moves on }
+    VK_TAB:
+      if not (goTabs in Options) or (Shift * [ssCtrl, ssAlt] <> []) then Result := False
+      else
+      begin
+        if ssShift in Shift then p := StopStep(CursorPos, -1) else p := StopStep(CursorPos, 1);
+        if (p < 0) or (p = CursorPos) then keep := True
+        else if ssShift in Shift then MoveCursorToPos(LastVisibleCol, p)
+        else MoveCursorToPos(FirstVisibleCol, p);
+      end;
     { the pad keys; the character each of them also sends is not acted on again (KeyPress) }
     VK_SUBTRACT: begin GroupRowAction(g, '-'); FGroupPadKey := '-'; end;
     VK_ADD:      begin GroupRowAction(g, '+'); FGroupPadKey := '+'; end;
@@ -19633,7 +19664,22 @@ begin
   else
     Result := False;
   end;
-  if Result then Key := 0;
+  if Result and not keep then Key := 0;
+end;
+
+procedure TTyCustomStringGrid.RememberGroupRowCol(ACol: Integer);
+begin
+  { the column clamped and kept off hidden columns as MoveCursor keeps it (right, then left) }
+  if ACol > Header.Columns.Count - 1 then ACol := Header.Columns.Count - 1;
+  if ACol < 0 then ACol := 0;
+  if IsHiddenColumn(ACol) then
+  begin
+    ACol := NextVisibleCol(ACol, 1);
+    if IsHiddenColumn(ACol) then ACol := NextVisibleCol(ACol, -1);
+  end;
+  if ACol = FCol then Exit;
+  FCol := ACol;
+  Invalidate;
 end;
 
 function TTyCustomStringGrid.GroupToggleRect(APos: Integer): TRect;

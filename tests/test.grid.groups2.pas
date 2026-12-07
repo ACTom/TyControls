@@ -39,6 +39,8 @@ type
     procedure TypeInEditor(const AText: string);
     procedure LoseCapture;                 { the mouse capture taken away (CaptureChanged) }
     procedure ReleaseByMessage(X, Y: Integer);   { LM_LBUTTONUP, as a window gets it }
+    function  ContextPopupHandled(X, Y: Integer): Boolean;   { DoContextPopup's answer }
+    function  KeyTaken(AKey: Word; AShift: TShiftState): Boolean;   { KeyDown zeroed it }
   end;
 
   TGroup2HostForm = class(TForm)
@@ -165,6 +167,10 @@ type
     procedure TestAChipPressWhoseReleaseIsLostIsForgotten;
     procedure TestAChipReleasedThroughItsMessageStillClicks;
     procedure TestAHeaderRightClickIsNotPassedToTheForm;
+    procedure TestTheGridsOwnPopupMenuStillShows;
+    { --- review fixes: the cursor on group rows --- }
+    procedure TestColumnMovesOnAGroupRowOpenNothing;
+    procedure TestTabFromAGroupRowGoesToTheNextRow;
   end;
 
 implementation
@@ -257,6 +263,21 @@ end;
 procedure TGroup2Grid.ReleaseByMessage(X, Y: Integer);
 begin
   Perform(LM_LBUTTONUP, 0, PtrInt(Word(X) or (PtrUInt(Word(Y)) shl 16)));
+end;
+
+function TGroup2Grid.ContextPopupHandled(X, Y: Integer): Boolean;
+begin
+  Result := False;
+  DoContextPopup(Point(X, Y), Result);
+end;
+
+function TGroup2Grid.KeyTaken(AKey: Word; AShift: TShiftState): Boolean;
+var
+  k: Word;
+begin
+  k := AKey;
+  KeyDown(k, AShift);
+  Result := k = 0;
 end;
 
 function TGroup2Grid.SubtotalsOnRow(AGroupIndex: Integer): Boolean;
@@ -2542,6 +2563,119 @@ begin
   SendMessage(G.Handle, LM_CONTEXTMENU, WPARAM(G.Handle), LPARAM(Word(p.X) or (Word(p.Y) shl 16)));
   AssertEquals('no panel: goes on', 2, FFormPopups);
   {$ENDIF}
+end;
+
+{ Red if the grid takes the context-menu request where it shows no header menu of its own: a
+  PopupMenu of its own (LCL shows that one when the request is left to it), the menu key, a
+  cell. }
+procedure TTyGridGroups2Test.TestTheGridsOwnPopupMenuStillShows;
+var
+  G: TGroup2Grid;
+  hy: Integer;
+begin
+  G := PanelGrid(NewTwoLevelGrid);
+  G.GroupByColumn(0);
+  hy := G.PanelH + 4;
+  AssertTrue('a header: taken', G.ContextPopupHandled(G.ColLeft(1) + 10, hy));
+  AssertFalse('the menu key: left', G.ContextPopupHandled(-1, -1));
+  AssertFalse('a cell: left', G.ContextPopupHandled(G.ColLeft(1) + 10, G.RowRectAt(1).Top + 2));
+  G.PopupMenu := TPopupMenu.Create(FForm);
+  AssertFalse('a PopupMenu of its own: left to LCL, which shows it',
+    G.ContextPopupHandled(G.ColLeft(1) + 10, hy));
+end;
+
+{ ==== review fixes: the cursor on group rows ==== }
+
+function KeyOf(G: TTyStringGrid): string;
+begin
+  if G.FocusedGroup < 0 then Exit('#' + IntToStr(G.Row));
+  Result := IntToStr(G.GroupInfo(G.FocusedGroup).Level) + ':' + G.GroupInfo(G.FocusedGroup).Key;
+end;
+
+function GroupOf(G: TTyStringGrid; ALevel: Integer; const AKey: string): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to G.GroupCount - 1 do
+    if (G.GroupInfo(i).Level = ALevel) and (G.GroupInfo(i).Key = AKey) then Exit(i);
+  Result := -1;
+end;
+
+{ Red if a column move on a group row (setting Col, Ctrl+Left / Right, Shift+Home) goes to the
+  data row Row keeps -- opening the group the user has just collapsed around it. }
+procedure TTyGridGroups2Test.TestColumnMovesOnAGroupRowOpenNothing;
+var
+  G: TGroup2Grid;
+begin
+  G := NewTwoLevelGrid;                    { E: X(#0 #3) Y(#1); N: X(#2) }
+  G.GroupByColumns([0, 2]);
+  G.Col := 1;
+  G.Row := 3;
+  G.KeyWith(VK_LEFT, [ssAlt]);             { E/X collapsed, the cursor on it, Row kept }
+  AssertEquals('setup: on E/X', '1:X', KeyOf(G));
+  AssertTrue('setup: collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  G.Col := 2;
+  AssertEquals('Col: still on the group row', '1:X', KeyOf(G));
+  AssertTrue('Col: E/X still collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('Col: remembered', 2, G.Col);
+  AssertEquals('Col: Row as it was', 3, G.Row);
+  G.KeyWith(VK_LEFT, [ssCtrl]);
+  AssertEquals('Ctrl+Left: on the group row', '1:X', KeyOf(G));
+  AssertTrue('Ctrl+Left: still collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('Ctrl+Left: a column back', 1, G.Col);
+  G.KeyWith(VK_END, [ssShift]);
+  AssertEquals('Shift+End: on the group row', '1:X', KeyOf(G));
+  AssertTrue('Shift+End: still collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  AssertEquals('Shift+End: the last column', 3, G.Col);
+  G.Col := -5;
+  AssertEquals('clamped as Col always is', 0, G.Col);
+  { the remembered column is where the cursor lands on a data row }
+  G.Col := 2;
+  G.KeyWith(VK_DOWN, []);                  { E/Y }
+  G.KeyWith(VK_DOWN, []);                  { #1 }
+  AssertEquals('down onto a data row', '#1', KeyOf(G));
+  AssertEquals('in the remembered column', 2, G.Col);
+  AssertTrue('E/X was left collapsed all along', G.GroupInfo(GroupOf(G, 1, 'X')).Collapsed);
+end;
+
+{ Red if Tab / Shift+Tab on a group row go to the data row Row keeps (opening a collapsed
+  group) instead of the next / previous row on screen, or if Tab on the last row keeps the key
+  (the focus could not leave the grid). }
+procedure TTyGridGroups2Test.TestTabFromAGroupRowGoesToTheNextRow;
+var
+  G: TGroup2Grid;
+begin
+  G := NewTwoLevelGrid;                    { E: X(#0 #3) Y(#1); N: X(#2) }
+  G.GroupByColumns([0, 2]);
+  G.Col := 2;
+  G.Row := 3;
+  G.KeyWith(VK_LEFT, [ssAlt]);             { E/X collapsed, the cursor on it }
+  G.KeyWith(VK_TAB, []);
+  AssertEquals('Tab: the next row on screen', '1:Y', KeyOf(G));
+  AssertTrue('E/X left collapsed', G.GroupInfo(GroupOf(G, 1, 'X')).Collapsed);
+  G.KeyWith(VK_TAB, []);
+  AssertEquals('Tab onto a data row', '#1', KeyOf(G));
+  AssertEquals('at the start of it', 0, G.Col);
+  G.KeyWith(VK_UP, []);                    { E/Y }
+  G.KeyWith(VK_TAB, [ssShift]);
+  AssertEquals('Shift+Tab: the row above', '1:X', KeyOf(G));
+  AssertTrue('E/X still collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  G.KeyWith(VK_TAB, [ssShift]);
+  AssertEquals('Shift+Tab: E', '0:E', KeyOf(G));
+  AssertFalse('Shift+Tab on the first row leaves the key', G.KeyTaken(VK_TAB, [ssShift]));
+  AssertEquals('and the cursor where it was', '0:E', KeyOf(G));
+  { the last row a group row: Tab is left alone, the focus moves on }
+  G.CollapseGroup(GroupOf(G, 0, 'N'));
+  G.KeyWith(VK_END, [ssCtrl]);
+  AssertEquals('setup: on N, the last row', '0:N', KeyOf(G));
+  AssertFalse('Tab on the last row leaves the key', G.KeyTaken(VK_TAB, []));
+  AssertEquals('and the cursor where it was', '0:N', KeyOf(G));
+  AssertTrue('N still collapsed', G.GroupInfo(G.FocusedGroup).Collapsed);
+  { without goTabs Tab is the dialog's, on a group row too }
+  G.Options := G.Options - [goTabs];
+  G.KeyWith(VK_HOME, [ssCtrl]);
+  AssertFalse('no goTabs: left', G.KeyTaken(VK_TAB, []));
+  AssertEquals('no goTabs: not moved', '0:E', KeyOf(G));
 end;
 
 initialization
