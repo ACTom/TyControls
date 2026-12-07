@@ -95,6 +95,7 @@ type
     procedure TestTheDateIsReadAsTheDateSortReadsIt;
     procedure TestRowsInsideFollowTheHeaderSort;
     procedure TestOnGetGroupKeyStillWins;
+    procedure TestIntervalKeysAreNotReadAsDates;
     procedure TestAnIntervalOnAnInnerLevel;
     procedure TestChangingTheIntervalRegroups;
     procedure TestAFormFileIntervalGroups;
@@ -877,6 +878,21 @@ begin
   AssertEquals('the handler''s key is its own heading, even shaped like a month''s',
     '1999-07|' + Format(rsGridGroupMonth, ['M2-N', 2026, 2]) + '|' +
     Format(rsGridGroupMonth, ['M3-N', 2026, 3]) + '|', Captions(G));
+end;
+
+{ Red if a date column's interval keys are compared as dates of the user's format, which may
+  read 'yyyy-mm-dd' otherwise: under yyyy-dd-mm, '2026-01-05' (the 5th of January) reads as
+  the 1st of May and would come after '2026-02-03'. }
+procedure TTyGridGroups3Test.TestIntervalKeysAreNotReadAsDates;
+var
+  G: TGroup2Grid;
+begin
+  G := NewDateGrid(['2026-03-02', '2026-05-01']);     { yyyy-dd-mm: 3 February, 5 January }
+  DefaultFormatSettings.ShortDateFormat := 'yyyy-dd-mm';
+  Col(G, 0).SortKind := gskDate;
+  Col(G, 0).GroupInterval := giDay;
+  G.GroupByColumn(0);
+  AssertEquals('5 January before 3 February', '0:2026-01-05 #1 0:2026-02-03 #0 ', Shown(G));
 end;
 
 { Red if an interval works on the outermost level only. }
