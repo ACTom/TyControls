@@ -373,7 +373,7 @@ type
 
     function BatchActive: Boolean;
     procedure RefreshItems(ALayout: Boolean);
-    procedure SyncSelectionRows(AIndex: Integer = -1);
+    procedure SyncSelectionRows(AIndex: Integer = -1; AReading: Boolean = False);
     procedure ItemsCollectionChanged(Sender: TObject);
     procedure ItemsCollectionNotify(Sender: TObject; AItem: TCollectionItem;
       AAction: TCollectionNotification);
@@ -2105,8 +2105,11 @@ end;
 procedure TTyListView.RefreshItems(ALayout: Boolean);
 var
   cnt: Integer;
+  inUpdate: Boolean;
 begin
   if FRefreshing then Exit;
+  { A paint or a hit test asking for the rows as they are now, before EndUpdate. }
+  inUpdate := BatchActive or (FGroups.UpdateCount > 0);
   FRefreshing := True;
   try
     if FOwnerData then
@@ -2117,11 +2120,19 @@ begin
     else
       RemapRowsToItems;
     { Rule 5: cancel a vanished edit. Rule 9: commit a surviving edit before
-      sorting. Its caption write belongs to this refresh, so must not re-enter it. }
+      sorting. Its caption write belongs to this refresh, so must not re-enter it.
+      #322: not inside an update, where the user may still be typing: the editor follows
+      its row below, and the refresh at EndUpdate commits it. }
     if (FEditor <> nil) and (FEditItem >= 0) then
     begin
       if FEditItem >= GetItemCount then EndEdit(False)
-      else if FSortColumn >= 0 then EndEdit(True);
+      else if (FSortColumn >= 0) and not inUpdate then
+      begin
+        EndEdit(True);
+        { #322: the commit ran the host's OnEdited and OnChange, which may have added or
+          removed items; their rows follow them as the others did above. }
+        if not FOwnerData then RemapRowsToItems;
+      end;
     end;
     cnt := GetItemCount;
     SetLength(FSelected, cnt);
@@ -2182,12 +2193,16 @@ begin
   end;
 end;
 
-procedure TTyListView.SyncSelectionRows(AIndex: Integer);
+procedure TTyListView.SyncSelectionRows(AIndex: Integer; AReading: Boolean);
 begin
   { Public selection calls address today's item indices, even before EndUpdate. }
   if FRefreshing or FOwnerData or not BatchActive then Exit;
+  { A row still where it was keeps its own state. That is all a read of it needs (#322: a read
+    of every row was a remap of every row); a change reported to OnSelectItem compares the
+    whole selection before and after, so then every row must be current. }
   if (AIndex >= 0) and (AIndex < FStateRowCount) and (FItems.Count = FStateRowCount)
-     and (FItems[AIndex].FStateRow = AIndex) and not Assigned(FOnSelectItem) then Exit;
+     and (FItems[AIndex].FStateRow = AIndex)
+     and (AReading or not Assigned(FOnSelectItem)) then Exit;
   RemapRowsToItems;
 end;
 
@@ -2412,30 +2427,38 @@ function TTyListView.GetNextSelected(var AIndex: Integer): Boolean;
 var
   i, cnt: Integer;
 begin
-  { AIndex is an ITEM index; pass -1 to get the first. }
-  SyncSelectionRows;
+  { AIndex is an ITEM index; pass -1 to get the first. #322: inside an update each row is
+    brought up to date as the scan reaches it, as Selected[i] does, so a walk over the
+    selection costs what it costs outside one. }
   cnt := GetItemCount;
   Result := False;
   if FMultiSelect then
   begin
-    EnsureSelectedLen;
     for i := AIndex + 1 to cnt - 1 do
-      if (i >= 0) and (i < Length(FSelected)) and FSelected[i] then
+      if i >= 0 then
       begin
-        AIndex := i;
-        Exit(True);
+        SyncSelectionRows(i, True);
+        if (i < Length(FSelected)) and FSelected[i] then
+        begin
+          AIndex := i;
+          Exit(True);
+        end;
       end;
   end
-  else if (FItemIndex >= 0) and (FItemIndex < cnt) and (AIndex < FItemIndex) then
+  else
   begin
-    AIndex := FItemIndex;
-    Exit(True);
+    if FItemIndex >= 0 then SyncSelectionRows(FItemIndex, True);
+    if (FItemIndex >= 0) and (FItemIndex < cnt) and (AIndex < FItemIndex) then
+    begin
+      AIndex := FItemIndex;
+      Exit(True);
+    end;
   end;
 end;
 
 function TTyListView.GetItemIndex: Integer;
 begin
-  if FItemIndex >= 0 then SyncSelectionRows(FItemIndex);
+  if FItemIndex >= 0 then SyncSelectionRows(FItemIndex, True);
   Result := FItemIndex;
 end;
 
@@ -2449,7 +2472,7 @@ end;
 
 function TTyListView.GetSelected(AIndex: Integer): Boolean;
 begin
-  SyncSelectionRows(AIndex);
+  SyncSelectionRows(AIndex, True);
   Result := IsSelectedItem(AIndex);
 end;
 
