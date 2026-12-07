@@ -103,7 +103,7 @@ const
       'TyGridHeaderFiltered,TyGridHeaderGroup,TyGridHeaderSection,TyGridHeaderSorted,' +
       'TyGridHyperlink,TyGridIndicator,TyGridIndicatorActive,TyGridLine,TyGridProgress,' +
       'TyGridProgressFill,TyGridRating,TyGridRatingEmpty,TyGridSelectionFrame,TyGridSummaryRow,' +
-      'TyTreeView'),
+      'TyTreeCheckBox,TyTreeNode,TyTreeView'),
     { not in the preview: in the table so its keys are known ones (the catalogue leaves them
       out -- the base deliberately does not define them) }
     (U: 'tyControls.GridPanel'; K: 'TyGridPanel,TyGridPanelCell'),

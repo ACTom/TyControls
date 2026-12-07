@@ -48,7 +48,7 @@ implementation
 
 uses
   ImgList, tyControls.GlyphButtons, tyControls.ToolBar, tyControls.RibbonBackstage,
-  tyControls.TabSet, tyControls.TreeView, tyControls.ToolWindows;
+  tyControls.TabSet, tyControls.TreeView, tyControls.ToolWindows, tyControls.Grid;
 
 { Freed memory, poisoned and held back. Between BeginPoison and EndPoison a freed block is filled
   with $7F and kept off the heap, so a read through a dangling pointer meets $7F7F... and faults
@@ -442,7 +442,7 @@ type
   end;
 
 const
-  CLinkHolders: array[0..7] of TLinkHolder = (
+  CLinkHolders: array[0..8] of TLinkHolder = (
     (Cls: TTyGlyphButton; Prop: 'Images'),
     (Cls: TTyToolButton; Prop: 'Images'),
     (Cls: TTyToolBar; Prop: 'HotImages'),
@@ -450,7 +450,8 @@ const
     (Cls: TTyRibbonBackstage; Prop: 'Images'),
     (Cls: TTyTabSet; Prop: 'Images'),
     (Cls: TTyTreeView; Prop: 'Images'),
-    (Cls: TTyToolWindowBar; Prop: 'Images'));
+    (Cls: TTyToolWindowBar; Prop: 'Images'),
+    (Cls: TTyStringGrid; Prop: 'TreeImages'));    { #357 }
 
 function NamedList(AOwner: TComponent): TTyVirtualImageList;
 begin
