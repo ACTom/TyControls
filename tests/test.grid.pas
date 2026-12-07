@@ -13284,8 +13284,8 @@ begin
 end;
 
 type
-  { #373: sizing rows where a band is frozen at the far end. Every gesture is a press, a drag
-    and a release at device coordinates, the way a user does it. }
+  { #373 / #374: sizing rows and columns where a band is frozen at the far end. Every gesture
+    is a press, a drag and a release at device coordinates, the way a user does it. }
   TGridFrozenSizingTest = class(TTestCase)
   private
     FG: TStrGridAccess;
@@ -13295,12 +13295,17 @@ type
     procedure AddColumns(ACount, AWidth: Integer);
     { Forty 24 px rows, two columns, the row header band on, one row frozen at the bottom. }
     procedure BuildRows;
+    { Six 80 px columns, more than the 300 px grid shows. }
+    procedure BuildColumns;
     function GutterX: Integer;
     { The top of the bottom frozen band. }
     function BandTop: Integer;
     { Scrolls so that a body row's lower edge lands AOffset px below BandTop; returns that row. }
     function ScrollRowEdgeTo(AOffset: Integer): Integer;
+    { Scrolls so that a body column's trailing edge lands on AX; returns that column. }
+    function ScrollColEdgeTo(AX: Integer): Integer;
     procedure Drag(X1, Y1, X2, Y2: Integer);
+    function ColW(ACol: Integer): Integer;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -13309,6 +13314,11 @@ type
     procedure TestTheBottomFixedRowIsSizedByItsTopEdge;
     procedure TestTheBottomFixedRowsLowerEdgeIsNoDivider;
     procedure TestTopFixedAndBodyRowsKeepTheirDividers;
+    procedure TestARightFrozenColumnIsSizedByItsInnerEdge;
+    procedure TestARightFrozenColumnsOuterEdgeIsNoDivider;
+    procedure TestTheInnerEdgeWinsOverABodyDividerBesideIt;
+    procedure TestAColumnUnderTheRightBandHasNoDividerThere;
+    procedure TestAColumnUnderTheLeftBandHasNoDividerThere;
   end;
 
 procedure TGridFrozenSizingTest.Sizing(Sender: TObject; AIndex: Integer; var ANewSize: Integer;
@@ -13356,6 +13366,14 @@ begin
   FG.ForceUpdateScrollBars;
 end;
 
+procedure TGridFrozenSizingTest.BuildColumns;
+begin
+  AddColumns(6, 80);
+  FG.RowCount := 3;
+  FG.Header.Options := FG.Header.Options + [hoVisible, hoColumnResize];
+  FG.ForceUpdateScrollBars;
+end;
+
 function TGridFrozenSizingTest.GutterX: Integer;
 var ib0, ib1: Integer;
 begin
@@ -13387,11 +13405,32 @@ begin
   Result := -1;
 end;
 
+function TGridFrozenSizingTest.ScrollColEdgeTo(AX: Integer): Integer;
+var i, s: Integer;
+begin
+  for i := FG.FixedCols to FG.Header.Columns.Count - 1 - FG.FixedColsRight do
+  begin
+    s := FG.ColLeft(i) + FG.ColWidth(i) + FG.ScrollX - AX;
+    if s < 0 then Continue;
+    FG.ScrollX := s;
+    AssertEquals('setup: body column ' + IntToStr(i) + '''s trailing edge', AX,
+      FG.ColLeft(i) + FG.ColWidth(i));
+    Exit(i);
+  end;
+  Fail('setup: no body column reaches that far');
+  Result := -1;
+end;
+
 procedure TGridFrozenSizingTest.Drag(X1, Y1, X2, Y2: Integer);
 begin
   FG.PressMouseWithoutRelease(X1, Y1);
   FG.MoveMouseTo(X2, Y2);
   FG.ReleaseMouse(X2, Y2);
+end;
+
+function TGridFrozenSizingTest.ColW(ACol: Integer): Integer;
+begin
+  Result := (FG.Header.Columns.Items[ACol] as TTyColumn).Width;
 end;
 
 { #373: the bottom band covers the body rows scrolled under it. The lower edge of one of them
@@ -13452,6 +13491,81 @@ begin
   y := FG.RowRectAt(1).Bottom;
   Drag(GutterX, y, GutterX, y + 10);
   AssertEquals('so does the first body row', 34, FG.RowHeights[1]);
+end;
+
+{ #374: a column frozen on the right is laid out from the viewport's right side leftwards, so the
+  edge that moves when it widens is its left one. That edge is its divider, and dragging it left
+  widens the column. }
+procedure TGridFrozenSizingTest.TestARightFrozenColumnIsSizedByItsInnerEdge;
+var inner: Integer;
+begin
+  BuildColumns;
+  FG.FixedColsRight := 1;
+  FG.ForceUpdateScrollBars;
+  inner := FG.ColLeft(5);
+  AssertEquals('setup: pinned to the viewport''s right side', FG.ViewportWidth, inner + 80);
+  Drag(inner, 5, inner - 30, 5);
+  AssertEquals('dragging its inner edge 30 px left widens it by 30', 110, ColW(5));
+  AssertEquals('and that edge followed the pointer', inner - 30, FG.ColLeft(5));
+end;
+
+{ #374: its outer edge is the viewport's: it does not move when the column widens. }
+procedure TGridFrozenSizingTest.TestARightFrozenColumnsOuterEdgeIsNoDivider;
+var outer: Integer;
+begin
+  BuildColumns;
+  FG.FixedColsRight := 1;
+  FG.ForceUpdateScrollBars;
+  outer := FG.ColLeft(5) + FG.ColWidth(5);
+  Drag(outer - 2, 5, outer + 28, 5);
+  AssertEquals('no column is asked about', 0, FAsked);
+  AssertEquals('the frozen column keeps its width', 80, ColW(5));
+end;
+
+{ #374: the band is drawn over the body, so where a body column's edge lies 2 px inside the
+  body, the frozen column's inner edge still wins. }
+procedure TGridFrozenSizingTest.TestTheInnerEdgeWinsOverABodyDividerBesideIt;
+var inner, col: Integer;
+begin
+  BuildColumns;
+  FG.FixedColsRight := 1;
+  FG.ForceUpdateScrollBars;
+  inner := FG.ColLeft(5);
+  col := ScrollColEdgeTo(inner - 2);
+  Drag(inner, 5, inner - 30, 5);
+  AssertEquals('the frozen column grew', 110, ColW(5));
+  AssertEquals('the body column beside it did not change', 80, ColW(col));
+end;
+
+{ #374: a body column scrolled under the right band is out of sight; its edge there is no
+  divider. }
+procedure TGridFrozenSizingTest.TestAColumnUnderTheRightBandHasNoDividerThere;
+var col, mid: Integer;
+begin
+  BuildColumns;
+  FG.FixedColsRight := 1;
+  FG.ForceUpdateScrollBars;
+  mid := FG.ColLeft(5) + 40;
+  col := ScrollColEdgeTo(mid);
+  Drag(mid, 5, mid + 20, 5);
+  AssertEquals('nobody is asked about', 0, FAsked);
+  AssertEquals('the column under the band keeps its width', 80, ColW(col));
+end;
+
+{ The same under the left band (FixedCols), whose own column is still sized by its right edge. }
+procedure TGridFrozenSizingTest.TestAColumnUnderTheLeftBandHasNoDividerThere;
+var col, mid: Integer;
+begin
+  BuildColumns;
+  FG.FixedCols := 1;
+  FG.ForceUpdateScrollBars;
+  mid := FG.ColLeft(0) + 40;
+  col := ScrollColEdgeTo(mid);
+  Drag(mid, 5, mid + 20, 5);
+  AssertEquals('nobody is asked about', 0, FAsked);
+  AssertEquals('the column under the band keeps its width', 80, ColW(col));
+  Drag(FG.ColLeft(0) + 80, 5, FG.ColLeft(0) + 100, 5);
+  AssertEquals('the frozen column is sized by its right edge', 100, ColW(0));
 end;
 
 initialization
