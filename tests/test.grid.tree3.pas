@@ -133,6 +133,7 @@ type
     procedure TestAPasteGoesOnPastAGroupsRows;
     procedure TestTheJsonExportParsesWhenAFooterRowIsLast;
     procedure TestFooterAndGroupRowsAreDrawnAmongTheFixedRows;
+    procedure TestAParentWithEveryChildFilteredOutDrawsItsValue;
   end;
 
 implementation
@@ -1550,6 +1551,30 @@ begin
   finally
     bmp.Free;
   end;
+end;
+
+{ Breaks when a parent whose descendants are all filtered out (or hidden) draws the aggregate of
+  no rows -- 'Max 0', a value no row has -- instead of its own value, or answers a subtotal
+  for them; a footer row is left out in that state already. }
+procedure TTyGridTree3Test.TestAParentWithEveryChildFilteredOutDrawsItsValue;
+begin
+  MakeTree7;
+  FG.SetColumnAggregate(2, gagMax);
+  FG.Cells[2, 5] := '42';
+  FG.TreeSubtotals := gtsOnParent;
+  AssertEquals('precondition: B draws B1''s', rsGridMaxPrefix + '7', FG.DisplayCellText(2, 5));
+  FG.Cells[3, 6] := 'y';
+  FG.SetColumnFilter(3, 'x');
+  AssertEquals('precondition: B shown, B1 filtered out', 'd0,d1,d2,d3,d4,d5', Kinds);
+  AssertEquals('B draws its own value', '42', FG.DisplayCellText(2, 5));
+  AssertEquals('it has no subtotal', '', FG.NodeSubtotalText(5, 2));
+  AssertEquals('nor a value', 0, FG.NodeSubtotalValue(5, 2), 0);
+  AssertEquals('A still has one', rsGridMaxPrefix + '100', FG.DisplayCellText(2, 0));
+  FG.SetColumnFilter(3, '');
+  FG.HideRow(6);
+  AssertEquals('a hidden child: the same', '42', FG.DisplayCellText(2, 5));
+  FG.UnHideRow(6);
+  AssertEquals('shown again: the subtotal again', rsGridMaxPrefix + '7', FG.DisplayCellText(2, 5));
 end;
 
 initialization

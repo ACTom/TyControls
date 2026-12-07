@@ -2932,6 +2932,9 @@ type
     FTreeAggValid:     array of array of Boolean;
     FTreeAggCache:     array of array of Double;
     FTreeCounted:      array of Boolean;
+    { #358 review: per node, how many of its descendants FTreeCounted marks -- none: no
+      subtotal (nothing to aggregate), the node shows its own value }
+    FTreeCountedBelow: array of Integer;
     FTreeAggFor:       Cardinal;
     FFilterText: TStringList;
     FColFilters: TStringList;     { 列索引 -> 过滤文本(包含匹配,不区分大小写) }
@@ -3150,6 +3153,11 @@ type
     function  NodeSubtotal(ARow, ACol: Integer; out AText: string): Double;
     { the descendants of node ARow the footer band counts, in the tree's pre-order }
     function  NodeSubtotalRows(ARow: Integer): TTyIntArray;
+    { FTreeCounted and FTreeCountedBelow for the data and the tree as they are (one pass, kept
+      until the aggregates change) }
+    procedure EnsureTreeCounted;
+    { #358 review: node ARow has descendants the footer band counts -- a subtotal of something }
+    function  NodeHasSubtotal(ARow: Integer): Boolean;
     { the parent row ARow draws its subtotal in column ACol instead of its value (gtsOnParent) }
     function  ShowsSubtotalOnParent(ACol, ARow: Integer): Boolean;
     procedure RenderTreeFooter(P: TTyPainter; APos, ANode: Integer; const M: TTyGridMetrics;
@@ -4051,7 +4059,8 @@ type
     function  NodeImageIndex(ARow: Integer): Integer;
     { #358. Node ARow's subtotal of column ACol: the column's aggregate over the node's
       descendants that the footer band counts (filtered out or hidden ones are not), collapsed
-      or not -- what TreeSubtotals draws. 0 / '' for a row with no rows under it or a column
+      or not -- what TreeSubtotals draws. 0 / '' for a row with no rows under it, or none the
+      band counts (all filtered out or hidden: such a parent draws its own value), or a column
       without an aggregate. The text is the subtotal's as drawn: AggregateFormat (or the
       prefix), OnAggregate's text for gagCustom, then OnGetGroupFooterText. }
     function  NodeSubtotalValue(ARow, ACol: Integer): Double;
@@ -15450,7 +15459,10 @@ begin
     and (ARow >= 0) and (ARow < RowCount) and (NodeChildCount(ARow) > 0);
   if not Result then Exit;
   kind := ColumnAggregate(ACol);
-  Result := (kind <> gagNone) and ((kind <> gagCustom) or Assigned(FOnAggregate));
+  Result := (kind <> gagNone) and ((kind <> gagCustom) or Assigned(FOnAggregate))
+    { #358 review: and the aggregate is of something -- a parent whose descendants are all
+      filtered out or hidden draws its own value, as it gets no footer row then }
+    and NodeHasSubtotal(ARow);
 end;
 
 { The rows the footer band counts, as marks: a subtotal counts those of a node's descendants. }
@@ -15464,6 +15476,41 @@ begin
     if (ARows[i] >= 0) and (ARows[i] <= High(AMarks)) then AMarks[ARows[i]] := True;
 end;
 
+procedure TTyCustomStringGrid.EnsureTreeCounted;
+var
+  i, n, r, p: Integer;
+begin
+  n := RowCount;
+  if (FTreeAggFor = FGroupAggGen + 1) and (Length(FTreeCounted) = n)
+     and (Length(FTreeCountedBelow) = n) then Exit;
+  { the band's rows: those the filter lets through, as the tree shows them with every node
+    open (#288) -- a node's subtotal adds up to what the band adds up }
+  SetLength(FTreeCounted, n);
+  TyGridMarkCounted(Self, FTreeCounted, FooterBandRows);
+  { up the tree's pre-order: each node's count is its children's, theirs included }
+  SetLength(FTreeCountedBelow, n);
+  for i := 0 to n - 1 do FTreeCountedBelow[i] := 0;
+  for i := n - 1 downto 0 do
+  begin
+    r := TreePreRow(i);
+    p := NodeParent(r);
+    if (p >= 0) and (p < n) then
+      Inc(FTreeCountedBelow[p], FTreeCountedBelow[r] + Ord(FTreeCounted[r]));
+  end;
+  SetLength(FTreeAggValid, 0);           { the subtotals counted other rows }
+  SetLength(FTreeAggCache, 0);
+  FTreeAggFor := FGroupAggGen + 1;
+end;
+
+function TTyCustomStringGrid.NodeHasSubtotal(ARow: Integer): Boolean;
+begin
+  Result := False;
+  if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
+  EnsureTreeIndex;
+  EnsureTreeCounted;
+  Result := (ARow < Length(FTreeCountedBelow)) and (FTreeCountedBelow[ARow] > 0);
+end;
+
 function TTyCustomStringGrid.NodeSubtotalRows(ARow: Integer): TTyIntArray;
 var
   i, n, cnt, lvl, r: Integer;
@@ -15471,16 +15518,7 @@ begin
   SetLength(Result, 0);
   if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) then Exit;
   n := RowCount;
-  if (FTreeAggFor <> FGroupAggGen + 1) or (Length(FTreeCounted) <> n) then
-  begin
-    { the band's rows: those the filter lets through, as the tree shows them with every node
-      open (#288) -- a node's subtotal adds up to what the band adds up }
-    SetLength(FTreeCounted, n);
-    TyGridMarkCounted(Self, FTreeCounted, FooterBandRows);
-    SetLength(FTreeAggValid, 0);           { the subtotals counted other rows }
-    SetLength(FTreeAggCache, 0);
-    FTreeAggFor := FGroupAggGen + 1;
-  end;
+  EnsureTreeCounted;
   { the node's descendants: the rows after it in the tree's pre-order while they are deeper }
   lvl := NodeLevelOf(ARow);
   SetLength(Result, 16);
@@ -15574,7 +15612,7 @@ var
   txt: string;
 begin
   Result := 0;
-  if NodeChildCount(ARow) = 0 then Exit;
+  if not NodeHasSubtotal(ARow) then Exit;    { no rows under it, or none counted }
   Result := NodeSubtotal(ARow, ACol, txt);
 end;
 
@@ -15585,8 +15623,8 @@ var
   txt: string;
 begin
   Result := '';
-  if (TreeColumn < 0) or (ARow < 0) or (ARow >= RowCount) or (NodeChildCount(ARow) = 0) then
-    Exit;
+  { no rows under it, or none the band counts (all filtered out or hidden): nothing to aggregate }
+  if not NodeHasSubtotal(ARow) then Exit;
   kind := ColumnAggregate(ACol);
   if (kind = gagCustom) and not Assigned(FOnAggregate) then kind := gagNone;
   if kind <> gagNone then
