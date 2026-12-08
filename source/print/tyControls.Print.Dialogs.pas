@@ -55,7 +55,8 @@ function TyReadPrintSetup(APrinter: TPrinter): TTyPrintSetup;
   the printer does not list is left alone, as is everything when there is no printer. }
 procedure TyApplyPrintSetup(APrinter: TPrinter; const ASetup: TTyPrintSetup);
 { Whether the platform has the printer driver's own properties sheet for APrinter (Windows,
-  win32 widgetset), and showing it. The sheet changes the printer when it closes. }
+  win32 widgetset), and showing it. The sheet changes the printer when it closes. Both ask
+  TyPrinterDriver. }
 function TyPrinterHasNativeProperties(APrinter: TPrinter): Boolean;
 function TyShowNativePrinterProperties(APrinter: TPrinter): Boolean;
 { Whether the user's locale measures in inches: Windows' LOCALE_IMEASURE, elsewhere the
@@ -74,6 +75,54 @@ function TyPrinterMinMarginsInches(APrinter: TPrinter; AOrientation: TPrinterOri
   back: LCL's TframePageSetup.RotateMargins. }
 function TyTurnMargins(const AMargins: TTyPageMargins; AToLandscape: Boolean): TTyPageMargins;
 function TyIsLandscape(AOrientation: TPrinterOrientation): Boolean;
+{ The pure half of TyLocaleUsesInches off Windows: whether a locale name such as en_US.UTF-8 or
+  de_DE@euro names a territory that measures in inches. }
+function TyLocaleNameUsesInches(const ALocale: string): Boolean;
+
+var
+  { What TyLocaleUsesInches answers when assigned, instead of asking the system: for a test, or
+    an application that knows its users better than their locale does. }
+  TyLocaleUsesInchesHook: function: Boolean = nil;
+
+type
+  { What the dialogs need from a printer that LCL's TPrinter has no property for.
+
+    - Its driver settings -- copies, duplex, quality, whatever the driver's own sheet changed --
+      kept when the dialog selects another printer and put back by Cancel. LCL's printers load a
+      printer's defaults every time it is selected (TWinPrinter.UpdateDevMode, TCUPSPrinter's
+      options), so a dialog that only selected printers would lose them.
+    - Collating the copies.
+    - Whether the printer writes into Printer.FileName.
+
+    TyPrinterDriver answers. The default knows the Windows printer of the win32 widgetset; for
+    the others it keeps nothing and collates nothing, and it says which widgetsets print to a
+    file. Another TPrinter implementation is taught with a descendant installed by
+    TySetPrinterDriver. }
+  TTyPrinterDriver = class
+  public
+    { Printer AIndex's settings as bytes; False when they cannot be read. }
+    function SaveSettings(APrinter: TPrinter; AIndex: Integer; out ASettings: TBytes): Boolean; virtual;
+    { Gives printer AIndex the settings SaveSettings read. }
+    procedure RestoreSettings(APrinter: TPrinter; AIndex: Integer; const ASettings: TBytes); virtual;
+    { Tells the selected printer to collate its copies or not; False when it cannot be told. }
+    function SetCollate(APrinter: TPrinter; ACollate: Boolean): Boolean; virtual;
+    { Whether the printer writes what is printed into Printer.FileName when it is set: the
+      Windows and CUPS printers do, Qt's and Cocoa's do not. }
+    function PrintsToFile(APrinter: TPrinter): Boolean; virtual;
+    { Whether the selected printer has a properties sheet of its own (Windows: the driver's),
+      and showing it; the sheet changes the printer when it closes. }
+    function HasPropertiesSheet(APrinter: TPrinter): Boolean; virtual;
+    function ShowPropertiesSheet(APrinter: TPrinter): Boolean; virtual;
+  end;
+
+{ The driver the dialogs ask. }
+function TyPrinterDriver: TTyPrinterDriver;
+{ Installs ADriver and answers the one it replaces, which the caller now owns. The unit frees
+  the installed one at the end. }
+function TySetPrinterDriver(ADriver: TTyPrinterDriver): TTyPrinterDriver;
+{ Selects printer AIndex with the settings it had: TyPrinterDriver reads them before LCL's
+  printer reloads the printer's defaults, and puts them back after. }
+procedure TySelectPrinterKeepingSettings(APrinter: TPrinter; AIndex: Integer);
 
 type
   TTyCustomPrintDialog = class;
@@ -108,10 +157,17 @@ type
 
   { What the three forms share: the printer they work on, the setup they will write to it, and
     the rows two or three of them show -- the printer, the paper and the orientation. }
+  { The settings a printer had when a form first touched it, to give back on Cancel. }
+  TTyKeptSettings = record
+    Index: Integer;
+    Settings: TBytes;
+  end;
+
   TTyPrinterForm = class(TTyDialog)
   private
     FTarget: TPrinter;
     FOriginal: TTyPrintSetup;
+    FKept: array of TTyKeptSettings;
     FTouched: Boolean;
     FApplied: Boolean;
     FSeeding: Integer;
@@ -131,8 +187,16 @@ type
     procedure BinComboChange(Sender: TObject);
     procedure OrientationClick(Sender: TObject);
     procedure PropertiesClick(Sender: TObject);
+    { Reads printer AIndex's settings the first time the form is about to change them. }
+    procedure KeepSettings(AIndex: Integer);
+    { The printer could not be selected: LCL's printer has closed the one that was open, so it
+      is opened again, with its settings. }
+    procedure ReopenPrinter(AIndex: Integer);
   protected
     FSetup: TTyPrintSetup;
+    { Another form worked on the same printer and the user said OK there: what it kept is this
+      form's to put back on Cancel too. }
+    procedure AdoptKept(AForm: TTyPrinterForm);
     function Seeding: Boolean;
     procedure BeginSeed;
     procedure EndSeed;
@@ -179,6 +243,8 @@ type
     procedure SetupChanged; virtual;
     { The Properties... button. Default: the driver's sheet, then the setup is read back. }
     procedure ShowProperties; virtual;
+    { A printer the user picked cannot be used: says so (a themed message box). }
+    procedure ShowPrinterError(const AText: string); virtual;
   public
     constructor CreateFor(AOwner: TComponent; APrinter: TPrinter); virtual;
     destructor Destroy; override;
@@ -234,6 +300,8 @@ type
     procedure ToFileChange(Sender: TObject);
     procedure HelpClick(Sender: TObject);
     procedure ShowEnabledStates;
+    { poPrintToFile, on a printer that writes into Printer.FileName. }
+    function OffersPrintToFile: Boolean;
   protected
     procedure BuildContent; override;
     procedure Layout; override;
@@ -288,6 +356,11 @@ type
     FSizeValue: TTyLabel;
     FHelpBtn, FPrinterBtn: TTyButton;
     FOnHelp: TNotifyEvent;
+    { The last paper size the printer would tell, portrait, in inches; 0 before there was one. }
+    FKnownW, FKnownH: Double;
+    { The chosen paper's size in inches turned to the chosen orientation: the last one known when
+      the printer cannot say (LCL's TframePageSetup.UpdatePageSize). False when none ever was. }
+    function PaperInches(out AWidth, AHeight: Double): Boolean;
     procedure MarginChange(Sender: TObject);
     procedure HelpClick(Sender: TObject);
     procedure PrinterClick(Sender: TObject);
@@ -516,7 +589,16 @@ type
 
 implementation
 
+{ The Windows printer of the win32 widgetset (Printer4Lazarus' winprinters.inc): the one whose
+  driver settings, collation and properties sheet the default TTyPrinterDriver can reach. }
+{$IF DEFINED(MSWINDOWS) and not (DEFINED(LCLQt) or DEFINED(LCLQt5) or DEFINED(LCLQt6))}
+  {$DEFINE TyWinPrinter}
+{$ENDIF}
+
 uses
+  {$IFDEF TyWinPrinter}
+  WinUtilPrn,
+  {$ENDIF}
   tyControls.StrConsts, tyControls.Print.StrConsts;
 
 const
@@ -580,8 +662,7 @@ end;
 procedure TyApplyPrintSetup(APrinter: TPrinter; const ASetup: TTyPrintSetup);
 begin
   if (ASetup.PrinterIndex < 0) or (ASetup.PrinterIndex >= TyPrinterCount(APrinter)) then Exit;
-  if APrinter.PrinterIndex <> ASetup.PrinterIndex then
-    APrinter.PrinterIndex := ASetup.PrinterIndex;
+  TySelectPrinterKeepingSettings(APrinter, ASetup.PrinterIndex);
   if APrinter.Orientation <> ASetup.Orientation then
     APrinter.Orientation := ASetup.Orientation;
   try
@@ -603,22 +684,15 @@ end;
 
 function TyPrinterHasNativeProperties(APrinter: TPrinter): Boolean;
 begin
-  {$IF DEFINED(MSWINDOWS) and not (DEFINED(LCLQt) or DEFINED(LCLQt5) or DEFINED(LCLQt6))}
-  Result := (APrinter is TWinPrinter) and (TyPrinterCount(APrinter) > 0);
-  {$ELSE}
-  Result := False;
-  {$ENDIF}
+  Result := TyPrinterDriver.HasPropertiesSheet(APrinter);
 end;
 
 function TyShowNativePrinterProperties(APrinter: TPrinter): Boolean;
 begin
-  Result := TyPrinterHasNativeProperties(APrinter);
-  {$IF DEFINED(MSWINDOWS) and not (DEFINED(LCLQt) or DEFINED(LCLQt5) or DEFINED(LCLQt6))}
-  if Result then TWinPrinter(APrinter).AdvancedProperties;
-  {$ENDIF}
+  Result := TyPrinterDriver.ShowPropertiesSheet(APrinter);
 end;
 
-function TyLocaleUsesInches: Boolean;
+function TySystemUsesInches: Boolean;
 {$IF DEFINED(MSWINDOWS)}
 var
   buf: array[0..3] of WideChar;
@@ -630,27 +704,19 @@ end;
 {$ELSE}
 var
   v: string;
-
-  function Territory(const ALocale: string): string;
-  var
-    p, e: Integer;
-  begin
-    Result := '';
-    p := Pos('_', ALocale);
-    if p = 0 then Exit;
-    e := p + 1;
-    while (e <= Length(ALocale)) and (ALocale[e] in ['A'..'Z', 'a'..'z']) do Inc(e);
-    Result := UpperCase(Copy(ALocale, p + 1, e - p - 1));
-  end;
-
 begin
   v := GetEnvironmentVariable('LC_ALL');
   if v = '' then v := GetEnvironmentVariable('LC_MEASUREMENT');
   if v = '' then v := GetEnvironmentVariable('LANG');
-  v := Territory(v);
-  Result := (v = 'US') or (v = 'LR') or (v = 'MM');
+  Result := TyLocaleNameUsesInches(v);
 end;
 {$ENDIF}
+
+function TyLocaleUsesInches: Boolean;
+begin
+  if Assigned(TyLocaleUsesInchesHook) then Result := TyLocaleUsesInchesHook()
+  else Result := TySystemUsesInches;
+end;
 
 function TyPaperSizeInches(APrinter: TPrinter; const APaperName: string;
   AOrientation: TPrinterOrientation; out AWidth, AHeight: Double): Boolean;
@@ -733,6 +799,153 @@ begin
   if TyIsLandscape(current) <> TyIsLandscape(AOrientation) then
     AMargins := TyTurnMargins(AMargins, TyIsLandscape(AOrientation));
   Result := True;
+end;
+
+function TyLocaleNameUsesInches(const ALocale: string): Boolean;
+var
+  p, e: Integer;
+  t: string;
+begin
+  { language_TERRITORY.codeset@modifier: the territory is the letters after the underscore. }
+  Result := False;
+  p := Pos('_', ALocale);
+  if p = 0 then Exit;
+  e := p + 1;
+  while (e <= Length(ALocale)) and (ALocale[e] in ['A'..'Z', 'a'..'z']) do Inc(e);
+  t := UpperCase(Copy(ALocale, p + 1, e - p - 1));
+  Result := (t = 'US') or (t = 'LR') or (t = 'MM');
+end;
+
+var
+  GDriver: TTyPrinterDriver = nil;
+
+{$IFDEF TyWinPrinter}
+{ The DEVMODE LCL keeps for printer AIndex: TWinPrinter's settings live in it, and its
+  DoSetPrinter fills it with the driver's defaults (UpdateDevMode). nil before the printer was
+  ever selected. }
+function WinDevice(APrinter: TPrinter; AIndex: Integer): TPrinterDevice;
+begin
+  Result := nil;
+  if (APrinter is TWinPrinter) and (AIndex >= 0) and (AIndex < TyPrinterCount(APrinter)) then
+    Result := TPrinterDevice(APrinter.Printers.Objects[AIndex]);
+end;
+
+{ The selected printer's device context was made from the DEVMODE that was there; setting the
+  copies to what they are makes TWinPrinter drop it (ClearDC), and the next use makes one from
+  the DEVMODE as it is now. }
+procedure WinDropContext(APrinter: TPrinter);
+begin
+  APrinter.Copies := APrinter.Copies;
+end;
+{$ENDIF}
+
+function TTyPrinterDriver.SaveSettings(APrinter: TPrinter; AIndex: Integer;
+  out ASettings: TBytes): Boolean;
+{$IFDEF TyWinPrinter}
+var
+  d: TPrinterDevice;
+{$ENDIF}
+begin
+  ASettings := nil;
+  Result := False;
+  {$IFDEF TyWinPrinter}
+  d := WinDevice(APrinter, AIndex);
+  if (d = nil) or (d.DevModeW = nil) or (d.DevModeSize <= 0) then Exit;
+  SetLength(ASettings, d.DevModeSize);
+  Move(d.DevModeW^, ASettings[0], d.DevModeSize);
+  Result := True;
+  {$ENDIF}
+end;
+
+procedure TTyPrinterDriver.RestoreSettings(APrinter: TPrinter; AIndex: Integer;
+  const ASettings: TBytes);
+{$IFDEF TyWinPrinter}
+var
+  d: TPrinterDevice;
+{$ENDIF}
+begin
+  {$IFDEF TyWinPrinter}
+  d := WinDevice(APrinter, AIndex);
+  if (d = nil) or (Length(ASettings) = 0) then Exit;
+  if d.DevModeSize <> Length(ASettings) then
+  begin
+    ReallocMem(d.DevModeW, Length(ASettings));
+    d.DevModeSize := Length(ASettings);
+  end;
+  Move(ASettings[0], d.DevModeW^, Length(ASettings));
+  if AIndex = APrinter.PrinterIndex then WinDropContext(APrinter);
+  {$ENDIF}
+end;
+
+function TTyPrinterDriver.SetCollate(APrinter: TPrinter; ACollate: Boolean): Boolean;
+{$IFDEF TyWinPrinter}
+var
+  d: TPrinterDevice;
+{$ENDIF}
+begin
+  Result := False;
+  {$IFDEF TyWinPrinter}
+  if TyPrinterCount(APrinter) = 0 then Exit;
+  d := WinDevice(APrinter, APrinter.PrinterIndex);
+  if (d = nil) or (d.DevModeW = nil) then Exit;
+  { What LCL's own print dialog copies back from PrintDlgW's DEVMODE. }
+  d.DevModeW^.dmFields := d.DevModeW^.dmFields or DM_COLLATE;
+  if ACollate then d.DevModeW^.dmCollate := DMCOLLATE_TRUE
+  else d.DevModeW^.dmCollate := DMCOLLATE_FALSE;
+  WinDropContext(APrinter);
+  Result := True;
+  {$ENDIF}
+end;
+
+function TTyPrinterDriver.PrintsToFile(APrinter: TPrinter): Boolean;
+begin
+  { TWinPrinter hands Printer.FileName to StartDoc and TCUPSPrinter copies its output there;
+    the Qt and Cocoa printers never read it. }
+  {$IF DEFINED(LCLQt) or DEFINED(LCLQt5) or DEFINED(LCLQt6) or DEFINED(LCLCocoa) or DEFINED(LCLCarbon)}
+  Result := False;
+  {$ELSE}
+  Result := True;
+  {$ENDIF}
+end;
+
+function TTyPrinterDriver.HasPropertiesSheet(APrinter: TPrinter): Boolean;
+begin
+  {$IFDEF TyWinPrinter}
+  Result := (APrinter is TWinPrinter) and (TyPrinterCount(APrinter) > 0);
+  {$ELSE}
+  Result := False;
+  {$ENDIF}
+end;
+
+function TTyPrinterDriver.ShowPropertiesSheet(APrinter: TPrinter): Boolean;
+begin
+  Result := HasPropertiesSheet(APrinter);
+  {$IFDEF TyWinPrinter}
+  if Result then TWinPrinter(APrinter).AdvancedProperties;
+  {$ENDIF}
+end;
+
+function TyPrinterDriver: TTyPrinterDriver;
+begin
+  if GDriver = nil then GDriver := TTyPrinterDriver.Create;
+  Result := GDriver;
+end;
+
+function TySetPrinterDriver(ADriver: TTyPrinterDriver): TTyPrinterDriver;
+begin
+  Result := GDriver;
+  GDriver := ADriver;
+end;
+
+procedure TySelectPrinterKeepingSettings(APrinter: TPrinter; AIndex: Integer);
+var
+  kept: TBytes;
+  has: Boolean;
+begin
+  if (AIndex < 0) or (AIndex >= TyPrinterCount(APrinter)) or (APrinter.PrinterIndex = AIndex) then Exit;
+  has := TyPrinterDriver.SaveSettings(APrinter, AIndex, kept);
+  APrinter.PrinterIndex := AIndex;
+  if has then TyPrinterDriver.RestoreSettings(APrinter, AIndex, kept);
 end;
 
 function FormatLength(AValue: Double; AUnits: TPageMeasureUnits): string;
@@ -914,6 +1127,7 @@ begin
   FTarget := APrinter;
   FOriginal := TyReadPrintSetup(FTarget);
   FSetup := FOriginal;
+  if FOriginal.PrinterIndex >= 0 then KeepSettings(FOriginal.PrinterIndex);
   BeginSeed;
   try
     BuildContent;
@@ -1255,15 +1469,88 @@ begin
   ShowOrientation;
 end;
 
+procedure TTyPrinterForm.KeepSettings(AIndex: Integer);
+var
+  i: Integer;
+  st: TBytes;
+begin
+  for i := 0 to High(FKept) do
+    if FKept[i].Index = AIndex then Exit;
+  if not TyPrinterDriver.SaveSettings(FTarget, AIndex, st) then Exit;
+  SetLength(FKept, Length(FKept) + 1);
+  FKept[High(FKept)].Index := AIndex;
+  FKept[High(FKept)].Settings := st;
+end;
+
+procedure TTyPrinterForm.AdoptKept(AForm: TTyPrinterForm);
+var
+  i, j: Integer;
+  found: Boolean;
+begin
+  for i := 0 to High(AForm.FKept) do
+  begin
+    found := False;
+    for j := 0 to High(FKept) do
+      if FKept[j].Index = AForm.FKept[i].Index then found := True;
+    if not found then
+    begin
+      SetLength(FKept, Length(FKept) + 1);
+      FKept[High(FKept)] := AForm.FKept[i];
+    end;
+  end;
+  FTouched := FTouched or AForm.FTouched;
+end;
+
+procedure TTyPrinterForm.ReopenPrinter(AIndex: Integer);
+var
+  st: TBytes;
+  has: Boolean;
+begin
+  { TPrinter.Refresh lists the printers again and opens the selected one -- the index the
+    failed selection never moved from. }
+  has := TyPrinterDriver.SaveSettings(FTarget, AIndex, st);
+  try
+    FTarget.Refresh;
+    if FTarget.PrinterIndex <> AIndex then FTarget.PrinterIndex := AIndex;
+  except
+    on EPrinter do ;
+  end;
+  if has then TyPrinterDriver.RestoreSettings(FTarget, AIndex, st);
+end;
+
 procedure TTyPrinterForm.SelectPrinter(AIndex: Integer);
 var
-  keepPaper: string;
+  keepPaper, pickedName: string;
   keepOrientation: TPrinterOrientation;
+  was: Integer;
 begin
   if (AIndex < 0) or (AIndex >= TyPrinterCount(FTarget)) or (AIndex = FSetup.PrinterIndex) then Exit;
   keepPaper := FSetup.PaperName;
   keepOrientation := FSetup.Orientation;
-  FTarget.PrinterIndex := AIndex;
+  was := FSetup.PrinterIndex;
+  pickedName := FTarget.Printers[AIndex];
+  KeepSettings(AIndex);
+  try
+    TySelectPrinterKeepingSettings(FTarget, AIndex);
+  except
+    on E: EPrinter do
+    begin
+      { A printer the system lists but cannot open (offline, a share that is gone): said, and
+        the form stays on the printer it was on. }
+      if was >= 0 then ReopenPrinter(was);
+      if (FPrinterCombo <> nil) and (FPrinterCombo.ItemIndex <> was) then
+      begin
+        BeginSeed;
+        try
+          FPrinterCombo.ItemIndex := was;
+        finally
+          EndSeed;
+        end;
+      end;
+      ShowPrinterError(Format(rsPrnCannotUse, [pickedName, E.Message]));
+      Exit;
+    end;
+  end;
   FTouched := True;
   FSetup := TyReadPrintSetup(FTarget);
   { The paper the user had stays when the new printer has it; the tray is the new printer's
@@ -1365,6 +1652,11 @@ begin
   SetupChanged;
 end;
 
+procedure TTyPrinterForm.ShowPrinterError(const AText: string);
+begin
+  TyMessageDlg(AText, mtError, [mbOK]);
+end;
+
 procedure TTyPrinterForm.ApplySetup;
 begin
   TyApplyPrintSetup(FTarget, FSetup);
@@ -1372,9 +1664,22 @@ begin
 end;
 
 procedure TTyPrinterForm.RestorePrinter;
+var
+  i: Integer;
 begin
   FApplied := True;
   if not FTouched then Exit;
+  { Back to the printer the form found, then every printer it touched gets the settings it had:
+    selecting a printer loaded its defaults, the driver's sheet changed the printer itself. }
+  try
+    if FOriginal.PrinterIndex >= 0 then
+      TySelectPrinterKeepingSettings(FTarget, FOriginal.PrinterIndex);
+  except
+    on EPrinter do ;
+  end;
+  for i := 0 to High(FKept) do
+    TyPrinterDriver.RestoreSettings(FTarget, FKept[i].Index, FKept[i].Settings);
+  { And where the driver keeps nothing, the part of the settings the form knows. }
   TyApplyPrintSetup(FTarget, FOriginal);
   FTouched := False;
 end;
@@ -1536,6 +1841,11 @@ begin
   FitToContent;
 end;
 
+function TTyPrintForm.OffersPrintToFile: Boolean;
+begin
+  Result := (poPrintToFile in FOptions) and TyPrinterDriver.PrintsToFile(TargetPrinter);
+end;
+
 procedure TTyPrintForm.ShowEnabledStates;
 var
   pages: Boolean;
@@ -1548,7 +1858,7 @@ begin
   FToLabel.Enabled := pages;
   FFromEdit.Enabled := pages;
   FToEdit.Enabled := pages;
-  FToFileCheck.Visible := poPrintToFile in FOptions;
+  FToFileCheck.Visible := OffersPrintToFile;
   FToFileCheck.Enabled := not (poDisablePrintToFile in FOptions);
   FFileLabel.Visible := FToFileCheck.Visible;
   FFileEdit.Visible := FToFileCheck.Visible;
@@ -1581,7 +1891,7 @@ begin
     FToEdit.Value := Min(ATo, hi);
     FCopiesEdit.Value := Max(1, ACopies);
     FCollateCheck.Checked := ACollate;
-    FToFileCheck.Checked := AToFile and (poPrintToFile in AOptions);
+    FToFileCheck.Checked := AToFile and (poPrintToFile in AOptions);   // shown or not: ShowEnabledStates
     FFileEdit.FileName := AFileName;
     if (FHelpBtn = nil) and (poHelp in AOptions) then
     begin
@@ -1666,7 +1976,7 @@ begin
     if f.ShowModal = mrOK then
     begin
       FSetup := f.Setup;
-      FTouched := FTouched or f.Touched;
+      AdoptKept(f);
       f.KeepPrinter;
     end;
   finally
@@ -1707,7 +2017,7 @@ begin
   end;
   ADialog.FCopies := FCopiesEdit.Value;
   ADialog.FCollate := FCollateCheck.Checked and (FCopiesEdit.Value > 1);
-  if poPrintToFile in FOptions then
+  if OffersPrintToFile then
   begin
     ADialog.FPrintToFile := FToFileCheck.Checked;
     ADialog.FFileName := FFileEdit.FileName;
@@ -1717,8 +2027,10 @@ begin
   if TyPrinterCount(TargetPrinter) > 0 then
   begin
     TargetPrinter.Copies := ADialog.FCopies;
+    { LCL's TPrinter has no collation: the driver is told where it can be (TTyPrinterDriver). }
+    TyPrinterDriver.SetCollate(TargetPrinter, ADialog.FCollate);
     { The dialog owns the printer's output file only where it shows the box. }
-    if poPrintToFile in FOptions then
+    if OffersPrintToFile then
       if ADialog.FPrintToFile then TargetPrinter.FileName := ADialog.FFileName
       else TargetPrinter.FileName := '';
   end;
@@ -1952,10 +2264,12 @@ begin
   try
     for s := Low(TTyPageSide) to High(TTyPageSide) do
     begin
-      { At most 45 % of the page across that side, as LCL's page setup frame. }
+      { At most 45 % of the page across that side, as LCL's page setup frame; no limit while the
+        printer has told no size at all. }
       if s in [tpsLeft, tpsRight] then limit := PageWidth * 0.45
       else limit := PageHeight * 0.45;
-      if limit <= FMinMargins[s] then limit := FMinMargins[s] + 1;
+      if limit <= 0 then limit := 1000
+      else if limit <= FMinMargins[s] then limit := FMinMargins[s] + 1;
       FMarginEdits[s].MaxValue := limit;
       FMarginEdits[s].MinValue := FMinMargins[s];
       if FMarginEdits[s].Value < FMinMargins[s] then FMarginEdits[s].Value := FMinMargins[s];
@@ -2070,7 +2384,7 @@ begin
       turned := TyIsLandscape(f.Setup.Orientation) <> TyIsLandscape(FSetup.Orientation);
       for s := Low(TTyPageSide) to High(TTyPageSide) do m[s] := FMarginEdits[s].Value;
       FSetup := f.Setup;
-      FTouched := FTouched or f.Touched;
+      AdoptKept(f);
       f.KeepPrinter;
       if turned then
       begin
@@ -2157,24 +2471,40 @@ begin
   end;
 end;
 
+function TTyPageSetupForm.PaperInches(out AWidth, AHeight: Double): Boolean;
+var
+  w, h: Double;
+begin
+  if TyPaperSizeInches(TargetPrinter, FSetup.PaperName, poPortrait, w, h) then
+  begin
+    FKnownW := w;
+    FKnownH := h;
+  end;
+  Result := (FKnownW > 0) and (FKnownH > 0);
+  if TyIsLandscape(FSetup.Orientation) then
+  begin
+    AWidth := FKnownH;
+    AHeight := FKnownW;
+  end
+  else
+  begin
+    AWidth := FKnownW;
+    AHeight := FKnownH;
+  end;
+end;
+
 function TTyPageSetupForm.PageWidth: Double;
 var
   w, h: Double;
 begin
-  if TyPaperSizeInches(TargetPrinter, FSetup.PaperName, FSetup.Orientation, w, h) then
-    Result := w * UnitScale
-  else
-    Result := 0;
+  if PaperInches(w, h) then Result := w * UnitScale else Result := 0;
 end;
 
 function TTyPageSetupForm.PageHeight: Double;
 var
   w, h: Double;
 begin
-  if TyPaperSizeInches(TargetPrinter, FSetup.PaperName, FSetup.Orientation, w, h) then
-    Result := h * UnitScale
-  else
-    Result := 0;
+  if PaperInches(w, h) then Result := h * UnitScale else Result := 0;
 end;
 
 function TTyPageSetupForm.Preview: TTyPagePreview;  begin Result := FPreview; end;
@@ -2364,4 +2694,6 @@ begin
   end;
 end;
 
+finalization
+  FreeAndNil(GDriver);
 end.

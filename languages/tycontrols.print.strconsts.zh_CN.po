@@ -9,6 +9,11 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#: tycontrols.print.strconsts.rsprncannotuse
+#, object-pascal-format
+msgid "The printer \"%s\" cannot be used. %s"
+msgstr "无法使用打印机“%s”。%s"
+
 #: tycontrols.print.strconsts.rsprncollate
 msgid "Collate"
 msgstr "逐份打印"

@@ -2,13 +2,24 @@ unit test.print.fakeprinter;
 
 {$mode objfpc}{$H+}
 
-{ A printer the print dialogs' tests can rely on: the same three devices on every machine, with
-  papers, trays, an orientation and an unprintable border each, so a test asks what the dialogs
-  do with a printer and not what this machine has installed. It is an LCL TPrinter like the
-  real ones (TWinPrinter, TCUPSPrinter), answering through the same Do* methods, and it keeps
-  each device's settings apart the way the real ones keep each printer's DEVMODE.
+{ A printer the print dialogs' tests can rely on: the same devices on every machine, with papers,
+  trays, an orientation and an unprintable border each, so a test asks what the dialogs do with
+  a printer and not what this machine has installed. It is an LCL TPrinter like the real ones
+  (TWinPrinter, TCUPSPrinter), answering through the same Do* methods, and it behaves as they
+  do where that matters to a dialog:
 
-  UseFakePrinter puts it in place of Printers.Printer, which is what the dialogs read;
+  - selecting a device loads that device's DEFAULTS, as TWinPrinter.DoSetPrinter does through
+    UpdateDevMode (winprinters.inc) and TCUPSPrinter by freeing its options: what an application
+    set on a printer -- copies, paper, orientation -- is gone once another printer was selected
+    and this one selected again, unless somebody kept it;
+  - a device that cannot be opened raises EPrinter from DoSetPrinter, as OpenPrinterW failing
+    does, and leaves no device open (TWinPrinter closed the old handle first).
+
+  TFakePrinterDriver is the TTyPrinterDriver that keeps a fake device's settings, collates it,
+  says whether it prints to a file (FakePrintsToFile) and has a properties sheet (FakeHasSheet). It is installed for the whole run when
+  this unit starts and hands everything that is not a fake to the default driver.
+
+  UseFakePrinter puts a fake in place of Printers.Printer, which is what the dialogs read;
   PutBackPrinter puts the real one back. A test that swaps must put back in a finally: the
   real printer is freed by the LCL at the end, and the fake would be freed in its place.
 
@@ -17,12 +28,12 @@ unit test.print.fakeprinter;
 interface
 
 uses
-  Classes, SysUtils, Types, Printers;
+  Classes, SysUtils, Types, Printers, tyControls.Print.Dialogs;
 
 type
   TFakePaper = record
     Name: string;
-    W, H: Integer;   // portrait, in device pixels at the printer's DPI
+    W, H: Integer;   // portrait, in device pixels at the printer's DPI; 0: the driver cannot say
   end;
 
   TFakeDevice = class
@@ -33,14 +44,23 @@ type
     Paper, Bin: string;
     Orientation: TPrinterOrientation;
     Copies: Integer;
+    Collate: Boolean;
     State: TPrinterState;
     Network, Rejecting: Boolean;
+    { OpenPrinter fails for it. }
+    Unreachable: Boolean;
     { What the device cannot print on, on its current paper, portrait: left, top, right, bottom. }
     Unprintable: TRect;
+    { What selecting the device loads. }
+    DefaultPaper, DefaultBin: string;
+    DefaultOrientation: TPrinterOrientation;
     constructor Create;
     destructor Destroy; override;
     function PaperIndex(const AName: string): Integer;
     procedure AddPaper(const AName: string; AW, AH: Integer);
+    { What it is set to now becomes what selecting it loads. }
+    procedure KeepAsDefaults;
+    procedure LoadDefaults;
   end;
 
   TFakePrinter = class(TPrinter)
@@ -75,17 +95,40 @@ type
     function AddDevice(const AName: string): TFakeDevice;
     function Device(AIndex: Integer): TFakeDevice;
     function DeviceCount: Integer;
+    { The device that is open, -1 when none is (after a device failed to open). }
+    property OpenDevice: Integer read FCur;
+  end;
+
+  TFakePrinterDriver = class(TTyPrinterDriver)
+  public
+    function SaveSettings(APrinter: TPrinter; AIndex: Integer; out ASettings: TBytes): Boolean; override;
+    procedure RestoreSettings(APrinter: TPrinter; AIndex: Integer; const ASettings: TBytes); override;
+    function SetCollate(APrinter: TPrinter; ACollate: Boolean): Boolean; override;
+    function PrintsToFile(APrinter: TPrinter): Boolean; override;
+    { FakeHasSheet: a sheet that sets the open device to 7 copies, landscape, as a driver's
+      would change what it shows. }
+    function HasPropertiesSheet(APrinter: TPrinter): Boolean; override;
+    function ShowPropertiesSheet(APrinter: TPrinter): Boolean; override;
   end;
 
 const
   CFakeDpi = 600;
 
-{ Three devices:
-    0 'Alpha Laser'  A4, Letter, A5; trays Tray 1, Tray 2, Manual feed; on A4, Tray 1, portrait;
-                     ready, local; cannot print 100 / 120 / 100 / 140 px round A4
-    1 'Beta Inkjet'  Letter, Legal; no trays; on Letter, landscape; stopped, network
-    2 'Gamma PDF'    A4, A5; tray Auto; on A5, portrait; ready, local, does not accept jobs
-  Alpha is selected. }
+var
+  { What TFakePrinterDriver.PrintsToFile answers for a fake: True as Windows' and CUPS', False
+    as Qt's and Cocoa's printers. }
+  FakePrintsToFile: Boolean = True;
+  { Whether a fake has a properties sheet of its own (TFakePrinterDriver). }
+  FakeHasSheet: Boolean = False;
+
+{ Four devices:
+    0 'Alpha Laser'   A4, Letter, A5; trays Tray 1, Tray 2, Manual feed; on A4, Tray 1,
+                      portrait; ready, local; cannot print 100 / 120 / 100 / 140 px round A4
+    1 'Beta Inkjet'   Letter, Legal; no trays; on Letter, landscape; stopped, network
+    2 'Gamma PDF'     A4, A5, Roll (a paper the driver gives no size); tray Auto; on A5,
+                      portrait; ready, local, does not accept jobs
+    3 'Delta Offline' A4; cannot be opened
+  Each one's defaults are what it is on here. Alpha is selected. }
 function NewStandardFakePrinter: TFakePrinter;
 { A printer implementation with no printer installed. }
 function NewEmptyFakePrinter: TFakePrinter;
@@ -98,6 +141,7 @@ implementation
 var
   GSaved: TPrinter = nil;
   GSwapped: Boolean = False;
+  GPrevDriver: TTyPrinterDriver = nil;
 
 { TFakeDevice }
 
@@ -108,6 +152,7 @@ begin
   Copies := 1;
   State := psReady;
   Orientation := poPortrait;
+  DefaultOrientation := poPortrait;
 end;
 
 destructor TFakeDevice.Destroy;
@@ -131,6 +176,22 @@ begin
   Papers[High(Papers)].Name := AName;
   Papers[High(Papers)].W := AW;
   Papers[High(Papers)].H := AH;
+end;
+
+procedure TFakeDevice.KeepAsDefaults;
+begin
+  DefaultPaper := Paper;
+  DefaultBin := Bin;
+  DefaultOrientation := Orientation;
+end;
+
+procedure TFakeDevice.LoadDefaults;
+begin
+  Paper := DefaultPaper;
+  Bin := DefaultBin;
+  Orientation := DefaultOrientation;
+  Copies := 1;
+  Collate := False;
 end;
 
 { TFakePrinter }
@@ -189,7 +250,13 @@ begin
   for i := 0 to FDevices.Count - 1 do
     if TFakeDevice(FDevices[i]).Name = aName then
     begin
+      if TFakeDevice(FDevices[i]).Unreachable then
+      begin
+        FCur := -1;   // the old one was closed before the new one failed to open
+        raise EPrinter.Create('OpenPrinter exception : the printer cannot be reached');
+      end;
       FCur := i;
+      TFakeDevice(FDevices[i]).LoadDefaults;
       Exit(i);
     end;
 end;
@@ -229,6 +296,7 @@ begin
   if i < 0 then Exit;
   w := Dev.Papers[i].W;
   h := Dev.Papers[i].H;
+  if (w <= 0) or (h <= 0) then Exit;   // the driver has no size for it: TPaperSize raises
   if aName <> Dev.Paper then
   begin
     { As TWinPrinter: another paper's physical size only, portrait. }
@@ -316,6 +384,97 @@ begin
   Result := CFakeDpi;
 end;
 
+{ TFakePrinterDriver }
+
+const
+  CSep = #1;
+
+function TFakePrinterDriver.SaveSettings(APrinter: TPrinter; AIndex: Integer;
+  out ASettings: TBytes): Boolean;
+var
+  d: TFakeDevice;
+  s: string;
+begin
+  if not (APrinter is TFakePrinter) then
+    Exit(inherited SaveSettings(APrinter, AIndex, ASettings));
+  ASettings := nil;
+  Result := (AIndex >= 0) and (AIndex < TFakePrinter(APrinter).DeviceCount);
+  if not Result then Exit;
+  d := TFakePrinter(APrinter).Device(AIndex);
+  s := d.Paper + CSep + d.Bin + CSep + IntToStr(Ord(d.Orientation)) + CSep + IntToStr(d.Copies)
+    + CSep + BoolToStr(d.Collate, '1', '0');
+  SetLength(ASettings, Length(s));
+  if s <> '' then Move(s[1], ASettings[0], Length(s));
+end;
+
+procedure TFakePrinterDriver.RestoreSettings(APrinter: TPrinter; AIndex: Integer;
+  const ASettings: TBytes);
+var
+  d: TFakeDevice;
+  s: string;
+  parts: TStringList;
+begin
+  if not (APrinter is TFakePrinter) then
+  begin
+    inherited RestoreSettings(APrinter, AIndex, ASettings);
+    Exit;
+  end;
+  if (AIndex < 0) or (AIndex >= TFakePrinter(APrinter).DeviceCount) or (Length(ASettings) = 0) then Exit;
+  SetLength(s, Length(ASettings));
+  Move(ASettings[0], s[1], Length(ASettings));
+  parts := TStringList.Create;
+  try
+    parts.StrictDelimiter := True;
+    parts.Delimiter := CSep;
+    parts.QuoteChar := #0;
+    parts.DelimitedText := s;
+    if parts.Count <> 5 then Exit;
+    d := TFakePrinter(APrinter).Device(AIndex);
+    d.Paper := parts[0];
+    d.Bin := parts[1];
+    d.Orientation := TPrinterOrientation(StrToInt(parts[2]));
+    d.Copies := StrToInt(parts[3]);
+    d.Collate := parts[4] = '1';
+  finally
+    parts.Free;
+  end;
+end;
+
+function TFakePrinterDriver.SetCollate(APrinter: TPrinter; ACollate: Boolean): Boolean;
+begin
+  if not (APrinter is TFakePrinter) then
+    Exit(inherited SetCollate(APrinter, ACollate));
+  Result := TFakePrinter(APrinter).OpenDevice >= 0;
+  if Result then TFakePrinter(APrinter).Device(TFakePrinter(APrinter).OpenDevice).Collate := ACollate;
+end;
+
+function TFakePrinterDriver.PrintsToFile(APrinter: TPrinter): Boolean;
+begin
+  if not (APrinter is TFakePrinter) then
+    Exit(inherited PrintsToFile(APrinter));
+  Result := FakePrintsToFile;
+end;
+
+function TFakePrinterDriver.HasPropertiesSheet(APrinter: TPrinter): Boolean;
+begin
+  if not (APrinter is TFakePrinter) then
+    Exit(inherited HasPropertiesSheet(APrinter));
+  Result := FakeHasSheet and (TFakePrinter(APrinter).OpenDevice >= 0);
+end;
+
+function TFakePrinterDriver.ShowPropertiesSheet(APrinter: TPrinter): Boolean;
+var
+  d: TFakeDevice;
+begin
+  if not (APrinter is TFakePrinter) then
+    Exit(inherited ShowPropertiesSheet(APrinter));
+  Result := HasPropertiesSheet(APrinter);
+  if not Result then Exit;
+  d := TFakePrinter(APrinter).Device(TFakePrinter(APrinter).OpenDevice);
+  d.Copies := 7;
+  d.Orientation := poLandscape;
+end;
+
 function NewStandardFakePrinter: TFakePrinter;
 var
   d: TFakeDevice;
@@ -331,6 +490,7 @@ begin
   d.Paper := 'A4';
   d.Bin := 'Tray 1';
   d.Unprintable := Rect(100, 120, 100, 140);
+  d.KeepAsDefaults;
 
   d := Result.AddDevice('Beta Inkjet');
   d.AddPaper('Letter', 5100, 6600);
@@ -340,14 +500,23 @@ begin
   d.State := psStopped;
   d.Network := True;
   d.Unprintable := Rect(60, 60, 60, 60);
+  d.KeepAsDefaults;
 
   d := Result.AddDevice('Gamma PDF');
   d.AddPaper('A4', 4961, 7016);
   d.AddPaper('A5', 3496, 4961);
+  d.AddPaper('Roll', 0, 0);
   d.Bins.Add('Auto');
   d.Paper := 'A5';
   d.Bin := 'Auto';
   d.Rejecting := True;
+  d.KeepAsDefaults;
+
+  d := Result.AddDevice('Delta Offline');
+  d.AddPaper('A4', 4961, 7016);
+  d.Paper := 'A4';
+  d.Unreachable := True;
+  d.KeepAsDefaults;
 
   Result.PrinterIndex := 0;
 end;
@@ -375,4 +544,8 @@ begin
   GSwapped := False;
 end;
 
+initialization
+  GPrevDriver := TySetPrinterDriver(TFakePrinterDriver.Create);
+finalization
+  TySetPrinterDriver(GPrevDriver).Free;
 end.

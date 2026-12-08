@@ -19,7 +19,8 @@ uses
   tyControls.Types, tyControls.Controller, tyControls.Painter, tyControls.FloatSpinEdit,
   tyControls.Dialogs, tyControls.StrConsts,
   tyControls.Print.Dialogs, tyControls.Print.StrConsts,
-  test.print.fakeprinter;
+  test.print.fakeprinter
+  {$IFDEF LCLWin32}, WinUtilPrn{$ENDIF};
 
 type
   TPrintHelpersTest = class(TTestCase)
@@ -39,6 +40,8 @@ type
     procedure TestTurningMarginsAndBack;
     procedure TestReverseLandscapeIsLandscape;
     procedure TestAFakePrinterHasNoDriverSheet;
+    procedure TestLocaleNamesThatMeasureInInches;
+    procedure TestSelectingKeepsThePrintersSettings;
   end;
 
   TPrintDialogFormTest = class(TTestCase)
@@ -73,6 +76,9 @@ type
     procedure TestPrintToFileNeedsAName;
     procedure TestAnotherPrinterIsPutBackOnCancel;
     procedure TestAnotherPrinterStaysOnOK;
+    procedure TestCancelKeepsEveryPrintersSettings;
+    procedure TestCollateReachesThePrinter;
+    procedure TestPrintToFileHiddenWhereThePrinterIgnoresFileName;
     procedure TestHelpUnderPoHelp;
     procedure TestNoPrinterWarnsOnlyUnderPoWarning;
   end;
@@ -95,6 +101,9 @@ type
     procedure TestSeedSetupShowsTheSeed;
     procedure TestAReverseOrientationStaysWhileItsSideIsKept;
     procedure TestNoPrinterExecuteAnswersFalse;
+    procedure TestAPrinterVisitedTwiceKeepsItsSettings;
+    procedure TestAPrinterThatCannotBeOpenedIsReportedAndLeftAlone;
+    procedure TestCancelUndoesWhatThePrintersSheetChanged;
   end;
 
   TPageSetupFormTest = class(TTestCase)
@@ -134,6 +143,8 @@ type
     procedure TestPaperAndOrientationReachThePrinterOnOK;
     procedure TestGetDefaults;
     procedure TestNoPrinter;
+    procedure TestAPaperWithoutASizeKeepsTheMargins;
+    procedure TestAPaperWithoutASizeKeepsTheLastSize;
   end;
 
   { Against the machine's own printer: skipped where it has none. }
@@ -141,6 +152,8 @@ type
   published
     procedure TestTheFormsReadTheSystemsPrinter;
     procedure TestTheDriverSheetIsOfferedWhereThereIsOne;
+    procedure TestCancelKeepsTheSystemPrintersSettings;
+    procedure TestCollateReachesTheSystemPrinter;
   end;
 
 implementation
@@ -155,12 +168,37 @@ type
 
   TFloatAcc = class(TTyFloatSpinEdit);
 
+  { A setup form that counts what it would have shown in a message box. }
+  TCountingSetupForm = class(TTyPrinterSetupForm)
+  public
+    Errors: Integer;
+    LastError: string;
+  protected
+    procedure ShowPrinterError(const AText: string); override;
+  end;
+
   TCountingPageSetupDialog = class(TTyPageSetupDialog)
   public
     Warnings: Integer;
   protected
     procedure ShowNoPrinterWarning; override;
   end;
+
+procedure TCountingSetupForm.ShowPrinterError(const AText: string);
+begin
+  Inc(Errors);
+  LastError := AText;
+end;
+
+function AnswerInches: Boolean;
+begin
+  Result := True;
+end;
+
+function AnswerMillimetres: Boolean;
+begin
+  Result := False;
+end;
 
 procedure TCountingPrintDialog.ShowNoPrinterWarning;
 begin
@@ -194,7 +232,7 @@ var
   empty: TFakePrinter;
 begin
   AssertEquals('no printer implementation', 0, TyPrinterCount(nil));
-  AssertEquals('the fake has three', 3, TyPrinterCount(FFake));
+  AssertEquals('the fake has four', 4, TyPrinterCount(FFake));
   empty := NewEmptyFakePrinter;
   try
     AssertEquals('an implementation with nothing installed', 0, TyPrinterCount(empty));
@@ -324,6 +362,41 @@ begin
   AssertFalse(TyIsLandscape(poReversePortrait));
 end;
 
+{ The territory of a Unix locale name: what TyLocaleUsesInches reads from LC_ALL, LC_MEASUREMENT
+  or LANG off Windows. }
+procedure TPrintHelpersTest.TestLocaleNamesThatMeasureInInches;
+begin
+  AssertTrue('en_US.UTF-8', TyLocaleNameUsesInches('en_US.UTF-8'));
+  AssertTrue('es_US', TyLocaleNameUsesInches('es_US'));
+  AssertTrue('Liberia', TyLocaleNameUsesInches('en_LR.UTF-8'));
+  AssertTrue('Myanmar', TyLocaleNameUsesInches('my_MM'));
+  AssertTrue('a lower-case territory', TyLocaleNameUsesInches('en_us.utf8'));
+  AssertFalse('en_GB.UTF-8', TyLocaleNameUsesInches('en_GB.UTF-8'));
+  AssertFalse('de_DE@euro', TyLocaleNameUsesInches('de_DE@euro'));
+  AssertFalse('zh_CN.UTF-8', TyLocaleNameUsesInches('zh_CN.UTF-8'));
+  AssertFalse('a territory that only starts like US', TyLocaleNameUsesInches('en_USA'));
+  AssertFalse('C', TyLocaleNameUsesInches('C'));
+  AssertFalse('POSIX', TyLocaleNameUsesInches('POSIX'));
+  AssertFalse('nothing', TyLocaleNameUsesInches(''));
+end;
+
+{ LCL's printers load a printer's defaults whenever it is selected (the fake does too): what an
+  application had set on it survives only when somebody keeps it. }
+procedure TPrintHelpersTest.TestSelectingKeepsThePrintersSettings;
+begin
+  FFake.Device(2).Copies := 4;
+  FFake.Device(2).Paper := 'A4';
+  FFake.Device(2).Collate := True;
+  TySelectPrinterKeepingSettings(FFake, 2);
+  AssertEquals('selected', 2, FFake.PrinterIndex);
+  AssertEquals('its copies', 4, FFake.Device(2).Copies);
+  AssertEquals('its paper', 'A4', FFake.Device(2).Paper);
+  AssertTrue('its collation', FFake.Device(2).Collate);
+  FFake.PrinterIndex := 0;
+  FFake.PrinterIndex := 2;
+  AssertEquals('precondition: a plain selection loads the defaults', 1, FFake.Device(2).Copies);
+end;
+
 procedure TPrintHelpersTest.TestAFakePrinterHasNoDriverSheet;
 begin
   AssertFalse('the sheet is the Windows printer''s', TyPrinterHasNativeProperties(FFake));
@@ -378,7 +451,7 @@ procedure TPrintDialogFormTest.TestListsThePrintersAndShowsTheSelectedOne;
 begin
   FFake.PrinterIndex := 2;
   Build;
-  AssertEquals('every printer', 3, FForm.PrinterCombo.Items.Count);
+  AssertEquals('every printer', 4, FForm.PrinterCombo.Items.Count);
   AssertEquals('by name', 'Beta Inkjet', FForm.PrinterCombo.Items[1]);
   AssertEquals('the selected one', 2, FForm.PrinterCombo.ItemIndex);
   AssertTrue('its state', Pos(rsPrnStateReady, FForm.StatusText) = 1);
@@ -585,13 +658,19 @@ end;
 
 procedure TPrintDialogFormTest.TestAnotherPrinterIsPutBackOnCancel;
 begin
+  FFake.Device(0).Copies := 3;
+  FFake.Device(0).Paper := 'Letter';
+  FFake.Device(0).Bin := 'Tray 2';
+  FFake.Device(0).Orientation := poLandscape;
   Build;
   FForm.SelectPrinter(1);
   AssertEquals('the printer is selected to show its papers', 1, FFake.PrinterIndex);
   FreeAndNil(FForm);
   AssertEquals('Cancel puts the first back', 0, FFake.PrinterIndex);
-  AssertEquals('as it was', 'A4', FFake.Device(0).Paper);
-  AssertTrue('as it was (orientation)', FFake.Device(0).Orientation = poPortrait);
+  AssertEquals('as it was', 'Letter', FFake.Device(0).Paper);
+  AssertEquals('as it was (tray)', 'Tray 2', FFake.Device(0).Bin);
+  AssertTrue('as it was (orientation)', FFake.Device(0).Orientation = poLandscape);
+  AssertEquals('as it was (copies)', 3, FFake.Device(0).Copies);
 end;
 
 procedure TPrintDialogFormTest.TestAnotherPrinterStaysOnOK;
@@ -601,6 +680,62 @@ begin
   FForm.WriteTo(FDlg);
   FreeAndNil(FForm);
   AssertEquals(2, FFake.PrinterIndex);
+end;
+
+{ Every printer the dialog visited is as it was after Cancel: selecting one loaded its defaults,
+  and its settings were kept over that. }
+procedure TPrintDialogFormTest.TestCancelKeepsEveryPrintersSettings;
+begin
+  FFake.Device(0).Copies := 3;
+  FFake.Device(0).Collate := True;
+  FFake.Device(1).Copies := 2;
+  FFake.Device(1).Paper := 'Legal';
+  Build;
+  FForm.SelectPrinter(1);
+  AssertEquals('the second printer is shown as it was set', 'Legal', FForm.Setup.PaperName);
+  FForm.SelectPrinter(2);
+  FreeAndNil(FForm);
+  AssertEquals('the first printer', 0, FFake.PrinterIndex);
+  AssertEquals('its copies', 3, FFake.Device(0).Copies);
+  AssertTrue('its collation', FFake.Device(0).Collate);
+  AssertEquals('the second printer''s copies', 2, FFake.Device(1).Copies);
+  AssertEquals('its paper', 'Legal', FFake.Device(1).Paper);
+end;
+
+procedure TPrintDialogFormTest.TestCollateReachesThePrinter;
+begin
+  Build;
+  FForm.CopiesEdit.Value := 2;
+  FForm.CollateCheck.Checked := True;
+  FForm.WriteTo(FDlg);
+  AssertTrue('collated', FFake.Device(0).Collate);
+  Build;
+  FForm.CopiesEdit.Value := 2;
+  FForm.CollateCheck.Checked := False;
+  FForm.WriteTo(FDlg);
+  AssertFalse('and not', FFake.Device(0).Collate);
+end;
+
+{ Qt's and Cocoa's printers never read Printer.FileName: the box would print on paper. }
+procedure TPrintDialogFormTest.TestPrintToFileHiddenWhereThePrinterIgnoresFileName;
+begin
+  FakePrintsToFile := False;
+  try
+    FFake.FileName := 'app.prn';
+    FDlg.Options := [poPrintToFile];
+    FDlg.PrintToFile := True;
+    FDlg.FileName := 'out.prn';
+    Build;
+    AssertFalse('no box', FForm.PrintToFileCheck.Visible);
+    AssertFalse('no file name', FForm.FileNameEdit.Visible);
+    FForm.ModalResult := mrOK;
+    AssertTrue('nothing to fill in', FForm.CloseQuery);
+    FForm.WriteTo(FDlg);
+    AssertFalse('it does not print to a file', FDlg.PrintToFile);
+    AssertEquals('the printer''s file name is left alone', 'app.prn', FFake.FileName);
+  finally
+    FakePrintsToFile := True;
+  end;
 end;
 
 procedure TPrintDialogFormTest.TestHelpUnderPoHelp;
@@ -676,7 +811,7 @@ procedure TPrinterSetupFormTest.TestAnotherPrinterKeepsThePaperItHas;
 begin
   FForm := TTyPrinterSetupForm.CreateFor(nil, FFake);
   FForm.SelectPrinter(2);
-  AssertEquals('Gamma''s papers', 2, FForm.PaperCombo.Items.Count);
+  AssertEquals('Gamma''s papers', 3, FForm.PaperCombo.Items.Count);
   AssertEquals('A4 stays: Gamma has it', 'A4', FForm.PaperCombo.Items[FForm.PaperCombo.ItemIndex]);
   AssertEquals('the setup too', 'A4', FForm.Setup.PaperName);
   AssertEquals('Gamma''s tray', 'Auto', FForm.BinCombo.Items[FForm.BinCombo.ItemIndex]);
@@ -758,6 +893,70 @@ begin
   FForm.SelectOrientation(poLandscape);
   FForm.WriteTo(nil);
   AssertTrue('still the reverse one', FFake.Device(0).Orientation = poReverseLandscape);
+end;
+
+procedure TPrinterSetupFormTest.TestAPrinterVisitedTwiceKeepsItsSettings;
+begin
+  FFake.Device(0).Copies := 3;
+  FFake.Device(0).Collate := True;
+  FForm := TTyPrinterSetupForm.CreateFor(nil, FFake);
+  FForm.SelectPrinter(2);
+  FForm.SelectPrinter(0);
+  FForm.WriteTo(nil);
+  AssertEquals('copies', 3, FFake.Device(0).Copies);
+  AssertTrue('collation', FFake.Device(0).Collate);
+end;
+
+{ OpenPrinter fails for Delta: the dialog says so and stays on the printer it was on, which is
+  open again and as it was. }
+procedure TPrinterSetupFormTest.TestAPrinterThatCannotBeOpenedIsReportedAndLeftAlone;
+var
+  f: TCountingSetupForm;
+begin
+  FFake.Device(0).Copies := 3;
+  f := TCountingSetupForm.CreateFor(nil, FFake) as TCountingSetupForm;
+  FForm := f;
+  f.SelectPrinter(3);
+  AssertEquals('said once', 1, f.Errors);
+  AssertTrue('naming the printer', Pos('Delta Offline', f.LastError) > 0);
+  AssertEquals('the box is back on the first printer', 0, f.PrinterCombo.ItemIndex);
+  AssertEquals('so is the setup', 0, f.Setup.PrinterIndex);
+  AssertEquals('so is the printer', 0, FFake.PrinterIndex);
+  AssertEquals('which is open again', 0, FFake.OpenDevice);
+  AssertEquals('and as it was', 3, FFake.Device(0).Copies);
+  { The way the user does it: picked in the box. }
+  f.PrinterCombo.ItemIndex := 3;
+  AssertEquals('picked in the box: said again', 2, f.Errors);
+  AssertEquals('and the box goes back to the printer that is used', 0, f.PrinterCombo.ItemIndex);
+end;
+
+{ The printer's own sheet changes the printer as it closes. Cancel gives every printer the form
+  touched the settings it had when the form first touched it -- also one it left and came back
+  to, also one whose sheet was opened after it was selected. }
+procedure TPrinterSetupFormTest.TestCancelUndoesWhatThePrintersSheetChanged;
+begin
+  FakeHasSheet := True;
+  try
+    FFake.Device(0).Copies := 3;
+    FFake.Device(1).Copies := 2;
+    FForm := TTyPrinterSetupForm.CreateFor(nil, FFake);
+    AssertTrue('the sheet''s button', FForm.PropertiesButton.Visible);
+    FForm.PropertiesButton.Click;
+    AssertEquals('the sheet changed the printer', 7, FFake.Device(0).Copies);
+    AssertTrue('and the form shows what it changed', FForm.LandscapeRadio.Checked);
+    FForm.SelectPrinter(1);
+    FForm.PropertiesButton.Click;
+    AssertEquals('the second printer''s sheet', 7, FFake.Device(1).Copies);
+    FForm.SelectPrinter(0);
+    AssertEquals('back on the first printer, as the sheet left it', 7, FFake.Device(0).Copies);
+    FreeAndNil(FForm);
+    AssertEquals('the first printer', 0, FFake.PrinterIndex);
+    AssertEquals('its copies', 3, FFake.Device(0).Copies);
+    AssertTrue('its orientation', FFake.Device(0).Orientation = poPortrait);
+    AssertEquals('the second printer''s copies', 2, FFake.Device(1).Copies);
+  finally
+    FakeHasSheet := False;
+  end;
 end;
 
 procedure TPrinterSetupFormTest.TestNoPrinterExecuteAnswersFalse;
@@ -864,8 +1063,16 @@ begin
   Build;
   AssertTrue('inches', FForm.DisplayUnits = pmInches);
   FDlg.Units := pmDefault;
-  Build;
-  AssertTrue('the locale''s', (FForm.DisplayUnits = pmInches) = TyLocaleUsesInches);
+  try
+    TyLocaleUsesInchesHook := @AnswerInches;
+    Build;
+    AssertTrue('a locale in inches', FForm.DisplayUnits = pmInches);
+    TyLocaleUsesInchesHook := @AnswerMillimetres;
+    Build;
+    AssertTrue('a metric locale', FForm.DisplayUnits = pmMillimeters);
+  finally
+    TyLocaleUsesInchesHook := nil;
+  end;
 end;
 
 procedure TPageSetupFormTest.TestMarginsCountOnlyUnderPsoMargins;
@@ -911,11 +1118,22 @@ end;
 
 procedure TPageSetupFormTest.TestDefaultUnitsAreResolvedAfterOK;
 begin
-  FDlg.Units := pmDefault;
-  Build;
-  FForm.WriteTo(FDlg);
-  if TyLocaleUsesInches then AssertTrue(FDlg.Units = pmInches)
-  else AssertTrue(FDlg.Units = pmMillimeters);
+  try
+    TyLocaleUsesInchesHook := @AnswerInches;
+    FDlg.Units := pmDefault;
+    Build;
+    FForm.WriteTo(FDlg);
+    AssertTrue('inches', FDlg.Units = pmInches);
+    AssertEquals('an inch in thousandths', 1000, FDlg.MarginLeft);
+    TyLocaleUsesInchesHook := @AnswerMillimetres;
+    FDlg.Units := pmDefault;
+    Build;
+    FForm.WriteTo(FDlg);
+    AssertTrue('millimetres', FDlg.Units = pmMillimeters);
+    AssertEquals('an inch in hundredths of a millimetre', 2540, FDlg.MarginLeft);
+  finally
+    TyLocaleUsesInchesHook := nil;
+  end;
 end;
 
 procedure TPageSetupFormTest.TestPageSizeComesBackTurned;
@@ -1141,6 +1359,42 @@ begin
   AssertEquals('the printer is as it was', 'A4', FFake.Device(0).Paper);
 end;
 
+{ Gamma's Roll has no size the driver will tell. The margins the application gave stay: they
+  were clamped to 1 mm by a page that seemed to be 0 wide. }
+procedure TPageSetupFormTest.TestAPaperWithoutASizeKeepsTheMargins;
+begin
+  FFake.PrinterIndex := 2;
+  FFake.Device(2).Paper := 'Roll';
+  FDlg.Options := [psoMargins];
+  FDlg.MarginLeft := 2000;
+  FDlg.MarginTop := 1500;
+  Build;
+  AssertEquals('left', 20, FForm.MarginValue(tpsLeft), 1e-6);
+  FForm.WriteTo(FDlg);
+  AssertEquals('left after OK', 2000, FDlg.MarginLeft);
+  AssertEquals('top after OK', 1500, FDlg.MarginTop);
+end;
+
+{ As LCL's page setup: a paper the driver gives no size keeps the last size there was. }
+procedure TPageSetupFormTest.TestAPaperWithoutASizeKeepsTheLastSize;
+var
+  w, h: Double;
+begin
+  FFake.PrinterIndex := 2;
+  FDlg.Options := [psoMargins];
+  FDlg.MarginLeft := 2000;
+  Build;
+  w := FForm.PageWidth;
+  h := FForm.PageHeight;
+  AssertEquals('precondition: A5', 3496 / 600 * 25.4, w, 1e-6);
+  FForm.SelectPaper('Roll');
+  AssertEquals('width', w, FForm.PageWidth, 1e-6);
+  AssertEquals('height', h, FForm.PageHeight, 1e-6);
+  AssertEquals('the margin stays', 20, FForm.MarginValue(tpsLeft), 1e-6);
+  FForm.SelectOrientation(poLandscape);
+  AssertEquals('turned', h, FForm.PageWidth, 1e-6);
+end;
+
 procedure TPageSetupFormTest.TestNoPrinter;
 var
   empty: TFakePrinter;
@@ -1232,6 +1486,114 @@ begin
   {$ELSE}
   sf := nil;
   if sf = nil then Ignore('only the win32 widgetset has a driver sheet');
+  {$ENDIF}
+end;
+
+{ The machine's own printers: copies and orientation set on the selected one survive the dialog
+  looking at another printer and Cancel -- TWinPrinter loads a printer's driver defaults every
+  time it is selected. Every setting touched here is put back. }
+procedure TPrintRealPrinterTest.TestCancelKeepsTheSystemPrintersSettings;
+var
+  p: TPrinter;
+  f: TCountingSetupForm;
+  original, saveCopies, j: Integer;
+  saveOrientation: TPrinterOrientation;
+  moved: Boolean;
+begin
+  p := Printers.Printer;
+  if TyPrinterCount(p) < 2 then
+  begin
+    Ignore('this machine has fewer than two printers');
+    Exit;
+  end;
+  original := p.PrinterIndex;
+  saveCopies := p.Copies;
+  saveOrientation := p.Orientation;
+  try
+    p.Copies := 3;
+    p.Orientation := poLandscape;
+    f := TCountingSetupForm.CreateFor(nil, p) as TCountingSetupForm;
+    try
+      moved := False;
+      for j := 0 to p.Printers.Count - 1 do
+        if j <> original then
+        begin
+          f.SelectPrinter(j);
+          if f.Setup.PrinterIndex = j then
+          begin
+            moved := True;
+            Break;
+          end;
+        end;
+    finally
+      f.Free;
+    end;
+    if not moved then
+    begin
+      Ignore('no second printer of this machine could be opened');
+      Exit;
+    end;
+    AssertEquals('the printer', original, p.PrinterIndex);
+    AssertEquals('its copies', 3, p.Copies);
+    AssertTrue('its orientation', p.Orientation = poLandscape);
+  finally
+    if p.PrinterIndex <> original then p.PrinterIndex := original;
+    p.Copies := saveCopies;
+    p.Orientation := saveOrientation;
+  end;
+end;
+
+{ Windows: collation goes into the selected printer's DEVMODE, as LCL's own print dialog puts it
+  there. Put back afterwards. }
+procedure TPrintRealPrinterTest.TestCollateReachesTheSystemPrinter;
+{$IFDEF LCLWin32}
+var
+  p: TPrinter;
+  d: TTyPrintDialog;
+  f: TTyPrintForm;
+  dev: TPrinterDevice;
+  saveCollate, saveCopies: Integer;
+  saveFields: DWord;
+{$ENDIF}
+begin
+  {$IFDEF LCLWin32}
+  p := Printers.Printer;
+  if TyPrinterCount(p) = 0 then
+  begin
+    Ignore('this machine has no printer installed');
+    Exit;
+  end;
+  dev := TPrinterDevice(p.Printers.Objects[p.PrinterIndex]);
+  if (dev = nil) or (dev.DevModeW = nil) then
+  begin
+    Ignore('the selected printer has no DEVMODE');
+    Exit;
+  end;
+  saveCollate := dev.DevModeW^.dmCollate;
+  saveFields := dev.DevModeW^.dmFields;
+  saveCopies := p.Copies;
+  d := TTyPrintDialog.Create(nil);
+  try
+    f := d.BuildForm;
+    try
+      f.CopiesEdit.Value := 2;
+      f.CollateCheck.Checked := True;
+      f.WriteTo(d);
+    finally
+      f.Free;
+    end;
+    dev := TPrinterDevice(p.Printers.Objects[p.PrinterIndex]);
+    AssertEquals('collated', 1, dev.DevModeW^.dmCollate);
+    AssertTrue('and said so', (dev.DevModeW^.dmFields and $8000) <> 0);
+  finally
+    d.Free;
+    dev := TPrinterDevice(p.Printers.Objects[p.PrinterIndex]);
+    dev.DevModeW^.dmCollate := saveCollate;
+    dev.DevModeW^.dmFields := saveFields;
+    p.Copies := saveCopies;
+  end;
+  {$ELSE}
+  Ignore('only the win32 widgetset keeps a DEVMODE');
   {$ENDIF}
 end;
 

@@ -1,6 +1,11 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8"
 
+#: tycontrols.print.strconsts.rsprncannotuse
+#, object-pascal-format
+msgid "The printer \"%s\" cannot be used. %s"
+msgstr ""
+
 #: tycontrols.print.strconsts.rsprncollate
 msgid "Collate"
 msgstr ""

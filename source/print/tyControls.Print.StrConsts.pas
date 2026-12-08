@@ -30,6 +30,8 @@ resourcestring
   rsPrnStatus    = 'Status:';
   rsPrnType      = 'Type:';
   rsPrnNoPrinter = 'No printer is installed.';
+  { A printer the system lists but that cannot be opened: its name, then the system's reason. }
+  rsPrnCannotUse = 'The printer "%s" cannot be used. %s';
   rsPrnStateReady    = 'Ready';
   rsPrnStatePrinting = 'Printing';
   rsPrnStateStopped  = 'Stopped';
