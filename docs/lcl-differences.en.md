@@ -58,6 +58,8 @@ A plain control with `ParentColor = True` therefore paints that colour itself, a
 
 The form (`TTyForm`) has always done this: `ApplyChromeTheme` writes a solid form background into the form's `Color`.
 
+**`.gif` files are read by BGRABitmap's animation class (since 4.0).** In every application that uses TyControls, `TPicture` loads a `.gif` as BGRABitmap's `TBGRAAnimatedGif`, not as LCL's `TGIFImage` (it is what lets `TTyImage` play an animation, see [image.md](controls/image.md) section 4.1). A Lazarus IDE with TyControls installed already does the same, so a GIF put in at design time reads back as it was at run time. It follows that **a GIF in a plain LCL `TImage` animates too** (the class switches frames itself when it is drawn); a GIF that an older form stored as a `TGIFImage` still loads, as the still first frame.
+
 ## Controls `AutoSize` does not apply to
 
 These controls have no natural size to fit their content to, so `AutoSize` leaves their size alone: `TTyMemo`, `TTyListView`, `TTyTreeView`, `TTyDrawGrid`, `TTyStringGrid`, `TTyValueListEditor`, the gauges, `TTyChart`, `TTySparkline`, `TTyProgressBar`, `TTyShape`, `TTyStarShape`, `TTyArrow`, `TTyBevel`, `TTySplitter`, the colour pickers, `TTyPreviewBox`, `TTyImageView`, `TTyTransfer`, `TTyRibbonBackstage`, `TTyRibbonGallery`, `TTyTitleBar`, `TTyTerminalView` (use `SizeForGrid` for a fixed grid).

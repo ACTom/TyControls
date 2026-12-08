@@ -61,7 +61,7 @@ type
 function TyImageStreamFrameCount(AStream: TStream): Integer;
 
 { #454. The animation in AStream -- an animated GIF, or an animated PNG when the BGRABitmap in
-  use reads them (11.6 and later) -- or nil: a still picture, another format, or a stream it
+  use reads them (11.5.7 and later) -- or nil: a still picture, another format, or a stream it
   cannot read. Never raises. }
 function TyLoadImageAnimation(AStream: TStream): TTyImageAnimation;
 
@@ -207,7 +207,7 @@ type
     { #454. Plays an animated GIF or PNG in Picture -- what a VCL program used TAnimate or the
       GIF image's Animate for. The frames step on a timer only while the control can be seen,
       and not in the form designer. Off, the picture is the still first frame, as before, and
-      nothing is decoded. An APNG needs BGRABitmap 11.6 or later and a .png file name (LCL
+      nothing is decoded. An APNG needs BGRABitmap 11.5.7 or later and a .png file name (LCL
       registers no .apng); an image list entry does not animate. }
     property Animate: Boolean read FAnimate write SetAnimate default False;
     { #454. How many times it plays: -1 (the default) as the file says (a GIF without a loop
@@ -422,7 +422,7 @@ implementation
 uses
   Math,
   LCLType,   // MulDiv
-  {$IF BGRABitmapVersion >= 11060000}BGRAReadPng, BGRAPNGComn,{$ENDIF}
+  {$IF BGRABitmapVersion >= 11050700}BGRAReadPng, BGRAPNGComn,{$ENDIF}
   BGRAGifFormat,
   { #454. Registers TBGRAAnimatedGif with TPicture for .gif (and .apng), as a Lazarus IDE with
     BGRABitmap installed already has it: a GIF put in Picture at design time is written into the
@@ -657,7 +657,9 @@ end;
 
 const
   { How a GIF frame's pixels go on: its transparent ones leave what is under them. BGRABitmap
-    11.6 carries it on each frame (APNG frames blend or replace); older ones only read GIF. }
+    11.5.7 carries it on each frame (APNG frames blend or replace); older ones only read GIF.
+    11.5.7 is the release that brought animated PNG (its notes: "support for animated PNG in
+    TBGRAAnimatedGif class"), with BGRAPNGComn and the reader's frames. }
   GifFrameDrawMode = dmSetExceptTransparent;
 
 function LoadGif(AStream: TStream): TTyImageAnimation;
@@ -687,7 +689,7 @@ begin
   end;
 end;
 
-{$IF BGRABitmapVersion >= 11060000}
+{$IF BGRABitmapVersion >= 11050700}
 function LoadApng(AStream: TStream): TTyImageAnimation;
 var
   reader: TBGRAReaderPNG;
@@ -754,7 +756,7 @@ begin
     AStream.Position := pos;
     if (head[0] = Ord('G')) and (head[1] = Ord('I')) and (head[2] = Ord('F')) then
       Result := LoadGif(AStream)
-    {$IF BGRABitmapVersion >= 11060000}
+    {$IF BGRABitmapVersion >= 11050700}
     else
       Result := LoadApng(AStream)
     {$ENDIF};
@@ -796,7 +798,7 @@ begin
         frame := nil;
         if g.FrameImage[i] <> nil then frame := g.FrameImage[i].Duplicate as TBGRABitmap;
         Result.AddFrame(frame, g.FrameImagePos[i].X, g.FrameImagePos[i].Y, g.FrameDelayMs[i],
-          {$IF BGRABitmapVersion >= 11060000}g.FrameDrawMode[i]{$ELSE}GifFrameDrawMode{$ENDIF},
+          {$IF BGRABitmapVersion >= 11050700}g.FrameDrawMode[i]{$ELSE}GifFrameDrawMode{$ENDIF},
           DisposeOf(g.FrameDisposeMode[i]));
       end;
     end

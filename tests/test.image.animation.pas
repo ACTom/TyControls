@@ -215,7 +215,7 @@ procedure TImageAnimationTest.TestLoadApng;
 var
   a: TTyImageAnimation;
 begin
-  {$IF BGRABitmapVersion >= 11060000}
+  {$IF BGRABitmapVersion >= 11050700}
   a := LoadAnim(CApngForever);
   try
     AssertNotNull('loaded', a);
@@ -417,7 +417,7 @@ begin
     AssertEquals('APNG frames', 2, TyGraphicFrameCount(pic.Graphic));
     a := TyImageAnimationOf(pic.Graphic);
     try
-      {$IF BGRABitmapVersion >= 11060000}
+      {$IF BGRABitmapVersion >= 11050700}
       AssertNotNull('an APNG animation', a);
       AssertEquals('APNG: its frames', 2, a.FrameCount);
       {$ELSE}
@@ -645,7 +645,7 @@ begin
     AssertTrue('LCL reads it as its own PNG', img.Picture.Graphic is TPortableNetworkGraphic);
     AssertEquals('two frames', 2, img.AnimationFrameCount);
     img.Animate := True;
-    {$IF BGRABitmapVersion >= 11060000}
+    {$IF BGRABitmapVersion >= 11050700}
     AssertTrue('steps', img.AdvanceAnimation(120));
     AssertEquals('frame 1', 1, img.AnimationFrame);
     {$ELSE}

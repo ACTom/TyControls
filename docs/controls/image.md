@@ -150,12 +150,14 @@ Image1.OnAnimationEnd := @AnimationDone;
   之前），往回跳时才从头合成。
 - **时长规则和浏览器一样。** 一帧时长 10 毫秒及以下的按 100 毫秒算（GIF 里写 0 的意思是"越快越好"，浏览器都
   这样处理）。
-- **GIF 在窗体文件里要保留所有帧。** 用到本库后，`TPicture` 读 `.gif` 文件时用的是 BGRABitmap 的
-  `TBGRAAnimatedGif`——和装了 BGRABitmap 的 Lazarus IDE 里一样。设计期放进 `Picture` 的 GIF 因此带着全部帧
-  写进窗体文件，运行时也带着全部帧读回来。LCL 自己的 `TGIFImage` 只保留第一帧（它连原始字节都只留第一帧的），
-  所以旧窗体里以 `TGIFImage` 存下的 GIF 只能显示静态的第一帧，重新放一次图就好。
-- **APNG** 要 BGRABitmap 11.6 或更高版本，文件扩展名用 `.png`（LCL 不认 `.apng`，`TPicture` 会按普通 PNG 读，
-  动画数据原样保留）。更早的 BGRABitmap 上 APNG 显示静态的默认图。
+- **用了 TyControls 的程序，`.gif` 一律由 `TBGRAAnimatedGif` 读。** `TPicture` 读 `.gif` 文件得到的是
+  BGRABitmap 的 `TBGRAAnimatedGif`，不再是 LCL 的 `TGIFImage`——和装了 TyControls（因而装了 BGRABitmap）的
+  Lazarus IDE 里一样。设计期放进 `Picture` 的 GIF 因此带着全部帧写进窗体文件，运行时也带着全部帧读回来。
+  这对整个程序都生效：**普通 LCL `TImage` 里的 GIF 也会动起来**（这个类画的时候自己按帧切换）。
+  `TTyImage` 会让它的这只钟停住，只用自己的计时器（`Animate`）。LCL 自己的 `TGIFImage` 只保留第一帧（它连原始
+  字节都只留第一帧的），所以旧窗体里以 `TGIFImage` 存下的 GIF 只能显示静态的第一帧，重新放一次图就好。
+- **APNG** 要 BGRABitmap 11.5.7 或更高版本，文件扩展名用 `.png`（LCL 不认 `.apng`，`TPicture` 会按普通 PNG 读，
+  动画数据原样保留）。更早的 BGRABitmap 上 APNG 显示静态的默认图（11.5.7 是加入动画 PNG 的那一版）。
 - **图像列表里的项不会动**，`Animate` 只管 `Picture`。
 
 ---
