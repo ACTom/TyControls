@@ -1550,6 +1550,7 @@ type
     property StyleClass;
     property StyleOverride;
     property Controller;
+    property Style;
     property Items;
     property ItemIndex;
     property MultiSelect;
@@ -1559,11 +1560,17 @@ type
     property ScrollWidth;
     property ScrollBarAutoHide;
     property TopIndex;
+    property Columns;
+    property TabWidth;
     property OnChange;
     property OnSelectionChange;
+    property OnDrawItem;
+    property OnMeasureItem;
     property Align;
     property Anchors;
     property AllowGrayed;
+    property HeaderColor;
+    property HeaderBackgroundColor;
     property OnClickCheck;
   end;
 
@@ -3308,6 +3315,7 @@ type
     property StyleClass;
     property StyleOverride;
     property Controller;
+    property Style;
     property Items;
     property ItemIndex;
     property MultiSelect;
@@ -3317,8 +3325,12 @@ type
     property ScrollWidth;
     property ScrollBarAutoHide;
     property TopIndex;
+    property Columns;
+    property TabWidth;
     property OnChange;
     property OnSelectionChange;
+    property OnDrawItem;
+    property OnMeasureItem;
     property Align;
     property Anchors;
     property DataField;
@@ -6791,6 +6803,7 @@ type
     property StyleClass;
     property StyleOverride;
     property Controller;
+    property Style;
     property Items;
     property ItemIndex;
     property MultiSelect;
@@ -6800,8 +6813,15 @@ type
     property ScrollWidth;
     property ScrollBarAutoHide;
     property TopIndex;
+    property Columns;
+    property TabWidth;
     property OnChange;
     property OnSelectionChange;
+    property OnDrawItem;
+    property OnMeasureItem;
+    property OnData;
+    property OnDataObject;
+    property OnDataFind;
     property Align;
     property Anchors;
   end;
