@@ -813,8 +813,15 @@ var
   p: string;
 begin
   { A file leaf gets the page glyph; a top-level node of an UNSCOPED tree is one of
-    the TyFsRoots places and gets the drive glyph; everything else is a folder.
-    (Kind is ignored: the same glyph serves normal/selected.) }
+    the TyFsRoots places and gets the drive glyph; everything else is a folder. The same
+    glyph serves normal and selected. The shell has no overlay and no state pictures, so it
+    answers only those two kinds: it used to answer every kind, and the tree drew its
+    glyph a second time as the node's overlay (and would as its state image). }
+  if not (AKind in [ikNormal, ikSelected]) then
+  begin
+    inherited DoGetImageIndex(Node, AKind, AColumn, AGhosted, AIndex);
+    Exit;
+  end;
   if not NodeIsDir(Node) then
     AIndex := TyShellTreeFileGlyph
   else if (Node <> nil) and (Node^.Parent = RootNode) and (FRoot = '') then

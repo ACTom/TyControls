@@ -51,6 +51,7 @@ type
     procedure Invalidate; override;
     { node -> the absolute directory path it maps to (the protected NodePath). }
     function XNodePath(ANode: PTyTreeNode): string;
+    procedure XImageKind(ANode: PTyTreeNode; AKind: TTyVTImageKind; var AIndex: Integer);
     procedure XKey(AKey: Word);
   end;
 
@@ -97,6 +98,7 @@ type
     procedure SetUp; override;
     procedure TearDown; override;
   published
+    procedure TestTheTreeAnswersOnlyNormalAndSelected;
     procedure TestALinkedPairStartsInStep;              // #165
     procedure TestAMultiSelectTreeFollowsTheFocus;      // #165
     { PopulateRoots seeds one node per TyFsRoots, and the roots include the kind
@@ -169,6 +171,35 @@ end;
 function TTyShellTreeViewAccess.XNodePath(ANode: PTyTreeNode): string;
 begin
   Result := NodePath(ANode);
+end;
+
+procedure TTyShellTreeViewAccess.XImageKind(ANode: PTyTreeNode; AKind: TTyVTImageKind;
+  var AIndex: Integer);
+var
+  ghosted: Boolean;
+begin
+  ghosted := False;
+  DoGetImageIndex(ANode, AKind, 0, ghosted, AIndex);
+end;
+
+{ #493: giving the folder glyph as the overlay draws it twice. }
+procedure TShellTreeViewTest.TestTheTreeAnswersOnlyNormalAndSelected;
+var
+  idx: Integer;
+begin
+  FTree.Root := FRoot;
+  idx := -1;
+  FTree.XImageKind(FTree.GetFirst, ikNormal, idx);
+  AssertEquals('normal: the folder', TyShellTreeFolderGlyph, idx);
+  idx := -1;
+  FTree.XImageKind(FTree.GetFirst, ikSelected, idx);
+  AssertEquals('selected: the same folder', TyShellTreeFolderGlyph, idx);
+  idx := -1;
+  FTree.XImageKind(FTree.GetFirst, ikOverlay, idx);
+  AssertEquals('no overlay', -1, idx);
+  idx := -1;
+  FTree.XImageKind(FTree.GetFirst, ikState, idx);
+  AssertEquals('no state picture', -1, idx);
 end;
 
 { ===========================================================================
