@@ -27,7 +27,7 @@ uses
   Classes, SysUtils, Math, Graphics, LCLType, LazFileUtils, FileUtil,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Columns, tyControls.ImageCollection, tyControls.FileSystem,
-  tyControls.ListView, tyControls.TreeView, tyControls.StrConsts;
+  tyControls.ListView, tyControls.TreeView, tyControls.StrConsts, tyControls.ShellIcons;
 
 const
   { The default filter: every file (directories are always shown regardless). }
@@ -113,6 +113,10 @@ type
     { #445: the attributes of FileType that ObjectTypes does not already hold (all but
       ftHidden and ftDirectory, which are views of fotHidden and fotFolders). }
     FFileAttrs:    TTyFsFileType;
+    { #446: the system's pictures, beside the kind glyphs in FIcons / FImages. }
+    FUseSystemIcons: Boolean;
+    FSysPictures:  TTyShellSystemPictures;   { owned; made the first time it is needed }
+    FSysIcon:      array of Integer;         { per entry: its system picture, -1 none }
     FShellTreeView: TTyShellTreeLink;
     { >0 while this control is pushing a change INTO its companion tree. The tree
       pushes back on selection, so without it the pair would recurse forever --
@@ -132,6 +136,9 @@ type
     procedure ApplyFileTypeFilter;
     function  GetFileType: TTyFsFileType;
     procedure SetFileType(AValue: TTyFsFileType);
+    { #446: FSysIcon for the current FEntries (all -1 while UseSystemIcons is off). }
+    procedure MapSystemIcons;
+    procedure SetUseSystemIcons(AValue: Boolean);
     procedure RebuildKindGroups;
     { Snapshot / re-apply the selection BY PATH across a re-read (see UpdateView). }
     function  SnapshotSelectedPaths(out AFocused: string): TStringList;
@@ -270,6 +277,21 @@ type
       only re-attaches the built-in list. }
     property UseBuiltInIcons: Boolean read FUseBuiltIn write SetUseBuiltInIcons
       default TyShellUseBuiltInIcons;
+    { #446. Show the system's own pictures of files and folders -- Explorer's on Windows,
+      the Finder's on macOS -- instead of the library's kind glyphs. Linux and the other
+      platforms keep the library's, as does any entry the system has no picture for.
+
+      Off by default, and that is the library's look on purpose: the kind glyphs are drawn to
+      sit in every theme and skin alike, and a form keeps looking as it did. Turn it on for an
+      application that wants to look like the system's file manager.
+
+      The system is asked once per KIND of entry -- per extension, and once for folders --
+      and the answer is kept for the whole program; a file's own picture (an .exe's icon) is
+      not looked up. Each picture comes at every size the system draws, so the list takes the
+      one that fits its icon size and the screen's scaling. UseBuiltInIcons False still means
+      no pictures at all. }
+    property UseSystemIcons: Boolean read FUseSystemIcons write SetUseSystemIcons
+      default False;
     { Whether folders sort ahead of files in BOTH directions. }
     property FoldersFirst: Boolean read FFoldersFirst write SetFoldersFirst default TyShellFoldersFirst;
     { Partition the view into one collapsible band per kind present. Off by default. }
@@ -416,6 +438,7 @@ type
     property ShellTreeView;
     property FileType;
     property OnGetColumnText;
+    property UseSystemIcons;
   end;
 
 { bytes -> '512 B' / '1.2 KB' / '3.4 MB' / ... . Pure and exported: the unit words come
@@ -566,6 +589,7 @@ destructor TTyCustomShellListView.Destroy;
 begin
   { FImages/FIcons are created with no owner (see BuildGlyphs) so we free them. Freeing
     FImages fires its FreeNotification, which nils the inherited Small/LargeImages refs. }
+  FSysPictures.Free;   { borrows FIcons / FImages.Names: goes first }
   FImages.Free;
   FIcons.Free;
   FGroupTypes.Free;
@@ -729,6 +753,7 @@ begin
                                 TyFsMaskCaseSensitive(FMaskCase));
   ApplyFileTypeFilter;
   ApplyAddItemVeto;
+  MapSystemIcons;
   { Grouped view: the set of present kinds may have changed, so rebuild the group
     collection + kind->group map BEFORE ItemsChanged rebuilds the (grouped) order. }
   if FGroupByKind then
@@ -949,7 +974,38 @@ begin
     list is attached, so a text-only pane has to stop asking as well. }
   if not FUseBuiltIn then Exit(-1);
   if (AIndex < 0) or (AIndex > High(FEntries)) then Exit(-1);
+  { #446: the system's picture where it gave one; the kind glyph where it did not. }
+  if FUseSystemIcons and (AIndex <= High(FSysIcon)) and (FSysIcon[AIndex] >= 0) then
+    Exit(FSysIcon[AIndex]);
   Result := Ord(TyShellKindOf(FEntries[AIndex]));
+end;
+
+procedure TTyCustomShellListView.MapSystemIcons;
+var
+  i: Integer;
+begin
+  SetLength(FSysIcon, Length(FEntries));
+  for i := 0 to High(FSysIcon) do FSysIcon[i] := -1;
+  { The platform's cost stays where it is wanted: off, or where the system has no pictures,
+    nothing is asked and nothing made. }
+  if not FUseSystemIcons or not TySystemIconsAvailable then Exit;
+  if FSysPictures = nil then
+    FSysPictures := TTyShellSystemPictures.Create(FIcons, FImages.Names);
+  FSysPictures.BeginBatch;
+  try
+    for i := 0 to High(FEntries) do
+      FSysIcon[i] := FSysPictures.IndexFor(FEntries[i].Name, FEntries[i].IsDir);
+  finally
+    FSysPictures.EndBatch;
+  end;
+end;
+
+procedure TTyCustomShellListView.SetUseSystemIcons(AValue: Boolean);
+begin
+  if FUseSystemIcons = AValue then Exit;
+  FUseSystemIcons := AValue;
+  MapSystemIcons;   { the entries stay; only their pictures change }
+  Invalidate;
 end;
 
 function TTyCustomShellListView.GetItemGroup(AItemIndex: Integer): Integer;

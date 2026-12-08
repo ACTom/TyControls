@@ -31,7 +31,7 @@ uses
   LazFileUtils,
   BGRABitmap, BGRABitmapTypes,
   tyControls.TreeView, tyControls.ImageCollection, tyControls.FileSystem,
-  tyControls.ShellListView;
+  tyControls.ShellListView, tyControls.ShellIcons;
 
 const
   { The pixel edge of the tree's icon list. The 128px BGRA masters are rendered
@@ -107,6 +107,9 @@ type
   TTyShellNodeInfo = record
     Path:  string;
     IsDir: Boolean;
+    { #446: the system's picture of the node in Images, -1 when there is none (or
+      UseSystemIcons is off). }
+    SysIcon: Integer;
   end;
 
   { #445. A rename in place is about to happen: APath is the folder (or file) as it is on
@@ -168,6 +171,14 @@ type
     FArmOnUp:        Boolean;          { the press was a plain one on the focused node's name }
     FSlowClickNode:  PTyTreeNode;      { the node a slow second click will rename }
     FSlowClickTimer: TTimer;           { made the first time a slow click is armed }
+    { #446: the system's pictures, beside the library's in FIcons / FImages. }
+    FUseSystemIcons: Boolean;
+    FSysPictures:    TTyShellSystemPictures;   { owned; made the first time it is needed }
+
+    { #446: the system picture of a node of APath; -1 while UseSystemIcons is off or the
+      system has none. A top-level node is a drive, a place or the scoped Root: its own. }
+    function  SystemIconOf(const APath: string; AIsDir, ATopLevel: Boolean): Integer;
+    procedure SetUseSystemIcons(AValue: Boolean);
 
     { #445: the shell's halves of the tree's editing events. }
     procedure ShellEditing(Sender: TTyCustomTreeView; Node: PTyTreeNode; Column: Integer;
@@ -424,6 +435,17 @@ type
       LCL: shellctrls.pas:135. }
     property UseBuiltinIcons: Boolean read FUseBuiltinIcons write SetUseBuiltinIcons
       default TyShellTreeUseBuiltinIcons;
+    { #446. Show the system's own pictures -- Explorer's on Windows, the Finder's on macOS --
+      instead of the library's folder, drive and file glyphs: a drive as its kind, a special
+      folder as itself. Linux and the other platforms keep the library's, as does any node
+      the system has no picture for. Off by default, so a form keeps the library's look, the
+      one drawn to sit in every theme.
+
+      The system is asked once per kind -- each drive and place, once for folders, once per
+      file extension -- and the answer is kept for the whole program. UseBuiltinIcons False
+      still means no pictures at all. }
+    property UseSystemIcons: Boolean read FUseSystemIcons write SetUseSystemIcons
+      default False;
     { Fires whenever the focused directory changes (SelectedPath is the new path). }
     property OnPathChange: TNotifyEvent read FOnPathChange write FOnPathChange;
     { Per-entry veto, raised once for every entry a node's enumeration produced: set
@@ -591,6 +613,7 @@ type
     property OnSortCompare;
     property ShellListView;
     property OnRenaming;
+    property UseSystemIcons;
   end;
 
 implementation
@@ -642,6 +665,7 @@ end;
 destructor TTyCustomShellTreeView.Destroy;
 begin
   DisarmSlowClick;
+  FreeAndNil(FSysPictures);   { borrows FIcons / FImages.Names: goes first }
   { FImages/FIcons are created ownerless (see BuildGlyphs). Free FImages first --
     its FreeNotification nils the inherited Images reference before we drop it. }
   FImages.Free;
@@ -763,6 +787,7 @@ begin
   SetLength(FNodes, idx + 1);
   FNodes[idx].Path  := AFullPath;
   FNodes[idx].IsDir := AIsDir;
+  FNodes[idx].SysIcon := SystemIconOf(AFullPath, AIsDir, AParent = nil);
   PInteger(GetNodeData(Result))^ := idx;
   { Materialise now (headless: no paint loop to lazy-init it) so the has-children
     arrow is stamped via DoInitNode from the cheap probe. }
@@ -1001,13 +1026,18 @@ end;
 procedure TTyCustomShellTreeView.DoGetImageIndex(Node: PTyTreeNode; AKind: TTyVTImageKind;
   AColumn: Integer; var AGhosted: Boolean; var AIndex: Integer);
 var
-  i: Integer;
+  i, idx: Integer;
   p: string;
 begin
   { A file leaf gets the page glyph; a top-level node of an UNSCOPED tree is one of
     the TyFsRoots places and gets the drive glyph; everything else is a folder.
     (Kind is ignored: the same glyph serves normal/selected.) }
-  if not NodeIsDir(Node) then
+  idx := -1;
+  if FUseSystemIcons and (Node <> nil) and (GetNodeData(Node) <> nil) then
+    idx := PInteger(GetNodeData(Node))^;
+  if (idx >= 0) and (idx <= High(FNodes)) and (FNodes[idx].SysIcon >= 0) then
+    AIndex := FNodes[idx].SysIcon   { #446: the system's picture }
+  else if not NodeIsDir(Node) then
     AIndex := TyShellTreeFileGlyph
   else if (Node <> nil) and (Node^.Parent = RootNode) and (FRoot = '') then
   begin
@@ -1125,7 +1155,13 @@ var
 begin
   prefix := AppendPathDelim(AOld);
   for i := 0 to High(FNodes) do
-    if Moved(FNodes[i].Path, moved_) then FNodes[i].Path := moved_;
+    if Moved(FNodes[i].Path, moved_) then
+    begin
+      FNodes[i].Path := moved_;
+      { A file renamed to another extension is another kind (#446). }
+      if not FNodes[i].IsDir then
+        FNodes[i].SysIcon := SystemIconOf(moved_, False, False);
+    end;
   if (FSelectedPath <> '') and Moved(FSelectedPath, moved_) then
   begin
     FSelectedPath := moved_;
@@ -1500,6 +1536,7 @@ begin
     begin
       kept[n].Path  := '';
       kept[n].IsDir := False;
+      kept[n].SysIcon := -1;
     end;
     PInteger(GetNodeData(r))^ := n;
     Inc(n);
@@ -1793,6 +1830,41 @@ begin
     { Detach rather than free: the switch is a toggle, and FImages/FIcons stay
       owned by this control either way (the destructor frees them). }
     Images := nil;
+  RequestRepaint;
+end;
+
+function TTyCustomShellTreeView.SystemIconOf(const APath: string; AIsDir,
+  ATopLevel: Boolean): Integer;
+begin
+  Result := -1;
+  if not FUseSystemIcons or not TySystemIconsAvailable then Exit;
+  if FSysPictures = nil then
+    FSysPictures := TTyShellSystemPictures.Create(FIcons, FImages.Names);
+  Result := FSysPictures.IndexFor(APath, AIsDir, ATopLevel);
+end;
+
+procedure TTyCustomShellTreeView.SetUseSystemIcons(AValue: Boolean);
+var
+  n: PTyTreeNode;
+  idx: Integer;
+begin
+  if FUseSystemIcons = AValue then Exit;
+  FUseSystemIcons := AValue;
+  { The nodes stay; only their pictures change. }
+  if FSysPictures <> nil then FSysPictures.BeginBatch;
+  try
+    n := GetFirst;
+    while n <> nil do
+    begin
+      idx := PInteger(GetNodeData(n))^;
+      if (idx >= 0) and (idx <= High(FNodes)) then
+        FNodes[idx].SysIcon := SystemIconOf(FNodes[idx].Path, FNodes[idx].IsDir,
+          n^.Parent = RootNode);
+      n := GetNext(n);
+    end;
+  finally
+    if FSysPictures <> nil then FSysPictures.EndBatch;
+  end;
   RequestRepaint;
 end;
 

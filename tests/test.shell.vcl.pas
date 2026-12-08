@@ -15,12 +15,14 @@ uses
   fpcunit, testregistry,
   tyControls.Columns, tyControls.FileSystem, tyControls.TreeView, tyControls.Edit,
   tyControls.ShellListView, tyControls.ShellTreeView, tyControls.ShellComboBox,
-  tyControls.ShellIcons;
+  tyControls.ShellIcons, tyControls.ShellSystem, tyControls.ImageCollection,
+  BGRABitmap, BGRABitmapTypes;
 
 type
   TVclShellListAccess = class(TTyShellListView)
   public
     function XText(AIndex, AColumn: Integer): string;
+    function XImage(AIndex: Integer): Integer;
     function XOrderAt(ADisplayPos: Integer): Integer;
     procedure XLayout;
   end;
@@ -33,6 +35,12 @@ type
     procedure XMouseUp(X, Y: Integer);
     procedure XDblClick;
     procedure XSlowClickElapsed;
+  end;
+
+  { Reaches the tree's image answer (a cast of any shell tree: it adds no fields). }
+  TVclShellTreeAccessGlyph = class(TTyShellTreeView)
+  public
+    procedure XImageIndex(ANode: PTyTreeNode; var AIndex: Integer; var AGhosted: Boolean);
   end;
 
   { A combo whose drives are described by the test, not by this machine. }
@@ -120,6 +128,27 @@ type
     procedure TestTheApplicationsOnEditingStillDecides;
   end;
 
+  { #446 -- the system's pictures. Windows only: the other platforms have no backend here
+    (macOS is compiled, not run), and there the controls keep the library's pictures. }
+  TVclShellSystemIconTest = class(TVclShellDiskTest)
+  private
+    FList: TVclShellListAccess;
+    function KindGlyphCount: Integer;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestOffByDefaultTheListKeepsItsKindGlyphs;
+    {$IFDEF MSWINDOWS}
+    procedure TestTheSystemDrawsAFileTypeAtItsSmallSize;
+    procedure TestOnePicturePerExtensionNotPerFile;
+    procedure TestEverySizeTheSystemDrawsIsAMaster;
+    procedure TestTheListShowsTheSystemsPictures;
+    procedure TestTheTreeShowsTheSystemsPictures;
+    procedure TestTheComboShowsTheSystemsPictures;
+    {$ENDIF}
+  end;
+
   TVclShellDriveTest = class(TTestCase)
   published
     procedure TestVolumeCaptionPutsTheLabelFirst;
@@ -148,6 +177,17 @@ end;
 function TVclShellListAccess.XOrderAt(ADisplayPos: Integer): Integer;
 begin
   Result := DisplayToItem(ADisplayPos);
+end;
+
+function TVclShellListAccess.XImage(AIndex: Integer): Integer;
+begin
+  Result := GetItemImageIndex(AIndex, 0);
+end;
+
+procedure TVclShellTreeAccessGlyph.XImageIndex(ANode: PTyTreeNode; var AIndex: Integer;
+  var AGhosted: Boolean);
+begin
+  DoGetImageIndex(ANode, ikNormal, 0, AGhosted, AIndex);
 end;
 
 procedure TVclShellListAccess.XLayout;
@@ -668,6 +708,191 @@ begin
 end;
 
 { ---------------------------------------------------------------------------
+  System pictures
+  --------------------------------------------------------------------------- }
+
+procedure TVclShellSystemIconTest.SetUp;
+begin
+  inherited SetUp;
+  WriteFile('one.txt');
+  WriteFile('two.txt');
+  WriteFile('pic.bmp');
+  ForceDirectoriesUTF8(AppendPathDelim(FRoot) + 'folder');
+  FList := TVclShellListAccess.Create(nil);
+end;
+
+procedure TVclShellSystemIconTest.TearDown;
+begin
+  FreeAndNil(FList);
+  inherited TearDown;
+end;
+
+function TVclShellSystemIconTest.KindGlyphCount: Integer;
+begin
+  Result := Ord(High(TTyShellKind)) + 1;
+end;
+
+function EntryRow(AList: TTyShellListView; const AName: string): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(AList.Entries) do
+    if AList.Entries[i].Name = AName then Exit(i);
+  Result := -1;
+end;
+
+procedure TVclShellSystemIconTest.TestOffByDefaultTheListKeepsItsKindGlyphs;
+begin
+  AssertFalse('off by default', FList.UseSystemIcons);
+  FList.LoadDirectory(FRoot);
+  AssertEquals('a .txt is the text glyph', Ord(skText),
+    FList.XImage(EntryRow(FList, 'one.txt')));
+  AssertEquals('a folder is the folder glyph', Ord(skFolder),
+    FList.XImage(EntryRow(FList, 'folder')));
+end;
+
+{$IFDEF MSWINDOWS}
+procedure TVclShellSystemIconTest.TestTheSystemDrawsAFileTypeAtItsSmallSize;
+var
+  bmp: TBGRABitmap;
+  small, x, y, opaque: Integer;
+begin
+  small := TyShellSystemIconSizes[0];
+  bmp := TyShellSystemIcon('x.txt', sikFileType, small);
+  AssertNotNull('the system has a picture of a .txt', bmp);
+  try
+    AssertEquals('at the system''s small size', small, bmp.Width);
+    opaque := 0;
+    for y := 0 to bmp.Height - 1 do
+      for x := 0 to bmp.Width - 1 do
+        if bmp.GetPixel(x, y).alpha > 128 then Inc(opaque);
+    AssertTrue('it has something drawn in it', opaque > small);
+    AssertTrue('and is not a solid square', opaque < small * small);
+  finally
+    bmp.Free;
+  end;
+end;
+
+procedure TVclShellSystemIconTest.TestOnePicturePerExtensionNotPerFile;
+var
+  coll: TTyImageCollection;
+  names: TStringList;
+  pics: TTyShellSystemPictures;
+  a, b, d: Integer;
+begin
+  coll := TTyImageCollection.Create(nil);
+  names := TStringList.Create;
+  pics := TTyShellSystemPictures.Create(coll, names);
+  try
+    a := pics.IndexFor('one.txt', False);
+    b := pics.IndexFor('two.TXT', False);
+    d := pics.IndexFor('folder', True);
+    AssertTrue('a picture', a >= 0);
+    AssertEquals('one per extension', a, b);
+    AssertTrue('a folder is another', d <> a);
+    AssertEquals('two names, not three', 2, names.Count);
+    AssertEquals('asked again: the same', a, pics.IndexFor('three.txt', False));
+  finally
+    pics.Free;
+    names.Free;
+    coll.Free;
+  end;
+end;
+
+procedure TVclShellSystemIconTest.TestEverySizeTheSystemDrawsIsAMaster;
+var
+  coll: TTyImageCollection;
+  names: TStringList;
+  pics: TTyShellSystemPictures;
+  sizes: TIntegerDynArray;
+  key: string;
+begin
+  sizes := TyShellSystemIconSizes;
+  coll := TTyImageCollection.Create(nil);
+  names := TStringList.Create;
+  pics := TTyShellSystemPictures.Create(coll, names);
+  try
+    pics.IndexFor('one.txt', False);
+    key := TyShellSystemIconKey('one.txt', False, False);
+    AssertEquals('a master per size', Length(sizes), coll.MasterCount(key));
+    AssertEquals('the small row takes the small picture', sizes[0],
+      coll.PickedMasterSize(key, sizes[0]));
+    AssertEquals('a scaled row takes the large one', sizes[1],
+      coll.PickedMasterSize(key, sizes[1]));
+  finally
+    pics.Free;
+    names.Free;
+    coll.Free;
+  end;
+end;
+
+procedure TVclShellSystemIconTest.TestTheListShowsTheSystemsPictures;
+var
+  one, two, bmp, dir: Integer;
+begin
+  FList.UseSystemIcons := True;
+  FList.LoadDirectory(FRoot);
+  one := FList.XImage(EntryRow(FList, 'one.txt'));
+  two := FList.XImage(EntryRow(FList, 'two.txt'));
+  bmp := FList.XImage(EntryRow(FList, 'pic.bmp'));
+  dir := FList.XImage(EntryRow(FList, 'folder'));
+  AssertTrue('past the kind glyphs', one >= KindGlyphCount);
+  AssertEquals('two .txt files, one picture', one, two);
+  AssertTrue('a .bmp another', (bmp >= KindGlyphCount) and (bmp <> one));
+  AssertTrue('a folder another', (dir >= KindGlyphCount) and (dir <> one));
+  AssertTrue('in the list the rows draw from',
+    TTyVirtualImageList(FList.SmallImages).Count > dir);
+  FList.UseSystemIcons := False;
+  AssertEquals('off again: the kind glyph', Ord(skText),
+    FList.XImage(EntryRow(FList, 'one.txt')));
+end;
+
+procedure TVclShellSystemIconTest.TestTheTreeShowsTheSystemsPictures;
+var
+  tree: TTyShellTreeView;
+  ghosted: Boolean;
+  idx: Integer;
+begin
+  tree := TTyShellTreeView.Create(nil);
+  try
+    tree.Root := FRoot;
+    ghosted := False;
+    idx := -1;
+    tree.UseSystemIcons := True;
+    TVclShellTreeAccessGlyph(tree).XImageIndex(tree.GetFirst, idx, ghosted);
+    AssertTrue('the scoped root: the system''s picture, past the three glyphs', idx > TyShellTreeFileGlyph);
+    tree.UseSystemIcons := False;
+    TVclShellTreeAccessGlyph(tree).XImageIndex(tree.GetFirst, idx, ghosted);
+    AssertEquals('off: the library''s folder glyph', TyShellTreeFolderGlyph, idx);
+  finally
+    tree.Free;
+  end;
+end;
+
+procedure TVclShellSystemIconTest.TestTheComboShowsTheSystemsPictures;
+var
+  c: TTyShellComboBox;
+  root: string;
+  glyph: Integer;
+begin
+  root := TyFsRoots[0].Path;
+  c := TTyShellComboBox.Create(nil);
+  try
+    c.Directory := root;
+    c.UseSystemIcons := True;
+    glyph := c.GlyphOfModel(PtrInt(c.Items.Objects[c.ItemIndex]));
+    AssertTrue('the drive''s own picture, past the library''s',
+      glyph >= TyLookInDriveKindGlyphs + Length(TyDriveKindsWithIcon));
+    c.UseSystemIcons := False;
+    AssertTrue('off: the library''s',
+      c.GlyphOfModel(PtrInt(c.Items.Objects[c.ItemIndex])) < TyLookInDriveKindGlyphs + Length(TyDriveKindsWithIcon));
+  finally
+    c.Free;
+  end;
+end;
+{$ENDIF}
+
+{ ---------------------------------------------------------------------------
   Drives
   --------------------------------------------------------------------------- }
 
@@ -780,4 +1005,5 @@ initialization
   RegisterTest(TVclShellColumnTextTest);
   RegisterTest(TVclShellTreeRenameTest);
   RegisterTest(TVclShellDriveTest);
+  RegisterTest(TVclShellSystemIconTest);
 end.

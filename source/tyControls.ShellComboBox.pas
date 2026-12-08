@@ -90,6 +90,11 @@ type
                                       is painted from this, not from a look at the disk }
     FCustomPlaces: TTyFilePlaces;   { #246: owned; the places SetPlaces gave, nil when none }
     FShowVolumeLabels: Boolean;     { #445: 'Data (D:)' for a drive with a label }
+    FUseSystemIcons: Boolean;       { #446 }
+    FSysPictures: TTyShellSystemPictures;   { owned; made the first time it is needed }
+    FSysIcons: array of Integer;    { per row of FPlaces: its system picture, -1 none }
+    procedure SetUseSystemIcons(AValue: Boolean);
+    procedure MapSystemIcons;
     procedure SetShowVolumeLabels(AValue: Boolean);
     { #445: the drive rows of FPlaces get their kind and, with ShowVolumeLabels, their label. }
     procedure DescribeDrives;
@@ -163,6 +168,14 @@ type
       label touches it (the floppy drives A: and B: are never asked), so the labels are read
       when the drop-down is made again -- when Directory changes -- not on every paint. }
     property ShowVolumeLabels: Boolean read FShowVolumeLabels write SetShowVolumeLabels
+      default False;
+    { #446. Draw each row with the system's own picture -- a drive as Explorer or the Finder
+      draws it, a common folder as itself, a folder further down as the system's folder --
+      instead of the library's. Linux and the other platforms keep the library's, as does any
+      row the system has no picture for. Off by default: the library's pictures are drawn to
+      sit in every theme, and a form keeps its look. The system is asked once per place and
+      once for folders, and the answers are kept for the whole program. }
+    property UseSystemIcons: Boolean read FUseSystemIcons write SetUseSystemIcons
       default False;
     { The user picked a place -- the host navigates to SelectedPath. }
     property OnSelectPath: TNotifyEvent read FOnSelectPath write FOnSelectPath;
@@ -242,6 +255,7 @@ type
     property Directory;
     property OnSelectPath;
     property ShowVolumeLabels;
+    property UseSystemIcons;
   end;
 
 implementation
@@ -440,6 +454,7 @@ end;
 
 destructor TTyCustomShellComboBox.Destroy;
 begin
+  FSysPictures.Free;   { borrows FIcons / FImages.Names: goes first }
   FImages.Free;
   FIcons.Free;
   FCustomPlaces.Free;
@@ -517,6 +532,10 @@ function TTyCustomShellComboBox.GlyphOfModel(AModel: Integer): Integer;
 var
   kind: Integer;
 begin
+  { #446: the system's picture of the row, where it gave one. }
+  if FUseSystemIcons and (AModel >= 0) and (AModel <= High(FSysIcons))
+     and (FSysIcons[AModel] >= 0) then
+    Exit(FSysIcons[AModel]);
   { #445: a drive of a kind with a picture of its own -- a USB stick, a network drive, an
     optical one -- is drawn as that kind, whether it is listed as a root or as a place. }
   if (AModel >= 0) and (AModel <= High(FPlaces)) and not FPlaces[AModel].Folder
@@ -565,8 +584,15 @@ end;
 
 function TTyCustomShellComboBox.FieldGlyph: Integer;
 var
-  i: Integer;
+  i, model: Integer;
 begin
+  { #446: the current row's system picture first -- the place's own included. }
+  if FUseSystemIcons and (ItemIndex >= 0) and (ItemIndex < Items.Count) then
+  begin
+    model := PtrInt(Items.Objects[ItemIndex]);
+    if (model >= 0) and (model <= High(FSysIcons)) and (FSysIcons[model] >= 0) then
+      Exit(FSysIcons[model]);
+  end;
   if FCustomPlaces <> nil then
   begin
     i := FCustomPlaces.IndexOf(FDirectory);
@@ -578,6 +604,34 @@ begin
     Result := GlyphOfModel(PtrInt(Items.Objects[ItemIndex]))
   else
     Result := GlyphForDepth(1);   { fall back to a folder glyph }
+end;
+
+procedure TTyCustomShellComboBox.SetUseSystemIcons(AValue: Boolean);
+begin
+  if FUseSystemIcons = AValue then Exit;
+  FUseSystemIcons := AValue;
+  MapSystemIcons;
+  Invalidate;
+end;
+
+procedure TTyCustomShellComboBox.MapSystemIcons;
+var
+  i: Integer;
+begin
+  SetLength(FSysIcons, Length(FPlaces));
+  for i := 0 to High(FSysIcons) do FSysIcons[i] := -1;
+  if not FUseSystemIcons or not TySystemIconsAvailable then Exit;
+  if FSysPictures = nil then
+    FSysPictures := TTyShellSystemPictures.Create(FIcons, FImages.Names);
+  FSysPictures.BeginBatch;
+  try
+    { A row at the left edge is a drive, a place or a root: its own picture. A level of the
+      current path further in is a folder like any other. }
+    for i := 0 to High(FPlaces) do
+      FSysIcons[i] := FSysPictures.IndexFor(FPlaces[i].Path, True, FPlaces[i].Depth = 0);
+  finally
+    FSysPictures.EndBatch;
+  end;
 end;
 
 procedure TTyCustomShellComboBox.SetShowVolumeLabels(AValue: Boolean);
@@ -697,6 +751,7 @@ begin
       FPlaces := TyLookInPlaces(FDirectory, FFolders);
     end;
     DescribeDrives;   { #445 }
+    MapSystemIcons;   { #446 }
     Items.Clear;
     { Plain Display -- hierarchy is drawn as pixel indentation from Depth (via Objects[]),
       not as leading spaces in the item text. }

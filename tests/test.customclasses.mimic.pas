@@ -9692,6 +9692,7 @@ type
     property Directory;
     property OnSelectPath;
     property ShowVolumeLabels;
+    property UseSystemIcons;
   end;
 
   TGenShellListView = class(TTyCustomShellListView)
@@ -9795,6 +9796,7 @@ type
     property ShellTreeView;
     property FileType;
     property OnGetColumnText;
+    property UseSystemIcons;
   end;
 
   TGenShellTreeView = class(TTyCustomShellTreeView)
@@ -9913,6 +9915,7 @@ type
     property OnSortCompare;
     property ShellListView;
     property OnRenaming;
+    property UseSystemIcons;
   end;
 
   TGenSizeBox = class(TTyCustomSizeBox)
