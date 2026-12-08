@@ -3698,6 +3698,9 @@ type
     property ShowButtonHints;
     property VisibleButtons;
     property Images;
+    property RepeatButtons;
+    property RepeatDelay;
+    property RepeatInterval;
   end;
 
   TGenDBNumericEdit = class(TTyCustomDBNumericEdit)
