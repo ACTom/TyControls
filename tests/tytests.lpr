@@ -215,6 +215,7 @@ uses
   test.filtercombobox,
   test.shellcombobox,
   test.dialogs.filedialog,
+  test.dialogs.msgdefault,
   test.previewbox,
   test.imageview,
   test.chart,
