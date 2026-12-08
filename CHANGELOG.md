@@ -6,6 +6,93 @@
 
 > English: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## [3.0.5] — 2026-12-08
+
+3.0 的修复版。表格的分组和树形列补上了常用功能，也修了一批问题；工具条、滑块、对话框和 About 对话框有改进；Lazarus 5.0 下能编译。
+
+### 新增
+
+- 表格分组：每组末尾可以有一行小计（`GroupFooters`）；列的合计和小计可以设格式（`AggregateFormat`、`OnGetGroupFooterText`）；汇总多了去重计数、非空计数和自定义（`gagCountDistinct`、`gagCountFilled`、`gagCustom` 和 `OnAggregate`）；组标题可以带分组列的标题和小计（`GroupRowFormat`、`OnGetGroupText`），空值的组标题是“(空)”；可以按单元格文字以外的值分组（`OnGetGroupKey`）。([#274](https://github.com/ACTom/TyControls/issues/274)、[#275](https://github.com/ACTom/TyControls/issues/275)、[#276](https://github.com/ACTom/TyControls/issues/276)、[#277](https://github.com/ACTom/TyControls/issues/277)、[#278](https://github.com/ACTom/TyControls/issues/278))
+- 表格的分组和树形列可以在代码里展开、折叠、展开到第几层，也有展开和折叠前后的事件（`ExpandGroup`、`ExpandNode`、`ExpandGroupsToLevel`、`OnGroupExpanding`、`OnNodeExpanding` 等）。([#279](https://github.com/ACTom/TyControls/issues/279))
+- 表格的树形列可以画树线，展开符可以选箭头或加减号（`--grid-tree-lines`、`--grid-tree-expander` 等令牌）；Alt+→、Alt+←，小键盘的 +、-、*，以及双击，都可以展开或折叠节点。([#280](https://github.com/ACTom/TyControls/issues/280)、[#281](https://github.com/ACTom/TyControls/issues/281))
+- 表格的 `InvalidateCell`、`InvalidateRow`、`InvalidateCol`、`InvalidateRange`：只重画指定的格子。([#255](https://github.com/ACTom/TyControls/issues/255)、[#252](https://github.com/ACTom/TyControls/issues/252))
+- `TTyDrawGrid` 有了 `OnDrawCell`，可以自己画单元格。([#266](https://github.com/ACTom/TyControls/issues/266))
+- `TyFullVersion`：可以在代码里比较的版本号，和 LCL 的 `lcl_fullversion` 一样。([#206](https://github.com/ACTom/TyControls/issues/206))
+- `--toolbar-icon-size`：工具条上所有按钮用同一个图标大小。([#231](https://github.com/ACTom/TyControls/issues/231))
+- `TTyTrackBar` 滑块的长度、粗细和圆角可以用令牌设置（`--track-thumb-length`、`--track-thumb-thickness`、`--track-thumb-radius`），可以做成圆形或方形滑块。([#237](https://github.com/ACTom/TyControls/issues/237))
+- `--scrollbox-bars`：`TTyScrollBox` 可以不显示某个方向的滚动条。([#239](https://github.com/ACTom/TyControls/issues/239))
+- 页签的关闭按钮可以只在当前页签上显示（`--tab-close-show`），颜色、底色、圆角和大小都可以用令牌设置。([#223](https://github.com/ACTom/TyControls/issues/223))
+- 文件对话框的文件夹树和文件夹下拉框里有常用文件夹（桌面、文档、下载等）。([#245](https://github.com/ACTom/TyControls/issues/245))
+- 列表分组面板：分组和项目可以隐藏、禁用（`Visible`、`Enabled`）；项目可以是一条分隔线（`Kind = lgikSeparator`，颜色和粗细由 `TyListGroupSeparator` 设置）；面板有 `BeginUpdate`、`EndUpdate`。([#386](https://github.com/ACTom/TyControls/issues/386))
+- `TTyTreeView`、`TTyCascader`、`TTyValueListEditor` 有了 `BeginUpdate`、`EndUpdate`。([#387](https://github.com/ACTom/TyControls/issues/387))
+
+### 变更
+
+- 标题栏：右键弹出窗口菜单（还原、最小化、最大化、关闭），Alt+空格也能打开；自己设了 `PopupMenu` 的用自己的。可以在左侧显示图标（`ShowIcon`、`Icon`，默认不显示）。([#9](https://github.com/ACTom/TyControls/issues/9))
+- `TTyForm` 上不是窗体 `TitleBar` 的那个标题栏变成副标题栏：能拖动窗口、双击最大化，没有窗口按钮。原来只作装饰的第二个标题栏会失去按钮；要保持原样，把它的 `AutoSecondary` 设为 False。([#388](https://github.com/ACTom/TyControls/issues/388))
+- 页控件获得焦点时，焦点框画在当前页签上，不再整个页面描框；没有页签能显示焦点时才给页面外框描边。页面边框不再和页签带重叠，靠页签那边的角改成直角。([#389](https://github.com/ACTom/TyControls/issues/389)、[#324](https://github.com/ACTom/TyControls/issues/324))
+- About 对话框改成一页居中的样式：图标、名称、开发者、版本、说明，网址和发行说明、致谢、许可证分组列出，长文本在同一窗口里另起一页，有返回。新增 `AppIcon`、`Build`、`Developer`、`SupportURL`、`IssueURL`、`ReleaseNotes`、`Credits`、`LicenseText`，留空的不显示。设计器里从 `Version` 打开的 About 也换成了这个样式。([#332](https://github.com/ACTom/TyControls/issues/332)、[#333](https://github.com/ACTom/TyControls/issues/333)、[#337](https://github.com/ACTom/TyControls/issues/337)、[#377](https://github.com/ACTom/TyControls/issues/377)、[#378](https://github.com/ACTom/TyControls/issues/378)、[#379](https://github.com/ACTom/TyControls/issues/379))
+- 工具条：只显示图标、`AutoSize` 的工具按钮不再按隐藏的标题算宽度，会变窄。`ButtonHeight` 现在也决定按钮和分隔符的高度：设过比按钮高的 `ButtonHeight` 的工具条，按钮会撑满整行，没有设大小的图标会跟着变大；要按钮变高而图标不变，请设 `--toolbar-icon-size`。([#228](https://github.com/ACTom/TyControls/issues/228)、[#230](https://github.com/ACTom/TyControls/issues/230))
+- 不画标题的图标按钮（比如 `ShowCaptions = False` 的工具条），`Hint` 为空时用标题作提示。([#232](https://github.com/ACTom/TyControls/issues/232))
+- 对话框打开时焦点在第一个输入框上，Tab 先走完内容再到按钮。([#243](https://github.com/ACTom/TyControls/issues/243))
+- 打开对话框的后退、前进、向上按钮改成和对话框里其他标记一样粗细的细箭头。([#264](https://github.com/ACTom/TyControls/issues/264))
+- 文件夹树、文件夹下拉框和文件夹选择器里的驱动器显示成 `C:`，和文档一致。([#250](https://github.com/ACTom/TyControls/issues/250))
+- 图像列表的 `GlyphColor` 默认值改成 `TyGlyphColorDefault`：留着原来黑色默认值的图像列表，图标字形用所在行的文字色画，深色主题下不再是黑的。([#210](https://github.com/ACTom/TyControls/issues/210))
+- 表格：底部固定行改成拖它的上边改高度，往上拖变高；右侧冻结列改成拖朝里的那条边，往外拖变宽。([#373](https://github.com/ACTom/TyControls/issues/373)、[#374](https://github.com/ACTom/TyControls/issues/374))
+- Windows 上关掉阴影（`window-shadow: false`）的 `TTyForm`，最大化再还原后 `Width`、`Height` 读到的是窗口减去边框，和拖动改大小之后一样。([#375](https://github.com/ACTom/TyControls/issues/375))
+
+### 修复
+
+- Lazarus 5.0：macOS 上包编译不过；控件一创建就不再跟随父控件的字体。([#205](https://github.com/ACTom/TyControls/issues/205)、[#207](https://github.com/ACTom/TyControls/issues/207))
+- 表格拖滚动条或拖列宽时报 Out of Memory。([#252](https://github.com/ACTom/TyControls/issues/252))
+- 表格的树形列：插入、删除、移动行后，折叠状态留在原来的行号上；排序把子节点和父节点分开；筛选把父节点藏掉、只剩子节点；部分滚出的单元格里展开符和树线画错位置。([#268](https://github.com/ACTom/TyControls/issues/268)、[#269](https://github.com/ACTom/TyControls/issues/269)、[#270](https://github.com/ACTom/TyControls/issues/270)、[#287](https://github.com/ACTom/TyControls/issues/287))
+- 表格分组：组标题被第一列小计截断；键只差大小写或在空键下的组会混在一起，取消分组后旧的组还在；光标移到折叠的组或节点里的行时，这一行仍是隐藏的；页脚合计漏掉折叠起来的行，计数还算上了组标题行。([#273](https://github.com/ACTom/TyControls/issues/273)、[#289](https://github.com/ACTom/TyControls/issues/289)、[#285](https://github.com/ACTom/TyControls/issues/285)、[#288](https://github.com/ACTom/TyControls/issues/288))
+- 表格分组：粘贴跨过组标题行或小计行时丢行；屏幕上最后一行是组行时，导出的 JSON 末尾多一个逗号；固定行里的组标题行和小计行画不出来。([#364](https://github.com/ACTom/TyControls/issues/364)、[#365](https://github.com/ACTom/TyControls/issues/365)、[#366](https://github.com/ACTom/TyControls/issues/366))
+- 表格里写成 ISO 8601 的日期列，在短日期格式不用“-”时不按日期排序。([#367](https://github.com/ACTom/TyControls/issues/367))
+- `OnDrawCell` 交给宿主的是单元格的可见部分，单元格部分滚出时画的内容被挤扁。([#267](https://github.com/ACTom/TyControls/issues/267))
+- 窗体里写的列标题不翻译。([#290](https://github.com/ACTom/TyControls/issues/290))
+- 在列表视图和树里按下已选中的行会把多选收成一项，拖动多选只带走一项。([#253](https://github.com/ACTom/TyControls/issues/253))
+- 一个控件里正在拖动（选文字、拖滑块、拖列宽）时，Action 更新禁用了另一个带主题的控件，拖动就被中断。([#265](https://github.com/ACTom/TyControls/issues/265))
+- 值列表编辑器、属性表：没有值的颜色行显示一个黑色色块。([#220](https://github.com/ACTom/TyControls/issues/220))
+- 把另一个状态栏的 `Panels` 赋给 `TTyStatusBar` 时抛异常。([#221](https://github.com/ACTom/TyControls/issues/221))
+- 工具条：`List` 关掉时，除非每个按钮都设了 `GlyphSize`，否则标题画不出来；图标叠在标题上方时，没有标题的工具图标比旁边的大得多；`TTyToolBarEx` 溢出箭头前的最后几个工具会被箭头盖住。([#229](https://github.com/ACTom/TyControls/issues/229)、[#238](https://github.com/ACTom/TyControls/issues/238)、[#233](https://github.com/ACTom/TyControls/issues/233))
+- `TTyTrackBar` 的槽、滑块、刻度和数值画在焦点框上，`padding` 不起作用。([#236](https://github.com/ACTom/TyControls/issues/236))
+- 可编辑的组合框：编辑框和下拉箭头之间又露出一截项目文字的结尾。([#244](https://github.com/ACTom/TyControls/issues/244))
+- 可编辑的组合框（字体、字号、图像、颜色组合框等）和 `TTyComboEdit` 在下拉箭头前多留了一份内距，窄的字段一个字也显示不出来。([#369](https://github.com/ACTom/TyControls/issues/369))
+- 滚动过的编辑框在左内距和边框上画出一条文字。([#338](https://github.com/ACTom/TyControls/issues/338))
+- 现代密度下，对话框的标签、视图框和数字框比里面的内容窄，内容被截掉。([#248](https://github.com/ACTom/TyControls/issues/248))
+- 文件列表的列标题和文件类型名没有翻译；文件对话框和过滤组合框的过滤说明没有翻译。([#249](https://github.com/ACTom/TyControls/issues/249)、[#340](https://github.com/ACTom/TyControls/issues/340))
+- 文件夹下拉框在驱动器根目录下把驱动器列了两次。([#247](https://github.com/ACTom/TyControls/issues/247))
+- 文件夹选择器的展开箭头不算隐藏文件夹：只含隐藏文件夹的文件夹没有箭头。([#341](https://github.com/ACTom/TyControls/issues/341))
+- 自动换行可能让中日韩的右标点出现在行首（多行文本框、标签、HTML 标签）；标签里比一行还宽的单词被截掉，不折行。([#339](https://github.com/ACTom/TyControls/issues/339)、[#376](https://github.com/ACTom/TyControls/issues/376))
+- 按钮在 125% 和 175% 缩放下，按首选宽度摆放时标题被截掉。([#331](https://github.com/ACTom/TyControls/issues/331))
+- classic 皮肤里树的连线和 +/- 框是透明的。([#362](https://github.com/ACTom/TyControls/issues/362))
+- 带主题的容器上的普通 LCL 控件画成 `clBtnFace` 灰底；现在运行时带主题的容器的 `Color` 就是它的主题底色。([#209](https://github.com/ACTom/TyControls/issues/209))
+- 点打开 `TTyPopover` 的那个控件关不掉弹出框。([#213](https://github.com/ACTom/TyControls/issues/213))
+- `TTyPopover`：关闭时内容带着弹出框里的位置在原窗体上闪一下，原窗体跳动；弹出期间内容原来的父控件被释放后，关闭时崩溃。功能区折叠后弹出的页面也有这两个问题。([#380](https://github.com/ACTom/TyControls/issues/380)、[#381](https://github.com/ACTom/TyControls/issues/381))
+- 功能区页放不下的分组有两个或更多时，“更多”弹窗只显示最后一个。([#382](https://github.com/ACTom/TyControls/issues/382))
+- 步骤条完成时的对勾和出错时的叉画满了整个圆圈。([#371](https://github.com/ACTom/TyControls/issues/371))
+- 分段控件比它想要的高度矮几像素时（比如 Modern 密度下固定了 `Height`），标签的下半截被裁掉。([#384](https://github.com/ACTom/TyControls/issues/384))
+- 表格、列表视图、树视图按列宽铺满时，在 125%、150% 缩放下多出滚动条，表格还可能来回重排不停（“InvalidatePreferredSize loop detected”）。([#372](https://github.com/ACTom/TyControls/issues/372))
+- 表格：被底部固定行盖住的那些行，分隔线仍能拖。([#373](https://github.com/ACTom/TyControls/issues/373))
+- 图像列表换了所有者后，释放用它的页签控件、页控件、功能区或树视图，之后再改这个图像列表会卡死或崩溃。([#318](https://github.com/ACTom/TyControls/issues/318))
+- `TTySizeBox` 能改不能改大小的窗体（`Resizable = False`、最大化、固定边框）。([#315](https://github.com/ACTom/TyControls/issues/315))
+- 标题栏挪到另一个窗体后，点关闭仍会关掉原来的窗体。([#328](https://github.com/ACTom/TyControls/issues/328))
+- Windows：代码里最大化关掉阴影的 `TTyForm` 会伸到任务栏下面；设了最大尺寸的窗体最大化后，客户区比窗口还大；关掉阴影的窗体最大化再还原后大 14 px；以最大化状态显示的窗体还原后尺寸不对；最大化的窗口超出工作区的右边和下边，挡住旁边的显示器。([#326](https://github.com/ACTom/TyControls/issues/326)、[#327](https://github.com/ACTom/TyControls/issues/327)、[#375](https://github.com/ACTom/TyControls/issues/375))
+- 列表分组面板自己的 `StyleOverride` 里写 `--listgroup-item-indent`、`--listgroup-item-inset` 不起作用。([#386](https://github.com/ACTom/TyControls/issues/386))
+- macOS：之后对 `TTyMenuBar` 菜单的增删和更换，系统菜单栏上看不到；`TTyPopover` 圆角外和箭头两旁填着窗口底色，不透明。([#391](https://github.com/ACTom/TyControls/issues/391)、[#392](https://github.com/ACTom/TyControls/issues/392))
+- 焦点在页签和页面里的控件之间直接移动时，页签条的焦点框不跟着走。([#393](https://github.com/ACTom/TyControls/issues/393))
+
+### 性能
+
+- 循环往图标列表里加图标，不再每加一个就重画整个列表。([#202](https://github.com/ACTom/TyControls/issues/202))
+- 表格滚动和重画恢复 3.0.4 之前的速度（3.0.4 每帧慢了约 5 ms）。([#203](https://github.com/ACTom/TyControls/issues/203))
+- 树和表格不再为每个展开符、勾选标记和排序标记重新查一次主题。([#204](https://github.com/ACTom/TyControls/issues/204))
+- 控件自己的 `StyleOverride` 不再每读一个令牌就重新解析一次；表格每画一次要解析上百次。([#224](https://github.com/ACTom/TyControls/issues/224)、[#225](https://github.com/ACTom/TyControls/issues/225))
+- 表格的树形列判断哪些行被折叠起来，不再随行数平方增长；分组小计不再每次重画都重算。([#271](https://github.com/ACTom/TyControls/issues/271)、[#272](https://github.com/ACTom/TyControls/issues/272))
+- 鼠标在表格上移动时只重画悬停变化的部分，不再整个表格重画。([#390](https://github.com/ACTom/TyControls/issues/390))
+- 列表视图、树视图、复选列表、扩展组合框、穿梭框和级联选择器在 `BeginUpdate` 期间的改动，到 `EndUpdate` 时一次做完。([#387](https://github.com/ACTom/TyControls/issues/387))
+
 ## [3.0.4] — 2026-11-04
 
 3.0 的修复版。逐个核对了所有控件的属性和事件，修了不起作用的设置、崩溃和丢数据；边框和文字更清晰，表格的每个部分都能用主题设置。
