@@ -4502,7 +4502,7 @@ begin
   { #416: a caption that changed may move under stText / stBoth, a Data under stData / stBoth
     -- LCL's TTreeNode.SetText / SetData, and nothing else does: an icon, a check mark or a
     hint sorting the level again made a loop over a thousand items take seconds. }
-  if (AItem <> nil) and (AItem.FTextChanged or AItem.FDataChanged) then
+  if AItem <> nil then
   begin
     if SortTypeKeepsOrder and (AItem.Node <> nil)
       and ((AItem.FTextChanged and (FSortType in [stText, stBoth]))

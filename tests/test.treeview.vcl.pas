@@ -1830,6 +1830,8 @@ begin
   AssertTrue('a new Text sorts again', FCompares > 0);
   AssertEquals('and the item went to its place', 'zzz', FTree.Items[FTree.Items.Count - 1].Text);
   FCompares := 0;
+  FTree.Items[FTree.Items.Count - 1].StateIndex := 0;
+  AssertEquals('the new Text is heard once, not again at its next change', 0, FCompares);
   FTree.Items[0].Data := Pointer(5);
   AssertEquals('under stText a new Data is not the key', 0, FCompares);
   FTree.SortType := stData;
