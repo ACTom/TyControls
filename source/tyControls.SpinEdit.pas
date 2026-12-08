@@ -75,6 +75,8 @@ type
   private
     FSpin: TTySpinButtons;
     FMinValue, FMaxValue, FValue, FIncrement: Integer;
+    FLargeStep: Integer;   // #437
+    FWrap: Boolean;        // #437
     FOnValueChange: TNotifyEvent;
     FEditorEnabled: Boolean;
     FValueEmpty: Boolean;
@@ -176,6 +178,13 @@ type
     property MaxValue: Integer read FMaxValue write SetMaxValue default 0;
     property Value: Integer read FValue write SetValue default 0;
     property Increment: Integer read FIncrement write SetIncrement default 1;
+    { #437. What Page Up / Page Down step by; 0 (the default) leaves them alone. The number
+      box's LargeStep (Increment is its SmallStep). }
+    property LargeStep: Integer read FLargeStep write FLargeStep default 0;
+    { #437. A step from MaxValue goes to MinValue and from MinValue to MaxValue (a step that
+      would pass the end stops there first), as the number box's Wrap and TTyUpDown's. Needs a
+      range (MaxValue > MinValue). }
+    property Wrap: Boolean read FWrap write FWrap default False;
     { The other half of the pair LCL keeps ORTHOGONAL to ReadOnly (spin.pp:79, default
       True): False makes the TEXT non-typeable while the arrows keep stepping -- the
       standard way to force a value onto a legal grid (multiples of 5, even numbers)
@@ -256,6 +265,8 @@ type
     property MaxLength;
     property ValueEmpty;
     property TextHint;
+    property LargeStep;
+    property Wrap;
     property OnChange;
     property OnValueChange;
     property Align;
@@ -454,6 +465,8 @@ begin
   FMaxValue := 0;              // == MinValue, i.e. unbounded (LCL DefMaxValue)
   FValue := 0;
   FIncrement := 1;
+  FLargeStep := 0;
+  FWrap := False;
   FEditorEnabled := True;
   FValueEmpty := False;
   Width := 120;
@@ -533,11 +546,18 @@ begin
 end;
 
 procedure TTyCustomSpinEdit.StepValue(ADelta: Integer);
+var
+  cur, next: Integer;
 begin
   if ReadOnly then Exit;
   { #160: from what is typed, not from the value it has not committed yet -- value 5, type 40,
     Up gives 41. StrToValue falls back to Value when the text is not a number. }
-  Value := StrToValue(Text) + ADelta;
+  cur := StrToValue(Text);
+  next := GetLimitedValue(cur + ADelta);
+  { #437: a step that cannot move -- the value is at that end -- goes to the other end. }
+  if FWrap and (FMaxValue > FMinValue) and (ADelta <> 0) and (next = cur) then
+    if ADelta > 0 then next := FMinValue else next := FMaxValue;
+  Value := next;
   Modified := True;           // the arrows are the user editing, exactly like typing
 end;
 
@@ -727,6 +747,8 @@ begin
   case Key of
     VK_UP:   begin StepValue(FIncrement);  Key := 0; end;
     VK_DOWN: begin StepValue(-FIncrement); Key := 0; end;
+    VK_PRIOR: if FLargeStep <> 0 then begin StepValue(FLargeStep);  Key := 0; end;
+    VK_NEXT:  if FLargeStep <> 0 then begin StepValue(-FLargeStep); Key := 0; end;
     { #144: Esc goes on to the form's cancel button unless there is a typed value to put back. }
     VK_ESCAPE:
       if TextDiffersFromValue then

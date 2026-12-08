@@ -541,6 +541,8 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure EditingDone; override;
+    { #437: a step (arrows, Page Up / Down, the wheel) asks the dataset first, as typing does. }
+    procedure StepValue(ADelta: Double); override;
     function ExecuteAction(AAction: TBasicAction): Boolean; override;
     function UpdateAction(AAction: TBasicAction): Boolean; override;
     property Field: TField read GetField;
@@ -673,6 +675,8 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure EditingDone; override;
+    { #437: a step (arrows, Page Up / Down, the wheel) asks the dataset first, as typing does. }
+    procedure StepValue(ADelta: Double); override;
     function ExecuteAction(AAction: TBasicAction): Boolean; override;
     function UpdateAction(AAction: TBasicAction): Boolean; override;
     property Field: TField read GetField;
@@ -2086,6 +2090,12 @@ begin
   inherited EditingDone;
 end;
 
+procedure TTyCustomDBNumericEdit.StepValue(ADelta: Double);
+begin
+  if not TyDBEditAllowed(FDataLink, FInUserEdit) then Exit;
+  inherited StepValue(ADelta);
+end;
+
 function TTyCustomDBNumericEdit.ExecuteAction(AAction: TBasicAction): Boolean;
 begin
   Result := inherited ExecuteAction(AAction)
@@ -2341,6 +2351,12 @@ begin
   if (FDataLink <> nil) and FDataLink.Editing then
     FDataLink.UpdateRecord;
   inherited EditingDone;
+end;
+
+procedure TTyCustomDBCurrencyEdit.StepValue(ADelta: Double);
+begin
+  if not TyDBEditAllowed(FDataLink, FInUserEdit) then Exit;
+  inherited StepValue(ADelta);
 end;
 
 function TTyCustomDBCurrencyEdit.ExecuteAction(AAction: TBasicAction): Boolean;
@@ -2803,7 +2819,7 @@ begin
         Key := 0;
         Exit;
       end;
-    VK_UP, VK_DOWN:
+    VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT:
       if not TyDBEditAllowed(FDataLink, FInUserEdit) then
       begin
         Key := 0;

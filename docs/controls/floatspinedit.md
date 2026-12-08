@@ -50,6 +50,9 @@ uses tyControls.FloatSpinEdit;
 |------|------|--------|------|
 | `Increment` | `Double` | `1` | 每步步进量（LCL `spin.pp:80`，同默认值、同 `stored` 规则——等于 1 时**不写进 `.lfm`**）。**刻意不像 `TTySpinEdit.Increment` 那样下限钳到 1**：小于 1 的步长正是小数微调框的意义所在。 |
 | `EditorEnabled` | `Boolean` | `True` | 只锁**键盘**，箭头 / 滚轮 / 按钮照常步进（LCL `spin.pp:79`）。详见第 7 节。 |
+| `LargeStep` | `Double` | `0` | Page Up / Page Down 每次加减多少，0 表示不响应。`Increment` 就是数值框的 `SmallStep`，所以本控件发布的是 `Increment`，不另外发布 `SmallStep` |
+| `Wrap` | `Boolean` | `False` | 到头后绕回：在 `MaxValue` 再往上回到 `MinValue`，反之亦然。一步会越过端点时先停在端点。要有范围才起作用 |
+| `AcceptExpressions` / `DisplayFormat` / `EmptyAllowed` / `OnInvalidExpression` | | | 算式输入、失焦显示格式和空值，和 [TTyNumericEdit](numericedit.md) 的同名属性一样 |
 | `UseThousands` | `Boolean` | **`False`**（重声明，父类是 `True`）| LCL 的小数微调框**不做千分位分组**——它的 `ValueToStr` 就是一句 `FloatToStrF(..., ffFixed, 20, DecimalPlaces)`（`include/spinedit.inc:237`）。父类 `TTyCustomNumericEdit` 默认分组，因为它是通用金额 / 数量框。 |
 
 ### 继承自 [`TTyCustomNumericEdit`](numericedit.md)
@@ -88,6 +91,7 @@ function TyFloatSpinGlyphBox(const AHalf: TRect): TRect;
 |------|------|
 | 数字 / `-` / 小数点 | 插入（继承 `TTyCustomNumericEdit` 的输入过滤；小数点仅当 `Decimals > 0`）|
 | `↑` / `↓` | `Value ± Increment`。**先跑 `inherited`（也就是应用的 `OnKeyDown`）**，处理程序把 `Key` 置 0 表示自己消费掉了，这时**不**步进 |
+| `Page Up` / `Page Down` | `Value ± LargeStep`(为 0 时不响应) |
 | 鼠标移到按钮上 | 光标变成普通箭头（文字区仍是 I 形）；指针下那一半显示悬停底色（`ReadOnly` 时不显示） |
 | 按下上 / 下按钮 | `Value ± Increment`，并把焦点交给字段；按住约 400 ms 后每 100 ms 再走一步，松开或移出控件即停；按住期间显示按下底色 |
 | 鼠标滚轮 | `Value ± Increment`；应用的 `OnMouseWheel` 先跑，它消费了就不再步进 |

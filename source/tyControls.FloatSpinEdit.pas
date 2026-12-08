@@ -41,9 +41,9 @@ type
   TTyCustomFloatSpinEdit = class(TTyCustomNumericEdit)
   private
     FSpin: TTySpinButtons;
-    FIncrement: Double;
     FEditorEnabled: Boolean;
     function IncrementStored: Boolean;
+    function GetIncrement: Double;
     procedure SetIncrement(const AValue: Double);
     procedure SetEditorEnabled(const AValue: Boolean);
     { True for the keystrokes that would MUTATE the text. Used only while EditorEnabled is
@@ -71,6 +71,8 @@ type
     function TeIsReadOnly: Boolean; override;
   protected
     procedure UTF8KeyPress(var UTF8Key: TUTF8Char); override;
+    { EditorEnabled's gate; the arrows (and Page Up / Down, LargeStep) step in
+      TTyCustomNumericEdit.KeyDown. }
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     { The arrow cursor and the hover / pressed state over the buttons, and the release that
@@ -78,17 +80,13 @@ type
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseLeave; override;
-    function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
-      MousePos: TPoint): Boolean; override;
+    { True: the wheel steps the value under the pointer, focused or not, as LCL's spin edit
+      (TTyCustomNumericEdit.DoMouseWheel steps; read-only leaves the notch to the parent). }
+    function WheelSteps: Boolean; override;
     property SpinButtons: TTySpinButtons read FSpin;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    { Move the value by ADelta, the way the USER moves it: blocked by ReadOnly, and it marks
-      the field Modified because the arrows are the user editing, exactly like typing. (The
-      integer sibling's StepValue keeps the same two rules.) Every button, arrow key and wheel
-      notch goes through here, so a descendant can re-point all of them at once. }
-    procedure StepValue(ADelta: Double); virtual;
     { The two clickable halves, in client pixels — the same rects the paint uses, so a test can
       assert where a click has to land without reading pixels. The column is the trailing zone's
       width and the field's FULL height, split in two: exactly TTySpinEdit's buttons. Empty when
@@ -103,8 +101,11 @@ type
       re-derived from the displayed text on every write, so with Decimals = 2 an Increment of
       0.001 rounds back to where it started and the buttons look dead. That is LCL's behaviour
       too once a handle exists (its widgetset GetValue re-parses the edit text); the fix is to
-      raise Decimals, not to nudge the step. }
-    property Increment: Double read FIncrement write SetIncrement stored IncrementStored;
+      raise Decimals, not to nudge the step.
+
+      #437: it is the number box's SmallStep (arrows, wheel, buttons) under LCL's name; Page Up
+      / Page Down step by LargeStep. StepValue (TTyCustomNumericEdit) moves the value. }
+    property Increment: Double read GetIncrement write SetIncrement stored IncrementStored;
     { LCL's other half of the ReadOnly pair (spin.pp:79, default True), kept orthogonal to it
       exactly as the integer sibling keeps it: ReadOnly locks the VALUE (typing and stepping
       both), EditorEnabled = False locks only the KEYBOARD and leaves the arrows, the wheel and
@@ -204,6 +205,12 @@ type
     property MaxValue;
     property Increment;
     property EditorEnabled;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property Wrap;
+    property OnInvalidExpression;
   end;
 
 implementation
@@ -224,7 +231,7 @@ begin
     control is being built or torn down (a paint, a mouse-leave) finds it there. }
   FSpin := TTySpinButtons.Create(Self, @SpinStep);
   inherited Create(AOwner);
-  FIncrement := 1;          // LCL DefIncrement (spin.pp:35)
+  SmallStep := 1;           // Increment: LCL DefIncrement (spin.pp:35)
   FEditorEnabled := True;   // LCL spin.pp:79
   { Through the setter, because the field is private to TTyCustomNumericEdit — and the setter also
     re-derives the display, so the initial text is the ungrouped form from the first paint. }
@@ -240,13 +247,18 @@ end;
 
 function TTyCustomFloatSpinEdit.IncrementStored: Boolean;
 begin
-  Result := not SameValue(FIncrement, Double(1));
+  Result := not SameValue(SmallStep, Double(1));
+end;
+
+function TTyCustomFloatSpinEdit.GetIncrement: Double;
+begin
+  Result := SmallStep;
 end;
 
 procedure TTyCustomFloatSpinEdit.SetIncrement(const AValue: Double);
 begin
-  if FIncrement = AValue then Exit;
-  FIncrement := AValue;
+  if SmallStep = AValue then Exit;
+  SmallStep := AValue;
   { Nothing visual depends on the step, so there is nothing to repaint: LCL's SetIncrement
     only pushes the number at the widget (include/spinedit.inc:101-106). }
 end;
@@ -337,7 +349,7 @@ end;
 
 procedure TTyCustomFloatSpinEdit.SpinStep(ADir: Integer);
 begin
-  StepValue(ADir * FIncrement);   // StepValue itself refuses while ReadOnly
+  StepValue(ADir * SmallStep);   // StepValue itself refuses while ReadOnly
 end;
 
 function TTyCustomFloatSpinEdit.SpinHitAt(X, Y: Integer): Integer;
@@ -351,19 +363,6 @@ begin
     Result := -1
   else
     Result := 0;
-end;
-
-procedure TTyCustomFloatSpinEdit.StepValue(ADelta: Double);
-begin
-  { ReadOnly locks the value entirely — the arrows included. LCL agrees at the widgetset
-    (win32wsspin.pp guards its UDN_DELTAPOS branch with the same flag), and so does the
-    integer sibling. }
-  if ReadOnly then Exit;
-  Value := Value + ADelta;
-  { The arrows are the user editing, exactly like typing — and the Value write above went
-    through the published Text setter, whose contract is to CLEAR Modified. Restoring it here
-    is what keeps an enable-Save handler correct after a click on the up button. }
-  Modified := True;
 end;
 
 function TTyCustomFloatSpinEdit.TeIsReadOnly: Boolean;
@@ -400,21 +399,10 @@ begin
     Key := 0;
     Exit;
   end;
-  { inherited FIRST, and the arrows are read out of Key AFTERWARDS. The application's OnKeyDown
-    is raised from inside it, so a handler that consumed the key by zeroing Key matches nothing
-    below and no step happens — and a handler that REMAPS the key (Up -> Down) is obeyed, because
-    what is tested is the key the handler left behind rather than a copy taken before it ran. The
-    integer sibling steps BEFORE inherited and can be neither vetoed nor remapped; that is the
-    weaker of the two spellings.
-
-    An earlier version also carried an `if Key <> Was then Exit` guard here. It was dead against
-    a veto — the case below already tests the post-handler value — and actively wrong against a
-    remap, and the mutation run is what said so: deleting it changed no test result. }
+  { The arrows step in TTyCustomNumericEdit.KeyDown (#437), which reads them out of Key AFTER
+    the application's OnKeyDown has run: a handler that zeroes Key vetoes the step and one that
+    REMAPS it (Up -> Down) is obeyed. }
   inherited KeyDown(Key, Shift);
-  case Key of
-    VK_UP:   begin StepValue(FIncrement);  Key := 0; end;
-    VK_DOWN: begin StepValue(-FIncrement); Key := 0; end;
-  end;
 end;
 
 procedure TTyCustomFloatSpinEdit.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -457,19 +445,8 @@ begin
   FSpin.MouseLeave;
 end;
 
-function TTyCustomFloatSpinEdit.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
-  MousePos: TPoint): Boolean;
+function TTyCustomFloatSpinEdit.WheelSteps: Boolean;
 begin
-  if not IsEnabled then Exit(False);
-  // The application's OnMouseWheel runs first; if it consumed the notch, stop.
-  if inherited DoMouseWheel(Shift, WheelDelta, MousePos) then Exit(True);
-  { Read-only: report the notch UNHANDLED so an enclosing scroll box still gets it. Returning
-    True here would swallow the wheel over a field that cannot use it. }
-  if ReadOnly then Exit(False);
-  if WheelDelta > 0 then
-    StepValue(FIncrement)
-  else
-    StepValue(-FIncrement);
   Result := True;
 end;
 
