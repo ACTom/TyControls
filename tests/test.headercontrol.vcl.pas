@@ -19,7 +19,7 @@ unit test.headercontrol.vcl;
 interface
 
 uses
-  Classes, SysUtils, Types, Graphics, Forms, Controls, LCLType, ImgList, fpcunit, testregistry,
+  Classes, SysUtils, Types, TypInfo, Graphics, Forms, Controls, LCLType, ImgList, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Controller, tyControls.Base, tyControls.ImageCollection, tyControls.HeaderControl;
 
@@ -1406,6 +1406,10 @@ begin
   AssertEquals('an index without a name streams', 4, h2.Sections[2].ImageIndex);
   AssertEquals('the untouched section', 'WW', h2.Sections[0].Text);
   AssertEquals('its width', 100, h2.Sections[0].Width);
+  { The reader adds items with TCollection.Add, so the constructor is what numbers them. }
+  AssertEquals('read back, OriginalIndex = Index (0)', 0, h2.Sections[0].OriginalIndex);
+  AssertEquals('read back, OriginalIndex = Index (2)', 2, h2.Sections[2].OriginalIndex);
+  AssertEquals('Sections.Add numbers the new one too', 3, h2.Sections.Add.OriginalIndex);
 end;
 
 procedure THeaderSectionsTest.DefaultsAreNotWritten;
@@ -1470,8 +1474,12 @@ begin
     list.Names.Text := 'a' + LineEnding + 'b';
     FHdr.Sections[0].ImageIndex := 1;   // as a form file does: before its Images is fixed up
     AssertEquals('no list yet: no name', '', FHdr.Sections[0].ImageName);
+    AssertTrue('an index alone is what gets written', IsStoredProp(FHdr.Sections[0], 'ImageIndex'));
     FHdr.Images := list;
     AssertEquals('the list arrives: the name at that index is kept', 'b', FHdr.Sections[0].ImageName);
+    AssertEquals('and the index is its view', 1, FHdr.Sections[0].ImageIndex);
+    AssertFalse('a named icon writes its name, not the index a reorder would make stale',
+      IsStoredProp(FHdr.Sections[0], 'ImageIndex'));
     FHdr.Images := nil;
   finally
     list.Free;
