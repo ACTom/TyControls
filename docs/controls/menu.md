@@ -107,6 +107,9 @@ VCL 的 `TMenuItem` 有两样 LCL 的 `TMenuItem` 没有的东西：`Break`（�
 |------|------|--------|------|
 | `Break` | `TTyMenuBreak` | `mbNone` | 和 VCL 的取值一样。`mbBreak`：从这一项起另起一栏；`mbBarBreak`：另起一栏，两栏之间画一条竖线。放在菜单栏的**顶层项**上不起作用（VCL 在那里是让菜单栏换行）。 |
 | `AutoHotkeys` | `TTyMenuItemAutoFlag` | `maParent` | 这一项的**子菜单**要不要自动配访问键：`maAutomatic` 要，`maManual` 不要，`maParent` 看上一级，一直问到菜单本身的 `AutoHotkeys`。 |
+| `Version` | `string`（只读） | `TyVersion` | 和本库其他组件一样的只读库版本号，不写进 `.lfm`。 |
+
+标题栏窗口菜单用的 `TTyGlyphMenuItem`（代码里创建的、带矢量字形的菜单项）也是 `TTyMenuItem` 的后代，这两个属性它也有。
 
 **分栏是什么样子：**
 
