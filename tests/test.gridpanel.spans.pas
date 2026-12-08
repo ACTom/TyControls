@@ -195,6 +195,9 @@ begin
     2, 2, c, r));
   AssertEquals('column of the first free slot', 0, c);
   AssertEquals('row of the first free slot', 1, r);
+  AssertTrue('again', TyGridNextFreeSlot(Cells([0, 0, 1, 1]), 2, 2, c, r));
+  AssertEquals('across the row first', 1, c);
+  AssertEquals('then down', 0, r);
 end;
 
 procedure TTyGridSpanMathTest.TestNextFreeSlotSkipsACoveredSlot;
@@ -412,8 +415,8 @@ procedure TTyGridSpanPanelTest.TestAutoColumnTakesTheWidestCell;
 var g: TTyGridPanel;
 begin
   g := MakeGrid(2, 2, 300, 100);
-  Child(TTyGridCell(g.Cells[0, 0]), 60, 20);
-  Child(TTyGridCell(g.Cells[0, 1]), 90, 20);
+  Child(TTyGridCell(g.Cells[0, 0]), 90, 20);   // the widest first: the largest wins, not the last
+  Child(TTyGridCell(g.Cells[0, 1]), 60, 20);
   g.ColumnSizes := 'auto, *';
   AssertEquals('the widest cell of the column', 90, TTyGridCell(g.Cells[0, 0]).Width);
   AssertEquals('both rows alike', 90, TTyGridCell(g.Cells[0, 1]).Width);

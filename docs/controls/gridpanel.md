@@ -8,6 +8,8 @@
 
 典型用途:表单的「标签 + 输入框」两列布局、仪表盘卡片网格、按钮阵列——无需为每个子控件手算坐标,改变面板尺寸时各列 / 行按 `ColumnSizes` / `RowSizes` 的**轨道尺寸策略**自动重分配。
 
+4.0 起(#472)格子可以**跨列跨行**(`ColSpan` / `RowSpan`),轨道可以写 `auto` **按内容定长**,不带 `Col` / `Row` 的新格子会自动落到**下一个空位**——对应 VCL `TGridPanel` 的 `ColumnSpan` / `RowSpan`、`ssAuto` 和「加控件自动加行」。
+
 > **与旧版的区别(破坏性):** 早期 `TTyGridPanel` 是「代码优先」的:靠 `SetCell(control, col, row)` / `SetColumnStyle` 把任意子控件指派到虚拟单元格,分配存在未发布的数组里、`.lfm` 存不下。**这些 API 已删除。** 新模型用真正的 `TTyGridCell` 子容器 + `.lfm` 表达布局。迁移见 [§8 代码示例](#8-代码示例)。
 
 ---
@@ -71,9 +73,12 @@ uses tyControls.GridPanel, tyControls.GridCell;
 | `100` | `tgtAbsolute` | 固定逻辑像素数(`< 0` 夹为 0) |
 | `30%` | `tgtPercent` | 占**原始可用长度**的百分比 `0..100` |
 | `*` / `2*` | `tgtStar` | **份数**(`Value`,下限 1):按权重分配剩余空间。`*` = 1 份,`2*` = 两倍于 `*` |
+| `auto` | `tgtAuto` | **按内容定长**:取这条轨道上**只占这一条轨道**的格子里内容要的最大宽(高),见下 |
 
 - **空字符串** = `ColumnCount`(或 `RowCount`)条**全 star 等分**轨道——这就是「设 N×M 显 N×M 等分格」的默认。
-- 例:`ColumnSizes = '2*, *'` → 第一列是第二列的两倍宽;`RowSizes = '100, *, 30%'` → 固定 / star / 百分比混用。
+- 例:`ColumnSizes = '2*, *'` → 第一列是第二列的两倍宽;`RowSizes = '100, *, 30%'` → 固定 / star / 百分比混用;`ColumnSizes = 'auto, *'` → 第一列和里面的标签一样宽,第二列占剩下的。
+
+**`auto` 轨道怎么量(4.0)。** 量的是格子的**首选尺寸**,也就是 LCL 自己算的「内容要多大」:格子里对齐的子控件按它们的首选尺寸(自动尺寸的标签、按钮就是文字的大小),没对齐的子控件按它们的位置和大小,再加上格子的 `Padding`。空格子是 0;格子的 `Constraints` 可以给下限或上限。**跨了几条轨道的格子不参与**——它拿的是那几条轨道加起来的长度,和 VCL `TGridPanel` 把跨列的控件排除在 `ssAuto` 之外一样。被跨格盖住的格子也不参与。格子里的内容变了(标签换了文字、控件改了大小),这条轨道马上跟着变。
 
 轨道记录类型:
 
@@ -91,6 +96,8 @@ type
 1. `tgtAbsolute` 轨道先各取自身像素;
 2. `tgtPercent` 轨道取「百分比 × 可用长度」(可用长度 = 轴长 − 轨间空隙,**不**因绝对轨道而减小);
 3. 剩余空间(可用 − 绝对 − 百分比,下限 0)在 `tgtStar` 轨道间**按权重比例**分配,**最后一个** star 轨道吸收整数除法的余数(保证总和精确)。
+
+`tgtAuto` 轨道量好以后和绝对轨道一样在第 1 步取自己的长度(量出来的已经是设备像素,不再按 DPI 缩放)。
 
 **超额分配**(绝对 + 百分比之和超过可用长度)永不产生负轨道,星轨道池夹到 0。
 
@@ -115,7 +122,10 @@ type
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `Padding` | `Integer` | `0` | 该格**内容四周内缩**的逻辑像素(逐格可单独设,DPI 缩放)。`alClient` 子控件拿到的是「格矩形 − Padding」。 |
-| `Col` / `Row` | `Integer` | (网格设) | 该格在网格里的坐标;published 以便**流式化加载时**格子知道自己该落哪。运行时改了,格子立刻移过去。 |
+| `Col` / `Row` | `Integer` | (网格设) | 该格在网格里的坐标;published 以便**流式化加载时**格子知道自己该落哪。运行时改了,格子立刻移过去。没有设(`-1`)的格子放进网格时自动落到下一个空位(4.0,见 §5)。 |
+| `ColSpan` / `RowSpan` | `Integer` | `1` | 该格从自己的位置往右 / 往下**占几列 / 几行**(4.0)。小于 1 当 1;超出网格的部分截到最后一条轨道。被它盖住的格子见 §5。 |
+
+**只读:** `Covered: Boolean`——该格的位置正被别的格子跨格盖住(4.0)。
 
 > **两级间距:** 网格的 `Spacing` = 格**间**距;格子的 `Padding` = 格**内**缩。
 
@@ -133,7 +143,17 @@ type
 - **设计期格线:** `csDesigning` 下 `Paint` 画虚线列 / 行格线,使 N×M 格子在 IDE 里可见。
 - **约束到格:** 格内子控件设 `Align = alClient` 即被 LCL 约束在该格(父容器就是格子),不会溢出到别的格。
 
-> **非目标:** 不支持跨格 / 合并单元格(colspan/rowspan)——每格恒为 1×1。需要不等宽行用 `ColumnSizes` 表达,或嵌套一层网格。
+### 5.1 跨格(4.0)
+
+格子的 `ColSpan` / `RowSpan` 大于 1 时,它占住右边 / 下面的几格。**被盖住的格子**(`Covered = True`)网格不给它地方——大小为 0,放在自己的位置上——但它**留着**,里面的控件也留着;把跨度改小,它和它的内容就回来了。设计器里删掉被盖住的空格子也可以,跨度改小时空出来的位置会补上新格子;`ColumnCount` / `RowCount` 补格子时不会往被盖住的位置放。
+
+**跨格重叠时谁说了算**:按**阅读顺序**(从上一行到下一行,每行从左到右)排格子,先排到的格子先占位置。一个格子自己的位置已经被前面的跨格占了,它就是被盖住的;没被盖住的格子,跨度遇到前面的格子占着的位置就停下(先横向,再纵向),跨不过去。两个格子的 `Col` / `Row` 完全相同时互不遮盖,叠在同一个位置(和以前一样)。
+
+### 5.2 自动落位(4.0)
+
+格子放进网格时如果没有 `Col` / `Row`(都是默认的 `-1`),它自动落到**下一个空位**:按阅读顺序第一个既没有格子、也没有被跨格盖住的位置。**网格满了就加一行**,新格子占这一行的第一个位置,这一行其余位置照常补上格子——和 VCL `TGridPanel` 默认的「加控件自动加行」一样。从窗体文件读进来的格子没有 `Col` / `Row` 时(手写的 `.lfm`),按读入的顺序依次落位;在设计器里粘贴的格子,位置已经有格子时也挪到下一个空位。
+
+> 用代码建格子时,**先设 `Col` / `Row`,再设 `Parent`**。先设 `Parent` 的话,格子在那一刻已经自动落位了(网格满时会多出一行),之后再改 `Col` / `Row` 只是把它挪过去。
 
 ---
 
@@ -145,7 +165,9 @@ type
 |------|------|------|
 | `TyParseGridTracks` | `(const ASpec: string; ADefaultCount: Integer): TTyGridTracks` | 把 `ColumnSizes` / `RowSizes` 字符串解析成轨道:`N*`/`*` = star(份数,默认 1)、`N%` = 百分比、`N` = 绝对;空串 → `ADefaultCount` 条全 star。 |
 | `TyGridTrackSizes` | `(ATotal, ASpacing: Integer; const ATracks: TTyGridTracks): TTyGridIntArray` | 把一条轴解算为像素长度:先绝对、再百分比(取原始可用长度)、最后 star **按权重**分配剩余(末位吸收余数)。永不为负;超额夹取;空列表返回空数组。 |
-| `TyGridCellRect` | `(const AColX, AColW, ARowY, ARowH: TTyGridIntArray; ACol, ARow, AColSpan, ARowSpan: Integer): TRect` | 给定各列左起点 / 宽、各行上起点 / 高,返回 (col,row) 单元格矩形(网格内部以跨度 1 调用)。越界返回空矩形。 |
+| `TyGridCellRect` | `(const AColX, AColW, ARowY, ARowH: TTyGridIntArray; ACol, ARow, AColSpan, ARowSpan: Integer): TRect` | 给定各列左起点 / 宽、各行上起点 / 高,返回从 (col,row) 起跨 `AColSpan` × `ARowSpan` 的矩形。越界返回空矩形。 |
+| `TyGridResolveSpans` | `(const ACells: TTyGridSpanCells; AColCount, ARowCount: Integer): TTyGridPlacements` | 4.0。按 §5.1 的规则算出每个格子实际的跨度,或者它被盖住了。 |
+| `TyGridNextFreeSlot` | `(const ACells: TTyGridSpanCells; AColCount, ARowCount: Integer; out ACol, ARow: Integer): Boolean` | 4.0。阅读顺序的第一个空位;网格满了返回 `False`。 |
 | `TyGridTrackOrigins` | `(const ALengths: TTyGridIntArray; ASpacing: Integer): TTyGridIntArray` | 由「长度数组 + 空隙」求各轨道起点:`origin[0]=0`,`origin[i]=origin[i-1]+length[i-1]+spacing`。 |
 
 ```pascal
@@ -226,8 +248,8 @@ Ed.Align := alClient;                          // 约束在该格内
 3. **`Spacing`(格间) vs 每格 `Padding`(格内)** 各司其职。
 4. **加载不翻倍:** 构造播种的临时格子在有流式格子时于 `Loaded` 丢弃(见 [§5](#5-单元格模型与设计器集成))。
 5. **权重 star:** `2*` 是 `*` 的两倍份额;末位 star 吸收整除余数,总和精确。
-6. **缩小网格是破坏性的:** 减少 `ColumnCount` / `RowCount` 会释放越界格子及其内容。
-7. **不支持跨格。**
+6. **缩小网格是破坏性的:** 减少 `ColumnCount` / `RowCount` 会释放越界格子,里面的控件移到最近的格子(那个位置被跨格盖住时,移到盖住它的格子)。
+7. **跨格不删格子:** 被盖住的格子只是没有地方,跨度改小就回来(§5.1)。
 
 ---
 
