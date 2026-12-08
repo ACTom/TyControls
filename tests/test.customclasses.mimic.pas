@@ -12147,6 +12147,8 @@ type
     property OnValueChanging;
     property OnFilterRow;
     property OnGetRowColors;
+    property OnGetPickList;
+    property ItemProps;
   end;
 
   TGenVirtualImageList = class(TTyCustomVirtualImageList)

@@ -11,13 +11,14 @@ TTyValueListEditor 是**属性检查器级的名/值两列编辑器**:左列是*
 | `vekText` | 文本内联(可自由输入 / 选中 / 复制) |
 | `vekInteger` / `vekFloat` | 文本内联,但**限制只能输入数字**(整数:数字 + 首位负号;浮点:再允许一个 `.`) |
 | `vekBoolean` | `True` / `False` 下拉 |
-| `vekEnum` | `EnumValues`(每行一项)下拉 |
+| `vekEnum` | `EnumValues`(每行一项)下拉;下拉前问 `OnGetPickList`,可以现给选项。行的 `TextEditable` 为 `True` 时先打开文本框,既能直接输入,也能点尾部的下拉箭头(或按 `Alt+↓` / `F4`)从列表里选 |
 | `vekColor` | **色板下拉**(每项一个色块),最后一行"更多…"弹主题色对话框(`TySelectColor`);单元显示色块 |
 | `vekFont` | **只读**文本(可点/选/复制)+ 尾部"**…**"按钮——**只有点"…"** 才弹字体对话框(`TTyFontDialog`);若该行有子行(`Name`/`Size`/`Color` + 四个样式位 `Bold`/`Italic`/`Underline`/`StrikeOut`,或嵌套 `Style` 节点下的样式位),选好字体后**回写这些子行** |
-| `vekDialog` | **用户侧自定义**:**只读**文本 + 尾部"**…**"按钮——点"…"触发 `OnEditRow`,应用**自己决定弹什么**(库自带 `TySelectDirectory` / `TyShowAbout` / `TyMessageDlg` …)、是否写回 `ARow.Value`(如"关于"这类纯只读信息就不写回) |
+| `vekDialog` | **用户侧自定义**:**只读**文本 + 尾部"**…**"按钮——点"…"触发 `OnEditRow`,应用**自己决定弹什么**(库自带 `TySelectDirectory` / `TyShowAbout` / `TyMessageDlg` …)、是否写回 `ARow.Value`(如"关于"这类纯只读信息就不写回)。行的 `TextEditable` 为 `True` 时文本也能直接输入,"…"照样在 |
 | `vekReadOnly` | 不可编辑 |
 
-- **`vekFont`/`vekDialog` 的内联文本是只读的**:值由对话框决定,文本只供查看/复制,编辑一律走"…"(避免手输脏值,也让复合 Font 行与子行不脱节)。
+- **`vekFont`/`vekDialog` 的内联文本默认是只读的**:值由对话框决定,文本只供查看/复制,编辑一律走"…"(避免手输脏值,也让复合 Font 行与子行不脱节)。`vekDialog` 行设了 `TextEditable` 才能直接输入;`vekFont` 行始终只读。
+- **文本、数字行**(`vekText` / `vekInteger` / `vekFloat`)可以逐行设 `EditMask`(掩码语言同 [TTyMaskEdit](maskedit.md))和 `MaxLength`(最多几个字符,0 = 不限)。有掩码的行用掩码编辑框输入:必填位没填满时 Enter 不关编辑框,失焦或滚动关掉时不写入;打开后一个字没动就离开,不会把掩码的占位符(`___`)写进值里。
 - 用 `InvokeRowDialog(flat)` 可编程触发 `vekFont`/`vekDialog` 行的对话框(即"…"按钮所做的)。
 - **要做对象检查器、而对象不在本进程里**(或者不是 Pascal 对象):行按描述来建,改动经 `OnValueChanging` 交出去,完整做法见 §8。
 - **`vekDialog` 就是"用户侧自定义"入口**:一个 `OnEditRow` 事件覆盖全部 `vekDialog` 行,在处理器里按 `ARow.Key`(或行对象)分派到各自的动作——弹只读的关于框、选路径、跳消息框皆可。
@@ -94,6 +95,9 @@ uses tyControls.ValueListEditor;
 | `CommitFont: TFont` | 字体对话框选好的字体,只在 `OnValueChanging` 问字体行的那一刻有值,其余时候是 `nil`。带子行的字体行只在字体行上问一次(`AText` 是「名字, 字号 样式」的摘要),答应之后子行跟着改,不再逐个问。 |
 | `FilterText` | 只显示键里含这段文字的行(不分大小写,`''` 表示全部显示),见 §8.5。public,不发布。 |
 | `OnFilterRow(Sender, ARow, AFilter, var AMatch)` | `FilterText` 判断每一行时问:`AFilter` 是去掉首尾空格、转成小写的过滤文字,`AMatch` 进来时是控件自己的判断(`Key` 或 `DisplayKey` 里含这段文字;标题行自己不算命中),可以往任意一边改。 |
+| `Strings: TStrings` | **(VCL / LCL 同名)根行的 `键=值` 文本**,运行时可读可写:`Strings[i]` 就是第 i 根行,`Objects[i]` 是它的 `Data`;`Strings.Text := ...`、`Assign`、`LoadFromFile`、`SaveToFile`、`Add`、`Insert`、`Delete`、`Values[]` 都直接作用在行上。没有 `=` 的一行是只有键、没有值的行,写回去时仍然没有 `=`,所以一段文本读进来再读出去逐字节不变。这是把列表当数据整体读写的入口:写入只换行、加行,不触发 `OnValueChanging` / `OnValueChanged` / `OnKeyChanged`(和 `AddRow`、窗体文件一样)。不发布:设计期的行在 `Items` 里。 |
+| `ItemProps: TTyValueItemProps` | **按键名配置行怎么编辑,设计期可设**(VCL 的 `ItemProps` 只能运行时设)。每一项有 `KeyName`(不分大小写)、`EditorKind`、`PickList`(即 `EnumValues`)、`EditMask`、`MaxLength`、`ReadOnly`、`TextEditable`。读窗体、`AddRow` / `InsertRow`、改键名、经 `Strings` 写入,以及这一项本身改了的时候,把值复制到键名相同的根行上。行才是编辑时读的东西:之后用代码改行的字段照样生效;改名改成没有对应项的键,行保留原来的设置。没有项时不写进窗体文件。`ItemProps.Find(键名)` 按键名找项。 |
+| `OnGetPickList(Sender, ARow, AValues)` | **(VCL / LCL 同名)** 枚举行(`vekEnum`)的列表每次弹出前问:`AValues` 里已经放好该行的 `EnumValues`,可以补充、修改或整个换掉。选项要现查(数据库、文件)的行,`EnumValues` 留空、在这里填就行。和 LCL 一样只问枚举行;VCL 还会把普通文本行变成下拉,这里不会。 |
 | `OnGetRowColors(Sender, ARow, AColors)` | 颜色行的下拉列表弹出前问:`AColors` 里已经放好控件自带的 16 种基本颜色(名字在 `AColors[i]`,颜色在 `Objects[i]`),可以增删,也可以整个换掉,见 §8.7。处理程序返回之后,行里现在的颜色如果不在列表里会补上,最后加「更多…」。 |
 | `BeginUpdate` / `EndUpdate` | 成批建行:两者之间 `AddRow`、`InsertRowAt`、`UpdateRows`、`SetExpanded`、`RestoreExpanded` 都不重建显示列表,到最后一个 `EndUpdate` 才重建一次。可以嵌套。删行(`Clear`、`DeleteRow`、改 `RowCount`)仍然立刻重建,显示列表里不会留着已经释放的行。 |
 | `RowPath(ARow): string` | 行从根算起的路径:键用点连起来(`Font.Style.fsBold`);以 `[` 开头的键直接接在后面(`Items[0].Caption`);标题行不算进它下面那些行的路径(是 `Caption`,不是 `@Appearance.Caption`),它自己的路径是 `@` 加键(`@Appearance`)。和 [TTyPropertyGrid](propertygrid.md) 的行路径是同一种写法。 |
@@ -101,7 +105,7 @@ uses tyControls.ValueListEditor;
 | `DisplayRow(i)` / `DisplayIndexOf(ARow)` / `SelectedRow` | 显示位置和行对象互相换算:`ItemIndex`、`EditingRow`、`BeginEdit` 用的都是显示位置。没有显示位置的行(在收起的行里、`Hidden`、被过滤掉)得到 `-1`。`SelectedRow` 是当前选中的行。 |
 | `SaveExpanded(APaths)` / `RestoreExpanded(APaths)` | 按路径记住哪些行展开着,重建行之后恢复,见 §8.4。 |
 
-**`TTyValueRow`**:`Key`、`DisplayKey`、`Value`、`DisplayValue`、`EditorKind`、`EnumValues`、`ReadOnly`、`Bold`、`TextColor`、`ImageIndex`、`Expanded`、`Data`、`Heading`(标题行:键横跨整行、粗体、`TyValueListEditorGroup` 底色,没有分隔线和值,不能编辑,Enter 展开/收起)、`Hidden`(连同子行一起不显示,改完调 `UpdateRows`);`AddChild(k,v)` / `ChildCount` / `Child[i]` / `Parent` / `HasChildren` / `EffectiveKey` / `EffectiveValue`。
+**`TTyValueRow`**:`Key`、`DisplayKey`、`Value`、`DisplayValue`、`EditorKind`、`EnumValues`、`ReadOnly`、`EditMask`、`MaxLength`、`TextEditable`(见 §1)、`Bold`、`TextColor`、`ImageIndex`、`Expanded`、`Data`、`Heading`(标题行:键横跨整行、粗体、`TyValueListEditorGroup` 底色,没有分隔线和值,不能编辑,Enter 展开/收起)、`Hidden`(连同子行一起不显示,改完调 `UpdateRows`);`AddChild(k,v)` / `ChildCount` / `Child[i]` / `Parent` / `HasChildren` / `EffectiveKey` / `EffectiveValue`。
 
 ---
 
@@ -112,6 +116,7 @@ uses tyControls.ValueListEditor;
 - **点键列前的 chevron** → 展开/收起子行;选中行按 **Alt+→ / Alt+←** 也一样(和 Lazarus 的对象查看器一致)。**层级无上限**(如 `Font → Style → Bold`)。
 - **拖分隔条**(光标变 ↔)→ 调整键/值列宽。
 - 编辑中:**Enter** / 点别处 / 失焦 → 提交;**Esc** → 取消。`ReadOnly` 行 / 全局 `ReadOnly` 不可编辑。
+- `TextEditable` 的枚举行:**点值列**打开文本框;**点尾部下拉箭头 / Alt+↓ / F4** 弹出列表,选中一项即写入并结束编辑,不选就关掉列表则回到文本框接着输入。
 - `OnEditingDone`:一次编辑结束时触发(编辑框提交、下拉选好、对话框关掉),开始编辑、焦点交给内联编辑框时不触发,和 LCL 的表格一样。
 - **颜色 / 字体 / 自定义对话框全部用控件库自带的**(`TySelectColor` / `TTyFontDialog` / 你在 `OnEditRow` 里调 `TySelectDirectory` 等),不弹原生对话框。
 
@@ -149,7 +154,7 @@ VLE.OnValueChanged := @HandleChange;   // (Sender; ARow: TTyValueRow)
 
 - **`Values[]` 按键取用,`ValueFromIndex[]` 按行号:** 与 LCL / Delphi 的 `TValueListEditor` 一致。**从前 `Values[]` 是按行号的、按键的那个叫 `ValueOf[]`**,于是 `VLE.Values['Name'] := 'Bob'`(几乎每个移植过来的程序都有这一行)编译不过,报的还是一句指不到症结的 "Incompatible type for arg no. 1";而 `Values[0]` 在两个库上都能编译、含义却不同。两者**刻意不做成同名重载**——整数/字符串重载正是移植代码打错成员还照样编译的路子。
 - **写 `Values[]` 的两种结果:** 键存在 → 改值并触发 `OnValueChanged`;键不存在 → **追加一行**(与 LCL 的 `SetValue` 落到 `Strings.Add` 一致),这一路**不触发** `OnValueChanged`——它是新增,不是改动。查找不分大小写。
-- **窗体文件里存的是根行:** 每个根行存成一条 `键=值`,写在 `Items.Strings` 下;读回来时这些行变成真正的行(旧窗体文件里 `Items` 里的 `Name=Bob` 也一样)。继承来的 `Items` 只是视图的扁平键列表,对象查看器里不显示——加行请用 `AddRow` / `InsertRow` / `Values[]`。子行不存。
+- **窗体文件里存的是根行:** 每个根行存成一条 `键=值`(读进来时没有 `=` 的行,只要值还空着,写回去也没有 `=`),写在 `Items.Strings` 下;读回来时这些行变成真正的行(旧窗体文件里 `Items` 里的 `Name=Bob` 也一样)。继承来的 `Items` 只是视图的扁平键列表,对象查看器里不显示——加行请用 `AddRow` / `InsertRow` / `Values[]`。子行不存。
 - **`AddChild` 后要 `UpdateRows`:** 行对象是直接被你改的,控件观察不到;`AddRow` / `InsertRow` / `DeleteRow` / `SetExpanded` 会自己刷新,只有直接 `AddChild` 需要手动 `UpdateRows`。
 - **`DisplayKey`/`DisplayValue`:** 仅影响显示,不改实际 `Key`/`Value`(供 i18n / 格式化);值单元还可带 `ImageIndex`(图文)+ `Bold` / `TextColor`。
 - **内联编辑器是内部子控件:** `csNoDesignVisible`,不漏进设计器;`Enter`/失焦提交、`Esc` 取消,主题跟随 `Controller`;滚动会先提交并关闭。
@@ -437,6 +442,15 @@ end;
 | 值变了刷新显示 | `Refresh` | 直接写 `Row.Value`,再 `Invalidate` |
 
 这套做法有一份能跑的,在 `tests/test.rowinspector.pas`:`TFarObject` 是远端,`TFarInspector` 是宿主,整个单元没有用到 `TPersistent`。
+
+---
+
+## 和 VCL 的 TValueListEditor 不一样的地方
+
+- **列标题**(`TitleCaptions`、`DisplayOptions` 的 `doColumnTitles`)**没有**。这个控件建在 `TTyCustomListBox` 上,行从列表框内边距的顶端排起,控件自己没法在行的上面留出一条标题带;要做,得先在列表框里加一个"行区顶部再往下让多少"的钩子。
+- **`ItemProps`** 按键名配置、设计期可设;VCL 按行号或键名、只能运行时设。
+- **`OnGetPickList`** 只对枚举行问;VCL 对普通行也问,问到选项就把它变成下拉。
+- **可输入的下拉**要在行上设 `TextEditable`;VCL 的下拉行默认就能输入(`ItemProps.ReadOnly = False`)。
 
 ---
 
