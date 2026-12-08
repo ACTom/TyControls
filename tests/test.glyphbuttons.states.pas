@@ -49,6 +49,8 @@ type
     procedure TestAnImageOfItsOwnWinsOverTheKindsIcon;
     procedure TestCustomChangesNothing;
     procedure TestTheKindsCaptionIsNotStoredAndComesBack;
+    procedure TestTheKindsCaptionComesBackWhicheverIsReadFirst;
+    procedure TestTheRingedKindsMarkTheirMiddle;
     procedure TestAHandWrittenCaptionIsStored;
     procedure TestDefaultCaptionPutsTheKindsCaptionBack;
     procedure TestReadingAFormKeepsItsOwnValues;
@@ -882,6 +884,64 @@ begin
   finally
     c.Free;
     b.Free;
+  end;
+end;
+
+{ A form whose DefaultCaption comes before its Kind (written by another tool, or by a class that
+  publishes them the other way round): the caption is put in once the form is read (Loaded). }
+procedure TGlyphButtonKindTest.TestTheKindsCaptionComesBackWhicheverIsReadFirst;
+var
+  c: TStateButton;
+begin
+  c := TStateButton.Create(nil);
+  try
+    ReadFromText('object B: TStateButton'#10'  DefaultCaption = True'#10'  Kind = bkRetry'#10 +
+      'end'#10, c);
+    AssertEquals('the kind''s caption', rsMsgBtnRetry, c.Caption);
+    AssertTrue('still the kind''s', c.DefaultCaption);
+  finally
+    c.Free;
+  end;
+end;
+
+{ The kinds drawn as a ring carry their mark in the ring's middle (the question mark, the cross,
+  the stroke through it): a ring alone would say nothing. The icon-only 16 px slot of NewButton
+  is (12, 6)-(28, 22); its middle is a few pixels round (20, 14). }
+procedure TGlyphButtonKindTest.TestTheRingedKindsMarkTheirMiddle;
+const
+  Ringed: array[0..3] of TBitBtnKind = (bkHelp, bkNo, bkAbort, bkNoToAll);
+var
+  ctl: TTyStyleController;
+  b: TStateButton;
+  img: TBGRABitmap;
+  i, x, y, ink: Integer;
+  p: TBGRAPixel;
+begin
+  ctl := TTyStyleController.Create(nil);
+  b := nil;
+  img := nil;
+  try
+    ctl.LoadThemeCss(CTheme);
+    b := NewButton(ctl);
+    for i := 0 to High(Ringed) do
+    begin
+      b.Kind := Ringed[i];
+      FreeAndNil(img);
+      img := RenderOf(b);
+      ink := 0;
+      for y := 12 to 17 do
+        for x := 18 to 22 do
+        begin
+          p := img.GetPixel(x, y);
+          if (p.red > 100) and (p.green < 100) then Inc(ink);
+        end;
+      AssertTrue(Format('kind %d marks the middle of its ring (%d px)', [Ord(Ringed[i]), ink]),
+        ink >= 2);
+    end;
+  finally
+    img.Free;
+    b.Free;
+    ctl.Free;
   end;
 end;
 
