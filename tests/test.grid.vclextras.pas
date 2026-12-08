@@ -28,10 +28,17 @@ type
   TExtraGrid = class(TTyStringGrid)
   public
     function Look(ACol, ARow: Integer): TTyGridCellAppearance;
+    function TrailingReserve(ACol, ARow: Integer): Integer;
+    function ButtonBox(ACol, ARow: Integer): TRect;
     procedure PaintInto(ABmp: TBitmap);
   end;
 
   TExtraDBGrid = class(TTyDBGrid)
+  public
+    function ButtonBox(ACol, ARow: Integer): TRect;
+    function TrailingReserve(ACol, ARow: Integer): Integer;
+    function CellBox(ACol, ARow: Integer): TRect;
+    procedure PaintInto(ABmp: TBitmap);
   end;
 
   TGridVclExtrasTest = class(TTestCase)
@@ -53,6 +60,7 @@ type
     procedure TestAColumnsTextColourAndStyle;
     procedure TestAColumnTitlesTextColourAndStyle;
     procedure TestTheColumnLookIsNotStoredByDefault;
+    procedure TestAStringGridEllipsisCellKeepsItsTextClear;
   end;
 
   TDBGridVclExtrasTest = class(TTestCase)
@@ -68,6 +76,9 @@ type
     procedure TestSelectedIndexIsCol;
     procedure TestSelectedFieldMovesToItsColumn;
     procedure TestSelectedColumn;
+    procedure TestTheEllipsisButtonIsInTheCurrentCellOnly;
+    procedure TestRowSelectPaintsTheRowInOneColour;
+    procedure TestShowFocusCellIsPublished;
   end;
 
 implementation
@@ -82,7 +93,40 @@ begin
   Result := CellAppearance(ACol, ARow, DataToDisplay(ARow), CurrentStyle);
 end;
 
+function TExtraGrid.TrailingReserve(ACol, ARow: Integer): Integer;
+begin
+  Result := CellTextTrailingReserve(ACol, ARow);
+end;
+
+function TExtraGrid.ButtonBox(ACol, ARow: Integer): TRect;
+begin
+  Result := EllipsisRect(ACol, ARow);
+end;
+
 procedure TExtraGrid.PaintInto(ABmp: TBitmap);
+begin
+  ABmp.SetSize(Width, Height);
+  RenderTo(ABmp.Canvas, Rect(0, 0, Width, Height), 96);
+end;
+
+{ ---- TExtraDBGrid ---- }
+
+function TExtraDBGrid.ButtonBox(ACol, ARow: Integer): TRect;
+begin
+  Result := EllipsisRect(ACol, ARow);
+end;
+
+function TExtraDBGrid.TrailingReserve(ACol, ARow: Integer): Integer;
+begin
+  Result := CellTextTrailingReserve(ACol, ARow);
+end;
+
+function TExtraDBGrid.CellBox(ACol, ARow: Integer): TRect;
+begin
+  Result := CellVisibleRect(ACol, ARow);
+end;
+
+procedure TExtraDBGrid.PaintInto(ABmp: TBitmap);
 begin
   ABmp.SetSize(Width, Height);
   RenderTo(ABmp.Canvas, Rect(0, 0, Width, Height), 96);
@@ -257,6 +301,21 @@ begin
   end;
 end;
 
+{ #489, the string grid: its buttons stay in every row (as they always were), and the text of a
+  cell that shows one is kept clear of it. Mutation: CellTextTrailingReserve answering 0. }
+procedure TGridVclExtrasTest.TestAStringGridEllipsisCellKeepsItsTextClear;
+var
+  g: TExtraGrid;
+  btn: TRect;
+begin
+  g := NewGrid(2, 3);
+  (g.Header.Columns.Items[1] as TTyGridColumn).EditorKind := gekEllipsis;
+  btn := g.ButtonBox(1, 2);
+  AssertFalse('a button in a row that is not the cursor''s', IsRectEmpty(btn));
+  AssertTrue('the text gives way to it', g.TrailingReserve(1, 2) >= btn.Right - btn.Left);
+  AssertEquals('a cell without one keeps its whole width', 0, g.TrailingReserve(0, 2));
+end;
+
 { ---- TDBGridVclExtrasTest ---- }
 
 procedure TDBGridVclExtrasTest.SetUp;
@@ -317,6 +376,57 @@ procedure TDBGridVclExtrasTest.TestSelectedColumn;
 begin
   FGrid.Col := ColOf('Amount');
   AssertSame('the current column', FGrid.Columns[ColOf('Amount')], FGrid.SelectedColumn);
+end;
+
+{ #489: the button of an ellipsis column is in the current cell only (as LCL's and VCL's DB
+  grids show it, in the cell being edited), and that cell's text keeps clear of it; the other
+  rows show their value whole. Mutation: the DB grid without its ShowsEllipsisButton. }
+procedure TDBGridVclExtrasTest.TestTheEllipsisButtonIsInTheCurrentCellOnly;
+var
+  c: Integer;
+begin
+  c := ColOf('Amount');
+  FGrid.Columns[c].EditorKind := gekEllipsis;
+  FGrid.Columns[c].Width := 63;
+  FGrid.Col := c;
+  FGrid.Row := 0;
+  AssertFalse('the current cell has the button', IsRectEmpty(FGrid.ButtonBox(c, 0)));
+  AssertTrue('and its text gives way', FGrid.TrailingReserve(c, 0) > 0);
+  AssertTrue('another row: no button', IsRectEmpty(FGrid.ButtonBox(c, 1)));
+  AssertEquals('and the whole cell for its text', 0, FGrid.TrailingReserve(c, 1));
+  FGrid.Row := 1;
+  AssertFalse('the button went with the cursor', IsRectEmpty(FGrid.ButtonBox(c, 1)));
+  AssertTrue('the row left has none', IsRectEmpty(FGrid.ButtonBox(c, 0)));
+end;
+
+{ #490: under dgRowSelect the cursor's cell is painted as the rest of its row. Mutation: the
+  DB grid without its IsActiveCell answer. }
+procedure TDBGridVclExtrasTest.TestRowSelectPaintsTheRowInOneColour;
+var
+  bmp: TBitmap;
+  a, b: TRect;
+  ca, cb: TColor;
+begin
+  FGrid.Options := FGrid.Options + [dgRowSelect, dgAlwaysShowSelection];
+  FGrid.Col := 1;
+  FGrid.Row := 1;
+  a := FGrid.CellBox(1, 1);
+  b := FGrid.CellBox(2, 1);
+  bmp := TBitmap.Create;
+  try
+    FGrid.PaintInto(bmp);
+    { a corner of each cell, away from the text }
+    ca := bmp.Canvas.Pixels[a.Left + 3, a.Top + 3];
+    cb := bmp.Canvas.Pixels[b.Left + 3, b.Top + 3];
+  finally
+    bmp.Free;
+  end;
+  AssertEquals('the cursor''s cell is the row''s colour', IntToHex(cb, 8), IntToHex(ca, 8));
+end;
+
+procedure TDBGridVclExtrasTest.TestShowFocusCellIsPublished;
+begin
+  AssertTrue('published', IsPublishedProp(TTyDBGrid, 'ShowFocusCell'));
 end;
 
 initialization

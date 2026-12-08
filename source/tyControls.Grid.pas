@@ -2448,6 +2448,9 @@ type
     function DisplayCellText(ACol, ARow: Integer): string; virtual;
     { 该格要不要画文字。自己画图形的格返回 False。 }
     function ShouldDrawCellText(ACol, ARow: Integer): Boolean; virtual;
+    { #489: device px the cell's text keeps clear of at its trailing (reading-end) side --
+      a button drawn there. 0 by default. }
+    function CellTextTrailingReserve(ACol, ARow: Integer): Integer; virtual;
     { 给宿主一次完全接管该格绘制的机会(问 OnDrawCell);返回 True 表示已被接管。 }
     function DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean; virtual;
     procedure RenderCells(P: TTyPainter; const M: TTyGridMetrics;
@@ -3735,6 +3738,12 @@ type
     function  CheckBoxRect(ACol, ARow: Integer): TRect;
     { 省略号按钮的矩形(贴格右缘)。不是省略号格时返回空矩形;与绘制同源。 }
     function  EllipsisRect(ACol, ARow: Integer): TRect;
+    { #489: does this gekEllipsis cell show its button? Every row by default (the string
+      grid's look); the DB grid shows it in the current cell only, as LCL's and VCL's do.
+      EllipsisRect is empty where it answers False, so the paint and the click agree. }
+    function  ShowsEllipsisButton(ACol, ARow: Integer): Boolean; virtual;
+    { #489: a cell that shows its ellipsis button keeps its text clear of it. }
+    function  CellTextTrailingReserve(ACol, ARow: Integer): Integer; override;
     procedure RenderEllipsisCell(P: TTyPainter; ACol, ARow: Integer;
       const AFrame: TTyStyleSet); virtual;
     procedure RenderCheckCell(P: TTyPainter; ACol, ARow: Integer;
@@ -12112,6 +12121,11 @@ begin
   Result := GetCellText(ACol, ARow);
 end;
 
+function TTyCustomDrawGrid.CellTextTrailingReserve(ACol, ARow: Integer): Integer;
+begin
+  Result := 0;
+end;
+
 function TTyCustomDrawGrid.ShouldDrawCellText(ACol, ARow: Integer): Boolean;
 begin
   Result := True;
@@ -12234,6 +12248,7 @@ begin
         深层节点的文字该被截断就截断,不该反过来把列撑宽。 }
       if (FTreeColumn >= 0) and (colIdx = FTreeColumn) then
         Inc(textR.Left, TreeContentLeft(colIdx, dataRow));
+      Dec(textR.Right, CellTextTrailingReserve(colIdx, dataRow));   { #489 }
       textR := ToScreenRect(textR);
       if textR.Right <= textR.Left then Continue;
 
@@ -18723,6 +18738,7 @@ var
 begin
   Result := Rect(0, 0, 0, 0);
   if EditorKindFor(ACol, ARow) <> gekEllipsis then Exit;
+  if not ShowsEllipsisButton(ACol, ARow) then Exit;   { #489 }
   r := CellVisibleRect(ACol, ARow);
   if IsRectEmpty(r) then Exit;
   box := (r.Bottom - r.Top) - ScaleI(4);
@@ -18736,6 +18752,21 @@ end;
 
 { 画省略号按钮。样式走 TyGridButton(与按钮单元格同一个键 —— 它们在视觉上
   本来就该是同一种东西),点在上面的态由 FPressedBtn 记。 }
+function TTyCustomStringGrid.ShowsEllipsisButton(ACol, ARow: Integer): Boolean;
+begin
+  Result := True;
+end;
+
+function TTyCustomStringGrid.CellTextTrailingReserve(ACol, ARow: Integer): Integer;
+var
+  r: TRect;
+begin
+  Result := inherited CellTextTrailingReserve(ACol, ARow);
+  if EditorKindFor(ACol, ARow) <> gekEllipsis then Exit;
+  r := EllipsisRect(ACol, ARow);
+  if not IsRectEmpty(r) then Result := Result + (r.Right - r.Left) + ScaleI(2);
+end;
+
 procedure TTyCustomStringGrid.RenderEllipsisCell(P: TTyPainter; ACol, ARow: Integer;
   const AFrame: TTyStyleSet);
 var
@@ -27009,6 +27040,7 @@ var
     w := ScaleI(StyleMetric('--grid-focus-ring-width', 0));
     if (w <= 0) or not FShowFocusCell or (FCol < 0) or (FRow < 0) then Exit;
     if FGroupFocused then Exit;     { #346: the group row shows the cursor itself }
+    if not IsActiveCell(FCol, FRow) then Exit;   { #490: a row-select DB grid has no cursor cell }
     if (FCol >= Header.Columns.Count) or not (Focused or not FHideSelectionWhenInactive) then Exit;
     ring := CellVisibleRect(FCol, FRow);
     if IsRectEmpty(ring) then Exit;

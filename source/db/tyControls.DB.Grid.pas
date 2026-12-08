@@ -550,6 +550,11 @@ type
       var AAppearance: TTyGridCellAppearance); override;
     { A selected row (dgMultiselect) is drawn as a selected cell is. }
     function CellStates(ACol, ARow: Integer): TTyStateSet; override;
+    { #490: under dgRowSelect there is no cursor cell -- the row is the cursor, painted in
+      one selection colour, as LCL's and VCL's DB grids paint it. }
+    function IsActiveCell(ACol, ARow: Integer): Boolean; override;
+    { #489: an ellipsis column shows its button in the current cell only. }
+    function ShowsEllipsisButton(ACol, ARow: Integer): Boolean; override;
     { The LCL draw state of a body cell. }
     function DrawStateOf(ACol, ARow: Integer): TGridDrawState;
     { Is data row ARow one of SelectedRows? }
@@ -736,6 +741,8 @@ type
     property OnTitleClick;
     property OnUserCheckboxState;
     property ShowRowNumbers;
+    { #490 }
+    property ShowFocusCell;
   end;
 
 implementation
@@ -3155,6 +3162,16 @@ begin
   finally
     FSelCacheValid := False;
   end;
+end;
+
+function TTyCustomDBGrid.IsActiveCell(ACol, ARow: Integer): Boolean;
+begin
+  Result := inherited IsActiveCell(ACol, ARow) and not (dgRowSelect in FDBOptions);
+end;
+
+function TTyCustomDBGrid.ShowsEllipsisButton(ACol, ARow: Integer): Boolean;
+begin
+  Result := (ACol = Col) and (ARow = Row);
 end;
 
 function TTyCustomDBGrid.CellStates(ACol, ARow: Integer): TTyStateSet;

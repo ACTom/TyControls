@@ -3186,6 +3186,7 @@ type
     property OnTitleClick;
     property OnUserCheckboxState;
     property ShowRowNumbers;
+    property ShowFocusCell;
   end;
 
   TGenDBImage = class(TTyCustomDBImage)
