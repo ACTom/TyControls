@@ -9246,6 +9246,7 @@ type
 
   TGenScrollBox = class(TTyCustomScrollBox)
   published
+    property AutoScroll;
     property HorzScrollBar;
     property VertScrollBar;
     property Version;
