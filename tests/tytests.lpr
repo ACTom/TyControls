@@ -25,7 +25,7 @@ uses
   test.gridpanel, test.gridcell, test.relativepanel, test.frame, test.themedcolor,
   test.toolbarex, test.controlbar, test.coolbar,
   test.headercontrol, test.listgrouppanel, test.listgrouppanel.entries,
-  test.listgrouppanel.editor, test.structureeditors,
+  test.listgrouppanel.editor, test.splitview, test.navigationview, test.structureeditors,
   test.checkbox,
   test.radiobutton, test.controls.panel, test.controls.combobox,
   test.controls.scrollbar,

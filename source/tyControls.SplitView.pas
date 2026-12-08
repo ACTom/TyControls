@@ -171,6 +171,10 @@ type
     function ShadowBandPx: Integer;
     { The one line on the content side, device px. }
     function EdgeWidthPx: Integer;
+    { What the shadow band lies on: the windowed control under it -- its theme's solid
+      background, or its Color -- else (False) the parent's background. ABand is in this
+      control's coordinates. }
+    function BandGround(const ABand: TRect; out AFill: TTyFill): Boolean;
     { Put the pane where DisplayMode, Placement and the width now say: aligned at FExtent, or
       over its slot. Tells the followers when AStateChanged. }
     procedure ApplyLayout;
@@ -485,6 +489,49 @@ begin
   if ppi <= 0 then ppi := 96;
   Result := MulDiv(S.BorderWidth, ppi, 96);
   if (Result < 1) and (S.BorderWidth > 0) then Result := 1;
+end;
+
+function TTyCustomSplitView.BandGround(const ABand: TRect; out AFill: TTyFill): Boolean;
+var
+  i: Integer;
+  c: TControl;
+  pt: TPoint;
+  st: TTyStyleSet;
+  ctl: TTyCustomStyleController;
+  styleable: ITyStyleable;
+  col: TColor;
+begin
+  Result := False;
+  AFill := Default(TTyFill);
+  if Parent = nil then Exit;
+  pt := Point(Left + (ABand.Left + ABand.Right) div 2, Top + (ABand.Top + ABand.Bottom) div 2);
+  { The content under the band: the windowed sibling below this pane in the z-order that holds
+    the band's middle. A child window cannot show what is under it, so the band paints that
+    control's ground for it -- the shadow then falls on the colour of the content, not of the
+    form. What is ON that control (text, its children) is not painted: the band is narrow. }
+  for i := Parent.GetControlIndex(Self) - 1 downto 0 do
+  begin
+    c := Parent.Controls[i];
+    if (c = FSlot) or not c.Visible or not (c is TWinControl) then Continue;
+    if not PtInRect(c.BoundsRect, pt) then Continue;
+    if (c is TTyCustomControl) and Supports(c, ITyStyleable, styleable) then
+    begin
+      ctl := TTyCustomControl(c).Controller;
+      if ctl = nil then ctl := TyDefaultController;
+      st := ctl.Model.ResolveStyle(styleable.GetStyleTypeKey, TTyCustomControl(c).StyleClass,
+        [tysNormal]);
+      Result := (tpBackground in st.Present) and (st.Background.Kind = tfkSolid)
+        and (TyAlphaOf(st.Background.Color) = 255);
+      if Result then AFill := st.Background;
+      Exit;
+    end;
+    col := c.Color;
+    if (col = clDefault) or (col = clNone) then Exit;
+    col := ColorToRGB(col);
+    AFill.Kind := tfkSolid;
+    AFill.Color := TyRGBA(Red(col), Green(col), Blue(col), 255);
+    Exit(True);
+  end;
 end;
 
 { --- state ------------------------------------------------------------------------------ }
@@ -976,9 +1023,9 @@ procedure TTyCustomSplitView.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI
 var
   P: TTyPainter;
   S, frameS: TTyStyleSet;
-  R, pane, edgeR: TRect;
+  R, pane, edgeR, bandR: TRect;
   band, edge: Integer;
-  ink: TTyFill;
+  ink, ground: TTyFill;
 begin
   P := TTyPainter.Create;
   try
@@ -990,7 +1037,15 @@ begin
     pane := R;
     if FPlacement = svpLeft then Dec(pane.Right, band) else Inc(pane.Left, band);
     { The band shows what lies under the pane, with the shadow on it. }
-    if band > 0 then TyFillParentBgAt(Self, P, R, Point(0, 0), S);
+    if band > 0 then
+    begin
+      TyFillParentBgAt(Self, P, R, Point(0, 0), S);
+      if FPlacement = svpLeft then
+        bandR := Rect(pane.Right, R.Top, R.Right, R.Bottom)
+      else
+        bandR := Rect(R.Left, R.Top, pane.Left, R.Bottom);
+      if BandGround(bandR, ground) then P.FillBackground(bandR, ground, 0);
+    end;
     { No frame around the pane: its border is the one line on the content side, below. A
       shadow only where there is a band for it. }
     frameS := S;

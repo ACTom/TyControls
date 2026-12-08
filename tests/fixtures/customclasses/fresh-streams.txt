@@ -932,6 +932,14 @@
   end
 # TTyNativeStyler
   end
+# TTyNavigationView
+    Left = 0
+    Height = 300
+    Top = 0
+    Width = 200
+    TabOrder = 0
+    Items = <>
+  end
 # TTyNotification
   end
 # TTyNumericEdit
@@ -1261,6 +1269,13 @@
     Height = 100
     Top = 0
     Width = 5
+    TabOrder = 0
+  end
+# TTySplitView
+    Left = 0
+    Height = 300
+    Top = 0
+    Width = 200
     TabOrder = 0
   end
 # TTyStarShape
