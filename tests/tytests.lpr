@@ -182,6 +182,7 @@ uses
   test.imagecollection.streaming,
   test.glyphbuttons,
   test.glyphbuttons.imagelist,
+  test.imagelist.disabled,
   test.colorbar,
   test.dropbuttons,
   test.colorbutton,

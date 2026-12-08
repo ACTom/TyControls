@@ -12160,6 +12160,9 @@ type
     property Version;
     property GlyphColor;
     property TintImages;
+    property DisabledGrayscale;
+    property DisabledOpacity;
+    property DisabledSuffix;
   end;
 
 const

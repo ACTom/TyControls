@@ -165,6 +165,9 @@ Coll.Images.Count;                     // -> 3(三张母版)
 | `Names` | `TStrings` | 空 | 要暴露的图像**名字**(有序,每行一个)——`Collection` 中的键,或 `IconFont` 里的字形名。`AutoFill` 打开时由列表填写。 |
 | `GlyphColor` | `TTyColor` | `TyGlyphColorDefault` | 字形的颜色。默认值表示不指定颜色,跟着画它的那一行的文字色走;设成别的值就固定用这个颜色。只管字形和 `TintImages` 下的图片,其他图片自带颜色。见[字形图标的颜色](#字形图标的颜色40-起)。 |
 | `TintImages` | `Boolean` | `False` | 把 `Collection` 里的图当作单色蒙版,用字形的颜色规则来画。见 [TintImages](#tintimages40-起)。 |
+| `DisabledGrayscale` | `Boolean` | `False` | 禁用的控件画这个列表的图时,除了变淡再变成灰度,彩色图标一看就是"不可用"。对应 VCL `TVirtualImageList.DisabledGrayscale`。见[禁用态的图](#禁用态的图40-起)。 |
+| `DisabledOpacity` | `Byte` | `96` | 禁用的控件画这个列表的图时保留多少 alpha(0–255)。默认 96 就是库里一直用的变淡程度(`TyGhostedAlpha`);VCL 的默认是 125。`255` 不变淡。 |
+| `DisabledSuffix` | `string` | `''` | 成对的禁用图。设成比如 `_Disabled` 后,禁用的控件画 `save` 这一项时,集合(或图标字体)里有 `save_Disabled` 就画它,原样画,不再变淡变灰。默认空,不配对。 |
 | `DefaultSize` | `Integer` | `16` | 默认项边长(**逻辑**像素),供不传尺寸的消费方使用。 |
 | `MultiResolution` | `Boolean` | `True` | 除基础尺寸外,再预先画 1.5x、2x、3x 三个尺寸给 LCL 原生控件用。见 [批量添加](#批量添加)。 |
 
@@ -178,8 +181,10 @@ Coll.Images.Count;                     // -> 3(三张母版)
 | `function RenderIndex(AIndex, ASizePx: Integer; AInk: TTyColor = TyGlyphColorDefault): TBGRABitmap` | 从 `Collection` 渲染第 `AIndex` 项到 `ASizePx` 见方。**调用方拥有**返回位图。`Collection` 未设 / 索引越界 / 名字缺失时返回空透明方块(**永不为 `nil`**);`ASizePx <= 0` 夹紧为 1px。`AInk` 是旁边文字的颜色,见[字形图标的颜色](#字形图标的颜色40-起)。 |
 | `function CachedIndex(AIndex, ASizePx: Integer; AInk: TTyColor = TyGlyphColorDefault): TBGRABitmap` | 第 `AIndex` 项在渲染缓存中的结果——**借用引用**:**不要 `Free`、不要改像素**,也不要跨下一次调用继续持有。没什么可画时(`Collection` 未设 / 索引越界 / 名字缺失)返回 `nil`。这是绘制代码的**零分配**路径;需要拥有或修改位图时才用 `RenderIndex`。`ASizePx <= 0` 夹紧为 1px。 |
 | `function TakesHostInk(AIndex: Integer): Boolean` | 这一项是不是跟着文字色画:它是字形(或开了 `TintImages` 的图片),而且 `GlyphColor` 还是默认值。没开 `TintImages` 的图片、设了 `GlyphColor` 的列表、越界的序号都返回 `False`。 |
+| `function DisabledNameOf(AIndex: Integer): string` | 第 `AIndex` 项的成对禁用图的名字(名字加 `DisabledSuffix`),集合或图标字体里真有这张图才返回;没有、`DisabledSuffix` 为空、序号越界时返回 `''`。成对的图不必在 `Names` 里。 |
+| `function RenderDisabledIndex(AIndex, ASizePx: Integer; AInk: TTyColor = TyGlyphColorDefault): TBGRABitmap` | 禁用的控件看到的第 `AIndex` 项,`ASizePx` 见方,**调用方拥有**;没什么可画时返回 `nil`。见[禁用态的图](#禁用态的图40-起)。 |
 | `procedure Draw(ACanvas: TCanvas; AX, AY, AIndex: Integer; AEnabled: Boolean = True)` | **LCL 签名**(`imglist.pp:356`,逐参数一致)。按 `DefaultSize` 绘制第 `AIndex` 项到 `(AX, AY)`。`AEnabled = False` 画**变淡**的一版(见下)。守护所有边界情况(`nil` 画布 / 集合、坏索引),**永不抛异常**。 |
-| `procedure DrawIndex(ACanvas: TCanvas; AIndex, AX, AY, ASizePx: Integer; AGhosted: Boolean = False; AInk: TTyColor = TyGlyphColorDefault)` | 带**显式像素尺寸**的一版——本库的绘制代码需要它(尺寸随 DPI 与行高变化),而 LCL 的 `Draw` 没地方放。走 `CachedIndex`,常规绘制无临时位图;`AGhosted = True` 时复制一份缓存位图再淡化,多一次分配。注意 `AGhosted` 是 `Draw` 里 `AEnabled` 的**反义**。 |
+| `procedure DrawIndex(ACanvas: TCanvas; AIndex, AX, AY, ASizePx: Integer; AGhosted: Boolean = False; AInk: TTyColor = TyGlyphColorDefault)` | 带**显式像素尺寸**的一版——本库的绘制代码需要它(尺寸随 DPI 与行高变化),而 LCL 的 `Draw` 没地方放。走 `CachedIndex`,常规绘制无临时位图;`AGhosted = True` 时画 `RenderDisabledIndex` 给的禁用图,多一次分配。注意 `AGhosted` 是 `Draw` 里 `AEnabled` 的**反义**。 |
 
 > ### ⚠ 3.0 破坏性变更:`Draw` 的参数顺序
 >
@@ -200,7 +205,26 @@ Coll.Images.Count;                     // -> 3(三张母版)
 | `const TyGhostedAlpha = 96` | 变淡后保留的 alpha 比例(`96/255`)。淡到读得出"不可用",又浓到字形仍认得出——认不出的图标传达的是"坏了"而不是"禁用"。 |
 | `procedure TyFadeBitmapAlpha(ABmp: TBGRABitmap; AFactor: Byte)` | 把每个像素的 alpha 按 `AFactor/255` 缩放(**就地修改**),连抗锯齿边缘一起均匀变淡。单元级导出,因为这是全库唯一的"不可用"观感,别的绘制代码也应当用它。 |
 
-只改 alpha、不改颜色:图标保留自己的配色而失去存在感,这才是"不可用"该有的样子——换色说的是"另一个东西",不是"淡出"。`DrawIndex` 内部会先 `Duplicate` 再淡化:缓存位图是**共享**的,就地淡化会让这个图标从此在所有地方(包括别的控件里)都变淡。
+| `procedure TyDisableBitmap(ABmp: TBGRABitmap; AOpacity: Byte; AGrayscale: Boolean)` | 4.0 起。禁用态的观感,就地修改:alpha 按 `AOpacity/255` 缩放(`255` 不变),`AGrayscale` 时颜色换成亮度(VCL 的权重 0.299 R + 0.587 G + 0.114 B)。`RenderDisabledIndex` 用列表的 `DisabledOpacity`、`DisabledGrayscale` 调它。 |
+
+默认只改 alpha、不改颜色:图标保留自己的配色而失去存在感,这才是"不可用"该有的样子——换色说的是"另一个东西",不是"淡出"。要灰度、要别的透明度、要成对的禁用图,在列表上设(见下一节)。`DrawIndex` 内部会先复制再淡化:缓存位图是**共享**的,就地淡化会让这个图标从此在所有地方(包括别的控件里)都变淡。
+
+### 禁用态的图(4.0 起)
+
+禁用的按钮、禁用的树节点、剪切中的列表项……凡是 Ty 控件为"不可用"画这个列表的图,都问列表要禁用图(`RenderDisabledIndex`,经由 `tyControls.ImageDraw` 的几个绘制函数)。所以列表上设一次,所有用它的控件都一样。顺序是:
+
+1. **成对的禁用图。** `DisabledSuffix` 不为空、集合或图标字体里有"名字 + 后缀"这张图时,画它,原样画,不再变淡、不变灰——它本身就是禁用态的美术稿。这张图不必在 `Names` 里。开了 `TintImages` 的列表里,它和别的图一样当蒙版、跟着文字色画。
+2. **跟着文字色画的图**(字形、`TintImages` 下的图片):按控件传进来的禁用文字色画,不再变淡变灰——禁用行的文字色已经是禁用的颜色。
+3. **其他图**:alpha 降到 `DisabledOpacity`;开了 `DisabledGrayscale` 再变成灰度。
+
+```pascal
+VirtualImageList1.DisabledGrayscale := True;   // 禁用的彩色图标画成灰色
+VirtualImageList1.DisabledOpacity := 160;      // 比默认的 96 实一些
+VirtualImageList1.DisabledSuffix := '_Disabled';
+// 集合里有 'save' 和 'save_Disabled':禁用的按钮画 'save_Disabled',原样
+```
+
+和 VCL 的区别:VCL 的 `DisabledSuffix` 默认是 `_Disabled`,用来给列表**自己生成的**禁用副本起名(`AddDisabled`);这里它的意思是"去集合里找画好的那张",默认空,所以一个碰巧有 `xxx_Disabled` 这种名字的集合不会自己变了样。`DisabledOpacity` 的默认值是 96 而不是 VCL 的 125,因为 96 是本库一直以来的禁用观感。LCL 原生控件画这个列表时用的是预先画好的正常图加 LCL 自己的禁用效果,这三个属性对它们不起作用。
 
 ### 字形图标的颜色(4.0 起)
 
