@@ -680,6 +680,7 @@ msgid "OK"
 msgstr ""
 
 #: tycontrols.strconsts.rsgridfiltersearchhint
+msgctxt "tycontrols.strconsts.rsgridfiltersearchhint"
 msgid "Search"
 msgstr ""
 
@@ -2010,6 +2011,10 @@ msgid ""
 "content area. Move it into the Surface content container so it stays visible."
 msgstr ""
 
+#: tycontrols.strconsts.rstyhotkeynone
+msgid "None"
+msgstr ""
+
 #: tycontrols.strconsts.rstyimagesneedimagelist
 #, object-pascal-format
 msgid ""
@@ -2167,6 +2172,16 @@ msgstr ""
 #: tycontrols.strconsts.rstypropgridstringstitle
 #, object-pascal-format
 msgid "Edit %s"
+msgstr ""
+
+#: tycontrols.strconsts.rstysearchboxclear
+msgctxt "tycontrols.strconsts.rstysearchboxclear"
+msgid "Clear"
+msgstr ""
+
+#: tycontrols.strconsts.rstysearchboxhint
+msgctxt "tycontrols.strconsts.rstysearchboxhint"
+msgid "Search"
 msgstr ""
 
 #: tycontrols.strconsts.rstyshortday1

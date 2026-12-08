@@ -806,6 +806,20 @@ msgstr "没有可选的组件叫“%s”"
 msgid "(none)"
 msgstr "（无）"
 
+#: tycontrols.strconsts.rstysearchboxclear
+msgctxt "tycontrols.strconsts.rstysearchboxclear"
+msgid "Clear"
+msgstr "清除"
+
+#: tycontrols.strconsts.rstysearchboxhint
+msgctxt "tycontrols.strconsts.rstysearchboxhint"
+msgid "Search"
+msgstr "搜索"
+
+#: tycontrols.strconsts.rstyhotkeynone
+msgid "None"
+msgstr "无"
+
 #: tycontrols.strconsts.rstypropgridoutofrange
 #, object-pascal-format
 msgid "%s must be between %s and %s"
@@ -928,6 +942,7 @@ msgid "OK"
 msgstr "确定"
 
 #: tycontrols.strconsts.rsgridfiltersearchhint
+msgctxt "tycontrols.strconsts.rsgridfiltersearchhint"
 msgid "Search"
 msgstr "搜索"
 

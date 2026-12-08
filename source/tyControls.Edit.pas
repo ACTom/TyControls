@@ -286,6 +286,10 @@ type
       everything that lays the text out around it (the caret kept in view, a widget shown only
       while focused). }
     property InFocusVisit: Boolean read FFocusVisit;
+    { #435. True while a change being reported (EditChange, OnChange) is a write from code --
+      Text :=, a form being read -- and False for the user's edit: typing, paste, cut, undo.
+      What sets Modified, readable by a descendant that answers the user's edits only. }
+    property ChangeIsByCode: Boolean read FTextChangeByCode;
     { #334. True while the USER may not change the text -- typing, Backspace / Delete, cut,
       paste, undo / redo, the input method, the menu's editing items. ReadOnly by default; a
       subclass adds its own lock (TTyEditButton.DirectInput = False). Code still writes Text

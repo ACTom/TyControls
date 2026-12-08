@@ -763,6 +763,12 @@ resourcestring
   rsTyPropGridCatEvents     = 'Events';
   rsTyPropGridCatOther      = 'Other';
 
+  // --- Search box (#435): the placeholder a fresh one shows, and its clear button's hint ---
+  rsTySearchBoxHint  = 'Search';
+  rsTySearchBoxClear = 'Clear';
+  // --- Hot key (#436): what the field shows while no shortcut is set ---
+  rsTyHotKeyNone = 'None';
+
   { --- Calendar / DateTimePicker: month & weekday names ----------------------
     The names TTyCalendar and TTyDateTimePicker render ('August', 'Sun', ...).
     These are the one place where the runtime controls draw prose the APP never
