@@ -797,7 +797,7 @@ end;
 function TTyButtonGroupButton.HasMoreThanCaption: Boolean;
 begin
   Result := (FImageName <> '') or (FImageIndex >= 0) or (FHint <> '') or not FEnabled
-    or (FTag <> 0) or (FActionLink <> nil);
+    or (FTag <> 0) or (GetAction <> nil);
 end;
 
 procedure TTyButtonGroupButton.SetCaption(const AValue: TCaption);

@@ -284,6 +284,7 @@ begin
   try
     G.Items.Objects[0] := o;
     AssertTrue('Objects[] is the button''s Data', G.Buttons[0].Data = Pointer(o));
+    AssertTrue('and reads it back', G.Items.Objects[0] = o);
   finally
     o.Free;
   end;
@@ -463,6 +464,7 @@ begin
   AssertFalse('Enabled follows the action', G.Buttons[0].Enabled);
   A.Free;
   AssertTrue('a freed action lets go', G.Buttons[0].Action = nil);
+  AssertTrue('and drops its link', G.Buttons[0].ActionLink = nil);
 end;
 
 { ---- dragging ---- }

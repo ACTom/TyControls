@@ -583,6 +583,10 @@ begin
     AssertTrue('a slot, though there are no images', FIconR = Rect(28, 30, 44, 46));
     AssertEquals('the caption after the slot and its gap', 50, FTextR.Left);
     AssertEquals('to the content''s end', 192, FTextR.Right);
+    FLog := '';
+    P.ShowCaptions := False;
+    P.Render(Bmp.Canvas, Rect(0, 0, 200, 200));
+    AssertEquals('no captions: no caption to paint', 'Ia;Ib;Ic;Id;Ie;', FLog);
   finally
     Bmp.Free;
   end;
