@@ -509,6 +509,9 @@ type
     { Set while one item's default content is painted for a custom-draw handler: the
       per-column tweaks RenderReportRow applies. Empty = none. }
     FColDraw:         TTyListDrawTweaks;
+    { ... and the item's ground, when it goes column by column (see RenderPostItem). }
+    FColFill:         TTyFill;
+    FColFillSet:      Boolean;
     { #413 state images }
     FStateImages:     TCustomImageList;
     FOnGetItemStateIndex:   TTyListItemValueEvent;
@@ -613,7 +616,6 @@ type
     function  IndentPx(AIndex: Integer): Integer;
     { How far a flow cell's icon moves along for the state image (0 without StateImages). }
     function  FlowStateShift: Integer;
-    function  ItemCellRect(AIndex: Integer): TRect;   { item index -> client cell, empty when not shown }
     function  ItemHintText(AIndex: Integer): string;
     procedure CMHintShow(var Message: TLMessage); message CM_HINTSHOW;
     { #414 group bands }
@@ -767,6 +769,9 @@ type
     procedure UpdateScrollBars;
     { The device-px metrics of the current layout pass. A RenderItem override needs them. }
     function  CurrentMetrics: TTyListMetrics;
+    { Item index -> its cell in client coords, as the paint draws it (grouped or not);
+      empty when the item is not shown (a collapsed group, out of range). }
+    function  ItemCellRect(AIndex: Integer): TRect;
 
     { --- 横轴镜像(RTL)-------------------------------------------------------
 
@@ -4313,8 +4318,14 @@ begin
     span     := col.Span(ColumnAxis);
     colLeft  := span.Left;
     colRight := span.Right;
-    if tweaked and tw.BgSet then
-      P.FillBackground(Rect(colLeft, ACell.Top, colRight, ACell.Bottom), LvSolidFill(tw.Bg), 0);
+    if tweaked then
+    begin
+      { the item's ground, column by column (see RenderPostItem), then the column's own }
+      if FColFillSet and (FRowSelect or (colIdx = mainCol)) then
+        P.FillBackground(Rect(colLeft, ACell.Top, colRight, ACell.Bottom), FColFill, 0);
+      if tw.BgSet then
+        P.FillBackground(Rect(colLeft, ACell.Top, colRight, ACell.Bottom), LvSolidFill(tw.Bg), 0);
+    end;
     if colIdx = mainCol then ink := tc else ink := restTc;
     fName := AStyle.FontName;
     fSize := ResolveFontSize(AStyle);
@@ -5126,6 +5137,9 @@ end;
 procedure TTyCustomListView.RenderPostItem(P: TTyPainter; const AItem: TTyListPostItem);
 var
   st: TTyStyleSet;
+  fill: TTyFill;
+  hasFill, anySkip: Boolean;
+  c: Integer;
 begin
   st := PartStyle('TyListViewItem', '', AItem.States);
   if AItem.Owner then
@@ -5137,10 +5151,39 @@ begin
     Exit;
   end;
   if AItem.Tweak.Skip then Exit;
+  { The item's ground: the handler's Brush.Color, else the selection's / hot fill. }
+  hasFill := False;
   if AItem.Tweak.BgSet then
   begin
-    P.FillBackground(HighlightRect(AItem.Cell), LvSolidFill(AItem.Tweak.Bg), 0);
+    fill := LvSolidFill(AItem.Tweak.Bg);
+    hasFill := True;
+  end
+  else if ((tysSelected in AItem.States) or (tysHover in AItem.States))
+     and (tpBackground in st.Present) then
+  begin
+    fill := st.Background;
+    hasFill := True;
+  end;
+  anySkip := False;
+  for c := 0 to High(AItem.Cols) do
+    if AItem.Cols[c].Skip then
+    begin
+      anySkip := True;
+      Break;
+    end;
+  if hasFill then
+  begin
     Exclude(st.Present, tpBackground);
+    { A sub item its handler painted itself (ADefaultDraw := False) keeps what it painted,
+      as in VCL, where the ground is painted with each sub item: then the ground goes column
+      by column (RenderReportRow). Otherwise in one piece, so a gradient stays one sweep. }
+    if anySkip then
+    begin
+      FColFill := fill;
+      FColFillSet := True;
+    end
+    else
+      P.FillBackground(HighlightRect(AItem.Cell), fill, 0);
   end;
   ApplyTweak(st, AItem.Tweak);
   FColDraw := AItem.Cols;
@@ -5148,6 +5191,7 @@ begin
     RenderItem(P, AItem.Item, AItem.Cell, st, AItem.States);
   finally
     FColDraw := nil;
+    FColFillSet := False;
   end;
 end;
 
@@ -5237,7 +5281,8 @@ begin
         end;
         if FPost[i].Tweak.Skip or (FViewStyle <> lvsReport) then Continue;
         { Every column starts from the item's own font and ink (VCL: an item's Font.Color
-          colours its sub items too); its background is the item's fill already. }
+          colours its sub items too). The item's fill is RenderPostItem's: whole, or column
+          by column when a sub item's handler painted that column itself. }
         colTw := FPost[i].Tweak;
         colTw.BgSet := False;
         any := colTw.InkSet or colTw.FontSet;
