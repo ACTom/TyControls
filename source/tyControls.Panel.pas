@@ -280,8 +280,8 @@ begin
   { Dimmed with the panel. Plain alpha, no base colour: the layer goes over the child, and a
     base would paint over everything the child drew. }
   if tpOpacity in S.Present then APainter.Opacity := S.Opacity;
-  TyDrawChromeFrame(Self, APainter,
-    Rect(AOrigin.X, AOrigin.Y, AOrigin.X + Width, AOrigin.Y + Height), S);
+  TyDrawChromeFrameAt(Self, APainter,   // #394: AOrigin, to look under the panel
+    Rect(AOrigin.X, AOrigin.Y, AOrigin.X + Width, AOrigin.Y + Height), AOrigin, S);
 end;
 
 function TTyPanel.ChromeSignature: string;

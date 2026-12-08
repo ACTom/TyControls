@@ -191,7 +191,7 @@ begin
   if tpOpacity in S.Present then APainter.Opacity := S.Opacity;
   body := PageBodyRectAt(Width, Height, Font.PixelsPerInch);
   OffsetRect(body, AOrigin.X, AOrigin.Y);
-  TyDrawChromeFrame(Self, APainter, body, S);
+  TyDrawChromeFrameAt(Self, APainter, body, AOrigin, S);   // #394: AOrigin, to look under the control
 end;
 
 function TTyPageControl.ChromeSignature: string;

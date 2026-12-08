@@ -311,8 +311,8 @@ begin
   capH := CapHAtPPI(ppi);
   { Dimmed with the box. Plain alpha, no base colour: the layer goes over the child. }
   if tpOpacity in S.Present then APainter.Opacity := S.Opacity;
-  TyDrawChromeFrame(Self, APainter, Rect(AOrigin.X, AOrigin.Y + capH div 2,
-    AOrigin.X + Width, AOrigin.Y + Height), S);
+  TyDrawChromeFrameAt(Self, APainter, Rect(AOrigin.X, AOrigin.Y + capH div 2,
+    AOrigin.X + Width, AOrigin.Y + Height), AOrigin, S);   // #394: AOrigin, to look under the box
   PaintLegend(APainter, AOrigin, S, ppi, Width);
 end;
 

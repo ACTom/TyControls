@@ -1094,17 +1094,42 @@ function TyChromeInsetLogical(const AStyle: TTyStyleSet): Integer;
   parent hands down the host's slice and an image theme samples the host's place on the form. }
 procedure TyFillParentBgAt(AControl: TControl; APainter: TTyPainter; const ARect: TRect;
   const AOrigin: TPoint; const AStyle: TTyStyleSet);
+{ #394. Whether graphic controls of AControl's parent (a TImage, a TShape, a TTyGraphicControl)
+  lie under ARect, in AControl's paint space. The parent paints them on its own surface, under
+  every windowed child, so where a windowed control is not opaque they are part of what it shows.
+  AArea: the part of ARect they cover. False for a graphic AControl: what lies under one is on the
+  canvas it paints on already. }
+function TyGraphicSiblingsUnder(AControl: TControl; const ARect: TRect; out AArea: TRect): Boolean;
+{ #394. Paint the graphic controls under ARect (AControl's paint space) on APainter, AOrigin
+  further on, as the parent paints them: in their order, each at its place, clipped to its own
+  bounds. TyFillParentBg and TyFillParentBgAt do it over the parent's background. }
+procedure TyPaintGraphicSiblings(AControl: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AOrigin: TPoint);
+{ #394. The corner gaps outside ARect's rounded shape -- ARect on APainter, AOrigin where AOwner's
+  (0,0) is on it -- filled with what lies under AOwner there: its parent's background and the
+  graphic controls under it. With no graphic control there, FillCornerGaps with AColor. }
+procedure TyFillCornerGapsUnder(AOwner: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AOrigin: TPoint; const ACorners: TTyCorners; AColor: TTyColor);
 { The part of DrawFrame that goes OVER the content: the border (bevel included), the corner
   gaps outside the shape when there is a shadow, the focus ring. AOwner only answers what the
   corner gaps are filled with -- pass the frame's owner, not a child drawing it for the owner. }
 procedure TyDrawFrameChrome(AOwner: TControl; APainter: TTyPainter; const ARect: TRect;
   const AStyle: TTyStyleSet);
+{ #394. TyDrawFrameChrome for a frame drawn AOrigin further on APainter than AOwner's (0,0): a
+  host's frame on a child (ITyChromeHost.PaintChromeLayer). What lies under the host is looked up
+  in the host's own space. TyDrawFrameChrome is this with AOrigin = (0,0). }
+procedure TyDrawFrameChromeAt(AOwner: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AOrigin: TPoint; const AStyle: TTyStyleSet);
 { ITyChromeHost. The frame part of a host's chrome layer: the host's parent's
   background in the corners outside its shape (render-style expanded) -- so a child's square
   corner never shows past the host's rounded one -- then TyDrawFrameChrome. AOwner is the
   host. On an image or glass parent the corners are left alone for now. }
 procedure TyDrawChromeFrame(AOwner: TControl; APainter: TTyPainter; const ARect: TRect;
   const AStyle: TTyStyleSet);
+{ #394. TyDrawChromeFrame for a host's frame drawn AOrigin further on APainter than the host's
+  (0,0), as PaintChromeLayer draws it; TyDrawChromeFrame is this with AOrigin = (0,0). }
+procedure TyDrawChromeFrameAt(AOwner: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AOrigin: TPoint; const AStyle: TTyStyleSet);
 { ITyChromeHost. Whether a frame drawn in AStyle has a line to keep whole: a
   visible border or a focus ring. Without one the frame is no chrome at all -- a borderless
   panel's rounded shape cannot be seen, and its children's corners are left square. }
@@ -1130,7 +1155,7 @@ function TyFrameChromeSignature(AControl: TControl; const AStyle: TTyStyleSet;
 implementation
 
 uses
-  ActnList;
+  ActnList, LCLIntf;
 
 procedure TyParentChainFontChanged(AControl: TControl); forward;
 
@@ -2381,39 +2406,208 @@ begin
   Result := True;
 end;
 
-procedure TyFillParentBg(AControl: TControl; APainter: TTyPainter; const ARect: TRect;
-  const AStyle: TTyStyleSet);
-var
-  host: ITyGlassHost;
-  off: TPoint;
-  c: TTyColor;
-  f: TTyFill;
+procedure TyApplyRenderStyle(var AStyle: TTyStyleSet; var ACorners: TTyCorners); forward;
+
+{ #394. The graphic controls of a windowed control's parent -- a TImage, a TShape, a TTyGraphicControl
+  -- are painted by the parent on its own surface, under every windowed child: the ones the parent
+  would paint, as TWinControl.PaintControls decides. }
+function TySiblingShows(AControl: TControl): Boolean;
 begin
-  if TyResolveGlassHost(AControl, host, off) then
-  begin
-    // Image-backed form: the SHARP photo slice is the opaque base for EVERY control,
-    // so the corners outside its rounded shape read as the form's photo, not a flat
-    // fill. Glass controls then get the round-clipped blurred pane + tint on top.
-    // ARect may be a sub-rect (group-box frame below its caption, tab content frame
-    // below the header), so fold its origin into the backdrop sample — the painter
-    // puts ASrcOffset at FBmp(ARect.Left,ARect.Top), and FBmp(cx,cy) must show
-    // backdrop(off.X+cx, off.Y+cy) for the photo to stay seamless across the frame.
-    APainter.FillImageSlice(ARect, host.GlassSharpBackdrop,
-      Point(off.X + ARect.Left, off.Y + ARect.Top));
-    if tpGlass in AStyle.Present then
-      APainter.FillGlass(ARect, host.GlassBackdrop,
-        Point(off.X + ARect.Left, off.Y + ARect.Top),
-        AStyle.Background.GlassTint, TyEffectiveCorners(AStyle));
-  end
-  { Not the single-colour resolver: the fill comes back already re-expressed in THIS rect's
-    space, so a gradient parent hands down the slice of its sweep that ARect covers instead
-    of one representative colour smeared flat across it. }
-  else if TyResolveParentBgFill(AControl, ARect, f) then
-    APainter.FillBackground(ARect, f, 0);
+  Result := not (AControl is TWinControl) and AControl.IsControlVisible
+    and (AControl.Width > 0) and (AControl.Height > 0);
 end;
 
-procedure TyFillParentBgAt(AControl: TControl; APainter: TTyPainter; const ARect: TRect;
-  const AOrigin: TPoint; const AStyle: TTyStyleSet);
+function TyGraphicSiblingsUnder(AControl: TControl; const ARect: TRect; out AArea: TRect): Boolean;
+var
+  par: TWinControl;
+  i: Integer;
+  c: TControl;
+  cr, hit: TRect;
+begin
+  Result := False;
+  AArea := Rect(0, 0, 0, 0);
+  if not (AControl is TWinControl) or (AControl.Parent = nil) then Exit;
+  par := AControl.Parent;
+  { ARect on the parent: the same shift TyResolveParentBgFill makes. }
+  cr := Rect(ARect.Left + AControl.Left, ARect.Top + AControl.Top,
+             ARect.Right + AControl.Left, ARect.Bottom + AControl.Top);
+  for i := 0 to par.ControlCount - 1 do
+  begin
+    c := par.Controls[i];
+    if not TySiblingShows(c) then Continue;
+    if not IntersectRect(hit, c.BoundsRect, cr) then Continue;
+    if Result then UnionRect(AArea, AArea, hit) else AArea := hit;
+    Result := True;
+  end;
+  if Result then OffsetRect(AArea, -AControl.Left, -AControl.Top);
+end;
+
+procedure TyPaintGraphicSiblings(AControl: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AOrigin: TPoint);
+var
+  area: TRect;
+  w, h, x, y, a, d, kb, kw: Integer;
+  onBlack, onWhite, layer: TBGRABitmap;
+  pb, pw, pl: PBGRAPixel;
+
+  function Unmul(AChannel: Byte): Byte;
+  var v: Integer;
+  begin
+    v := AChannel;
+    v := (v * 255 + a div 2) div a;
+    if v > 255 then v := 255;
+    Result := v;
+  end;
+
+  { The graphic controls over area, on ABackdrop: what the parent paints there, the way it paints
+    it -- the DC moved to each control and clipped to it, then LM_PAINT, in their order. }
+  function Render(ABackdrop: TColor): TBGRABitmap;
+  var
+    bmp: TBitmap;
+    par: TWinControl;
+    i, save, ox, oy: Integer;
+    c: TControl;
+    dc, kept: HDC;
+    cv: TCanvas;
+  begin
+    bmp := TBitmap.Create;
+    try
+      bmp.PixelFormat := pf24bit;
+      bmp.SetSize(w, h);
+      bmp.Canvas.Brush.Style := bsSolid;
+      bmp.Canvas.Brush.Color := ABackdrop;
+      bmp.Canvas.FillRect(0, 0, w, h);
+      par := AControl.Parent;
+      ox := AControl.Left + area.Left;   // the bitmap's (0,0) on the parent
+      oy := AControl.Top + area.Top;
+      dc := bmp.Canvas.Handle;
+      for i := 0 to par.ControlCount - 1 do
+      begin
+        c := par.Controls[i];
+        if not TySiblingShows(c) then Continue;
+        if (c.Left >= ox + w) or (c.Top >= oy + h)
+           or (c.Left + c.Width <= ox) or (c.Top + c.Height <= oy) then Continue;
+        { A graphic control's canvas may hold a DC already -- one of its own paints is going on,
+          and this control is being painted onto it. Its WMPaint lets go of the canvas's handle
+          when it ends, so the one it held is given back. }
+        kept := 0;
+        cv := nil;
+        if c is TGraphicControl then
+        begin
+          cv := TGraphicControl(c).Canvas;
+          if (cv <> nil) and cv.HandleAllocated then kept := cv.Handle;
+        end;
+        save := SaveDC(dc);
+        try
+          MoveWindowOrgEx(dc, c.Left - ox, c.Top - oy);
+          IntersectClipRect(dc, 0, 0, c.Width, c.Height);
+          c.Perform(LM_PAINT, WParam(dc), 0);
+        finally
+          RestoreDC(dc, save);
+          if kept <> 0 then cv.Handle := kept;
+        end;
+      end;
+      Result := TBGRABitmap.Create(bmp);
+    finally
+      bmp.Free;
+    end;
+  end;
+
+begin
+  if not TyGraphicSiblingsUnder(AControl, ARect, area) then Exit;
+  w := area.Right - area.Left;
+  h := area.Bottom - area.Top;
+  if (w <= 0) or (h <= 0) then Exit;
+  onBlack := nil;
+  onWhite := nil;
+  layer := nil;
+  try
+    { Painted twice, on black and on white: where the two agree the controls covered the pixel,
+      where they differ they let the backdrop through, and by how much is the difference. That
+      is a layer with alpha -- an anti-aliased edge, a PNG's transparency -- to lay over whatever
+      fill is already there, at whatever scale the painter's layer is. }
+    onBlack := Render(clBlack);
+    onWhite := Render(clWhite);
+    layer := TBGRABitmap.Create(w, h, BGRAPixelTransparent);
+    for y := 0 to h - 1 do
+    begin
+      pb := onBlack.ScanLine[y];
+      pw := onWhite.ScanLine[y];
+      pl := layer.ScanLine[y];
+      for x := 0 to w - 1 do
+      begin
+        { Through Integer locals: Integer(p^.red) on a Byte field is a variable typecast in FPC
+          and reads four bytes. }
+        kw := pw^.red;  kb := pb^.red;   d := kw - kb;
+        kw := pw^.green; kb := pb^.green; d := d + kw - kb;
+        kw := pw^.blue; kb := pb^.blue;  d := (d + kw - kb) div 3;
+        a := 255 - d;
+        if a < 0 then a := 0 else if a > 255 then a := 255;
+        if a > 0 then
+          pl^ := BGRA(Unmul(pb^.red), Unmul(pb^.green), Unmul(pb^.blue), a)
+        else
+          pl^ := BGRAPixelTransparent;
+        Inc(pb);
+        Inc(pw);
+        Inc(pl);
+      end;
+    end;
+    layer.InvalidateBitmap;
+    APainter.DrawLayer(Rect(area.Left + AOrigin.X, area.Top + AOrigin.Y,
+      area.Right + AOrigin.X, area.Bottom + AOrigin.Y), layer);
+  finally
+    layer.Free;
+    onWhite.Free;
+    onBlack.Free;
+  end;
+end;
+
+type
+  { #394. Where the graphic controls under a control are painted with its parent's background:
+    all of the rect, or only its corner gaps -- for a frame whose own body covers the rest. }
+  TTySiblingScope = (sscWhole, sscCorners);
+
+procedure TyPaintSiblingsInScope(AControl: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AOrigin: TPoint; AScope: TTySiblingScope; const ACorners: TTyCorners);
+var
+  w, h: Integer;
+
+  procedure Corner(ARadius: Integer; ARight, ABottom: Boolean);
+  var
+    r: TRect;
+    side: Integer;
+  begin
+    if ARadius <= 0 then Exit;
+    { The arc's anti-aliased edge reaches one pixel further. }
+    side := APainter.Scale(ARadius) + 1;
+    if side > w then side := w;
+    if side > h then side := h;
+    if ARight then r.Left := ARect.Right - side else r.Left := ARect.Left;
+    if ABottom then r.Top := ARect.Bottom - side else r.Top := ARect.Top;
+    r.Right := r.Left + side;
+    r.Bottom := r.Top + side;
+    TyPaintGraphicSiblings(AControl, APainter, r, AOrigin);
+  end;
+
+begin
+  if AScope = sscWhole then
+  begin
+    TyPaintGraphicSiblings(AControl, APainter, ARect, AOrigin);
+    Exit;
+  end;
+  w := ARect.Right - ARect.Left;
+  h := ARect.Bottom - ARect.Top;
+  Corner(ACorners.TL, False, False);
+  Corner(ACorners.TR, True, False);
+  Corner(ACorners.BR, True, True);
+  Corner(ACorners.BL, False, True);
+end;
+
+{ TyFillParentBgAt, with the graphic controls under AControl painted over the parent's
+  background in AScope. }
+procedure TyFillParentBgScoped(AControl: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AOrigin: TPoint; const AStyle: TTyStyleSet; AScope: TTySiblingScope;
+  const ACorners: TTyCorners);
 var
   host: ITyGlassHost;
   off: TPoint;
@@ -2436,6 +2630,8 @@ begin
     // backdrop(off.X+ARect.Left, off.Y+ARect.Top) for the photo to stay seamless.
     APainter.FillImageSlice(dst, host.GlassSharpBackdrop,
       Point(off.X + ARect.Left, off.Y + ARect.Top));
+    { #394: the graphic controls on the form lie over its photo, under the glass pane. }
+    TyPaintSiblingsInScope(AControl, APainter, ARect, AOrigin, AScope, ACorners);
     if tpGlass in AStyle.Present then
       APainter.FillGlass(dst, host.GlassBackdrop,
         Point(off.X + ARect.Left, off.Y + ARect.Top),
@@ -2446,7 +2642,93 @@ begin
     of one representative colour smeared flat across it. A gradient resolves against the
     rect it is FILLED into, and dst is ARect moved, not resized -- so the slice is the same. }
   else if TyResolveParentBgFill(AControl, ARect, f) then
+  begin
     APainter.FillBackground(dst, f, 0);
+    { #394: and over it the graphic controls the parent paints under this control (a TImage).
+      A windowed control's window covers them, so it shows them itself. }
+    TyPaintSiblingsInScope(AControl, APainter, ARect, AOrigin, AScope, ACorners);
+  end;
+end;
+
+procedure TyFillParentBg(AControl: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AStyle: TTyStyleSet);
+begin
+  TyFillParentBgScoped(AControl, APainter, ARect, Point(0, 0), AStyle, sscWhole,
+    Default(TTyCorners));
+end;
+
+procedure TyFillParentBgAt(AControl: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AOrigin: TPoint; const AStyle: TTyStyleSet);
+begin
+  TyFillParentBgScoped(AControl, APainter, ARect, AOrigin, AStyle, sscWhole,
+    Default(TTyCorners));
+end;
+
+{ #394. Whether a frame drawn in AEff (render style applied) covers its rect but for the corner
+  gaps: an opaque solid or gradient body, no glass, no opacity. Then what lies under the control
+  is seen only in those gaps. }
+function TyFrameBodyCovers(const AEff: TTyStyleSet): Boolean;
+begin
+  Result := (tpBackground in AEff.Present)
+    and (AEff.Background.Kind in [tfkSolid, tfkLinearGradient])
+    and not TyFillHasAlpha(AEff.Background)
+    and not (tpGlass in AEff.Present)
+    and not ((tpOpacity in AEff.Present) and (AEff.Opacity < 1));
+end;
+
+{ #394. DrawFrame's ground: the parent's background, and the graphic controls under the control
+  where they can be seen -- only in the corner gaps when the body covers the rest (ABodyCovers:
+  content laid over all of it but those, as DrawFrameUnderContent's is). }
+procedure TyFillFrameGround(AControl: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AStyle: TTyStyleSet; ABodyCovers: Boolean);
+var
+  corners: TTyCorners;
+  eff: TTyStyleSet;
+begin
+  corners := TyEffectiveCorners(AStyle);
+  eff := AStyle;
+  TyApplyRenderStyle(eff, corners);
+  if ABodyCovers or TyFrameBodyCovers(eff) then
+    TyFillParentBgScoped(AControl, APainter, ARect, Point(0, 0), AStyle, sscCorners, corners)
+  else
+    TyFillParentBgScoped(AControl, APainter, ARect, Point(0, 0), AStyle, sscWhole, corners);
+end;
+
+procedure TyFillCornerGapsUnder(AOwner: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AOrigin: TPoint; const ACorners: TTyCorners; AColor: TTyColor);
+var
+  own, area: TRect;
+  saved, ground: TBGRABitmap;
+  op: Single;
+begin
+  own := Rect(ARect.Left - AOrigin.X, ARect.Top - AOrigin.Y,
+              ARect.Right - AOrigin.X, ARect.Bottom - AOrigin.Y);
+  if not TyGraphicSiblingsUnder(AOwner, own, area) then
+  begin
+    APainter.FillCornerGaps(ARect, ACorners, AColor);
+    Exit;
+  end;
+  { The ground is painted where the frame is and taken, and the frame put back: then the gaps
+    get the ground as FillCornerGaps gives them its colour. Laid as it lies, not dimmed with the
+    layer, as FillCornerGaps lays its colour. }
+  saved := APainter.CopyPixels(ARect);
+  if saved = nil then Exit;
+  ground := nil;
+  op := APainter.Opacity;
+  try
+    APainter.Opacity := 1;
+    try
+      TyFillParentBgScoped(AOwner, APainter, own, AOrigin, EmptyStyleSet, sscCorners, ACorners);
+      ground := APainter.CopyPixels(ARect);
+    finally
+      APainter.Opacity := op;
+    end;
+    APainter.PutPixels(ARect, saved);
+    APainter.FillCornerGapsFrom(ARect, ACorners, ground);
+  finally
+    ground.Free;
+    saved.Free;
+  end;
 end;
 
 procedure TyApplyStyleOpacity(AControl: TControl; APainter: TTyPainter;
@@ -3530,6 +3812,12 @@ end;
 
 procedure TyDrawFrameChrome(AOwner: TControl; APainter: TTyPainter; const ARect: TRect;
   const AStyle: TTyStyleSet);
+begin
+  TyDrawFrameChromeAt(AOwner, APainter, ARect, Point(0, 0), AStyle);
+end;
+
+procedure TyDrawFrameChromeAt(AOwner: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AOrigin: TPoint; const AStyle: TTyStyleSet);
 var
   corners, ringCorners: TTyCorners;
   off: Integer;
@@ -3555,7 +3843,7 @@ begin
   // INSIDE the rounded shape, e.g. a checkbox box, is untouched.)
   if (tpShadow in AStyle.Present) and (TyAlphaOf(AStyle.ShadowColor) > 0)
      and not TyResolveGlassHost(AOwner, gHost, gOff) and TyResolveParentBg(AOwner, pc) then
-    APainter.FillCornerGaps(ARect, corners, pc);
+    TyFillCornerGapsUnder(AOwner, APainter, ARect, AOrigin, corners, pc);   // #394: or what is under it
   // Focus ring: only present when a ':focus { outline: ... }' rule resolved.
   if (tpOutline in AStyle.Present) and (AStyle.OutlineWidth > 0) then
   begin
@@ -3571,6 +3859,12 @@ end;
 
 procedure TyDrawChromeFrame(AOwner: TControl; APainter: TTyPainter; const ARect: TRect;
   const AStyle: TTyStyleSet);
+begin
+  TyDrawChromeFrameAt(AOwner, APainter, ARect, Point(0, 0), AStyle);
+end;
+
+procedure TyDrawChromeFrameAt(AOwner: TControl; APainter: TTyPainter; const ARect: TRect;
+  const AOrigin: TPoint; const AStyle: TTyStyleSet);
 var
   corners: TTyCorners;
   effStyle: TTyStyleSet;
@@ -3584,8 +3878,8 @@ begin
   if TyFrameHasChrome(AStyle)
      and ((corners.TL > 0) or (corners.TR > 0) or (corners.BR > 0) or (corners.BL > 0))
      and not TyResolveGlassHost(AOwner, gHost, gOff) and TyResolveParentBg(AOwner, pc) then
-    APainter.FillCornerGaps(ARect, corners, pc);
-  TyDrawFrameChrome(AOwner, APainter, ARect, AStyle);
+    TyFillCornerGapsUnder(AOwner, APainter, ARect, AOrigin, corners, pc);   // #394: or what is under it
+  TyDrawFrameChromeAt(AOwner, APainter, ARect, AOrigin, AStyle);
 end;
 
 procedure TTyCustomControl.DrawFrame(APainter: TTyPainter; const ARect: TRect; const AStyle: TTyStyleSet);
@@ -3598,7 +3892,8 @@ var
   gOff: TPoint;
   effStyle: TTyStyleSet;
 begin
-  TyFillParentBg(Self, APainter, ARect, AStyle);
+  { #394: and the graphic controls under it, where they can be seen. }
+  TyFillFrameGround(Self, APainter, ARect, AStyle, False);
   TyApplyStyleOpacity(Self, APainter, AStyle);
   if (tpShadow in AStyle.Present) and (TyAlphaOf(AStyle.ShadowColor) > 0) then
     APainter.DropShadow(ARect, AStyle.BorderRadius, AStyle.ShadowColor, AStyle.ShadowBlur, AStyle.ShadowOffset);
@@ -3620,7 +3915,7 @@ begin
   // INSIDE the rounded shape, e.g. a checkbox box, is untouched.)
   if (tpShadow in AStyle.Present) and (TyAlphaOf(AStyle.ShadowColor) > 0)
      and not TyResolveGlassHost(Self, gHost, gOff) and TyResolveParentBg(Self, pc) then
-    APainter.FillCornerGaps(ARect, corners, pc);
+    TyFillCornerGapsUnder(Self, APainter, ARect, Point(0, 0), corners, pc);   // #394: or what is under it
   // Focus ring: only present when a ':focus { outline: ... }' rule resolved.
   if (tpOutline in AStyle.Present) and (AStyle.OutlineWidth > 0) then
   begin
@@ -3640,7 +3935,9 @@ var
   corners: TTyCorners;
   eff: TTyStyleSet;
 begin
-  TyFillParentBg(Self, APainter, ARect, AStyle);
+  { #394: the content covers all of it but the corners, so the graphic controls under it are
+    painted only there. }
+  TyFillFrameGround(Self, APainter, ARect, AStyle, True);
   TyApplyStyleOpacity(Self, APainter, AStyle);
   if (tpShadow in AStyle.Present) and (TyAlphaOf(AStyle.ShadowColor) > 0) then
     APainter.DropShadow(ARect, AStyle.BorderRadius, AStyle.ShadowColor, AStyle.ShadowBlur, AStyle.ShadowOffset);

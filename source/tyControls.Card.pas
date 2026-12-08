@@ -247,7 +247,7 @@ begin
   { Dimmed with the card. Plain alpha, no base colour: the layer goes over the child, and a
     base would paint over everything the child drew. }
   if tpOpacity in S.Present then APainter.Opacity := S.Opacity;
-  TyDrawChromeFrame(Self, APainter, R, S);
+  TyDrawChromeFrameAt(Self, APainter, R, AOrigin, S);   // #394: AOrigin, to look under the card
   PaintSeparators(APainter, R);
 end;
 
