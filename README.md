@@ -1,6 +1,6 @@
 # TyControls
 
-Lazarus 自绘控件库。204 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
+Lazarus 自绘控件库。207 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
 
 > **English:** [README.en.md](README.en.md) · **更新日志:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -45,8 +45,9 @@ Lazarus 自绘控件库。204 个控件全部由 BGRABitmap 绘制,外观由 `.t
 
 ## 特性
 
-- **204 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、20 个自绘对话框、22 个数据感知控件,一套配齐
+- **207 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、23 个自绘对话框、22 个数据感知控件,一套配齐
 - **数据感知控件**:单独的 `tycontrols_db` 包,22 个控件绑上 `TDataSource` 的字段就能用,其中数据表格 `TTyDBGrid` 的行为照 LCL `TDBGrid`
+- **打印对话框**:单独的 `tycontrols_print` 包,打印、打印机设置、页面设置三个对话框跟着主题走,读写 Lazarus 的 `Printer`
 - **属性表格**:`TTyPropertyGrid` 在程序运行时列出任意对象的 published 属性,改了直接写回,可多选、按名字过滤、分类显示
 - **终端**:`TTyTerminalView` 照 xterm.js 解析输出、编码按键;示例里接上 ConPTY / PTY 就是一个能用的 shell 窗口
 - **能派生**:大多数控件分成 `TTyCustomXxx`(实现,不发布属性)和 `TTyXxx`(面板上那个)两层,包装自己的控件时只露想露的属性;派生类自动沿用父类的主题样式,也能登记自己的主题键单独换肤,见 [subclassing.md](docs/subclassing.md)
@@ -75,7 +76,7 @@ Lazarus 自绘控件库。204 个控件全部由 BGRABitmap 绘制,外观由 `.t
 
 **1. 安装包**
 
-Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译并重启。运行期包 `tycontrols.lpk` 和数据感知控件包 `tycontrols_db.lpk` 作为依赖自动安装。
+Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译并重启。运行期包 `tycontrols.lpk`、数据感知控件包 `tycontrols_db.lpk` 和打印对话框包 `tycontrols_print.lpk` 作为依赖自动安装。
 
 **2. 新建工程**
 
@@ -93,7 +94,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 
 ## 控件清单
 
-204 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
+207 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
 
 ### 核心 · `TyControls`(2)
 
@@ -372,7 +373,7 @@ CharImage1.GlyphName := 'house';
 
 高级图表在独立项目 [TyAdvanceChart](https://github.com/ACTom/TyAdvanceChart) 里。
 
-### 对话框 · `TyControls Dialogs`(20)
+### 对话框 · `TyControls Dialogs`(23)
 
 | 控件 | 说明 |
 |---|---|
@@ -396,6 +397,9 @@ CharImage1.GlyphName := 'house';
 | `TTySavePreviewDialog` | 保存对话框 + 自定义预览 |
 | `TTyNotification` | 角落通知,自动消失 |
 | `TTyIconBrowserDialog` | 图标浏览器 |
+| `TTyPrintDialog` | 打印对话框(`tycontrols_print` 包),见 [printdialog.md](docs/controls/printdialog.md) |
+| `TTyPrinterSetupDialog` | 打印机设置对话框(`tycontrols_print` 包),见 [printersetupdialog.md](docs/controls/printersetupdialog.md) |
+| `TTyPageSetupDialog` | 页面设置对话框,带页面预览(`tycontrols_print` 包),见 [pagesetupdialog.md](docs/controls/pagesetupdialog.md) |
 
 几个大控件的完整能力见各自文档:[grid.md](docs/controls/grid.md)(`TTyStringGrid`)· [treeview.md](docs/controls/treeview.md)(`TTyTreeView`)· [ttyform.md](docs/controls/ttyform.md)(`TTyForm`)· [dbgrid.md](docs/controls/dbgrid.md)(`TTyDBGrid`)· [propertygrid.md](docs/controls/propertygrid.md)(`TTyPropertyGrid`)· [terminal.md](docs/controls/terminal.md)(`TTyTerminalView`)· [multitrackbar.md](docs/controls/multitrackbar.md)(多滑块)。
 
@@ -540,6 +544,7 @@ TranslateUnitResourceStringsEx('', LangDir, 'tycontrols', 'tyControls.StrConsts'
 - 部署文件名是 `tycontrols.<语言>.po`,由源码里的 `tycontrols.strconsts.<语言>.po` 改名而来。第三个参数必须传 `'tycontrols'`(不能带点,LCL 会把点号后面当扩展名剥掉),第四个参数传真实单元名 `tyControls.StrConsts`。
 - 英文部署也要带 `tycontrols.en.po`,它是日历和日期框的月份、星期名跟随应用语言的开关。
 - 用了数据感知控件(`tycontrols_db`)的,再加一行 `TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_db', 'tyControls.DB.StrConsts')`,部署 `tycontrols.db.strconsts.<语言>.po` 改名后的 `tycontrols_db.<语言>.po`。
+- 用了打印对话框(`tycontrols_print`)的,同样再加一行 `TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_print', 'tyControls.Print.StrConsts')`,部署 `tycontrols.print.strconsts.<语言>.po` 改名后的 `tycontrols_print.<语言>.po`。
 
 完整示例见 [examples/classic/demo](examples/classic/demo/)。
 

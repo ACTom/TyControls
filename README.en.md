@@ -1,6 +1,6 @@
 # TyControls
 
-A custom-drawn component library for Lazarus. All 204 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
+A custom-drawn component library for Lazarus. All 207 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
 
 > **中文:** [README.md](README.md) · **Changelog:** [CHANGELOG.en.md](CHANGELOG.en.md)
 
@@ -45,8 +45,9 @@ Every example, every tab page, in light and dark: see the [gallery](docs/gallery
 
 ## Features
 
-- **204 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
+- **207 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 23 custom-drawn dialogs and 22 data-aware controls
 - **Data-aware controls**: a separate package, `tycontrols_db`, with 22 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
+- **Print dialogs**: a separate package, `tycontrols_print`, with themed print, printer setup and page setup dialogs that work on Lazarus's `Printer`
 - **Property grid**: `TTyPropertyGrid` lists any object's published properties at run time and writes edits straight back, with multiselect, a name filter and categories
 - **Terminal**: `TTyTerminalView` parses output and encodes keys after xterm.js; in the example, hooked up to ConPTY / a PTY, it is a working shell window
 - **Made to be subclassed**: most controls come in two layers, `TTyCustomXxx` (the implementation, nothing published) and `TTyXxx` (the one on the palette), so a wrapper shows only the properties you choose; a subclass keeps its parent's theme styling and can register a theme key of its own to be styled separately, see [subclassing.en.md](docs/subclassing.en.md)
@@ -75,7 +76,7 @@ Requires Lazarus 3.0+, FPC 3.2.2+, and BGRABitmap (OPM package `BGRABitmapPack`)
 
 **1. Install the package**
 
-Open `tycontrols_dt.lpk` in Lazarus and click **Use → Install**; the IDE rebuilds and restarts. The runtime packages `tycontrols.lpk` and `tycontrols_db.lpk` (the data-aware controls) install automatically as dependencies.
+Open `tycontrols_dt.lpk` in Lazarus and click **Use → Install**; the IDE rebuilds and restarts. The runtime packages `tycontrols.lpk`, `tycontrols_db.lpk` (the data-aware controls) and `tycontrols_print.lpk` (the print dialogs) install automatically as dependencies.
 
 **2. New project**
 
@@ -93,7 +94,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 
 ## Control list
 
-204 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
+207 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
 
 ### Core · `TyControls` (2)
 
@@ -372,7 +373,7 @@ The font is embedded in the unit — nothing to ship or install, and it costs no
 
 The advanced chart is in a separate project, [TyAdvanceChart](https://github.com/ACTom/TyAdvanceChart).
 
-### Dialogs · `TyControls Dialogs` (20)
+### Dialogs · `TyControls Dialogs` (23)
 
 | Control | Description |
 |---|---|
@@ -396,6 +397,9 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 | `TTySavePreviewDialog` | Save dialog with a custom preview pane |
 | `TTyNotification` | Corner toast |
 | `TTyIconBrowserDialog` | Icon browser |
+| `TTyPrintDialog` | Print dialog (`tycontrols_print` package), see [printdialog.md](docs/controls/printdialog.md) |
+| `TTyPrinterSetupDialog` | Printer setup dialog (`tycontrols_print` package), see [printersetupdialog.md](docs/controls/printersetupdialog.md) |
+| `TTyPageSetupDialog` | Page setup dialog with a page preview (`tycontrols_print` package), see [pagesetupdialog.md](docs/controls/pagesetupdialog.md) |
 
 The bigger controls have docs of their own (in Chinese): [grid.md](docs/controls/grid.md) (`TTyStringGrid`) · [treeview.md](docs/controls/treeview.md) (`TTyTreeView`) · [ttyform.md](docs/controls/ttyform.md) (`TTyForm`) · [dbgrid.md](docs/controls/dbgrid.md) (`TTyDBGrid`) · [propertygrid.md](docs/controls/propertygrid.md) (`TTyPropertyGrid`) · [terminal.md](docs/controls/terminal.md) (`TTyTerminalView`) · [multitrackbar.md](docs/controls/multitrackbar.md) (the multi-thumb track bars).
 
@@ -540,6 +544,7 @@ Deploy `languages/tycontrols.<lang>.po` next to your own `.po` files. A few note
 - The deployed file name is `tycontrols.<lang>.po`, renamed from the source's `tycontrols.strconsts.<lang>.po`. The third argument must be `'tycontrols'` (no dot — LCL strips everything after a dot as an extension); the real unit name `tyControls.StrConsts` goes in the fourth.
 - English deployments should ship `tycontrols.en.po` too; it is the switch that makes the calendar's and date picker's month and weekday names follow the app language.
 - If you use the data-aware controls (`tycontrols_db`), add `TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_db', 'tyControls.DB.StrConsts')` and deploy `tycontrols.db.strconsts.<lang>.po` renamed to `tycontrols_db.<lang>.po`.
+- If you use the print dialogs (`tycontrols_print`), add `TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_print', 'tyControls.Print.StrConsts')` and deploy `tycontrols.print.strconsts.<lang>.po` renamed to `tycontrols_print.<lang>.po`.
 
 Full example: [examples/classic/demo](examples/classic/demo/).
 
