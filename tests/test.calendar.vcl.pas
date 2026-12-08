@@ -969,6 +969,9 @@ begin
   AssertEquals('and accepts nothing', 0, FAccepts);
   FCal.Key(VK_RIGHT);
   AssertEquals('an arrow neither', EncodeDate(2026, 12, 15), FCal.Date, 0);
+  FCal.Key(VK_RETURN);
+  FCal.Key(VK_SPACE);
+  AssertEquals('Enter and Space accept nothing', 0, FAccepts);
   FCal.Key(VK_NEXT);
   AssertEquals('Page Down still pages', 1, FCal.ViewMonth);
   AssertEquals('no event', 0, FSelEvents);

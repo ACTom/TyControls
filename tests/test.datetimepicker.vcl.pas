@@ -343,6 +343,7 @@ end;
 procedure TTimeDropDownTest.ATimeFieldSpinsUnlessAskedToDrop;
 var
   r: TRect;
+  spinW: Integer;
 begin
   FPicker.SetBounds(0, 0, 160, 28);
   FPicker.TimeDropDown := False;
@@ -353,8 +354,11 @@ begin
   FPicker.Key(VK_F4);
   AssertFalse('F4 drops nothing', FPicker.DroppedDown);
   AssertNull('no wheel was made', FPicker.TimeWheel);
+  spinW := FPicker.PaintedRects.Button.Right - FPicker.PaintedRects.Button.Left;
   FPicker.TimeDropDown := True;
   FPicker.Render;
+  AssertTrue('a drop field''s button column, wider than the spin pair''s',
+    FPicker.PaintedRects.Button.Right - FPicker.PaintedRects.Button.Left > spinW);
   r := FPicker.PaintedRects.ButtonUp;
   FPicker.Down((r.Left + r.Right) div 2, (r.Top + r.Bottom) div 2);
   AssertEquals('a drop button: the press spins nothing', 15, HourOf(FPicker.DateTime));
@@ -623,6 +627,8 @@ begin
             [ppi, i, w.ValueText(i, j), tw, L.Cols[i].Right - L.Cols[i].Left]),
             L.Cols[i].Right - L.Cols[i].Left >= tw);
         end;
+      AssertTrue(Format('%d ppi: the long meridiem gets a wider column than the minutes', [ppi]),
+        L.Cols[3].Right - L.Cols[3].Left > L.Cols[1].Right - L.Cols[1].Left);
       AssertTrue(Format('%d ppi: rows of a scaled height', [ppi]), L.RowH >= MulDiv(20, ppi, 96));
       AssertTrue(Format('%d ppi: the buttons fit under the rows', [ppi]),
         (L.Ok.Top >= L.Body.Bottom) and (L.Ok.Bottom <= sz.cy));
