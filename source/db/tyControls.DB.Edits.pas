@@ -441,6 +441,11 @@ type
     property DataField: string read GetDataField write SetDataField;
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     property Caption stored False;
+    { OFF here, as VCL's TDBText sets it (LCL's TDBText keeps the label's True): the text is the
+      field's, so an '&' in it is a character to show, not an accelerator -- with it on, 'AT&T'
+      came out as 'ATT' with an underline. A migrated VCL form never stores the property, so the
+      default has to be VCL's. Turn it on for a field that really holds a mnemonic. }
+    property ShowAccelChar default False;
   end;
 
   { TTyDBText publishes TTyCustomDBText's properties; everything lives in TTyCustomDBText. }
@@ -1755,6 +1760,7 @@ begin
   { Not csSetCaption: naming the label would put its Name in the caption at run time too. In
     the designer SetName does that on purpose. }
   ControlStyle := ControlStyle - [csSetCaption] + [csReplicatable];
+  ShowAccelChar := False;   // the declared default: field text is shown as it is
   FDataLink := TFieldDataLink.Create;
   FDataLink.Control := Self;
   FDataLink.OnDataChange := @DataChange;

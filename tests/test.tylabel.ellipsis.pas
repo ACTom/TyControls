@@ -8,7 +8,7 @@ interface
 uses
   Classes, SysUtils, Types, Controls, Forms, Graphics, StdCtrls, LMessages, fpcunit, testregistry,
   LazUTF8, BGRABitmap, BGRABitmapTypes,
-  tyControls.Painter, tyControls.TyLabel, tyControls.Accel;
+  tyControls.Painter, tyControls.TyLabel, tyControls.Accel, tyControls.DB.Edits;
 type
   TLabelEllipsisFitTest = class(TTestCase)
   private
@@ -59,6 +59,10 @@ type
     procedure TestOffMeasuresTheAmpersand;
     procedure TestTurningItOffRefitsAutoSize;
     procedure TestOffAnswersNoAltKey;
+    { A data label shows its field's text as it is: off by default (VCL's TDBText), and so
+      not written to a form unless turned on. }
+    procedure TestTheDataTextShowsTheAmpersandByDefault;
+    procedure TestTheDataTextStoresOnlyTurningItOn;
   end;
 
 implementation
@@ -70,6 +74,10 @@ type
     procedure Preferred(out W, H: Integer);
   end;
   TFormKeys = class(TForm);
+  TDBTextAccess = class(TTyDBText)
+  public
+    procedure DoRender(ACanvas: TCanvas; const ARect: TRect);
+  end;
 
   { A focus target that needs no window: CanFocus says yes and SetFocus is recorded. }
   TFocusRecorder = class(TEdit)
@@ -80,6 +88,11 @@ type
   end;
 
 procedure TLabelAccess.DoRender(ACanvas: TCanvas; const ARect: TRect);
+begin
+  RenderTo(ACanvas, ARect, 96);
+end;
+
+procedure TDBTextAccess.DoRender(ACanvas: TCanvas; const ARect: TRect);
 begin
   RenderTo(ACanvas, ARect, 96);
 end;
@@ -507,6 +520,63 @@ begin
   L.ShowAccelChar := True;
   AssertTrue('with it on, Alt+T is', AltKey('T'));
   AssertTrue('and focuses the control', e.Got);
+end;
+
+procedure TLabelShowAccelCharTest.TestTheDataTextShowsTheAmpersandByDefault;
+var
+  L: TDBTextAccess;
+  bmp: TBitmap;
+begin
+  L := TDBTextAccess.Create(nil);
+  bmp := TBitmap.Create;
+  try
+    AssertFalse('off by default for a data label', L.ShowAccelChar);
+    L.Caption := 'AT&T';   // what DataChange puts there from the field
+    bmp.SetSize(100, 20);
+    TyPainterTextLogForTest(FLog);
+    L.DoRender(bmp.Canvas, Rect(0, 0, 100, 20));
+    TyPainterTextLogForTest(nil);
+    AssertEquals('the field''s text, ampersand and all', 'AT&T', DrawnText(FLog, 0));
+  finally
+    bmp.Free;
+    L.Free;
+  end;
+end;
+
+function StreamOf(AComponent: TComponent): string;
+var
+  bin, txt: TMemoryStream;
+begin
+  bin := TMemoryStream.Create;
+  txt := TMemoryStream.Create;
+  try
+    bin.WriteComponent(AComponent);
+    bin.Position := 0;
+    ObjectBinaryToText(bin, txt);
+    SetString(Result, PChar(txt.Memory), txt.Size);
+  finally
+    txt.Free;
+    bin.Free;
+  end;
+end;
+
+procedure TLabelShowAccelCharTest.TestTheDataTextStoresOnlyTurningItOn;
+var
+  L: TTyDBText;
+  lbl: TTyLabel;
+begin
+  L := TTyDBText.Create(nil);
+  lbl := TTyLabel.Create(nil);
+  try
+    AssertEquals('off is the default: not written', 0, Pos('ShowAccelChar', StreamOf(L)));
+    L.ShowAccelChar := True;
+    AssertTrue('on is written', Pos('ShowAccelChar = True', StreamOf(L)) > 0);
+    AssertEquals('a plain label keeps its own default (on, not written)', 0,
+      Pos('ShowAccelChar', StreamOf(lbl)));
+  finally
+    lbl.Free;
+    L.Free;
+  end;
 end;
 
 initialization
