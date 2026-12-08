@@ -19,6 +19,7 @@ uses
   tyControls.ControlBar, tyControls.Controller, tyControls.CoolBar, tyControls.CurrencyEdit,
   tyControls.DateTimePicker, tyControls.Dial, tyControls.Dialogs, tyControls.Dialogs.About,
   tyControls.Dialogs.Color, tyControls.Dialogs.FileDialog, tyControls.Dialogs.Find,
+  tyControls.Dialogs.TextFile, tyControls.Dialogs.TaskDialog,
   tyControls.Dialogs.Font, tyControls.Dialogs.Progress, tyControls.Dialogs.SelectPath,
   tyControls.Dialogs.IconBrowser,
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.Image,
@@ -507,7 +508,7 @@ initialization
     TTySelectPathDialog, TTyColorDialog, TTyFontDialog, TTyFindDialog, TTyReplaceDialog,
     TTyProgressDialog, TTyAboutDialog, TTyOpenDialog, TTySaveDialog, TTyOpenPictureDialog,
     TTySavePictureDialog, TTyOpenPreviewDialog, TTySavePreviewDialog, TTyNotification,
-    TTyIconBrowserDialog]);
+    TTyIconBrowserDialog, TTyOpenTextFileDialog, TTySaveTextFileDialog, TTyTaskDialog]);
   {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302), still registered
   Reg([
     TTyGridCell, TTyFormSurface, TTyForm, TTyDialog, TTyFrame,

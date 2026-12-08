@@ -54,7 +54,8 @@ uses
   tyControls.Button, tyControls.Edit, tyControls.Memo, tyControls.ListBox,
   tyControls.ImageCollection, tyControls.TreeView, tyControls.Painter,
   tyControls.TyLabel, tyControls.CheckBox, tyControls.ComboBox,
-  tyControls.SpinEdit, tyControls.StrConsts;
+  tyControls.SpinEdit, tyControls.StrConsts,
+  tyControls.Dialogs.TaskDialog, tyControls.Dialogs.TextFile, Translations;
 
 type
   TDialogFitTest = class(TTestCase)
@@ -75,6 +76,9 @@ type
     procedure UseDefaultTheme(ADensity: TTyDensity);
     procedure ScanDialog(const AName: string; ADlg: TTyDialog);
     procedure SweepAt(ADensity: TTyDensity; const AThemeName, AExtraCss: string);
+    { #440 / #443: the task dialog with every part it has, collapsed and expanded, and the
+      text file dialogs. }
+    procedure SweepVclDialogs(const AWhere: string);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -86,6 +90,9 @@ type
     procedure TestAtClassicDensityTheDesignedWidthsStand;
     procedure TestTheButtonsOfAStructureEditorShareOneColumn;
     procedure TestWithALargerFontEachCaptionGetsItsOwnWidth;
+    { #440 / #443: the same two questions in the shipped Chinese. The English sweeps above
+      measure the English captions; a translation is as long as it is. }
+    procedure TestTheVclDialogsFitInChinese;
   end;
 
 implementation
@@ -355,6 +362,48 @@ begin
     d := TyBuildTreeNodesEditor(tree);
     try ScanDialog(where + ' TreeNodesEditor', d); finally d.Free; end;
   finally tree.Free; end;
+
+  SweepVclDialogs(where);
+end;
+
+procedure TDialogFitTest.SweepVclDialogs(const AWhere: string);
+var
+  td: TTyTaskDialog;
+  it: TTyTaskDialogButtonItem;
+  tf: TTySaveTextFileDialog;
+  d: TTyDialog;
+begin
+  td := TTyTaskDialog.Create(nil);
+  try
+    td.Caption := 'Backup';
+    td.Title := 'Replace the backup you made earlier today?';
+    td.Text := 'The destination folder already holds a backup from this morning. Replacing it '
+      + 'cannot be undone.';
+    td.ExpandedText := 'C:\Backups\2026-12-09\documents.zip, 2.4 GB, made at 09:14.';
+    td.FooterText := 'Backups older than 30 days are removed automatically.';
+    td.FooterIcon := tdiWarning;
+    td.VerificationText := 'Do not ask me again';
+    td.CommonButtons := [tcbCancel];
+    td.Flags := [tfAllowDialogCancellation, tfUseCommandLinks, tfShowProgressBar];
+    it := TTyTaskDialogButtonItem(td.Buttons.Add);
+    it.Caption := 'Replace the backup';
+    it.CommandLinkHint := 'The old backup is deleted and a new one is made.';
+    it := TTyTaskDialogButtonItem(td.Buttons.Add);
+    it.Caption := 'Keep both';
+    td.RadioButtons.Add.Caption := 'Compress the files';
+    td.RadioButtons.Add.Caption := 'Copy the files as they are';
+    d := td.BuildForm;
+    try ScanDialog(AWhere + ' TaskDialog', d); finally d.Free; end;
+    td.Flags := td.Flags - [tfUseCommandLinks] + [tfExpandedByDefault, tfExpandFooterArea];
+    d := td.BuildForm;
+    try ScanDialog(AWhere + ' TaskDialog expanded', d); finally d.Free; end;
+  finally td.Free; end;
+
+  tf := TTySaveTextFileDialog.Create(nil);
+  try
+    d := tf.BuildForm;
+    try ScanDialog(AWhere + ' SaveTextFileDialog', d); finally d.Free; end;
+  finally tf.Free; end;
 end;
 
 procedure TDialogFitTest.TestEveryDialogFitsAtEveryDensity;
@@ -644,6 +693,46 @@ begin
   finally find.Free; end;
 
   UseDefaultTheme(tdClassic);   { the larger font off again }
+end;
+
+procedure TDialogFitTest.TestTheVclDialogsFitInChinese;
+var
+  po: TPOFile;
+  root: string;
+begin
+  root := ExtractFilePath(ParamStr(0)) + '..' + PathDelim + 'languages' + PathDelim;
+  po := TPOFile.Create(root + 'tycontrols.strconsts.zh_CN.po');
+  try
+    AssertTrue('the shipped Chinese', TranslateUnitResourceStrings('tyControls.StrConsts', po));
+  finally
+    po.Free;
+  end;
+  try
+    AssertEquals('precondition: Chinese', '显示详细信息', rsTdShowDetails);
+    UseDefaultTheme(tdClassic);
+    SweepVclDialogs('default/classic/zh');
+    UseDefaultTheme(tdModern);
+    SweepVclDialogs('default/modern/zh');
+    TyDefaultController.ThemeName := 'showcase';
+    TyDefaultController.Density := tdModern;
+    SweepVclDialogs('showcase/modern/zh');
+  finally
+    { English again: the template, whose entries have no translation, gives every string its
+      English back (TPOFile falls back to the msgid). }
+    po := TPOFile.Create(root + 'tyControls.StrConsts.pot');
+    try
+      TranslateUnitResourceStrings('tyControls.StrConsts', po);
+    finally
+      po.Free;
+    end;
+  end;
+  AssertEquals('English again', 'Show details', rsTdShowDetails);
+  if FFailures.Count > 0 then
+    Fail(IntToStr(FFailures.Count) + ' dialog layout problem(s) in Chinese:' + LineEnding
+      + FFailures.Text);
+  if FCut.Count > 0 then
+    Fail(IntToStr(FCut.Count) + ' text(s) wider than the control that shows them in Chinese:'
+      + LineEnding + FCut.Text);
 end;
 
 initialization

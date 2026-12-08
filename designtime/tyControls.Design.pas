@@ -60,7 +60,8 @@ uses
   tyControls.Dialogs.IconBrowser,
   tyControls.Dialogs.Color, tyControls.Dialogs.Font,
   tyControls.Dialogs.Find, tyControls.Dialogs.Progress, tyControls.Dialogs.About,
-  tyControls.Dialogs.FileDialog, tyControls.PreviewBox, tyControls.ImageView,
+  tyControls.Dialogs.FileDialog, tyControls.Dialogs.TextFile, tyControls.Dialogs.TaskDialog,
+  tyControls.PreviewBox, tyControls.ImageView,
   tyControls.Chart, tyControls.HtmlLabel,
   tyControls.Bevel, tyControls.Divider, tyControls.PaintPanel, tyControls.SizeBox,
   tyControls.RadioGroup, tyControls.CheckGroup, tyControls.ToolGroupPanel,
@@ -277,7 +278,8 @@ begin
      TTyFindDialog, TTyReplaceDialog, TTyProgressDialog, TTyAboutDialog,
      TTyOpenDialog, TTySaveDialog, TTyOpenPictureDialog, TTySavePictureDialog,
      TTyOpenPreviewDialog, TTySavePreviewDialog, TTyNotification,
-     TTyIconBrowserDialog]);
+     TTyIconBrowserDialog,
+     TTyOpenTextFileDialog, TTySaveTextFileDialog, TTyTaskDialog]);
   { The content host MUST be a registered component class, or deleting it is unrecoverable. The
     designer records a delete by SERIALIZING the component to LFM text (TDesigner.AddUndoAction ->
     CopySelectionToStream) and undoes it by PASTING that text back —so undo runs through the same
