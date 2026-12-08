@@ -1,6 +1,7 @@
 ﻿<#
   Rebuild docs/gallery: a screenshot of every example, in English, light and dark, one per
-  page of its page control -- plus the demo in every built-in skin -- and the two gallery
+  page of its page control (or per view, see $viewSteps) -- plus the demo in every built-in
+  skin -- and the two gallery
   pages that show them (docs/gallery.md, docs/gallery.en.md).
 
   Neither the examples nor the library are touched. Each example is copied to
@@ -60,19 +61,41 @@ $pagePicks = @{
 # tools/gallery/tyGalleryCapture.pas): an example that opens empty gets something to show.
 $beforeSteps = @{
   'terminal' = 'pick:CmbRecording=git-log-color.cast;click:BtnFit;click:BtnPlay;wait:11000'
+  'richedit' = 'click:MnuSampleFormats;wait:1500'
+}
+
+# Examples that navigate their pages themselves (a side menu, a segmented control, rail
+# buttons; their page controls hide the tabs): the views to shoot, each reached through that
+# navigation (TY_GALLERY_VIEWS, see tools/gallery/tyGalleryCapture.pas), in place of the pages.
+# A view's actions run from wherever the previous view left the window.
+$viewSteps = @{
+  'modern-admin'    = @('analytics=pick:Nav=Analytics', 'users=pick:Nav=Users', 'roles=pick:Nav=Roles',
+                        'server-monitoring=pick:Nav=Server monitoring', 'alerts=pick:Nav=Alerts',
+                        'new-request=pick:Nav=New request', 'my-requests=pick:Nav=My requests')
+  'modern-calendar' = @('month=pick:ViewSelector=Month', 'week=pick:ViewSelector=Week')
+  'modern-message'  = @('chats=click:ChatNav', 'contacts=click:ContactsNav',
+                        'favorites=click:FavoritesNav', 'discover=click:DiscoverNav')
+  'modern-recipes'  = @('recipes=pick:ViewNav=Recipes', 'recipe=click:Open0',
+                        'shopping-list=click:AddToList;click:Open3;click:AddToList;pick:ViewNav=Shopping list')
 }
 
 # The README's pictures: copies of gallery pictures under docs/images, so the README in the
 # release bundle (which leaves the gallery out) still has them. Refreshed on every run.
 $readmePicks = [ordered]@{
-  'antd-antdesign.png' = 'modern-antdesign/01-dashboard-light.png'
+  'admin.png'          = 'modern-admin/01-analytics-light.png'
+  'modern-mail.png'    = 'modern-mail/main-light.png'
+  'modern-music.png'   = 'modern-music/main-dark.png'
+  'modern-files.png'   = 'modern-files/main-light.png'
+  'modern-message.png' = 'modern-message/01-chats-dark.png'
+  'modern-calendar.png' = 'modern-calendar/02-week-light.png'
+  'modern-recipes.png' = 'modern-recipes/02-recipe-dark.png'
   'skin-classic.png'   = 'demo/skin-classic.png'
   'skin-win11.png'     = 'demo/skin-win11.png'
   'skin-material3.png' = 'demo/skin-material3.png'
   'demo-light.png'     = 'demo/01-tab-1-light.png'
   'demo-dark.png'      = 'demo/01-tab-1-dark.png'
   'demo-green.png'     = 'demo/skin-green.png'
-  'grid.png'           = 'grid/04-editing-cell-types-light.png'
+  'grid.png'           = 'grid/07-editing-cell-types-light.png'
   'treeview.png'       = 'treeview/02-columns-sort-light.png'
   'inputs.png'         = 'inputs/main-light.png'
   'chart.png'          = 'chart/main-light.png'
@@ -118,9 +141,14 @@ function Build-Copy($ex, $lb) {
   $dst = Join-Path $stage $ex.Stage
   robocopy $ex.FullName $dst /MIR /XD lib backup /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { Write-Warning "${name}: copy failed"; return $null }
+  # The files a group's examples share, found through '..' (examples/modern/modern_design_theme.pas).
+  Get-ChildItem (Split-Path $ex.FullName -Parent) -File | Copy-Item -Destination (Split-Path $dst -Parent) -Force
   Copy-Item $capture $dst -Force
   $lpi = Get-ChildItem $dst -Filter *.lpi | Select-Object -First 1
-  $lpr = Join-Path $dst ($lpi.BaseName + '.lpr')
+  # The program the project names, which need not share its name (modern/calendar:
+  # calendar.lpi, calendar_app.lpr).
+  $main = [regex]::Match([IO.File]::ReadAllText($lpi.FullName), '<Filename Value="([^"]+\.lpr)"', 'IgnoreCase')
+  if ($main.Success) { $lpr = Join-Path $dst $main.Groups[1].Value } else { $lpr = Join-Path $dst ($lpi.BaseName + '.lpr') }
   $text = [IO.File]::ReadAllText($lpr)
   if ($text -notmatch 'tyGalleryCapture') {
     $re = [regex]'(?i)\bInterfaces\s*,'
@@ -150,6 +178,7 @@ function Shoot($name, $stageDir, $exe) {
   if ($name -eq 'demo') { $env:TY_GALLERY_SKINS = ($skins -join ',') } else { $env:TY_GALLERY_SKINS = '' }
   if ($pagePicks.ContainsKey($name)) { $env:TY_GALLERY_PAGES = ($pagePicks[$name] -join ',') } else { $env:TY_GALLERY_PAGES = '' }
   if ($beforeSteps.ContainsKey($name)) { $env:TY_GALLERY_BEFORE = $beforeSteps[$name] } else { $env:TY_GALLERY_BEFORE = '' }
+  if ($viewSteps.ContainsKey($name)) { $env:TY_GALLERY_VIEWS = ($viewSteps[$name] -join '|') } else { $env:TY_GALLERY_VIEWS = '' }
   try {
     $p = Start-Process $exe.FullName -ArgumentList '--lang=en' -WorkingDirectory $exe.DirectoryName -PassThru
     if (-not $p.WaitForExit($Timeout * 1000)) {
@@ -161,13 +190,14 @@ function Shoot($name, $stageDir, $exe) {
     Remove-Item Env:TY_GALLERY_SKINS -ErrorAction SilentlyContinue
     Remove-Item Env:TY_GALLERY_BEFORE -ErrorAction SilentlyContinue
     Remove-Item Env:TY_GALLERY_PAGES -ErrorAction SilentlyContinue
+    Remove-Item Env:TY_GALLERY_VIEWS -ErrorAction SilentlyContinue
   }
   $shots = @(Get-ChildItem $dir -Filter *.png).Count
   # the log stays with the build copy, out of docs/
   $log = Join-Path (Join-Path $stage $stageDir) 'capture.log'
   if (Test-Path (Join-Path $dir 'capture.log')) { Move-Item (Join-Path $dir 'capture.log') $log -Force }
   $bad = @()
-  if (Test-Path $log) { $bad = @(Select-String -Path $log -Pattern 'FAILED|no Dark|not in ThemeCombo|no ThemeCombo|BitBlt failed' | ForEach-Object { $_.Line }) }
+  if (Test-Path $log) { $bad = @(Select-String -Path $log -Pattern 'FAILED|no Dark|not in ThemeCombo|no ThemeCombo|BitBlt failed|not in |cannot do' | ForEach-Object { $_.Line }) }
   "{0,-22} {1,3} picture(s){2}" -f $name, $shots, $(if ($bad.Count) { '  ! ' + ($bad -join ' | ') } else { '' })
 }
 
@@ -188,7 +218,7 @@ function Write-Pages {
   $en = New-Object System.Text.StringBuilder
   [void]$zh.AppendLine('# 图库')
   [void]$zh.AppendLine('')
-  [void]$zh.AppendLine('每个示例的截图：有多个标签页的每页一张，亮色、暗色各一张。界面语言为英文，缩放 100%。')
+  [void]$zh.AppendLine('每个示例的截图：有多个标签页的每页一张，有多个视图的 modern 示例每个视图一张，亮色、暗色各一张。界面语言为英文，缩放 100%。')
   [void]$zh.AppendLine('')
   [void]$zh.AppendLine('> English: [gallery.en.md](gallery.en.md).')
   [void]$zh.AppendLine('')
@@ -196,7 +226,7 @@ function Write-Pages {
   [void]$zh.AppendLine('')
   [void]$en.AppendLine('# Gallery')
   [void]$en.AppendLine('')
-  [void]$en.AppendLine('Every example, one picture per tab page, in light and in dark. English UI, 100% scaling.')
+  [void]$en.AppendLine('Every example, one picture per tab page (per view for the modern apps that have several), in light and in dark. English UI, 100% scaling.')
   [void]$en.AppendLine('')
   [void]$en.AppendLine('> 中文版见 [gallery.md](gallery.md)。')
   [void]$en.AppendLine('')
@@ -240,9 +270,26 @@ function Write-Pages {
   [void]$en.AppendLine('')
   [void]$en.AppendLine('The advanced chart is in a separate project, [TyAdvanceChart](https://github.com/ACTom/TyAdvanceChart), along with its example.')
   [void]$en.AppendLine('')
-  foreach ($d in (Get-ChildItem $out -Directory | Sort-Object Name)) {
+  # The modern examples first (docs/gallery/modern-*), then the classic ones, each set under
+  # its own label.
+  $dirs = @(Get-ChildItem $out -Directory | Sort-Object @{ Expression = { -not $_.Name.StartsWith('modern-') } }, Name)
+  $group = ''
+  foreach ($d in $dirs) {
     $views = Get-Views $d.FullName
     if ($views.Count -eq 0) { continue }
+    $g = if ($d.Name.StartsWith('modern-')) { 'modern' } else { 'classic' }
+    if ($g -ne $group) {
+      $group = $g
+      if ($g -eq 'modern') {
+        [void]$zh.AppendLine('**Modern 桌面应用**(`examples/modern/`)：有多个视图的应用，每个视图都是用应用自己的导航切换过去后拍的。')
+        [void]$en.AppendLine('**Modern desktop apps** (`examples/modern/`): where an app has several views, each one is reached through the app''s own navigation.')
+      } else {
+        [void]$zh.AppendLine('**经典示例**(`examples/classic/`)')
+        [void]$en.AppendLine('**Classic examples** (`examples/classic/`)')
+      }
+      [void]$zh.AppendLine('')
+      [void]$en.AppendLine('')
+    }
     foreach ($pair in @(@($zh, '亮色', '暗色'), @($en, 'Light', 'Dark'))) {
       $sb = $pair[0]
       [void]$sb.AppendLine("### $($d.Name)")

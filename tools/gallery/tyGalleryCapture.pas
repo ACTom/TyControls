@@ -9,10 +9,15 @@ unit tyGalleryCapture;
   once the main form is showing, it shoots
 
     * every page of every top-level TTyPageControl (a page control inside another one keeps
-      its default page), or the form as it opens when it has none -- first in light, then in
-      dark, switched through the example's OWN "Dark" switch (or its Light/Dark buttons), so
-      the switch in the picture says what the picture shows; when TY_GALLERY_PAGES lists page
-      names (their captions as file names: 'tab-1', 'gauges'), only those pages;
+      its default page), or the form as it opens when it has none or all its tabs are hidden
+      -- first in light, then in dark, switched through the example's OWN "Dark" switch (or
+      its Light/Dark buttons, or its "Dark" menu item, or the glyph button whose hint is "Switch to dark mode" /
+      "Switch to light mode"), so the switch in the picture says what the picture shows; when
+      TY_GALLERY_PAGES lists page names (their captions as file names: 'tab-1', 'gauges'),
+      only those pages;
+    * or, when TY_GALLERY_VIEWS names views, those instead of the pages: each view is reached
+      through the example's own navigation (the actions of TY_GALLERY_BEFORE) and shot in
+      light, then in dark, so the menu in a picture always matches the page it shows;
     * when TY_GALLERY_SKINS lists theme names, each of them picked in the example's
       ThemeCombo (the demo's skin wall);
 
@@ -32,10 +37,10 @@ interface
 implementation
 
 uses
-  Classes, SysUtils, Types, Windows, Forms, Controls, Graphics, ExtCtrls, FPImage, FPWritePNG,
+  Classes, SysUtils, Types, Windows, Forms, Controls, Graphics, ExtCtrls, Menus, FPImage, FPWritePNG,
   ZStream, BGRABitmap, BGRABitmapTypes,
   tyControls.PageControl, tyControls.TabSheet, tyControls.ToggleSwitch, tyControls.Button,
-  tyControls.ComboBox;
+  tyControls.ComboBox, tyControls.Segmented, tyControls.ListGroupPanel;
 
 type
   { FindByCaption matches any TTyCustomButton (the Light / Dark switches are glyph buttons on
@@ -59,6 +64,7 @@ type
     FSkins: TStringList;
     FPages: TStringList;
     FBefore: TStringList;
+    FViews: TStringList;
     FLog: TStringList;
     FTimer: TTimer;
     FSteps: TList;
@@ -68,6 +74,7 @@ type
     procedure Plan(AForm: TCustomForm);
     procedure Add(AKind: TStepKind; AWait: Integer; const AName: string = '';
       APage: TTyPageControl = nil; AIndex: Integer = -1);
+    procedure AddActions(const AActions: string);
     procedure DoStep(AForm: TCustomForm; AStep: TStep);
     procedure DoAction(AForm: TCustomForm; const AAction: string);
     procedure Finish;
@@ -118,6 +125,7 @@ begin
   for i := 1 to Length(S) do
   begin
     c := S[i];
+    if c = '&' then Continue;   // a caption's mnemonic marker: '&Appearance' is 'appearance'
     if c in ['A'..'Z'] then c := Chr(Ord(c) + 32);
     if c in ['a'..'z', '0'..'9'] then
       Result := Result + c
@@ -166,6 +174,36 @@ begin
   end;
 end;
 
+{ The menu item of AForm captioned "Dark" (its mnemonic ignored). }
+function FindDarkMenuItem(AForm: TCustomForm): TComponent;
+var
+  i: Integer;
+  c: TComponent;
+begin
+  Result := nil;
+  for i := 0 to AForm.ComponentCount - 1 do
+  begin
+    c := AForm.Components[i];
+    if (c is TMenuItem) and (StringReplace(TMenuItem(c).Caption, '&', '', [rfReplaceAll]) = 'Dark') then
+      Exit(c);
+  end;
+end;
+
+{ The first button of AForm whose hint is AHint. }
+function FindByHint(AForm: TCustomForm; const AHint: string): TComponent;
+var
+  i: Integer;
+  c: TComponent;
+begin
+  Result := nil;
+  for i := 0 to AForm.ComponentCount - 1 do
+  begin
+    c := AForm.Components[i];
+    if (c is TTyCustomButton) and (TTyCustomButton(c).Hint = AHint) then
+      Exit(c);
+  end;
+end;
+
 constructor TGallery.Create(const ADir: string);
 var
   s: string;
@@ -185,8 +223,9 @@ begin
   s := SysUtils.GetEnvironmentVariable('TY_GALLERY_PAGES');
   if s <> '' then FPages.DelimitedText := s;
   { What to do to the window before the first picture, ';'-separated:
-      pick:<combo>=<item>  choose an item of a TTyComboBox (its OnChange runs as for a user)
-      click:<button>       click a button
+      pick:<combo>=<item>  choose an item of a TTyComboBox or a TTySegmented, or the item of
+                           that caption in a TTyListGroupPanel (its event runs as for a user)
+      click:<button>       click a button or a menu item
       wait:<ms>            let the program work (a recording plays, a chart animates)
     Components are named as in the form file. }
   FBefore := TStringList.Create;
@@ -194,6 +233,14 @@ begin
   FBefore.Delimiter := ';';
   s := SysUtils.GetEnvironmentVariable('TY_GALLERY_BEFORE');
   if s <> '' then FBefore.DelimitedText := s;
+  { The views to shoot instead of the pages, '|'-separated, each <name>=<actions>: the name
+    goes into the file name, the actions (as in TY_GALLERY_BEFORE) bring the view up. An
+    empty action list shoots the window as the previous view left it. }
+  FViews := TStringList.Create;
+  FViews.StrictDelimiter := True;
+  FViews.Delimiter := '|';
+  s := SysUtils.GetEnvironmentVariable('TY_GALLERY_VIEWS');
+  if s <> '' then FViews.DelimitedText := s;
   Screen.AddHandlerFormAdded(@FormAdded);
 end;
 
@@ -208,6 +255,7 @@ begin
   FSkins.Free;
   FPages.Free;
   FBefore.Free;
+  FViews.Free;
   FLog.Free;
   inherited Destroy;
 end;
@@ -250,33 +298,68 @@ begin
   FSteps.Add(st);
 end;
 
+{ One step per ';'-separated action; 'wait:<ms>' waits that long, anything else 400 ms. }
+procedure TGallery.AddActions(const AActions: string);
+var
+  acts: TStringList;
+  i: Integer;
+begin
+  acts := TStringList.Create;
+  try
+    acts.StrictDelimiter := True;
+    acts.Delimiter := ';';
+    acts.DelimitedText := AActions;
+    for i := 0 to acts.Count - 1 do
+      if acts[i] = '' then
+        Continue
+      else if Copy(acts[i], 1, 5) = 'wait:' then
+        Add(skAction, StrToIntDef(Copy(acts[i], 6, MaxInt), 1000), acts[i])
+      else
+        Add(skAction, 400, acts[i]);
+  finally
+    acts.Free;
+  end;
+end;
+
 { Everything to do, decided once the form is showing. }
 procedure TGallery.Plan(AForm: TCustomForm);
 const
   Modes: array[0..1] of string = ('light', 'dark');
 var
   pcs: TList;
-  i, j, k: Integer;
+  i, j, k, p, shots: Integer;
   pc: TTyPageControl;
-  base: string;
+  base, view, acts: string;
 begin
   pcs := TList.Create;
   try
     CollectPageControls(AForm, pcs);
-    Log(Format('form %s %dx%d, %d top-level page control(s)', [AForm.Name, AForm.Width,
-      AForm.Height, pcs.Count]));
+    Log(Format('form %s %dx%d, %d top-level page control(s), %d view(s)', [AForm.Name,
+      AForm.Width, AForm.Height, pcs.Count, FViews.Count]));
     Add(skPrepare, 1500);
     for i := 0 to FBefore.Count - 1 do
-      if Copy(FBefore[i], 1, 5) = 'wait:' then
-        Add(skAction, StrToIntDef(Copy(FBefore[i], 6, MaxInt), 1000), FBefore[i])
-      else
-        Add(skAction, 400, FBefore[i]);
-    for k := 0 to 1 do
-    begin
-      Add(skMode, 900, Modes[k]);
-      if pcs.Count = 0 then
-        Add(skShot, 50, 'main-' + Modes[k])
-      else
+      AddActions(FBefore[i]);
+    if FViews.Count > 0 then
+      { View by view, light then dark: the navigation of one view is not undone by the next
+        mode, so both pictures of a view show the same state of the window. }
+      for i := 0 to FViews.Count - 1 do
+      begin
+        p := Pos('=', FViews[i]);
+        if p = 0 then p := Length(FViews[i]) + 1;
+        view := Copy(FViews[i], 1, p - 1);
+        acts := Copy(FViews[i], p + 1, MaxInt);
+        base := Format('%.2d-%s', [i + 1, Slug(view)]);
+        Add(skMode, 900, Modes[0]);
+        AddActions(acts);
+        Add(skShot, 50, base + '-' + Modes[0]);
+        Add(skMode, 900, Modes[1]);
+        Add(skShot, 50, base + '-' + Modes[1]);
+      end
+    else
+      for k := 0 to 1 do
+      begin
+        Add(skMode, 900, Modes[k]);
+        shots := 0;
         for i := 0 to pcs.Count - 1 do
         begin
           pc := TTyPageControl(pcs[i]);
@@ -288,10 +371,15 @@ begin
             base := Format('%.2d-%s', [j + 1, Slug(pc.Pages[j].Caption)]);
             if pcs.Count > 1 then base := Slug(pc.Name) + '-' + base;
             Add(skShot, 50, base + '-' + Modes[k]);
+            Inc(shots);
           end;
           Add(skRestore, 50, '', pc, pc.ActivePageIndex);
         end;
-    end;
+        { No page control, or one whose tabs are all hidden (the example navigates it some
+          other way): the window as it opens. }
+        if shots = 0 then
+          Add(skShot, 50, 'main-' + Modes[k]);
+      end;
     if FSkins.Count > 0 then
     begin
       Add(skMode, 700, 'light');
@@ -356,8 +444,8 @@ begin
       DoAction(AForm, AStep.Name);
     skMode:
       if not SetDark(AForm, AStep.Name = 'dark') then
-        Log('no Dark switch and no Light/Dark buttons: ' + AStep.Name +
-          ' is the form as it opens');
+        Log('no Dark switch, Light/Dark buttons, Dark menu item or mode button: ' +
+          AStep.Name + ' is the form as it opens');
     skPage, skRestore:
       if AStep.Index >= 0 then AStep.Page.ActivePageIndex := AStep.Index;
     skShot:
@@ -420,8 +508,9 @@ end;
 procedure TGallery.DoAction(AForm: TCustomForm; const AAction: string);
 var
   verb, arg, item: string;
-  p, j: Integer;
+  p, g, j: Integer;
   c: TComponent;
+  lg: TTyCustomListGroupPanel;
 begin
   p := Pos(':', AAction);
   verb := Copy(AAction, 1, p - 1);
@@ -441,15 +530,47 @@ begin
     if j < 0 then Log('not in ' + arg + ': ' + item)
     else TTyComboBox(c).ItemIndex := j;
   end
+  else if (verb = 'pick') and (c is TTyCustomSegmented) then
+  begin
+    { Setting ItemIndex fires OnChange, as a click does. }
+    j := TTyCustomSegmented(c).Items.IndexOf(item);
+    if j < 0 then Log('not in ' + arg + ': ' + item)
+    else TTyCustomSegmented(c).ItemIndex := j;
+  end
+  else if (verb = 'pick') and (c is TTyCustomListGroupPanel) then
+  begin
+    { The item of that caption in any group; SelectItem fires OnItemClick, as a click does. }
+    lg := TTyCustomListGroupPanel(c);
+    for g := 0 to lg.Groups.Count - 1 do
+      for j := 0 to lg.Groups[g].Items.Count - 1 do
+        if lg.Groups[g].Items[j].Caption = item then
+        begin
+          lg.Expanded[g] := True;
+          lg.SelectItem(g, j);
+          { SelectItem passes over a hidden or disabled item without a word. }
+          if (lg.SelectedGroup <> g) or (lg.SelectedItem <> j) then
+            Log('cannot do: ' + AAction + ' (the item is hidden or disabled)');
+          Exit;
+        end;
+    Log('not in ' + arg + ': ' + item);
+  end
+  { A click runs OnClick even on a hidden button (the recipes example opens a recipe from
+    its library page while another page shows), but not on a disabled one: a user could not. }
+  else if (verb = 'click') and (c is TControl) and not TControl(c).Enabled then
+    Log('cannot do: ' + AAction + ' (disabled)')
+  else if (verb = 'click') and (c is TMenuItem) and not TMenuItem(c).Enabled then
+    Log('cannot do: ' + AAction + ' (disabled)')
   else if (verb = 'click') and (c is TTyCustomButton) then
     TButtonAccess(c).Click
+  else if (verb = 'click') and (c is TMenuItem) then
+    TMenuItem(c).Click
   else
     Log('cannot do: ' + AAction);
 end;
 
 function TGallery.SetDark(AForm: TCustomForm; ADark: Boolean): Boolean;
 var
-  c: TComponent;
+  c, d: TComponent;
 begin
   Result := True;
   c := FindByCaption(AForm, 'Dark', False);
@@ -467,7 +588,20 @@ begin
     TButtonAccess(c).Click;
     Exit;
   end;
-  Result := False;
+  { A checkable "Dark" menu item (the richedit example's View menu). }
+  c := FindDarkMenuItem(AForm);
+  if c <> nil then
+  begin
+    if TMenuItem(c).Checked <> ADark then TMenuItem(c).Click;
+    Exit;
+  end;
+  { One glyph button that toggles, its hint saying what a click would switch to (the modern
+    examples' title bar): click it only when it would switch to the mode wanted. }
+  c := FindByHint(AForm, 'Switch to dark mode');
+  d := FindByHint(AForm, 'Switch to light mode');
+  if ADark and (c <> nil) then TButtonAccess(c).Click
+  else if (not ADark) and (d <> nil) then TButtonAccess(d).Click
+  else if (c = nil) and (d = nil) then Result := False;
 end;
 
 procedure TGallery.Shoot(AForm: TCustomForm; const AName: string);

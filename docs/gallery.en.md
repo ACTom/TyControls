@@ -23,16 +23,75 @@ The same demo window in every built-in skin, plus green, the photo theme in `the
 
 The advanced chart is in a separate project, [TyAdvanceChart](https://github.com/ACTom/TyAdvanceChart), along with its example.
 
-### antdesign
+**Modern desktop apps** (`examples/modern/`): each view is reached through the example's own navigation.
+
+### modern-admin
 
 | Light | Dark |
 |---|---|
-| dashboard<br>![antdesign dashboard](gallery/antdesign/01-dashboard-light.png) | dashboard<br>![antdesign dashboard](gallery/antdesign/01-dashboard-dark.png) |
-| list grid<br>![antdesign list grid](gallery/antdesign/02-list-grid-light.png) | list grid<br>![antdesign list grid](gallery/antdesign/02-list-grid-dark.png) |
-| form entry<br>![antdesign form entry](gallery/antdesign/03-form-entry-light.png) | form entry<br>![antdesign form entry](gallery/antdesign/03-form-entry-dark.png) |
-| feedback<br>![antdesign feedback](gallery/antdesign/04-feedback-light.png) | feedback<br>![antdesign feedback](gallery/antdesign/04-feedback-dark.png) |
-| navigation<br>![antdesign navigation](gallery/antdesign/05-navigation-light.png) | navigation<br>![antdesign navigation](gallery/antdesign/05-navigation-dark.png) |
-| data display<br>![antdesign data display](gallery/antdesign/06-data-display-light.png) | data display<br>![antdesign data display](gallery/antdesign/06-data-display-dark.png) |
+| analytics<br>![modern-admin analytics](gallery/modern-admin/01-analytics-light.png) | analytics<br>![modern-admin analytics](gallery/modern-admin/01-analytics-dark.png) |
+| users<br>![modern-admin users](gallery/modern-admin/02-users-light.png) | users<br>![modern-admin users](gallery/modern-admin/02-users-dark.png) |
+| roles<br>![modern-admin roles](gallery/modern-admin/03-roles-light.png) | roles<br>![modern-admin roles](gallery/modern-admin/03-roles-dark.png) |
+| server monitoring<br>![modern-admin server monitoring](gallery/modern-admin/04-server-monitoring-light.png) | server monitoring<br>![modern-admin server monitoring](gallery/modern-admin/04-server-monitoring-dark.png) |
+| alerts<br>![modern-admin alerts](gallery/modern-admin/05-alerts-light.png) | alerts<br>![modern-admin alerts](gallery/modern-admin/05-alerts-dark.png) |
+| new request<br>![modern-admin new request](gallery/modern-admin/06-new-request-light.png) | new request<br>![modern-admin new request](gallery/modern-admin/06-new-request-dark.png) |
+| my requests<br>![modern-admin my requests](gallery/modern-admin/07-my-requests-light.png) | my requests<br>![modern-admin my requests](gallery/modern-admin/07-my-requests-dark.png) |
+
+### modern-board
+
+| Light | Dark |
+|---|---|
+| ![modern-board](gallery/modern-board/main-light.png) | ![modern-board](gallery/modern-board/main-dark.png) |
+
+### modern-calendar
+
+| Light | Dark |
+|---|---|
+| month<br>![modern-calendar month](gallery/modern-calendar/01-month-light.png) | month<br>![modern-calendar month](gallery/modern-calendar/01-month-dark.png) |
+| week<br>![modern-calendar week](gallery/modern-calendar/02-week-light.png) | week<br>![modern-calendar week](gallery/modern-calendar/02-week-dark.png) |
+
+### modern-chat
+
+| Light | Dark |
+|---|---|
+| ![modern-chat](gallery/modern-chat/main-light.png) | ![modern-chat](gallery/modern-chat/main-dark.png) |
+
+### modern-files
+
+| Light | Dark |
+|---|---|
+| ![modern-files](gallery/modern-files/main-light.png) | ![modern-files](gallery/modern-files/main-dark.png) |
+
+### modern-mail
+
+| Light | Dark |
+|---|---|
+| ![modern-mail](gallery/modern-mail/main-light.png) | ![modern-mail](gallery/modern-mail/main-dark.png) |
+
+### modern-message
+
+| Light | Dark |
+|---|---|
+| chats<br>![modern-message chats](gallery/modern-message/01-chats-light.png) | chats<br>![modern-message chats](gallery/modern-message/01-chats-dark.png) |
+| contacts<br>![modern-message contacts](gallery/modern-message/02-contacts-light.png) | contacts<br>![modern-message contacts](gallery/modern-message/02-contacts-dark.png) |
+| favorites<br>![modern-message favorites](gallery/modern-message/03-favorites-light.png) | favorites<br>![modern-message favorites](gallery/modern-message/03-favorites-dark.png) |
+| discover<br>![modern-message discover](gallery/modern-message/04-discover-light.png) | discover<br>![modern-message discover](gallery/modern-message/04-discover-dark.png) |
+
+### modern-music
+
+| Light | Dark |
+|---|---|
+| ![modern-music](gallery/modern-music/main-light.png) | ![modern-music](gallery/modern-music/main-dark.png) |
+
+### modern-recipes
+
+| Light | Dark |
+|---|---|
+| recipes<br>![modern-recipes recipes](gallery/modern-recipes/01-recipes-light.png) | recipes<br>![modern-recipes recipes](gallery/modern-recipes/01-recipes-dark.png) |
+| recipe<br>![modern-recipes recipe](gallery/modern-recipes/02-recipe-light.png) | recipe<br>![modern-recipes recipe](gallery/modern-recipes/02-recipe-dark.png) |
+| shopping list<br>![modern-recipes shopping list](gallery/modern-recipes/03-shopping-list-light.png) | shopping list<br>![modern-recipes shopping list](gallery/modern-recipes/03-shopping-list-dark.png) |
+
+**Classic examples** (`examples/classic/`)
 
 ### button
 
@@ -63,6 +122,13 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 | Light | Dark |
 |---|---|
 | ![checkbox](gallery/checkbox/main-light.png) | ![checkbox](gallery/checkbox/main-dark.png) |
+
+### chromeoverlay
+
+| Light | Dark |
+|---|---|
+| cards<br>![chromeoverlay cards](gallery/chromeoverlay/01-cards-light.png) | cards<br>![chromeoverlay cards](gallery/chromeoverlay/01-cards-dark.png) |
+| other containers<br>![chromeoverlay other containers](gallery/chromeoverlay/02-other-containers-light.png) | other containers<br>![chromeoverlay other containers](gallery/chromeoverlay/02-other-containers-dark.png) |
 
 ### combobox
 
@@ -131,14 +197,17 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 |---|---|
 | basics virtualization<br>![grid basics virtualization](gallery/grid/01-basics-virtualization-light.png) | basics virtualization<br>![grid basics virtualization](gallery/grid/01-basics-virtualization-dark.png) |
 | appearance<br>![grid appearance](gallery/grid/02-appearance-light.png) | appearance<br>![grid appearance](gallery/grid/02-appearance-dark.png) |
-| sort filter group<br>![grid sort filter group](gallery/grid/03-sort-filter-group-light.png) | sort filter group<br>![grid sort filter group](gallery/grid/03-sort-filter-group-dark.png) |
-| editing cell types<br>![grid editing cell types](gallery/grid/04-editing-cell-types-light.png) | editing cell types<br>![grid editing cell types](gallery/grid/04-editing-cell-types-dark.png) |
-| selection data clipboard<br>![grid selection data clipboard](gallery/grid/05-selection-data-clipboard-light.png) | selection data clipboard<br>![grid selection data clipboard](gallery/grid/05-selection-data-clipboard-dark.png) |
-| events hooks<br>![grid events hooks](gallery/grid/06-events-hooks-light.png) | events hooks<br>![grid events hooks](gallery/grid/06-events-hooks-dark.png) |
-| rendering headers<br>![grid rendering headers](gallery/grid/07-rendering-headers-light.png) | rendering headers<br>![grid rendering headers](gallery/grid/07-rendering-headers-dark.png) |
-| data in out<br>![grid data in out](gallery/grid/08-data-in-out-light.png) | data in out<br>![grid data in out](gallery/grid/08-data-in-out-dark.png) |
-| cell abilities<br>![grid cell abilities](gallery/grid/09-cell-abilities-light.png) | cell abilities<br>![grid cell abilities](gallery/grid/09-cell-abilities-dark.png) |
-| draw grid<br>![grid draw grid](gallery/grid/10-draw-grid-light.png) | draw grid<br>![grid draw grid](gallery/grid/10-draw-grid-dark.png) |
+| sort filter<br>![grid sort filter](gallery/grid/03-sort-filter-light.png) | sort filter<br>![grid sort filter](gallery/grid/03-sort-filter-dark.png) |
+| tree column<br>![grid tree column](gallery/grid/04-tree-column-light.png) | tree column<br>![grid tree column](gallery/grid/04-tree-column-dark.png) |
+| tree from ids<br>![grid tree from ids](gallery/grid/05-tree-from-ids-light.png) | tree from ids<br>![grid tree from ids](gallery/grid/05-tree-from-ids-dark.png) |
+| grouping<br>![grid grouping](gallery/grid/06-grouping-light.png) | grouping<br>![grid grouping](gallery/grid/06-grouping-dark.png) |
+| editing cell types<br>![grid editing cell types](gallery/grid/07-editing-cell-types-light.png) | editing cell types<br>![grid editing cell types](gallery/grid/07-editing-cell-types-dark.png) |
+| selection data clipboard<br>![grid selection data clipboard](gallery/grid/08-selection-data-clipboard-light.png) | selection data clipboard<br>![grid selection data clipboard](gallery/grid/08-selection-data-clipboard-dark.png) |
+| events hooks<br>![grid events hooks](gallery/grid/09-events-hooks-light.png) | events hooks<br>![grid events hooks](gallery/grid/09-events-hooks-dark.png) |
+| rendering headers<br>![grid rendering headers](gallery/grid/10-rendering-headers-light.png) | rendering headers<br>![grid rendering headers](gallery/grid/10-rendering-headers-dark.png) |
+| data in out<br>![grid data in out](gallery/grid/11-data-in-out-light.png) | data in out<br>![grid data in out](gallery/grid/11-data-in-out-dark.png) |
+| cell abilities<br>![grid cell abilities](gallery/grid/12-cell-abilities-light.png) | cell abilities<br>![grid cell abilities](gallery/grid/12-cell-abilities-dark.png) |
+| draw grid<br>![grid draw grid](gallery/grid/13-draw-grid-light.png) | draw grid<br>![grid draw grid](gallery/grid/13-draw-grid-dark.png) |
 
 ### groupbox
 
@@ -241,6 +310,12 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 | Light | Dark |
 |---|---|
 | new document 1<br>![ribbon new document 1](gallery/ribbon/01-new-document-1-light.png) | new document 1<br>![ribbon new document 1](gallery/ribbon/01-new-document-1-dark.png) |
+
+### richedit
+
+| Light | Dark |
+|---|---|
+| ![richedit](gallery/richedit/main-light.png) | ![richedit](gallery/richedit/main-dark.png) |
 
 ### rtl
 

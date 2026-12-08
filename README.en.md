@@ -4,9 +4,18 @@ A custom-drawn component library for Lazarus. All 204 controls are rendered with
 
 > **中文:** [README.md](README.md) · **Changelog:** [CHANGELOG.en.md](CHANGELOG.en.md)
 
-![Ant Design Pro layout example](docs/images/antd-antdesign.png)
+![The admin example: an admin panel's analytics page](docs/images/admin.png)
 
-**Same program, different theme name:**
+### Modern desktop apps
+
+| | | |
+|---|---|---|
+| **mail** folders, message list, reading pane<br>![mail](docs/images/modern-mail.png) | **music** albums, play queue, progress and volume<br>![music player](docs/images/modern-music.png) | **files** folder tree, tabs, path bar, preview<br>![file manager](docs/images/modern-files.png) |
+| **message** conversations and a chat<br>![messaging](docs/images/modern-message.png) | **calendar** week view with events<br>![calendar](docs/images/modern-calendar.png) | **recipes** servings-scaled ingredients, step-by-step method<br>![recipes](docs/images/modern-recipes.png) |
+
+The nine desktop apps in `examples/modern/` use the Modern density (`tdModern`) and a style sheet of their own, and all switch between light and dark. Every app, every view, in light and dark: see the [gallery](docs/gallery.en.md).
+
+### Same program, different theme name
 
 | `classic` | `win11` | `material3` |
 |---|---|---|

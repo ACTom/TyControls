@@ -4,9 +4,18 @@ Lazarus 自绘控件库。204 个控件全部由 BGRABitmap 绘制,外观由 `.t
 
 > **English:** [README.en.md](README.en.md) · **更新日志:** [CHANGELOG.md](CHANGELOG.md)
 
-![Ant Design Pro 布局示例](docs/images/antd-antdesign.png)
+![admin 示例:后台管理的分析页](docs/images/admin.png)
 
-**同一个程序,只换一个主题名:**
+### Modern 桌面应用
+
+| | | |
+|---|---|---|
+| **mail** 文件夹、邮件列表、阅读窗格<br>![邮件](docs/images/modern-mail.png) | **music** 专辑、播放队列、进度和音量<br>![音乐播放器](docs/images/modern-music.png) | **files** 文件夹树、多标签、路径导航、预览<br>![文件管理](docs/images/modern-files.png) |
+| **message** 会话列表和聊天窗口<br>![即时通讯](docs/images/modern-message.png) | **calendar** 周视图和日程<br>![日历](docs/images/modern-calendar.png) | **recipes** 按份数换算用料、分步做法<br>![菜谱](docs/images/modern-recipes.png) |
+
+`examples/modern/` 下的 9 个桌面应用都用 Modern 密度(`tdModern`)和自己的样式表,都能切亮暗。每个应用每个视图的亮色、暗色截图都在[图库](docs/gallery.md)里。
+
+### 同一个程序,只换一个主题名
 
 | `classic` | `win11` | `material3` |
 |---|---|---|
