@@ -41,6 +41,7 @@ type
   TVclShellTreeAccessGlyph = class(TTyShellTreeView)
   public
     procedure XImageIndex(ANode: PTyTreeNode; var AIndex: Integer; var AGhosted: Boolean);
+    procedure XImageKind(ANode: PTyTreeNode; AKind: TTyVTImageKind; var AIndex: Integer);
   end;
 
   { A combo whose drives are described by the test, not by this machine. }
@@ -139,6 +140,7 @@ type
     procedure TearDown; override;
   published
     procedure TestOffByDefaultTheListKeepsItsKindGlyphs;
+    procedure TestTheTreeAnswersOnlyNormalAndSelected;
     {$IFDEF MSWINDOWS}
     procedure TestTheSystemDrawsAFileTypeAtItsSmallSize;
     procedure TestOnePicturePerExtensionNotPerFile;
@@ -188,6 +190,15 @@ procedure TVclShellTreeAccessGlyph.XImageIndex(ANode: PTyTreeNode; var AIndex: I
   var AGhosted: Boolean);
 begin
   DoGetImageIndex(ANode, ikNormal, 0, AGhosted, AIndex);
+end;
+
+procedure TVclShellTreeAccessGlyph.XImageKind(ANode: PTyTreeNode; AKind: TTyVTImageKind;
+  var AIndex: Integer);
+var
+  ghosted: Boolean;
+begin
+  ghosted := False;
+  DoGetImageIndex(ANode, AKind, 0, ghosted, AIndex);
 end;
 
 procedure TVclShellListAccess.XLayout;
@@ -750,6 +761,33 @@ begin
     FList.XImage(EntryRow(FList, 'one.txt')));
   AssertEquals('a folder is the folder glyph', Ord(skFolder),
     FList.XImage(EntryRow(FList, 'folder')));
+end;
+
+{ The tree asks for an overlay and (with state images) a state picture too, seeded -1. A shell
+  tree has neither: answering them with its glyph drew the glyph twice. }
+procedure TVclShellSystemIconTest.TestTheTreeAnswersOnlyNormalAndSelected;
+var
+  tree: TTyShellTreeView;
+  idx: Integer;
+begin
+  tree := TTyShellTreeView.Create(nil);
+  try
+    tree.Root := FRoot;
+    idx := -1;
+    TVclShellTreeAccessGlyph(tree).XImageKind(tree.GetFirst, ikNormal, idx);
+    AssertEquals('normal: the folder', TyShellTreeFolderGlyph, idx);
+    idx := TyShellTreeFolderGlyph;
+    TVclShellTreeAccessGlyph(tree).XImageKind(tree.GetFirst, ikSelected, idx);
+    AssertEquals('selected: the same folder', TyShellTreeFolderGlyph, idx);
+    idx := -1;
+    TVclShellTreeAccessGlyph(tree).XImageKind(tree.GetFirst, ikOverlay, idx);
+    AssertEquals('no overlay', -1, idx);
+    idx := -1;
+    TVclShellTreeAccessGlyph(tree).XImageKind(tree.GetFirst, ikState, idx);
+    AssertEquals('no state picture', -1, idx);
+  finally
+    tree.Free;
+  end;
 end;
 
 {$IFDEF MSWINDOWS}
