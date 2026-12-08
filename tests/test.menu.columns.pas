@@ -682,6 +682,9 @@ end;
 procedure TMenuAutoHotkeys451Test.TestTheRetryPassWinsWhenItPlacesMore;
 begin
   AssertEquals('A&B|&A', Run(['AB', 'A']));
+  { Every pass places two of the three; the first stays (a later pass must place MORE to
+    replace it, as VCL's LDid.Count > LBestCount). The last pass would give 'AB|&B|&A'. }
+  AssertEquals('a pass that places no more does not win', '&AB|&B|A', Run(['AB', 'B', 'A']));
 end;
 
 procedure TMenuAutoHotkeys451Test.TestDigitsAndLowerCaseCount;
