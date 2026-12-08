@@ -5,23 +5,42 @@ uses
   Classes, SysUtils, Types, Controls, Graphics, LCLType,
   tyControls.Painter, tyControls.Controller, tyControls.Base, tyControls.Panel;
 type
-  { A track (column or row) is sized in one of three ways:
+  { A track (column or row) is sized in one of four ways:
       tgtAbsolute — a fixed logical-px length (Value = the px count).
       tgtPercent  — a percentage (Value = 0..100) of the ORIGINAL total minus spacing.
-      tgtStar     — a "star" / auto track: shares the leftover space in PROPORTION to
+      tgtStar     — a "star" track: shares the leftover space in PROPORTION to
                     its weight (Value = share count, floored at 1; '*' = 1, '2*' = 2×),
-                    the LAST star absorbing the integer-division rounding remainder. }
-  TTyGridTrackKind = (tgtAbsolute, tgtPercent, tgtStar);
+                    the LAST star absorbing the integer-division rounding remainder.
+      tgtAuto     — as wide (tall) as the content of its cells ('auto' in ColumnSizes /
+                    RowSizes, #472). The panel measures the cells and hands the solver the
+                    length in Value, in device px; the solver takes it as it takes an
+                    absolute track. Appended last so the ordinals of the other three stay. }
+  TTyGridTrackKind = (tgtAbsolute, tgtPercent, tgtStar, tgtAuto);
 
   TTyGridTrack = record
     Kind: TTyGridTrackKind;
-    Value: Integer;   // px for tgtAbsolute; 0..100 for tgtPercent; share count for tgtStar (>=1)
+    Value: Integer;   // px for tgtAbsolute / tgtAuto; 0..100 for tgtPercent; share count for tgtStar (>=1)
   end;
   TTyGridTracks = array of TTyGridTrack;
 
   { Local integer-array alias (tyControls.Types has no shared one; declaring our own
     avoids a hard dependency on the per-unit TTyIntArray in Edit/Memo). }
   TTyGridIntArray = array of Integer;
+
+  { #472. One cell as the span resolver sees it: its slot (Col, Row) and the spans it asks for. }
+  TTyGridSpanCell = record
+    Col, Row: Integer;
+    ColSpan, RowSpan: Integer;
+  end;
+  TTyGridSpanCells = array of TTyGridSpanCell;
+
+  { What the resolver gives each cell: the spans it really gets, or Covered when its slot lies
+    under another cell's span. A cell outside the grid gets neither (Covered False, spans 0). }
+  TTyGridPlacement = record
+    ColSpan, RowSpan: Integer;
+    Covered: Boolean;
+  end;
+  TTyGridPlacements = array of TTyGridPlacement;
 
 type
   { One cell of a TTyGridPanel. A transparent, windowed container: it paints NOTHING
@@ -40,12 +59,18 @@ type
     FPadding: Integer;
     FCol: Integer;
     FRow: Integer;
+    FColSpan: Integer;
+    FRowSpan: Integer;
+    FCovered: Boolean;
     FProvisional: Boolean;
     procedure SetPadding(AValue: Integer);
     procedure SetCol(AValue: Integer);
     procedure SetRow(AValue: Integer);
+    procedure SetColSpan(AValue: Integer);
+    procedure SetRowSpan(AValue: Integer);
   protected
     procedure SetParent(AParent: TWinControl); override;
+    procedure Loaded; override;
     function GetStyleTypeKey: string; override;
     procedure AdjustClientRect(var ARect: TRect); override;
     { Split out of Paint so the paint path is drivable with NO window handle (the
@@ -59,9 +84,22 @@ type
       a constructor default. A streamed load discards these once real cells arrive (see
       TTyGridPanel.Loaded); a designer drop / code path keeps them. }
     property Provisional: Boolean read FProvisional write FProvisional;
-    { Set by the owning grid; TTyGridCell publishes them so a streamed form re-seats the cell. }
+    { Set by the owning grid; TTyGridCell publishes them so a streamed form re-seats the cell.
+      A cell parented to a grid with no Col or Row (-1, the constructor's) goes to the grid's
+      next free slot (#472). }
     property Col: Integer read FCol write SetCol;
     property Row: Integer read FRow write SetRow;
+    { #472. How many columns / rows the cell covers from its slot, to the right / downwards.
+      Below 1 counts as 1; a span past the last track stops there. The cells whose slots it
+      covers are Covered: the grid gives them no room, and they keep what they hold, so a
+      smaller span brings them back. Where two spans would overlap, the cell that comes first
+      in reading order (top row first, left to right) keeps the slots, and the later span
+      stops short of them -- across first, then down. }
+    property ColSpan: Integer read FColSpan write SetColSpan default 1;
+    property RowSpan: Integer read FRowSpan write SetRowSpan default 1;
+    { #472. True while another cell's span covers this cell's slot: the grid then gives the
+      cell no room (zero size at its slot). Set by the grid's layout, not streamed. }
+    property Covered: Boolean read FCovered;
     property Padding: Integer read FPadding write SetPadding default 0;
   end;
 
@@ -120,6 +158,8 @@ type
     property Controller;
     property Col;
     property Row;
+    property ColSpan;
+    property RowSpan;
     property Padding;
     property Align;
     property Anchors;
@@ -132,7 +172,9 @@ type
     owned by the form and parented to the grid (mirrors TTyPageControl/TTyTabSheet);
     a control dropped into a cell is constrained (alClient) to that cell. Track sizes
     come from the published ColumnSizes/RowSizes strings (empty = all-star / equal),
-    solved by the pure TyGridTrackSizes/TyGridTrackOrigins/TyGridCellRect. No spanning. }
+    solved by the pure TyGridTrackSizes/TyGridTrackOrigins/TyGridCellRect. A cell can
+    span several tracks (ColSpan/RowSpan, resolved by TyGridResolveSpans); an 'auto' track
+    is as long as the content of its cells (#472). }
   TTyGridCellArray = array of TObject;   // TTyCustomGridCell (see FCells)
 
   TTyCustomGridPanel = class(TTyCustomPanel)
@@ -157,14 +199,31 @@ type
     function  CellIndex(ACol, ARow: Integer): Integer;
     procedure EnsureCells;           // create/destroy cells to match Count, preserve in-bounds
     procedure DiscardProvisionalCells;  // free the constructor-seeded default cells
+    { #472. FCells as the span resolver sees them, and what it makes of them (parallel to FCells). }
+    function  SpanCells: TTyGridSpanCells;
+    function  ResolvePlacements: TTyGridPlacements;
+    { #472. Seat ACell in the next free slot (reading order); with none free, a row is added
+      and the cell takes its first slot. AEnsure False leaves filling and laying out to the
+      caller (Loaded seats several cells, then fills once). }
+    procedure PlaceInFreeSlot(ACell: TObject; AEnsure: Boolean = True);
+    { #472. Whether a cell registered before ACell has the same slot. }
+    function  SlotTakenBefore(ACell: TObject): Boolean;
+    { #472. The content length of an 'auto' track: the largest preferred width (AColumns) or
+      height of the cells that sit in that track alone. }
+    function  AutoTrackLength(ATrack: Integer; AColumns: Boolean;
+      const APlace: TTyGridPlacements): Integer;
+    function  HasAutoTracks: Boolean;
     { The tracks of both axes, solved for AClient in DEVICE px. Spacing and an absolute
       track are logical px ("a fixed logical-px length"); the client rect they are solved
-      against is device px, so both are scaled by the panel's PPI first. ONE solver for the
-      layout and for the design-time guides, so the guides are drawn where the cells are. }
-    procedure SolveTracks(const AClient: TRect;
+      against is device px, so both are scaled by the panel's PPI first. An 'auto' track is
+      measured from its cells, in device px already. ONE solver for the layout and for the
+      design-time guides, so the guides are drawn where the cells are. }
+    procedure SolveTracks(const AClient: TRect; const APlace: TTyGridPlacements;
       out AColW, ARowH, AColX, ARowY: TTyGridIntArray);
     procedure Relayout;
   protected
+    { #472. Called by a cell whose streamed slot is missing or already taken (a pasted cell). }
+    procedure CellLoaded(ACell: TObject);
     function  GetStyleTypeKey: string; override;
     procedure SetController(AValue: TTyCustomStyleController); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -174,6 +233,9 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    { #472. A control in a cell changed size: an 'auto' track may have to follow. LCL calls a
+      parent's AdjustSize when a child's size or preferred size changes. }
+    procedure AdjustSize; override;
     { Public so a cell's SetParent -- any TTyCustomGridCell, a third party's included -- can
       self-register. Idempotent. }
     procedure RegisterCell(ACell: TObject);
@@ -309,9 +371,28 @@ function TyGridCellRect(const AColX, AColW, ARowY, ARowH: TTyGridIntArray;
 function TyGridTrackOrigins(const ALengths: TTyGridIntArray; ASpacing: Integer): TTyGridIntArray;
 
 { Parse a designer track-template string into tracks. Comma-separated tokens:
-  'N*' or '*' = star (N shares, default 1); 'N%' = percent; 'N' = absolute px.
+  'N*' or '*' = star (N shares, default 1); 'N%' = percent; 'auto' (any case) = size to
+  content (Value 0, measured by the panel); 'N' = absolute px.
   An EMPTY string yields ADefaultCount all-star tracks (equal distribution). }
 function TyParseGridTracks(const ASpec: string; ADefaultCount: Integer): TTyGridTracks;
+
+{ #472. Which slots each cell really covers, for an AColCount x ARowCount grid. The result is
+  parallel to ACells.
+
+  Cells are taken in reading order of their slots (top row first, left to right; cells that
+  share a slot in array order). A cell whose slot an EARLIER cell's span already covers is
+  Covered (spans 0). Any other cell in the grid gets its span clipped to the grid, and then
+  stopped short of slots an earlier cell holds: across first (the columns its own row has
+  free), then down (the rows whose whole width is free). Two cells given the SAME slot do not
+  cover each other -- both are laid out there, as before spans existed. A cell outside the
+  grid gets spans 0 and is not Covered. Spans below 1 count as 1. }
+function TyGridResolveSpans(const ACells: TTyGridSpanCells;
+  AColCount, ARowCount: Integer): TTyGridPlacements;
+
+{ #472. The first slot in reading order that no cell holds and no span covers. False (and
+  -1, -1) when the grid is full. }
+function TyGridNextFreeSlot(const ACells: TTyGridSpanCells; AColCount, ARowCount: Integer;
+  out ACol, ARow: Integer): Boolean;
 
 implementation
 
@@ -340,7 +421,7 @@ begin
   for i := 0 to n - 1 do
   begin
     case ATracks[i].Kind of
-      tgtAbsolute:
+      tgtAbsolute, tgtAuto:   // an auto track arrives measured: a length like an absolute one
         begin
           Result[i] := ATracks[i].Value;
           if Result[i] < 0 then Result[i] := 0;
@@ -454,6 +535,11 @@ begin
         if e <> 0 then v := 0;
         Result[i].Value := v;
       end
+      else if SameText(tok, 'auto') then
+      begin
+        Result[i].Kind := tgtAuto;   // #472: measured by the panel
+        Result[i].Value := 0;
+      end
       else
       begin
         Result[i].Kind := tgtAbsolute;
@@ -495,6 +581,133 @@ begin
   Result.Top := ARowY[ARow];
   Result.Right := AColX[lastCol] + AColW[lastCol];
   Result.Bottom := ARowY[lastRow] + ARowH[lastRow];
+end;
+
+{ The resolver proper. AOwner gets, per slot (Row * AColCount + Col), the index of the cell that
+  holds it, -1 when no cell does. }
+function ResolveSpansAndSlots(const ACells: TTyGridSpanCells; AColCount, ARowCount: Integer;
+  out AOwner: TTyGridIntArray): TTyGridPlacements;
+var
+  n, i, j, k, idx, c, r, cs, rs, gotC, gotR, rr, cc: Integer;
+  order: TTyGridIntArray;
+  ok: Boolean;
+
+  function Before(A, B: Integer): Boolean;
+  begin
+    Result := (ACells[A].Row < ACells[B].Row)
+      or ((ACells[A].Row = ACells[B].Row) and (ACells[A].Col < ACells[B].Col));
+  end;
+
+  { A slot is free for cell ACell when nobody holds it, or the holder has ACell's own slot
+    (two cells given one slot share it, as they did before spans). }
+  function FreeFor(ASlotCol, ASlotRow, ACell: Integer): Boolean;
+  var o: Integer;
+  begin
+    o := AOwner[ASlotRow * AColCount + ASlotCol];
+    Result := (o < 0)
+      or ((ACells[o].Col = ACells[ACell].Col) and (ACells[o].Row = ACells[ACell].Row));
+  end;
+
+begin
+  Result := nil;
+  AOwner := nil;
+  n := Length(ACells);
+  SetLength(Result, n);
+  for i := 0 to n - 1 do
+  begin
+    Result[i].ColSpan := 0;
+    Result[i].RowSpan := 0;
+    Result[i].Covered := False;
+  end;
+  if (AColCount < 1) or (ARowCount < 1) then Exit;
+  SetLength(AOwner, AColCount * ARowCount);
+  for k := 0 to High(AOwner) do AOwner[k] := -1;
+  if n = 0 then Exit;
+
+  { Reading order of the slots; cells sharing a slot keep their array order (stable). }
+  SetLength(order, n);
+  for i := 0 to n - 1 do order[i] := i;
+  for i := 1 to n - 1 do
+  begin
+    k := order[i];
+    j := i - 1;
+    while (j >= 0) and Before(k, order[j]) do
+    begin
+      order[j + 1] := order[j];
+      Dec(j);
+    end;
+    order[j + 1] := k;
+  end;
+
+  for i := 0 to n - 1 do
+  begin
+    idx := order[i];
+    c := ACells[idx].Col;
+    r := ACells[idx].Row;
+    if (c < 0) or (c >= AColCount) or (r < 0) or (r >= ARowCount) then Continue;
+    if not FreeFor(c, r, idx) then
+    begin
+      Result[idx].Covered := True;   // an earlier span lies over this cell's slot
+      Continue;
+    end;
+    cs := ACells[idx].ColSpan;
+    rs := ACells[idx].RowSpan;
+    if cs < 1 then cs := 1;
+    if rs < 1 then rs := 1;
+    if cs > AColCount - c then cs := AColCount - c;
+    if rs > ARowCount - r then rs := ARowCount - r;
+    { Across first: the columns of the cell's own row that are free... }
+    gotC := 1;
+    while (gotC < cs) and FreeFor(c + gotC, r, idx) do Inc(gotC);
+    { ...then down: the rows whose whole width is free. }
+    gotR := 1;
+    while gotR < rs do
+    begin
+      ok := True;
+      for cc := c to c + gotC - 1 do
+        if not FreeFor(cc, r + gotR, idx) then
+        begin
+          ok := False;
+          Break;
+        end;
+      if not ok then Break;
+      Inc(gotR);
+    end;
+    Result[idx].ColSpan := gotC;
+    Result[idx].RowSpan := gotR;
+    for rr := r to r + gotR - 1 do
+      for cc := c to c + gotC - 1 do
+        if AOwner[rr * AColCount + cc] < 0 then
+          AOwner[rr * AColCount + cc] := idx;
+  end;
+end;
+
+function TyGridResolveSpans(const ACells: TTyGridSpanCells;
+  AColCount, ARowCount: Integer): TTyGridPlacements;
+var
+  slots: TTyGridIntArray;
+begin
+  Result := ResolveSpansAndSlots(ACells, AColCount, ARowCount, slots);
+end;
+
+function TyGridNextFreeSlot(const ACells: TTyGridSpanCells; AColCount, ARowCount: Integer;
+  out ACol, ARow: Integer): Boolean;
+var
+  slots: TTyGridIntArray;
+  c, r: Integer;
+begin
+  ACol := -1;
+  ARow := -1;
+  Result := False;
+  ResolveSpansAndSlots(ACells, AColCount, ARowCount, slots);
+  for r := 0 to ARowCount - 1 do
+    for c := 0 to AColCount - 1 do
+      if slots[r * AColCount + c] < 0 then
+      begin
+        ACol := c;
+        ARow := r;
+        Exit(True);
+      end;
 end;
 
 { TTyCustomGridPanel }
@@ -591,7 +804,104 @@ begin
     can drop the provisional defaults in favour of the streamed cells. }
   if csLoading in ComponentState then
     FHadStreamedCells := True;
-  if not (csLoading in ComponentState) then Relayout;
+  if not (csLoading in ComponentState) then
+  begin
+    { #472: a cell given no slot goes to the next free one. Not while the CELL is being read:
+      its Col and Row are streamed after its parent is set (a pasted cell), so the cell asks
+      for a slot itself once it is loaded (CellLoaded). }
+    if not (csLoading in TComponent(ACell).ComponentState)
+       and ((TTyCustomGridCell(ACell).Col < 0) or (TTyCustomGridCell(ACell).Row < 0)) then
+      PlaceInFreeSlot(ACell)
+    else
+      Relayout;
+  end;
+end;
+
+function TTyCustomGridPanel.SpanCells: TTyGridSpanCells;
+var
+  i: Integer;
+  c: TTyCustomGridCell;
+begin
+  Result := nil;
+  SetLength(Result, Length(FCells));
+  for i := 0 to High(FCells) do
+  begin
+    c := TTyCustomGridCell(FCells[i]);
+    if c = nil then
+    begin
+      Result[i].Col := -1;
+      Result[i].Row := -1;
+      Result[i].ColSpan := 1;
+      Result[i].RowSpan := 1;
+      Continue;
+    end;
+    Result[i].Col := c.Col;
+    Result[i].Row := c.Row;
+    Result[i].ColSpan := c.ColSpan;
+    Result[i].RowSpan := c.RowSpan;
+  end;
+end;
+
+function TTyCustomGridPanel.ResolvePlacements: TTyGridPlacements;
+begin
+  Result := TyGridResolveSpans(SpanCells, FColumnCount, FRowCount);
+end;
+
+function TTyCustomGridPanel.SlotTakenBefore(ACell: TObject): Boolean;
+var
+  i: Integer;
+  me, c: TTyCustomGridCell;
+begin
+  Result := False;
+  me := TTyCustomGridCell(ACell);
+  for i := 0 to High(FCells) do
+  begin
+    if FCells[i] = ACell then Exit;
+    c := TTyCustomGridCell(FCells[i]);
+    if (c <> nil) and (c.Col = me.Col) and (c.Row = me.Row) then Exit(True);
+  end;
+end;
+
+procedure TTyCustomGridPanel.PlaceInFreeSlot(ACell: TObject; AEnsure: Boolean);
+var
+  spans: TTyGridSpanCells;
+  i, col, row: Integer;
+  cell: TTyCustomGridCell;
+begin
+  cell := TTyCustomGridCell(ACell);
+  { The free slots are judged without this cell: its own Col/Row are being replaced. }
+  spans := SpanCells;
+  for i := 0 to High(FCells) do
+    if FCells[i] = ACell then
+    begin
+      spans[i].Col := -1;
+      spans[i].Row := -1;
+    end;
+  if not TyGridNextFreeSlot(spans, FColumnCount, FRowCount, col, row) then
+  begin
+    { Full: a new row, as VCL's TGridPanel adds one (its default ExpandStyle). The rest of the
+      row is filled by EnsureCells. }
+    col := 0;
+    row := FRowCount;
+    Inc(FRowCount);
+  end;
+  { Field writes: the setters would lay out a cell that is half placed. }
+  cell.FCol := col;
+  cell.FRow := row;
+  if AEnsure then
+    EnsureCells;   // fills a row just added, and lays out
+end;
+
+procedure TTyCustomGridPanel.CellLoaded(ACell: TObject);
+var
+  cell: TTyCustomGridCell;
+begin
+  if [csLoading, csDestroying] * ComponentState <> [] then Exit;   // Loaded places them
+  cell := TTyCustomGridCell(ACell);
+  if (cell.Col < 0) or (cell.Row < 0) or SlotTakenBefore(ACell) then
+    PlaceInFreeSlot(ACell)
+  else
+    EnsureCells;   // a span read with the cell may cover or free slots
 end;
 
 procedure TTyCustomGridPanel.UnregisterCell(ACell: TObject; AFree: Boolean);
@@ -628,13 +938,17 @@ var
   cellOwner: TComponent;
   i: Integer;
   wanted: TTyCustomGridCell;
+  slots: TTyGridIntArray;
 begin
   if csLoading in ComponentState then Exit;   // Loaded reconciles instead
   if Owner <> nil then cellOwner := Owner else cellOwner := Self;
-  // 1) create any missing (col,row) in bounds
+  // 1) create a cell for every slot in bounds that no cell holds and no span covers (#472:
+  //    a covered slot gets none; its cell comes, or comes back, when the span shrinks)
+  ResolveSpansAndSlots(SpanCells, FColumnCount, FRowCount, slots);
   for row := 0 to FRowCount - 1 do
     for col := 0 to FColumnCount - 1 do
     begin
+      if slots[row * FColumnCount + col] >= 0 then Continue;
       wanted := TTyCustomGridCell(GetCell(col, row));
       if wanted = nil then
       begin
@@ -662,7 +976,13 @@ begin
         if row > FRowCount - 1 then row := FRowCount - 1;
         if col < 0 then col := 0;
         if row < 0 then row := 0;
-        wanted := TTyCustomGridCell(GetCell(col, row));
+        { #472: the cell that HOLDS that slot -- under a span it is the spanning cell, not the
+          covered one, which would show nothing it was given. }
+        ResolveSpansAndSlots(SpanCells, FColumnCount, FRowCount, slots);
+        if slots[row * FColumnCount + col] >= 0 then
+          wanted := TTyCustomGridCell(FCells[slots[row * FColumnCount + col]])
+        else
+          wanted := TTyCustomGridCell(GetCell(col, row));
         if (wanted <> nil) and (wanted <> cell) then
           while cell.ControlCount > 0 do
             cell.Controls[cell.ControlCount - 1].Parent := wanted;
@@ -728,6 +1048,8 @@ begin
 end;
 
 procedure TTyCustomGridPanel.Loaded;
+var
+  i: Integer;
 begin
   inherited Loaded;
   { Cells self-registered via SetParent during streaming; FCells now holds the streamed
@@ -737,6 +1059,12 @@ begin
     defaults are kept and grown/shrunk to match). }
   if FHadStreamedCells then
     DiscardProvisionalCells;
+  { #472: a streamed cell with no slot (a hand-written form) takes the next free one, in the
+    order the cells were read -- before EnsureCells, which drops a cell outside the grid. }
+  for i := 0 to High(FCells) do
+    if (FCells[i] <> nil) and ((TTyCustomGridCell(FCells[i]).Col < 0)
+       or (TTyCustomGridCell(FCells[i]).Row < 0)) then
+      PlaceInFreeSlot(FCells[i], False);
   EnsureCells;
 end;
 
@@ -754,7 +1082,58 @@ begin
   end;
 end;
 
-procedure TTyCustomGridPanel.SolveTracks(const AClient: TRect;
+function TTyCustomGridPanel.HasAutoTracks: Boolean;
+var
+  i: Integer;
+  t: TTyGridTracks;
+begin
+  Result := False;
+  t := TyParseGridTracks(FColumnSizes, 0);
+  for i := 0 to High(t) do
+    if (i < FColumnCount) and (t[i].Kind = tgtAuto) then Exit(True);
+  t := TyParseGridTracks(FRowSizes, 0);
+  for i := 0 to High(t) do
+    if (i < FRowCount) and (t[i].Kind = tgtAuto) then Exit(True);
+end;
+
+function TTyCustomGridPanel.AutoTrackLength(ATrack: Integer; AColumns: Boolean;
+  const APlace: TTyGridPlacements): Integer;
+var
+  i, w, h, len: Integer;
+  cell: TTyCustomGridCell;
+begin
+  Result := 0;
+  for i := 0 to High(FCells) do
+  begin
+    if i > High(APlace) then Break;
+    cell := TTyCustomGridCell(FCells[i]);
+    if (cell = nil) or APlace[i].Covered then Continue;
+    { Only a cell that sits in this track ALONE says how long it is: a cell spanning several
+      tracks is given what they add up to, as VCL's TGridPanel leaves its spanning controls out
+      of an auto column. }
+    if AColumns then
+    begin
+      if (cell.Col <> ATrack) or (APlace[i].ColSpan <> 1) then Continue;
+    end
+    else if (cell.Row <> ATrack) or (APlace[i].RowSpan <> 1) then Continue;
+    if not cell.Visible and not (csDesigning in ComponentState) then Continue;
+    { LCL's own idea of what the cell's content needs: its children, aligned or placed, plus
+      the cell's padding. Raw, so an empty cell asks for nothing; the cell's Constraints then
+      give a floor or a ceiling. }
+    w := 0;
+    h := 0;
+    cell.GetPreferredSize(w, h, True, True);
+    if w < 0 then w := 0;
+    if h < 0 then h := 0;
+    if AColumns then
+      len := cell.Constraints.MinMaxWidth(w)
+    else
+      len := cell.Constraints.MinMaxHeight(h);
+    if len > Result then Result := len;
+  end;
+end;
+
+procedure TTyCustomGridPanel.SolveTracks(const AClient: TRect; const APlace: TTyGridPlacements;
   out AColW, ARowH, AColX, ARowY: TTyGridIntArray);
 var
   cols, rows: TTyGridTracks;
@@ -770,11 +1149,14 @@ begin
   FitTracks(cols, FColumnCount);
   FitTracks(rows, FRowCount);
   { Only the ABSOLUTE tracks carry a length; a percentage and a star share are ratios of
-    whatever the client is, and the client is device px already. }
+    whatever the client is, and the client is device px already. An auto track (#472) is
+    measured from its cells, which are device px too. }
   for i := 0 to High(cols) do
-    if cols[i].Kind = tgtAbsolute then cols[i].Value := MulDiv(cols[i].Value, ppi, 96);
+    if cols[i].Kind = tgtAbsolute then cols[i].Value := MulDiv(cols[i].Value, ppi, 96)
+    else if cols[i].Kind = tgtAuto then cols[i].Value := AutoTrackLength(i, True, APlace);
   for i := 0 to High(rows) do
-    if rows[i].Kind = tgtAbsolute then rows[i].Value := MulDiv(rows[i].Value, ppi, 96);
+    if rows[i].Kind = tgtAbsolute then rows[i].Value := MulDiv(rows[i].Value, ppi, 96)
+    else if rows[i].Kind = tgtAuto then rows[i].Value := AutoTrackLength(i, False, APlace);
   spacingPx := MulDiv(FSpacing, ppi, 96);
   AColW := TyGridTrackSizes(AClient.Right - AClient.Left, spacingPx, cols);
   ARowH := TyGridTrackSizes(AClient.Bottom - AClient.Top, spacingPx, rows);
@@ -789,6 +1171,7 @@ var
   i: Integer;
   cell: TTyCustomGridCell;
   cellR: TRect;
+  place: TTyGridPlacements;
 begin
   if csDestroying in ComponentState then Exit;
   if csLoading in ComponentState then Exit;
@@ -797,14 +1180,26 @@ begin
   try
     cr := ClientRect;
     AdjustClientRect(cr);   // the BorderWidth band stays clear of the cells (#115)
-    SolveTracks(cr, colW, rowH, colX, rowY);
+    place := ResolvePlacements;
+    SolveTracks(cr, place, colW, rowH, colX, rowY);
     for i := 0 to High(FCells) do
     begin
       cell := TTyCustomGridCell(FCells[i]);
       if cell = nil then Continue;
+      cell.FCovered := place[i].Covered;
       if (cell.Col < 0) or (cell.Col >= Length(colW)) then Continue;
       if (cell.Row < 0) or (cell.Row >= Length(rowH)) then Continue;
-      cellR := TyGridCellRect(colX, colW, rowY, rowH, cell.Col, cell.Row, 1, 1);
+      if place[i].Covered then
+      begin
+        { #472: under another cell's span. No room, at its own slot: it keeps what it holds,
+          out of sight, until the span shrinks. }
+        cellR := TyGridCellRect(colX, colW, rowY, rowH, cell.Col, cell.Row, 1, 1);
+        OffsetRect(cellR, cr.Left, cr.Top);
+        cell.SetBounds(cellR.Left, cellR.Top, 0, 0);
+        Continue;
+      end;
+      cellR := TyGridCellRect(colX, colW, rowY, rowH, cell.Col, cell.Row,
+        place[i].ColSpan, place[i].RowSpan);
       OffsetRect(cellR, cr.Left, cr.Top);
       cell.SetBounds(cellR.Left, cellR.Top,
         cellR.Right - cellR.Left, cellR.Bottom - cellR.Top);
@@ -813,6 +1208,15 @@ begin
     FInLayout := False;
   end;
   Invalidate;
+end;
+
+procedure TTyCustomGridPanel.AdjustSize;
+begin
+  inherited AdjustSize;
+  { Only a grid with an auto track depends on what its cells hold; the rest are laid out by
+    their own size alone, as before. FInLayout keeps the cells this sets from coming back. }
+  if (not FInLayout) and ([csLoading, csDestroying] * ComponentState = []) and HasAutoTracks then
+    Relayout;
 end;
 
 procedure TTyCustomGridPanel.Paint;
@@ -825,7 +1229,7 @@ begin
   if not (csDesigning in ComponentState) then Exit;   // guides are design-time only
   cr := ClientRect;
   AdjustClientRect(cr);   // the guides follow the cells (#115)
-  SolveTracks(cr, colW, rowH, colX, rowY);
+  SolveTracks(cr, ResolvePlacements, colW, rowH, colX, rowY);
   Canvas.Pen.Style := psDot;
   Canvas.Pen.Color := clGray;
   for i := 0 to High(colX) do
@@ -851,6 +1255,8 @@ begin
   FPadding := 0;
   FCol := -1;
   FRow := -1;
+  FColSpan := 1;
+  FRowSpan := 1;
 end;
 
 function TTyCustomGridCell.GetStyleTypeKey: string;
@@ -876,6 +1282,10 @@ begin
   if FPadding = AValue then Exit;
   FPadding := AValue;
   Realign;       // re-lay aligned children into the new padded rect
+  { #472: the padding is part of what the cell's content needs, so an 'auto' track of the
+    grid follows it (the grid hears it through AdjustSize). }
+  InvalidatePreferredSize;
+  AdjustSize;
   Invalidate;
 end;
 
@@ -910,6 +1320,26 @@ begin
     TTyCustomGridPanel(Parent).Relayout;
 end;
 
+{ #472. A span that changes covers slots or gives them back: EnsureCells seats a cell in a slot
+  given back that has none, and lays the grid out. }
+procedure TTyCustomGridCell.SetColSpan(AValue: Integer);
+begin
+  if AValue < 1 then AValue := 1;
+  if FColSpan = AValue then Exit;
+  FColSpan := AValue;
+  if (Parent is TTyCustomGridPanel) and not (csLoading in ComponentState) then
+    TTyCustomGridPanel(Parent).EnsureCells;
+end;
+
+procedure TTyCustomGridCell.SetRowSpan(AValue: Integer);
+begin
+  if AValue < 1 then AValue := 1;
+  if FRowSpan = AValue then Exit;
+  FRowSpan := AValue;
+  if (Parent is TTyCustomGridPanel) and not (csLoading in ComponentState) then
+    TTyCustomGridPanel(Parent).EnsureCells;
+end;
+
 procedure TTyCustomGridCell.SetParent(AParent: TWinControl);
 begin
   inherited SetParent(AParent);
@@ -917,6 +1347,17 @@ begin
     and a streamed load when Parent is applied — cell list rebuilt in all paths. }
   if (AParent <> nil) and (AParent is TTyCustomGridPanel) then
     TTyCustomGridPanel(AParent).RegisterCell(Self);
+end;
+
+procedure TTyCustomGridCell.Loaded;
+begin
+  inherited Loaded;
+  { #472. Read on its own -- pasted into a grid that is not loading -- the cell had no slot
+    when it registered; with its Col/Row read now, it takes them, or the next free slot when
+    it has none or another cell already has that one. A whole form's cells are read with the
+    grid, which seats them in its own Loaded. }
+  if Parent is TTyCustomGridPanel then
+    TTyCustomGridPanel(Parent).CellLoaded(Self);
 end;
 
 procedure TTyCustomGridCell.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
