@@ -504,6 +504,7 @@ type
     FPost:            array of TTyListPostItem;
     FPostCount:       Integer;
     FPaintOrigin:     TPoint;
+    FPaintSize:       TPoint;    { the client size the paint in progress paints at }
     FPaintPPI:        Integer;
     FCollecting:      Boolean;   { RenderTo collects the items instead of painting them }
     { Set while one item's default content is painted for a custom-draw handler: the
@@ -604,7 +605,11 @@ type
     { The default content of one collected item, on the painter of the second pass. }
     procedure RenderPostItem(P: TTyPainter; const AItem: TTyListPostItem);
     procedure DispatchCustomDraw(ACanvas: TCanvas; const ARect: TRect; APPI: Integer;
-      const M: TTyListMetrics; const AFrame: TTyStyleSet);
+      const M: TTyListMetrics; const AFrame: TTyStyleSet; AGround: TBGRABitmap);
+    { The last layer of a custom-draw paint: the rubber band, the arc of the corners and the
+      frame's border and focus ring, over everything the items and handlers drew. }
+    procedure RenderFrameLast(P: TTyPainter; const AClient: TRect; const AFrame: TTyStyleSet;
+      AGround: TBGRABitmap);
     { The column cell of one report row, client coords; empty when the column is hidden. }
     function  ColumnCellRect(AColumn: Integer; const ACell: TRect): TRect;
 
@@ -617,6 +622,8 @@ type
     { How far a flow cell's icon moves along for the state image (0 without StateImages). }
     function  FlowStateShift: Integer;
     function  ItemHintText(AIndex: Integer): string;
+    { #414: the largest client rect around APt that no item cell on screen reaches into. }
+    function  ItemFreeRectAt(const APt: TPoint): TRect;
     procedure CMHintShow(var Message: TLMessage); message CM_HINTSHOW;
     { #414 group bands }
     function  GroupFooterHeightPx: Integer;
@@ -832,6 +839,10 @@ type
       const ARect: TRect; AState: TOwnerDrawState; AStage: TCustomDrawStage): Boolean; virtual;
     { #414. OnInfoTip, after the item's own Hint was put in AInfoTip. }
     procedure DoInfoTip(AIndex: Integer; var AInfoTip: string); virtual;
+    { #414. Whether any item can have a hint of its own: OnInfoTip is assigned, or an item's
+      Hint is set. False leaves LCL's hint handling exactly as for any control. A descendant
+      that answers hints in DoInfoTip without the event overrides this to say so. }
+    function HasItemHints: Boolean; virtual;
 
     { Write the check state for an ITEM index. Collection mode writes lisChecked into
       Items[AIndex].States; OwnerData does NOTHING — the control caches no check state, the
@@ -1260,6 +1271,75 @@ begin
   Result := Default(TTyFill);
   Result.Kind := tfkSolid;
   Result.Color := AColor;
+end;
+
+{ The frame's corners and whether its border is drawn, as DrawFrameOverContent reads them
+  for cutting the arc (#412: a custom-draw paint cuts it in a later layer). }
+procedure LvFrameCorners(const AFrame: TTyStyleSet; out ACorners: TTyCorners;
+  out ABehind: Boolean);
+var
+  eff: TTyStyleSet;
+begin
+  ACorners := TyEffectiveCorners(AFrame);
+  eff := AFrame;
+  TyApplyRenderStyle(eff, ACorners);
+  ABehind := TyBorderVisible(eff);
+end;
+
+{ #412. Whether a custom-draw paint's later layers can start from what the canvas already
+  shows. They draw the items' text, and text drawn on a layer's empty pixels is not text
+  drawn on its ground: ClearType needs the colour under it, which the painter reads back
+  only from a control's canvas (PrepareTextGround, Win32). Starting the layer from the
+  canvas gives every canvas that ground -- a bitmap RenderTo paints into as well -- and
+  makes the layer's blend the one-pass paint's blend exactly. Win32 only, where reading a
+  DC back is the BitBlt the painter itself relies on, and at one device pixel per layout
+  pixel; elsewhere the layer starts empty, as every layer of the library does there. }
+function LvCanReadBack(ACanvas: TCanvas): Boolean;
+begin
+  {$IFDEF LCLWin32}
+  Result := (ACanvas <> nil) and (TyCanvasDeviceScale(ACanvas).Scale = 1);
+  {$ELSE}
+  Result := False;
+  if ACanvas = nil then ;
+  {$ENDIF}
+end;
+
+{ Begin P over ARect of ACanvas -- on a copy of what ACanvas shows there when it can be read
+  back (LvCanReadBack), else on an empty layer. The copy is returned for the caller to free
+  after EndPaint (nil for an empty layer). }
+{$IFDEF LCLWin32}
+{ The system's BitBlt, as tyControls.Painter's PrepareTextGround reads a canvas back: LCL's
+  CopyRect hands a 32-bit DIB to AlphaBlend, which drops every pixel GDI drew there (GDI
+  leaves their alpha byte 0) -- a handler's FillRect on a bitmap would read back as nothing. }
+function LvBitBlt(ADest: THandle; AX, AY, AWidth, AHeight: Integer; ASrc: THandle;
+  AXSrc, AYSrc: Integer; ARop: LongWord): LongBool; stdcall; external 'gdi32' name 'BitBlt';
+function LvGdiFlush: LongBool; stdcall; external 'gdi32' name 'GdiFlush';
+{$ENDIF}
+
+function LvBeginLayer(P: TTyPainter; ACanvas: TCanvas; const ARect: TRect; APPI: Integer;
+  ARightToLeft: Boolean): TBGRABitmap;
+{$IFDEF LCLWin32}
+const
+  SRCCOPY = $00CC0020;
+{$ENDIF}
+begin
+  Result := nil;
+  {$IFDEF LCLWin32}
+  if LvCanReadBack(ACanvas) then
+  begin
+    Result := TBGRABitmap.Create(ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+    if LvBitBlt(Result.Canvas.Handle, 0, 0, Result.Width, Result.Height, ACanvas.Handle,
+      ARect.Left, ARect.Top, SRCCOPY) then
+    begin
+      LvGdiFlush;              { GDI may still be batching the copy }
+      Result.AlphaFill(255);   { and leaves the alpha byte as it pleases }
+      P.BeginPaintOn(ACanvas, ARect, APPI, Result, ARightToLeft);
+      Exit;
+    end;
+    FreeAndNil(Result);        { a printer, a metafile: no pixels to read }
+  end;
+  {$ENDIF}
+  P.BeginPaint(ACanvas, ARect, APPI, ARightToLeft);
 end;
 
 { An LCL colour as a TTyColor, opaque. }
@@ -3484,11 +3564,75 @@ begin
   DoInfoTip(AIndex, Result);
 end;
 
+function TTyCustomListView.HasItemHints: Boolean;
+var
+  i: Integer;
+begin
+  { OnInfoTip can give any item a hint; without it only an item's own Hint can, and the
+    OwnerData store has none. }
+  Result := Assigned(FOnInfoTip);
+  if Result or FOwnerData then Exit;
+  for i := 0 to FItems.Count - 1 do
+    if FItems[i].Hint <> '' then Exit(True);
+end;
+
+function TTyCustomListView.ItemFreeRectAt(const APt: TPoint): TRect;
+var
+  m: TTyListMetrics;
+  cnt, first, last, pos, gFirst, gLast, g, iFirst, iLast, i: Integer;
+
+  { Cut away R along the axis on which it lies clear of the point -- TabFreeRectAt's rule.
+    R as the paint shows it: inside the item area, so a row scrolled up under the header
+    does not reach into the header band, where it is not an item. }
+  procedure CutBy(ACell: TRect);
+  var
+    R: TRect;
+  begin
+    if not IntersectRect(R, ACell, Rect(0, m.HeaderH, m.ViewportW, m.ViewportH)) then Exit;
+    if R.Right <= APt.X then
+    begin
+      if R.Right > Result.Left then Result.Left := R.Right;
+    end
+    else if R.Left > APt.X then
+    begin
+      if R.Left < Result.Right then Result.Right := R.Left;
+    end
+    else if R.Bottom <= APt.Y then
+    begin
+      if R.Bottom > Result.Top then Result.Top := R.Bottom;
+    end
+    else if R.Top > APt.Y then
+      if R.Top < Result.Bottom then Result.Bottom := R.Top;
+  end;
+
+begin
+  { The largest rect around APt that no item cell on screen reaches into: leaving it is
+    reaching an item (or the control's edge), which is when the hint has to be asked for
+    again. Only the cells the paint draws can be reached, so only those are cut. }
+  Result := Rect(0, 0, Width, Height);
+  SyncArrays;
+  m := CurrentMetrics;
+  cnt := GetItemCount;
+  if UseGroupedLayout then
+  begin
+    if TyListGroupVisibleRange(FGroupMap, m, FOffsetY, gFirst, gLast) then
+      for g := gFirst to gLast do
+        if GroupVisibleItemRange(g, m, iFirst, iLast) then
+          for i := iFirst to iLast do
+            CutBy(TyListGroupItemRect(FGroupMap, g, i, m, GroupHeaderHeightPx, FOffsetX, FOffsetY));
+  end
+  else if TyListVisibleRange(cnt, m, FOffsetX, FOffsetY, first, last) then
+    for pos := first to last do
+      CutBy(TyListItemRect(pos, cnt, m, FOffsetX, FOffsetY));
+end;
+
 { LCL asks the control under the pointer what to show (with ShowHint on, its own or its
-  parent's) and asks again when the pointer leaves CursorRect. Over an item: the item's hint
-  when it has one -- else the list's own stays -- and the item's cell, so the next item asks
-  again; elsewhere the list's own hint and the pixel under the pointer. OnShowHint still gets
-  the last word (inherited). Same shape as TTyCustomTabStrip.CMHintShow. }
+  parent's) and asks again when the pointer leaves CursorRect. A list none of whose items
+  has a hint leaves both alone, so the list's own hint stays put while the pointer moves,
+  as over any control. Otherwise, over an item: the item's hint when it has one -- else the
+  list's own stays -- and the item's cell, so the next item asks again; off the items: the
+  list's own hint and the item-free rect around the pointer (ItemFreeRectAt). OnShowHint
+  still gets the last word (inherited). Same shape as TTyCustomTabStrip.CMHintShow. }
 procedure TTyCustomListView.CMHintShow(var Message: TLMessage);
 var
   Info: PHintInfo;
@@ -3498,7 +3642,8 @@ var
   m: TTyListMetrics;
 begin
   Info := PHintInfo(Message.LParam);
-  if Info <> nil then
+  FHintItem := -1;
+  if (Info <> nil) and HasItemHints then
   begin
     item := GetItemAt(Info^.CursorPos.X, Info^.CursorPos.Y);
     FHintItem := item;
@@ -3509,13 +3654,13 @@ begin
       cell := ItemCellRect(item);
       m := CurrentMetrics;
       area := Rect(0, m.HeaderH, m.ViewportW, m.ViewportH);
-      if not IntersectRect(cell, cell, area) then
-        cell := Rect(Info^.CursorPos.X, Info^.CursorPos.Y, Info^.CursorPos.X + 1, Info^.CursorPos.Y + 1);
-      Info^.CursorRect := cell;
+      if IntersectRect(cell, cell, area) then
+        Info^.CursorRect := cell
+      else
+        Info^.CursorRect := ItemFreeRectAt(Info^.CursorPos);
     end
     else
-      Info^.CursorRect := Rect(Info^.CursorPos.X, Info^.CursorPos.Y,
-        Info^.CursorPos.X + 1, Info^.CursorPos.Y + 1);
+      Info^.CursorRect := ItemFreeRectAt(Info^.CursorPos);
   end;
   inherited;
 end;
@@ -4818,9 +4963,21 @@ begin
     imgPx := ScaleI(StyleMetric('--listview-group-image-size',
       StyleMetric('--listview-small-icon-size', TyLvSmallIcon)));
     if imgPx > band.Bottom - band.Top then imgPx := band.Bottom - band.Top;
-    DrawImage(P, FGroupHeaderImages, grp.TitleImage, tr.Left,
-      band.Top + (band.Bottom - band.Top - imgPx) div 2, imgPx, False, tc);
-    Inc(tr.Left, imgPx + ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin)));
+    { At the caption's reading start, which mirrored is the band's right end -- the painter
+      puts the caption there (taLeftJustify is the reading start), so the image goes with
+      it and the caption's box gives up that end. }
+    if RtlLayout then
+    begin
+      DrawImage(P, FGroupHeaderImages, grp.TitleImage, tr.Right - imgPx,
+        band.Top + (band.Bottom - band.Top - imgPx) div 2, imgPx, False, tc);
+      Dec(tr.Right, imgPx + ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin)));
+    end
+    else
+    begin
+      DrawImage(P, FGroupHeaderImages, grp.TitleImage, tr.Left,
+        band.Top + (band.Bottom - band.Top - imgPx) div 2, imgPx, False, tc);
+      Inc(tr.Left, imgPx + ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin)));
+    end;
   end;
   if tr.Left < tr.Right then
   begin
@@ -5195,19 +5352,57 @@ begin
   end;
 end;
 
-procedure TTyCustomListView.DispatchCustomDraw(ACanvas: TCanvas; const ARect: TRect;
-  APPI: Integer; const M: TTyListMetrics; const AFrame: TTyStyleSet);
+procedure TTyCustomListView.RenderFrameLast(P: TTyPainter; const AClient: TRect;
+  const AFrame: TTyStyleSet; AGround: TBGRABitmap);
 var
-  freeR, r: TRect;
+  corners: TTyCorners;
+  behind: Boolean;
+  cut: TBGRABitmap;
+begin
+  if FMarquee then
+  begin
+    P.Bitmap.ClipRect := P.Dev(Rect(0, CurrentMetrics.HeaderH, CurrentMetrics.ViewportW,
+      CurrentMetrics.ViewportH));
+    RenderMarquee(P, AFrame);
+  end;
+  P.Bitmap.ClipRect := P.Dev(AClient);
+  { The arc, as DrawFrameOverContent cuts it: with the ground the first pass kept when this
+    layer started from the canvas (then the canvas still holds the square fill and this is
+    the one cut); else the first pass cut the ground already, and a transparent ground here
+    cuts away only what the later layers added. }
+  LvFrameCorners(AFrame, corners, behind);
+  if AGround <> nil then
+    P.LayCornerGround(AClient, corners, AGround, behind)
+  else
+  begin
+    cut := P.KeepCornerGround(AClient, corners);
+    try
+      if cut <> nil then
+      begin
+        cut.Fill(BGRAPixelTransparent);
+        P.LayCornerGround(AClient, corners, cut, behind);
+      end;
+    finally
+      cut.Free;
+    end;
+  end;
+  TyDrawFrameChrome(Self, P, AClient, AFrame);
+end;
+
+procedure TTyCustomListView.DispatchCustomDraw(ACanvas: TCanvas; const ARect: TRect;
+  APPI: Integer; const M: TTyListMetrics; const AFrame: TTyStyleSet; AGround: TBGRABitmap);
+var
+  freeR, r, clientBox: TRect;
   savedFont: TFont;
   savedBrush: TBrush;
   savedPen: TPen;
-  defaultAll, dd, itemPre, itemPost, subPre, subPost, any: Boolean;
-  i, c, nCols, band: Integer;
+  defaultAll, dd, itemPre, itemPost, subPre, subPost, any, late, shows: Boolean;
+  i, c, nCols: Integer;
   P: TTyPainter;
   st, stItem: TTyStyleSet;
   bg, bgItem: TTyColor;
   colTw: TTyListDrawTweak;
+  back: TBGRABitmap;
 
   function ToCanvas(const R: TRect): TRect;
   begin
@@ -5227,12 +5422,18 @@ var
   end;
 
 begin
-  { The free area: the item region, in from the frame's border, focus ring and corner arcs,
-    so no handler and no second-layer item lands on the chrome the first layer drew. }
-  band := TyFrameChromeBand(AFrame, APPI);
-  freeR := Rect(band, band, (ARect.Right - ARect.Left) - band, (ARect.Bottom - ARect.Top) - band);
-  if not IntersectRect(freeR, freeR, Rect(0, M.HeaderH, M.ViewportW, M.ViewportH)) then Exit;
+  { The item region -- exactly the clip the one-pass paint gives its items. Nothing is held
+    back from the frame's edge: the frame (border, focus ring, the corners' arc) is drawn
+    LAST, over the items and whatever the handlers drew, as the one-pass paint draws it
+    over its items. So a handler that changes nothing leaves the picture as it was. }
+  clientBox := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+  shows := IntersectRect(freeR, clientBox, Rect(0, M.HeaderH, M.ViewportW, M.ViewportH));
+  { Whether anything paints after the second layer; else that layer finishes the frame. }
+  late := OwnerDrawsRows or IsCustomDrawn(dtItem, cdPostPaint)
+    or ((FViewStyle = lvsReport) and IsCustomDrawn(dtSubItem, cdPostPaint))
+    or IsCustomDrawn(dtControl, cdPostPaint);
   FPaintOrigin := ARect.TopLeft;
+  FPaintSize := Point(clientBox.Right, clientBox.Bottom);
   FPaintPPI := APPI;
   savedFont := TFont.Create;
   savedBrush := TBrush.Create;
@@ -5244,7 +5445,7 @@ begin
 
     { 1. the item area, before any item }
     defaultAll := True;
-    if IsCustomDrawn(dtControl, cdPrePaint) then
+    if shows and IsCustomDrawn(dtControl, cdPrePaint) then
     begin
       BeginCall(freeR);
       try
@@ -5255,7 +5456,7 @@ begin
       end;
     end;
 
-    if defaultAll then
+    if defaultAll and shows then
     begin
       { 2. the pre-paint handlers, item by item, read back into tweaks }
       itemPre := IsCustomDrawn(dtItem, cdPrePaint);
@@ -5313,18 +5514,27 @@ begin
         end;
       end;
 
-      { 3. one layer for everything the handlers left to the control }
+      { 3. one layer for everything the handlers left to the control. It starts from what
+        the canvas shows where the canvas can give it back (LvBeginLayer), so the items'
+        text is drawn on its real ground, as in the one-pass paint. }
       P := TTyPainter.Create;
+      back := nil;
       try
-        P.BeginPaint(ACanvas, ARect, APPI, RtlLayout);
+        back := LvBeginLayer(P, ACanvas, ARect, APPI, RtlLayout);
         P.Bitmap.ClipRect := P.Dev(freeR);
         for i := 0 to FPostCount - 1 do
           RenderPostItem(P, FPost[i]);
         if (FViewStyle = lvsReport) and FGridLines and not UseGroupedLayout then
           RenderGridLines(P, M, AFrame);
+        if not late then
+        begin
+          RenderFrameLast(P, clientBox, AFrame, AGround);
+          FreeAndNil(AGround);
+        end;
         P.EndPaint;
       finally
         P.Free;
+        back.Free;
       end;
 
       { 4. owner draw, then the post-paint handlers }
@@ -5390,20 +5600,23 @@ begin
       end;
     end;
 
-    { The rubber band stays on top of whatever the handlers drew. }
-    if FMarquee then
+    { The frame, over whatever the handlers drew -- unless the second layer drew it, being
+      the last thing to paint. }
+    if late or not (defaultAll and shows) then
     begin
       P := TTyPainter.Create;
+      back := nil;
       try
-        P.BeginPaint(ACanvas, ARect, APPI, RtlLayout);
-        P.Bitmap.ClipRect := P.Dev(freeR);
-        RenderMarquee(P, AFrame);
+        back := LvBeginLayer(P, ACanvas, ARect, APPI, RtlLayout);
+        RenderFrameLast(P, clientBox, AFrame, AGround);
         P.EndPaint;
       finally
         P.Free;
+        back.Free;
       end;
     end;
   finally
+    AGround.Free;
     ACanvas.Font.Assign(savedFont);
     ACanvas.Brush.Assign(savedBrush);
     ACanvas.Pen.Assign(savedPen);
@@ -5413,6 +5626,7 @@ begin
     for i := 0 to FPostCount - 1 do FPost[i].Cols := nil;
     FPostCount := 0;
     FPaintOrigin := Point(0, 0);
+    FPaintSize := Point(0, 0);
     FPaintPPI := 0;
   end;
 end;
@@ -5423,8 +5637,11 @@ var
   P: TTyPainter;
   states: TTyStateSet;
   st: TTyStyleSet;
-  bandR, cell: TRect;
+  bandR, cell, client: TRect;
   vw, ppi: Integer;
+  back, cut: TBGRABitmap;
+  corners: TTyCorners;
+  behind: Boolean;
 begin
   if (ACanvas = nil) or (AIndex < 0) or (AIndex >= GetItemCount) then Exit;
   if (ARect.Right <= ARect.Left) or (ARect.Bottom <= ARect.Top) then Exit;
@@ -5442,13 +5659,40 @@ begin
   bandR := Rect(FPaintOrigin.X, ARect.Top, FPaintOrigin.X + vw, ARect.Bottom);
   cell := Rect(ARect.Left - FPaintOrigin.X, 0, ARect.Right - FPaintOrigin.X, ARect.Bottom - ARect.Top);
   P := TTyPainter.Create;
+  back := nil;
   try
-    P.BeginPaint(ACanvas, bandR, ppi, RtlLayout);
+    { On what the canvas shows, where it can be read back: the text then lands on its real
+      ground, as in the one-pass paint (see LvCanReadBack); the frame's last layer cuts the
+      corners after it. On an empty layer this item is cut by the arc here: the canvas's
+      corners are cut already, and only what this layer adds must not poke out of them. }
+    back := LvBeginLayer(P, ACanvas, bandR, ppi, RtlLayout);
     P.Bitmap.ClipRect := P.Dev(Rect(Max(cell.Left, 0), 0, Min(cell.Right, vw), cell.Bottom));
     RenderItem(P, AIndex, cell, st, states);
+    if back = nil then
+    begin
+      { the client rect in this band's coordinates: its corners where the frame's are }
+      if FPaintSize.X > 0 then
+        client := Rect(0, FPaintOrigin.Y - ARect.Top, FPaintSize.X,
+          FPaintOrigin.Y - ARect.Top + FPaintSize.Y)
+      else
+        client := Rect(0, -ARect.Top, ClientWidth, ClientHeight - ARect.Top);
+      LvFrameCorners(CurrentStyle, corners, behind);
+      P.Bitmap.ClipRect := P.Dev(Rect(0, 0, vw, cell.Bottom));
+      cut := P.KeepCornerGround(client, corners);
+      try
+        if cut <> nil then
+        begin
+          cut.Fill(BGRAPixelTransparent);
+          P.LayCornerGround(client, corners, cut, behind);
+        end;
+      finally
+        cut.Free;
+      end;
+    end;
     P.EndPaint;
   finally
     P.Free;
+    back.Free;
   end;
 end;
 
@@ -5461,7 +5705,8 @@ var
   cnt, first, last, pos, item, w, h: Integer;
   cell, clientBox, saved: TRect;
   states: TTyStateSet;
-  collect: Boolean;
+  collect, readBack, behind: Boolean;
+  corners: TTyCorners;
 begin
   if FRefreshing then Exit;
   { During a batch SyncArrays refreshes the group map before sizing the bars. }
@@ -5525,8 +5770,24 @@ begin
     if FMarquee and not collect then
       RenderMarquee(P, S);
 
-    { The header band runs to the control's edges, so the frame goes back over it. }
-    DrawFrameOverContent(P, clientBox, S, ground);
+    { The header band runs to the control's edges, so the frame goes back over it. With
+      custom draw the items come later (DispatchCustomDraw), and the frame has to go over
+      THEM, as it goes over them here: so this pass leaves out the border and the focus
+      ring, and leaves the arc of the corners to the last layer too when that layer starts
+      from the canvas (then it can cut the corners exactly once, after everything, as here);
+      otherwise it cuts them now and the later layers cut only what they add. }
+    if not collect then
+      DrawFrameOverContent(P, clientBox, S, ground)
+    else
+    begin
+      readBack := LvCanReadBack(ACanvas);
+      if not readBack then
+      begin
+        LvFrameCorners(S, corners, behind);
+        P.LayCornerGround(clientBox, corners, ground, behind);
+        FreeAndNil(ground);
+      end;
+    end;
 
     P.EndPaint;
   finally
@@ -5534,7 +5795,7 @@ begin
     FCollecting := False;
   end;
   if collect then
-    DispatchCustomDraw(ACanvas, ARect, APPI, m, S);
+    DispatchCustomDraw(ACanvas, ARect, APPI, m, S, ground);   { frees ground }
 end;
 
 procedure TTyCustomListView.Paint;
@@ -6078,7 +6339,7 @@ begin
   { #414: each item has its own hint (CMHintShow), and LCL 4 asks again by itself when the
     pointer leaves the cell the last answer named. Before 4.0 it asks again only on reaching
     another CONTROL: start the hint over when the pointer reaches another item. }
-  if ShowHint and (Application <> nil) then
+  if ShowHint and (Application <> nil) and HasItemHints then
   begin
     newHot := GetItemAt(X, Y);
     if newHot <> FHintItem then

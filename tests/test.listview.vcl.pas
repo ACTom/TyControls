@@ -15,12 +15,14 @@ uses
   Classes, SysUtils, Types, Math, LCLType, LMessages, Controls, Graphics, Forms, ImgList,
   ComCtrls,
   fpcunit, testregistry, BGRABitmap, BGRABitmapTypes,
+  tyControls.Painter, tyControls.Edit,
   tyControls.Columns, tyControls.ListView.Layout, tyControls.ListView;
 
 type
   TLvVcl = class(TTyListView)
   public
     procedure XRender(ABmp: TBitmap);
+    procedure XRenderAt(ABmp: TBitmap; APPI: Integer);
     procedure XLayout;
     procedure XDown(AButton: TMouseButton; X, Y: Integer);
     procedure XUp(AButton: TMouseButton; X, Y: Integer);
@@ -72,6 +74,12 @@ type
       ARect: TRect; AState: TOwnerDrawState; var ADefaultDraw: Boolean);
     procedure HBlueSub2(Sender: TObject; ACanvas: TCanvas; AIndex, ASubItem: Integer;
       ARect: TRect; AState: TOwnerDrawState; var ADefaultDraw: Boolean);
+    procedure HNoOpItem(Sender: TObject; ACanvas: TCanvas; AIndex: Integer;
+      ARect: TRect; AState: TOwnerDrawState; var ADefaultDraw: Boolean);
+    procedure HNoOpSub(Sender: TObject; ACanvas: TCanvas; AIndex, ASubItem: Integer;
+      ARect: TRect; AState: TOwnerDrawState; var ADefaultDraw: Boolean);
+    function NoOpList(AView: TTyListViewStyle; APPI: Integer; ARtl: Boolean;
+      AGroups: Boolean): TLvVcl;
   published
     procedure TestFontColourFromCustomDrawItemInksThatItem;
     procedure TestBrushColourFromCustomDrawItemFillsThatItem;
@@ -86,6 +94,7 @@ type
     procedure TestControlCustomDrawFalseSkipsEveryItem;
     procedure TestControlPostPaintComesAfterTheItems;
     procedure TestTheCanvasIsGivenBackAsItWas;
+    procedure TestANoOpHandlerPaintsWhatNoHandlerPaints;
   end;
 
   { #413 }
@@ -117,13 +126,17 @@ type
     procedure TestOwnerDataAnswersTheIndent;
     procedure TestEachItemHasItsOwnHint;
     procedure TestHideSelectionHidesItWhileUnfocused;
+    procedure TestHideSelectionShowsItWhileFocusedOrRenaming;
     procedure TestTileSubLineCountAddsLines;
     procedure TestGroupFooterFollowsTheItems;
     procedure TestGroupTitleImageIsDrawnInTheBand;
+    procedure TestGroupTitleImageGoesWithItsCaptionMirrored;
     procedure TestFindCaption;
     procedure TestFindData;
     procedure TestScrollTopItemAndVisibleRowCount;
     procedure TestRightClickOnAColumnHeader;
+    procedure TestAListWithoutItemHintsLeavesTheHintToLCL;
+    procedure TestOffTheItemsTheHintRectIsTheFreeArea;
   end;
 
   { #414, the pure layout: group footers and tile lines. }
@@ -143,6 +156,11 @@ implementation
 procedure TLvVcl.XRender(ABmp: TBitmap);
 begin
   RenderTo(ABmp.Canvas, Rect(0, 0, ABmp.Width, ABmp.Height), 96);
+end;
+
+procedure TLvVcl.XRenderAt(ABmp: TBitmap; APPI: Integer);
+begin
+  RenderTo(ABmp.Canvas, Rect(0, 0, ABmp.Width, ABmp.Height), APPI);
 end;
 
 procedure TLvVcl.XLayout;
@@ -180,6 +198,12 @@ var m: TTyListMetrics;
 begin
   m := CurrentMetrics;
   Result := m.HeaderH + ARow * m.RowH;
+end;
+
+{ RenderTo at APPI onto the whole of ABmp. }
+procedure RenderToBmp(ALv: TLvVcl; ABmp: TBitmap; APPI: Integer);
+begin
+  ALv.XRenderAt(ABmp, APPI);
 end;
 
 procedure TLvVclBase.SetUp;
@@ -760,6 +784,160 @@ begin
   end;
 end;
 
+procedure TListViewOwnerDrawTest.HNoOpItem(Sender: TObject; ACanvas: TCanvas;
+  AIndex: Integer; ARect: TRect; AState: TOwnerDrawState; var ADefaultDraw: Boolean);
+begin
+  Inc(FCalls);
+end;
+
+procedure TListViewOwnerDrawTest.HNoOpSub(Sender: TObject; ACanvas: TCanvas;
+  AIndex, ASubItem: Integer; ARect: TRect; AState: TOwnerDrawState; var ADefaultDraw: Boolean);
+begin
+  Inc(FCalls);
+end;
+
+function TListViewOwnerDrawTest.NoOpList(AView: TTyListViewStyle; APPI: Integer;
+  ARtl: Boolean; AGroups: Boolean): TLvVcl;
+var
+  i, c: Integer;
+  col: TTyColumn;
+  it: TTyListItem;
+begin
+  Result := TLvVcl.Create(FForm);
+  Result.Parent := FForm;
+  Result.Font.PixelsPerInch := APPI;
+  Result.SetBounds(0, 0, MulDiv(360, APPI, 96), MulDiv(220, APPI, 96));
+  Result.ViewStyle := AView;
+  if ARtl then Result.BiDiMode := bdRightToLeft;
+  for c := 0 to 2 do
+  begin
+    col := Result.Header.Columns.Add as TTyColumn;
+    col.Text := 'Col' + IntToStr(c);
+    col.Width := 110;
+  end;
+  Result.SmallImages := Solid([clRed, clGreen]);
+  Result.LargeImages := Solid([clRed, clGreen], 32);
+  Result.Checkboxes := True;
+  Result.GridLines := True;
+  if AGroups then
+  begin
+    Result.Groups.Add.Caption := 'First group';
+    Result.Groups.Add.Caption := 'Second group';
+  end;
+  for i := 0 to 7 do
+  begin
+    it := Result.Items.Add;
+    it.Caption := 'Item number ' + IntToStr(i);
+    it.ImageIndex := i mod 2;
+    it.SubItems.Add('Sub A ' + IntToStr(i));
+    it.SubItems.Add('Sub B ' + IntToStr(i));
+    if AGroups then it.GroupIndex := i mod 2;
+  end;
+  if AGroups then Result.GroupView := True;
+  Result.ItemIndex := 1;
+  Result.XLayout;
+end;
+
+{ Review finding 1 (#412). A handler that changes nothing -- OnCustomDrawItem leaving the
+  canvas as it came, OnCustomDrawSubItem the same, OwnerDraw with OnDrawItem calling
+  DefaultDrawItem -- paints exactly the picture no handler paints: every view, both reading
+  directions, 100% and 150%, with ClearType off and on, the rounded frame included.
+  Mutations: the second layer and the handlers clipped to the frame less its chrome band
+  (the strip along the frame changes); the collect pass drawing the frame's border before
+  the items (the items cover it); the layer started empty instead of from the canvas (the
+  ClearType text of the unselected items changes). }
+procedure TListViewOwnerDrawTest.TestANoOpHandlerPaintsWhatNoHandlerPaints;
+const
+  Views: array[0..4] of TTyListViewStyle = (lvsReport, lvsIcon, lvsSmallIcon, lvsList, lvsTile);
+
+  function Diff(A, B: TBitmap): Integer;
+  var
+    ba, bb: TBGRABitmap;
+    x, y: Integer;
+    p, q: TBGRAPixel;
+  begin
+    Result := 0;
+    ba := TBGRABitmap.Create(A);
+    bb := TBGRABitmap.Create(B);
+    try
+      for y := 0 to ba.Height - 1 do
+        for x := 0 to ba.Width - 1 do
+        begin
+          p := ba.GetPixel(x, y);
+          q := bb.GetPixel(x, y);
+          if (p.red <> q.red) or (p.green <> q.green) or (p.blue <> q.blue) then Inc(Result);
+        end;
+    finally
+      ba.Free;
+      bb.Free;
+    end;
+  end;
+
+  procedure Pair(AView: TTyListViewStyle; APPI, AKind: Integer; ARtl, AGroups: Boolean;
+    const ATag: string);
+  var
+    plain, lv: TLvVcl;
+    a, b: TBitmap;
+    d: Integer;
+  begin
+    plain := NoOpList(AView, APPI, ARtl, AGroups);
+    lv := NoOpList(AView, APPI, ARtl, AGroups);
+    case AKind of
+      0: lv.OnCustomDrawItem := @HNoOpItem;
+      1: lv.OnCustomDrawSubItem := @HNoOpSub;
+      2: begin lv.OwnerDraw := True; lv.OnDrawItem := @HDrawDefault; end;
+    end;
+    a := NewBmp(plain);
+    b := NewBmp(lv);
+    try
+      a.Canvas.Brush.Color := clWhite; a.Canvas.FillRect(0, 0, a.Width, a.Height);
+      b.Canvas.Brush.Color := clWhite; b.Canvas.FillRect(0, 0, b.Width, b.Height);
+      FCalls := 0;
+      RenderToBmp(plain, a, APPI);
+      RenderToBmp(lv, b, APPI);
+      if AKind < 2 then
+        AssertTrue(ATag + ': the handler took part', FCalls > 0);
+      d := Diff(a, b);
+      AssertEquals(ATag + ': pixels that differ from no handler', 0, d);
+    finally
+      a.Free;
+      b.Free;
+      plain.Free;
+      lv.Free;
+    end;
+  end;
+
+var
+  v, ppi, ct: Integer;
+  rtl: Boolean;
+  tag: string;
+begin
+  try
+    for ct := 0 to 1 do
+    begin
+      TyDesktopClearTypeForceForTest(ct);
+      for ppi := 0 to 1 do
+        for v := 0 to High(Views) do
+          for rtl := False to True do
+          begin
+            tag := Format('view %d, %d dpi, rtl %s, cleartype %d',
+              [Ord(Views[v]), 96 + 48 * ppi, BoolToStr(rtl, True), ct]);
+            Pair(Views[v], 96 + 48 * ppi, 0, rtl, False, tag + ', item');
+            if Views[v] = lvsReport then
+            begin
+              Pair(Views[v], 96 + 48 * ppi, 1, rtl, False, tag + ', sub item');
+              Pair(Views[v], 96 + 48 * ppi, 2, rtl, False, tag + ', owner draw');
+              Pair(Views[v], 96 + 48 * ppi, 0, rtl, True, tag + ', groups');
+            end;
+            if Views[v] = lvsIcon then
+              Pair(Views[v], 96 + 48 * ppi, 0, rtl, True, tag + ', groups');
+          end;
+    end;
+  finally
+    TyDesktopClearTypeForceForTest(-1);
+  end;
+end;
+
 { ---- #413 state images ------------------------------------------------------- }
 
 procedure TListViewStateImageTest.HState0(Sender: TObject; AIndex: Integer; var AValue: Integer);
@@ -1103,6 +1281,188 @@ begin
     a.Free;
     b.Free;
   end;
+end;
+
+{ Review finding 3 (#414). The other two halves of HideSelection: while the list has the
+  focus the selection shows, and while its own rename editor has it the selection shows too;
+  only when the focus is elsewhere is it hidden. On a form that is really shown (off-screen),
+  since the focus is the whole point (the runner has the widgetset up). Mutations: StatesFor's `not Focused` dropped (the
+  focused list hides its selection); the rename editor's exemption dropped (a rename hides
+  the row it renames). }
+procedure TListViewVclGapTest.TestHideSelectionShowsItWhileFocusedOrRenaming;
+var
+  form: TForm;
+  lv: TLvVcl;
+  park: TTyEdit;
+  bmp: TBitmap;
+  r: TRect;
+  col: TTyColumn;
+
+  function Lit: Integer;
+  var bb: TBGRABitmap; x, y: Integer; p, bg: TBGRAPixel;
+  begin
+    Result := 0;
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(0, 0, bmp.Width, bmp.Height);
+    lv.XRender(bmp);
+    bb := TBGRABitmap.Create(bmp);
+    try
+      bg := bb.GetPixel(r.Right - 3, r.Bottom + 8);
+      for y := r.Top + 1 to r.Bottom - 2 do
+        for x := r.Left + 4 to r.Right - 4 do
+        begin
+          p := bb.GetPixel(x, y);
+          if (Abs(p.red - bg.red) + Abs(p.green - bg.green) + Abs(p.blue - bg.blue)) > 60 then Inc(Result);
+        end;
+    finally
+      bb.Free;
+    end;
+  end;
+
+begin
+  form := TForm.CreateNew(nil);
+  bmp := nil;
+  try
+    form.SetBounds(-4000, -4000, 400, 300);
+    form.Visible := True;
+    form.HandleNeeded;
+    park := TTyEdit.Create(form);
+    park.Parent := form;
+    park.SetBounds(330, 8, 60, 24);
+    lv := TLvVcl.Create(form);
+    lv.Parent := form;
+    lv.Font.PixelsPerInch := 96;
+    lv.SetBounds(0, 0, 320, 240);
+    col := lv.Header.Columns.Add as TTyColumn;
+    col.Width := 200;
+    lv.Items.Add.Caption := '';
+    lv.Items.Add.Caption := '';
+    lv.HideSelection := True;
+    lv.ReadOnly := False;
+    lv.ItemIndex := 0;
+    lv.XLayout;
+    r := RowRect(lv, 0);
+    r.Right := 200;
+    bmp := NewBmp(lv);
+    lv.SetFocus;
+    Forms.Application.ProcessMessages;
+    AssertTrue('setup: the list has the focus', lv.Focused);
+    AssertTrue(Format('focused, the selection shows (%d px)', [Lit]), Lit > 500);
+    lv.BeginEdit(0);
+    Forms.Application.ProcessMessages;
+    AssertTrue('setup: the rename editor has the focus', lv.Editing and not lv.Focused);
+    AssertTrue('renaming, the selection shows', Lit > 500);
+    lv.EndEdit(False);
+    park.SetFocus;
+    Forms.Application.ProcessMessages;
+    AssertFalse('setup: the focus is elsewhere', lv.Focused);
+    AssertEquals('then it is hidden', 0, Lit);
+  finally
+    bmp.Free;
+    form.Free;
+  end;
+end;
+
+{ Review finding 4 (#414). Mirrored, the group's image goes with its caption to the band's
+  right end, at the caption's reading start: the caption ends left of the image. Mutation:
+  the image always drawn at the band's left, beside the chevron. }
+procedure TListViewVclGapTest.TestGroupTitleImageGoesWithItsCaptionMirrored;
+var
+  lv: TLvVcl;
+  bmp: TBitmap;
+  it: TTyListItem;
+  band: TRect;
+begin
+  lv := NewList(lvsReport, 0);
+  lv.BiDiMode := bdRightToLeft;
+  lv.GroupHeaderImages := Solid([clRed]);
+  lv.Groups.Add.Caption := 'Mmmm';
+  lv.Groups[0].TitleImage := 0;
+  it := lv.Items.Add; it.Caption := 'a'; it.GroupIndex := 0;
+  lv.GroupView := True;
+  lv.XLayout;
+  bmp := NewBmp(lv);
+  try
+    lv.XRender(bmp);
+    band := Rect(0, lv.XMetrics.HeaderH, lv.XMetrics.ViewportW, lv.XCell(0).Top);
+    AssertTrue('setup: the image is drawn', Count(bmp, band, @IsRed) > 100);
+    AssertTrue('in the right half, where the mirrored caption is',
+      MinX(bmp, band, @IsRed) > lv.XMetrics.ViewportW div 2);
+    AssertTrue('the caption ends before it, on its left',
+      MaxX(bmp, Rect(lv.XMetrics.ViewportW div 2, band.Top, MinX(bmp, band, @IsRed), band.Bottom), @IsDark)
+        > lv.XMetrics.ViewportW div 2);
+    AssertEquals('nothing of the caption to its right', -1,
+      MaxX(bmp, Rect(MaxX(bmp, band, @IsRed) + 1, band.Top, band.Right - 2, band.Bottom), @IsDark));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Review finding 2 (#414). A list whose items have no hints of their own and no OnInfoTip
+  is any control to LCL's hint handling: CursorRect and HintStr come back as they went in,
+  over an item and off the items, so the list's own hint stays where it was shown while the
+  pointer moves. Mutation: HasItemHints always True (the 1-px / cell rect returns, and the
+  hint walks with the pointer). }
+procedure TListViewVclGapTest.TestAListWithoutItemHintsLeavesTheHintToLCL;
+var
+  lv: TLvVcl;
+  info: THintInfo;
+  r: TRect;
+begin
+  lv := NewList(lvsReport, 3);
+  lv.Hint := 'the list';
+  r := RowRect(lv, 1);
+  FillChar(info, SizeOf(info), 0);
+  info.HintStr := 'the list';
+  info.CursorRect := Rect(-1, -2, 1000, 2000);
+  info.CursorPos := Point(20, (r.Top + r.Bottom) div 2);
+  lv.Perform(CM_HINTSHOW, 0, LPARAM(@info));
+  AssertEquals('over an item: the list''s hint', 'the list', info.HintStr);
+  AssertTrue('over an item: the rect LCL gave', EqualRect(Rect(-1, -2, 1000, 2000), info.CursorRect));
+  info.CursorPos := Point(20, lv.Height - 20);
+  lv.Perform(CM_HINTSHOW, 0, LPARAM(@info));
+  AssertTrue('off the items: the rect LCL gave', EqualRect(Rect(-1, -2, 1000, 2000), info.CursorRect));
+end;
+
+{ Review finding 2 (#414). With item hints, off the items the hint is asked for again only
+  on reaching an item: CursorRect is the item-free rect around the pointer -- not a pixel
+  that every move leaves, not the whole control that the items lie in. Over an item without
+  a hint of its own the list's hint shows, for that item's cell. Mutations: the free rect a
+  1-px rect at the pointer; the free rect not cut by the items (the whole control). }
+procedure TListViewVclGapTest.TestOffTheItemsTheHintRectIsTheFreeArea;
+var
+  lv: TLvVcl;
+  info: THintInfo;
+  r, last, x: TRect;
+  i: Integer;
+begin
+  lv := NewList(lvsReport, 3);
+  lv.Hint := 'the list';
+  lv.Items[0].Hint := 'first';
+  last := RowRect(lv, 2);
+  FillChar(info, SizeOf(info), 0);
+  info.HintStr := 'the list';
+  info.CursorPos := Point(30, last.Bottom + 30);
+  lv.Perform(CM_HINTSHOW, 0, LPARAM(@info));
+  r := info.CursorRect;
+  AssertTrue('the pointer is inside it', PtInRect(r, info.CursorPos));
+  AssertEquals('it starts where the rows end', last.Bottom, r.Top);
+  AssertTrue('it is the free strip, not a pixel', (r.Right - r.Left > 100) and (r.Bottom - r.Top > 30));
+  for i := 0 to 2 do
+    AssertFalse(Format('no item %d in it', [i]), IntersectRect(x, r, lv.XCell(i)));
+  { beside the rows, right of the report's one column }
+  info.CursorPos := Point(150, (last.Top + last.Bottom) div 2);
+  lv.Perform(CM_HINTSHOW, 0, LPARAM(@info));
+  r := info.CursorRect;
+  AssertEquals('beside the rows: from the column''s edge', 90, r.Left);
+  AssertTrue('the pointer is inside it', PtInRect(r, info.CursorPos));
+  { over an item without a hint }
+  r := RowRect(lv, 1);
+  info.HintStr := 'the list';
+  info.CursorPos := Point(20, (r.Top + r.Bottom) div 2);
+  lv.Perform(CM_HINTSHOW, 0, LPARAM(@info));
+  AssertEquals('an item without its own: the list''s hint', 'the list', info.HintStr);
+  AssertTrue('for its cell', EqualRect(lv.XCell(1), info.CursorRect));
 end;
 
 { Mutations: FillMetrics ignores TileSubLineCount (the cell keeps its height); the tile
