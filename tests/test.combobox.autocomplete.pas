@@ -325,11 +325,12 @@ procedure TComboAutoCompleteTest.TestOnlyAtTheEndOfTheLineUnlessAskedOtherwise;
 var c: TTyCustomComboBox;
 begin
   c := NewCombo;
-  c.Text := 'pple';
+  { 'A' then 'pricot': completed, it would be Apple -- the first item starting with A. }
+  c.Text := 'pricot';
   c.SelStart := 0;
   TypeChar(c, 'A');
-  AssertField('the caret is not at the end: nothing completed', c, 'Apple', 1, 0);
-  AssertEquals('it is the item all the same', 1, c.ItemIndex);
+  AssertField('the caret is not at the end: nothing completed', c, 'Apricot', 1, 0);
+  AssertEquals('it is the item all the same', 2, c.ItemIndex);
   TComboCrack(c).AutoCompleteText := [cbactEnabled, cbactSearchAscending];
   c.Text := 'xyz';
   c.SelStart := 0;

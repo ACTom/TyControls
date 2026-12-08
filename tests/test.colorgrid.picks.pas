@@ -11,7 +11,7 @@ interface
 uses
   Classes, SysUtils, Types, Math, Graphics, Controls, Forms, LCLType, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
-  tyControls.Types, tyControls.ColorGrid;
+  tyControls.Types, tyControls.ColorGrid, test.danglingrefs;
 
 type
   TColorGridPicksTest = class(TTestCase)
@@ -187,8 +187,16 @@ begin
   g.Items.Delete(0);
   AssertEquals('an earlier cell goes: it moves with its item', 4, g.BackgroundIndex);
   AssertTrue('the same colour', g.BackgroundColor = c);
-  g.Items.Delete(4);
-  AssertEquals('its own item goes: none', -1, g.BackgroundIndex);
+  { Poisoned: a freed item read through a stale reference would otherwise still answer -1
+    from the memory it left (TCollectionItem.Index of an item out of its collection). }
+  BeginPoison;
+  try
+    g.Items.Delete(4);
+    AssertEquals('its own item goes: none', -1, g.BackgroundIndex);
+    AssertTrue('and no colour', g.BackgroundColor = clNone);
+  finally
+    EndPoison;
+  end;
   g.BackgroundIndex := 1;
   g.ClearColors;
   AssertEquals('ClearColors: none', -1, g.BackgroundIndex);
