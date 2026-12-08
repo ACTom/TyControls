@@ -327,6 +327,10 @@ begin
     '  --badge-inset: 2px;' + LineEnding +
     '  --breadcrumb-separator-gap: 2px;' + LineEnding +
     '  --breadcrumb-separator-size: 14px;' + LineEnding +
+    '  --buttongroup-gap: 2px;' + LineEnding +
+    '  --buttongroup-icon-gap: 6px;' + LineEnding +
+    '  --buttongroup-icon-size: 16px;' + LineEnding +
+    '  --buttongroup-insert-width: 2px;' + LineEnding +
     '  --caption-button-width: 46px;' + LineEnding +
     '  --card-actions-height: 44px;' + LineEnding +
     '  --card-header-height: 36px;' + LineEnding +
@@ -396,6 +400,7 @@ begin
     '  --listgroup-header-height: 26px;' + LineEnding +
     '  --listgroup-icon-gap: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px;' + LineEnding +
+    '  --listgroup-insert-width: 2px;' + LineEnding +
     '  --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px;' + LineEnding +
     '  --listgroup-item-inset: 6px;' + LineEnding +
