@@ -76,6 +76,7 @@ type
     procedure TestSelectedIndexIsCol;
     procedure TestSelectedFieldMovesToItsColumn;
     procedure TestSelectedColumn;
+    procedure TestColCountIsReadOnlyOnTheDBGrid;
     procedure TestTheEllipsisButtonIsInTheCurrentCellOnly;
     procedure TestRowSelectPaintsTheRowInOneColour;
     procedure TestShowFocusCellIsPublished;
@@ -370,6 +371,23 @@ begin
   AssertEquals('written: on Amount''s column', ColOf('Amount'), FGrid.Col);
   FGrid.SelectedField := nil;
   AssertEquals('nil: the cursor stays', ColOf('Amount'), FGrid.Col);
+end;
+
+{ The DB grid's columns are its fields': ColCount reads them and a write (through a string
+  grid reference -- the DB grid's own ColCount has no write) adds nothing. Mutation: the DB
+  grid without its SetColCount. }
+procedure TDBGridVclExtrasTest.TestColCountIsReadOnlyOnTheDBGrid;
+var
+  n: Integer;
+begin
+  n := FGrid.Columns.Count;
+  AssertTrue('setup: columns from the fields', n > 0);
+  AssertEquals('ColCount reads them', n, FGrid.ColCount);
+  TTyStringGrid(FGrid).ColCount := n + 3;
+  AssertEquals('a write adds no column', n, FGrid.Columns.Count);
+  TTyStringGrid(FGrid).ColCount := 0;
+  AssertEquals('nor drops one', n, FGrid.Columns.Count);
+  AssertFalse('not published either', IsPublishedProp(TTyDBGrid, 'ColCount'));
 end;
 
 procedure TDBGridVclExtrasTest.TestSelectedColumn;

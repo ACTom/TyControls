@@ -63,6 +63,7 @@
 - **省略号列**（`EditorKind = gekEllipsis`）：「…」按钮只画在当前格里（照 LCL / VCL 的 DBGrid），别的行整格显示值；有按钮的那一格，文字给按钮让位。
 - **列的文字**：`TextColor`、`FontStyle`（这一列的格子）和 `TitleTextColor`、`TitleFontStyle`（这一列的标题），对应 VCL / LCL 的 `TColumn.Font`、`Title.Font` 的颜色和样式，在对象查看器里设。规矩同字符串表格，见 [grid.md](grid.md)。
 - **当前列**：`SelectedIndex`（当前列在 `Columns` 里的下标）、`SelectedColumn`（当前列）、`SelectedField`（当前列的字段；写入时光标跳到显示这个字段的第一列）。指示列在这里不是一列，所以当前列就是 `Col`：`SelectedIndex = Col`，没有列时是 -1。LCL 的 `Col` 把指示列也算作第 0 列，`SelectedIndex` 是 `Col` 减去它；移植时直接用 `Col` 或 `SelectedIndex` 都行，不用再减。
+- **`ColCount`**：只读，就是 `Columns.Count`。数据表格的列对应字段，增删列请改 `Columns`（字符串表格的 `ColCount` 可写）。
 - **`ShowFocusCell`**：当前格用不用自己的底色（`TyGridActiveCell`）和焦点框，默认开，同字符串表格；整行选择时不起作用（整行一个颜色）。
 - **备注**显示 `(MEMO)`，开了 `dgDisplayMemoText` 显示内容；**其他 blob** 显示 `(blob)`，不能编辑。
 - **按内容适宽**：`AutoFitColumn(列)` 把一列调到刚好放下标题和窗口里的记录（按显示出来的文字量），`AutoSizeColumns` 对所有可见列做同样的事；双击列分隔线（`dgDblClickAutoSize`）走的也是这条路。勾选框列只量标题。量的是窗口里的那一屏记录，不会去扫整个数据集。以前这几条只量了标题。

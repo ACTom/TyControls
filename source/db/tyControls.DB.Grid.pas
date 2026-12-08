@@ -399,6 +399,7 @@ type
     function GetSelectedIndex: Integer;
     procedure SetSelectedIndex(AValue: Integer);
     function GetSelectedDBColumn: TTyDBGridColumn;
+    function GetDBColCount: Integer;
   protected
     { The editor opened again on a value the field refused holds the user's draft, not the
       field's value: writing it is the point. }
@@ -538,6 +539,10 @@ type
       the other selected rows under dgMultiselect. }
     function IndicatorFor(ARow: Integer): TTyDBGridIndicator;
     procedure SetShowRowNumbers(AValue: Boolean); override;
+    { #488 review: the columns of a data grid are its fields' (Columns, FieldName); a column
+      count written from code would add columns with no field. A write through a string
+      grid reference is ignored. }
+    procedure SetColCount(AValue: Integer); override;
     procedure RenderRowNumbers(P: TTyPainter; const M: TTyGridMetrics;
       AHeaderH, ASlotLeft, ASlotRight: Integer); override;
     function RowNumberAt(APos: Integer): Integer; override;
@@ -606,6 +611,9 @@ type
     property SelectedField: TField read GetSelectedField write SetSelectedField;
     property SelectedIndex: Integer read GetSelectedIndex write SetSelectedIndex;
     property SelectedColumn: TTyDBGridColumn read GetSelectedDBColumn;
+    { #488 review: read-only here -- how many columns there are (Columns.Count). Add or drop
+      them through Columns. }
+    property ColCount: Integer read GetDBColCount;
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     property Columns: TTyDBGridColumns read GetColumns write SetColumns stored IsColumnsStored;
     property Options: TDBGridOptions read FDBOptions write SetDBOptions
@@ -1566,6 +1574,15 @@ end;
 procedure TTyCustomDBGrid.SetSelectedIndex(AValue: Integer);
 begin
   if (AValue >= 0) and (AValue < Columns.Count) then Col := AValue;
+end;
+
+function TTyCustomDBGrid.GetDBColCount: Integer;
+begin
+  Result := Columns.Count;
+end;
+
+procedure TTyCustomDBGrid.SetColCount(AValue: Integer);
+begin
 end;
 
 function TTyCustomDBGrid.GetSelectedDBColumn: TTyDBGridColumn;
