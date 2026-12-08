@@ -10,7 +10,7 @@ uses
   {$IFDEF LCLWin32}Windows,{$ENDIF}   // first: its TBitmap and Rect must not shadow Graphics' and Types'
   Classes, SysUtils, Types, Controls, Graphics, Forms, LCLType, LMessages, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
-  tyControls.Form, tyControls.WindowEffects;
+  tyControls.Form, tyControls.WindowEffects, tyControls.SizeBox;
 
 type
   TTitleBarParentCaptionTest = class(TTestCase)
@@ -36,6 +36,7 @@ type
     procedure TestBackToNoneRestores;
     procedure TestWindowStaysBorderless;
     procedure TestStreamedStyleReadsBack;
+    procedure TestSizeGripFollowsTheStyle;
     {$IFDEF LCLWin32}
     procedure TestDialogHasNoSizingFrame;
     {$ENDIF}
@@ -480,6 +481,27 @@ begin
     bin.Free;
     txt.Free;
     g.Free;
+    f.Free;
+  end;
+end;
+
+procedure TFormBorderStyleMapTest.TestSizeGripFollowsTheStyle;
+var
+  f: TTyForm;
+  g: TTySizeBox;
+begin
+  f := NewForm;
+  try
+    g := TTySizeBox.Create(f);
+    g.Parent := f;
+    AssertTrue('a sizeable form: the grip resizes', g.GripActive);
+    f.BorderStyle := bsDialog;
+    AssertFalse('a dialog: the grip does nothing', g.GripActive);
+    f.BorderStyle := bsSingle;
+    AssertFalse('bsSingle: nothing either', g.GripActive);
+    f.BorderStyle := bsSizeToolWin;
+    AssertTrue('a sizeable tool window: it resizes', g.GripActive);
+  finally
     f.Free;
   end;
 end;

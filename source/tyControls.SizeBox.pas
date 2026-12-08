@@ -37,7 +37,8 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     { #315: whether a drag would resize anything. False when the target is a form that cannot
-      be resized -- a TTyForm with Resizable False or placed on another control, an LCL form
+      be resized -- a TTyForm with Resizable False, a fixed BorderStyle (bsSingle, bsDialog,
+      bsToolWindow: ResizableInForce) or placed on another control, an LCL form
       whose BorderStyle is not bsSizeable / bsSizeToolWin, any maximized form -- and then the
       grip draws no dots, shows the ordinary cursor and ignores a drag, as the status bar's grip
       does. A target that is not a form (a panel) is always resized; the designer shows the
@@ -246,10 +247,11 @@ begin
   if not (tgt is TCustomForm) then Exit;
   f := TCustomForm(tgt);
   if f.WindowState = wsMaximized then Exit(False);
-  { A TTyForm's LCL BorderStyle is always bsNone; whether it resizes is its own Resizable, and a
-    form placed on another control has no window edges at all (#314). }
+  { A TTyForm's LCL BorderStyle is always bsNone; whether it resizes is its own Resizable and
+    the BorderStyle it asks for (#486: a bsDialog or bsSingle form is fixed) -- ResizableInForce --
+    and a form placed on another control has no window edges at all (#314). }
   if f is TTyForm then
-    Result := TTyForm(f).Resizable and not TTyForm(f).IsEmbedded
+    Result := TTyForm(f).ResizableInForce and not TTyForm(f).IsEmbedded
   else
     Result := f.BorderStyle in [bsSizeable, bsSizeToolWin];
 end;
