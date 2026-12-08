@@ -9,9 +9,9 @@ unit test.colorgrid.picks;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, LCLType, fpcunit, testregistry,
+  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, LCLType, LMessages, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
-  tyControls.Types, tyControls.ColorGrid, test.danglingrefs;
+  tyControls.Types, tyControls.ColorGrid, tyControls.Dialogs.Color, test.danglingrefs;
 
 type
   TColorGridPicksTest = class(TTestCase)
@@ -34,7 +34,9 @@ type
     procedure TestTheFormFileHoldsBothPicks;
     procedure TestTheArrowsMoveTheFocusCell;
     procedure TestTheKeyboardStartsOnTheForeground;
-    procedure TestSpaceAndEnterPickCtrlForTheBackground;
+    procedure TestSpaceAndTheLettersPickEnterIsTheForms;
+    procedure TestEnterOnTheDialogsGridClosesTheDialog;
+    procedure TestNothingPickedBesideANoColorCellRoundTrips;
     procedure TestTheMarksShowWhileThereAreTwoPicks;
     procedure TestTheFocusRingShowsWhileFocused;
   end;
@@ -54,6 +56,9 @@ function TGridAccess.Focused: Boolean;
 begin
   Result := HasFocus;
 end;
+
+var
+  WidgetSetReady: Boolean = False;
 
 procedure TColorGridPicksTest.SetUp;
 begin
@@ -312,30 +317,110 @@ begin
   AssertEquals('no foreground: the first cell', 0, g.FocusIndex);
 end;
 
-{ Red when Space / Enter do not pick, Ctrl does not mean the background, or a disabled pick
-  still takes the key (Enter would never reach the form's default button). }
-procedure TColorGridPicksTest.TestSpaceAndEnterPickCtrlForTheBackground;
+{ Red when Space or VCL's F / B do not pick, Ctrl does not make Space the background, a
+  disabled pick still takes its key, a shortcut (Ctrl+F) is taken -- or Enter is: it belongs to
+  the form's default button, as on VCL's grid. }
+procedure TColorGridPicksTest.TestSpaceAndTheLettersPickEnterIsTheForms;
 var g: TTyColorGrid;
 begin
   g := NewGrid([], 8);
   g.FocusIndex := 4;
+  AssertEquals('Enter is not taken', VK_RETURN, Key(g, VK_RETURN));
+  AssertEquals('and picks nothing', -1, g.ForegroundIndex);
   AssertEquals('Space is taken', 0, Key(g, VK_SPACE));
   AssertEquals('Space: the foreground', 4, g.ForegroundIndex);
   AssertEquals('OnChange', 1, FChanges);
-  AssertEquals('Ctrl+Enter, background off: not taken', VK_RETURN, Key(g, VK_RETURN, [ssCtrl]));
+  AssertEquals('Ctrl+Space, background off: not taken', VK_SPACE, Key(g, VK_SPACE, [ssCtrl]));
+  AssertEquals('B, background off: not taken', VK_B, Key(g, VK_B));
   AssertEquals('and nothing picked', -1, g.BackgroundIndex);
   g.BackgroundEnabled := True;
   g.FocusIndex := 6;
   AssertEquals('Ctrl+Space is taken', 0, Key(g, VK_SPACE, [ssCtrl]));
   AssertEquals('Ctrl+Space: the background', 6, g.BackgroundIndex);
   g.FocusIndex := 7;
-  Key(g, VK_RETURN, [ssMeta]);
-  AssertEquals('Cmd+Enter: the background', 7, g.BackgroundIndex);
-  Key(g, VK_RETURN);
-  AssertEquals('Enter: the foreground', 7, g.ForegroundIndex);
-  AssertEquals('four picks, four changes', 4, FChanges);
+  Key(g, VK_SPACE, [ssMeta]);
+  AssertEquals('Cmd+Space: the background', 7, g.BackgroundIndex);
+  g.FocusIndex := 2;
+  AssertEquals('B is taken', 0, Key(g, VK_B));
+  AssertEquals('B: the background', 2, g.BackgroundIndex);
+  g.FocusIndex := 3;
+  AssertEquals('F is taken', 0, Key(g, VK_F, [ssShift]));
+  AssertEquals('F (Shift too): the foreground', 3, g.ForegroundIndex);
+  AssertEquals('five picks, five changes', 5, FChanges);
+  g.FocusIndex := 5;
+  AssertEquals('Ctrl+F is the form''s', VK_F, Key(g, VK_F, [ssCtrl]));
+  AssertEquals('Ctrl+Enter too', VK_RETURN, Key(g, VK_RETURN, [ssCtrl]));
+  AssertEquals('they picked nothing', 3, g.ForegroundIndex);
   g.ForegroundEnabled := False;
-  AssertEquals('Enter, foreground off: not taken', VK_RETURN, Key(g, VK_RETURN));
+  AssertEquals('Space, foreground off: not taken', VK_SPACE, Key(g, VK_SPACE));
+  AssertEquals('F, foreground off: not taken', VK_F, Key(g, VK_F));
+end;
+
+{ Red when Enter on the colour dialog's focused grid does not reach the dialog's default
+  button: the key as the widgetset delivers it (CN_KEYDOWN, then LM_KEYDOWN when still standing;
+  CN_KEYUP, LM_KEYUP), so LCL's own Enter handling (TApplication.DoReturnKey on key-up) runs. }
+procedure TColorGridPicksTest.TestEnterOnTheDialogsGridClosesTheDialog;
+var
+  d: TTyColorForm;
+  g: TTyColorGrid;
+begin
+  if not WidgetSetReady then
+  begin
+    Forms.Application.Initialize;
+    WidgetSetReady := True;
+  end;
+  d := TyBuildColorDialog('Pick', TyRGB(0, 0, 0));
+  try
+    d.SetBounds(-4000, -4000, d.Width, d.Height);
+    d.Show;
+    g := d.Swatches;
+    TGridAccess(g).MouseDown(mbLeft, [], 5, 5);   // a basic colour picked, the grid focused
+    TGridAccess(g).MouseUp(mbLeft, [], 5, 5);
+    AssertEquals('setup: picked', 0, g.ForegroundIndex);
+    if g.Perform(CN_KEYDOWN, VK_RETURN, 0) = 0 then
+      g.Perform(LM_KEYDOWN, VK_RETURN, 0);
+    if g.Perform(CN_KEYUP, VK_RETURN, 0) = 0 then
+      g.Perform(LM_KEYUP, VK_RETURN, 0);
+    AssertEquals('Enter: the default button closes the dialog', Ord(mrOK), Ord(d.ModalResult));
+  finally
+    d.Free;
+  end;
+end;
+
+{ Red when a grid with a "No Color" cell and nothing picked reads back with that cell picked:
+  Selected writes clNone for "nothing", and clNone read back picks the clNone cell. }
+procedure TColorGridPicksTest.TestNothingPickedBesideANoColorCellRoundTrips;
+var
+  g, back: TTyColorGrid;
+  ms: TMemoryStream;
+begin
+  ms := TMemoryStream.Create;
+  try
+    g := NewGrid([clNone, clRed, clBlue], 3);
+    ms.WriteComponent(g);
+    back := TTyColorGrid.Create(FForm);
+    ms.Position := 0;
+    ms.ReadComponent(back);
+    AssertEquals('nothing picked comes back as nothing', -1, back.ForegroundIndex);
+    g.ForegroundIndex := 0;
+    ms.Clear;
+    ms.WriteComponent(g);
+    back.Free;
+    back := TTyColorGrid.Create(FForm);
+    ms.Position := 0;
+    ms.ReadComponent(back);
+    AssertEquals('the No Color cell picked comes back picked', 0, back.ForegroundIndex);
+    g.ForegroundIndex := 1;
+    ms.Clear;
+    ms.WriteComponent(g);
+    back.Free;
+    back := TTyColorGrid.Create(FForm);
+    ms.Position := 0;
+    ms.ReadComponent(back);
+    AssertEquals('red', 1, back.ForegroundIndex);
+  finally
+    ms.Free;
+  end;
 end;
 
 { The interior of cell AIndex (inside the selection ring): how many pixels are within 60 of

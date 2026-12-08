@@ -79,10 +79,10 @@ type
     work on the same items. The grid surface, cell outlines and the selection ring are all
     theme-driven. Selecting fires OnChange; setting Selected in code just repaints (no event).
 
-    #439, VCL's TColorGrid: two picks. The left button (or Space / Enter) picks the
-    FOREGROUND -- the selection above, Selected is its colour; the right button (or Ctrl+Space /
-    Ctrl+Enter, Cmd on macOS) picks the BACKGROUND, once BackgroundEnabled lets it. The arrow
-    keys move a focus cell, ringed while the grid has the focus. }
+    #439, VCL's TColorGrid: two picks. The left button (or Space, or F) picks the
+    FOREGROUND -- the selection above, Selected is its colour; the right button (or Ctrl+Space,
+    Cmd on macOS, or B) picks the BACKGROUND, once BackgroundEnabled lets it. The arrow keys move
+    a focus cell, ringed while the grid has the focus. Enter is the form's, as on VCL's grid. }
   TTyCustomColorGrid = class(TTyCustomControl)
   private
     FItems: TTyColorItems;
@@ -130,7 +130,8 @@ type
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     { #439: arrows / Home / End move the focus cell (Ctrl+Home / Ctrl+End: the first / last
-      cell); Space or Enter picks the foreground there, Ctrl (Cmd) with either the background. }
+      cell); Space or F picks the foreground there, Ctrl+Space (Cmd) or B the background. Enter
+      is left to the form. }
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure DoEnter; override;
     procedure DoExit; override;
@@ -176,20 +177,22 @@ type
     property Selected: TColor read GetSelected write SetSelected;
     { #439: the foreground cell -- the cell Selected names, -1 for none (an index outside the
       grid sets none). Written by code: repaints, no OnChange, as Selected. Stored only when
-      Selected cannot say which cell it is (the colour stands in an earlier cell too):
-      Selected is the form file's record of the pick, as it was before this existed, and a
-      descendant that publishes Selected alone keeps reading and writing it. }
+      Selected cannot say which cell it is: the colour stands in an earlier cell too, or nothing
+      is picked and a "No Color" cell would take the clNone that Selected then writes. Selected
+      is the form file's record of the pick, as it was before this existed, and a descendant
+      that publishes Selected alone keeps reading and writing it. No declared default: -1 has
+      to be writable for that "nothing" (IsForegroundIndexStored says when). }
     property ForegroundIndex: Integer read SelectedIndex write SetForegroundIndex
-      stored IsForegroundIndexStored default -1;
+      stored IsForegroundIndexStored;
     { #439: the background cell, -1 for none. Kept, written and read even while
       BackgroundEnabled is False; only the user's pick and its mark wait for that. }
     property BackgroundIndex: Integer read GetBackgroundIndex write SetBackgroundIndex default -1;
-    { #439: the user can pick the foreground (left button, Space / Enter) and its cell is
+    { #439: the user can pick the foreground (left button, Space, F) and its cell is
       marked. False: those picks do nothing and the foreground is not marked; code can still
       set it. Default True, as the grid always picked. }
     property ForegroundEnabled: Boolean read FForegroundEnabled write SetForegroundEnabled
       default True;
-    { #439: the user can pick the background (right button, Ctrl+Space / Ctrl+Enter) and its
+    { #439: the user can pick the background (right button, Ctrl+Space, B) and its
       cell is marked. While it is on the picked cells carry "FG" / "BG" ("FB" for one cell
       that is both); with only the foreground in play the ring alone marks it, as the grid
       always did. Default False -- VCL's is True -- so a grid that picks one colour does not
@@ -534,10 +537,14 @@ end;
 
 function TTyCustomColorGrid.IsForegroundIndexStored: Boolean;
 begin
-  { Selected is written always and read first, and it names the FIRST cell of its colour. Only
-    a pick of a later cell of the same colour needs the index as well. }
-  Result := (FSelectedItem <> nil)
-    and (FItems.IndexOfColor(FSelectedItem.Color) <> FSelectedItem.Index);
+  { Selected is written always and read first, and it names the FIRST cell of its colour. A pick
+    of a later cell of the same colour needs the index as well -- and so does no pick at all
+    when the grid has a clNone cell: Selected reads clNone then, and reading clNone back picks
+    that cell. }
+  if FSelectedItem = nil then
+    Result := FItems.IndexOfColor(clNone) >= 0
+  else
+    Result := FItems.IndexOfColor(FSelectedItem.Color) <> FSelectedItem.Index;
 end;
 
 procedure TTyCustomColorGrid.SetForegroundEnabled(AValue: Boolean);
@@ -977,13 +984,18 @@ begin
   n := FItems.Count;
   if n = 0 then Exit;
   cur := GetFocusIndex;
-  { Space and Enter pick, as on a button: the foreground, or with Ctrl (Cmd) the background --
-    the keyboard's right button. Taken only when that pick is enabled, so Enter still reaches
-    the form's default button and Ctrl+Enter whatever the form gave it. Ctrl+Space is the
-    input-method switch on many systems and may never arrive; Ctrl+Enter always does. }
-  if Key in [VK_SPACE, VK_RETURN] then
+  { The picks at the focus cell. Space picks the foreground, as a button's Space presses it, and
+    Ctrl (Cmd) with it the background -- the keyboard's right button. F and B are VCL's keys for
+    the two (Vcl.ColorGrd), with no Ctrl, Alt or Cmd: those combinations are the form's
+    shortcuts. Enter is NOT a pick: VCL's grid leaves it to the form, and in a dialog it is the
+    default button's -- the colour dialog closes on it. A key whose pick is disabled is not taken
+    either. }
+  if (Key = VK_SPACE) or ((Key in [VK_F, VK_B]) and (Shift * [ssCtrl, ssAlt, ssMeta] = [])) then
   begin
-    background := TyIsShortcutShift(Shift);
+    if Key = VK_SPACE then
+      background := TyIsShortcutShift(Shift)
+    else
+      background := Key = VK_B;
     if (background and not FBackgroundEnabled) or (not background and not FForegroundEnabled) then
       Exit;
     if cur >= 0 then PickCell(cur, background);

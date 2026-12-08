@@ -6,7 +6,7 @@ TTyColorGrid 是一个**颜色色块网格**:把一组颜色平铺成 `Columns` 
 
 网格底色、每格 1px 描边、以及选中格的高亮框全部来自主题(typeKey `'TyColorGrid'`,本控件自有的键)。点击选中会触发 `OnChange`;用代码写 `Selected` 只重绘、不触发事件。色块本身的 RGB 是**数据**,按字面值绘制。
 
-和 VCL 的 `TColorGrid` 一样，可以分别选**前景色**和**背景色**(#439):左键选前景色(也就是原来的选中，`Selected` 就是它的颜色),右键选背景色。背景色默认不能选(`BackgroundEnabled = False`),打开后两个选中格上会标出"FG""BG"(同一格两者都是时标"FB")。键盘可以操作：方向键移动焦点格，空格或回车选前景色,Ctrl(macOS 上是 Cmd)加空格或回车选背景色。
+和 VCL 的 `TColorGrid` 一样，可以分别选**前景色**和**背景色**(#439):左键选前景色(也就是原来的选中，`Selected` 就是它的颜色),右键选背景色。背景色默认不能选(`BackgroundEnabled = False`),打开后两个选中格上会标出"FG""BG"(同一格两者都是时标"FB")。键盘可以操作：方向键移动焦点格，空格或 `F` 选前景色,Ctrl(macOS 上是 Cmd)加空格或 `B` 选背景色;回车留给窗体(默认按钮)。
 
 ---
 
@@ -38,10 +38,10 @@ uses tyControls.ColorGrid;
 | `Items: TTyColorItems` | 网格的颜色,每项有 `Color` 和 `Hint`。默认是 16 色 VGA 调色板,不改就不写进窗体文件;改了(加一色、删一色、换一色、给某项写了 `Hint`)整份写进去。窗体文件里它排在 `Selected` 前面,所以读回来时选中的是新颜色里的那一格。`TTyColorPalette` 的两套颜色用的是同一个集合类型。 |
 | `CellHint(AIndex): string` | 第 `AIndex` 格的提示:该项的 `Hint`;没写 `Hint` 或越界返回空串,这时显示控件自己的 `Hint`。鼠标停在格子上时显示的就是它(控件要能显示提示,即 `ShowHint`)。没有一项写了 `Hint` 时,整个网格只显示控件自己的 `Hint`,和以前一样。 |
 | `Selected: TColor` | 当前选中的颜色，即前景色。**读**返回选中色;**写**仅存值 + 重绘(不触发 `OnChange`),选中的是第一个这种颜色的格子。窗体文件里记录选中的仍然是它。 |
-| `ForegroundIndex: Integer` | 前景色所在的格子，默认 `-1`(没有)。代码写入只重绘、不触发 `OnChange`;越界当作 `-1`。只有当 `Selected` 说不清是哪一格时(前面还有同色的格子)才写进窗体文件。 |
+| `ForegroundIndex: Integer` | 前景色所在的格子，默认 `-1`(没有)。代码写入只重绘、不触发 `OnChange`;越界当作 `-1`。只有当 `Selected` 说不清是哪一格时才写进窗体文件：前面还有同色的格子;或者什么都没选、而网格里有 `clNone`("无颜色")格——这时 `Selected` 写的是 `clNone`,读回来会选中那一格，所以要另记一个 `-1`。 |
 | `BackgroundIndex: Integer` | 背景色所在的格子，默认 `-1`。`BackgroundEnabled` 为 `False` 时照样可以由代码读写、照样存进窗体文件，只是用户选不了、格子上也不标。 |
-| `ForegroundEnabled: Boolean` | 用户能否选前景色(左键、空格、回车),以及前景色所在格是否标出。默认 `True`。设为 `False` 后这些操作都不起作用，代码仍可设置。 |
-| `BackgroundEnabled: Boolean` | 用户能否选背景色(右键、Ctrl+空格、Ctrl+回车),以及背景色所在格是否标出。默认 `False`(VCL 是 `True`),这样只选一种颜色的网格不会开始响应右键。打开后，两个选中格都画高亮框并标"FG"/"BG";同一格既是前景又是背景时标"FB"。只有前景色时只画高亮框，和以前一样。 |
+| `ForegroundEnabled: Boolean` | 用户能否选前景色(左键、空格、`F`),以及前景色所在格是否标出。默认 `True`。设为 `False` 后这些操作都不起作用，代码仍可设置。 |
+| `BackgroundEnabled: Boolean` | 用户能否选背景色(右键、Ctrl+空格、`B`),以及背景色所在格是否标出。默认 `False`(VCL 是 `True`),这样只选一种颜色的网格不会开始响应右键。打开后，两个选中格都画高亮框并标"FG"/"BG";同一格既是前景又是背景时标"FB"。只有前景色时只画高亮框，和以前一样。 |
 | `ForegroundColor` / `BackgroundColor: TColor` | 只读。前景色(同 `Selected`)和背景色;没有选中时为 `clNone`。 |
 | `FocusIndex: Integer` | 键盘所在的格子(运行时属性，不存进窗体文件),`-1` 表示还没有。写入时夹到网格范围内。点击某格也会把焦点格移到那里。 |
 | `AddColor(AColor: TColor)` | 追加一个颜色格并重绘。 |
@@ -73,10 +73,10 @@ uses tyControls.ColorGrid;
 | `↑` / `↓` | 上一行 / 下一行的同一列;最后一行不满、下面没有格子时不动 |
 | `Home` / `End` | 本行第一格 / 最后一格 |
 | `Ctrl+Home` / `Ctrl+End` | 整个网格的第一格 / 最后一格 |
-| `空格` / `回车` | 把焦点格选为前景色 |
-| `Ctrl+空格` / `Ctrl+回车`(macOS:`Cmd`) | 把焦点格选为背景色 |
+| `空格` / `F` | 把焦点格选为前景色 |
+| `Ctrl+空格`(macOS:`Cmd+空格`)/ `B` | 把焦点格选为背景色 |
 
-方向键在边上也会被网格吃掉，焦点不会跑到旁边的控件上。对应的选色被禁用时(`ForegroundEnabled` / `BackgroundEnabled` 为 `False`),回车和 Ctrl+回车不被吃掉，照常交给窗体(比如默认按钮)。选背景色用 Ctrl 是因为它对应"另一个"选择，和右键对应左键一样;注意很多系统把 Ctrl+空格 留给输入法切换(中文 Windows、macOS),这时它到不了网格，请用 Ctrl+回车。VCL 用 F / B 两个字母键选前景色和背景色，本控件没有沿用：字母键在中文输入法开着时也会被输入法拿走。
+`F` / `B` 是 VCL `TColorGrid` 的按键;带 `Ctrl`、`Alt`、`Cmd` 时不算(那是窗体的快捷键,比如 `Ctrl+F`),带 `Shift` 照样算。**回车不归网格**:和 VCL 的网格一样交给窗体，在对话框里就是默认按钮——颜色对话框里选好色块按回车即关闭。方向键在边上也会被网格吃掉，焦点不会跑到旁边的控件上。对应的选色被禁用时(`ForegroundEnabled` / `BackgroundEnabled` 为 `False`),它的按键不被吃掉，照常交给窗体。用空格选背景色时加 Ctrl,是因为它对应"另一个"选择，和右键对应左键一样;很多系统把 Ctrl+空格 留给输入法切换(中文 Windows、macOS),这时它到不了网格，请用 `B`。中文输入法开着时字母键会被输入法拿走，这时用空格和 Ctrl+空格。
 
 ---
 
