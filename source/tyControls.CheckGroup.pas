@@ -25,6 +25,7 @@ type
     FItems: TStrings;
     FColumns: Integer;
     FColumnLayout: TColumnLayout;
+    FWordWrap: Boolean;
     FCheckBoxes: array of TTyCheckBox;
     FOnItemChange: TCheckGroupItemEvent;
     FOnItemClick: TCheckGroupClicked;
@@ -34,6 +35,7 @@ type
     procedure ItemsChanged(Sender: TObject);
     procedure SetColumns(AValue: Integer);
     procedure SetColumnLayout(AValue: TColumnLayout);
+    procedure SetWordWrap(AValue: Boolean);
     function GetChecked(AIndex: Integer): Boolean;
     procedure SetChecked(AIndex: Integer; AValue: Boolean);
     function GetButton(AIndex: Integer): TTyCheckBox;
@@ -129,6 +131,10 @@ type
       wants the old order says ColumnLayout := clVerticalThenHorizontal. }
     property ColumnLayout: TColumnLayout read FColumnLayout write SetColumnLayout
       default clHorizontalThenVertical;
+    { #422: as TTyRadioGroup.WordWrap -- every item's caption wraps in its column
+      (TTyCheckBox.WordWrap on each hosted box) and a row is as tall as its tallest item needs,
+      never shorter than the row pitch. }
+    property WordWrap: Boolean read FWordWrap write SetWordWrap default False;
     property OnItemChange: TCheckGroupItemEvent read FOnItemChange write FOnItemChange;
     { LCL's name for the very same notification (extctrls.pp:907, published on TCheckGroup
       at :955). Both fire, OnItemChange first, so an existing handler keeps working and a
@@ -209,6 +215,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property OnItemChange;
     property OnItemClick;
   end;
@@ -353,6 +360,18 @@ begin
   Invalidate;
 end;
 
+procedure TTyCustomCheckGroup.SetWordWrap(AValue: Boolean);
+var
+  i: Integer;
+begin
+  if FWordWrap = AValue then Exit;
+  FWordWrap := AValue;
+  for i := 0 to High(FCheckBoxes) do
+    if FCheckBoxes[i] <> nil then FCheckBoxes[i].WordWrap := AValue;
+  LayoutCheckBoxes;   // the rows change height
+  Invalidate;
+end;
+
 procedure TTyCustomCheckGroup.ClearCheckBoxes;
 var
   i: Integer;
@@ -438,6 +457,7 @@ begin
         cb.Parent := Self;
         cb.Controller := Controller;       // follow the group's controller (nil-safe)
       end;
+      cb.WordWrap := FWordWrap;
       cb.Caption := FItems[i];
       if (carry[i] >= 0) and wasChecked[carry[i]] then cb.Checked := True;
       if (carry[i] >= 0) and wasDisabled[carry[i]] then cb.Enabled := False;
@@ -482,14 +502,51 @@ end;
 procedure TTyCustomCheckGroup.LayoutCheckBoxes;
 var
   cr: TRect;
-  n, rowH, i: Integer;
+  n, rowH, i, cols, rows, row, y: Integer;
   cell: TRect;
+  rowHs, rowTop: array of Integer;
 begin
   n := Length(FCheckBoxes);
   if n = 0 then Exit;
   cr := ClientRect;
   AdjustClientRect(cr);             // TTyGroupBox insets Top below the caption band
   rowH := RowPitch;                 // device px, never shorter than a hosted checkbox
+  if FWordWrap and (cr.Right > cr.Left) then
+  begin
+    { #422: rows of their own heights, stacked from the top as the uniform rows are. The
+      columns come from TyCheckGroupCellRect, whose arithmetic (never more columns than items)
+      the row index repeats. }
+    cols := FColumns;
+    if cols > n then cols := n;
+    rows := (n + cols - 1) div cols;
+    SetLength(rowHs, rows);
+    SetLength(rowTop, rows);
+    for row := 0 to rows - 1 do rowHs[row] := rowH;
+    for i := 0 to n - 1 do
+    begin
+      if FCheckBoxes[i] = nil then Continue;
+      if FColumnLayout = clVerticalThenHorizontal then row := i mod rows
+      else row := i div cols;
+      cell := TyCheckGroupCellRect(cr, n, FColumns, i, rowH, FColumnLayout, IsRightToLeft);
+      y := FCheckBoxes[i].PreferredHeightAt(cell.Right - cell.Left);
+      if y > rowHs[row] then rowHs[row] := y;
+    end;
+    y := cr.Top;
+    for row := 0 to rows - 1 do
+    begin
+      rowTop[row] := y;
+      Inc(y, rowHs[row]);
+    end;
+    for i := 0 to n - 1 do
+    begin
+      if FCheckBoxes[i] = nil then Continue;
+      if FColumnLayout = clVerticalThenHorizontal then row := i mod rows
+      else row := i div cols;
+      cell := TyCheckGroupCellRect(cr, n, FColumns, i, rowH, FColumnLayout, IsRightToLeft);
+      FCheckBoxes[i].SetBounds(cell.Left, rowTop[row], cell.Right - cell.Left, rowHs[row]);
+    end;
+    Exit;
+  end;
   for i := 0 to n - 1 do
   begin
     if FCheckBoxes[i] = nil then Continue;

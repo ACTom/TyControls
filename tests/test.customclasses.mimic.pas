@@ -1346,6 +1346,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
   end;
 
   TGenCheckComboBox = class(TTyCustomCheckComboBox)
@@ -1494,6 +1495,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property OnItemChange;
     property OnItemClick;
   end;
@@ -2716,6 +2718,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
     property DataField;
     property DataSource;
     property ReadOnly;
@@ -3830,6 +3833,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property ItemIndex;
     property OnSelectionChanged;
     property OnItemEnter;
@@ -8308,6 +8312,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
   end;
 
   TGenRadioGroup = class(TTyCustomRadioGroup)
@@ -8380,6 +8385,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property ItemIndex;
     property OnSelectionChanged;
     property OnItemEnter;

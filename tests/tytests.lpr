@@ -366,7 +366,8 @@ uses
   test.richedit.tableresize,
   test.richedit.tableformat,
   test.richedit.paper,
-  test.tylabel.ellipsis;
+  test.tylabel.ellipsis,
+  test.choices.wordwrap;
 
 type
   TTyTestRunner = class(TTestRunner)

@@ -147,6 +147,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
     property DataField;
     property DataSource;
     property ReadOnly;
@@ -397,6 +398,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property ItemIndex;
     property OnSelectionChanged;
     property OnItemEnter;

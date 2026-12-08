@@ -43,6 +43,7 @@ uses tyControls.RadioGroup;
 | `ItemIndex` | `Integer` | `-1` | 当前选中项的索引（`-1` = 无选中）。**读**：返回当前处于 `Checked` 状态的子控件索引；**写**：选中对应子控件（其余自动取消），越界值则清空所有选中。**程序化写入同样触发 `OnSelectionChanged` 与 `OnClick`**（写入值与当前值相同时不触发）。 |
 | `Caption` | `string` | `''` | 分组框标题（继承自 `TTyCustomGroupBox`）。 |
 | `Alignment` | `TAlignment` | `taLeftJustify` | 标题在顶部边框带内的对齐方式（继承自 `TTyCustomGroupBox`）。 |
+| `WordWrap` | `Boolean` | `False` | 每一项的标题在自己那一列里自动换行（#422，对应 VCL `TRadioGroup.WordWrap`），每一行的高度取这一行里最高的那一项需要的高度，但不低于原来的行距——所以所有项都放得下一行时，排布和不开时完全一样。 |
 
 ### public 方法
 

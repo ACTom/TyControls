@@ -58,6 +58,7 @@ uses tyControls.CheckGroup;
 |------|------|--------|------|
 | `Caption` | `string` | `''` | 顶部嵌入边框线的标题文字。 |
 | `Alignment` | `TAlignment` | `taLeftJustify` | 标题在顶部边框带内的水平对齐。 |
+| `WordWrap` | `Boolean` | `False` | 每一项的标题在自己那一列里自动换行（#422，对应 VCL `TRadioGroup.WordWrap`；LCL 的复选组没有），每一行的高度取这一行里最高的那一项需要的高度，但不低于原来的行距——所以所有项都放得下一行时，排布和不开时完全一样。 |
 | `Align` / `Anchors` | — | — | 停靠 / 锚点布局。 |
 | `StyleClass` | `string` | `''` | CSS 变体类名（作用于外框；子复选框各自解析 `TyCheckBox`）。 |
 | `Controller` | `TTyCustomStyleController` | `nil`（全局默认） | 关联的样式控制器。**赋值会同步传播给所有内部子复选框**，保证整组主题一致。 |
