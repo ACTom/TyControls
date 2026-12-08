@@ -1,6 +1,6 @@
 # Gallery
 
-Every example, one picture per tab page, in light and in dark. English UI, 100% scaling.
+Every example, one picture per tab page (per view for the modern apps that have several), in light and in dark. English UI, 100% scaling.
 
 > 中文版见 [gallery.md](gallery.md)。
 
@@ -23,7 +23,7 @@ The same demo window in every built-in skin, plus green, the photo theme in `the
 
 The advanced chart is in a separate project, [TyAdvanceChart](https://github.com/ACTom/TyAdvanceChart), along with its example.
 
-**Modern desktop apps** (`examples/modern/`): each view is reached through the example's own navigation.
+**Modern desktop apps** (`examples/modern/`): where an app has several views, each one is reached through the app's own navigation.
 
 ### modern-admin
 
@@ -367,8 +367,8 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 | Light | Dark |
 |---|---|
 | normal<br>![tabcontrol normal](gallery/tabcontrol/01-normal-light.png) | normal<br>![tabcontrol normal](gallery/tabcontrol/01-normal-dark.png) |
-| a ppearance<br>![tabcontrol a ppearance](gallery/tabcontrol/02-a-ppearance-light.png) | a ppearance<br>![tabcontrol a ppearance](gallery/tabcontrol/02-a-ppearance-dark.png) |
-| a bout<br>![tabcontrol a bout](gallery/tabcontrol/03-a-bout-light.png) | a bout<br>![tabcontrol a bout](gallery/tabcontrol/03-a-bout-dark.png) |
+| appearance<br>![tabcontrol appearance](gallery/tabcontrol/02-appearance-light.png) | appearance<br>![tabcontrol appearance](gallery/tabcontrol/02-appearance-dark.png) |
+| about<br>![tabcontrol about](gallery/tabcontrol/03-about-light.png) | about<br>![tabcontrol about](gallery/tabcontrol/03-about-dark.png) |
 
 ### tabset
 

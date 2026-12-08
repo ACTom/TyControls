@@ -1,6 +1,6 @@
 # 图库
 
-每个示例的截图：有多个标签页的每页一张，亮色、暗色各一张。界面语言为英文，缩放 100%。
+每个示例的截图：有多个标签页的每页一张，有多个视图的 modern 示例每个视图一张，亮色、暗色各一张。界面语言为英文，缩放 100%。
 
 > English: [gallery.en.md](gallery.en.md).
 
@@ -23,7 +23,7 @@
 
 高级图表在独立项目 [TyAdvanceChart](https://github.com/ACTom/TyAdvanceChart) 里，它的示例也在那边。
 
-**Modern 桌面应用**(`examples/modern/`)：每个视图都是用示例自己的导航切换过去后拍的。
+**Modern 桌面应用**(`examples/modern/`)：有多个视图的应用，每个视图都是用应用自己的导航切换过去后拍的。
 
 ### modern-admin
 
@@ -367,8 +367,8 @@
 | 亮色 | 暗色 |
 |---|---|
 | normal<br>![tabcontrol normal](gallery/tabcontrol/01-normal-light.png) | normal<br>![tabcontrol normal](gallery/tabcontrol/01-normal-dark.png) |
-| a ppearance<br>![tabcontrol a ppearance](gallery/tabcontrol/02-a-ppearance-light.png) | a ppearance<br>![tabcontrol a ppearance](gallery/tabcontrol/02-a-ppearance-dark.png) |
-| a bout<br>![tabcontrol a bout](gallery/tabcontrol/03-a-bout-light.png) | a bout<br>![tabcontrol a bout](gallery/tabcontrol/03-a-bout-dark.png) |
+| appearance<br>![tabcontrol appearance](gallery/tabcontrol/02-appearance-light.png) | appearance<br>![tabcontrol appearance](gallery/tabcontrol/02-appearance-dark.png) |
+| about<br>![tabcontrol about](gallery/tabcontrol/03-about-light.png) | about<br>![tabcontrol about](gallery/tabcontrol/03-about-dark.png) |
 
 ### tabset
 
