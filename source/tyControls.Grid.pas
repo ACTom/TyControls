@@ -3530,6 +3530,13 @@ type
       OnEditChange. The default does nothing; the DB grid puts the dataset in dsEdit here
       when the editor opened without (OpeningAlwaysShownEditor). }
     procedure EditedTextChanged; virtual;
+    { #463: the texts AutoFitColumn measures in column ACol, besides its title: the cells
+      written to it (the store is sparse, so a million empty rows cost nothing). A grid whose
+      cells live elsewhere lists its own -- the DB grid, the records in its window. }
+    procedure CollectColumnTexts(ACol: Integer; ATexts: TStrings); virtual;
+    { #463: the width (logical px) that fits column ACol's title and CollectColumnTexts in
+      the cell and header fonts, with the cell's padding -- what AutoFitColumn gives it. }
+    function ContentFitWidth(ACol: Integer): Integer;
     { #462: the focus has come to the grid: the editor goAlwaysShowEditor keeps open. }
     procedure DoEnter; override;
     procedure OptionsChanged; override;
@@ -4002,6 +4009,9 @@ type
       只量已写过的格,所以百万行空表也不会扫全表。 }
     procedure AutoFitColumn(ACol: Integer);
     procedure AutoFitColumnWidth(ACol: Integer); override;
+    { #463: every visible column fitted to its content, as AutoFitColumn fits one -- LCL's
+      TCustomStringGrid.AutoSizeColumns. }
+    procedure AutoSizeColumns;
 
     { 清空全部单元格内容(不动行列结构)。 }
     procedure ClearCells;
@@ -20102,9 +20112,56 @@ begin
 end;
 
 procedure TTyCustomStringGrid.AutoFitColumn(ACol: Integer);
+begin
+  if (ACol < 0) or (ACol >= Header.Columns.Count) then Exit;
+  { 走 ColWidths:网格级的 MinColWidth/MaxColWidth 也管自适应(#127),与拖动同规则。 }
+  ColWidths[ACol] := ContentFitWidth(ACol);
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+procedure TTyCustomStringGrid.AutoSizeColumns;
+var
+  i: Integer;
+begin
+  BeginUpdate;
+  try
+    for i := 0 to Header.Columns.Count - 1 do
+      if TTyColumn(Header.Columns.Items[i]).Visible then AutoFitColumn(i);
+  finally
+    EndUpdate;
+  end;
+end;
+
+procedure TTyCustomStringGrid.CollectColumnTexts(ACol: Integer; ATexts: TStrings);
+var
+  keys: TStringList;
+  i, sep, c, r: Integer;
+  k: string;
+begin
+  { 只量**写过的**格 —— 稀疏存储让百万行空表也只走几条记录,不必扫全表。 }
+  keys := TStringList.Create;
+  try
+    SnapshotCellKeys(keys);
+    for i := 0 to keys.Count - 1 do
+    begin
+      k := keys[i];
+      sep := Pos(':', k);
+      c := StrToIntDef(Copy(k, 1, sep - 1), -1);
+      if c <> ACol then Continue;
+      r := StrToIntDef(Copy(k, sep + 1, MaxInt), -1);
+      ATexts.Add(GetCellText(ACol, r));
+    end;
+  finally
+    keys.Free;
+  end;
+end;
+
+function TTyCustomStringGrid.ContentFitWidth(ACol: Integer): Integer;
 var
   bmp: TBGRABitmap;
   cSty, hSty: TTyStyleSet;
+  texts: TStringList;
 
   function TextW(const AText: string; const AStyle: TTyStyleSet): Integer;
   begin
@@ -20115,46 +20172,32 @@ var
   end;
 
 var
-  widest, w, i, sep, c, r: Integer;
-  k: string;
-  keys: TStringList;
+  widest, w, i: Integer;
 begin
+  Result := 0;
   if (ACol < 0) or (ACol >= Header.Columns.Count) then Exit;
   { 1x1 的临时位图只用来量文字 —— 不需要画布,也不需要窗口句柄。 }
   bmp := TBGRABitmap.Create(1, 1);
+  texts := TStringList.Create;
   try
     cSty := GridPart('TyGridCell', []);
     hSty := GridPart('TyGridHeader', []);
 
     widest := TextW(TTyColumn(Header.Columns.Items[ACol]).Text, hSty);
-
-    { 只量**写过的**格 —— 稀疏存储让百万行空表也只走几条记录,不必扫全表。 }
-    keys := TStringList.Create;
-    try
-      SnapshotCellKeys(keys);
-      for i := 0 to keys.Count - 1 do
-      begin
-        k := keys[i];
-        sep := Pos(':', k);
-        c := StrToIntDef(Copy(k, 1, sep - 1), -1);
-        if c <> ACol then Continue;
-        r := StrToIntDef(Copy(k, sep + 1, MaxInt), -1);
-        w := TextW(GetCellText(ACol, r), cSty);
-        if w > widest then widest := w;
-      end;
-    finally
-      keys.Free;
+    CollectColumnTexts(ACol, texts);
+    for i := 0 to texts.Count - 1 do
+    begin
+      w := TextW(texts[i], cSty);
+      if w > widest then widest := w;
     end;
   finally
+    texts.Free;
     bmp.Free;
   end;
 
   { 加上左右内边距与一点余量,再换回逻辑像素。 }
   widest := widest + ScaleI(cSty.Padding.Left + cSty.Padding.Right) + ScaleI(8);
-  { 走 ColWidths:网格级的 MinColWidth/MaxColWidth 也管自适应(#127),与拖动同规则。 }
-  ColWidths[ACol] := UnscaleI(widest);
-  UpdateScrollBars;
-  Invalidate;
+  Result := UnscaleI(widest);
 end;
 
 { ---- 分组 ----------------------------------------------------------------- }

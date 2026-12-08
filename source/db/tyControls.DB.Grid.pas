@@ -239,6 +239,10 @@ type
     FDefTitle: TCaption;
     FDefWidth: Integer;
     FDefAlignment: TAlignment;
+    { #463: the width dgAutoSizeColumns fitted the column to, logical px (0: none). It is the
+      column's default width while it is set, in place of the one DisplayWidth asks for, so
+      it is not written to a form file and the next layout keeps it. }
+    FFitWidth: Integer;
     function GetGrid: TTyCustomDBGrid;
     function GetTitle: TCaption;
     procedure SetTitle(const AValue: TCaption);
@@ -254,6 +258,8 @@ type
     function IsDisplayFormatStored: Boolean;
     procedure SetFieldName(const AValue: string);
     procedure ApplyDisplayFormat;
+    { #463: take AWidth as the column's fitted width (see FFitWidth). }
+    procedure FitTo(AWidth: Integer);
   protected
     function GetDisplayName: string; override;
     { Find the field in ADataSet (nil: none), push DisplayFormat to it when set, and give the
@@ -321,6 +327,10 @@ type
     FHeldCol, FHeldRow: Integer;
     FHeldText: string;
     FCommittingForData: Boolean;
+    { #463: dgAutoSizeColumns has fitted the columns since the dataset opened (LCL's
+      gsAutoSized): it fits them once per opening, and a column the user sizes afterwards
+      keeps its width. }
+    FAutoSized: Boolean;
     { #462: UpdateData closed the open editor to write it before a post or a move the
       dataset was asked for elsewhere (a Post from code, a shortcut): the editor
       dgAlwaysShowEditor keeps open comes back when the dataset has done it. }
@@ -378,6 +388,10 @@ type
     procedure AddAutomaticColumns;
     procedure RemoveAutomaticColumns;
     procedure LinkColumns;
+    { #463: under dgAutoSizeColumns, once per opening of the dataset, every visible column
+      fitted to its title and the records in the window (LCL's UpdateAutoSizeColumns). }
+    procedure FitColumnsToContent;
+    procedure ForgetColumnFits;
     procedure CMGetDataLink(var Message: TLMessage); message CM_GETDATALINK;
   protected
     { The editor opened again on a value the field refused holds the user's draft, not the
@@ -412,6 +426,11 @@ type
     function RecordCapacity: Integer;
     { The field column ACol shows, nil for none. }
     function ColumnField(ACol: Integer): TField;
+    { #463: what a column is fitted to (AutoFitColumn, AutoSizeColumns, a double click on a
+      divider, dgAutoSizeColumns): the records in the window, as they are drawn -- not the
+      string grid's store, which this grid does not use. A check box column has its title
+      only. }
+    procedure CollectColumnTexts(ACol: Integer; ATexts: TStrings); override;
     { Does ACol show a boolean field as a check box (dgeCheckboxColumn)? }
     function IsCheckBoxColumn(ACol: Integer): Boolean;
     { What a cell of field AField shows, read on the current buffer record. }
@@ -1026,6 +1045,15 @@ begin
     TDateTimeField(FField).DisplayFormat := FDisplayFormat;
 end;
 
+procedure TTyDBGridColumn.FitTo(AWidth: Integer);
+begin
+  FFitWidth := AWidth;
+  { As LCL's dgAutoSizeColumns sets ColWidths: the fit wins over a width the column had. }
+  inherited Width := AWidth;
+  FDefWidth := inherited Width;   // after the column's own MinWidth / MaxWidth
+  FFitWidth := FDefWidth;
+end;
+
 procedure TTyDBGridColumn.SetFieldName(const AValue: string);
 begin
   if FFieldName = AValue then Exit;
@@ -1068,6 +1096,7 @@ begin
     FDefTitle := defTitle;
 
   defWidth := g.DefaultFieldWidth(FField, inherited Text);
+  if FFitWidth > 0 then defWidth := FFitWidth;   { #463 }
   if not FWidthSet and (inherited Width = FDefWidth) then
   begin
     inherited Width := defWidth;
@@ -1383,6 +1412,7 @@ procedure TTyCustomDBGrid.SetDataSource(AValue: TDataSource);
 begin
   if AValue = DataSource then Exit;
   if FSelectedRows <> nil then FSelectedRows.Clear;
+  FAutoSized := False;   { #463: another dataset is fitted again }
   ChangeDataSource(Self, FDataLink, AValue);
   LayoutChanged;
 end;
@@ -1403,17 +1433,29 @@ begin
 end;
 
 procedure TTyCustomDBGrid.SetDBOptions(AValue: TDBGridOptions);
+var
+  sizing: Boolean;
 begin
   { LCL: a row-select grid neither edits nor highlights a row of its own. }
   if dgRowSelect in AValue then
     AValue := AValue - [dgEditing, dgAlwaysShowEditor, dgRowHighlight];
   if FDBOptions = AValue then Exit;
+  { #463: turned on, the columns are fitted now; turned off, they go back to the widths
+    their fields ask for. }
+  sizing := (dgAutoSizeColumns in AValue) <> (dgAutoSizeColumns in FDBOptions);
+  if sizing then
+  begin
+    FAutoSized := False;
+    if not (dgAutoSizeColumns in AValue) then ForgetColumnFits;
+  end;
   FDBOptions := AValue;
   { The selection belongs to dgMultiselect. }
   if not (dgMultiselect in FDBOptions) and (FSelectedRows <> nil) then FSelectedRows.Clear;
   ApplyOptions;
   { Titles on or off change the body's height, and dgDisplayMemoText the text. }
   UpdateBufferCount;
+  { #463: the columns fitted now, or given their fields' widths back }
+  if sizing then LayoutChanged;
   Invalidate;
 end;
 
@@ -1566,7 +1608,44 @@ begin
   end;
   UpdateNumberWidth;
   UpdateBufferCount;
+  FitColumnsToContent;   { #463 }
   Invalidate;
+end;
+
+procedure TTyCustomDBGrid.FitColumnsToContent;
+var
+  i: Integer;
+begin
+  if FAutoSized or not (dgAutoSizeColumns in FDBOptions) then Exit;
+  { Not in the designer: the widths it shows are the ones written to the form file. }
+  if (csDesigning in ComponentState) or (FDataLink = nil) or not FDataLink.Active then Exit;
+  if [csLoading, csDestroying] * ComponentState <> [] then Exit;
+  FAutoSized := True;
+  { One layout for all of them, not one per column (a width change reaches LayoutChanged
+    through the columns' collection). }
+  Inc(FLayoutLock);
+  try
+    for i := 0 to Columns.Count - 1 do
+      if Columns[i].Visible then Columns[i].FitTo(ContentFitWidth(i));
+  finally
+    Dec(FLayoutLock);
+  end;
+  UpdateScrollBars;
+end;
+
+procedure TTyCustomDBGrid.ForgetColumnFits;
+var
+  i: Integer;
+begin
+  for i := 0 to Columns.Count - 1 do Columns[i].FFitWidth := 0;
+end;
+
+procedure TTyCustomDBGrid.CollectColumnTexts(ACol: Integer; ATexts: TStrings);
+var
+  r: Integer;
+begin
+  if ColumnShowsCheckBox(ACol) then Exit;
+  for r := 0 to RowCount - 1 do ATexts.Add(GetCellText(ACol, r));
 end;
 
 function TTyCustomDBGrid.ColumnField(ACol: Integer): TField;
@@ -1725,6 +1804,8 @@ begin
     the selection here while the dataset that made the bookmarks still exists. }
   if FSelectedRows <> nil then FSelectedRows.Clear;
   if csDestroying in ComponentState then Exit;
+  { #463: each opening is fitted again under dgAutoSizeColumns (LCL's RenewColWidths). }
+  FAutoSized := False;
   { Opened: make the automatic columns, find the fields, size the window. Closed: drop the
     automatic columns, forget the fields, no rows. }
   HoldAlwaysShownEditor;

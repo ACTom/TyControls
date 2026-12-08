@@ -316,6 +316,7 @@ uses
   test.db.grid.edit,
   test.db.grid.events,
   test.grid.alwaysshow,
+  test.db.grid.autosize,
   test.db.typekeys,
   test.textground,
   test.richedit.text,

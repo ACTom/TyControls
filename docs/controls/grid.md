@@ -217,7 +217,7 @@ end;
   `ClearRows` / `ClearCols`(无参,返回是否真清了什么)删掉全部行/列,与 LCL 同义;
   `ClearRowContents(起, 几行)` / `ClearColContents(起, 几列)` 只把一片格子写空,行列还在
   (它们从前叫 `ClearRows` / `ClearCols` —— 同名反义)
-- **自动适宽**:`AutoFitColumn(列)` 取表头与**已写入**单元格里最宽的;只量写过的格,百万行空表也不扫全表
+- **自动适宽**:`AutoFitColumn(列)` 取表头与**已写入**单元格里最宽的;只量写过的格,百万行空表也不扫全表。`AutoSizeColumns` 对所有可见列各做一次(LCL 的同名方法)
 - **查找/替换**:`FindNext` / `ReplaceCells`,按**显示序**从光标之后**环绕**查找,隐藏列不查不换;替换跳过只读格,`ReadOnly` 的表一格不换。单次替换(`AAll = False`)换的是光标之后的下一处,光标随之移过去,连着调用就一处处往下换
 - **HTML 导出**:`SaveToHTMLText/File`,特殊字符转义,同样走显示序
 - **CSV**:`SaveToCSVText/File/Stream`、`LoadFromCSVText/File/Stream`。含分隔符/引号/换行的字段自动加引号。
