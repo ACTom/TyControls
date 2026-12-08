@@ -381,9 +381,10 @@ begin
   AssertEquals('goRowHighlight',        20, Ord(goRowHighlight));
   AssertEquals('goHeaderPushedLook',    21, Ord(goHeaderPushedLook));
   AssertEquals('goThumbTracking',       22, Ord(goThumbTracking));
+  AssertEquals('goAlwaysShowEditor',    23, Ord(goAlwaysShowEditor));
   { 总数。新成员追加在末尾时这一行也要动 —— 那正是提醒"你在改一个流式化过的
     类型"的时刻。 }
-  AssertEquals('成员总数', 23, Ord(High(TTyGridOption)) + 1);
+  AssertEquals('成员总数', 24, Ord(High(TTyGridOption)) + 1);
 end;
 
 { 实证上一条注释里的说法:写出去的 .lfm 里是**名字**。

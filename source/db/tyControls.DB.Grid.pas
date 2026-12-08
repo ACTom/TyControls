@@ -321,6 +321,10 @@ type
     FHeldCol, FHeldRow: Integer;
     FHeldText: string;
     FCommittingForData: Boolean;
+    { #462: UpdateData closed the open editor to write it before a post or a move the
+      dataset was asked for elsewhere (a Post from code, a shortcut): the editor
+      dgAlwaysShowEditor keeps open comes back when the dataset has done it. }
+    FEditorClosedForData: Boolean;
     { A gesture closed the editor itself before it moved the record (to tell a new record
       nobody typed into): a refused move still brings the editor back. }
     FEditorWasOpen: Boolean;
@@ -382,6 +386,9 @@ type
     { Enter in the editor writes the field and leaves the record where it is; Enter on the
       grid goes to the next record. }
     function EnterInTheEditorMovesDown: Boolean; override;
+    { #462: the first change in an editor dgAlwaysShowEditor opened puts the record in edit
+      (LCL's EditorTextChanged); refused, the edit closes unwritten. }
+    procedure EditedTextChanged; override;
     { #329: a theme, the font, StyleOverride or the PPI may measure the row numbers wider. }
     procedure StyleLayoutChanged; override;
     { --- what the data link reports --- }
@@ -1445,6 +1452,9 @@ begin
   Put(goRowHighlight, dgRowHighlight in FDBOptions);
   Put(goThumbTracking, dgThumbTracking in FDBOptions);
   Put(goDblClickAutoSize, dgDblClickAutoSize in FDBOptions);
+  { #462: the editor stays open on the current cell; SetDBOptions has already dropped it
+    under dgRowSelect, as LCL does. }
+  Put(goAlwaysShowEditor, dgAlwaysShowEditor in FDBOptions);
   { What the string grid does to its own rows has no meaning on a window of records: a range
     of cells across it, a row dragged to another height or another place. goEditing is left
     as it is -- it is the string grid's ReadOnly, which this grid publishes as its own. }
@@ -1704,9 +1714,12 @@ end;
 { ---- the data link's events --------------------------------------------------------- }
 
 procedure TTyCustomDBGrid.LinkActiveChanged;
+var
+  wasOpen: Boolean;
 begin
   { The cell under an open editor is gone (its text, when there was a record to write it
     to, went in through UpdateData first). }
+  wasOpen := EditorMode;
   if not (csDestroying in ComponentState) and EditorMode then EndEdit(False);
   { The owner can destroy the dataset before the grid. Even during teardown, release
     the selection here while the dataset that made the bookmarks still exists. }
@@ -1714,28 +1727,56 @@ begin
   if csDestroying in ComponentState then Exit;
   { Opened: make the automatic columns, find the fields, size the window. Closed: drop the
     automatic columns, forget the fields, no rows. }
-  LayoutChanged;
+  HoldAlwaysShownEditor;
+  try
+    LayoutChanged;
+  finally
+    ReleaseAlwaysShownEditor;
+  end;
+  ShowAlwaysShownEditor(wasOpen);   { #462 }
 end;
 
 procedure TTyCustomDBGrid.LinkDataSetChanged;
+var
+  wasOpen: Boolean;
 begin
   if csDestroying in ComponentState then Exit;
   { Posted, cancelled, inserted, deleted, refreshed: the record under an open editor may be
     another one now. A post wrote the editor's text first (UpdateData); a cancel drops it. }
+  wasOpen := EditorMode or FEditorClosedForData;
+  FEditorClosedForData := False;
   if EditorMode and not FCommittingForData then EndEdit(False);
-  LayoutChanged;
+  HoldAlwaysShownEditor;
+  try
+    LayoutChanged;
+  finally
+    ReleaseAlwaysShownEditor;
+  end;
+  { #462: on the record now current, as LCL's OnDataSetChanged reopens it }
+  if not FCommittingForData then ShowAlwaysShownEditor(wasOpen);
 end;
 
 procedure TTyCustomDBGrid.LinkDataSetScrolled(ADistance: Integer);
+var
+  wasOpen: Boolean;
 begin
   if csDestroying in ComponentState then Exit;
   { The editor's cell now shows another record. A move in dsEdit wrote the editor's text
     before it moved (UpdateData); nothing else may land in the new record. }
+  wasOpen := EditorMode or FEditorClosedForData;
+  FEditorClosedForData := False;
   if EditorMode and not FCommittingForData then EndEdit(False);
-  UpdateBufferCount;
-  SyncCurrentRow;
+  HoldAlwaysShownEditor;
+  try
+    UpdateBufferCount;
+    SyncCurrentRow;
+  finally
+    ReleaseAlwaysShownEditor;
+  end;
   { The window moved under every row (Distance <> 0), or only the current record did. }
   Invalidate;
+  { #462: the editor follows the record, as LCL's OnDataSetScrolled reopens it }
+  if not FCommittingForData then ShowAlwaysShownEditor(wasOpen);
 end;
 
 procedure TTyCustomDBGrid.LinkRecordChanged(AField: TField);
@@ -1770,6 +1811,7 @@ begin
       if MaskUnfilled then ReportUnfilledMask;
       Abort;
     end;
+    FEditorClosedForData := True;   { #462 }
   finally
     FCommittingForData := False;
   end;
@@ -2152,6 +2194,8 @@ begin
 end;
 
 procedure TTyCustomDBGrid.MoveCursor(ACol, ARow: Integer);
+var
+  wasEditing: Boolean;
 begin
   { LCL's BeforeMoveSelection: the column the user is leaving hears it first, while it is
     still the current one. }
@@ -2164,10 +2208,19 @@ begin
     inherited MoveCursor(ACol, ARow);
     Exit;
   end;
-  { The record moves; the row follows it (DataSetScrolled). Out of the window is fine --
-    the window scrolls. }
-  if not DataOp(dgoMoveBy, ARow - Row) then Exit;
-  if ACol <> Col then inherited MoveCursor(ACol, Row);
+  { #462: one editor, on the record and the column the move ends on -- not one on the new
+    record and another in the new column. }
+  wasEditing := EditorMode;
+  HoldAlwaysShownEditor;
+  try
+    { The record moves; the row follows it (DataSetScrolled). Out of the window is fine --
+      the window scrolls. }
+    if not DataOp(dgoMoveBy, ARow - Row) then Exit;
+    if ACol <> Col then inherited MoveCursor(ACol, Row);
+  finally
+    ReleaseAlwaysShownEditor;
+  end;
+  ShowAlwaysShownEditor(wasEditing);
 end;
 
 procedure TTyCustomDBGrid.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -2327,6 +2380,7 @@ begin
           Key := 0;
         end;
   end;
+  ShowAlwaysShownEditor(False);   { #462 }
 end;
 
 procedure TTyCustomDBGrid.KeyDownRecord;
@@ -2393,6 +2447,14 @@ begin
   Result := False;
 end;
 
+procedure TTyCustomDBGrid.EditedTextChanged;
+begin
+  inherited EditedTextChanged;
+  if (FDataLink = nil) or not FDataLink.Active or FDataLink.Editing then Exit;
+  if not EditorMode or (Row <> FDataLink.ActiveRecord) then Exit;
+  if not FDataLink.Edit then EndEdit(False);
+end;
+
 procedure TTyCustomDBGrid.ReopenEditor;
 begin
   try
@@ -2410,27 +2472,35 @@ begin
   Result := False;
   if (FDataLink = nil) or not FDataLink.Active then Exit;
   wasEditing := EditorMode or FEditorWasOpen;
+  FEditorClosedForData := False;
   if not CommitEditor then Exit;
   ds := FDataLink.DataSet;
+  { #462: the editor dgAlwaysShowEditor keeps open waits for the record the move ends on. }
+  HoldAlwaysShownEditor;
   try
-    case AOp of
-      dgoMoveBy:
-        if FDataLink.MoveBy(ADelta) <> 0 then Inc(FMoveCount);
-      dgoRecNo:  ds.RecNo := ADelta;
-      dgoFirst:  ds.First;
-      dgoLast:   ds.Last;
-      dgoInsert: ds.Insert;
-      dgoAppend: ds.Append;
+    try
+      case AOp of
+        dgoMoveBy:
+          if FDataLink.MoveBy(ADelta) <> 0 then Inc(FMoveCount);
+        dgoRecNo:  ds.RecNo := ADelta;
+        dgoFirst:  ds.First;
+        dgoLast:   ds.Last;
+        dgoInsert: ds.Insert;
+        dgoAppend: ds.Append;
+      end;
+      if AOp <> dgoMoveBy then Inc(FMoveCount);
+    except
+      { The record could not be left (its post was refused): the user goes on where they were
+        typing. }
+      if wasEditing and not EditorMode and FDataLink.Active and (ds.State in dsEditModes) then
+        ReopenEditor;
+      raise;
     end;
-    if AOp <> dgoMoveBy then Inc(FMoveCount);
-  except
-    { The record could not be left (its post was refused): the user goes on where they were
-      typing. }
-    if wasEditing and not EditorMode and FDataLink.Active and (ds.State in dsEditModes) then
-      ReopenEditor;
-    raise;
+  finally
+    ReleaseAlwaysShownEditor;
   end;
   Result := True;
+  ShowAlwaysShownEditor(wasEditing);
 end;
 
 procedure TTyCustomDBGrid.KeyPress(var Key: Char);
@@ -2487,6 +2557,9 @@ begin
         MoveCursor(Col, Row - 1);
     end;
     if wasEditing and not EditorMode and HandleAllocated and CanFocus then SetFocus;
+    { #462: Up / Down at the first or last record, or a new record dropped: the editor that
+      stays open comes back on the record the cursor is on. }
+    ShowAlwaysShownEditor(wasEditing);
     Message.CharCode := VK_UNKNOWN;
     Exit(True);
   end;
@@ -2562,8 +2635,15 @@ begin
   { BeginEdit asks before it moves to another row; that record's Edit comes when its text
     is written (SetEditText). }
   if (FDataLink = nil) or not FDataLink.Active or (ARow <> Row) then Exit;
+  { #462: the editor dgAlwaysShowEditor keeps open leaves the record browsing until the user
+    changes something (EditedTextChanged), as LCL's grid does -- a record is not put in edit
+    for being visited. A data source that does not AutoEdit would refuse that Edit: no
+    editor then, as a refused Edit gives none below. }
+  if OpeningAlwaysShownEditor and not FDataLink.Editing then
+    Result := not FDataLink.ReadOnly and (FDataLink.DataSource <> nil)
+      and FDataLink.DataSource.AutoEdit
   { LCL's EditorIsReadOnly: not editing yet, start; refused, read-only. }
-  if not FDataLink.Editing then Result := FDataLink.Edit;
+  else if not FDataLink.Editing then Result := FDataLink.Edit;
   if not Result then Exit;
   f := ColumnField(ACol);
   if (f <> nil) and (f.FieldKind = fkLookup) and (EditorKindFor(ACol, ARow) = gekPickList) then

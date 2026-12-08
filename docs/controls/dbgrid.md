@@ -44,7 +44,8 @@
 | `dgMultiselect`、`dgPersistentMultiSelect` | 见第 8 节 |
 | `dgHeaderHotTracking`、`dgHeaderPushedLook`、`dgCellHints`、`dgTruncCellHints`、`dgCellEllipsis`、`dgRowHighlight`、`dgThumbTracking`、`dgDblClickAutoSize` | 对应底层表格的同名能力 |
 | `dgDisplayMemoText` | 备注字段显示内容（否则显示 `(MEMO)`），并且可以就地编辑 |
-| `dgAlwaysShowEditor`、`dgAutoSizeColumns`、`dgAnyButtonCanSelect` | 照收、读回，**没有效果** |
+| `dgAlwaysShowEditor` | 编辑器常开：表格拿着焦点时，当前格一直开着编辑器，跟着当前记录和列走。只是开着编辑器不会让记录进入编辑，第一次改动才 `Edit`（和 LCL 一样）；数据源不 `AutoEdit` 时不开。`dgRowSelect` 下自动去掉（照 LCL）。其余规矩同底层表格的 `goAlwaysShowEditor`，见 [grid.md](grid.md) |
+| `dgAutoSizeColumns`、`dgAnyButtonCanSelect` | 照收、读回，**没有效果** |
 | `dgeAutoColumns`、`dgeCheckboxColumn` | 没有设计期列时按字段自动建列；布尔字段画成勾选框 |
 
 ---
@@ -261,7 +262,8 @@ TyDBGrid { border-color: var(--accent); }
 
 ## 13. 和 LCL 的 TDBGrid 不一样的地方
 
-- **选项**：`dgAlwaysShowEditor`、`dgAutoSizeColumns`、`dgAnyButtonCanSelect` 读得进来但不起作用。
+- **选项**：`dgAutoSizeColumns`、`dgAnyButtonCanSelect` 读得进来但不起作用。
+- **编辑器常开**（`dgAlwaysShowEditor`）：在开着的编辑器里改了内容、再由代码 `Post`（比如快捷键）时，保存之后编辑器回到当前格；LCL 要等用户再动一下才重新打开。
 - **滚动条显隐**：能按 `RecNo` 定位的数据集，记录放不下窗口时才显示；其他数据集窗口满了就显示（LCL 只要多于一条就显示）。`Filtered` 的数据集一律按三段式处理（LCL 只在拖动时这样算）。三段式下把滑块拖到两端也只走一个窗口，不直接跳到第一条 / 最后一条。
 - **滚轮**按格数走（一次滚两格走两条）；LCL 每条消息走一条。
 - **Enter** 提交并走到下一条记录（本库表格的习惯）；LCL 是打开编辑器。
