@@ -175,6 +175,7 @@ uses
   test.glowlabel,
   test.hint,
   test.balloonhint,
+  test.balloonhint.image,
   test.iconfont,
   test.charimage,
   test.glyphimagelist,

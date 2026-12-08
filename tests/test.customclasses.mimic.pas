@@ -568,6 +568,10 @@ type
     property Description;
     property Icon;
     property HideInterval;
+    property Delay;
+    property Images;
+    property ImageName;
+    property ImageIndex;
     property Controller;
   end;
 

@@ -17,7 +17,7 @@ unit tyControls.BalloonHint;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Forms, Graphics, LCLType, LCLIntf, ExtCtrls,
+  Classes, SysUtils, Types, Controls, Forms, Graphics, LCLType, LCLIntf, ExtCtrls, ImgList,
   tyControls.Types, tyControls.Component, tyControls.Painter, tyControls.Controller,
   tyControls.StyleModel;
 
@@ -58,12 +58,45 @@ type
     FController: TTyCustomStyleController;
     FWin: TTyBalloonWindow;
     FTimer: TTimer;
+    { #456: the custom image (the 4.0 image system: the name is the durable key, the index a
+      view of it -- as TTyImage) and the delay before a balloon shows. }
+    FImages: TCustomImageList;
+    FImageIndex: Integer;
+    FImageName: string;
+    FImageIndexPending: Boolean;
+    FDelay: Integer;
+    FDelayTimer: TTimer;
+    FPendingTarget: TRect;
+    FPending: Boolean;
     procedure TimerFire(Sender: TObject);
+    procedure DelayTimerFire(Sender: TObject);
     procedure SetController(AValue: TTyCustomStyleController);
     function ActiveModel: TTyStyleModel;
     { Measure the body content (icon + title + description) in device px at APPI. }
     procedure MeasureBody(APPI: Integer; out ABodyW, ABodyH: Integer);
+    procedure SetImages(AValue: TCustomImageList);
+    function GetImageIndex: Integer;
+    procedure SetImageIndex(AValue: Integer);
+    procedure SetImageName(const AValue: string);
+    procedure ResolveImageIndex;
+    function ImageIndexIsStored: Boolean;
+    procedure SetDelay(AValue: Integer);
   protected
+    { #456: the icon slot's edge in device px at APPI: the image list's size when an image of
+      it is to be shown (HasImage), else the built-in icon's 16 px, else 0 (no icon at all). }
+    function IconSlotPx(APPI: Integer): Integer;
+    { #456: whether the balloon shows an image from Images -- a list, and a name (or, with no
+      name, an index) that resolves within it. It takes the place of Icon. }
+    function HasImage: Boolean;
+    { #456: put the balloon up now, pointing at ATargetScreen. ShowAt calls it at once, or once
+      Delay has passed (DelayElapsed). }
+    procedure ShowNow(const ATargetScreen: TRect); virtual;
+    { #456: Delay has passed: the balloon ShowAt is waiting with goes up. What the delay timer
+      calls; nothing when none is waiting. }
+    procedure DelayElapsed;
+    { #456: HideInterval has passed: the balloon that is up comes down. What the auto-hide timer
+      calls. A ShowAt waiting out its Delay meanwhile still shows when its wait is over. }
+    procedure AutoHideElapsed;
     { The wedge's half-base AND height in LOGICAL px, from the active theme. Protected so a
       headless test can read what a theme resolved to without putting a window up. }
     function ArrowSizeLogical: Integer;
@@ -90,17 +123,40 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    { Show the balloon pointing at AControl (uses its on-screen rectangle). }
+    { Show the balloon pointing at AControl (uses its on-screen rectangle, as it is when this
+      is called -- also when Delay puts the balloon up later). }
     procedure ShowFor(AControl: TControl);
-    { Show the balloon pointing at an arbitrary target rectangle (screen coords). }
+    { Show the balloon pointing at an arbitrary target rectangle (screen coords). With a Delay
+      it goes up once the delay has passed; a second call in the meantime starts the wait
+      again, for the new target. }
     procedure ShowAt(const ATargetScreen: TRect);
-    { Hide immediately (also called by the auto-hide timer). }
+    { Hide immediately (also called by the auto-hide timer); a balloon still waiting out its
+      Delay is not shown. }
     procedure HideHint;
+    { #456: a ShowAt is waiting out Delay. }
+    property Pending: Boolean read FPending;
     property Title: TCaption read FTitle write FTitle;
     property Description: TCaption read FDescription write FDescription;
+    { A built-in icon: a disc in the theme's accent (info, warning) or danger colour (error)
+      with a white mark. An image from Images (ImageName / ImageIndex) takes its place. }
     property Icon: TTyBalloonIcon read FIcon write FIcon default biNone;
-    { Auto-hide delay in ms (0 = stay until HideHint). Default 4000. }
+    { Auto-hide delay in ms (0 = stay until HideHint). Default 4000. VCL's HideAfter. }
     property HideInterval: Integer read FHideInterval write FHideInterval default 4000;
+    { #456. ms between ShowFor / ShowAt and the balloon showing, VCL's Delay. 0 (the default)
+      shows it at once, as it always did. HideInterval counts from when it shows. }
+    property Delay: Integer read FDelay write SetDelay default 0;
+    { #456. The image list the balloon's own icon comes from. Drawn at the list's size, scaled
+      for the DPI, in the place of Icon; a font glyph of our own list takes the balloon's text
+      colour. }
+    property Images: TCustomImageList read FImages write SetImages;
+    { #456. Which image of Images, by name -- the durable key, as on TTyImage: it outlives a
+      reorder of a TTyVirtualImageList. A list with no names (a plain TImageList) has only
+      ImageIndex. }
+    property ImageName: string read FImageName write SetImageName;
+    { #456. Which image of Images, by position: a view of ImageName when the name resolves,
+      else the last index written; -1 = none. Stored only when a name cannot hold the choice. }
+    property ImageIndex: Integer read GetImageIndex write SetImageIndex
+      stored ImageIndexIsStored default -1;
     property Controller: TTyCustomStyleController read FController write SetController;
   end;
 
@@ -112,6 +168,10 @@ type
     property Description;
     property Icon;
     property HideInterval;
+    property Delay;
+    property Images;
+    property ImageName;
+    property ImageIndex;
     property Controller;
   end;
 
@@ -145,11 +205,12 @@ implementation
 
 uses
   Math, BGRABitmapTypes, BGRACanvas2D, tyControls.QtWS, tyControls.PlatformWS,
-  tyControls.Popover, tyControls.Popup;
+  tyControls.Popover, tyControls.Popup, tyControls.ImageDraw;
 
 const
   CGapLogical     = 3;   // gap between title and description, logical px
   CIconLogical    = 16;  // icon box, logical px
+  CIconGapLogical = 6;   // between the icon and the text, logical px
 
 // ---------------------------------------------------------------------------
 // Pure placement geometry
@@ -302,6 +363,8 @@ begin
   inherited Create(AOwner);
   FIcon := biNone;
   FHideInterval := 4000;
+  FImageIndex := -1;
+  FDelay := 0;
 end;
 
 destructor TTyCustomBalloonHint.Destroy;
@@ -310,6 +373,10 @@ begin
   if FTimer <> nil then
     FTimer.OnTimer := nil;   // detach before free so no queued tick re-enters us
   FreeAndNil(FTimer);
+  if FDelayTimer <> nil then
+    FDelayTimer.OnTimer := nil;
+  FreeAndNil(FDelayTimer);
+  SetImages(nil);            // off the list's free-notification list
   FreeAndNil(FWin);
   inherited Destroy;
 end;
@@ -330,6 +397,97 @@ procedure TTyCustomBalloonHint.Notification(AComponent: TComponent; Operation: T
 begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FController) then FController := nil;
+  if (Operation = opRemove) and (AComponent = FImages) then FImages := nil;
+end;
+
+procedure TTyCustomBalloonHint.SetImages(AValue: TCustomImageList);
+begin
+  if FImages = AValue then Exit;
+  // A list on another form, or with no owner, is freed without a word otherwise.
+  if FImages <> nil then FImages.RemoveFreeNotification(Self);
+  FImages := AValue;
+  if FImages <> nil then FImages.FreeNotification(Self);
+  ResolveImageIndex;
+end;
+
+function TTyCustomBalloonHint.GetImageIndex: Integer;
+var
+  n: Integer;
+begin
+  // a view of the name whenever the name resolves (TTyCustomImage.GetImageIndex)
+  if (FImages <> nil) and (FImageName <> '') then
+  begin
+    n := TyImageIndexOfName(FImages, FImageName);
+    if n >= 0 then Exit(n);
+  end;
+  Result := FImageIndex;
+end;
+
+procedure TTyCustomBalloonHint.SetImageIndex(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  FImageIndex := AValue;
+  // marked first: a streamed index read before Images is a request that must not vanish
+  FImageIndexPending := True;
+  ResolveImageIndex;
+end;
+
+procedure TTyCustomBalloonHint.SetImageName(const AValue: string);
+begin
+  FImageName := AValue;
+end;
+
+procedure TTyCustomBalloonHint.ResolveImageIndex;
+begin
+  if not FImageIndexPending then Exit;
+  if FImages = nil then Exit;
+  FImageIndexPending := False;
+  if FImageIndex < 0 then
+    FImageName := ''
+  else
+    FImageName := TyImageNameOfIndex(FImages, FImageIndex);   // '' for a list with no names
+end;
+
+function TTyCustomBalloonHint.ImageIndexIsStored: Boolean;
+begin
+  Result := (FImageName = '') and (FImageIndex >= 0);
+end;
+
+procedure TTyCustomBalloonHint.SetDelay(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  FDelay := AValue;
+end;
+
+function TTyCustomBalloonHint.HasImage: Boolean;
+var
+  n: Integer;
+begin
+  if FImages = nil then Exit(False);
+  { A name set and not found is no image, whatever the index says -- the image system's
+    rule (the name is the truth); with no name the index decides. }
+  if FImageName <> '' then
+    n := TyImageIndexOfName(FImages, FImageName)
+  else
+    n := FImageIndex;
+  Result := (n >= 0) and (n < TyImageCount(FImages));
+end;
+
+function TTyCustomBalloonHint.IconSlotPx(APPI: Integer): Integer;
+var
+  sz: TSize;
+begin
+  if APPI <= 0 then APPI := 96;
+  if HasImage then
+  begin
+    sz := TyImageSizePx(FImages, MulDiv(FImages.Width, APPI, 96), APPI);
+    Result := Max(sz.cx, sz.cy);
+    if Result < 1 then Result := MulDiv(CIconLogical, APPI, 96);
+  end
+  else if FIcon <> biNone then
+    Result := MulDiv(CIconLogical, APPI, 96)
+  else
+    Result := 0;
 end;
 
 function TTyCustomBalloonHint.ActiveModel: TTyStyleModel;
@@ -430,14 +588,12 @@ begin
     Lines.Free;
     Meas.Free;
   end;
-  iconPx := 0;
-  if FIcon <> biNone then
-    iconPx := MulDiv(CIconLogical + 6, APPI, 96);
-  ABodyW := maxW + iconPx + MulDiv(S.Padding.Left + S.Padding.Right, APPI, 96);
+  iconPx := IconSlotPx(APPI);
+  ABodyW := maxW + MulDiv(S.Padding.Left + S.Padding.Right, APPI, 96);
+  if iconPx > 0 then Inc(ABodyW, iconPx + MulDiv(CIconGapLogical, APPI, 96));
   ABodyH := titleH + descH + MulDiv(S.Padding.Top + S.Padding.Bottom, APPI, 96);
-  if FIcon <> biNone then
-    ABodyH := Max(ABodyH, MulDiv(CIconLogical, APPI, 96)
-      + MulDiv(S.Padding.Top + S.Padding.Bottom, APPI, 96));
+  if iconPx > 0 then
+    ABodyH := Max(ABodyH, iconPx + MulDiv(S.Padding.Top + S.Padding.Bottom, APPI, 96));
 end;
 
 procedure TTyCustomBalloonHint.RenderTo(ACanvas: TCanvas; AW, AH, APPI: Integer;
@@ -448,7 +604,7 @@ var
   ctx: TBGRACanvas2D;
   Lines: TStringList;
   bodyRect, contentRect: TRect;
-  cW, cH, ppi, fs, iconPx, padL, padT, padR, tx, lh, tipX, i, bw: Integer;
+  cW, cH, ppi, fs, iconPx, slot, padL, padT, padR, tx, lh, tipX, i, bw: Integer;
   pside: TTyPointerSide;
   disc: TTyColor;
   glyph: string;
@@ -500,12 +656,18 @@ begin
     padL := P.Scale(S.Padding.Left);
     padT := P.Scale(S.Padding.Top);
     padR := P.Scale(S.Padding.Right);
+    slot := IconSlotPx(ppi);
     iconPx := 0;
-    if FIcon <> biNone then
-      iconPx := P.Scale(CIconLogical) + P.Scale(6);
+    if slot > 0 then
+      iconPx := slot + P.Scale(CIconGapLogical);
 
+    if HasImage then
+      { #456: the app's own image, in the slot the built-in icon would have taken. A font
+        glyph of our own list takes the balloon's text colour, as TTyImage's does. }
+      TyBlitImageScaled(P, FImages, GetImageIndex, bodyRect.Left + padL, bodyRect.Top + padT,
+        slot, False, S.TextColor)
     // Icon disc + glyph.
-    if FIcon <> biNone then
+    else if FIcon <> biNone then
     begin
       case FIcon of
         biInfo:    disc := BalloonAccent(ActiveModel, 'primary');
@@ -575,6 +737,42 @@ begin
 end;
 
 procedure TTyCustomBalloonHint.ShowAt(const ATargetScreen: TRect);
+begin
+  if FDelay <= 0 then
+  begin
+    FPending := False;
+    if FDelayTimer <> nil then FDelayTimer.Enabled := False;
+    ShowNow(ATargetScreen);
+    Exit;
+  end;
+  { #456: wait out Delay first. The target is taken now, as VCL takes it before it waits. }
+  FPendingTarget := ATargetScreen;
+  FPending := True;
+  if FDelayTimer = nil then
+  begin
+    FDelayTimer := TTimer.Create(nil);
+    FDelayTimer.Enabled := False;
+    FDelayTimer.OnTimer := @DelayTimerFire;
+  end;
+  FDelayTimer.Enabled := False;       // a second ShowAt starts the wait again
+  FDelayTimer.Interval := FDelay;
+  FDelayTimer.Enabled := True;
+end;
+
+procedure TTyCustomBalloonHint.DelayTimerFire(Sender: TObject);
+begin
+  DelayElapsed;
+end;
+
+procedure TTyCustomBalloonHint.DelayElapsed;
+begin
+  if FDelayTimer <> nil then FDelayTimer.Enabled := False;
+  if not FPending then Exit;
+  FPending := False;
+  ShowNow(FPendingTarget);
+end;
+
+procedure TTyCustomBalloonHint.ShowNow(const ATargetScreen: TRect);
 var
   ppi, pointerPx: Integer;
   pl: TTyBalloonPlacement;
@@ -618,6 +816,8 @@ end;
 
 procedure TTyCustomBalloonHint.HideHint;
 begin
+  FPending := False;
+  if FDelayTimer <> nil then FDelayTimer.Enabled := False;
   if FTimer <> nil then FTimer.Enabled := False;
   if (FWin <> nil) and FWin.Visible then
     FWin.Hide;
@@ -625,7 +825,16 @@ end;
 
 procedure TTyCustomBalloonHint.TimerFire(Sender: TObject);
 begin
-  HideHint;
+  AutoHideElapsed;
+end;
+
+procedure TTyCustomBalloonHint.AutoHideElapsed;
+begin
+  { The auto-hide takes down the balloon that is up, and nothing else (HideHint would also
+    cancel a ShowAt that is waiting out its Delay). }
+  if FTimer <> nil then FTimer.Enabled := False;
+  if (FWin <> nil) and FWin.Visible then
+    FWin.Hide;
 end;
 
 end.
