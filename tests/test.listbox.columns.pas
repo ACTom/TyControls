@@ -328,8 +328,12 @@ var
   l: TColList;
   rpc: Integer;
 begin
-  l := MakeList(12, 2);
+  { A box with four rows to a column: the wheel's three rows a notch outside columns must not
+    be able to stand in for a column by coincidence. }
+  l := MakeList(16, 2);
+  l.Height := 130;
   rpc := RowsPerColumn(l);
+  AssertTrue(Format('a column is not three rows (%d)', [rpc]), rpc <> 3);
   AssertTrue('the wheel is taken', l.Wheel(-120));
   AssertEquals('a notch down is a column on', rpc, l.TopIndex);
   l.Wheel(120);
@@ -367,6 +371,23 @@ begin
           IsGreen(Img.GetPixel(r.Left + 1, y)));
         AssertTrue(Format('...and its trailing edge', [i]),
           IsGreen(Img.GetPixel(r.Right - 2, y)));
+      end;
+    finally Img.Free; end;
+    { Mirrored, with a ScrollWidth the columns do not use: the cells still start at the right
+      edge, where ItemRect puts them -- not at a far edge pushed out to the scroll width. }
+    l.BiDiMode := bdRightToLeft;
+    l.ScrollWidth := 1000;
+    Bmp.Canvas.Brush.Color := clWhite;
+    Bmp.Canvas.FillRect(0, 0, W, H);
+    l.Render(Bmp.Canvas, Rect(0, 0, W, H), 96);
+    Img := TBGRABitmap.Create(Bmp);
+    try
+      for i := 0 to 2 * rpc - 1 do
+      begin
+        r := l.ItemRect(i);
+        y := (r.Top + r.Bottom) div 2;
+        AssertTrue(Format('mirrored cell %d''s edges are where ItemRect says', [i]),
+          IsGreen(Img.GetPixel(r.Left + 1, y)) and IsGreen(Img.GetPixel(r.Right - 2, y)));
       end;
     finally Img.Free; end;
   finally Bmp.Free; end;

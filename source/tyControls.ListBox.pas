@@ -2005,7 +2005,7 @@ begin
     if Assigned(FOnDataFind) then
     begin
       hit := FOnDataFind(Self, FFindPrefix);
-      if (hit >= n) or ((hit >= 0) and not RowSelectable(hit)) then hit := -1;
+      if (hit >= 0) and not RowSelectable(hit) then hit := -1;   // past the end too
     end;
   end
   else
@@ -3102,7 +3102,9 @@ begin
     what they were, which is what keeps every list that never asked for this unchanged. }
   viewW := ARight - ALeft;
   contentW := MulDiv(FScrollWidth, APPI, 96);
-  if (contentW <= viewW) or (FColumns > 0) then Exit;   // columns do not use ScrollWidth
+  { In columns the far edge this extends is never read: a column is laid out from the
+    leading edge, which only the offset moves, and UpdateScrollBar keeps that at 0 there. }
+  if contentW <= viewW then Exit;
   if RtlRowLayout then
   begin
     Inc(ARight, FHOffset);
