@@ -156,7 +156,7 @@ const
   // DISPLAY ONLY — the .lpk <Version> stays numeric (3.0.0). 2.99.x was the 3.0 alpha
   // line (kept above every 2.2.x, below 3.0.0); 3.0.0 is now the first official release,
   // shipping first as 3.0.0-Beta.
-  TyVersion     = '3.0.4';
+  TyVersion     = '3.0.5';
   TyHomepageUrl = 'https://github.com/ACTom/TyControls';
 
   // The same version as numbers code can compare (#206), built the way LCL builds
@@ -166,7 +166,7 @@ const
   // label; bump them with TyVersion -- tests/test.version checks the three agree.
   TyVersionMajor   = 3;
   TyVersionMinor   = 0;
-  TyVersionRelease = 4;
+  TyVersionRelease = 5;
   TyVersionPatch   = 0;
   TyFullVersion    = ((TyVersionMajor * 100 + TyVersionMinor) * 100 + TyVersionRelease) * 100
     + TyVersionPatch;

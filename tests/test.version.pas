@@ -187,7 +187,7 @@ end;
 
 procedure TVersionTest.TestVersionConstantPinned;
 begin
-  AssertEquals('TyVersion pinned for this release', '3.0.4', TyVersion);
+  AssertEquals('TyVersion pinned for this release', '3.0.5', TyVersion);
 end;
 
 { The drift guard. Two directions:
