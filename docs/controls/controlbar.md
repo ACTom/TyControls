@@ -4,7 +4,9 @@
 
 `TTyControlBar` 是 TyControls 库中的**可停靠工具带宿主**（band host），继承自 [`TTyCustomPanel`](panel.md)。它把作为其子控件（`Parent := ControlBar`）的控件——典型是工具条 / 小面板——排布成若干**水平工具带（band，即“行”）**：每个子控件停靠在某条 band 上；一条 band 可并排容纳多个子控件；当当前行放不下时，下一个子控件自动**换行**到下方的新 band。每条 band 在左侧绘制一个**抓手（gripper）**——由主题色画出的两条竖直点状导轨——band 上的所有子控件都从抓手右侧开始，因而可通过抓手“抓住”整条 band（对应经典 VCL `TControlBar` / Office rebar）。
 
-核心排布逻辑抽成一个**纯函数** `TyControlBarPack`（无窗口句柄，直接被单元测试驱动）；控件本身是一层薄壳，在 `AlignControls` 里跑解算器并对每个子控件 `SetBounds`。实时拖拽换带是真机后续工作（拖拽交互），但**每个子控件所属的 band（band 索引）以子控件为键存储**，跨重排保留，子控件被释放时通过 `Notification` 自动清除。
+核心排布逻辑抽成一个**纯函数** `TyControlBarPack` / `TyControlBarPackEx`（无窗口句柄，直接被单元测试驱动）；控件本身是一层薄壳，在 `AlignControls` 里跑解算器并对每个子控件 `SetBounds`。**每个子控件所属的 band（band 索引）以子控件为键存储**，跨重排保留，子控件被释放时通过 `Notification` 自动清除。
+
+4.0 起（#477）抓手可以拖动，见 [第 3.4 节](#34-拖动-band477)。
 
 典型用途：文档编辑器 / 主窗口顶部承载多条可换行的工具条带。
 
@@ -43,6 +45,13 @@ uses tyControls.ControlBar;
 | `RowSize` | `Integer` | `26` | `BandHeight` 的 VCL 习惯别名（读写同一字段），二者等价。 |
 | `GripperWidth` | `Integer` | `12` | 每条 band 左侧为抓手预留的逻辑宽度；子控件从此宽度右侧开始排布。改值触发重排。 |
 | `BandSpacing` | `Integer` | `3` | 相邻 band 之间（以及一行内相邻子控件之间）的逻辑间距。改值触发重排。 |
+| `AutoDrag` | `Boolean` | `True` | 拖着一个 band 离开工具带超过它自己的高度时，结束拖动，改为对这个子控件开始一次普通的拖放（`BeginDrag`），`OnBandDrag` 可以拒绝。不做停靠。VCL 同名同默认值。 |
+| `RowSnap` | `Boolean` | `True` | `True`：每个子控件的高度都被设成 `RowSize`。`False`：子控件保持自己的高度，一行和它最高的子控件一样高。VCL 同名同默认值。 |
+| `BandGrippers` | `Boolean` | `False` | `False`：每行一个抓手，在这一行第一个子控件前面（原来的样子），拖它移动这个子控件。`True`：每个子控件前面都有自己的抓手（VCL 的样子），每个都能单独拖。 |
+| `OnBeginBandMove` | `TTyBeginBandMoveEvent` | `nil` | 开始拖动前触发，`AllowMove := False` 不让拖。 |
+| `OnBandMove` | `TTyBandEvent` | `nil` | 拖动中某个 band 换了位置（换了顺序或换了行）之后触发。 |
+| `OnEndBandMove` | `TTyBandEvent` | `nil` | 拖动结束（松开鼠标、失去鼠标捕获、或被 `AutoDrag` 交给拖放）时触发。 |
+| `OnBandDrag` | `TTyBandDragEvent` | `nil` | `AutoDrag` 要把 band 交给拖放之前触发，`Drag := False` 取消。 |
 
 ### 3.2 声明在父类、由 TTyControlBar 发布的成员
 
@@ -56,6 +65,23 @@ uses tyControls.ControlBar;
 | `Anchors` | `TAnchors` | — | 锚点布局（继承）。 |
 | `StyleClass` | `string` | `''` | CSS 类名，对应 `.tycss` 选择器的 `.classname` 部分。 |
 | `Controller` | `TTyCustomStyleController` | `nil`（用全局 `TyDefaultController`） | 指定样式控制器。 |
+
+### 3.4 拖动 band（#477）
+
+按住抓手拖动：
+
+- **沿一行**：指针越过相邻子控件的中线，就排到它后面（从右往左时方向相反）。顺序就是子控件在 `Controls[]` 里的顺序，拖动用 `SetControlIndex` 改它。
+- **到另一行**：指针移到哪一行就进哪一行，同样按中线决定位置；排到一行最前面时，它就从这里开始这一行。
+- **到最后一行下面**：放到最后，单独占一行。
+- 单独占一行、或从一行开头开始的 band 带有一个**换行标记**（`BandBreak` / `SetBandBreak`），所以即使上一行放得下它也留在这一行；其他行仍按宽度自动换行，窗口变宽时照常合并。
+- 窗体文件记的是子控件的位置，和 VCL 一样。加载时，一个放得下却在下一行开头的子控件会拿回它的换行标记；只是因为放不下才换行的不会。4.0 以前保存的窗体因此和原来一样排。
+- 指针移动不到 4 逻辑像素不算拖动。
+- `TTyCoolBar` 有自己的拖动（带的夹具），不用这一套。
+
+```pascal
+ControlBar1.BandGrippers := True;   // 每个工具条一个抓手，像 VCL
+ControlBar1.OnBandMove := @BandMoved;
+```
 
 ### 3.3 公有查询方法
 
