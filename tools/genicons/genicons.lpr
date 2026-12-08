@@ -747,6 +747,45 @@ begin
   RRect(b,13,16.8,18,18.6,1,Ink);
 end;
 
+{ --- Print dialogs (tycontrols_print) ------------------------------------------ }
+
+{ A printer: the paper going in at the top, the body, a sheet coming out at the front. Shared by
+  the three print dialogs, which add their own mark. }
+procedure PrinterBody(b: TBGRABitmap);
+begin
+  RRect(b,7,3,17,8,0.8,Ink,1.4);           // the paper in the feeder
+  RRect(b,3,8,21,16,2,Ink);                // the body
+  FillCirc(b,17.5,11,0.9,Acc);             // the power light
+  FillRRect(b,7,14,17,21,0.6,BGRA($FF,$FF,$FF,255));
+  RRect(b,7,14,17,21,0.6,Ink,1.4);         // the printed sheet
+end;
+
+{ TTyPrintDialog: the printer, lines printed on its sheet }
+procedure GTyPrintDialog(b: TBGRABitmap);
+begin
+  PrinterBody(b);
+  Line(b,9,17,15,17,Acc,1.3);
+  Line(b,9,19,13.5,19,Acc,1.3);
+end;
+
+{ TTyPrinterSetupDialog: the printer with a small gear (settings) on its sheet }
+procedure GTyPrinterSetupDialog(b: TBGRABitmap);
+begin
+  PrinterBody(b);
+  Circ(b,12,17.6,1.9,Acc,1.4);
+  FillCirc(b,12,17.6,0.6,Acc);
+end;
+
+{ TTyPageSetupDialog: a sheet with its margins drawn in, and a corner ruler }
+procedure GTyPageSetupDialog(b: TBGRABitmap);
+begin
+  RRect(b,5,3,19,21,1,Ink);
+  RRect(b,8,6.5,16,17.5,0.3,Acc,1.1);
+  Line(b,9.5,9,14.5,9,Faint,1.1);
+  Line(b,9.5,11.5,14.5,11.5,Faint,1.1);
+  Line(b,9.5,14,13,14,Faint,1.1);
+end;
+
 { TTyTabSet: a pure tab strip — one selected tab + two unselected + baseline }
 procedure GTabSet(b: TBGRABitmap); begin FillRRect(b,3,5,9,11,1.5,Acc); RRect(b,9.5,5,15.5,11,1.5,Ink); RRect(b,16,5,21,11,1.5,Ink); Line(b,3,11,21,11,Ink,1.4); end;
 
@@ -1095,7 +1134,7 @@ begin
 end;
 
 const
-  Glyphs: array[0..203] of TGlyph = (
+  Glyphs: array[0..206] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1222,6 +1261,9 @@ const
     (Name:'TTyProgressDialog';    Draw:@GTyProgressDialog),
     (Name:'TTyAboutDialog';       Draw:@GTyAboutDialog),
     (Name:'TTyIconBrowserDialog'; Draw:@GTyIconBrowserDialog),
+    (Name:'TTyPrintDialog';        Draw:@GTyPrintDialog),
+    (Name:'TTyPrinterSetupDialog'; Draw:@GTyPrinterSetupDialog),
+    (Name:'TTyPageSetupDialog';    Draw:@GTyPageSetupDialog),
     (Name:'TTyTabSet';            Draw:@GTabSet),
     (Name:'TTyBevel';             Draw:@GBevel),
     (Name:'TTyDivider';           Draw:@GDivider),

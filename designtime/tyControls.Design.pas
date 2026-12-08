@@ -78,6 +78,8 @@ uses
   { The data-aware controls (the tycontrols_db package). }
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.Image,
   tyControls.DB.DateTime, tyControls.DB.Navigator, tyControls.DB.Grid,
+  { The print dialogs (the tycontrols_print package). }
+  tyControls.Print.Dialogs,
   { The manager's registration needs its own unit (spec §16 step 7). }
   tyControls.ToolWindows, tyControls.ToolWindows.Manager,
   { The vocabulary source of the theme dropdowns, published into the IDE process here. }
@@ -277,7 +279,9 @@ begin
      TTyFindDialog, TTyReplaceDialog, TTyProgressDialog, TTyAboutDialog,
      TTyOpenDialog, TTySaveDialog, TTyOpenPictureDialog, TTySavePictureDialog,
      TTyOpenPreviewDialog, TTySavePreviewDialog, TTyNotification,
-     TTyIconBrowserDialog]);
+     TTyIconBrowserDialog,
+     { tycontrols_print }
+     TTyPrintDialog, TTyPrinterSetupDialog, TTyPageSetupDialog]);
   { The content host MUST be a registered component class, or deleting it is unrecoverable. The
     designer records a delete by SERIALIZING the component to LFM text (TDesigner.AddUndoAction ->
     CopySelectionToStream) and undoes it by PASTING that text back —so undo runs through the same
