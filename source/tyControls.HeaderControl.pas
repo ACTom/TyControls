@@ -1842,7 +1842,7 @@ begin
   begin
     { #428: remember the press -- which section, and whether on its check box -- so the
       release can tell a check from a click, and a move can tell a drag from either. }
-    hit :=TyHeaderSectionAtX(widths, ClientRect, X, IsRightToLeft);
+    hit := TyHeaderSectionAtX(widths, ClientRect, X, IsRightToLeft);
     if hit >= 0 then
     begin
       FPressIndex := hit;
@@ -1949,6 +1949,9 @@ begin
     fromIdx := FPressIndex;
     toIdx := FDropIndex;
     EndPress;
+    { Another button let go mid-drag drops nothing, like Escape -- and the left release still
+      to come is the end of nothing either, not a click on whatever it lands on. }
+    if Button <> mbLeft then FDragCancelled := True;
     inherited MouseUp(Button, Shift, X, Y);
     if (Button = mbLeft) and (fromIdx >= 0) and (fromIdx < Length(FSections))
        and (toIdx >= 0) and (toIdx < Length(FSections)) and (fromIdx <> toIdx)

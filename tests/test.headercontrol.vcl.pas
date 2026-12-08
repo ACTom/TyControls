@@ -61,6 +61,8 @@ type
     procedure ImageIndexDrawsTheIcon;
     procedure ImagesWidthSizesTheIcon;
     procedure ImageLayoutPutsTheIconAfterTheCaption;
+    procedure ARightAlignedCaptionTakesItsIconAlong;
+    procedure ACaptionWithoutAnIconKeepsItsAlignment;
     procedure TheNameIsKeptAndTheIndexIsAView;
     procedure ATintedIconTakesTheCaptionInk;
     procedure AFreedListIsDropped;
@@ -100,6 +102,7 @@ type
     procedure TheDragShowsWhereTheSectionLands;
     procedure MoveSectionCarriesTheSectionState;
     procedure AMirroredDragDropsUnderThePointer;
+    procedure ARightButtonEndsTheDragWithoutAClick;
   end;
 
   { The protected seams, opened for the tests. }
@@ -109,6 +112,7 @@ type
     procedure Hover(X, Y: Integer);
     procedure Move(X, Y: Integer);
     procedure Up(X, Y: Integer);
+    procedure UpRight(X, Y: Integer);
     procedure Key(AKey: Word);
     procedure Draw(ACanvas: TCanvas; const ARect: TRect);
   end;
@@ -260,6 +264,11 @@ end;
 procedure THdr.Up(X, Y: Integer);
 begin
   MouseUp(mbLeft, [], X, Y);
+end;
+
+procedure THdr.UpRight(X, Y: Integer);
+begin
+  MouseUp(mbRight, [ssLeft], X, Y);
 end;
 
 procedure THdr.Key(AKey: Word);
@@ -626,6 +635,43 @@ begin
   try
     AssertTrue('drawn', CountPx(b, Cell(0), @IsBlue) > 150);
     AssertTrue('after the caption', MinX(b, Cell(0), @IsBlue) > MinX(b, Cell(0), @IsRed));
+  finally
+    b.Free;
+  end;
+end;
+
+procedure THeaderImageTest.ARightAlignedCaptionTakesItsIconAlong;
+var
+  b: TBGRABitmap;
+  s: TTyHeaderSection;
+begin
+  FHdr.Images := FBaked;
+  s := FHdr.Sections[0];
+  s.ImageIndex := 0;
+  s.Alignment := taRightJustify;
+  FHdr.Sections[0] := s;
+  b := Render;
+  try
+    AssertTrue('the caption is drawn', CountPx(b, Cell(0), @IsRed) > 0);
+    AssertTrue('its icon right in front of it', MinX(b, Cell(0), @IsBlue) < MinX(b, Cell(0), @IsRed));
+    AssertTrue('the pair sits at the right end, by the caption''s measured width',
+      MinX(b, Cell(0), @IsBlue) > 40);
+  finally
+    b.Free;
+  end;
+end;
+
+procedure THeaderImageTest.ACaptionWithoutAnIconKeepsItsAlignment;
+var
+  b: TBGRABitmap;
+  s: TTyHeaderSection;
+begin
+  s := FHdr.Sections[0];
+  s.Alignment := taRightJustify;
+  FHdr.Sections[0] := s;
+  b := Render;
+  try
+    AssertTrue('right-aligned in its slot, as always', MinX(b, Cell(0), @IsRed) > 60);
   finally
     b.Free;
   end;
@@ -1209,6 +1255,8 @@ var
   s: TTyHeaderSection;
 begin
   FHdr.SectionText[0] := 'A';
+  FHdr.SectionText[1] := 'B';
+  FHdr.SectionText[2] := 'C';
   FHdr.Sort[0] := hsdDescending;
   FHdr.SectionChecked[0] := True;
   FHdr.SectionWidth[0] := 80;
@@ -1218,9 +1266,33 @@ begin
   AssertTrue('sort', s.SortDirection = hsdDescending);
   AssertTrue('check', s.Checked);
   AssertEquals('width', 80, s.Width);
-  AssertEquals('the others shift down', 100, FHdr.SectionWidth[0]);
+  AssertEquals('the others shift down', 'BCA',
+    FHdr.SectionText[0] + FHdr.SectionText[1] + FHdr.SectionText[2]);
   FHdr.MoveSection(2, 0);
-  AssertEquals('and back', 'A', FHdr.SectionText[0]);
+  AssertEquals('and back: the others shift up', 'ABC',
+    FHdr.SectionText[0] + FHdr.SectionText[1] + FHdr.SectionText[2]);
+end;
+
+procedure THeaderDragTest.ARightButtonEndsTheDragWithoutAClick;
+var
+  probe: TProbe;
+begin
+  probe := TProbe.Create;
+  try
+    FHdr.SectionText[0] := 'A';
+    FHdr.OnSectionClick := @probe.Click;
+    FHdr.OnSectionDrag := @probe.Drag;
+    FHdr.DragReorder := True;
+    FHdr.Down(50, 12);
+    FHdr.Move(250, 12);
+    FHdr.UpRight(250, 12);   // the other button let go mid-drag
+    FHdr.Up(250, 12);        // then the left one
+    AssertEquals('nothing dropped', 0, probe.Drags);
+    AssertEquals('nothing moved', 'A', FHdr.SectionText[0]);
+    AssertEquals('and the left release is no click', 0, probe.Clicks);
+  finally
+    probe.Free;
+  end;
 end;
 
 procedure THeaderDragTest.AMirroredDragDropsUnderThePointer;
