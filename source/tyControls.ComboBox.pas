@@ -157,6 +157,7 @@ type
     FAutoFilter: Boolean;
     FAutoCompleteText: TComboBoxAutoCompleteText;
     FCompleteArmed: Boolean;
+    FAutoDropDown: Boolean;   // #491: typing opens the list; see AutoDropDown
     FOnChange: TNotifyEvent;
     { True while Loaded applies a waiting ItemIndex: reading a form is nobody's edit, so
       neither Change nor OnChange hears of it. }
@@ -206,6 +207,20 @@ type
       Delete takes it away. True when an item was taken (FItemIndex is then that item's);
       ATyped is then the text up to the caret -- what the filtered list is filtered by. }
     function CompleteTypedText(out ATyped: string): Boolean;
+    { #491: does AKey open the list under AutoDropDown? LCL's keys (customcombobox.inc
+      KeyDown): Space, Page Up / Down, Up / Down, the digits and letters, the number pad --
+      with no Alt (Alt+Down is the list's own key), and here with no Ctrl or Cmd either: a
+      shortcut (Ctrl+C, Ctrl+A) types nothing and opens nothing. }
+    function AutoDropDownKey(AKey: Word; AShift: TShiftState): Boolean;
+    { Light row ARow of the open list (-1: none) without picking it: the list's OnChange is
+      detached, as every highlight here is. }
+    procedure HighlightPopupRow(ARow: Integer);
+    { #491: the row the field's text points at in the whole list -- the first item that
+      starts with it, searched as AutoCompleteText says; -1 for an empty field or no match. }
+    function TypedRow: Integer;
+    { #491, the styles with an edit box: open the WHOLE list the way typing opens the filtered
+      one -- without taking the focus from the field, so typing goes on -- with ARow lit. }
+    procedure DropDownTyping(ARow: Integer);
     function  GetDroppedDown: Boolean;
     procedure SetDroppedDown(const AValue: Boolean);
     { The edit portion's selection API. All four route to the embedded TTyEdit and are
@@ -573,7 +588,7 @@ type
     { #438, in the styles with an edit box. True (default, as before): while the user types,
       the list drops down showing only the items that start with the typed text, and closes
       when none does. False: typing changes the text and nothing else -- the list opens from
-      the arrow, F4 or Alt+Down, whole. }
+      the arrow, F4 or Alt+Down, whole (and, with AutoDropDown, from the typing itself). }
     property AutoFilter: Boolean read FAutoFilter write SetAutoFilter default True;
     { #438, LCL's inline completion, in the styles with an edit box. Typing completes the text
       with the first item that starts with it and selects the completed part: the next
@@ -594,6 +609,22 @@ type
     property AutoComplete: Boolean read GetAutoComplete write SetAutoComplete stored False;
     property AutoCompleteText: TComboBoxAutoCompleteText read FAutoCompleteText
       write FAutoCompleteText default DefaultComboBoxAutoCompleteText;
+    { #491, LCL's (and VCL's) AutoDropDown: the list drops down as soon as the user starts
+      typing. Default False.
+
+      Pick-only styles: a letter, digit, Space, Up / Down or Page Up / Down on the closed field
+      opens the list; the letter's type-ahead then lights its row in the open list instead of
+      picking it, and the other keys only open it (as Up / Down move the highlight once the
+      list is open, the key that opened it does not move it as well).
+
+      Styles with an edit box: Up / Down / Page Up / Down open the list instead of stepping
+      through the items, and so does a typed character -- without taking the focus from the
+      field, so the typing goes on. What the list shows is AutoFilter's: on (the default),
+      the items that start with the typed text, as typing always opened; off, the whole list,
+      the row the text points at lit (the completed one with AutoComplete) -- lit, not picked:
+      Enter or Tab picks it. Backspace and Delete leave the list open and move the light.
+      csSimple has no list to drop. }
+    property AutoDropDown: Boolean read FAutoDropDown write FAutoDropDown default False;
     { The application paints a drop-down row -- and, in csOwnerDrawFixed, the closed field.
       LCL's OnDrawItem (stdctrls.pp:399) plus the canvas its signature leaves implicit; see
       TTyDrawItemEvent for why that one parameter had to be added. Runs only when Style is
@@ -689,6 +720,7 @@ type
     property AutoFilter;
     property AutoComplete;
     property AutoCompleteText;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -978,6 +1010,7 @@ begin
   FReadOnly   := False;
   FAutoFilter := True;                                    // #438: as every editable combo did
   FAutoCompleteText := DefaultComboBoxAutoCompleteText;   // LCL's: completion off
+  FAutoDropDown := False;                                 // #491: LCL's default
   FItemsStreamed := True;   // the plain combo's Items IS the persisted row set
   FPopup     := nil;
   FPopupList := nil;
@@ -1388,6 +1421,37 @@ begin
     off, it goes. A list the arrow opened (activating, whole) is not typing's and stays. }
   if not FAutoFilter and (FStyle <> csSimple) and DroppedDown and FPopup.NoActivate then
     CloseUp;
+end;
+
+function TTyCustomComboBox.AutoDropDownKey(AKey: Word; AShift: TShiftState): Boolean;
+begin
+  Result := FAutoDropDown and (AShift * [ssAlt, ssCtrl, ssMeta] = [])
+    and ((AKey in [VK_SPACE, VK_PRIOR, VK_NEXT, VK_UP, VK_DOWN, VK_0..VK_Z])
+         or ((AKey >= VK_NUMPAD0) and (AKey <= VK_DIVIDE)));
+end;
+
+procedure TTyCustomComboBox.HighlightPopupRow(ARow: Integer);
+begin
+  if FPopupList = nil then Exit;
+  FPopupList.OnChange := nil;
+  try
+    FPopupList.SelectItem(ARow);
+  finally
+    FPopupList.OnChange := @PopupListChange;
+  end;
+end;
+
+function TTyCustomComboBox.TypedRow: Integer;
+begin
+  Result := TyComboCompleteIndex(FItems, FText, cbactSearchCaseSensitive in FAutoCompleteText,
+    cbactSearchAscending in FAutoCompleteText);
+end;
+
+procedure TTyCustomComboBox.DropDownTyping(ARow: Integer);
+begin
+  FVisibleItems.Assign(FItems);
+  DropDownFiltered;
+  if DroppedDown then HighlightPopupRow(ARow);
 end;
 
 function TTyCustomComboBox.EditorComposing: Boolean;
@@ -2027,17 +2091,19 @@ begin
       DropDownFiltered;
       { The row the completion took is the one lit, so Enter or Tab picks what the field
         shows. A highlight, not a pick: no OnChange from the list. }
-      if completed and (FPopupList <> nil) then
-      begin
-        row := FVisibleItems.IndexOf(FText);
-        FPopupList.OnChange := nil;
-        try
-          FPopupList.SelectItem(row);
-        finally
-          FPopupList.OnChange := @PopupListChange;
-        end;
-      end;
+      if completed then HighlightPopupRow(FVisibleItems.IndexOf(FText));
     end;
+  end
+  { #491: AutoDropDown without the filter -- a typed character opens the WHOLE list, and while
+    that list is open every change of the field moves its light (Backspace too). A list the
+    arrow opened is no typing's: a change made while it shows (by code: the focus is in the
+    list) only lights its row if a character made it. }
+  else if FAutoDropDown and (armed or (DroppedDown and FPopup.NoActivate)) then
+  begin
+    { The row the text points at -- after a completion that is the completed row, found by
+      the same search; with MaxLength cutting it short, still the row it was cut from. }
+    row := TypedRow;
+    if DroppedDown then HighlightPopupRow(row) else DropDownTyping(row);
   end;
   Change;
   if completed and (FItemIndex <> oldIndex) then DoAutoCompleteSelect;
@@ -2105,6 +2171,21 @@ begin
     if DroppedDown then CloseUp else DropDown;
     Key := 0;
     Exit;
+  end;
+  { #491: AutoDropDown -- the keys that move through the list open it instead, the field
+    keeping the focus. The key only opens: it lights the selected row and moves nothing.
+    (A character opens it from EditorChange, once it is in the field.) As on any open,
+    OnGetItems first. }
+  if not DroppedDown and (Key in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT])
+     and AutoDropDownKey(Key, Shift) then
+  begin
+    if Assigned(FOnGetItems) then FOnGetItems(Self);
+    DropDownTyping(FItemIndex);
+    if DroppedDown then
+    begin
+      Key := 0;
+      Exit;
+    end;
   end;
   if DroppedDown then
   begin
@@ -2646,6 +2727,18 @@ begin
       if DroppedDown then CloseUp else DropDown;
       Key := 0; Exit;
     end;
+    { #491: AutoDropDown -- a typing key opens the list. A letter or digit goes on to the
+      type-ahead (UTF8KeyPress), which lights its row in the open list; the other keys only
+      open it. A list that does not open (nothing in it) leaves the key as it was. }
+    if not DroppedDown and AutoDropDownKey(Key, Shift) then
+    begin
+      DropDown;
+      if DroppedDown and (Key in [VK_SPACE, VK_PRIOR, VK_NEXT, VK_UP, VK_DOWN]) then
+      begin
+        Key := 0;
+        Exit;
+      end;
+    end;
   end;
   Cnt := FItems.Count;
   if Cnt = 0 then Exit;
@@ -2684,7 +2777,13 @@ begin
     hit := TyComboTypeAheadMatch(FItems, FItemIndex - 1, FTypeAhead)
   else
     hit := TyComboTypeAheadMatch(FItems, FItemIndex, FTypeAhead);
-  if hit >= 0 then FieldKeySelect(hit);
+  if hit < 0 then Exit;
+  { #491: the list is open -- AutoDropDown opened it with this very key: the row is lit there,
+    as the arrows light one, and Enter picks it. }
+  if DroppedDown then
+    HighlightPopupRow(hit)
+  else
+    FieldKeySelect(hit);
 end;
 
 { Popup event handlers }

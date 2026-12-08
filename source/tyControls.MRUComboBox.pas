@@ -113,6 +113,7 @@ type
     property AutoFilter;
     property AutoComplete;
     property AutoCompleteText;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;

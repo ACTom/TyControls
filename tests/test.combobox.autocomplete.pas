@@ -18,8 +18,9 @@ uses
   tyControls.Edit, tyControls.ListBox, tyControls.ComboBox, tyControls.MRUComboBox;
 
 type
-  TComboAutoCompleteTest = class(TTestCase)
-  private
+  { The form, the counters and the keystrokes both suites type with. }
+  TComboTypingCase = class(TTestCase)
+  protected
     FForm: TForm;
     FChanges, FSelects: Integer;
     procedure CountChange(Sender: TObject);
@@ -32,9 +33,11 @@ type
     procedure Press(C: TTyCustomComboBox; AKey: Word; AShift: TShiftState = []);
     procedure AssertField(const AMsg: string; C: TTyCustomComboBox; const AText: string;
       ASelStart, ASelLength: Integer);
-  protected
     procedure SetUp; override;
     procedure TearDown; override;
+  end;
+
+  TComboAutoCompleteTest = class(TComboTypingCase)
   published
     procedure TestTheCompleteIndexIsLCLsSearch;
     procedure TestTheDefaultsAreAsBefore;
@@ -54,6 +57,21 @@ type
     procedure TestASimpleComboCompletesToo;
     procedure TestTheMRUComboDoesNotPromoteAPassingRow;
     procedure TestAutoCompleteIsAViewOfTheSet;
+  end;
+
+  { #491: AutoDropDown -- the list drops down as soon as the user starts typing. }
+  TComboAutoDropDownTest = class(TComboTypingCase)
+  private
+    FGets: Integer;
+    procedure CountGet(Sender: TObject);
+  published
+    procedure TestOffByDefault;
+    procedure TestATypedCharacterOpensTheWholeListWithoutTheFilter;
+    procedure TestWithAutoCompleteTheCompletedRowIsLit;
+    procedure TestWithTheFilterTheListIsTheFilteredOne;
+    procedure TestTheArrowsOpenTheListAndMoveNothing;
+    procedure TestAPickOnlyComboOpensOnATypingKey;
+    procedure TestShortcutsOpenNothing;
   end;
 
 implementation
@@ -78,7 +96,7 @@ end;
 var
   WidgetSetReady: Boolean = False;
 
-procedure TComboAutoCompleteTest.SetUp;
+procedure TComboTypingCase.SetUp;
 begin
   if not WidgetSetReady then
   begin
@@ -92,27 +110,27 @@ begin
   FSelects := 0;
 end;
 
-procedure TComboAutoCompleteTest.TearDown;
+procedure TComboTypingCase.TearDown;
 begin
   FreeAndNil(FForm);
 end;
 
-procedure TComboAutoCompleteTest.CountChange(Sender: TObject);
+procedure TComboTypingCase.CountChange(Sender: TObject);
 begin
   Inc(FChanges);
 end;
 
-procedure TComboAutoCompleteTest.CountSelect(Sender: TObject);
+procedure TComboTypingCase.CountSelect(Sender: TObject);
 begin
   Inc(FSelects);
 end;
 
-procedure TComboAutoCompleteTest.RejectX(Sender: TObject; var Key: Char);
+procedure TComboTypingCase.RejectX(Sender: TObject; var Key: Char);
 begin
   if Key = 'x' then Key := #0;
 end;
 
-function TComboAutoCompleteTest.NewCombo(AClass: TComponentClass): TTyCustomComboBox;
+function TComboTypingCase.NewCombo(AClass: TComponentClass): TTyCustomComboBox;
 begin
   if AClass = nil then AClass := TTyComboBox;
   Result := TTyCustomComboBox(AClass.Create(FForm));
@@ -132,12 +150,12 @@ end;
 { Typing happens in a focused field. The filtered list puts the focus back into the field when it
   opens, and a field that did not have it yet takes it as a keyboard focus -- AutoSelect selects
   its text, which is not what a keystroke does. }
-procedure TComboAutoCompleteTest.FocusField(C: TTyCustomComboBox);
+procedure TComboTypingCase.FocusField(C: TTyCustomComboBox);
 begin
   if EditorOf(C).CanFocus then EditorOf(C).SetFocus;
 end;
 
-function TComboAutoCompleteTest.EditorOf(C: TTyCustomComboBox): TTyEdit;
+function TComboTypingCase.EditorOf(C: TTyCustomComboBox): TTyEdit;
 var i: Integer;
 begin
   Result := nil;
@@ -146,7 +164,7 @@ begin
 end;
 
 { A character as a widgetset delivers it: the key going down, the character, the key coming up. }
-procedure TComboAutoCompleteTest.TypeChar(C: TTyCustomComboBox; const AChar: TUTF8Char);
+procedure TComboTypingCase.TypeChar(C: TTyCustomComboBox; const AChar: TUTF8Char);
 var
   ed: TTyEdit;
   k: Word;
@@ -161,7 +179,7 @@ begin
   TEditCrack(ed).KeyUp(k, []);
 end;
 
-procedure TComboAutoCompleteTest.Press(C: TTyCustomComboBox; AKey: Word; AShift: TShiftState);
+procedure TComboTypingCase.Press(C: TTyCustomComboBox; AKey: Word; AShift: TShiftState);
 var
   ed: TTyEdit;
   k: Word;
@@ -173,7 +191,7 @@ begin
   TEditCrack(ed).KeyUp(k, AShift);
 end;
 
-procedure TComboAutoCompleteTest.AssertField(const AMsg: string; C: TTyCustomComboBox;
+procedure TComboTypingCase.AssertField(const AMsg: string; C: TTyCustomComboBox;
   const AText: string; ASelStart, ASelLength: Integer);
 begin
   AssertEquals(AMsg + ': the field', AText, EditorOf(C).Text);
@@ -530,6 +548,195 @@ begin
   end;
 end;
 
+{ TComboAutoDropDownTest }
+
+procedure TComboAutoDropDownTest.CountGet(Sender: TObject);
+begin
+  Inc(FGets);
+end;
+
+{ Red when a new combo drops its list on typing, or Down stops stepping through the items. }
+procedure TComboAutoDropDownTest.TestOffByDefault;
+var c: TTyCustomComboBox;
+begin
+  c := NewCombo;
+  AssertFalse('LCL''s default', TComboCrack(c).AutoDropDown);
+  TypeChar(c, 'a');
+  AssertFalse('typing opens nothing (the filter is off)', c.DroppedDown);
+  Press(c, VK_DOWN);
+  AssertFalse('nor does Down', c.DroppedDown);
+  AssertEquals('Down steps to the next item, as before', 2, c.ItemIndex);
+end;
+
+{ Red when a typed character does not open the whole list, the light does not follow the text
+  (Backspace too), or the light is a pick. }
+procedure TComboAutoDropDownTest.TestATypedCharacterOpensTheWholeListWithoutTheFilter;
+var
+  c: TTyCustomComboBox;
+  lst: TTyCustomListBox;
+begin
+  c := NewCombo;
+  TComboCrack(c).AutoComplete := False;
+  TComboCrack(c).AutoDropDown := True;
+  TypeChar(c, 'a');
+  AssertTrue('open', c.DroppedDown);
+  lst := TComboCrack(c).PopupList;
+  AssertEquals('the whole list', 3, lst.Items.Count);
+  AssertEquals('lit: the first item that starts so', 1, lst.ItemIndex);
+  AssertEquals('lit, not picked', -1, c.ItemIndex);
+  AssertEquals('no OnSelect', 0, FSelects);
+  AssertField('the field keeps what was typed', c, 'a', 1, 0);
+  TypeChar(c, 'p');
+  TypeChar(c, 'r');
+  AssertEquals('apr: Apricot', 2, lst.ItemIndex);
+  Press(c, VK_BACK);
+  AssertTrue('Backspace leaves it open', c.DroppedDown);
+  AssertEquals('ap: Apple again', 1, lst.ItemIndex);
+  Press(c, VK_RETURN);
+  AssertEquals('Enter picks the lit row', 'Apple', c.Text);
+  AssertEquals('the item', 1, c.ItemIndex);
+  AssertEquals('OnSelect', 1, FSelects);
+  Application.ProcessMessages;   // the pick's deferred close
+  AssertFalse('and closes', c.DroppedDown);
+end;
+
+{ Red when the light is not on the row the completion took. }
+procedure TComboAutoDropDownTest.TestWithAutoCompleteTheCompletedRowIsLit;
+var
+  c: TTyCustomComboBox;
+  lst: TTyCustomListBox;
+begin
+  c := NewCombo;
+  TComboCrack(c).AutoDropDown := True;
+  TComboCrack(c).AutoCompleteText := [cbactEnabled, cbactEndOfLineComplete];   // from the bottom
+  TypeChar(c, 'a');
+  AssertField('completed from the bottom', c, 'Apricot', 1, 6);
+  lst := TComboCrack(c).PopupList;
+  AssertTrue('open', c.DroppedDown);
+  AssertEquals('the whole list', 3, lst.Items.Count);
+  AssertEquals('lit: the completed row', 2, lst.ItemIndex);
+end;
+
+{ Red when AutoDropDown replaces the filtered list with the whole one, or keeps open a list the
+  filter has emptied. }
+procedure TComboAutoDropDownTest.TestWithTheFilterTheListIsTheFilteredOne;
+var
+  c: TTyCustomComboBox;
+  lst: TTyCustomListBox;
+begin
+  c := NewCombo;
+  TComboCrack(c).AutoFilter := True;
+  TComboCrack(c).AutoDropDown := True;
+  TypeChar(c, 'a');
+  lst := TComboCrack(c).PopupList;
+  AssertTrue('open', c.DroppedDown);
+  AssertEquals('the filtered list', 2, lst.Items.Count);
+  AssertEquals('lit: the completed row', 'Apple', lst.Items[lst.ItemIndex]);
+  Press(c, VK_END);
+  TypeChar(c, 'z');
+  AssertFalse('nothing starts with applez: the filter closes it', c.DroppedDown);
+end;
+
+{ Red when Up / Down in the field step through the items instead of opening the list, move the
+  light as they open it, take the focus from the field, or skip OnGetItems. }
+procedure TComboAutoDropDownTest.TestTheArrowsOpenTheListAndMoveNothing;
+var
+  c: TTyCustomComboBox;
+  ed: TTyEdit;
+  k: Word;
+  lst: TTyCustomListBox;
+begin
+  c := NewCombo;
+  TComboCrack(c).AutoDropDown := True;
+  TComboCrack(c).OnGetItems := @CountGet;
+  c.ItemIndex := 1;
+  FChanges := 0;
+  ed := EditorOf(c);
+  k := VK_DOWN;
+  TEditCrack(ed).KeyDown(k, []);
+  AssertEquals('Down is taken', 0, k);
+  AssertTrue('open', c.DroppedDown);
+  AssertEquals('OnGetItems first, as on any open', 1, FGets);
+  lst := TComboCrack(c).PopupList;
+  AssertEquals('the whole list', 3, lst.Items.Count);
+  AssertEquals('lit: the selected row, not the next', 1, lst.ItemIndex);
+  AssertEquals('nothing picked', 1, c.ItemIndex);
+  AssertEquals('no OnChange', 0, FChanges);
+  Press(c, VK_DOWN);
+  AssertEquals('open, Down moves the light', 2, lst.ItemIndex);
+  AssertEquals('still nothing picked', 1, c.ItemIndex);
+  TypeChar(c, 'x');
+  AssertEquals('the field still takes the typing', 'Applex', c.Text);
+  Press(c, VK_ESCAPE);
+  AssertFalse('Esc closes', c.DroppedDown);
+  k := VK_NEXT;
+  TEditCrack(ed).KeyDown(k, []);
+  AssertTrue('Page Down opens it too', c.DroppedDown);
+  c.CloseUp;
+end;
+
+{ Red when a typing key does not open a pick-only combo's list, the letter picks its row instead
+  of lighting it, or the opening Down also steps. }
+procedure TComboAutoDropDownTest.TestAPickOnlyComboOpensOnATypingKey;
+var
+  c: TTyComboBox;
+  k: Word;
+  u: TUTF8Char;
+  lst: TTyCustomListBox;
+begin
+  c := TTyComboBox.Create(FForm);
+  c.Parent := FForm;
+  c.SetBounds(0, 0, 160, 26);
+  c.Items.CommaText := 'Banana,Apple,Apricot';
+  c.AutoDropDown := True;
+  c.ItemIndex := 1;
+  c.OnChange := @CountChange;
+  k := VK_B;
+  TComboCrack(c).KeyDown(k, []);
+  AssertTrue('B opens the list', c.DroppedDown);
+  AssertEquals('a letter goes on to the type-ahead', VK_B, k);
+  u := 'b';
+  TComboCrack(c).UTF8KeyPress(u);
+  lst := c.PopupList;
+  AssertEquals('lit: Banana', 0, lst.ItemIndex);
+  AssertEquals('not picked', 1, c.ItemIndex);
+  AssertEquals('no OnChange', 0, FChanges);
+  c.CloseUp;
+  k := VK_DOWN;
+  TComboCrack(c).KeyDown(k, []);
+  AssertTrue('Down opens it', c.DroppedDown);
+  AssertEquals('and is taken', 0, k);
+  AssertEquals('lit: the selected row', 1, lst.ItemIndex);
+  AssertEquals('nothing stepped', 1, c.ItemIndex);
+  c.CloseUp;
+  k := VK_HOME;
+  TComboCrack(c).KeyDown(k, []);
+  AssertFalse('Home is no typing key', c.DroppedDown);
+  AssertEquals('it selects the first item, as before', 0, c.ItemIndex);
+end;
+
+{ Red when a shortcut opens the list: Ctrl+C or Ctrl+Down types nothing. }
+procedure TComboAutoDropDownTest.TestShortcutsOpenNothing;
+var
+  c: TTyComboBox;
+  e: TTyCustomComboBox;
+  k: Word;
+begin
+  c := TTyComboBox.Create(FForm);
+  c.Parent := FForm;
+  c.SetBounds(0, 0, 160, 26);
+  c.Items.CommaText := 'Banana,Apple,Apricot';
+  c.AutoDropDown := True;
+  k := VK_C;
+  TComboCrack(c).KeyDown(k, [ssCtrl]);
+  AssertFalse('pick-only: Ctrl+C', c.DroppedDown);
+  e := NewCombo;
+  TComboCrack(e).AutoDropDown := True;
+  Press(e, VK_DOWN, [ssCtrl]);
+  AssertFalse('editable: Ctrl+Down', e.DroppedDown);
+end;
+
 initialization
   RegisterTest(TComboAutoCompleteTest);
+  RegisterTest(TComboAutoDropDownTest);
 end.

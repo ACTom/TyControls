@@ -33,6 +33,7 @@
 | `ReadOnly` | `Boolean` | `False` | **（API parity 新增）** 转发给内嵌编辑器：可编辑外观但拒绝键入，下拉照常工作。`csDropDownList` 下本就无可编辑文本，无影响。 |
 | `AutoFilter` | `Boolean` | `True` | **（#438）** 有输入框的样式下，边输边过滤：每输入一次，下拉列表只列出以已输入文字开头的项，一项都不匹配就收起。这是可编辑组合框一直以来的行为，默认不变。设为 `False` 后输入只改文字，不弹任何列表；列表照常可以用箭头、`F4`、`Alt+↓` 打开，打开的是完整列表。 |
 | `AutoComplete` | `Boolean` | `False` | **（#438）** 行内自动补全，即 LCL 的同名属性：输入一个字符后，用第一个以已输入文字开头的项把文字补全，补上的部分处于选中状态。接着输入会直接盖掉它，`Backspace` / `Delete` 会把它删掉（删完不会马上又补回来，等下一个字符才再补），按 `End` 或点一下就保留下来。补全的那一项成为 `ItemIndex`，选中项因此变了就触发 `OnSelect`。粘贴不补全；输入法还在组字时不补全。`AutoComplete` 只是 `AutoCompleteText` 里的 `cbactEnabled`，窗体文件里只写 `AutoCompleteText`，两者不会对不上。 |
+| `AutoDropDown` | `Boolean` | `False` | **（#491）** LCL / VCL 的同名属性：用户一开始输入，下拉列表就展开。只读样式下，在关闭的字段上按字母、数字、空格、`↑`/`↓`、`PgUp`/`PgDn` 会展开列表；按下的字母照常做类型超前，但只在展开的列表里**高亮**那一行，不选中，`Enter` 才选；其余几个键只负责展开（展开后 `↑`/`↓` 才移动高亮，展开它的那一下不再顺带移动）。有输入框的样式下，`↑`/`↓`/`PgUp`/`PgDn` 改为展开列表、不再逐项选中，输入一个字符也会展开，而且焦点留在输入框里，可以接着输入。列表里列出什么由 `AutoFilter` 决定：开着（默认）就是以已输入文字开头的那些项，和一直以来一样；关掉就是完整列表，已输入文字所指的那一行高亮（开了 `AutoComplete` 就是补全的那一行），同样只高亮、不选中，`Enter` / `Tab` 才选。`Backspace` / `Delete` 不会收起列表，高亮跟着文字走。带 `Ctrl`、`Alt`（macOS 的 `Cmd`）的组合键不展开：快捷键不是输入（这一点比 LCL 严一些，LCL 按 `Ctrl+C` 也会展开）。`csSimple` 的列表本来就常驻，此属性无效。由键盘展开的输入列表不触发 `OnGetItems`，`↑`/`↓`/`PgUp`/`PgDn` 展开时触发。 |
 | `AutoCompleteText` | `TComboBoxAutoCompleteText` | `[cbactEndOfLineComplete, cbactSearchAscending]` | **（#438）** LCL 的补全选项集合（类型就是 `StdCtrls` 里的那个，LCL 窗体文件原样读得进来）。`cbactEnabled`：开启补全；`cbactEndOfLineComplete`：只在光标位于文字末尾时补全；`cbactRetainPrefixCase`：和前一项同时开启时，已输入的部分保留原来的大小写，不换成列表项的；`cbactSearchCaseSensitive`：匹配区分大小写，`ap` 不会补成 `Apple`；`cbactSearchAscending`：从列表顶部往下找第一个匹配项，否则从底部往上找。没有 `cbactEndOfLineComplete` 时，在文字中间输入也会补全，整段文字换成那一项（LCL 也是这样）。 |
 | `OnGetItems` | `TNotifyEvent` | `nil` | **（API parity 新增）** 见下方事件表。 |
 | `OnDrawItem` | `TTyDrawItemEvent` | `nil` | **（API parity 新增）** 由应用绘制一行下拉项——`csOwnerDrawFixed` 下还包括关闭态字段。只在 `Style` 为自绘值时触发；不挂就照旧走主题默认绘制。见 [§8.2](#82-自绘csownerdrawfixed--csownerdraweditablefixed--ondrawitem)。 |
@@ -459,6 +460,6 @@ Combo.Style := csOwnerDrawFixed;
 | LCL 成员 | 现状 |
 |----------|------|
 | `Items: TStrings` | 本控件是 `TStringList`。`Combo.Items := Screen.Fonts`（`TStrings`）编译不过，要写 `Items.Assign(...)`。 |
-| `AutoDropDown` / `AutoSelect` | 无。`AutoComplete` / `AutoCompleteText` 已有（#438，见 §3）。输入时弹出的是**按已输入文字过滤**的列表，由 `AutoFilter` 控制（默认开），不是 LCL `AutoDropDown` 那种弹出完整列表。`AutoSelect` 没有作为组合框的属性公开。 |
+| `AutoSelect` | 没有作为组合框的属性公开。`AutoComplete` / `AutoCompleteText`（#438）和 `AutoDropDown`（#491）已有，见 §3；输入时弹出按已输入文字过滤的列表由 `AutoFilter` 控制（默认开），这是本库自己的属性。 |
 | `AutoSize`（LCL 默认 `True`） | 未 published。高度在构造函数里定死（`TyDensityHeight(..., 26)`）。 |
 | `ArrowKeysTraverseList` / `Canvas` / `EmulatedTextHintStatus` / `MatchListItem` | 无。 |
