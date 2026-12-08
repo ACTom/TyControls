@@ -513,6 +513,7 @@ begin
   FForm.CopiesEdit.Value := 2;
   AssertTrue('two', FForm.CollateCheck.Enabled);
   FForm.CopiesEdit.Value := 1;
+  AssertFalse('back to one: grey again', FForm.CollateCheck.Enabled);
   FForm.WriteTo(FDlg);
   AssertFalse('one copy is never collated', FDlg.Collate);
 end;
