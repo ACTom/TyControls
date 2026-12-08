@@ -74,6 +74,8 @@ uses tyControls.RelativePanel;
 
 垂直轴同理：`Below` / `AlignTopWith` / `AlignTopWithPanel` 定上边，`Above` / `AlignBottomWith` / `AlignBottomWithPanel` 定下边。
 
+`AutoSize = True` 的子控件自己定大小，不会被拉伸：两条边都有规则时，它贴着左边（上边）、保持自己的大小。否则面板拉宽它、它又缩回自己的大小，两边会没完没了地来回改。
+
 一个子控件可以同时参照几个兄弟：比如 `RightOf = LblName`、`Below = EdtTitle`、`AlignRightWithPanel = True`。
 
 完全没有规则的子控件，面板不去动它。

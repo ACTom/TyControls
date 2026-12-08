@@ -92,11 +92,13 @@ type
   TTyRelativePanelAligns = set of TTyRelativePanelAlign;
 
   { #473. One child as TyRelativeLayout sees it: its box now, and its rules. Siblings[r] is the
-    INDEX (in the node array) of the sibling rule r names, -1 for none. }
+    INDEX (in the node array) of the sibling rule r names, -1 for none. KeepSize: the child sizes
+    itself (AutoSize) and is never stretched. }
   TTyRelativeNode = record
     Left, Top, Width, Height: Integer;
     Siblings: array[TTyRelativeSibling] of Integer;
     PanelAlign: TTyRelativePanelAligns;
+    KeepSize: Boolean;
   end;
   TTyRelativeNodes = array of TTyRelativeNode;
   TTyRelativeBoxes = array of TRect;   // Left, Top, Right, Bottom
@@ -107,7 +109,8 @@ type
   Each axis on its own. On the horizontal one, the left edge comes from RightOf (sibling's right
   + spacing), else AlignLeftWith (sibling's left), else AlignLeftWithPanel; the right edge from
   LeftOf (sibling's left - spacing), else AlignRightWith, else AlignRightWithPanel.
-    * both edges known -> the child STRETCHES between them (never narrower than 0);
+    * both edges known -> the child STRETCHES between them (never narrower than 0) -- unless it
+                          is KeepSize, which keeps its size against the start edge;
     * one edge         -> the child keeps its width against that edge;
     * neither          -> centred on AlignHorizontalCenterWith's sibling, else in the panel
                           (AlignHorizontalCenterWithPanel), else it stays where it is.
@@ -546,11 +549,11 @@ var
 
   { One axis of one node. AStart / AEnd are the edges the rules give (AHas*: whether they give
     one), ACentre the start a centring gives. }
-  procedure Axis(AHasStart, AHasEnd, AHasCentre: Boolean; AStart, AEnd, ACentre, ACur,
+  procedure Axis(AHasStart, AHasEnd, AHasCentre, AKeep: Boolean; AStart, AEnd, ACentre, ACur,
     ALen: Integer; out APos, AOutLen: Integer);
   begin
     AOutLen := ALen;
-    if AHasStart and AHasEnd then
+    if AHasStart and AHasEnd and not AKeep then
     begin
       APos := AStart;
       AOutLen := AEnd - AStart;          // stretch between the two edges
@@ -606,7 +609,7 @@ var
       hasC := True;
       vC := APanel.Left + ((APanel.Right - APanel.Left) - nd.Width) div 2;
     end;
-    Axis(hasS, hasE, hasC, vS, vE, vC, nd.Left, nd.Width, pos, len);
+    Axis(hasS, hasE, hasC, nd.KeepSize, vS, vE, vC, nd.Left, nd.Width, pos, len);
     Result[AI].Left := pos;
     Result[AI].Right := pos + len;
   end;
@@ -650,7 +653,7 @@ var
       hasC := True;
       vC := APanel.Top + ((APanel.Bottom - APanel.Top) - nd.Height) div 2;
     end;
-    Axis(hasS, hasE, hasC, vS, vE, vC, nd.Top, nd.Height, pos, len);
+    Axis(hasS, hasE, hasC, nd.KeepSize, vS, vE, vC, nd.Top, nd.Height, pos, len);
     Result[AI].Top := pos;
     Result[AI].Bottom := pos + len;
   end;
@@ -1138,6 +1141,9 @@ begin
     nodes[i].Top := ctl.Top;
     nodes[i].Width := ctl.Width;
     nodes[i].Height := ctl.Height;
+    { A child that sizes itself is not stretched: LCL's autosizing would size it back after every
+      layout, and the two would take turns for ever. }
+    nodes[i].KeepSize := ctl.AutoSize;
     nodes[i].PanelAlign := items[i].FPanelAlign;
     for r := Low(TTyRelativeSibling) to High(TTyRelativeSibling) do
     begin

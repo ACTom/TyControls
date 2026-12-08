@@ -33,6 +33,7 @@ type
     procedure TestChildrenStackDown;
     procedure TestThePanelPositioningIsTheDefault;
     procedure TestAChildOverridesThePanel;
+    procedure TestASelfSizingChildIsNotFilled;
     procedure TestHorizontalOrientation;
     procedure TestTheOtherAxisSettingIsIgnored;
     procedure TestADroppedAlignedChildKeepsItsIntent;
@@ -225,6 +226,19 @@ begin
   p.HorizontalPositioning := sphpCenter;
   AssertEquals('a follows the panel', 75, a.Left);
   AssertEquals('b keeps its own', 150, b.Left);
+end;
+
+{ A child that sizes itself is not filled: LCL's autosizing and the layout would size it in turn
+  for ever (a shown form hung). }
+procedure TTyStackPanelTest.TestASelfSizingChildIsNotFilled;
+var p: TTyStackPanel; a: TPanel;
+begin
+  p := MakePanel;
+  a := Child(p, 50, 20);
+  a.AutoSize := True;
+  p.HorizontalPositioning := sphpFill;
+  AssertEquals('its own width', 50, a.Width);
+  AssertEquals('at the left', 0, a.Left);
 end;
 
 procedure TTyStackPanelTest.TestHorizontalOrientation;

@@ -448,6 +448,13 @@ begin
     if h = sphpDefault then h := FHorizontalPositioning;
     v := it.VerticalPositioning;
     if v = spvpDefault then v := FVerticalPositioning;
+    { A child that sizes itself (AutoSize) is not filled: LCL's autosizing would size it back
+      after every layout, and the two would take turns for ever. It sits at the start. }
+    if AEntries[i].Control.AutoSize then
+    begin
+      if h = sphpFill then h := sphpLeft;
+      if v = spvpFill then v := spvpTop;
+    end;
     Result[i].HorizontalPositioning := h;
     Result[i].VerticalPositioning := v;
   end;

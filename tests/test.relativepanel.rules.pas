@@ -25,6 +25,7 @@ type
     procedure TestAnEdgeBeatsACentre;
     procedure TestPositionBeatsAlignmentOnOneEdge;
     procedure TestStretchNeverGoesNegative;
+    procedure TestAKeepSizeNodeIsNotStretched;
     procedure TestASiblingLaterInTheArrayIsLaidOutFirst;
     procedure TestACircleBreaksAtItsFirstChild;
     procedure TestTheAxesAreOrderedApart;
@@ -51,6 +52,7 @@ type
     procedure TestAResizedSiblingMovesItsNeighbour;
     procedure TestSetRulesWritesTheItem;
     procedure TestAnAxisWithoutRulesKeepsThePosition;
+    procedure TestASelfSizingChildIsNotStretched;
     procedure TestAChildWithoutRulesIsLeftAlone;
     procedure TestAChildTakenOffKeepsItsItem;
     procedure TestControlIndex;
@@ -81,6 +83,7 @@ begin
   Result.Width := AW;
   Result.Height := AH;
   Result.PanelAlign := [];
+  Result.KeepSize := False;
   for r := Low(TTyRelativeSibling) to High(TTyRelativeSibling) do
     Result.Siblings[r] := -1;
 end;
@@ -243,6 +246,18 @@ begin
   m.PanelAlign := [rpaRight];      // ends at 310, before it starts
   b := Lay([a, m]);
   AssertEquals('no width left', 0, b[1].Right - b[1].Left);
+end;
+
+procedure TTyRelativeLayoutTest.TestAKeepSizeNodeIsNotStretched;
+var n: TTyRelativeNode; b: TTyRelativeBoxes;
+begin
+  n := Node(0, 0, 50, 20);
+  n.PanelAlign := [rpaLeft, rpaRight, rpaTop, rpaBottom];
+  n.KeepSize := True;
+  b := Lay([n]);
+  AssertEquals('at the start edge', 10, b[0].Left);
+  AssertEquals('its own width', 50, b[0].Right - b[0].Left);
+  AssertEquals('its own height', 20, b[0].Bottom - b[0].Top);
 end;
 
 procedure TTyRelativeLayoutTest.TestASiblingLaterInTheArrayIsLaidOutFirst;
@@ -452,6 +467,21 @@ begin
   p.ControlCollection.ItemOf(c).AlignHorizontalCenterWithPanel := True;
   AssertEquals('centred across', (300 - 40) div 2, c.Left);
   AssertEquals('the top it was given', 37, c.Top);
+end;
+
+{ A child that sizes itself is not stretched: LCL's autosizing and the layout would size it in
+  turn for ever (a shown form hung). }
+procedure TTyRelativeRulesPanelTest.TestASelfSizingChildIsNotStretched;
+var p: TTyRelativePanel; c: TPanel; it: TTyRelativePanelControlItem;
+begin
+  p := MakePanel;
+  c := Child(p, 5, 5, 40, 20);
+  c.AutoSize := True;
+  it := p.ControlCollection.ItemOf(c);
+  it.AlignLeftWithPanel := True;
+  it.AlignRightWithPanel := True;
+  AssertEquals('at the left edge', 0, c.Left);
+  AssertEquals('its own width', 40, c.Width);
 end;
 
 procedure TTyRelativeRulesPanelTest.TestAChildWithoutRulesIsLeftAlone;

@@ -18,6 +18,8 @@ LCL 没有这个控件，属性名和枚举值都照 VCL：`Orientation`、`Hori
 
 `HorizontalPositioning` 只在竖着排时有用，`VerticalPositioning` 只在横着排时有用。默认尺寸 185 × 200，和 VCL 一样。
 
+`AutoSize = True` 的控件自己定大小，不会被拉满：设成拉满的话它放在开头（靠左或靠上），保持自己的大小。否则面板拉宽它、它又缩回自己的大小，两边会没完没了地来回改。
+
 控件排在面板的内边距以内，不会压到边框和圆角上。内边距来自主题（`TyStackPanel` 挂在 `TyPanel` 下面，内置主题是 `--pad-container`，8 像素），单独去掉写 `StyleOverride := 'padding: 0px;'`。控件自己的 `BorderSpacing` 也算在它占的地方里。不可见的控件不占位置（设计器里照样显示）。
 
 ## 每个控件单独设置：ControlCollection
