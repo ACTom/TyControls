@@ -34,7 +34,7 @@ end;
 | `pmInches` | 千分之一英寸（1000 = 1 英寸） | 英寸，两位小数 |
 | `pmDefault`（默认） | 按系统区域：美国、利比里亚、缅甸用英寸，其他用毫米 | 同上 |
 
-用 `pmDefault` 时，点"确定"后 `Units` 会变成实际用的那个（`pmMillimeters` 或 `pmInches`），这和 LCL 在 Windows 上的做法一样，读结果前看一眼 `Units` 就知道数字是什么单位。系统区域在 Windows 上读 `LOCALE_IMEASURE`，其他平台看 `LC_ALL`、`LC_MEASUREMENT`、`LANG` 里的地区。
+`TyLocaleUsesInchesHook` 可以替换系统区域的判断（测试或程序自己知道用户习惯时用）。用 `pmDefault` 时，点"确定"后 `Units` 会变成实际用的那个（`pmMillimeters` 或 `pmInches`），这和 LCL 在 Windows 上的做法一样，读结果前看一眼 `Units` 就知道数字是什么单位。系统区域在 Windows 上读 `LOCALE_IMEASURE`，其他平台看 `LC_ALL`、`LC_MEASUREMENT`、`LANG` 里的地区。
 
 ---
 
@@ -48,7 +48,7 @@ end;
 | 预览 | 按比例画出的纸，纸上的细框是页边距，框里是示意的文字行；下面写着纸张尺寸，比如"210 x 297 mm" |
 | "打印机..." 按钮 | 打开[打印机设置对话框](printersetupdialog.md)换打印机；换完后纸张列表跟着换，点页面设置的"取消"时连打印机一起恢复 |
 
-页边距最大到页面宽（或高）的 45%，这是 LCL 页面设置的规矩。
+页边距最大到页面宽（或高）的 45%，这是 LCL 页面设置的规矩。打印机说不出尺寸的纸（比如卷筒纸、自定义纸），沿用上一次知道的尺寸，和 LCL 的一样；一开始就说不出时，页边距不设上限，原样写回。
 
 预览的颜色来自主题令牌：纸是 `--paper`，文字行和阴影用 `--paper-ink`，纸的边框是 `--border`，页边距的框是 `--accent`。
 

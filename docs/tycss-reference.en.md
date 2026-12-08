@@ -200,8 +200,8 @@ and text controls to reference. They are ordinary `--` variables and theme autho
 | `--input-border` | `var(--border)` | The frame of the same field controls; separate from `--border`, so a skin can frame its fields without also recolouring dividers, grid lines and panel frames |
 | `--grid-bg` | `var(--surface)` | The data grid's body |
 | `--richedit-colors` | `document` | The rich edit's look: `document` (white paper, does not follow the theme) or `theme` (ground and text follow the theme); read by `TTyRichEdit`, written in the control's own StyleOverride as `ColorMode`; any other word is ignored and the layer above decides |
-| `--paper` | `#FFFFFF` | The paper of the rich edit's document look; the theme look reads only the one in the control's own StyleOverride (= `PaperColor`) |
-| `--paper-ink` | `#000000` | "Automatic" text in the document look, and automatic table borders; the control's own font colour (`Font.Color`) wins when set; an ink with poor contrast against the paper is drawn in its opposite (text stays readable on dark paper); the caret and the column-drag line take the colour automatic text gets on the paper |
+| `--paper` | `#FFFFFF` | The paper of the rich edit's document look; the theme look reads only the one in the control's own StyleOverride (= `PaperColor`). The page setup dialog's preview (`tycontrols_print`) draws its sheet in it too |
+| `--paper-ink` | `#000000` | "Automatic" text in the document look, and automatic table borders; the control's own font colour (`Font.Color`) wins when set; an ink with poor contrast against the paper is drawn in its opposite (text stays readable on dark paper); the caret and the column-drag line take the colour automatic text gets on the paper. The page setup dialog's preview draws its lines of text and the sheet's shadow in it, faded (the sheet's edge in `--border`, the margins in `--accent`) |
 | `--paper-selection` | `alpha(var(--accent), 0.30)` | The document look's selection ground |
 | `--paper-link` | `#0563C1` | "Automatic" links in the document look; change it too for dark paper |
 
