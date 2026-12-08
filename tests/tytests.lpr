@@ -308,6 +308,7 @@ uses
   test.db.numeric,
   test.db.choices,
   test.db.lists,
+  test.db.lookupcols,
   test.db.image,
   test.db.imagekeys,
   test.db.datetime,

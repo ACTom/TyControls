@@ -3430,6 +3430,7 @@ type
     property EmptyValue;
     property DisplayEmpty;
     property ScrollListDataset;
+    property DropDownAlign;
   end;
 
   TGenDBLookupListBox = class(TTyCustomDBLookupListBox)
