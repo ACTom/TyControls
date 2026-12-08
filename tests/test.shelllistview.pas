@@ -126,6 +126,13 @@ type
       test.parity.shell: this one calls UpdateView explicitly, so it cannot see a
       missing re-read -- and for a while there was one.) }
     procedure TestCommitEditRenamesOnDisk;
+    procedure TestATakenNameIsNotRenamedOver;
+    procedure TestAnExistingFolderIsNotReplaced;
+    procedure TestACaseOnlyRenameGoesThrough;
+    {$IFDEF UNIX}
+    procedure TestDistinctCaseVariantIsNotReplaced;
+    procedure TestDanglingLinkIsNotReplaced;
+    {$ENDIF}
     { An empty new name leaves the file unchanged. }
     procedure TestCommitEditEmptyNameLeavesFileUnchanged;
 
@@ -157,6 +164,10 @@ type
   end;
 
 implementation
+
+{$IFDEF UNIX}
+uses BaseUnix;
+{$ENDIF}
 
 const
   DIR_NAME  = 'tyshelllv_test';
@@ -581,6 +592,71 @@ begin
   AssertTrue('after UpdateView the new name is an entry',  HasItemNamed('renamed.zzz'));
   AssertTrue('after UpdateView the old name is gone',  not HasItemNamed('a.txt'));
 end;
+
+{ #496: check the contents of both real files. POSIX rename alone replaces b.txt. }
+procedure TShellListViewTest.TestATakenNameIsNotRenamedOver;
+var
+  a, b, beforeA, beforeB: string;
+begin
+  FLV.LoadDirectory(FRoot);
+  FLV.OnChange := @HandleChange;
+  FTextChanges := 0;
+  a := AppendPathDelim(FRoot) + 'a.txt';
+  b := AppendPathDelim(FRoot) + 'b.txt';
+  beforeA := ReadFileToString(a);
+  beforeB := ReadFileToString(b);
+  AssertTrue('distinct test data', beforeA <> beforeB);
+  AssertTrue('source listed', HasItemNamed('a.txt'));
+  FLV.XCommitEdit(ItemIndexOfName('a.txt'), 'b.txt');
+  AssertTrue('a.txt stays', FileExistsUTF8(a));
+  AssertEquals('source unchanged', beforeA, ReadFileToString(a));
+  AssertEquals('target unchanged', beforeB, ReadFileToString(b));
+  AssertEquals('no rename notification', 0, FTextChanges);
+end;
+
+procedure TShellListViewTest.TestAnExistingFolderIsNotReplaced;
+begin
+  FLV.LoadDirectory(FRoot);
+  AssertTrue('source listed', HasItemNamed('dir_a'));
+  FLV.XCommitEdit(ItemIndexOfName('dir_a'), 'dir_b');
+  AssertTrue('dir_a stays', DirectoryExistsUTF8(AppendPathDelim(FRoot) + 'dir_a'));
+  AssertTrue('dir_b stays', DirectoryExistsUTF8(AppendPathDelim(FRoot) + 'dir_b'));
+end;
+
+procedure TShellListViewTest.TestACaseOnlyRenameGoesThrough;
+begin
+  FLV.LoadDirectory(FRoot);
+  FLV.XCommitEdit(ItemIndexOfName('a.txt'), 'A.txt');
+  AssertTrue('new spelling on disk', FileExistsUTF8(AppendPathDelim(FRoot) + 'A.txt'));
+  AssertTrue('new spelling in the list', HasItemNamed('A.txt'));
+end;
+
+{$IFDEF UNIX}
+procedure TShellListViewTest.TestDistinctCaseVariantIsNotReplaced;
+var
+  target: string;
+begin
+  target := AppendPathDelim(FRoot) + 'A.txt';
+  if FileExistsUTF8(target) then Exit;   { a case-insensitive volume }
+  FLV.LoadDirectory(FRoot);
+  WriteBytes(target, 7);   { created on disk after the list was loaded }
+  FLV.XCommitEdit(ItemIndexOfName('a.txt'), 'A.txt');
+  AssertEquals('source intact', 4, Length(ReadFileToString(AppendPathDelim(FRoot) + 'a.txt')));
+  AssertEquals('target intact', 7, Length(ReadFileToString(target)));
+end;
+
+procedure TShellListViewTest.TestDanglingLinkIsNotReplaced;
+var
+  link: string;
+begin
+  link := AppendPathDelim(FRoot) + 'dangling';
+  FLV.LoadDirectory(FRoot);
+  AssertEquals('create dangling link', 0, fpSymlink('missing', PChar(link)));
+  FLV.XCommitEdit(ItemIndexOfName('a.txt'), 'dangling');
+  AssertTrue('source intact', FileExistsUTF8(AppendPathDelim(FRoot) + 'a.txt'));
+  AssertTrue('link intact', FileIsSymlink(link));
+end;
+{$ENDIF}
 
 procedure TShellListViewTest.TestCommitEditEmptyNameLeavesFileUnchanged;
 var

@@ -263,6 +263,10 @@ function TyFormatFileSize(ABytes: Int64): string;
 
 implementation
 
+{$IFDEF UNIX}
+uses BaseUnix, LazUTF8;
+{$ENDIF}
+
 { ---------------------------------------------------------------------------
   Local helpers -- size formatter + kind classification
   --------------------------------------------------------------------------- }
@@ -741,6 +745,28 @@ end;
   F2 rename -> RenameFileUTF8
   --------------------------------------------------------------------------- }
 
+{ #496. Only the list renames on 3.0. Check the directory entry itself, even
+  for a dangling link. On a case-insensitive volume a change of spelling can
+  resolve to the source, but on a case-sensitive one two files may differ
+  only in case. Never assume the volume's behaviour from the platform. }
+function TyFsRenameIsFree(const AOldPath, ANewPath: string): Boolean;
+{$IFDEF UNIX}
+var
+  oldInfo, newInfo: Stat;
+begin
+  if fpLStat(PChar(UTF8ToSys(ANewPath)), newInfo) <> 0 then
+    Exit(fpGetErrno = ESysENOENT);
+  Result := (UTF8CompareText(AOldPath, ANewPath) = 0)
+    and (fpLStat(PChar(UTF8ToSys(AOldPath)), oldInfo) = 0)
+    and (oldInfo.st_dev = newInfo.st_dev) and (oldInfo.st_ino = newInfo.st_ino);
+{$ELSE}
+begin
+  if SameFileName(ChompPathDelim(AOldPath), ChompPathDelim(ANewPath)) then
+    Exit(True);
+  Result := not (FileExistsUTF8(ANewPath) or DirectoryExistsUTF8(ANewPath));
+{$ENDIF}
+end;
+
 procedure TTyShellListView.CommitEdit(AIndex: Integer; const AText: string);
 var
   newPath, s: string;
@@ -760,6 +786,9 @@ begin
     by failing, in which case we simply do not refresh. }
   if (Pos('/', s) > 0) or (Pos('\', s) > 0) then Exit;
   newPath := AppendPathDelim(FDirectory) + s;
+  { A name already taken is refused here, on every platform: Windows refuses it anyway, but
+    the POSIX rename of Linux and macOS replaces an existing file or empty folder silently. }
+  if not TyFsRenameIsFree(FEntries[AIndex].FullPath, newPath) then Exit;
   if not RenameFileUTF8(FEntries[AIndex].FullPath, newPath) then Exit;
     { UpdateView, not Refresh. This said Refresh, and when Refresh stopped being the
       re-read and went back to meaning "repaint" it silently became one: the file was
