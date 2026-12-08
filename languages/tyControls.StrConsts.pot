@@ -1900,6 +1900,7 @@ msgid "Type key chain too deep (more than %d keys) at \"%s\""
 msgstr ""
 
 #: tycontrols.strconsts.rstdbuttoncaption
+#, object-pascal-format
 msgid "Button%d"
 msgstr ""
 
@@ -1908,6 +1909,7 @@ msgid "Hide details"
 msgstr ""
 
 #: tycontrols.strconsts.rstdradiobuttoncaption
+#, object-pascal-format
 msgid "RadioButton%d"
 msgstr ""
 

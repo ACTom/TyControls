@@ -750,6 +750,7 @@ msgid "Cannot preview this file"
 msgstr "无法预览此文件"
 
 #: tycontrols.strconsts.rstdbuttoncaption
+#, object-pascal-format
 msgid "Button%d"
 msgstr "按钮%d"
 
@@ -758,6 +759,7 @@ msgid "Hide details"
 msgstr "隐藏详细信息"
 
 #: tycontrols.strconsts.rstdradiobuttoncaption
+#, object-pascal-format
 msgid "RadioButton%d"
 msgstr "单选项%d"
 
