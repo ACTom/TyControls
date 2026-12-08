@@ -206,6 +206,10 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <UnitName Value="tyControls.ColorPalette"/>
       </Item>
       <Item>
+        <Filename Value="source/tyControls.ControlList.pas"/>
+        <UnitName Value="tyControls.ControlList"/>
+      </Item>
+      <Item>
         <Filename Value="source/tyControls.ColorToolButton.pas"/>
         <UnitName Value="tyControls.ColorToolButton"/>
       </Item>
