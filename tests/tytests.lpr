@@ -217,6 +217,7 @@ uses
   test.dialogs.filedialog,
   test.dialogs.msgdefault,
   test.dialogs.filebrowse,
+  test.dialogs.textfile,
   test.previewbox,
   test.imageview,
   test.chart,

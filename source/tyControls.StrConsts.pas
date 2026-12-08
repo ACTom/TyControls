@@ -264,6 +264,16 @@ resourcestring
                        '*.json;*.xml;*.csv;*.log;*.ini)|' +
                        '*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.txt;*.md;*.json;*.xml;*.csv;' +
                        '*.log;*.ini|All Files (*.*)|*.*';
+  // --- Text file dialogs (#443): the encoding drop-down and its default list ---
+  rsFdEncodingLbl    = 'Encoding:';
+  rsFdEncUtf8        = 'UTF-8';
+  rsFdEncUtf8Bom     = 'UTF-8 with BOM';
+  rsFdEncUtf16LE     = 'UTF-16 LE';
+  rsFdEncUtf16BE     = 'UTF-16 BE';
+  rsFdEncAnsi        = 'ANSI (system code page)';
+  // --- Task dialog (#440): the button that shows and hides ExpandedText ---
+  rsTdShowDetails    = 'Show details';
+  rsTdHideDetails    = 'Hide details';
   // --- Preview box ---
   rsPvCannotPreview  = 'Cannot preview this file';
 

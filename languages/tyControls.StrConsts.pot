@@ -516,6 +516,30 @@ msgid ""
 "Do you want to create it?"
 msgstr ""
 
+#: tycontrols.strconsts.rsfdencansi
+msgid "ANSI (system code page)"
+msgstr ""
+
+#: tycontrols.strconsts.rsfdencodinglbl
+msgid "Encoding:"
+msgstr ""
+
+#: tycontrols.strconsts.rsfdencutf16be
+msgid "UTF-16 BE"
+msgstr ""
+
+#: tycontrols.strconsts.rsfdencutf16le
+msgid "UTF-16 LE"
+msgstr ""
+
+#: tycontrols.strconsts.rsfdencutf8
+msgid "UTF-8"
+msgstr ""
+
+#: tycontrols.strconsts.rsfdencutf8bom
+msgid "UTF-8 with BOM"
+msgstr ""
+
 #: tycontrols.strconsts.rsfdfilenamelbl
 msgid "File name:"
 msgstr ""
@@ -1873,6 +1897,14 @@ msgstr ""
 #: tycontrols.strconsts.rssmtypekeytoodeep
 #, object-pascal-format
 msgid "Type key chain too deep (more than %d keys) at \"%s\""
+msgstr ""
+
+#: tycontrols.strconsts.rstdhidedetails
+msgid "Hide details"
+msgstr ""
+
+#: tycontrols.strconsts.rstdshowdetails
+msgid "Show details"
 msgstr ""
 
 #: tycontrols.strconsts.rsterminalmenuclear

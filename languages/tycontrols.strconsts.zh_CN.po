@@ -38,6 +38,30 @@ msgstr ""
 "\"%s\" 不存在。\n"
 "要创建吗？"
 
+#: tycontrols.strconsts.rsfdencansi
+msgid "ANSI (system code page)"
+msgstr "ANSI（系统代码页）"
+
+#: tycontrols.strconsts.rsfdencodinglbl
+msgid "Encoding:"
+msgstr "编码:"
+
+#: tycontrols.strconsts.rsfdencutf16be
+msgid "UTF-16 BE"
+msgstr "UTF-16 BE"
+
+#: tycontrols.strconsts.rsfdencutf16le
+msgid "UTF-16 LE"
+msgstr "UTF-16 LE"
+
+#: tycontrols.strconsts.rsfdencutf8
+msgid "UTF-8"
+msgstr "UTF-8"
+
+#: tycontrols.strconsts.rsfdencutf8bom
+msgid "UTF-8 with BOM"
+msgstr "UTF-8（带 BOM）"
+
 #: tycontrols.strconsts.rsfdnotwritable
 #, object-pascal-format
 msgid "\"%s\" is not writable."
@@ -724,6 +748,14 @@ msgstr "平铺"
 #: tycontrols.strconsts.rspvcannotpreview
 msgid "Cannot preview this file"
 msgstr "无法预览此文件"
+
+#: tycontrols.strconsts.rstdhidedetails
+msgid "Hide details"
+msgstr "隐藏详细信息"
+
+#: tycontrols.strconsts.rstdshowdetails
+msgid "Show details"
+msgstr "显示详细信息"
 
 #: tycontrols.strconsts.rstygraphiccontrolonform
 #, object-pascal-format
