@@ -199,6 +199,10 @@ type
     FMeasured: array of TSize;
     FMeasuredPPI: Integer;
     FMeasuredVer: Cardinal;
+    { #451: the model the sizes were measured with. The widths are cached with the heights now,
+      and two controllers' models can have the same ThemeVersion: a view handed another
+      controller (the host sets it after building the rows) must measure again. }
+    FMeasuredModel: TObject;
     { #451. The column layout, worked out with the row sizes and dropped with them: FColOf[i]
       is row i's column, FColW[c] column c's width (device px: its widest row), FColH[c] its
       height (its rows), FColBar[c] whether a line stands before column c (mbBarBreak). A menu
@@ -1382,6 +1386,7 @@ procedure TTyMenuView.InvalidateMeasure;
 begin
   SetLength(FMeasured, 0);
   SetLength(FColOf, 0);   // #451: the columns go with the sizes
+  FMeasuredModel := nil;
   FMeasuredPPI := 0;   // no live PPI is 0, so the next EnsureMeasured always recomputes
   FMeasuredVer := 0;
 end;
@@ -1476,6 +1481,7 @@ var
   colDef: array of Integer;
 begin
   if (FMeasuredPPI = APPI) and (FMeasuredVer = ActiveController.Model.ThemeVersion)
+     and (FMeasuredModel = ActiveController.Model)
      and (Length(FMeasured) = Length(FRows)) and (Length(FColOf) = Length(FRows)) then Exit;
   SetLength(FMeasured, Length(FRows));
   // Resolved ONCE, not once per row: both walk the style model.
@@ -1540,6 +1546,7 @@ begin
   end;
   FMeasuredPPI := APPI;
   FMeasuredVer := ActiveController.Model.ThemeVersion;
+  FMeasuredModel := ActiveController.Model;
 end;
 
 function TTyMenuView.MeasureHeight(APPI: Integer): Integer;

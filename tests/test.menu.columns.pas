@@ -73,6 +73,7 @@ type
     procedure TestABarBreakDrawsALineAndABreakNone;
     procedure TestTheBreakStreamsAndReadsBack;
     procedure TestTheExMenuAndTheBarDropDownHaveColumnsToo;
+    procedure TestAnotherControllerMeasuresAgain;
   end;
 
   TMenuAutoHotkeys451Test = class(TTestCase)
@@ -612,6 +613,36 @@ begin
   end;
 end;
 
+{ The column widths are cached with the row heights. Two controllers' models can share a
+  ThemeVersion (each counts its own loads); a view handed another one -- the popup host sets it
+  after the rows are built -- must not keep the first one's sizes. Red when the cache is keyed
+  by the version alone. }
+procedure TMenuColumns451Test.TestAnotherControllerMeasuresAgain;
+var
+  a, b: TTyStyleController;
+  wa, wb: Integer;
+begin
+  a := TTyStyleController.Create(nil);
+  b := TTyStyleController.Create(nil);
+  try
+    a.LoadThemeCss('TyMenuItem { padding: 2px 4px; font-size: 12px; }');
+    b.LoadThemeCss('TyMenuItem { padding: 2px 40px; font-size: 12px; }');
+    AssertEquals('setup: one version each', a.Model.ThemeVersion, b.Model.ThemeVersion);
+    Add('A', mbNone);
+    Add('B', mbBreak);
+    FView.Controller := a;
+    FView.SetRows(TyBuildMenuRows(FMenu.Items));
+    wa := FView.MeasureWidth(96);
+    FView.Controller := b;
+    wb := FView.MeasureWidth(96);
+    AssertEquals('two columns, 72 px more padding each', wa + 2 * 72, wb);
+  finally
+    FView.Controller := nil;
+    b.Free;
+    a.Free;
+  end;
+end;
+
 { ---- access keys ---- }
 
 function TMenuAutoHotkeys451Test.Run(const ACaptions: array of string): string;
@@ -662,6 +693,8 @@ end;
 procedure TMenuAutoHotkeys451Test.TestAWrittenAmpersandIsNotAKey;
 begin
   AssertEquals('&Save && Close', Run(['Save && Close']));
+  AssertEquals('a duplicate key goes and the written one stays', '&Save|S&ync && Close',
+    Run(['&Save', '&Sync && Close']));
 end;
 
 { A key that is not 0-9 or A-Z is kept as written and takes nothing from the pool. }
@@ -678,6 +711,8 @@ const
 begin
   AssertEquals(File_ + '(&Z)|' + Edit_ + '(&Y)|&Open', Run([File_, Edit_, 'Open']));
   AssertEquals('before the dots', File_ + '(&Z)...', Run([File_ + '...']));
+  AssertEquals('a duplicate "(&F)" goes whole', File_ + '(&F)|' + Edit_ + '(&Z)',
+    Run([File_ + '(&F)', Edit_ + '(&F)']));
 end;
 
 procedure TMenuAutoHotkeys451Test.TestACjkCaptionWithLatinUsesItsOwnLetter;

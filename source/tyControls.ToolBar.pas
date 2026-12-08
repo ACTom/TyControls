@@ -4,7 +4,6 @@ interface
 uses
   Classes, SysUtils, Types, Controls, Graphics, LCLType, ImgList,
   LCLIntf,                      // IntersectClipRect — the per-button owner-draw clip
-  BGRABitmap, BGRABitmapTypes,  // #449: the indeterminate fade works on the painter's layer
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Button,
   tyControls.GlyphButtons, tyControls.ImageCollection,
   tyControls.DropButtons,       // TyDropArrowHit — ONE arrow-zone hit rule for the whole library
@@ -1086,6 +1085,7 @@ procedure TyDrawToolSeparatorInk(P: TTyPainter; AWidth, AHeight: Integer;
 implementation
 
 uses
+  BGRABitmap, BGRABitmapTypes,  // #449: the indeterminate fade works on the painter's layer
   tyControls.ImageDraw;   // name <-> index on any list, the wrong-class guard (#308)
 
 { The break-free entry point is a pure DELEGATION, not a second copy of the loop: there is one
