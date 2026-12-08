@@ -155,11 +155,24 @@ end;
 procedure TDBGridAutoSizeTest.TestACheckBoxColumnFitsItsTitle;
 var
   c: Integer;
+  col: TTyDBGridColumn;
 begin
   FGrid.Options := FGrid.Options + [dgAutoSizeColumns];
   FGrid.DataSource := FRows.Src;
   c := ColOf('Flag');
   AssertEquals('the title''s width', FGrid.TitleFitOf(c), WidthOf('Flag'));
+  { A text field shown as a check box (its words 'Row 01' / ''): the box is drawn, not the
+    words, so the words do not widen it. }
+  FGrid.Options := FGrid.Options - [dgAutoSizeColumns];
+  FGrid.DataSource := nil;
+  col := FGrid.Columns.Add;
+  col.FieldName := 'Name';
+  col.Text := 'N';
+  col.EditorKind := gekCheckBox;
+  col.ValueChecked := FixRowName(1);
+  FGrid.DataSource := FRows.Src;
+  FGrid.AutoFitColumn(0);
+  AssertEquals('a check box of words: the title''s width', FGrid.TitleFitOf(0), col.Width);
 end;
 
 { The fitted width is the column's default: a design column does not write it to the form
@@ -174,6 +187,12 @@ begin
   FGrid.DataSource := FRows.Src;
   AssertEquals('fitted', FGrid.FitOf(0), col.Width);
   AssertFalse('not stored', IsStoredProp(col, 'Width'));
+  { Turned on with the dataset open: the fit is the last thing the layout does. }
+  FGrid.Options := FGrid.Options - [dgAutoSizeColumns];
+  AssertFalse('setup: back to the field''s width, not stored', IsStoredProp(col, 'Width'));
+  FGrid.Options := FGrid.Options + [dgAutoSizeColumns];
+  AssertEquals('fitted again', FGrid.FitOf(0), col.Width);
+  AssertFalse('and not stored either', IsStoredProp(col, 'Width'));
 end;
 
 { A post re-lays the columns (DataSetChanged); the fitted width stays. Mutation:
