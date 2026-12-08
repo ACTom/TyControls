@@ -1,0 +1,201 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Project-Id-Version: tycontrols 4.0\n"
+"Language-Team: \n"
+"Last-Translator: \n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: tycontrols.print.strconsts.rsprncollate
+msgid "Collate"
+msgstr "逐份打印"
+
+#: tycontrols.print.strconsts.rsprncopiessection
+msgid "Copies"
+msgstr "份数"
+
+#: tycontrols.print.strconsts.rsprnfilename
+msgid "File name:"
+msgstr "文件名："
+
+#: tycontrols.print.strconsts.rsprnfiletitle
+msgid "Print to File"
+msgstr "打印到文件"
+
+#: tycontrols.print.strconsts.rsprnlandscape
+msgid "Landscape"
+msgstr "横向"
+
+#: tycontrols.print.strconsts.rsprnmarginbottom
+msgid "Bottom:"
+msgstr "下："
+
+#: tycontrols.print.strconsts.rsprnmarginleft
+msgid "Left:"
+msgstr "左："
+
+#: tycontrols.print.strconsts.rsprnmarginright
+msgid "Right:"
+msgstr "右："
+
+#: tycontrols.print.strconsts.rsprnmarginsinsection
+msgid "Margins (inches)"
+msgstr "页边距（英寸）"
+
+#: tycontrols.print.strconsts.rsprnmarginsmmsection
+msgid "Margins (millimeters)"
+msgstr "页边距（毫米）"
+
+#: tycontrols.print.strconsts.rsprnmargintop
+msgid "Top:"
+msgstr "上："
+
+#: tycontrols.print.strconsts.rsprnname
+msgid "Name:"
+msgstr "名称："
+
+#: tycontrols.print.strconsts.rsprnnoprinter
+msgid "No printer is installed."
+msgstr "没有安装打印机。"
+
+#: tycontrols.print.strconsts.rsprnnumcopies
+msgid "Number of copies:"
+msgstr "份数："
+
+#: tycontrols.print.strconsts.rsprnorientationsection
+msgid "Orientation"
+msgstr "方向"
+
+#: tycontrols.print.strconsts.rsprnpagerangesection
+msgid "Page range"
+msgstr "页面范围"
+
+#: tycontrols.print.strconsts.rsprnpagesetuptitle
+msgid "Page Setup"
+msgstr "页面设置"
+
+#: tycontrols.print.strconsts.rsprnpagesizefmt
+#, object-pascal-format
+msgid "%s x %s %s"
+msgstr "%s × %s %s"
+
+#: tycontrols.print.strconsts.rsprnpapersection
+msgid "Paper"
+msgstr "纸张"
+
+#: tycontrols.print.strconsts.rsprnpapersize
+msgid "Size:"
+msgstr "大小："
+
+#: tycontrols.print.strconsts.rsprnpapersource
+msgid "Source:"
+msgstr "来源："
+
+#: tycontrols.print.strconsts.rsprnportrait
+msgid "Portrait"
+msgstr "纵向"
+
+#: tycontrols.print.strconsts.rsprnpreviewsection
+msgid "Preview"
+msgstr "预览"
+
+#: tycontrols.print.strconsts.rsprnprintbutton
+msgctxt "tycontrols.print.strconsts.rsprnprintbutton"
+msgid "Print"
+msgstr "打印"
+
+#: tycontrols.print.strconsts.rsprnprinterbutton
+msgid "Printer..."
+msgstr "打印机..."
+
+#: tycontrols.print.strconsts.rsprnprintersection
+msgid "Printer"
+msgstr "打印机"
+
+#: tycontrols.print.strconsts.rsprnprintersetuptitle
+msgid "Printer Setup"
+msgstr "打印机设置"
+
+#: tycontrols.print.strconsts.rsprnprinttitle
+msgctxt "tycontrols.print.strconsts.rsprnprinttitle"
+msgid "Print"
+msgstr "打印"
+
+#: tycontrols.print.strconsts.rsprnprinttofile
+msgid "Print to file"
+msgstr "打印到文件"
+
+#: tycontrols.print.strconsts.rsprnproperties
+msgid "Properties..."
+msgstr "属性..."
+
+#: tycontrols.print.strconsts.rsprnrangeall
+msgid "All"
+msgstr "全部"
+
+#: tycontrols.print.strconsts.rsprnrangecurrent
+msgid "Current page"
+msgstr "当前页"
+
+#: tycontrols.print.strconsts.rsprnrangefrom
+msgid "from:"
+msgstr "从："
+
+#: tycontrols.print.strconsts.rsprnrangepages
+msgid "Pages"
+msgstr "页码"
+
+#: tycontrols.print.strconsts.rsprnrangeselection
+msgid "Selection"
+msgstr "所选内容"
+
+#: tycontrols.print.strconsts.rsprnrangeto
+msgid "to:"
+msgstr "到："
+
+#: tycontrols.print.strconsts.rsprnstateprinting
+msgid "Printing"
+msgstr "正在打印"
+
+#: tycontrols.print.strconsts.rsprnstateready
+msgid "Ready"
+msgstr "就绪"
+
+#: tycontrols.print.strconsts.rsprnstaterejecting
+msgid "Not accepting jobs"
+msgstr "不接受打印任务"
+
+#: tycontrols.print.strconsts.rsprnstatestopped
+msgid "Stopped"
+msgstr "已暂停"
+
+#: tycontrols.print.strconsts.rsprnstateunknown
+msgid "Unknown"
+msgstr "未知"
+
+#: tycontrols.print.strconsts.rsprnstatus
+msgid "Status:"
+msgstr "状态："
+
+#: tycontrols.print.strconsts.rsprntype
+msgid "Type:"
+msgstr "类型："
+
+#: tycontrols.print.strconsts.rsprntypelocal
+msgid "Local printer"
+msgstr "本地打印机"
+
+#: tycontrols.print.strconsts.rsprntypenetwork
+msgid "Network printer"
+msgstr "网络打印机"
+
+#: tycontrols.print.strconsts.rsprnunitin
+msgid "in"
+msgstr "英寸"
+
+#: tycontrols.print.strconsts.rsprnunitmm
+msgid "mm"
+msgstr "毫米"
