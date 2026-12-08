@@ -34,6 +34,8 @@ uses tyControls.TyLabel;
 | `AutoSize` | `Boolean`（继承重 published） | — | **（API parity 新增 published）** 由父类继承；**在 `Caption` 变更、以及 `WordWrap` 开启时宽度变更时重新触发**度量与 `AdjustSize`。 |
 | `Transparent` | `Boolean` | `True` | **（API parity 新增）** 为 `True`（默认）时**不**填充背景，透出父 / 窗体背景（`opacity` 仍被尊重）；为 `False` 时不透明，盖住它下面的东西：先铺父控件的背景（图片 / 玻璃主题下是对应的那一片），主题给了 `background` 再画在上面，与 LCL `TLabel` 的不透明行为一致。自带主题都不给 `TyLabel` 背景，所以它看上去和父控件一样——区别在它压在别的控件上时。 |
 | `FocusControl` | `TWinControl` | `nil` | **（API parity 新增）** 点击标签时将焦点设到该控件（若非空且可聚焦）；setter 安装 free notification，目标被销毁时自动清空引用。 |
+| `EllipsisPosition` | `TTyEllipsisPosition` | `tepNone` | 文字放不下时怎么办（#423，对应 VCL 的 `EllipsisPosition`，LCL 的 `TLabel` 没有）。`tepNone`：在边上截断，标签一直是这样；`tepEndEllipsis`：截掉末尾，换成 `...`；`tepWordEllipsis`：在词的边界截断再加 `...`，中文按字断开，第一个词就放不下时按字截；`tepPathEllipsis`：保留最后一段路径，截掉中间（`C:\Program...\file.txt`），没有 `\` 或 `/` 时截掉正中间。开了 `WordWrap`（或文字里有换行）时，放不下的行不画，最后一行末尾加 `...`。只影响画法，`AutoSize` 和最小高度仍按完整文字算。 |
+| `ShowAccelChar` | `Boolean` | `True` | 为 `True` 时 `&` 标出下一个字作为 Alt 快捷键（按下后焦点到 `FocusControl`），`&` 本身不画；为 `False` 时每个字都照原样画出来，适合文字里本来就有 `&` 的情况（`AT&T`、`保存 & 关闭`、来自数据的文字），标签也不再响应 Alt 键。`TTyDBText` 同样有这两个属性。 |
 | `Enabled` | `Boolean` | `True` | 为 `False` 时触发 `:disabled` 主题状态（通常降低不透明度） |
 | `Font` | `TFont` | 系统默认 | 传递 PPI 给渲染器；字体族与大小优先由主题控制 |
 | `Align` | `TAlign` | `alNone` | 父容器内的停靠方式 |

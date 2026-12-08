@@ -4084,6 +4084,8 @@ type
     property WordWrap;
     property Transparent;
     property FocusControl;
+    property EllipsisPosition;
+    property ShowAccelChar;
     property DataField;
     property DataSource;
   end;
@@ -6561,6 +6563,8 @@ type
     property WordWrap;
     property Transparent;
     property FocusControl;
+    property EllipsisPosition;
+    property ShowAccelChar;
   end;
 
   TGenLabeledEdit = class(TTyCustomLabeledEdit)

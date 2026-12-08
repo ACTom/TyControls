@@ -6,6 +6,25 @@ uses
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller,
   tyControls.Accel;
 type
+  { #423: where a label puts '...' when its text does not fit -- VCL's TEllipsisPosition
+    (Vcl.StdCtrls; LCL's TLabel has none, it only skips the VCL property when reading a form).
+    Own identifiers, as the track bar's enums have, so a unit that also uses VCL-ported code has
+    no clash.
+      tepNone          the text is clipped at the label's edge (what a label always did);
+      tepEndEllipsis   the end goes: 'This caption is too l...';
+      tepWordEllipsis  the end goes at a word boundary: 'This caption is...' (between two CJK
+                       characters too, since CJK text has no spaces); a first word too long for
+                       the label is cut like tepEndEllipsis;
+      tepPathEllipsis  the middle goes and the last path segment stays:
+                       'C:\Program...\file.txt'; text without '\' or '/' loses its middle.
+    With WordWrap (or line breaks in the caption), the lines that do not fit below the label's
+    bottom are dropped and the last line shown ends in '...' -- cut at a word boundary for
+    tepWordEllipsis, at a character otherwise. }
+  TTyEllipsisPosition = (tepNone, tepPathEllipsis, tepEndEllipsis, tepWordEllipsis);
+  { The width of AText in pixels, as the caller draws it -- the measuring half of
+    TyFitEllipsis, so the fitting can be tested with any font, or none. }
+  TTyTextWidthFunc = function(const AText: string): Integer of object;
+
   TTyCustomLabel = class(TTyGraphicControl)
   private
     FAlignment: TAlignment;
@@ -13,12 +32,22 @@ type
     FWordWrap: Boolean;
     FTransparent: Boolean;
     FFocusControl: TWinControl;
+    FEllipsisPosition: TTyEllipsisPosition;
+    FShowAccelChar: Boolean;
     FRefitting: Boolean;   // guards the size-floor refresh in Invalidate against re-entry
     procedure SetAlignment(AValue: TAlignment);
     procedure SetLayout(AValue: TTextLayout);
     procedure SetWordWrap(AValue: Boolean);
     procedure SetTransparent(AValue: Boolean);
     procedure SetFocusControl(AValue: TWinControl);
+    procedure SetEllipsisPosition(AValue: TTyEllipsisPosition);
+    procedure SetShowAccelChar(AValue: Boolean);
+    { The lines of ADispCap that RenderTo draws when EllipsisPosition is not tepNone: wrapped
+      (WordWrap) or split at the author's breaks, cut to the lines that fit AContentH, each
+      fitted to AContentW. The single-line case does not come here (see RenderTo). }
+    procedure RenderEllipsised(APainter: TTyPainter; const AContentRect: TRect;
+      const AStyle: TTyStyleSet; AFontSize, APPI: Integer; const ADispCap: string;
+      AMnemonicPos: Integer);
     { Resolve the effective font size. TTyGraphicControl has no ResolveFontSize, so this
       thin method delegates to the shared TyResolveFontSize (theme font-size → explicit
       control font → theme --font-size-base var → inherited/default). }
@@ -29,6 +58,10 @@ type
       ACanvas: TCanvas; ALines: TStrings);
   protected
     function GetStyleTypeKey: string; override;
+    { The string this label DRAWS and the 1-based index of its mnemonic (0 = none): the one
+      place ShowAccelChar is honoured, so measuring and painting agree on whether '&' is a
+      marker or a character (as TTyButton.ResolveCaptionText). }
+    procedure ResolveCaptionText(out AText: string; out AMnemonicPos: Integer);
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure Paint; override;
     procedure Click; override;
@@ -96,6 +129,16 @@ type
     property WordWrap: Boolean read FWordWrap write SetWordWrap default False;
     property Transparent: Boolean read FTransparent write SetTransparent default True;
     property FocusControl: TWinControl read FFocusControl write SetFocusControl;
+    { #423: what happens to text that does not fit -- see TTyEllipsisPosition. VCL's name and
+      values; tepNone (the default) clips it, as the label always did. Only the drawing
+      changes: AutoSize and the size floor still measure the whole text. }
+    property EllipsisPosition: TTyEllipsisPosition read FEllipsisPosition
+      write SetEllipsisPosition default tepNone;
+    { #423: on by default -- '&' marks the next character as the Alt accelerator (which
+      focuses FocusControl) and is not drawn. Turn it off for text that contains a real
+      ampersand ('AT&T', 'Save & Close', anything from data): every character is drawn and
+      the label answers no Alt key. LCL: TCustomLabel.ShowAccelChar. }
+    property ShowAccelChar: Boolean read FShowAccelChar write SetShowAccelChar default True;
   end;
 
   { TTyLabel publishes TTyCustomLabel's properties; everything lives in TTyCustomLabel. }
@@ -148,9 +191,229 @@ type
     property WordWrap;
     property Transparent;
     property FocusControl;
+    property EllipsisPosition;
+    property ShowAccelChar;
   end;
 
+{ #423. AText fitted into AMaxWidthPx by AMode (see TTyEllipsisPosition), AWidthOf measuring.
+  Text that fits comes back unchanged -- unless AForce, which says more text follows (a line
+  below was dropped), and the result then always ends in '...'. Cuts by codepoint, never inside
+  a UTF-8 sequence. A lone codepoint that does not fit is returned as it is (as the painter's
+  own end ellipsis does): three dots in its place would say less. AForce with tepPathEllipsis
+  cuts like tepEndEllipsis -- the end of a wrapped block is not a path. tepNone returns AText. }
+function TyFitEllipsis(const AText: string; AMaxWidthPx: Integer; AMode: TTyEllipsisPosition;
+  AForce: Boolean; AWidthOf: TTyTextWidthFunc): string;
+
 implementation
+
+uses
+  LazUTF8;
+
+const
+  TyEllipsisMark = '...';
+
+function FitEndEllipsis(const S: string; AMax: Integer; AForce: Boolean;
+  AWidthOf: TTyTextWidthFunc): string;
+var
+  n, lo, hi, mid, best: Integer;
+begin
+  if not AForce then
+  begin
+    if AWidthOf(S) <= AMax then Exit(S);
+    if UTF8Length(S) <= 1 then Exit(S);
+  end
+  else if AWidthOf(S + TyEllipsisMark) <= AMax then
+    Exit(S + TyEllipsisMark);
+  { The longest prefix that fits with the mark; the whole of S already failed. }
+  n := UTF8Length(S);
+  lo := 0;
+  hi := n - 1;
+  best := 0;
+  while lo <= hi do
+  begin
+    mid := (lo + hi) div 2;
+    if AWidthOf(UTF8Copy(S, 1, mid) + TyEllipsisMark) <= AMax then
+    begin
+      best := mid;
+      lo := mid + 1;
+    end
+    else
+      hi := mid - 1;
+  end;
+  Result := UTF8Copy(S, 1, best) + TyEllipsisMark;
+end;
+
+function IsSpaceCp(c: Cardinal): Boolean;
+begin
+  Result := (c = 32) or (c = 9) or (c = $3000);
+end;
+
+function FitWordEllipsis(const S: string; AMax: Integer; AForce: Boolean;
+  AWidthOf: TTyTextWidthFunc): string;
+var
+  ends: array of Integer;   // byte lengths of the prefixes that end at a word boundary
+  p, n, cl, cnt, lo, hi, mid, best: Integer;
+  cp, prev: Cardinal;
+  head: string;
+begin
+  if not AForce then
+  begin
+    if AWidthOf(S) <= AMax then Exit(S);
+  end
+  else if AWidthOf(TrimRight(S) + TyEllipsisMark) <= AMax then
+    Exit(TrimRight(S) + TyEllipsisMark);
+  { The boundaries: before a space, and between two codepoints of which one is CJK where the
+    line-breaking rules allow a break (TyKinsokuAllowsBreak -- a closing mark stays with the
+    character before it). }
+  SetLength(ends, 0);
+  cnt := 0;
+  n := Length(S);
+  p := 1;
+  prev := 0;
+  while p <= n do
+  begin
+    cl := UTF8CodepointSize(@S[p]);
+    if cl < 1 then cl := 1;
+    cp := UTF8CodepointToUnicode(@S[p], cl);
+    if (p > 1) and not IsSpaceCp(prev) and
+       (IsSpaceCp(cp) or
+        ((TyIsCJKCodepoint(prev) or TyIsCJKCodepoint(cp)) and TyKinsokuAllowsBreak(prev, cp))) then
+    begin
+      if cnt > High(ends) then SetLength(ends, cnt * 2 + 4);
+      ends[cnt] := p - 1;
+      Inc(cnt);
+    end;
+    prev := cp;
+    Inc(p, cl);
+  end;
+  { The longest such prefix that fits with the mark. }
+  lo := 0;
+  hi := cnt - 1;
+  best := -1;
+  while lo <= hi do
+  begin
+    mid := (lo + hi) div 2;
+    head := TrimRight(Copy(S, 1, ends[mid]));
+    if (head <> '') and (AWidthOf(head + TyEllipsisMark) <= AMax) then
+    begin
+      best := mid;
+      lo := mid + 1;
+    end
+    else
+      hi := mid - 1;
+  end;
+  if best >= 0 then
+    Result := TrimRight(Copy(S, 1, ends[best])) + TyEllipsisMark
+  else
+    { Not even the first word fits: it is cut, as DT_WORD_ELLIPSIS cuts it. }
+    Result := FitEndEllipsis(S, AMax, AForce, AWidthOf);
+end;
+
+function FitPathEllipsis(const S: string; AMax: Integer; AWidthOf: TTyTextWidthFunc): string;
+var
+  i, p, n, lo, hi, mid, best: Integer;
+  head, tail: string;
+begin
+  if AWidthOf(S) <= AMax then Exit(S);
+  n := UTF8Length(S);
+  if n <= 1 then Exit(S);
+  p := 0;
+  for i := Length(S) downto 1 do
+    if (S[i] = '\') or (S[i] = '/') then
+    begin
+      p := i;
+      Break;
+    end;
+  if p > 0 then
+  begin
+    { 'C:\Program...\file.txt': as much of the head as fits before the last segment. }
+    head := Copy(S, 1, p - 1);
+    tail := Copy(S, p, MaxInt);
+    lo := 0;
+    hi := UTF8Length(head) - 1;
+    best := -1;
+    while lo <= hi do
+    begin
+      mid := (lo + hi) div 2;
+      if AWidthOf(UTF8Copy(head, 1, mid) + TyEllipsisMark + tail) <= AMax then
+      begin
+        best := mid;
+        lo := mid + 1;
+      end
+      else
+        hi := mid - 1;
+    end;
+    if best >= 0 then
+      Exit(UTF8Copy(head, 1, best) + TyEllipsisMark + tail);
+    { Not even '...\file.txt' fits: the end of the name stays (the extension is what tells
+      files apart), its start goes. }
+    n := UTF8Length(tail);
+    lo := 1;
+    hi := n - 1;
+    best := 0;
+    while lo <= hi do
+    begin
+      mid := (lo + hi) div 2;
+      if AWidthOf(TyEllipsisMark + UTF8Copy(tail, n - mid + 1, mid)) <= AMax then
+      begin
+        best := mid;
+        lo := mid + 1;
+      end
+      else
+        hi := mid - 1;
+    end;
+    Exit(TyEllipsisMark + UTF8Copy(tail, n - best + 1, best));
+  end;
+  { No path: the middle goes, the two ends share what fits (the head gets the odd one). }
+  lo := 0;
+  hi := n - 1;
+  best := 0;
+  while lo <= hi do
+  begin
+    mid := (lo + hi) div 2;
+    if AWidthOf(UTF8Copy(S, 1, (mid + 1) div 2) + TyEllipsisMark +
+                UTF8Copy(S, n - (mid div 2) + 1, mid div 2)) <= AMax then
+    begin
+      best := mid;
+      lo := mid + 1;
+    end
+    else
+      hi := mid - 1;
+  end;
+  Result := UTF8Copy(S, 1, (best + 1) div 2) + TyEllipsisMark +
+            UTF8Copy(S, n - (best div 2) + 1, best div 2);
+end;
+
+function TyFitEllipsis(const AText: string; AMaxWidthPx: Integer; AMode: TTyEllipsisPosition;
+  AForce: Boolean; AWidthOf: TTyTextWidthFunc): string;
+begin
+  Result := AText;
+  if (AMode = tepNone) or not Assigned(AWidthOf) then Exit;
+  case AMode of
+    tepWordEllipsis: Result := FitWordEllipsis(AText, AMaxWidthPx, AForce, AWidthOf);
+    tepPathEllipsis:
+      if AForce then
+        Result := FitEndEllipsis(AText, AMaxWidthPx, True, AWidthOf)
+      else
+        Result := FitPathEllipsis(AText, AMaxWidthPx, AWidthOf);
+  else
+    Result := FitEndEllipsis(AText, AMaxWidthPx, AForce, AWidthOf);
+  end;
+end;
+
+type
+  { The painter's own measure (the width DrawText draws at), handed to TyFitEllipsis. }
+  TTyLabelTextWidth = class
+    Painter: TTyPainter;
+    FontName: string;
+    FontSize, Weight: Integer;
+    function WidthOf(const AText: string): Integer;
+  end;
+
+function TTyLabelTextWidth.WidthOf(const AText: string): Integer;
+begin
+  Result := Painter.MeasureText(AText, FontName, FontSize, Weight).cx;
+end;
 
 constructor TTyCustomLabel.Create(AOwner: TComponent);
 begin
@@ -160,6 +423,8 @@ begin
   FLayout := tlCenter;
   FWordWrap := False;
   FTransparent := True;
+  FEllipsisPosition := tepNone;
+  FShowAccelChar := True;
   { Assistive technology has no native peer to fall back on for a self-drawn control, so
     without this a caption reads as an unidentified custom control -- and a label whose whole
     job is to name the control beside it is the worst one to lose. LCL assigns the role in the
@@ -176,9 +441,10 @@ end;
 function TTyCustomLabel.DialogChar(var Message: TLMKey): Boolean;
 begin
   { #142: the key focuses FocusControl, as LCL's label does -- it went through Click, which
-    fired the label's own OnClick too. }
-  if (FFocusControl <> nil) and TyShownInForm(Self) and TyIsAccelKey(Message, Caption)
-     and FFocusControl.CanFocus then
+    fired the label's own OnClick too. #423: with ShowAccelChar off there is no accelerator --
+    the '&' is a drawn character -- so no key is answered. }
+  if FShowAccelChar and (FFocusControl <> nil) and TyShownInForm(Self)
+     and TyIsAccelKey(Message, Caption) and FFocusControl.CanFocus then
   begin
     FFocusControl.SetFocus;
     Exit(True);
@@ -235,6 +501,39 @@ begin
   Invalidate;
 end;
 
+procedure TTyCustomLabel.SetEllipsisPosition(AValue: TTyEllipsisPosition);
+begin
+  if FEllipsisPosition = AValue then Exit;
+  FEllipsisPosition := AValue;
+  Invalidate;   // only the drawing changes; nothing is measured differently
+end;
+
+procedure TTyCustomLabel.SetShowAccelChar(AValue: Boolean);
+begin
+  if FShowAccelChar = AValue then Exit;
+  FShowAccelChar := AValue;
+  { The drawn string changed ('AT&T' is a character wider than 'ATT'), so the floor and an
+    AutoSize label have to be measured again, as after a new caption. }
+  UpdateSizeConstraints;
+  if AutoSize then
+  begin
+    InvalidatePreferredSize;
+    AdjustSize;
+  end;
+  Invalidate;
+end;
+
+procedure TTyCustomLabel.ResolveCaptionText(out AText: string; out AMnemonicPos: Integer);
+begin
+  if FShowAccelChar then
+    TyParseMnemonic(Caption, AText, AMnemonicPos)
+  else
+  begin
+    AText := Caption;
+    AMnemonicPos := 0;   // TyParseMnemonic's own "none", so DrawText's gate sees the same
+  end;
+end;
+
 procedure TTyCustomLabel.SetFocusControl(AValue: TWinControl);
 begin
   if FFocusControl = AValue then Exit;
@@ -289,8 +588,10 @@ begin
   end;
   { HEIGHT ONLY, for a label, in both branches. Clipping a caption vertically is never
     something anyone asked for -- that is the bug this floor exists to stop. Being NARROWER
-    than the text is different: a label ellipsises, and a status strip or a fixed column that
-    deliberately shows 'Some very long value...' is an ordinary layout, not a mistake. A width
+    than the text is different: a status strip or a fixed column that deliberately shows less
+    than the whole value is an ordinary layout, not a mistake -- clipped at the edge by
+    default, or 'Some very long value...' with EllipsisPosition (#423; before it this comment
+    said the label ellipsised, and it never did: run, it clipped). A width
     floor would silently overrule the Width its host set, which is exactly what it did: the
     label test set Width := 60 and got the whole caption's width back.
     Buttons are the opposite case and DO floor their width -- there the caption is the
@@ -363,7 +664,7 @@ var
   disp: string;
 begin
   S := CurrentStyle;
-  TyParseMnemonic(Caption, disp, mpos);
+  ResolveCaptionText(disp, mpos);
   if FWordWrap then
     wrapW := AAvailWidthPx    // <=0 there already meant "unconstrained", and still does
   else
@@ -372,8 +673,9 @@ begin
     wrapW, TyLineHeight(ActiveController), AWidthPx, AHeightPx);
   { ...and, unwrapped, the renderer too, keeping the larger. The caption is drawn through the
     painter, whose own advance widths decide where its ink ends; TyMeasureTextBlock measures on
-    an LCL canvas, and the two round differently. A label never ellipsises, so a canvas width
-    that came out short did not show as "...": the label's edge cut the last letter off. The
+    an LCL canvas, and the two round differently. A label clips by default (EllipsisPosition =
+    tepNone), so a canvas width that came out short did not show as "...": the label's edge
+    cut the last letter off -- and with an ellipsis on it would show as one. The
     same remedy as TTyButton.MeasureCaption, per line like it. A wrapping label is left alone:
     its width is the width it was given, not the text's. }
   if not FWordWrap then
@@ -417,6 +719,73 @@ begin
   if PreferredHeight < 1 then PreferredHeight := 1;
 end;
 
+procedure TTyCustomLabel.RenderEllipsised(APainter: TTyPainter; const AContentRect: TRect;
+  const AStyle: TTyStyleSet; AFontSize, APPI: Integer; const ADispCap: string;
+  AMnemonicPos: Integer);
+var
+  Meas: TBitmap;
+  Lines: TStringList;
+  Fit: TTyLabelTextWidth;
+  LineRect: TRect;
+  lineH, contentW, contentH, shown, i, blockH, yOff, accLine, accPos, ap: Integer;
+  s: string;
+begin
+  Meas := TBitmap.Create;
+  Lines := TStringList.Create;
+  Fit := TTyLabelTextWidth.Create;
+  try
+    Meas.SetSize(1, 1);
+    TyConfigureMeasureFont(Meas.Canvas, AStyle.FontName, AFontSize, AStyle.FontWeight, APPI);
+    { The line box the WordWrap path draws with (the theme's --line-height, else the font's). }
+    lineH := TyLineHeight(ActiveController);
+    if lineH > 0 then
+      lineH := MulDiv(lineH, APPI, 96)
+    else
+      lineH := TyNaturalLineHeight(Meas.Canvas);
+    contentW := AContentRect.Right - AContentRect.Left;
+    contentH := AContentRect.Bottom - AContentRect.Top;
+    if FWordWrap then
+      WrapText(ADispCap, contentW, Meas.Canvas, Lines)
+    else
+      TySplitTextLines(ADispCap, Lines);
+    TyAccelPosInLines(ADispCap, AMnemonicPos, Lines, accLine, accPos);
+    { The lines that fit, and never none: a label shorter than one line still shows the first
+      (cut at the bottom, as without the option). }
+    shown := Lines.Count;
+    if (lineH > 0) and (shown * lineH > contentH) then
+    begin
+      shown := contentH div lineH;
+      if shown < 1 then shown := 1;
+    end;
+    blockH := shown * lineH;
+    case FLayout of
+      tlCenter: yOff := Max(0, (contentH - blockH) div 2);
+      tlBottom: yOff := Max(0, contentH - blockH);
+    else
+      yOff := 0;
+    end;
+    Fit.Painter := APainter;
+    Fit.FontName := AStyle.FontName;
+    Fit.FontSize := AFontSize;
+    Fit.Weight := AStyle.FontWeight;
+    for i := 0 to shown - 1 do
+    begin
+      { The last line shown, with lines dropped below it, always ends in '...'. }
+      s := TyFitEllipsis(Lines[i], contentW, FEllipsisPosition,
+        (i = shown - 1) and (shown < Lines.Count), @Fit.WidthOf);
+      if (i = accLine) and (s = Lines[i]) then ap := TyAccelGatePos(accPos) else ap := 0;
+      LineRect := Rect(AContentRect.Left, AContentRect.Top + yOff + i * lineH,
+        AContentRect.Right, AContentRect.Top + yOff + (i + 1) * lineH);
+      APainter.DrawText(LineRect, s, AStyle.FontName, AFontSize, AStyle.FontWeight,
+        AStyle.TextColor, FAlignment, tlCenter, False, ap);
+    end;
+  finally
+    Fit.Free;
+    Lines.Free;
+    Meas.Free;
+  end;
+end;
+
 procedure TTyCustomLabel.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
 var
   P: TTyPainter;
@@ -426,7 +795,8 @@ var
   Lines: TStringList;
   lineH, i, availW, fontSize, contentH, blockH, yOff, mp: Integer;
   accLine, accPos, ap: Integer;
-  dispCap: string;
+  dispCap, fitted: string;
+  Fit: TTyLabelTextWidth;
 begin
   P := TTyPainter.Create;
   try
@@ -439,7 +809,7 @@ begin
     P.BeginPaint(ACanvas, ARect, APPI, IsRightToLeft);
     S := CurrentStyle;
     fontSize := ResolveFontSize(S);
-    TyParseMnemonic(Caption, dispCap, mp);
+    ResolveCaptionText(dispCap, mp);
     ContentRect := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
     // When opaque, paint the style background (DrawFrame fill). When transparent
     // (default), skip the fill so no background paints regardless of theme — but
@@ -457,7 +827,35 @@ begin
       ContentRect.Bottom - P.Scale(S.Padding.Bottom)
     );
 
-    if FWordWrap then
+    if (FEllipsisPosition <> tepNone) and (FWordWrap or (Pos(#10, dispCap) + Pos(#13, dispCap) > 0)) then
+      { #423: a block of lines with an ellipsis -- see RenderEllipsised. Below, the two
+        tepNone paths are untouched, so a label without the option draws what it drew. }
+      RenderEllipsised(P, ContentRect, S, fontSize, APPI, dispCap, mp)
+    else if FEllipsisPosition = tepEndEllipsis then
+      { One line, the end cut: the painter's own end ellipsis, which measures at the raster's
+        PPI and so fits to the pixel at any scale. It drops the underline of a cut caption. }
+      P.DrawText(ContentRect, dispCap, S.FontName, fontSize, S.FontWeight,
+        S.TextColor, FAlignment, FLayout, True, TyAccelGatePos(mp))
+    else if FEllipsisPosition <> tepNone then
+    begin
+      { One line, a word or a path cut: fitted with the painter's measure, the underline kept
+        only when nothing was cut (it would land on a moved glyph). }
+      Fit := TTyLabelTextWidth.Create;
+      try
+        Fit.Painter := P;
+        Fit.FontName := S.FontName;
+        Fit.FontSize := fontSize;
+        Fit.Weight := S.FontWeight;
+        fitted := TyFitEllipsis(dispCap, ContentRect.Right - ContentRect.Left,
+          FEllipsisPosition, False, @Fit.WidthOf);
+      finally
+        Fit.Free;
+      end;
+      if fitted = dispCap then ap := TyAccelGatePos(mp) else ap := 0;
+      P.DrawText(ContentRect, fitted, S.FontName, fontSize, S.FontWeight,
+        S.TextColor, FAlignment, FLayout, False, ap);
+    end
+    else if FWordWrap then
     begin
       Meas := TBitmap.Create;
       Lines := TStringList.Create;
