@@ -87,6 +87,7 @@ type
     procedure CheckedReportsEveryChangeOnce;
     procedure ACheckedBoxPaintsTheActiveToken;
     procedure AMirroredBoxIsOnTheRightAndAnswersThere;
+    procedure APressOnTheBoxNeverDrags;
   end;
 
   THeaderDragTest = class(THeaderFixture)
@@ -1022,6 +1023,31 @@ begin
   FHdr.Down(286, 13);
   FHdr.Up(286, 13);
   AssertFalse('and a click there toggles it', FHdr.SectionChecked[0]);
+  FHdr.Down(215, 13);
+  FHdr.Up(215, 13);
+  AssertFalse('the cell''s left end is body, not box', FHdr.SectionChecked[0]);
+  AssertTrue('a sort click', FHdr.Sort[0] = hsdAscending);
+end;
+
+procedure THeaderCheckBoxTest.APressOnTheBoxNeverDrags;
+var
+  probe: TProbe;
+begin
+  probe := TProbe.Create;
+  try
+    FHdr.SectionText[1] := 'B';
+    FHdr.OnSectionDrag := @probe.Drag;
+    FHdr.DragReorder := True;
+    FHdr.CheckBoxes := True;
+    FHdr.SectionCheckBox[1] := True;
+    FHdr.Down(114, 13);
+    FHdr.Move(250, 13);
+    FHdr.Up(250, 13);
+    AssertEquals('no drag from a box', 0, probe.Drags);
+    AssertEquals('nothing moved', 'B', FHdr.SectionText[1]);
+  finally
+    probe.Free;
+  end;
 end;
 
 { ==== THeaderDragTest ==== }
