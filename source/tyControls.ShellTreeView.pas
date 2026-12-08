@@ -484,8 +484,7 @@ type
       AutoContextMenus, under its name.
 
       WINDOWS ONLY: elsewhere this does nothing. Off by default, so a tree on an existing form
-      keeps its own PopupMenu. The folder the node is in is read again after a command.
-      Submenus the shell fills only as they open (Send to, Open with) may come up empty. }
+      keeps its own PopupMenu. The folder the node is in is read again after a command. }
     property AutoContextMenus: Boolean read FAutoContextMenus write FAutoContextMenus
       default False;
     { Fires whenever the focused directory changes (SelectedPath is the new path). }

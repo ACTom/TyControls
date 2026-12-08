@@ -49,7 +49,9 @@ function TyShellContextMenuAvailable: Boolean;
 { #447. Shows the Explorer context menu of APaths -- all in one folder -- at AScreenPos for
   the window AOwner (a HWND), and carries out the command picked. False when it could not be
   shown (not Windows, no paths, paths in different folders, the shell said no); True when it
-  was shown, whether or not a command was picked. APicked gets the verb of the command run
+  was shown, whether or not a command was picked. The submenus the shell fills as they open
+  (Send to, Open with) are filled: the menu is shown from a window of its own that passes
+  their messages on. APicked gets the verb of the command run
   ('' when none was, or it has no verb). A command whose verb is one of AOwnVerbs ('rename',
   say) is not run: the caller gets its verb in APicked and carries it out itself. }
 function TyShellContextMenuPopup(AOwner: THandle; const APaths: array of string;
@@ -509,6 +511,67 @@ begin
   end;
 end;
 
+{ While the menu is up, its owner window gets the messages that fill the submenus the shell
+  builds as they open (Send to, Open with) and draw their owner-drawn items. A control's own
+  window would swallow them; this small window, made for the one popup, hands them to the
+  menu's IContextMenu2 / IContextMenu3 and lets everything else go by. }
+type
+  ITyContextMenu2 = interface(ITyContextMenu)
+    ['{000214F4-0000-0000-C000-000000000046}']
+    function HandleMenuMsg(uMsg: UINT; wParam: WPARAM; lParam: LPARAM): HRESULT; stdcall;
+  end;
+  ITyContextMenu3 = interface(ITyContextMenu2)
+    ['{BCFCE0A0-EC17-11D0-8D10-00A0C90F2719}']
+    function HandleMenuMsg2(uMsg: UINT; wParam: WPARAM; lParam: LPARAM;
+      plResult: Pointer): HRESULT; stdcall;
+  end;
+
+const
+  TyMenuHostClass: UnicodeString = 'TyShellContextMenuHost';
+
+var
+  GHostMenu2: ITyContextMenu2 = nil;
+  GHostMenu3: ITyContextMenu3 = nil;
+  GHostClassRegistered: Boolean = False;
+
+function MenuHostProc(hwnd: HWND; uMsg: UINT; wParam: WPARAM; lParam: LPARAM): LRESULT; stdcall;
+var
+  r: LRESULT;
+begin
+  case uMsg of
+    WM_INITMENUPOPUP, WM_DRAWITEM, WM_MEASUREITEM, WM_MENUCHAR:
+      begin
+        r := 0;
+        if (GHostMenu3 <> nil) and Succeeded(GHostMenu3.HandleMenuMsg2(uMsg, wParam, lParam, @r)) then
+          Exit(r);
+        if (GHostMenu2 <> nil) and Succeeded(GHostMenu2.HandleMenuMsg(uMsg, wParam, lParam)) then
+          Exit(0);
+      end;
+  end;
+  Result := DefWindowProcW(hwnd, uMsg, wParam, lParam);
+end;
+
+{ The host window for one popup, owned by AOwner; 0 when it cannot be made (the menu is then
+  shown on AOwner, and only its shell-filled submenus suffer). }
+function CreateMenuHost(AOwner: THandle): HWND;
+var
+  wc: TWndClassExW;
+begin
+  if not GHostClassRegistered then
+  begin
+    FillChar(wc{%H-}, SizeOf(wc), 0);
+    wc.cbSize := SizeOf(wc);
+    wc.lpfnWndProc := @MenuHostProc;
+    wc.hInstance := HInstance;
+    wc.lpszClassName := PWideChar(TyMenuHostClass);
+    GHostClassRegistered := RegisterClassExW(wc) <> 0;
+  end;
+  Result := 0;
+  if GHostClassRegistered then
+    Result := CreateWindowExW(0, PWideChar(TyMenuHostClass), nil, WS_POPUP, 0, 0, 0, 0,
+      AOwner, 0, HInstance, nil);
+end;
+
 function TyShellContextMenuPopup(AOwner: THandle; const APaths: array of string;
   const AScreenPos: TPoint; const AOwnVerbs: array of string; out APicked: string): Boolean;
 var
@@ -517,6 +580,7 @@ var
   count, i: Integer;
   h: HMENU;
   cmd: LongInt;
+  host, owner: HWND;
 begin
   Result := False;
   APicked := '';
@@ -529,9 +593,24 @@ begin
       if not Succeeded(menu.QueryContextMenu(h, 0, TyCmdFirst, TyCmdLast,
            TyCMF_NORMAL or TyCMF_EXPLORE or TyCMF_CANRENAME)) then Exit;
       Result := True;
-      { TPM_RETURNCMD: the choice comes back here, and is carried out by the menu's owner. }
-      cmd := LongInt(TrackPopupMenuEx(h, TPM_RETURNCMD or TPM_RIGHTBUTTON,
-        AScreenPos.X, AScreenPos.Y, AOwner, nil));
+      host := CreateMenuHost(AOwner);
+      owner := AOwner;
+      if host <> 0 then owner := host;
+      GHostMenu2 := nil;
+      GHostMenu3 := nil;
+      if Supports(menu, ITyContextMenu3, GHostMenu3) then GHostMenu2 := GHostMenu3
+      else Supports(menu, ITyContextMenu2, GHostMenu2);
+      try
+        { TPM_RETURNCMD: the choice comes back here, and is carried out below. The owner is made
+          the foreground window first, or the menu would not close when clicked away from. }
+        SetForegroundWindow(owner);
+        cmd := LongInt(TrackPopupMenuEx(h, TPM_RETURNCMD or TPM_RIGHTBUTTON,
+          AScreenPos.X, AScreenPos.Y, owner, nil));
+      finally
+        GHostMenu2 := nil;
+        GHostMenu3 := nil;
+        if host <> 0 then DestroyWindow(host);
+      end;
       if cmd >= TyCmdFirst then
       begin
         APicked := VerbOf(menu, UINT(cmd - TyCmdFirst));

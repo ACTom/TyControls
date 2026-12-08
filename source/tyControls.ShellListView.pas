@@ -331,9 +331,7 @@ type
 
       WINDOWS ONLY: elsewhere there is no such menu and this does nothing. Off by default --
       VCL's is on, but a list on an existing form keeps showing its own PopupMenu. The list
-      reads its folder again after a command, since most of them change it. Submenus the
-      shell fills only as they open (Send to, Open with) may come up empty: the menu is
-      shown without the messages that fill them. }
+      reads its folder again after a command, since most of them change it. }
     property AutoContextMenus: Boolean read FAutoContextMenus write FAutoContextMenus
       default False;
     { Whether folders sort ahead of files in BOTH directions. }
