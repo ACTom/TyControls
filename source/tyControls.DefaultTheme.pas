@@ -75,6 +75,16 @@ begin
     '  /* ── ALIAS: semantic ── */' + LineEnding +
     '  --focus-ring:       var(--accent);' + LineEnding +
     '  --selection:        alpha(var(--accent), 0.30);' + LineEnding +
+    '  /* 富文本(TTyRichEdit)的文档外观用这几个颜色画纸上的东西:纸、自动色的字、选区、自动色的链接。' + LineEnding +
+    '     浅色、深色两种模式同值(深色主题下也是一张白纸);皮肤要换纸(比如米黄纸)就改这几个令牌。' + LineEnding +
+    '     选区用 --accent 而不是 --selection:有的皮肤深色模式下的 --selection 是给深底配的,压在白纸上' + LineEnding +
+    '     会盖住黑字。--richedit-colors 是没有自己设 ColorMode 的富文本用哪种外观:document(文档外观,' + LineEnding +
+    '     白纸黑字)或 theme(随主题,用主题的底色和文字色);控制器的 StyleOverride 写一行就能整个程序切换。 */' + LineEnding +
+    '  --paper:            #FFFFFF;' + LineEnding +
+    '  --paper-ink:        #000000;' + LineEnding +
+    '  --paper-selection:  alpha(var(--accent), 0.30);' + LineEnding +
+    '  --paper-link:       #0563C1;   /* Word 的"超链接"样式色 */' + LineEnding +
+    '  --richedit-colors:  document;' + LineEnding +
     '  --muted:            alpha(var(--on-surface), 0.5);' + LineEnding +
     '  --overlay-hover:    alpha(var(--on-surface), 0.12);' + LineEnding +
     '  --disabled-opacity: 0.5;' + LineEnding +

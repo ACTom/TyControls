@@ -121,6 +121,18 @@ const
   { The kept surface is made in blocks of this many raster pixels: a resize does not make it
     again at every pixel. }
   CRichSurfaceBlock = 64;
+  { #385. The tokens of the document look (TTyRichColorMode), as a skin, the controller's
+    StyleOverride or the control's own sets them; the base theme gives each a value, the same
+    in every mode. --richedit-colors: 'document' or 'theme', the look a control whose
+    ColorMode is rcmDefault takes. --paper: the paper's colour (in the control's own
+    StyleOverride: PaperColor, which the theme look uses too). --paper-ink: automatic text on
+    the paper. --paper-selection: the selection's ground on the paper. --paper-link: a
+    link's automatic text on the paper. }
+  TyRichColorsToken = '--richedit-colors';
+  TyRichPaperToken = '--paper';
+  TyRichPaperInkToken = '--paper-ink';
+  TyRichPaperSelectionToken = '--paper-selection';
+  TyRichPaperLinkToken = '--paper-link';
   { The most rectangles the surface keeps as dirty; more are merged (see MarkDirty). }
   CRichDirtyMax = 8;
   { The caret's half period, as the memo blinks it (TTyCustomMemo.EnsureBlinkTimer). }
@@ -377,6 +389,16 @@ type
     display size): change them to constrain it, or set AAllow False to let nothing happen. }
   TTyRichObjectResizeEvent = procedure(Sender: TObject; AObject: TTyRichObject;
     var AWidthTwips, AHeightTwips: Integer; var AAllow: Boolean) of object;
+
+  { #385. Which colours a rich edit draws its document with: the word of the token
+    --richedit-colors, and the value of the ColorMode property that writes it.
+    rcmDocument: the document look - the text on paper (white by default, whatever the
+    theme), automatic text in the paper's ink (black), the colours of the paper tokens.
+    rcmTheme: the theme look - the theme's ground and text colour, as a field of the user
+    interface. rcmDefault is "nothing said here": as the property's value, this control's own
+    StyleOverride does not set the token, and the theme layer (a skin, the controller's
+    StyleOverride) decides - where no layer sets it, the document look. }
+  TTyRichColorMode = (rcmDefault, rcmDocument, rcmTheme);
 
   TTyCustomRichEdit = class;
 
@@ -1177,6 +1199,18 @@ type
     procedure RunApiEdit(ACmd: TTyRichCommand; AChars: TTyRichPos);
     // the document's settings (DocumentColor, SetPageSetup, SetDefaultFormats)
     function GetDocumentColor: TColor;
+    // the views of the look's tokens in this control's own StyleOverride (#385)
+    function GetColorMode: TTyRichColorMode;
+    procedure SetColorMode(AValue: TTyRichColorMode);
+    function GetPaperColor: TColor;
+    procedure SetPaperColor(AValue: TColor);
+    { The style the frame is drawn with (and what the embedded bars draw it with): CurrentStyle;
+      in the document look with the paper (PaperGround) as its background, a solid fill - the
+      paper fills everything inside the border, the padding too, and the border, the corners,
+      the focus ring and an opacity stay the theme's. }
+    function FrameStyle: TTyStyleSet;
+    // the ground the document look lays under the text: the page colour, else the paper
+    function PaperGround: TColor;
     // the display page's switches
     procedure SetCaretWhenReadOnly(AValue: Boolean);
     procedure SetAllowSelection(AValue: Boolean);
@@ -2202,7 +2236,13 @@ type
     { The colours the text is painted with, from the theme: TyRichEdit's text colour, the
       selection (TyRichEditSelection, :focus while focused), a selected picture's frame and
       its handles (TyRichEditObject: border-color, and background their fill), a picture that cannot be shown (TyRichEditPlaceholder); table lines in
-      the text colour (a document's "auto" colour). }
+      the text colour (a document's "auto" colour); the document's page colour as the ground,
+      else the control's own --paper (PaperColor).
+      In the document look (ColorModeInForce, #385) the paper's instead: always a ground (the
+      page colour, else --paper), --paper-ink for automatic text and table lines,
+      --paper-selection with the selected text in its own ink, --paper-link, the composition
+      underlined in its text's ink, the handles filled with the ground; the picture's frame
+      and the placeholder as above. }
     procedure FillPaintStyle(var AStyle: TTyRichPaintStyle); virtual;
     { The one door for "what is shown changed here" (client pixels): the part of ARect inside
       the text clip (TextWindowRect) is drawn again on the kept surface at the next paint, and
@@ -2319,9 +2359,13 @@ type
     { The surface's part of the clip blitted (PaintArea), then the caret drawn over it. }
     procedure Paint; override;
     { The caret, over what was blitted: when the control has the focus, in its blink's on
-      half, with no selection (as the memo shows it), the line's height, the theme's text
-      colour (the memo's caret: no token of its own), one pixel of 96 PPI wide. }
+      half, with no selection (as the memo shows it), the line's height, in the ink automatic
+      text has on the ground (AutoInkColor: no token of its own), one pixel of 96 PPI wide. }
     procedure DrawCaret(ACanvas: TCanvas);
+    { The ink automatic text with no highlight has on the ground the text is drawn on
+      (TyRichAutoInk of the paint style in force): the caret's and a column's guide line's -
+      black on the paper, light on a dark one, the theme's text colour on the theme's ground. }
+    function AutoInkColor: TColor;
     { The caret is drawn (a test can stand in for a focus it cannot give). }
     function HasCaretFocus: Boolean; virtual;
     { False inside a press's inherited handling when FocusOnClick is False: the package's
@@ -3436,6 +3480,43 @@ type
     procedure SetPageSetup(AWidthTwips, ALeftTwips, ARightTwips: Integer);
     procedure SetDefaultFormats(const AChar: TTyCharFormat; const APara: TTyParaFormat);
     property DocumentColor: TColor read GetDocumentColor write SetDocumentColor;
+
+    { ---- the document look and the theme look (#385) ---- }
+    { Which colours the document is drawn with (TTyRichColorMode). It is a VIEW of the token
+      --richedit-colors in this control's own StyleOverride and keeps no state: rcmTheme
+      writes '--richedit-colors: theme', rcmDocument 'document', rcmDefault takes the
+      declaration out, and a word written into StyleOverride by hand shows here. Hence
+      `stored False`: the form file holds StyleOverride and nothing else, so the two cannot
+      disagree (TTyToolBar.Display and TTyTabCloseButton are the precedents). Set to the value
+      it shows, nothing is rewritten.
+
+      rcmDefault is this control saying nothing: the theme's --richedit-colors then decides
+      - one line in a skin or in the controller's StyleOverride ('--richedit-colors: theme'
+      in its :root rule) switches every rich edit of an application - and where no layer
+      sets it, the document look. The look in force: ColorModeInForce.
+
+      The document look draws the text on paper: --paper fills everything inside the frame
+      (the padding too), automatic text is --paper-ink (black; on a dark ground - a page
+      colour, a dark PaperColor - its opposite, as on a highlight), and so are the caret, a
+      table's automatic lines, an input method's underline and a column's guide line; the
+      selection is --paper-selection, a link's automatic text --paper-link. The frame, the
+      focus ring and the bars stay the theme's; disabled, the theme's opacity fades the paper
+      with them. The theme look is the theme's ground and colours, the control as a field of
+      the user interface (a home page, a chat). }
+    property ColorMode: TTyRichColorMode read GetColorMode write SetColorMode stored False
+      default rcmDefault;
+    { A tint of the paper for viewing (a reading mode): a VIEW of --paper in this control's
+      own StyleOverride, as ColorMode is of its token (clDefault, and clNone, take it out; a
+      system colour is written as its RGB at the moment it is set). Never written into a
+      saved file, and a document's own page colour (DocumentColor) wins over it. It reaches
+      both looks: in the document look it is the paper; in the theme look it is laid under the
+      text as a page colour would be (the theme's --paper is the document look's alone).
+      clDefault: not set here - the theme's paper, or in the theme look the theme's ground. }
+    property PaperColor: TColor read GetPaperColor write SetPaperColor stored False
+      default clDefault;
+    { The look the control draws in now: rcmDocument or rcmTheme, never rcmDefault - its
+      own --richedit-colors, else the theme's, else the document look. }
+    function ColorModeInForce: TTyRichColorMode;
     { The user's action for the space before and after the paragraphs the selection touches,
       points (ApplyParagraphFormat's rules: refused by ReadOnly, told once). }
     function ApplyParagraphSpacing(ABeforePt, AAfterPt: Double): Boolean;
@@ -3918,6 +3999,8 @@ type
     property ScrollBars;
     property AutoHeight;
     property PlainText;
+    property ColorMode;
+    property PaperColor;
     property OnChange;
     property OnSelectionChange;
     property OnModifiedChange;
@@ -4039,7 +4122,9 @@ uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}
   RTLConsts, Clipbrd, InterfaceBase, LazUTF8, FPImage, BGRAReadPng, BGRAReadBMP, BGRAReadTiff,
   BGRAReadJpeg, BGRAWritePNG, tyControls.StrConsts, tyControls.FontUnits,
-  tyControls.PlatformWS, tyControls.Animation, tyControls.Cursors
+  tyControls.PlatformWS, tyControls.Animation, tyControls.Cursors,
+  tyControls.Css.Parser,        // TyOverrideWith -- ColorMode / PaperColor write StyleOverride
+  tyControls.Css.Values         // TyAlpha
   {$IFDEF LCLCocoa}, tyControls.CocoaWS{$ENDIF}
   {$IFDEF LCLWin32}, tyControls.RichEdit.OleDrop{$ENDIF};
 
@@ -4858,7 +4943,8 @@ end;
 
 function TTyCustomRichEdit.ScrollBarFrameStyle: TTyStyleSet;
 begin
-  Result := CurrentStyle;
+  // the style the frame is drawn with: the paper's ground in the document look
+  Result := FrameStyle;
 end;
 
 function TTyCustomRichEdit.EmbedsScrollBar(ABar: TTyScrollBar): Boolean;
@@ -6485,9 +6571,19 @@ begin
   r := CaretClientRect;
   if IsRectEmpty(r) or not IntersectRect(r, r, TextWindowRect) then Exit;
   ACanvas.Brush.Style := bsSolid;
-  ACanvas.Brush.Color := TyColorToLCL(CurrentStyle.TextColor);
+  // the ink automatic text has on the ground: never lost on a dark paper or page colour
+  ACanvas.Brush.Color := AutoInkColor;
   ACanvas.FillRect(r);
   FCaretDrawn := r;
+end;
+
+function TTyCustomRichEdit.AutoInkColor: TColor;
+var
+  ps: TTyRichPaintStyle;
+begin
+  ps := Default(TTyRichPaintStyle);
+  FillPaintStyle(ps);
+  Result := BGRAToColor(TyRichAutoInk(ps));
 end;
 
 procedure TTyCustomRichEdit.BlinkTick(Sender: TObject);
@@ -14602,6 +14698,102 @@ begin
   Result := FDoc.DocumentColor;
 end;
 
+{ ---- the document look and the theme look (#385) ---- }
+
+const
+  TyRichColorWords: array[TTyRichColorMode] of string = ('', 'document', 'theme');
+
+{ The look a word of --richedit-colors names: 'document', 'theme'; any other word, and none,
+  names none (rcmDefault). }
+function TyRichColorModeOf(const AText: string): TTyRichColorMode;
+var
+  v: string;
+  m: TTyRichColorMode;
+begin
+  v := LowerCase(Trim(AText));
+  for m := Succ(rcmDefault) to High(TTyRichColorMode) do
+    if v = TyRichColorWords[m] then Exit(m);
+  Result := rcmDefault;
+end;
+
+function TTyCustomRichEdit.ColorModeInForce: TTyRichColorMode;
+begin
+  // the control's own word, else the theme's (StyleToken); none, or another word: the paper
+  if TyRichColorModeOf(StyleToken(TyRichColorsToken, '')) = rcmTheme then
+    Result := rcmTheme
+  else
+    Result := rcmDocument;
+end;
+
+function TTyCustomRichEdit.GetColorMode: TTyRichColorMode;
+var
+  s: string;
+begin
+  if OwnStyleToken(TyRichColorsToken, s) then
+    Result := TyRichColorModeOf(s)     // read as ColorModeInForce reads it
+  else
+    Result := rcmDefault;
+end;
+
+procedure TTyCustomRichEdit.SetColorMode(AValue: TTyRichColorMode);
+begin
+  { Set to the value it shows, nothing is rewritten: the Object Inspector, a copy and Assign
+    all do that, and a word written by hand - another case, other blanks - has to survive. }
+  if GetColorMode = AValue then Exit;
+  StyleOverride := TyOverrideWith(StyleOverride, TyRichColorsToken, TyRichColorWords[AValue]);
+end;
+
+function TTyCustomRichEdit.GetPaperColor: TColor;
+var
+  c: TTyColor;
+begin
+  // a transparent paper is no paper: not set
+  if OwnStyleColor(TyRichPaperToken, c) and (TyAlphaOf(c) > 0) then
+    Result := TyColorToLCL(c)
+  else
+    Result := clDefault;
+end;
+
+procedure TTyCustomRichEdit.SetPaperColor(AValue: TColor);
+var
+  rgb: TColor;
+begin
+  if GetPaperColor = AValue then Exit;   // see SetColorMode
+  if (AValue = clDefault) or (AValue = clNone) then
+    StyleOverride := TyOverrideWith(StyleOverride, TyRichPaperToken, '')
+  else
+  begin
+    // a system colour as it is now (TTyTabCloseButton's colours, #226)
+    rgb := ColorToRGB(AValue);
+    StyleOverride := TyOverrideWith(StyleOverride, TyRichPaperToken,
+      Format('#%.2X%.2X%.2X', [Red(rgb), Green(rgb), Blue(rgb)]));
+  end;
+end;
+
+function TTyCustomRichEdit.PaperGround: TColor;
+begin
+  // the document's own page colour is its content: it wins over the paper, a tint too
+  if FDoc.DocumentColor <> clNone then
+    Result := FDoc.DocumentColor
+  else
+    Result := TyColorToLCL(StyleColor(TyRichPaperToken, TyRGBA(255, 255, 255, 255)));
+end;
+
+function TTyCustomRichEdit.FrameStyle: TTyStyleSet;
+var
+  c: TColor;
+begin
+  Result := CurrentStyle;
+  if ColorModeInForce <> rcmDocument then Exit;
+  // the border, its corners, the focus ring, an opacity stay the theme's; the fill is paper
+  c := ColorToRGB(PaperGround);
+  Result.Background := Default(TTyFill);
+  Result.Background.Kind := tfkSolid;
+  Result.Background.Color := TyRGB(Red(c), Green(c), Blue(c));
+  Include(Result.Present, tpBackground);
+  Exclude(Result.Present, tpGlass);
+end;
+
 procedure TTyCustomRichEdit.ApiSettings(const ASettings: TTyRichDocSettings);
 var
   s: TTyRichDocSettings;
@@ -18192,9 +18384,41 @@ var
   c: TTyColor;
 begin
   AStyle := TyRichDefaultPaintStyle;
+  model := ActiveController.Model;
+  { #385, the document look: the text on paper, whatever the theme. The paper tokens as this
+    control reads them (its own StyleOverride, then the theme) take the place of the theme's
+    text colour, selection, link colour and composition line; what the theme says of a
+    picture's frame and of a placeholder stays. }
+  if ColorModeInForce = rcmDocument then
+  begin
+    AStyle.HasGround := True;
+    AStyle.Ground := PaperGround;
+    AStyle.TextColor := TyColorToBGRA(StyleColor(TyRichPaperInkToken, TyRGBA(0, 0, 0, 255)));
+    AStyle.TableBorder := AStyle.TextColor;
+    // (the default theme's light selection where no layer has a paper selection)
+    AStyle.SelectionBack := TyColorToBGRA(StyleColor(TyRichPaperSelectionToken,
+      TyAlpha(TyRGB($3B, $82, $F6), 0.30)));
+    // the selected text keeps its ink (#305), on the paper as anywhere
+    AStyle.SelectionTextSet := False;
+    AStyle.SelectionText := AStyle.TextColor;
+    AStyle.LinkColor := TyColorToBGRA(StyleColor(TyRichPaperLinkToken,
+      TyRGBA($05, $63, $C1, 255)));
+    // the composition underlined in its text's ink, which automatic text has on the ground
+    AStyle.CompositionLine := BGRAPixelTransparent;
+    AStyle.ObjectHandleFill := ColorToBGRA(ColorToRGB(AStyle.Ground));
+    part := model.ResolveStyle('TyRichEditObject', StyleClass, []);
+    if tpBorderColor in part.Present then AStyle.ObjectFrame := TyColorToBGRA(part.BorderColor);
+    part := model.ResolveStyle('TyRichEditPlaceholder', StyleClass, []);
+    if tpBackground in part.Present then
+      AStyle.PlaceholderFill := TyColorToBGRA(part.Background.Color);
+    if tpBorderColor in part.Present then
+      AStyle.PlaceholderFrame := TyColorToBGRA(part.BorderColor);
+    // (#225: of the theme's tokens the control's own StyleOverride sets, the frame's accent)
+    if OwnStyleColor('--accent', c) then AStyle.ObjectFrame := TyColorToBGRA(c);
+    Exit;
+  end;
   s := CurrentStyle;
   if tpTextColor in s.Present then AStyle.TextColor := TyColorToBGRA(s.TextColor);
-  model := ActiveController.Model;
   if tysFocused in CurrentStates then states := [tysFocused] else states := [];
   part := model.ResolveStyle('TyRichEditSelection', StyleClass, states);
   if tpBackground in part.Present then AStyle.SelectionBack := TyColorToBGRA(part.Background.Color);
@@ -18233,6 +18457,13 @@ begin
   begin
     AStyle.HasGround := True;
     AStyle.Ground := FDoc.DocumentColor;
+  end
+  { #385: none, the control's own paper (PaperColor) in its place - the theme layer's
+    --paper is the document look's alone }
+  else if OwnStyleColor(TyRichPaperToken, c) and (TyAlphaOf(c) > 0) then
+  begin
+    AStyle.HasGround := True;
+    AStyle.Ground := TyColorToLCL(c);
   end;
   { A link's automatic text: the package's link colour (the link label's key), a '--accent'
     of the control's own StyleOverride too; none in the theme: the text colour. }
@@ -18260,7 +18491,7 @@ begin
     What a state changes on screen reaches FrameSignature through the style it resolves to:
     the same signature, nothing to paint (the selection colour that follows the focus is in it
     too). The surface itself notices a changed one at the next paint. }
-  if FFrameSigValid and SurfaceUsable(CurrentStyle) and
+  if FFrameSigValid and SurfaceUsable(FrameStyle) and
     (FrameSignature(FFrameSigPPI) = FFrameSig) then Exit;
   inherited PointerStateChanged;
 end;
@@ -21076,9 +21307,14 @@ begin
   MixPx(ps.ObjectHandleFill);
   MixPx(ps.PlaceholderFill);
   MixPx(ps.PlaceholderFrame);
+  MixPx(ps.TableBorder);
+  MixPx(ps.CompositionLine);
+  MixPx(ps.LinkColor);
   // the document's own ground replaces the theme's under the text
   Mix(Ord(ps.HasGround));
   if ps.HasGround then Mix(Cardinal(ps.Ground));
+  // the look (#385): the document look's paper fills the padding as well, the frame with it
+  Mix(Ord(ColorModeInForce));
   Mix(Ord(VBarShown));
   Mix(Ord(HBarShown));
   Mix(Ord(IsRightToLeft));
@@ -21144,7 +21380,8 @@ var
   bands: array[0..3] of TRect;
   i, k: Integer;
 begin
-  s := CurrentStyle;
+  // (the paper's ground in the document look: inside the border it fills the padding too)
+  s := FrameStyle;
   k := FSurfScale;
   area := TextArea(Rect(0, 0, FSurfW, FSurfH), APPI);
   clip := TextClipOf(Rect(0, 0, FSurfW, FSurfH), area, APPI);
@@ -21475,7 +21712,7 @@ begin
     P.BeginPaintScaled(ACanvas, AClip, APPI, AScale);
     R := Rect(ARect.Left - AClip.Left, ARect.Top - AClip.Top, ARect.Right - AClip.Left,
       ARect.Bottom - AClip.Top);
-    DrawFrame(P, R, CurrentStyle);
+    DrawFrame(P, R, FrameStyle);
     area := TextArea(R, APPI);
     textClip := TextClipOf(R, area, APPI);
     if IntersectRect(textClip, textClip, Rect(0, 0, AClip.Right - AClip.Left,
@@ -21556,7 +21793,7 @@ begin
   ClampScrollX;
   // a caret or an anchor a change moved: on a caret place before it is drawn
   if FSnapPending then SnapAfterChange;
-  if not SurfaceUsable(CurrentStyle) then
+  if not SurfaceUsable(FrameStyle) then
   begin
     PaintLayer(ACanvas, ARect, clip, APPI, ADefer, sc);
     InvalidateSurface;
@@ -25932,15 +26169,16 @@ end;
 
 procedure TTyCustomRichEdit.DrawGuideLine(ACanvas: TCanvas);
 var
-  r: TRect;
+  r, row: TRect;
 begin
-  // over the blit, as the caret: the theme's text colour
-  ACanvas.Brush.Style := bsSolid;
-  ACanvas.Brush.Color := TyColorToLCL(CurrentStyle.TextColor);
   r := GuideLineRect;
+  row := GuideRowRect;
+  if IsRectEmpty(r) and IsRectEmpty(row) then Exit;
+  // over the blit, as the caret: in its ink
+  ACanvas.Brush.Style := bsSolid;
+  ACanvas.Brush.Color := AutoInkColor;
   if not IsRectEmpty(r) then ACanvas.FillRect(r);
-  r := GuideRowRect;
-  if not IsRectEmpty(r) then ACanvas.FillRect(r);
+  if not IsRectEmpty(row) then ACanvas.FillRect(row);
 end;
 
 function TTyCustomRichEdit.ApplyParagraphFormat(AMask: TTyParaFormatMask;

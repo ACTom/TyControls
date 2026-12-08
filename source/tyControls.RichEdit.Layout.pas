@@ -1335,6 +1335,12 @@ function TyRichListMarkerText(AKind: TTyListKind; ALevel: Integer; ANumber: Int6
 { Black text, a blue selection with white text, grey placeholders and table lines: what a
   test or a probe paints with when it has no theme. }
 function TyRichDefaultPaintStyle: TTyRichPaintStyle;
+{ The ink automatic text with no highlight of its own gets on AStyle's ground - the rule a
+  paint draws it by (the opposite of TextColor where that stands out more from the document's
+  ground): with a ground (HasGround), whichever of TextColor and its opposite contrasts more
+  with Ground; without, TextColor. For what is drawn in that ink outside the text (a caret,
+  a guide line). }
+function TyRichAutoInk(const AStyle: TTyRichPaintStyle): TBGRAPixel;
 { The picture an object is shown as: a picture is itself; a block of kept RTF with no display
   text, the picture its own bytes carry (TTyRichOpaque.DisplayPicture - an equation, an
   embedded object, a shape; laid out, drawn and kept by the picture cache as a picture is, in
@@ -6065,6 +6071,15 @@ begin
   Result.DeferPictures := False;
   Result.HasGround := False;
   Result.Ground := clNone;
+end;
+
+function TyRichAutoInk(const AStyle: TTyRichPaintStyle): TBGRAPixel;
+begin
+  // what TTyParaLayout.GroundUnder finds under such text: the document's ground, or the theme's
+  if AStyle.HasGround and (AStyle.Ground <> clNone) and (AStyle.Ground <> clDefault) then
+    Result := TextInk(clDefault, AStyle.Ground, AStyle)
+  else
+    Result := AStyle.TextColor;
 end;
 
 function TyRichShownPicture(AObj: TTyRichObject): TTyRichPicture;
