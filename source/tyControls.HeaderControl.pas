@@ -3,7 +3,7 @@ unit tyControls.HeaderControl;
 {$modeswitch advancedrecords}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType, BGRACanvas2D, BGRABitmapTypes,
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, ImgList, BGRACanvas2D, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller;
 
 const
@@ -13,10 +13,22 @@ const
   TyHeaderDefaultHeight       = 26;
   TyHeaderResizeGrip          = 4;
   TyHeaderMinSectionWidth     = 16;   // a section can never be dragged narrower than this
+  { #427: the section icon's edge and its gap to the caption, logical px -- what
+    --headercontrol-icon-size / --headercontrol-icon-gap fall back to. 16 is a small icon,
+    as in the list view's header. }
+  TyHeaderIconSize            = 16;
+  TyHeaderIconGap             = 4;
+  { #428: how far (logical px) a pressed section travels before the press is a drag to
+    reorder rather than a click. The tree's and the list's headers use the same 4. }
+  TyHeaderDragThreshold       = 4;
 
 type
   { A per-section sort indicator: none, ascending (▲) or descending (▼). }
   TTyHeaderSortDirection = (hsdNone, hsdAscending, hsdDescending);
+
+  { #427: who paints a section. hsText is the control; hsOwnerDraw hands the whole cell to
+    OnDrawSection. VCL's THeaderSectionStyle, same names. }
+  TTyHeaderSectionStyle = (hsText, hsOwnerDraw);
 
   { Three points of the sort-indicator triangle (device pixels). }
   TTyHeaderTriangle = array[0..2] of TPoint;
@@ -35,8 +47,14 @@ type
   TTyHeaderSection = record
   private
     FHidden: Boolean;
+    { ImageIndex + 1, for the reason Visible is stored inverted: a zero-filled section must
+      have NO image, and a plain ImageIndex field would be born pointing at image 0 -- every
+      section of a strip given an image list would show its first icon. }
+    FImageSlot: Integer;
     function GetVisible: Boolean;
     procedure SetVisible(AValue: Boolean);
+    function GetImageIndex: Integer;
+    procedure SetImageIndex(AValue: Integer);
   public
     Text: string;
     Width: Integer;                 // logical px
@@ -52,11 +70,28 @@ type
                          gets for free, and "no cap" is what the number means either way). }
     MinWidth: Integer;
     MaxWidth: Integer;
+    { #427: the section's icon BY NAME, resolved against the strip's Images (a list of ours
+      carries names). When it resolves it wins over ImageIndex, so the icon survives a
+      reorder of the list; '' = none. Against a list without names it is inert. }
+    ImageName: string;
+    { #427: which side of the caption the icon sits on -- taLeftJustify before it (the
+      default), taRightJustify after it (Windows' HDF_BITMAP_ON_RIGHT). Like Alignment it is
+      a READING side: a mirrored strip puts "before" on the right. }
+    ImageLayout: TLeftRight;
+    { #428: this section shows a check box -- when the strip's CheckBoxes is on, as VCL's
+      HDF_CHECKBOX needs HDS_CHECKBOXES. Checked is its state; OnSectionCheck reports a change. }
+    CheckBox: Boolean;
+    Checked: Boolean;
+    { #427: hsOwnerDraw hands the cell to OnDrawSection. }
+    Style: TTyHeaderSectionStyle;
     { Hide a section without deleting it, so a "choose columns" menu can put it back with
       its width and sort state intact. A hidden section keeps its place in the index order
       and tiles zero-wide; it is never hit-tested, never painted, and its boundary cannot
       be grabbed. }
     property Visible: Boolean read GetVisible write SetVisible;
+    { #427: the section's icon BY POSITION in the strip's Images; -1 (the default) = none.
+      A fallback when ImageName is empty or names nothing the list has. }
+    property ImageIndex: Integer read GetImageIndex write SetImageIndex;
   end;
   TTyHeaderSectionArray = array of TTyHeaderSection;
 
@@ -89,6 +124,49 @@ type
     had to guess which was the first and which the last. }
   TTyHeaderTrackEvent = procedure(AHeader: TTyCustomHeaderControl; AIndex, AWidth: Integer;
     AState: TTyHeaderTrackState) of object;
+  { #428: a dragged section is about to move from AFromIndex to AToIndex (the section it was
+    dropped on); AAllowDrag arrives True and False keeps the order. VCL's TSectionDragEvent,
+    with indexes for the section objects -- as everywhere in this control. }
+  TTyHeaderSectionDragEvent = procedure(AHeader: TTyCustomHeaderControl;
+    AFromIndex, AToIndex: Integer; var AAllowDrag: Boolean) of object;
+
+  { #427: the application paints section Index into ARect on ACanvas -- the owner-draw shape
+    every list-like control here shares (TTyDrawItemEvent in tyControls.ComboBox, whose comment
+    says why the canvas is a parameter). It replaces the section's painting: background, check
+    box, image, caption and sort mark. DefaultDrawSection paints the default into a rect, for a
+    handler that wants it and something more. AState: odHotLight under the pointer, odFocused
+    the keyboard's section of a focused strip, odSelected pressed, odChecked a shown check box
+    that is checked, odDisabled. }
+  TTyHeaderControlDrawSectionEvent = procedure(Sender: TObject; ACanvas: TCanvas; Index: Integer;
+    ARect: TRect; AState: TOwnerDrawState) of object;
+  { #427: the pre-paint hook. It runs after the section's background is painted and before its
+    content (check box, image, caption, sort mark); leave DefaultDraw True and the control
+    paints the content over what the handler drew, set it False and the handler's drawing is
+    all there is. }
+  TTyHeaderControlCustomDrawSectionEvent = procedure(Sender: TObject; ACanvas: TCanvas;
+    Index: Integer; ARect: TRect; AState: TOwnerDrawState; var DefaultDraw: Boolean) of object;
+
+  { #427/#428: the pieces one section cell is laid out into (device px), by the pure
+    TyHeaderSectionLayout. An empty CheckBox / Image rect is a piece that is not there. }
+  TTyHeaderSectionParts = record
+    CheckBox: TRect;
+    Image: TRect;
+    Text: TRect;
+    { With an image: True when the image and the caption fit side by side -- the caption is
+      then placed exactly and drawn from its reading start; False when the caption had to give
+      way and is drawn with an ellipsis in what is left. Without an image the caption keeps the
+      section's Alignment, as it always did. }
+    TextPlaced: Boolean;
+  end;
+
+  { The measurements TyHeaderSectionLayout lays a cell out with, device px. Zero CheckBox /
+    Image = no such piece. }
+  TTyHeaderPartMetrics = record
+    PadL, PadR: Integer;          // caption insets from the cell's reading start / end
+    Gutter: Integer;              // the sort mark's gutter at the reading end (0 = unsorted)
+    CheckBox, CheckGap: Integer;  // the box's edge, and the gap after it
+    Image, ImageGap: Integer;     // the icon's edge, and the gap between it and the caption
+  end;
 
   { TTyHeaderControl — a standalone column-header strip.
 
@@ -102,7 +180,11 @@ type
         fires OnSectionClick;
       * drag a section BOUNDARY (within the resize grip) -> resizes the section that
         boundary belongs to, using MouseCapture; OnSectionTrack reports every phase of
-        the drag and OnSectionResize fires once, on release.
+        the drag and OnSectionResize fires once, on release;
+      * click a section's check box (CheckBoxes on, the section's CheckBox on) -> toggles
+        its Checked and fires OnSectionCheck, and is not a sort click (#428);
+      * with DragReorder, drag a section BODY past TyHeaderDragThreshold -> it moves to the
+        section it is dropped on: OnSectionDrag may refuse, OnSectionEndDrag follows a move.
 
     MIRRORING: BiDiMode = bdRightToLeft lays the whole strip out right-to-left -- section 0
     against the right edge, captions aligned right, divider and sort triangle on each cell's
@@ -130,7 +212,73 @@ type
       whatever Cursor the caller had set on the strip. Remember it instead. }
     FSavedCursor: TCursor;
     FCursorOverridden: Boolean;
+    { #427: the icon source, and its change link (a list that changes repaints the strip). }
+    FImages: TCustomImageList;
+    FImagesLink: TChangeLink;
+    FImagesWidth: Integer;
+    FCheckBoxes: Boolean;           // #428
+    FDragReorder: Boolean;          // #428
+    { #428: the section the left button went down on (-1 none), and whether it went down on
+      that section's check box. A press on a box is only ever a check, never a sort click or
+      a drag. }
+    FPressIndex: Integer;
+    FPressOnCheck: Boolean;
+    FDragging: Boolean;             // the press travelled past the threshold: a reorder drag
+    FDragCancelled: Boolean;        // Escape dropped the drag: its release clicks nothing
+    FDragStartX: Integer;
+    FDropIndex: Integer;            // the section the drag is over (where FPressIndex would go)
+    FOnSectionCheck: TTyHeaderSectionEvent;
+    FOnSectionDrag: TTyHeaderSectionDragEvent;
+    FOnSectionEndDrag: TNotifyEvent;
+    FOnDrawSection: TTyHeaderControlDrawSectionEvent;
+    FOnCustomDrawSection: TTyHeaderControlCustomDrawSectionEvent;
     procedure SetResizeCursor(AOn: Boolean);
+    procedure ImagesChanged(Sender: TObject);
+    procedure SetImages(AValue: TCustomImageList);
+    procedure SetImagesWidth(AValue: Integer);
+    procedure SetCheckBoxes(AValue: Boolean);
+    function GetSectionChecked(AIndex: Integer): Boolean;
+    procedure SetSectionChecked(AIndex: Integer; AValue: Boolean);
+    function GetSectionCheckBox(AIndex: Integer): Boolean;
+    procedure SetSectionCheckBox(AIndex: Integer; AValue: Boolean);
+    function GetSectionImageIndex(AIndex: Integer): Integer;
+    procedure SetSectionImageIndex(AIndex: Integer; AValue: Integer);
+    function GetSectionImageName(AIndex: Integer): string;
+    procedure SetSectionImageName(AIndex: Integer; const AValue: string);
+    function GetSectionStyle(AIndex: Integer): TTyHeaderSectionStyle;
+    procedure SetSectionStyle(AIndex: Integer; AValue: TTyHeaderSectionStyle);
+    { Section AIndex shows a check box: CheckBoxes on, its CheckBox on, and it is shown. }
+    function CheckBoxShown(AIndex: Integer): Boolean;
+    { The item of Images section AIndex draws, or -1. }
+    function DrawnImageIndex(AIndex: Integer): Integer;
+    { The device-px measurements section AIndex is laid out with at APPI -- ONE function for
+      the paint and the check-box hit test, so the box that answers a click is the box drawn. }
+    function PartMetrics(AIndex, APPI: Integer): TTyHeaderPartMetrics;
+    { The check box's click zone in client px: the cell from its reading start to just past
+      the box, the full height. Empty when the section shows no box. }
+    function CheckZoneRect(AIndex: Integer): TRect;
+    { The section is painted by OnDrawSection (Style = hsOwnerDraw and a handler). }
+    function OwnerDrawn(AIndex: Integer): Boolean;
+    { The section is drawn hovered: under the pointer, or the keyboard's one of a focused strip
+      while the pointer is over none. }
+    function SectionHot(AIndex: Integer): Boolean;
+    function SectionDrawState(AIndex: Integer): TOwnerDrawState;
+    { Paint pieces of a section into P. ACell and AClip are painter-local; AClip is what the
+      caption may not run past (the strip). }
+    procedure PaintSectionBackground(P: TTyPainter; const ACell: TRect; AHot: Boolean);
+    procedure PaintSectionContent(P: TTyPainter; AIndex: Integer; const ACell, AClip: TRect;
+      AHot: Boolean);
+    procedure PaintCheckBox(P: TTyPainter; const ABox: TRect; AChecked: Boolean);
+    { The dividers and, while a reorder drag runs, its ghost and drop mark: what goes on top of
+      every section, owner-drawn ones included. }
+    procedure PaintStripChrome(P: TTyPainter; const R: TRect; const ARects: TTyHeaderRectArray);
+    { Section AIndex painted into ARect of ACanvas by a painter of its own -- the background
+      only when ABackground. }
+    procedure PaintSectionOnCanvas(ACanvas: TCanvas; AIndex: Integer; const ARect: TRect;
+      APPI: Integer; AHot, ABackground: Boolean);
+    { Forget a press: the drag it may have become, its capture, and the pressed look. }
+    procedure EndPress;
+    procedure ToggleChecked(AIndex: Integer);
     function GetSectionCount: Integer;
     function GetSection(AIndex: Integer): TTyHeaderSection;
     procedure SetSection(AIndex: Integer; const AValue: TTyHeaderSection);
@@ -166,6 +314,13 @@ type
     procedure SectionClick(AIndex: Integer); virtual;
     procedure SectionResize(AIndex: Integer); virtual;
     procedure SectionTrack(AIndex: Integer; AState: TTyHeaderTrackState); virtual;
+    { #428: VCL's SectionCheck / SectionDrag / SectionEndDrag seams. SectionDrag answers
+      whether the move may happen (OnSectionDrag's AAllowDrag). }
+    procedure SectionCheck(AIndex: Integer); virtual;
+    function SectionDrag(AFromIndex, AToIndex: Integer): Boolean; virtual;
+    procedure SectionEndDrag; virtual;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    procedure Loaded; override;
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -178,6 +333,17 @@ type
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { #428: move section AFromIndex to AToIndex, the others shifting to make room -- what a
+      reorder drag does on the drop (VCL: Section.Index := ToSection.Index). Fires nothing. }
+    procedure MoveSection(AFromIndex, AToIndex: Integer);
+    { #427: paint section AIndex's default look -- background, check box, image, caption, sort
+      mark -- into ARect of ACanvas: for an OnDrawSection handler that wants the default and
+      something on top. AState picks the hover look (odHotLight or odFocused). }
+    procedure DefaultDrawSection(ACanvas: TCanvas; AIndex: Integer; const ARect: TRect;
+      AState: TOwnerDrawState);
+    { #428: section AIndex's check box in client px; empty when it shows none. }
+    function SectionCheckBoxRect(AIndex: Integer): TRect;
     { Append a section; returns its index. }
     function AddSection(const AText: string; AWidth: Integer = TyHeaderDefaultSectionWidth): Integer;
     { Insert a section BEFORE AIndex, shifting the rest right; returns the index it landed
@@ -217,6 +383,32 @@ type
     property SectionMinWidth[AIndex: Integer]: Integer read GetSectionMinWidth write SetSectionMinWidth;
     property SectionMaxWidth[AIndex: Integer]: Integer read GetSectionMaxWidth write SetSectionMaxWidth;
     property Sort[AIndex: Integer]: TTyHeaderSortDirection read GetSortDirection write SetSortDirection;
+    { #428: per-facet accessors for the check box. Writing SectionChecked fires OnSectionCheck
+      when the state changes, as VCL's THeaderSection.Checked does -- and so does writing a
+      whole record that changes it. }
+    property SectionCheckBox[AIndex: Integer]: Boolean read GetSectionCheckBox write SetSectionCheckBox;
+    property SectionChecked[AIndex: Integer]: Boolean read GetSectionChecked write SetSectionChecked;
+    { #427: the icon, the 4.0 way: the NAME is kept, the index is a view of it. Reading
+      SectionImageIndex answers the name's position in Images when the list knows it, else the
+      index last written; writing it stores the name at that position too (none on a list
+      without names). Writing SectionImageName clears the index: a name the list lacks shows
+      no icon. }
+    property SectionImageIndex[AIndex: Integer]: Integer read GetSectionImageIndex write SetSectionImageIndex;
+    property SectionImageName[AIndex: Integer]: string read GetSectionImageName write SetSectionImageName;
+    property SectionStyle[AIndex: Integer]: TTyHeaderSectionStyle read GetSectionStyle write SetSectionStyle;
+    { #427: the section icons' source, any TCustomImageList: one of ours (a TTyVirtualImageList
+      renders at the size asked and carries names) or a stock LCL list. Icon-font glyphs take
+      the caption's colour; images keep their own unless the list tints them. LCL's
+      THeaderControl.Images. }
+    property Images: TCustomImageList read FImages write SetImages;
+    { #427: the icon edge in logical px; 0 (the default) follows --headercontrol-icon-size
+      (16). LCL's ImagesWidth picks a resolution of a multi-resolution list; ours asks for a
+      size, as TTyTabStrip.ImagesWidth does. }
+    property ImagesWidth: Integer read FImagesWidth write SetImagesWidth default 0;
+    { #428: sections whose CheckBox is on show a check box. VCL's CheckBoxes. }
+    property CheckBoxes: Boolean read FCheckBoxes write SetCheckBoxes default False;
+    { #428: sections can be dragged to a new place. VCL's and LCL's DragReorder. }
+    property DragReorder: Boolean read FDragReorder write FDragReorder default False;
     // Declared True to match the constructor, so a host's TabStop=False opt-out streams.
     property TabStop default True;
     property OnSectionClick: TTyHeaderSectionEvent read FOnSectionClick write FOnSectionClick;
@@ -230,6 +422,19 @@ type
       before OnSectionResize). AState is what makes a live preview possible: set it up on
       Begin, redraw it on Move, tear it down on End. }
     property OnSectionTrack: TTyHeaderTrackEvent read FOnSectionTrack write FOnSectionTrack;
+    { #428: a section's Checked changed -- by a click on its box, Space, or code. }
+    property OnSectionCheck: TTyHeaderSectionEvent read FOnSectionCheck write FOnSectionCheck;
+    { #428: a reorder drag was dropped on another section; refuse with AAllowDrag := False. }
+    property OnSectionDrag: TTyHeaderSectionDragEvent read FOnSectionDrag write FOnSectionDrag;
+    { #428: a reorder drag moved a section (after the move). }
+    property OnSectionEndDrag: TNotifyEvent read FOnSectionEndDrag write FOnSectionEndDrag;
+    { #427: paints the sections whose Style is hsOwnerDraw; see the event type. A section
+      marked hsOwnerDraw with no handler is painted the default way. }
+    property OnDrawSection: TTyHeaderControlDrawSectionEvent read FOnDrawSection write FOnDrawSection;
+    { #427: runs for every other section between its background and its content; see the
+      event type. }
+    property OnCustomDrawSection: TTyHeaderControlCustomDrawSectionEvent read FOnCustomDrawSection
+      write FOnCustomDrawSection;
   end;
 
   { TTyHeaderControl publishes TTyCustomHeaderControl's properties; everything lives in TTyCustomHeaderControl. }
@@ -288,6 +493,15 @@ type
     property OnSectionClick;
     property OnSectionResize;
     property OnSectionTrack;
+    property Images;
+    property ImagesWidth;
+    property CheckBoxes;
+    property DragReorder;
+    property OnSectionCheck;
+    property OnSectionDrag;
+    property OnSectionEndDrag;
+    property OnDrawSection;
+    property OnCustomDrawSection;
     property Align;
     { Every sibling in this family publishes Anchors (TTyTreeView, TTyListView) and the strip
       did not, so the one layout a header strip most obviously wants -- pinned left+right+top
@@ -338,7 +552,40 @@ function TyHeaderResizeEdgeAtX(const AWidths: array of Integer; const AClient: T
 function TyHeaderSortTriangle(const ACellRect: TRect; ADir: TTyHeaderSortDirection; ASizeDev: Integer;
   ARightToLeft: Boolean = False): TTyHeaderTriangle;
 
+{ #427/#428. Lay one section cell out: the check box at the cell's reading start, then the
+  icon and the caption -- the two as ONE group placed by AAlignment, the icon before the
+  caption or after it (AImageAfter), as Windows places HDF_IMAGE with HDF_LEFT / HDF_RIGHT /
+  HDF_CENTER -- and the sort gutter at the reading end. ATextWidth is the caption's measured
+  width. When the group does not fit it starts at the slot's reading start and the caption
+  gives way (TextPlaced False). An icon with no room at all is left out. Without an icon the
+  caption slot is exactly the one the strip always drew into.
+  ARightToLeft reflects the finished layout inside ACell -- the paint and the check-box hit
+  test both take their rects from here, so a mirrored box cannot answer on the other side. }
+function TyHeaderSectionLayout(const ACell: TRect; const AMetrics: TTyHeaderPartMetrics;
+  ATextWidth: Integer; AAlignment: TAlignment; AImageAfter: Boolean;
+  ARightToLeft: Boolean = False): TTyHeaderSectionParts;
+
+{ #428. The section a reorder drag at device X is over: the section under X, else -- off the
+  strip -- the shown section at the end X left by (the first on the reading-start side, the
+  last on the other). -1 when no section is shown. Same tiling as the paint. }
+function TyHeaderDropIndexAtX(const AWidths: array of Integer; const AClient: TRect; X: Integer;
+  ARightToLeft: Boolean = False): Integer;
+
 implementation
+
+uses
+  LCLIntf, tyControls.ImageDraw;
+
+type
+  { A section whose painting waits for the canvas pass after EndPaint: an owner-drawn one
+    (Owner) or one with a custom-draw handler. R is painter-local. }
+  TTyHeaderDeferredSection = record
+    Index: Integer;
+    R: TRect;
+    State: TOwnerDrawState;
+    Hot: Boolean;
+    Owner: Boolean;
+  end;
 
 { ---- pure geometry ---- }
 
@@ -489,6 +736,92 @@ begin
   end;
 end;
 
+function TyHeaderSectionLayout(const ACell: TRect; const AMetrics: TTyHeaderPartMetrics;
+  ATextWidth: Integer; AAlignment: TAlignment; AImageAfter: Boolean;
+  ARightToLeft: Boolean): TTyHeaderSectionParts;
+var
+  h, x0, x1, sz, top, imgW, groupW, gx, ix: Integer;
+begin
+  Result := Default(TTyHeaderSectionParts);
+  h := ACell.Bottom - ACell.Top;
+  { Laid out reading rightward, then reflected once at the end -- the same rule as the
+    tiling: one layout, never a second one written backwards. }
+  x0 := ACell.Left + AMetrics.PadL;
+  x1 := ACell.Right - AMetrics.PadR - AMetrics.Gutter;
+  if AMetrics.CheckBox > 0 then
+  begin
+    sz := AMetrics.CheckBox;
+    if sz > h then sz := h;
+    top := ACell.Top + (h - sz) div 2;
+    Result.CheckBox := Rect(x0, top, x0 + sz, top + sz);
+    x0 := x0 + sz + AMetrics.CheckGap;
+  end;
+  imgW := AMetrics.Image;
+  if imgW > h then imgW := h;
+  if x1 - x0 < imgW then imgW := 0;      // no room for the icon: leave it out
+  if imgW <= 0 then
+    Result.Text := Rect(x0, ACell.Top, x1, ACell.Bottom)
+  else
+  begin
+    if ATextWidth > 0 then groupW := imgW + AMetrics.ImageGap + ATextWidth
+    else groupW := imgW;
+    Result.TextPlaced := groupW <= x1 - x0;
+    gx := x0;
+    if Result.TextPlaced then
+      case AAlignment of
+        taRightJustify: gx := x1 - groupW;
+        taCenter:       gx := x0 + (x1 - x0 - groupW) div 2;
+      end;
+    top := ACell.Top + (h - imgW) div 2;
+    if not AImageAfter then
+    begin
+      Result.Image := Rect(gx, top, gx + imgW, top + imgW);
+      Result.Text := Rect(gx + imgW + AMetrics.ImageGap, ACell.Top, x1, ACell.Bottom);
+    end
+    else
+    begin
+      { After the caption: right behind it when the two fit, else pinned to the slot's end
+        with the caption giving way in front of it. }
+      if Result.TextPlaced then ix := gx + groupW - imgW
+      else ix := x1 - imgW;
+      Result.Image := Rect(ix, top, ix + imgW, top + imgW);
+      Result.Text := Rect(gx, ACell.Top, ix - AMetrics.ImageGap, ACell.Bottom);
+    end;
+  end;
+  if Result.Text.Right < Result.Text.Left then Result.Text.Right := Result.Text.Left;
+  if ARightToLeft then
+  begin
+    if not IsRectEmpty(Result.CheckBox) then
+      Result.CheckBox := BidiFlipRect(Result.CheckBox, ACell, True);
+    if not IsRectEmpty(Result.Image) then
+      Result.Image := BidiFlipRect(Result.Image, ACell, True);
+    Result.Text := BidiFlipRect(Result.Text, ACell, True);
+  end;
+end;
+
+function TyHeaderDropIndexAtX(const AWidths: array of Integer; const AClient: TRect; X: Integer;
+  ARightToLeft: Boolean): Integer;
+var
+  i, first, last: Integer;
+  onLeft: Boolean;
+begin
+  Result := TyHeaderSectionAtX(AWidths, AClient, X, ARightToLeft);
+  if Result >= 0 then Exit;
+  first := -1;
+  last := -1;
+  for i := 0 to High(AWidths) do
+    if AWidths[i] > 0 then
+    begin
+      if first < 0 then first := i;
+      last := i;
+    end;
+  if first < 0 then Exit;
+  { Off the strip, which is one contiguous run: X is past one of its two physical ends. The
+    left end is the reading start reading rightward and the reading end when mirrored. }
+  onLeft := X < (AClient.Left + AClient.Right) div 2;
+  if onLeft <> ARightToLeft then Result := first else Result := last;
+end;
+
 { ---- TTyHeaderSection ---- }
 
 function TTyHeaderSection.GetVisible: Boolean;
@@ -501,6 +834,17 @@ begin
   FHidden := not AValue;
 end;
 
+function TTyHeaderSection.GetImageIndex: Integer;
+begin
+  Result := FImageSlot - 1;
+end;
+
+procedure TTyHeaderSection.SetImageIndex(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;   // one "no icon" value, not a range of them
+  FImageSlot := AValue + 1;
+end;
+
 { ---- TTyCustomHeaderControl ---- }
 
 constructor TTyCustomHeaderControl.Create(AOwner: TComponent);
@@ -510,6 +854,10 @@ begin
   FHotIndex := -1;
   FKeyIndex := -1;
   FResizeIndex := -1;
+  FPressIndex := -1;
+  FDropIndex := -1;
+  FImagesLink := TChangeLink.Create;
+  FImagesLink.OnChange := @ImagesChanged;
   Width := 300;
   Height := TyDensityHeight(ActiveController, TyHeaderDefaultHeight);
   { A standalone strip is not chrome — it is the control the user acts on: a click on a
@@ -520,6 +868,308 @@ begin
     header BAND a grid/tree paints inside itself, but that band is not this control (this
     one is never embedded; every user of it drops it on a form). }
   TabStop := True;
+end;
+
+destructor TTyCustomHeaderControl.Destroy;
+begin
+  if FImages <> nil then FImages.UnRegisterChanges(FImagesLink);
+  FImages := nil;
+  FreeAndNil(FImagesLink);
+  inherited Destroy;
+end;
+
+procedure TTyCustomHeaderControl.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent <> nil) and (AComponent = FImages) then
+  begin
+    { Off the list's links before the field goes: opRemove also comes from RemoveComponent,
+      the list then lives on, and a link left on it would call into a freed strip. }
+    FImages.UnRegisterChanges(FImagesLink);
+    FImages := nil;
+    if not (csDestroying in ComponentState) then Invalidate;
+  end;
+end;
+
+procedure TTyCustomHeaderControl.Loaded;
+begin
+  inherited Loaded;
+  TyImageListGuardLoaded(Self);   // the wrong-class Images references refused while reading
+end;
+
+procedure TTyCustomHeaderControl.ImagesChanged(Sender: TObject);
+begin
+  if not (csDestroying in ComponentState) then Invalidate;
+end;
+
+procedure TTyCustomHeaderControl.SetImages(AValue: TCustomImageList);
+begin
+  { A 3.x-style form can name an image collection here and the reader hands it over
+    unchecked; it is refused before anything treats it as a list (TyAcceptImageList). }
+  if not TyAcceptImageList(Self, TObject(AValue), 'Images') then Exit;
+  if FImages = AValue then Exit;
+  if FImages <> nil then
+  begin
+    FImages.UnRegisterChanges(FImagesLink);
+    FImages.RemoveFreeNotification(Self);
+  end;
+  FImages := AValue;
+  if FImages <> nil then
+  begin
+    FImages.FreeNotification(Self);
+    FImages.RegisterChanges(FImagesLink);
+  end;
+  Invalidate;
+end;
+
+procedure TTyCustomHeaderControl.SetImagesWidth(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;   // 0 = follow the theme token; negative is not a size
+  if FImagesWidth = AValue then Exit;
+  FImagesWidth := AValue;
+  Invalidate;
+end;
+
+procedure TTyCustomHeaderControl.SetCheckBoxes(AValue: Boolean);
+begin
+  if FCheckBoxes = AValue then Exit;
+  FCheckBoxes := AValue;
+  Invalidate;
+end;
+
+function TTyCustomHeaderControl.GetSectionChecked(AIndex: Integer): Boolean;
+begin
+  Result := GetSection(AIndex).Checked;
+end;
+
+procedure TTyCustomHeaderControl.SetSectionChecked(AIndex: Integer; AValue: Boolean);
+begin
+  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if FSections[AIndex].Checked = AValue then Exit;
+  FSections[AIndex].Checked := AValue;
+  Invalidate;
+  SectionCheck(AIndex);
+end;
+
+function TTyCustomHeaderControl.GetSectionCheckBox(AIndex: Integer): Boolean;
+begin
+  Result := GetSection(AIndex).CheckBox;
+end;
+
+procedure TTyCustomHeaderControl.SetSectionCheckBox(AIndex: Integer; AValue: Boolean);
+begin
+  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if FSections[AIndex].CheckBox = AValue then Exit;
+  FSections[AIndex].CheckBox := AValue;
+  Invalidate;
+end;
+
+function TTyCustomHeaderControl.GetSectionImageIndex(AIndex: Integer): Integer;
+var
+  n: Integer;
+begin
+  { DERIVED from the name whenever the list knows it, else the index last written -- the rule
+    TTyColumn.ImageIndex and TTyImageRef follow, so "set the name, read the index" and "set
+    the index, read the name" agree. }
+  Result := -1;
+  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if FSections[AIndex].ImageName <> '' then
+  begin
+    n := TyImageIndexOfName(FImages, FSections[AIndex].ImageName);
+    if n >= 0 then Exit(n);
+  end;
+  Result := FSections[AIndex].ImageIndex;
+end;
+
+procedure TTyCustomHeaderControl.SetSectionImageIndex(AIndex: Integer; AValue: Integer);
+begin
+  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if AValue < -1 then AValue := -1;
+  FSections[AIndex].ImageIndex := AValue;
+  { The name at that position becomes the durable key -- '' on a list without names, or with
+    no list yet, and the index keeps drawing. }
+  if AValue < 0 then FSections[AIndex].ImageName := ''
+  else FSections[AIndex].ImageName := TyImageNameOfIndex(FImages, AValue);
+  Invalidate;
+end;
+
+function TTyCustomHeaderControl.GetSectionImageName(AIndex: Integer): string;
+begin
+  Result := GetSection(AIndex).ImageName;
+end;
+
+procedure TTyCustomHeaderControl.SetSectionImageName(AIndex: Integer; const AValue: string);
+begin
+  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  { A written name is the whole truth: it supersedes the index written before it, so a name
+    the list lacks shows no icon rather than whatever the old index pointed at. }
+  FSections[AIndex].ImageName := AValue;
+  FSections[AIndex].ImageIndex := -1;
+  Invalidate;
+end;
+
+function TTyCustomHeaderControl.GetSectionStyle(AIndex: Integer): TTyHeaderSectionStyle;
+begin
+  Result := GetSection(AIndex).Style;
+end;
+
+procedure TTyCustomHeaderControl.SetSectionStyle(AIndex: Integer; AValue: TTyHeaderSectionStyle);
+begin
+  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if FSections[AIndex].Style = AValue then Exit;
+  FSections[AIndex].Style := AValue;
+  Invalidate;
+end;
+
+function TTyCustomHeaderControl.CheckBoxShown(AIndex: Integer): Boolean;
+begin
+  Result := FCheckBoxes and (AIndex >= 0) and (AIndex < Length(FSections))
+    and FSections[AIndex].CheckBox and FSections[AIndex].Visible;
+end;
+
+function TTyCustomHeaderControl.DrawnImageIndex(AIndex: Integer): Integer;
+begin
+  Result := -1;
+  if FImages = nil then Exit;
+  Result := GetSectionImageIndex(AIndex);
+  if (Result < 0) or (Result >= TyImageCount(FImages)) then Result := -1;
+end;
+
+function TTyCustomHeaderControl.PartMetrics(AIndex, APPI: Integer): TTyHeaderPartMetrics;
+var
+  logical: Integer;
+begin
+  Result := Default(TTyHeaderPartMetrics);
+  if APPI <= 0 then APPI := 96;
+  Result.PadL := MulDiv(6, APPI, 96);
+  Result.PadR := MulDiv(6, APPI, 96);
+  { A sorted section keeps a gutter for the triangle at its reading end: two glyph widths. }
+  if (AIndex >= 0) and (AIndex < Length(FSections))
+     and (FSections[AIndex].SortDirection <> hsdNone) then
+    Result.Gutter := MulDiv(9, APPI, 96) * 2;
+  if CheckBoxShown(AIndex) then
+  begin
+    { The check box's own size and gap, so a header's box matches every other one in the skin. }
+    Result.CheckBox := MulDiv(StyleMetric('--checkbox-size', TyCheckBoxBox), APPI, 96);
+    Result.CheckGap := MulDiv(StyleMetric('--checkbox-gap', TyCheckBoxGap), APPI, 96);
+  end;
+  if DrawnImageIndex(AIndex) >= 0 then
+  begin
+    if FImagesWidth > 0 then logical := FImagesWidth
+    else logical := StyleMetric('--headercontrol-icon-size', TyHeaderIconSize);
+    if logical > 0 then
+    begin
+      Result.Image := MulDiv(logical, APPI, 96);
+      Result.ImageGap := MulDiv(StyleMetric('--headercontrol-icon-gap', TyHeaderIconGap), APPI, 96);
+    end;
+  end;
+end;
+
+function TTyCustomHeaderControl.CheckZoneRect(AIndex: Integer): TRect;
+var
+  rects: TTyHeaderRectArray;
+  parts: TTyHeaderSectionParts;
+  m: TTyHeaderPartMetrics;
+  cell: TRect;
+begin
+  Result := Rect(0, 0, 0, 0);
+  if not CheckBoxShown(AIndex) then Exit;
+  rects := TyHeaderSectionRects(DeviceWidths, ClientRect, IsRightToLeft);
+  if AIndex >= Length(rects) then Exit;
+  cell := rects[AIndex];
+  if cell.Right <= cell.Left then Exit;
+  m := PartMetrics(AIndex, Font.PixelsPerInch);
+  parts := TyHeaderSectionLayout(cell, m, 0, FSections[AIndex].Alignment,
+    FSections[AIndex].ImageLayout = taRightJustify, IsRightToLeft);
+  if IsRectEmpty(parts.CheckBox) then Exit;
+  { Generous on purpose: from the cell's reading start to halfway into the gap after the box,
+    the full height. The resize grip on the cell's edge is tested before this. }
+  if IsRightToLeft then
+    Result := Rect(parts.CheckBox.Left - m.CheckGap div 2, cell.Top, cell.Right, cell.Bottom)
+  else
+    Result := Rect(cell.Left, cell.Top, parts.CheckBox.Right + m.CheckGap div 2, cell.Bottom);
+end;
+
+function TTyCustomHeaderControl.SectionCheckBoxRect(AIndex: Integer): TRect;
+var
+  rects: TTyHeaderRectArray;
+  parts: TTyHeaderSectionParts;
+begin
+  Result := Rect(0, 0, 0, 0);
+  if not CheckBoxShown(AIndex) then Exit;
+  rects := TyHeaderSectionRects(DeviceWidths, ClientRect, IsRightToLeft);
+  if (AIndex >= Length(rects)) or (rects[AIndex].Right <= rects[AIndex].Left) then Exit;
+  parts := TyHeaderSectionLayout(rects[AIndex], PartMetrics(AIndex, Font.PixelsPerInch), 0,
+    FSections[AIndex].Alignment, FSections[AIndex].ImageLayout = taRightJustify, IsRightToLeft);
+  Result := parts.CheckBox;
+end;
+
+function TTyCustomHeaderControl.OwnerDrawn(AIndex: Integer): Boolean;
+begin
+  Result := Assigned(FOnDrawSection) and (AIndex >= 0) and (AIndex < Length(FSections))
+    and (FSections[AIndex].Style = hsOwnerDraw);
+end;
+
+function TTyCustomHeaderControl.SectionHot(AIndex: Integer): Boolean;
+begin
+  Result := (AIndex = FHotIndex) or ((FHotIndex < 0) and Focused and (AIndex = FKeyIndex));
+end;
+
+function TTyCustomHeaderControl.SectionDrawState(AIndex: Integer): TOwnerDrawState;
+begin
+  Result := [];
+  if not IsEnabled then Include(Result, odDisabled);
+  if AIndex = FHotIndex then Include(Result, odHotLight);
+  if Focused and (AIndex = FKeyIndex) then Include(Result, odFocused);
+  if (AIndex = FPressIndex) and not FPressOnCheck and not FDragging then
+    Include(Result, odSelected);
+  if CheckBoxShown(AIndex) and FSections[AIndex].Checked then Include(Result, odChecked);
+end;
+
+procedure TTyCustomHeaderControl.ToggleChecked(AIndex: Integer);
+begin
+  if not CheckBoxShown(AIndex) then Exit;
+  FKeyIndex := AIndex;   // the keyboard goes on from the section the user checked
+  SetSectionChecked(AIndex, not FSections[AIndex].Checked);
+end;
+
+procedure TTyCustomHeaderControl.EndPress;
+var
+  wasDragging: Boolean;
+begin
+  wasDragging := FDragging;
+  FDragging := False;
+  FDropIndex := -1;
+  if wasDragging and HandleAllocated and MouseCapture then MouseCapture := False;
+  { Only a strip whose handlers are told about pressed sections has a pressed look to undo. }
+  if wasDragging or ((FPressIndex >= 0)
+     and (Assigned(FOnDrawSection) or Assigned(FOnCustomDrawSection))) then
+    Invalidate;
+  FPressIndex := -1;
+  FPressOnCheck := False;
+end;
+
+procedure TTyCustomHeaderControl.MoveSection(AFromIndex, AToIndex: Integer);
+var
+  i: Integer;
+  tmp: TTyHeaderSection;
+begin
+  if (AFromIndex < 0) or (AFromIndex >= Length(FSections)) then Exit;
+  if AToIndex < 0 then AToIndex := 0;
+  if AToIndex > High(FSections) then AToIndex := High(FSections);
+  if AFromIndex = AToIndex then Exit;
+  tmp := FSections[AFromIndex];
+  if AFromIndex < AToIndex then
+    for i := AFromIndex to AToIndex - 1 do FSections[i] := FSections[i + 1]
+  else
+    for i := AFromIndex downto AToIndex + 1 do FSections[i] := FSections[i - 1];
+  FSections[AToIndex] := tmp;
+  { The keyboard's section is a SECTION, not a slot: it moves with the one it was on. }
+  if FKeyIndex = AFromIndex then FKeyIndex := AToIndex
+  else if (AFromIndex < FKeyIndex) and (FKeyIndex <= AToIndex) then Dec(FKeyIndex)
+  else if (AToIndex <= FKeyIndex) and (FKeyIndex < AFromIndex) then Inc(FKeyIndex);
+  FHotIndex := -1;   // the pointer is over a different section now; the next move says which
+  Invalidate;
 end;
 
 procedure TTyCustomHeaderControl.CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
@@ -565,6 +1215,23 @@ begin
     FOnSectionTrack(Self, AIndex, FSections[AIndex].Width, AState);
 end;
 
+procedure TTyCustomHeaderControl.SectionCheck(AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if Assigned(FOnSectionCheck) then FOnSectionCheck(Self, AIndex);
+end;
+
+function TTyCustomHeaderControl.SectionDrag(AFromIndex, AToIndex: Integer): Boolean;
+begin
+  Result := True;
+  if Assigned(FOnSectionDrag) then FOnSectionDrag(Self, AFromIndex, AToIndex, Result);
+end;
+
+procedure TTyCustomHeaderControl.SectionEndDrag;
+begin
+  if Assigned(FOnSectionEndDrag) then FOnSectionEndDrag(Self);
+end;
+
 function TTyCustomHeaderControl.GetStyleTypeKey: string;
 begin
   { Own key rather than the borrowed 'TyTreeHeader': a standalone header control was wearing the tree's clothes, so the same tokens meant two different things to two consumers.
@@ -587,11 +1254,16 @@ begin
 end;
 
 procedure TTyCustomHeaderControl.SetSection(AIndex: Integer; const AValue: TTyHeaderSection);
+var
+  wasChecked: Boolean;
 begin
   if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  wasChecked := FSections[AIndex].Checked;
   FSections[AIndex] := AValue;
   FSections[AIndex].Width := ClampSectionWidth(AIndex, FSections[AIndex].Width);
   Invalidate;
+  { #428: Checked reports its changes whichever way it is written. }
+  if FSections[AIndex].Checked <> wasChecked then SectionCheck(AIndex);
 end;
 
 function TTyCustomHeaderControl.ClampSectionWidth(AIndex, AWidth: Integer): Integer;
@@ -756,6 +1428,7 @@ begin
   if AIndex < 0 then AIndex := 0;
   if AIndex > Length(FSections) then AIndex := Length(FSections);
   Result := AIndex;
+  EndPress;   // a press or a drag in flight was about sections that just moved
   SetLength(FSections, Length(FSections) + 1);
 
   for i := High(FSections) downto AIndex + 1 do
@@ -775,6 +1448,7 @@ var
   i: Integer;
 begin
   if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  EndPress;
   for i := AIndex to High(FSections) - 1 do
     FSections[i] := FSections[i + 1];
   SetLength(FSections, Length(FSections) - 1);
@@ -784,6 +1458,7 @@ end;
 
 procedure TTyCustomHeaderControl.ClearSections;
 begin
+  EndPress;
   SetLength(FSections, 0);
   FHotIndex := -1;
   Invalidate;
@@ -807,24 +1482,256 @@ begin
   Invalidate;
 end;
 
+procedure TTyCustomHeaderControl.PaintSectionBackground(P: TTyPainter; const ACell: TRect;
+  AHot: Boolean);
+var
+  secStyle, hotStyle: TTyStyleSet;
+begin
+  // Section styles (base + hover). :selected is available too but the strip uses
+  // hover for the pointer; a sorted section is signalled by the triangle, not fill.
+  secStyle := PartStyle('TyTreeHeaderSection', '', TyStatesUnlessDisabled(Self, []));   // #118
+  if AHot then
+  begin
+    hotStyle := PartStyle('TyTreeHeaderSection', '', TyStatesUnlessDisabled(Self, [tysHover]));
+    if tpBackground in hotStyle.Present then
+    begin
+      P.FillBackground(ACell, hotStyle.Background, 0);
+      Exit;
+    end;
+  end;
+  if tpBackground in secStyle.Present then
+    P.FillBackground(ACell, secStyle.Background, 0);
+end;
+
+procedure TTyCustomHeaderControl.PaintCheckBox(P: TTyPainter; const ABox: TRect; AChecked: Boolean);
+var
+  cs: TTyStyleSet;
+  states: TTyStateSet;
+begin
+  { #428: the check box every list-like control in the library draws -- the 'TyCheckBox' token,
+    :active when checked (so the accent fill and its glyph colour resolve), :disabled with the
+    strip -- the way TTyCheckListBox paints its rows' boxes. }
+  if AChecked then states := [tysActive] else states := [tysNormal];
+  if not IsEnabled then
+  begin
+    Exclude(states, tysNormal);
+    Include(states, tysDisabled);
+  end;
+  cs := ActiveController.Model.ResolveStyle('TyCheckBox', '', states);
+  if tpBackground in cs.Present then
+    P.FillBackground(ABox, cs.Background, cs.BorderRadius,
+      (tpBorderColor in cs.Present) and (cs.BorderWidth > 0));
+  if (tpBorderColor in cs.Present) and (cs.BorderWidth > 0) then
+    P.StrokeBorder(ABox, cs.BorderRadius, cs.BorderWidth, cs.BorderColor);
+  if AChecked then
+    TyDrawGlyph(P, ActiveController, ABox, '--glyph-check', tgCheck, cs.TextColor, 2);
+end;
+
+procedure TTyCustomHeaderControl.PaintSectionContent(P: TTyPainter; AIndex: Integer;
+  const ACell, AClip: TRect; AHot: Boolean);
+var
+  S, secStyle: TTyStyleSet;
+  parts: TTyHeaderSectionParts;
+  m: TTyHeaderPartMetrics;
+  clipR: TRect;
+  sortSize, imgIdx, textW: Integer;
+  tri: TTyHeaderTriangle;
+  ctx: TBGRACanvas2D;
+  txtColor: TTyColor;
+  fontName: string;
+  fontSize, fontWeight: Integer;
+  sec: TTyHeaderSection;
+begin
+  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  sec := FSections[AIndex];
+  S := CurrentStyle;
+  secStyle := PartStyle('TyTreeHeaderSection', '', TyStatesUnlessDisabled(Self, []));   // #118
+
+  // Resolve text facets — section style if present, else the strip style.
+  if tpTextColor in secStyle.Present then
+  begin
+    txtColor := secStyle.TextColor;
+    fontName := secStyle.FontName;
+    fontSize := ResolveFontSize(secStyle);
+    fontWeight := secStyle.FontWeight;
+  end
+  else
+  begin
+    txtColor := S.TextColor;
+    fontName := S.FontName;
+    fontSize := ResolveFontSize(S);
+    fontWeight := S.FontWeight;
+  end;
+
+  sortSize := P.Scale(9);
+  { The layout the check-box hit test uses too (PartMetrics + TyHeaderSectionLayout): the
+    box that answers a click is the box drawn. A sorted section reserves the gutter for the
+    triangle at its reading END, and the reflection puts the gutter and the glyph on the
+    same side without computing either twice. }
+  m := PartMetrics(AIndex, P.PPI);
+  imgIdx := DrawnImageIndex(AIndex);
+  textW := 0;
+  if (m.Image > 0) and (sec.Text <> '') then
+    textW := P.MeasureText(sec.Text, fontName, fontSize, fontWeight).cx;
+  parts := TyHeaderSectionLayout(ACell, m, textW, sec.Alignment,
+    sec.ImageLayout = taRightJustify, IsRightToLeft);
+
+  if not IsRectEmpty(parts.CheckBox) then
+    PaintCheckBox(P, parts.CheckBox, sec.Checked);
+
+  { #427: the icon -- in the caption's colour when it is a glyph that takes the ink, in its own
+    colours when it is a picture (tyControls.ImageDraw, "the ink"); dimmed with the strip. }
+  if (imgIdx >= 0) and not IsRectEmpty(parts.Image) then
+    TyBlitImageScaled(P, FImages, imgIdx, parts.Image.Left, parts.Image.Top,
+      parts.Image.Right - parts.Image.Left, not IsEnabled, txtColor);
+
+  { Clip the caption so it never bleeds past the strip. BOTH edges are clamped because
+    which one an overfull strip overruns follows the direction -- the last section runs
+    off the right when reading rightward and off the left when mirrored. The clamp that
+    cannot fire is a no-op, not a behaviour change. }
+  clipR := parts.Text;
+  if clipR.Right > AClip.Right then clipR.Right := AClip.Right;
+  if clipR.Left < AClip.Left then clipR.Left := AClip.Left;
+  if (sec.Text <> '') and (clipR.Left < clipR.Right) then
+  begin
+    if IsRectEmpty(parts.Image) then
+      { No icon: the caption keeps the section's Alignment in its slot, as it always did. }
+      P.DrawText(clipR, sec.Text, fontName, fontSize, fontWeight,
+        txtColor, sec.Alignment, tlCenter, True)
+    else
+      { Beside an icon the pair was placed as one group, so the caption is drawn from its
+        reading start -- exactly where the layout put it, and with an ellipsis only when it had
+        to give way. }
+      P.DrawText(clipR, sec.Text, fontName, fontSize, fontWeight,
+        txtColor, taLeftJustify, tlCenter, not parts.TextPlaced);
+  end;
+
+  // Sort-indicator triangle.
+  if sec.SortDirection <> hsdNone then
+  begin
+    tri := TyHeaderSortTriangle(ACell, sec.SortDirection, sortSize, IsRightToLeft);
+    ctx := P.Bitmap.Canvas2D;
+    ctx.beginPath;
+    ctx.moveTo(tri[0].X + 0.5, tri[0].Y + 0.5);
+    ctx.lineTo(tri[1].X + 0.5, tri[1].Y + 0.5);
+    ctx.lineTo(tri[2].X + 0.5, tri[2].Y + 0.5);
+    ctx.closePath;
+    ctx.fillStyle(TyColorToBGRA(txtColor));
+    TyCtxFill(ctx);
+  end;
+end;
+
+procedure TTyCustomHeaderControl.PaintStripChrome(P: TTyPainter; const R: TRect;
+  const ARects: TTyHeaderRectArray);
+var
+  S: TTyStyleSet;
+  i, lastVisible, dividerX, x: Integer;
+  cell: TRect;
+  accent: TBGRAPixel;
+begin
+  S := CurrentStyle;
+  { The LAST section still on screen -- not necessarily the last index, once a trailing
+    section can be hidden. Only it is allowed to skip its divider, because the edge it
+    would draw on is the control's own. Deliberately an index in SECTION order, not a
+    physical side: mirroring moves that section from the right end of the strip to the
+    left, and it is still the one whose shared edge does not exist. }
+  lastVisible := -1;
+  for i := 0 to High(ARects) do
+    if ARects[i].Right > ARects[i].Left then lastVisible := i;
+  for i := 0 to lastVisible - 1 do
+  begin
+    cell := ARects[i];
+    if cell.Right <= cell.Left then Continue;
+    { The divider on the side this section shares with its successor -- its right when
+      reading rightward, its left when mirrored. `i < lastVisible` needs no mirroring of
+      its own: the section that skips its divider is still the LAST visible one, whose
+      shared edge is the control's own edge in either direction.
+      The mirrored column is Left, not Left - 1: reflecting the innermost pixel column of
+      a cell (Right - 1) lands on Left, so the rule stays "the last pixel inside me". }
+    if IsRightToLeft then dividerX := cell.Left
+    else dividerX := cell.Right - 1;
+    { One layout pixel column, which on a layer at a device scale is DeviceScale device
+      pixels wide (#83). }
+    P.Bitmap.FillRect(P.Dev(Rect(dividerX, cell.Top, dividerX + 1, cell.Bottom)),
+      TyColorToBGRA(S.BorderColor), dmDrawWithTransparency);
+  end;
+
+  { #428: a reorder drag shows what moves and where it lands, as the tree's header does: a
+    translucent accent over the dragged section where it still is, and a 2px accent bar on
+    the side of the target the section will land on -- the target's leading edge when it
+    moves toward the reading start, its trailing edge when it moves the other way. The
+    accent is the theme's, falling back to the strip's own border colour. }
+  if FDragging and (FPressIndex >= 0) and (FPressIndex < Length(ARects)) then
+  begin
+    accent := TyColorToBGRA(StyleColor('--accent', S.BorderColor));
+    cell := ARects[FPressIndex];
+    if cell.Left < R.Left then cell.Left := R.Left;
+    if cell.Right > R.Right then cell.Right := R.Right;
+    if cell.Left < cell.Right then
+      P.Bitmap.FillRect(P.Dev(cell), BGRA(accent.red, accent.green, accent.blue, 100),
+        dmDrawWithTransparency);
+    if (FDropIndex >= 0) and (FDropIndex < Length(ARects)) and (FDropIndex <> FPressIndex) then
+    begin
+      cell := ARects[FDropIndex];
+      if (FDropIndex < FPressIndex) <> IsRightToLeft then x := cell.Left
+      else x := cell.Right - 2;
+      if x > R.Right - 2 then x := R.Right - 2;
+      if x < R.Left then x := R.Left;
+      P.Bitmap.FillRect(P.Dev(Rect(x, R.Top, x + 2, R.Bottom)), accent, dmDrawWithTransparency);
+    end;
+  end;
+end;
+
+procedure TTyCustomHeaderControl.PaintSectionOnCanvas(ACanvas: TCanvas; AIndex: Integer;
+  const ARect: TRect; APPI: Integer; AHot, ABackground: Boolean);
+var
+  P: TTyPainter;
+  local: TRect;
+begin
+  if (ACanvas = nil) or (ARect.Right <= ARect.Left) or (ARect.Bottom <= ARect.Top) then Exit;
+  P := TTyPainter.Create;
+  try
+    { A layer of its own over ARect, alpha-blitted onto what the canvas already holds -- so the
+      default lands on top of a handler's drawing instead of under it. }
+    P.BeginPaint(ACanvas, ARect, APPI, IsRightToLeft);
+    local := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+    if ABackground then PaintSectionBackground(P, local, AHot);
+    PaintSectionContent(P, AIndex, local, local, AHot);
+    P.EndPaint;
+  finally
+    P.Free;
+  end;
+end;
+
+procedure TTyCustomHeaderControl.DefaultDrawSection(ACanvas: TCanvas; AIndex: Integer;
+  const ARect: TRect; AState: TOwnerDrawState);
+var
+  ppi: Integer;
+begin
+  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  ppi := Font.PixelsPerInch;
+  if ppi <= 0 then ppi := 96;
+  PaintSectionOnCanvas(ACanvas, AIndex, ARect, ppi,
+    (odHotLight in AState) or (odFocused in AState), True);
+end;
+
 procedure TTyCustomHeaderControl.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
 var
   P: TTyPainter;
-  S, secStyle, hotStyle: TTyStyleSet;
-  R, cellRect, textRect, clipR: TRect;
+  S: TTyStyleSet;
+  R, cellRect, canvasR: TRect;
   rects: TTyHeaderRectArray;
-  widths: TIntegerDynArray;
-  i, padL, padR, sortSize, gutter, lastVisible, dividerX: Integer;
-  tri: TTyHeaderTriangle;
-  ctx: TBGRACanvas2D;
-  txtColor, dividerColor: TTyColor;
-  useSecColor: Boolean;
-  fontName: string;
-  fontSize, fontWeight: Integer;
+  i, k, n: Integer;
+  deferred: array of TTyHeaderDeferredSection;
+  defaultDraw: Boolean;
 begin
+  n := 0;
+  deferred := nil;
+  R := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+  // Device-px widths -> tiled rects. Pure math == hit-test geometry.
+  rects := TyHeaderSectionRects(DeviceWidths, R, IsRightToLeft);
   P := TTyPainter.Create;
   try
-    R := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
     { Arming the painter is safe here only because the GEOMETRY below mirrors too: each
       caption is drawn into a slot this method has already reflected, so the alignment the
       painter resolves and the slot it resolves it in agree. A strip that armed the painter
@@ -835,112 +1742,79 @@ begin
     // Strip background + border from 'TyHeaderControl' (GetStyleTypeKey).
     DrawFrame(P, R, S);
 
-    // Section styles (base + hover). :selected is available too but the strip uses
-    // hover for the pointer; a sorted section is signalled by the triangle, not fill.
-    secStyle := PartStyle('TyTreeHeaderSection', '', TyStatesUnlessDisabled(Self, []));   // #118
-    hotStyle := PartStyle('TyTreeHeaderSection', '', TyStatesUnlessDisabled(Self, [tysHover]));
-
-    // Device-px widths -> tiled rects. Pure math == hit-test geometry.
-    widths := DeviceWidths;
-    rects := TyHeaderSectionRects(widths, R, IsRightToLeft);
-    { The LAST section still on screen -- not necessarily the last index, once a trailing
-      section can be hidden. Only it is allowed to skip its divider, because the edge it
-      would draw on is the control's own. Deliberately an index in SECTION order, not a
-      physical side: mirroring moves that section from the right end of the strip to the
-      left, and it is still the one whose shared edge does not exist. }
-    lastVisible := -1;
-    for i := 0 to High(widths) do
-      if widths[i] > 0 then lastVisible := i;
-
-    padL := P.Scale(6);
-    padR := P.Scale(6);
-    sortSize := P.Scale(9);
-    dividerColor := S.BorderColor;
-
     for i := 0 to High(rects) do
     begin
       cellRect := rects[i];
       if cellRect.Right <= cellRect.Left then Continue;
-
-      // Hover fill for the hot section.
-      if ((i = FHotIndex) or ((FHotIndex < 0) and Focused and (i = FKeyIndex)))
-         and (tpBackground in hotStyle.Present) then
-        P.FillBackground(cellRect, hotStyle.Background, 0)
-      else if tpBackground in secStyle.Present then
-        P.FillBackground(cellRect, secStyle.Background, 0);
-
-      // Resolve text facets — section style if present, else the strip style.
-      useSecColor := tpTextColor in secStyle.Present;
-      if useSecColor then
+      { #427: an owner-drawn section is all the handler's, and one with a custom-draw handler
+        gets its background now and the rest after the handler. Both handlers draw on the
+        CANVAS, so they wait for EndPaint: a GDI draw made before it is erased by the blit. }
+      if OwnerDrawn(i) or Assigned(FOnCustomDrawSection) then
       begin
-        txtColor := secStyle.TextColor;
-        fontName := secStyle.FontName;
-        fontSize := ResolveFontSize(secStyle);
-        fontWeight := secStyle.FontWeight;
-      end
-      else
-      begin
-        txtColor := S.TextColor;
-        fontName := S.FontName;
-        fontSize := ResolveFontSize(S);
-        fontWeight := S.FontWeight;
+        if n = Length(deferred) then SetLength(deferred, n + 8);
+        deferred[n].Index := i;
+        deferred[n].R := cellRect;
+        deferred[n].State := SectionDrawState(i);
+        deferred[n].Hot := SectionHot(i);
+        deferred[n].Owner := OwnerDrawn(i);
+        Inc(n);
+        if not deferred[n - 1].Owner then
+          PaintSectionBackground(P, cellRect, deferred[n - 1].Hot);
+        Continue;
       end;
-
-      // A sorted section reserves a gutter for the triangle at its reading END; the flip
-      // below puts the gutter and the glyph on the same side without computing either twice.
-      gutter := 0;
-      if FSections[i].SortDirection <> hsdNone then
-        gutter := sortSize * 2;
-
-      textRect := Rect(cellRect.Left + padL, cellRect.Top,
-        cellRect.Right - padR - gutter, cellRect.Bottom);
-      { Reflect the finished slot inside its own cell rather than rebuilding it from the
-        other edge: the sort gutter then lands on the same side as the triangle by
-        construction, because both are the reflection of the same pair. }
-      if IsRightToLeft then
-        textRect := BidiFlipRect(textRect, cellRect, True);
-      { Clip the caption so it never bleeds past the strip. BOTH edges are clamped because
-        which one an overfull strip overruns follows the direction -- the last section runs
-        off the right when reading rightward and off the left when mirrored. The clamp that
-        cannot fire is a no-op, not a behaviour change. }
-      clipR := textRect;
-      if clipR.Right > R.Right then clipR.Right := R.Right;
-      if clipR.Left < R.Left then clipR.Left := R.Left;
-      if (FSections[i].Text <> '') and (clipR.Left < clipR.Right) then
-        P.DrawText(clipR, FSections[i].Text, fontName, fontSize, fontWeight,
-          txtColor, FSections[i].Alignment, tlCenter, True);
-
-      // Sort-indicator triangle.
-      if FSections[i].SortDirection <> hsdNone then
-      begin
-        tri := TyHeaderSortTriangle(cellRect, FSections[i].SortDirection, sortSize, IsRightToLeft);
-        ctx := P.Bitmap.Canvas2D;
-        ctx.beginPath;
-        ctx.moveTo(tri[0].X + 0.5, tri[0].Y + 0.5);
-        ctx.lineTo(tri[1].X + 0.5, tri[1].Y + 0.5);
-        ctx.lineTo(tri[2].X + 0.5, tri[2].Y + 0.5);
-        ctx.closePath;
-        ctx.fillStyle(TyColorToBGRA(txtColor));
-        TyCtxFill(ctx);
-      end;
-
-      { The divider on the side this section shares with its successor -- its right when
-        reading rightward, its left when mirrored. `i < lastVisible` needs no mirroring of
-        its own: the section that skips its divider is still the LAST visible one, whose
-        shared edge is the control's own edge in either direction.
-        The mirrored column is Left, not Left - 1: reflecting the innermost pixel column of
-        a cell (Right - 1) lands on Left, so the rule stays "the last pixel inside me". }
-      if i < lastVisible then
-      begin
-        if IsRightToLeft then dividerX := cellRect.Left
-        else dividerX := cellRect.Right - 1;
-        { One layout pixel column, which on a layer at a device scale is DeviceScale device
-          pixels wide (#83). }
-        P.Bitmap.FillRect(P.Dev(Rect(dividerX, cellRect.Top, dividerX + 1, cellRect.Bottom)),
-          TyColorToBGRA(dividerColor), dmDrawWithTransparency);
-      end;
+      PaintSectionBackground(P, cellRect, SectionHot(i));
+      PaintSectionContent(P, i, cellRect, R, SectionHot(i));
     end;
 
+    { The dividers and the drag marks go over every section. With no handler to wait for they
+      are part of this layer, which is every strip that existed before #427. }
+    if n = 0 then PaintStripChrome(P, R, rects);
+    P.EndPaint;
+  finally
+    P.Free;
+  end;
+  if n = 0 then Exit;
+
+  for k := 0 to n - 1 do
+  begin
+    { Painter-local rects; offset into canvas coords and clip each handler to its own cell
+      within the strip, so none can bleed into its neighbour. SaveHandleState rather than raw
+      SaveDC: an LCL TCanvas caches its selected objects, and RestoreDC behind its back makes
+      the cache lie to the next handler (see TTyCustomComboBox.DispatchRowOwnerDraw). }
+    canvasR := deferred[k].R;
+    Types.OffsetRect(canvasR, ARect.Left, ARect.Top);
+    defaultDraw := True;
+    ACanvas.SaveHandleState;
+    try
+      IntersectClipRect(ACanvas.Handle, ARect.Left, ARect.Top, ARect.Right, ARect.Bottom);
+      IntersectClipRect(ACanvas.Handle, canvasR.Left, canvasR.Top, canvasR.Right, canvasR.Bottom);
+      if deferred[k].Owner then
+        FOnDrawSection(Self, ACanvas, deferred[k].Index, canvasR, deferred[k].State)
+      else
+        FOnCustomDrawSection(Self, ACanvas, deferred[k].Index, canvasR, deferred[k].State,
+          defaultDraw);
+    finally
+      ACanvas.RestoreHandleState;
+    end;
+    if (not deferred[k].Owner) and defaultDraw then
+    begin
+      { Laid out in the whole cell, as in the layer, but kept inside the strip: the last
+        section of an overfull strip runs past it. }
+      ACanvas.SaveHandleState;
+      try
+        IntersectClipRect(ACanvas.Handle, ARect.Left, ARect.Top, ARect.Right, ARect.Bottom);
+        PaintSectionOnCanvas(ACanvas, deferred[k].Index, canvasR, APPI, deferred[k].Hot, False);
+      finally
+        ACanvas.RestoreHandleState;
+      end;
+    end;
+  end;
+
+  { The dividers and the drag marks once more, over what the handlers drew. }
+  P := TTyPainter.Create;
+  try
+    P.BeginPaint(ACanvas, ARect, APPI, IsRightToLeft);
+    PaintStripChrome(P, R, rects);
     P.EndPaint;
   finally
     P.Free;
@@ -955,14 +1829,29 @@ end;
 procedure TTyCustomHeaderControl.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   widths: TIntegerDynArray;
-  edge: Integer;
+  edge, hit: Integer;
 begin
   inherited MouseDown(Button, Shift, X, Y);
   if (Button <> mbLeft) or not IsEnabled then Exit;
+  EndPress;
+  FDragCancelled := False;
   widths := DeviceWidths;
   // A boundary within the grip starts a resize; otherwise a plain section press.
   edge := TyHeaderResizeEdgeAtX(widths, ClientRect, X, ScaledGrip, IsRightToLeft);
-  if edge >= 0 then
+  if edge < 0 then
+  begin
+    { #428: remember the press -- which section, and whether on its check box -- so the
+      release can tell a check from a click, and a move can tell a drag from either. }
+    hit :=TyHeaderSectionAtX(widths, ClientRect, X, IsRightToLeft);
+    if hit >= 0 then
+    begin
+      FPressIndex := hit;
+      FPressOnCheck := PtInRect(CheckZoneRect(hit), Point(X, Y));
+      FDragStartX := X;
+      if Assigned(FOnDrawSection) or Assigned(FOnCustomDrawSection) then Invalidate;   // odSelected
+    end;
+  end
+  else
   begin
     FResizing := True;
     FResizeIndex := edge;
@@ -980,9 +1869,35 @@ end;
 procedure TTyCustomHeaderControl.MouseMove(Shift: TShiftState; X, Y: Integer);
 var
   widths: TIntegerDynArray;
-  deltaLogical, newW, edge, hit: Integer;
+  deltaLogical, newW, edge, hit, drop: Integer;
 begin
   inherited MouseMove(Shift, X, Y);
+  { #428: a pressed section body that travels past the threshold is a reorder drag. A press on
+    a check box never is: it is a check or nothing. }
+  if FDragReorder and (FPressIndex >= 0) and (FPressIndex < Length(FSections))
+     and not FPressOnCheck and (ssLeft in Shift) then
+  begin
+    if (not FDragging)
+       and (Abs(X - FDragStartX) > MulDiv(TyHeaderDragThreshold, Font.PixelsPerInch, 96)) then
+    begin
+      FDragging := True;
+      FDropIndex := FPressIndex;
+      if HandleAllocated then MouseCapture := True;
+      SetResizeCursor(False);
+      Invalidate;
+    end;
+    if FDragging then
+    begin
+      drop := TyHeaderDropIndexAtX(DeviceWidths, ClientRect, X, IsRightToLeft);
+      if drop < 0 then drop := FPressIndex;
+      if drop <> FDropIndex then
+      begin
+        FDropIndex := drop;
+        Invalidate;
+      end;
+      Exit;
+    end;
+  end;
   if FResizing and (FResizeIndex >= 0) and (FResizeIndex < Length(FSections)) then
   begin
     { Convert the device-px drag delta to logical px and apply to the start width. The sign
@@ -1023,8 +1938,37 @@ end;
 procedure TTyCustomHeaderControl.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   widths: TIntegerDynArray;
-  hit, movedX: Integer;
+  hit, movedX, pressIdx, fromIdx, toIdx: Integer;
+  pressCheck: Boolean;
 begin
+  { #428: a reorder drag ends on ANY button-up, as a resize does; only the left one drops. The
+    move is asked of OnSectionDrag first and reported by OnSectionEndDrag after -- VCL's order.
+    A drag is never also a click. }
+  if FDragging then
+  begin
+    fromIdx := FPressIndex;
+    toIdx := FDropIndex;
+    EndPress;
+    inherited MouseUp(Button, Shift, X, Y);
+    if (Button = mbLeft) and (fromIdx >= 0) and (fromIdx < Length(FSections))
+       and (toIdx >= 0) and (toIdx < Length(FSections)) and (fromIdx <> toIdx)
+       and SectionDrag(fromIdx, toIdx) then
+    begin
+      MoveSection(fromIdx, toIdx);
+      SectionEndDrag;
+    end;
+    Exit;
+  end;
+  pressIdx := FPressIndex;
+  pressCheck := FPressOnCheck;
+  EndPress;
+  if FDragCancelled then
+  begin
+    { The release that ends a drag Escape dropped is the end of nothing: no click. }
+    FDragCancelled := False;
+    inherited MouseUp(Button, Shift, X, Y);
+    Exit;
+  end;
   // Tear down a resize on ANY button-up (not just left): the control holds MouseCapture during the
   // drag, so a right/middle button-up is delivered here too — gating on mbLeft would leave the
   // resize armed and the mouse captured, sticking the strip in resize mode.
@@ -1050,12 +1994,18 @@ begin
   movedX := TyHeaderResizeEdgeAtX(widths, ClientRect, X, ScaledGrip, IsRightToLeft);
   if movedX >= 0 then Exit;   // released on a boundary, not a body click
   hit := TyHeaderSectionAtX(widths, ClientRect, X, IsRightToLeft);
-  if hit >= 0 then
+  if hit < 0 then Exit;
+  { #428: a release on a check box is a check -- when the press was on that same box -- and
+    never a sort click. A press on a box let go elsewhere is nothing, as a button's is. }
+  if pressCheck or PtInRect(CheckZoneRect(hit), Point(X, Y)) then
   begin
-    FKeyIndex := hit;   // the keyboard goes on from the section the user clicked
-    ToggleSort(hit);
-    SectionClick(hit);
+    if pressCheck and (pressIdx = hit) and PtInRect(CheckZoneRect(hit), Point(X, Y)) then
+      ToggleChecked(hit);
+    Exit;
   end;
+  FKeyIndex := hit;   // the keyboard goes on from the section the user clicked
+  ToggleSort(hit);
+  SectionClick(hit);
 end;
 
 { The first section shown past AFrom, stepping by AStep; -1 when there is none. }
@@ -1076,6 +2026,14 @@ var
   cur, i, step: Integer;
 begin
   inherited KeyDown(Key, Shift);
+  { #428: Escape drops a reorder drag where it started. }
+  if (Key = VK_ESCAPE) and FDragging then
+  begin
+    EndPress;
+    FDragCancelled := True;
+    Key := 0;
+    Exit;
+  end;
   if (Key = 0) or not IsEnabled or (Shift * [ssCtrl, ssAlt] <> []) then Exit;
   widths := DeviceWidths;   // a hidden section is 0 wide
   cur := FKeyIndex;
@@ -1106,8 +2064,15 @@ begin
         if cur >= 0 then
         begin
           FKeyIndex := cur;
-          ToggleSort(cur);
-          SectionClick(cur);
+          { #428: on a section with a check box Space is the box's key, as a check box's own
+            is; elsewhere it clicks the section. }
+          if CheckBoxShown(cur) then
+            ToggleChecked(cur)
+          else
+          begin
+            ToggleSort(cur);
+            SectionClick(cur);
+          end;
         end;
       end;
   else

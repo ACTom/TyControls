@@ -6217,6 +6217,15 @@ type
     property OnSectionClick;
     property OnSectionResize;
     property OnSectionTrack;
+    property Images;
+    property ImagesWidth;
+    property CheckBoxes;
+    property DragReorder;
+    property OnSectionCheck;
+    property OnSectionDrag;
+    property OnSectionEndDrag;
+    property OnDrawSection;
+    property OnCustomDrawSection;
     property Align;
     property Anchors;
   end;
