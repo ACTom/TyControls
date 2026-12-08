@@ -123,6 +123,11 @@
   --grid-group-chip-border:       var(--border);
   --grid-group-chip-hover-bg:     var(--surface-hover);
   --grid-group-chip-active-bg:    var(--surface-active);
+  /* The check list's header rows (Header[]): a caption over the items below it, on a wash of
+     the ink as a grid group row is, so it reads as a band on a light list and on a dark one.
+     TyCheckListHeader reads them; HeaderColor / HeaderBackgroundColor set them for one list. */
+  --checklist-header-color:       var(--on-surface);
+  --checklist-header-background:  alpha(var(--on-surface), 0.08);
   --scroll-handle:    var(--border);          /* resting scroll thumb/handle */
   --input-border-hover: var(--border-hover);  /* neutral inputs hover border */
   /* on-* declared here but WIRED only in the §3 bug-fix commit */
@@ -702,6 +707,12 @@ TyListItem:disabled, TyValueListEditorRow:disabled { color: var(--muted); }
    the same on a heading as on any other row in every skin. The band is a wash of the ink, so it
    stands out from whatever ground the skin gives the list, light or dark. */
 TyValueListEditorGroup { background: alpha(var(--on-surface), 0.08); color: var(--on-surface); font-weight: var(--font-weight-bold); }
+/* A header row of the check list (TTyCheckListBox.Header[]): a caption, not an item -- no check
+   box, never selected, so it has a rest look and a disabled one only. Its ink and band are the
+   two :root tokens above, which one list overrides for itself (HeaderColor /
+   HeaderBackgroundColor) and a skin for every list. */
+TyCheckListHeader { background: var(--checklist-header-background); color: var(--checklist-header-color); font-weight: var(--font-weight-bold); padding: var(--pad-control); }
+TyCheckListHeader:disabled { color: var(--muted); }
 
 TyProgressBar {
   background: var(--surface-sunk);

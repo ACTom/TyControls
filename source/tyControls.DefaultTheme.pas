@@ -156,6 +156,11 @@ begin
     '  --grid-group-chip-border:       var(--border);' + LineEnding +
     '  --grid-group-chip-hover-bg:     var(--surface-hover);' + LineEnding +
     '  --grid-group-chip-active-bg:    var(--surface-active);' + LineEnding +
+    '  /* The check list''s header rows (Header[]): a caption over the items below it, on a wash of' + LineEnding +
+    '     the ink as a grid group row is, so it reads as a band on a light list and on a dark one.' + LineEnding +
+    '     TyCheckListHeader reads them; HeaderColor / HeaderBackgroundColor set them for one list. */' + LineEnding +
+    '  --checklist-header-color:       var(--on-surface);' + LineEnding +
+    '  --checklist-header-background:  alpha(var(--on-surface), 0.08);' + LineEnding +
     '  --scroll-handle:    var(--border);          /* resting scroll thumb/handle */' + LineEnding +
     '  --input-border-hover: var(--border-hover);  /* neutral inputs hover border */' + LineEnding +
     '  /* on-* declared here but WIRED only in the §3 bug-fix commit */' + LineEnding +
@@ -735,6 +740,12 @@ begin
     '   the same on a heading as on any other row in every skin. The band is a wash of the ink, so it' + LineEnding +
     '   stands out from whatever ground the skin gives the list, light or dark. */' + LineEnding +
     'TyValueListEditorGroup { background: alpha(var(--on-surface), 0.08); color: var(--on-surface); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '/* A header row of the check list (TTyCheckListBox.Header[]): a caption, not an item -- no check' + LineEnding +
+    '   box, never selected, so it has a rest look and a disabled one only. Its ink and band are the' + LineEnding +
+    '   two :root tokens above, which one list overrides for itself (HeaderColor /' + LineEnding +
+    '   HeaderBackgroundColor) and a skin for every list. */' + LineEnding +
+    'TyCheckListHeader { background: var(--checklist-header-background); color: var(--checklist-header-color); font-weight: var(--font-weight-bold); padding: var(--pad-control); }' + LineEnding +
+    'TyCheckListHeader:disabled { color: var(--muted); }' + LineEnding +
     '' + LineEnding +
     'TyProgressBar {' + LineEnding +
     '  background: var(--surface-sunk);' + LineEnding +

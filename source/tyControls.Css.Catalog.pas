@@ -5,10 +5,10 @@ unit tyControls.Css.Catalog;
   Change the theme and re-run the script. test.css.catalog guards the two against drift.
 
   The machine-readable tycss vocabulary for the design-time StyleOverride editor:
-    - TyCatalogTokens   : the --custom-property names a theme defines (374 of them).
+    - TyCatalogTokens   : the --custom-property names a theme defines (376 of them).
                           OPEN axis -- a theme may invent more, so the editor SUGGESTS these but
                           must not reject an unknown one.
-    - TyCatalogTypeKeys : the control selector heads (261 of them), for the
+    - TyCatalogTypeKeys : the control selector heads (262 of them), for the
                           controller-level (selector-carrying) override.
 
   Property names, colour functions and pseudo-states are closed sets and live in code beside their
@@ -18,7 +18,7 @@ unit tyControls.Css.Catalog;
 interface
 
 const
-  TyCatalogTokens: array[0..373] of string = (
+  TyCatalogTokens: array[0..375] of string = (
     '--about-icon-size',
     '--about-title-size',
     '--about-width',
@@ -58,6 +58,8 @@ const
     '--chart-tooltip-swatch-gap',
     '--checkbox-gap',
     '--checkbox-size',
+    '--checklist-header-background',
+    '--checklist-header-color',
     '--chrome-bar-bg',
     '--colorbar-gap',
     '--colorbar-height',
@@ -394,7 +396,7 @@ const
     '--treeview-margin',
     '--warning');
 
-  TyCatalogTypeKeys: array[0..260] of string = (
+  TyCatalogTypeKeys: array[0..261] of string = (
     'TyAccordion',
     'TyAccordionSplitter',
     'TyActivityBar',
@@ -438,6 +440,7 @@ const
     'TyChartSeries8',
     'TyChartTooltip',
     'TyCheckBox',
+    'TyCheckListHeader',
     'TyCircularProgress',
     'TyCircularProgressFill',
     'TyColorArea',
