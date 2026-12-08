@@ -35,6 +35,7 @@ type
     procedure DoubleClick;
     procedure ClickEvent;
     function  Band: Integer;
+    procedure Reorder(AFrom, ATo: Integer);
   end;
 
   TVclPager = class(TTyPageControl)
@@ -135,6 +136,7 @@ type
     procedure WrapMovesThePagesDown;
     procedure WrapWithNoBandMakesNoBand;
     procedure AnAuthorsLineBreakWrapsOnlyWithTabWordWrap;
+    procedure AnAutoSizeStripAsksForTheWrappedBand;
   end;
 
   { #429 }
@@ -311,6 +313,11 @@ end;
 function TVclTabSet.Band: Integer;
 begin
   Result := BandThicknessPx;
+end;
+
+procedure TVclTabSet.Reorder(AFrom, ATo: Integer);
+begin
+  DoReorderTabs(AFrom, ATo);   // what a drag does, step by step
 end;
 
 { TVclPager }
@@ -848,6 +855,24 @@ begin
   Check(pager.Band > 28, 'with it, the author''s break makes two lines');
 end;
 
+procedure TTabWidthTest.AnAutoSizeStripAsksForTheWrappedBand;
+var
+  pw, h0, h1: Integer;
+begin
+  Build;
+  FSet.TabWordWrap := True;
+  FSet.AutoSize := True;
+  pw := 0; h0 := 0;
+  FSet.GetPreferredSize(pw, h0, True);     // asked once: LCL keeps the answer
+  { a width token in StyleOverride is what wraps the caption now: the strip must say its
+    preferred size changed, or the kept answer is the one-row band }
+  FSet.TabMaxWidth := 100;
+  pw := 0; h1 := 0;
+  FSet.GetPreferredSize(pw, h1, True);
+  Check(h1 > h0, Format('AutoSize asks for the wrapped band: %d, was %d', [h1, h0]));
+  CheckEquals(FSet.Band, h1, 'all of it');
+end;
+
 { TTabOwnerDrawTest }
 
 procedure TTabOwnerDrawTest.SetUp;
@@ -1313,6 +1338,12 @@ begin
   for i := 0 to 2 do
     CheckFalse(tdsHot in FSet.TabDrawState(i), 'no tab is hot over the button');
   CheckTrue(FSet.TabButtonAt(5, 14) = tbkNone, 'not on a tab');
+  { scrolled: the run reaches past the buttons, and the button still is no tab }
+  FSet.Tabs.Clear;
+  for i := 1 to 14 do FSet.Tabs.Add('Tab ' + IntToStr(i));
+  FSet.SetHeaderScroll(30);
+  p := Mid(FSet.TabButtonRect(tbkAdd));
+  CheckEquals(-1, FSet.IndexOfTabAt(p.X, p.Y), 'scrolled: no tab under the button');
 end;
 
 procedure TTabButtonsTest.TheAddButtonAddsATabThroughOnInitTab;
@@ -1582,6 +1613,12 @@ begin
   FSet.Tabs.Move(2, 0);
   CheckEquals('1100', Sel, 'a moved tab takes its selection along (D first now)');
   CheckEquals('D', FSet.Tabs[0], 'setup: D moved');
+  { a drag reseats the tab the way DoReorderTabs does: D (selected) from 0 to 3 }
+  FSet.TabIndex := 1;                 // A current, D selected besides it
+  CheckEquals('1100', Sel, 'setup: A current, D selected');
+  FSet.Reorder(0, 3);
+  CheckEquals('1001', Sel, 'a dragged selected tab stays selected where it went');
+  CheckEquals('D', FSet.Tabs[3], 'setup: D at the end');
 end;
 
 procedure TTabMultiSelectTest.TheSelectionFromCode;

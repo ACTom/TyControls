@@ -22,6 +22,7 @@
 | 页签头 | `TyTab` | 单个标签头（`:active` 为当前页，`:focus` 在控件获得焦点时标记当前页签） |
 | 预览页签头 | `TyTab.preview` | 状态里 `Preview = True` 的页签头用这个变体；内置主题没有写这条规则，斜体来自令牌 `--tab-preview-font-style`（见 §6「逐页签状态」） |
 | 关闭 × 底片 | `TyTabClose` | `TabsClosable = True` 时悬停底片。按钮的其余样式用 `--tab-close-*` 令牌 |
+| 末端按钮 | `TyTabButton` | `ShowAddTabButton` / `ShowTabsMenuButton` 的两个按钮（`:hover`、`:active`）。见 [`tabset.md` §6「新建页签和全部页签按钮」](tabset.md) |
 
 （标签头沿用 `TyTab` / `TyTabClose` 选择器；控件本体用 `TyPageControl`，主题未显式定义时由 seed 派生默认值。）
 
@@ -73,6 +74,11 @@ TyPageControl.no-active-tab:focus { outline: 2px var(--focus-ring); }
 | `ImagesWidth` | `Integer`（published, 默认 0） | 图标渲染边长（逻辑像素）。`0` = 跟随主题令牌 `--tab-icon-size`（默认 16），密度换挡时图标跟着走；非 0 = 钉死。LCL 的 `ImagesWidth` 是从多分辨率列表里**挑一档**，本库的虚拟列表要多大画多大，所以这里是一个尺寸请求。负值按 0 处理 |
 | `OnGetImageIndex` | `procedure(Sender; AIndex; var AImageIndex)` | 图标索引的**最终决定权**。在读过该页自己的 `ImageIndex` **之后**触发，`AImageIndex` 以那个值作**种子**——所以处理器看得见自己在覆盖什么，没有处理器时逐页的值原样生效。与 `TTyTreeView.OnGetImageIndex` 同一条优先级规则（控件级列表 → 逐项覆盖 → 事件最后），不另立第三套 |
 | `AnimationsEnabled` | `Boolean`（默认 True） | 切页时活动页签头是否交叉淡入（无窗口句柄时直接定格，保证 headless 测试稳定） |
+| `TabWidth` / `TabMinWidth` / `TabMaxWidth` | `Integer`（published, 默认 -1） | 页签固定宽度、按标题算宽度时的下限和上限（逻辑像素）；`0` 表示不固定 / 不设下限 / 不设上限。三者都是本控件 `StyleOverride` 里 `--tab-width` / `--tab-min-width` / `--tab-max-width` 的视图，`-1` = 跟随主题。某一页单独的宽度用 `TTyTabSheet.TabWidth`。规则见 [`tabset.md` §6「页签宽度和标题换行」](tabset.md)。4.0 起 |
+| `TabWordWrap` | `Boolean`（published, 默认 False） | 标题放不下时折成几行，条带变高，页面跟着往下挪。4.0 起 |
+| `OnDrawTab` / `OnDrawTabContent` | 事件 | 自绘整个页签 / 只自绘页签内容；`DefaultDrawTab`、`TabContentRect`、`TabDrawState` 是配套的 public 方法。见 [`tabset.md` §6「自绘页签」](tabset.md)。4.0 起 |
+| `ShowAddTabButton` / `ShowTabsMenuButton` | `Boolean`（published, 默认 False） | 页签条末端的「+」（`NewTab` 加一页：`AddTabSheet`，再触发 `OnInitTab` 让你填内容，然后切过去）和列出所有页签的下拉按钮。见 [`tabset.md` §6「新建页签和全部页签按钮」](tabset.md)。4.0 起 |
+| `OnInitTab` | `procedure(Sender; AIndex)` | 「+」刚加了第 AIndex 页；在这里设 `Pages[AIndex].Caption`、往页上放控件。4.0 起 |
 | `OnChange` / `OnChanging` / `OnTabClose` / `OnReorder` | 事件 | 切换后 / 切换前可否决 / 点关闭×可否决 / 拖拽重排提交后 |
 
 页签文字来自各页的 `TTyTabSheet.Caption`（没有 `Tabs` 集合）。
@@ -83,6 +89,7 @@ TyPageControl.no-active-tab:focus { outline: 2px var(--focus-ring); }
 |---|---|
 | `Caption`（published） | 该页的**标签文字**；改动时通知宿主重排标签头（经重写 `TextChanged`）；**不**画在页面体上。**它就是 `TControl.Caption`**：`Caption` 与 `Text` 是同一个字符串，早先的 `FCaption` 影子字段已去掉 |
 | `ImageIndex`（published, 默认 -1） | 该页页签的图标，索引进宿主的 `Images`；-1 = 无图标。名字、类型、默认值都与 `TTabSheet.ImageIndex` 一致。**它长在页上而不是宿主的一个平行数组里**，理由与 `Caption` 相同：重排必须把图标连同页一起带走，而按位置索引的第二个数组会把 2 号槽的图标悄悄交给挪进 2 号槽的那一页 |
+| `TabWidth`（published, 默认 0） | 本页页签的宽度（逻辑像素，含关闭槽位和图标）。`0` = 照宿主的规则（`TabWidth`，或标题宽度夹在 `TabMinWidth`、`TabMaxWidth` 之间）。单独指定的宽度比宿主的 `TabWidth` 优先，也不受上下限约束。对应 `TTabView` 页签项的 `Width`。宿主的 `OnGetTabState` 仍可改（`TTyTabState.Width`）。4.0 起 |
 | `PageIndex`（published, `stored False`） | 该页在宿主里的位置，**可写**：赋值即**移动**该页（连同页签）。此前排序只能靠用户拖页签——重排原语是 protected 且没有任何入口——所以"最近使用顺序""按文档名排序"这类由数据决定的顺序，从代码里完全表达不出来。`stored False`（与 `TTabSheet` 一致）：顺序已经由页流式化的先后承载，再存一份就是同一个事实有两个真相来源 |
 | `TabVisible`（published, 默认 `True`） | 是否在页签条上**显示本页的页签**——名字与规则都照 `TTabSheet.TabVisible`：设 `False` 页签消失（不占宽、不可点、键盘导航跳过),**页和内容都留着**;隐藏当前活动页的页签会自动切到最近的可见页(先向后再向前);代码里 `ActivePageIndex := 隐藏页` 依然合法——全部隐藏 + 程序翻页 = 向导模式;设计期所有页签照常显示(点不到就没法设计)。典型用途:按权限隐藏功能页。注意与 `Visible` 无关:`Visible` 是切页机制的内部状态,别手动设它 |
 | `PageControl`（public, 读/写） | 该页所属的宿主，**读/写**——赋值即把页搬到另一个宿主，与 `TTabSheet.PageControl` 一致。此前只能读 `Parent` 再硬转型，那对任何 parent 都编译得过、只在运行期才炸。类型是 `TTyCustomTabStrip` 而非 `TTyPageControl`，这一点由单元依赖图决定：`tyControls.PageControl` 的 **interface** 需要 `TTyTabSheet`（页数组、`AddPage` 的返回类型），所以具体宿主类型无法出现在本单元的 interface 里，否则 interface 段循环引用。标签条基类是编译期能表达"这是个标签宿主"的最近类型；页级成员仍需转型 |

@@ -685,6 +685,39 @@ page's ground.
 
 New in 3.0.5. Earlier versions read none of these tokens.
 
+### 3.13 The width of a tab and the buttons at the strip's end
+
+How wide the tabs of `TTyTabSet` and `TTyPageControl` (and of `TTyRibbon`) are, and how large the two
+buttons at the strip's end are, comes from the tokens below. They go in the theme, or in one
+control's `StyleOverride`; the `TabWidth`, `TabMinWidth` and `TabMaxWidth` properties of a strip read
+and write the first three in its own `StyleOverride`. Lengths are logical pixels and scale with the DPI.
+
+| Token | Default | Meaning |
+|---|---|---|
+| `--tab-width` | `0px` | Every tab this wide, close slot and icon included. `0`: as wide as its caption. |
+| `--tab-min-width` | `48px` | The narrowest a tab sized by its caption gets (a tab with a close slot adds the slot). `0`: no floor. |
+| `--tab-max-width` | `0px` | The widest a tab sized by its caption gets; a longer caption ends in an ellipsis. `0`: no cap. A floor above the cap wins. |
+| `--tab-button-width` | `28px` | How much of the strip each of the new-tab and all-tabs buttons takes. |
+| `--tab-button-size` | `22px` | The side of a button's chip. |
+| `--glyph-tab-add` | the built-in + | The new-tab button's mark, written as in §9 item 16. |
+| `--glyph-tab-menu` | the drop-down V (`--glyph-dropdown`) | The all-tabs button's mark. |
+
+The two buttons' colours and chips are the `TyTabButton` rule: at rest only the mark shows (`color`),
+`:hover` is the chip under the pointer and `:active` the chip while pressed. In a `TTyTabSet` with
+`MultiSelect`, a selected tab other than the current one wears a `TyTabSelection` layer (by default
+`background: var(--selection)`). Both are typeKeys of their own in the built-in theme, so every skin
+has them; a skin changes them by writing its own rule.
+
+```css
+/* The whole application: no tab wider than 200px */
+:root { --tab-max-width: 200px; }
+/* Buttons with a chip at rest too */
+TyTabButton       { background: var(--surface-tab-rest); color: var(--on-surface); border-radius: 999px; }
+TyTabButton:hover { background: var(--surface-tab-hover); }
+```
+
+New in 4.0.
+
 ---
 
 ## 4. Selectors and Style Resolution

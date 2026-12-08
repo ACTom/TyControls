@@ -21,6 +21,8 @@
 | `TyTab` | 每个页签头：`:normal` / `:hover` / `:active`（选中）。溢出时的左右滚动箭头也取 `TyTab:normal` 的文字色 |
 | `TyTab.preview` | 预览页签（状态里 `Preview = True`）的页签头；内置主题不写这条规则，斜体来自令牌 `--tab-preview-font-style` |
 | `TyTabClose` | 关闭 × 悬停时垫在字形下的底片（底色、圆角；图钉上也有）。关闭按钮的其余样式用 `--tab-close-*` 令牌，见 §5「关闭按钮」 |
+| `TyTabButton` | 页签条末端的「新建页签」「全部页签」两个按钮：平时只画符号（`color`），`:hover` 垫一块底片，`:active` 是按下时。见 §6「新建页签和全部页签按钮」 |
+| `TyTabSelection` | 多选（`MultiSelect`）时，当前页签以外被选中的页签上再叠一层（默认 `--selection`）。见 §6「多选」 |
 
 > **它此前借的 `'TyTabControl'` 是一个不对应任何控件的名字。** 全库只有三个页签族键声明：
 > `TyPageControl`（`TTyPageControl`）、`TyTabSheet`（`TTyTabSheet`）、以及本控件——库里根本没有
@@ -61,6 +63,9 @@ uses tyControls.TabSet;
 | `MultiLine` | `Boolean` | `False` | 页签放不下时**折行**填满整条带，而不是留溢出箭头横向滚动。打开后**溢出箭头一定消失**、滚动偏移归零——两者互斥。条带厚度变成 `RowCount ×` 一行（`AutoSize` 时控件要的就是这么高；`tpLeft` / `tpRight` 时要的是条带的宽度）。纯页签条是最适合折行的形态：它没有页面体来跟它抢空间，多出来的行只花掉控件自己的高度。published 的位置与 `TabPosition` 同理。完整规则见 [`pagecontrol.md` §6](pagecontrol.md)。 |
 | `RaggedRight` | `Boolean` | `False` | `MultiLine` 打开时，每行是否保持自然宽度、行尾留白。**默认 `False` = 拉伸铺满整行**（LCL 的极性：`TCS_RAGGEDRIGHT` 是属性为 `True` 时才设的样式位）。余数逐像素发到行内各页签上，所以行尾正好落在条带边缘。 |
 | `RowCount` | `Integer` | — | **只读**（public，不 published）。折出来的行数：无页签 0，`MultiLine` 关着恒 1。行数是布局的结果不是输入。 |
+| `TabWordWrap` | `Boolean` | `False` | 标题放不下时折成几行，条带随之变高；见 §6「页签宽度和标题换行」。和 `MultiLine` 不是一回事：`MultiLine` 是把**页签**排成几行。引擎上是 protected（`TTyRibbon` 的 chrome 只有一行高），在这里公开。4.0 起。 |
+| `MultiSelect` | `Boolean` | `False` | Ctrl+单击可以选中多个页签；配套的 `Selected[]`、`SelCount`、`ClearSelection`、`SelectAll`（public）和 `OnSelectionChange`。见 §6「多选」。4.0 起。 |
+| `BackgroundHitTestTransparent` | `Boolean` | `True` | 放在 `TTyTitleBar` 里时，页签条的空白处按下就是按在标题栏上：拖得动窗口，双击最大化。不在标题栏里时没有作用。见 §6「放进标题栏」。4.0 起。 |
 
 > **不提供 `ScrollOpposite`**，而且是刻意的：它只在"选中的那一行会被重排到贴着页面体"这个 comctl32 行为存在时才有意义，而本库不做那个重排——它会把选中从渲染状态变成布局输入，并在拖拽重排的过程中把页签从指针底下挪走。理由与代价见 [`pagecontrol.md` §6](pagecontrol.md)。
 
@@ -77,6 +82,11 @@ uses tyControls.TabSet;
 | `Images` | `TCustomImageList` | `nil` | 页签图标来源。`TTyTabSet` 的标题只是一串字符串、没有可挂 `ImageIndex` 的逐项对象，所以在这个控件上图标由 **`OnGetImageIndex`** 提供（引擎的逐项那一层在基类返回 -1）。类型与 `FreeNotification` 语义见 [`pagecontrol.md` §3](pagecontrol.md)。 |
 | `ImagesWidth` | `Integer` | `0` | 图标边长（逻辑像素），`0` = 跟随 `--tab-icon-size`。 |
 | `OnGetImageIndex` | 事件 | `nil` | `procedure(Sender; AIndex; var AImageIndex)`；`-1` = 无图标。 |
+| `TabWidth` | `Integer` | `-1` | 每个页签都这么宽（逻辑像素，含关闭槽位和图标）；`0` = 按标题自己的宽度。是本控件 `StyleOverride` 里 `--tab-width` 的视图，`-1` 表示没写、跟随主题。见 §6「页签宽度和标题换行」。4.0 起。 |
+| `TabMinWidth` | `Integer` | `-1` | 按标题算宽度的页签最窄多宽；`0` = 不设下限。`--tab-min-width` 的视图，主题默认 `48px`。4.0 起。 |
+| `TabMaxWidth` | `Integer` | `-1` | 按标题算宽度的页签最宽多宽，长标题以省略号结尾（或折行）；`0` = 不设上限。`--tab-max-width` 的视图。4.0 起。 |
+| `ShowAddTabButton` | `Boolean` | `False` | 页签条末端显示「+」按钮，点一下新建页签（`NewTab`，`OnInitTab` 给它起名）。见 §6「新建页签和全部页签按钮」。4.0 起。 |
+| `ShowTabsMenuButton` | `Boolean` | `False` | 页签条末端显示下拉按钮，弹出菜单列出所有页签，选一个就切过去。4.0 起。 |
 | `TabStop` | `Boolean` | `True` | 参与键盘 Tab 焦点循环（`Create` 中设 `True`）。 |
 | `Align` | `TAlign` | — | 父容器内的停靠方式。 |
 | `Anchors` | `TAnchors` | — | 锚点布局。 |
@@ -109,7 +119,7 @@ uses tyControls.TabSet;
 
 ## 4. 事件
 
-`TTyTabSet` 自身**不新增事件**；下列专有事件声明在引擎基类 `TTyCustomTabStrip`，由 `TTyTabSet` 发布：
+`TTyTabSet` 自己只加了 `OnSelectionChange`；其余专有事件声明在引擎基类 `TTyCustomTabStrip`，由 `TTyTabSet` 发布：
 
 | 事件 | 类型 | 触发时机 |
 |------|------|----------|
@@ -119,6 +129,10 @@ uses tyControls.TabSet;
 | `OnReorder` | `TTyTabReorderEvent` | 一次拖拽重排手势提交后触发一次；签名 `(Sender; AFromIndex, AToIndex: Integer)` 报告净移动。纯点击不触发。 |
 | `OnGetTabState` | `TTyTabGetStateEvent` | 逐个页签提供状态；签名 `(Sender; AIndex: Integer; var AState: TTyTabState)`。控件每次量尺寸、绘制、命中测试都会来问，不保存答案，所以处理器必须便宜、不能有副作用。见 §6「逐页签状态」。 |
 | `OnTabPinClick` | `TTyTabPinClickEvent` | 点了固定页签上的图钉；签名 `(Sender; AIndex: Integer)`。控件自己什么都不做（不关闭、不切换），要不要取消固定由宿主决定。 |
+| `OnDrawTab` | `TTyTabStripDrawTabEvent` | 自绘整个页签；签名 `(Sender; ACanvas: TCanvas; AIndex: Integer; ARect: TRect; AState: TTyTabDrawState)`。见 §6「自绘页签」。4.0 起。 |
+| `OnDrawTabContent` | `TTyTabStripDrawTabContentEvent` | 只自绘页签里面的内容，底色和关闭槽位还是控件画；多一个 `var DefaultDraw: Boolean`，留 `True` 控件会接着画图标和标题。4.0 起。 |
+| `OnInitTab` | `TTyTabInitEvent` | 「+」按钮（或 `NewTab`、Ctrl+T）刚加了一个页签；签名 `(Sender; AIndex: Integer)`，在这里给它起名。随后它成为当前页签。4.0 起。 |
+| `OnSelectionChange` | `TSelectionChangeEvent` | 多选的选中集合变了（当前页签以外的那些）；签名 `(Sender; User: Boolean)`，用户点出来的是 `True`，代码改的是 `False`。只换当前页签走的是 `OnChange`。LCL 列表框的同名事件。4.0 起。 |
 
 > 除上表外，`TTyTabSet` 还暴露**基线事件集**（Tier A 鼠标 / 通用事件 + Tier B 键盘 / 焦点事件，因其为可聚焦的 `TTyCustomControl`）。完整清单见 [../events.md](../events.md)。
 
@@ -335,6 +349,122 @@ end;
 ```
 
 处理器会被调用得很频繁，只做读取；数据变了调 `InvalidateTabStates`。控件**不会**把固定的页签自己排到前面——顺序是 `Tabs` 的，固定时由程序 `Tabs.Move` 到前面；拖拽时固定的那一段不会被拖散。中键点页签关闭它（`MiddleClickClose`，默认开，要 `TabsClosable = True`，固定的页签不关）。完整规则、主题令牌和扩展点见 [`pagecontrol.md` §6「逐页签状态」](pagecontrol.md)。
+
+### 页签宽度和标题换行
+
+默认每个页签和标题一样宽，最窄 `--tab-min-width`（48px）。4.0 起可以改：
+
+| 属性 | 令牌 | 取值 |
+|------|------|------|
+| `TabWidth` | `--tab-width` | 每个页签都这么宽，关闭槽位和图标算在里面。`0`：和标题一样宽。 |
+| `TabMinWidth` | `--tab-min-width` | 按标题算宽度时最窄多宽。`0`：不设下限。 |
+| `TabMaxWidth` | `--tab-max-width` | 按标题算宽度时最宽多宽。`0`：不设上限。 |
+
+- 三个属性和 `CloseButton` 一样，自己不存值，读写的是本控件 `StyleOverride` 里的令牌；`-1` 把那条声明删掉，回到主题的值。窗体文件里只存 `StyleOverride`。
+- 下限比上限还大时下限说了算，和 CSS 一样。
+- 某个页签要单独的宽度，在 `OnGetTabState` 里给 `AState.Width`（逻辑像素，`0` 表示照控件的规则）。它比 `TabWidth` 优先，也不受上下限约束：指定了多宽就是多宽。`TTyPageControl` 的页在 `TTyTabSheet.TabWidth` 上设。
+- 标题比页签窄时，标题两边仍留出内边距，放不下的部分变成省略号。
+- `TabWordWrap = True` 时不用省略号，改成在空格处（中文在字与字之间）折行，整条带跟着变高，高度取行数最多的那个页签。标题里本来就有换行符的，也按它换行。行数只有一行的页签高度不变。`TabHeight = 0`（没有条带）时什么都不变。
+- 条带在左右两边（`TabPosition = tpLeft/tpRight`）时，宽度就是条带的宽度；折行的页签自己往下长，别的页签还是一行高。
+
+```pascal
+Bar.TabWidth := 120;                 // StyleOverride 里多了一条 --tab-width: 120px
+Bar.TabMaxWidth := 160;              // 或者只给长标题设上限
+Bar.TabWordWrap := True;             // 放不下就折行，不要省略号
+```
+
+### 自绘页签
+
+两个事件，对应 VCL 的两种写法：
+
+- `OnDrawTab`：整个页签都由你画——底色、图标、标题、关闭槽位里的符号。控件已经画好了条带的底，画布裁剪在这个页签（以及两个溢出箭头之间）。想在默认样子上加点东西，先调 `DefaultDrawTab(ACanvas, AIndex, ARect, AState)` 画出默认的页签，再画你的。
+- `OnDrawTabContent`：控件先画页签的底色和关闭槽位，你只画里面。`ARect` 是 `TabContentRect`：去掉两侧内边距和关闭槽位的那块。`DefaultDraw` 留 `True`，控件会在你画的东西上面再画图标和标题；设成 `False` 就全由你画。这里的 `ACanvas` 不是控件的画布，而是这一块页签内容的位图，坐标和控件画布一致；画在 `ARect` 外面的部分可能看不到。这样控件接着画的标题和旁边的页签一样清晰。
+
+两个都设了，只用 `OnDrawTab`。`AState` 是 `TTyTabDrawState`（集合）：
+
+| 值 | 含义 |
+|----|------|
+| `tdsActive` | 当前页签（`TabIndex`） |
+| `tdsHot` | 指针在上面 |
+| `tdsPressed` | 左键在它上面按下还没松开 |
+| `tdsFocused` | 当前页签，而且页签条有键盘焦点 |
+| `tdsDisabled` | 页签条不可用 |
+| `tdsSelected` | 在选中集合里：当前页签，以及多选时 Ctrl+单击选上的 |
+
+```pascal
+// 默认的页签，当前页签下面再加一条红线
+procedure TMainForm.BarDrawTab(Sender: TObject; ACanvas: TCanvas; AIndex: Integer;
+  ARect: TRect; AState: TTyTabDrawState);
+begin
+  Bar.DefaultDrawTab(ACanvas, AIndex, ARect, AState);
+  if tdsActive in AState then
+  begin
+    ACanvas.Brush.Color := clRed;
+    ACanvas.FillRect(Rect(ARect.Left + 4, ARect.Bottom - 3, ARect.Right - 4, ARect.Bottom));
+  end;
+end;
+
+// 标题前画一个彩色圆点，标题自己画
+procedure TMainForm.BarDrawTabContent(Sender: TObject; ACanvas: TCanvas; AIndex: Integer;
+  ARect: TRect; AState: TTyTabDrawState; var DefaultDraw: Boolean);
+var
+  cy: Integer;
+begin
+  cy := (ARect.Top + ARect.Bottom) div 2;
+  ACanvas.Brush.Color := DotColors[AIndex];
+  ACanvas.Ellipse(ARect.Left, cy - 4, ARect.Left + 8, cy + 4);
+  ACanvas.Brush.Style := bsClear;
+  ACanvas.TextOut(ARect.Left + 14, cy - ACanvas.TextHeight('A') div 2, Bar.Tabs[AIndex]);
+  DefaultDraw := False;
+end;
+```
+
+页签的大小、点击位置都照布局来，自绘不改变它们；需要别的宽度用上一节的宽度属性。
+
+### 新建页签和全部页签按钮
+
+`ShowAddTabButton` 和 `ShowTabsMenuButton` 在页签条末端（从右往左读时在左端，条带在左右两边时在底部）各放一个按钮，「+」靠近页签，下拉按钮在最末端。它们占的那一段从页签可用的长度里扣掉：页签会更早折行（`MultiLine`）或出溢出箭头，箭头停在按钮前面。
+
+- 「+」：松开鼠标时调 `NewTab`：在末尾加一个标题为空的页签，触发 `OnInitTab(Sender, AIndex)`，然后选中它。在 `OnInitTab` 里给它起名。页签条有焦点时按 **Ctrl+T** 也一样（按钮显示着才有效）。
+- 下拉按钮：按下就弹出菜单（库自己的主题化弹出菜单，带页签图标），列出所有页签，当前页签打勾，选哪个就切到哪个。页签条有焦点时按 **Alt+↓** 或 **F4** 也能打开。`ShowTabsMenu` 在代码里打开它；`PopulateTabsMenu` 是虚方法，可以往菜单里加自己的项。
+- 外观：`TyTabButton` 规则（平时只有符号，`:hover` 有底片，`:active` 是按下时），宽度 `--tab-button-width`（28px），底片边长 `--tab-button-size`（22px），符号可以用 `--glyph-tab-add`、`--glyph-tab-menu` 换成图标字体。
+- 设计期不起作用。
+
+```pascal
+Bar.ShowAddTabButton := True;
+Bar.ShowTabsMenuButton := True;
+Bar.OnInitTab := @BarInitTab;
+
+procedure TMainForm.BarInitTab(Sender: TObject; AIndex: Integer);
+begin
+  Bar.Tabs[AIndex] := Format('未命名 %d', [AIndex + 1]);
+end;
+```
+
+### 多选
+
+`MultiSelect = True` 时（VCL `TTabControl.MultiSelect`）：
+
+- **Ctrl+单击**把页签加进选中集合，再点一次拿出来；当前页签不动。
+- 普通单击：点的那个成为当前页签，选中集合只剩它。
+- 当前页签总在选中集合里，Ctrl+单击它没有效果。
+- 选中的页签（当前页签除外）上叠一层 `TyTabSelection`（默认 `--selection`，强调色 30%）。自绘时看 `tdsSelected`。
+- 选中跟着页签走：`Tabs` 增删改、拖拽重排、关闭页签都不会让选中跑到别的页签上。
+- 代码里用 `Selected[I]`（读写；没开多选时，写 `True` 等于把它设成当前页签）、`SelCount`、`ClearSelection`、`SelectAll`。
+- `OnSelectionChange(Sender, User)` 在选中集合变化时触发，`User` 表示是不是用户点出来的。只换当前页签不触发它，那是 `OnChange` 的事。
+- 关掉 `MultiSelect` 时选中集合清空，只剩当前页签。
+
+页签控件（`TTyPageControl`）一次只显示一页，没有多选。
+
+### 放进标题栏
+
+页签条放在 `TTyTitleBar` 里（浏览器那种标签行）时，`BackgroundHitTestTransparent`（默认 `True`）让页签条的空白处——不在页签、溢出箭头和末端按钮上的地方——按下就等于按在标题栏上：能拖动窗口，双击最大化（或者执行窗体的 `CaptionAction`），标题栏的 `OnMouseDown`、`OnDblClick` 照常收到。页签条自己收不到这一下：不触发它的 `OnMouseDown`、`OnClick`、`OnDblClick`，也不抢焦点。按在页签、关闭按钮、「+」上的一切照旧。
+
+- 不在标题栏里时这个属性没有作用，所以默认开着对别处的窗体没有影响。中间隔着面板之类的容器也算在标题栏里。
+- 设成 `False` 就回到以前：空白处是页签条自己的。
+- 设计期不起作用。
+- Delphi 13.2 `TTabView` 的同名属性。VCL 靠 Windows 的 `HTTRANSPARENT` 实现，这里在代码里把鼠标交给标题栏，所以各个平台都一样。
+- 右键菜单没有转交：在空白处右键不会弹出标题栏的窗口菜单。
 
 ---
 
