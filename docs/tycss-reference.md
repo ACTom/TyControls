@@ -197,6 +197,11 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--input-bg` | `var(--surface)` | 输入类控件的底色:编辑框、下拉框、列表框、备忘框、微调框、日历、日期框、树、列表视图 |
 | `--input-border` | `var(--border)` | 同一批输入类控件的边框色;与 `--border` 分开,皮肤改输入框边框时不会连带分隔线、网格线和面板边框 |
 | `--grid-bg` | `var(--surface)` | 数据表格正文的底色 |
+| `--richedit-colors` | `document` | 富文本的外观:`document`(白纸,不随主题)或 `theme`(底和字随主题);由 `TTyRichEdit` 读,控件自己 StyleOverride 里的写法是 `ColorMode` |
+| `--paper` | `#FFFFFF` | 富文本文档外观的纸色;随主题外观只认控件自己 StyleOverride 里的这个(= `PaperColor`) |
+| `--paper-ink` | `#000000` | 文档外观里"自动"颜色的字,以及光标、表格自动框线;纸是深色时换成浅色 |
+| `--paper-selection` | `alpha(var(--accent), 0.30)` | 文档外观的选区底色 |
+| `--paper-link` | `#0563C1` | 文档外观里"自动"颜色的链接;深色的纸要同时改它 |
 
 ```css
 :root {
@@ -1376,7 +1381,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyDateTimePicker` | 日期时间字段 | `TTyDateTimePicker` | `:hover` `:focus` `:disabled` |
 | `TyTextSelection` | 文本选区高亮带,只读 `background` | `TTyEdit` / `TTyMemo` / `TTyDateTimePicker` | 无状态 |
 | `TyTextHint` | 占位符 / 提示文字,只读 `color` | `TTyEdit` / `TTyTreeSelect` | 无状态 |
-| `TyRichEdit` | 富文本框;在代码里挂到 `TyMemo` 下面(外框、内边距、底色、字体都是 Memo 的),light.tycss 里没有它自己的规则,写了才用 | `TTyRichEdit` | `:hover` `:focus` `:disabled` |
+| `TyRichEdit` | 富文本框;在代码里挂到 `TyMemo` 下面(外框、内边距、底色、字体都是 Memo 的),light.tycss 里没有它自己的规则,写了才用;文档外观(默认)下,纸的令牌(`--paper` 等)取代 Memo 在外框里面的文字颜色和底色 | `TTyRichEdit` | `:hover` `:focus` `:disabled` |
 | `TyRichEditSelection` | 富文本的选区底色,读 `background`,写了 `color` 时选中的字都用它;没写 `color`(内置主题就是这样)时选中的字保持自己的颜色,只是底下多了选区底色,高亮和底纹仍透得出来(仅限选区底色半透明时;底色不透明又没写 `color`,文字保持自己的颜色,和底色相近的颜色就会看不清,所以不透明的选区底色应当同时写上选区的 `color`);默认是 Memo 的 `--selection` | `TTyRichEdit` | `:focus` 是有焦点时的选区,无状态那份是失去焦点后的(默认一样) |
 | `TyRichEditObject` | 选中图片的框(`border-color`)和手柄(`background`) | `TTyRichEdit` | 无状态 |
 | `TyRichEditPlaceholder` | 显示不了的图片(WMF/EMF 等)的占位:`background` 填底,`border-color` 画框 | `TTyRichEdit` | 无状态 |

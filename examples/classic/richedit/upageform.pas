@@ -8,6 +8,8 @@ unit upageform;
     (ScrollBars ssNone) and is as tall as its content (AutoHeight, Align alTop: the box gives
     its width, the content its height): the scroll box scrolls the whole page as one. A "#name" link there scrolls the box (OnFollowLink): the
     rich edit itself has nothing to scroll.
+  The home page follows the theme (ColorMode = rcmTheme, in the .lfm as a StyleOverride line);
+  the help page shows a document (white paper, black text, whatever the theme).
   Every setting is in upageform.lfm; Append a line and Rebuild the page show the content
   changing at run time (AppendContent, SetContent). }
 

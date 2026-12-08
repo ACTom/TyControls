@@ -102,6 +102,7 @@ object PageForm: TPageForm
           ScrollBars = ssNone
           AutoHeight = True
           TabOrder = 0
+          StyleOverride = '--richedit-colors: theme;'
           OnFollowLink = HomeFollowLink
           OnLinkClick = RichLinkClick
         end

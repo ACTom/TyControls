@@ -225,7 +225,47 @@ begin
 end;
 ```
 
-**Theme.** Text in the automatic colour is drawn in the theme's text colour and links without a colour of their own in the theme's link colour, so a page built with the builder follows the skin and its dark mode. Colours the page gives itself (a red word, a shaded paragraph, `DocumentColor`) stay; automatic text over them takes whichever of the theme's text colour and its opposite stands out.
+**Theme.** This paragraph describes the theme look (`ColorMode = rcmTheme`, see §6.1; the default document look is black on white paper and does not follow the theme). Text in the automatic colour is drawn in the theme's text colour and links without a colour of their own in the theme's link colour, so a page built with the builder follows the skin and its dark mode. Colours the page gives itself (a red word, a shaded paragraph, `DocumentColor`) stay; automatic text over them takes whichever of the theme's text colour and its opposite stands out.
+
+### 6.1 Document look and theme look
+
+A rich edit has two looks. The default is the **document look**: whatever the theme and its dark mode, the text sits on white paper and the "automatic" colour is black, as when you view a document in Word; the frame, the focus frame, the scroll bars and the ruler still follow the theme. The **theme look** is for a rich edit used as interface text: ground, text, selection and links all take the theme's colours (the "Theme" paragraph in §6 describes it).
+
+| What is drawn | Document look | Theme look |
+|---|---|---|
+| Ground of the text area and padding | The paper, filling everything inside the frame (padding included) | The theme's background; the file's page colour or `PaperColor`, when there is one |
+| "Automatic" text, automatic table borders | `--paper-ink`; light instead when the paper is dark | The theme's text colour |
+| Caret, column-drag line, input-method underline | The colour automatic text gets on the paper (visible on a dark page colour too) | Caret and line the same; the underline is the theme's |
+| Selection | `--paper-selection` | The theme's selection |
+| "Automatic" links | `--paper-link` | The theme's link colour |
+| Picture handles | Filled with the paper | The theme's |
+
+| Property | Effect |
+|---|---|
+| `ColorMode` | `rcmDefault`: this control says nothing and follows `--richedit-colors` of the theme layer; where none is written, the document look. `rcmDocument`: always the document look. `rcmTheme`: always the theme look. |
+| `PaperColor` | The ground under the text; it changes the display only and is **never saved to the file**. `clDefault` (the default) is unset: the document look uses the theme's `--paper`, the theme look the theme's background. Works in both looks. The file's own page colour (`DocumentColor`) wins over it: the page colour is the document's content and is always shown; `PaperColor` tints only documents without one, for easier viewing. |
+
+Both properties are another way of writing a token in the control's own `StyleOverride` (`ColorMode` is `--richedit-colors`, `PaperColor` is `--paper`), so the form file holds only a `StyleOverride` line; setting the value a property already shows changes nothing.
+
+**For a whole application.** Write in the controller's `StyleOverride`:
+
+```css
+:root { --richedit-colors: theme; }
+```
+
+Every rich edit that does not set its own `ColorMode` then follows the theme. Likewise `:root { --paper: #F4ECD8; }` gives every document-look rich edit another paper; the theme look reads only the `--paper` in the control's own `StyleOverride`, so the ones used as interface text are not tinted.
+
+**A skin changes the colours on the paper** through these five tokens; it needs no rules for parts:
+
+| Token | Default | What it sets |
+|---|---|---|
+| `--richedit-colors` | `document` | The look, `document` or `theme` |
+| `--paper` | `#FFFFFF` | The paper |
+| `--paper-ink` | `#000000` | "Automatic" text |
+| `--paper-selection` | `alpha(var(--accent), 0.30)` | The selection's ground |
+| `--paper-link` | `#0563C1` | "Automatic" links |
+
+For dark paper (a dark `--paper` or `PaperColor`) change `--paper-link` too, to a colour that reads on the dark ground: text, caret and borders switch to light by contrast on their own; links and the selection do not. When the control is disabled the paper fades with the text, as the frame does.
 
 ## 7. Links and bookmarks
 

@@ -198,6 +198,11 @@ and text controls to reference. They are ordinary `--` variables and theme autho
 | `--overlay-hover` | `alpha(var(--on-surface), 0.12)` | Semi-transparent hover overlay (e.g. the rounded backdrop behind a tab's close ×); referenced by `TyTabClose` |
 | `--input-bg` | `var(--surface)` | The well of the field controls: edit, combo box, list box, memo, spin edit, calendar, date picker, tree, list view |
 | `--input-border` | `var(--border)` | The frame of the same field controls; separate from `--border`, so a skin can frame its fields without also recolouring dividers, grid lines and panel frames |
+| `--richedit-colors` | `document` | The rich edit's look: `document` (white paper, does not follow the theme) or `theme` (ground and text follow the theme); read by `TTyRichEdit`, written in the control's own StyleOverride as `ColorMode` |
+| `--paper` | `#FFFFFF` | The paper of the rich edit's document look; the theme look reads only the one in the control's own StyleOverride (= `PaperColor`) |
+| `--paper-ink` | `#000000` | "Automatic" text in the document look, and the caret and automatic table borders; light when the paper is dark |
+| `--paper-selection` | `alpha(var(--accent), 0.30)` | The document look's selection ground |
+| `--paper-link` | `#0563C1` | "Automatic" links in the document look; change it too for dark paper |
 | `--grid-bg` | `var(--surface)` | The data grid's body |
 
 ```css
@@ -1430,7 +1435,7 @@ States: `:disabled` only (`opacity`).
 | `TyDateTimePicker` | Date-time field | `TTyDateTimePicker` | `:hover` `:focus` `:disabled` |
 | `TyTextSelection` | Text selection highlight band, reads `background` only | `TTyEdit` / `TTyMemo` / `TTyDateTimePicker` | none |
 | `TyTextHint` | Placeholder / hint text, reads `color` only | `TTyEdit` / `TTyTreeSelect` | none |
-| `TyRichEdit` | Rich text box; registered in code under `TyMemo` (frame, padding, background and font are the memo's) and has no rule of its own in light.tycss: one you write is used | `TTyRichEdit` | `:hover` `:focus` `:disabled` |
+| `TyRichEdit` | Rich text box; registered in code under `TyMemo` (frame, padding, background and font are the memo's) and has no rule of its own in light.tycss: one you write is used; in the document look (the default) the paper tokens (`--paper` and the rest) replace the memo's text colour and background inside the frame | `TTyRichEdit` | `:hover` `:focus` `:disabled` |
 | `TyRichEditSelection` | The rich text selection's ground, reads `background`; a `color`, when written, is used for all selected text; when none is written (the built-in themes) selected text keeps its own colour under the selection's ground, and highlights and shading still show through (only with a translucent selection ground: with an opaque ground and no `color`, text keeps its own color on it and a color close to the ground's can be hard to read, so an opaque selection ground should come with a selection `color`); by default the memo's `--selection` | `TTyRichEdit` | `:focus` is the selection while the control has focus, the stateless one after it lost focus (the same by default) |
 | `TyRichEditObject` | A selected picture's frame (`border-color`) and handles (`background`) | `TTyRichEdit` | none |
 | `TyRichEditPlaceholder` | A picture that cannot be shown (WMF/EMF and the like): `background` fills it, `border-color` frames it | `TTyRichEdit` | none |
