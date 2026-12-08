@@ -1624,10 +1624,11 @@ ListView / ValueListEditor do not do this.
 
 | typeKey | What it paints | Resolved by | States |
 |---|---|---|---|
-| `TyCalendar` | Calendar frame | `TTyCalendar`, the dropdown calendar of `TTyDateTimePicker` | — |
+| `TyCalendar` | Calendar frame | `TTyCalendar`, the dropdown calendar and the time drop-down of `TTyDateTimePicker` | — |
 | `TyCalendarTitle` | The month/year title at the top (bold) | `TTyCalendar` | `:hover` |
 | `TyCalendarWeekday` | The weekday header row (muted ink) | `TTyCalendar` | — |
-| `TyCalendarCell` | One date cell | `TTyCalendar` | `:hover` `:selected` `:disabled` |
+| `TyCalendarCell` | One date cell; one row of the time drop-down | `TTyCalendar`, the time drop-down of `TTyDateTimePicker` | `:hover` `:selected` `:disabled` |
+| `TyCalendarMark` | A marked day: `background` is the dot under the day (`none`: no dot), `font-weight` / `color` style its number | `TTyCalendar` (`MarkedDates`, `OnGetMonthInfo`) | — |
 | `TyDateTimePicker` | See §8.2.4 | `TTyDateTimePicker` | `:hover` `:focus` `:disabled` |
 
 #### 8.2.14 The ribbon family
@@ -1906,6 +1907,7 @@ Engine-level limitations (each expanded in the sections above):
     - `--checkbox-size` / `--checkbox-gap` — check box indicator side length / gap to the caption (defaults 16 / 6);
     - `--radio-size` / `--radio-gap` — the same for radio buttons (the dot scales proportionally with the box);
     - `--groupbox-caption-height` — the GroupBox top caption band height (default 16).
+    - `--calendar-month-gap` / `--calendar-mark-size` — the gap between the months of a calendar showing several / the diameter of a marked day's dot (defaults 12 / 4).
     - `--track-remove-distance` — how far past the control's edge, across the track, a thumb of a multi-thumb slider has to be dragged to go on release (default 24).
     - `--listview-text-margin` / `--listview-icon-gap` — where a list view's report row starts its
       content / the gap between its icon and its caption (defaults 4 / 2);

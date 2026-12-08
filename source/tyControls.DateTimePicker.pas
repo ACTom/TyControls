@@ -72,7 +72,7 @@ uses
   Controls, Graphics, LCLType, LCLIntf,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller, tyControls.Animation,
-  tyControls.Popup, tyControls.Calendar;
+  tyControls.Popup, tyControls.Calendar, tyControls.TimeWheel;
 
 const
   { LCL's sentinels for "as far as this control will go" (datetimepicker.pas:63, :77).
@@ -156,6 +156,22 @@ type
                   space was reserved whether or not anything could use it. }
   TTyDTDateMode = (dmComboBox, dmUpDown, dmNone);
   TDTDateMode   = TTyDTDateMode;
+
+  { #461: which edge of the field the drop-down hangs from. LCL's TDTCalAlignment
+    (datetimepicker.pas:129) member for member: dtaDefault is the field's reading start --
+    the left, or the right when the field is mirrored. }
+  TTyDTCalAlignment = (dtaLeft, dtaRight, dtaDefault);
+  TDTCalAlignment   = TTyDTCalAlignment;
+
+  { #461: the text the user typed (ParseInput), to turn into a date-time. VCL's
+    TDTParseInputEvent with its names: DateAndTime arrives holding what the picker made of
+    the text itself (the field's own format, then the locale's) or, when it could make
+    nothing of it, the value standing in the field; AllowChange arrives True when it could.
+    Set both: AllowChange False leaves the value alone and the text in the field to be put
+    right. }
+  TTyDTParseInputEvent = procedure(Sender: TObject; const UserString: string;
+    var DateAndTime: TDateTime; var AllowChange: Boolean) of object;
+  TDTParseInputEvent = TTyDTParseInputEvent;
 
   { Describes one editable segment inside a formatted date/time string.
     StartCh and LenCh are 0-based character indices into the EFFECTIVE FORMAT
@@ -272,6 +288,13 @@ function TyRenderDateTime(AValue: TDateTime; const AFormat: string;
 function TyExpandShortYear(ATyped: Integer; ADigits: Integer;
   ACenturyFrom: Word): Integer;
 
+{ #461: True when a drop-down of a field with AAlign hangs from the field's RIGHT edge. }
+function TyDTDropRightAligned(AAlign: TTyDTCalAlignment; ARightToLeft: Boolean): Boolean;
+
+{ #461: what the picker makes of typed text by itself: the field's own format first (AFormat,
+  the one it shows), then the locale's date and time formats. False when neither reads it. }
+function TyParseDateTimeText(const AText, AFormat: string; out AValue: TDateTime): Boolean;
+
 { Every horizontal landmark the field has, in DEVICE pixels relative to its client
   rect's origin -- what TyDateTimeRects (below the class) answers.
 
@@ -342,6 +365,20 @@ type
                                     // into the popup form — ownership stays with Self.
     FCloseUpTick: QWord;            // tick at last CloseUp for the reopen-race guard
     FMouseDownOnButton: Boolean;    // chevron pressed in MouseDown -> open the dropdown in Click
+
+    { #460: the time drop-down -- made on first open, like the calendar's, and owned the same
+      way: the wheel by Self, the popup helper by nobody but this field. }
+    FTimeDropDown:    Boolean;
+    FMinuteIncrement: Integer;
+    FTimePopup:       TTyDropdownPopup;
+    FTimeWheel:       TTyTimeWheel;
+    { #461 }
+    FCalAlignment:    TTyDTCalAlignment;
+    FParseInput:      Boolean;
+    FOnUserInput:     TTyDTParseInputEvent;
+    FTextEntry:       Boolean;   // the field holds typed text, not the value
+    FTextReplace:     Boolean;   // ... which the next key replaces (F2 put the value there)
+    FTextBuffer:      string;
 
     { What the LAST PAINT actually used. Recorded, not re-derived.
 
@@ -476,6 +513,25 @@ type
     procedure SetDroppedDown(AValue: Boolean);
 
     procedure SetOptions(const AValue: TTyDateTimePickerOptions);   // repaints (#120)
+
+    { #460 }
+    procedure SetTimeDropDown(AValue: Boolean);
+    procedure SetMinuteIncrement(AValue: Integer);
+    { Open the time drop-down (the calendar's twin for a time field). }
+    procedure OpenTimeDropDown;
+    { The wheel's OK and Cancel. }
+    procedure TimeWheelAccepted(Sender: TObject);
+    procedure TimeWheelCancelled(Sender: TObject);
+    { #461 }
+    procedure SetCalAlignment(AValue: TTyDTCalAlignment);
+    procedure SetParseInput(AValue: Boolean);
+    { Start typing: AText in the field, AReplace = the next key replaces it. }
+    procedure StartTextEntry(const AText: string; AReplace: Boolean);
+    { Stop typing, keeping the value as it is. }
+    procedure LeaveTextEntry;
+    { Turn the typed text into the value. True when it went in (or there was nothing to put);
+      False when it was refused -- the text then stays, unless ADiscard. }
+    function  CommitTextEntry(ADiscard: Boolean): Boolean;
   protected
     { Everything the paint and the click both need, out of ONE call: the field's rects,
       the resolved style and font size behind them, the string the control is showing,
@@ -504,6 +560,13 @@ type
     procedure SetDateTimeJumpMinMax(AValue: TDateTime);
     { Ensure FPopup + FCalendar are created (lazy init; protected for probes). }
     procedure EnsurePopup;
+    { #460: the time drop-down's twins of EnsurePopup / SeedPopupCalendar -- the wheel made,
+      then given the field's columns, step, padding, AM/PM words and value. }
+    procedure EnsureTimePopup;
+    procedure SeedTimeWheel;
+    { #461: True when the drop-down hangs from the field's right edge (CalAlignment, and the
+      field's direction for dtaDefault). }
+    function  DropDownRightAligned: Boolean;
     { Copy the picker's bounds and value into the reused popup calendar. Split out of
       OpenDropDown so it can be exercised without a real window: everything here can
       RAISE (the calendar rejects an out-of-range date), while the rest of OpenDropDown
@@ -574,6 +637,11 @@ type
     { Expose popup and calendar for test probes }
     property Popup:       TTyDropdownPopup read FPopup;
     property Calendar:    TTyCalendar      read FCalendar;
+    { #460: the time drop-down and its wheel, nil until first opened. }
+    property TimePopup:   TTyDropdownPopup read FTimePopup;
+    property TimeWheel:   TTyTimeWheel     read FTimeWheel;
+    { #461: True while the field holds typed text (ParseInput) instead of the value. }
+    property TextEntry:   Boolean          read FTextEntry;
 
   public
     property TabStop default True;
@@ -631,6 +699,26 @@ type
       names, so a ported form's `OnCheckBoxChange = Handler` streams instead of leaving
       the handler silently orphaned. OnChecked stays the persisted one. }
     property OnCheckBoxChange: TNotifyEvent read FOnChecked  write FOnChecked stored False;
+    { #460: a time field (Kind = dtkTime) with DateMode = dmComboBox drops a picker -- a
+      scrolling column for each of its hour, minute, second and AM/PM, with OK and Cancel (VCL
+      TTimePicker) -- instead of spinning. Off by default: a time field spins, as VCL's
+      TDateTimePicker's does. }
+    property TimeDropDown: Boolean read FTimeDropDown write SetTimeDropDown default False;
+    { #460: the minutes the minute field steps by -- its arrows, wheel and spin buttons, and the
+      drop-down's minute column (VCL TTimePicker.MinuteIncrement), 1..30. A step lands on the
+      grid (7 steps up to 15 by 15); typed minutes go in as typed. }
+    property MinuteIncrement: Integer read FMinuteIncrement write SetMinuteIncrement default 1;
+    { #461: the edge the drop-down hangs from -- see TTyDTCalAlignment. }
+    property CalAlignment: TTyDTCalAlignment read FCalAlignment write SetCalAlignment
+      default dtaDefault;
+    { #461: the user may type a whole date or time as text (VCL ParseInput): F2 puts the value
+      in the field to type over, and a letter starts the text. Enter (or leaving the field)
+      turns it into the value -- through OnUserInput, or by the field's own format and the
+      locale's; Escape gives it up. The value takes the half the field shows: a date field
+      keeps its time of day, a time field its day. While it is on, N types an N instead of
+      emptying the field; Delete still empties it. }
+    property ParseInput: Boolean read FParseInput write SetParseInput default False;
+    property OnUserInput: TTyDTParseInputEvent read FOnUserInput write FOnUserInput;
   published
     { #108: TControl publishes Cursor and a redeclaration cannot unpublish it, so it is redeclared
       here with the value the constructor sets -- the designer can then store the other ones,
@@ -721,6 +809,11 @@ type
     property OnCheckBoxChange;
     property Align;
     property Anchors;
+    property TimeDropDown;
+    property MinuteIncrement;
+    property CalAlignment;
+    property ParseInput;
+    property OnUserInput;
   end;
 
 { Button rect for the right-side button area (dtkDate = chevron, dtkTime = up/down) }
@@ -762,7 +855,8 @@ implementation
 uses
   { The month and weekday names, and the three-tier rule that picks their
     language. Implementation-only, so the dependency stays one-way. }
-  tyControls.StrConsts;
+  tyControls.StrConsts,
+  Clipbrd;   // #461: Ctrl+V into the typed text
 
 { ── The empty value ──────────────────────────────────────────────────────── }
 
@@ -1299,6 +1393,37 @@ begin
     Result := ATyped + 100 * (ACenturyFrom div 100 + 1);
 end;
 
+{ ── #461: the drop-down's edge, and typed text ────────────────────────────── }
+
+function TyDTDropRightAligned(AAlign: TTyDTCalAlignment; ARightToLeft: Boolean): Boolean;
+begin
+  case AAlign of
+    dtaLeft:  Result := False;
+    dtaRight: Result := True;
+  else
+    Result := ARightToLeft;   // the reading start (LCL datetimepicker.pas:746-747)
+  end;
+end;
+
+function TyParseDateTimeText(const AText, AFormat: string; out AValue: TDateTime): Boolean;
+var
+  s: string;
+begin
+  AValue := 0;
+  s := Trim(AText);
+  if s = '' then Exit(False);
+  { The format on screen first: what the user sees is the shape they type. ScanDateTime
+    raises on a mismatch, which is an answer here, not an error. }
+  if AFormat <> '' then
+  try
+    AValue := ScanDateTime(AFormat, s);
+    Exit(True);
+  except
+    on Exception do ;   // EConvertError for a mismatch, and whatever a bad field encodes to
+  end;
+  Result := TryStrToDateTime(s, AValue);
+end;
+
 { ── Button geometry helpers ──────────────────────────────────────────────── }
 
 function TyDateTimeButtonRect(const ALocal: TRect; APPI: Integer; ABtnWDev: Integer = 0): TRect;
@@ -1451,6 +1576,10 @@ begin
   FPopup         := nil;
   FCalendar      := nil;
   FCloseUpTick   := 0;
+  FTimeDropDown  := False;
+  FMinuteIncrement := 1;
+  FCalAlignment  := dtaDefault;
+  FParseInput    := False;
   Width  := 130;
   Height := TyDensityHeight(ActiveController, 24);
   RebuildSegments;
@@ -1467,6 +1596,11 @@ begin
   { FCalendar is owned by Self (not by the popup form), so free it after the
     popup to avoid any use-after-free if the popup form tried to access it. }
   FreeAndNil(FCalendar);
+  { #460: the time drop-down, the same way round }
+  if FTimePopup <> nil then
+    FTimePopup.OnClose := nil;
+  FreeAndNil(FTimePopup);
+  FreeAndNil(FTimeWheel);
   inherited Destroy;
 end;
 
@@ -1561,6 +1695,13 @@ begin
       user typed into it and the keystrokes would vanish into a field that never
       acknowledged them. Render the SEED instead, and splice the buffer into it as
       usual, so what is on screen is the date being built. }
+  { #461: typed text is shown as typed, with no fields in it to highlight or click }
+  if FTextEntry then
+  begin
+    AText  := FTextBuffer;
+    ASpans := nil;
+    Exit;
+  end;
   if TyDateIsNull(FDateTime) then
   begin
     if (FDigitBuffer = '') or (FActiveSeg < 0) then
@@ -1842,9 +1983,11 @@ end;
 
 procedure TTyCustomDateTimePicker.StepActiveSeg(ADelta: Integer);
 var
-  OldVal: TDateTime;
+  OldVal, base: TDateTime;
+  Y, M, D, H, Mi, S, MS: Word;
 begin
   if FReadOnly then Exit;
+  if FTextEntry then Exit;   // #461: typed text is in the field; a step has nothing to step
   if FActiveSeg < 0 then Exit;
   if FActiveSeg > High(FSegments) then Exit;
   OldVal := FDateTime;
@@ -1857,9 +2000,18 @@ begin
     seed, stepped once -- which is the behaviour that makes an emptied field reachable
     again without the mouse. }
   if TyDateIsNull(FDateTime) then
-    FDateTime := TySegmentStep(NullSeedDate, FSegments[FActiveSeg], ADelta)
+    base := NullSeedDate
   else
-    FDateTime := TySegmentStep(FDateTime, FSegments[FActiveSeg], ADelta);
+    base := FDateTime;
+  { #460: the minute field steps along MinuteIncrement's grid; every other field, and a step
+    of one, rolls as it always did }
+  if (FSegments[FActiveSeg].Kind = skMinute) and (FMinuteIncrement > 1) then
+  begin
+    DecodeDateTime(base, Y, M, D, H, Mi, S, MS);
+    FDateTime := EncodeDateTime(Y, M, D, H, TyStepMinute(Mi, FMinuteIncrement, ADelta), S, MS);
+  end
+  else
+    FDateTime := TySegmentStep(base, FSegments[FActiveSeg], ADelta);
   CommitAndFire(OldVal);
 end;
 
@@ -1890,13 +2042,14 @@ end;
 
 function TTyCustomDateTimePicker.HasDropDownButton: Boolean;
 begin
-  Result := (FDateMode = dmComboBox) and (FKind = dtkDate);
+  { #460: a time field drops its wheel when TimeDropDown says so }
+  Result := (FDateMode = dmComboBox) and ((FKind = dtkDate) or FTimeDropDown);
 end;
 
 function TTyCustomDateTimePicker.HasSpinButtons: Boolean;
 begin
   Result := (FDateMode = dmUpDown) or
-            ((FDateMode = dmComboBox) and (FKind = dtkTime));
+            ((FDateMode = dmComboBox) and (FKind = dtkTime) and not FTimeDropDown);
 end;
 
 function TTyCustomDateTimePicker.ButtonColumnLogical: Integer;
@@ -2036,12 +2189,22 @@ begin
   if FReadOnly then Exit;
   { DateMode, not Kind, decides whether there is a calendar to drop. }
   if not HasDropDownButton then Exit;
-  if (FPopup <> nil) and FPopup.IsOpen then Exit;
+  if GetDroppedDown then Exit;
 
   { Guard the click-while-open reopen race: the popup deactivates (fires
     PopupClosed → Close) BEFORE the picker's MouseDown/Click handler runs.
     Suppress reopen if CloseUp happened within the last 200 ms. }
   if GetTickCount64 - FCloseUpTick <= 200 then Exit;
+
+  { #461: typed text is the user's last word on the value -- it goes in (or away) first, so the
+    drop-down opens on the value it will change }
+  if FTextEntry then CommitTextEntry(True);
+  { #460: a time field drops its wheel }
+  if FKind = dtkTime then
+  begin
+    OpenTimeDropDown;
+    Exit;
+  end;
 
   EnsurePopup;
   SeedPopupCalendar;
@@ -2062,8 +2225,214 @@ begin
     reported -- and at 144 dpi it was simply small. PreferredSize composes the bands from the
     same expressions the calendar's own layout uses, in device px. }
   calSize := FCalendar.PreferredSize(Font.PixelsPerInch);
-  FPopup.Popup(Self, calSize.cx, calSize.cy, IsRightToLeft);
+  FPopup.Popup(Self, calSize.cx, calSize.cy, DropDownRightAligned);   // #461: CalAlignment
   Invalidate;
+end;
+
+function TTyCustomDateTimePicker.DropDownRightAligned: Boolean;
+begin
+  Result := TyDTDropRightAligned(FCalAlignment, IsRightToLeft);
+end;
+
+{ ── #460: the time drop-down ─────────────────────────────────────────────── }
+
+procedure TTyCustomDateTimePicker.EnsureTimePopup;
+begin
+  if FTimePopup <> nil then Exit;
+  FTimeWheel := TTyTimeWheel.Create(Self);
+  FTimeWheel.Controller := ActiveController;
+  FTimeWheel.OnAccept := @TimeWheelAccepted;
+  FTimeWheel.OnCancel := @TimeWheelCancelled;
+  FTimePopup := TTyDropdownPopup.Create;
+  FTimePopup.Controller := ActiveController;
+  FTimePopup.OnClose := @PopupClosed;
+  FTimePopup.SetContent(FTimeWheel);
+  { Escape is the wheel's Cancel; the form's preview makes it work wherever the focus is }
+  FTimePopup.Form.KeyPreview := True;
+  FTimePopup.Form.OnKeyDown := @PopupFormKeyDown;
+end;
+
+procedure TTyCustomDateTimePicker.SeedTimeWheel;
+var
+  cols: TTyTimeWheelColumns;
+  i, n: Integer;
+  fmt, tok: string;
+begin
+  if FTimeWheel = nil then Exit;
+  { the columns are the fields the format shows, in its order }
+  fmt := ActiveFormat;
+  cols := nil;
+  for i := 0 to High(FSegments) do
+  begin
+    n := Length(cols);
+    case FSegments[i].Kind of
+      skHour:   begin SetLength(cols, n + 1); cols[n] := twcHour; end;
+      skMinute: begin SetLength(cols, n + 1); cols[n] := twcMinute; end;
+      skSecond: begin SetLength(cols, n + 1); cols[n] := twcSecond; end;
+      skAMPM:
+        begin
+          SetLength(cols, n + 1);
+          cols[n] := twcAMPM;
+          { the meridiem as the format writes it -- 'AM/PM', 'am/pm', 'a/p' -- as the field
+            renders it (TySegmentDisplay) }
+          tok := Copy(fmt, FSegments[i].StartCh + 1, FSegments[i].LenCh);
+          if FSegments[i].LenCh = 3 then
+          begin
+            FTimeWheel.AMText := 'A';
+            FTimeWheel.PMText := 'P';
+          end
+          else
+          begin
+            FTimeWheel.AMText := 'AM';
+            FTimeWheel.PMText := 'PM';
+          end;
+          if tok = LowerCase(tok) then
+          begin
+            FTimeWheel.AMText := LowerCase(FTimeWheel.AMText);
+            FTimeWheel.PMText := LowerCase(FTimeWheel.PMText);
+          end;
+        end;
+    end;
+  end;
+  FTimeWheel.SetColumns(cols);
+  FTimeWheel.LeadingZeros := FLeadingZeros;
+  FTimeWheel.MinuteIncrement := FMinuteIncrement;   // before the value: it snaps to this grid
+  if DateIsNull then
+    FTimeWheel.Time := Frac(NullSeedDate)
+  else
+    FTimeWheel.Time := Frac(FDateTime);
+  FTimeWheel.Controller := ActiveController;
+end;
+
+procedure TTyCustomDateTimePicker.OpenTimeDropDown;
+var
+  CalStyle: TTyStyleSet;
+  sz: TSize;
+begin
+  EnsureTimePopup;
+  SeedTimeWheel;
+  CalStyle := ActiveController.Model.ResolveStyle('TyCalendar', '', []);
+  FTimePopup.CornerRadiusLogical := CalStyle.BorderRadius;
+  FTimePopup.Controller := ActiveController;
+  if Assigned(FOnDropDown) then FOnDropDown(Self);
+  sz := FTimeWheel.PreferredSize(Font.PixelsPerInch);
+  { at least as wide as the field, as a combo box's list is }
+  if sz.cx < Width then sz.cx := Width;
+  FTimePopup.Popup(Self, sz.cx, sz.cy, DropDownRightAligned);
+  if FTimeWheel.CanFocus then
+  try
+    FTimeWheel.SetFocus;
+  except
+  end;
+  Invalidate;
+end;
+
+procedure TTyCustomDateTimePicker.TimeWheelAccepted(Sender: TObject);
+var
+  OldVal, base: TDateTime;
+begin
+  if FTimeWheel = nil then Exit;
+  if FReadOnly or IsInert then
+  begin
+    CloseDropDown;
+    Exit;
+  end;
+  OldVal := FDateTime;
+  if DateIsNull then base := NullSeedDate else base := FDateTime;
+  { the wheel's time of day on the field's own day }
+  FDateTime := ComposeDateTime(DateOf(base), FTimeWheel.Time);
+  FDigitBuffer := '';
+  CommitAndFire(OldVal);   // the user's edit: bounds, AutoCheck, OnChange
+  CloseDropDown;
+end;
+
+procedure TTyCustomDateTimePicker.TimeWheelCancelled(Sender: TObject);
+begin
+  CloseDropDown;
+end;
+
+procedure TTyCustomDateTimePicker.SetTimeDropDown(AValue: Boolean);
+begin
+  if FTimeDropDown = AValue then Exit;
+  if (FKind = dtkTime) and DroppedDown then CloseDropDown;
+  FTimeDropDown := AValue;
+  ContentChanged;   // the button column changes width
+end;
+
+procedure TTyCustomDateTimePicker.SetMinuteIncrement(AValue: Integer);
+begin
+  if AValue < 1 then AValue := 1;
+  if AValue > 30 then AValue := 30;
+  FMinuteIncrement := AValue;
+end;
+
+procedure TTyCustomDateTimePicker.SetCalAlignment(AValue: TTyDTCalAlignment);
+begin
+  FCalAlignment := AValue;
+end;
+
+{ ── #461: typing a whole date ────────────────────────────────────────────── }
+
+procedure TTyCustomDateTimePicker.SetParseInput(AValue: Boolean);
+begin
+  if FParseInput = AValue then Exit;
+  FParseInput := AValue;
+  if not AValue then LeaveTextEntry;
+end;
+
+procedure TTyCustomDateTimePicker.StartTextEntry(const AText: string; AReplace: Boolean);
+begin
+  if FDigitBuffer <> '' then FinalizeBuffer(FDateTime, False);
+  FTextEntry := True;
+  FTextReplace := AReplace;
+  FTextBuffer := AText;
+  Invalidate;
+end;
+
+procedure TTyCustomDateTimePicker.LeaveTextEntry;
+begin
+  if not FTextEntry then Exit;
+  FTextEntry := False;
+  FTextReplace := False;
+  FTextBuffer := '';
+  Invalidate;
+end;
+
+function TTyCustomDateTimePicker.CommitTextEntry(ADiscard: Boolean): Boolean;
+var
+  s: string;
+  dt, base, OldVal: TDateTime;
+  ok: Boolean;
+begin
+  Result := True;
+  if not FTextEntry then Exit;
+  s := Trim(FTextBuffer);
+  { F2 and straight back out, or everything rubbed out: nothing was said }
+  if FTextReplace or (s = '') then
+  begin
+    LeaveTextEntry;
+    Exit;
+  end;
+  if DateIsNull then base := NullSeedDate else base := FDateTime;
+  ok := TyParseDateTimeText(s, ActiveFormat, dt);
+  if not ok then dt := base;
+  if Assigned(FOnUserInput) then FOnUserInput(Self, s, dt, ok);
+  if ok and TyDateIsNull(dt) then ok := False;   // "no date" is Delete's to say, not the text's
+  if not ok then
+  begin
+    Result := False;
+    if ADiscard then LeaveTextEntry else Invalidate;
+    Exit;
+  end;
+  { the half the field shows; the other half stays as it was }
+  if FKind = dtkDate then
+    dt := ComposeDateTime(DateOf(dt), TimeOf(base))
+  else
+    dt := ComposeDateTime(DateOf(base), TimeOf(dt));
+  LeaveTextEntry;
+  OldVal := FDateTime;
+  FDateTime := dt;
+  CommitAndFire(OldVal);
 end;
 
 procedure TTyCustomDateTimePicker.SeedPopupCalendar;
@@ -2114,6 +2483,8 @@ procedure TTyCustomDateTimePicker.CloseDropDown;
 begin
   if (FPopup <> nil) and FPopup.IsOpen then
     FPopup.Close
+  else if (FTimePopup <> nil) and FTimePopup.IsOpen then   // #460
+    FTimePopup.Close
   else
   begin
     { Headless path: no real window, but still update tick and fire events. }
@@ -2125,7 +2496,9 @@ end;
 
 procedure TTyCustomDateTimePicker.PopupClosed(Sender: TObject);
 begin
-  if FPopup <> nil then
+  if Sender is TTyDropdownPopup then
+    FCloseUpTick := TTyDropdownPopup(Sender).CloseUpTick
+  else if FPopup <> nil then
     FCloseUpTick := FPopup.CloseUpTick;
   Invalidate;
   if Assigned(FOnCloseUp) then FOnCloseUp(Self);
@@ -2218,6 +2591,8 @@ begin
     put outside the range stays as it is until the user changes it. }
   if FDigitBuffer <> '' then
     FinalizeBuffer(SavedDT, False);
+  { #461: typed text goes in on the way out -- or, when it means nothing, goes away }
+  if FTextEntry then CommitTextEntry(True);
   Invalidate;
 end;
 
@@ -2303,9 +2678,33 @@ begin
       end;
     end;
 
+    { #461: text F2 put there to type over is shown selected, as an edit shows it }
+    if FTextEntry and FTextReplace and Focused and (Txt <> '') then
+    begin
+      SelStyle := ActiveController.Model.ResolveStyle('TyTextSelection', '', []);
+      SelFill  := Default(TTyFill);
+      SelFill.Kind  := tfkSolid;
+      SelFill.Color := SelStyle.Background.Color;
+      SegX2 := OriginX + MeasureCharX(Txt, S.FontName, Length(Txt), EffSize, S.FontWeight, APPI);
+      P.FillBackground(Rect(OriginX, TextR.Top, SegX2, TextR.Bottom), SelFill, 0);
+    end;
+
     { 2. Draw the formatted text }
     P.DrawText(TextR, Txt, S.FontName, EffSize, S.FontWeight,
       TextColor, FAlignment, tlCenter, False);
+
+    { #461: and the caret at its end while it is being typed }
+    if FTextEntry and not FTextReplace and Focused then
+    begin
+      SegX1 := OriginX + MeasureCharX(Txt, S.FontName, Length(Txt), EffSize, S.FontWeight, APPI);
+      SelFill := Default(TTyFill);
+      SelFill.Kind := tfkSolid;
+      SelFill.Color := TextColor;
+      SegX2 := P.Scale(1);
+      if SegX2 < 1 then SegX2 := 1;
+      P.FillBackground(Rect(SegX1, TextR.Top + P.Scale(3), SegX1 + SegX2,
+        TextR.Bottom - P.Scale(3)), SelFill, 0);
+    end;
 
     { 3. Right-side button area — the rects come back empty under dmNone }
     if not IsRectEmpty(L.Button) then
@@ -2403,6 +2802,64 @@ begin
   if not IsEnabled then Exit;
   inherited KeyDown(Key, Shift);
 
+  { #461: typed text takes the keys that edit it -- Enter turns it into the value, Escape gives
+    it up, Backspace rubs out, Delete clears, Ctrl+V pastes. The characters themselves come
+    through UTF8KeyPress. Tab and the rest go on as always. }
+  if FTextEntry then
+  begin
+    case Key of
+      VK_RETURN:
+        begin
+          if CommitTextEntry(False) and not FReadOnly then EditingDone;
+          Key := 0;
+        end;
+      VK_ESCAPE:
+        begin
+          LeaveTextEntry;
+          Key := 0;
+        end;
+      VK_BACK:
+        begin
+          if FTextReplace then
+            FTextBuffer := ''
+          else if FTextBuffer <> '' then
+            UTF8Delete(FTextBuffer, UTF8Length(FTextBuffer), 1);
+          FTextReplace := False;
+          Invalidate;
+          Key := 0;
+        end;
+      VK_DELETE:
+        begin
+          FTextBuffer := '';
+          FTextReplace := False;
+          Invalidate;
+          Key := 0;
+        end;
+      VK_V:
+        if ssCtrl in Shift then
+        begin
+          if FTextReplace then FTextBuffer := '';
+          FTextReplace := False;
+          FTextBuffer := FTextBuffer + Trim(StringReplace(Clipboard.AsText, LineEnding, ' ',
+            [rfReplaceAll]));
+          Invalidate;
+          Key := 0;
+        end;
+      VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_HOME, VK_END, VK_F2:
+        Key := 0;   // the text has no caret to move; the fields are not there to step
+    end;
+    Exit;
+  end;
+
+  { #461: F2 opens the value for typing over }
+  if (Key = VK_F2) and (Shift = []) and FParseInput then
+  begin
+    if not FReadOnly and not IsInert then
+      StartTextEntry(FormattedText, True);
+    Key := 0;
+    Exit;
+  end;
+
   { Escape: close the dropdown if it is open, otherwise revert the whole edit.
     It used to drop only the half-typed digits, so a month the user had spun with the
     arrow keys survived the Escape -- the one gesture everybody uses to mean "forget
@@ -2412,7 +2869,7 @@ begin
   begin
     { #144: closing the drop-down is the key's whole use; otherwise it reverts and goes on to
       the form's cancel button, as LCL's picker lets it (it was swallowed). }
-    if (FPopup <> nil) and FPopup.IsOpen then
+    if GetDroppedDown then
     begin
       CloseDropDown;
       Key := 0;
@@ -2433,7 +2890,7 @@ begin
   begin
     if ((Key = VK_DOWN) and (ssAlt in Shift)) or (Key = VK_F4) then
     begin
-      if (FPopup <> nil) and FPopup.IsOpen then
+      if GetDroppedDown then
         CloseDropDown
       else
         OpenDropDown;
@@ -2461,7 +2918,8 @@ begin
     for to clear a field and costs one label here. Both are USER gestures, so unlike the
     programmatic setter they announce themselves -- CommitAndFire does that, and it also
     means pressing the key twice is silent the second time. }
-  if ((Key = VK_N) or (Key = VK_DELETE)) and (Shift = []) then
+  { #461: with ParseInput, N is a letter to type (it starts the text); Delete still empties }
+  if ((Key = VK_DELETE) or ((Key = VK_N) and not FParseInput)) and (Shift = []) then
   begin
     if FNullInputAllowed and not FReadOnly then
     begin
@@ -2552,6 +3010,31 @@ var
 begin
   if FReadOnly then Exit;
   if IsInert then Exit;
+  { #461: typing text: every printable character goes in }
+  if FTextEntry then
+  begin
+    if (UTF8Key <> '') and (UTF8Key[1] >= ' ') and (UTF8Key <> #127) then
+    begin
+      if FTextReplace then FTextBuffer := '';
+      FTextReplace := False;
+      FTextBuffer := FTextBuffer + UTF8Key;
+      Invalidate;
+    end;
+    UTF8Key := '';
+    Exit;
+  end;
+  { #461: with ParseInput a letter starts the text -- "next friday" -- unless it is the A / P
+    the meridiem field takes (below) }
+  if FParseInput and (UTF8Key <> '') and
+     ((UTF8Key[1] >= #$80) or (UpCase(UTF8Key[1]) in ['A'..'Z'])) and
+     not ((Length(UTF8Key) = 1) and (UpCase(UTF8Key[1]) in ['A', 'P'])
+          and (FActiveSeg >= 0) and (FActiveSeg <= High(FSegments))
+          and (FSegments[FActiveSeg].Kind = skAMPM)) then
+  begin
+    StartTextEntry(UTF8Key, False);
+    UTF8Key := '';
+    Exit;
+  end;
   { A / P set AM / PM directly when the meridiem field is selected. Without this the
     only way to change it was the up/down arrow or the wheel, so a touch-typist filling
     the field left to right hit a dead stop at the last segment -- and 'A'/'P' is what
@@ -2730,6 +3213,9 @@ end;
 procedure TTyCustomDateTimePicker.SetKind(AValue: TTyDateTimeKind);
 begin
   if FKind = AValue then Exit;
+  { the drop-down belongs to the kind being left, and so does typed text }
+  if DroppedDown then CloseDropDown;
+  LeaveTextEntry;
   FKind := AValue;
   RebuildSegments;
   ContentChanged;
@@ -2768,6 +3254,7 @@ begin
   if TyEqualDateTime(FDateTime, AValue) then Exit;
   FDateTime := AValue;
   FDigitBuffer := '';
+  LeaveTextEntry;   // #461: text typed over the old value does not apply to the new one
   { The value the host just supplied is the new baseline: Escape must undo what the
     USER did afterwards, not throw away the record that was just loaded. }
   FConfirmedDateTime := FDateTime;
@@ -2799,6 +3286,7 @@ end;
 procedure TTyCustomDateTimePicker.UndoChanges;
 begin
   FDigitBuffer := '';
+  LeaveTextEntry;   // #461
   { TyEqualDateTime, not `<>`: restoring an EMPTY snapshot over a date has to count as a
     change, and restoring one empty value over another must not.
 
@@ -3007,7 +3495,8 @@ end;
 
 function TTyCustomDateTimePicker.GetDroppedDown: Boolean;
 begin
-  Result := (FPopup <> nil) and FPopup.IsOpen;
+  Result := ((FPopup <> nil) and FPopup.IsOpen) or
+            ((FTimePopup <> nil) and FTimePopup.IsOpen);   // #460
 end;
 
 procedure TTyCustomDateTimePicker.SetDroppedDown(AValue: Boolean);

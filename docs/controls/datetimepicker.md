@@ -44,6 +44,10 @@ uses tyControls.DateTimePicker;
 | `CenturyFrom` | `Word` | `1941` | 键入**少于三位**的年份时的展开枢轴：不小于枢轴后两位的归枢轴所在世纪，小于的归下一个世纪。三位 / 四位输入视为明确年份，原样保留。 |
 | `Options` | `TTyDateTimePickerOptions` | `[]` | LCL 同名集合：`dtpoDoChangeOnSetDateTime`（代码写入也触发 `OnChange`）、`dtpoEnabledIfUnchecked`（复选框未勾选时仍可编辑）、`dtpoAutoCheck`（值被改动时自动勾上复选框）、`dtpoResetSelection`（每次获得焦点都回到第一个字段）。 |
 | `DateMode` | `TTyDTDateMode` | `dmComboBox` | 右侧交互件：`dmComboBox` = 保持由 `Kind` 决定（日期→下拉日历，时间→上下箭头）；`dmUpDown` = 一律上下箭头（日期字段也只步进、不弹日历）；`dmNone` = **没有按钮，也不预留按钮列**——文字拿回这块宽度，用于表格单元格 / 紧凑工具条。 |
+| `TimeDropDown` | `Boolean` | `False` | 时间字段（`Kind = dtkTime`）在 `DateMode = dmComboBox` 时改为下拉：每个时间段一列可滚动的数字（时、分、秒、上午 / 下午，按格式里的顺序），下面是确定和取消（同 VCL `TTimePicker`）。默认关：时间字段照旧用上下箭头，和 VCL 的 `TDateTimePicker` 一样。详见第 11 节。 |
+| `MinuteIncrement` | `Integer` | `1` | 分钟一步走几分，1–30（同 VCL `TTimePicker`）。分钟段的方向键、滚轮、上下箭头和下拉里的分钟列都按它走，第一步先对齐到格点（7 分往上一步是 15 分，步长 15 时）；手打的分钟原样进去。 |
+| `CalAlignment` | `TTyDTCalAlignment` | `dtaDefault` | 下拉挂在字段的哪条边：`dtaLeft` 左边、`dtaRight` 右边、`dtaDefault` 读起点那边（从左到右是左边，镜像时是右边）。和 LCL 同名同成员。日历和时间下拉都听它的。 |
+| `ParseInput` | `Boolean` | `False` | 允许整串输入（同 VCL）：按 F2 把当前值放进字段里供改写，或直接打一个字母开始输入；回车（或离开字段）时把文字变成值——先交给 `OnUserInput`，没有处理器时按字段自己的格式、再按系统区域的格式解析；Esc 放弃。开着它时 `N` 是打字而不是清空，清空用 `Delete`。详见第 12 节。 |
 | `AutoSize` | `Boolean` | `False` | 打开后控件按"内边距 + 复选框 + 该格式可能渲染出的最宽文字 + 按钮列"自行测量并收缩包裹。默认关闭（LCL 的 picker 默认是开的）——统一打开会改动现有窗体上每一个字段的尺寸。 |
 | `ReadOnly` | `Boolean` | `False` | 为 `True` 时禁止步进 / 数字录入，也不弹下拉日历（与 LCL 一致；日历开着时设为只读，在日历里点选也不改值）。仍可切换字段。 |
 | `ShowCheckBox` | `Boolean` | `False` | 为 `True` 时字段左侧绘制一个复选框；未勾选（`Checked=False`）时字段进入 inert 空态。 |
@@ -85,10 +89,11 @@ TTyDateTimePicker 继承自 `TTyCustomControl`（`tyControls.Base`）：
 | 事件 | 类型 | 触发时机 |
 |------|------|----------|
 | `OnChange` | `TNotifyEvent` | `DateTime` 实际改变时触发（无论逐段编辑、步进、日历导航还是程序化 `DateTime :=`）。仅在夹紧后的值不同于旧值时发出。 |
-| `OnDropDown` | `TNotifyEvent` | `OpenDropDown` 实际打开日历弹层时触发（仅 `dtkDate`）。 |
+| `OnDropDown` | `TNotifyEvent` | `OpenDropDown` 实际打开弹层时触发：日期字段的日历，或 `TimeDropDown` 时时间字段的滚动列。 |
 | `OnCloseUp` | `TNotifyEvent` | 下拉日历关闭时触发（失焦关闭 / Esc / 选定日期）。 |
 | `OnChecked` | `TNotifyEvent` | `Checked` 改变时触发（仅 `ShowCheckBox=True` 才有意义）。触发点在 **setter** 里，所以鼠标点复选框、`Space` 键、`dtpoAutoCheck` 自动勾选、以及程序化 `Checked :=` 走的都是同一条通知路径。（3.0 之前只有鼠标那一条会通知，`Space` 改了状态却不告诉任何人。）LCL 同样在自己的 setter 里发 `CheckBoxChange`。 |
 | `OnCheckBoxChange` | `TNotifyEvent` | 同一事件的 LCL 拼写别名——同一份存储，`stored False`（序列化走 `OnChecked`）。移植过来的 `.lfm` 里的 `OnCheckBoxChange = Handler` 能直接流入，不会变成一个没人接的处理器。 |
+| `OnUserInput` | `TTyDTParseInputEvent` | `ParseInput` 时用户提交了一串文字：`(Sender, const UserString, var DateAndTime, var AllowChange)`，同 VCL `TDateTimePicker.OnUserInput`。`DateAndTime` 进来时是控件自己解析出的值（解析不了时是字段当前的值），`AllowChange` 进来时表示控件自己能不能解析。设 `AllowChange := False` 就不改值，文字留在字段里等用户改。 |
 | `OnClick` | `TNotifyEvent` | 单击控件时（Tier A 基线，另单独 published）。 |
 
 > 除上表外，TTyDateTimePicker 还暴露**基线事件集**（Tier A 鼠标 / 通用事件 + Tier B 键盘 / 焦点事件，因其为可聚焦的 `TTyCustomControl`）。完整清单见 [../events.md](../events.md)。
@@ -294,3 +299,40 @@ function TyEqualDateTime(const A, B: TDateTime): Boolean;
 - **`Alignment` 是被覆盖，不是只改默认值。** 作者显式写死的 `taLeftJustify` 在镜像窗体里也坐在右边；`TAlignment` 没有"未设定"成员，"只翻作者没写的那个"表达不出来。存储的属性从不被改写，只有当帧用到的值变。
 - **←/→ 属于布局方向。** 判据（`plans/2026-08-04-rtl-mirroring-scope.md` §6.3 第 4 条）不是"这个控件能不能打字"，而是"这一下按键移动的是什么"：这里移动的是**字段**（年→月→日），不是字符间的光标。本控件就是那条判据专门为之写下的唯一案例。
 - **文字本身的顺序不随镜像改变，这是刻意的边界。** 日期是数字与分隔符，在任何段落方向下都是从左到右的 run，所以镜像的 picker 画出的仍是 `15 September 2026`，只有**盒子**换了边。若格式串里放了右到左脚本的字面量或月份名，painter 会走双向布局把 run 重排，而本控件按**前缀宽度**量字段位置，量不出重排——**高亮与命中依旧彼此一致**（两者同源），但都不跟随重排后的字形。这一项与镜像无关、镜像前后一样，`docs/rtl.md` 里也记着。
+
+---
+
+## 11. 时间下拉（4.0）
+
+`Kind := dtkTime; TimeDropDown := True;` 之后，字段右边是和日期字段一样的下拉箭头，点它、按 F4 或 Alt+↓ 打开：
+
+- 每列显示 7 行，中间一行是当前值，横跨所有列的高亮带就是按确定时要取的时间。时、分、秒三列首尾相接循环；上午 / 下午只有两行，到头就停。十二小时制时小时列在 12、1…11 之间转，不会翻过上午 / 下午。
+- 鼠标：点某一行，那个值就到中间来；滚轮转鼠标下的那一列（往下转出现后面的值）。确定和取消在松开鼠标时生效，按下后移开再松开不算。
+- 键盘：↑ / ↓ 上一个 / 下一个值，PageUp / PageDown 一次三个，Home / End 第一个 / 最后一个，← / → 换列（镜像时反过来），回车确定，Esc 取消。
+- 确定只改时间，日期保持不变；在弹层外点一下等于取消。确定是一次用户编辑：照样受 `MinDate` / `MaxDate` 约束、照样勾上 `dtpoAutoCheck`、照样触发 `OnChange`。
+- 分钟列的值是 `MinuteIncrement` 的倍数，打开时当前分钟向下对齐到格点。
+- 外观沿用日期下拉：外框是 `TyCalendar`，各行是 `TyCalendarCell`（高亮带是 `:selected`，鼠标下是 `:hover`），确定和取消是 `TyButton`，所以每个皮肤下时间下拉和日历下拉是一套样子。行高跟日历的日期行一样，列宽按最长的值算，宽度至少和字段一样，各种缩放比例下都放得下。
+- 弹层和其中的 `TTyTimeWheel` 首次打开时才创建，可从 `TimePopup` / `TimeWheel` 读到。
+
+## 12. 整串输入（4.0）
+
+```pascal
+DTP.ParseInput := True;
+DTP.OnUserInput := @DTPUserInput;
+
+procedure TForm1.DTPUserInput(Sender: TObject; const UserString: string;
+  var DateAndTime: TDateTime; var AllowChange: Boolean);
+begin
+  if SameText(UserString, 'next friday') then
+  begin
+    DateAndTime := NextFriday(Date);
+    AllowChange := True;
+  end;
+end;
+```
+
+- F2 把当前值放进字段并整串选中，第一个键替换它；直接打字母时从这个字母开始。Backspace 删一个字，Delete 清空，Ctrl+V 粘贴。输入时字段里没有分段，方向键不动。
+- 回车提交：处理器同意（或没有处理器而控件自己解析成功）就变成值，否则文字留着等改。离开字段时同样提交，但解析不了的文字直接丢掉。Esc 放弃文字，值不变。
+- 值只取字段显示的那一半：日期字段取日期、保留原来的时间；时间字段取时间、保留原来的日期。
+- 控件自己解析时先按字段正在用的格式（`DateFormat` / `TimeFormat`），再按系统区域的短日期和时间格式。
+- `TTyDBDateTimePicker` 同样支持：提交的值是一次编辑，记录进入编辑状态，回车写回字段；输入时按 Esc 只放弃文字，不撤销记录。

@@ -2980,6 +2980,11 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    property TimeDropDown;
+    property MinuteIncrement;
+    property CalAlignment;
+    property ParseInput;
+    property OnUserInput;
   end;
 
   TGenDBEdit = class(TTyCustomDBEdit)
@@ -4256,6 +4261,11 @@ type
     property OnCheckBoxChange;
     property Align;
     property Anchors;
+    property TimeDropDown;
+    property MinuteIncrement;
+    property CalAlignment;
+    property ParseInput;
+    property OnUserInput;
   end;
 
   TGenDial = class(TTyCustomDial)
