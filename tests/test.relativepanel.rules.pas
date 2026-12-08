@@ -27,6 +27,7 @@ type
     procedure TestStretchNeverGoesNegative;
     procedure TestASiblingLaterInTheArrayIsLaidOutFirst;
     procedure TestACircleBreaksAtItsFirstChild;
+    procedure TestTheAxesAreOrderedApart;
     procedure TestNoSuchSiblingAndSelfAreIgnored;
     procedure TestSpacingOnlyOnPositionRules;
     procedure TestVerticalCentreOnASibling;
@@ -236,10 +237,10 @@ end;
 procedure TTyRelativeLayoutTest.TestStretchNeverGoesNegative;
 var a, m: TTyRelativeNode; b: TTyRelativeBoxes;
 begin
-  a := Node(280, 0, 20, 20);
+  a := Node(290, 0, 20, 20);
   m := Node(0, 0, 30, 20);
-  m.Siblings[rsRightOf] := 0;      // starts at 310
-  m.PanelAlign := [rpaRight];      // ends at 310
+  m.Siblings[rsRightOf] := 0;      // starts at 320
+  m.PanelAlign := [rpaRight];      // ends at 310, before it starts
   b := Lay([a, m]);
   AssertEquals('no width left', 0, b[1].Right - b[1].Left);
 end;
@@ -266,6 +267,23 @@ begin
   b := Lay([a, c]);
   AssertEquals('the first child gives its rule up and stays', 5, b[0].Left);
   AssertEquals('the second follows it', 5 + 50 + 10, b[1].Left);
+end;
+
+procedure TTyRelativeLayoutTest.TestTheAxesAreOrderedApart;
+var lbl, ed: TTyRelativeNode; b: TTyRelativeBoxes;
+begin
+  { The label is centred down on the edit; the edit sits right of the label. Across, the edit
+    waits for the label; down, the label waits for the edit: no circle. }
+  lbl := Node(0, 0, 40, 10);
+  lbl.PanelAlign := [rpaLeft];
+  lbl.Siblings[rsAlignVerticalCenterWith] := 1;
+  ed := Node(0, 0, 80, 30);
+  ed.Siblings[rsRightOf] := 0;
+  ed.PanelAlign := [rpaTop];
+  b := Lay([lbl, ed]);
+  AssertEquals('the edit right of the label', 10 + 40 + 10, b[1].Left);
+  AssertEquals('the edit at the top', 20, b[1].Top);
+  AssertEquals('the label centred down on the edit', 20 + (30 - 10) div 2, b[0].Top);
 end;
 
 procedure TTyRelativeLayoutTest.TestNoSuchSiblingAndSelfAreIgnored;

@@ -114,9 +114,11 @@ type
   The vertical axis is the same with Below / AlignTopWith / AlignTopWithPanel, Above /
   AlignBottomWith / AlignBottomWithPanel and the vertical centres.
 
-  A sibling is laid out before the children that refer to it. A circle of references cannot be
-  ordered: the first child of it (in array order) loses its sibling rules, which breaks the
-  circle, and the rest follow it. A reference to no node, or to the node itself, counts as none. }
+  Each axis is ordered on its own: a sibling is laid out on an axis before the children whose
+  rules on that axis refer to it (so a label centred down on an edit that sits right of the label
+  is no circle). A circle of references on one axis cannot be ordered: the first child of it (in
+  array order) loses its sibling rules on that axis, which breaks the circle, and the rest follow
+  it. A reference to no node, or to the node itself, counts as none. }
 function TyRelativeLayout(const ANodes: TTyRelativeNodes; const APanel: TRect;
   ASpacing: Integer): TTyRelativeBoxes;
 
@@ -512,34 +514,38 @@ end;
 
 function TyRelativeLayout(const ANodes: TTyRelativeNodes; const APanel: TRect;
   ASpacing: Integer): TTyRelativeBoxes;
+const
+  HRules: TTyRelativeSiblings = [rsLeftOf, rsRightOf, rsAlignLeftWith, rsAlignRightWith,
+    rsAlignHorizontalCenterWith];
+  VRules: TTyRelativeSiblings = [rsAbove, rsBelow, rsAlignTopWith, rsAlignBottomWith,
+    rsAlignVerticalCenterWith];
 var
-  n, i, k, idx, orderCount: Integer;
+  n, i: Integer;
   placed, broken: array of Boolean;
-  order: array of Integer;
-  progressed: Boolean;
 
-  { The sibling rule ARule of node AI, as an index of an already-laid-out node, or -1. }
+  { The sibling rule ARule of node AI, as a node index, or -1 (none, invalid, or given up). }
   function Sib(AI: Integer; ARule: TTyRelativeSibling): Integer;
   begin
     Result := ANodes[AI].Siblings[ARule];
     if broken[AI] or (Result < 0) or (Result >= n) or (Result = AI) then Exit(-1);
   end;
 
-  function Ready(AI: Integer): Boolean;
+  function Ready(AI: Integer; const ARules: TTyRelativeSiblings): Boolean;
   var
     rr: TTyRelativeSibling;
     s: Integer;
   begin
     for rr := Low(TTyRelativeSibling) to High(TTyRelativeSibling) do
-    begin
-      s := Sib(AI, rr);
-      if (s >= 0) and not placed[s] then Exit(False);
-    end;
+      if rr in ARules then
+      begin
+        s := Sib(AI, rr);
+        if (s >= 0) and not placed[s] then Exit(False);
+      end;
     Result := True;
   end;
 
-  { One axis. AStart / AEnd are the edge each rule gives (AHas*: whether it gave one); ACentre
-    the start a centring gives. Writes the start and the length. }
+  { One axis of one node. AStart / AEnd are the edges the rules give (AHas*: whether they give
+    one), ACentre the start a centring gives. }
   procedure Axis(AHasStart, AHasEnd, AHasCentre: Boolean; AStart, AEnd, ACentre, ACur,
     ALen: Integer; out APos, AOutLen: Integer);
   begin
@@ -560,16 +566,14 @@ var
       APos := ACur;                      // no rule on this axis: where it is
   end;
 
-  procedure LayOut(AI: Integer);
+  procedure LayOutH(AI: Integer);
   var
     nd: TTyRelativeNode;
-    s: Integer;
+    s, vS, vE, vC, pos, len: Integer;
     hasS, hasE, hasC: Boolean;
-    vS, vE, vC, pos, len: Integer;
-    sb: TRect;
   begin
     nd := ANodes[AI];
-    { Horizontal. The left edge: RightOf, else AlignLeftWith, else the panel. }
+    { The left edge: RightOf, else AlignLeftWith, else the panel. }
     hasS := False; vS := 0;
     s := Sib(AI, rsRightOf);
     if s >= 0 then begin hasS := True; vS := Result[s].Right + ASpacing; end
@@ -594,9 +598,8 @@ var
     s := Sib(AI, rsAlignHorizontalCenterWith);
     if s >= 0 then
     begin
-      sb := Result[s];
       hasC := True;
-      vC := sb.Left + ((sb.Right - sb.Left) - nd.Width) div 2;
+      vC := Result[s].Left + ((Result[s].Right - Result[s].Left) - nd.Width) div 2;
     end
     else if rpaHorizontalCenter in nd.PanelAlign then
     begin
@@ -606,8 +609,16 @@ var
     Axis(hasS, hasE, hasC, vS, vE, vC, nd.Left, nd.Width, pos, len);
     Result[AI].Left := pos;
     Result[AI].Right := pos + len;
+  end;
 
-    { Vertical: Below / AlignTopWith / the panel's top; Above / AlignBottomWith / the bottom. }
+  procedure LayOutV(AI: Integer);
+  var
+    nd: TTyRelativeNode;
+    s, vS, vE, vC, pos, len: Integer;
+    hasS, hasE, hasC: Boolean;
+  begin
+    nd := ANodes[AI];
+    { The top edge: Below, else AlignTopWith, else the panel. }
     hasS := False; vS := 0;
     s := Sib(AI, rsBelow);
     if s >= 0 then begin hasS := True; vS := Result[s].Bottom + ASpacing; end
@@ -617,6 +628,7 @@ var
       if s >= 0 then begin hasS := True; vS := Result[s].Top; end
       else if rpaTop in nd.PanelAlign then begin hasS := True; vS := APanel.Top; end;
     end;
+    { The bottom edge: Above, else AlignBottomWith, else the panel. }
     hasE := False; vE := 0;
     s := Sib(AI, rsAbove);
     if s >= 0 then begin hasE := True; vE := Result[s].Top - ASpacing; end
@@ -630,9 +642,8 @@ var
     s := Sib(AI, rsAlignVerticalCenterWith);
     if s >= 0 then
     begin
-      sb := Result[s];
       hasC := True;
-      vC := sb.Top + ((sb.Bottom - sb.Top) - nd.Height) div 2;
+      vC := Result[s].Top + ((Result[s].Bottom - Result[s].Top) - nd.Height) div 2;
     end
     else if rpaVerticalCenter in nd.PanelAlign then
     begin
@@ -644,6 +655,48 @@ var
     Result[AI].Bottom := pos + len;
   end;
 
+  { Each axis on its own: a child placed right of A and centred down on B depends on A across
+    and on B down, and B may well depend on it across without that being a circle. Dependency
+    order by ready-sweeps; a sweep that places nothing leaves only circles (and the children
+    hanging off them): the first unplaced child gives up its sibling rules ON THIS AXIS, and the
+    sweeps go on. Each break places a child, so this ends. }
+  procedure SolveAxis(AHoriz: Boolean);
+  var
+    rules: TTyRelativeSiblings;
+    done, k: Integer;
+    progressed: Boolean;
+  begin
+    if AHoriz then rules := HRules else rules := VRules;
+    for k := 0 to n - 1 do
+    begin
+      placed[k] := False;
+      broken[k] := False;
+    end;
+    done := 0;
+    while done < n do
+    begin
+      progressed := False;
+      for k := 0 to n - 1 do
+        if (not placed[k]) and Ready(k, rules) then
+        begin
+          if AHoriz then LayOutH(k) else LayOutV(k);
+          placed[k] := True;
+          Inc(done);
+          progressed := True;
+        end;
+      if not progressed then
+        for k := 0 to n - 1 do
+          if not placed[k] then
+          begin
+            broken[k] := True;
+            if AHoriz then LayOutH(k) else LayOutV(k);
+            placed[k] := True;
+            Inc(done);
+            Break;
+          end;
+    end;
+  end;
+
 begin
   Result := nil;
   n := Length(ANodes);
@@ -651,48 +704,11 @@ begin
   if n = 0 then Exit;
   SetLength(placed, n);
   SetLength(broken, n);
-  SetLength(order, n);
   for i := 0 to n - 1 do
-  begin
-    placed[i] := False;
-    broken[i] := False;
     Result[i] := Rect(ANodes[i].Left, ANodes[i].Top,
       ANodes[i].Left + ANodes[i].Width, ANodes[i].Top + ANodes[i].Height);
-  end;
-
-  { Dependency order by ready-sweeps. A sweep that places nothing leaves only circles (and the
-    children hanging off them): the first unplaced child gives up its sibling rules, and the
-    sweeps go on. Each break places a child, so this ends. }
-  orderCount := 0;
-  while orderCount < n do
-  begin
-    progressed := False;
-    for i := 0 to n - 1 do
-      if (not placed[i]) and Ready(i) then
-      begin
-        order[orderCount] := i;
-        Inc(orderCount);
-        placed[i] := True;
-        progressed := True;
-      end;
-    if not progressed then
-      for i := 0 to n - 1 do
-        if not placed[i] then
-        begin
-          broken[i] := True;
-          order[orderCount] := i;
-          Inc(orderCount);
-          placed[i] := True;
-          Break;
-        end;
-  end;
-
-  { placed[] now means "laid out", for Ready's sake no more: lay out in order. }
-  for k := 0 to n - 1 do
-  begin
-    idx := order[k];
-    LayOut(idx);
-  end;
+  SolveAxis(True);
+  SolveAxis(False);
 end;
 
 { --- TTyRelativePanelControlItem ------------------------------------------------- }
