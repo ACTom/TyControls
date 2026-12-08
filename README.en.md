@@ -1,6 +1,6 @@
 # TyControls
 
-A custom-drawn component library for Lazarus. All 204 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
+A custom-drawn component library for Lazarus. All 206 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
 
 > **中文:** [README.md](README.md) · **Changelog:** [CHANGELOG.en.md](CHANGELOG.en.md)
 
@@ -45,7 +45,7 @@ Every example, every tab page, in light and dark: see the [gallery](docs/gallery
 
 ## Features
 
-- **204 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
+- **206 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
 - **Data-aware controls**: a separate package, `tycontrols_db`, with 22 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
 - **Property grid**: `TTyPropertyGrid` lists any object's published properties at run time and writes edits straight back, with multiselect, a name filter and categories
 - **Terminal**: `TTyTerminalView` parses output and encodes keys after xterm.js; in the example, hooked up to ConPTY / a PTY, it is a working shell window
@@ -93,7 +93,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 
 ## Control list
 
-204 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
+206 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
 
 ### Core · `TyControls` (2)
 
@@ -242,7 +242,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyBreadcrumb` | Breadcrumb trail |
 | `TTyHeaderControl` | Standalone column header strip |
 
-### Containers & layout · `TyControls Containers` (24)
+### Containers & layout · `TyControls Containers` (26)
 
 | Control | Description |
 |---|---|
@@ -266,6 +266,8 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTySizeBox` | Bottom-right size grip |
 | `TTyToolGroupPanel` | Tool group container |
 | `TTyListGroupPanel` | List container with group headers |
+| `TTySplitView` | Collapsible side pane: docked beside the content or floating over it, closed away or to a narrow strip, animated |
+| `TTyNavigationView` | Vertical navigation list: icon and caption, icon only, or icon over a short caption; a menu button collapses it, and in a split view it follows the pane |
 | `TTyTitleBar` | Custom-drawn title bar, pairs with `TTyForm` |
 | `TTyEmpty` | Empty state: illustration + text + action button |
 | `TTyToolWindowBar` | IDE-style side or bottom bar; tool windows move between sides and the layout can be saved |

@@ -1,6 +1,6 @@
 # TyControls
 
-Lazarus 自绘控件库。204 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
+Lazarus 自绘控件库。206 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
 
 > **English:** [README.en.md](README.en.md) · **更新日志:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -45,7 +45,7 @@ Lazarus 自绘控件库。204 个控件全部由 BGRABitmap 绘制,外观由 `.t
 
 ## 特性
 
-- **204 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、20 个自绘对话框、22 个数据感知控件,一套配齐
+- **206 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、20 个自绘对话框、22 个数据感知控件,一套配齐
 - **数据感知控件**:单独的 `tycontrols_db` 包,22 个控件绑上 `TDataSource` 的字段就能用,其中数据表格 `TTyDBGrid` 的行为照 LCL `TDBGrid`
 - **属性表格**:`TTyPropertyGrid` 在程序运行时列出任意对象的 published 属性,改了直接写回,可多选、按名字过滤、分类显示
 - **终端**:`TTyTerminalView` 照 xterm.js 解析输出、编码按键;示例里接上 ConPTY / PTY 就是一个能用的 shell 窗口
@@ -93,7 +93,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 
 ## 控件清单
 
-204 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
+206 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
 
 ### 核心 · `TyControls`(2)
 
@@ -242,7 +242,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyBreadcrumb` | 面包屑导航 |
 | `TTyHeaderControl` | 独立列头条 |
 
-### 容器与布局 · `TyControls Containers`(24)
+### 容器与布局 · `TyControls Containers`(26)
 
 | 控件 | 说明 |
 |---|---|
@@ -266,6 +266,8 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTySizeBox` | 右下角尺寸手柄 |
 | `TTyToolGroupPanel` | 工具分组容器 |
 | `TTyListGroupPanel` | 带分组标题的列表容器 |
+| `TTySplitView` | 可收起的侧栏:靠边停靠挤开内容,或浮在内容上;收起后整个隐藏或留一条窄边,开合有动画 |
+| `TTyNavigationView` | 竖向导航栏:图标加文字、只留图标、图标下加短字三种样式,汉堡按钮收展,放进可收起侧栏时跟着侧栏收展 |
 | `TTyTitleBar` | 自绘标题栏,配合 `TTyForm` |
 | `TTyEmpty` | 空状态:插画 + 文案 + 操作按钮 |
 | `TTyToolWindowBar` | IDE 式侧栏 / 底栏,工具窗口可拖到另一侧、布局可保存 |

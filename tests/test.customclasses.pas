@@ -1203,7 +1203,8 @@ initialization
     'TTyGroupBox', 'TTyRadioGroup', 'TTyCheckGroup', 'TTyToolGroupPanel', 'TTyCard', 'TTyEmpty',
     'TTyBevel', 'TTyDivider', 'TTySplitter', 'TTySizeBox',
     // T14 tabs
-    'TTyPageControl', 'TTyTabSet', 'TTyTabSheet', 'TTyListGroupPanel',
+    'TTyPageControl', 'TTyTabSet', 'TTyTabSheet', 'TTyListGroupPanel', 'TTySplitView',
+    'TTyNavigationView',
     // T15 list boxes
     'TTyListBox', 'TTyCheckListBox', 'TTyOfficeListBox', 'TTyAdvancedListBox',
     'TTyValueListEditor', 'TTyColorListBox', 'TTyFontListBox', 'TTyPropertyGrid',

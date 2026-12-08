@@ -44,22 +44,22 @@ uses
   tyControls.LabeledEdit, tyControls.LevelMeter, tyControls.LinkLabel, tyControls.ListBox,
   tyControls.ListGroupPanel, tyControls.ListView, tyControls.MRUComboBox, tyControls.MaskEdit,
   tyControls.Memo, tyControls.Menu, tyControls.Meter, tyControls.MultiTrackBar,
-  tyControls.NativeStyler, tyControls.Notification, tyControls.NumericEdit,
-  tyControls.OfficeComboBox, tyControls.OfficeListBox, tyControls.PageControl,
-  tyControls.Pagination, tyControls.PaintPanel, tyControls.Panel, tyControls.Popover,
-  tyControls.PreviewBox, tyControls.ProgressBar, tyControls.PropertyGrid, tyControls.RadioGroup,
-  tyControls.Rating, tyControls.RelativePanel, tyControls.Ribbon, tyControls.RibbonAppMenu,
-  tyControls.RibbonBackstage, tyControls.RibbonGallery, tyControls.RibbonQuickAccess,
-  tyControls.RichEdit, tyControls.RichEdit.Ruler, tyControls.ScrollBar, tyControls.ScrollBox,
-  tyControls.ScrollContent, tyControls.ScrollPanel, tyControls.Segmented, tyControls.ShadowLabel,
-  tyControls.Shape, tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView,
-  tyControls.SizeBox, tyControls.Sparkline, tyControls.SpinEdit, tyControls.Splitter,
-  tyControls.StarShape, tyControls.StatusBar, tyControls.Steps, tyControls.TabSet,
-  tyControls.TabSheet, tyControls.Tag, tyControls.Terminal, tyControls.ToggleSwitch,
-  tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel, tyControls.ToolWindows,
-  tyControls.TrackBar, tyControls.TrackEdit, tyControls.Transfer, tyControls.TreeSelect,
-  tyControls.TreeView, tyControls.TyLabel, tyControls.URLEdit, tyControls.UpDown,
-  tyControls.ValueListEditor;
+  tyControls.NativeStyler, tyControls.NavigationView, tyControls.Notification,
+  tyControls.NumericEdit, tyControls.OfficeComboBox, tyControls.OfficeListBox,
+  tyControls.PageControl, tyControls.Pagination, tyControls.PaintPanel, tyControls.Panel,
+  tyControls.Popover, tyControls.PreviewBox, tyControls.ProgressBar, tyControls.PropertyGrid,
+  tyControls.RadioGroup, tyControls.Rating, tyControls.RelativePanel, tyControls.Ribbon,
+  tyControls.RibbonAppMenu, tyControls.RibbonBackstage, tyControls.RibbonGallery,
+  tyControls.RibbonQuickAccess, tyControls.RichEdit, tyControls.RichEdit.Ruler,
+  tyControls.ScrollBar, tyControls.ScrollBox, tyControls.ScrollContent, tyControls.ScrollPanel,
+  tyControls.Segmented, tyControls.ShadowLabel, tyControls.Shape, tyControls.ShellComboBox,
+  tyControls.ShellListView, tyControls.ShellTreeView, tyControls.SizeBox, tyControls.Sparkline,
+  tyControls.SpinEdit, tyControls.SplitView, tyControls.Splitter, tyControls.StarShape,
+  tyControls.StatusBar, tyControls.Steps, tyControls.TabSet, tyControls.TabSheet, tyControls.Tag,
+  tyControls.Terminal, tyControls.ToggleSwitch, tyControls.ToolBar, tyControls.ToolBarEx,
+  tyControls.ToolGroupPanel, tyControls.ToolWindows, tyControls.TrackBar, tyControls.TrackEdit,
+  tyControls.Transfer, tyControls.TreeSelect, tyControls.TreeView, tyControls.TyLabel,
+  tyControls.URLEdit, tyControls.UpDown, tyControls.ValueListEditor;
 
 type
   TGenAboutDialog = class(TTyCustomAboutDialog)
@@ -7494,6 +7494,81 @@ type
     property OnStyleControl;
   end;
 
+  TGenNavigationView = class(TTyCustomNavigationView)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property BorderWidth;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property BiDiMode;
+    property ParentBiDiMode;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Items;
+    property Images;
+    property ItemIndex;
+    property Mode;
+    property CollapsedMode;
+    property ExpandedWidth;
+    property CompactWidth;
+    property NarrowWidth;
+    property ItemHeight;
+    property ItemSpacing;
+    property ShowMenuButton;
+    property SelectionStyle;
+    property ItemsDraggable;
+    property FollowPane;
+    property MouseWheelScroll;
+    property OnChange;
+    property OnChanging;
+    property OnMenuButtonClick;
+    property OnReorder;
+    property OnDrawItem;
+    property OnDrawItemContent;
+    property Align;
+    property Anchors;
+  end;
+
   TGenNotification = class(TTyCustomNotification)
   published
     property Version;
@@ -10157,6 +10232,69 @@ type
     property Anchors;
   end;
 
+  TGenSplitView = class(TTyCustomSplitView)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property BorderWidth;
+    property ChildSizing;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Opened;
+    property DisplayMode;
+    property CloseStyle;
+    property Placement;
+    property OpenedWidth;
+    property CompactWidth;
+    property UseAnimation;
+    property AnimationDuration;
+    property OnOpening;
+    property OnOpened;
+    property OnClosing;
+    property OnClosed;
+  end;
+
   TGenSplitter = class(TTyCustomSplitter)
   published
     property Version;
@@ -12164,7 +12302,7 @@ type
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..193, 0..1] of TClass = (
+  CGenMimics: array[0..195, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -12286,6 +12424,7 @@ const
     (TGenMeter, TTyMeter),
     (TGenMultiTrackBar, TTyMultiTrackBar),
     (TGenNativeStyler, TTyNativeStyler),
+    (TGenNavigationView, TTyNavigationView),
     (TGenNotification, TTyNotification),
     (TGenNumericEdit, TTyNumericEdit),
     (TGenOfficeComboBox, TTyOfficeComboBox),
@@ -12329,6 +12468,7 @@ const
     (TGenSparkline, TTySparkline),
     (TGenSpeedButton, TTySpeedButton),
     (TGenSpinEdit, TTySpinEdit),
+    (TGenSplitView, TTySplitView),
     (TGenSplitter, TTySplitter),
     (TGenStarShape, TTyStarShape),
     (TGenStatusBar, TTyStatusBar),

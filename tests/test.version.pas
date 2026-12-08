@@ -34,6 +34,7 @@ uses
   tyControls.Icons.Lucide,
   tyControls.Image, tyControls.ImageCollection, tyControls.ImageView, tyControls.LColorPicker,
   tyControls.LevelMeter, tyControls.LinkLabel, tyControls.ListBox, tyControls.ListGroupPanel,
+  tyControls.SplitView, tyControls.NavigationView,
   tyControls.ListView, tyControls.MRUComboBox, tyControls.MaskEdit, tyControls.Memo,
   tyControls.RichEdit, tyControls.RichEdit.Ruler, tyControls.Terminal,
   tyControls.Menu, tyControls.Meter, tyControls.NativeStyler, tyControls.Notification,
@@ -493,7 +494,7 @@ initialization
     TTySizeBox, TTyScrollBox, TTyScrollPanel, TTyExPanel, TTyExPanelActions, TTyAccordion,
     TTyGridPanel,
     TTyRelativePanel,
-    TTyToolGroupPanel, TTyListGroupPanel, TTyPageControl, TTyTabSheet, TTyTabSet, TTyTitleBar,
+    TTyToolGroupPanel, TTyListGroupPanel, TTySplitView, TTyNavigationView, TTyPageControl, TTyTabSheet, TTyTabSet, TTyTitleBar,
     TTyCard, TTyEmpty, TTyTreeView, TTyListView, TTyShellListView, TTyShellTreeView,
     TTyPreviewBox, TTyImageView, TTyCalendar, TTyDateTimePicker, TTyDrawGrid, TTyStringGrid,
     TTyMenuBar, TTyPopupMenu, TTyImagesMenu]);

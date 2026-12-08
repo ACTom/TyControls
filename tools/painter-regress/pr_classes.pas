@@ -137,6 +137,8 @@ uses
   tyControls.LinkLabel,
   tyControls.ListBox,
   tyControls.ListGroupPanel,
+  tyControls.NavigationView,
+  tyControls.SplitView,
   tyControls.ListView,
   tyControls.ListView.Layout,
   tyControls.MRUComboBox,
@@ -534,6 +536,13 @@ begin
   Reg(TTyListGroupItems);
   Reg(TTyCustomListGroupPanel);
   Reg(TTyListGroupPanel);
+  Reg(TTyNavigationViewItem);
+  Reg(TTyNavigationViewItems);
+  Reg(TTyCustomNavigationView);
+  Reg(TTyNavigationView);
+  Reg(TTySplitViewSlot);
+  Reg(TTyCustomSplitView);
+  Reg(TTySplitView);
   Reg(TTyListItem);
   Reg(TTyListItems);
   Reg(TTyCustomListView);

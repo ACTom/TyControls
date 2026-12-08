@@ -256,7 +256,7 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 `TTyTrackBar` 的三个滑块令牌(§3.10);`TTyScrollBox`(含 `TTyScrollPanel`)的 `--scrollbox-bars`(§3.11);
 `TTyToolButton`、`TTySpeedButton`、`TTyColorToolButton` 的 `--colorbar-height`、`--colorbar-gap`;
 工具按钮(含 `TTyColorToolButton`)的 `--toolbar-drop-arrow-width`;
-`TTyColorPalette` 的五个 `--colorpalette-*` 令牌;表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7)。
+`TTyColorPalette` 的五个 `--colorpalette-*` 令牌;表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7);`TTyNavigationView` 的 `--navview-*` 尺寸令牌和 `--navview-selection-style`;`TTySplitView` 的 `--splitview-animation-duration`。
 其他控件暂时只认主题里的值。另外,每个控件都认 §3.6 的 `--over-parent-chrome`。
 3.0.4 以前的版本会忽略控件 `StyleOverride` 里的 `--` 声明,用新版本保存的窗体在旧版本里照样能打开。
 
@@ -1689,6 +1689,11 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyListGroupHeader` | 分组标题。左内边距决定图标或文字的起点。内置主题用 `--pad-group-header` 设置两级共用的 `padding`。`:selected` 表示组已展开。 | `TTyListGroupPanel` | `:hover` `:selected` |
 | `TyListGroupItem` | 子项。`--listgroup-item-inset` 默认 6px，控制两侧内缩。`--listgroup-item-indent` 默认 16px，在左内边距之外增加缩进。分隔线与子项对齐。这两个变量都支持单个面板的 `StyleOverride`。`:active` 表示选中。 | `TTyListGroupPanel` | `:hover` `:active` `:disabled` |
 | `TyListGroupSeparator` | 组内分隔线。未设 `border-color` 时沿用 `TyToolSeparator` 的线色。未设 `border-width` 时保持 1 个设备像素，显式宽度随 DPI 缩放，上限为 `--listgroup-separator-height` | `TTyListGroupPanel` | `:disabled` |
+| `TySplitView` | 可收起侧栏的底面。边框只是靠内容一侧的一条线(`border-color` 是线色、`border-width` 是粗细),另三边不画。`shadow` 只在覆盖模式的侧栏伸出槽位时才画,画在侧栏外侧那一条上(那一条显示的是父容器的底色)。`--splitview-animation-duration`(毫秒,默认 200)是开合一次的时间;这几个颜色走 `--splitview-bg`、`--splitview-edge-color`、`--splitview-shadow-color` | `TTySplitView` | `:disabled`;变体 `.overlay`(覆盖模式) |
+| `TyNavigationView` | 导航栏的外框。内置主题不铺底色,放在侧栏里显示侧栏的底色。`padding` 是项四周留的边 | `TTyNavigationView` | `:disabled` |
+| `TyNavigationViewItem` | 一项。`padding` 的左右是图标和文字离项边缘的距离;`:selected` 是选中项,`:active` 是按下,`:focus` 是键盘所在的项(画 `outline`)。选中样式是类:`.pill`(圆角底 + 短竖条)、`.bar`(方角底 + 整高竖条)、`.fill`(整块强调色);窄栏模式下再带 `.narrow`。尺寸令牌:`--navview-item-height`、`--navview-item-spacing`、`--navview-icon-size`、`--navview-icon-gap`、`--navview-scroll-button-height`;`--navview-selection-style` 是 `SelectionStyle` 为 `nvssDefault` 时用哪种(`pill` / `bar` / `fill`) | `TTyNavigationView` | `:hover` `:selected` `:active` `:focus` `:disabled`;变体 `.pill` `.bar` `.fill` `.narrow` |
+| `TyNavigationViewIndicator` | 选中项起始一侧的竖条(`.pill`、`.bar` 样式)。只读 `background` 和 `border-radius`;宽、高是 `--navview-indicator-width`、`--navview-indicator-height`(`.bar` 用整个项高) | `TTyNavigationView` | 变体 `.pill` `.bar` |
+| `TyNavigationViewButton` | 菜单(汉堡)按钮和项放不下时的上、下滚动按钮;`color` 是图形的墨色 | `TTyNavigationView` | `:hover` `:active` `:disabled` |
 
 > `TTyTreeSelect` **没有**自己的键,也不该有:它解析 `TyComboBox`(它就是一个下拉树的组合框),
 > 弹出体是真的 `TTyTreeView`、由 `TyTreeView` 着色。写 `TyTreeSelect { … }` 是**永不命中的死 CSS**。
