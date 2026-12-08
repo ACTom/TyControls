@@ -104,5 +104,6 @@ begin
   finally
     if FDirFd >= 0 then fpClose(FDirFd);
     if FKq >= 0 then fpClose(FKq);
+    FWatching := False;
   end;
 end;

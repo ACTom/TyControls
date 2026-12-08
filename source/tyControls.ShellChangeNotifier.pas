@@ -127,7 +127,7 @@ type
     destructor Destroy; override;
     { True while a worker is watching Root: Active, a Root that is a folder, a backend for
       this platform, and the platform agreed. Read it to tell "no changes" from "not
-      watching". }
+      watching". Goes False when the folder itself goes away. }
     property Watching: Boolean read GetWatching;
     { Deliver now whatever the worker has gathered and queued, without waiting for the main
       loop: for a program that is not pumping, and for tests. }

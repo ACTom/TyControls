@@ -119,14 +119,14 @@ var
   ev: Pinotify_event;
   dir, path: string;
   isDir: Boolean;
-  head: PtrInt;
+  head: PtrUInt;
 begin
   p := ABuf;
   stop := ABuf + ALen;
   while p < stop do
   begin
     ev := Pinotify_event(p);
-    head := PtrInt(@ev^.name) - PtrInt(ev);
+    head := PtrUInt(@ev^.name) - PtrUInt(ev);
     dir := PathOfWd(ev^.wd);
     if ev^.len > 0 then
       path := AppendPathDelim(dir) + StrPas(PChar(@ev^.name))
@@ -167,7 +167,7 @@ begin
       if (ev^.mask and (IN_DELETE_SELF or IN_MOVE_SELF)) <> 0 then
         Note(sckChanged, dir);
     end;
-    Inc(p, head + PtrInt(ev^.len));
+    Inc(p, head + PtrUInt(ev^.len));
   end;
   { The other half of a move never came: it went out of the watched tree. }
   if FMovedFrom <> '' then
@@ -228,5 +228,6 @@ begin
     end;
   finally
     fpClose(FFd);
+    FWatching := False;
   end;
 end;

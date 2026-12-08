@@ -170,5 +170,6 @@ begin
     if FIoEvent <> 0 then CloseHandle(FIoEvent);
     FDir := INVALID_HANDLE_VALUE;
     FIoEvent := 0;
+    FWatching := False;   { the folder went away, or the watch was stopped }
   end;
 end;
