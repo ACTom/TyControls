@@ -105,6 +105,7 @@ type
     FLock: SyncObjs.TCriticalSection;
     FPending: TTyShellChanges;
     FQueued: Boolean;
+    FStopping: Boolean;   { a watch is being stopped: nothing it gathered is delivered }
     procedure SetRoot(const AValue: string);
     procedure SetWatchSubTree(AValue: Boolean);
     procedure SetFilters(AValue: TTyNotifyFilters);
@@ -132,9 +133,12 @@ type
     { Deliver now whatever the worker has gathered and queued, without waiting for the main
       loop: for a program that is not pumping, and for tests. }
     procedure DeliverPending;
-    { The folder watched. A path that is not a folder is not watched (Watching is False),
+    { The folder watched. On Windows the watch holds the folder open, and while it does no
+      folder ABOVE it can be renamed or moved -- not by Explorer either (VCL's notifier is the
+      same). A path that is not a folder is not watched (Watching is False),
       and is not an error: it may be a drive not yet plugged in. Writing it restarts the
-      watch. }
+      watch; changes the old watch saw and had not yet delivered are dropped, as they are
+      when any other setting changes or the notifier is freed. }
     property Root: string read FRoot write SetRoot;
     { Whether the folders under Root are watched too. Default True, as VCL's. Windows and
       Linux follow the whole tree (Linux adds a watch for every folder, new ones included,
@@ -322,8 +326,18 @@ end;
 procedure TTyCustomShellChangeNotifier.StopWatcher;
 begin
   if FWatcher = nil then Exit;
-  FWatcher.Shutdown;
-  FreeAndNil(FWatcher);
+  { Nothing the stopping watch gathered is delivered, and above all not from in here. Shutdown
+    waits for the thread, and TThread.WaitFor runs the main thread's queued calls while it
+    waits (Windows and Unix alike): a delivery queued a moment before would fire OnChange
+    from inside Free, or from inside a Root / WatchSubTree / NotifyFilters / Latency write.
+    It runs, finds FStopping, and drops its batch. }
+  FStopping := True;
+  try
+    FWatcher.Shutdown;
+    FreeAndNil(FWatcher);
+  finally
+    FStopping := False;
+  end;
 end;
 
 procedure TTyCustomShellChangeNotifier.Restart;
@@ -410,8 +424,9 @@ begin
   finally
     FLock.Leave;
   end;
-  { A batch that was on its way when the watch stopped is dropped: Active False means quiet. }
-  if (Length(batch) = 0) or not FActive then Exit;
+  { A batch that was on its way when the watch stopped is dropped: Active False means quiet,
+    and a watch being stopped -- by Free or by a setting -- says nothing more. }
+  if (Length(batch) = 0) or not FActive or FStopping then Exit;
   DoChange(batch);
 end;
 

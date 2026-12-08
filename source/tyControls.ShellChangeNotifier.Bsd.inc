@@ -98,7 +98,16 @@ begin
         if events[i].Ident = PtrUInt(FPipe[0]) then
           stop := True
         else
+        begin
           Note(sckChanged, FRoot);
+          { Root itself was deleted or moved away: say so, and stop watching (Watching goes
+            False, as on Windows). }
+          if (events[i].FFlags and (NOTE_DELETE or NOTE_RENAME or NOTE_REVOKE)) <> 0 then
+          begin
+            FlushIfDue(True);
+            stop := True;
+          end;
+        end;
       FlushIfDue;
     end;
   finally

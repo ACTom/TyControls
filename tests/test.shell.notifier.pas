@@ -57,6 +57,8 @@ type
     procedure TestFoldersOnlyWhenOnlyFoldersAreAsked;
     procedure TestAChangeOfRootWatchesTheNewFolder;
     procedure TestRepeatsInABatchAreOne;
+    procedure TestNothingIsDeliveredWhileItIsFreed;
+    procedure TestARootChangeDeliversNothingOfTheOldRoot;
   end;
 
   TVclShellAutoRefreshTest = class(TVclNotifierTestBase)
@@ -74,6 +76,7 @@ type
     procedure TestTheTreeWatchesTheSelectedFolder;
     procedure TestTheTreeKeepsItsExpansion;
     procedure TestAnEmptyFolderGetsItsArrow;
+    procedure TestTheTreeKeepsItsScrollPosition;
   end;
 
 implementation
@@ -366,6 +369,52 @@ begin
   AssertEquals('one batch, one change for the file', 1, n);
 end;
 
+{ Review p1: a change the worker has queued must not reach OnChange from inside Free --
+  TThread.WaitFor runs queued calls while it waits, on Windows. Three rounds: the window is
+  narrow, and one round missed it now and then. }
+procedure TVclShellNotifierTest.TestNothingIsDeliveredWhileItIsFreed;
+var
+  round: Integer;
+begin
+  for round := 1 to 3 do
+  begin
+    FCalls := 0;
+    FN := TTyShellChangeNotifier.Create(nil);
+    FN.Active := False;
+    FN.Latency := 0;
+    FN.OnChange := @Changed;
+    FN.Root := FRoot;
+    FN.Active := True;
+    AssertTrue('setup: watching', FN.Watching);
+    Touch(Format('free%d.txt', [round]));
+    Sleep(400);   { the worker has seen it and queued it; the main thread does not pump }
+    FreeAndNil(FN);
+    AssertEquals(Format('round %d: nothing delivered from inside Free', [round]), 0, FCalls);
+  end;
+  Pump(200);
+  AssertEquals('nor after', 0, FCalls);
+end;
+
+procedure TVclShellNotifierTest.TestARootChangeDeliversNothingOfTheOldRoot;
+begin
+  ForceDirectoriesUTF8(P('other'));
+  FN := TTyShellChangeNotifier.Create(nil);
+  FN.Active := False;
+  FN.Latency := 0;
+  FN.WatchSubTree := False;
+  FN.OnChange := @Changed;
+  FN.Root := FRoot;
+  FN.Active := True;
+  Touch('old.txt');
+  Sleep(400);
+  FN.Root := P('other');
+  AssertEquals('nothing from inside the Root write', 0, FCalls);
+  Pump(300);
+  AssertFalse('the old root''s change is dropped', Seen(sckAdded, P('old.txt')));
+  Touch('other' + PathDelim + 'new.txt');
+  AssertTrue('the new root is watched', WaitSeen(sckAdded, P('other' + PathDelim + 'new.txt')));
+end;
+
 { TVclShellAutoRefreshTest }
 
 function TVclShellAutoRefreshTest.ListHas(AList: TTyShellListView; const AName: string): Boolean;
@@ -602,6 +651,40 @@ begin
     AssertFalse('and its last one takes it away', nsHasChildren in t.GetFirst^.States);
   finally
     t.Free;
+  end;
+end;
+
+{ The refresh reads the folder again and selects it again -- which scrolls a selection that
+  is out of view back into it. The rows the user was looking at stay put. }
+procedure TVclShellAutoRefreshTest.TestTheTreeKeepsItsScrollPosition;
+var
+  f: TForm;
+  t: TTyShellTreeView;
+  i, top: Integer;
+  stop: QWord;
+begin
+  for i := 0 to 59 do ForceDirectoriesUTF8(P(Format('d%.2d', [i])));
+  f := TForm.CreateNew(nil);
+  try
+    t := TTyShellTreeView.Create(f);
+    t.Parent := f;
+    t.Font.PixelsPerInch := 96;
+    t.SetBounds(0, 0, 300, 200);
+    t.AutoRefresh := True;
+    t.Root := FRoot;
+    t.SelectPath(FRoot);   { the root selected, at the top ... }
+    t.Expanded[t.GetFirst] := True;
+    t.ScrolledTop := 400;  { ... and the view well below it }
+    top := t.ScrolledTop;
+    AssertTrue('setup: scrolled', top > 0);
+    ForceDirectoriesUTF8(P('zz-new'));
+    stop := GetTickCount64 + 5000;
+    repeat CheckSynchronize(10)
+    until (ChildNamed(t, t.GetFirst, 'zz-new') <> nil) or (GetTickCount64 > stop);
+    AssertNotNull('refreshed', ChildNamed(t, t.GetFirst, 'zz-new'));
+    AssertEquals('the view stayed where it was', top, t.ScrolledTop);
+  finally
+    f.Free;
   end;
 end;
 

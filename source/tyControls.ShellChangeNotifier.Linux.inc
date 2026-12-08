@@ -24,8 +24,13 @@ type
     FWatches: array of TTyInotifyWatch;
     FMask: cuint32;
     FMovedFrom: string;
+    FMovedFromDir: Boolean;
     FMovedCookie: cuint32;
+    FRootWd: cint;
+    FRootGone: Boolean;       { Root itself was deleted or moved: the watch is over }
     procedure AddWatch(const APath: string; ARecurse: Boolean);
+    { Stop watching APath and every folder under it (moved out of the tree). }
+    procedure DropWatchesUnder(const APath: string);
     function PathOfWd(AWd: cint): string;
     procedure DropWd(AWd: cint);
     procedure Parse(ABuf: PByte; ALen: PtrInt);
@@ -71,10 +76,24 @@ begin
   if Length(FWatches) >= TyInotifyMaxWatches then Exit;
   wd := inotify_add_watch(FFd, PChar(APath), FMask);
   if wd < 0 then Exit;
-  n := Length(FWatches);
-  SetLength(FWatches, n + 1);
-  FWatches[n].Wd := wd;
-  FWatches[n].Path := ChompPathDelim(APath);
+  { A folder already watched -- one moved within the tree -- answers the wd it has: it is
+    the same folder under a new path, not a second one. The recursion below moves the paths
+    of its subfolders along the same way. }
+  for n := 0 to High(FWatches) do
+    if FWatches[n].Wd = wd then
+    begin
+      FWatches[n].Path := ChompPathDelim(APath);
+      wd := -1;
+      Break;
+    end;
+  if wd >= 0 then
+  begin
+    n := Length(FWatches);
+    SetLength(FWatches, n + 1);
+    FWatches[n].Wd := wd;
+    FWatches[n].Path := ChompPathDelim(APath);
+    if n = 0 then FRootWd := wd;
+  end;
   if not ARecurse then Exit;
   if FindFirst(AppendPathDelim(APath) + '*', faAnyFile, sr) = 0 then
     try
@@ -88,6 +107,21 @@ begin
       until (FindNext(sr) <> 0) or (Length(FWatches) >= TyInotifyMaxWatches);
     finally
       FindClose(sr);
+    end;
+end;
+
+procedure TTyInotifyShellWatcher.DropWatchesUnder(const APath: string);
+var
+  i: Integer;
+  prefix: string;
+begin
+  prefix := AppendPathDelim(APath);
+  for i := High(FWatches) downto 0 do
+    if (FWatches[i].Path = APath) or (Copy(FWatches[i].Path, 1, Length(prefix)) = prefix) then
+    begin
+      inotify_rm_watch(FFd, FWatches[i].Wd);
+      FWatches[i] := FWatches[High(FWatches)];
+      SetLength(FWatches, Length(FWatches) - 1);
     end;
 end;
 
@@ -136,7 +170,10 @@ begin
     if (ev^.mask and IN_Q_OVERFLOW) <> 0 then
       Note(sckChanged, FRoot)
     else if (ev^.mask and IN_IGNORED) <> 0 then
-      DropWd(ev^.wd)
+    begin
+      if ev^.wd = FRootWd then FRootGone := True;   { Root's watch is gone with it }
+      DropWd(ev^.wd);
+    end
     else if dir <> '' then
     begin
       if (ev^.mask and IN_CREATE) <> 0 then
@@ -148,8 +185,13 @@ begin
         if Wanted(isDir) then Note(sckRemoved, path);
       if (ev^.mask and IN_MOVED_FROM) <> 0 then
       begin
-        if FMovedFrom <> '' then Note(sckRemoved, FMovedFrom);
+        if FMovedFrom <> '' then
+        begin
+          Note(sckRemoved, FMovedFrom);
+          if FMovedFromDir and FSubTree then DropWatchesUnder(FMovedFrom);
+        end;
         FMovedFrom := path;
+        FMovedFromDir := isDir;
         FMovedCookie := ev^.cookie;
       end;
       if (ev^.mask and IN_MOVED_TO) <> 0 then
@@ -165,14 +207,19 @@ begin
       if (ev^.mask and (IN_MODIFY or IN_ATTRIB)) <> 0 then
         Note(sckModified, path);
       if (ev^.mask and (IN_DELETE_SELF or IN_MOVE_SELF)) <> 0 then
+      begin
         Note(sckChanged, dir);
+        if ev^.wd = FRootWd then FRootGone := True;   { Root's own path is no longer it }
+      end;
     end;
     Inc(p, head + PtrUInt(ev^.len));
   end;
-  { The other half of a move never came: it went out of the watched tree. }
+  { The other half of a move never came: it went out of the watched tree, and the watches
+    on a folder that went with it go too -- they would report it under its old path. }
   if FMovedFrom <> '' then
   begin
     Note(sckRemoved, FMovedFrom);
+    if FMovedFromDir and FSubTree then DropWatchesUnder(FMovedFrom);
     FMovedFrom := '';
   end;
 end;
@@ -189,6 +236,7 @@ begin
     or IN_MOVE_SELF or IN_ONLYDIR or IN_DONT_FOLLOW;
   if FFilters * [nfSizeChange, nfWriteChange] <> [] then FMask := FMask or IN_MODIFY;
   if FFilters * [nfAttributeChange, nfSecurityChange] <> [] then FMask := FMask or IN_ATTRIB;
+  FRootWd := -1;
   FFd := inotify_init1(IN_CLOEXEC);
   if (FFd >= 0) and FHavePipe then AddWatch(FRoot, FSubTree);
   SignalReady(Length(FWatches) > 0);
@@ -223,6 +271,11 @@ begin
       begin
         n := fpRead(FFd, buf, SizeOf(buf));
         if n > 0 then Parse(@buf[0], n);
+      end;
+      if FRootGone then
+      begin
+        FlushIfDue(True);   { say so, and stop: Watching goes False, as on Windows }
+        Break;
       end;
       FlushIfDue;
     end;
