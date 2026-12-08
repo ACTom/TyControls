@@ -73,6 +73,8 @@ type
     procedure TestHoveredSegmentTakesTheHoverStyle;
     procedure TestUndefinedTrackKeyDrawsNothing;
     procedure TestUndefinedItemKeyStillDrawsLabelsInTheTrackInk;
+    procedure TestPaddingTallerThanTheTrackDoesNotClipTheLabel;
+    procedure TestUnevenPaddingStillPlacesATightLabel;
   end;
 
 implementation
@@ -1022,6 +1024,119 @@ begin
   finally
     T.Free;
   end;
+end;
+
+procedure TTySegmentedControlTest.TestPaddingTallerThanTheTrackDoesNotClipTheLabel;
+const
+  PadY = 10;
+var
+  T: TSegAccess;
+  Reread: TBGRABitmap;
+  R: TRect;
+  x, y: Integer;
+  px: TBGRAPixel;
+  above, below: Boolean;
+begin
+  // #384: a track given less height than it wants (a fixed Height under the Modern density,
+  // whose segments are padded 8px top and bottom) left the label a band shorter than one
+  // line, and the label was clipped to it: every descender was cut off. Padding is room to
+  // keep when there is room, never a clip. Here a 20px label sits in a 30px chip whose
+  // padding leaves a 10px band; centred in the chip, its capital reaches above that band
+  // and its descenders below it.
+  FCtl.LoadThemeCss(':root { --segmented-pad: 0px; }' +
+    'TySegmented { background: #FFFFFF; color: #FF0000; font-size: 20px; }' +
+    'TySegmentedItem { color: #FF0000; font-size: 20px; padding: 10px 4px; }');
+  T := MakeSeg(FForm, FCtl, 1);
+  try
+    T.Items[0] := 'Hgy';
+    T.SetBounds(0, 0, 300, 30);
+    Reread := RenderSeg(T);
+    try
+      R := T.TySegmentRect(0);
+      above := False;
+      below := False;
+      for y := R.Top to R.Bottom - 1 do
+        for x := R.Left to R.Right - 1 do
+        begin
+          px := Reread.GetPixel(x, y);
+          if (px.red > 150) and (px.green < 110) and (px.blue < 110) then
+          begin
+            if y < R.Top + PadY then above := True;
+            if y >= R.Bottom - PadY then below := True;
+          end;
+        end;
+      AssertTrue('the capital reaches above the padded band', above);
+      AssertTrue('the descenders reach below the padded band', below);
+    finally
+      Reread.Free;
+    end;
+  finally
+    T.Free;
+  end;
+end;
+
+{ The first and last rows of red ink in the one segment of a 300x30 track whose segments are
+  padded APadding (a CSS padding value) around a 14px 'Hgy'; -1, -1 when there is none. }
+procedure InkRowsWithPadding(ACtl: TTyStyleController; AForm: TForm; const APadding: string;
+  out ATop, ABottom: Integer);
+var
+  T: TSegAccess;
+  Reread: TBGRABitmap;
+  R: TRect;
+  x, y: Integer;
+  px: TBGRAPixel;
+begin
+  ACtl.LoadThemeCss(':root { --segmented-pad: 0px; }' +
+    'TySegmented { background: #FFFFFF; color: #FF0000; font-size: 14px; }' +
+    'TySegmentedItem { color: #FF0000; font-size: 14px; padding: ' + APadding + '; }');
+  ATop := -1;
+  ABottom := -1;
+  T := MakeSeg(AForm, ACtl, 1);
+  try
+    T.Items[0] := 'Hgy';
+    T.SetBounds(0, 0, 300, 30);
+    Reread := RenderSeg(T);
+    try
+      R := T.TySegmentRect(0);
+      for y := R.Top to R.Bottom - 1 do
+        for x := R.Left to R.Right - 1 do
+        begin
+          px := Reread.GetPixel(x, y);
+          if (px.red > 150) and (px.green < 110) and (px.blue < 110) then
+          begin
+            if ATop < 0 then ATop := y;
+            ABottom := y;
+          end;
+        end;
+    finally
+      Reread.Free;
+    end;
+  finally
+    T.Free;
+  end;
+end;
+
+procedure TTySegmentedControlTest.TestUnevenPaddingStillPlacesATightLabel;
+var
+  midTop, midBottom, top, bottom: Integer;
+begin
+  // #384, the other half: when the band is too short, it grows to one line around its OWN
+  // centre, so padding that is uneven on purpose still says where the label sits -- and the
+  // grown band stays inside the chip. The reference is a tight band in the chip's middle.
+  InkRowsWithPadding(FCtl, FForm, '13px 4px 13px 4px', midTop, midBottom);
+  AssertTrue('the centred label is drawn', midTop >= 0);
+  // No padding on top, 26px below: higher than the centred label, yet whole.
+  InkRowsWithPadding(FCtl, FForm, '0px 4px 26px 4px', top, bottom);
+  AssertTrue(Format('pushed up: higher (ink rows %d..%d, centred %d..%d)',
+    [top, bottom, midTop, midBottom]), top + bottom <= midTop + midBottom - 6);
+  AssertTrue(Format('pushed up: kept inside the chip (ink rows %d..%d)', [top, bottom]),
+    bottom - top >= midBottom - midTop);
+  // The mirror image.
+  InkRowsWithPadding(FCtl, FForm, '26px 4px 0px 4px', top, bottom);
+  AssertTrue(Format('pushed down: lower (ink rows %d..%d, centred %d..%d)',
+    [top, bottom, midTop, midBottom]), top + bottom >= midTop + midBottom + 6);
+  AssertTrue(Format('pushed down: kept inside the chip (ink rows %d..%d)', [top, bottom]),
+    bottom - top >= midBottom - midTop);
 end;
 
 { Adversarial-review finding (CONFIRMED): AutoSize measured labels in the segment's OWN font, but

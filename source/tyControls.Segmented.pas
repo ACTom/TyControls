@@ -610,7 +610,7 @@ var
   P: TTyPainter;
   S, segStyle, txtS: TTyStyleSet;
   R, segR, txtR: TRect;
-  i, pad: Integer;
+  i, pad, lineH: Integer;
 begin
   P := TTyPainter.Create;
   try
@@ -655,6 +655,27 @@ begin
                    segR.Top + P.Scale(segStyle.Padding.Top),
                    segR.Right - P.Scale(segStyle.Padding.Right),
                    segR.Bottom - P.Scale(segStyle.Padding.Bottom));
+      // Vertical padding is room kept when there is room, never a clip (#384): a track
+      // given less height than it wants (a fixed Height under a roomier density) would cut
+      // every descender off. The band then grows to one line around its own centre -- so
+      // uneven padding still sets where the label sits -- kept inside the chip.
+      lineH := P.MeasureText('Ag', txtS.FontName, ResolveFontSize(txtS), txtS.FontWeight).cy;
+      if txtR.Bottom - txtR.Top < lineH then
+      begin
+        txtR.Top := (txtR.Top + txtR.Bottom - lineH) div 2;
+        txtR.Bottom := txtR.Top + lineH;
+        if txtR.Top < segR.Top then
+        begin
+          txtR.Top := segR.Top;
+          txtR.Bottom := segR.Top + lineH;
+        end;
+        if txtR.Bottom > segR.Bottom then
+        begin
+          txtR.Bottom := segR.Bottom;
+          txtR.Top := segR.Bottom - lineH;
+          if txtR.Top < segR.Top then txtR.Top := segR.Top;
+        end;
+      end;
       if (txtR.Right > txtR.Left) and (txtR.Bottom > txtR.Top) then
         P.DrawText(txtR, FItems[i], txtS.FontName, ResolveFontSize(txtS),
           txtS.FontWeight, txtS.TextColor, taCenter, tlCenter, True);
