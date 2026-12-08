@@ -300,7 +300,9 @@ TTyToolButtonStyle = (tbsButton, tbsCheck, tbsDropDown, tbsSeparator, tbsDivider
 | `ImageIndex` | `Integer` | `-1` | 按**位置**取图标（而不是按名字）。见 [第 3.2.3 节](#323-imageindex是-imagename-的另一种拼法) |
 | `DropdownMenu` | `TTyPopupMenu` | `nil` | `tbsDropDown` 箭头区 / `tbsButtonDrop` 整面弹出的主题化菜单；`tbsButton` 挂了它也是整面弹出（与 LCL 相同）。弹出前把菜单的 `PopupComponent` 设成这个按钮，`OnPopup` 里读得到是谁弹的。LCL 写的是 `TPopupMenu`；这里收窄成它的后代 `TTyPopupMenu`（本库另外两个下拉按钮也是这个类型），否则会在自绘工具条中间弹出一个系统原生菜单。`FreeNotification` 跟踪。 |
 | `OnArrowClick` | `TNotifyEvent` | — | `tbsDropDown` 箭头区被点击**且没有弹出菜单**时触发（照抄 LCL 的抑制规则：这个事件是菜单的**替代品**，不是菜单**前面**的钩子）。要在菜单弹出**之前**跑代码（比如现场构建菜单），用 `TTyDropDownButton.OnDropDown`。 |
-| `Down` | `Boolean` | `False` | 继承自 `TTyCustomButton`。在 `tbsCheck` 上它就是点击翻转的"选中"状态，并由 `Grouped` 维持互斥；其它样式上只是 `:selected` 外观。 |
+| `Down` | `Boolean` | `False` | 继承自 `TTyCustomButton`。在 `tbsCheck` 上它就是点击翻转的"选中"状态，并由 `Grouped` 维持互斥；其它样式上只是 `:selected` 外观。关联了动作（`Action`）时它跟着动作的 `Checked` 走，见 [第 3.2.8 节](#328-关联动作时的按下状态)。 |
+| `Marked` | `Boolean` | `False` | VCL 的 `TToolButton.Marked`：程序给按钮加一块醒目的底色，让用户注意到它。底色是令牌 `--toolbar-marked-background`（默认是主题的选区色 `--selection`），铺在边框以内、图标和文字下面；悬停、按下的样子照样透得出来。禁用的按钮不画。它不改别的：照常点击、成组、下拉。 |
+| `Indeterminate` | `Boolean` | `False` | VCL 的 `TToolButton.Indeterminate`：「半选」——比如选中的字有的加粗有的没有，「粗体」按钮既不该按下也不该弹起。设为 `True` 时先把 `Down` 设成 `False`（和 VCL 一样）；之后不管 `Down` 是什么都不画成按下的样子，图标、文字和箭头按令牌 `--toolbar-indeterminate-opacity`（默认是主题的 `--disabled-opacity`）的不透明度画在按钮自己的底上，底色和边框不变。按钮仍然可用：能悬停、能按、能点。点击不会清掉它，由程序来清（和 VCL 一样）。 |
 | `TabStop` | `Boolean` | `False` | 工具按钮**不取焦点**——工具条的意义就是点它之后光标还留在编辑器里。与 `TTySpeedButton` 同。 |
 | `ShowColorBar` | `Boolean` | `False` | 在图标下面画一条色条，显示这个按钮要应用的颜色(字体颜色、高亮)。见 [第 3.2.6 节](#326-色条showcolorbar--colorbarcolor) |
 | `DropdownPopover` | `TTyCustomPopover` | `nil` | 没有 `DropdownMenu` 时,`tbsDropDown` 箭头区 / `tbsButtonDrop` 整面弹出的卡片(`TTyPopover`)。见 [第 3.2.7 节](#327-dropdownpopover弹出卡片当下拉) |
@@ -374,8 +376,6 @@ function TyToolWrapToBreakBefore(const AWrapAfter: array of Boolean): TBooleanDy
 
 | LCL 成员 | 为什么没有 |
 |---|---|
-| `Marked` | **LCL 自己就是个说谎属性**：`FMarked` 存下来、`Invalidate` 一下，然后 `Paint` 和 `GetButtonDrawDetail` **谁都不读它**。照抄属性表正是把缺陷一起移植过来的方式，而本轮存在的意义就是清掉这一类缺陷。由 `TestLclsLyingPropertiesAreNotCopied` 钉住"不许 published"。**要做就先把绘制做出来再删那一行断言，不要放宽它。** |
-| `Indeterminate` | 同上，同样是存了不画。 |
 | `GroupIndex` | **有意不与 `Grouped` 并存**。见下。 |
 | `MenuItem` | 纯粹是范围问题（不是说谎）：它从一个 `TMenuItem` 抄 caption/enabled/image/checked 再弹出它，等于在 `DropdownMenu` 之上再叠一套菜单模型。本库的菜单是 `TTyPopupMenu`，要接得单独设计。 |
 
@@ -386,6 +386,27 @@ function TyToolWrapToBreakBefore(const AWrapAfter: array of Boolean): TBooleanDy
 > 需要编号分组时就用速度按钮。两者**可以精确互译**：把每一段极大的 `Grouped` 连续段各给一个 `GroupIndex` 即可。
 > 这条决定由 `TToolButtonApiParityTest.TestGroupedIsTheOneGroupingModel` 双向钉住（`TTyToolButton` 上没有
 > `GroupIndex`，`TTySpeedButton` 上没有 `Grouped`）。
+
+> **`Marked` / `Indeterminate`（4.0 起有了）。** LCL 的 `TToolButton` 上这两个属性存下来就没人读——`Paint` 和
+> `GetButtonDrawDetail` 都不看它们，照抄等于把这个缺陷搬过来。所以 4.0 之前本库没有它们；4.0 先把绘制做出来（按 VCL 的意思，
+> 见 [第 3.2.2 节](#322-自有-published-属性)），然后才 published。
+
+#### 3.2.8 关联动作时的按下状态
+
+工具按钮关联了 `TAction` 时，动作的 `Checked` 就是按钮的 `Down`，和 LCL、VCL 的 `TToolButtonActionLink` 一样：
+
+- 关联的那一刻按钮取动作的 `Checked`；之后动作的 `Checked` 变了，按钮跟着按下、弹起。推过来的状态不会再执行一次动作。
+- 除了 `tbsSeparator` / `tbsDivider` 两种占位样式，**每种样式**都跟。`tbsButton` 关联一个 `AutoCheck` 的动作，点一下动作自己翻转 `Checked`，按钮跟着按下；再点一下一起弹起。
+- `tbsCheck` 点击时自己先翻转 `Down`，然后动作执行；`AutoCheck` 的动作随后也翻转，两边一致。
+- **成组的单选按钮也跟。** 三个 `Grouped` 的 `tbsCheck`（左对齐 / 居中 / 右对齐）各关联一个 `GroupIndex` 相同的动作：代码里把其中一个动作设成 `Checked`，对应的按钮按下，组里原来按下的那个弹起。
+- 动作要把一个不允许全部弹起（`AllowAllUp` 都没开）的组里唯一按下的按钮放开时，组不答应，和代码里写 `Down := False` 一样；两边不一致之后，按钮不再跟这个动作，直到两边又一致。
+
+> **和 `TTySpeedButton` 不同：** 速度按钮只在 `GroupIndex <> 0` 且 `AllowAllUp` 时才跟动作的 `Checked`（照 LCL 的
+> `TSpeedButtonActionLink`）——不在组里的速度按钮按下后会自己弹起，在不允许全部弹起的组里又弹不起来。工具按钮的 `Down`
+> 在每种样式上都能停住，所以照 LCL / VCL 的 `TToolButtonActionLink`，不加这个条件；不然上面那种「三个对齐按钮 + 三个成组动作」
+> 的常见用法就跟不上代码里设的 `Checked`。工具按钮没有 `GroupIndex`，动作的 `GroupIndex` 不传给它（`Grouped` 是它的分组方式）。
+
+`TTyToolBarEx` 用的是同一种按钮，上面这些（还有 `Marked` / `Indeterminate`）它都有。
 
 #### 3.2.6 色条：`ShowColorBar` / `ColorBarColor`
 
@@ -463,6 +484,24 @@ BtnTextColor.DropdownPopover := PopColors;
 | `Controller` | `TTyCustomStyleController` | `nil` | 样式控制器。 |
 
 竖线颜色取 `TyToolSeparator` 样式的 `BorderColor`，竖线上下各内缩 3 逻辑像素（`P.Scale(3)`）；同一样式的 `background` 用于铺底，好让它与所在工具条无缝衔接。
+
+### 3.5 主菜单放在工具条上（VCL 的 `TToolBar.Menu`）
+
+VCL 给 `TToolBar.Menu` 赋一个 `TMainMenu`，工具条就给每个顶层项建一个按钮，点按钮弹出它的子菜单——用来把菜单栏放进
+`TCoolBar` 的一栏、或者和别的工具按钮排在一行。本库没有 `TTyToolBar.Menu` 这个属性，用 **`TTyMenuBar`**（见 [menu.md](menu.md)）：
+它就是「把主菜单的顶层项排成一排、点一下弹出主题化下拉」的那条栏，Alt+字母、`F10`、下拉打开时左右键切换、悬停切换都有。
+
+- **只要菜单栏：** 用 `TTyMenuBar` 代替 VCL 窗体里那个 `TToolBar`，`Menu` 指向原来的 `TMainMenu`。它是个普通控件，放在哪里都行
+  （窗体顶部、`TTyCoolBar` 的一栏、面板里）。
+- **菜单和工具按钮排在同一行：** 把 `TTyMenuBar` 放到 `TTyToolBar` 上（`Parent` 是工具条），打开 `AutoSizeWidth`。工具条把它当作
+  一个普通工具项排布：宽度就是它那几个顶层格子的宽度，在这一行里垂直居中，后面接着排工具按钮。Alt+字母照样打开它的菜单
+  （窗体把 `DialogChar` 经工具条传给它）。
+- 顶层项的访问键可以让 `TTyMenuBar.AutoHotkeys` 自动配（VCL 的 `TMainMenu.AutoHotkeys`）。
+
+> **为什么不做 `TTyToolBar.Menu`：** 那会是第二套「菜单变成一排按钮」的实现，和 `TTyMenuBar` 做同样的事——键盘导航、
+> 悬停切换、下拉定位、随菜单变化刷新都要再写一遍、再维护一遍。差别只在顶层项画成工具按钮还是菜单格子。
+> VCL 里赋 `Menu` 会把工具条上已有的按钮改成菜单按钮（换一个菜单时全部删掉重建），所以那里也做不到「菜单和工具按钮混排」；
+> 混排正是上面第二种用法。
 
 ---
 
