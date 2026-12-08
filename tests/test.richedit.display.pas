@@ -966,6 +966,8 @@ begin
   if dir <> '' then dir := IncludeTrailingPathDelimiter(dir);
   if dir <> '' then ForceDirectories(dir);
   TyRegisterBuiltinThemes;
+  // (a dark mode told by the theme's text colour: the theme look's, #385)
+  FRich.ColorMode := rcmTheme;
   FDarkTheme := '';
   names := TyBuiltinThemeNames;
   for i := 0 to High(names) do
@@ -1068,6 +1070,8 @@ begin
   if dir <> '' then ForceDirectories(dir);
   TyRegisterBuiltinThemes;
   // the first built-in theme whose dark mode has light text (the default one may have none)
+  // (told by the theme's text colour: the theme look's, #385)
+  FRich.ColorMode := rcmTheme;
   FDarkTheme := '';
   names := TyBuiltinThemeNames;
   for i := 0 to High(names) do

@@ -801,6 +801,7 @@ var
   saved: RawByteString;
   p2: TTyRichPos;
 begin
+  FRich.ColorMode := rcmTheme;   // (the theme's link and text colours: the theme look's, #385)
   Load(Rtf(HeadNoColour + 'ab link cd {|field{|*|fldinst HYPERLINK "http://f.test"}{|fldrslt auto|par next}} e|par}'));
   AssertTrue('made with the theme''s look',
     Doc.Execute(TTyRichInsertLink.Create(3, 4, 'http://t.test', '', rllTheme)));
@@ -875,6 +876,7 @@ var
   mode: Integer;
 begin
   // a skin with a dark mode of its own (light text): the contrast over yellow is dark
+  FRich.ColorMode := rcmTheme;   // (the theme's link and text colours: the theme look's, #385)
   TyRegisterBuiltinThemes;
   FCtl.ThemeName := 'default';
   for mode := 0 to 1 do
@@ -1093,6 +1095,7 @@ var
   px: TBGRAPixel;
   p2: TTyRichPos;
 begin
+  FRich.ColorMode := rcmTheme;   // (the theme's link and text colours: the theme look's, #385)
   Load(Rtf(HeadNoColour + '{\field{\*\fldinst TOC}{\fldrslt {\field{\*\fldinst HYPERLINK ' +
     '"http://x.test"}{\fldrslt first\par linked}} plain\par}}after\par}'));
   FRich.UpdateView;

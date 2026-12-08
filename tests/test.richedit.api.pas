@@ -2149,6 +2149,7 @@ begin
     FRich.SelAttributes.Color);
   AssertEquals('BackColor reads clNone', clNone, FRich.SelAttributes.BackColor);
   // the theme changes and the text follows: it has nothing of its own
+  FRich.ColorMode := rcmTheme;   // (the theme's text colour: the theme look's, #385)
   TyRegisterBuiltinThemes;
   names := TyBuiltinThemeNames;
   // the first built-in theme whose text colour differs between its modes

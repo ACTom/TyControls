@@ -815,6 +815,7 @@ procedure TTyRichEditImeTest.TestTheClauseIsMarkedAndTheUnderlineIsTheThemes;
 var
   x0, w, a, b: Integer;
 begin
+  FRich.ColorMode := rcmTheme;   // (the theme's underline colour: the theme look's, #385)
   AssertTrue('the theme gives the underline a colour', FRich.Style.CompositionLine.alpha <> 0);
   AssertTrue('the text''s', FRich.Style.CompositionLine = FRich.Style.TextColor);
   FRich.ForceLine := True;

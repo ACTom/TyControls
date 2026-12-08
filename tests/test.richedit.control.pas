@@ -1469,6 +1469,7 @@ var
 begin
   AssertEquals('its own key', 'TyRichEdit', FRich.TypeKey);
   AssertEquals('under the memo''s', 'TyMemo', TyTypeKeyParent('TyRichEdit'));
+  FRich.ColorMode := rcmTheme;   // (the memo's colours: the theme look's, #385)
   FCtl.LoadThemeCss('TyMemo { background: #123456; color: #654321; padding: 7px; }');
   s := FRich.ScrollBarFrameStyle;
   AssertTrue('the memo''s background', (tpBackground in s.Present) and
@@ -1519,6 +1520,7 @@ begin
     c.Free;
   end;
   // the control paints with what its theme says
+  FRich.ColorMode := rcmTheme;   // (the theme's parts: the theme look's, #385)
   FCtl.LoadThemeCss('TyRichEditSelection { background: #FF0000; }' +
     'TyRichEditObject { border-color: #00FF00; }' +
     'TyRichEditPlaceholder { background: #0000FF; border-color: #FFFF00; }');
@@ -1606,6 +1608,7 @@ procedure TTyRichEditControlTest.TestSelectedTextTakesAThemesSelectionColour;
 var
   before, after: Integer;
 begin
+  FRich.ColorMode := rcmTheme;   // (the theme's selection: the theme look's, #385)
   FRich.SetBounds(0, 0, 420, 260);
   LoadRtfText(SelDoc);
   FRich.SelectAll;
@@ -1630,6 +1633,7 @@ const
 var
   ownA, written1, ownB: Integer;
 begin
+  FRich.ColorMode := rcmTheme;   // (the theme's colours: the theme look's, #385)
   FRich.SetBounds(0, 0, 420, 260);
   LoadRtfText(SelDoc);
   FRich.SelectAll;
@@ -3253,6 +3257,7 @@ var
 begin
   FRich.StyleOverride := '--selection: #FF0000; --accent: #00FF00; --surface-sunk: #0000FF; ' +
     '--border: #FFFF00;';
+  FRich.ColorMode := rcmTheme;   // (the theme's tokens: the theme look's, #385)
   st := FRich.Style;
   AssertTrue('selection', SamePx(BGRA(255, 0, 0, 255), st.SelectionBack));
   AssertTrue('object frame', SamePx(BGRA(0, 255, 0, 255), st.ObjectFrame));
@@ -5281,6 +5286,7 @@ var
   r: TRect;
   bmp: TBitmap;
 begin
+  FRich.ColorMode := rcmTheme;   // (a caret in the theme's text colour: the theme look's, #385)
   SetLinesOf(50, 'Line ');
   t := FRich.Document.Text;
   FRich.ForceFocus := True;
@@ -5327,6 +5333,7 @@ var
 begin
   // a solid colour of its own: the theme's may be translucent (blended with the ground)
   FRich.StyleOverride := '--selection: #FF0000;';
+  FRich.ColorMode := rcmTheme;   // (the theme's token: the theme look's, #385)
   FRich.Lines.Text := 'abc def ghi';
   PaintAll(True);
   sel := FRich.Style.SelectionBack;

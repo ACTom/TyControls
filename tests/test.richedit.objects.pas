@@ -1095,6 +1095,7 @@ var
   dark: TTyStyleController;
 begin
   // the theme's own: TyRichEditObject's background (the dark mode's surface is not white)
+  FRich.ColorMode := rcmTheme;   // (the theme's parts: the theme look's, #385)
   TyRegisterBuiltinThemes;
   dark := TTyStyleController.Create(nil);
   try
@@ -1111,6 +1112,7 @@ begin
     dark.Free;
   end;
   FRich.StyleOverride := 'background: #FFFFFF; --surface: #10E010; --accent: #E01010;';
+  FRich.ColorMode := rcmTheme;   // (the theme's tokens: the theme look's, #385)
   p := PictureDoc(100, 50);
   st := FRich.Style;
   AssertTrue('the fill from --surface', SamePx(BGRA($10, $E0, $10, 255), st.ObjectHandleFill));
