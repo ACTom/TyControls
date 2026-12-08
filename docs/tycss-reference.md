@@ -1487,7 +1487,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyTreeCheckBox` | 树节点勾选框 | `TTyTreeView` | `:active` `:selected` `:disabled` |
 | `TyListViewCheckBox` | 列表视图勾选框(与上共块) | `TTyListView` | `:active` `:selected` `:disabled` |
 
-`TyListViewLine` / `TyListViewMarquee` 由代码解析但**基础层刻意不定义**,见 §8.4。
+`TyListViewLine` / `TyListViewMarquee` / `TyListViewGroupFooter`(分组页脚,4.0)由代码解析但**基础层刻意不定义**,见 §8.4。
 
 #### 8.2.10 数据网格 `TTyGrid`
 
@@ -1719,6 +1719,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyFormSurface` | `TTyFormSurface` | 为 3.x 写的窗体里才有(已废弃,5.0 删除)。**它没有自己的 CSS。**Surface 渲染的是宿主窗体的 `form` 背景(见其 `Paint`),并承载各自解析样式的子控件。中性键的意义是:不要让 `TyForm` 的 padding / border 意外套到 surface 自己的布局上 |
 | `TyListViewLine` | `TTyListView` | `background` → 否则取列表视图外框的 `border-color` |
 | `TyListViewMarquee` | `TTyListView` | `background` → 否则取 `TyListViewItem:selected` 的背景(色相跟主题走、alpha 是常数) |
+| `TyListViewGroupFooter` | `TTyListView` | 分组页脚(4.0)。`color` 和字体 → 否则取 `TyListViewGroupHeader` 的,再否则取外框的;`background` → 否则不画底(页脚是组里各项下面的一行说明,不是第二条组头带) |
 | `TyValueListEditorKey` | `TTyValueListEditor` | `color` → 否则取**该行当前状态**下的行色 |
 | `TyValueListEditorValue` | `TTyValueListEditor` | 同上 |
 | `TyValueListEditorExpander` | `TTyValueListEditor` | 同上 |
@@ -1846,6 +1847,11 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
     - `--track-remove-distance` — 多滑块控件里,滑块垂直于轨道拖出控件边缘多远算「拖出去了」,松手即删(默认 24)。
     - `--listview-text-margin` / `--listview-icon-gap` — 列表视图报表行内容的起点 / 图标与文字的
       间距(默认 4 / 2);
+    - `--listview-state-icon-size` — 列表视图状态图标(`StateImages`)的边长(默认跟
+      `--listview-small-icon-size` 一样,16);
+    - `--listview-group-footer-height` — 列表视图分组页脚的高度(默认跟
+      `--listview-group-header-height` 一样,22);`--listview-group-image-size` — 组头图标
+      (`GroupHeaderImages`)的边长(默认 16,不超过组头带的高度);
     - `--treeview-margin` / `--treeview-icon-gap` — 树主列的前导留白 / 文字前的间距(默认 4 / 2)。
       这两组还可以只给一个控件设,见 §3.4。
     - `--memo-tab-size` — Memo 的制表位间距，写法同 CSS 的 `tab-size`:写数字是几个空格宽，写长度

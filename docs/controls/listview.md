@@ -30,10 +30,11 @@
 | `TyListViewCheckBox` | 行首复选框,勾选态取 `:active` |
 | `TyListViewLine` | `GridLines` 的行/列格线 |
 | `TyListViewMarquee` | 空白处拖拽的框选橡皮筋 |
+| `TyListViewGroupFooter` | 分组的页脚(组里各项下面那行字,4.0) |
 
-> `TyListViewLine` 与 `TyListViewMarquee` 是**可选钩子**:`themes/light.tycss` 有意不定义它们,绘制侧各有一条后备链 —— 格线回落到外框的 `border-color`,橡皮筋回落到 `TyListViewItem:selected` 的背景、再回落到外框边框色。皮肤想改就写一条 `background:`,不写则维持原样。橡皮筋的**色相**来自主题,只有半透明度是固定常数。
+> `TyListViewLine`、`TyListViewMarquee` 和 `TyListViewGroupFooter` 是**可选钩子**:`themes/light.tycss` 有意不定义它们,绘制侧各有一条后备链 —— 格线回落到外框的 `border-color`,橡皮筋回落到 `TyListViewItem:selected` 的背景、再回落到外框边框色,页脚的字回落到组头带的字色和字体、不画底色。皮肤想改就写一条规则,不写则维持原样。橡皮筋的**色相**来自主题,只有半透明度是固定常数。
 
-**尺寸令牌。** 报表视图的一格里,内容从 `--listview-text-margin`(默认 4px)开始:有图标就是图标,没有就是文字,和列头一样;图标和文字之间隔 `--listview-icon-gap`(默认 2px)。列表读的所有尺寸令牌都可以只给这一个控件改,写进它的 `StyleOverride`,比如 `--listview-text-margin: 8px; --listview-icon-gap: 6px;`;整个应用统一改,就写在主题或控制器的 `StyleOverride` 里,见 [tycss 参考](../tycss-reference.md) §3.4。
+**尺寸令牌。** 报表视图的一格里,内容从 `--listview-text-margin`(默认 4px)开始:有图标就是图标,没有就是文字,和列头一样;图标和文字之间隔 `--listview-icon-gap`(默认 2px)。4.0 加了三个:状态图标的边长 `--listview-state-icon-size`(默认跟小图标一样大)、组页脚的高度 `--listview-group-footer-height`(默认跟组头带一样高)、组头图标的边长 `--listview-group-image-size`(默认跟小图标一样大)。列表读的所有尺寸令牌都可以只给这一个控件改,写进它的 `StyleOverride`,比如 `--listview-text-margin: 8px; --listview-icon-gap: 6px;`;整个应用统一改,就写在主题或控制器的 `StyleOverride` 里,见 [tycss 参考](../tycss-reference.md) §3.4。
 
 ```pascal
 uses tyControls.ListView, tyControls.ListView.Layout, tyControls.Columns;
@@ -171,6 +172,9 @@ LV.Sort;
 | `LargeImages` | `TCustomImageList` | `nil` | `lvsIcon` / `lvsTile` 用 |
 | `SmallImages` | `TCustomImageList` | `nil` | 其余模式用；表头列图标在 `Header.Images` 为空时也取它。列表是 `TTyVirtualImageList` / `TTyLucideImageList` 时，其中的字形图标跟着该项的文字色画（选中、禁用时也跟着变），图片不染色，见 [imagecollection.md](imagecollection.md#字形图标的颜色40-起)；`LargeImages`、`Header.Images` 同理 |
 | `Header.Images` | `TCustomImageList` | `nil` | **列头图标**的图像源，按 `TTyColumn.ImageIndex` 取图；为空时回退到 `SmallImages` |
+| `StateImages` | `TCustomImageList` | `nil` | **状态图标**:每项按自己的 `StateIndex` 从这里取一张,画在图标左边(4.0)。设了它,每一项都留出这个位置,没有状态图的项也留,所以图标和标题始终对齐。字形图标跟着文字色,图片保持原色 |
+| `HideSelection` | `Boolean` | `False` | 为 `True` 时,控件没有焦点期间选中项画成未选中的样子(选中本身不变)。VCL / LCL 默认是 `True`,本控件为了不改变已有窗体,默认 `False`(失焦时照样显示选中)(4.0) |
+| `TileSubLineCount` | `Integer` | `1` | 平铺视图里标题下面显示几行子项:第 1 列、第 2 列……依次往下排,格子跟着变高。`0` 只显示标题。对应 VCL 的 `TileOptions.SubLineCount`(4.0) |
 | `ScrollBarAutoHide` | `TTyScrollBarAutoHide` | `sbahDefault` | 内嵌滚动条闲下来之后要不要淡出,转发给它们。默认跟主题走,三个值的含义与主题令牌见 [scrollbar.md](scrollbar.md) §7 |
 
 #### 列头图标
@@ -198,6 +202,29 @@ LV.SmallImages := ImgList;                                        // 或 LV.Head
 | `OwnerData` | `Boolean` | `False` | 虚拟模式开关 |
 | `ItemCount` | `Integer` | `0` | 虚拟模式下的行数 |
 
+每一项(`TTyListItem`)除了 `Caption`、`SubItems`、`ImageIndex` / `ImageName`、`GroupIndex`,4.0 起还有:
+
+| 项的属性 | 默认值 | 说明 |
+|---|---|---|
+| `StateIndex` | `-1` | 从 `StateImages` 取哪一张状态图,`-1` 不画 |
+| `OverlayIndex` | `-1` | 叠在图标**上面**的图,取自图标所在的**同一个**列表(大图标、平铺用 `LargeImages`,其余用 `SmallImages`)。比如快捷方式的小箭头、锁。VCL 的 `OverlayIndex` 是图像列表里单独一张叠加表的序号,这里直接是图像序号 |
+| `Indent` | `0` | 报表视图里该项那一列往里缩进几个小图标宽,和 VCL 一样只在报表视图有效 |
+| `Hint` | `''` | 指针停在这一项上时显示的提示(要开 `ShowHint`),`OnInfoTip` 还可以改 |
+
+虚拟模式下没有项对象,这几样分别由 `OnGetItemStateIndex`、`OnGetItemOverlayIndex`、`OnGetItemIndent` 回答(`(Sender; AIndex; var AValue)`,`AValue` 进来时是「没有」:`-1`、`-1`、`0`);提示走 `OnInfoTip`。
+
+> **用状态图做勾选框(VCL 的老办法)。** 给 `StateImages` 放两张图(未勾、已勾),每项 `StateIndex` 设 0 或 1;在 `OnMouseDown` 里问 `GetHitTestInfoAt(X, Y)`,带 `htOnStateIcon` 就切换那一项的 `StateIndex`。`GetHitTestInfoAt` 返回的是 LCL 自己的 `THitTests`(`ComCtrls`),所以从 VCL 搬来的这段代码不用改。只要普通勾选框的话,直接用 `Checkboxes` 更省事;勾选框在 `GetHitTestInfoAt` 里也算 `htOnStateIcon`,和 VCL 一样。
+>
+> ```pascal
+> procedure TForm1.LVMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+> var i: Integer;
+> begin
+>   i := LV.GetItemAt(X, Y);
+>   if (i >= 0) and (htOnStateIcon in LV.GetHitTestInfoAt(X, Y)) then
+>     LV.Items[i].StateIndex := 1 - LV.Items[i].StateIndex;
+> end;
+> ```
+
 ### 分组视图
 
 | 属性 / 事件 | 说明 |
@@ -208,6 +235,8 @@ LV.SmallImages := ImgList;                                        // 或 LV.Head
 | `OnGetItemGroup` | 虚拟模式取组:`(Sender; AIndex; var AGroup)` |
 | `OnGroupCollapsed` | **点击组头**折叠 / 展开后触发(程序性 `Collapsed :=` 不触发) |
 | `GroupHeaderCaption(AGroup)` | protected 虚方法:组头上写什么,默认是「标题 (项数)」。后代可以覆写(文件对话框的位置面板只写标题)。4.0 新增。 |
+| `TTyListGroup.TitleImage` + `GroupHeaderImages` | 组头上折叠箭头和标题之间画的图:`GroupHeaderImages` 里的第 `TitleImage` 张,`-1` 不画(4.0,VCL 同名) |
+| `TTyListGroup.Footer` / `FooterAlign` | 组里各项下面的一行字(页脚),`FooterAlign` 定左中右。`''` 就没有页脚,不占地方;组折叠时页脚也收起来。样式见 §2 的 `TyListViewGroupFooter`(4.0,VCL 同名) |
 
 > **折叠一个组,里面的选中和勾选不丢。** 展开回来还在。因为选中态按 **item index** 存,而"可见顺序"
 > 只是折叠时把该组的项从显示序里抽走 —— 和排序不动数据是同一套机制。`SelectAll` 选中**全部**项(含
@@ -269,8 +298,15 @@ LV.SmallImages := ImgList;                                        // 或 LV.Head
 | `SelectAll` / `ClearSelection` | |
 | `GetNextSelected(var AIndex): Boolean` | 传 `-1` 取第一个,按 item index 升序遍历 |
 | `GetItemAt(X, Y): Integer` | 命中测试 → item index,未命中 `-1` |
-| `GetHitPart(X, Y): TTyListHitPart` | 命中到哪个部件(表头 / 分隔线 / 标签 / 无) |
-| `ScrollIntoView(AIndex)` | |
+| `GetHitPart(X, Y): TTyListHitPart` | 命中到哪个部件(表头 / 分隔线 / 标签 / 勾选框 / 状态图标 `lhpStateIcon` / 无) |
+| `GetHitTestInfoAt(X, Y): THitTests` | VCL / LCL 的同名方法,返回 LCL 的 `THitTests`:在某一项上是 `htOnItem` 加上 `htOnIcon` / `htOnLabel` / `htOnStateIcon` 之一;空白处 `[htNowhere]`;控件外是 `htAbove` / `htBelow` / `htToLeft` / `htToRight`(4.0) |
+| `ScrollIntoView(AIndex)` | 把这一项滚进视野(VCL 的 `Item.MakeVisible`)。给 `ItemIndex` 赋值本身不滚动,和 VCL / LCL 一样;要滚就紧接着调它 |
+| `Scroll(DX, DY)` | 按像素(客户区像素)滚动视图,会钳在内容范围里(4.0) |
+| `TopItem: Integer` | 只读:显示在项区域最上面的那一项(item index),空列表为 `-1`。VCL 只在报表 / 列表视图回答,这里每种视图都回答(4.0) |
+| `VisibleRowCount: Integer` | 只读:项区域里能**完整**放下几项。报表视图是行数,其余视图是格子数(4.0) |
+| `ViewOrigin: TPoint` | 只读:当前滚动位置,即项区域左上角显示的内容坐标(4.0) |
+| `FindCaption(AStartIndex, AValue, APartial, AInclusive, AWrap): Integer` | 按标题找项,不分大小写。`APartial` 按开头匹配;`AInclusive` 从 `AStartIndex` **本身**开始找,否则从它的下一项开始;`AWrap` 找到末尾后从第 0 项接着找(不带 `AInclusive` 时不会绕回起点那一项)。按 item index 的顺序找,和 VCL 一样;找不到返回 `-1`(4.0) |
+| `FindData(AStartIndex, AValue, AInclusive, AWrap): Integer` | 按 `Data` 指针找,规则同上;虚拟模式下数据在应用手里,总是 `-1`(4.0) |
 | `AutoFitColumn(AColumn)` | 把列宽调整到刚好容纳表头标题与单元格文字。**双击列右侧的分隔线**触发同一逻辑 |
 
 > `MultiSelect := False` 折叠选择集时的**确定顺序**:① 焦点项在范围内 → 留它;② 否则若有选中位 → 取**第一个选中位**作为焦点(因为 `Selected[i] := True` 不移动焦点,可能出现"有选中、无焦点",此时静默清空是错的);③ 否则空。
@@ -282,6 +318,10 @@ LV.SmallImages := ImgList;                                        // 或 LV.Head
 | `OnGetItemText` / `OnGetItemImage` / `OnGetItemState` | 虚拟模式取数 |
 | `OnCompare` | 自定义比较,收两个 item index |
 | `OnColumnClick` | 点击表头分区(松开时触发,拖动列不算;需要列的 `coAllowClick`) |
+| `OnColumnRightClick(Sender; AColumn; APoint)` | 在表头分区上按下又在同一分区松开右键时触发,`APoint` 是客户区坐标。右键表头不改选中(4.0,VCL 同名) |
+| `OnInfoTip(Sender; AIndex; var AInfoTip)` | 指针停在某一项上、要显示提示时触发,`AInfoTip` 进来是该项的 `Hint`(虚拟模式下是 `''`),改成别的就显示别的,置 `''` 就显示控件自己的 `Hint`。要开 `ShowHint`;指针移到另一项会重新问一次,在项之间的空白里移动则不会。没有任何一项设了 `Hint`、也没挂 `OnInfoTip` 的列表,提示和别的控件一样:控件自己的 `Hint` 显示出来以后不跟着指针走(4.0,VCL 同名) |
+| `OnGetItemStateIndex` / `OnGetItemOverlayIndex` / `OnGetItemIndent` | 虚拟模式取状态图、叠加图、缩进,见 §6「数据」(4.0) |
+| `OnDrawItem` / `OnCustomDraw*` / `OnAdvancedCustomDraw*` | 自绘,见 §8(4.0) |
 | `OnSelectItem(Sender; AIndex: Integer; ASelected: Boolean)` | 某一项的选中状态**翻转**了:被选上 → `ASelected = True`,被放开 → `False`。**一次操作会为每一个翻转的项各触发一次** |
 | `OnChanging(Sender; AIndex; AChange: TTyItemChange; var AAllowChange: Boolean)` | 选择变化**之前**触发,置 `AAllowChange := False` 即否决——控件不动选择位,后续的 `OnChange` / `OnSelectItem` 也都不发 |
 | `OnChange(Sender; AIndex: Integer; AChange: TTyItemChange)` | 变化**之后**触发,说明是哪一项、变的是什么 |
@@ -323,13 +363,80 @@ LV.SmallImages := ImgList;                                        // 或 LV.Head
 
 ## 8. 自定义绘制
 
+4.0 起应用不用派生子类就能自己画项,事件和 VCL / LCL 的 `TListView` 同名,画布是参数(库里所有自绘事件都这样,见组合框的 `TTyDrawItemEvent`)。
+
+### 自绘整行:`OwnerDraw` + `OnDrawItem`
+
+```pascal
+LV.OwnerDraw := True;
+LV.OnDrawItem := @DrawRow;   // TTyDrawItemEvent = (Sender; ACanvas; Index; ARect; AState)
+
+procedure TForm1.DrawRow(Sender: TObject; ACanvas: TCanvas; Index: Integer;
+  ARect: TRect; AState: TOwnerDrawState);
+begin
+  LV.DefaultDrawItem(ACanvas, Index, ARect, AState);   // 先画默认的一行
+  ACanvas.Brush.Color := clRed;                        // 再加自己的东西
+  ACanvas.FillRect(Rect(ARect.Right - 10, ARect.Top + 6, ARect.Right - 4, ARect.Bottom - 6));
+end;
+```
+
+- 和 VCL / LCL 一样**只管报表视图**的行;其它视图照常画。
+- 选中 / 悬停的底色控件已经先画好了,`AState` 里带 `odBackgroundPainted`;处理器只管画内容。`AState` 还会带 `odSelected`、`odFocused`、`odHotLight`、`odChecked`、`odDisabled` / `odGrayed`。
+- `ARect` 是这一行的格子(客户区坐标,宽度是各列之和)。
+- `DefaultDrawItem(ACanvas, AIndex, ARect, AState)` 是公开方法:按控件自己的样子把这一项画进 `ARect`,处理器想「默认的一行再加点东西」时调它。报表视图里各列仍按表头的位置画,`ARect` 只决定画在哪几行。`AState` 里有 `odBackgroundPainted` 时它不再画底色。
+- 只开 `OwnerDraw` 不挂 `OnDrawItem`,行照常画(调的就是 `DefaultDrawItem`)。
+
+### 改改再让控件画:`OnCustomDrawItem` / `OnCustomDrawSubItem`
+
+```pascal
+procedure TForm1.LVCustomDrawItem(Sender: TObject; ACanvas: TCanvas; AIndex: Integer;
+  ARect: TRect; AState: TOwnerDrawState; var ADefaultDraw: Boolean);
+begin
+  if Odd(AIndex) and not (odSelected in AState) then
+    ACanvas.Brush.Color := $F2E8DC;           // 斑马纹
+  if Overdue(AIndex) then
+    ACanvas.Font.Color := clRed;              // 过期的标红
+end;
+```
+
+处理器在控件画这一项**之前**被调用,可以二选一:
+
+- **改改再让控件画**:改 `ACanvas.Font`(颜色、粗细斜体、字体名、字号)和 `ACanvas.Brush.Color`,`ADefaultDraw` 保持 `True`。控件接着按这个字体画文字;底色改了的话,先用这个颜色铺底。进来时 `Font` 和 `Brush` 已经是控件本来要用的样子,只有**改过的**才生效。
+- **自己画**:自己在 `ACanvas` 上画好,置 `ADefaultDraw := False`,控件就不画这一项了。
+
+`ACanvas` 已经裁到这一项的格子里,碰不到边框和别的项。五种视图都支持(报表、列表、大图标、小图标、平铺)。
+
+`OnCustomDrawSubItem(Sender; ACanvas; AIndex; ASubItem; ARect; AState; var ADefaultDraw)` 是报表视图里其它各列的版本:`ASubItem` 是列号,从 1 开始(第 0 列是这一项自己的,归 `OnCustomDrawItem` 管,和 VCL 一样),`ARect` 是那一列的格子。每列进来时的字体和底色是这一项在 `OnCustomDrawItem` 里改完的样子,所以改了整项的字色,各列也跟着变,单独一列还能再改。某一列置了 `ADefaultDraw := False`,整项的底色(斑马纹、选中色)也不会盖住它。
+
+### 分阶段:`OnAdvancedCustomDraw*`
+
+`OnAdvancedCustomDrawItem` / `OnAdvancedCustomDrawSubItem` 多一个 `AStage: TCustomDrawStage`(LCL `ComCtrls` 的类型,所以 VCL 代码里的 `cdPrePaint` / `cdPostPaint` 照样能用):
+
+- `cdPrePaint`:和不带 Advanced 的那个是同一时刻,同样可以改字体底色、置 `ADefaultDraw := False`;两个都挂时先调普通的、再调 Advanced 的,共用一个 `ADefaultDraw`。
+- `cdPostPaint`:控件画完这一项**之后**再调一次,在上面加东西(进度条、角标)。前一阶段置了 `ADefaultDraw := False` 的项不会再收到这一次,和 VCL 一样。
+- 擦除阶段(`cdPreErase` / `cdPostErase`)不会出现,VCL 的列表视图本来也没有。
+
+### 整个项区域:`OnCustomDraw` / `OnAdvancedCustomDraw`
+
+`OnCustomDraw(Sender; ACanvas; ARect; var ADefaultDraw)` 在画任何一项之前调用,`ARect` 是项区域(表头以下,到边框为止;边框最后画在上面)。可以先画个背景(各项画在它上面);置 `ADefaultDraw := False` 则一项都不画。`OnAdvancedCustomDraw` 多一个阶段,`cdPostPaint` 在所有项画完之后调用。
+
+### 顺序与代价
+
+只要挂了上面任何一个事件(或开了报表视图的 `OwnerDraw`),这一帧的项就改成在控件自己那层画完、贴到画布上**之后**再画:先整个区域的 `cdPrePaint`,再每一项(和每一列)的 `cdPrePaint`,然后控件一次画完各项的默认内容,再 `OnDrawItem` 和每一项的 `cdPostPaint`,最后整个区域的 `cdPostPaint`,再画框选的橡皮筋和外框(边框、焦点环、圆角),和不挂事件时一样盖在各项上面。项之间不重叠,所以按阶段一批批地做和逐项做出来的画面一样。处理器什么都不改时,画面和不挂事件**逐像素相同**(各视图、两种阅读方向、各种缩放);没挂这些事件的列表,绘制和以前完全一样。
+
+在 Windows 上,后面这几层从画布上已有的内容开始画(读回画布),所以项的文字画在它真正的底色上,ClearType 和不挂事件时一样,画到位图上也是;其它平台上这几层从空白开始,和库里别的图层一样。
+
+后代不要占用这些事件(它们属于应用),改覆写 protected 的 `DrawItem`、`CustomDraw`、`CustomDrawItem`、`CustomDrawSubItem`,并覆写 `IsCustomDrawn` 说明参加哪些阶段(和 VCL / LCL 同名)。
+
+### 在库这一层接管
+
 ```pascal
 protected
   procedure RenderItem(P: TTyPainter; AIndex: Integer; const ACell: TRect;
     const AStyle: TTyStyleSet; AStates: TTyStateSet); virtual;
 ```
 
-后代重写它即可接管单项的绘制。`ACell` 是客户区坐标,`AStyle` 是已按 `AStates` 解析好的 `TyListViewItem` 样式。这是 `TTyTreeView` 一直没有的 per-item 接缝(它的 `RenderTo` 非虚且绑死节点)。
+后代重写它即可接管单项的绘制,画在控件自己那层 BGRA 画布上。`ACell` 是客户区坐标,`AStyle` 是已按 `AStates` 解析好的 `TyListViewItem` 样式。这是 `TTyTreeView` 一直没有的 per-item 接缝(它的 `RenderTo` 非虚且绑死节点)。
 
 ---
 

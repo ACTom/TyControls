@@ -111,7 +111,7 @@ const
     (U: 'tyControls.HeaderControl'; K: 'TyHeaderControl,TyTreeHeaderSection'),
     (U: 'tyControls.LinkLabel'; K: 'TyLinkLabel,TyLinkLabelLink'),
     (U: 'tyControls.ListBox'; K: 'TyListBox,TyListItem'),
-    (U: 'tyControls.ListView'; K: 'TyListView,TyListViewCheckBox,TyListViewGroupHeader,' +
+    (U: 'tyControls.ListView'; K: 'TyListView,TyListViewCheckBox,TyListViewGroupFooter,TyListViewGroupHeader,' +
       'TyListViewHeader,TyListViewHeaderSection,TyListViewItem,TyListViewLine,TyListViewMarquee'),
     (U: 'tyControls.Memo'; K: 'TyMemo,TyTextSelection'),
     (U: 'tyControls.Menu'; K: 'TyMenuBar,TyMenuItem,TyMenuPopup,TyMenuView'),

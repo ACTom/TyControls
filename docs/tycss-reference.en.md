@@ -1542,7 +1542,7 @@ This block has **no state rules**. To fade a disabled image you must write
 | `TyTreeCheckBox` | Tree node check box | `TTyTreeView` | `:active` `:selected` `:disabled` |
 | `TyListViewCheckBox` | List view check box (shares a block with the above) | `TTyListView` | `:active` `:selected` `:disabled` |
 
-`TyListViewLine` / `TyListViewMarquee` are resolved by code but **deliberately undefined** in the base layer; see §8.4.
+`TyListViewLine` / `TyListViewMarquee` / `TyListViewGroupFooter` (a group's footer, 4.0) are resolved by code but **deliberately undefined** in the base layer; see §8.4.
 
 #### 8.2.10 The data grid `TTyGrid`
 
@@ -1780,6 +1780,7 @@ stays silent so the fallbacks keep working.
 | `TyFormSurface` | `TTyFormSurface` | Only in forms written for 3.x (deprecated, removed in 5.0). **It has no CSS of its own.** The surface renders the host form's `form` background (see its `Paint`) and hosts children that resolve their own styles. The point of the neutral key: keep `TyForm`'s padding / border from accidentally applying to the surface's own layout |
 | `TyListViewLine` | `TTyListView` | `background` → otherwise the list view frame's `border-color` |
 | `TyListViewMarquee` | `TTyListView` | `background` → otherwise the `TyListViewItem:selected` background (hue follows the theme, alpha is a constant) |
+| `TyListViewGroupFooter` | `TTyListView` | A group's footer (4.0). `color` and the font → otherwise those of `TyListViewGroupHeader`, then the frame's; `background` → otherwise none (a footer is a line under the group's items, not a second group band) |
 | `TyValueListEditorKey` | `TTyValueListEditor` | `color` → otherwise the row color **for the row's current state** |
 | `TyValueListEditorValue` | `TTyValueListEditor` | Same as above |
 | `TyValueListEditorExpander` | `TTyValueListEditor` | Same as above |
@@ -1909,6 +1910,11 @@ Engine-level limitations (each expanded in the sections above):
     - `--track-remove-distance` — how far past the control's edge, across the track, a thumb of a multi-thumb slider has to be dragged to go on release (default 24).
     - `--listview-text-margin` / `--listview-icon-gap` — where a list view's report row starts its
       content / the gap between its icon and its caption (defaults 4 / 2);
+    - `--listview-state-icon-size` — the side of a list view's state images (`StateImages`) (default
+      that of `--listview-small-icon-size`, 16);
+    - `--listview-group-footer-height` — the height of a list view group's footer (default that of
+      `--listview-group-header-height`, 22); `--listview-group-image-size` — the side of a group's
+      header image (`GroupHeaderImages`) (default 16, never taller than the group band);
     - `--treeview-margin` / `--treeview-icon-gap` — a tree's main-column inset / the gap in front of
       the caption (defaults 4 / 2). These two pairs can also be set for one control alone (§3.4).
     - `--memo-tab-size` — the distance between a memo's tab stops, as CSS reads `tab-size`: a number is
