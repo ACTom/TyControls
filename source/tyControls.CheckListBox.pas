@@ -15,7 +15,10 @@ type
         bit  2    disabled    -- 0 means enabled, so an untouched nil Objects[] entry is a
                                  plain enabled unchecked row, and every list written before
                                  tri-state existed (which stored 0/1) still reads correctly
-        bit  3    header      -- a group caption (Header[]), not an item
+
+    The header flag (Header[]) is NOT in Objects[]: it is the control's own, in the row's
+    RowTag, which the base keeps with the row through inserts, deletes, Exchange, Move and
+    sorting. An application's small integer id in Objects[] cannot make a row a header.
 
     Click the checkbox column — or press Space on the selected row — to toggle; selection
     otherwise works as in TTyListBox. A row turned off through ItemEnabled[] refuses both
@@ -254,8 +257,9 @@ const
     why 'disabled' rather than 'enabled' occupies bit 2. }
   ckStateMask = PtrInt(3);
   ckDisabled  = PtrInt(4);
-  ckHeader    = PtrInt(8);
-  ckAllBits   = ckStateMask or ckDisabled or ckHeader;
+  ckAllBits   = ckStateMask or ckDisabled;
+  { Bit 0 of the row's RowTag (the control's own word beside the row, not Objects[]). }
+  ckHeaderTag = PtrInt(1);
 
 function TTyCustomCheckListBox.ItemFlags(AIndex: Integer): PtrInt;
 begin
@@ -283,8 +287,9 @@ end;
 function TTyCustomCheckListBox.GetState(AIndex: Integer): TCheckBoxState;
 var v: PtrInt;
 begin
-  { A caption reads cbUnchecked without a case of its own: SetHeader clears its state bits
-    and SetState will not write them. }
+  { A caption has no check, whatever its Objects[] slot holds -- the application may have
+    written a value there that reads as one. }
+  if GetHeader(AIndex) then Exit(cbUnchecked);
   v := ItemFlags(AIndex) and ckStateMask;
   // 3 is not a state; a caller that stuffed its own object into Objects[] should not make
   // this raise. Clamp rather than range-check.
@@ -302,7 +307,7 @@ end;
 
 function TTyCustomCheckListBox.GetHeader(AIndex: Integer): Boolean;
 begin
-  Result := (ItemFlags(AIndex) and ckHeader) <> 0;
+  Result := (RowTag[AIndex] and ckHeaderTag) <> 0;
 end;
 
 procedure TTyCustomCheckListBox.SetHeader(AIndex: Integer; AValue: Boolean);
@@ -310,12 +315,18 @@ var f: PtrInt;
 begin
   if (AIndex < 0) or (AIndex >= Items.Count) then Exit;
   if GetHeader(AIndex) = AValue then Exit;
-  f := ItemFlags(AIndex);
+  { The flag is the control's, beside the row (RowTag): Objects[] stays the application's.
+    A row that becomes a caption drops its check -- only when the slot holds one of ours, so
+    an application's object or id there is left exactly as it was. }
   if AValue then
-    f := (f and not ckStateMask) or ckHeader   // a caption drops its check
+  begin
+    f := ItemFlags(AIndex);
+    if (f and ckStateMask) <> 0 then SetItemFlags(AIndex, f and not ckStateMask);
+    RowTag[AIndex] := RowTag[AIndex] or ckHeaderTag;
+  end
   else
-    f := f and not ckHeader;
-  SetItemFlags(AIndex, f);
+    RowTag[AIndex] := RowTag[AIndex] and not ckHeaderTag;
+  Invalidate;
   { A row that became a caption cannot stay selected: it goes back to no selection, as a
     selected row that is deleted does (reported, being a change the code made). }
   if AValue and Selected[AIndex] then

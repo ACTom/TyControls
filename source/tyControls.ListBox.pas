@@ -92,6 +92,13 @@ type
     FDrawQueueing: Boolean;
     FDrawGround: TColor;
     FDrawPPI: Integer;
+    { The box's own dimming in this paint (its style's opacity, :disabled's) and the colour it
+      dims towards: what the handler's canvas colours are dimmed by, as the box's rows are. }
+    FDrawOpacity: Single;
+    FDrawDimBase: TTyColor;
+    { The control's word per row, beside Items -- see RowTag. Shorter than Items when the rows
+      at the end were never given one (they read 0). }
+    FRowTags: array of PtrInt;
     FItems: TStringList;
     FItemIndex: Integer;
     FItemHeight: Integer;
@@ -211,6 +218,10 @@ type
     procedure RowInserting(AIndex: Integer);
     procedure RowDeleting(AIndex: Integer);
     procedure RowsClearing;
+    function GetRowTag(AIndex: Integer): PtrInt;
+    procedure SetRowTag(AIndex: Integer; AValue: PtrInt);
+    { Items swapped two rows: their tags go with them. }
+    procedure RowsExchanged(AIndex1, AIndex2: Integer);
     function GetCount: Integer;
     procedure SetCount(AValue: Integer);
     procedure SetColumns(AValue: Integer);
@@ -388,6 +399,15 @@ type
       ItemIndex towards ATarget), turning back at the end of the list; -1 when no row is
       selectable. For a FocusTarget whose rows are not all selectable. }
     function NearestSelectable(ATarget: Integer): Integer;
+    { The first selectable row at or after ATarget, else the last one before it; -1 when no
+      row is selectable. What ItemIndex lands on when code points it at a row that cannot be
+      selected (a header): the group under it, whichever way the selection was. }
+    function SelectableFrom(ATarget: Integer): Integer;
+    { One word per row that belongs to the CONTROL -- Items.Objects[] is the application's.
+      It goes with its row through everything Items can do to the rows: an insert or a delete
+      above it, Exchange, Move, a sort (Sorted, Sort, CustomSort). A row added by Add, Insert or
+      Assign, or after Clear, has 0. TTyCheckListBox keeps its header flag here. }
+    property RowTag[AIndex: Integer]: PtrInt read GetRowTag write SetRowTag;
     { --- the parts of one row ----------------------------------------------------------
       RenderTo fills a row's background and calls PaintItemContent, which is these three in
       turn: PaintItemChrome paints what the box keeps for itself even when the row is
@@ -658,6 +678,7 @@ type
   TTyListBoxItems = class(TStringList)
   private
     FBox: TTyCustomListBox;
+    FExchanged: Boolean;   // ExchangeItems ran inside Exchange (see Exchange)
     procedure RefuseVirtual;
   protected
     { VIRTUAL MODE reads through here. In lbVirtual / lbVirtualOwnerDraw Items is a view of
@@ -672,11 +693,20 @@ type
     procedure Put(Index: Integer; const S: string); override;
     procedure PutObject(Index: Integer; AObject: TObject); override;
     procedure InsertItem(Index: Integer; const S: string; O: TObject); override;
+    { The swap a sort makes (QuickSort calls it when it is overridden): the box's row tags
+      are swapped with the rows. }
+    procedure ExchangeItems(Index1, Index2: Integer); override;
   public
     constructor Create(ABox: TTyCustomListBox);
     procedure Delete(Index: Integer); override;
     procedure Clear; override;
     procedure Exchange(Index1, Index2: Integer); override;
+    { TStrings.Move is a delete and an insert: the row's tag is carried across them. }
+    procedure Move(CurIndex, NewIndex: Integer); override;
+    { In virtual mode a row is found by the application, as VCL's TListBoxStrings.IndexOf
+      finds it (DoFindData): OnDataFind, or -1 without one -- never a walk asking OnData for
+      every row. }
+    function IndexOf(const S: string): Integer; override;
   end;
 
 constructor TTyListBoxItems.Create(ABox: TTyCustomListBox);
@@ -757,7 +787,39 @@ end;
 procedure TTyListBoxItems.Exchange(Index1, Index2: Integer);
 begin
   if FBox.IsVirtual then RefuseVirtual;
+  { FPC 3.2's Exchange swaps through the private ExchangeItemsInt, not ExchangeItems; a
+    version that goes through ExchangeItems has swapped the tags already. }
+  FExchanged := False;
   inherited Exchange(Index1, Index2);
+  if not FExchanged then FBox.RowsExchanged(Index1, Index2);
+end;
+
+procedure TTyListBoxItems.ExchangeItems(Index1, Index2: Integer);
+begin
+  FExchanged := True;
+  FBox.RowsExchanged(Index1, Index2);
+  inherited ExchangeItems(Index1, Index2);
+end;
+
+procedure TTyListBoxItems.Move(CurIndex, NewIndex: Integer);
+var
+  tag: PtrInt;
+begin
+  if FBox.IsVirtual then RefuseVirtual;
+  tag := FBox.GetRowTag(CurIndex);
+  inherited Move(CurIndex, NewIndex);
+  if (tag <> 0) and (NewIndex >= 0) and (NewIndex < Count) then FBox.SetRowTag(NewIndex, tag);
+end;
+
+function TTyListBoxItems.IndexOf(const S: string): Integer;
+begin
+  if not FBox.IsVirtual then Exit(inherited IndexOf(S));
+  Result := -1;
+  if Assigned(FBox.FOnDataFind) then
+  begin
+    Result := FBox.FOnDataFind(FBox, S);
+    if (Result < 0) or (Result >= FBox.FVirtualCount) then Result := -1;
+  end;
 end;
 
 { TTyCustomListBox }
@@ -968,6 +1030,8 @@ begin
 end;
 
 procedure TTyCustomListBox.SetItemIndex(const AValue: Integer);
+var
+  v: Integer;
 begin
   { A form file can hold ItemIndex ahead of Items: a third party's TTyCustomListBox publishes
     in whatever order it likes (the library's own list boxes publish Items first). Read then,
@@ -984,7 +1048,16 @@ begin
     end;
     FItemIndexWaits := False;   // a value that could be applied replaces a waiting one
   end;
-  SelectItem(AValue);
+  { Code pointing ItemIndex at a row that cannot be selected (a header) gets the first item
+    under it -- the group it heads -- wherever the selection was; the keys, which go through
+    SelectItem directly, keep going the way they travel. No item at all: nothing changes. }
+  v := AValue;
+  if (v >= 0) and (v < FItems.Count) and not RowSelectable(v) then
+  begin
+    v := SelectableFrom(v);
+    if v < 0 then Exit;
+  end;
+  SelectItem(v);
 end;
 
 procedure TTyCustomListBox.WriteTopIndex(const AValue: Integer);
@@ -1342,6 +1415,15 @@ begin
     FSelected[AIndex] := False;
   if (FItemIndex >= 0) and (FItemIndex >= AIndex) then Inc(FItemIndex);
   if (FSelAnchor >= 0) and (FSelAnchor >= AIndex) then Inc(FSelAnchor);
+  { The row tags past the insert move down one; the new row has none. Tags that were never
+    set (the tail beyond the array) are already 0 and need nothing. }
+  if (AIndex >= 0) and (AIndex < Length(FRowTags)) then
+  begin
+    SetLength(FRowTags, Length(FRowTags) + 1);
+    for i := High(FRowTags) downto AIndex + 1 do
+      FRowTags[i] := FRowTags[i - 1];
+    FRowTags[AIndex] := 0;
+  end;
 end;
 
 procedure TTyCustomListBox.RowDeleting(AIndex: Integer);
@@ -1359,13 +1441,54 @@ begin
   else if FItemIndex > AIndex then Dec(FItemIndex);
   if FSelAnchor = AIndex then FSelAnchor := -1
   else if FSelAnchor > AIndex then Dec(FSelAnchor);
+  if AIndex < Length(FRowTags) then
+  begin
+    for i := AIndex to High(FRowTags) - 1 do
+      FRowTags[i] := FRowTags[i + 1];
+    SetLength(FRowTags, Length(FRowTags) - 1);
+  end;
 end;
 
 procedure TTyCustomListBox.RowsClearing;
 begin
   SetLength(FSelected, 0);
+  SetLength(FRowTags, 0);
   FItemIndex := -1;
   FSelAnchor := -1;
+end;
+
+function TTyCustomListBox.GetRowTag(AIndex: Integer): PtrInt;
+begin
+  if (AIndex >= 0) and (AIndex < Length(FRowTags)) then
+    Result := FRowTags[AIndex]
+  else
+    Result := 0;
+end;
+
+procedure TTyCustomListBox.SetRowTag(AIndex: Integer; AValue: PtrInt);
+begin
+  if (AIndex < 0) or (AIndex >= FItems.Count) then Exit;
+  if AIndex >= Length(FRowTags) then
+  begin
+    if AValue = 0 then Exit;            // the tail reads 0 already
+    SetLength(FRowTags, AIndex + 1);    // new slots are 0
+  end;
+  FRowTags[AIndex] := AValue;
+end;
+
+procedure TTyCustomListBox.RowsExchanged(AIndex1, AIndex2: Integer);
+var
+  t: PtrInt;
+  n: Integer;
+begin
+  if (AIndex1 < 0) or (AIndex2 < 0) or (AIndex1 = AIndex2) then Exit;
+  if (AIndex1 >= Length(FRowTags)) and (AIndex2 >= Length(FRowTags)) then Exit;   // both 0
+  n := AIndex1;
+  if AIndex2 > n then n := AIndex2;
+  if n >= Length(FRowTags) then SetLength(FRowTags, n + 1);
+  t := FRowTags[AIndex1];
+  FRowTags[AIndex1] := FRowTags[AIndex2];
+  FRowTags[AIndex2] := t;
 end;
 
 function TTyCustomListBox.RowSelectable(AIndex: Integer): Boolean;
@@ -1395,6 +1518,15 @@ begin
     if (i < 0) or (i >= FItems.Count) then Exit(-1);
   end;
   Result := i;
+end;
+
+function TTyCustomListBox.SelectableFrom(ATarget: Integer): Integer;
+begin
+  Result := ATarget;
+  while (Result < FItems.Count) and not RowSelectable(Result) do Inc(Result);
+  if Result < FItems.Count then Exit;
+  Result := ATarget - 1;
+  while (Result >= 0) and not RowSelectable(Result) do Dec(Result);
 end;
 
 function TTyCustomListBox.ItemsStored: Boolean;
@@ -1674,6 +1806,10 @@ begin
     the full width and the vertical one gives up the corner, which is the arrangement
     every platform's list box has. }
   FHScrollBar.Align := alBottom;
+  { Mirrored, the content starts at the right -- the first column, the leading end of a
+    ScrollWidth row -- so Position = Min has to be at the right too, as the grid, the list
+    view and the tree tell their bars. }
+  FHScrollBar.MirrorHorizontal := RtlRowLayout;
   FHScrollBar.Height := ScrollBarThickness;
   FHScrollBar.Controller := Self.Controller;
   FHScrollBar.Visible := True;
@@ -1761,7 +1897,12 @@ begin
     availH := Height - padV;
     if wantH then Dec(availH, thick);
     if availH < 1 then availH := 1;
-    wantV := FItems.Count > RowsFittingIn(FTopIndex, availH);
+    { The bar is wanted when the rows do not all fit -- counted back from the last row, the
+      way MaxTopIndex counts, over the rows there are. Counting forward from TopIndex instead
+      ran on past the last row at ItemHeight: with rows of their own heights a list scrolled
+      down past a tall first row read as fitting, and lost its bar. With one height for every
+      row the two counts agree. }
+    wantV := FItems.Count - RowsFittingBackIn(FItems.Count - 1, availH) > 0;
   end;
 
   { --- COMMIT BOTH BARS' VISIBILITY BEFORE EITHER RANGE IS COMPUTED --------------------
@@ -2277,7 +2418,7 @@ var
   cLeft, cRight, leadSB, trailSB: Integer;
   capR, fillTop, fillBottom, inset, insetLogical: Integer;
   rpc, colW, firstCol, vc, rr, x: Integer;
-  contentFills: Boolean;
+  contentFills, caretOn: Boolean;
   rowCorners: TTyCorners;
   savedClip: TRect;
   caretR: TRect;
@@ -2447,19 +2588,36 @@ begin
     { #164: with several rows selectable the selection does not say where the keys are, so the
       caret row is outlined while the box has the focus, as a native list box draws its focus
       rectangle -- in the box's focus ring colour, or the row's ink where the theme has none. }
-    if FMultiSelect and (tysFocused in CurrentStates) and not IsRectEmpty(caretR) then
+    caretOn := FMultiSelect and (tysFocused in CurrentStates) and not IsRectEmpty(caretR);
+    if caretOn then
     begin
       if (tpOutline in BoxStyle.Present) and (BoxStyle.OutlineWidth > 0) then
         caretInk := BoxStyle.OutlineColor;
-      P.StrokeBorder(caretR, 0, 1, caretInk);
+      { Owner-drawn, the outline goes on after the handler (below), over the row it drew, as
+        VCL draws its focus rectangle after DrawItem -- under it, a handler's FillRect would
+        wipe it out. }
+      if not FDrawQueueing then
+        P.StrokeBorder(caretR, 0, 1, caretInk);
     end;
     P.Bitmap.ClipRect := savedClip;   // restore (rows were clipped to the interior)
+    { The box's dimming (its style's opacity -- :disabled's) is applied by EndPaint, before
+      any handler runs; DispatchOwnerDraw dims the colours it hands over by the same amount. }
+    FDrawOpacity := P.Opacity;
+    FDrawDimBase := P.OpacityBase;
 
     P.EndPaint;
     { The composite is down: now the owner-drawn rows, each clipped to its own rect and to
-      the same interior the rows were clipped to above. }
+      the same interior the rows were clipped to above, and then the caret over them. }
     if FDrawQueueing and (FDrawQueueCount > 0) then
       DispatchOwnerDraw(ACanvas, ARect.TopLeft, interiorR);
+    if FDrawQueueing and caretOn then
+    begin
+      P.BeginPaint(ACanvas, Rect(ARect.Left + caretR.Left, ARect.Top + caretR.Top,
+        ARect.Left + caretR.Right, ARect.Top + caretR.Bottom), APPI);
+      P.StrokeBorder(Rect(0, 0, caretR.Right - caretR.Left, caretR.Bottom - caretR.Top), 0, 1,
+        caretInk);
+      P.EndPaint;
+    end;
   finally
     FDrawQueueing := False;
     P.Free;
@@ -2733,10 +2891,15 @@ begin
     the caret row of a focused box, hot under the pointer, and grayed for a row or a box that
     is off. Always odBackgroundPainted: RenderTo filled the row before it was collected. }
   Result := [odBackgroundPainted];
+  { The row's own say first, as the paint asks it (ItemStatesFor): a check list's caption
+    takes no hover, a row that is off neither. }
+  if GetSelected(AIndex) then st := [tysActive]
+  else if AIndex = FHoverRow then st := [tysHover]
+  else st := [tysNormal];
+  st := ItemStatesFor(AIndex, st);
   if GetSelected(AIndex) then Include(Result, odSelected)
-  else if AIndex = FHoverRow then Include(Result, odHotLight);
+  else if tysHover in st then Include(Result, odHotLight);
   if (AIndex = FItemIndex) and (tysFocused in CurrentStates) then Include(Result, odFocused);
-  st := ItemStatesFor(AIndex, [tysNormal]);
   if (tysDisabled in st) or not IsEnabled then
     Result := Result + [odDisabled, odGrayed];
 end;
@@ -2783,9 +2946,30 @@ end;
 procedure TTyCustomListBox.DispatchOwnerDraw(ACanvas: TCanvas; const AOrigin: TPoint;
   const AClip: TRect);
 var
-  k: Integer;
+  k, a: Integer;
   R: TRect;
+  base, ink, ground: TColor;
+
+  { AColor as the box's dimming shows it: mixed towards the colour EndPaint dimmed the box
+    towards (the parent's), or towards the box's own ground where it only lowered the alpha. }
+  function Dimmed(AColor: TColor): TColor;
+  begin
+    if a >= 255 then Exit(AColor);
+    Result := RGBToColor(
+      (Red(AColor) * a + Red(base) * (255 - a) + 127) div 255,
+      (Green(AColor) * a + Green(base) * (255 - a) + 127) div 255,
+      (Blue(AColor) * a + Blue(base) * (255 - a) + 127) div 255);
+  end;
+
 begin
+  { A disabled box (its style's opacity, :disabled's) was dimmed by EndPaint, before any
+    handler ran: the colours handed over are dimmed by the same amount, so a handler that
+    paints with the canvas it was given looks as disabled as the box's own rows. Colours a
+    handler picks for itself are its own; reading its output back to dim it is not something
+    every widgetset's paint canvas allows. }
+  a := Round(FDrawOpacity * 255);
+  if a < 0 then a := 0;
+  if TyAlphaOf(FDrawDimBase) > 0 then base := TyColorToLCL(FDrawDimBase) else base := FDrawGround;
   { --- the application's pass, on the COMPOSITED canvas --------------------------------
     The per-row bracket is Canvas.SaveHandleState / RestoreHandleState and NOT raw
     SaveDC / RestoreDC: an LCL TCanvas caches which of its objects it believes are selected,
@@ -2803,14 +2987,16 @@ begin
       IntersectClipRect(ACanvas.Handle, AOrigin.X + AClip.Left, AOrigin.Y + AClip.Top,
         AOrigin.X + AClip.Right, AOrigin.Y + AClip.Bottom);
       IntersectClipRect(ACanvas.Handle, R.Left, R.Top, R.Right, R.Bottom);
+      ink := Dimmed(FDrawQueue[k].Ink);
+      ground := Dimmed(FDrawQueue[k].Ground);
       ACanvas.Brush.Style := bsSolid;
-      ACanvas.Brush.Color := FDrawQueue[k].Ground;
+      ACanvas.Brush.Color := ground;
       { The font the box draws the row's text in, set up the way the painter's text is
         measured (face, pixel height at this scale, style) -- so a handler's TextOut is the
         size the box's own rows are. }
       TyConfigureMeasureFont(ACanvas, FDrawQueue[k].FontName, FDrawQueue[k].FontSize,
         FDrawQueue[k].FontWeight, FDrawPPI);
-      ACanvas.Font.Color := FDrawQueue[k].Ink;
+      ACanvas.Font.Color := ink;
       DrawItem(ACanvas, FDrawQueue[k].Index, R, FDrawQueue[k].State);
     finally
       ACanvas.RestoreHandleState;
@@ -2824,7 +3010,7 @@ procedure TTyCustomListBox.DefaultDrawItem(ACanvas: TCanvas; Index: Integer; ARe
 var
   P: TTyPainter;
   st: TTyStateSet;
-  s: TTyStyleSet;
+  s, bs: TTyStyleSet;
   r: TRect;
 begin
   if (ACanvas = nil) or (Index < 0) or (Index >= FItems.Count)
@@ -2837,9 +3023,13 @@ begin
   st := ItemStatesFor(Index, st);
   s := ItemContentStyle(Index,
     PartStyle(GetItemStyleTypeKey, '', st, not (tysActive in st)));
+  bs := CurrentStyle;
   P := TTyPainter.Create;
   try
     P.BeginPaint(ACanvas, ARect, Font.PixelsPerInch);
+    { Dimmed as the box dims itself (:disabled's opacity) -- by lowering the alpha, not
+      towards an opaque base, which would cover the row ground already on the canvas. }
+    if (tpOpacity in bs.Present) and (bs.Opacity < 1) then P.Opacity := bs.Opacity;
     r := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
     if not (odBackgroundPainted in AState) and (tpBackground in s.Present) then
       P.FillBackground(r, s.Background, 0);

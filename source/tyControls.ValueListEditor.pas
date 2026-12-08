@@ -350,6 +350,8 @@ type
       cell rects and the hit tests both coming from CellRect -- and mirroring THAT. Until
       then a mirrored form gets a left-to-right property inspector, which is honest. }
     function RtlRowLayout: Boolean; override;
+    { No virtual mode: the editor rebuilds Items from its rows itself. }
+    function AllowsVirtualStyle: Boolean; override;
     function GetStyleTypeKey: string; override;
     function GetItemStyleTypeKey: string; override;
     { Unchanged states; it only notes them for PaintItemContent (see FPaintRowStates). }
@@ -2467,6 +2469,11 @@ function TTyCustomValueListEditor.RtlRowLayout: Boolean;
 begin
   { See the declaration: the x-axis hit tests here are computed a second time and would not
     follow. }
+  Result := False;
+end;
+
+function TTyCustomValueListEditor.AllowsVirtualStyle: Boolean;
+begin
   Result := False;
 end;
 

@@ -32,7 +32,7 @@ uses
   test.scrollbar.autohide,
   test.scrollbar.hostframe,
   test.form, test.titlebar.menuicon, test.formsurface, test.formsurface.cache, test.formsurface.migrate, test.win32.clientbuffer, test.win32.fullclient, test.form.nosurface, test.form.bgcache, test.form.embed, test.newproject, test.edgepassthrough, test.release, test.themes,
-  test.listbox, test.listbox.scroll, test.listbox.ownerdraw, test.listbox.virtual, test.listbox.columns, test.checklistbox.headers,
+  test.listbox, test.listbox.scroll, test.listbox.ownerdraw, test.listbox.virtual, test.listbox.columns, test.checklistbox.headers, test.listbox.review,
   test.progressbar,
   test.toggleswitch,
   test.trackbar,

@@ -332,6 +332,10 @@ function RowHeight(AIndex: Integer): Integer; virtual;   // protected，逻辑�
 
 自绘时第三步换成 `DrawItem`（复合之后再调），前两步照做——所以勾选框在自绘时仍由控件画。直接覆写 `PaintItemContent` 的后代（颜色列表、字体列表、属性表等）不走自绘这条路。
 
+后代要给每行存自己的数据时用 `protected` 的 `RowTag[Index]`：每行一个整数，属于控件而不属于应用（`Objects[]` 是应用的），插入、删除、`Exchange`、`Move`、排序时都跟着行走，新加进来的行（`Add`、`Insert`、整体赋值、`Clear` 之后）是 0。`TTyCheckListBox` 的标题行标记就存在这里。
+
+自己重建 `Items` 的后代（属性表 `TTyValueListEditor`、字体列表 `TTyFontListBox`、勾选列表、数据感知列表）没有虚拟模式：`AllowsVirtualStyle` 返回 `False`，设 `lbVirtual` 等于 `lbStandard`。`ItemIndex` 被代码指到不能选的行（标题行）时，落到它后面的第一个条目，后面没有就落到前面最近的一个；方向键则按移动的方向跳过它。
+
 `RtlRowLayout` 是**按类**回答的（`protected virtual`，默认 `IsRightToLeft`）：本控件有十五个后代，各自在 `PaintItemContent` 里切自己的槽位。凡是自己**再算一遍 x**（而不是从传进来的行矩形里切）的后代，必须覆写它返回 `False`，否则基类翻了行、它的命中没翻。`TTyValueListEditor` 就是这样一个，已经覆写；组合框家族的弹出列表没有 x 命中，只是内部槽位还没镜像——那是外观问题，不会点错。详见 `docs/rtl.md`。
 
 ---
@@ -380,6 +384,10 @@ end;
 
 **不挂 `OnDrawItem` 时**，自绘类的 `Style` 照常画默认行（LCL 的 `DrawItem` 也是这样）。
 
+**多选时的光标框**（列表有焦点时光标所在行的那圈边框）在处理器**之后**画，压在它画的行上——和 VCL 在 `DrawItem` 之后画焦点框一样，处理器 `FillRect` 一整行也不会把它盖掉。
+
+**列表禁用时。** 控件自己的行是整体调淡的（主题里 `:disabled` 的 `opacity`）。交给处理器的画布颜色按同样的比例调淡过，`DefaultDrawItem` 画出来的也一样淡，所以用画布现成颜色画的处理器看上去和不自绘时一样是禁用的。处理器自己另挑的颜色不会被调淡：要把处理器画好的结果读回来再调，不是每个平台的绘制画布都允许。`AState` 里有 `odDisabled`，需要时处理器可以自己处理。
+
 **逐行高度。** `lbOwnerDrawVariable` 下每一行都问一次 `OnMeasureItem`：`AHeight` 进来时是 `ItemHeight`，不改就保持；返回 0 或负数视为没回答，仍用 `ItemHeight`。绘制、命中、键盘（翻页、`Home` / `End` 滚到看得见）、滚动条和 `ItemRect` 都按各行自己的高度算。**不缓存**：几何计算会对同一行问好几次，处理器应当只是对自己数据的简单计算（和组合框的决定一样，理由见 `combobox.md`）。多列时不问（见 §11）。
 
 **派生类。** 不想用事件可以覆写 `protected` 的 `DrawItem`（再把 `OwnerDrawsItems` 覆写成 `True`）或 `public` 的 `MeasureItem`。
@@ -410,7 +418,7 @@ end;
 
 **哪些操作不要字符串。** 选中、多选（`SelectAll`、`SelectRange`、Shift 区间）、键盘移动和翻页、`ItemIndex`、`TopIndex`、滚动条——全都只按行号算。测试里用一百万行逐项数过 `OnData` 被调用的次数：这些操作一次都不调用，绘制只问可见的那几行。
 
-**`Items` 在虚拟模式下**是 `OnData` 的只读视图：`Items.Count` 就是 `Count`，`Items[i]` 就是 `OnData` 的回答。往里增删改会抛 `EListError`（行属于应用，不属于列表）；`Items.Clear` 等于 `Count := 0`。给 `Items` **整体赋值**会退出虚拟模式（`lbVirtual` → `lbStandard`，`lbVirtualOwnerDraw` → `lbOwnerDrawFixed`），和 VCL 一样。`Sorted` 在虚拟模式下打不开；`DeleteSelected` 什么也不删、返回 0；`.lfm` 里不写 `Items`。
+**`Items` 在虚拟模式下**是 `OnData` 的只读视图：`Items.Count` 就是 `Count`，`Items[i]` 就是 `OnData` 的回答。往里增删改会抛 `EListError`（行属于应用，不属于列表）；`Items.Clear` 等于 `Count := 0`。`Items.IndexOf(S)` 和 VCL 一样去问 `OnDataFind`（没挂就返回 `-1`），不会挨行向 `OnData` 要文字。给 `Items` **整体赋值**会退出虚拟模式（`lbVirtual` → `lbStandard`，`lbVirtualOwnerDraw` → `lbOwnerDrawFixed`），和 VCL 一样。`Sorted` 在虚拟模式下打不开；`DeleteSelected` 什么也不删、返回 0；`.lfm` 里不写 `Items`。
 
 **没有虚拟模式的后代。** `TTyCheckListBox` 的勾选状态和行一起存在 `Items` 里，`TTyDBListBox` 要在 `Items` 里找字段的文字，虚拟的行没有地方放这些，所以这两个控件上设 `lbVirtual` 等于 `lbStandard`，设 `lbVirtualOwnerDraw` 等于 `lbOwnerDrawFixed`。
 
@@ -424,7 +432,7 @@ end;
 - 可视宽度平均分成 N 列；内容比 N 列多时底部出现横向滚动条，**一格是一列**，拖动、点轨道、滚轮都按整列走。没有竖向滚动条。
 - `TopIndex` 是最左边那一列的第一行，所以总是"每列行数"的整数倍；写别的值会落到所在列的开头。
 - 键盘：`↑` / `↓` 前后一行（到列底会接到下一列顶上）；`←` / `→` 到左 / 右一列的同一行，到最后一列再往右停在最后一行，第一列再往左不动（和 Win32 多列列表框一样）。`PageUp` / `PageDown` 一次翻过整屏。
-- 从右往左（`BiDiMode = bdRightToLeft`）时第一列在最右边，`←` 是下一列。
+- 从右往左（`BiDiMode = bdRightToLeft`）时第一列在最右边，`←` 是下一列，底部滚动条也是镜像的（最小位置在右端）。`ScrollWidth` 的横向滚动条同样如此。
 - 所有行一样高：和 Win32 一样，多列不支持逐行高度，`OnMeasureItem` 不会被问。`ScrollWidth` 在多列时不起作用。
 - `ItemRect` 给出行所在的格子，命中用 `GetIndexAtXY`。`TTyCheckListBox` 每一格都有自己的勾选框，点哪一格的框就切换哪一行。
 
