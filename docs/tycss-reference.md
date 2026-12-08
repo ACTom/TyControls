@@ -645,6 +645,59 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 
 3.0.5 新增。更早的版本不读这些令牌。
 
+### 3.13 形状的线型和填充图案
+
+`TTyShape` 的外框可以画成虚线,里面可以填斜线、网格这类图案(VCL 里 `TShape` 的 `Pen.Style` 和
+`Brush.Style`)。和 §3.4 的令牌一样,写在主题里管所有形状,写进某个形状的 `StyleOverride` 只管它。
+
+| 令牌 | 取值 | 默认 | 含义 |
+|---|---|---|---|
+| `--shape-pen-style` | `solid` / `dashed` / `dotted` / `dash-dot` / `dash-dot-dot` / 一串长度 | `solid` | 外框的线型。 |
+| `--shape-brush-style` | `solid` / `none` / `horizontal` / `vertical` / `fdiagonal` / `bdiagonal` / `cross` / `diagcross` | `solid` | 里面怎么填。 |
+| `--shape-hatch-size` | 长度 | `8px` | 图案线的间距。 |
+| `--shape-hatch-width` | 长度 | `1px` | 图案线的粗细。 |
+
+线型的几个词以边框宽度为单位,边框越粗,虚线越长,和 CSS 的虚线边框一样:`dotted` 是实 1 空 1,`dashed` 是
+实 3 空 3,`dash-dot` 是 3、2、1、2,`dash-dot-dot` 是 3、2、1、2、1、2。所以 1 像素边框的 `dotted`、`dashed`
+和树线的同名写法(§3.5)看起来一样。写长度时同 SVG 的 `stroke-dasharray`:先实后空,单位是逻辑像素,随 DPI
+缩放;个数是单数时整串重复一遍,比如 `6px 2px 2px 2px` 是点划线。读不懂的值按实线画。
+
+图案是 VCL 的六种:`horizontal` 横线,`vertical` 竖线,`fdiagonal` 从左上到右下的斜线(`\`),`bdiagonal`
+从左下到右上的斜线(`/`),`cross` 横竖网格,`diagcross` 斜网格。线用填充色(`background`)画,线和线之间不填,
+透出形状后面的东西,和 VCL 透明模式的图案画刷一样。线从控件左上角开始排,所以并排的几个形状图案对得齐。
+`none` 不填,只画外框(VCL 的 `bsClear`)。
+
+```css
+/* 整个应用的形状都用虚线框 */
+:root { --shape-pen-style: dashed; }
+```
+
+只改一个形状:
+
+```text
+background: var(--accent); --shape-brush-style: diagcross; --shape-pen-style: dotted;
+```
+
+线型和图案不改变点击范围:虚线的空隙、图案线之间、`none` 的里面,点下去都算点在形状上。
+
+4.0 新增。`TTyShape` 的 `PenStyle`、`BrushStyle` 属性改的就是它自己 `StyleOverride` 里的前两个令牌,见
+[controls/shape.md](controls/shape.md) 第 3 节。
+
+### 3.14 忙碌指示的颜色
+
+`TTyActivityIndicator` 亮起的部分(转动的弧、圆点、亮的扇区和辐条、刷新箭头)默认用 `TyActivityIndicatorFill`
+规则的 `background`。`--activity-indicator-color` 不是 `transparent` 时用它。
+
+| 令牌 | 取值 | 默认 | 含义 |
+|---|---|---|---|
+| `--activity-indicator-color` | 颜色 | `transparent` | 亮起部分的颜色。`transparent` 表示不另设。 |
+
+写在主题里管所有忙碌指示,写进某一个的 `StyleOverride` 只管它。它的 `IndicatorColor` 属性改的就是这个令牌,
+见 [controls/activityindicator.md](controls/activityindicator.md) 第 3 节。暗的部分(轨道环、没亮的扇区和辐条)
+仍是 `TyActivityIndicator` 规则的 `background`。
+
+4.0 新增。
+
 ---
 
 ## 4. 选择器与样式解析

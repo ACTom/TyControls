@@ -40,6 +40,8 @@ uses tyControls.Shape;
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `Shape` | `TTyShapeKind` | `tskRectangle` | 绘制的矢量形状(见下表)。 |
+| `PenStyle` | `TTyShapePenStyle` | `spsTheme` | 外框的线型(VCL 的 `Pen.Style`),见 §3.1。 |
+| `BrushStyle` | `TTyShapeBrushStyle` | `sbsTheme` | 里面的填法(VCL 的 `Brush.Style`),见 §3.1。 |
 
 **`TTyShapeKind` 取值:**
 
@@ -65,6 +67,44 @@ uses tyControls.Shape;
 > **枚举顺序**:新增的八项一律**追加在末尾**,不是插在相近的旧项旁边。`.lfm` 存的是标识符,
 > 但设计器、存成整数的属性、以及任何拿 `Ord()` 的代码都不是——把 `tskTriangleLeft`
 > 插到 `tskTriangle` 后面会悄悄改掉每一份既有窗体。所以阅读顺序是历史顺序,不是分类顺序。
+
+### 3.1 虚线外框和填充图案(4.0)
+
+VCL 程序里常见的虚线框、斜线填充,在 `TTyShape` 上用 `PenStyle` 和 `BrushStyle` 写:
+
+| `PenStyle` | 外框 | | `BrushStyle` | 里面 |
+|---|---|---|---|---|
+| `spsTheme` | 听主题的(默认实线) | | `sbsTheme` | 听主题的(默认实心) |
+| `spsSolid` | 实线 | | `sbsSolid` | 实心填充 |
+| `spsDash` | 虚线 | | `sbsClear` | 不填,只画外框 |
+| `spsDot` | 点线 | | `sbsHorizontal` | 横线 |
+| `spsDashDot` | 点划线 | | `sbsVertical` | 竖线 |
+| `spsDashDotDot` | 双点划线 | | `sbsFDiagonal` | 斜线 `\` |
+| | | | `sbsBDiagonal` | 斜线 `/` |
+| | | | `sbsCross` | 横竖网格 |
+| | | | `sbsDiagCross` | 斜网格 |
+
+这两个属性不单独存进窗体文件:改的是形状自己 `StyleOverride` 里的 `--shape-pen-style`、`--shape-brush-style`
+两个令牌,窗体文件里只有 `StyleOverride` 一行,两者不会对不上。`spsTheme` / `sbsTheme` 表示这个形状自己不写,
+用主题的值;所以在主题里写一行 `:root { --shape-pen-style: dashed; }` 就能让整个程序的形状都用虚线框。
+
+- **虚线随边框变粗**:线型的长度以边框宽度为单位,和 CSS 的虚线边框一样。1 像素边框的点线、虚线和树线同名
+  写法看起来一样。要自定义,直接在 `StyleOverride` 里写一串长度(逻辑像素,先实后空),比如
+  `--shape-pen-style: 8px 2px 2px 2px;`;这时 `PenStyle` 读出来是 `spsTheme`,在对象检查器里不去动它,这一行
+  就一直保留。
+- **图案用填充色画**:线是 `background` 的颜色,线和线之间不填,露出形状后面的东西,和 VCL 透明模式的图案画刷
+  一样。想要「底色加图案」,在后面再放一个实心的形状。间距和线宽是令牌 `--shape-hatch-size`(默认 8px,即 GDI
+  的 8×8 图案)和 `--shape-hatch-width`(默认 1px)。图案从控件左上角排起,并排的几个形状线对得齐。
+- **`tskLine` 也认线型**,虚线的每一段都是圆头。它没有里面,不读 `BrushStyle`。
+- **不改变点击范围**:虚线的空隙、图案线之间、`sbsClear` 的里面,点下去都算在形状上,`OnShapeClick` 照样触发。
+
+```pascal
+Shape1.PenStyle := spsDash;            // 虚线框
+Shape1.BrushStyle := sbsDiagCross;     // 斜网格
+Shape2.BrushStyle := sbsClear;         // 只要框
+```
+
+令牌的完整说明见 [../tycss-reference.md](../tycss-reference.md) §3.13。
 
 ### 继承的通用成员
 
@@ -186,3 +226,4 @@ Link.Shape := tskLine;
 - **RoundRect 圆角来自主题:** 圆角半径 = `TyShape` 的 `border-radius`(经 `Scale` 缩放,且不超过较短边的一半);主题半径为 0 时退化为普通矩形。现在这个半径与面板的半径互相独立——改面板圆角不会再连带改圆角矩形节点。
 - **HiDPI:** 线宽与圆角均经 `Painter.Scale` 缩放。
 - **主题驱动:** 填充 / 边框颜色全部由 `TyShape` 主题规则推导,控件不硬编码任何颜色(库的硬性规则)。端点 / 拐角样式(`round` / `miter`)仍是代码字面量,主题改不了。
+- **线型和图案的纯函数:** `TyShapeDashPattern(Text, 线宽, PPI)` 把 `--shape-pen-style` 的值换成 BGRA 的笔型(以线宽为单位),`TyShapeHatchSegments(Style, Rect, 间距, 线宽)` 给出图案线的端点;两者都已单元测试(`test.shape.patterns`)。
