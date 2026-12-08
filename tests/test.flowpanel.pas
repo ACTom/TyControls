@@ -55,6 +55,7 @@ type
     procedure TestAnInvisibleChildTakesNoRoom;
     procedure TestADroppedChildLosesItsAlign;
     procedure TestPreferredSizeFitsTheLines;
+    procedure TestPreferredSizeFollowsAutoWrapWhenNothingMoves;
     procedure TestDraggedInTheDesignerTakesItsPlace;
     procedure TestScaledInTheDesignerKeepsTheOrder;
     procedure TestItemsCannotBeAddedOrDeletedByHand;
@@ -491,6 +492,23 @@ begin
   p.GetPreferredSize(w, h, True, True);
   AssertEquals('without wrapping: the one line', 160, w);
   AssertEquals('one line tall', 30, h);
+end;
+
+{ The children fit on one line either way, so switching AutoWrap moves none of them -- nothing
+  but the panel itself can tell LCL that the size it asks for changed. }
+procedure TTyFlowPanelTest.TestPreferredSizeFollowsAutoWrapWhenNothingMoves;
+var p: TTyFlowPanel; w, h: Integer;
+begin
+  p := MakePanel(300, 50);
+  Child(p, 60, 20);
+  Child(p, 40, 20);
+  w := 0;
+  h := 0;
+  p.GetPreferredSize(w, h, True, True);
+  AssertEquals('wrapping: the widest child', 60, w);
+  p.AutoWrap := False;
+  p.GetPreferredSize(w, h, True, True);
+  AssertEquals('one line: both children', 100, w);
 end;
 
 procedure TTyFlowPanelTest.TestDraggedInTheDesignerTakesItsPlace;
