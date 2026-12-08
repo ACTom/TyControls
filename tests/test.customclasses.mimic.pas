@@ -47,19 +47,19 @@ uses
   tyControls.NativeStyler, tyControls.Notification, tyControls.NumericEdit,
   tyControls.OfficeComboBox, tyControls.OfficeListBox, tyControls.PageControl,
   tyControls.Pagination, tyControls.PaintPanel, tyControls.Panel, tyControls.Popover,
-  tyControls.PreviewBox, tyControls.ProgressBar, tyControls.PropertyGrid, tyControls.RadioGroup,
-  tyControls.Rating, tyControls.RelativePanel, tyControls.Ribbon, tyControls.RibbonAppMenu,
-  tyControls.RibbonBackstage, tyControls.RibbonGallery, tyControls.RibbonQuickAccess,
-  tyControls.RichEdit, tyControls.RichEdit.Ruler, tyControls.ScrollBar, tyControls.ScrollBox,
-  tyControls.ScrollContent, tyControls.ScrollPanel, tyControls.Segmented, tyControls.ShadowLabel,
-  tyControls.Shape, tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView,
-  tyControls.SizeBox, tyControls.Sparkline, tyControls.SpinEdit, tyControls.Splitter,
-  tyControls.StarShape, tyControls.StatusBar, tyControls.Steps, tyControls.TabSet,
-  tyControls.TabSheet, tyControls.Tag, tyControls.Terminal, tyControls.ToggleSwitch,
-  tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel, tyControls.ToolWindows,
-  tyControls.TrackBar, tyControls.TrackEdit, tyControls.Transfer, tyControls.TreeSelect,
-  tyControls.TreeView, tyControls.TyLabel, tyControls.URLEdit, tyControls.UpDown,
-  tyControls.ValueListEditor;
+  tyControls.PreviewBox, tyControls.Print.Dialogs, tyControls.ProgressBar, tyControls.PropertyGrid,
+  tyControls.RadioGroup, tyControls.Rating, tyControls.RelativePanel, tyControls.Ribbon,
+  tyControls.RibbonAppMenu, tyControls.RibbonBackstage, tyControls.RibbonGallery,
+  tyControls.RibbonQuickAccess, tyControls.RichEdit, tyControls.RichEdit.Ruler,
+  tyControls.ScrollBar, tyControls.ScrollBox, tyControls.ScrollContent, tyControls.ScrollPanel,
+  tyControls.Segmented, tyControls.ShadowLabel, tyControls.Shape, tyControls.ShellComboBox,
+  tyControls.ShellListView, tyControls.ShellTreeView, tyControls.SizeBox, tyControls.Sparkline,
+  tyControls.SpinEdit, tyControls.Splitter, tyControls.StarShape, tyControls.StatusBar,
+  tyControls.Steps, tyControls.TabSet, tyControls.TabSheet, tyControls.Tag, tyControls.Terminal,
+  tyControls.ToggleSwitch, tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel,
+  tyControls.ToolWindows, tyControls.TrackBar, tyControls.TrackEdit, tyControls.Transfer,
+  tyControls.TreeSelect, tyControls.TreeView, tyControls.TyLabel, tyControls.URLEdit,
+  tyControls.UpDown, tyControls.ValueListEditor;
 
 type
   TGenAboutDialog = class(TTyCustomAboutDialog)
@@ -7804,6 +7804,29 @@ type
     property OnEndDock;
   end;
 
+  TGenPageSetupDialog = class(TTyCustomPageSetupDialog)
+  published
+    property Version;
+    property Title;
+    property MarginLeft;
+    property MarginTop;
+    property MarginRight;
+    property MarginBottom;
+    property MinMarginLeft;
+    property MinMarginTop;
+    property MinMarginRight;
+    property MinMarginBottom;
+    property Options;
+    property PageWidth;
+    property PageHeight;
+    property Units;
+    property OnShow;
+    property OnClose;
+    property OnCanClose;
+    property OnHelpClicked;
+    property OnDrawPage;
+  end;
+
   TGenPagination = class(TTyCustomPagination)
   published
     property Version;
@@ -8095,6 +8118,35 @@ type
     property OnPaintPreview;
     property Align;
     property Anchors;
+  end;
+
+  TGenPrintDialog = class(TTyCustomPrintDialog)
+  published
+    property Version;
+    property Title;
+    property Collate;
+    property Copies;
+    property FromPage;
+    property MinPage;
+    property MaxPage;
+    property Options;
+    property PrintToFile;
+    property PrintRange;
+    property ToPage;
+    property FileName;
+    property OnShow;
+    property OnClose;
+    property OnCanClose;
+    property OnHelpClicked;
+  end;
+
+  TGenPrinterSetupDialog = class(TTyCustomPrinterSetupDialog)
+  published
+    property Version;
+    property Title;
+    property OnShow;
+    property OnClose;
+    property OnCanClose;
   end;
 
   TGenProgressBar = class(TTyCustomProgressBar)
@@ -12164,7 +12216,7 @@ type
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..193, 0..1] of TClass = (
+  CGenMimics: array[0..196, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -12291,12 +12343,15 @@ const
     (TGenOfficeComboBox, TTyOfficeComboBox),
     (TGenOfficeListBox, TTyOfficeListBox),
     (TGenPageControl, TTyPageControl),
+    (TGenPageSetupDialog, TTyPageSetupDialog),
     (TGenPagination, TTyPagination),
     (TGenPaintPanel, TTyPaintPanel),
     (TGenPanel, TTyPanel),
     (TGenPasswordDialog, TTyPasswordDialog),
     (TGenPopover, TTyPopover),
     (TGenPreviewBox, TTyPreviewBox),
+    (TGenPrintDialog, TTyPrintDialog),
+    (TGenPrinterSetupDialog, TTyPrinterSetupDialog),
     (TGenProgressBar, TTyProgressBar),
     (TGenProgressDialog, TTyProgressDialog),
     (TGenPropertyGrid, TTyPropertyGrid),

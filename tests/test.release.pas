@@ -398,6 +398,7 @@ begin
     CollectLpkFiles('tycontrols.lpk', named);
     CollectLpkFiles('tycontrols_dt.lpk', named);
     CollectLpkFiles('tycontrols_db.lpk', named);
+    CollectLpkFiles('tycontrols_print.lpk', named);
     AssertTrue('the .lpk files name some units', named.Count > 50);
     bad := '';
     for i := 0 to named.Count - 1 do
@@ -482,6 +483,7 @@ begin
     CheckDir('source', 'tycontrols.lpk', bad);
     CheckDir('designtime', 'tycontrols_dt.lpk', bad);
     CheckDir('source' + PathDelim + 'db', 'tycontrols_db.lpk', bad);
+    CheckDir('source' + PathDelim + 'print', 'tycontrols_print.lpk', bad);
     AssertEquals('units on disk that no package lists -- they compile via the '
       + 'search path and then go missing from the installed package:'
       + LineEnding + bad.Text, '', bad.Text);
@@ -510,6 +512,7 @@ begin
     CollectLpkFiles('tycontrols.lpk', todo);
     CollectLpkFiles('tycontrols_dt.lpk', todo);
     CollectLpkFiles('tycontrols_db.lpk', todo);
+    CollectLpkFiles('tycontrols_print.lpk', todo);
     bad := '';
     found := 0;
     while todo.Count > 0 do
@@ -1020,8 +1023,8 @@ begin
     end;
     AssertEquals('packages the OPM files do not name:' + bad, '', bad);
     { The design-time package's OPM dependencies are the .lpk's: OPM installs in that order. }
-    AssertTrue('the OPM template gives tycontrols_dt its tycontrols_db dependency',
-      Pos('"tycontrols, tycontrols_db, IDEIntf, SynEdit"', tmpl) > 0);
+    AssertTrue('the OPM template gives tycontrols_dt its tycontrols_db and tycontrols_print'
+      + ' dependencies', Pos('"tycontrols, tycontrols_db, tycontrols_print, IDEIntf, SynEdit"', tmpl) > 0);
   finally
     lpks.Free;
   end;

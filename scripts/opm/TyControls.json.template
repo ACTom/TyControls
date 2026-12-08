@@ -43,6 +43,19 @@
       "DependenciesAsString" : "tycontrols, FCL, LCL"
     },
     {
+      "Name" : "tycontrols_print.lpk",
+      "Description" : "TyControls print dialogs: print, printer setup and page setup dialogs styled by the same themes, working on the Printer of Lazarus's Printer4Lazarus. Requires the TyControls Run-Time Package.\r\n",
+      "Author" : "ACTom",
+      "License" : "Modified LGPL (see COPYING.modifiedLGPL.txt) — same as the Lazarus LCL",
+      "RelativeFilePath" : "",
+      "VersionAsString" : "@VERSION@",
+      "LazCompatibility" : "3.0.0, 3.2.0, 3.4.0, 3.6.0, 3.8.0, 4.0.0, 4.2.0, 4.4.0, 4.6.0, 4.8.0",
+      "FPCCompatibility" : "3.2.2, 3.2.4",
+      "SupportedWidgetSet" : "win32/win64, gtk2, qt5, qt6, cocoa",
+      "PackageType" : 2,
+      "DependenciesAsString" : "tycontrols, Printer4Lazarus, FCL, LCL"
+    },
+    {
       "Name" : "tycontrols_dt.lpk",
       "Description" : "TyControls Design-Time Support Package. Requires the TyControls Run-Time Package to function.\r\n",
       "Author" : "ACTom",
@@ -53,7 +66,7 @@
       "FPCCompatibility" : "3.2.2, 3.2.4",
       "SupportedWidgetSet" : "win32/win64, gtk2, qt5, qt6, cocoa",
       "PackageType" : 1,
-      "DependenciesAsString" : "tycontrols, tycontrols_db, IDEIntf, SynEdit"
+      "DependenciesAsString" : "tycontrols, tycontrols_db, tycontrols_print, IDEIntf, SynEdit"
     }
   ]
 }

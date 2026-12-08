@@ -964,6 +964,8 @@
     Width = 300
     TabOrder = 0
   end
+# TTyPageSetupDialog
+  end
 # TTyPagination
     Left = 0
     Height = 32
@@ -996,6 +998,10 @@
     Top = 0
     Width = 220
     TabOrder = 0
+  end
+# TTyPrintDialog
+  end
+# TTyPrinterSetupDialog
   end
 # TTyProgressBar
     Left = 0

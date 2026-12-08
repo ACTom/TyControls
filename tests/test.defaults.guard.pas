@@ -63,10 +63,11 @@ uses
   tyControls.Terminal, tyControls.ToggleSwitch, tyControls.ToolBar, tyControls.ToolBarEx,
   tyControls.ToolGroupPanel, tyControls.ToolWindows, tyControls.ToolWindows.Manager, tyControls.TrackBar,
   tyControls.TrackEdit, tyControls.Transfer, tyControls.TreeSelect, tyControls.TreeView,
-  tyControls.TyLabel, tyControls.LabeledEdit, tyControls.UpDown, tyControls.URLEdit, tyControls.ValueListEditor;
+  tyControls.TyLabel, tyControls.LabeledEdit, tyControls.UpDown, tyControls.URLEdit, tyControls.ValueListEditor,
+  tyControls.Print.Dialogs;
 
 const
-  Palette: array[0..267] of TComponentClass = (
+  Palette: array[0..270] of TComponentClass = (
     TTyAboutDialog, TTyAccordion, TTyActivityBar, TTyActivityIndicator,
     TTyAdvancedComboBox, TTyAdvancedListBox, TTyAlert, TTyAnalogClock,
     TTyArrow, TTyBadge, TTyBalloonHint, TTyBevel,
@@ -101,7 +102,8 @@ const
     TTyMenuEx, TTyMessage, TTyMeter, TTyMRUComboBox,
     TTyMultiTrackBar, TTyNotification, TTyNumericEdit, TTyOfficeComboBox,
     TTyOfficeListBox, TTyOpenDialog, TTyOpenPictureDialog, TTyOpenPreviewDialog,
-    TTyPageControl, TTyPagination, TTyPaintPanel, TTyPanel,
+    TTyPageControl, TTyPageSetupDialog, TTyPagination, TTyPaintPanel, TTyPanel,
+    TTyPrintDialog, TTyPrinterSetupDialog,
     TTyPasswordDialog, TTyPopover, TTyPopupMenu, TTyPreviewBox,
     TTyProgressBar, TTyProgressDialog, TTyPropertyGrid, TTyRadioButton,
     TTyRadioGroup, TTyRangeTrackBar, TTyRating, TTyRelativePanel,

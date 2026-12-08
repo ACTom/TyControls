@@ -144,7 +144,8 @@ end;
   Failing entries are reported by name so the fix is either "add it to the .pot" or "give it
   a non-empty English baseline", decided per string.
 
-  Both packages' string units: tycontrols' StrConsts and tycontrols_db's DB.StrConsts. }
+  Every package's string unit: tycontrols' StrConsts, tycontrols_db's DB.StrConsts and
+  tycontrols_print's Print.StrConsts. }
 procedure TI18NTest.TestEveryStrConstsResourcestringIsInThePot;
 var
   root: string;
@@ -234,6 +235,8 @@ begin
   CheckUnit('source' + PathDelim + 'tyControls.StrConsts.pas', 'tyControls.StrConsts');
   CheckUnit('source' + PathDelim + 'db' + PathDelim + 'tyControls.DB.StrConsts.pas',
     'tyControls.DB.StrConsts');
+  CheckUnit('source' + PathDelim + 'print' + PathDelim + 'tyControls.Print.StrConsts.pas',
+    'tyControls.Print.StrConsts');
 end;
 
 { End to end, against the catalogue that actually ships.
