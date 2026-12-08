@@ -307,6 +307,7 @@ uses
   test.corehooks,
   test.db.edits,
   test.db.numeric,
+  test.db.numberbox,
   test.db.choices,
   test.db.lists,
   test.db.image,

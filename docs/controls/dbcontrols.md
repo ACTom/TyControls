@@ -93,6 +93,8 @@ TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_db', 'tyControls.DB.StrC
 
 `TTyDBNumericEdit`、`TTyDBCurrencyEdit`、`TTyDBFloatSpinEdit`、`TTyDBSpinEdit` 按字段的类型用 `AsFloat`、`AsCurrency` 或 `AsInteger` 读写，**不经过文本**，所以系统小数点是逗号的环境里也不会读错。字段里的值超出 `MinValue`..`MaxValue` 时按范围显示；用户不动它就不写回，字段保持原值；用户一改，写回去的是范围内的值。
 
+它们也发布了数值框的 `AcceptExpressions`、`OnInvalidExpression`、`SmallStep`、`LargeStep`、`Wrap`、`DisplayFormat` 和 `EmptyAllowed`(小数微调框的小步长就是 `Increment`,不另设 `SmallStep`;整数微调框发布 `LargeStep` 和 `Wrap`),用法见 [TTyNumericEdit](numericedit.md)。步进和输入算式都和打字一样先问数据集：数据集或字段只读、不能进入编辑状态时什么也不做；能改时进入编辑状态，回车或离开时写回算出来的数。算式算不出来时写回原来的值。`EmptyAllowed` 在这几个控件上默认是 `True`:清空就是 NULL。`DisplayFormat` 只影响显示，换一种方式显示同一个值不算用户修改。
+
 ### 选择
 
 - **`TTyDBCheckBox`**：布尔字段走 `AsBoolean`。其他字段按 `ValueChecked` / `ValueUnchecked` 匹配字段文本：可以用 `;` 分隔多个词（如 `'Y;Yes'`），比较不分大小写，写回时用第一个词。默认值和 LCL 一样是 `BoolToStr(True)` / `BoolToStr(False)`，即 `'-1'` / `'0'`。程序设 `State` 或 `Checked` 也算编辑，马上写进记录，和 LCL 的 `TDBCheckBox` 相同。
