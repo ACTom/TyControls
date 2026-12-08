@@ -218,6 +218,7 @@ uses
   test.dialogs.msgdefault,
   test.dialogs.filebrowse,
   test.dialogs.textfile,
+  test.dialogs.taskdialog,
   test.previewbox,
   test.imageview,
   test.chart,

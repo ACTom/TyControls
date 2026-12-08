@@ -274,6 +274,9 @@ resourcestring
   // --- Task dialog (#440): the button that shows and hides ExpandedText ---
   rsTdShowDetails    = 'Show details';
   rsTdHideDetails    = 'Hide details';
+  // ...and the caption a new item of its Buttons / RadioButtons starts with (the designer)
+  rsTdButtonCaption      = 'Button%d';
+  rsTdRadioButtonCaption = 'RadioButton%d';
   // --- Preview box ---
   rsPvCannotPreview  = 'Cannot preview this file';
 

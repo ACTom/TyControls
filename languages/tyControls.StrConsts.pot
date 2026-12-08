@@ -1899,8 +1899,16 @@ msgstr ""
 msgid "Type key chain too deep (more than %d keys) at \"%s\""
 msgstr ""
 
+#: tycontrols.strconsts.rstdbuttoncaption
+msgid "Button%d"
+msgstr ""
+
 #: tycontrols.strconsts.rstdhidedetails
 msgid "Hide details"
+msgstr ""
+
+#: tycontrols.strconsts.rstdradiobuttoncaption
+msgid "RadioButton%d"
 msgstr ""
 
 #: tycontrols.strconsts.rstdshowdetails
