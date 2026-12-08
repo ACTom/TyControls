@@ -7,6 +7,93 @@ Linux and macOS.
 
 > 中文版见 [CHANGELOG.md](CHANGELOG.md)。
 
+## [3.0.5] — 2026-12-08
+
+A bug-fix release for 3.0. The grid's row grouping and tree column gain what other grids offer and lose a batch of bugs; the tool bar, the track bar, the dialogs and the About dialog improve; the package compiles with Lazarus 5.0.
+
+### Added
+
+- Grid grouping: a subtotal row at the end of each group (`GroupFooters`); a format for a column's total and subtotals (`AggregateFormat`, `OnGetGroupFooterText`); counting distinct and filled cells, and custom aggregates (`gagCountDistinct`, `gagCountFilled`, `gagCustom` with `OnAggregate`); a group caption that can carry the grouped column's caption and the subtotals (`GroupRowFormat`, `OnGetGroupText`), with "(blank)" for the group of empty values; grouping by something other than the cell's text (`OnGetGroupKey`). ([#274](https://github.com/ACTom/TyControls/issues/274), [#275](https://github.com/ACTom/TyControls/issues/275), [#276](https://github.com/ACTom/TyControls/issues/276), [#277](https://github.com/ACTom/TyControls/issues/277), [#278](https://github.com/ACTom/TyControls/issues/278))
+- Grid groups and tree nodes can be expanded and collapsed from code, also down to a level, with events before and after (`ExpandGroup`, `ExpandNode`, `ExpandGroupsToLevel`, `OnGroupExpanding`, `OnNodeExpanding` and more). ([#279](https://github.com/ACTom/TyControls/issues/279))
+- The grid's tree column can draw tree lines, and its expand mark can be a chevron or plus/minus (`--grid-tree-lines`, `--grid-tree-expander` and related tokens); Alt+Right, Alt+Left, the keypad's +, - and *, and a double-click expand and collapse nodes. ([#280](https://github.com/ACTom/TyControls/issues/280), [#281](https://github.com/ACTom/TyControls/issues/281))
+- The grid's `InvalidateCell`, `InvalidateRow`, `InvalidateCol` and `InvalidateRange` repaint only the cells they name. ([#255](https://github.com/ACTom/TyControls/issues/255), [#252](https://github.com/ACTom/TyControls/issues/252))
+- `TTyDrawGrid` has `OnDrawCell`, so the host can paint a cell. ([#266](https://github.com/ACTom/TyControls/issues/266))
+- `TyFullVersion`: a version number code can compare, like LCL's `lcl_fullversion`. ([#206](https://github.com/ACTom/TyControls/issues/206))
+- `--toolbar-icon-size`: one icon size for every button on a tool bar. ([#231](https://github.com/ACTom/TyControls/issues/231))
+- The length, thickness and corner radius of a `TTyTrackBar` thumb are tokens (`--track-thumb-length`, `--track-thumb-thickness`, `--track-thumb-radius`), so a thumb can be round or square. ([#237](https://github.com/ACTom/TyControls/issues/237))
+- `--scrollbox-bars`: a `TTyScrollBox` can leave out the scroll bar of one direction. ([#239](https://github.com/ACTom/TyControls/issues/239))
+- A tab's close button can show on the current tab only (`--tab-close-show`), and its colours, background, radius and size are tokens. ([#223](https://github.com/ACTom/TyControls/issues/223))
+- The file dialogs' folder tree and folder drop-down list the common folders (Desktop, Documents, Downloads ...). ([#245](https://github.com/ACTom/TyControls/issues/245))
+- List group panel: groups and items can be hidden and disabled (`Visible`, `Enabled`); an item can be a separator line (`Kind = lgikSeparator`, its colour and width set by `TyListGroupSeparator`); the panel has `BeginUpdate` and `EndUpdate`. ([#386](https://github.com/ACTom/TyControls/issues/386))
+- `TTyTreeView`, `TTyCascader` and `TTyValueListEditor` have `BeginUpdate` and `EndUpdate`. ([#387](https://github.com/ACTom/TyControls/issues/387))
+
+### Changed
+
+- Title bars: a right-click opens the window menu (Restore, Minimize, Maximize, Close), and so does Alt+Space; a bar with a `PopupMenu` of its own uses that. A bar can show an icon on its left (`ShowIcon`, `Icon`; off by default). ([#9](https://github.com/ACTom/TyControls/issues/9))
+- A title bar on a `TTyForm` that is not the form's `TitleBar` is a secondary caption: it drags the window and maximizes it on a double-click, and has no window buttons. A second title bar that was only decorative loses its buttons; to keep it as it was, set its `AutoSecondary` to False. ([#388](https://github.com/ACTom/TyControls/issues/388))
+- A focused page control draws its focus ring on the current tab, not around the whole page; the page frame is ringed only when no tab can show the focus. The page frame no longer overlaps the tab band, and its corners next to the tabs are square. ([#389](https://github.com/ACTom/TyControls/issues/389), [#324](https://github.com/ACTom/TyControls/issues/324))
+- The About dialog is one centred page: icon, name, developer, version, description, then the web addresses and the release notes, credits and license as grouped rows; a long text opens on a page of its own in the same window, with Back. New properties `AppIcon`, `Build`, `Developer`, `SupportURL`, `IssueURL`, `ReleaseNotes`, `Credits` and `LicenseText`; one left empty leaves no trace. The About box the designer opens from `Version` looks the same. ([#332](https://github.com/ACTom/TyControls/issues/332), [#333](https://github.com/ACTom/TyControls/issues/333), [#337](https://github.com/ACTom/TyControls/issues/337), [#377](https://github.com/ACTom/TyControls/issues/377), [#378](https://github.com/ACTom/TyControls/issues/378), [#379](https://github.com/ACTom/TyControls/issues/379))
+- Tool bars: an icon-only tool button with `AutoSize` no longer keeps the width of its hidden caption, so it gets narrower. `ButtonHeight` now also sizes the buttons and separators: on a bar whose `ButtonHeight` was set taller than its buttons, the buttons fill the row and icons with no size of their own grow with it. To make the buttons taller and keep the icons, set `--toolbar-icon-size`. ([#228](https://github.com/ACTom/TyControls/issues/228), [#230](https://github.com/ACTom/TyControls/issues/230))
+- An icon button whose caption is not drawn (for example on a tool bar with `ShowCaptions = False`) offers the caption as its hint when `Hint` is empty. ([#232](https://github.com/ACTom/TyControls/issues/232))
+- A dialog opens with the focus in its first field, and Tab reaches the buttons last. ([#243](https://github.com/ACTom/TyControls/issues/243))
+- The open dialog's Back, Forward and Up buttons are thin arrows, as heavy as the other marks in the dialog. ([#264](https://github.com/ACTom/TyControls/issues/264))
+- The folder tree, the folder drop-down and the folder picker name a drive `C:`, as the documentation does. ([#250](https://github.com/ACTom/TyControls/issues/250))
+- An image list's `GlyphColor` defaults to `TyGlyphColorDefault`: a list left at the old black default draws its icon-font glyphs in the row's text colour, so they are no longer black on dark themes. ([#210](https://github.com/ACTom/TyControls/issues/210))
+- Grid: the bottom fixed row is sized by its top edge, and dragging it up makes it taller; a column frozen on the right is sized by its inner edge, and dragging it outward makes it wider. ([#373](https://github.com/ACTom/TyControls/issues/373), [#374](https://github.com/ACTom/TyControls/issues/374))
+- On Windows, a `TTyForm` with `window-shadow: false` that was maximized and restored reads its window less the frame in `Width` and `Height`, as it already did after any resize. ([#375](https://github.com/ACTom/TyControls/issues/375))
+
+### Fixed
+
+- Lazarus 5.0: the package did not compile for macOS, and controls stopped following their parent's font as soon as they were created. ([#205](https://github.com/ACTom/TyControls/issues/205), [#207](https://github.com/ACTom/TyControls/issues/207))
+- Dragging a grid's scroll bar or a column edge ran out of memory. ([#252](https://github.com/ACTom/TyControls/issues/252))
+- Grid tree column: after rows were inserted, deleted or moved, the collapsed state stayed on the old row numbers; sorting scattered children away from their parents; filtering hid a parent and left its children on their own; in a cell partly out of view, the expand mark and lines were misplaced. ([#268](https://github.com/ACTom/TyControls/issues/268), [#269](https://github.com/ACTom/TyControls/issues/269), [#270](https://github.com/ACTom/TyControls/issues/270), [#287](https://github.com/ACTom/TyControls/issues/287))
+- Grid grouping: the group's caption was cut off where the first subtotal began; groups whose keys differed only in case or sat under an empty key were mixed up, and ungrouping left the old groups behind; a cursor moved onto a row inside a collapsed group or node left the row hidden; the footer band left out collapsed rows and counted group rows. ([#273](https://github.com/ACTom/TyControls/issues/273), [#289](https://github.com/ACTom/TyControls/issues/289), [#285](https://github.com/ACTom/TyControls/issues/285), [#288](https://github.com/ACTom/TyControls/issues/288))
+- Grid grouping: a paste across a group heading or footer lost lines; the JSON export ended with a stray comma when a group row was last on screen; group headings and footers among the fixed rows were not drawn. ([#364](https://github.com/ACTom/TyControls/issues/364), [#365](https://github.com/ACTom/TyControls/issues/365), [#366](https://github.com/ACTom/TyControls/issues/366))
+- A grid date column written as ISO 8601 did not sort as dates when the short date format does not use '-'. ([#367](https://github.com/ACTom/TyControls/issues/367))
+- `OnDrawCell` handed the host only the visible part of a cell, so what it drew was squeezed when the cell was partly out of view. ([#267](https://github.com/ACTom/TyControls/issues/267))
+- Column captions written in a form were not translated. ([#290](https://github.com/ACTom/TyControls/issues/290))
+- A press on a selected row of a list view or tree collapsed a multi-selection, so dragging it carried only one item. ([#253](https://github.com/ACTom/TyControls/issues/253))
+- A drag in one control (selecting text, a slider's thumb, a column edge) ended when an action update disabled another themed control. ([#265](https://github.com/ACTom/TyControls/issues/265))
+- Value list editor and property grid: a colour row with no value showed a black swatch. ([#220](https://github.com/ACTom/TyControls/issues/220))
+- Assigning another status bar's `Panels` to a `TTyStatusBar` raised. ([#221](https://github.com/ACTom/TyControls/issues/221))
+- Tool bars: with `List` off, captions were not drawn unless every button had a `GlyphSize`; with icons stacked over captions, a tool without a caption drew a much larger icon than its neighbours; on a `TTyToolBarEx` the last tools before the overflow chevron could sit under it. ([#229](https://github.com/ACTom/TyControls/issues/229), [#238](https://github.com/ACTom/TyControls/issues/238), [#233](https://github.com/ACTom/TyControls/issues/233))
+- `TTyTrackBar` drew its groove, thumb, ticks and value over the focus ring, and `padding` had no effect. ([#236](https://github.com/ACTom/TyControls/issues/236))
+- Editable combo box: the end of the item text showed a second time between the edit box and the drop arrow. ([#244](https://github.com/ACTom/TyControls/issues/244))
+- Editable combo boxes (font, font size, image, colour ...) and `TTyComboEdit` left a whole padding before the drop arrow, so a narrow field showed none of its text. ([#369](https://github.com/ACTom/TyControls/issues/369))
+- A scrolled edit drew a sliver of its text over the left padding and border. ([#338](https://github.com/ACTom/TyControls/issues/338))
+- At modern density, dialog labels, the view box and number boxes were narrower than what they show, and cut it off. ([#248](https://github.com/ACTom/TyControls/issues/248))
+- The file list's column headers and type names, and the filter descriptions of the file dialogs and the filter combo box, were not translated. ([#249](https://github.com/ACTom/TyControls/issues/249), [#340](https://github.com/ACTom/TyControls/issues/340))
+- At the root of a drive the folder drop-down listed the drive twice. ([#247](https://github.com/ACTom/TyControls/issues/247))
+- The folder picker's expand arrow ignored hidden folders: a folder holding only hidden folders had no arrow. ([#341](https://github.com/ACTom/TyControls/issues/341))
+- Word wrap could start a line with a closing CJK punctuation mark (memo, label, HTML label); a word wider than a label's line was cut off instead of broken. ([#339](https://github.com/ACTom/TyControls/issues/339), [#376](https://github.com/ACTom/TyControls/issues/376))
+- A button at its preferred width cut its caption at 125 % and 175 %. ([#331](https://github.com/ACTom/TyControls/issues/331))
+- The classic skin drew the tree view's lines and +/- boxes transparent. ([#362](https://github.com/ACTom/TyControls/issues/362))
+- Plain LCL controls on a themed container were painted `clBtnFace` grey; at run time a themed container's `Color` is now its themed background. ([#209](https://github.com/ACTom/TyControls/issues/209))
+- The control that opens a `TTyPopover` could not close it. ([#213](https://github.com/ACTom/TyControls/issues/213))
+- `TTyPopover`: closing it showed the content on its form for a moment at the popup's coordinates, and the form jumped; closing it after the content's original parent was freed crashed. The page a minimized ribbon flies out had both problems too. ([#380](https://github.com/ACTom/TyControls/issues/380), [#381](https://github.com/ACTom/TyControls/issues/381))
+- With two or more ribbon groups overflowing, the More fly-out showed only the last one. ([#382](https://github.com/ACTom/TyControls/issues/382))
+- Steps: a finished step's check and a failed step's cross filled the whole marker. ([#371](https://github.com/ACTom/TyControls/issues/371))
+- A segmented control a few pixels shorter than it wants (a fixed `Height` under the Modern density) cut off the bottom of its labels. ([#384](https://github.com/ACTom/TyControls/issues/384))
+- Grids, list views and tree views that fill their width with columns showed a stray scroll bar at 125 % and 150 %, and a grid could loop its layout ("InvalidatePreferredSize loop detected"). ([#372](https://github.com/ACTom/TyControls/issues/372))
+- Grid: the dividers of the rows covered by the bottom fixed band could be grabbed. ([#373](https://github.com/ACTom/TyControls/issues/373))
+- After an image list moved to another owner, freeing a tab control, page control, ribbon or tree view that used it left the list calling into the freed control, which hung or crashed. ([#318](https://github.com/ACTom/TyControls/issues/318))
+- `TTySizeBox` resized a form that cannot be resized (`Resizable = False`, maximized, a fixed border). ([#315](https://github.com/ACTom/TyControls/issues/315))
+- A title bar moved to another form still closed the form it came from. ([#328](https://github.com/ACTom/TyControls/issues/328))
+- Windows: a `TTyForm` with `window-shadow: false` maximized from code reached under the taskbar; a maximized form with a maximum size got a client larger than its window; a form with `window-shadow: false` came back 14 px larger after a maximize and restore; a form shown maximized restored to the wrong size; a maximized window hung off the right and bottom of the work area, over a neighbouring monitor. ([#326](https://github.com/ACTom/TyControls/issues/326), [#327](https://github.com/ACTom/TyControls/issues/327), [#375](https://github.com/ACTom/TyControls/issues/375))
+- A list group panel's own `StyleOverride` could not set `--listgroup-item-indent` or `--listgroup-item-inset`. ([#386](https://github.com/ACTom/TyControls/issues/386))
+- macOS: later changes to a `TTyMenuBar`'s menu did not reach the system menu bar; a `TTyPopover`'s corners and the strip beside its arrow were painted, not transparent. ([#391](https://github.com/ACTom/TyControls/issues/391), [#392](https://github.com/ACTom/TyControls/issues/392))
+- When the focus moved straight between the tabs and a control on the page, a tab strip's focus ring stayed where it was. ([#393](https://github.com/ACTom/TyControls/issues/393))
+
+### Performance
+
+- Adding icons to an image list in a loop no longer repaints the whole list on every add. ([#202](https://github.com/ACTom/TyControls/issues/202))
+- Grid scrolling and repaints are as fast as before 3.0.4 (3.0.4 cost about 5 ms more a frame). ([#203](https://github.com/ACTom/TyControls/issues/203))
+- Trees and grids no longer look up the theme again for every expander, check mark and sort mark. ([#204](https://github.com/ACTom/TyControls/issues/204))
+- A control's own `StyleOverride` is no longer parsed again on every token read; a grid parsed it over a hundred times per paint. ([#224](https://github.com/ACTom/TyControls/issues/224), [#225](https://github.com/ACTom/TyControls/issues/225))
+- Working out which rows a grid's tree column has collapsed no longer grows with the square of the row count, and group subtotals are no longer computed on every paint. ([#271](https://github.com/ACTom/TyControls/issues/271), [#272](https://github.com/ACTom/TyControls/issues/272))
+- Moving the mouse over a grid repaints only what the hover changes, not the whole grid. ([#390](https://github.com/ACTom/TyControls/issues/390))
+- List views, tree views, check lists, the extended combo box, the transfer and the cascader apply the changes made inside `BeginUpdate` once, at `EndUpdate`. ([#387](https://github.com/ACTom/TyControls/issues/387))
+
 ## [3.0.4] — 2026-11-04
 
 A bug-fix release for 3.0. Every control's properties and events were checked: settings that did nothing, crashes and lost data are fixed. Borders and text are sharper, and every part of the table can be themed.
