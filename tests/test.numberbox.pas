@@ -476,10 +476,13 @@ begin
     c.Value := -1234.5;
     AssertEquals('the negative section', '(1,234.50)', c.Text);
     AssertEquals('Value is the number shown, not the digits of its text', -1234.5, c.Value, 1e-9);
+    c.OnChange := @CountChange;
     c.DoEnterNow;
     AssertEquals('focused: the plain number', '-1234.50', c.Text);
     c.DoExitNow;
     AssertEquals('back', '(1,234.50)', c.Text);
+    AssertEquals('the same number shown two ways is no change, though the text reads 1234.50',
+      0, FChanges);
     c.DisplayFormat := '0.000E+00';
     AssertEquals('a value that reads back as no number keeps its value', -1234.5, c.Value, 1e-9);
   finally
