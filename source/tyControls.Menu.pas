@@ -89,9 +89,13 @@ type
   private
     FBreak: TTyMenuBreak;
     FAutoHotkeys: TTyMenuItemAutoFlag;
+    function GetVersion: string;
   public
     constructor Create(TheOwner: TComponent); override;
   published
+    { Read-only library version (TyVersion), as every registered component of the library
+      reports it; the design-time editor opens the About dialog. Not streamed (no setter). }
+    property Version: string read GetVersion;
     { VCL's TMenuItem.Break: mbBreak starts a new column of the drop-down at this item,
       mbBarBreak the same with a vertical line between the columns. Each column is as wide as
       its own items; Up and Down go through the items in order, Left and Right move between the
@@ -905,6 +909,11 @@ begin
   inherited Create(TheOwner);
   FBreak := mbNone;
   FAutoHotkeys := maParent;
+end;
+
+function TTyMenuItem.GetVersion: string;
+begin
+  Result := TyVersion;
 end;
 
 { ---- #451: automatic access keys ------------------------------------------- }
