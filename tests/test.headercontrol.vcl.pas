@@ -1789,6 +1789,7 @@ end;
 procedure THeaderCaptureTest.ALostCaptureEndsTheResize;
 var
   trackEnds, resizes, lastW: Integer;
+  probe: TProbe;
 begin
   FForm.HandleNeeded;
   FHdr.HandleNeeded;
@@ -1808,6 +1809,16 @@ begin
   AssertEquals('at the width it had', 120, lastW);
   FHdr.Hover(160, 12);   // back over the strip, no button held
   AssertEquals('a hover does not resize any more', 120, FHdr.SectionWidth[0]);
+  probe := TProbe.Create;
+  try
+    FHdr.OnSectionClick := @probe.Click;
+    FHdr.Down(170, 12);
+    FHdr.Up(170, 12);
+    AssertEquals('the next click is a click, not the end of the old resize', 1, probe.Clicks);
+    AssertEquals('on the section under it', 1, probe.LastClick);
+  finally
+    probe.Free;
+  end;
 end;
 
 procedure THeaderCaptureTest.ARealReleaseStillDrops;
