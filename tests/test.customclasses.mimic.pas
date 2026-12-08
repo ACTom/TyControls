@@ -39,27 +39,27 @@ uses
   tyControls.FormSurface, tyControls.Gauge, tyControls.GearActivityIndicator, tyControls.GearDial,
   tyControls.GlowLabel, tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid,
   tyControls.GridPanel, tyControls.GroupBox, tyControls.HSColorPicker, tyControls.HeaderControl,
-  tyControls.Hint, tyControls.HtmlLabel, tyControls.IconFont, tyControls.Icons.Lucide,
-  tyControls.Image, tyControls.ImageCollection, tyControls.ImageView, tyControls.LColorPicker,
-  tyControls.LabeledEdit, tyControls.LevelMeter, tyControls.LinkLabel, tyControls.ListBox,
-  tyControls.ListGroupPanel, tyControls.ListView, tyControls.MRUComboBox, tyControls.MaskEdit,
-  tyControls.Memo, tyControls.Menu, tyControls.Meter, tyControls.MultiTrackBar,
-  tyControls.NativeStyler, tyControls.Notification, tyControls.NumericEdit,
-  tyControls.OfficeComboBox, tyControls.OfficeListBox, tyControls.PageControl,
-  tyControls.Pagination, tyControls.PaintPanel, tyControls.Panel, tyControls.Popover,
-  tyControls.PreviewBox, tyControls.ProgressBar, tyControls.PropertyGrid, tyControls.RadioGroup,
-  tyControls.Rating, tyControls.RelativePanel, tyControls.Ribbon, tyControls.RibbonAppMenu,
-  tyControls.RibbonBackstage, tyControls.RibbonGallery, tyControls.RibbonQuickAccess,
-  tyControls.RichEdit, tyControls.RichEdit.Ruler, tyControls.ScrollBar, tyControls.ScrollBox,
-  tyControls.ScrollContent, tyControls.ScrollPanel, tyControls.Segmented, tyControls.ShadowLabel,
-  tyControls.Shape, tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView,
-  tyControls.SizeBox, tyControls.Sparkline, tyControls.SpinEdit, tyControls.Splitter,
-  tyControls.StarShape, tyControls.StatusBar, tyControls.Steps, tyControls.TabSet,
-  tyControls.TabSheet, tyControls.Tag, tyControls.Terminal, tyControls.ToggleSwitch,
-  tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel, tyControls.ToolWindows,
-  tyControls.TrackBar, tyControls.TrackEdit, tyControls.Transfer, tyControls.TreeSelect,
-  tyControls.TreeView, tyControls.TyLabel, tyControls.URLEdit, tyControls.UpDown,
-  tyControls.ValueListEditor;
+  tyControls.Hint, tyControls.HotKey, tyControls.HtmlLabel, tyControls.IconFont,
+  tyControls.Icons.Lucide, tyControls.Image, tyControls.ImageCollection, tyControls.ImageView,
+  tyControls.LColorPicker, tyControls.LabeledEdit, tyControls.LevelMeter, tyControls.LinkLabel,
+  tyControls.ListBox, tyControls.ListGroupPanel, tyControls.ListView, tyControls.MRUComboBox,
+  tyControls.MaskEdit, tyControls.Memo, tyControls.Menu, tyControls.Meter,
+  tyControls.MultiTrackBar, tyControls.NativeStyler, tyControls.Notification,
+  tyControls.NumericEdit, tyControls.OfficeComboBox, tyControls.OfficeListBox,
+  tyControls.PageControl, tyControls.Pagination, tyControls.PaintPanel, tyControls.Panel,
+  tyControls.Popover, tyControls.PreviewBox, tyControls.ProgressBar, tyControls.PropertyGrid,
+  tyControls.RadioGroup, tyControls.Rating, tyControls.RelativePanel, tyControls.Ribbon,
+  tyControls.RibbonAppMenu, tyControls.RibbonBackstage, tyControls.RibbonGallery,
+  tyControls.RibbonQuickAccess, tyControls.RichEdit, tyControls.RichEdit.Ruler,
+  tyControls.ScrollBar, tyControls.ScrollBox, tyControls.ScrollContent, tyControls.ScrollPanel,
+  tyControls.SearchBox, tyControls.Segmented, tyControls.ShadowLabel, tyControls.Shape,
+  tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView, tyControls.SizeBox,
+  tyControls.Sparkline, tyControls.SpinEdit, tyControls.Splitter, tyControls.StarShape,
+  tyControls.StatusBar, tyControls.Steps, tyControls.TabSet, tyControls.TabSheet, tyControls.Tag,
+  tyControls.Terminal, tyControls.ToggleSwitch, tyControls.ToolBar, tyControls.ToolBarEx,
+  tyControls.ToolGroupPanel, tyControls.ToolWindows, tyControls.TrackBar, tyControls.TrackEdit,
+  tyControls.Transfer, tyControls.TreeSelect, tyControls.TreeView, tyControls.TyLabel,
+  tyControls.URLEdit, tyControls.UpDown, tyControls.ValueListEditor;
 
 type
   TGenAboutDialog = class(TTyCustomAboutDialog)
@@ -2581,6 +2581,13 @@ type
     property MaxValue;
     property CurrencySymbol;
     property SymbolBefore;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property SmallStep;
+    property Wrap;
+    property OnInvalidExpression;
   end;
 
   TGenDBCalendar = class(TTyCustomDBCalendar)
@@ -4748,14 +4755,17 @@ type
     property ButtonOnlyWhenFocused;
     property ButtonWidth;
     property DirectInput;
+    property DropDownMenu;
     property Flat;
     property FocusOnButtonClick;
     property Images;
     property ImageName;
     property ImageIndex;
     property Layout;
+    property SecondButton;
     property Spacing;
     property OnButtonClick;
+    property OnSecondButtonClick;
   end;
 
   TGenEmpty = class(TTyCustomEmpty)
@@ -5153,6 +5163,12 @@ type
     property MaxValue;
     property Increment;
     property EditorEnabled;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property Wrap;
+    property OnInvalidExpression;
   end;
 
   TGenFontComboBox = class(TTyCustomFontComboBox)
@@ -6226,6 +6242,64 @@ type
     property Version;
     property Active;
     property Controller;
+  end;
+
+  TGenHotKey = class(TTyCustomHotKey)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property AutoSize;
+    property BorderWidth;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property Action;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnEnter;
+    property OnExit;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property ReadOnly;
+    property Alignment;
+    property Align;
+    property Anchors;
+    property HotKey;
+    property InvalidKeys;
+    property Modifiers;
+    property OnChange;
   end;
 
   TGenHtmlLabel = class(TTyCustomHtmlLabel)
@@ -7580,6 +7654,13 @@ type
     property UseThousands;
     property MinValue;
     property MaxValue;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property SmallStep;
+    property Wrap;
+    property OnInvalidExpression;
   end;
 
   TGenOfficeComboBox = class(TTyCustomOfficeComboBox)
@@ -9449,6 +9530,83 @@ type
     property MaxSpeed;
   end;
 
+  TGenSearchBox = class(TTyCustomSearchBox)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property AutoSize;
+    property BorderWidth;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property Action;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property OnEditingDone;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Text;
+    property ReadOnly;
+    property MaxLength;
+    property HideSelection;
+    property AutoSelect;
+    property TextHint;
+    property Alignment;
+    property CharCase;
+    property Align;
+    property Anchors;
+    property OnChange;
+    property ButtonCursor;
+    property ButtonHint;
+    property ButtonWidth;
+    property Flat;
+    property Images;
+    property ImageName;
+    property ImageIndex;
+    property Layout;
+    property Spacing;
+    property SearchDelay;
+    property SearchIndicator;
+    property ShowClearButton;
+    property OnInvokeSearch;
+  end;
+
   TGenSegmented = class(TTyCustomSegmented)
   published
     property Version;
@@ -10151,6 +10309,8 @@ type
     property MaxLength;
     property ValueEmpty;
     property TextHint;
+    property LargeStep;
+    property Wrap;
     property OnChange;
     property OnValueChange;
     property Align;
@@ -12063,6 +12223,11 @@ type
     property AlignButton;
     property ArrowKeys;
     property Thousands;
+    property Images;
+    property UpImageName;
+    property UpImageIndex;
+    property DownImageName;
+    property DownImageIndex;
     property OnChange;
     property OnArrowClick;
     property OnChanging;
@@ -12164,7 +12329,7 @@ type
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..193, 0..1] of TClass = (
+  CGenMimics: array[0..195, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -12260,6 +12425,7 @@ const
     (TGenHSColorPicker, TTyHSColorPicker),
     (TGenHeaderControl, TTyHeaderControl),
     (TGenHint, TTyHint),
+    (TGenHotKey, TTyHotKey),
     (TGenHtmlLabel, TTyHtmlLabel),
     (TGenIconBrowserDialog, TTyIconBrowserDialog),
     (TGenIconFont, TTyIconFont),
@@ -12318,6 +12484,7 @@ const
     (TGenScrollBox, TTyScrollBox),
     (TGenScrollContent, TTyScrollContent),
     (TGenScrollPanel, TTyScrollPanel),
+    (TGenSearchBox, TTySearchBox),
     (TGenSegmented, TTySegmented),
     (TGenSelectValueDialog, TTySelectValueDialog),
     (TGenShadowLabel, TTyShadowLabel),

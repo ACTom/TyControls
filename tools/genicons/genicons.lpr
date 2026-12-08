@@ -98,6 +98,23 @@ begin
 end;
 { TTyComboEdit: an edit box with an accent caret + a drop chevron on the right }
 procedure GComboEdit(b: TBGRABitmap); begin RRect(b,3,7,21,17,2,Ink); Line(b,6,9.5,6,14.5,Acc,1.6); PolyL(b,[PointF(14,10.8),PointF(16.5,13.4),PointF(19,10.8)],Ink,1.4); end;
+{ TTySearchBox: an edit box with an accent caret + a magnifier on the right }
+procedure GSearchBox(b: TBGRABitmap);
+begin
+  RRect(b,3,7,21,17,2,Ink);
+  Line(b,6,9.5,6,14.5,Acc,1.6);
+  Circ(b,15.4,11.4,2.4,Ink,1.3);
+  Line(b,17.2,13.2,19.2,15.2,Ink,1.4);
+end;
+{ TTyHotKey: an edit box holding two key caps joined by a plus, the second in the accent }
+procedure GHotKey(b: TBGRABitmap);
+begin
+  RRect(b,3,7,21,17,2,Ink);
+  RRect(b,5.5,9.5,10.5,14.5,1,Ink,1.1);
+  Line(b,11.8,12,14.2,12,Faint,1.1);
+  Line(b,13,10.8,13,13.2,Faint,1.1);
+  RRect(b,15.5,9.5,18.5,14.5,1,Acc,1.1);
+end;
 { TTyTrackEdit: an edit box with a mini slider (faint track + accent thumb) }
 procedure GTrackEdit(b: TBGRABitmap); begin RRect(b,3,7,21,17,2,Ink); Line(b,6,12,18,12,Faint,1.4); FillCirc(b,13,12,2,Acc); end;
 { TTyColorBox: a combo box with an accent colour swatch + a drop chevron }
@@ -1095,7 +1112,7 @@ begin
 end;
 
 const
-  Glyphs: array[0..203] of TGlyph = (
+  Glyphs: array[0..205] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1108,6 +1125,8 @@ const
     (Name:'TTyFileNameEdit';    Draw:@GFileNameEdit),
     (Name:'TTyDirectoryEdit';   Draw:@GDirectoryEdit),
     (Name:'TTyComboEdit';       Draw:@GComboEdit),
+    (Name:'TTySearchBox';       Draw:@GSearchBox),
+    (Name:'TTyHotKey';          Draw:@GHotKey),
     (Name:'TTyTrackEdit';       Draw:@GTrackEdit),
     (Name:'TTyColorBox';        Draw:@GColorBox),
     (Name:'TTyColorComboBox';   Draw:@GColorComboBox),
