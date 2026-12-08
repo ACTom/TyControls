@@ -95,8 +95,18 @@ unit tyControls.CoolBar;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType,
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, ImgList, Menus,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.ControlBar;
+
+const
+  { #478: a band's icon and the gap after it, logical px. }
+  TyCoolBarIconSizeVar = '--coolbar-icon-size';
+  TyCoolBarIconSizeDef = 16;
+  TyCoolBarIconGapVar  = '--coolbar-icon-gap';
+  TyCoolBarIconGapDef  = 4;
+  { #478: the chevron's width (height, vertically), logical px. }
+  TyCoolBarChevronVar  = '--coolbar-chevron-size';
+  TyCoolBarChevronDef  = 14;
 
 type
   { One band's per-child metadata, keyed by the child control (position-independent). }
@@ -110,6 +120,12 @@ type
   TTyCoolExtents = array of Integer;
 
   TTyCustomCoolBar = class;
+  TTyCoolBand = class;
+
+  { #478: a band's chevron was clicked. Set AHandled to show something of your own; left False,
+    a band holding a tool bar lists its hidden buttons. }
+  TTyCoolBandChevronEvent = procedure(Sender: TObject; ABand: TTyCoolBand;
+    var AHandled: Boolean) of object;
 
   { One band. A COLLECTION ITEM rather than the record this used to be, because band metadata
     that only exists at run time cannot be designed: a form could host the controls but not say
@@ -128,6 +144,18 @@ type
     FAutoMaxWidth: Boolean;
     FVisible: Boolean;
     FSpacer: TControl;   // #128: lays the band out while it has no Control; see LaidOutControl
+    { #478: the band's icon from the bar's Images -- the name is the state, the index a view
+      of it (TTyTabSheet's arrangement: the list is the owner's, not the item's). }
+    FImageIndex: Integer;
+    FImageName: string;
+    FImageIndexPending: Boolean;
+    FShowChevron: Boolean;
+    function GetImageIndex: Integer;
+    procedure SetImageIndex(AValue: Integer);
+    procedure SetImageName(const AValue: string);
+    function ImageIndexIsStored: Boolean;
+    procedure SetShowChevron(AValue: Boolean);
+    function OwnerBar: TTyCustomCoolBar;
     procedure FitSpacer;
     procedure RetireSpacer;
     procedure SetControl(AValue: TControl);
@@ -147,6 +175,11 @@ type
     constructor Create(ACollection: TCollection); override;
     destructor Destroy; override;
     procedure Assign(ASource: TPersistent); override;
+    { #478: turn an ImageIndex written before the bar had a list into the name at that place.
+      The bar calls it when its Images arrives or changes. }
+    procedure ResolveImageIndex;
+    { #478: the item of the bar's Images this band draws, or -1. }
+    function DrawnImageIndex: Integer;
   published
     { The control this band wraps. A band with no control still occupies its place -- that is
       how a caption-only separator band is expressed: it is laid out as its gripper, its caption
@@ -186,6 +219,17 @@ type
       Default OFF, so no existing form changes behaviour. }
     property AutoMaxWidth: Boolean read FAutoMaxWidth write SetAutoMaxWidth default False;
     property Visible: Boolean read FVisible write SetVisible default True;
+    { #478: the band's icon, drawn from the bar's Images between the gripper and the caption
+      (VCL's TCoolBand.ImageIndex), and shown whether or not ShowText is on. --coolbar-icon-size,
+      --coolbar-icon-gap. }
+    property ImageName: string read FImageName write SetImageName;
+    property ImageIndex: Integer read GetImageIndex write SetImageIndex
+      stored ImageIndexIsStored default -1;
+    { #478: when the band's content does not fit it, a chevron at the band's trailing end lists
+      what is cut off -- the Windows rebar's RBBS_USECHEVRON. For a tool bar the hidden buttons
+      come up as a menu; for anything else the bar's OnChevronClick says what happens. Off by
+      default, as in the rebar: no existing band changes. }
+    property ShowChevron: Boolean read FShowChevron write SetShowChevron default False;
   end;
 
   { The designable band list. Editing it in the Object Inspector re-lays the bar and fires the
@@ -224,6 +268,23 @@ type
                                        // gesture is a MOVE (see TyCoolBandSeamOwner).
     FDragStartX: Integer;             // mouse X (device px) at grab
     FDragStartW: Integer;             // the SEAM OWNER's logical width at grab
+    { #478 }
+    FImages: TCustomImageList;
+    FImagesLink: TChangeLink;
+    FFixedOrder: Boolean;
+    FOnChevronClick: TTyCoolBandChevronEvent;
+    FChevrons: array of TControl;     // one per band that shows one; Tag = 0, keyed below
+    FChevronFor: array of TControl;   // the band control each chevron belongs to
+    FChevronMenu: TPopupMenu;         // built on demand, rebuilt for every click
+    FMenuTargets: array of TControl;  // the hidden buttons the menu's items stand for
+    FInChevrons: Boolean;
+    procedure SetImages(AValue: TCustomImageList);
+    procedure ImagesListChanged(Sender: TObject);
+    procedure ImagesChanged;
+    procedure ChevronClicked(Sender: TObject);
+    procedure ChevronMenuItemClick(Sender: TObject);
+    { Show, place or take away each band's chevron, after the bands are laid out. }
+    procedure UpdateChevrons;
     { Along the row's run, between the band model (LOGICAL px: Width, MinWidth, MaxWidth,
       DefaultBandMinWidth) and the hosted controls and the packer (device px). Every crossing
       goes through one of these two. }
@@ -317,9 +378,39 @@ type
       ABandCount, ABandHeight, AGripperW, ASpacing: Integer); override;
     { The device-px width of the gripper strip at this control's PPI. }
     function GripperWidthPx: Integer;
+    { #478: a chevron is the bar's own chrome, not a band. }
+    function IsBand(AControl: TControl): Boolean; override;
+    function IsChevron(AControl: TControl): Boolean;
+    { #477: a cool bar's grips have a drag of their own (MouseDown/Move below), not the
+      control bar's. }
+    function BandGripAt(X, Y: Integer): TControl; override;
+    procedure AlignControls(AControl: TControl; var ARect: TRect); override;
+    { #478: what a band reserves between its gripper and its child: its icon (and the gap after
+      it), then its caption when ShowText is on. }
+    function BandLeadExtra(ABand: TTyCoolBand; const AStyle: TTyStyleSet): Integer;
+    { #478: a band's icon side, device px; 0 without Images. }
+    function BandIconPx: Integer;
+    { #478: the chevron's thickness along the run, device px. }
+    function ChevronPx: Integer;
+    { #478: a chevron was clicked: OnChevronClick, then -- unhandled, on a tool bar -- the menu
+      of its hidden buttons under the chevron. }
+    procedure DoChevronClick(ABand: TTyCoolBand); virtual;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    { #478: whether ABand's content does not fit it: a control in it (a tool button) lies
+      partly or wholly outside the band's child, or -- for a control with no children -- the
+      control asks for more room along the run than it has. }
+    function BandOverflows(ABand: TTyCoolBand): Boolean;
+    { #478: the visible controls inside ABand's child that are not wholly in view -- with the
+      chevron there, the strip it covers counts as out of view. In the child's order. }
+    function BandHiddenControls(ABand: TTyCoolBand): TTyCoolBandCtls;
+    { #478: ABand's chevron while it shows one, else nil. }
+    function ChevronOf(ABand: TTyCoolBand): TControl;
+    { #478: the menu a chevron drops for a band holding a tool bar: one item per hidden button
+      (caption, icon, enabled), a separator for a hidden separator; choosing one clicks the
+      button. nil when there is nothing to list. Owned by the bar and rebuilt on every call. }
+    function BuildChevronMenu(ABand: TTyCoolBand): TPopupMenu;
     { Assign / query a band's fixed-or-min width (logical px). Setting it re-lays the
       bands (via the inherited container relayout). AWidth <= 0 clears it (auto). The
       value is keyed by the child, so it survives reorders and other bands' removal. }
@@ -368,6 +459,12 @@ type
     property Bands: TTyCoolBands read FBandList write SetBands;
     { #108: the value the constructor sets, so the designer can store the other ones. }
     property GripperWidth default 10;
+    { #478: the list the bands' icons (TTyCoolBand.ImageIndex / ImageName) come from. }
+    property Images: TCustomImageList read FImages write SetImages;
+    { #478, the LCL's TCoolBar.FixedOrder: a gripper drag never moves a band -- no reorder, no
+      new row, no rejoin. It still resizes. }
+    property FixedOrder: Boolean read FFixedOrder write FFixedOrder default False;
+    property OnChevronClick: TTyCoolBandChevronEvent read FOnChevronClick write FOnChevronClick;
   end;
 
   { TTyCoolBar publishes TTyCustomCoolBar's properties; everything lives in TTyCustomCoolBar. }
@@ -448,6 +545,9 @@ type
     property Vertical;
     property OnChange;
     property Bands;
+    property Images;
+    property FixedOrder;
+    property OnChevronClick;
   end;
 
 { ------------------------------------------------------------------------------
@@ -607,6 +707,28 @@ function TyCoolRowMakeRoom(const AExtents, AMins, ALeads: array of Integer;
   out ANewExtents: TTyCoolExtents): Boolean;
 
 implementation
+
+uses
+  Forms,   // GetShortHint
+  tyControls.ImageDraw, tyControls.GlyphButtons, tyControls.ToolBar, tyControls.Menu,
+  tyControls.StrConsts;
+
+type
+  { #478: the protected Click of a hidden tool button, for the chevron menu. }
+  TClickAccess = class(TControl);
+
+  { #478: a band's chevron. A glyph button sized by the bar, not by its content: the button's
+    own size floor would widen it past --coolbar-chevron-size. }
+  TTyCoolBandChevron = class(TTyGlyphButton)
+  protected
+    procedure DoUpdateSizeConstraints; override;
+  end;
+
+procedure TTyCoolBandChevron.DoUpdateSizeConstraints;
+begin
+  Constraints.MinWidth := 0;
+  Constraints.MinHeight := 0;
+end;
 
 // -----------------------------------------------------------------------------
 // Pure functions
@@ -911,7 +1033,88 @@ begin
   { Before inherited: joining the collection reports to the bar, which gives a new band its
     placeholder right then -- and makes it as visible as the band is. }
   FVisible := True;
+  FImageIndex := -1;
   inherited Create(ACollection);
+end;
+
+function TTyCoolBand.OwnerBar: TTyCustomCoolBar;
+begin
+  if Collection is TTyCoolBands then Result := TTyCoolBands(Collection).OwnerBar
+  else Result := nil;
+end;
+
+function TTyCoolBand.GetImageIndex: Integer;
+var
+  bar: TTyCustomCoolBar;
+  n: Integer;
+begin
+  { A view of the name wherever the bar's list resolves it; else the index last written. }
+  if FImageName <> '' then
+  begin
+    bar := OwnerBar;
+    if bar <> nil then
+    begin
+      n := TyImageIndexOfName(bar.Images, FImageName);
+      if n >= 0 then Exit(n);
+    end;
+  end;
+  Result := FImageIndex;
+end;
+
+procedure TTyCoolBand.SetImageIndex(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  FImageIndex := AValue;
+  { Marked first: the request stands whether or not the bar has a list yet. }
+  FImageIndexPending := True;
+  ResolveImageIndex;
+  Changed(False);
+end;
+
+procedure TTyCoolBand.SetImageName(const AValue: string);
+begin
+  if FImageName = AValue then Exit;
+  FImageName := AValue;
+  FImageIndexPending := False;   // a later name wins over an earlier index
+  Changed(False);
+end;
+
+procedure TTyCoolBand.ResolveImageIndex;
+var
+  bar: TTyCustomCoolBar;
+begin
+  if not FImageIndexPending then Exit;
+  bar := OwnerBar;
+  if (bar = nil) or (bar.Images = nil) then Exit;   // no list yet: a later one retries
+  FImageIndexPending := False;
+  if FImageIndex < 0 then
+    FImageName := ''
+  else
+    FImageName := TyImageNameOfIndex(bar.Images, FImageIndex);   // '' for a list without names
+end;
+
+function TTyCoolBand.ImageIndexIsStored: Boolean;
+begin
+  { The name is the durable state; the index goes into the form only where no name holds it. }
+  Result := (FImageName = '') and (FImageIndex >= 0);
+end;
+
+function TTyCoolBand.DrawnImageIndex: Integer;
+var
+  bar: TTyCustomCoolBar;
+begin
+  Result := -1;
+  bar := OwnerBar;
+  if (bar = nil) or (bar.Images = nil) then Exit;
+  Result := GetImageIndex;   // TTyImageRef.DrawnIndex's rule
+  if (Result < 0) or (Result >= TyImageCount(bar.Images)) then Result := -1;
+end;
+
+procedure TTyCoolBand.SetShowChevron(AValue: Boolean);
+begin
+  if FShowChevron = AValue then Exit;
+  FShowChevron := AValue;
+  Changed(False);
 end;
 
 destructor TTyCoolBand.Destroy;
@@ -962,6 +1165,10 @@ begin
     FFixedSize := TTyCoolBand(ASource).FixedSize;
     FAutoMaxWidth := TTyCoolBand(ASource).AutoMaxWidth;
     FVisible := TTyCoolBand(ASource).Visible;
+    FImageName := TTyCoolBand(ASource).FImageName;
+    FImageIndex := TTyCoolBand(ASource).FImageIndex;
+    FImageIndexPending := TTyCoolBand(ASource).FImageIndexPending;
+    FShowChevron := TTyCoolBand(ASource).ShowChevron;
     Changed(False);
   end
   else
@@ -1175,6 +1382,378 @@ begin
   FDefaultBandMinWidth := 24;
   FDragging := False;
   FDragCtl := nil;
+  FImagesLink := TChangeLink.Create;
+  FImagesLink.OnChange := @ImagesListChanged;
+end;
+
+{ ---- #478: the bands' image list ---- }
+
+procedure TTyCustomCoolBar.SetImages(AValue: TCustomImageList);
+begin
+  if not TyAcceptImageList(Self, AValue, 'Images') then Exit;
+  if FImages = AValue then Exit;
+  if FImages <> nil then
+  begin
+    FImages.UnRegisterChanges(FImagesLink);
+    FImages.RemoveFreeNotification(Self);
+  end;
+  FImages := AValue;
+  if FImages <> nil then
+  begin
+    FImages.RegisterChanges(FImagesLink);
+    FImages.FreeNotification(Self);
+  end;
+  ImagesChanged;
+end;
+
+procedure TTyCustomCoolBar.ImagesListChanged(Sender: TObject);
+begin
+  ImagesChanged;
+end;
+
+procedure TTyCustomCoolBar.ImagesChanged;
+var
+  i: Integer;
+begin
+  if (FBandList = nil) or (csDestroying in ComponentState) then Exit;
+  { An index read before the list was there becomes the name at that place now. }
+  for i := 0 to FBandList.Count - 1 do FBandList[i].ResolveImageIndex;
+  Relayout;   // an icon coming or going widens or narrows the band's lead
+end;
+
+function TTyCustomCoolBar.BandIconPx: Integer;
+var
+  want: Integer;
+begin
+  Result := 0;
+  if FImages = nil then Exit;
+  want := MulDiv(StyleMetric(TyCoolBarIconSizeVar, TyCoolBarIconSizeDef), Font.PixelsPerInch, 96);
+  if want < 1 then want := 1;
+  Result := TyImageSizePx(FImages, want, Font.PixelsPerInch).cx;
+  if (Result <= 0) or (Result > want) then Result := want;
+end;
+
+function TTyCustomCoolBar.BandLeadExtra(ABand: TTyCoolBand; const AStyle: TTyStyleSet): Integer;
+begin
+  Result := 0;
+  if ABand = nil then Exit;
+  if ABand.DrawnImageIndex >= 0 then
+    Result := BandIconPx
+      + MulDiv(StyleMetric(TyCoolBarIconGapVar, TyCoolBarIconGapDef), Font.PixelsPerInch, 96);
+  Inc(Result, BandTextWidth(ABand.Text, AStyle));
+end;
+
+function TTyCustomCoolBar.ChevronPx: Integer;
+begin
+  Result := MulDiv(StyleMetric(TyCoolBarChevronVar, TyCoolBarChevronDef), Font.PixelsPerInch, 96);
+  if Result < 1 then Result := 1;
+end;
+
+{ ---- #478: the chevron ---- }
+
+function TTyCustomCoolBar.IsChevron(AControl: TControl): Boolean;
+var
+  i: Integer;
+begin
+  for i := 0 to High(FChevrons) do
+    if FChevrons[i] = AControl then Exit(True);
+  Result := False;
+end;
+
+function TTyCustomCoolBar.BandGripAt(X, Y: Integer): TControl;
+begin
+  Result := nil;
+end;
+
+function TTyCustomCoolBar.IsBand(AControl: TControl): Boolean;
+begin
+  Result := inherited IsBand(AControl) and not IsChevron(AControl);
+end;
+
+function TTyCustomCoolBar.ChevronOf(ABand: TTyCoolBand): TControl;
+var
+  i: Integer;
+  ctl: TControl;
+begin
+  Result := nil;
+  if ABand = nil then Exit;
+  ctl := ABand.LaidOutControl;
+  for i := 0 to High(FChevronFor) do
+    if (FChevronFor[i] = ctl) and (FChevrons[i] <> nil) and FChevrons[i].Visible then
+      Exit(FChevrons[i]);
+end;
+
+function TTyCustomCoolBar.BandOverflows(ABand: TTyCoolBand): Boolean;
+var
+  ctl: TControl;
+  wc: TWinControl;
+  i, pw, ph: Integer;
+  r, view: TRect;
+begin
+  Result := False;
+  if (ABand = nil) or (ABand.Control = nil) or not ABand.Control.Visible then Exit;
+  ctl := ABand.Control;
+  view := Rect(0, 0, ctl.Width, ctl.Height);
+  if (ctl is TWinControl) and (TWinControl(ctl).ControlCount > 0) then
+  begin
+    { A container -- a tool bar: something visible in it not wholly in view. The tool bar may
+      wrap what does not fit onto rows below the band, or leave it past its end; either way it
+      is cut off. }
+    wc := TWinControl(ctl);
+    view := wc.ClientRect;
+    for i := 0 to wc.ControlCount - 1 do
+    begin
+      if not wc.Controls[i].Visible then Continue;
+      r := wc.Controls[i].BoundsRect;
+      if (r.Left < view.Left) or (r.Top < view.Top) or (r.Right > view.Right)
+         or (r.Bottom > view.Bottom) then Exit(True);
+    end;
+    Exit;
+  end;
+  { Anything else: it asks for more room along the run than the band gives it. }
+  pw := 0;
+  ph := 0;
+  ctl.GetPreferredSize(pw, ph, True, False);
+  if FVertical then Result := ph > ctl.Height
+  else Result := pw > ctl.Width;
+end;
+
+function TTyCustomCoolBar.BandHiddenControls(ABand: TTyCoolBand): TTyCoolBandCtls;
+var
+  wc: TWinControl;
+  view, r: TRect;
+  i, n, cw: Integer;
+begin
+  Result := nil;
+  if (ABand = nil) or not (ABand.Control is TWinControl) then Exit;
+  wc := TWinControl(ABand.Control);
+  view := wc.ClientRect;
+  { The chevron covers the child's trailing end, so what is under it is out of view too. }
+  if ChevronOf(ABand) <> nil then
+  begin
+    cw := ChevronPx;
+    if FVertical then Dec(view.Bottom, cw)
+    else if IsRightToLeft then Inc(view.Left, cw)
+    else Dec(view.Right, cw);
+  end;
+  SetLength(Result, wc.ControlCount);
+  n := 0;
+  for i := 0 to wc.ControlCount - 1 do
+  begin
+    if not wc.Controls[i].Visible then Continue;
+    r := wc.Controls[i].BoundsRect;
+    if (r.Left < view.Left) or (r.Top < view.Top) or (r.Right > view.Right)
+       or (r.Bottom > view.Bottom) then
+    begin
+      Result[n] := wc.Controls[i];
+      Inc(n);
+    end;
+  end;
+  SetLength(Result, n);
+end;
+
+procedure TTyCustomCoolBar.UpdateChevrons;
+var
+  i, k, cw: Integer;
+  bnd: TTyCoolBand;
+  ctl: TControl;
+  btn: TTyGlyphButton;
+  want: array of Boolean;
+begin
+  if FInChevrons or (FBandList = nil) or ([csDestroying, csLoading] * ComponentState <> []) then
+    Exit;
+  FInChevrons := True;
+  try
+    cw := ChevronPx;
+    SetLength(want, Length(FChevrons));
+    for i := 0 to FBandList.Count - 1 do
+    begin
+      bnd := FBandList[i];
+      ctl := bnd.Control;
+      if (ctl = nil) or not bnd.ShowChevron or not BandOverflows(bnd) then Continue;
+      { One chevron per band, kept while the band keeps it; a spare left by a band that went is
+        taken before a new one is made. }
+      k := 0;
+      while (k <= High(FChevronFor)) and (FChevronFor[k] <> ctl) do Inc(k);
+      if k > High(FChevronFor) then
+      begin
+        k := 0;
+        while (k <= High(FChevronFor))
+              and not ((FChevronFor[k] = nil) and (FChevrons[k] <> nil)) do Inc(k);
+        if k <= High(FChevronFor) then FChevronFor[k] := ctl;
+      end;
+      if k > High(FChevronFor) then
+      begin
+        btn := TTyCoolBandChevron.Create(Self);   // owned here: never streamed, freed with the bar
+        btn.ControlStyle := btn.ControlStyle + [csNoDesignVisible];
+        btn.TabStop := False;
+        btn.ShowCaption := False;
+        btn.StyleClass := 'ghost';            // the flat look of the tool bar's own "more"
+        { As thin as --coolbar-chevron-size: a button's padding would leave the mark no room. }
+        btn.StyleOverride := 'padding: 0;';
+        btn.Hint := rsToolBarMoreCommands;
+        btn.ShowHint := True;
+        btn.OnClick := @ChevronClicked;
+        { Known as a chevron BEFORE it joins the bar: joining asks for a layout, and the packer
+          must not take it for a band. }
+        SetLength(FChevrons, k + 1);
+        SetLength(FChevronFor, k + 1);
+        SetLength(want, k + 1);
+        FChevrons[k] := btn;
+        FChevronFor[k] := ctl;
+        btn.Parent := Self;
+      end;
+      want[k] := True;
+      btn := TTyGlyphButton(FChevrons[k]);
+      btn.Controller := Controller;
+      { Over the child's trailing end, its full thickness -- the strip of content it covers is
+        what the menu lists. Down the column, at the bottom, pointing down. }
+      if FVertical then
+      begin
+        btn.GlyphKind := tgChevronDown;
+        btn.SetBounds(ctl.Left, ctl.Top + ctl.Height - cw, ctl.Width, cw);
+      end
+      else
+      begin
+        if IsRightToLeft then
+        begin
+          btn.GlyphKind := tgChevronLeft;
+          btn.SetBounds(ctl.Left, ctl.Top, cw, ctl.Height);
+        end
+        else
+        begin
+          btn.GlyphKind := tgChevronRight;
+          btn.SetBounds(ctl.Left + ctl.Width - cw, ctl.Top, cw, ctl.Height);
+        end;
+      end;
+      btn.Visible := True;
+      btn.BringToFront;
+    end;
+    for k := 0 to High(FChevrons) do
+      if (FChevrons[k] <> nil) and not want[k] then FChevrons[k].Visible := False;
+  finally
+    FInChevrons := False;
+  end;
+end;
+
+procedure TTyCustomCoolBar.AlignControls(AControl: TControl; var ARect: TRect);
+begin
+  { A chevron being placed asks for a layout pass of its own; it is no band, so nothing needs
+    packing again -- and packing again from inside the placing set every band's bounds a second
+    time in one cycle, which a band that will not take its height (a tool bar taller than
+    RowSize) turned into the LCL's ChangeBounds loop. }
+  if FInChevrons then Exit;
+  inherited AlignControls(AControl, ARect);
+  UpdateChevrons;
+end;
+
+procedure TTyCustomCoolBar.ChevronClicked(Sender: TObject);
+var
+  k: Integer;
+begin
+  for k := 0 to High(FChevrons) do
+    if FChevrons[k] = Sender then
+    begin
+      DoChevronClick(FBandList.FindBand(FChevronFor[k]));
+      Exit;
+    end;
+end;
+
+procedure TTyCustomCoolBar.DoChevronClick(ABand: TTyCoolBand);
+var
+  handled: Boolean;
+  menu: TPopupMenu;
+  chev: TControl;
+  p: TPoint;
+begin
+  if ABand = nil then Exit;
+  handled := False;
+  if Assigned(FOnChevronClick) then FOnChevronClick(Self, ABand, handled);
+  if handled then Exit;
+  menu := BuildChevronMenu(ABand);
+  chev := ChevronOf(ABand);
+  if (menu = nil) or (chev = nil) then Exit;
+  { Under the chevron, from its leading corner -- where a rebar drops its menu. }
+  if IsRightToLeft then p := chev.ClientToScreen(Point(chev.Width, chev.Height))
+  else p := chev.ClientToScreen(Point(0, chev.Height));
+  menu.PopupComponent := Self;
+  menu.PopUp(p.X, p.Y);
+end;
+
+function TTyCustomCoolBar.BuildChevronMenu(ABand: TTyCoolBand): TPopupMenu;
+var
+  hidden: TTyCoolBandCtls;
+  i, n: Integer;
+  item: TMenuItem;
+  btn: TControl;
+  bar: TTyCustomToolBar;
+  sep: Boolean;
+  cap: string;
+begin
+  Result := nil;
+  FMenuTargets := nil;
+  if (ABand = nil) or not (ABand.Control is TTyCustomToolBar) then Exit;
+  bar := TTyCustomToolBar(ABand.Control);
+  hidden := BandHiddenControls(ABand);
+  if Length(hidden) = 0 then Exit;
+  if FChevronMenu = nil then
+  begin
+    FChevronMenu := TTyImagesMenu.Create(Self);
+    TTyImagesMenu(FChevronMenu).Controller := Controller;
+  end;
+  FChevronMenu.Items.Clear;
+  FChevronMenu.Images := bar.Images;
+  if FChevronMenu is TTyPopupMenu then TTyPopupMenu(FChevronMenu).Controller := Controller;
+  SetLength(FMenuTargets, Length(hidden));
+  n := 0;
+  sep := False;
+  for i := 0 to High(hidden) do
+  begin
+    btn := hidden[i];
+    { A separator only between two items: never first, never last, never doubled. }
+    if (btn is TTyCustomToolSeparator) or ((btn is TTyCustomToolButton)
+       and (TTyCustomToolButton(btn).Style in [tbsSeparator, tbsDivider])) then
+    begin
+      sep := FChevronMenu.Items.Count > 0;
+      Continue;
+    end;
+    if sep then
+    begin
+      item := TMenuItem.Create(FChevronMenu);
+      item.Caption := '-';
+      FChevronMenu.Items.Add(item);
+      sep := False;
+    end;
+    item := TMenuItem.Create(FChevronMenu);
+    { The button's caption, shown on the bar or not -- a menu item is read; a button with
+      none says what it does in its hint. }
+    cap := btn.Caption;
+    if cap = '' then cap := GetShortHint(btn.Hint);
+    item.Caption := cap;
+    item.Enabled := btn.Enabled;
+    if (btn is TTyGlyphButtonBase) and ((TTyGlyphButtonBase(btn).Images = nil)
+       or (TTyGlyphButtonBase(btn).Images = bar.Images)) then
+      item.ImageIndex := TTyGlyphButtonBase(btn).ImageIndex;
+    item.Tag := n;
+    item.OnClick := @ChevronMenuItemClick;
+    FChevronMenu.Items.Add(item);
+    FMenuTargets[n] := btn;
+    Inc(n);
+  end;
+  SetLength(FMenuTargets, n);
+  if n = 0 then Exit;
+  Result := FChevronMenu;
+end;
+
+procedure TTyCustomCoolBar.ChevronMenuItemClick(Sender: TObject);
+var
+  k: Integer;
+begin
+  if not (Sender is TMenuItem) then Exit;
+  k := TMenuItem(Sender).Tag;
+  if (k < 0) or (k > High(FMenuTargets)) or (FMenuTargets[k] = nil) then Exit;
+  { The button's own click -- OnClick, its action, a check button's Down -- as if pressed. }
+  TClickAccess(FMenuTargets[k]).Click;
 end;
 
 function TTyCustomCoolBar.GetStyleTypeKey: string;
@@ -1488,8 +2067,11 @@ end;
 
 destructor TTyCustomCoolBar.Destroy;
 begin
+  if FImages <> nil then FImages.UnRegisterChanges(FImagesLink);
+  FImages := nil;
   FreeAndNil(FBandList);
   inherited Destroy;
+  FreeAndNil(FImagesLink);
 end;
 
 procedure TTyCustomCoolBar.SetBands(AValue: TTyCoolBands);
@@ -1599,6 +2181,7 @@ end;
 procedure TTyCustomCoolBar.Loaded;
 begin
   inherited Loaded;
+  TyImageListGuardLoaded(Self);
   if SyncPlaceholders(True) then Relayout;
 end;
 
@@ -1644,7 +2227,8 @@ begin
   begin
     bnd := FBandList.FindBand(ABands[i]);
     brks[i] := (bnd <> nil) and bnd.Break;
-    if bnd <> nil then leads[i] := BandTextWidth(bnd.Text, S) else leads[i] := 0;
+    { #478: the icon too, before the caption. }
+    if bnd <> nil then leads[i] := BandLeadExtra(bnd, S) else leads[i] := 0;
   end;
   if FVertical then
     { AAvail is the run the bands travel along, so vertically it is the bar's HEIGHT, and the
@@ -1666,7 +2250,7 @@ end;
 procedure TTyCustomCoolBar.PaintGrippers(APainter: TTyPainter; const AStyle: TTyStyleSet;
   ABandCount, ABandHeight, AGripperW, ASpacing: Integer);
 var
-  i: Integer;
+  i, idx, sz, gap: Integer;
   bnd: TTyCoolBand;
   ctl: TControl;
   r, cap: TRect;
@@ -1676,12 +2260,38 @@ begin
   for i := 0 to ControlCount - 1 do
   begin
     ctl := Controls[i];
-    if (ctl = nil) or (not ctl.Visible) then Continue;
+    if (ctl = nil) or (not ctl.Visible) or IsChevron(ctl) then Continue;
     r := BandRectFor(ctl);
     if r.Right > r.Left then DrawGripper(APainter, r, AStyle);
+    bnd := FBandList.FindBand(ctl);
+    { #478: the band's icon, first thing past the gripper; the caption comes after it. }
+    idx := -1;
+    if bnd <> nil then idx := bnd.DrawnImageIndex;
+    if idx >= 0 then
+    begin
+      sz := BandIconPx;
+      gap := MulDiv(StyleMetric(TyCoolBarIconGapVar, TyCoolBarIconGapDef), Font.PixelsPerInch, 96);
+      if FVertical then
+      begin
+        TyBlitImageScaled(APainter, FImages, idx, ctl.Left + (ctl.Width - sz) div 2, r.Bottom,
+          sz, not IsEnabled, AStyle.TextColor);
+        r.Bottom := r.Bottom + sz + gap;   // the caption starts below it
+      end
+      else if IsRightToLeft then
+      begin
+        TyBlitImageScaled(APainter, FImages, idx, r.Left - sz, r.Top + (r.Bottom - r.Top - sz) div 2,
+          sz, not IsEnabled, AStyle.TextColor);
+        r.Left := r.Left - sz - gap;
+      end
+      else
+      begin
+        TyBlitImageScaled(APainter, FImages, idx, r.Right, r.Top + (r.Bottom - r.Top - sz) div 2,
+          sz, not IsEnabled, AStyle.TextColor);
+        r.Right := r.Right + sz + gap;
+      end;
+    end;
     if FShowText then
     begin
-      bnd := FBandList.FindBand(ctl);
       if (bnd <> nil) and (bnd.Text <> '') then
       begin
         { Between the gripper and the child -- the strip PackBands reserved for exactly this.
@@ -1717,7 +2327,8 @@ begin
   for i := 0 to ControlCount - 1 do
   begin
     ctl := Controls[i];
-    if (ctl = nil) or (not ctl.Visible) then Continue;   // an invisible band is not on any row
+    // an invisible band is not on any row, and a chevron is no band at all (#478)
+    if (ctl = nil) or (not ctl.Visible) or IsChevron(ctl) then Continue;
     ACtls[n] := ctl;
     ARects[n] := ctl.BoundsRect;
     Inc(n);
@@ -1804,9 +2415,9 @@ begin
   Result := GripperWidthPx;
   if ACtl = nil then Exit;
   bnd := FBandList.FindBand(ACtl);
-  { BandTextWidth answers 0 when ShowText is off, so this composes exactly what PackBands hands
-    the packer: AGripperW always, ALeadExtra only when a caption is actually reserved. }
-  if bnd <> nil then Inc(Result, BandTextWidth(bnd.Text, CurrentStyle));
+  { BandLeadExtra is exactly what PackBands hands the packer as ALeadExtra (#478: the icon and
+    the caption), so AGripperW plus it is the lead the packer reserved. }
+  if bnd <> nil then Inc(Result, BandLeadExtra(bnd, CurrentStyle));
 end;
 
 function TTyCustomCoolBar.BandRunExtent(ACtl: TControl): Integer;
@@ -1998,7 +2609,7 @@ begin
   for i := 0 to ControlCount - 1 do
   begin
     ctl := Controls[i];
-    if (ctl = nil) or not ctl.Visible then Continue;
+    if (ctl = nil) or not ctl.Visible or IsChevron(ctl) then Continue;
     r := BandRectFor(ctl);
     { BandRectFor already returns the grip strip itself, on whichever axis it lives, so plain
       containment is the right test -- TyCoolGripperHit's "leftmost gw px" rule only describes
@@ -2092,6 +2703,9 @@ begin
       end;
     cdMove:
       begin
+        { #478, the LCL's FixedOrder (coolbar.inc:901): a band is never moved -- not along its
+          row, not to another one. The grip still resizes the seam it sits on. }
+        if FFixedOrder then Exit;
         { A move means one of THREE things, and which row the pointer is over decides between
           them. All three read the SAME laid-out rects the packer wrote and the painter draws
           from (CollectLaidOutBands), so the hit test and the packing cannot disagree about
@@ -2141,6 +2755,7 @@ end;
 procedure TTyCustomCoolBar.Notification(AComponent: TComponent; Operation: TOperation);
 var
   bnd: TTyCoolBand;
+  i: Integer;
 begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent is TControl) then
@@ -2162,6 +2777,29 @@ begin
       FDragCtl := nil;
       FDragSeam := nil;
     end;
+    { #478: a band's chevron outlives its band only as a hidden spare; a chevron itself going
+      (the bar is being freed) leaves no entry behind. A menu target likewise. }
+    for i := 0 to High(FChevronFor) do
+    begin
+      if FChevronFor[i] = AComponent then
+      begin
+        FChevronFor[i] := nil;
+        if (FChevrons[i] <> nil) and not (csDestroying in ComponentState) then
+          FChevrons[i].Visible := False;
+      end;
+      if FChevrons[i] = AComponent then FChevrons[i] := nil;
+    end;
+    for i := 0 to High(FMenuTargets) do
+      if FMenuTargets[i] = AComponent then FMenuTargets[i] := nil;
+  end;
+  if (Operation = opRemove) and (AComponent <> nil) then
+  begin
+    if AComponent = FImages then
+    begin
+      FImages := nil;
+      ImagesChanged;
+    end;
+    if AComponent = FChevronMenu then FChevronMenu := nil;
   end;
 end;
 

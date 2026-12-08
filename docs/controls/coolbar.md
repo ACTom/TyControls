@@ -59,8 +59,26 @@ uses tyControls.CoolBar, tyControls.ControlBar, tyControls.Panel;
 |------|------|--------|------|
 | `GripperWidth` | `Integer` | `10` | 每条带左侧夹具列的逻辑宽度（像素）。夹具是可拖拽区域；改值触发 `Realign` 重新打包各带。 |
 | `DefaultBandMinWidth` | `Integer` | `24` | 未单独设置 `MinWidth` 的带在拖动改宽时的下限（逻辑像素）。 |
+| `Images` | `TCustomImageList` | `nil` | 各带图标所在的列表（4.0 起，#478）。带的 `ImageName` / `ImageIndex` 在这里解析。 |
+| `FixedOrder` | `Boolean` | `False` | 为 `True` 时拖动夹具不会移动带：不能重排，不能换行，也不能拖回上一行；横向拖动仍然改宽（4.0 起，#478，LCL `TCoolBar.FixedOrder`）。 |
+| `OnChevronClick` | `TTyCoolBandChevronEvent` | `nil` | 点了某条带的溢出箭头。把 `AHandled` 设为 `True` 表示自己处理（比如弹出自己的菜单）；不处理时，带里是工具条的就弹出被遮住的按钮菜单。 |
 | `Align` / `Anchors` | — | — | 停靠 / 锚点（继承）。 |
 | `StyleClass` / `Controller` | — | — | CSS 类名 / 样式控制器（继承）。 |
+
+### 3.1.1 带的图标、溢出箭头（4.0 起，#478）
+
+`Bands` 里的每一条带（`TTyCoolBand`）新增：
+
+| 属性 | 默认值 | 说明 |
+|------|--------|------|
+| `ImageName` | `''` | 带的图标在条的 `Images` 里的名字，是图标真正保存的状态。 |
+| `ImageIndex` | `-1` | 图标的序号，是 `ImageName` 的另一种读法；条还没有列表时写入的序号会在列表到来时变成名字。只有名字记不住时才写进窗体文件。 |
+| `ShowChevron` | `False` | 带里的内容放不下时，在带的末端显示一个溢出箭头（Windows rebar 的 `RBBS_USECHEVRON`）。 |
+
+- **图标**画在夹具和标题之间，`ShowText` 关着也显示；带的前导区（夹具之后、子控件之前）为它留出 `--coolbar-icon-size`（默认 16）加 `--coolbar-icon-gap`（默认 4）的宽度。纵向条里图标在夹具下方。
+- **溢出箭头**是一个按钮，盖在子控件的末端，宽 `--coolbar-chevron-size`（默认 14 逻辑像素），样式和 `TTyToolBarEx` 的「更多」按钮相同（`TyButton.ghost`）。「放不下」的判断：子控件是容器（例如工具条）时，里面有控件没有完全露出来；否则看子控件想要的宽度是否大于带给它的宽度。
+- 点箭头先触发 `OnChevronClick`；没人处理、带里是 `TTyCustomToolBar` 时，弹出一个菜单，每个被遮住（包括被箭头盖住）的按钮一项：标题取按钮的 `Caption`，没有就取 `Hint`；图标、可用状态跟按钮一致；被遮住的分隔条变成菜单分隔线。点菜单项等于点那个按钮。`BuildChevronMenu(ABand)` 返回这份菜单，`BandHiddenControls(ABand)` 返回被遮住的控件，`BandOverflows(ABand)` 判断是否放不下，`ChevronOf(ABand)` 返回箭头按钮。
+- VCL 的 `TCoolBand` 没有逐带锁定顺序的属性；`FixedSize` 照旧只拒绝改宽。
 
 ### 3.2 每带元数据 API（按子控件键控）
 
@@ -155,7 +173,7 @@ function TyCoolRowMakeRoom(const AExtents, AMins, ALeads: array of Integer;
 
 ## 5. 事件
 
-`TTyCoolBar` **无自有专有事件**——它只暴露基线事件集。拖动重排 / 改宽的语义变更由基类打包机制处理；命令响应挂在各**子控件**上（如子带里的按钮 `OnClick`）。
+`TTyCoolBar` 的自有事件是 `OnChange` 和 `OnChevronClick`（见 3.1）。其余是基线事件集。拖动重排 / 改宽的语义变更由基类打包机制处理；命令响应挂在各**子控件**上（如子带里的按钮 `OnClick`）。
 
 ---
 
