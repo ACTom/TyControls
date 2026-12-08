@@ -452,7 +452,12 @@ begin
     b.Free;
     plain.Free;
   end;
+  { Disabled, against a disabled picture without the focus (the theme may draw a disabled grid
+    differently). }
   g.Enabled := False;
+  g.HasFocus := False;
+  plain := Render(g);
+  g.HasFocus := True;
   b := Render(g);
   try
     diff := 0;
@@ -462,6 +467,7 @@ begin
     AssertEquals('disabled: no ring', 0, diff);
   finally
     b.Free;
+    plain.Free;
   end;
 end;
 
