@@ -1423,7 +1423,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TySizeBox` | 右下角尺寸夹点 | `TTySizeBox` |
 | `TyControlBar` | 可停靠工具条容器与其装饰性握把 | `TTyControlBar` |
 | `TyCoolBar` | 可拖拽分带工具条(握把可交互) | `TTyCoolBar` |
-| `TyColorGrid` | 色块矩阵与选中环 | `TTyColorGrid` |
+| `TyColorGrid` | 色块矩阵与选中环。键盘焦点格的外圈是 `--focus-ring`(没有时取 `--accent`);前景 / 背景标记文字(#439)和焦点格内圈用文字色与 `--surface` 中跟色块反差更大的一个 | `TTyColorGrid` |
 | `TyColorPalette` | 颜色卡片的外框、底色、文字;在代码里挂到 `TyPanel` 下面,light.tycss 里没有它自己的规则,写了才用。选中环是 `--accent`,悬停的文字行是 `--surface-hover`,键盘焦点是 `--focus-ring`,尺寸见 §9 第 15 条的 `--colorpalette-*` | `TTyColorPalette` |
 | `TyShape` | 矢量图元(椭圆/矩形/三角/线) | `TTyShape` |
 | `TyStarShape` | 星形图元 | `TTyStarShape` |

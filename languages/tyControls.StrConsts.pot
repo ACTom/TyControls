@@ -13,6 +13,18 @@ msgstr ""
 msgid "More…"
 msgstr ""
 
+#: tycontrols.strconsts.rscolorgridbackgroundmark
+msgid "BG"
+msgstr ""
+
+#: tycontrols.strconsts.rscolorgridbothmark
+msgid "FB"
+msgstr ""
+
+#: tycontrols.strconsts.rscolorgridforegroundmark
+msgid "FG"
+msgstr ""
+
 #: tycontrols.strconsts.rscolorpaletteautomatic
 msgid "Automatic"
 msgstr ""

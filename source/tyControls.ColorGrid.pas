@@ -77,7 +77,12 @@ type
     collection edited in the Object Inspector and stored in the form file when it differs
     from the sixteen default colours (#297); AddColor, ClearColors, ColorAt and SetColorAt
     work on the same items. The grid surface, cell outlines and the selection ring are all
-    theme-driven. Selecting fires OnChange; setting Selected in code just repaints (no event). }
+    theme-driven. Selecting fires OnChange; setting Selected in code just repaints (no event).
+
+    #439, VCL's TColorGrid: two picks. The left button (or Space / Enter) picks the
+    FOREGROUND -- the selection above, Selected is its colour; the right button (or Ctrl+Space /
+    Ctrl+Enter, Cmd on macOS) picks the BACKGROUND, once BackgroundEnabled lets it. The arrow
+    keys move a focus cell, ringed while the grid has the focus. }
   TTyCustomColorGrid = class(TTyCustomControl)
   private
     FItems: TTyColorItems;
@@ -85,8 +90,16 @@ type
     { The selected cell's ITEM, nil for none: the selection belongs to the item, so it
       follows it when other items are inserted, deleted or moved, and goes away with it
       (OnRemoving). Not a colour value: a set may hold the same colour twice, and only the
-      clicked cell rings. }
+      clicked cell rings. This is the FOREGROUND pick (#439). }
     FSelectedItem: TTyColorItem;
+    { #439: the background pick's item, kept the same way. }
+    FBackgroundItem: TTyColorItem;
+    FForegroundEnabled: Boolean;
+    FBackgroundEnabled: Boolean;
+    { #439: the cell the keyboard is on; -1 before the grid has had the focus. An index, not
+      an item: it is where the user is looking, not a choice, and it is clamped into the
+      grid wherever it is read. }
+    FFocusIndex: Integer;
     FOnChange: TNotifyEvent;
     procedure ItemRemoving(ASender: TTyColorItems; AItem: TTyColorItem);
     function SelectedIndex: Integer;
@@ -97,10 +110,34 @@ type
     procedure SetItems(AValue: TTyColorItems);
     function IsItemsStored: Boolean;
     procedure ItemsChanged(Sender: TObject);
+    function ItemAt(AIndex: Integer): TTyColorItem;
+    function GetBackgroundIndex: Integer;
+    procedure SetForegroundIndex(AValue: Integer);
+    procedure SetBackgroundIndex(AValue: Integer);
+    function IsForegroundIndexStored: Boolean;
+    procedure SetForegroundEnabled(AValue: Boolean);
+    procedure SetBackgroundEnabled(AValue: Boolean);
+    function GetBackgroundColor: TColor;
+    function GetFocusIndex: Integer;
+    procedure SetFocusIndex(AValue: Integer);
+    { Cell AIndex in client coordinates; empty outside the grid. }
+    function CellRect(AIndex: Integer): TRect;
+    { The ink a mark or the focus ring reads in on a swatch of AColor: the theme's text colour
+      or its surface, whichever lies further from the swatch's lightness. }
+    function MarkInk(AColor: TColor; const AStyle: TTyStyleSet): TTyColor;
   protected
     function GetStyleTypeKey: string; override;   // 'TyColorGrid'
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    { #439: arrows / Home / End move the focus cell (Ctrl+Home / Ctrl+End: the first / last
+      cell); Space or Enter picks the foreground there, Ctrl (Cmd) with either the background. }
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    procedure DoEnter; override;
+    procedure DoExit; override;
+    { #439: the user picks cell AIndex as the foreground (ABackground False) or the background.
+      Nothing when that pick is disabled or AIndex is outside the grid; OnChange when the pick
+      moved. The mouse and the keyboard both come here. }
+    procedure PickCell(AIndex: Integer; ABackground: Boolean); virtual;
     { Over a cell whose item has a Hint, the hint is that item's; anywhere else the
       control's own. }
     procedure CMHintShow(var Message: TLMessage); message CM_HINTSHOW;
@@ -137,6 +174,36 @@ type
     // The selected colour. Writing stores + repaints (no OnChange); a left-click on a
     // cell sets it AND fires OnChange.
     property Selected: TColor read GetSelected write SetSelected;
+    { #439: the foreground cell -- the cell Selected names, -1 for none (an index outside the
+      grid sets none). Written by code: repaints, no OnChange, as Selected. Stored only when
+      Selected cannot say which cell it is (the colour stands in an earlier cell too):
+      Selected is the form file's record of the pick, as it was before this existed, and a
+      descendant that publishes Selected alone keeps reading and writing it. }
+    property ForegroundIndex: Integer read SelectedIndex write SetForegroundIndex
+      stored IsForegroundIndexStored default -1;
+    { #439: the background cell, -1 for none. Kept, written and read even while
+      BackgroundEnabled is False; only the user's pick and its mark wait for that. }
+    property BackgroundIndex: Integer read GetBackgroundIndex write SetBackgroundIndex default -1;
+    { #439: the user can pick the foreground (left button, Space / Enter) and its cell is
+      marked. False: those picks do nothing and the foreground is not marked; code can still
+      set it. Default True, as the grid always picked. }
+    property ForegroundEnabled: Boolean read FForegroundEnabled write SetForegroundEnabled
+      default True;
+    { #439: the user can pick the background (right button, Ctrl+Space / Ctrl+Enter) and its
+      cell is marked. While it is on the picked cells carry "FG" / "BG" ("FB" for one cell
+      that is both); with only the foreground in play the ring alone marks it, as the grid
+      always did. Default False -- VCL's is True -- so a grid that picks one colour does not
+      start taking the right button. }
+    property BackgroundEnabled: Boolean read FBackgroundEnabled write SetBackgroundEnabled
+      default False;
+    { #439: the foreground's colour (Selected) and the background's; clNone for no pick. }
+    property ForegroundColor: TColor read GetSelected;
+    property BackgroundColor: TColor read GetBackgroundColor;
+    { #439: the cell the keyboard is on, -1 for none; writing it moves the focus ring (an
+      index outside the grid is clamped into it). Runtime only: where the keyboard stands is
+      no setting of the form's. }
+    property FocusIndex: Integer read GetFocusIndex write SetFocusIndex;
+    { The user picked a cell -- either pick, by mouse or keyboard. Not for writes by code. }
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
 
@@ -197,6 +264,10 @@ type
     { Before Selected: a form file sets the colours first, then picks the cell in them. }
     property Items;
     property Selected;
+    property ForegroundIndex;
+    property BackgroundIndex;
+    property ForegroundEnabled;
+    property BackgroundEnabled;
     property OnChange;
     property Align;
     property Anchors;
@@ -383,6 +454,10 @@ begin
   TabStop := True;
   FColumns := 8;
   FSelectedItem := nil;
+  FBackgroundItem := nil;
+  FForegroundEnabled := True;
+  FBackgroundEnabled := False;
+  FFocusIndex := -1;
   FItems := TTyColorItems.Create(Self);
   // Seed the classic 16-colour VGA palette, from the shared ColorBox helper (which fills a
   // TStrings with the colours in Objects[]) -- we keep no names, just the swatch colours.
@@ -410,6 +485,7 @@ begin
   FItems.OnChange := nil;
   FItems.OnRemoving := nil;
   FSelectedItem := nil;
+  FBackgroundItem := nil;
   FreeAndNil(FItems);
   inherited Destroy;
 end;
@@ -417,11 +493,145 @@ end;
 procedure TTyCustomColorGrid.ItemRemoving(ASender: TTyColorItems; AItem: TTyColorItem);
 begin
   if AItem = FSelectedItem then FSelectedItem := nil;
+  if AItem = FBackgroundItem then FBackgroundItem := nil;
 end;
 
 function TTyCustomColorGrid.SelectedIndex: Integer;
 begin
   if FSelectedItem = nil then Result := -1 else Result := FSelectedItem.Index;
+end;
+
+function TTyCustomColorGrid.ItemAt(AIndex: Integer): TTyColorItem;
+begin
+  if (AIndex >= 0) and (AIndex < FItems.Count) then
+    Result := FItems[AIndex]
+  else
+    Result := nil;
+end;
+
+function TTyCustomColorGrid.GetBackgroundIndex: Integer;
+begin
+  if FBackgroundItem = nil then Result := -1 else Result := FBackgroundItem.Index;
+end;
+
+procedure TTyCustomColorGrid.SetForegroundIndex(AValue: Integer);
+var it: TTyColorItem;
+begin
+  it := ItemAt(AValue);
+  if it = FSelectedItem then Exit;
+  FSelectedItem := it;
+  Invalidate;   // by code: no OnChange, as Selected
+end;
+
+procedure TTyCustomColorGrid.SetBackgroundIndex(AValue: Integer);
+var it: TTyColorItem;
+begin
+  it := ItemAt(AValue);
+  if it = FBackgroundItem then Exit;
+  FBackgroundItem := it;
+  Invalidate;
+end;
+
+function TTyCustomColorGrid.IsForegroundIndexStored: Boolean;
+begin
+  { Selected is written always and read first, and it names the FIRST cell of its colour. Only
+    a pick of a later cell of the same colour needs the index as well. }
+  Result := (FSelectedItem <> nil)
+    and (FItems.IndexOfColor(FSelectedItem.Color) <> FSelectedItem.Index);
+end;
+
+procedure TTyCustomColorGrid.SetForegroundEnabled(AValue: Boolean);
+begin
+  if FForegroundEnabled = AValue then Exit;
+  FForegroundEnabled := AValue;
+  Invalidate;
+end;
+
+procedure TTyCustomColorGrid.SetBackgroundEnabled(AValue: Boolean);
+begin
+  if FBackgroundEnabled = AValue then Exit;
+  FBackgroundEnabled := AValue;
+  Invalidate;
+end;
+
+function TTyCustomColorGrid.GetBackgroundColor: TColor;
+begin
+  if FBackgroundItem <> nil then
+    Result := FBackgroundItem.Color
+  else
+    Result := clNone;
+end;
+
+function TTyCustomColorGrid.GetFocusIndex: Integer;
+begin
+  Result := FFocusIndex;
+  if Result >= FItems.Count then Result := FItems.Count - 1;
+end;
+
+procedure TTyCustomColorGrid.SetFocusIndex(AValue: Integer);
+begin
+  if AValue >= FItems.Count then AValue := FItems.Count - 1;
+  if AValue < -1 then AValue := -1;
+  if FFocusIndex = AValue then Exit;
+  FFocusIndex := AValue;
+  Invalidate;
+end;
+
+procedure TTyCustomColorGrid.PickCell(AIndex: Integer; ABackground: Boolean);
+var it: TTyColorItem;
+begin
+  it := ItemAt(AIndex);
+  if it = nil then Exit;
+  if ABackground then
+  begin
+    if not FBackgroundEnabled or (it = FBackgroundItem) then Exit;
+    FBackgroundItem := it;
+  end
+  else
+  begin
+    if not FForegroundEnabled or (it = FSelectedItem) then Exit;
+    FSelectedItem := it;
+  end;
+  Invalidate;
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+function TTyCustomColorGrid.CellRect(AIndex: Integer): TRect;
+var cellW, cellH, rows: Integer;
+begin
+  Result := Rect(0, 0, 0, 0);
+  if (AIndex < 0) or (AIndex >= ColorCount) then Exit;
+  cellW := ClientWidth div FColumns;
+  rows := RowCount;
+  if (cellW <= 0) or (rows <= 0) then Exit;
+  cellH := ClientHeight div rows;
+  if cellH <= 0 then Exit;
+  Result := Rect((AIndex mod FColumns) * cellW, (AIndex div FColumns) * cellH,
+    (AIndex mod FColumns + 1) * cellW, (AIndex div FColumns + 1) * cellH);
+end;
+
+function TTyCustomColorGrid.MarkInk(AColor: TColor; const AStyle: TTyStyleSet): TTyColor;
+var
+  ink, paper, swatch: TTyColor;
+
+  function Lightness(C: TTyColor): Integer;
+  begin
+    Result := (299 * TyRedOf(C) + 587 * TyGreenOf(C) + 114 * TyBlueOf(C)) div 1000;
+  end;
+
+begin
+  ink := AStyle.TextColor;
+  paper := StyleColor('--surface', TyRGB(255, 255, 255));
+  if AColor = clDefault then
+    swatch := ink           // the Automatic swatch is filled with the text colour
+  else if AColor = clNone then
+    swatch := paper         // the No Color swatch is left empty
+  else
+    swatch := TyTColorToTy(AColor);
+  if Abs(Lightness(ink) - Lightness(swatch)) >= Abs(Lightness(paper) - Lightness(swatch)) then
+    Result := ink
+  else
+    Result := paper;
 end;
 
 { The sixteen colours a new grid starts with. }
@@ -613,8 +823,33 @@ var
   R, cellR: TRect;
   ctx: TBGRACanvas2D;
   outline: TTyColor;
-  cellW, cellH, rows, i, col, row, ringW: Integer;
+  cellW, cellH, rows, i, col, row, ringW, fgI, bgI, focusI: Integer;
+
+  { "FG" / "BG" / "FB" over cell AIndex, in the ink that reads on its swatch -- inside the
+    selection ring, at the theme's text size or as much smaller as it takes to fit there (a
+    translation is wider: "前背"; a cell is small). }
+  procedure DrawMark(AIndex: Integer; const AText: string);
+  var
+    mr: TRect;
+    fs: Integer;
+  begin
+    mr := CellRect(AIndex);
+    InflateRect(mr, -P.Scale(ringW), -P.Scale(ringW));
+    if IsRectEmpty(mr) then Exit;
+    fs := ResolveFontSize(st);
+    while (fs > 6) and (P.MeasureText(AText, st.FontName, fs, st.FontWeight).cx
+                        > mr.Right - mr.Left) do
+      Dec(fs);
+    P.DrawText(mr, AText, st.FontName, fs, st.FontWeight,
+      MarkInk(FItems[AIndex].Color, st), taCenter, tlCenter, False);
+  end;
+
 begin
+  { #439: the picks that show. The foreground ring is the grid's selection ring of old; the
+    background gets one too once it can be picked, and then both carry their marks. }
+  if FForegroundEnabled then fgI := SelectedIndex else fgI := -1;
+  if FBackgroundEnabled then bgI := GetBackgroundIndex else bgI := -1;
+  if Focused and IsEnabled then focusI := GetFocusIndex else focusI := -1;
   P := TTyPainter.Create;
   try
     R := Rect(0, 0, ClientWidth, ClientHeight);
@@ -662,8 +897,33 @@ begin
             // 1px cell outline in the theme border colour (so light swatches still show).
             P.StrokeBorder(cellR, 0, 1, outline);
             // Selection ring: a thicker inset outline in the same theme colour.
-            if i = SelectedIndex then
+            if (i = fgI) or (i = bgI) then
               P.StrokeBorder(cellR, 0, ringW, outline);
+          end;
+          { #439: the marks, while there are two picks to tell apart. One cell that is both
+            says so instead of carrying two marks on top of each other. }
+          if FBackgroundEnabled then
+          begin
+            if fgI >= 0 then
+              if fgI = bgI then DrawMark(fgI, rsColorGridBothMark)
+              else DrawMark(fgI, rsColorGridForegroundMark);
+            if (bgI >= 0) and (bgI <> fgI) then DrawMark(bgI, rsColorGridBackgroundMark);
+          end;
+          { #439: the focus ring, inside the selection ring: the theme's focus colour, and a
+            line inside it in the ink that reads on the swatch -- a cell of the focus colour
+            itself would otherwise hide it. }
+          if focusI >= 0 then
+          begin
+            cellR := CellRect(focusI);
+            InflateRect(cellR, -P.Scale(ringW + 1), -P.Scale(ringW + 1));
+            if not IsRectEmpty(cellR) then
+            begin
+              P.StrokeBorder(cellR, 0, 2, StyleColor('--focus-ring',
+                StyleColor('--accent', TyRGB(59, 130, 246))));
+              InflateRect(cellR, -P.Scale(2), -P.Scale(2));
+              if not IsRectEmpty(cellR) then
+                P.StrokeBorder(cellR, 0, 1, MarkInk(FItems[focusI].Color, st));
+            end;
           end;
         end;
       end;
@@ -680,16 +940,85 @@ var
 begin
   if not IsEnabled then Exit;
   inherited MouseDown(Button, Shift, X, Y);
-  if Button = mbLeft then
+  if not (Button in [mbLeft, mbRight]) then Exit;
+  idx := CellAt(X, Y);
+  if idx < 0 then Exit;
+  { The clicked cell is where the keyboard carries on from (VCL's Selection), whichever
+    button it was and whether or not that pick is enabled. }
+  SetFocusIndex(idx);
+  PickCell(idx, Button = mbRight);
+end;
+
+procedure TTyCustomColorGrid.DoEnter;
+begin
+  inherited DoEnter;
+  { The keyboard starts on the foreground cell, else the first one. }
+  if (FFocusIndex < 0) or (FFocusIndex >= FItems.Count) then
   begin
-    idx := CellAt(X, Y);
-    if (idx >= 0) and (FItems[idx] <> FSelectedItem) then
-    begin
-      FSelectedItem := FItems[idx];
-      Invalidate;
-      if Assigned(FOnChange) then FOnChange(Self);
+    FFocusIndex := SelectedIndex;
+    if (FFocusIndex < 0) and (FItems.Count > 0) then FFocusIndex := 0;
+  end;
+  Invalidate;
+end;
+
+procedure TTyCustomColorGrid.DoExit;
+begin
+  inherited DoExit;
+  Invalidate;   // the focus ring goes
+end;
+
+procedure TTyCustomColorGrid.KeyDown(var Key: Word; Shift: TShiftState);
+var
+  n, cur, target, rowStart: Integer;
+  background: Boolean;
+begin
+  inherited KeyDown(Key, Shift);
+  if (Key = 0) or not IsEnabled then Exit;
+  n := FItems.Count;
+  if n = 0 then Exit;
+  cur := GetFocusIndex;
+  { Space and Enter pick, as on a button: the foreground, or with Ctrl (Cmd) the background --
+    the keyboard's right button. Taken only when that pick is enabled, so Enter still reaches
+    the form's default button and Ctrl+Enter whatever the form gave it. Ctrl+Space is the
+    input-method switch on many systems and may never arrive; Ctrl+Enter always does. }
+  if Key in [VK_SPACE, VK_RETURN] then
+  begin
+    background := TyIsShortcutShift(Shift);
+    if (background and not FBackgroundEnabled) or (not background and not FForegroundEnabled) then
+      Exit;
+    if cur >= 0 then PickCell(cur, background);
+    Key := 0;
+    Exit;
+  end;
+  if cur < 0 then
+  begin
+    { No focus cell yet: any move lands on the foreground cell, else the first. }
+    if not (Key in [VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_HOME, VK_END]) then Exit;
+    target := SelectedIndex;
+    if target < 0 then target := 0;
+  end
+  else
+  begin
+    rowStart := cur - cur mod FColumns;
+    { Past the last cell is the last cell: SetFocusIndex clamps (the short last row's End, a
+      Right on the last cell). Before the first is not, so Left stops at 0 here. }
+    case Key of
+      VK_LEFT:  target := Max(cur - 1, 0);
+      VK_RIGHT: target := cur + 1;
+      { Up and Down keep the column; on the short last row a Down that has no cell under it
+        stays where it is. }
+      VK_UP:    if cur - FColumns >= 0 then target := cur - FColumns else target := cur;
+      VK_DOWN:  if cur + FColumns < n then target := cur + FColumns else target := cur;
+      VK_HOME:  if ssCtrl in Shift then target := 0 else target := rowStart;
+      VK_END:   if ssCtrl in Shift then target := n - 1 else target := rowStart + FColumns - 1;
+    else
+      Exit;
     end;
   end;
+  SetFocusIndex(target);
+  { Taken at an edge too: an arrow the grid does not use would move the focus to a sibling
+    (LCL's DoArrowKey). }
+  Key := 0;
 end;
 
 end.

@@ -1905,6 +1905,10 @@ type
     property Columns;
     property Items;
     property Selected;
+    property ForegroundIndex;
+    property BackgroundIndex;
+    property ForegroundEnabled;
+    property BackgroundEnabled;
     property OnChange;
     property Align;
     property Anchors;
