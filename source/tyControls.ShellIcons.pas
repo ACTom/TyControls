@@ -32,6 +32,24 @@ procedure TyAddPlaceIcons(ACollection: TTyCustomImageCollection; ANames: TString
   fpiByKind is drawn as a folder. }
 function TyPlaceIconIndex(AIcon: TTyFsPlaceIcon; ABase: Integer = 0): Integer;
 
+const
+  { #445. The kinds of drive that have a picture of their own, in the order TyAddDriveIcons
+    adds them. A fixed drive, a RAM disk and one the platform says nothing about are the
+    plain drive (TyPlaceIconName(fpiDrive)). }
+  TyDriveKindsWithIcon: array[0..2] of TTyFsDriveType = (fdtRemovable, fdtNetwork, fdtOptical);
+
+{ #445. The name of ADriveType's own picture ('drive-removable', 'drive-network',
+  'drive-optical'), '' for a kind drawn as the plain drive. }
+function TyDriveIconName(ADriveType: TTyFsDriveType): string;
+
+{ #445. Adds the three drive pictures -- removable, network, optical -- to ACollection under
+  their TyDriveIconName and appends those names to ANames, as TyAddPlaceIcons does. }
+procedure TyAddDriveIcons(ACollection: TTyCustomImageCollection; ANames: TStrings);
+
+{ #445. Where ADriveType's picture is in an image list whose first drive picture is image
+  ABase; -1 for a kind drawn as the plain drive. }
+function TyDriveIconIndex(ADriveType: TTyFsDriveType; ABase: Integer): Integer;
+
 implementation
 
 const
@@ -179,6 +197,93 @@ begin
       bmp.Free;
     end;
     if ANames <> nil then ANames.Add(TyPlaceIconName(icon));
+  end;
+end;
+
+{ ---------------------------------------------------------------------------
+  #445: the kinds of drive
+  --------------------------------------------------------------------------- }
+
+function TyDriveIconName(ADriveType: TTyFsDriveType): string;
+begin
+  case ADriveType of
+    fdtRemovable: Result := 'drive-removable';
+    fdtNetwork:   Result := 'drive-network';
+    fdtOptical:   Result := 'drive-optical';
+  else
+    Result := '';
+  end;
+end;
+
+function TyDriveIconIndex(ADriveType: TTyFsDriveType; ABase: Integer): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(TyDriveKindsWithIcon) do
+    if TyDriveKindsWithIcon[i] = ADriveType then Exit(ABase + i);
+  Result := -1;
+end;
+
+{ A USB stick: a body with a connector and a light. Same steel as the plain drive, so the
+  family reads as one. }
+procedure DrawRemovable(B: TBGRABitmap);
+var
+  body: TBGRAPixel;
+begin
+  body := BGRA(96, 116, 150);
+  B.FillRoundRectAntialias(44, 6, 84, 40, 4, 4, BGRA(176, 184, 196));     // connector
+  B.FillRectAntialias(52, 16, 60, 26, Shade(body, 0.6));                  // its two contacts
+  B.FillRectAntialias(68, 16, 76, 26, Shade(body, 0.6));
+  B.FillRoundRectAntialias(30, 36, 98, 122, 12, 12, body);                // body
+  B.FillRectAntialias(30, 36, 98, 56, BGRA(255, 255, 255, 30));           // top band
+  B.FillEllipseAntialias(64, 100, 6, 6, BGRA(120, 220, 140, 255));        // light
+end;
+
+{ The plain drive on a network: the chassis, a cable down and a bar it joins. }
+procedure DrawNetwork(B: TBGRABitmap);
+var
+  body: TBGRAPixel;
+begin
+  body := BGRA(96, 116, 150);
+  B.FillRoundRectAntialias(14, 14, 114, 70, 10, 10, body);                // chassis
+  B.FillRectAntialias(14, 14, 114, 38, BGRA(255, 255, 255, 30));          // top band
+  B.FillRoundRectAntialias(26, 48, 90, 56, 3, 3, Shade(body, 0.45));      // media slot
+  B.FillEllipseAntialias(100, 52, 5, 5, BGRA(120, 220, 140, 255));        // activity light
+  B.FillRectAntialias(58, 70, 70, 100, Shade(body, 0.7));                 // the cable
+  B.FillRoundRectAntialias(10, 100, 118, 112, 4, 4, BGRA(74, 168, 110));  // the network
+end;
+
+{ A disc: the silver ring, its hole, a sheen. }
+procedure DrawOptical(B: TBGRABitmap);
+begin
+  B.FillEllipseAntialias(64, 64, 54, 54, BGRA(176, 184, 200));            // the disc
+  B.FillEllipseAntialias(64, 64, 40, 40, BGRA(204, 212, 226));            // the data ring
+  B.FillPolyAntialias([PointF(64, 64), PointF(104, 30), PointF(116, 52)],
+    BGRA(255, 255, 255, 90));                                             // a sheen
+  B.FillEllipseAntialias(64, 64, 15, 15, BGRA(96, 116, 150));             // the hub
+  B.EraseEllipseAntialias(64, 64, 7, 7, 255);                             // the hole
+end;
+
+procedure TyAddDriveIcons(ACollection: TTyCustomImageCollection; ANames: TStrings);
+var
+  i: Integer;
+  bmp: TBGRABitmap;
+begin
+  for i := 0 to High(TyDriveKindsWithIcon) do
+  begin
+    bmp := TBGRABitmap.Create(G, G, BGRAPixelTransparent);
+    try
+      case TyDriveKindsWithIcon[i] of
+        fdtRemovable: DrawRemovable(bmp);
+        fdtNetwork:   DrawNetwork(bmp);
+      else
+        DrawOptical(bmp);
+      end;
+      ACollection.AddBitmap(TyDriveIconName(TyDriveKindsWithIcon[i]), bmp);
+    finally
+      bmp.Free;
+    end;
+    if ANames <> nil then ANames.Add(TyDriveIconName(TyDriveKindsWithIcon[i]));
   end;
 end;
 

@@ -96,6 +96,17 @@ type
   end;
   TTyFsRootArray = array of TTyFsRoot;
 
+  { #445. One attribute a file list can be filtered by: LCL's and VCL's TFileAttr
+    (filectrl.pp:40), value for value, so a ported FileType set reads the same. }
+  TTyFsFileAttr = (ftReadOnly, ftHidden, ftSystem, ftVolumeID, ftDirectory, ftArchive,
+    ftNormal);
+  TTyFsFileType = set of TTyFsFileAttr;
+
+  { #445. What kind of drive a root is, as far as the platform says: the picture a drive is
+    listed with. fdtUnknown -- the zero value -- is every root the platform says nothing
+    about (all of them off Windows), and is drawn as the plain drive. }
+  TTyFsDriveType = (fdtUnknown, fdtFixed, fdtRemovable, fdtNetwork, fdtOptical, fdtRamDisk);
+
   { One parsed segment of an LCL filter string: a human caption and the
     associated ';'-separated pattern list. }
   TTyFsFilterSpec = record Caption, Patterns: string; end;
@@ -280,6 +291,33 @@ function TyFsBreadcrumb(const APath: string): TStringArray;
   ADefaultExt (a leading dot is added if missing) is appended only when the
   resolved name has no extension. An empty ATyped returns ''. }
 function TyFsResolveSaveName(const ADir, ATyped, ADefaultExt: string): string;
+
+{ #445. The file attributes AFileType names, as the faXxx bits of a search record's Attr
+  (ftNormal has none). }
+function TyFsFileTypeAttr(const AFileType: TTyFsFileType): LongInt;
+
+{ #445. Whether AFileType keeps AEntry -- the attribute test of LCL's and VCL's
+  TFileListBox.FileType: with ftNormal in the set every entry passes; without it only an
+  entry carrying at least one of the attributes the set names (read-only, hidden, system,
+  volume, directory, archive). [ftReadOnly] keeps the read-only entries alone, [] keeps none. }
+function TyFsFileTypeKeeps(const AEntry: TTyFsEntry; const AFileType: TTyFsFileType): Boolean;
+
+{ #445. The kind of drive ARoot ('D:\') is. Windows asks GetDriveType, which does not touch
+  the drive; every other platform answers fdtUnknown. Never raises. }
+function TyFsDriveTypeOf(const ARoot: string): TTyFsDriveType;
+
+{ #445. The name the volume at ARoot carries ('Data'), '' when it has none or the platform
+  does not say. Windows only: the volume's label, or for a network drive the share it is
+  mapped to ('\\server\share'). A drive with no medium answers '' without the system's
+  "insert a disk" box, and A: and B: are not asked at all (a floppy would spin up). On other
+  platforms a mounted volume's folder already carries its name, so this answers ''. Touches
+  the drive: call it when the label is to be shown, not on every listing. }
+function TyFsVolumeLabel(const ARoot: string): string;
+
+{ #445. A drive's caption with its volume label: 'Data (D:)' -- ALabel, then the root's name
+  (TyFsRootName) in brackets, through the resource string rsTyVolumeCaption. Just the root's
+  name when ALabel is ''. }
+function TyFsVolumeCaption(const ARoot, ALabel: string): string;
 
 { A heuristic kind label for AEntry: 'Folder' for a directory, else
   UpperCase(extension-without-dot)+' File' when there is an extension, else
@@ -627,6 +665,124 @@ function TyFsRootName(const ARoot: string): string;
 begin
   Result := ExcludeTrailingPathDelimiter(ARoot);
   if Result = '' then Result := ARoot;   { '/' is all there is of that root }
+end;
+
+{ ---------------------------------------------------------------------------
+  #445: attributes, drive kinds, volume labels
+  --------------------------------------------------------------------------- }
+
+function TyFsFileTypeAttr(const AFileType: TTyFsFileType): LongInt;
+const
+  {$push}{$warn symbol_platform off}{$warn symbol_deprecated off}
+  cAttr: array[TTyFsFileAttr] of LongInt = (faReadOnly, faHidden, faSysFile, faVolumeId,
+    faDirectory, faArchive, 0);
+  {$pop}
+var
+  a: TTyFsFileAttr;
+begin
+  Result := 0;
+  for a := Low(TTyFsFileAttr) to High(TTyFsFileAttr) do
+    if a in AFileType then
+      Result := Result or cAttr[a];
+end;
+
+function TyFsFileTypeKeeps(const AEntry: TTyFsEntry; const AFileType: TTyFsFileType): Boolean;
+begin
+  if ftNormal in AFileType then Exit(True);
+  Result := (AEntry.Attr and TyFsFileTypeAttr(AFileType)) <> 0;
+end;
+
+{$IFDEF MSWINDOWS}
+type
+  TTyWNetGetConnectionW = function(lpLocalName, lpRemoteName: PWideChar;
+    var lpnLength: DWORD): DWORD; stdcall;
+
+{ The share a network drive is mapped to, '' when mpr.dll will not say. Looked up at run time:
+  only a program that shows a network drive's caption pays for the library. }
+function WinNetworkShare(const ADrive: UnicodeString): string;
+var
+  lib: HMODULE;
+  get: TTyWNetGetConnectionW;
+  buf: array[0..MAX_PATH] of WideChar;
+  len: DWORD;
+begin
+  Result := '';
+  lib := LoadLibrary('mpr.dll');
+  if lib = 0 then Exit;
+  try
+    Pointer(get) := GetProcAddress(lib, 'WNetGetConnectionW');
+    if not Assigned(get) then Exit;
+    FillChar(buf{%H-}, SizeOf(buf), 0);
+    len := Length(buf);
+    if get(PWideChar(ADrive), @buf[0], len) = NO_ERROR then
+      Result := UTF8Encode(UnicodeString(PWideChar(@buf[0])));
+  finally
+    FreeLibrary(lib);
+  end;
+end;
+{$ENDIF}
+
+function TyFsDriveTypeOf(const ARoot: string): TTyFsDriveType;
+begin
+  Result := fdtUnknown;
+  {$IFDEF MSWINDOWS}
+  if ARoot = '' then Exit;
+  case GetDriveTypeW(PWideChar(UTF8Decode(AppendPathDelim(ARoot)))) of
+    DRIVE_FIXED:     Result := fdtFixed;
+    DRIVE_REMOVABLE: Result := fdtRemovable;
+    DRIVE_REMOTE:    Result := fdtNetwork;
+    DRIVE_CDROM:     Result := fdtOptical;
+    DRIVE_RAMDISK:   Result := fdtRamDisk;
+  end;
+  {$ENDIF}
+end;
+
+function TyFsVolumeLabel(const ARoot: string): string;
+{$IFDEF MSWINDOWS}
+var
+  root: UnicodeString;
+  buf: array[0..MAX_PATH] of WideChar;
+  serial, maxLen, flags: DWORD;
+  oldMode: UINT;
+  kind: TTyFsDriveType;
+begin
+  Result := '';
+  if ARoot = '' then Exit;
+  root := UTF8Decode(AppendPathDelim(ARoot));
+  kind := TyFsDriveTypeOf(ARoot);
+  { A: and B: are floppy drives by convention: asking one for its label spins it up, and
+    VCL's drive box leaves them unlabelled for the same reason. }
+  if (kind = fdtRemovable) and (Length(root) >= 2) and (root[2] = ':')
+     and (UpCase(Char(root[1])) in ['A', 'B']) then Exit;
+  if kind = fdtNetwork then
+  begin
+    Result := WinNetworkShare(Copy(root, 1, 2));
+    Exit;
+  end;
+  FillChar(buf{%H-}, SizeOf(buf), 0);
+  { No "there is no disk in the drive" box for an empty card reader or optical drive. }
+  oldMode := SetErrorMode(SEM_FAILCRITICALERRORS);
+  try
+    serial := 0; maxLen := 0; flags := 0;
+    if GetVolumeInformationW(PWideChar(root), @buf[0], Length(buf), @serial, maxLen, flags,
+         nil, 0) then
+      Result := UTF8Encode(UnicodeString(PWideChar(@buf[0])));
+  finally
+    SetErrorMode(oldMode);
+  end;
+end;
+{$ELSE}
+begin
+  Result := '';
+end;
+{$ENDIF}
+
+function TyFsVolumeCaption(const ARoot, ALabel: string): string;
+begin
+  if ALabel = '' then
+    Result := TyFsRootName(ARoot)
+  else
+    Result := Format(rsTyVolumeCaption, [ALabel, TyFsRootName(ARoot)]);
 end;
 
 function TyFsRoots: TTyFsRootArray;

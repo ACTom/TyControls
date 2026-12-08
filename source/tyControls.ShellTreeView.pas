@@ -27,7 +27,7 @@ unit tyControls.ShellTreeView;
 interface
 
 uses
-  Classes, SysUtils, TypInfo, Graphics, Controls, ImgList,
+  Classes, SysUtils, Math, TypInfo, Graphics, Controls, ImgList, ExtCtrls, LCLType, LCLIntf,
   LazFileUtils,
   BGRABitmap, BGRABitmapTypes,
   tyControls.TreeView, tyControls.ImageCollection, tyControls.FileSystem,
@@ -109,6 +109,12 @@ type
     IsDir: Boolean;
   end;
 
+  { #445. A rename in place is about to happen: APath is the folder (or file) as it is on
+    disk, ANewName the leaf name the user typed. Change ANewName to rename it to something
+    else; set AAllow False to leave it as it is (the node keeps its name). }
+  TTyShellRenameEvent = procedure(Sender: TObject; const APath: string;
+    var ANewName: string; var AAllow: Boolean) of object;
+
   { ===================================================================
     TTyShellTreeView
     =================================================================== }
@@ -153,6 +159,26 @@ type
     FBusy:           Integer;
     FPendingRefresh: Boolean;
     FDraining:       Boolean;
+    { #445: rename in place. The tree's own OnEditing / OnNewText slots carry the shell's
+      handlers; the application's handlers live here, under the same published names. }
+    FOnRenaming:     TTyShellRenameEvent;
+    FAppEditing:     TTyTreeEditingEvent;
+    FAppNewText:     TTyTreeNewTextEvent;
+    FInDblClick:     Boolean;          { a double-click opens a folder, it does not rename it }
+    FArmOnUp:        Boolean;          { the press was a plain one on the focused node's name }
+    FSlowClickNode:  PTyTreeNode;      { the node a slow second click will rename }
+    FSlowClickTimer: TTimer;           { made the first time a slow click is armed }
+
+    { #445: the shell's halves of the tree's editing events. }
+    procedure ShellEditing(Sender: TTyCustomTreeView; Node: PTyTreeNode; Column: Integer;
+      var Allowed: Boolean);
+    procedure ShellNewText(Sender: TTyCustomTreeView; Node: PTyTreeNode; Column: Integer;
+      const NewText: string);
+    { Every materialised node at or under AOld -- and the selected path -- now names the
+      same place under ANew. The nodes stay (expanded, focused); only their paths move. }
+    procedure RemapPaths(const AOld, ANew: string);
+    procedure ArmSlowClick(ANode: PTyTreeNode);
+    procedure DisarmSlowClick;
 
     { Build the fixed-palette folder + drive + file glyphs and assign them to Images. }
     procedure BuildGlyphs;
@@ -236,6 +262,18 @@ type
       can list places of its own; an entry of Kind rkPlace is shown as a folder under its
       Display name, any other as a drive. }
     function  TopLevelPlaces: TTyFsRootArray; virtual;
+    { #445: the slow second click that renames, as Explorer's does. }
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure DblClick; override;
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    { The armed slow click elapsed: rename the node it was armed on, if it is still the
+      focused one. The timer's handler; protected so a test can stand in for the clock. }
+    procedure SlowClickElapsed(Sender: TObject);
+    { #445: the application's handlers, under the names the tree publishes them by. The
+      tree's own slots carry the shell's (ShellEditing / ShellNewText), which call these. }
+    property OnEditing: TTyTreeEditingEvent read FAppEditing write FAppEditing;
+    property OnNewText: TTyTreeNewTextEvent read FAppNewText write FAppNewText;
   public
     constructor Create(AOwner: TComponent); override;
     destructor  Destroy; override;
@@ -399,6 +437,19 @@ type
       rendered text -- ordering by extension, date or natural-numeric needs the
       file records, which is what this hands over. }
     property OnSortCompare: TTyFsCompareEvent read FOnSortCompare write SetOnSortCompare;
+    { #445. Rename in place renames the folder (or file) on disk. It is on when the tree is
+      editable -- toEditable in Options, i.e. ReadOnly False; off by default, as the tree
+      always was -- and starts as Explorer's does: F2, or a second, slow click on the name of
+      the node already selected. A double-click still opens the folder. Drives, places and a
+      scoped Root are not renamed.
+
+      This is asked first, with the name typed: change ANewName to use another, or set AAllow
+      False to keep the old one. A name that is blank, unchanged or holds a path delimiter is
+      dropped without asking; a rename the file system refuses (the name is taken, the folder
+      is in use) leaves the node as it was. After a rename the node, the folders under it
+      and the selection all carry the new path -- nothing is collapsed or re-read -- and
+      OnNewText fires with the new name. }
+    property OnRenaming: TTyShellRenameEvent read FOnRenaming write FOnRenaming;
     { A companion shell list, assignable in the Object Inspector: selecting a
       folder here loads it into the list. Without it the canonical two-control file
       browser could not be assembled in the designer at all, and every host had to
@@ -539,6 +590,7 @@ type
     property OnAddItem;
     property OnSortCompare;
     property ShellListView;
+    property OnRenaming;
   end;
 
 implementation
@@ -580,10 +632,16 @@ begin
 
   BuildGlyphs;
   PopulateRoots;
+
+  { #445: the tree's own editing slots carry the shell's handlers; the application's are
+    the ones published under the same names (FAppEditing / FAppNewText), and the shell's
+    call them. The seam reaches the base's slots past the redeclared properties. }
+  SetBaseEditHandlers(@ShellEditing, @ShellNewText);
 end;
 
 destructor TTyCustomShellTreeView.Destroy;
 begin
+  DisarmSlowClick;
   { FImages/FIcons are created ownerless (see BuildGlyphs). Free FImages first --
     its FreeNotification nils the inherited Images reference before we drop it. }
   FImages.Free;
@@ -999,7 +1057,166 @@ begin
       PushToList;
     end;
   end;
+  { #445: a slow click belongs to the node it was armed on. }
+  if (FSlowClickNode <> nil) and (FocusedNode <> FSlowClickNode) then DisarmSlowClick;
   inherited DoFocusChanged(Node);
+end;
+
+{ ---------------------------------------------------------------------------
+  #445: rename in place
+  --------------------------------------------------------------------------- }
+
+procedure TTyCustomShellTreeView.ShellEditing(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+  Column: Integer; var Allowed: Boolean);
+begin
+  DisarmSlowClick;
+  { A double-click on a name opens the folder, as in Explorer: the base would edit it. A
+    top-level node is a drive, a place or the scoped Root -- none is the tree's to rename. }
+  if FInDblClick or (Node = nil) or (Node^.Parent = RootNode) or (NodePath(Node) = '') then
+    Allowed := False;
+  if Allowed and Assigned(FAppEditing) then FAppEditing(Sender, Node, Column, Allowed);
+end;
+
+procedure TTyCustomShellTreeView.ShellNewText(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+  Column: Integer; const NewText: string);
+var
+  oldPath, newName, newPath: string;
+  allow: Boolean;
+begin
+  oldPath := NodePath(Node);
+  if oldPath = '' then Exit;
+  newName := Trim(NewText);
+  allow := True;
+  if Assigned(FOnRenaming) then FOnRenaming(Self, oldPath, newName, allow);
+  if not allow then Exit;
+  { A leaf name or nothing: a delimiter would move it elsewhere, and an unchanged one has
+    nothing to do (case-sensitive, so a rename that only changes case goes through). }
+  if (newName = '') or (Pos('/', newName) > 0) or (Pos('\', newName) > 0) then Exit;
+  if newName = ExtractFileName(oldPath) then Exit;
+  newPath := AppendPathDelim(ExtractFileDir(oldPath)) + newName;
+  if not RenameFileUTF8(oldPath, newPath) then Exit;
+  RemapPaths(oldPath, newPath);
+  { A linked list standing in the renamed folder's parent shows the new name now. }
+  if (FShellListView <> nil) and SameFileName(ChompPathDelim(FShellListView.Directory),
+       ChompPathDelim(ExtractFileDir(oldPath))) then
+    FShellListView.UpdateView;
+  if Assigned(FAppNewText) then FAppNewText(Sender, Node, Column, newName);
+end;
+
+procedure TTyCustomShellTreeView.RemapPaths(const AOld, ANew: string);
+var
+  i: Integer;
+  prefix: string;
+
+  function Moved(const APath: string; out AResult: string): Boolean;
+  begin
+    Result := True;
+    if SameFileName(APath, AOld) then
+      AResult := ANew
+    else if (Length(APath) > Length(prefix))
+         and SameFileName(Copy(APath, 1, Length(prefix)), prefix) then
+      AResult := AppendPathDelim(ANew) + Copy(APath, Length(prefix) + 1, MaxInt)
+    else
+      Result := False;
+  end;
+
+var
+  moved_: string;
+begin
+  prefix := AppendPathDelim(AOld);
+  for i := 0 to High(FNodes) do
+    if Moved(FNodes[i].Path, moved_) then FNodes[i].Path := moved_;
+  if (FSelectedPath <> '') and Moved(FSelectedPath, moved_) then
+  begin
+    FSelectedPath := moved_;
+    if Assigned(FOnPathChange) then FOnPathChange(Self);
+    PushToList;
+  end;
+  RequestRepaint;
+end;
+
+procedure TTyCustomShellTreeView.ArmSlowClick(ANode: PTyTreeNode);
+begin
+  if FSlowClickTimer = nil then
+  begin
+    FSlowClickTimer := TTimer.Create(Self);
+    FSlowClickTimer.Enabled := False;
+    FSlowClickTimer.OnTimer := @SlowClickElapsed;
+  end;
+  FSlowClickTimer.Enabled := False;
+  { The double-click time: a second press inside it is a double-click, which opens. }
+  FSlowClickTimer.Interval := Max(1, Integer(GetDoubleClickTime));
+  FSlowClickNode := ANode;
+  FSlowClickTimer.Enabled := True;
+end;
+
+procedure TTyCustomShellTreeView.DisarmSlowClick;
+begin
+  FSlowClickNode := nil;
+  if FSlowClickTimer <> nil then FSlowClickTimer.Enabled := False;
+end;
+
+procedure TTyCustomShellTreeView.SlowClickElapsed(Sender: TObject);
+var
+  node: PTyTreeNode;
+begin
+  node := FSlowClickNode;
+  DisarmSlowClick;
+  if (node = nil) or (node <> FocusedNode) or IsEditing then Exit;
+  EditNode(node, Header.MainColumn);   { toEditable and ShellEditing still decide }
+end;
+
+procedure TTyCustomShellTreeView.MouseDown(Button: TMouseButton; Shift: TShiftState;
+  X, Y: Integer);
+var
+  part: TTyTreeHitPart;
+  node: PTyTreeNode;
+begin
+  DisarmSlowClick;
+  FArmOnUp := False;
+  { Read BEFORE the press moves the focus: only a press on the node that was already
+    selected can become a slow click. }
+  if (Button = mbLeft) and (Shift * [ssShift, ssCtrl, ssAlt, ssDouble] = [])
+     and (toEditable in Options) and not IsEditing then
+  begin
+    node := GetNodeAtPoint(X, Y, part);
+    FArmOnUp := (node <> nil) and (node = FocusedNode) and (part = hpLabel);
+  end;
+  inherited MouseDown(Button, Shift, X, Y);
+end;
+
+procedure TTyCustomShellTreeView.MouseUp(Button: TMouseButton; Shift: TShiftState;
+  X, Y: Integer);
+var
+  part: TTyTreeHitPart;
+  node: PTyTreeNode;
+begin
+  inherited MouseUp(Button, Shift, X, Y);
+  if FArmOnUp and (Button = mbLeft) then
+  begin
+    FArmOnUp := False;
+    node := GetNodeAtPoint(X, Y, part);
+    if (node <> nil) and (node = FocusedNode) and (part = hpLabel) then
+      ArmSlowClick(node);
+  end;
+end;
+
+procedure TTyCustomShellTreeView.DblClick;
+begin
+  DisarmSlowClick;
+  FArmOnUp := False;
+  FInDblClick := True;
+  try
+    inherited DblClick;
+  finally
+    FInDblClick := False;
+  end;
+end;
+
+procedure TTyCustomShellTreeView.KeyDown(var Key: Word; Shift: TShiftState);
+begin
+  DisarmSlowClick;
+  inherited KeyDown(Key, Shift);
 end;
 
 { ---------------------------------------------------------------------------

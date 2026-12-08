@@ -2330,6 +2330,11 @@ msgstr "TB"
 msgid "Names follows the Collection while AutoFill is True. Set AutoFill to False to edit Names."
 msgstr "AutoFill 为 True 时，Names 跟随 Collection。要编辑 Names，请先把 AutoFill 设为 False。"
 
+#: tycontrols.strconsts.rstyvolumecaption
+#, object-pascal-format
+msgid "%0:s (%1:s)"
+msgstr "%0:s (%1:s)"
+
 #: tycontrols.strconsts.rstywindowmenuclose
 msgid "&Close"
 msgstr "关闭(&C)"

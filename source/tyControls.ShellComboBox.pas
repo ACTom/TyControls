@@ -33,6 +33,8 @@ const
   TyLookInDriveGlyph = 0;    { a depth-0 row (a root) }
   TyLookInFolderGlyph = 1;   { a deeper breadcrumb row (a folder) }
   TyLookInPlaceGlyphs = 2;   { #246: the first place picture (TyPlaceIconIndex's base) }
+  { #445: the first drive-kind picture (TyDriveIconIndex's base), after the nine places. }
+  TyLookInDriveKindGlyphs = TyLookInPlaceGlyphs + 9;
 
 type
   { One look-in row: a navigable Path, a friendly Display label, and its Depth in the
@@ -46,6 +48,10 @@ type
     { #246: a place of a places list, with the picture it has there. fpiByKind -- the zero
       value -- on every other row: the depth and Folder decide, as before. }
     Icon: TTyFsPlaceIcon;
+    { #445: what kind of drive a root row is, which picks its picture. fdtUnknown -- the zero
+      value, and what the pure functions below leave -- is the plain drive; the combo fills
+      it in for its own rows (TyFsDriveTypeOf). }
+    DriveType: TTyFsDriveType;
   end;
   TTyLookInPlaceArray = array of TTyLookInPlace;
 
@@ -83,6 +89,10 @@ type
     FFolders: TTyFsRootArray;       { those folders as BuildPlaces last listed them: the field
                                       is painted from this, not from a look at the disk }
     FCustomPlaces: TTyFilePlaces;   { #246: owned; the places SetPlaces gave, nil when none }
+    FShowVolumeLabels: Boolean;     { #445: 'Data (D:)' for a drive with a label }
+    procedure SetShowVolumeLabels(AValue: Boolean);
+    { #445: the drive rows of FPlaces get their kind and, with ShowVolumeLabels, their label. }
+    procedure DescribeDrives;
     procedure SetShowPlaces(AValue: Boolean);
     procedure SetDirectory(const AValue: string);
     { Rebuild Items from FDirectory: its breadcrumb, then the other roots. }
@@ -110,6 +120,11 @@ type
     { #163: the rows are the file system's, made again from Directory -- rows an older form file
       carries are dropped. }
     procedure Loaded; override;
+    { #445. The kind of the drive at ARoot, and its volume label: TyFsDriveTypeOf and
+      TyFsVolumeLabel. Virtual so a descendant can answer for drives the platform does not
+      describe (or describes slowly) -- a network share's own name, say. }
+    function DriveTypeOf(const ARoot: string): TTyFsDriveType; virtual;
+    function VolumeLabelOf(const ARoot: string): string; virtual;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -140,6 +155,15 @@ type
       (re-entrancy guard: DoSelect -> SetDirectory -> host navigates -> host sets Directory
       back -> must not loop). }
     property Directory: string read FDirectory write SetDirectory;
+    { #445. Show a drive with its volume label, as Explorer does: 'Data (D:)' rather than
+      'D:'. A drive with no label keeps its name alone; a network drive shows the share it is
+      mapped to. Windows only -- a mounted volume elsewhere is already listed under its name.
+
+      Off by default, so a combo on an existing form reads as it did. Asking a drive for its
+      label touches it (the floppy drives A: and B: are never asked), so the labels are read
+      when the drop-down is made again -- when Directory changes -- not on every paint. }
+    property ShowVolumeLabels: Boolean read FShowVolumeLabels write SetShowVolumeLabels
+      default False;
     { The user picked a place -- the host navigates to SelectedPath. }
     property OnSelectPath: TNotifyEvent read FOnSelectPath write FOnSelectPath;
   end;
@@ -217,6 +241,7 @@ type
     property Anchors;
     property Directory;
     property OnSelectPath;
+    property ShowVolumeLabels;
   end;
 
 implementation
@@ -476,6 +501,8 @@ begin
   FImages.Names.Text := 'drive' + LineEnding + 'folder';
   { #246: the place pictures after the two, from TyLookInPlaceGlyphs on. }
   TyAddPlaceIcons(FIcons, FImages.Names);
+  { #445: the kinds of drive after those, from TyLookInDriveKindGlyphs on. }
+  TyAddDriveIcons(FIcons, FImages.Names);
 end;
 
 function TTyCustomShellComboBox.DepthOfModel(AModel: Integer): Integer;
@@ -487,7 +514,17 @@ begin
 end;
 
 function TTyCustomShellComboBox.GlyphOfModel(AModel: Integer): Integer;
+var
+  kind: Integer;
 begin
+  { #445: a drive of a kind with a picture of its own -- a USB stick, a network drive, an
+    optical one -- is drawn as that kind, whether it is listed as a root or as a place. }
+  if (AModel >= 0) and (AModel <= High(FPlaces)) and not FPlaces[AModel].Folder
+     and (FPlaces[AModel].Icon in [fpiByKind, fpiDrive]) then
+  begin
+    kind := TyDriveIconIndex(FPlaces[AModel].DriveType, TyLookInDriveKindGlyphs);
+    if kind >= 0 then Exit(kind);
+  end;
   if (AModel >= 0) and (AModel <= High(FPlaces)) and (FPlaces[AModel].Icon <> fpiByKind) then
     Result := TyPlaceIconIndex(FPlaces[AModel].Icon, TyLookInPlaceGlyphs)
   else if (AModel >= 0) and (AModel <= High(FPlaces)) and FPlaces[AModel].Folder then
@@ -517,12 +554,18 @@ begin
   for i := 0 to High(FFolders) do
     if SameFileName(FFolders[i].Path, FDirectory) then
       Exit(FFolders[i].Display);
+  { #445: the current directory's row says it as the drop-down does -- with its volume label
+    when it is a drive and ShowVolumeLabels is on. Read from the rows, never from the drive:
+    this runs on every paint. }
+  for i := 0 to High(FPlaces) do
+    if SameFileName(FPlaces[i].Path, FDirectory) then
+      Exit(FPlaces[i].Display);
   Result := TyLookInLabelFor(FDirectory, TyFsRoots);
 end;
 
 function TTyCustomShellComboBox.FieldGlyph: Integer;
 var
-  i, depth: Integer;
+  i: Integer;
 begin
   if FCustomPlaces <> nil then
   begin
@@ -530,12 +573,55 @@ begin
     if i >= 0 then Exit(TyPlaceIconIndex(FCustomPlaces[i].Icon, TyLookInPlaceGlyphs));
   end;
   { The current dir is always the last breadcrumb -> a valid selected row -> its depth
-    picks the glyph. }
+    (and, at a drive, the drive's kind -- #445) picks the glyph. }
   if (ItemIndex >= 0) and (ItemIndex < Items.Count) then
-    depth := DepthOfModel(PtrInt(Items.Objects[ItemIndex]))
+    Result := GlyphOfModel(PtrInt(Items.Objects[ItemIndex]))
   else
-    depth := 1;   { fall back to a folder glyph }
-  Result := GlyphForDepth(depth);
+    Result := GlyphForDepth(1);   { fall back to a folder glyph }
+end;
+
+procedure TTyCustomShellComboBox.SetShowVolumeLabels(AValue: Boolean);
+begin
+  if FShowVolumeLabels = AValue then Exit;
+  FShowVolumeLabels := AValue;
+  BuildPlaces;
+end;
+
+procedure TTyCustomShellComboBox.DescribeDrives;
+var
+  roots: TTyFsRootArray;
+  i, j: Integer;
+  isDrive: Boolean;
+begin
+  roots := TyFsRoots;
+  for i := 0 to High(FPlaces) do
+  begin
+    if (FPlaces[i].Depth <> 0) or FPlaces[i].Folder then Continue;
+    isDrive := False;
+    for j := 0 to High(roots) do
+      if (roots[j].Kind in [rkDrive, rkRoot, rkVolume])
+         and SameFileName(ChompPathDelim(roots[j].Path), ChompPathDelim(FPlaces[i].Path)) then
+      begin
+        isDrive := True;
+        Break;
+      end;
+    if not isDrive then Continue;
+    FPlaces[i].DriveType := DriveTypeOf(FPlaces[i].Path);
+    { Only a row that shows the drive's bare name: a places list may have given it a caption
+      of its own, and that stays. }
+    if FShowVolumeLabels and (FPlaces[i].Display = TyFsRootName(FPlaces[i].Path)) then
+      FPlaces[i].Display := TyFsVolumeCaption(FPlaces[i].Path, VolumeLabelOf(FPlaces[i].Path));
+  end;
+end;
+
+function TTyCustomShellComboBox.DriveTypeOf(const ARoot: string): TTyFsDriveType;
+begin
+  Result := TyFsDriveTypeOf(ARoot);
+end;
+
+function TTyCustomShellComboBox.VolumeLabelOf(const ARoot: string): string;
+begin
+  Result := TyFsVolumeLabel(ARoot);
 end;
 
 procedure TTyCustomShellComboBox.SetPlaces(APlaces: TTyFilePlaces);
@@ -610,6 +696,7 @@ begin
       FFolders := KnownFolders;
       FPlaces := TyLookInPlaces(FDirectory, FFolders);
     end;
+    DescribeDrives;   { #445 }
     Items.Clear;
     { Plain Display -- hierarchy is drawn as pixel indentation from Depth (via Objects[]),
       not as leading spaces in the item text. }

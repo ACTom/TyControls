@@ -1,0 +1,783 @@
+unit test.shell.vcl;
+{ #445 -- the shell controls' VCL gaps: the file list's attribute filter (FileType), columns an
+  application fills (OnGetColumnText), rename in place in the shell tree (F2 / slow click /
+  OnRenaming), and the look-in combo's drive kinds and volume labels.
+
+  Headless: controls are made without a window; the tree that edits is parented on a form
+  that is never shown, so it has a layout to hit-test against. Every test that touches the
+  disk works in a process-unique folder under the temp folder and removes it after. }
+{$mode objfpc}{$H+}
+interface
+
+uses
+  Classes, SysUtils, Types, Controls, Forms, LCLType,
+  LazFileUtils, FileUtil,
+  fpcunit, testregistry,
+  tyControls.Columns, tyControls.FileSystem, tyControls.TreeView, tyControls.Edit,
+  tyControls.ShellListView, tyControls.ShellTreeView, tyControls.ShellComboBox,
+  tyControls.ShellIcons;
+
+type
+  TVclShellListAccess = class(TTyShellListView)
+  public
+    function XText(AIndex, AColumn: Integer): string;
+    function XOrderAt(ADisplayPos: Integer): Integer;
+    procedure XLayout;
+  end;
+
+  TVclShellTreeAccess = class(TTyShellTreeView)
+  public
+    function XNodePath(ANode: PTyTreeNode): string;
+    function XEditor: TTyEdit;
+    procedure XMouseDown(X, Y: Integer; AShift: TShiftState = []);
+    procedure XMouseUp(X, Y: Integer);
+    procedure XDblClick;
+    procedure XSlowClickElapsed;
+  end;
+
+  { A combo whose drives are described by the test, not by this machine. }
+  TVclShellComboAccess = class(TTyShellComboBox)
+  protected
+    function DriveTypeOf(const ARoot: string): TTyFsDriveType; override;
+    function VolumeLabelOf(const ARoot: string): string; override;
+  public
+    function XRowOf(const APath: string): Integer;   { model row whose Path is APath }
+    function XDisplayOf(const APath: string): string;
+    function XFieldCaption: string;
+    function XFieldGlyph: Integer;
+  end;
+
+  { The shared temp folder. }
+  TVclShellDiskTest = class(TTestCase)
+  protected
+    FRoot: string;
+    procedure WriteFile(const AName: string; ASize: Integer = 4);
+    procedure SetUp; override;
+    procedure TearDown; override;
+  end;
+
+  TVclShellFileTypeTest = class(TVclShellDiskTest)
+  private
+    FList: TVclShellListAccess;
+    function Names: string;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestFileTypeKeepsByAttribute;
+    procedure TestFileTypeAttrMapsEachAttribute;
+    procedure TestReadOnlyAloneListsTheReadOnlyFile;
+    procedure TestFileTypeIsAViewOfObjectTypes;
+    procedure TestDefaultFileTypeListsWhatItAlwaysListed;
+  end;
+
+  TVclShellColumnTextTest = class(TVclShellDiskTest)
+  private
+    FList: TVclShellListAccess;
+    FSeen: string;
+    procedure ColumnText(Sender: TObject; const AEntry: TTyFsEntry; AColumn: Integer;
+      var AText: string);
+    function RowOf(const AName: string): Integer;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestAnAddedColumnShowsWhatTheEventSays;
+    procedure TestTheListsOwnColumnArriveFilledIn;
+    procedure TestSortingByAnAddedColumnUsesItsText;
+    procedure TestAutoSizeFitsAnAddedColumnToo;
+  end;
+
+  TVclShellTreeRenameTest = class(TVclShellDiskTest)
+  private
+    FForm: TForm;
+    FTree: TVclShellTreeAccess;
+    FNewTexts: string;
+    FVeto: Boolean;
+    FRewrite: string;
+    FAppEditing: Integer;
+    procedure Renaming(Sender: TObject; const APath: string; var ANewName: string;
+      var AAllow: Boolean);
+    procedure AppNewText(Sender: TTyCustomTreeView; Node: PTyTreeNode; Column: Integer;
+      const NewText: string);
+    procedure AppEditing(Sender: TTyCustomTreeView; Node: PTyTreeNode; Column: Integer;
+      var Allowed: Boolean);
+    function ChildNamed(AParent: PTyTreeNode; const AName: string): PTyTreeNode;
+    function LabelPoint(ANode: PTyTreeNode): TPoint;
+    function Rename(ANode: PTyTreeNode; const AText: string): Boolean;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestEditingTheNameRenamesTheFolderOnDisk;
+    procedure TestTheNodesUnderARenamedFolderFollowIt;
+    procedure TestOnRenamingCanVetoAndRewrite;
+    procedure TestATopLevelNodeIsNotRenamed;
+    procedure TestAReadOnlyTreeDoesNotRename;
+    procedure TestASlowSecondClickRenames;
+    procedure TestAFirstClickDoesNotArmARename;
+    procedure TestADoubleClickOpensAndDoesNotRename;
+    procedure TestTheApplicationsOnEditingStillDecides;
+  end;
+
+  TVclShellDriveTest = class(TTestCase)
+  published
+    procedure TestVolumeCaptionPutsTheLabelFirst;
+    procedure TestDriveIconIndexCoversTheKindsWithAPicture;
+    procedure TestADriveRowIsDrawnAsItsKind;
+    procedure TestVolumeLabelsShowOnlyWhenAsked;
+    procedure TestTheFieldSaysTheDriveWithItsLabel;
+    {$IFDEF MSWINDOWS}
+    procedure TestTheSystemDriveIsFixed;
+    {$ENDIF}
+  end;
+
+implementation
+
+var
+  GDriveType: TTyFsDriveType = fdtUnknown;
+  GLabel: string = '';
+
+{ TVclShellListAccess }
+
+function TVclShellListAccess.XText(AIndex, AColumn: Integer): string;
+begin
+  Result := GetItemText(AIndex, AColumn);
+end;
+
+function TVclShellListAccess.XOrderAt(ADisplayPos: Integer): Integer;
+begin
+  Result := DisplayToItem(ADisplayPos);
+end;
+
+procedure TVclShellListAccess.XLayout;
+begin
+  UpdateScrollBars;
+  Resize;
+end;
+
+{ TVclShellTreeAccess }
+
+function TVclShellTreeAccess.XNodePath(ANode: PTyTreeNode): string;
+begin
+  Result := NodePath(ANode);
+end;
+
+function TVclShellTreeAccess.XEditor: TTyEdit;
+begin
+  Result := InlineEditor;
+end;
+
+procedure TVclShellTreeAccess.XMouseDown(X, Y: Integer; AShift: TShiftState);
+begin
+  MouseDown(mbLeft, AShift, X, Y);
+end;
+
+procedure TVclShellTreeAccess.XMouseUp(X, Y: Integer);
+begin
+  MouseUp(mbLeft, [], X, Y);
+end;
+
+procedure TVclShellTreeAccess.XDblClick;
+begin
+  DblClick;
+end;
+
+procedure TVclShellTreeAccess.XSlowClickElapsed;
+begin
+  SlowClickElapsed(nil);
+end;
+
+{ TVclShellComboAccess }
+
+function TVclShellComboAccess.DriveTypeOf(const ARoot: string): TTyFsDriveType;
+begin
+  Result := GDriveType;
+end;
+
+function TVclShellComboAccess.VolumeLabelOf(const ARoot: string): string;
+begin
+  Result := GLabel;
+end;
+
+{ The current directory's row is the one selected (BuildPlaces selects it); the tests only
+  ever ask for that one, so it is read through the selection, never by moving it. }
+function TVclShellComboAccess.XRowOf(const APath: string): Integer;
+begin
+  Result := -1;
+  if (ItemIndex >= 0) and SameFileName(ChompPathDelim(SelectedPath), ChompPathDelim(APath)) then
+    Result := PtrInt(Items.Objects[ItemIndex]);
+end;
+
+function TVclShellComboAccess.XDisplayOf(const APath: string): string;
+begin
+  Result := '';
+  if (ItemIndex >= 0) and SameFileName(ChompPathDelim(SelectedPath), ChompPathDelim(APath)) then
+    Result := Items[ItemIndex];
+end;
+
+function TVclShellComboAccess.XFieldCaption: string;
+begin
+  Result := FieldCaption;
+end;
+
+function TVclShellComboAccess.XFieldGlyph: Integer;
+begin
+  Result := FieldGlyph;
+end;
+
+{ TVclShellDiskTest }
+
+procedure TVclShellDiskTest.WriteFile(const AName: string; ASize: Integer);
+var
+  fs: TFileStream;
+  buf: array of Byte;
+begin
+  fs := TFileStream.Create(AppendPathDelim(FRoot) + AName, fmCreate);
+  try
+    SetLength(buf, ASize);
+    if ASize > 0 then
+    begin
+      FillChar(buf[0], ASize, 65);
+      fs.WriteBuffer(buf[0], ASize);
+    end;
+  finally
+    fs.Free;
+  end;
+end;
+
+procedure TVclShellDiskTest.SetUp;
+begin
+  FRoot := ChompPathDelim(AppendPathDelim(GetTempDir) + 'tyvclshell_' + ClassName + '_' +
+    IntToStr(GetProcessID));
+  if DirectoryExistsUTF8(FRoot) then DeleteDirectory(FRoot, False);
+  ForceDirectoriesUTF8(FRoot);
+end;
+
+procedure TVclShellDiskTest.TearDown;
+var
+  sr: TSearchRec;
+begin
+  { A read-only file would keep the folder from going. }
+  if FindFirstUTF8(AppendPathDelim(FRoot) + '*', faAnyFile, sr) = 0 then
+    try
+      repeat
+        if (sr.Attr and faReadOnly) <> 0 then
+          FileSetAttrUTF8(AppendPathDelim(FRoot) + sr.Name, sr.Attr and not faReadOnly);
+      until FindNextUTF8(sr) <> 0;
+    finally
+      FindCloseUTF8(sr);
+    end;
+  if (FRoot <> '') and DirectoryExistsUTF8(FRoot) then DeleteDirectory(FRoot, False);
+end;
+
+{ ---------------------------------------------------------------------------
+  FileType
+  --------------------------------------------------------------------------- }
+
+procedure TVclShellFileTypeTest.SetUp;
+begin
+  inherited SetUp;
+  ForceDirectoriesUTF8(AppendPathDelim(FRoot) + 'sub');
+  WriteFile('plain.txt');
+  WriteFile('ro.txt');
+  FileSetAttrUTF8(AppendPathDelim(FRoot) + 'ro.txt',
+    FileGetAttrUTF8(AppendPathDelim(FRoot) + 'ro.txt') or faReadOnly);
+  FList := TVclShellListAccess.Create(nil);
+end;
+
+procedure TVclShellFileTypeTest.TearDown;
+begin
+  FreeAndNil(FList);
+  inherited TearDown;
+end;
+
+function TVclShellFileTypeTest.Names: string;
+var
+  i: Integer;
+  sl: TStringList;
+begin
+  sl := TStringList.Create;
+  try
+    sl.Sorted := True;
+    for i := 0 to High(FList.Entries) do
+      sl.Add(FList.Entries[i].Name);
+    sl.Delimiter := ',';
+    Result := sl.DelimitedText;
+  finally
+    sl.Free;
+  end;
+end;
+
+procedure TVclShellFileTypeTest.TestFileTypeKeepsByAttribute;
+var
+  e: TTyFsEntry;
+begin
+  e := Default(TTyFsEntry);
+  e.Attr := faReadOnly;
+  AssertTrue('ftNormal keeps everything', TyFsFileTypeKeeps(e, [ftNormal]));
+  AssertTrue('[ftReadOnly] keeps a read-only entry', TyFsFileTypeKeeps(e, [ftReadOnly]));
+  AssertFalse('[ftArchive] drops an entry that is only read-only', TyFsFileTypeKeeps(e, [ftArchive]));
+  AssertFalse('[] keeps nothing', TyFsFileTypeKeeps(e, []));
+  e.Attr := faDirectory;
+  AssertTrue('[ftDirectory] keeps a folder', TyFsFileTypeKeeps(e, [ftDirectory]));
+  AssertFalse('[ftReadOnly] drops a folder', TyFsFileTypeKeeps(e, [ftReadOnly]));
+end;
+
+procedure TVclShellFileTypeTest.TestFileTypeAttrMapsEachAttribute;
+begin
+  {$push}{$warn symbol_platform off}{$warn symbol_deprecated off}
+  AssertEquals('ftReadOnly', faReadOnly, TyFsFileTypeAttr([ftReadOnly]));
+  AssertEquals('ftHidden', faHidden, TyFsFileTypeAttr([ftHidden]));
+  AssertEquals('ftSystem', faSysFile, TyFsFileTypeAttr([ftSystem]));
+  AssertEquals('ftVolumeID', faVolumeId, TyFsFileTypeAttr([ftVolumeID]));
+  AssertEquals('ftDirectory', faDirectory, TyFsFileTypeAttr([ftDirectory]));
+  AssertEquals('ftArchive', faArchive, TyFsFileTypeAttr([ftArchive]));
+  {$pop}
+  AssertEquals('ftNormal has no bit', 0, TyFsFileTypeAttr([ftNormal]));
+end;
+
+procedure TVclShellFileTypeTest.TestReadOnlyAloneListsTheReadOnlyFile;
+begin
+  FList.LoadDirectory(FRoot);
+  AssertEquals('setup: all three', 'plain.txt,ro.txt,sub', Names);
+  FList.FileType := [ftReadOnly];
+  AssertEquals('[ftReadOnly]: the read-only file alone', 'ro.txt', Names);
+  FList.FileType := [ftReadOnly, ftDirectory];
+  AssertEquals('[ftReadOnly, ftDirectory]: and the folder', 'ro.txt,sub', Names);
+  FList.FileType := [ftNormal];
+  AssertEquals('[ftNormal] (VCL''s default): the files', 'plain.txt,ro.txt', Names);
+end;
+
+procedure TVclShellFileTypeTest.TestFileTypeIsAViewOfObjectTypes;
+begin
+  AssertTrue('default', FList.FileType = [ftNormal, ftDirectory]);
+  FList.FileType := [ftNormal];
+  AssertTrue('no ftDirectory = no fotFolders', FList.ObjectTypes = [fotFiles]);
+  FList.ShowHidden := True;
+  AssertTrue('ShowHidden is ftHidden', FList.FileType = [ftNormal, ftHidden]);
+  FList.ObjectTypes := [fotFolders, fotFiles];
+  AssertTrue('ObjectTypes moves FileType', FList.FileType = [ftNormal, ftDirectory]);
+  AssertFalse('...and ShowHidden', FList.ShowHidden);
+  FList.FileType := [ftHidden, ftReadOnly];
+  AssertTrue('ftHidden turns ShowHidden on', FList.ShowHidden);
+  AssertTrue('the set reads back', FList.FileType = [ftHidden, ftReadOnly]);
+end;
+
+procedure TVclShellFileTypeTest.TestDefaultFileTypeListsWhatItAlwaysListed;
+begin
+  FList.LoadDirectory(FRoot);
+  AssertEquals('folders and files', 'plain.txt,ro.txt,sub', Names);
+  FList.FileType := [ftNormal, ftDirectory];   { the default, written }
+  AssertEquals('unchanged', 'plain.txt,ro.txt,sub', Names);
+end;
+
+{ ---------------------------------------------------------------------------
+  OnGetColumnText
+  --------------------------------------------------------------------------- }
+
+procedure TVclShellColumnTextTest.SetUp;
+begin
+  inherited SetUp;
+  WriteFile('a.txt');
+  WriteFile('b.txt');
+  WriteFile('c.txt');
+  ForceDirectoriesUTF8(AppendPathDelim(FRoot) + 'd');
+  FList := TVclShellListAccess.Create(nil);
+  FList.OnGetColumnText := @ColumnText;
+end;
+
+procedure TVclShellColumnTextTest.TearDown;
+begin
+  FreeAndNil(FList);
+  inherited TearDown;
+end;
+
+procedure TVclShellColumnTextTest.ColumnText(Sender: TObject; const AEntry: TTyFsEntry;
+  AColumn: Integer; var AText: string);
+begin
+  if AColumn = 0 then FSeen := AText;
+  if AColumn <> 4 then Exit;
+  { Opposite to the names: c first, a last. }
+  if AEntry.Name = 'a.txt' then AText := '3'
+  else if AEntry.Name = 'b.txt' then AText := '2'
+  else if AEntry.Name = 'c.txt' then AText := '1'
+  else AText := '9';
+end;
+
+function TVclShellColumnTextTest.RowOf(const AName: string): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(FList.Entries) do
+    if FList.Entries[i].Name = AName then Exit(i);
+  Result := -1;
+end;
+
+procedure TVclShellColumnTextTest.TestAnAddedColumnShowsWhatTheEventSays;
+begin
+  FList.Header.Columns.Add;
+  FList.LoadDirectory(FRoot);
+  AssertEquals('the added column', '3', FList.XText(RowOf('a.txt'), 4));
+  AssertEquals('another row', '1', FList.XText(RowOf('c.txt'), 4));
+end;
+
+procedure TVclShellColumnTextTest.TestTheListsOwnColumnArriveFilledIn;
+begin
+  FList.LoadDirectory(FRoot);
+  FSeen := '';
+  AssertEquals('the name column still the name', 'b.txt', FList.XText(RowOf('b.txt'), 0));
+  AssertEquals('the handler saw the list''s own text', 'b.txt', FSeen);
+end;
+
+procedure TVclShellColumnTextTest.TestSortingByAnAddedColumnUsesItsText;
+begin
+  FList.Header.Columns.Add;
+  FList.LoadDirectory(FRoot);
+  FList.SortColumn := 4;
+  AssertEquals('the folder first', 'd', FList.Entries[FList.XOrderAt(0)].Name);
+  AssertEquals('then by the column''s text: 1', 'c.txt', FList.Entries[FList.XOrderAt(1)].Name);
+  AssertEquals('2', 'b.txt', FList.Entries[FList.XOrderAt(2)].Name);
+  AssertEquals('3', 'a.txt', FList.Entries[FList.XOrderAt(3)].Name);
+end;
+
+procedure TVclShellColumnTextTest.TestAutoSizeFitsAnAddedColumnToo;
+var
+  i, sum, avail: Integer;
+begin
+  FList.Font.PixelsPerInch := 96;
+  FList.SetBounds(0, 0, 600, 200);
+  FList.LoadDirectory(FRoot);
+  FList.XLayout;
+  (FList.Header.Columns.Add as TTyColumn).Width := 100;
+  FList.SetBounds(0, 0, 700, 200);
+  FList.XLayout;
+  sum := 0;
+  for i := 0 to FList.Header.Columns.Count - 1 do
+    Inc(sum, TTyColumn(FList.Header.Columns.Items[i]).Width);
+  avail := FList.ClientWidth;
+  if FList.VScrollBar.Visible then Dec(avail, FList.VScrollBar.Width);
+  AssertEquals('five columns, fitted to the pane', avail, sum);
+end;
+
+{ ---------------------------------------------------------------------------
+  Rename in place
+  --------------------------------------------------------------------------- }
+
+procedure TVclShellTreeRenameTest.SetUp;
+begin
+  inherited SetUp;
+  ForceDirectoriesUTF8(AppendPathDelim(FRoot) + 'alpha' + PathDelim + 'inner');
+  ForceDirectoriesUTF8(AppendPathDelim(FRoot) + 'beta');
+  FForm := TForm.CreateNew(nil);
+  FTree := TVclShellTreeAccess.Create(FForm);
+  FTree.Parent := FForm;
+  FTree.Font.PixelsPerInch := 96;
+  FTree.SetBounds(0, 0, 400, 300);
+  FTree.Root := FRoot;
+  FTree.Options := FTree.Options + [toEditable];
+  FTree.OnRenaming := @Renaming;
+  FTree.OnNewText := @AppNewText;
+  FTree.Expanded[FTree.GetFirst] := True;
+  FNewTexts := '';
+  FVeto := False;
+  FRewrite := '';
+  FAppEditing := 0;
+end;
+
+procedure TVclShellTreeRenameTest.TearDown;
+begin
+  FreeAndNil(FForm);
+  inherited TearDown;
+end;
+
+procedure TVclShellTreeRenameTest.Renaming(Sender: TObject; const APath: string;
+  var ANewName: string; var AAllow: Boolean);
+begin
+  if FVeto then AAllow := False;
+  if FRewrite <> '' then ANewName := FRewrite;
+end;
+
+procedure TVclShellTreeRenameTest.AppNewText(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+  Column: Integer; const NewText: string);
+begin
+  FNewTexts := FNewTexts + NewText + ';';
+end;
+
+procedure TVclShellTreeRenameTest.AppEditing(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+  Column: Integer; var Allowed: Boolean);
+begin
+  Inc(FAppEditing);
+  Allowed := False;
+end;
+
+function TVclShellTreeRenameTest.ChildNamed(AParent: PTyTreeNode;
+  const AName: string): PTyTreeNode;
+begin
+  Result := FTree.GetFirstChild(AParent);
+  while Result <> nil do
+  begin
+    if ExtractFileName(FTree.XNodePath(Result)) = AName then Exit;
+    Result := FTree.GetNextSibling(Result);
+  end;
+end;
+
+function TVclShellTreeRenameTest.LabelPoint(ANode: PTyTreeNode): TPoint;
+var
+  r: TRect;
+  x: Integer;
+  part: TTyTreeHitPart;
+begin
+  AssertTrue('setup: the node has a cell', FTree.GetCellRect(ANode, FTree.Header.MainColumn, r));
+  for x := r.Left to r.Right - 1 do
+    if (FTree.GetNodeAtPoint(x, (r.Top + r.Bottom) div 2, part) = ANode) and (part = hpLabel) then
+      Exit(Point(x + 2, (r.Top + r.Bottom) div 2));
+  Fail('setup: no label point on the node');
+end;
+
+function TVclShellTreeRenameTest.Rename(ANode: PTyTreeNode; const AText: string): Boolean;
+begin
+  FTree.FocusedNode := ANode;
+  Result := FTree.EditNode(ANode, FTree.Header.MainColumn);
+  if not Result then Exit;
+  FTree.XEditor.Text := AText;
+  FTree.EndEditNode;
+end;
+
+procedure TVclShellTreeRenameTest.TestEditingTheNameRenamesTheFolderOnDisk;
+var
+  node: PTyTreeNode;
+begin
+  node := ChildNamed(FTree.GetFirst, 'beta');
+  AssertNotNull('setup: beta', node);
+  AssertTrue('the edit opens', Rename(node, 'gamma'));
+  AssertTrue('gamma is on disk', DirectoryExistsUTF8(AppendPathDelim(FRoot) + 'gamma'));
+  AssertFalse('beta is not', DirectoryExistsUTF8(AppendPathDelim(FRoot) + 'beta'));
+  AssertEquals('the node names the new path', AppendPathDelim(FRoot) + 'gamma',
+    FTree.XNodePath(node));
+  AssertEquals('the selection follows', AppendPathDelim(FRoot) + 'gamma', FTree.SelectedPath);
+  AssertEquals('the application heard the new name', 'gamma;', FNewTexts);
+end;
+
+procedure TVclShellTreeRenameTest.TestTheNodesUnderARenamedFolderFollowIt;
+var
+  alpha, inner: PTyTreeNode;
+begin
+  alpha := ChildNamed(FTree.GetFirst, 'alpha');
+  FTree.Expanded[alpha] := True;
+  inner := ChildNamed(alpha, 'inner');
+  AssertNotNull('setup: inner', inner);
+  AssertTrue('renamed', Rename(alpha, 'omega'));
+  AssertEquals('the child moved with it',
+    AppendPathDelim(FRoot) + 'omega' + PathDelim + 'inner', FTree.XNodePath(inner));
+  AssertTrue('still expanded', FTree.Expanded[alpha]);
+end;
+
+procedure TVclShellTreeRenameTest.TestOnRenamingCanVetoAndRewrite;
+var
+  node: PTyTreeNode;
+begin
+  node := ChildNamed(FTree.GetFirst, 'beta');
+  FVeto := True;
+  Rename(node, 'gamma');
+  AssertTrue('vetoed: beta stays', DirectoryExistsUTF8(AppendPathDelim(FRoot) + 'beta'));
+  AssertEquals('vetoed: nothing heard', '', FNewTexts);
+  FVeto := False;
+  FRewrite := 'delta';
+  Rename(node, 'gamma');
+  AssertTrue('rewritten: delta', DirectoryExistsUTF8(AppendPathDelim(FRoot) + 'delta'));
+  AssertFalse('not gamma', DirectoryExistsUTF8(AppendPathDelim(FRoot) + 'gamma'));
+end;
+
+procedure TVclShellTreeRenameTest.TestATopLevelNodeIsNotRenamed;
+begin
+  FTree.FocusedNode := FTree.GetFirst;
+  AssertFalse('the scoped root does not open an editor',
+    FTree.EditNode(FTree.GetFirst, FTree.Header.MainColumn));
+end;
+
+procedure TVclShellTreeRenameTest.TestAReadOnlyTreeDoesNotRename;
+var
+  node: PTyTreeNode;
+begin
+  FTree.Options := FTree.Options - [toEditable];
+  node := ChildNamed(FTree.GetFirst, 'beta');
+  AssertFalse('no editor', Rename(node, 'gamma'));
+  AssertTrue('beta stays', DirectoryExistsUTF8(AppendPathDelim(FRoot) + 'beta'));
+end;
+
+procedure TVclShellTreeRenameTest.TestASlowSecondClickRenames;
+var
+  node: PTyTreeNode;
+  pt: TPoint;
+begin
+  node := ChildNamed(FTree.GetFirst, 'beta');
+  FTree.FocusedNode := node;
+  pt := LabelPoint(node);
+  FTree.XMouseDown(pt.X, pt.Y);
+  FTree.XMouseUp(pt.X, pt.Y);
+  AssertFalse('not yet: the double-click time has not passed', FTree.IsEditing);
+  FTree.XSlowClickElapsed;
+  AssertTrue('the slow click opened the editor', FTree.IsEditing);
+  FTree.CancelEdit;
+end;
+
+procedure TVclShellTreeRenameTest.TestAFirstClickDoesNotArmARename;
+var
+  beta, alpha: PTyTreeNode;
+  pt: TPoint;
+begin
+  alpha := ChildNamed(FTree.GetFirst, 'alpha');
+  beta := ChildNamed(FTree.GetFirst, 'beta');
+  FTree.FocusedNode := alpha;
+  pt := LabelPoint(beta);
+  FTree.XMouseDown(pt.X, pt.Y);   { selects beta: a first click }
+  FTree.XMouseUp(pt.X, pt.Y);
+  FTree.XSlowClickElapsed;
+  AssertFalse('a click that selects does not rename', FTree.IsEditing);
+end;
+
+procedure TVclShellTreeRenameTest.TestADoubleClickOpensAndDoesNotRename;
+var
+  alpha: PTyTreeNode;
+  pt: TPoint;
+begin
+  alpha := ChildNamed(FTree.GetFirst, 'alpha');
+  FTree.Expanded[alpha] := False;
+  FTree.FocusedNode := alpha;
+  pt := LabelPoint(alpha);
+  FTree.XMouseDown(pt.X, pt.Y);
+  FTree.XMouseUp(pt.X, pt.Y);
+  FTree.XMouseDown(pt.X, pt.Y, [ssDouble]);
+  FTree.XDblClick;
+  FTree.XMouseUp(pt.X, pt.Y);
+  FTree.XSlowClickElapsed;
+  AssertFalse('no editor', FTree.IsEditing);
+  AssertTrue('the double-click opened the folder', FTree.Expanded[alpha]);
+end;
+
+procedure TVclShellTreeRenameTest.TestTheApplicationsOnEditingStillDecides;
+var
+  node: PTyTreeNode;
+begin
+  FTree.OnEditing := @AppEditing;
+  node := ChildNamed(FTree.GetFirst, 'beta');
+  AssertFalse('the application said no', Rename(node, 'gamma'));
+  AssertEquals('asked once', 1, FAppEditing);
+  AssertTrue('beta stays', DirectoryExistsUTF8(AppendPathDelim(FRoot) + 'beta'));
+end;
+
+{ ---------------------------------------------------------------------------
+  Drives
+  --------------------------------------------------------------------------- }
+
+function SomeRoot: string;
+var
+  roots: TTyFsRootArray;
+begin
+  roots := TyFsRoots;
+  Result := roots[0].Path;
+end;
+
+procedure TVclShellDriveTest.TestVolumeCaptionPutsTheLabelFirst;
+begin
+  AssertEquals('Data (D:)', TyFsVolumeCaption('D:\', 'Data'));
+  AssertEquals('no label: the name', 'D:', TyFsVolumeCaption('D:\', ''));
+end;
+
+procedure TVclShellDriveTest.TestDriveIconIndexCoversTheKindsWithAPicture;
+begin
+  AssertEquals('removable', 20, TyDriveIconIndex(fdtRemovable, 20));
+  AssertEquals('network', 21, TyDriveIconIndex(fdtNetwork, 20));
+  AssertEquals('optical', 22, TyDriveIconIndex(fdtOptical, 20));
+  AssertEquals('fixed: the plain drive', -1, TyDriveIconIndex(fdtFixed, 20));
+  AssertEquals('unknown: the plain drive', -1, TyDriveIconIndex(fdtUnknown, 20));
+  AssertEquals('names', 'drive-network', TyDriveIconName(fdtNetwork));
+end;
+
+procedure TVclShellDriveTest.TestADriveRowIsDrawnAsItsKind;
+var
+  c: TVclShellComboAccess;
+  root: string;
+begin
+  root := SomeRoot;
+  GDriveType := fdtOptical;
+  c := TVclShellComboAccess.Create(nil);
+  try
+    c.Directory := root;
+    AssertEquals('an optical drive''s row', TyLookInDriveKindGlyphs + 2,
+      c.GlyphOfModel(c.XRowOf(root)));
+    AssertEquals('...and the field', TyLookInDriveKindGlyphs + 2, c.XFieldGlyph);
+    AssertEquals('the picture is in the list', 'drive-optical',
+      c.LookInImages.Names[TyLookInDriveKindGlyphs + 2]);
+  finally
+    c.Free;
+    GDriveType := fdtUnknown;
+  end;
+  GDriveType := fdtFixed;
+  c := TVclShellComboAccess.Create(nil);
+  try
+    c.Directory := root;
+    AssertEquals('a fixed drive is the plain drive', TyLookInDriveGlyph,
+      c.GlyphOfModel(c.XRowOf(root)));
+  finally
+    c.Free;
+    GDriveType := fdtUnknown;
+  end;
+end;
+
+procedure TVclShellDriveTest.TestVolumeLabelsShowOnlyWhenAsked;
+var
+  c: TVclShellComboAccess;
+  root: string;
+begin
+  root := SomeRoot;
+  GLabel := 'Data';
+  c := TVclShellComboAccess.Create(nil);
+  try
+    c.Directory := root;
+    AssertEquals('off by default: the bare name', TyFsRootName(root), c.XDisplayOf(root));
+    c.ShowVolumeLabels := True;
+    AssertEquals('on: with the label', TyFsVolumeCaption(root, 'Data'), c.XDisplayOf(root));
+  finally
+    c.Free;
+    GLabel := '';
+  end;
+end;
+
+procedure TVclShellDriveTest.TestTheFieldSaysTheDriveWithItsLabel;
+var
+  c: TVclShellComboAccess;
+  root: string;
+begin
+  root := SomeRoot;
+  GLabel := 'Data';
+  c := TVclShellComboAccess.Create(nil);
+  try
+    c.ShowVolumeLabels := True;
+    c.Directory := root;
+    AssertEquals(TyFsVolumeCaption(root, 'Data'), c.XFieldCaption);
+  finally
+    c.Free;
+    GLabel := '';
+  end;
+end;
+
+{$IFDEF MSWINDOWS}
+procedure TVclShellDriveTest.TestTheSystemDriveIsFixed;
+var
+  sys: string;
+begin
+  sys := GetEnvironmentVariable('SystemDrive');
+  if sys = '' then sys := 'C:';
+  AssertTrue('the system drive is a fixed one', TyFsDriveTypeOf(sys + '\') = fdtFixed);
+  AssertTrue('no root, no kind', TyFsDriveTypeOf('') = fdtUnknown);
+end;
+{$ENDIF}
+
+initialization
+  RegisterTest(TVclShellFileTypeTest);
+  RegisterTest(TVclShellColumnTextTest);
+  RegisterTest(TVclShellTreeRenameTest);
+  RegisterTest(TVclShellDriveTest);
+end.

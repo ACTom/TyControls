@@ -39,12 +39,22 @@ const
   TyShellAutoSizeColumns = True;
   { UseBuiltInIcons' default. True, matching LCL (shellctrls.pas:302). }
   TyShellUseBuiltInIcons = True;
+  { #445. How many columns the list makes itself (Name, Size, Type, Modified); a column
+    from this index on is the application's (OnGetColumnText). }
+  TyShellBuiltInColumns = 4;
 
 type
   { The kind buckets a file/folder is classified into. The ordinal doubles as the
     glyph index in the built-in image list AND as the canonical group order, so the
     two must stay in lockstep with the Names list built in BuildGlyphs. }
   TTyShellKind = (skFolder, skText, skImage, skSheet, skExecutable, skFile);
+
+  { #445. The text of one cell of the list: AText arrives holding what the list shows there
+    itself -- the name, size, type or date in the four columns it makes, '' in a column an
+    application added -- and the handler may replace it. AColumn is the column's index in
+    Header.Columns. }
+  TTyShellColumnTextEvent = procedure(Sender: TObject; const AEntry: TTyFsEntry;
+    AColumn: Integer; var AText: string) of object;
 
   { The seam a shell TREE exposes to its companion list.
 
@@ -66,6 +76,12 @@ type
     procedure ShellLinkSelect(const APath: string); virtual; abstract;
     { Re-read the tree, or just the AStartDir subtree. }
     procedure ShellLinkUpdate(const AStartDir: string); virtual; abstract;
+    { #445. Puts AEditing / ANewText in the tree's own OnEditing / OnNewText slots. A shell
+      tree redeclares those two names for the application's handlers and keeps its own in
+      the base's slots; past the redeclaration they can only be reached from here, where
+      the inherited names still mean the base's. }
+    procedure SetBaseEditHandlers(AEditing: TTyTreeEditingEvent;
+      ANewText: TTyTreeNewTextEvent);
   end;
 
   { ===================================================================
@@ -93,6 +109,10 @@ type
     FOnFileActivate: TTyListItemEvent;
     FOnDirectoryChange: TNotifyEvent;
     FOnAddItem: TTyFsAddItemEvent;
+    FOnGetColumnText: TTyShellColumnTextEvent;
+    { #445: the attributes of FileType that ObjectTypes does not already hold (all but
+      ftHidden and ftDirectory, which are views of fotHidden and fotFolders). }
+    FFileAttrs:    TTyFsFileType;
     FShellTreeView: TTyShellTreeLink;
     { >0 while this control is pushing a change INTO its companion tree. The tree
       pushes back on selection, so without it the pair would recurse forever --
@@ -108,6 +128,10 @@ type
       through TyFsReadDirectory: the model unit stays a pure enumerator, and the veto sees
       the fully decoded entry (IsDir / IsHidden / TypeName) instead of a raw TSearchRec. }
     procedure ApplyAddItemVeto;
+    { #445: drop the entries FileType does not keep (nothing to do while it holds ftNormal). }
+    procedure ApplyFileTypeFilter;
+    function  GetFileType: TTyFsFileType;
+    procedure SetFileType(AValue: TTyFsFileType);
     procedure RebuildKindGroups;
     { Snapshot / re-apply the selection BY PATH across a re-read (see UpdateView). }
     function  SnapshotSelectedPaths(out AFocused: string): TStringList;
@@ -213,6 +237,21 @@ type
       fotHidden and ShowHidden are two views of one bit and stay in step. }
     property ObjectTypes: TTyFsObjectTypes read FObjectTypes write SetObjectTypes
       default [fotFolders, fotFiles];
+    { #445. Which entries are listed by their file attributes -- LCL's and VCL's
+      TFileListBox.FileType, the same set under the same names. With ftNormal every entry
+      ObjectTypes lets through is listed; without it only those carrying at least one of the
+      attributes named: [ftReadOnly] lists the read-only files alone.
+
+      Two of the seven are views of ObjectTypes, as ShowHidden is: ftHidden IS fotHidden and
+      ftDirectory IS fotFolders, read and written as one bit. So the default reads
+      [ftNormal, ftDirectory] -- files and folders, as the list always showed -- and a ported
+      [ftNormal] (VCL's default) lists the files alone, as it did there.
+
+      One difference from VCL: a system file is listed like any other file. VCL's search
+      skipped one unless ftSystem was in the set; the list has never left them out, and
+      [ftSystem] still lists them alone. Changing it re-reads. }
+    property FileType: TTyFsFileType read GetFileType write SetFileType
+      default [ftNormal, ftDirectory];
     { Whether hidden entries are enumerated (toggles the fotHidden bit + re-reads). }
     property ShowHidden: Boolean read FShowHidden write SetShowHidden default False;
     { Redistribute the column widths across the client width on every resize.
@@ -246,6 +285,21 @@ type
       app blocklist had no seam at all -- Entries is read-only and is the sole
       backing store. LCL: shellctrls.pas:303. }
     property OnAddItem: TTyFsAddItemEvent read FOnAddItem write FOnAddItem;
+    { #445. The text of a cell, asked each time the list shows one -- the way an application
+      fills columns of its own. Add the columns to Header.Columns (in the Object Inspector or
+      in code) and answer here for them; a column the list does not make shows '' until this
+      says otherwise. It is asked for the list's own four columns too, with their text already
+      in AText, so a date or size can be written another way.
+
+      Why an event and not LCL's OnFileAdded (which hands over each new TListItem to fill its
+      SubItems): this list holds no items -- it is an owner-data view of Entries -- so there is
+      nothing to fill once; the cell is asked for when it is drawn, as any owner-data list asks.
+      Keep the handler cheap: it runs on every paint of every visible row.
+
+      Sorting by an added column orders by the text this gives (case-insensitively, folders
+      still first); an order of another kind is OnCompare's. }
+    property OnGetColumnText: TTyShellColumnTextEvent read FOnGetColumnText
+      write FOnGetColumnText;
     { A companion shell tree, assignable in the Object Inspector: diving into a
       folder here moves the tree to it. Without it the pair could not be connected
       in the designer at all and the app had to hand-write the OnDirectoryChange
@@ -360,6 +414,8 @@ type
     property OnDirectoryChange;
     property OnAddItem;
     property ShellTreeView;
+    property FileType;
+    property OnGetColumnText;
   end;
 
 { bytes -> '512 B' / '1.2 KB' / '3.4 MB' / ... . Pure and exported: the unit words come
@@ -449,6 +505,15 @@ begin
   end;
 end;
 
+{ TTyShellTreeLink }
+
+procedure TTyShellTreeLink.SetBaseEditHandlers(AEditing: TTyTreeEditingEvent;
+  ANewText: TTyTreeNewTextEvent);
+begin
+  OnEditing := AEditing;
+  OnNewText := ANewText;
+end;
+
 { ---------------------------------------------------------------------------
   Lifecycle
   --------------------------------------------------------------------------- }
@@ -468,6 +533,7 @@ begin
   FMaskCase     := mcsCaseInsensitive;
   FShowHidden   := False;
   FObjectTypes  := [fotFolders, fotFiles];
+  FFileAttrs    := [ftNormal];
   FFoldersFirst := TyShellFoldersFirst;
   FGroupByKind  := False;
   FAutoSizeCols := TyShellAutoSizeColumns;
@@ -661,6 +727,7 @@ begin
   if ComponentState * [csLoading, csDesigning] <> [] then Exit;
   FEntries := TyFsReadDirectory(FDirectory, FMask, FObjectTypes,
                                 TyFsMaskCaseSensitive(FMaskCase));
+  ApplyFileTypeFilter;
   ApplyAddItemVeto;
   { Grouped view: the set of present kinds may have changed, so rebuild the group
     collection + kind->group map BEFORE ItemsChanged rebuilds the (grouped) order. }
@@ -690,6 +757,46 @@ begin
   end;
   SetLength(keep, n);
   FEntries := keep;
+end;
+
+procedure TTyCustomShellListView.ApplyFileTypeFilter;
+var
+  i, n: Integer;
+  ft: TTyFsFileType;
+begin
+  if ftNormal in FFileAttrs then Exit;   { the default keeps everything: nothing to pay }
+  ft := GetFileType;
+  n := 0;
+  for i := 0 to High(FEntries) do
+    if TyFsFileTypeKeeps(FEntries[i], ft) then
+    begin
+      if n <> i then FEntries[n] := FEntries[i];
+      Inc(n);
+    end;
+  SetLength(FEntries, n);
+end;
+
+function TTyCustomShellListView.GetFileType: TTyFsFileType;
+begin
+  Result := FFileAttrs;
+  if fotHidden in FObjectTypes then Include(Result, ftHidden);
+  if fotFolders in FObjectTypes then Include(Result, ftDirectory);
+end;
+
+procedure TTyCustomShellListView.SetFileType(AValue: TTyFsFileType);
+var
+  types: TTyFsObjectTypes;
+  attrs: TTyFsFileType;
+begin
+  types := FObjectTypes;
+  if ftHidden in AValue then Include(types, fotHidden) else Exclude(types, fotHidden);
+  if ftDirectory in AValue then Include(types, fotFolders) else Exclude(types, fotFolders);
+  attrs := AValue - [ftHidden, ftDirectory];
+  if (types = FObjectTypes) and (attrs = FFileAttrs) then Exit;
+  FFileAttrs := attrs;
+  FObjectTypes := types;
+  FShowHidden := fotHidden in FObjectTypes;   { the third view of the same bit }
+  UpdateView;   { #141: see SetMask }
 end;
 
 { The selected FILES, captured before a re-read frees the array they indexed.
@@ -828,6 +935,9 @@ begin
     3: if FEntries[AIndex].Modified <> 0 then
          Result := FormatDateTime('yyyy-mm-dd hh:nn', FEntries[AIndex].Modified);
   end;
+  { #445: the application's word, last -- its own columns, or a rewrite of the list's. }
+  if Assigned(FOnGetColumnText) then
+    FOnGetColumnText(Self, FEntries[AIndex], AColumn, Result);
 end;
 
 function TTyCustomShellListView.GetItemImageIndex(AIndex, AColumn: Integer): Integer;
@@ -940,6 +1050,19 @@ begin
     Exit;
   end;
   asc := SortDirection = sdAscending;
+  { #445: a column the application added has no raw value of the list's own -- it orders
+    by the text OnGetColumnText gives it, folders still first in both directions. }
+  if AColumn > TyShellBuiltInColumns - 1 then
+  begin
+    if FFoldersFirst and (FEntries[AIndex1].IsDir <> FEntries[AIndex2].IsDir) then
+    begin
+      if FEntries[AIndex1].IsDir then ACompare := -1 else ACompare := 1;
+      Exit;
+    end;
+    ACompare := CompareText(GetItemText(AIndex1, AColumn), GetItemText(AIndex2, AColumn));
+    if not asc then ACompare := -ACompare;
+    Exit;
+  end;
   { TyFsCompareEntries already applies folders-first (immune to direction) AND the
     direction itself. }
   ACompare := TyFsCompareEntries(FEntries[AIndex1], FEntries[AIndex2],
@@ -1120,7 +1243,11 @@ var
 begin
   if not FAutoSizeCols then Exit;
   n := Header.Columns.Count;
-  if (n = 0) or (n <> Length(FColWeights)) then Exit;
+  if n = 0 then Exit;
+  { #445: a column was added or taken away (an application's own, in code or from a form
+    file) -- the proportions are the columns' as they now stand. This used to give up on any
+    count but the four it was made with, so one added column switched the fitting off. }
+  if n <> Length(FColWeights) then CaptureColumnWeights;
   { A column's Width is LOGICAL px -- the list scales it where it lays the columns out --
     and the pane is device px. Shared out in device px, the columns were scaled a second
     time when they were used: at 175% the first column alone took most of the pane and the
