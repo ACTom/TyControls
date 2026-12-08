@@ -39,7 +39,7 @@ uses
   tyControls.CheckComboBox, tyControls.ColorBox, tyControls.OfficeComboBox, tyControls.Grid,
   tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
   tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
-  tyControls.EditButton,
+  tyControls.EditButton, tyControls.ExPanel, tyControls.CoolBar,
   test.customclasses;
 
 type
@@ -686,7 +686,9 @@ initialization
     { #311: ImageName / ImageIndex, on the classes that declare the pair (collection items
       among them). }
     TTyCustomImage, TTyColumn, TTyComboExItem, TTyListItem, TTyCustomTabSheet,
-    TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem]);
+    TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem,
+    { #480 / #478: a collapsible panel's header icon, a cool bar band's icon. }
+    TTyCustomExPanel, TTyCoolBand]);
   {$POP}
   RegisterTest(TDesignEditorsTest);
 

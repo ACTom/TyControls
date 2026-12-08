@@ -24,7 +24,7 @@ uses
   { The image-name / image-index editors: the classes they are registered for, LCL's
     ImageIndex editor they build on, and the IDE-free half that knows the lists. }
   ImgList, GraphPropEdits, tyControls.ImageDraw, tyControls.Image, tyControls.ComboBoxEx,
-  tyControls.EditButton,
+  tyControls.EditButton, tyControls.ExPanel, tyControls.CoolBar,
   tyControls.ListView, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
   tyControls.Design.ImageEditKit,
   { The SynEdit-backed tycss editor for StyleOverride (design-time only). }
@@ -978,6 +978,12 @@ begin
   { A list-group panel's items. Not its groups: tyControls.ListView declares a TTyListGroup of
     its own, so the name is ambiguous here and to the registration guard in tests/. }
   RegisterPropertyEditor(TypeInfo(Integer), TTyListGroupItem, 'ImageIndex', TTyImageIndexPropertyEditor);
+  { #480 / #478: a collapsible panel's header icon (its own list, else its accordion's -- the
+    parent fallback of TyDesignImageListFor) and a cool bar band's (the bar's list). }
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomExPanel, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomExPanel, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyCoolBand, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCoolBand, 'ImageIndex', TTyImageIndexPropertyEditor);
   { The tool windows' are TImageIndex, so LCL's editor already claimed them -- with the bar's own
     Images only, never the manager's shared list the bar falls back to. }
   RegisterPropertyEditor(TypeInfo(TImageIndex), TTyCustomToolWindow, 'ImageIndex', TTyImageIndexPropertyEditor);
