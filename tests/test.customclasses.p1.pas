@@ -1650,6 +1650,11 @@ procedure TTyCustomClassesP1Test.TestMimicsPaintLikeTheirFinalClass;
     finally
       a.Free;
       b.Free;
+      { Off the form once compared: a windowed control shows the graphic controls under it
+        (#394), so a pair left here would lie under the next pair's controls, under each in a
+        different place. }
+      AThird.Parent := nil;
+      AOwn.Parent := nil;
     end;
   end;
 

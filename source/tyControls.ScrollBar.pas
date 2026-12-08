@@ -1706,7 +1706,7 @@ begin
   if AAlpha <= 0.0 then
   begin
     { 彻底淡没:没有条身,底层上直接盖框线就是宿主本来的样子。 }
-    TyDrawFrameChrome(host, APainter, hostR, hs);
+    TyDrawFrameChromeAt(host, APainter, hostR, origin, hs);   // #394: origin, to look under the host
     Exit;
   end;
 
@@ -1716,13 +1716,13 @@ begin
     { frame = 底层 + 框线:宿主自己在这几个像素上画出来的东西,逐字节。 }
     frame := APainter.Bitmap.Duplicate as TBGRABitmap;
     L.BeginPaintOnScaled(nil, ARect, APainter.PPI, frame, sc);
-    TyDrawFrameChrome(host, L, hostR, hs);
+    TyDrawFrameChromeAt(host, L, hostR, origin, hs);
     L.EndPaint;
     { ink = 框线单独画在透明底上:alpha > 0 的像素就是框线(边框、焦点环、有阴影时角外的
       缺口)沾到的像素。 }
     ink := TBGRABitmap.Create(w, h, BGRAPixelTransparent);
     L.BeginPaintOnScaled(nil, ARect, APainter.PPI, ink, sc);
-    TyDrawFrameChrome(host, L, hostR, hs);
+    TyDrawFrameChromeAt(host, L, hostR, origin, hs);
     L.EndPaint;
     { clip = 宿主底色的形状。用 underlay 本身来画(换成不透明的纯色、去掉阴影),圆角怎么
       算、render-style 怎么展开都与宿主画底色的那一句同源,不另抄一份几何。 }

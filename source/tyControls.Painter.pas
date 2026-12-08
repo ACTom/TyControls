@@ -376,6 +376,21 @@ type
       Used to re-establish a clean parent background in a windowed control's corners
       after a drop shadow bled into them. No-op when there are no rounded corners. }
     procedure FillCornerGaps(const ARect: TRect; const ACorners: TTyCorners; AColor: TTyColor);
+    { #394. FillCornerGaps with a picture: AGround, a CopyPixels of ARect, in the corner gaps instead
+      of one colour, so what lies under a windowed control shows there. No-op when AGround is not
+      ARect's size at the raster scale, or the rect has no rounded corner. }
+    procedure FillCornerGapsFrom(const ARect: TRect; const ACorners: TTyCorners; AGround: TBGRABitmap);
+    { #394. The pixels under ARect (layout px) as they are now, at the raster scale: a copy the
+      caller frees, nil when there is nothing to copy. PutPixels puts such a copy back where it was
+      taken, replacing what is there. For a step that paints a ground only to take part of it. }
+    function CopyPixels(const ARect: TRect): TBGRABitmap;
+    procedure PutPixels(const ARect: TRect; ABmp: TBGRABitmap);
+    { #394. ALayer -- layout px, ARect's size, with alpha -- blended over ARect; stretched to the
+      raster scale on a scaled layer. }
+    procedure DrawLayer(const ARect: TRect; ALayer: TBGRABitmap);
+    { #394. The layer's extent in layout px, from (0,0): what a drawing call can reach. Empty
+      outside a paint. }
+    function LayerBounds: TRect;
     { For a control whose content runs to its edges and so over its own frame. KeepCornerGround
       copies what lies under the frame's rounded corners, before the frame is painted (nil for a
       square one); LayCornerGround lays that back outside the arc once the content is done, which
@@ -5379,6 +5394,104 @@ begin
     FBmp.PutImage(vis.Left, vis.Top, temp, dmDrawWithTransparency);
   finally
     temp.Free;
+  end;
+end;
+
+procedure TTyPainter.FillCornerGapsFrom(const ARect: TRect; const ACorners: TTyCorners;
+  AGround: TBGRABitmap);
+var
+  R: TRect;
+  temp: TBGRABitmap;
+  w, h, rad: Integer;
+  opts: TRoundRectangleOptions;
+begin
+  if AGround = nil then Exit;
+  if RasterEnter then R := Dev(ARect) else R := ARect;
+  try
+    if FBmp = nil then Exit;
+    w := R.Right - R.Left;
+    h := R.Bottom - R.Top;
+    if (w <= 0) or (h <= 0) or (AGround.Width <> w) or (AGround.Height <> h) then Exit;
+    rad := CornerRadiusAt(R, ACorners, opts);
+    if rad <= 0 then Exit;
+    { FillCornerGapsAt's patch with the ground for its colour: the same arc cut out of it. }
+    temp := TBGRABitmap(AGround.Duplicate);
+    try
+      temp.EraseRoundRectAntialias(-0.5, -0.5, w - 0.5, h - 0.5, rad, rad, 255, opts);
+      FBmp.PutImage(R.Left, R.Top, temp, dmDrawWithTransparency);
+    finally
+      temp.Free;
+    end;
+  finally
+    RasterLeave;
+  end;
+end;
+
+function TTyPainter.CopyPixels(const ARect: TRect): TBGRABitmap;
+var
+  R: TRect;
+begin
+  Result := nil;
+  if RasterEnter then R := Dev(ARect) else R := ARect;
+  try
+    if (FBmp = nil) or (R.Right <= R.Left) or (R.Bottom <= R.Top) then Exit;
+    Result := TBGRABitmap.Create(R.Right - R.Left, R.Bottom - R.Top, BGRAPixelTransparent);
+    Result.PutImage(-R.Left, -R.Top, FBmp, dmSet);
+  finally
+    RasterLeave;
+  end;
+end;
+
+procedure TTyPainter.PutPixels(const ARect: TRect; ABmp: TBGRABitmap);
+var
+  R: TRect;
+begin
+  if ABmp = nil then Exit;
+  if RasterEnter then R := Dev(ARect) else R := ARect;
+  try
+    if FBmp = nil then Exit;
+    FBmp.PutImage(R.Left, R.Top, ABmp, dmSet);
+  finally
+    RasterLeave;
+  end;
+end;
+
+function TTyPainter.LayerBounds: TRect;
+var
+  sc: Integer;
+begin
+  Result := Rect(0, 0, 0, 0);
+  if FBmp = nil then Exit;
+  sc := FScale;
+  if sc < 1 then sc := 1;
+  Result := Rect(0, 0, (FBmp.Width + sc - 1) div sc, (FBmp.Height + sc - 1) div sc);
+end;
+
+procedure TTyPainter.DrawLayer(const ARect: TRect; ALayer: TBGRABitmap);
+var
+  R: TRect;
+  big: TBGRABitmap;
+begin
+  if ALayer = nil then Exit;
+  if RasterEnter then R := Dev(ARect) else R := ARect;
+  try
+    if (FBmp = nil) or (R.Right <= R.Left) or (R.Bottom <= R.Top) then Exit;
+    { dmLinearBlend: the layer is what LCL's canvas drew, and the canvas blends a translucent
+      picture by its byte values; dmDrawWithTransparency blends in linear light, which put half
+      red over white at (255, 169, 169) where the form shows (255, 127, 127). }
+    if (ALayer.Width = R.Right - R.Left) and (ALayer.Height = R.Bottom - R.Top) then
+      FBmp.PutImage(R.Left, R.Top, ALayer, dmLinearBlend)
+    else
+    begin
+      big := TBGRABitmap(ALayer.Resample(R.Right - R.Left, R.Bottom - R.Top));
+      try
+        FBmp.PutImage(R.Left, R.Top, big, dmLinearBlend);
+      finally
+        big.Free;
+      end;
+    end;
+  finally
+    RasterLeave;
   end;
 end;
 
