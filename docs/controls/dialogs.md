@@ -447,14 +447,20 @@ if TySelectDirectory('选择输出目录', 'C:\Users', dir) then
 | | `ofShowHelp` | 按钮栏多一个「帮助」,点了触发 `OnHelpClicked`。 |
 | | `ofNoResolveLinks` | 没有它时,确定后 `Directory` 里的符号链接换成实际路径(同 LCL;只在 Linux / macOS 上有区别)。 |
 | | `ofForceShowHidden` | 列出隐藏的文件夹,`ShowHidden` 为 `False` 时也列。 |
+| | `ofAllowMultiSelect` | 目录树可以选多个文件夹(Ctrl / Shift + 点击),确定后都在 `Files` 里(4.0)。 |
 | 不起作用 | `ofEnableSizing`、`ofViewDetail` | 总能缩放;没有别的视图。 |
 | | `ofReadOnly`、`ofHideReadOnly`、`ofNoValidate`、`ofShareAware`、`ofNoTestFileCreate`、`ofNoNetworkButton`、`ofNoLongNames`、`ofOldStyleDialog`、`ofNoDereferenceLinks`、`ofDontAddToRecent` | Windows 文件对话框的遗留,见 [文件对话框](filedialog.md#options)。 |
 | 不适用 | `ofNoChangeDir` | 这个对话框没有 `InitialDir`,`Directory` 本来就是进出两用。 |
 | | `ofOverwritePrompt` | 选文件夹不会覆盖什么。 |
-| | `ofAllowMultiSelect` | 目录树只能单选。 |
 | | `ofExtensionDifferent` | 文件夹没有扩展名。 |
 | | `ofAutoPreview` | 没有预览窗格。 |
 | | `ofEnableIncludeNotify` | LCL 自己也没用。 |
+
+**选多个文件夹(4.0)**:`Options` 带 `ofAllowMultiSelect` 时,确定后 `Files: TStrings`(只读)按树里的顺序列出选中的
+每个文件夹,和 LCL `TSelectDirectoryDialog.Files` 一样;只选了一个(或不带这个选项)时 `Files` 里就是 `Directory`
+那一个。`Directory` 仍是焦点所在的那个文件夹。`ofNoReadOnlyReturn` 对每个都查,链接也都按 `ofNoResolveLinks` 处理。
+对应 VCL `TFileOpenDialog` 的 `fdoPickFolders` 加多选。窗体上同样有 `Files`,自己用 `BuildForm` 显示窗体的,
+确定后调组件的 `TakeResult(窗体)` 取结果。
 
 没有 `ofPathMustExist` / `ofFileMustExist` / `ofCreatePrompt` 时,路径框里输入一个不存在的文件夹再点确定,返回的仍是树上选中的文件夹,和 3.0 一样。判断由纯函数 `TySelectPathCheck` 做。这些检查都在 `OnCanClose` 之前:没通过就不问 `OnCanClose`,通过了才问,它答应了对话框就一定关,和文件对话框一样。
 
