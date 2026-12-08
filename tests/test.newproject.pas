@@ -28,6 +28,7 @@ type
   published
     procedure TestTheProgramUsesTheBuiltinThemesUnit;
     procedure TestTheBuiltinThemesAreRegisteredBeforeTheFormsAreCreated;
+    procedure TestTheFormTemplateLeavesTheBarCaptionEmpty;
   end;
 
 implementation
@@ -101,6 +102,22 @@ begin
   AssertTrue('the program calls TyRegisterBuiltinThemes:' + LineEnding + t, pReg > 0);
   AssertTrue('after Application.Initialize and before Application.Run, where the IDE puts ' +
     'the forms:' + LineEnding + t, (pReg > pInit) and (pReg < pRun));
+end;
+
+{ #485. The ordinary form and the main form share this resource template. }
+procedure TNewProjectTemplateTest.TestTheFormTemplateLeavesTheBarCaptionEmpty;
+var
+  code: string;
+  start, bar, finish: Integer;
+begin
+  code := DesignSourceCode(True);
+  start := Pos('function TTyFormFileDescriptor.GetResourceSource(', code);
+  bar := PosEx('object TyTitleBar1: TTyTitleBar', code, start);
+  finish := PosEx('''    end''', code, bar);
+  AssertTrue('the form and title bar are in the template', (start > 0) and
+    (bar > start) and (finish > bar));
+  AssertTrue('the form has a title', Pos('Caption =', Copy(code, start, bar - start)) > 0);
+  AssertEquals('the bar does not pin a copy of it', 0, Pos('Caption =', Copy(code, bar, finish - bar)));
 end;
 
 initialization

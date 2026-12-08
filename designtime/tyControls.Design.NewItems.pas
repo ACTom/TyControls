@@ -180,8 +180,8 @@ begin
     + '      Height = 32' + LE
     + '      Top = 0' + LE
     + '      Width = 480' + LE
-    + '      Align = alTop' + LE
-    + '      Caption = ''' + ResourceName + '''' + LE;
+    + '      Align = alTop' + LE;
+  { Leave the primary bar's Caption empty so it follows the form (#485). }
   if FWithController then
     s := s + '      Controller = TyStyleController1' + LE;
   s := s

@@ -45,7 +45,7 @@ type
 procedure TMainForm.FormCreate(Sender: TObject);
 begin
   ApplyChromeTheme(StyleCtrl);       // 背景取自 TyForm 主题令牌
-  TitleBar.Caption := Caption;       // 同步标题
+  TitleBar.Caption := '';            // 主标题栏随窗体标题更新
   // BorderIcons / Resizable / TitleHeight 可在对象查看器或此处设置
 end;
 ```

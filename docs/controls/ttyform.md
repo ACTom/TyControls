@@ -109,7 +109,7 @@ begin
   StyleCtrl := TTyStyleController.Create(Self);
   StyleCtrl.LoadThemeCss(GetThemesDir + 'light.tycss');
   ApplyChromeTheme(StyleCtrl);     // 背景取自 TyForm 主题令牌
-  TitleBar.Caption := Caption;     // 同步窗体标题到标题栏
+  TitleBar.Caption := '';          // 主标题栏随窗体标题更新
 end;
 ```
 
@@ -236,7 +236,7 @@ macOS 上 `TTyForm` 不是无边框窗口：LCL 照常创建窗口后，它被�
 
 1. **唯一自绘窗框路径：** 自绘窗框只通过继承 `TTyForm` 获得；普通 `TForm` 是原生（无窗框）路径。不存在"把窗框挂到既有 `TForm` 上"的控制器（旧 `TTyFormChrome` 已移除）。
 2. **控件放 `Surface` 里：** 设计器里拖控件本来就落进它。图形控件（`TTyLabel` / `TTyShape` 等）**必须**放进去——放在窗体上会被 `Surface` 挡住、看不见。
-3. **标题文本独立：** `TitleBar.Caption` 与窗体 `Caption` 是独立属性；修改窗体 `Caption` 不会自动更新标题栏，需手动 `TitleBar.Caption := Caption`。
+3. **主标题栏跟随窗体标题**　`TitleBar.Caption` 为空时，主标题栏会显示窗体的 `Caption` 并随其更新。已有窗体中非空的标题栏文本仍然优先显示。分栏中的其他标题栏各自保留自己的文本。
 4. **背景来自主题：** 用 `ApplyChromeTheme` 让窗体背景取自 `TyForm` 令牌，不要在代码里写死颜色。
 5. **缩放最小尺寸：** 边缘缩放硬编码最小宽度 80px、高度 60px（在引擎中），不可经属性配置。
 6. **设计期标题栏皮肤未换肤：** 见第 6 节——这是 tyControls 全库一致的设计期行为，不是缺陷。

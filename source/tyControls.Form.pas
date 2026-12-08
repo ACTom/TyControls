@@ -225,6 +225,8 @@ type
     procedure ApplyButtonVisibility;
     procedure SetOfferedButtons(AValue: TTyCaptionButtonFlags);
     procedure SetCaption(const AValue: TCaption);
+    function DisplayedCaption: TCaption;
+    procedure HostCaptionChanged;
     procedure SetButtonWidth(AValue: Integer);
     procedure ReadButtonWidthPinned(Reader: TReader);
     procedure WriteButtonWidthPinned(Writer: TWriter);
@@ -573,6 +575,7 @@ type
       drag/maximize state through it. }
     FEngine: TTyChromeEngine;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    procedure TextChanged; override;
     procedure Loaded; override;
     procedure CreateWnd; override;
     procedure TakeFormMenu;
@@ -1681,6 +1684,23 @@ begin
   Invalidate;
 end;
 
+{ #485. Only the primary bar inherits a title. Keep the 3.0 Caption property
+  local so saving a form never turns a borrowed title into a fixed one. }
+function TTyTitleBar.DisplayedCaption: TCaption;
+begin
+  if (FCaption = '') and (FPrimaryForm <> nil) then
+    Result := FPrimaryForm.Caption
+  else
+    Result := FCaption;
+end;
+
+procedure TTyTitleBar.HostCaptionChanged;
+begin
+  { Notification(opInsert) can bind the bar before its font exists. GTK3
+    reads that font on Invalidate. A parentless bar has nothing to repaint. }
+  if (FCaption = '') and (Parent <> nil) then Invalidate;
+end;
+
 procedure TTyTitleBar.SetButtonWidth(AValue: Integer);
 begin
   { 3.0.0..3.0.3 wrote the starting 46 into every form; read back, it is not a pin. }
@@ -2151,10 +2171,10 @@ function TTyTitleBar.CaptionTextWidth(APPI: Integer): Integer;
 var
   S: TTyStyleSet;
 begin
-  if FCaption = '' then Exit(0);
+  if DisplayedCaption = '' then Exit(0);
   if APPI <= 0 then APPI := 96;
   S := CurrentStyle;
-  Result := TyMeasureRenderedTextWidth(FCaption, S.FontName, ResolveFontSize(S), S.FontWeight,
+  Result := TyMeasureRenderedTextWidth(DisplayedCaption, S.FontName, ResolveFontSize(S), S.FontWeight,
     APPI);
 end;
 
@@ -2279,7 +2299,7 @@ begin
       DrawIcon(P, CaptionLayoutAt(W, H).Icon);
     CaptionSpanFor(W, CaptionTextWidth(APPI), tl, tr);
     TextRect := Rect(R.Left + tl, R.Top, R.Left + tr, R.Top + H);
-    P.DrawText(TextRect, FCaption, S.FontName, ResolveFontSize(S), S.FontWeight,
+    P.DrawText(TextRect, DisplayedCaption, S.FontName, ResolveFontSize(S), S.FontWeight,
       S.TextColor, FTitleAlignment, tlCenter, True);
     P.EndPaint;
   finally
@@ -3254,6 +3274,7 @@ begin
   FPrimaryForm := nil;
   FEngine := nil;
   if csDestroying in ComponentState then Exit;
+  HostCaptionChanged;
   // Notification(opInsert) can precede construction of the buttons.
   if MinButton <> nil then MinButton.OnClick := nil;
   if MaxButton <> nil then MaxButton.OnClick := nil;
@@ -3286,6 +3307,7 @@ begin
   if AValue <> nil then
   begin
     AValue.FPrimaryForm := Self;
+    AValue.HostCaptionChanged;
     AValue.UpdateBarHost;
     AValue.FreeNotification(Self);
     SyncCaptionButtons;   // reflect current BorderIcons onto the bar immediately
@@ -3388,6 +3410,12 @@ begin
   // A bar that associated AFTER the window was shown changes the caption-drag band height,
   // so refresh the native NC strategy (no-op without a handle / off Windows).
   ApplyResizeStrategy;
+end;
+
+procedure TTyForm.TextChanged;
+begin
+  inherited TextChanged;
+  if FTitleBar <> nil then FTitleBar.HostCaptionChanged;
 end;
 
 procedure TTyForm.Loaded;

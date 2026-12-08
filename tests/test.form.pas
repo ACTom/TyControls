@@ -185,6 +185,8 @@ type
     procedure TestAMirroredLeftCaptionStartsFromTheRight;
     procedure TestACaptionThatFitsNowhereTakesTheWidestGap;
     procedure TestThePaintPutsTheCaptionWhereTheSpanSays;
+    procedure TestEmptyPrimaryCaptionFollowsTheForm;
+    procedure TestFormCaptionChangeRepaintsOnlyAFollowingBar;
   end;
 
   { ===== a6256: the cross-monitor DPI contract for the title bar ==============
@@ -4140,9 +4142,17 @@ end;
 type
   TGapBarAccess = class(TTyTitleBar)
   public
+    Invalidates: Integer;
+    procedure Invalidate; override;
     procedure Lay;
     procedure Shoot(ACanvas: TCanvas; const ARect: TRect);
   end;
+
+procedure TGapBarAccess.Invalidate;
+begin
+  Inc(Invalidates);
+  inherited Invalidate;
+end;
 
 procedure TGapBarAccess.Lay;
 begin
@@ -4174,6 +4184,113 @@ begin
   c := TControl.Create(ABar.Owner);
   c.Parent := ABar;
   c.SetBounds(AL, 4, AW, 26);
+end;
+
+{ #485. A 3.0 bar keeps its own Caption for streaming. Test the visible title
+  and its layout, including the change back to an empty caption. }
+procedure TTitleBarCaptionGapTest.TestEmptyPrimaryCaptionFollowsTheForm;
+var
+  f: TTyForm;
+  b: TGapBarAccess;
+  l, r, ink: Integer;
+
+  function CaptionInk: Integer;
+  var
+    bmp: TBitmap;
+    x, y: Integer;
+    ground: TColor;
+  begin
+    bmp := TBitmap.Create;
+    try
+      bmp.PixelFormat := pf32bit;
+      bmp.SetSize(800, 34);
+      b.Shoot(bmp.Canvas, Rect(0, 0, 800, 34));
+      Result := 0;
+      for y := 4 to 29 do
+      begin
+        ground := bmp.Canvas.Pixels[2, y];
+        for x := 8 to 199 do
+          if bmp.Canvas.Pixels[x, y] <> ground then Inc(Result);
+      end;
+    finally
+      bmp.Free;
+    end;
+  end;
+
+begin
+  f := TTyForm.CreateNew(nil);
+  try
+    f.Caption := 'Order 42';
+    b := TGapBarAccess.Create(f);
+    b.Parent := f;
+    b.Align := alNone;
+    b.SetBounds(0, 0, 800, 34);
+    b.Lay;
+    Kid(b, 200, 100);
+    f.TitleBar := b;
+    b.CaptionSpan(800, l, r);
+    AssertEquals('the form title fits before the strip', 200, r);
+    AssertEquals('stored caption stays empty', '', b.Caption);
+    ink := CaptionInk;
+    AssertTrue('the form title is painted', ink > 0);
+    b.Caption := 'Order 42';
+    f.Caption := StringOfChar('W', 64);
+    AssertEquals('own caption wins', ink, CaptionInk);
+    b.Caption := '';
+    b.CaptionSpan(800, l, r);
+    AssertEquals('the longer form title goes after the strip', 300, l);
+    AssertEquals('no stale short title', 0, CaptionInk);
+    f.Caption := 'Order 42';
+    AssertEquals('the changed form title is painted', ink, CaptionInk);
+    f.TitleBar := nil;
+    AssertEquals('a detached bar has no form title', 0, CaptionInk);
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TTitleBarCaptionGapTest.TestFormCaptionChangeRepaintsOnlyAFollowingBar;
+var
+  f: TTyForm;
+  b: TGapBarAccess;
+  n: Integer;
+
+  function SavedBar: string;
+  var
+    bin: TMemoryStream;
+    txt: TStringStream;
+  begin
+    bin := TMemoryStream.Create;
+    txt := TStringStream.Create('');
+    try
+      bin.WriteComponent(b);
+      bin.Position := 0;
+      ObjectBinaryToText(bin, txt);
+      Result := txt.DataString;
+    finally
+      txt.Free;
+      bin.Free;
+    end;
+  end;
+
+begin
+  f := TTyForm.CreateNew(nil);
+  try
+    b := TGapBarAccess.Create(f);
+    b.Parent := f;
+    f.TitleBar := b;
+    n := b.Invalidates;
+    f.Caption := 'Changed';
+    AssertTrue('the bar repaints', b.Invalidates > n);
+    AssertEquals('no copy of the form title in the bar', 0, Pos('Changed', SavedBar));
+    b.Caption := 'Own';
+    AssertTrue('an explicit title is saved', Pos('Caption = ''Own''', SavedBar) > 0);
+    n := b.Invalidates;
+    f.Caption := 'Changed again';
+    AssertEquals('a bar with its own caption does not', n, b.Invalidates);
+  finally
+    f.Free;
+  end;
 end;
 
 procedure TTitleBarCaptionGapTest.TestALeftCaptionKeepsTheGapBeforeAStripGluedAfterIt;
