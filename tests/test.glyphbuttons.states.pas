@@ -56,6 +56,10 @@ type
     procedure TestReadingAFormKeepsItsOwnValues;
     procedure TestCloseClosesTheFormInsteadOfClicking;
     procedure TestHelpWithAHandlerClicks;
+    { Review round. }
+    procedure TestHelpWithoutAHandlerShowsHelp;
+    procedure TestADefaultCaptionOnACustomButtonIsKept;
+    procedure TestKindCaptionsCarryLCLsAccessKeys;
   end;
 
 implementation
@@ -71,6 +75,9 @@ type
   TStateButton = class(TTyGlyphButton)
   public
     Clicks: Integer;
+    Helps: Integer;
+    { Counts instead of asking the application for help. }
+    procedure ShowHelp; override;
     function Source(AStates: TTyStateSet): TTyGlyphSource;
     procedure Render(ACanvas: TCanvas; W, H: Integer);
     procedure Hover;
@@ -103,6 +110,11 @@ end;
 procedure TStateButton.CountClick(Sender: TObject);
 begin
   Inc(Clicks);
+end;
+
+procedure TStateButton.ShowHelp;
+begin
+  Inc(Helps);
 end;
 
 procedure TCloseWatch.Query(Sender: TObject; var CanClose: Boolean);
@@ -711,13 +723,13 @@ begin
   b := TStateButton.Create(nil);
   try
     b.Kind := bkOK;
-    AssertEquals('the OK caption', rsMsgBtnOK, b.Caption);
+    AssertEquals('the OK caption', rsTyKindBtnOK, b.Caption);
     AssertEquals('mrOK', mrOK, b.ModalResult);
     AssertTrue('OK is the default button', b.Default);
     AssertFalse('and not the cancel one', b.Cancel);
     AssertTrue('the caption is the kind''s', b.DefaultCaption);
     b.Kind := bkCancel;
-    AssertEquals('the Cancel caption', rsMsgBtnCancel, b.Caption);
+    AssertEquals('the Cancel caption', rsTyKindBtnCancel, b.Caption);
     AssertEquals('mrCancel', mrCancel, b.ModalResult);
     AssertFalse('Cancel is not the default button', b.Default);
     AssertTrue('Esc clicks Cancel', b.Cancel);
@@ -735,7 +747,7 @@ begin
     AssertFalse('Close: no cancel', b.Cancel);
     b.Kind := bkHelp;
     AssertEquals('Help closes nothing', mrNone, b.ModalResult);
-    AssertEquals('the Help caption', rsMsgBtnHelp, b.Caption);
+    AssertEquals('the Help caption', rsTyKindBtnHelp, b.Caption);
   finally
     b.Free;
   end;
@@ -757,15 +769,15 @@ begin
       AssertEquals('LCL''s modal result for ' + IntToStr(Ord(k)),
         Integer(BitBtnModalResults[k]), Integer(b.ModalResult));
     end;
-    AssertEquals('Retry', rsMsgBtnRetry, b.KindCaption(bkRetry));
-    AssertEquals('Abort', rsMsgBtnAbort, b.KindCaption(bkAbort));
-    AssertEquals('Ignore', rsMsgBtnIgnore, b.KindCaption(bkIgnore));
-    AssertEquals('All', rsMsgBtnAll, b.KindCaption(bkAll));
-    AssertEquals('No to all', rsMsgBtnNoToAll, b.KindCaption(bkNoToAll));
-    AssertEquals('Yes to all', rsMsgBtnYesToAll, b.KindCaption(bkYesToAll));
-    AssertEquals('No', rsMsgBtnNo, b.KindCaption(bkNo));
-    AssertEquals('Yes', rsMsgBtnYes, b.KindCaption(bkYes));
-    AssertEquals('Close', rsMsgBtnClose, b.KindCaption(bkClose));
+    AssertEquals('Retry', rsTyKindBtnRetry, b.KindCaption(bkRetry));
+    AssertEquals('Abort', rsTyKindBtnAbort, b.KindCaption(bkAbort));
+    AssertEquals('Ignore', rsTyKindBtnIgnore, b.KindCaption(bkIgnore));
+    AssertEquals('All', rsTyKindBtnAll, b.KindCaption(bkAll));
+    AssertEquals('No to all', rsTyKindBtnNoToAll, b.KindCaption(bkNoToAll));
+    AssertEquals('Yes to all', rsTyKindBtnYesToAll, b.KindCaption(bkYesToAll));
+    AssertEquals('No', rsTyKindBtnNo, b.KindCaption(bkNo));
+    AssertEquals('Yes', rsTyKindBtnYes, b.KindCaption(bkYes));
+    AssertEquals('Close', rsTyKindBtnClose, b.KindCaption(bkClose));
   finally
     b.Free;
   end;
@@ -853,7 +865,7 @@ begin
     b.Default := True;
     b.Kind := bkOK;
     b.Kind := bkCustom;
-    AssertEquals('caption kept', rsMsgBtnOK, b.Caption);
+    AssertEquals('caption kept', rsTyKindBtnOK, b.Caption);
     AssertFalse('the caption is not the kind''s any more', b.DefaultCaption);
     AssertEquals('modal result kept', mrOK, b.ModalResult);
     AssertFalse('no icon', b.KindGlyphShown);
@@ -877,7 +889,7 @@ begin
     AssertEquals('the caption is not', 0, Pos('Caption = ''', txt));
     ReadFromText(txt, c);
     AssertEquals('read back: the kind', Ord(bkCancel), Ord(c.Kind));
-    AssertEquals('and the kind''s caption, in the running language', rsMsgBtnCancel, c.Caption);
+    AssertEquals('and the kind''s caption, in the running language', rsTyKindBtnCancel, c.Caption);
     AssertTrue('still the kind''s', c.DefaultCaption);
     AssertEquals('ModalResult', mrCancel, c.ModalResult);
     AssertTrue('Cancel', c.Cancel);
@@ -897,7 +909,7 @@ begin
   try
     ReadFromText('object B: TStateButton'#10'  DefaultCaption = True'#10'  Kind = bkRetry'#10 +
       'end'#10, c);
-    AssertEquals('the kind''s caption', rsMsgBtnRetry, c.Caption);
+    AssertEquals('the kind''s caption', rsTyKindBtnRetry, c.Caption);
     AssertTrue('still the kind''s', c.DefaultCaption);
   finally
     c.Free;
@@ -976,7 +988,7 @@ begin
     b.Kind := bkRetry;
     b.Caption := 'Again';
     b.DefaultCaption := True;
-    AssertEquals('the kind''s caption is back', rsMsgBtnRetry, b.Caption);
+    AssertEquals('the kind''s caption is back', rsTyKindBtnRetry, b.Caption);
     AssertTrue('and it stays the kind''s', b.DefaultCaption);
   finally
     b.Free;
@@ -1040,6 +1052,71 @@ begin
     b.OnClick := @b.CountClick;
     b.Click;
     AssertEquals('a help button with a handler clicks (LCL)', 1, b.Clicks);
+  finally
+    b.Free;
+  end;
+end;
+
+procedure TGlyphButtonKindTest.TestHelpWithoutAHandlerShowsHelp;
+var
+  b: TStateButton;
+begin
+  b := TStateButton.Create(nil);
+  try
+    b.Kind := bkHelp;
+    b.Click;
+    AssertEquals('a help button nobody handles shows the help (VCL)', 1, b.Helps);
+    b.Kind := bkOK;
+    b.Click;
+    AssertEquals('another kind does not', 1, b.Helps);
+  finally
+    b.Free;
+  end;
+end;
+
+{ DefaultCaption on a bkCustom button has no kind caption to put back: the button's own caption
+  must still be written, or the form reloads it blank. }
+procedure TGlyphButtonKindTest.TestADefaultCaptionOnACustomButtonIsKept;
+var
+  b, c: TStateButton;
+  txt: string;
+begin
+  b := TStateButton.Create(nil);
+  c := TStateButton.Create(nil);
+  try
+    b.Caption := 'Go';
+    b.DefaultCaption := True;
+    AssertEquals('the caption stays', 'Go', b.Caption);
+    txt := StreamToText(b);
+    AssertTrue('the caption is written: ' + txt, Pos('Caption = ''Go''', txt) > 0);
+    ReadFromText(txt, c);
+    AssertEquals('and reads back', 'Go', c.Caption);
+  finally
+    c.Free;
+    b.Free;
+  end;
+end;
+
+{ LCL's TBitBtn kinds carry access keys (lclstrconsts rsMb*); the message dialogs' captions do
+  not, so the kinds have strings of their own. }
+procedure TGlyphButtonKindTest.TestKindCaptionsCarryLCLsAccessKeys;
+const
+  Keyed: array[0..8] of TBitBtnKind = (bkOK, bkYes, bkNo, bkHelp, bkClose, bkRetry, bkIgnore,
+    bkAll, bkYesToAll);
+var
+  b: TStateButton;
+  i: Integer;
+begin
+  b := TStateButton.Create(nil);
+  try
+    for i := 0 to High(Keyed) do
+      AssertTrue(Format('kind %d has an access key: %s', [Ord(Keyed[i]), b.KindCaption(Keyed[i])]),
+        Pos('&', b.KindCaption(Keyed[i])) > 0);
+    AssertEquals('as LCL', '&Yes', rsTyKindBtnYes);
+    AssertEquals('as LCL', 'Yes to &All', rsTyKindBtnYesToAll);
+    AssertEquals('the dialogs keep theirs', 'Yes', rsMsgBtnYes);
+    b.Kind := bkYes;
+    AssertTrue('the button answers Alt+Y', b.ShowAccelChar and (Pos('&Y', b.Caption) = 1));
   finally
     b.Free;
   end;

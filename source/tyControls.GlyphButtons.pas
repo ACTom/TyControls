@@ -386,7 +386,8 @@ type
     { #419, LCL's TBitBtn.DefaultCaption: True while the caption is the kind's. Then Caption is
       not written to the form, and reading the form sets the kind's caption in the language
       the program runs in. Any other caption written turns it off; turning it on puts the
-      kind's caption back. }
+      kind's caption back. On a bkCustom button there is no kind's caption: the button's own is
+      kept and written to the form. }
     property DefaultCaption: Boolean read FDefaultCaption write SetDefaultCaption default False;
     { #419: not written while it is the kind's (DefaultCaption). }
     property Caption stored CaptionIsStored;
@@ -1234,20 +1235,21 @@ end;
 
 function TTyGlyphButtonBase.KindCaption(AKind: TBitBtnKind): string;
 begin
-  { The message dialogs' own button captions: one translation serves both. }
+  { The kinds' own strings, with LCL's TBitBtn access keys ('&Yes', '&OK', ...); the message
+    dialogs' captions have none. }
   case AKind of
-    bkOK:       Result := rsMsgBtnOK;
-    bkCancel:   Result := rsMsgBtnCancel;
-    bkHelp:     Result := rsMsgBtnHelp;
-    bkYes:      Result := rsMsgBtnYes;
-    bkNo:       Result := rsMsgBtnNo;
-    bkClose:    Result := rsMsgBtnClose;
-    bkAbort:    Result := rsMsgBtnAbort;
-    bkRetry:    Result := rsMsgBtnRetry;
-    bkIgnore:   Result := rsMsgBtnIgnore;
-    bkAll:      Result := rsMsgBtnAll;
-    bkNoToAll:  Result := rsMsgBtnNoToAll;
-    bkYesToAll: Result := rsMsgBtnYesToAll;
+    bkOK:       Result := rsTyKindBtnOK;
+    bkCancel:   Result := rsTyKindBtnCancel;
+    bkHelp:     Result := rsTyKindBtnHelp;
+    bkYes:      Result := rsTyKindBtnYes;
+    bkNo:       Result := rsTyKindBtnNo;
+    bkClose:    Result := rsTyKindBtnClose;
+    bkAbort:    Result := rsTyKindBtnAbort;
+    bkRetry:    Result := rsTyKindBtnRetry;
+    bkIgnore:   Result := rsTyKindBtnIgnore;
+    bkAll:      Result := rsTyKindBtnAll;
+    bkNoToAll:  Result := rsTyKindBtnNoToAll;
+    bkYesToAll: Result := rsTyKindBtnYesToAll;
   else
     Result := '';
   end;
@@ -1286,8 +1288,11 @@ end;
 
 function TTyGlyphButtonBase.CaptionIsStored: Boolean;
 begin
-  { TControl's own rule (an action's caption is the action's to keep), and not the kind's. }
-  Result := ((ActionLink = nil) or not ActionLink.IsCaptionLinked) and not FDefaultCaption;
+  { TControl's own rule (an action's caption is the action's to keep), and not the kind's. A
+    bkCustom button has no kind's caption to put back on load, so its own is written whatever
+    DefaultCaption says -- else the form reloads it blank. }
+  Result := ((ActionLink = nil) or not ActionLink.IsCaptionLinked)
+    and not (FDefaultCaption and (FKind <> bkCustom));
 end;
 
 procedure TTyGlyphButtonBase.TextChanged;

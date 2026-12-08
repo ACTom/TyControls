@@ -211,7 +211,7 @@ Coll.Images.Count;                     // -> 3(三张母版)
 
 ### 禁用态的图(4.0 起)
 
-禁用的按钮、禁用的树节点、剪切中的列表项……凡是 Ty 控件为"不可用"画这个列表的图,都问列表要禁用图(`RenderDisabledIndex`,经由 `tyControls.ImageDraw` 的几个绘制函数)。所以列表上设一次,所有用它的控件都一样。顺序是:
+下面这些控件为"不可用"画这个列表的图时,问列表要禁用图(`RenderDisabledIndex`,经由 `tyControls.ImageDraw` 的几个绘制函数),所以列表上设一次,它们都一样:图标按钮一族(`TTyGlyphButton`、`TTySpeedButton`、`TTyGlyphContainerButton`,还有工具条的按钮)、`TTyEditButton` 和文件名、文件夹编辑框、`TTyListView` 的剪切项、`TTyTreeView` 里由 `OnGetImageIndex` 标成变淡的节点、`TTyAdvancedListBox` 和 `TTyListGroupPanel` 的禁用项、数据导航器的禁用按钮。**还没有接上的**:菜单的禁用项、`TTyTabStrip`(和页控件)的禁用页签、`TTyComboBoxEx` 的禁用项,它们暂时还是自己的画法,不理会这三个属性。顺序是:
 
 1. **成对的禁用图。** `DisabledSuffix` 不为空、集合或图标字体里有"名字 + 后缀"这张图时,画它,原样画,不再变淡、不变灰——它本身就是禁用态的美术稿。这张图不必在 `Names` 里。开了 `TintImages` 的列表里,它和别的图一样当蒙版、跟着文字色画。
 2. **跟着文字色画的图**(字形、`TintImages` 下的图片):按控件传进来的禁用文字色画,不再变淡变灰——禁用行的文字色已经是禁用的颜色。

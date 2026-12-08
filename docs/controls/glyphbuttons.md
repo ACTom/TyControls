@@ -123,24 +123,24 @@ SaveBtn.DisabledImageName := 'save-off';
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `Kind` | `TBitBtnKind` | `bkCustom` | 一次设好标题、图标、`ModalResult`、`Default`、`Cancel`，见下表。设完以后这几个属性照样能改。`bkCustom` 什么都不动。 |
-| `DefaultCaption` | `Boolean` | `False` | 标题是 `Kind` 给的时候为 `True`：这时 `Caption` 不写进 `.lfm`，载入窗体时按程序当前的语言重新填。自己改了标题就变成 `False`；设回 `True` 会把 `Kind` 的标题放回去。和 LCL 的同名属性一样。 |
+| `DefaultCaption` | `Boolean` | `False` | 标题是 `Kind` 给的时候为 `True`：这时 `Caption` 不写进 `.lfm`，载入窗体时按程序当前的语言重新填。自己改了标题就变成 `False`；设回 `True` 会把 `Kind` 的标题放回去。和 LCL 的同名属性一样。`bkCustom` 的按钮没有可放回的标题，这时标题照常写进 `.lfm`。 |
 
-| `Kind` | 标题 | `ModalResult` | `Default` | `Cancel` | 图标 |
+| `Kind` | 标题（英文 / 中文） | `ModalResult` | `Default` | `Cancel` | 图标 |
 |--------|------|---------------|-----------|----------|------|
-| `bkOK` | 确定 | `mrOK` | ✓ | | 对勾 |
-| `bkCancel` | 取消 | `mrCancel` | | ✓ | 叉 |
-| `bkHelp` | 帮助 | 无 | | | 圆圈里一个问号 |
-| `bkYes` | 是 | `mrYes` | ✓ | | 对勾 |
-| `bkNo` | 否 | `mrNo` | | ✓ | 圆圈加一道斜线 |
-| `bkClose` | 关闭 | `mrClose` | | | 叉 |
-| `bkAbort` | 中止 | `mrAbort` | | | 圆圈里一个叉 |
-| `bkRetry` | 重试 | `mrRetry` | | | 顺时针的箭头 |
-| `bkIgnore` | 忽略 | `mrIgnore` | | | 向右的箭头 |
-| `bkAll` | 全部 | `mrAll` | | | 两个对勾 |
-| `bkNoToAll` | 全部否 | `mrNoToAll` | | | 圆圈加一道斜线 |
-| `bkYesToAll` | 全部是 | `mrYesToAll` | | | 两个对勾 |
+| `bkOK` | `&OK` / 确定(&O) | `mrOK` | ✓ | | 对勾 |
+| `bkCancel` | `Cancel` / 取消(&C) | `mrCancel` | | ✓ | 叉 |
+| `bkHelp` | `&Help` / 帮助(&H) | 无 | | | 圆圈里一个问号 |
+| `bkYes` | `&Yes` / 是(&Y) | `mrYes` | ✓ | | 对勾 |
+| `bkNo` | `&No` / 否(&N) | `mrNo` | | ✓ | 圆圈加一道斜线 |
+| `bkClose` | `&Close` / 关闭(&C) | `mrClose` | | | 叉 |
+| `bkAbort` | `Abort` / 中止(&A) | `mrAbort` | | | 圆圈里一个叉 |
+| `bkRetry` | `&Retry` / 重试(&R) | `mrRetry` | | | 顺时针的箭头 |
+| `bkIgnore` | `&Ignore` / 忽略(&I) | `mrIgnore` | | | 向右的箭头 |
+| `bkAll` | `&All` / 全部(&A) | `mrAll` | | | 两个对勾 |
+| `bkNoToAll` | `No to all` / 全部否(&T) | `mrNoToAll` | | | 圆圈加一道斜线 |
+| `bkYesToAll` | `Yes to &All` / 全部是(&A) | `mrYesToAll` | | | 两个对勾 |
 
-- 标题用的是消息对话框按钮的那几个字符串，跟着程序的语言走。
+- 标题是 `Kind` 自己的一组字符串（`rsTyKindBtn*`），带和 LCL `TBitBtn` 一样的访问键（`&Yes`、`&OK`……，按 Alt+字母触发），跟着程序的语言走；中文照 LCL 中文翻译的写法，在后面加 `(&Y)`。消息对话框的按钮仍用不带访问键的那组。
 - `ModalResult` 用的是 LCL 的 `BitBtnModalResults`，和 `TBitBtn` 一样。
 - 图标是库里自带的矢量图，用按钮的墨色画（`GlyphColor`，没设就用文字色），跟着主题、悬停、禁用变色。按钮自己有图（`ImageName` / `ImageIndex`、`GlyphName`、`GlyphKind`）时画自己的，`Kind` 的图标让位。想换成别的样子，给按钮设图就行，或者在子类里重写 `DrawKindGlyph`。
 - `bkClose` 点下去关闭按钮所在的窗体，不触发 `OnClick`（`ModalResult` 是 `mrNone`，或者是 `mrClose` 而窗体不是模态的时候；和 LCL 一样）。

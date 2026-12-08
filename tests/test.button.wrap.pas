@@ -22,6 +22,9 @@ type
     procedure TestWordWrapPaintsSeveralLines;
     procedure TestAWrappingGlyphButtonKeepsItsGlyphALineTall;
     procedure TestAWrappingGlyphButtonWrapsBesideItsGlyph;
+    { Review round. }
+    procedure TestAutoSizeRefitsTheHeightWhenTheWidthChanges;
+    procedure TestAWrappedButtonScalesWithThePPI;
   end;
 
   TButtonCommandLinkTest = class(TTestCase)
@@ -378,6 +381,87 @@ begin
     p.Free;
     g.Free;
     FreeListOf(list);
+    ctl.Free;
+  end;
+end;
+
+{ On a shown form, where LCL runs AutoSize: a narrower button takes more lines and grows, a
+  wider one shrinks back; aligned to the top of a form that narrows, it grows with the form.
+  The height follows the width only because the button re-fits when its width changes
+  (TTyCustomButton.DoSetBounds) -- LCL asks for a preferred size again on its own only when
+  the preferred size is said to have changed. }
+procedure TButtonWordWrapTest.TestAutoSizeRefitsTheHeightWhenTheWidthChanges;
+var
+  ctl: TTyStyleController;
+  f: TForm;
+  b: TWrapButton;
+  h200, h90, h300, hWide, hNarrow: Integer;
+begin
+  ctl := TTyStyleController.Create(nil);
+  f := TForm.CreateNew(nil);
+  try
+    ctl.LoadThemeCss(CTheme);
+    f.SetBounds(0, 0, 400, 300);
+    b := NewWrap(ctl);
+    b.Parent := f;
+    b.Caption := CLong;
+    b.WordWrap := True;
+    b.SetBounds(10, 10, 200, 30);
+    b.AutoSize := True;
+    f.Show;
+    Application.ProcessMessages;
+    h200 := b.Height;
+    b.Width := 90;
+    h90 := b.Height;
+    b.Width := 300;
+    h300 := b.Height;
+    AssertTrue(Format('narrower, taller (%d at 200, %d at 90)', [h200, h90]), h90 > h200);
+    AssertTrue(Format('wider, lower again (%d at 300)', [h300]), h300 < h90);
+    AssertEquals('the width is the one it was given', 300, b.Width);
+    b.Align := alTop;
+    f.Width := 400;
+    Application.ProcessMessages;
+    hWide := b.Height;
+    f.Width := 120;
+    Application.ProcessMessages;
+    hNarrow := b.Height;
+    AssertTrue(Format('aligned to the top, it grows as the form narrows (%d -> %d)',
+      [hWide, hNarrow]), hNarrow > hWide);
+  finally
+    f.Free;
+    ctl.Free;
+  end;
+end;
+
+{ 150 %: the same button at 144 PPI, 1.5 times as wide, asks for 1.5 times the height. }
+procedure TButtonWordWrapTest.TestAWrappedButtonScalesWithThePPI;
+var
+  ctl: TTyStyleController;
+  b96, b144: TWrapButton;
+  w, h96, h144: Integer;
+begin
+  ctl := TTyStyleController.Create(nil);
+  b96 := nil;
+  b144 := nil;
+  try
+    ctl.LoadThemeCss(CTheme);
+    b96 := NewWrap(ctl);
+    b96.Caption := CLong;
+    b96.WordWrap := True;
+    b96.SetBounds(0, 0, 120, 30);
+    b96.Preferred(w, h96);
+    b144 := NewWrap(ctl);
+    b144.Font.PixelsPerInch := 144;
+    b144.Caption := CLong;
+    b144.WordWrap := True;
+    b144.SetBounds(0, 0, 180, 45);
+    b144.Preferred(w, h144);
+    AssertTrue(Format('several lines at 96 PPI (%d)', [h96]), h96 > 40);
+    AssertTrue(Format('144 PPI is 1.5 times 96 PPI (%d vs %d)', [h144, h96]),
+      Abs(h144 * 2 - h96 * 3) <= 6);
+  finally
+    b144.Free;
+    b96.Free;
     ctl.Free;
   end;
 end;

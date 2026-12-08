@@ -339,6 +339,57 @@ msgstr "帮助"
 msgid "Close"
 msgstr "关闭"
 
+#: tycontrols.strconsts.rstykindbtnyes
+msgid "&Yes"
+msgstr "是(&Y)"
+
+#: tycontrols.strconsts.rstykindbtnno
+msgid "&No"
+msgstr "否(&N)"
+
+#: tycontrols.strconsts.rstykindbtnok
+msgid "&OK"
+msgstr "确定(&O)"
+
+#: tycontrols.strconsts.rstykindbtncancel
+msgctxt "tycontrols.strconsts.rstykindbtncancel"
+msgid "Cancel"
+msgstr "取消(&C)"
+
+#: tycontrols.strconsts.rstykindbtnabort
+msgctxt "tycontrols.strconsts.rstykindbtnabort"
+msgid "Abort"
+msgstr "中止(&A)"
+
+#: tycontrols.strconsts.rstykindbtnretry
+msgid "&Retry"
+msgstr "重试(&R)"
+
+#: tycontrols.strconsts.rstykindbtnignore
+msgid "&Ignore"
+msgstr "忽略(&I)"
+
+#: tycontrols.strconsts.rstykindbtnall
+msgid "&All"
+msgstr "全部(&A)"
+
+#: tycontrols.strconsts.rstykindbtnnotoall
+msgid "No to all"
+msgstr "全部否(&T)"
+
+#: tycontrols.strconsts.rstykindbtnyestoall
+msgid "Yes to &All"
+msgstr "全部是(&A)"
+
+#: tycontrols.strconsts.rstykindbtnhelp
+msgid "&Help"
+msgstr "帮助(&H)"
+
+#: tycontrols.strconsts.rstykindbtnclose
+msgctxt "tycontrols.strconsts.rstykindbtnclose"
+msgid "&Close"
+msgstr "关闭(&C)"
+
 #: tycontrols.strconsts.rsmsgtypewarning
 msgid "Warning"
 msgstr "警告"
