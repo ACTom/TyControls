@@ -56,6 +56,10 @@ uses tyControls.IconFont, tyControls.GlyphButtons;
 | `ImageIndex` | `Integer` | `-1` | 同一个图标的**序号**写法。列表有名字时，写序号就是查出那个位置的名字存进 `ImageName`，读回来是名字现在的位置；列表没有名字（LCL `TImageList`）时序号本身就是图标。还没有列表时写下的序号会先记着，等列表到了（按钮自己的，或工具条借来的）再兑现；列表在了但还没有这个位置的名字（比如 `AutoFill` 的列表，它的图片集在窗体里排在后面，读到序号时列表还是空的），也先按序号画，列表一有名字就换成名字，再保存窗体写的就是名字。`-1` 清掉图标。只有名字装不下这个选择时才写进 `.lfm`。关联的 `Action` 的 `ImageIndex` 会传过来，规则和 LCL 的 `TToolButton` 有出入（见下文）。 |
 | `GlyphLayout` | `TTyGlyphLayout` | `glLeft` | 字形相对标题的朝向（见下表）。**以前是 protected**——想要非默认朝向必须继承一个子类；现在设计器里直接选。`TTyGlyphContainerButton` 重新声明为 `default glTop`（与它构造函数一致，免得每个 `.lfm` 都写一行）。 |
 | `Spacing` | `Integer` | `-1` | 字形与标题之间的间距，单位**逻辑像素**。`-1`（默认）= 交给主题令牌 `--glyph-button-gap`；`>= 0` = 本控件用这个字面像素值。 |
+| `HotImageName` / `HotImageIndex` | `string` / `Integer` | `''` / `-1` | 4.0 起。鼠标停在按钮上时画的图（`Images` 里的一项）。名字、序号的规则和 `ImageName` / `ImageIndex` 一样：名字是真正记住的状态，序号是它的另一种写法，没有列表时写下的序号先记着。LCL `TBitBtn` / `TSpeedButton`、VCL 都叫这个名字。见[按状态换图](#按状态换图40-起)。 |
+| `PressedImageName` / `PressedImageIndex` | `string` / `Integer` | `''` / `-1` | 4.0 起。按住按钮时画的图。 |
+| `DisabledImageName` / `DisabledImageIndex` | `string` / `Integer` | `''` / `-1` | 4.0 起。按钮禁用时画的图，原样画，不再变淡、变灰。 |
+| `SelectedImageName` / `SelectedImageIndex` | `string` / `Integer` | `''` / `-1` | 4.0 起。按钮 `Down`（按下不弹起，`:selected` 状态）时画的图，和 LCL 的 `TSpeedButton` 一样。VCL 的 `TButton` 是在获得焦点时画它，这里不是。 |
 | `ShowCaption` | `Boolean` | `True` | `False` 让按钮**只显示图标**：字形在整个内容盒里两轴居中，完全不画标题。**解析不出字形的按钮（列表里没有它的图像，也没有 `IconFont`+`GlyphName`）不受影响，照旧显示标题**——没有东西能顶替标题的位置，藏掉它只会画出一个空盒子。`ShowCaption` 只做"拿图标换标题"这一件事。 |
 
 > **`ShowCaption` 与工具条的关系。** [`TTyToolBar.ShowCaptions`](toolbar.md#31-ttytoolbar-自有-published-属性) 通过
@@ -88,6 +92,67 @@ uses tyControls.IconFont, tyControls.GlyphButtons;
 | 方法 | 返回 | 说明 |
 |------|------|------|
 | `CanShowGlyph` | `Boolean` | 这个按钮此刻是否真的会画图标（列表里真有它的图像，或 `IconFont` + `GlyphName`，或 `GlyphKind`）。以前叫 `HasGlyphSource` 且是 protected，外部布局代码（决定工具条行高、对齐一列标题）够不着。对应 LCL 的 `TCustomBitBtn.CanShowGlyph`（`buttons.pp:214`，public）。**LCL 的签名带一个 `AWithShowMode` 参数，服务于它的 `Application.ShowButtonGlyphs` 机制；本库没有那套机制，所以参数是省略掉的，而不是收下再忽略。** 4.0 起，按钮放在只显示文字的工具条上（`--toolbar-display: text`）、标题又画得出来时，它也答 `False`：图标不画，也不占位置。 |
+
+#### 按状态换图(4.0 起)
+
+按钮在不同状态下可以画不同的图：
+
+| 状态 | 用哪一对属性 | 怎么画 |
+|------|-------------|--------|
+| 禁用 | `DisabledImageName` / `DisabledImageIndex` | 原样画。这就是禁用态的图，不再按列表的 `DisabledOpacity` / `DisabledGrayscale` 处理 |
+| 按住 | `PressedImageName` / `PressedImageIndex` | 和平常的图一样画 |
+| `Down` | `SelectedImageName` / `SelectedImageIndex` | 同上 |
+| 鼠标停在上面 | `HotImageName` / `HotImageIndex` | 同上 |
+
+- 同时处在几个状态时，按表里的顺序取第一个有图的：禁用最优先，按住比 `Down` 优先，`Down` 比悬停优先。
+- 某个状态没给图，或者给的名字、序号列表里没有，就画平常那张图（禁用时照旧按列表的设置变淡）。
+- 这些图都来自按钮自己的 `Images`（工具条借给按钮的列表也算）。
+- 状态图只**换掉**按钮本来就有的图，不会让一个没有图标的按钮在悬停时冒出图标来：按钮要先有 `ImageName` / `ImageIndex`、`GlyphName`、`GlyphKind` 或 `Kind` 的图标，图标的位置和大小不随鼠标变。
+
+```pascal
+SaveBtn.Images := VirtualImageList1;
+SaveBtn.ImageName := 'save';
+SaveBtn.HotImageName := 'save-filled';
+SaveBtn.DisabledImageName := 'save-off';
+```
+
+#### `Kind`(4.0 起,只在 `TTyGlyphButton` 上)
+
+`TTyGlyphButton` 对应 `TBitBtn`，所以有 `Kind`。类型就是 LCL 的 `TBitBtnKind`（`Buttons` 单元），代码里写 `Btn.Kind := bkOK` 要在 `uses` 里有 `Buttons`。
+
+| 属性 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `Kind` | `TBitBtnKind` | `bkCustom` | 一次设好标题、图标、`ModalResult`、`Default`、`Cancel`，见下表。设完以后这几个属性照样能改。`bkCustom` 什么都不动。 |
+| `DefaultCaption` | `Boolean` | `False` | 标题是 `Kind` 给的时候为 `True`：这时 `Caption` 不写进 `.lfm`，载入窗体时按程序当前的语言重新填。自己改了标题就变成 `False`；设回 `True` 会把 `Kind` 的标题放回去。和 LCL 的同名属性一样。 |
+
+| `Kind` | 标题 | `ModalResult` | `Default` | `Cancel` | 图标 |
+|--------|------|---------------|-----------|----------|------|
+| `bkOK` | 确定 | `mrOK` | ✓ | | 对勾 |
+| `bkCancel` | 取消 | `mrCancel` | | ✓ | 叉 |
+| `bkHelp` | 帮助 | 无 | | | 圆圈里一个问号 |
+| `bkYes` | 是 | `mrYes` | ✓ | | 对勾 |
+| `bkNo` | 否 | `mrNo` | | ✓ | 圆圈加一道斜线 |
+| `bkClose` | 关闭 | `mrClose` | | | 叉 |
+| `bkAbort` | 中止 | `mrAbort` | | | 圆圈里一个叉 |
+| `bkRetry` | 重试 | `mrRetry` | | | 顺时针的箭头 |
+| `bkIgnore` | 忽略 | `mrIgnore` | | | 向右的箭头 |
+| `bkAll` | 全部 | `mrAll` | | | 两个对勾 |
+| `bkNoToAll` | 全部否 | `mrNoToAll` | | | 圆圈加一道斜线 |
+| `bkYesToAll` | 全部是 | `mrYesToAll` | | | 两个对勾 |
+
+- 标题用的是消息对话框按钮的那几个字符串，跟着程序的语言走。
+- `ModalResult` 用的是 LCL 的 `BitBtnModalResults`，和 `TBitBtn` 一样。
+- 图标是库里自带的矢量图，用按钮的墨色画（`GlyphColor`，没设就用文字色），跟着主题、悬停、禁用变色。按钮自己有图（`ImageName` / `ImageIndex`、`GlyphName`、`GlyphKind`）时画自己的，`Kind` 的图标让位。想换成别的样子，给按钮设图就行，或者在子类里重写 `DrawKindGlyph`。
+- `bkClose` 点下去关闭按钮所在的窗体，不触发 `OnClick`（`ModalResult` 是 `mrNone`，或者是 `mrClose` 而窗体不是模态的时候；和 LCL 一样）。
+- `bkHelp` 没有 `OnClick`、也没挂 `Action` 时，点下去显示帮助（按钮的 `HelpContext` / `HelpKeyword`，没有就找父控件的，即 `TControl.ShowHelp`），这是 VCL 的做法；有 `OnClick` 时照常触发 `OnClick`，这是 LCL 的做法。
+- 从窗体载入时，`Kind` 只记下来，不改窗体里写着的 `Caption`、`ModalResult`、`Default`、`Cancel`。
+
+#### 换行和命令链接(4.0 起,只在 `TTyGlyphButton` 上)
+
+`TTyGlyphButton` 和 `TTyButton` 一样有 `WordWrap`、`Style`、`CommandLinkHint`，用法见 [button.md 第 10 节](button.md#10-自动换行与命令链接按钮40)。带图标时：
+
+- `WordWrap`：标题在图标旁边（`glLeft` / `glRight`）或下面（`glTop` / `glBottom`）剩下的地方折行；`AutoSize` 的高度把图标算进去。没设 `GlyphSize` 的图标不再撑满按钮高度：并排时一行字高，上下排时 16 像素。
+- `Style = bsCommandLink`：左边画按钮自己的图（`ImageName`、`GlyphName`、`GlyphKind` 或 `Kind` 的图标），没有图才画箭头；设了 `GlyphSize` 就按它的大小，否则按 `--commandlink-glyph-size`。
 
 ### 3.2 `TTySpeedButton` 额外新增
 

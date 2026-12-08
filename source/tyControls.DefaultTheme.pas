@@ -102,6 +102,8 @@ begin
     '  /* The data grid, part by part. The TyGrid* rules below read these, so a skin retunes the table' + LineEnding +
     '     here or writes the rule outright; one grid takes the same names in its own StyleOverride. */' + LineEnding +
     '  --grid-line-color:              darken(--surface, 8%);' + LineEnding +
+    '  /* #420: the note under a command link''s caption (CommandLinkHint). */' + LineEnding +
+    '  --commandlink-note-color:       var(--muted);' + LineEnding +
     '  --grid-header-bg:               darken(--surface, 2.5%);' + LineEnding +
     '  --grid-header-color:            var(--on-surface);' + LineEnding +
     '  --grid-header-font-size:        var(--font-size-base);' + LineEnding +
@@ -346,6 +348,13 @@ begin
     '  --colorpalette-row-height: 26px;' + LineEnding +
     '  --colorpalette-section-gap: 8px;' + LineEnding +
     '  --colorpalette-swatch-size: 16px;' + LineEnding +
+    '  /* #420: TTyButton / TTyGlyphButton with Style = bsCommandLink. The caption is this much' + LineEnding +
+    '     larger than the button''s own font; the glyph and the gaps follow the density through the' + LineEnding +
+    '     tokens they name. */' + LineEnding +
+    '  --commandlink-caption-grow: 3px;' + LineEnding +
+    '  --commandlink-glyph-gap: var(--glyph-button-gap);' + LineEnding +
+    '  --commandlink-glyph-size: var(--icon-size);' + LineEnding +
+    '  --commandlink-note-gap: var(--pad-tight);' + LineEnding +
     '  --dialog-edit-width: 320px;' + LineEnding +
     '  --dialog-padding: 16px;' + LineEnding +
     '  --drop-arrow-width: 18px;' + LineEnding +

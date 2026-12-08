@@ -55,6 +55,7 @@ interface
 
 uses
   Classes, SysUtils, Types, Controls, Graphics, LCLType, LMessages, ImgList,
+  Buttons,   // #419: LCL's TBitBtnKind and BitBtnModalResults, so a ported Kind is the same type
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Button, tyControls.Controller, tyControls.IconFont,
   tyControls.ImageCollection, tyControls.Base,
@@ -93,6 +94,12 @@ type
     member. The trailing-icon look ('more ▾', a disclosure chevron) and the caption-over-icon
     tile were simply unreachable before — TyGlyphButtonSplit had no branch for either. }
   TTyGlyphLayout = (glLeft, glTop, glRight, glBottom);
+
+  { #418. The states a glyph button can show a picture of its own for -- LCL's (and VCL's)
+    HotImageIndex, PressedImageIndex, DisabledImageIndex and SelectedImageIndex, in that order:
+    under the pointer, held down, disabled, and Down (a speed button's exclusive state, LCL's
+    bsExclusive; the :selected state). }
+  TTyButtonImageState = (bisHot, bisPressed, bisDisabled, bisSelected);
 
   { WHICH picture a glyph button draws — the published glyph fields gathered into one value so
     they can be answered as a set. An image of the image list (Images + ImageIndex, the index
@@ -181,6 +188,25 @@ type
       colour of the state being painted, clNone = an empty outline). }
     FShowColorBar: Boolean;
     FColorBarColor: TColor;
+    { #418. The picture of each state, a name and an index over the button's own Images, kept
+      by a TTyImageRef as the normal one is (the same name / index / pending rules). Made on
+      the first write, so a button that shows one picture carries none of them. }
+    FStateRefs: array[TTyButtonImageState] of TTyImageRef;
+    { #419. Kind, and whether the caption is the kind's (LCL's DefaultCaption). }
+    FKind: TBitBtnKind;
+    FDefaultCaption: Boolean;
+    function StateRef(AState: TTyButtonImageState): TTyImageRef;
+    function GetStateImageIndex(AIndex: Integer): Integer;
+    procedure SetStateImageIndex(AIndex: Integer; AValue: Integer);
+    function GetStateImageName(AIndex: Integer): string;
+    procedure SetStateImageName(AIndex: Integer; const AValue: string);
+    function StateImageIndexIsStored(AIndex: Integer): Boolean;
+    { Points ASource at the picture of AState when the button has one that its list really
+      holds; False (ASource untouched) otherwise. }
+    function UseStateImage(AState: TTyButtonImageState; var ASource: TTyGlyphSource): Boolean;
+    procedure SetKind(AValue: TBitBtnKind);
+    procedure SetDefaultCaption(AValue: Boolean);
+    function CaptionIsStored: Boolean;
     procedure SetShowColorBar(AValue: Boolean);
     procedure SetColorBarColor(AValue: TColor);
     procedure SetSpacing(AValue: Integer);
@@ -211,8 +237,9 @@ type
     FGlyphLayout: TTyGlyphLayout;
     { THE per-state glyph-source seam. DrawContent asks this — once, with the states it is
       painting — for the picture to draw; the base answers with the published Images/
-      ImageName/ImageIndex/IconFont/GlyphName and ignores AStates entirely, so every existing
-      button renders exactly as before.
+      ImageName/ImageIndex/IconFont/GlyphName, or with the picture the button was given for
+      one of AStates (HotImageName, PressedImageName, ... #418), so a button given none renders
+      exactly as before.
 
       It exists because per-state COLOUR is already the theme's job (a glyph takes the
       resolved TextColor, and a skin restates that per :hover/:disabled), which leaves
@@ -309,6 +336,88 @@ type
       colour") is a 1px outline in that colour, empty inside; any other colour is filled as
       given (a system colour is resolved). Neither sentinel is ever drawn as a colour. }
     property ColorBarColor: TColor read FColorBarColor write SetColorBarColor default clDefault;
+    { #418. A picture of the button's own for a state -- LCL's TBitBtn / TSpeedButton names,
+      which are VCL's. Each is an item of Images, by NAME (the durable state) or by INDEX, with
+      ImageName / ImageIndex's rules: writing the name drops an index written before it, an
+      index written before there is a list waits for one, and the index streams only when no
+      name can hold it.
+        HotImage*       while the pointer is over the button;
+        PressedImage*   while it is held down;
+        DisabledImage*  while it is disabled -- drawn as it is: it is the disabled art, and is
+                        not faded or greyed the way the normal image is;
+        SelectedImage*  while it is Down (a grouped speed button's pressed-in state; LCL's
+                        bsExclusive). VCL's TButton shows its "selected" image while focused;
+                        here, as in LCL, it is the Down state.
+      Pressed outranks Selected, which outranks Hot; disabled outranks all three. A state with
+      no picture -- or one its list does not hold -- shows the normal one. A state picture
+      replaces the picture of a button that shows one; it does not give an icon to a button
+      that has none (no ImageName / ImageIndex, GlyphName, GlyphKind or Kind), so the button's
+      size never changes with the pointer. -1 / '' (the default) = none. }
+    property HotImageIndex: Integer index 0 read GetStateImageIndex write SetStateImageIndex
+      stored StateImageIndexIsStored default -1;
+    property HotImageName: string index 0 read GetStateImageName write SetStateImageName;
+    property PressedImageIndex: Integer index 1 read GetStateImageIndex write SetStateImageIndex
+      stored StateImageIndexIsStored default -1;
+    property PressedImageName: string index 1 read GetStateImageName write SetStateImageName;
+    property DisabledImageIndex: Integer index 2 read GetStateImageIndex write SetStateImageIndex
+      stored StateImageIndexIsStored default -1;
+    property DisabledImageName: string index 2 read GetStateImageName write SetStateImageName;
+    property SelectedImageIndex: Integer index 3 read GetStateImageIndex write SetStateImageIndex
+      stored StateImageIndexIsStored default -1;
+    property SelectedImageName: string index 3 read GetStateImageName write SetStateImageName;
+    { #419. LCL's TBitBtn.Kind (VCL's too, with LCL's two more: bkNoToAll, bkYesToAll). Setting a
+      kind other than bkCustom sets, as LCL does:
+        Caption      the kind's caption, in the running language (the same strings the
+                     message dialogs use) -- and DefaultCaption, so it is not written to the
+                     form and comes back translated;
+        ModalResult  LCL's BitBtnModalResults (mrOK, mrCancel, ... ; mrClose for bkClose,
+                     none for bkHelp);
+        Default      True for bkOK and bkYes, else False: Enter clicks it;
+        Cancel       True for bkCancel and bkNo, else False: Esc clicks it.
+      Each stays writable afterwards. While the button shows no picture of its own (no image,
+      GlyphName or GlyphKind) it draws the kind's icon, a vector the library ships (a check,
+      a cross, a question mark ...), in the button's ink (GlyphColor, else the text colour);
+      an image of its own wins over it. A click on bkClose closes the form the button is on
+      (as LCL's: when ModalResult is mrNone, or mrClose on a form that is not modal) instead of
+      clicking; a click on bkHelp with no OnClick and no Action shows the help of the button
+      (its HelpContext / HelpKeyword, else its parent's -- TControl.ShowHelp). bkCustom (the
+      default) changes nothing: the button is set by hand. }
+    property Kind: TBitBtnKind read FKind write SetKind default bkCustom;
+    { #419, LCL's TBitBtn.DefaultCaption: True while the caption is the kind's. Then Caption is
+      not written to the form, and reading the form sets the kind's caption in the language
+      the program runs in. Any other caption written turns it off; turning it on puts the
+      kind's caption back. }
+    property DefaultCaption: Boolean read FDefaultCaption write SetDefaultCaption default False;
+    { #419: not written while it is the kind's (DefaultCaption). }
+    property Caption stored CaptionIsStored;
+    { #419. The caption Kind AKind gives: the kind's resourcestring; '' for bkCustom. }
+    function KindCaption(AKind: TBitBtnKind): string;
+    { #419. True when the button draws its kind's icon: a Kind and no picture of its own. }
+    function KindGlyphShown: Boolean;
+    { #419. Draw the icon of Kind into ARect (layout px, the glyph slot) in AColor: a vector
+      in the library's icon style, 24 units square, stroked round. Virtual so a descendant can
+      draw a kind's icon its own way; an image set on the button needs no override at all. }
+    procedure DrawKindGlyph(APainter: TTyPainter; const ARect: TRect; AColor: TTyColor); virtual;
+    { #419: a caption written by hand turns DefaultCaption off. }
+    procedure TextChanged; override;
+    { The button's picture -- GlyphKind, an image or a font glyph (the state's, #418), else the
+      Kind's icon -- painted into AGlyphRect in AInk. What DrawContent and a command link's
+      glyph slot both draw. }
+    procedure PaintOwnGlyph(APainter: TTyPainter; const AGlyphRect: TRect; AInk: TTyColor);
+    { The ink the button draws its own pictures in for AStyle: GlyphColor, else the text colour. }
+    function GlyphInk(const AStyle: TTyStyleSet): TTyColor;
+    { #420. An auto glyph (no GlyphSize) while the caption wraps: one caption line beside the
+      caption, TyGlyphStackedMin stacked on it -- a glyph as tall as the box would grow with
+      the lines. LayoutContent and MeasureGlyphSlot use it. }
+    function WrapAutoGlyphPx(APPI: Integer; const AStyle: TTyStyleSet): Integer;
+    { #420. The glyph and the wrapped caption, as LayoutContent puts them. }
+    function WrappedContentHeight(APPI: Integer; const AStyle: TTyStyleSet;
+      AContentWidth: Integer): Integer; override;
+    { #420. A command link's glyph: GlyphSize when it was given one. }
+    function CommandLinkGlyphPx(APPI: Integer): Integer; override;
+    { #420. A command link's glyph: the button's own picture, else the arrow. }
+    procedure DrawCommandLinkGlyph(APainter: TTyPainter; const ARect: TRect;
+      AColor: TTyColor); override;
     { #232. A caption that is not drawn serves as the hint when the button has none. }
     procedure CMHintShow(var Message: TLMessage); message CM_HINTSHOW;
     { Draw the glyph (if any) then the inherited caption in the leftover rect. }
@@ -353,6 +462,8 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    { #419: bkClose closes the form, bkHelp shows help (see Kind); otherwise a click. }
+    procedure Click; override;
     { True exactly when DrawContent will really paint a glyph: an image of the list
       (Images + ImageName / ImageIndex, which wins) or a font glyph (IconFont + GlyphName).
       The preferred width may only reserve a slot the paint actually uses —
@@ -574,6 +685,19 @@ type
     property Images;
     property ImageName;
     property ImageIndex;
+    property HotImageName;
+    property HotImageIndex;
+    property PressedImageName;
+    property PressedImageIndex;
+    property DisabledImageName;
+    property DisabledImageIndex;
+    property SelectedImageName;
+    property SelectedImageIndex;
+    property Kind;
+    property DefaultCaption;
+    property WordWrap;
+    property Style;
+    property CommandLinkHint;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -676,6 +800,14 @@ type
     property Images;
     property ImageName;
     property ImageIndex;
+    property HotImageName;
+    property HotImageIndex;
+    property PressedImageName;
+    property PressedImageIndex;
+    property DisabledImageName;
+    property DisabledImageIndex;
+    property SelectedImageName;
+    property SelectedImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -842,6 +974,14 @@ type
     property Images;
     property ImageName;
     property ImageIndex;
+    property HotImageName;
+    property HotImageIndex;
+    property PressedImageName;
+    property PressedImageIndex;
+    property DisabledImageName;
+    property DisabledImageIndex;
+    property SelectedImageName;
+    property SelectedImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -891,7 +1031,8 @@ function TyBidiFlipGlyphLayout(ALayout: TTyGlyphLayout; AFlip: Boolean): TTyGlyp
 implementation
 
 uses
-  ActnList;
+  ActnList, Forms,
+  tyControls.StrConsts;   // #419: the kinds' captions
 
 const
   BidiGlyphLayout: array[Boolean, TTyGlyphLayout] of TTyGlyphLayout =
@@ -1005,13 +1146,326 @@ begin
   FGlyphKind := tgNone;   // #129
   FShowColorBar := False;      // #295
   FColorBarColor := clDefault;
+  FKind := bkCustom;           // #419
+  FDefaultCaption := False;
 end;
 
 destructor TTyGlyphButtonBase.Destroy;
+var
+  s: TTyButtonImageState;
 begin
   FImageRef.Unlink;
+  for s := Low(s) to High(s) do
+    if FStateRefs[s] <> nil then FStateRefs[s].Unlink;
   inherited Destroy;
+  for s := Low(s) to High(s) do
+    FreeAndNil(FStateRefs[s]);
   FreeAndNil(FImageRef);
+end;
+
+{ ---- #418: a picture per state --------------------------------------------- }
+
+function TTyGlyphButtonBase.StateRef(AState: TTyButtonImageState): TTyImageRef;
+begin
+  Result := FStateRefs[AState];
+  if Result <> nil then Exit;
+  { Over the button's own list, whatever it is now (one a tool bar lends included), and kept
+    on it by SetImages. Its change -- the list's, or a name / index written -- repaints. }
+  Result := TTyImageRef.Create(Self, @ImageRefChanged);
+  FStateRefs[AState] := Result;
+  Result.Images := FImageRef.Images;
+end;
+
+function TTyGlyphButtonBase.GetStateImageIndex(AIndex: Integer): Integer;
+var
+  r: TTyImageRef;
+begin
+  r := FStateRefs[TTyButtonImageState(AIndex)];
+  if r = nil then Result := -1 else Result := r.ImageIndex;
+end;
+
+procedure TTyGlyphButtonBase.SetStateImageIndex(AIndex: Integer; AValue: Integer);
+begin
+  { -1 on a state never written makes nothing. }
+  if (AValue < 0) and (FStateRefs[TTyButtonImageState(AIndex)] = nil) then Exit;
+  StateRef(TTyButtonImageState(AIndex)).ImageIndex := AValue;
+end;
+
+function TTyGlyphButtonBase.GetStateImageName(AIndex: Integer): string;
+var
+  r: TTyImageRef;
+begin
+  r := FStateRefs[TTyButtonImageState(AIndex)];
+  if r = nil then Result := '' else Result := r.ImageName;
+end;
+
+procedure TTyGlyphButtonBase.SetStateImageName(AIndex: Integer; const AValue: string);
+begin
+  if (AValue = '') and (FStateRefs[TTyButtonImageState(AIndex)] = nil) then Exit;
+  StateRef(TTyButtonImageState(AIndex)).ImageName := AValue;
+end;
+
+function TTyGlyphButtonBase.StateImageIndexIsStored(AIndex: Integer): Boolean;
+var
+  r: TTyImageRef;
+begin
+  r := FStateRefs[TTyButtonImageState(AIndex)];
+  Result := (r <> nil) and r.IndexIsStored;
+end;
+
+function TTyGlyphButtonBase.UseStateImage(AState: TTyButtonImageState;
+  var ASource: TTyGlyphSource): Boolean;
+var
+  r: TTyImageRef;
+  idx: Integer;
+begin
+  Result := False;
+  r := FStateRefs[AState];
+  if r = nil then Exit;
+  idx := r.DrawnIndex;   // -1: no list, nothing written, or not an item of the list
+  if idx < 0 then Exit;
+  ASource.Images := r.Images;
+  ASource.ImageName := r.ImageName;
+  ASource.ImageIndex := idx;
+  Result := True;
+end;
+
+{ ---- #419: Kind ------------------------------------------------------------ }
+
+function TTyGlyphButtonBase.KindCaption(AKind: TBitBtnKind): string;
+begin
+  { The message dialogs' own button captions: one translation serves both. }
+  case AKind of
+    bkOK:       Result := rsMsgBtnOK;
+    bkCancel:   Result := rsMsgBtnCancel;
+    bkHelp:     Result := rsMsgBtnHelp;
+    bkYes:      Result := rsMsgBtnYes;
+    bkNo:       Result := rsMsgBtnNo;
+    bkClose:    Result := rsMsgBtnClose;
+    bkAbort:    Result := rsMsgBtnAbort;
+    bkRetry:    Result := rsMsgBtnRetry;
+    bkIgnore:   Result := rsMsgBtnIgnore;
+    bkAll:      Result := rsMsgBtnAll;
+    bkNoToAll:  Result := rsMsgBtnNoToAll;
+    bkYesToAll: Result := rsMsgBtnYesToAll;
+  else
+    Result := '';
+  end;
+end;
+
+procedure TTyGlyphButtonBase.SetKind(AValue: TBitBtnKind);
+begin
+  if FKind = AValue then Exit;
+  FKind := AValue;
+  { Read from a form, the kind is only noted: the form's own Caption / ModalResult / Default /
+    Cancel follow it, and Loaded puts the kind's caption in when the form kept none. }
+  if not (csLoading in ComponentState) then
+  begin
+    if FKind <> bkCustom then
+    begin
+      Caption := KindCaption(FKind);   // its TextChanged turns DefaultCaption off ...
+      ModalResult := BitBtnModalResults[FKind];
+      Default := FKind in [bkOK, bkYes];
+      Cancel := FKind in [bkCancel, bkNo];
+    end;
+    FDefaultCaption := FKind <> bkCustom;   // ... and this puts it right, as LCL's SetKind
+  end;
+  Invalidate;   // the kind's icon comes or goes: the glyph slot with it
+end;
+
+procedure TTyGlyphButtonBase.SetDefaultCaption(AValue: Boolean);
+begin
+  if FDefaultCaption = AValue then Exit;
+  FDefaultCaption := AValue;
+  if FDefaultCaption and (FKind <> bkCustom) then
+  begin
+    Caption := KindCaption(FKind);
+    FDefaultCaption := True;   // the Caption write turned it off
+  end;
+end;
+
+function TTyGlyphButtonBase.CaptionIsStored: Boolean;
+begin
+  { TControl's own rule (an action's caption is the action's to keep), and not the kind's. }
+  Result := ((ActionLink = nil) or not ActionLink.IsCaptionLinked) and not FDefaultCaption;
+end;
+
+procedure TTyGlyphButtonBase.TextChanged;
+begin
+  inherited TextChanged;
+  FDefaultCaption := False;
+end;
+
+function TTyGlyphButtonBase.KindGlyphShown: Boolean;
+begin
+  Result := (FKind <> bkCustom) and not FHasGlyphKind and (DrawnImageIndex < 0)
+    and not ((FIconFont <> nil) and (FGlyphName <> ''));
+end;
+
+procedure TTyGlyphButtonBase.DrawKindGlyph(APainter: TTyPainter; const ARect: TRect;
+  AColor: TTyColor);
+var
+  s, ox, oy: Double;
+  lw: Double;
+
+  function X(U: Double): Double;
+  begin
+    Result := ox + U * s / 24;
+  end;
+
+  function Y(U: Double): Double;
+  begin
+    Result := oy + U * s / 24;
+  end;
+
+  procedure Line(AX1, AY1, AX2, AY2: Double);
+  begin
+    APainter.MoveTo(X(AX1), Y(AY1));
+    APainter.LineTo(X(AX2), Y(AY2));
+  end;
+
+  procedure Ring;
+  begin
+    APainter.BeginPath;
+    APainter.CirclePath(X(12), Y(12), 10 * s / 24);
+    APainter.StrokePath(AColor, lw);
+  end;
+
+  procedure Check;
+  begin
+    APainter.MoveTo(X(4), Y(12.5));
+    APainter.LineTo(X(9), Y(17.5));
+    APainter.LineTo(X(20), Y(6.5));
+  end;
+
+var
+  a: Double;
+begin
+  if (FKind = bkCustom) or (ARect.Right <= ARect.Left) or (ARect.Bottom <= ARect.Top) then Exit;
+  { The square the picture takes, centred in the slot -- the 24-unit grid of the library's
+    icon packs (Lucide), stroked 2 units wide with round ends. Path coordinates are the
+    painter's layout px; a stroke width is logical px, hence the 96 / PPI. }
+  s := ARect.Right - ARect.Left;
+  if ARect.Bottom - ARect.Top < s then s := ARect.Bottom - ARect.Top;
+  ox := ARect.Left + ((ARect.Right - ARect.Left) - s) / 2;
+  oy := ARect.Top + ((ARect.Bottom - ARect.Top) - s) / 2;
+  lw := (2 * s / 24) * 96 / APainter.PPI;
+  APainter.SetLineCap(tlcRound);
+  APainter.SetLineJoin(tljRound);
+  case FKind of
+    bkOK, bkYes:
+      begin
+        APainter.BeginPath;
+        Check;
+        APainter.StrokePath(AColor, lw);
+      end;
+    bkCancel, bkClose:
+      begin
+        APainter.BeginPath;
+        Line(6, 6, 18, 18);
+        Line(18, 6, 6, 18);
+        APainter.StrokePath(AColor, lw);
+      end;
+    bkNo, bkNoToAll:
+      begin
+        { A ring struck through: "no". }
+        Ring;
+        APainter.BeginPath;
+        Line(4.9, 4.9, 19.1, 19.1);
+        APainter.StrokePath(AColor, lw);
+      end;
+    bkAbort:
+      begin
+        { A ring with a cross: "stop". }
+        Ring;
+        APainter.BeginPath;
+        Line(9, 9, 15, 15);
+        Line(15, 9, 9, 15);
+        APainter.StrokePath(AColor, lw);
+      end;
+    bkHelp:
+      begin
+        { A ring with a question mark. }
+        Ring;
+        APainter.BeginPath;
+        APainter.ArcTo(X(12), Y(9.5), 3 * s / 24, Pi, 2.25 * Pi);
+        APainter.LineTo(X(12), Y(13.2));
+        APainter.LineTo(X(12), Y(14));
+        APainter.StrokePath(AColor, lw);
+        APainter.BeginPath;
+        APainter.CirclePath(X(12), Y(17.3), 1.2 * s / 24);
+        APainter.FillPath(AColor);
+      end;
+    bkRetry:
+      begin
+        { An arc turning clockwise round to its arrow head. }
+        APainter.BeginPath;
+        APainter.ArcTo(X(12), Y(12), 8 * s / 24, 1.25 * Pi, 2.95 * Pi);
+        APainter.StrokePath(AColor, lw);
+        a := 2.95 * Pi;
+        APainter.BeginPath;
+        { The head at the arc's end, its two barbs back along the circle and across it. }
+        APainter.MoveTo(X(12 + 8 * Cos(a) + 4.5 * Cos(a - 0.25 * Pi)), Y(12 + 8 * Sin(a) + 4.5 * Sin(a - 0.25 * Pi)));
+        APainter.LineTo(X(12 + 8 * Cos(a)), Y(12 + 8 * Sin(a)));
+        APainter.LineTo(X(12 + 8 * Cos(a) + 4.5 * Cos(a - 0.75 * Pi)), Y(12 + 8 * Sin(a) + 4.5 * Sin(a - 0.75 * Pi)));
+        APainter.StrokePath(AColor, lw);
+      end;
+    bkIgnore:
+      begin
+        { Past it: an arrow to the right. }
+        APainter.BeginPath;
+        Line(5, 12, 19, 12);
+        APainter.MoveTo(X(13), Y(6));
+        APainter.LineTo(X(19), Y(12));
+        APainter.LineTo(X(13), Y(18));
+        APainter.StrokePath(AColor, lw);
+      end;
+    bkAll, bkYesToAll:
+      begin
+        { Two checks. }
+        APainter.BeginPath;
+        APainter.MoveTo(X(2), Y(12.5));
+        APainter.LineTo(X(7), Y(17.5));
+        APainter.LineTo(X(18), Y(6.5));
+        APainter.MoveTo(X(13.5), Y(16));
+        APainter.LineTo(X(15), Y(17.5));
+        APainter.LineTo(X(22.5), Y(10));
+        APainter.StrokePath(AColor, lw);
+      end;
+  end;
+  APainter.SetLineCap(tlcButt);
+  APainter.SetLineJoin(tljMiter);
+end;
+
+procedure TTyGlyphButtonBase.Click;
+var
+  form: TCustomForm;
+begin
+  if IsEnabled then
+    case FKind of
+      bkClose:
+        begin
+          { LCL's TCustomBitBtn.Click: the form closes, and the button does not click -- when it
+            sets no ModalResult, or mrClose on a form that is not modal (a modal one closes by
+            its ModalResult, through the click). }
+          form := GetParentForm(Self);
+          if (form <> nil) and ((ModalResult = mrNone)
+             or ((ModalResult = mrClose) and not (fsModal in form.FormState))) then
+          begin
+            form.Close;
+            Exit;
+          end;
+        end;
+      bkHelp:
+        { VCL's TBitBtn shows help; LCL's leaves it to OnClick. Both: a button nobody handles
+          shows the help it (or a parent) names. }
+        if not Assigned(OnClick) and (Action = nil) then
+        begin
+          ShowHelp;
+          Exit;
+        end;
+    end;
+  inherited Click;
 end;
 
 { TTyGlyphActionLink }
@@ -1130,6 +1584,13 @@ begin
     scaledSize := MulDiv(GivenGlyphSize, APPI, 96);
     if scaledSize > 0 then
       glyphPx := scaledSize
+    else if WordWrap then
+    begin
+      { #420: a caption that wraps does not hand the glyph the box (WrapAutoGlyphPx). }
+      glyphPx := WrapAutoGlyphPx(APPI, CurrentStyle);
+      if glyphPx > ch - reserve then glyphPx := ch - reserve;
+      if glyphPx > cw then glyphPx := cw;
+    end
     else
     begin
       autoPx := ch - reserve;
@@ -1337,10 +1798,16 @@ begin
 end;
 
 procedure TTyGlyphButtonBase.SetImages(AValue: TCustomImageList);
+var
+  s: TTyButtonImageState;
 begin
   { A list arriving is when a remembered ImageIndex can become a name -- the button's own list
     fixed up after the .lfm was read, or the one a tool bar lends (TTyImageRef). }
   FImageRef.Images := AValue;
+  { #418: the state pictures are items of the same list -- the one the normal ref accepted
+    (a wrong-class reference is refused there, and so never reaches these). }
+  for s := Low(s) to High(s) do
+    if FStateRefs[s] <> nil then FStateRefs[s].Images := FImageRef.Images;
 end;
 
 procedure TTyGlyphButtonBase.ImageRefChanged(Sender: TObject);
@@ -1385,6 +1852,13 @@ procedure TTyGlyphButtonBase.Loaded;
 begin
   inherited Loaded;
   TyImageListGuardLoaded(Self);
+  { #419, as LCL's TCustomBitBtn.Loaded: a kind's caption is not in the form, so it is put in
+    now, in the language the program runs in. }
+  if (FKind <> bkCustom) and FDefaultCaption and (Caption = '') then
+  begin
+    Caption := KindCaption(FKind);
+    FDefaultCaption := True;   // the Caption write turned it off
+  end;
 end;
 
 function TTyGlyphButtonBase.ShowsNothingOfItsOwn: Boolean;
@@ -1495,15 +1969,27 @@ end;
 
 function TTyGlyphButtonBase.GetGlyphSource(AStates: TTyStateSet): TTyGlyphSource;
 begin
-  { The base is state-BLIND on purpose: AStates is accepted and not read, so this answers
-    the published source and nothing else. That is what makes the seam free — every button
-    that does not override it draws the same four fields it always did. }
+  { The published source, and -- only where the button was given a picture for a state
+    (#418) -- that state's. A button with none draws the same fields it always did. }
   Result.Images     := FImageRef.Images;
   Result.ImageName  := FImageRef.ImageName;
   Result.ImageIndex := DrawnImageIndex;
   Result.IconFont   := FIconFont;
   Result.GlyphName  := FGlyphName;
   Result.StateArt   := False;
+  { #418: a picture of the button's own for the state, when it has one its list holds.
+    Disabled outranks the rest, pressed outranks Down, Down outranks hover. Only the picture
+    changes: whether there is a glyph at all, and its size, are the published fields' (see the
+    contract above) -- this is asked only for a slot that is already there. A disabled
+    picture is the disabled art and is not faded again. }
+  if tysDisabled in AStates then
+  begin
+    if UseStateImage(bisDisabled, Result) then Result.StateArt := True;
+  end
+  else if not ((tysActive in AStates) and UseStateImage(bisPressed, Result))
+     and not ((tysSelected in AStates) and UseStateImage(bisSelected, Result))
+     and (tysHover in AStates) then
+    UseStateImage(bisHot, Result);
 end;
 
 function TTyGlyphButtonBase.ResolveGlyphBitmap(APainter: TTyPainter;
@@ -1528,7 +2014,8 @@ begin
     past its end, leaves the slot to the font glyph -- or to nothing. }
   Result := FHasGlyphKind
          or (DrawnImageIndex >= 0)
-         or ((FIconFont <> nil) and (FGlyphName <> ''));
+         or ((FIconFont <> nil) and (FGlyphName <> ''))
+         or (FKind <> bkCustom);   // #419: the kind's icon, when it has none of its own
 end;
 
 function TTyGlyphButtonBase.ContainerHidesGlyph: Boolean;
@@ -1559,6 +2046,8 @@ begin
   scaledSize := MulDiv(GivenGlyphSize, APPI, 96);
   if scaledSize > 0 then
     Result := scaledSize
+  else if WordWrap then
+    Result := WrapAutoGlyphPx(APPI, AStyle)   // #420, as LayoutContent sizes it
   else
   begin
     { Auto (GlyphSize = 0). DrawContent derives the square from the CONTENT box — the
@@ -1650,6 +2139,8 @@ function TTyGlyphButtonBase.MeasureContentHeight(APPI: Integer): Integer;
 var
   gpx, lineH, gapPx, reserve: Integer;
 begin
+  { #420: a command link measures its own layout, glyph included (CommandLinkGlyphPx). }
+  if Style = bsCommandLink then Exit(inherited MeasureContentHeight(APPI));
   lineH := inherited MeasureContentHeight(APPI);   // the caption's own line
   gpx := FixedGlyphPx(APPI);
   { #295: the colour bar and its gap, stacked under the glyph -- or under the caption when
@@ -1711,6 +2202,9 @@ begin
   // TTyButton contributes the caption plus the theme's horizontal padding, and leaves
   // PreferredHeight at 0 ("no preference on this axis") — both are kept as they are.
   inherited CalculatePreferredSize(PreferredWidth, PreferredHeight, WithThemeSpace);
+  { #420: a caption that wraps asks for no width, and its height already counts the glyph
+    (WrappedContentHeight). }
+  if WrapsCaption then Exit;
   // No glyph source: DrawContent paints a plain centered caption over the whole content
   // rect, so the inherited width already IS the truth. Same for a slot that scales away
   // to nothing — DrawContent takes the plain path there too (glyphPx < 1).
@@ -1755,22 +2249,90 @@ begin
 end;
 
 procedure TTyGlyphButtonBase.Notification(AComponent: TComponent; Operation: TOperation);
+var
+  s: TTyButtonImageState;
 begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FIconFont) then
     FIconFont := nil;
   FImageRef.Notification(AComponent, Operation);   // the list going drops it (TTyImageRef)
+  for s := Low(s) to High(s) do
+    if FStateRefs[s] <> nil then FStateRefs[s].Notification(AComponent, Operation);   // #418
+end;
+
+procedure TTyGlyphButtonBase.PaintOwnGlyph(APainter: TTyPainter; const AGlyphRect: TRect;
+  AInk: TTyColor);
+var
+  renderPx: Integer;
+  glyph: TBGRABitmap;
+  src: TTyGlyphSource;
+begin
+  if (AGlyphRect.Right <= AGlyphRect.Left) or (AGlyphRect.Bottom <= AGlyphRect.Top) then Exit;
+  // Render at the CLAMPED glyph-rect size (TyGlyphButtonSplit may have shrunk the
+  // rect to fit a small content box); rendering at the raw glyphPx would produce a
+  // bitmap larger than its rect and bleed past it (negative centering offset).
+  renderPx := AGlyphRect.Right - AGlyphRect.Left;
+  if (AGlyphRect.Bottom - AGlyphRect.Top) < renderPx then
+    renderPx := AGlyphRect.Bottom - AGlyphRect.Top;
+  if renderPx < 1 then renderPx := 1;
+  { WHICH picture, asked once for the states being painted — the seam a subclass overrides
+    to give hover/disabled a different SHAPE (colour is already the theme's). The base
+    answers the published fields, or the button's picture for the state (#418).
+    The image of the list or the font glyph; nil when there is nothing to draw (an unmapped
+    glyph, an unset font family), which is safe headless. }
+  { A painter vector glyph is drawn straight into the slot (no bitmap round-trip); it takes
+    precedence over a font/image source. pad=1 so a small toolbar slot is not eaten by the
+    default 4px inset (see the glyph-slot-floor note). }
+  if FHasGlyphKind then
+    APainter.DrawGlyph(AGlyphRect, FGlyphKind, AInk, 2, 1)
+  else
+  begin
+    { Rendered for the layer (Dev(renderPx) raster pixels) and centred in the slot by the
+      painter, which places a glyph bitmap 1:1 on its layer (#83). A disabled button fades
+      an image as a list control fades a disabled row -- unless the picture is already the
+      disabled art (a tool bar's DisabledImages, a DisabledImageName). The ink is AInk: the
+      disabled state's text colour while disabled, so a glyph in the ink dims as the caption
+      does. }
+    src := GetGlyphSource(CurrentStates);
+    if ((src.Images <> nil) and (src.ImageIndex >= 0))
+       or ((src.IconFont <> nil) and (src.GlyphName <> '')) then
+    begin
+      glyph := ResolveGlyphBitmap(APainter, src, renderPx, AInk,
+        (not IsEnabled) and not src.StateArt);
+      if glyph <> nil then
+      try
+        APainter.DrawGlyphBitmap(AGlyphRect, glyph);
+      finally
+        glyph.Free;
+      end;
+    end
+    else
+      { #419: no picture of its own -- the slot is the kind's icon, in the ink. }
+      DrawKindGlyph(APainter, AGlyphRect, AInk);
+  end;
+end;
+
+function TTyGlyphButtonBase.GlyphInk(const AStyle: TTyStyleSet): TTyColor;
+begin
+  // Glyph color: sentinel -> the theme's TextColor (matches the caption); else override.
+  if FGlyphColor = TyGlyphButtonColorDefault then
+    Result := AStyle.TextColor
+  else
+    Result := FGlyphColor;
 end;
 
 procedure TTyGlyphButtonBase.DrawContent(APainter: TTyPainter;
   const AContentRect: TRect; const AStyle: TTyStyleSet);
 var
-  renderPx: Integer;
-  glyphCol: TTyColor;
   glyphRect, inkRect, captionRect, barRect: TRect;
-  glyph: TBGRABitmap;
-  src: TTyGlyphSource;
 begin
+  { #420: a command link lays itself out (TTyCustomButton); its glyph slot is this button's
+    picture -- DrawCommandLinkGlyph. }
+  if Style = bsCommandLink then
+  begin
+    inherited DrawContent(APainter, AContentRect, AStyle);
+    Exit;
+  end;
   { WHERE everything goes is LayoutContent's answer, the one GlyphDrawRect and ColorBarRect
     report (#295). Painter PPI, so a per-instance Spacing scales exactly as the theme metric
     did; the direction asked of the PAINTER rather than of Self: DrawContent is handed a
@@ -1791,46 +2353,7 @@ begin
     Exit;
   end;
 
-  // Glyph color: sentinel -> the theme's TextColor (matches the caption); else override.
-  if FGlyphColor = TyGlyphButtonColorDefault then
-    glyphCol := AStyle.TextColor
-  else
-    glyphCol := FGlyphColor;
-
-  // Render at the CLAMPED glyph-rect size (TyGlyphButtonSplit may have shrunk the
-  // rect to fit a small content box); rendering at the raw glyphPx would produce a
-  // bitmap larger than its rect and bleed past it (negative centering offset).
-  renderPx := glyphRect.Right - glyphRect.Left;
-  if (glyphRect.Bottom - glyphRect.Top) < renderPx then
-    renderPx := glyphRect.Bottom - glyphRect.Top;
-  if renderPx < 1 then renderPx := 1;
-  { WHICH picture, asked once for the states being painted — the seam a subclass overrides
-    to give hover/disabled a different SHAPE (colour is already the theme's). The base
-    answers the published fields, so this is the same picture it always resolved.
-    The image of the list or the font glyph; nil when there is nothing to draw (an unmapped
-    glyph, an unset font family), which is safe headless. }
-  { A painter vector glyph is drawn straight into the slot (no bitmap round-trip); it takes
-    precedence over a font/image source. pad=1 so a small toolbar slot is not eaten by the
-    default 4px inset (see the glyph-slot-floor note). }
-  if FHasGlyphKind then
-    APainter.DrawGlyph(glyphRect, FGlyphKind, glyphCol, 2, 1)
-  else
-  begin
-    { Rendered for the layer (Dev(renderPx) raster pixels) and centred in the slot by the
-      painter, which places a glyph bitmap 1:1 on its layer (#83). A disabled button fades
-      an image as a list control fades a disabled row -- unless the picture is already the
-      disabled art (a tool bar's DisabledImages). The ink is glyphCol: the disabled state's
-      text colour while disabled, so a glyph in the ink dims as the caption does. }
-    src := GetGlyphSource(CurrentStates);
-    glyph := ResolveGlyphBitmap(APainter, src, renderPx, glyphCol,
-      (not IsEnabled) and not src.StateArt);
-    if glyph <> nil then
-    try
-      APainter.DrawGlyphBitmap(glyphRect, glyph);
-    finally
-      glyph.Free;
-    end;
-  end;
+  PaintOwnGlyph(APainter, glyphRect, GlyphInk(AStyle));
 
   // Caption in the leftover rect. Skip when captions are off, when there's no caption,
   // or when there's no room — so a pure-icon button never asks the text path to draw
@@ -1842,6 +2365,63 @@ begin
     inherited DrawContent(APainter, captionRect, AStyle);
   // Last, so a negative '--colorbar-gap' lays the bar over the icon's empty bottom rows.
   DrawColorBar(APainter, barRect, AStyle);
+end;
+
+{ ---- #420: word wrap and the command link ----------------------------------- }
+
+function TTyGlyphButtonBase.WrapAutoGlyphPx(APPI: Integer; const AStyle: TTyStyleSet): Integer;
+begin
+  { An auto glyph beside a caption that wraps is one line of it tall -- the box grows with the
+    lines, and a glyph as tall as the box would grow with them; stacked on it, the least a
+    stacked glyph is. }
+  if FGlyphLayout in [glTop, glBottom] then
+    Result := MulDiv(TyGlyphStackedMin, APPI, 96)
+  else
+    Result := CaptionLineHeight(APPI, AStyle);
+end;
+
+function TTyGlyphButtonBase.WrappedContentHeight(APPI: Integer; const AStyle: TTyStyleSet;
+  AContentWidth: Integer): Integer;
+var
+  gpx, gap: Integer;
+begin
+  if (Style = bsCommandLink) or not CanShowGlyph then
+    Exit(inherited WrappedContentHeight(APPI, AStyle, AContentWidth));
+  gpx := MulDiv(GivenGlyphSize, APPI, 96);
+  if gpx <= 0 then gpx := WrapAutoGlyphPx(APPI, AStyle);
+  if not CaptionDrawn then Exit(gpx);   // icon only
+  gap := EffectiveGapPx(APPI);
+  if FGlyphLayout in [glTop, glBottom] then
+    Result := gpx + gap + inherited WrappedContentHeight(APPI, AStyle, AContentWidth)
+  else
+  begin
+    { The caption wraps in what the glyph and the gap leave of the width (LayoutContent). }
+    Result := inherited WrappedContentHeight(APPI, AStyle, AContentWidth - gpx - gap);
+    if gpx > Result then Result := gpx;
+  end;
+end;
+
+function TTyGlyphButtonBase.CommandLinkGlyphPx(APPI: Integer): Integer;
+begin
+  { A size the button was given wins over the token. }
+  if GivenGlyphSize > 0 then
+    Result := MulDiv(GivenGlyphSize, APPI, 96)
+  else
+    Result := inherited CommandLinkGlyphPx(APPI);
+end;
+
+procedure TTyGlyphButtonBase.DrawCommandLinkGlyph(APainter: TTyPainter; const ARect: TRect;
+  AColor: TTyColor);
+begin
+  { The button's own picture (an image, a font glyph, a GlyphKind, a Kind's icon) in place of
+    the arrow; the arrow when it has none. }
+  if not CanShowGlyph then
+  begin
+    inherited DrawCommandLinkGlyph(APainter, ARect, AColor);
+    Exit;
+  end;
+  if FGlyphColor <> TyGlyphButtonColorDefault then AColor := FGlyphColor;
+  PaintOwnGlyph(APainter, ARect, AColor);
 end;
 
 { TTyCustomGlyphButton }

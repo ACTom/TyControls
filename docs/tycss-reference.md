@@ -255,6 +255,7 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 `TTyTabSet` 和 `TTyPageControl` 的关闭按钮令牌(§3.8);`TTyToolBar` 的 `--toolbar-icon-size`(§3.9);
 `TTyTrackBar` 的三个滑块令牌(§3.10);`TTyScrollBox`(含 `TTyScrollPanel`)的 `--scrollbox-bars`(§3.11);
 `TTyToolButton`、`TTySpeedButton`、`TTyColorToolButton` 的 `--colorbar-height`、`--colorbar-gap`;
+`TTyButton`、`TTyGlyphButton` 的五个 `--commandlink-*` 令牌;
 工具按钮(含 `TTyColorToolButton`)的 `--toolbar-drop-arrow-width`;
 `TTyColorPalette` 的五个 `--colorpalette-*` 令牌;表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7)。
 其他控件暂时只认主题里的值。另外,每个控件都认 §3.6 的 `--over-parent-chrome`。
@@ -1859,6 +1860,14 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
     - `--colorbar-height` / `--colorbar-gap` — 工具按钮、快捷按钮(和 `TTyColorToolButton`)图标下面
       色条的高度、离图标的距离(默认 3 / 1;距离可以是负数,色条压进图标底部的空白行)。也可以只给一个
       按钮设,见 §3.4。
+    - `--commandlink-caption-grow` / `--commandlink-note-gap` / `--commandlink-glyph-size` /
+      `--commandlink-glyph-gap` — 命令链接按钮(`TTyButton`、`TTyGlyphButton` 的 `Style = bsCommandLink`):
+      标题比按钮本身的字号大多少、标题和下面那行说明(`CommandLinkHint`)之间的距离、左边箭头的边长、
+      箭头和文字之间的距离(默认 3 / `var(--pad-tight)` / `var(--icon-size)` / `var(--glyph-button-gap)`,
+      后三个跟着密度走)。`TTyGlyphButton` 设了 `GlyphSize` 时箭头位置上画按钮自己的图,用 `GlyphSize`。
+      也可以只给一个按钮设,见 §3.4。
+    - `--commandlink-note-color` — 命令链接按钮那行说明的颜色(默认 `var(--muted)`)。按钮禁用时说明改用
+      禁用的文字色,和标题一样。也可以只给一个按钮设,见 §3.4。
     - `--toolbar-drop-arrow-width` — 带箭头的工具按钮(`tbsDropDown`、`tbsButtonDrop`,也包括
       `TTyColorToolButton`)的箭头区宽度,从按钮边缘量起,右内边距算在里面(默认 14)。工具条的
       `DropDownWidth` 大于 0 时以它为准。也可以只给一个按钮设,见 §3.4。菜单按钮、下拉按钮和下拉框的箭头

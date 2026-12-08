@@ -727,6 +727,9 @@ type
     property Caption;
     property Align;
     property Anchors;
+    property WordWrap;
+    property Style;
+    property CommandLinkHint;
   end;
 
   TGenButtonGroup = class(TTyCustomButtonGroup)
@@ -5723,6 +5726,19 @@ type
     property Images;
     property ImageName;
     property ImageIndex;
+    property HotImageName;
+    property HotImageIndex;
+    property PressedImageName;
+    property PressedImageIndex;
+    property DisabledImageName;
+    property DisabledImageIndex;
+    property SelectedImageName;
+    property SelectedImageIndex;
+    property Kind;
+    property DefaultCaption;
+    property WordWrap;
+    property Style;
+    property CommandLinkHint;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -5802,6 +5818,14 @@ type
     property Images;
     property ImageName;
     property ImageIndex;
+    property HotImageName;
+    property HotImageIndex;
+    property PressedImageName;
+    property PressedImageIndex;
+    property DisabledImageName;
+    property DisabledImageIndex;
+    property SelectedImageName;
+    property SelectedImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -10080,6 +10104,14 @@ type
     property Images;
     property ImageName;
     property ImageIndex;
+    property HotImageName;
+    property HotImageIndex;
+    property PressedImageName;
+    property PressedImageIndex;
+    property DisabledImageName;
+    property DisabledImageIndex;
+    property SelectedImageName;
+    property SelectedImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;

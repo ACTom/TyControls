@@ -183,6 +183,8 @@ uses
   test.glyphbuttons,
   test.glyphbuttons.imagelist,
   test.imagelist.disabled,
+  test.glyphbuttons.states,
+  test.button.wrap,
   test.colorbar,
   test.dropbuttons,
   test.colorbutton,
