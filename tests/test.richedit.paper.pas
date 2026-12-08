@@ -62,12 +62,13 @@ type
     procedure TestEveryBuiltinSkinKeepsTheInkReadable;
     procedure TestADisabledControlFadesItsPaper;
     procedure TestChangingTheLookRepaints;
+    procedure TestTheControlsFontColourIsTheInkOnThePaper;
   end;
 
 implementation
 
 const
-  // one paragraph of text in the automatic colour, and one of a link's result
+  // two paragraphs of text in the automatic colour
   AutoDoc = '{\rtf1\ansi{\fonttbl{\f0 Arial;}}' +
     '\pard\f0\fs36 Automatic text here\par' +
     '\pard\f0\fs36 more automatic text\par}';
@@ -567,6 +568,7 @@ var
 begin
   LoadRtf(FRich, AutoDoc);
   FRich.PaperColor := RGBToColor($C7, $ED, $CC);
+  AssertEquals('the paper is tinted', Mint, ColorToRGB(FRich.Style.Ground));
   AssertEquals('the document has no page colour', clNone, FRich.DocumentColor);
   ms := TMemoryStream.Create;
   try
@@ -803,6 +805,30 @@ begin
     bg.Free;
   end;
   AssertTrue('white again ' + PxStr(p2), IsWhite(p2));
+end;
+
+{ 16. The control's own Font colour (DefAttributes.Color) is the automatic colour on the paper
+  as on the theme's ground; clWindowText is Delphi's automatic: the paper's ink. }
+procedure TTyRichEditPaperTest.TestTheControlsFontColourIsTheInkOnThePaper;
+begin
+  Dark;
+  // an ink of the paper's that no system colour is
+  FRich.StyleOverride := '--paper-ink: #203040;';
+  AssertTrue('the paper''s ink ' + PxStr(FRich.Style.TextColor),
+    SamePx(BGRA($20, $30, $40, 255), FRich.Style.TextColor));
+  FRich.Font.Color := clRed;
+  AssertEquals('the document look', Ord(rcmDocument), Ord(FRich.ColorModeInForce));
+  AssertTrue('the Font''s colour ' + PxStr(FRich.Style.TextColor),
+    SamePx(BGRA(255, 0, 0, 255), FRich.Style.TextColor));
+  FRich.DefAttributes.Color := clBlue;
+  AssertTrue('DefAttributes.Color ' + PxStr(FRich.Style.TextColor),
+    SamePx(BGRA(0, 0, 255, 255), FRich.Style.TextColor));
+  FRich.Font.Color := clWindowText;
+  AssertTrue('clWindowText: the paper''s ink ' + PxStr(FRich.Style.TextColor),
+    SamePx(BGRA($20, $30, $40, 255), FRich.Style.TextColor));
+  FRich.Font.Color := clDefault;
+  AssertTrue('clDefault: the paper''s ink ' + PxStr(FRich.Style.TextColor),
+    SamePx(BGRA($20, $30, $40, 255), FRich.Style.TextColor));
 end;
 
 initialization

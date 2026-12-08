@@ -431,8 +431,9 @@ type
       (PreparePicture) and repaint that box - so a paint while scrolling never waits for a
       decoder. False: every picture is decoded and drawn now (a preview, a test). }
     DeferPictures: Boolean;
-    { The document's own ground under the text (TTyRichDocument.DocumentColor), which the
-      owner fills: automatic text over it takes the contrasting colour (TextInk's rule).
+    { The ground under the text, which the owner fills: the document's own
+      (TTyRichDocument.DocumentColor), or a paper (a rich edit's document look, its
+      PaperColor). Automatic text over it takes the contrasting colour (TextInk's rule).
       HasGround False (the default): the theme's ground, the theme's text colour. }
     HasGround: Boolean;
     Ground: TColor;

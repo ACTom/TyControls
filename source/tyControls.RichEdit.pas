@@ -2239,10 +2239,10 @@ type
       the text colour (a document's "auto" colour); the document's page colour as the ground,
       else the control's own --paper (PaperColor).
       In the document look (ColorModeInForce, #385) the paper's instead: always a ground (the
-      page colour, else --paper), --paper-ink for automatic text and table lines,
-      --paper-selection with the selected text in its own ink, --paper-link, the composition
-      underlined in its text's ink, the handles filled with the ground; the picture's frame
-      and the placeholder as above. }
+      page colour, else --paper), --paper-ink (or the control's own Font colour) for
+      automatic text and table lines, --paper-selection with the selected text in its own
+      ink, --paper-link, the composition underlined in its text's ink, the handles filled
+      with the ground; the picture's frame and the placeholder as above. }
     procedure FillPaintStyle(var AStyle: TTyRichPaintStyle); virtual;
     { The one door for "what is shown changed here" (client pixels): the part of ARect inside
       the text clip (TextWindowRect) is drawn again on the kept surface at the next paint, and
@@ -3474,9 +3474,9 @@ type
       paragraphs of a text file, what a file names as its defaults (RTF's \defchp and \defpap groups).
       What a file read on demand holds keeps its look (TTyRichDocument.ChangeSettings).
       DocumentColor: the document's own ground, drawn under the text as the file has it (the
-      theme does not change it; automatic text over it takes the contrasting colour);
-      clNone: none - the theme's ground. A file keeps it as Word's page colour. Written the
-      same as it is: no step. }
+      theme does not change it, nor does PaperColor; automatic text over it takes the
+      contrasting colour); clNone: none - the paper (ColorMode), or the theme's ground in the
+      theme look. A file keeps it as Word's page colour. Written the same as it is: no step. }
     procedure SetPageSetup(AWidthTwips, ALeftTwips, ARightTwips: Integer);
     procedure SetDefaultFormats(const AChar: TTyCharFormat; const APara: TTyParaFormat);
     property DocumentColor: TColor read GetDocumentColor write SetDocumentColor;
@@ -3496,8 +3496,9 @@ type
       sets it, the document look. The look in force: ColorModeInForce.
 
       The document look draws the text on paper: --paper fills everything inside the frame
-      (the padding too), automatic text is --paper-ink (black; on a dark ground - a page
-      colour, a dark PaperColor - its opposite, as on a highlight), and so are the caret, a
+      (the padding too), automatic text is --paper-ink (black; the control's Font colour -
+      DefAttributes.Color - when it has one; on a dark ground - a page colour, a dark
+      PaperColor - its opposite, as on a highlight), and so are the caret, a
       table's automatic lines, an input method's underline and a column's guide line; the
       selection is --paper-selection, a link's automatic text --paper-link. The frame, the
       focus ring and the bars stay the theme's; disabled, the theme's opacity fades the paper
@@ -18394,6 +18395,11 @@ begin
     AStyle.HasGround := True;
     AStyle.Ground := PaperGround;
     AStyle.TextColor := TyColorToBGRA(StyleColor(TyRichPaperInkToken, TyRGBA(0, 0, 0, 255)));
+    { The control's own Font colour (DefAttributes.Color) is the document's automatic colour:
+      it wins over the paper's ink as it does over the theme's text colour. clWindowText is
+      Delphi's "automatic" (TyRichTextColorIn). }
+    if not ParentFont and (TyRichTextColorIn(Font.Color) <> clDefault) then
+      AStyle.TextColor := ColorToBGRA(ColorToRGB(Font.Color));
     AStyle.TableBorder := AStyle.TextColor;
     // (the default theme's light selection where no layer has a paper selection)
     AStyle.SelectionBack := TyColorToBGRA(StyleColor(TyRichPaperSelectionToken,
