@@ -39,7 +39,7 @@ uses tyControls.Calendar;
 | `ShowToday` | `Boolean` | `True` | 为 `True` 时给"今天"的格子描一圈高亮环（未被选中时）。 |
 | `ReadOnly` | `Boolean` | `False` | 为 `True` 时禁止一切选择：`SelectDate`、日期格点击、键盘导航均被拦截（表头翻页 / 下钻仍可用）。 |
 | `NumberOfWeeksInView` | `Integer` | `6` | 每个月显示几行（周），2–8（同 VCL `TCalendarView`）。6 行装得下任何一个月；少于 6 行时从 1 号所在的那周开始显示，键盘走到看不见的日子时整周往下挪，让它出现在最后一行；多于 6 行则接着显示下个月的日子。 |
-| `MonthColumns` / `MonthRows` | `Integer` | `1` / `1` | 并排显示几个月、上下显示几个月，各 1–12。每个月有自己的标题；左箭头只画在第一个月上，右箭头只画在第一行的最后一个月上，点一下所有月一起前后翻一个月。`ViewMonth` / `ViewYear` 是第一个月。几个月之间隔 `--calendar-month-gap`。 |
+| `MonthColumns` / `MonthRows` | `Integer` | `1` / `1` | 并排显示几个月、上下显示几个月，各 1–12。每个月有自己的标题；左箭头只画在第一个月上，右箭头只画在第一行的最后一个月上，点一下整组一起翻过去（显示几个月就翻几个月，同 Windows 的月历和 VCL `TMonthCalendar`）。`ViewMonth` / `ViewYear` 是第一个月。几个月之间隔 `--calendar-month-gap`。 |
 | `SelectionMode` | `TTyCalendarSelectionMode` | `smSingle` | 点击和按键选什么：`smNone` 只看不选；`smSingle` 选一天（就是 `Date`，原来的行为）；`smMultiple` 任意多天，点一下开关一天；`smRange` 一段连续的日子 `DateFrom..DateTo`。详见第 9 节。 |
 | `MaxSelectRange` | `Integer` | `0` | `smRange` 时一段最多几天（同 VCL `TMonthCalendar.MaxSelectRange`），0 表示不限。 |
 | `MarkedDates` | `TTyCalendarMarks` | 空 | 要标记的日期（节假日、截止日），在对象检查器里逐条编辑。每条有 `Date` 和 `Annual`：`Annual` 为真时每年的这一月这一天都算。标记长什么样由主题的 `TyCalendarMark` 决定（见第 5 节）。没有标记时不写进窗体文件。 |
@@ -280,7 +280,7 @@ end;
 | `smSingle` | 点一天选一天 | 方向键、翻页、Home / End 移动选中的那天 |
 | `smRange` | 点一下开始一段；Shift+点击或拖动移动另一端 | 方向键把这段缩成到达的那一天；Shift+方向键移动另一端 |
 | `smMultiple` | 点一下开关一天；Shift+点击把上次点的那天到这天之间都加上 | 方向键只移动键盘所在的那天；空格开关它；Shift+方向键把离开的和到达的两天都加上 |
-| `smNone` | 不选 | 只有 PageUp / PageDown 翻月 |
+| `smNone` | 不选 | 只有 PageUp / PageDown 翻页（整组月份） |
 
 - `Date` 始终是键盘所在的那天（`smRange` 时是会动的那一端）。`Date :=` 会把选择收成那一天。
 - 读取：`DateFrom`、`DateTo`、`SelectionCount`、`SelectedDates[i]`（按日期顺序）、`IsDateSelected(ADate)`。

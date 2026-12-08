@@ -64,6 +64,7 @@ type
     procedure TheSecondPanelShowsTheNextMonth;
     procedure ASpillDayIsOnScreenOnce;
     procedure TheArrowsSitOnTheOuterPanels;
+    procedure PagingMovesTheWholeBlock;
     procedure WalkingIntoTheSecondPanelKeepsTheView;
     procedure WalkingPastTheLastPanelMovesTheViewOnlyThatFar;
     procedure PreferredSizeCountsWeeksAndPanels;
@@ -429,10 +430,29 @@ begin
   AssertEquals('the first panel''s trailing edge is title',
     Ord(cpTitle), Ord(FCal.HitTest(Point(244 - 5, 10))));
   FCal.Down(495, 10);
-  AssertEquals('the far arrow moves the view a month', 1, FCal.ViewMonth);
+  AssertEquals('the far arrow moves the whole block: two months on', 2, FCal.ViewMonth);
   AssertEquals('into 2027', 2027, FCal.ViewYear);
   FCal.Down(5, 10);
   AssertEquals('the near arrow moves it back', 12, FCal.ViewMonth);
+  AssertEquals('to 2026', 2026, FCal.ViewYear);
+end;
+
+procedure TCalendarWeeksPanelsTest.PagingMovesTheWholeBlock;
+begin
+  FCal.MonthColumns := 3;
+  FCal.MonthRows := 2;
+  FCal.SetBounds(0, 0, 760, 460);
+  FCal.Down(755, 10);   // the top row's last panel: the on arrow
+  AssertEquals('six months on', 6, FCal.ViewMonth);
+  AssertEquals('of 2027', 2027, FCal.ViewYear);
+  FCal.SelectionMode := smNone;   // there Page Up / Down page the view
+  FCal.Key(VK_PRIOR);
+  AssertEquals('Page Up: six back', 12, FCal.ViewMonth);
+  AssertEquals('to 2026', 2026, FCal.ViewYear);
+  FCal.MonthRows := 1;
+  FCal.MonthColumns := 1;
+  FCal.Key(VK_NEXT);
+  AssertEquals('one panel pages one month', 1, FCal.ViewMonth);
 end;
 
 procedure TCalendarWeeksPanelsTest.WalkingIntoTheSecondPanelKeepsTheView;

@@ -627,7 +627,8 @@ type
     property NumberOfWeeksInView: Integer read FWeeksInView write SetWeeksInView default 6;
     { #459: month panels side by side, and one above the other, 1..12 each. Each has its own
       title; the arrows sit on the first panel (back) and the last of the top row (on), and
-      move every panel a month. ViewMonth / ViewYear is the first panel's month. }
+      turn the whole block (Windows' month calendar, VCL TMonthCalendar). ViewMonth / ViewYear
+      is the first panel's month. }
     property MonthColumns: Integer read FMonthColumns write SetMonthColumns default 1;
     property MonthRows: Integer read FMonthRows write SetMonthRows default 1;
     { #457: owner draw -- see TTyCalendarDrawItemEvent. Day items in the days view, month
@@ -2922,10 +2923,12 @@ begin
   case h.Part of
     cpTitleBtn:
       begin
+        { The arrows turn the whole block of months shown, as Windows' month calendar does
+          (VCL TMonthCalendar): with one panel that is the month it always was. }
         if h.ToNext then
-          SetViewMonth(FViewYear, Integer(FViewMonth) + 1)
+          SetViewMonth(FViewYear, Integer(FViewMonth) + PanelCount)
         else
-          SetViewMonth(FViewYear, Integer(FViewMonth) - 1);
+          SetViewMonth(FViewYear, Integer(FViewMonth) - PanelCount);
         Exit;
       end;
     cpTitle, cpTitleMonth, cpTitleYear:
@@ -3041,8 +3044,8 @@ begin
   if FSelectionMode = smNone then
   begin
     case Key of
-      VK_PRIOR: begin SetViewMonth(FViewYear, Integer(FViewMonth) - 1); Key := 0; end;
-      VK_NEXT:  begin SetViewMonth(FViewYear, Integer(FViewMonth) + 1); Key := 0; end;
+      VK_PRIOR: begin SetViewMonth(FViewYear, Integer(FViewMonth) - PanelCount); Key := 0; end;
+      VK_NEXT:  begin SetViewMonth(FViewYear, Integer(FViewMonth) + PanelCount); Key := 0; end;
     end;
     Exit;
   end;
