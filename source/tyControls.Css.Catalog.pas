@@ -5,10 +5,10 @@ unit tyControls.Css.Catalog;
   Change the theme and re-run the script. test.css.catalog guards the two against drift.
 
   The machine-readable tycss vocabulary for the design-time StyleOverride editor:
-    - TyCatalogTokens   : the --custom-property names a theme defines (374 of them).
+    - TyCatalogTokens   : the --custom-property names a theme defines (390 of them).
                           OPEN axis -- a theme may invent more, so the editor SUGGESTS these but
                           must not reject an unknown one.
-    - TyCatalogTypeKeys : the control selector heads (261 of them), for the
+    - TyCatalogTypeKeys : the control selector heads (266 of them), for the
                           controller-level (selector-carrying) override.
 
   Property names, colour functions and pseudo-states are closed sets and live in code beside their
@@ -18,7 +18,7 @@ unit tyControls.Css.Catalog;
 interface
 
 const
-  TyCatalogTokens: array[0..373] of string = (
+  TyCatalogTokens: array[0..389] of string = (
     '--about-icon-size',
     '--about-title-size',
     '--about-width',
@@ -211,6 +211,18 @@ const
     '--menu-separator-height',
     '--menu-shortcut-gap',
     '--muted',
+    '--navview-icon-gap',
+    '--navview-icon-size',
+    '--navview-indicator-color',
+    '--navview-indicator-height',
+    '--navview-indicator-width',
+    '--navview-item-height',
+    '--navview-item-hover-bg',
+    '--navview-item-pressed-bg',
+    '--navview-item-selected-bg',
+    '--navview-item-spacing',
+    '--navview-scroll-button-height',
+    '--navview-selection-style',
     '--notification-close-size',
     '--notification-gap',
     '--notification-icon-size',
@@ -279,6 +291,10 @@ const
     '--scrollbar-size',
     '--segmented-pad',
     '--selection',
+    '--splitview-animation-duration',
+    '--splitview-bg',
+    '--splitview-edge-color',
+    '--splitview-shadow-color',
     '--statusbar-control-gap',
     '--steps-connector-gap',
     '--steps-connector-length',
@@ -394,7 +410,7 @@ const
     '--treeview-margin',
     '--warning');
 
-  TyCatalogTypeKeys: array[0..260] of string = (
+  TyCatalogTypeKeys: array[0..265] of string = (
     'TyAccordion',
     'TyAccordionSplitter',
     'TyActivityBar',
@@ -538,6 +554,10 @@ const
     'TyMeter',
     'TyMeterNeedle',
     'TyMeterTick',
+    'TyNavigationView',
+    'TyNavigationViewButton',
+    'TyNavigationViewIndicator',
+    'TyNavigationViewItem',
     'TyNotification',
     'TyNotificationClose',
     'TyPageControl',
@@ -579,6 +599,7 @@ const
     'TySparklineFill',
     'TySpeedButton',
     'TySpinEdit',
+    'TySplitView',
     'TySplitter',
     'TyStarShape',
     'TyStatusBar',
