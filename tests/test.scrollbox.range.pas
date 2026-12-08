@@ -358,4 +358,6 @@ end;
 
 initialization
   RegisterTest(TScrollBoxRangeTest);
+  { the .lfm texts here name it; not left to another unit to have registered it }
+  RegisterClasses([TTyScrollBox]);
 end.
