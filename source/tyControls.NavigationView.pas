@@ -1862,8 +1862,8 @@ type
     R: TRect;
     State: TOwnerDrawState;
     FontName: string;
-    FontPx: Integer;
-    FontStyles: TFontStyles;
+    FontSize: Integer;
+    FontWeight: Integer;
     Ink: TColor;
     Ground: TColor;
   end;
@@ -1972,8 +1972,8 @@ begin
         pend[n].R := itemR;
         pend[n].State := OwnerDrawStateOf(idx);
         pend[n].FontName := itStyle.FontName;
-        pend[n].FontPx := MulDiv(ResolveFontSize(itStyle), APPI, 96);
-        pend[n].FontStyles := TyFontStylesOf(itStyle.FontWeight);
+        pend[n].FontSize := ResolveFontSize(itStyle);
+        pend[n].FontWeight := itStyle.FontWeight;
         pend[n].Ink := TyColorToLCL(itStyle.TextColor);
         pend[n].Ground := ground;
         Inc(n);
@@ -2009,9 +2009,8 @@ begin
         IntersectClipRect(ACanvas.Handle, itemR.Left, itemR.Top, itemR.Right, itemR.Bottom);
         ACanvas.Brush.Style := bsSolid;
         ACanvas.Brush.Color := pend[k].Ground;
-        if pend[k].FontName <> '' then ACanvas.Font.Name := pend[k].FontName;
-        ACanvas.Font.Height := -pend[k].FontPx;
-        ACanvas.Font.Style := pend[k].FontStyles;
+        { The item's font, sized the one way the library sizes a canvas font. }
+        TyConfigureMeasureFont(ACanvas, pend[k].FontName, pend[k].FontSize, pend[k].FontWeight, APPI);
         ACanvas.Font.Color := pend[k].Ink;
         DrawItem(ACanvas, pend[k].Index, itemR, pend[k].State);
       finally

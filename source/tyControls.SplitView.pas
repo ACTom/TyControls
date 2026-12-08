@@ -132,6 +132,8 @@ type
     FTimer: TTimer;             // lazy; only while a real window animates
     FSlot: TTySplitViewSlot;    // overlay only
     FPlacing: Boolean;          // our own bounds changes, not the user's
+    FLayoutPPI: Integer;        // the PPI FExtent was worked out at
+    FBandStale: Boolean;        // laid out for a PPI the font has not reached yet
     FKeyHooked: Boolean;
     FPaintCache: TTyPaintCache;
     FOnOpening, FOnClosing: TTySplitViewChangingEvent;
@@ -154,7 +156,15 @@ type
     function BeginChange(AOpen: Boolean): Boolean;
     procedure FinishChange;
     procedure CMVisibleChanged(var Message: TLMessage); message CM_VISIBLECHANGED;
+    { The widths at APPI, device px. }
+    function OpenedWidthAt(APPI: Integer): Integer;
+    function ClosedWidthAt(APPI: Integer): Integer;
+    { Take FExtent (and a running move) from FLayoutPPI to APPI. }
+    procedure SyncExtentToPPI(APPI: Integer);
   protected
+    { A ParentFont pane learns its new PPI from its parent's font, after its own DPI pass:
+      the widths are worked out again then. }
+    procedure FontChanged(Sender: TObject); override;
     function GetStyleTypeKey: string; override;
     procedure Loaded; override;
     procedure SetParent(AParent: TWinControl); override;
@@ -392,6 +402,7 @@ begin
   FAnimator := TyAnimatorInit(TySplitViewAnimationDurationDef, teEaseOutCubic);
   FAnimator.SetTargetImmediate(1);
   FExtent := OpenedWidthPx;
+  FLayoutPPI := Font.PixelsPerInch;
   FPlacing := True;
   try
     Align := alLeft;
@@ -419,15 +430,23 @@ end;
 
 { --- widths ----------------------------------------------------------------------------- }
 
-function TTyCustomSplitView.OpenedWidthPx: Integer;
-var
-  ppi: Integer;
+function TTyCustomSplitView.OpenedWidthAt(APPI: Integer): Integer;
 begin
-  ppi := Font.PixelsPerInch;
-  if ppi <= 0 then ppi := 96;
-  Result := MulDiv(FOpenedWidth, ppi, 96);
+  if APPI <= 0 then APPI := 96;
+  Result := MulDiv(FOpenedWidth, APPI, 96);
   { Never narrower than the pane is closed: opening would then shrink it. }
-  if Result < ClosedWidthPx then Result := ClosedWidthPx;
+  if Result < ClosedWidthAt(APPI) then Result := ClosedWidthAt(APPI);
+end;
+
+function TTyCustomSplitView.ClosedWidthAt(APPI: Integer): Integer;
+begin
+  if APPI <= 0 then APPI := 96;
+  Result := TySplitViewClosedWidth(FCloseStyle, MulDiv(FCompactWidth, APPI, 96));
+end;
+
+function TTyCustomSplitView.OpenedWidthPx: Integer;
+begin
+  Result := OpenedWidthAt(Font.PixelsPerInch);
 end;
 
 function TTyCustomSplitView.CompactWidthPx: Integer;
@@ -441,7 +460,27 @@ end;
 
 function TTyCustomSplitView.ClosedWidthPx: Integer;
 begin
-  Result := TySplitViewClosedWidth(FCloseStyle, CompactWidthPx);
+  Result := ClosedWidthAt(Font.PixelsPerInch);
+end;
+
+procedure TTyCustomSplitView.SyncExtentToPPI(APPI: Integer);
+var
+  fromPPI: Integer;
+begin
+  if APPI <= 0 then APPI := 96;
+  fromPPI := FLayoutPPI;
+  if fromPPI <= 0 then fromPPI := 96;
+  if FAnimating then
+  begin
+    FAnimFrom := MulDiv(FAnimFrom, APPI, fromPPI);
+    FExtent := MulDiv(FExtent, APPI, fromPPI);
+    if FState = svsOpening then FAnimTo := OpenedWidthAt(APPI) else FAnimTo := ClosedWidthAt(APPI);
+  end
+  else if FState = svsOpened then
+    FExtent := OpenedWidthAt(APPI)
+  else
+    FExtent := ClosedWidthAt(APPI);
+  FLayoutPPI := APPI;
 end;
 
 function TTyCustomSplitView.AnimationDurationMs: Integer;
@@ -934,6 +973,7 @@ begin
     FState := svsClosed;
     FExtent := ClosedWidthPx;
   end;
+  FLayoutPPI := Font.PixelsPerInch;
   ApplyLayout;
   NotifyFollowers;
 end;
@@ -949,8 +989,7 @@ begin
   if (AParent <> nil) and not (csLoading in ComponentState) then
   begin
     { Born at the design PPI, now at the parent's: the widths are logical. }
-    if not FAnimating then
-      if FState = svsOpened then FExtent := OpenedWidthPx else FExtent := ClosedWidthPx;
+    SyncExtentToPPI(Font.PixelsPerInch);
     ApplyLayout;
   end;
 end;
@@ -960,18 +999,32 @@ procedure TTyCustomSplitView.AutoAdjustLayout(AMode: TLayoutAdjustmentPolicy;
 begin
   inherited AutoAdjustLayout(AMode, AFromPPI, AToPPI, AOldFormWidth, ANewFormWidth);
   if [csLoading, csDestroying] * ComponentState <> [] then Exit;
-  { The widths are logical: the pane takes them at the new PPI. }
-  if FAnimating then
-  begin
-    if FState = svsOpening then FAnimTo := OpenedWidthPx else FAnimTo := ClosedWidthPx;
-    FAnimFrom := MulDiv(FAnimFrom, AToPPI, Max(1, AFromPPI));
-    FExtent := MulDiv(FExtent, AToPPI, Max(1, AFromPPI));
-  end
-  else if FState = svsOpened then
-    FExtent := OpenedWidthPx
-  else
-    FExtent := ClosedWidthPx;
+  if not (AMode in [lapAutoAdjustWithoutHorizontalScrolling, lapAutoAdjustForDPI])
+     or (AToPPI <= 0) then Exit;
+  { The widths are logical: the pane takes them at the new PPI -- AToPPI, not its font's: a
+    ParentFont pane is told the new PPI only when its parent's font changes, after this. The
+    shadow band and the edge line are read off the font, so they wait for that (FontChanged). }
+  SyncExtentToPPI(AToPPI);
+  FBandStale := Font.PixelsPerInch <> AToPPI;
   ApplyLayout;
+end;
+
+procedure TTyCustomSplitView.FontChanged(Sender: TObject);
+begin
+  inherited FontChanged(Sender);
+  if InDpiAdjust or ([csLoading, csDestroying] * ComponentState <> []) or (Parent = nil) then
+    Exit;
+  if Font.PixelsPerInch <> FLayoutPPI then
+  begin
+    SyncExtentToPPI(Font.PixelsPerInch);
+    FBandStale := False;
+    ApplyLayout;
+  end
+  else if FBandStale then
+  begin
+    FBandStale := False;
+    ApplyLayout;
+  end;
 end;
 
 procedure TTyCustomSplitView.CMVisibleChanged(var Message: TLMessage);

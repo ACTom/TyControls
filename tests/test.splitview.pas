@@ -61,6 +61,8 @@ type
     procedure TestEscRefusedKeepsTheKey;
     procedure TestTheFormFileKeepsTheStateAndNotTheSlot;
     procedure TestAnimationDurationFollowsTheTheme;
+    procedure TestTheWidthsFollowTheFormToAnotherPPI;
+    procedure TestAnOverlayPaneFollowsTheFormToAnotherPPI;
   end;
 
 implementation
@@ -612,6 +614,35 @@ begin
   AssertEquals('a per-control token', 120, sv.AnimationDurationMs);
   sv.AnimationDuration := 0;
   AssertEquals('the property wins', 0, sv.AnimationDurationMs);
+end;
+
+procedure TTySplitViewTest.TestTheWidthsFollowTheFormToAnotherPPI;
+var
+  sv: TTySplitView;
+begin
+  sv := NewPane;
+  sv.CloseStyle := svcCompact;
+  FForm.AutoAdjustLayout(lapAutoAdjustForDPI, 96, 192, FForm.Width, FForm.Width * 2);
+  AssertEquals('open at 192 PPI: the logical 200 is 400', 400, sv.Width);
+  AssertEquals('OpenedWidth stays logical', 200, sv.OpenedWidth);
+  sv.Close;
+  AssertEquals('and the strip 100', 100, sv.Width);
+end;
+
+procedure TTySplitViewTest.TestAnOverlayPaneFollowsTheFormToAnotherPPI;
+var
+  sv: TPaneAccess;
+  band96: Integer;
+begin
+  sv := TPaneAccess(NewPane);
+  sv.CloseStyle := svcCompact;
+  sv.DisplayMode := svmOverlay;
+  band96 := sv.Band;
+  AssertTrue(band96 > 0);
+  FForm.AutoAdjustLayout(lapAutoAdjustForDPI, 96, 192, FForm.Width, FForm.Width * 2);
+  AlignForm;
+  AssertEquals('the slot at 192 PPI', 100, sv.OverlaySlot.Width);
+  AssertEquals('the pane and its shadow band, both at 192 PPI', 400 + 2 * band96, sv.Width);
 end;
 
 initialization
