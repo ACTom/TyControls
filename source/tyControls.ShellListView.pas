@@ -27,7 +27,8 @@ uses
   Classes, SysUtils, Math, Graphics, LCLType, LazFileUtils, FileUtil,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Columns, tyControls.ImageCollection, tyControls.FileSystem,
-  tyControls.ListView, tyControls.TreeView, tyControls.StrConsts, tyControls.ShellIcons;
+  tyControls.ListView, tyControls.TreeView, tyControls.StrConsts, tyControls.ShellIcons,
+  tyControls.ShellChangeNotifier;
 
 const
   { The default filter: every file (directories are always shown regardless). }
@@ -117,6 +118,10 @@ type
     FUseSystemIcons: Boolean;
     FSysPictures:  TTyShellSystemPictures;   { owned; made the first time it is needed }
     FSysIcon:      array of Integer;         { per entry: its system picture, -1 none }
+    { #448: AutoRefresh's watcher, owned; nil while AutoRefresh is off. }
+    FAutoRefresh:  Boolean;
+    FNotifier:     TTyShellChangeNotifier;
+    FAutoContextMenus: Boolean;              { #447 }
     FShellTreeView: TTyShellTreeLink;
     { >0 while this control is pushing a change INTO its companion tree. The tree
       pushes back on selection, so without it the pair would recurse forever --
@@ -139,6 +144,10 @@ type
     { #446: FSysIcon for the current FEntries (all -1 while UseSystemIcons is off). }
     procedure MapSystemIcons;
     procedure SetUseSystemIcons(AValue: Boolean);
+    { #448: point the watcher at Directory, or drop it when there is nothing to watch. }
+    procedure WatchDirectory;
+    procedure SetAutoRefresh(AValue: Boolean);
+    procedure NotifierChange(Sender: TObject; const AChanges: TTyShellChanges);
     procedure RebuildKindGroups;
     { Snapshot / re-apply the selection BY PATH across a re-read (see UpdateView). }
     function  SnapshotSelectedPaths(out AFocused: string): TStringList;
@@ -167,6 +176,14 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     { True while a partner control is driving this one, so a push must not bounce. }
     function  ShellLinkBusy: Boolean;
+    { #448. The folder changed on disk (AutoRefresh): read it again -- UpdateView, which keeps
+      the selection on the same files -- and put the scroll position back, so the rows the
+      user was looking at stay where they were. Virtual: a descendant can look at what
+      changed and do less. }
+    procedure FolderChanged(const AChanges: TTyShellChanges); virtual;
+    { #447: with AutoContextMenus, a right-click on an entry shows Explorer's menu for the
+      selection (the application's OnContextPopup is asked first and may take it). }
+    procedure DoContextPopup(MousePos: TPoint; var Handled: Boolean); override;
     { The shell's ordering and activation, as overrides of the base virtuals. }
     function  CompareItems(AItemA, AItemB: Integer): Integer; override;
     procedure DoItemActivate(AIndex: Integer); override;
@@ -291,6 +308,33 @@ type
       one that fits its icon size and the screen's scaling. UseBuiltInIcons False still means
       no pictures at all. }
     property UseSystemIcons: Boolean read FUseSystemIcons write SetUseSystemIcons
+      default False;
+    { #448. Read the folder again by itself when something in it changes on disk -- a file
+      made, deleted, renamed, written -- as VCL's AutoRefresh does. The selection stays on
+      the same files and the scroll position stays put. A TTyShellChangeNotifier watches
+      Directory (not the folders under it) and hands over its changes on the main thread,
+      gathered for a tenth of a second, so a copy of many files is one re-read.
+
+      Off by default, as VCL's: it keeps a thread per list and the folder's handle open, and
+      a form that never asked for either should not get them. Never in the designer.
+      Windows and Linux say which entries changed; macOS only that the folder did -- the
+      list reads it again either way. }
+    property AutoRefresh: Boolean read FAutoRefresh write SetAutoRefresh default False;
+    { #448. The watcher AutoRefresh uses -- to read Watching, or to tune NotifyFilters or
+      Latency. nil while AutoRefresh is off. Owned by the list. }
+    property ChangeNotifier: TTyShellChangeNotifier read FNotifier;
+    { #447. A right-click on a file or folder shows Explorer's own context menu for the
+      selection -- Open, Open with, Send to, Cut, Copy, Delete, Properties, and what the
+      installed shell extensions add -- and carries out what is picked; its Rename is the
+      list's own rename in place (F2). A right-click on empty space shows PopupMenu as
+      before. VCL's AutoContextMenus, under its name.
+
+      WINDOWS ONLY: elsewhere there is no such menu and this does nothing. Off by default --
+      VCL's is on, but a list on an existing form keeps showing its own PopupMenu. The list
+      reads its folder again after a command, since most of them change it. Submenus the
+      shell fills only as they open (Send to, Open with) may come up empty: the menu is
+      shown without the messages that fill them. }
+    property AutoContextMenus: Boolean read FAutoContextMenus write FAutoContextMenus
       default False;
     { Whether folders sort ahead of files in BOTH directions. }
     property FoldersFirst: Boolean read FFoldersFirst write SetFoldersFirst default TyShellFoldersFirst;
@@ -439,6 +483,8 @@ type
     property FileType;
     property OnGetColumnText;
     property UseSystemIcons;
+    property AutoRefresh;
+    property AutoContextMenus;
   end;
 
 { bytes -> '512 B' / '1.2 KB' / '3.4 MB' / ... . Pure and exported: the unit words come
@@ -449,7 +495,7 @@ function TyFormatFileSize(ABytes: Int64): string;
 implementation
 
 uses
-  tyControls.Types;
+  tyControls.Types, tyControls.ShellSystem;
 
 { ---------------------------------------------------------------------------
   Local helpers -- size formatter + kind classification
@@ -589,6 +635,7 @@ destructor TTyCustomShellListView.Destroy;
 begin
   { FImages/FIcons are created with no owner (see BuildGlyphs) so we free them. Freeing
     FImages fires its FreeNotification, which nils the inherited Small/LargeImages refs. }
+  FreeAndNil(FNotifier);   { stops its thread before anything it reports to goes }
   FSysPictures.Free;   { borrows FIcons / FImages.Names: goes first }
   FImages.Free;
   FIcons.Free;
@@ -734,6 +781,7 @@ begin
   inherited Loaded;
   { Do the deferred initial read now that every streamed property is in place. }
   ReloadEntries;
+  WatchDirectory;   { #448: AutoRefresh read from the form starts watching now }
   { #165: a linked tree opens on this folder, as a load from code would have it -- the pair
     came up out of step. }
   PushToTree;
@@ -874,6 +922,7 @@ procedure TTyCustomShellListView.LoadDirectory(const APath: string);
 begin
   FDirectory := APath;
   ReloadEntries;
+  WatchDirectory;   { #448 }
   { Entering a directory starts with NOTHING selected. ItemsChanged only resizes the
     selection arrays, so without this the focus/selection would linger at the position
     of the just-double-clicked folder and auto-pick the same-row item in the new dir.
@@ -998,6 +1047,98 @@ begin
   finally
     FSysPictures.EndBatch;
   end;
+end;
+
+procedure TTyCustomShellListView.WatchDirectory;
+begin
+  if not FAutoRefresh or (FDirectory = '')
+     or (ComponentState * [csLoading, csDesigning, csDestroying] <> []) then
+  begin
+    FreeAndNil(FNotifier);
+    Exit;
+  end;
+  if FNotifier = nil then
+  begin
+    FNotifier := TTyShellChangeNotifier.Create(nil);
+    FNotifier.Active := False;   { one start, below, with everything set }
+    FNotifier.WatchSubTree := False;
+    { What the list shows: names, and the size, date and attributes in its columns. }
+    FNotifier.NotifyFilters := [nfFileNameChange, nfDirNameChange, nfAttributeChange,
+      nfSizeChange, nfWriteChange];
+    FNotifier.OnChange := @NotifierChange;
+  end;
+  FNotifier.Root := FDirectory;
+  FNotifier.Active := True;
+end;
+
+procedure TTyCustomShellListView.SetAutoRefresh(AValue: Boolean);
+begin
+  if FAutoRefresh = AValue then Exit;
+  FAutoRefresh := AValue;
+  WatchDirectory;
+end;
+
+procedure TTyCustomShellListView.NotifierChange(Sender: TObject;
+  const AChanges: TTyShellChanges);
+begin
+  FolderChanged(AChanges);
+end;
+
+procedure TTyCustomShellListView.FolderChanged(const AChanges: TTyShellChanges);
+var
+  v, h: Integer;
+begin
+  v := -1;
+  h := -1;
+  if VScrollBar <> nil then v := VScrollBar.Position;
+  if HScrollBar <> nil then h := HScrollBar.Position;
+  UpdateView;
+  { The re-read keeps the selection; putting it back may have scrolled to it. The rows the
+    user was looking at stay where they were (the bar clamps a list that got shorter). }
+  if (VScrollBar <> nil) and (v >= 0) then VScrollBar.Position := v;
+  if (HScrollBar <> nil) and (h >= 0) then HScrollBar.Position := h;
+end;
+
+procedure TTyCustomShellListView.DoContextPopup(MousePos: TPoint; var Handled: Boolean);
+var
+  idx, i, n: Integer;
+  paths: array of string;
+  pt: TPoint;
+  verb: string;
+begin
+  inherited DoContextPopup(MousePos, Handled);
+  if Handled or not FAutoContextMenus or not TyShellContextMenuAvailable then Exit;
+  if not HandleAllocated then Exit;
+  if (MousePos.X = -1) and (MousePos.Y = -1) then
+  begin
+    { From the keyboard (the menu key, Shift+F10): the focused entry. }
+    idx := ItemIndex;
+    pt := ClientToScreen(Point(0, 0));
+  end
+  else
+  begin
+    idx := GetItemAt(MousePos.X, MousePos.Y);
+    pt := ClientToScreen(MousePos);
+  end;
+  if (idx < 0) or (idx > High(FEntries)) then Exit;   { empty space: PopupMenu, as before }
+  { A right-click on an entry outside the selection makes it the selection, as Explorer's. }
+  if not Selected[idx] then ItemIndex := idx;
+  n := 0;
+  SetLength(paths, Length(FEntries));
+  for i := 0 to High(FEntries) do
+    if Selected[i] then
+    begin
+      paths[n] := FEntries[i].FullPath;
+      Inc(n);
+    end;
+  SetLength(paths, n);
+  if n = 0 then Exit;
+  if not TyShellContextMenuPopup(Handle, paths, pt, ['rename'], verb) then Exit;
+  Handled := True;
+  if SameText(verb, 'rename') then
+    BeginEdit(idx)
+  else if verb <> '' then
+    UpdateView;
 end;
 
 procedure TTyCustomShellListView.SetUseSystemIcons(AValue: Boolean);

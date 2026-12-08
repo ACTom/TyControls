@@ -490,7 +490,8 @@ begin
   FList.LoadDirectory(FRoot);
   FList.XLayout;
   (FList.Header.Columns.Add as TTyColumn).Width := 100;
-  FList.SetBounds(0, 0, 700, 200);
+  { Not 700: the four fitted to 600 plus the new 100 would add up to that by themselves. }
+  FList.SetBounds(0, 0, 900, 200);
   FList.XLayout;
   sum := 0;
   for i := 0 to FList.Header.Columns.Count - 1 do
@@ -855,15 +856,18 @@ var
 begin
   tree := TTyShellTreeView.Create(nil);
   try
-    tree.Root := FRoot;
     ghosted := False;
     idx := -1;
-    tree.UseSystemIcons := True;
+    tree.UseSystemIcons := True;   { before the nodes are made: each gets its picture as made }
+    tree.Root := FRoot;
     TVclShellTreeAccessGlyph(tree).XImageIndex(tree.GetFirst, idx, ghosted);
     AssertTrue('the scoped root: the system''s picture, past the three glyphs', idx > TyShellTreeFileGlyph);
     tree.UseSystemIcons := False;
     TVclShellTreeAccessGlyph(tree).XImageIndex(tree.GetFirst, idx, ghosted);
     AssertEquals('off: the library''s folder glyph', TyShellTreeFolderGlyph, idx);
+    tree.UseSystemIcons := True;   { after: the nodes there are get theirs }
+    TVclShellTreeAccessGlyph(tree).XImageIndex(tree.GetFirst, idx, ghosted);
+    AssertTrue('on again: the system''s picture', idx > TyShellTreeFileGlyph);
   finally
     tree.Free;
   end;

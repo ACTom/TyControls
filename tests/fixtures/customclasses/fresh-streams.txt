@@ -1173,6 +1173,8 @@
     Top = 0
     Width = 120
   end
+# TTyShellChangeNotifier
+  end
 # TTyShellComboBox
     Left = 0
     Height = 26

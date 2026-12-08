@@ -52,14 +52,14 @@ uses
   tyControls.RibbonBackstage, tyControls.RibbonGallery, tyControls.RibbonQuickAccess,
   tyControls.RichEdit, tyControls.RichEdit.Ruler, tyControls.ScrollBar, tyControls.ScrollBox,
   tyControls.ScrollContent, tyControls.ScrollPanel, tyControls.Segmented, tyControls.ShadowLabel,
-  tyControls.Shape, tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView,
-  tyControls.SizeBox, tyControls.Sparkline, tyControls.SpinEdit, tyControls.Splitter,
-  tyControls.StarShape, tyControls.StatusBar, tyControls.Steps, tyControls.TabSet,
-  tyControls.TabSheet, tyControls.Tag, tyControls.Terminal, tyControls.ToggleSwitch,
-  tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel, tyControls.ToolWindows,
-  tyControls.TrackBar, tyControls.TrackEdit, tyControls.Transfer, tyControls.TreeSelect,
-  tyControls.TreeView, tyControls.TyLabel, tyControls.URLEdit, tyControls.UpDown,
-  tyControls.ValueListEditor;
+  tyControls.Shape, tyControls.ShellChangeNotifier, tyControls.ShellComboBox,
+  tyControls.ShellListView, tyControls.ShellTreeView, tyControls.SizeBox, tyControls.Sparkline,
+  tyControls.SpinEdit, tyControls.Splitter, tyControls.StarShape, tyControls.StatusBar,
+  tyControls.Steps, tyControls.TabSet, tyControls.TabSheet, tyControls.Tag, tyControls.Terminal,
+  tyControls.ToggleSwitch, tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel,
+  tyControls.ToolWindows, tyControls.TrackBar, tyControls.TrackEdit, tyControls.Transfer,
+  tyControls.TreeSelect, tyControls.TreeView, tyControls.TyLabel, tyControls.URLEdit,
+  tyControls.UpDown, tyControls.ValueListEditor;
 
 type
   TGenAboutDialog = class(TTyCustomAboutDialog)
@@ -9619,6 +9619,17 @@ type
     property Anchors;
   end;
 
+  TGenShellChangeNotifier = class(TTyCustomShellChangeNotifier)
+  published
+    property Version;
+    property Root;
+    property WatchSubTree;
+    property NotifyFilters;
+    property Active;
+    property Latency;
+    property OnChange;
+  end;
+
   TGenShellComboBox = class(TTyCustomShellComboBox)
   published
     property Version;
@@ -9797,6 +9808,8 @@ type
     property FileType;
     property OnGetColumnText;
     property UseSystemIcons;
+    property AutoRefresh;
+    property AutoContextMenus;
   end;
 
   TGenShellTreeView = class(TTyCustomShellTreeView)
@@ -9916,6 +9929,8 @@ type
     property ShellListView;
     property OnRenaming;
     property UseSystemIcons;
+    property AutoRefresh;
+    property AutoContextMenus;
   end;
 
   TGenSizeBox = class(TTyCustomSizeBox)
@@ -12171,7 +12186,7 @@ type
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..193, 0..1] of TClass = (
+  CGenMimics: array[0..194, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -12329,6 +12344,7 @@ const
     (TGenSelectValueDialog, TTySelectValueDialog),
     (TGenShadowLabel, TTyShadowLabel),
     (TGenShape, TTyShape),
+    (TGenShellChangeNotifier, TTyShellChangeNotifier),
     (TGenShellComboBox, TTyShellComboBox),
     (TGenShellListView, TTyShellListView),
     (TGenShellTreeView, TTyShellTreeView),

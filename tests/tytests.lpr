@@ -366,7 +366,8 @@ uses
   test.richedit.tableresize,
   test.richedit.tableformat,
   test.richedit.paper,
-  test.shell.vcl;
+  test.shell.vcl,
+  test.shell.notifier;
 
 type
   TTyTestRunner = class(TTestRunner)

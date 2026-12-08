@@ -50,9 +50,10 @@ function TyShellContextMenuAvailable: Boolean;
   the window AOwner (a HWND), and carries out the command picked. False when it could not be
   shown (not Windows, no paths, paths in different folders, the shell said no); True when it
   was shown, whether or not a command was picked. APicked gets the verb of the command run
-  ('' when none was, or it has no verb). }
+  ('' when none was, or it has no verb). A command whose verb is one of AOwnVerbs ('rename',
+  say) is not run: the caller gets its verb in APicked and carries it out itself. }
 function TyShellContextMenuPopup(AOwner: THandle; const APaths: array of string;
-  const AScreenPos: TPoint; out APicked: string): Boolean;
+  const AScreenPos: TPoint; const AOwnVerbs: array of string; out APicked: string): Boolean;
 
 { #447. The verbs of the Explorer context menu of APaths ('open', 'delete', 'properties',
   ...), in menu order, without showing it -- for a program that wants to know what is there,
@@ -307,6 +308,7 @@ end;
 const
   TyCMF_NORMAL   = $00000000;
   TyCMF_EXPLORE  = $00000004;
+  TyCMF_CANRENAME = $00000010;   { the menu offers Rename: the control carries it out }
   TyCmdFirst     = 1;
   TyCmdLast      = $7FFF;
   TyGCS_VERBW    = $00000004;
@@ -442,7 +444,7 @@ begin
     if menu = nil then Exit;
     h := CreatePopupMenu;
     try
-      if not Succeeded(menu.QueryContextMenu(h, 0, TyCmdFirst, TyCmdLast, TyCMF_NORMAL)) then Exit;
+      if not Succeeded(menu.QueryContextMenu(h, 0, TyCmdFirst, TyCmdLast, TyCMF_NORMAL or TyCMF_CANRENAME)) then Exit;
       n := 0;
       for i := 0 to GetMenuItemCount(h) - 1 do
       begin
@@ -490,7 +492,7 @@ begin
     if menu = nil then Exit;
     h := CreatePopupMenu;
     try
-      if not Succeeded(menu.QueryContextMenu(h, 0, TyCmdFirst, TyCmdLast, TyCMF_NORMAL)) then Exit;
+      if not Succeeded(menu.QueryContextMenu(h, 0, TyCmdFirst, TyCmdLast, TyCMF_NORMAL or TyCMF_CANRENAME)) then Exit;
       for i := 0 to GetMenuItemCount(h) - 1 do
       begin
         id := Integer(GetMenuItemID(h, i));
@@ -508,11 +510,11 @@ begin
 end;
 
 function TyShellContextMenuPopup(AOwner: THandle; const APaths: array of string;
-  const AScreenPos: TPoint; out APicked: string): Boolean;
+  const AScreenPos: TPoint; const AOwnVerbs: array of string; out APicked: string): Boolean;
 var
   menu: ITyContextMenu;
   pidls: array of Pointer;
-  count: Integer;
+  count, i: Integer;
   h: HMENU;
   cmd: LongInt;
 begin
@@ -525,7 +527,7 @@ begin
     h := CreatePopupMenu;
     try
       if not Succeeded(menu.QueryContextMenu(h, 0, TyCmdFirst, TyCmdLast,
-           TyCMF_NORMAL or TyCMF_EXPLORE)) then Exit;
+           TyCMF_NORMAL or TyCMF_EXPLORE or TyCMF_CANRENAME)) then Exit;
       Result := True;
       { TPM_RETURNCMD: the choice comes back here, and is carried out by the menu's owner. }
       cmd := LongInt(TrackPopupMenuEx(h, TPM_RETURNCMD or TPM_RIGHTBUTTON,
@@ -533,6 +535,8 @@ begin
       if cmd >= TyCmdFirst then
       begin
         APicked := VerbOf(menu, UINT(cmd - TyCmdFirst));
+        for i := 0 to High(AOwnVerbs) do
+          if (APicked <> '') and SameText(APicked, AOwnVerbs[i]) then Exit;
         InvokeCmd(menu, AOwner, UINT(cmd - TyCmdFirst));
       end;
     finally
@@ -548,6 +552,17 @@ end;
 {$IFDEF LCLCocoa}
 uses
   Math, CocoaAll, MacOSAll;
+
+type
+  { NSBitmapImageRep's plain initialiser under a name FPC resolves: the one CocoaAll
+    declares is too long for the compiler to find (LCL-Cocoa declares a category for the same
+    reason, cocoa_extra.pas). }
+  TyNSBitmapImageRepInit = objccategory external (NSBitmapImageRep)
+    function tyInitWithPlanes(planes: PPByte; width: NSInteger; height: NSInteger;
+      bps: NSInteger; spp: NSInteger; alpha: ObjCBOOL; isPlanar_: ObjCBOOL;
+      colorSpaceName_: NSString; rBytes: NSInteger; pBits: NSInteger): id;
+      message 'initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:';
+  end;
 
 function TyShellSystemIconsAvailable: Boolean;
 begin
@@ -599,11 +614,11 @@ begin
       img := ws.iconForFile(NSString.stringWithUTF8String(PChar(APath)));
     end;
     if img = nil then Exit;
-    rep := NSBitmapImageRep.alloc.initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel(
-      nil, ASize, ASize, 8, 4, True, False, NSDeviceRGBColorSpace, ASize * 4, 32);
+    rep := NSBitmapImageRep(NSBitmapImageRep(NSBitmapImageRep.alloc).tyInitWithPlanes(
+      nil, ASize, ASize, 8, 4, True, False, NSDeviceRGBColorSpace, ASize * 4, 32));
     if rep = nil then Exit;
     try
-      NSGraphicsContext.saveGraphicsState;
+      NSGraphicsContext.classSaveGraphicsState;
       try
         ctx := NSGraphicsContext.graphicsContextWithBitmapImageRep(rep);
         NSGraphicsContext.setCurrentContext(ctx);
@@ -611,7 +626,7 @@ begin
           NSMakeRect(0, 0, 0, 0), NSCompositeSourceOver, 1.0);
         ctx.flushGraphics;
       finally
-        NSGraphicsContext.restoreGraphicsState;
+        NSGraphicsContext.classRestoreGraphicsState;
       end;
       data := PByte(rep.bitmapData);
       if data = nil then Exit;
@@ -668,7 +683,7 @@ begin
 end;
 
 function TyShellContextMenuPopup(AOwner: THandle; const APaths: array of string;
-  const AScreenPos: TPoint; out APicked: string): Boolean;
+  const AScreenPos: TPoint; const AOwnVerbs: array of string; out APicked: string): Boolean;
 begin
   APicked := '';
   Result := False;

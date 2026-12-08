@@ -44,6 +44,7 @@ uses
   tyControls.RibbonBackstage, tyControls.RibbonGallery, tyControls.RibbonQuickAccess,
   tyControls.ScrollBar, tyControls.ScrollBox, tyControls.ScrollPanel, tyControls.Segmented,
   tyControls.ShadowLabel, tyControls.Shape, tyControls.ShellComboBox, tyControls.ShellListView,
+  tyControls.ShellChangeNotifier,
   tyControls.ShellTreeView, tyControls.SizeBox, tyControls.Sparkline, tyControls.SpinEdit,
   tyControls.Splitter, tyControls.StarShape, tyControls.StatusBar, tyControls.Steps,
   tyControls.TabSet, tyControls.TabSheet, tyControls.Tag, tyControls.ToggleSwitch,
@@ -495,6 +496,7 @@ initialization
     TTyRelativePanel,
     TTyToolGroupPanel, TTyListGroupPanel, TTyPageControl, TTyTabSheet, TTyTabSet, TTyTitleBar,
     TTyCard, TTyEmpty, TTyTreeView, TTyListView, TTyShellListView, TTyShellTreeView,
+    TTyShellChangeNotifier,
     TTyPreviewBox, TTyImageView, TTyCalendar, TTyDateTimePicker, TTyDrawGrid, TTyStringGrid,
     TTyMenuBar, TTyPopupMenu, TTyImagesMenu]);
   Reg([
