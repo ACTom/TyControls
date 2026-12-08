@@ -24,6 +24,9 @@ type
     procedure Assign(Source: TPersistent); override;
   published
     property WrapAfter: TWrapAfter read FWrapAfter write SetWrapAfter default waAuto;
+    { Published as LCL's TFlowPanelControl publishes it: a form saved by a TFlowPanel writes
+      Index for every item, and it must read here. }
+    property Index;
   end;
 
   TTyFlowPanelControlList = class(TTyLayoutPanelItems)

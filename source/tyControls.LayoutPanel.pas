@@ -335,28 +335,38 @@ var
   e: TTyLayoutEntries;
   cr, r: TRect;
   ext: TSize;
-  i: Integer;
+  i, moved: Integer;
   bs: TControlBorderSpacing;
 begin
   if FInLayout or (FItems = nil) then Exit;
   if [csLoading, csDestroying] * ComponentState <> [] then Exit;
   if FItems.UpdateCount > 0 then Exit;
-  if csDesigning in ComponentState then
+  if (csDesigning in ComponentState) and not InDpiAdjust then
   begin
-    { In the designer nothing but the designer moves a child: one that is no longer where the
+    { In the designer nothing but the designer moves a child (LCL scaling the panel's children
+      to another PPI does too, which InDpiAdjust leaves out): one that is no longer where the
       last layout put it was dragged, and takes its new place in the order. Only a MOVE counts:
       a child that grew or shrank in place keeps its turn. LCL reports the drag through the
-      child's AdjustSize as well as through AlignControls, so this looks at them all. }
+      child's AdjustSize as well as through AlignControls, so this looks at them all. And only
+      ONE moved child: when several moved at once, something else moved them -- LCL scaling a
+      form read at another PPI, a group dragged together -- and the order stays. }
     FItems.BeginUpdate;
     FInLayout := True;   // the update's end must not lay out: this does, below
     try
+      moved := -1;
       for i := 0 to FItems.Count - 1 do
         if (FItems[i].Control <> nil) and FItems[i].LaidOutAt(r)
            and ((FItems[i].Control.Left <> r.Left) or (FItems[i].Control.Top <> r.Top)) then
         begin
-          PlaceByPosition(FItems[i]);
-          Break;   // one drag at a time; the order changed under the loop
+          if moved >= 0 then
+          begin
+            moved := -1;
+            Break;
+          end;
+          moved := i;
         end;
+      if moved >= 0 then
+        PlaceByPosition(FItems[moved]);
     finally
       FItems.EndUpdate;
       FInLayout := False;

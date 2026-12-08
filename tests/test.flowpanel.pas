@@ -56,6 +56,7 @@ type
     procedure TestADroppedChildLosesItsAlign;
     procedure TestPreferredSizeFitsTheLines;
     procedure TestDraggedInTheDesignerTakesItsPlace;
+    procedure TestScaledInTheDesignerKeepsTheOrder;
     procedure TestItemsCannotBeAddedOrDeletedByHand;
   end;
 
@@ -63,6 +64,7 @@ type
   published
     procedure TestListOrderAndWrapAfterSurviveTheFormFile;
     procedure TestAFormWithoutAListFlowsInChildOrder;
+    procedure TestAnLclFlowPanelFormReads;
   end;
 
 implementation
@@ -508,12 +510,31 @@ begin
   AssertEquals('a goes after c', 2, p.GetControlIndex(a));
   AssertEquals('b first now', 0, b.Left);
   AssertEquals('a last', 100, a.Left);
-  c.SetBounds(0, 0, 50, 20);     // dragged over b's left half
+  c.SetBounds(-15, 0, 50, 20);   // dragged so its middle is over b's left half
   p.ChildMoved(c);
   AssertEquals('c goes before b', 0, p.GetControlIndex(c));
   a.Width := 70;                 // grown in place: keeps its turn
   p.ChildMoved(a);
   AssertEquals('a keeps its place', 2, p.GetControlIndex(a));
+end;
+
+{ LCL scaling a form read at another PPI moves every child: that is no drag. }
+procedure TTyFlowPanelTest.TestScaledInTheDesignerKeepsTheOrder;
+var p: TFlowAccess; a, b, c: TPanel;
+begin
+  p := TFlowAccess.Create(FForm);
+  p.Parent := FForm;
+  p.Font.PixelsPerInch := 96;
+  p.StyleOverride := 'padding: 0px;';
+  p.SetBounds(0, 0, 300, 100);
+  a := Child(p, 50, 20);
+  b := Child(p, 50, 20);
+  c := Child(p, 50, 20);
+  p.BeDesigning;
+  p.AutoAdjustLayout(lapAutoAdjustForDPI, 96, 192, p.Width, p.Width * 2);
+  AssertEquals('a first', 0, p.GetControlIndex(a));
+  AssertEquals('b second', 1, p.GetControlIndex(b));
+  AssertEquals('c third', 2, p.GetControlIndex(c));
 end;
 
 procedure TTyFlowPanelTest.TestItemsCannotBeAddedOrDeletedByHand;
@@ -601,6 +622,61 @@ begin
     AssertEquals('every child got an entry', 2, f.Flow.ControlList.Count);
     AssertSame('in child order', f.FindComponent('P1'), f.Flow.ControlList[0].Control);
     AssertEquals('and flows so', 40, (f.FindComponent('P2') as TPanel).Left);
+  finally
+    bin.Free;
+    src.Free;
+    f.Free;
+  end;
+end;
+
+{ The ControlList as LCL's TFlowPanel writes it (ide/frames/componentpalette_options.lfm):
+  every item with WrapAfter and Index. }
+procedure TTyFlowPanelStreamTest.TestAnLclFlowPanelFormReads;
+var
+  f: THostForm;
+  src: TStringStream;
+  bin: TMemoryStream;
+begin
+  f := THostForm.CreateNew(nil);
+  src := TStringStream.Create(
+    'object HostForm1: THostForm' + LineEnding +
+    '  object Flow: TTyFlowPanel' + LineEnding +
+    '    Width = 300' + LineEnding +
+    '    Height = 100' + LineEnding +
+    '    StyleOverride = ''padding: 0px;''' + LineEnding +
+    '    ControlList = <' + LineEnding +
+    '      item' + LineEnding +
+    '        Control = P2' + LineEnding +
+    '        WrapAfter = waForce' + LineEnding +
+    '        Index = 0' + LineEnding +
+    '      end' + LineEnding +
+    '      item' + LineEnding +
+    '        Control = P1' + LineEnding +
+    '        WrapAfter = waAuto' + LineEnding +
+    '        Index = 1' + LineEnding +
+    '      end>' + LineEnding +
+    '    FlowLayout = tlTop' + LineEnding +
+    '    FlowStyle = fsLeftRightTopBottom' + LineEnding +
+    '    object P1: TPanel' + LineEnding +
+    '      Width = 40' + LineEnding +
+    '      Height = 20' + LineEnding +
+    '    end' + LineEnding +
+    '    object P2: TPanel' + LineEnding +
+    '      Width = 40' + LineEnding +
+    '      Height = 20' + LineEnding +
+    '    end' + LineEnding +
+    '  end' + LineEnding +
+    'end');
+  bin := TMemoryStream.Create;
+  try
+    ObjectTextToBinary(src, bin);
+    bin.Position := 0;
+    bin.ReadComponent(f);
+    AssertEquals('two entries', 2, f.Flow.ControlList.Count);
+    AssertSame('the list''s order, not the children''s', f.FindComponent('P2'),
+      f.Flow.ControlList[0].Control);
+    AssertEquals('P2 first', 0, (f.FindComponent('P2') as TPanel).Left);
+    AssertEquals('P1 on the next line (waForce)', 20, (f.FindComponent('P1') as TPanel).Top);
   finally
     bin.Free;
     src.Free;
