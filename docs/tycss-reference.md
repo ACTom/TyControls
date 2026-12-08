@@ -645,6 +645,27 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 
 3.0.5 新增。更早的版本不读这些令牌。
 
+### 3.13 按钮组和列表分组面板
+
+`TTyButtonGroup` 的按钮带图标、按钮各自成块、拖动排序，`TTyListGroupPanel` 拖动条目或分组时，用到下面几个令牌。
+和 §3.4 的令牌一样，可以写在主题的 `:root` 里，也可以只写进某一个控件的 `StyleOverride`。单位都是逻辑像素，随 DPI 缩放。
+
+| 令牌 | 默认 | 含义 |
+|---|---|---|
+| `--buttongroup-icon-size` | `16px` | 按钮上图标的边长。 |
+| `--buttongroup-icon-gap` | `6px` | 图标和标题之间的距离。 |
+| `--buttongroup-gap` | `2px` | 设了 `ButtonWidth` 或 `ButtonHeight` 的按钮彼此分开，这是两个按钮之间的距离。默认的分段条各段紧挨着，不受它影响。 |
+| `--buttongroup-insert-width` | `2px` | 拖动按钮时，落点处那条标记线的粗细。 |
+| `--listgroup-insert-width` | `2px` | 拖动条目或分组时，落点处那条标记线的粗细。 |
+
+两种标记线都用 `--accent` 的颜色。列表分组面板的其他尺寸令牌见 [controls/listgrouppanel.md](controls/listgrouppanel.md)。
+
+```text
+--buttongroup-icon-size: 20px; --buttongroup-gap: 4px;
+```
+
+4.0 新增。
+
 ---
 
 ## 4. 选择器与样式解析

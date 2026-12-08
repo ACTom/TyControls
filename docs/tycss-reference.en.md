@@ -685,6 +685,30 @@ page's ground.
 
 New in 3.0.5. Earlier versions read none of these tokens.
 
+### 3.13 The button group and the list group panel
+
+`TTyButtonGroup` reads these when its buttons carry icons, stand apart or are dragged, and
+`TTyListGroupPanel` when an item or a group is dragged. As with the tokens of §3.4, put them in
+the theme's `:root`, or in one control's `StyleOverride`. All are logical pixels and scale with
+the DPI.
+
+| Token | Default | Meaning |
+|---|---|---|
+| `--buttongroup-icon-size` | `16px` | The side of a button's icon. |
+| `--buttongroup-icon-gap` | `6px` | The space between the icon and the caption. |
+| `--buttongroup-gap` | `2px` | The space between buttons that stand apart (`ButtonWidth` or `ButtonHeight` set). The segments of the default bar touch, and do not read it. |
+| `--buttongroup-insert-width` | `2px` | The thickness of the mark that shows where a dragged button will land. |
+| `--listgroup-insert-width` | `2px` | The thickness of the mark that shows where a dragged item or group will land. |
+
+Both marks are drawn in `--accent`. The list group panel's other size tokens are in
+[controls/listgrouppanel.md](controls/listgrouppanel.md).
+
+```text
+--buttongroup-icon-size: 20px; --buttongroup-gap: 4px;
+```
+
+New in 4.0.
+
 ---
 
 ## 4. Selectors and Style Resolution

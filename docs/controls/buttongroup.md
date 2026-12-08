@@ -9,6 +9,8 @@
 
 选中段以主题的 `:selected` 状态样式绘制，悬停段以 `:hover` 绘制。典型用途：视图切换器（列表/网格）、对齐方式选择、粗体/斜体/下划线一类的格式工具条。
 
+4.0 起它也能当 Delphi VCL 的 `TButtonGroup` 用（#481）：按钮可以带图标、提示、动作（Action），可以逐个禁用；可以排成多行、竖成一列，放不下时出现滚动条；可以让用户拖动按钮换位置；也可以由程序自己画按钮。这些都是新属性和新事件，不设就不起作用，原来的分段条外观和行为不变，旧窗体文件照常加载。详见第 10 节。
+
 ---
 
 ## 2. 单元与 typeKey
@@ -37,6 +39,11 @@ uses tyControls.ButtonGroup;
 | `Items` | `TStrings` | `[]`（空列表） | 各分段的标题列表。内部由 `TStringList` 支撑（以获得 `OnChange`），声明类型为 `TStrings`。写入时调用 `Assign` 复制内容；列表变化（增删改）自动重算分段布局并重绘；选中（单选的 `ItemIndex`、多选的各段）留在**原来那一段**上——先按**标题**认项（插入、删除一项，其余各项还是原来那一项），标题对不上的新项若所在位置上的旧项也已不在新列表里，就当作那一项改了名，接过它的状态；重复标题按先后一一配对。选中的段被删掉时触发 `OnSelectionChange`。标题支持 `&` 助记符显示（下划线）。 |
 | `MultiSelect` | `Boolean` | `False` | `False` = 单选（`ItemIndex`）；`True` = 多选（`IsSelected` / `SetSelected`）。切换模式会**清空全部选中**（避免残留位），并把 `ItemIndex` 复位为 `-1`。 |
 | `ItemIndex` | `Integer` | `-1` | **单选模式**下当前选中的分段索引，`-1` = 无选中。写入越界值等价于 `-1`；实际改变时触发 `OnSelectionChange`，设为当前值不触发。声明 `default -1`。多选模式下写入它**只选中这一段**（其余取消，`-1` = 全不选），读出的是第一个选中段；完整的选中集用 `IsSelected`。 |
+| `Buttons` | `TTyButtonGroupButtons` | 空集合 | 每个按钮的全部属性（见第 10.1 节）。`Items` 就是它的标题。 |
+| `Images` | `TCustomImageList` | `nil` | 按钮图标的来源，按按钮的 `ImageName` 或 `ImageIndex` 取图。 |
+| `ButtonOptions` | `TTyButtonGroupOptions` | `[gboGroupStyle, gboShowCaptions]` | 见第 10.2 节。 |
+| `ButtonWidth` | `Integer` | `0` | 逻辑像素。`0` = 各段平分宽度（分段条）；大于 0 时每个按钮这么宽，一行放不下就换行。 |
+| `ButtonHeight` | `Integer` | `0` | 逻辑像素。`0` = 各行平分高度；大于 0 时每行这么高，行多了就滚动。 |
 | `Align` | `TAlign` | `alNone` | 父容器内的停靠方式。 |
 | `Anchors` | `TAnchors` | `[akLeft, akTop]` | 锚点布局。 |
 
@@ -47,6 +54,11 @@ uses tyControls.ButtonGroup;
 | `IsSelected` | `function IsSelected(AIndex: Integer): Boolean` | 段 `AIndex` 是否选中。单选：`AIndex = ItemIndex`；多选：其内部位。越界返回 `False`。 |
 | `SetSelected` | `procedure SetSelected(AIndex: Integer; AValue: Boolean)` | 设置段 `AIndex` 的选中标志。多选：置位/清位（实际改变才触发 `OnSelectionChange`）。单选：`AValue = True` 选中它（`= ItemIndex := AIndex`）；`AValue = False` 仅当它正是当前选中段时才清除。越界为安全空操作。 |
 | `Count` | `function Count: Integer` | 分段数量（`= Items.Count`）。 |
+| `IndexOfButtonAt` | `function IndexOfButtonAt(X, Y: Integer): Integer` | 客户区坐标处是第几个按钮，没有为 `-1`。 |
+| `GetButtonRect` | `function GetButtonRect(AIndex: Integer): TRect` | 按钮此刻（含滚动）在客户区里的矩形。 |
+| `MoveButton` | `procedure MoveButton(AFromIndex, AToIndex: Integer)` | 像拖动一样移动按钮，选中跟着走，不触发 `OnReorderButton`。 |
+| `DrawDefaultButton` | `procedure DrawDefaultButton(ACanvas; AIndex; const ARect; AState)` | 在给定矩形里画出按钮的默认样子，供自绘事件调用。 |
+| `ScrollOffset` | `property ScrollOffset: Integer` | 只读，按钮行向上滚动了多少设备像素。 |
 
 ### 继承的通用成员
 
@@ -71,6 +83,10 @@ uses tyControls.ButtonGroup;
 | 事件 | 类型 | 触发时机 |
 |------|------|----------|
 | `OnSelectionChange` | `TNotifyEvent` | 选中集**实际改变**后触发。单选：`ItemIndex` 变为不同值（点同一段的无操作、设为当前值均不触发）。多选：某段被点击切换、或 `SetSelected` 改变了某段的位。 |
+| `OnButtonClicked` | `procedure(Sender; Index)` | 按钮被点了一下：在同一个按钮上按下再松开，或者键盘、助记键触发。按钮设了 `Action` 时执行动作，不触发本事件。 |
+| `OnHotButton` | `procedure(Sender; Index)` | 鼠标下的按钮变了（离开时为 `-1`）。 |
+| `OnReorderButton` | `procedure(Sender; OldIndex, NewIndex)` | 用户把按钮从 `OldIndex` 拖到了 `NewIndex`。 |
+| `OnDrawButton` / `OnBeforeDrawButton` / `OnAfterDrawButton` | `TTyButtonGroupDrawButtonEvent` | 自绘，见第 10.6 节。 |
 
 > 除 `OnSelectionChange` 外，`TTyButtonGroup` 还暴露**基线事件集**（Tier A 鼠标 / 通用事件 + Tier B 键盘 / 焦点事件，因其为可聚焦的 `TTyCustomControl`）。完整清单见 [../events.md](../events.md)。
 
@@ -219,9 +235,99 @@ end;
 - **末段吸收余数：** 当客户区宽度不能被段数整除时，最后一段略宽以吸收余数，保证无缝拼贴。
 - **DFM 序列化：** `ItemIndex` 声明 `default -1`、`MultiSelect` 声明 `default False`，取默认值时不写入 `.lfm`/`.dfm`。
 - **无头安全：** 0 段时 `Paint` 与命中测试都不崩溃；命中不到任何段的点击为空操作。
-- **键盘：** `←`/`↑` 和 `→`/`↓` 前后移动一段，`Home`/`End` 到两端。单选时方向键直接选中那一段（`Space` 不处理）；多选时方向键移动键盘所在的段（以悬停样式显示），`Space` 切换它的选中状态。用鼠标选过的段就是键盘接着走的起点。
+- **键盘：** `←`/`↑` 和 `→`/`↓` 前后移动一段，`Home`/`End` 到两端。单选时方向键直接选中那一段，`Space` 触发它的 `OnButtonClicked`；多选时方向键移动键盘所在的段（以悬停样式显示），`Space` 切换它的选中状态。用鼠标选过的段就是键盘接着走的起点。按钮排成多行时，`↑`/`↓` 到上一行、下一行的同一列。禁用的按钮会被跳过。`Enter` 留给窗体的默认按钮，只有命令按钮（第 10.2 节）才用它点击。
 
 ---
 
 参见 [[TTyButton]] —— 视觉原型相同，但两者是各自独立的 typeKey（`TyButton` / `TyButtonGroup`），主题里要分别定义。语义更接近的近亲是分段控件 `TySegmented` / `TySegmentedItem`。
 - **右到左镜像：暂不支持，且是刻意的。** `TySegmentAt` 直接把点击的原始 x 映射成分段下标（`MouseDown` / `MouseMove` 都走它）。只反转绘制的话，点击会选中鼠标位置镜像点上的那一段——在一个专门用来"选"的控件上尤其难发现。理由与 [dropbuttons.md](dropbuttons.md) 相同，同样由 `tests/test.rtl.pas` 的 `TRtlExclusionTest` 钉住。
+
+---
+
+## 10. 当 VCL 的 TButtonGroup 用（4.0）
+
+### 10.1 按钮集合 `Buttons`，标题列表 `Items`
+
+`Buttons` 是一个集合，可以在对象查看器里逐个编辑，也随窗体文件保存。每个 `TTyButtonGroupButton` 有：
+
+| 属性 | 默认 | 说明 |
+|------|------|------|
+| `Caption` | `''` | 标题，支持 `&` 助记符。 |
+| `ImageName` / `ImageIndex` | `''` / `-1` | 图标，从控件的 `Images` 里取。规则和库里其他控件一样：名字为准，序号是名字的另一种写法。 |
+| `Hint` | `''` | 鼠标停在这个按钮上时显示（控件的 `ShowHint` 要打开）。 |
+| `Enabled` | `True` | 禁用的按钮画成 `:disabled`，点不动，键盘也跳过它。 |
+| `Action` | `nil` | 点击时执行这个动作。标题、提示、图标序号、启用状态跟着动作走。 |
+| `Tag` | `0` | 给点击处理用的稳定标识，按钮增删、换位置都不变。 |
+| `Data` | `nil` | 运行时挂一个指针，不保存。 |
+
+`Items` 还是原来的 `TStrings`，只是现在它就是这些按钮的标题：`Items.Add('日')` 加一个按钮，`Items[1] := '周'` 改第二个按钮的标题，`Items.Objects[i]` 读写按钮的 `Data`，`Items.Move` / `Exchange` 移动的是整个按钮。所以原来的代码不用改。
+
+保存窗体时，如果每个按钮都只有标题，写出来的仍是原来的 `Items.Strings`，旧窗体再保存一次不会变样；只要有一个按钮带了图标、提示、动作、`Tag` 或被禁用，就改写成 `Buttons`。两种写法都能读。
+
+选中状态跟着按钮走：插入、删除、改标题、拖动换位置之后，选中的还是原来那个按钮。
+
+### 10.2 按钮选项 `ButtonOptions`
+
+| 选项 | 默认 | 作用 |
+|------|------|------|
+| `gboGroupStyle` | 开 | 点击会选中（单选的 `ItemIndex`，或多选时切换）。关掉后按钮是普通的命令按钮：点了只触发 `OnButtonClicked`，不留选中，`ItemIndex` 恒为 `-1`；键盘在按钮间移动，`Space` 或 `Enter` 点击。 |
+| `gboShowCaptions` | 开 | 画标题。关掉后只画图标，没有自己提示的按钮把标题当提示。 |
+| `gboFullSize` | 关 | 一行一个按钮，宽度占满，竖成一列。 |
+| `gboAllowReorder` | 关 | 用户可以拖动按钮换位置。 |
+
+### 10.3 多行、竖排和滚动
+
+- 默认（`ButtonWidth = 0`、不开 `gboFullSize`）：一行，各段平分宽度，就是原来的分段条。
+- `ButtonWidth > 0`：每个按钮这么宽，从左到右排，一行放不下就换行。`ButtonHeight = 0` 时各行平分控件高度，大于 0 时每行这么高。
+- `gboFullSize`：一行一个、宽度占满。`ButtonHeight = 0` 时各段平分高度，成为竖着的分段条（只有两头圆角，接缝方角）；大于 0 时是一列固定高度的按钮。
+
+设了 `ButtonWidth` 或 `ButtonHeight` 的按钮各自成块：四个角都按主题的 `border-radius` 圆，彼此之间留出 `--buttongroup-gap`。按钮行比控件高时，右边出现主题化的滚动条，滚轮按行滚动；选中或用键盘走到的按钮会滚进视野。
+
+一行占满的按钮（`gboFullSize` 加 `ButtonHeight`）像列表一样，内容靠左；其他情况内容居中。
+
+### 10.4 图标
+
+设了 `Images`、按钮的图标能取到时，图标画在标题左边，两者合在一起居中（一行占满时靠左）。图标边长是 `--buttongroup-icon-size`，和标题之间隔 `--buttongroup-icon-gap`。`AutoSize` 和尺寸下限把图标也算进去；没有图标的分段条量出来和原来一样。
+
+### 10.5 拖动排序
+
+打开 `gboAllowReorder` 后，按住一个按钮拖过系统的拖动阈值就开始拖动，按钮之间出现一条 `--accent` 颜色、`--buttongroup-insert-width` 粗的标记，指出松手后它会落在哪里。松手后按钮移过去，选中跟着它，然后触发 `OnReorderButton(OldIndex, NewIndex)`。拖动中按 `Esc` 取消。拖动不算点击，不触发 `OnButtonClicked`。按下仍和原来一样立即选中按钮。
+
+### 10.6 自绘
+
+三个事件的参数相同：`(Sender; ACanvas: TCanvas; Index: Integer; ARect: TRect; AState: TTyButtonDrawState)`。`ACanvas` 是控件的画布，已经裁到 `ARect`。设计期不调用。
+
+- `OnDrawButton`：设了它，每个按钮都由它来画，控件只铺父背景。
+- `OnBeforeDrawButton`：按钮的底色和边框画完之后、图标和标题之前调用，可以在底上加东西，图标和标题照常画在上面。
+- `OnAfterDrawButton`：按钮全部画完之后调用。
+
+`AState` 是这些标志的组合：`bdsSelected`（选中）、`bdsHot`（鼠标下）、`bdsFocused`（控件有焦点时键盘所在的按钮）、`bdsDown`（正按着）、`bdsDragged`（正被拖动）、`bdsDisabled`（禁用）、`bdsInsertLeft` / `bdsInsertRight` / `bdsInsertTop` / `bdsInsertBottom`（拖动的按钮会落在它的这一侧）。列表分组面板的条目用的是同一套标志。
+
+想在默认样子上再加点东西，就在 `OnDrawButton` 里先调用 `DrawDefaultButton(ACanvas, Index, ARect, AState)`：
+
+```pascal
+procedure TMainForm.GrpDrawButton(Sender: TObject; ACanvas: TCanvas; Index: Integer;
+  ARect: TRect; AState: TTyButtonDrawState);
+begin
+  TTyButtonGroup(Sender).DrawDefaultButton(ACanvas, Index, ARect, AState);
+  if Index = FUnreadIndex then
+  begin
+    ACanvas.Brush.Color := clRed;
+    ACanvas.Ellipse(ARect.Right - 10, ARect.Top + 4, ARect.Right - 4, ARect.Top + 10);
+  end;
+end;
+```
+
+### 10.7 一个工具箱式的例子
+
+```pascal
+Tools.Images := ToolImages;
+Tools.ButtonOptions := [gboShowCaptions, gboFullSize, gboAllowReorder];  // 命令按钮，一行一个，可拖动
+Tools.ButtonHeight := 28;
+Tools.Buttons.AddButton('新建', 0);
+Tools.Buttons.AddButton('打开', 1);
+Tools.Buttons.AddButton('保存', 2).Hint := '保存当前文件';
+Tools.OnButtonClicked := @ToolsButtonClicked;
+```
+
+令牌见 [tycss-reference §3.13](../tycss-reference.md)。
