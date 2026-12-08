@@ -130,6 +130,8 @@ type
     procedure TestWithoutNodeHintsTheHintIsAsBefore;
     procedure TestOffTheNodesTheTreesOwnHint;
     procedure TestTheItemsHintIsCopiedWithIt;
+    procedure TestRowsWithoutAHintShareOneRect;
+    procedure TestTheHeaderBandIsOneRect;
   end;
 
   TTreeSaveLoadTest = class(TTreeVclTestBase)
@@ -1211,18 +1213,78 @@ begin
   AssertTrue('over the whole tree', EqualRect(FTree.ClientRect, r));
 end;
 
-{ Breaks when, below the last node, the hint is not the tree's, or is not asked again when
-  the pointer moves (onto a node with a hint of its own). }
+{ Breaks when, below the last node, the hint is not the tree's, or when its rect is not the
+  whole empty strip under the rows: a rect at the pointer had LCL ask again at every move and
+  the tree's hint walked with the pointer. }
 procedure TTreeNodeHintTest.TestOffTheNodesTheTreesOwnHint;
 var
   t: string;
-  r: TRect;
+  r, cr: TRect;
 begin
   FTree.Hint := 'the tree';
   FTree.Items.AddChild(nil, 'Alpha').Hint := 'about Alpha';
+  cr := FTree.ContentRect;
   AskHint(10, 150, t, r);
   AssertEquals('the tree''s own', 'the tree', t);
-  AssertTrue('asked again as the pointer moves', EqualRect(Rect(10, 150, 11, 151), r));
+  AssertTrue(Format('the strip under the rows (%d,%d,%d,%d)', [r.Left, r.Top, r.Right, r.Bottom]),
+    EqualRect(Rect(cr.Left, 20, cr.Right, cr.Bottom), r));
+  AskHint(200, 60, t, r);
+  AssertTrue('the same strip anywhere in it', EqualRect(Rect(cr.Left, 20, cr.Right, cr.Bottom), r));
+end;
+
+{ Breaks when the rows that have no hint of their own each name their own rect: the tree's
+  hint then popped up again on every row. A run of them is one rect, and the last run takes in
+  the strip below the rows. }
+procedure TTreeNodeHintTest.TestRowsWithoutAHintShareOneRect;
+var
+  t: string;
+  r, cr: TRect;
+begin
+  FTree.Hint := 'the tree';
+  FTree.Items.AddChild(nil, 'A').Hint := 'about A';    { row 0:  0..20 }
+  FTree.Items.AddChild(nil, 'B');                        { row 1: 20..40 }
+  FTree.Items.AddChild(nil, 'C');                        { row 2: 40..60 }
+  FTree.Items.AddChild(nil, 'D').Hint := 'about D';    { row 3: 60..80 }
+  FTree.Items.AddChild(nil, 'E');                        { row 4: 80..100 }
+  cr := FTree.ContentRect;
+  AskHint(10, MidY(N(1)), t, r);
+  AssertEquals('B: the tree''s', 'the tree', t);
+  AssertTrue(Format('B and C share a rect (%d,%d,%d,%d)', [r.Left, r.Top, r.Right, r.Bottom]),
+    EqualRect(Rect(cr.Left, 20, cr.Right, 60), r));
+  AskHint(10, MidY(N(2)), t, r);
+  AssertTrue('the same from C', EqualRect(Rect(cr.Left, 20, cr.Right, 60), r));
+  AskHint(10, MidY(N(4)), t, r);
+  AssertTrue('the last run takes in the strip below',
+    EqualRect(Rect(cr.Left, 80, cr.Right, cr.Bottom), r));
+  AskHint(10, 150, t, r);
+  AssertTrue('and from the strip, the same rect', EqualRect(Rect(cr.Left, 80, cr.Right, cr.Bottom), r));
+  AskHint(10, MidY(N(3)), t, r);
+  AssertEquals('D: its own', 'about D', t);
+  AssertTrue('its row', EqualRect(Rect(cr.Left, 60, cr.Right, 80), r));
+end;
+
+{ Breaks when the header band, which has no node, names a rect at the pointer: the tree's hint
+  walked along the header. }
+procedure TTreeNodeHintTest.TestTheHeaderBandIsOneRect;
+var
+  c: TTyColumn;
+  t: string;
+  r, cr: TRect;
+begin
+  FTree.Hint := 'the tree';
+  c := FTree.Header.Columns.Add as TTyColumn;
+  c.Width := 150;
+  c := FTree.Header.Columns.Add as TTyColumn;
+  c.Width := 100;
+  FTree.Header.MainColumn := 0;
+  FTree.Header.Options := [hoVisible];
+  FTree.Items.AddChild(nil, 'A').Hint := 'about A';
+  cr := FTree.ContentRect;
+  AssertTrue('precondition: a header band', cr.Top > 0);
+  AskHint(30, cr.Top div 2, t, r);
+  AssertEquals('the tree''s', 'the tree', t);
+  AssertTrue(Format('the band (%d,%d,%d,%d)', [r.Left, r.Top, r.Right, r.Bottom]),
+    EqualRect(Rect(cr.Left, 0, cr.Right, cr.Top), r));
 end;
 
 { Breaks when the item's Hint is lost in an Assign (the node editor's copy, a form copy). }

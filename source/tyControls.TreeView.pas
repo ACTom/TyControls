@@ -586,6 +586,7 @@ type
     FOnGetHint:            TTyTreeGetHintEvent;
     FHintNode:             PTyTreeNode;
     FHintColumn:           Integer;
+    FHintNodeOwn:          Boolean;   { FHintNode showed a hint of its own }
     { C4: interaction events }
     FOnNodeClick:          TTyTreeNodeEvent;
     FOnNodeDblClick:       TTyTreeNodeEvent;
@@ -877,6 +878,11 @@ type
     { #416: does any node have a hint of its own -- OnGetHint assigned, or an item with a
       Hint. Without, CMHintShow leaves the tree's hint exactly as it always was. }
     function  NodeHintsInUse: Boolean;
+    { #416: where the tree's OWN hint holds still -- the run of on-screen rows around ANode
+      (nil: under the last row) that have no hint of their own in AColumn, the last run taking
+      in the empty strip below the rows. One rect for all of it, so LCL does not ask again, and
+      pop the same hint up again, at every row. }
+    function  OwnHintRect(ANode: PTyTreeNode; AColumn: Integer): TRect;
     function  DropDragged(ATarget: PTyTreeNode; AMode: TTyTreeDropMode; ATry: Boolean): Boolean;
     { D1: Ctrl+Shift additive range extension — add anchor..target to current selection }
     procedure AddRangeToSelection(AAnchor, ATarget: PTyTreeNode);
@@ -3041,6 +3047,63 @@ begin
   if Assigned(FOnGetHint) then FOnGetHint(Self, Node, Column, Result);
 end;
 
+function TTyCustomTreeView.OwnHintRect(ANode: PTyTreeNode; AColumn: Integer): TRect;
+var
+  CR, r: TRect;
+  n, last: PTyTreeNode;
+  lastTop: Integer;
+
+  { the on-screen rect of N's row (its cell in AColumn, with columns) }
+  function RowRect(N: PTyTreeNode; out AR: TRect): Boolean;
+  begin
+    if AColumn <> NoColumn then
+      Result := GetCellRect(N, AColumn, AR)
+    else
+      Result := DisplayRect(N, False, AR);
+  end;
+
+begin
+  CR := ContentRect;
+  if ANode = nil then
+  begin
+    { Under the last row: the last on-screen node is where the run starts -- when it has no
+      hint of its own, the strip and the hint-less rows above it are one place. }
+    last := nil;
+    if ContentHeight > 0 then last := GetNodeAtOffset(ContentHeight - 1, lastTop);
+    if (last <> nil) and RowRect(last, r) then
+    begin
+      if NodeHint(last, AColumn) <> '' then
+        Exit(Rect(CR.Left, Max(CR.Top, r.Bottom), CR.Right, CR.Bottom));
+      ANode := last;
+    end
+    else
+      Exit(Rect(CR.Left, CR.Top, CR.Right, CR.Bottom));   { no row on screen: all of it }
+  end;
+  if not RowRect(ANode, Result) then Exit(Rect(CR.Left, CR.Top, CR.Right, CR.Bottom));
+  if AColumn = NoColumn then
+  begin
+    Result.Left := CR.Left;
+    Result.Right := CR.Right;
+  end;
+  { up through the on-screen rows that have no hint of their own }
+  n := GetPreviousVisibleNoInit(ANode);
+  while (n <> nil) and RowRect(n, r) and (NodeHint(n, AColumn) = '') do
+  begin
+    Result.Top := r.Top;
+    n := GetPreviousVisibleNoInit(n);
+  end;
+  { and down; past the last row, the strip below it }
+  n := GetNextVisibleNoInit(ANode);
+  while (n <> nil) and RowRect(n, r) and (NodeHint(n, AColumn) = '') do
+  begin
+    Result.Bottom := r.Bottom;
+    n := GetNextVisibleNoInit(n);
+  end;
+  if n = nil then Result.Bottom := CR.Bottom;
+  if Result.Top < CR.Top then Result.Top := CR.Top;
+  if Result.Bottom > CR.Bottom then Result.Bottom := CR.Bottom;
+end;
+
 procedure TTyCustomTreeView.CMHintShow(var Message: TLMessage);
 var
   info: PHintInfo;
@@ -3048,28 +3111,43 @@ var
   part: TTyTreeHitPart;
   col: Integer;
   h: string;
-  r: TRect;
+  r, CR: TRect;
 begin
   info := PHintInfo(Message.LParam);
   if (info <> nil) and NodeHintsInUse then
   begin
-    node := GetNodeAtPoint(info^.CursorPos.X, info^.CursorPos.Y, part, col);
-    if node <> nil then
-    begin
-      h := NodeHint(node, col);
-      if h <> '' then info^.HintStr := h;
-      { Leaving this rect asks again, so the next node -- or the next cell, where the
-        handler answers per column -- shows its own. The row's whole width otherwise. }
-      if (col <> NoColumn) and GetCellRect(node, col, r) then
-        info^.CursorRect := r
-      else if DisplayRect(node, False, r) then
-        info^.CursorRect := r;
-    end
+    CR := ContentRect;
+    if info^.CursorPos.Y < CR.Top then
+      { The header band (and the padding over it): no node, one place, the tree's own hint. }
+      info^.CursorRect := Rect(CR.Left, 0, CR.Right, CR.Top)
     else
-      { Off the nodes: the tree's own hint, asked again as soon as the pointer moves -- onto
-        a node, perhaps. }
-      info^.CursorRect := Rect(info^.CursorPos.X, info^.CursorPos.Y,
-        info^.CursorPos.X + 1, info^.CursorPos.Y + 1);
+    begin
+      node := GetNodeAtPoint(info^.CursorPos.X, info^.CursorPos.Y, part, col);
+      h := '';
+      if node <> nil then h := NodeHint(node, col);
+      if h <> '' then
+      begin
+        info^.HintStr := h;
+        { Leaving this rect asks again, so the next node -- or the next cell, where the
+          handler answers per column -- shows its own. The row's whole width otherwise. }
+        if (col <> NoColumn) and GetCellRect(node, col, r) then
+          info^.CursorRect := r
+        else if DisplayRect(node, False, r) then
+          info^.CursorRect := r;
+      end
+      else
+      begin
+        { The tree's own hint: over a run of rows with none of their own, or the strip under
+          the rows, one rect -- it does not follow the pointer and is not popped up again on
+          each row. A pointer outside it (the padding) gets its own pixel. }
+        r := OwnHintRect(node, col);
+        if PtInRect(r, info^.CursorPos) then
+          info^.CursorRect := r
+        else
+          info^.CursorRect := Rect(info^.CursorPos.X, info^.CursorPos.Y,
+            info^.CursorPos.X + 1, info^.CursorPos.Y + 1);
+      end;
+    end;
   end;
   inherited;   { OnShowHint has the last word }
 end;
@@ -8726,15 +8804,19 @@ begin
   {$IF LCL_FULLVERSION < 4000000}
   { #416: LCL 4 asks for the hint again by itself when the pointer leaves the rect CMHintShow
     named; before 4.0 only on reaching another CONTROL, so the first node's hint would stay up
-    over every other node. Start the hint over when the pointer reaches another node or cell. }
+    over every other node. Start the hint over when the pointer reaches another node or cell
+    -- one with a hint of its own, or leaving one: between rows that show the tree's own hint
+    it stays as it is, as CMHintShow's rect does in LCL 4. }
   if ShowHint and (Application <> nil) and NodeHintsInUse then
   begin
     node := GetNodeAtPoint(X, Y, part, hCol);
     if (node <> FHintNode) or (hCol <> FHintColumn) then
     begin
+      allowed := (node <> nil) and (NodeHint(node, hCol) <> '');
+      if allowed or FHintNodeOwn then Application.ActivateHint(Mouse.CursorPos);
       FHintNode := node;
       FHintColumn := hCol;
-      Application.ActivateHint(Mouse.CursorPos);
+      FHintNodeOwn := allowed;
     end;
   end;
   {$ENDIF}
