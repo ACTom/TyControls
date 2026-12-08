@@ -17,7 +17,8 @@ uses
   Classes, SysUtils, Types, Math, TypInfo, Controls, Forms, Graphics, ActnList,
   fpcunit, testregistry, BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Button, tyControls.ImageCollection,
-  tyControls.GlyphButtons, tyControls.ToolBar;
+  tyControls.GlyphButtons, tyControls.ToolBar,
+  test.toolbar.dropdownpopover;   // TPopHeadless / TDropTool: a popover up for a button, headless
 
 type
   { A linked action's Checked drives Down. }
@@ -70,6 +71,7 @@ type
     procedure TestOneButtonsStyleOverrideSetsTheOpacity;
     procedure TestIndeterminateFadesAnImageToo;
     procedure TestIndeterminateLeavesTheBackgroundAndTheMarkedFill;
+    procedure TestIndeterminateLeavesThePressedArrowZone;
   end;
 
 implementation
@@ -526,6 +528,52 @@ begin
   finally
     img.Free;
   end;
+end;
+
+{ Review of #449: the pressed arrow zone of a tbsDropDown whose popover is up is background, and
+  it was filled inside the faded pass. Red when it is faded: its :active blue then comes out half
+  way to the white face. The popover is put up the real way (ShowFor, by the button's own drop
+  decision), headless: TPopHeadless shows no window. }
+procedure TToolBtnStates449Test.TestIndeterminateLeavesThePressedArrowZone;
+var
+  b: TDropTool;
+  pop: TPopHeadless;
+  img: TBGRABitmap;
+  bmp: TBitmap;
+  p: TBGRAPixel;
+begin
+  FCtl.LoadThemeCss(CStatesTheme + ' TyButton:active { background: #3060C0; }');
+  b := TDropTool.Create(FForm);
+  b.Parent := FForm;
+  b.Controller := FCtl;
+  b.Font.PixelsPerInch := 96;
+  b.Style := tbsDropDown;
+  b.Caption := 'A';
+  b.SetBounds(4, 40, 60, 24);
+  pop := TPopHeadless.Create(FForm);
+  pop.Content := nil;
+  pop.AnimationsEnabled := False;
+  b.DropdownPopover := pop;
+  b.DropDownForTest;
+  AssertTrue('setup: the popover is up for the button', pop.Showing and (pop.ShownFor = b));
+  b.Indeterminate := True;
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(b.Width, b.Height);
+    b.PaintTo(bmp.Canvas);
+    img := TBGRABitmap.Create(bmp);
+    try
+      p := img.GetPixel(b.Width - 2, 2);
+      AssertTrue(Format('the arrow zone keeps its full :active blue (%d,%d,%d)',
+        [p.red, p.green, p.blue]), (p.red = $30) and (p.green = $60) and (p.blue = $C0));
+    finally
+      img.Free;
+    end;
+  finally
+    bmp.Free;
+  end;
+  pop.Hide;
 end;
 
 initialization

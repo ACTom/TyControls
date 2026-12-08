@@ -180,6 +180,10 @@ type
     { #449. The content as DrawContent draws it, with no indeterminate fade. }
     procedure DrawContentParts(APainter: TTyPainter; const AContentRect: TRect;
       const AStyle: TTyStyleSet);
+    { #296 / #449 review. The pressed background of a tbsDropDown's arrow zone while its popover
+      is up -- background, so DrawContent lays it before the content and outside the fade. }
+    procedure PaintPressedArrowZone(APainter: TTyPainter; const AContentRect: TRect;
+      const AStyle: TTyStyleSet);
     procedure SetGrouped(AValue: Boolean);
     procedure SetAllowAllUp(AValue: Boolean);
     procedure SetWrap(AValue: Boolean);
@@ -2080,8 +2084,10 @@ var
   frac: Single;
 begin
   disabled := tysDisabled in CurrentStates;
-  { #449. Marked lies under the content; disabled is all a disabled button is. }
+  { #449. Marked lies under the content; disabled is all a disabled button is. The pressed arrow
+    zone (#296) is background too, laid here, before the content and outside the fade below. }
   if FMarked and not disabled then PaintMarked(APainter, AStyle);
+  PaintPressedArrowZone(APainter, AContentRect, AStyle);
   if not FIndeterminate or disabled then
   begin
     DrawContentParts(APainter, AContentRect, AStyle);
@@ -2101,13 +2107,51 @@ begin
   end;
 end;
 
+procedure TTyCustomToolButton.PaintPressedArrowZone(APainter: TTyPainter;
+  const AContentRect: TRect; const AStyle: TTyStyleSet);
+var
+  bw, w, padR: Integer;
+  part, mainRect, zone: TRect;
+  pressed: TTyStyleSet;
+  corners: TTyCorners;
+begin
+  { #296. While the popover it dropped is up, a split button's ARROW ZONE is drawn pressed --
+    the half that dropped it -- in the style the button has when pressed, from the divider to
+    the frame's inner edge. The main area stays as it is. The geometry is DrawContentParts':
+    SplitParts over the box RenderTo painted, the arrow part inside the border. }
+  if (FStyle <> tbsDropDown) or not PopoverDropped or (tysDisabled in CurrentStates) then Exit;
+  padR := TyButtonPaddingPx(AStyle, APainter.PPI).Right;   // #331: the inset RenderTo took
+  w := AContentRect.Right + padR;
+  if not SplitParts(w, APainter.PPI, AContentRect.Left, padR, part, mainRect) then Exit;
+  bw := 0;
+  if TyBorderVisible(AStyle) then bw := APainter.Scale(AStyle.BorderWidth);
+  zone := Rect(part.Left, bw, part.Right, ClientHeight - bw);
+  if zone.Left < bw then zone.Left := bw;
+  if zone.Right > w - bw then zone.Right := w - bw;
+  pressed := StyleInState(CurrentStates + [tysActive] - [tysNormal]);
+  corners := TyEffectiveCorners(AStyle);
+  { The arrow part, from its inner edge to the frame's inner edge; its corners at the divider
+    are square. }
+  if IsRightToLeft then
+  begin
+    corners.TR := 0;
+    corners.BR := 0;
+  end
+  else
+  begin
+    corners.TL := 0;
+    corners.BL := 0;
+  end;
+  if tpBackground in pressed.Present then
+    APainter.FillBackground(zone, pressed.Background, corners);
+end;
+
 procedure TTyCustomToolButton.DrawContentParts(APainter: TTyPainter; const AContentRect: TRect;
   const AStyle: TTyStyleSet);
 var
   divX, bw, w, padR: Integer;
   mainRect, arrowRect, part, chevRect: TRect;
   pressed: TTyStyleSet;
-  corners: TTyCorners;
   arrowInk: TTyColor;
 begin
   if not (FStyle in [tbsDropDown, tbsButtonDrop]) then
@@ -2154,23 +2198,9 @@ begin
     the frame's inner edge. The main area stays as it is. }
   if (FStyle = tbsDropDown) and PopoverDropped and not (tysDisabled in CurrentStates) then
   begin
+    { Its BACKGROUND is PaintPressedArrowZone's, laid by DrawContent before the content (an
+      Indeterminate button fades its content only); here only its ink. }
     pressed := StyleInState(CurrentStates + [tysActive] - [tysNormal]);
-    corners := TyEffectiveCorners(AStyle);
-    { The arrow part, from its inner edge to the frame's inner edge; its corners at the
-      divider are square. }
-    if IsRightToLeft then
-    begin
-      corners.TR := 0;
-      corners.BR := 0;
-    end
-    else
-    begin
-      corners.TL := 0;
-      corners.BL := 0;
-    end;
-    if tpBackground in pressed.Present then
-      APainter.FillBackground(Rect(chevRect.Left, bw, chevRect.Right, ClientHeight - bw),
-        pressed.Background, corners);
     arrowInk := pressed.TextColor;
   end
   else

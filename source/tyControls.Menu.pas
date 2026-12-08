@@ -1016,7 +1016,7 @@ var
   avail, origAvail, bestAvail, cap, disp: string;
   ch: Char;
   pos: Integer;
-  todo, order, failed: array of Integer;
+  todo, order, failed, bestFailed: array of Integer;
   work, best: TStringArray;
   found: Boolean;
 begin
@@ -1097,6 +1097,7 @@ begin
       bestCount := Length(order) - fails;
       for k := 0 to High(order) do best[order[k]] := work[order[k]];
       bestAvail := avail;
+      bestFailed := Copy(failed, 0, fails);
     end;
     if fails = 0 then Break;
     { The ones that found nothing go first next time, the rest after them in their order. }
@@ -1117,10 +1118,14 @@ begin
   end;
   for k := 0 to High(todo) do
     Result[todo[k]] := best[todo[k]];
-  { A CJK caption that found no key of its own takes one from the end of the pool, as "(&X)". }
-  for k := 0 to High(todo) do
+  { A CJK caption that found no key of its own takes one from the end of the pool, as "(&X)" --
+    in VCL's order. Its to-do list is built with InsertObject(0) and walked from the back, so the
+    captions the best pass left without a key stand in it in the REVERSE of the order that pass
+    tried them, and VCL hands out the pool's end from the front of that list: the last one tried
+    (on a first pass, the lowest in the menu) gets Z. }
+  for k := High(bestFailed) downto 0 do
   begin
-    i := todo[k];
+    i := bestFailed[k];
     if bestAvail = '' then Break;
     ch := TyParseMnemonic(Result[i], disp, pos);
     if (ch = #0) and TyCaptionIsFarEast(Result[i]) then

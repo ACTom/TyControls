@@ -706,13 +706,16 @@ begin
   AssertEquals('&'#$C3#$89'tat|&Etat', Run(['&'#$C3#$89'tat', 'Etat']));
 end;
 
-{ Red when a CJK caption gets nothing, or its key inline, or not from the end of the pool. }
+{ Red when a CJK caption gets nothing, or its key inline, or not from the end of the pool in
+  VCL's order. VCL builds its to-do list with InsertObject(0) and keeps the captions that found
+  nothing in that list's order, then hands out the pool's end to them from the front of it: the
+  LOWEST such caption gets Z, the one above it Y. }
 procedure TMenuAutoHotkeys451Test.TestCjkCaptionsTakeTheirKeyAtTheEnd;
 const
   File_ = #$E6#$96#$87#$E4#$BB#$B6;   // 文件
   Edit_ = #$E7#$BC#$96#$E8#$BE#$91;   // 编辑
 begin
-  AssertEquals(File_ + '(&Z)|' + Edit_ + '(&Y)|&Open', Run([File_, Edit_, 'Open']));
+  AssertEquals(File_ + '(&Y)|' + Edit_ + '(&Z)|&Open', Run([File_, Edit_, 'Open']));
   AssertEquals('before the dots', File_ + '(&Z)...', Run([File_ + '...']));
   AssertEquals('a duplicate "(&F)" goes whole', File_ + '(&F)|' + Edit_ + '(&Z)',
     Run([File_ + '(&F)', Edit_ + '(&F)']));

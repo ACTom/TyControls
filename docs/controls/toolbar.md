@@ -391,23 +391,6 @@ function TyToolWrapToBreakBefore(const AWrapAfter: array of Boolean): TBooleanDy
 > `GetButtonDrawDetail` 都不看它们，照抄等于把这个缺陷搬过来。所以 4.0 之前本库没有它们；4.0 先把绘制做出来（按 VCL 的意思，
 > 见 [第 3.2.2 节](#322-自有-published-属性)），然后才 published。
 
-#### 3.2.8 关联动作时的按下状态
-
-工具按钮关联了 `TAction` 时，动作的 `Checked` 就是按钮的 `Down`，和 LCL、VCL 的 `TToolButtonActionLink` 一样：
-
-- 关联的那一刻按钮取动作的 `Checked`；之后动作的 `Checked` 变了，按钮跟着按下、弹起。推过来的状态不会再执行一次动作。
-- 除了 `tbsSeparator` / `tbsDivider` 两种占位样式，**每种样式**都跟。`tbsButton` 关联一个 `AutoCheck` 的动作，点一下动作自己翻转 `Checked`，按钮跟着按下；再点一下一起弹起。
-- `tbsCheck` 点击时自己先翻转 `Down`，然后动作执行；`AutoCheck` 的动作随后也翻转，两边一致。
-- **成组的单选按钮也跟。** 三个 `Grouped` 的 `tbsCheck`（左对齐 / 居中 / 右对齐）各关联一个 `GroupIndex` 相同的动作：代码里把其中一个动作设成 `Checked`，对应的按钮按下，组里原来按下的那个弹起。
-- 动作要把一个不允许全部弹起（`AllowAllUp` 都没开）的组里唯一按下的按钮放开时，组不答应，和代码里写 `Down := False` 一样；两边不一致之后，按钮不再跟这个动作，直到两边又一致。
-
-> **和 `TTySpeedButton` 不同：** 速度按钮只在 `GroupIndex <> 0` 且 `AllowAllUp` 时才跟动作的 `Checked`（照 LCL 的
-> `TSpeedButtonActionLink`）——不在组里的速度按钮按下后会自己弹起，在不允许全部弹起的组里又弹不起来。工具按钮的 `Down`
-> 在每种样式上都能停住，所以照 LCL / VCL 的 `TToolButtonActionLink`，不加这个条件；不然上面那种「三个对齐按钮 + 三个成组动作」
-> 的常见用法就跟不上代码里设的 `Checked`。工具按钮没有 `GroupIndex`，动作的 `GroupIndex` 不传给它（`Grouped` 是它的分组方式）。
-
-`TTyToolBarEx` 用的是同一种按钮，上面这些（还有 `Marked` / `Indeterminate`）它都有。
-
 #### 3.2.6 色条：`ShowColorBar` / `ColorBarColor`
 
 字体颜色、高亮这类按钮,习惯在图标下面用一条色条显示「点一下会应用什么颜色」。`ShowColorBar = True` 就画这条色条:
@@ -461,6 +444,26 @@ BtnTextColor.Style := tbsDropDown;
 BtnTextColor.DropdownPopover := PopColors;
 // 卡片里选了颜色:PopColors.Hide; 再应用
 ```
+
+#### 3.2.8 关联动作时的按下状态
+
+工具按钮关联了 `TAction` 时，动作的 `Checked` 就是按钮的 `Down`，和 LCL、VCL 的 `TToolButtonActionLink` 一样：
+
+> **BREAKING（4.0）：** 以前工具按钮不看动作的 `Checked`；现在关联了动作的按钮一关联就取动作的 `Checked` 作 `Down`，
+> 之后动作的 `Checked` 一变，按钮就跟着变，代码里写过的 `Down` 也会被盖掉。已有窗体里关联了动作的工具按钮，按下状态可能和以前不一样。
+
+- 关联的那一刻按钮取动作的 `Checked`；之后动作的 `Checked` 变了，按钮跟着按下、弹起。推过来的状态不会再执行一次动作。
+- 除了 `tbsSeparator` / `tbsDivider` 两种占位样式，**每种样式**都跟。`tbsButton` 关联一个 `AutoCheck` 的动作，点一下动作自己翻转 `Checked`，按钮跟着按下；再点一下一起弹起。
+- `tbsCheck` 点击时自己先翻转 `Down`，然后动作执行；`AutoCheck` 的动作随后也翻转，两边一致。
+- **成组的单选按钮也跟。** 三个 `Grouped` 的 `tbsCheck`（左对齐 / 居中 / 右对齐）各关联一个 `GroupIndex` 相同的动作：代码里把其中一个动作设成 `Checked`，对应的按钮按下，组里原来按下的那个弹起。
+- 动作要把一个不允许全部弹起（`AllowAllUp` 都没开）的组里唯一按下的按钮放开时，组不答应，和代码里写 `Down := False` 一样；两边不一致之后，按钮不再跟这个动作，直到两边又一致。
+
+> **和 `TTySpeedButton` 不同：** 速度按钮只在 `GroupIndex <> 0` 且 `AllowAllUp` 时才跟动作的 `Checked`（照 LCL 的
+> `TSpeedButtonActionLink`）——不在组里的速度按钮按下后会自己弹起，在不允许全部弹起的组里又弹不起来。工具按钮的 `Down`
+> 在每种样式上都能停住，所以照 LCL / VCL 的 `TToolButtonActionLink`，不加这个条件；不然上面那种「三个对齐按钮 + 三个成组动作」
+> 的常见用法就跟不上代码里设的 `Checked`。工具按钮没有 `GroupIndex`，动作的 `GroupIndex` 不传给它（`Grouped` 是它的分组方式）。
+
+`TTyToolBarEx` 用的是同一种按钮，上面这些（还有 `Marked` / `Indeterminate`）它都有。
 
 ### 3.3 继承的通用成员
 
