@@ -145,7 +145,7 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | [TTyToolBarEx](toolbarex.md) | 带溢出 `»` 折叠的工具条（非换行时尾部按钮收进弹出浮层） |
 | [TTyControlBar](controlbar.md) | 可停靠工具带宿主（子控件排成水平 band/行,带左侧抓手） |
 | [TTyCoolBar](coolbar.md) | Rebar：抓手拖拽移动band间的缝（改邻带宽度）、拖过邻带可换序、拖到行下另起一行（继承 TTyCustomControlBar） |
-| [TTyHeaderControl](headercontrol.md) | 独立列头条（分节:标题/宽度/对齐/排序,点击排序 + 拖边界调宽） |
+| [TTyHeaderControl](headercontrol.md) | 独立列头条（分节:标题/宽度/对齐/排序/图标/复选框,点击排序 + 拖边界调宽 + 拖动排序,可自绘） |
 | [TTyListGroupPanel](listgrouppanel.md) | Outlook 式分组可展开列表（手风琴,`AddGroup`/`AddItem`） |
 | [TTyPreviewBox](previewbox.md) | 可复用预览控件（图片走 TTyImage / 文本走只读 TTyMemo / 占位 / 交出位图·文本自定义） |
 | [TTyImageView](imageview.md) | 图片查看器：平移/缩放（平滑动画）+ 非破坏性 BGRA 滤镜（灰度/模糊/锐化/反相/着色） |

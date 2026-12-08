@@ -39,7 +39,7 @@ uses
   tyControls.CheckComboBox, tyControls.ColorBox, tyControls.OfficeComboBox, tyControls.Grid,
   tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
   tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
-  tyControls.EditButton,
+  tyControls.EditButton, tyControls.HeaderControl,
   test.customclasses;
 
 type
@@ -686,7 +686,9 @@ initialization
     { #311: ImageName / ImageIndex, on the classes that declare the pair (collection items
       among them). }
     TTyCustomImage, TTyColumn, TTyComboExItem, TTyListItem, TTyCustomTabSheet,
-    TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem]);
+    TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem,
+    { the header control's section, a collection item since 4.0 }
+    TTyHeaderSection]);
   {$POP}
   RegisterTest(TDesignEditorsTest);
 

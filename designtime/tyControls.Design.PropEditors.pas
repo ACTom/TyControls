@@ -26,6 +26,7 @@ uses
   ImgList, GraphPropEdits, tyControls.ImageDraw, tyControls.Image, tyControls.ComboBoxEx,
   tyControls.EditButton,
   tyControls.ListView, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
+  tyControls.HeaderControl,
   tyControls.Design.ImageEditKit,
   { The SynEdit-backed tycss editor for StyleOverride (design-time only). }
   tyControls.Design.Css.Editor;
@@ -960,6 +961,7 @@ begin
   RegisterPropertyEditor(TypeInfo(string), TTyToolWindowCommand, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'SelectedName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyHeaderSection, 'ImageName', TTyImageNamePropertyEditor);
   { The tool button's ImageIndex is a plain Integer and moves to the glyph-button base in 4.0;
     TImageIndex is registered there as well, so whichever type it ends up with gets this
     editor and not LCL's, whose lookup would take the PARENT's list for a button with its own. }
@@ -975,6 +977,8 @@ begin
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomTabSheet, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'SelectedIndex', TTyImageIndexPropertyEditor);
+  { The header control's sections, edited in the stock collection editor of its Sections. }
+  RegisterPropertyEditor(TypeInfo(Integer), TTyHeaderSection, 'ImageIndex', TTyImageIndexPropertyEditor);
   { A list-group panel's items. Not its groups: tyControls.ListView declares a TTyListGroup of
     its own, so the name is ambiguous here and to the registration guard in tests/. }
   RegisterPropertyEditor(TypeInfo(Integer), TTyListGroupItem, 'ImageIndex', TTyImageIndexPropertyEditor);

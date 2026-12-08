@@ -119,6 +119,7 @@ uses
   test.listselection,
   test.vleprops,
   test.headerautosize,
+  test.headercontrol.vcl,
   test.listviewprops,
   test.gridprops,
   test.miscprops,
