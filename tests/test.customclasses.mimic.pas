@@ -7288,6 +7288,7 @@ type
     property AutoSizeWidth;
     property Align;
     property Anchors;
+    property AutoHotkeys;
   end;
 
   TGenMenuButton = class(TTyCustomMenuButton)
@@ -11279,6 +11280,8 @@ type
     property ShowColorBar;
     property ColorBarColor;
     property DropdownPopover;
+    property Marked;
+    property Indeterminate;
   end;
 
   TGenToolGroupPanel = class(TTyCustomToolGroupPanel)

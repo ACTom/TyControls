@@ -166,6 +166,12 @@ begin
     '  --info:             var(--accent);          /* "info" is the brand colour, not a seed of its own */' + LineEnding +
     '  --on-info:          var(--on-accent);' + LineEnding +
     '' + LineEnding +
+    '  /* 工具按钮的两种状态(TTyToolButton,#449,VCL 的 Marked / Indeterminate)。Marked 是程序给按钮' + LineEnding +
+    '     加的醒目底色,铺在边框以内、图标和文字之下;Indeterminate 是「半选」(选中的字有的加粗有的' + LineEnding +
+    '     没有),图标、文字和箭头按这个不透明度画在按钮自己的底上。只引用已有的令牌。 */' + LineEnding +
+    '  --toolbar-marked-background:     var(--selection);' + LineEnding +
+    '  --toolbar-indeterminate-opacity: var(--disabled-opacity);' + LineEnding +
+    '' + LineEnding +
     '  /* 工具窗口(IDE 侧栏/底栏)。底色只引用皮肤已经定义好的 surface / chrome 令牌,' + LineEnding +
     '     绝不在这里自己写 darken(--surface, ...) —— 那会绕过白底皮肤自定义的 chrome 值。 */' + LineEnding +
     '  --toolwindow-bg:                  var(--surface);' + LineEnding +

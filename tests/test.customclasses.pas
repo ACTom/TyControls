@@ -72,13 +72,14 @@ const
     + 'fresh-streams.txt';
 
   { The classes not split, each with its reason. }
-  CNotSplit: array[0..17] of string = (
+  CNotSplit: array[0..18] of string = (
     'TTyForm',              // designer base classes, the TForm role (plan Q5)
     'TTyDialog',            // same
     'TTyFrame',             // designer base class, the TFrame role
     'TTyPopupMenu',         // LCL does not split TPopupMenu (menus.pp:465)
     'TTyImagesMenu',        // same family
     'TTyMenuEx',            // same family
+    'TTyMenuItem',          // #451: LCL does not split TMenuItem either (an item, not a control)
     'TTySelectPathDialog',  // LCL does not split TCommonDialog descendants (dialogs.pp:87-515)
     'TTyColorDialog',
     'TTyFontDialog',

@@ -24,7 +24,7 @@ unit test.designeditors;
 interface
 
 uses
-  Classes, SysUtils, StrUtils, TypInfo, fpcunit, testregistry,
+  Classes, SysUtils, StrUtils, TypInfo, fpcunit, testregistry, Menus,
   test.designregistry,
   { The classes the registrations name. Resolved by NAME through the class registry (the
     initialization block below), the same trick test.version.pas uses. }
@@ -606,7 +606,12 @@ end;
 { #334 review: the edit button's ImageName / ImageIndex had no editor -- only the glyph buttons'
   were registered -- so the inspector showed a bare edit box where every other control lists the
   list's names and pictures. Every palette class that publishes the pair has to be covered by a
-  registration on itself or an ancestor (the IDE matches by InheritsFrom). }
+  registration on itself or an ancestor (the IDE matches by InheritsFrom).
+  #451: a menu item (TTyMenuItem) is LCL's TMenuItem with two more properties; its ImageIndex is
+  TMenuItem's, picked from the menu's Images by the editor LCL registers for every ImageIndex
+  (graphpropedits: TImageIndexPropertyEditor on TPersistent), which knows menu items. The
+  library's editor speaks the Images + ImageName model of its own controls, so it is not
+  asked for there. }
 procedure TDesignEditorsTest.TestEveryImageNameAndIndexHasItsEditor;
 var
   regs, pop, gaps: TStringList;
@@ -642,6 +647,7 @@ begin
     begin
       cls := TClass(pop.Objects[i]);
       if cls = nil then Continue;
+      if cls.InheritsFrom(TMenuItem) then Continue;   // LCL's editor (see above)
       Check('ImageName', 'TTyImageNamePropertyEditor');
       Check('ImageIndex', 'TTyImageIndexPropertyEditor');
     end;
