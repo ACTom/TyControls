@@ -292,6 +292,18 @@ function TyFsBreadcrumb(const APath: string): TStringArray;
   resolved name has no extension. An empty ATyped returns ''. }
 function TyFsResolveSaveName(const ADir, ATyped, ADefaultExt: string): string;
 
+{ #445. Whether a rename of AOldPath to ANewPath would leave everything else in place: True
+  when nothing is at ANewPath, or when what is there is AOldPath itself -- a rename that only
+  changes the case of the name, on a file system that does not tell case apart. The shell
+  views ask this before they rename: the POSIX rename on Linux and macOS replaces an existing
+  file or empty folder of the new name without a word, where Windows refuses. }
+function TyFsRenameIsFree(const AOldPath, ANewPath: string): Boolean;
+
+{ #445. A leaf name a rename in place can use: not blank and with no path delimiter in it
+  (that would move the entry elsewhere). Says nothing about characters the file system
+  refuses; the rename itself fails on those. }
+function TyFsIsLeafName(const AName: string): Boolean;
+
 { #445. The file attributes AFileType names, as the faXxx bits of a search record's Attr
   (ftNormal has none). }
 function TyFsFileTypeAttr(const AFileType: TTyFsFileType): LongInt;
@@ -684,6 +696,18 @@ begin
   for a := Low(TTyFsFileAttr) to High(TTyFsFileAttr) do
     if a in AFileType then
       Result := Result or cAttr[a];
+end;
+
+function TyFsRenameIsFree(const AOldPath, ANewPath: string): Boolean;
+begin
+  if SameFileName(ChompPathDelim(AOldPath), ChompPathDelim(ANewPath)) then
+    Exit(True);   { the same entry under another case: nothing else is touched }
+  Result := not (FileExistsUTF8(ANewPath) or DirectoryExistsUTF8(ANewPath));
+end;
+
+function TyFsIsLeafName(const AName: string): Boolean;
+begin
+  Result := (Trim(AName) <> '') and (Pos('/', AName) = 0) and (Pos('\', AName) = 0);
 end;
 
 function TyFsFileTypeKeeps(const AEntry: TTyFsEntry; const AFileType: TTyFsFileType): Boolean;

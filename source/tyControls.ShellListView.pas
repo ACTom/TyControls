@@ -183,6 +183,9 @@ type
     { #447: with AutoContextMenus, a right-click on an entry shows Explorer's menu for the
       selection (the application's OnContextPopup is asked first and may take it). }
     procedure DoContextPopup(MousePos: TPoint; var Handled: Boolean); override;
+    { #447: whether the Explorer menu of entry AIndex offers Rename -- only when the list can
+      rename it in place (ReadOnly False). }
+    function ContextMenuCanRename(AIndex: Integer): Boolean; virtual;
     { The shell's ordering and activation, as overrides of the base virtuals. }
     function  CompareItems(AItemA, AItemB: Integer): Integer; override;
     procedure DoItemActivate(AIndex: Integer); override;
@@ -195,6 +198,10 @@ type
     { The F2-rename seam: OwnerData's base default writes nowhere, so override it to
       rename on disk. Abandons on a blank / unchanged / path-bearing name. }
     procedure CommitEdit(AIndex: Integer; const AText: string); override;
+    { The rename itself, once the name is checked and free: RenameFileUTF8. Virtual so a
+      descendant can rename another way (through the shell, with undo) -- and a test can see
+      whether it was reached. }
+    function RenameOnDisk(const AOldPath, ANewPath: string): Boolean; virtual;
     procedure Loaded; override;
     { #108: the value the constructor sets, so the designer can store the other ones. }
     property SortColumn default 0;
@@ -315,7 +322,8 @@ type
       gathered for a tenth of a second, so a copy of many files is one re-read.
 
       Off by default, as VCL's: it keeps a thread per list and the folder's handle open, and
-      a form that never asked for either should not get them. Never in the designer.
+      a form that never asked for either should not get them. Never in the designer. On
+      Windows, while it watches, no folder above Directory can be renamed or moved.
       Windows and Linux say which entries changed; macOS only that the folder did -- the
       list reads it again either way. }
     property AutoRefresh: Boolean read FAutoRefresh write SetAutoRefresh default False;
@@ -1088,6 +1096,11 @@ begin
   UpdateView;
 end;
 
+function TTyCustomShellListView.ContextMenuCanRename(AIndex: Integer): Boolean;
+begin
+  Result := not ReadOnly and (AIndex >= 0) and (AIndex <= High(FEntries));
+end;
+
 procedure TTyCustomShellListView.DoContextPopup(MousePos: TPoint; var Handled: Boolean);
 var
   idx, i, n: Integer;
@@ -1122,7 +1135,11 @@ begin
     end;
   SetLength(paths, n);
   if n = 0 then Exit;
-  if not TyShellContextMenuPopup(Handle, paths, pt, ['rename'], verb) then Exit;
+  if ContextMenuCanRename(idx) then
+  begin
+    if not TyShellContextMenuPopup(Handle, paths, pt, ['rename'], verb) then Exit;
+  end
+  else if not TyShellContextMenuPopup(Handle, paths, pt, [], verb) then Exit;
   Handled := True;
   if SameText(verb, 'rename') then
     BeginEdit(idx)
@@ -1153,6 +1170,11 @@ end;
   F2 rename -> RenameFileUTF8
   --------------------------------------------------------------------------- }
 
+function TTyCustomShellListView.RenameOnDisk(const AOldPath, ANewPath: string): Boolean;
+begin
+  Result := RenameFileUTF8(AOldPath, ANewPath);
+end;
+
 procedure TTyCustomShellListView.CommitEdit(AIndex: Integer; const AText: string);
 var
   newPath, s: string;
@@ -1172,7 +1194,10 @@ begin
     by failing, in which case we simply do not refresh. }
   if (Pos('/', s) > 0) or (Pos('\', s) > 0) then Exit;
   newPath := AppendPathDelim(FDirectory) + s;
-  if not RenameFileUTF8(FEntries[AIndex].FullPath, newPath) then Exit;
+  { A name already taken is refused here, on every platform: Windows refuses it anyway, but
+    the POSIX rename of Linux and macOS replaces an existing file or empty folder silently. }
+  if not TyFsRenameIsFree(FEntries[AIndex].FullPath, newPath) then Exit;
+  if not RenameOnDisk(FEntries[AIndex].FullPath, newPath) then Exit;
     { UpdateView, not Refresh. This said Refresh, and when Refresh stopped being the
       re-read and went back to meaning "repaint" it silently became one: the file was
       renamed on disk and the row kept showing the old name until something else

@@ -49,7 +49,8 @@ function TyShellContextMenuAvailable: Boolean;
 { #447. Shows the Explorer context menu of APaths -- all in one folder -- at AScreenPos for
   the window AOwner (a HWND), and carries out the command picked. False when it could not be
   shown (not Windows, no paths, paths in different folders, the shell said no); True when it
-  was shown, whether or not a command was picked. The submenus the shell fills as they open
+  was shown, whether or not a command was picked. The menu offers Rename only when 'rename' is
+  one of AOwnVerbs -- the caller says so only when it can rename the item. The submenus the shell fills as they open
   (Send to, Open with) are filled: the menu is shown from a window of its own that passes
   their messages on. APicked gets the verb of the command run
   ('' when none was, or it has no verb). A command whose verb is one of AOwnVerbs ('rename',
@@ -59,8 +60,13 @@ function TyShellContextMenuPopup(AOwner: THandle; const APaths: array of string;
 
 { #447. The verbs of the Explorer context menu of APaths ('open', 'delete', 'properties',
   ...), in menu order, without showing it -- for a program that wants to know what is there,
-  and for tests. Empty where there is no such menu. AOwner as above (0 is allowed). }
-function TyShellContextMenuVerbs(AOwner: THandle; const APaths: array of string): TStringArray;
+  and for tests. Empty where there is no such menu. AOwner as above (0 is allowed);
+  ACanRename puts Rename in, as the popup does for a control that can rename. }
+function TyShellContextMenuVerbs(AOwner: THandle; const APaths: array of string;
+  ACanRename: Boolean = False): TStringArray;
+
+{ #447. The flags the menu is asked for: Rename among them only when ACanRename. }
+function TyShellContextMenuFlags(ACanRename: Boolean): Cardinal;
 
 { #447. Runs the verb AVerb of APaths' context menu without showing it. False when the menu
   has no such verb or the shell refused. }
@@ -431,7 +437,14 @@ begin
   Result := True;
 end;
 
-function TyShellContextMenuVerbs(AOwner: THandle; const APaths: array of string): TStringArray;
+function TyShellContextMenuFlags(ACanRename: Boolean): Cardinal;
+begin
+  Result := TyCMF_NORMAL;
+  if ACanRename then Result := Result or TyCMF_CANRENAME;
+end;
+
+function TyShellContextMenuVerbs(AOwner: THandle; const APaths: array of string;
+  ACanRename: Boolean): TStringArray;
 var
   menu: ITyContextMenu;
   pidls: array of Pointer;
@@ -446,7 +459,8 @@ begin
     if menu = nil then Exit;
     h := CreatePopupMenu;
     try
-      if not Succeeded(menu.QueryContextMenu(h, 0, TyCmdFirst, TyCmdLast, TyCMF_NORMAL or TyCMF_CANRENAME)) then Exit;
+      if not Succeeded(menu.QueryContextMenu(h, 0, TyCmdFirst, TyCmdLast,
+           TyShellContextMenuFlags(ACanRename))) then Exit;
       n := 0;
       for i := 0 to GetMenuItemCount(h) - 1 do
       begin
@@ -494,7 +508,8 @@ begin
     if menu = nil then Exit;
     h := CreatePopupMenu;
     try
-      if not Succeeded(menu.QueryContextMenu(h, 0, TyCmdFirst, TyCmdLast, TyCMF_NORMAL or TyCMF_CANRENAME)) then Exit;
+      if not Succeeded(menu.QueryContextMenu(h, 0, TyCmdFirst, TyCmdLast,
+           TyShellContextMenuFlags(SameText(AVerb, 'rename')))) then Exit;
       for i := 0 to GetMenuItemCount(h) - 1 do
       begin
         id := Integer(GetMenuItemID(h, i));
@@ -581,6 +596,7 @@ var
   h: HMENU;
   cmd: LongInt;
   host, owner: HWND;
+  canRename: Boolean;
 begin
   Result := False;
   APicked := '';
@@ -588,10 +604,13 @@ begin
   menu := ContextMenuOf(AOwner, APaths, pidls, count);
   try
     if menu = nil then Exit;
+    canRename := False;
+    for i := 0 to High(AOwnVerbs) do
+      if SameText(AOwnVerbs[i], 'rename') then canRename := True;
     h := CreatePopupMenu;
     try
       if not Succeeded(menu.QueryContextMenu(h, 0, TyCmdFirst, TyCmdLast,
-           TyCMF_NORMAL or TyCMF_EXPLORE or TyCMF_CANRENAME)) then Exit;
+           TyShellContextMenuFlags(canRename) or TyCMF_EXPLORE)) then Exit;
       Result := True;
       host := CreateMenuHost(AOwner);
       owner := AOwner;
@@ -768,7 +787,13 @@ begin
   Result := False;
 end;
 
-function TyShellContextMenuVerbs(AOwner: THandle; const APaths: array of string): TStringArray;
+function TyShellContextMenuFlags(ACanRename: Boolean): Cardinal;
+begin
+  Result := 0;
+end;
+
+function TyShellContextMenuVerbs(AOwner: THandle; const APaths: array of string;
+  ACanRename: Boolean): TStringArray;
 begin
   Result := nil;
 end;

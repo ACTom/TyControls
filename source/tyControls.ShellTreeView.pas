@@ -292,6 +292,9 @@ type
     { The armed slow click elapsed: rename the node it was armed on, if it is still the
       focused one. The timer's handler; protected so a test can stand in for the clock. }
     procedure SlowClickElapsed(Sender: TObject);
+    { The rename itself, once the name is checked and free: RenameFileUTF8. Virtual so a
+      descendant can rename another way -- and a test can see whether it was reached. }
+    function RenameOnDisk(const AOldPath, ANewPath: string): Boolean; virtual;
     { #448. Folders changed on disk (AutoRefresh): AChanges as the notifier gave them. The
       folders they are in that the tree shows are read again (UpdateView keeps expansion and
       selection), and the scroll position is put back. Virtual: a descendant can do less, or
@@ -300,6 +303,9 @@ type
     { #447: with AutoContextMenus, a right-click on a node shows Explorer's menu for it (the
       application's OnContextPopup is asked first and may take it). }
     procedure DoContextPopup(MousePos: TPoint; var Handled: Boolean); override;
+    { #447: whether the Explorer menu of ANode offers Rename -- only when the tree can rename
+      it in place: editable (toEditable), and not a drive, a place or the scoped Root. }
+    function ContextMenuCanRename(ANode: PTyTreeNode): Boolean; virtual;
     { #445: the application's handlers, under the names the tree publishes them by. The
       tree's own slots carry the shell's (ShellEditing / ShellNewText), which call these. }
     property OnEditing: TTyTreeEditingEvent read FAppEditing write FAppEditing;
@@ -474,7 +480,8 @@ type
       disk: a thread on every drive would cost far more than it shows.
 
       Off by default, as VCL's: it keeps a thread and a folder handle open. Never in the
-      designer. A file is watched for only when ObjectTypes lists files. }
+      designer. A file is watched for only when ObjectTypes lists files. On Windows, while it
+      watches, no folder above the watched one can be renamed or moved. }
     property AutoRefresh: Boolean read FAutoRefresh write SetAutoRefresh default False;
     { #448. The watcher AutoRefresh uses; nil while it is off. Owned by the tree. }
     property ChangeNotifier: TTyShellChangeNotifier read FNotifier;
@@ -1167,21 +1174,30 @@ begin
   oldPath := NodePath(Node);
   if oldPath = '' then Exit;
   newName := Trim(NewText);
+  { A leaf name or nothing: a delimiter would move it elsewhere, and an unchanged one has
+    nothing to do (case-sensitive, so a rename that only changes case goes through). Dropped
+    before OnRenaming is asked, as documented -- and checked again after a handler rewrote it. }
+  if not TyFsIsLeafName(newName) or (newName = ExtractFileName(oldPath)) then Exit;
   allow := True;
   if Assigned(FOnRenaming) then FOnRenaming(Self, oldPath, newName, allow);
   if not allow then Exit;
-  { A leaf name or nothing: a delimiter would move it elsewhere, and an unchanged one has
-    nothing to do (case-sensitive, so a rename that only changes case goes through). }
-  if (newName = '') or (Pos('/', newName) > 0) or (Pos('\', newName) > 0) then Exit;
-  if newName = ExtractFileName(oldPath) then Exit;
+  if not TyFsIsLeafName(newName) or (newName = ExtractFileName(oldPath)) then Exit;
   newPath := AppendPathDelim(ExtractFileDir(oldPath)) + newName;
-  if not RenameFileUTF8(oldPath, newPath) then Exit;
+  { A name already taken is refused on every platform: the POSIX rename of Linux and macOS
+    would replace an existing file or empty folder silently. }
+  if not TyFsRenameIsFree(oldPath, newPath) then Exit;
+  if not RenameOnDisk(oldPath, newPath) then Exit;
   RemapPaths(oldPath, newPath);
   { A linked list standing in the renamed folder's parent shows the new name now. }
   if (FShellListView <> nil) and SameFileName(ChompPathDelim(FShellListView.Directory),
        ChompPathDelim(ExtractFileDir(oldPath))) then
     FShellListView.UpdateView;
   if Assigned(FAppNewText) then FAppNewText(Sender, Node, Column, newName);
+end;
+
+function TTyCustomShellTreeView.RenameOnDisk(const AOldPath, ANewPath: string): Boolean;
+begin
+  Result := RenameFileUTF8(AOldPath, ANewPath);
 end;
 
 procedure TTyCustomShellTreeView.RemapPaths(const AOld, ANew: string);
@@ -1998,6 +2014,12 @@ begin
   SyncWatch;   { the selection may have moved off a folder that is gone }
 end;
 
+function TTyCustomShellTreeView.ContextMenuCanRename(ANode: PTyTreeNode): Boolean;
+begin
+  Result := (toEditable in Options) and (ANode <> nil) and (ANode^.Parent <> RootNode)
+    and (NodePath(ANode) <> '');
+end;
+
 procedure TTyCustomShellTreeView.DoContextPopup(MousePos: TPoint; var Handled: Boolean);
 var
   node: PTyTreeNode;
@@ -2021,7 +2043,11 @@ begin
   target := NodePath(node);
   if target = '' then Exit;
   if node <> FocusedNode then FocusedNode := node;
-  if not TyShellContextMenuPopup(Handle, [target], pt, ['rename'], verb) then Exit;
+  if ContextMenuCanRename(node) then
+  begin
+    if not TyShellContextMenuPopup(Handle, [target], pt, ['rename'], verb) then Exit;
+  end
+  else if not TyShellContextMenuPopup(Handle, [target], pt, [], verb) then Exit;
   Handled := True;
   if SameText(verb, 'rename') then
     EditNode(node, Header.MainColumn)

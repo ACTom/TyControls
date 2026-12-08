@@ -20,7 +20,12 @@ uses
 
 type
   TVclShellListAccess = class(TTyShellListView)
+  protected
+    function RenameOnDisk(const AOldPath, ANewPath: string): Boolean; override;
   public
+    RenameCalls: Integer;
+    procedure XCommit(AIndex: Integer; const AText: string);
+    function XCanRename(AIndex: Integer): Boolean;
     function XText(AIndex, AColumn: Integer): string;
     function XImage(AIndex: Integer): Integer;
     function XOrderAt(ADisplayPos: Integer): Integer;
@@ -28,7 +33,11 @@ type
   end;
 
   TVclShellTreeAccess = class(TTyShellTreeView)
+  protected
+    function RenameOnDisk(const AOldPath, ANewPath: string): Boolean; override;
   public
+    RenameCalls: Integer;
+    function XCanRename(ANode: PTyTreeNode): Boolean;
     function XNodePath(ANode: PTyTreeNode): string;
     function XEditor: TTyEdit;
     procedure XMouseDown(X, Y: Integer; AShift: TShiftState = []);
@@ -105,6 +114,7 @@ type
     FVeto: Boolean;
     FRewrite: string;
     FAppEditing: Integer;
+    FAsked: Integer;
     procedure Renaming(Sender: TObject; const APath: string; var ANewName: string;
       var AAllow: Boolean);
     procedure AppNewText(Sender: TTyCustomTreeView; Node: PTyTreeNode; Column: Integer;
@@ -127,6 +137,33 @@ type
     procedure TestAFirstClickDoesNotArmARename;
     procedure TestADoubleClickOpensAndDoesNotRename;
     procedure TestTheApplicationsOnEditingStillDecides;
+    procedure TestATakenNameIsNotRenamedOver;
+    procedure TestACaseOnlyRenameGoesThrough;
+    procedure TestOnRenamingIsNotAskedAboutANameThatCannotBe;
+    procedure TestTheExplorerMenuOffersRenameOnlyWhereTheTreeCan;
+  end;
+
+  { The list's F2 rename refuses a taken name too (#445 review). }
+  TVclShellListRenameTest = class(TVclShellDiskTest)
+  private
+    FList: TVclShellListAccess;
+    function RowOf(const AName: string): Integer;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestATakenNameIsNotRenamedOver;
+    procedure TestAFreeNameIsRenamed;
+    procedure TestTheExplorerMenuOffersRenameOnlyWhenTheListCan;
+  end;
+
+  { #447: the Explorer menu, built and read, never shown and never run. }
+  TVclShellContextMenuTest = class(TVclShellDiskTest)
+  published
+    procedure TestRenameIsInTheFlagsOnlyWhenAsked;
+    {$IFDEF MSWINDOWS}
+    procedure TestTheMenuOfAFileListsItsVerbs;
+    {$ENDIF}
   end;
 
   { #446 -- the system's pictures. Windows only: the other platforms have no backend here
@@ -179,6 +216,33 @@ end;
 function TVclShellListAccess.XOrderAt(ADisplayPos: Integer): Integer;
 begin
   Result := DisplayToItem(ADisplayPos);
+end;
+
+function TVclShellListAccess.RenameOnDisk(const AOldPath, ANewPath: string): Boolean;
+begin
+  Inc(RenameCalls);
+  Result := inherited RenameOnDisk(AOldPath, ANewPath);
+end;
+
+procedure TVclShellListAccess.XCommit(AIndex: Integer; const AText: string);
+begin
+  CommitEdit(AIndex, AText);
+end;
+
+function TVclShellListAccess.XCanRename(AIndex: Integer): Boolean;
+begin
+  Result := ContextMenuCanRename(AIndex);
+end;
+
+function TVclShellTreeAccess.RenameOnDisk(const AOldPath, ANewPath: string): Boolean;
+begin
+  Inc(RenameCalls);
+  Result := inherited RenameOnDisk(AOldPath, ANewPath);
+end;
+
+function TVclShellTreeAccess.XCanRename(ANode: PTyTreeNode): Boolean;
+begin
+  Result := ContextMenuCanRename(ANode);
 end;
 
 function TVclShellListAccess.XImage(AIndex: Integer): Integer;
@@ -546,6 +610,7 @@ end;
 procedure TVclShellTreeRenameTest.Renaming(Sender: TObject; const APath: string;
   var ANewName: string; var AAllow: Boolean);
 begin
+  Inc(FAsked);
   if FVeto then AAllow := False;
   if FRewrite <> '' then ANewName := FRewrite;
 end;
@@ -941,6 +1006,154 @@ begin
 end;
 {$ENDIF}
 
+procedure TVclShellTreeRenameTest.TestATakenNameIsNotRenamedOver;
+var
+  node: PTyTreeNode;
+begin
+  ForceDirectoriesUTF8(AppendPathDelim(FRoot) + 'gamma');
+  node := ChildNamed(FTree.GetFirst, 'beta');
+  FTree.RenameCalls := 0;
+  Rename(node, 'gamma');
+  AssertEquals('the rename is not even tried', 0, FTree.RenameCalls);
+  AssertTrue('beta stays', DirectoryExistsUTF8(AppendPathDelim(FRoot) + 'beta'));
+  AssertTrue('gamma stays', DirectoryExistsUTF8(AppendPathDelim(FRoot) + 'gamma'));
+  AssertEquals('nothing heard', '', FNewTexts);
+end;
+
+procedure TVclShellTreeRenameTest.TestACaseOnlyRenameGoesThrough;
+var
+  node: PTyTreeNode;
+  sr: TSearchRec;
+  found: string;
+begin
+  node := ChildNamed(FTree.GetFirst, 'beta');
+  FTree.RenameCalls := 0;
+  Rename(node, 'Beta');
+  AssertEquals('tried', 1, FTree.RenameCalls);
+  found := '';
+  if FindFirstUTF8(AppendPathDelim(FRoot) + '*', faAnyFile, sr) = 0 then
+    try
+      repeat
+        if SameText(sr.Name, 'beta') then found := sr.Name;
+      until FindNextUTF8(sr) <> 0;
+    finally
+      FindCloseUTF8(sr);
+    end;
+  AssertEquals('the new case is on disk', 'Beta', found);
+end;
+
+procedure TVclShellTreeRenameTest.TestOnRenamingIsNotAskedAboutANameThatCannotBe;
+var
+  node: PTyTreeNode;
+begin
+  node := ChildNamed(FTree.GetFirst, 'beta');
+  FAsked := 0;
+  Rename(node, '   ');
+  Rename(node, 'a' + PathDelim + 'b');
+  Rename(node, 'x/y');
+  Rename(node, 'beta');
+  AssertEquals('blank, delimited and unchanged names are dropped first', 0, FAsked);
+  Rename(node, 'delta');
+  AssertEquals('a good one is asked about', 1, FAsked);
+end;
+
+procedure TVclShellTreeRenameTest.TestTheExplorerMenuOffersRenameOnlyWhereTheTreeCan;
+var
+  node: PTyTreeNode;
+begin
+  node := ChildNamed(FTree.GetFirst, 'beta');
+  AssertTrue('editable, a folder: yes', FTree.XCanRename(node));
+  AssertFalse('the scoped root: no', FTree.XCanRename(FTree.GetFirst));
+  FTree.Options := FTree.Options - [toEditable];
+  AssertFalse('not editable: no', FTree.XCanRename(node));
+end;
+
+{ TVclShellListRenameTest }
+
+procedure TVclShellListRenameTest.SetUp;
+begin
+  inherited SetUp;
+  WriteFile('a.txt');
+  WriteFile('b.txt');
+  FList := TVclShellListAccess.Create(nil);
+  FList.LoadDirectory(FRoot);
+end;
+
+procedure TVclShellListRenameTest.TearDown;
+begin
+  FreeAndNil(FList);
+  inherited TearDown;
+end;
+
+function TVclShellListRenameTest.RowOf(const AName: string): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(FList.Entries) do
+    if FList.Entries[i].Name = AName then Exit(i);
+  Result := -1;
+end;
+
+procedure TVclShellListRenameTest.TestATakenNameIsNotRenamedOver;
+begin
+  FList.XCommit(RowOf('a.txt'), 'b.txt');
+  AssertEquals('the rename is not even tried', 0, FList.RenameCalls);
+  AssertTrue('a.txt stays', FileExistsUTF8(AppendPathDelim(FRoot) + 'a.txt'));
+  AssertTrue('b.txt stays', FileExistsUTF8(AppendPathDelim(FRoot) + 'b.txt'));
+end;
+
+procedure TVclShellListRenameTest.TestAFreeNameIsRenamed;
+begin
+  FList.XCommit(RowOf('a.txt'), 'c.txt');
+  AssertEquals('tried', 1, FList.RenameCalls);
+  AssertTrue('c.txt is there', FileExistsUTF8(AppendPathDelim(FRoot) + 'c.txt'));
+end;
+
+procedure TVclShellListRenameTest.TestTheExplorerMenuOffersRenameOnlyWhenTheListCan;
+begin
+  AssertFalse('read-only by default: no', FList.XCanRename(RowOf('a.txt')));
+  FList.ReadOnly := False;
+  AssertTrue('editable: yes', FList.XCanRename(RowOf('a.txt')));
+  AssertFalse('no entry: no', FList.XCanRename(-1));
+end;
+
+{ TVclShellContextMenuTest }
+
+procedure TVclShellContextMenuTest.TestRenameIsInTheFlagsOnlyWhenAsked;
+begin
+  {$IFDEF MSWINDOWS}
+  AssertTrue('asked: CMF_CANRENAME', (TyShellContextMenuFlags(True) and $10) <> 0);
+  {$ENDIF}
+  AssertEquals('not asked: no CMF_CANRENAME', 0, TyShellContextMenuFlags(False) and $10);
+end;
+
+{$IFDEF MSWINDOWS}
+function HasVerb(const AVerbs: TStringArray; const AVerb: string): Boolean;
+var
+  i: Integer;
+begin
+  for i := 0 to High(AVerbs) do
+    if SameText(AVerbs[i], AVerb) then Exit(True);
+  Result := False;
+end;
+
+procedure TVclShellContextMenuTest.TestTheMenuOfAFileListsItsVerbs;
+var
+  verbs: TStringArray;
+begin
+  WriteFile('menu.txt');
+  verbs := TyShellContextMenuVerbs(0, [AppendPathDelim(FRoot) + 'menu.txt']);
+  AssertTrue('the shell built a menu', Length(verbs) > 0);
+  AssertTrue('with Properties', HasVerb(verbs, 'properties'));
+  AssertFalse('no Rename unless asked', HasVerb(verbs, 'rename'));
+  verbs := TyShellContextMenuVerbs(0, [AppendPathDelim(FRoot) + 'menu.txt'], True);
+  AssertTrue('Rename when asked', HasVerb(verbs, 'rename'));
+  verbs := TyShellContextMenuVerbs(0, [AppendPathDelim(FRoot) + 'menu.txt',
+    GetEnvironmentVariable('WINDIR') + '\notepad.exe']);
+  AssertEquals('entries of two folders: no menu', 0, Length(verbs));
+end;
+{$ENDIF}
+
 { ---------------------------------------------------------------------------
   Drives
   --------------------------------------------------------------------------- }
@@ -1055,4 +1268,6 @@ initialization
   RegisterTest(TVclShellTreeRenameTest);
   RegisterTest(TVclShellDriveTest);
   RegisterTest(TVclShellSystemIconTest);
+  RegisterTest(TVclShellListRenameTest);
+  RegisterTest(TVclShellContextMenuTest);
 end.
