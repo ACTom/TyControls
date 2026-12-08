@@ -73,6 +73,13 @@ type
     function LinkHasFocus: Boolean; virtual;
   public
     constructor Create(AOwner: TComponent); override;
+    { #426: only a tab stop takes the focus -- by Tab, by the arrows, by a click or from code.
+      LCL's arrow keys walk every control CanFocus admits (TApplication.DoArrowKey ->
+      SelectNext with CheckTabStop off; GetTabOrderList filters by CanFocus), so with only
+      TabStop off a windowed link was one arrow press away, and Enter then opened it. VCL's
+      TLinkLabel does not take the focus from a click either while TabStop is off; the click
+      itself opens the link as always. The scroll bar does the same (#56). }
+    function CanFocus: Boolean; override;
     { #426: the box round the link's text, client px at APPI -- where the underline runs across
       and the text's line box down. The focus ring is drawn round it. }
     function LinkTextRect(APPI: Integer): TRect;
@@ -418,6 +425,11 @@ begin
       FRefitting := False;
     end;
   end;
+end;
+
+function TTyCustomLinkLabel.CanFocus: Boolean;
+begin
+  Result := TabStop and inherited CanFocus;
 end;
 
 function TTyCustomLinkLabel.LinkHasFocus: Boolean;

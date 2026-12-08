@@ -124,7 +124,10 @@ Link.OnClick := @DoCustomNavigate;
 
 ## 7. 注意事项
 
-- **键盘焦点(#426):** 基类改成了 `TTyCustomControl`,有窗口句柄;`TabStop` 默认关。窗口化控件在同一父控件里总是叠在图形控件上面，并多占一个窗口句柄。一个标题里有多个链接时改用 `TTyHtmlLabel`,它的每个链接都能用 Tab / 方向键走到。
+- **键盘焦点(#426):** 基类改成了 `TTyCustomControl`,有窗口句柄;`TabStop` 默认关。一个标题里有多个链接时改用 `TTyHtmlLabel`,它的每个链接都能用 Tab / 方向键走到。
+- **`TabStop` 关着时绝不拿焦点:** `CanFocus` 只在 `TabStop` 开着时为真，所以 Tab、方向键(LCL 的方向键导航只看 `CanFocus`,不看 `TabStop`)、鼠标点击都不会把焦点给它，代码里对它 `SetFocus` 会像对禁用控件一样报错;点击照常打开链接(和 VCL 的 `TLinkLabel` 一样)。
+- **改成窗口化控件带来的变化(BREAKING):** ① 在同一父控件里它总是叠在图形控件上面，并多占一个窗口句柄;② 它自己画父控件的底色(主题背景),父控件在 `OnPaint` 里自己画的东西不再从链接底下透出来;③ 窗体在 IDE 里再保存时，每个 `TTyLinkLabel` 都会多一行 `TabOrder`。
+
 - **下划线绘制:** `TTyPainter.DrawText` 不带下划线参数,故先绘制文字,再用 `P.FillBackground` 在实测文字宽度下方补一条 1px accent 线(宽度夹紧到内容宽度,不会溢出)。
 - **颜色主题化:** 链接色不硬编码,始终从 `TyLinkLabelLink` 的 `color` 解析(悬停态再经 `TyLighten` 提亮),更换主题即换色;要单独改链接色只改这一条规则,不会波及别的控件。
 - **单元名:** 单元名是 `tyControls.LinkLabel`。

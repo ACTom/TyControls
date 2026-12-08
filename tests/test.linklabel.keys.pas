@@ -6,7 +6,8 @@ unit test.linklabel.keys;
   KeyUp, and Tab's CM_WANTSPECIALKEY through Dispatch, as the form sends it. }
 interface
 uses
-  Classes, SysUtils, Types, Controls, Forms, Graphics, LCLType, LMessages, fpcunit, testregistry,
+  Classes, SysUtils, Types, Controls, Forms, Graphics, StdCtrls, LCLType, LMessages, fpcunit,
+  testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.LinkLabel, tyControls.HtmlLabel;
 type
@@ -25,6 +26,9 @@ type
     procedure TestADisabledLinkIgnoresTheKeys;
     procedure TestTheTextRectIsTheUnderlinedStretch;
     procedure TestTheRingIsRoundTheTextNotTheControl;
+    { Review of #426: TabStop off, the arrow keys (LCL walks CanFocus, not TabStop) must not
+      land on it either; on, they and Tab do. }
+    procedure TestTabStopOffIsNeverFocused;
   end;
 
   THtmlLabelKeysTest = class(TTestCase)
@@ -43,9 +47,38 @@ type
     procedure TestComingInByTabStartsAtTheNearEnd;
     procedure TestAPressGivesTheLinkTheKeyboard;
     procedure TestTheRingIsRoundTheFocusedLink;
+    procedure TestTabStopOffIsNeverFocused;
+    { Review of #426: focused with no link under the keyboard -- no links at all, or the focus
+      came by a click on plain text -- the ring is round the whole label, inside it. }
+    procedure TestNoLinksShowsTheRingRoundTheLabel;
+    procedure TestNoFocusedLinkShowsTheRingRoundTheLabel;
   end;
 
 implementation
+
+type
+  TFormNav = class(TForm);
+
+{ What the arrow keys move to from AFrom (TApplication.DoArrowKey: SelectNext with
+  CheckTabStop off, CheckParent on), and what Tab moves to. }
+function ArrowNext(AForm: TForm; AFrom: TWinControl): TWinControl;
+begin
+  Result := TFormNav(AForm).FindNextControl(AFrom, True, False, True);
+end;
+
+function Who(C, b1, b2, L: TControl): string;
+begin
+  if C = nil then Result := 'nil'
+  else if C = b1 then Result := 'b1'
+  else if C = b2 then Result := 'b2'
+  else if C = L then Result := 'link'
+  else Result := C.ClassName;
+end;
+
+function TabNext(AForm: TForm; AFrom: TWinControl): TWinControl;
+begin
+  Result := TFormNav(AForm).FindNextControl(AFrom, True, True, False);
+end;
 
 const
   Markup = 'Read the <a href="terms">terms</a> and the <a href="privacy">privacy <b>notice</b></a>,'
@@ -319,6 +352,29 @@ begin
   end;
 end;
 
+procedure TLinkLabelKeysTest.TestTabStopOffIsNeverFocused;
+var
+  b1, b2: TEdit;
+  L: TTyLinkLabel;
+begin
+  b1 := TEdit.Create(FForm);
+  b1.Parent := FForm;
+  L := TTyLinkLabel.Create(FForm);
+  L.Parent := FForm;
+  L.Caption := 'Link';
+  L.AutoOpen := False;
+  b2 := TEdit.Create(FForm);
+  b2.Parent := FForm;
+  L.TabOrder := 1;   // between the two, whatever LCL made of a TabStop-off control
+  FForm.Show;   // FindNextControl walks visible controls only
+  AssertFalse('TabStop off: it cannot take the focus', L.CanFocus);
+  AssertTrue('an arrow from the control before it skips it: ' + Who(ArrowNext(FForm, b1), b1, b2, L), ArrowNext(FForm, b1) = b2);
+  L.TabStop := True;
+  AssertTrue('TabStop on: it can', L.CanFocus);
+  AssertTrue('the arrows reach it: ' + Who(ArrowNext(FForm, b1), b1, b2, L), ArrowNext(FForm, b1) = L);
+  AssertTrue('and Tab does', TabNext(FForm, b1) = L);
+end;
+
 { ---- THtmlLabelKeysTest ---- }
 
 procedure THtmlLabelKeysTest.SetUp;
@@ -510,6 +566,70 @@ begin
     a.Free;
     b.Free;
   end;
+end;
+
+procedure THtmlLabelKeysTest.TestTabStopOffIsNeverFocused;
+var
+  b1, b2: TEdit;
+  h: TTyHtmlLabel;
+begin
+  b1 := TEdit.Create(FForm);
+  b1.Parent := FForm;
+  h := TTyHtmlLabel.Create(FForm);
+  h.Parent := FForm;
+  h.Html := Markup;
+  b2 := TEdit.Create(FForm);
+  b2.Parent := FForm;
+  h.TabOrder := 1;
+  FForm.Show;   // FindNextControl walks visible controls only
+  AssertFalse('TabStop off: it cannot take the focus', h.CanFocus);
+  AssertTrue('an arrow from the control before it skips it', ArrowNext(FForm, b1) = b2);
+  h.TabStop := True;
+  AssertTrue('TabStop on: the arrows reach it', ArrowNext(FForm, b1) = h);
+end;
+
+function FocusDiff(h: THtmlProbe): TRect;
+var
+  a, b: TBGRABitmap;
+begin
+  h.FakeFocus := False;
+  a := Shot(h, 480, 60);
+  h.FakeFocus := True;
+  b := Shot(h, 480, 60);
+  try
+    Result := DiffBox(a, b);
+  finally
+    a.Free;
+    b.Free;
+  end;
+end;
+
+procedure THtmlLabelKeysTest.TestNoLinksShowsTheRingRoundTheLabel;
+var
+  h: THtmlProbe;
+  box: TRect;
+begin
+  h := NewHtml(FForm, nil);
+  h.Html := 'Plain text with <b>no</b> links at all';
+  box := FocusDiff(h);
+  AssertFalse('the focus shows', IsRectEmpty(box));
+  AssertTrue('round the whole label, inside it: ' + RectStr(box),
+    EqualRect(box, Rect(0, 0, 480, 60)));
+end;
+
+procedure THtmlLabelKeysTest.TestNoFocusedLinkShowsTheRingRoundTheLabel;
+var
+  h: THtmlProbe;
+  box: TRect;
+begin
+  h := NewHtml(FForm, nil);
+  h.FocusedLink := -1;   // focused by a click on plain text
+  box := FocusDiff(h);
+  AssertFalse('the focus shows', IsRectEmpty(box));
+  AssertTrue('round the whole label: ' + RectStr(box), EqualRect(box, Rect(0, 0, 480, 60)));
+  h.FocusedLink := 1;
+  box := FocusDiff(h);
+  AssertFalse('a focused link: round the link, not the label', EqualRect(box, Rect(0, 0, 480, 60)));
 end;
 
 initialization

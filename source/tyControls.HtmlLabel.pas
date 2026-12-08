@@ -118,6 +118,10 @@ type
     function LinkHasFocus: Boolean; virtual;
   public
     constructor Create(AOwner: TComponent); override;
+    { #426: only a tab stop takes the focus -- see TTyLinkLabel.CanFocus: the arrow keys reached
+      a label with TabStop off, put its first link under the keyboard, and Enter fired
+      OnLinkClick. A click on a link still fires it. }
+    function CanFocus: Boolean; override;
     { #426: how many links the markup has. }
     function LinkCount: Integer;
     { #426: the index of the link under client point (X, Y) -- what a click there opens --
@@ -503,6 +507,11 @@ begin
     prev := i;
   end;
   if FFocusLink > High(FLinkHref) then FFocusLink := -1;
+end;
+
+function TTyCustomHtmlLabel.CanFocus: Boolean;
+begin
+  Result := TabStop and inherited CanFocus;
 end;
 
 function TTyCustomHtmlLabel.LinkCount: Integer;
@@ -1027,10 +1036,12 @@ begin
     // Fill the (transparent-fill) label background + honor disabled opacity, and
     // composite the parent backdrop behind this windowed control.
     contentRect := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
-    { #426: with links, the :focus outline is the focused LINK's, drawn round it below; a label
-      without links that has the focus (TabStop on) keeps it round itself. }
+    { #426: the :focus outline is drawn below -- round the focused LINK, or round the whole
+      label when no link has the keyboard (no links, or the focus came by a click on plain
+      text). Not by DrawFrame: the rule's outline-offset is negative (the ring stands out from
+      the link), and round the control that put it outside the window, where nothing shows. }
     FrameS := S;
-    if Length(FLinkHref) > 0 then Exclude(FrameS.Present, tpOutline);
+    Exclude(FrameS.Present, tpOutline);
     DrawFrame(P, contentRect, FrameS);
 
     cl := P.Scale(S.Padding.Left);
@@ -1081,8 +1092,11 @@ begin
     { #426: the focus ring round the link the keyboard is on -- one ring per line it runs over
       (its fragments on that line, side by side), outline-offset from them (negative = out),
       kept inside the label so the window does not cut it off. }
-    if LinkHasFocus and (FFocusLink >= 0) then FocS := StyleInState(CurrentStates + [tysFocused]);
-    if LinkHasFocus and (FFocusLink >= 0) and (tpOutline in FocS.Present) and (FocS.OutlineWidth > 0) then
+    if LinkHasFocus then FocS := StyleInState(CurrentStates + [tysFocused]);
+    if LinkHasFocus and (FFocusLink < 0) and (tpOutline in FocS.Present) and (FocS.OutlineWidth > 0) then
+      { No link has the keyboard: the ring round the label, inside it. }
+      P.StrokeBorder(contentRect, TyEffectiveCorners(FocS), FocS.OutlineWidth, FocS.OutlineColor)
+    else if LinkHasFocus and (tpOutline in FocS.Present) and (FocS.OutlineWidth > 0) then
     begin
       off := P.Scale(FocS.OutlineOffset);
       ii := 0;
