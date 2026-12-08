@@ -47,9 +47,11 @@ type
     FNewBtn: TTyButton;    // "New Folder" action button; enabled only when a node is selected
     FOptions: TOpenOptions;
     FShowHidden: Boolean;
+    FFiles: TStringList;   { #442: the folders OK accepted, in tree order }
     { The folder Directory was last set to: the folders on the way to it are listed even when
       ShowHidden leaves hidden ones out (a preselected ~/.config/app has to be reachable). }
     FKeepPath: string;
+    procedure SetOptions(AValue: TOpenOptions);
     procedure BuildIcons;
     // Reveal APath in the tree (expand roots->leaf lazily) and return its node, or the
     // deepest reachable one; nil if no root is a prefix. Best-effort (visual feedback only).
@@ -115,8 +117,13 @@ type
     function  NodeText(Node: PTyTreeNode): string;
     property  Tree: TTyTreeView read FTree;
     property  Root: string read FRoot write FRoot;
-    { LCL's TOpenOptions as a folder picker reads them; see TySelectPathCheck. }
-    property  Options: TOpenOptions read FOptions write FOptions;
+    { LCL's TOpenOptions as a folder picker reads them; see TySelectPathCheck. #442:
+      ofAllowMultiSelect lets the tree select several folders (Ctrl / Shift + click). }
+    property  Options: TOpenOptions read FOptions write SetOptions;
+    { #442. The folders an OK accepted: the ones selected in the tree, in its order, when
+      ofAllowMultiSelect let the user select more than one; else the one Directory names.
+      Filled by OK, as LCL's TSelectDirectoryDialog.Files. }
+    function  Files: TStrings;
     { #336. Hidden folders are listed (True, as the picker always did), or left out. Set it
       before Directory: a folder's children are read when it is first opened. }
     property  ShowHidden: Boolean read FShowHidden write FShowHidden;
@@ -137,12 +144,23 @@ type
     FOptions: TOpenOptions;
     FShowHidden: Boolean;
     FOnHelpClicked: TNotifyEvent;
+    FFiles: TStringList;
     procedure FormHelpClick(Sender: TObject);
+    function GetFiles: TStrings;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { #442. The folders the last OK chose, as LCL's TSelectDirectoryDialog.Files: with
+      ofAllowMultiSelect every folder selected in the tree, in its order, else the one
+      Directory names. Links are resolved as in Directory. Read-only. When several are
+      selected, Directory is the one of them that has the focus. }
+    property Files: TStrings read GetFiles;
     { The form Execute shows -- roots, the pre-selected Directory, Options, Help under
       ofShowHelp, the three events forwarded -- without showing it. The caller frees it. }
     function BuildForm: TTySelectPathForm;
+    { What Execute does with a form closed by OK: Directory and Files from it, links
+      resolved unless ofNoResolveLinks. }
+    procedure TakeResult(AForm: TTySelectPathForm);
     function Execute: Boolean;
   published
     { The universal properties the base classes stopped publishing in 4.0 (LCL visibility);
@@ -266,6 +284,7 @@ begin
   Constraints.MinHeight := Px(320);
   FPaths := TStringList.Create;
   FCaptions := TStringList.Create;
+  FFiles := TStringList.Create;
   FShowHidden := True;
   BuildIcons;
   FTree := TTyTreeView.Create(Self);
@@ -318,6 +337,7 @@ end;
 
 destructor TTySelectPathForm.Destroy;
 begin
+  FFiles.Free;
   FCaptions.Free;
   FPaths.Free;    // FTree is owned by the form (Create(Self)) and freed with it
   inherited Destroy;
@@ -337,6 +357,8 @@ end;
 function TTySelectPathForm.AcceptSelection: Boolean;
 var
   raw, typed, dir: string;
+  node: PTyTreeNode;
+  i: Integer;
 begin
   Result := False;
   raw := '';
@@ -375,12 +397,39 @@ begin
         end;
     end;
   dir := SelectedPath;
-  if (dir <> '') and (TySelectPathCheck(dir, FOptions) = spcNotWritable) then
+  { #442: several folders selected in the tree -- with ofAllowMultiSelect -- are what OK
+    chooses, each held to the same check; else the one folder. }
+  FFiles.Clear;
+  if FTree.MultiSelect and (FTree.SelectionCount > 1) then
   begin
-    ReportProblem(Format(rsFdNotWritable, [dir]));
-    Exit;
-  end;
+    node := FTree.GetFirstSelected;
+    while node <> nil do
+    begin
+      if NodePath(node) <> '' then FFiles.Add(NodePath(node));
+      node := FTree.GetNextSelected(node);
+    end;
+  end
+  else if dir <> '' then
+    FFiles.Add(dir);
+  for i := 0 to FFiles.Count - 1 do
+    if TySelectPathCheck(FFiles[i], FOptions) = spcNotWritable then
+    begin
+      ReportProblem(Format(rsFdNotWritable, [FFiles[i]]));
+      FFiles.Clear;
+      Exit;
+    end;
   Result := True;
+end;
+
+procedure TTySelectPathForm.SetOptions(AValue: TOpenOptions);
+begin
+  FOptions := AValue;
+  FTree.MultiSelect := ofAllowMultiSelect in AValue;
+end;
+
+function TTySelectPathForm.Files: TStrings;
+begin
+  Result := FFiles;
 end;
 
 procedure TTySelectPathForm.ReportProblem(const AMsg: string);
@@ -804,6 +853,18 @@ constructor TTySelectPathDialog.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FShowHidden := True;
+  FFiles := TStringList.Create;
+end;
+
+destructor TTySelectPathDialog.Destroy;
+begin
+  FFiles.Free;
+  inherited Destroy;
+end;
+
+function TTySelectPathDialog.GetFiles: TStrings;
+begin
+  Result := FFiles;
 end;
 
 function TTySelectPathDialog.BuildForm: TTySelectPathForm;
@@ -831,21 +892,30 @@ end;
 function TTySelectPathDialog.Execute: Boolean;
 var
   d: TTySelectPathForm;
-  dir: string;
 begin
   d := BuildForm;
   try
     Result := (d.ShowModal = mrOK);
-    if Result then
-    begin
-      dir := d.Directory;                      // chosen directory (out)
-      { LCL's TOpenDialog.DoExecute: links resolved unless ofNoResolveLinks (Unix; Windows
-        returns the name as it is). }
-      if (dir <> '') and not (ofNoResolveLinks in FOptions) then
-        dir := GetPhysicalFilename(dir, pfeOriginal);
-      FDirectory := dir;
-    end;
+    if Result then TakeResult(d);
   finally d.Free; end;
+end;
+
+procedure TTySelectPathDialog.TakeResult(AForm: TTySelectPathForm);
+var
+  dir: string;
+  i: Integer;
+begin
+  dir := AForm.Directory;                      // chosen directory (out)
+  { LCL's TOpenDialog.DoExecute: links resolved unless ofNoResolveLinks (Unix; Windows
+    returns the name as it is). }
+  if (dir <> '') and not (ofNoResolveLinks in FOptions) then
+    dir := GetPhysicalFilename(dir, pfeOriginal);
+  FDirectory := dir;
+  { #442: every folder OK chose, the same way. }
+  FFiles.Assign(AForm.Files);
+  if not (ofNoResolveLinks in FOptions) then
+    for i := 0 to FFiles.Count - 1 do
+      if FFiles[i] <> '' then FFiles[i] := GetPhysicalFilename(FFiles[i], pfeOriginal);
 end;
 
 end.
