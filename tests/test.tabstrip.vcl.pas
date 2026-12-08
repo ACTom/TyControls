@@ -871,6 +871,16 @@ begin
   FSet.GetPreferredSize(pw, h1, True);
   Check(h1 > h0, Format('AutoSize asks for the wrapped band: %d, was %d', [h1, h0]));
   CheckEquals(FSet.Band, h1, 'all of it');
+  { not AutoSize itself, but asked by a parent that sizes to it: the answer it keeps must go
+    stale with the token too -- AdjustSize no longer does it for it }
+  FSet.AutoSize := False;
+  FSet.TabMaxWidth := -1;
+  pw := 0; h0 := 0;
+  FSet.GetPreferredSize(pw, h0, True);
+  FSet.TabMaxWidth := 100;
+  pw := 0; h1 := 0;
+  FSet.GetPreferredSize(pw, h1, True);
+  Check(h1 > h0, Format('a parent asking is told the wrapped band: %d, was %d', [h1, h0]));
 end;
 
 { TTabOwnerDrawTest }
