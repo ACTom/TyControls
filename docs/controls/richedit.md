@@ -4,7 +4,7 @@
 
 ## 1. 它是什么，不是什么
 
-`TTyRichEdit` 是一个自己绘制的富文本编辑器，也能只用来看。它读写 RTF 和纯文本，带格式的文字、段落、列表、表格、图片都能编辑，跟着主题和皮肤走。它不用任何平台自带的富文本控件，所以在 Windows、macOS、Linux(GTK2、GTK3、Qt5、Qt6)上画出来和用起来都一样。
+`TTyRichEdit` 是一个自己绘制的富文本编辑器，也能只用来看。它读写 RTF 和纯文本，带格式的文字、段落、列表、表格、图片都能编辑，跟着主题和皮肤走(默认是白纸黑字的"文档外观"，也可以随主题，见 §6.1;对每个富文本都一样，编辑器也是)。它不用任何平台自带的富文本控件，所以在 Windows、macOS、Linux(GTK2、GTK3、Qt5、Qt6)上画出来和用起来都一样。
 
 它不做的事：
 
@@ -117,7 +117,7 @@ RichEdit1.SaveToFile('说明.rtf');
 - **字符样式**通过 `ApplyCharacterFormat` 写：没选东西时，它决定接下来打的字是什么格式，不算一步撤销。在域的结果里、含嵌套表格的行里，格式动作是灰的；插入图片也一样。
 - **剪贴板动作**就是文字菜单的那几个(`CutToClipboard`、`CopyToClipboard`、`PasteFromClipboard`、`SelectAll`、`ClearSelection`)，能不能用的回答和编辑框自己的右键菜单一样。
 - **字体和字号**:`TTyRichEditFontName` 设 `FontName`,`TTyRichEditFontSize` 按整磅设 `Size`(字号框要给半磅，可以通过 `ApplyCharacterFormat` 写 `SizeHalfPt`)。增大、减小字号从选区的字号走到常用字号表(8、9、10、11、12、14 …… 72)的下一档。
-- **颜色**:`TTyRichEditTextColor`、`TTyRichEditHighlightColor` 套用自己的 `Color`(默认红色、黄色;`clDefault` 是主题的文字颜色,`clNone` 是不突出显示)。先触发 `OnChooseColor`：程序可以在这里问用户(用本库的 `TySelectColor`)、改颜色或者取消；选中的颜色记下来，下次接着用。
+- **颜色**:`TTyRichEditTextColor`、`TTyRichEditHighlightColor` 套用自己的 `Color`(默认红色、黄色;`clDefault` 是"自动"颜色：文档外观里是纸上的墨色(`--paper-ink`)，随主题外观里是主题的文字颜色，见 §6.1;`clNone` 是不突出显示)。先触发 `OnChooseColor`：程序可以在这里问用户(用本库的 `TySelectColor`)、改颜色或者取消；选中的颜色记下来，下次接着用。
 - **清除格式**把选区里字符的格式恢复成默认：字体、字号、样式、上下标和颜色；段落格式不动。
 - **行距**给选区碰到的段落设 `Spacing`(单倍、1.15、1.5、双倍)，`Multiple` 大于 0 时设成那个倍数(任意倍数，比如 1.08、3);和对齐一样，一种行距一个动作。**段落间距**设段前 `Before`、段后 `After`(磅，精确到缇，7.5 也行；默认 -1，表示那一边不动)，可以只设一边，也可以两边都设——Word 菜单里的 0、6、12 磅就是这样；段落正好是这些磅数时打勾。行高和 Word 的排法一致：单倍是字体自己的行高(西文字体是字高加上字体要求的行间空隙，空隙在文字上方；宋体、微软雅黑这类东亚字体是字高的 1.3 倍，多出的部分上下各一半),1.15、1.5、双倍是它的倍数，多出的高度在文字下方；小于 1 的倍数把整行按比例压低，上下一起少，字照原样画全、会压到上一行上(最小 0.1 倍)；“最小值”不足时补在文字上方；固定行距就是那个值，基线在行高的五分之四处。段前、段后间距在行的外面。每一行的高度取整到设备像素，所以长文本可能比 Word 里短百分之一左右。
 - **链接**:`TTyRichEditInsertLink` 通过 `OnGetLink` 询问地址和文字(没有处理程序就什么都不做：由程序去问用户)；插入点在链接里时改这个链接(`SetLink`)，否则新建一个(`InsertLink`)。`TTyRichEditRemoveLink` 就是 `RemoveLink`。见 §7。
@@ -234,8 +234,9 @@ end;
 | 画什么 | 文档外观 | 随主题外观 |
 |---|---|---|
 | 文字区和内边距的底 | 纸，铺满外框里面(含内边距) | 主题的背景；文件有页面颜色或设了 `PaperColor` 时铺它 |
-| "自动"颜色的字、表格的自动框线 | `--paper-ink`；落在深色的纸上时换成浅色 | 主题的文字颜色 |
-| 光标、拖列宽的竖线、输入法下划线 | "自动"颜色的字落在纸上的颜色(深色页面颜色上也看得见) | 光标和竖线同左；输入法下划线用主题的 |
+| "自动"颜色的字、表格的自动框线 | `--paper-ink`；控件自己的字体颜色(`Font.Color`，也就是 `DefAttributes.Color`；设在它自己或窗体以下的某个父控件上都算，`clDefault` 和 `clWindowText` 算没设)设了就用它。墨色和纸对比太弱时画成它的反色，所以深色的纸上字仍然看得清 | 主题的文字颜色(同样，设了字体颜色就用它) |
+| 光标、拖列宽的竖线 | "自动"颜色的字落在纸上的颜色(深色页面颜色上也看得见) | 同左 |
+| 输入法下划线 | 正在组的那些字自己的颜色 | 主题的 `TyRichEditComposition` |
 | 选区 | `--paper-selection` | 主题的选区 |
 | "自动"颜色的链接 | `--paper-link` | 主题的链接颜色 |
 | 图片手柄 | 纸色填充 | 主题的 |
@@ -243,7 +244,7 @@ end;
 | 属性 | 作用 |
 |---|---|
 | `ColorMode` | `rcmDefault`：这个控件自己不说，按主题层的 `--richedit-colors`，哪里都没写就是文档外观。`rcmDocument`：这个控件固定用文档外观。`rcmTheme`：固定随主题外观。 |
-| `PaperColor` | 文字下面的底色，只影响显示，**不写进文件**。`clDefault`(默认)是不设：文档外观用主题的 `--paper`，随主题外观用主题背景。两种外观都起作用。文件自己的页面颜色(`DocumentColor`)优先于它：页面颜色是文档的内容，总是显示；`PaperColor` 只染没有页面颜色的文档，可以用来护眼。 |
+| `PaperColor` | 文字下面的底色，只影响显示，**不写进文件**。`clDefault`(默认)和 `clNone` 都是不设；系统色按设的那一刻的 RGB 写成令牌，之后不再跟着系统变。不设时：文档外观用主题的 `--paper`，随主题外观用主题背景。两种外观都起作用。文件自己的页面颜色(`DocumentColor`)优先于它：页面颜色是文档的内容，总是显示；`PaperColor` 只染没有页面颜色的文档，可以用来护眼。 |
 
 两个属性都是控件自己 `StyleOverride` 里那个令牌的另一种写法(`ColorMode` 对应 `--richedit-colors`，`PaperColor` 对应 `--paper`)，所以窗体文件里存的只有 `StyleOverride` 一行；设成它正显示的值什么都不改。
 
@@ -264,6 +265,8 @@ end;
 | `--paper-ink` | `#000000` | "自动"颜色的字 |
 | `--paper-selection` | `alpha(var(--accent), 0.30)` | 选区底色 |
 | `--paper-link` | `#0563C1` | "自动"颜色的链接 |
+
+`--richedit-colors` 写了 `document` 和 `theme` 以外的词时，这个词被忽略，由上一层(主题、控制器)决定，都没写就是文档外观。`--paper` 完全透明(alpha 0)等于没设：控件自己的就用主题层的，主题层的就用白色。
 
 要用深色的纸(深色的 `--paper` 或 `PaperColor`)，同时把 `--paper-link` 也改成在深底上看得清的颜色：字、光标、框线会按对比自动换成浅色，链接色和选区不会。禁用时纸和字一起变淡，和外框一样。
 
@@ -311,7 +314,7 @@ end;
 
 对应的成员：`SetColumnWidth(Twips)`(选中的列，没选就是光标所在的列，右边的列跟着平移，和 Word 的"表格属性"一样)、`SetRowHeight(Twips, Exact)`(光标所在的行、选中的行；0 且不固定：跟内容一样高)、`AutoFitColumn`(选中的列，没选就是光标所在的列)、`DistributeColumns`(每行的格子一样宽)、`DistributeRows`(各行设成平均高度，"至少")、`FitTableToWindow`(表格和正文一样宽)；`CanResizeColumns`、`CanResizeRows` 说它们现在能不能执行。自己做标尺用 `CaretRowEdges` 和 `MoveCaretRowEdge`。
 
-**单元格格式。** 都作用在选中的格子上(选区两端在同一张表里)，否则作用在光标所在的格子上，各是一步撤销：`SetCellShading(Color)`(`clNone`：无底色)、`SetCellBorders(Preset, Border)`、`SetCellPadding(Left, Top, Right, Bottom)`(单位缇；-1 表示这一边不变)、`SetCellVAlign(rcvTop / rcvCenter / rcvBottom)`，以及整张表的 `SetTableAlign(Align)`(缩进不变)或 `SetTableAlign(Align, IndentTwips)`；`CanFormatCells` 说它们现在能不能执行。`GetTableProperties` 给出选区的行高和规则、光标所在列的列宽、表格的对齐和缩进、内边距、垂直对齐、底色和框线(`Lines`：外框的左、上、右、下四边和内部的横线、竖线,`rclLeft` … `rclInsideV`),`Uniform` 列出整个选区里一样的字段;`ApplyTableProperties` 把 `Changed` 列出的字段一起设好，一步撤销——"表格属性"窗体调的就是它。边框(`TyRichBorder(Style, WidthTwips, Color)`)由线型——`rbsNone`、`rbsSingle`、`rbsDouble`、`rbsDotted`、`rbsDashed`;文件里别的线型读成 `rbsOther`,按单实线画、原样写回——宽度(缇，Word 的 ½ 磅是 10)和颜色(`clDefault`：自动，取画在那里的文字颜色；表格内部有底色的格子上取和底色对比的颜色，表格外框保持主题色)组成。各预设设的线：
+**单元格格式。** 都作用在选中的格子上(选区两端在同一张表里)，否则作用在光标所在的格子上，各是一步撤销：`SetCellShading(Color)`(`clNone`：无底色)、`SetCellBorders(Preset, Border)`、`SetCellPadding(Left, Top, Right, Bottom)`(单位缇；-1 表示这一边不变)、`SetCellVAlign(rcvTop / rcvCenter / rcvBottom)`，以及整张表的 `SetTableAlign(Align)`(缩进不变)或 `SetTableAlign(Align, IndentTwips)`；`CanFormatCells` 说它们现在能不能执行。`GetTableProperties` 给出选区的行高和规则、光标所在列的列宽、表格的对齐和缩进、内边距、垂直对齐、底色和框线(`Lines`：外框的左、上、右、下四边和内部的横线、竖线,`rclLeft` … `rclInsideV`),`Uniform` 列出整个选区里一样的字段;`ApplyTableProperties` 把 `Changed` 列出的字段一起设好，一步撤销——"表格属性"窗体调的就是它。边框(`TyRichBorder(Style, WidthTwips, Color)`)由线型——`rbsNone`、`rbsSingle`、`rbsDouble`、`rbsDotted`、`rbsDashed`;文件里别的线型读成 `rbsOther`,按单实线画、原样写回——宽度(缇，Word 的 ½ 磅是 10)和颜色(`clDefault`：自动，取画在那里的文字颜色；表格内部有底色的格子上取和底色对比的颜色，表格外框和"自动"颜色的字同色：文档外观里是纸上的墨色，随主题外观里是主题的文字颜色)组成。各预设设的线：
 
 | 预设 | 设哪些线 |
 |---|---|
