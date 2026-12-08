@@ -319,7 +319,7 @@ LV.SmallImages := ImgList;                                        // 或 LV.Head
 | `OnCompare` | 自定义比较,收两个 item index |
 | `OnColumnClick` | 点击表头分区(松开时触发,拖动列不算;需要列的 `coAllowClick`) |
 | `OnColumnRightClick(Sender; AColumn; APoint)` | 在表头分区上按下又在同一分区松开右键时触发,`APoint` 是客户区坐标。右键表头不改选中(4.0,VCL 同名) |
-| `OnInfoTip(Sender; AIndex; var AInfoTip)` | 指针停在某一项上、要显示提示时触发,`AInfoTip` 进来是该项的 `Hint`(虚拟模式下是 `''`),改成别的就显示别的,置 `''` 就显示控件自己的 `Hint`。要开 `ShowHint`;指针移到另一项会重新问一次(4.0,VCL 同名) |
+| `OnInfoTip(Sender; AIndex; var AInfoTip)` | 指针停在某一项上、要显示提示时触发,`AInfoTip` 进来是该项的 `Hint`(虚拟模式下是 `''`),改成别的就显示别的,置 `''` 就显示控件自己的 `Hint`。要开 `ShowHint`;指针移到另一项会重新问一次,在项之间的空白里移动则不会。没有任何一项设了 `Hint`、也没挂 `OnInfoTip` 的列表,提示和别的控件一样:控件自己的 `Hint` 显示出来以后不跟着指针走(4.0,VCL 同名) |
 | `OnGetItemStateIndex` / `OnGetItemOverlayIndex` / `OnGetItemIndent` | 虚拟模式取状态图、叠加图、缩进,见 §6「数据」(4.0) |
 | `OnDrawItem` / `OnCustomDraw*` / `OnAdvancedCustomDraw*` | 自绘,见 §8(4.0) |
 | `OnSelectItem(Sender; AIndex: Integer; ASelected: Boolean)` | 某一项的选中状态**翻转**了:被选上 → `ASelected = True`,被放开 → `False`。**一次操作会为每一个翻转的项各触发一次** |
@@ -418,11 +418,13 @@ end;
 
 ### 整个项区域:`OnCustomDraw` / `OnAdvancedCustomDraw`
 
-`OnCustomDraw(Sender; ACanvas; ARect; var ADefaultDraw)` 在画任何一项之前调用,`ARect` 是项区域(表头以下、边框以内)。可以先画个背景(各项画在它上面);置 `ADefaultDraw := False` 则一项都不画。`OnAdvancedCustomDraw` 多一个阶段,`cdPostPaint` 在所有项画完之后调用。
+`OnCustomDraw(Sender; ACanvas; ARect; var ADefaultDraw)` 在画任何一项之前调用,`ARect` 是项区域(表头以下,到边框为止;边框最后画在上面)。可以先画个背景(各项画在它上面);置 `ADefaultDraw := False` 则一项都不画。`OnAdvancedCustomDraw` 多一个阶段,`cdPostPaint` 在所有项画完之后调用。
 
 ### 顺序与代价
 
-只要挂了上面任何一个事件(或开了报表视图的 `OwnerDraw`),这一帧的项就改成在控件自己那层画完、贴到画布上**之后**再画:先整个区域的 `cdPrePaint`,再每一项(和每一列)的 `cdPrePaint`,然后控件一次画完各项的默认内容,再 `OnDrawItem` 和每一项的 `cdPostPaint`,最后整个区域的 `cdPostPaint`。框选的橡皮筋始终画在最上面。项之间不重叠,所以按阶段一批批地做和逐项做出来的画面一样。没挂这些事件的列表,绘制和以前完全一样。
+只要挂了上面任何一个事件(或开了报表视图的 `OwnerDraw`),这一帧的项就改成在控件自己那层画完、贴到画布上**之后**再画:先整个区域的 `cdPrePaint`,再每一项(和每一列)的 `cdPrePaint`,然后控件一次画完各项的默认内容,再 `OnDrawItem` 和每一项的 `cdPostPaint`,最后整个区域的 `cdPostPaint`,再画框选的橡皮筋和外框(边框、焦点环、圆角),和不挂事件时一样盖在各项上面。项之间不重叠,所以按阶段一批批地做和逐项做出来的画面一样。处理器什么都不改时,画面和不挂事件**逐像素相同**(各视图、两种阅读方向、各种缩放);没挂这些事件的列表,绘制和以前完全一样。
+
+在 Windows 上,后面这几层从画布上已有的内容开始画(读回画布),所以项的文字画在它真正的底色上,ClearType 和不挂事件时一样,画到位图上也是;其它平台上这几层从空白开始,和库里别的图层一样。
 
 后代不要占用这些事件(它们属于应用),改覆写 protected 的 `DrawItem`、`CustomDraw`、`CustomDrawItem`、`CustomDrawSubItem`,并覆写 `IsCustomDrawn` 说明参加哪些阶段(和 VCL / LCL 同名)。
 
