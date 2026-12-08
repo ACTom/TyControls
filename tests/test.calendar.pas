@@ -6,7 +6,7 @@ uses
   fpcunit, testregistry,
   Translations,          // TPOFile — drive the name-source seam the way a real catalogue does
   BGRABitmap, BGRABitmapTypes,
-  tyControls.Types, tyControls.Controller, tyControls.Base,
+  tyControls.Types, tyControls.Controller, tyControls.Base, tyControls.Painter,
   tyControls.Calendar, tyControls.DateTimePicker;
 
 type
@@ -17,6 +17,12 @@ type
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure SimulateKeyDown(var Key: Word);
     procedure SimulateMouseDown(X, Y: Integer);
+  end;
+
+  { The date picker's drop-down calendar, made as opening does it, without a window. }
+  TCalSizeDtpProbe = class(TTyDateTimePicker)
+  public
+    procedure Make;
   end;
 
   TCalendarChangeCounter = class
@@ -47,6 +53,7 @@ type
     procedure TestClassicSizeIsUnchanged;
     procedure TestModernIsRoomierThanClassic;
     procedure TestControlDefaultAndHostSizeAgree;
+    procedure TestTheWeekdayNamesFitTheirColumns;
   end;
 
   TCalendarGeomTest = class(TTestCase)
@@ -227,6 +234,14 @@ begin
   Inc(Count);
 end;
 
+{ TCalSizeDtpProbe }
+
+procedure TCalSizeDtpProbe.Make;
+begin
+  EnsurePopup;
+  SeedPopupCalendar;
+end;
+
 { TTyCalendarProbe }
 
 procedure TTyCalendarProbe.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
@@ -258,13 +273,71 @@ end;
 
 procedure TCalendarSizeTest.TestClassicSizeIsUnchanged;
 { The standing density rule: classic lands on exactly the box it always used, remainder and
-  all. A "tidier" classic number would move every existing calendar by a pixel. }
-var sz: TSize;
+  all. A "tidier" classic number would move every existing calendar by a pixel.
+  Not only the formula: every road to a calendar's size -- the constructor, PreferredSize at
+  96 and 144 PPI, AutoSize's preferred size, and the date picker's drop-down -- in the shipped
+  languages' names (English, Chinese). The weekday-name floor must not reach any of them. }
+const
+  ZH: array[1..7] of string = ('周日', '周一', '周二', '周三', '周四', '周五', '周六');
+  EN: array[1..7] of string = ('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
+var
+  sz: TSize;
+  savedFmt: TFormatSettings;
+  savedSrc: TTyDateTimeNameSource;
+  lang, i, w, h: Integer;
+  cal: TTyCalendar;
+  dtp: TCalSizeDtpProbe;
+  tag: string;
 begin
   TyDefaultController.Density := tdClassic;
   sz := TyCalendarSizeFor(TyDefaultController);
   AssertEquals('classic width', TyCalendarClassicW, sz.cx);
   AssertEquals('classic height', TyCalendarClassicH, sz.cy);
+  savedFmt := DefaultFormatSettings;
+  savedSrc := TyDateTimeNameSource;
+  TyDateTimeNameSource := dnLocale;
+  try
+    for lang := 0 to 1 do
+    begin
+      for i := 1 to 7 do
+        if lang = 0 then DefaultFormatSettings.ShortDayNames[i] := EN[i]
+        else DefaultFormatSettings.ShortDayNames[i] := ZH[i];
+      if lang = 0 then tag := 'English: ' else tag := 'Chinese: ';
+      cal := TTyCalendar.Create(nil);
+      try
+        AssertEquals(tag + 'a new calendar''s width', TyCalendarClassicW, cal.Width);
+        AssertEquals(tag + 'a new calendar''s height', TyCalendarClassicH, cal.Height);
+        sz := cal.PreferredSize(96);
+        AssertEquals(tag + 'PreferredSize(96) width', TyCalendarClassicW, sz.cx);
+        AssertEquals(tag + 'PreferredSize(96) height', TyCalendarClassicH, sz.cy);
+        sz := cal.PreferredSize(144);
+        AssertEquals(tag + 'PreferredSize(144) width', MulDiv(TyCalendarClassicW, 144, 96), sz.cx);
+        AssertEquals(tag + 'PreferredSize(144) height', MulDiv(TyCalendarClassicH, 144, 96), sz.cy);
+        cal.Font.PixelsPerInch := 96;
+        w := 0;
+        h := 0;
+        cal.GetPreferredSize(w, h, True);
+        AssertEquals(tag + 'AutoSize width', TyCalendarClassicW, w);
+        AssertEquals(tag + 'AutoSize height', TyCalendarClassicH, h);
+        cal.WeekNumbers := True;
+        AssertEquals(tag + 'classic with week numbers', TyCalendarClassicW, cal.PreferredSize(96).cx);
+      finally
+        cal.Free;
+      end;
+      dtp := TCalSizeDtpProbe.Create(nil);
+      try
+        dtp.Make;
+        sz := dtp.Calendar.PreferredSize(96);
+        AssertEquals(tag + 'the drop-down''s width', TyCalendarClassicW, sz.cx);
+        AssertEquals(tag + 'the drop-down''s height', TyCalendarClassicH, sz.cy);
+      finally
+        dtp.Free;
+      end;
+    end;
+  finally
+    DefaultFormatSettings := savedFmt;
+    TyDateTimeNameSource := savedSrc;
+  end;
 end;
 
 procedure TCalendarSizeTest.TestModernIsRoomierThanClassic;
@@ -296,6 +369,85 @@ begin
     AssertEquals('host popup width matches the control default', cal.Width, sz.cx);
     AssertEquals('host popup height matches the control default', cal.Height, sz.cy);
   finally cal.Free; end;
+end;
+
+{ #494. Exercise the same names and font the weekday row paints. Include a wide
+  locale name so the test also catches the bug on systems without a CJK font. }
+procedure TCalendarSizeTest.TestTheWeekdayNamesFitTheirColumns;
+const
+  ZH: array[1..7] of string = ('周日', '周一', '周二', '周三', '周四', '周五', '周六');
+  PPIS: array[0..3] of Integer = (96, 120, 144, 168);
+var
+  saved: TFormatSettings;
+  source: TTyDateTimeNameSource;
+  st, base: TTyStyleSet;
+  bmp: TBGRABitmap;
+  cal: TTyCalendar;
+  dtp: TCalSizeDtpProbe;
+  sz: TSize;
+  k, i, ppi, fs, need, week, w, h: Integer;
+begin
+  saved := DefaultFormatSettings;
+  source := TyDateTimeNameSource;
+  bmp := TBGRABitmap.Create(1, 1);
+  try
+    TyDateTimeNameSource := dnLocale;
+    for i := 1 to 7 do DefaultFormatSettings.ShortDayNames[i] := ZH[i];
+    TyDefaultController.Density := tdModern;
+    st := TyDefaultController.Model.ResolveStyle('TyCalendarWeekday', '', [tysNormal]);
+    base := TyDefaultController.Model.ResolveStyle('TyCalendar', '', []);
+    fs := st.FontSize;
+    if fs <= 0 then fs := base.FontSize;
+    if fs <= 0 then fs := TyFallbackFontSize;
+    cal := TTyCalendar.Create(nil);
+    try
+      for k := Low(PPIS) to High(PPIS) do
+      begin
+        ppi := PPIS[k];
+        cal.Font.PixelsPerInch := ppi;
+        TyConfigureTextFont(bmp, st.FontName, fs, base.FontWeight, ppi);
+        need := 0;
+        for i := 1 to 7 do
+        begin
+          w := bmp.TextSize(ZH[i]).cx;
+          if w > need then need := w;
+        end;
+        Inc(need, 2 * MulDiv(TyDefaultController.Metric('--pad-tight', 2), ppi, 96));
+        cal.WeekNumbers := False;
+        sz := cal.PreferredSize(ppi);
+        AssertTrue(Format('weekday needs %d px at %d PPI, got %d', [need, ppi, sz.cx div 7]),
+          sz.cx div 7 >= need);
+        cal.WeekNumbers := True;
+        week := MulDiv(24, ppi, 96);
+        AssertTrue('week numbers have their own column', (cal.PreferredSize(ppi).cx - week) div 7 >= need);
+      end;
+      cal.Font.PixelsPerInch := 96;
+      cal.WeekNumbers := False;
+      DefaultFormatSettings.ShortDayNames[4] := 'Wednesday';
+      sz := cal.PreferredSize(96);
+      AssertTrue('a longer localized name widens the box', sz.cx > TyCalendarSizeFor(TyDefaultController).cx);
+      dtp := TCalSizeDtpProbe.Create(nil);
+      try
+        dtp.Make;
+        AssertEquals('date picker follows the weekday font', sz.cx, dtp.Calendar.PreferredSize(96).cx);
+      finally
+        dtp.Free;
+      end;
+      cal.GetPreferredSize(w, h, True, False);
+      AssertEquals('AutoSize matches the popup', sz.cx, w);
+      cal.DisplaySettings := cal.DisplaySettings - [dsShowDayNames];
+      AssertEquals('a hidden row takes no extra space', TyCalendarSizeFor(TyDefaultController).cx,
+        cal.PreferredSize(96).cx);
+      cal.GetPreferredSize(w, h, True);
+      AssertEquals('AutoSize drops the hidden row floor', cal.PreferredSize(96).cx, w);
+    finally
+      cal.Free;
+    end;
+  finally
+    bmp.Free;
+    DefaultFormatSettings := saved;
+    TyDateTimeNameSource := source;
+  end;
 end;
 
 procedure TCalendarGeomTest.TestWeekdayOrderMonday;

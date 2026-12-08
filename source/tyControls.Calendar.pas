@@ -174,8 +174,8 @@ const
   (header ~ --control-height, weekday row ~ --item-height, six day rows ~ --row-height), so the
   grid grows with the font instead of squeezing six 14px rows into a classic-sized box.
 
-  Exported because it has TWO callers -- the control's own constructor and any dropdown host
-  that has to size a popup around one -- and a second copy is how they drift apart. }
+  This is the density's base size. Use the calendar's PreferredSize for a popup,
+  which also takes the localized weekday names and the control's font into account. }
 function TyCalendarSizeFor(AController: TTyStyleController): TSize;
 
 { Clamps ADate into [AMin, AMax].
@@ -228,6 +228,8 @@ type
     procedure SetMaxDate(AValue: TDateTime);
     procedure SetFirstDayOfWeek(AValue: TTyWeekDay);
     function  GetWeekNumbers: Boolean;
+    function  WeekNumberWidth(APPI: Integer): Integer;
+    function  WeekdayColumnFloor(APPI: Integer): Integer;
     procedure SetWeekNumbers(AValue: Boolean);
     procedure SetDisplaySettings(AValue: TTyCalDisplaySettings);
     procedure SetShowToday(AValue: Boolean);
@@ -575,6 +577,7 @@ end;
 constructor TTyCalendar.Create(AOwner: TComponent);
 var
   dy, dm, dd: Word;
+  sz: TSize;
 begin
   inherited Create(AOwner);
   FFitsToStyle := True;   // AutoSize follows the theme (#114)
@@ -588,9 +591,11 @@ begin
   FViewMode     := cvmDays;
   TabStop       := True;
   { The default size and a dropdown host's popup size are the SAME question, so they go
-    through the same function -- see TyCalendarSizeFor. }
-  Width  := TyCalendarSizeFor(ActiveController).cx;
-  Height := TyCalendarSizeFor(ActiveController).cy;
+    through the same function -- PreferredSize, which is TyCalendarSizeFor with day columns
+    at least as wide as their weekday names. At 96 PPI: the logical size, as before. }
+  sz := PreferredSize(96);
+  Width  := sz.cx;
+  Height := sz.cy;
   DecodeDate(FDate, dy, dm, dd);
   FViewYear  := dy;
   FViewMonth := dm;
@@ -601,10 +606,9 @@ procedure TTyCalendar.CalculatePreferredSize(var PreferredWidth, PreferredHeight
 var
   sz: TSize;
 begin
-  { The month the theme lays out (TyCalendarSizeFor), which is also its default size. }
-  sz := TyCalendarSizeFor(ActiveController);
-  PreferredWidth := MulDiv(sz.cx, Font.PixelsPerInch, 96);
-  PreferredHeight := MulDiv(sz.cy, Font.PixelsPerInch, 96);
+  sz := PreferredSize(Font.PixelsPerInch);
+  PreferredWidth := sz.cx;
+  PreferredHeight := sz.cy;
 end;
 
 function TTyCalendar.GetStyleTypeKey: string;
@@ -722,6 +726,8 @@ procedure TTyCalendar.SetDisplaySettings(AValue: TTyCalDisplaySettings);
 begin
   if FDisplaySettings = AValue then Exit;
   FDisplaySettings := AValue;
+  InvalidatePreferredSize;
+  AdjustSize;
   Invalidate;
 end;
 
@@ -1090,12 +1096,59 @@ begin
              + 6 * rowH;
 end;
 
+function TTyCalendar.WeekNumberWidth(APPI: Integer): Integer;
+begin
+  if dsShowWeekNumbers in FDisplaySettings then
+    Result := MulDiv(24, APPI, 96)
+  else
+    Result := 0;
+end;
+
+function TTyCalendar.WeekdayColumnFloor(APPI: Integer): Integer;
+var
+  S, st: TTyStyleSet;
+  bmp: TBGRABitmap;
+  names: TFormatSettings;
+  i, w: Integer;
+begin
+  Result := 0;
+  if (ActiveController.Density <> tdModern) or not (dsShowDayNames in FDisplaySettings) then Exit;
+  { The same style, size and weight RenderTo draws the weekday row with. }
+  S := CurrentStyle;
+  st := PartStyle('TyCalendarWeekday', '', [tysNormal]);
+  if st.FontSize <= 0 then st.FontSize := ResolveFontSize(S);
+  names := TyDateTimeNames;
+  bmp := TBGRABitmap.Create(1, 1);
+  try
+    TyConfigureTextFont(bmp, st.FontName, ResolveFontSize(st), S.FontWeight, APPI);
+    for i := 1 to 7 do
+    begin
+      w := bmp.TextSize(names.ShortDayNames[i]).cx;
+      if w > Result then Result := w;
+    end;
+  finally
+    bmp.Free;
+  end;
+  { Leave a small gap on either side of each weekday. }
+  Inc(Result, 2 * MulDiv(ActiveController.Metric('--pad-tight', 2), APPI, 96));
+end;
+
 function TTyCalendar.PreferredSize(APPI: Integer): TSize;
-var logical: TSize;
+var
+  logical: TSize;
+  col, need: Integer;
 begin
   logical := TyCalendarSizeFor(ActiveController);
   Result.cx := MulDiv(logical.cx, APPI, 96);
   Result.cy := MulDiv(logical.cy, APPI, 96);
+  { #494. At modern density a weekday such as 周一 can fill a square cell.
+    Allow enough space for the names drawn above the seven day columns. }
+  col := WeekdayColumnFloor(APPI);
+  if col > 0 then
+  begin
+    need := WeekNumberWidth(APPI) + 7 * col;
+    if need > Result.cx then Result.cx := need;
+  end;
 end;
 
 procedure TTyCalendar.CalcLayout(const ARect: TRect; APPI: Integer;
@@ -1124,10 +1177,7 @@ begin
     WeekdayH := MulDiv(TyDensityMetric(ActiveController, 20, '--item-height'), APPI, 96)
   else
     WeekdayH := MulDiv(20, APPI, 96);
-  if dsShowWeekNumbers in FDisplaySettings then
-    WkNumW := MulDiv(24, APPI, 96)
-  else
-    WkNumW := 0;
+  WkNumW := WeekNumberWidth(APPI);
   ColW := (W - WkNumW) div 7;
   if ColW < 1 then ColW := 1;
   RowH := (H - HeaderH - WeekdayH) div 6;
