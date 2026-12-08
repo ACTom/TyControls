@@ -13,8 +13,9 @@ interface
 
 uses
   Classes, SysUtils, Types, DateUtils, TypInfo, Graphics, Forms, Controls, LCLType,
-  fpcunit, testregistry,
-  tyControls.Types, tyControls.Controller, tyControls.Base, tyControls.Calendar;
+  fpcunit, testregistry, BGRABitmap,
+  tyControls.Types, tyControls.Controller, tyControls.Painter, tyControls.Base,
+  tyControls.StrConsts, tyControls.Calendar;
 
 type
   TCalVclProbe = class(TTyCalendar)
@@ -132,6 +133,22 @@ type
     procedure SelectRangeFromCode;
     procedure AddAndRemove;
     procedure TheRangeStatesAreTold;
+  end;
+
+  { The weekday names must fit their columns, at both densities and at every scaling -- the
+    calendar's own size, the drop-down's, and AutoSize all ask PreferredSize, so that is the
+    box asked here. Measured with the theme's weekday font, not asked of the calendar. Found at
+    modern density: the Chinese short names (周一 ...) filled their columns edge to edge. }
+  TCalendarWeekdayFitTest = class(TTestCase)
+  private
+    FSavedSource: TTyDateTimeNameSource;
+    FSavedFmt: TFormatSettings;
+    FDensity: TTyDensity;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TheWeekdayNamesFitTheirColumns;
   end;
 
   { #459: marked dates. }
@@ -1285,7 +1302,98 @@ begin
   end;
 end;
 
+{ TCalendarWeekdayFitTest }
+
+procedure TCalendarWeekdayFitTest.SetUp;
+begin
+  FSavedSource := TyDateTimeNameSource;
+  FSavedFmt := DefaultFormatSettings;
+  FDensity := TyDefaultController.Density;
+  TyDateTimeNameSource := dnLocale;   // the names below, whatever the machine's
+end;
+
+procedure TCalendarWeekdayFitTest.TearDown;
+begin
+  TyDateTimeNameSource := FSavedSource;
+  DefaultFormatSettings := FSavedFmt;
+  TyDefaultController.Density := FDensity;
+end;
+
+procedure TCalendarWeekdayFitTest.TheWeekdayNamesFitTheirColumns;
+const
+  ZH: array[1..7] of string = ('周日', '周一', '周二', '周三', '周四', '周五', '周六');
+  EN: array[1..7] of string = ('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
+  DE: array[1..7] of string = ('So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.');
+  PPIS: array[0..3] of Integer = (96, 120, 144, 168);
+var
+  fails: TStringList;
+  dens: TTyDensity;
+  lang, k, i, ppi, fs, w, colW: Integer;
+  st: TTyStyleSet;
+  bmp: TBGRABitmap;
+  cal: TTyCalendar;
+  sz: TSize;
+  r: TRect;
+  name: string;
+begin
+  fails := TStringList.Create;
+  bmp := TBGRABitmap.Create(1, 1);
+  try
+    for dens := Low(TTyDensity) to High(TTyDensity) do
+    begin
+      TyDefaultController.Density := dens;
+      st := TyDefaultController.Model.ResolveStyle('TyCalendarWeekday', '', [tysNormal]);
+      fs := st.FontSize;
+      if fs <= 0 then fs := TyDefaultController.Model.ResolveStyle('TyCalendar', '', []).FontSize;
+      if fs <= 0 then fs := TyFallbackFontSize;
+      for lang := 0 to 2 do
+      begin
+        for i := 1 to 7 do
+          case lang of
+            0: DefaultFormatSettings.ShortDayNames[i] := ZH[i];
+            1: DefaultFormatSettings.ShortDayNames[i] := EN[i];
+          else
+            DefaultFormatSettings.ShortDayNames[i] := DE[i];
+          end;
+        for k := 0 to 2 * Length(PPIS) - 1 do
+        begin
+          ppi := PPIS[k mod Length(PPIS)];
+          cal := TTyCalendar.Create(nil);
+          try
+            cal.Font.PixelsPerInch := ppi;
+            cal.MonthColumns := 1 + k div Length(PPIS);   // one panel, then two
+            cal.FirstDayOfWeek := wdMonday;
+            cal.Date := EncodeDate(2026, 12, 15);
+            sz := cal.PreferredSize(ppi);
+            cal.SetBounds(0, 0, sz.cx, sz.cy);
+            r := cal.DayItemRect(EncodeDate(2026, 12, 15));
+            colW := r.Right - r.Left;
+            TyConfigureTextFont(bmp, st.FontName, fs, 400, ppi);
+            for i := 1 to 7 do
+            begin
+              name := DefaultFormatSettings.ShortDayNames[i];
+              w := bmp.TextSize(name).cx;
+              { a gap on each side, or two names read as one }
+              if w + 2 * MulDiv(2, ppi, 96) > colW then
+                fails.Add(Format('density %d, %d ppi, %d panel(s): "%s" is %d px in a %d px column',
+                  [Ord(dens), ppi, cal.MonthColumns, name, w, colW]));
+            end;
+          finally
+            cal.Free;
+          end;
+        end;
+      end;
+    end;
+    AssertEquals('weekday names that fill or overflow their column:' + LineEnding +
+      fails.Text, 0, fails.Count);
+  finally
+    bmp.Free;
+    fails.Free;
+  end;
+end;
+
 initialization
+  RegisterTest(TCalendarWeekdayFitTest);
   RegisterTest(TCalendarWeeksPanelsTest);
   RegisterTest(TCalendarOwnerDrawTest);
   RegisterTest(TCalendarSelectionTest);

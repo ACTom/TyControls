@@ -382,6 +382,9 @@ type
     procedure LayoutChanged;
     { #459: the month panels: how many, where, and what each shows. }
     function  PanelCount: Integer;
+    { The narrowest a day column may be at APPI, device px: the widest weekday name the
+      weekday row draws, and a gap each side. 0 when the row is hidden. }
+    function  WeekdayColumnFloor(APPI: Integer): Integer;
     function  PanelGap(APPI: Integer): Integer;
     function  PanelRect(const AClient: TRect; APPI, AIndex: Integer): TRect;
     procedure PanelMonth(AIndex: Integer; out AYear, AMonth: Word);
@@ -1047,6 +1050,7 @@ end;
 constructor TTyCustomCalendar.Create(AOwner: TComponent);
 var
   dy, dm, dd: Word;
+  sz: TSize;
 begin
   inherited Create(AOwner);
   FFitsToStyle := True;   // AutoSize follows the theme (#114)
@@ -1069,9 +1073,11 @@ begin
   FMonthInfoKey := -1;
   TabStop       := True;
   { The default size and a dropdown host's popup size are the SAME question, so they go
-    through the same function -- see TyCalendarSizeFor. }
-  Width  := TyCalendarSizeFor(ActiveController).cx;
-  Height := TyCalendarSizeFor(ActiveController).cy;
+    through the same function -- PreferredSize, which is TyCalendarSizeFor with day columns
+    at least as wide as their weekday names. At 96 PPI: the logical size, as before. }
+  sz := PreferredSize(96);
+  Width  := sz.cx;
+  Height := sz.cy;
   DecodeDate(FDate, dy, dm, dd);
   FViewYear  := dy;
   FViewMonth := dm;
@@ -1153,10 +1159,11 @@ var
   sz: TSize;
 begin
   { The month the theme lays out (TyCalendarSizeFor), which is also its default size -- for
-    as many weeks and month panels as the calendar shows (#459). }
-  sz := TyCalendarSizeForLayout(ActiveController, FWeeksInView, FMonthColumns, FMonthRows);
-  PreferredWidth := MulDiv(sz.cx, Font.PixelsPerInch, 96);
-  PreferredHeight := MulDiv(sz.cy, Font.PixelsPerInch, 96);
+    as many weeks and month panels as the calendar shows (#459), with day columns as wide as
+    their weekday names. }
+  sz := PreferredSize(Font.PixelsPerInch);
+  PreferredWidth := sz.cx;
+  PreferredHeight := sz.cy;
 end;
 
 function TTyCustomCalendar.GetStyleTypeKey: string;
@@ -2361,12 +2368,52 @@ begin
   Result.cy := ARows * one.cy + (ARows - 1) * gap;
 end;
 
+function TTyCustomCalendar.WeekdayColumnFloor(APPI: Integer): Integer;
+var
+  S, st: TTyStyleSet;
+  bmp: TBGRABitmap;
+  names: TFormatSettings;
+  i, w: Integer;
+begin
+  Result := 0;
+  if not (dsShowDayNames in FDisplaySettings) then Exit;
+  { The same style, size and weight RenderPanel draws the weekday row with. }
+  S := CurrentStyle;
+  st := PartStyle('TyCalendarWeekday', '', [tysNormal]);
+  if st.FontSize <= 0 then st.FontSize := ResolveFontSize(S);
+  names := TyDateTimeNames;
+  bmp := TBGRABitmap.Create(1, 1);
+  try
+    TyConfigureTextFont(bmp, st.FontName, ResolveFontSize(st), S.FontWeight, APPI);
+    for i := 1 to 7 do
+    begin
+      w := bmp.TextSize(names.ShortDayNames[i]).cx;
+      if w > Result then Result := w;
+    end;
+  finally
+    bmp.Free;
+  end;
+  Inc(Result, 2 * MulDiv(ActiveController.Metric('--pad-control', 4), APPI, 96));
+end;
+
 function TTyCustomCalendar.PreferredSize(APPI: Integer): TSize;
-var logical: TSize;
+var
+  logical: TSize;
+  col, wk, need: Integer;
 begin
   logical := TyCalendarSizeForLayout(ActiveController, FWeeksInView, FMonthColumns, FMonthRows);
   Result.cx := MulDiv(logical.cx, APPI, 96);
   Result.cy := MulDiv(logical.cy, APPI, 96);
+  { A day column is never narrower than the weekday name over it. The modern box squares
+    the cell on --row-height, and the modern font fills it: 周一 ... ran edge to edge, so the
+    weekday row read as one word. The floor is measured, from the names the row will draw. }
+  col := WeekdayColumnFloor(APPI);
+  if col > 0 then
+  begin
+    if dsShowWeekNumbers in FDisplaySettings then wk := MulDiv(24, APPI, 96) else wk := 0;
+    need := FMonthColumns * (wk + 7 * col) + (FMonthColumns - 1) * PanelGap(APPI);
+    if need > Result.cx then Result.cx := need;
+  end;
 end;
 
 procedure TTyCustomCalendar.CalcLayout(const ARect: TRect; APPI: Integer;
