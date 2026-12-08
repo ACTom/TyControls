@@ -35,6 +35,8 @@ end;
 | `ShowPlaces: Boolean` | **public(非 published)**,默认 `False`。打开后,下拉里在当前路径的各级之后、其他根之前,列出用户的常用文件夹(桌面、文档、下载、图片、音乐、视频),用文件夹图标;当前目录正好是其中一个时,字段显示它的名字(「文档」)。文件对话框会打开它。3.0.5 新增。 |
 | `SetPlaces(APlaces: TTyFilePlaces)` | **public**。下拉里在当前路径的各级之后列这张位置表(拷一份),取代常用文件夹和各个根;每行用位置自己的名字和图标,当前目录正好是其中一个时字段也显示它的名字和图标。`nil` = 回到原来的列法。文件对话框把自己左栏的那张表交给它。4.0 新增。 |
 | `OnSelectPath` | 用户点了某个 place(祖先目录或其它盘符)时触发;宿主据此 `List.LoadDirectory(SelectedPath)`。 |
+| `ShowVolumeLabels: Boolean` | 盘符带卷标显示，像资源管理器那样:`Data (D:)`,而不是 `D:`。没有卷标的盘只显示盘名;网络驱动器显示它映射的共享(`\\server\share (Z:)`)。默认 `False`,已有窗体上的下拉不变。仅 Windows,其他平台的挂载卷本来就以名字列出。读卷标要访问那个盘(A:、B: 软驱从来不问),所以只在 `Directory` 变化、下拉重建时读，不是每次重绘都读。4.0 新增。 |
+| `UseSystemIcons: Boolean` | 每行用系统自己的图标：盘符按系统画法，常用文件夹是它自己的图标，路径里更深的各级是系统的文件夹图标。默认 `False`。其他平台、以及系统给不出图标的行仍用本库的。4.0 新增。 |
 
 ## 纯函数 `TyLookInPlaces`
 
@@ -56,6 +58,11 @@ function TyLookInPlaces(const ADir: string; const AFolders: TTyFsRootArray): TTy
 > 以前一律去掉,`C:\` 变成 `C:`(那是 C 盘的**当前目录**,不是根),当前路径那一行就和任何一个根都对不上,
 > 停在盘符根目录时这个盘会在下拉里出现两次。
 
+## 盘的种类和卷标(4.0)
+
+- 可移动盘(U 盘、读卡器)、网络驱动器、光驱各有自己的图标;固定硬盘、内存盘和平台说不清的盘仍是原来的磁盘图标。种类来自 `TyFsDriveTypeOf`(Windows 的 `GetDriveType`,不访问盘)。这一项不受开关控制：固定硬盘的样子没变，只有这三类盘换了图标。
+- 卷标见 `ShowVolumeLabels`。只改写显示的还是盘名本身的那几行;位置表(`SetPlaces`)给盘起了别的名字时保持原样。
+- 两个都可以在派生类里改：覆写 `DriveTypeOf` / `VolumeLabelOf`(protected virtual)。
 ## 关键设计
 
 - **锁 `csDropDownList`** + **每行模型索引存 `Objects[]`**(同 [[filtercombobox]] / ColorBox);读侧 `SelectedPath`/`DoSelect`

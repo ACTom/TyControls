@@ -54,6 +54,11 @@ List.ShellTreeView := Tree;   // 列表里进入文件夹 → 树跟着走(两�
 | `OnAddItem` | **逐条否决**:`(Sender, ABasePath, AEntry, var ACanAdd)`,置 `False` 丢掉这一条。此前唯一的过滤就是隐藏属性那一个粗粒度开关 —— 想藏掉 `.git`、系统联接点、符号链接环都做不到。 |
 | `OnSortCompare` | 对两条**原始记录**的比较器;赋值即把 `FileSortType` 切成 `fstCustom` 并重读(同 LCL `shellctrls.pas:693`),清空则退回 `fstNone`。祖先的 `OnCompareNodes` 比的是**节点**(渲染出来的文字),按扩展名/日期/自然数排序需要的是文件记录。 |
 | `ShellListView` | 设计期可赋值的**伴随文件列表**:树里选中一个文件夹,列表就加载它。窗体载入时两者对齐:树有自己的 `Directory` 就让列表打开它,没有就打开列表的目录。以前必须手写 `OnPathChange → Directory` 的胶水,在对象查看器里根本连不起来。类型是 `TTyCustomShellListView`(同 LCL 的 `TCustomShellListView`),自己从它派生的列表也挂得上。 |
+| `OnRenaming` | 就地重命名前问一次 `(Sender, APath, var ANewName, var AAllow)`:改 `ANewName` 换一个名字,`AAllow := False` 不改。见下节。 |
+| `UseSystemIcons: Boolean` | 用系统自己的图标代替本库的文件夹、驱动器、文件图标：盘符显示成它的种类，特殊文件夹显示成它自己。默认 `False`。做法和 [shelllistview.md](shelllistview.md) 的同名属性一样。 |
+| `AutoRefresh: Boolean` | 磁盘上有文件夹新建、改名、删除时自己更新。默认 `False`(同 VCL)。见下节。 |
+| `ChangeNotifier` | 只读。`AutoRefresh` 用的那个 [TTyShellChangeNotifier](shellchangenotifier.md);关着时是 `nil`。 |
+| `AutoContextMenus: Boolean` | 仅 Windows。右键点节点弹出资源管理器的右键菜单，菜单里的"重命名"走树自己的就地重命名。默认 `False`。和 [shelllistview.md](shelllistview.md) 的同名属性一样。 |
 | `PopulateRoots` | 清空并重铺根节点(`Root` 为 `''` 时按 `TyFsRoots`,否则一个 `Root` 节点)。整棵树重来,焦点也丢。 |
 | `UpdateView(AStartDir = '')` | 按当前磁盘状态与当前设置**重新枚举已展开的节点**,保留展开状态与焦点路径。`AStartDir` 把刷新**限定在该节点的子树**内(同 LCL `shellctrls.pas:134`);该路径没有对应的**已实体化**节点时什么也不做 —— 屏幕上没有它,就没有东西需要更新。 |
 | `Refresh(ANode)` | 只重读**一个节点**的子节点,其余不动;`nil` = 整棵树重铺(同 LCL `shellctrls.pas:133`)。应用自己刚建/删了一个文件夹时,这是最省的一条路。 |
@@ -106,6 +111,26 @@ if not Tree.SelectPath(P) then
 IDE 搞崩」)。本控件照抄了这个豁免:`csLoading` / `csDesigning` 下只记 `LastPathError`,不抛 —— 否则 `.lfm`
 里一个过期路径就能让窗体流式化失败。赋 `''` 也不抛:那是「没选」,不是「选失败」。
 
+## 就地重命名(4.0)
+
+树可编辑时(`Options` 里有 `toEditable`,也就是 `ReadOnly = False`)可以直接改文件夹名，磁盘上的文件夹跟着改名。默认不可编辑，和以前一样。
+
+- 怎么开始：按 F2;或者在已选中节点的名字上再慢慢点一下(两次点击间隔超过双击时间)。和资源管理器一样。
+- 双击照旧是展开文件夹，不进入编辑。
+- 盘符、常用文件夹、`Root` 指定的那个根不能改名。
+- 改名前先问 `OnRenaming`。空名字、名字没变、名字里带路径分隔符时直接放弃，不问。
+- 文件系统拒绝时(重名、文件夹正被占用)节点保持原样。
+- 改名成功后，这个节点、它下面已展开的节点和当前选中项都换成新路径，不收起、不重读;然后触发 `OnNewText`,参数是新名字。
+- 应用自己的 `OnEditing`、`OnNewText` 照常可用：树自己的处理挂在基类的槽位上，会先做完自己的判断再调应用的。
+
+## 自动刷新:`AutoRefresh`(4.0)
+
+树盯的是**当前选中的文件夹**(选中的是文件时盯它所在的文件夹;什么都没选时盯 `Root`)。在这个文件夹里新建、改名、删除子文件夹，树上马上就有;展开状态、选中项和滚动位置都保留。
+
+不盯整块盘：每块盘一个线程的代价比它能显示出来的多得多。别处的变化在重新展开那个文件夹时就会看到，因为 `ExpandCollapseMode` 默认每次展开都重读。这和 VCL 的做法一致。
+
+- 默认关着，同 VCL。设计期不开。
+- `ObjectTypes` 里有 `fotFiles` 时也盯文件。
 ## 关键设计
 
 - **懒加载。** `PopulateRoots` 只铺根、不读任何子目录;展开箭头由 `DoInitNode` 用轻量的
