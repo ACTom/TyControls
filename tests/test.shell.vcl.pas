@@ -903,9 +903,16 @@ begin
     tree.UseSystemIcons := False;
     TVclShellTreeAccessGlyph(tree).XImageIndex(tree.GetFirst, idx, ghosted);
     AssertEquals('off: the library''s folder glyph', TyShellTreeFolderGlyph, idx);
-    tree.UseSystemIcons := True;   { after: the nodes there are get theirs }
+    tree.UseSystemIcons := True;
     TVclShellTreeAccessGlyph(tree).XImageIndex(tree.GetFirst, idx, ghosted);
     AssertTrue('on again: the system''s picture', idx > TyShellTreeFileGlyph);
+    { Nodes made while it was off get theirs when it is turned on. }
+    tree.UseSystemIcons := False;
+    tree.Root := '';
+    tree.Root := FRoot;
+    tree.UseSystemIcons := True;
+    TVclShellTreeAccessGlyph(tree).XImageIndex(tree.GetFirst, idx, ghosted);
+    AssertTrue('made while off, then on: the system''s picture', idx > TyShellTreeFileGlyph);
   finally
     tree.Free;
   end;

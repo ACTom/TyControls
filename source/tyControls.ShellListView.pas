@@ -177,9 +177,8 @@ type
     { True while a partner control is driving this one, so a push must not bounce. }
     function  ShellLinkBusy: Boolean;
     { #448. The folder changed on disk (AutoRefresh): read it again -- UpdateView, which keeps
-      the selection on the same files -- and put the scroll position back, so the rows the
-      user was looking at stay where they were. Virtual: a descendant can look at what
-      changed and do less. }
+      the selection on the same files and the scroll position. Virtual: a descendant can look
+      at what changed and do less. }
     procedure FolderChanged(const AChanges: TTyShellChanges); virtual;
     { #447: with AutoContextMenus, a right-click on an entry shows Explorer's menu for the
       selection (the application's OnContextPopup is asked first and may take it). }
@@ -1083,18 +1082,10 @@ begin
 end;
 
 procedure TTyCustomShellListView.FolderChanged(const AChanges: TTyShellChanges);
-var
-  v, h: Integer;
 begin
-  v := -1;
-  h := -1;
-  if VScrollBar <> nil then v := VScrollBar.Position;
-  if HScrollBar <> nil then h := HScrollBar.Position;
+  { UpdateView keeps the selection by path and leaves the scroll position alone, so the rows
+    the user was looking at stay where they were. }
   UpdateView;
-  { The re-read keeps the selection; putting it back may have scrolled to it. The rows the
-    user was looking at stay where they were (the bar clamps a list that got shorter). }
-  if (VScrollBar <> nil) and (v >= 0) then VScrollBar.Position := v;
-  if (HScrollBar <> nil) and (h >= 0) then HScrollBar.Position := h;
 end;
 
 procedure TTyCustomShellListView.DoContextPopup(MousePos: TPoint; var Handled: Boolean);
