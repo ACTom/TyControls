@@ -51,7 +51,7 @@ VCL 的 `OnOpening` / `OnClosing` 是普通通知，只在有动画时触发;这
 
 ## 主题
 
-`TySplitView` 是侧栏的底面:`background`、`color`、字体。边框只是靠内容一侧的一条线(`border-color` 是线色,`border-width` 是粗细)，另外三边不画。覆盖模式下侧栏解析为 `TySplitView.overlay`,内置主题给它一个阴影;阴影画在侧栏外侧一条窄带上，这条窄带显示的是父容器的底色，所以内容区和父容器同色时效果最自然。颜色令牌是 `--splitview-bg`、`--splitview-edge-color`、`--splitview-shadow-color`。
+`TySplitView` 是侧栏的底面:`background`、`color`、字体。边框只是靠内容一侧的一条线(`border-color` 是线色,`border-width` 是粗细)，另外三边不画。覆盖模式下侧栏解析为 `TySplitView.overlay`,内置主题给它一个阴影;阴影画在侧栏外侧一条窄带上。子窗口透不出下面的东西，所以这条窄带铺的是它下面那个内容控件的底色(主题里的纯色背景，或者它的 `Color`)，内容控件上的文字和子控件不会出现在窄带里;窄带只有十来个像素宽，内容区一般留有边距，看不出来。颜色令牌是 `--splitview-bg`、`--splitview-edge-color`、`--splitview-shadow-color`。
 
 ## 和导航栏、工具窗口的关系
 
