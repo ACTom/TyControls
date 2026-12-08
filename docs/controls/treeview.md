@@ -56,6 +56,8 @@ uses tyControls.TreeView, tyControls.Columns;
 | `RightClickSelect` | `Boolean` | `True` | 右键按下是否把焦点移到点中的节点。**默认与 LCL 不同**：LCL 默认 `False`，本控件一直是"右键跟随"，故保留 `True`；要 LCL 行为设 `False` |
 | `HideSelection` | `Boolean` | `True` | 控件失去焦点时是否隐藏选中高亮（并排两棵树不会都显示强高亮）。隐藏＝该行按普通行的主题样式绘制，不在控件里凭空造颜色 |
 | `ShowSeparators` | `Boolean` | `False` | 是否在每个顶层行下画一条分隔线（颜色取控件边框色 token，与树状连线同源） |
+| `SortType` | `TSortType` | `stNone` | 让树一直保持有序（LCL / VCL 同名属性，#416）。不是 `stNone` 时，设上就排一次（折叠着的层级也排），之后**新加的节点**（`Items.Add*`、`AddChild`、展开时生出来的子节点、拖放进来的）直接落到兄弟里该在的位置，不用再调 `Sort`；条目的 `Text` 改了（`stText` / `stBoth`）或 `Data` 改了（`stData` / `stBoth`）也会挪到新位置。按什么排：挂了 `OnCompareNodes` 就用它（`Column` 为 `-1`），否则按标题，与 `AlphaSort` 相同；`stData` 只在挂了 `OnCompareNodes` 时排，与 LCL 一致。表头点过排序时，保持的是表头的那个顺序。条目模式下 `Items.Add*` 返回时就已经排好；虚拟模式的标题来自 `AddChild` 之后才填的数据，所以在下一次绘制、命中测试、`EndUpdate` 或 `FlushPendingSorts` 时排好 |
+| `MultiSelectStyle` | `TMultiSelectStyle` | `[msControlSelect, msShiftSelect, msVisibleOnly]` | 多选（`toMultiSelect`）时哪些手势能扩展选择、扩展到哪里（LCL / VCL 同名属性，#416）。`msControlSelect`：Ctrl+单击、Ctrl+空格增减一个节点，没有它 Ctrl+单击就是普通单击；`msShiftSelect`：Shift+单击和 Shift+方向键 / Home / End / 翻页选一段范围（带 `msControlSelect` 时 Ctrl+Shift+单击是追加一段），没有它就是普通的单击和移动；`msVisibleOnly`：范围只含屏幕上的节点，没有它时连折叠分支里的节点也选上；`msSiblingOnly`：选择里永远只有兄弟节点，一次手势结束在哪个节点上，不是它兄弟的选中节点都放掉。**默认与 LCL / VCL 不同**：它们默认只有 `msControlSelect`，照搬的话现有的树都会失去 Shift 范围选择，所以默认保留本控件一直以来的行为 |
 | `TabStop` | `Boolean` | `True` | 是否参与键盘 Tab 焦点循环 |
 
 #### LCL 名字的等价成员（public，不 published）
@@ -594,6 +596,8 @@ Tree.OnNodeMoved := @OnMoved;
 | `DisplayTextLeft(Node, out L)` | 标题起始 X——把浮层锚到**文字**而不是整格时要的那个值 |
 | `DisplayExpandSignRect(Node, out R)` | 展开箭头的方框；没有箭头的节点返回 `False` |
 | `GetNodeWithExpandSignAt(X, Y)` | 只在展开箭头上才回答的命中测试 |
+| `SaveToFile` / `SaveToStream` / `LoadFromFile` / `LoadFromStream` | 把树存成缩进文本、或从缩进文本读回来（VCL / LCL 同名方法，#416）：一行一个节点，标题前面每层一个制表符。读进来的树进入条目模式（`Items`），所以挂了 `OnGetText` / 设了 `NodeDataSize` 的树、自己建节点的后代（`TTyShellTreeView`）会抛 `ETyTreeItemMode`。存的是树里所有的节点：条目模式存条目，虚拟模式存已经生成的节点（折叠着、`OnInitChildren` 还没生成子节点的，不带子节点），标题就是屏幕上显示的那个。**读进来再存回去逐字节不变**：BOM（UTF-8、UTF-16 LE / BE，UTF-16 会转成 UTF-8 再转回去）、换行风格（文件里第一个换行：CR LF、LF 或 CR；行内别种换行算标题的一部分）、最后一行有没有换行，都记下来存回去。没读过文件的树：无 BOM、`LineEnding`、每行都带换行。**行首空格算标题，不算缩进**（VCL 把空格也当一层，可它自己写出的文件从来没有空格缩进，而且那样标题开头的空格存不回来）。某一行比上一行深两层以上、或者第一行就有缩进，那不是一棵树：抛 `ETreeViewError`，树保持原样。标题本身以制表符开头、或含有文件的那种换行，与格式分不开，存了再读就不是原样 |
+| `FlushPendingSorts` | `SortType` 等着排的层级现在就排好（#416）。树自己会在下一次绘制、命中测试和 `EndUpdate` 时做；虚拟模式里加完节点马上要按顺序读的，在中间调它 |
 | `GetHitTestInfoAt(X, Y): THitTests` | LCL 的**集合**型命中结果（`comctrls.pp:41`），能同时表达 `htOnItem` + `htOnLabel`；我们自己的 `GetNodeAtPoint` 返回的是单值枚举，表达不了这种组合 |
 | `AlphaSort(Node = nil)` | 按节点主列文本排序，**不需要任何 compare handler**。`Sort` / `SortTree` 都走 `DoCompare` → `OnCompareNodes`，没挂 handler 时按单元格文字比较（以前返回 0，"按字母排序"这个最常见的需求是个静默的空操作） |
 | `CustomSort(SortProc, Node = nil)` | 用一个**普通函数**（非方法指针）排序；结束后归还 app 原来的 `OnCompareNodes` |
@@ -610,7 +614,8 @@ Tree.OnNodeMoved := @OnMoved;
   - `.lfm` 里存的是**可读的集合文本块**（`Items = <item Text=... Level=...>`），不是 LCL 的 `Items.Data` 十六进制 blob——所以 LCL 的 `.lfm` 节点块不能直接拷过来，反之亦然；
   - 条目**没有** `SubItems`：LCL 的 `TTreeNode` 也没有，所以多列树的第 2 列及以后在条目模式下是空的。要多列内容仍需虚拟模式。这是个纯增量的缺口，以后补不会破坏现在的行为。
 - `ToolTips`：没有"标题被裁剪时自动弹出完整文本"。逐节点的提示有：条目的 `Hint`，或者 `OnGetHint`（#416）。
-- `SortType`（插入时自动保持有序）、`Cut` / `DropTarget` 逐节点显示态、逐节点 `Enabled` / `DisabledFontColor`、`OnCustomDraw*` 整行/整控件分阶段绘制、`InsertMark*` 外部拖放插入标记——均未实现。
+- `Cut` / `DropTarget` 逐节点显示态、逐节点 `Enabled` / `DisabledFontColor`、`OnCustomDraw*` 整行/整控件分阶段绘制（单元格这一级有 `OnBeforeCellPaint` / `OnDrawNode` / `OnAfterCellPaint`）、`InsertMark*` 外部拖放插入标记——均未实现。`SortType`、`MultiSelectStyle`、存取文件已经有了（#416）。
+- `MultiSelectStyle` 的 `msVisibleOnly` 照 LCL 的意思：只管范围选择走不走进折叠分支。VCL 还会在下一次选择手势时把已经被折叠藏起来的选中节点放掉，这里不这么做（默认带 `msVisibleOnly`，照做会改掉现有树的行为）。
 - `TreeLineColor` / `TreeLinePenStyle` / `ExpandSignColor|Size|Width` / `SeparatorColor` 这类**逐控件颜色与线型旋钮**按本库硬规则不做：视觉值一律走主题 token。树状连线与分隔线取控件边框色 token，展开箭头取行文字色 token 并支持 `--glyph-chevron-down` / `--glyph-chevron-right` 覆盖。
 
 ---
@@ -637,7 +642,7 @@ Tree.OnNodeMoved := @OnMoved;
 - **`Enabled = False` 不响应输入**：与全库一致，禁用时不触发点击 / 键盘 / 滚轮驱动的事件。
 - **你设的 `Cursor` 不会被吞掉**：拖放反馈（`crDrag` / `crNoDrop`）与列分隔线提示（`crHSplit`）都只是**临时借用** `Cursor`，手势结束后还原成你原本设的那个。以前是硬还原成 `crDefault`——给树设了 `crHandPoint`，只要在分隔线上划过一次就永久没了。
 - **五个事件同时是子类的重写点**：`OnGetText` / `OnInitNode` / `OnExpanding` / `OnGetImageIndex` / `OnChange` 各有一个 protected 虚方法（`DoGetText` / `DoInitNode` / `DoExpanding` / `DoGetImageIndex` / `DoTreeChange`），默认实现就是"发这个事件"。像 [`TTyShellTreeView`](shelltreeview.md) 这样自带行为的子类**重写虚方法**而不是抢占事件槽，因此应用照常可以挂这些事件，不会把子类的行为顶掉（重写里调 `inherited` 即可两者兼得）。
-- **DFM / LFM 序列化**：声明了 `default` 的属性（`Options=[]`、`NodeDataSize=-1`、`DefaultNodeHeight=18`、`RootNodeCount=0`、`Indent=16`、`ShowButtons/ShowTreeLines/ShowRoot/ToggleOnDblClick=True`、`HotTrack=False`、`SearchTimeout=1000`、`ScrollBars=ssBoth`、`AutoExpand=False`、`RightClickSelect=True`、`HideSelection=True`、`ShowSeparators=False`、`TabStop=True`）等于默认值时不写入文件。`Header` / `Columns` 作为子对象随控件流式保存（列类已在单元 `initialization` 中 `RegisterClass`）。
+- **DFM / LFM 序列化**：声明了 `default` 的属性（`Options=[]`、`NodeDataSize=-1`、`DefaultNodeHeight=18`、`RootNodeCount=0`、`Indent=16`、`ShowButtons/ShowTreeLines/ShowRoot/ToggleOnDblClick=True`、`HotTrack=False`、`SearchTimeout=1000`、`ScrollBars=ssBoth`、`AutoExpand=False`、`RightClickSelect=True`、`HideSelection=True`、`ShowSeparators=False`、`SortType=stNone`、`MultiSelectStyle=[msControlSelect, msShiftSelect, msVisibleOnly]`、`TabStop=True`）等于默认值时不写入文件。`Header` / `Columns` 作为子对象随控件流式保存（列类已在单元 `initialization` 中 `RegisterClass`）。
 - **内嵌滚动条是私有的**：`VScroll` / `HScroll` 只读可访问（供测试 / 布局），不暴露 `OnScroll`，且不做缓动动画。应监听宿主树自身的事件。
 
 ---

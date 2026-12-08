@@ -11907,6 +11907,8 @@ type
     property RightClickSelect;
     property HideSelection;
     property ShowSeparators;
+    property SortType;
+    property MultiSelectStyle;
     property SearchTimeout;
     property Align;
     property Anchors;

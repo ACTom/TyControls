@@ -2343,6 +2343,11 @@ msgctxt "tycontrols.strconsts.rstytoolwindowrestore"
 msgid "Restore"
 msgstr ""
 
+#: tycontrols.strconsts.rstytreeloadbadlevel
+#, object-pascal-format
+msgid "Line %d of the tree file is indented by %d tabs, but at most %d are allowed there."
+msgstr ""
+
 #: tycontrols.strconsts.rstyupdownalreadyassociated
 #, object-pascal-format
 msgid "\"%s\" is already associated with the up-down \"%s\"."

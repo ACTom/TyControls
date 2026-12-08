@@ -118,9 +118,11 @@ type
   PTyTreeNode = ^TTyTreeNode;
 
   { nsHeightExplicit: the height was set with NodeHeight[] -- the app's, kept when the
-    others are decided again (RestampNodeHeights). }
+    others are decided again (RestampNodeHeights).
+    nsSortPending (#416): this node's children came or changed while SortType keeps them in
+    order; it is in TTyCustomTreeView's list of parents to sort (FlushPendingSorts). }
   TTyNodeState = (nsInitialized, nsHasChildren, nsExpanded, nsVisible, nsSelected,
-                  nsHeightMeasured, nsDeleting, nsClearing, nsHeightExplicit);
+                  nsHeightMeasured, nsDeleting, nsClearing, nsHeightExplicit, nsSortPending);
   TTyNodeStates = set of TTyNodeState;
 
   TTyNodeInitState = (ivsHasChildren, ivsExpanded, ivsSelected, ivsReInit);
@@ -292,6 +294,10 @@ type
     var DefaultDraw: Boolean) of object;
 
 const
+  { #416. MultiSelectStyle's default: Ctrl and Shift both, a Shift range over what is on screen
+    -- what a multi-select tree here has always done. NOT LCL's / VCL's [msControlSelect]
+    alone, under which Shift would stop extending the selection on every existing form. }
+  TyTreeDefaultMultiSelectStyle = [msControlSelect, msShiftSelect, msVisibleOnly];
   { #99. The main column's leading inset and the gap in front of a caption, in logical px:
     what --treeview-margin and --treeview-icon-gap fall back to. 4 is --listview-text-margin's
     default, so a tree lines up with list rows; 2 is the gap a caption always had. }
@@ -391,6 +397,7 @@ type
     procedure SetExpanded(AValue: Boolean);
     procedure SetCheckType(AValue: TTyCheckType);
     procedure SetCheckState(AValue: TTyCheckState);
+    procedure SetData(AValue: Pointer);
   protected
     function GetDisplayName: string; override;
     { #321: a move inside Items.BeginUpdate is a change of shape the tree hears of only at
@@ -407,7 +414,8 @@ type
     function  HasChildren: Boolean;
     { 本条目子树(含自身)占的条目个数 —— 插入点计算用。 }
     function  SubTreeCount: Integer;
-    property  Data: Pointer read FData write FData;
+    { #416: under SortType stData / stBoth a new Data re-sorts the node, as LCL's SetData. }
+    property  Data: Pointer read FData write SetData;
     { 物化之后对应的记录节点;未物化 / 虚拟模式下为 nil。只读:节点由条目层建。 }
     property  Node: PTyTreeNode read FNode;
     property  TreeNodes: TTyTreeNodes read GetTreeNodes;
@@ -488,9 +496,20 @@ type
     property TopLvlItems[AIndex: Integer]: TTyTreeNodeItem read GetTopLvlItems;
   end;
 
+  { #416: the byte-order mark of the last tree file LoadFromStream read, which SaveToStream
+    writes again. }
+  TTyTreeFileBOM = (tfbNone, tfbUTF8, tfbUTF16LE, tfbUTF16BE);
+
   TTyCustomTreeView = class(TTyCustomControl, ITyScrollBarFrameHost)
   private
     FRoot: PTyTreeNode;
+    { #416: how the last tree file was written -- its byte-order mark, its line break and
+      whether its last line ended in one -- so that a file loaded and saved again comes back
+      byte for byte. A tree that never loaded one saves with no mark, LineEnding, and a
+      break after every line. }
+    FFileBOM:           TTyTreeFileBOM;
+    FFileLineBreak:     string;
+    FFileTrailingBreak: Boolean;
     FNodeDataSize: Integer;     // -1 until set
     FNodeAllocSize: Integer;    // TreeNodeSize + Max(0, FNodeDataSize)
     { 条目模型(见单元中部 §条目模型)。FItemMode 只由 RebuildFromItems 改;
@@ -710,11 +729,33 @@ type
     FSortedColumn:     Integer;   // last key SortTree ran with — so a width/reorder
     FSortedDirection:  TTySortDirection;  //   change (same key) does NOT re-sort the tree
     FCustomSortProc:   TTyTreeNodeCompare;   { live only for the duration of CustomSort }
+    { #416: SortType, and the parents whose children are to be put in its order (each flagged
+      nsSortPending, so it is listed once; nil = a parent freed since). }
+    FSortType:         TSortType;
+    FSortPending:      array of PTyTreeNode;
+    FSortPendingCount: Integer;
+    FFlushingSorts:    Boolean;
+    { #416: LCL / VCL MultiSelectStyle -- which gestures extend a multi-selection, and over
+      what. }
+    FMultiSelectStyle: TMultiSelectStyle;
     { B1: tree option flags }
     FOptions:          TTyTreeOptions;
     procedure OverrideCursor(AOn: Boolean; AWith: TCursor);
 
     procedure SetOptions(AValue: TTyTreeOptions);
+    { #416: SortType and the order it keeps -- see the implementations. }
+    procedure SetSortType(AValue: TSortType);
+    function  SortTypeKeepsOrder: Boolean;
+    procedure MarkSortPending(AParent: PTyTreeNode);
+    procedure UnmarkSortPending(ANode: PTyTreeNode);
+    procedure SortChildrenInStandingOrder(AParent: PTyTreeNode);
+    procedure SetMultiSelectStyle(AValue: TMultiSelectStyle);
+    { #416: msSiblingOnly -- every selected node that is not a sibling of APrimary is
+      deselected; True when one was. }
+    function  KeepOnlySiblingsOf(APrimary: PTyTreeNode): Boolean;
+    { #416: the range walks' next node: on screen (msVisibleOnly), or any node the tree has
+      that is not hidden with NodeVisible[], into collapsed ones too. }
+    function  NextInRange(Node: PTyTreeNode): PTyTreeNode;
     { density: stored-sentinel accessors for the default node/row height. Reading
       returns the pinned value when explicit, else the --item-height token. }
     function  GetDefaultNodeHeight: Integer;
@@ -1324,6 +1365,28 @@ type
       compares the MAIN-column text the painter shows (GetNodeSearchText), case-
       insensitively, and needs no handler. Node = nil sorts the whole tree. }
     function AlphaSort(Node: PTyTreeNode = nil): Boolean;
+    { #416. VCL / LCL TCustomTreeView.SaveToFile & co.: the tree as indented text -- one
+      node a line, its caption after one tab per level. Load replaces the tree with the
+      file's, in the item mode (Items), so it raises ETyTreeItemMode where Items cannot be
+      used (OnGetText assigned, NodeDataSize set, a descendant that builds its own nodes).
+      Save writes every node the tree has: in the item mode the items, in the virtual mode
+      the nodes it has made (a collapsed node whose children OnInitChildren has not made yet
+      is saved without them), each caption as the tree shows it.
+
+      A file round-trips byte for byte: a file loaded and saved again is the same file. Its
+      byte-order mark (UTF-8, UTF-16 LE / BE: the text is converted, and back), its line
+      break (the first one in the file: CR LF, LF or CR; another kind inside a line is part
+      of that caption) and whether the last line ends in one are kept for the save. Leading
+      SPACES are caption, not indentation (VCL counts them as levels, which no file it writes
+      needs and which would not round-trip). A line indented more than one tab deeper than
+      the line before it -- or the first line indented at all -- is not a tree: ETreeViewError,
+      and the tree is left as it was. A caption that itself begins with a tab, or holds the
+      file's line break, cannot be told apart from the format and does not survive a save
+      and a load. }
+    procedure SaveToStream(AStream: TStream);
+    procedure SaveToFile(const AFileName: string);
+    procedure LoadFromStream(AStream: TStream);
+    procedure LoadFromFile(const AFileName: string);
     { LCL parity: sort with a plain FUNCTION rather than a method-pointer event
       (comctrls.pp:3712/:2965). OnCompareNodes is restored afterwards. }
     function CustomSort(SortProc: TTyTreeNodeCompare; Node: PTyTreeNode = nil): Boolean;
@@ -1380,6 +1443,10 @@ type
     { LCL parity switches — see the field declarations for the LCL line numbers and for
       why RightClickSelect defaults True here where LCL defaults False. }
     property ScrollBars: TScrollStyle read FScrollBars write SetScrollBars default ssBoth;
+    { #416. Put the children whose order SortType keeps into it now -- what the tree does by
+      itself before it is next painted or hit-tested and at EndUpdate. A virtual tree's app
+      that adds nodes and reads their order straight away calls it in between. }
+    procedure FlushPendingSorts;
   protected
     { B (columns): header sub-object }
     property Header: TTyHeader read FHeader write SetHeader;
@@ -1406,6 +1473,30 @@ type
     property RightClickSelect: Boolean read FRightClickSelect write FRightClickSelect default True;
     property HideSelection: Boolean read FHideSelection write SetHideSelection default True;
     property ShowSeparators: Boolean read FShowSeparators write SetShowSeparators default False;
+    { #416: LCL / VCL SortType. Not stNone: the nodes are sorted now and kept in order -- a
+      node added (Items.Add*, AddChild, children made on expanding, a drop), or an item whose
+      Text changes (stText, stBoth) or whose Data changes (stData, stBoth), takes its place
+      among its siblings without another Sort. The order: OnCompareNodes when assigned (with
+      Column -1), else the caption as AlphaSort compares it; stData sorts only with
+      OnCompareNodes, as in LCL. A tree the header has sorted keeps the header's order
+      instead. In the item mode it is in order as Items.Add* returns; in the virtual mode, whose
+      captions come from data the application fills in after AddChild, before the tree is next
+      painted or hit-tested, at EndUpdate, or at FlushPendingSorts. }
+    property SortType: TSortType read FSortType write SetSortType default stNone;
+    { #416: LCL / VCL MultiSelectStyle, with toMultiSelect.
+        msControlSelect  Ctrl+click and Ctrl+Space add a node to the selection or take it out;
+                         without, a Ctrl+click is a plain click.
+        msShiftSelect    Shift+click and Shift with the arrow / Home / End / Page keys select
+                         a range from the anchor (Ctrl+Shift+click adds it, with
+                         msControlSelect); without, they are plain clicks and moves.
+        msVisibleOnly    a range is the nodes on screen; without, it takes in the nodes of
+                         collapsed branches between its ends too.
+        msSiblingOnly    the selection only ever holds siblings: whatever a gesture selects
+                         that is not a sibling of the node it ended on is let go.
+      The default is TyTreeDefaultMultiSelectStyle -- NOT LCL's and VCL's [msControlSelect],
+      which would take Shift ranges from every existing tree. }
+    property MultiSelectStyle: TMultiSelectStyle read FMultiSelectStyle
+      write SetMultiSelectStyle default TyTreeDefaultMultiSelectStyle;
     { ③d C1: ms of keyboard idle before the incremental-search buffer auto-resets
       (next printable char starts a fresh search). Default 1000. }
     property SearchTimeout: Integer read FSearchTimeout write FSearchTimeout default 1000;
@@ -1552,6 +1643,8 @@ type
     property RightClickSelect;
     property HideSelection;
     property ShowSeparators;
+    property SortType;
+    property MultiSelectStyle;
     property SearchTimeout;
     { C1: re-published standard LCL properties }
     property Align;
@@ -1636,7 +1729,8 @@ function TyTreeCaptionSlots(ACellLeft, ACellRight, APPI, AIndent, ALevel, AMargi
 implementation
 
 uses
-  LCLVersion,              { LCL_FULLVERSION }
+  LCLVersion,
+  tyControls.StrConsts,    { #416: rsTyTreeLoadBadLevel }              { LCL_FULLVERSION }
   BGRABitmap,              { #416: OnBeforeCellPaint's cell, read and written as a layer }
   tyControls.Css.Values,
   tyControls.TreeLines;    { #280: the lines and the boxed +/-, shared with the grid }
@@ -1903,6 +1997,20 @@ begin
   if FCheckState = AValue then Exit;
   FCheckState := AValue;
   Changed(False);
+end;
+
+procedure TTyTreeNodeItem.SetData(AValue: Pointer);
+var
+  nodes: TTyTreeNodes;
+begin
+  if FData = AValue then Exit;
+  FData := AValue;
+  { only a tree that orders by Data hears of it: Data is the app's, and nothing else of the
+    tree depends on it }
+  nodes := GetTreeNodes;
+  if (nodes <> nil) and (nodes.GetOwner is TTyCustomTreeView)
+    and (TTyCustomTreeView(nodes.GetOwner).SortType in [stData, stBoth]) then
+    Changed(False);
 end;
 
 { 父 = 往前找第一个 Level 更小的条目。 }
@@ -2657,8 +2765,10 @@ begin
     end
     else if inRange then
       InternalSetSelected(n, True);
-    n := GetNextVisibleNoInit(n);
+    { #416: "visible" is msVisibleOnly's; without it the walk goes into collapsed branches }
+    n := NextInRange(n);
   end;
+  KeepOnlySiblingsOf(ATarget);   { #416: msSiblingOnly }
 end;
 
 function TTyCustomTreeView.SelectedCount: Integer;
@@ -2691,6 +2801,10 @@ begin
     end;
     n := GetNextVisibleNoInit(n);
   end;
+  { #416: msSiblingOnly keeps the focused node's siblings (the first selected node's when
+    nothing has the focus) }
+  if FFocusedNode <> nil then KeepOnlySiblingsOf(FFocusedNode)
+  else KeepOnlySiblingsOf(GetFirstSelected);
   if didAny then
   begin
     RequestRepaint;
@@ -2809,7 +2923,8 @@ begin
     FocusedNode := ANode;
     Exit;
   end;
-  if AExtend then
+  { #416: Shift extends only with msShiftSelect; without, a Shift move is a plain one }
+  if AExtend and (msShiftSelect in FMultiSelectStyle) then
   begin
     if FRangeAnchor = nil then
     begin
@@ -2995,8 +3110,9 @@ begin
     end
     else if inRange then
       InternalSetSelected(n, True);
-    n := GetNextVisibleNoInit(n);
+    n := NextInRange(n);   { #416: msVisibleOnly or the whole branch }
   end;
+  KeepOnlySiblingsOf(ATarget);   { #416: msSiblingOnly }
 end;
 
 { ── ③d C1 ── incremental type-to-find search ──────────────────────────────── }
@@ -3997,6 +4113,10 @@ begin
   FLastMouseColumn  := NoColumn;
   FLastMouseHitPart := hpNowhere;
   FHintColumn       := NoColumn;   { #416 }
+  FMultiSelectStyle := TyTreeDefaultMultiSelectStyle;   { #416 }
+  FFileBOM          := tfbNone;    { #416: as a file written here first }
+  FFileLineBreak    := LineEnding;
+  FFileTrailingBreak := True;
   { ③f F2: node-drag — idle state }
   FDragNode         := nil;
   FDragActive       := False;
@@ -4279,6 +4399,14 @@ begin
   if csLoading in ComponentState then Exit;
   if not FItemMode or FItemsPending then Exit;
   ApplyItemToNode(AItem);
+  { #416: a caption (or Data) that changed may move under SortType -- LCL's TTreeNode.SetText.
+    Asking on every change of an item is a stable sort of a sorted level when it was not the
+    text: nothing moves. }
+  if SortTypeKeepsOrder and (AItem <> nil) and (AItem.Node <> nil) then
+  begin
+    MarkSortPending(AItem.Node^.Parent);
+    if FUpdateDepth = 0 then FlushPendingSorts;
+  end;
   RequestRepaint;
 end;
 
@@ -4604,6 +4732,7 @@ begin
         changes together with the new nodes. }
       RebuildFromItems;
     end;
+    FlushPendingSorts;   { #416 }
   finally
     { Reset before calling out, including when the rebuild raised. }
     case FViewPending of
@@ -4719,6 +4848,7 @@ begin
       Inc(addedH, child^.NodeHeight);
     end;
     Node^.ChildCount := NewCount;
+    MarkSortPending(Node);   { #416: SortType puts the new ones in their places }
     // Each new node has TotalCount=1; increment ancestors by addedC
     AdjustTotalCount(Node, addedC);
     // Children contribute height only when parent is expanded (root is always expanded)
@@ -4824,6 +4954,7 @@ begin
   end;
   if FSelectedNode = Node then FSelectedNode := nil;
   if FRangeAnchor  = Node then FRangeAnchor  := nil;
+  UnmarkSortPending(Node);   { #416: not a parent to sort any more }
 
   // Recursively free all children first (depth-first)
   while Node^.FirstChild <> nil do DeleteNode(Node^.FirstChild);
@@ -5102,6 +5233,7 @@ begin
   ReindexSiblings(oldParent);
   if newParent <> oldParent then
     ReindexSiblings(newParent);
+  MarkSortPending(newParent);   { #416: under SortType a drop takes its sorted place }
 
   ItemsFollowNodeOrder;   { #141: a drag in Items mode moves the items too }
   InvalidateTreeLayout;
@@ -5295,6 +5427,9 @@ begin
   FSelectedNode   := nil;
   FRangeAnchor    := nil;
   FEditNode       := nil;   { ③e E4: dangling-pointer hygiene (CancelEdit already nulled it) }
+  { #416: nothing left to sort but the root's (empty) level }
+  FSortPendingCount := 0;
+  Exclude(FRoot^.States, nsSortPending);
 end;
 
 { ── A5 ── lazy lifecycle ─────────────────────────────────────────────────── }
@@ -5845,6 +5980,7 @@ begin
   ANodeTop := 0;
   FLastGetNodeAtVisits := 0;
   if Y < 0 then Exit;
+  FlushPendingSorts;   { #416: a hit test answers in the order on screen }
 
   { B3: rebuild cache if dirty, then find the nearest mark at or below Y. }
   ValidateCache;
@@ -6544,6 +6680,7 @@ var
   end;
 
 begin
+  FlushPendingSorts;  // #416: SortType's order before anyone sees it
   SyncNodeHeights;    // #75: a density or theme switch moved the default row height
   UpdateScrollBars;   // keep scrollbar range current (cheap; no-op when clean)
 
@@ -8003,6 +8140,7 @@ var
   headerCol: Integer;
   col: TTyColumn;
   col2: Integer;   { E3: column under the cursor (out param of the hit-test) }
+  effShift, effCtrl: Boolean;   { #416: the modifiers MultiSelectStyle lets count }
 begin
   { #253: a press of any button ends what the one before it put off. }
   FPressNode := nil;
@@ -8097,8 +8235,13 @@ begin
         { Determine whether this part counts as a selectable hit }
         if (toFullRowSelect in FOptions) or (part in [hpLabel, hpImage, hpStateIcon]) then
         begin
-          { Multi-select modifier matrix }
-          if (ssShift in Shift) and (ssCtrl in Shift) then
+          { Multi-select modifier matrix. #416: a modifier counts only where MultiSelectStyle
+            lets it -- Ctrl with msControlSelect, Shift with msShiftSelect, and Ctrl+Shift
+            without msShiftSelect is a plain click, as VCL's ShiftSelectNode makes it. }
+          effShift := (ssShift in Shift) and (msShiftSelect in FMultiSelectStyle);
+          effCtrl  := (ssCtrl in Shift) and (msControlSelect in FMultiSelectStyle)
+                      and ((not (ssShift in Shift)) or effShift);
+          if effShift and effCtrl then
           begin
             { Ctrl+Shift: extend range on top of existing selection (no clear) }
             if FRangeAnchor = nil then FRangeAnchor := node;
@@ -8106,7 +8249,7 @@ begin
             MoveFocusOnly(node);
             if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
           end
-          else if ssShift in Shift then
+          else if effShift then
           begin
             { Shift: select range from anchor to node; anchor unchanged }
             if FRangeAnchor = nil then FRangeAnchor := node;
@@ -8114,10 +8257,11 @@ begin
             MoveFocusOnly(node);
             if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
           end
-          else if ssCtrl in Shift then
+          else if effCtrl then
           begin
             { Ctrl: toggle membership; update anchor; no clear }
             InternalSetSelected(node, not (nsSelected in node^.States));
+            KeepOnlySiblingsOf(node);   { #416: msSiblingOnly }
             FRangeAnchor := node;
             MoveFocusOnly(node);
             if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
@@ -8736,12 +8880,13 @@ begin
       Exit;
     end;
 
-    { Ctrl+Space — toggle selection on the focused node }
-    if (ssCtrl in Shift) and (Key = VK_SPACE) then
+    { Ctrl+Space — toggle selection on the focused node (#416: with msControlSelect) }
+    if (ssCtrl in Shift) and (Key = VK_SPACE) and (msControlSelect in FMultiSelectStyle) then
     begin
       if cur <> nil then
       begin
         InternalSetSelected(cur, not (nsSelected in cur^.States));
+        KeepOnlySiblingsOf(cur);   { #416: msSiblingOnly }
         RequestRepaint;
         if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
       end;
@@ -8749,8 +8894,9 @@ begin
       Exit;
     end;
 
-    { Shift+Down — move caret down and extend range from anchor to caret }
-    if (ssShift in Shift) and (Key = VK_DOWN) then
+    { Shift+Down — move caret down and extend range from anchor to caret
+      (#416: with msShiftSelect; without, the plain move below) }
+    if (ssShift in Shift) and (Key = VK_DOWN) and (msShiftSelect in FMultiSelectStyle) then
     begin
       if cur = nil then
         nxt := GetFirstVisibleNoInit
@@ -8769,7 +8915,7 @@ begin
     end;
 
     { Shift+Up — move caret up and extend range from anchor to caret }
-    if (ssShift in Shift) and (Key = VK_UP) then
+    if (ssShift in Shift) and (Key = VK_UP) and (msShiftSelect in FMultiSelectStyle) then
     begin
       if cur <> nil then
       begin
@@ -10004,6 +10150,217 @@ begin
     Include(Result, htOnRight);
 end;
 
+{ ── #416 MultiSelectStyle ──────────────────────────────────────────────────── }
+
+procedure TTyCustomTreeView.SetMultiSelectStyle(AValue: TMultiSelectStyle);
+var
+  primary: PTyTreeNode;
+begin
+  if FMultiSelectStyle = AValue then Exit;
+  FMultiSelectStyle := AValue;
+  { a selection made before msSiblingOnly came on keeps to it from now: VCL's ValidateSelection }
+  if (toMultiSelect in FOptions) and (FSelectionCount > 1) then
+  begin
+    primary := FFocusedNode;
+    if (primary = nil) or not (nsSelected in primary^.States) then primary := GetFirstSelected;
+    if KeepOnlySiblingsOf(primary) then
+    begin
+      RequestRepaint;
+      if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
+    end;
+  end;
+end;
+
+function TTyCustomTreeView.KeepOnlySiblingsOf(APrimary: PTyTreeNode): Boolean;
+var
+  dropped: Boolean;
+
+  procedure Walk(AParent: PTyTreeNode);
+  var
+    c: PTyTreeNode;
+  begin
+    c := AParent^.FirstChild;
+    while c <> nil do
+    begin
+      if (nsSelected in c^.States) and (c^.Parent <> APrimary^.Parent) then
+      begin
+        InternalSetSelected(c, False);
+        dropped := True;
+      end;
+      if c^.FirstChild <> nil then Walk(c);
+      c := c^.NextSibling;
+    end;
+  end;
+
+begin
+  Result := False;
+  if not (msSiblingOnly in FMultiSelectStyle) or (APrimary = nil) or (APrimary = FRoot)
+    or (FSelectionCount = 0) then Exit;
+  dropped := False;
+  { every node, the ones under a collapsed parent too: a hidden selection is still one }
+  Walk(FRoot);
+  Result := dropped;
+end;
+
+function TTyCustomTreeView.NextInRange(Node: PTyTreeNode): PTyTreeNode;
+var
+  descend: Boolean;
+begin
+  if msVisibleOnly in FMultiSelectStyle then Exit(GetNextVisibleNoInit(Node));
+  { pre-order over every node the tree has made, collapsed or not -- but not into or onto a
+    node hidden with NodeVisible[], which is not in the tree as far as a user can tell }
+  Result := Node;
+  descend := True;
+  repeat
+    if descend and (Result^.FirstChild <> nil) then
+      Result := Result^.FirstChild
+    else
+      while Result <> nil do
+      begin
+        if Result^.NextSibling <> nil then
+        begin
+          Result := Result^.NextSibling;
+          Break;
+        end;
+        Result := Result^.Parent;
+        if (Result = FRoot) or (Result = PTyTreeNode(Self)) then
+        begin
+          Result := nil;
+          Break;
+        end;
+      end;
+    descend := (Result <> nil) and (nsVisible in Result^.States);
+  until (Result = nil) or (nsVisible in Result^.States);
+end;
+
+{ ── #416 SortType: an order kept as nodes come ───────────────────────────────
+
+  VCL and LCL sort a tree when SortType is set and again when a node's Text (or Data) changes;
+  the ask here is the step past that -- a node ADDED later takes its place too, which is what
+  "the tree is sorted" means to a user. A node's parent is marked when its children change
+  (SetChildCount, a drop, an item's text), and the marked parents are sorted before anything
+  looks at the order: at the outer EndUpdate (which is where the item mode's every Items.Add*
+  ends, so the items are in order when it returns), before a paint and before a hit test.
+  Not at the moment of AddChild: a virtual tree's caption comes from data the application
+  fills in AFTER AddChild returns, and sorting then would sort on nothing.
+
+  The order is the header's while the header's sort is the tree's (FSortedColumn, set by
+  SortTree), so a node added to a tree sorted on column 2 descending lands there; otherwise
+  SortType's: OnCompareNodes when assigned, else AlphaSort's caption compare. }
+
+function TTyCustomTreeView.SortTypeKeepsOrder: Boolean;
+begin
+  Result := (FSortType in [stText, stBoth])
+    or ((FSortType = stData) and Assigned(FOnCompareNodes));
+end;
+
+procedure TTyCustomTreeView.MarkSortPending(AParent: PTyTreeNode);
+begin
+  if (AParent = nil) or not SortTypeKeepsOrder then Exit;
+  if nsSortPending in AParent^.States then Exit;
+  Include(AParent^.States, nsSortPending);
+  if FSortPendingCount = Length(FSortPending) then
+    SetLength(FSortPending, 2 * FSortPendingCount + 8);
+  FSortPending[FSortPendingCount] := AParent;
+  Inc(FSortPendingCount);
+end;
+
+{ A node about to be freed leaves the list (only a flagged one is looked for). }
+procedure TTyCustomTreeView.UnmarkSortPending(ANode: PTyTreeNode);
+var
+  i: Integer;
+begin
+  if (ANode = nil) or not (nsSortPending in ANode^.States) then Exit;
+  Exclude(ANode^.States, nsSortPending);
+  for i := 0 to FSortPendingCount - 1 do
+    if FSortPending[i] = ANode then FSortPending[i] := nil;
+end;
+
+procedure TTyCustomTreeView.SortChildrenInStandingOrder(AParent: PTyTreeNode);
+var
+  saved: TTyTreeCompareEvent;
+  col: Integer;
+  dir: TTySortDirection;
+begin
+  if (AParent^.ChildCount < 2) then Exit;
+  saved := FOnCompareNodes;
+  if (FSortedColumn <> NoColumn) and (FHeader <> nil)
+    and (FHeader.SortColumn = FSortedColumn) and (FHeader.SortDirection = FSortedDirection) then
+  begin
+    col := FSortedColumn;
+    dir := FSortedDirection;
+  end
+  else
+  begin
+    col := NoColumn;
+    dir := sdAscending;
+    if not Assigned(FOnCompareNodes) then FOnCompareNodes := @AlphaCompare;
+  end;
+  try
+    Sort(AParent, col, dir, True);   { FSorting is on: no catch-up, no item sync per level }
+  finally
+    FOnCompareNodes := saved;
+  end;
+end;
+
+procedure TTyCustomTreeView.FlushPendingSorts;
+var
+  i: Integer;
+  p: PTyTreeNode;
+begin
+  if FSortPendingCount = 0 then Exit;
+  if FFlushingSorts or FSorting or FRebuildingItems
+    or ([csLoading, csDestroying] * ComponentState <> []) then Exit;
+  FFlushingSorts := True;
+  FSorting := True;
+  try
+    i := 0;
+    { a sort can make children (InitChildren of a lazy level), which marks their parent and
+      grows the list: walk it by index until it stops growing }
+    while i < FSortPendingCount do
+    begin
+      p := FSortPending[i];
+      Inc(i);
+      if p = nil then Continue;
+      Exclude(p^.States, nsSortPending);
+      if SortTypeKeepsOrder then SortChildrenInStandingOrder(p);
+    end;
+    FSortPendingCount := 0;
+  finally
+    FSorting := False;
+    FFlushingSorts := False;
+  end;
+  FCacheValid := False;
+  FRangeY := ContentHeight;
+  ItemsFollowNodeOrder;   { #141: the items take the nodes' order }
+  RequestRepaint;
+end;
+
+procedure TTyCustomTreeView.SetSortType(AValue: TSortType);
+
+  procedure MarkAll(AParent: PTyTreeNode);
+  var
+    c: PTyTreeNode;
+  begin
+    if AParent^.ChildCount > 1 then MarkSortPending(AParent);
+    c := AParent^.FirstChild;
+    while c <> nil do
+    begin
+      if c^.FirstChild <> nil then MarkAll(c);
+      c := c^.NextSibling;
+    end;
+  end;
+
+begin
+  if FSortType = AValue then Exit;
+  FSortType := AValue;
+  if csLoading in ComponentState then Exit;   { Loaded's rebuild marks every parent }
+  if not SortTypeKeepsOrder then Exit;
+  { every level the tree has, collapsed ones too: LCL's AlphaSort on setting it }
+  MarkAll(FRoot);
+  if FUpdateDepth = 0 then FlushPendingSorts;
+end;
+
 { ── AlphaSort (comctrls.pp:3709) ─────────────────────────────────────────── }
 
 function TTyCustomTreeView.AlphaSort(Node: PTyTreeNode): Boolean;
@@ -10063,6 +10420,283 @@ begin
     what the user reads is what gets sorted. UTF8CompareText is case-insensitive
     and UTF-8 aware; CompareText would mis-order anything non-ASCII. }
   CompareResult := UTF8CompareText(GetNodeSearchText(Node1), GetNodeSearchText(Node2));
+end;
+
+{ ── #416 SaveToFile / LoadFromFile: the tree as indented text ───────────────── }
+
+{ UTF-16 code units (ABigEndian: high byte first) from byte AFrom of ABytes on, as the UTF-8
+  the tree holds; and back, written to AStream. The bytes are only ever indexed, never
+  converted as a string, so no code page has a say. An odd byte at the end is not a code
+  unit and is left out. }
+function TyTreeUTF16ToUTF8(const ABytes: string; AFrom: Integer; ABigEndian: Boolean): string;
+var
+  u: UnicodeString;
+  i, n, b: Integer;
+begin
+  n := (Length(ABytes) - AFrom + 1) div 2;
+  if n <= 0 then Exit('');
+  SetLength(u, n);
+  for i := 0 to n - 1 do
+  begin
+    b := AFrom + 2 * i;
+    if ABigEndian then
+      u[i + 1] := WideChar((Ord(ABytes[b]) shl 8) or Ord(ABytes[b + 1]))
+    else
+      u[i + 1] := WideChar(Ord(ABytes[b]) or (Ord(ABytes[b + 1]) shl 8));
+  end;
+  Result := UTF16ToUTF8(u);
+end;
+
+procedure TyTreeWriteUTF16(AStream: TStream; const AText: string; ABigEndian: Boolean);
+var
+  u: UnicodeString;
+  b: array of Byte;
+  i: Integer;
+begin
+  u := UTF8ToUTF16(AText);
+  if u = '' then Exit;
+  SetLength(b, 2 * Length(u));
+  for i := 1 to Length(u) do
+    if ABigEndian then
+    begin
+      b[2 * i - 2] := Ord(u[i]) shr 8;
+      b[2 * i - 1] := Ord(u[i]) and $FF;
+    end
+    else
+    begin
+      b[2 * i - 2] := Ord(u[i]) and $FF;
+      b[2 * i - 1] := Ord(u[i]) shr 8;
+    end;
+  AStream.WriteBuffer(b[0], Length(b));
+end;
+
+procedure TTyCustomTreeView.SaveToStream(AStream: TStream);
+const
+  MARK_UTF8:    array[0..2] of Byte = ($EF, $BB, $BF);
+  MARK_UTF16LE: array[0..1] of Byte = ($FF, $FE);
+  MARK_UTF16BE: array[0..1] of Byte = ($FE, $FF);
+var
+  body: string;
+  lines: array of string;
+  n, i, len, at: Integer;
+  node: PTyTreeNode;
+
+  procedure AddLine(ALevel: Integer; const AText: string);
+  begin
+    if n = Length(lines) then SetLength(lines, 2 * n + 16);
+    lines[n] := StringOfChar(#9, ALevel) + AText;
+    Inc(n);
+  end;
+
+begin
+  if AStream = nil then Exit;
+  n := 0;
+  lines := nil;
+  if FItemMode and (FItems <> nil) then
+    { the items: their text and level exactly, whatever the nodes have caught up with }
+    for i := 0 to FItems.Count - 1 do
+      AddLine(FItems[i].Level, FItems[i].Text)
+  else
+  begin
+    node := GetFirst;   { GetFirst / GetNext initialise each node: OnInitNode runs first }
+    while node <> nil do
+    begin
+      AddLine(GetNodeLevel(node), GetNodeText(node));
+      node := GetNext(node);
+    end;
+  end;
+  { one string, filled in place: a tree of many lines is not built by concatenation }
+  len := 0;
+  for i := 0 to n - 1 do
+  begin
+    Inc(len, Length(lines[i]));
+    if (i < n - 1) or FFileTrailingBreak then Inc(len, Length(FFileLineBreak));
+  end;
+  SetLength(body, len);
+  at := 1;
+  for i := 0 to n - 1 do
+  begin
+    if lines[i] <> '' then Move(lines[i][1], body[at], Length(lines[i]));
+    Inc(at, Length(lines[i]));
+    if (i < n - 1) or FFileTrailingBreak then
+    begin
+      Move(FFileLineBreak[1], body[at], Length(FFileLineBreak));
+      Inc(at, Length(FFileLineBreak));
+    end;
+  end;
+  case FFileBOM of
+    tfbUTF8:
+      begin
+        AStream.WriteBuffer(MARK_UTF8, SizeOf(MARK_UTF8));
+        if body <> '' then AStream.WriteBuffer(body[1], Length(body));
+      end;
+    tfbUTF16LE:
+      begin
+        AStream.WriteBuffer(MARK_UTF16LE, SizeOf(MARK_UTF16LE));
+        TyTreeWriteUTF16(AStream, body, False);
+      end;
+    tfbUTF16BE:
+      begin
+        AStream.WriteBuffer(MARK_UTF16BE, SizeOf(MARK_UTF16BE));
+        TyTreeWriteUTF16(AStream, body, True);
+      end;
+  else
+    if body <> '' then AStream.WriteBuffer(body[1], Length(body));
+  end;
+end;
+
+procedure TTyCustomTreeView.SaveToFile(const AFileName: string);
+var
+  fs: TFileStream;
+begin
+  fs := TFileStream.Create(AFileName, fmCreate);
+  try
+    SaveToStream(fs);
+  finally
+    fs.Free;
+  end;
+end;
+
+procedure TTyCustomTreeView.LoadFromStream(AStream: TStream);
+var
+  raw, body, brk: string;
+  bom: TTyTreeFileBOM;
+  trailing: Boolean;
+  lines: array of string;
+  levels: array of Integer;
+  n, i, start, lvl, allowed, len, blen: Integer;
+  it: TTyTreeNodeItem;
+
+  procedure AddLine(AFrom, ATo: Integer);   { body[AFrom..ATo-1] }
+  begin
+    if n = Length(lines) then SetLength(lines, 2 * n + 16);
+    lines[n] := Copy(body, AFrom, ATo - AFrom);
+    Inc(n);
+  end;
+
+begin
+  if AStream = nil then Exit;
+  { The same refusals RebuildFromItems makes, before anything is touched. }
+  if not SupportsItemModel then
+    raise ETyTreeItemMode.CreateFmt('%s "%s" owns its node data, so it cannot load a tree '
+      + 'file: the file would become its Items.', [ClassName, Name]);
+  if Assigned(FOnGetText) then ItemModeConflict('OnGetText');
+  if Assigned(FOnGetTextWithType) then ItemModeConflict('OnGetTextWithType');
+  if FNodeDataSize > 0 then ItemModeConflict('NodeDataSize');
+
+  raw := '';
+  len := AStream.Size - AStream.Position;
+  if len > 0 then
+  begin
+    SetLength(raw, len);
+    AStream.ReadBuffer(raw[1], len);
+  end;
+  { the byte-order mark }
+  bom := tfbNone;
+  if (len >= 3) and (raw[1] = #$EF) and (raw[2] = #$BB) and (raw[3] = #$BF) then
+  begin
+    bom := tfbUTF8;
+    body := Copy(raw, 4, MaxInt);
+  end
+  else if (len >= 2) and (raw[1] = #$FF) and (raw[2] = #$FE) then
+  begin
+    bom := tfbUTF16LE;
+    body := TyTreeUTF16ToUTF8(raw, 3, False);
+  end
+  else if (len >= 2) and (raw[1] = #$FE) and (raw[2] = #$FF) then
+  begin
+    bom := tfbUTF16BE;
+    body := TyTreeUTF16ToUTF8(raw, 3, True);
+  end
+  else
+    body := raw;   { UTF-8 without a mark, or bytes the tree keeps as they are }
+
+  { the line break: the file's first one; only that kind splits lines }
+  brk := FFileLineBreak;
+  len := Length(body);
+  for i := 1 to len do
+    if body[i] = #10 then
+    begin
+      brk := #10;
+      Break;
+    end
+    else if body[i] = #13 then
+    begin
+      if (i < len) and (body[i + 1] = #10) then brk := #13#10 else brk := #13;
+      Break;
+    end;
+  blen := Length(brk);
+
+  { the lines: n line breaks are n + 1 lines, the last of which, when empty, is only the
+    break after the one before it (TTyMemo's rule, #58) }
+  n := 0;
+  lines := nil;
+  trailing := False;
+  start := 1;
+  i := 1;
+  while i <= len do
+    if (body[i] = brk[1]) and ((blen = 1) or ((i < len) and (body[i + 1] = brk[2]))) then
+    begin
+      AddLine(start, i);
+      Inc(i, blen);
+      start := i;
+    end
+    else
+      Inc(i);
+  if start <= len then
+    AddLine(start, len + 1)
+  else if n > 0 then
+    trailing := True;
+
+  { the levels, all checked before the tree is touched }
+  SetLength(levels, n);
+  allowed := 0;
+  for i := 0 to n - 1 do
+  begin
+    lvl := 0;
+    while (lvl < Length(lines[i])) and (lines[i][lvl + 1] = #9) do Inc(lvl);
+    if lvl > allowed then
+      raise ETreeViewError.CreateFmt(rsTyTreeLoadBadLevel, [i + 1, lvl, allowed]);
+    levels[i] := lvl;
+    lines[i] := Copy(lines[i], lvl + 1, MaxInt);
+    allowed := lvl + 1;
+  end;
+
+  BeginUpdate;
+  try
+    { A virtual tree's nodes go too, even when the file is empty and no item replaces them. }
+    if not FItemMode then Clear;
+    FItems.BeginUpdate;
+    try
+      FItems.Clear;
+      for i := 0 to n - 1 do
+      begin
+        it := TTyTreeNodeItem(TCollection(FItems).Add);
+        it.FLevel := levels[i];
+        it.FText := lines[i];
+      end;
+      FItems.FStructural := True;
+    finally
+      FItems.EndUpdate;
+    end;
+  finally
+    EndUpdate;
+  end;
+  FFileBOM := bom;
+  FFileLineBreak := brk;
+  if n > 0 then FFileTrailingBreak := trailing;
+end;
+
+procedure TTyCustomTreeView.LoadFromFile(const AFileName: string);
+var
+  fs: TFileStream;
+begin
+  fs := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite);
+  try
+    LoadFromStream(fs);
+  finally
+    fs.Free;
+  end;
 end;
 
 { ── OnChanging: the veto in front of a selection move (comctrls.pp:3669) ─── }

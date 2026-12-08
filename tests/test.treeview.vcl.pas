@@ -121,6 +121,70 @@ type
     procedure TestTheItemsHintIsCopiedWithIt;
   end;
 
+  TTreeSaveLoadTest = class(TTreeVclTestBase)
+  private
+    FVirtualKids: Boolean;
+    procedure VirtualText(Sender: TTyCustomTreeView; Node: PTyTreeNode; var Text: string);
+    procedure VirtualInit(Sender: TTyCustomTreeView; ParentNode, Node: PTyTreeNode;
+      var InitStates: TTyNodeInitStates);
+    procedure VirtualKids(Sender: TTyCustomTreeView; Node: PTyTreeNode; var ChildCount: Cardinal);
+    function  Saved: RawByteString;
+    procedure Load(const ABytes: RawByteString);
+    procedure CheckRoundTrip(const AName: string; const ABytes: RawByteString);
+  published
+    procedure TestSaveWritesOneTabPerLevel;
+    procedure TestLoadBuildsTheTree;
+    procedure TestLoadThenSaveIsTheSameFile;
+    procedure TestUTF16IsReadAsTextAndWrittenBack;
+    procedure TestLeadingSpacesAreCaption;
+    procedure TestABadIndentRaisesAndLeavesTheTree;
+    procedure TestAnEmptyFileEmptiesTheTree;
+    procedure TestTheVirtualModeSavesItsNodes;
+    procedure TestATreeWithTextEventsDoesNotLoad;
+    procedure TestTheFileVersionsAgree;
+  end;
+
+  TTreeSortTypeTest = class(TTreeVclTestBase)
+  private
+    procedure DataText(Sender: TTyCustomTreeView; Node: PTyTreeNode; var Text: string);
+    procedure FreeData(Sender: TTyCustomTreeView; Node: PTyTreeNode);
+    procedure ByData(Sender: TTyCustomTreeView; Node1, Node2: PTyTreeNode; Column: Integer;
+      var CompareResult: Integer);
+    procedure ByLengthInColumn1(Sender: TTyCustomTreeView; Node1, Node2: PTyTreeNode;
+      Column: Integer; var CompareResult: Integer);
+    { the captions of AParent's children (nil: the top level), in order, comma-joined }
+    function  Order(AParent: PTyTreeNode): string;
+    function  ItemOrder: string;
+    function  AddVirtual(AParent: PTyTreeNode; const AText: string): PTyTreeNode;
+    procedure MakeItems;
+  published
+    procedure TestSettingItSortsEveryLevel;
+    procedure TestAnItemAddedLaterTakesItsPlace;
+    procedure TestARenamedItemMoves;
+    procedure TestStNoneKeepsTheOrderGiven;
+    procedure TestStDataSortsByTheHandlerAndOnData;
+    procedure TestTheVirtualModeSortsBeforeItIsLookedAt;
+    procedure TestTheHeadersOrderStands;
+  end;
+
+  TTreeMultiSelectStyleTest = class(TTreeVclTestBase)
+  private
+    FChanges: Integer;
+    procedure SelChanged(Sender: TObject);
+    procedure MakeTree(AExpand: Boolean);
+    function  Item(const AText: string): PTyTreeNode;
+    procedure Click(const AText: string; AShift: TShiftState);
+    function  Selection: string;
+  published
+    procedure TestTheDefaultIsCtrlShiftAndOnScreen;
+    procedure TestWithoutControlSelectCtrlIsAPlainClick;
+    procedure TestWithoutShiftSelectShiftIsAPlainClick;
+    procedure TestVisibleOnlyDecidesWhetherARangeGoesIntoBranches;
+    procedure TestSiblingOnlyKeepsARangeToTheTargetsSiblings;
+    procedure TestSiblingOnlyCtrlClickLetsTheOthersGo;
+    procedure TestTurningSiblingOnlyOnTrimsTheSelection;
+  end;
+
 implementation
 
 const
@@ -1024,8 +1088,588 @@ begin
   end;
 end;
 
+{ ── #416 SaveToFile / LoadFromFile ────────────────────────────────────────── }
+
+procedure TTreeSaveLoadTest.VirtualText(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+  var Text: string);
+begin
+  Text := Format('L%d-%d', [Sender.GetNodeLevel(Node), Node^.Index]);
+end;
+
+procedure TTreeSaveLoadTest.VirtualInit(Sender: TTyCustomTreeView; ParentNode,
+  Node: PTyTreeNode; var InitStates: TTyNodeInitStates);
+begin
+  if FVirtualKids and (Sender.GetNodeLevel(Node) = 0) then Include(InitStates, ivsHasChildren);
+end;
+
+procedure TTreeSaveLoadTest.VirtualKids(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+  var ChildCount: Cardinal);
+begin
+  ChildCount := 2;
+end;
+
+function TTreeSaveLoadTest.Saved: RawByteString;
+var
+  ms: TMemoryStream;
+begin
+  ms := TMemoryStream.Create;
+  try
+    FTree.SaveToStream(ms);
+    SetLength(Result, ms.Size);
+    if ms.Size > 0 then Move(ms.Memory^, Result[1], ms.Size);
+  finally
+    ms.Free;
+  end;
+end;
+
+procedure TTreeSaveLoadTest.Load(const ABytes: RawByteString);
+var
+  ms: TMemoryStream;
+begin
+  ms := TMemoryStream.Create;
+  try
+    if ABytes <> '' then ms.WriteBuffer(ABytes[1], Length(ABytes));
+    ms.Position := 0;
+    FTree.LoadFromStream(ms);
+  finally
+    ms.Free;
+  end;
+end;
+
+procedure TTreeSaveLoadTest.CheckRoundTrip(const AName: string; const ABytes: RawByteString);
+var
+  back: RawByteString;
+begin
+  Load(ABytes);
+  back := Saved;
+  AssertEquals(AName + ': as many bytes', Length(ABytes), Length(back));
+  AssertTrue(AName + ': the same bytes', CompareMem(@ABytes[1], @back[1], Length(ABytes)));
+end;
+
+{ Breaks when a level is not written as that many tabs before the caption, or a line does
+  not end in the line break (LineEnding for a tree that never loaded a file). }
+procedure TTreeSaveLoadTest.TestSaveWritesOneTabPerLevel;
+var
+  a: TTyTreeNodeItem;
+begin
+  a := FTree.Items.AddChild(nil, 'A');
+  FTree.Items.AddChild(FTree.Items.AddChild(a, 'A1'), 'A1a');
+  FTree.Items.AddChild(nil, 'B');
+  AssertEquals('A' + LineEnding + #9'A1' + LineEnding + #9#9'A1a' + LineEnding + 'B' + LineEnding,
+    string(Saved));
+end;
+
+{ Breaks when a loaded file's indentation does not become the tree's shape, or its captions
+  keep the tabs. }
+procedure TTreeSaveLoadTest.TestLoadBuildsTheTree;
+var
+  root: PTyTreeNode;
+begin
+  Load('Root'#13#10#9'Child'#13#10#9#9'Grand'#13#10#9'Second'#13#10'Other'#13#10);
+  AssertEquals('five nodes', 5, FTree.Items.Count);
+  AssertTrue('in the item mode', FTree.IsItemMode);
+  AssertEquals('Grand', FTree.Items[2].Text);
+  AssertEquals('its level', 2, FTree.Items[2].Level);
+  root := FTree.RootNode^.FirstChild;
+  AssertEquals('two top-level nodes', 2, Integer(FTree.RootNodeCount));
+  AssertEquals('Root has two children', 2, Integer(root^.ChildCount));
+  AssertEquals('the first of them', 'Child', FTree.NodeText[root^.FirstChild]);
+  AssertEquals('which has Grand', 'Grand', FTree.NodeText[root^.FirstChild^.FirstChild]);
+  AssertEquals('Other', FTree.NodeText[root^.NextSibling]);
+end;
+
+{ Breaks when a load and a save change the file: its line break (CR LF, LF, CR), whether its
+  last line ends in one, a UTF-8 mark, an empty line, a caption with a break of another kind,
+  or an empty file with only a mark in it. }
+procedure TTreeSaveLoadTest.TestLoadThenSaveIsTheSameFile;
+begin
+  CheckRoundTrip('CR LF', 'A'#13#10#9'B'#13#10'C'#13#10);
+  CheckRoundTrip('LF, no break at the end', 'A'#10#9'B'#10#9#9'C');
+  CheckRoundTrip('CR', 'A'#13#9'B'#13);
+  CheckRoundTrip('UTF-8 mark', #$EF#$BB#$BF'Wurzel'#13#10#9'Kind '#$C3#$A4#13#10);
+  CheckRoundTrip('empty lines', 'A'#13#10#13#10#9#13#10'B'#13#10#13#10);
+  CheckRoundTrip('another break inside a line', 'A'#10'B'#13#10'C'#10);
+  CheckRoundTrip('only a mark', #$EF#$BB#$BF);
+  CheckRoundTrip('one line, no break', 'Only');
+end;
+
+{ Breaks when a UTF-16 file (VCL's TEncoding.Unicode) is not read as its text, or is not
+  written back in its own encoding and byte order. }
+procedure TTreeSaveLoadTest.TestUTF16IsReadAsTextAndWrittenBack;
+const
+  { 'A' CR LF TAB 'ä' CR LF, little-endian }
+  LE: RawByteString = #$FF#$FE'A'#0#13#0#10#0#9#0#$E4#0#13#0#10#0;
+  BE: RawByteString = #$FE#$FF#0'A'#0#13#0#10#0#9#0#$E4#0#13#0#10;
+begin
+  Load(LE);
+  AssertEquals('two nodes', 2, FTree.Items.Count);
+  AssertEquals('the second, as UTF-8', #$C3#$A4, FTree.Items[1].Text);
+  AssertEquals('one level down', 1, FTree.Items[1].Level);
+  CheckRoundTrip('UTF-16 LE', LE);
+  CheckRoundTrip('UTF-16 BE', BE);
+end;
+
+{ Breaks when leading spaces are taken as indentation (VCL counts them; no file a tree writes
+  has them, and a caption that begins with spaces would not come back). }
+procedure TTreeSaveLoadTest.TestLeadingSpacesAreCaption;
+begin
+  Load('A'#10'  B'#10);
+  AssertEquals('two top-level nodes', 0, FTree.Items[1].Level);
+  AssertEquals('the spaces kept', '  B', FTree.Items[1].Text);
+  CheckRoundTrip('spaces', 'A'#10'  B'#10);
+end;
+
+{ Breaks when a line indented two levels deeper than the one before it, or a first line
+  indented at all, is loaded as something -- or when the tree is touched before the file is
+  found wrong. }
+procedure TTreeSaveLoadTest.TestABadIndentRaisesAndLeavesTheTree;
+var
+  raised: Boolean;
+begin
+  FTree.Items.AddChild(nil, 'Kept');
+  raised := False;
+  try
+    Load('A'#10#9#9'B'#10);
+  except
+    on E: ETreeViewError do
+    begin
+      raised := True;
+      AssertTrue('the message names the line', Pos('2', E.Message) > 0);
+    end;
+  end;
+  AssertTrue('two levels at once raises', raised);
+  AssertEquals('the tree is as it was', 1, FTree.Items.Count);
+  AssertEquals('Kept', FTree.Items[0].Text);
+  raised := False;
+  try
+    Load(#9'A'#10);
+  except
+    on E: ETreeViewError do raised := True;
+  end;
+  AssertTrue('an indented first line raises', raised);
+end;
+
+{ Breaks when an empty file leaves nodes behind -- a virtual tree's too. }
+procedure TTreeSaveLoadTest.TestAnEmptyFileEmptiesTheTree;
+begin
+  FTree.Items.AddChild(nil, 'A');
+  Load('');
+  AssertEquals('no items', 0, FTree.Items.Count);
+  AssertEquals('no nodes', 0, Integer(FTree.RootNodeCount));
+  FTree.RootNodeCount := 3;   { back in the virtual mode, no text events }
+  Load('');
+  AssertEquals('a virtual tree''s nodes too', 0, Integer(FTree.RootNodeCount));
+end;
+
+{ Breaks when a virtual tree is not saved from its nodes, with the captions OnGetText gives
+  and the levels the nodes have; and when a node is saved before it is initialised. }
+procedure TTreeSaveLoadTest.TestTheVirtualModeSavesItsNodes;
+var
+  n0: PTyTreeNode;
+begin
+  FVirtualKids := True;
+  FTree.OnGetText := @VirtualText;
+  FTree.OnInitNode := @VirtualInit;
+  FTree.OnInitChildren := @VirtualKids;
+  FTree.RootNodeCount := 2;
+  n0 := FTree.RootNode^.FirstChild;
+  FTree.InitNode(n0);
+  FTree.Expanded[n0] := True;
+  AssertEquals('L0-0' + LineEnding + #9'L1-0' + LineEnding + #9'L1-1' + LineEnding +
+    'L0-1' + LineEnding, string(Saved));
+end;
+
+{ Breaks when a tree whose captions come from OnGetText loads a file anyway (the file's
+  captions and the event's would both claim the nodes) or loses its nodes trying. }
+procedure TTreeSaveLoadTest.TestATreeWithTextEventsDoesNotLoad;
+var
+  raised: Boolean;
+begin
+  FTree.OnGetText := @VirtualText;
+  FTree.RootNodeCount := 2;
+  raised := False;
+  try
+    Load('A'#10);
+  except
+    on E: ETyTreeItemMode do raised := True;
+  end;
+  AssertTrue('refused', raised);
+  AssertEquals('the nodes stay', 2, Integer(FTree.RootNodeCount));
+  AssertFalse('still virtual', FTree.IsItemMode);
+end;
+
+{ Breaks when SaveToFile / LoadFromFile do not go through the stream versions. }
+procedure TTreeSaveLoadTest.TestTheFileVersionsAgree;
+var
+  fn: string;
+  other: TTyTreeView;
+begin
+  FTree.Items.AddChild(FTree.Items.AddChild(nil, 'A'), 'B');
+  fn := GetTempFileName(GetTempDir, 'tytree');
+  other := TTyTreeView.Create(nil);
+  try
+    FTree.SaveToFile(fn);
+    other.LoadFromFile(fn);
+    AssertEquals('both nodes', 2, other.Items.Count);
+    AssertEquals('B', other.Items[1].Text);
+    AssertEquals(1, other.Items[1].Level);
+  finally
+    other.Free;
+    DeleteFile(fn);
+  end;
+end;
+
+{ ── #416 SortType ──────────────────────────────────────────────────────────── }
+
+type
+  PTvVclText = ^string;
+
+procedure TTreeSortTypeTest.DataText(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+  var Text: string);
+begin
+  Text := PTvVclText(Sender.GetNodeData(Node))^;
+end;
+
+procedure TTreeSortTypeTest.FreeData(Sender: TTyCustomTreeView; Node: PTyTreeNode);
+begin
+  Finalize(PTvVclText(Sender.GetNodeData(Node))^);
+end;
+
+procedure TTreeSortTypeTest.ByData(Sender: TTyCustomTreeView; Node1, Node2: PTyTreeNode;
+  Column: Integer; var CompareResult: Integer);
+begin
+  CompareResult := PtrInt(Sender.NodeItem[Node1].Data) - PtrInt(Sender.NodeItem[Node2].Data);
+end;
+
+{ column 1 orders by the caption's length, anything else alphabetically }
+procedure TTreeSortTypeTest.ByLengthInColumn1(Sender: TTyCustomTreeView; Node1,
+  Node2: PTyTreeNode; Column: Integer; var CompareResult: Integer);
+begin
+  if Column = 1 then
+    CompareResult := Length(Sender.NodeText[Node1]) - Length(Sender.NodeText[Node2])
+  else
+    CompareResult := CompareText(Sender.NodeText[Node1], Sender.NodeText[Node2]);
+end;
+
+function TTreeSortTypeTest.Order(AParent: PTyTreeNode): string;
+var
+  c: PTyTreeNode;
+begin
+  Result := '';
+  if AParent = nil then AParent := FTree.RootNode;
+  c := AParent^.FirstChild;
+  while c <> nil do
+  begin
+    if Result <> '' then Result := Result + ',';
+    Result := Result + FTree.NodeText[c];
+    c := c^.NextSibling;
+  end;
+end;
+
+function TTreeSortTypeTest.ItemOrder: string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to FTree.Items.Count - 1 do
+  begin
+    if Result <> '' then Result := Result + ',';
+    Result := Result + FTree.Items[i].Text;
+  end;
+end;
+
+function TTreeSortTypeTest.AddVirtual(AParent: PTyTreeNode; const AText: string): PTyTreeNode;
+begin
+  Result := FTree.AddChild(AParent);
+  PTvVclText(FTree.GetNodeData(Result))^ := AText;   { the data comes after AddChild }
+end;
+
+procedure TTreeSortTypeTest.MakeItems;
+var
+  c: TTyTreeNodeItem;
+begin
+  FTree.Items.AddChild(nil, 'Beta');
+  FTree.Items.AddChild(nil, 'Alpha');
+  c := FTree.Items.AddChild(nil, 'Gamma');
+  FTree.Items.AddChild(c, 'zulu');
+  FTree.Items.AddChild(c, 'yankee');
+end;
+
+{ Breaks when setting SortType leaves the tree as it was, or sorts only the levels on screen
+  (Gamma's children are collapsed). }
+procedure TTreeSortTypeTest.TestSettingItSortsEveryLevel;
+begin
+  MakeItems;
+  FTree.SortType := stText;
+  AssertEquals('the top level', 'Alpha,Beta,Gamma', Order(nil));
+  AssertEquals('a collapsed level too', 'yankee,zulu', Order(FTree.Items[2].Node));
+  AssertEquals('the items follow', 'Alpha,Beta,Gamma,yankee,zulu', ItemOrder);
+end;
+
+{ Breaks when an item added later is not in its place as Items.Add* returns -- the nodes and
+  the items both. }
+procedure TTreeSortTypeTest.TestAnItemAddedLaterTakesItsPlace;
+begin
+  MakeItems;
+  FTree.SortType := stText;
+  FTree.Items.AddChild(nil, 'Delta');
+  AssertEquals('the nodes', 'Alpha,Beta,Delta,Gamma', Order(nil));
+  AssertEquals('the items', 'Alpha,Beta,Delta,Gamma,yankee,zulu', ItemOrder);
+  FTree.Items.AddChild(FTree.Items[3], 'xray');
+  AssertEquals('a child too', 'xray,yankee,zulu', Order(FTree.Items[3].Node));
+  FTree.Items.Add(FTree.Items[0], 'Aardvark');
+  AssertEquals('Add (a sibling)', 'Aardvark,Alpha,Beta,Delta,Gamma', Order(nil));
+end;
+
+{ Breaks when an item whose Text changes keeps its old place (LCL's TTreeNode.SetText). }
+procedure TTreeSortTypeTest.TestARenamedItemMoves;
+begin
+  MakeItems;
+  FTree.SortType := stText;
+  FTree.Items[0].Text := 'Omega';   { was Alpha }
+  AssertEquals('Beta,Gamma,Omega', Order(nil));
+end;
+
+{ Breaks when stNone sorts anything: a tree without SortType keeps the order it was given. }
+procedure TTreeSortTypeTest.TestStNoneKeepsTheOrderGiven;
+begin
+  MakeItems;
+  FTree.Items.AddChild(nil, 'Aardvark');
+  AssertEquals('as added', 'Beta,Alpha,Gamma,Aardvark', Order(nil));
+  FTree.SortType := stText;
+  FTree.SortType := stNone;
+  FTree.Items.AddChild(nil, 'Abacus');
+  AssertEquals('stNone again: appended', 'Aardvark,Alpha,Beta,Gamma,Abacus', Order(nil));
+end;
+
+{ Breaks when stData sorts without OnCompareNodes (LCL does not), or does not re-sort a node
+  whose Data changes. }
+procedure TTreeSortTypeTest.TestStDataSortsByTheHandlerAndOnData;
+begin
+  FTree.Items.AddChild(nil, 'one').Data := Pointer(30);
+  FTree.Items.AddChild(nil, 'two').Data := Pointer(10);
+  FTree.SortType := stData;
+  AssertEquals('no handler: no order', 'one,two', Order(nil));
+  FTree.OnCompareNodes := @ByData;
+  FTree.SortType := stNone;
+  FTree.SortType := stData;
+  AssertEquals('by Data', 'two,one', Order(nil));
+  FTree.Items.AddChild(nil, 'three').Data := Pointer(20);
+  AssertEquals('a new one by its Data', 'two,three,one', Order(nil));
+  FTree.Items[0].Data := Pointer(99);   { two }
+  AssertEquals('a changed Data moves it', 'three,one,two', Order(nil));
+end;
+
+{ Breaks when a virtual tree's nodes, whose captions come from data filled in after AddChild,
+  are not in order once the tree is looked at -- hit-tested, painted, or at EndUpdate. }
+procedure TTreeSortTypeTest.TestTheVirtualModeSortsBeforeItIsLookedAt;
+var
+  first: PTyTreeNode;
+  top: Integer;
+begin
+  FTree.NodeDataSize := SizeOf(string);
+  FTree.OnGetText := @DataText;
+  FTree.OnFreeNode := @FreeData;
+  FTree.SortType := stText;
+  AddVirtual(nil, 'Kilo');
+  AddVirtual(nil, 'Echo');
+  first := FTree.GetNodeAtOffset(0, top);
+  AssertEquals('a hit test sees the order', 'Echo', FTree.NodeText[first]);
+  AddVirtual(nil, 'Bravo');
+  FTree.XRender.Free;
+  AssertEquals('so does a paint', 'Bravo,Echo,Kilo', Order(nil));
+  FTree.BeginUpdate;
+  AddVirtual(nil, 'Alpha');
+  AddVirtual(nil, 'Foxtrot');
+  FTree.EndUpdate;
+  AssertEquals('and EndUpdate', 'Alpha,Bravo,Echo,Foxtrot,Kilo', Order(nil));
+  AddVirtual(nil, 'Charlie');
+  FTree.FlushPendingSorts;
+  AssertEquals('and FlushPendingSorts', 'Alpha,Bravo,Charlie,Echo,Foxtrot,Kilo', Order(nil));
+end;
+
+{ Breaks when a node added to a tree the header has sorted goes where SortType's own order
+  would put it instead of where the header's does. }
+procedure TTreeSortTypeTest.TestTheHeadersOrderStands;
+var
+  c: TTyColumn;
+begin
+  c := FTree.Header.Columns.Add as TTyColumn;
+  c.Width := 150;
+  c := FTree.Header.Columns.Add as TTyColumn;
+  c.Width := 100;
+  FTree.Header.MainColumn := 0;
+  FTree.Header.Options := [hoVisible, hoHeaderClickAutoSort];
+  FTree.OnCompareNodes := @ByLengthInColumn1;
+  FTree.Items.AddChild(nil, 'zz');
+  FTree.Items.AddChild(nil, 'a');
+  FTree.Items.AddChild(nil, 'yyy');
+  FTree.SortType := stText;
+  AssertEquals('SortType''s order (the handler, column -1)', 'a,yyy,zz', Order(nil));
+  FTree.Header.SortColumn := 1;     { the header sorts by column 1: by length }
+  AssertEquals('the header''s order', 'a,zz,yyy', Order(nil));
+  FTree.Items.AddChild(nil, 'bbbb');
+  AssertEquals('a new node in the header''s order', 'a,zz,yyy,bbbb', Order(nil));
+end;
+
+{ ── #416 MultiSelectStyle ──────────────────────────────────────────────────── }
+
+procedure TTreeMultiSelectStyleTest.SelChanged(Sender: TObject);
+begin
+  Inc(FChanges);
+end;
+
+{ A (A1, A2), B, C -- a multi-select item tree; AExpand opens A }
+procedure TTreeMultiSelectStyleTest.MakeTree(AExpand: Boolean);
+var
+  a: TTyTreeNodeItem;
+begin
+  a := FTree.Items.AddChild(nil, 'A');
+  FTree.Items.AddChild(a, 'A1');
+  FTree.Items.AddChild(a, 'A2');
+  FTree.Items.AddChild(nil, 'B');
+  FTree.Items.AddChild(nil, 'C');
+  FTree.Options := FTree.Options + [toMultiSelect];
+  if AExpand then FTree.Expanded[a.Node] := True;
+  FTree.OnSelectionChanged := @SelChanged;
+end;
+
+function TTreeMultiSelectStyleTest.Item(const AText: string): PTyTreeNode;
+var
+  i: Integer;
+begin
+  for i := 0 to FTree.Items.Count - 1 do
+    if FTree.Items[i].Text = AText then Exit(FTree.Items[i].Node);
+  Result := nil;
+end;
+
+procedure TTreeMultiSelectStyleTest.Click(const AText: string; AShift: TShiftState);
+var
+  nd: PTyTreeNode;
+  x, y: Integer;
+begin
+  nd := Item(AText);
+  x := FirstX(hpLabel, nd) + 3;
+  y := MidY(nd);
+  FTree.XMouseDown(mbLeft, AShift, x, y);
+  FTree.XMouseUp(mbLeft, AShift, x, y);
+end;
+
+{ the selected captions, in tree order, comma-joined -- the hidden ones too }
+function TTreeMultiSelectStyleTest.Selection: string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to FTree.Items.Count - 1 do
+    if FTree.NodeSelected[FTree.Items[i].Node] then
+    begin
+      if Result <> '' then Result := Result + ',';
+      Result := Result + FTree.Items[i].Text;
+    end;
+end;
+
+{ Breaks when the default changes what a multi-select tree has always done: Ctrl toggles,
+  Shift ranges over what is on screen. }
+procedure TTreeMultiSelectStyleTest.TestTheDefaultIsCtrlShiftAndOnScreen;
+begin
+  MakeTree(False);
+  AssertTrue('the default', FTree.MultiSelectStyle = TyTreeDefaultMultiSelectStyle);
+  Click('A', []);
+  Click('C', [ssShift]);
+  AssertEquals('a range on screen', 'A,B,C', Selection);
+  Click('B', [ssCtrl]);
+  AssertEquals('Ctrl takes one out', 'A,C', Selection);
+end;
+
+{ Breaks when a Ctrl+click (or Ctrl+Space) adds to the selection without msControlSelect. }
+procedure TTreeMultiSelectStyleTest.TestWithoutControlSelectCtrlIsAPlainClick;
+begin
+  MakeTree(False);
+  FTree.MultiSelectStyle := [msShiftSelect, msVisibleOnly];
+  Click('B', []);
+  Click('C', [ssCtrl]);
+  AssertEquals('only the node clicked', 'C', Selection);
+  FTree.XKeyDown(VK_SPACE, [ssCtrl]);   { the focus is on C }
+  AssertEquals('Ctrl+Space does not take it out either', 'C', Selection);
+end;
+
+{ Breaks when Shift (or Ctrl+Shift, or Shift with a key) selects a range without
+  msShiftSelect. }
+procedure TTreeMultiSelectStyleTest.TestWithoutShiftSelectShiftIsAPlainClick;
+begin
+  MakeTree(False);
+  FTree.MultiSelectStyle := [msControlSelect, msVisibleOnly];
+  Click('A', []);
+  Click('C', [ssShift]);
+  AssertEquals('Shift+click: only the node clicked', 'C', Selection);
+  Click('A', [ssShift, ssCtrl]);
+  AssertEquals('Ctrl+Shift+click: only the node clicked', 'A', Selection);
+  FTree.XKeyDown(VK_DOWN, [ssShift]);
+  AssertEquals('Shift+Down: a plain move', 'B', Selection);
+end;
+
+{ Breaks when a Shift range leaves out a collapsed branch's nodes without msVisibleOnly, or
+  takes them in with it. }
+procedure TTreeMultiSelectStyleTest.TestVisibleOnlyDecidesWhetherARangeGoesIntoBranches;
+begin
+  MakeTree(False);
+  Click('A', []);
+  Click('C', [ssShift]);
+  AssertEquals('msVisibleOnly: on screen', 'A,B,C', Selection);
+  FTree.MultiSelectStyle := [msControlSelect, msShiftSelect];
+  Click('A', []);
+  Click('C', [ssShift]);
+  AssertEquals('without: the collapsed branch too', 'A,A1,A2,B,C', Selection);
+  FTree.XKeyDown(VK_UP, [ssShift]);
+  AssertEquals('a range from the keys too', 'A,A1,A2,B', Selection);
+end;
+
+{ Breaks when msSiblingOnly lets a range keep nodes that are not the target's siblings. }
+procedure TTreeMultiSelectStyleTest.TestSiblingOnlyKeepsARangeToTheTargetsSiblings;
+begin
+  MakeTree(True);
+  FTree.MultiSelectStyle := TyTreeDefaultMultiSelectStyle + [msSiblingOnly];
+  Click('A', []);
+  Click('C', [ssShift]);
+  AssertEquals('A1 and A2 let go', 'A,B,C', Selection);
+end;
+
+{ Breaks when msSiblingOnly lets a Ctrl+click add a node of another level alongside the
+  selection instead of the selection giving way to it. }
+procedure TTreeMultiSelectStyleTest.TestSiblingOnlyCtrlClickLetsTheOthersGo;
+begin
+  MakeTree(True);
+  FTree.MultiSelectStyle := TyTreeDefaultMultiSelectStyle + [msSiblingOnly];
+  Click('A1', []);
+  Click('A2', [ssCtrl]);
+  AssertEquals('siblings: both', 'A1,A2', Selection);
+  Click('B', [ssCtrl]);
+  AssertEquals('another level: it alone', 'B', Selection);
+  Click('C', [ssCtrl]);
+  AssertEquals('and its siblings', 'B,C', Selection);
+end;
+
+{ Breaks when turning msSiblingOnly on leaves a selection across levels as it was, or
+  changes it without OnSelectionChanged. }
+procedure TTreeMultiSelectStyleTest.TestTurningSiblingOnlyOnTrimsTheSelection;
+begin
+  MakeTree(True);
+  Click('A1', []);
+  Click('B', [ssCtrl]);
+  AssertEquals('precondition', 'A1,B', Selection);
+  FChanges := 0;
+  FTree.MultiSelectStyle := FTree.MultiSelectStyle + [msSiblingOnly];
+  AssertEquals('the focused node''s level stays', 'B', Selection);
+  AssertEquals('and the change is told', 1, FChanges);
+  AssertEquals('the count follows', 1, FTree.SelectionCount);
+end;
+
 initialization
   RegisterTest(TTreeStateImageTest);
   RegisterTest(TTreeBeforeCellPaintTest);
   RegisterTest(TTreeNodeHintTest);
+  RegisterTest(TTreeSaveLoadTest);
+  RegisterTest(TTreeSortTypeTest);
+  RegisterTest(TTreeMultiSelectStyleTest);
 end.
