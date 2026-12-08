@@ -3,7 +3,7 @@ unit tyControls.HeaderControl;
 {$modeswitch advancedrecords}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType, ImgList, BGRACanvas2D, BGRABitmapTypes,
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, LMessages, ImgList, BGRACanvas2D, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller;
 
 const
@@ -84,6 +84,8 @@ type
     procedure SetStyle(AValue: TTyHeaderSectionStyle);
   protected
     function GetDisplayName: string; override;
+    { A move (the collection editor's, MoveSection's, a drag's) restructures the strip. }
+    procedure SetIndex(Value: Integer); override;
     { The strip's Images, which ImageIndex and ImageName index; nil outside a strip. }
     function OwnerImages: TCustomImageList;
     { Turn a pending ImageIndex into an ImageName once a list is there to look it up in. }
@@ -290,7 +292,13 @@ type
     FPressIndex: Integer;
     FPressOnCheck: Boolean;
     FDragging: Boolean;             // the press travelled past the threshold: a reorder drag
-    FDragCancelled: Boolean;        // Escape dropped the drag: its release clicks nothing
+    { The press was called off before its release -- Escape, another button, a lost capture, the
+      sections restructured under a drag -- so the left release still to come ends nothing and
+      clicks nothing. Cleared by that release or by the next press. }
+    FPressCancelled: Boolean;
+    { Inside LCL's own left button-up, which lets go of the capture BEFORE it calls MouseUp: the
+      CaptureChanged that comes of it is this release, not a capture taken away (#253). }
+    FReleasing: Boolean;
     FDragStartX: Integer;
     FDropIndex: Integer;            // the section the drag is over (where FPressIndex would go)
     FOnSectionCheck: TTyHeaderSectionEvent;
@@ -365,8 +373,15 @@ type
     procedure SetSectionMaxWidth(AIndex: Integer; AValue: Integer);
     { AWidth clamped by section AIndex's own limits (TTyHeaderSection.ClampWidth). }
     function ClampSectionWidth(AIndex, AWidth: Integer): Integer;
-    { The sections changed (an item, or the collection: added, deleted, moved, cleared). }
+    { A section's property changed, or the collection ended an update: repaint. }
     procedure SectionsChanged(AItem: TTyHeaderSection);
+    { Sections came, went or moved -- a real change of structure, never a property edit or a
+      BeginUpdate/EndUpdate around one. A press or a drag in flight is called off. }
+    procedure SectionsRestructured;
+    { Call off the press in flight -- and a drag or a divider resize it became -- so that its
+      release, if it ever comes, is no click and no drop. }
+    procedure CancelPress;
+    procedure WMLButtonUp(var Message: TLMLButtonUp); message LM_LBUTTONUP;
     { Device-px widths (scaled) — what the pure geometry actually tiles. }
     function DeviceWidths: TIntegerDynArray;
     function GetEffectiveSectionWidth(AIndex: Integer): Integer;
@@ -394,6 +409,11 @@ type
     procedure SectionEndDrag; virtual;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure Loaded; override;
+    { #253, as the tree and the list do: the capture taken away with the button down -- a modal
+      dialog, another application, a system drag -- ends the press. A reorder drag is dropped
+      where it started, a divider resize keeps the width it reached and is closed (tsTrackEnd,
+      then OnSectionResize), and the release that may come later is no click. }
+    procedure CaptureChanged; override;
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -923,6 +943,17 @@ begin
   if Collection is TTyHeaderSections then Result := TTyHeaderSections(Collection).FHeader;
 end;
 
+procedure TTyHeaderSection.SetIndex(Value: Integer);
+var
+  was: Integer;
+  h: TTyCustomHeaderControl;
+begin
+  was := Index;
+  inherited SetIndex(Value);
+  h := GetHeader;
+  if (Index <> was) and (h <> nil) then h.SectionsRestructured;
+end;
+
 function TTyHeaderSection.GetDisplayName: string;
 begin
   { The caption names the item in the collection editor, as LCL's does. }
@@ -1209,7 +1240,9 @@ begin
       if (Items[i] <> Item) and (Items[i].FOriginalIndex > gone) then
         Dec(Items[i].FOriginalIndex);
   end;
-  if FHeader <> nil then FHeader.SectionsChanged(nil);
+  { A section came or went: that is a change of structure, told now -- not at EndUpdate, which
+    also closes batches of plain property edits and cannot tell the two apart. }
+  if (FHeader <> nil) and (Action in [cnAdded, cnExtracting]) then FHeader.SectionsRestructured;
 end;
 
 procedure TTyHeaderSections.Update(Item: TCollectionItem);
@@ -1287,15 +1320,60 @@ end;
 
 procedure TTyCustomHeaderControl.SectionsChanged(AItem: TTyHeaderSection);
 begin
+  { Only a repaint. Update(nil) arrives at every EndUpdate -- a caption refreshed in a batch, an
+    Assign -- so it says nothing about structure; SectionsRestructured hears about that. }
   if csDestroying in ComponentState then Exit;
-  if AItem = nil then
-  begin
-    { Sections came, went or moved: a press or a drag in flight was about sections that are
-      not where they were, and the pointer is over a different one now. }
-    EndPress;
-    FHotIndex := -1;
-  end;
   Invalidate;
+end;
+
+procedure TTyCustomHeaderControl.SectionsRestructured;
+begin
+  if csDestroying in ComponentState then Exit;
+  { The press or the drag in flight was about sections that are not where they were. A drag
+    is called off rather than dropped on whatever slid under the pointer, and its release is no
+    click. The pointer is over a different section now. }
+  if FDragging or FResizing or (FPressIndex >= 0) then CancelPress;
+  FHotIndex := -1;
+  Invalidate;
+end;
+
+procedure TTyCustomHeaderControl.CancelPress;
+var
+  idx: Integer;
+begin
+  if FResizing then
+  begin
+    { The width the user reached stays; the drag is closed and reported in LCL's order, as a
+      release closes it, so a live preview set up on tsTrackBegin is torn down. }
+    FResizing := False;
+    idx := FResizeIndex;
+    FResizeIndex := -1;
+    FPressCancelled := True;
+    SectionTrack(idx, tsTrackEnd);
+    SectionResize(idx);
+    Exit;
+  end;
+  if FDragging or (FPressIndex >= 0) then FPressCancelled := True;
+  EndPress;
+end;
+
+procedure TTyCustomHeaderControl.WMLButtonUp(var Message: TLMLButtonUp);
+begin
+  { #253, the list's and the tree's pattern: LCL lets go of the capture first and calls
+    MouseUp after; the CaptureChanged in between is this release and must not cancel it. }
+  FReleasing := True;
+  try
+    inherited;
+  finally
+    FReleasing := False;
+  end;
+end;
+
+procedure TTyCustomHeaderControl.CaptureChanged;
+begin
+  inherited CaptureChanged;
+  if FReleasing or (csDestroying in ComponentState) then Exit;
+  CancelPress;
 end;
 
 procedure TTyCustomHeaderControl.Notification(AComponent: TComponent; Operation: TOperation);
@@ -1530,18 +1608,20 @@ end;
 
 procedure TTyCustomHeaderControl.EndPress;
 var
-  wasDragging: Boolean;
+  wasDragging, hadPress: Boolean;
 begin
   wasDragging := FDragging;
+  hadPress := FPressIndex >= 0;
+  { Every piece of the press goes BEFORE the capture does: letting go of it reaches
+    CaptureChanged, which must find nothing left to call off. }
   FDragging := False;
   FDropIndex := -1;
-  if wasDragging and HandleAllocated and MouseCapture then MouseCapture := False;
-  { Only a strip whose handlers are told about pressed sections has a pressed look to undo. }
-  if wasDragging or ((FPressIndex >= 0)
-     and (Assigned(FOnDrawSection) or Assigned(FOnCustomDrawSection))) then
-    Invalidate;
   FPressIndex := -1;
   FPressOnCheck := False;
+  if wasDragging and HandleAllocated and MouseCapture then MouseCapture := False;
+  { Only a strip whose handlers are told about pressed sections has a pressed look to undo. }
+  if wasDragging or (hadPress and (Assigned(FOnDrawSection) or Assigned(FOnCustomDrawSection))) then
+    Invalidate;
 end;
 
 procedure TTyCustomHeaderControl.MoveSection(AFromIndex, AToIndex: Integer);
@@ -2147,7 +2227,7 @@ begin
   inherited MouseDown(Button, Shift, X, Y);
   if (Button <> mbLeft) or not IsEnabled then Exit;
   EndPress;
-  FDragCancelled := False;
+  FPressCancelled := False;
   widths := DeviceWidths;
   // A boundary within the grip starts a resize; otherwise a plain section press.
   edge := TyHeaderResizeEdgeAtX(widths, ClientRect, X, ScaledGrip, IsRightToLeft);
@@ -2264,7 +2344,7 @@ begin
     EndPress;
     { Another button let go mid-drag drops nothing, like Escape -- and the left release still
       to come is the end of nothing either, not a click on whatever it lands on. }
-    if Button <> mbLeft then FDragCancelled := True;
+    if Button <> mbLeft then FPressCancelled := True;
     inherited MouseUp(Button, Shift, X, Y);
     if (Button = mbLeft) and (fromIdx >= 0) and (fromIdx < FSections.Count)
        and (toIdx >= 0) and (toIdx < FSections.Count) and (fromIdx <> toIdx)
@@ -2278,10 +2358,12 @@ begin
   pressIdx := FPressIndex;
   pressCheck := FPressOnCheck;
   EndPress;
-  if FDragCancelled then
+  if FPressCancelled then
   begin
-    { The release that ends a drag Escape dropped is the end of nothing: no click. }
-    FDragCancelled := False;
+    { The release that ends a press already called off -- Escape, another button, a lost
+      capture, sections restructured under a drag -- is the end of nothing: no click. Only the
+      LEFT release closes it: another button let go first leaves it for the left one. }
+    if Button = mbLeft then FPressCancelled := False;
     inherited MouseUp(Button, Shift, X, Y);
     Exit;
   end;
@@ -2346,7 +2428,7 @@ begin
   if (Key = VK_ESCAPE) and FDragging then
   begin
     EndPress;
-    FDragCancelled := True;
+    FPressCancelled := True;
     Key := 0;
     Exit;
   end;

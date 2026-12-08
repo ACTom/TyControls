@@ -2,6 +2,8 @@ unit test.headercontrol.vcl;
 {$mode objfpc}{$H+}
 
 { #427 / #428: what TTyHeaderControl gained for VCL's THeaderControl --
+    THeaderCaptureTest     what else ends a press or a drag (a structural change, a lost
+                           capture), and the keyboard's section across a move;
     THeaderSectionsTest    the sections as a published collection (LCL's THeaderSections):
                            streaming, OriginalIndex, the per-facet accessors, Assign;
     THeaderLayoutTest      the pure section layout and drop-index functions;
@@ -19,7 +21,8 @@ unit test.headercontrol.vcl;
 interface
 
 uses
-  Classes, SysUtils, Types, TypInfo, Graphics, Forms, Controls, LCLType, ImgList, fpcunit, testregistry,
+  Classes, SysUtils, Types, TypInfo, Graphics, Forms, Controls, LCLType, LMessages, ImgList,
+  fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Controller, tyControls.Base, tyControls.ImageCollection, tyControls.HeaderControl;
 
@@ -121,6 +124,25 @@ type
     procedure AnItemIsNamedByItsText;
     procedure ASectionAddedMidDragEndsTheDrag;
     procedure ADragReordersTheCollection;
+  end;
+
+  { The review of the batch: what ends a press or a drag besides its own release, and the
+    keyboard's section across a move. The capture tests give the strip a window handle, so the
+    capture is a real one and LM_CANCELMODE / LM_LBUTTONUP go the way LCL sends them. }
+  THeaderCaptureTest = class(THeaderFixture)
+  private
+    FResizeProbeEnds, FResizeProbeResizes, FResizeProbeWidth: Integer;
+    procedure TrackSeen(AHeader: TTyCustomHeaderControl; AIndex, AWidth: Integer;
+      AState: TTyHeaderTrackState);
+    procedure ResizeSeen(AHeader: TTyCustomHeaderControl; AIndex, AWidth: Integer);
+  published
+    procedure AStructuralChangeMidDragIsNoClick;
+    procedure AfterADropTheNextClickCounts;
+    procedure ACaptionBatchMidDragKeepsTheDrag;
+    procedure ALostCaptureEndsTheDrag;
+    procedure ALostCaptureEndsTheResize;
+    procedure ARealReleaseStillDrops;
+    procedure AMoveTakesTheKeyboardSectionAlong;
   end;
 
   { The protected seams, opened for the tests. }
@@ -1214,6 +1236,7 @@ begin
     FHdr.Down(50, 12);
     FHdr.Move(250, 12);
     FHdr.Key(VK_ESCAPE);
+    FHdr.UpRight(250, 12);   // another button let go first leaves the left release cancelled
     FHdr.Up(250, 12);
     AssertEquals('not asked', 0, probe.Drags);
     AssertEquals('nothing moved', 'A', FHdr.SectionText[0]);
@@ -1602,6 +1625,7 @@ begin
   probe := TProbe.Create;
   try
     FHdr.OnSectionDrag := @probe.Drag;
+    FHdr.OnSectionClick := @probe.Click;
     FHdr.DragReorder := True;
     FHdr.Down(50, 12);
     FHdr.Move(250, 12);
@@ -1609,6 +1633,7 @@ begin
     FHdr.Up(250, 12);
     AssertEquals('the drag ended with the change: nothing is asked', 0, probe.Drags);
     AssertEquals('and the new section was not moved', 'X', FHdr.SectionText[0]);
+    AssertEquals('and the release that ends it is no click', 0, probe.Clicks);
   finally
     probe.Free;
   end;
@@ -1626,7 +1651,218 @@ begin
   AssertEquals('and its index is where it is now', 2, FHdr.Sections[2].Index);
 end;
 
+{ ==== THeaderCaptureTest ==== }
+
+procedure THeaderCaptureTest.TrackSeen(AHeader: TTyCustomHeaderControl; AIndex, AWidth: Integer;
+  AState: TTyHeaderTrackState);
+begin
+  if AState = tsTrackEnd then Inc(FResizeProbeEnds);
+end;
+
+procedure THeaderCaptureTest.ResizeSeen(AHeader: TTyCustomHeaderControl; AIndex, AWidth: Integer);
+begin
+  Inc(FResizeProbeResizes);
+  FResizeProbeWidth := AWidth;
+end;
+
+procedure THeaderCaptureTest.AStructuralChangeMidDragIsNoClick;
+var
+  probe: TProbe;
+  kind: Integer;
+begin
+  probe := TProbe.Create;
+  try
+    FHdr.OnSectionClick := @probe.Click;
+    FHdr.OnSectionDrag := @probe.Drag;
+    FHdr.DragReorder := True;
+    { Each kind of change of structure, made while section 0 is dragged over section 1:
+      an insert, an append, a delete, a move. }
+    for kind := 0 to 3 do
+    begin
+      FHdr.ClearSections;
+      FHdr.AddSection('A', 100);
+      FHdr.AddSection('B', 100);
+      FHdr.AddSection('C', 100);
+      probe.Drags := 0;
+      probe.Clicks := 0;
+      FHdr.Down(50, 12);
+      FHdr.Move(150, 12);
+      case kind of
+        0: FHdr.InsertSection(0, 'X');   // a timer adds a column mid-drag
+        1: FHdr.Sections.Add.Text := 'X';
+        2: FHdr.DeleteSection(2);
+        3: FHdr.MoveSection(1, 2);
+      end;
+      FHdr.Up(150, 12);
+      AssertEquals(Format('change %d: the drag is called off, nothing asked', [kind]), 0, probe.Drags);
+      AssertEquals(Format('change %d: and its release is no click', [kind]), 0, probe.Clicks);
+      AssertTrue(Format('change %d: so nothing is sorted', [kind]),
+        (FHdr.Sort[0] = hsdNone) and (FHdr.Sort[1] = hsdNone));
+    end;
+    FHdr.Down(50, 12);
+    FHdr.Up(50, 12);
+    AssertEquals('the next press clicks as ever', 1, probe.Clicks);
+  finally
+    probe.Free;
+  end;
+end;
+
+procedure THeaderCaptureTest.AfterADropTheNextClickCounts;
+var
+  probe: TProbe;
+begin
+  probe := TProbe.Create;
+  try
+    FHdr.OnSectionClick := @probe.Click;
+    FHdr.OnSectionDrag := @probe.Drag;
+    FForm.HandleNeeded;
+    FHdr.HandleNeeded;
+    FHdr.DragReorder := True;
+    FHdr.Down(50, 12);
+    FHdr.Move(250, 12);   // the drag takes the capture
+    FHdr.Up(250, 12);     // and the drop lets go of it itself
+    AssertEquals('dropped', 1, probe.Drags);
+    FHdr.Down(150, 12);
+    FHdr.Up(150, 12);
+    AssertEquals('letting go of its own capture did not call off the next click', 1, probe.Clicks);
+  finally
+    probe.Free;
+  end;
+end;
+
+procedure THeaderCaptureTest.ACaptionBatchMidDragKeepsTheDrag;
+var
+  probe: TProbe;
+begin
+  probe := TProbe.Create;
+  try
+    FHdr.SectionText[0] := 'A';
+    FHdr.OnSectionClick := @probe.Click;
+    FHdr.OnSectionDrag := @probe.Drag;
+    FHdr.DragReorder := True;
+    FHdr.Down(50, 12);
+    FHdr.Move(250, 12);
+    FHdr.Sections.BeginUpdate;     // a caption refreshed in a batch: nothing moved
+    FHdr.Sections[1].Text := 'B (3)';
+    FHdr.Sections.EndUpdate;
+    FHdr.Sections[2] := FHdr.Sections[2];
+    FHdr.Up(250, 12);
+    AssertEquals('the drag is still on and drops', 1, probe.Drags);
+    AssertEquals('A moved', 'A', FHdr.SectionText[2]);
+    AssertEquals('no click', 0, probe.Clicks);
+  finally
+    probe.Free;
+  end;
+end;
+
+procedure THeaderCaptureTest.ALostCaptureEndsTheDrag;
+var
+  probe: TProbe;
+  b: TBGRABitmap;
+begin
+  probe := TProbe.Create;
+  try
+    FHdr.SectionText[0] := 'A';
+    FHdr.OnSectionClick := @probe.Click;
+    FHdr.OnSectionDrag := @probe.Drag;
+    FForm.HandleNeeded;
+    FHdr.HandleNeeded;
+    FHdr.DragReorder := True;
+    FHdr.Down(50, 12);
+    FHdr.Move(250, 12);
+    FHdr.Perform(LM_CANCELMODE, 0, 0);   // a modal dialog or another app takes the mouse
+    b := Render;
+    try
+      AssertFalse('no drop mark left on screen', IsMagenta(b.GetPixel(298, 12)));
+    finally
+      b.Free;
+    end;
+    FHdr.Up(250, 12);
+    AssertEquals('nothing dropped', 0, probe.Drags);
+    AssertEquals('nothing moved', 'A', FHdr.SectionText[0]);
+    AssertEquals('and the release that may still come is no click', 0, probe.Clicks);
+  finally
+    probe.Free;
+  end;
+end;
+
+procedure THeaderCaptureTest.ALostCaptureEndsTheResize;
+var
+  trackEnds, resizes, lastW: Integer;
+begin
+  FForm.HandleNeeded;
+  FHdr.HandleNeeded;
+  FHdr.Down(100, 12);     // the 0|1 boundary
+  FHdr.Move(120, 12);
+  AssertEquals('dragged wider', 120, FHdr.SectionWidth[0]);
+  FResizeProbeEnds := 0;
+  FResizeProbeResizes := 0;
+  FHdr.OnSectionTrack := @TrackSeen;
+  FHdr.OnSectionResize := @ResizeSeen;
+  FHdr.Perform(LM_CANCELMODE, 0, 0);
+  trackEnds := FResizeProbeEnds;
+  resizes := FResizeProbeResizes;
+  lastW := FResizeProbeWidth;
+  AssertEquals('the drag is closed (tsTrackEnd)', 1, trackEnds);
+  AssertEquals('and the settled width reported once', 1, resizes);
+  AssertEquals('at the width it had', 120, lastW);
+  FHdr.Hover(160, 12);   // back over the strip, no button held
+  AssertEquals('a hover does not resize any more', 120, FHdr.SectionWidth[0]);
+end;
+
+procedure THeaderCaptureTest.ARealReleaseStillDrops;
+var
+  probe: TProbe;
+begin
+  probe := TProbe.Create;
+  try
+    FHdr.SectionText[0] := 'A';
+    FHdr.OnSectionDrag := @probe.Drag;
+    FHdr.OnSectionClick := @probe.Click;
+    FForm.HandleNeeded;
+    FHdr.HandleNeeded;
+    FHdr.DragReorder := True;
+    FHdr.Down(50, 12);
+    FHdr.Move(250, 12);
+    { The way LCL delivers a release: it lets go of the capture first, then calls MouseUp. }
+    FHdr.Perform(LM_LBUTTONUP, 0, PtrInt(Word(250) or (Word(12) shl 16)));
+    AssertEquals('the release is not taken for a lost capture: it drops', 1, probe.Drags);
+    AssertEquals('A moved', 'A', FHdr.SectionText[2]);
+    AssertEquals('no click', 0, probe.Clicks);
+  finally
+    probe.Free;
+  end;
+end;
+
+procedure THeaderCaptureTest.AMoveTakesTheKeyboardSectionAlong;
+var
+  probe: TProbe;
+begin
+  probe := TProbe.Create;
+  try
+    FHdr.OnSectionClick := @probe.Click;
+    FHdr.SectionText[0] := 'A';
+    FHdr.SectionText[1] := 'B';
+    FHdr.SectionText[2] := 'C';
+    FHdr.Key(VK_HOME);            // the keyboard is on A (0)
+    FHdr.MoveSection(0, 2);       // B C A: the keyboard's section is now 2
+    FHdr.Key(VK_SPACE);
+    AssertEquals('Space clicks the moved section', 2, probe.LastClick);
+    FHdr.Key(VK_LEFT);            // on C (1)
+    FHdr.MoveSection(0, 2);       // C A B: C slides down to 0
+    FHdr.Key(VK_SPACE);
+    AssertEquals('a section shifted toward the start keeps the keyboard', 0, probe.LastClick);
+    FHdr.MoveSection(2, 0);       // B C A: C shifts up to 1
+    FHdr.Key(VK_SPACE);
+    AssertEquals('and one shifted toward the end', 1, probe.LastClick);
+    AssertEquals('it is C all along', 'C', FHdr.SectionText[probe.LastClick]);
+  finally
+    probe.Free;
+  end;
+end;
+
 initialization
+  RegisterTest(THeaderCaptureTest);
   RegisterTest(THeaderSectionsTest);
   RegisterTest(THeaderLayoutTest);
   RegisterTest(THeaderImageTest);
