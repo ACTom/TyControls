@@ -5,7 +5,7 @@ unit test.dialogs.textfile;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Forms, Dialogs, ExtCtrls, fpcunit, testregistry,
+  Classes, SysUtils, Types, Math, Controls, Forms, Dialogs, ExtCtrls, fpcunit, testregistry,
   tyControls.Dialogs, tyControls.Dialogs.FileDialog, tyControls.Dialogs.TextFile,
   tyControls.ComboBox, tyControls.StrConsts;
 type
@@ -118,6 +118,7 @@ var
   d: TTyOpenTextFileDialog;
   f: TTyTextFileDialogForm;
   cr: TRect;
+  pw, ph: Integer;
 begin
   d := TTyOpenTextFileDialog.Create(nil);
   try
@@ -136,6 +137,10 @@ begin
       AssertTrue('and is at least as wide', f.EncodingBox.Width >= TFormAccess(f).FilterBox.Width);
       AssertEquals('the label ends a gap before the box', f.EncodingBox.Left - f.Px(8),
         f.EncodingLabel.Left + f.EncodingLabel.Width);
+      pw := 0; ph := 0;
+      f.EncodingLabel.GetPreferredSize(pw, ph, True);
+      AssertEquals('as wide as its caption needs, 64 px at least', Max(f.Px(64), pw),
+        f.EncodingLabel.Width);
       cr := f.ContentRect;
       AssertTrue('inside the content', f.EncodingBox.Top + f.EncodingBox.Height <= cr.Bottom);
     finally f.Free; end;

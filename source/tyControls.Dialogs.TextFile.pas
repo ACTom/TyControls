@@ -96,10 +96,10 @@ type
 implementation
 
 const
-  Gap  = 8;    { the file dialog's gap between controls }
-  LblH = 20;   { the file dialog's label height }
-  LblW = 64;   { floor of a label's width (#248) }
-  RowH = 30;   { a field's height at classic density }
+  cGap  = 8;    { the file dialog's gap between controls }
+  cLblH = 20;   { the file dialog's label height }
+  cLblW = 64;   { floor of a label's width (#248) }
+  cRowH = 30;   { a field's height at classic density }
 
 type
   TBoxAccess = class(TTyComboBox);
@@ -156,7 +156,7 @@ end;
 function TTyTextFileDialogForm.FieldHeight: Integer;
 begin
   { The height of the fields of the rows above (TTyFileDialogForm.LayoutContent). }
-  Result := Px(TyDensityHeight(Controller, RowH));
+  Result := Px(TyDensityHeight(Controller, cRowH));
 end;
 
 procedure TTyTextFileDialogForm.SetShowEncodings(AValue: Boolean);
@@ -221,10 +221,10 @@ begin
     for i := 0 to FEncBox.Items.Count - 1 do
       boxW := Max(boxW, TBoxAccess(FEncBox).FieldWidthFor(FEncBox.Items[i]));
     FEncBox.SetBounds(boxR - boxW, ARow.Top, boxW, AFieldH);
-    lblW := WidthToShow(FEncLabel, LblW);
-    lblX := FEncBox.Left - Px(Gap) - lblW;
-    FEncLabel.SetBounds(lblX, ARow.Top + (AFieldH - Px(LblH)) div 2, lblW, Px(LblH));
-    r.Right := lblX - Px(Gap);
+    lblW := WidthToShow(FEncLabel, cLblW);
+    lblX := FEncBox.Left - Px(cGap) - lblW;
+    FEncLabel.SetBounds(lblX, ARow.Top + (AFieldH - Px(cLblH)) div 2, lblW, Px(cLblH));
+    r.Right := lblX - Px(cGap);
   end;
   inherited LayoutExtraRow(r, AFieldH);
 end;
