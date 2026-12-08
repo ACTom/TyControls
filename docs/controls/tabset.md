@@ -2,7 +2,7 @@
 
 ## 1. 概述
 
-`TTyTabSet` 是 TyControls 库中的**纯页签条**控件，继承自 `TTyCustomTabStrip`（SP1 页签头引擎，位于 `tyControls.TabStrip`）。它**只是一条页签标题栏**——渲染 / 悬停 / 溢出滚动 / 关闭 × / 拖拽重排 / 键盘导航全由引擎负责，但它**不承载任何页面容器**（与 `TTyPageControl` 不同）。页签标题存放在一个 `TStrings`（`Tabs`）里，"选中态"仅由 `TabIndex` + `OnChange` 表达。典型用途：需要一排可切换标签、但内容切换由业务代码自行处理的场景（如自定义视图切换器、筛选条）。
+`TTyTabSet` 是 TyControls 库中的**纯页签条**控件，继承自 `TTyCustomTabStrip`（SP1 页签头引擎，位于 `tyControls.TabStrip`）。它**只是一条页签标题栏**——渲染 / 悬停 / 溢出滚动 / 关闭 × / 拖拽重排 / 键盘导航全由引擎负责，但它**不承载任何页面容器**（与 `TTyPageControl` 不同）。页签是一个设计期可编辑的集合（`TabItems`，4.0 起），`Tabs` 是它们标题的 `TStrings` 视图；"选中态"由 `TabIndex` + `OnChange` 表达。典型用途：需要一排可切换标签、但内容切换由业务代码自行处理的场景（如自定义视图切换器、筛选条）。
 
 ---
 
@@ -57,7 +57,8 @@ uses tyControls.TabSet;
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `Tabs` | `TStrings` | `[]`（空列表） | 页签标题列表。内部由 `TStringList` 支撑（以获得其 `OnChange`），但声明类型为 `TStrings`。写入时调用 `Assign` 复制内容；列表变化（增删改）触发重绘，选中留在**原来那个页签**上：先按标题认，标题对不上的新项若所在位置上的旧项也已不在列表里，就当作改了名。所以在选中项前面增删一项，`TabIndex` 跟着挪；选中的页签被删掉（或被关闭按钮关掉），就选它位置上的那一个（没有就选最后一个）。`TabIndex` 变了、或选中的已不是原来那个页签，都会触发 `OnChange`。拖拽重排时选中同样跟着页签走。 |
+| `TabItems` | `TTyTabItems` | 空 | 页签集合（4.0 起），在对象检查器里逐个编辑。每项有 `Caption`、`ImageName` / `ImageIndex`、`Hint`、`Width`、`Visible`、`Closable`、`Modified`、`Preview`、`Pinned`、`Tag`、`Control`，代码里还有 `Data`、`Selected`。窗体文件存的就是它。见 §6「页签集合」。 |
+| `Tabs` | `TStrings` | `[]`（空列表） | 页签标题的视图：增删改、移动一个字符串，就是增删改、移动对应的那一项，`Objects[I]` 就是 `TabItems[I].Data`。在 `BeginUpdate` / `EndUpdate` 之间改（`Assign`、`Text`、对象检查器的字符串编辑器），标题还在的项原样保留，设在上面的宽度、图标、提示不丢。**不写进窗体文件**（`stored False`），以前存了 `Tabs.Strings` 的窗体照样能读，读进来就是项。选中留在**原来那个页签**上：插入、删除、移动都按项认；在一次 `Assign` 里按标题认，标题对不上的新项若所在位置上的旧项也已不在了，就当作改了名。选中的页签被删掉（或被关闭按钮关掉），就选它位置上的那一个（没有就选最后一个），并触发 `OnChange`。 |
 | `TabIndex` | `Integer` | `-1` | 当前选中页签索引；`-1` 表示无选中。写入等价于调用 `SetTabIndex`（夹紧、触发 `OnChanging` 否决钩子、`DoSelectTab`、`OnChange`）。声明了 `default -1`。 |
 | `TabPosition` | `TTabPosition` | `tpTop` | 标签条贴哪条边。在标签头引擎上是 `public`，在 `TTyTabSet` 与 `TTyPageControl` 上才 published（`TTyRibbon` 是同一引擎的第三个子类，它的 File 页签与 KeyTip 角标钉死在顶边）。`tpLeft` 的纯页签条正是"侧边栏"那个形态，也是本属性在这个控件上最主要的用途。**侧边标签不旋转文字**，条带宽度取最宽的标题——完整规则与和 LCL 的分歧见 [`pagecontrol.md` §6](pagecontrol.md)。 |
 | `MultiLine` | `Boolean` | `False` | 页签放不下时**折行**填满整条带，而不是留溢出箭头横向滚动。打开后**溢出箭头一定消失**、滚动偏移归零——两者互斥。条带厚度变成 `RowCount ×` 一行（`AutoSize` 时控件要的就是这么高；`tpLeft` / `tpRight` 时要的是条带的宽度）。纯页签条是最适合折行的形态：它没有页面体来跟它抢空间，多出来的行只花掉控件自己的高度。published 的位置与 `TabPosition` 同理。完整规则见 [`pagecontrol.md` §6](pagecontrol.md)。 |
@@ -79,7 +80,7 @@ uses tyControls.TabSet;
 | `TabsClosable` | `Boolean` | `False` | 为 `True` 时每个页签头右侧渲染关闭 × 字形，点击触发 `OnTabClose`。只让当前页签显示、换颜色或换图标，用 `CloseButton` 属性或 `--tab-close-*` 令牌，见 §5「关闭按钮」。 |
 | `CloseButton` | `TTyTabCloseButton` | 全部跟随主题 | 关闭按钮显示在哪些页签上，以及它的颜色、圆角和大小，在对象检查器里展开来改。读写的是本控件 `StyleOverride` 里的 `--tab-close-*` 令牌，自己不存值。见 §5「关闭按钮」。4.0 起。 |
 | `MiddleClickClose` | `Boolean` | `True` | 鼠标中键点页签即关闭它，走的是关闭 × 的同一条路（`OnTabClose` 照样可以否决）。只在 `TabsClosable = True` 时生效，固定（Pinned）的页签不会被中键关掉。见 §6。 |
-| `Images` | `TCustomImageList` | `nil` | 页签图标来源。`TTyTabSet` 的标题只是一串字符串、没有可挂 `ImageIndex` 的逐项对象，所以在这个控件上图标由 **`OnGetImageIndex`** 提供（引擎的逐项那一层在基类返回 -1）。类型与 `FreeNotification` 语义见 [`pagecontrol.md` §3](pagecontrol.md)。 |
+| `Images` | `TCustomImageList` | `nil` | 页签图标来源，按各项的 `ImageName` / `ImageIndex` 取（4.0 起；以前没有逐项对象，图标只能由 `OnGetImageIndex` 给）。`OnGetImageIndex` 仍然最后说了算。类型与 `FreeNotification` 语义见 [`pagecontrol.md` §3](pagecontrol.md)。 |
 | `ImagesWidth` | `Integer` | `0` | 图标边长（逻辑像素），`0` = 跟随 `--tab-icon-size`。 |
 | `OnGetImageIndex` | 事件 | `nil` | `procedure(Sender; AIndex; var AImageIndex)`；`-1` = 无图标。 |
 | `TabWidth` | `Integer` | `-1` | 每个页签都这么宽（逻辑像素，含关闭槽位和图标）；`0` = 按标题自己的宽度。是本控件 `StyleOverride` 里 `--tab-width` 的视图，`-1` 表示没写、跟随主题。见 §6「页签宽度和标题换行」。4.0 起。 |
@@ -318,9 +319,44 @@ end;
 
 `TabCaption(AIndex)`（基类 public 方法）安全返回指定索引的标题，越界返回 `''`。
 
+### 页签集合
+
+4.0 起，页签是 `TabItems` 集合里的项（`TTyTabItem`），在对象检查器里展开 `TabItems` 就能逐个编辑，每个页签自己的设置都存进窗体文件，不再只能靠 `OnGetTabState` 在代码里给。
+
+| 项的属性 | 含义 |
+|------|------|
+| `Caption` | 标题 |
+| `ImageName` / `ImageIndex` | 图标，按名字在控件的 `Images` 里找（库里统一的图标规则） |
+| `Hint` | 指针停在这个页签上时的提示（要 `ShowHint`） |
+| `Width` | 这个页签的宽度（逻辑像素），`0` 照控件的规则 |
+| `Visible` | 是否显示；隐藏当前页签时选中挪到最近的可见页签。设计期全部显示 |
+| `Closable` | `TabsClosable` 打开时，这个页签有没有关闭按钮 |
+| `Modified` / `Preview` / `Pinned` | 未保存圆点、预览样子、图钉（见下一节） |
+| `Tag` | 整数，随你用 |
+| `Control` | 和这个页签关联的控件，只是一个引用（`TTabView` 的 `Control`）；控件释放时自动清空。切页签时显示哪个控件仍由你在 `OnChange` 里决定 |
+| `Data`（代码） | 随你用的指针，就是 `Tabs.Objects[I]` |
+| `Selected`（代码） | 是否在多选的选中集合里 |
+
+`Tabs` 还在，是这些项标题的视图，原来的代码照常工作：`Tabs.Add`、`Tabs[I] := …`、`Tabs.Objects[I]`、`Tabs.Delete`、`Tabs.Move` 都直接作用在项上。`TStringList(Bar.Tabs).OwnsObjects := True` 这种写法也照旧：页签没了，它的对象跟着释放。`TStringList(Bar.Tabs).Sort` 按标题给项排序；`Sorted` 不支持。
+
+`OnGetTabState` 仍然最后说了算：处理器给的值盖过项上设的。
+
+```pascal
+var
+  it: TTyTabItem;
+begin
+  it := Bar.TabItems.Add;
+  it.Caption := '报表';
+  it.ImageName := 'chart';
+  it.Hint := '本月的报表';
+  it.Width := 120;
+  it.Closable := False;
+end;
+```
+
 ### 逐页签状态
 
-`Tabs` 只是一串字符串，页签的"未保存 / 预览 / 固定 / 提示 / 颜色"没有地方存，所以都由 `OnGetTabState` 现问现答：
+未保存、预览、固定、提示在 `TabItems` 的项上就能设（上一节）。随数据变化、或者要给文字颜色的，用 `OnGetTabState` 现问现答，它盖过项上的值：
 
 ```pascal
 uses tyControls.Types, tyControls.TabStrip, tyControls.TabSet;
@@ -362,7 +398,7 @@ end;
 
 - 三个属性和 `CloseButton` 一样，自己不存值，读写的是本控件 `StyleOverride` 里的令牌；`-1` 把那条声明删掉，回到主题的值。窗体文件里只存 `StyleOverride`。
 - 下限比上限还大时下限说了算，和 CSS 一样。
-- 某个页签要单独的宽度，在 `OnGetTabState` 里给 `AState.Width`（逻辑像素，`0` 表示照控件的规则）。它比 `TabWidth` 优先，也不受上下限约束：指定了多宽就是多宽。`TTyPageControl` 的页在 `TTyTabSheet.TabWidth` 上设。
+- 某个页签要单独的宽度，设 `TabItems[I].Width`，或在 `OnGetTabState` 里给 `AState.Width`（逻辑像素，`0` 表示照控件的规则）。它比 `TabWidth` 优先，也不受上下限约束：指定了多宽就是多宽。`TTyPageControl` 的页在 `TTyTabSheet.TabWidth` 上设。
 - 标题比页签窄时，标题两边仍留出内边距，放不下的部分变成省略号。
 - `TabWordWrap = True` 时不用省略号，改成在空格处（中文在字与字之间）折行，整条带跟着变高，高度取行数最多的那个页签。标题里本来就有换行符的，也按它换行。行数只有一行的页签高度不变。`TabHeight = 0`（没有条带）时什么都不变。
 - 条带在左右两边（`TabPosition = tpLeft/tpRight`）时，宽度就是条带的宽度；折行的页签自己往下长，别的页签还是一行高。
@@ -428,6 +464,7 @@ end;
 - 「+」：松开鼠标时调 `NewTab`：在末尾加一个标题为空的页签，触发 `OnInitTab(Sender, AIndex)`，然后选中它。在 `OnInitTab` 里给它起名。页签条有焦点时按 **Ctrl+T** 也一样（按钮显示着才有效）。
 - 下拉按钮：按下就弹出菜单（库自己的主题化弹出菜单，带页签图标），列出所有页签，当前页签打勾，选哪个就切到哪个。页签条有焦点时按 **Alt+↓** 或 **F4** 也能打开。`ShowTabsMenu` 在代码里打开它；`PopulateTabsMenu` 是虚方法，可以往菜单里加自己的项。
 - 外观：`TyTabButton` 规则（平时只有符号，`:hover` 有底片，`:active` 是按下时），宽度 `--tab-button-width`（28px），底片边长 `--tab-button-size`（22px），符号可以用 `--glyph-tab-add`、`--glyph-tab-menu` 换成图标字体。
+- 提示：开着 `ShowHint`（控件自己的或父控件的）时，指针停在按钮上显示「新建页签」「全部页签」，跟着界面语言翻译。
 - 设计期不起作用。
 
 ```pascal
@@ -472,10 +509,9 @@ end;
 
 - **纯页签条，无页面容器：** `TTyTabSet` 只画一条标题栏，**不管理任何子页面**——内容切换须由业务代码在 `OnChange` 中自行完成。需要"页签 + 页面"一体的容器请用 `TTyPageControl`。
 - **选中态即 `TabIndex`：** 没有 `ActivePage` 之类概念，"选中"完全由 `TabIndex`（`-1` = 无）表达，读取标题用 `Tabs[i]` 或 `TabCaption(i)`。
-- **`Tabs` 赋值用 `Assign`：** 写入 `Tabs` 属性时内部调用 `FTabs.Assign(AValue)` 整体替换；`TabIndex` 不自动重置，仅在超过新上界时被夹到 `Count-1`。
+- **`Tabs` 赋值用 `Assign`：** 写入 `Tabs` 属性时内部调用 `Assign`；标题还在的项保留（连同设在上面的东西），选中留在原来那个页签上，那个页签没了才选它位置上的那一个。
 - **关闭页签的 `OnChange` 语义：** 关闭**选中且非末尾**的页签时，`TabIndex` 数值不变（只是底层标题变了），此时**刻意不触发** `OnChange`，仅重绘；关闭会导致 `TabIndex` 变化的情形才通过 `SetTabIndex` 触发 `OnChange`。
-- **直接 `Tabs.Delete` 低于选中项的已知失同步：** 通过关闭 × 走 `RemoveTabData` 会正确调整高亮；但**直接**对 `Tabs` 在选中项**之下**做 `Delete`，因裸 `TStringList.OnChange` 不携带索引，高亮会错位一格（源码标注的已知、不常见 desync）。删除位于或高于选中项时只夹紧上界。
-- **重排后选中钉在位置：** `DoReorderTabs` 后 `FTabIndex` 不随被拖动的页签调整——**选中态钉在位置索引上**（与 `TTyPageControl` 一致）。
+- **选中跟着页签走：** 直接 `Tabs.Delete`、`Tabs.Insert`、`Tabs.Move`、拖拽重排，选中都留在原来那个页签上（按项认）。
 - **typeKey 为 `TyTabSet`：** 主题化时写 `TyTabSet` / `TyTab` / `TyTabClose` 选择器。它此前借的 `TyTabControl` 不对应库里任何控件；两个键现在共写一条内建规则，但**要单独调本控件请写 `TyTabSet`**。另注意本控件只吃外框的 `border-color` / `border-width`（见 §5）。
 - **DFM 序列化：** `TabIndex` 声明 `default -1`、`TabsClosable` 声明 `default False`，取默认值时不写入 `.lfm`/`.dfm`。`TabHeight` 走的是 `stored`（宿主钉过才写），所以显式设的 `0`（不要条带）也会被写进去并原样还原。
 - **Alt+助记符：** 页签标题支持 `&` 助记符——`DialogChar` 在 `Enabled` 时扫描标题的加速键并 `SetTabIndex` 切换到匹配页签。

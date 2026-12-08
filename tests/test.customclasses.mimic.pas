@@ -10687,6 +10687,7 @@ type
     property OnReorder;
     property Align;
     property Anchors;
+    property TabItems;
     property Tabs;
     property TabIndex;
     property TabPosition;

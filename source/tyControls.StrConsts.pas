@@ -830,6 +830,11 @@ resourcestring
   rsTyShortDay6 = 'Fri';
   rsTyShortDay7 = 'Sat';
 
+  { The tooltips of a tab strip's new-tab and all-tabs buttons (ShowAddTabButton,
+    ShowTabsMenuButton). }
+  rsTyTabNewTabHint = 'New tab';
+  rsTyTabAllTabsHint = 'All tabs';
+
 { ==================== which language the names come from ==================== }
 
 { MOVED HERE FROM tyControls.Calendar, and the move is the point: a time AXIS

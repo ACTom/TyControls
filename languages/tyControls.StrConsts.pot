@@ -2368,3 +2368,11 @@ msgstr ""
 msgid "&Restore"
 msgstr ""
 
+
+#: tycontrols.strconsts.rstytaballtabshint
+msgid "All tabs"
+msgstr ""
+
+#: tycontrols.strconsts.rstytabnewtabhint
+msgid "New tab"
+msgstr ""

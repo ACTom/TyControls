@@ -1100,7 +1100,8 @@ implementation
 
 uses
   LCLIntf, // IntersectClipRect -- the owner-draw clip (#429)
-  tyControls.Menu   // TTyImagesMenu -- the themed tabs menu (#431)
+  tyControls.Menu,  // TTyImagesMenu -- the themed tabs menu (#431)
+  tyControls.StrConsts   // the strip-end buttons' tooltips (#431)
   {$IF LCL_FULLVERSION < 4000000}
   , Forms   // Application.ActivateHint -- see MouseMove
   {$ENDIF};
@@ -3397,14 +3398,10 @@ end;
 function TTyCustomTabStrip.TabFreeRectAt(const APt: TPoint): TRect;
 var
   I: Integer;
-  R: TRect;
-begin
-  Result := Rect(0, 0, Width, Height);
-  RebuildLayout(Font.PixelsPerInch);
-  for I := 0 to GetTabCount - 1 do
+
+  procedure CutAway(const R: TRect);
   begin
-    if not GetTabVisibleAt(I) then Continue;
-    R := ToScreenRect(FHeaderRects[I]);
+    if (R.Right <= R.Left) or (R.Bottom <= R.Top) then Exit;
     if R.Right <= APt.X then
     begin
       if R.Right > Result.Left then Result.Left := R.Right;
@@ -3420,6 +3417,16 @@ begin
     else if R.Top > APt.Y then
       if R.Top < Result.Bottom then Result.Bottom := R.Top;
   end;
+
+begin
+  Result := Rect(0, 0, Width, Height);
+  RebuildLayout(Font.PixelsPerInch);
+  for I := 0 to GetTabCount - 1 do
+    if GetTabVisibleAt(I) then
+      CutAway(ToScreenRect(FHeaderRects[I]));
+  { #431: the strip-end buttons have hints of their own, so reaching one asks again too }
+  CutAway(FAddBtnRect);
+  CutAway(FMenuBtnRect);
 end;
 
 { LCL asks the control under the pointer what to show (only where ShowHint is on, its own
@@ -3432,10 +3439,22 @@ var
   Info: PHintInfo;
   Idx: Integer;
   TabHint: string;
+  Btn: TTyTabButtonKind;
 begin
   Info := PHintInfo(Message.LParam);
   if Info <> nil then
   begin
+    { #431: a strip-end button says what it does, the DB navigator's way; leaving it asks
+      again. Only where hints show at all (ShowHint, its own or its parent's), as LCL has it. }
+    Btn := TabButtonAt(Info^.CursorPos.X, Info^.CursorPos.Y);
+    if Btn <> tbkNone then
+    begin
+      if Btn = tbkAdd then Info^.HintStr := rsTyTabNewTabHint
+      else Info^.HintStr := rsTyTabAllTabsHint;
+      Info^.CursorRect := TabButtonRect(Btn);
+      inherited;
+      Exit;
+    end;
     Idx := IndexOfTabAt(Info^.CursorPos);
     if Idx >= 0 then
     begin

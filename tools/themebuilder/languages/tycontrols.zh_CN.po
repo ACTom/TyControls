@@ -2345,3 +2345,11 @@ msgstr "最小化(&N)"
 #: tycontrols.strconsts.rstywindowmenurestore
 msgid "&Restore"
 msgstr "还原(&R)"
+
+#: tycontrols.strconsts.rstytaballtabshint
+msgid "All tabs"
+msgstr "全部页签"
+
+#: tycontrols.strconsts.rstytabnewtabhint
+msgid "New tab"
+msgstr "新建页签"

@@ -12,7 +12,9 @@ uses
   Classes, SysUtils, Types, Math, TypInfo, Controls, Forms, Graphics, LCLType, Menus, StdCtrls,
   BGRABitmap, BGRABitmapTypes, ComCtrls,
   fpcunit, testregistry,
+  ExtCtrls,
   tyControls.Types, tyControls.Controller, tyControls.Painter, tyControls.Panel, tyControls.Menu,
+  tyControls.ImageCollection, tyControls.StrConsts,
   tyControls.TabStrip, tyControls.PageControl, tyControls.TabSheet, tyControls.TabSet,
   tyControls.Form;
 type
@@ -218,6 +220,45 @@ type
     procedure OnSelectionChangeSaysWhoAndNotForTheCurrentTabAlone;
     procedure TurningMultiSelectOffClearsTheSelection;
     procedure ASelectedTabIsDrawnWithTheSelectionLook;
+  end;
+
+  { An object that counts its own end. }
+  TCountedObject = class
+  public
+    Counter: PInteger;
+    destructor Destroy; override;
+  end;
+
+  { The tab set's tabs as a design-time collection, with Tabs a view of it; the strip-end
+    buttons' tooltips. }
+  TTabItemsTest = class(TTestCase)
+  private
+    FForm: TForm;
+    FCtl: TTyStyleController;
+    FSet: TVclTabSet;
+    FFreed: Integer;
+    FChanges: Integer;
+    procedure Build;
+    procedure Changed(Sender: TObject);
+    function  Caps: string;
+    function  Counted: TCountedObject;
+    function  AskHint(const APt: TPoint; out ARect: TRect): string;
+    function  Streamed(ASet: TTyTabSet): string;
+  protected
+    procedure TearDown; override;
+  published
+    procedure TheItemsAreTheTabsAndTabsIsTheirView;
+    procedure AnAssignKeepsTheItemsWhoseCaptionsStay;
+    procedure TheSelectionFollowsItsItem;
+    procedure TheItemsCarryWhatTheStripDrawsPerTab;
+    procedure HidingTheCurrentItemMovesTheSelection;
+    procedure OnGetTabStateStillHasTheLastWord;
+    procedure OwnsObjectsFreesATabsObjectWhenItGoes;
+    procedure SortReordersTheItems;
+    procedure AFormStoresTheItemsAndNotTheStrings;
+    procedure AFormWrittenWithTabsStringsStillLoads;
+    procedure ALinkedControlIsForgottenWhenItGoes;
+    procedure TheStripEndButtonsHaveTooltips;
   end;
 
   { #433 }
@@ -1724,6 +1765,418 @@ begin
   end;
 end;
 
+{ TCountedObject }
+
+destructor TCountedObject.Destroy;
+begin
+  if Counter <> nil then Inc(Counter^);
+  inherited Destroy;
+end;
+
+{ TTabItemsTest }
+
+procedure TTabItemsTest.TearDown;
+begin
+  FreeAndNil(FForm);
+  FSet := nil;
+  FCtl := nil;
+end;
+
+procedure TTabItemsTest.Build;
+begin
+  FForm := TForm.CreateNew(nil);
+  FForm.SetBounds(0, 0, 700, 300);
+  FCtl := TTyStyleController.Create(FForm);
+  FCtl.LoadThemeCss(VclCss);
+  FSet := TVclTabSet.Create(FForm);
+  FSet.Parent := FForm;
+  FSet.Controller := FCtl;
+  FSet.Font.PixelsPerInch := 96;
+  FSet.TabHeight := 28;
+  FSet.SetBounds(0, 0, 600, 40);
+  FSet.TabItems.Add.Caption := 'A';
+  FSet.TabItems.Add.Caption := 'B';
+  FSet.TabItems.Add.Caption := 'C';
+  FSet.TabIndex := 0;
+  FSet.OnChange := @Changed;
+  FChanges := 0;
+  FFreed := 0;
+end;
+
+procedure TTabItemsTest.Changed(Sender: TObject);
+begin
+  Inc(FChanges);
+end;
+
+function TTabItemsTest.Caps: string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to FSet.TabCount - 1 do Result := Result + FSet.TabCaption(i) + ',';
+end;
+
+function TTabItemsTest.Counted: TCountedObject;
+begin
+  Result := TCountedObject.Create;
+  Result.Counter := @FFreed;
+end;
+
+function TTabItemsTest.AskHint(const APt: TPoint; out ARect: TRect): string;
+var
+  info: THintInfo;
+begin
+  info := Default(THintInfo);
+  info.HintControl := FSet;
+  info.CursorPos := APt;
+  info.CursorRect := Rect(0, 0, FSet.Width, FSet.Height);
+  info.HintStr := FSet.Hint;
+  CheckEquals(0, FSet.Perform(CM_HINTSHOW, 0, LPARAM(PtrUInt(@info))),
+    'the control agrees to show a hint');
+  ARect := info.CursorRect;
+  Result := info.HintStr;
+end;
+
+function TTabItemsTest.Streamed(ASet: TTyTabSet): string;
+var
+  bin, txt: TMemoryStream;
+begin
+  bin := TMemoryStream.Create;
+  txt := TMemoryStream.Create;
+  try
+    bin.WriteComponent(ASet);
+    bin.Position := 0;
+    ObjectBinaryToText(bin, txt);
+    SetString(Result, PChar(txt.Memory), txt.Size);
+  finally
+    bin.Free;
+    txt.Free;
+  end;
+end;
+
+procedure TTabItemsTest.TheItemsAreTheTabsAndTabsIsTheirView;
+var
+  o: TCountedObject;
+begin
+  Build;
+  CheckEquals('A,B,C,', Caps, 'the items are the tabs');
+  CheckEquals(3, FSet.Tabs.Count, 'Tabs counts them');
+  CheckEquals('B', FSet.Tabs[1], 'Tabs reads their captions');
+  FSet.Tabs.Add('D');
+  CheckEquals(4, FSet.TabItems.Count, 'a string added is an item added');
+  CheckEquals('D', FSet.TabItems[3].Caption, 'with that caption');
+  FSet.Tabs[1] := 'B2';
+  CheckEquals('B2', FSet.TabItems[1].Caption, 'a string written renames its item');
+  FSet.Tabs.Insert(0, 'Z');
+  CheckEquals('Z,A,B2,C,D,', Caps, 'an insert is an item inserted where it says');
+  FSet.Tabs.Delete(0);
+  CheckEquals('A,B2,C,D,', Caps, 'a delete deletes the item');
+  o := Counted;
+  try
+    FSet.Tabs.Objects[2] := o;
+    Check(FSet.TabItems[2].Data = Pointer(o), 'Objects[] is the item''s Data');
+    Check(FSet.Tabs.Objects[2] = o, 'and reads back');
+    CheckEquals(2, FSet.Tabs.IndexOf('C'), 'IndexOf reads the captions');
+  finally
+    FSet.TabItems[2].Data := nil;
+    o.Free;
+  end;
+  FSet.TabItems[0].Caption := 'A1';
+  CheckEquals('A1', FSet.Tabs[0], 'an item renamed reads in Tabs');
+end;
+
+procedure TTabItemsTest.AnAssignKeepsTheItemsWhoseCaptionsStay;
+var
+  sl: TStringList;
+  idB: Integer;
+begin
+  Build;
+  FSet.TabItems[1].Width := 150;
+  FSet.TabItems[1].Hint := 'bee';
+  idB := FSet.TabItems[1].ID;
+  sl := TStringList.Create;
+  try
+    sl.Add('X');
+    sl.Add('B');
+    sl.Add('A');
+    FSet.Tabs.Assign(sl);            // what the Object Inspector's string editor does
+  finally
+    sl.Free;
+  end;
+  CheckEquals('X,B,A,', Caps, 'the new list');
+  CheckEquals(idB, FSet.TabItems[1].ID, 'B is the same item');
+  CheckEquals(150, FSet.TabItems[1].Width, 'with its width');
+  CheckEquals('bee', FSet.TabItems[1].Hint, 'and its hint');
+  CheckEquals(0, FSet.TabItems[0].Width, 'X is a new item');
+  CheckEquals(2, FSet.TabIndex, 'the selection stayed on A, which moved');
+  FSet.Tabs.Text := 'X' + LineEnding + 'B';
+  CheckEquals('X,B,', Caps, 'Text: A dropped');
+  CheckEquals(idB, FSet.TabItems[1].ID, 'B still the same item');
+end;
+
+procedure TTabItemsTest.TheSelectionFollowsItsItem;
+var
+  b: TTyTabItem;
+begin
+  Build;
+  FSet.TabIndex := 1;
+  b := FSet.TabItems[1];
+  FChanges := 0;
+  { TabIndex moving with its tab is reported, as it always was with Tabs (#173) }
+  FSet.TabItems.Insert(0).Caption := 'Z';
+  CheckEquals(2, FSet.TabIndex, 'an item inserted before it: the selection stays on B');
+  CheckEquals(1, FChanges, 'TabIndex moved: OnChange');
+  b.Index := 3;
+  CheckEquals(3, FSet.TabIndex, 'B moved: the selection with it');
+  FSet.TabItems.Delete(0);
+  CheckEquals(2, FSet.TabIndex, 'an item before it deleted');
+  CheckTrue(FSet.TabItems[FSet.TabIndex] = b, 'still B');
+  FChanges := 0;
+  FSet.TabItems[0].Caption := 'A1';
+  CheckEquals(0, FChanges, 'renaming another tab changes no selection');
+  b.Free;
+  CheckEquals(1, FSet.TabIndex, 'B, the last tab, gone: the last tab now');
+  CheckEquals(1, FChanges, 'and that is a change of the selection');
+end;
+
+procedure TTabItemsTest.TheItemsCarryWhatTheStripDrawsPerTab;
+var
+  coll: TTyImageCollection;
+  list: TTyVirtualImageList;
+  bmp: TBGRABitmap;
+begin
+  Build;
+  FSet.TabItems[0].Hint := 'first';
+  CheckEquals('first', FSet.TabState(0).Hint, 'Hint');
+  FSet.TabItems[1].Width := 140;
+  CheckEquals(140, RW(FSet.TabRect(1)), 'Width');
+  FSet.TabItems[2].Modified := True;
+  CheckTrue(FSet.TabSlotMark(2) = tsmModified, 'Modified: the dot');
+  FSet.TabItems[2].Modified := False;
+  FSet.TabItems[2].Pinned := True;
+  CheckTrue(FSet.TabSlotMark(2) = tsmPin, 'Pinned: the pin');
+  FSet.TabItems[2].Pinned := False;
+  FSet.TabItems[0].Preview := True;
+  CheckTrue(FSet.TabState(0).Preview, 'Preview');
+  FSet.TabsClosable := True;
+  Check(not IsRectEmpty(FSet.TabSlotRect(1)), 'TabsClosable: a close button');
+  FSet.TabItems[1].Closable := False;
+  CheckTrue(IsRectEmpty(FSet.TabSlotRect(1)), 'Closable False: none on that tab');
+  Check(not IsRectEmpty(FSet.TabSlotRect(0)), 'the others keep theirs');
+  { the icon: by name, against the set's Images -- the library's image rule }
+  coll := TTyImageCollection.Create(FForm);
+  bmp := TBGRABitmap.Create(16, 16, BGRA(0, 0, 0, 255));
+  try
+    coll.AddBitmap('dot', bmp);
+    coll.AddBitmap('box', bmp);
+  finally
+    bmp.Free;
+  end;
+  list := TTyVirtualImageList.Create(FForm);
+  list.Collection := coll;
+  list.Names.Add('dot');
+  list.Names.Add('box');
+  FSet.Images := list;
+  FSet.TabItems[1].ImageName := 'box';
+  CheckEquals(1, FSet.TabImageIndex(1), 'ImageName resolves against Images');
+  FSet.TabItems[2].ImageIndex := 0;
+  CheckEquals('dot', FSet.TabItems[2].ImageName, 'ImageIndex becomes the durable name');
+  CheckEquals(0, FSet.TabImageIndex(2), 'and draws that icon');
+  CheckEquals(-1, FSet.TabImageIndex(0), 'no icon by default');
+end;
+
+procedure TTabItemsTest.HidingTheCurrentItemMovesTheSelection;
+begin
+  Build;
+  FSet.TabIndex := 1;
+  FSet.TabItems[1].Visible := False;
+  CheckEquals(0, RW(FSet.TabRect(1)), 'a hidden item takes no room');
+  CheckEquals(2, FSet.TabIndex, 'hiding the current tab moves the selection to the next');
+  FSet.TabItems[2].Visible := False;
+  CheckEquals(0, FSet.TabIndex, 'and back to the previous when there is no next');
+end;
+
+procedure TTabItemsTest.OnGetTabStateStillHasTheLastWord;
+var
+  probe: TWidthProbe;
+begin
+  Build;
+  FSet.TabItems[1].Width := 150;
+  probe := TWidthProbe.Create;
+  try
+    probe.Caption := 'B';
+    probe.Width := 90;
+    FSet.OnGetTabState := @probe.Handle;
+    CheckEquals(90, RW(FSet.TabRect(1)), 'the event over the item');
+    FSet.OnGetTabState := nil;
+    CheckEquals(150, RW(FSet.TabRect(1)), 'the item without it');
+  finally
+    probe.Free;
+  end;
+end;
+
+procedure TTabItemsTest.OwnsObjectsFreesATabsObjectWhenItGoes;
+var
+  keep, other: TCountedObject;
+  sl: TStringList;
+begin
+  Build;
+  TStringList(FSet.Tabs).OwnsObjects := True;   // the cast code written for TStrings Tabs makes
+  FSet.Tabs.Objects[0] := Counted;
+  FSet.Tabs.Objects[1] := Counted;
+  FSet.Tabs.AddObject('D', Counted);
+  FSet.RemoveTabForTest(1);                     // the close button's road
+  CheckEquals(1, FFreed, 'a closed tab''s object is freed');
+  FSet.Tabs.Delete(0);
+  CheckEquals(2, FFreed, 'a deleted one''s too');
+  FreeAndNil(FForm);                            // the set goes with its form
+  FSet := nil;
+  CheckEquals(3, FFreed, 'and the rest with the set');
+  { an edit that hands a tab's object to another tab does not free it with the tab it left }
+  Build;
+  TStringList(FSet.Tabs).OwnsObjects := True;
+  keep := Counted;
+  other := Counted;
+  FSet.Tabs.Objects[0] := keep;
+  FSet.Tabs.Objects[1] := other;
+  sl := TStringList.Create;
+  try
+    sl.AddObject('B', keep);         // A's object, now B's; A goes
+    FSet.Tabs.Assign(sl);
+  finally
+    sl.Free;
+  end;
+  CheckEquals('B,', Caps, 'one tab left');
+  CheckEquals(0, FFreed, 'A went, and its object -- now B''s -- with nothing');
+  Check(FSet.Tabs.Objects[0] = keep, 'B has it');
+  other.Free;                        // replaced, as TStringList.Objects[] leaves it: the caller's
+end;
+
+procedure TTabItemsTest.SortReordersTheItems;
+var
+  b: TTyTabItem;
+begin
+  Build;
+  FSet.Tabs.Text := 'Pear' + LineEnding + 'Apple' + LineEnding + 'Fig';
+  FSet.TabIndex := 0;
+  b := FSet.TabItems[0];
+  TStringList(FSet.Tabs).Sort;
+  CheckEquals('Apple,Fig,Pear,', Caps, 'sorted');
+  CheckEquals(2, FSet.TabIndex, 'the selection stays on its tab');
+  CheckTrue(FSet.TabItems[2] = b, 'the items moved, they were not made again');
+end;
+
+procedure TTabItemsTest.AFormStoresTheItemsAndNotTheStrings;
+var
+  txt: string;
+  back: TTyTabSet;
+  bin: TMemoryStream;
+begin
+  Build;
+  FSet.TabItems[1].Width := 150;
+  FSet.TabItems[1].Hint := 'bee';
+  FSet.TabItems[2].Visible := False;
+  FSet.TabItems[2].Tag := 7;
+  txt := Streamed(FSet);
+  Check(Pos('TabItems = <', txt) > 0, 'the collection is stored: ' + txt);
+  Check(Pos('Width = 150', txt) > 0, 'with what was set on an item');
+  CheckEquals(0, Pos('Tabs.Strings', txt), 'and not the strings as well');
+  back := TTyTabSet.Create(nil);
+  bin := TMemoryStream.Create;
+  try
+    bin.WriteComponent(FSet);
+    bin.Position := 0;
+    bin.ReadComponent(back);
+    CheckEquals(3, back.TabItems.Count, 'read back: three items');
+    CheckEquals('B', back.TabItems[1].Caption, 'their captions');
+    CheckEquals(150, back.TabItems[1].Width, 'their widths');
+    CheckEquals('bee', back.TabItems[1].Hint, 'their hints');
+    CheckFalse(back.TabItems[2].Visible, 'their visibility');
+    CheckEquals(7, back.TabItems[2].Tag, 'their tags');
+    CheckEquals('A', back.Tabs[0], 'and Tabs reads them');
+  finally
+    bin.Free;
+    back.Free;
+  end;
+  FSet.TabItems.Clear;
+  CheckEquals(0, Pos('TabItems', Streamed(FSet)), 'no tabs: nothing stored');
+end;
+
+procedure TTabItemsTest.AFormWrittenWithTabsStringsStillLoads;
+const
+  Old = 'object TabSet1: TTyTabSet' + LineEnding +
+        '  Tabs.Strings = (' + LineEnding +
+        '    ''One''' + LineEnding +
+        '    ''Two''' + LineEnding +
+        '    ''Three''' + LineEnding +
+        '  )' + LineEnding +
+        '  TabIndex = 1' + LineEnding +
+        'end' + LineEnding;
+var
+  txt, bin: TMemoryStream;
+  s: TTyTabSet;
+  Old2: string;
+begin
+  txt := TMemoryStream.Create;
+  bin := TMemoryStream.Create;
+  s := TTyTabSet.Create(nil);
+  try
+    txt.Write(Old[1], Length(Old));
+    txt.Position := 0;
+    ObjectTextToBinary(txt, bin);
+    bin.Position := 0;
+    bin.ReadComponent(s);
+    CheckEquals(3, s.TabItems.Count, 'the strings became items');
+    CheckEquals('Two', s.TabItems[1].Caption, 'in order');
+    CheckEquals(1, s.TabIndex, 'and the selection loaded with them');
+    bin.Clear;
+    bin.WriteComponent(s);
+    bin.Position := 0;
+    txt.Clear;
+    ObjectBinaryToText(bin, txt);
+    SetString(Old2, PChar(txt.Memory), txt.Size);
+    Check(Pos('TabItems = <', Old2) > 0, 'saved again, it stores the collection');
+    CheckEquals(0, Pos('Tabs.Strings', Old2), 'and only the collection');
+  finally
+    s.Free;
+    bin.Free;
+    txt.Free;
+  end;
+end;
+
+procedure TTabItemsTest.ALinkedControlIsForgottenWhenItGoes;
+var
+  pnl: TPanel;
+begin
+  Build;
+  pnl := TPanel.Create(nil);   // owned by nobody: only the free notification can tell
+  FSet.TabItems[0].Control := pnl;
+  Check(FSet.TabItems[0].Control = pnl, 'linked');
+  pnl.Free;
+  Check(FSet.TabItems[0].Control = nil, 'the control went: the item forgot it');
+end;
+
+procedure TTabItemsTest.TheStripEndButtonsHaveTooltips;
+var
+  r, br: TRect;
+  p: TPoint;
+begin
+  Build;
+  FSet.Hint := 'strip';
+  FSet.ShowAddTabButton := True;
+  FSet.ShowTabsMenuButton := True;
+  br := FSet.TabButtonRect(tbkAdd);
+  CheckEquals(rsTyTabNewTabHint, AskHint(Mid(br), r), 'the new-tab button says so');
+  CheckTrue(EqualRect(br, r), 'and asks again on leaving it');
+  br := FSet.TabButtonRect(tbkMenu);
+  CheckEquals(rsTyTabAllTabsHint, AskHint(Mid(br), r), 'the all-tabs button says so');
+  CheckTrue(EqualRect(br, r), 'and asks again on leaving it (menu)');
+  p := Point(FSet.TabRect(2).Right + 20, 14);
+  CheckEquals('strip', AskHint(p, r), 'off the tabs and the buttons: the strip''s own hint');
+  CheckFalse(PtInRect(r, Mid(FSet.TabButtonRect(tbkAdd))),
+    'and the pointer reaching a button asks again');
+end;
+
 { TTabTitleBarHandOffTest }
 
 procedure TTabTitleBarHandOffTest.SetUp;
@@ -1953,5 +2406,6 @@ initialization
   RegisterTest(TTabOwnerDrawTest);
   RegisterTest(TTabButtonsTest);
   RegisterTest(TTabMultiSelectTest);
+  RegisterTest(TTabItemsTest);
   RegisterTest(TTabTitleBarHandOffTest);
 end.
