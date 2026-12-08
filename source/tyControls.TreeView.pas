@@ -2,6 +2,9 @@ unit tyControls.TreeView;
 {$mode objfpc}{$H+}
 interface
 uses
+  { #416: Application.ActivateHint, before LCL 4.0 (see MouseMove). FIRST, so that every unit
+    after it keeps its own meaning of a name Forms also has (sbVertical, for one). }
+  Forms,
   Classes, SysUtils, Types, Math, Controls, Graphics, LCLType, LCLIntf, LMessages, LazUTF8,
   ImgList,
   { StdCtrls: TScrollStyle, so ScrollBars means the same thing here as on TTyMemo and
@@ -277,6 +280,13 @@ type
     Node: PTyTreeNode; Column: Integer; const ACellRect: TRect) of object;
   TTyTreeCellPaintEvent = procedure(Sender: TTyCustomTreeView; ACanvas: TCanvas;
     Node: PTyTreeNode; Column: Integer; const ACellRect: TRect) of object;
+  { #416. OnGetHint: the hint for the node (and the column, -1 in a tree without columns)
+    under the pointer -- VCL's TTreeView.OnHint, VTV's event of this name. HintText enters
+    as the item's Hint in the item mode, '' otherwise; an answer of '' leaves the tree's own
+    Hint. }
+  TTyTreeGetHintEvent = procedure(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+    Column: Integer; var HintText: string) of object;
+
   TTyTreeBeforeCellPaintEvent = procedure(Sender: TTyCustomTreeView; ACanvas: TCanvas;
     Node: PTyTreeNode; Column: Integer; const ACellRect: TRect; AState: TOwnerDrawState;
     var DefaultDraw: Boolean) of object;
@@ -358,6 +368,7 @@ type
     FExpanded:      Boolean;
     FCheckType:     TTyCheckType;
     FCheckState:    TTyCheckState;
+    FHint:          string;          // #416: the node's own hint
     FData:          Pointer;
     FNode:          PTyTreeNode;
     function  GetTreeNodes: TTyTreeNodes;
@@ -428,6 +439,9 @@ type
     property Expanded:      Boolean       read FExpanded      write SetExpanded default False;
     property CheckType:     TTyCheckType  read FCheckType     write SetCheckType default ctNone;
     property CheckState:    TTyCheckState read FCheckState    write SetCheckState default csUnchecked;
+    { #416: the hint shown over this node (the tree's ShowHint on); '' = the tree's own Hint.
+      OnGetHint gets it first. }
+    property Hint:          string        read FHint          write FHint;
   end;
 
   { 条目集合。顺序 = 前序遍历序,所以 Count / Item[i] 与 LCL 的
@@ -544,6 +558,11 @@ type
     FOnDrawNode:           TTyTreeDrawNodeEvent;
     FOnAfterCellPaint:     TTyTreeCellPaintEvent;
     FOnBeforeCellPaint:    TTyTreeBeforeCellPaintEvent;   { #416 }
+    { #416: per-node hints. FHintNode / FHintColumn: where the pointer was the last time it
+      moved, so that before LCL 4.0 a new node can start the hint over (see MouseMove). }
+    FOnGetHint:            TTyTreeGetHintEvent;
+    FHintNode:             PTyTreeNode;
+    FHintColumn:           Integer;
     { C4: interaction events }
     FOnNodeClick:          TTyTreeNodeEvent;
     FOnNodeDblClick:       TTyTreeNodeEvent;
@@ -807,6 +826,12 @@ type
     procedure NotePressSelection;
     procedure PressReleased(X, Y: Integer);
     procedure WMLButtonUp(var Message: TLMLButtonUp); message LM_LBUTTONUP;
+    { #416: the node under the pointer names the hint, and its row (its cell, with columns)
+      is where LCL asks again -- the ColorGrid / TabStrip pattern. }
+    procedure CMHintShow(var Message: TLMessage); message CM_HINTSHOW;
+    { #416: does any node have a hint of its own -- OnGetHint assigned, or an item with a
+      Hint. Without, CMHintShow leaves the tree's hint exactly as it always was. }
+    function  NodeHintsInUse: Boolean;
     function  DropDragged(ATarget: PTyTreeNode; AMode: TTyTreeDropMode; ATry: Boolean): Boolean;
     { D1: Ctrl+Shift additive range extension — add anchor..target to current selection }
     procedure AddRangeToSelection(AAnchor, ATarget: PTyTreeNode);
@@ -1266,6 +1291,9 @@ type
       they are around an owner-drawn cell. }
     procedure DefaultDrawCell(ACanvas: TCanvas; Node: PTyTreeNode; Column: Integer;
       const ACellRect: TRect);
+    { #416. The hint Node shows in Column (-1: the tree without columns, or the main column):
+      the item's Hint as OnGetHint leaves it; '' = none of its own. }
+    function NodeHint(Node: PTyTreeNode; Column: Integer): string;
     { #416. What Node's row is drawn as right now: odSelected (a selection the tree shows --
       not under HideSelection while unfocused), odFocused, odHotLight (HotTrack), odDisabled.
       The AState the owner-draw events are given. }
@@ -1420,6 +1448,8 @@ type
     property OnAfterCellPaint:     TTyTreeCellPaintEvent         read FOnAfterCellPaint     write FOnAfterCellPaint;
     { #416: a backdrop under the cell's default content (see TTyTreeBeforeCellPaintEvent) }
     property OnBeforeCellPaint:    TTyTreeBeforeCellPaintEvent   read FOnBeforeCellPaint    write FOnBeforeCellPaint;
+    { #416: the hint of the node under the pointer (ShowHint on) }
+    property OnGetHint:            TTyTreeGetHintEvent           read FOnGetHint            write FOnGetHint;
     { ③d B1: per-node measure event — fired from InitNode when toVariableNodeHeight set }
     property OnMeasureItem:        TTyTreeMeasureItemEvent       read FOnMeasureItem        write FOnMeasureItem;
     { ③d C1: custom incremental-search match predicate (default = prefix match) }
@@ -1549,6 +1579,7 @@ type
     property OnDrawNode;
     property OnAfterCellPaint;
     property OnBeforeCellPaint;
+    property OnGetHint;
     property OnMeasureItem;
     property OnIncrementalSearch;
     property OnColumnResized;
@@ -1605,6 +1636,7 @@ function TyTreeCaptionSlots(ACellLeft, ACellRight, APPI, AIndent, ALevel, AMargi
 implementation
 
 uses
+  LCLVersion,              { LCL_FULLVERSION }
   BGRABitmap,              { #416: OnBeforeCellPaint's cell, read and written as a layer }
   tyControls.Css.Values,
   tyControls.TreeLines;    { #280: the lines and the boxed +/-, shared with the grid }
@@ -1652,6 +1684,7 @@ begin
     FExpanded      := src.FExpanded;
     FCheckType     := src.FCheckType;
     FCheckState    := src.FCheckState;
+    FHint          := src.FHint;
     FData          := src.FData;
     { Assign 会搬 Level,所以是结构变更。 }
     Changed(True);
@@ -2864,6 +2897,60 @@ begin
   inherited;
 end;
 
+function TTyCustomTreeView.NodeHintsInUse: Boolean;
+var
+  i: Integer;
+begin
+  Result := Assigned(FOnGetHint);
+  if Result or not FItemMode or (FItems = nil) then Exit;
+  for i := 0 to FItems.Count - 1 do
+    if FItems[i].Hint <> '' then Exit(True);
+end;
+
+function TTyCustomTreeView.NodeHint(Node: PTyTreeNode; Column: Integer): string;
+var
+  it: TTyTreeNodeItem;
+begin
+  Result := '';
+  if (Node = nil) or (Node = FRoot) then Exit;
+  it := GetNodeItem(Node);
+  if it <> nil then Result := it.Hint;
+  if Assigned(FOnGetHint) then FOnGetHint(Self, Node, Column, Result);
+end;
+
+procedure TTyCustomTreeView.CMHintShow(var Message: TLMessage);
+var
+  info: PHintInfo;
+  node: PTyTreeNode;
+  part: TTyTreeHitPart;
+  col: Integer;
+  h: string;
+  r: TRect;
+begin
+  info := PHintInfo(Message.LParam);
+  if (info <> nil) and NodeHintsInUse then
+  begin
+    node := GetNodeAtPoint(info^.CursorPos.X, info^.CursorPos.Y, part, col);
+    if node <> nil then
+    begin
+      h := NodeHint(node, col);
+      if h <> '' then info^.HintStr := h;
+      { Leaving this rect asks again, so the next node -- or the next cell, where the
+        handler answers per column -- shows its own. The row's whole width otherwise. }
+      if (col <> NoColumn) and GetCellRect(node, col, r) then
+        info^.CursorRect := r
+      else if DisplayRect(node, False, r) then
+        info^.CursorRect := r;
+    end
+    else
+      { Off the nodes: the tree's own hint, asked again as soon as the pointer moves -- onto
+        a node, perhaps. }
+      info^.CursorRect := Rect(info^.CursorPos.X, info^.CursorPos.Y,
+        info^.CursorPos.X + 1, info^.CursorPos.Y + 1);
+  end;
+  inherited;   { OnShowHint has the last word }
+end;
+
 procedure TTyCustomTreeView.DoStartDrag(var DragObject: TDragObject);
 begin
   FPressNode := nil;   { #253: the press was the start of a drag, which carries the selection }
@@ -3909,6 +3996,7 @@ begin
   FEndingEdit       := False;
   FLastMouseColumn  := NoColumn;
   FLastMouseHitPart := hpNowhere;
+  FHintColumn       := NoColumn;   { #416 }
   { ③f F2: node-drag — idle state }
   FDragNode         := nil;
   FDragActive       := False;
@@ -8466,6 +8554,22 @@ begin
     OverrideCursor(GetHeaderHitAt(X, Y, hPart, hCol) and (hPart = hpHeaderDivider),
       crHSplit);
   end;
+
+  {$IF LCL_FULLVERSION < 4000000}
+  { #416: LCL 4 asks for the hint again by itself when the pointer leaves the rect CMHintShow
+    named; before 4.0 only on reaching another CONTROL, so the first node's hint would stay up
+    over every other node. Start the hint over when the pointer reaches another node or cell. }
+  if ShowHint and (Application <> nil) and NodeHintsInUse then
+  begin
+    node := GetNodeAtPoint(X, Y, part, hCol);
+    if (node <> FHintNode) or (hCol <> FHintColumn) then
+    begin
+      FHintNode := node;
+      FHintColumn := hCol;
+      Application.ActivateHint(Mouse.CursorPos);
+    end;
+  end;
+  {$ENDIF}
 
   if not FHotTrack then Exit;
 

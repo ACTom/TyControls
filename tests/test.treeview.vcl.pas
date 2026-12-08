@@ -12,7 +12,7 @@ unit test.treeview.vcl;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, LCLType, ImgList, ComCtrls,
+  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, LCLType, LMessages, ImgList, ComCtrls,
   fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.TreeView,
@@ -101,6 +101,24 @@ type
     procedure TestAStateSaysHowTheRowIsDrawn;
     procedure TestAHandlerThatPaintsNothingChangesNothing;
     procedure TestDefaultDrawCellPaintsTheCaptionForAnOwnerDrawHandler;
+  end;
+
+  TTreeNodeHintTest = class(TTreeVclTestBase)
+  private
+    FAsked: Integer;
+    FSeed: string;
+    procedure HintPerCell(Sender: TTyCustomTreeView; Node: PTyTreeNode; Column: Integer;
+      var HintText: string);
+    procedure ColumnText(Sender: TTyCustomTreeView; Node: PTyTreeNode; Column: Integer;
+      TextType: TTyVSTTextType; var CellText: string);
+    procedure AskHint(X, Y: Integer; out AText: string; out ARect: TRect);
+  published
+    procedure TestAnItemsHintIsItsNodesHint;
+    procedure TestOnGetHintAnswersPerNodeAndColumn;
+    procedure TestTheEventIsSeededWithTheItemsHint;
+    procedure TestWithoutNodeHintsTheHintIsAsBefore;
+    procedure TestOffTheNodesTheTreesOwnHint;
+    procedure TestTheItemsHintIsCopiedWithIt;
   end;
 
 implementation
@@ -863,7 +881,151 @@ begin
   end;
 end;
 
+{ ── #416 per-node hints ───────────────────────────────────────────────────── }
+
+procedure TTreeNodeHintTest.HintPerCell(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+  Column: Integer; var HintText: string);
+begin
+  Inc(FAsked);
+  FSeed := HintText;
+  if Sender.IsItemMode then
+    HintText := HintText + '+'
+  else
+    HintText := Format('n%d c%d', [Node^.Index, Column]);
+end;
+
+procedure TTreeNodeHintTest.ColumnText(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+  Column: Integer; TextType: TTyVSTTextType; var CellText: string);
+begin
+  CellText := 'x';
+end;
+
+{ CM_HINTSHOW as LCL sends it: the tree's own hint and its client rect going in }
+procedure TTreeNodeHintTest.AskHint(X, Y: Integer; out AText: string; out ARect: TRect);
+var
+  info: THintInfo;
+  msg: TLMessage;
+begin
+  info := Default(THintInfo);
+  info.HintControl := FTree;
+  info.CursorPos := Point(X, Y);
+  info.HintStr := FTree.Hint;
+  info.CursorRect := FTree.ClientRect;
+  msg := Default(TLMessage);
+  msg.Msg := CM_HINTSHOW;
+  msg.LParam := PtrInt(@info);
+  FTree.Dispatch(msg);
+  AText := info.HintStr;
+  ARect := info.CursorRect;
+end;
+
+{ Breaks when an item's Hint is not what the hint shows over its node, when a node without
+  one does not fall back to the tree's Hint, or when the rect LCL asks again at is not the
+  node's row (moving to the next node would keep the first one's hint). }
+procedure TTreeNodeHintTest.TestAnItemsHintIsItsNodesHint;
+var
+  t: string;
+  r, row: TRect;
+begin
+  FTree.Hint := 'the tree';
+  FTree.Items.AddChild(nil, 'Alpha');
+  FTree.Items.AddChild(nil, 'Beta').Hint := 'about Beta';
+  AssertTrue(FTree.DisplayRect(N(1), False, row));
+  AskHint(10, MidY(N(1)), t, r);
+  AssertEquals('the item''s hint', 'about Beta', t);
+  AssertTrue('asked again off its row', EqualRect(row, r));
+  AskHint(10, MidY(N(0)), t, r);
+  AssertEquals('none of its own: the tree''s', 'the tree', t);
+  AssertTrue(FTree.DisplayRect(N(0), False, row));
+  AssertTrue('its row too', EqualRect(row, r));
+end;
+
+{ Breaks when OnGetHint is not asked, is not told the column, or its rect is the row's in a
+  tree whose handler answers per cell. }
+procedure TTreeNodeHintTest.TestOnGetHintAnswersPerNodeAndColumn;
+var
+  c: TTyColumn;
+  t: string;
+  r, cell: TRect;
+  n1: PTyTreeNode;
+begin
+  FTree.OnGetTextWithType := @ColumnText;
+  c := FTree.Header.Columns.Add as TTyColumn;
+  c.Width := 120;
+  c := FTree.Header.Columns.Add as TTyColumn;
+  c.Width := 100;
+  FTree.Header.MainColumn := 0;
+  FTree.Header.Options := [];
+  FTree.RootNodeCount := 2;
+  FTree.OnGetHint := @HintPerCell;
+  n1 := FTree.RootNode^.FirstChild^.NextSibling;
+  AskHint(150, MidY(n1), t, r);
+  AssertEquals('node 1, column 1', 'n1 c1', t);
+  AssertTrue(FTree.GetCellRect(n1, 1, cell));
+  AssertTrue('asked again off the cell', EqualRect(cell, r));
+  AskHint(20, MidY(n1), t, r);
+  AssertEquals('node 1, column 0', 'n1 c0', t);
+end;
+
+{ Breaks when the handler does not get the item's own hint to start from. }
+procedure TTreeNodeHintTest.TestTheEventIsSeededWithTheItemsHint;
+var
+  t: string;
+  r: TRect;
+begin
+  FTree.Items.AddChild(nil, 'Alpha').Hint := 'own';
+  FTree.OnGetHint := @HintPerCell;
+  AskHint(10, MidY(N(0)), t, r);
+  AssertEquals('seeded', 'own', FSeed);
+  AssertEquals('and its answer shown', 'own+', t);
+end;
+
+{ Breaks when a tree with no node hints at all answers the message differently than it
+  always did: its own hint would pop up again at every row. }
+procedure TTreeNodeHintTest.TestWithoutNodeHintsTheHintIsAsBefore;
+var
+  t: string;
+  r: TRect;
+begin
+  FTree.Hint := 'the tree';
+  FTree.Items.AddChild(nil, 'Alpha');
+  FTree.Items.AddChild(nil, 'Beta');
+  AskHint(10, MidY(N(1)), t, r);
+  AssertEquals('the tree''s hint', 'the tree', t);
+  AssertTrue('over the whole tree', EqualRect(FTree.ClientRect, r));
+end;
+
+{ Breaks when, below the last node, the hint is not the tree's, or is not asked again when
+  the pointer moves (onto a node with a hint of its own). }
+procedure TTreeNodeHintTest.TestOffTheNodesTheTreesOwnHint;
+var
+  t: string;
+  r: TRect;
+begin
+  FTree.Hint := 'the tree';
+  FTree.Items.AddChild(nil, 'Alpha').Hint := 'about Alpha';
+  AskHint(10, 150, t, r);
+  AssertEquals('the tree''s own', 'the tree', t);
+  AssertTrue('asked again as the pointer moves', EqualRect(Rect(10, 150, 11, 151), r));
+end;
+
+{ Breaks when the item's Hint is lost in an Assign (the node editor's copy, a form copy). }
+procedure TTreeNodeHintTest.TestTheItemsHintIsCopiedWithIt;
+var
+  other: TTyTreeView;
+begin
+  FTree.Items.AddChild(nil, 'Alpha').Hint := 'about Alpha';
+  other := TTyTreeView.Create(nil);
+  try
+    other.Items.Assign(FTree.Items);
+    AssertEquals('copied', 'about Alpha', other.Items[0].Hint);
+  finally
+    other.Free;
+  end;
+end;
+
 initialization
   RegisterTest(TTreeStateImageTest);
   RegisterTest(TTreeBeforeCellPaintTest);
+  RegisterTest(TTreeNodeHintTest);
 end.

@@ -11933,6 +11933,7 @@ type
     property OnDrawNode;
     property OnAfterCellPaint;
     property OnBeforeCellPaint;
+    property OnGetHint;
     property OnMeasureItem;
     property OnIncrementalSearch;
     property OnColumnResized;

@@ -202,6 +202,7 @@ uses tyControls.TreeView, tyControls.Columns;
 | `StateIndex` / `StateName` | `Integer` / `string` | 状态图标，在 `StateImages` 里的下标 / 名字（`-1` / 空 = 没有）。和 `ImageIndex` / `ImageName` 一样，列表是本库的 `TTyVirtualImageList` 时以名字为准，列表重排后仍指向同一张图 |
 | `Expanded` | `Boolean` | 展开态，物化后施加到记录节点上 |
 | `CheckType` / `CheckState` | 枚举 | 复选框类型与状态 |
+| `Hint` | `string` | 鼠标停在这个节点上时的提示（#416）；空 = 用树自己的 `Hint`。`OnGetHint` 拿它作初值 |
 | `Data` | `Pointer` | app 的负载，**不流式化**（LCL `TTreeNode.Data` 的等价物） |
 | `Node` | `PTyTreeNode` | 物化后对应的记录节点（只读） |
 | `Parent` / `Count` / `Items(i)` / `HasChildren` / `SubTreeCount` | | 结构导航，全部由扁平序 + `Level` 现算 |
@@ -304,6 +305,8 @@ Delphi 的 "TreeView Items Editor" 体验——此前的标准集合编辑器（
 | `OnMeasureItem` | `TTyTreeMeasureItemEvent` | 从 `InitNode` 触发（仅 `toVariableNodeHeight`），app 通过 `var ANodeHeight` 返回逐行高度（逻辑像素）。运行时打开该选项、或默认行高变了（`DefaultNodeHeight`、密度），已初始化的节点会再测一次 |
 | `OnDrawNode` | `TTyTreeDrawNodeEvent` | 逐单元格自绘（仅 `toOwnerDraw`）；在 BGRA 合成后、裁剪到单元格设备矩形时触发。这个单元格不再画默认的文本和图标，也不触发 `OnPaintText`；行背景、选中高亮、树线、展开按钮、复选框照常画在下面，复选框也照常能点。handler 在它们之后画，需要时可以盖住 |
 | `OnAfterCellPaint` | `TTyTreeCellPaintEvent` | 每个绘制单元格之上的**叠加层**（独立于 `toOwnerDraw`），用于徽标 / 焦点环等装饰 |
+| `OnBeforeCellPaint` | `TTyTreeBeforeCellPaintEvent` | 单元格的**底衬**（#416）：在默认内容之前画，画的东西压在选中高亮、树线、图标和文字下面——相当于 VCL 自绘的 `cdPrePaint` 阶段、VTV 的同名事件。`ACellRect` 与 `GetCellRect` 一致，`ACanvas` 就按这个坐标画，字体是树自己的；但它不是控件画布，而是这个单元格当前样子的一张位图，handler 改动过的像素才会写回（没动的像素连透明度一起原样保留）。`AState` 是这一行眼下画成什么样：`odSelected`（看得见的选中，`HideSelection` 藏起来时不算）、`odFocused`、`odHotLight`、`odDisabled`。`DefaultDraw`（进来是 `True`）设成 `False`，这个单元格树就不再画自己的东西——选中高亮不盖上去，也不画图标和文字，等于 VCL 的 `DefaultDraw := False`；展开按钮、树线、复选框、状态图标照画，它们是能点的 |
+| `OnGetHint` | `TTyTreeGetHintEvent` | 鼠标下那个节点的提示（#416，VCL 的 `TTreeView.OnHint`、VTV 的同名事件），`Column` 是鼠标所在列（无列的树为 `-1`）。`HintText` 进来是条目的 `Hint`（虚拟模式为空）；答空串就用树自己的 `Hint`。要显示提示，树的 `ShowHint` 得开着 |
 | `OnIncrementalSearch` | `TTyTreeIncrementalSearchEvent` | 键入查找的自定义匹配谓词（不赋值时默认对主列文本做大小写不敏感前缀匹配） |
 
 ### 列 / 表头 / 排序
@@ -579,6 +582,9 @@ Tree.OnNodeMoved := @OnMoved;
 | `Selected: PTyTreeNode` | 当前节点。读：焦点节点（选中时），否则第一个选中节点，都没有则 `nil`。写：独占选中并把焦点移过去；写 `nil` 等于 `ClearSelection` |
 | `SelectionCount` / `Selections[i]` | 多选的随机访问，让 `for i := 0 to SelectionCount-1 do Use(Selections[i])` 直接可用。**类型是 `Integer` 不是 LCL 的 `Cardinal`**——空选择时 `Cardinal(0) - 1` 会绕成 40 亿。`Selections[i]` 每次都是 O(n) 线性走，热循环仍请用 `GetFirstSelected` / `GetNextSelected` |
 | `GetLastSelected` | 屏幕序里最后一个选中节点 |
+| `DefaultDrawCell(ACanvas, Node, Column, ACellRect)` | 把单元格的默认内容（节点图标和文字，按这一行当前状态的颜色，问过 `OnPaintText`）画到给定画布和矩形上。给自绘 handler 用：先画默认的，再加自己的（#416） |
+| `NodeDrawState(Node): TOwnerDrawState` | 这一行眼下画成什么样，即自绘事件的 `AState`（#416） |
+| `NodeHint(Node, Column): string` | 节点自己的提示：条目的 `Hint`，经 `OnGetHint` 改过之后（#416） |
 | `StateImages` / `StateIndex[Node]: Integer` | 状态图标（#415）。节点是记录，`TTreeNode.StateIndex` 按本控件的约定挂到控件上做带下标属性；条目模式下读写的是条目的 `StateIndex`。`-1` = 没有 |
 | `NodeVisible[Node]: Boolean` | 隐藏单个节点及其子树而不删除它——过滤要的就是这个形状。引擎一直支持不可见节点（各处遍历都看 `nsVisible`），只是开关没暴露，于是过滤只能删了再加。隐藏会把该节点的子树高度从祖先链上扣掉（`ContentHeight` / 滚动条 / 位置缓存同步），并且**不会**把光标或选中留在一个不绘制的行上。**故意不叫 `Visible`**：LCL 把它挂在 `TTreeNode`（一个类）上，我们的节点是记录，只能挂到控件上——而控件上的 `Visible` 已经是"这个控件显不显示"，同名带下标属性会把 `TControl.Visible` 遮掉，`Tree.Visible := False` 直接编不过。命名与 `NodeSelected` 一致 |
 | `HasChildren[Node]: Boolean` | 可反复设置的"有没有子节点"。以前只能从 `OnInitNode` 的 `ivsHasChildren` 回答一次，`ivsReInit` 又没有公开触发点，所以一个"后来才变成非空"的目录永远长不出展开箭头。写 `False` 会先折叠，避免留下一堆没法收起来的行 |
@@ -603,7 +609,7 @@ Tree.OnNodeMoved := @OnMoved;
 - ~~`Items` / `TTreeNodes` / `Node.Text` 那套可流式化的节点对象模型没有，也不打算有~~ —— **已实现**，见第 3.5 节。结论从"不打算有"翻过来的理由：本库一个文件之外的 `TTyListView` 早就同时有集合模式与虚拟模式（`OwnerData`），并且只有一处模式分支；树照抄那条约定即可，虚拟路径逐字节不变。仍与 LCL 有两处**有意**的差异：
   - `.lfm` 里存的是**可读的集合文本块**（`Items = <item Text=... Level=...>`），不是 LCL 的 `Items.Data` 十六进制 blob——所以 LCL 的 `.lfm` 节点块不能直接拷过来，反之亦然；
   - 条目**没有** `SubItems`：LCL 的 `TTreeNode` 也没有，所以多列树的第 2 列及以后在条目模式下是空的。要多列内容仍需虚拟模式。这是个纯增量的缺口，以后补不会破坏现在的行为。
-- `ToolTips`：没有"标题被裁剪时自动弹出完整文本"的逐项提示，只有继承自 `TControl` 的整控件 `Hint`。
+- `ToolTips`：没有"标题被裁剪时自动弹出完整文本"。逐节点的提示有：条目的 `Hint`，或者 `OnGetHint`（#416）。
 - `SortType`（插入时自动保持有序）、`Cut` / `DropTarget` 逐节点显示态、逐节点 `Enabled` / `DisabledFontColor`、`OnCustomDraw*` 整行/整控件分阶段绘制、`InsertMark*` 外部拖放插入标记——均未实现。
 - `TreeLineColor` / `TreeLinePenStyle` / `ExpandSignColor|Size|Width` / `SeparatorColor` 这类**逐控件颜色与线型旋钮**按本库硬规则不做：视觉值一律走主题 token。树状连线与分隔线取控件边框色 token，展开箭头取行文字色 token 并支持 `--glyph-chevron-down` / `--glyph-chevron-right` 覆盖。
 
@@ -617,7 +623,8 @@ Tree.OnNodeMoved := @OnMoved;
 - **三阶段懒惰初始化**：① `RootNodeCount :=` 创建根节点骨架（未初始化）；② 首次需要一个节点时 `InitNode` 触发 `OnInitNode`，app 声明 `ivsHasChildren` / `ivsExpanded` / `ivsSelected`；③ 展开一个声明了有子节点的节点时 `InitChildren` 触发 `OnInitChildren` 物化子节点。恒定内存直到用户实际展开。
 - **变高节点**：`toVariableNodeHeight` + `OnMeasureItem` 才生效；测量在 `InitNode` 末尾进行一次，运行时打开选项或默认行高变化时，已初始化的节点重新测量。未启用时每行都用 `DefaultNodeHeight`，用 `NodeHeight[]` 单独设过高度的行除外。PgUp / PgDn 按各行的实际高度翻一页。
 - **`OnNodeDragOver` 只能收紧不能放宽**：`CanMoveNode` 是硬闸（非空、模式非 `dmNone`、目标不在源子树内、非空操作等），对无效移动即便 handler 设 `Allowed := True` 也会被 `MoveNode` 拦下。
-- **`OnAfterCellPaint` 与 `OnDrawNode` 的裁剪时机**：二者都在 BGRA 图层合成到画布**之后**触发（跨平台后处理路径）。因此没有「在默认文本下方绘制背景」的 `OnBeforeCellPaint`——那需要不同的绘制路径，目前未实现。
+- **`OnAfterCellPaint` 与 `OnDrawNode` 的裁剪时机**：二者都在 BGRA 图层合成到画布**之后**触发（跨平台后处理路径），画在控件画布上。`OnBeforeCellPaint`（#416）不一样：它在绘制中途触发，画在一张单元格位图上，改过的像素再写回图层，所以它画的东西会被后面的选中高亮、图标和文字盖住——要的就是这个"底衬"效果。
+- **想要默认内容再加点自己的**：`OnDrawNode`（或 `DefaultDraw := False` 的 `OnBeforeCellPaint`）里先调 `DefaultDrawCell(ACanvas, Node, Column, ACellRect)`，树把这个单元格的图标和文字按当前状态的颜色画上去，然后再画自己的。
 - **`ACellRect` 是整个单元格，不是标题文字的位置**：0 列树里它就是整行（`Column = -1`），左边缘属于缩进、展开箭头和图标槽。从 `ACellRect.Left` 起画，不同层级的标题会全落在同一个 x 上、压在箭头和树线上。要问「这一行的标题该从哪开始」，用 `DisplayRect(Node, True, R)`（或 `DisplayTextLeft`）——它走的是绘制侧同一次槽位走查，与默认标题的落点逐像素一致。
 - **自绘 handler 借的是宿主画布，改了什么就要还回去**：`ACanvas` 是控件自己的画布，同一次绘制里后面每个单元格、以及下一次绘制，都继承你留下的 `Font.Color` / `Brush` / `Pen`。本库自带的 Owner-draw 示例就栽在这上面：叠加层把 `Font.Color` 留成了 `clWhite`，白底上的子行标题整片消失。
 - **`toCheckSupport` 是复选框总开关**：未加入 `Options` 时，即使给节点设了 `CheckType`，`ToggleCheck` 也直接返回、不绘制复选槽。三态自动传播还额外需要 `toAutoTristateTracking`。
