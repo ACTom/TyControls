@@ -62,6 +62,10 @@ type
       place ShowAccelChar is honoured, so measuring and painting agree on whether '&' is a
       marker or a character (as TTyButton.ResolveCaptionText). }
     procedure ResolveCaptionText(out AText: string; out AMnemonicPos: Integer);
+    { What the constructor sets ShowAccelChar to: True here (LCL's TLabel); the data label
+      answers False. A class function the constructor reads, so a descendant's default needs no
+      setter call -- that one re-measures, and a fresh control would write the floor it set. }
+    class function DefaultShowAccelChar: Boolean; virtual;
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure Paint; override;
     procedure Click; override;
@@ -424,7 +428,7 @@ begin
   FWordWrap := False;
   FTransparent := True;
   FEllipsisPosition := tepNone;
-  FShowAccelChar := True;
+  FShowAccelChar := DefaultShowAccelChar;
   { Assistive technology has no native peer to fall back on for a self-drawn control, so
     without this a caption reads as an unidentified custom control -- and a label whose whole
     job is to name the control beside it is the worst one to lose. LCL assigns the role in the
@@ -521,6 +525,11 @@ begin
     AdjustSize;
   end;
   Invalidate;
+end;
+
+class function TTyCustomLabel.DefaultShowAccelChar: Boolean;
+begin
+  Result := True;
 end;
 
 procedure TTyCustomLabel.ResolveCaptionText(out AText: string; out AMnemonicPos: Integer);

@@ -432,6 +432,8 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure SetName(const AValue: TComponentName); override;
     procedure Loaded; override;
+    { False: see ShowAccelChar below. }
+    class function DefaultShowAccelChar: Boolean; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -1760,7 +1762,6 @@ begin
   { Not csSetCaption: naming the label would put its Name in the caption at run time too. In
     the designer SetName does that on purpose. }
   ControlStyle := ControlStyle - [csSetCaption] + [csReplicatable];
-  ShowAccelChar := False;   // the declared default: field text is shown as it is
   FDataLink := TFieldDataLink.Create;
   FDataLink.Control := Self;
   FDataLink.OnDataChange := @DataChange;
@@ -1771,6 +1772,11 @@ begin
   FDataLink.OnDataChange := nil;
   FreeAndNil(FDataLink);
   inherited Destroy;
+end;
+
+class function TTyCustomDBText.DefaultShowAccelChar: Boolean;
+begin
+  Result := False;   // field text is shown as it is (VCL's TDBText)
 end;
 
 function TTyCustomDBText.GetStyleTypeKey: string;
