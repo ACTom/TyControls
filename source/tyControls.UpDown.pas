@@ -2,9 +2,10 @@ unit tyControls.UpDown;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Math, TypInfo, Controls, Graphics, ExtCtrls, LCLType,
+  Classes, SysUtils, Types, Math, TypInfo, Controls, Graphics, ExtCtrls, LCLType, ImgList,
+  BGRABitmap,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller,
-  tyControls.StyleModel, tyControls.StrConsts;
+  tyControls.StyleModel, tyControls.StrConsts, tyControls.ImageDraw;
 
 type
   TTyUpDownOrientation = (udoVertical, udoHorizontal);
@@ -101,6 +102,21 @@ type
     FThousands: Boolean;
     FArrowKeys: Boolean;
     FSyncing: Boolean;           // re-entrancy guard for the Position <-> associate-text round trip
+    { #484: the pictures on the two halves, from one list (Images). }
+    FUpImage, FDownImage: TTyImageRef;
+    function GetImages: TCustomImageList;
+    procedure SetImages(AValue: TCustomImageList);
+    function GetUpImageName: string;
+    procedure SetUpImageName(const AValue: string);
+    function GetUpImageIndex: Integer;
+    procedure SetUpImageIndex(AValue: Integer);
+    function UpImageIndexIsStored: Boolean;
+    function GetDownImageName: string;
+    procedure SetDownImageName(const AValue: string);
+    function GetDownImageIndex: Integer;
+    procedure SetDownImageIndex(AValue: Integer);
+    function DownImageIndexIsStored: Boolean;
+    procedure ImageRefChanged(Sender: TObject);
     procedure SetMin(const AValue: Integer);
     procedure SetMax(const AValue: Integer);
     function GetPosition: Integer;
@@ -139,12 +155,15 @@ type
     { Drops a dying associate. Without it the pair keeps a pointer to freed memory and the
       next step writes through it. LCL does the same (customupdown.inc:598-602). }
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    procedure Loaded; override;
     { Asks both veto hooks over one shared answer, exactly as LCL's CanChange does
       (customupdown.inc:332-341). Virtual so a descendant can add its own rule
       without shadowing the user's handlers. }
     function CanChange(ANewValue: Integer; ADirection: TTyUpDownDirection): Boolean; virtual;
     function GetStyleTypeKey: string; override;   // 'TyButton'
     procedure Paint; override;
+    { The control drawn into ARect of ACanvas at APPI: Paint's body, for an offscreen render. }
+    procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -220,6 +239,19 @@ type
       re-renders the field immediately instead of leaving the old spelling until the next
       step -- a display switch that does not change the display is not one. }
     property Thousands: Boolean read FThousands write SetThousands default True;
+    { #484: a picture of the program's on each half instead of the built-in arrow -- VCL
+      TSpinButton's UpGlyph / DownGlyph the 4.0 way: one Images list, and a name (or index) per
+      half; Up is the increment half (the top, or the right when horizontal). A half without
+      one keeps its arrow. Drawn centred in the half at its size (at most 16 logical px); an
+      icon-font picture takes the half's ink (hover, pressed, disabled), a coloured one keeps
+      its colours and is faded when the control is disabled. }
+    property Images: TCustomImageList read GetImages write SetImages;
+    property UpImageName: string read GetUpImageName write SetUpImageName;
+    property UpImageIndex: Integer read GetUpImageIndex write SetUpImageIndex
+      stored UpImageIndexIsStored default -1;
+    property DownImageName: string read GetDownImageName write SetDownImageName;
+    property DownImageIndex: Integer read GetDownImageIndex write SetDownImageIndex
+      stored DownImageIndexIsStored default -1;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     { Fires per STEP -- including each auto-repeat tick while a half is held, which is
       what LCL's TUpDown.OnClick does too -- and says which arrow caused it. Unlike
@@ -291,6 +323,11 @@ type
     property AlignButton;
     property ArrowKeys;
     property Thousands;
+    property Images;
+    property UpImageName;
+    property UpImageIndex;
+    property DownImageName;
+    property DownImageIndex;
     property OnChange;
     property OnArrowClick;
     property OnChanging;
@@ -427,6 +464,9 @@ end;
 
 constructor TTyCustomUpDown.Create(AOwner: TComponent);
 begin
+  { Before inherited: a paint during construction asks what the halves show. }
+  FUpImage := TTyImageRef.Create(Self, @ImageRefChanged);
+  FDownImage := TTyImageRef.Create(Self, @ImageRefChanged);
   inherited Create(AOwner);
   FFitsToStyle := True;   // AutoSize follows the theme (#114)
   FMin := 0;
@@ -474,7 +514,83 @@ destructor TTyCustomUpDown.Destroy;
 begin
   DetachAssociate;            // unhook before anything of ours can be called back into
   FreeAndNil(FRepeatTimer);   // stop the callback before teardown
+  FUpImage.Unlink;
+  FDownImage.Unlink;
   inherited Destroy;
+  FreeAndNil(FUpImage);
+  FreeAndNil(FDownImage);
+end;
+
+procedure TTyCustomUpDown.Loaded;
+begin
+  inherited Loaded;
+  TyImageListGuardLoaded(Self);
+end;
+
+function TTyCustomUpDown.GetImages: TCustomImageList;
+begin
+  Result := FUpImage.Images;
+end;
+
+procedure TTyCustomUpDown.SetImages(AValue: TCustomImageList);
+begin
+  FUpImage.Images := AValue;
+  FDownImage.Images := FUpImage.Images;   // one list; a refused one is refused once
+end;
+
+function TTyCustomUpDown.GetUpImageName: string;
+begin
+  Result := FUpImage.ImageName;
+end;
+
+procedure TTyCustomUpDown.SetUpImageName(const AValue: string);
+begin
+  FUpImage.ImageName := AValue;
+end;
+
+function TTyCustomUpDown.GetUpImageIndex: Integer;
+begin
+  Result := FUpImage.ImageIndex;
+end;
+
+procedure TTyCustomUpDown.SetUpImageIndex(AValue: Integer);
+begin
+  FUpImage.ImageIndex := AValue;
+end;
+
+function TTyCustomUpDown.UpImageIndexIsStored: Boolean;
+begin
+  Result := FUpImage.IndexIsStored;
+end;
+
+function TTyCustomUpDown.GetDownImageName: string;
+begin
+  Result := FDownImage.ImageName;
+end;
+
+procedure TTyCustomUpDown.SetDownImageName(const AValue: string);
+begin
+  FDownImage.ImageName := AValue;
+end;
+
+function TTyCustomUpDown.GetDownImageIndex: Integer;
+begin
+  Result := FDownImage.ImageIndex;
+end;
+
+procedure TTyCustomUpDown.SetDownImageIndex(AValue: Integer);
+begin
+  FDownImage.ImageIndex := AValue;
+end;
+
+function TTyCustomUpDown.DownImageIndexIsStored: Boolean;
+begin
+  Result := FDownImage.IndexIsStored;
+end;
+
+procedure TTyCustomUpDown.ImageRefChanged(Sender: TObject);
+begin
+  Invalidate;
 end;
 
 function TTyCustomUpDown.GetStyleTypeKey: string;
@@ -751,6 +867,9 @@ end;
 procedure TTyCustomUpDown.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
+  { A list that goes: both halves let go of it (each repaints, which comes later). }
+  if FUpImage <> nil then FUpImage.Notification(AComponent, Operation);
+  if FDownImage <> nil then FDownImage.Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FAssociate) then
   begin
     { Drop the reference WITHOUT going through DetachAssociate: the associate is already in
@@ -913,6 +1032,11 @@ begin
 end;
 
 procedure TTyCustomUpDown.Paint;
+begin
+  RenderTo(Canvas, ClientRect, Font.PixelsPerInch);
+end;
+
+procedure TTyCustomUpDown.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
 var
   P: TTyPainter;
   S, halfS: TTyStyleSet;
@@ -921,7 +1045,12 @@ var
   df: TTyFill;
 
   procedure PaintHalf(AUp: Boolean; ADir: Integer; const AHalf: TRect);
-  var states: TTyStateSet;
+  var
+    states: TTyStateSet;
+    ref: TTyImageRef;
+    idx, sz: Integer;
+    box: TRect;
+    bmp: TBGRABitmap;
   begin
     states := [tysNormal];
     if FHeldDir = ADir then states := [tysActive]
@@ -936,6 +1065,26 @@ var
     end
     else
       halfS := S;
+    { #484: the half's own picture, when its name or index resolves to one. }
+    if AUp then ref := FUpImage else ref := FDownImage;
+    idx := ref.DrawnIndex;
+    if idx >= 0 then
+    begin
+      box := TySquareGlyphBox(AHalf);
+      sz := box.Right - box.Left - 2 * P.Scale(1);
+      if sz > P.Scale(16) then sz := P.Scale(16);
+      if sz >= 1 then
+      begin
+        bmp := TyRenderImageScaled(P, ref.Images, idx, sz, not IsEnabled, halfS.TextColor);
+        if bmp <> nil then
+        try
+          P.DrawGlyphBitmap(box, bmp);
+        finally
+          bmp.Free;
+        end;
+      end;
+      Exit;
+    end;
     { The stand-alone spinner draws exactly what an embedded one does. }
     if AUp then P.DrawGlyph(TySquareGlyphBox(AHalf), tgTriangleUp, halfS.TextColor, 3, 1)
     else P.DrawGlyph(TySquareGlyphBox(AHalf), tgTriangleDown, halfS.TextColor, 3, 1);
@@ -944,8 +1093,8 @@ var
 begin
   P := TTyPainter.Create;
   try
-    R := Rect(0, 0, ClientWidth, ClientHeight);
-    P.BeginPaint(Canvas, ClientRect, Font.PixelsPerInch);
+    R := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+    P.BeginPaint(ACanvas, ARect, APPI);
     S := CurrentStyle;                          // 'TyButton' frame/bg/border/text
     DrawFrame(P, R, S);                          // shared frame + background + border
     bw := P.Scale(S.BorderWidth);
