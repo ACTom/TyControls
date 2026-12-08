@@ -79,7 +79,7 @@ type
     procedure TestStyleEnumIsLclsSixInLclsOrder;
     procedure TestStyleIsPublishedAndDefaultsToButton;
     procedure TestGroupedIsTheOneGroupingModel;
-    procedure TestLclsLyingPropertiesAreNotCopied;
+    procedure TestLclsLyingPropertiesAreDrawnHere;
     procedure TestImageIndexIsPublishedAndDefaultsMinusOne;
     procedure TestWrapIsPublishedAndDefaultsFalse;
     procedure TestDropDownMenuIsTheThemedMenu;
@@ -469,20 +469,20 @@ begin
     GetPropInfo(TTySpeedButton, 'Grouped') = nil);
 end;
 
-procedure TToolButtonApiParityTest.TestLclsLyingPropertiesAreNotCopied;
+procedure TToolButtonApiParityTest.TestLclsLyingPropertiesAreDrawnHere;
 begin
   { TToolButton.Marked and TToolButton.Indeterminate are declared, stored and Invalidate in
     LCL — and are then read by NOTHING in its Paint or GetButtonDrawDetail. They are lying
     properties in the REFERENCE implementation, and copying a property list wholesale is
-    exactly how a port imports a defect. Left absent rather than declared-and-unhonoured, which
-    is the same rule the six styles were judged by.
-    If either is ever built here, build the PAINT first and delete the line — do not relax it.
+    exactly how a port imports a defect. #449 built the PAINT first (VCL's meaning, pinned by
+    test.toolbutton.states: TToolBtnStates449Test) and then published them, as this test said
+    to; what stays pinned here is that both are published only together with their paint.
     MenuItem is absent for a different reason (scope: a second menu model on top of
     DropdownMenu), and gets no assertion because it is not a lie, just missing. }
-  AssertTrue('Marked must not be published until something draws it',
-    GetPropInfo(TTyToolButton, 'Marked') = nil);
-  AssertTrue('Indeterminate must not be published until something draws it',
-    GetPropInfo(TTyToolButton, 'Indeterminate') = nil);
+  AssertTrue('Marked is published, drawn by #449',
+    GetPropInfo(TTyToolButton, 'Marked') <> nil);
+  AssertTrue('Indeterminate is published, drawn by #449',
+    GetPropInfo(TTyToolButton, 'Indeterminate') <> nil);
 end;
 
 procedure TToolButtonApiParityTest.TestImageIndexIsPublishedAndDefaultsMinusOne;

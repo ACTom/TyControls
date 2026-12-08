@@ -11252,6 +11252,8 @@ type
     property ShowColorBar;
     property ColorBarColor;
     property DropdownPopover;
+    property Marked;
+    property Indeterminate;
   end;
 
   TGenToolGroupPanel = class(TTyCustomToolGroupPanel)

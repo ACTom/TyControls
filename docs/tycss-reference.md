@@ -255,7 +255,8 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 `TTyTabSet` 和 `TTyPageControl` 的关闭按钮令牌(§3.8);`TTyToolBar` 的 `--toolbar-icon-size`(§3.9);
 `TTyTrackBar` 的三个滑块令牌(§3.10);`TTyScrollBox`(含 `TTyScrollPanel`)的 `--scrollbox-bars`(§3.11);
 `TTyToolButton`、`TTySpeedButton`、`TTyColorToolButton` 的 `--colorbar-height`、`--colorbar-gap`;
-工具按钮(含 `TTyColorToolButton`)的 `--toolbar-drop-arrow-width`;
+工具按钮(含 `TTyColorToolButton`)的 `--toolbar-drop-arrow-width`、`--toolbar-marked-background`、
+`--toolbar-indeterminate-opacity`;
 `TTyColorPalette` 的五个 `--colorpalette-*` 令牌;表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7)。
 其他控件暂时只认主题里的值。另外,每个控件都认 §3.6 的 `--over-parent-chrome`。
 3.0.4 以前的版本会忽略控件 `StyleOverride` 里的 `--` 声明,用新版本保存的窗体在旧版本里照样能打开。
@@ -1863,6 +1864,11 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
       `TTyColorToolButton`)的箭头区宽度,从按钮边缘量起,右内边距算在里面(默认 14)。工具条的
       `DropDownWidth` 大于 0 时以它为准。也可以只给一个按钮设,见 §3.4。菜单按钮、下拉按钮和下拉框的箭头
       仍是 `--drop-arrow-width`。
+    - `--toolbar-marked-background` — 工具按钮 `Marked` 为真时铺的底色,是**颜色**令牌(默认
+      `var(--selection)`)。铺在边框以内、图标和文字下面;悬停、按下的样子照样透得出来。
+    - `--toolbar-indeterminate-opacity` — 工具按钮 `Indeterminate` 为真时,图标、文字和箭头画出来的
+      不透明度,写 `0`–`1` 的小数或百分数(默认 `var(--disabled-opacity)`,内置主题是 0.5)。按钮自己的
+      底色和边框不受影响。这两个也可以只给一个按钮设,见 §3.4。
     - `--popover-move-distance` / `--popover-show-duration` / `--popover-hide-duration` — 浮层移入
       走的距离(默认 8)、显示动画和淡出的毫秒数(默认 150 / 100,**不带单位**)。也可以只给一个
       浮层设,见 §3.4。
