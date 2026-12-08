@@ -72,54 +72,189 @@ type
     * An AnchorId that matches no item id is treated as NO sibling (the sibling rules for
       that item are ignored; parent/center rules still apply).
 
-  The result array is parallel to AItems (same length, same order). }
+  The result array is parallel to AItems (same length, same order).
+
+  This is the solver of the code-only rule sets (SetRules). The panel itself now lays out with
+  TyRelativeLayout below, which takes several siblings per child and stretches; this one stays
+  for code that calls it. }
 function TyRelativeSolve(const AItems: TTyRelativeItemArray; const AParent: TRect;
   ASpacing: Integer): TTyRelativePosArray;
+
+type
+  { #473. The sibling rules of VCL's TRelativePanel, each naming a sibling of its own. }
+  TTyRelativeSibling = (rsAbove, rsBelow, rsLeftOf, rsRightOf,
+    rsAlignLeftWith, rsAlignRightWith, rsAlignTopWith, rsAlignBottomWith,
+    rsAlignHorizontalCenterWith, rsAlignVerticalCenterWith);
+  TTyRelativeSiblings = set of TTyRelativeSibling;
+  { #473. The panel rules (VCL's AlignLeftWithPanel ... AlignVerticalCenterWithPanel). }
+  TTyRelativePanelAlign = (rpaLeft, rpaRight, rpaTop, rpaBottom,
+    rpaHorizontalCenter, rpaVerticalCenter);
+  TTyRelativePanelAligns = set of TTyRelativePanelAlign;
+
+  { #473. One child as TyRelativeLayout sees it: its box now, and its rules. Siblings[r] is the
+    INDEX (in the node array) of the sibling rule r names, -1 for none. }
+  TTyRelativeNode = record
+    Left, Top, Width, Height: Integer;
+    Siblings: array[TTyRelativeSibling] of Integer;
+    PanelAlign: TTyRelativePanelAligns;
+  end;
+  TTyRelativeNodes = array of TTyRelativeNode;
+  TTyRelativeBoxes = array of TRect;   // Left, Top, Right, Bottom
+
+{ #473. Lay out ANodes inside APanel (the content rect); ASpacing is the gap the four position
+  rules (Above, Below, LeftOf, RightOf) leave to their sibling. The result is parallel to ANodes.
+
+  Each axis on its own. On the horizontal one, the left edge comes from RightOf (sibling's right
+  + spacing), else AlignLeftWith (sibling's left), else AlignLeftWithPanel; the right edge from
+  LeftOf (sibling's left - spacing), else AlignRightWith, else AlignRightWithPanel.
+    * both edges known -> the child STRETCHES between them (never narrower than 0);
+    * one edge         -> the child keeps its width against that edge;
+    * neither          -> centred on AlignHorizontalCenterWith's sibling, else in the panel
+                          (AlignHorizontalCenterWithPanel), else it stays where it is.
+  The vertical axis is the same with Below / AlignTopWith / AlignTopWithPanel, Above /
+  AlignBottomWith / AlignBottomWithPanel and the vertical centres.
+
+  A sibling is laid out before the children that refer to it. A circle of references cannot be
+  ordered: the first child of it (in array order) loses its sibling rules, which breaks the
+  circle, and the rest follow it. A reference to no node, or to the node itself, counts as none. }
+function TyRelativeLayout(const ANodes: TTyRelativeNodes; const APanel: TRect;
+  ASpacing: Integer): TTyRelativeBoxes;
+
+type
+  TTyCustomRelativePanel = class;
+
+  { #473. A child's rules, in the form file. VCL's TRelativePanelControlItem: Control is the
+    child; each sibling rule names a sibling (a control on the same panel), each panel rule is a
+    Boolean. The panel keeps one item per child: dropping a control on the panel adds one,
+    freeing the control removes it. A control moved to another parent keeps its item, which then
+    does nothing until it comes back (#174). }
+  TTyRelativePanelControlItem = class(TCollectionItem, IObjInspInterface)
+  private
+    FControl: TControl;
+    FSiblings: array[TTyRelativeSibling] of TControl;
+    FPanelAlign: TTyRelativePanelAligns;
+    { Rules whose sibling was freed. They do nothing; GetRules still reports them, as the
+      code API always has. Not streamed. }
+    FOrphans: TTyRelativeSiblings;
+    procedure SetControl(AValue: TControl);
+    function GetSibling(AIndex: Integer): TControl;
+    procedure SetSibling(AIndex: Integer; AValue: TControl);
+    function GetPanelAlign(AIndex: Integer): Boolean;
+    procedure SetPanelAlign(AIndex: Integer; AValue: Boolean);
+  protected
+    function GetDisplayName: string; override;
+    function Panel: TTyCustomRelativePanel;
+  public
+    procedure Assign(Source: TPersistent); override;
+    { IObjInspInterface: items come and go with the panel's children, not by hand. }
+    function AllowAdd: Boolean;
+    function AllowDelete: Boolean;
+    { Whether the item carries any rule. }
+    function HasRules: Boolean;
+    { Drop every rule (the control then stays where it is put). }
+    procedure ClearRules;
+    { The sibling ARule names (nil for none). }
+    function SiblingOf(ARule: TTyRelativeSibling): TControl;
+  published
+    property Control: TControl read FControl write SetControl;
+    property Above: TControl index Ord(rsAbove) read GetSibling write SetSibling;
+    property Below: TControl index Ord(rsBelow) read GetSibling write SetSibling;
+    property LeftOf: TControl index Ord(rsLeftOf) read GetSibling write SetSibling;
+    property RightOf: TControl index Ord(rsRightOf) read GetSibling write SetSibling;
+    property AlignLeftWith: TControl index Ord(rsAlignLeftWith) read GetSibling write SetSibling;
+    property AlignRightWith: TControl index Ord(rsAlignRightWith) read GetSibling write SetSibling;
+    property AlignTopWith: TControl index Ord(rsAlignTopWith) read GetSibling write SetSibling;
+    property AlignBottomWith: TControl index Ord(rsAlignBottomWith) read GetSibling write SetSibling;
+    property AlignHorizontalCenterWith: TControl index Ord(rsAlignHorizontalCenterWith)
+      read GetSibling write SetSibling;
+    property AlignVerticalCenterWith: TControl index Ord(rsAlignVerticalCenterWith)
+      read GetSibling write SetSibling;
+    property AlignLeftWithPanel: Boolean index Ord(rpaLeft)
+      read GetPanelAlign write SetPanelAlign default False;
+    property AlignRightWithPanel: Boolean index Ord(rpaRight)
+      read GetPanelAlign write SetPanelAlign default False;
+    property AlignTopWithPanel: Boolean index Ord(rpaTop)
+      read GetPanelAlign write SetPanelAlign default False;
+    property AlignBottomWithPanel: Boolean index Ord(rpaBottom)
+      read GetPanelAlign write SetPanelAlign default False;
+    property AlignHorizontalCenterWithPanel: Boolean index Ord(rpaHorizontalCenter)
+      read GetPanelAlign write SetPanelAlign default False;
+    property AlignVerticalCenterWithPanel: Boolean index Ord(rpaVerticalCenter)
+      read GetPanelAlign write SetPanelAlign default False;
+  end;
+
+  { #473. The panel's items, one per child (VCL's TRelativePanelControlCollection). }
+  TTyRelativePanelControlCollection = class(TOwnedCollection, IObjInspInterface)
+  private
+    function GetItem(AIndex: Integer): TTyRelativePanelControlItem;
+  protected
+    procedure Update(AItem: TCollectionItem); override;
+  public
+    constructor Create(AOwner: TPersistent);
+    function Add: TTyRelativePanelControlItem;
+    function IndexOf(AControl: TControl): Integer;
+    function ItemOf(AControl: TControl): TTyRelativePanelControlItem;
+    function AllowAdd: Boolean;
+    function AllowDelete: Boolean;
+    property Items[AIndex: Integer]: TTyRelativePanelControlItem read GetItem; default;
+  end;
 
 type
   { TTyRelativePanel — an anchor-to-sibling relative-layout container.
 
     Descends from TTyCustomPanel (reuses the 'TyPanel' typeKey; NO new .tycss — the themed
     frame/border/radius/padding all come from TyPanel). Hosts arbitrary design/code
-    child controls; each child may be given a rule set via SetRules(child, rules[, anchor]).
+    child controls. #473: each child's rules are an item of ControlCollection, set in the
+    Object Inspector and kept in the form file -- VCL's TRelativePanel rules, several siblings
+    per child, and a child constrained on both edges of an axis stretches. The code API of
+    before (SetRules(child, rules[, anchor]) and the rest) writes the same items.
 
-    On Resize (and after any rule change) it runs the pure TyRelativeSolve over its
-    children and SetBounds each — every child keeps its OWN current Width/Height; the
-    panel only computes Left/Top from the rules. Children without rules keep their own
-    position (they are solved with an empty rule set = parent origin only, which for an
-    unruled child would move it to (0,0); to preserve a plain child's designed position,
-    an item with NO rules at all is left where it is — see PerformLayout).
-
-    Per-child rule data lives in an internal list keyed by the child TControl; a freed
-    child drops its entry via Notification(opRemove). }
+    It lays out with the pure TyRelativeLayout whenever LCL aligns the panel (a resize, a child
+    added or resized) and after any rule change. A child with no rules at all is left where it
+    is; on an axis none of its rules touch, a ruled child stays where it is too. }
   TTyCustomRelativePanel = class(TTyCustomPanel)
   private
-    FItems: TFPList;          // of PRelChildRec (owned)
+    FControlCollection: TTyRelativePanelControlCollection;
     FSpacing: Integer;        // px between siblings on the position rules
     FSpacingExplicit: Boolean;// True once a host/.lfm pins Spacing; False = follow --spacing
     FInLayout: Boolean;       // reentrancy guard (SetBounds -> Resize -> PerformLayout)
-    function FindRec(AControl: TControl): Pointer;   // PRelChildRec or nil
-    function RemoveRec(AControl: TControl): Boolean;  // True if one was removed
     function GetSpacing: Integer;
     procedure SetSpacing(AValue: Integer);
+    procedure SetControlCollection(AValue: TTyRelativePanelControlCollection);
     function ContentRect: TRect;   // interior after theme padding, in client coords
+    { The item of AControl, made when it has none and ACreate. }
+    function ItemFor(AControl: TControl; ACreate: Boolean): TTyRelativePanelControlItem;
   protected
     procedure Resize; override;
+    procedure Loaded; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    { #473: a control dropped on the panel gets its item. One taken off keeps it (#174). }
+    procedure CMControlChange(var Message: TCMControlChange); message CM_CONTROLCHANGE;
+    { #473: LCL aligning the panel -- a child resized, added, a caption grown -- lays out the
+      rules again, so a child sized by its content keeps its siblings beside it. }
+    procedure AlignControls(AControl: TControl; var RemainingClientRect: TRect); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     function GetStyleTypeKey: string; override;
+    { #473: a child changed size (LCL tells its parent through AdjustSize, also on a form not
+      yet shown, where aligning waits): the children placed against it follow at once. }
+    procedure AdjustSize; override;
 
     { Assign (or replace) the rule set for AControl. AAnchor is the SIBLING control the
       sibling-relative rules (RightOf/LeftOf/Above/Below/AlignLeftOf/…) reference; pass
       nil when only parent/center rules are used. AControl must be a child of this panel.
       Re-runs the layout. Passing an empty rule set clears the child's rules (it then
-      keeps its own position). }
+      keeps its own position). #473: writes AControl's item of ControlCollection -- every
+      sibling rule of the set names AAnchor; traCenterInParent sets both panel centres. }
     procedure SetRules(AControl: TControl; ARules: TTyRelativeRules; AAnchor: TControl = nil);
-    { The current rule set for AControl (empty set if it has none). }
+    { The current rule set for AControl (empty set if it has none). #473: read from its item;
+      a centre on the sibling (AlignHorizontalCenterWith / ...VerticalCenterWith) has no rule
+      of the set and is left out. }
     function GetRules(AControl: TControl): TTyRelativeRules;
-    { The current anchor sibling for AControl (nil if none / no rules). }
+    { The current anchor sibling for AControl (nil if none / no rules). #473: with several
+      siblings, the first in the order RightOf, LeftOf, Below, Above, AlignLeftWith,
+      AlignRightWith, AlignTopWith, AlignBottomWith and the two centres. }
     function GetAnchor(AControl: TControl): TControl;
     { Remove AControl's rules entirely (it then keeps its own position). }
     procedure ClearRules(AControl: TControl);
@@ -128,10 +263,18 @@ type
     procedure PerformLayout;
     { Number of children that currently carry a rule set. Exposed for tests. }
     function RuledChildCount: Integer;
+    { #473. The place of AControl's item in ControlCollection (-1 for none), and moving it. The
+      order does not change the layout -- a sibling is always laid out before the children
+      that refer to it -- only which child of a circle of references gives way. }
+    function GetControlIndex(AControl: TControl): Integer;
+    procedure SetControlIndex(AControl: TControl; AIndex: Integer);
     { Gap in LOGICAL px inserted between siblings on the position rules (RightOf/LeftOf/
       Above/Below); the layout scales it by the panel's PPI, like the padding beside it.
       Edge-align and parent-align rules are NOT offset by it. }
     property Spacing: Integer read GetSpacing write SetSpacing stored FSpacingExplicit;
+    { #473. Every child's rules (see TTyRelativePanelControlItem). }
+    property ControlCollection: TTyRelativePanelControlCollection read FControlCollection
+      write SetControlCollection;
   end;
 
   { TTyRelativePanel publishes TTyCustomRelativePanel's properties; everything lives in TTyCustomRelativePanel. }
@@ -204,6 +347,7 @@ type
     property Align;
     property Anchors;
     property Spacing;
+    property ControlCollection;
   end;
 
 implementation
@@ -212,14 +356,6 @@ const
   SiblingHRules = [trRightOf, trLeftOf, traAlignLeftOf, traAlignRightOf];
   SiblingVRules = [trBelow, trAbove, traAlignTopOf, traAlignBottomOf];
   AllSiblingRules = SiblingHRules + SiblingVRules;
-
-type
-  PRelChildRec = ^TRelChildRec;
-  TRelChildRec = record
-    Control: TControl;
-    Rules: TTyRelativeRules;
-    Anchor: TControl;   // sibling reference (nil = none)
-  end;
 
 { --- Pure solver ----------------------------------------------------------------- }
 
@@ -372,12 +508,368 @@ begin
   end;
 end;
 
+{ --- TyRelativeLayout (#473) ------------------------------------------------------ }
+
+function TyRelativeLayout(const ANodes: TTyRelativeNodes; const APanel: TRect;
+  ASpacing: Integer): TTyRelativeBoxes;
+var
+  n, i, k, idx, orderCount: Integer;
+  placed, broken: array of Boolean;
+  order: array of Integer;
+  progressed: Boolean;
+
+  { The sibling rule ARule of node AI, as an index of an already-laid-out node, or -1. }
+  function Sib(AI: Integer; ARule: TTyRelativeSibling): Integer;
+  begin
+    Result := ANodes[AI].Siblings[ARule];
+    if broken[AI] or (Result < 0) or (Result >= n) or (Result = AI) then Exit(-1);
+  end;
+
+  function Ready(AI: Integer): Boolean;
+  var
+    rr: TTyRelativeSibling;
+    s: Integer;
+  begin
+    for rr := Low(TTyRelativeSibling) to High(TTyRelativeSibling) do
+    begin
+      s := Sib(AI, rr);
+      if (s >= 0) and not placed[s] then Exit(False);
+    end;
+    Result := True;
+  end;
+
+  { One axis. AStart / AEnd are the edge each rule gives (AHas*: whether it gave one); ACentre
+    the start a centring gives. Writes the start and the length. }
+  procedure Axis(AHasStart, AHasEnd, AHasCentre: Boolean; AStart, AEnd, ACentre, ACur,
+    ALen: Integer; out APos, AOutLen: Integer);
+  begin
+    AOutLen := ALen;
+    if AHasStart and AHasEnd then
+    begin
+      APos := AStart;
+      AOutLen := AEnd - AStart;          // stretch between the two edges
+      if AOutLen < 0 then AOutLen := 0;
+    end
+    else if AHasStart then
+      APos := AStart
+    else if AHasEnd then
+      APos := AEnd - ALen
+    else if AHasCentre then
+      APos := ACentre
+    else
+      APos := ACur;                      // no rule on this axis: where it is
+  end;
+
+  procedure LayOut(AI: Integer);
+  var
+    nd: TTyRelativeNode;
+    s: Integer;
+    hasS, hasE, hasC: Boolean;
+    vS, vE, vC, pos, len: Integer;
+    sb: TRect;
+  begin
+    nd := ANodes[AI];
+    { Horizontal. The left edge: RightOf, else AlignLeftWith, else the panel. }
+    hasS := False; vS := 0;
+    s := Sib(AI, rsRightOf);
+    if s >= 0 then begin hasS := True; vS := Result[s].Right + ASpacing; end
+    else
+    begin
+      s := Sib(AI, rsAlignLeftWith);
+      if s >= 0 then begin hasS := True; vS := Result[s].Left; end
+      else if rpaLeft in nd.PanelAlign then begin hasS := True; vS := APanel.Left; end;
+    end;
+    { The right edge: LeftOf, else AlignRightWith, else the panel. }
+    hasE := False; vE := 0;
+    s := Sib(AI, rsLeftOf);
+    if s >= 0 then begin hasE := True; vE := Result[s].Left - ASpacing; end
+    else
+    begin
+      s := Sib(AI, rsAlignRightWith);
+      if s >= 0 then begin hasE := True; vE := Result[s].Right; end
+      else if rpaRight in nd.PanelAlign then begin hasE := True; vE := APanel.Right; end;
+    end;
+    { The centre: on the sibling, else in the panel. }
+    hasC := False; vC := 0;
+    s := Sib(AI, rsAlignHorizontalCenterWith);
+    if s >= 0 then
+    begin
+      sb := Result[s];
+      hasC := True;
+      vC := sb.Left + ((sb.Right - sb.Left) - nd.Width) div 2;
+    end
+    else if rpaHorizontalCenter in nd.PanelAlign then
+    begin
+      hasC := True;
+      vC := APanel.Left + ((APanel.Right - APanel.Left) - nd.Width) div 2;
+    end;
+    Axis(hasS, hasE, hasC, vS, vE, vC, nd.Left, nd.Width, pos, len);
+    Result[AI].Left := pos;
+    Result[AI].Right := pos + len;
+
+    { Vertical: Below / AlignTopWith / the panel's top; Above / AlignBottomWith / the bottom. }
+    hasS := False; vS := 0;
+    s := Sib(AI, rsBelow);
+    if s >= 0 then begin hasS := True; vS := Result[s].Bottom + ASpacing; end
+    else
+    begin
+      s := Sib(AI, rsAlignTopWith);
+      if s >= 0 then begin hasS := True; vS := Result[s].Top; end
+      else if rpaTop in nd.PanelAlign then begin hasS := True; vS := APanel.Top; end;
+    end;
+    hasE := False; vE := 0;
+    s := Sib(AI, rsAbove);
+    if s >= 0 then begin hasE := True; vE := Result[s].Top - ASpacing; end
+    else
+    begin
+      s := Sib(AI, rsAlignBottomWith);
+      if s >= 0 then begin hasE := True; vE := Result[s].Bottom; end
+      else if rpaBottom in nd.PanelAlign then begin hasE := True; vE := APanel.Bottom; end;
+    end;
+    hasC := False; vC := 0;
+    s := Sib(AI, rsAlignVerticalCenterWith);
+    if s >= 0 then
+    begin
+      sb := Result[s];
+      hasC := True;
+      vC := sb.Top + ((sb.Bottom - sb.Top) - nd.Height) div 2;
+    end
+    else if rpaVerticalCenter in nd.PanelAlign then
+    begin
+      hasC := True;
+      vC := APanel.Top + ((APanel.Bottom - APanel.Top) - nd.Height) div 2;
+    end;
+    Axis(hasS, hasE, hasC, vS, vE, vC, nd.Top, nd.Height, pos, len);
+    Result[AI].Top := pos;
+    Result[AI].Bottom := pos + len;
+  end;
+
+begin
+  Result := nil;
+  n := Length(ANodes);
+  SetLength(Result, n);
+  if n = 0 then Exit;
+  SetLength(placed, n);
+  SetLength(broken, n);
+  SetLength(order, n);
+  for i := 0 to n - 1 do
+  begin
+    placed[i] := False;
+    broken[i] := False;
+    Result[i] := Rect(ANodes[i].Left, ANodes[i].Top,
+      ANodes[i].Left + ANodes[i].Width, ANodes[i].Top + ANodes[i].Height);
+  end;
+
+  { Dependency order by ready-sweeps. A sweep that places nothing leaves only circles (and the
+    children hanging off them): the first unplaced child gives up its sibling rules, and the
+    sweeps go on. Each break places a child, so this ends. }
+  orderCount := 0;
+  while orderCount < n do
+  begin
+    progressed := False;
+    for i := 0 to n - 1 do
+      if (not placed[i]) and Ready(i) then
+      begin
+        order[orderCount] := i;
+        Inc(orderCount);
+        placed[i] := True;
+        progressed := True;
+      end;
+    if not progressed then
+      for i := 0 to n - 1 do
+        if not placed[i] then
+        begin
+          broken[i] := True;
+          order[orderCount] := i;
+          Inc(orderCount);
+          placed[i] := True;
+          Break;
+        end;
+  end;
+
+  { placed[] now means "laid out", for Ready's sake no more: lay out in order. }
+  for k := 0 to n - 1 do
+  begin
+    idx := order[k];
+    LayOut(idx);
+  end;
+end;
+
+{ --- TTyRelativePanelControlItem ------------------------------------------------- }
+
+function TTyRelativePanelControlItem.Panel: TTyCustomRelativePanel;
+begin
+  Result := nil;
+  if (Collection <> nil) and (Collection.Owner is TTyCustomRelativePanel) then
+    Result := TTyCustomRelativePanel(Collection.Owner);
+end;
+
+function TTyRelativePanelControlItem.GetDisplayName: string;
+begin
+  if FControl <> nil then
+    Result := '[' + FControl.Name + ']'
+  else
+    Result := inherited GetDisplayName;
+end;
+
+procedure TTyRelativePanelControlItem.Assign(Source: TPersistent);
+var
+  src: TTyRelativePanelControlItem;
+  r: TTyRelativeSibling;
+begin
+  if Source is TTyRelativePanelControlItem then
+  begin
+    src := TTyRelativePanelControlItem(Source);
+    Control := src.Control;
+    for r := Low(TTyRelativeSibling) to High(TTyRelativeSibling) do
+      SetSibling(Ord(r), src.FSiblings[r]);
+    FPanelAlign := src.FPanelAlign;
+    FOrphans := src.FOrphans;
+    Changed(False);
+  end
+  else
+    inherited Assign(Source);
+end;
+
+function TTyRelativePanelControlItem.AllowAdd: Boolean;
+begin
+  Result := False;
+end;
+
+function TTyRelativePanelControlItem.AllowDelete: Boolean;
+begin
+  Result := False;
+end;
+
+function TTyRelativePanelControlItem.HasRules: Boolean;
+var
+  r: TTyRelativeSibling;
+begin
+  Result := (FPanelAlign <> []) or (FOrphans <> []);
+  if Result then Exit;
+  for r := Low(TTyRelativeSibling) to High(TTyRelativeSibling) do
+    if FSiblings[r] <> nil then Exit(True);
+end;
+
+procedure TTyRelativePanelControlItem.ClearRules;
+var
+  r: TTyRelativeSibling;
+begin
+  for r := Low(TTyRelativeSibling) to High(TTyRelativeSibling) do
+    FSiblings[r] := nil;
+  FPanelAlign := [];
+  FOrphans := [];
+  Changed(False);
+end;
+
+function TTyRelativePanelControlItem.SiblingOf(ARule: TTyRelativeSibling): TControl;
+begin
+  Result := FSiblings[ARule];
+end;
+
+procedure TTyRelativePanelControlItem.SetControl(AValue: TControl);
+var
+  p: TTyCustomRelativePanel;
+begin
+  if FControl = AValue then Exit;
+  FControl := AValue;
+  p := Panel;
+  if (FControl <> nil) and (p <> nil) then
+    FControl.FreeNotification(p);
+  Changed(False);
+end;
+
+function TTyRelativePanelControlItem.GetSibling(AIndex: Integer): TControl;
+begin
+  Result := FSiblings[TTyRelativeSibling(AIndex)];
+end;
+
+procedure TTyRelativePanelControlItem.SetSibling(AIndex: Integer; AValue: TControl);
+var
+  r: TTyRelativeSibling;
+  p: TTyCustomRelativePanel;
+begin
+  r := TTyRelativeSibling(AIndex);
+  Exclude(FOrphans, r);
+  if FSiblings[r] = AValue then Exit;
+  FSiblings[r] := AValue;
+  p := Panel;
+  if (AValue <> nil) and (p <> nil) then
+    AValue.FreeNotification(p);
+  Changed(False);
+end;
+
+function TTyRelativePanelControlItem.GetPanelAlign(AIndex: Integer): Boolean;
+begin
+  Result := TTyRelativePanelAlign(AIndex) in FPanelAlign;
+end;
+
+procedure TTyRelativePanelControlItem.SetPanelAlign(AIndex: Integer; AValue: Boolean);
+var
+  a: TTyRelativePanelAlign;
+begin
+  a := TTyRelativePanelAlign(AIndex);
+  if (a in FPanelAlign) = AValue then Exit;
+  if AValue then Include(FPanelAlign, a) else Exclude(FPanelAlign, a);
+  Changed(False);
+end;
+
+{ --- TTyRelativePanelControlCollection ------------------------------------------- }
+
+constructor TTyRelativePanelControlCollection.Create(AOwner: TPersistent);
+begin
+  inherited Create(AOwner, TTyRelativePanelControlItem);
+end;
+
+function TTyRelativePanelControlCollection.GetItem(AIndex: Integer): TTyRelativePanelControlItem;
+begin
+  Result := TTyRelativePanelControlItem(inherited GetItem(AIndex));
+end;
+
+function TTyRelativePanelControlCollection.Add: TTyRelativePanelControlItem;
+begin
+  Result := TTyRelativePanelControlItem(inherited Add);
+end;
+
+function TTyRelativePanelControlCollection.IndexOf(AControl: TControl): Integer;
+begin
+  if AControl <> nil then
+    for Result := 0 to Count - 1 do
+      if Items[Result].Control = AControl then Exit;
+  Result := -1;
+end;
+
+function TTyRelativePanelControlCollection.ItemOf(AControl: TControl): TTyRelativePanelControlItem;
+var
+  i: Integer;
+begin
+  i := IndexOf(AControl);
+  if i >= 0 then Result := Items[i] else Result := nil;
+end;
+
+function TTyRelativePanelControlCollection.AllowAdd: Boolean;
+begin
+  Result := False;
+end;
+
+function TTyRelativePanelControlCollection.AllowDelete: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TTyRelativePanelControlCollection.Update(AItem: TCollectionItem);
+begin
+  inherited Update(AItem);
+  if Owner is TTyCustomRelativePanel then
+    TTyCustomRelativePanel(Owner).PerformLayout;
+end;
+
 { --- TTyCustomRelativePanel ------------------------------------------------------ }
 
 constructor TTyCustomRelativePanel.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  FItems := TFPList.Create;
+  FControlCollection := TTyRelativePanelControlCollection.Create(Self);
   FSpacing := 8;               { fallback; unused while FSpacingExplicit=False }
   FSpacingExplicit := False;   { follow --spacing (density-aware) until pinned }
   Width := 240;
@@ -385,17 +877,9 @@ begin
 end;
 
 destructor TTyCustomRelativePanel.Destroy;
-var
-  i: Integer;
 begin
-  if FItems <> nil then
-  begin
-    for i := 0 to FItems.Count - 1 do
-      Dispose(PRelChildRec(FItems[i]));
-    FItems.Free;
-    FItems := nil;
-  end;
   inherited Destroy;
+  FreeAndNil(FControlCollection);
 end;
 
 function TTyCustomRelativePanel.GetStyleTypeKey: string;
@@ -403,35 +887,25 @@ begin
   Result := 'TyPanel';   // reuse the TyPanel theme; NO new .tycss selector
 end;
 
-function TTyCustomRelativePanel.FindRec(AControl: TControl): Pointer;
-var
-  i: Integer;
-  rec: PRelChildRec;
+procedure TTyCustomRelativePanel.SetControlCollection(AValue: TTyRelativePanelControlCollection);
 begin
-  Result := nil;
-  if (FItems = nil) or (AControl = nil) then Exit;
-  for i := 0 to FItems.Count - 1 do
-  begin
-    rec := PRelChildRec(FItems[i]);
-    if rec^.Control = AControl then Exit(rec);
-  end;
+  FControlCollection.Assign(AValue);
 end;
 
-function TTyCustomRelativePanel.RemoveRec(AControl: TControl): Boolean;
-var
-  i: Integer;
-  rec: PRelChildRec;
+function TTyCustomRelativePanel.ItemFor(AControl: TControl;
+  ACreate: Boolean): TTyRelativePanelControlItem;
 begin
-  Result := False;
-  if FItems = nil then Exit;
-  for i := FItems.Count - 1 downto 0 do
+  Result := nil;
+  if (AControl = nil) or (FControlCollection = nil) then Exit;
+  Result := FControlCollection.ItemOf(AControl);
+  if (Result = nil) and ACreate then
   begin
-    rec := PRelChildRec(FItems[i]);
-    if rec^.Control = AControl then
-    begin
-      Dispose(rec);
-      FItems.Delete(i);
-      Result := True;
+    FControlCollection.BeginUpdate;   // no layout for a half-made item
+    try
+      Result := FControlCollection.Add;
+      Result.Control := AControl;
+    finally
+      FControlCollection.EndUpdate;
     end;
   end;
 end;
@@ -489,7 +963,7 @@ end;
 procedure TTyCustomRelativePanel.SetRules(AControl: TControl; ARules: TTyRelativeRules;
   AAnchor: TControl);
 var
-  rec: PRelChildRec;
+  it: TTyRelativePanelControlItem;
 begin
   if AControl = nil then Exit;
   // An empty rule set = clear (a child with no rules keeps its own position).
@@ -498,123 +972,201 @@ begin
     ClearRules(AControl);
     Exit;
   end;
-  rec := PRelChildRec(FindRec(AControl));
-  if rec = nil then
-  begin
-    New(rec);
-    rec^.Control := AControl;
-    FItems.Add(rec);
-    // Track the child (and its anchor) so a Free drops the entry.
-    AControl.FreeNotification(Self);
+  it := ItemFor(AControl, True);
+  FControlCollection.BeginUpdate;   // one layout for the whole set
+  try
+    it.ClearRules;
+    if AAnchor <> nil then
+    begin
+      if trRightOf in ARules then it.RightOf := AAnchor;
+      if trLeftOf in ARules then it.LeftOf := AAnchor;
+      if trBelow in ARules then it.Below := AAnchor;
+      if trAbove in ARules then it.Above := AAnchor;
+      if traAlignLeftOf in ARules then it.AlignLeftWith := AAnchor;
+      if traAlignRightOf in ARules then it.AlignRightWith := AAnchor;
+      if traAlignTopOf in ARules then it.AlignTopWith := AAnchor;
+      if traAlignBottomOf in ARules then it.AlignBottomWith := AAnchor;
+    end;
+    it.AlignLeftWithPanel := traAlignParentLeft in ARules;
+    it.AlignRightWithPanel := traAlignParentRight in ARules;
+    it.AlignTopWithPanel := traAlignParentTop in ARules;
+    it.AlignBottomWithPanel := traAlignParentBottom in ARules;
+    it.AlignHorizontalCenterWithPanel :=
+      ARules * [traCenterHorizontal, traCenterInParent] <> [];
+    it.AlignVerticalCenterWithPanel :=
+      ARules * [traCenterVertical, traCenterInParent] <> [];
+  finally
+    FControlCollection.EndUpdate;   // Update -> PerformLayout
   end;
-  rec^.Rules := ARules;
-  rec^.Anchor := AAnchor;
-  if AAnchor <> nil then
-    AAnchor.FreeNotification(Self);
-  PerformLayout;
 end;
 
 function TTyCustomRelativePanel.GetRules(AControl: TControl): TTyRelativeRules;
 var
-  rec: PRelChildRec;
+  it: TTyRelativePanelControlItem;
+
+  function Has(ARule: TTyRelativeSibling): Boolean;
+  begin
+    Result := (it.SiblingOf(ARule) <> nil) or (ARule in it.FOrphans);
+  end;
+
 begin
-  rec := PRelChildRec(FindRec(AControl));
-  if rec = nil then Result := []
-  else Result := rec^.Rules;
+  Result := [];
+  it := ItemFor(AControl, False);
+  if it = nil then Exit;
+  if Has(rsRightOf) then Include(Result, trRightOf);
+  if Has(rsLeftOf) then Include(Result, trLeftOf);
+  if Has(rsBelow) then Include(Result, trBelow);
+  if Has(rsAbove) then Include(Result, trAbove);
+  if Has(rsAlignLeftWith) then Include(Result, traAlignLeftOf);
+  if Has(rsAlignRightWith) then Include(Result, traAlignRightOf);
+  if Has(rsAlignTopWith) then Include(Result, traAlignTopOf);
+  if Has(rsAlignBottomWith) then Include(Result, traAlignBottomOf);
+  if it.AlignLeftWithPanel then Include(Result, traAlignParentLeft);
+  if it.AlignRightWithPanel then Include(Result, traAlignParentRight);
+  if it.AlignTopWithPanel then Include(Result, traAlignParentTop);
+  if it.AlignBottomWithPanel then Include(Result, traAlignParentBottom);
+  if it.AlignHorizontalCenterWithPanel and it.AlignVerticalCenterWithPanel then
+    Include(Result, traCenterInParent)
+  else if it.AlignHorizontalCenterWithPanel then
+    Include(Result, traCenterHorizontal)
+  else if it.AlignVerticalCenterWithPanel then
+    Include(Result, traCenterVertical);
 end;
 
 function TTyCustomRelativePanel.GetAnchor(AControl: TControl): TControl;
+const
+  Order: array[0..9] of TTyRelativeSibling = (rsRightOf, rsLeftOf, rsBelow, rsAbove,
+    rsAlignLeftWith, rsAlignRightWith, rsAlignTopWith, rsAlignBottomWith,
+    rsAlignHorizontalCenterWith, rsAlignVerticalCenterWith);
 var
-  rec: PRelChildRec;
+  it: TTyRelativePanelControlItem;
+  i: Integer;
 begin
-  rec := PRelChildRec(FindRec(AControl));
-  if rec = nil then Result := nil
-  else Result := rec^.Anchor;
+  Result := nil;
+  it := ItemFor(AControl, False);
+  if it = nil then Exit;
+  for i := 0 to High(Order) do
+    if it.SiblingOf(Order[i]) <> nil then Exit(it.SiblingOf(Order[i]));
 end;
 
 procedure TTyCustomRelativePanel.ClearRules(AControl: TControl);
+var
+  it: TTyRelativePanelControlItem;
 begin
-  if RemoveRec(AControl) then
-    PerformLayout;
+  it := ItemFor(AControl, False);
+  if (it <> nil) and it.HasRules then
+    it.ClearRules;   // Changed -> PerformLayout
 end;
 
 function TTyCustomRelativePanel.RuledChildCount: Integer;
+var
+  i: Integer;
 begin
-  if FItems = nil then Result := 0
-  else Result := FItems.Count;
+  Result := 0;
+  if FControlCollection = nil then Exit;
+  for i := 0 to FControlCollection.Count - 1 do
+    if FControlCollection[i].HasRules then Inc(Result);
+end;
+
+function TTyCustomRelativePanel.GetControlIndex(AControl: TControl): Integer;
+begin
+  Result := FControlCollection.IndexOf(AControl);
+end;
+
+procedure TTyCustomRelativePanel.SetControlIndex(AControl: TControl; AIndex: Integer);
+var
+  cur: Integer;
+begin
+  cur := GetControlIndex(AControl);
+  if (cur < 0) or (AIndex < 0) or (AIndex >= FControlCollection.Count) or (cur = AIndex) then Exit;
+  FControlCollection[cur].Index := AIndex;
+  PerformLayout;
 end;
 
 procedure TTyCustomRelativePanel.PerformLayout;
 var
-  items: TTyRelativeItemArray;
-  positions: TTyRelativePosArray;
-  cr: TRect;
-  i, n, m, a: Integer;
-  rec: PRelChildRec;
-  ctl: TControl;
-  slot: array of Integer;    { FItems index -> items index, -1 when not laid out }
-  recOf: array of PRelChildRec;
+  nodes: TTyRelativeNodes;
+  boxes: TTyRelativeBoxes;
+  items: array of TTyRelativePanelControlItem;
+  i, m, k: Integer;
+  it: TTyRelativePanelControlItem;
+  ctl, sib: TControl;
+  r: TTyRelativeSibling;
+  b: TRect;
 begin
-  if FInLayout then Exit;
-  if FItems = nil then Exit;
-  n := FItems.Count;
-  if n = 0 then Exit;
+  if FInLayout or (FControlCollection = nil) then Exit;
+  if [csLoading, csDestroying] * ComponentState <> [] then Exit;
+  if FControlCollection.UpdateCount > 0 then Exit;
 
   { #174: only the children that are ours now. A control with rules that moved to another parent
-    went on being placed by them, in the other parent; its rules stay, and apply again if it
-    comes back. A rule anchored to it has no sibling meanwhile. }
-  SetLength(slot, n);
+    is left alone there; its rules stay, and apply again if it comes back. A rule naming it has
+    no sibling meanwhile. }
+  SetLength(items, FControlCollection.Count);
   m := 0;
-  for i := 0 to n - 1 do
-    if PRelChildRec(FItems[i])^.Control.Parent = Self then
+  for i := 0 to FControlCollection.Count - 1 do
+  begin
+    it := FControlCollection[i];
+    if (it.Control <> nil) and (it.Control.Parent = Self) then
     begin
-      slot[i] := m;
+      items[m] := it;
       Inc(m);
-    end
-    else
-      slot[i] := -1;
+    end;
+  end;
   if m = 0 then Exit;
 
-  // Build the solver input from the ruled children. Each item's id = its index in items;
-  // the anchor id = the item of the anchor's rec (or -1 when the anchor is nil / not a
-  // ruled child of ours — the solver then treats it as no sibling).
-  SetLength(items, m);
-  SetLength(recOf, m);
-  for i := 0 to n - 1 do
+  SetLength(nodes, m);
+  for i := 0 to m - 1 do
   begin
-    if slot[i] < 0 then Continue;
-    rec := PRelChildRec(FItems[i]);
-    ctl := rec^.Control;
-    recOf[slot[i]] := rec;
-    items[slot[i]].Id := slot[i];
-    items[slot[i]].W := ctl.Width;
-    items[slot[i]].H := ctl.Height;
-    items[slot[i]].Rules := rec^.Rules;
-    items[slot[i]].AnchorId := -1;
-    if rec^.Anchor <> nil then
+    ctl := items[i].Control;
+    nodes[i].Left := ctl.Left;
+    nodes[i].Top := ctl.Top;
+    nodes[i].Width := ctl.Width;
+    nodes[i].Height := ctl.Height;
+    nodes[i].PanelAlign := items[i].FPanelAlign;
+    for r := Low(TTyRelativeSibling) to High(TTyRelativeSibling) do
     begin
-      a := FItems.IndexOf(FindRec(rec^.Anchor));
-      if a >= 0 then items[slot[i]].AnchorId := slot[a];
+      nodes[i].Siblings[r] := -1;
+      sib := items[i].SiblingOf(r);
+      if sib = nil then Continue;
+      for k := 0 to m - 1 do
+        if items[k].Control = sib then
+        begin
+          nodes[i].Siblings[r] := k;
+          Break;
+        end;
     end;
   end;
 
-  cr := ContentRect;
   { Spacing is logical px (it follows the theme's --spacing until pinned); the children's
     sizes and the content rect it is solved with are device px. ContentRect scales its
     padding the same way. }
-  positions := TyRelativeSolve(items, cr, MulDiv(GetSpacing, Font.PixelsPerInch, 96));
+  boxes := TyRelativeLayout(nodes, ContentRect, MulDiv(GetSpacing, Font.PixelsPerInch, 96));
 
   FInLayout := True;
+  DisableAlign;
   try
     for i := 0 to m - 1 do
     begin
-      ctl := recOf[i]^.Control;
-      // Keep each child's own Width/Height; only place its Left/Top.
-      ctl.SetBounds(positions[i].Left, positions[i].Top, ctl.Width, ctl.Height);
+      if not items[i].HasRules then Continue;   // a child with no rules stays as it is put
+      b := boxes[i];
+      items[i].Control.SetBounds(b.Left, b.Top, b.Right - b.Left, b.Bottom - b.Top);
     end;
   finally
+    EnableAlign;
     FInLayout := False;
   end;
+end;
+
+procedure TTyCustomRelativePanel.AlignControls(AControl: TControl; var RemainingClientRect: TRect);
+begin
+  inherited AlignControls(AControl, RemainingClientRect);
+  PerformLayout;
+end;
+
+procedure TTyCustomRelativePanel.AdjustSize;
+begin
+  inherited AdjustSize;
+  PerformLayout;   // guarded: not while loading, destroying or already laying out
 end;
 
 procedure TTyCustomRelativePanel.Resize;
@@ -623,32 +1175,91 @@ begin
   PerformLayout;
 end;
 
+procedure TTyCustomRelativePanel.Loaded;
+var
+  i: Integer;
+  it: TTyRelativePanelControlItem;
+begin
+  inherited Loaded;
+  if FControlCollection = nil then Exit;
+  FControlCollection.BeginUpdate;
+  try
+    { An item whose control the form file did not resolve is of no use. }
+    for i := FControlCollection.Count - 1 downto 0 do
+      if FControlCollection[i].Control = nil then
+        FControlCollection.Delete(i);
+    { A child the form file gave no item -- one written before #473, or by hand -- gets one. }
+    for i := 0 to ControlCount - 1 do
+      if FControlCollection.IndexOf(Controls[i]) < 0 then
+      begin
+        it := FControlCollection.Add;
+        it.Control := Controls[i];
+      end;
+  finally
+    FControlCollection.EndUpdate;   // lays out
+  end;
+end;
+
+procedure TTyCustomRelativePanel.CMControlChange(var Message: TCMControlChange);
+begin
+  inherited;
+  if [csLoading, csDestroying] * ComponentState <> [] then Exit;
+  if Message.Inserting and (Message.Control <> nil) and (Message.Control.Parent = Self) then
+  begin
+    { A control coming back (#174) has its item, and its rules apply again at once. }
+    if ItemFor(Message.Control, True).HasRules then
+      PerformLayout;
+  end;
+  { Taken off: the item stays (#174), the layout has one child fewer -- LCL realigns. }
+end;
+
 procedure TTyCustomRelativePanel.Notification(AComponent: TComponent; Operation: TOperation);
 var
   i: Integer;
-  rec: PRelChildRec;
+  it: TTyRelativePanelControlItem;
+  r: TTyRelativeSibling;
   didChange: Boolean;
 begin
   inherited Notification(AComponent, Operation);
-  if (Operation = opRemove) and (AComponent is TControl) then
-  begin
-    didChange := False;
-    // Drop the removed control's own rec.
-    if RemoveRec(TControl(AComponent)) then didChange := True;
-    // Any rec that anchored to it loses its anchor (its sibling rules then fall back to
-    // parent origin in the solver; keep the rec so parent/center rules still apply).
-    if FItems <> nil then
-      for i := 0 to FItems.Count - 1 do
+  if (Operation <> opRemove) or not (AComponent is TControl) then Exit;
+  if FControlCollection = nil then Exit;
+  didChange := False;
+  FControlCollection.BeginUpdate;
+  try
+    for i := FControlCollection.Count - 1 downto 0 do
+    begin
+      it := FControlCollection[i];
+      // The removed control's own item goes.
+      if it.Control = AComponent then
       begin
-        rec := PRelChildRec(FItems[i]);
-        if rec^.Anchor = AComponent then
+        it.FControl := nil;
+        FControlCollection.Delete(i);
+        didChange := True;
+        Continue;
+      end;
+      // A rule naming it loses its sibling; the code API still reports it (FOrphans), and
+      // the rule does nothing.
+      for r := Low(TTyRelativeSibling) to High(TTyRelativeSibling) do
+        if it.FSiblings[r] = AComponent then
         begin
-          rec^.Anchor := nil;
+          it.FSiblings[r] := nil;
+          Include(it.FOrphans, r);
           didChange := True;
         end;
-      end;
+    end;
+  finally
     if didChange and not (csDestroying in ComponentState) then
-      PerformLayout;
+      FControlCollection.EndUpdate    // lays out
+    else
+    begin
+      { No change, or the panel is going: close the update without a layout. }
+      FInLayout := True;
+      try
+        FControlCollection.EndUpdate;
+      finally
+        FInLayout := False;
+      end;
+    end;
   end;
 end;
 

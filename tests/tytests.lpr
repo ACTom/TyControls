@@ -23,7 +23,7 @@ uses
   test.radiogroup, test.checkgroup, test.toolgrouppanel,
   test.scrollbox, test.scrollbox.bars, test.scrollbox.barprops, test.scrollpanel, test.expanel, test.expanel.section, test.accordion,
   test.gridpanel, test.gridcell, test.relativepanel, test.frame, test.themedcolor,
-  test.gridpanel.spans,
+  test.gridpanel.spans, test.relativepanel.rules,
   test.toolbarex, test.controlbar, test.coolbar,
   test.headercontrol, test.listgrouppanel, test.listgrouppanel.entries,
   test.listgrouppanel.editor, test.structureeditors,
