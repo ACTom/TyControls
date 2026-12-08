@@ -7261,6 +7261,7 @@ type
     property AutoSizeWidth;
     property Align;
     property Anchors;
+    property AutoHotkeys;
   end;
 
   TGenMenuButton = class(TTyCustomMenuButton)

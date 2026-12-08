@@ -2,7 +2,7 @@ unit tyControls.Menu;
 {$mode objfpc}{$H+}
 interface
 uses Classes, SysUtils, Types, Controls, Graphics, Forms, ExtCtrls, LCLType, LCLProc, LCLIntf, LMessages, Menus,
-  ImgList, {$IFDEF LCLCocoa}LazMethodList,{$ENDIF}
+  ImgList, LCLVersion, {$IFDEF LCLCocoa}LazMethodList,{$ENDIF}
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller, tyControls.Accel,
   tyControls.PlatformWS, tyControls.ImageCollection, tyControls.ImageDraw;
 
@@ -27,6 +27,23 @@ type
   TTyMenuAdjacentEvent = procedure(Sender: TObject; ADelta: Integer) of object;
 
   TTyMenuRowKind = (mrkItem, mrkSeparator, mrkHeader);
+
+  { #451. VCL's TMenuBreak, member for member, so `Break = mbBarBreak` copied out of a Delphi
+    form reads back (LCL's TMenuItem has no Break). mbBreak starts a new column of the menu;
+    mbBarBreak starts one with a vertical line between the two. }
+  TTyMenuBreak = (mbNone, mbBreak, mbBarBreak);
+
+  { #451. VCL's AutoHotkeys flags. LCL 4 declares the very same types in Menus (for
+    AutoLineReduction), and there they ARE these, so a unit that uses both sees one maManual;
+    LCL 3.0 has none, and they are declared here. }
+  {$IF LCL_FULLVERSION >= 4000000}
+  TTyMenuItemAutoFlag = Menus.TMenuItemAutoFlag;
+  TTyMenuAutoFlag = Menus.TMenuAutoFlag;
+  {$ELSE}
+  TTyMenuItemAutoFlag = (maAutomatic, maManual, maParent);
+  TTyMenuAutoFlag = maAutomatic..maManual;
+  {$ENDIF}
+
   TTyMenuRow = record
     Kind: TTyMenuRowKind;
     Item: TMenuItem;        // source item (for activation / submenu)
@@ -55,15 +72,44 @@ type
     HasThemeGlyph: Boolean;
     ThemeGlyph: TTyGlyphKind;
     ThemeGlyphToken: string;   // the theme's override token for ThemeGlyph
+    { #451. The item starts a new column (TTyMenuItem.Break); mbNone on a zeroed row. A break
+      on the first row of a menu does nothing: it is the first column already. }
+    ColumnBreak: TTyMenuBreak;
   end;
   TTyMenuRowArray = array of TTyMenuRow;
+
+  { #451. A menu item with the two VCL properties LCL's TMenuItem lacks: Break and
+    AutoHotkeys. It is a TMenuItem in every other respect, so any LCL menu (TMainMenu,
+    TPopupMenu, the library's themed menus) holds it. To give an existing item a column break,
+    change its class: in the .lfm, `object N5: TMenuItem` becomes `object N5: TTyMenuItem`; in
+    the IDE, select the item and use Change Class. The library's themed menus (TTyPopupMenu,
+    TTyImagesMenu, TTyMenuEx and TTyMenuBar's drop-downs) honour both; a native LCL menu ignores
+    them. }
+  TTyMenuItem = class(TMenuItem)
+  private
+    FBreak: TTyMenuBreak;
+    FAutoHotkeys: TTyMenuItemAutoFlag;
+  public
+    constructor Create(TheOwner: TComponent); override;
+  published
+    { VCL's TMenuItem.Break: mbBreak starts a new column of the drop-down at this item,
+      mbBarBreak the same with a vertical line between the columns. Each column is as wide as
+      its own items; Up and Down go through the items in order, Left and Right move between the
+      columns (after a submenu row opens its submenu). On a top item of a menu bar it does
+      nothing (VCL starts a new row of the bar there). }
+    property Break: TTyMenuBreak read FBreak write FBreak default mbNone;
+    { VCL's TMenuItem.AutoHotkeys, for this item's submenu: maAutomatic gives its items the
+      access keys they lack, maManual leaves them as written, maParent (the default) asks the
+      parent item, and at the top the menu (TTyPopupMenu.AutoHotkeys, TTyMenuBar.AutoHotkeys). }
+    property AutoHotkeys: TTyMenuItemAutoFlag read FAutoHotkeys write FAutoHotkeys default maParent;
+  end;
 
   { A menu item whose icon is one of the library's own vector glyphs, drawn in the row's
     text colour and replaceable by the theme through GlyphToken (the same --glyph-* tokens
     the caption buttons read). An image the item gets from an image list still wins. The
     title bar's window menu is built from these, so its Minimize / Close marks match the
     buttons on the bar. Not streamed: code creates these. }
-  TTyGlyphMenuItem = class(TMenuItem)
+  TTyGlyphMenuItem = class(TTyMenuItem)
   private
     FGlyphKind: TTyGlyphKind;
     FGlyphToken: string;
@@ -96,7 +142,25 @@ function TyPopupAnchorShift(AAlignment: TPopupAlignment; AWidth: Integer;
   When AAllowHeaders, a Caption of '-Text' (a dash followed by text) becomes a non-selectable
   SECTION HEADER captioned 'Text' (a bare '-' stays a plain separator) — the TTyMenuEx opt-in.
   (TyParseMnemonic lives in tyControls.Accel — the shared mnemonic facility.) }
-function TyBuildMenuRows(ARoot: TMenuItem; AAllowHeaders: Boolean = False): TTyMenuRowArray;
+function TyBuildMenuRows(ARoot: TMenuItem; AAllowHeaders: Boolean = False;
+  AAutoHotkeys: Boolean = False): TTyMenuRowArray;
+
+{ #451. VCL's automatic access keys (TMenuItem.InternalRethinkHotkeys), worked out on the
+  captions and returned, never written back to the items: a menu that gets them still saves
+  exactly what it loaded. ACaptions are the captions of one menu level, in order; '' and '-'
+  are left alone. Each caption keeps an access key it has unless an earlier one took the same
+  key, and one that has none (or lost it) gets the first letter or digit of its own caption
+  that no other has taken, VCL's way: the pool is 0-9 and A-Z, and when some captions find
+  nothing the pass is run again with those first, keeping the best. A caption with CJK text
+  gets its key the CJK way, as "(&X)" at the end (before a trailing "..." or the ellipsis);
+  one that found no key of its own then takes one from the end of the pool, as VCL does on a
+  Far East system. }
+function TyAutoHotkeyCaptions(const ACaptions: array of string): TStringArray;
+
+{ #451. Whether AItem's submenu gets automatic access keys: the nearest TTyMenuItem on the way
+  up from AItem whose AutoHotkeys is not maParent decides, else AMenuAuto -- the menu's own
+  (TTyPopupMenu.AutoHotkeys / TTyMenuBar.AutoHotkeys = maAutomatic). }
+function TyMenuAutoHotkeysOn(AItem: TMenuItem; AMenuAuto: Boolean): Boolean;
 
 type
   { Themed renderer for a TTyMenuRowArray. Shared by the bar dropdown, submenu
@@ -135,6 +199,14 @@ type
     FMeasured: array of TSize;
     FMeasuredPPI: Integer;
     FMeasuredVer: Cardinal;
+    { #451. The column layout, worked out with the row sizes and dropped with them: FColOf[i]
+      is row i's column, FColW[c] column c's width (device px: its widest row), FColH[c] its
+      height (its rows), FColBar[c] whether a line stands before column c (mbBarBreak). A menu
+      with no break is one column, whose width is exactly the width the menu always had. }
+    FColOf: array of Integer;
+    FColW: array of Integer;
+    FColH: array of Integer;
+    FColBar: array of Boolean;
     FScrollY: Integer;   { #175: device px the rows are scrolled up by, in a menu taller than its window }
     procedure EnsureHoverTimer;
     procedure HandleHoverTimer(Sender: TObject);
@@ -156,6 +228,22 @@ type
       out of MeasureWidth so the owner-draw measure can seed OnMeasureItem with it
       without re-entering MeasureWidth. }
     function ContentWidth(APPI: Integer): Integer;
+    { #451. Each row's DEFAULT content width in device px (ContentWidth's measure, row by
+      row); 0 for a separator or a header, which ContentWidth never measured either. }
+    function RowDefaultWidths(APPI: Integer): TIntegerDynArray;
+    { #451. The gap between two columns, device px: the separator's slot, laid on its side.
+      An mbBarBreak draws its line in the middle of it. }
+    function ColumnGap(APPI: Integer): Integer;
+    { #451. Column ACol's left and right edges in client px, before mirroring, in a view
+      AWidth px wide. The last column reaches the right padding, so a menu opened wider than
+      it measures (under a wide bar cell) still fills its width, as the one column always did. }
+    function ColumnLeft(ACol, APPI: Integer): Integer;
+    function ColumnRight(ACol, AWidth, APPI: Integer): Integer;
+    { #451. The column under client-x AX (before mirroring): each column owns the half gaps on
+      its sides, the first and last the paddings, so one column is the whole width. }
+    function ColumnAtX(AX, AWidth, APPI: Integer): Integer;
+    { #451. The first selectable row of column ACol, or -1. }
+    function FirstSelectableInColumn(ACol: Integer): Integer;
     { True iff AIndex is an in-range, selectable (non-separator, enabled) item row. }
     function IsSelectable(AIndex: Integer): Boolean;
     { First selectable row whose mnemonic equals AChar (upper-cased), or -1. }
@@ -179,9 +267,20 @@ type
     { Device width of the left check/icon slot: the themed --menu-check-slot, widened
       when a resolved LCL image list draws wider icons than the slot reserves. }
     function LeftSlotWidth(APPI: Integer): Integer;
+    { The top of row AIndex: the rows above it in its own column (#451), under the popup's
+      top padding, less the scroll. }
     function RowTop(AIndex, APPI: Integer): Integer;
-    { Device-y -> row index, or -1 for a separator / out-of-range (not selectable). }
+    { Device-y -> row index, or -1 for a separator / out-of-range (not selectable). The FIRST
+      column's rows: in a menu with no break, the only ones. RowAt reads x as well. }
     function RowAtY(AY, APPI: Integer): Integer;
+    { #451. Client (x, y) -> row index, or -1 as RowAtY: the column under x (mirrored when the
+      menu reads right to left), then the row under y in it. What the mouse hit-tests with. }
+    function RowAt(AX, AY, APPI: Integer): Integer;
+    { #451. Row AIndex's rect in client px, mirrored as it is painted. }
+    function RowBounds(AIndex, APPI: Integer): TRect;
+    { #451. How many columns the rows make (1 with no break), and row AIndex's column. }
+    function ColumnCount(APPI: Integer): Integer;
+    function ColumnOfRow(AIndex, APPI: Integer): Integer;
     { Highlight (keyboard/hover selection) navigation. SetHighlight clamps to a valid
       row or -1 (none); MoveHighlight steps by ADelta over SELECTABLE rows only,
       skipping separators + disabled items and wrapping at both ends. Pure — no
@@ -282,6 +381,7 @@ type
     FOnNavigateAdjacent: TTyMenuAdjacentEvent;
     FOnClose: TNotifyEvent;   // fired by CloseAll so a host (bar) can reset its open state
     FAllowHeaders: Boolean;   // TTyMenuEx opt-in: build '-Text' items as section headers
+    FAutoHotkeys: Boolean;    // #451: the menu's AutoHotkeys is maAutomatic
     FImages: TCustomImageList;      // icon-column source (TTyImagesMenu/TTyMenuEx opt-in)
     FBannerCaption: string;   // decorative left-banner caption (root menu only)
     FBannerWidth: Integer;    // decorative left-banner width (logical px), 0 = none
@@ -339,6 +439,8 @@ type
       cascade's view was populated with. Lets a headless test assert that opening a
       submenu row created AND populated the child (without a live window). }
     function ChildRowCountForTest: Integer;
+    { #451 test seam: the open child cascade, or nil -- to read what the parent handed it. }
+    function ChildForTest: TTyMenuPopup;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -367,6 +469,10 @@ type
     property Controller: TTyCustomStyleController read FController write FController;
     { When True, '-Text' items build as section headers (propagated to submenu cascades). }
     property AllowHeaders: Boolean read FAllowHeaders write FAllowHeaders;
+    { #451. The menu's AutoHotkeys is maAutomatic (propagated to submenu cascades): each level's
+      rows get the access keys they lack, unless a TTyMenuItem on the way up says otherwise
+      (TyMenuAutoHotkeysOn). Set by the host before the rows are built. }
+    property AutoHotkeys: Boolean read FAutoHotkeys write FAutoHotkeys;
     { Icon-column source (propagated to the view + submenu cascades). }
     property Images: TCustomImageList read FImages write FImages;
     { Decorative left banner on THIS level's view (root only — not propagated to submenus). }
@@ -422,9 +528,16 @@ type
     FHoverPollTimer: TTimer;  // non-Win32: poll the cursor to switch top menus on hover while a
                               // dropdown is open (its mouse grab starves the bar's own MouseMove)
     FBarSig: string;          // #175: the top items as last painted
+    FAutoHotkeys: TTyMenuAutoFlag;   // #451
+    FAutoSig: string;         // #451: the TopSignature FAutoCaps were worked out for
+    FAutoCaps: TStringArray;  // #451: the visible top items' captions with their access keys
     {$IFDEF LCLCocoa}
     procedure NotifyMenuChanged;
     {$ENDIF}
+    procedure SetAutoHotkeys(AValue: TTyMenuAutoFlag);
+    { #451. The AIndex-th visible top item's caption as the bar shows it: with the access keys
+      AutoHotkeys gives the top items, worked out once per change of the menu's top items. }
+    function TopRawCaption(AIndex: Integer): string;
     procedure MenuIdle(Sender: TObject; var Done: Boolean);
     function TopSignature: string;
     procedure StartHoverPoll;
@@ -529,6 +642,14 @@ type
       width and a content fit would be overridden anyway. Recomputed when Menu is
       (re)assigned, when this flag is set True, and on resize/relayout. }
     property AutoSizeWidth: Boolean read FAutoSizeWidth write SetAutoSizeWidth default False;
+    { #451. VCL's TMainMenu.AutoHotkeys, here because the bar draws the TMainMenu (an LCL
+      component, which has no such property): maAutomatic gives the top items and every
+      drop-down's items the access keys they lack, without duplicates, as VCL does
+      (TyAutoHotkeyCaptions); maManual (the default) shows the captions as written. The
+      captions themselves are never changed. A TTyMenuItem's own AutoHotkeys decides for its
+      submenu. DIVERGENCE: VCL's default is maAutomatic; here it is maManual, so a form that
+      worked before this property existed looks and answers the keys as it did. }
+    property AutoHotkeys: TTyMenuAutoFlag read FAutoHotkeys write SetAutoHotkeys default maManual;
   end;
 
   { TTyMenuBar publishes TTyCustomMenuBar's properties; everything lives in TTyCustomMenuBar. }
@@ -588,6 +709,7 @@ type
     property AutoSizeWidth;
     property Align;
     property Anchors;
+    property AutoHotkeys;
   end;
 
   { Themed context menu over the LCL TPopupMenu model. It IS a TPopupMenu (so it slots
@@ -604,6 +726,7 @@ type
     FRenderer: TTyMenuPopup;     // lazy themed popup host; created on first PopUp
     FController: TTyCustomStyleController;
     FClosing: Boolean;           // #175: DoClose under way -- the renderer's own close comes back here
+    FAutoHotkeys: TTyMenuAutoFlag;   // #451
     { Which way this menu reads. A TPopupMenu is a component, not a control, so it has no
       BiDiMode of its own; a context menu belongs to whatever it was raised over, which LCL
       records in PopupComponent (include/control.inc:2496) before popping. Falls back to the
@@ -650,6 +773,13 @@ type
     property Version: string read GetVersion;
     { The .tycss style controller the themed popup resolves its tokens through. }
     property Controller: TTyCustomStyleController read FController write SetController;
+    { #451. VCL's TMenu.AutoHotkeys (LCL's TMenu has none): maAutomatic gives every level's
+      items the access keys they lack, without duplicates, as VCL does (TyAutoHotkeyCaptions);
+      maManual (the default) shows the captions as written. The items' captions are never
+      changed. A TTyMenuItem's own AutoHotkeys decides for its submenu. DIVERGENCE: VCL's
+      default is maAutomatic; here it is maManual, so an existing menu looks and answers the
+      keys as it did. }
+    property AutoHotkeys: TTyMenuAutoFlag read FAutoHotkeys write FAutoHotkeys default maManual;
   end;
 
   { Image-list-backed themed context menu: renders each item's ImageIndex icon (from Images --
@@ -689,7 +819,7 @@ implementation
 // Rounded popup corners use the CROSS-PLATFORM LCLIntf SetWindowRgn/CreateRoundRectRgn (the
 // win32/gtk2/qt widgetsets all implement them) — no Windows unit needed. (Rect()/Point() call
 // sites remain qualified Types.* — harmless now that the Windows POINT=TPOINT shadow is gone.)
-uses Math, Themes, LCLVersion, BGRABitmap, BGRABitmapTypes, tyControls.Popup;
+uses Math, Themes, BGRABitmap, BGRABitmapTypes, tyControls.Popup;   // LCLVersion: in the interface (#451)
 
 type
   { Reaches TMenuItem's protected InitiateActions / DoDrawItem / DoMeasureItem. Those three
@@ -764,12 +894,254 @@ begin
   Result := (m <> nil) and Assigned(m.OnMeasureItem);
 end;
 
-function TyBuildMenuRows(ARoot: TMenuItem; AAllowHeaders: Boolean): TTyMenuRowArray;
+{ TTyMenuItem }
+
+constructor TTyMenuItem.Create(TheOwner: TComponent);
+begin
+  inherited Create(TheOwner);
+  FBreak := mbNone;
+  FAutoHotkeys := maParent;
+end;
+
+{ ---- #451: automatic access keys ------------------------------------------- }
+
+const
+  { VCL's ValidMenuHotkeys: the pool, in VCL's order (the Far East form takes from its end). }
+  TyMenuHotkeyPool = '1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+{ True when AText holds a CJK character (Han, kana, Hangul, Yi, the CJK symbols and the
+  full-width forms): its access key then goes at the end as "(&X)", the way CJK menus write
+  it, not under one of its letters. Read off the UTF-8 directly. }
+function TyCaptionIsFarEast(const AText: string): Boolean;
+var
+  i, n: Integer;
+  b: Byte;
+  cp: LongWord;
+begin
+  Result := False;
+  i := 1;
+  n := Length(AText);
+  while i <= n do
+  begin
+    b := Ord(AText[i]);
+    if (b >= $E0) and (b < $F0) and (i + 2 <= n) then
+    begin
+      cp := ((b and $0F) shl 12) or ((Ord(AText[i + 1]) and $3F) shl 6)
+        or (Ord(AText[i + 2]) and $3F);
+      if ((cp >= $1100) and (cp <= $11FF)) or ((cp >= $2E80) and (cp <= $A4CF))
+         or ((cp >= $AC00) and (cp <= $D7AF)) or ((cp >= $F900) and (cp <= $FAFF))
+         or ((cp >= $FF00) and (cp <= $FFEF)) then Exit(True);
+      Inc(i, 3);
+    end
+    else if b >= $F0 then
+    begin
+      if (i + 3 <= n) and (((b and $07) shl 18) or ((Ord(AText[i + 1]) and $3F) shl 12) >= $20000) then
+        Exit(True);   // the supplementary ideographs (planes 2 and 3)
+      Inc(i, 4);
+    end
+    else if b >= $C0 then
+      Inc(i, 2)
+    else
+      Inc(i);
+  end;
+end;
+
+{ AText without its access-key marks: a single '&' goes, '&&' (a written ampersand) stays, and
+  a CJK "(&X)" goes whole, as VCL's StripHotkey takes it on a Far East system. }
+function TyStripHotkey(const AText: string): string;
+var
+  i, n: Integer;
+begin
+  Result := '';
+  i := 1;
+  n := Length(AText);
+  while i <= n do
+  begin
+    if AText[i] = '&' then
+    begin
+      if (i < n) and (AText[i + 1] = '&') then
+      begin
+        Result := Result + '&&';
+        Inc(i, 2);
+        Continue;
+      end;
+      if (Result <> '') and (Result[Length(Result)] = '(') and (i + 2 <= n)
+         and (Ord(AText[i + 1]) < $80) and (AText[i + 2] = ')') then
+      begin
+        SetLength(Result, Length(Result) - 1);   // the '(' already copied
+        Inc(i, 3);
+        Continue;
+      end;
+      Inc(i);
+      Continue;
+    end;
+    Result := Result + AText[i];
+    Inc(i);
+  end;
+end;
+
+{ ACaption with "(&AKey)" at its end, before a trailing "..." or the ellipsis. }
+function TyAppendFarEastHotkey(const ACaption: string; AKey: Char): string;
+const
+  Ellipsis = #$E2#$80#$A6;   // U+2026
+var
+  tail: string;
+begin
+  tail := '';
+  Result := ACaption;
+  if (Length(Result) >= 3) and (Copy(Result, Length(Result) - 2, 3) = '...') then
+    tail := '...'
+  else if (Length(Result) >= 3) and (Copy(Result, Length(Result) - 2, 3) = Ellipsis) then
+    tail := Ellipsis;
+  SetLength(Result, Length(Result) - Length(tail));
+  Result := Result + '(&' + AKey + ')' + tail;
+end;
+
+function TyAutoHotkeyCaptions(const ACaptions: array of string): TStringArray;
+var
+  n, i, k, iter, col, p, bestCount, fails: Integer;
+  avail, origAvail, bestAvail, cap, disp: string;
+  ch: Char;
+  pos: Integer;
+  todo, order, failed: array of Integer;
+  work, best: TStringArray;
+  found: Boolean;
+begin
+  n := Length(ACaptions);
+  SetLength(Result, n);
+  for i := 0 to n - 1 do Result[i] := ACaptions[i];
+  avail := TyMenuHotkeyPool;
+  SetLength(todo, 0);
+  { The keys the captions already have: the first caption to name a key keeps it; a later one
+    naming the same key loses it and is given another. A key outside the pool (a letter that
+    is not A-Z) is kept as written and takes nothing from the pool. }
+  for i := 0 to n - 1 do
+  begin
+    if (Result[i] = '') or (Result[i] = '-') then Continue;
+    ch := TyParseMnemonic(Result[i], disp, pos);
+    if ch = #0 then
+    begin
+      SetLength(todo, Length(todo) + 1);
+      todo[High(todo)] := i;
+    end
+    else if System.Pos(ch, TyMenuHotkeyPool) > 0 then
+    begin
+      p := System.Pos(ch, avail);
+      if p > 0 then
+        System.Delete(avail, p, 1)
+      else
+      begin
+        Result[i] := TyStripHotkey(Result[i]);
+        SetLength(todo, Length(todo) + 1);
+        todo[High(todo)] := i;
+      end;
+    end;
+  end;
+  if Length(todo) = 0 then Exit;
+
+  { VCL's search: each caption in turn takes the first character of its own that is still in
+    the pool; the captions that found none are tried first on the next pass, and the pass that
+    placed the most wins. }
+  origAvail := avail;
+  bestAvail := avail;
+  bestCount := -1;
+  SetLength(best, n);
+  SetLength(work, n);
+  order := Copy(todo, 0, Length(todo));
+  for iter := 0 to High(todo) do
+  begin
+    avail := origAvail;
+    SetLength(failed, 0);
+    fails := 0;
+    for k := 0 to High(order) do
+    begin
+      i := order[k];
+      cap := Result[i];
+      found := False;
+      for col := 1 to Length(cap) do
+      begin
+        if Ord(cap[col]) >= $80 then Continue;   // only ASCII letters and digits are keys
+        p := System.Pos(UpCase(cap[col]), avail);
+        if p = 0 then Continue;
+        if TyCaptionIsFarEast(cap) then
+          work[i] := TyAppendFarEastHotkey(cap, UpCase(cap[col]))
+        else
+          work[i] := Copy(cap, 1, col - 1) + '&' + Copy(cap, col, MaxInt);
+        System.Delete(avail, p, 1);
+        found := True;
+        Break;
+      end;
+      if not found then
+      begin
+        work[i] := cap;
+        SetLength(failed, fails + 1);
+        failed[fails] := i;
+        Inc(fails);
+      end;
+    end;
+    if Length(order) - fails > bestCount then
+    begin
+      bestCount := Length(order) - fails;
+      for k := 0 to High(order) do best[order[k]] := work[order[k]];
+      bestAvail := avail;
+    end;
+    if fails = 0 then Break;
+    { The ones that found nothing go first next time, the rest after them in their order. }
+    k := fails;
+    SetLength(failed, Length(order));
+    for p := 0 to High(order) do
+    begin
+      found := False;
+      for col := 0 to fails - 1 do
+        if failed[col] = order[p] then found := True;
+      if not found then
+      begin
+        failed[k] := order[p];
+        Inc(k);
+      end;
+    end;
+    order := Copy(failed, 0, Length(failed));
+  end;
+  for k := 0 to High(todo) do
+    Result[todo[k]] := best[todo[k]];
+  { A CJK caption that found no key of its own takes one from the end of the pool, as "(&X)". }
+  for k := 0 to High(todo) do
+  begin
+    i := todo[k];
+    if bestAvail = '' then Break;
+    ch := TyParseMnemonic(Result[i], disp, pos);
+    if (ch = #0) and TyCaptionIsFarEast(Result[i]) then
+    begin
+      Result[i] := TyAppendFarEastHotkey(Result[i], bestAvail[Length(bestAvail)]);
+      SetLength(bestAvail, Length(bestAvail) - 1);
+    end;
+  end;
+end;
+
+function TyMenuAutoHotkeysOn(AItem: TMenuItem; AMenuAuto: Boolean): Boolean;
+var
+  it: TMenuItem;
+begin
+  it := AItem;
+  while it <> nil do
+  begin
+    if (it is TTyMenuItem) and (TTyMenuItem(it).AutoHotkeys <> maParent) then
+      Exit(TTyMenuItem(it).AutoHotkeys = maAutomatic);
+    it := it.Parent;
+  end;
+  Result := AMenuAuto;
+end;
+
+function TyBuildMenuRows(ARoot: TMenuItem; AAllowHeaders: Boolean;
+  AAutoHotkeys: Boolean): TTyMenuRowArray;
 var
   i, n, m, imgW: Integer;
   lastSep: Boolean;
   mi: TMenuItem;
   imgList: TCustomImageList;
+  pend: TTyMenuBreak;
+  caps, autoCaps: TStringArray;
+  idx: array of Integer;
 begin
   SetLength(Result, 0);
   if ARoot = nil then Exit;
@@ -782,6 +1154,7 @@ begin
     Result[n] := Default(TTyMenuRow);
     Result[n].Item := mi;
     Result[n].ImageIndex := -1;   // Default() would zero it, but 0 is a valid image index
+    if mi is TTyMenuItem then Result[n].ColumnBreak := TTyMenuItem(mi).Break;   // #451
     if mi.IsLine then
       Result[n].Kind := mrkSeparator
     else if AAllowHeaders and (Length(mi.Caption) > 1) and (mi.Caption[1] = '-') then
@@ -851,22 +1224,61 @@ begin
   begin
     m := 0;
     lastSep := True;   // the top counts as a line: a separator there goes
+    pend := mbNone;
     for i := 0 to n - 1 do
     begin
+      { #451: a column is reduced as the menu is -- its first row starts it as the top does,
+        and a line that ended the column before it goes as a last line does. A line that goes
+        hands its own break to the next row shown. }
+      if (Result[i].ColumnBreak <> mbNone) and (m > 0) then
+      begin
+        if Result[m - 1].Kind = mrkSeparator then Dec(m);
+        lastSep := True;
+      end;
       if Result[i].Kind = mrkSeparator then
       begin
-        if lastSep then Continue;
+        if lastSep then
+        begin
+          if Result[i].ColumnBreak > pend then pend := Result[i].ColumnBreak;
+          Continue;
+        end;
         lastSep := True;
       end
       else
         lastSep := False;
       Result[m] := Result[i];
+      if pend > Result[m].ColumnBreak then Result[m].ColumnBreak := pend;
+      pend := mbNone;
       Inc(m);
     end;
     if (m > 0) and (Result[m - 1].Kind = mrkSeparator) then Dec(m);
     n := m;
   end;
   SetLength(Result, n);
+  { #451: the access keys the rows lack, when the menu (or a TTyMenuItem above) asks for them.
+    On the captions of this level only, as VCL rethinks each level on its own; the items are
+    not changed. }
+  if (n > 0) and TyMenuAutoHotkeysOn(ARoot, AAutoHotkeys) then
+  begin
+    SetLength(caps, 0);
+    SetLength(idx, 0);
+    for i := 0 to n - 1 do
+      if Result[i].Kind = mrkItem then
+      begin
+        SetLength(caps, Length(caps) + 1);
+        caps[High(caps)] := Result[i].Caption;
+        SetLength(idx, Length(idx) + 1);
+        idx[High(idx)] := i;
+      end;
+    autoCaps := TyAutoHotkeyCaptions(caps);
+    for i := 0 to High(idx) do
+      if autoCaps[i] <> caps[i] then
+      begin
+        Result[idx[i]].Caption := autoCaps[i];
+        Result[idx[i]].Mnemonic := TyParseMnemonic(autoCaps[i], Result[idx[i]].Display,
+          Result[idx[i]].MnemonicPos);
+      end;
+  end;
 end;
 
 { TTyMenuView }
@@ -969,6 +1381,7 @@ end;
 procedure TTyMenuView.InvalidateMeasure;
 begin
   SetLength(FMeasured, 0);
+  SetLength(FColOf, 0);   // #451: the columns go with the sizes
   FMeasuredPPI := 0;   // no live PPI is 0, so the next EnsureMeasured always recomputes
   FMeasuredVer := 0;
 end;
@@ -1058,35 +1471,72 @@ end;
 
 procedure TTyMenuView.EnsureMeasured(APPI: Integer);
 var
-  i, defW, itemH, sepH, w, h: Integer;
+  i, c, nCol, defW, itemH, sepH, w, h: Integer;
+  rowW: TIntegerDynArray;
+  colDef: array of Integer;
 begin
   if (FMeasuredPPI = APPI) and (FMeasuredVer = ActiveController.Model.ThemeVersion)
-     and (Length(FMeasured) = Length(FRows)) then Exit;
+     and (Length(FMeasured) = Length(FRows)) and (Length(FColOf) = Length(FRows)) then Exit;
   SetLength(FMeasured, Length(FRows));
   // Resolved ONCE, not once per row: both walk the style model.
   itemH := ItemRowHeight(APPI);
   sepH := SeparatorHeight(APPI);
-  defW := 0;
-  if FOwnerDraw then defW := ContentWidth(APPI);   // only owner-draw seeds a width
+  { #451: the columns. A break on any row but the first starts the next one. Each column's
+    default width is its own widest row, which for one column is ContentWidth. }
+  SetLength(FColOf, Length(FRows));
+  nCol := 1;
+  for i := 0 to High(FRows) do
+  begin
+    if (i > 0) and (FRows[i].ColumnBreak <> mbNone) then Inc(nCol);
+    FColOf[i] := nCol - 1;
+  end;
+  SetLength(FColW, nCol);
+  SetLength(FColH, nCol);
+  SetLength(FColBar, nCol);
+  SetLength(colDef, nCol);
+  for c := 0 to nCol - 1 do
+  begin
+    FColW[c] := 0;
+    FColH[c] := 0;
+    FColBar[c] := False;
+    colDef[c] := 0;
+  end;
+  rowW := RowDefaultWidths(APPI);
+  for i := 0 to High(FRows) do
+  begin
+    c := FColOf[i];
+    if rowW[i] > colDef[c] then colDef[c] := rowW[i];
+    if (c > 0) and ((i = 0) or (FColOf[i - 1] <> c)) then
+      FColBar[c] := FRows[i].ColumnBreak = mbBarBreak;
+  end;
   for i := 0 to High(FRows) do
   begin
     if FRows[i].Kind = mrkSeparator then h := sepH else h := itemH;
+    defW := 0;
+    if FOwnerDraw then defW := colDef[FColOf[i]];   // only owner-draw seeds a width
     FMeasured[i].cx := defW;
     FMeasured[i].cy := h;
-    if not FOwnerDraw then Continue;   // OwnerDraw is the gate on the whole protocol
-    // A section header is a TyControls-only '-Text' row with no LCL counterpart, so the
-    // LCL owner-draw protocol does not speak for it.
-    if FRows[i].Kind = mrkHeader then Continue;
-    if not MenuItemHasMeasureHandler(FRows[i].Item) then Continue;
-    { LCL seeds the handler with the size the menu would have used and lets it adjust
-      either axis (win32wsmenus does exactly this), so a handler that only wants a taller
-      row does not have to re-derive the width. }
-    w := defW;
-    if TMenuItemAccess(FRows[i].Item).DoMeasureItem(Canvas, w, h) then
+    if FOwnerDraw and (FRows[i].Kind <> mrkHeader)
+       and MenuItemHasMeasureHandler(FRows[i].Item) then
     begin
-      if w > 0 then FMeasured[i].cx := w;
-      if h > 0 then FMeasured[i].cy := h;
+      { LCL seeds the handler with the size the menu would have used and lets it adjust
+        either axis (win32wsmenus does exactly this), so a handler that only wants a taller
+        row does not have to re-derive the width. A section header is a TyControls-only
+        '-Text' row with no LCL counterpart, so the LCL owner-draw protocol does not speak
+        for it. }
+      w := defW;
+      if TMenuItemAccess(FRows[i].Item).DoMeasureItem(Canvas, w, h) then
+      begin
+        if w > 0 then FMeasured[i].cx := w;
+        if h > 0 then FMeasured[i].cy := h;
+      end;
     end;
+  end;
+  for i := 0 to High(FRows) do
+  begin
+    c := FColOf[i];
+    FColW[c] := Max(FColW[c], Max(colDef[c], FMeasured[i].cx));
+    Inc(FColH[c], Max(1, FMeasured[i].cy));
   end;
   FMeasuredPPI := APPI;
   FMeasuredVer := ActiveController.Model.ThemeVersion;
@@ -1095,13 +1545,17 @@ end;
 function TTyMenuView.MeasureHeight(APPI: Integer): Integer;
 var
   S, BannerStyle: TTyStyleSet;
-  i, bannerNeed: Integer;
+  c, tallest, bannerNeed: Integer;
 begin
   // Vertical chrome = the TyMenuView (popup) top+bottom padding.
   S := CurrentStyle;
   Result := MulDiv(S.Padding.Top, APPI, 96) + MulDiv(S.Padding.Bottom, APPI, 96);
-  for i := 0 to High(FRows) do
-    Inc(Result, RowHeight(i, APPI));
+  { #451: the tallest column -- for one column, every row. }
+  EnsureMeasured(APPI);
+  tallest := 0;
+  for c := 0 to High(FColH) do
+    if FColH[c] > tallest then tallest := FColH[c];
+  Inc(Result, tallest);
   // The decorative banner caption is drawn ROTATED up the side strip, so the popup must be at
   // least as TALL as the caption is WIDE -- a short menu (few rows) otherwise clips it. Floor
   // the height to the measured caption plus the 8px end insets TextOutAngle anchors within.
@@ -1116,13 +1570,26 @@ end;
 
 function TTyMenuView.ContentWidth(APPI: Integer): Integer;
 var
+  w: TIntegerDynArray;
+  i: Integer;
+begin
+  // The widest row wins.
+  Result := 0;
+  w := RowDefaultWidths(APPI);
+  for i := 0 to High(w) do
+    Result := Max(Result, w[i]);
+end;
+
+function TTyMenuView.RowDefaultWidths(APPI: Integer): TIntegerDynArray;
+var
   RowStyle: TTyStyleSet;
   Bmp: TBGRABitmap;
   i, effSize, capW, scW, padLR, leftSlot, rightSlot, gap: Integer;
 begin
   // Each row's content = check slot + caption + (gap + shortcut) + arrow slot, themed
-  // via TyMenuItem; the widest row wins.
-  Result := 0;
+  // via TyMenuItem.
+  SetLength(Result, Length(FRows));
+  for i := 0 to High(Result) do Result[i] := 0;
   RowStyle := ActiveController.Model.ResolveStyle('TyMenuItem', '', []);
   effSize := ResolveFontSize(RowStyle);
   padLR := MulDiv(RowStyle.Padding.Left, APPI, 96) + MulDiv(RowStyle.Padding.Right, APPI, 96);
@@ -1140,7 +1607,7 @@ begin
       if FRows[i].Display <> '' then capW := Bmp.TextSize(FRows[i].Display).cx;
       scW := 0;
       if FRows[i].ShortcutText <> '' then scW := gap + Bmp.TextSize(FRows[i].ShortcutText).cx;
-      Result := Max(Result, padLR + leftSlot + capW + scW + rightSlot);
+      Result[i] := padLR + leftSlot + capW + scW + rightSlot;
     end;
   finally
     Bmp.Free;
@@ -1150,21 +1617,88 @@ end;
 function TTyMenuView.MeasureWidth(APPI: Integer): Integer;
 var
   S: TTyStyleSet;
-  i, rowW: Integer;
+  c: Integer;
 begin
   // Vertical chrome (popup) left+right padding bounds every row.
   S := CurrentStyle;
   Result := MulDiv(S.Padding.Left, APPI, 96) + MulDiv(S.Padding.Right, APPI, 96);
-  rowW := ContentWidth(APPI);
-  { OnMeasureItem answers a WIDTH as well as a height, and a row wider than the default
-    would be clipped by the popup if only the height were honoured. }
+  { Each column is its widest row -- the default content, or what OnMeasureItem answered: a
+    row wider than the default would be clipped by the popup if only the height were
+    honoured. #451: the columns side by side with a gap between each two; one column is the
+    widest row of the menu, as it always was. }
   EnsureMeasured(APPI);
-  for i := 0 to High(FMeasured) do
-    rowW := Max(rowW, FMeasured[i].cx);
-  Inc(Result, rowW);
+  for c := 0 to High(FColW) do
+    Inc(Result, FColW[c]);
+  if Length(FColW) > 1 then Inc(Result, (Length(FColW) - 1) * ColumnGap(APPI));
   if FBannerWidth > 0 then
     Inc(Result, MulDiv(FBannerWidth, APPI, 96));   // reserve the decorative left banner
   if Result < 1 then Result := 1;
+end;
+
+function TTyMenuView.ColumnGap(APPI: Integer): Integer;
+begin
+  Result := SeparatorHeight(APPI);
+end;
+
+function TTyMenuView.ColumnCount(APPI: Integer): Integer;
+begin
+  EnsureMeasured(APPI);
+  Result := Length(FColW);
+end;
+
+function TTyMenuView.ColumnOfRow(AIndex, APPI: Integer): Integer;
+begin
+  EnsureMeasured(APPI);
+  if (AIndex < 0) or (AIndex > High(FColOf)) then Exit(-1);
+  Result := FColOf[AIndex];
+end;
+
+function TTyMenuView.ColumnLeft(ACol, APPI: Integer): Integer;
+var
+  S: TTyStyleSet;
+  c, b: Integer;
+begin
+  EnsureMeasured(APPI);
+  S := CurrentStyle;
+  b := 0;
+  if FBannerWidth > 0 then b := MulDiv(FBannerWidth, APPI, 96);
+  Result := b + MulDiv(S.Padding.Left, APPI, 96);
+  for c := 0 to ACol - 1 do
+    if c <= High(FColW) then Inc(Result, FColW[c] + ColumnGap(APPI));
+end;
+
+function TTyMenuView.ColumnRight(ACol, AWidth, APPI: Integer): Integer;
+var
+  S: TTyStyleSet;
+begin
+  EnsureMeasured(APPI);
+  if ACol >= High(FColW) then
+  begin
+    S := CurrentStyle;
+    Result := AWidth - MulDiv(S.Padding.Right, APPI, 96);
+  end
+  else
+    Result := ColumnLeft(ACol, APPI) + FColW[ACol];
+end;
+
+function TTyMenuView.ColumnAtX(AX, AWidth, APPI: Integer): Integer;
+var
+  c, half: Integer;
+begin
+  EnsureMeasured(APPI);
+  half := ColumnGap(APPI) div 2;
+  Result := 0;
+  for c := 1 to High(FColW) do
+    if AX >= ColumnLeft(c, APPI) - half then Result := c;
+end;
+
+function TTyMenuView.FirstSelectableInColumn(ACol: Integer): Integer;
+var
+  i: Integer;
+begin
+  Result := -1;
+  for i := 0 to High(FRows) do
+    if (i <= High(FColOf)) and (FColOf[i] = ACol) and IsSelectable(i) then Exit(i);
 end;
 
 function TTyMenuView.RowTop(AIndex, APPI: Integer): Integer;
@@ -1174,10 +1708,54 @@ var
 begin
   S := CurrentStyle;
   Result := MulDiv(S.Padding.Top, APPI, 96) - FScrollY;   { #175: paint, hit test and the cascade all read it }
+  EnsureMeasured(APPI);
+  { #451: only the rows above it in its own column -- a column starts at the top. }
   for i := 0 to AIndex - 1 do
   begin
     if (i < 0) or (i > High(FRows)) then Break;
+    if (AIndex <= High(FColOf)) and (FColOf[i] <> FColOf[AIndex]) then Continue;
     Inc(Result, RowHeight(i, APPI));
+  end;
+end;
+
+function TTyMenuView.RowBounds(AIndex, APPI: Integer): TRect;
+var
+  c, w: Integer;
+begin
+  Result := Types.Rect(0, 0, 0, 0);
+  if (AIndex < 0) or (AIndex > High(FRows)) then Exit;
+  EnsureMeasured(APPI);
+  c := FColOf[AIndex];
+  w := ClientWidth;
+  if w <= 0 then w := MeasureWidth(APPI);
+  Result := Types.Rect(ColumnLeft(c, APPI), RowTop(AIndex, APPI),
+    ColumnRight(c, w, APPI), RowTop(AIndex, APPI) + RowHeight(AIndex, APPI));
+  if IsRightToLeft then
+    Result := BidiFlipRect(Result, Types.Rect(0, 0, w, Max(ClientHeight, Result.Bottom)), True);
+end;
+
+function TTyMenuView.RowAt(AX, AY, APPI: Integer): Integer;
+var
+  i, c, w, x, rowT, h: Integer;
+begin
+  Result := -1;
+  EnsureMeasured(APPI);
+  w := ClientWidth;
+  if w <= 0 then w := MeasureWidth(APPI);
+  x := AX;
+  if IsRightToLeft then x := w - 1 - AX;   // the column before mirroring (BidiFlipRect's)
+  c := ColumnAtX(x, w, APPI);
+  for i := 0 to High(FRows) do
+  begin
+    if FColOf[i] <> c then Continue;
+    rowT := RowTop(i, APPI);
+    h := RowHeight(i, APPI);
+    if (AY >= rowT) and (AY < rowT + h) then
+    begin
+      // Separators and section headers are not selectable.
+      if FRows[i].Kind <> mrkItem then Exit(-1);
+      Exit(i);
+    end;
   end;
 end;
 
@@ -1186,8 +1764,10 @@ var
   i, rowT, h: Integer;
 begin
   Result := -1;
+  EnsureMeasured(APPI);
   for i := 0 to High(FRows) do
   begin
+    if FColOf[i] <> 0 then Break;   // #451: the first column's rows
     rowT := RowTop(i, APPI);
     h := RowHeight(i, APPI);
     if (AY >= rowT) and (AY < rowT + h) then
@@ -1349,7 +1929,7 @@ var idx, prev: Integer;
 begin
   inherited MouseMove(Shift, X, Y);
   prev := FHighlight;
-  idx := RowAtY(Y, Font.PixelsPerInch);   // -1 over a separator / gutter
+  idx := RowAt(X, Y, Font.PixelsPerInch);   // -1 over a separator / gutter (#451: in its column)
   SetHighlight(idx);                        // SetHighlight collapses -1 safely
   // Only (re)arm/cancel the lazy hover-open when the highlight actually moved to a new
   // row, so a jittery mouse inside one cell doesn't keep resetting the countdown.
@@ -1369,7 +1949,7 @@ begin
     never have been set by a MouseMove. }
   if (Button = mbRight) and ActivatesOn(mbRight) then
   begin
-    SetHighlight(RowAtY(Y, Font.PixelsPerInch));
+    SetHighlight(RowAt(X, Y, Font.PixelsPerInch));
     ActivateRow(FHighlight);
   end;
 end;
@@ -1391,9 +1971,46 @@ begin
 end;
 
 procedure TTyMenuView.KeyDown(var Key: Word; Shift: TShiftState);
-var idx: Integer;
+var idx, ppi, col: Integer;
 begin
   inherited KeyDown(Key, Shift);
+  { #451: in a menu of several columns, the layout arrows move between the columns first, as a
+    Windows menu does (Wine's MENU_KeyLeft / MENU_KeyRight): the deeper one opens a submenu
+    row's submenu, else goes to the next column; the other goes to the previous column. Only
+    from the first or the last column does either go on to what it does in one column (the
+    parent menu, the next top of the bar). The target is the column's first row that can be
+    chosen. }
+  if (Key = VK_RIGHT) or (Key = VK_LEFT) then
+  begin
+    ppi := Font.PixelsPerInch;
+    if ppi <= 0 then ppi := 96;
+    col := ColumnOfRow(FHighlight, ppi);
+    if (col >= 0) and (ColumnCount(ppi) > 1) then
+    begin
+      idx := -1;
+      if (Key = VK_RIGHT) <> IsRightToLeft then
+      begin
+        if not (IsSelectable(FHighlight) and FRows[FHighlight].HasSubmenu) then
+          while (idx < 0) and (col < ColumnCount(ppi) - 1) do
+          begin
+            Inc(col);
+            idx := FirstSelectableInColumn(col);
+          end;
+      end
+      else
+        while (idx < 0) and (col > 0) do
+        begin
+          Dec(col);
+          idx := FirstSelectableInColumn(col);
+        end;
+      if idx >= 0 then
+      begin
+        SetHighlight(idx);   // as Up and Down move it: no hover-open
+        Key := 0;
+        Exit;
+      end;
+    end;
+  end;
   case Key of
     VK_DOWN:  begin MoveHighlight(+1); Key := 0; end;
     VK_UP:    begin MoveHighlight(-1); Key := 0; end;
@@ -1474,6 +2091,7 @@ var
   S, RowStyle, BannerStyle: TTyStyleSet;
   R, RowRect, TextRect, GlyphBox: TRect;
   i, rowT, rowH, padL, padR, leftSlot, rightSlot, capWeight, iconSz, bannerPx: Integer;
+  col, lineX: Integer;
   RowStates: TTyStateSet;
   SepFill: TTyFill;
   SepY: Integer;
@@ -1562,12 +2180,30 @@ begin
     SetLength(pendingDraw, 0);
     pendingDrawCount := 0;
 
+    { #451: the line of each mbBarBreak, down the middle of the gap before its column, in the
+      separators' ink, between the popup's top and bottom padding. }
+    EnsureMeasured(APPI);
+    for col := 1 to High(FColBar) do
+      if FColBar[col] then
+      begin
+        RowStyle := ActiveController.Model.ResolveStyle('TyMenuItem', '', []);
+        SepFill := Default(TTyFill);
+        SepFill.Kind := tfkSolid;
+        SepFill.Color := RowStyle.BorderColor;
+        lineX := R.Left + ColumnLeft(col, APPI) - ColumnGap(APPI) div 2 - Max(1, P.Scale(1)) div 2;
+        P.FillBackground(Mir(Types.Rect(lineX, R.Top + P.Scale(S.Padding.Top),
+          lineX + Max(1, P.Scale(1)), R.Bottom - P.Scale(S.Padding.Bottom)), R), SepFill, 0);
+      end;
+
     for i := 0 to High(FRows) do
     begin
       rowT := RowTop(i, APPI);
       rowH := RowHeight(i, APPI);
-      RowRect := Mir(Types.Rect(R.Left + bannerPx + P.Scale(S.Padding.Left), rowT,
-        R.Right - P.Scale(S.Padding.Right), rowT + rowH), R);
+      { #451: the row spans its own column; a menu with one column spans the popup inside its
+        padding (and the banner), as it always did. }
+      col := ColumnOfRow(i, APPI);
+      RowRect := Mir(Types.Rect(R.Left + ColumnLeft(col, APPI), rowT,
+        R.Left + ColumnRight(col, R.Right - R.Left, APPI), rowT + rowH), R);
 
       { OwnerDraw: this row's content belongs to the app. The themed row background still
         goes down (odBackgroundPainted says so), then the handler runs after EndPaint.
@@ -1862,7 +2498,7 @@ procedure TTyMenuPopup.SetRoot(AItem: TMenuItem);
 begin
   FRoot := AItem;
   if FView <> nil then
-    FView.SetRows(TyBuildMenuRows(AItem, FAllowHeaders));
+    FView.SetRows(TyBuildMenuRows(AItem, FAllowHeaders, FAutoHotkeys));
 end;
 
 procedure TTyMenuPopup.EnsureForm;
@@ -1891,7 +2527,7 @@ begin
   FView.OnNavigateAdjacentBar := @HandleNavigateAdjacent;
   FView.OnNavigateLeft := @HandleNavigateLeft;
   if FRoot <> nil then
-    FView.SetRows(TyBuildMenuRows(FRoot, FAllowHeaders));
+    FView.SetRows(TyBuildMenuRows(FRoot, FAllowHeaders, FAutoHotkeys));
 end;
 
 procedure TTyMenuPopup.ApplyViewOptions;
@@ -2147,7 +2783,7 @@ procedure TTyMenuPopup.DoActivateRow(AIndex: Integer);
 var
   rows: TTyMenuRowArray;
 begin
-  rows := TyBuildMenuRows(FRoot, FAllowHeaders);
+  rows := TyBuildMenuRows(FRoot, FAllowHeaders, FAutoHotkeys);
   if (AIndex < 0) or (AIndex > High(rows)) then Exit;
   if rows[AIndex].Kind <> mrkItem then Exit;
   if not rows[AIndex].Enabled then Exit;
@@ -2170,11 +2806,12 @@ end;
 procedure TTyMenuPopup.DoOpenSubmenu(AIndex: Integer);
 var
   rows: TTyMenuRowArray;
-  anchor: TRect;
+  anchor, rowR: TRect;
   ppi, rowT: Integer;
+  lastCol: Boolean;
   wlMode: TTyPopupAnchorMode;
 begin
-  rows := TyBuildMenuRows(FRoot, FAllowHeaders);
+  rows := TyBuildMenuRows(FRoot, FAllowHeaders, FAutoHotkeys);
   if (AIndex < 0) or (AIndex > High(rows)) then Exit;
   if not rows[AIndex].HasSubmenu then Exit;
   { #175: opening a submenu is a click on its item and refreshes its actions, as LCL's
@@ -2188,6 +2825,7 @@ begin
   FChild := TTyMenuPopup.Create(Self);
   FChild.Controller := FController;
   FChild.AllowHeaders := FAllowHeaders;   // submenus honour section headers too
+  FChild.AutoHotkeys := FAutoHotkeys;     // #451: and the menu's access keys
   FChild.Images := FImages;               // ...and the icon column
   { An owner-drawn menu is owner-drawn all the way down, and the track button applies to
     the whole cascade -- both are properties of the MENU, not of one level of it.
@@ -2213,13 +2851,22 @@ begin
     // side of the parent column (ComputeBounds reads AAnchor.Right for AToRight, or
     // AAnchor.Left when mirrored), and its own width is carried by Popup via the form width
     // below. Mirrored, the parent's trailing edge is its LEFT one.
+    ppi := FView.Font.PixelsPerInch;
+    if ppi <= 0 then ppi := 96;
     if FRightToLeft then
       anchor.Left := FForm.Left
     else
       anchor.Left := FForm.Left + FForm.Width;
+    { #451: a row of any column but the last opens its submenu at its own column's trailing
+      edge, over the columns after it, not at the popup's. }
+    rowR := FView.RowBounds(AIndex, ppi);
+    lastCol := FView.ColumnOfRow(AIndex, ppi) >= FView.ColumnCount(ppi) - 1;
+    if not lastCol then
+      if FRightToLeft then
+        anchor.Left := FForm.Left + FView.Left + rowR.Left
+      else
+        anchor.Left := FForm.Left + FView.Left + rowR.Right;
     anchor.Right := anchor.Left;
-    ppi := FView.Font.PixelsPerInch;
-    if ppi <= 0 then ppi := 96;
     rowT := FView.RowTop(AIndex, ppi);
     anchor.Top := FForm.Top + rowT;
     anchor.Bottom := anchor.Top;
@@ -2230,10 +2877,16 @@ begin
     if TyIsGtk3Wayland then
     begin
       if FRightToLeft then wlMode := pamLeftOf else wlMode := pamRightOf;
-      FChild.SetWaylandAnchor(FForm,
-        Rect(FView.Left, FView.Top + rowT,
-             FView.Left + FView.Width, FView.Top + rowT + FView.RowHeight(AIndex, ppi)),
-        wlMode);
+      if lastCol then
+        FChild.SetWaylandAnchor(FForm,
+          Rect(FView.Left, FView.Top + rowT,
+               FView.Left + FView.Width, FView.Top + rowT + FView.RowHeight(AIndex, ppi)),
+          wlMode)
+      else
+        FChild.SetWaylandAnchor(FForm,
+          Rect(FView.Left + rowR.Left, FView.Top + rowR.Top,
+               FView.Left + rowR.Right, FView.Top + rowR.Bottom),
+          wlMode);
     end;
     FChild.Popup(anchor, True);
   end;
@@ -2246,6 +2899,11 @@ begin
     Result := -1
   else
     Result := FChild.FView.RowCount;
+end;
+
+function TTyMenuPopup.ChildForTest: TTyMenuPopup;
+begin
+  Result := FChild;
 end;
 
 procedure TTyMenuPopup.HandleActivateRow(Sender: TObject; AIndex: Integer);
@@ -2361,6 +3019,7 @@ begin
   FHotIndex := -1;
   FPopup := nil;
   FPendingTop := -1;
+  FAutoHotkeys := maManual;   // #451: the captions as written (VCL's maAutomatic is opt-in here)
   TyAccelRegister(Self);   // shared Alt-state: repaint the bar when Alt is pressed/released
   if Assigned(Application) then Application.AddOnKeyDownHandler(@AppKeyDown, False);
   if Assigned(Application) then Application.AddOnIdleHandler(@MenuIdle, False);   // #175
@@ -2542,27 +3201,56 @@ begin
     end;
 end;
 
-function TTyCustomMenuBar.TopCaption(AIndex: Integer): string;
-var mi: TMenuItem; pos: Integer;
+procedure TTyCustomMenuBar.SetAutoHotkeys(AValue: TTyMenuAutoFlag);
+begin
+  if FAutoHotkeys = AValue then Exit;
+  FAutoHotkeys := AValue;
+  FAutoSig := '';   // worked out again on the next read
+  SetLength(FAutoCaps, 0);
+  ApplyAutoSizeWidth;   // "(&X)" added to a CJK caption widens its cell
+  Invalidate;
+end;
+
+function TTyCustomMenuBar.TopRawCaption(AIndex: Integer): string;
+var
+  mi: TMenuItem;
+  i: Integer;
+  sig: string;
+  caps: TStringArray;
 begin
   mi := VisibleTopItem(AIndex);
-  if mi <> nil then TyParseMnemonic(mi.Caption, Result, pos) else Result := '';
+  if mi = nil then Exit('');
+  Result := mi.Caption;
+  if (FMenu = nil) or not TyMenuAutoHotkeysOn(FMenu.Items, FAutoHotkeys = maAutomatic) then Exit;
+  { The whole row of top items is one level: worked out together, and again only when one of
+    their captions or their visibility changed (TopSignature says both). }
+  sig := TopSignature;
+  if (sig <> FAutoSig) or (Length(FAutoCaps) <> TopCount) then
+  begin
+    SetLength(caps, TopCount);
+    for i := 0 to High(caps) do caps[i] := VisibleTopItem(i).Caption;
+    FAutoCaps := TyAutoHotkeyCaptions(caps);
+    FAutoSig := sig;
+  end;
+  if AIndex <= High(FAutoCaps) then Result := FAutoCaps[AIndex];
+end;
+
+function TTyCustomMenuBar.TopCaption(AIndex: Integer): string;
+var pos: Integer;
+begin
+  TyParseMnemonic(TopRawCaption(AIndex), Result, pos);
 end;
 
 function TTyCustomMenuBar.TopMnemonic(AIndex: Integer): Char;
-var mi: TMenuItem; disp: string; pos: Integer;
+var disp: string; pos: Integer;
 begin
-  Result := #0;
-  mi := VisibleTopItem(AIndex);
-  if mi <> nil then Result := TyParseMnemonic(mi.Caption, disp, pos);
+  Result := TyParseMnemonic(TopRawCaption(AIndex), disp, pos);
 end;
 
 function TTyCustomMenuBar.TopMnemonicPos(AIndex: Integer): Integer;
-var mi: TMenuItem; disp: string;
+var disp: string;
 begin
-  Result := 0;
-  mi := VisibleTopItem(AIndex);
-  if mi <> nil then TyParseMnemonic(mi.Caption, disp, Result);
+  TyParseMnemonic(TopRawCaption(AIndex), disp, Result);
 end;
 
 { A top cell is the item's caption width plus the TyMenuItem left+right padding, all
@@ -2789,6 +3477,9 @@ begin
     rendered by the very same view -- without this, OwnerDraw would work in a context menu
     and silently not in a menu-bar dropdown. }
   FPopup.OwnerDraw := (FMenu <> nil) and FMenu.OwnerDraw;
+  { #451: the drop-down's rows get the access keys the bar's AutoHotkeys asks for -- before
+    SetRoot builds them. }
+  FPopup.AutoHotkeys := FAutoHotkeys = maAutomatic;
   { The dropdown reads the way the bar does -- rows, slots, cascade direction and the
     Left/Right keys all follow from this one assignment. Re-asserted on every open, like
     OwnerDraw, so a bar whose direction changed between two opens is honoured. }
@@ -3029,6 +3720,7 @@ begin
   inherited Create(AOwner);
   FRenderer := nil;
   FController := nil;
+  FAutoHotkeys := maManual;   // #451: the captions as written (VCL's maAutomatic is opt-in here)
 end;
 
 destructor TTyPopupMenu.Destroy;
@@ -3061,6 +3753,7 @@ begin
     every row itself, TrackButton because activation only ever ran through TControl.Click. }
   FRenderer.OwnerDraw := OwnerDraw;
   FRenderer.TrackButton := TrackButton;
+  FRenderer.AutoHotkeys := FAutoHotkeys = maAutomatic;   // #451, before the rows are built
   { Resolved here, with the other per-popup knobs, so it is in place before the view is built
     and before MeasuredWidth is asked -- the alignment shift below depends on that width. }
   FRenderer.RightToLeft := ResolveRightToLeft;
@@ -3194,4 +3887,8 @@ begin
   Result := FRenderer;
 end;
 
+initialization
+  { #451: a form that holds a TTyMenuItem reads back even where no published field names the
+    class (a frame, a form built from a resource by name). }
+  RegisterClass(TTyMenuItem);
 end.

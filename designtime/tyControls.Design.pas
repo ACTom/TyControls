@@ -253,6 +253,10 @@ begin
   // Menus.
   RegisterComponents('TyControls Menus',
     [TTyMenuBar, TTyPopupMenu, TTyImagesMenu, TTyMenuEx]);
+  { #451: the menu item with Break and AutoHotkeys. Made by the menu designer's items changed
+    with Change Class, or read from a form, never dragged from the palette: registered so that a
+    form holding one opens, pastes and undoes, with no palette button (as LCL's TMenuItem). }
+  RegisterNoIcon([TTyMenuItem]);
   // Office-style ribbon parts.
   RegisterComponents('TyControls Ribbon',
     [TTyRibbon, TTyRibbonPage, TTyRibbonGroup, TTyRibbonAppMenu,

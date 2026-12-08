@@ -102,6 +102,7 @@ uses
   test.toolbar.dropdownpopover,
   test.toolbar.arrowwidth,
   test.toolbutton.states,
+  test.menu.columns,
   test.colortoolbutton,
   test.litetrio.events,
   test.datetime.events,
