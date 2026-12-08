@@ -595,9 +595,9 @@ type
       character types over it, Backspace or Delete takes it away (and nothing is completed
       again until the next character), End or a click keeps it. The item becomes ItemIndex
       and OnSelect fires when that changes the selection. A paste is not completed, and neither
-      is the text an input method is still composing; on Win32 an input method's committed
-      characters are typed characters and are completed, on the other widgetsets a commit
-      arrives whole and is not.
+      is the text an input method is still composing; what it commits is typed text and is
+      completed (on Win32 as typed characters, elsewhere through TTyComboFieldEdit -- on GTK2
+      every character comes that way).
 
       AutoComplete is cbactEnabled in AutoCompleteText, the set that is written to the form
       file (AutoComplete itself is not, so the two cannot disagree in one). The other flags,
@@ -788,6 +788,22 @@ function ImmGetCompositionStringW(AImc: THandle; AIndex: LongWord; ABuf: Pointer
 type
   TListBoxAccess = class(TTyListBox);
 
+  { The editable combo's field. A TTyEdit that also tells its combo when text arrives from an
+    input method (#438): on GTK2 the field's own input context takes EVERY key, plain letters
+    too, and hands the text over as a commit -- the OnUTF8KeyPress the combo arms its
+    completion from never fires there; Qt and GTK3 commit composed text the same way, and Cocoa
+    ends a composition with ImeSessionEnd. Each of these is a typed character's change as much
+    as UTF8KeyPress is, so it arms the completion for the change it makes, and disarms it after
+    (a commit the field turns down makes no change, and no key comes up to clear it). Owner is
+    always the combo (Create(Self)). Registered, because a stream whose root is the combo
+    writes the field as a child. }
+  TTyComboFieldEdit = class(TTyEdit)
+  protected
+    procedure HandleImeCommit(const ACommitUtf8: string); override;
+  public
+    procedure ImeSessionEnd; override;
+  end;
+
   { Items' own class: it tells a rename (Items[i] := S) apart from a rebuild, so the selected
     row keeps its selection through one, and only through one (#120). }
   TTyComboItemList = class(TStringList)
@@ -797,6 +813,30 @@ type
   protected
     procedure Put(Index: Integer; const S: string); override;
   end;
+
+procedure TTyComboFieldEdit.HandleImeCommit(const ACommitUtf8: string);
+var c: TTyCustomComboBox;
+begin
+  c := Owner as TTyCustomComboBox;
+  c.FCompleteArmed := True;
+  try
+    inherited HandleImeCommit(ACommitUtf8);
+  finally
+    c.FCompleteArmed := False;
+  end;
+end;
+
+procedure TTyComboFieldEdit.ImeSessionEnd;
+var c: TTyCustomComboBox;
+begin
+  c := Owner as TTyCustomComboBox;
+  c.FCompleteArmed := True;
+  try
+    inherited ImeSessionEnd;
+  finally
+    c.FCompleteArmed := False;
+  end;
+end;
 
 constructor TTyComboItemList.Create;
 begin
@@ -1022,7 +1062,7 @@ begin
   FVisibleItems := TStringList.Create;
   FSyncingText := False;
   FShowingPopup := False;
-  FEditor := TTyEdit.Create(Self);
+  FEditor := TTyComboFieldEdit.Create(Self);   // #438: tells us of input-method commits
   FEditor.Parent := Self;
   { The combo has ALREADY drawn the field -- background, border, radius -- and owns the focus
     ring. Without this the editor drew a SECOND rounded frame inside the first, and the drop
@@ -2061,6 +2101,15 @@ begin
   oldIndex := FItemIndex;
   FText := FEditor.Text;
   FItemIndex := FItems.IndexOf(FText);   // -1 if not a member; do NOT blank FText
+  { #491: a typed character is about to open the whole list (AutoDropDown, the filter off):
+    OnGetItems first, as on every other opening -- and before the completion looks through the
+    items, as LCL's opens the list on the key going down, ahead of the character. }
+  if armed and FAutoDropDown and not FAutoFilter and (FStyle <> csSimple) and not DroppedDown
+     and Assigned(FOnGetItems) then
+  begin
+    FOnGetItems(Self);
+    FItemIndex := FItems.IndexOf(FText);
+  end;
   completed := armed and AutoComplete and CompleteTypedText(prefix);
   if not completed then prefix := FText;   // what the list is filtered by
   { csSimple: typing NEVER filters and never pops a suggestion list -- the docked list
@@ -3062,5 +3111,10 @@ procedure TTyCustomComboBox.Paint;
 begin
   RenderTo(Canvas, ClientRect, Font.PixelsPerInch);
 end;
+
+initialization
+  { A stream whose root is a combo writes its field as a child: reading it back finds the class
+    by name. }
+  RegisterClass(TTyComboFieldEdit);
 
 end.

@@ -33,7 +33,7 @@
 | `ReadOnly` | `Boolean` | `False` | **（API parity 新增）** 转发给内嵌编辑器：可编辑外观但拒绝键入，下拉照常工作。`csDropDownList` 下本就无可编辑文本，无影响。 |
 | `AutoFilter` | `Boolean` | `True` | **（#438）** 有输入框的样式下，边输边过滤：每输入一次，下拉列表只列出以已输入文字开头的项，一项都不匹配就收起。这是可编辑组合框一直以来的行为，默认不变。设为 `False` 后输入只改文字，不弹任何列表；列表照常可以用箭头、`F4`、`Alt+↓` 打开，打开的是完整列表。 |
 | `AutoComplete` | `Boolean` | `False` | **（#438）** 行内自动补全，即 LCL 的同名属性：输入一个字符后，用第一个以已输入文字开头的项把文字补全，补上的部分处于选中状态。接着输入会直接盖掉它，`Backspace` / `Delete` 会把它删掉（删完不会马上又补回来，等下一个字符才再补），按 `End` 或点一下就保留下来。补全的那一项成为 `ItemIndex`，选中项因此变了就触发 `OnSelect`。粘贴不补全；输入法还在组字时不补全。`AutoComplete` 只是 `AutoCompleteText` 里的 `cbactEnabled`，窗体文件里只写 `AutoCompleteText`，两者不会对不上。 |
-| `AutoDropDown` | `Boolean` | `False` | **（#491）** LCL / VCL 的同名属性：用户一开始输入，下拉列表就展开。只读样式下，在关闭的字段上按字母、数字、空格、`↑`/`↓`、`PgUp`/`PgDn` 会展开列表；按下的字母照常做类型超前，但只在展开的列表里**高亮**那一行，不选中，`Enter` 才选；其余几个键只负责展开（展开后 `↑`/`↓` 才移动高亮，展开它的那一下不再顺带移动）。有输入框的样式下，`↑`/`↓`/`PgUp`/`PgDn` 改为展开列表、不再逐项选中，输入一个字符也会展开，而且焦点留在输入框里，可以接着输入。列表里列出什么由 `AutoFilter` 决定：开着（默认）就是以已输入文字开头的那些项，和一直以来一样；关掉就是完整列表，已输入文字所指的那一行高亮（开了 `AutoComplete` 就是补全的那一行），同样只高亮、不选中，`Enter` / `Tab` 才选。`Backspace` / `Delete` 不会收起列表，高亮跟着文字走。带 `Ctrl`、`Alt`（macOS 的 `Cmd`）的组合键不展开：快捷键不是输入（这一点比 LCL 严一些，LCL 按 `Ctrl+C` 也会展开）。`csSimple` 的列表本来就常驻，此属性无效。由键盘展开的输入列表不触发 `OnGetItems`，`↑`/`↓`/`PgUp`/`PgDn` 展开时触发。 |
+| `AutoDropDown` | `Boolean` | `False` | **（#491）** LCL / VCL 的同名属性：用户一开始输入，下拉列表就展开。只读样式下，在关闭的字段上按字母、数字、空格、`↑`/`↓`、`PgUp`/`PgDn` 会展开列表；按下的字母照常做类型超前，但只在展开的列表里**高亮**那一行，不选中，`Enter` 才选；其余几个键只负责展开（展开后 `↑`/`↓` 才移动高亮，展开它的那一下不再顺带移动）。有输入框的样式下，`↑`/`↓`/`PgUp`/`PgDn` 改为展开列表、不再逐项选中，输入一个字符也会展开，而且焦点留在输入框里，可以接着输入。列表里列出什么由 `AutoFilter` 决定：开着（默认）就是以已输入文字开头的那些项，和一直以来一样；关掉就是完整列表，已输入文字所指的那一行高亮（开了 `AutoComplete` 就是补全的那一行），同样只高亮、不选中，`Enter` / `Tab` 才选。`Backspace` / `Delete` 不会收起列表，高亮跟着文字走。带 `Ctrl`、`Alt`（macOS 的 `Cmd`）的组合键不展开：快捷键不是输入（这一点比 LCL 严一些，LCL 按 `Ctrl+C` 也会展开）。`csSimple` 的列表本来就常驻，此属性无效。和其他展开方式一样，展开前先触发 `OnGetItems`（输入字符展开时，在补全查找之前触发，所以按需填充的列表第一个字符就能补全）。`TTyComboBox`、`TTyMRUComboBox`、`TTyComboBoxEx`、`TTyColorBox`、`TTyCheckComboBox`、`TTyFilterComboBox` 都公开了这个属性。 |
 | `AutoCompleteText` | `TComboBoxAutoCompleteText` | `[cbactEndOfLineComplete, cbactSearchAscending]` | **（#438）** LCL 的补全选项集合（类型就是 `StdCtrls` 里的那个，LCL 窗体文件原样读得进来）。`cbactEnabled`：开启补全；`cbactEndOfLineComplete`：只在光标位于文字末尾时补全；`cbactRetainPrefixCase`：和前一项同时开启时，已输入的部分保留原来的大小写，不换成列表项的；`cbactSearchCaseSensitive`：匹配区分大小写，`ap` 不会补成 `Apple`；`cbactSearchAscending`：从列表顶部往下找第一个匹配项，否则从底部往上找。没有 `cbactEndOfLineComplete` 时，在文字中间输入也会补全，整段文字换成那一项（LCL 也是这样）。 |
 | `OnGetItems` | `TNotifyEvent` | `nil` | **（API parity 新增）** 见下方事件表。 |
 | `OnDrawItem` | `TTyDrawItemEvent` | `nil` | **（API parity 新增）** 由应用绘制一行下拉项——`csOwnerDrawFixed` 下还包括关闭态字段。只在 `Style` 为自绘值时触发；不挂就照旧走主题默认绘制。见 [§8.2](#82-自绘csownerdrawfixed--csownerdraweditablefixed--ondrawitem)。 |
@@ -169,13 +169,13 @@ DroppedDown = False → DropDown
 
 #### 行内补全与输入法（#438）
 
-补全只响应"输入了一个字符"造成的文字变化。`Backspace`、`Delete`、剪切、撤销、粘贴、代码写 `Text` / `SelText` 都不触发补全。补全写入字段时走的是 `SelText`，所以 `MaxLength` 和 `CharCase` 照样生效，`Ctrl+Z` 一次就撤销补全、回到刚输入的文字，`Modified` 也保持为真。`MaxLength` 把补全截短、字段里的文字已不是那一项时，`ItemIndex` 为 `-1`。
+补全只响应"输入了一个字符"或"输入法上屏"造成的文字变化。`Backspace`、`Delete`、剪切、撤销、粘贴、代码写 `Text` / `SelText` 都不触发补全。补全写入字段时走的是 `SelText`，所以 `MaxLength` 和 `CharCase` 照样生效，`Ctrl+Z` 一次就撤销补全、回到刚输入的文字，`Modified` 也保持为真。`MaxLength` 把补全截短、字段里的文字已不是那一项时，`ItemIndex` 为 `-1`。
 
-输入法还在组字时不补全。各平台的情况：
+输入法还在组字时不补全，上屏之后补全（和 VCL 一样）。各平台的情况：
 
-- **Windows**：组字串不在字段里，显示在输入法自己的窗口中；上屏的字按普通字符逐个送进来，因此**上屏后会补全**，和 VCL 一样。韩文输入法会在组下一个字的同时把上一个字送进来，这时还有组字串未完成，不补全（向输入法上下文查询组字串是否为空）。
-- **macOS**：组字串直接显示在字段里，但组字期间字段不发出变化通知，上屏的整段文字不是逐字输入的，**不补全**。
-- **Qt / GTK**：上屏的文字整段一次送进来，不经过逐字输入，**不补全**；联想列表照常按上屏后的文字过滤。
+- **Windows**：组字串不在字段里，显示在输入法自己的窗口中；上屏的字按普通字符逐个送进来。韩文输入法会在组下一个字的同时把上一个字送进来，这时还有组字串未完成，不补全（向输入法上下文查询组字串是否为空）。
+- **macOS**：组字串直接显示在字段里，但组字期间字段不发出变化通知；组字结束（上屏）时才补全。
+- **Qt / GTK**：上屏的文字整段一次送进来。GTK2 下字段自己的输入法上下文接管**所有**按键，连普通字母也是这样送进来的。这条路和逐字输入一样会补全，`AutoDropDown` 也一样会展开列表。
 
 #### 类型超前（Type-ahead，`UTF8KeyPress` override）
 

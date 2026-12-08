@@ -14,8 +14,9 @@ unit test.combobox.autocomplete;
 interface
 
 uses
-  Classes, SysUtils, Types, Forms, Controls, StdCtrls, LCLType, fpcunit, testregistry,
-  tyControls.Edit, tyControls.ListBox, tyControls.ComboBox, tyControls.MRUComboBox;
+  Classes, SysUtils, Types, TypInfo, Forms, Controls, StdCtrls, LCLType, fpcunit, testregistry,
+  tyControls.Edit, tyControls.ListBox, tyControls.ComboBox, tyControls.MRUComboBox,
+  tyControls.ColorBox, tyControls.CheckComboBox, tyControls.FilterComboBox;
 
 type
   { The form, the counters and the keystrokes both suites type with. }
@@ -52,6 +53,7 @@ type
     procedure TestAChangeNoCharacterMadeIsNotCompleted;
     procedure TestNothingIsCompletedWhileAnInputMethodComposes;
     procedure TestAComposedTextIsNotCompletedMidComposition;
+    procedure TestAnInputMethodCommitCompletes;
     procedure TestTheFilteredListIsFilteredByWhatWasTyped;
     procedure TestAutoFilterOffOpensNothing;
     procedure TestASimpleComboCompletesToo;
@@ -72,6 +74,9 @@ type
     procedure TestTheArrowsOpenTheListAndMoveNothing;
     procedure TestAPickOnlyComboOpensOnATypingKey;
     procedure TestShortcutsOpenNothing;
+    procedure TestACommitOpensTheList;
+    procedure TestATypedOpeningAsksForItemsFirst;
+    procedure TestThePickOnlyFamilyPublishesIt;
   end;
 
 implementation
@@ -429,8 +434,8 @@ begin
 end;
 
 { The macOS route: the composition is the field's text while it lasts, and nothing completes it
-  -- not as it changes, nor once it is committed, which arrives whole and not as typed characters.
-  Red when every change of the field is completed. }
+  as it changes; once committed, it is typed text and is completed. Red when a composition is
+  completed mid-way, or the commit is not. }
 procedure TComboAutoCompleteTest.TestAComposedTextIsNotCompletedMidComposition;
 var
   c: TTyCustomComboBox;
@@ -446,7 +451,32 @@ begin
   ed.ImeReplace(0, 1, '北');
   AssertEquals('composing: still', '北', ed.Text);
   ed.ImeSessionEnd;
-  AssertField('committed: not completed', c, '北', 1, 0);
+  AssertField('committed: completed, as a typed character is', c, '北京大学', 1, 3);
+end;
+
+{ The GTK2 route (also Qt's and GTK3's for composed text): the field's own input context takes
+  every key, plain letters too, and the text arrives as a commit -- no OnUTF8KeyPress. Red when a
+  commit is not completed, or when the commit leaves the completion armed for a change no
+  character made (one the field turned down, then a write by code). }
+procedure TComboAutoCompleteTest.TestAnInputMethodCommitCompletes;
+var
+  c: TTyCustomComboBox;
+  ed: TTyEdit;
+begin
+  c := NewCombo;
+  ed := EditorOf(c);
+  TEditCrack(ed).HandleImeCommit('a');
+  AssertField('committed a', c, 'Apple', 1, 4);
+  AssertEquals('the item', 1, c.ItemIndex);
+  TEditCrack(ed).HandleImeCommit('p');
+  AssertField('committed p over the completed part', c, 'Apple', 2, 3);
+  Press(c, VK_BACK);
+  AssertField('Backspace is not completed', c, 'Ap', 2, 0);
+  TComboCrack(c).ReadOnly := True;
+  TEditCrack(ed).HandleImeCommit('x');   // turned down: no change
+  TComboCrack(c).ReadOnly := False;
+  c.SelText := 'r';
+  AssertField('a write by code after it is not completed', c, 'Apr', 3, 0);
 end;
 
 { Red when the list typing opens is filtered by the completed text (one row: the one the field
@@ -551,9 +581,12 @@ end;
 
 { TComboAutoDropDownTest }
 
+{ A lazy combo's OnGetItems: fills an empty list. }
 procedure TComboAutoDropDownTest.CountGet(Sender: TObject);
 begin
   Inc(FGets);
+  with TTyCustomComboBox(Sender) do
+    if Items.Count = 0 then Items.CommaText := 'Banana,Apple,Apricot';
 end;
 
 { Red when a new combo drops its list on typing, or Down stops stepping through the items. }
@@ -735,6 +768,76 @@ begin
   TComboCrack(e).AutoDropDown := True;
   Press(e, VK_DOWN, [ssCtrl]);
   AssertFalse('editable: Ctrl+Down', e.DroppedDown);
+end;
+
+{ Red when an input method's commit -- GTK2's route for every character -- does not open the
+  list the way a typed character does. }
+procedure TComboAutoDropDownTest.TestACommitOpensTheList;
+var
+  c: TTyCustomComboBox;
+  lst: TTyCustomListBox;
+begin
+  c := NewCombo;
+  TComboCrack(c).AutoComplete := False;
+  TComboCrack(c).AutoDropDown := True;
+  TEditCrack(EditorOf(c)).HandleImeCommit('b');
+  AssertTrue('open', c.DroppedDown);
+  lst := TComboCrack(c).PopupList;
+  AssertEquals('the whole list', 3, lst.Items.Count);
+  AssertEquals('lit: Banana', 0, lst.ItemIndex);
+  c.CloseUp;
+end;
+
+{ Red when the list a typed character opens skips OnGetItems -- a lazy combo, whose items come
+  only from it, would then open nothing -- or asks after the completion has looked (the first
+  character would complete against no items), or asks again while the list is open. }
+procedure TComboAutoDropDownTest.TestATypedOpeningAsksForItemsFirst;
+var
+  c: TTyCustomComboBox;
+  lst: TTyCustomListBox;
+begin
+  c := NewCombo;
+  c.Items.Clear;
+  TComboCrack(c).AutoDropDown := True;
+  TComboCrack(c).OnGetItems := @CountGet;
+  TypeChar(c, 'a');
+  AssertEquals('asked once', 1, FGets);
+  AssertTrue('open', c.DroppedDown);
+  lst := TComboCrack(c).PopupList;
+  AssertEquals('with the items it was given', 3, lst.Items.Count);
+  AssertField('completed against them', c, 'Apple', 1, 4);
+  TypeChar(c, 'p');
+  AssertEquals('open: not asked again', 1, FGets);
+  c.CloseUp;
+end;
+
+{ Red when a pick-only combo of the family LCL publishes AutoDropDown on does not publish it (a
+  form file that sets it no longer loads after the class swap), or it does nothing there. }
+procedure TComboAutoDropDownTest.TestThePickOnlyFamilyPublishesIt;
+var
+  Kinds: array[0..2] of TComponentClass;
+  i: Integer;
+  c: TTyCustomComboBox;
+  k: Word;
+begin
+  Kinds[0] := TTyColorBox;
+  Kinds[1] := TTyCheckComboBox;
+  Kinds[2] := TTyFilterComboBox;
+  for i := 0 to High(Kinds) do
+  begin
+    AssertTrue(Kinds[i].ClassName + ' publishes AutoDropDown',
+      GetPropInfo(Kinds[i], 'AutoDropDown') <> nil);
+    c := TTyCustomComboBox(Kinds[i].Create(FForm));
+    c.Parent := FForm;
+    c.SetBounds(0, 40, 160, 26);
+    if c.Items.Count = 0 then c.Items.Add('Banana');
+    AssertEquals(Kinds[i].ClassName + ': off by default', 0, GetOrdProp(c, 'AutoDropDown'));
+    SetOrdProp(c, 'AutoDropDown', 1);
+    k := VK_B;
+    TComboCrack(c).KeyDown(k, []);
+    AssertTrue(Kinds[i].ClassName + ': a typing key opens the list', c.DroppedDown);
+    c.CloseUp;
+  end;
 end;
 
 initialization

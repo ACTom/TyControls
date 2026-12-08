@@ -36,7 +36,7 @@ uses tyControls.ColorBox;
 | `ClearColors` | — | 清空所有项与颜色。 |
 | `ColorAt(AIndex)` | `TColor` | 第 i 项的色(越界 `clNone`)。 |
 
-另继承 `TTyCustomComboBox` 的 `ItemIndex` / `OnChange` / `OnSelect` 等。
+另继承 `TTyCustomComboBox` 的 `ItemIndex` / `OnChange` / `OnSelect` 等。`TTyColorBox` 还公开了 `AutoDropDown`(默认 `False`,和 LCL 的 `TColorBox` 一样):在关闭的字段上一按字母、数字、空格、方向键或翻页键就展开列表，见 [TTyComboBox](combobox.md)(#491)。
 
 **色板不存进 `.lfm`,读窗体时按 `Style` 重建。** `.lfm` 只能存 `Items` 的文字、存不了颜色,所以 `Items` 不写进窗体文件;窗体读完后(`Loaded`)总是按 `Style` 重新生成色板,再选中 `.lfm` 里记的 `Selected`。设计器里手填的 `Items` 不会保存。要自己的色板,用 `cbCustomColors` + `OnGetColors`,或在运行时 `ClearColors` / `AddColor`。3.0.0 存过的窗体里还带着一份只有色名的 `Items`,照样能正确读回。
 
