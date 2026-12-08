@@ -964,6 +964,13 @@
     Width = 300
     TabOrder = 0
   end
+# TTyPageScroller
+    Left = 0
+    Height = 45
+    Top = 0
+    Width = 150
+    TabOrder = 0
+  end
 # TTyPagination
     Left = 0
     Height = 32

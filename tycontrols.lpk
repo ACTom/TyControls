@@ -694,6 +694,10 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <UnitName Value="tyControls.Accordion"/>
       </Item>
       <Item>
+        <Filename Value="source/tyControls.PageScroller.pas"/>
+        <UnitName Value="tyControls.PageScroller"/>
+      </Item>
+      <Item>
         <Filename Value="source/tyControls.GridPanel.pas"/>
         <UnitName Value="tyControls.GridPanel"/>
       </Item>

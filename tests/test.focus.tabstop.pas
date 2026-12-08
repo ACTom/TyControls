@@ -38,7 +38,8 @@ uses
   tyControls.Panel, tyControls.Card, tyControls.GroupBox, tyControls.TabSheet,
   tyControls.FormSurface, tyControls.ToolBar, tyControls.ColorToolButton, tyControls.StatusBar,
   tyControls.Ribbon, tyControls.RibbonQuickAccess, tyControls.Empty,
-  tyControls.Splitter, tyControls.ExPanel, tyControls.Accordion, tyControls.CheckGroup,
+  tyControls.Splitter, tyControls.ExPanel, tyControls.Accordion, tyControls.PageScroller,
+  tyControls.CheckGroup,
   tyControls.RadioGroup, tyControls.ToolGroupPanel, tyControls.ScrollBox,
   tyControls.RelativePanel, tyControls.PaintPanel, tyControls.ControlBar,
   tyControls.Transfer, tyControls.Steps,
@@ -364,6 +365,8 @@ begin
 
     { containers — same rule as the ones above: the real controls are their children }
     TTyGridPanel, TTyScrollPanel, TTyCoolBar, TTyToolBarEx,
+    { #479: the page scroller -- its child takes the focus, its arrows never do }
+    TTyPageScroller,
     { TTyGridCell is the designer cell INSIDE a TTyGridPanel (RegisterNoIcon, so it is
       streamed and selectable but never dragged from the palette). It is a drop target for
       other controls and has no keyboard of its own. }

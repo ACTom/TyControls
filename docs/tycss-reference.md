@@ -1442,6 +1442,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyExPanelActions` | 折叠面板标题带末端的操作区。内置不给 `background`:这时它接着画标题带的底、顶边线和焦点环;给了就按自己的画。子控件的排布读 `--expander-actions-pad` / `--expander-actions-gap` | `TTyExPanelActions` | — |
 | `TyAccordion` | 堆叠容器的外框(内置:表面色、无边框) | `TTyAccordion` | — |
 | `TyAccordionSplitter` | 堆叠容器里相邻两个展开节之间的拖动条(内置静止时 `background: none`);粗细读 `--accordion-splitter-size` | `TTyAccordion` | `:hover`(鼠标在条上)、`:active`(拖动中) |
+| `TyPageScroller` | 翻页滚动器(`TTyPageScroller`)子控件底下的表面:边距和子控件不够长时空出来的地方(内置:表面色、无边框)。两端的箭头是带 `ghost` 类的字形按钮(解析 `TyButton.ghost`),粗细读 `--pagescroller-button-size`,一步滚多远读 `--pagescroller-step` | `TTyPageScroller` | — |
 | `TyGroupBox` | 分组框(**必须声明 `background`**,用于遮盖标题处的边框线) | `TTyGroupBox`、`TTyRadioGroup`、`TTyCheckGroup`;`TTyOfficeListBox`/`TTyOfficeComboBox` 的分组标题带也解析它 | — |
 | `TyToolGroupPanel` | Ribbon 风格的命令簇(与 `TyGroupBox` 共块) | `TTyToolGroupPanel` | — |
 | `TyGridPanel` | **刻意不定义**(§8.4) | `TTyGridPanel` | — |

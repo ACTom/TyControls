@@ -5,10 +5,10 @@ unit tyControls.Css.Catalog;
   Change the theme and re-run the script. test.css.catalog guards the two against drift.
 
   The machine-readable tycss vocabulary for the design-time StyleOverride editor:
-    - TyCatalogTokens   : the --custom-property names a theme defines (374 of them).
+    - TyCatalogTokens   : the --custom-property names a theme defines (381 of them).
                           OPEN axis -- a theme may invent more, so the editor SUGGESTS these but
                           must not reject an unknown one.
-    - TyCatalogTypeKeys : the control selector heads (261 of them), for the
+    - TyCatalogTypeKeys : the control selector heads (262 of them), for the
                           controller-level (selector-carrying) override.
 
   Property names, colour functions and pseudo-states are closed sets and live in code beside their
@@ -18,7 +18,7 @@ unit tyControls.Css.Catalog;
 interface
 
 const
-  TyCatalogTokens: array[0..373] of string = (
+  TyCatalogTokens: array[0..380] of string = (
     '--about-icon-size',
     '--about-title-size',
     '--about-width',
@@ -67,6 +67,9 @@ const
     '--colorpalette-section-gap',
     '--colorpalette-swatch-size',
     '--control-height',
+    '--coolbar-chevron-size',
+    '--coolbar-icon-gap',
+    '--coolbar-icon-size',
     '--danger',
     '--danger-active',
     '--danger-hover',
@@ -81,6 +84,8 @@ const
     '--expander-actions-gap',
     '--expander-actions-pad',
     '--expander-header-height',
+    '--expander-icon-gap',
+    '--expander-icon-size',
     '--field-button-width',
     '--focus-ring',
     '--font-size-base',
@@ -247,6 +252,8 @@ const
     '--pad-segmented',
     '--pad-tight',
     '--pad-tooltip',
+    '--pagescroller-button-size',
+    '--pagescroller-step',
     '--pagination-gap',
     '--pagination-glyph-size',
     '--paper',
@@ -394,7 +401,7 @@ const
     '--treeview-margin',
     '--warning');
 
-  TyCatalogTypeKeys: array[0..260] of string = (
+  TyCatalogTypeKeys: array[0..261] of string = (
     'TyAccordion',
     'TyAccordionSplitter',
     'TyActivityBar',
@@ -541,6 +548,7 @@ const
     'TyNotification',
     'TyNotificationClose',
     'TyPageControl',
+    'TyPageScroller',
     'TyPagination',
     'TyPaginationItem',
     'TyPanel',
