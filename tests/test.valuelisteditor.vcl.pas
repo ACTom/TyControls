@@ -302,6 +302,14 @@ begin
   FVle.MaskEditor.Text := '123';
   FVle.EndEdit(True);
   AssertEquals('filled: written', '123', r.Value);
+  { Optional slots only: the empty skeleton is complete, and still is not the value. }
+  r := FVle.AddRow('Ext', '');
+  r.EditMask := '999';
+  FVle.ClickValue(1);
+  AssertTrue('setup: the mask editor is up', FVle.MaskEditor.Visible);
+  AssertTrue('setup: its skeleton counts as complete', FVle.MaskEditor.IsComplete);
+  FVle.EndEdit(True);
+  AssertEquals('untouched: still empty', '', r.Value);
 end;
 
 { Enter on an unfilled mask keeps the editor open. Mutation: EditorKeyDown without it. }
