@@ -763,6 +763,11 @@ resourcestring
   rsTyPropGridCatEvents     = 'Events';
   rsTyPropGridCatOther      = 'Other';
 
+  // --- Toggle switch: the state text beside the switch (ShowStateCaption, #424) ---
+  // The defaults of StateCaptions.CaptionOn / CaptionOff. Short: they sit beside a 44 px switch.
+  rsTyToggleSwitchOn  = 'On';
+  rsTyToggleSwitchOff = 'Off';
+
   { --- Calendar / DateTimePicker: month & weekday names ----------------------
     The names TTyCalendar and TTyDateTimePicker render ('August', 'Sun', ...).
     These are the one place where the runtime controls draw prose the APP never

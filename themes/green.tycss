@@ -398,6 +398,10 @@ TyScrollThumb { background: alpha(var(--on-surface), 0.50); border-radius: 4px; 
 TyScrollThumb:hover  { background: alpha(var(--on-surface), 0.65); }
 TyScrollThumb:active { background: var(--accent); }
 TyToggleKnob  { background: #FFFFFF; border-radius: 12px; }
+/* #424: the On / Off text a TTyToggleSwitch shows beside itself (ShowStateCaption); tysActive (:active) while on.
+   What this rule leaves out -- the ink, the font -- is the switch's own, so a switch with .on-titlebar
+   keeps its title-bar ink without a rule of its own. */
+TyToggleSwitchState { font-weight: 400; }
 
 /* 数字角标 (TTyButton badge): accent 绿胶囊。 */
 TyBadge {

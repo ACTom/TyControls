@@ -265,6 +265,12 @@ type
     property OnChange;
     property Align;
     property Anchors;
+    property StateCaptions;
+    property ShowStateCaption;
+    property Alignment;
+    { ReadOnly is the data link's (below): read-only, or a field that cannot be changed, the
+      switch refuses the user's flip -- the base switch's ReadOnly says the same for an unbound
+      one. }
     property DataField;
     property DataSource;
     property ReadOnly;

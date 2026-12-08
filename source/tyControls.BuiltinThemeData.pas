@@ -383,6 +383,10 @@ begin
     'TyScrollThumb:hover  { background: var(--scroll-handle-hover); }' + LineEnding +
     'TyScrollThumb:active { background: var(--accent); }' + LineEnding +
     'TyToggleKnob  { background: #FFFFFF; border-radius: var(--radius-round); }' + LineEnding +
+    '/* #424: the On / Off text a TTyToggleSwitch shows beside itself (ShowStateCaption); tysActive (:active) while on.' + LineEnding +
+    '   What this rule leaves out -- the ink, the font -- is the switch''s own, so a switch with .on-titlebar' + LineEnding +
+    '   keeps its title-bar ink without a rule of its own. */' + LineEnding +
+    'TyToggleSwitchState { font-weight: var(--font-weight-normal); }' + LineEnding +
     '' + LineEnding +
     '/* 数字角标 (TTyButton badge): accent 胶囊。 */' + LineEnding +
     'TyBadge {' + LineEnding +
@@ -1059,6 +1063,10 @@ begin
     'TyScrollThumb:hover  { background: var(--scroll-handle-hover); }' + LineEnding +
     'TyScrollThumb:active { background: var(--accent); }' + LineEnding +
     'TyToggleKnob  { background: #FFFFFF; border-radius: var(--radius-round); }' + LineEnding +
+    '/* #424: the On / Off text a TTyToggleSwitch shows beside itself (ShowStateCaption); tysActive (:active) while on.' + LineEnding +
+    '   What this rule leaves out -- the ink, the font -- is the switch''s own, so a switch with .on-titlebar' + LineEnding +
+    '   keeps its title-bar ink without a rule of its own. */' + LineEnding +
+    'TyToggleSwitchState { font-weight: var(--font-weight-normal); }' + LineEnding +
     '' + LineEnding +
     '/* 数字角标 (TTyButton badge): accent 胶囊(accent 跟随 OS)。 */' + LineEnding +
     'TyBadge {' + LineEnding +
@@ -5347,6 +5355,10 @@ begin
     'TyScrollThumb:hover  { background: var(--scroll-handle-hover); }' + LineEnding +
     'TyScrollThumb:active { background: darken(--accent, 8%); }' + LineEnding +
     'TyToggleKnob  { background: #FFFFFF; border-radius: var(--radius-round); }' + LineEnding +
+    '/* #424: the On / Off text a TTyToggleSwitch shows beside itself (ShowStateCaption); tysActive (:active) while on.' + LineEnding +
+    '   What this rule leaves out -- the ink, the font -- is the switch''s own, so a switch with .on-titlebar' + LineEnding +
+    '   keeps its title-bar ink without a rule of its own. */' + LineEnding +
+    'TyToggleSwitchState { font-weight: var(--font-weight-normal); }' + LineEnding +
     '' + LineEnding +
     '/* 数字角标 (TTyButton badge): accent 胶囊。 */' + LineEnding +
     'TyBadge {' + LineEnding +

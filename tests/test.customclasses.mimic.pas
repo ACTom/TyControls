@@ -4151,6 +4151,9 @@ type
     property OnChange;
     property Align;
     property Anchors;
+    property StateCaptions;
+    property ShowStateCaption;
+    property Alignment;
     property DataField;
     property DataSource;
     property ReadOnly;
@@ -11032,6 +11035,10 @@ type
     property OnChange;
     property Align;
     property Anchors;
+    property StateCaptions;
+    property ShowStateCaption;
+    property Alignment;
+    property ReadOnly;
   end;
 
   TGenToolBar = class(TTyCustomToolBar)

@@ -1398,6 +1398,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyRadioButton` | 单选钮的圆圈 | `TTyRadioButton` | `:hover` `:active` `:focus` `:disabled` |
 | `TyToggleSwitch` | 开关的轨道(`Checked=True` 时追加 `:active`) | `TTyToggleSwitch` | `:hover` `:active` `:focus` `:disabled` |
 | `TyToggleKnob` | 开关旋钮(tier-a 着色面) | `TTyToggleSwitch` | 无状态 |
+| `TyToggleSwitchState` | 开关旁边的状态文字（`ShowStateCaption`，#424）；开着时追加 `:active`。这条规则没写的（墨色、字体）取开关自己的，所以带 `.on-titlebar` 的开关不用另写规则；默认主题只给了 `font-weight` | `TTyToggleSwitch` | `:active` `:disabled` |
 | `TyTrackBar` | 滑杆轨道 | `TTyTrackBar` | `:focus` `:disabled` |
 | `TyRangeTrackBar` / `TyMultiTrackBar` / `TyGradientTrackBar` | 多滑块控件本体,父键 `TyTrackBar`(没写自己的规则时与 `TTyTrackBar` 一样) | `TTyRangeTrackBar` / `TTyMultiTrackBar` / `TTyGradientTrackBar` | `:focus` `:disabled` |
 | `TyTrackThumb` | 滑杆滑块(tier-a);`:focus` 的 `outline` 画在滑块**内侧**(`outline-offset` 往里缩),默认主题用 `--on-accent` 画一圈环。多滑块控件会在滑块自己的类后面再加两个变体:`.removing`(拖出轨道、松手就删的滑块;控件把它的 `opacity` 乘到这个滑块的颜色上,默认主题取 `--disabled-opacity`)、`.stop`(`TTyGradientTrackBar` 的色标;用色标自己的颜色填充,默认主题加 1px `--on-surface` 的边)。写了自己 `TyTrackThumb` 规则的主题要连这两个变体一起写(§8.1) | `TTyTrackBar`、`TTyRangeTrackBar`、`TTyMultiTrackBar`、`TTyGradientTrackBar`、`TTyTrackEdit` | `:hover` `:active` `:focus`(控件有焦点时方向键要动的那个滑块) |
