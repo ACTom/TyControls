@@ -295,6 +295,7 @@ TyCaptionButton.close:hover  { background: var(--close); color: var(--close-ink)
 TyCaptionButton.close:active { background: var(--close-active); color: var(--close-ink); }
 
 TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage          { background: alpha(var(--glass), 0); color: var(--ink); font-weight: normal; }
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */
 TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: 0.5; }
 
 /* Buttons: the classic wet-glass gloss — 3-stop vertical gradient (bright sheen -> mid -> deeper

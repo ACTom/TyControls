@@ -544,6 +544,9 @@ begin
     '  font-weight: var(--font-weight-normal);' + LineEnding +
     '}' + LineEnding +
     'TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '/* #426: the ring round the LINK that has the keyboard (a link label, or a link of an HTML label,' + LineEnding +
+    '   with TabStop on) -- drawn round the link''s text, outline-offset from it (negative = out). */' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }' + LineEnding +
     '' + LineEnding +
     'TyEdit {' + LineEnding +
     '  background: var(--input-bg);' + LineEnding +

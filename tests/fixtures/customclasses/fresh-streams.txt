@@ -832,6 +832,7 @@
     Height = 0
     Top = 0
     Width = 0
+    TabOrder = 0
   end
 # TTyListBox
     Left = 0

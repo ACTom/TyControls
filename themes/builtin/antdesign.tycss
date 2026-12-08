@@ -102,6 +102,7 @@ TyCaptionButton:hover  { background: var(--cap-hover); color: var(--ink); }
 TyCaptionButton:active { background: var(--cap-active); color: var(--ink); }
 
 TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage { color: var(--ink); }
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */
 
 /* Default button: white face, #D9D9D9 hairline, 88% ink, 6px radius, a 0 1 0 whisper of shadow. On hover the
    border + text lift to #4096FF (lighten of accent); on press they sink to #0958D9 (darken). Tight padding. */

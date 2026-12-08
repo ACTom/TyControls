@@ -107,6 +107,7 @@ TyCaptionButton:active {
 TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage {
   color: var(--ink);
 }
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */
 
 /* ---- Buttons ------------------------------------------------------------ */
 /* Default = btn-light: light-grey face, dark ink, NORMAL weight, tight padding */

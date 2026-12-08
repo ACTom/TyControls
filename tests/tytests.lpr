@@ -369,7 +369,8 @@ uses
   test.tylabel.ellipsis,
   test.choices.wordwrap,
   test.toggleswitch.state,
-  test.trackbar.tip;
+  test.trackbar.tip,
+  test.linklabel.keys;
 
 type
   TTyTestRunner = class(TTestRunner)

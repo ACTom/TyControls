@@ -67,6 +67,9 @@ begin
     '  font-weight: var(--font-weight-normal);' + LineEnding +
     '}' + LineEnding +
     'TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '/* #426: the ring round the LINK that has the keyboard (a link label, or a link of an HTML label,' + LineEnding +
+    '   with TabStop on) -- drawn round the link''s text, outline-offset from it (negative = out). */' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }' + LineEnding +
     '' + LineEnding +
     'TyEdit {' + LineEnding +
     '  background: var(--input-bg);' + LineEnding +
@@ -759,6 +762,9 @@ begin
     '  font-weight: var(--font-weight-normal);' + LineEnding +
     '}' + LineEnding +
     'TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '/* #426: the ring round the LINK that has the keyboard (a link label, or a link of an HTML label,' + LineEnding +
+    '   with TabStop on) -- drawn round the link''s text, outline-offset from it (negative = out). */' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }' + LineEnding +
     '' + LineEnding +
     'TyEdit {' + LineEnding +
     '  background: var(--input-bg);' + LineEnding +
@@ -1442,6 +1448,7 @@ begin
     'TyCaptionButton.close:active { background: var(--ghost-active); color: var(--ink); }' + LineEnding +
     '' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage           { color: var(--ink); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     '' + LineEnding +
     '/* --- buttons ------------------------------------------------------------- */' + LineEnding +
     '/* Native GNOME default: near-white face with a whisper of top-to-bottom shading, a hairline' + LineEnding +
@@ -1894,6 +1901,7 @@ begin
     'TyCaptionButton.close:active { background: var(--close-active); color: var(--close-ink); }' + LineEnding +
     '' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage          { background: alpha(var(--glass), 0); color: var(--ink); font-weight: normal; }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     'TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: 0.5; }' + LineEnding +
     '' + LineEnding +
     '/* Buttons: the classic wet-glass gloss — 3-stop vertical gradient (bright sheen -> mid -> deeper' + LineEnding +
@@ -2312,6 +2320,7 @@ begin
     'TyCaptionButton:active { background: var(--cap-active); color: var(--ink); }' + LineEnding +
     '' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage { color: var(--ink); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     '' + LineEnding +
     '/* Default button: white face, #D9D9D9 hairline, 88% ink, 6px radius, a 0 1 0 whisper of shadow. On hover the' + LineEnding +
     '   border + text lift to #4096FF (lighten of accent); on press they sink to #0958D9 (darken). Tight padding. */' + LineEnding +
@@ -2629,6 +2638,7 @@ begin
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage {' + LineEnding +
     '  color: var(--ink);' + LineEnding +
     '}' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     '' + LineEnding +
     '/* ---- Buttons ------------------------------------------------------------ */' + LineEnding +
     '/* Default = btn-light: light-grey face, dark ink, NORMAL weight, tight padding */' + LineEnding +
@@ -3117,6 +3127,7 @@ begin
     'TyCaptionButton.close:active { background: #C0392B; color: #FFFFFF; }' + LineEnding +
     '' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage         { color: var(--ink); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     '' + LineEnding +
     '/* Buttons: flat near-white face, #BCC0C4 hairline, 3px corners, tight padding.' + LineEnding +
     '   Hover lights the border Breeze-blue over a faint blue face; press deepens it. */' + LineEnding +
@@ -3427,6 +3438,7 @@ begin
     'TyCaptionButton:active { render-style: inset3d; background: var(--face); color: var(--ink); }' + LineEnding +
     '' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage         { color: var(--ink); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--ink); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     '' + LineEnding +
     '/* Buttons: raised bevel at rest, sunken (pressed) on :active — the classic push-button feel.' + LineEnding +
     '   ''render-style: bevel3d'' alone gives the outset bevel, square corners and edge colours' + LineEnding +
@@ -3739,6 +3751,7 @@ begin
     'TyCaptionButton.close:active { background: darken(var(--danger), 10%); color: #FFFFFF; }' + LineEnding +
     '' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage          { color: var(--ink); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     'TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled); }' + LineEnding +
     '' + LineEnding +
     '/* ── Buttons ─────────────────────────────────────────────────────────────' + LineEnding +
@@ -4147,6 +4160,7 @@ begin
     'TyCaptionButton:active { background: alpha(var(--overlay), 0.14); }' + LineEnding +
     '' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage         { color: var(--ink); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     '' + LineEnding +
     '/* Default button: white→grey vertical gloss, hairline, 6px corners, soft shadow, tight padding. */' + LineEnding +
     'TyButton, TySpeedButton, TyGlyphContainerButton, TyRibbonAppMenu, TyButtonGroup, TyUpDown                { background: linear-gradient(90deg, var(--btn-face-top), var(--btn-face-bot)); color: var(--btn-ink); border: 1px solid var(--border); border-radius: 6; padding: 4px 10px; font-weight: normal; shadow: 0 1 1 var(--btn-shadow); }' + LineEnding +
@@ -4395,6 +4409,7 @@ begin
     'TyCaptionButton:active { background: alpha(var(--primary), 0.16); color: var(--ink); }' + LineEnding +
     '' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage         { color: var(--ink); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     '' + LineEnding +
     '/* Default button = M3 "filled tonal": secondary-container fill, tonal ink, full-pill' + LineEnding +
     '   20px corners, compact padding, normal weight, faint level-1 elevation. */' + LineEnding +
@@ -4660,6 +4675,7 @@ begin
     '' + LineEnding +
     '/* Labels: theme ink on the canvas. */' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage { color: var(--ink); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     '' + LineEnding +
     '/* Default button: white face, thin field-strength border, tight command-bar padding.' + LineEnding +
     '   Hover recedes to the neutral window tone; pressed reads a touch deeper. Flat, quiet. */' + LineEnding +
@@ -5036,6 +5052,9 @@ begin
     '  font-weight: var(--font-weight-normal);' + LineEnding +
     '}' + LineEnding +
     'TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '/* #426: the ring round the LINK that has the keyboard (a link label, or a link of an HTML label,' + LineEnding +
+    '   with TabStop on) -- drawn round the link''s text, outline-offset from it (negative = out). */' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }' + LineEnding +
     '' + LineEnding +
     'TyEdit {' + LineEnding +
     '  background: var(--input-bg);' + LineEnding +
@@ -5675,6 +5694,7 @@ begin
     '/* Window & text */' + LineEnding +
     'TyForm   { background: var(--surface); }' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage  { color: var(--ink); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     '' + LineEnding +
     '/* Title bar — light headerbar matching the window, flat and square. */' + LineEnding +
     'TyTitleBar, TyRibbonQuickAccess      { background: var(--headerbar); color: var(--title-ink); border-radius: 0; }' + LineEnding +
@@ -5960,6 +5980,7 @@ begin
     '' + LineEnding +
     '/* Labels: primary ink on the surface. */' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage { color: var(--ink); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     '' + LineEnding +
     '/* Default button: #E1E1E1 face, #ADADAD hairline border, black text, square.' + LineEnding +
     '   :hover — pale accent wash (#E5F1FB) with an accent border; :active — deeper wash. */' + LineEnding +
@@ -6275,6 +6296,7 @@ begin
     'TyCaptionButton.close:active { background: #B0271A; color: #FFFFFF; }' + LineEnding +
     '' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage          { color: var(--ink); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     'TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { color: var(--ink-dim); }' + LineEnding +
     '' + LineEnding +
     '/* Default button: soft-rounded card, near-invisible hairline, faint 2px shadow, TIGHT' + LineEnding +
@@ -6589,6 +6611,7 @@ begin
     'TyCaptionButton.close:active { background: linear-gradient(90deg, #B23018 0%, #8C2310 100%); }' + LineEnding +
     '' + LineEnding +
     'TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage          { color: var(--on-surface); }' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */' + LineEnding +
     'TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: 0.5; }' + LineEnding +
     '' + LineEnding +
     '/* Default button: silver-white rounded gradient, soft blue-grey edge; orange Luna glow on hover,' + LineEnding +

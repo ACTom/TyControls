@@ -46,6 +46,9 @@ TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyChar
   font-weight: var(--font-weight-normal);
 }
 TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }
+/* #426: the ring round the LINK that has the keyboard (a link label, or a link of an HTML label,
+   with TabStop on) -- drawn round the link's text, outline-offset from it (negative = out). */
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }
 
 TyEdit {
   background: var(--input-bg);

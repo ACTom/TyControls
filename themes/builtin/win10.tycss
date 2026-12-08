@@ -131,6 +131,7 @@ TyCaptionButton.close:active { background: #F1707A; color: #FFFFFF; }
 
 /* Labels: primary ink on the surface. */
 TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage { color: var(--ink); }
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */
 
 /* Default button: #E1E1E1 face, #ADADAD hairline border, black text, square.
    :hover — pale accent wash (#E5F1FB) with an accent border; :active — deeper wash. */

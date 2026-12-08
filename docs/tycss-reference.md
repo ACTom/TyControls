@@ -1353,8 +1353,8 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | typeKey | 画什么 | 谁解析 |
 |---|---|---|
 | `TyLabel` | 静态标题文字 | `TTyLabel`、`TTyLabeledEdit.EditLabel` |
-| `TyHtmlLabel` | 富文本块(逐 run 绘制、下划线/删除线带) | `TTyHtmlLabel` |
-| `TyLinkLabel` | 超链接标签的**盒子**(字体/内容,不含链接墨色) | `TTyLinkLabel` |
+| `TyHtmlLabel` | 富文本块(逐 run 绘制、下划线/删除线带);`:focus` 的 `outline` 画在键盘所在的链接外面(#426) | `TTyHtmlLabel` |
+| `TyLinkLabel` | 超链接标签的**盒子**(字体/内容,不含链接墨色);`:focus` 的 `outline` 画在链接文字外面(#426) | `TTyLinkLabel` |
 | `TyShadowLabel` | 带投影的文字 | `TTyShadowLabel` |
 | `TyGlowLabel` | 带光晕的文字 | `TTyGlowLabel` |
 | `TyDivider` | 分隔线及其嵌入标题 | `TTyDivider` |

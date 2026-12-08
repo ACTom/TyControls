@@ -6723,6 +6723,14 @@ type
     property OnContextPopup;
     property OnResize;
     property OnChangeBounds;
+    property TabStop;
+    property TabOrder;
+    property OnEnter;
+    property OnExit;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
     property AutoSize;
     property DragMode;
     property DragKind;

@@ -101,6 +101,7 @@ TyCaptionButton.close:hover  { background: #DA4453; color: #FFFFFF; }
 TyCaptionButton.close:active { background: #C0392B; color: #FFFFFF; }
 
 TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage         { color: var(--ink); }
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */
 
 /* Buttons: flat near-white face, #BCC0C4 hairline, 3px corners, tight padding.
    Hover lights the border Breeze-blue over a faint blue face; press deepens it. */

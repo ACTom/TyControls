@@ -2,7 +2,7 @@
 
 ## 1. 概述
 
-TTyLinkLabel 是**主题化超链接标签**,继承自 `TTyGraphicControl`(非窗口化,不可获得键盘焦点)。文字以主题**强调色(accent)**绘制并带一条 1px 下划线(横跨实测文字宽度,类似"关于"对话框中的主页链接)。鼠标悬停时强调色略微提亮;点击时若 `AutoOpen = True` 且 `URL` 非空,则通过 `OpenURL` 打开链接。适用于"访问主页 / 查看文档 / 打开链接"等可点击文字。
+TTyLinkLabel 是**主题化超链接标签**,继承自 `TTyCustomControl`(窗口化控件，可以获得键盘焦点;#426 之前是 `TTyGraphicControl`,键盘够不着)。文字以主题**强调色(accent)**绘制并带一条 1px 下划线(横跨实测文字宽度,类似"关于"对话框中的主页链接)。鼠标悬停时强调色略微提亮;点击时若 `AutoOpen = True` 且 `URL` 非空,则通过 `OpenURL` 打开链接。适用于"访问主页 / 查看文档 / 打开链接"等可点击文字。
 
 ---
 
@@ -36,6 +36,8 @@ uses tyControls.LinkLabel;
 | `Caption` | `string` | `''` | 链接文字;以 accent 色绘制并加下划线。 |
 | `URL` | `string` | `''` | 点击时打开的目标地址。 |
 | `AutoOpen` | `Boolean` | `True` | 为 `True` 且 `URL` 非空时,`Click` 中调用 `OpenURL(URL)` 打开链接;为 `False` 时仅触发 `OnClick`,不自动打开。 |
+| `TabStop` | `Boolean` | `False` | (#426)为 `True` 时 Tab 键能走到这个链接：获得焦点后 Enter 立即打开、空格在松开时打开——和鼠标点击完全一样(先 `OnClick`,再按 `AutoOpen` 打开 `URL`);链接文字外面画一圈焦点框(`TyLinkLabel:focus` 的 `outline`)。默认关，和 VCL 的 `TLinkLabel` 一样，已有窗体的 Tab 顺序不变。 |
+| `TabOrder` | `TTabOrder` | — | (#426)Tab 顺序。 |
 | `Alignment` | `TAlignment` | `taLeftJustify` | 文字**水平**对齐;下划线随对齐方式定位。 |
 | `Layout` | `TTextLayout` | `tlCenter` | 文字**垂直**对齐;下划线跟着文字走，始终在文字下方。 |
 | `Enabled` | `Boolean` | `True` | 为 `False` 时触发 `:disabled` 主题状态(降低不透明度)。 |
@@ -58,9 +60,9 @@ uses tyControls.LinkLabel;
 
 | 事件 | 类型 | 触发时机 |
 |------|------|----------|
-| `OnClick` | `TNotifyEvent` | 鼠标点击时(`TGraphicControl` 内置支持);先触发 `OnClick`,随后若 `AutoOpen` 且 `URL` 非空再打开链接。 |
+| `OnClick` | `TNotifyEvent` | 鼠标点击、或获得焦点时按 Enter / 空格(#426);先触发 `OnClick`,随后若 `AutoOpen` 且 `URL` 非空再打开链接。 |
 
-> **基线事件集:** 继承自 `TTyGraphicControl`(非窗口化),仅暴露 **Tier A** 基线事件(鼠标 / 通用),**无** Tier B 键盘 / 焦点事件。
+> **基线事件集:** #426 起是窗口化控件，除鼠标 / 通用事件外还发布键盘 / 焦点事件(`OnEnter`、`OnExit`、`OnKeyDown`、`OnKeyUp`、`OnKeyPress`、`OnUTF8KeyPress`)。
 
 ---
 
@@ -74,7 +76,7 @@ uses tyControls.LinkLabel;
 | `:active` | 鼠标左键按下 |
 | `:disabled` | `Enabled = False` |
 
-> `:focus` **不支持**(`TTyGraphicControl` 无窗口句柄,不可聚焦)。
+| `:focus` | 获得键盘焦点(#426,需 `TabStop = True`)。规则里的 `outline` 画在**链接文字**外面而不是整个控件外面,`outline-offset` 为负表示往外扩;默认主题是 `outline: 1px var(--focus-ring); outline-offset: -2px`。 |
 
 ### 解析的主题键
 
@@ -122,7 +124,7 @@ Link.OnClick := @DoCustomNavigate;
 
 ## 7. 注意事项
 
-- **无键盘焦点:** 基类是 `TGraphicControl`,没有 HWND,`:focus` 伪类永不生效。
+- **键盘焦点(#426):** 基类改成了 `TTyCustomControl`,有窗口句柄;`TabStop` 默认关。窗口化控件在同一父控件里总是叠在图形控件上面，并多占一个窗口句柄。一个标题里有多个链接时改用 `TTyHtmlLabel`,它的每个链接都能用 Tab / 方向键走到。
 - **下划线绘制:** `TTyPainter.DrawText` 不带下划线参数,故先绘制文字,再用 `P.FillBackground` 在实测文字宽度下方补一条 1px accent 线(宽度夹紧到内容宽度,不会溢出)。
 - **颜色主题化:** 链接色不硬编码,始终从 `TyLinkLabelLink` 的 `color` 解析(悬停态再经 `TyLighten` 提亮),更换主题即换色;要单独改链接色只改这一条规则,不会波及别的控件。
 - **单元名:** 单元名是 `tyControls.LinkLabel`。

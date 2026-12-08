@@ -1407,8 +1407,8 @@ The following seven keys share one rule block (transparent background + `--on-su
 | typeKey | What it paints | Resolved by |
 |---|---|---|
 | `TyLabel` | Static caption text | `TTyLabel`, `TTyLabeledEdit.EditLabel` |
-| `TyHtmlLabel` | Rich text block (drawn run by run, underline/strikethrough bands) | `TTyHtmlLabel` |
-| `TyLinkLabel` | The link label's **box** (font/content, not the link ink) | `TTyLinkLabel` |
+| `TyHtmlLabel` | Rich text block (drawn run by run, underline/strikethrough bands); the `:focus` `outline` is drawn round the link that has the keyboard (#426) | `TTyHtmlLabel` |
+| `TyLinkLabel` | The link label's **box** (font/content, not the link ink); the `:focus` `outline` is drawn round the link's text (#426) | `TTyLinkLabel` |
 | `TyShadowLabel` | Text with a drop shadow | `TTyShadowLabel` |
 | `TyGlowLabel` | Text with a glow | `TTyGlowLabel` |
 | `TyDivider` | Divider line and its embedded caption | `TTyDivider` |

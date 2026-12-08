@@ -96,6 +96,7 @@ TyCaptionButton.close:hover  { background: var(--ghost-hover);  color: var(--ink
 TyCaptionButton.close:active { background: var(--ghost-active); color: var(--ink); }
 
 TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage           { color: var(--ink); }
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */
 
 /* --- buttons ------------------------------------------------------------- */
 /* Native GNOME default: near-white face with a whisper of top-to-bottom shading, a hairline
