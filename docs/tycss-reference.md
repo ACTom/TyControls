@@ -256,7 +256,9 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 `TTyTrackBar` 的三个滑块令牌(§3.10);`TTyScrollBox`(含 `TTyScrollPanel`)的 `--scrollbox-bars`(§3.11);
 `TTyToolButton`、`TTySpeedButton`、`TTyColorToolButton` 的 `--colorbar-height`、`--colorbar-gap`;
 工具按钮(含 `TTyColorToolButton`)的 `--toolbar-drop-arrow-width`;
-`TTyColorPalette` 的五个 `--colorpalette-*` 令牌;表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7)。
+`TTyColorPalette` 的五个 `--colorpalette-*` 令牌;表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7);
+`TTyHeaderControl` 的 `--headercontrol-icon-size`、`--headercontrol-icon-gap`,以及它读来画分节复选框的
+`--checkbox-size`、`--checkbox-gap`。
 其他控件暂时只认主题里的值。另外,每个控件都认 §3.6 的 `--over-parent-chrome`。
 3.0.4 以前的版本会忽略控件 `StyleOverride` 里的 `--` 声明,用新版本保存的窗体在旧版本里照样能打开。
 
@@ -1481,7 +1483,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyTreeHeader` | 树的列头**带**(画在自己框内,不描边) | `TTyTreeView` | — |
 | `TyListViewHeader` | 列表视图的列头带 | `TTyListView` | — |
 | `TyListViewGroupHeader` | 列表视图的**分组**带(从前与列头带同键,无法分开配) | `TTyListView` | — |
-| `TyHeaderControl` | 独立表头条:它**就是**外框,故 `border-radius`/`shadow` 在这里有意义(与上面三个共块) | `TTyHeaderControl` | — |
+| `TyHeaderControl` | 独立表头条:它**就是**外框,故 `border-radius`/`shadow` 在这里有意义(与上面三个共块)。分节复选框不另立键,用 `TyCheckBox`(勾上是 `:active`),和 `TTyCheckListBox` 一样;拖动排序的标记取 `--accent`,没有时取这里的 `border-color` | `TTyHeaderControl` | — |
 | `TyTreeHeaderSection` | 一个列头单元格 | `TTyTreeView`;`TTyHeaderControl` **仍共用**(其专属 section 键是推迟项) | `:hover` `:selected` |
 | `TyListViewHeaderSection` | 列表视图的列头单元格(与上共块) | `TTyListView` | `:hover` `:selected` |
 | `TyTreeCheckBox` | 树节点勾选框 | `TTyTreeView` | `:active` `:selected` `:disabled` |
@@ -1863,6 +1865,9 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
       `TTyColorToolButton`)的箭头区宽度,从按钮边缘量起,右内边距算在里面(默认 14)。工具条的
       `DropDownWidth` 大于 0 时以它为准。也可以只给一个按钮设,见 §3.4。菜单按钮、下拉按钮和下拉框的箭头
       仍是 `--drop-arrow-width`。
+    - `--headercontrol-icon-size` / `--headercontrol-icon-gap` — 表头控件(`TTyHeaderControl`)分节图标的
+      边长、图标与标题的间距(默认 16 / 4)。控件的 `ImagesWidth` 大于 0 时以它为准。也可以只给一条表头设,
+      见 §3.4。分节复选框的大小和它后面的间距用上面的 `--checkbox-size` / `--checkbox-gap`。
     - `--popover-move-distance` / `--popover-show-duration` / `--popover-hide-duration` — 浮层移入
       走的距离(默认 8)、显示动画和淡出的毫秒数(默认 150 / 100,**不带单位**)。也可以只给一个
       浮层设,见 §3.4。
