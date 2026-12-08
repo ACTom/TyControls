@@ -116,6 +116,7 @@ type
     FApplied: Boolean;
     FSeeding: Integer;
     FPrinterLocked: Boolean;
+    FPaperLocked: Boolean;
     FPrinterHead: TTyDivider;
     FNameLabel, FStatusLabel, FStatusValue, FTypeLabel, FTypeValue: TTyLabel;
     FPrinterCombo: TTyComboBox;
@@ -314,6 +315,9 @@ type
     procedure SetMarginValue(ASide: TTyPageSide; AValue: Double);
     function MarginEdit(ASide: TTyPageSide): TTyFloatSpinEdit;
     function MinMargin(ASide: TTyPageSide): Double;
+    { How wide a margin box has to be to show any margin whole -- three digits and a decimal in
+      millimetres, two and two in inches -- whichever digit its font draws widest. }
+    function MarginFieldWidth: Integer;
     { The page in display units, turned to the chosen orientation. }
     function PageWidth: Double;
     function PageHeight: Double;
@@ -540,6 +544,7 @@ const
 
 type
   TComboAccess = class(TTyComboBox);
+  TFloatAccess = class(TTyFloatSpinEdit);
 
 { ---------------------------------------------------------------------------- helpers }
 
@@ -831,25 +836,32 @@ begin
     f := Default(TTyFill);
     f.Kind := tfkSolid;
     ink := StyleColor('--paper-ink', TyRGB(0, 0, 0));
-    ink := TyRGBA(TyRedOf(ink), TyGreenOf(ink), TyBlueOf(ink), 70);
+    ink := TyRGBA(TyRedOf(ink), TyGreenOf(ink), TyBlueOf(ink), 56);
     guide := StyleColor('--accent', TyRGB(59, 130, 246));
-    guide := TyRGBA(TyRedOf(guide), TyGreenOf(guide), TyBlueOf(guide), 180);
+    guide := TyRGBA(TyRedOf(guide), TyGreenOf(guide), TyBlueOf(guide), 200);
     { Lines of text: a few pixels apart whatever the sheet's size, every fifth one short, the
-      end of a paragraph. }
+      end of a paragraph; a pixel in from the margins, which are drawn over them. }
     thick := Max(1, P.Scale(2));
-    pitch := Max(thick + 2, P.Scale(5));
+    pitch := Max(thick + 3, P.Scale(6));
     y := AMarginRect.Top + pitch div 2;
     n := 0;
-    while y + thick <= AMarginRect.Bottom do
+    while y + thick < AMarginRect.Bottom - 1 do
     begin
       Inc(n);
-      lineEnd := AMarginRect.Right;
+      lineEnd := AMarginRect.Right - 2;
       if n mod 5 = 0 then lineEnd := AMarginRect.Left + (AMarginRect.Right - AMarginRect.Left) * 3 div 5;
-      Line(AMarginRect.Left, y, lineEnd, ink);
+      Line(AMarginRect.Left + 2, y, lineEnd, ink);
       Inc(y, pitch);
     end;
-    { The margins: a hairline round the printed area. }
-    P.StrokeBorder(AMarginRect, 0, 1, guide);
+    { The margins: whole-pixel lines round the printed area, so they stay sharp at 100 %. }
+    thick := Max(1, P.Scale(1));
+    Line(AMarginRect.Left, AMarginRect.Top, AMarginRect.Right, guide);
+    Line(AMarginRect.Left, AMarginRect.Bottom - thick, AMarginRect.Right, guide);
+    f.Color := guide;
+    P.FillBackground(Rect(AMarginRect.Left, AMarginRect.Top + thick, AMarginRect.Left + thick,
+      AMarginRect.Bottom - thick), f, 0);
+    P.FillBackground(Rect(AMarginRect.Right - thick, AMarginRect.Top + thick, AMarginRect.Right,
+      AMarginRect.Bottom - thick), f, 0);
     P.EndPaint;
   finally
     P.Free;
@@ -1217,8 +1229,8 @@ begin
     end;
     FPaperCombo.ItemIndex := FPaperCombo.Items.IndexOf(FSetup.PaperName);
     FBinCombo.ItemIndex := FBinCombo.Items.IndexOf(FSetup.BinName);
-    FPaperCombo.Enabled := FPaperCombo.Items.Count > 0;
-    FBinCombo.Enabled := FBinCombo.Items.Count > 0;
+    FPaperCombo.Enabled := (FPaperCombo.Items.Count > 0) and not FPaperLocked;
+    FBinCombo.Enabled := (FBinCombo.Items.Count > 0) and not FPaperLocked;
   finally
     EndSeed;
   end;
@@ -1669,7 +1681,9 @@ begin
   if FToFileCheck.Visible and FToFileCheck.Checked and (Trim(FFileEdit.FileName) = '') then
   begin
     Result := False;
-    if FFileEdit.CanFocus then FFileEdit.SetFocus;
+    { A shown form moves the focus to the box; a hidden one only notes it. }
+    if Visible and FFileEdit.CanFocus then FFileEdit.SetFocus
+    else if not Visible then ActiveControl := FFileEdit;
   end;
 end;
 
@@ -1897,8 +1911,8 @@ begin
       FMarginEdits[s].Enabled := not (psoDisableMargins in AOptions);
       FMarginLabels[s].Enabled := FMarginEdits[s].Enabled;
     end;
-    FPaperCombo.Enabled := FPaperCombo.Enabled and not (psoDisablePaper in AOptions);
-    FBinCombo.Enabled := FBinCombo.Enabled and not (psoDisablePaper in AOptions);
+    { FillPapers greys the two boxes again whenever the printer changes. }
+    FPaperLocked := psoDisablePaper in AOptions;
     FSizeLabel.Enabled := not (psoDisablePaper in AOptions);
     FSourceLabel.Enabled := FSizeLabel.Enabled;
     FPortrait.Enabled := not (psoDisableOrientation in AOptions);
@@ -2000,7 +2014,7 @@ begin
   Inc(y, Px(cSectionGap) - Px(cGap));
   y := PlaceHead(FMarginsHead, x0, y, colW);
   lw2 := LabelColumn([FMarginLabels[tpsRight], FMarginLabels[tpsBottom]], 48);
-  mw := Max(Px(cMarginW), WidthToShow(FMarginEdits[tpsLeft], cMarginW));
+  mw := Max(Px(cMarginW), MarginFieldWidth);
   PlaceRow(FMarginLabels[tpsLeft], FMarginEdits[tpsLeft], x, y, lw, mw);
   y := PlaceRow(FMarginLabels[tpsRight], FMarginEdits[tpsRight],
     FMarginEdits[tpsLeft].Left + FMarginEdits[tpsLeft].Width + Px(cColGap) div 2, y, lw2, mw);
@@ -2115,6 +2129,32 @@ end;
 function TTyPageSetupForm.MinMargin(ASide: TTyPageSide): Double;
 begin
   Result := FMinMargins[ASide];
+end;
+
+function TTyPageSetupForm.MarginFieldWidth: Integer;
+var
+  e: TFloatAccess;
+  S: TTyStyleSet;
+  ppi, w: Integer;
+  d: Char;
+  t: string;
+begin
+  e := TFloatAccess(FMarginEdits[tpsLeft]);
+  ppi := e.Font.PixelsPerInch;
+  if ppi <= 0 then ppi := 96;
+  S := e.CurrentStyle;
+  Result := 0;
+  for d := '0' to '9' do
+  begin
+    if FUnits = pmInches then t := StringOfChar(d, 2) + DefaultFormatSettings.DecimalSeparator + StringOfChar(d, 2)
+    else t := StringOfChar(d, 3) + DefaultFormatSettings.DecimalSeparator + d;
+    { The edit's view turned round, as TTySpinEdit.FieldWidthFor: the left padding, the text and
+      the right inset, which holds the spin buttons. }
+    w := MulDiv(S.Padding.Left, ppi, 96)
+      + TyMeasureRenderedTextWidth(t, S.FontName, e.ResolveFontSize(S), S.FontWeight, ppi)
+      + e.TextRightInset(ppi) + 1;
+    if w > Result then Result := w;
+  end;
 end;
 
 function TTyPageSetupForm.PageWidth: Double;

@@ -63,7 +63,7 @@ msgstr "没有安装打印机。"
 
 #: tycontrols.print.strconsts.rsprnnumcopies
 msgid "Number of copies:"
-msgstr "份数："
+msgstr "打印份数："
 
 #: tycontrols.print.strconsts.rsprnorientationsection
 msgid "Orientation"
