@@ -204,6 +204,8 @@ dlg.Free;
 
 按钮在对话框中按照固定顺序从右至左排列（Yes > YesToAll > No > NoToAll > All > OK > Retry > Ignore > Abort > Cancel > Close > Help）；传入空集合时自动退化为 `[mbOK]`。
 
+默认按钮（按回车就是按它，对话框打开时焦点也在它上面）是最右边的那个，也就是上面顺序里排第一的。要换一个，用带 `ADefaultButton` 参数的重载，或 `TTyMessage.DefaultButton`（4.0，同 LCL / VCL `MessageDlg` 的 `DefaultButton`）。指定的按钮不在集合里就不管它，仍是最右边那个。按钮的位置不变，只是默认和焦点换了。
+
 ### 4.3 API
 
 ```pascal
@@ -218,7 +220,16 @@ function TyMessageDlg(
   AHelpCtx:     Longint = 0
 ): TModalResult;
 
-// 同上，但指定弹出位置（左上角坐标）
+// 同上，ADefaultButton 指定默认按钮（4.0）
+function TyMessageDlg(
+  const AMsg:     string;
+  ADlgType:       TMsgDlgType;
+  AButtons:       TMsgDlgButtons;
+  AHelpCtx:       Longint;
+  ADefaultButton: TMsgDlgBtn
+): TModalResult;
+
+// 同上，但指定弹出位置（左上角坐标）；也有带 ADefaultButton 的重载
 function TyMessageDlgPos(
   const AMsg:   string;
   ADlgType:     TMsgDlgType;
@@ -227,6 +238,8 @@ function TyMessageDlgPos(
   X, Y:         Integer
 ): TModalResult;
 ```
+
+`TyBuildMessageDialog` 也有带 `ADefaultButton` 的重载，只建不显示。
 
 ### 4.4 代码示例
 
@@ -248,6 +261,10 @@ TyMessageDlg('磁盘空间不足。', mtWarning, [mbOK], 1001);
 
 // 指定位置
 TyMessageDlgPos('操作已完成。', mtInformation, [mbOK], 0, 200, 150);
+
+// 危险操作：默认按钮放在「否」上，误按回车不会删
+if TyMessageDlg('确定要删除整个文件夹吗？', mtWarning, [mbYes, mbNo], 0, mbNo) = mrYes then
+  DeleteFolder;
 ```
 
 ---
@@ -264,14 +281,16 @@ TyMessageDlgPos('操作已完成。', mtInformation, [mbOK], 0, 200, 150);
 | `Msg` | `TCaption` | `''` | 消息正文 |
 | `DlgType` | `TMsgDlgType` | `mtInformation` | 对话框语义类型（影响标题和图标） |
 | `Buttons` | `TMsgDlgButtons` | `[mbOK]` | 按钮集合 |
+| `DefaultButton` | `TMsgDlgBtn` | 随 `Buttons` | 默认按钮，对话框打开时焦点也在它上面（4.0）。没设过时，读出来的是对话框自己会选的那个（最右边的按钮），跟着 `Buttons` 变，也不写进窗体文件；设过以后才写。设的按钮不在 `Buttons` 里就不管它。 |
 
 ### 5.2 方法
 
 ```pascal
 function Execute: TModalResult;
+function BuildForm: TTyDialog;
 ```
 
-构建并模态显示对话框，返回 `TModalResult`。对话框显示后自动释放。`Buttons` 为空时退化为 `[mbOK]`。
+`Execute` 构建并模态显示对话框，返回 `TModalResult`。对话框显示后自动释放。`Buttons` 为空时退化为 `[mbOK]`。`BuildForm` 只建不显示（4.0），调用方负责释放。
 
 ### 5.3 使用示例
 
