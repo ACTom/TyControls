@@ -196,6 +196,7 @@ uses
   test.combobox,
   test.combobox.simple,
   test.combobox.editfield,
+  test.combobox.autocomplete,
   test.dialogs.focus,
   test.shell.places,
   test.filedialog.places,

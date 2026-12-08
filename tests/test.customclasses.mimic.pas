@@ -2202,6 +2202,9 @@ type
     property ItemWidth;
     property TextHint;
     property ReadOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -2277,6 +2280,9 @@ type
     property ItemWidth;
     property TextHint;
     property ReadOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -7053,6 +7059,9 @@ type
     property ItemWidth;
     property TextHint;
     property ReadOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;

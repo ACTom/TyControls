@@ -28,7 +28,7 @@ uses tyControls.MRUComboBox;
 | `MaxItems: Integer` | 记住的最大条目数(默认 10,最小 1)。调小时会立即裁掉尾部多余条目。 |
 | `AddToHistory(const S: string)` | 把 `S`(去首尾空白;空串忽略)插入历史顶部。若已存在(大小写不敏感)则上移而非重复;随后按 `MaxItems` 裁尾,并选中新条目(`ItemIndex := 0`)。这是本控件的固有 API 名;冒泡 / 去重 / 裁尾本身**转调基类的 `AddHistoryItem`**(见 [TTyCustomComboBox](combobox.md)),参数固定为"大小写不敏感、不带对象、上限 = `MaxItems`"。 |
 
-另继承 `TTyCustomComboBox` 的 `Items` / `ItemIndex` / `Text` / `OnChange` / `OnSelect` 等。
+另继承 `TTyCustomComboBox` 的 `Items` / `ItemIndex` / `Text` / `OnChange` / `OnSelect` 等，以及 `AutoFilter`(边输边过滤，默认开)和 `AutoComplete` / `AutoCompleteText`(行内补全，默认关)，行为见 [TTyComboBox](combobox.md)。
 
 ---
 
@@ -37,6 +37,7 @@ uses tyControls.MRUComboBox;
 - **从下拉挑选一个值** → 触发基类 `DoSelect`,该值自动 `AddToHistory` 冒泡到顶部。
 - **在编辑框输入新值后失焦(Tab / 点击别处)** → 该值自动记录到历史顶部(经基类 `DoEditorCommit` 钩子;这是新输入值进入历史的路径,因为 `DoSelect` 只在下拉挑选时触发)。
 - **重复挑选 / 输入一个已有值** → 上移到顶部,不产生副本,总条目数不变。
+- **开启 `AutoComplete` 时边输入边补全** → 补全只是建议:触发 `OnSelect`,但那一项**不**上移(上移会改写字段，把补全部分的选中冲掉)。离开字段时字段里最终的文字照常记入历史。
 - **手动记录** → 代码里显式调用 `AddToHistory`(例如把一次成功的搜索词存进历史)。
 
 ---

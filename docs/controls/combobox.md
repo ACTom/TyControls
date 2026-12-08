@@ -31,6 +31,9 @@
 | `ItemWidth` | `Integer` | `0` | **（API parity 新增）** 下拉列表的**最小**宽度（逻辑像素）。`0` = 与字段同宽；正值让列表比字段更宽（长路径列表）。永远不会窄于字段。 |
 | `TextHint` | `TCaption` | `''` | **（API parity 新增）** 字段为空时显示的灰色占位文字。`csDropDown` 下转发给内嵌 `TTyEdit`；`csDropDownList` 下由字段自己绘制（用 `TyTextHint` 主题令牌取色，不硬编码）。 |
 | `ReadOnly` | `Boolean` | `False` | **（API parity 新增）** 转发给内嵌编辑器：可编辑外观但拒绝键入，下拉照常工作。`csDropDownList` 下本就无可编辑文本，无影响。 |
+| `AutoFilter` | `Boolean` | `True` | **（#438）** 有输入框的样式下，边输边过滤：每输入一次，下拉列表只列出以已输入文字开头的项，一项都不匹配就收起。这是可编辑组合框一直以来的行为，默认不变。设为 `False` 后输入只改文字，不弹任何列表；列表照常可以用箭头、`F4`、`Alt+↓` 打开，打开的是完整列表。 |
+| `AutoComplete` | `Boolean` | `False` | **（#438）** 行内自动补全，即 LCL 的同名属性：输入一个字符后，用第一个以已输入文字开头的项把文字补全，补上的部分处于选中状态。接着输入会直接盖掉它，`Backspace` / `Delete` 会把它删掉（删完不会马上又补回来，等下一个字符才再补），按 `End` 或点一下就保留下来。补全的那一项成为 `ItemIndex`，选中项因此变了就触发 `OnSelect`。粘贴不补全；输入法还在组字时不补全。`AutoComplete` 只是 `AutoCompleteText` 里的 `cbactEnabled`，窗体文件里只写 `AutoCompleteText`，两者不会对不上。 |
+| `AutoCompleteText` | `TComboBoxAutoCompleteText` | `[cbactEndOfLineComplete, cbactSearchAscending]` | **（#438）** LCL 的补全选项集合（类型就是 `StdCtrls` 里的那个，LCL 窗体文件原样读得进来）。`cbactEnabled`：开启补全；`cbactEndOfLineComplete`：只在光标位于文字末尾时补全；`cbactRetainPrefixCase`：和前一项同时开启时，已输入的部分保留原来的大小写，不换成列表项的；`cbactSearchCaseSensitive`：匹配区分大小写，`ap` 不会补成 `Apple`；`cbactSearchAscending`：从列表顶部往下找第一个匹配项，否则从底部往上找。没有 `cbactEndOfLineComplete` 时，在文字中间输入也会补全，整段文字换成那一项（LCL 也是这样）。 |
 | `OnGetItems` | `TNotifyEvent` | `nil` | **（API parity 新增）** 见下方事件表。 |
 | `OnDrawItem` | `TTyDrawItemEvent` | `nil` | **（API parity 新增）** 由应用绘制一行下拉项——`csOwnerDrawFixed` 下还包括关闭态字段。只在 `Style` 为自绘值时触发；不挂就照旧走主题默认绘制。见 [§8.2](#82-自绘csownerdrawfixed--csownerdraweditablefixed--ondrawitem)。 |
 | `OnChange` | `TNotifyEvent` | `nil` | 选中项变化时触发（仅当 `ItemIndex` 或 `Text` 实际改变时）。 |
@@ -161,7 +164,17 @@ DroppedDown = False → DropDown
 | `Enter` / `Tab` / `F4` / `Alt+↓` / `Alt+↑` | 选中高亮行并关闭列表（`Tab` 之后焦点照常移走） |
 | `Esc` | 关闭列表，什么都不选 |
 
-可编辑样式的联想列表也一样：在输入框里按上下键移动联想列表的高亮，`Enter` 选中。
+可编辑样式的联想列表也一样：在输入框里按上下键移动联想列表的高亮，`Enter` 选中。`AutoComplete` 和 `AutoFilter` 同时开启时，联想列表按**已输入的文字**过滤（不是按补全后的整项，否则列表里只剩字段里那一项），并且补全所取的那一行是高亮行，`Enter` / `Tab` 选中的就是字段里显示的这一项。
+
+#### 行内补全与输入法（#438）
+
+补全只响应"输入了一个字符"造成的文字变化。`Backspace`、`Delete`、剪切、撤销、粘贴、代码写 `Text` / `SelText` 都不触发补全。补全写入字段时走的是 `SelText`，所以 `MaxLength` 和 `CharCase` 照样生效，`Ctrl+Z` 一次就撤销补全、回到刚输入的文字，`Modified` 也保持为真。`MaxLength` 把补全截短、字段里的文字已不是那一项时，`ItemIndex` 为 `-1`。
+
+输入法还在组字时不补全。各平台的情况：
+
+- **Windows**：组字串不在字段里，显示在输入法自己的窗口中；上屏的字按普通字符逐个送进来，因此**上屏后会补全**，和 VCL 一样。韩文输入法会在组下一个字的同时把上一个字送进来，这时还有组字串未完成，不补全（向输入法上下文查询组字串是否为空）。
+- **macOS**：组字串直接显示在字段里，但组字期间字段不发出变化通知，上屏的整段文字不是逐字输入的，**不补全**。
+- **Qt / GTK**：上屏的文字整段一次送进来，不经过逐字输入，**不补全**；联想列表照常按上屏后的文字过滤。
 
 #### 类型超前（Type-ahead，`UTF8KeyPress` override）
 
@@ -446,6 +459,6 @@ Combo.Style := csOwnerDrawFixed;
 | LCL 成员 | 现状 |
 |----------|------|
 | `Items: TStrings` | 本控件是 `TStringList`。`Combo.Items := Screen.Fonts`（`TStrings`）编译不过，要写 `Items.Assign(...)`。 |
-| `AutoComplete` / `AutoCompleteText` / `AutoDropDown` / `AutoSelect` | 全无。本控件可编辑模式下**恒定**在每次按键时过滤并弹出建议列表（`AutoDropDown` 相当于永远开着且无法关闭），也没有"把匹配的剩余部分补进字段"的就地补全，没有获得焦点自动全选。 |
+| `AutoDropDown` / `AutoSelect` | 无。`AutoComplete` / `AutoCompleteText` 已有（#438，见 §3）。输入时弹出的是**按已输入文字过滤**的列表，由 `AutoFilter` 控制（默认开），不是 LCL `AutoDropDown` 那种弹出完整列表。`AutoSelect` 没有作为组合框的属性公开。 |
 | `AutoSize`（LCL 默认 `True`） | 未 published。高度在构造函数里定死（`TyDensityHeight(..., 26)`）。 |
 | `ArrowKeysTraverseList` / `Canvas` / `EmulatedTextHintStatus` / `MatchListItem` | 无。 |

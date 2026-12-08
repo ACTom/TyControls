@@ -20,6 +20,12 @@ type
       the top of the history. AddToHistory does not recurse into DoSelect, so this
       is safe. }
     procedure DoSelect; override;
+    { #438: an inline completion took a row while the user typed. OnSelect hears of it, as on
+      every combo, but the row is not promoted: the user has not picked it, only typed past it
+      -- and a promotion rewrites the field mid-word (ItemIndex := 0 puts the text and the
+      caret back), which took the completed part's selection away. What the user ends on is
+      remembered when the field is left, as any typed value is. }
+    procedure DoAutoCompleteSelect; override;
     { The editable field lost focus: remember whatever the user typed. This is how a
       freshly-TYPED value (never in the list) enters the history — DoSelect only fires
       for dropdown picks. }
@@ -104,6 +110,9 @@ type
     property ItemWidth;
     property TextHint;
     property ReadOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -171,6 +180,11 @@ procedure TTyCustomMRUComboBox.DoSelect;
 begin
   inherited DoSelect;
   AddToHistory(Text);
+end;
+
+procedure TTyCustomMRUComboBox.DoAutoCompleteSelect;
+begin
+  if Assigned(OnSelect) then OnSelect(Self);
 end;
 
 procedure TTyCustomMRUComboBox.DoEditorCommit;
