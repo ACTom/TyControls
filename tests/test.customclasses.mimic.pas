@@ -6217,6 +6217,7 @@ type
     property OnSectionClick;
     property OnSectionResize;
     property OnSectionTrack;
+    property Sections;
     property Images;
     property ImagesWidth;
     property CheckBoxes;

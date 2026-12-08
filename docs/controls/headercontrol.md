@@ -5,8 +5,7 @@
 列表 / 表格提供可点击、可拖拽调宽、可拖动排序的表头,而不必依赖完整的表格控件。对应 VCL 的
 `THeaderControl`:分节自绘(`hsOwnerDraw` + `OnDrawSection`)、分节图标、分节复选框和拖动排序都有。
 
-> 分节目前是代码里的值记录(`Sections[i]` 读写一整条),还不能在对象查看器里编辑;控件级的
-> `Images`、`ImagesWidth`、`CheckBoxes`、`DragReorder` 和各个事件可以。
+> 4.0 起分节是一个集合(`Sections`),可以在对象查看器里逐节编辑并写进窗体文件,见下文"分节集合"。
 
 控件继承自 `TTyCustomControl`(有窗口句柄,支持鼠标捕获,用于边界拖拽调宽)。
 
@@ -78,7 +77,8 @@ procedure DefaultDrawSection(ACanvas: TCanvas; AIndex: Integer; const ARect: TRe
 function SectionCheckBoxRect(AIndex: Integer): TRect;   // 该节复选框的客户区矩形;没有复选框时为空
 
 property SectionCount: Integer;
-property Sections[AIndex: Integer]: TTyHeaderSection;        // 整条记录读写
+property Sections: TTyHeaderSections;                      // 分节集合(published);Sections[i] 是第 i 节
+property SectionFromOriginalIndex[n: Integer]: TTyHeaderSection;   // 按 OriginalIndex 找节
 property SectionText[AIndex: Integer]: string;              // 单独读写标题
 property SectionWidth[AIndex: Integer]: Integer;           // 你**设**的宽度(逻辑像素),可读写
 property EffectiveSectionWidth[AIndex: Integer]: Integer;  // 实际**画**出来的宽度(逻辑像素),只读
@@ -105,27 +105,57 @@ property DragReorder: Boolean;          // 能否拖动排序(默认 False)
 需要"画出来的那个数"时读 `EffectiveSectionWidth` —— 它走的是绘制用的同一个纯几何函数,
 两者不可能对不上。它是布局的**结果**而非输入,因此只读。
 
-节记录 `TTyHeaderSection` 含 `Text` / `Width`(逻辑像素) / `Alignment` / `SortDirection` /
-`MinWidth` / `MaxWidth` / `Visible`,以及 4.0 加的 `ImageIndex` / `ImageName` / `ImageLayout` /
-`CheckBox` / `Checked` / `Style`。全零的记录就是一节普通的文字节:没有图标(`ImageIndex` 和 `Visible`
-一样按偏移存储,零值读出来是 -1)、没有复选框、由控件自己画。
+### 分节集合(4.0)
+
+`Sections` 是一个可以在对象查看器里编辑的集合,形状照 LCL 的 `THeaderSections` / `THeaderSection`:
+在对象查看器里点 `Sections` 旁的 `...`,用标准的集合编辑器增删、排序、逐节设属性,结果写进 `.lfm`。
+
+每一节 `TTyHeaderSection`(`TCollectionItem`)发布这些属性:
+
+| 属性 | 默认 | 说明 |
+|---|---|---|
+| `Text` | `''` | 标题;集合编辑器里也用它当这一项的名字 |
+| `Width` | 100 | 逻辑像素,受下面两个限制夹紧 |
+| `MinWidth` / `MaxWidth` | 0 / 0 | 宽度下限 / 上限,见下文 |
+| `Alignment` | `taLeftJustify` | 标题对齐 |
+| `SortDirection` | `hsdNone` | 排序三角 |
+| `Visible` | `True` | 隐藏而不删除 |
+| `ImageName` / `ImageIndex` | `''` / -1 | 图标,见"分节图标" |
+| `ImageLayout` | `taLeftJustify` | 图标在标题前还是后 |
+| `CheckBox` / `Checked` | `False` / `False` | 复选框,见"复选框" |
+| `Style` | `hsText` | `hsOwnerDraw` 交给 `OnDrawSection` 画 |
+
+还有只读的 `OriginalIndex`(LCL 同名):这一节如果从没被拖动或挪动过,它的索引应该是几。增删会
+让它跟着调整,挪动不会;它不写进窗体文件,读回来时等于 `Index`。控件的
+`SectionFromOriginalIndex[n]` 按它找节。
+
+代码里照常用:`Header.Sections[1].Alignment := taRightJustify;`、`Header.Sections.Add`、
+`Header.Sections.Insert(0)`;`AddSection` / `InsertSection` / `DeleteSection` / `ClearSections`
+和各个 `Section*[i]` 访问器都还在,它们读写的就是集合里的那一项。
+
+从 VCL 迁过来时,`.dfm` 里的 `Sections = < item ... >` 名字对得上的属性(`Text`、`Width`、
+`MinWidth`、`MaxWidth`、`Alignment`、`ImageIndex`、`ImageName`、`CheckBox`、`Checked`、`Style`)
+可以原样留下;VCL 独有的 `AllowClick`、`AutoSize`、`BiDiMode`、`FixedWidth`、`ParentBiDiMode`
+这里没有,要删掉。
+
+> **4.0 不兼容**:`Sections` 以前是按下标读写一整条**值记录**的属性,现在是集合,`Sections[i]` 拿到的是
+> 那一节**对象本身**。`s := H.Sections[i]; s.X := ...; H.Sections[i] := s;` 这种写法仍能编译、照样
+> 生效;但自己用 `Default(TTyHeaderSection)` 或局部变量拼一条记录再交给 `Sections[i] :=` 的代码要改成
+> 直接改那一项的属性(或 `Sections.Add` 新建一项)。`TTyHeaderSectionArray` 已经去掉。
+
 排序方向枚举 `TTyHeaderSortDirection = (hsdNone, hsdAscending, hsdDescending)`。
 
 宽度有下限 `TyHeaderMinSectionWidth`(16 逻辑像素),低于它会被夹紧 —— 但**只在该节没有自己的
 `MinWidth` 时**。`MinWidth > 0` 就是这一节自己的下限,**高于或低于 16 都算数**:一个 12px 的
-复选框列是真实存在的列,把它抬回 16 等于让它无法表达。`MaxWidth = 0` 表示不限(LCL 写作 10000,
-零是记录天生就有的值,含义一样)。两个限制在**属性写入、整条记录写入、追加 / 插入、以及分隔线
-实时拖动**四条路径上是同一个函数,不会互相矛盾 —— 一个"设得住、拖不住"的限制等于没有限制。
+复选框列是真实存在的列,把它抬回 16 等于让它无法表达。`MaxWidth = 0` 表示不限(LCL 写作 10000;
+VCL 窗体里留着默认值的不会写出来,读进来就是 0,含义一样)。两个限制在**属性写入、`Assign`、
+追加 / 插入、以及分隔线实时拖动**四条路径上是同一个函数,不会互相矛盾 —— 一个"设得住、拖不住"的
+限制等于没有限制。窗体文件里 `MinWidth` / `MaxWidth` 写在 `Width` 前面,读回来时宽度按它保存时的限制夹紧。
 
 `SectionVisible[i] := False` 隐藏一节而**不删除**它:宽度与排序状态原样保留,以便"选择要显示的列"
 菜单把它原样放回。隐藏节仍占着自己的索引位、按零宽度平铺,因此不被命中测试、不被绘制、
 它的边界也抓不住;末节被隐藏时,剩余宽度改由**最后一个仍可见**的节吸收(否则刚被隐藏的那一节
 会以整条剩余宽度重新出现)。
-
-> 注意记录里 `Visible` 是**属性**而非字段,内部按"隐藏"取反存储。值记录出生即全零 ——
-> `SetLength`、`Default(TTyHeaderSection)`、宿主自己拼一条记录交给 `Sections[i] :=` 都是 ——
-> 若直接写成 `Visible: Boolean` 字段,这些节将全部生而不可见,与 `THeaderSection.Visible`
-> 的 `default true`(`comctrls.pp:3996`)正好相反。
 
 ### 事件
 
@@ -152,9 +182,8 @@ property OnSectionTrack:  procedure(AHeader: TTyCustomHeaderControl; AIndex, AWi
 在 `tsTrackEnd` 里撤掉的预览,一定在 `OnSectionResize` 重排版面之前就没了。
 
 三个事件的第一个参数都是**这条表头控件本身**(以前是裸 `TObject`)。LCL 在这里传的是
-`THeaderSection` **对象**;我们的节是数组里的值记录,没有这样一个对象,**索引**就是它的身份——
-对象能读到的每一项都在一跳之外:`AHeader.SectionText[AIndex]` / `SectionWidth[AIndex]` /
-`Sort[AIndex]` / `Sections[AIndex]`。
+`THeaderSection` **对象**;这里的事件沿用分节还是记录时的**索引**,对象在一跳之外:
+`AHeader.Sections[AIndex]`。
 
 4.0 加的事件(VCL 的 `THeaderControl` 都有对应):
 
@@ -190,7 +219,7 @@ Header.SectionImageIndex[1] := 3;         // 或按序号
 - 图标字体的字形用标题的文字色画;图片集里的图保持原色,除非列表打开了 `TintImages`。控件禁用时图标随之变灰。
 - 图标边长:`ImagesWidth`(逻辑像素)大于 0 时用它,否则跟随 `--headercontrol-icon-size`(默认 16)。
   我们的虚拟列表按要的尺寸现画;普通 LCL 图像列表按它自己的分辨率居中画,不拉伸。
-- 记录里的 `ImageLayout` 决定图标在标题的哪一边:`taLeftJustify`(默认)在前,`taRightJustify` 在后
+- 每节的 `ImageLayout` 决定图标在标题的哪一边:`taLeftJustify`(默认)在前,`taRightJustify` 在后
   (Windows 的 `HDF_BITMAP_ON_RIGHT`)。它和 `Alignment` 一样是**阅读方向**上的前后,镜像后"前"在右边。
 - 图标和标题作为**一组**按该节的 `Alignment` 摆放(和 Windows 表头一样):靠左、靠右、居中都是整组移动。
   这一组放不下时从阅读起点排起,标题让位并以省略号截断;连图标都放不下的窄节不画图标。
@@ -210,7 +239,7 @@ Header.SectionChecked[0] := True;
   `OnSectionClick`。在框上按下、到别处松开什么也不发生;在主体上按下、到框上松开也一样。
 - 键盘:当前节有复选框时,`Space` 切换它;没有复选框的节 `Space` 照旧是点击。
 - `OnSectionCheck` 在 `Checked` **每次真的变化**时触发一次:用户点框、按空格、代码写 `SectionChecked`,
-  以及写回一整条改了 `Checked` 的记录,都算(VCL 的 `THeaderSection.Checked` 也是这样)。写回同样的值不触发。
+  以及 `Assign` 来的、改了 `Checked` 的一节,都算(VCL 的 `THeaderSection.Checked` 也是这样)。值没变不触发;窗体文件读进来的值也不算一次变化。
 
 ## 拖动排序
 
@@ -229,8 +258,8 @@ Header.OnSectionEndDrag := @HeaderSectionEndDrag;  // 挪完之后
   落到那一头的第一节或最后一节。
 - 拖动不是点击:松手不排序,不触发 `OnSectionClick`。拖动中按 `Esc`,或者松开另一个鼠标键,都是取消,
   随后左键的松手也不算点击。
-- 节记录整条跟着走:宽度、排序、勾选、图标都不丢;键盘当前节也跟着它挪。**索引会变**——如果你的
-  数据按节的索引对应,在 `OnSectionDrag` 里同步挪动,或者在 `OnSectionEndDrag` 里重新对应。
+- 挪的是那一节对象本身:宽度、排序、勾选、图标都不丢,`OriginalIndex` 记着它原来的位置;键盘当前节也跟着它挪。**索引会变**——如果你的
+  数据按节的索引对应,在 `OnSectionDrag` 里同步挪动,或者在 `OnSectionEndDrag` 里重新对应,或者按每节的 `OriginalIndex` 对应(它不随拖动变)。
 - 代码里直接挪用 `MoveSection(原索引, 目标索引)`,它不触发任何事件。
 - 不打开 `DragReorder` 时,按住一节拖到另一节上松手还是和以前一样:算在松手那一节上的一次点击。
 

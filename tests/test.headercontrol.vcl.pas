@@ -2,6 +2,8 @@ unit test.headercontrol.vcl;
 {$mode objfpc}{$H+}
 
 { #427 / #428: what TTyHeaderControl gained for VCL's THeaderControl --
+    THeaderSectionsTest    the sections as a published collection (LCL's THeaderSections):
+                           streaming, OriginalIndex, the per-facet accessors, Assign;
     THeaderLayoutTest      the pure section layout and drop-index functions;
     THeaderImageTest       Images / ImagesWidth and the sections' ImageIndex / ImageName / ImageLayout;
     THeaderOwnerDrawTest   OnDrawSection (hsOwnerDraw), DefaultDrawSection, OnCustomDrawSection;
@@ -57,7 +59,7 @@ type
     procedure SetUp; override;
     procedure TearDown; override;
   published
-    procedure AZeroFilledSectionHasNoIcon;
+    procedure ANewSectionHasNoIcon;
     procedure ImageIndexDrawsTheIcon;
     procedure ImagesWidthSizesTheIcon;
     procedure ImageLayoutPutsTheIconAfterTheCaption;
@@ -103,6 +105,22 @@ type
     procedure MoveSectionCarriesTheSectionState;
     procedure AMirroredDragDropsUnderThePointer;
     procedure ARightButtonEndsTheDragWithoutAClick;
+  end;
+
+  { 4.0: the sections are a published collection (LCL's THeaderSections). }
+  THeaderSectionsTest = class(THeaderFixture)
+  published
+    procedure TheSectionsStreamAndReadBack;
+    procedure DefaultsAreNotWritten;
+    procedure ReadingAFormReportsNoCheck;
+    procedure AnIndexReadBeforeTheListBecomesItsName;
+    procedure OriginalIndexFollowsInsertsAndDeletesNotMoves;
+    procedure TheAccessorsReadAndWriteTheItems;
+    procedure AssignCopiesEverySectionProperty;
+    procedure AssigningSectionsCopiesTheCollection;
+    procedure AnItemIsNamedByItsText;
+    procedure ASectionAddedMidDragEndsTheDrag;
+    procedure ADragReordersTheCollection;
   end;
 
   { The protected seams, opened for the tests. }
@@ -557,15 +575,15 @@ begin
   FBaked.Free;
 end;
 
-procedure THeaderImageTest.AZeroFilledSectionHasNoIcon;
+procedure THeaderImageTest.ANewSectionHasNoIcon;
 var
   s: TTyHeaderSection;
 begin
-  s := Default(TTyHeaderSection);
-  AssertEquals('a zero-filled section has no icon', -1, s.ImageIndex);
+  s := FHdr.Sections.Add;
+  AssertEquals('a new section has no icon', -1, s.ImageIndex);
   AssertTrue('and is painted by the control', s.Style = hsText);
   AssertTrue('and its icon leads', s.ImageLayout = taLeftJustify);
-  AssertEquals('a new section has no icon', -1, FHdr.Sections[0].ImageIndex);
+  AssertEquals('nor has one added by AddSection', -1, FHdr.Sections[0].ImageIndex);
   s.ImageIndex := 3;
   AssertEquals('it holds an index', 3, s.ImageIndex);
   s.ImageIndex := -7;
@@ -624,13 +642,10 @@ end;
 procedure THeaderImageTest.ImageLayoutPutsTheIconAfterTheCaption;
 var
   b: TBGRABitmap;
-  s: TTyHeaderSection;
 begin
   FHdr.Images := FBaked;
-  s := FHdr.Sections[0];
-  s.ImageIndex := 0;
-  s.ImageLayout := taRightJustify;
-  FHdr.Sections[0] := s;
+  FHdr.Sections[0].ImageIndex := 0;
+  FHdr.Sections[0].ImageLayout := taRightJustify;
   b := Render;
   try
     AssertTrue('drawn', CountPx(b, Cell(0), @IsBlue) > 150);
@@ -643,13 +658,10 @@ end;
 procedure THeaderImageTest.ARightAlignedCaptionTakesItsIconAlong;
 var
   b: TBGRABitmap;
-  s: TTyHeaderSection;
 begin
   FHdr.Images := FBaked;
-  s := FHdr.Sections[0];
-  s.ImageIndex := 0;
-  s.Alignment := taRightJustify;
-  FHdr.Sections[0] := s;
+  FHdr.Sections[0].ImageIndex := 0;
+  FHdr.Sections[0].Alignment := taRightJustify;
   b := Render;
   try
     AssertTrue('the caption is drawn', CountPx(b, Cell(0), @IsRed) > 0);
@@ -664,11 +676,8 @@ end;
 procedure THeaderImageTest.ACaptionWithoutAnIconKeepsItsAlignment;
 var
   b: TBGRABitmap;
-  s: TTyHeaderSection;
 begin
-  s := FHdr.Sections[0];
-  s.Alignment := taRightJustify;
-  FHdr.Sections[0] := s;
+  FHdr.Sections[0].Alignment := taRightJustify;
   b := Render;
   try
     AssertTrue('right-aligned in its slot, as always', MinX(b, Cell(0), @IsRed) > 60);
@@ -1004,7 +1013,6 @@ end;
 procedure THeaderCheckBoxTest.CheckedReportsEveryChangeOnce;
 var
   probe: TProbe;
-  s: TTyHeaderSection;
 begin
   probe := TProbe.Create;
   try
@@ -1013,13 +1021,14 @@ begin
     AssertEquals('a change in code is reported', 1, probe.Checks);
     FHdr.SectionChecked[2] := True;
     AssertEquals('no change, no report', 1, probe.Checks);
-    s := FHdr.Sections[2];
-    s.Checked := False;
-    FHdr.Sections[2] := s;
-    AssertEquals('a record that changes it is reported too', 2, probe.Checks);
+    FHdr.Sections[2] := FHdr.Sections[1];   // Assign: section 1 is unchecked
+    AssertEquals('an Assign that changes it is reported too', 2, probe.Checks);
     AssertEquals('for its section', 2, probe.LastCheck);
-    FHdr.Sections[2] := s;
-    AssertEquals('the same record again: no report', 2, probe.Checks);
+    FHdr.Sections[2] := FHdr.Sections[1];
+    AssertEquals('the same again: no report', 2, probe.Checks);
+    FHdr.Sections[0].Checked := True;
+    AssertEquals('the item''s own property reports', 3, probe.Checks);
+    AssertEquals('for section 0', 0, probe.LastCheck);
   finally
     probe.Free;
   end;
@@ -1310,7 +1319,307 @@ begin
     FHdr.SectionText[0] + FHdr.SectionText[1] + FHdr.SectionText[2]);
 end;
 
+{ ==== THeaderSectionsTest ==== }
+
+{ FHdr written to a binary stream and read into a fresh strip on the same form; the caller
+  frees it. AProbe, when given, listens for OnSectionCheck on the fresh strip while it is read. }
+function ReadBack(AForm: TForm; ACtl: TTyStyleController; ASource: THdr;
+  AProbe: TProbe = nil): THdr;
+var
+  ms: TMemoryStream;
+begin
+  ms := TMemoryStream.Create;
+  try
+    ASource.Controller := nil;   // an unnamed, unowned controller has no name to be written by
+    try
+      ms.WriteComponent(ASource);
+    finally
+      ASource.Controller := ACtl;
+    end;
+    ms.Position := 0;
+    Result := THdr.Create(AForm);
+    Result.Parent := AForm;
+    Result.Controller := ACtl;
+    if AProbe <> nil then Result.OnSectionCheck := @AProbe.Check;
+    ms.ReadComponent(Result);
+  finally
+    ms.Free;
+  end;
+end;
+
+{ ASource as .lfm text. }
+function AsText(ASource: THdr): string;
+var
+  bin, txt: TMemoryStream;
+  ctl: TTyCustomStyleController;
+begin
+  bin := TMemoryStream.Create;
+  txt := TMemoryStream.Create;
+  ctl := ASource.Controller;
+  try
+    ASource.Controller := nil;
+    bin.WriteComponent(ASource);
+    ASource.Controller := ctl;
+    bin.Position := 0;
+    ObjectBinaryToText(bin, txt);
+    SetString(Result, PChar(txt.Memory), txt.Size);
+  finally
+    txt.Free;
+    bin.Free;
+  end;
+end;
+
+procedure THeaderSectionsTest.TheSectionsStreamAndReadBack;
+var
+  h2: THdr;
+  s: TTyHeaderSection;
+begin
+  s := FHdr.Sections[1];
+  s.Text := 'Size';
+  s.MinWidth := 12;
+  s.MaxWidth := 140;
+  s.Width := 12;              // below the strip floor of 16: only its own MinWidth allows it
+  s.Alignment := taRightJustify;
+  s.SortDirection := hsdDescending;
+  s.ImageName := 'search';
+  s.ImageLayout := taRightJustify;
+  s.CheckBox := True;
+  s.Checked := True;
+  s.Style := hsOwnerDraw;
+  FHdr.Sections[2].Visible := False;
+  FHdr.Sections[2].ImageIndex := 4;
+  h2 := ReadBack(FForm, FCtl, FHdr);
+  AssertEquals('every section comes back', 3, h2.Sections.Count);
+  s := h2.Sections[1];
+  AssertEquals('Text', 'Size', s.Text);
+  AssertEquals('MinWidth', 12, s.MinWidth);
+  AssertEquals('MaxWidth', 140, s.MaxWidth);
+  AssertEquals('Width, read after the limits it was saved with', 12, s.Width);
+  AssertTrue('Alignment', s.Alignment = taRightJustify);
+  AssertTrue('SortDirection', s.SortDirection = hsdDescending);
+  AssertEquals('ImageName', 'search', s.ImageName);
+  AssertTrue('ImageLayout', s.ImageLayout = taRightJustify);
+  AssertTrue('CheckBox', s.CheckBox);
+  AssertTrue('Checked', s.Checked);
+  AssertTrue('Style', s.Style = hsOwnerDraw);
+  AssertFalse('Visible', h2.Sections[2].Visible);
+  AssertEquals('an index without a name streams', 4, h2.Sections[2].ImageIndex);
+  AssertEquals('the untouched section', 'WW', h2.Sections[0].Text);
+  AssertEquals('its width', 100, h2.Sections[0].Width);
+end;
+
+procedure THeaderSectionsTest.DefaultsAreNotWritten;
+var
+  t: string;
+  p: Integer;
+begin
+  FHdr.Sections[0].ImageIndex := 0;      // no list, no name: the index is the key
+  FHdr.Sections[1].ImageName := 'home';  // a name: the index is a view of it
+  t := AsText(FHdr);
+  p := Pos('Sections = <', t);
+  AssertTrue('the collection is written', p > 0);
+  t := Copy(t, p, MaxInt);
+  t := Copy(t, 1, Pos('end>', t));       // the Sections block alone
+  AssertTrue('a caption is written', Pos('Text = ''WW''', t) > 0);
+  AssertEquals('Visible at its default is not', 0, Pos('Visible', t));
+  AssertEquals('Width at its default is not', 0, Pos('Width', t));
+  AssertEquals('nor Checked, CheckBox, Style, Alignment, SortDirection, ImageLayout', 0,
+    Pos('Checked', t) + Pos('CheckBox', t) + Pos('Style', t) + Pos('Alignment', t)
+    + Pos('SortDirection', t) + Pos('ImageLayout', t));
+  AssertTrue('an index with no name is', Pos('ImageIndex = 0', t) > 0);
+  AssertTrue('a name is', Pos('ImageName = ''home''', t) > 0);
+  AssertEquals('the index a name stands for is not: one ImageIndex line in all', 1,
+    Length(StringReplace(t, 'ImageIndex', 'ImageIndeX_', [rfReplaceAll])) - Length(t));
+end;
+
+procedure THeaderSectionsTest.ReadingAFormReportsNoCheck;
+var
+  h2: THdr;
+  probe: TProbe;
+begin
+  probe := TProbe.Create;
+  try
+    FHdr.Sections[0].Checked := True;
+    h2 := ReadBack(FForm, FCtl, FHdr, probe);
+    AssertTrue('read checked', h2.Sections[0].Checked);
+    AssertEquals('a value a form file holds is not a change', 0, probe.Checks);
+    h2.Sections[0].Checked := False;
+    AssertEquals('one made after it is', 1, probe.Checks);
+  finally
+    probe.Free;
+  end;
+end;
+
+procedure THeaderSectionsTest.AnIndexReadBeforeTheListBecomesItsName;
+var
+  coll: TTyImageCollection;
+  list: TTyVirtualImageList;
+  bmp: TBGRABitmap;
+begin
+  coll := TTyImageCollection.Create(nil);
+  list := TTyVirtualImageList.Create(nil);
+  try
+    bmp := TBGRABitmap.Create(16, 16, BGRA(0, 0, 255));
+    try
+      coll.AddBitmap('a', bmp);
+      coll.AddBitmap('b', bmp);
+    finally
+      bmp.Free;
+    end;
+    list.Collection := coll;
+    list.Names.Text := 'a' + LineEnding + 'b';
+    FHdr.Sections[0].ImageIndex := 1;   // as a form file does: before its Images is fixed up
+    AssertEquals('no list yet: no name', '', FHdr.Sections[0].ImageName);
+    FHdr.Images := list;
+    AssertEquals('the list arrives: the name at that index is kept', 'b', FHdr.Sections[0].ImageName);
+    FHdr.Images := nil;
+  finally
+    list.Free;
+    coll.Free;
+  end;
+end;
+
+procedure THeaderSectionsTest.OriginalIndexFollowsInsertsAndDeletesNotMoves;
+
+  function Orig: string;
+  var
+    i: Integer;
+  begin
+    Result := '';
+    for i := 0 to FHdr.Sections.Count - 1 do
+      Result := Result + FHdr.Sections[i].Text + IntToStr(FHdr.Sections[i].OriginalIndex);
+  end;
+
+begin
+  FHdr.SectionText[0] := 'A';
+  FHdr.SectionText[1] := 'B';
+  FHdr.SectionText[2] := 'C';
+  AssertEquals('added in order', 'A0B1C2', Orig);
+  FHdr.MoveSection(0, 2);
+  AssertEquals('a move keeps them', 'B1C2A0', Orig);
+  AssertEquals('found by it', 'A', FHdr.SectionFromOriginalIndex[0].Text);
+  AssertNull('none past the end', FHdr.SectionFromOriginalIndex[7]);
+  FHdr.InsertSection(1, 'X');
+  AssertEquals('an insert takes its place and moves the later ones up', 'B2X1C3A0', Orig);
+  FHdr.DeleteSection(1);
+  AssertEquals('a delete closes the gap', 'B1C2A0', Orig);
+  FHdr.DeleteSection(2);   // A, whose original place was 0
+  AssertEquals('by original place, not by where it sat', 'B0C1', Orig);
+end;
+
+procedure THeaderSectionsTest.TheAccessorsReadAndWriteTheItems;
+begin
+  FHdr.SectionText[1] := 'Q';
+  AssertEquals('SectionText writes the item', 'Q', FHdr.Sections[1].Text);
+  FHdr.Sections[1].Width := 50;
+  AssertEquals('SectionWidth reads it', 50, FHdr.SectionWidth[1]);
+  FHdr.SectionWidth[1] := 3;
+  AssertEquals('through the item''s clamp', TyHeaderMinSectionWidth, FHdr.Sections[1].Width);
+  FHdr.SectionMinWidth[1] := 8;
+  FHdr.SectionWidth[1] := 8;
+  AssertEquals('its own MinWidth', 8, FHdr.Sections[1].Width);
+  FHdr.Sort[2] := hsdAscending;
+  AssertTrue('Sort', FHdr.Sections[2].SortDirection = hsdAscending);
+  FHdr.SectionVisible[2] := False;
+  AssertFalse('SectionVisible', FHdr.Sections[2].Visible);
+  FHdr.SectionStyle[0] := hsOwnerDraw;
+  AssertTrue('SectionStyle', FHdr.Sections[0].Style = hsOwnerDraw);
+  AssertEquals('out of range reads the default text', '', FHdr.SectionText[9]);
+  AssertTrue('and the default Visible', FHdr.SectionVisible[9]);
+  AssertEquals('and no icon', -1, FHdr.SectionImageIndex[-1]);
+  FHdr.SectionText[9] := 'nothing';    // and writes nothing, without raising
+  AssertEquals('still three', 3, FHdr.SectionCount);
+end;
+
+procedure THeaderSectionsTest.AssignCopiesEverySectionProperty;
+var
+  a, b: TTyHeaderSection;
+begin
+  a := FHdr.Sections[0];
+  b := FHdr.Sections[1];
+  a.Text := 'Src';
+  a.MinWidth := 10;
+  a.MaxWidth := 200;
+  a.Width := 11;
+  a.Alignment := taCenter;
+  a.SortDirection := hsdAscending;
+  a.Visible := False;
+  a.ImageName := 'home';
+  a.ImageLayout := taRightJustify;
+  a.CheckBox := True;
+  a.Checked := True;
+  a.Style := hsOwnerDraw;
+  b.Assign(a);
+  AssertEquals('Text', 'Src', b.Text);
+  AssertEquals('MinWidth', 10, b.MinWidth);
+  AssertEquals('MaxWidth', 200, b.MaxWidth);
+  AssertEquals('Width, under its copied limits', 11, b.Width);
+  AssertTrue('Alignment', b.Alignment = taCenter);
+  AssertTrue('SortDirection', b.SortDirection = hsdAscending);
+  AssertFalse('Visible', b.Visible);
+  AssertEquals('ImageName', 'home', b.ImageName);
+  AssertTrue('ImageLayout', b.ImageLayout = taRightJustify);
+  AssertTrue('CheckBox', b.CheckBox);
+  AssertTrue('Checked', b.Checked);
+  AssertTrue('Style', b.Style = hsOwnerDraw);
+  AssertEquals('its own place stays', 1, b.Index);
+end;
+
+procedure THeaderSectionsTest.AssigningSectionsCopiesTheCollection;
+var
+  h2: THdr;
+begin
+  FHdr.SectionText[2] := 'Last';
+  h2 := THdr.Create(FForm);
+  h2.Parent := FForm;
+  h2.Sections := FHdr.Sections;
+  AssertEquals('the sections are copied', 3, h2.SectionCount);
+  AssertEquals('with their properties', 'Last', h2.SectionText[2]);
+  AssertTrue('into the strip''s own collection', h2.Sections <> FHdr.Sections);
+  AssertTrue('which still belongs to it', h2.Sections.HeaderControl = h2);
+end;
+
+procedure THeaderSectionsTest.AnItemIsNamedByItsText;
+begin
+  FHdr.SectionText[0] := 'Name';
+  AssertEquals('the collection editor shows the caption', 'Name', FHdr.Sections[0].DisplayName);
+  FHdr.SectionText[0] := '';
+  AssertTrue('and the class name without one', FHdr.Sections[0].DisplayName <> '');
+end;
+
+procedure THeaderSectionsTest.ASectionAddedMidDragEndsTheDrag;
+var
+  probe: TProbe;
+begin
+  probe := TProbe.Create;
+  try
+    FHdr.OnSectionDrag := @probe.Drag;
+    FHdr.DragReorder := True;
+    FHdr.Down(50, 12);
+    FHdr.Move(250, 12);
+    FHdr.InsertSection(0, 'X');   // the dragged section is not at index 0 any more
+    FHdr.Up(250, 12);
+    AssertEquals('the drag ended with the change: nothing is asked', 0, probe.Drags);
+    AssertEquals('and the new section was not moved', 'X', FHdr.SectionText[0]);
+  finally
+    probe.Free;
+  end;
+end;
+
+procedure THeaderSectionsTest.ADragReordersTheCollection;
+begin
+  FHdr.SectionText[0] := 'A';
+  FHdr.DragReorder := True;
+  FHdr.Down(50, 12);
+  FHdr.Move(250, 12);
+  FHdr.Up(250, 12);
+  AssertEquals('the item itself moved', 'A', FHdr.Sections[2].Text);
+  AssertEquals('it remembers where it started', 0, FHdr.Sections[2].OriginalIndex);
+  AssertEquals('and its index is where it is now', 2, FHdr.Sections[2].Index);
+end;
+
 initialization
+  RegisterTest(THeaderSectionsTest);
   RegisterTest(THeaderLayoutTest);
   RegisterTest(THeaderImageTest);
   RegisterTest(THeaderOwnerDrawTest);

@@ -157,7 +157,7 @@ type
     procedure SetUp; override;
     procedure TearDown; override;
   published
-    procedure TestADefaultSectionRecordIsVisible;
+    procedure TestANewSectionItemIsVisible;
     procedure TestAddedSectionIsVisible;
     procedure TestHiddenSectionTilesZeroWide;
     procedure TestHiddenSectionIsNotHitTested;
@@ -721,15 +721,14 @@ begin
   inherited TearDown;
 end;
 
-procedure THeaderSectionModelTest.TestADefaultSectionRecordIsVisible;
+procedure THeaderSectionModelTest.TestANewSectionItemIsVisible;
 var
   S: TTyHeaderSection;
 begin
-  S := Default(TTyHeaderSection);
-  { THeaderSection.Visible is `default true` (comctrls.pp:3996). A value record is born
-    zero-filled, so a plain `Visible: Boolean` field would make every section that came out
-    of SetLength or Default() invisible -- the storage is inverted precisely so it does not. }
-  AssertTrue('a zero-filled section is visible', S.Visible);
+  { THeaderSection.Visible is `default true` (comctrls.pp:3996), and a section a form file
+    leaves Visible out of has to come back visible: the constructor value IS the default. }
+  S := FHdr.Sections.Add;
+  AssertTrue('a new section item is visible', S.Visible);
 end;
 
 procedure THeaderSectionModelTest.TestAddedSectionIsVisible;

@@ -36,66 +36,133 @@ type
   { A list of section rectangles, returned by the pure tiling function. }
   TTyHeaderRectArray = array of TRect;
 
-  { One header section's model. Alignment is the caption alignment inside the cell.
+  TTyCustomHeaderControl = class;   { forward — the events below name the strip, as LCL's do }
+  TTyHeaderSections = class;
 
-    Visible is stored INVERTED (FHidden) on purpose. This is a value record, so a section
-    springs into existence zero-filled -- by SetLength, by Default(), by a host building one
-    to hand to Sections[i] := -- and a plain `Visible: Boolean` field would make every one of
-    those born HIDDEN, which is the opposite of THeaderSection.Visible's `default true`
-    (comctrls.pp:3996). Inverting the storage makes the zero value mean visible; the property
-    is the only thing anyone reads or writes, and it carries the LCL name. }
-  TTyHeaderSection = record
+  { 4.0, BREAKING: one header section -- LCL's THeaderSection (comctrls.pp:3956), a
+    collection item, so a strip's sections are set up in the Object Inspector's collection
+    editor and stream into the .lfm. It used to be a value record that only code could fill.
+
+    The published names are LCL's where LCL has the property (Alignment, ImageIndex, MaxWidth,
+    MinWidth, Text, Width, Visible) and VCL's for the rest (CheckBox, Checked, ImageName,
+    Style), so a VCL form's `Sections = <item ...>` block reads where the names meet; VCL-only
+    names (AllowClick, AutoSize, BiDiMode, FixedWidth, ParentBiDiMode) are not here and have to
+    go. Every setter reaches the strip through Changed, so a section edited anywhere -- code,
+    the inspector, a stream -- repaints it. }
+  TTyHeaderSection = class(TCollectionItem)
   private
-    FHidden: Boolean;
-    { ImageIndex + 1, for the reason Visible is stored inverted: a zero-filled section must
-      have NO image, and a plain ImageIndex field would be born pointing at image 0 -- every
-      section of a strip given an image list would show its first icon. }
-    FImageSlot: Integer;
-    function GetVisible: Boolean;
+    FText: TCaption;
+    FWidth: Integer;
+    FMinWidth: Integer;
+    FMaxWidth: Integer;
+    FAlignment: TAlignment;
+    FSortDirection: TTyHeaderSortDirection;
+    FVisible: Boolean;
+    FImageIndex: Integer;           // last written BY index; a view of ImageName (see ImageIndex)
+    FImageName: string;
+    FImageIndexPending: Boolean;    // an ImageIndex write not yet turned into a name (no list yet)
+    FImageLayout: TLeftRight;
+    FCheckBox: Boolean;
+    FChecked: Boolean;
+    FStyle: TTyHeaderSectionStyle;
+    FOriginalIndex: Integer;
+    function GetHeader: TTyCustomHeaderControl;
+    procedure SetText(const AValue: TCaption);
+    procedure SetWidth(AValue: Integer);
+    procedure SetMinWidth(AValue: Integer);
+    procedure SetMaxWidth(AValue: Integer);
+    procedure SetAlignment(AValue: TAlignment);
+    procedure SetSortDirection(AValue: TTyHeaderSortDirection);
     procedure SetVisible(AValue: Boolean);
     function GetImageIndex: Integer;
     procedure SetImageIndex(AValue: Integer);
+    procedure SetImageName(const AValue: string);
+    function ImageIndexIsStored: Boolean;
+    procedure SetImageLayout(AValue: TLeftRight);
+    procedure SetCheckBox(AValue: Boolean);
+    procedure SetChecked(AValue: Boolean);
+    procedure SetStyle(AValue: TTyHeaderSectionStyle);
+  protected
+    function GetDisplayName: string; override;
+    { The strip's Images, which ImageIndex and ImageName index; nil outside a strip. }
+    function OwnerImages: TCustomImageList;
+    { Turn a pending ImageIndex into an ImageName once a list is there to look it up in. }
+    procedure ResolveImageIndex;
   public
-    Text: string;
-    Width: Integer;                 // logical px
-    Alignment: TAlignment;
-    SortDirection: TTyHeaderSortDirection;
-    { Per-section resize constraints, logical px, both zero-means-unset so a zero-filled
-      record keeps today's behaviour:
-        MinWidth = 0  -> the strip-wide floor TyHeaderMinSectionWidth (16) applies;
-        MinWidth > 0  -> that value IS the floor, ABOVE OR BELOW 16. Which is the point:
-                         a 12px checkbox column is a real column and the shared 16px floor
-                         made it inexpressible.
-        MaxWidth = 0  -> unbounded (LCL spells this 10000; zero is the value a record
-                         gets for free, and "no cap" is what the number means either way). }
-    MinWidth: Integer;
-    MaxWidth: Integer;
-    { #427: the section's icon BY NAME, resolved against the strip's Images (a list of ours
-      carries names). When it resolves it wins over ImageIndex, so the icon survives a
-      reorder of the list; '' = none. Against a list without names it is inert. }
-    ImageName: string;
-    { #427: which side of the caption the icon sits on -- taLeftJustify before it (the
-      default), taRightJustify after it (Windows' HDF_BITMAP_ON_RIGHT). Like Alignment it is
-      a READING side: a mirrored strip puts "before" on the right. }
-    ImageLayout: TLeftRight;
-    { #428: this section shows a check box -- when the strip's CheckBoxes is on, as VCL's
-      HDF_CHECKBOX needs HDS_CHECKBOXES. Checked is its state; OnSectionCheck reports a change. }
-    CheckBox: Boolean;
-    Checked: Boolean;
-    { #427: hsOwnerDraw hands the cell to OnDrawSection. }
-    Style: TTyHeaderSectionStyle;
-    { Hide a section without deleting it, so a "choose columns" menu can put it back with
-      its width and sort state intact. A hidden section keeps its place in the index order
-      and tiles zero-wide; it is never hit-tested, never painted, and its boundary cannot
-      be grabbed. }
-    property Visible: Boolean read GetVisible write SetVisible;
-    { #427: the section's icon BY POSITION in the strip's Images; -1 (the default) = none.
-      A fallback when ImageName is empty or names nothing the list has. }
-    property ImageIndex: Integer read GetImageIndex write SetImageIndex;
+    constructor Create(ACollection: TCollection); override;
+    procedure Assign(ASource: TPersistent); override;
+    { AWidth clamped by this section's own MinWidth / MaxWidth (the strip-wide floor when it
+      has no MinWidth of its own). One place, so the setter, Assign, the inspector and the
+      live drag can never disagree about a section's limits. }
+    function ClampWidth(AWidth: Integer): Integer;
+    { The strip this section belongs to; nil for a section outside one. }
+    property HeaderControl: TTyCustomHeaderControl read GetHeader;
+    { LCL's OriginalIndex: the index this section would have if nobody had ever dragged or
+      moved one -- it follows inserts and deletes and ignores moves. Not streamed: a form
+      read back starts with OriginalIndex = Index, as LCL's does. }
+    property OriginalIndex: Integer read FOriginalIndex;
+  published
+    property Alignment: TAlignment read FAlignment write SetAlignment default taLeftJustify;
+    { #428: this section shows a check box when the strip's CheckBoxes is on (VCL's
+      HDF_CHECKBOX needs HDS_CHECKBOXES); Checked is its state and a change fires the strip's
+      OnSectionCheck, as VCL's THeaderSection.Checked does. }
+    property CheckBox: Boolean read FCheckBox write SetCheckBox default False;
+    property Checked: Boolean read FChecked write SetChecked default False;
+    { #427: the icon BY NAME, resolved against the strip's Images -- the durable key, so it
+      survives a reorder of a list of ours; '' = none. Against a list without names it is
+      inert and ImageIndex is the key. }
+    property ImageName: string read FImageName write SetImageName;
+    { #427: the icon BY POSITION -- a VIEW of ImageName: reading resolves the name to its slot;
+      writing stores the name at that slot. Falls back to the last index written when nothing
+      resolves. Streams only when a name cannot hold the choice. -1 = none. }
+    property ImageIndex: Integer read GetImageIndex write SetImageIndex stored ImageIndexIsStored default -1;
+    { #427: the icon before the caption (taLeftJustify) or after it (taRightJustify, Windows'
+      HDF_BITMAP_ON_RIGHT) -- a READING side, like Alignment: mirrored, "before" is the right. }
+    property ImageLayout: TLeftRight read FImageLayout write SetImageLayout default taLeftJustify;
+    { Resize limits in logical px. Declared before Width so a form file reads them first and
+      the Width after them is clamped by the limits it was saved with.
+        MinWidth = 0  -> the strip-wide floor TyHeaderMinSectionWidth (16);
+        MinWidth > 0  -> that value IS the floor, above or below 16 (a 12 px check-box column);
+        MaxWidth = 0  -> no cap. LCL spells "no cap" 10000; a VCL form that left it at that
+                         default writes nothing, which reads here as 0 -- the same meaning. }
+    property MinWidth: Integer read FMinWidth write SetMinWidth default 0;
+    property MaxWidth: Integer read FMaxWidth write SetMaxWidth default 0;
+    property SortDirection: TTyHeaderSortDirection read FSortDirection write SetSortDirection default hsdNone;
+    { #427: hsOwnerDraw hands the cell to the strip's OnDrawSection. }
+    property Style: TTyHeaderSectionStyle read FStyle write SetStyle default hsText;
+    property Text: TCaption read FText write SetText;
+    { Hide a section without deleting it, so a "choose columns" menu can put it back with its
+      width and sort state intact. A hidden section keeps its place in the index order and
+      tiles zero-wide; it is never hit-tested, never painted, its boundary cannot be grabbed. }
+    property Visible: Boolean read FVisible write SetVisible default True;
+    { Logical px, clamped by MinWidth / MaxWidth. }
+    property Width: Integer read FWidth write SetWidth default TyHeaderDefaultSectionWidth;
   end;
-  TTyHeaderSectionArray = array of TTyHeaderSection;
 
-  TTyCustomHeaderControl = class;   { forward — the events below name the strip, as LCL's do }
+  TTyHeaderSectionClass = class of TTyHeaderSection;
+
+  { The strip's sections, LCL's THeaderSections (comctrls.pp:4004). Its owner is the
+    strip, which is what streams it, opens the collection editor on it and lets LCLTranslator
+    find the form a caption belongs to. }
+  TTyHeaderSections = class(TCollection)
+  private
+    FHeader: TTyCustomHeaderControl;
+    function GetItem(AIndex: Integer): TTyHeaderSection;
+    procedure SetItem(AIndex: Integer; AValue: TTyHeaderSection);
+  protected
+    function GetOwner: TPersistent; override;
+    procedure Update(Item: TCollectionItem); override;
+    procedure Notify(Item: TCollectionItem; Action: TCollectionNotification); override;
+  public
+    constructor Create(AHeader: TTyCustomHeaderControl;
+      AItemClass: TTyHeaderSectionClass = nil);
+    function Add: TTyHeaderSection;
+    { A new section at AIndex (past the end appends), the others shifting right; their
+      OriginalIndex shifts with them, as LCL's AddItem does. }
+    function Insert(AIndex: Integer): TTyHeaderSection;
+    property Items[AIndex: Integer]: TTyHeaderSection read GetItem write SetItem; default;
+    property HeaderControl: TTyCustomHeaderControl read FHeader;
+  end;
 
   { Which PHASE of a divider drag an OnSectionTrack call is reporting. Values named for
     LCL's TSectionTrackState (comctrls.pp:4021) so a `case AState of tsTrackBegin..`
@@ -104,10 +171,9 @@ type
 
   { Fired when a section body is clicked (not a resize). AIndex is the section.
 
-    LCL passes the THeaderSection OBJECT (comctrls.pp:4025). We have no such object --
-    a section is a value record in a plain array -- and the index is what identifies one:
-    every facet the object would expose is one hop away as AHeader.SectionText[AIndex],
-    .SectionWidth[AIndex], .Sort[AIndex], .Sections[AIndex]. The first argument IS typed
+    LCL passes the THeaderSection OBJECT (comctrls.pp:4025); the events here kept the
+    index they had when a section was a record, and the object is one hop away:
+    AHeader.Sections[AIndex]. The first argument IS typed
     though: it used to be a bare TObject, so a handler that wanted the strip had to cast
     the one thing the event was certain about. }
   TTyHeaderSectionEvent = procedure(AHeader: TTyCustomHeaderControl; AIndex: Integer) of object;
@@ -198,7 +264,7 @@ type
 
   TTyCustomHeaderControl = class(TTyCustomControl)
   private
-    FSections: TTyHeaderSectionArray;
+    FSections: TTyHeaderSections;
     FHotIndex: Integer;             // section under the mouse (-1 none)
     FKeyIndex: Integer;             // #143: the keyboard's section (-1 none yet)
     FResizing: Boolean;
@@ -280,8 +346,11 @@ type
     procedure EndPress;
     procedure ToggleChecked(AIndex: Integer);
     function GetSectionCount: Integer;
-    function GetSection(AIndex: Integer): TTyHeaderSection;
-    procedure SetSection(AIndex: Integer; const AValue: TTyHeaderSection);
+    { Section AIndex, or nil out of range: what the per-facet getters read, so a bad index
+      answers the default instead of raising. }
+    function SectionAt(AIndex: Integer): TTyHeaderSection;
+    procedure SetSections(AValue: TTyHeaderSections);
+    function GetSectionFromOriginalIndex(AOriginalIndex: Integer): TTyHeaderSection;
     function GetSectionText(AIndex: Integer): string;
     procedure SetSectionText(AIndex: Integer; const AValue: string);
     function GetSectionWidth(AIndex: Integer): Integer;
@@ -294,10 +363,10 @@ type
     procedure SetSectionMinWidth(AIndex: Integer; AValue: Integer);
     function GetSectionMaxWidth(AIndex: Integer): Integer;
     procedure SetSectionMaxWidth(AIndex: Integer; AValue: Integer);
-    { AWidth clamped by section AIndex's own MinWidth/MaxWidth (the strip-wide floor when
-      it has no MinWidth of its own). One place, so the setter, the record write, the
-      append and the live drag can never disagree about a section's limits. }
+    { AWidth clamped by section AIndex's own limits (TTyHeaderSection.ClampWidth). }
     function ClampSectionWidth(AIndex, AWidth: Integer): Integer;
+    { The sections changed (an item, or the collection: added, deleted, moved, cleared). }
+    procedure SectionsChanged(AItem: TTyHeaderSection);
     { Device-px widths (scaled) — what the pure geometry actually tiles. }
     function DeviceWidths: TIntegerDynArray;
     function GetEffectiveSectionWidth(AIndex: Integer): Integer;
@@ -306,6 +375,10 @@ type
     procedure CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
       WithThemeSpace: Boolean); override;
     function GetStyleTypeKey: string; override;   // 'TyHeaderControl' — its own key: a standalone header control is not the tree's header band
+    { LCL's seam (comctrls.pp:4063): the collection the strip keeps its sections in. A
+      descendant that wants its own section class returns TTyHeaderSections.Create(Self,
+      TMySection). }
+    function CreateSections: TTyHeaderSections; virtual;
     { The three event seams, as protected virtuals — LCL's SectionClick / SectionResize /
       SectionTrack (comctrls.pp:4066-4068). Every fire site in this control goes through
       them, so a descendant can react without stealing the application's event slot (the
@@ -361,9 +434,15 @@ type
     { The device grip half-width at the control's PPI, for tests/hit visualisation. }
     function ScaledGrip: Integer;
     property SectionCount: Integer read GetSectionCount;
-    { The full section record. }
-    property Sections[AIndex: Integer]: TTyHeaderSection read GetSection write SetSection;
-    { Per-facet accessors (also drive Invalidate). }
+    { LCL's SectionFromOriginalIndex: the section whose OriginalIndex is AOriginalIndex, nil
+      when none -- how a handler finds "the column that started third" after drags. }
+    property SectionFromOriginalIndex[AOriginalIndex: Integer]: TTyHeaderSection
+      read GetSectionFromOriginalIndex;
+    { The sections (4.0: a collection, LCL's THeaderSections; was an indexed record). Sections[i]
+      is section i. Assigning copies the other collection's sections. }
+    property Sections: TTyHeaderSections read FSections write SetSections;
+    { Per-facet accessors, reading and writing through Sections[AIndex]. Out of range they read
+      the default and write nothing. }
     property SectionText[AIndex: Integer]: string read GetSectionText write SetSectionText;
     { The width you SET. Note it is not always the width you SEE: the last section
       absorbs any leftover client width so the strip spans the full control (LCL leaves
@@ -493,6 +572,7 @@ type
     property OnSectionClick;
     property OnSectionResize;
     property OnSectionTrack;
+    property Sections;
     property Images;
     property ImagesWidth;
     property CheckBoxes;
@@ -824,25 +904,318 @@ end;
 
 { ---- TTyHeaderSection ---- }
 
-function TTyHeaderSection.GetVisible: Boolean;
+constructor TTyHeaderSection.Create(ACollection: TCollection);
 begin
-  Result := not FHidden;
+  inherited Create(ACollection);
+  FWidth := TyHeaderDefaultSectionWidth;
+  FAlignment := taLeftJustify;
+  FImageLayout := taLeftJustify;
+  FVisible := True;
+  FImageIndex := -1;
+  { Added at the end -- by TCollection.Add, which is also how a form file adds one -- it would
+    have this index if nothing had ever moved. Insert re-stamps it (TTyHeaderSections.Insert). }
+  if ACollection <> nil then FOriginalIndex := ACollection.Count - 1;
+end;
+
+function TTyHeaderSection.GetHeader: TTyCustomHeaderControl;
+begin
+  Result := nil;
+  if Collection is TTyHeaderSections then Result := TTyHeaderSections(Collection).FHeader;
+end;
+
+function TTyHeaderSection.GetDisplayName: string;
+begin
+  { The caption names the item in the collection editor, as LCL's does. }
+  if FText <> '' then Result := FText else Result := inherited GetDisplayName;
+end;
+
+procedure TTyHeaderSection.Assign(ASource: TPersistent);
+var
+  src: TTyHeaderSection;
+begin
+  if ASource = Self then Exit;   // `Sections[i] := Sections[i]` (the 3.x record idiom) is a no-op
+  if ASource is TTyHeaderSection then
+  begin
+    src := TTyHeaderSection(ASource);
+    if Collection <> nil then Collection.BeginUpdate;
+    try
+      { Limits before the width, so the width is clamped by the limits it comes with. }
+      FMinWidth := src.FMinWidth;
+      FMaxWidth := src.FMaxWidth;
+      Width := src.FWidth;
+      Text := src.FText;
+      Alignment := src.FAlignment;
+      SortDirection := src.FSortDirection;
+      Visible := src.FVisible;
+      FImageName := src.FImageName;
+      FImageIndex := src.FImageIndex;
+      FImageIndexPending := src.FImageIndexPending;
+      ImageLayout := src.FImageLayout;
+      CheckBox := src.FCheckBox;
+      Style := src.FStyle;
+      Checked := src.FChecked;    // last: it may tell the strip's OnSectionCheck
+      Changed(False);
+    finally
+      if Collection <> nil then Collection.EndUpdate;
+    end;
+  end
+  else
+    inherited Assign(ASource);
+end;
+
+function TTyHeaderSection.ClampWidth(AWidth: Integer): Integer;
+var
+  lo: Integer;
+begin
+  Result := AWidth;
+  lo := FMinWidth;
+  { No MinWidth of its own -> the strip-wide floor. An explicit MinWidth replaces that floor
+    outright rather than being raised to meet it: a 12px checkbox column is the whole reason
+    the property exists, and clamping it back up to 16 would make it inexpressible again. }
+  if lo <= 0 then lo := TyHeaderMinSectionWidth;
+  if lo < 1 then lo := 1;
+  if (FMaxWidth > 0) and (Result > FMaxWidth) then Result := FMaxWidth;
+  // Floor last, so a MinWidth above MaxWidth resolves to MinWidth (LCL's CheckConstraints
+  // order too) rather than silently pinning the section at a width it declared too small.
+  if Result < lo then Result := lo;
+end;
+
+procedure TTyHeaderSection.SetText(const AValue: TCaption);
+begin
+  if FText = AValue then Exit;
+  FText := AValue;
+  Changed(False);
+end;
+
+procedure TTyHeaderSection.SetWidth(AValue: Integer);
+begin
+  AValue := ClampWidth(AValue);
+  if FWidth = AValue then Exit;
+  FWidth := AValue;
+  Changed(False);
+end;
+
+procedure TTyHeaderSection.SetMinWidth(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  if FMinWidth = AValue then Exit;
+  FMinWidth := AValue;
+  // Re-apply to the current width: a floor raised past it must take effect now, not at the
+  // next drag -- otherwise the section sits below its own declared minimum.
+  FWidth := ClampWidth(FWidth);
+  Changed(False);
+end;
+
+procedure TTyHeaderSection.SetMaxWidth(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  if FMaxWidth = AValue then Exit;
+  FMaxWidth := AValue;
+  FWidth := ClampWidth(FWidth);
+  Changed(False);
+end;
+
+procedure TTyHeaderSection.SetAlignment(AValue: TAlignment);
+begin
+  if FAlignment = AValue then Exit;
+  FAlignment := AValue;
+  Changed(False);
+end;
+
+procedure TTyHeaderSection.SetSortDirection(AValue: TTyHeaderSortDirection);
+begin
+  if FSortDirection = AValue then Exit;
+  FSortDirection := AValue;
+  Changed(False);
 end;
 
 procedure TTyHeaderSection.SetVisible(AValue: Boolean);
+var
+  h: TTyCustomHeaderControl;
 begin
-  FHidden := not AValue;
+  if FVisible = AValue then Exit;
+  FVisible := AValue;
+  { A hidden section can no longer be the hot one -- otherwise the highlight would sit on a
+    cell that is not there, and MouseLeave is the only thing that would ever clear it. }
+  h := GetHeader;
+  if (not AValue) and (h <> nil) and (h.FHotIndex = Index) then h.FHotIndex := -1;
+  Changed(False);
+end;
+
+function TTyHeaderSection.OwnerImages: TCustomImageList;
+var
+  h: TTyCustomHeaderControl;
+begin
+  h := GetHeader;
+  if h <> nil then Result := h.FImages else Result := nil;
 end;
 
 function TTyHeaderSection.GetImageIndex: Integer;
+var
+  n: Integer;
 begin
-  Result := FImageSlot - 1;
+  { DERIVED from the name whenever the list knows it, else the index last written -- the rule
+    TTyColumn.ImageIndex and TTyImageRef follow, so "set the name, read the index" and "set
+    the index, read the name" agree. }
+  if FImageName <> '' then
+  begin
+    n := TyImageIndexOfName(OwnerImages, FImageName);
+    if n >= 0 then Exit(n);
+  end;
+  Result := FImageIndex;
 end;
 
 procedure TTyHeaderSection.SetImageIndex(AValue: Integer);
 begin
   if AValue < -1 then AValue := -1;   // one "no icon" value, not a range of them
-  FImageSlot := AValue + 1;
+  FImageIndex := AValue;
+  { Marked first: the request stands whether or not the strip has a list yet -- a form file
+    sets ImageIndex before its Images reference is fixed up, and the strip's SetImages turns
+    every pending index into a name. }
+  FImageIndexPending := True;
+  ResolveImageIndex;
+  Changed(False);
+end;
+
+procedure TTyHeaderSection.ResolveImageIndex;
+begin
+  if not FImageIndexPending then Exit;    // nothing outstanding: never touch a set ImageName
+  if OwnerImages = nil then Exit;         // no list yet; SetImages retries every section
+  FImageIndexPending := False;
+  { The name at that position becomes the durable key -- '' on a list without names, and the
+    index keeps drawing. }
+  if FImageIndex < 0 then FImageName := ''
+  else FImageName := TyImageNameOfIndex(OwnerImages, FImageIndex);
+end;
+
+procedure TTyHeaderSection.SetImageName(const AValue: string);
+begin
+  { A written name is the whole truth: it supersedes the index written before it, so a name
+    the list lacks shows no icon rather than whatever the old index pointed at. }
+  FImageIndexPending := False;
+  if (FImageName = AValue) and (FImageIndex = -1) then Exit;
+  FImageName := AValue;
+  FImageIndex := -1;
+  Changed(False);
+end;
+
+function TTyHeaderSection.ImageIndexIsStored: Boolean;
+begin
+  // The NAME is the durable state; the index streams only as the fallback a name cannot hold
+  // (a list without names, or index-only use) -- a stale index would clobber the name.
+  Result := (FImageName = '') and (FImageIndex >= 0);
+end;
+
+procedure TTyHeaderSection.SetImageLayout(AValue: TLeftRight);
+begin
+  if FImageLayout = AValue then Exit;
+  FImageLayout := AValue;
+  Changed(False);
+end;
+
+procedure TTyHeaderSection.SetCheckBox(AValue: Boolean);
+begin
+  if FCheckBox = AValue then Exit;
+  FCheckBox := AValue;
+  Changed(False);
+end;
+
+procedure TTyHeaderSection.SetChecked(AValue: Boolean);
+var
+  h: TTyCustomHeaderControl;
+begin
+  if FChecked = AValue then Exit;
+  FChecked := AValue;
+  Changed(False);
+  { #428: every change is reported, whichever way it came (VCL's SetChecked) -- but not one a
+    form file makes while it is being read. }
+  h := GetHeader;
+  if (h <> nil) and not (csLoading in h.ComponentState) then h.SectionCheck(Index);
+end;
+
+procedure TTyHeaderSection.SetStyle(AValue: TTyHeaderSectionStyle);
+begin
+  if FStyle = AValue then Exit;
+  FStyle := AValue;
+  Changed(False);
+end;
+
+{ ---- TTyHeaderSections ---- }
+
+constructor TTyHeaderSections.Create(AHeader: TTyCustomHeaderControl;
+  AItemClass: TTyHeaderSectionClass);
+begin
+  if AItemClass = nil then AItemClass := TTyHeaderSection;
+  inherited Create(AItemClass);
+  FHeader := AHeader;
+end;
+
+function TTyHeaderSections.GetItem(AIndex: Integer): TTyHeaderSection;
+begin
+  Result := TTyHeaderSection(inherited Items[AIndex]);
+end;
+
+procedure TTyHeaderSections.SetItem(AIndex: Integer; AValue: TTyHeaderSection);
+begin
+  inherited Items[AIndex] := AValue;   // Assign
+end;
+
+function TTyHeaderSections.GetOwner: TPersistent;
+begin
+  Result := FHeader;
+end;
+
+function TTyHeaderSections.Add: TTyHeaderSection;
+begin
+  Result := TTyHeaderSection(inherited Add);
+end;
+
+function TTyHeaderSections.Insert(AIndex: Integer): TTyHeaderSection;
+var
+  i: Integer;
+begin
+  if AIndex < 0 then AIndex := 0;
+  if AIndex > Count then AIndex := Count;
+  BeginUpdate;
+  try
+    Result := Add;
+    Result.Index := AIndex;
+    { OriginalIndex keeps the value Index would have had if nothing had ever moved: the
+      sections at or past the new one's original place move up one (LCL's AddItem). }
+    for i := 0 to Count - 1 do
+      if (Items[i] <> Result) and (Items[i].FOriginalIndex >= AIndex) then
+        Inc(Items[i].FOriginalIndex);
+    Result.FOriginalIndex := AIndex;
+  finally
+    EndUpdate;
+  end;
+end;
+
+procedure TTyHeaderSections.Notify(Item: TCollectionItem; Action: TCollectionNotification);
+var
+  i, gone: Integer;
+begin
+  inherited Notify(Item, Action);
+  { cnExtracting only: every way out of the list passes it (TCollection.RemoveItem -- Delete,
+    Clear, an item freed or moved to another collection), and Delete sends cnDeleting first
+    as well, which counted twice would close the gap twice. }
+  if Action = cnExtracting then
+  begin
+    { The ones that came after the leaving section in the original order close the gap --
+      keyed on its ORIGINAL index, not on where it sits now (LCL's Delete uses the current
+      index, which goes wrong once anything has been dragged). }
+    gone := TTyHeaderSection(Item).FOriginalIndex;
+    for i := 0 to Count - 1 do
+      if (Items[i] <> Item) and (Items[i].FOriginalIndex > gone) then
+        Dec(Items[i].FOriginalIndex);
+  end;
+  if FHeader <> nil then FHeader.SectionsChanged(nil);
+end;
+
+procedure TTyHeaderSections.Update(Item: TCollectionItem);
+begin
+  inherited Update(Item);
+  if FHeader <> nil then FHeader.SectionsChanged(TTyHeaderSection(Item));
 end;
 
 { ---- TTyCustomHeaderControl ---- }
@@ -858,6 +1231,7 @@ begin
   FDropIndex := -1;
   FImagesLink := TChangeLink.Create;
   FImagesLink.OnChange := @ImagesChanged;
+  FSections := CreateSections;
   Width := 300;
   Height := TyDensityHeight(ActiveController, TyHeaderDefaultHeight);
   { A standalone strip is not chrome — it is the control the user acts on: a click on a
@@ -872,10 +1246,56 @@ end;
 
 destructor TTyCustomHeaderControl.Destroy;
 begin
+  { The sections go first and quietly: a section being freed tells its collection, which
+    would tell a strip that is half gone. }
+  if FSections <> nil then FSections.FHeader := nil;
+  FreeAndNil(FSections);
   if FImages <> nil then FImages.UnRegisterChanges(FImagesLink);
   FImages := nil;
   FreeAndNil(FImagesLink);
   inherited Destroy;
+end;
+
+function TTyCustomHeaderControl.CreateSections: TTyHeaderSections;
+begin
+  Result := TTyHeaderSections.Create(Self);
+end;
+
+procedure TTyCustomHeaderControl.SetSections(AValue: TTyHeaderSections);
+begin
+  { The setter is what lets the collection stream at all (FPC's writer and reader both gate
+    on a property having one, TTyCustomHeader.Columns explains); it copies, never adopts. }
+  if AValue <> FSections then FSections.Assign(AValue);
+end;
+
+function TTyCustomHeaderControl.SectionAt(AIndex: Integer): TTyHeaderSection;
+begin
+  if (FSections <> nil) and (AIndex >= 0) and (AIndex < FSections.Count) then
+    Result := FSections[AIndex]
+  else
+    Result := nil;
+end;
+
+function TTyCustomHeaderControl.GetSectionFromOriginalIndex(AOriginalIndex: Integer): TTyHeaderSection;
+var
+  i: Integer;
+begin
+  for i := 0 to FSections.Count - 1 do
+    if FSections[i].OriginalIndex = AOriginalIndex then Exit(FSections[i]);
+  Result := nil;
+end;
+
+procedure TTyCustomHeaderControl.SectionsChanged(AItem: TTyHeaderSection);
+begin
+  if csDestroying in ComponentState then Exit;
+  if AItem = nil then
+  begin
+    { Sections came, went or moved: a press or a drag in flight was about sections that are
+      not where they were, and the pointer is over a different one now. }
+    EndPress;
+    FHotIndex := -1;
+  end;
+  Invalidate;
 end;
 
 procedure TTyCustomHeaderControl.Notification(AComponent: TComponent; Operation: TOperation);
@@ -903,6 +1323,8 @@ begin
 end;
 
 procedure TTyCustomHeaderControl.SetImages(AValue: TCustomImageList);
+var
+  i: Integer;
 begin
   { A 3.x-style form can name an image collection here and the reader hands it over
     unchecked; it is refused before anything treats it as a list (TyAcceptImageList). }
@@ -919,6 +1341,10 @@ begin
     FImages.FreeNotification(Self);
     FImages.RegisterChanges(FImagesLink);
   end;
+  { A list arriving is when an ImageIndex written without one -- a form file's, read before
+    its Images reference was fixed up -- becomes the name at that position. }
+  for i := 0 to FSections.Count - 1 do
+    FSections[i].ResolveImageIndex;
   Invalidate;
 end;
 
@@ -937,93 +1363,62 @@ begin
   Invalidate;
 end;
 
+{ The per-facet accessors read and write through the section, so its setters -- clamping,
+  repaint, OnSectionCheck -- are the only path. Out of range they read the default. }
+
 function TTyCustomHeaderControl.GetSectionChecked(AIndex: Integer): Boolean;
 begin
-  Result := GetSection(AIndex).Checked;
+  Result := (SectionAt(AIndex) <> nil) and SectionAt(AIndex).Checked;
 end;
 
 procedure TTyCustomHeaderControl.SetSectionChecked(AIndex: Integer; AValue: Boolean);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  if FSections[AIndex].Checked = AValue then Exit;
-  FSections[AIndex].Checked := AValue;
-  Invalidate;
-  SectionCheck(AIndex);
+  if SectionAt(AIndex) <> nil then SectionAt(AIndex).Checked := AValue;
 end;
 
 function TTyCustomHeaderControl.GetSectionCheckBox(AIndex: Integer): Boolean;
 begin
-  Result := GetSection(AIndex).CheckBox;
+  Result := (SectionAt(AIndex) <> nil) and SectionAt(AIndex).CheckBox;
 end;
 
 procedure TTyCustomHeaderControl.SetSectionCheckBox(AIndex: Integer; AValue: Boolean);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  if FSections[AIndex].CheckBox = AValue then Exit;
-  FSections[AIndex].CheckBox := AValue;
-  Invalidate;
+  if SectionAt(AIndex) <> nil then SectionAt(AIndex).CheckBox := AValue;
 end;
 
 function TTyCustomHeaderControl.GetSectionImageIndex(AIndex: Integer): Integer;
-var
-  n: Integer;
 begin
-  { DERIVED from the name whenever the list knows it, else the index last written -- the rule
-    TTyColumn.ImageIndex and TTyImageRef follow, so "set the name, read the index" and "set
-    the index, read the name" agree. }
-  Result := -1;
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  if FSections[AIndex].ImageName <> '' then
-  begin
-    n := TyImageIndexOfName(FImages, FSections[AIndex].ImageName);
-    if n >= 0 then Exit(n);
-  end;
-  Result := FSections[AIndex].ImageIndex;
+  if SectionAt(AIndex) <> nil then Result := SectionAt(AIndex).ImageIndex else Result := -1;
 end;
 
 procedure TTyCustomHeaderControl.SetSectionImageIndex(AIndex: Integer; AValue: Integer);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  if AValue < -1 then AValue := -1;
-  FSections[AIndex].ImageIndex := AValue;
-  { The name at that position becomes the durable key -- '' on a list without names, or with
-    no list yet, and the index keeps drawing. }
-  if AValue < 0 then FSections[AIndex].ImageName := ''
-  else FSections[AIndex].ImageName := TyImageNameOfIndex(FImages, AValue);
-  Invalidate;
+  if SectionAt(AIndex) <> nil then SectionAt(AIndex).ImageIndex := AValue;
 end;
 
 function TTyCustomHeaderControl.GetSectionImageName(AIndex: Integer): string;
 begin
-  Result := GetSection(AIndex).ImageName;
+  if SectionAt(AIndex) <> nil then Result := SectionAt(AIndex).ImageName else Result := '';
 end;
 
 procedure TTyCustomHeaderControl.SetSectionImageName(AIndex: Integer; const AValue: string);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  { A written name is the whole truth: it supersedes the index written before it, so a name
-    the list lacks shows no icon rather than whatever the old index pointed at. }
-  FSections[AIndex].ImageName := AValue;
-  FSections[AIndex].ImageIndex := -1;
-  Invalidate;
+  if SectionAt(AIndex) <> nil then SectionAt(AIndex).ImageName := AValue;
 end;
 
 function TTyCustomHeaderControl.GetSectionStyle(AIndex: Integer): TTyHeaderSectionStyle;
 begin
-  Result := GetSection(AIndex).Style;
+  if SectionAt(AIndex) <> nil then Result := SectionAt(AIndex).Style else Result := hsText;
 end;
 
 procedure TTyCustomHeaderControl.SetSectionStyle(AIndex: Integer; AValue: TTyHeaderSectionStyle);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  if FSections[AIndex].Style = AValue then Exit;
-  FSections[AIndex].Style := AValue;
-  Invalidate;
+  if SectionAt(AIndex) <> nil then SectionAt(AIndex).Style := AValue;
 end;
 
 function TTyCustomHeaderControl.CheckBoxShown(AIndex: Integer): Boolean;
 begin
-  Result := FCheckBoxes and (AIndex >= 0) and (AIndex < Length(FSections))
+  Result := FCheckBoxes and (SectionAt(AIndex) <> nil)
     and FSections[AIndex].CheckBox and FSections[AIndex].Visible;
 end;
 
@@ -1044,7 +1439,7 @@ begin
   Result.PadL := MulDiv(6, APPI, 96);
   Result.PadR := MulDiv(6, APPI, 96);
   { A sorted section keeps a gutter for the triangle at its reading end: two glyph widths. }
-  if (AIndex >= 0) and (AIndex < Length(FSections))
+  if (AIndex >= 0) and (AIndex < FSections.Count)
      and (FSections[AIndex].SortDirection <> hsdNone) then
     Result.Gutter := MulDiv(9, APPI, 96) * 2;
   if CheckBoxShown(AIndex) then
@@ -1106,7 +1501,7 @@ end;
 
 function TTyCustomHeaderControl.OwnerDrawn(AIndex: Integer): Boolean;
 begin
-  Result := Assigned(FOnDrawSection) and (AIndex >= 0) and (AIndex < Length(FSections))
+  Result := Assigned(FOnDrawSection) and (AIndex >= 0) and (AIndex < FSections.Count)
     and (FSections[AIndex].Style = hsOwnerDraw);
 end;
 
@@ -1150,20 +1545,14 @@ begin
 end;
 
 procedure TTyCustomHeaderControl.MoveSection(AFromIndex, AToIndex: Integer);
-var
-  i: Integer;
-  tmp: TTyHeaderSection;
 begin
-  if (AFromIndex < 0) or (AFromIndex >= Length(FSections)) then Exit;
+  if (AFromIndex < 0) or (AFromIndex >= FSections.Count) then Exit;
   if AToIndex < 0 then AToIndex := 0;
-  if AToIndex > High(FSections) then AToIndex := High(FSections);
+  if AToIndex > FSections.Count - 1 then AToIndex := FSections.Count - 1;
   if AFromIndex = AToIndex then Exit;
-  tmp := FSections[AFromIndex];
-  if AFromIndex < AToIndex then
-    for i := AFromIndex to AToIndex - 1 do FSections[i] := FSections[i + 1]
-  else
-    for i := AFromIndex downto AToIndex + 1 do FSections[i] := FSections[i - 1];
-  FSections[AToIndex] := tmp;
+  { The collection's own move: the others shift to make room and each section keeps its
+    OriginalIndex, which is what tells a handler where it started. }
+  FSections[AFromIndex].Index := AToIndex;
   { The keyboard's section is a SECTION, not a slot: it moves with the one it was on. }
   if FKeyIndex = AFromIndex then FKeyIndex := AToIndex
   else if (AFromIndex < FKeyIndex) and (FKeyIndex <= AToIndex) then Dec(FKeyIndex)
@@ -1193,20 +1582,20 @@ end;
 
 procedure TTyCustomHeaderControl.SectionClick(AIndex: Integer);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if (AIndex < 0) or (AIndex >= FSections.Count) then Exit;
   if Assigned(FOnSectionClick) then FOnSectionClick(Self, AIndex);
 end;
 
 procedure TTyCustomHeaderControl.SectionResize(AIndex: Integer);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if (AIndex < 0) or (AIndex >= FSections.Count) then Exit;
   if Assigned(FOnSectionResize) then
     FOnSectionResize(Self, AIndex, FSections[AIndex].Width);
 end;
 
 procedure TTyCustomHeaderControl.SectionTrack(AIndex: Integer; AState: TTyHeaderTrackState);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if (AIndex < 0) or (AIndex >= FSections.Count) then Exit;
   { The width is READ here rather than passed in, exactly as LCL reads Section.FWidth
     (headercontrol.inc:167): every phase then reports the section's width AT that phase --
     the width the drag opened at, the live width, the settled width -- and no caller can
@@ -1217,7 +1606,7 @@ end;
 
 procedure TTyCustomHeaderControl.SectionCheck(AIndex: Integer);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if (AIndex < 0) or (AIndex >= FSections.Count) then Exit;
   if Assigned(FOnSectionCheck) then FOnSectionCheck(Self, AIndex);
 end;
 
@@ -1242,95 +1631,45 @@ end;
 
 function TTyCustomHeaderControl.GetSectionCount: Integer;
 begin
-  Result := Length(FSections);
-end;
-
-function TTyCustomHeaderControl.GetSection(AIndex: Integer): TTyHeaderSection;
-begin
-  if (AIndex >= 0) and (AIndex < Length(FSections)) then
-    Result := FSections[AIndex]
-  else
-    Result := Default(TTyHeaderSection);
-end;
-
-procedure TTyCustomHeaderControl.SetSection(AIndex: Integer; const AValue: TTyHeaderSection);
-var
-  wasChecked: Boolean;
-begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  wasChecked := FSections[AIndex].Checked;
-  FSections[AIndex] := AValue;
-  FSections[AIndex].Width := ClampSectionWidth(AIndex, FSections[AIndex].Width);
-  Invalidate;
-  { #428: Checked reports its changes whichever way it is written. }
-  if FSections[AIndex].Checked <> wasChecked then SectionCheck(AIndex);
+  Result := FSections.Count;
 end;
 
 function TTyCustomHeaderControl.ClampSectionWidth(AIndex, AWidth: Integer): Integer;
-var
-  lo, hi: Integer;
 begin
-  Result := AWidth;
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  lo := FSections[AIndex].MinWidth;
-  { No MinWidth of its own -> the strip-wide floor. An explicit MinWidth replaces that floor
-    outright rather than being raised to meet it: a 12px checkbox column is the whole reason
-    the property exists, and clamping it back up to 16 would make it inexpressible again. }
-  if lo <= 0 then lo := TyHeaderMinSectionWidth;
-  if lo < 1 then lo := 1;
-  hi := FSections[AIndex].MaxWidth;      // 0 = unbounded
-  if (hi > 0) and (Result > hi) then Result := hi;
-  // Floor last, so a MinWidth above MaxWidth resolves to MinWidth (LCL's CheckConstraints
-  // order too) rather than silently pinning the section at a width it declared too small.
-  if Result < lo then Result := lo;
+  if SectionAt(AIndex) <> nil then Result := SectionAt(AIndex).ClampWidth(AWidth)
+  else Result := AWidth;
 end;
 
 function TTyCustomHeaderControl.GetSectionVisible(AIndex: Integer): Boolean;
 begin
-  Result := GetSection(AIndex).Visible;
+  { Out of range reads the default, which for Visible is True (THeaderSection.Visible is
+    `default true`, comctrls.pp:3996). }
+  Result := (SectionAt(AIndex) = nil) or SectionAt(AIndex).Visible;
 end;
 
 procedure TTyCustomHeaderControl.SetSectionVisible(AIndex: Integer; AValue: Boolean);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  if FSections[AIndex].Visible = AValue then Exit;
-  FSections[AIndex].Visible := AValue;
-  { A hidden section can no longer be the hot one -- otherwise the highlight would sit on a
-    cell that is not there, and MouseLeave is the only thing that would ever clear it. }
-  if (not AValue) and (FHotIndex = AIndex) then FHotIndex := -1;
-  Invalidate;
+  if SectionAt(AIndex) <> nil then SectionAt(AIndex).Visible := AValue;
 end;
 
 function TTyCustomHeaderControl.GetSectionMinWidth(AIndex: Integer): Integer;
 begin
-  Result := GetSection(AIndex).MinWidth;
+  if SectionAt(AIndex) <> nil then Result := SectionAt(AIndex).MinWidth else Result := 0;
 end;
 
 procedure TTyCustomHeaderControl.SetSectionMinWidth(AIndex: Integer; AValue: Integer);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  if AValue < 0 then AValue := 0;
-  if FSections[AIndex].MinWidth = AValue then Exit;
-  FSections[AIndex].MinWidth := AValue;
-  // Re-apply to the current width: a floor raised past it must take effect now, not at the
-  // next drag -- otherwise the section sits below its own declared minimum.
-  FSections[AIndex].Width := ClampSectionWidth(AIndex, FSections[AIndex].Width);
-  Invalidate;
+  if SectionAt(AIndex) <> nil then SectionAt(AIndex).MinWidth := AValue;
 end;
 
 function TTyCustomHeaderControl.GetSectionMaxWidth(AIndex: Integer): Integer;
 begin
-  Result := GetSection(AIndex).MaxWidth;
+  if SectionAt(AIndex) <> nil then Result := SectionAt(AIndex).MaxWidth else Result := 0;
 end;
 
 procedure TTyCustomHeaderControl.SetSectionMaxWidth(AIndex: Integer; AValue: Integer);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  if AValue < 0 then AValue := 0;
-  if FSections[AIndex].MaxWidth = AValue then Exit;
-  FSections[AIndex].MaxWidth := AValue;
-  FSections[AIndex].Width := ClampSectionWidth(AIndex, FSections[AIndex].Width);
-  Invalidate;
+  if SectionAt(AIndex) <> nil then SectionAt(AIndex).MaxWidth := AValue;
 end;
 
 function TTyCustomHeaderControl.GetEffectiveSectionWidth(AIndex: Integer): Integer;
@@ -1339,7 +1678,7 @@ var
   ppi: Integer;
 begin
   Result := 0;
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if SectionAt(AIndex) = nil then Exit;
   { Go through the SAME pure function the paint goes through, so the two can never
     drift: anything else here would be a second implementation of the tiling.
     The direction is passed even though a reflection preserves every width and this
@@ -1355,50 +1694,41 @@ end;
 
 function TTyCustomHeaderControl.GetSectionText(AIndex: Integer): string;
 begin
-  Result := GetSection(AIndex).Text;
+  if SectionAt(AIndex) <> nil then Result := SectionAt(AIndex).Text else Result := '';
 end;
 
 procedure TTyCustomHeaderControl.SetSectionText(AIndex: Integer; const AValue: string);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  if FSections[AIndex].Text = AValue then Exit;
-  FSections[AIndex].Text := AValue;
-  Invalidate;
+  if SectionAt(AIndex) <> nil then SectionAt(AIndex).Text := AValue;
 end;
 
 function TTyCustomHeaderControl.GetSectionWidth(AIndex: Integer): Integer;
 begin
-  Result := GetSection(AIndex).Width;
+  if SectionAt(AIndex) <> nil then Result := SectionAt(AIndex).Width else Result := 0;
 end;
 
 procedure TTyCustomHeaderControl.SetSectionWidth(AIndex: Integer; AValue: Integer);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  AValue := ClampSectionWidth(AIndex, AValue);
-  if FSections[AIndex].Width = AValue then Exit;
-  FSections[AIndex].Width := AValue;
-  Invalidate;
+  if SectionAt(AIndex) <> nil then SectionAt(AIndex).Width := AValue;
 end;
 
 function TTyCustomHeaderControl.GetSortDirection(AIndex: Integer): TTyHeaderSortDirection;
 begin
-  Result := GetSection(AIndex).SortDirection;
+  if SectionAt(AIndex) <> nil then Result := SectionAt(AIndex).SortDirection
+  else Result := hsdNone;
 end;
 
 procedure TTyCustomHeaderControl.SetSortDirection(AIndex: Integer; AValue: TTyHeaderSortDirection);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  if FSections[AIndex].SortDirection = AValue then Exit;
-  FSections[AIndex].SortDirection := AValue;
-  Invalidate;
+  if SectionAt(AIndex) <> nil then SectionAt(AIndex).SortDirection := AValue;
 end;
 
 function TTyCustomHeaderControl.DeviceWidths: TIntegerDynArray;
 var
   i: Integer;
 begin
-  SetLength(Result, Length(FSections));
-  for i := 0 to High(FSections) do
+  SetLength(Result, FSections.Count);
+  for i := 0 to FSections.Count - 1 do
     { A hidden section tiles at ZERO width rather than being dropped from the array. Dropping
       it would make the rect index stop matching the section index, and every caller here --
       paint, hit-test, resize-edge, EffectiveSectionWidth -- indexes one by the other. Zero
@@ -1417,51 +1747,33 @@ end;
 
 function TTyCustomHeaderControl.AddSection(const AText: string; AWidth: Integer): Integer;
 begin
-  Result := InsertSection(Length(FSections), AText, AWidth);
+  Result := InsertSection(FSections.Count, AText, AWidth);
 end;
 
 function TTyCustomHeaderControl.InsertSection(AIndex: Integer; const AText: string;
   AWidth: Integer): Integer;
 var
-  i: Integer;
+  s: TTyHeaderSection;
 begin
-  if AIndex < 0 then AIndex := 0;
-  if AIndex > Length(FSections) then AIndex := Length(FSections);
-  Result := AIndex;
-  EndPress;   // a press or a drag in flight was about sections that just moved
-  SetLength(FSections, Length(FSections) + 1);
-
-  for i := High(FSections) downto AIndex + 1 do
-    FSections[i] := FSections[i - 1];
-  FSections[AIndex] := Default(TTyHeaderSection);   // Visible (FHidden=False), no constraints
-  FSections[AIndex].Text := AText;
-  FSections[AIndex].Alignment := taLeftJustify;
-  FSections[AIndex].SortDirection := hsdNone;
-  FSections[AIndex].Width := ClampSectionWidth(AIndex, AWidth);
-  { Whatever the pointer was over, it is over a different section now. }
-  if FHotIndex >= AIndex then FHotIndex := -1;
-  Invalidate;
+  FSections.BeginUpdate;
+  try
+    s := FSections.Insert(AIndex);   // clamps AIndex, shifts the OriginalIndex of the rest
+    s.Text := AText;
+    s.Width := AWidth;               // clamped by the section's limits
+    Result := s.Index;
+  finally
+    FSections.EndUpdate;
+  end;
 end;
 
 procedure TTyCustomHeaderControl.DeleteSection(AIndex: Integer);
-var
-  i: Integer;
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
-  EndPress;
-  for i := AIndex to High(FSections) - 1 do
-    FSections[i] := FSections[i + 1];
-  SetLength(FSections, Length(FSections) - 1);
-  if FHotIndex >= Length(FSections) then FHotIndex := -1;
-  Invalidate;
+  if SectionAt(AIndex) <> nil then FSections.Delete(AIndex);
 end;
 
 procedure TTyCustomHeaderControl.ClearSections;
 begin
-  EndPress;
-  SetLength(FSections, 0);
-  FHotIndex := -1;
-  Invalidate;
+  FSections.Clear;
 end;
 
 procedure TTyCustomHeaderControl.ToggleSort(AIndex: Integer);
@@ -1469,17 +1781,18 @@ var
   i: Integer;
   cur: TTyHeaderSortDirection;
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if SectionAt(AIndex) = nil then Exit;
   cur := FSections[AIndex].SortDirection;
+  { Section by section, not inside Begin/EndUpdate: the collection's EndUpdate is a
+    structural change and would drop the hover the click was made under. }
   // Single-sort strip: clear every other section first.
-  for i := 0 to High(FSections) do
+  for i := 0 to FSections.Count - 1 do
     if i <> AIndex then FSections[i].SortDirection := hsdNone;
   case cur of
     hsdNone:       FSections[AIndex].SortDirection := hsdAscending;
     hsdAscending:  FSections[AIndex].SortDirection := hsdDescending;
     hsdDescending: FSections[AIndex].SortDirection := hsdAscending;
   end;
-  Invalidate;
 end;
 
 procedure TTyCustomHeaderControl.PaintSectionBackground(P: TTyPainter; const ACell: TRect;
@@ -1542,7 +1855,7 @@ var
   fontSize, fontWeight: Integer;
   sec: TTyHeaderSection;
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if (AIndex < 0) or (AIndex >= FSections.Count) then Exit;
   sec := FSections[AIndex];
   S := CurrentStyle;
   secStyle := PartStyle('TyTreeHeaderSection', '', TyStatesUnlessDisabled(Self, []));   // #118
@@ -1708,7 +2021,7 @@ procedure TTyCustomHeaderControl.DefaultDrawSection(ACanvas: TCanvas; AIndex: In
 var
   ppi: Integer;
 begin
-  if (AIndex < 0) or (AIndex >= Length(FSections)) then Exit;
+  if (AIndex < 0) or (AIndex >= FSections.Count) then Exit;
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   PaintSectionOnCanvas(ACanvas, AIndex, ARect, ppi,
@@ -1874,7 +2187,7 @@ begin
   inherited MouseMove(Shift, X, Y);
   { #428: a pressed section body that travels past the threshold is a reorder drag. A press on
     a check box never is: it is a check or nothing. }
-  if FDragReorder and (FPressIndex >= 0) and (FPressIndex < Length(FSections))
+  if FDragReorder and (FPressIndex >= 0) and (FPressIndex < FSections.Count)
      and not FPressOnCheck and (ssLeft in Shift) then
   begin
     if (not FDragging)
@@ -1898,7 +2211,7 @@ begin
       Exit;
     end;
   end;
-  if FResizing and (FResizeIndex >= 0) and (FResizeIndex < Length(FSections)) then
+  if FResizing and (FResizeIndex >= 0) and (FResizeIndex < FSections.Count) then
   begin
     { Convert the device-px drag delta to logical px and apply to the start width. The sign
       follows the tiling: a mirrored section is pinned to the strip's right edge and grows
@@ -1953,8 +2266,8 @@ begin
       to come is the end of nothing either, not a click on whatever it lands on. }
     if Button <> mbLeft then FDragCancelled := True;
     inherited MouseUp(Button, Shift, X, Y);
-    if (Button = mbLeft) and (fromIdx >= 0) and (fromIdx < Length(FSections))
-       and (toIdx >= 0) and (toIdx < Length(FSections)) and (fromIdx <> toIdx)
+    if (Button = mbLeft) and (fromIdx >= 0) and (fromIdx < FSections.Count)
+       and (toIdx >= 0) and (toIdx < FSections.Count) and (fromIdx <> toIdx)
        and SectionDrag(fromIdx, toIdx) then
     begin
       MoveSection(fromIdx, toIdx);
