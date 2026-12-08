@@ -294,6 +294,8 @@
   --badge-inset: 2px;
   --breadcrumb-separator-gap: 2px;
   --breadcrumb-separator-size: 14px;
+  --calendar-mark-size: 4px;
+  --calendar-month-gap: 12px;
   --caption-button-width: 46px;
   --card-actions-height: 44px;
   --card-header-height: 36px;
@@ -1134,6 +1136,7 @@ TyCalendarCell { background: none; color: var(--on-surface); border-radius: var(
 TyCalendarCell:hover { background: var(--surface-hover); }
 TyCalendarCell:selected { background: var(--accent); color: var(--on-accent); }
 TyCalendarCell:disabled { color: var(--muted); }
+TyCalendarMark { background: var(--accent); font-weight: var(--font-weight-bold); }
 TyDateTimePicker { background: var(--input-bg); color: var(--on-surface); border-color: var(--input-border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-field); font-size: var(--font-size-base); }
 TyDateTimePicker:hover { border-color: var(--input-border-hover); }
 TyDateTimePicker:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }

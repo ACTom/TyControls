@@ -268,6 +268,21 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    { #457 / #459: the calendar's look and layout. The selection modes stay unpublished here: a
+      field holds one date. }
+    property NumberOfWeeksInView;
+    property MonthColumns;
+    property MonthRows;
+    property OnDrawDayItem;
+    property OnDrawMonthItem;
+    property OnDrawYearItem;
+    property OnDrawDecadeItem;
+    property OnCustomDrawDayItem;
+    property OnCustomDrawMonthItem;
+    property OnCustomDrawYearItem;
+    property OnCustomDrawDecadeItem;
+    property MarkedDates;
+    property OnGetMonthInfo;
   end;
 
 implementation

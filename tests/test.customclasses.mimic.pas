@@ -1059,6 +1059,22 @@ type
     property OnViewChange;
     property Align;
     property Anchors;
+    property NumberOfWeeksInView;
+    property MonthColumns;
+    property MonthRows;
+    property OnDrawDayItem;
+    property OnDrawMonthItem;
+    property OnDrawYearItem;
+    property OnDrawDecadeItem;
+    property OnCustomDrawDayItem;
+    property OnCustomDrawMonthItem;
+    property OnCustomDrawYearItem;
+    property OnCustomDrawDecadeItem;
+    property SelectionMode;
+    property MaxSelectRange;
+    property OnSelectionChange;
+    property MarkedDates;
+    property OnGetMonthInfo;
   end;
 
   TGenCard = class(TTyCustomCard)
@@ -2654,6 +2670,19 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    property NumberOfWeeksInView;
+    property MonthColumns;
+    property MonthRows;
+    property OnDrawDayItem;
+    property OnDrawMonthItem;
+    property OnDrawYearItem;
+    property OnDrawDecadeItem;
+    property OnCustomDrawDayItem;
+    property OnCustomDrawMonthItem;
+    property OnCustomDrawYearItem;
+    property OnCustomDrawDecadeItem;
+    property MarkedDates;
+    property OnGetMonthInfo;
   end;
 
   TGenDBCheckBox = class(TTyCustomDBCheckBox)

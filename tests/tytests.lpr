@@ -126,6 +126,7 @@ uses
   test.designhidden,
   test.designimages,
   test.calendar,
+  test.calendar.vcl,
   test.datetimepicker,
   test.treeview.events,
   test.treeview,

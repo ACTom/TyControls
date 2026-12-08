@@ -61,6 +61,99 @@ type
   TTyCalendarView = (cvMonth, cvYear, cvDecade, cvCentury);
   TCalendarView   = TTyCalendarView;
 
+  { #457: what one item -- a day, or a month / year / decade in a drill-down view -- is, as an
+    owner-draw handler is told it. VCL's TCalendarView hands its handlers the same facts as
+    TViewInfoProperties (vpToday, vpSelected, vpFocused, vpHighlighted).
+      cisSelected    the item is selected (every day of a selected range)
+      cisInRange     a day strictly between the two ends of a selected range
+      cisToday       today (or the month / year / decade holding it)
+      cisOtherMonth  a day of the month before or after the panel's own
+      cisMarked      a marked day (MarkedDates, OnGetMonthInfo)
+      cisHot         under the mouse pointer
+      cisDisabled    outside MinDate..MaxDate (or a year / decade outside the page)
+      cisFocused     the keyboard's day, while the calendar has the focus }
+  TTyCalendarItemState = (cisSelected, cisInRange, cisToday, cisOtherMonth, cisMarked,
+    cisHot, cisDisabled, cisFocused);
+  TTyCalendarItemStates = set of TTyCalendarItemState;
+
+  { #457: the application paints one item -- the owner-draw shape every control here shares
+    (TTyDrawItemEvent in tyControls.ComboBox says why the canvas is a parameter): Sender, the
+    canvas, the item (its date: the day, or the first day of the month / year / decade), its
+    rect in client px, and its state. It REPLACES the item's painting; a handler that wants the
+    default and something more calls DefaultDrawDayItem (or the month / year / decade one). }
+  TTyCalendarDrawItemEvent = procedure(Sender: TObject; ACanvas: TCanvas; ADate: TDateTime;
+    ARect: TRect; AState: TTyCalendarItemStates) of object;
+  { #457: the pre-paint hook. It runs after the item's background is painted and before its
+    content (the number or name, today's ring, the mark); leave DefaultDraw True and the
+    calendar paints the content over what the handler drew, set it False and the handler's
+    drawing is all there is. }
+  TTyCalendarCustomDrawItemEvent = procedure(Sender: TObject; ACanvas: TCanvas;
+    ADate: TDateTime; ARect: TRect; AState: TTyCalendarItemStates;
+    var DefaultDraw: Boolean) of object;
+
+  { #458: what a click or a key selects. VCL's TCalendarView spells the first three the same
+    (TSelectionMode); smRange is TMonthCalendar's MultiSelect -- one run of days, Shift
+    extending it.
+      smNone      nothing: the days are shown, not picked
+      smSingle    one day, Date (the default, and what the calendar always did)
+      smMultiple  any set of days: a click turns a day on or off
+      smRange     one run of days, DateFrom..DateTo }
+  TTyCalendarSelectionMode = (smNone, smSingle, smMultiple, smRange);
+
+  { #459: the days of one month, 1..31. }
+  TTyCalendarDay  = 1..31;
+  TTyCalendarDays = set of TTyCalendarDay;
+  { #459: the calendar asks for the marked days of each month it shows -- VCL's
+    TMonthCalendar.OnGetMonthBoldInfo, with a set for the bit mask. AMarkedDays arrives empty. }
+  TTyCalendarGetMonthInfoEvent = procedure(Sender: TObject; AYear, AMonth: Word;
+    var AMarkedDays: TTyCalendarDays) of object;
+
+  { #459: one marked date. Annual marks the same month and day in every year -- a holiday. }
+  TTyCalendarMark = class(TCollectionItem)
+  private
+    FDate: TDateTime;
+    FAnnual: Boolean;
+    procedure SetDate(AValue: TDateTime);
+    procedure SetAnnual(AValue: Boolean);
+  protected
+    function GetDisplayName: string; override;
+  public
+    procedure Assign(Source: TPersistent); override;
+    { True when this mark falls on ADate. }
+    function Matches(ADate: TDateTime): Boolean;
+  published
+    property Date: TDateTime read FDate write SetDate;
+    property Annual: Boolean read FAnnual write SetAnnual default False;
+  end;
+
+  { #459: the marked dates, editable in the Object Inspector. A change repaints the owner. }
+  TTyCalendarMarks = class(TOwnedCollection)
+  private
+    function GetItem(AIndex: Integer): TTyCalendarMark;
+  protected
+    procedure Update(Item: TCollectionItem); override;
+  public
+    constructor Create(AOwner: TPersistent);
+    function Add: TTyCalendarMark;
+    { Adds a mark on ADate and returns it. }
+    function AddDate(ADate: TDateTime; AAnnual: Boolean = False): TTyCalendarMark;
+    { True when some mark falls on ADate. }
+    function IsMarked(ADate: TDateTime): Boolean;
+    property Items[AIndex: Integer]: TTyCalendarMark read GetItem; default;
+  end;
+
+  { Where a point falls, and on what: HitTest's answer with the item behind it. Panel is the
+    month panel of the days view (-1 elsewhere), Cell the grid cell in it (or in the drill-down
+    view's 4x3 grid; -1 off the grid), Date the day under a cpDate in the days view. ToNext
+    tells which arrow a cpTitleBtn is. }
+  TTyCalendarHitInfo = record
+    Part: TTyCalendarPart;
+    Panel: Integer;
+    Cell: Integer;
+    Date: TDateTime;
+    ToNext: Boolean;
+  end;
+
 const
   { LCL's DefaultDisplaySettings (C:/lazarus/lcl/calendar.pp:46) verbatim. }
   TyDefaultDisplaySettings = [dsShowHeadings, dsShowDayNames];
@@ -146,7 +239,56 @@ function TyCalendarZoomOut(AView: TTyCalView): TTyCalView;
 { Zoom-in: Decades→Years→Months→Days (capped at Days). }
 function TyCalendarZoomIn(AView: TTyCalView): TTyCalView;
 
+const
+  { #459: NumberOfWeeksInView's range -- VCL's TItemsInRow (Vcl.WinXCalendars). }
+  TyCalendarMinWeeks = 2;
+  TyCalendarMaxWeeks = 8;
+  { #459: at most this many month panels across, and down. }
+  TyCalendarMaxMonthPanels = 12;
+  { #459: the gap between two month panels when the theme names no --calendar-month-gap. }
+  TyCalendarMonthGapDefault = 12;
+  { #459: a mark's dot when the theme names no --calendar-mark-size. }
+  TyCalendarMarkSizeDefault = 4;
+
+{ #459: the first day a month panel shows. It is the start of the week holding the 1st of
+  AYear/AMonth -- the top-left cell of TyCalendarMonthGrid -- unless AWeeks rows cannot reach
+  AFocus: a day of that month further down moves the start whole weeks, just far enough that
+  AFocus sits in the last row. So a four-week view follows the keyboard to the 31st instead of
+  losing it below the grid. }
+function TyCalendarGridStart(AYear, AMonth: Word; AFirst: TTyWeekDay; AWeeks: Integer;
+  AFocus: TDateTime): TDateTime;
+
+{ #459: TyCalendarSizeFor for AWeeks rows of days and AColumns x ARows month panels, the
+  panels --calendar-month-gap apart; logical px. AWeeks = 6 and one panel is TyCalendarSizeFor
+  exactly. }
+function TyCalendarSizeForLayout(AController: TTyCustomStyleController;
+  AWeeks, AColumns, ARows: Integer): TSize;
+
+{ #459: month panel AIndex (row by row) of AColumns x ARows inside AClient, AGap px apart. The
+  last column and row take the pixels the division leaves over, so the panels fill the client. }
+function TyCalendarPanelRect(const AClient: TRect; AColumns, ARows, AGap, AIndex: Integer): TRect;
+
 type
+  { #458: a list of days. }
+  TTyCalendarDateArray = array of TDateTime;
+
+  { #459: what OnGetMonthInfo said about one month. }
+  TTyCalendarMonthInfo = record
+    Year, Month: Word;
+    Days: TTyCalendarDays;
+  end;
+
+  { #457: one owner-drawn item of the paint in progress, run on the canvas after EndPaint. R is
+    painter-local. Owner: OnDraw*Item (replace); False: OnCustomDraw*Item (pre-paint). }
+  TTyCalendarPendingItem = record
+    R: TRect;
+    Date: TDateTime;
+    State: TTyCalendarItemStates;
+    View: TTyCalView;
+    Owner: Boolean;
+    Text: string;
+  end;
+
   TTyCustomCalendar = class(TTyCustomControl)
   private
     FDate: TDateTime;
@@ -165,6 +307,126 @@ type
     FOnDayChanged: TNotifyEvent;
     FOnMonthChanged: TNotifyEvent;
     FOnYearChanged: TNotifyEvent;
+    { #459: rows of days per month panel, and the panels across and down. }
+    FWeeksInView: Integer;
+    FMonthColumns: Integer;
+    FMonthRows: Integer;
+    { #457: the item under the pointer -- (panel, cell) in the days view, (-1, cell) in a
+      drill-down view; Cell -1 = none. }
+    FHotPanel: Integer;
+    FHotCell: Integer;
+    { #457: the PPI of the paint in progress (0 outside one), so DefaultDraw*Item called from a
+      handler paints at the scale the calendar is painting at. }
+    FRenderPPI: Integer;
+    { #457: the owner-draw items of the paint in progress, run on the canvas after EndPaint. }
+    FPending: array of TTyCalendarPendingItem;
+    FPendingCount: Integer;
+    FOnDrawDayItem: TTyCalendarDrawItemEvent;
+    FOnDrawMonthItem: TTyCalendarDrawItemEvent;
+    FOnDrawYearItem: TTyCalendarDrawItemEvent;
+    FOnDrawDecadeItem: TTyCalendarDrawItemEvent;
+    FOnCustomDrawDayItem: TTyCalendarCustomDrawItemEvent;
+    FOnCustomDrawMonthItem: TTyCalendarCustomDrawItemEvent;
+    FOnCustomDrawYearItem: TTyCalendarCustomDrawItemEvent;
+    FOnCustomDrawDecadeItem: TTyCalendarCustomDrawItemEvent;
+    { #458: the selection. smRange runs from FRangeAnchor (the end that stays) to FDate (the
+      end the keys and Shift+click move); smMultiple keeps its days in FSelected, ascending,
+      FDate being the keyboard's day. }
+    FSelectionMode: TTyCalendarSelectionMode;
+    FMaxSelectRange: Integer;
+    FRangeAnchor: TDateTime;
+    FSelected: array of TDateTime;
+    FDragSelecting: Boolean;
+    FOnSelectionChange: TNotifyEvent;
+    { #459: marked days -- the collection, the event, and what the event said per month for
+      the months on screen (asked again when the months on screen change). }
+    FMarks: TTyCalendarMarks;
+    FOnGetMonthInfo: TTyCalendarGetMonthInfoEvent;
+    FMonthInfo: array of TTyCalendarMonthInfo;
+    FMonthInfoKey: Integer;
+    procedure SetMarks(AValue: TTyCalendarMarks);
+    function  IsMarksStored: Boolean;
+    procedure SetOnGetMonthInfo(AValue: TTyCalendarGetMonthInfoEvent);
+    { The days of AYear/AMonth OnGetMonthInfo marks, asked once per month on screen. }
+    function  MonthMarks(AYear, AMonth: Word): TTyCalendarDays;
+    { Forgets the event's answers when the months on screen are no longer the ones it gave
+      them for. }
+    procedure CheckMonthInfoKey;
+    procedure SetSelectionMode(AValue: TTyCalendarSelectionMode);
+    procedure SetMaxSelectRange(AValue: Integer);
+    function  GetDateFrom: TDateTime;
+    function  GetDateTo: TDateTime;
+    function  GetSelectionCount: Integer;
+    function  GetSelectedDate(AIndex: Integer): TDateTime;
+    { The selection reduced to one day, ADate -- what Date := and a plain click leave. }
+    procedure CollapseSelection(ADate: TDateTime);
+    { After MinDate / MaxDate moved: the range's ends inside them, the days outside dropped. }
+    procedure ApplyBoundsToSelection;
+    { AEnd moved no further from AAnchor than MaxSelectRange allows, inside MinDate..MaxDate. }
+    function  LimitRange(AAnchor, AEnd: TDateTime): TDateTime;
+    function  IndexOfSelected(ADate: TDateTime): Integer;
+    procedure MultiAdd(ADate: TDateTime);
+    procedure MultiAddRange(AFrom, ATo: TDateTime);
+    procedure MultiToggle(ADate: TDateTime);
+    { What the selection is, compact enough to compare before and after a gesture. }
+    function  SelectionSnapshot: TTyCalendarDateArray;
+    { Fires OnSelectionChange when the selection is no longer ABefore. }
+    procedure SelectionChangedSince(const ABefore: TTyCalendarDateArray);
+    { A day picked with the mouse / a key moving to ADate, done the SelectionMode's way. }
+    procedure DayPicked(ADate: TDateTime; AShift: TShiftState);
+    procedure KeyMoveTo(ADate: TDateTime; AShift: TShiftState);
+    procedure SetWeeksInView(AValue: Integer);
+    procedure SetMonthColumns(AValue: Integer);
+    procedure SetMonthRows(AValue: Integer);
+    { Something that changes the box the calendar wants: re-measure, then repaint. }
+    procedure LayoutChanged;
+    { #459: the month panels: how many, where, and what each shows. }
+    function  PanelCount: Integer;
+    function  PanelGap(APPI: Integer): Integer;
+    function  PanelRect(const AClient: TRect; APPI, AIndex: Integer): TRect;
+    procedure PanelMonth(AIndex: Integer; out AYear, AMonth: Word);
+    function  PanelStart(AIndex: Integer): TDateTime;
+    { False for a spill-over day a panel leaves blank: with several months shown, only the
+      first panel shows the days before its month and only the last the days after it, so no
+      day is on screen twice. }
+    function  PanelShows(AIndex: Integer; ADate: TDateTime): Boolean;
+    { Re-anchors the view so ADate's month is on screen; leaves it alone when it already is. }
+    procedure ShowDateInView(ADate: TDateTime);
+    { #457: the state of a day / of a drill-down item, as painted and as told to a handler. }
+    function  DayState(ADate: TDateTime; APanel, ACell: Integer): TTyCalendarItemStates;
+    function  DrillState(ACell, AValue: Integer; ASpill: Boolean): TTyCalendarItemStates;
+    { #457: the painted look of one item. ABack paints its background, AContent what sits on
+      it. Every painter of an item goes through these -- the calendar's own paint, the content
+      pass after a custom-draw handler, and DefaultDraw*Item. S is the calendar's style. }
+    procedure PaintDayItem(P: TTyPainter; const S: TTyStyleSet; const R: TRect;
+      ADate: TDateTime; AState: TTyCalendarItemStates; ABack, AContent: Boolean);
+    procedure PaintDrillItem(P: TTyPainter; const S: TTyStyleSet; const R: TRect;
+      const AText: string; AState: TTyCalendarItemStates; ABack, AContent: Boolean);
+    { #457: a drill-down view's cell AIndex: its date, text, value (the month 1..12, the year,
+      the decade's first year) and whether it spills outside the page. False for a cell whose
+      year lies outside 1..9999: it is shown, but no handler hears of it. }
+    function  DrillItem(AIndex: Integer; out ADate: TDateTime; out AText: string;
+      out AValue: Integer; out ASpill: Boolean): Boolean;
+    { The text a drill-down item of view AView shows for ADate. }
+    function  DrillText(AView: TTyCalView; ADate: TDateTime): string;
+    { HitInfo; AMeasure False skips measuring the title (a pointer move needs no month/year
+      split, and the measure builds a bitmap). }
+    function  DoHitInfo(APoint: TPoint; AMeasure: Boolean): TTyCalendarHitInfo;
+    { The month Home / End walk: the keyboard day's, when it is on screen in its own month's
+      panel, else the first panel's. }
+    procedure KeyMonth(out AYear, AMonth: Word);
+    { #457: queue one item for the canvas pass after EndPaint. }
+    procedure AddPending(const R: TRect; ADate: TDateTime; AState: TTyCalendarItemStates;
+      AView: TTyCalView; AOwner: Boolean; const AText: string);
+    { #457: run the queued handlers on ACanvas (ARect = the painted rect), and paint the content
+      of the custom-drawn items that kept DefaultDraw. }
+    procedure RunOwnerDraw(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+    function  DrawEventFor(AView: TTyCalView): TTyCalendarDrawItemEvent;
+    function  CustomDrawEventFor(AView: TTyCalView): TTyCalendarCustomDrawItemEvent;
+    { #457: paint item ADate of view AView with its default look into ARect of ACanvas. }
+    procedure DefaultDrawItem(ACanvas: TCanvas; AView: TTyCalView; ADate: TDateTime;
+      const ARect: TRect; AState: TTyCalendarItemStates);
+    procedure SetHot(APanel, ACell: Integer);
     procedure SetDate(AValue: TDateTime);
     { The only writer of FDate outside the user-gesture path. Takes the date AS GIVEN
       (no range check, no clamp) and re-anchors the view on it. Split out of SetDate so
@@ -188,28 +450,30 @@ type
     procedure SelectDate(ANewDate: TDateTime);
     { Changes ViewMode and fires OnViewChange. }
     procedure ChangeViewMode(ANewMode: TTyCalView);
-    { Computes layout metrics given current size + APPI.
+    { Computes ONE month panel's layout for its size + APPI, panel-local (0,0 = the panel's
+      top-left).
       HeaderH   = arrow+title band height (device px)
       WeekdayH  = weekday-names row height (device px)
       WkNumW    = week-number column width (device px; 0 if WeekNumbers=False)
       ColW      = cell width (device px)
       RowH      = cell row height (device px)
-      GridRect  = full 6x7 grid area in ARect-local coords }
+      GridRect  = the NumberOfWeeksInView x 7 grid area }
     procedure CalcLayout(const ARect: TRect; APPI: Integer;
       out HeaderH, WeekdayH, WkNumW, ColW, RowH: Integer; out GridRect: TRect);
     { Computes a 4x3 grid rect for drill-down views (Months/Years/Decades).
       Returns the grid rect that occupies the area below the header. }
     procedure CalcLayout4x3(const ARect: TRect; APPI: Integer;
       out HeaderH, ColW, RowH: Integer; out GridRect: TRect);
-    { Render the Months view. }
-    procedure RenderMonthsView(P: TTyPainter; const ARect: TRect; APPI: Integer;
+    { Render one month panel of the days view (APanelRect in painter coords). }
+    procedure RenderPanel(P: TTyPainter; AIndex: Integer; const APanelRect: TRect;
+      APPI: Integer; const S: TTyStyleSet);
+    { Render the Months / Years / Decades view: the header, then the 4x3 items. }
+    procedure RenderDrillView(P: TTyPainter; const ARect: TRect; APPI: Integer;
       const S: TTyStyleSet; HeaderH, ColW, RowH: Integer; const GridRect: TRect);
-    { Render the Years view. }
-    procedure RenderYearsView(P: TTyPainter; const ARect: TRect; APPI: Integer;
-      const S: TTyStyleSet; HeaderH, ColW, RowH: Integer; const GridRect: TRect);
-    { Render the Decades view. }
-    procedure RenderDecadesView(P: TTyPainter; const ARect: TRect; APPI: Integer;
-      const S: TTyStyleSet; HeaderH, ColW, RowH: Integer; const GridRect: TRect);
+    { The title a panel / the drill-down view shows -- what RenderTo draws and HitTest
+      measures, from one place. }
+    function  PanelTitle(AIndex: Integer): string;
+    function  DrillTitle: string;
   protected
     { #114: what AutoSize asks for -- see the body. }
     procedure CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
@@ -218,9 +482,61 @@ type
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    { #457: tracks the item under the pointer -- the hot state, and the theme's :hover look. }
+    procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
+    { #458: ends a range drag. }
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseLeave; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    procedure DoEnter; override;
+    procedure DoExit; override;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { #459: True when ADate is marked -- by MarkedDates or by OnGetMonthInfo. }
+    function IsDateMarked(ADate: TDateTime): Boolean;
+    { #459: ask OnGetMonthInfo again for the months on screen -- after the data behind it
+      changed. (It is asked anew by itself whenever other months come on screen.) }
+    procedure RefreshMonthInfo;
+    { #457: paint a day / month / year / decade item with the calendar's own look into ARect
+      of ACanvas -- for an OnDraw*Item handler that wants the default and something on top.
+      AState is what the handler was given (or any other state, to draw that look). }
+    procedure DefaultDrawDayItem(ACanvas: TCanvas; ADate: TDateTime; const ARect: TRect;
+      AState: TTyCalendarItemStates);
+    procedure DefaultDrawMonthItem(ACanvas: TCanvas; ADate: TDateTime; const ARect: TRect;
+      AState: TTyCalendarItemStates);
+    procedure DefaultDrawYearItem(ACanvas: TCanvas; ADate: TDateTime; const ARect: TRect;
+      AState: TTyCalendarItemStates);
+    procedure DefaultDrawDecadeItem(ACanvas: TCanvas; ADate: TDateTime; const ARect: TRect;
+      AState: TTyCalendarItemStates);
+    { HitTest's answer with the item behind it: which panel, cell and day a client point is
+      on. }
+    function HitInfo(APoint: TPoint): TTyCalendarHitInfo;
+    { #459: the day at client point APoint in the days view; False off the days, on a blank
+      cell, or in a drill-down view. }
+    function DateAt(APoint: TPoint; out ADate: TDateTime): Boolean;
+    { #459: the client rect of day ADate's cell in the days view; empty when it is not on
+      screen. With several months shown a day is in one panel only. }
+    function DayItemRect(ADate: TDateTime): TRect;
+    { #458: True when ADate is selected (never in smNone). }
+    function IsDateSelected(ADate: TDateTime): Boolean;
+    { #458: select AFrom..ATo, inside MinDate..MaxDate: smRange takes it as its run (AFrom the
+      end that stays, MaxSelectRange applies), smMultiple as its set, smSingle takes AFrom.
+      Like Date :=, from code: no event fires. }
+    procedure SelectRange(AFrom, ATo: TDateTime);
+    { #458: VCL TCalendarView's names. smMultiple adds / removes one day; smSingle takes the day;
+      smRange widens its run to it. Days outside MinDate..MaxDate are ignored. No event fires. }
+    procedure AddToSelectedDates(ADate: TDateTime);
+    function RemoveFromSelectedDates(ADate: TDateTime): Boolean;
+    { #458: smMultiple: no day selected. smRange: the run is Date alone. }
+    procedure ClearSelection;
+    { #458: the first and last selected day: the run in smRange, the earliest and latest in
+      smMultiple, Date otherwise. }
+    property DateFrom: TDateTime read GetDateFrom;
+    property DateTo: TDateTime read GetDateTo;
+    { #458: how many days are selected, and each of them in order (VCL TCalendarView). }
+    property SelectionCount: Integer read GetSelectionCount;
+    property SelectedDates[AIndex: Integer]: TDateTime read GetSelectedDate;
     { "Get as close as you can" -- the pre-3.0 behaviour of Date :=, now under a name
       that says so. Moves the selection to the nearest day inside MinDate..MaxDate and
       never raises. Use this where an out-of-range value is EXPECTED and harmless (a
@@ -302,6 +618,53 @@ type
     property OnAccept: TNotifyEvent read FOnAccept write FOnAccept;
     { Fires when ViewMode changes (zoom in/out). }
     property OnViewChange: TNotifyEvent read FOnViewChange write FOnViewChange;
+    { #459: rows of days in a month panel, 2..8 (VCL's TCalendarView.NumberOfWeeksInView).
+      Six holds any month; fewer show the weeks from the one holding the 1st, and follow the
+      keyboard further down; more go on into the next month. }
+    property NumberOfWeeksInView: Integer read FWeeksInView write SetWeeksInView default 6;
+    { #459: month panels side by side, and one above the other, 1..12 each. Each has its own
+      title; the arrows sit on the first panel (back) and the last of the top row (on), and
+      move every panel a month. ViewMonth / ViewYear is the first panel's month. }
+    property MonthColumns: Integer read FMonthColumns write SetMonthColumns default 1;
+    property MonthRows: Integer read FMonthRows write SetMonthRows default 1;
+    { #457: owner draw -- see TTyCalendarDrawItemEvent. Day items in the days view, month
+      items in the months view, year and decade items in the years and decades views. }
+    property OnDrawDayItem: TTyCalendarDrawItemEvent read FOnDrawDayItem write FOnDrawDayItem;
+    property OnDrawMonthItem: TTyCalendarDrawItemEvent read FOnDrawMonthItem write FOnDrawMonthItem;
+    property OnDrawYearItem: TTyCalendarDrawItemEvent read FOnDrawYearItem write FOnDrawYearItem;
+    property OnDrawDecadeItem: TTyCalendarDrawItemEvent read FOnDrawDecadeItem write FOnDrawDecadeItem;
+    { #457: custom draw -- see TTyCalendarCustomDrawItemEvent. An item with both handlers is
+      owner-drawn: OnDraw*Item wins. }
+    property OnCustomDrawDayItem: TTyCalendarCustomDrawItemEvent read FOnCustomDrawDayItem
+      write FOnCustomDrawDayItem;
+    property OnCustomDrawMonthItem: TTyCalendarCustomDrawItemEvent read FOnCustomDrawMonthItem
+      write FOnCustomDrawMonthItem;
+    property OnCustomDrawYearItem: TTyCalendarCustomDrawItemEvent read FOnCustomDrawYearItem
+      write FOnCustomDrawYearItem;
+    property OnCustomDrawDecadeItem: TTyCalendarCustomDrawItemEvent read FOnCustomDrawDecadeItem
+      write FOnCustomDrawDecadeItem;
+    { #458: what a click or a key selects -- see TTyCalendarSelectionMode. smRange: a click
+      starts a run, Shift+click, a drag or Shift+arrow moves its far end. smMultiple: a click
+      or Space turns a day on or off, Shift+click adds the days from the last one clicked,
+      the arrows move the keyboard's day. Date is always the keyboard's day. }
+    property SelectionMode: TTyCalendarSelectionMode read FSelectionMode write SetSelectionMode
+      default smSingle;
+    { #458: the most days a run may hold in smRange (TMonthCalendar's MaxSelectRange); 0, the
+      default, is no limit. }
+    property MaxSelectRange: Integer read FMaxSelectRange write SetMaxSelectRange default 0;
+    { #458: the user changed which days are selected -- in any mode, after OnChange. Not fired
+      for changes made from code. }
+    property OnSelectionChange: TNotifyEvent read FOnSelectionChange write FOnSelectionChange;
+    { #459: dates shown with the marked look -- holidays, deadlines. The look is the theme's
+      (the TyCalendarMark part: its background is the dot under the day, its font-weight and
+      color the day's number), so every skin draws it its own way. Edited in the Object
+      Inspector; an Annual mark falls on its month and day every year. }
+    property MarkedDates: TTyCalendarMarks read FMarks write SetMarks stored IsMarksStored;
+    { #459: the calendar asks for the marked days of each month it shows (VCL TMonthCalendar's
+      OnGetMonthBoldInfo). Asked once per month while those months stay on screen; call
+      RefreshMonthInfo when the answers change. }
+    property OnGetMonthInfo: TTyCalendarGetMonthInfoEvent read FOnGetMonthInfo
+      write SetOnGetMonthInfo;
   end;
 
   { TTyCalendar publishes TTyCustomCalendar's properties; everything lives in TTyCustomCalendar. }
@@ -376,6 +739,22 @@ type
     property OnViewChange;
     property Align;
     property Anchors;
+    property NumberOfWeeksInView;
+    property MonthColumns;
+    property MonthRows;
+    property OnDrawDayItem;
+    property OnDrawMonthItem;
+    property OnDrawYearItem;
+    property OnDrawDecadeItem;
+    property OnCustomDrawDayItem;
+    property OnCustomDrawMonthItem;
+    property OnCustomDrawYearItem;
+    property OnCustomDrawDecadeItem;
+    property SelectionMode;
+    property MaxSelectRange;
+    property OnSelectionChange;
+    property MarkedDates;
+    property OnGetMonthInfo;
   end;
 
 implementation
@@ -383,7 +762,98 @@ implementation
 uses
   { Only for the name resourcestrings + the load sentinel; kept out of the
     interface uses so the dependency stays one-way and invisible to hosts. }
-  tyControls.StrConsts;
+  tyControls.StrConsts,
+  { IntersectClipRect for the owner-draw pass -- LCL's, after Windows, so it is the one
+    every widgetset has. }
+  LCLIntf;
+
+{ TTyCalendarMark / TTyCalendarMarks (#459) }
+
+procedure TTyCalendarMark.SetDate(AValue: TDateTime);
+begin
+  AValue := DateOf(AValue);
+  if FDate = AValue then Exit;
+  FDate := AValue;
+  Changed(False);
+end;
+
+procedure TTyCalendarMark.SetAnnual(AValue: Boolean);
+begin
+  if FAnnual = AValue then Exit;
+  FAnnual := AValue;
+  Changed(False);
+end;
+
+function TTyCalendarMark.GetDisplayName: string;
+begin
+  Result := DateToStr(FDate);
+  if FAnnual then Result := Result + ' (annual)';
+end;
+
+procedure TTyCalendarMark.Assign(Source: TPersistent);
+begin
+  if Source is TTyCalendarMark then
+  begin
+    FDate := TTyCalendarMark(Source).FDate;
+    FAnnual := TTyCalendarMark(Source).FAnnual;
+    Changed(False);
+  end
+  else
+    inherited Assign(Source);
+end;
+
+function TTyCalendarMark.Matches(ADate: TDateTime): Boolean;
+var
+  y1, m1, d1, y2, m2, d2: Word;
+begin
+  if not FAnnual then Exit(DateOf(ADate) = FDate);
+  DecodeDate(FDate, y1, m1, d1);
+  DecodeDate(ADate, y2, m2, d2);
+  Result := (m1 = m2) and (d1 = d2);
+end;
+
+constructor TTyCalendarMarks.Create(AOwner: TPersistent);
+begin
+  inherited Create(AOwner, TTyCalendarMark);
+end;
+
+function TTyCalendarMarks.GetItem(AIndex: Integer): TTyCalendarMark;
+begin
+  Result := TTyCalendarMark(inherited Items[AIndex]);
+end;
+
+procedure TTyCalendarMarks.Update(Item: TCollectionItem);
+begin
+  inherited Update(Item);
+  if Owner is TTyCustomCalendar then
+    TTyCustomCalendar(Owner).Invalidate;
+end;
+
+function TTyCalendarMarks.Add: TTyCalendarMark;
+begin
+  Result := TTyCalendarMark(inherited Add);
+end;
+
+function TTyCalendarMarks.AddDate(ADate: TDateTime; AAnnual: Boolean): TTyCalendarMark;
+begin
+  BeginUpdate;
+  try
+    Result := Add;
+    Result.Date := ADate;
+    Result.Annual := AAnnual;
+  finally
+    EndUpdate;
+  end;
+end;
+
+function TTyCalendarMarks.IsMarked(ADate: TDateTime): Boolean;
+var
+  i: Integer;
+begin
+  for i := 0 to Count - 1 do
+    if Items[i].Matches(ADate) then Exit(True);
+  Result := False;
+end;
 
 { TyDateTimeNamesTranslated }
 
@@ -528,6 +998,50 @@ begin
   Result := row * ACols + col;
 end;
 
+{ TyCalendarGridStart (#459) }
+
+function TyCalendarGridStart(AYear, AMonth: Word; AFirst: TTyWeekDay; AWeeks: Integer;
+  AFocus: TDateTime): TDateTime;
+var
+  firstOfMonth, lastOfMonth, lastShown, f: TDateTime;
+  lead: Integer;
+begin
+  AFirst := TyResolveFirstDayOfWeek(AFirst);
+  firstOfMonth := EncodeDate(AYear, AMonth, 1);
+  // DayOfWeek: 1=Sun..7=Sat  ->  0=Sun..6=Sat; the same lead TyCalendarMonthGrid counts
+  lead := (DayOfWeek(firstOfMonth) - 1 - Ord(AFirst) + 7) mod 7;
+  Result := firstOfMonth - lead;
+  if AWeeks < 1 then AWeeks := 1;
+  lastOfMonth := EncodeDate(AYear, AMonth, DaysInAMonth(AYear, AMonth));
+  lastShown := Result + 7 * AWeeks - 1;
+  f := DateOf(AFocus);
+  if (f >= firstOfMonth) and (f <= lastOfMonth) and (f > lastShown) then
+    Result := Result + 7 * ((Trunc(f - lastShown) + 6) div 7);
+end;
+
+{ TyCalendarPanelRect (#459) }
+
+function TyCalendarPanelRect(const AClient: TRect; AColumns, ARows, AGap, AIndex: Integer): TRect;
+var
+  pw, ph, c, r: Integer;
+begin
+  if AColumns < 1 then AColumns := 1;
+  if ARows < 1 then ARows := 1;
+  if AGap < 0 then AGap := 0;
+  pw := (AClient.Right - AClient.Left - (AColumns - 1) * AGap) div AColumns;
+  ph := (AClient.Bottom - AClient.Top - (ARows - 1) * AGap) div ARows;
+  if pw < 1 then pw := 1;
+  if ph < 1 then ph := 1;
+  c := AIndex mod AColumns;
+  r := AIndex div AColumns;
+  Result.Left := AClient.Left + c * (pw + AGap);
+  Result.Top  := AClient.Top + r * (ph + AGap);
+  if c = AColumns - 1 then Result.Right := AClient.Right
+  else Result.Right := Result.Left + pw;
+  if r = ARows - 1 then Result.Bottom := AClient.Bottom
+  else Result.Bottom := Result.Top + ph;
+end;
+
 { TTyCustomCalendar }
 
 constructor TTyCustomCalendar.Create(AOwner: TComponent);
@@ -544,6 +1058,15 @@ begin
   FShowToday    := True;
   FReadOnly     := False;
   FViewMode     := cvmDays;
+  FWeeksInView  := 6;
+  FMonthColumns := 1;
+  FMonthRows    := 1;
+  FHotPanel     := -1;
+  FHotCell      := -1;
+  FSelectionMode := smSingle;
+  CollapseSelection(FDate);
+  FMarks        := TTyCalendarMarks.Create(Self);
+  FMonthInfoKey := -1;
   TabStop       := True;
   { The default size and a dropdown host's popup size are the SAME question, so they go
     through the same function -- see TyCalendarSizeFor. }
@@ -554,13 +1077,84 @@ begin
   FViewMonth := dm;
 end;
 
+destructor TTyCustomCalendar.Destroy;
+begin
+  FreeAndNil(FMarks);
+  inherited Destroy;
+end;
+
+{ ---- #459: marked dates ---- }
+
+procedure TTyCustomCalendar.SetMarks(AValue: TTyCalendarMarks);
+begin
+  FMarks.Assign(AValue);
+end;
+
+function TTyCustomCalendar.IsMarksStored: Boolean;
+begin
+  { an empty collection writes nothing, so a form that never marks a date keeps its text }
+  Result := FMarks.Count > 0;
+end;
+
+procedure TTyCustomCalendar.SetOnGetMonthInfo(AValue: TTyCalendarGetMonthInfoEvent);
+begin
+  FOnGetMonthInfo := AValue;
+  RefreshMonthInfo;
+end;
+
+procedure TTyCustomCalendar.RefreshMonthInfo;
+begin
+  FMonthInfo := nil;
+  Invalidate;
+end;
+
+procedure TTyCustomCalendar.CheckMonthInfoKey;
+var
+  key: Integer;
+begin
+  { at most 9999 * 12 + 12 months, 144 panels, 8 weeks: inside 32 bits }
+  key := ((Integer(FViewYear) * 12 + Integer(FViewMonth)) * 200 + PanelCount) * 16 + FWeeksInView;
+  if key = FMonthInfoKey then Exit;
+  FMonthInfoKey := key;
+  FMonthInfo := nil;
+end;
+
+function TTyCustomCalendar.MonthMarks(AYear, AMonth: Word): TTyCalendarDays;
+var
+  i, n: Integer;
+begin
+  Result := [];
+  if not Assigned(FOnGetMonthInfo) then Exit;
+  CheckMonthInfoKey;
+  for i := 0 to High(FMonthInfo) do
+    if (FMonthInfo[i].Year = AYear) and (FMonthInfo[i].Month = AMonth) then
+      Exit(FMonthInfo[i].Days);
+  FOnGetMonthInfo(Self, AYear, AMonth, Result);
+  n := Length(FMonthInfo);
+  SetLength(FMonthInfo, n + 1);
+  FMonthInfo[n].Year := AYear;
+  FMonthInfo[n].Month := AMonth;
+  FMonthInfo[n].Days := Result;
+end;
+
+function TTyCustomCalendar.IsDateMarked(ADate: TDateTime): Boolean;
+var
+  y, m, d: Word;
+begin
+  if FMarks.IsMarked(ADate) then Exit(True);
+  if not Assigned(FOnGetMonthInfo) then Exit(False);
+  DecodeDate(ADate, y, m, d);
+  Result := d in MonthMarks(y, m);
+end;
+
 procedure TTyCustomCalendar.CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
   WithThemeSpace: Boolean);
 var
   sz: TSize;
 begin
-  { The month the theme lays out (TyCalendarSizeFor), which is also its default size. }
-  sz := TyCalendarSizeFor(ActiveController);
+  { The month the theme lays out (TyCalendarSizeFor), which is also its default size -- for
+    as many weeks and month panels as the calendar shows (#459). }
+  sz := TyCalendarSizeForLayout(ActiveController, FWeeksInView, FMonthColumns, FMonthRows);
   PreferredWidth := MulDiv(sz.cx, Font.PixelsPerInch, 96);
   PreferredHeight := MulDiv(sz.cy, Font.PixelsPerInch, 96);
 end;
@@ -573,15 +1167,35 @@ end;
 procedure TTyCustomCalendar.StoreDate(AValue: TDateTime);
 var
   d: TDateTime;
-  dy, dm, dd: Word;
 begin
   d := DateOf(AValue);
   if DateOf(FDate) = d then Exit;
   FDate := d;
-  DecodeDate(FDate, dy, dm, dd);
-  FViewYear  := dy;
-  FViewMonth := dm;
+  ShowDateInView(FDate);
   Invalidate;
+end;
+
+{ One panel: the view is the date's month, as it always was. Several: the view moves only when
+  the date is off screen, and then just far enough -- so walking the keyboard from the first
+  panel into the second does not throw the second month into the first panel's place. }
+procedure TTyCustomCalendar.ShowDateInView(ADate: TDateTime);
+var
+  dy, dm, dd: Word;
+  idx, first, n: Integer;
+begin
+  DecodeDate(ADate, dy, dm, dd);
+  idx   := Integer(dy) * 12 + Integer(dm) - 1;
+  first := Integer(FViewYear) * 12 + Integer(FViewMonth) - 1;
+  n     := PanelCount;
+  if (n <= 1) or (idx < first) then
+    first := idx
+  else if idx > first + n - 1 then
+    first := idx - n + 1
+  else
+    Exit;
+  if first < 12 then first := 12;   // year 1
+  FViewYear  := first div 12;
+  FViewMonth := first mod 12 + 1;
 end;
 
 { An out-of-range write used to be clamped in SILENCE: the caller read Date back and got
@@ -612,6 +1226,7 @@ begin
   if csLoading in ComponentState then
   begin
     StoreDate(TyCalendarClampDate(AValue, FMinDate, FMaxDate));
+    CollapseSelection(FDate);
     Exit;
   end;
   if not TyCalendarInRange(AValue, FMinDate, FMaxDate) then
@@ -622,11 +1237,14 @@ begin
       [DateToStr(DateOf(AValue)), TyCalendarBoundText(FMinDate),
        TyCalendarBoundText(FMaxDate)]);
   StoreDate(AValue);
+  { #458: Date := selects that day and only that day, whatever was selected before. }
+  CollapseSelection(FDate);
 end;
 
 procedure TTyCustomCalendar.SetDateClamped(AValue: TDateTime);
 begin
   StoreDate(TyCalendarClampDate(AValue, FMinDate, FMaxDate));
+  CollapseSelection(FDate);
 end;
 
 { Moving a bound past the standing date is the caller changing the rules, not passing a
@@ -643,6 +1261,7 @@ begin
   if (FMinDate <> 0) and (FMaxDate <> 0) and (DateOf(FMinDate) > DateOf(FMaxDate)) then
     FMaxDate := FMinDate;
   StoreDate(TyCalendarClampDate(FDate, FMinDate, FMaxDate));
+  ApplyBoundsToSelection;
   Invalidate;       // always repaint: enabled/disabled cell appearance changed
 end;
 
@@ -653,6 +1272,7 @@ begin
   if (FMaxDate <> 0) and (FMinDate <> 0) and (DateOf(FMaxDate) < DateOf(FMinDate)) then
     FMinDate := FMaxDate;   { #180: and the other way round }
   StoreDate(TyCalendarClampDate(FDate, FMinDate, FMaxDate));
+  ApplyBoundsToSelection;
   Invalidate;       // always repaint: enabled/disabled cell appearance changed
 end;
 
@@ -733,8 +1353,7 @@ begin
   DecodeDate(oldDate, oy, om, od);
   FDate := d;
   DecodeDate(FDate, dy, dm, dd);
-  FViewYear  := dy;
-  FViewMonth := dm;
+  ShowDateInView(FDate);
   Invalidate;
   { LCL's order, from LMChanged (calendar.pp:443-453): year, month, day, then OnChange.
     A handler chain that reloads on OnMonthChanged and then reads Date in OnChange
@@ -743,14 +1362,506 @@ begin
   if (om <> dm) and Assigned(FOnMonthChanged) then FOnMonthChanged(Self);
   if (od <> dd) and Assigned(FOnDayChanged)   then FOnDayChanged(Self);
   if Assigned(FOnChange) then FOnChange(Self);
+  { #458: in smSingle the day IS the selection; the other modes report their own. }
+  if FSelectionMode = smSingle then
+  begin
+    CollapseSelection(FDate);
+    if Assigned(FOnSelectionChange) then FOnSelectionChange(Self);
+  end;
+end;
+
+{ ---- #458: selection modes ---- }
+
+procedure TTyCustomCalendar.SetSelectionMode(AValue: TTyCalendarSelectionMode);
+begin
+  if FSelectionMode = AValue then Exit;
+  FSelectionMode := AValue;
+  CollapseSelection(FDate);
+end;
+
+procedure TTyCustomCalendar.SetMaxSelectRange(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  FMaxSelectRange := AValue;
+end;
+
+procedure TTyCustomCalendar.CollapseSelection(ADate: TDateTime);
+begin
+  FRangeAnchor := DateOf(ADate);
+  SetLength(FSelected, 1);
+  FSelected[0] := DateOf(ADate);
+  Invalidate;
+end;
+
+procedure TTyCustomCalendar.ApplyBoundsToSelection;
+var
+  i, n: Integer;
+begin
+  FRangeAnchor := TyCalendarClampDate(FRangeAnchor, FMinDate, FMaxDate);
+  n := 0;
+  for i := 0 to High(FSelected) do
+    if TyCalendarInRange(FSelected[i], FMinDate, FMaxDate) then
+    begin
+      FSelected[n] := FSelected[i];
+      Inc(n);
+    end;
+  SetLength(FSelected, n);
+end;
+
+function TTyCustomCalendar.LimitRange(AAnchor, AEnd: TDateTime): TDateTime;
+begin
+  Result := DateOf(AEnd);
+  AAnchor := DateOf(AAnchor);
+  if FMaxSelectRange > 0 then
+  begin
+    if Result - AAnchor >= FMaxSelectRange then
+      Result := AAnchor + FMaxSelectRange - 1
+    else if AAnchor - Result >= FMaxSelectRange then
+      Result := AAnchor - FMaxSelectRange + 1;
+  end;
+  Result := TyCalendarClampDate(Result, FMinDate, FMaxDate);
+end;
+
+function TTyCustomCalendar.IndexOfSelected(ADate: TDateTime): Integer;
+var
+  lo, hi, mid: Integer;
+  d: TDateTime;
+begin
+  d := DateOf(ADate);
+  lo := 0;
+  hi := High(FSelected);
+  while lo <= hi do
+  begin
+    mid := (lo + hi) div 2;
+    if FSelected[mid] = d then Exit(mid);
+    if FSelected[mid] < d then lo := mid + 1 else hi := mid - 1;
+  end;
+  Result := -1;
+end;
+
+procedure TTyCustomCalendar.MultiAdd(ADate: TDateTime);
+var
+  d: TDateTime;
+  i, n: Integer;
+begin
+  d := DateOf(ADate);
+  if not TyCalendarInRange(d, FMinDate, FMaxDate) then Exit;
+  if IndexOfSelected(d) >= 0 then Exit;
+  n := Length(FSelected);
+  SetLength(FSelected, n + 1);
+  i := n;
+  while (i > 0) and (FSelected[i - 1] > d) do
+  begin
+    FSelected[i] := FSelected[i - 1];
+    Dec(i);
+  end;
+  FSelected[i] := d;
+end;
+
+procedure TTyCustomCalendar.MultiAddRange(AFrom, ATo: TDateTime);
+var
+  t, last: TDateTime;
+begin
+  t := DateOf(AFrom);
+  last := DateOf(ATo);
+  if t > last then
+  begin
+    last := t;
+    t := DateOf(ATo);
+  end;
+  while t <= last do
+  begin
+    MultiAdd(t);
+    t := t + 1;
+  end;
+end;
+
+procedure TTyCustomCalendar.MultiToggle(ADate: TDateTime);
+var
+  i, j: Integer;
+begin
+  i := IndexOfSelected(ADate);
+  if i < 0 then
+  begin
+    MultiAdd(ADate);
+    Exit;
+  end;
+  for j := i to High(FSelected) - 1 do
+    FSelected[j] := FSelected[j + 1];
+  SetLength(FSelected, Length(FSelected) - 1);
+end;
+
+function TTyCustomCalendar.SelectionSnapshot: TTyCalendarDateArray;
+begin
+  case FSelectionMode of
+    smNone: Result := nil;
+    smRange:
+      begin
+        SetLength(Result, 2);
+        Result[0] := GetDateFrom;
+        Result[1] := GetDateTo;
+      end;
+    smMultiple: Result := Copy(FSelected, 0, Length(FSelected));
+  else
+    SetLength(Result, 1);
+    Result[0] := DateOf(FDate);
+  end;
+end;
+
+procedure TTyCustomCalendar.SelectionChangedSince(const ABefore: TTyCalendarDateArray);
+var
+  now_: TTyCalendarDateArray;
+  i: Integer;
+  same: Boolean;
+begin
+  now_ := SelectionSnapshot;
+  same := Length(now_) = Length(ABefore);
+  if same then
+    for i := 0 to High(now_) do
+      if now_[i] <> ABefore[i] then
+      begin
+        same := False;
+        Break;
+      end;
+  if same then Exit;
+  Invalidate;
+  if Assigned(FOnSelectionChange) then FOnSelectionChange(Self);
+end;
+
+function TTyCustomCalendar.GetDateFrom: TDateTime;
+begin
+  case FSelectionMode of
+    smRange:
+      if FRangeAnchor < DateOf(FDate) then Result := FRangeAnchor else Result := DateOf(FDate);
+    smMultiple:
+      if Length(FSelected) > 0 then Result := FSelected[0] else Result := DateOf(FDate);
+  else
+    Result := DateOf(FDate);
+  end;
+end;
+
+function TTyCustomCalendar.GetDateTo: TDateTime;
+begin
+  case FSelectionMode of
+    smRange:
+      if FRangeAnchor > DateOf(FDate) then Result := FRangeAnchor else Result := DateOf(FDate);
+    smMultiple:
+      if Length(FSelected) > 0 then Result := FSelected[High(FSelected)]
+      else Result := DateOf(FDate);
+  else
+    Result := DateOf(FDate);
+  end;
+end;
+
+function TTyCustomCalendar.GetSelectionCount: Integer;
+begin
+  case FSelectionMode of
+    smNone:     Result := 0;
+    smRange:    Result := Trunc(GetDateTo - GetDateFrom) + 1;
+    smMultiple: Result := Length(FSelected);
+  else
+    Result := 1;
+  end;
+end;
+
+function TTyCustomCalendar.GetSelectedDate(AIndex: Integer): TDateTime;
+begin
+  if (AIndex < 0) or (AIndex >= GetSelectionCount) then
+    raise EListError.CreateFmt('Selected date index %d out of bounds (%d selected)',
+      [AIndex, GetSelectionCount]);
+  case FSelectionMode of
+    smRange:    Result := GetDateFrom + AIndex;
+    smMultiple: Result := FSelected[AIndex];
+  else
+    Result := DateOf(FDate);
+  end;
+end;
+
+function TTyCustomCalendar.IsDateSelected(ADate: TDateTime): Boolean;
+var
+  d: TDateTime;
+begin
+  d := DateOf(ADate);
+  case FSelectionMode of
+    smNone:     Result := False;
+    smRange:    Result := (d >= GetDateFrom) and (d <= GetDateTo);
+    smMultiple: Result := IndexOfSelected(d) >= 0;
+  else
+    Result := d = DateOf(FDate);
+  end;
+end;
+
+procedure TTyCustomCalendar.SelectRange(AFrom, ATo: TDateTime);
+var
+  a, b: TDateTime;
+begin
+  a := TyCalendarClampDate(DateOf(AFrom), FMinDate, FMaxDate);
+  b := TyCalendarClampDate(DateOf(ATo), FMinDate, FMaxDate);
+  case FSelectionMode of
+    smNone: ;
+    smSingle: SetDateClamped(a);
+    smRange:
+      begin
+        FRangeAnchor := a;
+        StoreDate(LimitRange(a, b));
+        Invalidate;
+      end;
+    smMultiple:
+      begin
+        FSelected := nil;
+        MultiAddRange(a, b);
+        FRangeAnchor := a;
+        StoreDate(b);
+        Invalidate;
+      end;
+  end;
+end;
+
+procedure TTyCustomCalendar.AddToSelectedDates(ADate: TDateTime);
+var
+  d: TDateTime;
+begin
+  d := DateOf(ADate);
+  if not TyCalendarInRange(d, FMinDate, FMaxDate) then Exit;
+  case FSelectionMode of
+    smNone: ;
+    smSingle: SetDateClamped(d);
+    smRange:
+      if d < GetDateFrom then SelectRange(GetDateTo, d)
+      else if d > GetDateTo then SelectRange(GetDateFrom, d);
+    smMultiple:
+      begin
+        MultiAdd(d);
+        Invalidate;
+      end;
+  end;
+end;
+
+function TTyCustomCalendar.RemoveFromSelectedDates(ADate: TDateTime): Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  if FSelectionMode <> smMultiple then Exit;
+  i := IndexOfSelected(ADate);
+  if i < 0 then Exit;
+  MultiToggle(ADate);
+  Invalidate;
+  Result := True;
+end;
+
+procedure TTyCustomCalendar.ClearSelection;
+begin
+  case FSelectionMode of
+    smMultiple:
+      begin
+        FSelected := nil;
+        Invalidate;
+      end;
+    smRange: CollapseSelection(FDate);
+  end;
+end;
+
+procedure TTyCustomCalendar.DayPicked(ADate: TDateTime; AShift: TShiftState);
+var
+  before: TTyCalendarDateArray;
+begin
+  case FSelectionMode of
+    smNone: ;
+    smSingle: SelectDate(ADate);
+    smRange:
+      begin
+        before := SelectionSnapshot;
+        if ssShift in AShift then
+          SelectDate(LimitRange(FRangeAnchor, ADate))
+        else
+        begin
+          FRangeAnchor := DateOf(ADate);
+          SelectDate(ADate);
+        end;
+        SelectionChangedSince(before);
+      end;
+    smMultiple:
+      begin
+        before := SelectionSnapshot;
+        if ssShift in AShift then
+          MultiAddRange(FRangeAnchor, ADate)
+        else
+        begin
+          MultiToggle(ADate);
+          FRangeAnchor := DateOf(ADate);
+        end;
+        SelectDate(ADate);
+        SelectionChangedSince(before);
+      end;
+  end;
+end;
+
+procedure TTyCustomCalendar.KeyMoveTo(ADate: TDateTime; AShift: TShiftState);
+var
+  before: TTyCalendarDateArray;
+  old: TDateTime;
+begin
+  case FSelectionMode of
+    smNone: ;
+    smSingle: SelectDate(ADate);
+    smRange:
+      begin
+        before := SelectionSnapshot;
+        if ssShift in AShift then
+          SelectDate(LimitRange(FRangeAnchor, ADate))
+        else
+        begin
+          SelectDate(ADate);
+          FRangeAnchor := DateOf(FDate);
+        end;
+        SelectionChangedSince(before);
+      end;
+    smMultiple:
+      begin
+        before := SelectionSnapshot;
+        old := FDate;
+        SelectDate(ADate);
+        if ssShift in AShift then
+        begin
+          MultiAdd(old);
+          MultiAdd(FDate);
+        end;
+        SelectionChangedSince(before);
+      end;
+  end;
 end;
 
 procedure TTyCustomCalendar.ChangeViewMode(ANewMode: TTyCalView);
 begin
   if FViewMode = ANewMode then Exit;
   FViewMode := ANewMode;
+  SetHot(-1, -1);   // the item under the pointer belonged to the other view
   Invalidate;
   if Assigned(FOnViewChange) then FOnViewChange(Self);
+end;
+
+{ ---- #459: weeks per panel, and month panels ---- }
+
+procedure TTyCustomCalendar.LayoutChanged;
+begin
+  SetHot(-1, -1);
+  InvalidatePreferredSize;
+  AdjustSize;
+  Invalidate;
+end;
+
+procedure TTyCustomCalendar.SetWeeksInView(AValue: Integer);
+begin
+  if AValue < TyCalendarMinWeeks then AValue := TyCalendarMinWeeks;
+  if AValue > TyCalendarMaxWeeks then AValue := TyCalendarMaxWeeks;
+  if FWeeksInView = AValue then Exit;
+  FWeeksInView := AValue;
+  LayoutChanged;
+end;
+
+procedure TTyCustomCalendar.SetMonthColumns(AValue: Integer);
+begin
+  if AValue < 1 then AValue := 1;
+  if AValue > TyCalendarMaxMonthPanels then AValue := TyCalendarMaxMonthPanels;
+  if FMonthColumns = AValue then Exit;
+  FMonthColumns := AValue;
+  LayoutChanged;
+end;
+
+procedure TTyCustomCalendar.SetMonthRows(AValue: Integer);
+begin
+  if AValue < 1 then AValue := 1;
+  if AValue > TyCalendarMaxMonthPanels then AValue := TyCalendarMaxMonthPanels;
+  if FMonthRows = AValue then Exit;
+  FMonthRows := AValue;
+  LayoutChanged;
+end;
+
+function TTyCustomCalendar.PanelCount: Integer;
+begin
+  Result := FMonthColumns * FMonthRows;
+end;
+
+function TTyCustomCalendar.PanelGap(APPI: Integer): Integer;
+begin
+  if PanelCount <= 1 then Exit(0);
+  Result := MulDiv(ActiveController.Metric('--calendar-month-gap', TyCalendarMonthGapDefault),
+    APPI, 96);
+  if Result < 0 then Result := 0;
+end;
+
+function TTyCustomCalendar.PanelRect(const AClient: TRect; APPI, AIndex: Integer): TRect;
+begin
+  Result := TyCalendarPanelRect(AClient, FMonthColumns, FMonthRows, PanelGap(APPI), AIndex);
+end;
+
+procedure TTyCustomCalendar.PanelMonth(AIndex: Integer; out AYear, AMonth: Word);
+var
+  idx: Integer;
+begin
+  idx := Integer(FViewYear) * 12 + Integer(FViewMonth) - 1 + AIndex;
+  if idx > 9999 * 12 + 11 then idx := 9999 * 12 + 11;
+  AYear  := idx div 12;
+  AMonth := idx mod 12 + 1;
+end;
+
+function TTyCustomCalendar.PanelStart(AIndex: Integer): TDateTime;
+var
+  y, m: Word;
+begin
+  PanelMonth(AIndex, y, m);
+  Result := TyCalendarGridStart(y, m, FFirstDayOfWeek, FWeeksInView, FDate);
+end;
+
+function TTyCustomCalendar.PanelShows(AIndex: Integer; ADate: TDateTime): Boolean;
+var
+  py, pm, dy, dm, dd: Word;
+begin
+  PanelMonth(AIndex, py, pm);
+  DecodeDate(ADate, dy, dm, dd);
+  if (dy = py) and (dm = pm) then Exit(True);
+  if PanelCount <= 1 then Exit(True);
+  if ADate < EncodeDate(py, pm, 1) then
+    Result := AIndex = 0
+  else
+    Result := AIndex = PanelCount - 1;
+end;
+
+function TTyCustomCalendar.PanelTitle(AIndex: Integer): string;
+var
+  y, m: Word;
+begin
+  PanelMonth(AIndex, y, m);
+  { The month name goes through TyDateTimeNames, NOT the bare DefaultFormatSettings: the
+    app's language wins over the machine's. HitTest measures this same string. }
+  Result := FormatDateTime('mmmm yyyy', EncodeDate(y, m, 1), TyDateTimeNames);
+end;
+
+function TTyCustomCalendar.DrillTitle: string;
+var
+  first: Integer;
+begin
+  case FViewMode of
+    cvmMonths: Result := IntToStr(FViewYear);
+    cvmYears:
+      begin
+        first := TyDecadeStart(FViewYear);
+        Result := IntToStr(first) + '–' + IntToStr(first + 9);
+      end;
+  else
+    first := (Integer(FViewYear) div 100) * 100;
+    Result := IntToStr(first) + '–' + IntToStr(first + 99);
+  end;
+end;
+
+procedure TTyCustomCalendar.SetHot(APanel, ACell: Integer);
+begin
+  if ACell < 0 then APanel := -1;
+  if (FHotPanel = APanel) and (FHotCell = ACell) then Exit;
+  FHotPanel := APanel;
+  FHotCell := ACell;
+  Invalidate;
 end;
 
 procedure TTyCustomCalendar.CalcLayout4x3(const ARect: TRect; APPI: Integer;
@@ -773,49 +1884,407 @@ begin
   GridRect := Rect(0, HeaderH, 4 * ColW, HeaderH + 3 * RowH);
 end;
 
-procedure TTyCustomCalendar.RenderMonthsView(P: TTyPainter; const ARect: TRect; APPI: Integer;
+{ ---- #457: items -- their state, their look, and the owner-draw pass ---- }
+
+function TTyCustomCalendar.DayState(ADate: TDateTime; APanel, ACell: Integer): TTyCalendarItemStates;
+var
+  py, pm, dy, dm, dd: Word;
+  d: TDateTime;
+begin
+  Result := [];
+  d := DateOf(ADate);
+  PanelMonth(APanel, py, pm);
+  DecodeDate(d, dy, dm, dd);
+  if (dy <> py) or (dm <> pm) then Include(Result, cisOtherMonth);
+  if not TyCalendarInRange(d, FMinDate, FMaxDate) then Include(Result, cisDisabled);
+  if IsDateSelected(d) then Include(Result, cisSelected);
+  if (FSelectionMode = smRange) and (d > GetDateFrom) and (d < GetDateTo) then
+    Include(Result, cisInRange);
+  if d = DateOf(Now) then Include(Result, cisToday);
+  if IsDateMarked(d) then Include(Result, cisMarked);
+  if (FViewMode = cvmDays) and (APanel = FHotPanel) and (ACell = FHotCell) then
+    Include(Result, cisHot);
+  if (FSelectionMode <> smNone) and (d = DateOf(FDate)) and Focused then
+    Include(Result, cisFocused);
+end;
+
+function TTyCustomCalendar.DrillState(ACell, AValue: Integer; ASpill: Boolean): TTyCalendarItemStates;
+var
+  dy, dm, dd, ty, tm, td: Word;
+begin
+  Result := [];
+  DecodeDate(FDate, dy, dm, dd);
+  DecodeDate(Now, ty, tm, td);
+  case FViewMode of
+    cvmMonths:
+      begin
+        if (FViewYear = dy) and (AValue = dm) then Include(Result, cisSelected);
+        if (FViewYear = ty) and (AValue = tm) then Include(Result, cisToday);
+      end;
+    cvmYears:
+      begin
+        if AValue = dy then Include(Result, cisSelected);
+        if AValue = ty then Include(Result, cisToday);
+      end;
+  else
+    if AValue = TyDecadeStart(dy) then Include(Result, cisSelected);
+    if AValue = TyDecadeStart(ty) then Include(Result, cisToday);
+  end;
+  if ASpill then Include(Result, cisDisabled);
+  if (FViewMode <> cvmDays) and (FHotPanel < 0) and (ACell = FHotCell) then
+    Include(Result, cisHot);
+  if Focused and (cisSelected in Result) then Include(Result, cisFocused);
+end;
+
+function TTyCustomCalendar.DrillItem(AIndex: Integer; out ADate: TDateTime;
+  out AText: string; out AValue: Integer; out ASpill: Boolean): Boolean;
+var
+  first: Integer;
+begin
+  ADate := 0;
+  ASpill := False;
+  case FViewMode of
+    cvmMonths:
+      begin
+        AValue := AIndex + 1;   // 1..12
+        AText := TyDateTimeNames.ShortMonthNames[AValue];
+        ADate := EncodeDate(FViewYear, AValue, 1);
+        Exit(True);
+      end;
+    cvmYears:
+      begin
+        first := TyDecadeStart(FViewYear);
+        AValue := first - 1 + AIndex;   // spill: leading (first-1) and trailing (first+10)
+        ASpill := (AValue < first) or (AValue > first + 9);
+      end;
+  else
+    first := (Integer(FViewYear) div 100) * 100;
+    AValue := first - 10 + AIndex * 10;   // spill: leading (first-10), trailing (first+100)
+    ASpill := (AValue < first) or (AValue > first + 90);
+  end;
+  AText := IntToStr(AValue);
+  Result := (AValue >= 1) and (AValue <= 9999);
+  if Result then ADate := EncodeDate(AValue, 1, 1);
+end;
+
+function TTyCustomCalendar.DrillText(AView: TTyCalView; ADate: TDateTime): string;
+begin
+  case AView of
+    cvmMonths:  Result := TyDateTimeNames.ShortMonthNames[MonthOf(ADate)];
+    cvmYears:   Result := IntToStr(YearOf(ADate));
+    cvmDecades: Result := IntToStr(TyDecadeStart(YearOf(ADate)));
+  else
+    Result := IntToStr(DayOf(ADate));
+  end;
+end;
+
+procedure TTyCustomCalendar.PaintDayItem(P: TTyPainter; const S: TTyStyleSet; const R: TRect;
+  ADate: TDateTime; AState: TTyCalendarItemStates; ABack, AContent: Boolean);
+var
+  CellStyle, RingStyle, MarkStyle: TTyStyleSet;
+  states: TTyStateSet;
+  dim: Boolean;
+  ringColor: TTyColor;
+  weight, dot, dotL, x, y: Integer;
+  dotFill: TTyFill;
+begin
+  dim := (cisOtherMonth in AState) or (cisDisabled in AState);
+  if cisSelected in AState then
+    states := [tysSelected]
+  else if dim then
+    states := [tysDisabled]
+  else
+    states := [tysNormal];
+  { The theme's :hover look -- every bundled theme has had one for the day cell, and nothing
+    ever painted it. A day outside MinDate..MaxDate takes no click, so it takes no hover. }
+  if (cisHot in AState) and not (cisSelected in AState) and not (cisDisabled in AState) then
+    states := states - [tysNormal] + [tysHover];
+  CellStyle := PartStyle('TyCalendarCell', '', states);
+  if CellStyle.FontSize <= 0 then
+    CellStyle.FontSize := ResolveFontSize(S);
+  if not (tpTextColor in CellStyle.Present) then
+  begin
+    if dim then
+      CellStyle.TextColor := TyRGBA(TyRedOf(S.TextColor), TyGreenOf(S.TextColor),
+                                    TyBlueOf(S.TextColor), 100)
+    else
+      CellStyle.TextColor := S.TextColor;
+  end;
+
+  if ABack and (tpBackground in CellStyle.Present) then
+    P.FillBackground(R, CellStyle.Background, 0);
+  if not AContent then Exit;
+
+  // Today highlight (outline ring).
+  // Color reuses the selected-state accent (var(--accent) via :selected background).
+  if FShowToday and (cisToday in AState) and not (cisSelected in AState) then
+  begin
+    RingStyle := ActiveController.Model.ResolveStyle('TyCalendarCell', '', [tysSelected]);
+    if tpBackground in RingStyle.Present then
+      ringColor := RingStyle.Background.Color
+    else
+      ringColor := S.TextColor;
+    { LOGICAL: StrokeBorder scales its width. Handed P.Scale(1) the ring was scaled
+      twice -- 4 px at 175% where every other 1 px line is 2. }
+    P.StrokeBorder(R, 0, 1, ringColor);
+  end;
+
+  { #458: with several days selectable the selection does not say where the keys are, so the
+    keyboard's day is outlined while the calendar has the focus -- as a list box outlines its
+    caret row, in the day's own ink. }
+  if (cisFocused in AState) and (FSelectionMode in [smMultiple, smRange]) then
+    P.StrokeBorder(R, 0, 1, CellStyle.TextColor);
+
+  { #459: the marked look is the theme's TyCalendarMark part -- its font-weight and color for
+    the number, its background for a dot under it. A selected day keeps the selection's ink
+    for both, so the mark stays legible on the accent. }
+  weight := S.FontWeight;
+  if cisMarked in AState then
+  begin
+    MarkStyle := ActiveController.Model.ResolveStyle('TyCalendarMark', '', []);
+    if tpFontWeight in MarkStyle.Present then weight := MarkStyle.FontWeight;
+    if (tpTextColor in MarkStyle.Present) and not (cisSelected in AState) and not dim then
+      CellStyle.TextColor := MarkStyle.TextColor;
+    if (tpBackground in MarkStyle.Present) and (MarkStyle.Background.Kind <> tfkNone) then
+    begin
+      dotFill := Default(TTyFill);
+      dotFill.Kind := tfkSolid;
+      if cisSelected in AState then
+        dotFill.Color := CellStyle.TextColor
+      else
+        dotFill.Color := MarkStyle.Background.Color;
+      dotL := ActiveController.Metric('--calendar-mark-size', TyCalendarMarkSizeDefault);
+      if dotL < 1 then dotL := 1;
+      dot := P.Scale(dotL);
+      if dot < 1 then dot := 1;
+      x := (R.Left + R.Right - dot) div 2;
+      y := R.Bottom - dot - P.Scale(2);
+      P.FillBackground(Rect(x, y, x + dot, y + dot), dotFill, (dotL + 1) div 2);
+    end;
+  end;
+
+  // Day number
+  P.DrawText(R, IntToStr(DayOf(ADate)), CellStyle.FontName, ResolveFontSize(CellStyle),
+    weight, CellStyle.TextColor, taCenter, tlCenter, False);
+end;
+
+procedure TTyCustomCalendar.PaintDrillItem(P: TTyPainter; const S: TTyStyleSet; const R: TRect;
+  const AText: string; AState: TTyCalendarItemStates; ABack, AContent: Boolean);
+var
+  CellStyle: TTyStyleSet;
+  states: TTyStateSet;
+begin
+  if cisSelected in AState then
+    states := [tysSelected]
+  else if cisDisabled in AState then
+    states := [tysDisabled]
+  else
+    states := [tysNormal];
+  if (cisHot in AState) and not (cisSelected in AState) then
+    states := states - [tysNormal] + [tysHover];
+  CellStyle := PartStyle('TyCalendarCell', '', states);
+  if CellStyle.FontSize <= 0 then CellStyle.FontSize := ResolveFontSize(S);
+  if not (tpTextColor in CellStyle.Present) then
+  begin
+    if cisDisabled in AState then
+      CellStyle.TextColor := TyRGBA(TyRedOf(S.TextColor), TyGreenOf(S.TextColor),
+                                    TyBlueOf(S.TextColor), 100)
+    else
+      CellStyle.TextColor := S.TextColor;
+  end;
+  if ABack and (tpBackground in CellStyle.Present) then
+    P.FillBackground(R, CellStyle.Background, 0);
+  if AContent then
+    P.DrawText(R, AText, CellStyle.FontName, ResolveFontSize(CellStyle),
+      S.FontWeight, CellStyle.TextColor, taCenter, tlCenter, False);
+end;
+
+function TTyCustomCalendar.DrawEventFor(AView: TTyCalView): TTyCalendarDrawItemEvent;
+begin
+  case AView of
+    cvmDays:   Result := FOnDrawDayItem;
+    cvmMonths: Result := FOnDrawMonthItem;
+    cvmYears:  Result := FOnDrawYearItem;
+  else
+    Result := FOnDrawDecadeItem;
+  end;
+end;
+
+function TTyCustomCalendar.CustomDrawEventFor(AView: TTyCalView): TTyCalendarCustomDrawItemEvent;
+begin
+  case AView of
+    cvmDays:   Result := FOnCustomDrawDayItem;
+    cvmMonths: Result := FOnCustomDrawMonthItem;
+    cvmYears:  Result := FOnCustomDrawYearItem;
+  else
+    Result := FOnCustomDrawDecadeItem;
+  end;
+end;
+
+procedure TTyCustomCalendar.AddPending(const R: TRect; ADate: TDateTime;
+  AState: TTyCalendarItemStates; AView: TTyCalView; AOwner: Boolean; const AText: string);
+begin
+  if FPendingCount >= Length(FPending) then
+    SetLength(FPending, FPendingCount + 16);
+  FPending[FPendingCount].R := R;
+  FPending[FPendingCount].Date := ADate;
+  FPending[FPendingCount].State := AState;
+  FPending[FPendingCount].View := AView;
+  FPending[FPendingCount].Owner := AOwner;
+  FPending[FPendingCount].Text := AText;
+  Inc(FPendingCount);
+end;
+
+{ The handlers draw straight onto ACanvas AFTER EndPaint has blitted the painter's layer onto
+  it: a canvas draw made DURING the paint would be painted over by that blit, which is the
+  node-icon bug TTyTreeView's comment on its own owner-draw pass records. Each call is
+  bracketed by SaveHandleState / RestoreHandleState and clipped to its item -- the same bracket
+  the tree uses, for the same reason (RestoreDC alone leaves the canvas's cache of selected
+  objects lying). The content of a custom-drawn item that kept DefaultDraw goes on last, in one
+  more painter pass whose layer is transparent everywhere else. }
+procedure TTyCustomCalendar.RunOwnerDraw(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+var
+  items: array of TTyCalendarPendingItem;
+  keep: array of Boolean;
+  i, n: Integer;
+  r: TRect;
+  def, any: Boolean;
+  evt: TTyCalendarDrawItemEvent;
+  cevt: TTyCalendarCustomDrawItemEvent;
+  P: TTyPainter;
+  S: TTyStyleSet;
+begin
+  { A copy: a handler that repaints the calendar re-enters RenderTo, which refills FPending. }
+  n := FPendingCount;
+  items := Copy(FPending, 0, n);
+  FPendingCount := 0;
+  SetLength(keep, n);
+  any := False;
+  for i := 0 to n - 1 do
+  begin
+    keep[i] := False;
+    r := items[i].R;
+    Types.OffsetRect(r, ARect.Left, ARect.Top);
+    ACanvas.SaveHandleState;
+    try
+      IntersectClipRect(ACanvas.Handle, r.Left, r.Top, r.Right, r.Bottom);
+      if items[i].Owner then
+      begin
+        evt := DrawEventFor(items[i].View);
+        if Assigned(evt) then evt(Self, ACanvas, items[i].Date, r, items[i].State);
+      end
+      else
+      begin
+        def := True;
+        cevt := CustomDrawEventFor(items[i].View);
+        if Assigned(cevt) then cevt(Self, ACanvas, items[i].Date, r, items[i].State, def);
+        keep[i] := def;
+        any := any or def;
+      end;
+    finally
+      ACanvas.RestoreHandleState;
+    end;
+  end;
+  if not any then Exit;
+  P := TTyPainter.Create;
+  try
+    P.BeginPaint(ACanvas, ARect, APPI);
+    S := CurrentStyle;
+    for i := 0 to n - 1 do
+      if keep[i] then
+      begin
+        if items[i].View = cvmDays then
+          PaintDayItem(P, S, items[i].R, items[i].Date, items[i].State, False, True)
+        else
+          PaintDrillItem(P, S, items[i].R, items[i].Text, items[i].State, False, True);
+      end;
+    P.EndPaint;
+  finally
+    P.Free;
+  end;
+end;
+
+procedure TTyCustomCalendar.DefaultDrawItem(ACanvas: TCanvas; AView: TTyCalView;
+  ADate: TDateTime; const ARect: TRect; AState: TTyCalendarItemStates);
+var
+  P: TTyPainter;
+  ppi: Integer;
+  r: TRect;
+begin
+  if (ACanvas = nil) or IsRectEmpty(ARect) then Exit;
+  ppi := FRenderPPI;
+  if ppi <= 0 then ppi := Font.PixelsPerInch;
+  P := TTyPainter.Create;
+  try
+    P.BeginPaint(ACanvas, ARect, ppi);
+    r := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+    if AView = cvmDays then
+      PaintDayItem(P, CurrentStyle, r, ADate, AState, True, True)
+    else
+      PaintDrillItem(P, CurrentStyle, r, DrillText(AView, ADate), AState, True, True);
+    P.EndPaint;
+  finally
+    P.Free;
+  end;
+end;
+
+procedure TTyCustomCalendar.DefaultDrawDayItem(ACanvas: TCanvas; ADate: TDateTime;
+  const ARect: TRect; AState: TTyCalendarItemStates);
+begin
+  DefaultDrawItem(ACanvas, cvmDays, ADate, ARect, AState);
+end;
+
+procedure TTyCustomCalendar.DefaultDrawMonthItem(ACanvas: TCanvas; ADate: TDateTime;
+  const ARect: TRect; AState: TTyCalendarItemStates);
+begin
+  DefaultDrawItem(ACanvas, cvmMonths, ADate, ARect, AState);
+end;
+
+procedure TTyCustomCalendar.DefaultDrawYearItem(ACanvas: TCanvas; ADate: TDateTime;
+  const ARect: TRect; AState: TTyCalendarItemStates);
+begin
+  DefaultDrawItem(ACanvas, cvmYears, ADate, ARect, AState);
+end;
+
+procedure TTyCustomCalendar.DefaultDrawDecadeItem(ACanvas: TCanvas; ADate: TDateTime;
+  const ARect: TRect; AState: TTyCalendarItemStates);
+begin
+  DefaultDrawItem(ACanvas, cvmDecades, ADate, ARect, AState);
+end;
+
+procedure TTyCustomCalendar.RenderDrillView(P: TTyPainter; const ARect: TRect; APPI: Integer;
   const S: TTyStyleSet; HeaderH, ColW, RowH: Integer; const GridRect: TRect);
 var
-  W: Integer;
-  ArrowW: Integer;
-  TitleRect, ArrowLeftRect, ArrowRightRect: TRect;
-  TitleText: string;
-  CellStyle: TTyStyleSet;
-  FontSz, FontWt: Integer;
-  i, col, row: Integer;
+  W, ArrowW, i, col, row, value: Integer;
+  TitleStyle: TTyStyleSet;
   CellRect: TRect;
-  CellStates: TTyStateSet;
-  DateY, DateM, DateD: Word;
-  Names: TFormatSettings;
+  st: TTyCalendarItemStates;
+  d: TDateTime;
+  txt: string;
+  spill, valid: Boolean;
+  evt: TTyCalendarDrawItemEvent;
+  cevt: TTyCalendarCustomDrawItemEvent;
 begin
   W      := ARect.Right - ARect.Left;
   ArrowW := HeaderH;
-  FontSz := ResolveFontSize(S);
-  FontWt := S.FontWeight;
-  Names  := TyDateTimeNames;   // app language > loaded catalogue > OS locale
-
-  // Header: [←] [YYYY] [→]
-  ArrowLeftRect  := Rect(0, 0, ArrowW, HeaderH);
-  ArrowRightRect := Rect(W - ArrowW, 0, W, HeaderH);
-  TitleRect      := Rect(ArrowW, 0, W - ArrowW, HeaderH);
 
   { HeaderH is 0 when dsShowHeadings is out; nothing may be drawn into the collapsed
     band, and a 0x0 glyph rect is not something the painter should be asked to scale. }
   if HeaderH > 0 then
   begin
-    TyDrawChevron(P, ActiveController, ArrowLeftRect,  tgChevronLeft,  S.TextColor);
-    TyDrawChevron(P, ActiveController, ArrowRightRect, tgChevronRight, S.TextColor);
+    TyDrawChevron(P, ActiveController, Rect(0, 0, ArrowW, HeaderH), tgChevronLeft, S.TextColor);
+    TyDrawChevron(P, ActiveController, Rect(W - ArrowW, 0, W, HeaderH), tgChevronRight, S.TextColor);
   end;
 
-  TitleText := IntToStr(FViewYear);
-  CellStyle := PartStyle('TyCalendarTitle', '', [tysNormal]);
-  if not (tpTextColor in CellStyle.Present) then CellStyle.TextColor := S.TextColor;
-  if CellStyle.FontSize <= 0 then CellStyle.FontSize := FontSz;
-  P.DrawText(TitleRect, TitleText, CellStyle.FontName, ResolveFontSize(CellStyle),
-    FontWt, CellStyle.TextColor, taCenter, tlCenter, False);
+  TitleStyle := PartStyle('TyCalendarTitle', '', [tysNormal]);
+  if not (tpTextColor in TitleStyle.Present) then TitleStyle.TextColor := S.TextColor;
+  if TitleStyle.FontSize <= 0 then TitleStyle.FontSize := ResolveFontSize(S);
+  P.DrawText(Rect(ArrowW, 0, W - ArrowW, HeaderH), DrillTitle, TitleStyle.FontName,
+    ResolveFontSize(TitleStyle), S.FontWeight, TitleStyle.TextColor, taCenter, tlCenter, False);
 
-  // 4x3 month grid
-  DecodeDate(FDate, DateY, DateM, DateD);
+  // 4x3 grid
+  evt  := DrawEventFor(FViewMode);
+  cevt := CustomDrawEventFor(FViewMode);
   for i := 0 to 11 do
   begin
     col := i mod 4;
@@ -825,206 +2294,17 @@ begin
       GridRect.Top  + row * RowH,
       GridRect.Left + (col + 1) * ColW,
       GridRect.Top  + (row + 1) * RowH);
-
-    // Selected = the month of FDate when view year matches
-    if (FViewYear = DateY) and (Word(i + 1) = DateM) then
-      CellStates := [tysSelected]
-    else
-      CellStates := [tysNormal];
-
-    CellStyle := PartStyle('TyCalendarCell', '', CellStates);
-    if CellStyle.FontSize <= 0 then CellStyle.FontSize := FontSz;
-    if not (tpTextColor in CellStyle.Present) then CellStyle.TextColor := S.TextColor;
-
-    if tpBackground in CellStyle.Present then
-      P.FillBackground(CellRect, CellStyle.Background, 0);
-
-    P.DrawText(CellRect, Names.ShortMonthNames[i + 1],
-      CellStyle.FontName, ResolveFontSize(CellStyle),
-      FontWt, CellStyle.TextColor, taCenter, tlCenter, False);
-  end;
-end;
-
-procedure TTyCustomCalendar.RenderYearsView(P: TTyPainter; const ARect: TRect; APPI: Integer;
-  const S: TTyStyleSet; HeaderH, ColW, RowH: Integer; const GridRect: TRect);
-{ Layout: 4x3 = 12 cells showing decadeStart-1 .. decadeStart+10 (spill layout).
-  The leading and trailing cells display years outside the decade in a muted style. }
-var
-  W: Integer;
-  ArrowW: Integer;
-  TitleRect, ArrowLeftRect, ArrowRightRect: TRect;
-  TitleText: string;
-  CellStyle: TTyStyleSet;
-  FontSz, FontWt: Integer;
-  i, col, row, cellYear: Integer;
-  CellRect: TRect;
-  CellStates: TTyStateSet;
-  DS: Integer;           // decadeStart
-  DateY, DateM, DateD: Word;
-  IsSpill: Boolean;
-  MutedColor: TTyColor;
-begin
-  W      := ARect.Right - ARect.Left;
-  ArrowW := HeaderH;
-  FontSz := ResolveFontSize(S);
-  FontWt := S.FontWeight;
-  DS     := TyDecadeStart(FViewYear);
-
-  // Muted color for spill years
-  MutedColor := TyRGBA(TyRedOf(S.TextColor), TyGreenOf(S.TextColor),
-                       TyBlueOf(S.TextColor), 100);
-
-  // Header: [←] [DS–DS+9] [→]
-  ArrowLeftRect  := Rect(0, 0, ArrowW, HeaderH);
-  ArrowRightRect := Rect(W - ArrowW, 0, W, HeaderH);
-  TitleRect      := Rect(ArrowW, 0, W - ArrowW, HeaderH);
-
-  { HeaderH is 0 when dsShowHeadings is out; nothing may be drawn into the collapsed
-    band, and a 0x0 glyph rect is not something the painter should be asked to scale. }
-  if HeaderH > 0 then
-  begin
-    TyDrawChevron(P, ActiveController, ArrowLeftRect,  tgChevronLeft,  S.TextColor);
-    TyDrawChevron(P, ActiveController, ArrowRightRect, tgChevronRight, S.TextColor);
-  end;
-
-  TitleText := IntToStr(DS) + '–' + IntToStr(DS + 9);
-  CellStyle := PartStyle('TyCalendarTitle', '', [tysNormal]);
-  if not (tpTextColor in CellStyle.Present) then CellStyle.TextColor := S.TextColor;
-  if CellStyle.FontSize <= 0 then CellStyle.FontSize := FontSz;
-  P.DrawText(TitleRect, TitleText, CellStyle.FontName, ResolveFontSize(CellStyle),
-    FontWt, CellStyle.TextColor, taCenter, tlCenter, False);
-
-  // 4x3 grid: cells 0..11 = years (DS-1) .. (DS+10)
-  DecodeDate(FDate, DateY, DateM, DateD);
-  for i := 0 to 11 do
-  begin
-    col      := i mod 4;
-    row      := i div 4;
-    cellYear := DS - 1 + i;   // spill: leading (DS-1) and trailing (DS+10)
-    IsSpill  := (cellYear < DS) or (cellYear > DS + 9);
-
-    CellRect := Rect(
-      GridRect.Left + col * ColW,
-      GridRect.Top  + row * RowH,
-      GridRect.Left + (col + 1) * ColW,
-      GridRect.Top  + (row + 1) * RowH);
-
-    if cellYear = Integer(DateY) then
-      CellStates := [tysSelected]
-    else if IsSpill then
-      CellStates := [tysDisabled]
-    else
-      CellStates := [tysNormal];
-
-    CellStyle := PartStyle('TyCalendarCell', '', CellStates);
-    if CellStyle.FontSize <= 0 then CellStyle.FontSize := FontSz;
-    if not (tpTextColor in CellStyle.Present) then
+    valid := DrillItem(i, d, txt, value, spill);
+    st := DrillState(i, value, spill);
+    if valid and Assigned(evt) then
+      AddPending(CellRect, d, st, FViewMode, True, txt)
+    else if valid and Assigned(cevt) then
     begin
-      if IsSpill then
-        CellStyle.TextColor := MutedColor
-      else
-        CellStyle.TextColor := S.TextColor;
-    end;
-
-    if tpBackground in CellStyle.Present then
-      P.FillBackground(CellRect, CellStyle.Background, 0);
-
-    P.DrawText(CellRect, IntToStr(cellYear),
-      CellStyle.FontName, ResolveFontSize(CellStyle),
-      FontWt, CellStyle.TextColor, taCenter, tlCenter, False);
-  end;
-end;
-
-procedure TTyCustomCalendar.RenderDecadesView(P: TTyPainter; const ARect: TRect; APPI: Integer;
-  const S: TTyStyleSet; HeaderH, ColW, RowH: Integer; const GridRect: TRect);
-{ 4x3 grid of 12 decades for the century containing FViewYear.
-  centStart = (FViewYear div 100) * 100.
-  Cells: decades centStart-10 .. centStart+100 (spill layout, same as years view). }
-var
-  W: Integer;
-  ArrowW: Integer;
-  TitleRect, ArrowLeftRect, ArrowRightRect: TRect;
-  TitleText: string;
-  CellStyle: TTyStyleSet;
-  FontSz, FontWt: Integer;
-  i, col, row, cellDecade: Integer;
-  CellRect: TRect;
-  CellStates: TTyStateSet;
-  CentStart: Integer;
-  DateY, DateM, DateD: Word;
-  IsSpill: Boolean;
-  MutedColor: TTyColor;
-  DateDecade: Integer;
-begin
-  W      := ARect.Right - ARect.Left;
-  ArrowW := HeaderH;
-  FontSz := ResolveFontSize(S);
-  FontWt := S.FontWeight;
-  CentStart := (Integer(FViewYear) div 100) * 100;
-
-  // Muted color for spill decades
-  MutedColor := TyRGBA(TyRedOf(S.TextColor), TyGreenOf(S.TextColor),
-                       TyBlueOf(S.TextColor), 100);
-
-  // Header: [←] [centStart–centStart+99] [→]
-  ArrowLeftRect  := Rect(0, 0, ArrowW, HeaderH);
-  ArrowRightRect := Rect(W - ArrowW, 0, W, HeaderH);
-  TitleRect      := Rect(ArrowW, 0, W - ArrowW, HeaderH);
-
-  { HeaderH is 0 when dsShowHeadings is out; nothing may be drawn into the collapsed
-    band, and a 0x0 glyph rect is not something the painter should be asked to scale. }
-  if HeaderH > 0 then
-  begin
-    TyDrawChevron(P, ActiveController, ArrowLeftRect,  tgChevronLeft,  S.TextColor);
-    TyDrawChevron(P, ActiveController, ArrowRightRect, tgChevronRight, S.TextColor);
-  end;
-
-  TitleText := IntToStr(CentStart) + '–' + IntToStr(CentStart + 99);
-  CellStyle := PartStyle('TyCalendarTitle', '', [tysNormal]);
-  if not (tpTextColor in CellStyle.Present) then CellStyle.TextColor := S.TextColor;
-  if CellStyle.FontSize <= 0 then CellStyle.FontSize := FontSz;
-  P.DrawText(TitleRect, TitleText, CellStyle.FontName, ResolveFontSize(CellStyle),
-    FontWt, CellStyle.TextColor, taCenter, tlCenter, False);
-
-  // 4x3 grid: cells 0..11 = decades (CentStart-10) .. (CentStart+100) — spill layout
-  DecodeDate(FDate, DateY, DateM, DateD);
-  DateDecade := TyDecadeStart(DateY);
-  for i := 0 to 11 do
-  begin
-    col         := i mod 4;
-    row         := i div 4;
-    cellDecade  := CentStart - 10 + i * 10;
-    IsSpill     := (cellDecade < CentStart) or (cellDecade > CentStart + 90);
-
-    CellRect := Rect(
-      GridRect.Left + col * ColW,
-      GridRect.Top  + row * RowH,
-      GridRect.Left + (col + 1) * ColW,
-      GridRect.Top  + (row + 1) * RowH);
-
-    if cellDecade = DateDecade then
-      CellStates := [tysSelected]
-    else if IsSpill then
-      CellStates := [tysDisabled]
+      PaintDrillItem(P, S, CellRect, txt, st, True, False);
+      AddPending(CellRect, d, st, FViewMode, False, txt);
+    end
     else
-      CellStates := [tysNormal];
-
-    CellStyle := PartStyle('TyCalendarCell', '', CellStates);
-    if CellStyle.FontSize <= 0 then CellStyle.FontSize := FontSz;
-    if not (tpTextColor in CellStyle.Present) then
-    begin
-      if IsSpill then
-        CellStyle.TextColor := MutedColor
-      else
-        CellStyle.TextColor := S.TextColor;
-    end;
-
-    if tpBackground in CellStyle.Present then
-      P.FillBackground(CellRect, CellStyle.Background, 0);
-
-    P.DrawText(CellRect, IntToStr(cellDecade),
-      CellStyle.FontName, ResolveFontSize(CellStyle),
-      FontWt, CellStyle.TextColor, taCenter, tlCenter, False);
+      PaintDrillItem(P, S, CellRect, txt, st, True, True);
   end;
 end;
 
@@ -1048,10 +2328,43 @@ begin
              + 6 * rowH;
 end;
 
+function TyCalendarSizeForLayout(AController: TTyCustomStyleController;
+  AWeeks, AColumns, ARows: Integer): TSize;
+var
+  one: TSize;
+  rowH, gap: Integer;
+  c: TTyCustomStyleController;
+begin
+  if AWeeks < 1 then AWeeks := 1;
+  if AColumns < 1 then AColumns := 1;
+  if ARows < 1 then ARows := 1;
+  if (AController = nil) or (AController.Density <> tdModern) then
+  begin
+    { Classic: the header and weekday bands keep their 28 + 20, and the six rows' 172 px
+      scale with the row count -- so six rows land on TyCalendarClassicH, remainder and all. }
+    one.cx := TyCalendarClassicW;
+    one.cy := 48 + MulDiv(TyCalendarClassicH - 48, AWeeks, 6);
+  end
+  else
+  begin
+    rowH := TyDensityMetric(AController, 29, '--row-height');
+    one.cx := 7 * rowH;
+    one.cy := TyDensityMetric(AController, 28, '--control-height')
+            + TyDensityMetric(AController, 20, '--item-height')
+            + AWeeks * rowH;
+  end;
+  c := AController;
+  if c = nil then c := TyDefaultController;
+  gap := c.Metric('--calendar-month-gap', TyCalendarMonthGapDefault);
+  if gap < 0 then gap := 0;
+  Result.cx := AColumns * one.cx + (AColumns - 1) * gap;
+  Result.cy := ARows * one.cy + (ARows - 1) * gap;
+end;
+
 function TTyCustomCalendar.PreferredSize(APPI: Integer): TSize;
 var logical: TSize;
 begin
-  logical := TyCalendarSizeFor(ActiveController);
+  logical := TyCalendarSizeForLayout(ActiveController, FWeeksInView, FMonthColumns, FMonthRows);
   Result.cx := MulDiv(logical.cx, APPI, 96);
   Result.cy := MulDiv(logical.cy, APPI, 96);
 end;
@@ -1061,9 +2374,9 @@ procedure TTyCustomCalendar.CalcLayout(const ARect: TRect; APPI: Integer;
 var
   W, H: Integer;
 begin
-  { All rects are 0-origin (relative to ARect's top-left = (0,0)).
-    Paint calls P.BeginPaint with ARect so it draws 0-based.
-    MouseDown receives ClientRect which is also 0-origin. }
+  { All rects are 0-origin (relative to ARect's top-left = (0,0)) -- ONE month panel, which
+    with a single panel is the whole client. RenderPanel and DoHitInfo offset them by the
+    panel's position. }
   W := ARect.Right  - ARect.Left;
   H := ARect.Bottom - ARect.Top;
   { Density-aware bands: header ~ --control-height, weekday-names row ~ --item-height.
@@ -1088,44 +2401,144 @@ begin
     WkNumW := 0;
   ColW := (W - WkNumW) div 7;
   if ColW < 1 then ColW := 1;
-  RowH := (H - HeaderH - WeekdayH) div 6;
+  { #459: NumberOfWeeksInView rows, not a fixed six. }
+  RowH := (H - HeaderH - WeekdayH) div FWeeksInView;
   if RowH < 1 then RowH := 1;
   GridRect := Rect(
     WkNumW,
     HeaderH + WeekdayH,
     WkNumW + 7 * ColW,
-    HeaderH + WeekdayH + 6 * RowH);
+    HeaderH + WeekdayH + FWeeksInView * RowH);
+end;
+
+procedure TTyCustomCalendar.RenderPanel(P: TTyPainter; AIndex: Integer; const APanelRect: TRect;
+  APPI: Integer; const S: TTyStyleSet);
+var
+  CellStyle: TTyStyleSet;
+  HeaderH, WeekdayH, WkNumW, ColW, RowH, ArrowW: Integer;
+  GridRect, CellRect, WkNumRect: TRect;
+  L, T, i, col, row: Integer;
+  start, CellDate: TDateTime;
+  st: TTyCalendarItemStates;
+  WeekOrderArr: TTyWeekdayOrderArray;
+  Names: TFormatSettings;
+  rowShown: Boolean;
+  evt: TTyCalendarDrawItemEvent;
+  cevt: TTyCalendarCustomDrawItemEvent;
+begin
+  L := APanelRect.Left;
+  T := APanelRect.Top;
+  Names := TyDateTimeNames;   // app language > loaded catalogue > OS locale
+  CalcLayout(Rect(0, 0, APanelRect.Right - L, APanelRect.Bottom - T), APPI,
+    HeaderH, WeekdayH, WkNumW, ColW, RowH, GridRect);
+  Types.OffsetRect(GridRect, L, T);
+
+  // Header band: [←] [Month YYYY] [→]   (suppressed by dsShowHeadings)
+  if HeaderH > 0 then
+  begin
+    ArrowW := HeaderH;
+    { #459: the back arrow on the first panel, the on arrow at the end of the top row -- one
+      pair for the whole calendar, where the reader looks for them. }
+    if AIndex = 0 then
+      TyDrawChevron(P, ActiveController, Rect(L, T, L + ArrowW, T + HeaderH),
+        tgChevronLeft, S.TextColor);
+    if AIndex = FMonthColumns - 1 then
+      TyDrawChevron(P, ActiveController,
+        Rect(APanelRect.Right - ArrowW, T, APanelRect.Right, T + HeaderH),
+        tgChevronRight, S.TextColor);
+    CellStyle := PartStyle('TyCalendarTitle', '', [tysNormal]);
+    if not (tpTextColor in CellStyle.Present) then
+      CellStyle.TextColor := S.TextColor;
+    if CellStyle.FontSize <= 0 then
+      CellStyle.FontSize := ResolveFontSize(S);
+    P.DrawText(Rect(L + ArrowW, T, APanelRect.Right - ArrowW, T + HeaderH), PanelTitle(AIndex),
+      CellStyle.FontName, ResolveFontSize(CellStyle), S.FontWeight, CellStyle.TextColor,
+      taCenter, tlCenter, False);
+  end;
+
+  // Weekday name row   (suppressed by dsShowDayNames)
+  WeekOrderArr := TyWeekdayOrder(FFirstDayOfWeek);
+  CellStyle := PartStyle('TyCalendarWeekday', '', [tysNormal]);
+  if not (tpTextColor in CellStyle.Present) then
+    CellStyle.TextColor := S.TextColor;
+  if CellStyle.FontSize <= 0 then
+    CellStyle.FontSize := ResolveFontSize(S);
+
+  if WeekdayH > 0 then
+  begin
+    // Week number header label (blank area above week-number column)
+    if WkNumW > 0 then
+    begin
+      WkNumRect := Rect(L, T + HeaderH, L + WkNumW, T + HeaderH + WeekdayH);
+      P.DrawText(WkNumRect, '#', CellStyle.FontName, ResolveFontSize(CellStyle),
+        S.FontWeight, CellStyle.TextColor, taCenter, tlCenter, False);
+    end;
+    for col := 0 to 6 do
+    begin
+      // ShortDayNames: 1=Sunday .. 7=Saturday, TFormatSettings order
+      CellRect := Rect(GridRect.Left + col * ColW, T + HeaderH,
+                       GridRect.Left + (col + 1) * ColW, T + HeaderH + WeekdayH);
+      P.DrawText(CellRect, Names.ShortDayNames[WeekOrderArr[col] + 1], CellStyle.FontName,
+        ResolveFontSize(CellStyle), S.FontWeight, CellStyle.TextColor, taCenter, tlCenter, False);
+    end;
+  end;
+
+  // Day grid (NumberOfWeeksInView rows x 7 cols)
+  start := PanelStart(AIndex);
+  evt  := FOnDrawDayItem;
+  cevt := FOnCustomDrawDayItem;
+  for row := 0 to FWeeksInView - 1 do
+  begin
+    rowShown := False;
+    for col := 0 to 6 do
+    begin
+      i := row * 7 + col;
+      CellDate := start + i;
+      { #459: a spill-over day another panel already shows stays blank here }
+      if not PanelShows(AIndex, CellDate) then Continue;
+      rowShown := True;
+      CellRect := Rect(
+        GridRect.Left + col * ColW,
+        GridRect.Top  + row * RowH,
+        GridRect.Left + (col + 1) * ColW,
+        GridRect.Top  + (row + 1) * RowH);
+      st := DayState(CellDate, AIndex, i);
+      if Assigned(evt) then
+        AddPending(CellRect, CellDate, st, cvmDays, True, '')
+      else if Assigned(cevt) then
+      begin
+        PaintDayItem(P, S, CellRect, CellDate, st, True, False);
+        AddPending(CellRect, CellDate, st, cvmDays, False, '');
+      end
+      else
+        PaintDayItem(P, S, CellRect, CellDate, st, True, True);
+    end;
+
+    // Week number (the row's first day)
+    if (WkNumW > 0) and rowShown then
+    begin
+      WkNumRect := Rect(L, GridRect.Top + row * RowH, L + WkNumW, GridRect.Top + (row + 1) * RowH);
+      CellStyle := PartStyle('TyCalendarWeekday', '', [tysNormal]);
+      if not (tpTextColor in CellStyle.Present) then
+        CellStyle.TextColor := S.TextColor;
+      if CellStyle.FontSize <= 0 then
+        CellStyle.FontSize := ResolveFontSize(S);
+      P.DrawText(WkNumRect, IntToStr(TyISOWeekNumber(start + row * 7)), CellStyle.FontName,
+        ResolveFontSize(CellStyle), S.FontWeight, CellStyle.TextColor, taCenter, tlCenter, False);
+    end;
+  end;
 end;
 
 procedure TTyCustomCalendar.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
 var
   P: TTyPainter;
-  S, CellStyle: TTyStyleSet;
-  W, H: Integer;
-  HeaderH, WeekdayH, WkNumW, ColW, RowH: Integer;
-  GridRect: TRect;
-  ArrowW: Integer;
-  TitleRect, ArrowLeftRect, ArrowRightRect: TRect;
-  i, col, row, wkNum: Integer;
-  Grid: TTyDateGrid;
-  CellRect, WkNumRect: TRect;
-  CellDate: TDateTime;
-  CellY, CellM, CellD: Word;
-  SelDate, TodayDate: TDateTime;
-  IsSelected, IsOtherMonth, IsInRange: Boolean;
-  CellStates: TTyStateSet;
-  WeekOrderArr: TTyWeekdayOrderArray;
-  DayName, TitleText: string;
-  FontSz, FontWt: Integer;
-  Names: TFormatSettings;
-  MutedColor: TTyColor;
-  TodayRingStyle: TTyStyleSet;
-  TodayRingW: Integer;
-  TodayRingColor: TTyColor;
-  // drill-down views
+  S: TTyStyleSet;
+  W, H, i: Integer;
   HdrH4, ColW4, RowH4: Integer;
   GridRect4: TRect;
 begin
+  FRenderPPI := APPI;
+  FPendingCount := 0;
   P := TTyPainter.Create;
   try
     P.BeginPaint(ACanvas, ARect, APPI);
@@ -1136,176 +2549,22 @@ begin
     // Frame (outer border + background)
     DrawFrame(P, Rect(0, 0, W, H), S);
 
-    // Branch on ViewMode
     if FViewMode <> cvmDays then
     begin
       CalcLayout4x3(ARect, APPI, HdrH4, ColW4, RowH4, GridRect4);
-      case FViewMode of
-        cvmMonths:
-          RenderMonthsView(P, ARect, APPI, S, HdrH4, ColW4, RowH4, GridRect4);
-        cvmYears:
-          RenderYearsView(P, ARect, APPI, S, HdrH4, ColW4, RowH4, GridRect4);
-        cvmDecades:
-          RenderDecadesView(P, ARect, APPI, S, HdrH4, ColW4, RowH4, GridRect4);
-      end;
-      P.EndPaint;
-      Exit;
-    end;
-
-    FontSz := ResolveFontSize(S);
-    FontWt := S.FontWeight;
-    Names  := TyDateTimeNames;   // app language > loaded catalogue > OS locale
-
-    CalcLayout(ARect, APPI, HeaderH, WeekdayH, WkNumW, ColW, RowH, GridRect);
-
-    // Header band: [←] [Month YYYY] [→]   (suppressed by dsShowHeadings)
-    if HeaderH > 0 then
-    begin
-      ArrowW         := HeaderH;
-      ArrowLeftRect  := Rect(0, 0, ArrowW, HeaderH);
-      ArrowRightRect := Rect(W - ArrowW, 0, W, HeaderH);
-      TitleRect      := Rect(ArrowW, 0, W - ArrowW, HeaderH);
-
-      TyDrawChevron(P, ActiveController, ArrowLeftRect,  tgChevronLeft,  S.TextColor);
-      TyDrawChevron(P, ActiveController, ArrowRightRect, tgChevronRight, S.TextColor);
-
-      { Title text. The month name goes through TyDateTimeNames, NOT the bare
-        DefaultFormatSettings: the app's language wins over the machine's.
-        HitTest measures this same string with the same settings -- change one,
-        change the other, or the month/year click split drifts off the glyphs. }
-      TitleText := FormatDateTime('mmmm yyyy',
-        EncodeDate(FViewYear, FViewMonth, 1), Names);
-      CellStyle := PartStyle('TyCalendarTitle', '', [tysNormal]);
-      if not (tpTextColor in CellStyle.Present) then
-        CellStyle.TextColor := S.TextColor;
-      if CellStyle.FontSize <= 0 then
-        CellStyle.FontSize := FontSz;
-      P.DrawText(TitleRect, TitleText, CellStyle.FontName, ResolveFontSize(CellStyle),
-        FontWt, CellStyle.TextColor, taCenter, tlCenter, False);
-    end;
-
-    // Weekday name row   (suppressed by dsShowDayNames)
-    WeekOrderArr := TyWeekdayOrder(FFirstDayOfWeek);
-    CellStyle := PartStyle('TyCalendarWeekday', '', [tysNormal]);
-    if not (tpTextColor in CellStyle.Present) then
-      CellStyle.TextColor := S.TextColor;
-    if CellStyle.FontSize <= 0 then
-      CellStyle.FontSize := FontSz;
-
-    if WeekdayH > 0 then
-    begin
-      // Week number header label (blank area above week-number column)
-      if WkNumW > 0 then
-      begin
-        WkNumRect := Rect(0, HeaderH, WkNumW, HeaderH + WeekdayH);
-        P.DrawText(WkNumRect, '#', CellStyle.FontName, ResolveFontSize(CellStyle),
-          FontWt, CellStyle.TextColor, taCenter, tlCenter, False);
-      end;
-
-      for col := 0 to 6 do
-      begin
-        // ShortDayNames: 1=Sunday .. 7=Saturday, TFormatSettings order
-        DayName  := Names.ShortDayNames[WeekOrderArr[col] + 1];
-        CellRect := Rect(
-          GridRect.Left + col * ColW,
-          HeaderH,
-          GridRect.Left + (col + 1) * ColW,
-          HeaderH + WeekdayH);
-        P.DrawText(CellRect, DayName, CellStyle.FontName, ResolveFontSize(CellStyle),
-          FontWt, CellStyle.TextColor, taCenter, tlCenter, False);
-      end;
-    end;
-
-    // Day grid (6 rows x 7 cols)
-    Grid      := TyCalendarMonthGrid(FViewYear, FViewMonth, FFirstDayOfWeek);
-    SelDate   := DateOf(FDate);
-    TodayDate := DateOf(Now);
-
-    // Muted color for other-month / out-of-range cells
-    MutedColor := TyRGBA(TyRedOf(S.TextColor), TyGreenOf(S.TextColor),
-                         TyBlueOf(S.TextColor), 100);
-
-    for i := 0 to 41 do
-    begin
-      CellDate := Grid[i];
-      DecodeDate(CellDate, CellY, CellM, CellD);
-      row := i div 7;
-      col := i mod 7;
-
-      IsOtherMonth := (CellM <> FViewMonth) or (CellY <> FViewYear);
-      IsInRange    := TyCalendarInRange(CellDate, FMinDate, FMaxDate);
-      IsSelected   := (DateOf(CellDate) = SelDate);
-
-      if IsSelected then
-        CellStates := [tysSelected]
-      else if IsOtherMonth or not IsInRange then
-        CellStates := [tysDisabled]
-      else
-        CellStates := [tysNormal];
-
-      CellStyle := PartStyle('TyCalendarCell', '', CellStates);
-      if CellStyle.FontSize <= 0 then
-        CellStyle.FontSize := FontSz;
-      if not (tpTextColor in CellStyle.Present) then
-      begin
-        if IsOtherMonth or not IsInRange then
-          CellStyle.TextColor := MutedColor
-        else
-          CellStyle.TextColor := S.TextColor;
-      end;
-
-      CellRect := Rect(
-        GridRect.Left + col * ColW,
-        GridRect.Top  + row * RowH,
-        GridRect.Left + (col + 1) * ColW,
-        GridRect.Top  + (row + 1) * RowH);
-
-      // Background
-      if tpBackground in CellStyle.Present then
-        P.FillBackground(CellRect, CellStyle.Background, 0);
-
-      // Today highlight (outline ring).
-      // Color reuses the selected-state accent (var(--accent) via :selected background).
-      // Width is a scaled hairline (P.Scale(1), floored to 1) for consistency with other hairlines.
-      if FShowToday and (DateOf(CellDate) = TodayDate) and not IsSelected then
-      begin
-        TodayRingStyle := ActiveController.Model.ResolveStyle('TyCalendarCell', '', [tysSelected]);
-        if tpBackground in TodayRingStyle.Present then
-          TodayRingColor := TodayRingStyle.Background.Color
-        else
-          TodayRingColor := S.TextColor;
-        { LOGICAL: StrokeBorder scales its width. Handed P.Scale(1) the ring was scaled
-          twice -- 4 px at 175% where every other 1 px line is 2. }
-        TodayRingW := 1;
-        P.StrokeBorder(CellRect, 0, TodayRingW, TodayRingColor);
-      end;
-
-      // Day number
-      P.DrawText(CellRect, IntToStr(CellD), CellStyle.FontName, ResolveFontSize(CellStyle),
-        FontWt, CellStyle.TextColor, taCenter, tlCenter, False);
-
-      // Week number (leftmost column only)
-      if (WkNumW > 0) and (col = 0) then
-      begin
-        wkNum := TyISOWeekNumber(CellDate);
-        WkNumRect := Rect(
-          0,
-          GridRect.Top + row * RowH,
-          WkNumW,
-          GridRect.Top + (row + 1) * RowH);
-        CellStyle := PartStyle('TyCalendarWeekday', '', [tysNormal]);
-        if not (tpTextColor in CellStyle.Present) then
-          CellStyle.TextColor := S.TextColor;
-        if CellStyle.FontSize <= 0 then
-          CellStyle.FontSize := FontSz;
-        P.DrawText(WkNumRect, IntToStr(wkNum), CellStyle.FontName, ResolveFontSize(CellStyle),
-          FontWt, CellStyle.TextColor, taCenter, tlCenter, False);
-      end;
-    end;
+      RenderDrillView(P, ARect, APPI, S, HdrH4, ColW4, RowH4, GridRect4);
+    end
+    else
+      for i := 0 to PanelCount - 1 do
+        RenderPanel(P, i, PanelRect(Rect(0, 0, W, H), APPI, i), APPI, S);
 
     P.EndPaint;
+    { #457: the owner-draw handlers, on the canvas the layer has just landed on. }
+    if FPendingCount > 0 then
+      RunOwnerDraw(ACanvas, ARect, APPI);
   finally
     P.Free;
+    FRenderPPI := 0;
   end;
 end;
 
@@ -1335,21 +2594,35 @@ begin
 end;
 
 function TTyCustomCalendar.HitTest(APoint: TPoint): TTyCalendarPart;
+begin
+  Result := DoHitInfo(APoint, True).Part;
+end;
+
+function TTyCustomCalendar.HitInfo(APoint: TPoint): TTyCalendarHitInfo;
+begin
+  Result := DoHitInfo(APoint, True);
+end;
+
 { The header split is measured, not guessed: the title is drawn centred, so the month
   name's pixel span depends on the resolved font and on the locale's month names, and
   the only honest way to say "you clicked the year" is to measure the same string the
   renderer draws. }
+function TTyCustomCalendar.DoHitInfo(APoint: TPoint; AMeasure: Boolean): TTyCalendarHitInfo;
 var
-  HeaderH, WeekdayH, WkNumW, ColW, RowH, ArrowW, W, PPI: Integer;
-  GridRect, GridRect4: TRect;
+  HeaderH, WeekdayH, WkNumW, ColW, RowH, ArrowW, W, PW, PPI, i, p, x, y: Integer;
+  GridRect, GridRect4, PR: TRect;
   HdrH4, ColW4, RowH4: Integer;
-  S: TTyStyleSet;
-  TitleStyle: TTyStyleSet;
+  S, TitleStyle: TTyStyleSet;
   TitleText, MonthPart: string;
   SpacePos, FullW, MonthW, TitleLeft, TitleW: Integer;
   Bmp: TBGRABitmap;
+  d: TDateTime;
 begin
-  Result := cpNoWhere;
+  Result.Part   := cpNoWhere;
+  Result.Panel  := -1;
+  Result.Cell   := -1;
+  Result.Date   := 0;
+  Result.ToNext := False;
   W   := ClientWidth;
   PPI := Font.PixelsPerInch;
 
@@ -1358,35 +2631,72 @@ begin
     CalcLayout4x3(ClientRect, PPI, HdrH4, ColW4, RowH4, GridRect4);
     if (HdrH4 > 0) and (APoint.Y >= 0) and (APoint.Y < HdrH4) then
     begin
-      if (APoint.X < HdrH4) or (APoint.X >= W - HdrH4) then
-        Result := cpTitleBtn
+      if APoint.X < HdrH4 then
+        Result.Part := cpTitleBtn
+      else if APoint.X >= W - HdrH4 then
+      begin
+        Result.Part := cpTitleBtn;
+        Result.ToNext := True;
+      end
       else
-        Result := cpTitle;
+        Result.Part := cpTitle;
       Exit;
     end;
-    if TyCalendarHitCell(GridRect4, 4, 3, APoint.X, APoint.Y) >= 0 then
-      Result := cpDate;
+    Result.Cell := TyCalendarHitCell(GridRect4, 4, 3, APoint.X, APoint.Y);
+    if Result.Cell >= 0 then Result.Part := cpDate;
     Exit;
   end;
 
-  CalcLayout(ClientRect, PPI, HeaderH, WeekdayH, WkNumW, ColW, RowH, GridRect);
+  { #459: which month panel first -- everything after is panel-local. }
+  p := -1;
+  for i := 0 to PanelCount - 1 do
+  begin
+    PR := PanelRect(ClientRect, PPI, i);
+    if PtInRect(PR, APoint) then
+    begin
+      p := i;
+      Break;
+    end;
+  end;
+  if p < 0 then Exit;
+  Result.Panel := p;
+  x  := APoint.X - PR.Left;
+  y  := APoint.Y - PR.Top;
+  PW := PR.Right - PR.Left;
+  CalcLayout(Rect(0, 0, PW, PR.Bottom - PR.Top), PPI, HeaderH, WeekdayH, WkNumW, ColW, RowH,
+    GridRect);
   ArrowW := HeaderH;
 
-  if (HeaderH > 0) and (APoint.Y >= 0) and (APoint.Y < HeaderH) then
+  if (HeaderH > 0) and (y >= 0) and (y < HeaderH) then
   begin
-    if (APoint.X < ArrowW) or (APoint.X >= W - ArrowW) then
-      Exit(cpTitleBtn);
-    { The SAME string RenderTo draws, from the SAME name source -- measuring the
-      locale's 八月 while the renderer drew 'August' would put the month/year
-      split at the wrong pixel, which is the exact drift this measure exists
-      to prevent. }
-    TitleText  := FormatDateTime('mmmm yyyy',
-      EncodeDate(FViewYear, FViewMonth, 1), TyDateTimeNames);
+    { An arrow only where one is drawn: the first panel's back, the top row's last panel's
+      on. Elsewhere the band is title. }
+    if x < ArrowW then
+    begin
+      if p = 0 then Result.Part := cpTitleBtn else Result.Part := cpTitle;
+      Exit;
+    end;
+    if x >= PW - ArrowW then
+    begin
+      if p = FMonthColumns - 1 then
+      begin
+        Result.Part := cpTitleBtn;
+        Result.ToNext := True;
+      end
+      else
+        Result.Part := cpTitle;
+      Exit;
+    end;
+    Result.Part := cpTitle;
+    if not AMeasure then Exit;
+    { The SAME string RenderTo draws, from the SAME name source -- measuring the locale's
+      八月 while the renderer drew 'August' would put the month/year split at the wrong
+      pixel, which is the exact drift this measure exists to prevent. }
+    TitleText  := PanelTitle(p);
     S          := CurrentStyle;
     TitleStyle := PartStyle('TyCalendarTitle', '', [tysNormal]);
     if TitleStyle.FontSize <= 0 then TitleStyle.FontSize := ResolveFontSize(S);
     SpacePos := Pos(' ', TitleText);
-    Result   := cpTitle;
     if SpacePos > 0 then
     begin
       MonthPart := Copy(TitleText, 1, SpacePos - 1);
@@ -1399,14 +2709,14 @@ begin
       finally
         Bmp.Free;
       end;
-      TitleW    := W - 2 * ArrowW;
+      TitleW    := PW - 2 * ArrowW;
       TitleLeft := ArrowW + (TitleW - FullW) div 2;    // taCenter, as RenderTo draws it
-      if (APoint.X >= TitleLeft) and (APoint.X < TitleLeft + FullW) then
+      if (x >= TitleLeft) and (x < TitleLeft + FullW) then
       begin
-        if APoint.X < TitleLeft + MonthW then
-          Result := cpTitleMonth
+        if x < TitleLeft + MonthW then
+          Result.Part := cpTitleMonth
         else
-          Result := cpTitleYear;
+          Result.Part := cpTitleYear;
       end;
     end;
     Exit;
@@ -1414,23 +2724,66 @@ begin
 
   { The week-number column runs beside the day rows only -- the strip beside the
     weekday-name row is the '#' caption, which is chrome, not a week number. }
-  if (WkNumW > 0) and (APoint.X >= 0) and (APoint.X < WkNumW) and
-     (APoint.Y >= GridRect.Top) and (APoint.Y < GridRect.Bottom) then
-    Exit(cpWeekNumber);
+  if (WkNumW > 0) and (x >= 0) and (x < WkNumW) and
+     (y >= GridRect.Top) and (y < GridRect.Bottom) then
+  begin
+    Result.Part := cpWeekNumber;
+    Exit;
+  end;
 
-  if TyCalendarHitCell(GridRect, 7, 6, APoint.X, APoint.Y) >= 0 then
-    Result := cpDate;
+  i := TyCalendarHitCell(GridRect, 7, FWeeksInView, x, y);
+  if i < 0 then Exit;
+  d := PanelStart(p) + i;
+  if not PanelShows(p, d) then Exit;   // a blank spill cell
+  Result.Part := cpDate;
+  Result.Cell := i;
+  Result.Date := DateOf(d);
+end;
+
+function TTyCustomCalendar.DateAt(APoint: TPoint; out ADate: TDateTime): Boolean;
+var
+  h: TTyCalendarHitInfo;
+begin
+  ADate := 0;
+  if FViewMode <> cvmDays then Exit(False);
+  h := DoHitInfo(APoint, False);
+  Result := h.Part = cpDate;
+  if Result then ADate := h.Date;
+end;
+
+function TTyCustomCalendar.DayItemRect(ADate: TDateTime): TRect;
+var
+  p, idx, PPI: Integer;
+  HeaderH, WeekdayH, WkNumW, ColW, RowH: Integer;
+  PR, G: TRect;
+  d: TDateTime;
+begin
+  Result := Rect(0, 0, 0, 0);
+  if FViewMode <> cvmDays then Exit;
+  PPI := Font.PixelsPerInch;
+  d := DateOf(ADate);
+  for p := 0 to PanelCount - 1 do
+  begin
+    idx := Trunc(d - PanelStart(p));
+    if (idx < 0) or (idx >= 7 * FWeeksInView) or not PanelShows(p, d) then Continue;
+    PR := PanelRect(ClientRect, PPI, p);
+    CalcLayout(Rect(0, 0, PR.Right - PR.Left, PR.Bottom - PR.Top), PPI,
+      HeaderH, WeekdayH, WkNumW, ColW, RowH, G);
+    Result := Rect(
+      PR.Left + G.Left + (idx mod 7) * ColW,
+      PR.Top  + G.Top  + (idx div 7) * RowH,
+      PR.Left + G.Left + (idx mod 7 + 1) * ColW,
+      PR.Top  + G.Top  + (idx div 7 + 1) * RowH);
+    Exit;
+  end;
 end;
 
 procedure TTyCustomCalendar.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
-  HeaderH, WeekdayH, WkNumW, ColW, RowH: Integer;
-  GridRect: TRect;
+  h: TTyCalendarHitInfo;
   ArrowW, cellIdx: Integer;
   W: Integer;
-  Grid: TTyDateGrid;
-  CellDate: TDateTime;
-  CellY, CellM, dummy: Word;
+  CellY, CellM, dummy, py, pm: Word;
   // drill-down
   HdrH4, ColW4, RowH4: Integer;
   GridRect4: TRect;
@@ -1517,43 +2870,30 @@ begin
     Exit;
   end;
 
-  // === Days view (existing logic) ===
-
-  CalcLayout(ClientRect, Font.PixelsPerInch,
-    HeaderH, WeekdayH, WkNumW, ColW, RowH, GridRect);
-  ArrowW := HeaderH;
-
-  if HeaderH > 0 then
-  begin
-    // Title click in Days view: zoom out to Months
-    if (X >= ArrowW) and (X < W - ArrowW) and (Y >= 0) and (Y < HeaderH) then
-    begin
-      ChangeViewMode(TyCalendarZoomOut(FViewMode));
-      Exit;
-    end;
-
-    // Left arrow (prev month)
-    if (X >= 0) and (X < ArrowW) and (Y >= 0) and (Y < HeaderH) then
-    begin
-      SetViewMonth(FViewYear, Integer(FViewMonth) - 1);
-      Exit;
-    end;
-
-    // Right arrow (next month)
-    if (X >= W - ArrowW) and (X < W) and (Y >= 0) and (Y < HeaderH) then
-    begin
-      SetViewMonth(FViewYear, Integer(FViewMonth) + 1);
-      Exit;
-    end;
+  // === Days view ===
+  h := DoHitInfo(Point(X, Y), False);
+  case h.Part of
+    cpTitleBtn:
+      begin
+        if h.ToNext then
+          SetViewMonth(FViewYear, Integer(FViewMonth) + 1)
+        else
+          SetViewMonth(FViewYear, Integer(FViewMonth) - 1);
+        Exit;
+      end;
+    cpTitle, cpTitleMonth, cpTitleYear:
+      begin
+        // Title click in Days view: zoom out to Months
+        ChangeViewMode(TyCalendarZoomOut(FViewMode));
+        Exit;
+      end;
+    cpDate: ;
+  else
+    Exit;
   end;
 
-  // Grid cell
-  cellIdx := TyCalendarHitCell(GridRect, 7, 6, X, Y);
-  if cellIdx < 0 then Exit;
-
-  Grid     := TyCalendarMonthGrid(FViewYear, FViewMonth, FFirstDayOfWeek);
-  CellDate := Grid[cellIdx];
-  DecodeDate(CellDate, CellY, CellM, dummy);
+  DecodeDate(h.Date, CellY, CellM, dummy);
+  PanelMonth(h.Panel, py, pm);
 
   { A spill-over day (a greyed cell from the previous/next month) used to be dropped
     on the floor: the click did nothing and nothing said why. LCL pages to that day's
@@ -1561,19 +2901,78 @@ begin
     it is not by default (calendar.pp:46). So the default here now matches: the click
     selects the day and SelectDate re-anchors the view onto its month.
     BEHAVIOUR CHANGE: pass dsNoMonthChange to get the old refusal back. }
-  if ((CellM <> FViewMonth) or (CellY <> FViewYear)) and
-     (dsNoMonthChange in FDisplaySettings) then Exit;
-  if not TyCalendarInRange(CellDate, FMinDate, FMaxDate) then Exit;
+  if ((CellM <> pm) or (CellY <> py)) and (dsNoMonthChange in FDisplaySettings) then Exit;
+  if not TyCalendarInRange(h.Date, FMinDate, FMaxDate) then Exit;
   if FReadOnly then Exit;
+  { #458: smNone shows the days; a click picks nothing, and accepts nothing. }
+  if FSelectionMode = smNone then Exit;
 
   { SelectDate is the single writer: it re-anchors the view, fires the per-component
     events and OnChange, and no-ops when the date did not move. Duplicating that here
-    is what let the mouse path drift away from the keyboard path in the first place. }
-  SelectDate(DateOf(CellDate));
+    is what let the mouse path drift away from the keyboard path in the first place.
+    DayPicked goes through it, and adds what the selection mode does with the day. }
+  DayPicked(h.Date, Shift);
+  { #458: a press in smRange starts a run the drag carries on }
+  FDragSelecting := FSelectionMode = smRange;
 
   // A day-cell click is a definitive-select gesture: always fire OnAccept
   // (even when the date didn't change, the user confirmed this date).
   if Assigned(FOnAccept) then FOnAccept(Self);
+end;
+
+procedure TTyCustomCalendar.MouseMove(Shift: TShiftState; X, Y: Integer);
+var
+  h: TTyCalendarHitInfo;
+begin
+  inherited MouseMove(Shift, X, Y);
+  h := DoHitInfo(Point(X, Y), False);
+  if h.Part = cpDate then
+    SetHot(h.Panel, h.Cell)
+  else
+    SetHot(-1, -1);
+  { #458: dragging across the days moves the far end of the run }
+  if FDragSelecting and (ssLeft in Shift) and (FViewMode = cvmDays) and (h.Part = cpDate)
+     and not FReadOnly and TyCalendarInRange(h.Date, FMinDate, FMaxDate)
+     and (DateOf(h.Date) <> DateOf(FDate)) then
+    DayPicked(h.Date, [ssShift]);
+end;
+
+procedure TTyCustomCalendar.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  FDragSelecting := False;
+  inherited MouseUp(Button, Shift, X, Y);
+end;
+
+procedure TTyCustomCalendar.MouseLeave;
+begin
+  inherited MouseLeave;
+  SetHot(-1, -1);
+end;
+
+procedure TTyCustomCalendar.DoEnter;
+begin
+  inherited DoEnter;
+  Invalidate;   // the keyboard's day is told it has the focus (cisFocused)
+end;
+
+procedure TTyCustomCalendar.DoExit;
+begin
+  inherited DoExit;
+  Invalidate;
+end;
+
+procedure TTyCustomCalendar.KeyMonth(out AYear, AMonth: Word);
+var
+  dy, dm, dd: Word;
+  p: Integer;
+begin
+  DecodeDate(FDate, dy, dm, dd);
+  for p := 0 to PanelCount - 1 do
+  begin
+    PanelMonth(p, AYear, AMonth);
+    if (AYear = dy) and (AMonth = dm) then Exit;
+  end;
+  PanelMonth(0, AYear, AMonth);
 end;
 
 procedure TTyCustomCalendar.KeyDown(var Key: Word; Shift: TShiftState);
@@ -1585,10 +2984,30 @@ var
   Grid: TTyDateGrid;
   i: Integer;
   firstDay, lastDay: TDateTime;
-  gy, gm, gd: Word;
+  gy, gm, gd, ky, km: Word;
+  before: TTyCalendarDateArray;
 begin
   inherited KeyDown(Key, Shift);
   if FReadOnly then Exit;
+
+  { #458: smNone selects nothing from the keyboard either; Page Up / Page Down still page. }
+  if FSelectionMode = smNone then
+  begin
+    case Key of
+      VK_PRIOR: begin SetViewMonth(FViewYear, Integer(FViewMonth) - 1); Key := 0; end;
+      VK_NEXT:  begin SetViewMonth(FViewYear, Integer(FViewMonth) + 1); Key := 0; end;
+    end;
+    Exit;
+  end;
+  { #458: in smMultiple, Space turns the keyboard's day on or off }
+  if (Key = VK_SPACE) and (FSelectionMode = smMultiple) and (FViewMode = cvmDays) then
+  begin
+    before := SelectionSnapshot;
+    MultiToggle(FDate);
+    SelectionChangedSince(before);
+    Key := 0;
+    Exit;
+  end;
 
   curDate := DateOf(FDate);
   newDate := curDate;
@@ -1609,7 +3028,7 @@ begin
       cvmYears:  newDate := IncYear(curDate, i);
     else         newDate := IncYear(curDate, 10 * i);
     end;
-    SelectDate(TyCalendarClampDate(newDate, FMinDate, FMaxDate));
+    KeyMoveTo(TyCalendarClampDate(newDate, FMinDate, FMaxDate), []);
     Key := 0;
     Exit;
   end;
@@ -1620,7 +3039,7 @@ begin
       begin
         newDate := IncDay(curDate, -1);
         newDate := TyCalendarClampDate(newDate, FMinDate, FMaxDate);
-        SelectDate(newDate);
+        KeyMoveTo(newDate, Shift);
         Key := 0;
       end;
 
@@ -1628,7 +3047,7 @@ begin
       begin
         newDate := IncDay(curDate, 1);
         newDate := TyCalendarClampDate(newDate, FMinDate, FMaxDate);
-        SelectDate(newDate);
+        KeyMoveTo(newDate, Shift);
         Key := 0;
       end;
 
@@ -1636,7 +3055,7 @@ begin
       begin
         newDate := IncDay(curDate, -7);
         newDate := TyCalendarClampDate(newDate, FMinDate, FMaxDate);
-        SelectDate(newDate);
+        KeyMoveTo(newDate, Shift);
         Key := 0;
       end;
 
@@ -1644,7 +3063,7 @@ begin
       begin
         newDate := IncDay(curDate, 7);
         newDate := TyCalendarClampDate(newDate, FMinDate, FMaxDate);
-        SelectDate(newDate);
+        KeyMoveTo(newDate, Shift);
         Key := 0;
       end;
 
@@ -1658,7 +3077,7 @@ begin
         maxd := MonthDays[IsLeapYear(ny), nm];
         if dd > maxd then dd := maxd;
         newDate := TyCalendarClampDate(EncodeDate(ny, nm, dd), FMinDate, FMaxDate);
-        SelectDate(newDate);
+        KeyMoveTo(newDate, Shift);
         Key := 0;
       end;
 
@@ -1672,45 +3091,47 @@ begin
         maxd := MonthDays[IsLeapYear(ny), nm];
         if dd > maxd then dd := maxd;
         newDate := TyCalendarClampDate(EncodeDate(ny, nm, dd), FMinDate, FMaxDate);
-        SelectDate(newDate);
+        KeyMoveTo(newDate, Shift);
         Key := 0;
       end;
 
     VK_HOME:
       begin
         // First enabled day of the view month
-        Grid     := TyCalendarMonthGrid(FViewYear, FViewMonth, FFirstDayOfWeek);
+        KeyMonth(ky, km);
+        Grid     := TyCalendarMonthGrid(ky, km, FFirstDayOfWeek);
         firstDay := 0;
         for i := 0 to 41 do
         begin
           DecodeDate(Grid[i], gy, gm, gd);
-          if (gm = FViewMonth) and (gy = FViewYear) and
+          if (gm = km) and (gy = ky) and
              TyCalendarInRange(Grid[i], FMinDate, FMaxDate) then
           begin
             firstDay := Grid[i];
             Break;
           end;
         end;
-        if firstDay <> 0 then SelectDate(firstDay);
+        if firstDay <> 0 then KeyMoveTo(firstDay, Shift);
         Key := 0;
       end;
 
     VK_END:
       begin
         // Last enabled day of the view month
-        Grid    := TyCalendarMonthGrid(FViewYear, FViewMonth, FFirstDayOfWeek);
+        KeyMonth(ky, km);
+        Grid    := TyCalendarMonthGrid(ky, km, FFirstDayOfWeek);
         lastDay := 0;
         for i := 41 downto 0 do
         begin
           DecodeDate(Grid[i], gy, gm, gd);
-          if (gm = FViewMonth) and (gy = FViewYear) and
+          if (gm = km) and (gy = ky) and
              TyCalendarInRange(Grid[i], FMinDate, FMaxDate) then
           begin
             lastDay := Grid[i];
             Break;
           end;
         end;
-        if lastDay <> 0 then SelectDate(lastDay);
+        if lastDay <> 0 then KeyMoveTo(lastDay, Shift);
         Key := 0;
       end;
 

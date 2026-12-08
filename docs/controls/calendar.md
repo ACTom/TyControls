@@ -38,6 +38,11 @@ uses tyControls.Calendar;
 | `WeekNumbers` | `Boolean` | `False` | `DisplaySettings` 中 `dsShowWeekNumbers` 的布尔视图——**同一份存储**，两者不可能不一致。`stored False`（序列化走 `DisplaySettings`）；旧 `.lfm` 里的 `WeekNumbers = True` 仍能正常加载。 |
 | `ShowToday` | `Boolean` | `True` | 为 `True` 时给"今天"的格子描一圈高亮环（未被选中时）。 |
 | `ReadOnly` | `Boolean` | `False` | 为 `True` 时禁止一切选择：`SelectDate`、日期格点击、键盘导航均被拦截（表头翻页 / 下钻仍可用）。 |
+| `NumberOfWeeksInView` | `Integer` | `6` | 每个月显示几行（周），2–8（同 VCL `TCalendarView`）。6 行装得下任何一个月；少于 6 行时从 1 号所在的那周开始显示，键盘走到看不见的日子时整周往下挪，让它出现在最后一行；多于 6 行则接着显示下个月的日子。 |
+| `MonthColumns` / `MonthRows` | `Integer` | `1` / `1` | 并排显示几个月、上下显示几个月，各 1–12。每个月有自己的标题；左箭头只画在第一个月上，右箭头只画在第一行的最后一个月上，点一下所有月一起前后翻一个月。`ViewMonth` / `ViewYear` 是第一个月。几个月之间隔 `--calendar-month-gap`。 |
+| `SelectionMode` | `TTyCalendarSelectionMode` | `smSingle` | 点击和按键选什么：`smNone` 只看不选；`smSingle` 选一天（就是 `Date`，原来的行为）；`smMultiple` 任意多天，点一下开关一天；`smRange` 一段连续的日子 `DateFrom..DateTo`。详见第 9 节。 |
+| `MaxSelectRange` | `Integer` | `0` | `smRange` 时一段最多几天（同 VCL `TMonthCalendar.MaxSelectRange`），0 表示不限。 |
+| `MarkedDates` | `TTyCalendarMarks` | 空 | 要标记的日期（节假日、截止日），在对象检查器里逐条编辑。每条有 `Date` 和 `Annual`：`Annual` 为真时每年的这一月这一天都算。标记长什么样由主题的 `TyCalendarMark` 决定（见第 5 节）。没有标记时不写进窗体文件。 |
 | `Font` | `TFont` | 系统默认 | 传递 PPI 给渲染器；字体族与大小优先由主题控制。 |
 | `Align` | `TAlign` | `alNone` | 父容器内的停靠方式。 |
 | `Anchors` | `TAnchors` | `[akLeft, akTop]` | 随父控件调整大小时的锚点。 |
@@ -92,6 +97,10 @@ TTyCalendar 继承自 `TTyCustomControl`（`tyControls.Base`）：
 | `OnYearChanged` | `TNotifyEvent` | 选中日期的**年**分量改变时触发；表头翻页跨年时也触发。 |
 | `OnMonthChanged` | `TNotifyEvent` | 选中日期的**月**分量改变时触发；**表头箭头翻页**时也触发——"翻到某月就去加载该月日程"的常规接线用的就是它（此前翻页不触发任何事件）。 |
 | `OnDayChanged` | `TNotifyEvent` | 选中日期的**日**分量改变时触发。 |
+| `OnSelectionChange` | `TNotifyEvent` | 用户改变了选中的日子时（任何选择模式，在 `OnChange` 之后）。代码改的不触发。从 VCL `TCalendarView` 迁过来的代码，原来写在 `OnChange` 里的多选处理应挪到这里——本控件的 `OnChange` 仍然表示"`Date`（键盘所在的那天）变了"。 |
+| `OnGetMonthInfo` | `TTyCalendarGetMonthInfoEvent` | 控件向应用要某个月的标记日：`(Sender, AYear, AMonth, var AMarkedDays)`，`AMarkedDays` 是 1..31 的集合，进来时为空（对应 VCL `TMonthCalendar.OnGetMonthBoldInfo`）。屏幕上的每个月只问一次，翻到别的月份时重新问；数据变了调 `RefreshMonthInfo`。 |
+| `OnDrawDayItem` / `OnDrawMonthItem` / `OnDrawYearItem` / `OnDrawDecadeItem` | `TTyCalendarDrawItemEvent` | 自绘：`(Sender, ACanvas, ADate, ARect, AState)`，**替换**该格的绘制。日视图画日子，月 / 年 / 十年视图画月 / 年 / 十年格，`ADate` 是那一天或那段时间的第一天。见第 9 节。 |
+| `OnCustomDrawDayItem` 等四个 | `TTyCalendarCustomDrawItemEvent` | 预绘：比上面多一个 `var DefaultDraw: Boolean`。控件先画好格子底色再调用它；`DefaultDraw` 保持 `True` 时控件接着在上面画数字、今日环和标记，设成 `False` 就只留处理器画的东西。同一格两种都挂了时以 `OnDraw*Item` 为准。 |
 
 > 选择变化的触发**顺序**与 LCL 一致（`calendar.pp` 的 `LMChanged`）：`OnYearChanged` → `OnMonthChanged` → `OnDayChanged` → `OnChange`。顺序是有承载的：先在 `OnMonthChanged` 里重载数据、再在 `OnChange` 里读 `Date` 的处理链依赖它。**代码写入** `Date` / `DateTime` 不触发上述任何事件（它不是一次选择动作）。
 
@@ -114,6 +123,7 @@ TTyCalendar 继承自 `TTyCustomControl`（`tyControls.Base`）：
 | `TyCalendarTitle` | 表头标题（月份 / 年份区间文本） | `:hover` |
 | `TyCalendarWeekday` | 星期名行 + 周数列 | 无（仅 normal） |
 | `TyCalendarCell` | 日期 / 月 / 年 / 十年格子 | `:selected`、`:disabled`、`:hover` |
+| `TyCalendarMark` | 标记日（`MarkedDates`、`OnGetMonthInfo`） | 无。`background` 是日子下方的小圆点（`background: none` 就没有点），`font-weight` / `color` 用于日子的数字。圆点大小是 `--calendar-mark-size`（默认 4）。 |
 
 格子状态的判定逻辑（`RenderTo` / drill-down 渲染）：
 - **`:selected`（`tysSelected`）**——该格 == 当前 `Date`（月视图中月份匹配、年 / 十年视图中相应匹配）。
@@ -131,6 +141,7 @@ TyCalendarCell    { background: none; color: var(--on-surface); border-radius: v
 TyCalendarCell:hover    { background: var(--surface-hover); }
 TyCalendarCell:selected { background: var(--accent); color: var(--on-accent); }
 TyCalendarCell:disabled { color: var(--muted); }
+TyCalendarMark    { background: var(--accent); font-weight: var(--font-weight-bold); }
 ```
 
 ### 渲染 / 布局细节
@@ -139,6 +150,7 @@ TyCalendarCell:disabled { color: var(--muted); }
 - 表头为 `[←] [标题] [→]`：左右箭头是全库统一的尖角（`--glyph-chevron-size` 管大小，`--glyph-chevron-alpha` 管深浅，`--glyph-chevron-left`/`--glyph-chevron-right` 可换成图标字体），用主体 `TextColor`，标题居中。下拉日历（`TTyDateTimePicker`）是同一个控件，箭头也一样。
 - 相邻月 / 越界格子若主题未显式给 `color`，则回退为**主体文本色的低透明度版本**（alpha≈100）做灰显。
 - 今日环颜色复用 `TyCalendarCell:selected` 的 `background`（即 `var(--accent)`），线宽为缩放后的 1px 发丝线。
+- 鼠标停在哪一格，哪一格就用 `TyCalendarCell:hover`（4.0 起；以前主题里写了这条规则却从来没画出来）。越界的日子不可点，也不显示悬停。
 
 ---
 
@@ -236,3 +248,64 @@ Cal.ReadOnly := True;   // 禁止选择；表头翻页/下钻仍可用
 - **自定义名字：** 想要两个来源都没有的名字（自定义缩写、第三种语言），要么改写 `DefaultFormatSettings` 各名字数组并强制 `dnLocale`，要么自带一份 tycontrols 目录（记得翻哨兵）走 `dnAuto`。库不再设第三份名字存储。
 - **给某语言保留系统月名：** 某语言的目录若**故意不翻**哨兵，该语言就停在第 3 层（系统区域名）——这是文档化的退出通道，不是缺陷。
 - **测试注意：** 断言里出现月 / 星期名时，别盲读机器的 `DefaultFormatSettings`——要么 `TyDateTimeNameSource := dnTranslation`（固定英文，跨机器稳定），要么本地保存 / 改写 / 还原 `DefaultFormatSettings`。见 `tests/tytests.lpr` 头部注释。
+
+---
+
+## 9. 自绘、多选、标记日期、多个月（4.0）
+
+### 自绘
+
+```pascal
+procedure TForm1.CalDrawDay(Sender: TObject; ACanvas: TCanvas; ADate: TDateTime;
+  ARect: TRect; AState: TTyCalendarItemStates);
+begin
+  // 先画控件自己的样子，再在右上角给周末加个红点
+  (Sender as TTyCalendar).DefaultDrawDayItem(ACanvas, ADate, ARect, AState);
+  if DayOfWeek(ADate) in [1, 7] then
+  begin
+    ACanvas.Brush.Color := clRed;
+    ACanvas.Ellipse(ARect.Right - 8, ARect.Top + 2, ARect.Right - 2, ARect.Top + 8);
+  end;
+end;
+```
+
+- 画布是参数，和库里其它自绘事件一样（为什么不是 `Calendar.Canvas`，见 `tyControls.ComboBox` 里 `TTyDrawItemEvent` 的注释）。处理器在控件画完之后调用，画布已裁剪到这一格，`ARect` 是这一格在画布上的位置。
+- `AState` 是 `TTyCalendarItemStates`：`cisSelected`（选中；一段里的每一天都算）、`cisInRange`（一段中间的日子，不含两端）、`cisToday`、`cisOtherMonth`（相邻月的日子）、`cisMarked`、`cisHot`（鼠标下）、`cisDisabled`（超出 `MinDate..MaxDate`，或年 / 十年视图里本页之外的格）、`cisFocused`（控件有焦点时键盘所在的那天）。
+- `DefaultDrawDayItem` / `DefaultDrawMonthItem` / `DefaultDrawYearItem` / `DefaultDrawDecadeItem` 把控件自己的样子画到给定的矩形里，传别的状态就画那个状态的样子。
+
+### 多选和一段日子
+
+| 模式 | 鼠标 | 键盘 |
+|------|------|------|
+| `smSingle` | 点一天选一天 | 方向键、翻页、Home / End 移动选中的那天 |
+| `smRange` | 点一下开始一段；Shift+点击或拖动移动另一端 | 方向键把这段缩成到达的那一天；Shift+方向键移动另一端 |
+| `smMultiple` | 点一下开关一天；Shift+点击把上次点的那天到这天之间都加上 | 方向键只移动键盘所在的那天；空格开关它；Shift+方向键把离开的和到达的两天都加上 |
+| `smNone` | 不选 | 只有 PageUp / PageDown 翻月 |
+
+- `Date` 始终是键盘所在的那天（`smRange` 时是会动的那一端）。`Date :=` 会把选择收成那一天。
+- 读取：`DateFrom`、`DateTo`、`SelectionCount`、`SelectedDates[i]`（按日期顺序）、`IsDateSelected(ADate)`。
+- 代码设置：`SelectRange(AFrom, ATo)`、`AddToSelectedDates`、`RemoveFromSelectedDates`、`ClearSelection`（名字同 VCL `TCalendarView`）。代码改动不触发 `OnSelectionChange`。
+- 改 `MinDate` / `MaxDate` 时，范围外的已选日子会去掉，一段的两端会收进范围。
+- `smMultiple` / `smRange` 时，有焦点的控件会给键盘所在的那天描一圈细框，因为光看选中的颜色分不出键盘在哪。
+- 数据感知的 `TTyDBCalendar` 不发布选择模式：一个字段只存一个日期。
+
+### 标记日期
+
+```pascal
+Cal.MarkedDates.AddDate(EncodeDate(2026, 12, 25));          // 某一天
+Cal.MarkedDates.AddDate(EncodeDate(2000, 1, 1), True);      // 每年的 1 月 1 日
+
+procedure TForm1.CalGetMonthInfo(Sender: TObject; AYear, AMonth: Word;
+  var AMarkedDays: TTyCalendarDays);
+begin
+  AMarkedDays := Deadlines.DaysOf(AYear, AMonth);   // 例如 [5, 20]
+end;
+```
+
+`IsDateMarked(ADate)` 回答某天是否被标记（两种来源都算）。
+
+### 多个月、每月几行
+
+`MonthColumns := 2` 并排两个月。有多个月时，相邻月的日子只在第一个月前面和最后一个月后面显示，中间的空着，这样同一天不会出现两次。键盘走进另一个已经显示的月份时视图不动，走出最后一个月时只往后挪够用的距离。`PreferredSize` 和 `AutoSize` 都算上了月数、行数和间距。
+
+`DateAt(APoint, out ADate)` 返回某点下的日子，`DayItemRect(ADate)` 返回某天格子的位置（不在屏幕上时为空矩形），`HitInfo(APoint)` 给出 `HitTest` 的结果连同所在的月、格子和日期。

@@ -327,6 +327,8 @@ begin
     '  --badge-inset: 2px;' + LineEnding +
     '  --breadcrumb-separator-gap: 2px;' + LineEnding +
     '  --breadcrumb-separator-size: 14px;' + LineEnding +
+    '  --calendar-mark-size: 4px;' + LineEnding +
+    '  --calendar-month-gap: 12px;' + LineEnding +
     '  --caption-button-width: 46px;' + LineEnding +
     '  --card-actions-height: 44px;' + LineEnding +
     '  --card-header-height: 36px;' + LineEnding +
@@ -1167,6 +1169,7 @@ begin
     'TyCalendarCell:hover { background: var(--surface-hover); }' + LineEnding +
     'TyCalendarCell:selected { background: var(--accent); color: var(--on-accent); }' + LineEnding +
     'TyCalendarCell:disabled { color: var(--muted); }' + LineEnding +
+    'TyCalendarMark { background: var(--accent); font-weight: var(--font-weight-bold); }' + LineEnding +
     'TyDateTimePicker { background: var(--input-bg); color: var(--on-surface); border-color: var(--input-border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-field); font-size: var(--font-size-base); }' + LineEnding +
     'TyDateTimePicker:hover { border-color: var(--input-border-hover); }' + LineEnding +
     'TyDateTimePicker:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
