@@ -211,6 +211,10 @@ type
     property Active;
     property Thickness;
     property Sweep;
+    property IndicatorType;
+    property IndicatorSize;
+    property FrameDelay;
+    property IndicatorColor;
     property Align;
     property Anchors;
   end;

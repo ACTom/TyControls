@@ -149,6 +149,7 @@ uses
   test.gauge,
   test.circularprogress,
   test.activityindicator,
+  test.activityindicator.types,
   test.activitybar,
   test.meter,
   test.levelmeter,
