@@ -10965,6 +10965,7 @@ type
     property StyleOverride;
     property Controller;
     property Caption;
+    property ParentCaption;
     property TitleAlignment;
     property Align;
     property Anchors;

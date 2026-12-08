@@ -469,11 +469,13 @@ type
     procedure TestHideClose;
   end;
 
-  { TTyForm is always bsNone: assigning any other border style is coerced back. }
+  { The WINDOW of a TTyForm is always borderless (inherited BorderStyle bsNone). #486: the
+    BorderStyle asked for is kept and read back -- it decides what the chrome offers, see
+    test.form.captionstyle -- instead of being coerced back to bsNone. }
   TFormBorderStyleTest = class(TTestCase)
   published
     procedure TestDefaultIsNone;
-    procedure TestAssignSizeableCoercedToNone;
+    procedure TestAssignSizeableKeepsTheWindowBorderless;
   end;
 
   { An associated form drives its bar's buttons from BorderIcons + Resizable.
@@ -3502,13 +3504,14 @@ begin
   finally f.Free; end;
 end;
 
-procedure TFormBorderStyleTest.TestAssignSizeableCoercedToNone;
+procedure TFormBorderStyleTest.TestAssignSizeableKeepsTheWindowBorderless;
 var f: TTyForm;
 begin
   f := TTyForm.CreateNew(nil);
   try
     f.BorderStyle := bsSizeable;
-    AssertTrue('coerced back to bsNone', f.BorderStyle = bsNone);
+    AssertTrue('#486: the style asked for reads back', f.BorderStyle = bsSizeable);
+    AssertTrue('the window itself stays bsNone', TCustomForm(f).BorderStyle = bsNone);
   finally f.Free; end;
 end;
 

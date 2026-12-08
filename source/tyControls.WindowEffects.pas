@@ -23,7 +23,7 @@ unit tyControls.WindowEffects;
   - Linux: documented no-op extension point (see TyApplyWindowEffects). }
 
 interface
-uses Classes, SysUtils, Controls, Forms, tyControls.Types;
+uses Classes, SysUtils, Controls, Forms, Graphics, tyControls.Types;
 type
   { Logical (CSS) px radius, plus flags. RadiusPx is the css border-radius value (points/
     logical px); each platform scales as needed. Maximized -> always square. }
@@ -150,6 +150,16 @@ var
     Composition: Boolean;
     SizingFrameVisible: Boolean;   // what TyOsSizingFrameVisible answers
   end;
+
+{ #452. VCL's colour key on AForm's window: every pixel painted exactly AColor (its RGB; a system
+  colour as it is now) is not drawn and lets clicks through. AAlpha / AAlphaValue are the form's
+  AlphaBlend, which the same layered window carries: LCL sets the attributes to the alpha alone,
+  so this sets both. AEnabled False takes the key off again -- the alpha stays, and with no alpha
+  the layered style goes, as LCL leaves a window without AlphaBlend.
+  Windows only: True when it was applied. Other widgetsets have no colour key (False); a shaped
+  window there is TCustomForm.SetShape. No handle: False. Never raises. }
+function TyApplyWindowColorKey(AForm: TCustomForm; AEnabled: Boolean; AColor: TColor;
+  AAlpha: Boolean; AAlphaValue: Byte): Boolean;
 
 { True when AControl's window is an OS-resizable, non-maximized window (WS_THICKFRAME on Windows;
   False on other platforms). }
@@ -480,6 +490,54 @@ begin
   except
     // capability/quirk failures must never crash the host app -- degrade silently
   end;
+end;
+
+function TyApplyWindowColorKey(AForm: TCustomForm; AEnabled: Boolean; AColor: TColor;
+  AAlpha: Boolean; AAlphaValue: Byte): Boolean;
+{$IFDEF LCLWin32}
+var
+  h: HWND;
+  ex: LONG_PTR;
+  flags: DWORD;
+  rgb: TColor;
+  alpha: Byte;
+{$ENDIF}
+begin
+  Result := False;
+  if (AForm = nil) or not AForm.HandleAllocated then Exit;
+  {$IFDEF LCLWin32}
+  try
+    h := AForm.Handle;
+    ex := GetWindowLongPtrW(h, GWL_EXSTYLE);
+    if AEnabled then
+    begin
+      if (ex and WS_EX_LAYERED) = 0 then
+        SetWindowLongPtrW(h, GWL_EXSTYLE, ex or WS_EX_LAYERED);
+      flags := LWA_COLORKEY;
+      alpha := 255;
+      if AAlpha then
+      begin
+        flags := flags or LWA_ALPHA;
+        alpha := AAlphaValue;
+      end;
+      rgb := ColorToRGB(AColor);
+      Result := SetLayeredWindowAttributes(h, COLORREF(rgb), alpha, flags);
+    end
+    else
+    begin
+      if AAlpha then
+        SetLayeredWindowAttributes(h, 0, AAlphaValue, LWA_ALPHA)   // the alpha alone, as LCL sets it
+      else if (ex and WS_EX_LAYERED) <> 0 then
+      begin
+        SetWindowLongPtrW(h, GWL_EXSTYLE, ex and not WS_EX_LAYERED);
+        RedrawWindow(h, nil, 0, RDW_ERASE or RDW_INVALIDATE or RDW_FRAME or RDW_ALLCHILDREN);
+      end;
+      Result := True;
+    end;
+  except
+    Result := False;   // a window that went away under us: nothing to do
+  end;
+  {$ENDIF}
 end;
 
 function TyWindowResizable(AControl: TControl): Boolean;

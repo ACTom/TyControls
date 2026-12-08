@@ -126,6 +126,9 @@ type
   TTyCustomTitleBar = class(TTyCustomControl, ITyTitleBarTag)
   private
     FCaption: TCaption;
+    { #485. The bar shows its form's Caption (LCL's ParentFont idiom): True until a Caption of
+      the bar's own is set. }
+    FParentCaption: Boolean;
     FMinButton: TTyCaptionButton;
     FMaxButton: TTyCaptionButton;
     FCloseButton: TTyCaptionButton;
@@ -242,6 +245,10 @@ type
     procedure ApplyButtonVisibility;
     procedure SetOfferedButtons(AValue: TTyCaptionButtonFlags);
     procedure SetCaption(const AValue: TCaption);
+    function GetCaption: TCaption;
+    procedure SetParentCaption(AValue: Boolean);
+    function IsCaptionStored: Boolean;
+    function IsParentCaptionStored: Boolean;
     procedure SetButtonWidth(AValue: Integer);
     procedure ReadButtonWidthPinned(Reader: TReader);
     procedure WriteButtonWidthPinned(Writer: TWriter);
@@ -333,6 +340,9 @@ type
       TTyForm calls it for both (LCL tells every form of an application icon change through
       CM_ICONCHANGED); a host of another kind calls it itself when it changes its icon. }
     procedure HostIconChanged;
+    { #485. The host form's Caption changed: a bar that shows it (ParentCaption) draws it afresh.
+      TTyForm calls it from TextChanged. }
+    procedure HostCaptionChanged;
     property MinButton: TTyCaptionButton read FMinButton;
     property MaxButton: TTyCaptionButton read FMaxButton;
     property CloseButton: TTyCaptionButton read FCloseButton;
@@ -355,7 +365,19 @@ type
       whatever the host's own child controls occupy. When those children leave several gaps, the
       caption keeps the side TitleAlignment puts it on (see the implementation). }
     procedure CaptionSpan(AWidth: Integer; out ALeft, ARight: Integer);
-    property Caption: TCaption read FCaption write SetCaption;
+    { The title text. #485: while ParentCaption is True it is the Caption of the form whose
+      TitleBar this is, and follows it -- Form.Caption := '...' at run time shows in the bar, as
+      it does in a VCL or LCL form's title. Setting Caption here gives the bar a text of its own
+      and turns ParentCaption off (as setting Font turns ParentFont off). A bar no form has taken
+      as its TitleBar shows its own text. Stored only when the bar has its own. }
+    property Caption: TCaption read GetCaption write SetCaption stored IsCaptionStored;
+    { #485. True (the default): the bar shows the form's Caption. False: its own Caption, which
+      may be empty -- set this to False to keep a bar with no title on a form that has one.
+      Every bar saved with a Caption of its own reads back with it False, so a form designed
+      before this switch looks the same; one whose bar had an empty Caption now shows the form's
+      Caption. Stored only as False with an empty Caption (the one case a Caption cannot say). }
+    property ParentCaption: Boolean read FParentCaption write SetParentCaption
+      stored IsParentCaptionStored default True;
     { Left (default) or centered title text. Centered lays out within the content
       zone (left pad .. start of the caption buttons), so it never overlaps them. }
     property TitleAlignment: TAlignment read FTitleAlignment write SetTitleAlignment default taLeftJustify;
@@ -445,6 +467,7 @@ type
     property StyleOverride;
     property Controller;
     property Caption;
+    property ParentCaption;
     property TitleAlignment;
     property Align;
     property Anchors;
@@ -618,6 +641,13 @@ type
     FFollowTimer: TTimer;             // P4 live-follow: polls the OS scheme/accent while following (nil unless armed)
     FDidInitialClamp: Boolean;        // macOS: clamp the window onto a visible monitor on first show only
     FCaptionAction: TTyCaptionAction; // what caption double-click does (maximize / roll-up / none)
+    { #452. VCL's colour key (TransparentColor / TransparentColorValue). }
+    FTransparentColor: Boolean;
+    FTransparentColorValue: TColor;
+    { #486. The BorderStyle asked for. The window itself stays borderless (inherited BorderStyle
+      is bsNone); this one decides what the chrome offers -- ResizableInForce,
+      BorderIconsInForce. }
+    FBorderStyleTy: TFormBorderStyle;
     FRolledUp: Boolean;               // window-shade state (rolled to the title bar)
     FFullScreen: Boolean;             // in the system's full screen, as the widgetset last reported (Resizing)
     FShowingUp: Boolean;              // #193: inside CMShowingChanged's show -- see EngineMaximizeChanged
@@ -750,10 +780,26 @@ type
     procedure DoMinimizeClick(Sender: TObject);
     procedure DoMaxRestoreClick(Sender: TObject);
     procedure DoCloseClick(Sender: TObject);
+    { #452. The colour key and the AlphaBlend views that keep it: LCL's own SetAlphaBlend sets
+      the layered window's attributes to alpha alone (or drops the layered style), so every change
+      of either goes through here and the key is put back after it. }
+    procedure SetTransparentColor(AValue: Boolean);
+    procedure SetTransparentColorValue(AValue: TColor);
+    function GetAlphaBlendTy: Boolean;
+    procedure SetAlphaBlendTy(AValue: Boolean);
+    function GetAlphaBlendValueTy: Byte;
+    procedure SetAlphaBlendValueTy(AValue: Byte);
+    { #452. AEffect as this window wears it: a colour-keyed window has no shadow and square
+      corners -- both are drawn round the whole rectangle, and the window is the shape the key
+      leaves. ApplyWindowEffects and ApplyResizeStrategy both read it, so the frame model and the
+      DWM state stay in step. }
+    function KeyedWindowEffect(const AEffect: TTyWindowEffect): TTyWindowEffect;
   protected
     { The window-behavior engine. Protected so a test access subclass can read its
       drag/maximize state through it. }
     FEngine: TTyChromeEngine;
+    { #485: the form's Caption changed -- the title bar that shows it follows. }
+    procedure TextChanged; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure Loaded; override;
     { #314: also where an embedded form's window loses the chrome and a form taken out of its
@@ -884,6 +930,16 @@ type
     { #314: see UpdateShowing. }
     procedure AdjustSize; override;
     procedure ApplyWindowEffects;   // (re)apply OS rounded corners + native shadow from the TyForm style
+    { #452. Puts TransparentColor on the window (with AlphaBlend), or takes it off. Called when
+      the window is made and whenever one of the four properties changes; nothing at design time,
+      without a window, or embedded. True when the platform applied it (Windows). }
+    function ApplyTransparentColor: Boolean;
+    { #486. Whether the window can be edge-resized and maximized now: Resizable, unless
+      BorderStyle is one VCL draws without a sizing border (bsSingle, bsDialog, bsToolWindow). }
+    function ResizableInForce: Boolean;
+    { #486. The buttons the window offers now: BorderIcons, less minimize and maximize for the
+      border styles VCL draws without them (bsDialog, bsToolWindow, bsSizeToolWin). }
+    function BorderIconsInForce: TBorderIcons;
     { Render the themed `form` background into ACanvas over ARect. Public so TTyFormSurface can paint
       the identical background onto its OWN (edge-reaching) canvas. Uses the form's controller (or the
       built-in default). }
@@ -985,8 +1041,16 @@ type
     { What a caption/title-bar double-click does: maximize (default), roll-up (window shade),
       or nothing. Persists in the .lfm. }
     property CaptionAction: TTyCaptionAction read FCaptionAction write FCaptionAction default tcaMaximize;
-    { Locked: a TTyForm is a borderless custom-chrome window. Any assignment is coerced
-      to bsNone; hidden from the Object Inspector via a design-time property editor. }
+    { #486. The window is always borderless with its own chrome; BorderStyle says what that
+      chrome offers, as VCL's border styles do:
+        bsNone, bsSizeable  everything Resizable and BorderIcons allow (bsNone is what every
+                            TTyForm streamed so far: nothing changes for them)
+        bsSingle            not resizable, no maximize
+        bsDialog            not resizable, no minimize, no maximize
+        bsToolWindow        as bsDialog
+        bsSizeToolWin       resizable, no minimize, no maximize
+      It overrides Resizable and BorderIcons without writing them: set back to bsNone, the form
+      has what they say again. The title bar keeps its height (it has no small-caption mode). }
     property BorderStyle: TFormBorderStyle read GetBorderStyleTy write SetBorderStyleTy default bsNone;
     { Standard border icons drive the caption buttons: biSystemMenu->close,
       biMinimize->minimize, biMaximize->maximize (only when Resizable). }
@@ -997,6 +1061,22 @@ type
       #314: always wsNormal on an embedded form -- another value set while it is embedded is
       ignored, one streamed from the .lfm is dropped when it is shown embedded. }
     property WindowState: TWindowState read GetWindowStateTy write SetWindowStateTy default wsNormal;
+    { #452. VCL's colour key: every pixel of the window painted exactly TransparentColorValue
+      (its RGB; a system colour is taken as it is now) is not drawn, and a click on it goes to
+      whatever is behind. Paint that colour yourself -- the form's own, e.g. StyleOverride
+      'background: #FF00FF', or a panel -- as with VCL; an antialiased edge blends with the
+      colour and keeps a fringe. While it is on the window has no shadow and square corners.
+      Windows only (a layered window); elsewhere it does nothing -- a shaped window there is
+      TCustomForm.SetShape. Not shown at design time. }
+    property TransparentColor: Boolean read FTransparentColor write SetTransparentColor
+      default False;
+    property TransparentColorValue: TColor read FTransparentColorValue
+      write SetTransparentColorValue default clBlack;
+    { LCL's whole-window opacity, as on TForm; on Windows it and TransparentColor share the one
+      layered window, so these keep the colour key in place when they change. }
+    property AlphaBlend: Boolean read GetAlphaBlendTy write SetAlphaBlendTy default False;
+    property AlphaBlendValue: Byte read GetAlphaBlendValueTy write SetAlphaBlendValueTy
+      default 255;
   end;
 
 { The title bar's height in LOGICAL px for the density AController is on: classic returns 32
@@ -1799,6 +1879,7 @@ begin
   ControlStyle := ControlStyle + [csAcceptsControls];
   FButtonWidth := TyTitleButtonWidth;
   FButtonWidthPPI := 96;   // a6256: the un-pinned default is a LOGICAL constant
+  FParentCaption := True;  // #485: the form's Caption until the bar gets one of its own
   FTitleAlignment := taLeftJustify;
   // A title bar belongs at the top of the window by default. (The streaming default stays
   // alNone, so existing .lfm files keep writing `Align = alTop` explicitly — no change for
@@ -2097,10 +2178,46 @@ end;
 
 procedure TTyCustomTitleBar.SetCaption(const AValue: TCaption);
 begin
-  if FCaption = AValue then
+  { #485: a Caption set here is the bar's own, even an empty one or one equal to the form's --
+    as a Font set on a control is its own. }
+  if (FCaption = AValue) and not FParentCaption then
     Exit;
+  FParentCaption := False;
   FCaption := AValue;
   Invalidate;
+end;
+
+function TTyCustomTitleBar.GetCaption: TCaption;
+begin
+  if FParentCaption and (FPrimaryForm <> nil) then
+    Result := FPrimaryForm.Caption
+  else
+    Result := FCaption;
+end;
+
+procedure TTyCustomTitleBar.SetParentCaption(AValue: Boolean);
+begin
+  if FParentCaption = AValue then Exit;
+  FParentCaption := AValue;
+  Invalidate;
+end;
+
+function TTyCustomTitleBar.IsCaptionStored: Boolean;
+begin
+  Result := not FParentCaption;
+end;
+
+function TTyCustomTitleBar.IsParentCaptionStored: Boolean;
+begin
+  { A Caption of its own reads back with ParentCaption False (SetCaption), so the switch is
+    written only when there is no text to say it: a form saved before the switch existed and
+    saved again is byte for byte the same. }
+  Result := (not FParentCaption) and (FCaption = '');
+end;
+
+procedure TTyCustomTitleBar.HostCaptionChanged;
+begin
+  if FParentCaption then Invalidate;
 end;
 
 procedure TTyCustomTitleBar.SetButtonWidth(AValue: Integer);
@@ -2574,10 +2691,10 @@ function TTyCustomTitleBar.CaptionTextWidth(APPI: Integer): Integer;
 var
   S: TTyStyleSet;
 begin
-  if FCaption = '' then Exit(0);
+  if Caption = '' then Exit(0);
   if APPI <= 0 then APPI := 96;
   S := CurrentStyle;
-  Result := TyMeasureRenderedTextWidth(FCaption, S.FontName, ResolveFontSize(S), S.FontWeight,
+  Result := TyMeasureRenderedTextWidth(Caption, S.FontName, ResolveFontSize(S), S.FontWeight,
     APPI);
 end;
 
@@ -2739,7 +2856,7 @@ begin
       DrawIcon(P, CaptionLayoutAt(W, H).Icon);
     CaptionSpanFor(W, CaptionTextWidth(APPI), tl, tr);
     TextRect := Rect(R.Left + tl, R.Top, R.Left + tr, R.Top + H);
-    P.DrawText(TextRect, FCaption, S.FontName, ResolveFontSize(S), S.FontWeight,
+    P.DrawText(TextRect, Caption, S.FontName, ResolveFontSize(S), S.FontWeight,
       S.TextColor, FTitleAlignment, tlCenter, True);
     P.EndPaint;
   finally
@@ -3163,7 +3280,7 @@ begin
   if FormEmbedded then
     Result := False   // #314: no window edges -- and no top strip on its title bar
   else if FForm is TTyForm then
-    Result := TTyForm(FForm).Resizable
+    Result := TTyForm(FForm).ResizableInForce   // #486: BorderStyle too
   else
     Result := True;
 end;
@@ -3819,6 +3936,7 @@ begin
   if AValue <> nil then
   begin
     AValue.FPrimaryForm := Self;
+    AValue.HostCaptionChanged;   // #485: a bar that shows the form's Caption shows this form's
     AValue.UpdateBarHost;
     AValue.FreeNotification(Self);
     SyncCaptionButtons;   // reflect current BorderIcons onto the bar immediately
@@ -4122,6 +4240,75 @@ begin
   ApplyResizeEdges;   { #304: before the first layout in the new window, and on every recreate }
   {$ENDIF}
   SyncEmbedding;      { #314: an embedded form's new window is a plain child from the start }
+  { #452: after LCL's InitializeWnd has set AlphaBlend on the new window -- which would drop the
+    key -- and on every recreate. }
+  if FTransparentColor then ApplyTransparentColor;
+end;
+
+{ ---- #452: the colour key ---- }
+
+function TTyForm.ApplyTransparentColor: Boolean;
+begin
+  Result := False;
+  if TyFormIsDesigning(Self) then Exit;   // as LCL's AlphaBlend: never on the design surface
+  if not HandleAllocated then Exit;
+  if IsEmbedded then Exit;                 // a layered child window is a different thing
+  Result := TyApplyWindowColorKey(Self, FTransparentColor, FTransparentColorValue,
+    inherited AlphaBlend, inherited AlphaBlendValue);
+end;
+
+function TTyForm.KeyedWindowEffect(const AEffect: TTyWindowEffect): TTyWindowEffect;
+begin
+  Result := AEffect;
+  if FTransparentColor then
+  begin
+    Result.Shadow := False;
+    Result.RadiusPx := 0;
+  end;
+end;
+
+procedure TTyForm.SetTransparentColor(AValue: Boolean);
+begin
+  if FTransparentColor = AValue then Exit;
+  FTransparentColor := AValue;
+  ApplyTransparentColor;
+  { the shadow and the corners follow (KeyedWindowEffect), and the frame model with them }
+  if HandleAllocated and not TyFormIsDesigning(Self) then
+  begin
+    ApplyResizeStrategy;
+    ApplyWindowEffects;
+  end;
+end;
+
+procedure TTyForm.SetTransparentColorValue(AValue: TColor);
+begin
+  if FTransparentColorValue = AValue then Exit;
+  FTransparentColorValue := AValue;
+  if FTransparentColor then ApplyTransparentColor;
+end;
+
+function TTyForm.GetAlphaBlendTy: Boolean;
+begin
+  Result := inherited AlphaBlend;
+end;
+
+procedure TTyForm.SetAlphaBlendTy(AValue: Boolean);
+begin
+  if inherited AlphaBlend = AValue then Exit;
+  inherited AlphaBlend := AValue;
+  if FTransparentColor then ApplyTransparentColor;   // LCL's set dropped the key
+end;
+
+function TTyForm.GetAlphaBlendValueTy: Byte;
+begin
+  Result := inherited AlphaBlendValue;
+end;
+
+procedure TTyForm.SetAlphaBlendValueTy(AValue: Byte);
+begin
+  if inherited AlphaBlendValue = AValue then Exit;
+  inherited AlphaBlendValue := AValue;
+  if FTransparentColor then ApplyTransparentColor;
 end;
 
 procedure TTyForm.SetParent(NewParent: TWinControl);
@@ -4382,7 +4569,7 @@ end;
 
 procedure TTyForm.DoMaxRestoreClick(Sender: TObject);
 begin
-  if not FResizable then Exit;   // a fixed window can't maximize
+  if not ResizableInForce then Exit;   // a fixed window can't maximize
   if FEngine <> nil then FEngine.ToggleMaximize;
 end;
 
@@ -4540,7 +4727,7 @@ begin
     maxed := False;
   end;
   // #314: never on an embedded form, whatever the last window's answer was
-  ARect := TyResizeGutterRect(ARect, zone, FResizable, maxed, FEdgeGutter and not IsEmbedded);
+  ARect := TyResizeGutterRect(ARect, zone, ResizableInForce, maxed, FEdgeGutter and not IsEmbedded);
 end;
 
 procedure TTyForm.ApplyResizeEdges(AMaximizing: Boolean);
@@ -4559,7 +4746,7 @@ begin
     (ezmNone) -- which used to switch the gutter on and inset the form 6 px inside its page,
     with a band that resized it there. }
   if FEngine <> nil then
-    zone := TyFormEdgeZone(FEngine.BorderZonePx, FResizable, FEngine.Maximized or AMaximizing,
+    zone := TyFormEdgeZone(FEngine.BorderZonePx, ResizableInForce, FEngine.Maximized or AMaximizing,
       FRolledUp, FFullScreen, IsEmbedded)
   else
     zone := 0;
@@ -4681,11 +4868,36 @@ begin
 end;
 
 function TTyForm.GetBorderStyleTy: TFormBorderStyle;
-begin Result := inherited BorderStyle; end;
+begin
+  Result := FBorderStyleTy;
+end;
 
 procedure TTyForm.SetBorderStyleTy(AValue: TFormBorderStyle);
 begin
+  // the window itself is borderless whatever is asked; the style is the chrome's (#486)
   if inherited BorderStyle <> bsNone then inherited BorderStyle := bsNone;
+  if FBorderStyleTy = AValue then Exit;
+  FBorderStyleTy := AValue;
+  SyncCaptionButtons;    // the buttons it offers
+  ApplyResizeStrategy;   // the sizing frame, as SetResizable
+end;
+
+function TTyForm.ResizableInForce: Boolean;
+begin
+  Result := FResizable and not (FBorderStyleTy in [bsSingle, bsDialog, bsToolWindow]);
+end;
+
+function TTyForm.BorderIconsInForce: TBorderIcons;
+begin
+  Result := BorderIcons;
+  if FBorderStyleTy in [bsDialog, bsToolWindow, bsSizeToolWin] then
+    Result := Result - [biMinimize, biMaximize];
+end;
+
+procedure TTyForm.TextChanged;
+begin
+  inherited TextChanged;
+  if FTitleBar <> nil then FTitleBar.HostCaptionChanged;   // #485
 end;
 
 function TTyForm.GetBorderIconsTy: TBorderIcons;
@@ -4797,12 +5009,13 @@ begin
   { OFFER, do not write the switches. The bar's ShowMinimize/ShowMaximize/ShowClose are the
     user's -- a designer-set False streams into the bar before Loaded runs this -- and writing
     them from here is exactly what used to throw that False away on every start. }
-  FTitleBar.OfferedButtons := TyOfferedCaptionButtons(BorderIcons, FResizable, IsEmbedded);
+  FTitleBar.OfferedButtons := TyOfferedCaptionButtons(BorderIconsInForce, ResizableInForce,
+    IsEmbedded);
 end;
 
 function TTyForm.CanMaximize: Boolean;
 begin
-  Result := FResizable and (biMaximize in BorderIcons)
+  Result := ResizableInForce and (biMaximize in BorderIconsInForce)
     and ((FTitleBar = nil) or FTitleBar.ShowMaximize)
     and not IsEmbedded;   // #314
 end;
@@ -4844,7 +5057,7 @@ begin
     // A rolled-up (window-shade) window drops WS_THICKFRAME: its sizing border enforces an OS
     // minimum window height that would otherwise leave a content sliver under the title bar, and
     // a collapsed window needs no edge-resize anyway. Restored when unrolled.
-    resiz := FResizable and not FRolledUp;
+    resiz := ResizableInForce and not FRolledUp;
     { The frame model (#313) -- TyNcFrameFor holds the whole rule and why: no system frame on
       Windows 10 and older, the top-only frame on 11 or when a theme asks for it
       (window-frame: system), none and no WS_CAPTION with window-shadow: false, on XP, or with
@@ -4852,7 +5065,7 @@ begin
       StyleOverride) and the same controller fallback as ApplyWindowEffects, so the two stay in
       lock-step across first show / theme switch / live override flip / maximize-restore. }
     if FController <> nil then ctrl := FController else ctrl := TyDefaultController;
-    eff := TyResolveWindowEffect(ResolveChromeStyle(ctrl), False);
+    eff := KeyedWindowEffect(TyResolveWindowEffect(ResolveChromeStyle(ctrl), False));   // #452
     // The NC subclass reads IsZoomed for native maximize, even before WM_SIZE reaches LCL.
     workAreaMaximized := (FEngine <> nil) and FEngine.Maximized and not FEngine.NativeMaximized;
     frame := TyNcFrameFor(TyOsFrameKind, TyDwmComposition, eff.Shadow, resiz,
@@ -4876,7 +5089,7 @@ var
   offered: TTyCaptionButtonFlags;
 begin
   Result := Default(TTyWindowFrame);
-  Result.Resizable := FResizable and not FRolledUp;
+  Result.Resizable := ResizableInForce and not FRolledUp;
   if FTitleBar <> nil then
   begin
     Result.CanClose := FTitleBar.WantsButton(cbfClose);
@@ -4885,7 +5098,7 @@ begin
   end
   else
   begin
-    offered := TyResolveCaptionButtons(BorderIcons, FResizable);
+    offered := TyResolveCaptionButtons(BorderIconsInForce, ResizableInForce);
     Result.CanClose := cbfClose in offered;
     Result.CanMinimize := cbfMinimize in offered;
   end;
@@ -5357,7 +5570,7 @@ begin
   // The chrome engine fakes maximize via BoundsRect, so read ITS flag (not WindowState).
   maximized := (FEngine <> nil) and FEngine.Maximized;
   TyApplyWindowEffects(Self,
-    TyResolveWindowEffect(ResolveChromeStyle(ctrl), maximized));
+    KeyedWindowEffect(TyResolveWindowEffect(ResolveChromeStyle(ctrl), maximized)));
 end;
 
 procedure TTyForm.DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
@@ -5444,7 +5657,7 @@ begin
       of DoShow has made the window titled and resizable, so its zoom (cocoawinapi.inc,
       SW_MAXIMIZE) is the system's real one, heard back through Resizing like any other. A
       fixed window still cannot maximize. }
-    if not FResizable then WindowState := wsNormal;
+    if not ResizableInForce then WindowState := wsNormal;
     Exit;
   end;
   { WHY THE ENGINE. This is a borderless window, and the maximize the widgetset would do
@@ -5462,7 +5675,7 @@ begin
     A fixed (Resizable=False) window cannot maximize, the same answer the caption button and
     the double-click give; it is only put back to normal. An already-maximized engine (DoShow
     re-fires on every show) is left alone so the saved rect survives. }
-  if FResizable and not FEngine.Maximized then
+  if ResizableInForce and not FEngine.Maximized then
     FEngine.MaximizeToWorkArea;
   inherited WindowState := wsNormal;   // not ours: that would undo the engine's maximize (#193)
 end;
