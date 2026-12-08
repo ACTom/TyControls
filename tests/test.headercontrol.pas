@@ -2,7 +2,7 @@ unit test.headercontrol;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Graphics, Forms, Controls, LCLType, fpcunit, testregistry,
+  Classes, SysUtils, Types, Graphics, Forms, Controls, LCLType, LMessages, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Controller,
   tyControls.Base, tyControls.HeaderControl;
@@ -41,6 +41,7 @@ type
     procedure TestClickTogglesSortAndFires;
     procedure TestResizeDragChangesWidth;
     procedure TestNonLeftUpEndsResize;
+    procedure TestLostCaptureEndsTheResize;
     procedure TestRenderSelectedRowAccent;
   end;
 
@@ -431,6 +432,67 @@ begin
   Acc.PressUpRight([], 100, 12);       // RIGHT-button up mid-drag -> must tear down the resize
   Acc.PressMove([], 200, 12);          // button-less move: if still armed it would widen section A
   AssertEquals('resize ended: section width unchanged by the button-less move', 100, Acc.SectionWidth[0]);
+end;
+
+procedure TTyHeaderControlTest.TestLostCaptureEndsTheResize;
+var
+  Acc: THeaderAccess;
+  Track: TTrackProbe;
+  Resize: TResizeProbe;
+  Click: TClickProbe;
+begin
+  Acc := THeaderAccess.Create(FForm);
+  Acc.Parent := FForm;
+  Acc.Font.PixelsPerInch := 96;
+  Acc.SetBounds(0, 0, 300, 26);
+  Acc.AddSection('A', 100);
+  Acc.AddSection('B', 100);
+  Acc.AddSection('C', 100);
+  { GTK needs a mapped window to acquire the mouse capture. }
+  FForm.Show;
+  Application.ProcessMessages;
+  Track := TTrackProbe.Create;
+  Resize := TResizeProbe.Create;
+  Click := TClickProbe.Create;
+  try
+    Acc.PressDown([], 100, 12);
+    Acc.PressMove([ssLeft], 120, 12);
+    AssertEquals('dragged wider', 120, Acc.SectionWidth[0]);
+    Acc.OnSectionTrack := @Track.Handle;
+    Acc.OnSectionResize := @Resize.Handle;
+    Acc.OnSectionClick := @Click.Handle;
+    Acc.Perform(LM_CANCELMODE, 0, 0);
+    AssertEquals('drag closed once', 1, Track.Count);
+    AssertTrue('last track phase', Track.LastState = tsTrackEnd);
+    AssertEquals('settled width reported once', 1, Resize.Count);
+    AssertEquals('at the width it had', 120, Resize.LastWidth);
+    Acc.PressMove([], 160, 12);
+    AssertEquals('a hover does not resize any more', 120, Acc.SectionWidth[0]);
+    Acc.PressUpRight([], 160, 12);
+    Acc.PressUp([], 160, 12);
+    AssertEquals('the late release does not sort', 0, Click.Count);
+    AssertEquals('no second resize', 1, Resize.Count);
+    Acc.PressDown([], 170, 12);
+    Acc.PressUp([], 170, 12);
+    AssertEquals('the next click is a click', 1, Click.Count);
+    AssertEquals('on the section under it', 1, Click.LastIndex);
+    { Sometimes the old button-up is never delivered. A new press still works. }
+    Acc.PressDown([], 120, 12);
+    Acc.Perform(LM_CANCELMODE, 0, 0);
+    Acc.PressDown([], 170, 12);
+    Acc.PressUp([], 170, 12);
+    AssertEquals('new press clears cancellation', 2, Click.Count);
+    { LCL releases capture before calling MouseUp on a real release. }
+    Acc.PressDown([], 120, 12);
+    Acc.PressMove([ssLeft], 130, 12);
+    Acc.Perform(LM_LBUTTONUP, 0, PtrInt(Word(170) or (Word(12) shl 16)));
+    AssertEquals('one resize per drag', 3, Resize.Count);
+    AssertEquals('normal release is not a click either', 2, Click.Count);
+  finally
+    Click.Free;
+    Resize.Free;
+    Track.Free;
+  end;
 end;
 
 procedure TTyHeaderControlTest.TestResizeDragChangesWidth;

@@ -3,7 +3,7 @@ unit tyControls.HeaderControl;
 {$modeswitch advancedrecords}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType, BGRACanvas2D, BGRABitmapTypes,
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, LMessages, BGRACanvas2D, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller;
 
 const
@@ -120,6 +120,8 @@ type
     FHotIndex: Integer;             // section under the mouse (-1 none)
     FKeyIndex: Integer;             // #143: the keyboard's section (-1 none yet)
     FResizing: Boolean;
+    FPressCancelled: Boolean;       // a late release after capture loss is not a click
+    FReleasing: Boolean;            // LCL is dispatching the real left button-up
     FResizeIndex: Integer;          // section whose shared edge is being dragged (its right, or its left when mirrored)
     FResizeStartX: Integer;         // device X where the drag began
     FResizeStartW: Integer;         // logical width of FResizeIndex at drag start
@@ -131,6 +133,10 @@ type
     FSavedCursor: TCursor;
     FCursorOverridden: Boolean;
     procedure SetResizeCursor(AOn: Boolean);
+    procedure EndResize;
+    procedure CancelResize;
+    procedure LMCancelMode(var Message: TLMessage); message LM_CANCELMODE;
+    procedure WMLButtonUp(var Message: TLMLButtonUp); message LM_LBUTTONUP;
     function GetSectionCount: Integer;
     function GetSection(AIndex: Integer): TTyHeaderSection;
     procedure SetSection(AIndex: Integer; const AValue: TTyHeaderSection);
@@ -172,6 +178,7 @@ type
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseLeave; override;
+    procedure CaptureChanged; override;
     { #143: Left and Right move to the next section shown on that side (mirrored too), Home
       and End to the first and the last; the section is drawn hovered. Space clicks it, as a
       click on it does: its sort turns, and OnSectionClick. }
@@ -895,6 +902,53 @@ begin
   RenderTo(Canvas, ClientRect, Font.PixelsPerInch);
 end;
 
+procedure TTyHeaderControl.WMLButtonUp(var Message: TLMLButtonUp);
+begin
+  { #253, the list's and the tree's pattern: LCL lets go of the capture first and calls
+    MouseUp after; the CaptureChanged in between is this release and must not cancel it. }
+  FReleasing := True;
+  try
+    inherited;
+  finally
+    FReleasing := False;
+  end;
+end;
+
+procedure TTyHeaderControl.CaptureChanged;
+begin
+  inherited CaptureChanged;
+  CancelResize;
+end;
+
+procedure TTyHeaderControl.LMCancelMode(var Message: TLMessage);
+begin
+  inherited;
+  { GTK can release capture without notifying the control that lost it. }
+  CancelResize;
+end;
+
+procedure TTyHeaderControl.CancelResize;
+begin
+  if FReleasing or (csDestroying in ComponentState) or not FResizing then Exit;
+  FPressCancelled := True;
+  EndResize;
+end;
+
+procedure TTyHeaderControl.EndResize;
+var
+  idx: Integer;
+begin
+  { Drop the state before releasing capture or calling application code. A
+    CaptureChanged during either must not report the same resize twice. }
+  FResizing := False;
+  idx := FResizeIndex;
+  FResizeIndex := -1;
+  if HandleAllocated and MouseCapture then MouseCapture := False;
+  { As on a normal release, close a live preview before reporting the settled width. }
+  SectionTrack(idx, tsTrackEnd);
+  SectionResize(idx);
+end;
+
 procedure TTyHeaderControl.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   widths: TIntegerDynArray;
@@ -902,16 +956,18 @@ var
 begin
   inherited MouseDown(Button, Shift, X, Y);
   if (Button <> mbLeft) or not IsEnabled then Exit;
+  FPressCancelled := False;
   widths := DeviceWidths;
   // A boundary within the grip starts a resize; otherwise a plain section press.
   edge := TyHeaderResizeEdgeAtX(widths, ClientRect, X, ScaledGrip, IsRightToLeft);
   if edge >= 0 then
   begin
+    { GTK sends CaptureChanged synchronously to the new holder, too. }
+    if HandleAllocated then MouseCapture := True;
     FResizing := True;
     FResizeIndex := edge;
     FResizeStartX := X;
     FResizeStartW := FSections[edge].Width;
-    if HandleAllocated then MouseCapture := True;
     { Open the drag. LCL does the same on the grab (headercontrol.inc:236), BEFORE any
       movement, which is what lets a handler stand up a live preview at the width the
       section actually starts from -- computing that from the first tsTrackMove would
@@ -926,6 +982,9 @@ var
   deltaLogical, newW, edge, hit: Integer;
 begin
   inherited MouseMove(Shift, X, Y);
+  { A grab transferred to a different GTK widget may send us no message at all. }
+  if FResizing and HandleAllocated and not (ssLeft in Shift) and not MouseCapture then
+    CancelResize;
   if FResizing and (FResizeIndex >= 0) and (FResizeIndex < Length(FSections)) then
   begin
     { Convert the device-px drag delta to logical px and apply to the start width. The sign
@@ -973,16 +1032,13 @@ begin
   // resize armed and the mouse captured, sticking the strip in resize mode.
   if FResizing then
   begin
-    FResizing := False;
-    if HandleAllocated and (MouseCapture) then MouseCapture := False;
-    { Close the drag, THEN report the settled size -- LCL's order (headercontrol.inc:300-301).
-      It matters: a preview torn down in the tsTrackEnd handler is gone by the time the
-      OnSectionResize handler relayouts, so the relayout never measures a control that is
-      still wearing the preview. }
-    SectionTrack(FResizeIndex, tsTrackEnd);
-    // Fire the final resize once on release.
-    SectionResize(FResizeIndex);
-    FResizeIndex := -1;
+    EndResize;
+    inherited MouseUp(Button, Shift, X, Y);
+    Exit;
+  end;
+  if FPressCancelled then
+  begin
+    if Button = mbLeft then FPressCancelled := False;
     inherited MouseUp(Button, Shift, X, Y);
     Exit;
   end;
