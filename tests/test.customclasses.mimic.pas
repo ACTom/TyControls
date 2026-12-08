@@ -9086,6 +9086,8 @@ type
     property ScrollBars;
     property AutoHeight;
     property PlainText;
+    property ColorMode;
+    property PaperColor;
     property OnChange;
     property OnSelectionChange;
     property OnModifiedChange;
