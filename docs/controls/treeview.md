@@ -42,7 +42,7 @@ uses tyControls.TreeView, tyControls.Columns;
 | `RootNodeCount` | `Cardinal` | `0` | 根级（顶层）节点数量。写入即创建这么多未初始化的根节点骨架 |
 | `Indent` | `Integer` | `16` | 每一层的缩进逻辑像素 |
 | `Images` | `TCustomImageList` | `nil` | 主列节点图标的图像列表，配合 `OnGetImageIndex` 使用。类型是 `TCustomImageList`（对齐 LCL），任何派生自它的列表都能赋值。列表是 `TTyVirtualImageList` / `TTyLucideImageList` 时，其中的字形图标跟着该行的文字色画（选中、禁用时也跟着变），图片不染色，见 [imagecollection.md](imagecollection.md#字形图标的颜色40-起) |
-| `StateImages` | `TCustomImageList` | `nil` | 状态图标的图像列表（VCL / LCL 同名属性）。节点的 `StateIndex` 指向其中一张时，这张图画在复选框和节点图标之间；没有状态图标的节点不占这个位置，和没有复选框的节点一样。字形图标跟着该行的文字色画，彩色图片保持原色，规则与 `Images` 相同。VCL 程序常拿它画三态勾选标记，点击见 `OnStateIconClick` |
+| `StateImages` | `TCustomImageList` | `nil` | 状态图标的图像列表（VCL / LCL 同名属性；下标规则照 LCL，与 VCL 不同，见 `StateIndex`）。节点的 `StateIndex` 指向其中一张时，这张图画在复选框和节点图标之间；没有状态图标的节点不占这个位置，和没有复选框的节点一样。字形图标跟着该行的文字色画，彩色图片保持原色，规则与 `Images` 相同。VCL 程序常拿它画三态勾选标记，点击见 `OnStateIconClick` |
 | `EmptyListMessage` | `TCaption` | `''` | 树为空时在内容区居中显示的提示文字 |
 | `ShowButtons` | `Boolean` | `True` | 是否绘制展开 / 折叠按钮（±方块） |
 | `ShowTreeLines` | `Boolean` | `True` | 是否绘制树线（总开关）；画成什么样由主题令牌决定，见上文「树线与展开符号」 |
@@ -201,7 +201,7 @@ uses tyControls.TreeView, tyControls.Columns;
 | `Text` | `TCaption` | 节点标题。条目模式下这是标题的**唯一**来源 |
 | `Level` | `Integer` | 缩进层级＝树形。0 是顶层 |
 | `ImageIndex` / `SelectedIndex` | `Integer` | 常态 / 选中态图标下标（`-1` = 交给 `OnGetImageIndex`） |
-| `StateIndex` / `StateName` | `Integer` / `string` | 状态图标，在 `StateImages` 里的下标 / 名字（`-1` / 空 = 没有）。和 `ImageIndex` / `ImageName` 一样，列表是本库的 `TTyVirtualImageList` 时以名字为准，列表重排后仍指向同一张图 |
+| `StateIndex` / `StateName` | `Integer` / `string` | 状态图标，在 `StateImages` 里的下标 / 名字（`-1` / 空 = 没有，`0` 就是第 0 张图——照 LCL，**与 VCL 不同**，见下）。和 `ImageIndex` / `ImageName` 一样，列表是本库的 `TTyVirtualImageList` 时以名字为准，列表重排后仍指向同一张图 |
 | `Expanded` | `Boolean` | 展开态，物化后施加到记录节点上 |
 | `CheckType` / `CheckState` | 枚举 | 复选框类型与状态 |
 | `Hint` | `string` | 鼠标停在这个节点上时的提示（#416）；空 = 用树自己的 `Hint`。`OnGetHint` 拿它作初值 |
@@ -308,7 +308,7 @@ Delphi 的 "TreeView Items Editor" 体验——此前的标准集合编辑器（
 | `OnDrawNode` | `TTyTreeDrawNodeEvent` | 逐单元格自绘（仅 `toOwnerDraw`）；在 BGRA 合成后、裁剪到单元格设备矩形时触发。这个单元格不再画默认的文本和图标，也不触发 `OnPaintText`；行背景、选中高亮、树线、展开按钮、复选框照常画在下面，复选框也照常能点。handler 在它们之后画，需要时可以盖住 |
 | `OnAfterCellPaint` | `TTyTreeCellPaintEvent` | 每个绘制单元格之上的**叠加层**（独立于 `toOwnerDraw`），用于徽标 / 焦点环等装饰 |
 | `OnBeforeCellPaint` | `TTyTreeBeforeCellPaintEvent` | 单元格的**底衬**（#416）：在默认内容之前画，画的东西压在选中高亮、树线、图标和文字下面——相当于 VCL 自绘的 `cdPrePaint` 阶段、VTV 的同名事件。`ACellRect` 与 `GetCellRect` 一致，`ACanvas` 就按这个坐标画，字体是树自己的；但它不是控件画布，而是这个单元格当前样子的一张位图，handler 改动过的像素才会写回（没动的像素连透明度一起原样保留）。`AState` 是这一行眼下画成什么样：`odSelected`（看得见的选中，`HideSelection` 藏起来时不算）、`odFocused`、`odHotLight`、`odDisabled`。`DefaultDraw`（进来是 `True`）设成 `False`，这个单元格树就不再画自己的东西——选中高亮不盖上去，也不画图标和文字，等于 VCL 的 `DefaultDraw := False`；展开按钮、树线、复选框、状态图标照画，它们是能点的 |
-| `OnGetHint` | `TTyTreeGetHintEvent` | 鼠标下那个节点的提示（#416，VCL 的 `TTreeView.OnHint`、VTV 的同名事件），`Column` 是鼠标所在列（无列的树为 `-1`）。`HintText` 进来是条目的 `Hint`（虚拟模式为空）；答空串就用树自己的 `Hint`。要显示提示，树的 `ShowHint` 得开着 |
+| `OnGetHint` | `TTyTreeGetHintEvent` | 鼠标下那个节点的提示（#416，VCL 的 `TTreeView.OnHint`、VTV 的同名事件），`Column` 是鼠标所在列（无列的树为 `-1`）。`HintText` 进来是条目的 `Hint`（虚拟模式为空）；答空串就用树自己的 `Hint`。连着几行都没有自己的提示、最后一行下面的空白、表头，各算一整块：树自己的提示在一块里不跟着鼠标走，也不会每到一行再弹一次。要显示提示，树的 `ShowHint` 得开着 |
 | `OnIncrementalSearch` | `TTyTreeIncrementalSearchEvent` | 键入查找的自定义匹配谓词（不赋值时默认对主列文本做大小写不敏感前缀匹配） |
 
 ### 列 / 表头 / 排序
@@ -587,7 +587,7 @@ Tree.OnNodeMoved := @OnMoved;
 | `DefaultDrawCell(ACanvas, Node, Column, ACellRect)` | 把单元格的默认内容（节点图标和文字，按这一行当前状态的颜色，问过 `OnPaintText`）画到给定画布和矩形上。给自绘 handler 用：先画默认的，再加自己的（#416） |
 | `NodeDrawState(Node): TOwnerDrawState` | 这一行眼下画成什么样，即自绘事件的 `AState`（#416） |
 | `NodeHint(Node, Column): string` | 节点自己的提示：条目的 `Hint`，经 `OnGetHint` 改过之后（#416） |
-| `StateImages` / `StateIndex[Node]: Integer` | 状态图标（#415）。节点是记录，`TTreeNode.StateIndex` 按本控件的约定挂到控件上做带下标属性；条目模式下读写的是条目的 `StateIndex`。`-1` = 没有 |
+| `StateImages` / `StateIndex[Node]: Integer` | 状态图标（#415）。下标规则照 LCL：`-1` 是没有，`0` 是第 0 张图。**VCL 不一样**：VCL 的 `StateIndex = 0` 表示没有状态图标（Windows 的状态图标从 1 数起），所以 VCL 程序的 `StateImages` 第 0 张通常是一张不显示的占位图。移植时二选一：删掉占位图，把所有 `StateIndex` 减 1；或者留着占位图，把原来写 `0` 的地方改成 `-1`。节点是记录，`TTreeNode.StateIndex` 按本控件的约定挂到控件上做带下标属性；条目模式下读写的是条目的 `StateIndex`。`-1` = 没有 |
 | `NodeVisible[Node]: Boolean` | 隐藏单个节点及其子树而不删除它——过滤要的就是这个形状。引擎一直支持不可见节点（各处遍历都看 `nsVisible`），只是开关没暴露，于是过滤只能删了再加。隐藏会把该节点的子树高度从祖先链上扣掉（`ContentHeight` / 滚动条 / 位置缓存同步），并且**不会**把光标或选中留在一个不绘制的行上。**故意不叫 `Visible`**：LCL 把它挂在 `TTreeNode`（一个类）上，我们的节点是记录，只能挂到控件上——而控件上的 `Visible` 已经是"这个控件显不显示"，同名带下标属性会把 `TControl.Visible` 遮掉，`Tree.Visible := False` 直接编不过。命名与 `NodeSelected` 一致 |
 | `HasChildren[Node]: Boolean` | 可反复设置的"有没有子节点"。以前只能从 `OnInitNode` 的 `ivsHasChildren` 回答一次，`ivsReInit` 又没有公开触发点，所以一个"后来才变成非空"的目录永远长不出展开箭头。写 `False` 会先折叠，避免留下一堆没法收起来的行 |
 | `ScrolledTop` / `ScrolledLeft` | 可读**可写**的滚动位置（LCL 的符号约定：已滚走的像素数，即 `-OffsetY` / `-OffsetX`）。刷新前后保存 / 恢复滚动位置靠它 |
@@ -596,7 +596,7 @@ Tree.OnNodeMoved := @OnMoved;
 | `DisplayTextLeft(Node, out L)` | 标题起始 X——把浮层锚到**文字**而不是整格时要的那个值 |
 | `DisplayExpandSignRect(Node, out R)` | 展开箭头的方框；没有箭头的节点返回 `False` |
 | `GetNodeWithExpandSignAt(X, Y)` | 只在展开箭头上才回答的命中测试 |
-| `SaveToFile` / `SaveToStream` / `LoadFromFile` / `LoadFromStream` | 把树存成缩进文本、或从缩进文本读回来（VCL / LCL 同名方法，#416）：一行一个节点，标题前面每层一个制表符。读进来的树进入条目模式（`Items`），所以挂了 `OnGetText` / 设了 `NodeDataSize` 的树、自己建节点的后代（`TTyShellTreeView`）会抛 `ETyTreeItemMode`。存的是树里所有的节点：条目模式存条目，虚拟模式存已经生成的节点（折叠着、`OnInitChildren` 还没生成子节点的，不带子节点），标题就是屏幕上显示的那个。**读进来再存回去逐字节不变**：BOM（UTF-8、UTF-16 LE / BE，UTF-16 会转成 UTF-8 再转回去）、换行风格（文件里第一个换行：CR LF、LF 或 CR；行内别种换行算标题的一部分）、最后一行有没有换行，都记下来存回去。没读过文件的树：无 BOM、`LineEnding`、每行都带换行。**行首空格算标题，不算缩进**（VCL 把空格也当一层，可它自己写出的文件从来没有空格缩进，而且那样标题开头的空格存不回来）。某一行比上一行深两层以上、或者第一行就有缩进，那不是一棵树：抛 `ETreeViewError`，树保持原样。标题本身以制表符开头、或含有文件的那种换行，与格式分不开，存了再读就不是原样 |
+| `SaveToFile` / `SaveToStream` / `LoadFromFile` / `LoadFromStream` | 把树存成缩进文本、或从缩进文本读回来（VCL / LCL 同名方法，#416）：一行一个节点，标题前面每层一个制表符。读进来的树进入条目模式（`Items`），所以挂了 `OnGetText` / 设了 `NodeDataSize` 的树、自己建节点的后代（`TTyShellTreeView`）会抛 `ETyTreeItemMode`。存的是树里所有的节点：条目模式存条目，虚拟模式存已经生成的节点（折叠着、`OnInitChildren` 还没生成子节点的，不带子节点），标题就是屏幕上显示的那个。**读进来再存回去逐字节不变**：BOM（UTF-8、UTF-16 LE / BE，UTF-16 会转成 UTF-8 再转回去，所以本身不合法的 UTF-16 文件——落单的代理项、末尾多出一个字节——存回去不是原样）、换行风格（文件里第一个换行：CR LF、LF 或 CR；行内别种换行算标题的一部分）、最后一行有没有换行，都记下来存回去。没读过文件的树：无 BOM、`LineEnding`、每行都带换行。**行首空格算标题，不算缩进**（VCL 把空格也当一层，可它自己写出的文件从来没有空格缩进，而且那样标题开头的空格存不回来）。某一行比上一行深两层以上、或者第一行就有缩进，那不是一棵树：抛 `ETreeViewError`，树保持原样。标题本身以制表符开头、或含有文件的那种换行，与格式分不开，存了再读就不是原样 |
 | `FlushPendingSorts` | `SortType` 等着排的层级现在就排好（#416）。树自己会在下一次绘制、命中测试和 `EndUpdate` 时做；虚拟模式里加完节点马上要按顺序读的，在中间调它 |
 | `GetHitTestInfoAt(X, Y): THitTests` | LCL 的**集合**型命中结果（`comctrls.pp:41`），能同时表达 `htOnItem` + `htOnLabel`；我们自己的 `GetNodeAtPoint` 返回的是单值枚举，表达不了这种组合 |
 | `AlphaSort(Node = nil)` | 按节点主列文本排序，**不需要任何 compare handler**。`Sort` / `SortTree` 都走 `DoCompare` → `OnCompareNodes`，没挂 handler 时按单元格文字比较（以前返回 0，"按字母排序"这个最常见的需求是个静默的空操作） |

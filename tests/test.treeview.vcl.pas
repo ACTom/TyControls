@@ -16,7 +16,8 @@ uses
   fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Columns, tyControls.TreeView,
-  tyControls.ImageCollection, tyControls.IconFont;
+  tyControls.ImageCollection, tyControls.IconFont,
+  test.designregistry;   { the design source's property-editor registrations }
 
 type
   { Opens what the tests drive: the mouse, the keys and the paint. }
@@ -73,6 +74,8 @@ type
     procedure TestTheItemKeepsItByName;
     procedure TestAGlyphTakesTheRowsInk;
     procedure TestTheScrollWidthCountsIt;
+    procedure TestAnItemKnowsItsTree;
+    procedure TestStateIndexAndStateNameHavePicturePickers;
   end;
 
   TTreeBeforeCellPaintTest = class(TTreeVclTestBase)
@@ -692,6 +695,59 @@ begin
   FTree.Items[0].StateIndex := 0;
   FTree.XRender.Free;
   AssertEquals('wider by the state image and the caption gap', r0 + ICON + 0, FTree.RangeX);
+end;
+
+{ Breaks when an item cannot name its tree (LCL's TTreeNode.TreeView) -- the Object
+  Inspector's StateIndex / StateName pickers read the state images through it. }
+procedure TTreeStateImageTest.TestAnItemKnowsItsTree;
+var
+  c: TTyTreeNodes;
+begin
+  FTree.Items.AddChild(nil, 'Alpha');
+  AssertTrue('its tree', FTree.Items[0].TreeView = TTyCustomTreeView(FTree));
+  c := TTyTreeNodes.Create(nil);
+  try
+    AssertTrue('an item of no tree: nil', c.AddChild(nil, 'x').TreeView = nil);
+  finally
+    c.Free;
+  end;
+end;
+
+{ Breaks when the item's StateIndex / StateName have no picture picker in the Object
+  Inspector, or the one ImageIndex / ImageName have (which shows Images, not StateImages).
+  The editors need IDEIntf, which tests/ cannot link: what the design source registers is read,
+  as test.designeditors does. }
+procedure TTreeStateImageTest.TestStateIndexAndStateNameHavePicturePickers;
+var
+  regs: TStringList;
+  i: Integer;
+  ty, base, prop, ed, idxEd, nameEd: string;
+
+  function Sq(const S: string): string;
+  var k: Integer;
+  begin
+    Result := '';
+    for k := 1 to Length(S) do
+      if S[k] > ' ' then Result := Result + S[k];
+  end;
+
+begin
+  idxEd := '';
+  nameEd := '';
+  regs := TStringList.Create;
+  try
+    CollectPropertyEditorRegistrations(regs);
+    for i := 0 to regs.Count - 1 do
+      if SplitEditorRegistration(regs[i], ty, base, prop, ed) and (Sq(base) = 'TTyTreeNodeItem') then
+      begin
+        if SameText(Sq(prop), '''StateIndex''') or SameText(Sq(prop), 'StateIndex') then idxEd := Sq(ed);
+        if SameText(Sq(prop), '''StateName''') or SameText(Sq(prop), 'StateName') then nameEd := Sq(ed);
+      end;
+  finally
+    regs.Free;
+  end;
+  AssertEquals('StateIndex: the state image index picker', 'TTyTreeStateIndexPropertyEditor', idxEd);
+  AssertEquals('StateName: the state image name picker', 'TTyTreeStateNamePropertyEditor', nameEd);
 end;
 
 { ── #416 OnBeforeCellPaint ────────────────────────────────────────────────── }

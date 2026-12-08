@@ -382,6 +382,7 @@ type
     FData:          Pointer;
     FNode:          PTyTreeNode;
     function  GetTreeNodes: TTyTreeNodes;
+    function  GetTreeView: TTyCustomTreeView;
     function  OwnerImages: TCustomImageList;
     function  OwnerStateImages: TCustomImageList;
     function  GetStateIndex: Integer;
@@ -423,6 +424,9 @@ type
     { 物化之后对应的记录节点;未物化 / 虚拟模式下为 nil。只读:节点由条目层建。 }
     property  Node: PTyTreeNode read FNode;
     property  TreeNodes: TTyTreeNodes read GetTreeNodes;
+    { #416: LCL's TTreeNode.TreeView -- the tree this item's collection belongs to; nil for an
+      item of a collection no tree owns. }
+    property  TreeView: TTyCustomTreeView read GetTreeView;
     { Turn any pending ImageIndex/SelectedIndex into its durable name against the tree's list.
       Called by TTyTreeView.SetImages when a list arrives after the items streamed in. Public
       because the tree is a separate class; idempotent when nothing is pending. }
@@ -445,8 +449,9 @@ type
     property SelectedIndex: Integer       read GetSelectedIndex write SetSelectedIndex stored SelectedIndexIsStored default -1;
     { #415: the state image BY NAME, resolved against TTyTreeView.StateImages; '' = none. }
     property StateName:     string        read FStateName     write SetStateName;
-    { #415: the state image BY POSITION in TTyTreeView.StateImages (VCL / LCL TTreeNode.StateIndex),
-      -1 = none -- a view of StateName, as ImageIndex is of ImageName. }
+    { #415: the state image BY POSITION in TTyTreeView.StateImages (LCL's TTreeNode.StateIndex),
+      -1 = none, 0 = the list's first image -- NOT VCL's rule, where 0 is none (see the
+      tree's StateIndex[]). A view of StateName, as ImageIndex is of ImageName. }
     property StateIndex:    Integer       read GetStateIndex    write SetStateIndex    stored StateIndexIsStored default -1;
     property Expanded:      Boolean       read FExpanded      write SetExpanded default False;
     property CheckType:     TTyCheckType  read FCheckType     write SetCheckType default ctNone;
@@ -671,7 +676,7 @@ type
       no link the tree would show whatever the list happened to hold at assignment time and
       never again. }
     FImageChangeLink: TChangeLink;
-    { #415: the state images (LCL / VCL StateImages) -- a second icon left of the node's own,
+    { #415: the state images (LCL's StateImages) -- a second icon left of the node's own,
       which VCL applications use for tri-state check marks. A change link of its own, for the
       reason the one above has one. }
     FStateImages:     TCustomImageList;
@@ -1273,8 +1278,11 @@ type
     property CheckType[Node: PTyTreeNode]: TTyCheckType   read GetCheckType  write SetCheckType;
     property CheckState[Node: PTyTreeNode]: TTyCheckState  read GetCheckState write SetCheckState;
     property Checked[Node: PTyTreeNode]: Boolean           read GetChecked    write SetChecked;
-    { #415: LCL / VCL TTreeNode.StateIndex -- which image of StateImages the node shows left
-      of its own icon, -1 = none. On the control because a node is a record (the NodeXxx[]
+    { #415: LCL's TTreeNode.StateIndex -- which image of StateImages the node shows left
+      of its own icon, -1 = none and 0 = the list's first image. VCL differs: its 0 means
+      "none" (Windows' state images count from 1), so a VCL application keeps a placeholder at
+      index 0 of its state list; ported, either drop the placeholder and subtract 1 from every
+      StateIndex, or keep it and write -1 where the VCL code wrote 0. On the control because a node is a record (the NodeXxx[]
       convention); in the item mode it reads and writes the node's item. OnGetImageIndex with
       ikState gets the last word on what is shown, seeded with this. }
     property StateIndex[Node: PTyTreeNode]: Integer       read GetStateIndex write SetStateIndex;
@@ -1384,7 +1392,8 @@ type
       is saved without them), each caption as the tree shows it.
 
       A file round-trips byte for byte: a file loaded and saved again is the same file. Its
-      byte-order mark (UTF-8, UTF-16 LE / BE: the text is converted, and back), its line
+      byte-order mark (UTF-8, UTF-16 LE / BE: the text is converted, and back -- so a malformed
+      UTF-16 file, a lone surrogate or an odd byte at its end, does not), its line
       break (the first one in the file: CR LF, LF or CR; another kind inside a line is part
       of that caption) and whether the last line ends in one are kept for the save. Leading
       SPACES are caption, not indentation (VCL counts them as levels, which no file it writes
@@ -1445,7 +1454,7 @@ type
       栽过这一次(7d2c03d)。 }
     property Items: TTyTreeNodes read FItems write SetItems;
     property Images: TCustomImageList read FImages write SetImages;
-    { #415: LCL / VCL StateImages. A node whose StateIndex names one of its images shows it
+    { #415: LCL / VCL StateImages (LCL's index rule: see StateIndex[]). A node whose StateIndex names one of its images shows it
       between the check box and its own icon; a node with none has no slot, as a node with no
       check box has none. An icon-font glyph takes the row's ink, a coloured image keeps its
       colours (the rule Images follows). }
@@ -1920,13 +1929,18 @@ begin
   Result := (FSelectedName = '') and (FSelectedIndex >= 0);
 end;
 
-function TTyTreeNodeItem.OwnerStateImages: TCustomImageList;
+function TTyTreeNodeItem.GetTreeView: TTyCustomTreeView;
 var nodes: TTyTreeNodes;
 begin
   Result := nil;
   nodes := GetTreeNodes;
   if (nodes <> nil) and (nodes.GetOwner is TTyCustomTreeView) then
-    Result := TTyCustomTreeView(nodes.GetOwner).StateImages;
+    Result := TTyCustomTreeView(nodes.GetOwner);
+end;
+
+function TTyTreeNodeItem.OwnerStateImages: TCustomImageList;
+begin
+  if GetTreeView = nil then Result := nil else Result := GetTreeView.StateImages;
 end;
 
 function TTyTreeNodeItem.GetStateIndex: Integer;

@@ -232,6 +232,26 @@ type
     procedure GetValues(Proc: TGetStrProc); override;
   end;
 
+  { #416: a tree item's StateIndex / StateName -- the pickers above, over the tree's
+    StateImages instead of its Images (which TyDesignImageListFor finds for an item). }
+  TTyTreeStateIndexPropertyEditor = class(TTyImageIndexPropertyEditor)
+  protected
+    function GetImageList: TCustomImageList; override;
+  end;
+
+  TTyTreeStateNamePropertyEditor = class(TTyImageNamePropertyEditor)
+  private
+    function StateList: TCustomImageList;
+  public
+    procedure GetValues(Proc: TGetStrProc); override;
+    procedure ListMeasureHeight(const AValue: ansistring; Index: Integer; ACanvas: TCanvas;
+      var AHeight: Integer); override;
+    procedure ListDrawValue(const AValue: ansistring; Index: Integer; ACanvas: TCanvas;
+      const ARect: TRect; AState: TPropEditDrawState); override;
+    procedure PropDrawValue(ACanvas: TCanvas; const ARect: TRect;
+      AState: TPropEditDrawState); override;
+  end;
+
 { All RegisterPropertyEditor calls of the package (including the THiddenPropertyEditor
   hides); called once from tyControls.Design.Register. }
 procedure RegisterPropertyEditors;
@@ -687,6 +707,70 @@ begin
       TyDesignIndexCaption(list, v));
 end;
 
+{ TTyTreeStateIndexPropertyEditor / TTyTreeStateNamePropertyEditor (#416) }
+
+function TyTreeItemStateList(APersistent: TPersistent): TCustomImageList;
+begin
+  Result := nil;
+  if (APersistent is TTyTreeNodeItem) and (TTyTreeNodeItem(APersistent).TreeView <> nil) then
+    Result := TTyTreeNodeItem(APersistent).TreeView.StateImages;
+end;
+
+function TTyTreeStateIndexPropertyEditor.GetImageList: TCustomImageList;
+begin
+  Result := TyTreeItemStateList(GetComponent(0));
+end;
+
+function TTyTreeStateNamePropertyEditor.StateList: TCustomImageList;
+begin
+  Result := TyTreeItemStateList(GetComponent(0));
+end;
+
+procedure TTyTreeStateNamePropertyEditor.GetValues(Proc: TGetStrProc);
+var
+  names: TStringList;
+  i: Integer;
+begin
+  names := TStringList.Create;
+  try
+    TyDesignImageNames(StateList, names);
+    for i := 0 to names.Count - 1 do
+      Proc(names[i]);
+  finally
+    names.Free;
+  end;
+end;
+
+procedure TTyTreeStateNamePropertyEditor.ListMeasureHeight(const AValue: ansistring;
+  Index: Integer; ACanvas: TCanvas; var AHeight: Integer);
+begin
+  if StateList <> nil then
+    AHeight := TyDesignImageRowHeight(ACanvas)
+  else
+    inherited ListMeasureHeight(AValue, Index, ACanvas, AHeight);
+end;
+
+procedure TTyTreeStateNamePropertyEditor.ListDrawValue(const AValue: ansistring; Index: Integer;
+  ACanvas: TCanvas; const ARect: TRect; AState: TPropEditDrawState);
+begin
+  if StateList = nil then
+    inherited ListDrawValue(AValue, Index, ACanvas, ARect, AState)
+  else
+    TyDesignDrawImageEntry(ACanvas, ARect, StateList, TyImageIndexOfName(StateList, AValue), AValue);
+end;
+
+procedure TTyTreeStateNamePropertyEditor.PropDrawValue(ACanvas: TCanvas; const ARect: TRect;
+  AState: TPropEditDrawState);
+var
+  nm: string;
+begin
+  nm := GetVisualValue;
+  if (StateList = nil) or (nm = '') then
+    inherited PropDrawValue(ACanvas, ARect, AState)
+  else
+    TyDesignDrawImageEntry(ACanvas, ARect, StateList, TyImageIndexOfName(StateList, nm), nm);
+end;
+
 { TTyFontFamilyPropertyEditor }
 
 function TTyFontFamilyPropertyEditor.GetAttributes: TPropertyAttributes;
@@ -960,6 +1044,7 @@ begin
   RegisterPropertyEditor(TypeInfo(string), TTyToolWindowCommand, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'SelectedName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'StateName', TTyTreeStateNamePropertyEditor);
   { The tool button's ImageIndex is a plain Integer and moves to the glyph-button base in 4.0;
     TImageIndex is registered there as well, so whichever type it ends up with gets this
     editor and not LCL's, whose lookup would take the PARENT's list for a button with its own. }
@@ -975,6 +1060,7 @@ begin
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomTabSheet, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'SelectedIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'StateIndex', TTyTreeStateIndexPropertyEditor);
   { A list-group panel's items. Not its groups: tyControls.ListView declares a TTyListGroup of
     its own, so the name is ambiguous here and to the registration guard in tests/. }
   RegisterPropertyEditor(TypeInfo(Integer), TTyListGroupItem, 'ImageIndex', TTyImageIndexPropertyEditor);
