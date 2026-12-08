@@ -134,6 +134,7 @@ uses
   test.treeview.items,
   test.treeview.edit,
   test.treeview.drag,
+  test.treeview.vcl,
   test.select.presskeeps,
   test.dialogs,
   test.dialogs.chrome, test.dialogfit,

@@ -11894,6 +11894,7 @@ type
     property RootNodeCount;
     property Indent;
     property Images;
+    property StateImages;
     property EmptyListMessage;
     property ShowButtons;
     property ShowTreeLines;
@@ -11921,6 +11922,7 @@ type
     property OnFocusChanged;
     property OnChecking;
     property OnChecked;
+    property OnStateIconClick;
     property OnSelectionChanged;
     property OnNodeClick;
     property OnNodeDblClick;
@@ -11930,6 +11932,7 @@ type
     property OnPaintText;
     property OnDrawNode;
     property OnAfterCellPaint;
+    property OnBeforeCellPaint;
     property OnMeasureItem;
     property OnIncrementalSearch;
     property OnColumnResized;

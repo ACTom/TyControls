@@ -17,15 +17,16 @@ type
   { C4: hit-test result — which part of a node row the mouse landed in }
   TTyTreeHitPart = (hpNowhere, hpButton, hpImage, hpLabel, hpIndent,
                     hpHeaderSection, hpHeaderDivider,
-                    hpCheckBox);   { B3: the checkbox slot in the main column }
+                    hpCheckBox,    { B3: the checkbox slot in the main column }
+                    hpStateIcon);  { #415: the state image slot (StateImages) }
 
   { Where one node's chrome slots and caption sit INSIDE one cell. Device px,
     all absolute (already offset by the cell left the caller passed in).
 
     A main-column cell lays out in READING order:
-        [ ...indent... ][ button ][ checkbox? ][ image? ][ caption ]
-                        ^ButtonSlotX          ^ImageX    ^CaptionX
-                                  ^CheckX
+        [ ...indent... ][ button ][ checkbox? ][ state? ][ image? ][ caption ]
+                        ^ButtonSlotX                    ^ImageX    ^CaptionX
+                                  ^CheckX      ^StateX
     where the button slot is the Indent-wide strip ENDING at IndentPx (it sits
     inside the indent, not after it), and the optional slots are present only when
     CheckW / ImageW are non-zero. A non-main cell has no chrome: the caption spans
@@ -61,6 +62,12 @@ type
     ButtonSlotW: Integer;   { Scale(Indent) }
     CheckX:      Integer;   { LEFT of the checkbox slot; valid iff CheckW > 0 }
     CheckW:      Integer;   { Scale(16), or 0 when this node shows no checkbox }
+    { #415: the state image, between the check box and the image -- where VCL, LCL and VTV
+      all put it. Present only for a node whose state index names an image of StateImages,
+      as a check box is only for a node that has one. StateW is the list's width, plus the
+      icon gap when an image follows (the gap in front of a caption is GapW's). }
+    StateX:      Integer;   { LEFT of the state image slot; valid iff StateW > 0 }
+    StateW:      Integer;
     ImageX:      Integer;   { LEFT of the image slot; valid iff ImageW > 0 }
     ImageW:      Integer;   { Scale(Indent), or 0 when no image list is assigned }
     CaptionX:    Integer;   { LEFT of the caption region, BEFORE TextPad }
@@ -126,6 +133,10 @@ type
     { A2/B1: per-node check column type and state (byte fields; zero-init by MakeNewNode) }
     CheckType:  TTyCheckType;   // ctNone by default
     CheckState: TTyCheckState;  // csUnchecked by default
+    { #415: the virtual mode's state image index, -1 = none (MakeNewNode). It sits in the
+      padding after the two bytes above, so a node is no bigger for it. In the item mode the
+      item's StateIndex is the one read (TTyCustomTreeView.StateIndex[]). }
+    StateIndex: SmallInt;
     // user data blob (NodeDataSize bytes) follows at offset TreeNodeSize
   end;
 
@@ -250,13 +261,25 @@ type
     to decorate cells (badges, focus rings, etc.); no-op the cells you don't care
     about.
 
-    DEFERRED (NOT implemented in ③d D1): OnBeforeCellPaint (a backdrop UNDER the
-    default text) — it cannot be done post-EndPaint and needs a temp-bitmap→BGRA
-    path. }
+    #416 OnBeforeCellPaint — a backdrop UNDER the default content: VCL's custom draw
+    at cdPrePaint, VTV's event of the same name. It cannot run post-EndPaint like the
+    two above (the BGRA layer would cover it), so it runs in the middle of the paint:
+    on a bitmap holding the cell as painted so far (the row's ground), and the pixels
+    the handler changed go into the layer, under the selection, the chrome and the text
+    that follow -- see RunBeforeCellPaint in RenderTo. ACanvas therefore is not the
+    control's canvas, but its coordinates are (ACellRect is GetCellRect's), and it
+    starts with the tree's Font. AState: what the row is drawn as (odSelected,
+    odFocused, odHotLight, odDisabled). DefaultDraw (True on entry) := False draws
+    nothing more of this cell's own -- no selection over it, no image, no caption, the
+    VCL DefaultDraw; the expander, the tree lines, the check box and the state image
+    are still drawn (they are what the hit test answers for). }
   TTyTreeDrawNodeEvent  = procedure(Sender: TTyCustomTreeView; ACanvas: TCanvas;
     Node: PTyTreeNode; Column: Integer; const ACellRect: TRect) of object;
   TTyTreeCellPaintEvent = procedure(Sender: TTyCustomTreeView; ACanvas: TCanvas;
     Node: PTyTreeNode; Column: Integer; const ACellRect: TRect) of object;
+  TTyTreeBeforeCellPaintEvent = procedure(Sender: TTyCustomTreeView; ACanvas: TCanvas;
+    Node: PTyTreeNode; Column: Integer; const ACellRect: TRect; AState: TOwnerDrawState;
+    var DefaultDraw: Boolean) of object;
 
 const
   { #99. The main column's leading inset and the gap in front of a caption, in logical px:
@@ -329,6 +352,9 @@ type
     FSelectedIndex: Integer;         // as above, for the selected-state icon
     FSelectedName:  string;
     FSelectedIndexPending: Boolean;
+    FStateIndex:    Integer;         // #415: as above, for the state image (TTyTreeView.StateImages)
+    FStateName:     string;
+    FStateIndexPending: Boolean;
     FExpanded:      Boolean;
     FCheckType:     TTyCheckType;
     FCheckState:    TTyCheckState;
@@ -336,6 +362,11 @@ type
     FNode:          PTyTreeNode;
     function  GetTreeNodes: TTyTreeNodes;
     function  OwnerImages: TCustomImageList;
+    function  OwnerStateImages: TCustomImageList;
+    function  GetStateIndex: Integer;
+    procedure SetStateIndex(AValue: Integer);
+    procedure SetStateName(const AValue: string);
+    function  StateIndexIsStored: Boolean;
     procedure SetText(const AValue: TCaption);
     procedure SetLevel(AValue: Integer);
     function  GetImageIndex: Integer;
@@ -389,6 +420,11 @@ type
     property SelectedName:  string        read FSelectedName  write SetSelectedName;
     { The selected-state icon BY POSITION -- a view of SelectedName. }
     property SelectedIndex: Integer       read GetSelectedIndex write SetSelectedIndex stored SelectedIndexIsStored default -1;
+    { #415: the state image BY NAME, resolved against TTyTreeView.StateImages; '' = none. }
+    property StateName:     string        read FStateName     write SetStateName;
+    { #415: the state image BY POSITION in TTyTreeView.StateImages (VCL / LCL TTreeNode.StateIndex),
+      -1 = none -- a view of StateName, as ImageIndex is of ImageName. }
+    property StateIndex:    Integer       read GetStateIndex    write SetStateIndex    stored StateIndexIsStored default -1;
     property Expanded:      Boolean       read FExpanded      write SetExpanded default False;
     property CheckType:     TTyCheckType  read FCheckType     write SetCheckType default ctNone;
     property CheckState:    TTyCheckState read FCheckState    write SetCheckState default csUnchecked;
@@ -507,6 +543,7 @@ type
     { ③d D1: per-cell owner-draw (post-EndPaint; cross-platform) }
     FOnDrawNode:           TTyTreeDrawNodeEvent;
     FOnAfterCellPaint:     TTyTreeCellPaintEvent;
+    FOnBeforeCellPaint:    TTyTreeBeforeCellPaintEvent;   { #416 }
     { C4: interaction events }
     FOnNodeClick:          TTyTreeNodeEvent;
     FOnNodeDblClick:       TTyTreeNodeEvent;
@@ -591,6 +628,12 @@ type
       no link the tree would show whatever the list happened to hold at assignment time and
       never again. }
     FImageChangeLink: TChangeLink;
+    { #415: the state images (LCL / VCL StateImages) -- a second icon left of the node's own,
+      which VCL applications use for tri-state check marks. A change link of its own, for the
+      reason the one above has one. }
+    FStateImages:     TCustomImageList;
+    FStateChangeLink: TChangeLink;
+    FOnStateIconClick: TTyTreeNodeEvent;
     FEmptyListMessage:  string;
     FShowButtons:       Boolean;
     FShowTreeLines:     Boolean;
@@ -697,6 +740,9 @@ type
     procedure SetIndent(AValue: Integer);
     procedure ImagesChanged(Sender: TObject);
     procedure SetImages(AValue: TCustomImageList);
+    procedure SetStateImages(AValue: TCustomImageList);
+    function  GetStateIndex(Node: PTyTreeNode): Integer;
+    procedure SetStateIndex(Node: PTyTreeNode; AValue: Integer);
     procedure SetShowButtons(AValue: Boolean);
     procedure SetShowTreeLines(AValue: Boolean);
     procedure SetShowRoot(AValue: Boolean);
@@ -829,6 +875,11 @@ type
       Every caller now names the same cell. }
     function  NodeCaptionSlots(Node: PTyTreeNode; ACellLeft, ACellRight, APPI: Integer;
                 AIsMainColumn: Boolean): TTyTreeCaptionSlots;
+    { #415. The state image Node shows: StateIndex[Node] as OnGetImageIndex (ikState) leaves it,
+      -1 when there is no StateImages or the index names none of its images. The one question
+      the slot walk, the paint and the hit test all ask, so a node has a state slot exactly
+      where it shows a state image. }
+    function  ShownStateIndex(Node: PTyTreeNode): Integer;
     { #99. The main column's leading inset, logical px (--treeview-margin, per control):
       the slots take it, and so do the tree lines, the one x not drawn from the slots. }
     function  MainColumnMargin: Integer;
@@ -1146,6 +1197,11 @@ type
     property CheckType[Node: PTyTreeNode]: TTyCheckType   read GetCheckType  write SetCheckType;
     property CheckState[Node: PTyTreeNode]: TTyCheckState  read GetCheckState write SetCheckState;
     property Checked[Node: PTyTreeNode]: Boolean           read GetChecked    write SetChecked;
+    { #415: LCL / VCL TTreeNode.StateIndex -- which image of StateImages the node shows left
+      of its own icon, -1 = none. On the control because a node is a record (the NodeXxx[]
+      convention); in the item mode it reads and writes the node's item. OnGetImageIndex with
+      ikState gets the last word on what is shown, seeded with this. }
+    property StateIndex[Node: PTyTreeNode]: Integer       read GetStateIndex write SetStateIndex;
     { ③d B1: per-node row height (logical px). Reading returns Node^.NodeHeight;
       writing applies the delta via AdjustTotalHeight + marks the node measured +
       invalidates the layout. Programmatic override (mirrors VTV SetNodeHeight). }
@@ -1201,6 +1257,19 @@ type
     function EmbedsScrollBar(ABar: TTyScrollBar): Boolean;
     { C3: paint }
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+    { #416. Paint Node's default content for Column -- the node image and the caption, in the
+      colours of the state the row is drawn in, OnPaintText asked -- into ACellRect on ACanvas,
+      over whatever is there. For an owner-draw handler (OnDrawNode, or OnBeforeCellPaint that
+      set DefaultDraw := False) that wants the default and something of its own: call it with
+      the canvas and rect the handler was given, then add. The row's ground, the selection
+      highlight and the chrome (expander, lines, check box, state image) are the tree's, as
+      they are around an owner-drawn cell. }
+    procedure DefaultDrawCell(ACanvas: TCanvas; Node: PTyTreeNode; Column: Integer;
+      const ACellRect: TRect);
+    { #416. What Node's row is drawn as right now: odSelected (a selection the tree shows --
+      not under HideSelection while unfocused), odFocused, odHotLight (HotTrack), odDisabled.
+      The AState the owner-draw events are given. }
+    function NodeDrawState(Node: PTyTreeNode): TOwnerDrawState;
     { B3: read-only; how many nodes were visited in the last GetNodeAt walk (for perf tests) }
     property LastGetNodeAtVisits: Integer read FLastGetNodeAtVisits;
     { C4: hit-testing }
@@ -1275,6 +1344,11 @@ type
       栽过这一次(7d2c03d)。 }
     property Items: TTyTreeNodes read FItems write SetItems;
     property Images: TCustomImageList read FImages write SetImages;
+    { #415: LCL / VCL StateImages. A node whose StateIndex names one of its images shows it
+      between the check box and its own icon; a node with none has no slot, as a node with no
+      check box has none. An icon-font glyph takes the row's ink, a coloured image keeps its
+      colours (the rule Images follows). }
+    property StateImages: TCustomImageList read FStateImages write SetStateImages;
     { LCL parity switches — see the field declarations for the LCL line numbers and for
       why RightClickSelect defaults True here where LCL defaults False. }
     property ScrollBars: TScrollStyle read FScrollBars write SetScrollBars default ssBoth;
@@ -1323,6 +1397,13 @@ type
     { C1: check events }
     property OnChecking: TTyTreeCheckingEvent          read FOnChecking      write FOnChecking;
     property OnChecked:  TTyTreeNodeEvent              read FOnChecked       write FOnChecked;
+    { #415: a left click on a node's state image. Assigned, the click is the state image's own
+      gesture, as one on a check box is: the selection stays where it was, and a double click
+      there does not expand the node -- a handler that cycles StateIndex (the tri-state check
+      mark of a VCL application) needs nothing else. Unassigned, the click selects the node as
+      one on its icon does. GetHitTestInfoAt answers htOnStateIcon there either way, which is
+      the way a VCL application's OnMouseDown finds out. }
+    property OnStateIconClick: TTyTreeNodeEvent        read FOnStateIconClick write FOnStateIconClick;
     { D1: selection-changed event — fired once per gesture when multi-select set changes }
     property OnSelectionChanged: TNotifyEvent          read FOnSelectionChanged write FOnSelectionChanged;
     property OnNodeClick:     TTyTreeNodeEvent         read FOnNodeClick     write FOnNodeClick;
@@ -1337,6 +1418,8 @@ type
     { ③d D1: per-cell owner-draw — full replacement (gated by toOwnerDraw) + overlay }
     property OnDrawNode:           TTyTreeDrawNodeEvent          read FOnDrawNode           write FOnDrawNode;
     property OnAfterCellPaint:     TTyTreeCellPaintEvent         read FOnAfterCellPaint     write FOnAfterCellPaint;
+    { #416: a backdrop under the cell's default content (see TTyTreeBeforeCellPaintEvent) }
+    property OnBeforeCellPaint:    TTyTreeBeforeCellPaintEvent   read FOnBeforeCellPaint    write FOnBeforeCellPaint;
     { ③d B1: per-node measure event — fired from InitNode when toVariableNodeHeight set }
     property OnMeasureItem:        TTyTreeMeasureItemEvent       read FOnMeasureItem        write FOnMeasureItem;
     { ③d C1: custom incremental-search match predicate (default = prefix match) }
@@ -1426,6 +1509,7 @@ type
     property RootNodeCount;
     property Indent;
     property Images;
+    property StateImages;
     property EmptyListMessage;
     property ShowButtons;
     property ShowTreeLines;
@@ -1454,6 +1538,7 @@ type
     property OnFocusChanged;
     property OnChecking;
     property OnChecked;
+    property OnStateIconClick;
     property OnSelectionChanged;
     property OnNodeClick;
     property OnNodeDblClick;
@@ -1463,6 +1548,7 @@ type
     property OnPaintText;
     property OnDrawNode;
     property OnAfterCellPaint;
+    property OnBeforeCellPaint;
     property OnMeasureItem;
     property OnIncrementalSearch;
     property OnColumnResized;
@@ -1509,10 +1595,17 @@ function TyTreeCaptionSlots(ACellLeft, ACellRight, APPI, AIndent, ALevel: Intege
 function TyTreeCaptionSlots(ACellLeft, ACellRight, APPI, AIndent, ALevel, AMarginLogical,
   ACaptionGapLogical: Integer; AShowRoot, AHasCheckBox, AHasImage, AIsMainColumn,
   ARightToLeft: Boolean): TTyTreeCaptionSlots; overload;
+{ #415. The same walk with a state image slot of AStateWidthLogical (the state list's width;
+  0 = this node shows none) between the check box and the image. The overload above is this
+  one with 0: a node without a state image lays out exactly as before. }
+function TyTreeCaptionSlots(ACellLeft, ACellRight, APPI, AIndent, ALevel, AMarginLogical,
+  ACaptionGapLogical, AStateWidthLogical: Integer; AShowRoot, AHasCheckBox, AHasImage,
+  AIsMainColumn, ARightToLeft: Boolean): TTyTreeCaptionSlots; overload;
 
 implementation
 
 uses
+  BGRABitmap,              { #416: OnBeforeCellPaint's cell, read and written as a layer }
   tyControls.Css.Values,
   tyControls.TreeLines;    { #280: the lines and the boxed +/-, shared with the grid }
 
@@ -1532,6 +1625,7 @@ begin
   inherited Create(ACollection);
   FImageIndex    := -1;
   FSelectedIndex := -1;
+  FStateIndex    := -1;
   FLevel         := 0;
   FCheckType     := ctNone;
   FCheckState    := csUnchecked;
@@ -1552,6 +1646,9 @@ begin
     FSelectedIndex := src.FSelectedIndex;
     FSelectedName  := src.FSelectedName;
     FSelectedIndexPending := src.FSelectedIndexPending;
+    FStateIndex    := src.FStateIndex;
+    FStateName     := src.FStateName;
+    FStateIndexPending := src.FStateIndexPending;
     FExpanded      := src.FExpanded;
     FCheckType     := src.FCheckType;
     FCheckState    := src.FCheckState;
@@ -1685,9 +1782,59 @@ begin
   Result := (FSelectedName = '') and (FSelectedIndex >= 0);
 end;
 
+function TTyTreeNodeItem.OwnerStateImages: TCustomImageList;
+var nodes: TTyTreeNodes;
+begin
+  Result := nil;
+  nodes := GetTreeNodes;
+  if (nodes <> nil) and (nodes.GetOwner is TTyCustomTreeView) then
+    Result := TTyCustomTreeView(nodes.GetOwner).StateImages;
+end;
+
+function TTyTreeNodeItem.GetStateIndex: Integer;
+var n: Integer;
+begin
+  if FStateName <> '' then
+  begin
+    n := TyImageIndexOfName(OwnerStateImages, FStateName);
+    if n >= 0 then Exit(n);
+  end;
+  Result := FStateIndex;
+end;
+
+procedure TTyTreeNodeItem.SetStateIndex(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  FStateIndex := AValue;
+  FStateIndexPending := True;
+  ResolveIcons;
+  Changed(False);
+end;
+
+procedure TTyTreeNodeItem.SetStateName(const AValue: string);
+begin
+  if FStateName = AValue then Exit;
+  FStateName := AValue;
+  Changed(False);
+end;
+
+function TTyTreeNodeItem.StateIndexIsStored: Boolean;
+begin
+  Result := (FStateName = '') and (FStateIndex >= 0);
+end;
+
 procedure TTyTreeNodeItem.ResolveIcons;
 var imgs: TCustomImageList;
 begin
+  { #415: the state image resolves against its own list, which may arrive before or after
+    Images does -- so it is not behind the Images check below. }
+  imgs := OwnerStateImages;
+  if (imgs <> nil) and FStateIndexPending then
+  begin
+    FStateIndexPending := False;
+    if FStateIndex < 0 then SetStateName('')
+    else SetStateName(TyImageNameOfIndex(imgs, FStateIndex));
+  end;
   imgs := OwnerImages;
   if imgs = nil then Exit;   // no tree list yet; SetImages retries every item
   if FImageIndexPending then
@@ -2038,6 +2185,14 @@ end;
 function TyTreeCaptionSlots(ACellLeft, ACellRight, APPI, AIndent, ALevel, AMarginLogical,
   ACaptionGapLogical: Integer; AShowRoot, AHasCheckBox, AHasImage, AIsMainColumn,
   ARightToLeft: Boolean): TTyTreeCaptionSlots;
+begin
+  Result := TyTreeCaptionSlots(ACellLeft, ACellRight, APPI, AIndent, ALevel, AMarginLogical,
+    ACaptionGapLogical, 0, AShowRoot, AHasCheckBox, AHasImage, AIsMainColumn, ARightToLeft);
+end;
+
+function TyTreeCaptionSlots(ACellLeft, ACellRight, APPI, AIndent, ALevel, AMarginLogical,
+  ACaptionGapLogical, AStateWidthLogical: Integer; AShowRoot, AHasCheckBox, AHasImage,
+  AIsMainColumn, ARightToLeft: Boolean): TTyTreeCaptionSlots;
 
   { Reflect a [X, X+W) slot about the cell and return its new LEFT. Width is invariant,
     which is exactly why the fields can stay physical-left and every consumer's [X, X+W)
@@ -2081,6 +2236,18 @@ begin
     Result.CheckX := Result.CaptionX;
     Inc(Result.CaptionX, Result.CheckW);
   end;
+  { #415: the state image. The gap after it belongs to it when an image follows -- one box
+    from its icon to the image, so the hit test has no hole between the two -- and to GapW
+    when the caption does. }
+  if AStateWidthLogical > 0 then
+  begin
+    if AHasImage then
+      Result.StateW := MulDiv(AStateWidthLogical + Max(0, ACaptionGapLogical), APPI, 96)
+    else
+      Result.StateW := MulDiv(AStateWidthLogical, APPI, 96);
+    Result.StateX := Result.CaptionX;
+    Inc(Result.CaptionX, Result.StateW);
+  end;
   if AHasImage then
   begin
     Result.ImageW := MulDiv(AIndent, APPI, 96);
@@ -2092,7 +2259,7 @@ begin
   { #99: in front of a caption that follows a check box or an image, the gap is
     ACaptionGapLogical; TextPad is 2 px of it and GapW the rest. Taken here, before the
     reflection, so a mirrored caption keeps the gap on the image's side. }
-  if AHasCheckBox or AHasImage then
+  if AHasCheckBox or AHasImage or (AStateWidthLogical > 0) then
   begin
     Result.GapW := MulDiv(Max(0, ACaptionGapLogical), APPI, 96) - Result.TextPad;
     Inc(Result.CaptionX, Result.GapW);
@@ -2104,6 +2271,7 @@ begin
     it from coming out inverted when the chrome fills most of a narrow cell. }
   Result.ButtonSlotX := Flip(Result.ButtonSlotX, Result.ButtonSlotW);
   if Result.CheckW > 0 then Result.CheckX := Flip(Result.CheckX, Result.CheckW);
+  if Result.StateW > 0 then Result.StateX := Flip(Result.StateX, Result.StateW);
   if Result.ImageW > 0 then Result.ImageX := Flip(Result.ImageX, Result.ImageW);
   ACellLeft := Flip(Result.CaptionX, Result.CaptionRight - Result.CaptionX);
   Result.CaptionRight := ACellLeft + (Result.CaptionRight - Result.CaptionX);
@@ -2187,6 +2355,13 @@ begin
     FImages.UnRegisterChanges(FImageChangeLink);
     FImages := nil;
     RequestRepaint;
+  end;
+  if (Operation = opRemove) and (AComponent = FStateImages) then
+  begin
+    { #415: as Images, for the same two reasons. }
+    FStateImages.UnRegisterChanges(FStateChangeLink);
+    FStateImages := nil;
+    InvalidateTreeLayout;   { the state slots are gone }
   end;
 end;
 
@@ -2937,6 +3112,84 @@ begin
     for i := 0 to FItems.Count - 1 do
       FItems.Items[i].ResolveIcons;
   InvalidateTreeLayout;   // #166
+end;
+
+procedure TTyCustomTreeView.SetStateImages(AValue: TCustomImageList);
+var
+  i: Integer;
+begin
+  if FStateImages = AValue then Exit;
+  if FStateChangeLink = nil then
+  begin
+    FStateChangeLink := TChangeLink.Create;
+    FStateChangeLink.OnChange := @ImagesChanged;
+  end;
+  if FStateImages <> nil then
+    FStateImages.UnRegisterChanges(FStateChangeLink);
+  FStateImages := AValue;
+  if FStateImages <> nil then
+  begin
+    FStateImages.RegisterChanges(FStateChangeLink);
+    FStateImages.FreeNotification(Self);
+  end;
+  { As SetImages: a streamed StateIndex becomes its durable StateName once the list is here. }
+  if FItemMode and (FItems <> nil) then
+    for i := 0 to FItems.Count - 1 do
+      FItems.Items[i].ResolveIcons;
+  InvalidateTreeLayout;   { a state slot appears or goes: captions move, the widest row too }
+end;
+
+function TTyCustomTreeView.GetStateIndex(Node: PTyTreeNode): Integer;
+var
+  it: TTyTreeNodeItem;
+begin
+  Result := -1;
+  if (Node = nil) or (Node = FRoot) then Exit;
+  if FItemMode then
+  begin
+    it := GetNodeItem(Node);
+    if it <> nil then Result := it.StateIndex;
+    Exit;
+  end;
+  Result := Node^.StateIndex;
+end;
+
+procedure TTyCustomTreeView.SetStateIndex(Node: PTyTreeNode; AValue: Integer);
+var
+  it: TTyTreeNodeItem;
+begin
+  if (Node = nil) or (Node = FRoot) then Exit;
+  if AValue < -1 then AValue := -1;
+  if AValue > High(SmallInt) then AValue := High(SmallInt);
+  if FItemMode then
+  begin
+    it := GetNodeItem(Node);
+    { The item's own setter repaints (ItemStateChanged). }
+    if it <> nil then it.StateIndex := AValue;
+    Exit;
+  end;
+  if Node^.StateIndex = AValue then Exit;
+  Node^.StateIndex := SmallInt(AValue);
+  { A slot may appear or go with it, which moves the caption: lay out again, not just repaint. }
+  InvalidateTreeLayout;
+end;
+
+function TTyCustomTreeView.ShownStateIndex(Node: PTyTreeNode): Integer;
+var
+  ghosted: Boolean;
+  col: Integer;
+begin
+  Result := -1;
+  if (Node = nil) or (Node = FRoot) or (TyImageCount(FStateImages) = 0) then Exit;
+  { Seeded with the node's own index in the virtual mode; DoGetImageIndex puts the item's in
+    the item mode, and then the application's handler has its say -- asked for the column the
+    node's other icons are asked for: the main one, -1 in a tree without columns. }
+  if not FItemMode then Result := Node^.StateIndex;
+  col := NoColumn;
+  if (FHeader <> nil) and (FHeader.Columns.Count > 0) then col := FHeader.MainColumn;
+  ghosted := False;
+  DoGetImageIndex(Node, ikState, col, ghosted, Result);
+  if (Result < 0) or (Result >= TyImageCount(FStateImages)) then Result := -1;
 end;
 
 procedure TTyCustomTreeView.SetShowButtons(AValue: Boolean);
@@ -3731,6 +3984,9 @@ begin
   if (FImages <> nil) and (FImageChangeLink <> nil) then
     FImages.UnRegisterChanges(FImageChangeLink);
   FreeAndNil(FImageChangeLink);
+  if (FStateImages <> nil) and (FStateChangeLink <> nil) then
+    FStateImages.UnRegisterChanges(FStateChangeLink);
+  FreeAndNil(FStateChangeLink);
   { 拆控件时条目层先退场:此后 Clear / DeleteNode 走的是纯虚拟路径,
     不会再回流到条目层去重建一棵正在被销毁的树。两个赋值必须在
     FItems.Free 之前 —— 释放集合会触发 Notify。 }
@@ -3760,6 +4016,7 @@ function TTyCustomTreeView.MakeNewNode: PTyTreeNode;
 begin
   Result := AllocMem(FNodeAllocSize);    // zero-filled by AllocMem
   Result^.States := [nsVisible];
+  Result^.StateIndex := -1;              { #415: no state image -- 0 is the list's first }
   Result^.NodeHeight := GetDefaultNodeHeight;
   // TotalCount and TotalHeight for a fresh leaf: count=1, height=NodeHeight
   Result^.TotalCount := 1;
@@ -5622,11 +5879,15 @@ end;
 function TTyCustomTreeView.NodeCaptionSlots(Node: PTyTreeNode; ACellLeft, ACellRight, APPI: Integer;
   AIsMainColumn: Boolean): TTyTreeCaptionSlots;
 var
-  level: Integer;
+  level, stateW: Integer;
 begin
   if Node <> nil then level := GetNodeLevel(Node) else level := 0;
+  { #415: a state slot only for a node that shows a state image (ShownStateIndex), the way
+    the check box slot is only for a node that has a check box. A non-main cell asks nothing. }
+  stateW := 0;
+  if AIsMainColumn and (ShownStateIndex(Node) >= 0) then stateW := FStateImages.Width;
   Result := TyTreeCaptionSlots(ACellLeft, ACellRight, APPI, FIndent, level,
-    MainColumnMargin, StyleMetric('--treeview-icon-gap', TyTvIconGap),
+    MainColumnMargin, StyleMetric('--treeview-icon-gap', TyTvIconGap), stateW,
     FShowRoot,
     { A checkbox slot is reserved only when the tree supports check marks AND this
       node actually asked for one -- the paint, the hit test and the editor all
@@ -5972,7 +6233,9 @@ var
     a `var Ghosted := True` from an app had no effect anywhere. }
   { Ink too: a font glyph of our own list is drawn in the row's ink, the one its expander
     takes -- the selection's only where the row ground is the selection's. }
-  pendingIcons: array of record X, Y, Idx, Sz: Integer; Ghost: Boolean; Ink: TTyColor; end;
+  { #415: List -- Images, or StateImages for a state image, which takes the same pass. }
+  pendingIcons: array of record X, Y, Idx, Sz: Integer; Ghost: Boolean; Ink: TTyColor;
+    List: TCustomImageList; end;
   pendingCount: Integer;
   iIcon: Integer;
   icoPx: Integer;
@@ -5989,6 +6252,209 @@ var
   pendingAfter: array of record Node: PTyTreeNode; Col: Integer; R: TRect; end;
   pendingAfterCount: Integer;
   iCb: Integer;
+
+  { #415. The current row's state image, when it shows one, into the post-EndPaint icon pass
+    with the node images -- at the slot's leading edge, the gap that may follow it on the
+    image's side. Chrome, as the check box is: an owner-drawn cell keeps it (it is what a
+    click toggles). In the row's ink, as the expander. Reads node, slots, rowTop and rowH. }
+  procedure CollectStateIcon;
+  var
+    si, box: Integer;
+  begin
+    if slots.StateW <= 0 then Exit;
+    si := ShownStateIndex(node);
+    if si < 0 then Exit;
+    box := MulDiv(FStateImages.Width, APPI, 96);
+    icoPx := TyImageSizePx(FStateImages, box, APPI).cy;
+    if pendingCount = Length(pendingIcons) then
+      SetLength(pendingIcons, pendingCount + 32);
+    if slots.RightToLeft then
+      pendingIcons[pendingCount].X := ARect.Left + slots.StateX + slots.StateW - box
+    else
+      pendingIcons[pendingCount].X := ARect.Left + slots.StateX;
+    pendingIcons[pendingCount].Y     := ARect.Top + rowTop + (rowH - icoPx) div 2;
+    pendingIcons[pendingCount].Idx   := si;
+    pendingIcons[pendingCount].Sz    := icoPx;
+    pendingIcons[pendingCount].Ghost := False;
+    pendingIcons[pendingCount].Ink   := NodeIconInk(ChromeStyle, False);
+    pendingIcons[pendingCount].List  := FStateImages;
+    Inc(pendingCount);
+  end;
+
+var
+  { #416: OnBeforeCellPaint. beforeActive: assigned, read once per paint. cellDefault[c]: the
+    DefaultDraw the handler left for column c of the current row (index 0 in a tree without
+    columns); True wherever it was not asked. skipContent: the current cell's own content
+    (caption, image, caption highlight) is not drawn -- owner-drawn or DefaultDraw False. }
+  beforeActive: Boolean;
+  cellDefault:  array of Boolean;
+  cellVis:      array of TRect;     { the part of each cell the handler painted, painter px }
+  skipContent:  Boolean;
+  plainStyle:   TTyStyleSet;
+  selKeep:      array of record R: TRect; Part: TBGRABitmap; end;
+
+  { #416. Run OnBeforeCellPaint for ANode's cell ACell (painter coordinates), before anything
+    but the row's ground is in the layer there, and put what it painted into the layer.
+
+    The handler draws with a TCanvas and the layer is BGRA, which is why this was the DEFERRED
+    one of the three cell events: the other two draw on the control's canvas after EndPaint,
+    where the layer has already landed, and anything drawn there before EndPaint is covered by
+    it. So the handler gets a bitmap of its cell, filled with the layer's pixels there, its
+    window origin moved so that ACellRect -- GetCellRect's rect, the one the other two get --
+    addresses it. Afterwards each pixel it CHANGED goes into the layer, opaque; every other
+    pixel stays the layer's own, alpha and all. Copying the whole bitmap back would have
+    flattened a translucent ground; comparing against a snapshot of the same bitmap, taken
+    through the same conversion, keeps the comparison exact whatever that conversion does.
+    The layer is P.DeviceScale times the size on a Retina canvas: the bitmap is the layout
+    size, its pixels are read from the layer's blocks and a changed one fills its block.
+    Returns DefaultDraw. }
+  function RunBeforeCellPaint(ANode: PTyTreeNode; ACol: Integer; const ACell: TRect;
+    out AVis: TRect): Boolean;
+  var
+    vis: TRect;
+    w, h, x, y, sc: Integer;
+    bmp: TBitmap;
+    part, small, before, after: TBGRABitmap;
+    pb, pa: PBGRAPixel;
+    c: TBGRAPixel;
+  begin
+    Result := True;
+    vis := ACell;
+    if vis.Left < CR.Left then vis.Left := CR.Left;
+    if vis.Right > CR.Right then vis.Right := CR.Right;
+    if vis.Top < nodeClip.Top then vis.Top := nodeClip.Top;
+    if vis.Bottom > nodeClip.Bottom then vis.Bottom := nodeClip.Bottom;
+    AVis := vis;
+    w := vis.Right - vis.Left;
+    h := vis.Bottom - vis.Top;
+    if (w <= 0) or (h <= 0) then
+    begin
+      AVis := Rect(0, 0, 0, 0);
+      Exit;
+    end;
+    sc := P.DeviceScale;
+    before := nil;
+    after := nil;
+    bmp := TBitmap.Create;
+    try
+      bmp.PixelFormat := pf24bit;
+      bmp.SetSize(w, h);
+      part := P.Bitmap.GetPart(P.Dev(vis)) as TBGRABitmap;
+      try
+        if sc > 1 then
+        begin
+          small := part.Resample(w, h, rmSimpleStretch) as TBGRABitmap;
+          part.Free;
+          part := small;
+        end;
+        part.Draw(bmp.Canvas, 0, 0, True);
+      finally
+        part.Free;
+      end;
+      before := TBGRABitmap.Create;
+      before.Assign(bmp);
+      bmp.Canvas.Font.Assign(Font);
+      SetWindowOrgEx(bmp.Canvas.Handle, vis.Left, vis.Top, nil);
+      try
+        FOnBeforeCellPaint(Self, bmp.Canvas, ANode, ACol, ACell, NodeDrawState(ANode), Result);
+      finally
+        SetWindowOrgEx(bmp.Canvas.Handle, 0, 0, nil);
+      end;
+      after := TBGRABitmap.Create;
+      after.Assign(bmp);
+      if (after.Width <> w) or (after.Height <> h) then Exit;   { the handler resized it }
+      for y := 0 to h - 1 do
+      begin
+        pb := before.ScanLine[y];
+        pa := after.ScanLine[y];
+        for x := 0 to w - 1 do
+        begin
+          if (pa^.red <> pb^.red) or (pa^.green <> pb^.green) or (pa^.blue <> pb^.blue) then
+          begin
+            c := BGRA(pa^.red, pa^.green, pa^.blue, 255);
+            if sc = 1 then
+              P.Bitmap.SetPixel(vis.Left + x, vis.Top + y, c)
+            else
+              P.Bitmap.FillRect((vis.Left + x) * sc, (vis.Top + y) * sc,
+                (vis.Left + x + 1) * sc, (vis.Top + y + 1) * sc, c, dmSet);
+          end;
+          Inc(pb);
+          Inc(pa);
+        end;
+      end;
+    finally
+      after.Free;
+      before.Free;
+      bmp.Free;
+    end;
+  end;
+
+  { #416. The current row's handler pass, right after its ground: every visible cell of the
+    row is asked, in column order, and cellDefault keeps what each answered. Reads node,
+    rowTop, rowH, useColumns. }
+  procedure BeforeCellPaintRow;
+  var
+    pIdx, cIdx: Integer;
+    c: TTyColumn;
+    r: TRect;
+  begin
+    if not useColumns then
+    begin
+      SetLength(cellDefault, 1);
+      SetLength(cellVis, 1);
+      InternalCellRect(CR, rowTop, rowH, -1, APPI, r);
+      cellDefault[0] := RunBeforeCellPaint(node, -1, r, cellVis[0]);
+      Exit;
+    end;
+    SetLength(cellDefault, FHeader.Columns.Count);
+    SetLength(cellVis, FHeader.Columns.Count);
+    for cIdx := 0 to High(cellDefault) do
+    begin
+      cellDefault[cIdx] := True;
+      cellVis[cIdx] := Rect(0, 0, 0, 0);
+    end;
+    for pIdx := 0 to FHeader.Columns.Count - 1 do
+    begin
+      c := FHeader.Columns.ColumnByPosition(pIdx);
+      if (c = nil) or not (coVisible in c.Options) then Continue;
+      if not InternalCellRect(CR, rowTop, rowH, c.Index, APPI, r) then Continue;
+      if (r.Right <= CR.Left) or (r.Left >= CR.Right) then Continue;
+      cellDefault[c.Index] := RunBeforeCellPaint(node, c.Index, r, cellVis[c.Index]);
+    end;
+  end;
+
+  { #416. The row's selection ground (toFullRowSelect), over the handlers' backdrops -- but
+    not over a cell whose handler said DefaultDraw := False: that one is the application's,
+    selection and all. Its pixels are kept aside and put back. }
+  procedure SelectionGroundOverBackdrops;
+  var
+    cIdx, nKeep, iSel: Integer;
+  begin
+    nKeep := 0;
+    SetLength(selKeep, Length(cellDefault));
+    for cIdx := 0 to High(cellDefault) do
+      if (not cellDefault[cIdx]) and (cellVis[cIdx].Right > cellVis[cIdx].Left)
+        and (cellVis[cIdx].Bottom > cellVis[cIdx].Top) then
+      begin
+        selKeep[nKeep].R := P.Dev(cellVis[cIdx]);
+        selKeep[nKeep].Part := P.Bitmap.GetPart(selKeep[nKeep].R) as TBGRABitmap;
+        Inc(nKeep);
+      end;
+    P.FillBackground(rowRect, ChromeStyle.Background, 0);
+    for iSel := 0 to nKeep - 1 do
+    begin
+      P.Bitmap.PutImage(selKeep[iSel].R.Left, selKeep[iSel].R.Top, selKeep[iSel].Part, dmSet);
+      FreeAndNil(selKeep[iSel].Part);
+    end;
+  end;
+
+  { Did the handler leave column ACol (-1: the tree without columns) to the tree? }
+  function CellIsDefault(ACol: Integer): Boolean;
+  begin
+    if ACol < 0 then ACol := 0;
+    Result := (not beforeActive) or (ACol > High(cellDefault)) or cellDefault[ACol];
+  end;
+
 begin
   SyncNodeHeights;    // #75: a density or theme switch moved the default row height
   UpdateScrollBars;   // keep scrollbar range current (cheap; no-op when clean)
@@ -6007,6 +6473,10 @@ begin
 
     { ③d D1: owner-draw collection state }
     ownerDrawActive   := (toOwnerDraw in FOptions) and Assigned(FOnDrawNode);
+    beforeActive      := Assigned(FOnBeforeCellPaint);   { #416 }
+    cellDefault       := nil;
+    cellVis           := nil;
+    selKeep           := nil;
     pendingDrawCount  := 0;
     SetLength(pendingDrawNode, 0);
     pendingAfterCount := 0;
@@ -6367,7 +6837,21 @@ begin
       else
         ChromeStyle := PartStyle('TyTreeNode', '', TyStatesUnlessDisabled(Self, []));
 
-      if tpBackground in ChromeStyle.Present then
+      if beforeActive then
+      begin
+        { #416: the plain ground, each cell's backdrop on it (OnBeforeCellPaint), then the
+          selection's ground over them on a full-row selection -- the order VCL's prepaint
+          and VTV's event of the same name have: what the handler paints is under the
+          selection, the chrome and the text. Without a handler none of this runs and the
+          row is painted as it always was. }
+        plainStyle := PartStyle('TyTreeNode', '', TyStatesUnlessDisabled(Self, []));
+        if tpBackground in plainStyle.Present then
+          P.FillBackground(rowRect, plainStyle.Background, 0);
+        BeforeCellPaintRow;
+        if fullRow and (nodeStates <> []) and (tpBackground in ChromeStyle.Present) then
+          SelectionGroundOverBackdrops;
+      end
+      else if tpBackground in ChromeStyle.Present then
       begin
         bgRect := rowRect;
         P.FillBackground(bgRect, ChromeStyle.Background, 0);
@@ -6428,6 +6912,8 @@ begin
             rect (== GetCellRect(node, colIdx)) collected for the post-EndPaint
             callback; the row bg + tree chrome still paint underneath. }
           ownerDrawCell := ownerDrawActive;
+          { #416: or the cell's OnBeforeCellPaint said DefaultDraw := False }
+          skipContent := ownerDrawCell or not CellIsDefault(colIdx);
           if ownerDrawCell then
           begin
             if pendingDrawCount = Length(pendingDrawNode) then
@@ -6566,6 +7052,8 @@ begin
               end; { case }
             end;
 
+            CollectStateIcon;   { #415 }
+
             { Image (main column only) }
             if (FImages <> nil) and (TyImageCount(FImages) > 0) then
             begin
@@ -6585,7 +7073,7 @@ begin
               { ③d D1: when this cell is owner-drawn the app owns the image too —
                 do NOT collect it into pendingIcons (slot still reserved so the
                 row width / chrome layout is unchanged). }
-              if (not ownerDrawCell) and (imgIdx >= 0) and (imgIdx < TyImageCount(FImages)) then
+              if (not skipContent) and (imgIdx >= 0) and (imgIdx < TyImageCount(FImages)) then
               begin
                 { Collect; drawn onto ACanvas after EndPaint (see below). The size is the list's
                   own nominal width scaled to this PPI -- TyImageSizePx renders our lists at
@@ -6599,6 +7087,7 @@ begin
                 pendingIcons[pendingCount].Sz  := icoPx;
                 pendingIcons[pendingCount].Ghost := ghosted;
                 pendingIcons[pendingCount].Ink := NodeIconInk(ChromeStyle, ghosted);
+                pendingIcons[pendingCount].List := FImages;
                 Inc(pendingCount);
                 if (ovlIdx >= 0) and (ovlIdx < TyImageCount(FImages)) then
                 begin
@@ -6613,9 +7102,9 @@ begin
 
             { Caption in main column — skipped for an owner-drawn cell (the app
               fully replaces the cell content via OnDrawNode post-EndPaint). }
-            if ownerDrawCell then
+            if ownerDrawCell and CellIsDefault(colIdx) then
               FillCaptionHighlight(Rect(0, 0, 0, 0), '', True);   { #71 }
-            if not ownerDrawCell then
+            if not skipContent then
             begin
               colTxt := '';
               if Assigned(FOnGetTextWithType) then
@@ -6644,8 +7133,9 @@ begin
           else
           begin
             { ── Non-main column: flat text cell ──────────────────────────── }
-            { ③d D1: skipped for an owner-drawn cell (app fully replaces it). }
-            if not ownerDrawCell then
+            { ③d D1: skipped for an owner-drawn cell (app fully replaces it), #416 and for
+              one whose OnBeforeCellPaint kept it. }
+            if not skipContent then
             begin
               { The non-main branch of the SAME walk: no chrome, just the flat pad.
                 Sourced here too so CellTextRect (which the inline editor sits on)
@@ -6701,6 +7191,7 @@ begin
           collection as the multi-column paths; default caption/image skipped
           for the owner-drawn cell, row bg + chrome still paint underneath. }
         ownerDrawCell := ownerDrawActive;
+        skipContent := ownerDrawCell or not CellIsDefault(-1);   { #416 }
         if ownerDrawCell then
         begin
           if pendingDrawCount = Length(pendingDrawNode) then
@@ -6830,6 +7321,8 @@ begin
           end; { case }
         end;
 
+        CollectStateIcon;   { #415 }
+
         { ── Image ────────────────────────────────────────────────────────── }
         { The image slot is RESERVED whenever an image list is assigned (matching
           GetNodeAtPoint's hpImage zone); slots.ImageW carries that reservation,
@@ -6847,8 +7340,8 @@ begin
             this change renders identically.
             ikOverlay: seeded -1 and drawn on top of the normal icon at the same
             position when the handler answers, which is what a badge is.
-            ikState still has no answer here: it needs a SECOND image list
-            (LCL's StateImages) and its own slot in the row layout. }
+            ikState is asked by ShownStateIndex, against StateImages, for the slot of its
+            own (#415, CollectStateIcon above). }
           if nsSelected in node^.States then
           begin
             selIdx := imgIdx;
@@ -6858,7 +7351,7 @@ begin
           ovlIdx := -1;
           DoGetImageIndex(node, ikOverlay, -1, ghosted, ovlIdx);
           { ③d D1: owner-drawn cell owns its image — do not collect it. }
-          if (not ownerDrawCell) and (imgIdx >= 0) and (imgIdx < TyImageCount(FImages)) then
+          if (not skipContent) and (imgIdx >= 0) and (imgIdx < TyImageCount(FImages)) then
           begin
             { Collect; drawn onto ACanvas after EndPaint (see below). Size as in the
               multi-column branch: the list's own nominal width at this PPI. }
@@ -6874,6 +7367,7 @@ begin
               side of the branch. }
             pendingIcons[pendingCount].Ghost := ghosted;
             pendingIcons[pendingCount].Ink := NodeIconInk(ChromeStyle, ghosted);
+            pendingIcons[pendingCount].List := FImages;
             Inc(pendingCount);
             if (ovlIdx >= 0) and (ovlIdx < TyImageCount(FImages)) then
             begin
@@ -6892,9 +7386,9 @@ begin
         if not ownerDrawCell then
           DoGetText(node, txt);
 
-        if ownerDrawCell then
+        if ownerDrawCell and CellIsDefault(-1) then
           FillCaptionHighlight(Rect(0, 0, 0, 0), '', True);   { #71 }
-        if not ownerDrawCell then
+        if not skipContent then
         begin
           textRect := Rect(slots.CaptionX + slots.TextPad, rowTop,
                            slots.CaptionRight, rowTop + rowH);
@@ -6921,7 +7415,7 @@ begin
         begin
           { What the row shows: a multi-line text is drawn as its first line and '...', so that
             is what the range is measured for, not every line glued together (#18). }
-          measW := slots.IndentPx + slots.CheckW + slots.ImageW + slots.GapW + slots.TextPad +
+          measW := slots.IndentPx + slots.CheckW + slots.StateW + slots.ImageW + slots.GapW + slots.TextPad +
             P.MeasureText(TySingleLineText(txt), NodeStyle.FontName, ResolveFontSize(NodeStyle),
                           NodeStyle.FontWeight).cx + P.Scale(4);
           if measW > rangeXNew then
@@ -7048,7 +7542,7 @@ begin
       Qt/GTK. The X/Y were captured in ARect-relative device coords (== ACanvas
       device coords here); CR is painter-local (0-based), so the clip is offset
       by ARect. Owner-drawn cells were already skipped at collection time. }
-    if (pendingCount > 0) and (FImages <> nil) then
+    if pendingCount > 0 then   { #415: Images or StateImages, per icon }
     begin
       ACanvas.SaveHandleState;
       try
@@ -7062,7 +7556,7 @@ begin
             with our own list on it had nowhere to render a vector at the row's size. Now our
             list renders on demand at Sz and a baked list centres its own resolution in the Sz
             box. }
-          TyDrawImage(ACanvas, FImages, pendingIcons[iIcon].Idx,
+          TyDrawImage(ACanvas, pendingIcons[iIcon].List, pendingIcons[iIcon].Idx,
             pendingIcons[iIcon].X, pendingIcons[iIcon].Y, pendingIcons[iIcon].Sz, APPI,
             pendingIcons[iIcon].Ghost, pendingIcons[iIcon].Ink);
       finally
@@ -7103,6 +7597,100 @@ end;
 procedure TTyCustomTreeView.Paint;
 begin
   RenderTo(Canvas, ClientRect, Font.PixelsPerInch);
+end;
+
+function TTyCustomTreeView.NodeDrawState(Node: PTyTreeNode): TOwnerDrawState;
+begin
+  Result := [];
+  if (Node = nil) or (Node = FRoot) then Exit;
+  { as RenderTo decides the row's look: a selection only where it is shown }
+  if (nsSelected in Node^.States) and (Focused or not FHideSelection) then
+    Include(Result, odSelected);
+  if (Node = FFocusedNode) and Focused then Include(Result, odFocused);
+  if FHotTrack and (Node = FHotNode) then Include(Result, odHotLight);
+  if not IsEnabled then Include(Result, odDisabled);
+end;
+
+procedure TTyCustomTreeView.DefaultDrawCell(ACanvas: TCanvas; Node: PTyTreeNode;
+  Column: Integer; const ACellRect: TRect);
+var
+  P: TTyPainter;
+  PPI, effCol, imgIdx, selIdx, icoPx: Integer;
+  isMain, ghosted: Boolean;
+  states: TTyStateSet;
+  st, ground: TTyStyleSet;
+  slots: TTyTreeCaptionSlots;
+  textRect: TRect;
+  txt, fName: string;
+  fSize, fWeight: Integer;
+  fColor: TTyColor;
+  aln: TAlignment;
+  col: TTyColumn;
+begin
+  if (ACanvas = nil) or (Node = nil) or (Node = FRoot) then Exit;
+  if (ACellRect.Right <= ACellRect.Left) or (ACellRect.Bottom <= ACellRect.Top) then Exit;
+  PPI := Font.PixelsPerInch;
+  { which column, and is it the one that carries the chrome -- CellTextRect's answer }
+  effCol := Column;
+  col := nil;
+  if (FHeader <> nil) and (FHeader.Columns.Count > 0) then
+  begin
+    if effCol = NoColumn then effCol := FHeader.MainColumn;
+    isMain := effCol = FHeader.MainColumn;
+    if (effCol >= 0) and (effCol < FHeader.Columns.Count) then
+      col := FHeader.Columns.Items[effCol] as TTyColumn;
+  end
+  else
+    isMain := True;
+  { the colours the row is drawn in (RenderTo's NodeStyle / ChromeStyle pair) }
+  states := [];
+  if odSelected in NodeDrawState(Node) then states := [tysSelected]
+  else if odHotLight in NodeDrawState(Node) then states := [tysHover];
+  st := PartStyle('TyTreeNode', '', TyStatesUnlessDisabled(Self, states));
+  if (toFullRowSelect in FOptions) or (states = []) then ground := st
+  else ground := PartStyle('TyTreeNode', '', TyStatesUnlessDisabled(Self, []));
+  if not isMain then st := ground;   { only the caption carries a caption highlight }
+  txt := CurrentCellText(Node, effCol);
+  textRect := CellTextRect(Node, effCol, ACellRect);
+  if col <> nil then aln := col.Alignment else aln := taLeftJustify;
+  fName := st.FontName;
+  fSize := ResolveFontSize(st);
+  fWeight := st.FontWeight;
+  fColor := st.TextColor;
+  AskPaintText(ACanvas, Node, Column, fName, fSize, fWeight, fColor);
+  if (txt <> '') and (textRect.Right > textRect.Left) then
+  begin
+    P := TTyPainter.Create;
+    try
+      P.BeginPaint(ACanvas, ACellRect, PPI, RtlLayout);
+      OffsetRect(textRect, -ACellRect.Left, -ACellRect.Top);
+      P.DrawText(textRect, txt, fName, fSize, fWeight, fColor, aln, tlCenter, True);
+      P.EndPaint;
+    finally
+      P.Free;
+    end;
+  end;
+  { the node image, after the text's layer has landed (TyDrawImage is a post-EndPaint call) }
+  if isMain and (FImages <> nil) and (TyImageCount(FImages) > 0) then
+  begin
+    slots := NodeCaptionSlots(Node, ACellRect.Left, ACellRect.Right, PPI, True);
+    imgIdx := -1;
+    ghosted := False;
+    DoGetImageIndex(Node, ikNormal, Column, ghosted, imgIdx);
+    if nsSelected in Node^.States then
+    begin
+      selIdx := imgIdx;
+      DoGetImageIndex(Node, ikSelected, Column, ghosted, selIdx);
+      if selIdx >= 0 then imgIdx := selIdx;
+    end;
+    if (imgIdx >= 0) and (imgIdx < TyImageCount(FImages)) and (slots.ImageW > 0) then
+    begin
+      icoPx := TyImageSizePx(FImages, MulDiv(FImages.Width, PPI, 96), PPI).cy;
+      TyDrawImage(ACanvas, FImages, imgIdx, slots.ImageX,
+        ACellRect.Top + (ACellRect.Bottom - ACellRect.Top - icoPx) div 2, icoPx, PPI,
+        ghosted, NodeIconInk(ground, ghosted));
+    end;
+  end;
 end;
 
 { ── C4 ── hit-testing + mouse + keyboard + hot-track ─────────────────────── }
@@ -7199,6 +7787,12 @@ begin
     APart  := hpCheckBox;
     Result := node;
     { Column detection happens below — don't Exit here }
+  end
+  else if (slots.StateW > 0) and
+          (absX >= slots.StateX) and (absX < slots.StateX + slots.StateW) then
+  begin
+    APart  := hpStateIcon;   { #415: present exactly where a state image is drawn }
+    Result := node;
   end
   else if (slots.ImageW > 0) and
           (absX >= slots.ImageX) and (absX < slots.ImageX + slots.ImageW) then
@@ -7393,6 +7987,12 @@ begin
         selection or focus (a checkbox click is purely a check operation). }
       ToggleCheck(node);
     end
+    else if (part = hpStateIcon) and Assigned(FOnStateIconClick) then
+    begin
+      { #415: the state image's own gesture, as the check box's above -- no selection move.
+        Unhandled, a click there is one on the node and falls to the branch below. }
+      FOnStateIconClick(Self, node);
+    end
     else
     begin
       { Click on any other part (label, image, indent) — select/focus the node.
@@ -7407,7 +8007,7 @@ begin
       if toMultiSelect in FOptions then
       begin
         { Determine whether this part counts as a selectable hit }
-        if (toFullRowSelect in FOptions) or (part in [hpLabel, hpImage]) then
+        if (toFullRowSelect in FOptions) or (part in [hpLabel, hpImage, hpStateIcon]) then
         begin
           { Multi-select modifier matrix }
           if (ssShift in Shift) and (ssCtrl in Shift) then
@@ -7541,7 +8141,9 @@ begin
   { #166: not on the expander or the check box -- each press there already did its own thing,
     and the double-click toggled the expansion a third time. }
   if FToggleOnDblClick and (nsHasChildren in node^.States)
-    and not (FLastMouseHitPart in [hpButton, hpCheckBox]) then
+    and not (FLastMouseHitPart in [hpButton, hpCheckBox])
+    { #415: nor on a state image whose click is the application's }
+    and not ((FLastMouseHitPart = hpStateIcon) and Assigned(FOnStateIconClick)) then
     Expanded[node] := not Expanded[node];
 
   if Assigned(FOnNodeDblClick) then FOnNodeDblClick(Self, node);
@@ -7664,6 +8266,7 @@ begin
         ikNormal:   if it.ImageIndex    >= 0 then AIndex := it.ImageIndex;
         ikSelected: if it.SelectedIndex >= 0 then AIndex := it.SelectedIndex
                     else if it.ImageIndex >= 0 then AIndex := it.ImageIndex;
+        ikState:    AIndex := it.StateIndex;   { #415: -1 included -- the item owns it }
       end;
   end;
   if Assigned(FOnGetImageIndex) then
@@ -9288,6 +9891,7 @@ begin
     hpLabel:    Include(Result, htOnLabel);
     hpIndent:   Include(Result, htOnIndent);
     hpCheckBox: Include(Result, htOnStateIcon);
+    hpStateIcon: Include(Result, htOnStateIcon);   { #415: what VCL's OnMouseDown asks }
   else
     ;
   end;
