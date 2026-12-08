@@ -369,6 +369,17 @@ begin
       AssertTrue('it is still the default button', f.OkButton.Default);
       AssertEquals('and still OK', Ord(mrOK), Ord(f.OkButton.ModalResult));
     finally f.Free; end;
+    { Set on a form that is already built: the strip makes room for it. }
+    o.OkButtonLabel := '';
+    f := o.BuildForm;
+    try
+      f.OkButtonLabel := 'Import the selected project files';
+      AssertTrue('the button grew', f.OkButton.Width > w);
+      AssertTrue('and Cancel, left of it, moved out of its way',
+        f.Buttons[1].Left + f.Buttons[1].Width <= f.OkButton.Left);
+      f.OkButtonLabel := '';
+      AssertEquals('empty again: the dialog''s own', rsFdBtnOpen, f.OkButton.Caption);
+    finally f.Free; end;
   finally s.Free; o.Free; end;
 end;
 
