@@ -6,7 +6,7 @@ unit test.trackbar.tip;
   HidePositionTip seam, so no window appears on the screen. }
 interface
 uses
-  Classes, SysUtils, Types, Controls, Forms, LCLType, fpcunit, testregistry,
+  Classes, SysUtils, Types, Controls, Forms, Graphics, LCLType, fpcunit, testregistry,
   tyControls.TrackBar, tyControls.MultiTrackBar;
 type
   TTrackTipGeometryTest = class(TTestCase)
@@ -34,6 +34,12 @@ type
     procedure TestMultiBarTipFollowsTheDraggedThumb;
     procedure TestMultiBarDraggedOffShowsNoTip;
     procedure TestRangeBarSpanDragShowsNoTip;
+    { Review of #425: the capture taken away mid-drag (Alt+Tab, a modal dialog from an event)
+      takes the tip away at once, as on TTyTrackBar. }
+    procedure TestMultiBarLostCaptureTakesTheTipAway;
+    { Review of #425: the second press of a double-click on a gradient stop opens the colour
+      dialog -- the tip is neither shown by that press nor left up over the dialog. }
+    procedure TestGradientDoubleClickLeavesNoTipOverTheDialog;
   end;
 
 implementation
@@ -60,6 +66,7 @@ type
   public
     Shown: TStringList;
     Hides: Integer;
+    procedure LoseCapture;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure ShowPositionTip(const AText: string; const AThumb: TRect); override;
@@ -67,6 +74,21 @@ type
     procedure Press(X, Y: Integer);
     procedure Move(X, Y: Integer);
     procedure Release(X, Y: Integer);
+  end;
+
+  { Records whether the tip is up, and whether it was up when the stop's colour was edited. }
+  TTipGradient = class(TTyGradientTrackBar)
+  public
+    Shows: Integer;
+    TipUp: Boolean;
+    TipUpAtEdit: Boolean;
+    Edits: Integer;
+    procedure ShowPositionTip(const AText: string; const AThumb: TRect); override;
+    procedure HidePositionTip; override;
+    procedure Press(X, Y: Integer; AShift: TShiftState);
+    procedure Release(X, Y: Integer);
+    procedure EditColor(Sender: TObject; AIndex: Integer; var AColor: TColor;
+      var AHandled: Boolean);
   end;
 
   TTipRange = class(TTyRangeTrackBar)
@@ -147,6 +169,40 @@ end;
 procedure TTipMulti.HidePositionTip;
 begin
   Inc(Hides);
+end;
+
+procedure TTipMulti.LoseCapture;
+begin
+  CaptureChanged;
+end;
+
+procedure TTipGradient.ShowPositionTip(const AText: string; const AThumb: TRect);
+begin
+  Inc(Shows);
+  TipUp := True;
+end;
+
+procedure TTipGradient.HidePositionTip;
+begin
+  TipUp := False;
+end;
+
+procedure TTipGradient.Press(X, Y: Integer; AShift: TShiftState);
+begin
+  MouseDown(mbLeft, AShift, X, Y);
+end;
+
+procedure TTipGradient.Release(X, Y: Integer);
+begin
+  MouseUp(mbLeft, [], X, Y);
+end;
+
+procedure TTipGradient.EditColor(Sender: TObject; AIndex: Integer; var AColor: TColor;
+  var AHandled: Boolean);
+begin
+  Inc(Edits);
+  TipUpAtEdit := TipUp;
+  AHandled := True;   // no dialog in a test
 end;
 
 procedure TTipMulti.Press(X, Y: Integer);
@@ -434,6 +490,52 @@ begin
   r.Move(x + 20, y);
   AssertTrue('the span moved', r.Ranges[0].Low > 30);
   AssertEquals('a span is two values: no tip', 0, r.Shown.Count);
+end;
+
+procedure TTrackTipTest.TestMultiBarLostCaptureTakesTheTipAway;
+var
+  m: TTipMulti;
+  p: TPoint;
+begin
+  m := TTipMulti.Create(FForm);
+  m.Parent := FForm;
+  m.Font.PixelsPerInch := 96;
+  m.SetBounds(0, 0, 200, 30);
+  m.PositionToolTip := tptTop;
+  p := Centre(m.ThumbRect(1));
+  m.Press(p.X, p.Y);
+  AssertTrue('the press shows it', m.Shown.Count > 0);
+  m.Hides := 0;
+  m.LoseCapture;
+  AssertTrue('the capture gone, the tip goes at once', m.Hides > 0);
+end;
+
+procedure TTrackTipTest.TestGradientDoubleClickLeavesNoTipOverTheDialog;
+var
+  g: TTipGradient;
+  p: TPoint;
+  n: Integer;
+begin
+  g := TTipGradient.Create(FForm);
+  g.Parent := FForm;
+  g.Font.PixelsPerInch := 96;
+  g.SetBounds(0, 0, 200, 30);
+  g.Thumbs.Clear;
+  g.Thumbs.Add.Value := 30;
+  g.Thumbs.Add.Value := 70;
+  g.PositionToolTip := tptTop;
+  g.OnEditStopColor := @g.EditColor;
+  p := Centre(g.ThumbRect(1));
+  g.Press(p.X, p.Y, [ssLeft]);
+  AssertTrue('the first press shows the tip', g.TipUp);
+  g.Release(p.X, p.Y);
+  AssertFalse('the release takes it away', g.TipUp);
+  n := g.Shows;
+  g.Press(p.X, p.Y, [ssLeft, ssDouble]);
+  AssertEquals('the double-click edits the stop', 1, g.Edits);
+  AssertFalse('with no tip over the dialog', g.TipUpAtEdit);
+  AssertEquals('the second press shows none', n, g.Shows);
+  AssertFalse('nor leaves one up', g.TipUp);
 end;
 
 initialization

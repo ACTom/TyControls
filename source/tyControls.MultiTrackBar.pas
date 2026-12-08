@@ -2745,7 +2745,14 @@ end;
 procedure TTyMultiTrackBarBase.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
   PressAt(Button, Shift, X, Y);
-  UpdatePositionTip;
+  { #425: not on the further presses of a multi-click, and gone if it was up: the second press
+    of a double-click on a gradient stop opens a modal colour dialog (TTyGradientTrackBar's
+    MouseDown, after this one), which the topmost tip would stand over. A drag that follows
+    shows it on its first step. }
+  if Shift * [ssDouble, ssTriple, ssQuad] <> [] then
+    HidePositionTip
+  else
+    UpdatePositionTip;
 end;
 
 procedure TTyMultiTrackBarBase.MouseMove(Shift: TShiftState; X, Y: Integer);
@@ -2952,6 +2959,10 @@ procedure TTyMultiTrackBarBase.CaptureChanged;
 begin
   inherited CaptureChanged;
   if (FDragThumb >= 0) or (FDragSpan >= 0) then FCaptureLost := True;
+  { #425: the tip goes at once -- the next move ends the drag, but after Alt+Tab or a modal
+    dialog opened from an event there is no next move here, and the topmost tip would stay
+    over the other window. TTyTrackBar ends its drag (and its tip) here too. }
+  HidePositionTip;
 end;
 
 procedure TTyMultiTrackBarBase.EndLostDrag;
