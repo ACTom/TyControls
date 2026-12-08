@@ -392,6 +392,11 @@ type
     FUseCellDisplay: Boolean;
     FColor:      TTyColor;
     FLayout:     TTextLayout;
+    { #488 }
+    FTextColor:      TTyColor;
+    FFontStyle:      TFontStyles;
+    FTitleTextColor: TTyColor;
+    FTitleFontStyle: TFontStyles;
     FValueChecked:   string;
     FValueUnchecked: string;
     { #343: GroupIndex + 1, so that a column not yet through its constructor -- the header
@@ -412,6 +417,10 @@ type
     procedure SetCellDisplay(AValue: TTyGridCellDisplay);
     procedure SetColor(AValue: TTyColor);
     procedure SetLayout(AValue: TTextLayout);
+    procedure SetTextColor(AValue: TTyColor);
+    procedure SetFontStyle(AValue: TFontStyles);
+    procedure SetTitleTextColor(AValue: TTyColor);
+    procedure SetTitleFontStyle(AValue: TFontStyles);
     procedure SetSortKind(AValue: TTyGridSortKind);
     procedure SetAggregate(AValue: TTyGridAggregate);
     procedure SetAggregateFormat(const AValue: string);
@@ -479,6 +488,20 @@ type
       越靠后越具体。列色不算 HasExplicitBackground —— 它是一整列的背景基调,
       不该像用户手工标黄的那一格那样去压住焦点格底色。 }
     property Color: TTyColor read FColor write SetColor default 0;
+    { #488: the column's text colour and font style (VCL's and LCL's TColumn.Font) -- views
+      of the cell style: the theme's ink and weight stay unless these say otherwise.
+      TextColor 0 (the default) = the theme's; FontStyle is added to the theme's weight
+      (bold) and drawn with it (italic, underline, strike-out). After the theme, the
+      alternate rows and the column colour, before a row's or a cell's own colour and
+      OnGetCellStyle; a selected cell still takes the selection's ink. }
+    property TextColor: TTyColor read FTextColor write SetTextColor default 0;
+    property FontStyle: TFontStyles read FFontStyle write SetFontStyle default [];
+    { #488: the same for the column's title (VCL's and LCL's TColumn.Title.Font), over the
+      header section's style (its hover, pressed, sorted and filtered looks included);
+      OnGetHeaderStyle still has the last word. }
+    property TitleTextColor: TTyColor read FTitleTextColor write SetTitleTextColor default 0;
+    property TitleFontStyle: TFontStyles read FTitleFontStyle write SetTitleFontStyle
+      default [];
     { 整列的**垂直**对齐(Alignment 管水平)。对标 LCL TGridColumn.Layout
       (grids.pas:617)。从前 VAlign 在 CellAppearance 里写死 tlCenter,
       要改只能接 OnGetCellStyle —— 而 WordWrap 的长文本列想顶端对齐是常事。 }
@@ -1200,6 +1223,7 @@ type
     FLastTopRow:       Integer;
     function  GetColWidths(ACol: Integer): Integer;
     procedure SetColWidths(ACol, AValue: Integer);
+    function  GetColCount: Integer;
     function  GetDefaultColWidth: Integer;
     procedure SetDefaultColWidth(AValue: Integer);
     function  GetLeftCol: Integer;
@@ -1461,6 +1485,9 @@ type
     procedure SetOptEditing(AValue: Boolean); virtual;
     function  GetOptRowSelect: Boolean; virtual;
     procedure SetOptRowSelect(AValue: Boolean); virtual;
+    { #488: ColCount's write. The base adds columns at the end (DefaultColWidth wide) or
+      deletes the last ones; TTyStringGrid moves their cells with them. }
+    procedure SetColCount(AValue: Integer); virtual;
     { #462: Options has just changed (SetOptions, after every bit is in place). The base
       does nothing; TTyStringGrid opens the editor goAlwaysShowEditor keeps open. }
     procedure OptionsChanged; virtual;
@@ -1528,6 +1555,15 @@ type
       不会出现"手拖到 60 是下限、代码写 10 却进去了"。列下标越界不抛异常,
       读回 0、写则忽略(与本单元其余钳制同一条纪律)。 }
     property ColWidths[ACol: Integer]: Integer read GetColWidths write SetColWidths;
+    { #488: how many columns there are -- Header.Columns.Count, LCL's name. Every column
+      counts, the frozen ones (FixedCols, FixedColsRight) too: they hold data here. LCL's
+      ColCount also counts its fixed title column, which here is no column at all (the
+      indicator, ShowIndicator / ShowRowNumbers), so an LCL index ACol is ACol - FixedCols
+      here when LCL's fixed column is that title column. Written, it adds columns at the
+      end, DefaultColWidth wide, or drops the last ones (a string grid drops their cells as
+      well). Public, not published: the columns are written to the form file as
+      Header.Columns. }
+    property ColCount: Integer read GetColCount write SetColCount;
     { 视口里现在装得下几列 —— VisibleRowCount 的列轴对偶(LCL grids.pas:1300)。
       按**看得见的像素**算:横向滚到一半的那一列也算在内,与行那边一致。
       冻结列恒可见,一律计入。 }
@@ -3641,6 +3677,9 @@ type
     procedure SetOptEditing(AValue: Boolean); override;
     function  GetOptRowSelect: Boolean; override;
     procedure SetOptRowSelect(AValue: Boolean); override;
+    { #488: the cells of the columns dropped go with them (RemoveCols), so a column added
+      again is empty; columns added go through InsertCols. }
+    procedure SetColCount(AValue: Integer); override;
     procedure KeepCursorVisible; override;
     function  FAttrs2Find(ACol, ARow: Integer): TTyGridCellAttr; override;
     function  ShouldDrawCellText(ACol, ARow: Integer): Boolean; override;
@@ -5839,6 +5878,34 @@ begin
   FUseCellDisplay := True;    { 见 SetEditorKind:写过就算设过 }
 end;
 
+procedure TTyGridColumn.SetTextColor(AValue: TTyColor);
+begin
+  if FTextColor = AValue then Exit;
+  FTextColor := AValue;
+  ColumnChanged;
+end;
+
+procedure TTyGridColumn.SetFontStyle(AValue: TFontStyles);
+begin
+  if FFontStyle = AValue then Exit;
+  FFontStyle := AValue;
+  ColumnChanged;
+end;
+
+procedure TTyGridColumn.SetTitleTextColor(AValue: TTyColor);
+begin
+  if FTitleTextColor = AValue then Exit;
+  FTitleTextColor := AValue;
+  ColumnChanged;
+end;
+
+procedure TTyGridColumn.SetTitleFontStyle(AValue: TFontStyles);
+begin
+  if FTitleFontStyle = AValue then Exit;
+  FTitleFontStyle := AValue;
+  ColumnChanged;
+end;
+
 procedure TTyGridColumn.SetColor(AValue: TTyColor);
 begin
   if FColor = AValue then Exit;
@@ -5898,6 +5965,10 @@ begin
   begin
     FColor := TTyGridColumn(ASource).Color;
     FLayout := TTyGridColumn(ASource).Layout;
+    FTextColor := TTyGridColumn(ASource).TextColor;            { #488 }
+    FFontStyle := TTyGridColumn(ASource).FontStyle;
+    FTitleTextColor := TTyGridColumn(ASource).TitleTextColor;
+    FTitleFontStyle := TTyGridColumn(ASource).TitleFontStyle;
     FValueChecked := TTyGridColumn(ASource).ValueChecked;
     FValueUnchecked := TTyGridColumn(ASource).ValueUnchecked;
     FEditorKind := TTyGridColumn(ASource).EditorKind;
@@ -6346,6 +6417,31 @@ begin
   FDefaultColWidthExplicit := True;   { 写过就算钉住,哪怕写的正好是回落值 }
   if FDefaultColWidth = AValue then Exit;
   FDefaultColWidth := AValue;
+end;
+
+function TTyCustomGrid.GetColCount: Integer;
+begin
+  Result := FHeader.Columns.Count;
+end;
+
+procedure TTyCustomGrid.SetColCount(AValue: Integer);
+var
+  c: TTyColumn;
+begin
+  if AValue < 0 then AValue := 0;
+  if AValue = FHeader.Columns.Count then Exit;
+  FHeader.Columns.BeginUpdate;
+  try
+    while FHeader.Columns.Count > AValue do FHeader.Columns.Delete(FHeader.Columns.Count - 1);
+    while FHeader.Columns.Count < AValue do
+    begin
+      c := FHeader.Columns.Add;
+      c.Width := GetDefaultColWidth;
+    end;
+  finally
+    FHeader.Columns.EndUpdate;
+  end;
+  Invalidate;
 end;
 
 function TTyCustomGrid.GetColWidths(ACol: Integer): Integer;
@@ -8728,6 +8824,13 @@ begin
       Result.Background.Kind := tfkSolid;
       Result.Background.Color := TTyGridColumn(col).Color;
     end;
+    { #488: the column's ink and font style, at the same rank as its colour }
+    if col is TTyGridColumn then
+    begin
+      if TTyGridColumn(col).TextColor <> 0 then Result.TextColor := TTyGridColumn(col).TextColor;
+      if TTyGridColumn(col).FontStyle <> [] then
+        Result.FontWeight := TyFontWeightWithStyle(Result.FontWeight, TTyGridColumn(col).FontStyle);
+    end;
   end;
 
   { 逐格**持久**外观(Colors[c,r] / TextColors[c,r] / RowColor[r] 落在属性存储里)。
@@ -10433,6 +10536,13 @@ begin
     hdrFontName := hdrS.FontName;
     hdrFontSize := ResolveFontSize(hdrS);
     hdrFontWeight := hdrS.FontWeight;
+    { #488: the column title's own ink and font style; the host's hook still has the last word }
+    if col is TTyGridColumn then
+    begin
+      if TTyGridColumn(col).TitleTextColor <> 0 then hdrInk := TTyGridColumn(col).TitleTextColor;
+      if TTyGridColumn(col).TitleFontStyle <> [] then
+        hdrFontWeight := TyFontWeightWithStyle(hdrFontWeight, TTyGridColumn(col).TitleFontStyle);
+    end;
     if Assigned(FOnGetHeaderStyle) then
     begin
       FOnGetHeaderStyle(Self, i, hdrBg, hdrInk, hdrFontName, hdrFontSize, hdrFontWeight);
@@ -19625,6 +19735,15 @@ begin
     EndUpdateOrder;
     EndUpdate;
   end;
+end;
+
+procedure TTyCustomStringGrid.SetColCount(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  if AValue > Header.Columns.Count then
+    InsertCols(Header.Columns.Count, AValue - Header.Columns.Count)
+  else if AValue < Header.Columns.Count then
+    RemoveCols(AValue, Header.Columns.Count - AValue);
 end;
 
 procedure TTyCustomStringGrid.InsertCols(ACol, ACount: Integer);

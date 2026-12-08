@@ -72,6 +72,7 @@ end;
 | `DefaultEditorKind` | 默认编辑器种类,见下表 |
 | `DefaultColWidth` | 新建列的宽度(`InsertColumn` / `InsertCols` 用它起宽)。不设时跟着主题的 `--column-width` 走,与 `DefaultRowHeight` 同一套规则。**不追溯改已有列** |
 | `ColWidths[列]` | 列宽(逻辑像素),`RowHeights[行]` 的列轴对偶。写入的钳制与拖动改宽完全一样 |
+| `ColCount` | 有几列,就是 `Header.Columns.Count`(LCL 的名字)。冻结列(`FixedCols` / `FixedColsRight`)也算在内,它们在这里装的是数据。写入时在末尾加列(按 `DefaultColWidth` 起宽)或去掉最后几列;字符串表格去掉列时连那几列的格子一起去掉,再加回来是空的。public、不发布:列以 `Header.Columns` 写进窗体文件。**和 LCL 下标的差别**:LCL 的 `ColCount` 还算上它的固定标题列,这里那个位置是指示列(`ShowIndicator` / `ShowRowNumbers`),不是一列;所以 LCL 里 `FixedCols = 1` 的标题列不算、`Cells[1, r]` 的那一列在这里是第 0 列。行也一样:列头是单独的表头带,不是第 0 行,LCL 里 `FixedRows = 1` 时的 `Cells[c, 1]` 在这里是 `Cells[c, 0]` |
 | `GridWidth` / `GridHeight` | 全部列 / 全部行加起来有多大(设备像素)。用来判断内容有没有溢出,或者把面板收到刚好包住表格 |
 | `LeftCol` / `TopRow` | 视口左上角那一格(列下标 / **显示位置**)。可读可写;写它只挪视野,**不动光标**——这正是它相对 `ScrollIntoView` 的价值 |
 | `VisibleColCount` | 视口里现在装得下几列,`VisibleRowCount` 的列轴对偶 |
@@ -332,6 +333,7 @@ TyGridButton                按钮单元格(:hover / :active)
   `Header.Images` 有货时**它优先**(覆盖关系,与 `TTyListView` 同一套规则)
 - 逐列的外观:`TTyGridColumn.Color`(整列底色)、`Layout`(整列**垂直**对齐;
   `Alignment` 管水平)。这两个都能在设计器里设 —— 从前只能写 `OnGetCellStyle` 事件代码
+- 逐列的文字(VCL / LCL 的 `TColumn.Font`、`Title.Font`):`TextColor`(0 = 跟主题)和 `FontStyle`(在主题字重上加粗、斜体、下划线、删除线)管这一列的格子,`TitleTextColor` 和 `TitleFontStyle` 管这一列的标题。它们是单元格和表头样式上的一层:斑马纹、列底色之后,行色、逐格色、`OnGetCellStyle` 之前;选中的格子照样换成选区的文字色;标题的悬停、按下、排序、筛选样子之后,`OnGetHeaderStyle` 仍然说了算。不设的时候什么都不写进窗体文件
 
 ### 表头
 - 分组表头 `HeaderGroups`(横跨若干相邻列的上层标题)+ `GroupHeaderHeight`

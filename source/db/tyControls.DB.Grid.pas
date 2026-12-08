@@ -393,6 +393,12 @@ type
     procedure FitColumnsToContent;
     procedure ForgetColumnFits;
     procedure CMGetDataLink(var Message: TLMessage); message CM_GETDATALINK;
+    { #488 }
+    function GetSelectedField: TField;
+    procedure SetSelectedField(AValue: TField);
+    function GetSelectedIndex: Integer;
+    procedure SetSelectedIndex(AValue: Integer);
+    function GetSelectedDBColumn: TTyDBGridColumn;
   protected
     { The editor opened again on a value the field refused holds the user's draft, not the
       field's value: writing it is the point. }
@@ -587,6 +593,14 @@ type
       follows the dataset (DataSetScrolled), never the other way. }
     procedure MoveCursor(ACol, ARow: Integer); override;
     property DataLink: TTyDBGridDataLink read FDataLink;
+    { #488, LCL's TCustomDBGrid members. The indicator is no column here, so the current
+      column is Col itself: SelectedIndex = Col (LCL's is Col less its indicator column), -1
+      without columns; written in range, Col goes there. SelectedField is that column's field
+      (nil when it has none or the dataset is closed); written, the cursor goes to the first
+      column showing that field (none: it stays). SelectedColumn is that column. }
+    property SelectedField: TField read GetSelectedField write SetSelectedField;
+    property SelectedIndex: Integer read GetSelectedIndex write SetSelectedIndex;
+    property SelectedColumn: TTyDBGridColumn read GetSelectedDBColumn;
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     property Columns: TTyDBGridColumns read GetColumns write SetColumns stored IsColumnsStored;
     property Options: TDBGridOptions read FDBOptions write SetDBOptions
@@ -1517,6 +1531,39 @@ begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (FDataLink <> nil) and (AComponent = DataSource) then
     DataSource := nil;
+end;
+
+function TTyCustomDBGrid.GetSelectedField: TField;
+begin
+  Result := ColumnField(Col);
+end;
+
+procedure TTyCustomDBGrid.SetSelectedField(AValue: TField);
+var
+  i: Integer;
+begin
+  if AValue = nil then Exit;
+  for i := 0 to Columns.Count - 1 do
+    if Columns[i].Field = AValue then
+    begin
+      Col := i;
+      Exit;
+    end;
+end;
+
+function TTyCustomDBGrid.GetSelectedIndex: Integer;
+begin
+  if Columns.Count = 0 then Result := -1 else Result := Col;
+end;
+
+procedure TTyCustomDBGrid.SetSelectedIndex(AValue: Integer);
+begin
+  if (AValue >= 0) and (AValue < Columns.Count) then Col := AValue;
+end;
+
+function TTyCustomDBGrid.GetSelectedDBColumn: TTyDBGridColumn;
+begin
+  Result := DBColumn(Col);
 end;
 
 procedure TTyCustomDBGrid.CMGetDataLink(var Message: TLMessage);

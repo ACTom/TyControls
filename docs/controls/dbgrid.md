@@ -60,6 +60,8 @@
 - **`DisplayFormat`**：只有列自己设了，才推给数值或日期字段（照 LCL 的 `TColumn`）；没设时读出来是字段自己的。
 - **勾选框**：布尔字段在 `dgeCheckboxColumn` 下画成勾选框，NULL 是灰态；别的字段把列的 `EditorKind` 设成 `gekCheckBox`，按 `ValueChecked` / `ValueUnchecked` 读写。
 - **查找字段**（`fkLookup`）编辑时是下拉，列表来自 `LookupDataSet`，选中后写回键字段。
+- **列的文字**：`TextColor`、`FontStyle`（这一列的格子）和 `TitleTextColor`、`TitleFontStyle`（这一列的标题），对应 VCL / LCL 的 `TColumn.Font`、`Title.Font` 的颜色和样式，在对象查看器里设。规矩同字符串表格，见 [grid.md](grid.md)。
+- **当前列**：`SelectedIndex`（当前列在 `Columns` 里的下标）、`SelectedColumn`（当前列）、`SelectedField`（当前列的字段；写入时光标跳到显示这个字段的第一列）。指示列在这里不是一列，所以当前列就是 `Col`：`SelectedIndex = Col`，没有列时是 -1。LCL 的 `Col` 把指示列也算作第 0 列，`SelectedIndex` 是 `Col` 减去它；移植时直接用 `Col` 或 `SelectedIndex` 都行，不用再减。
 - **备注**显示 `(MEMO)`，开了 `dgDisplayMemoText` 显示内容；**其他 blob** 显示 `(blob)`，不能编辑。
 - **按内容适宽**：`AutoFitColumn(列)` 把一列调到刚好放下标题和窗口里的记录（按显示出来的文字量），`AutoSizeColumns` 对所有可见列做同样的事；双击列分隔线（`dgDblClickAutoSize`）走的也是这条路。勾选框列只量标题。量的是窗口里的那一屏记录，不会去扫整个数据集。以前这几条只量了标题。
 - **对象字段**：Delphi 的 ADT、数组字段可以展开成子列（`ExpandColumns`、列的 `Expanded`）。FPC 的 `db` 单元没有这类字段（没有 `TObjectField` / `TADTField` / `TArrayField`，`ftADT`、`ftArray` 建不出字段对象，`TField` 也没有子字段），Lazarus 的数据集产生不了它们，所以这里没有展开子列的功能。
