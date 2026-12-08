@@ -31,6 +31,8 @@ type
     procedure DoSelectTab(AIndex: Integer); override;
     procedure DoReorderTabs(AFrom, ATo: Integer); override;
     procedure RemoveTabData(AIndex: Integer); override;
+    { #431: the new-tab button adds an empty caption at the end; OnInitTab names it. }
+    function AddTabData: Integer; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -47,6 +49,8 @@ type
       N16), so a protected one here would only mislead. Redeclared for the RTTI default -1
       that TTyTabSet's published TabIndex inherits. }
     property TabIndex: Integer read FTabIndex write SetTabIndex default -1;
+    { #430. Raised from the header engine (protected there for TTyRibbon's sake). }
+    property TabWordWrap;
   end;
 
   { TTyTabSet publishes TTyCustomTabSet's properties; everything lives in TTyCustomTabSet. }
@@ -131,6 +135,19 @@ type
       so it cannot be published). }
     property MultiLine;
     property RaggedRight;
+    { #430: tab widths (views of --tab-width / --tab-min-width / --tab-max-width in
+      StyleOverride) and wrapped captions. A tab's own width comes from OnGetTabState. }
+    property TabWidth;
+    property TabMinWidth;
+    property TabMaxWidth;
+    property TabWordWrap;
+    { #429: owner-drawn tabs. }
+    property OnDrawTab;
+    property OnDrawTabContent;
+    { #431: the new-tab (adds an empty caption; OnInitTab names it) and all-tabs buttons. }
+    property ShowAddTabButton;
+    property ShowTabsMenuButton;
+    property OnInitTab;
   end;
 implementation
 
@@ -166,7 +183,9 @@ begin
   PreferredHeight := MulDiv(TabHeight, ppi, 96);
   h := TyFieldPreferredHeight(S, ResolveFontSize(S), ppi);
   if h > PreferredHeight then PreferredHeight := h;
-  if HeaderMultiLine and (BandThicknessPx > PreferredHeight) then
+  { Folded rows, and captions wrapped onto several lines (#430), make the band thicker than one
+    row: AutoSize asks for all of it. }
+  if (HeaderMultiLine or TabWordWrap) and (BandThicknessPx > PreferredHeight) then
     PreferredHeight := BandThicknessPx;
 end;
 
@@ -261,6 +280,11 @@ begin
     (When FTabs.Count = 0 this yields -1, which is correct.) }
   if FTabIndex > FTabs.Count - 1 then
     FTabIndex := FTabs.Count - 1;
+end;
+
+function TTyCustomTabSet.AddTabData: Integer;
+begin
+  Result := FTabs.Add('');
 end;
 
 procedure TTyCustomTabSet.SetTabs(AValue: TStrings);

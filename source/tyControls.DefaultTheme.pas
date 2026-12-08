@@ -456,14 +456,18 @@ begin
     '  --steps-gap: 8px;' + LineEnding +
     '  --steps-marker-size: 24px;' + LineEnding +
     '  --tab-arrow-band: 16px;' + LineEnding +
+    '  --tab-button-size: 22px;' + LineEnding +
+    '  --tab-button-width: 28px;' + LineEnding +
     '  --tab-close-show: always;' + LineEnding +
     '  --tab-close-size: 14px;' + LineEnding +
     '  --tab-gap: 6px;' + LineEnding +
     '  --tab-margin: 6px;' + LineEnding +
+    '  --tab-max-width: 0px;' + LineEnding +
     '  --tab-min-width: 48px;' + LineEnding +
     '  --tab-modified-dot-size: 8px;' + LineEnding +
     '  --tab-padding: 12px;' + LineEnding +
     '  --tab-preview-font-style: italic;' + LineEnding +
+    '  --tab-width: 0px;' + LineEnding +
     '  --tag-close-size: 14px;' + LineEnding +
     '  --tag-gap: 4px;' + LineEnding +
     '  --terminal-cursor-width: 1px;' + LineEnding +
@@ -1037,6 +1041,13 @@ begin
     'TyRulerMarker:active      { background: var(--accent); border-color: var(--accent); }' + LineEnding +
     'TyRulerMarker:disabled    { border-color: var(--border); }' + LineEnding +
     'TyTabClose      { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding +
+    '/* A tab strip''s new-tab and all-tabs buttons (ShowAddTabButton, ShowTabsMenuButton): at rest' + LineEnding +
+    '   only the mark shows, the chip under the pointer and while pressed. */' + LineEnding +
+    'TyTabButton        { background: transparent; color: var(--on-surface); border-radius: var(--radius); }' + LineEnding +
+    'TyTabButton:hover  { background: var(--overlay-hover); }' + LineEnding +
+    'TyTabButton:active { background: alpha(var(--on-surface), 0.20); }' + LineEnding +
+    '/* Laid over a tab that a tab set''s MultiSelect selection holds besides its current tab. */' + LineEnding +
+    'TyTabSelection     { background: var(--selection); }' + LineEnding +
     '' + LineEnding +
     'TyScrollThumb { background: var(--scroll-handle); border-radius: var(--radius-scroll); }' + LineEnding +
     'TyScrollThumb:hover  { background: var(--scroll-handle-hover); }' + LineEnding +
