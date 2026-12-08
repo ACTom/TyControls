@@ -530,6 +530,25 @@ begin
   Line(b,5.5,14.5,18.5,14.5,Faint,1.2); Line(b,5.5,17.2,15,17.2,Faint,1.2);
 end;
 
+{ TTyFlowPanel: a frame whose tiles flow along a line and wrap to the next -- three across the
+  first line (the first accent), two starting the second }
+procedure GFlowPanel(b: TBGRABitmap);
+begin
+  RRect(b,3,4,21,20,2,Ink);
+  FillRRect(b,5,6.5,9,10.5,0.8,Acc); RRect(b,10.5,6.5,14.5,10.5,0.8,Ink); RRect(b,16,6.5,19,10.5,0.8,Ink);
+  RRect(b,5,13,10.5,17,0.8,Ink); RRect(b,12,13,15.5,17,0.8,Faint);
+end;
+
+{ TTyStackPanel: a frame with three bars stacked from the top -- one stretched across (accent),
+  two of their own widths against the left }
+procedure GStackPanel(b: TBGRABitmap);
+begin
+  RRect(b,3,4,21,20,2,Ink);
+  FillRRect(b,5.5,6.5,18.5,9.3,0.8,Acc);
+  RRect(b,5.5,11,14,13.8,0.8,Ink);
+  RRect(b,5.5,15.5,11.5,18.3,0.8,Faint);
+end;
+
 { TTyToolBarEx: a toolbar strip (2 command dots) with a "»" overflow chevron at the right }
 procedure GToolBarEx(b: TBGRABitmap);
 begin
@@ -1095,7 +1114,7 @@ begin
 end;
 
 const
-  Glyphs: array[0..203] of TGlyph = (
+  Glyphs: array[0..205] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1237,6 +1256,8 @@ const
     (Name:'TTyAccordion';         Draw:@GAccordion),
     (Name:'TTyGridPanel';         Draw:@GGridPanel),
     (Name:'TTyRelativePanel';     Draw:@GRelativePanel),
+    (Name:'TTyFlowPanel';         Draw:@GFlowPanel),
+    (Name:'TTyStackPanel';        Draw:@GStackPanel),
     (Name:'TTyToolBarEx';         Draw:@GToolBarEx),
     (Name:'TTyControlBar';        Draw:@GControlBar),
     (Name:'TTyCoolBar';           Draw:@GCoolBar),

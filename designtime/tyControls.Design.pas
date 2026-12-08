@@ -66,6 +66,7 @@ uses
   tyControls.RadioGroup, tyControls.CheckGroup, tyControls.ToolGroupPanel,
   tyControls.ScrollBox, tyControls.ScrollPanel, tyControls.ExPanel, tyControls.Accordion,
   tyControls.GridPanel, tyControls.GridCell, tyControls.RelativePanel,
+  tyControls.FlowPanel, tyControls.StackPanel,
   tyControls.ToolBarEx, tyControls.ControlBar, tyControls.CoolBar,
   tyControls.HeaderControl, tyControls.ListGroupPanel,
   tyControls.Shape, tyControls.StarShape, tyControls.Arrow,
@@ -227,7 +228,7 @@ begin
   RegisterComponents('TyControls Containers',
     [TTyPanel, TTyGroupBox, TTyBevel, TTyDivider, TTySplitter, TTyPaintPanel, TTySizeBox,
      TTyScrollBox, TTyScrollPanel, TTyExPanel, TTyExPanelActions, TTyAccordion, TTyGridPanel,
-     TTyRelativePanel,
+     TTyRelativePanel, TTyFlowPanel, TTyStackPanel,
      TTyToolGroupPanel, TTyListGroupPanel,
      TTyPageControl, TTyTabSheet, TTyTabSet, TTyTitleBar,
      TTyCard, TTyEmpty, TTyToolWindowBar, TTyToolWindowManager]);

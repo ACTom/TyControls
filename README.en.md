@@ -1,6 +1,6 @@
 # TyControls
 
-A custom-drawn component library for Lazarus. All 204 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
+A custom-drawn component library for Lazarus. All 206 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
 
 > **中文:** [README.md](README.md) · **Changelog:** [CHANGELOG.en.md](CHANGELOG.en.md)
 
@@ -45,7 +45,7 @@ Every example, every tab page, in light and dark: see the [gallery](docs/gallery
 
 ## Features
 
-- **204 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
+- **206 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
 - **Data-aware controls**: a separate package, `tycontrols_db`, with 22 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
 - **Property grid**: `TTyPropertyGrid` lists any object's published properties at run time and writes edits straight back, with multiselect, a name filter and categories
 - **Terminal**: `TTyTerminalView` parses output and encodes keys after xterm.js; in the example, hooked up to ConPTY / a PTY, it is a working shell window
@@ -93,7 +93,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 
 ## Control list
 
-204 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
+206 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
 
 ### Core · `TyControls` (2)
 
@@ -242,7 +242,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyBreadcrumb` | Breadcrumb trail |
 | `TTyHeaderControl` | Standalone column header strip |
 
-### Containers & layout · `TyControls Containers` (24)
+### Containers & layout · `TyControls Containers` (26)
 
 | Control | Description |
 |---|---|
@@ -254,8 +254,10 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyAccordion` | Stacks collapsible panels as the sections of a side bar: height shared by weight, draggable boundaries, savable layout |
 | `TTyScrollBox` | Scrollable container |
 | `TTyScrollPanel` | Container that auto-scrolls near its edges |
-| `TTyGridPanel` | Designer grid container; drop controls straight into its cells |
-| `TTyRelativePanel` | Layout by relative rules |
+| `TTyGridPanel` | Designer grid container; drop controls straight into its cells; cells span columns and rows, tracks can fit their content |
+| `TTyRelativePanel` | Layout by relative rules, set in the Object Inspector: several siblings per control, stretching between two edges |
+| `TTyFlowPanel` | Flow panel: controls follow each other and wrap when a line is full, like `TFlowPanel` |
+| `TTyStackPanel` | Stack panel: controls one after another, each placed at the start, centre or end or stretched, like VCL's `TStackPanel` |
 | `TTyPageControl` | Page container; drop controls straight onto its pages |
 | `TTyTabSheet` | One page of a `TTyPageControl` |
 | `TTyTabSet` | Pure tab strip, hosts no pages |

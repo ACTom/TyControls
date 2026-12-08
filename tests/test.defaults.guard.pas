@@ -39,7 +39,7 @@ uses
   tyControls.Dialogs.About, tyControls.Dialogs.Color, tyControls.Dialogs.FileDialog, tyControls.Dialogs.Find,
   tyControls.Dialogs.Font, tyControls.Dialogs.IconBrowser, tyControls.Dialogs.Progress, tyControls.Dialogs.SelectPath,
   tyControls.Divider, tyControls.DropButtons, tyControls.Edit, tyControls.Empty,
-  tyControls.ExPanel, tyControls.Accordion, tyControls.FilterComboBox, tyControls.FloatSpinEdit, tyControls.FontComboBox,
+  tyControls.ExPanel, tyControls.Accordion, tyControls.FilterComboBox, tyControls.FloatSpinEdit, tyControls.FlowPanel, tyControls.FontComboBox,
   tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.Form, tyControls.FormSurface,
   tyControls.Gauge, tyControls.GearActivityIndicator, tyControls.GearDial, tyControls.GlowLabel,
   tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid, tyControls.GridPanel,
@@ -58,7 +58,7 @@ uses
   tyControls.ScrollBar, tyControls.ScrollBox, tyControls.ScrollPanel,
   tyControls.Segmented, tyControls.ShadowLabel, tyControls.Shape, tyControls.ShellComboBox,
   tyControls.ShellListView, tyControls.ShellTreeView, tyControls.SizeBox, tyControls.Sparkline,
-  tyControls.SpinEdit, tyControls.Splitter, tyControls.StarShape, tyControls.StatusBar,
+  tyControls.SpinEdit, tyControls.Splitter, tyControls.StackPanel, tyControls.StarShape, tyControls.StatusBar,
   tyControls.Steps, tyControls.TabSet, tyControls.TabSheet, tyControls.Tag,
   tyControls.Terminal, tyControls.ToggleSwitch, tyControls.ToolBar, tyControls.ToolBarEx,
   tyControls.ToolGroupPanel, tyControls.ToolWindows, tyControls.ToolWindows.Manager, tyControls.TrackBar,
@@ -66,7 +66,7 @@ uses
   tyControls.TyLabel, tyControls.LabeledEdit, tyControls.UpDown, tyControls.URLEdit, tyControls.ValueListEditor;
 
 const
-  Palette: array[0..267] of TComponentClass = (
+  Palette: array[0..269] of TComponentClass = (
     TTyAboutDialog, TTyAccordion, TTyActivityBar, TTyActivityIndicator,
     TTyAdvancedComboBox, TTyAdvancedListBox, TTyAlert, TTyAnalogClock,
     TTyArrow, TTyBadge, TTyBalloonHint, TTyBevel,
@@ -86,7 +86,7 @@ const
     TTyDBSpinEdit, TTyDBText, TTyDBToggleSwitch, TTyDial,
     TTyDivider, TTyDrawGrid, TTyDropDownButton, TTyEdit,
     TTyEmpty, TTyExPanel, TTyExPanelActions, TTyFilterComboBox, TTyFindDialog,
-    TTyFloatSpinEdit, TTyFontComboBox, TTyFontDialog, TTyFontListBox,
+    TTyFloatSpinEdit, TTyFlowPanel, TTyFontComboBox, TTyFontDialog, TTyFontListBox,
     {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302)
     TTyFontSizeComboBox, TTyFormSurface, TTyGauge, TTyGearActivityIndicator,
     {$POP}
@@ -131,7 +131,7 @@ const
     TTyScrollBox, TTyScrollPanel, TTySegmented, TTySelectPathDialog,
     TTySelectValueDialog, TTyShadowLabel, TTyShape, TTyShellComboBox,
     TTyShellListView, TTyShellTreeView, TTySizeBox, TTySparkline,
-    TTySpeedButton, TTySpinEdit, TTySplitter, TTyStarShape,
+    TTySpeedButton, TTySpinEdit, TTySplitter, TTyStackPanel, TTyStarShape,
     TTyStatusBar, TTySteps, TTyStringGrid, TTyTabSet,
     TTyTabSheet, TTyTag, TTyTerminalView, TTyTextDialog,
     TTyTitleBar, TTyToggleSwitch, TTyToolBar, TTyToolBarEx,

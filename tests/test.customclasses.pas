@@ -102,7 +102,7 @@ const
     intermediate classes. Columns: subject, expected parent, the class whose split activates
     the row. A final-class row checks Subject.ClassParent.ClassParent (the custom class's
     parent); an intermediate row (subject <> activator) checks Subject.ClassParent. }
-  CChain: array[0..70, 0..2] of string = (
+  CChain: array[0..72, 0..2] of string = (
     ('TTyDropDownButton', 'TTyCustomButton', 'TTyDropDownButton'),
     ('TTyMenuButton', 'TTyCustomButton', 'TTyMenuButton'),
     ('TTyColorButton', 'TTyCustomButton', 'TTyColorButton'),
@@ -149,6 +149,8 @@ const
     ('TTyExPanel', 'TTyCustomPanel', 'TTyExPanel'),
     ('TTyGridPanel', 'TTyCustomPanel', 'TTyGridPanel'),
     ('TTyRelativePanel', 'TTyCustomPanel', 'TTyRelativePanel'),
+    ('TTyFlowPanel', 'TTyCustomLayoutPanel', 'TTyFlowPanel'),
+    ('TTyStackPanel', 'TTyCustomLayoutPanel', 'TTyStackPanel'),
     ('TTyScrollBox', 'TTyCustomPanel', 'TTyScrollBox'),
     ('TTyControlBar', 'TTyCustomPanel', 'TTyControlBar'),
     ('TTyScrollPanel', 'TTyCustomScrollBox', 'TTyScrollPanel'),
@@ -1197,7 +1199,7 @@ initialization
     'TTyRating', 'TTyDial', 'TTyGearDial', 'TTyAnalogClock', 'TTyTrackBar',
     // T12 panels
     'TTyPanel', 'TTyPaintPanel', 'TTyExPanel', 'TTyExPanelActions', 'TTyAccordion', 'TTyGridPanel',
-    'TTyRelativePanel', 'TTyScrollBox',
+    'TTyRelativePanel', 'TTyFlowPanel', 'TTyStackPanel', 'TTyScrollBox',
     'TTyScrollPanel', 'TTyControlBar', 'TTyCoolBar', 'TTyGridCell', 'TTyScrollContent',
     // T13 groups and decoration
     'TTyGroupBox', 'TTyRadioGroup', 'TTyCheckGroup', 'TTyToolGroupPanel', 'TTyCard', 'TTyEmpty',

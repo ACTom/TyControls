@@ -356,6 +356,9 @@ begin
     '  --expander-actions-pad: 4px;' + LineEnding +
     '  --expander-header-height: 26px;' + LineEnding +
     '  --field-button-width: 18px;' + LineEnding +
+    '  /* #470: the gap between neighbours on a TTyFlowPanel line, and between its lines. 0, as' + LineEnding +
+    '     LCL''s and VCL''s flow panels have none -- the children''s BorderSpacing spaces them. */' + LineEnding +
+    '  --flowpanel-spacing: 0px;' + LineEnding +
     '  --gallery-arrow-width: 18px;' + LineEnding +
     '  --gallery-cell-width: 56px;' + LineEnding +
     '  --gallery-glyph-pad: 4px;' + LineEnding +
@@ -450,6 +453,8 @@ begin
     '  --scrollbar-auto-hide: -1;' + LineEnding +
     '  --scrollbar-size: 12px;' + LineEnding +
     '  --segmented-pad: 2px;' + LineEnding +
+    '  /* #471: the gap between neighbours in a TTyStackPanel. 2, VCL''s TStackPanel default. */' + LineEnding +
+    '  --stackpanel-spacing: 2px;' + LineEnding +
     '  --statusbar-control-gap: 4px;' + LineEnding +
     '  --steps-connector-gap: 8px;' + LineEnding +
     '  --steps-connector-length: 32px;' + LineEnding +
@@ -1007,6 +1012,10 @@ begin
     '' + LineEnding +
     'TyTextSelection { background: var(--selection); }' + LineEnding +
     'TyTextHint      { color: var(--muted); }' + LineEnding +
+    '' + LineEnding +
+    '/* 流式面板(TTyFlowPanel,#470)和堆叠面板(TTyStackPanel,#471)。类型键 TyFlowPanel、TyStackPanel' + LineEnding +
+    '   在代码里挂到 TyPanel 下面:外框、底色、内边距都是面板的，这里没有它们自己的规则，写了才用。子控件' + LineEnding +
+    '   排在内边距以内。相邻子控件的间距是 :root 里的 --flowpanel-spacing、--stackpanel-spacing。 */' + LineEnding +
     '' + LineEnding +
     '/* 颜色卡片(TTyColorPalette)。它的类型键 TyColorPalette 在代码里挂到 TyPanel 下面,外框、底色、' + LineEnding +
     '   文字色都是面板的,这里没有它自己的规则,写了才用。色块大小、间距、内边距、文字行高是 :root 里的' + LineEnding +
