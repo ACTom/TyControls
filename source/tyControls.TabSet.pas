@@ -74,6 +74,10 @@ type
     property TabIndex: Integer read FTabIndex write SetTabIndex default -1;
     { #430. Raised from the header engine (protected there for TTyRibbon's sake). }
     property TabWordWrap;
+    { #431. Raised from the header engine, likewise. }
+    property ShowAddTabButton;
+    property ShowTabsMenuButton;
+    property OnInitTab;
     { #433. On by default here, and only here: a tab set is the strip that goes into a title
       bar (a browser's tab row), and there an empty stretch that neither drags the window nor
       maximizes it on a double click takes the title bar's two gestures away. Off a title bar

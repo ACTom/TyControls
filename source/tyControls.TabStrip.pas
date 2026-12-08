@@ -1053,12 +1053,10 @@ type
                             one picked. Alt+Down and F4 open it while the strip has the focus.
       Their look is the theme's TyTabButton rule (:hover, :active while pressed), their size
       --tab-button-width and --tab-button-size, their marks --glyph-tab-add / --glyph-tab-menu.
-      Off by default, as the strip was. Inert at design time. }
-    property ShowAddTabButton: Boolean read FShowAddTabButton write SetShowAddTabButton
-      default False;
-    property ShowTabsMenuButton: Boolean read FShowTabsMenuButton write SetShowTabsMenuButton
-      default False;
-    property OnInitTab: TTyTabInitEvent read FOnInitTab write FOnInitTab;
+      Off by default, as the strip was. Inert at design time.
+      Declared PROTECTED below, and public on TTyPageControl / TTyTabSet: TTyRibbon's own
+      chrome holds the band's trailing end (its collapse chevron), and the ribbon never raises
+      them. }
     property OnChanging: TTyTabChangingEvent read FOnChanging write FOnChanging;
     property OnReorder: TTyTabReorderEvent read FOnReorder write FOnReorder;
   protected
@@ -1075,6 +1073,12 @@ type
       HeaderMultiLine: TTyRibbon's chrome is one row tall, and a wrapped caption would grow its
       band under that chrome. The ribbon never raises it. }
     property TabWordWrap: Boolean read FTabWordWrap write SetTabWordWrap default False;
+    { #431. See the public section above (by NewTab) for what they do. }
+    property ShowAddTabButton: Boolean read FShowAddTabButton write SetShowAddTabButton
+      default False;
+    property ShowTabsMenuButton: Boolean read FShowTabsMenuButton write SetShowTabsMenuButton
+      default False;
+    property OnInitTab: TTyTabInitEvent read FOnInitTab write FOnInitTab;
     { #433. Delphi 13.2 TTabView's BackgroundHitTestTransparent: when the strip sits in a
       TTyTitleBar, a press on its empty part -- no tab, no overflow arrow, no strip-end
       button -- is the title bar's: the window drags from there, a double click maximizes it
@@ -4198,7 +4202,7 @@ function TTyCustomTabStrip.DrawTabContentInLayer(P: TTyPainter; AIndex: Integer;
   const AHdr, ASlot: TRect; AState: TTyTabDrawState; const AClipBand: TRect;
   const AOrigin: TPoint; APPI: Integer): Boolean;
 var
-  Content, Seen, Dev: TRect;
+  Content, OnBand, Seen, Dev: TRect;
   w, h: Integer;
   tmp: TBitmap;
   part, back: TBGRABitmap;
@@ -4207,8 +4211,8 @@ begin
   Result := True;
   if not Assigned(FOnDrawTabContent) then Exit;
   Content := ContentRectOf(AHdr, ASlot, APPI);
-  if not IntersectRect(Seen, Content, AClipBand) then Exit;
-  if not IntersectRect(Seen, Seen, Rect(0, 0, P.Bitmap.Width div Max(1, P.DeviceScale),
+  if not IntersectRect(OnBand, Content, AClipBand) then Exit;
+  if not IntersectRect(Seen, OnBand, Rect(0, 0, P.Bitmap.Width div Max(1, P.DeviceScale),
     P.Bitmap.Height div Max(1, P.DeviceScale))) then Exit;
   w := Seen.Right - Seen.Left;
   h := Seen.Bottom - Seen.Top;

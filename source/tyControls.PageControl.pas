@@ -114,6 +114,11 @@ type
     { #430. Raised from the header engine, where it is protected because TTyRibbon's one-row
       chrome cannot follow a band that grows. }
     property TabWordWrap;
+    { #431. Raised from the header engine (protected there: the ribbon's chevron holds the
+      band's end). }
+    property ShowAddTabButton;
+    property ShowTabsMenuButton;
+    property OnInitTab;
     { Published by TTyPageControl, as TPageControl does. It was public-only, so the designer
       and the .lfm could pick the shown page only by INDEX -- and an index silently points at
       a different page the moment someone reorders the tabs, while a page reference does
