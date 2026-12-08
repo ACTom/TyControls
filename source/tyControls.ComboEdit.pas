@@ -25,7 +25,8 @@ type
     function ThemeButtonWidth: Integer; override;
     { True: the drop zone holds its own room around the arrow, so it is the field's inset on
       the side Layout gives it, and the text runs to it -- plus Spacing, without the padding
-      (#369). A plain edit button's button keeps the padding beside it. }
+      (#369). A plain edit button's button keeps the padding beside it, and so does the side
+      with a second button (#434). }
     function RightReserveIsInset: Boolean; override;
     function LeftReserveIsInset: Boolean; override;
     function ButtonClicksOnPress: Boolean; override;
@@ -130,13 +131,16 @@ function TTyCustomComboEdit.RightReserveIsInset: Boolean;
 begin
   { The zone is TyDropZoneWidth: the button column and --field-drop-pad either side of the V,
     the arrow 10 px from the border in the default theme. The text ends where it begins, as in
-    a TTyComboBox, not one right padding before it as well (#369). }
-  Result := True;
+    a TTyComboBox, not one right padding before it as well (#369). Only where the chevron is
+    the button next to the text: a second button there (#434) is a plain button, with the
+    padding beside it. }
+  Result := (Layout <> taRightJustify) and not SideHasSecondButton(True);
 end;
 
 function TTyCustomComboEdit.LeftReserveIsInset: Boolean;
 begin
-  Result := True;   // the same zone, when Layout puts it on the left (#369)
+  { The same zone, when Layout puts it on the left (#369). }
+  Result := (Layout = taRightJustify) and not SideHasSecondButton(False);
 end;
 
 function TTyCustomComboEdit.ButtonClicksOnPress: Boolean;

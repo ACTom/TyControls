@@ -21,7 +21,10 @@
 | `Layout` | `taLeftJustify` | 和 LCL 的含义一样，表示**文字**在哪一侧：`taLeftJustify` 文字在左、按钮在右；`taRightJustify` 文字在右、按钮在左 |
 | `Spacing` | 0 | 文字区和按钮之间额外留出的距离，逻辑像素 |
 | `Images` / `ImageName` / `ImageIndex` | 空 / 空 / -1 | 按钮上的图标，规则和图标按钮一样：`ImageName` 是保存在窗体里的名字，换了列表里的顺序也不会错；`ImageIndex` 是按位置取，没有名字的图片列表只能用它 |
+| `DropDownMenu` | 空 | 指定一个 `TTyPopupMenu` 后，按下按钮就在按钮下方弹出这个菜单(先触发 `OnButtonClick`,处理程序里还可以调整菜单项) |
+| `SecondButton` | | 第二个按钮，见下文 |
 | `OnButtonClick` | | 点击按钮时触发 |
+| `OnSecondButtonClick` | | 点击第二个按钮时触发 |
 
 按钮上显示什么：设置了图标就显示图标；没有图标但有 `ButtonCaption` 就显示文字；两样都没有时显示省略号。
 
@@ -32,6 +35,26 @@
 - 整个控件被禁用
 
 按钮的点击和普通按钮一样：在按钮上按下、在按钮上松开才算一次点击。按下后拖到别处再松开，什么也不会发生。点按钮不会移动光标，也不会改变选区。
+
+### 第二个按钮 SecondButton
+
+VCL 的 `TButtonedEdit` 两边各有一个按钮。这里原来的按钮保持不变，另外加了一个 `SecondButton`,默认不显示，在对象检查器里展开 `SecondButton` 设置：
+
+| 子属性 | 默认值 | 用途 |
+|---|---|---|
+| `Visible` | `False` | 显示第二个按钮 |
+| `Placement` | `sbpOpposite` | `sbpOpposite` 放在输入框的另一侧(和 `TButtonedEdit` 的左右两个按钮一样);`sbpBeside` 放在原来按钮的旁边、靠文字的一侧，适合在「…」按钮旁边再放一个清除按钮 |
+| `Caption` | 空 | 按钮上的文字 |
+| `ImageName` / `ImageIndex` | 空 / -1 | 按钮上的图标，取自控件的 `Images`,两个按钮共用一个图片列表 |
+| `Width` | 0 | 宽度，逻辑像素。0 表示自动，规则和 `ButtonWidth` 一样 |
+| `Hint` | 空 | 鼠标停在这个按钮上时的提示 |
+| `Cursor` | `crDefault` | 鼠标在这个按钮上时的光标 |
+| `Enabled` | `True` | 为 `False` 时按钮不起作用，按不可用的样子显示 |
+| `DropDownMenu` | 空 | 按下时弹出的菜单，和主按钮的 `DropDownMenu` 一样 |
+
+第二个按钮的外观、按下和点击的规则都和原来的按钮相同，`Flat`、`Spacing` 也一样适用；`ReadOnly` 或整个控件禁用时同样不起作用。点击触发 `OnSecondButtonClick`,代码里可以调用 `ClickSecondButton` 或 `SecondButton.Click`,`SecondButtonRect` 返回它的位置。`ButtonOnlyWhenFocused` 和 `FocusOnButtonClick` 只管原来的按钮。
+
+VCL 每个按钮还有悬停、按下、禁用时各自的图片序号(`HotImageIndex` 等)。这里按钮的悬停、按下和禁用由主题的 `TyButton` 状态表现，图标字体的图标会跟着变色，彩色图片在禁用时自动变淡，所以没有加这几项。
 
 ### Button
 
@@ -51,7 +74,9 @@
 
 | 方法 | 说明 |
 |---|---|
-| `ClickButton` | 按钮可用时，执行一次点击：触发 `OnButtonClick`，`FocusOnButtonClick` 为 `True` 时再把焦点移到输入框。和 LCL 一样，没有对应的快捷键 |
+| `ClickButton` | 按钮可用时，执行一次点击：触发 `OnButtonClick`，有 `DropDownMenu` 就弹出菜单，`FocusOnButtonClick` 为 `True` 时再把焦点移到输入框。和 LCL 一样，没有对应的快捷键 |
+| `ClickSecondButton` | 第二个按钮的点击 |
+| `ButtonRect` / `SecondButtonRect` | 两个按钮在控件里的位置(客户区像素),按钮不显示时是空矩形 |
 
 派生类可以重写这几个受保护的虚方法：
 
@@ -61,6 +86,8 @@
 | `PaintButtonContent` | 画按钮上的内容（图标、文字或省略号） |
 | `ThemeButtonWidth` | `ButtonWidth` 为 0 时用的宽度，默认读 `--field-button-width` |
 | `ButtonClicksOnPress` | 默认 `False`，松开时触发；返回 `True` 则按下就触发，适合下拉类按钮 |
+| `SecondButtonClick` / `PaintSecondButtonContent` / `SecondButtonContentWidth` | 第二个按钮的点击、内容和内容宽度 |
+| `SecondButtonShown` | 第二个按钮现在是否显示，默认就是 `SecondButton.Visible`。[TTySearchBox](searchbox.md) 的清除按钮就是重写它，只在有文字时显示 |
 
 ## 从右到左
 
