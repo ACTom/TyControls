@@ -5980,7 +5980,9 @@ begin
   ANodeTop := 0;
   FLastGetNodeAtVisits := 0;
   if Y < 0 then Exit;
-  FlushPendingSorts;   { #416: a hit test answers in the order on screen }
+  { #416: a hit test answers in the order on screen -- and the paint, which finds its first
+    row here, paints it }
+  FlushPendingSorts;
 
   { B3: rebuild cache if dirty, then find the nearest mark at or below Y. }
   ValidateCache;
@@ -6680,7 +6682,6 @@ var
   end;
 
 begin
-  FlushPendingSorts;  // #416: SortType's order before anyone sees it
   SyncNodeHeights;    // #75: a density or theme switch moved the default row height
   UpdateScrollBars;   // keep scrollbar range current (cheap; no-op when clean)
 

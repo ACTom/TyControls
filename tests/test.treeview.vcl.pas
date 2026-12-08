@@ -47,6 +47,8 @@ type
     function  CountColour(ABmp: TBGRABitmap; const AR: TRect; R, G, B: Byte): Integer;
     { the node of item I }
     function  N(I: Integer): PTyTreeNode;
+    { the node of the item captioned AText }
+    function  ItemNode(const AText: string): PTyTreeNode;
   end;
 
   TTreeStateImageTest = class(TTreeVclTestBase)
@@ -165,6 +167,7 @@ type
     procedure TestStDataSortsByTheHandlerAndOnData;
     procedure TestTheVirtualModeSortsBeforeItIsLookedAt;
     procedure TestTheHeadersOrderStands;
+    procedure TestADroppedNodeGoesToItsPlace;
   end;
 
   TTreeMultiSelectStyleTest = class(TTreeVclTestBase)
@@ -286,6 +289,15 @@ end;
 function TTreeVclTestBase.N(I: Integer): PTyTreeNode;
 begin
   Result := FTree.Items[I].Node;
+end;
+
+function TTreeVclTestBase.ItemNode(const AText: string): PTyTreeNode;
+var
+  i: Integer;
+begin
+  for i := 0 to FTree.Items.Count - 1 do
+    if FTree.Items[i].Text = AText then Exit(FTree.Items[i].Node);
+  Result := nil;
 end;
 
 function TTreeVclTestBase.MidY(ANode: PTyTreeNode): Integer;
@@ -1512,6 +1524,21 @@ begin
   AssertEquals('a new node in the header''s order', 'a,zz,yyy,bbbb', Order(nil));
 end;
 
+{ Breaks when a node dropped (MoveNode) among siblings SortType keeps in order stays where it
+  was dropped. }
+procedure TTreeSortTypeTest.TestADroppedNodeGoesToItsPlace;
+begin
+  MakeItems;
+  FTree.SortType := stText;
+  AssertTrue('the move', FTree.MoveNode(FTree.Items[0].Node, FTree.Items[2].Node, dmBelow));
+  FTree.FlushPendingSorts;
+  AssertEquals('back in its place', 'Alpha,Beta,Gamma', Order(nil));
+  AssertTrue('a drop into another level',
+    FTree.MoveNode(ItemNode('Beta'), ItemNode('Gamma'), dmOn));
+  FTree.FlushPendingSorts;
+  AssertEquals('sorted among its new siblings', 'Beta,yankee,zulu', Order(ItemNode('Gamma')));
+end;
+
 { ── #416 MultiSelectStyle ──────────────────────────────────────────────────── }
 
 procedure TTreeMultiSelectStyleTest.SelChanged(Sender: TObject);
@@ -1607,6 +1634,8 @@ begin
   AssertEquals('Ctrl+Shift+click: only the node clicked', 'A', Selection);
   FTree.XKeyDown(VK_DOWN, [ssShift]);
   AssertEquals('Shift+Down: a plain move', 'B', Selection);
+  FTree.XKeyDown(VK_END, [ssShift]);
+  AssertEquals('Shift+End: a plain move too', 'C', Selection);
 end;
 
 { Breaks when a Shift range leaves out a collapsed branch's nodes without msVisibleOnly, or
@@ -1648,6 +1677,11 @@ begin
   AssertEquals('another level: it alone', 'B', Selection);
   Click('C', [ssCtrl]);
   AssertEquals('and its siblings', 'B,C', Selection);
+  Click('A1', []);
+  Click('C', [ssCtrl, ssShift]);
+  AssertEquals('an added range: the target''s siblings', 'B,C', Selection);
+  FTree.SelectAll;
+  AssertEquals('SelectAll: the focused node''s siblings', 'A,B,C', Selection);
 end;
 
 { Breaks when turning msSiblingOnly on leaves a selection across levels as it was, or
