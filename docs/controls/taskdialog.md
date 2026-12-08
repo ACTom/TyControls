@@ -115,7 +115,7 @@ LCL 的这几项在这里没有作用：`tfUseHiconMain`、`tfUseHiconFooter`（
 | `OnTimer(Sender, TickCount, var Reset)` | `tfCallbackTimer` 时大约每 200 毫秒一次。`TickCount` 是从对话框显示（或上次 `Reset`）起的毫秒数；在这里设 `ProgressBar.Position` 进度条就会跟着走。设 `Reset := True` 从零重新计 |
 | `OnDialogConstructed` | 窗体和里面的控件建好、还没显示 |
 | `OnDialogCreated` | 窗口已经建好、马上显示（这时 `Handle` 可用） |
-| `OnDialogDestroyed` | 对话框关掉、窗体释放之前 |
+| `OnDialogDestroyed` | 显示过的对话框窗体释放时（`Execute` 关掉对话框后；自己用 `BuildForm` 显示的，释放窗体时）。和 `OnDialogCreated` 成对，没显示过的窗体两个都不触发 |
 
 ```pascal
 // 进度对话框：每 200 毫秒推进一次，做完自己关

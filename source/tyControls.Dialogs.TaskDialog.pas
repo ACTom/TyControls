@@ -189,6 +189,7 @@ type
     FDialog: TTyCustomTaskDialog;
     FBuilding: Boolean;
     FClosingByButton: Boolean;
+    FCreatedReported: Boolean;   { OnDialogCreated fired: OnDialogDestroyed is owed }
     FContentW: Integer;   { the width of the content, from the left edge (AutoSizeToContent) }
     FTextX: Integer;      { where the text column starts }
     FColW: Integer;       { the text column's width }
@@ -831,6 +832,10 @@ var
   it: TCollectionItem;
 begin
   FreeAndNil(FTimer);
+  { The window goes: OnDialogDestroyed, for a dialog that reported OnDialogCreated -- the two
+    come in a pair, whoever showed and frees the form (Execute, or a program with BuildForm). }
+  if FCreatedReported and (FDialog <> nil) and not (csDestroying in FDialog.ComponentState) then
+    FDialog.DoOnDialogDestroyed;
   if FDialog <> nil then
   begin
     { The items forget the controls that showed them; the component forgets the form. }
@@ -1404,7 +1409,11 @@ begin
     paints. }
   Measure;
   Arrange;
-  FDialog.DoOnDialogCreated;
+  if not FCreatedReported then
+  begin
+    FCreatedReported := True;
+    FDialog.DoOnDialogCreated;
+  end;
   if FTimer <> nil then
   begin
     FTickStart := GetTickCount64;
@@ -1584,8 +1593,7 @@ begin
     f.ShowModal;
     Result := True;
   finally
-    DoOnDialogDestroyed;
-    f.Free;   { clears FForm }
+    f.Free;   { OnDialogDestroyed; clears FForm }
   end;
 end;
 

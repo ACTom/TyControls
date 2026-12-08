@@ -26,6 +26,8 @@ type
     procedure LinkClicked(Sender: TObject);
     procedure Timer(Sender: TObject; TickCount: Cardinal; var Reset: Boolean);
     procedure Constructed(Sender: TObject);
+    procedure Created(Sender: TObject);
+    procedure Destroyed(Sender: TObject);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -58,6 +60,7 @@ type
     procedure TestTheComponentForgetsItsForm;
     procedure TestAFormFileHoldsTheItems;
     procedure TestLongCaptionsWidenTheDialog;
+    procedure TestCreatedAndDestroyedComeInAPair;
   end;
 
 implementation
@@ -152,6 +155,16 @@ end;
 procedure TTaskDialogTest.Constructed(Sender: TObject);
 begin
   FLog.Add('constructed ' + BoolToStr(FDlg.Form <> nil, 'form', 'no form'));
+end;
+
+procedure TTaskDialogTest.Created(Sender: TObject);
+begin
+  FLog.Add('created');
+end;
+
+procedure TTaskDialogTest.Destroyed(Sender: TObject);
+begin
+  FLog.Add('destroyed ' + BoolToStr(FDlg.Form <> nil, 'form', 'no form'));
 end;
 
 procedure TTaskDialogTest.TestTheDefaultsAreLcls;
@@ -640,6 +653,28 @@ begin
   FDlg.ExpandButtonCaption := 'Details: ' + Long;
   Build;
   Fits('the details button', FForm.ExpandButton);
+end;
+
+{ OnDialogCreated when the window is about to show (DoShow, which ShowModal runs), and
+  OnDialogDestroyed when the form that reported it goes -- whoever frees it. }
+procedure TTaskDialogTest.TestCreatedAndDestroyedComeInAPair;
+begin
+  FDlg.OnDialogCreated := @Created;
+  FDlg.OnDialogDestroyed := @Destroyed;
+  FDlg.Flags := FDlg.Flags + [tfCallbackTimer];
+  Build;
+  FreeAndNil(FForm);
+  AssertEquals('a form never shown reports neither', 0, FLog.Count);
+  Build;
+  AssertFalse('the timer waits for the window', FForm.Timer.Enabled);
+  TFormAccess(FForm).DoShow;
+  AssertEquals('created', 'created', Trim(FLog.Text));
+  AssertTrue('and the timer runs', FForm.Timer.Enabled);
+  TFormAccess(FForm).DoShow;
+  AssertEquals('once', 1, FLog.Count);
+  FreeAndNil(FForm);
+  AssertEquals('destroyed, the form still there to look at',
+    'created' + LineEnding + 'destroyed form', Trim(FLog.Text));
 end;
 
 initialization
