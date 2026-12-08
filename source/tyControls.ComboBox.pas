@@ -2162,10 +2162,11 @@ end;
 procedure TTyCustomComboBox.EditorUTF8KeyPress(Sender: TObject; var UTF8Key: TUTF8Char);
 begin
   if Assigned(OnUTF8KeyPress) then OnUTF8KeyPress(Self, UTF8Key);
-  { #438: a character on its way into the field (after the application's handler, which may
-    have taken it): the change it makes is the one a completion answers. A control character
-    -- Backspace's #8, Ctrl+V's #22 -- types nothing. }
-  FCompleteArmed := (UTF8Key <> '') and (UTF8Key[1] >= #32);
+  { #438: a character on its way into the field: the change it makes is the one a completion
+    answers. One the field turns down -- taken by a handler, a control character such as
+    Backspace's #8 arriving after its key already deleted -- makes no change, and the key coming
+    up disarms it. }
+  FCompleteArmed := True;
 end;
 
 procedure TTyCustomComboBox.EditorEditingDone(Sender: TObject);
