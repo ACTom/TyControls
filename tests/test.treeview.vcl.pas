@@ -186,6 +186,7 @@ type
     procedure TestSiblingOnlyKeepsARangeToTheTargetsSiblings;
     procedure TestSiblingOnlyCtrlClickLetsTheOthersGo;
     procedure TestTurningSiblingOnlyOnTrimsTheSelection;
+    procedure TestARangeIntoBranchesLeavesHiddenNodesOut;
   end;
 
 implementation
@@ -1697,6 +1698,25 @@ begin
   AssertEquals('the focused node''s level stays', 'B', Selection);
   AssertEquals('and the change is told', 1, FChanges);
   AssertEquals('the count follows', 1, FTree.SelectionCount);
+end;
+
+{ Breaks when a range without msVisibleOnly selects the children of a node hidden with
+  NodeVisible[] (a filtered-out branch is not in the tree for the user). }
+procedure TTreeMultiSelectStyleTest.TestARangeIntoBranchesLeavesHiddenNodesOut;
+var
+  y: TTyTreeNodeItem;
+begin
+  FTree.Items.AddChild(nil, 'X');
+  y := FTree.Items.AddChild(nil, 'Y');
+  FTree.Items.AddChild(y, 'Y1');
+  FTree.Items.AddChild(y, 'Y2');
+  FTree.Items.AddChild(nil, 'Z');
+  FTree.Options := FTree.Options + [toMultiSelect];
+  FTree.MultiSelectStyle := [msControlSelect, msShiftSelect];
+  FTree.NodeVisible[ItemNode('Y')] := False;
+  Click('X', []);
+  Click('Z', [ssShift]);
+  AssertEquals('the hidden branch is not taken in', 'X,Z', Selection);
 end;
 
 initialization
