@@ -532,6 +532,7 @@ procedure TTyNavigationViewTest.TestNotFollowingLeavesTheModeAlone;
 var
   sv: TTySplitView;
   v: TTyNavigationView;
+  p: TPoint;
 begin
   sv := TTySplitView.Create(FForm);
   sv.Controller := FCtl;
@@ -542,6 +543,12 @@ begin
   v.Parent := sv;
   sv.Close;
   AssertTrue(v.Mode = nvmNormal);
+  sv.Open;
+  v.ShowMenuButton := True;
+  p := Mid(v.Layout.MenuButton);
+  TViewAccess(v).ClickAt(p.X, p.Y);
+  AssertTrue('the menu button collapses the view itself', v.Mode = nvmCompact);
+  AssertTrue('and leaves the pane alone', sv.State = svsOpened);
 end;
 
 type

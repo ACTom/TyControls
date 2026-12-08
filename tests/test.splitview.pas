@@ -620,6 +620,9 @@ procedure TTySplitViewTest.TestTheWidthsFollowTheFormToAnotherPPI;
 var
   sv: TTySplitView;
 begin
+  { A form whose font has a size, as a designed one has: LCL then gives the ParentFont pane
+    its new PPI only after the pane's own pass, from the form's font. }
+  FForm.Font.Size := 9;
   sv := NewPane;
   sv.CloseStyle := svcCompact;
   FForm.AutoAdjustLayout(lapAutoAdjustForDPI, 96, 192, FForm.Width, FForm.Width * 2);
@@ -634,15 +637,18 @@ var
   sv: TPaneAccess;
   band96: Integer;
 begin
+  FForm.Font.Size := 9;   // see TestTheWidthsFollowTheFormToAnotherPPI
   sv := TPaneAccess(NewPane);
   sv.CloseStyle := svcCompact;
   sv.DisplayMode := svmOverlay;
   band96 := sv.Band;
   AssertTrue(band96 > 0);
   FForm.AutoAdjustLayout(lapAutoAdjustForDPI, 96, 192, FForm.Width, FForm.Width * 2);
+  AssertEquals('the pane and its shadow band, both at 192 PPI, before anything realigns',
+    400 + 2 * band96, sv.Width);
   AlignForm;
   AssertEquals('the slot at 192 PPI', 100, sv.OverlaySlot.Width);
-  AssertEquals('the pane and its shadow band, both at 192 PPI', 400 + 2 * band96, sv.Width);
+  AssertEquals('and still after', 400 + 2 * band96, sv.Width);
 end;
 
 initialization
