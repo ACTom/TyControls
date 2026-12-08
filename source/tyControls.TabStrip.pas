@@ -215,7 +215,11 @@ type
     handler paints what goes INSIDE, in ARect (TabContentRect: the tab less its padding and its
     slot). Leave DefaultDraw True and the strip then draws its icon and caption there as well,
     over what the handler drew; set it False to draw them yourself. TTabView's
-    OnDrawTabContent, with VCL's custom-draw `var DefaultDraw`. }
+    OnDrawTabContent, with VCL's custom-draw `var DefaultDraw`.
+    ACanvas holds that part of the tab as drawn so far and takes the control canvas's
+    coordinates, so ARect is where it says; drawing outside ARect may not show. It is not the
+    control's canvas: what is drawn there goes back into the strip's layer, under the caption
+    the strip then draws -- which keeps that caption as crisp as its neighbours'. }
   TTyTabStripDrawTabContentEvent = procedure(Sender: TObject; ACanvas: TCanvas;
     AIndex: Integer; ARect: TRect; AState: TTyTabDrawState; var DefaultDraw: Boolean) of object;
 
@@ -408,12 +412,15 @@ type
       are in ACanvas's coordinates. For a paint after the strip's own layer has landed (#429). }
     procedure PaintTabOn(ACanvas: TCanvas; AIndex: Integer; const AHdr, ASlot, AIcon: TRect;
       AState: TTyTabDrawState; AParts: TTyTabPaintParts; APPI: Integer);
-    { One owner-drawn tab, after the strip's layer has landed on ACanvas: OnDrawTab, or
-      OnDrawTabContent and the default content it leaves. ARect is RenderTo's (the canvas
+    { One OnDrawTab tab, after the strip's layer has landed on ACanvas. ARect is RenderTo's (the canvas
       offset), AClipBand the band between the arrows; the tab's rects are control-local. }
     procedure DispatchTabOwnerDraw(ACanvas: TCanvas; const ARect, AClipBand: TRect;
       AIndex: Integer; AWhole: Boolean; const AHdr, ASlot, AIcon: TRect;
       AState: TTyTabDrawState; APPI: Integer);
+    { OnDrawTabContent inside the layer -- see the implementation. }
+    function DrawTabContentInLayer(P: TTyPainter; AIndex: Integer;
+      const AHdr, ASlot: TRect; AState: TTyTabDrawState; const AClipBand: TRect;
+      const AOrigin: TPoint; APPI: Integer): Boolean;
     procedure RebuildLayout(APPI: Integer);
     procedure DoCloseClick(AIndex: Integer);
     { #223: see the implementations. }
@@ -1032,8 +1039,8 @@ type
     property OnGetTabState: TTyTabGetStateEvent read FOnGetTabState write SetOnGetTabState;
     property OnTabPinClick: TTyTabPinClickEvent read FOnTabPinClick write FOnTabPinClick;
     { #429. Owner draw -- see TTyTabStripDrawTabEvent and TTyTabStripDrawTabContentEvent. With
-      both assigned, OnDrawTab has the tab and OnDrawTabContent is not asked. Both run after the
-      strip's own layer has landed on the canvas, tab by tab in index order. }
+      both assigned, OnDrawTab has the tab and OnDrawTabContent is not asked. Each is asked tab
+      by tab in index order, for the visible tabs only. }
     property OnDrawTab: TTyTabStripDrawTabEvent read FOnDrawTab write SetOnDrawTab;
     property OnDrawTabContent: TTyTabStripDrawTabContentEvent read FOnDrawTabContent
       write SetOnDrawTabContent;
@@ -3962,7 +3969,7 @@ var
   Band, Body, ClipBand: TRect;
   BaseFill: TTyFill;
   BaseW: Integer;
-  Rtl, OwnerDraw: Boolean;
+  Rtl: Boolean;
   Ctx: TTyTabPaintCtx;
   State: TTyTabDrawState;
   Pend: array of TPendingTab;
@@ -4033,7 +4040,6 @@ begin
     { Draw each tab header }
     RebuildLayout(APPI);
     InitPaintCtx(Ctx, APPI, True);
-    OwnerDraw := Assigned(FOnDrawTab) or Assigned(FOnDrawTabContent);
 
     { When overflowing, clip the header strip to the stretch of band between the two arrow
       affordances so shifted headers do not paint over the arrows or past the
@@ -4052,23 +4058,31 @@ begin
         the mouse tests (TabSlotRect). }
       TabRectsAt(I, HdrRect, SlotRect, IconRect);
       State := TabDrawState(I);
-      if OwnerDraw then
+      if Assigned(FOnDrawTab) then
       begin
         { #429: the handler's turn comes after EndPaint -- a GDI draw on ACanvas now would be
-          covered by the layer this painter lays down (see painter-bgra-overwrites). }
+          covered by the layer this painter lays down (see painter-bgra-overwrites). The
+          handler paints the whole tab. }
         if NPend = Length(Pend) then SetLength(Pend, NPend + 8);
         Pend[NPend].Index := I;
-        Pend[NPend].Whole := Assigned(FOnDrawTab);
+        Pend[NPend].Whole := True;
         Pend[NPend].Hdr   := HdrRect;
         Pend[NPend].Slot  := SlotRect;
         Pend[NPend].Icon  := IconRect;
         Pend[NPend].State := State;
         Inc(NPend);
+        Continue;
       end;
-      if Assigned(FOnDrawTab) then
-        Continue                                  // the handler paints the whole tab
-      else if Assigned(FOnDrawTabContent) then
-        PaintTab(P, I, HdrRect, SlotRect, IconRect, State, [tppBackground, tppSlot], Ctx)
+      if Assigned(FOnDrawTabContent) then
+      begin
+        { #429: the ground and the slot, then the handler on that ground, then -- with
+          DefaultDraw left True -- the icon and caption by this painter, over an opaque
+          ground as every other tab's caption is drawn (see DrawTabContentInLayer). }
+        PaintTab(P, I, HdrRect, SlotRect, IconRect, State, [tppBackground, tppSlot], Ctx);
+        if DrawTabContentInLayer(P, I, HdrRect, SlotRect, State, ClipBand,
+             Point(ARect.Left, ARect.Top), APPI) then
+          PaintTab(P, I, HdrRect, SlotRect, IconRect, State, [tppContent], Ctx);
+      end
       else
         PaintTab(P, I, HdrRect, SlotRect, IconRect, State,
           [tppBackground, tppContent, tppSlot], Ctx);
@@ -4113,12 +4127,12 @@ begin
 
     P.EndPaint;
 
-    { #429. The owner-draw handlers, now that the layer is on ACanvas: each on the tab's own
-      stretch of the canvas, clipped to it and to the band between the arrows -- the clip the
-      strip's own tabs were drawn under. The rects a handler gets are ACanvas's coordinates,
-      so the rect it hands back to DefaultDrawTab is the one it was given. The bracket is the
-      canvas-aware SaveHandleState/RestoreHandleState, for the reason TTyTreeView's OnDrawNode
-      gives: a raw RestoreDC leaves TCanvas believing objects are selected that are not. }
+    { #429. OnDrawTab, now that the layer is on ACanvas: each on the tab's own stretch of the
+      canvas, clipped to it and to the band between the arrows -- the clip the strip's own
+      tabs were drawn under. The rects a handler gets are ACanvas's coordinates, so the rect
+      it hands back to DefaultDrawTab is the one it was given. The bracket is the canvas-aware
+      SaveHandleState/RestoreHandleState, for the reason TTyTreeView's OnDrawNode gives: a raw
+      RestoreDC leaves TCanvas believing objects are selected that are not. }
     if NPend > 0 then
     begin
       FRenderPPI := APPI;
@@ -4139,8 +4153,7 @@ procedure TTyCustomTabStrip.DispatchTabOwnerDraw(ACanvas: TCanvas; const ARect,
   AClipBand: TRect; AIndex: Integer; AWhole: Boolean; const AHdr, ASlot, AIcon: TRect;
   AState: TTyTabDrawState; APPI: Integer);
 var
-  Hdr, Slot, Icon, Content, Clip: TRect;
-  DefaultDraw: Boolean;
+  Hdr, Clip: TRect;
 
   function OnCanvas(const R: TRect): TRect;
   begin
@@ -4156,46 +4169,82 @@ var
 
 begin
   Hdr  := OnCanvas(AHdr);
-  Slot := OnCanvas(ASlot);
-  Icon := OnCanvas(AIcon);
   Clip := AClipBand;
   Types.OffsetRect(Clip, ARect.Left, ARect.Top);
-  if AWhole then
-  begin
-    if not Assigned(FOnDrawTab) then Exit;
-    ACanvas.SaveHandleState;
-    try
-      ClipTo(Clip);
-      ClipTo(Hdr);
-      FOnDrawTab(Self, ACanvas, AIndex, Hdr, AState);
-    finally
-      ACanvas.RestoreHandleState;
-    end;
-    Exit;
-  end;
-  if not Assigned(FOnDrawTabContent) then Exit;
-  Content := ContentRectOf(AHdr, ASlot, APPI);
-  Types.OffsetRect(Content, ARect.Left, ARect.Top);
-  DefaultDraw := True;
-  ACanvas.SaveHandleState;
-  try
-    ClipTo(Clip);
-    ClipTo(Content);
-    FOnDrawTabContent(Self, ACanvas, AIndex, Content, AState, DefaultDraw);
-  finally
-    ACanvas.RestoreHandleState;
-  end;
-  if not DefaultDraw then Exit;
-  { The strip's own icon and caption, over what the handler drew, in the tab's rect -- the
-    places the layout gave them, which a wrapped or a squeezed caption needs. }
+  if not (AWhole and Assigned(FOnDrawTab)) then Exit;
   ACanvas.SaveHandleState;
   try
     ClipTo(Clip);
     ClipTo(Hdr);
-    PaintTabOn(ACanvas, AIndex, Hdr, Slot, Icon, AState, [tppContent], APPI);
+    FOnDrawTab(Self, ACanvas, AIndex, Hdr, AState);
   finally
     ACanvas.RestoreHandleState;
   end;
+end;
+
+{ #429. OnDrawTabContent, inside the strip's own layer, so that the caption the strip then
+  draws there is drawn as every other tab's is: by this painter, over an opaque ground. Drawn
+  after the layer has landed instead -- the way OnDrawTab is -- the default caption came out of
+  a second, transparent layer, which a system font renders without its subpixel smoothing:
+  next to its neighbours it looked a shade blurred.
+
+  So the handler draws on a canvas of its own -- a bitmap holding the part of the tab it is
+  given, ground and all, as the layer has it -- and what it drew goes back into the layer.
+  The canvas's origin is moved so the handler's coordinates are ACanvas's (ARect is
+  TabContentRect, offset as RenderTo's rect is); only the part of the tab on screen is
+  there to draw on. Answers DefaultDraw: True when the strip is to draw its icon and caption.
+  A tab with no content on screen asks nobody and answers True. }
+function TTyCustomTabStrip.DrawTabContentInLayer(P: TTyPainter; AIndex: Integer;
+  const AHdr, ASlot: TRect; AState: TTyTabDrawState; const AClipBand: TRect;
+  const AOrigin: TPoint; APPI: Integer): Boolean;
+var
+  Content, Seen, Dev: TRect;
+  w, h: Integer;
+  tmp: TBitmap;
+  part, back: TBGRABitmap;
+  DefaultDraw: Boolean;
+begin
+  Result := True;
+  if not Assigned(FOnDrawTabContent) then Exit;
+  Content := ContentRectOf(AHdr, ASlot, APPI);
+  if not IntersectRect(Seen, Content, AClipBand) then Exit;
+  if not IntersectRect(Seen, Seen, Rect(0, 0, P.Bitmap.Width div Max(1, P.DeviceScale),
+    P.Bitmap.Height div Max(1, P.DeviceScale))) then Exit;
+  w := Seen.Right - Seen.Left;
+  h := Seen.Bottom - Seen.Top;
+  Dev := P.Dev(Seen);
+  tmp := TBitmap.Create;
+  try
+    tmp.PixelFormat := pf24bit;   // opaque, as a window is: what the handler draws keeps
+    tmp.SetSize(w, h);
+    part := P.Bitmap.GetPart(Dev) as TBGRABitmap;
+    try
+      part.Draw(tmp.Canvas, Rect(0, 0, w, h), True);
+    finally
+      part.Free;
+    end;
+    { ACanvas's coordinates on the bitmap: what the handler draws at Seen's corner lands at 0,0 }
+    MoveWindowOrgEx(tmp.Canvas.Handle, -(Seen.Left + AOrigin.X), -(Seen.Top + AOrigin.Y));
+    DefaultDraw := True;
+    Types.OffsetRect(Content, AOrigin.X, AOrigin.Y);
+    FOnDrawTabContent(Self, tmp.Canvas, AIndex, Content, AState, DefaultDraw);
+    MoveWindowOrgEx(tmp.Canvas.Handle, Seen.Left + AOrigin.X, Seen.Top + AOrigin.Y);
+    { Read back THROUGH THE CANVAS, as it was written: the layer went in by a draw on the
+      device context, which TBitmap never hears of, and TBGRABitmap.Create(tmp) reads the
+      bitmap's own copy of its pixels -- black, measured, until a TCanvas call marks it changed. }
+    back := TBGRABitmap.Create(w, h);
+    try
+      back.GetImageFromCanvas(tmp.Canvas, 0, 0);
+      if (back.Width <> Dev.Right - Dev.Left) or (back.Height <> Dev.Bottom - Dev.Top) then
+        BGRAReplace(back, back.Resample(Dev.Right - Dev.Left, Dev.Bottom - Dev.Top));
+      P.Bitmap.PutImage(Dev.Left, Dev.Top, back, dmSet);
+    finally
+      back.Free;
+    end;
+  finally
+    tmp.Free;
+  end;
+  Result := DefaultDraw;
 end;
 
 procedure TTyCustomTabStrip.Paint;
