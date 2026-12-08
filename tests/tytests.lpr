@@ -311,6 +311,7 @@ uses
   test.db.image,
   test.db.datetime,
   test.db.navigator,
+  test.db.navrepeat,
   test.db.grid,
   test.db.grid.nav,
   test.db.grid.edit,
