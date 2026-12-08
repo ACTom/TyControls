@@ -10701,6 +10701,9 @@ type
     property ShowAddTabButton;
     property ShowTabsMenuButton;
     property OnInitTab;
+    property MultiSelect;
+    property OnSelectionChange;
+    property BackgroundHitTestTransparent;
   end;
 
   TGenTabSheet = class(TTyCustomTabSheet)

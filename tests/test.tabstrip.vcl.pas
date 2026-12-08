@@ -12,12 +12,20 @@ uses
   Classes, SysUtils, Types, Math, TypInfo, Controls, Forms, Graphics, LCLType, Menus, StdCtrls,
   BGRABitmap, BGRABitmapTypes, ComCtrls,
   fpcunit, testregistry,
-  tyControls.Types, tyControls.Controller, tyControls.Painter,
-  tyControls.TabStrip, tyControls.PageControl, tyControls.TabSheet, tyControls.TabSet;
+  tyControls.Types, tyControls.Controller, tyControls.Painter, tyControls.Panel, tyControls.Menu,
+  tyControls.TabStrip, tyControls.PageControl, tyControls.TabSheet, tyControls.TabSet,
+  tyControls.Form;
 type
-  { TTyTabSet with its paint, mouse and keys reachable. }
+  { TTyTabSet with its paint, mouse and keys reachable, and its tabs menu recorded instead of
+    popped up. }
   TVclTabSet = class(TTyTabSet)
+  protected
+    procedure PopupTabsMenu(AMenu: TPopupMenu; const AScreenPt: TPoint); override;
   public
+    MenuShown: Integer;
+    MenuPt: TPoint;
+    MenuItems: string;           // 'Caption*|Caption|' -- '*' marks the checked one
+    LastMenu: TPopupMenu;
     procedure Render(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure Press(const APt: TPoint; AShift: TShiftState = []; ABtn: TMouseButton = mbLeft);
     procedure Release(const APt: TPoint; AShift: TShiftState = []; ABtn: TMouseButton = mbLeft);
@@ -30,9 +38,46 @@ type
   end;
 
   TVclPager = class(TTyPageControl)
+  protected
+    procedure PopupTabsMenu(AMenu: TPopupMenu; const AScreenPt: TPoint); override;
   public
+    MenuShown: Integer;
+    MenuItems: string;
+    LastMenu: TPopupMenu;
     procedure Render(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     function  Band: Integer;
+    procedure Press(const APt: TPoint; AShift: TShiftState = []);
+    procedure Release(const APt: TPoint; AShift: TShiftState = []);
+  end;
+
+  { A TTyForm whose chrome engine a test can read. }
+  TVclBarForm = class(TTyForm)
+  public
+    function Dragging: Boolean;
+    function Maximized: Boolean;
+  end;
+
+  { Counts what the mouse events of a control were told. }
+  TMouseLog = class
+  public
+    Downs, Moves, Ups, Clicks, DblClicks: Integer;
+    LastX, LastY: Integer;
+    procedure Down(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure Move(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure Up(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure Clicked(Sender: TObject);
+    procedure DblClicked(Sender: TObject);
+  end;
+
+  { OnInitTab / OnSelectionChange recorder. }
+  TTabEventLog = class
+  public
+    Inits: Integer;
+    InitIndex: Integer;
+    NewCaption: string;
+    SelChanges, UserChanges: Integer;
+    procedure InitTab(Sender: TObject; AIndex: Integer);
+    procedure SelChange(Sender: TObject; User: Boolean);
   end;
 
   { Answers OnGetTabState with a width for one caption. }
@@ -120,6 +165,84 @@ type
     procedure TheStatesFollowThePointerTheButtonAndTheStrip;
   end;
 
+  { #431 }
+  TTabButtonsTest = class(TTestCase)
+  private
+    FForm: TForm;
+    FCtl: TTyStyleController;
+    FSet: TVclTabSet;
+    FLog: TTabEventLog;
+    procedure Build(ACount: Integer = 3);
+    function  Shot: TBGRABitmap;
+    function  InkIn(bmp: TBGRABitmap; const R: TRect): Integer;
+    procedure ClickAt(const APt: TPoint);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TheButtonsSitAtTheTrailingEnd;
+    procedure TheButtonsMirrorAndGoDownASideBand;
+    procedure TheTabsFoldOrScrollBeforeTheButtons;
+    procedure TheButtonsAreNotTabs;
+    procedure TheAddButtonAddsATabThroughOnInitTab;
+    procedure AReleaseOffTheAddButtonAddsNothing;
+    procedure NewTabOnAPageControlAddsAPage;
+    procedure TheMenuButtonListsTheVisibleTabsAndPicksOne;
+    procedure TheKeysReachTheButtons;
+    procedure TheButtonsAreDrawnAndLightUnderThePointer;
+    procedure NoBandNoButtons;
+  end;
+
+  { #432 }
+  TTabMultiSelectTest = class(TTestCase)
+  private
+    FForm: TForm;
+    FCtl: TTyStyleController;
+    FSet: TVclTabSet;
+    FLog: TTabEventLog;
+    procedure Build(const ACss: string = '');
+    procedure ClickTab(AIndex: Integer; AShift: TShiftState = []);
+    function  Sel: string;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure CtrlClickAddsAndRemovesAndKeepsTheCurrentTab;
+    procedure APlainClickLeavesTheClickedTabAlone;
+    procedure CtrlClickOnTheCurrentTabKeepsIt;
+    procedure WithoutMultiSelectCtrlClickIsAPlainClick;
+    procedure TheSelectionFollowsItsTabs;
+    procedure TheSelectionFromCode;
+    procedure OnSelectionChangeSaysWhoAndNotForTheCurrentTabAlone;
+    procedure TurningMultiSelectOffClearsTheSelection;
+    procedure ASelectedTabIsDrawnWithTheSelectionLook;
+  end;
+
+  { #433 }
+  TTabTitleBarHandOffTest = class(TTestCase)
+  private
+    FForm: TVclBarForm;
+    FBar: TTyTitleBar;
+    FSet: TVclTabSet;
+    FBarLog, FSetLog: TMouseLog;
+    procedure Build(AInPanel: Boolean = False);
+    function  Empty: TPoint;
+    function  OnBar(const P: TPoint): TPoint;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure AnEmptyPressIsTheTitleBarsAndDragsTheWindow;
+    procedure TheMovesAndTheReleaseFollowThePress;
+    procedure ADoubleClickOnTheEmptyPartMaximizes;
+    procedure APressOnATabStaysWithTheStrip;
+    procedure TheButtonsAndTheBandBelowTheTabs;
+    procedure ThroughAPanelToo;
+    procedure OffATitleBarNothingChanges;
+    procedure TheSwitchTurnsItOff;
+    procedure TheDefaults;
+  end;
+
 implementation
 
 const
@@ -200,6 +323,104 @@ end;
 function TVclPager.Band: Integer;
 begin
   Result := BandThicknessPx;
+end;
+
+function MenuText(AMenu: TPopupMenu): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to AMenu.Items.Count - 1 do
+  begin
+    Result := Result + AMenu.Items[i].Caption;
+    if AMenu.Items[i].Checked then Result := Result + '*';
+    Result := Result + '|';
+  end;
+end;
+
+procedure TVclTabSet.PopupTabsMenu(AMenu: TPopupMenu; const AScreenPt: TPoint);
+begin
+  Inc(MenuShown);
+  MenuPt := AScreenPt;
+  LastMenu := AMenu;
+  MenuItems := MenuText(AMenu);
+end;
+
+procedure TVclPager.PopupTabsMenu(AMenu: TPopupMenu; const AScreenPt: TPoint);
+begin
+  Inc(MenuShown);
+  LastMenu := AMenu;
+  MenuItems := MenuText(AMenu);
+end;
+
+procedure TVclPager.Press(const APt: TPoint; AShift: TShiftState);
+begin
+  MouseDown(mbLeft, AShift, APt.X, APt.Y);
+end;
+
+procedure TVclPager.Release(const APt: TPoint; AShift: TShiftState);
+begin
+  MouseUp(mbLeft, AShift, APt.X, APt.Y);
+end;
+
+function TVclBarForm.Dragging: Boolean;
+begin
+  Result := FEngine.Dragging;
+end;
+
+function TVclBarForm.Maximized: Boolean;
+begin
+  Result := FEngine.Maximized;
+end;
+
+procedure TMouseLog.Down(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  Inc(Downs);
+  LastX := X;
+  LastY := Y;
+end;
+
+procedure TMouseLog.Move(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+begin
+  Inc(Moves);
+  LastX := X;
+  LastY := Y;
+end;
+
+procedure TMouseLog.Up(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  Inc(Ups);
+  LastX := X;
+  LastY := Y;
+end;
+
+procedure TMouseLog.Clicked(Sender: TObject);
+begin
+  Inc(Clicks);
+end;
+
+procedure TMouseLog.DblClicked(Sender: TObject);
+begin
+  Inc(DblClicks);
+end;
+
+procedure TTabEventLog.InitTab(Sender: TObject; AIndex: Integer);
+begin
+  Inc(Inits);
+  InitIndex := AIndex;
+  if NewCaption <> '' then
+  begin
+    if Sender is TTyTabSet then
+      TTyTabSet(Sender).Tabs[AIndex] := NewCaption
+    else if Sender is TTyPageControl then
+      TTyPageControl(Sender).Pages[AIndex].Caption := NewCaption;
+  end;
+end;
+
+procedure TTabEventLog.SelChange(Sender: TObject; User: Boolean);
+begin
+  Inc(SelChanges);
+  if User then Inc(UserChanges);
 end;
 
 { TWidthProbe }
@@ -940,7 +1161,750 @@ begin
   CheckTrue(FSet.TabDrawState(9) = [], 'out of range');
 end;
 
+function Mid(const R: TRect): TPoint;
+begin
+  Result := Point((R.Left + R.Right) div 2, (R.Top + R.Bottom) div 2);
+end;
+
+{ TTabButtonsTest }
+
+procedure TTabButtonsTest.SetUp;
+begin
+  FLog := TTabEventLog.Create;
+end;
+
+procedure TTabButtonsTest.TearDown;
+begin
+  FreeAndNil(FForm);
+  FSet := nil;
+  FCtl := nil;
+  FreeAndNil(FLog);
+end;
+
+procedure TTabButtonsTest.Build(ACount: Integer);
+var
+  i: Integer;
+begin
+  FForm := TForm.CreateNew(nil);
+  FForm.SetBounds(0, 0, 700, 300);
+  FCtl := TTyStyleController.Create(FForm);
+  FCtl.LoadThemeCss(VclCss);
+  FSet := TVclTabSet.Create(FForm);
+  FSet.Parent := FForm;
+  FSet.Controller := FCtl;
+  FSet.Font.PixelsPerInch := 96;
+  FSet.TabHeight := 28;
+  FSet.SetBounds(0, 0, 500, 60);
+  for i := 1 to ACount do FSet.Tabs.Add('Tab ' + IntToStr(i));
+  if ACount > 0 then FSet.TabIndex := 0;
+  FSet.OnInitTab := @FLog.InitTab;
+end;
+
+function TTabButtonsTest.Shot: TBGRABitmap;
+var
+  host: TBitmap;
+begin
+  host := TBitmap.Create;
+  try
+    host.PixelFormat := pf32bit;
+    host.SetSize(FSet.Width, FSet.Height);
+    host.Canvas.Brush.Color := clWhite;
+    host.Canvas.FillRect(0, 0, FSet.Width, FSet.Height);
+    FSet.Render(host.Canvas, Rect(0, 0, FSet.Width, FSet.Height), 96);
+    Result := TBGRABitmap.Create(host);
+  finally
+    host.Free;
+  end;
+end;
+
+function TTabButtonsTest.InkIn(bmp: TBGRABitmap; const R: TRect): Integer;
+var
+  x, y: Integer;
+  p: TBGRAPixel;
+begin
+  Result := 0;
+  for y := Max(0, R.Top) to Min(bmp.Height, R.Bottom) - 1 do
+    for x := Max(0, R.Left) to Min(bmp.Width, R.Right) - 1 do
+    begin
+      p := bmp.GetPixel(x, y);
+      if (Integer(p.red) + p.green + p.blue) < 3 * 140 then Inc(Result);
+    end;
+end;
+
+procedure TTabButtonsTest.ClickAt(const APt: TPoint);
+begin
+  FSet.Press(APt);
+  FSet.Release(APt);
+end;
+
+procedure TTabButtonsTest.TheButtonsSitAtTheTrailingEnd;
+begin
+  Build;
+  CheckTrue(IsRectEmpty(FSet.TabButtonRect(tbkAdd)), 'off: no new-tab button');
+  CheckTrue(IsRectEmpty(FSet.TabButtonRect(tbkMenu)), 'off: no all-tabs button');
+  FSet.ShowAddTabButton := True;
+  CheckTrue(EqualRect(Rect(500 - 28, 0, 500, 28), FSet.TabButtonRect(tbkAdd)),
+    'one button: the band''s last --tab-button-width');
+  FSet.ShowTabsMenuButton := True;
+  CheckTrue(EqualRect(Rect(500 - 28, 0, 500, 28), FSet.TabButtonRect(tbkMenu)),
+    'the all-tabs button at the very end');
+  CheckTrue(EqualRect(Rect(500 - 56, 0, 500 - 28, 28), FSet.TabButtonRect(tbkAdd)),
+    'the new-tab button nearer the tabs');
+  FSet.StyleOverride := '--tab-button-width: 40px';
+  CheckTrue(EqualRect(Rect(500 - 40, 0, 500, 28), FSet.TabButtonRect(tbkMenu)),
+    'the token sizes them');
+  CheckTrue(EqualRect(Rect(500 - 80, 0, 500 - 40, 28), FSet.TabButtonRect(tbkAdd)),
+    'the token sizes them (add)');
+end;
+
+procedure TTabButtonsTest.TheButtonsMirrorAndGoDownASideBand;
+var
+  t: Integer;
+begin
+  Build;
+  FSet.ShowAddTabButton := True;
+  FSet.ShowTabsMenuButton := True;
+  FSet.BiDiMode := bdRightToLeft;
+  CheckTrue(EqualRect(Rect(0, 0, 28, 28), FSet.TabButtonRect(tbkMenu)),
+    'mirrored: the all-tabs button at the left end');
+  CheckTrue(EqualRect(Rect(28, 0, 56, 28), FSet.TabButtonRect(tbkAdd)),
+    'mirrored: the new-tab button nearer the tabs');
+  FSet.BiDiMode := bdLeftToRight;
+  FSet.TabPosition := tpLeft;
+  t := FSet.Band;
+  CheckTrue(EqualRect(Rect(0, 60 - 28, t, 60), FSet.TabButtonRect(tbkMenu)),
+    'a side band: at the bottom, across the band');
+  CheckTrue(EqualRect(Rect(0, 60 - 56, t, 60 - 28), FSet.TabButtonRect(tbkAdd)),
+    'a side band: the new-tab button above it');
+end;
+
+procedure TTabButtonsTest.TheTabsFoldOrScrollBeforeTheButtons;
+var
+  m0, m1, i: Integer;
+begin
+  Build(14);
+  m0 := FSet.TyMaxHeaderScroll;
+  Check(m0 > 0, 'fourteen tabs overflow');
+  FSet.ShowAddTabButton := True;
+  FSet.ShowTabsMenuButton := True;
+  m1 := FSet.TyMaxHeaderScroll;
+  CheckEquals(m0 + 56, m1, 'the run is 56 px shorter: there is 56 px more to scroll');
+  CheckEquals(500 - 56, FSet.TyTabScrollRightRect.Right, 'the forward arrow stops at the buttons');
+  FSet.ScrollTabIntoView(13);
+  Check(FSet.TabRect(13).Right <= 500 - 56 - 16,
+    'the last tab scrolls in to before the forward arrow, not under a button');
+  FSet.MultiLine := True;
+  for i := 0 to FSet.Tabs.Count - 1 do
+    Check(FSet.TabRect(i).Right <= 500 - 56,
+      Format('folded: tab %d stops at the buttons (%d)', [i, FSet.TabRect(i).Right]));
+end;
+
+procedure TTabButtonsTest.TheButtonsAreNotTabs;
+var
+  p: TPoint;
+  i: Integer;
+begin
+  Build;
+  FSet.ShowAddTabButton := True;
+  p := Mid(FSet.TabButtonRect(tbkAdd));
+  CheckEquals(-1, FSet.IndexOfTabAt(p.X, p.Y), 'no tab under a button');
+  CheckTrue(FSet.TabButtonAt(p.X, p.Y) = tbkAdd, 'the new-tab button is');
+  FSet.MoveTo(p);
+  for i := 0 to 2 do
+    CheckFalse(tdsHot in FSet.TabDrawState(i), 'no tab is hot over the button');
+  CheckTrue(FSet.TabButtonAt(5, 14) = tbkNone, 'not on a tab');
+end;
+
+procedure TTabButtonsTest.TheAddButtonAddsATabThroughOnInitTab;
+begin
+  Build;
+  FSet.ShowAddTabButton := True;
+  FLog.NewCaption := 'Fresh';
+  FSet.Press(Mid(FSet.TabButtonRect(tbkAdd)));
+  CheckEquals(3, FSet.Tabs.Count, 'nothing on the press');
+  FSet.Release(Mid(FSet.TabButtonRect(tbkAdd)));
+  CheckEquals(4, FSet.Tabs.Count, 'a tab on the release');
+  CheckEquals(1, FLog.Inits, 'OnInitTab once');
+  CheckEquals(3, FLog.InitIndex, 'for the new tab');
+  CheckEquals('Fresh', FSet.Tabs[3], 'the handler named it');
+  CheckEquals(3, FSet.TabIndex, 'and it is the current tab');
+end;
+
+procedure TTabButtonsTest.AReleaseOffTheAddButtonAddsNothing;
+begin
+  Build;
+  FSet.ShowAddTabButton := True;
+  FSet.Press(Mid(FSet.TabButtonRect(tbkAdd)));
+  FSet.Release(Point(10, 14));
+  CheckEquals(3, FSet.Tabs.Count, 'let go elsewhere: no tab');
+  CheckEquals(0, FLog.Inits, 'and no OnInitTab');
+  CheckEquals(0, FSet.TabIndex, 'and the release did not select either');
+end;
+
+procedure TTabButtonsTest.NewTabOnAPageControlAddsAPage;
+var
+  pager: TVclPager;
+begin
+  Build;
+  pager := TVclPager.Create(FForm);
+  pager.Parent := FForm;
+  pager.Controller := FCtl;
+  pager.SetBounds(0, 80, 500, 150);
+  pager.AddPage('One');
+  pager.AddPage('Two');
+  pager.OnInitTab := @FLog.InitTab;
+  FLog.NewCaption := 'Third';
+  CheckEquals(2, pager.NewTab, 'the new page''s index');
+  CheckEquals(3, pager.PageCount, 'a page more');
+  CheckEquals(2, pager.ActivePageIndex, 'it is shown');
+  CheckEquals('Third', pager.Pages[2].Caption, 'OnInitTab named it');
+  CheckEquals(1, FLog.Inits, 'once');
+  FLog.NewCaption := '';
+  CheckEquals(3, FSet.NewTab, 'the tab set: NewTab with no button shown');
+  CheckEquals('', FSet.Tabs[3], 'an empty caption the handler left alone');
+end;
+
+procedure TTabButtonsTest.TheMenuButtonListsTheVisibleTabsAndPicksOne;
+var
+  pager: TVclPager;
+begin
+  Build;
+  pager := TVclPager.Create(FForm);
+  pager.Parent := FForm;
+  pager.Controller := FCtl;
+  pager.Font.PixelsPerInch := 96;
+  pager.TabHeight := 28;
+  pager.SetBounds(0, 80, 500, 150);
+  pager.AddPage('One');
+  pager.AddPage('Two').TabVisible := False;
+  pager.AddPage('Three');
+  pager.ActivePageIndex := 2;
+  pager.ShowTabsMenuButton := True;
+  pager.Press(Mid(pager.TabButtonRect(tbkMenu)));
+  CheckEquals(1, pager.MenuShown, 'the press opens the menu');
+  CheckEquals('One|Three*|', pager.MenuItems, 'the visible tabs, the current one checked');
+  pager.LastMenu.Items[0].Click;
+  CheckEquals(0, pager.ActivePageIndex, 'picking one shows it');
+  CheckTrue(pager.TabsMenu is TTyPopupMenu, 'the library''s themed popup menu');
+end;
+
+procedure TTabButtonsTest.TheKeysReachTheButtons;
+begin
+  Build(0);
+  FSet.ShowAddTabButton := True;
+  FSet.Key(VK_T, [ssCtrl]);
+  CheckEquals(1, FSet.Tabs.Count, 'Ctrl+T adds a tab, even to an empty strip');
+  CheckEquals(0, FSet.TabIndex, 'and makes it current');
+  FSet.ShowAddTabButton := False;
+  FSet.Key(VK_T, [ssCtrl]);
+  CheckEquals(1, FSet.Tabs.Count, 'no button, no key');
+  FSet.Tabs.Add('Two');
+  FSet.ShowTabsMenuButton := True;
+  FSet.Key(VK_DOWN, [ssAlt]);
+  CheckEquals(1, FSet.MenuShown, 'Alt+Down opens the tabs menu');
+  FSet.Key(VK_F4, []);
+  CheckEquals(2, FSet.MenuShown, 'F4 too');
+  FSet.Key(VK_DOWN, []);
+  CheckEquals(2, FSet.MenuShown, 'Down alone does not');
+  FSet.ShowTabsMenuButton := False;
+  FSet.Key(VK_F4, []);
+  CheckEquals(2, FSet.MenuShown, 'no button, no key');
+end;
+
+procedure TTabButtonsTest.TheButtonsAreDrawnAndLightUnderThePointer;
+var
+  rest, hot: TBGRABitmap;
+  ra, rm: TRect;
+  x, y, diff: Integer;
+  pa, pb: TBGRAPixel;
+begin
+  Build;
+  FSet.ShowAddTabButton := True;
+  FSet.ShowTabsMenuButton := True;
+  ra := FSet.TabButtonRect(tbkAdd);
+  rm := FSet.TabButtonRect(tbkMenu);
+  rest := Shot;
+  try
+    Check(InkIn(rest, ra) > 0, 'the plus is drawn');
+    Check(InkIn(rest, rm) > 0, 'the chevron is drawn');
+    FSet.MoveTo(Mid(ra));
+    hot := Shot;
+    try
+      diff := 0;
+      for y := ra.Top to ra.Bottom - 1 do
+        for x := ra.Left to ra.Right - 1 do
+        begin
+          pa := rest.GetPixel(x, y);
+          pb := hot.GetPixel(x, y);
+          if Abs(Integer(pa.red) - pb.red) + Abs(Integer(pa.green) - pb.green) > 12 then
+            Inc(diff);
+        end;
+      Check(diff > 100, 'under the pointer its chip lights up (' + IntToStr(diff) + ' px)');
+    finally
+      hot.Free;
+    end;
+  finally
+    rest.Free;
+  end;
+  FSet.ShowAddTabButton := False;
+  FSet.ShowTabsMenuButton := False;
+  rest := Shot;
+  try
+    CheckEquals(0, InkIn(rest, ra), 'off: nothing there');
+    CheckEquals(0, InkIn(rest, rm), 'off: nothing there (menu)');
+  finally
+    rest.Free;
+  end;
+end;
+
+procedure TTabButtonsTest.NoBandNoButtons;
+begin
+  Build;
+  FSet.ShowAddTabButton := True;
+  FSet.ShowTabsMenuButton := True;
+  FSet.TabHeight := 0;
+  CheckTrue(IsRectEmpty(FSet.TabButtonRect(tbkAdd)), 'TabHeight = 0: no band, no button');
+  CheckTrue(FSet.TabButtonAt(490, 5) = tbkNone, 'and nothing to hit');
+end;
+
+{ TTabMultiSelectTest }
+
+procedure TTabMultiSelectTest.SetUp;
+begin
+  FLog := TTabEventLog.Create;
+end;
+
+procedure TTabMultiSelectTest.TearDown;
+begin
+  FreeAndNil(FForm);
+  FSet := nil;
+  FCtl := nil;
+  FreeAndNil(FLog);
+end;
+
+procedure TTabMultiSelectTest.Build(const ACss: string);
+begin
+  FForm := TForm.CreateNew(nil);
+  FForm.SetBounds(0, 0, 700, 300);
+  FCtl := TTyStyleController.Create(FForm);
+  FCtl.LoadThemeCss(VclCss + ACss);
+  FSet := TVclTabSet.Create(FForm);
+  FSet.Parent := FForm;
+  FSet.Controller := FCtl;
+  FSet.Font.PixelsPerInch := 96;
+  FSet.TabHeight := 28;
+  FSet.SetBounds(0, 0, 600, 40);
+  FSet.Tabs.Add('A');
+  FSet.Tabs.Add('B');
+  FSet.Tabs.Add('C');
+  FSet.Tabs.Add('D');
+  FSet.Tabs.Add('E');
+  FSet.TabIndex := 0;
+  FSet.MultiSelect := True;
+  FSet.OnSelectionChange := @FLog.SelChange;
+end;
+
+procedure TTabMultiSelectTest.ClickTab(AIndex: Integer; AShift: TShiftState);
+var
+  p: TPoint;
+begin
+  p := Point(FSet.TabRect(AIndex).Left + 4, 14);
+  FSet.Press(p, AShift);
+  FSet.Release(p, AShift);
+end;
+
+function TTabMultiSelectTest.Sel: string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to FSet.Tabs.Count - 1 do
+    if FSet.Selected[i] then Result := Result + '1' else Result := Result + '0';
+end;
+
+procedure TTabMultiSelectTest.CtrlClickAddsAndRemovesAndKeepsTheCurrentTab;
+begin
+  Build;
+  CheckEquals('10000', Sel, 'the current tab is selected');
+  ClickTab(2, [ssCtrl]);
+  CheckEquals('10100', Sel, 'Ctrl+click adds');
+  CheckEquals(0, FSet.TabIndex, 'and leaves the current tab');
+  ClickTab(3, [ssCtrl]);
+  CheckEquals('10110', Sel, 'another');
+  CheckEquals(3, FSet.SelCount, 'three selected');
+  ClickTab(2, [ssCtrl]);
+  CheckEquals('10010', Sel, 'Ctrl+click again takes it out');
+  CheckTrue(FSet.TabDrawState(3) = [tdsSelected], 'a selected tab''s state');
+end;
+
+procedure TTabMultiSelectTest.APlainClickLeavesTheClickedTabAlone;
+begin
+  Build;
+  ClickTab(2, [ssCtrl]);
+  ClickTab(3, [ssCtrl]);
+  ClickTab(4);
+  CheckEquals('00001', Sel, 'a plain click: that tab alone');
+  CheckEquals(4, FSet.TabIndex, 'and current');
+end;
+
+procedure TTabMultiSelectTest.CtrlClickOnTheCurrentTabKeepsIt;
+begin
+  Build;
+  ClickTab(0, [ssCtrl]);
+  CheckEquals('10000', Sel, 'the current tab stays selected');
+  FSet.Selected[0] := False;
+  CheckEquals('10000', Sel, 'from code too');
+end;
+
+procedure TTabMultiSelectTest.WithoutMultiSelectCtrlClickIsAPlainClick;
+begin
+  Build;
+  FSet.MultiSelect := False;
+  ClickTab(2, [ssCtrl]);
+  CheckEquals(2, FSet.TabIndex, 'Ctrl+click selects the tab');
+  CheckEquals('00100', Sel, 'one tab at a time');
+end;
+
+procedure TTabMultiSelectTest.TheSelectionFollowsItsTabs;
+begin
+  Build;
+  ClickTab(2, [ssCtrl]);
+  ClickTab(3, [ssCtrl]);
+  CheckEquals('10110', Sel, 'setup');
+  FSet.Tabs.Insert(0, 'Z');
+  CheckEquals('010110', Sel, 'an insert before them: they move with their tabs');
+  FSet.Tabs.Delete(0);
+  CheckEquals('10110', Sel, 'and back');
+  FSet.Tabs[2] := 'C2';
+  CheckEquals('10110', Sel, 'a renamed tab stays selected');
+  FSet.RemoveTabForTest(2);
+  CheckEquals('1010', Sel, 'a closed tab leaves the selection');
+  FSet.Tabs.Move(2, 0);
+  CheckEquals('1100', Sel, 'a moved tab takes its selection along (D first now)');
+  CheckEquals('D', FSet.Tabs[0], 'setup: D moved');
+end;
+
+procedure TTabMultiSelectTest.TheSelectionFromCode;
+begin
+  Build;
+  FSet.Selected[3] := True;
+  CheckEquals('10010', Sel, 'Selected[] adds');
+  FSet.SelectAll;
+  CheckEquals('11111', Sel, 'SelectAll');
+  CheckEquals(5, FSet.SelCount, 'all five');
+  FSet.ClearSelection;
+  CheckEquals('10000', Sel, 'ClearSelection: the current tab alone');
+  FSet.MultiSelect := False;
+  FSet.Selected[2] := True;
+  CheckEquals(2, FSet.TabIndex, 'without MultiSelect, selecting is making current');
+  FSet.SelectAll;
+  CheckEquals('00100', Sel, 'and SelectAll does nothing');
+end;
+
+procedure TTabMultiSelectTest.OnSelectionChangeSaysWhoAndNotForTheCurrentTabAlone;
+begin
+  Build;
+  ClickTab(2, [ssCtrl]);
+  CheckEquals(1, FLog.SelChanges, 'a Ctrl+click');
+  CheckEquals(1, FLog.UserChanges, 'by the user');
+  FSet.Selected[3] := True;
+  CheckEquals(2, FLog.SelChanges, 'from code');
+  CheckEquals(1, FLog.UserChanges, 'not by the user');
+  FSet.Selected[3] := True;
+  CheckEquals(2, FLog.SelChanges, 'no change, no event');
+  FSet.TabIndex := 4;
+  CheckEquals(2, FLog.SelChanges, 'the current tab moving is OnChange''s, not this');
+  ClickTab(1);
+  CheckEquals(3, FLog.SelChanges, 'a plain click that drops the others');
+  CheckEquals(2, FLog.UserChanges, 'by the user');
+  ClickTab(1);
+  CheckEquals(3, FLog.SelChanges, 'a plain click with nothing to drop');
+end;
+
+procedure TTabMultiSelectTest.TurningMultiSelectOffClearsTheSelection;
+begin
+  Build;
+  ClickTab(2, [ssCtrl]);
+  FLog.SelChanges := 0;
+  FSet.MultiSelect := False;
+  CheckEquals('10000', Sel, 'off: the current tab alone');
+  CheckEquals(1, FLog.SelChanges, 'and said so');
+  FSet.MultiSelect := True;
+  CheckEquals('10000', Sel, 'on again: nothing comes back');
+end;
+
+procedure TTabMultiSelectTest.ASelectedTabIsDrawnWithTheSelectionLook;
+var
+  host: TBitmap;
+  bmp: TBGRABitmap;
+  r: TRect;
+  green: Integer;
+
+  function GreenIn(const ARect: TRect): Integer;
+  var
+    x, y: Integer;
+    p: TBGRAPixel;
+  begin
+    Result := 0;
+    for y := ARect.Top to ARect.Bottom - 1 do
+      for x := ARect.Left to ARect.Right - 1 do
+      begin
+        p := bmp.GetPixel(x, y);
+        if (p.green > 200) and (p.red < 60) and (p.blue < 60) then Inc(Result);
+      end;
+  end;
+
+begin
+  Build('TyTabSelection { background: #00FF00; }');
+  ClickTab(2, [ssCtrl]);
+  host := TBitmap.Create;
+  try
+    host.PixelFormat := pf32bit;
+    host.SetSize(FSet.Width, FSet.Height);
+    FSet.Render(host.Canvas, Rect(0, 0, FSet.Width, FSet.Height), 96);
+    bmp := TBGRABitmap.Create(host);
+    try
+      r := FSet.TabRect(2);
+      green := GreenIn(r);
+      Check(green > RW(r) * RH(r) div 2, 'the selected tab wears TyTabSelection');
+      CheckEquals(0, GreenIn(FSet.TabRect(1)), 'a tab outside the selection does not');
+      CheckEquals(0, GreenIn(FSet.TabRect(0)), 'nor does the current tab');
+    finally
+      bmp.Free;
+    end;
+  finally
+    host.Free;
+  end;
+end;
+
+{ TTabTitleBarHandOffTest }
+
+procedure TTabTitleBarHandOffTest.SetUp;
+begin
+  FBarLog := TMouseLog.Create;
+  FSetLog := TMouseLog.Create;
+end;
+
+procedure TTabTitleBarHandOffTest.TearDown;
+begin
+  FreeAndNil(FForm);
+  FBar := nil;
+  FSet := nil;
+  FreeAndNil(FBarLog);
+  FreeAndNil(FSetLog);
+end;
+
+procedure TTabTitleBarHandOffTest.Build(AInPanel: Boolean);
+var
+  panel: TTyPanel;
+begin
+  FForm := TVclBarForm.CreateNew(nil);
+  FForm.SetBounds(0, 0, 800, 400);
+  FBar := TTyTitleBar.Create(FForm);   // owned by the form: it becomes its title bar
+  FBar.Parent := FForm;
+  FBar.SetBounds(0, 0, 800, 36);
+  FSet := TVclTabSet.Create(FForm);
+  if AInPanel then
+  begin
+    panel := TTyPanel.Create(FForm);
+    panel.Parent := FBar;
+    panel.SetBounds(50, 0, 500, 36);
+    FSet.Parent := panel;
+    FSet.SetBounds(20, 3, 400, 30);
+  end
+  else
+  begin
+    FSet.Parent := FBar;
+    FSet.SetBounds(100, 3, 400, 30);
+  end;
+  FSet.Font.PixelsPerInch := 96;
+  FSet.TabHeight := 28;
+  FSet.Tabs.Add('One');
+  FSet.Tabs.Add('Two');
+  FSet.TabIndex := 0;
+  FBar.OnMouseDown := @FBarLog.Down;
+  FBar.OnMouseMove := @FBarLog.Move;
+  FBar.OnMouseUp := @FBarLog.Up;
+  FBar.OnDblClick := @FBarLog.DblClicked;
+  FSet.OnMouseDown := @FSetLog.Down;
+  FSet.OnMouseMove := @FSetLog.Move;
+  FSet.OnMouseUp := @FSetLog.Up;
+  FSet.OnClick := @FSetLog.Clicked;
+  FSet.OnDblClick := @FSetLog.DblClicked;
+end;
+
+function TTabTitleBarHandOffTest.Empty: TPoint;
+begin
+  Result := Point(FSet.TabRect(1).Right + 30, 14);
+end;
+
+function TTabTitleBarHandOffTest.OnBar(const P: TPoint): TPoint;
+var
+  c: TControl;
+begin
+  Result := P;
+  c := FSet;
+  while (c <> nil) and (c <> FBar) do
+  begin
+    Inc(Result.X, c.Left);
+    Inc(Result.Y, c.Top);
+    c := c.Parent;
+  end;
+end;
+
+procedure TTabTitleBarHandOffTest.AnEmptyPressIsTheTitleBarsAndDragsTheWindow;
+var
+  p: TPoint;
+begin
+  Build;
+  p := Empty;
+  CheckFalse(FForm.Dragging, 'setup: no drag');
+  FSet.Press(p);
+  CheckEquals(1, FBarLog.Downs, 'the title bar heard the press');
+  CheckEquals(OnBar(p).X, FBarLog.LastX, 'at the point it was, in the bar''s coordinates');
+  CheckEquals(OnBar(p).Y, FBarLog.LastY, 'at the point it was, in the bar''s coordinates (y)');
+  CheckEquals(0, FSetLog.Downs, 'the strip did not');
+  CheckTrue(FForm.Dragging, 'the window drags from the empty part');
+  FSet.ClickEvent;
+  CheckEquals(0, FSetLog.Clicks, 'and no OnClick of the strip''s');
+  FSet.Release(p);
+  CheckEquals(1, FBarLog.Ups, 'the release is the bar''s');
+  CheckEquals(0, FSetLog.Ups, 'not the strip''s');
+  CheckFalse(FForm.Dragging, 'released: no more drag');
+  CheckEquals(0, FSet.TabIndex, 'and no tab changed');
+end;
+
+procedure TTabTitleBarHandOffTest.TheMovesAndTheReleaseFollowThePress;
+var
+  p: TPoint;
+begin
+  Build;
+  p := Empty;
+  FSet.Press(p);
+  FSet.MoveTo(Point(p.X + 10, p.Y), [ssLeft]);
+  CheckEquals(1, FBarLog.Moves, 'a move with the button held is the bar''s');
+  CheckEquals(OnBar(p).X + 10, FBarLog.LastX, 'where it moved to');
+  CheckEquals(0, FSetLog.Moves, 'not the strip''s');
+  FSet.Release(p);
+  FSet.MoveTo(p);
+  CheckEquals(1, FBarLog.Moves, 'after the release the moves are the strip''s again');
+  CheckEquals(1, FSetLog.Moves, 'the strip''s');
+  { a release the system move loop swallowed: the next move without the button ends it }
+  FSet.Press(p);
+  FSet.MoveTo(Point(p.X + 3, p.Y));
+  CheckEquals(1, FBarLog.Moves, 'no button held: the bar''s gesture is over');
+  CheckEquals(2, FSetLog.Moves, 'and the strip hears its moves');
+end;
+
+procedure TTabTitleBarHandOffTest.ADoubleClickOnTheEmptyPartMaximizes;
+var
+  p: TPoint;
+begin
+  Build;
+  p := Empty;
+  CheckFalse(FForm.Maximized, 'setup: not maximized');
+  FSet.Press(p);
+  FSet.Release(p);
+  FSet.Press(p, [ssDouble]);
+  FSet.DoubleClick;
+  FSet.Release(p);
+  CheckTrue(FForm.Maximized, 'a double click on the empty part maximizes the window');
+  CheckEquals(1, FBarLog.DblClicks, 'the bar''s OnDblClick');
+  CheckEquals(0, FSetLog.DblClicks, 'not the strip''s');
+end;
+
+procedure TTabTitleBarHandOffTest.APressOnATabStaysWithTheStrip;
+var
+  p: TPoint;
+begin
+  Build;
+  p := Point(FSet.TabRect(1).Left + 4, 14);
+  FSet.Press(p);
+  CheckEquals(1, FSet.TabIndex, 'the tab is selected');
+  CheckEquals(1, FSetLog.Downs, 'the strip heard it');
+  CheckEquals(0, FBarLog.Downs, 'the bar did not');
+  CheckFalse(FForm.Dragging, 'no window drag');
+  FSet.Release(p);
+  CheckEquals(0, FBarLog.Ups, 'nor the release');
+end;
+
+procedure TTabTitleBarHandOffTest.TheButtonsAndTheBandBelowTheTabs;
+var
+  p: TPoint;
+begin
+  Build;
+  FSet.ShowAddTabButton := True;
+  p := Mid(FSet.TabButtonRect(tbkAdd));
+  FSet.Press(p);
+  FSet.Release(p);
+  CheckEquals(0, FBarLog.Downs, 'a strip-end button is the strip''s');
+  CheckEquals(3, FSet.Tabs.Count, 'and it works');
+  { below the band: the strip has nothing there }
+  FSet.Height := 34;
+  p := Point(10, 31);
+  FSet.Press(p);
+  CheckEquals(1, FBarLog.Downs, 'under the band is the strip''s empty part too');
+  FSet.Release(p);
+end;
+
+procedure TTabTitleBarHandOffTest.ThroughAPanelToo;
+var
+  p: TPoint;
+begin
+  Build(True);
+  p := Empty;
+  FSet.Press(p);
+  CheckEquals(1, FBarLog.Downs, 'a strip in a panel in the bar');
+  CheckEquals(50 + 20 + p.X, FBarLog.LastX, 'the point through both');
+  CheckEquals(3 + p.Y, FBarLog.LastY, 'the point through both (y)');
+  FSet.Release(p);
+end;
+
+procedure TTabTitleBarHandOffTest.OffATitleBarNothingChanges;
+var
+  p: TPoint;
+begin
+  Build;
+  FSet.Parent := FForm;
+  p := Empty;
+  FSet.Press(p);
+  CheckEquals(1, FSetLog.Downs, 'off a title bar the strip has the press');
+  CheckEquals(0, FBarLog.Downs, 'the bar has nothing to do with it');
+  CheckFalse(FForm.Dragging, 'no drag');
+  FSet.Release(p);
+end;
+
+procedure TTabTitleBarHandOffTest.TheSwitchTurnsItOff;
+var
+  p: TPoint;
+begin
+  Build;
+  FSet.BackgroundHitTestTransparent := False;
+  p := Empty;
+  FSet.Press(p);
+  CheckEquals(1, FSetLog.Downs, 'off: the strip has the press');
+  CheckEquals(0, FBarLog.Downs, 'off: the bar does not');
+  FSet.Release(p);
+end;
+
+procedure TTabTitleBarHandOffTest.TheDefaults;
+var
+  pager: TTyPageControl;
+  info: PPropInfo;
+begin
+  Build;
+  CheckTrue(FSet.BackgroundHitTestTransparent, 'a tab set hands its empty part on');
+  info := GetPropInfo(FSet, 'BackgroundHitTestTransparent');
+  Check(info <> nil, 'published on TTyTabSet');
+  CheckEquals(Ord(True), info^.Default, 'with True as its default');
+  pager := TTyPageControl.Create(FForm);
+  Check(GetPropInfo(pager, 'BackgroundHitTestTransparent') = nil, 'not on a page control');
+end;
+
 initialization
   RegisterTest(TTabWidthTest);
   RegisterTest(TTabOwnerDrawTest);
+  RegisterTest(TTabButtonsTest);
+  RegisterTest(TTabMultiSelectTest);
+  RegisterTest(TTabTitleBarHandOffTest);
 end.

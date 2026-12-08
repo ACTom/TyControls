@@ -290,7 +290,19 @@ type
     FHoverButton, FPressedButton: TTyTabButtonKind;
     FTabsMenu: TPopupMenu;
     FOnInitTab: TTyTabInitEvent;
-
+    { #433. Whether a press on the strip's empty part goes to the title bar the strip sits in,
+      and whether the left button is down in such a press (its moves, release and double click
+      go there too). }
+    FBackgroundHitTestTransparent: Boolean;
+    FBarGesture: Boolean;
+    { The title bar this strip sits in (any depth), when a press on its empty part is handed
+      there: BackgroundHitTestTransparent on, not at design time. nil otherwise. }
+    function TitleBarHost: TControl;
+    { Is a point on the strip's empty part -- off every tab, arrow and strip-end button? }
+    function IsBackgroundAt(X, Y: Integer): Boolean;
+    { A point of this strip in AAncestor's client coordinates. }
+    function PointIn(AAncestor: TControl; X, Y: Integer): TPoint;
+  private
     { Which edge the band sits on. The layout is built in the SAME content space for all
       four (see ToScreenRect); this only chooses how that 1-D run is embedded in the
       control's box. }
@@ -504,6 +516,10 @@ type
       selection of its own and answers False; TTyTabSet answers its MultiSelect selection. The
       paint lays TyTabSelection over such a tab, and owner draw sees tdsSelected. }
     function GetTabSelectedAt(AIndex: Integer): Boolean; virtual;
+    { #432. A left press landed on tab AIndex (not on its slot), with AShift held. Set AHandled
+      to keep the strip from making it the current tab and arming a drag -- what a Ctrl+click
+      that adds a tab to a selection does. The base does nothing. }
+    procedure TabClicked(AIndex: Integer; AShift: TShiftState; var AHandled: Boolean); virtual;
     { #431. Add one tab of the subclass's own kind at the end and return its index, or -1 when
       this strip has no tabs it can add (the base: it owns no tab data). TTyTabSet adds an empty
       caption; TTyPageControl a page. NewTab runs OnInitTab and selects it afterwards. }
@@ -633,6 +649,9 @@ type
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState;
                       X, Y: Integer); override;
     procedure MouseLeave; override;
+    { #433: a click and a double click whose press went to the title bar are the bar's. }
+    procedure Click; override;
+    procedure DblClick; override;
     function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
                          MousePos: TPoint): Boolean; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -1049,6 +1068,19 @@ type
       HeaderMultiLine: TTyRibbon's chrome is one row tall, and a wrapped caption would grow its
       band under that chrome. The ribbon never raises it. }
     property TabWordWrap: Boolean read FTabWordWrap write SetTabWordWrap default False;
+    { #433. Delphi 13.2 TTabView's BackgroundHitTestTransparent: when the strip sits in a
+      TTyTitleBar, a press on its empty part -- no tab, no overflow arrow, no strip-end
+      button -- is the title bar's: the window drags from there, a double click maximizes it
+      (or does the form's CaptionAction), and the bar's OnMouseDown / OnDblClick hear it. The
+      strip does not: no OnMouseDown, OnClick or OnDblClick of its own, and it takes no focus.
+      Off the title bar, and at design time, it changes nothing.
+
+      Off on the engine, which TTyPageControl and TTyRibbon keep; TTyTabSet raises it and
+      turns it on (see there). Every widgetset: the press is handed on in code rather than by
+      the Win32 hit-test answer TTabView gives (HTTRANSPARENT), which GTK, Qt and Cocoa do not
+      have. }
+    property BackgroundHitTestTransparent: Boolean read FBackgroundHitTestTransparent
+      write FBackgroundHitTestTransparent default False;
   end;
 
 function TyTabCloseShowOf(const AText: string): TTyTabCloseShow;
@@ -1064,6 +1096,8 @@ uses
 
 type
   TTyDialogCharAccess = class(TControl);   // DialogChar is protected
+  { #433: a title bar's mouse methods are protected; the strip hands a press to them. }
+  TTyHandOffAccess = class(TControl);
 
 { #223. The word of --tab-close-show. Anything else, and nothing, is 'always'. }
 function TyTabCloseShowOf(const AText: string): TTyTabCloseShow;
@@ -1681,6 +1715,79 @@ end;
 function TTyCustomTabStrip.BandNeedsLayout: Boolean;
 begin
   Result := BandIsVertical or HeaderMultiLine or FTabWordWrap;
+end;
+
+{ --- The empty part of a strip in a title bar (#433) ------------------------------------- }
+
+function TTyCustomTabStrip.TitleBarHost: TControl;
+var
+  p: TWinControl;
+  barTag: ITyTitleBarTag;
+begin
+  Result := nil;
+  if not FBackgroundHitTestTransparent or (csDesigning in ComponentState) then Exit;
+  p := Parent;
+  while p <> nil do
+  begin
+    if Supports(p, ITyTitleBarTag, barTag) then Exit(p);
+    p := p.Parent;
+  end;
+end;
+
+function TTyCustomTabStrip.IsBackgroundAt(X, Y: Integer): Boolean;
+begin
+  Result := True;
+  if not HitBandMinor(X, Y) then Exit;   // off the band: nothing of the strip's is there
+  RebuildLayout(Font.PixelsPerInch);
+  if FShowScrollAffordance and
+     (HitRect(FScrollLeftRect, X, Y) or HitRect(FScrollRightRect, X, Y)) then Exit(False);
+  if TabButtonAt(X, Y) <> tbkNone then Exit(False);
+  if IndexOfTabAt(X, Y) >= 0 then Exit(False);
+end;
+
+function TTyCustomTabStrip.PointIn(AAncestor: TControl; X, Y: Integer): TPoint;
+var
+  c: TControl;
+begin
+  Result := Point(X, Y);
+  if (AAncestor is TWinControl) and TWinControl(AAncestor).HandleAllocated
+     and HandleAllocated then
+    Exit(AAncestor.ScreenToClient(ClientToScreen(Result)));
+  { no windows yet: walk up, the way the align engine placed each control in its parent }
+  c := Self;
+  while (c <> nil) and (c <> AAncestor) do
+  begin
+    Inc(Result.X, c.Left);
+    Inc(Result.Y, c.Top);
+    c := c.Parent;
+  end;
+end;
+
+procedure TTyCustomTabStrip.Click;
+begin
+  if FBarGesture then Exit;   // the click was the title bar's
+  inherited Click;
+end;
+
+procedure TTyCustomTabStrip.DblClick;
+var
+  bar: TControl;
+begin
+  if FBarGesture then
+  begin
+    bar := TitleBarHost;
+    if bar <> nil then
+    begin
+      {$IFDEF LCLWin32}
+      { The capture is the strip's, not the bar's: release it here, as the bar releases its own
+        before a native maximize. }
+      if GetCaptureControl = Self then SetCaptureControl(nil);
+      {$ENDIF}
+      TTyHandOffAccess(bar).DblClick;
+    end;
+    Exit;
+  end;
+  inherited DblClick;
 end;
 
 { --- The strip-end buttons (#431) ------------------------------------------------------ }
@@ -3093,6 +3200,12 @@ begin
   Result := False;
 end;
 
+procedure TTyCustomTabStrip.TabClicked(AIndex: Integer; AShift: TShiftState;
+  var AHandled: Boolean);
+begin
+  { The base selects the tab: nothing to add. }
+end;
+
 procedure TTyCustomTabStrip.SetOnGetTabState(const AValue: TTyTabGetStateEvent);
 begin
   FOnGetTabState := AValue;
@@ -4163,9 +4276,26 @@ procedure TTyCustomTabStrip.MouseDown(Button: TMouseButton; Shift: TShiftState;
 var
   PPI, Step, I: Integer;
   HdrRect, CloseRect: TRect;
-  OnSlot: Boolean;
+  OnSlot, Handled: Boolean;
+  bar: TControl;
+  bp: TPoint;
 begin
   if not IsEnabled then Exit;
+  { #433: a left press on the empty part of a strip in a title bar is the bar's -- the strip
+    neither hears it (no OnMouseDown) nor takes the focus. Its moves, its release and a double
+    click follow it there (FBarGesture). }
+  FBarGesture := False;
+  if Button = mbLeft then
+  begin
+    bar := TitleBarHost;
+    if (bar <> nil) and IsBackgroundAt(X, Y) then
+    begin
+      FBarGesture := True;
+      bp := PointIn(bar, X, Y);
+      TTyHandOffAccess(bar).MouseDown(Button, Shift, bp.X, bp.Y);
+      Exit;
+    end;
+  end;
   inherited MouseDown(Button, Shift, X, Y);
   { A middle press only remembers its tab; the release closes (see MouseUp). Not at design
     time, for the reason a click on the close glyph does not close there. }
@@ -4247,6 +4377,10 @@ begin
             DoCloseClick(I)
           else
           begin
+            { #432: the subclass may take the click (a Ctrl+click into a selection). }
+            Handled := False;
+            TabClicked(I, Shift, Handled);
+            if Handled then Break;
             TabIndex := I;
             { Arm a drag-reorder candidate. A plain press+release stays a click
               (FDragging never flips); only a move past the threshold reorders.
@@ -4281,7 +4415,23 @@ var
   NewHoverButton: TTyTabButtonKind;
   HdrRect, CloseRect: TRect;
   OverArrow: Boolean;
+  bar: TControl;
+  bp: TPoint;
 begin
+  { #433: the moves of a press handed to the title bar are the bar's -- they drag the window.
+    A move with the button up ends it: the release went to a system move loop (Win32, macOS)
+    and never reached the strip. }
+  if FBarGesture and not (ssLeft in Shift) then FBarGesture := False;
+  if FBarGesture then
+  begin
+    bar := TitleBarHost;
+    if bar <> nil then
+    begin
+      bp := PointIn(bar, X, Y);
+      TTyHandOffAccess(bar).MouseMove(Shift, bp.X, bp.Y);
+    end;
+    Exit;
+  end;
   inherited MouseMove(Shift, X, Y);
   PPI  := Font.PixelsPerInch;
 
@@ -4392,11 +4542,25 @@ procedure TTyCustomTabStrip.MouseUp(Button: TMouseButton; Shift: TShiftState;
 var
   FromIdx, ToIdx, MidIdx, TabsBefore: Integer;
   Pressed: TTyTabButtonKind;
+  bar: TControl;
+  bp: TPoint;
 begin
   if FDesignTabGesture then
   begin
     FDesignTabGesture := False;
     if HandleAllocated then MouseCapture := False;
+  end;
+  { #433: the release of a press handed to the title bar is the bar's, and ends it. }
+  if FBarGesture then
+  begin
+    if Button = mbLeft then FBarGesture := False;
+    bar := TitleBarHost;
+    if bar <> nil then
+    begin
+      bp := PointIn(bar, X, Y);
+      TTyHandOffAccess(bar).MouseUp(Button, Shift, bp.X, bp.Y);
+    end;
+    Exit;
   end;
   TabsBefore := GetTabCount;
   inherited MouseUp(Button, Shift, X, Y);
