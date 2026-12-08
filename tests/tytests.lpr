@@ -365,7 +365,8 @@ uses
   test.richedit.merge,
   test.richedit.tableresize,
   test.richedit.tableformat,
-  test.richedit.paper;
+  test.richedit.paper,
+  test.buttongroup.vcl;
 
 type
   TTyTestRunner = class(TTestRunner)
