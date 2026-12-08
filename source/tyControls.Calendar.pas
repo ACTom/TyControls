@@ -2179,7 +2179,7 @@ begin
         cevt := CustomDrawEventFor(items[i].View);
         if Assigned(cevt) then cevt(Self, ACanvas, items[i].Date, r, items[i].State, def);
         keep[i] := def;
-        any := any or def;
+        any := any or keep[i];
       end;
     finally
       ACanvas.RestoreHandleState;
