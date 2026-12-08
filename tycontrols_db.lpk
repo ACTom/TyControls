@@ -48,6 +48,10 @@
         <UnitName Value="tyControls.DB.Navigator"/>
       </Item>
       <Item>
+        <Filename Value="source/db/tyControls.DB.RichEdit.pas"/>
+        <UnitName Value="tyControls.DB.RichEdit"/>
+      </Item>
+      <Item>
         <Filename Value="source/db/tyControls.DB.StrConsts.pas"/>
         <UnitName Value="tyControls.DB.StrConsts"/>
       </Item>

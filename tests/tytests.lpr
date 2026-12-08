@@ -312,6 +312,7 @@ uses
   test.db.image,
   test.db.imagekeys,
   test.db.datetime,
+  test.db.richedit,
   test.db.navigator,
   test.db.navrepeat,
   test.db.grid,
