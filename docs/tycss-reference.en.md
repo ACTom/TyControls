@@ -601,6 +601,7 @@ or in the `StyleOverride` of one track bar.
 | `--track-thumb-length` | length | `12px` | The size of the thumb along the track. |
 | `--track-thumb-thickness` | length | fills the track's band | The size of the thumb across the track. More than the band is the band. |
 | `--track-thumb-radius` | length | the `border-radius` of the `TyTrackThumb` rule | The corner radius of the thumb. |
+| `--track-tip-gap` | length | `4px` | How far the value tip shown while a thumb is dragged (`PositionToolTip`, #425) stands from the thumb. The tip itself is the themed hint, styled by `TyHint`. The multi-thumb sliders read it too. |
 
 A circle: as long as it is thick, with the default radius.
 

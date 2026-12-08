@@ -20,7 +20,7 @@ unit tyControls.MultiTrackBar;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType, LCLIntf, LMessages,
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, LCLIntf, LMessages, Forms,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller,
   tyControls.TrackBar;
 
@@ -202,8 +202,15 @@ type
       no press): a press that changed something ends with EditingDone. }
     FChangeCount: Integer;
     FPressChanges: Integer;
+    FPositionToolTip: TTyTrackPositionToolTip;
+    FPositionToolTipFormat: string;
+    FOnFormatPositionToolTip: TTyTrackFormatValueEvent;
+    FTipWnd: THintWindow;   // #425: lazy; the value tip while a thumb is dragged
     { The press is over: EditingDone if it changed anything. }
     procedure EndPress;
+    { The body of MouseDown / MouseMove; the overrides add the value tip after it (#425). }
+    procedure PressAt(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure DragAt(Shift: TShiftState; X, Y: Integer);
     { End a drag whose button-up went elsewhere: nothing moves, nothing is removed. }
     procedure EndLostDrag;
     procedure SetAllowCrossing(const AValue: Boolean);
@@ -457,6 +464,14 @@ type
       measured, the theme: LCL asks again, and AutoSize re-fits. }
     procedure PreferredSizeChanged;
     procedure StyleLayoutChanged; override;
+    { #425: the value tip follows a dragged thumb -- shown (or moved, with the new value) while
+      one thumb is dragged on the track and PositionToolTip is not tptNone; gone otherwise: no
+      drag, a thumb dragged off to be removed, a whole span dragged. }
+    procedure UpdatePositionTip;
+    { #425: as TTyTrackBar's -- the tip AText beside AThumb (client px); virtual so a test can
+      watch the requests without a window on the screen. }
+    procedure ShowPositionTip(const AText: string; const AThumb: TRect); virtual;
+    procedure HidePositionTip; virtual;
 
     { ---- The switches (off here; each final class publishes the ones it offers). ---- }
     { A thumb the user moves is not stopped by its neighbours: it goes past them and the
@@ -560,6 +575,16 @@ type
       handled, the further presses of the multi-click (ssDouble ...) do nothing; when it was
       not, they act as usual without asking. }
     property OnTrackClick: TTyTrackClickEvent read FOnTrackClick write FOnTrackClick;
+    { #425: TTyTrackBar's value tip, for the thumb being dragged -- see
+      TTyTrackBar.PositionToolTip, PositionToolTipFormat and OnFormatPositionToolTip. A whole
+      range dragged (DraggableRanges) shows none: it is two values. }
+    property PositionToolTip: TTyTrackPositionToolTip read FPositionToolTip
+      write FPositionToolTip default tptNone;
+    property PositionToolTipFormat: string read FPositionToolTipFormat write FPositionToolTipFormat;
+    property OnFormatPositionToolTip: TTyTrackFormatValueEvent read FOnFormatPositionToolTip
+      write FOnFormatPositionToolTip;
+    { #425: what the tip says for AValue: PositionToolTipFormat, then OnFormatPositionToolTip. }
+    function PositionToolTipText(AValue: Integer): string;
   end;
 
   TTyCustomRangeTrackBar = class;
@@ -774,6 +799,9 @@ type
     property DraggableRanges;
     property NewRangeWidth;
     property OnThumbRemoving;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TTyCustomMultiTrackBar = class;
@@ -994,6 +1022,9 @@ type
     property MinThumbs;
     property MaxThumbs;
     property OnThumbRemoving;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   { A gradient's stops in order: each one's colour and where it sits, 0..1 along the gradient. }
@@ -1146,6 +1177,9 @@ type
     property MaxThumbs;
     property OnThumbRemoving;
     property OnEditStopColor;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
 implementation
@@ -2709,6 +2743,44 @@ begin
 end;
 
 procedure TTyMultiTrackBarBase.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  PressAt(Button, Shift, X, Y);
+  UpdatePositionTip;
+end;
+
+procedure TTyMultiTrackBarBase.MouseMove(Shift: TShiftState; X, Y: Integer);
+begin
+  DragAt(Shift, X, Y);
+  UpdatePositionTip;
+end;
+
+function TTyMultiTrackBarBase.PositionToolTipText(AValue: Integer): string;
+begin
+  Result := TyTrackTipText(FPositionToolTipFormat, AValue);
+  if Assigned(FOnFormatPositionToolTip) then FOnFormatPositionToolTip(Self, AValue, Result);
+end;
+
+procedure TTyMultiTrackBarBase.UpdatePositionTip;
+begin
+  if (FPositionToolTip <> tptNone) and (FDragThumb >= 0) and (FDragThumb < Length(FValues))
+     and (FDragSpan < 0) and not FRemoving then
+    ShowPositionTip(PositionToolTipText(FValues[FDragThumb]), ThumbRect(FDragThumb))
+  else
+    HidePositionTip;
+end;
+
+procedure TTyMultiTrackBarBase.ShowPositionTip(const AText: string; const AThumb: TRect);
+begin
+  TyShowTrackTip(Self, FTipWnd, AText, AThumb, FPositionToolTip,
+    MulDiv(StyleMetric('--track-tip-gap', TyTrackTipGapDefault), Font.PixelsPerInch, 96));
+end;
+
+procedure TTyMultiTrackBarBase.HidePositionTip;
+begin
+  TyHideTrackTip(FTipWnd);
+end;
+
+procedure TTyMultiTrackBarBase.PressAt(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   idx, pos: Integer;
   onThumb, handled: Boolean;
@@ -2789,7 +2861,7 @@ begin
   Invalidate;
 end;
 
-procedure TTyMultiTrackBarBase.MouseMove(Shift: TShiftState; X, Y: Integer);
+procedure TTyMultiTrackBarBase.DragAt(Shift: TShiftState; X, Y: Integer);
 var
   pos, v, i, j, h: Integer;
   off: Boolean;
@@ -2869,6 +2941,7 @@ begin
     FDragSpan := -1;
     FRemoving := False;
     FCaptureLost := False;
+    HidePositionTip;   // #425: the drag is over
     Invalidate;
     if off then UserRemoveThumb(i);
     EndPress;
@@ -2887,6 +2960,7 @@ begin
   FDragSpan := -1;
   FRemoving := False;
   FCaptureLost := False;
+  HidePositionTip;   // #425
   Invalidate;
   EndPress;
 end;

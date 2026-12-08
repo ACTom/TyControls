@@ -5906,6 +5906,9 @@ type
     property MaxThumbs;
     property OnThumbRemoving;
     property OnEditStopColor;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenGridCell = class(TTyCustomGridCell)
@@ -7492,6 +7495,9 @@ type
     property MinThumbs;
     property MaxThumbs;
     property OnThumbRemoving;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenNativeStyler = class(TTyCustomNativeStyler)
@@ -8476,6 +8482,9 @@ type
     property DraggableRanges;
     property NewRangeWidth;
     property OnThumbRemoving;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenRating = class(TTyCustomRating)
@@ -11651,6 +11660,9 @@ type
     property TickLabels;
     property OnFormatTickLabel;
     property OnDrawThumb;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenTrackEdit = class(TTyCustomTrackEdit)

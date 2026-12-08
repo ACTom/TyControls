@@ -488,6 +488,7 @@ begin
     '  --toolwindow-tab-area-min: 50px;' + LineEnding +
     '  --toolwindow-tab-pad: 10px;' + LineEnding +
     '  --track-remove-distance: 24px;' + LineEnding +
+    '  --track-tip-gap: 4px;' + LineEnding +
     '  --transfer-arrow-margin: 3px;' + LineEnding +
     '  --transfer-arrow-size: 12px;' + LineEnding +
     '  --transfer-button-gap: 6px;' + LineEnding +

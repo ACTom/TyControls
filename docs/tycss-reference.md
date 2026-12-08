@@ -573,6 +573,7 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--track-thumb-length` | 长度 | `12px` | 滑块沿滑轨方向的大小。 |
 | `--track-thumb-thickness` | 长度 | 占满滑轨所在的带 | 滑块垂直于滑轨方向的大小。超过那条带就按带算。 |
 | `--track-thumb-radius` | 长度 | `TyTrackThumb` 规则的 `border-radius` | 滑块的圆角。 |
+| `--track-tip-gap` | 长度 | `4px` | 拖动滑块时数值提示（`PositionToolTip`，#425）离滑块多远。提示框本身是主题化的提示，样式在 `TyHint`。多滑块控件也认。 |
 
 圆形:长和厚相等,圆角用默认值。
 

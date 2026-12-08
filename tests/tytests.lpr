@@ -368,7 +368,8 @@ uses
   test.richedit.paper,
   test.tylabel.ellipsis,
   test.choices.wordwrap,
-  test.toggleswitch.state;
+  test.toggleswitch.state,
+  test.trackbar.tip;
 
 type
   TTyTestRunner = class(TTestRunner)

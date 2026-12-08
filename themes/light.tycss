@@ -455,6 +455,7 @@
   --toolwindow-tab-area-min: 50px;
   --toolwindow-tab-pad: 10px;
   --track-remove-distance: 24px;
+  --track-tip-gap: 4px;
   --transfer-arrow-margin: 3px;
   --transfer-arrow-size: 12px;
   --transfer-button-gap: 6px;
