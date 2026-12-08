@@ -9613,6 +9613,8 @@ type
     property StyleOverride;
     property Controller;
     property Shape;
+    property PenStyle;
+    property BrushStyle;
     property OnShapeClick;
     property OnShapePoints;
     property Align;

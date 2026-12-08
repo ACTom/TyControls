@@ -233,6 +233,7 @@ uses
   test.transitions,
   test.htmllabel,
   test.shape,
+  test.shape.patterns,
   test.starshape,
   test.arrow,
   test.parity.shapearrow,

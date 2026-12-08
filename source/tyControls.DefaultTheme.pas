@@ -450,6 +450,10 @@ begin
     '  --scrollbar-auto-hide: -1;' + LineEnding +
     '  --scrollbar-size: 12px;' + LineEnding +
     '  --segmented-pad: 2px;' + LineEnding +
+    '  --shape-brush-style: solid;' + LineEnding +
+    '  --shape-hatch-size: 8px;' + LineEnding +
+    '  --shape-hatch-width: 1px;' + LineEnding +
+    '  --shape-pen-style: solid;' + LineEnding +
     '  --statusbar-control-gap: 4px;' + LineEnding +
     '  --steps-connector-gap: 8px;' + LineEnding +
     '  --steps-connector-length: 32px;' + LineEnding +

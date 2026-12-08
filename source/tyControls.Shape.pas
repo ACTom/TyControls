@@ -62,6 +62,42 @@ type
   TTyShapePointsEvent = procedure(Sender: TObject; var Points: TPointArray;
     var Winding: Boolean) of object;
 
+  { #453. How the outline is dashed: VCL / LCL's Pen.Style, as a view of --shape-pen-style in
+    the shape's own StyleOverride. spsTheme is this shape saying nothing (the theme's token
+    decides, 'solid' in the base theme). The named dashes are measured in border widths, so a
+    thicker border has longer dashes, as a CSS dashed border does; at a 1 px border 'dotted' and
+    'dashed' look like the tree view's lines of the same name. }
+  TTyShapePenStyle = (spsTheme, spsSolid, spsDash, spsDot, spsDashDot, spsDashDotDot);
+
+  { #453. How the inside is filled: VCL / LCL's Brush.Style, as a view of --shape-brush-style.
+    The six hatches are VCL's: lines in the fill colour (background) with nothing between them,
+    so what is behind the shape shows through -- as VCL's transparent-mode hatch brush.
+    sbsClear fills nothing; the outline stays. }
+  TTyShapeBrushStyle = (sbsTheme, sbsSolid, sbsClear, sbsHorizontal, sbsVertical,
+    sbsFDiagonal, sbsBDiagonal, sbsCross, sbsDiagCross);
+
+  { One straight hatch stroke, device px. }
+  TTyShapeSegment = record
+    A, B: TPointF;
+  end;
+  TTyShapeSegmentArray = array of TTyShapeSegment;
+
+const
+  { #453. The tokens the two properties are views of, and the hatch's size. }
+  TyShapePenStyleToken   = '--shape-pen-style';
+  TyShapeBrushStyleToken = '--shape-brush-style';
+  TyShapeHatchSizeToken  = '--shape-hatch-size';
+  TyShapeHatchWidthToken = '--shape-hatch-width';
+  { The words of the two tokens; the xxTheme slot is '' (the declaration taken out). }
+  TyShapePenStyleWords: array[TTyShapePenStyle] of string =
+    ('', 'solid', 'dashed', 'dotted', 'dash-dot', 'dash-dot-dot');
+  TyShapeBrushStyleWords: array[TTyShapeBrushStyle] of string =
+    ('', 'solid', 'none', 'horizontal', 'vertical', 'fdiagonal', 'bdiagonal', 'cross',
+     'diagcross');
+  { The fallbacks when no layer gives the hatch tokens: GDI's 8 x 8 hatch brush, 1 px lines. }
+  TyShapeHatchSizeDefault  = 8;
+  TyShapeHatchWidthDefault = 1;
+
 const
   { LCL's stStar is a 5-point star whose inner radius is RadiusBig*57/150
     (shape.inc:187). Reused so a ported stStar looks like the one it replaced. }
@@ -106,6 +142,10 @@ type
     FOnShapePoints: TTyShapePointsEvent;
     procedure SetShape(AValue: TTyShapeKind);
     procedure SetOnShapePoints(AValue: TTyShapePointsEvent);
+    function GetPenStyle: TTyShapePenStyle;
+    procedure SetPenStyle(AValue: TTyShapePenStyle);
+    function GetBrushStyle: TTyShapeBrushStyle;
+    procedure SetBrushStyle(AValue: TTyShapeBrushStyle);
     { Runtime: TWinControl.ControlAtPos asks this while routing a mouse message
       (lcl/include/wincontrol.inc:5239) and SKIPS a control that answers 0, so the
       message reaches whatever is behind the shape's empty corners. }
@@ -146,7 +186,23 @@ type
       Without that half-pixel a 1px-bordered rectangle would lose its outermost pixel
       row and column, because the stroke is centred on a path inset by ceil(width/2). }
     function PtInShape(const APt: TPoint): Boolean;
+    { #453. The dash and the fill pattern in force -- this shape's own declaration, else the
+      theme's -- as the paint reads them. PenStyleInForce is spsSolid for a pattern of lengths
+      (it is drawn as written, see TyShapeDashPattern); neither is ever xxTheme. }
+    function PenStyleInForce: TTyShapePenStyle;
+    function BrushStyleInForce: TTyShapeBrushStyle;
     property Shape: TTyShapeKind read FShape write SetShape default tskRectangle;
+    { #453. VCL's Pen.Style and Brush.Style. Views of --shape-pen-style / --shape-brush-style
+      in this shape's own StyleOverride, as TTyToolBar.Display is of its token: the form file
+      holds StyleOverride and nothing else (`stored False`), so the two cannot disagree.
+      xxTheme is this shape saying nothing; set to the value it shows, nothing is rewritten, so
+      a value written by hand (a list of lengths, a var()) survives the Object Inspector.
+      Neither changes where a click lands: a dashed outline and a hatched or empty inside are
+      still the shape. }
+    property PenStyle: TTyShapePenStyle read GetPenStyle write SetPenStyle stored False
+      default spsTheme;
+    property BrushStyle: TTyShapeBrushStyle read GetBrushStyle write SetBrushStyle
+      stored False default sbsTheme;
     { Fires on a click that landed on the drawn shape rather than merely inside the
       control's rectangle. LCL: extctrls.pp:343. }
     property OnShapeClick: TNotifyEvent read FOnShapeClick write FOnShapeClick;
@@ -200,6 +256,8 @@ type
     property StyleOverride;
     property Controller;
     property Shape;
+    property PenStyle;
+    property BrushStyle;
     property OnShapeClick;
     property OnShapePoints;
     property Align;
@@ -293,6 +351,37 @@ function TyPointInShape(const AGeom: TTyShapeGeometry; const APt: TPointF): Bool
 function TyShapeHitTestAnswer(AOnShape: Boolean): Integer;
 function TyShapeMaskHitTestAnswer(AOnShape: Boolean): Integer;
 
+{ #453. The pen style a word of --shape-pen-style names; any other text -- a list of lengths,
+  nothing -- names none (spsTheme). Case is ignored. }
+function TyShapePenStyleOf(const AText: string): TTyShapePenStyle;
+{ #453. The brush style a word of --shape-brush-style names; any other word names none. }
+function TyShapeBrushStyleOf(const AText: string): TTyShapeBrushStyle;
+
+{ #453. The dash of an outline whose --shape-pen-style is AText, as BGRA's pen pattern wants
+  it: dash and gap lengths in multiples of the line width, dash first. Empty = solid.
+
+    words    'solid' (and '', and anything unreadable) -> solid; 'dotted' 1 1; 'dashed' 3 3;
+             'dash-dot' 3 2 1 2; 'dash-dot-dot' 3 2 1 2 1 2 -- all in border widths, so they
+             grow with the border as a CSS dashed border does.
+    lengths  one or more lengths in LOGICAL px, dash first, as SVG's stroke-dasharray ('6px 3px',
+             '8 2 2 2'): an odd count is repeated to an even one, as SVG does. They are scaled by
+             APPI and divided by the device width AStrokeWidthPx -- scaling the list by the DPI
+             AND the width would scale it twice (BGRA measures in widths).
+  A pattern whose lengths are all 0 is solid; a negative length makes the whole text unreadable
+  (solid), as stroke-dasharray treats one. }
+function TyShapeDashPattern(const AText: string; AStrokeWidthPx: Single;
+  APPI: Integer): TBGRAPenStyle;
+
+{ #453. The hatch strokes of a brush style over ARect (device px), ASpacing px apart, each
+  AWidth px wide -- VCL's six hatch brushes. Anchored to the control's origin (0,0), as GDI
+  anchors a brush to the window, so two shapes side by side hatch in step. A stroke whose width
+  is odd sits on a pixel's centre so a 1 px line is one crisp pixel. The diagonals repeat every
+  ASpacing px along a row, as GDI's 8 x 8 pattern does. Every segment spans ARect's whole width
+  or height (the shape's path clips it). sbsTheme / sbsSolid / sbsClear, a spacing under 1 or
+  an empty rect: none. }
+function TyShapeHatchSegments(AStyle: TTyShapeBrushStyle; const ARect: TRect;
+  ASpacing, AWidth: Integer): TTyShapeSegmentArray;
+
 { Shared polygon primitives, exported so tyControls.StarShape hit-tests with exactly
   the same maths rather than a second copy of it. }
 
@@ -305,6 +394,187 @@ function TyPointInPolygon(const APoly: ArrayOfTPointF; const APt: TPointF): Bool
 function TyPolygonEdgeDistance(const APoly: ArrayOfTPointF; const APt: TPointF): Single;
 
 implementation
+
+uses
+  tyControls.Css.Parser;   // TyOverrideWith -- PenStyle / BrushStyle write StyleOverride
+
+function TyShapePenStyleOf(const AText: string): TTyShapePenStyle;
+var
+  v: string;
+  s: TTyShapePenStyle;
+begin
+  v := LowerCase(Trim(AText));
+  for s := Succ(spsTheme) to High(TTyShapePenStyle) do
+    if v = TyShapePenStyleWords[s] then Exit(s);
+  Result := spsTheme;
+end;
+
+function TyShapeBrushStyleOf(const AText: string): TTyShapeBrushStyle;
+var
+  v: string;
+  s: TTyShapeBrushStyle;
+begin
+  v := LowerCase(Trim(AText));
+  for s := Succ(sbsTheme) to High(TTyShapeBrushStyle) do
+    if v = TyShapeBrushStyleWords[s] then Exit(s);
+  Result := sbsTheme;
+end;
+
+{ The pattern of a named dash, in line widths. }
+function NamedDash(AStyle: TTyShapePenStyle): TBGRAPenStyle;
+begin
+  Result := nil;
+  case AStyle of
+    spsDash:       Result := BGRAPenStyle(3, 3);
+    spsDot:        Result := BGRAPenStyle(1, 1);
+    spsDashDot:    Result := BGRAPenStyle(3, 2, 1, 2);
+    spsDashDotDot: Result := BGRAPenStyle(3, 2, 1, 2, 1, 2);
+  end;
+end;
+
+function TyShapeDashPattern(const AText: string; AStrokeWidthPx: Single;
+  APPI: Integer): TBGRAPenStyle;
+var
+  s, tok: string;
+  vals: array of Double;
+  i, n, sp: Integer;
+  v: Double;
+  any: Boolean;
+  fs: TFormatSettings;
+begin
+  Result := nil;
+  s := Trim(AText);
+  if TyShapePenStyleOf(s) <> spsTheme then
+    Exit(NamedDash(TyShapePenStyleOf(s)));
+  if (s = '') or (AStrokeWidthPx <= 0) then Exit;
+  if APPI <= 0 then APPI := 96;
+  fs := DefaultFormatSettings;
+  fs.DecimalSeparator := '.';
+  s := StringReplace(s, ',', ' ', [rfReplaceAll]);
+  vals := nil;
+  while s <> '' do
+  begin
+    sp := Pos(' ', s);
+    if sp = 0 then sp := Length(s) + 1;
+    tok := LowerCase(Trim(Copy(s, 1, sp - 1)));
+    s := Trim(Copy(s, sp + 1, MaxInt));
+    if tok = '' then Continue;
+    if (Length(tok) > 2) and (Copy(tok, Length(tok) - 1, 2) = 'px') then
+      tok := Copy(tok, 1, Length(tok) - 2);
+    if not TryStrToFloat(tok, v, fs) or (v < 0) or IsNan(v) or IsInfinite(v) then
+      Exit(nil);                       // one unreadable length: the whole text is (SVG)
+    n := Length(vals);
+    SetLength(vals, n + 1);
+    vals[n] := v;
+  end;
+  n := Length(vals);
+  if n = 0 then Exit;
+  any := False;
+  for i := 0 to n - 1 do
+    if vals[i] > 0 then any := True;
+  if not any then Exit;                // all gaps, no ink: SVG draws that solid
+  if Odd(n) then
+  begin
+    SetLength(vals, 2 * n);            // SVG: an odd list is repeated
+    for i := 0 to n - 1 do vals[n + i] := vals[i];
+    n := 2 * n;
+  end;
+  SetLength(Result, n);
+  for i := 0 to n - 1 do
+    Result[i] := vals[i] * APPI / 96 / AStrokeWidthPx;
+end;
+
+function TyShapeHatchSegments(AStyle: TTyShapeBrushStyle; const ARect: TRect;
+  ASpacing, AWidth: Integer): TTyShapeSegmentArray;
+var
+  n: Integer;
+  off: Single;
+
+  procedure Add(AX1, AY1, AX2, AY2: Single);
+  begin
+    if n >= Length(Result) then SetLength(Result, n * 2 + 16);
+    Result[n].A := PointF(AX1, AY1);
+    Result[n].B := PointF(AX2, AY2);
+    Inc(n);
+  end;
+
+  { k * ASpacing for the first k at or before AFrom -- the grid is anchored at 0, so a rect
+    that starts at a negative or an odd place still hatches in step with its neighbours. }
+  function FirstAtOrBefore(AFrom: Integer): Integer;
+  begin
+    if AFrom >= 0 then
+      Result := (AFrom div ASpacing) * ASpacing
+    else
+      Result := -(((-AFrom) + ASpacing - 1) div ASpacing) * ASpacing;
+  end;
+
+  procedure Horizontals;
+  var y: Integer;
+  begin
+    y := FirstAtOrBefore(ARect.Top);
+    while y < ARect.Bottom do
+    begin
+      if y + off >= ARect.Top then
+        Add(ARect.Left, y + off, ARect.Right, y + off);
+      Inc(y, ASpacing);
+    end;
+  end;
+
+  procedure Verticals;
+  var x: Integer;
+  begin
+    x := FirstAtOrBefore(ARect.Left);
+    while x < ARect.Right do
+    begin
+      if x + off >= ARect.Left then
+        Add(x + off, ARect.Top, x + off, ARect.Bottom);
+      Inc(x, ASpacing);
+    end;
+  end;
+
+  { Forward diagonals '\' (GDI's HS_FDIAGONAL, "downward, left to right"): the lines
+    x - y = c, one every ASpacing along a row. Each runs from a row above the rect to a row
+    below it, so its butt ends lie outside. A 45 degree line through x - y = c passes through
+    pixel centres already: no half-pixel offset. }
+  procedure Forwards;
+  var c: Integer;
+  begin
+    c := FirstAtOrBefore(ARect.Left - ARect.Bottom - 1);
+    while c <= ARect.Right - ARect.Top + 1 do
+    begin
+      Add(ARect.Top - 1 + c, ARect.Top - 1, ARect.Bottom + 1 + c, ARect.Bottom + 1);
+      Inc(c, ASpacing);
+    end;
+  end;
+
+  { Backward diagonals '/' (HS_BDIAGONAL, "upward, left to right"): the lines x + y = c. }
+  procedure Backwards;
+  var c: Integer;
+  begin
+    c := FirstAtOrBefore(ARect.Left + ARect.Top - 1);
+    while c <= ARect.Right + ARect.Bottom + 1 do
+    begin
+      Add(c - (ARect.Top - 1), ARect.Top - 1, c - (ARect.Bottom + 1), ARect.Bottom + 1);
+      Inc(c, ASpacing);
+    end;
+  end;
+
+begin
+  Result := nil;
+  n := 0;
+  if (ASpacing < 1) or (ARect.Right <= ARect.Left) or (ARect.Bottom <= ARect.Top) then Exit;
+  if AWidth < 1 then AWidth := 1;
+  if Odd(AWidth) then off := 0.5 else off := 0;
+  case AStyle of
+    sbsHorizontal: Horizontals;
+    sbsVertical:   Verticals;
+    sbsCross:      begin Horizontals; Verticals; end;
+    sbsFDiagonal:  Forwards;
+    sbsBDiagonal:  Backwards;
+    sbsDiagCross:  begin Forwards; Backwards; end;
+  end;
+  SetLength(Result, n);
+end;
 
 function TyStarRingPolygon(const ARect: TRect; APoints: Integer;
   AInnerRatio: Single; APointDown: Boolean): ArrayOfTPointF;
@@ -690,6 +960,54 @@ begin
   if FShape = tskPolygon then Invalidate;
 end;
 
+function TTyCustomShape.GetPenStyle: TTyShapePenStyle;
+var
+  s: string;
+begin
+  if OwnStyleToken(TyShapePenStyleToken, s) then
+    Result := TyShapePenStyleOf(s)        // read as the paint reads it
+  else
+    Result := spsTheme;
+end;
+
+procedure TTyCustomShape.SetPenStyle(AValue: TTyShapePenStyle);
+begin
+  { Set to the value it shows, nothing is rewritten (TTyToolBar.SetDisplay): a list of lengths
+    or a var() written by hand survives the Object Inspector, a copy and Assign. }
+  if GetPenStyle = AValue then Exit;
+  StyleOverride := TyOverrideWith(StyleOverride, TyShapePenStyleToken,
+    TyShapePenStyleWords[AValue]);
+end;
+
+function TTyCustomShape.GetBrushStyle: TTyShapeBrushStyle;
+var
+  s: string;
+begin
+  if OwnStyleToken(TyShapeBrushStyleToken, s) then
+    Result := TyShapeBrushStyleOf(s)
+  else
+    Result := sbsTheme;
+end;
+
+procedure TTyCustomShape.SetBrushStyle(AValue: TTyShapeBrushStyle);
+begin
+  if GetBrushStyle = AValue then Exit;      // see SetPenStyle
+  StyleOverride := TyOverrideWith(StyleOverride, TyShapeBrushStyleToken,
+    TyShapeBrushStyleWords[AValue]);
+end;
+
+function TTyCustomShape.PenStyleInForce: TTyShapePenStyle;
+begin
+  Result := TyShapePenStyleOf(StyleToken(TyShapePenStyleToken, 'solid'));
+  if Result = spsTheme then Result := spsSolid;
+end;
+
+function TTyCustomShape.BrushStyleInForce: TTyShapeBrushStyle;
+begin
+  Result := TyShapeBrushStyleOf(StyleToken(TyShapeBrushStyleToken, 'solid'));
+  if Result = sbsTheme then Result := sbsSolid;
+end;
+
 function TTyCustomShape.ResolveGeometry(const ARect: TRect; APPI: Integer): TTyShapeGeometry;
 var
   S: TTyStyleSet;
@@ -777,9 +1095,12 @@ var
   G: TTyShapeGeometry;
   R: TRect;
   poly: ArrayOfTPointF;
-  bw: Integer;
+  bw, ppi, hatchW, k: Integer;
   hasFill: Boolean;
   fillPx, strokePx: TBGRAPixel;
+  dash: TBGRAPenStyle;
+  brush: TTyShapeBrushStyle;
+  segs: TTyShapeSegmentArray;
 
   { Trace APoly as a closed path. }
   procedure TracePoly(const APoly: ArrayOfTPointF);
@@ -830,6 +1151,7 @@ begin
   P := TTyPainter.Create;
   try
     P.BeginPaint(ACanvas, ARect, APPI);
+    if APPI <= 0 then ppi := 96 else ppi := APPI;
     S := CurrentStyle;
     // ONE derivation, shared with PtInShape: RenderTo computes no geometry of its own.
     G := ResolveGeometry(ARect, APPI);
@@ -843,13 +1165,17 @@ begin
     ctx := P.Bitmap.Canvas2D;
     bw := G.StrokeWidth;
     strokePx := TyColorToBGRA(S.BorderColor);
+    { #453: the dash, in line widths (TyShapeDashPattern). Empty = solid. }
+    dash := TyShapeDashPattern(StyleToken(TyShapePenStyleToken, 'solid'), bw, ppi);
 
     if G.Kind = tskLine then
     begin
-      // A diagonal top-left -> bottom-right stroke in the border colour (no fill).
+      // A diagonal top-left -> bottom-right stroke in the border colour (no fill). A dashed
+      // line's dashes keep the round ends a solid one has.
       ctx.lineCap := 'round';
       ctx.lineWidth := bw;
       ctx.strokeStyle(strokePx);
+      ctx.lineStyle(dash);
       ctx.beginPath;
       ctx.moveTo(R.Left, R.Top);
       ctx.lineTo(R.Right, R.Bottom);
@@ -883,17 +1209,45 @@ begin
       if G.Winding then ctx.fillMode := fmWinding else ctx.fillMode := fmAlternate;
     end;
 
+    { #453: what the inside is filled with. sbsClear fills nothing; a hatch draws its strokes
+      in the fill colour, clipped to the shape's own path, and leaves the rest clear (VCL's
+      transparent-mode hatch brush). }
+    brush := BrushStyleInForce;
     BuildPath;
-    if hasFill then
+    if hasFill and (brush = sbsSolid) then
     begin
       ctx.fillStyle(fillPx);
       TyCtxFill(ctx);
+    end
+    else if hasFill and (brush <> sbsClear) then
+    begin
+      hatchW := MulDiv(Max(1, StyleMetric(TyShapeHatchWidthToken, TyShapeHatchWidthDefault)),
+        ppi, 96);
+      if hatchW < 1 then hatchW := 1;
+      segs := TyShapeHatchSegments(brush,
+        Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top),
+        MulDiv(StyleMetric(TyShapeHatchSizeToken, TyShapeHatchSizeDefault), ppi, 96), hatchW);
+      ctx.save;
+      ctx.clip;
+      ctx.lineWidth := hatchW;
+      ctx.lineCap := 'butt';
+      ctx.strokeStyle(fillPx);
+      ctx.beginPath;
+      for k := 0 to High(segs) do
+      begin
+        ctx.moveTo(segs[k].A.x, segs[k].A.y);
+        ctx.lineTo(segs[k].B.x, segs[k].B.y);
+      end;
+      TyCtxStroke(ctx);
+      ctx.restore;
+      BuildPath;                 // the clip took the path; the outline needs it again
     end;
     if G.Stroked then
     begin
       ctx.lineJoin := 'miter';
       ctx.lineWidth := bw;
       ctx.strokeStyle(strokePx);
+      ctx.lineStyle(dash);
       TyCtxStroke(ctx);
     end;
 

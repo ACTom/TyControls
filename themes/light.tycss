@@ -417,6 +417,10 @@
   --scrollbar-auto-hide: -1;
   --scrollbar-size: 12px;
   --segmented-pad: 2px;
+  --shape-brush-style: solid;
+  --shape-hatch-size: 8px;
+  --shape-hatch-width: 1px;
+  --shape-pen-style: solid;
   --statusbar-control-gap: 4px;
   --steps-connector-gap: 8px;
   --steps-connector-length: 32px;
