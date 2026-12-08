@@ -18,7 +18,7 @@ uses
   tyControls.Dialogs.SelectPath, tyControls.Dialogs.FileDialog,
   tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView,
   tyControls.FilterComboBox, tyControls.CharImage, tyControls.GlyphButtons, tyControls.ValueListEditor,
-  tyControls.ToolWindows, tyControls.DB.Lists, DBPropEdits,
+  tyControls.ToolWindows, tyControls.DB.Lists, tyControls.DB.Image, DBPropEdits,
   tyControls.ComboBox, tyControls.AdvancedComboBox, tyControls.CheckComboBox,
   tyControls.OfficeComboBox, tyControls.Grid, tyControls.Columns,
   { The image-name / image-index editors: the classes they are registered for, LCL's
@@ -1013,6 +1013,10 @@ begin
   RegisterPropertyEditor(TypeInfo(string), TTyCustomDBLookupComboBox, 'ListField', TLookupFieldProperty);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomDBLookupListBox, 'KeyField', TLookupFieldProperty);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomDBLookupListBox, 'ListField', TLookupFieldProperty);
+  { #466: the data-aware image is no TTyCustomImage since it takes the focus; its image pair
+    gets the editors TTyCustomImage's has. }
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomDBImage, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomDBImage, 'ImageIndex', TTyImageIndexPropertyEditor);
   // Version: read-only version display + design-time About dialog, on every registered class.
   // A few base classes cover the whole library through inheritance: the two control bases take
   // every visual control, TTyComponent every non-visual one (TTyStyleController included —

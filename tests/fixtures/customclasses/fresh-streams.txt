@@ -377,6 +377,7 @@
     Height = 90
     Top = 0
     Width = 90
+    TabOrder = 0
   end
 # TTyDBListBox
     Left = 0

@@ -1168,6 +1168,11 @@ begin
     '  border-width: 0;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
+    '/* The data-aware image takes the focus (#466), as VCL''s TDBImage does, and the picture it shows' + LineEnding +
+    '   (TyImage''s look otherwise) gets the ring every focusable control has. In the base layer, so' + LineEnding +
+    '   every theme that does not name the key gets it in its own --focus-ring colour. */' + LineEnding +
+    'TyDBImage:focus { outline: 2px var(--focus-ring); }' + LineEnding +
+    '' + LineEnding +
     '/* ── Calendar + DateTimePicker ─────────────────────────────────────────── */' + LineEnding +
     '' + LineEnding +
     'TyCalendar { background: var(--input-bg); color: var(--on-surface); border-color: var(--input-border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-button); font-size: var(--font-size-base); }' + LineEnding +

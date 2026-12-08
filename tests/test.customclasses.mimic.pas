@@ -3202,6 +3202,8 @@ type
     property Visible;
     property Font;
     property ShowHint;
+    property TabOrder;
+    property TabStop;
     property OnClick;
     property OnDblClick;
     property OnMouseDown;
@@ -3233,6 +3235,12 @@ type
     property ParentShowHint;
     property Action;
     property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
     property StyleClass;
     property StyleOverride;
     property Controller;
