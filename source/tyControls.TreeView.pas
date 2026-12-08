@@ -6577,8 +6577,14 @@ var
       finally
         part.Free;
       end;
-      before := TBGRABitmap.Create;
-      before.Assign(bmp);
+      { Both snapshots are READ BACK FROM THE BITMAP'S DEVICE CONTEXT, the place the layer's
+        pixels were drawn to and the handler draws to. Not Assign(bmp): that reads the bitmap's
+        raw image, which LCL does not refresh after a draw through the handle (Draw above), so
+        the "before" came back zero -- black -- and every black pixel the handler painted was
+        "unchanged" (a black backdrop never showed, black text kept only its edges) while every
+        pixel it left alone read differently and was flattened opaque. }
+      before := TBGRABitmap.Create(w, h);
+      before.GetImageFromCanvas(bmp.Canvas, 0, 0);
       bmp.Canvas.Font.Assign(Font);
       SetWindowOrgEx(bmp.Canvas.Handle, vis.Left, vis.Top, nil);
       try
@@ -6586,9 +6592,9 @@ var
       finally
         SetWindowOrgEx(bmp.Canvas.Handle, 0, 0, nil);
       end;
-      after := TBGRABitmap.Create;
-      after.Assign(bmp);
-      if (after.Width <> w) or (after.Height <> h) then Exit;   { the handler resized it }
+      if (bmp.Width <> w) or (bmp.Height <> h) then Exit;   { the handler resized it }
+      after := TBGRABitmap.Create(w, h);
+      after.GetImageFromCanvas(bmp.Canvas, 0, 0);
       for y := 0 to h - 1 do
       begin
         pb := before.ScanLine[y];

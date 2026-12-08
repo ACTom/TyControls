@@ -91,6 +91,12 @@ type
       Column: Integer; const ACellRect: TRect; AState: TOwnerDrawState; var DefaultDraw: Boolean);
     procedure DefaultThenDot(Sender: TTyCustomTreeView; ACanvas: TCanvas; Node: PTyTreeNode;
       Column: Integer; const ACellRect: TRect);
+    procedure BlackFill(Sender: TTyCustomTreeView; ACanvas: TCanvas; Node: PTyTreeNode;
+      Column: Integer; const ACellRect: TRect; AState: TOwnerDrawState; var DefaultDraw: Boolean);
+    procedure DefaultInside(Sender: TTyCustomTreeView; ACanvas: TCanvas; Node: PTyTreeNode;
+      Column: Integer; const ACellRect: TRect; AState: TOwnerDrawState; var DefaultDraw: Boolean);
+    procedure SmallMark(Sender: TTyCustomTreeView; ACanvas: TCanvas; Node: PTyTreeNode;
+      Column: Integer; const ACellRect: TRect; AState: TOwnerDrawState; var DefaultDraw: Boolean);
     procedure ColumnText(Sender: TTyCustomTreeView; Node: PTyTreeNode; Column: Integer;
       TextType: TTyVSTTextType; var CellText: string);
     procedure MakeColumns;
@@ -103,6 +109,9 @@ type
     procedure TestAStateSaysHowTheRowIsDrawn;
     procedure TestAHandlerThatPaintsNothingChangesNothing;
     procedure TestDefaultDrawCellPaintsTheCaptionForAnOwnerDrawHandler;
+    procedure TestABlackBackdropReachesTheScreen;
+    procedure TestBlackTextDrawnInTheHandlerKeepsItsCore;
+    procedure TestATranslucentGroundStaysTranslucentAroundAMark;
   end;
 
   TTreeNodeHintTest = class(TTreeVclTestBase)
@@ -955,6 +964,132 @@ begin
     AssertTrue('and the handler''s own mark', CountColour(bmp, r, 0, 0, 220) > 20);
   finally
     bmp.Free;
+  end;
+end;
+
+procedure TTreeBeforeCellPaintTest.BlackFill(Sender: TTyCustomTreeView; ACanvas: TCanvas;
+  Node: PTyTreeNode; Column: Integer; const ACellRect: TRect; AState: TOwnerDrawState;
+  var DefaultDraw: Boolean);
+begin
+  Inc(FCalls);
+  ACanvas.Brush.Style := bsSolid;
+  ACanvas.Brush.Color := clBlack;
+  ACanvas.FillRect(ACellRect);
+  DefaultDraw := False;
+end;
+
+procedure TTreeBeforeCellPaintTest.DefaultInside(Sender: TTyCustomTreeView; ACanvas: TCanvas;
+  Node: PTyTreeNode; Column: Integer; const ACellRect: TRect; AState: TOwnerDrawState;
+  var DefaultDraw: Boolean);
+begin
+  Inc(FCalls);
+  Sender.DefaultDrawCell(ACanvas, Node, Column, ACellRect);
+  DefaultDraw := False;
+end;
+
+procedure TTreeBeforeCellPaintTest.SmallMark(Sender: TTyCustomTreeView; ACanvas: TCanvas;
+  Node: PTyTreeNode; Column: Integer; const ACellRect: TRect; AState: TOwnerDrawState;
+  var DefaultDraw: Boolean);
+begin
+  Inc(FCalls);
+  ACanvas.Brush.Style := bsSolid;
+  ACanvas.Brush.Color := RGBToColor(0, 0, 200);
+  ACanvas.FillRect(Rect(ACellRect.Right - 10, ACellRect.Top + 4, ACellRect.Right - 4,
+    ACellRect.Top + 10));
+end;
+
+{ Breaks when pixels the handler paints in the colour the cell had before it -- as the
+  comparison saw it -- are taken for "not painted". The cell was read back as black once, and
+  a black backdrop then never reached the screen. }
+procedure TTreeBeforeCellPaintTest.TestABlackBackdropReachesTheScreen;
+var
+  bmp: TBGRABitmap;
+  r: TRect;
+begin
+  FTree.Items.AddChild(nil, 'Alpha');
+  FTree.OnBeforeCellPaint := @BlackFill;
+  AssertTrue(FTree.GetCellRect(N(0), -1, r));
+  bmp := FTree.XRender;
+  try
+    AssertTrue('the handler ran', FCalls > 0);
+    AssertEquals('every pixel of the cell black', (r.Right - r.Left) * (r.Bottom - r.Top),
+      CountColour(bmp, r, 0, 0, 0));
+  finally
+    bmp.Free;
+  end;
+end;
+
+{ Breaks when black text the handler draws (here the default caption, through DefaultDrawCell)
+  keeps only its anti-aliased edge: its black core is "unchanged" to a wrong snapshot. }
+procedure TTreeBeforeCellPaintTest.TestBlackTextDrawnInTheHandlerKeepsItsCore;
+var
+  plain, hooked: TBGRABitmap;
+  r: TRect;
+  core0, core1: Integer;
+
+  function Core(B: TBGRABitmap): Integer;
+  var
+    x, y: Integer;
+    p: TBGRAPixel;
+  begin
+    Result := 0;
+    for y := r.Top to r.Bottom - 1 do
+      for x := r.Left to r.Right - 1 do
+      begin
+        p := B.GetPixel(x, y);
+        if (p.red < 24) and (p.green < 24) and (p.blue < 24) then Inc(Result);
+      end;
+  end;
+
+begin
+  FTree.Items.AddChild(nil, 'Alpha Beta Gamma');
+  AssertTrue(FTree.GetCellRect(N(0), -1, r));
+  plain := FTree.XRender;
+  FTree.OnBeforeCellPaint := @DefaultInside;
+  hooked := FTree.XRender;
+  try
+    core0 := Core(plain);
+    core1 := Core(hooked);
+    AssertTrue('precondition: the caption has a black core', core0 > 20);
+    AssertTrue(Format('the handler''s caption keeps it (%d of %d)', [core1, core0]),
+      core1 * 10 >= core0 * 8);
+  finally
+    plain.Free;
+    hooked.Free;
+  end;
+end;
+
+{ Breaks when the pixels around what the handler painted come back from the bitmap opaque:
+  a translucent ground (the canvas under it shows through) would turn solid around a mark. }
+procedure TTreeBeforeCellPaintTest.TestATranslucentGroundStaysTranslucentAroundAMark;
+var
+  a, b: TBGRABitmap;
+  r: TRect;
+  x, y, diff: Integer;
+begin
+  FCtl.LoadThemeCss('TyTreeView { background: alpha(#FF0000, 0.3); border-width: 0px; ' +
+    'padding: 0px; } TyTreeNode { background: none; color: #000000; }');
+  FTree.Items.AddChild(nil, '');
+  AssertTrue(FTree.GetCellRect(N(0), -1, r));
+  FTree.OnBeforeCellPaint := @Nothing;
+  a := FTree.XRender;
+  FTree.OnBeforeCellPaint := @SmallMark;
+  b := FTree.XRender;
+  try
+    AssertTrue('precondition: the ground is translucent (white shows through the red)',
+      (a.GetPixel(r.Left + 5, r.Top + 5).green > 120));
+    diff := 0;
+    for y := r.Top to r.Bottom - 1 do
+      for x := r.Left to r.Right - 1 do
+        if not ((x >= r.Right - 10) and (x < r.Right - 4) and (y >= r.Top + 4) and
+                (y < r.Top + 10)) then
+          if a.GetPixel(x, y) <> b.GetPixel(x, y) then Inc(diff);
+    AssertEquals('nothing changed outside the mark', 0, diff);
+    AssertEquals('the mark itself is there', 36,
+      CountColour(b, Rect(r.Right - 10, r.Top + 4, r.Right - 4, r.Top + 10), 0, 0, 200));
+  finally
+    a.Free;
+    b.Free;
   end;
 end;
 
