@@ -6370,7 +6370,11 @@ type
     property ImageName;
     property ImageIndex;
     property ImageWidth;
+    property Animate;
+    property AnimationLoopCount;
+    property AnimationSpeed;
     property OnPictureChanged;
+    property OnAnimationEnd;
     property Align;
     property Anchors;
   end;

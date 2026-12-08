@@ -180,6 +180,7 @@ uses
   test.charimage,
   test.glyphimagelist,
   test.image,
+  test.image.animation,
   test.imagecollection,
   test.imagecollection.streaming,
   test.glyphbuttons,

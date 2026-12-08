@@ -55,6 +55,9 @@ uses tyControls.Image;
 | `Images` | `TCustomImageList` | `nil` | 共享图像源。`Picture` 非空时**优先用 `Picture`**（与 `customimage.inc` 一致）。列表被释放时引用自动置 `nil`。 |
 | `ImageIndex` | `Integer` | `-1` | 显示 `Images` 的第几项。`-1` = 不显示（LCL 默认是 `0`；这里用 `-1`，因为本库的列表按**名字**索引、设计期 `Names` 可以是空的，而 `-1` 也是全库统一的"无图标"哨兵）。 |
 | `ImageWidth` | `Integer` | `0` | 渲染列表项时的**边长**，按 96 PPI 计、随控件 DPI 缩放（与 LCL 的 `SizeForPPI[ImageWidth, PPI]` 一致）；`0` = 用列表自己的 `DefaultSize`。 |
+| `Animate` | `Boolean` | `False` | 播放 `Picture` 里的动图（GIF、APNG），见 §4.1。关着时显示第一帧，和以前一样。 |
+| `AnimationLoopCount` | `Integer` | `-1` | 播几遍：`-1` 按文件里写的（没写循环次数的 GIF 播一遍），`0` 一直循环，N 播 N 遍。 |
+| `AnimationSpeed` | `Integer` | `100` | 播放速度，相对文件本身的百分比（VCL `TGIFImage.AnimationSpeed`）：`200` 快一倍。1..1000。 |
 | `Enabled` | `Boolean` | `True` | 为 `False` 时触发 `:disabled` 主题状态（通常降低不透明度，图像一并变淡）。 |
 | `AutoSize` | `Boolean` | `False` | `True` 时控件尺寸跟随图像原始尺寸；无 `Picture` 时退回到图像列表的尺寸（`ImageSize` 见下）。 |
 | `Align` | `TAlign` | `alNone` | 父容器内的停靠方式。 |
@@ -66,6 +69,11 @@ uses tyControls.Image;
 |------|------|------|
 | `HasGraphic` | `Boolean` | 有没有东西可画：有 `Picture`，**或**有 `Images` 且 `ImageIndex` 落在范围内。宿主用它决定要不要显示占位内容，不必自己去 `Picture.Graphic` 上做 nil / `Empty` 判断。 |
 | `ImageSize` | `Integer` | 列表项实际渲染的像素边长：`ImageWidth` 非 0 就用它，否则用 `Images.DefaultSize`，再按控件的 `Font.PixelsPerInch` 缩放（150% 下 16 → 24）；没有列表时为 `0`。 |
+| `AnimationFrameCount` | `Integer` | `Picture` 有几帧：静态图是 1，没有图是 0。从文件结构里数，不解码。 |
+| `AnimationFrame` | `Integer` | 正在显示第几帧（从 0 起）；可写，跳到那一帧并从那里接着播。`Animate` 关着时是 0。 |
+| `AnimationPlaying` | `Boolean` | `Animate` 开着、图会动、最后一遍还没播完。 |
+| `RestartAnimation` | 方法 | 从第一帧起重新播，遍数重新数。 |
+| `AdvanceAnimation(AMs)` | 方法 | 让动画走 `AMs` 毫秒（乘以 `AnimationSpeed`），和计时器一拍做的事一样；帧变了返回 `True`。给测试、或自己掌握时钟的程序用。 |
 
 ### 继承的通用成员
 
@@ -121,6 +129,35 @@ function TyImageFitRect(ASrcW, ASrcH, ADstW, ADstH: Integer;
 从前它会被拉成 200×200，看上去像图标坏了，而不像某个属性在照它字面的意思办事。LCL 划的是同一条线，
 放大是靠**同时**打开 `Stretch` 显式选进来的。
 
+### 4.1 播放动图（4.0）
+
+`Animate := True` 让 `Picture` 里的动画 GIF 或动画 PNG（APNG）动起来。VCL 程序拿来放动画的
+`TAnimate` 和 `TGIFImage.Animate`，在这里都是这个开关，不另设控件——`TAnimate` 播的是 Windows 专有的 AVI
+资源，换成 GIF 或 APNG 文件就行。帧按上面的摆放规则画（拉伸、等比、居中都照常），按 DPI 缩放的方式也和
+静态图一样。
+
+```pascal
+Image1.Picture.LoadFromFile('loading.gif');
+Image1.Animate := True;              // 按文件里的循环次数播
+Image1.AnimationLoopCount := 0;      // 或者：一直循环
+Image1.OnAnimationEnd := @AnimationDone;
+```
+
+- **只在看得见的时候走。** 帧由一个计时器推进，控件藏起来（自己、所在面板或窗体隐藏）后下一拍就停，重新显示、
+  重画时再启动；窗体设计器里不播。计时器每帧只响一次（按这一帧的时长），不是固定的高频刷新。
+- **关着时不花钱。** `Animate` 为 `False`（默认）时什么都不解码，显示的就是图本身的第一帧，和以前一样。打开后
+  第一次画时解码一次，此后每一帧只在上一帧的画面上画这一帧（按文件规定的清除方式：保留、清成透明、恢复到上一帧
+  之前），往回跳时才从头合成。
+- **时长规则和浏览器一样。** 一帧时长 10 毫秒及以下的按 100 毫秒算（GIF 里写 0 的意思是"越快越好"，浏览器都
+  这样处理）。
+- **GIF 在窗体文件里要保留所有帧。** 用到本库后，`TPicture` 读 `.gif` 文件时用的是 BGRABitmap 的
+  `TBGRAAnimatedGif`——和装了 BGRABitmap 的 Lazarus IDE 里一样。设计期放进 `Picture` 的 GIF 因此带着全部帧
+  写进窗体文件，运行时也带着全部帧读回来。LCL 自己的 `TGIFImage` 只保留第一帧（它连原始字节都只留第一帧的），
+  所以旧窗体里以 `TGIFImage` 存下的 GIF 只能显示静态的第一帧，重新放一次图就好。
+- **APNG** 要 BGRABitmap 11.6 或更高版本，文件扩展名用 `.png`（LCL 不认 `.apng`，`TPicture` 会按普通 PNG 读，
+  动画数据原样保留）。更早的 BGRABitmap 上 APNG 显示静态的默认图。
+- **图像列表里的项不会动**，`Animate` 只管 `Picture`。
+
 ---
 
 ## 5. 事件
@@ -128,6 +165,7 @@ function TyImageFitRect(ASrcW, ASrcH, ADstW, ADstH: Integer;
 | 事件 | 类型 | 触发时机 |
 |------|------|----------|
 | `OnClick` | `TNotifyEvent` | 鼠标点击时（`TGraphicControl` 内置支持）。 |
+| `OnAnimationEnd` | `TNotifyEvent` | 动图播完最后一遍时（一直循环的不会触发）。画面停在最后一帧。 |
 | `OnPictureChanged` | `TNotifyEvent` | `Picture` 发生任何变化时（赋值、就地编辑、清空）。用来刷新尺寸标签、置脏标志、重建缩略图。`TPicture.OnChange` 被控件自己占用（AutoSize 依赖它），所以这是唯一可用的接口。控件先完成自身反应（重算尺寸 + `Invalidate`）**再**回调。 |
 | `OnPaint` | `TNotifyEvent` | 控件画完之后（继承自 `TTyGraphicControl`），用来在图上叠加裁剪框、热点标记、水印。 |
 
@@ -214,6 +252,10 @@ Img.ImageWidth := 32;        // 0 = 用列表的 DefaultSize
 ---
 
 ## 8. 注意事项
+
+- **动图的纯函数可测：** `TyImageStreamFrameCount`（从 GIF / PNG 的块结构数帧）、`TyLoadImageAnimation`（解码）、
+  `TTyImageAnimation.Seek`（按清除方式合成任一帧）、`TyAnimationStep`（时间、换帧、遍数）都已单元测试
+  （`test.image.animation`）。
 
 - **透明：** `Transparent = False`（默认，与 `TImage` 一致）时先画 `TyImage` 表面作衬底；置 `True` 让图像直接浮在下层内容上。该属性同时管两件事：**跳过控件表面**（一直如此）与**启用图形自身的掩码 / 透明色**（写进 `Picture.Graphic.Transparent`）。后者从前没接，于是一张带真实掩码的位图无论怎么设都画成不透明的。
 - **模式组合：** `Proportional = True` 时 `Stretch` **不再被忽略**——它决定等比缩放是否允许**放大**（只缩 vs 可放）。两者都为 `True` 时不会变形填满，仍保持宽高比。`StretchIn/OutEnabled` 是更细的两道闸，压在这两个开关之上。
