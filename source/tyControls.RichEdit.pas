@@ -3490,20 +3490,23 @@ type
       disagree (TTyToolBar.Display and TTyTabCloseButton are the precedents). Set to the value
       it shows, nothing is rewritten.
 
-      rcmDefault is this control saying nothing: the theme's --richedit-colors then decides
-      - one line in a skin or in the controller's StyleOverride ('--richedit-colors: theme'
-      in its :root rule) switches every rich edit of an application - and where no layer
-      sets it, the document look. The look in force: ColorModeInForce.
+      rcmDefault is this control saying nothing (so is a word other than 'document' and
+      'theme'): the theme's --richedit-colors then decides - one line in a skin or in the
+      controller's StyleOverride ('--richedit-colors: theme' in its :root rule) switches every
+      rich edit of an application - and where no layer sets it, the document look. The look in
+      force: ColorModeInForce.
 
       The document look draws the text on paper: --paper fills everything inside the frame
-      (the padding too), automatic text is --paper-ink (black; the control's Font colour -
-      DefAttributes.Color - when it has one; on a dark ground - a page colour, a dark
-      PaperColor - its opposite, as on a highlight), and so are the caret, a
-      table's automatic lines, an input method's underline and a column's guide line; the
-      selection is --paper-selection, a link's automatic text --paper-link. The frame, the
-      focus ring and the bars stay the theme's; disabled, the theme's opacity fades the paper
-      with them. The theme look is the theme's ground and colours, the control as a field of
-      the user interface (a home page, a chat). }
+      (the padding too), automatic text is --paper-ink (black) - or the control's Font colour
+      (DefAttributes.Color) when it was set below the form, on the control or on a container
+      it inherits from, as in the theme look (#112) - and either ink stands out from the
+      ground by TextInk's rule: on a dark ground (a page colour, a dark PaperColor) its
+      opposite. So are the caret, a table's automatic lines and a column's guide line; an
+      input method's underline is in its text's ink. The selection is --paper-selection, a
+      link's automatic text --paper-link. The frame, the focus ring and the bars stay the
+      theme's; disabled, the theme's opacity fades the paper with them. The theme look is the
+      theme's ground and colours, the control as a field of the user interface (a home page,
+      a chat). }
     property ColorMode: TTyRichColorMode read GetColorMode write SetColorMode stored False
       default rcmDefault;
     { A tint of the paper for viewing (a reading mode): a VIEW of --paper in this control's
@@ -3512,11 +3515,13 @@ type
       saved file, and a document's own page colour (DocumentColor) wins over it. It reaches
       both looks: in the document look it is the paper; in the theme look it is laid under the
       text as a page colour would be (the theme's --paper is the document look's alone).
-      clDefault: not set here - the theme's paper, or in the theme look the theme's ground. }
+      clDefault: not set here - the theme's paper, or in the theme look the theme's ground. A
+      transparent --paper is none, here or in the theme (the theme's: white). }
     property PaperColor: TColor read GetPaperColor write SetPaperColor stored False
       default clDefault;
     { The look the control draws in now: rcmDocument or rcmTheme, never rcmDefault - its
-      own --richedit-colors, else the theme's, else the document look. }
+      own --richedit-colors when that is 'document' or 'theme', else the theme layer's, else
+      the document look. }
     function ColorModeInForce: TTyRichColorMode;
     { The user's action for the space before and after the paragraphs the selection touches,
       points (ApplyParagraphFormat's rules: refused by ReadOnly, told once). }
@@ -14718,12 +14723,16 @@ begin
 end;
 
 function TTyCustomRichEdit.ColorModeInForce: TTyRichColorMode;
+var
+  m: TTyRichColorMode;
 begin
-  // the control's own word, else the theme's (StyleToken); none, or another word: the paper
-  if TyRichColorModeOf(StyleToken(TyRichColorsToken, '')) = rcmTheme then
-    Result := rcmTheme
-  else
-    Result := rcmDocument;
+  { The control's own word decides when it is one it knows (what ColorMode shows); none, or
+    another word, is nothing said here: the theme layer's token, and where no layer has a
+    word it knows, the paper. }
+  m := GetColorMode;
+  if m = rcmDefault then
+    m := TyRichColorModeOf(ActiveController.Model.ResolveToken(TyRichColorsToken));
+  if m = rcmTheme then Result := rcmTheme else Result := rcmDocument;
 end;
 
 function TTyCustomRichEdit.GetColorMode: TTyRichColorMode;
@@ -14772,12 +14781,17 @@ begin
 end;
 
 function TTyCustomRichEdit.PaperGround: TColor;
+var
+  c: TTyColor;
 begin
   // the document's own page colour is its content: it wins over the paper, a tint too
-  if FDoc.DocumentColor <> clNone then
-    Result := FDoc.DocumentColor
-  else
-    Result := TyColorToLCL(StyleColor(TyRichPaperToken, TyRGBA(255, 255, 255, 255)));
+  if FDoc.DocumentColor <> clNone then Exit(FDoc.DocumentColor);
+  { A transparent --paper is no paper, wherever it is written (as PaperColor reads it): the
+    control's own is passed over for the theme layer's, the theme layer's for white. }
+  if OwnStyleColor(TyRichPaperToken, c) and (TyAlphaOf(c) > 0) then Exit(TyColorToLCL(c));
+  c := ActiveController.Model.ResolveColorToken(TyRichPaperToken, TyRGBA(255, 255, 255, 255));
+  if TyAlphaOf(c) = 0 then c := TyRGBA(255, 255, 255, 255);
+  Result := TyColorToLCL(c);
 end;
 
 function TTyCustomRichEdit.FrameStyle: TTyStyleSet;
@@ -18396,10 +18410,17 @@ begin
     AStyle.Ground := PaperGround;
     AStyle.TextColor := TyColorToBGRA(StyleColor(TyRichPaperInkToken, TyRGBA(0, 0, 0, 255)));
     { The control's own Font colour (DefAttributes.Color) is the document's automatic colour:
-      it wins over the paper's ink as it does over the theme's text colour. clWindowText is
-      Delphi's "automatic" (TyRichTextColorIn). }
-    if not ParentFont and (TyRichTextColorIn(Font.Color) <> clDefault) then
-      AStyle.TextColor := ColorToBGRA(ColorToRGB(Font.Color));
+      it wins over the paper's ink as it does over the theme's text colour, by the same rule
+      (#112, TyApplyControlFont): it counts when it was set below the form - on the control
+      or on a container it inherits from; equal all the way up, it is the form's and the paper
+      keeps its ink. clWindowText is Delphi's "automatic" (TyRichTextColorIn) and does not
+      count. In every state: the document look has no disabled colour of the theme's to keep -
+      the theme's opacity fades the ink with the paper. Either ink goes through TextInk's
+      contrast with the ground, as any automatic text does. }
+    s := Default(TTyStyleSet);
+    TyApplyControlFont(s, Self, []);
+    if (tpTextColor in s.Present) and (TyRichTextColorIn(Font.Color) <> clDefault) then
+      AStyle.TextColor := TyColorToBGRA(s.TextColor);
     AStyle.TableBorder := AStyle.TextColor;
     // (the default theme's light selection where no layer has a paper selection)
     AStyle.SelectionBack := TyColorToBGRA(StyleColor(TyRichPaperSelectionToken,

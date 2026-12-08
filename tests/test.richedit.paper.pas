@@ -15,7 +15,7 @@ interface
 
 uses
   Classes, SysUtils, Types, Math, fpcunit, testregistry, Controls, Graphics, LCLType, Forms,
-  BGRABitmap, BGRABitmapTypes,
+  ExtCtrls, BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.StyleModel, tyControls.Painter, tyControls.Controller,
   tyControls.BuiltinThemes, tyControls.Css.Parser, tyControls.RichEdit.Layout,
   tyControls.RichEdit, test.richedit.control;
@@ -26,6 +26,7 @@ type
   public
     procedure GuideOn(ACanvas: TCanvas);
     function StyleNow: TTyStyleSet;
+    procedure UseParentFont(AOn: Boolean);
   end;
 
   TTyRichEditPaperTest = class(TTestCase)
@@ -42,6 +43,12 @@ type
     function Shot(ARich: TPaperProbe; AViaPaint: Boolean = False;
       ABack: TColor = $FF00FF): TBGRABitmap;
     function CaretPx(ARich: TPaperProbe): TBGRAPixel;
+    // a paint as the window's of the whole control (the kept frame reused while it may be)
+    procedure PaintAll;
+    // pixels of the kept surface that are AColor
+    function SurfaceCount(const AColor: TBGRAPixel): Integer;
+    // a point inside the character at APos
+    function At(APos: Integer): TPoint;
     function GuidePx(ARich: TPaperProbe): TBGRAPixel;
   protected
     procedure SetUp; override;
@@ -63,6 +70,10 @@ type
     procedure TestADisabledControlFadesItsPaper;
     procedure TestChangingTheLookRepaints;
     procedure TestTheControlsFontColourIsTheInkOnThePaper;
+    procedure TestATransparentPaperIsNoPaper;
+    procedure TestAnUnknownOwnWordLeavesTheLookToTheTheme;
+    procedure TestAClickAndABlinkDrawNoTextOnThePaper;
+    procedure TestTheSelectionIsPaintedOnThePaper;
   end;
 
 implementation
@@ -84,6 +95,11 @@ end;
 function TPaperProbe.StyleNow: TTyStyleSet;
 begin
   Result := CurrentStyle;
+end;
+
+procedure TPaperProbe.UseParentFont(AOn: Boolean);
+begin
+  ParentFont := AOn;
 end;
 
 function SamePx(const A, B: TBGRAPixel): Boolean;
@@ -314,6 +330,45 @@ begin
   finally
     bmp.Free;
   end;
+end;
+
+procedure TTyRichEditPaperTest.PaintAll;
+var
+  bmp: TBitmap;
+begin
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(FRich.Width, FRich.Height);
+    FRich.PaintPart(bmp.Canvas, Rect(0, 0, FRich.Width, FRich.Height), True);
+  finally
+    bmp.Free;
+  end;
+end;
+
+function TTyRichEditPaperTest.SurfaceCount(const AColor: TBGRAPixel): Integer;
+var
+  x, y: Integer;
+  p: PBGRAPixel;
+begin
+  Result := 0;
+  for y := 0 to FRich.Height * FRich.Scale - 1 do
+  begin
+    p := FRich.Surf.ScanLine[y];
+    for x := 0 to FRich.Width * FRich.Scale - 1 do
+    begin
+      if SamePx(p^, AColor) then Inc(Result);
+      Inc(p);
+    end;
+  end;
+end;
+
+function TTyRichEditPaperTest.At(APos: Integer): TPoint;
+var
+  r: TRect;
+begin
+  r := FRich.PositionRect(APos);
+  Result := Point(r.Left + 1, (r.Top + r.Bottom) div 2);
 end;
 
 { 1. Nothing set, the default theme's dark mode: the document look - white paper (padding
@@ -675,25 +730,33 @@ begin
 end;
 
 { 13. Every built-in skin, both modes: automatic text stands out from the paper; a switch of
-  the mode repaints the paper (white still). }
+  the theme or the mode repaints the paper (white still) and the frame: what a paint as the
+  window's shows of the border and the padding is what a full paint draws - in the default
+  theme, whose border differs between its modes, the frame is drawn again at the switch. }
 procedure TTyRichEditPaperTest.TestEveryBuiltinSkinKeepsTheInkReadable;
 var
   names, modes: TStringArray;
-  i, m, k: Integer;
+  i, m, k, j: Integer;
   mode, who: string;
   st: TTyRichPaintStyle;
   ground: TBGRAPixel;
   ratio: Double;
-  bg: TBGRABitmap;
+  bg, fresh: TBGRABitmap;
   a: TRect;
-  p: TBGRAPixel;
+  p, lightBorder: TBGRAPixel;
   has: Boolean;
+  probes: array[0..2] of TPoint;
 begin
   TyRegisterBuiltinThemes;
   names := TyBuiltinThemeNames;
   AssertTrue('the built-in themes', Length(names) >= 17);
   LoadRtf(FRich, AutoDoc);
   a := FRich.Area;
+  // the top border, the left border, the top padding: what the frame draws
+  probes[0] := Point(FRich.Width div 2, 0);
+  probes[1] := Point(0, FRich.Height div 2);
+  probes[2] := Point(FRich.Width div 2, a.Top - 2);
+  lightBorder := BGRAPixelTransparent;
   for i := 0 to High(names) do
   begin
     FCtl.ThemeName := names[i];
@@ -715,11 +778,30 @@ begin
       AssertTrue(Format('%s: the ink %s on the paper %s: %.2f', [who,
         PxStr(TyRichAutoInk(st)), PxStr(ground), ratio]), ratio >= 4.5);
       // a paint as the window's: the kept frame is not the last mode's
+      FRich.ResetCounts;
       bg := Shot(FRich, True);
+      // (RenderTo draws everything now: the frame as it is in this theme and mode)
+      fresh := Shot(FRich);
       try
         p := bg.GetPixel(a.Right - 3, a.Bottom - 3);
         AssertTrue(who + ': the paper after the switch ' + PxStr(p), SameRgb(p, st.Ground));
+        for j := 0 to High(probes) do
+          AssertTrue(Format('%s: the frame at (%d,%d) is this mode''s: %s, a full paint %s',
+            [who, probes[j].X, probes[j].Y, PxStr(bg.GetPixel(probes[j].X, probes[j].Y)),
+            PxStr(fresh.GetPixel(probes[j].X, probes[j].Y))]),
+            SamePx(bg.GetPixel(probes[j].X, probes[j].Y),
+            fresh.GetPixel(probes[j].X, probes[j].Y)));
+        if names[i] = 'default' then
+          if m = 0 then
+            lightBorder := bg.GetPixel(probes[0].X, probes[0].Y)
+          else
+          begin
+            AssertFalse(who + ': the dark border differs from the light one ' +
+              PxStr(lightBorder), SamePx(lightBorder, bg.GetPixel(probes[0].X, probes[0].Y)));
+            AssertTrue(who + ': the frame drawn again at the switch', FRich.FramePaints > 0);
+          end;
       finally
+        fresh.Free;
         bg.Free;
       end;
     end;
@@ -810,6 +892,8 @@ end;
 { 16. The control's own Font colour (DefAttributes.Color) is the automatic colour on the paper
   as on the theme's ground; clWindowText is Delphi's automatic: the paper's ink. }
 procedure TTyRichEditPaperTest.TestTheControlsFontColourIsTheInkOnThePaper;
+var
+  top, mid: TPanel;
 begin
   Dark;
   // an ink of the paper's that no system colour is
@@ -829,6 +913,146 @@ begin
   FRich.Font.Color := clDefault;
   AssertTrue('clDefault: the paper''s ink ' + PxStr(FRich.Style.TextColor),
     SamePx(BGRA($20, $30, $40, 255), FRich.Style.TextColor));
+  { Whether the font's colour counts is the package's rule (#112), as in the theme look: set
+    below the form - on the control or on a container it inherits from. }
+  top := TPanel.Create(nil);
+  mid := TPanel.Create(nil);
+  try
+    mid.Parent := top;
+    FRich.Parent := mid;
+    // a ParentFont rich edit inside a panel whose colour was set: the panel's colour
+    FRich.UseParentFont(True);
+    mid.Font.Color := clRed;
+    AssertEquals('(the panel''s font, inherited)', clRed, FRich.Font.Color);
+    AssertTrue('inside a coloured panel: its colour ' + PxStr(FRich.Style.TextColor),
+      SamePx(BGRA(255, 0, 0, 255), FRich.Style.TextColor));
+    AssertEquals('what DefAttributes reads is shown', clRed, FRich.DefAttributes.Color);
+    FRich.ColorMode := rcmTheme;
+    AssertTrue('the theme look takes it too ' + PxStr(FRich.Style.TextColor),
+      SamePx(BGRA(255, 0, 0, 255), FRich.Style.TextColor));
+    FRich.ColorMode := rcmDefault;
+    // a colour of its own equal to the form's: the form's - the paper's ink
+    top.Font.Color := clBlue;
+    mid.Font.Color := clBlue;
+    AssertEquals('(the form''s colour down to the panel)', clBlue, mid.Font.Color);
+    FRich.UseParentFont(False);
+    FRich.Font.Color := clBlue;
+    AssertTrue('a colour equal to the form''s: the paper''s ink ' + PxStr(FRich.Style.TextColor),
+      SamePx(BGRA($20, $30, $40, 255), FRich.Style.TextColor));
+    FRich.ColorMode := rcmTheme;
+    AssertFalse('the theme look leaves it to the theme too ' + PxStr(FRich.Style.TextColor),
+      SamePx(BGRA(0, 0, 255, 255), FRich.Style.TextColor));
+  finally
+    FRich.Parent := nil;
+    mid.Free;
+    top.Free;
+  end;
+end;
+
+{ A transparent --paper is no paper, wherever it is written: the control's own is passed over
+  for the theme's paper; the theme's, for white. }
+procedure TTyRichEditPaperTest.TestATransparentPaperIsNoPaper;
+var
+  bg: TBGRABitmap;
+  a: TRect;
+  p: TBGRAPixel;
+begin
+  Dark;
+  LoadRtf(FRich, AutoDoc);
+  FRich.StyleOverride := '--paper: transparent;';
+  AssertEquals('PaperColor: not set', clDefault, FRich.PaperColor);
+  AssertEquals('the paper is white', $FFFFFF, ColorToRGB(FRich.Style.Ground));
+  bg := Shot(FRich);
+  try
+    a := FRich.Area;
+    p := bg.GetPixel((a.Left + a.Right) div 2, a.Bottom - 3);
+    AssertTrue('drawn white ' + PxStr(p), IsWhite(p));
+    p := bg.GetPixel((a.Left + a.Right) div 2, a.Top - 2);
+    AssertTrue('the padding too ' + PxStr(p), IsWhite(p));
+  finally
+    bg.Free;
+  end;
+  FCtl.StyleOverride := ':root { --paper: #C7EDCC; }';
+  AssertEquals('the theme''s paper under a transparent one of its own', Mint,
+    ColorToRGB(FRich.Style.Ground));
+  FRich.StyleOverride := '';
+  FCtl.StyleOverride := ':root { --paper: transparent; }';
+  AssertEquals('a transparent paper in the theme: white', $FFFFFF,
+    ColorToRGB(FRich.Style.Ground));
+end;
+
+{ The control's own --richedit-colors decides only with a word it knows; another word is
+  nothing said here: the theme layer's token decides. }
+procedure TTyRichEditPaperTest.TestAnUnknownOwnWordLeavesTheLookToTheTheme;
+begin
+  FRich.StyleOverride := '--richedit-colors: purple;';
+  FCtl.StyleOverride := ':root { --richedit-colors: theme; }';
+  AssertEquals('nothing said here', Ord(rcmDefault), Ord(FRich.ColorMode));
+  AssertEquals('the controller''s word', Ord(rcmTheme), Ord(FRich.ColorModeInForce));
+  AssertFalse('the theme look: no paper', FRich.Style.HasGround);
+  FCtl.StyleOverride := '';
+  AssertEquals('no layer says: the document look', Ord(rcmDocument),
+    Ord(FRich.ColorModeInForce));
+end;
+
+{ On the paper as in the theme look (the control suite's TestAClickAndABlinkDrawNoText): a click
+  that only places the caret and the caret's blink draw no block and no frame. }
+procedure TTyRichEditPaperTest.TestAClickAndABlinkDrawNoTextOnThePaper;
+var
+  p: TPoint;
+  px: TBGRAPixel;
+begin
+  Dark;
+  LoadRtf(FRich, AutoDoc);
+  AssertEquals('the document look', Ord(rcmDocument), Ord(FRich.ColorModeInForce));
+  FRich.ForceFocus := True;
+  PaintAll;
+  FRich.ResetCounts;
+  p := At(5);
+  FRich.PressAt(p.X, p.Y);
+  FRich.ReleaseAt(p.X, p.Y);
+  AssertEquals('the caret placed', Int64(5), FRich.CaretIndex);
+  PaintAll;
+  AssertEquals('the click drew no block', 0, FRich.BlockPaints);
+  AssertEquals('nor the frame', 0, FRich.FramePaints);
+  px := CaretPx(FRich);
+  AssertTrue('the caret in the paper''s ink ' + PxStr(px), AllBelow(px, 40));
+  FRich.ResetCounts;
+  FRich.Blink;
+  PaintAll;
+  FRich.Blink;
+  PaintAll;
+  AssertEquals('the blinks drew no block', 0, FRich.BlockPaints);
+  AssertEquals('nor the frame', 0, FRich.FramePaints);
+end;
+
+{ On the paper as in the theme look (the control suite's TestTheSelectionIsPainted): the blocks
+  paint the selection on the kept surface, in --paper-selection. }
+procedure TTyRichEditPaperTest.TestTheSelectionIsPaintedOnThePaper;
+var
+  sel: TBGRAPixel;
+  part: Integer;
+begin
+  Dark;
+  // a solid colour of its own: the theme's is translucent (blended with the paper)
+  FRich.StyleOverride := '--paper-selection: #FF0000;';
+  LoadRtf(FRich, AutoDoc);
+  AssertEquals('the document look', Ord(rcmDocument), Ord(FRich.ColorModeInForce));
+  sel := FRich.Style.SelectionBack;
+  AssertTrue('the paper''s selection ' + PxStr(sel), SamePx(BGRA(255, 0, 0, 255), sel));
+  PaintAll;
+  AssertEquals('nothing selected', 0, SurfaceCount(sel));
+  FRich.SelStart := 4;
+  FRich.SelLength := 3;
+  PaintAll;
+  part := SurfaceCount(sel);
+  AssertTrue('a part selected', part > 0);
+  FRich.SelectAll;
+  PaintAll;
+  AssertTrue('all selected: more', SurfaceCount(sel) > part);
+  FRich.CollapseSelection;
+  PaintAll;
+  AssertEquals('none again', 0, SurfaceCount(sel));
 end;
 
 initialization
