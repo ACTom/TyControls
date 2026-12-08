@@ -283,9 +283,9 @@ end;
 function TTyCustomCheckListBox.GetState(AIndex: Integer): TCheckBoxState;
 var v: PtrInt;
 begin
-  v := ItemFlags(AIndex);
-  if (v and ckHeader) <> 0 then Exit(cbUnchecked);   // a caption has no check
-  v := v and ckStateMask;
+  { A caption reads cbUnchecked without a case of its own: SetHeader clears its state bits
+    and SetState will not write them. }
+  v := ItemFlags(AIndex) and ckStateMask;
   // 3 is not a state; a caller that stuffed its own object into Objects[] should not make
   // this raise. Clamp rather than range-check.
   if v > Ord(High(TCheckBoxState)) then v := Ord(cbUnchecked);
@@ -430,8 +430,7 @@ const
 begin
   if (AIndex < 0) or (AIndex >= Items.Count) then Exit;
   if not GetItemEnabled(AIndex) then Exit;   { a disabled row does not move }
-  if GetHeader(AIndex) then Exit;            { nor a caption }
-  SetState(AIndex, NextState[GetState(AIndex)][FAllowGrayed]);
+  SetState(AIndex, NextState[GetState(AIndex)][FAllowGrayed]);   { nor a caption: SetState }
   { #164: no ClickCheck -- OnClickCheck is the user's click or Space, as in LCL (checklst.pas:242,
     :339); a toggle from code fired it too. }
 end;

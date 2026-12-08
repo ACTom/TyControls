@@ -39,6 +39,7 @@ type
     FRectSeen: array of TRect;
     FBrushSeen: array of TColor;
     FInkSeen: array of TColor;
+    FHeightSeen: array of Integer;
     FStaleInkRows: Integer;
     FMeasureCalls: Integer;
     FMeasureSeed: array of Integer;
@@ -67,6 +68,7 @@ type
     procedure TestHandlerReplacesTheRowContentOnly;
     procedure TestHandlerDrawsOnTheCompositedCanvas;
     procedure TestRowsClipToTheirOwnRow;
+    procedure TestScrolledRowsClipToTheBox;
     procedure TestEveryRowInksWithItsOwnState;
     procedure TestCanvasComesDressedAsTheRow;
     procedure TestDefaultDrawItemPaintsTheRowForAHandler;
@@ -176,6 +178,7 @@ begin
   RecordCall(Index, ARect, AState);
   SetLength(FBrushSeen, FCalls); FBrushSeen[FCalls - 1] := ColorToRGB(ACanvas.Brush.Color);
   SetLength(FInkSeen, FCalls);   FInkSeen[FCalls - 1] := ColorToRGB(ACanvas.Font.Color);
+  SetLength(FHeightSeen, FCalls); FHeightSeen[FCalls - 1] := ACanvas.Font.Height;
 end;
 
 procedure TListBoxOwnerDrawTest.HandleSameStateEveryCall(Sender: TObject; ACanvas: TCanvas;
@@ -360,6 +363,28 @@ begin
   finally Img.Free; end;
 end;
 
+procedure TListBoxOwnerDrawTest.TestScrolledRowsClipToTheBox;
+var
+  l: TODList;
+  Img: TBGRABitmap;
+  r: TRect;
+  y: Integer;
+begin
+  { With ScrollWidth the rows run past the box on the trailing side; the handler gets that
+    whole row, and the box's interior is what keeps its fill off the frame. }
+  l := MakeList(lbOwnerDrawFixed, @HandleOverflowing);
+  l.ScrollWidth := 400;
+  Img := Snap(l);
+  try
+    r := FRectSeen[0];
+    AssertTrue('the row runs past the box', r.Right > W);
+    y := (r.Top + r.Bottom) div 2;
+    AssertFalse('the right-hand frame is not painted over',
+      IsGreenInk(Img.GetPixel(W - 1, y)));
+    AssertTrue('the row is filled up to it', IsGreenInk(Img.GetPixel(W - 8, y)));
+  finally Img.Free; end;
+end;
+
 procedure TListBoxOwnerDrawTest.TestEveryRowInksWithItsOwnState;
 const
   SeedRed = TColor($0000DC);
@@ -430,6 +455,9 @@ begin
   AssertEquals('a resting row''s brush is the box''s ground',
     TyColorToLCL(box.Background.Color), FBrushSeen[0]);
   AssertEquals('and its font the row ink', TyColorToLCL(rest.TextColor), FInkSeen[0]);
+  AssertEquals('the font is the size the box''s own text is drawn at',
+    -TyFontHeightPx(TyEffectiveFontSizeLogical(TyResolveFontSize(rest, True, 0,
+      l.ActiveController)), 96), FHeightSeen[0]);
 end;
 
 procedure TListBoxOwnerDrawTest.TestDefaultDrawItemPaintsTheRowForAHandler;
@@ -670,7 +698,7 @@ begin
   c.Items.Add('Group'); c.Items.Add('Item');
   c.Header[0] := True;
   c.Style := lbOwnerDrawFixed;
-  c.OnDrawItem := @HandleSilent;
+  c.OnDrawItem := @HandleRecordCanvas;
   Bmp := TBitmap.Create;
   try
     RenderInto(c, Bmp);
@@ -679,6 +707,8 @@ begin
   row := c.CallItemContentRect(0);
   AssertEquals('a header has no check box: its rect is the whole row', row.Left, FRectSeen[0].Left);
   AssertTrue('an item''s is not', FRectSeen[1].Left > row.Left);
+  AssertTrue('the header''s canvas comes with its band as the ground, not the list''s',
+    FBrushSeen[0] <> FBrushSeen[1]);
 end;
 
 initialization

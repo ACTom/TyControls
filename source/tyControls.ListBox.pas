@@ -74,8 +74,7 @@ type
       Index: Integer;
       State: TOwnerDrawState;
       FontName: string;
-      FontPx: Integer;
-      FontStyles: TFontStyles;
+      FontSize, FontWeight: Integer;   // the row style's, as the painter takes them
       Ink, Ground: TColor;
     end;
   private
@@ -92,6 +91,7 @@ type
     FDrawQueueCount: Integer;
     FDrawQueueing: Boolean;
     FDrawGround: TColor;
+    FDrawPPI: Integer;
     FItems: TStringList;
     FItemIndex: Integer;
     FItemHeight: Integer;
@@ -1440,7 +1440,7 @@ var
   l, r: Integer;
 begin
   Result := 0;
-  if (FScrollWidth <= 0) or (FColumns > 0) then Exit;   // columns scroll by column, not by px
+  if FScrollWidth <= 0 then Exit;
   RowViewportBounds(Width, Font.PixelsPerInch, l, r);
   Result := MulDiv(FScrollWidth, Font.PixelsPerInch, 96) - (r - l);
   if Result < 0 then Result := 0;
@@ -2323,6 +2323,7 @@ begin
     drawing straight to a bitmap) cannot leak rows into the next. }
   FDrawQueueCount := 0;
   FDrawQueueing := OwnerDrawsItems;
+  FDrawPPI := APPI;
   P := TTyPainter.Create;
   try
     R := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
@@ -2761,8 +2762,8 @@ begin
     wash, a header's band), the box's where the row has none -- so a handler written for
     VCL's prepared canvas, FillRect and TextOut, paints the colours the box would. }
   d.FontName := AStyle.FontName;
-  d.FontPx := MulDiv(ResolveFontSize(AStyle), Font.PixelsPerInch, 96);
-  d.FontStyles := TyFontStylesOf(AStyle.FontWeight);
+  d.FontSize := ResolveFontSize(AStyle);
+  d.FontWeight := AStyle.FontWeight;
   d.Ink := TyColorToLCL(AStyle.TextColor);
   d.Ground := FDrawGround;
   if (tpBackground in AStyle.Present) and (AStyle.Background.Kind = tfkSolid) then
@@ -2804,9 +2805,11 @@ begin
       IntersectClipRect(ACanvas.Handle, R.Left, R.Top, R.Right, R.Bottom);
       ACanvas.Brush.Style := bsSolid;
       ACanvas.Brush.Color := FDrawQueue[k].Ground;
-      if FDrawQueue[k].FontName <> '' then ACanvas.Font.Name := FDrawQueue[k].FontName;
-      ACanvas.Font.Height := -FDrawQueue[k].FontPx;
-      ACanvas.Font.Style := FDrawQueue[k].FontStyles;
+      { The font the box draws the row's text in, set up the way the painter's text is
+        measured (face, pixel height at this scale, style) -- so a handler's TextOut is the
+        size the box's own rows are. }
+      TyConfigureMeasureFont(ACanvas, FDrawQueue[k].FontName, FDrawQueue[k].FontSize,
+        FDrawQueue[k].FontWeight, FDrawPPI);
       ACanvas.Font.Color := FDrawQueue[k].Ink;
       DrawItem(ACanvas, FDrawQueue[k].Index, R, FDrawQueue[k].State);
     finally

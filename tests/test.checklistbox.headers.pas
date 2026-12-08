@@ -16,8 +16,11 @@ type
   THdrList = class(TTyCheckListBox)
   public
     Clicks: Integer;
+    Invalidations: Integer;
+    procedure Invalidate; override;
     procedure Render(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure Click(X, Y: Integer);
+    procedure Hover(X, Y: Integer);
     function CellRect(AIndex: Integer): TRect;
     procedure CountClick(Sender: TObject);
   end;
@@ -38,6 +41,8 @@ type
     procedure TestTheKeysAndTheSelectionStepOverHeaders;
     procedure TestAClickOnAHeaderNeitherSelectsNorToggles;
     procedure TestAHeaderIsABandWithoutACheckBox;
+    procedure TestAHeaderTakesNoHover;
+    procedure TestCheckAllOverHeadersRepaintsOnlyForChanges;
     procedure TestHeaderColorsAreViewsOfTheTokens;
     procedure TestEverySkinDressesTheHeader;
   end;
@@ -55,6 +60,17 @@ procedure THdrList.Click(X, Y: Integer);
 begin
   MouseDown(mbLeft, [ssLeft], X, Y);
   MouseUp(mbLeft, [ssLeft], X, Y);
+end;
+
+procedure THdrList.Hover(X, Y: Integer);
+begin
+  MouseMove([], X, Y);
+end;
+
+procedure THdrList.Invalidate;
+begin
+  Inc(Invalidations);
+  inherited Invalidate;
 end;
 
 function THdrList.CellRect(AIndex: Integer): TRect;
@@ -138,6 +154,49 @@ begin
   c.CheckAll(cbChecked);
   AssertEquals('CheckAll ticks the three items and no header', 3, c.CheckedCount);
   AssertTrue('the items are ticked', c.Checked[1] and c.Checked[2] and c.Checked[4]);
+  c.Header[3] := False;
+  AssertFalse('a write refused while it was a header does not turn up once it is not',
+    c.Checked[3]);
+end;
+
+procedure TCheckListHeaderTest.TestAHeaderTakesNoHover;
+var
+  c: THdrList;
+  Img: TBGRABitmap;
+  hdr: TRect;
+  rest, hovered: TBGRAPixel;
+begin
+  { The pointer over a caption is not over something it can pick: the band stays as it is. }
+  c := MakeList;
+  hdr := c.CellRect(3);
+  Img := Snap(c);
+  try rest := Img.GetPixel(hdr.Right - 3, hdr.Top + 3); finally Img.Free; end;
+  c.Hover(hdr.Left + 30, (hdr.Top + hdr.Bottom) div 2);
+  Img := Snap(c);
+  try hovered := Img.GetPixel(hdr.Right - 3, hdr.Top + 3); finally Img.Free; end;
+  AssertTrue(Format('the band does not light up (R%d G%d B%d -> R%d G%d B%d)',
+    [rest.red, rest.green, rest.blue, hovered.red, hovered.green, hovered.blue]),
+    SameInk(rest, hovered, 2));
+  hdr := c.CellRect(4);
+  Img := Snap(c);
+  try rest := Img.GetPixel(hdr.Right - 3, hdr.Top + 3); finally Img.Free; end;
+  c.Hover(hdr.Left + 30, (hdr.Top + hdr.Bottom) div 2);
+  Img := Snap(c);
+  try hovered := Img.GetPixel(hdr.Right - 3, hdr.Top + 3); finally Img.Free; end;
+  AssertFalse('an item under the pointer does (the probe can see a hover)',
+    SameInk(rest, hovered, 2));
+end;
+
+procedure TCheckListHeaderTest.TestCheckAllOverHeadersRepaintsOnlyForChanges;
+var c: THdrList;
+begin
+  { CheckAll starts an update only for a row it changes; a caption is not one, so a list
+    whose items are all ticked is left alone. }
+  c := MakeList;
+  c.Checked[1] := True; c.Checked[2] := True; c.Checked[4] := True;
+  c.Invalidations := 0;
+  c.CheckAll(cbChecked);
+  AssertEquals('nothing to change, nothing repainted', 0, c.Invalidations);
 end;
 
 procedure TCheckListHeaderTest.TestBecomingAHeaderDropsTheCheckAndTheSelection;
