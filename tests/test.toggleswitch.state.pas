@@ -253,6 +253,11 @@ begin
   sw.Preferred(withLonger);
   AssertTrue('a longer text, more room -- even while the other is shown', withLonger > withState);
   AssertTrue('the floor follows', sw.Constraints.MinWidth >= withLonger);
+  sw.Caption := '';
+  AssertTrue('a state text alone has a floor too (a bare switch has none)',
+    sw.Constraints.MinWidth > 44);
+  sw.ShowStateCaption := False;
+  AssertEquals('bare again: no floor', 0, sw.Constraints.MinWidth);
 end;
 
 function SameRegion(A, B: TBGRABitmap; AX0, AX1: Integer): Boolean;

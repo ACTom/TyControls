@@ -57,6 +57,7 @@ type
     procedure TestDefaultIsOn;
     procedure TestOffDrawsTheAmpersand;
     procedure TestOffMeasuresTheAmpersand;
+    procedure TestTurningItOffRefitsAutoSize;
     procedure TestOffAnswersNoAltKey;
   end;
 
@@ -461,6 +462,27 @@ begin
     L.ShowAccelChar := False;
     L.Preferred(wOff, h);
     AssertTrue(Format('the drawn ampersands are measured (%d > %d)', [wOff, wOn]), wOff > wOn);
+  finally
+    L.Free;
+  end;
+end;
+
+procedure TLabelShowAccelCharTest.TestTurningItOffRefitsAutoSize;
+var
+  L: TTyLabel;
+  w0, h0, w1, h1: Integer;
+begin
+  L := TTyLabel.Create(nil);
+  try
+    L.Font.PixelsPerInch := 96;
+    L.AutoSize := True;
+    L.Caption := 'A && B && C && D & E';
+    w0 := 0; h0 := 0;
+    L.GetPreferredSize(w0, h0);   // primes the cached size AutoSize uses
+    L.ShowAccelChar := False;
+    w1 := 0; h1 := 0;
+    L.GetPreferredSize(w1, h1);
+    AssertTrue(Format('the cached size is measured again (%d > %d)', [w1, w0]), w1 > w0);
   finally
     L.Free;
   end;
