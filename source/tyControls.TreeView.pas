@@ -375,6 +375,10 @@ type
     FCheckType:     TTyCheckType;
     FCheckState:    TTyCheckState;
     FHint:          string;          // #416: the node's own hint
+    { #416: SortType's two keys changed since the tree last heard of this item -- the only
+      changes that sort its level again (ItemStateChanged), as in LCL's SetText / SetData. }
+    FTextChanged:   Boolean;
+    FDataChanged:   Boolean;
     FData:          Pointer;
     FNode:          PTyTreeNode;
     function  GetTreeNodes: TTyTreeNodes;
@@ -1809,6 +1813,7 @@ procedure TTyTreeNodeItem.SetText(const AValue: TCaption);
 begin
   if FText = AValue then Exit;
   FText := AValue;
+  FTextChanged := True;   { #416: SortType's key }
   Changed(False);
 end;
 
@@ -2010,7 +2015,10 @@ begin
   nodes := GetTreeNodes;
   if (nodes <> nil) and (nodes.GetOwner is TTyCustomTreeView)
     and (TTyCustomTreeView(nodes.GetOwner).SortType in [stData, stBoth]) then
+  begin
+    FDataChanged := True;
     Changed(False);
+  end;
 end;
 
 { 父 = 往前找第一个 Level 更小的条目。 }
@@ -4399,13 +4407,20 @@ begin
   if csLoading in ComponentState then Exit;
   if not FItemMode or FItemsPending then Exit;
   ApplyItemToNode(AItem);
-  { #416: a caption (or Data) that changed may move under SortType -- LCL's TTreeNode.SetText.
-    Asking on every change of an item is a stable sort of a sorted level when it was not the
-    text: nothing moves. }
-  if SortTypeKeepsOrder and (AItem <> nil) and (AItem.Node <> nil) then
+  { #416: a caption that changed may move under stText / stBoth, a Data under stData / stBoth
+    -- LCL's TTreeNode.SetText / SetData, and nothing else does: an icon, a check mark or a
+    hint sorting the level again made a loop over a thousand items take seconds. }
+  if (AItem <> nil) and (AItem.FTextChanged or AItem.FDataChanged) then
   begin
-    MarkSortPending(AItem.Node^.Parent);
-    if FUpdateDepth = 0 then FlushPendingSorts;
+    if SortTypeKeepsOrder and (AItem.Node <> nil)
+      and ((AItem.FTextChanged and (FSortType in [stText, stBoth]))
+        or (AItem.FDataChanged and (FSortType in [stData, stBoth]))) then
+    begin
+      MarkSortPending(AItem.Node^.Parent);
+      if FUpdateDepth = 0 then FlushPendingSorts;
+    end;
+    AItem.FTextChanged := False;
+    AItem.FDataChanged := False;
   end;
   RequestRepaint;
 end;
@@ -4636,6 +4651,8 @@ begin
       if lvl = 0 then node := AddChild(nil) else node := AddChild(stack[lvl - 1]);
       it.FNode := node;
       it.FLevel := lvl;
+      it.FTextChanged := False;   { #416: the rebuild sorts every level SortType keeps }
+      it.FDataChanged := False;
       StampItemRef(node, i);
       stack[lvl] := node;
     end;

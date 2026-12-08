@@ -157,10 +157,13 @@ type
 
   TTreeSortTypeTest = class(TTreeVclTestBase)
   private
+    FCompares: Integer;
     procedure DataText(Sender: TTyCustomTreeView; Node: PTyTreeNode; var Text: string);
     procedure FreeData(Sender: TTyCustomTreeView; Node: PTyTreeNode);
     procedure ByData(Sender: TTyCustomTreeView; Node1, Node2: PTyTreeNode; Column: Integer;
       var CompareResult: Integer);
+    procedure CountingByText(Sender: TTyCustomTreeView; Node1, Node2: PTyTreeNode;
+      Column: Integer; var CompareResult: Integer);
     procedure ByLengthInColumn1(Sender: TTyCustomTreeView; Node1, Node2: PTyTreeNode;
       Column: Integer; var CompareResult: Integer);
     { the captions of AParent's children (nil: the top level), in order, comma-joined }
@@ -177,6 +180,7 @@ type
     procedure TestTheVirtualModeSortsBeforeItIsLookedAt;
     procedure TestTheHeadersOrderStands;
     procedure TestADroppedNodeGoesToItsPlace;
+    procedure TestOnlyAChangedSortKeySortsAgain;
   end;
 
   TTreeMultiSelectStyleTest = class(TTreeVclTestBase)
@@ -1658,6 +1662,64 @@ begin
   AssertEquals('the header''s order', 'a,zz,yyy', Order(nil));
   FTree.Items.AddChild(nil, 'bbbb');
   AssertEquals('a new node in the header''s order', 'a,zz,yyy,bbbb', Order(nil));
+end;
+
+procedure TTreeSortTypeTest.CountingByText(Sender: TTyCustomTreeView; Node1, Node2: PTyTreeNode;
+  Column: Integer; var CompareResult: Integer);
+begin
+  Inc(FCompares);
+  CompareResult := CompareText(Sender.NodeText[Node1], Sender.NodeText[Node2]);
+  if CompareResult = 0 then
+    CompareResult := PtrInt(Sender.NodeItem[Node1].Data) - PtrInt(Sender.NodeItem[Node2].Data);
+end;
+
+{ Breaks when SortType sorts a level again for a change of an item that is not its sort key
+  (an icon, a state image, a check mark, a hint): LCL and VCL sort again for the Text under
+  stText / stBoth and the Data under stData / stBoth, and nothing else -- a loop over a
+  thousand items' StateIndex took seconds. Counts the compares, so it does not depend on the
+  machine's speed. }
+procedure TTreeSortTypeTest.TestOnlyAChangedSortKeySortsAgain;
+var
+  i: Integer;
+  it: TTyTreeNodeItem;
+begin
+  FTree.Images := FRed;
+  FTree.StateImages := FStates;
+  FTree.Options := FTree.Options + [toCheckSupport];
+  FTree.Items.BeginUpdate;
+  try
+    for i := 0 to 39 do
+      FTree.Items.AddChild(nil, Format('item %.2d', [(i * 17) mod 40]));
+  finally
+    FTree.Items.EndUpdate;
+  end;
+  FTree.OnCompareNodes := @CountingByText;
+  FTree.SortType := stText;
+  FCompares := 0;
+  for i := 0 to FTree.Items.Count - 1 do
+  begin
+    it := FTree.Items[i];
+    it.StateIndex := 1;
+    it.ImageIndex := 0;
+    it.SelectedIndex := 0;
+    it.CheckType := ctCheckBox;
+    it.CheckState := csChecked;
+    it.Expanded := True;
+    it.Hint := 'h';
+  end;
+  AssertEquals('no sort for a change that is not the key', 0, FCompares);
+  FTree.Items[0].Text := 'zzz';
+  AssertTrue('a new Text sorts again', FCompares > 0);
+  AssertEquals('and the item went to its place', 'zzz', FTree.Items[FTree.Items.Count - 1].Text);
+  FCompares := 0;
+  FTree.Items[0].Data := Pointer(5);
+  AssertEquals('under stText a new Data is not the key', 0, FCompares);
+  FTree.SortType := stData;
+  FCompares := 0;
+  FTree.Items[1].Text := 'aaa';
+  AssertEquals('under stData a new Text is not the key', 0, FCompares);
+  FTree.Items[1].Data := Pointer(7);
+  AssertTrue('but a new Data is', FCompares > 0);
 end;
 
 { Breaks when a node dropped (MoveNode) among siblings SortType keeps in order stays where it
