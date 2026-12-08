@@ -266,8 +266,9 @@ begin
   AssertEquals('Cancel: FileName as it was', 'C:\seed\s.txt', FDlg.FileName);
   AssertEquals('Files as they were', 'C:\seed\s.txt', Trim(FDlg.Files.Text));
   AssertEquals('FilterIndex as it was', 2, FDlg.FilterIndex);
+  FDlg.FileName := 'C:\later\l.txt';
   FDlg.ApplyResult(False, '', nil);
-  AssertEquals('a second ApplyResult has nothing left to put back', 'C:\seed\s.txt', FDlg.FileName);
+  AssertEquals('a second ApplyResult has nothing left to put back', 'C:\later\l.txt', FDlg.FileName);
 end;
 
 procedure TFileDialogBrowseTest.TestAnOkKeepsWhatTheUserChose;
