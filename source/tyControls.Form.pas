@@ -449,7 +449,9 @@ type
     property NativeMaximized: Boolean read FNativeMaximize;
     { The rect an ENGINE maximize goes back to — captured when ToggleMaximize maximizes, and
       the size a title-bar drag restores the window to when it tears it loose. (A native
-      maximize does not use it: the window manager keeps its own restore rect.) }
+      maximize does not use it: the window manager keeps its own restore rect.) The WINDOW's
+      rect (#375): on Windows larger than the form's bounds by the frame the LCL leaves out of
+      them; the same as the bounds elsewhere and before the window exists. }
     property SavedBounds: TRect read FSavedBounds write FSavedBounds;
     property Dragging: Boolean read FDragging;
     property Resizing: Boolean read FResizing;
@@ -490,7 +492,7 @@ type
     FRolledUp: Boolean;               // window-shade state (rolled to the title bar)
     FFullScreen: Boolean;             // in the system's full screen, as the widgetset last reported (Resizing)
     FShowingUp: Boolean;              // #193: inside CMShowingChanged's show -- see EngineMaximizeChanged
-    FUnrolledHeight: Integer;         // full height saved while rolled up
+    FUnrolledHeight: Integer;         // the window's full height, saved while rolled up (#375)
     FSavedMinHeight: Integer;         // Constraints.MinHeight saved while rolled up
     { A9 per-instance StyleOverride for the window chrome (the TyForm typeKey), mirroring
       TTyCustomControl exactly — same parser (TTyStyleModel.ResolveOverride), same merge
@@ -2816,7 +2818,9 @@ begin
     begin
       // The engine's own work-area maximize: WE hold the restore rect, so place the window back
       // under the pointer ourselves (it keeps its relative grip along the title bar).
-      FForm.BoundsRect := TyRestoreDragBounds(FForm.BoundsRect, FSavedBounds, ACursor);
+      // In window rects, as FSavedBounds is (#375).
+      TyNcSetFormWindowRect(FForm,
+        TyRestoreDragBounds(TyNcFormWindowRect(FForm), FSavedBounds, ACursor));
       ApplyMaximizedState(False, False);
     end;
     StartPlatformDrag(ACursor);
@@ -3156,7 +3160,11 @@ var
 begin
   if FForm = nil then
     Exit;
-  FSavedBounds := FForm.BoundsRect;
+  { #375: the WINDOW's rect, not the form's bounds. On Windows the LCL's size of a form is the
+    window less the frame the window's styles imply, and with window-shadow: false it is still
+    the frameless size the window was made with: saved and written back, it made a 460 x 300
+    window 474 x 314. }
+  FSavedBounds := TyNcFormWindowRect(FForm);
   { Screen.MonitorFromWindow can return nil (an off-screen / not-yet-mapped handle,
     or a multi-monitor edge case); guard it so double-click-to-maximize can't AV —
     fall back to the primary monitor's work area. Asked before the handle exists
@@ -3169,7 +3177,10 @@ begin
     Wa := Mon.WorkareaRect
   else
     Wa := Screen.WorkAreaRect;
-  FForm.BoundsRect := TyMaximizedBounds(Wa);
+  { #375: the work area is the WINDOW's. Given as the form's bounds it made the window larger by
+    the frame -- 1936 x 1079 on a 1920 x 1040 work area with the shadow on, 14 px wider and taller
+    with it off -- hanging off the right and bottom edges, drawn there and taking the mouse. }
+  TyNcSetFormWindowRect(FForm, TyMaximizedBounds(Wa));
   ApplyMaximizedState(True, False);
 end;
 
@@ -3177,7 +3188,7 @@ procedure TTyChromeEngine.RestoreFromWorkArea;
 begin
   if FForm = nil then
     Exit;
-  FForm.BoundsRect := FSavedBounds;
+  TyNcSetFormWindowRect(FForm, FSavedBounds);   // #375: the window it saved
   ApplyMaximizedState(False, False);
 end;
 
@@ -3726,6 +3737,7 @@ end;
 procedure TTyForm.ToggleRollUp;
 var
   th: Integer;
+  r: TRect;
 begin
   th := GetTitleHeight;
   if th <= 0 then Exit;   // no title bar -> nothing to roll up to
@@ -3734,12 +3746,21 @@ begin
     FRolledUp := False;
     ApplyResizeStrategy;                        // restore WS_THICKFRAME BEFORE growing back
     Constraints.MinHeight := FSavedMinHeight;
-    if FUnrolledHeight > th then Height := FUnrolledHeight;
+    if FUnrolledHeight > th then
+    begin
+      { #375: the window's height back, through the frame the window has again. The form's
+        Height written back made a 460 x 300 window with window-shadow: false 474 x 314: the
+        LCL took it for the size of a window without a frame, which it was when it was read. }
+      r := TyNcFormWindowRect(Self);
+      r.Bottom := r.Top + FUnrolledHeight;
+      TyNcSetFormWindowRect(Self, r);
+    end;
   end
   else
   begin
     if Height <= th then Exit;   // already at/under the title bar height -> nothing to collapse
-    FUnrolledHeight := Height;
+    r := TyNcFormWindowRect(Self);
+    FUnrolledHeight := r.Bottom - r.Top;   // the WINDOW's height (#375)
     // A shown WS_THICKFRAME window won't shrink below the OS sizing-border minimum, which leaves a
     // content sliver under the title bar (Constraints can't override it). Drop the thick frame
     // while rolled (via ApplyResizeStrategy reading FRolledUp) so it collapses to exactly the title
@@ -3748,7 +3769,13 @@ begin
     Constraints.MinHeight := th;
     FRolledUp := True;
     ApplyResizeStrategy;                        // strip WS_THICKFRAME BEFORE shrinking
-    Height := th;
+    { #375: the WINDOW to the title bar's height. The form's Height written here took the LCL's
+      width with it, and once the form read its size less the frame (after any resize) a
+      window-shadow: false window -- whose frame just went without the LCL hearing -- came out
+      14 px narrower. }
+    r := TyNcFormWindowRect(Self);
+    r.Bottom := r.Top + th;
+    TyNcSetFormWindowRect(Self, r);
   end;
   ApplyWindowEffects;   // OS corners follow the new height
 end;

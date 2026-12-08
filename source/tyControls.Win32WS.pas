@@ -32,7 +32,7 @@ interface
 
 {$IFDEF LCLWin32}
 uses
-  Forms, Controls;
+  Classes, Forms, Controls;
 
 { Assert/clear WS_THICKFRAME on AForm's window per AResizable and refresh the frame
   (SetWindowPos SWP_FRAMECHANGED), then install (idempotent) or refresh the NC subclass so
@@ -48,6 +48,19 @@ uses
 procedure TyWin32ApplyNcResize(AForm: TCustomForm; AResizable: Boolean;
   ABorderZone, ACaptionHeight: Integer; AMaximized, AAllowMaximize: Boolean;
   ANoFrame: Boolean = False);
+
+{ #375. AForm's window rect, from the window itself (GetWindowRect). The LCL's size of a form is
+  its window less the frame the window's styles imply, read again only on WM_SIZE. ApplyThickFrame
+  changes those styles after the LCL has sized the window, and with window-shadow: false the
+  client stays the whole window, so no WM_SIZE comes: the LCL's size then still describes the
+  window without its frame and cannot be taken for the window's. False -- ARect empty -- with no
+  handle and for an embedded (WS_CHILD) form, whose size the LCL takes no frame off. }
+function TyWin32FormWindowRect(AForm: TCustomForm; out ARect: TRect): Boolean;
+
+{ #375. The frame the LCL adds to AForm's size to make its window (Win32Int.
+  AdjustFormClientToWindowSize over the window's current styles), however much of it
+  WM_NCCALCSIZE below gives to the client. 0 x 0 where TyWin32FormWindowRect is False. }
+procedure TyWin32FormFrame(AForm: TCustomForm; out AWidth, AHeight: Integer);
 
 { The window-shadow:false companion for the CONTENT HOST, and the thing that makes the window
   mouse-resizable at all in that mode.
@@ -106,6 +119,7 @@ uses
   Windows,
   SysUtils,          // Win32MajorVersion / Win32MinorVersion (RTL globals) for the Vista/Win7 check
   Math,              // Max / Min: the maximized client within the work area (#327)
+  Win32Int,          // AdjustFormClientToWindowSize: the LCL's rule for a form's size (#375)
   Types,            // listed AFTER Windows so Types.Rect/Point (functions) shadow Windows' TYPES
   tyControls.Form;   // TyResolveNcHit (pure hit-test composer) — implementation-section cycle, legal
 
@@ -475,6 +489,32 @@ begin
   if AForm.Monitor <> nil then
     st^.WorkArea := AForm.Monitor.WorkareaRect;   // LCL-sourced fallback for the maximized client pin
   ApplyThickFrame(Wnd, AResizable, AAllowMaximize, ANoFrame);
+end;
+
+{ A top-level window the LCL sizes by the frame rule: not without a handle, not a child. }
+function FramedTopLevel(AForm: TCustomForm): Boolean;
+begin
+  Result := (AForm <> nil) and AForm.HandleAllocated
+    and ((GetWindowLongPtr(AForm.Handle, GWL_STYLE) and WS_CHILD) = 0);
+end;
+
+function TyWin32FormWindowRect(AForm: TCustomForm; out ARect: TRect): Boolean;
+var r: Windows.RECT;
+begin
+  ARect := Rect(0, 0, 0, 0);
+  Result := FramedTopLevel(AForm) and GetWindowRect(AForm.Handle, @r);
+  if Result then ARect := Rect(r.Left, r.Top, r.Right, r.Bottom);
+end;
+
+procedure TyWin32FormFrame(AForm: TCustomForm; out AWidth, AHeight: Integer);
+var sz: TSize;
+begin
+  sz.cx := 0;
+  sz.cy := 0;
+  if FramedTopLevel(AForm) then
+    Win32Int.AdjustFormClientToWindowSize(AForm.Handle, sz);
+  AWidth := sz.cx;
+  AHeight := sz.cy;
 end;
 
 function EdgeWndProc(Wnd: HWND; Msg: UINT; WP: WPARAM; LP: LPARAM): LRESULT; stdcall;

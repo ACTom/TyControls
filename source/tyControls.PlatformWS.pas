@@ -88,6 +88,15 @@ procedure TyNcApplyResize(AForm: TCustomForm; AResizable: Boolean;
   ANoFrame: Boolean = False);
 procedure TyNcBeginTopResize(AForm: TCustomForm);
 procedure TyNcSetEdgePassthrough(AControl: TWinControl; AZone: Integer; AEnabled: Boolean);
+{ #375. The form's WINDOW rect. On Win32 the window's own rect: the LCL's size of a form is the
+  window less the frame the window's styles imply, and it can lag the window (the LCL reads it
+  only on WM_SIZE), so it cannot stand in for the window's. BoundsRect elsewhere, with no handle
+  and for an embedded form. }
+function TyNcFormWindowRect(AForm: TCustomForm): TRect;
+{ #375. Put the form's window exactly on ARect, a TyNcFormWindowRect: through SetBounds, with the
+  frame of the window's current styles taken off (the LCL adds it back). Constraints apply, in
+  the LCL's units, as to any SetBounds. Elsewhere BoundsRect := ARect. }
+procedure TyNcSetFormWindowRect(AForm: TCustomForm; const ARect: TRect);
 
 { ---- popups (Qt::Popup / Wayland xdg_popup) ---------------------------------------------- }
 
@@ -371,6 +380,23 @@ end;
 procedure TyNcSetEdgePassthrough(AControl: TWinControl; AZone: Integer; AEnabled: Boolean);
 begin
   {$IFDEF LCLWin32} TyWin32SetEdgePassthrough(AControl, AZone, AEnabled); {$ENDIF}
+end;
+
+function TyNcFormWindowRect(AForm: TCustomForm): TRect;
+begin
+  {$IFDEF LCLWin32}
+  if TyWin32FormWindowRect(AForm, Result) then Exit;
+  {$ENDIF}
+  Result := AForm.BoundsRect;
+end;
+
+procedure TyNcSetFormWindowRect(AForm: TCustomForm; const ARect: TRect);
+var fw, fh: Integer;
+begin
+  fw := 0;
+  fh := 0;
+  {$IFDEF LCLWin32} TyWin32FormFrame(AForm, fw, fh); {$ENDIF}
+  AForm.SetBounds(ARect.Left, ARect.Top, ARect.Right - ARect.Left - fw, ARect.Bottom - ARect.Top - fh);
 end;
 
 procedure TyPreparePopupNative(AForm: TCustomForm);
