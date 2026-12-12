@@ -298,6 +298,19 @@ begin
 end;
 { TTyRibbonBackstage: a window with an accent left sidebar (rows) + a content area (the File view) }
 procedure GRibbonBackstage(b: TBGRABitmap); begin FillRRect(b,3,4,9,20,1,Acc); RRect(b,3,4,21,20,2,Ink); Line(b,5,8,7,8,Faint); Line(b,5,12,7,12,Faint); Line(b,5,16,7,16,Faint); Line(b,12,8,19,8,Ink); Line(b,12,12,17,12,Faint); Line(b,12,16,18,16,Faint); end;
+procedure GControlList(b: TBGRABitmap);
+begin
+  RRect(b,3,3,21,21,2,Ink);
+  FillRRect(b,6,6,10,10,1,Acc); Line(b,13,8,18,8,Ink);
+  Line(b,3,12,21,12,Ink,1);
+  FillRRect(b,6,14,10,18,1,Acc); Line(b,13,16,18,16,Ink);
+end;
+procedure GControlListButton(b: TBGRABitmap);
+begin
+  RRect(b,2,4,22,20,2,Ink);
+  Line(b,5,9,10,9,Ink); Line(b,5,15,10,15,Ink);
+  FillRRect(b,12,7,19,11,1,Acc); RRect(b,12,13,19,17,1,Ink,1);
+end;
 procedure GListBox(b: TBGRABitmap); begin RRect(b,3,4,21,20,2,Ink); Line(b,6,9,18,9,Acc,2); Line(b,6,13,18,13,Ink); Line(b,6,17,15,17,Ink); end;
 procedure GTabControl(b: TBGRABitmap); begin FillRRect(b,3.5,5,11.5,10.5,1.5,Acc); RRect(b,12.5,6.2,20,10.5,1.5,Ink); RRect(b,3,10,21,20,2,Ink); end;
 procedure GTabSheet(b: TBGRABitmap); begin RRect(b,3,4,21,20,2,Ink); Line(b,3,9,21,9,Acc,2); end;
@@ -1095,7 +1108,7 @@ begin
 end;
 
 const
-  Glyphs: array[0..203] of TGlyph = (
+  Glyphs: array[0..205] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1181,6 +1194,8 @@ const
     (Name:'TTyRibbonQuickAccess'; Draw:@GRibbonQuickAccess),
     (Name:'TTyRibbonGallery';     Draw:@GRibbonGallery),
     (Name:'TTyRibbonBackstage';   Draw:@GRibbonBackstage),
+    (Name:'TTyControlList';     Draw:@GControlList),
+    (Name:'TTyControlListButton'; Draw:@GControlListButton),
     (Name:'TTyListBox';         Draw:@GListBox),
     (Name:'TTyPageControl';     Draw:@GTabControl),
     (Name:'TTyTabSheet';        Draw:@GTabSheet),

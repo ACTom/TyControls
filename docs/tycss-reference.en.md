@@ -1516,6 +1516,9 @@ This block has **no state rules**. To fade a disabled image you must write
 
 | typeKey | What it paints | Resolved by | States |
 |---|---|---|---|
+| `TyControlList` | Virtual list frame, inherits `TyListBox` | [`TTyControlList`](controls/controllist.md) | `:hover` `:focus` `:disabled` |
+| `TyControlListItem` | Template row, inherits `TyListItem` | [`TTyControlList`](controls/controllist.md) | `:hover` `:active` `:focus` `:disabled` |
+| `TyControlListButton` | Row button, inherits `TyButton` | [`TTyControlListButton`](controls/controllist.md) | `:hover` `:active` `:disabled` |
 | `TyListBox` | List frame | `TTyListBox` and 14 family members that do not override the key; the dropdown bodies of `TTyComboBox`/`TTyValueListEditor`, `TTyPopupSurface`, and `TTyGalleryGrid` (the gallery popup grid) also resolve it | `:hover` `:focus` `:disabled` |
 | `TyValueListEditor` | Property grid frame (shares a block with `TyListBox`) | `TTyValueListEditor` | `:hover` `:focus` `:disabled` |
 | `TyRibbonGallery` | The ribbon gallery's in-ribbon row frame (shares a block with `TyListBox`) | `TTyRibbonGallery` | `:hover` `:focus` `:disabled` |

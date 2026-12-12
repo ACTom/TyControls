@@ -92,6 +92,9 @@ type
     procedure TestDisabledItemIsFaded;
     procedure TestButtonClickReportsItsRow;
     procedure TestReleaseElsewhereClicksNothing;
+    procedure TestPressCancelledWhenRowChanges;
+    procedure TestReleaseRechecksRowEnabled;
+    procedure TestLeaveRestoresListCursor;
     procedure TestADisabledItemTakesNoClick;
     procedure TestDoubleClickOnAnItem;
     procedure TestButtonLooksHotOnlyInTheHotRow;
@@ -1090,6 +1093,67 @@ begin
   L.Down(r3.Left + 230, r3.Top + 25);
   L.Up(r3.Left + 100, r3.Top + 25);
   AssertEquals('released beside it', 0, FClicks);
+end;
+
+procedure TControlListTest.TestLeaveRestoresListCursor;
+var
+  L: TCLProbe;
+  b: TTyControlListButton;
+  r: TRect;
+begin
+  L := NewList;
+  L.ItemCount := 3;
+  L.Cursor := crCross;
+  b := TTyControlListButton.Create(FForm);
+  b.Cursor := crHandPoint;
+  b.SetBounds(200, 10, 60, 30);
+  L.AddControlToItem(b);
+  r := L.ItemRect(0);
+  L.Move(r.Left + 230, r.Top + 25);
+  AssertEquals('button cursor', crHandPoint, L.Cursor);
+  L.Leave;
+  AssertEquals('the list gets its own cursor back', crCross, L.Cursor);
+end;
+
+procedure TControlListTest.TestPressCancelledWhenRowChanges;
+var
+  L: TCLProbe;
+  b: TTyControlListButton;
+  r: TRect;
+begin
+  L := NewList(300, 300);
+  L.ItemHeight := 50;
+  L.ItemCount := 4;
+  b := TTyControlListButton.Create(FForm);
+  b.SetBounds(200, 10, 60, 30);
+  b.OnClick := @NoteButtonClick;
+  L.AddControlToItem(b);
+  r := L.ItemRect(1);
+  L.Down(r.Left + 230, r.Top + 25);
+  L.ItemIndex := 2;
+  L.Up(r.Left + 230, r.Top + 25);
+  AssertEquals('no command on the wrong record', 0, FClicks);
+  AssertEquals('the application selected row 2', 2, L.ItemIndex);
+end;
+
+procedure TControlListTest.TestReleaseRechecksRowEnabled;
+var
+  L: TCLProbe;
+  b: TTyControlListButton;
+  r: TRect;
+begin
+  L := NewList(300, 300);
+  L.ItemHeight := 50;
+  L.ItemCount := 4;
+  b := TTyControlListButton.Create(FForm);
+  b.SetBounds(200, 10, 60, 30);
+  b.OnClick := @NoteButtonClick;
+  L.AddControlToItem(b);
+  r := L.ItemRect(1);
+  L.Down(r.Left + 230, r.Top + 25);
+  L.OnEnableItem := @OddItemsOff;
+  L.Up(r.Left + 230, r.Top + 25);
+  AssertEquals('the record was disabled during the press', 0, FClicks);
 end;
 
 { Red when a turned-off item can be selected or its controls clicked. }

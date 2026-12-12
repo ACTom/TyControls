@@ -135,6 +135,7 @@ uses
   tyControls.LabeledEdit,
   tyControls.LevelMeter,
   tyControls.LinkLabel,
+  tyControls.ControlList,
   tyControls.ListBox,
   tyControls.ListGroupPanel,
   tyControls.ListView,
@@ -528,6 +529,13 @@ begin
   Reg(TTyLevelMeter);
   Reg(TTyCustomLinkLabel);
   Reg(TTyLinkLabel);
+  Reg(TTyControlListItemMargins);
+  Reg(TTyControlListSelectionOptions);
+  Reg(TTyControlListTemplate);
+  Reg(TTyCustomControlList);
+  Reg(TTyControlList);
+  Reg(TTyCustomControlListButton);
+  Reg(TTyControlListButton);
   Reg(TTyCustomListBox);
   Reg(TTyListBox);
   Reg(TTyListGroupItem);

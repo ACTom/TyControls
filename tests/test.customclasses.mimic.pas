@@ -28,19 +28,20 @@ uses
   tyControls.CircularProgress, tyControls.ColorBox, tyControls.ColorButton,
   tyControls.ColorComboBox, tyControls.ColorGrid, tyControls.ColorListBox, tyControls.ColorPalette,
   tyControls.ColorToolButton, tyControls.ComboBox, tyControls.ComboBoxEx, tyControls.ComboEdit,
-  tyControls.ControlBar, tyControls.Controller, tyControls.CoolBar, tyControls.CurrencyEdit,
-  tyControls.DB.Choices, tyControls.DB.DateTime, tyControls.DB.Edits, tyControls.DB.Grid,
-  tyControls.DB.Image, tyControls.DB.Lists, tyControls.DB.Navigator, tyControls.DateTimePicker,
-  tyControls.Dial, tyControls.Dialogs, tyControls.Dialogs.About, tyControls.Dialogs.IconBrowser,
-  tyControls.Dialogs.Progress, tyControls.DirectoryEdit, tyControls.Divider,
-  tyControls.DropButtons, tyControls.Edit, tyControls.EditButton, tyControls.Empty,
-  tyControls.ExPanel, tyControls.FileNameEdit, tyControls.FilterComboBox, tyControls.FloatSpinEdit,
-  tyControls.FontComboBox, tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.Form,
-  tyControls.FormSurface, tyControls.Gauge, tyControls.GearActivityIndicator, tyControls.GearDial,
-  tyControls.GlowLabel, tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid,
-  tyControls.GridPanel, tyControls.GroupBox, tyControls.HSColorPicker, tyControls.HeaderControl,
-  tyControls.Hint, tyControls.HtmlLabel, tyControls.IconFont, tyControls.Icons.Lucide,
-  tyControls.Image, tyControls.ImageCollection, tyControls.ImageView, tyControls.LColorPicker,
+  tyControls.ControlBar, tyControls.ControlList, tyControls.Controller, tyControls.CoolBar,
+  tyControls.CurrencyEdit, tyControls.DB.Choices, tyControls.DB.DateTime, tyControls.DB.Edits,
+  tyControls.DB.Grid, tyControls.DB.Image, tyControls.DB.Lists, tyControls.DB.Navigator,
+  tyControls.DateTimePicker, tyControls.Dial, tyControls.Dialogs, tyControls.Dialogs.About,
+  tyControls.Dialogs.IconBrowser, tyControls.Dialogs.Progress, tyControls.DirectoryEdit,
+  tyControls.Divider, tyControls.DropButtons, tyControls.Edit, tyControls.EditButton,
+  tyControls.Empty, tyControls.ExPanel, tyControls.FileNameEdit, tyControls.FilterComboBox,
+  tyControls.FloatSpinEdit, tyControls.FontComboBox, tyControls.FontListBox,
+  tyControls.FontSizeComboBox, tyControls.Form, tyControls.FormSurface, tyControls.Gauge,
+  tyControls.GearActivityIndicator, tyControls.GearDial, tyControls.GlowLabel,
+  tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid, tyControls.GridPanel,
+  tyControls.GroupBox, tyControls.HSColorPicker, tyControls.HeaderControl, tyControls.Hint,
+  tyControls.HtmlLabel, tyControls.IconFont, tyControls.Icons.Lucide, tyControls.Image,
+  tyControls.ImageCollection, tyControls.ImageView, tyControls.LColorPicker,
   tyControls.LabeledEdit, tyControls.LevelMeter, tyControls.LinkLabel, tyControls.ListBox,
   tyControls.ListGroupPanel, tyControls.ListView, tyControls.MRUComboBox, tyControls.MaskEdit,
   tyControls.Memo, tyControls.Menu, tyControls.Meter, tyControls.MultiTrackBar,
@@ -2430,6 +2431,109 @@ type
     property RowSize;
     property GripperWidth;
     property BandSpacing;
+  end;
+
+  TGenControlList = class(TTyCustomControlList)
+  published
+    property Version;
+    property Align;
+    property Anchors;
+    property BorderSpacing;
+    property Constraints;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ParentFont;
+    property ShowHint;
+    property ParentShowHint;
+    property PopupMenu;
+    property TabOrder;
+    property TabStop;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property ItemCount;
+    property ItemIndex;
+    property ItemHeight;
+    property ItemWidth;
+    property ItemMargins;
+    property ColumnLayout;
+    property ItemColor;
+    property ItemSelectionOptions;
+    property MarkDisabledItem;
+    property MultiSelect;
+    property SmoothMouseWheelScrolling;
+    property OnChange;
+    property OnItemClick;
+    property OnItemDblClick;
+    property OnBeforeDrawItem;
+    property OnAfterDrawItem;
+    property OnBeforeDrawItems;
+    property OnAfterDrawItems;
+    property OnEnableItem;
+    property OnEnableControl;
+    property OnShowControl;
+    property OnGetItemHint;
+    property OnClick;
+    property OnDblClick;
+    property OnContextPopup;
+    property OnDragDrop;
+    property OnDragOver;
+    property OnEndDrag;
+    property OnStartDrag;
+    property OnEnter;
+    property OnExit;
+    property OnKeyDown;
+    property OnKeyPress;
+    property OnKeyUp;
+    property OnUTF8KeyPress;
+    property OnMouseDown;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseMove;
+    property OnMouseUp;
+    property OnMouseWheel;
+    property OnMouseWheelDown;
+    property OnMouseWheelUp;
+    property OnResize;
+    property OnShowHint;
+  end;
+
+  TGenControlListButton = class(TTyCustomControlListButton)
+  published
+    property Version;
+    property Align;
+    property Anchors;
+    property BorderSpacing;
+    property Constraints;
+    property Caption;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ParentFont;
+    property Hint;
+    property ShowHint;
+    property ParentShowHint;
+    property PopupMenu;
+    property Cursor;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Images;
+    property ImageName;
+    property ImageIndex;
+    property Style;
+    property Layout;
+    property Spacing;
+    property OnClick;
+    property OnMouseDown;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseMove;
+    property OnMouseUp;
   end;
 
   TGenCoolBar = class(TTyCustomCoolBar)
@@ -12164,7 +12268,7 @@ type
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..193, 0..1] of TClass = (
+  CGenMimics: array[0..195, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -12204,6 +12308,8 @@ const
     (TGenComboBoxEx, TTyComboBoxEx),
     (TGenComboEdit, TTyComboEdit),
     (TGenControlBar, TTyControlBar),
+    (TGenControlList, TTyControlList),
+    (TGenControlListButton, TTyControlListButton),
     (TGenCoolBar, TTyCoolBar),
     (TGenCurrencyEdit, TTyCurrencyEdit),
     (TGenDBCalendar, TTyDBCalendar),

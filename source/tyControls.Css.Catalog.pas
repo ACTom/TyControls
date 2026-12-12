@@ -5,10 +5,10 @@ unit tyControls.Css.Catalog;
   Change the theme and re-run the script. test.css.catalog guards the two against drift.
 
   The machine-readable tycss vocabulary for the design-time StyleOverride editor:
-    - TyCatalogTokens   : the --custom-property names a theme defines (374 of them).
+    - TyCatalogTokens   : the --custom-property names a theme defines (384 of them).
                           OPEN axis -- a theme may invent more, so the editor SUGGESTS these but
                           must not reject an unknown one.
-    - TyCatalogTypeKeys : the control selector heads (261 of them), for the
+    - TyCatalogTypeKeys : the control selector heads (264 of them), for the
                           controller-level (selector-carrying) override.
 
   Property names, colour functions and pseudo-states are closed sets and live in code beside their
@@ -18,7 +18,7 @@ unit tyControls.Css.Catalog;
 interface
 
 const
-  TyCatalogTokens: array[0..373] of string = (
+  TyCatalogTokens: array[0..383] of string = (
     '--about-icon-size',
     '--about-title-size',
     '--about-width',
@@ -67,6 +67,16 @@ const
     '--colorpalette-section-gap',
     '--colorpalette-swatch-size',
     '--control-height',
+    '--controllist-focused-alpha',
+    '--controllist-focused-color',
+    '--controllist-focused-ink',
+    '--controllist-hot-alpha',
+    '--controllist-hot-color',
+    '--controllist-hot-ink',
+    '--controllist-item-color',
+    '--controllist-selected-alpha',
+    '--controllist-selected-color',
+    '--controllist-selected-ink',
     '--danger',
     '--danger-active',
     '--danger-hover',
@@ -394,7 +404,7 @@ const
     '--treeview-margin',
     '--warning');
 
-  TyCatalogTypeKeys: array[0..260] of string = (
+  TyCatalogTypeKeys: array[0..263] of string = (
     'TyAccordion',
     'TyAccordionSplitter',
     'TyActivityBar',
@@ -445,6 +455,9 @@ const
     'TyColorGrid',
     'TyComboBox',
     'TyControlBar',
+    'TyControlList',
+    'TyControlListButton',
+    'TyControlListItem',
     'TyCoolBar',
     'TyDBNavigator',
     'TyDateTimeButton',

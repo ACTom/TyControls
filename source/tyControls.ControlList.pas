@@ -782,7 +782,11 @@ procedure TTyControlListTemplate.RemoveControl(AControl: TControl);
 begin
   if FList <> nil then
   begin
-    if FList.FHotControl = AControl then FList.FHotControl := nil;
+    if FList.FHotControl = AControl then
+    begin
+      FList.FHotControl := nil;
+      TyLendCursor(FList, FList.FCursorLoan, False, crDefault);
+    end;
     if FList.FDownControl = AControl then FList.FDownControl := nil;
   end;
   inherited RemoveControl(AControl);
@@ -2141,31 +2145,33 @@ procedure TTyCustomControlList.SetHotState(AIndex: Integer; AControl: TControl);
 var
   oldIndex: Integer;
   oldControl: TControl;
+  hotButton: Boolean;
 begin
   if (AIndex = FHotIndex) and (AControl = FHotControl) then Exit;
   oldIndex := FHotIndex;
   oldControl := FHotControl;
+  hotButton := (oldControl is TTyCustomControlListButton) or (AControl is TTyCustomControlListButton);
   FHotIndex := AIndex;
   FHotControl := AControl;
   if (oldControl <> AControl) then
   begin
     if oldControl is TTyCustomControlListButton then
       TControlAccess(oldControl).MouseLeave;
-    if AControl is TTyCustomControlListButton then
-      TControlAccess(AControl).MouseEnter;
-    { The pointer's cursor over the control, the list's own elsewhere. }
-    TyLendCursor(Self, FCursorLoan, (AControl <> nil) and (AControl.Cursor <> crDefault),
-      IfThen(AControl <> nil, Integer(AControl.Cursor), Integer(crDefault)));
-    if (oldControl <> nil) or (AControl <> nil) then
-      Application.CancelHint;
+    { A handler may remove a template control. RemoveControl clears FHotControl. }
+    if FHotControl is TTyCustomControlListButton then
+      TControlAccess(FHotControl).MouseEnter;
+    if FHotControl <> nil then
+      TyLendCursor(Self, FCursorLoan, FHotControl.Cursor <> crDefault, FHotControl.Cursor)
+    else
+      TyLendCursor(Self, FCursorLoan, False, crDefault);
+    Application.CancelHint;
   end;
   if oldIndex <> AIndex then
   begin
     if oldIndex >= 0 then UpdateItem(oldIndex);
     if AIndex >= 0 then UpdateItem(AIndex);
   end
-  else if (AIndex >= 0) and ((oldControl is TTyCustomControlListButton) or
-    (AControl is TTyCustomControlListButton)) then
+  else if (AIndex >= 0) and hotButton then
     UpdateItem(AIndex);   // the button in the hot item lights or goes out
 end;
 
@@ -2282,7 +2288,7 @@ begin
     ClickItem(idx, Shift);
     DoItemClick;
   end;
-  if c is TTyCustomControlListButton then
+  if (FDownControl = c) and (c is TTyCustomControlListButton) then
   begin
     r := ItemRect(idx);
     TControlAccess(c).MouseDown(Button, Shift, X - r.Left - c.Left, Y - r.Top - c.Top);
@@ -2301,21 +2307,25 @@ begin
   downIdx := FDownIndex;
   downC := FDownControl;
   FDownIndex := -1;
-  FDownControl := nil;
-  if downIdx < 0 then Exit;
-  idx := ItemAtPos(X, Y);
-  c := nil;
-  if idx = downIdx then c := ItemControlAtPos(idx, X, Y);
-  if downC is TTyCustomControlListButton then
-  begin
-    r := ItemRect(downIdx);
-    TControlAccess(downC).MouseUp(Button, Shift, X - r.Left - downC.Left, Y - r.Top - downC.Top);
-    UpdateItem(downIdx);
+  if (downIdx < 0) or (downC = nil) then Exit;
+  { Keep the reference tracked by RemoveControl while the event handlers run.
+    A command must never act on a different record after a change of selection. }
+  try
+    if downC is TTyCustomControlListButton then
+    begin
+      r := ItemRect(downIdx);
+      TControlAccess(downC).MouseUp(Button, Shift, X - r.Left - downC.Left, Y - r.Top - downC.Top);
+      UpdateItem(downIdx);
+    end;
+    idx := ItemAtPos(X, Y);
+    if (idx <> downIdx) or (FDownControl <> downC) or not IsEnabled or
+       not IsItemEnabled(idx) then Exit;
+    c := ItemControlAtPos(idx, X, Y);
+    if (c <> downC) or (FDownControl <> downC) or (FItemIndex <> idx) then Exit;
+  finally
+    FDownControl := nil;
   end;
-  { A press and a release on the same control of the same item click it, with ItemIndex on that
-    item: a button's OnClick (any control's) knows which row it was. }
-  if (downC <> nil) and (c = downC) and IsEnabled then
-    TControlAccess(downC).Click;
+  TControlAccess(downC).Click;
 end;
 
 function TTyCustomControlList.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;

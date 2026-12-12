@@ -12,7 +12,7 @@ uses
   tyControls.GlyphButtons, tyControls.ButtonGroup, tyControls.ColorGrid, tyControls.ColorPalette,
   tyControls.Calculator, tyControls.Grid, tyControls.HeaderControl, tyControls.HSColorPicker,
   tyControls.LColorPicker, tyControls.ImageView, tyControls.Edit, tyControls.Columns,
-  tyControls.ListBox, tyControls.CheckBox, tyControls.Segmented,
+  tyControls.ListBox, tyControls.ControlList, tyControls.CheckBox, tyControls.Segmented,
   tyControls.TreeView, tyControls.ListView, tyControls.ToggleSwitch,
   tyControls.Menu, tyControls.RibbonBackstage,
   { focusable side, added when the tables were extended from 47 classes to all 105 }
@@ -244,7 +244,7 @@ begin
     TTyColorPalette,
     { already focusable before this pass — listed so a regression shows up as a failure,
       and because several of them only got their DECLARED default fixed in it }
-    TTyEdit, TTyListBox, TTyCheckBox, TTySegmented, TTyTreeView, TTyListView,
+    TTyControlList, TTyEdit, TTyListBox, TTyCheckBox, TTySegmented, TTyTreeView, TTyListView,
     TTyCalculator, TTyToggleSwitch, TTyRibbonBackstage,
 
     { ===== the extension: the 47 focusable families the tables used to miss ==========

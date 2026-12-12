@@ -25,7 +25,7 @@ uses
     ImageIndex editor they build on, and the IDE-free half that knows the lists. }
   ImgList, GraphPropEdits, tyControls.ImageDraw, tyControls.Image, tyControls.ComboBoxEx,
   tyControls.EditButton,
-  tyControls.ListView, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
+  tyControls.ListView, tyControls.ControlList, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
   tyControls.Design.ImageEditKit,
   { The SynEdit-backed tycss editor for StyleOverride (design-time only). }
   tyControls.Design.Css.Editor;
@@ -946,6 +946,7 @@ begin
     the class that declares it (TTyColumn covers the grid's columns; TTyGlyphButtonBase every
     glyph button, the tool button and the colour tool button). TyDesignImageListFor finds the
     list for all of them, so one editor of each kind serves the lot. }
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomControlListButton, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'ImageName', TTyImageNamePropertyEditor);
   { #334: the edit button and the file / folder edits built on it }
   RegisterPropertyEditor(TypeInfo(string), TTyCustomEditButton, 'ImageName', TTyImageNamePropertyEditor);
@@ -963,6 +964,7 @@ begin
   { The tool button's ImageIndex is a plain Integer and moves to the glyph-button base in 4.0;
     TImageIndex is registered there as well, so whichever type it ends up with gets this
     editor and not LCL's, whose lookup would take the PARENT's list for a button with its own. }
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomControlListButton, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(TImageIndex), TTyGlyphButtonBase, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomEditButton, 'ImageIndex', TTyImageIndexPropertyEditor);
