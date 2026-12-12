@@ -56,8 +56,8 @@ msgid "12-hour time:"
 msgstr "12 小时制："
 
 #: tmainform.lblampmhint.caption
-msgid "TimeFormat hh:nn am/pm: Up/Down flips the AM/PM segment"
-msgstr "TimeFormat hh:nn am/pm：Up/Down 切换 AM/PM 段"
+msgid "Open the time wheel to select time in 15-minute steps."
+msgstr "打开时间滚轮，以 15 分钟为间隔选择时间。"
 
 #: tmainform.lbllocale.caption
 msgid "Locale format:"

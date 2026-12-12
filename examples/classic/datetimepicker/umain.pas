@@ -44,7 +44,7 @@ type
     RangePicker: TTyDateTimePicker;   // MinDate/MaxDate = today +/-3 days
     LblRangeHint: TTyLabel;
     LblAmPm:     TTyLabel;
-    AmPmPicker:  TTyDateTimePicker;   // 12-hour TimeFormat with an am/pm segment
+    AmPmPicker:  TTyDateTimePicker;   // 12-hour time wheel with 15-minute steps
     LblAmPmHint: TTyLabel;
     LblLocale:   TTyLabel;
     LocalePicker: TTyDateTimePicker;  // DateFormat left empty -> OS short date

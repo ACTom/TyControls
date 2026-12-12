@@ -1,0 +1,145 @@
+object MainForm: TMainForm
+  Left = 0
+  Top = 0
+  Width = 866
+  Height = 437
+  Caption = 'Printing dialogs'
+  ClientWidth = 866
+  ClientHeight = 437
+  Position = poScreenCenter
+  Constraints.MinWidth = 866
+  Constraints.MinHeight = 437
+  OnCreate = FormCreate
+  TitleBar = FormBar
+  TitleHeight = 38
+  object FormBar: TTyTitleBar
+    Left = 0
+    Top = 0
+    Width = 866
+    Height = 38
+    Caption = 'Printing dialogs'
+    Align = alTop
+    object DarkSwitch: TTyToggleSwitch
+      Left = 491
+      Top = 6
+      Width = 88
+      Height = 26
+      Caption = 'Dark'
+      Anchors = [akTop, akRight]
+      TabStop = True
+      OnChange = DarkSwitchChange
+    end
+    object ThemeBox: TTyComboBox
+      Left = 585
+      Top = 6
+      Width = 145
+      Height = 26
+      Anchors = [akTop, akRight]
+      Style = csDropDownList
+      OnChange = ThemeBoxChange
+    end
+  end
+  object Intro: TTyLabel
+    Left = 21
+    Top = 55
+    Width = 810
+    Height = 28
+    Caption = 'Inspect the printer, copies, and page margins. This example sends no print job.'
+    AutoSize = False
+  end
+  object PrintGroup: TTyGroupBox
+    Left = 21
+    Top = 99
+    Width = 824
+    Height = 81
+    Caption = 'Print options'
+    Anchors = [akLeft, akTop, akRight]
+    object PrintHint: TTyLabel
+      Left = 14
+      Top = 24
+      Width = 559
+      Height = 24
+      Caption = 'Choose a printer, pages and copies.'
+      AutoSize = False
+    end
+    object PrintButton: TTyButton
+      Left = 619
+      Top = 20
+      Width = 185
+      Height = 32
+      Caption = 'Open print dialog'
+      OnClick = PrintClick
+      Anchors = [akTop, akRight]
+    end
+  end
+  object PrinterGroup: TTyGroupBox
+    Left = 21
+    Top = 194
+    Width = 824
+    Height = 81
+    Caption = 'Printer setup'
+    Anchors = [akLeft, akTop, akRight]
+    object PrinterHint: TTyLabel
+      Left = 14
+      Top = 24
+      Width = 559
+      Height = 24
+      Caption = 'Inspect the paper, input tray and orientation.'
+      AutoSize = False
+    end
+    object PrinterButton: TTyButton
+      Left = 619
+      Top = 20
+      Width = 185
+      Height = 32
+      Caption = 'Open printer setup'
+      OnClick = PrinterSetupClick
+      Anchors = [akTop, akRight]
+    end
+  end
+  object PageGroup: TTyGroupBox
+    Left = 21
+    Top = 289
+    Width = 824
+    Height = 81
+    Caption = 'Page setup'
+    Anchors = [akLeft, akTop, akRight]
+    object PageHint: TTyLabel
+      Left = 14
+      Top = 24
+      Width = 559
+      Height = 24
+      Caption = 'Change the margins and compare them in the preview.'
+      AutoSize = False
+    end
+    object PageButton: TTyButton
+      Left = 619
+      Top = 20
+      Width = 185
+      Height = 32
+      Caption = 'Open page setup'
+      OnClick = PageSetupClick
+      Anchors = [akTop, akRight]
+    end
+  end
+  object StatusLabel: TTyLabel
+    Left = 23
+    Top = 386
+    Width = 822
+    Height = 28
+    AutoSize = False
+    Anchors = [akLeft, akTop, akRight]
+  end
+  object PrintDialog: TTyPrintDialog
+    MinPage = 1
+    MaxPage = 12
+    FromPage = 1
+    ToPage = 12
+    Options = [poPageNums, poSelection]
+  end
+  object PrinterSetup: TTyPrinterSetupDialog
+  end
+  object PageSetup: TTyPageSetupDialog
+    Options = [psoMargins]
+  end
+end

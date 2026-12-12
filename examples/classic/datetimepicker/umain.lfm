@@ -159,13 +159,15 @@ object MainForm: TMainForm
     Width = 180
     Kind = dtkTime
     TimeFormat = 'hh:nn am/pm'
+    TimeDropDown = True
+    MinuteIncrement = 15
   end
   object LblAmPmHint: TTyLabel
     Left = 20
     Height = 32
     Top = 340
     Width = 380
-    Caption = 'TimeFormat hh:nn am/pm: Up/Down flips the AM/PM segment'
+    Caption = 'Open the time wheel to select time in 15-minute steps.'
     WordWrap = True
   end
   object LblLocale: TTyLabel

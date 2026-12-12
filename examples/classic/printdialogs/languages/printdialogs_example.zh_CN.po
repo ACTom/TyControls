@@ -1,0 +1,74 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh_CN\n"
+
+#: tmainform.caption tmainform.formbar.caption
+msgid "Printing dialogs"
+msgstr "打印对话框"
+
+#: tmainform.darkswitch.caption
+msgid "Dark"
+msgstr "深色"
+
+#: tmainform.intro.caption
+msgid "Inspect the printer, copies, and page margins. This example sends no print job."
+msgstr "可查看打印机、份数和页边距。此示例不会发送打印任务。"
+
+#: tmainform.printgroup.caption
+msgid "Print options"
+msgstr "打印选项"
+
+#: tmainform.printhint.caption
+msgid "Choose a printer, pages and copies."
+msgstr "选择打印机、页码范围和份数。"
+
+#: tmainform.printbutton.caption
+msgid "Open print dialog"
+msgstr "打开打印对话框"
+
+#: tmainform.printergroup.caption
+msgid "Printer setup"
+msgstr "打印机设置"
+
+#: tmainform.printerhint.caption
+msgid "Inspect the paper, input tray and orientation."
+msgstr "查看纸张、纸盒和方向。"
+
+#: tmainform.printerbutton.caption
+msgid "Open printer setup"
+msgstr "打开打印机设置"
+
+#: tmainform.pagegroup.caption
+msgid "Page setup"
+msgstr "页面设置"
+
+#: tmainform.pagehint.caption
+msgid "Change the margins and compare them in the preview."
+msgstr "调整页边距并查看预览。"
+
+#: tmainform.pagebutton.caption
+msgid "Open page setup"
+msgstr "打开页面设置"
+
+#: umain.rsnoprinter
+msgid "No printer is installed. The dialog was opened as a preview."
+msgstr "未安装打印机，已打开对话框预览。"
+
+#: umain.rscopies
+#, object-pascal-format
+msgid "Settings accepted for %d copies."
+msgstr "已确认打印 %d 份的设置。"
+
+#: umain.rsprinteraccepted
+msgid "Printer settings accepted."
+msgstr "已确认打印机设置。"
+
+#: umain.rsmargins
+#, object-pascal-format
+msgid "Accepted margins (left, top, right, bottom): %d, %d, %d, %d."
+msgstr "已确认页边距（左、上、右、下）：%d、%d、%d、%d。"
+
+#: umain.rscancelled
+msgid "The dialog was cancelled."
+msgstr "已取消对话框。"
