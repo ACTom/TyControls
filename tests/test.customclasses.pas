@@ -1212,6 +1212,7 @@ initialization
     'TTyTransfer', 'TTyTreeSelect', 'TTyCascader',
     // T17 trees and list views
     'TTyTreeView', 'TTyShellTreeView', 'TTyListView', 'TTyShellListView', 'TTyHeaderControl',
+    'TTyShellChangeNotifier',
     // T18 grids
     'TTyDrawGrid', 'TTyStringGrid',
     // T20 bars

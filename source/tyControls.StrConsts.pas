@@ -829,6 +829,9 @@ resourcestring
   rsTyShortDay5 = 'Thu';
   rsTyShortDay6 = 'Fri';
   rsTyShortDay7 = 'Sat';
+  // --- Shell controls (#445) ---
+  // A drive with its volume label: %0:s is the label, %1:s the drive's name -- 'Data (D:)'.
+  rsTyVolumeCaption = '%0:s (%1:s)';
 
 { ==================== which language the names come from ==================== }
 

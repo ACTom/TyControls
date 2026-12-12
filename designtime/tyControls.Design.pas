@@ -74,6 +74,7 @@ uses
   tyControls.Pagination, tyControls.Steps, tyControls.Breadcrumb,
   tyControls.Transfer, tyControls.TreeSelect, tyControls.Cascader, tyControls.Popover,
   tyControls.ListView, tyControls.ShellListView, tyControls.ShellTreeView,
+  tyControls.ShellChangeNotifier,
   tyControls.FilterComboBox, tyControls.ShellComboBox,
   { The data-aware controls (the tycontrols_db package). }
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.Image,
@@ -242,7 +243,8 @@ begin
   RegisterNoIcon([TTyToolWindow, TTyToolWindowActions]);
   // Data views + shell/file views + date/time.
   RegisterComponents('TyControls Data Views',
-    [TTyTreeView, TTyListView, TTyShellListView, TTyShellTreeView, TTyPreviewBox, TTyImageView,
+    [TTyTreeView, TTyListView, TTyShellListView, TTyShellTreeView, TTyShellChangeNotifier,
+     TTyPreviewBox, TTyImageView,
      TTyCalendar, TTyDateTimePicker,
      TTyDrawGrid, TTyStringGrid]);
   // Data-aware controls (tycontrols_db).

@@ -57,6 +57,7 @@ uses
   tyControls.RichEdit.Actions,
   tyControls.ScrollBar, tyControls.ScrollBox, tyControls.ScrollPanel,
   tyControls.Segmented, tyControls.ShadowLabel, tyControls.Shape, tyControls.ShellComboBox,
+  tyControls.ShellChangeNotifier,
   tyControls.ShellListView, tyControls.ShellTreeView, tyControls.SizeBox, tyControls.Sparkline,
   tyControls.SpinEdit, tyControls.Splitter, tyControls.StarShape, tyControls.StatusBar,
   tyControls.Steps, tyControls.TabSet, tyControls.TabSheet, tyControls.Tag,
@@ -67,7 +68,7 @@ uses
   tyControls.Print.Dialogs;
 
 const
-  Palette: array[0..270] of TComponentClass = (
+  Palette: array[0..271] of TComponentClass = (
     TTyAboutDialog, TTyAccordion, TTyActivityBar, TTyActivityIndicator,
     TTyAdvancedComboBox, TTyAdvancedListBox, TTyAlert, TTyAnalogClock,
     TTyArrow, TTyBadge, TTyBalloonHint, TTyBevel,
@@ -131,7 +132,7 @@ const
     TTyRichEditClearCells, TTyRichEditMergeCells, TTyRichEditSplitCell,
     TTySaveDialog, TTySavePictureDialog, TTySavePreviewDialog, TTyScrollBar,
     TTyScrollBox, TTyScrollPanel, TTySegmented, TTySelectPathDialog,
-    TTySelectValueDialog, TTyShadowLabel, TTyShape, TTyShellComboBox,
+    TTySelectValueDialog, TTyShadowLabel, TTyShape, TTyShellComboBox, TTyShellChangeNotifier,
     TTyShellListView, TTyShellTreeView, TTySizeBox, TTySparkline,
     TTySpeedButton, TTySpinEdit, TTySplitter, TTyStarShape,
     TTyStatusBar, TTySteps, TTyStringGrid, TTyTabSet,

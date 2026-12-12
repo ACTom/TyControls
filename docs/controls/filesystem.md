@@ -41,6 +41,10 @@ TTyFsRoot        = record Path, Display: string; Kind: TTyFsRootKind; Icon: TTyF
 TTyFsRootArray   = array of TTyFsRoot;
 TTyFsFilterSpec  = record Caption, Patterns: string; end;
 TTyFsFilterSpecArray = array of TTyFsFilterSpec;
+TTyFsFileAttr    = (ftReadOnly, ftHidden, ftSystem, ftVolumeID, ftDirectory, ftArchive,
+                    ftNormal);                                               // 4.0, 同 TFileListBox
+TTyFsFileType    = set of TTyFsFileAttr;
+TTyFsDriveType   = (fdtUnknown, fdtFixed, fdtRemovable, fdtNetwork, fdtOptical, fdtRamDisk); // 4.0
 ```
 
 ## 函数
@@ -66,6 +70,11 @@ TTyFsFilterSpecArray = array of TTyFsFilterSpec;
 | `TyFsParent(path)` | 父目录;根处稳定。 |
 | `TyFsBreadcrumb(path)` | **累积可导航路径,根在前**:`/home/tom` → `['/','/home','/home/tom']`;`C:\Users\Tom` → `['C:\','C:\Users','C:\Users\Tom']`。盘符根保留尾分隔符,其余不带。保留输入路径自身的分隔符(主机无关)。 |
 | `TyFsResolveSaveName(dir, typed, defaultExt)` | Save 名解析:裸名对 `dir` 展开;无扩展名补 `defaultExt`;已有扩展名不动。 |
+| `TyFsFileTypeKeeps(entry, fileType)` | `TFileListBox.FileType` 的属性判断：集合里有 `ftNormal` 时都保留;没有时只保留至少带着集合里一个属性的条目。`[]` 什么都不留。4.0 新增(#445)。 |
+| `TyFsFileTypeAttr(fileType)` | 集合对应的 `faXxx` 属性位(`ftNormal` 没有位)。 |
+| `TyFsDriveTypeOf(root)` | 盘的种类(`TTyFsDriveType`:`fdtFixed` / `fdtRemovable` / `fdtNetwork` / `fdtOptical` / `fdtRamDisk` / `fdtUnknown`)。Windows 问 `GetDriveType`,不访问盘;其他平台一律 `fdtUnknown`。4.0 新增。 |
+| `TyFsVolumeLabel(root)` | 卷标，没有或平台不说时为 `''`。仅 Windows:网络驱动器给出映射的共享;没插介质的盘不弹"请插入磁盘";A:、B: 不问。会访问盘，要显示时才调。4.0 新增。 |
+| `TyFsVolumeCaption(root, label)` | `Data (D:)`:卷标在前，盘名在括号里，格式是资源串 `rsTyVolumeCaption`;卷标为空时只有盘名。4.0 新增。 |
 | `TyFsTypeName(entry)` | 启发式种类标签(`'Folder'` / `'PNG File'` / `'File'`)。三个词是资源串(`rsFdTypeFolder` / `rsFdTypeFileOf` / `rsFdTypeFile`),应用加载了库的翻译就是译文(#249,3.0.5),所以别拿返回值和英文字面量比较,判断目录用 `entry.IsDir`。 |
 
 ## 设计取舍 / 搁置

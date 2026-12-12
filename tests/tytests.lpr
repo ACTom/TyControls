@@ -370,7 +370,9 @@ uses
   test.richedit.tableresize,
   test.richedit.tableformat,
   test.richedit.paper,
-  test.listview.vcl;
+  test.listview.vcl,
+  test.shell.vcl,
+  test.shell.notifier;
 
 type
   TTyTestRunner = class(TTestRunner)

@@ -1017,6 +1017,14 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <Filename Value="source/tyControls.RichEdit.Builder.pas"/>
         <UnitName Value="tyControls.RichEdit.Builder"/>
       </Item>
+      <Item>
+        <Filename Value="source/tyControls.ShellSystem.pas"/>
+        <UnitName Value="tyControls.ShellSystem"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.ShellChangeNotifier.pas"/>
+        <UnitName Value="tyControls.ShellChangeNotifier"/>
+      </Item>
     </Files>
     <i18n>
       <EnableI18N Value="True"/>

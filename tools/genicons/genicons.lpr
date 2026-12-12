@@ -870,6 +870,17 @@ begin
   RRect(b,10,18,20,20.6,0.7,Ink);
 end;
 
+{ TTyShellChangeNotifier: a folder watched by an eye -- the non-visual folder watcher }
+procedure GShellChangeNotifier(b: TBGRABitmap);
+begin
+  FillRRect(b,3,10,8,11.6,0.4,Acc);               // folder tab
+  FillRRect(b,3,11,14,20,1.2,Acc);                // folder body
+  b.EllipseAntialias(16.5*GScale,7*GScale,5*GScale,3.2*GScale,Ink,1.3*GScale);   // the eye
+  FillCirc(b,16.5,7,1.6,Ink);                     // its pupil
+  Line(b,16,13,16,15.5,Faint,1.2);                // a change rippling down to the folder
+  Line(b,18.5,12,18.5,16.5,Faint,1.2);
+end;
+
 { The two grids share one skeleton on purpose — a frame, a tinted fixed ROW along the top and
   a tinted fixed COLUMN down the left, and the body carved into cells. That silhouette is what
   says "grid" at 16px (GGridPanel's cell frame has no fixed bands; GListView's header band has
@@ -1134,7 +1145,7 @@ begin
 end;
 
 const
-  Glyphs: array[0..206] of TGlyph = (
+  Glyphs: array[0..207] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1290,6 +1301,7 @@ const
     (Name:'TTyListView';          Draw:@GListView),
     (Name:'TTyShellListView';     Draw:@GShellListView),
     (Name:'TTyShellTreeView';     Draw:@GShellTreeView),
+    (Name:'TTyShellChangeNotifier'; Draw:@GShellChangeNotifier),
     (Name:'TTyDrawGrid';          Draw:@GDrawGrid),
     (Name:'TTyStringGrid';        Draw:@GStringGrid),
     (Name:'TTyFilterComboBox';    Draw:@GFilterComboBox),

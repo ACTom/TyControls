@@ -27,7 +27,8 @@ uses
   Classes, SysUtils, Math, Graphics, LCLType, LazFileUtils, FileUtil,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Columns, tyControls.ImageCollection, tyControls.FileSystem,
-  tyControls.ListView, tyControls.TreeView, tyControls.StrConsts;
+  tyControls.ListView, tyControls.TreeView, tyControls.StrConsts, tyControls.ShellIcons,
+  tyControls.ShellChangeNotifier;
 
 const
   { The default filter: every file (directories are always shown regardless). }
@@ -39,12 +40,22 @@ const
   TyShellAutoSizeColumns = True;
   { UseBuiltInIcons' default. True, matching LCL (shellctrls.pas:302). }
   TyShellUseBuiltInIcons = True;
+  { #445. How many columns the list makes itself (Name, Size, Type, Modified); a column
+    from this index on is the application's (OnGetColumnText). }
+  TyShellBuiltInColumns = 4;
 
 type
   { The kind buckets a file/folder is classified into. The ordinal doubles as the
     glyph index in the built-in image list AND as the canonical group order, so the
     two must stay in lockstep with the Names list built in BuildGlyphs. }
   TTyShellKind = (skFolder, skText, skImage, skSheet, skExecutable, skFile);
+
+  { #445. The text of one cell of the list: AText arrives holding what the list shows there
+    itself -- the name, size, type or date in the four columns it makes, '' in a column an
+    application added -- and the handler may replace it. AColumn is the column's index in
+    Header.Columns. }
+  TTyShellColumnTextEvent = procedure(Sender: TObject; const AEntry: TTyFsEntry;
+    AColumn: Integer; var AText: string) of object;
 
   { The seam a shell TREE exposes to its companion list.
 
@@ -66,6 +77,12 @@ type
     procedure ShellLinkSelect(const APath: string); virtual; abstract;
     { Re-read the tree, or just the AStartDir subtree. }
     procedure ShellLinkUpdate(const AStartDir: string); virtual; abstract;
+    { #445. Puts AEditing / ANewText in the tree's own OnEditing / OnNewText slots. A shell
+      tree redeclares those two names for the application's handlers and keeps its own in
+      the base's slots; past the redeclaration they can only be reached from here, where
+      the inherited names still mean the base's. }
+    procedure SetBaseEditHandlers(AEditing: TTyTreeEditingEvent;
+      ANewText: TTyTreeNewTextEvent);
   end;
 
   { ===================================================================
@@ -93,6 +110,18 @@ type
     FOnFileActivate: TTyListItemEvent;
     FOnDirectoryChange: TNotifyEvent;
     FOnAddItem: TTyFsAddItemEvent;
+    FOnGetColumnText: TTyShellColumnTextEvent;
+    { #445: the attributes of FileType that ObjectTypes does not already hold (all but
+      ftHidden and ftDirectory, which are views of fotHidden and fotFolders). }
+    FFileAttrs:    TTyFsFileType;
+    { #446: the system's pictures, beside the kind glyphs in FIcons / FImages. }
+    FUseSystemIcons: Boolean;
+    FSysPictures:  TTyShellSystemPictures;   { owned; made the first time it is needed }
+    FSysIcon:      array of Integer;         { per entry: its system picture, -1 none }
+    { #448: AutoRefresh's watcher, owned; nil while AutoRefresh is off. }
+    FAutoRefresh:  Boolean;
+    FNotifier:     TTyShellChangeNotifier;
+    FAutoContextMenus: Boolean;              { #447 }
     FShellTreeView: TTyShellTreeLink;
     { >0 while this control is pushing a change INTO its companion tree. The tree
       pushes back on selection, so without it the pair would recurse forever --
@@ -108,6 +137,17 @@ type
       through TyFsReadDirectory: the model unit stays a pure enumerator, and the veto sees
       the fully decoded entry (IsDir / IsHidden / TypeName) instead of a raw TSearchRec. }
     procedure ApplyAddItemVeto;
+    { #445: drop the entries FileType does not keep (nothing to do while it holds ftNormal). }
+    procedure ApplyFileTypeFilter;
+    function  GetFileType: TTyFsFileType;
+    procedure SetFileType(AValue: TTyFsFileType);
+    { #446: FSysIcon for the current FEntries (all -1 while UseSystemIcons is off). }
+    procedure MapSystemIcons;
+    procedure SetUseSystemIcons(AValue: Boolean);
+    { #448: point the watcher at Directory, or drop it when there is nothing to watch. }
+    procedure WatchDirectory;
+    procedure SetAutoRefresh(AValue: Boolean);
+    procedure NotifierChange(Sender: TObject; const AChanges: TTyShellChanges);
     procedure RebuildKindGroups;
     { Snapshot / re-apply the selection BY PATH across a re-read (see UpdateView). }
     function  SnapshotSelectedPaths(out AFocused: string): TStringList;
@@ -136,6 +176,16 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     { True while a partner control is driving this one, so a push must not bounce. }
     function  ShellLinkBusy: Boolean;
+    { #448. The folder changed on disk (AutoRefresh): read it again -- UpdateView, which keeps
+      the selection on the same files and the scroll position. Virtual: a descendant can look
+      at what changed and do less. }
+    procedure FolderChanged(const AChanges: TTyShellChanges); virtual;
+    { #447: with AutoContextMenus, a right-click on an entry shows Explorer's menu for the
+      selection (the application's OnContextPopup is asked first and may take it). }
+    procedure DoContextPopup(MousePos: TPoint; var Handled: Boolean); override;
+    { #447: whether the Explorer menu of entry AIndex offers Rename -- only when the list can
+      rename it in place (ReadOnly False). }
+    function ContextMenuCanRename(AIndex: Integer): Boolean; virtual;
     { The shell's ordering and activation, as overrides of the base virtuals. }
     function  CompareItems(AItemA, AItemB: Integer): Integer; override;
     procedure DoItemActivate(AIndex: Integer); override;
@@ -148,6 +198,10 @@ type
     { The F2-rename seam: OwnerData's base default writes nowhere, so override it to
       rename on disk. Abandons on a blank / unchanged / path-bearing name. }
     procedure CommitEdit(AIndex: Integer; const AText: string); override;
+    { The rename itself, once the name is checked and free: RenameFileUTF8. Virtual so a
+      descendant can rename another way (through the shell, with undo) -- and a test can see
+      whether it was reached. }
+    function RenameOnDisk(const AOldPath, ANewPath: string): Boolean; virtual;
     procedure Loaded; override;
     { #108: the value the constructor sets, so the designer can store the other ones. }
     property SortColumn default 0;
@@ -213,6 +267,21 @@ type
       fotHidden and ShowHidden are two views of one bit and stay in step. }
     property ObjectTypes: TTyFsObjectTypes read FObjectTypes write SetObjectTypes
       default [fotFolders, fotFiles];
+    { #445. Which entries are listed by their file attributes -- LCL's and VCL's
+      TFileListBox.FileType, the same set under the same names. With ftNormal every entry
+      ObjectTypes lets through is listed; without it only those carrying at least one of the
+      attributes named: [ftReadOnly] lists the read-only files alone.
+
+      Two of the seven are views of ObjectTypes, as ShowHidden is: ftHidden IS fotHidden and
+      ftDirectory IS fotFolders, read and written as one bit. So the default reads
+      [ftNormal, ftDirectory] -- files and folders, as the list always showed -- and a ported
+      [ftNormal] (VCL's default) lists the files alone, as it did there.
+
+      One difference from VCL: a system file is listed like any other file. VCL's search
+      skipped one unless ftSystem was in the set; the list has never left them out, and
+      [ftSystem] still lists them alone. Changing it re-reads. }
+    property FileType: TTyFsFileType read GetFileType write SetFileType
+      default [ftNormal, ftDirectory];
     { Whether hidden entries are enumerated (toggles the fotHidden bit + re-reads). }
     property ShowHidden: Boolean read FShowHidden write SetShowHidden default False;
     { Redistribute the column widths across the client width on every resize.
@@ -231,6 +300,47 @@ type
       only re-attaches the built-in list. }
     property UseBuiltInIcons: Boolean read FUseBuiltIn write SetUseBuiltInIcons
       default TyShellUseBuiltInIcons;
+    { #446. Show the system's own pictures of files and folders -- Explorer's on Windows,
+      the Finder's on macOS -- instead of the library's kind glyphs. Linux and the other
+      platforms keep the library's, as does any entry the system has no picture for.
+
+      Off by default, and that is the library's look on purpose: the kind glyphs are drawn to
+      sit in every theme and skin alike, and a form keeps looking as it did. Turn it on for an
+      application that wants to look like the system's file manager.
+
+      The system is asked once per KIND of entry -- per extension, and once for folders --
+      and the answer is kept for the whole program; a file's own picture (an .exe's icon) is
+      not looked up. Each picture comes at every size the system draws, so the list takes the
+      one that fits its icon size and the screen's scaling. UseBuiltInIcons False still means
+      no pictures at all. }
+    property UseSystemIcons: Boolean read FUseSystemIcons write SetUseSystemIcons
+      default False;
+    { #448. Read the folder again by itself when something in it changes on disk -- a file
+      made, deleted, renamed, written -- as VCL's AutoRefresh does. The selection stays on
+      the same files and the scroll position stays put. A TTyShellChangeNotifier watches
+      Directory (not the folders under it) and hands over its changes on the main thread,
+      gathered for a tenth of a second, so a copy of many files is one re-read.
+
+      Off by default, as VCL's: it keeps a thread per list and the folder's handle open, and
+      a form that never asked for either should not get them. Never in the designer. On
+      Windows, while it watches, no folder above Directory can be renamed or moved.
+      Windows and Linux say which entries changed; macOS only that the folder did -- the
+      list reads it again either way. }
+    property AutoRefresh: Boolean read FAutoRefresh write SetAutoRefresh default False;
+    { #448. The watcher AutoRefresh uses -- to read Watching, or to tune NotifyFilters or
+      Latency. nil while AutoRefresh is off. Owned by the list. }
+    property ChangeNotifier: TTyShellChangeNotifier read FNotifier;
+    { #447. A right-click on a file or folder shows Explorer's own context menu for the
+      selection -- Open, Open with, Send to, Cut, Copy, Delete, Properties, and what the
+      installed shell extensions add -- and carries out what is picked; its Rename is the
+      list's own rename in place (F2). A right-click on empty space shows PopupMenu as
+      before. VCL's AutoContextMenus, under its name.
+
+      WINDOWS ONLY: elsewhere there is no such menu and this does nothing. Off by default --
+      VCL's is on, but a list on an existing form keeps showing its own PopupMenu. The list
+      reads its folder again after a command, since most of them change it. }
+    property AutoContextMenus: Boolean read FAutoContextMenus write FAutoContextMenus
+      default False;
     { Whether folders sort ahead of files in BOTH directions. }
     property FoldersFirst: Boolean read FFoldersFirst write SetFoldersFirst default TyShellFoldersFirst;
     { Partition the view into one collapsible band per kind present. Off by default. }
@@ -246,6 +356,21 @@ type
       app blocklist had no seam at all -- Entries is read-only and is the sole
       backing store. LCL: shellctrls.pas:303. }
     property OnAddItem: TTyFsAddItemEvent read FOnAddItem write FOnAddItem;
+    { #445. The text of a cell, asked each time the list shows one -- the way an application
+      fills columns of its own. Add the columns to Header.Columns (in the Object Inspector or
+      in code) and answer here for them; a column the list does not make shows '' until this
+      says otherwise. It is asked for the list's own four columns too, with their text already
+      in AText, so a date or size can be written another way.
+
+      Why an event and not LCL's OnFileAdded (which hands over each new TListItem to fill its
+      SubItems): this list holds no items -- it is an owner-data view of Entries -- so there is
+      nothing to fill once; the cell is asked for when it is drawn, as any owner-data list asks.
+      Keep the handler cheap: it runs on every paint of every visible row.
+
+      Sorting by an added column orders by the text this gives (case-insensitively, folders
+      still first); an order of another kind is OnCompare's. }
+    property OnGetColumnText: TTyShellColumnTextEvent read FOnGetColumnText
+      write FOnGetColumnText;
     { A companion shell tree, assignable in the Object Inspector: diving into a
       folder here moves the tree to it. Without it the pair could not be connected
       in the designer at all and the app had to hand-write the OnDirectoryChange
@@ -360,6 +485,11 @@ type
     property OnDirectoryChange;
     property OnAddItem;
     property ShellTreeView;
+    property FileType;
+    property OnGetColumnText;
+    property UseSystemIcons;
+    property AutoRefresh;
+    property AutoContextMenus;
   end;
 
 { bytes -> '512 B' / '1.2 KB' / '3.4 MB' / ... . Pure and exported: the unit words come
@@ -370,7 +500,7 @@ function TyFormatFileSize(ABytes: Int64): string;
 implementation
 
 uses
-  tyControls.Types;
+  tyControls.Types, tyControls.ShellSystem;
 
 { ---------------------------------------------------------------------------
   Local helpers -- size formatter + kind classification
@@ -449,6 +579,15 @@ begin
   end;
 end;
 
+{ TTyShellTreeLink }
+
+procedure TTyShellTreeLink.SetBaseEditHandlers(AEditing: TTyTreeEditingEvent;
+  ANewText: TTyTreeNewTextEvent);
+begin
+  OnEditing := AEditing;
+  OnNewText := ANewText;
+end;
+
 { ---------------------------------------------------------------------------
   Lifecycle
   --------------------------------------------------------------------------- }
@@ -468,6 +607,7 @@ begin
   FMaskCase     := mcsCaseInsensitive;
   FShowHidden   := False;
   FObjectTypes  := [fotFolders, fotFiles];
+  FFileAttrs    := [ftNormal];
   FFoldersFirst := TyShellFoldersFirst;
   FGroupByKind  := False;
   FAutoSizeCols := TyShellAutoSizeColumns;
@@ -500,6 +640,8 @@ destructor TTyCustomShellListView.Destroy;
 begin
   { FImages/FIcons are created with no owner (see BuildGlyphs) so we free them. Freeing
     FImages fires its FreeNotification, which nils the inherited Small/LargeImages refs. }
+  FreeAndNil(FNotifier);   { stops its thread before anything it reports to goes }
+  FSysPictures.Free;   { borrows FIcons / FImages.Names: goes first }
   FImages.Free;
   FIcons.Free;
   FGroupTypes.Free;
@@ -644,6 +786,7 @@ begin
   inherited Loaded;
   { Do the deferred initial read now that every streamed property is in place. }
   ReloadEntries;
+  WatchDirectory;   { #448: AutoRefresh read from the form starts watching now }
   { #165: a linked tree opens on this folder, as a load from code would have it -- the pair
     came up out of step. }
   PushToTree;
@@ -661,7 +804,9 @@ begin
   if ComponentState * [csLoading, csDesigning] <> [] then Exit;
   FEntries := TyFsReadDirectory(FDirectory, FMask, FObjectTypes,
                                 TyFsMaskCaseSensitive(FMaskCase));
+  ApplyFileTypeFilter;
   ApplyAddItemVeto;
+  MapSystemIcons;
   { Grouped view: the set of present kinds may have changed, so rebuild the group
     collection + kind->group map BEFORE ItemsChanged rebuilds the (grouped) order. }
   if FGroupByKind then
@@ -690,6 +835,46 @@ begin
   end;
   SetLength(keep, n);
   FEntries := keep;
+end;
+
+procedure TTyCustomShellListView.ApplyFileTypeFilter;
+var
+  i, n: Integer;
+  ft: TTyFsFileType;
+begin
+  if ftNormal in FFileAttrs then Exit;   { the default keeps everything: nothing to pay }
+  ft := GetFileType;
+  n := 0;
+  for i := 0 to High(FEntries) do
+    if TyFsFileTypeKeeps(FEntries[i], ft) then
+    begin
+      if n <> i then FEntries[n] := FEntries[i];
+      Inc(n);
+    end;
+  SetLength(FEntries, n);
+end;
+
+function TTyCustomShellListView.GetFileType: TTyFsFileType;
+begin
+  Result := FFileAttrs;
+  if fotHidden in FObjectTypes then Include(Result, ftHidden);
+  if fotFolders in FObjectTypes then Include(Result, ftDirectory);
+end;
+
+procedure TTyCustomShellListView.SetFileType(AValue: TTyFsFileType);
+var
+  types: TTyFsObjectTypes;
+  attrs: TTyFsFileType;
+begin
+  types := FObjectTypes;
+  if ftHidden in AValue then Include(types, fotHidden) else Exclude(types, fotHidden);
+  if ftDirectory in AValue then Include(types, fotFolders) else Exclude(types, fotFolders);
+  attrs := AValue - [ftHidden, ftDirectory];
+  if (types = FObjectTypes) and (attrs = FFileAttrs) then Exit;
+  FFileAttrs := attrs;
+  FObjectTypes := types;
+  FShowHidden := fotHidden in FObjectTypes;   { the third view of the same bit }
+  UpdateView;   { #141: see SetMask }
 end;
 
 { The selected FILES, captured before a re-read frees the array they indexed.
@@ -742,6 +927,7 @@ procedure TTyCustomShellListView.LoadDirectory(const APath: string);
 begin
   FDirectory := APath;
   ReloadEntries;
+  WatchDirectory;   { #448 }
   { Entering a directory starts with NOTHING selected. ItemsChanged only resizes the
     selection arrays, so without this the focus/selection would linger at the position
     of the just-double-clicked folder and auto-pick the same-row item in the new dir.
@@ -828,6 +1014,9 @@ begin
     3: if FEntries[AIndex].Modified <> 0 then
          Result := FormatDateTime('yyyy-mm-dd hh:nn', FEntries[AIndex].Modified);
   end;
+  { #445: the application's word, last -- its own columns, or a rewrite of the list's. }
+  if Assigned(FOnGetColumnText) then
+    FOnGetColumnText(Self, FEntries[AIndex], AColumn, Result);
 end;
 
 function TTyCustomShellListView.GetItemImageIndex(AIndex, AColumn: Integer): Integer;
@@ -839,7 +1028,131 @@ begin
     list is attached, so a text-only pane has to stop asking as well. }
   if not FUseBuiltIn then Exit(-1);
   if (AIndex < 0) or (AIndex > High(FEntries)) then Exit(-1);
+  { #446: the system's picture where it gave one; the kind glyph where it did not. }
+  if FUseSystemIcons and (AIndex <= High(FSysIcon)) and (FSysIcon[AIndex] >= 0) then
+    Exit(FSysIcon[AIndex]);
   Result := Ord(TyShellKindOf(FEntries[AIndex]));
+end;
+
+procedure TTyCustomShellListView.MapSystemIcons;
+var
+  i: Integer;
+begin
+  SetLength(FSysIcon, Length(FEntries));
+  for i := 0 to High(FSysIcon) do FSysIcon[i] := -1;
+  { The platform's cost stays where it is wanted: off, or where the system has no pictures,
+    nothing is asked and nothing made. }
+  if not FUseSystemIcons or not TySystemIconsAvailable then Exit;
+  if FSysPictures = nil then
+    FSysPictures := TTyShellSystemPictures.Create(FIcons, FImages.Names);
+  FSysPictures.BeginBatch;
+  try
+    for i := 0 to High(FEntries) do
+      FSysIcon[i] := FSysPictures.IndexFor(FEntries[i].Name, FEntries[i].IsDir);
+  finally
+    FSysPictures.EndBatch;
+  end;
+end;
+
+procedure TTyCustomShellListView.WatchDirectory;
+begin
+  if not FAutoRefresh or (FDirectory = '')
+     or (ComponentState * [csLoading, csDesigning, csDestroying] <> []) then
+  begin
+    FreeAndNil(FNotifier);
+    Exit;
+  end;
+  if FNotifier = nil then
+  begin
+    FNotifier := TTyShellChangeNotifier.Create(nil);
+    FNotifier.Active := False;   { one start, below, with everything set }
+    FNotifier.WatchSubTree := False;
+    { What the list shows: names, and the size, date and attributes in its columns. }
+    FNotifier.NotifyFilters := [nfFileNameChange, nfDirNameChange, nfAttributeChange,
+      nfSizeChange, nfWriteChange];
+    FNotifier.OnChange := @NotifierChange;
+  end;
+  FNotifier.Root := FDirectory;
+  FNotifier.Active := True;
+end;
+
+procedure TTyCustomShellListView.SetAutoRefresh(AValue: Boolean);
+begin
+  if FAutoRefresh = AValue then Exit;
+  FAutoRefresh := AValue;
+  WatchDirectory;
+end;
+
+procedure TTyCustomShellListView.NotifierChange(Sender: TObject;
+  const AChanges: TTyShellChanges);
+begin
+  FolderChanged(AChanges);
+end;
+
+procedure TTyCustomShellListView.FolderChanged(const AChanges: TTyShellChanges);
+begin
+  { UpdateView keeps the selection by path and leaves the scroll position alone, so the rows
+    the user was looking at stay where they were. }
+  UpdateView;
+end;
+
+function TTyCustomShellListView.ContextMenuCanRename(AIndex: Integer): Boolean;
+begin
+  Result := not ReadOnly and (AIndex >= 0) and (AIndex <= High(FEntries));
+end;
+
+procedure TTyCustomShellListView.DoContextPopup(MousePos: TPoint; var Handled: Boolean);
+var
+  idx, i, n: Integer;
+  paths: array of string;
+  pt: TPoint;
+  verb: string;
+begin
+  inherited DoContextPopup(MousePos, Handled);
+  if Handled or not FAutoContextMenus or not TyShellContextMenuAvailable then Exit;
+  if not HandleAllocated then Exit;
+  if (MousePos.X = -1) and (MousePos.Y = -1) then
+  begin
+    { From the keyboard (the menu key, Shift+F10): the focused entry. }
+    idx := ItemIndex;
+    pt := ClientToScreen(Point(0, 0));
+  end
+  else
+  begin
+    idx := GetItemAt(MousePos.X, MousePos.Y);
+    pt := ClientToScreen(MousePos);
+  end;
+  if (idx < 0) or (idx > High(FEntries)) then Exit;   { empty space: PopupMenu, as before }
+  { A right-click on an entry outside the selection makes it the selection, as Explorer's. }
+  if not Selected[idx] then ItemIndex := idx;
+  n := 0;
+  SetLength(paths, Length(FEntries));
+  for i := 0 to High(FEntries) do
+    if Selected[i] then
+    begin
+      paths[n] := FEntries[i].FullPath;
+      Inc(n);
+    end;
+  SetLength(paths, n);
+  if n = 0 then Exit;
+  if ContextMenuCanRename(idx) then
+  begin
+    if not TyShellContextMenuPopup(Handle, paths, pt, ['rename'], verb) then Exit;
+  end
+  else if not TyShellContextMenuPopup(Handle, paths, pt, [], verb) then Exit;
+  Handled := True;
+  if SameText(verb, 'rename') then
+    BeginEdit(idx)
+  else if verb <> '' then
+    UpdateView;
+end;
+
+procedure TTyCustomShellListView.SetUseSystemIcons(AValue: Boolean);
+begin
+  if FUseSystemIcons = AValue then Exit;
+  FUseSystemIcons := AValue;
+  MapSystemIcons;   { the entries stay; only their pictures change }
+  Invalidate;
 end;
 
 function TTyCustomShellListView.GetItemGroup(AItemIndex: Integer): Integer;
@@ -856,6 +1169,11 @@ end;
 { ---------------------------------------------------------------------------
   F2 rename -> RenameFileUTF8
   --------------------------------------------------------------------------- }
+
+function TTyCustomShellListView.RenameOnDisk(const AOldPath, ANewPath: string): Boolean;
+begin
+  Result := RenameFileUTF8(AOldPath, ANewPath);
+end;
 
 procedure TTyCustomShellListView.CommitEdit(AIndex: Integer; const AText: string);
 var
@@ -876,7 +1194,10 @@ begin
     by failing, in which case we simply do not refresh. }
   if (Pos('/', s) > 0) or (Pos('\', s) > 0) then Exit;
   newPath := AppendPathDelim(FDirectory) + s;
-  if not RenameFileUTF8(FEntries[AIndex].FullPath, newPath) then Exit;
+  { A name already taken is refused here, on every platform: Windows refuses it anyway, but
+    the POSIX rename of Linux and macOS replaces an existing file or empty folder silently. }
+  if not TyFsRenameIsFree(FEntries[AIndex].FullPath, newPath) then Exit;
+  if not RenameOnDisk(FEntries[AIndex].FullPath, newPath) then Exit;
     { UpdateView, not Refresh. This said Refresh, and when Refresh stopped being the
       re-read and went back to meaning "repaint" it silently became one: the file was
       renamed on disk and the row kept showing the old name until something else
@@ -940,6 +1261,19 @@ begin
     Exit;
   end;
   asc := SortDirection = sdAscending;
+  { #445: a column the application added has no raw value of the list's own -- it orders
+    by the text OnGetColumnText gives it, folders still first in both directions. }
+  if AColumn > TyShellBuiltInColumns - 1 then
+  begin
+    if FFoldersFirst and (FEntries[AIndex1].IsDir <> FEntries[AIndex2].IsDir) then
+    begin
+      if FEntries[AIndex1].IsDir then ACompare := -1 else ACompare := 1;
+      Exit;
+    end;
+    ACompare := CompareText(GetItemText(AIndex1, AColumn), GetItemText(AIndex2, AColumn));
+    if not asc then ACompare := -ACompare;
+    Exit;
+  end;
   { TyFsCompareEntries already applies folders-first (immune to direction) AND the
     direction itself. }
   ACompare := TyFsCompareEntries(FEntries[AIndex1], FEntries[AIndex2],
@@ -1120,7 +1454,11 @@ var
 begin
   if not FAutoSizeCols then Exit;
   n := Header.Columns.Count;
-  if (n = 0) or (n <> Length(FColWeights)) then Exit;
+  if n = 0 then Exit;
+  { #445: a column was added or taken away (an application's own, in code or from a form
+    file) -- the proportions are the columns' as they now stand. This used to give up on any
+    count but the four it was made with, so one added column switched the fitting off. }
+  if n <> Length(FColWeights) then CaptureColumnWeights;
   { A column's Width is LOGICAL px -- the list scales it where it lays the columns out --
     and the pane is device px. Shared out in device px, the columns were scaled a second
     time when they were used: at 175% the first column alone took most of the pane and the
