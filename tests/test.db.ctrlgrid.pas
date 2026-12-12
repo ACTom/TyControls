@@ -7,7 +7,7 @@ uses
   Classes, SysUtils, Types, Controls, Graphics, Forms, LCLType, DB,
   fpcunit, testregistry, dbfixtures, tyControls.DB.CtrlGrid, tyControls.DB.Edits,
   tyControls.ScrollBar, tyControls.Controller, tyControls.BuiltinThemes,
-  tyControls.ColorMath, tyControls.Css.Values;
+  tyControls.ColorMath, tyControls.Css.Values, tyControls.Panel, tyControls.Painter;
 
 type
   TDBCtrlGridTest = class(TTestCase)
@@ -33,6 +33,7 @@ type
     procedure TestScrollBarTracksRecords;
     procedure TestSelectedColorPaintsTheLivePanel;
     procedure TestDarkSelectionUsesDarkSurface;
+    procedure TestInactivePanelAndChildDrawAtDeviceScale;
   end;
 
 implementation
@@ -325,6 +326,43 @@ begin
           Theme, TTyScrollBar(FGrid.Controls[Index]).Controller);
   finally
     Bmp.Free;
+  end;
+end;
+
+procedure TDBCtrlGridTest.TestInactivePanelAndChildDrawAtDeviceScale;
+var
+  Theme: TTyStyleController;
+  Child: TTyPanel;
+  Raster: TBitmap;
+  PanelBounds: TRect;
+begin
+  Theme := TTyStyleController.Create(FForm);
+  Theme.LoadThemeCSS('TyDBCtrlGridPanel { background: #102030; }');
+  FGrid.Controller := Theme;
+  PanelBounds := FGrid.PanelRect(2);
+  Child := TTyPanel.Create(FForm);
+  Child.Parent := FGrid.Panel;
+  Child.SetBounds(17, 22, 50, 28);
+  Child.StyleOverride := 'background: #ABCDEF; border-width: 0; border-radius: 0;';
+
+  Raster := TBitmap.Create;
+  try
+    Raster.SetSize(FGrid.Width * 2, FGrid.Height * 2);
+    Raster.Canvas.Brush.Color := clWhite;
+    Raster.Canvas.FillRect(0, 0, Raster.Width, Raster.Height);
+    { Only the host knows the raster scale. The detached child has no window. }
+    TyRegisterRasterCanvas(TCustomControlAccess(FGrid).Canvas, 2);
+    try
+      TCustomControlAccess(FGrid).PaintWindow(Raster.Canvas.Handle);
+    finally
+      TyUnregisterRasterCanvas(TCustomControlAccess(FGrid).Canvas);
+    end;
+    AssertEquals('background of the third record spans the scaled cell', $302010,
+      ColorToRGB(Raster.Canvas.Pixels[2 * (PanelBounds.Left + 10), 2 * (PanelBounds.Top + 12)]));
+    AssertEquals('the detached child uses the scaled offset and clip', $EFCDAB,
+      ColorToRGB(Raster.Canvas.Pixels[2 * (PanelBounds.Left + 42), 2 * (PanelBounds.Top + 35)]));
+  finally
+    Raster.Free;
   end;
 end;
 

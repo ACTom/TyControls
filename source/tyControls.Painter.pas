@@ -720,13 +720,16 @@ var
   at most 4. Only whole factors are drawn at (macOS has 1 and 2); NaN and <= 0 read as 1. }
 function TyDeviceScaleOf(AFactor: Double): Integer;
 { How many device pixels one unit of ACanvas covers, asked in this order: the switch above
-  (off = 1); the test seam; the canvases an S-times offscreen cache registered (DeviceUnits);
+  (off = 1); the canvas's registration; the test seam;
   the scale factor of the control a TControlCanvas belongs to; else 1. nil = 1. }
 function TyCanvasDeviceScale(ACanvas: TCanvas): TTyCanvasScale;
 { An offscreen cache whose bitmap holds AScale device pixels per layout pixel registers its
   canvas, so a painter drawing onto it draws at that scale and lands 1:1 (DeviceUnits).
   Registering again replaces the scale; unregistering a canvas that is not there does nothing. }
-procedure TyRegisterRasterCanvas(ACanvas: TCanvas; AScale: Integer);
+procedure TyRegisterRasterCanvas(ACanvas: TCanvas; AScale: Integer); overload;
+{ A detached control borrowing a host's canvas handle needs the host's scale and
+  coordinate units, even if its own canvas belongs to no window. }
+procedure TyRegisterRasterCanvas(ACanvas: TCanvas; const AScale: TTyCanvasScale); overload;
 procedure TyUnregisterRasterCanvas(ACanvas: TCanvas);
 { ALayout in ACanvas's own units: S times it on a canvas in device units (a raster cache), as it is
   on one in layout units. For code that draws on the canvas outside a painter (#83). }
@@ -5670,7 +5673,7 @@ end;
 type
   TTyRasterCanvasEntry = record
     Canvas: TCanvas;
-    Scale: Integer;
+    Scale: TTyCanvasScale;
   end;
 
 var
@@ -5711,8 +5714,7 @@ begin
     i := RasterCanvasIndex(ACanvas);
     if i >= 0 then
     begin
-      Result.Scale := GRasterCanvases[i].Scale;
-      Result.DeviceUnits := True;
+      Result := GRasterCanvases[i].Scale;
       Exit;
     end;
   end;
@@ -5730,6 +5732,15 @@ begin
 end;
 
 procedure TyRegisterRasterCanvas(ACanvas: TCanvas; AScale: Integer);
+var
+  Scale: TTyCanvasScale;
+begin
+  Scale.Scale := AScale;
+  Scale.DeviceUnits := True;
+  TyRegisterRasterCanvas(ACanvas, Scale);
+end;
+
+procedure TyRegisterRasterCanvas(ACanvas: TCanvas; const AScale: TTyCanvasScale);
 var
   i: Integer;
 begin
@@ -5785,7 +5796,7 @@ var
   i: Integer;
 begin
   i := RasterCanvasIndex(ACanvas);
-  if i < 0 then Result := 0 else Result := GRasterCanvases[i].Scale;
+  if i < 0 then Result := 0 else Result := GRasterCanvases[i].Scale.Scale;
 end;
 
 procedure TyForceDeviceScaleForTest(AScale: Integer; ADeviceUnits: Boolean;
