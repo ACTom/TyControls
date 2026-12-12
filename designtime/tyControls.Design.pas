@@ -60,7 +60,8 @@ uses
   tyControls.Dialogs.IconBrowser,
   tyControls.Dialogs.Color, tyControls.Dialogs.Font,
   tyControls.Dialogs.Find, tyControls.Dialogs.Progress, tyControls.Dialogs.About,
-  tyControls.Dialogs.FileDialog, tyControls.PreviewBox, tyControls.ImageView,
+  tyControls.Dialogs.FileDialog, tyControls.Dialogs.TextFile, tyControls.Dialogs.TaskDialog,
+  tyControls.PreviewBox, tyControls.ImageView,
   tyControls.Chart, tyControls.HtmlLabel,
   tyControls.Bevel, tyControls.Divider, tyControls.PaintPanel, tyControls.SizeBox,
   tyControls.RadioGroup, tyControls.CheckGroup, tyControls.ToolGroupPanel,
@@ -289,6 +290,7 @@ begin
      TTyOpenDialog, TTySaveDialog, TTyOpenPictureDialog, TTySavePictureDialog,
      TTyOpenPreviewDialog, TTySavePreviewDialog, TTyNotification,
      TTyIconBrowserDialog,
+     TTyOpenTextFileDialog, TTySaveTextFileDialog, TTyTaskDialog,
      { tycontrols_print }
      TTyPrintDialog, TTyPrinterSetupDialog, TTyPageSetupDialog]);
   { The content host MUST be a registered component class, or deleting it is unrecoverable. The

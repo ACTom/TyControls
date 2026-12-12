@@ -32,15 +32,16 @@ uses
   tyControls.DB.Choices, tyControls.DB.DateTime, tyControls.DB.Edits, tyControls.DB.Grid,
   tyControls.DB.Image, tyControls.DB.Lists, tyControls.DB.Navigator, tyControls.DateTimePicker,
   tyControls.Dial, tyControls.Dialogs, tyControls.Dialogs.About, tyControls.Dialogs.IconBrowser,
-  tyControls.Dialogs.Progress, tyControls.DirectoryEdit, tyControls.Divider,
-  tyControls.DropButtons, tyControls.Edit, tyControls.EditButton, tyControls.Empty,
-  tyControls.ExPanel, tyControls.FileNameEdit, tyControls.FilterComboBox, tyControls.FloatSpinEdit,
-  tyControls.FontComboBox, tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.Form,
-  tyControls.FormSurface, tyControls.Gauge, tyControls.GearActivityIndicator, tyControls.GearDial,
-  tyControls.GlowLabel, tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid,
-  tyControls.GridPanel, tyControls.GroupBox, tyControls.HSColorPicker, tyControls.HeaderControl,
-  tyControls.Hint, tyControls.HtmlLabel, tyControls.IconFont, tyControls.Icons.Lucide,
-  tyControls.Image, tyControls.ImageCollection, tyControls.ImageView, tyControls.LColorPicker,
+  tyControls.Dialogs.Progress, tyControls.Dialogs.TaskDialog, tyControls.DirectoryEdit,
+  tyControls.Divider, tyControls.DropButtons, tyControls.Edit, tyControls.EditButton,
+  tyControls.Empty, tyControls.ExPanel, tyControls.FileNameEdit, tyControls.FilterComboBox,
+  tyControls.FloatSpinEdit, tyControls.FontComboBox, tyControls.FontListBox,
+  tyControls.FontSizeComboBox, tyControls.Form, tyControls.FormSurface, tyControls.Gauge,
+  tyControls.GearActivityIndicator, tyControls.GearDial, tyControls.GlowLabel,
+  tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid, tyControls.GridPanel,
+  tyControls.GroupBox, tyControls.HSColorPicker, tyControls.HeaderControl, tyControls.Hint,
+  tyControls.HtmlLabel, tyControls.IconFont, tyControls.Icons.Lucide, tyControls.Image,
+  tyControls.ImageCollection, tyControls.ImageView, tyControls.LColorPicker,
   tyControls.LabeledEdit, tyControls.LevelMeter, tyControls.LinkLabel, tyControls.ListBox,
   tyControls.ListGroupPanel, tyControls.ListView, tyControls.MRUComboBox, tyControls.MaskEdit,
   tyControls.Memo, tyControls.Menu, tyControls.Meter, tyControls.MultiTrackBar,
@@ -7504,6 +7505,7 @@ type
     property Msg;
     property DlgType;
     property Buttons;
+    property DefaultButton;
     property OnShow;
     property OnClose;
     property OnCanClose;
@@ -8374,6 +8376,9 @@ type
     property BarShowText;
     property BarTextFormat;
     property AnimationsEnabled;
+    property Style;
+    property MarqueeInterval;
+    property State;
     property OnChange;
     property Align;
     property Anchors;
@@ -11073,6 +11078,41 @@ type
     property Anchors;
   end;
 
+  TGenTaskDialog = class(TTyCustomTaskDialog)
+  published
+    property Version;
+    property Buttons;
+    property Caption;
+    property CollapseButtonCaption;
+    property CommonButtons;
+    property DefaultButton;
+    property ExpandButtonCaption;
+    property ExpandedText;
+    property Flags;
+    property FooterIcon;
+    property FooterText;
+    property MainIcon;
+    property ProgressBar;
+    property RadioButtons;
+    property Text;
+    property Title;
+    property VerificationText;
+    property Images;
+    property CustomMainIconName;
+    property CustomMainIconIndex;
+    property CustomFooterIconName;
+    property CustomFooterIconIndex;
+    property OnButtonClicked;
+    property OnDialogConstructed;
+    property OnDialogCreated;
+    property OnDialogDestroyed;
+    property OnExpanded;
+    property OnHyperlinkClicked;
+    property OnRadioButtonClicked;
+    property OnTimer;
+    property OnVerificationClicked;
+  end;
+
   TGenTerminalView = class(TTyCustomTerminalView)
   published
     property Version;
@@ -12462,7 +12502,7 @@ type
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..197, 0..1] of TClass = (
+  CGenMimics: array[0..198, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -12640,6 +12680,7 @@ const
     (TGenTabSet, TTyTabSet),
     (TGenTabSheet, TTyTabSheet),
     (TGenTag, TTyTag),
+    (TGenTaskDialog, TTyTaskDialog),
     (TGenTerminalView, TTyTerminalView),
     (TGenTextDialog, TTyTextDialog),
     (TGenTitleBar, TTyTitleBar),

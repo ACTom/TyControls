@@ -37,6 +37,7 @@ uses
   tyControls.DB.DateTime, tyControls.DB.Edits, tyControls.DB.Grid, tyControls.DB.Image,
   tyControls.DB.Lists, tyControls.DB.Navigator, tyControls.Dial, tyControls.Dialogs,
   tyControls.Dialogs.About, tyControls.Dialogs.Color, tyControls.Dialogs.FileDialog, tyControls.Dialogs.Find,
+  tyControls.Dialogs.TextFile, tyControls.Dialogs.TaskDialog,
   tyControls.Dialogs.Font, tyControls.Dialogs.IconBrowser, tyControls.Dialogs.Progress, tyControls.Dialogs.SelectPath,
   tyControls.Divider, tyControls.DropButtons, tyControls.Edit, tyControls.Empty,
   tyControls.ExPanel, tyControls.Accordion, tyControls.FilterComboBox, tyControls.FloatSpinEdit, tyControls.FontComboBox,
@@ -68,7 +69,7 @@ uses
   tyControls.Print.Dialogs;
 
 const
-  Palette: array[0..271] of TComponentClass = (
+  Palette: array[0..274] of TComponentClass = (
     TTyAboutDialog, TTyAccordion, TTyActivityBar, TTyActivityIndicator,
     TTyAdvancedComboBox, TTyAdvancedListBox, TTyAlert, TTyAnalogClock,
     TTyArrow, TTyBadge, TTyBalloonHint, TTyBevel,
@@ -103,6 +104,7 @@ const
     TTyMenuEx, TTyMessage, TTyMeter, TTyMRUComboBox,
     TTyMultiTrackBar, TTyNotification, TTyNumericEdit, TTyOfficeComboBox,
     TTyOfficeListBox, TTyOpenDialog, TTyOpenPictureDialog, TTyOpenPreviewDialog,
+    TTyOpenTextFileDialog, TTySaveTextFileDialog, TTyTaskDialog,
     TTyPageControl, TTyPageSetupDialog, TTyPagination, TTyPaintPanel, TTyPanel,
     TTyPrintDialog, TTyPrinterSetupDialog,
     TTyPasswordDialog, TTyPopover, TTyPopupMenu, TTyPreviewBox,

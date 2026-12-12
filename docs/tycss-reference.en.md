@@ -1578,7 +1578,7 @@ States: `:disabled` only (`opacity`).
 | `TyTrackSelection` | Slider selection range (`SelStart..SelEnd`) and the ranges of `TTyRangeTrackBar`, reads `background` and `border-radius` | `TTyTrackBar`, `TTyRangeTrackBar` | none |
 | `TyTrackSegment` | A stretch of `TTyMultiTrackBar` between two thumbs, resolved with the `StyleClass` of its `Segments` item; reads `background` and `border-radius`. Without a class it is not drawn; the default theme has `.success`, `.warning` and `.danger` variants | `TTyMultiTrackBar` | none |
 | `TyProgressBar` | Progress bar track | `TTyProgressBar` | `:disabled` |
-| `TyProgressFill` | Progress fill segment (tier-a); only the leading corners are rounded while partially filled | `TTyProgressBar` | none |
+| `TyProgressFill` | Progress fill segment (tier-a); only the leading corners are rounded while partially filled. With `Style = pbstMarquee` it is the block that runs along the track. With `State = pbsError` / `pbsPaused` its background gives way to the tokens `--progress-error` / `--progress-paused` (a theme without them gets `--danger` / `--warning`; the control's own `StyleOverride` comes first), 4.0 | `TTyProgressBar` | none |
 
 #### 8.2.6 Containers and panels
 

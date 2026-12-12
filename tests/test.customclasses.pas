@@ -72,7 +72,7 @@ const
     + 'fresh-streams.txt';
 
   { The classes not split, each with its reason. }
-  CNotSplit: array[0..18] of string = (
+  CNotSplit: array[0..20] of string = (
     'TTyForm',              // designer base classes, the TForm role (plan Q5)
     'TTyDialog',            // same
     'TTyFrame',             // designer base class, the TFrame role
@@ -91,6 +91,8 @@ const
     'TTySavePictureDialog',
     'TTyOpenPreviewDialog',
     'TTySavePreviewDialog',
+    'TTyOpenTextFileDialog', // extdlgs: TOpenTextFileDialog / TSaveTextFileDialog (#443)
+    'TTySaveTextFileDialog',
     { already TTyCustomToolWindowManager + final; the final carries the implementation for
       unit dependencies (plan Q4) }
     'TTyToolWindowManager');
@@ -1240,7 +1242,7 @@ initialization
     'TTyHint', 'TTyBalloonHint', 'TTyPopover', 'TTyNotification',
     // T30 dialogs
     'TTyMessage', 'TTyInputDialog', 'TTyPasswordDialog', 'TTyTextDialog', 'TTySelectValueDialog',
-    'TTyProgressDialog', 'TTyAboutDialog', 'TTyIconBrowserDialog',
+    'TTyProgressDialog', 'TTyAboutDialog', 'TTyIconBrowserDialog', 'TTyTaskDialog',
     // after the AdvChart merge (plan appendix B)
     'TTyCalendar', 'TTyDateTimePicker',
     // DB

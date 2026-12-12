@@ -1323,6 +1323,10 @@
     Top = 0
     Width = 72
   end
+# TTyTaskDialog
+    Buttons = <>
+    RadioButtons = <>
+  end
 # TTyTerminalView
     Left = 0
     Height = 300

@@ -826,6 +826,14 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <UnitName Value="tyControls.Dialogs.FileDialog"/>
       </Item>
       <Item>
+        <Filename Value="source/tyControls.Dialogs.TextFile.pas"/>
+        <UnitName Value="tyControls.Dialogs.TextFile"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.Dialogs.TaskDialog.pas"/>
+        <UnitName Value="tyControls.Dialogs.TaskDialog"/>
+      </Item>
+      <Item>
         <Filename Value="source/tyControls.Card.pas"/>
         <UnitName Value="tyControls.Card"/>
       </Item>

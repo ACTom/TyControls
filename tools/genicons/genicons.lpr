@@ -1009,6 +1009,39 @@ begin
   Line(b,18.7,12.2,21,14.5,Ink,1.6);                   // handle
 end;
 
+{ TTyOpenTextFileDialog: an open folder holding a text page (lines) }
+procedure GOpenTextFileDialog(b: TBGRABitmap);
+begin
+  FillRRect(b,3,6,9,8,0.4,Acc);                        // tab
+  RRect(b,3,7,21,19,1.5,Ink);                          // folder box
+  Line(b,7,11,17,11,Ink,1.2);                          // text lines
+  Line(b,7,13.8,17,13.8,Faint,1.2);
+  Line(b,7,16.4,13,16.4,Acc,1.4);
+end;
+
+{ TTySaveTextFileDialog: a text page with a down arrow (save a text file) }
+procedure GSaveTextFileDialog(b: TBGRABitmap);
+begin
+  RRect(b,3,4,15,20,1.5,Ink);                          // page
+  Line(b,6,8,12,8,Ink,1.2);                            // text lines
+  Line(b,6,11,12,11,Faint,1.2);
+  Line(b,6,14,10,14,Acc,1.4);
+  Line(b,19,8,19,17,Ink,1.4);                          // down arrow shaft
+  PolyL(b,[PointF(16.5,14.5),PointF(19,17.2),PointF(21.5,14.5)],Ink,1.4);
+end;
+
+{ TTyTaskDialog: a dialog with a big accent instruction line and two command links }
+procedure GTaskDialog(b: TBGRABitmap);
+begin
+  RRect(b,3,3,21,21,2,Ink);                            // dialog
+  FillCirc(b,7,7.5,1.8,Acc);                           // icon
+  Line(b,10.5,7.5,18,7.5,Acc,1.6);                     // main instruction
+  PolyL(b,[PointF(6,12),PointF(7.5,13.3),PointF(6,14.6)],Ink,1.1);   // command link 1
+  Line(b,9.5,13.3,18,13.3,Ink,1.2);
+  PolyL(b,[PointF(6,16.4),PointF(7.5,17.7),PointF(6,19)],Ink,1.1);   // command link 2
+  Line(b,9.5,17.7,15,17.7,Faint,1.2);
+end;
+
 { TTyImageView: a framed picture (sun + mountain) with a magnifier -- view/zoom }
 procedure GImageView(b: TBGRABitmap);
 begin
@@ -1145,7 +1178,7 @@ begin
 end;
 
 const
-  Glyphs: array[0..207] of TGlyph = (
+  Glyphs: array[0..210] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1313,6 +1346,9 @@ const
     (Name:'TTyPreviewBox';        Draw:@GPreviewBox),
     (Name:'TTyOpenPreviewDialog'; Draw:@GOpenPreviewDialog),
     (Name:'TTySavePreviewDialog'; Draw:@GSavePreviewDialog),
+    (Name:'TTyOpenTextFileDialog'; Draw:@GOpenTextFileDialog),
+    (Name:'TTySaveTextFileDialog'; Draw:@GSaveTextFileDialog),
+    (Name:'TTyTaskDialog';        Draw:@GTaskDialog),
     (Name:'TTyImageView';         Draw:@GImageView),
     (Name:'TTyChart';             Draw:@GChart),
     (Name:'TTyHtmlLabel';         Draw:@GHtmlLabel),

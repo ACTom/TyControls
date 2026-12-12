@@ -27,7 +27,7 @@ uses
   tyControls.EditButton,
   tyControls.ListView, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
   tyControls.HeaderControl,
-  tyControls.Design.ImageEditKit,
+  tyControls.Dialogs.TaskDialog, tyControls.Design.ImageEditKit,
   { The SynEdit-backed tycss editor for StyleOverride (design-time only). }
   tyControls.Design.Css.Editor;
 
@@ -1075,6 +1075,15 @@ begin
   { The header control's sections, edited in the stock collection editor of its Sections. }
   RegisterPropertyEditor(TypeInfo(Integer), TTyHeaderSection, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'StateIndex', TTyTreeStateIndexPropertyEditor);
+  { #440: the task dialog's custom icons, a name and an index each, of its Images. }
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomTaskDialog, 'CustomMainIconName',
+    TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomTaskDialog, 'CustomFooterIconName',
+    TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomTaskDialog, 'CustomMainIconIndex',
+    TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomTaskDialog, 'CustomFooterIconIndex',
+    TTyImageIndexPropertyEditor);
   { A list-group panel's items. Not its groups: tyControls.ListView declares a TTyListGroup of
     its own, so the name is ambiguous here and to the registration guard in tests/. }
   RegisterPropertyEditor(TypeInfo(Integer), TTyListGroupItem, 'ImageIndex', TTyImageIndexPropertyEditor);

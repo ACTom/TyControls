@@ -42,6 +42,8 @@ $classes = @(
   # Phase 7 file dialogs + preview
   'TTyOpenDialog','TTySaveDialog','TTyOpenPictureDialog','TTySavePictureDialog',
   'TTyPreviewBox','TTyOpenPreviewDialog','TTySavePreviewDialog',
+  # VCL replacement (#440, #443)
+  'TTyOpenTextFileDialog','TTySaveTextFileDialog','TTyTaskDialog',
   # Phase 9 image viewer + chart + html label
   'TTyImageView','TTyChart','TTyHtmlLabel',
   # Ant Design-gap batch 1

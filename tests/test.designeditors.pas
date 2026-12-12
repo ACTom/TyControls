@@ -39,7 +39,7 @@ uses
   tyControls.CheckComboBox, tyControls.ColorBox, tyControls.OfficeComboBox, tyControls.Grid,
   tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
   tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
-  tyControls.EditButton, tyControls.HeaderControl,
+  tyControls.EditButton, tyControls.Dialogs.TaskDialog, tyControls.HeaderControl,
   test.customclasses;
 
 type
@@ -650,6 +650,11 @@ begin
       if cls.InheritsFrom(TMenuItem) then Continue;   // LCL's editor (see above)
       Check('ImageName', 'TTyImageNamePropertyEditor');
       Check('ImageIndex', 'TTyImageIndexPropertyEditor');
+      { #440: the task dialog's custom icons are the same pair under other names. }
+      Check('CustomMainIconName', 'TTyImageNamePropertyEditor');
+      Check('CustomFooterIconName', 'TTyImageNamePropertyEditor');
+      Check('CustomMainIconIndex', 'TTyImageIndexPropertyEditor');
+      Check('CustomFooterIconIndex', 'TTyImageIndexPropertyEditor');
     end;
     j := gaps.Count;
     AssertEquals('palette classes whose ImageName / ImageIndex no editor covers:' + LineEnding +
@@ -694,7 +699,9 @@ initialization
     TTyCustomImage, TTyColumn, TTyComboExItem, TTyListItem, TTyCustomTabSheet,
     TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem,
     { the header control's section, a collection item since 4.0 }
-    TTyHeaderSection]);
+    TTyHeaderSection,
+    { #440: the task dialog's custom icon names and indices. }
+    TTyCustomTaskDialog]);
   {$POP}
   RegisterTest(TDesignEditorsTest);
 

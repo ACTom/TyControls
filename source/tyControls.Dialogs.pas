@@ -134,12 +134,24 @@ procedure TyForwardDialogEvents(ADialog: TComponent; AForm: TCustomForm;
 function TyDialogButtonCount(ADlg: TTyDialog): Integer;
 function TyDialogButton(ADlg: TTyDialog; AIndex: Integer): TTyButton;
 { Build a message dialog WITHOUT showing it (the show is TyMessageDlg).
-  ATitle overrides the type-derived window caption when non-empty. }
-function TyBuildMessageDialog(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; const ATitle: string = ''): TTyDialog;
+  ATitle overrides the type-derived window caption when non-empty. The default button -- the
+  one Enter presses and the dialog opens on -- is the first of AButtons in the order they are
+  shown from the right (TyMsgOrderedButtons). }
+function TyBuildMessageDialog(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; const ATitle: string = ''): TTyDialog; overload;
+{ #441: the same, with ADefaultButton the default button and the one the dialog opens on, as
+  the DefaultButton of LCL's and VCL's MessageDlg. One that is not in AButtons is ignored: the
+  default is then the first button, as above. }
+function TyBuildMessageDialog(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons;
+  ADefaultButton: TMsgDlgBtn; const ATitle: string = ''): TTyDialog; overload;
 { Globals — the primary API. }
 procedure TyShowMessage(const AMsg: string);
-function TyMessageDlg(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; AHelpCtx: Longint = 0): TModalResult;
-function TyMessageDlgPos(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; AHelpCtx: Longint; X, Y: Integer): TModalResult;
+function TyMessageDlg(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; AHelpCtx: Longint = 0): TModalResult; overload;
+{ #441: ADefaultButton is the default and focused button (see TyBuildMessageDialog). }
+function TyMessageDlg(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; AHelpCtx: Longint;
+  ADefaultButton: TMsgDlgBtn): TModalResult; overload;
+function TyMessageDlgPos(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; AHelpCtx: Longint; X, Y: Integer): TModalResult; overload;
+function TyMessageDlgPos(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; AHelpCtx: Longint; X, Y: Integer;
+  ADefaultButton: TMsgDlgBtn): TModalResult; overload;
 
 type
   TTyCustomMessage = class(TTyComponent)
@@ -147,16 +159,30 @@ type
     FTitle, FMsg: string;
     FDlgType: TMsgDlgType;
     FButtons: TMsgDlgButtons;
+    FDefaultButton: TMsgDlgBtn;
+    FDefaultButtonSet: Boolean;
     FOnShow: TNotifyEvent;
     FOnClose: TCloseEvent;
     FOnCanClose: TCloseQueryEvent;
+    function GetDefaultButton: TMsgDlgBtn;
+    procedure SetDefaultButton(AValue: TMsgDlgBtn);
+    function IsDefaultButtonStored: Boolean;
   public
     constructor Create(AOwner: TComponent); override;
+    { The dialog Execute shows, built and not shown; the caller frees it. }
+    function BuildForm: TTyDialog;
     function Execute: TModalResult;
     property Title: TCaption read FTitle write FTitle;
     property Msg: TCaption read FMsg write FMsg;
     property DlgType: TMsgDlgType read FDlgType write FDlgType default mtInformation;
     property Buttons: TMsgDlgButtons read FButtons write FButtons default [mbOK];
+    { #441. The default button: the one Enter presses and the dialog opens on. Until it is
+      set it reads as the button the dialog picks by itself -- the first of Buttons from the
+      right (TyMsgOrderedButtons) -- and follows Buttons; a form file stores it only once it
+      has been set. A button that is not in Buttons is ignored, and the first one is the
+      default again. }
+    property DefaultButton: TMsgDlgBtn read GetDefaultButton write SetDefaultButton
+      stored IsDefaultButtonStored;
     property OnShow: TNotifyEvent read FOnShow write FOnShow;
     property OnClose: TCloseEvent read FOnClose write FOnClose;
     property OnCanClose: TCloseQueryEvent read FOnCanClose write FOnCanClose;
@@ -170,6 +196,7 @@ type
     property Msg;
     property DlgType;
     property Buttons;
+    property DefaultButton;
     property OnShow;
     property OnClose;
     property OnCanClose;
@@ -993,9 +1020,12 @@ const
   cMsgTextMaxH = 420;   // and then stops growing: past this the dialog would outgrow a small
                         // screen. (Wrapped text cannot scroll here; see the note below.)
 
-function TyBuildMessageDialog(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; const ATitle: string): TTyDialog;
+{ The one builder behind both TyBuildMessageDialog overloads. AHasDefault False: the first
+  button is the default, as it always was, and nothing else is touched. }
+function BuildMessageDialog(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons;
+  AHasDefault: Boolean; ADefaultButton: TMsgDlgBtn; const ATitle: string): TTyDialog;
 var
-  lbl: TTyLabel; ordered: TMsgDlgBtnArray; i: Integer; def: TMsgDlgBtn;
+  lbl: TTyLabel; ordered: TMsgDlgBtnArray; i, defAt: Integer; def: TMsgDlgBtn;
   ppi, textW, textH, mw, mh, contentH: Integer;
 begin
   Result := TTyDialog.CreateNew(Application);
@@ -1026,11 +1056,24 @@ begin
   if textH < 1 then textH := 1;
   lbl.SetBounds(Result.Px(cMsgIconCol), Result.TitleHeight + Result.Px(12), textW, textH);
   def := ordered[0];
+  defAt := 0;
+  { #441: a default the caller names, when the dialog has that button. }
+  if AHasDefault then
+    for i := 0 to High(ordered) do
+      if ordered[i] = ADefaultButton then
+      begin
+        def := ADefaultButton;
+        defAt := i;
+      end;
   // Esc / title-bar X both dismiss the message dialog to mrCancel (FCancelResult stays
   // the CreateNew default); ACancel is left for custom TTyDialog subclasses to use.
   for i := 0 to High(ordered) do
     Result.AddButton(TyMsgButtonCaption(ordered[i]), TyMsgButtonResult(ordered[i]),
       ordered[i] = def, False);
+  { The dialog opens on it. (Without a named default the form focuses its first tab stop by
+    itself, which is the first button: the same one.) }
+  if AHasDefault then
+    Result.ActiveControl := Result.Buttons[defAt];
   // store the message-icon symbol + semantic colour so Paint can draw it
   Result.SetMessageIcon(TyMsgTypeSymbol(ADlgType), ADlgType);
   // Size the dialog to the text, not the other way round. The content is at least the icon
@@ -1038,6 +1081,17 @@ begin
   contentH := textH;
   if contentH < Result.Px(cMsgIconH) then contentH := Result.Px(cMsgIconH);
   Result.AutoSizeToContent(Result.Px(cMsgIconCol) + textW + Result.Px(4), contentH);
+end;
+
+function TyBuildMessageDialog(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; const ATitle: string): TTyDialog;
+begin
+  Result := BuildMessageDialog(AMsg, ADlgType, AButtons, False, mbOK, ATitle);
+end;
+
+function TyBuildMessageDialog(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons;
+  ADefaultButton: TMsgDlgBtn; const ATitle: string): TTyDialog;
+begin
+  Result := BuildMessageDialog(AMsg, ADlgType, AButtons, True, ADefaultButton, ATitle);
 end;
 
 // Show a built dialog modally and free it (leak-safe). Shared by the globals + the component.
@@ -1054,11 +1108,30 @@ begin
   Result := RunDialogModal(d);
 end;
 
+function TyMessageDlg(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; AHelpCtx: Longint;
+  ADefaultButton: TMsgDlgBtn): TModalResult;
+var d: TTyDialog;
+begin
+  d := TyBuildMessageDialog(AMsg, ADlgType, AButtons, ADefaultButton);
+  d.HelpContext := AHelpCtx;
+  Result := RunDialogModal(d);
+end;
+
 function TyMessageDlgPos(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; AHelpCtx: Longint; X, Y: Integer): TModalResult;
 var d: TTyDialog;
 begin
   d := TyBuildMessageDialog(AMsg, ADlgType, AButtons);
   d.HelpContext := AHelpCtx;   // reserved for a future help-context wiring (LCL-API parity)
+  d.Position := poDesigned; d.Left := X; d.Top := Y;
+  Result := RunDialogModal(d);
+end;
+
+function TyMessageDlgPos(const AMsg: string; ADlgType: TMsgDlgType; AButtons: TMsgDlgButtons; AHelpCtx: Longint; X, Y: Integer;
+  ADefaultButton: TMsgDlgBtn): TModalResult;
+var d: TTyDialog;
+begin
+  d := TyBuildMessageDialog(AMsg, ADlgType, AButtons, ADefaultButton);
+  d.HelpContext := AHelpCtx;
   d.Position := poDesigned; d.Left := X; d.Top := Y;
   Result := RunDialogModal(d);
 end;
@@ -1073,14 +1146,40 @@ begin
   inherited Create(AOwner);
   FDlgType := mtInformation;
   FButtons := [mbOK];
+  FDefaultButton := mbOK;
+end;
+
+function TTyCustomMessage.GetDefaultButton: TMsgDlgBtn;
+begin
+  if FDefaultButtonSet then
+    Result := FDefaultButton
+  else
+    Result := TyMsgOrderedButtons(FButtons)[0];   { what the dialog picks by itself }
+end;
+
+procedure TTyCustomMessage.SetDefaultButton(AValue: TMsgDlgBtn);
+begin
+  FDefaultButton := AValue;
+  FDefaultButtonSet := True;
+end;
+
+function TTyCustomMessage.IsDefaultButtonStored: Boolean;
+begin
+  Result := FDefaultButtonSet;
+end;
+
+function TTyCustomMessage.BuildForm: TTyDialog;
+begin
+  if FDefaultButtonSet then
+    Result := TyBuildMessageDialog(FMsg, FDlgType, FButtons, FDefaultButton, FTitle)
+  else
+    Result := TyBuildMessageDialog(FMsg, FDlgType, FButtons, FTitle);
+  TyForwardDialogEvents(Self, Result, FOnShow, FOnClose, FOnCanClose);   // relay LCL-parity events
 end;
 
 function TTyCustomMessage.Execute: TModalResult;
-var d: TTyDialog;
 begin
-  d := TyBuildMessageDialog(FMsg, FDlgType, FButtons, FTitle);
-  TyForwardDialogEvents(Self, d, FOnShow, FOnClose, FOnCanClose);   // relay LCL-parity events
-  Result := RunDialogModal(d);
+  Result := RunDialogModal(BuildForm);
 end;
 
 { Input dialog }

@@ -175,6 +175,10 @@ begin
     '  --on-warning:       on(var(--warning));     /* amber is light -> on() picks a DARK ink here */' + LineEnding +
     '  --info:             var(--accent);          /* "info" is the brand colour, not a seed of its own */' + LineEnding +
     '  --on-info:          var(--on-accent);' + LineEnding +
+    '  /* #492: the progress bar''s fill for State = pbsError / pbsPaused. This is the base layer every' + LineEnding +
+    '     theme sits on, so a skin that leaves them out gets its own --danger / --warning. */' + LineEnding +
+    '  --progress-error:   var(--danger);' + LineEnding +
+    '  --progress-paused:  var(--warning);' + LineEnding +
     '' + LineEnding +
     '  /* 工具按钮的两种状态(TTyToolButton,#449,VCL 的 Marked / Indeterminate)。Marked 是程序给按钮' + LineEnding +
     '     加的醒目底色,铺在边框以内、图标和文字之下;Indeterminate 是「半选」(选中的字有的加粗有的' + LineEnding +

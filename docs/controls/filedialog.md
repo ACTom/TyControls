@@ -1,5 +1,7 @@
 # 文件对话框 —— TTyOpenDialog / TTySaveDialog / TTyOpenPictureDialog / TTySavePictureDialog
 
+另有带编码下拉的 `TTyOpenTextFileDialog` / `TTySaveTextFileDialog`（见下文「文本文件对话框」）。
+
 ## 概述
 
 主题化的自绘文件对话框。四个变体由**一个** `TTyFileDialogForm`(`TTyDialog` 子类)靠两个标志
@@ -62,6 +64,11 @@ if Dlg.Execute then
 | `ShowRecentFolders: Boolean` | 要不要列「最近」这一组,并在确定后把这次的文件夹记进去。默认 `True`。4.0 新增。 |
 | `OnPlaces` | 位置列好了、还没显示:应用可以往里加、删、调顺序。每次建对话框触发一次,`Sender` 是对话框组件。4.0 新增。 |
 | `OnFolderChange` | 对话框换到另一个文件夹时触发,刚打开时显示的第一个文件夹也算;同一个文件夹刷新不触发。`Sender` 是对话框组件。和 LCL `TOpenDialog.OnFolderChange` 一样。4.0 新增。 |
+| `OnSelectionChange` | 列表里选中的东西变了。触发时 `FileName`、`Files` 已经是现在选中的(见下文「浏览时」)。一次操作只触发一次。和 LCL `TOpenDialog.OnSelectionChange` 一样。4.0 新增。 |
+| `OnTypeChange` | 用户换了文件类型,`FilterIndex` 已经是新的。代码里设 `FilterIndex` 不触发。和 LCL `TOpenDialog.OnTypeChange` 一样。4.0 新增。 |
+| `OnIncludeItem` | 列表每列一个文件或文件夹问一次 `(Sender, AFileName, AIsFolder, var AInclude)`,`AFileName` 是完整路径,设 `AInclude := False` 就不列它。对应 VCL `TOpenDialog.OnIncludeItem`。4.0 新增。 |
+| `OkButtonLabel` / `FileNameLabel` | 「打开」/「保存」按钮和「文件名:」标签的文字,空(默认)就用对话框自己的、随程序语言。对应 VCL `TFileOpenDialog` 的同名属性。按钮和标签按文字长短排,长了不会被截。4.0 新增。 |
+| `ExtraControl` | 应用自己的控件,显示在文件名下面一行。见下文「加自己的控件」。4.0 新增。 |
 | `OnShow`/`OnClose`/`OnCanClose` | 转发给内部表单。 |
 | `OnHelpClicked` | 点了「帮助」按钮(`ofShowHelp` 时才有),`Sender` 是对话框组件。 |
 | `BuildForm: TTyFileDialogForm` | `Execute` 要显示的那个窗体(已按属性设好、已加帮助按钮、事件已转发),不显示;调用方负责释放。 |
@@ -69,6 +76,38 @@ if Dlg.Execute then
 
 四个组件类:`TTyOpenDialog`(F/F)、`TTySaveDialog`(T/F)、`TTyOpenPictureDialog`(F/T)、
 `TTySavePictureDialog`(T/T),只覆写 `SaveMode`/`PreviewMode`/默认过滤器。
+
+### 浏览时
+
+对话框开着的时候,组件的 `FileName`、`Files` 说的是列表里现在选中的东西:完整路径,文件和文件夹都算;
+`FileName` 是焦点所在的那一项(焦点不在选中项上时是第一个选中项),什么都没选时为空、`Files` 也为空。
+所以 `OnSelectionChange`、`OnFolderChange`,以及 `ExtraControl` 里控件自己的事件,都能直接读它们。
+换文件夹时先报文件夹(`OnFolderChange`),再报新文件夹里的选择(通常是空的)。`FilterIndex` 同理,
+`OnTypeChange` 时已经是新的。
+
+点「确定」后它们是对话框的结果(`Files` 只有文件)。点「取消」,`FileName`、`Files`、`FilterIndex`
+都回到打开对话框之前的值。
+
+### 加自己的控件
+
+`ExtraControl` 指向应用自己窗体上的一个控件,通常是在设计器里画好的面板或框架(`TFrame`),平时设成
+不可见。对话框打开时把它借过去,放在文件名下面一行:宽度占满这一行,高度保持设计时的高度,
+窗口也相应加高,文件列表的空间不变。对话框关掉(窗体释放)时原样还回去:父控件、位置大小、
+`Align`、`Anchors`、`Visible`,连同里面每个 Ty 控件原来的 `Controller`(对话框显示时会给里面的控件
+套上程序的主题)。控件在对话框里被释放了,对话框就不再管它。
+
+```pascal
+// 设计器里:窗体上放一个面板 PanelOpts(Visible = False),里面放「以只读方式打开」复选框
+OpenDialog1.ExtraControl := PanelOpts;
+if OpenDialog1.Execute then
+  OpenFile(OpenDialog1.FileName, CheckReadOnly.Checked);
+```
+
+面板里控件的事件照常触发,可以在里面读 `OpenDialog1.FileName`。
+
+为什么是属性而不是一个「建好了,给你个容器」的事件:控件在对象检查器里就能指定,设计器里能看见、能布局,
+不用写代码;要在代码里建也一样,建一个面板赋给它就行。派生自己的对话框时,窗体的 `ExtraRowHeight` /
+`LayoutExtraRow` 是虚方法,下面的文本文件对话框就是这样在同一行里放编码下拉的。
 
 ## 位置
 
@@ -259,6 +298,31 @@ end;
 
 六个组件:普通 `TTyOpenDialog`/`TTySaveDialog`、图片 `TTyOpenPictureDialog`/`TTySavePictureDialog`
 (对齐 LCL)、通用预览 `TTyOpenPreviewDialog`/`TTySavePreviewDialog`(加值)。
+
+## 文本文件对话框
+
+`TTyOpenTextFileDialog` / `TTySaveTextFileDialog`(`tyControls.Dialogs.TextFile`,4.0)对应 VCL 的
+`TOpenTextFileDialog` / `TSaveTextFileDialog`:普通的打开 / 保存对话框,文件名下面多一行「编码:」下拉,
+和「文件类型」对齐。对话框只负责问,按什么编码读写文件由程序自己做。
+
+| 属性 | 默认值 | 说明 |
+|---|---|---|
+| `Encodings: TStrings` | 默认列表 | 下拉里的编码,一行一个。默认列表是 UTF-8、UTF-8(带 BOM)、UTF-16 LE、UTF-16 BE、ANSI(系统代码页),随程序语言;默认列表不写进窗体文件,改过的才写。 |
+| `EncodingIndex: Integer` | `0` | 选中的编码,从 0 数。打开时选中它;点「确定」后是用户选的,点「取消」不变。 |
+| `ShowEncodingList: Boolean` | `True` | 显不显示这一行。`Encodings` 为空时也不显示。 |
+
+其余属性和事件和 `TTyOpenDialog` / `TTySaveDialog` 一样,`ExtraControl` 也能用,放在同一行「编码:」左边。
+
+保留默认列表时,`TyTextFileEncodingIds[EncodingIndex]` 是这一项在 LCL `LConvEncoding` 里的名字
+(`'utf8'`、`'utf8bom'`、`'ucs2le'`、`'ucs2be'`、`'ansi'`):
+
+```pascal
+uses LConvEncoding, tyControls.Dialogs.TextFile;
+
+if SaveTextFileDialog1.Execute then
+  SaveText(SaveTextFileDialog1.FileName,
+    TyTextFileEncodingIds[SaveTextFileDialog1.EncodingIndex]);   // ConvertEncoding(s, EncodingUTF8, ...)
+```
 
 ## 位置面板 TTyShellPlacesView
 
