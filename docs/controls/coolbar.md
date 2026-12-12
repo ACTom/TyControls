@@ -221,6 +221,8 @@ end;
 ## 8. 注意事项
 
 - **子控件即一条带：** 把子控件 `Parent := CoolBar` 即成为一条带；`TTyCoolBar` 是 `csAcceptsControls` 容器（继承自基类）。
+- **一行和它最高的带一样高：** 带上 `Align` 为 `alTop` / `alBottom` 的控件（`TTyToolBar` 默认就是 `alTop`）自己定高度——工具条长到按钮行那么高，比如开了 `ShowCaptions`。宿主保留这个高度，这一行跟着变高（rebar 的行也是和最高的带一样高），同一行别的带拉到行高。4.0 之前宿主硬把它压回 `BandHeight`，工具条又改回去，窗体显示时 LCL 报 “ChangeBounds loop detected”（3.0 也是这样）。`Vertical` 时带沿列往下排，高度就是带的长度，由宿主定，所以这样的控件会被改成 `alNone`，和 LCL 的 `TCoolBand` 对每条带做的一样。
+- **工具条默认会折行：** 带比工具条的按钮窄时，`Wrapable` 为 `True`（默认）的工具条折成几行，带跟着变高，不会出现 chevron。要让放不下的按钮收进 chevron 菜单，把工具条的 `Wrapable` 设为 `False`。
 - **元数据按控件键控：** `Width` / `MinWidth` / `MaxWidth` 以子控件为键存储；重排、删除其它带不串位，子控件 free 时条目自动丢弃（`Notification/opRemove`）。切勿假设它按位置索引。
 - **拖动分辨：** `MouseDown` 命中夹具后进入拖动；横向位移 → 改宽（移动缝），纵向位移 → 换行 / 重排。方向由 `TyCoolDragMode` 消歧，纵向优先——带被换行的次数远多于被改宽，横向抖动不该翻转手势含义。
 - **向上拖优先于重排，这是有意的顺序：** 一次 `cdMove` 里先算指针在第几行。指针**在更上面的行** → 只走并行（rejoin），不给重排机会；否则才是重排（同行交换 / 拖到最后一行下方）。反过来（重排在前）就是这个 bug 的一半：向上拖的途中指针偶然越过某个邻居的中点，手势就被判成交换，带永远到不了目的地。

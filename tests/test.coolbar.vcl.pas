@@ -35,6 +35,8 @@ type
     procedure Up(X, Y: Integer);
     procedure Chevron(ABand: TTyCoolBand);
     function ControlBarGrip(X, Y: Integer): TControl;
+    function RowAt(X, Y: Integer): Integer;
+    function RowOf(ACtl: TControl): Integer;
   end;
 
   TCoolBarVclTest = class(TTestCase)
@@ -65,6 +67,12 @@ type
     procedure FixedOrderRefusesTheMove;
     procedure FixedOrderStillResizes;
     procedure TheControlBarsDragIsNotACoolBars;
+    { a tool bar in a band: it sizes itself, and its row grows to it }
+    procedure ABandsToolBarKeepsItsHeight;
+    procedure ARowBelowATallBandStartsBelowIt;
+    procedure ABandsRowIsCountedOffTheLayout;
+    procedure AVerticalBarLaysTheToolBarOutItself;
+    procedure ThePackerGrowsARowToABandOfItsOwnHeight;
     { the chevron }
     procedure NoChevronUnlessAsked;
     procedure AnOverflowingToolBarGetsAChevron;
@@ -81,6 +89,12 @@ type
 implementation
 
 type
+  { A tool bar's own layout pass, as the LCL runs it once the bar is shown. }
+  TToolBarLayout = class(TTyToolBar)
+  public
+    procedure RunOwnLayout;
+  end;
+
   TWidePanel = class(TTyPanel)
   protected
     procedure CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
@@ -92,6 +106,14 @@ procedure TWidePanel.CalculatePreferredSize(var PreferredWidth, PreferredHeight:
 begin
   PreferredWidth := 400;
   PreferredHeight := 20;
+end;
+
+procedure TToolBarLayout.RunOwnLayout;
+var
+  r: TRect;
+begin
+  r := ClientRect;
+  AlignControls(nil, r);
 end;
 
 { TCoolVclProbe }
@@ -146,6 +168,16 @@ end;
 function TCoolVclProbe.ControlBarGrip(X, Y: Integer): TControl;
 begin
   Result := BandGripAt(X, Y);
+end;
+
+function TCoolVclProbe.RowAt(X, Y: Integer): Integer;
+begin
+  Result := RowOrdinalOfPoint(X, Y);
+end;
+
+function TCoolVclProbe.RowOf(ACtl: TControl): Integer;
+begin
+  Result := RowOrdinalOfBand(ACtl.BoundsRect);
 end;
 
 procedure TCoolVclProbe.Chevron(ABand: TTyCoolBand);
@@ -444,6 +476,155 @@ begin
   g := FBar.BandRectFor(a);
   AssertTrue('setup: a grip there', g.Right > g.Left);
   AssertTrue('no control bar grip', FBar.ControlBarGrip(g.Left + 2, g.Top + 5) = nil);
+end;
+
+{ A tool bar is Align = alTop by default, and an alTop tool bar grows its own height to its
+  rows. The bar forced RowSize on it anyway -- the bar set 26, the tool bar set its rows' 37
+  back, and on a shown form the LCL stopped it with "ChangeBounds loop detected" (3.0 does the
+  same). A rebar row is as tall as its tallest band: the tool bar keeps the height it gave
+  itself, its row grows to it, and the band beside it is stretched to the row. }
+function MakeToolBar(AOwner: TComponent; AParent: TWinControl): TToolBarLayout;
+var
+  b: TTyToolButton;
+  i: Integer;
+begin
+  Result := TToolBarLayout.Create(AOwner);
+  Result.ShowCaptions := True;
+  Result.Parent := AParent;
+  for i := 0 to 2 do
+  begin
+    b := TTyToolButton.Create(Result);
+    b.Caption := 'Cmd' + IntToStr(i);
+    b.Parent := Result;
+  end;
+end;
+
+procedure TCoolBarVclTest.ABandsToolBarKeepsItsHeight;
+var
+  tb: TToolBarLayout;
+  pn: TTyPanel;
+  h: Integer;
+begin
+  FBar.BandHeight := 26;
+  tb := MakeToolBar(FBar, FBar);
+  AssertTrue('setup: a tool bar starts top-aligned', tb.Align = alTop);
+  FBar.SetBandWidth(tb, 200);
+  pn := TTyPanel.Create(FBar);
+  pn.Parent := FBar;
+  FBar.SetBandWidth(pn, 60);
+  tb.RunOwnLayout;
+  h := tb.Height;
+  AssertTrue('setup: with captions its rows are taller than a band', h > 26);
+  FBar.Pack;
+  AssertEquals('the bar leaves it the height it gave itself', h, tb.Height);
+  AssertTrue('still top-aligned: it goes on sizing itself', tb.Align = alTop);
+  tb.RunOwnLayout;
+  AssertEquals('so its own layout changes nothing', h, tb.Height);
+  FBar.Pack;
+  AssertEquals('nor does the next pass of the bar', h, tb.Height);
+  AssertEquals('the band beside it is on the same row', tb.Top, pn.Top);
+  AssertEquals('and is stretched to the row it grew', h, pn.Height);
+end;
+
+procedure TCoolBarVclTest.ARowBelowATallBandStartsBelowIt;
+var
+  tb: TToolBarLayout;
+  pn: TTyPanel;
+  h, gap: Integer;
+begin
+  FBar.BandHeight := 26;
+  FBar.BandSpacing := 3;
+  tb := MakeToolBar(FBar, FBar);
+  FBar.SetBandWidth(tb, 200);
+  pn := TTyPanel.Create(FBar);
+  pn.Parent := FBar;
+  FBar.SetBandWidth(pn, 60);
+  FBar.Bands.FindBand(pn).Break := True;
+  tb.RunOwnLayout;
+  FBar.Pack;
+  h := tb.Height;
+  AssertTrue('setup: taller than a band', h > 29);
+  AssertEquals('the next row starts a spacing below the tall one', tb.Top + h + 3, pn.Top);
+  AssertEquals('and is a band high', 26, pn.Height);
+  { The rows are counted off the layout, not divided out of RowSize: low on the tall row is
+    still that row, and the next row starts where it is drawn. }
+  gap := pn.Left + 5;
+  AssertEquals('low on the tall row', 0, FBar.RowAt(gap, tb.Top + h - 2));
+  AssertEquals('in the gap below it', 0, FBar.RowAt(gap, tb.Top + h + 1));
+  AssertEquals('on the next row', 1, FBar.RowAt(gap, pn.Top + 1));
+  AssertEquals('below the last row, a row a band could be dragged onto', 2,
+    FBar.RowAt(gap, pn.Top + 26 + 3 + 1));
+end;
+
+{ A tool bar that wraps is rows high -- more than a row step taller than RowSize -- so a row
+  ordinal divided out of RowSize would put the band below it two rows on. The rejoin and the
+  reorder compare these ordinals, so they are counted off the layout. }
+procedure TCoolBarVclTest.ABandsRowIsCountedOffTheLayout;
+var
+  tb: TToolBarLayout;
+  pn: TTyPanel;
+begin
+  FBar.BandHeight := 26;
+  FBar.BandSpacing := 3;
+  FBar.Height := 300;
+  tb := MakeToolBar(FBar, FBar);
+  FBar.SetBandWidth(tb, 70);    // one captioned button a row: it wraps
+  pn := TTyPanel.Create(FBar);
+  pn.Parent := FBar;
+  FBar.SetBandWidth(pn, 60);
+  FBar.Bands.FindBand(pn).Break := True;
+  tb.RunOwnLayout;
+  FBar.Pack;
+  AssertTrue('setup: the tool bar is more than a row step taller than a band',
+    tb.Height - 26 >= 29);
+  AssertEquals('the tool bar''s row', 0, FBar.RowOf(tb));
+  AssertEquals('the next row', 1, FBar.RowOf(pn));
+end;
+
+procedure TCoolBarVclTest.AVerticalBarLaysTheToolBarOutItself;
+var
+  tb: TToolBarLayout;
+  w: Integer;
+begin
+  { Vertically a band runs DOWN its column: its height is the band's length, which the bar
+    sets. A tool bar may not size its height there, so it is made alNone -- the LCL's TCoolBand
+    does that to every band -- and the bar's layout stands. }
+  FBar.Vertical := True;
+  tb := MakeToolBar(FBar, FBar);
+  FBar.SetBandWidth(tb, 150);
+  FBar.Pack;
+  AssertTrue('not aligned any more', tb.Align = alNone);
+  w := tb.Height;
+  tb.RunOwnLayout;
+  AssertEquals('its own layout leaves the length alone', w, tb.Height);
+  FBar.Pack;
+  AssertEquals('and so does the bar', w, tb.Height);
+end;
+
+procedure TCoolBarVclTest.ThePackerGrowsARowToABandOfItsOwnHeight;
+var
+  r: TTyRectArray;
+  sz: array of TSize;
+begin
+  SetLength(sz, 3);
+  sz[0] := Size(50, 20);
+  sz[1] := Size(50, 20);
+  sz[2] := Size(50, 20);
+  r := TyCoolBarPack(sz, [False, False, True], [], [40, 0, 0], 1000, 26, 10, 3);
+  AssertEquals('it keeps its own height', 40, r[0].Bottom - r[0].Top);
+  AssertEquals('its neighbour fills the row', 40, r[1].Bottom - r[1].Top);
+  AssertEquals('on the same row', r[0].Top, r[1].Top);
+  AssertEquals('the next row starts below the grown one', 43, r[2].Top);
+  AssertEquals('and is RowSize high', 26, r[2].Bottom - r[2].Top);
+  { A band of its own height SHORTER than RowSize leaves the row RowSize high. }
+  r := TyCoolBarPack(sz, [False, False, True], [], [20, 0, 0], 1000, 26, 10, 3);
+  AssertEquals('short: it keeps its height', 20, r[0].Bottom - r[0].Top);
+  AssertEquals('short: the row stays a band high', 26, r[1].Bottom - r[1].Top);
+  AssertEquals('short: the next row where it always was', 29, r[2].Top);
+  { None of its own: the packing it always was. }
+  r := TyCoolBarPack(sz, [False, False, True], [], [], 1000, 26, 10, 3);
+  AssertEquals('none: row 0', 26, r[1].Bottom - r[1].Top);
+  AssertEquals('none: row 1', 29, r[2].Top);
 end;
 
 { ---- the chevron ---- }

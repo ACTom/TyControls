@@ -39,6 +39,12 @@ type
     procedure ABreakOnTheFirstBandIsInert;
     procedure PerBandGrippersIndentEveryBand;
     procedure WithoutRowSnapBandsKeepTheirHeights;
+    procedure ABandOfItsOwnHeightGrowsItsRow;
+    procedure AShortBandAloneReservesTheRowHeight;
+    procedure WithoutRowSnapOwnHeightsChangeNothing;
+    procedure TheRowsReadBackOffTheRects;
+    procedure RowAtIsTheDivisionForEvenRows;
+    procedure RowAtFollowsRowsOfTheirOwnHeight;
   end;
 
   TControlBarDragTest = class(TTestCase)
@@ -74,6 +80,8 @@ type
     procedure AutoDragHandsTheBandToDragAndDrop;
     procedure WithoutAutoDragTheBandStays;
     procedure RowSnapOffLetsBandsKeepTheirHeights;
+    procedure AnAlignedBandKeepsItsHeightAndItsRowGrows;
+    procedure AShortAlignedBandLeavesTheRowABandHigh;
     procedure AFormGivesADraggedRowItsBreakBack;
     procedure AFormWhoseRowsOnlyWrappedGetsNoBreak;
     procedure TheNewPropertiesArePublished;
@@ -200,6 +208,90 @@ begin
   AssertEquals(30, r[2].Bottom - r[2].Top);
 end;
 
+{ A band that sized itself (an alTop tool bar) keeps its height under RowSnap, and its row grows
+  to it: forcing RowSize on it was the layout loop. }
+procedure TControlBarPackExTest.ABandOfItsOwnHeightGrowsItsRow;
+var
+  r: TTyRectArray;
+begin
+  r := TyControlBarPackEx([Size(50, 20), Size(50, 20), Size(50, 20)], [False, False, True],
+    [40, 0, 0], 1000, 26, 12, 3, False, False, True);
+  AssertEquals('it keeps its own height', 40, r[0].Bottom - r[0].Top);
+  AssertEquals('its neighbour fills the row', 40, r[1].Bottom - r[1].Top);
+  AssertEquals('on the same row', r[0].Top, r[1].Top);
+  AssertEquals('the next row starts below the grown one', 43, r[2].Top);
+  AssertEquals('and is RowSize high', 26, r[2].Bottom - r[2].Top);
+  r := TyControlBarPackEx([Size(50, 20), Size(50, 20), Size(50, 20)], [False, False, True],
+    [20, 0, 0], 1000, 26, 12, 3, False, False, True);
+  AssertEquals('shorter than RowSize: it keeps its height', 20, r[0].Bottom - r[0].Top);
+  AssertEquals('and the row stays RowSize high', 26, r[1].Bottom - r[1].Top);
+  AssertEquals('the next row where it always was', 29, r[2].Top);
+end;
+
+procedure TControlBarPackExTest.AShortBandAloneReservesTheRowHeight;
+var
+  r: TTyRectArray;
+begin
+  r := TyControlBarPackEx([Size(50, 20), Size(50, 20)], [False, True],
+    [20, 0], 1000, 26, 12, 3, False, False, True);
+  AssertEquals('the only band on the first row keeps its own height', 20, r[0].Height);
+  AssertEquals('the next row starts after the row height and spacing', 29, r[1].Top);
+end;
+
+procedure TControlBarPackExTest.WithoutRowSnapOwnHeightsChangeNothing;
+var
+  r, plain: TTyRectArray;
+  i: Integer;
+begin
+  r := TyControlBarPackEx([Size(60, 20), Size(60, 40), Size(250, 30)], [], [50, 0, 0],
+    300, 26, 12, 3, False, False, False);
+  plain := TyControlBarPackEx([Size(60, 20), Size(60, 40), Size(250, 30)], [],
+    300, 26, 12, 3, False, False, False);
+  for i := 0 to 2 do
+    AssertTrue('band ' + IntToStr(i) + ' as without', EqualRect(plain[i], r[i]));
+end;
+
+procedure TControlBarPackExTest.TheRowsReadBackOffTheRects;
+var
+  tops, heights: TIntegerDynArray;
+begin
+  TyBandRowsOf([Rect(12, 0, 62, 40), Rect(74, 0, 124, 40), Rect(12, 43, 62, 69)], 26,
+    tops, heights);
+  AssertEquals('two rows', 2, Length(tops));
+  AssertEquals(0, tops[0]);
+  AssertEquals(40, heights[0]);
+  AssertEquals(43, tops[1]);
+  AssertEquals(26, heights[1]);
+  TyBandRowsOf([Rect(12, 0, 62, 20)], 26, tops, heights);
+  AssertEquals('RowSize floors a row of one short band', 26, heights[0]);
+  TyBandRowsOf([Rect(12, 0, 62, 20)], 0, tops, heights);
+  AssertEquals('without a floor it is the band', 20, heights[0]);
+end;
+
+procedure TControlBarPackExTest.RowAtIsTheDivisionForEvenRows;
+var
+  y, want: Integer;
+begin
+  for y := -5 to 150 do
+  begin
+    if y > 0 then want := y div 29 else want := 0;
+    AssertEquals('y=' + IntToStr(y), want, TyBandRowAt([0, 29, 58], [26, 26, 26], 3, 29, y));
+  end;
+  AssertEquals('no rows: the division', 3, TyBandRowAt([], [], 3, 29, 90));
+  AssertEquals('no step: 0', 0, TyBandRowAt([0], [26], 3, 0, 90));
+end;
+
+procedure TControlBarPackExTest.RowAtFollowsRowsOfTheirOwnHeight;
+begin
+  AssertEquals('low on the tall row', 0, TyBandRowAt([0, 43], [40, 26], 3, 29, 39));
+  AssertEquals('its gap is its own', 0, TyBandRowAt([0, 43], [40, 26], 3, 29, 42));
+  AssertEquals('the next row', 1, TyBandRowAt([0, 43], [40, 26], 3, 29, 43));
+  AssertEquals('the last row''s gap', 1, TyBandRowAt([0, 43], [40, 26], 3, 29, 71));
+  AssertEquals('past it, a new row', 2, TyBandRowAt([0, 43], [40, 26], 3, 29, 72));
+  AssertEquals('a step further', 2, TyBandRowAt([0, 43], [40, 26], 3, 29, 100));
+  AssertEquals('and the next', 3, TyBandRowAt([0, 43], [40, 26], 3, 29, 101));
+end;
+
 { ---- the control ---- }
 
 procedure TControlBarDragTest.SetUp;
@@ -290,6 +382,8 @@ var
   g: TRect;
 begin
   Three;
+  FBar.BandGrippers := False;   // the 3.x look: one gripper per row
+  FBar.Lay;
   g := FBar.Grip(A);
   AssertTrue('the row''s gripper', g.Right > g.Left);
   AssertEquals('before the first band', A.Left, g.Right);
@@ -304,6 +398,9 @@ var
   left0: Integer;
 begin
   Three;
+  AssertTrue('on by default (4.0, VCL''s look)', FBar.BandGrippers);
+  FBar.BandGrippers := False;
+  FBar.Lay;
   left0 := B.Left;
   FBar.BandGrippers := True;
   FBar.Lay;
@@ -460,6 +557,50 @@ begin
   AssertEquals('the next row below the tallest band', B.Top + 40 + 3, A.Top);
 end;
 
+{ A band aligned alTop sizes its own height (a TTyToolBar does, to its rows): the bar keeps it,
+  stretches the rest of its row to it, and grows. Before, it forced RowSize on it, which a tool
+  bar answered by setting its rows' height back -- a layout loop on a shown form. }
+procedure TControlBarDragTest.AnAlignedBandKeepsItsHeightAndItsRowGrows;
+var
+  h0: Integer;
+begin
+  FBar.Align := alTop;
+  Three;
+  FBar.SetBandBreak(C, True);
+  FBar.Lay;
+  h0 := FBar.Height;
+  A.Align := alTop;
+  A.Height := 70;   // past a row step: a divided ordinal would say row 2
+  FBar.Lay;
+  AssertEquals('it keeps its height', 70, A.Height);
+  AssertTrue('and its alignment', A.Align = alTop);
+  AssertEquals('its neighbour is stretched to the row', 70, B.Height);
+  AssertEquals('on the same row', A.Top, B.Top);
+  AssertEquals('the next row starts below it', A.Top + 70 + 3, C.Top);
+  AssertEquals('which is RowSize high', 26, C.Height);
+  AssertEquals('row ordinals are counted', 1, FBar.BandIndexOf(C));
+  AssertEquals('the bar grew by what the row did', h0 + 70 - 26, FBar.Height);
+  FBar.Lay;
+  AssertEquals('a second pass changes nothing', 70, A.Height);
+end;
+
+procedure TControlBarDragTest.AShortAlignedBandLeavesTheRowABandHigh;
+var
+  h0: Integer;
+begin
+  FBar.Align := alTop;
+  Three;
+  FBar.SetBandBreak(C, True);
+  FBar.Lay;
+  h0 := FBar.Height;
+  C.Align := alTop;
+  C.Height := 20;
+  FBar.Lay;
+  AssertEquals('it keeps its height', 20, C.Height);
+  AssertEquals('alone on the last row, which stays RowSize high', h0, FBar.Height);
+  AssertEquals('the first row is untouched', 26, A.Height);
+end;
+
 procedure TControlBarDragTest.AFormGivesADraggedRowItsBreakBack;
 var
   f: TForm;
@@ -520,7 +661,7 @@ begin
   AssertNotNull(GetPropInfo(TTyControlBar, 'OnBeginBandMove'));
   AssertNotNull(GetPropInfo(TTyControlBar, 'OnEndBandMove'));
   AssertNotNull(GetPropInfo(TTyControlBar, 'OnBandDrag'));
-  AssertTrue('defaults as VCL''s', FBar.AutoDrag and FBar.RowSnap and not FBar.BandGrippers);
+  AssertTrue('defaults as VCL''s', FBar.AutoDrag and FBar.RowSnap and FBar.BandGrippers);
 end;
 
 initialization

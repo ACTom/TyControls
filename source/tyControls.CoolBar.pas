@@ -338,6 +338,8 @@ type
       the reading start, matching the order the packer laid the columns out in. }
     function RowOrdinalOfBand(const ARect: TRect): Integer;
     function RowOrdinalOfPoint(AX, AY: Integer): Integer;
+    { The horizontal row at AY (client px) when the rows differ in height (RowsVary). }
+    function RowAtY(AY: Integer): Integer;
     { What the packer reserves BEFORE a band: its gripper, plus its caption strip when ShowText
       is on. Composed here exactly the way TyCoolBarPack composes AGripperW with ALeadExtra, so
       the rejoin's arithmetic and the packing cannot disagree about how wide a band really is. }
@@ -373,9 +375,13 @@ type
       future TTyControlBar exposes a real per-band rect, override/redirect here. }
     function BandRectFor(ACtl: TControl): TRect; virtual;
     function PackBands(const ABands: array of TControl; const ASizes: array of TSize;
+      const AOwnHeights: array of Integer;
       AAvail, ABandHeight, AGripperW, ASpacing: Integer): TTyRectArray; override;
     procedure PaintGrippers(APainter: TTyPainter; const AStyle: TTyStyleSet;
       ABandCount, ABandHeight, AGripperW, ASpacing: Integer); override;
+    { Vertical, a band runs DOWN its column and its height is the band's length, so no band
+      keeps a height of its own there (0); horizontally, as the base. }
+    function BandOwnHeight(AControl: TControl): Integer; override;
     { The device-px width of the gripper strip at this control's PPI. }
     function GripperWidthPx: Integer;
     { #478: a chevron is the bar's own chrome, not a band. }
@@ -576,7 +582,17 @@ type
 function TyCoolBarPack(const AChildSizes: array of TSize; const ABreaks: array of Boolean;
   const ALeadExtra: array of Integer;
   AAvail, ABandHeight, AGripperW, ASpacing: Integer;
-  ARightToLeft: Boolean = False): TTyRectArray;
+  ARightToLeft: Boolean = False): TTyRectArray; overload;
+
+{ The same, with bands that keep a height of their own -- a rebar row is as tall as its tallest
+  band. AOwnHeights is parallel to AChildSizes; a positive entry is a band that sized itself (an
+  alTop tool bar): it keeps that height, and its row is as tall as ABandHeight or its tallest
+  such band, whichever is more. Every other band on the row is stretched to the row. A band's
+  Top is its row's top. With no positive entry this is the overload above to the pixel. }
+function TyCoolBarPack(const AChildSizes: array of TSize; const ABreaks: array of Boolean;
+  const ALeadExtra: array of Integer; const AOwnHeights: array of Integer;
+  AAvail, ABandHeight, AGripperW, ASpacing: Integer;
+  ARightToLeft: Boolean = False): TTyRectArray; overload;
 
 { What a gripper drag MEANS, from the travel so far. A CoolBar grip does two jobs and the
   pointer's direction picks between them -- the same disambiguation Delphi's and Lazarus's
@@ -737,8 +753,18 @@ function TyCoolBarPack(const AChildSizes: array of TSize; const ABreaks: array o
   const ALeadExtra: array of Integer;
   AAvail, ABandHeight, AGripperW, ASpacing: Integer;
   ARightToLeft: Boolean = False): TTyRectArray;
+begin
+  Result := TyCoolBarPack(AChildSizes, ABreaks, ALeadExtra, [], AAvail, ABandHeight, AGripperW,
+    ASpacing, ARightToLeft);
+end;
+
+function TyCoolBarPack(const AChildSizes: array of TSize; const ABreaks: array of Boolean;
+  const ALeadExtra: array of Integer; const AOwnHeights: array of Integer;
+  AAvail, ABandHeight, AGripperW, ASpacing: Integer;
+  ARightToLeft: Boolean = False): TTyRectArray;
 var
-  n, i, x, y, w, rowStart, lead: Integer;
+  n, i, x, w, rowStart, lead, row, own: Integer;
+  rowOf, ownOf, rowH, rowTop: array of Integer;
   brk, firstOnRow: Boolean;
   span: TRect;
 begin
@@ -749,14 +775,23 @@ begin
   if ABandHeight < 0 then ABandHeight := 0;
   if AGripperW < 0 then AGripperW := 0;
   if ASpacing < 0 then ASpacing := 0;
+  SetLength(rowOf, n);
+  SetLength(ownOf, n);
+  SetLength(rowH, n);              // at most one row per band
 
+  { Pass 1 -- the run: each band's row and place along it, and each row's height (RowSize, or
+    its tallest band of its own height). The tops wait until every row is complete. }
   x := 0;
-  y := 0;
+  row := 0;
+  rowH[0] := ABandHeight;
   firstOnRow := True;
   for i := 0 to n - 1 do
   begin
     w := AChildSizes[i].cx;
     if w < 0 then w := 0;
+    own := 0;
+    if (i < Length(AOwnHeights)) and (AOwnHeights[i] > 0) then own := AOwnHeights[i];
+    ownOf[i] := own;
     brk := (i < Length(ABreaks)) and ABreaks[i];
     lead := AGripperW;
     if (i < Length(ALeadExtra)) and (ALeadExtra[i] > 0) then Inc(lead, ALeadExtra[i]);
@@ -765,7 +800,8 @@ begin
       above it to leave. }
     if (not firstOnRow) and (brk or (x + lead + w > AAvail)) then
     begin
-      Inc(y, ABandHeight + ASpacing);
+      Inc(row);
+      rowH[row] := ABandHeight;
       x := 0;
       firstOnRow := True;
     end;
@@ -774,11 +810,26 @@ begin
       w := AAvail - rowStart;
     if w < 0 then w := 0;
     Result[i].Left := rowStart;
-    Result[i].Top := y;
     Result[i].Right := rowStart + w;
-    Result[i].Bottom := y + ABandHeight;
+    rowOf[i] := row;
+    if own > rowH[row] then rowH[row] := own;
     x := rowStart + w + ASpacing;
     firstOnRow := False;
+  end;
+
+  { Pass 2 -- the tops: each row a spacing below the one before. A band of its own height keeps
+    it; every other band fills its row. }
+  SetLength(rowTop, row + 1);
+  rowTop[0] := 0;
+  for i := 1 to row do
+    rowTop[i] := rowTop[i - 1] + rowH[i - 1] + ASpacing;
+  for i := 0 to n - 1 do
+  begin
+    Result[i].Top := rowTop[rowOf[i]];
+    if ownOf[i] > 0 then
+      Result[i].Bottom := Result[i].Top + ownOf[i]
+    else
+      Result[i].Bottom := Result[i].Top + rowH[rowOf[i]];
   end;
   { MIRROR once, at the end, through LCL's BidiFlipRect (controls.pp:2966). Rows are
     untouched: top-to-bottom is not a reading direction. }
@@ -2209,7 +2260,14 @@ begin
   if Assigned(FOnChange) then FOnChange(Self);
 end;
 
+function TTyCustomCoolBar.BandOwnHeight(AControl: TControl): Integer;
+begin
+  if FVertical then Result := 0
+  else Result := inherited BandOwnHeight(AControl);
+end;
+
 function TTyCustomCoolBar.PackBands(const ABands: array of TControl; const ASizes: array of TSize;
+  const AOwnHeights: array of Integer;
   AAvail, ABandHeight, AGripperW, ASpacing: Integer): TTyRectArray;
 var
   brks: array of Boolean;
@@ -2243,8 +2301,9 @@ begin
       BandContentRect.Bottom - BandContentRect.Top, ABandHeight, AGripperW, ASpacing,
       IsRightToLeft, AAvail)
   else
-    Result := TyCoolBarPack(ASizes, brks, leads, AAvail, ABandHeight, AGripperW, ASpacing,
-      IsRightToLeft);
+    { A band that sized itself (an alTop tool bar) keeps its height; its row grows to it. }
+    Result := TyCoolBarPack(ASizes, brks, leads, AOwnHeights, AAvail, ABandHeight, AGripperW,
+      ASpacing, IsRightToLeft);
 end;
 
 procedure TTyCustomCoolBar.PaintGrippers(APainter: TTyPainter; const AStyle: TTyStyleSet;
@@ -2362,6 +2421,26 @@ begin
   Result := MulDiv(BandHeight, ppi, 96) + MulDiv(BandSpacing, ppi, 96);
 end;
 
+function TTyCustomCoolBar.RowAtY(AY: Integer): Integer;
+var
+  ctls: TTyCoolBandCtls;
+  rects: TTyRectArray;
+  tops, heights: TIntegerDynArray;
+  i, ppi: Integer;
+  content: TRect;
+begin
+  { Rows of their own heights (a band that sized itself is on one): counted off the rows as
+    laid out -- the same rects the painter and the hit test read -- rather than divided out of
+    RowSize. For rows that are all RowSize high this is the division to the pixel. }
+  content := BandContentRect;
+  CollectLaidOutBands(ctls, rects);
+  for i := 0 to High(rects) do
+    OffsetRect(rects[i], 0, -content.Top);
+  ppi := Font.PixelsPerInch;
+  TyBandRowsOf(rects, MulDiv(BandHeight, ppi, 96), tops, heights);
+  Result := TyBandRowAt(tops, heights, MulDiv(BandSpacing, ppi, 96), RowStepPx, AY - content.Top);
+end;
+
 function TTyCustomCoolBar.RowOrdinalOfBand(const ARect: TRect): Integer;
 var
   step: Integer;
@@ -2370,6 +2449,7 @@ begin
   Result := 0;
   step := RowStepPx;
   if step <= 0 then Exit;
+  if RowsVary and not FVertical then Exit(RowAtY(ARect.Top));
   { Counted from the CONTENT origin, which is where the packer starts the first row. Read off
     the raw client rect the counts drift by the frame inset, so a band inside row 0 could read
     as row 1 on a skin with a wide border. }
@@ -2397,6 +2477,7 @@ begin
   Result := 0;
   step := RowStepPx;
   if step <= 0 then Exit;
+  if RowsVary and not FVertical then Exit(RowAtY(AY));
   content := BandContentRect;
   if FVertical then
   begin
