@@ -4,7 +4,7 @@ unit test.gridpanel.spans;
   placement of a cell given no slot. The pure resolver first, then the panel, then the form file. }
 interface
 uses
-  Classes, SysUtils, Types, Controls, Forms, ExtCtrls, fpcunit, testregistry,
+  Classes, SysUtils, Types, Controls, Forms, ExtCtrls, StdCtrls, fpcunit, testregistry,
   tyControls.GridPanel;
 type
   TTyGridSpanMathTest = class(TTestCase)
@@ -52,6 +52,10 @@ type
     procedure TestACellWithoutASlotTakesTheNextFreeOne;
     procedure TestACellInAFullGridAddsARow;
     procedure TestACellGivenASlotKeepsIt;
+    procedure TestParentFirstThenColAndRowAddsNoRow;
+    procedure TestShownGridWaitsForExplicitCoordinates;
+    procedure TestWaitingCellSurvivesSettingItsSpan;
+    procedure TestACoveredCellIsHiddenAndSkippedByTab;
   end;
 
   TTyGridSpanStreamTest = class(TTestCase)
@@ -68,6 +72,8 @@ type
   published
     Grid: TTyGridPanel;
   end;
+
+  TFormCrack = class(TForm);   // FindNextControl is protected
 
 { ---- TTyGridSpanMathTest ---- }
 
@@ -429,6 +435,8 @@ begin
   g.Cells[1, 0].Free;      // (1,0) free
   c := TTyGridCell.Create(FForm);
   c.Parent := g;           // no Col, no Row
+  AssertEquals('not seated yet: code may still give it a slot', -1, c.Col);
+  g.ReAlign;               // the grid's next layout
   AssertEquals('the free column', 1, c.Col);
   AssertEquals('the free row', 0, c.Row);
   AssertEquals('no row added', 2, g.RowCount);
@@ -441,6 +449,7 @@ begin
   g := MakeGrid(2, 2, 200, 300);
   c := TTyGridCell.Create(FForm);
   c.Parent := g;
+  g.ReAlign;
   AssertEquals('a row is added', 3, g.RowCount);
   AssertEquals('the new cell starts it', 0, c.Col);
   AssertEquals('in the new row', 2, c.Row);
@@ -462,7 +471,92 @@ begin
   AssertEquals('no row added', 2, g.RowCount);
 end;
 
+{ Code that sets Parent first and Col / Row right after gets that slot: no row is added for a
+  free slot the grid would have picked at once. }
+procedure TTyGridSpanPanelTest.TestParentFirstThenColAndRowAddsNoRow;
+var g: TTyGridPanel; c: TTyGridCell;
+begin
+  g := MakeGrid(2, 2, 200, 150);
+  c := TTyGridCell.Create(FForm);
+  c.Parent := g;
+  c.Col := 1;
+  c.Row := 1;
+  g.ReAlign;
+  AssertEquals('no row added', 2, g.RowCount);
+  AssertEquals('one cell more, no row of them', 5, g.CellCount);
+  AssertEquals('at the slot asked for', 1, c.Row);
+  AssertEquals('the rows keep their height', 75, c.Height);
+end;
+
+procedure TTyGridSpanPanelTest.TestShownGridWaitsForExplicitCoordinates;
+var g: TTyGridPanel; c: TTyGridCell;
+begin
+  g := MakeGrid(2, 2, 200, 150);
+  FForm.Show;
+  c := TTyGridCell.Create(FForm);
+  c.Parent := g;
+  c.Col := 1;
+  c.Row := 1;
+  Application.ProcessMessages;
+  AssertEquals('no row was added to the shown grid', 2, g.RowCount);
+  AssertEquals('the cell stays at the requested column', 1, c.Col);
+  AssertEquals('the cell stays at the requested row', 1, c.Row);
+end;
+
+procedure TTyGridSpanPanelTest.TestWaitingCellSurvivesSettingItsSpan;
+var g: TTyGridPanel; c: TTyGridCell;
+begin
+  g := MakeGrid(2, 2, 200, 150);
+  c := TTyGridCell.Create(FForm);
+  c.Name := 'WaitingCell';
+  c.Parent := g;
+  c.ColSpan := 2;
+  AssertTrue('setting a span keeps the pending cell', FForm.FindComponent('WaitingCell') = c);
+  g.ReAlign;
+  AssertEquals('the cell starts a new row', 2, c.Row);
+  AssertEquals('the new cell spans both columns', 200, c.Width);
+end;
+
+{ A covered cell is out of reach: its controls are not Tab stops, and its published Visible is
+  left alone. }
+procedure TTyGridSpanPanelTest.TestACoveredCellIsHiddenAndSkippedByTab;
+var g: TTyGridPanel; a, b: TTyGridCell; e1, e2: TEdit;
+begin
+  FForm.SetBounds(0, 0, 300, 200);
+  g := MakeGrid(2, 1, 200, 100);
+  a := TTyGridCell(g.Cells[0, 0]);
+  b := TTyGridCell(g.Cells[1, 0]);
+  e1 := TEdit.Create(FForm);
+  e1.Parent := a;
+  e2 := TEdit.Create(FForm);
+  e2.Parent := b;
+  FForm.Show;
+  AssertTrue('precondition: reachable', e2.CanFocus);
+  AssertTrue('precondition: Tab goes from one edit to the other',
+    TFormCrack(FForm).FindNextControl(e1, True, True, False) = e2);
+  a.ColSpan := 2;
+  AssertTrue('the cell keeps its Visible', b.Visible);
+  AssertFalse('but is out of sight', b.IsControlVisible);
+  AssertFalse('its edit cannot take the focus', e2.CanFocus);
+  AssertTrue('Tab from the first edit does not land on it',
+    TFormCrack(FForm).FindNextControl(e1, True, True, False) <> e2);
+  a.ColSpan := 1;
+  AssertTrue('uncovered, reachable again', e2.CanFocus);
+end;
+
 { ---- TTyGridSpanStreamTest ---- }
+
+function CellList(G: TTyGridPanel): string;
+var i: Integer; c: TTyGridCell;
+begin
+  Result := ' [';
+  for i := 0 to G.CellCount - 1 do
+  begin
+    c := TTyGridCell(G.CellAt(i));
+    Result := Result + Format(' %s(%d,%d)', [c.Name, c.Col, c.Row]);
+  end;
+  Result := Result + ' ]';
+end;
 
 function ReadForm(const AText: string): THostForm;
 var
@@ -539,7 +633,7 @@ begin
     '  end' + LineEnding +
     'end');
   try
-    AssertEquals('two cells, none dropped, none added', 2, f.Grid.CellCount);
+    AssertEquals('two cells, none dropped, none added' + CellList(f.Grid), 2, f.Grid.CellCount);
     AssertEquals('the first read takes (0,0)', 0, (f.FindComponent('A') as TTyGridCell).Col);
     AssertEquals('the second takes (1,0)', 1, (f.FindComponent('B') as TTyGridCell).Col);
     AssertEquals('in row 0', 0, (f.FindComponent('B') as TTyGridCell).Row);

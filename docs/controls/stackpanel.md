@@ -34,7 +34,7 @@ LCL 没有这个控件，属性名和枚举值都照 VCL：`Orientation`、`Hori
 
 代码里也可以用面板的 `ControlHorizontalPositioning[控件]` 和 `ControlVerticalPositioning[控件]` 读写（和 VCL 同名）。
 
-放到面板上的控件加在末尾。放上去时如果它设了 `Align`，按 VCL 的规则换算成位置设置，然后 `Align` 改成 `alNone`：`alTop`、`alBottom` 横向拉满，`alLeft`、`alRight` 纵向拉满（并靠左、靠右），`alClient` 两个方向都拉满。
+放到面板上的控件加在末尾，它的 `Anchors` 清空（位置由面板决定）。放上去时如果它设了 `Align`，按 VCL 的规则换算成位置设置，然后 `Align` 改成 `alNone`：`alTop`、`alBottom` 横向拉满，`alLeft`、`alRight` 纵向拉满（并靠左、靠右），`alClient` 两个方向都拉满。
 
 改顺序：在 `ControlCollection` 的集合编辑器里上下移动；在设计器里把控件拖到别的控件上面或下面；或者在代码里用 `SetControlIndex(控件, 位置)`。集合编辑器里不能手动加项、删项，列表跟着子控件走。
 

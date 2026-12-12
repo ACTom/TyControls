@@ -93,12 +93,15 @@ type
 
   { #473. One child as TyRelativeLayout sees it: its box now, and its rules. Siblings[r] is the
     INDEX (in the node array) of the sibling rule r names, -1 for none. KeepSize: the child sizes
-    itself (AutoSize) and is never stretched. }
+    itself (AutoSize) and is never stretched. Min/Max: its size constraints (0 = none); a
+    stretch is held to them, so the box the solver gives is the box the child really gets and a
+    sibling placed against it lands next to the child, not next to the size asked for. }
   TTyRelativeNode = record
     Left, Top, Width, Height: Integer;
     Siblings: array[TTyRelativeSibling] of Integer;
     PanelAlign: TTyRelativePanelAligns;
     KeepSize: Boolean;
+    MinWidth, MaxWidth, MinHeight, MaxHeight: Integer;
   end;
   TTyRelativeNodes = array of TTyRelativeNode;
   TTyRelativeBoxes = array of TRect;   // Left, Top, Right, Bottom
@@ -106,16 +109,27 @@ type
 { #473. Lay out ANodes inside APanel (the content rect); ASpacing is the gap the four position
   rules (Above, Below, LeftOf, RightOf) leave to their sibling. The result is parallel to ANodes.
 
-  Each axis on its own. On the horizontal one, the left edge comes from RightOf (sibling's right
-  + spacing), else AlignLeftWith (sibling's left), else AlignLeftWithPanel; the right edge from
-  LeftOf (sibling's left - spacing), else AlignRightWith, else AlignRightWithPanel.
-    * both edges known -> the child STRETCHES between them (never narrower than 0) -- unless it
-                          is KeepSize, which keeps its size against the start edge;
-    * one edge         -> the child keeps its width against that edge;
-    * neither          -> centred on AlignHorizontalCenterWith's sibling, else in the panel
-                          (AlignHorizontalCenterWithPanel), else it stays where it is.
-  The vertical axis is the same with Below / AlignTopWith / AlignTopWithPanel, Above /
-  AlignBottomWith / AlignBottomWithPanel and the vertical centres.
+  VCL's TRelativePanel, rule for rule (Vcl.WinXCtrls, AlignControlsToPanel and
+  AlignControlsToSibling). Each axis on its own; on the horizontal one, in this order, each step
+  overriding the position the one before gave:
+    1. the panel: AlignLeftWithPanel and AlignRightWithPanel together STRETCH the child across
+       the panel; one of them alone puts it against that edge; then AlignHorizontalCenterWith-
+       Panel centres it in the panel (the centre wins over the panel edges);
+    2. sibling edges: AlignLeftWith with AlignRightWith stretches from the one sibling's left to
+       the other's right; AlignLeftWith with AlignRightWithPanel stretches from the sibling's left
+       to the panel's right, AlignRightWith with AlignLeftWithPanel from the panel's left to the
+       sibling's right; alone, each puts the child's edge against the sibling's;
+    3. position: LeftOf (before RightOf, which it beats) puts the child before / after its
+       sibling, ASpacing apart -- it only moves the child, it never stretches it;
+    4. AlignHorizontalCenterWith centres it on its sibling, last of all.
+  An axis no rule touches keeps the child where it is. The vertical axis is the same with
+  Top / Bottom, Above (before Below) and the vertical centres.
+
+  A stretch never makes the child vanish: one that would come out 0 or narrower leaves the child
+  its own size at the start edge; a KeepSize child is never stretched; the stretched size is held
+  to Min/Max. (Two deliberate differences from VCL, which this library calls out in
+  relativepanel.md: the panel centre is the centre of the content rect -- VCL leaves the padding
+  out of it -- and a circle of references is broken instead of raising.)
 
   Each axis is ordered on its own: a sibling is laid out on an axis before the children whose
   rules on that axis refer to it (so a label centred down on an edit that sits right of the label
@@ -223,6 +237,7 @@ type
     FSpacing: Integer;        // px between siblings on the position rules
     FSpacingExplicit: Boolean;// True once a host/.lfm pins Spacing; False = follow --spacing
     FInLayout: Boolean;       // reentrancy guard (SetBounds -> Resize -> PerformLayout)
+    FInAutoSize: Boolean;     // inside DoAutoSize: the rules wait for the panel's new size
     function GetSpacing: Integer;
     procedure SetSpacing(AValue: Integer);
     procedure SetControlCollection(AValue: TTyRelativePanelControlCollection);
@@ -238,6 +253,11 @@ type
     { #473: LCL aligning the panel -- a child resized, added, a caption grown -- lays out the
       rules again, so a child sized by its content keeps its siblings beside it. }
     procedure AlignControls(AControl: TControl; var RemainingClientRect: TRect); override;
+    { AutoSize, as VCL's TRelativePanel: the children move together to the content's top-left
+      and the panel takes the size of their extent, then the rules are laid out once. }
+    procedure DoAutoSize; override;
+    procedure CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
+      WithThemeSpace: Boolean); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -307,7 +327,6 @@ type
     property OnChangeBounds;
     property AutoSize;
     property BorderWidth;
-    property ChildSizing;
     property DragMode;
     property DragKind;
     property DragCursor;
@@ -525,6 +544,7 @@ const
 var
   n, i: Integer;
   placed, broken: array of Boolean;
+  bx: TTyRelativeBoxes;   // the boxes so far (nested functions cannot name the result)
 
   { The sibling rule ARule of node AI, as a node index, or -1 (none, invalid, or given up). }
   function Sib(AI: Integer; ARule: TTyRelativeSibling): Integer;
@@ -547,115 +567,121 @@ var
     Result := True;
   end;
 
-  { One axis of one node. AStart / AEnd are the edges the rules give (AHas*: whether they give
-    one), ACentre the start a centring gives. }
-  procedure Axis(AHasStart, AHasEnd, AHasCentre, AKeep: Boolean; AStart, AEnd, ACentre, ACur,
-    ALen: Integer; out APos, AOutLen: Integer);
-  begin
-    AOutLen := ALen;
-    if AHasStart and AHasEnd and not AKeep then
+  { One axis of one node, VCL's order (see the declaration). AHoriz picks the rules and the
+    box sides; APos / ALen come in as where the child is and leave as where it goes. }
+  procedure LayOutAxis(AI: Integer; AHoriz: Boolean; var APos, ALen: Integer);
+  var
+    nd: TTyRelativeNode;
+    s, t, pStart, pEnd, lo, hi: Integer;
+    rStartPanel, rEndPanel, rCentrePanel: TTyRelativePanelAlign;
+    rStartWith, rEndWith, rBefore, rAfter, rCentreWith: TTyRelativeSibling;
+
+    function BoxStart(AN: Integer): Integer;
+    begin
+      if AHoriz then Result := bx[AN].Left else Result := bx[AN].Top;
+    end;
+
+    function BoxEnd(AN: Integer): Integer;
+    begin
+      if AHoriz then Result := bx[AN].Right else Result := bx[AN].Bottom;
+    end;
+
+    { Stretch between AStart and AEnd: held to the constraints; a KeepSize child, or one the
+      stretch would leave 0 or narrower, keeps its own size at AStart. }
+    procedure Stretch(AStart, AEnd: Integer);
+    var l: Integer;
     begin
       APos := AStart;
-      AOutLen := AEnd - AStart;          // stretch between the two edges
-      if AOutLen < 0 then AOutLen := 0;
+      if nd.KeepSize then Exit;
+      l := AEnd - AStart;
+      if (hi > 0) and (l > hi) then l := hi;
+      if (lo > 0) and (l < lo) then l := lo;
+      if l >= 1 then ALen := l;
+    end;
+
+  begin
+    nd := ANodes[AI];
+    if AHoriz then
+    begin
+      pStart := APanel.Left; pEnd := APanel.Right;
+      rStartPanel := rpaLeft; rEndPanel := rpaRight; rCentrePanel := rpaHorizontalCenter;
+      rStartWith := rsAlignLeftWith; rEndWith := rsAlignRightWith;
+      rBefore := rsLeftOf; rAfter := rsRightOf; rCentreWith := rsAlignHorizontalCenterWith;
+      lo := nd.MinWidth; hi := nd.MaxWidth;
     end
-    else if AHasStart then
-      APos := AStart
-    else if AHasEnd then
-      APos := AEnd - ALen
-    else if AHasCentre then
-      APos := ACentre
     else
-      APos := ACur;                      // no rule on this axis: where it is
+    begin
+      pStart := APanel.Top; pEnd := APanel.Bottom;
+      rStartPanel := rpaTop; rEndPanel := rpaBottom; rCentrePanel := rpaVerticalCenter;
+      rStartWith := rsAlignTopWith; rEndWith := rsAlignBottomWith;
+      rBefore := rsAbove; rAfter := rsBelow; rCentreWith := rsAlignVerticalCenterWith;
+      lo := nd.MinHeight; hi := nd.MaxHeight;
+    end;
+
+    { 1. The panel. }
+    if (rStartPanel in nd.PanelAlign) and (rEndPanel in nd.PanelAlign) then
+      Stretch(pStart, pEnd)
+    else if rStartPanel in nd.PanelAlign then
+      APos := pStart
+    else if rEndPanel in nd.PanelAlign then
+      APos := pEnd - ALen;
+    if rCentrePanel in nd.PanelAlign then
+      APos := pStart + ((pEnd - pStart) - ALen) div 2;
+
+    { 2. Sibling edges. }
+    s := Sib(AI, rStartWith);
+    t := Sib(AI, rEndWith);
+    if s >= 0 then
+    begin
+      if t >= 0 then
+        Stretch(BoxStart(s), BoxEnd(t))
+      else if rEndPanel in nd.PanelAlign then
+        Stretch(BoxStart(s), APos + ALen)
+      else
+        APos := BoxStart(s);
+    end
+    else if t >= 0 then
+    begin
+      if rStartPanel in nd.PanelAlign then
+        Stretch(APos, BoxEnd(t))
+      else
+        APos := BoxEnd(t) - ALen;
+    end;
+
+    { 3. Position: before the sibling, else after it. Moves, never stretches. }
+    s := Sib(AI, rBefore);
+    if s >= 0 then
+      APos := BoxStart(s) - ASpacing - ALen
+    else
+    begin
+      s := Sib(AI, rAfter);
+      if s >= 0 then APos := BoxEnd(s) + ASpacing;
+    end;
+
+    { 4. Centred on a sibling, last. }
+    s := Sib(AI, rCentreWith);
+    if s >= 0 then
+      APos := BoxStart(s) + (BoxEnd(s) - BoxStart(s)) div 2 - ALen div 2;
   end;
 
   procedure LayOutH(AI: Integer);
-  var
-    nd: TTyRelativeNode;
-    s, vS, vE, vC, pos, len: Integer;
-    hasS, hasE, hasC: Boolean;
+  var pos, len: Integer;
   begin
-    nd := ANodes[AI];
-    { The left edge: RightOf, else AlignLeftWith, else the panel. }
-    hasS := False; vS := 0;
-    s := Sib(AI, rsRightOf);
-    if s >= 0 then begin hasS := True; vS := Result[s].Right + ASpacing; end
-    else
-    begin
-      s := Sib(AI, rsAlignLeftWith);
-      if s >= 0 then begin hasS := True; vS := Result[s].Left; end
-      else if rpaLeft in nd.PanelAlign then begin hasS := True; vS := APanel.Left; end;
-    end;
-    { The right edge: LeftOf, else AlignRightWith, else the panel. }
-    hasE := False; vE := 0;
-    s := Sib(AI, rsLeftOf);
-    if s >= 0 then begin hasE := True; vE := Result[s].Left - ASpacing; end
-    else
-    begin
-      s := Sib(AI, rsAlignRightWith);
-      if s >= 0 then begin hasE := True; vE := Result[s].Right; end
-      else if rpaRight in nd.PanelAlign then begin hasE := True; vE := APanel.Right; end;
-    end;
-    { The centre: on the sibling, else in the panel. }
-    hasC := False; vC := 0;
-    s := Sib(AI, rsAlignHorizontalCenterWith);
-    if s >= 0 then
-    begin
-      hasC := True;
-      vC := Result[s].Left + ((Result[s].Right - Result[s].Left) - nd.Width) div 2;
-    end
-    else if rpaHorizontalCenter in nd.PanelAlign then
-    begin
-      hasC := True;
-      vC := APanel.Left + ((APanel.Right - APanel.Left) - nd.Width) div 2;
-    end;
-    Axis(hasS, hasE, hasC, nd.KeepSize, vS, vE, vC, nd.Left, nd.Width, pos, len);
-    Result[AI].Left := pos;
-    Result[AI].Right := pos + len;
+    pos := ANodes[AI].Left;
+    len := ANodes[AI].Width;
+    LayOutAxis(AI, True, pos, len);
+    bx[AI].Left := pos;
+    bx[AI].Right := pos + len;
   end;
 
   procedure LayOutV(AI: Integer);
-  var
-    nd: TTyRelativeNode;
-    s, vS, vE, vC, pos, len: Integer;
-    hasS, hasE, hasC: Boolean;
+  var pos, len: Integer;
   begin
-    nd := ANodes[AI];
-    { The top edge: Below, else AlignTopWith, else the panel. }
-    hasS := False; vS := 0;
-    s := Sib(AI, rsBelow);
-    if s >= 0 then begin hasS := True; vS := Result[s].Bottom + ASpacing; end
-    else
-    begin
-      s := Sib(AI, rsAlignTopWith);
-      if s >= 0 then begin hasS := True; vS := Result[s].Top; end
-      else if rpaTop in nd.PanelAlign then begin hasS := True; vS := APanel.Top; end;
-    end;
-    { The bottom edge: Above, else AlignBottomWith, else the panel. }
-    hasE := False; vE := 0;
-    s := Sib(AI, rsAbove);
-    if s >= 0 then begin hasE := True; vE := Result[s].Top - ASpacing; end
-    else
-    begin
-      s := Sib(AI, rsAlignBottomWith);
-      if s >= 0 then begin hasE := True; vE := Result[s].Bottom; end
-      else if rpaBottom in nd.PanelAlign then begin hasE := True; vE := APanel.Bottom; end;
-    end;
-    hasC := False; vC := 0;
-    s := Sib(AI, rsAlignVerticalCenterWith);
-    if s >= 0 then
-    begin
-      hasC := True;
-      vC := Result[s].Top + ((Result[s].Bottom - Result[s].Top) - nd.Height) div 2;
-    end
-    else if rpaVerticalCenter in nd.PanelAlign then
-    begin
-      hasC := True;
-      vC := APanel.Top + ((APanel.Bottom - APanel.Top) - nd.Height) div 2;
-    end;
-    Axis(hasS, hasE, hasC, nd.KeepSize, vS, vE, vC, nd.Top, nd.Height, pos, len);
-    Result[AI].Top := pos;
-    Result[AI].Bottom := pos + len;
+    pos := ANodes[AI].Top;
+    len := ANodes[AI].Height;
+    LayOutAxis(AI, False, pos, len);
+    bx[AI].Top := pos;
+    bx[AI].Bottom := pos + len;
   end;
 
   { Each axis on its own: a child placed right of A and centred down on B depends on A across
@@ -702,16 +728,18 @@ var
 
 begin
   Result := nil;
+  bx := nil;
   n := Length(ANodes);
-  SetLength(Result, n);
-  if n = 0 then Exit;
+  SetLength(bx, n);
+  if n = 0 then Exit(bx);
   SetLength(placed, n);
   SetLength(broken, n);
   for i := 0 to n - 1 do
-    Result[i] := Rect(ANodes[i].Left, ANodes[i].Top,
+    bx[i] := Rect(ANodes[i].Left, ANodes[i].Top,
       ANodes[i].Left + ANodes[i].Width, ANodes[i].Top + ANodes[i].Height);
   SolveAxis(True);
   SolveAxis(False);
+  Result := bx;
 end;
 
 { --- TTyRelativePanelControlItem ------------------------------------------------- }
@@ -889,6 +917,10 @@ constructor TTyCustomRelativePanel.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FControlCollection := TTyRelativePanelControlCollection.Create(Self);
+  { The rules place the children, LCL's autosizing must not: an AutoSize panel otherwise moved
+    its children to the top-left, the rules moved them back, and LCL raised "ChangeBounds loop
+    detected". The panel shifts them itself, once, the way VCL's CanAutoSize does (DoAutoSize). }
+  ControlStyle := ControlStyle + [csAutoSizeKeepChildLeft, csAutoSizeKeepChildTop];
   FSpacing := 8;               { fallback; unused while FSpacingExplicit=False }
   FSpacingExplicit := False;   { follow --spacing (density-aware) until pinned }
   Width := 240;
@@ -1005,6 +1037,19 @@ begin
       if traAlignRightOf in ARules then it.AlignRightWith := AAnchor;
       if traAlignTopOf in ARules then it.AlignTopWith := AAnchor;
       if traAlignBottomOf in ARules then it.AlignBottomWith := AAnchor;
+    end
+    else
+    begin
+      { A sibling rule given no sibling is kept, as the code API always kept it: GetRules and
+        RuledChildCount report it, and the layout has nothing to place the child against. }
+      if trRightOf in ARules then Include(it.FOrphans, rsRightOf);
+      if trLeftOf in ARules then Include(it.FOrphans, rsLeftOf);
+      if trBelow in ARules then Include(it.FOrphans, rsBelow);
+      if trAbove in ARules then Include(it.FOrphans, rsAbove);
+      if traAlignLeftOf in ARules then Include(it.FOrphans, rsAlignLeftWith);
+      if traAlignRightOf in ARules then Include(it.FOrphans, rsAlignRightWith);
+      if traAlignTopOf in ARules then Include(it.FOrphans, rsAlignTopWith);
+      if traAlignBottomOf in ARules then Include(it.FOrphans, rsAlignBottomWith);
     end;
     it.AlignLeftWithPanel := traAlignParentLeft in ARules;
     it.AlignRightWithPanel := traAlignParentRight in ARules;
@@ -1113,7 +1158,7 @@ var
   r: TTyRelativeSibling;
   b: TRect;
 begin
-  if FInLayout or (FControlCollection = nil) then Exit;
+  if FInLayout or FInAutoSize or (FControlCollection = nil) then Exit;
   if [csLoading, csDestroying] * ComponentState <> [] then Exit;
   if FControlCollection.UpdateCount > 0 then Exit;
 
@@ -1144,6 +1189,11 @@ begin
     { A child that sizes itself is not stretched: LCL's autosizing would size it back after every
       layout, and the two would take turns for ever. }
     nodes[i].KeepSize := ctl.AutoSize;
+    { What a stretch will really give: siblings are placed against the child's real box. }
+    nodes[i].MinWidth := ctl.Constraints.MinWidth;
+    nodes[i].MaxWidth := ctl.Constraints.MaxWidth;
+    nodes[i].MinHeight := ctl.Constraints.MinHeight;
+    nodes[i].MaxHeight := ctl.Constraints.MaxHeight;
     nodes[i].PanelAlign := items[i].FPanelAlign;
     for r := Low(TTyRelativeSibling) to High(TTyRelativeSibling) do
     begin
@@ -1181,8 +1231,87 @@ end;
 
 procedure TTyCustomRelativePanel.AlignControls(AControl: TControl; var RemainingClientRect: TRect);
 begin
-  inherited AlignControls(AControl, RemainingClientRect);
+  { Not inherited, as VCL's TRelativePanel: the rules place the children, and a child's Align,
+    Anchors or the panel's ChildSizing would fight them. }
   PerformLayout;
+end;
+
+procedure TTyCustomRelativePanel.DoAutoSize;
+var
+  ext, cr: TRect;
+  i, dx, dy: Integer;
+  c: TControl;
+  any: Boolean;
+begin
+  FInAutoSize := True;
+  try
+    { VCL's CanAutoSize: the children move together so that their extent starts at the
+      content's top-left, then the panel takes the extent's size (CalculatePreferredSize). LCL's
+      own shifting is off (csAutoSizeKeepChild*); done here, it happens once and the rules are
+      laid out after it, not against it. }
+    any := False;
+    ext := Rect(0, 0, 0, 0);
+    for i := 0 to ControlCount - 1 do
+    begin
+      c := Controls[i];
+      if not c.Visible and not (csDesigning in ComponentState) then Continue;
+      if not any then ext := c.BoundsRect else UnionRect(ext, ext, c.BoundsRect);
+      any := True;
+    end;
+    if any then
+    begin
+      cr := ContentRect;
+      dx := 0;
+      dy := 0;
+      { Only shift a free axis that can shrink to the children's extent. A docked panel
+        or one held open by its constraints still needs the rules' original offsets. }
+      if not WidthIsAnchored and
+        (Constraints.MinMaxWidth(Width + ext.Width - cr.Width) = Width + ext.Width - cr.Width) then
+        dx := ext.Left - cr.Left;
+      if not HeightIsAnchored and
+        (Constraints.MinMaxHeight(Height + ext.Height - cr.Height) = Height + ext.Height - cr.Height) then
+        dy := ext.Top - cr.Top;
+      if (dx <> 0) or (dy <> 0) then
+        for i := 0 to ControlCount - 1 do
+        begin
+          c := Controls[i];
+          if not c.Visible and not (csDesigning in ComponentState) then Continue;
+          c.SetBounds(c.Left - dx, c.Top - dy, c.Width, c.Height);
+        end;
+    end;
+    inherited DoAutoSize;
+  finally
+    FInAutoSize := False;
+  end;
+  PerformLayout;
+end;
+
+procedure TTyCustomRelativePanel.CalculatePreferredSize(var PreferredWidth,
+  PreferredHeight: Integer; WithThemeSpace: Boolean);
+var
+  ext, cr: TRect;
+  i: Integer;
+  c: TControl;
+  any: Boolean;
+begin
+  { VCL's: the extent of the children plus the frame (padding and BorderWidth). }
+  any := False;
+  ext := Rect(0, 0, 0, 0);
+  for i := 0 to ControlCount - 1 do
+  begin
+    c := Controls[i];
+    if not c.Visible and not (csDesigning in ComponentState) then Continue;
+    if not any then ext := c.BoundsRect else UnionRect(ext, ext, c.BoundsRect);
+    any := True;
+  end;
+  if not any then
+  begin
+    inherited CalculatePreferredSize(PreferredWidth, PreferredHeight, WithThemeSpace);
+    Exit;
+  end;
+  cr := ContentRect;
+  PreferredWidth := (ext.Right - ext.Left) + (Width - (cr.Right - cr.Left));
+  PreferredHeight := (ext.Bottom - ext.Top) + (Height - (cr.Bottom - cr.Top));
 end;
 
 procedure TTyCustomRelativePanel.AdjustSize;
@@ -1228,6 +1357,9 @@ begin
   if [csLoading, csDestroying] * ComponentState <> [] then Exit;
   if Message.Inserting and (Message.Control <> nil) and (Message.Control.Parent = Self) then
   begin
+    { As VCL's TRelativePanel (and LCL's TFlowPanel): the panel places the child, so it gets no
+      anchors -- with the default [akLeft, akTop] LCL's autosizing would move it. }
+    Message.Control.Anchors := [];
     { A control coming back (#174) has its item, and its rules apply again at once. }
     if ItemFor(Message.Control, True).HasRules then
       PerformLayout;

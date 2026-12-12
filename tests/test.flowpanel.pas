@@ -54,6 +54,7 @@ type
     procedure TestAChildTakenOffLeavesTheList;
     procedure TestAnInvisibleChildTakesNoRoom;
     procedure TestADroppedChildLosesItsAlign;
+    procedure TestAutoSizeRightToLeftOnTop;
     procedure TestPreferredSizeFitsTheLines;
     procedure TestPreferredSizeFollowsAutoWrapWhenNothingMoves;
     procedure TestDraggedInTheDesignerTakesItsPlace;
@@ -474,6 +475,30 @@ begin
   a.Align := alClient;
   a.Parent := p;
   AssertTrue('the panel places it: no Align', a.Align = alNone);
+  AssertTrue('and no anchors, as LCL''s TFlowPanel gives it', a.Anchors = []);
+end;
+
+{ A shown form, an AutoSize panel on top flowing right to left: LCL's autosizing used to move the
+  children to the left, the layout moved them back, and LCL raised "ChangeBounds loop detected".
+  LCL's own TFlowPanel lays this out; so must this one. }
+procedure TTyFlowPanelTest.TestAutoSizeRightToLeftOnTop;
+var p: TTyFlowPanel; a, b, c: TPanel;
+begin
+  FForm.SetBounds(0, 0, 800, 400);
+  FForm.Show;
+  p := MakePanel(300, 100);
+  p.FlowStyle := fsRightLeftTopBottom;
+  a := Child(p, 50, 25);
+  b := Child(p, 50, 35);
+  c := Child(p, 50, 45);
+  p.Align := alTop;
+  p.AutoSize := True;
+  Application.ProcessMessages;
+  AssertEquals('as wide as the form', FForm.ClientWidth, p.Width);
+  AssertEquals('as tall as the tallest child', 45, p.Height);
+  AssertEquals('the first at the right', p.Width - 50, a.Left);
+  AssertEquals('the second before it', p.Width - 100, b.Left);
+  AssertEquals('the third before that', p.Width - 150, c.Left);
 end;
 
 procedure TTyFlowPanelTest.TestPreferredSizeFitsTheLines;

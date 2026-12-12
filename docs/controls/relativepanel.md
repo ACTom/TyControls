@@ -2,9 +2,9 @@
 
 ## 1. 概述
 
-`TTyRelativePanel` 是 TyControls 库中的**相对布局容器**，继承自 [`TTyCustomPanel`](panel.md)，对应 VCL 的 `TRelativePanel`（也就是 WinUI 的 `RelativePanel`、Android 的 `RelativeLayout`）。每个子控件用一组**规则**说明自己靠着谁放：在某个兄弟的右边、和另一个兄弟上沿对齐、贴着面板右边……面板按规则算出每个子控件的位置；一条轴的两条边都有规则时，子控件被**拉伸**到两条边之间。
+`TTyRelativePanel` 是 TyControls 库中的**相对布局容器**，继承自 [`TTyCustomPanel`](panel.md)，对应 VCL 的 `TRelativePanel`（也就是 WinUI 的 `RelativePanel`、Android 的 `RelativeLayout`）。每个子控件用一组**规则**说明自己靠着谁放：在某个兄弟的右边、和另一个兄弟上沿对齐、贴着面板右边……面板按规则算出每个子控件的位置；同一轴的两条边都用 `Align…` 对齐时，子控件可以**拉伸**到两条边之间。
 
-规则写在面板的 `ControlCollection` 里，**在对象检查器里设，存进窗体文件**（4.0 起，#473）。往面板上放一个控件，`ControlCollection` 里就多一项；选中这一项，对象检查器里列出它的全部规则。从 VCL 窗体转过来的 `TRelativePanel`，规则原样读进来。
+规则写在面板的 `ControlCollection` 里，**在对象检查器里设，存进窗体文件**（4.0 起，#473）。往面板上放一个控件，`ControlCollection` 里就多一项；选中这一项，对象检查器里列出它的全部规则。将 VCL 窗体中的 `TRelativePanel` 换成 `TTyRelativePanel` 后，可以保留同名的布局规则。
 
 它是**真正的 LCL 容器**（有窗口句柄，`csAcceptsControls`），子控件直接以其为 `Parent`。外观、边框、圆角、内边距全部沿用 `TyPanel` 主题——它自己一个像素都不画，因此**刻意不设独立 typeKey**（理由见第 2 节）。
 
@@ -64,21 +64,14 @@ uses tyControls.RelativePanel;
 
 ### 3.3 一条轴怎么定
 
-水平、垂直两条轴分开算。以水平轴为例：
+水平、垂直两条轴分开计算。每条轴按以下顺序应用规则，后一步可以改变前一步的位置：
 
-- **左边**：有 `RightOf` 用它，否则有 `AlignLeftWith` 用它，否则看 `AlignLeftWithPanel`。
-- **右边**：有 `LeftOf` 用它，否则有 `AlignRightWith` 用它，否则看 `AlignRightWithPanel`。
-- **两条边都有**：子控件**拉伸**到两条边之间（宽度不会小于 0）。比如「`RightOf` 标签 + `AlignRightWithPanel`」就是一个从标签右边一直铺到面板右边的输入框。
-- **只有一条边**：保持自己的宽度，贴着这条边。
-- **一条边都没有**：有居中规则就居中（先看 `AlignHorizontalCenterWith`，再看 `AlignHorizontalCenterWithPanel`）；也没有居中，就**留在原来的位置**——设计时摆在哪就在哪。
+1. 先对齐面板的两边或一边，再应用面板居中规则。
+2. 应用与兄弟的边对齐规则。两边分别与兄弟或面板对齐时，子控件拉伸，尺寸受 `Constraints` 限制。如果两边重合或交错，子控件保留原尺寸并贴起始边。`AutoSize = True` 的子控件也保留自己的尺寸。
+3. 应用 `LeftOf` 或 `RightOf`（垂直轴为 `Above` 或 `Below`），按 `Spacing` 平移子控件。两条规则同时存在时，`LeftOf` 或 `Above` 优先。
+4. 最后应用与兄弟居中的规则。
 
-垂直轴同理：`Below` / `AlignTopWith` / `AlignTopWithPanel` 定上边，`Above` / `AlignBottomWith` / `AlignBottomWithPanel` 定下边。
-
-`AutoSize = True` 的子控件自己定大小，不会被拉伸：两条边都有规则时，它贴着左边（上边）、保持自己的大小。否则面板拉宽它、它又缩回自己的大小，两边会没完没了地来回改。
-
-一个子控件可以同时参照几个兄弟：比如 `RightOf = LblName`、`Below = EdtTitle`、`AlignRightWithPanel = True`。
-
-完全没有规则的子控件，面板不去动它。
+没有规则的轴保留子控件原来的位置。参照的兄弟可以没有自己的规则；它当前的边界仍参与计算。
 
 ---
 
@@ -157,7 +150,6 @@ object Rel: TTyRelativePanel
       Control = EdtName
       RightOf = LblName
       AlignTopWith = LblName
-      AlignRightWithPanel = True
     end
     item
       Control = BtnOK
@@ -170,7 +162,7 @@ object Rel: TTyRelativePanel
 end
 ```
 
-`EdtName` 左边在标签右边、右边贴着面板，所以随面板变宽；`BtnOK` 在它下面、靠右。
+`EdtName` 放在标签右边并保持宽度；`BtnOK` 在它下面、靠右。需要拉伸输入框时，可以用 `AlignLeftWith` 对齐一个起始边，再用 `AlignRightWithPanel` 对齐面板右边。
 
 ### 8.2 在代码里
 
@@ -180,7 +172,6 @@ begin
   it := Rel.ControlCollection.ItemOf(EdtName);
   it.RightOf := LblName;
   it.AlignTopWith := LblName;
-  it.AlignRightWithPanel := True;
 
   // 4.0 以前的写法照样可以：
   Rel.SetRules(BtnCancel, [traAlignParentRight, traAlignParentBottom]);
@@ -194,5 +185,21 @@ end;
 
 - **对象检查器里的兄弟列表**：`RightOf` 等属性列出窗体上的所有控件，选了不在本面板上的控件不起作用。
 - **规则说了算**：有规则的那条轴，位置由面板定，手动挪动会被摆回去；要换位置就改规则。
-- **从 VCL 窗体转换**：规则名和 VCL 一样，`ControlCollection` 原样读进来。VCL 的 `Margins` 不参与计算，间距用 `Spacing`。
+- **从 VCL 窗体转换**：`ControlCollection` 使用同名规则。TyControls 以主题内容区为基准，并用 `Spacing` 控制兄弟之间的间距。循环依赖按第 6 节处理。
 - **刻意借用 `TyPanel` 主题：** 改 `TyPanel` 样式会同时影响普通面板与相对布局面板，需要区分时用 `StyleClass` 加类选择器（如 `TyPanel.form { … }`）。
+
+### 9.1 从 TyControls 3.x 升级
+
+以下行为变化同样适用于 `SetRules`：
+
+| 旧规则或操作 | 3.x | 4.0 |
+|------|------|------|
+| `traAlignParentLeft` + `traAlignParentRight` | 按原宽度贴右边 | 拉伸到内容区左右两边，受尺寸约束 |
+| `trRightOf` 指向无规则的兄弟 | 不采用该兄弟的位置 | 按该兄弟的实际右边摆放 |
+| `trBelow` + `traAlignParentBottom` | 按原高度放在兄弟下方 | 同样按原高度放在兄弟下方 |
+| `trRightOf` + `traAlignParentRight` | 按原宽度放在兄弟右侧 | 同样按原宽度放在兄弟右侧 |
+| `trLeftOf` + `traAlignLeftOf` 指向同一兄弟 | 按原宽度放在兄弟左侧 | 同样按原宽度放在兄弟左侧 |
+| 单轴规则 | 无规则的轴回到内容区原点 | 无规则的轴保留原位置 |
+| 规则与手动坐标冲突 | 重新调用布局时应用规则 | 每次自动重新布局都应用规则 |
+
+子控件运行时加入面板时，面板清空其 `Anchors` 并按相对布局规则定位。重新保存窗体时，布局规则可以写入 `ControlCollection`。

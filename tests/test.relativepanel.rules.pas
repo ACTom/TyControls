@@ -18,13 +18,19 @@ type
     procedure TestOnePanelEdgeKeepsTheWidth;
     procedure TestCentredInThePanel;
     procedure TestCentredOnASibling;
-    procedure TestRightOfAndLeftOfStretchBetweenSiblings;
+    procedure TestLeftOfBeatsRightOfAndOnlyMoves;
     procedure TestAlignLeftWithAndAlignRightWithSpanTwoSiblings;
-    procedure TestBelowASiblingDownToThePanelBottom;
+    procedure TestBelowWithThePanelBottomOnlyMoves;
+    procedure TestRightOfWithThePanelRightOnlyMoves;
+    procedure TestLeftOfBeatsAlignLeftWith;
+    procedure TestAlignLeftWithStretchesToThePanelRight;
+    procedure TestAlignRightWithStretchesFromThePanelLeft;
+    procedure TestASiblingCentreComesLast;
+    procedure TestAStretchIsHeldToTheConstraints;
     procedure TestSiblingsOnBothAxes;
-    procedure TestAnEdgeBeatsACentre;
+    procedure TestTheCentreBeatsAPanelEdge;
     procedure TestPositionBeatsAlignmentOnOneEdge;
-    procedure TestStretchNeverGoesNegative;
+    procedure TestAStretchNeverMakesTheChildVanish;
     procedure TestAKeepSizeNodeIsNotStretched;
     procedure TestASiblingLaterInTheArrayIsLaidOutFirst;
     procedure TestACircleBreaksAtItsFirstChild;
@@ -39,6 +45,7 @@ type
     FForm: TForm;
     function MakePanel: TTyRelativePanel;
     function Child(AP: TWinControl; AL, AT, AW, AH: Integer): TPanel;
+    function AutoPanel(out AChild: TPanel): TTyRelativePanel;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -53,6 +60,15 @@ type
     procedure TestSetRulesWritesTheItem;
     procedure TestAnAxisWithoutRulesKeepsThePosition;
     procedure TestASelfSizingChildIsNotStretched;
+    procedure TestASiblingIsPlacedAgainstTheRealBox;
+    procedure TestARuleWithoutASiblingIsKept;
+    procedure TestASiblingWithoutRulesIsObeyed;
+    procedure TestTheRulesBeatAChildsAlign;
+    procedure TestADroppedChildLosesItsAnchors;
+    procedure TestAutoSizeWithAChildOnTheRight;
+    procedure TestAutoSizeOnTopKeepsTheChildAtTheRight;
+    procedure TestAutoSizeWithAChildAtTheBottom;
+    procedure TestAutoSizeWithACentredChild;
     procedure TestAChildWithoutRulesIsLeftAlone;
     procedure TestAChildTakenOffKeepsItsItem;
     procedure TestControlIndex;
@@ -84,6 +100,10 @@ begin
   Result.Height := AH;
   Result.PanelAlign := [];
   Result.KeepSize := False;
+  Result.MinWidth := 0;
+  Result.MaxWidth := 0;
+  Result.MinHeight := 0;
+  Result.MaxHeight := 0;
   for r := Low(TTyRelativeSibling) to High(TTyRelativeSibling) do
     Result.Siblings[r] := -1;
 end;
@@ -164,17 +184,19 @@ begin
   AssertEquals('the other axis untouched', 7, b[1].Left);
 end;
 
-procedure TTyRelativeLayoutTest.TestRightOfAndLeftOfStretchBetweenSiblings;
+procedure TTyRelativeLayoutTest.TestLeftOfBeatsRightOfAndOnlyMoves;
 var a, c, m: TTyRelativeNode; b: TTyRelativeBoxes;
 begin
+  { VCL: LeftOf is looked at first and wins over RightOf; a position rule moves the child and
+    never stretches it. }
   a := Node(0, 0, 50, 20);  a.PanelAlign := [rpaLeft];
   c := Node(0, 0, 40, 20);  c.PanelAlign := [rpaRight];
-  m := Node(0, 0, 5, 20);
+  m := Node(0, 0, 25, 20);
   m.Siblings[rsRightOf] := 0;
   m.Siblings[rsLeftOf] := 1;
   b := Lay([a, c, m]);
-  AssertEquals('starts a gap after the left sibling', 10 + 50 + 10, b[2].Left);
-  AssertEquals('ends a gap before the right sibling', 310 - 40 - 10, b[2].Right);
+  AssertEquals('before the right sibling, a gap apart', 310 - 40 - 10 - 25, b[2].Left);
+  AssertEquals('its own width', 25, b[2].Right - b[2].Left);
 end;
 
 procedure TTyRelativeLayoutTest.TestAlignLeftWithAndAlignRightWithSpanTwoSiblings;
@@ -190,16 +212,92 @@ begin
   AssertEquals('to the second''s right', 240, b[2].Right);
 end;
 
-procedure TTyRelativeLayoutTest.TestBelowASiblingDownToThePanelBottom;
+procedure TTyRelativeLayoutTest.TestBelowWithThePanelBottomOnlyMoves;
 var a, m: TTyRelativeNode; b: TTyRelativeBoxes;
 begin
+  { VCL: AlignBottomWithPanel puts it at the bottom, then Below moves it under the sibling. }
   a := Node(0, 30, 50, 40);
-  m := Node(0, 0, 50, 5);
+  m := Node(0, 0, 50, 15);
   m.Siblings[rsBelow] := 0;
   m.PanelAlign := [rpaBottom];
   b := Lay([a, m]);
-  AssertEquals('starts a gap below the sibling', 30 + 40 + 10, b[1].Top);
-  AssertEquals('reaches the panel''s bottom', 220, b[1].Bottom);
+  AssertEquals('under the sibling, a gap apart', 30 + 40 + 10, b[1].Top);
+  AssertEquals('its own height', 15, b[1].Bottom - b[1].Top);
+end;
+
+procedure TTyRelativeLayoutTest.TestRightOfWithThePanelRightOnlyMoves;
+var a, m: TTyRelativeNode; b: TTyRelativeBoxes;
+begin
+  a := Node(10, 20, 50, 20);
+  m := Node(0, 0, 30, 20);
+  m.Siblings[rsRightOf] := 0;
+  m.PanelAlign := [rpaRight];
+  b := Lay([a, m]);
+  AssertEquals('right of the sibling', 10 + 50 + 10, b[1].Left);
+  AssertEquals('its own width', 30, b[1].Right - b[1].Left);
+end;
+
+procedure TTyRelativeLayoutTest.TestLeftOfBeatsAlignLeftWith;
+var a, m: TTyRelativeNode; b: TTyRelativeBoxes;
+begin
+  { The old code API's [trLeftOf, traAlignLeftOf] on one sibling: VCL moves it before the
+    sibling; it never comes out 0 wide. }
+  a := Node(230, 0, 60, 20);
+  m := Node(0, 0, 60, 20);
+  m.Siblings[rsLeftOf] := 0;
+  m.Siblings[rsAlignLeftWith] := 0;
+  b := Lay([a, m], 8);
+  AssertEquals('before the sibling', 230 - 8 - 60, b[1].Left);
+  AssertEquals('its own width', 60, b[1].Right - b[1].Left);
+end;
+
+procedure TTyRelativeLayoutTest.TestAlignLeftWithStretchesToThePanelRight;
+var a, m: TTyRelativeNode; b: TTyRelativeBoxes;
+begin
+  a := Node(60, 0, 50, 20);
+  m := Node(0, 40, 30, 20);
+  m.Siblings[rsAlignLeftWith] := 0;
+  m.PanelAlign := [rpaRight];
+  b := Lay([a, m]);
+  AssertEquals('from the sibling''s left', 60, b[1].Left);
+  AssertEquals('to the panel''s right', 310, b[1].Right);
+end;
+
+procedure TTyRelativeLayoutTest.TestAlignRightWithStretchesFromThePanelLeft;
+var a, m: TTyRelativeNode; b: TTyRelativeBoxes;
+begin
+  a := Node(150, 0, 50, 20);
+  m := Node(90, 40, 30, 20);
+  m.Siblings[rsAlignRightWith] := 0;
+  m.PanelAlign := [rpaLeft];
+  b := Lay([a, m]);
+  AssertEquals('from the panel''s left', 10, b[1].Left);
+  AssertEquals('to the sibling''s right', 200, b[1].Right);
+end;
+
+procedure TTyRelativeLayoutTest.TestASiblingCentreComesLast;
+var a, c, m: TTyRelativeNode; b: TTyRelativeBoxes;
+begin
+  a := Node(10, 0, 50, 20);
+  c := Node(200, 50, 80, 20);
+  m := Node(0, 0, 20, 10);
+  m.Siblings[rsRightOf] := 0;
+  m.Siblings[rsAlignHorizontalCenterWith] := 1;
+  b := Lay([a, c, m]);
+  AssertEquals('centred on the sibling, over RightOf', 200 + 80 div 2 - 20 div 2, b[2].Left);
+end;
+
+procedure TTyRelativeLayoutTest.TestAStretchIsHeldToTheConstraints;
+var a, m: TTyRelativeNode; b: TTyRelativeBoxes;
+begin
+  a := Node(0, 0, 60, 20);
+  a.PanelAlign := [rpaLeft, rpaRight];
+  a.MaxWidth := 100;
+  m := Node(0, 0, 30, 20);
+  m.Siblings[rsRightOf] := 0;
+  b := Lay([a, m]);
+  AssertEquals('stretched no wider than MaxWidth', 100, b[0].Right - b[0].Left);
+  AssertEquals('the sibling lands next to the box the child really has', 10 + 100 + 10, b[1].Left);
 end;
 
 procedure TTyRelativeLayoutTest.TestSiblingsOnBothAxes;
@@ -215,13 +313,13 @@ begin
   AssertEquals('below the second', 80 + 30 + 10, b[2].Top);
 end;
 
-procedure TTyRelativeLayoutTest.TestAnEdgeBeatsACentre;
+procedure TTyRelativeLayoutTest.TestTheCentreBeatsAPanelEdge;
 var n: TTyRelativeNode; b: TTyRelativeBoxes;
 begin
   n := Node(0, 0, 50, 20);
   n.PanelAlign := [rpaLeft, rpaHorizontalCenter];
   b := Lay([n]);
-  AssertEquals('the edge wins', 10, b[0].Left);
+  AssertEquals('the centre wins, as in VCL', 10 + (300 - 50) div 2, b[0].Left);
 end;
 
 procedure TTyRelativeLayoutTest.TestPositionBeatsAlignmentOnOneEdge;
@@ -237,15 +335,19 @@ begin
   AssertEquals('and the width is kept (one edge)', 30, b[1].Right - b[1].Left);
 end;
 
-procedure TTyRelativeLayoutTest.TestStretchNeverGoesNegative;
-var a, m: TTyRelativeNode; b: TTyRelativeBoxes;
+procedure TTyRelativeLayoutTest.TestAStretchNeverMakesTheChildVanish;
+var a, c, m: TTyRelativeNode; b: TTyRelativeBoxes;
 begin
-  a := Node(290, 0, 20, 20);
+  { Left with a sibling that ends before the other starts: the stretch would come out negative.
+    The child keeps its own width at the start edge. }
+  a := Node(200, 0, 50, 20);
+  c := Node(20, 0, 40, 20);
   m := Node(0, 0, 30, 20);
-  m.Siblings[rsRightOf] := 0;      // starts at 320
-  m.PanelAlign := [rpaRight];      // ends at 310, before it starts
-  b := Lay([a, m]);
-  AssertEquals('no width left', 0, b[1].Right - b[1].Left);
+  m.Siblings[rsAlignLeftWith] := 0;
+  m.Siblings[rsAlignRightWith] := 1;
+  b := Lay([a, c, m]);
+  AssertEquals('at the start edge', 200, b[2].Left);
+  AssertEquals('its own width', 30, b[2].Right - b[2].Left);
 end;
 
 procedure TTyRelativeLayoutTest.TestAKeepSizeNodeIsNotStretched;
@@ -484,6 +586,120 @@ begin
   AssertEquals('its own width', 40, c.Width);
 end;
 
+procedure TTyRelativeRulesPanelTest.TestASiblingIsPlacedAgainstTheRealBox;
+var p: TTyRelativePanel; a, c: TPanel; it: TTyRelativePanelControlItem;
+begin
+  p := MakePanel;
+  a := Child(p, 0, 0, 60, 20);
+  a.Constraints.MaxWidth := 100;
+  c := Child(p, 0, 0, 30, 20);
+  it := p.ControlCollection.ItemOf(a);
+  it.AlignLeftWithPanel := True;
+  it.AlignRightWithPanel := True;
+  p.ControlCollection.ItemOf(c).RightOf := a;
+  AssertEquals('the stretch stops at MaxWidth', 100, a.Width);
+  AssertEquals('the sibling sits next to it', 100 + 10, c.Left);
+end;
+
+procedure TTyRelativeRulesPanelTest.TestARuleWithoutASiblingIsKept;
+var p: TTyRelativePanel; c: TPanel;
+begin
+  p := MakePanel;
+  c := Child(p, 7, 9, 40, 20);
+  p.SetRules(c, [trRightOf]);
+  AssertTrue('read back', p.GetRules(c) = [trRightOf]);
+  AssertEquals('counted', 1, p.RuledChildCount);
+  AssertEquals('and the child stays where it is', 7, c.Left);
+end;
+
+procedure TTyRelativeRulesPanelTest.TestASiblingWithoutRulesIsObeyed;
+var p: TTyRelativePanel; a, b: TPanel;
+begin
+  p := MakePanel;
+  a := Child(p, 50, 40, 60, 20);
+  b := Child(p, 0, 0, 60, 20);
+  p.SetRules(b, [trRightOf], a);
+  AssertEquals('right of a sibling that has no rules of its own', 50 + 60 + 10, b.Left);
+end;
+
+procedure TTyRelativeRulesPanelTest.TestTheRulesBeatAChildsAlign;
+var p: TTyRelativePanel; c: TPanel;
+begin
+  p := MakePanel;
+  c := Child(p, 10, 10, 60, 20);
+  p.SetRules(c, [traAlignParentRight, traAlignParentBottom]);
+  c.Align := alClient;
+  p.PerformLayout;
+  AssertEquals('the rules place it, as in VCL: right', 300 - 60, c.Left);
+  AssertEquals('bottom', 200 - 20, c.Top);
+  AssertEquals('its own width', 60, c.Width);
+end;
+
+procedure TTyRelativeRulesPanelTest.TestADroppedChildLosesItsAnchors;
+var p: TTyRelativePanel; c: TPanel;
+begin
+  p := MakePanel;
+  c := Child(p, 0, 0, 40, 20);
+  AssertTrue('no anchors, as VCL''s TRelativePanel gives it', c.Anchors = []);
+end;
+
+{ A shown form with an AutoSize panel: LCL's autosizing used to move the children to the
+  top-left, the rules moved them back, and LCL raised "ChangeBounds loop detected". }
+function TTyRelativeRulesPanelTest.AutoPanel(out AChild: TPanel): TTyRelativePanel;
+begin
+  FForm.SetBounds(0, 0, 500, 400);
+  FForm.Show;
+  Result := MakePanel;
+  AChild := Child(Result, 10, 10, 60, 20);
+end;
+
+procedure TTyRelativeRulesPanelTest.TestAutoSizeWithAChildOnTheRight;
+var p: TTyRelativePanel; c: TPanel;
+begin
+  p := AutoPanel(c);
+  p.SetRules(c, [traAlignParentRight, traAlignParentTop]);
+  p.AutoSize := True;
+  Application.ProcessMessages;
+  AssertEquals('the panel takes the child''s size', 60, p.Width);
+  AssertEquals('the child against the right edge', 0, c.Left);
+  AssertEquals('at the top', 0, c.Top);
+end;
+
+procedure TTyRelativeRulesPanelTest.TestAutoSizeOnTopKeepsTheChildAtTheRight;
+var p: TTyRelativePanel; c: TPanel;
+begin
+  p := AutoPanel(c);
+  p.Align := alTop;
+  p.SetRules(c, [traAlignParentRight, traAlignParentTop]);
+  p.AutoSize := True;
+  Application.ProcessMessages;
+  AssertEquals('the parent stretches the panel width', FForm.ClientWidth, p.Width);
+  AssertEquals('the panel takes the child height', c.Height, p.Height);
+  AssertEquals('the child stays at the right edge', p.ClientWidth, c.Left + c.Width);
+end;
+
+procedure TTyRelativeRulesPanelTest.TestAutoSizeWithAChildAtTheBottom;
+var p: TTyRelativePanel; c: TPanel;
+begin
+  p := AutoPanel(c);
+  p.SetRules(c, [traAlignParentBottom, traAlignParentLeft]);
+  p.AutoSize := True;
+  Application.ProcessMessages;
+  AssertEquals('the panel takes the child''s height', 20, p.Height);
+  AssertEquals('the child against the bottom', 0, c.Top);
+end;
+
+procedure TTyRelativeRulesPanelTest.TestAutoSizeWithACentredChild;
+var p: TTyRelativePanel; c: TPanel;
+begin
+  p := AutoPanel(c);
+  p.SetRules(c, [traCenterInParent]);
+  p.AutoSize := True;
+  Application.ProcessMessages;
+  AssertEquals('the panel takes the child''s width', 60, p.Width);
+  AssertEquals('centred: at the left', 0, c.Left);
+end;
+
 procedure TTyRelativeRulesPanelTest.TestAChildWithoutRulesIsLeftAlone;
 var p: TTyRelativePanel; a, c: TPanel;
 begin
@@ -558,8 +774,8 @@ begin
     m := TPanel.Create(src); m.Name := 'M'; m.SetBounds(0, 0, 5, 20); m.Parent := src.Rel;
     src.Rel.ControlCollection.ItemOf(b).AlignRightWithPanel := True;
     it := src.Rel.ControlCollection.ItemOf(m);
-    it.RightOf := a;
-    it.LeftOf := b;
+    it.AlignLeftWith := a;
+    it.AlignRightWith := b;
     it.AlignBottomWithPanel := True;
     ms.WriteComponent(src);
     ms.Position := 0;
@@ -568,12 +784,12 @@ begin
     m := dst.FindComponent('M') as TPanel;
     it := dst.Rel.ControlCollection.ItemOf(m);
     AssertNotNull('M has its item', it);
-    AssertSame('RightOf read back', dst.FindComponent('A'), it.RightOf);
-    AssertSame('LeftOf read back', dst.FindComponent('B'), it.LeftOf);
+    AssertSame('AlignLeftWith read back', dst.FindComponent('A'), it.AlignLeftWith);
+    AssertSame('AlignRightWith read back', dst.FindComponent('B'), it.AlignRightWith);
     AssertTrue('a panel rule read back', it.AlignBottomWithPanel);
     AssertFalse('an unset one stays unset', it.AlignTopWithPanel);
-    AssertEquals('laid out after loading: stretched between A and B', 50 + 10, m.Left);
-    AssertEquals('...to a gap before B', 300 - 40 - 10, m.Left + m.Width);
+    AssertEquals('laid out after loading: stretched from A''s left', 0, m.Left);
+    AssertEquals('...to B''s right', 300, m.Left + m.Width);
   finally
     ms.Free;
     dst.Free;

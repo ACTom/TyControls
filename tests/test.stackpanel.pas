@@ -34,6 +34,9 @@ type
     procedure TestThePanelPositioningIsTheDefault;
     procedure TestAChildOverridesThePanel;
     procedure TestASelfSizingChildIsNotFilled;
+    procedure TestAutoSizeOnTheRightOnTop;
+    procedure TestAutoSizeCentredOnTheLeft;
+    procedure TestADroppedChildLosesItsAnchors;
     procedure TestHorizontalOrientation;
     procedure TestTheOtherAxisSettingIsIgnored;
     procedure TestADroppedAlignedChildKeepsItsIntent;
@@ -239,6 +242,52 @@ begin
   p.HorizontalPositioning := sphpFill;
   AssertEquals('its own width', 50, a.Width);
   AssertEquals('at the left', 0, a.Left);
+end;
+
+{ Shown forms with an AutoSize stack: LCL's autosizing used to move the children to the top-left,
+  the layout moved them back, and LCL raised "ChangeBounds loop detected". }
+procedure TTyStackPanelTest.TestAutoSizeOnTheRightOnTop;
+var p: TTyStackPanel; a, b: TPanel;
+begin
+  FForm.SetBounds(0, 0, 800, 400);
+  FForm.Show;
+  p := MakePanel;
+  p.HorizontalPositioning := sphpRight;
+  a := Child(p, 50, 25);
+  b := Child(p, 70, 35);
+  p.Align := alTop;
+  p.AutoSize := True;
+  Application.ProcessMessages;
+  AssertEquals('as wide as the form', FForm.ClientWidth, p.Width);
+  AssertEquals('as tall as the stack', 25 + 2 + 35, p.Height);
+  AssertEquals('a on the right', p.Width - 50, a.Left);
+  AssertEquals('b on the right', p.Width - 70, b.Left);
+end;
+
+procedure TTyStackPanelTest.TestAutoSizeCentredOnTheLeft;
+var p: TTyStackPanel; a, b: TPanel;
+begin
+  FForm.SetBounds(0, 0, 800, 400);
+  FForm.Show;
+  p := MakePanel;
+  p.Orientation := spoHorizontal;
+  a := Child(p, 50, 25);
+  b := Child(p, 70, 35);
+  p.Align := alLeft;
+  p.AutoSize := True;
+  Application.ProcessMessages;
+  AssertEquals('as tall as the form', FForm.ClientHeight, p.Height);
+  AssertEquals('as wide as the stack', 50 + 2 + 70, p.Width);
+  AssertEquals('a centred down', (p.Height - 25) div 2, a.Top);
+  AssertEquals('b centred down', (p.Height - 35) div 2, b.Top);
+end;
+
+procedure TTyStackPanelTest.TestADroppedChildLosesItsAnchors;
+var p: TTyStackPanel; a: TPanel;
+begin
+  p := MakePanel;
+  a := Child(p, 50, 20);
+  AssertTrue('the panel places it: no anchors', a.Anchors = []);
 end;
 
 procedure TTyStackPanelTest.TestHorizontalOrientation;

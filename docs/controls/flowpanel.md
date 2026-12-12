@@ -19,7 +19,7 @@
 
 控件排在面板的内边距以内，不会压到边框和圆角上。内边距来自主题（`TyFlowPanel` 挂在 `TyPanel` 下面，内置主题是 `--pad-container`，8 像素），单独去掉写 `StyleOverride := 'padding: 0px;'`。
 
-不可见的控件不占位置（设计器里照样显示）。放到面板上的控件，`Align` 会被设成 `alNone`——位置由面板决定，`Align` 和 `Anchors` 不起作用。
+不可见的控件不占位置（设计器里照样显示）。放到面板上的控件，`Align` 会被设成 `alNone`、`Anchors` 清空，和 LCL 的 `TFlowPanel` 一样——位置由面板决定。
 
 ## 顺序与换行：ControlList
 

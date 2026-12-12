@@ -2,7 +2,7 @@ unit tyControls.GridPanel;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType,
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, Forms,
   tyControls.Painter, tyControls.Controller, tyControls.Base, tyControls.Panel;
 type
   { A track (column or row) is sized in one of four ways:
@@ -63,7 +63,10 @@ type
     FRowSpan: Integer;
     FCovered: Boolean;
     FProvisional: Boolean;
+    FColSet, FRowSet: Boolean;   // Col / Row were given (by code, the form file or the grid)
     procedure SetPadding(AValue: Integer);
+    { #472. Covered changed: show or hide the cell's window (IsControlVisible). }
+    procedure SetCovered(AValue: Boolean);
     procedure SetCol(AValue: Integer);
     procedure SetRow(AValue: Integer);
     procedure SetColSpan(AValue: Integer);
@@ -80,13 +83,21 @@ type
     procedure Paint; override;
   public
     constructor Create(AOwner: TComponent); override;
+    { #472. A covered cell is out of sight at run time: its window is hidden and its controls
+      are skipped by Tab (CanFocus asks every parent). Its published Visible is not touched. In
+      the designer it stays reachable. }
+    function IsControlVisible: Boolean; override;
+    { #472. Neither Col nor Row was ever given: the grid seats the cell in its next free slot
+      the next time it is laid out. }
+    function WaitsForASlot: Boolean;
     { Transient (NON-published, never streamed): True on a cell the owning grid seeded as
       a constructor default. A streamed load discards these once real cells arrive (see
       TTyGridPanel.Loaded); a designer drop / code path keeps them. }
     property Provisional: Boolean read FProvisional write FProvisional;
     { Set by the owning grid; TTyGridCell publishes them so a streamed form re-seats the cell.
-      A cell parented to a grid with no Col or Row (-1, the constructor's) goes to the grid's
-      next free slot (#472). }
+      A cell parented to a grid with neither Col nor Row ever given goes to the grid's next free
+      slot the next time the grid is laid out (#472) -- not at once, so code that sets Parent
+      first and Col / Row next gets the slot it asks for. }
     property Col: Integer read FCol write SetCol;
     property Row: Integer read FRow write SetRow;
     { #472. How many columns / rows the cell covers from its slot, to the right / downwards.
@@ -190,6 +201,8 @@ type
     FInLayout: Boolean;
     FDestroying: Boolean;
     FHadStreamedCells: Boolean;      // a cell registered while csLoading -> streamed load
+    FPlaceQueued: Boolean;           // #472: an async PlaceWaitingCells is queued
+    FInLoaded: Boolean;              // #472: inside Loaded, before the streamed cells are seated
     procedure SetColumnCount(AValue: Integer);
     procedure SetRowCount(AValue: Integer);
     procedure SetColumnSizes(const AValue: string);
@@ -224,6 +237,10 @@ type
   protected
     { #472. Called by a cell whose streamed slot is missing or already taken (a pasted cell). }
     procedure CellLoaded(ACell: TObject);
+    { #472. Seat every cell that waits for a slot (WaitsForASlot), in the order they came. }
+    procedure PlaceWaitingCells;
+    procedure AsyncPlaceWaitingCells(AData: PtrInt);
+    procedure AlignControls(AControl: TControl; var RemainingClientRect: TRect); override;
     function  GetStyleTypeKey: string; override;
     procedure SetController(AValue: TTyCustomStyleController); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -738,6 +755,7 @@ end;
 destructor TTyCustomGridPanel.Destroy;
 begin
   FDestroying := True;
+  Application.RemoveAsyncCalls(Self);
   inherited Destroy;                // cells owned by the form (or Self) freed normally
 end;
 
@@ -806,15 +824,53 @@ begin
     FHadStreamedCells := True;
   if not (csLoading in ComponentState) then
   begin
-    { #472: a cell given no slot goes to the next free one. Not while the CELL is being read:
-      its Col and Row are streamed after its parent is set (a pasted cell), so the cell asks
-      for a slot itself once it is loaded (CellLoaded). }
-    if not (csLoading in TComponent(ACell).ComponentState)
-       and ((TTyCustomGridCell(ACell).Col < 0) or (TTyCustomGridCell(ACell).Row < 0)) then
-      PlaceInFreeSlot(ACell)
-    else
-      Relayout;
+    Relayout;
+    { #472: a cell given no slot takes the next free one -- but not now. Code that sets Parent
+      first and Col / Row right after would have had a slot chosen for it, and a full grid a row
+      added, that it never asked for. The cell waits for the grid's next layout (AdjustSize,
+      AlignControls), and a shown grid has one queued. A cell being read asks for itself once
+      it is loaded (CellLoaded). }
+    if TTyCustomGridCell(ACell).WaitsForASlot and HandleAllocated and not FPlaceQueued
+       and not (csLoading in TComponent(ACell).ComponentState) then
+    begin
+      FPlaceQueued := True;
+      Application.QueueAsyncCall(@AsyncPlaceWaitingCells, 0);
+    end;
   end;
+end;
+
+procedure TTyCustomGridPanel.PlaceWaitingCells;
+var
+  i: Integer;
+  any: Boolean;
+  c: TTyCustomGridCell;
+begin
+  if FInLoaded or FInLayout or ([csLoading, csDestroying] * ComponentState <> []) then Exit;
+  any := False;
+  i := 0;
+  while i <= High(FCells) do
+  begin
+    c := TTyCustomGridCell(FCells[i]);
+    if (c <> nil) and c.WaitsForASlot and not (csLoading in c.ComponentState) then
+    begin
+      PlaceInFreeSlot(c, False);
+      any := True;
+    end;
+    Inc(i);
+  end;
+  if any then EnsureCells;
+end;
+
+procedure TTyCustomGridPanel.AsyncPlaceWaitingCells(AData: PtrInt);
+begin
+  FPlaceQueued := False;
+  PlaceWaitingCells;
+end;
+
+procedure TTyCustomGridPanel.AlignControls(AControl: TControl; var RemainingClientRect: TRect);
+begin
+  inherited AlignControls(AControl, RemainingClientRect);
+  PlaceWaitingCells;
 end;
 
 function TTyCustomGridPanel.SpanCells: TTyGridSpanCells;
@@ -888,6 +944,8 @@ begin
   { Field writes: the setters would lay out a cell that is half placed. }
   cell.FCol := col;
   cell.FRow := row;
+  cell.FColSet := True;
+  cell.FRowSet := True;
   if AEnsure then
     EnsureCells;   // fills a row just added, and lays out
 end;
@@ -965,8 +1023,11 @@ begin
   while i <= High(FCells) do
   begin
     cell := TTyCustomGridCell(FCells[i]);
-    if (cell = nil) or (cell.Col >= FColumnCount) or (cell.Row >= FRowCount)
-       or (cell.Col < 0) or (cell.Row < 0) then
+    { The next layout will seat an unassigned cell. Rebuilding the grid before then
+      (for example, when its span changes) must keep that cell alive. }
+    if (cell = nil) or (not cell.WaitsForASlot and
+       ((cell.Col >= FColumnCount) or (cell.Row >= FRowCount)
+       or (cell.Col < 0) or (cell.Row < 0))) then
     begin
       if cell <> nil then
       begin
@@ -1051,20 +1112,28 @@ procedure TTyCustomGridPanel.Loaded;
 var
   i: Integer;
 begin
-  inherited Loaded;
-  { Cells self-registered via SetParent during streaming; FCells now holds the streamed
-    cells PLUS the provisional 2x2 the constructor seeded. If real cells streamed in,
-    drop the provisional ones (they were only a placeholder); then reconcile against
-    ColumnCount/RowCount (covers a hand-edited .lfm with no cells, where the provisional
-    defaults are kept and grown/shrunk to match). }
-  if FHadStreamedCells then
-    DiscardProvisionalCells;
-  { #472: a streamed cell with no slot (a hand-written form) takes the next free one, in the
-    order the cells were read -- before EnsureCells, which drops a cell outside the grid. }
-  for i := 0 to High(FCells) do
-    if (FCells[i] <> nil) and ((TTyCustomGridCell(FCells[i]).Col < 0)
-       or (TTyCustomGridCell(FCells[i]).Row < 0)) then
-      PlaceInFreeSlot(FCells[i], False);
+  { LCL may lay the grid out inside inherited Loaded (AdjustSize), when the provisional cells
+    still fill every slot: the streamed cells with no slot would each get a row of their own.
+    They are seated below, once the provisional ones are gone. }
+  FInLoaded := True;   // also while the provisional cells are freed (each frees a slot)
+  try
+    inherited Loaded;
+    { Cells self-registered via SetParent during streaming; FCells now holds the streamed
+      cells PLUS the provisional 2x2 the constructor seeded. If real cells streamed in,
+      drop the provisional ones (they were only a placeholder); then reconcile against
+      ColumnCount/RowCount (covers a hand-edited .lfm with no cells, where the provisional
+      defaults are kept and grown/shrunk to match). }
+    if FHadStreamedCells then
+      DiscardProvisionalCells;
+    { #472: a streamed cell with no slot (a hand-written form) takes the next free one, in the
+      order the cells were read -- before EnsureCells, which drops a cell outside the grid. }
+    for i := 0 to High(FCells) do
+      if (FCells[i] <> nil) and ((TTyCustomGridCell(FCells[i]).Col < 0)
+         or (TTyCustomGridCell(FCells[i]).Row < 0)) then
+        PlaceInFreeSlot(FCells[i], False);
+  finally
+    FInLoaded := False;
+  end;
   EnsureCells;
 end;
 
@@ -1186,7 +1255,7 @@ begin
     begin
       cell := TTyCustomGridCell(FCells[i]);
       if cell = nil then Continue;
-      cell.FCovered := place[i].Covered;
+      cell.SetCovered(place[i].Covered);
       if (cell.Col < 0) or (cell.Col >= Length(colW)) then Continue;
       if (cell.Row < 0) or (cell.Row >= Length(rowH)) then Continue;
       if place[i].Covered then
@@ -1213,6 +1282,9 @@ end;
 procedure TTyCustomGridPanel.AdjustSize;
 begin
   inherited AdjustSize;
+  { #472: the grid is being laid out again -- the cells waiting for a slot get one now. }
+  if (not FInLayout) and ([csLoading, csDestroying] * ComponentState = []) then
+    PlaceWaitingCells;
   { Only a grid with an auto track depends on what its cells hold; the rest are laid out by
     their own size alone, as before. FInLayout keeps the cells this sets from coming back. }
   if (not FInLayout) and ([csLoading, csDestroying] * ComponentState = []) and HasAutoTracks then
@@ -1306,6 +1378,7 @@ end;
   straight, and the cell stayed where it was until the panel was next resized. }
 procedure TTyCustomGridCell.SetCol(AValue: Integer);
 begin
+  FColSet := True;   // #472: given, even if it is the value it had
   if FCol = AValue then Exit;
   FCol := AValue;
   if (Parent is TTyCustomGridPanel) and not (csLoading in ComponentState) then
@@ -1314,6 +1387,7 @@ end;
 
 procedure TTyCustomGridCell.SetRow(AValue: Integer);
 begin
+  FRowSet := True;
   if FRow = AValue then Exit;
   FRow := AValue;
   if (Parent is TTyCustomGridPanel) and not (csLoading in ComponentState) then
@@ -1338,6 +1412,26 @@ begin
   FRowSpan := AValue;
   if (Parent is TTyCustomGridPanel) and not (csLoading in ComponentState) then
     TTyCustomGridPanel(Parent).EnsureCells;
+end;
+
+function TTyCustomGridCell.WaitsForASlot: Boolean;
+begin
+  Result := (not FColSet) and (not FRowSet) and (Parent is TTyCustomGridPanel);
+end;
+
+function TTyCustomGridCell.IsControlVisible: Boolean;
+begin
+  Result := inherited IsControlVisible
+    and not (FCovered and not (csDesigning in ComponentState));
+end;
+
+procedure TTyCustomGridCell.SetCovered(AValue: Boolean);
+begin
+  if FCovered = AValue then Exit;
+  FCovered := AValue;
+  { The window follows IsControlVisible; the published Visible stays what it was. }
+  if not (csDesigning in ComponentState) then
+    UpdateControlState;
 end;
 
 procedure TTyCustomGridCell.SetParent(AParent: TWinControl);

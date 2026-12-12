@@ -236,6 +236,10 @@ begin
   { The children ARE the content; an inherited caption would show between them. An .lfm
     that stores a Caption keeps it. }
   ControlStyle := ControlStyle - [csSetCaption];
+  { The layout places the children, LCL's autosizing must not: an AutoSize panel otherwise moved
+    its children to the top-left, the layout moved them back, and LCL raised "ChangeBounds loop
+    detected" (a right-to-left flow, a stack placing children on the right or in the middle). }
+  ControlStyle := ControlStyle + [csAutoSizeKeepChildLeft, csAutoSizeKeepChildTop];
   FItems := ItemsClass.Create(Self, ItemClass);
 end;
 
@@ -501,9 +505,13 @@ end;
 
 procedure TTyCustomLayoutPanel.ControlAdded(AItem: TTyLayoutPanelItem);
 begin
-  { LCL's TFlowPanel does the same: the panel places the child, so its own Align would only
-    fight the layout. In the designer and at run time, never while a form is read. }
-  if (AItem.Control <> nil) and (AItem.Control.Align <> alNone) then
+  { LCL's TFlowPanel does the same (customflowpanel.inc, CMControlChange): the panel places the
+    child, so its own Align would only fight the layout, and so would its anchors -- with the
+    default [akLeft, akTop] LCL's autosizing moves it. In the designer and at run time, never
+    while a form is read. }
+  if AItem.Control = nil then Exit;
+  AItem.Control.Anchors := [];
+  if AItem.Control.Align <> alNone then
     AItem.Control.Align := alNone;
 end;
 
