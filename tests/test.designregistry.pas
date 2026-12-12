@@ -35,7 +35,8 @@ function ExampleProjectDirs: TStringList;
 { Every unit of the run-time library, as FindAllFiles hands them back (the caller frees the
   list): source/*.pas, the tycontrols package, and source/db/*.pas, the tycontrols_db package.
   The guards that hold library code to a rule read their population from here, so a unit in
-  the second package is not one they pass in silence for never having opened it. Not
+  the second package is not one they pass in silence for never having opened it -- nor one in
+  the third, source/print/*.pas, the tycontrols_print package. Not
   recursive: an IDE backup/ folder under source/ is not library code.
   The include files come with them (*.inc): a unit split into include files [S1] keeps its
   code in them, and a guard that opened only the .pas would pass that code unread. }
@@ -162,13 +163,16 @@ end;
 
 function LibrarySourceFiles: TStringList;
 var
-  db: TStringList;
+  db, print: TStringList;
 begin
   Result := FindAllFiles(RepoRoot + 'source', '*.pas;*.inc', False);
   db := FindAllFiles(RepoRoot + 'source' + PathDelim + 'db', '*.pas;*.inc', False);
+  print := FindAllFiles(RepoRoot + 'source' + PathDelim + 'print', '*.pas;*.inc', False);
   try
     Result.AddStrings(db);
+    Result.AddStrings(print);
   finally
+    print.Free;
     db.Free;
   end;
 end;

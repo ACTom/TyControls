@@ -549,7 +549,7 @@ begin
         if found then Break;
       end;
       if not found then
-        bad := bad + LineEnding + '  ' + cname + ': declaration `' + header + '` not found in source/ or source/db/';
+        bad := bad + LineEnding + '  ' + cname + ': declaration `' + header + '` not found in source/, source/db/ or source/print/';
     end;
     AssertEquals('final classes must hold only `property X;` lines:' + bad, '', bad);
   finally
@@ -1249,7 +1249,9 @@ initialization
     'TTyDBLookupListBox', 'TTyDBImage', 'TTyDBDateTimePicker', 'TTyDBCalendar',
     'TTyDBNavigator', 'TTyDBGrid',
     // multi-thumb track bars (#36)
-    'TTyRangeTrackBar', 'TTyMultiTrackBar', 'TTyGradientTrackBar']);
+    'TTyRangeTrackBar', 'TTyMultiTrackBar', 'TTyGradientTrackBar',
+    // the print dialogs (tycontrols_print, #444): LCL splits them too (TCustomPrintDialog)
+    'TTyPrintDialog', 'TTyPrinterSetupDialog', 'TTyPageSetupDialog']);
 
   { CDemoted: base and intermediate classes that publish nothing beyond their LCL root. }
   AddAll(GDemoted, ['TTyCustomControl', 'TTyGraphicControl', 'TTyComponent', 'TTyGlyphButtonBase', 'TTyCustomTabStrip', 'TTyCustomGrid',

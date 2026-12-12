@@ -36,6 +36,9 @@
       <Item>
         <PackageName Value="SynEdit"/>
       </Item>
+      <Item>
+        <PackageName Value="Printer4Lazarus"/>
+      </Item>
     </RequiredPackages>
     <Units>
       <Unit>
@@ -50,7 +53,7 @@
       <Filename Value="tytests"/>
     </Target>
     <SearchPaths>
-      <OtherUnitFiles Value="../source;../source/db;.;../examples/classic/terminal;../designtime;../tools/themebuilder;../tools/themebuilder/ai"/>
+      <OtherUnitFiles Value="../source;../source/db;../source/print;.;../examples/classic/terminal;../designtime;../tools/themebuilder;../tools/themebuilder/ai"/>
       <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
   </CompilerOptions>

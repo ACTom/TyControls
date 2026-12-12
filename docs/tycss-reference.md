@@ -198,8 +198,8 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--input-border` | `var(--border)` | 同一批输入类控件的边框色;与 `--border` 分开,皮肤改输入框边框时不会连带分隔线、网格线和面板边框 |
 | `--grid-bg` | `var(--surface)` | 数据表格正文的底色 |
 | `--richedit-colors` | `document` | 富文本的外观:`document`(白纸,不随主题)或 `theme`(底和字随主题);由 `TTyRichEdit` 读,控件自己 StyleOverride 里的写法是 `ColorMode`;写了这两个词以外的词会被忽略,由上一层决定 |
-| `--paper` | `#FFFFFF` | 富文本文档外观的纸色;随主题外观只认控件自己 StyleOverride 里的这个(= `PaperColor`) |
-| `--paper-ink` | `#000000` | 文档外观里"自动"颜色的字,以及表格自动框线;控件自己的字体颜色(`Font.Color`)设了就用它;墨色和纸对比太弱时画成它的反色(深色的纸上字仍清楚);光标和拖列宽的竖线取"自动"字落在纸上的颜色 |
+| `--paper` | `#FFFFFF` | 富文本文档外观的纸色;随主题外观只认控件自己 StyleOverride 里的这个(= `PaperColor`)。页面设置对话框(`tycontrols_print`)预览里的纸也是这个颜色 |
+| `--paper-ink` | `#000000` | 文档外观里"自动"颜色的字,以及表格自动框线;控件自己的字体颜色(`Font.Color`)设了就用它;墨色和纸对比太弱时画成它的反色(深色的纸上字仍清楚);光标和拖列宽的竖线取"自动"字落在纸上的颜色。页面设置对话框的预览用它淡化后画示意的文字行和纸的阴影(纸的边框用 `--border`,页边距的框用 `--accent`) |
 | `--paper-selection` | `alpha(var(--accent), 0.30)` | 文档外观的选区底色 |
 | `--paper-link` | `#0563C1` | 文档外观里"自动"颜色的链接;深色的纸要同时改它 |
 

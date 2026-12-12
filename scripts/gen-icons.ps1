@@ -23,6 +23,8 @@ $classes = @(
   'TTyMessage','TTyInputDialog','TTyPasswordDialog','TTyTextDialog',
   'TTySelectValueDialog','TTySelectPathDialog','TTyColorDialog','TTyFontDialog',
   'TTyFindDialog','TTyReplaceDialog','TTyProgressDialog','TTyAboutDialog','TTyIconBrowserDialog',
+  # Print dialogs (tycontrols_print, same 'TyControls Dialogs' palette group)
+  'TTyPrintDialog','TTyPrinterSetupDialog','TTyPageSetupDialog',
   # Phase 5 containers & layout
   'TTyBevel','TTyDivider','TTyPaintPanel','TTySizeBox',
   'TTyRadioGroup','TTyCheckGroup','TTyToolGroupPanel',

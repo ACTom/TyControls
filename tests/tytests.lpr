@@ -218,6 +218,7 @@ uses
   test.filtercombobox,
   test.shellcombobox,
   test.dialogs.filedialog,
+  test.print.fakeprinter, test.print.dialogs,
   test.previewbox,
   test.imageview,
   test.chart,

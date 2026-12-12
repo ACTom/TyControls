@@ -48,7 +48,8 @@ The layers are strictly decoupled: controls know nothing about colors, the engin
 
 > `tycontrols.lpk` depends on `BGRABitmapPack` and `LCL`.
 > `tycontrols_db.lpk` (the data-aware controls) depends on `tycontrols`, `FCL` and `LCL`.
-> `tycontrols_dt.lpk` depends on `tycontrols`, `tycontrols_db` and `IDEIntf`.
+> `tycontrols_print.lpk` (the print dialogs) depends on `tycontrols`, `Printer4Lazarus` (part of Lazarus), `FCL` and `LCL`.
+> `tycontrols_dt.lpk` depends on `tycontrols`, `tycontrols_db`, `tycontrols_print` and `IDEIntf`.
 
 ### Option B — source-only (no package install)
 

@@ -23,6 +23,7 @@ uses
   tyControls.Dialogs.IconBrowser,
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.Image,
   tyControls.DB.DateTime, tyControls.DB.Navigator, tyControls.DB.Grid,
+  tyControls.Print.Dialogs,
   tyControls.Divider, tyControls.DropButtons, tyControls.Edit, tyControls.Empty,
   tyControls.ExPanel, tyControls.Accordion, tyControls.FilterComboBox, tyControls.FloatSpinEdit,
   tyControls.FontComboBox,
@@ -415,6 +416,8 @@ begin
     core, PackageVersion('tycontrols_dt.lpk'));
   AssertEquals('tycontrols_db.lpk version must match TyVersion''s release number',
     core, PackageVersion('tycontrols_db.lpk'));
+  AssertEquals('tycontrols_print.lpk version must match TyVersion''s release number',
+    core, PackageVersion('tycontrols_print.lpk'));
 end;
 
 { The design-time-reachability check in the sweep answers "does ACls descend from a class the
@@ -520,6 +523,8 @@ initialization
     TTyDBRadioGroup, TTyDBSegmented, TTyDBRating, TTyDBComboBox, TTyDBLookupComboBox,
     TTyDBListBox, TTyDBLookupListBox, TTyDBImage, TTyDBDateTimePicker, TTyDBCalendar,
     TTyDBGrid]);
+  { The print dialogs (tycontrols_print). }
+  Reg([TTyPrintDialog, TTyPrinterSetupDialog, TTyPageSetupDialog]);
   { The BASE classes the Version property editor is registered on. They are never dropped on
     a form, so nothing else registers them — but InheritsFromAnEditorBase resolves them by
     name, and an unresolvable base would make that check quietly answer False for everything

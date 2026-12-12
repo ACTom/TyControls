@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CONFIG>
+  <Package Version="5">
+    <Name Value="tycontrols_print"/>
+    <Author Value="ACTom"/>
+    <CompilerOptions>
+      <Version Value="11"/>
+      <SearchPaths>
+        <OtherUnitFiles Value="source/print"/>
+        <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)/print"/>
+      </SearchPaths>
+    </CompilerOptions>
+    <Description Value="TyControls Printing Dialogs. The print, printer setup and page setup dialogs, drawn and themed like the rest of TyControls, working on the Printer of Lazarus's Printer4Lazarus package. Requires the TyControls Run-Time Package.
+"/>
+    <License Value="Modified LGPL (see COPYING.modifiedLGPL.txt) — same as the Lazarus LCL"/>
+    <Version Major="3" Minor="99" Release="0"/>
+    <Files>
+      <Item>
+        <Filename Value="source/print/tyControls.Print.Dialogs.pas"/>
+        <UnitName Value="tyControls.Print.Dialogs"/>
+      </Item>
+      <Item>
+        <Filename Value="source/print/tyControls.Print.StrConsts.pas"/>
+        <UnitName Value="tyControls.Print.StrConsts"/>
+      </Item>
+    </Files>
+    <i18n>
+      <EnableI18N Value="True"/>
+      <OutDir Value="languages"/>
+    </i18n>
+    <RequiredPkgs>
+      <Item>
+        <PackageName Value="tycontrols"/>
+        <MinVersion Major="3" Minor="99" Valid="True"/>
+      </Item>
+      <Item>
+        <PackageName Value="Printer4Lazarus"/>
+      </Item>
+      <Item>
+        <PackageName Value="FCL"/>
+        <MinVersion Major="1" Valid="True"/>
+      </Item>
+      <Item>
+        <PackageName Value="LCL"/>
+        <MinVersion Major="3" Valid="True"/>
+      </Item>
+    </RequiredPkgs>
+    <UsageOptions>
+      <UnitPath Value="$(PkgOutDir)"/>
+    </UsageOptions>
+    <PublishOptions>
+      <Version Value="2"/>
+    </PublishOptions>
+  </Package>
+</CONFIG>

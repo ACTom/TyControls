@@ -261,6 +261,9 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 |------|------|
 | [对话框](dialogs.md) | 全部 11 个自绘对话框组件 + 全局函数（消息 / 输入 / 密码 / 文本 / 选值 / 选路径 / 颜色 / 字体 / 查找 / 替换 / 进度） |
 | [文件对话框](filedialog.md) | TTyOpen/Save + 图片版 + 通用预览版（右侧图片/文本预览 + OnPreview 自定义）：树+列表+查找范围+过滤+文件名,三层 API 对齐 LCL |
+| [TTyPrintDialog](printdialog.md) | 打印对话框（`tycontrols_print` 包）：打印机、份数、逐份、页面范围、打印到文件，读写 `Printer` |
+| [TTyPrinterSetupDialog](printersetupdialog.md) | 打印机设置对话框（`tycontrols_print` 包）：打印机、纸张大小和来源、方向 |
+| [TTyPageSetupDialog](pagesetupdialog.md) | 页面设置对话框（`tycontrols_print` 包）：纸张、方向、毫米或英寸的页边距、页面预览 |
 
 ## 主题与集成
 
