@@ -443,14 +443,18 @@
   --steps-gap: 8px;
   --steps-marker-size: 24px;
   --tab-arrow-band: 16px;
+  --tab-button-size: 22px;
+  --tab-button-width: 28px;
   --tab-close-show: always;
   --tab-close-size: 14px;
   --tab-gap: 6px;
   --tab-margin: 6px;
+  --tab-max-width: 0px;
   --tab-min-width: 48px;
   --tab-modified-dot-size: 8px;
   --tab-padding: 12px;
   --tab-preview-font-style: italic;
+  --tab-width: 0px;
   --tag-close-size: 14px;
   --tag-gap: 4px;
   --terminal-cursor-width: 1px;
@@ -1034,6 +1038,13 @@ TyRulerMarker:hover       { border-color: var(--accent); }
 TyRulerMarker:active      { background: var(--accent); border-color: var(--accent); }
 TyRulerMarker:disabled    { border-color: var(--border); }
 TyTabClose      { background: var(--overlay-hover); border-radius: var(--radius); }
+/* A tab strip's new-tab and all-tabs buttons (ShowAddTabButton, ShowTabsMenuButton): at rest
+   only the mark shows, the chip under the pointer and while pressed. */
+TyTabButton        { background: transparent; color: var(--on-surface); border-radius: var(--radius); }
+TyTabButton:hover  { background: var(--overlay-hover); }
+TyTabButton:active { background: alpha(var(--on-surface), 0.20); }
+/* Laid over a tab that a tab set's MultiSelect selection holds besides its current tab. */
+TyTabSelection     { background: var(--selection); }
 
 TyScrollThumb { background: var(--scroll-handle); border-radius: var(--radius-scroll); }
 TyScrollThumb:hover  { background: var(--scroll-handle-hover); }

@@ -2426,3 +2426,11 @@ msgstr "开"
 #: tycontrols.strconsts.rstytoggleswitchoff
 msgid "Off"
 msgstr "关"
+
+#: tycontrols.strconsts.rstytaballtabshint
+msgid "All tabs"
+msgstr "全部页签"
+
+#: tycontrols.strconsts.rstytabnewtabhint
+msgid "New tab"
+msgstr "新建页签"

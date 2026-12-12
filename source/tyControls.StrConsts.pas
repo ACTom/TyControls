@@ -864,6 +864,11 @@ resourcestring
     %d = the line (from 1), %d = its tabs, %d = the most it could have had. }
   rsTyTreeLoadBadLevel = 'Line %d of the tree file is indented by %d tabs, but at most %d are allowed there.';
 
+  { The tooltips of a tab strip's new-tab and all-tabs buttons (ShowAddTabButton,
+    ShowTabsMenuButton). }
+  rsTyTabNewTabHint = 'New tab';
+  rsTyTabAllTabsHint = 'All tabs';
+
 { ==================== which language the names come from ==================== }
 
 { MOVED HERE FROM tyControls.Calendar, and the move is the point: a time AXIS

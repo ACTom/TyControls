@@ -21,7 +21,9 @@ type
     FImageName: string;           // the durable icon key, resolved against the pager's Images
     FImageIndexPending: Boolean;  // an ImageIndex write not yet turned into a name (no pager list)
     FTabVisible: Boolean;         // whether the pager shows this page's TAB (the page stays)
+    FTabWidth: Integer;           // #430: this page's tab width, logical px; 0 = the pager's rule
     procedure SetTabVisible(AValue: Boolean);
+    procedure SetTabWidth(AValue: Integer);
     function  GetPageControl: TTyCustomTabStrip;
     procedure SetPageControl(AValue: TTyCustomTabStrip);
     function  GetPageIndex: Integer;
@@ -96,6 +98,12 @@ type
       ActivePage(Index) to a hidden page stays legal (the wizard pattern: every tab
       hidden, the program turns the pages); at design time every tab still shows. }
     property TabVisible: Boolean read FTabVisible write SetTabVisible default True;
+    { #430. This page's tab width in logical px, slot and icon included; 0 (the default) leaves
+      it to the pager -- its TabWidth, else the caption's own width between TabMinWidth and
+      TabMaxWidth. A width of its own is the width: neither floored nor capped, and it beats
+      the pager's TabWidth. TTabView's per-tab Width; the pager's OnGetTabState still has the
+      last word (TTyTabState.Width). A page's DATA, like its caption, so it streams. }
+    property TabWidth: Integer read FTabWidth write SetTabWidth default 0;
     { Fired when this page becomes / stops being the shown page. Per-page enter/leave logic
       (lazy content loading, validate-on-leave) previously had to be centralised in the
       pager's OnChange and dispatched with an if/case chain on the index, so a page could
@@ -185,6 +193,7 @@ type
     property ImageName;
     property ImageIndex;
     property TabVisible;
+    property TabWidth;
     property OnShow;
     property OnHide;
   end;
@@ -226,6 +235,14 @@ begin
     tab). Not during loading: the pager reconciles once streaming is done. }
   if (GetPageControl <> nil) and not (csLoading in ComponentState) then
     GetPageControl.TabVisibilityChanged(GetPageIndex);
+end;
+
+procedure TTyCustomTabSheet.SetTabWidth(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;   // one "the pager's rule" value, not a range of them
+  if FTabWidth = AValue then Exit;
+  FTabWidth := AValue;
+  TabLabelChanged(Parent);          // the strip measures again
 end;
 
 { The icon is measured INTO the tab header's width, so changing it re-lays the strip --

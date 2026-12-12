@@ -7909,6 +7909,15 @@ type
     property TabPosition;
     property MultiLine;
     property RaggedRight;
+    property TabWidth;
+    property TabMinWidth;
+    property TabMaxWidth;
+    property TabWordWrap;
+    property OnDrawTab;
+    property OnDrawTabContent;
+    property ShowAddTabButton;
+    property ShowTabsMenuButton;
+    property OnInitTab;
     property DockSite;
     property UseDockManager;
     property OnDockDrop;
@@ -10881,11 +10890,24 @@ type
     property OnReorder;
     property Align;
     property Anchors;
+    property TabItems;
     property Tabs;
     property TabIndex;
     property TabPosition;
     property MultiLine;
     property RaggedRight;
+    property TabWidth;
+    property TabMinWidth;
+    property TabMaxWidth;
+    property TabWordWrap;
+    property OnDrawTab;
+    property OnDrawTabContent;
+    property ShowAddTabButton;
+    property ShowTabsMenuButton;
+    property OnInitTab;
+    property MultiSelect;
+    property OnSelectionChange;
+    property BackgroundHitTestTransparent;
   end;
 
   TGenTabSheet = class(TTyCustomTabSheet)
@@ -10945,6 +10967,7 @@ type
     property ImageName;
     property ImageIndex;
     property TabVisible;
+    property TabWidth;
     property OnShow;
     property OnHide;
   end;

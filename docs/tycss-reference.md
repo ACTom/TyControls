@@ -671,6 +671,36 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 
 4.0 新增。
 
+### 3.14 页签的宽度和末端按钮
+
+`TTyTabSet`、`TTyPageControl`(和 `TTyRibbon` 的页签)多宽、末端两个按钮多大,由下面的令牌决定。可以写在主题里,
+也可以写进某一个控件的 `StyleOverride`;控件上的 `TabWidth`、`TabMinWidth`、`TabMaxWidth` 属性读写的就是它自己
+`StyleOverride` 里的前三个。长度都是逻辑像素,随 DPI 缩放。
+
+| 令牌 | 默认 | 含义 |
+|---|---|---|
+| `--tab-width` | `0px` | 每个页签都这么宽,关闭槽位和图标算在里面。`0`:和标题一样宽。 |
+| `--tab-min-width` | `48px` | 按标题算宽度时最窄多宽(有关闭槽位的页签再加上槽位)。`0`:不设下限。 |
+| `--tab-max-width` | `0px` | 按标题算宽度时最宽多宽,长标题以省略号结尾。`0`:不设上限。下限比上限大时下限说了算。 |
+| `--tab-button-width` | `28px` | 「新建页签」「全部页签」按钮各占页签条多长。 |
+| `--tab-button-size` | `22px` | 按钮底片的边长。 |
+| `--glyph-tab-add` | 内置的 + | 「新建页签」按钮的符号,写法见 §9 第 16 条。 |
+| `--glyph-tab-menu` | 下拉框的 V(`--glyph-dropdown`) | 「全部页签」按钮的符号。 |
+
+两个按钮的颜色和底片是 `TyTabButton` 规则:平时只有符号(`color`),`:hover` 是指针移上去时的底片,`:active` 是
+按下时。多选的 `TTyTabSet` 里,当前页签以外被选中的页签上叠一层 `TyTabSelection`(默认 `background: var(--selection)`)。
+两个都是独立的 typeKey,写在内置主题里,所有皮肤都有;皮肤要改就写自己的规则。
+
+```css
+/* 整个应用:页签最宽 200px */
+:root { --tab-max-width: 200px; }
+/* 按钮平时也有底片 */
+TyTabButton       { background: var(--surface-tab-rest); color: var(--on-surface); border-radius: 999px; }
+TyTabButton:hover { background: var(--surface-tab-hover); }
+```
+
+4.0 新增。
+
 ---
 
 ## 4. 选择器与样式解析
