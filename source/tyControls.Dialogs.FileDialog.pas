@@ -38,7 +38,7 @@ uses
   tyControls.Edit, tyControls.Button, tyControls.GlyphButtons, tyControls.Painter,
   tyControls.TyLabel, tyControls.PreviewBox, tyControls.ComboBox,
   tyControls.Panel, tyControls.Splitter,
-  tyControls.ListView, tyControls.ListView.Layout, tyControls.FileSystem,
+  tyControls.ListView, tyControls.ListView.Layout, tyControls.FileSystem, tyControls.ShellChangeNotifier,
   tyControls.ShellPlaces, tyControls.ShellPlacesView,
   tyControls.Component, tyControls.StrConsts;
 
@@ -118,8 +118,15 @@ type
   TTyFileDialogForm = class(TTyDialog)
   private
     FResultTarget: TTyCustomFileDialog;   { see ResultTarget }
+    FComponentOnShow: TNotifyEvent;
+    FComponentOnClose: TCloseEvent;
+    FComponentOnCanClose: TCloseQueryEvent;
     FSaveMode:    Boolean;
     FPreviewMode: Boolean;
+    FAutoRefresh: Boolean;
+    FDialogShowing: Boolean;
+    FRefreshingFromDisk: Boolean;
+    FRefreshPending: Boolean;
     { Composed children (all owned by the form -> auto-freed). The mode-conditional
       one (FPreview) is created lazily by its flag setter; FBtnNewFolder is a bottom-bar
       action button built for EVERY mode in TyBuildFileDialog. }
@@ -186,6 +193,14 @@ type
     procedure ApplyLeftPane;
     procedure PlacesSelectPath(Sender: TObject);
     { Flag setters -- create/toggle the conditional children. }
+    procedure SetResultTarget(AValue: TTyCustomFileDialog);
+    procedure ComponentShow(Sender: TObject);
+    procedure ComponentClose(Sender: TObject; var CloseAction: TCloseAction);
+    procedure ComponentCanClose(Sender: TObject; var CanClose: Boolean);
+    procedure ComponentHelpClick(Sender: TObject);
+    procedure SetAutoRefresh(AValue: Boolean);
+    procedure UpdateWatcher;
+    procedure RefreshFromDisk(const AChanges: TTyShellChanges);
     procedure SetSaveMode(AValue: Boolean);
     procedure SetPreviewMode(AValue: Boolean);
     { Public in/out property plumbing. }
@@ -235,6 +250,8 @@ type
       what it last reported. }
     procedure SelectionChanged;
   protected
+    procedure DoShow; override;
+    procedure DoHide; override;
     procedure LayoutContent; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     { #442: the row below the file name, for what the program adds to the dialog. Its height
@@ -295,12 +312,14 @@ type
       caption/validation + New-Folder visibility; PreviewMode adds the preview pane. }
     property SaveMode: Boolean read FSaveMode write SetSaveMode;
     property PreviewMode: Boolean read FPreviewMode write SetPreviewMode;
+    { Watch the current directory only while the dialog is shown. Default False. }
+    property AutoRefresh: Boolean read FAutoRefresh write SetAutoRefresh;
     { The public in/out contract (seed before ShowModal; read on mrOK). }
     property InitialDir: string write SetInitialDir;               { write = navigate start }
     property FileName: string read FResultName write SetSeedFileName; { write = prefill; read = result }
     { #179: the component an accepted OK writes its choice into -- FileName, Files, FilterIndex --
       before OnCanClose is asked, as LCL's dialog already holds it then. Execute sets it. }
-    property ResultTarget: TTyCustomFileDialog read FResultTarget write FResultTarget;
+    property ResultTarget: TTyCustomFileDialog read FResultTarget write SetResultTarget;
     property Files: TStrings read FFiles;                          { read-only; Open multi-select }
     property Filter: string read GetFilter write SetFilter;
     property FilterIndex: Integer read GetFilterIndex write SetFilterIndex;
@@ -371,6 +390,7 @@ type
     FLeftPane: TTyFileDialogLeftPane;
     FPinnedFolders: TStrings;
     FShowRecentFolders: Boolean;
+    FAutoRefresh: Boolean;
     FOnPlaces: TTyFilePlacesEvent;
     FOnFolderChange: TNotifyEvent;
     { #442. }
@@ -387,7 +407,6 @@ type
     FSavedFileName: string;
     FSavedFiles: TStringList;
     FSavedFilterIndex: Integer;
-    procedure FormHelpClick(Sender: TObject);
     procedure FormFolderChange(Sender: TObject);
     procedure SetPinnedFolders(AValue: TStrings);
     procedure SetExtraControl(AValue: TControl);
@@ -485,6 +504,8 @@ type
       back afterwards, where and as it was. Its controls keep their events, so they can read
       FileName and Files while the dialog is open. }
     property ExtraControl: TControl read FExtraControl write SetExtraControl;
+    { Opt in to refreshing the open dialog when its current directory changes. }
+    property AutoRefresh: Boolean read FAutoRefresh write FAutoRefresh default False;
   end;
 
   { Open a single/multiple existing file(s). }
@@ -542,6 +563,15 @@ const
   Gap = 8;   { inter-control gap inside the content area }
 
 type
+  { The shell list already owns and retargets the directory watcher. The dialog
+    needs to settle its other views and its live selection once per refresh. }
+  TTyFileDialogShellList = class(TTyShellListView)
+  protected
+    procedure FolderChanged(const AChanges: TTyShellChanges); override;
+  end;
+
+  TTyFileDialogShellTreeAccess = class(TTyShellTreeView);
+
   { Back, Forward, Up (#264). A speed button whose mark is the navigation arrow
     (TyDrawNavArrow): one size whatever the button, in the ink of the dialog's other marks.
     A plain speed button with GlyphKind draws an arrow that fills its box -- 17 px in the
@@ -721,7 +751,7 @@ begin
   FSplitTree.Width := Px(6);
   FSplitTree.MinSize := 120;      { min width of the left pane }
 
-  FList := TTyShellListView.Create(Self);
+  FList := TTyFileDialogShellList.Create(Self);
   FList.Parent := FMidPanel;
   FList.Align := alClient;        { fills between the tree splitter and the preview splitter }
   FList.OnDirectoryChange := @ListDirectoryChange;
@@ -804,6 +834,8 @@ end;
 
 destructor TTyFileDialogForm.Destroy;
 begin
+  FDialogShowing := False;
+  if FList <> nil then FList.AutoRefresh := False;
   { #442: the program's control goes home before the form frees its children -- it is one of
     them while it is here. }
   DetachExtraControl;
@@ -813,6 +845,123 @@ begin
   FPinned.Free;
   FPlaces.Free;
   inherited Destroy;
+end;
+
+procedure TTyFileDialogForm.DoShow;
+begin
+  FDialogShowing := True;
+  UpdateWatcher;
+  inherited DoShow;
+end;
+
+procedure TTyFileDialogForm.DoHide;
+begin
+  if FDialogShowing then
+  begin
+    FDialogShowing := False;
+    UpdateWatcher;
+  end;
+  inherited DoHide;
+end;
+
+function FileDialogDirectoryChange(const APath: string): TTyShellChanges;
+begin
+  Result := nil;
+  SetLength(Result, 1);
+  Result[0].Kind := sckChanged;
+  Result[0].Path := APath;
+end;
+
+procedure TTyFileDialogForm.SetAutoRefresh(AValue: Boolean);
+begin
+  if FAutoRefresh = AValue then Exit;
+  FAutoRefresh := AValue;
+  if AValue then
+    UpdateWatcher
+  else if FList <> nil then
+    FList.AutoRefresh := False;
+end;
+
+procedure TTyFileDialogForm.UpdateWatcher;
+var
+  watch: Boolean;
+begin
+  if (FList = nil) or not FAutoRefresh then Exit;
+  watch := FDialogShowing and
+    (ComponentState * [csLoading, csDesigning, csDestroying] = []);
+  if FList.AutoRefresh = watch then Exit;
+  FList.AutoRefresh := watch;
+  if watch and (FList.Directory <> '') then
+    { Catch changes before the watch started, including while the form was hidden. }
+    RefreshFromDisk(FileDialogDirectoryChange(FList.Directory));
+end;
+
+procedure TTyFileDialogShellList.FolderChanged(const AChanges: TTyShellChanges);
+begin
+  if TTyFileDialogForm(Owner).AutoRefresh then
+    TTyFileDialogForm(Owner).RefreshFromDisk(AChanges)
+  else
+    { ShellList also exposes its original standalone refresh option. }
+    inherited FolderChanged(AChanges);
+end;
+
+procedure TTyFileDialogForm.RefreshFromDisk(const AChanges: TTyShellChanges);
+var
+  changes: TTyShellChanges;
+  change: TTyShellChange;
+  previousPreview: string;
+  updatePreview, updateTree: Boolean;
+begin
+  if not FDialogShowing or not FAutoRefresh or (FList.Directory = '') then Exit;
+  if FRefreshingFromDisk then
+  begin
+    { An OnIncludeItem handler can pump messages while the list is filling. }
+    FRefreshPending := True;
+    Exit;
+  end;
+
+  previousPreview := FList.SelectedFile;
+  updatePreview := False;
+  changes := AChanges;
+  FRefreshingFromDisk := True;
+  try
+    repeat
+      FRefreshPending := False;
+      FList.UpdateView;
+      updateTree := False;
+      for change in changes do
+      begin
+        if (change.Kind <> sckModified) or DirectoryExistsUTF8(change.Path) then
+          updateTree := True;
+        if (change.Kind = sckChanged) or
+          ((previousPreview <> '') and (SameFileName(previousPreview, change.Path)
+          or SameFileName(previousPreview, change.OldPath))) then
+          updatePreview := True;
+      end;
+      if updateTree and FDialogShowing and (FTree <> nil) and
+        (FLeftPane = fdpFolderTree) and not FSyncing then
+      begin
+        FSyncing := True;
+        try
+          TTyFileDialogShellTreeAccess(FTree).FoldersChanged(changes);
+        finally
+          FSyncing := False;
+        end;
+      end;
+      if FRefreshPending then changes := FileDialogDirectoryChange(FList.Directory);
+    until not FRefreshPending or not FDialogShowing or not FAutoRefresh;
+  finally
+    FRefreshingFromDisk := False;
+    FRefreshPending := False;
+  end;
+
+  { The intermediate deselection and reselection are internal to UpdateView. }
+  if not FDialogShowing then Exit;
+  SelectionChanged;
+  if FDialogShowing and
+     (not SameFileName(previousPreview, FList.SelectedFile) or
+      (updatePreview and (previousPreview <> ''))) then
+    RefreshPreview;
 end;
 
 { ---------------------------------------------------------------------------
@@ -1208,6 +1357,7 @@ end;
 procedure TTyFileDialogForm.ListSelectItem(Sender: TObject; AIndex: Integer;
   ASelected: Boolean);
 begin
+  if FRefreshingFromDisk then Exit;
   { #442: a row left is a change of the selection too -- unless the list is moving to
     another folder (it has the new one already, and ListDirectoryChange has not run yet):
     that is reported after the folder change, the order the Windows dialog keeps. }
@@ -1513,9 +1663,48 @@ begin
   LayoutContent;   { the label is as wide as its caption, and the name box starts after it }
 end;
 
+procedure TTyFileDialogForm.SetResultTarget(AValue: TTyCustomFileDialog);
+begin
+  if FResultTarget = AValue then Exit;
+  if FResultTarget <> nil then FResultTarget.RemoveFreeNotification(Self);
+  FResultTarget := AValue;
+  if FResultTarget <> nil then FResultTarget.FreeNotification(Self);
+end;
+
+procedure TTyFileDialogForm.ComponentShow(Sender: TObject);
+begin
+  if FResultTarget <> nil then FComponentOnShow(FResultTarget);
+end;
+
+procedure TTyFileDialogForm.ComponentClose(Sender: TObject; var CloseAction: TCloseAction);
+begin
+  if FResultTarget <> nil then FComponentOnClose(FResultTarget, CloseAction);
+end;
+
+procedure TTyFileDialogForm.ComponentCanClose(Sender: TObject; var CanClose: Boolean);
+begin
+  if FResultTarget <> nil then FComponentOnCanClose(FResultTarget, CanClose);
+end;
+
+procedure TTyFileDialogForm.ComponentHelpClick(Sender: TObject);
+begin
+  if (FResultTarget <> nil) and Assigned(FResultTarget.FOnHelpClicked) then
+    FResultTarget.FOnHelpClicked(FResultTarget);
+end;
+
 procedure TTyFileDialogForm.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FResultTarget) then
+  begin
+    FResultTarget := nil;
+    if TMethod(FOnFolderChange).Data = Pointer(AComponent) then FOnFolderChange := nil;
+    if TMethod(FOnSelectionChange).Data = Pointer(AComponent) then FOnSelectionChange := nil;
+    if TMethod(FOnTypeChange).Data = Pointer(AComponent) then FOnTypeChange := nil;
+    if TMethod(FOnPlaces).Data = Pointer(AComponent) then FOnPlaces := nil;
+    if TMethod(FOnIncludeItem).Data = Pointer(AComponent) then SetOnIncludeItem(nil);
+    if TMethod(FOnPreview).Data = Pointer(AComponent) then FOnPreview := nil;
+  end;
   if (Operation = opRemove) and (AComponent = FExtraControl) then
   begin
     { Freed while it was here: nothing left to give back. }
@@ -1954,13 +2143,21 @@ begin
   if ofShowHelp in FOptions then
   begin
     btn := Result.AddButton(rsMsgBtnHelp, mrNone);   { mrNone: the dialog stays open }
-    btn.OnClick := @FormHelpClick;
+    btn.OnClick := @Result.ComponentHelpClick;
   end;
   Result.ResultTarget := Self;   { #179: the form hands the choice over before OnCanClose }
+  Result.AutoRefresh := FAutoRefresh;
   { #442: lent to the form, which gives it back when it is freed. }
   if FExtraControl <> nil then Result.ExtraControl := FExtraControl;
   FormBuilt(Result);
-  TyForwardDialogEvents(Self, Result, FOnShow, FOnClose, FOnCanClose);
+  { These relays belong to the built form, which may outlive its component. }
+  Result.FComponentOnShow := FOnShow;
+  Result.FComponentOnClose := FOnClose;
+  Result.FComponentOnCanClose := FOnCanClose;
+  if Assigned(FOnShow) then Result.OnShow := @Result.ComponentShow else Result.OnShow := nil;
+  if Assigned(FOnClose) then Result.OnClose := @Result.ComponentClose else Result.OnClose := nil;
+  if Assigned(FOnCanClose) then Result.OnCloseQuery := @Result.ComponentCanClose
+  else Result.OnCloseQuery := nil;
 end;
 
 function TTyCustomFileDialog.FormClass: TTyFileDialogFormClass;
@@ -1971,11 +2168,6 @@ end;
 procedure TTyCustomFileDialog.FormBuilt(AForm: TTyFileDialogForm);
 begin
   { nothing of its own }
-end;
-
-procedure TTyCustomFileDialog.FormHelpClick(Sender: TObject);
-begin
-  if Assigned(FOnHelpClicked) then FOnHelpClicked(Self);
 end;
 
 procedure TTyCustomFileDialog.FormFolderChange(Sender: TObject);

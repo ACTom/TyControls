@@ -12,12 +12,13 @@ unit test.filedialog.places;
 interface
 
 uses
-  Classes, SysUtils, Types, Graphics, Forms, Controls, Dialogs, LCLType, fpcunit, testregistry,
+  Classes, SysUtils, Types, TypInfo, Graphics, Forms, Controls, Dialogs, LCLType, fpcunit, testregistry,
   LazFileUtils, FileUtil, BGRABitmap, BGRABitmapTypes,
   tyControls.ListView, tyControls.ListView.Layout,
   tyControls.FileSystem, tyControls.StrConsts, tyControls.ShellPlaces, tyControls.ShellIcons,
   tyControls.ShellPlacesView, tyControls.ShellComboBox, tyControls.ShellTreeView,
-  tyControls.ImageCollection, tyControls.TreeView,
+  tyControls.ImageCollection, tyControls.TreeView, tyControls.Edit,
+  tyControls.ShellListView, tyControls.ShellChangeNotifier,
   tyControls.Dialogs.FileDialog, tyControls.Dialogs.SelectPath;
 
 type
@@ -230,6 +231,32 @@ type
     procedure OnPlacesFiresOnceABuildAndSaysTheComponent;
     procedure TheDefaultsAreNotWritten;
     procedure WhatIsSetIsWrittenAndReadBack;
+  end;
+
+  TFileDialogAutoRefreshTest = class(TPlacesTestBase)
+  private
+    FDialog: TTyOpenDialog;
+    FForm: TTyFileDialogForm;
+    FSelectedChanges, FFolderChanges: Integer;
+    procedure SetComponentAutoRefresh(AValue: Boolean);
+    procedure Build(AutoRefresh: Boolean; ALeftPane: TTyFileDialogLeftPane = fdpNone);
+    procedure Touch(const APath: string);
+    procedure SelectionChanged(Sender: TObject);
+    procedure FolderChanged(Sender: TObject);
+    function FileRow(const APath: string): Integer;
+    function TreeRow(const APath: string): PTyTreeNode;
+    function WaitForRow(const APath: string; APresent: Boolean = True): Boolean;
+    procedure CheckWatch;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TheComponentDefaultsToNoWatcher;
+    procedure TheEmbeddedListKeepsItsStandaloneAutoRefresh;
+    procedure FilesAppearAndDisappearWithoutResettingTypingOrSelection;
+    procedure TheWatchMovesWithNavigationAndUpdatesTheVisibleTree;
+    procedure HidingClosingAndFreeingStopTheWatch;
+    procedure AFormCanRefreshAfterItsComponentIsFreed;
   end;
 
   { the folder picker }
@@ -2096,6 +2123,7 @@ begin
     AssertEquals('LeftPane', 0, Pos('LeftPane', s));
     AssertEquals('ShowRecentFolders', 0, Pos('ShowRecentFolders', s));
     AssertEquals('PinnedFolders', 0, Pos('PinnedFolders', s));
+    AssertEquals('AutoRefresh is omitted at its default', 0, Pos('AutoRefresh', s));
   finally
     src.Free;
   end;
@@ -2116,12 +2144,14 @@ begin
     d.Name := 'D';
     d.LeftPane := fdpFolderTree;
     d.ShowRecentFolders := False;
+    d.AutoRefresh := True;
     d.PinnedFolders.Add('C:\one');
     d.PinnedFolders.Add('C:\two');
     s := Streamed(src);
     AssertTrue('LeftPane', Pos('LeftPane = fdpFolderTree', s) > 0);
     AssertTrue('ShowRecentFolders', Pos('ShowRecentFolders = False', s) > 0);
     AssertTrue('PinnedFolders', Pos('PinnedFolders.Strings', s) > 0);
+    AssertTrue('AutoRefresh', Pos('AutoRefresh = True', s) > 0);
     ms.WriteComponent(src);
     ms.Position := 0;
     ms.ReadComponent(dst);
@@ -2129,6 +2159,7 @@ begin
     AssertNotNull(back);
     AssertEquals(Ord(fdpFolderTree), Ord(back.LeftPane));
     AssertFalse(back.ShowRecentFolders);
+    AssertTrue('opt-in survives a stream round trip', back.AutoRefresh);
     AssertEquals('C:\one' + LineEnding + 'C:\two' + LineEnding, back.PinnedFolders.Text);
   finally
     ms.Free;
@@ -2305,7 +2336,250 @@ begin
   end;
 end;
 
+procedure TFileDialogAutoRefreshTest.SetUp;
+begin
+  inherited SetUp;
+  Forms.Application.Initialize;
+  FDialog := TTyOpenDialog.Create(nil);
+  FDialog.ShowRecentFolders := False;
+  FDialog.InitialDir := FTemp;
+  FSelectedChanges := 0;
+  FFolderChanges := 0;
+  FDialog.OnSelectionChange := @SelectionChanged;
+  FDialog.OnFolderChange := @FolderChanged;
+end;
+
+procedure TFileDialogAutoRefreshTest.TearDown;
+begin
+  FreeAndNil(FForm);
+  FreeAndNil(FDialog);
+  inherited TearDown;
+end;
+
+procedure TFileDialogAutoRefreshTest.SetComponentAutoRefresh(AValue: Boolean);
+var
+  prop: PPropInfo;
+begin
+  prop := GetPropInfo(FDialog, 'AutoRefresh');
+  AssertNotNull('file dialog components publish AutoRefresh', prop);
+  SetOrdProp(FDialog, prop, Ord(AValue));
+end;
+
+procedure TFileDialogAutoRefreshTest.Build(AutoRefresh: Boolean;
+  ALeftPane: TTyFileDialogLeftPane);
+begin
+  if (TyShellWatcherClass = nil) and AutoRefresh then Ignore('no shell watcher on this platform');
+  SetComponentAutoRefresh(AutoRefresh);
+  FDialog.LeftPane := ALeftPane;
+  FForm := FDialog.BuildForm;
+end;
+
+procedure TFileDialogAutoRefreshTest.Touch(const APath: string);
+var
+  fileStream: TFileStream;
+begin
+  fileStream := TFileStream.Create(APath, fmCreate);
+  fileStream.Free;
+end;
+
+procedure TFileDialogAutoRefreshTest.SelectionChanged(Sender: TObject);
+begin
+  Inc(FSelectedChanges);
+end;
+
+procedure TFileDialogAutoRefreshTest.FolderChanged(Sender: TObject);
+begin
+  Inc(FFolderChanges);
+end;
+
+function TFileDialogAutoRefreshTest.FileRow(const APath: string): Integer;
+var
+  i: Integer;
+begin
+  i := 0;
+  while FForm.ShellList.FileAt(i) <> '' do
+  begin
+    if SameFileName(FForm.ShellList.FileAt(i), APath) then Exit(i);
+    Inc(i);
+  end;
+  Result := -1;
+end;
+
+function TFileDialogAutoRefreshTest.TreeRow(const APath: string): PTyTreeNode;
+begin
+  Result := FForm.ShellTree.GetFirst;
+  while Result <> nil do
+  begin
+    if SameFileName(ChompPathDelim(FForm.ShellTree.GetPathFromNode(Result)), ChompPathDelim(APath)) then Exit;
+    Result := FForm.ShellTree.GetNext(Result);
+  end;
+end;
+
+function TFileDialogAutoRefreshTest.WaitForRow(const APath: string; APresent: Boolean): Boolean;
+var
+  untilTick: QWord;
+begin
+  untilTick := GetTickCount64 + 5000;
+  repeat
+    CheckSynchronize(0);
+    if (FileRow(APath) >= 0) = APresent then Exit(True);
+    Sleep(10);
+  until GetTickCount64 >= untilTick;
+  Result := False;
+end;
+
+procedure TFileDialogAutoRefreshTest.CheckWatch;
+begin
+  AssertTrue('the form exposes the opt-in', FForm.AutoRefresh);
+  AssertTrue('the form has enabled the list watcher', FForm.ShellList.AutoRefresh);
+  AssertNotNull('a watcher was created', FForm.ShellList.ChangeNotifier);
+  AssertTrue('the platform is watching', FForm.ShellList.ChangeNotifier.Watching);
+end;
+
+procedure TFileDialogAutoRefreshTest.TheComponentDefaultsToNoWatcher;
+var
+  prop: PPropInfo;
+begin
+  prop := GetPropInfo(FDialog, 'AutoRefresh');
+  AssertNotNull('opt-in property', prop);
+  AssertEquals('opt-in is off for old form files', 0, GetOrdProp(FDialog, prop));
+  FForm := FDialog.BuildForm;
+  FForm.Show;
+  AssertFalse('the list keeps its old default', FForm.ShellList.AutoRefresh);
+  AssertNull('no platform resources in use', FForm.ShellList.ChangeNotifier);
+end;
+
+procedure TFileDialogAutoRefreshTest.TheEmbeddedListKeepsItsStandaloneAutoRefresh;
+var
+  path: string;
+begin
+  Build(False);
+  FForm.ShellList.AutoRefresh := True;
+  FForm.Show;
+  AssertFalse('the dialog opts out of its own refresh', FForm.AutoRefresh);
+  AssertTrue('the explicit list watch stays enabled', FForm.ShellList.AutoRefresh);
+  path := AppendPathDelim(FTemp) + 'made-with-list-watch.txt';
+  Touch(path);
+  AssertTrue('the list still refreshes in standalone mode', WaitForRow(path));
+end;
+
+procedure TFileDialogAutoRefreshTest.FilesAppearAndDisappearWithoutResettingTypingOrSelection;
+var
+  picked, kept, added: string;
+begin
+  picked := AppendPathDelim(FTemp) + 'b-picked.txt';
+  kept := AppendPathDelim(FTemp) + 'z-kept.txt';
+  added := AppendPathDelim(FTemp) + 'a-added.txt';
+  Touch(picked);
+  Touch(kept);
+  FDialog.Options := [ofAllowMultiSelect];
+  Build(True);
+  AssertNull('a built form is not yet watching', FForm.ShellList.ChangeNotifier);
+  FForm.Show;
+  CheckWatch;
+  FForm.ShellList.ItemIndex := FileRow(picked);
+  FForm.ShellList.Selected[FileRow(kept)] := True;
+  FForm.NameEdit.Text := 'typed by the user.txt';
+  FSelectedChanges := 0;
+  FFolderChanges := 0;
+  Touch(added);
+  AssertTrue('an external create is visible', WaitForRow(added));
+  AssertEquals('the focused path survived a row shift', picked, FDialog.FileName);
+  AssertEquals('both paths stay selected', 2, FDialog.Files.Count);
+  AssertEquals('same selection, no event', 0, FSelectedChanges);
+
+  AssertTrue('external delete', DeleteFileUTF8(picked));
+  AssertTrue('the vanished file has left the list', WaitForRow(picked, False));
+  AssertEquals('the remaining selected path is primary', kept, FDialog.FileName);
+  AssertEquals('delete only removes that file from the choice', 1, FDialog.Files.Count);
+  AssertEquals('one event for the settled selection', 1, FSelectedChanges);
+  AssertEquals('same directory throughout', 0, FFolderChanges);
+  AssertEquals('the name edit belongs to the user', 'typed by the user.txt', FForm.NameEdit.Text);
+end;
+
+procedure TFileDialogAutoRefreshTest.TheWatchMovesWithNavigationAndUpdatesTheVisibleTree;
+var
+  newDir, childDir, renamedDir: string;
+  treeNode: PTyTreeNode;
+begin
+  newDir := Dir('target');
+  Build(True, fdpFolderTree);
+  FForm.Show;
+  CheckWatch;
+  FForm.InitialDir := newDir;
+  AssertTrue('navigation moved the watch', SameFileName(ChompPathDelim(FForm.ShellList.ChangeNotifier.Root),
+    ChompPathDelim(newDir)));
+  treeNode := TreeRow(newDir);
+  AssertNotNull('the tree shows the directory', treeNode);
+  childDir := AppendPathDelim(newDir) + 'a-new-child';
+  renamedDir := AppendPathDelim(newDir) + 'b-renamed-child';
+  AssertTrue('external folder creation', CreateDirUTF8(childDir));
+  AssertTrue('the new folder appears in the list', WaitForRow(childDir));
+  AssertTrue('the folder tree got an expand arrow', nsHasChildren in treeNode^.States);
+  FForm.ShellTree.Expanded[treeNode] := True;
+  AssertNotNull('the tree lists the new folder', TreeRow(childDir));
+
+  FFolderChanges := 0;
+  AssertTrue('external rename', RenameFileUTF8(childDir, renamedDir));
+  AssertTrue('the new name appears', WaitForRow(renamedDir));
+  AssertEquals('the old name leaves the list', -1, FileRow(childDir));
+  AssertNotNull('the tree shows the new name as well', TreeRow(renamedDir));
+  AssertEquals('refresh does not navigate', 0, FFolderChanges);
+end;
+
+procedure TFileDialogAutoRefreshTest.HidingClosingAndFreeingStopTheWatch;
+var
+  path: string;
+begin
+  Build(True);
+  FForm.Show;
+  CheckWatch;
+  FForm.Hide;
+  AssertNull('Hide released the watch', FForm.ShellList.ChangeNotifier);
+  path := AppendPathDelim(FTemp) + 'made-while-hidden.txt';
+  Touch(path);
+  CheckSynchronize(0);
+  AssertEquals('the hidden list was not refreshed', -1, FileRow(path));
+  FForm.Show;
+  CheckWatch;
+  AssertTrue('Show picks up changes made while hidden', WaitForRow(path));
+  FForm.AutoRefresh := False;
+  AssertNull('disabling AutoRefresh at runtime released the watch',
+    FForm.ShellList.ChangeNotifier);
+  FForm.AutoRefresh := True;
+  CheckWatch;
+
+  FForm.Close;
+  AssertNull('Close released the watch', FForm.ShellList.ChangeNotifier);
+  FForm.Show;
+  CheckWatch;
+  Touch(AppendPathDelim(FTemp) + 'queued-before-free.txt');
+  FreeAndNil(FForm);
+  CheckSynchronize(0);
+  AssertTrue('the watched directory can be released', DeleteFileUTF8(path));
+end;
+
+procedure TFileDialogAutoRefreshTest.AFormCanRefreshAfterItsComponentIsFreed;
+var
+  path: string;
+begin
+  Build(True);
+  path := AppendPathDelim(FTemp) + 'selected.txt';
+  Touch(path);
+  FForm.Show;
+  CheckWatch;
+  AssertTrue('the file is available before selection', WaitForRow(path));
+  FForm.ShellList.ItemIndex := FileRow(path);
+  AssertEquals('the live result reaches its component', path, FDialog.FileName);
+  FreeAndNil(FDialog);
+  AssertNull('the form drops its former result target', FForm.ResultTarget);
+  AssertTrue(DeleteFileUTF8(path));
+  AssertTrue('the independent form still refreshes', WaitForRow(path, False));
+  AssertEquals('the gone selection was cleared', '', FForm.ShellList.SelectedFile);
+end;
+
 initialization
+  RegisterTest(TFileDialogAutoRefreshTest);
   RegisterTest(TPlaceIconsTest);
   RegisterTest(TPlaceIconAndRecentTest);
   RegisterTest(TFilePlacesListTest);

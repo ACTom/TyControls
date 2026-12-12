@@ -84,6 +84,8 @@ type
   private
     FHelpSender: TObject;
     procedure HandleHelp(Sender: TObject);
+    procedure HandleClose(Sender: TObject; var CloseAction: TCloseAction);
+    procedure HandleCanClose(Sender: TObject; var CanClose: Boolean);
     function ListOf(AForm: TTyFileDialogForm): TTyShellListView;
     function HelpOf(AForm: TTyFileDialogForm): TTyButton;
   published
@@ -93,6 +95,7 @@ type
     procedure TestCancelChangesNothing;
     procedure TestForceShowHiddenAndMultiSelectReachTheList;
     procedure TestShowHelp;
+    procedure TestComponentEventsDoNotOutliveTheirSender;
   end;
 
   { The form with its error box swapped for a list, so a refused name can be read instead of
@@ -474,6 +477,16 @@ begin
   FHelpSender := Sender;
 end;
 
+procedure TFileDialogComponentTest.HandleClose(Sender: TObject; var CloseAction: TCloseAction);
+begin
+  FHelpSender := Sender;
+end;
+
+procedure TFileDialogComponentTest.HandleCanClose(Sender: TObject; var CanClose: Boolean);
+begin
+  FHelpSender := Sender;
+end;
+
 function TFileDialogComponentTest.ListOf(AForm: TTyFileDialogForm): TTyShellListView;
 var i: Integer;
 begin
@@ -599,6 +612,45 @@ begin
       AssertEquals('and leaves the dialog open', Ord(mrNone), Ord(f.ModalResult));
     finally f.Free; end;
   finally d.Free; end;
+end;
+
+procedure TFileDialogComponentTest.TestComponentEventsDoNotOutliveTheirSender;
+var
+  d: TTyOpenDialog;
+  f: TTyFileDialogForm;
+  action: TCloseAction;
+  canClose: Boolean;
+begin
+  d := TTyOpenDialog.Create(nil);
+  f := nil;
+  try
+    d.Options := [ofShowHelp];
+    d.OnHelpClicked := @HandleHelp;
+    d.OnShow := @HandleHelp;
+    d.OnClose := @HandleClose;
+    d.OnCanClose := @HandleCanClose;
+    f := d.BuildForm;
+    action := caHide;
+    canClose := True;
+    f.OnShow(f);
+    AssertSame('show uses the component sender', d, FHelpSender);
+    FHelpSender := nil;
+    f.OnClose(f, action);
+    AssertSame('close uses the component sender', d, FHelpSender);
+    FHelpSender := nil;
+    f.OnCloseQuery(f, canClose);
+    AssertSame('close query uses the component sender', d, FHelpSender);
+    FreeAndNil(d);
+    FHelpSender := nil;
+    HelpOf(f).Click;
+    if Assigned(f.OnShow) then f.OnShow(f);
+    if Assigned(f.OnClose) then f.OnClose(f, action);
+    if Assigned(f.OnCloseQuery) then f.OnCloseQuery(f, canClose);
+    AssertNull('none of the old component events fired', FHelpSender);
+  finally
+    f.Free;
+    d.Free;
+  end;
 end;
 
 { TProbeFileDialog / TFileDialogValidationTest }

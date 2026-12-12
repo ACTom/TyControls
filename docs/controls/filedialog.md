@@ -59,6 +59,7 @@ if Dlg.Execute then
 | `DefaultExt: string` | Save:文件名无扩展名时补它。 |
 | `Options: TOpenOptions` | LCL 的选项类型,默认 `[]`。每个选项做什么见下文「Options」。 |
 | `Title: string` | 标题栏文字。 |
+| `AutoRefresh: Boolean` | 对话框打开时监听当前文件夹，自动更新文件列表。默认 `False`。 |
 | `LeftPane` | 文件列表左边放什么:`fdpPlaces`「位置」面板(默认)、`fdpFolderTree` 目录树、`fdpNone` 不放。4.0 新增。 |
 | `PinnedFolders: TStrings` | 应用固定在「位置」里的文件夹,一行一个完整路径,列在「固定」下面。不存在的文件夹打开时不列。4.0 新增。 |
 | `ShowRecentFolders: Boolean` | 要不要列「最近」这一组,并在确定后把这次的文件夹记进去。默认 `True`。4.0 新增。 |
@@ -87,6 +88,14 @@ if Dlg.Execute then
 
 点「确定」后它们是对话框的结果(`Files` 只有文件)。点「取消」,`FileName`、`Files`、`FilterIndex`
 都回到打开对话框之前的值。
+
+### 自动刷新
+
+在组件上设置 `AutoRefresh := True`，再调用 `Execute` 或 `BuildForm`。直接使用 `TTyFileDialogForm` 时，可以在显示前或显示期间设置窗体的同名属性。
+
+刷新跟随当前文件夹。外部创建、删除或重命名文件和文件夹时，列表会自动更新，已显示的目录树也会更新当前分支。文件名输入框保留手动输入的文字，仍然存在的选中项继续选中。所选路径消失时，选择会更新并触发 `OnSelectionChange`。同一文件夹内的刷新不会触发 `OnFolderChange`。
+
+窗体隐藏或关闭时停止监听，再次显示时重新读取目录。不支持目录变更通知的平台可以调用 `Form.ShellList.UpdateView` 重新读取目录。
 
 ### 加自己的控件
 

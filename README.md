@@ -401,8 +401,8 @@ CharImage1.GlyphName := 'house';
 | `TTyReplaceDialog` | 查找替换对话框 |
 | `TTyProgressDialog` | 进度对话框 |
 | `TTyAboutDialog` | 关于对话框 |
-| `TTyOpenDialog` | 打开文件对话框 |
-| `TTySaveDialog` | 保存文件对话框 |
+| `TTyOpenDialog` | 打开文件对话框，支持通过 `AutoRefresh` 自动刷新当前文件夹（默认关闭）。[用法](docs/controls/filedialog.md#自动刷新) |
+| `TTySaveDialog` | 保存文件对话框，支持通过 `AutoRefresh` 自动刷新当前文件夹（默认关闭）。[用法](docs/controls/filedialog.md#自动刷新) |
 | `TTyOpenPictureDialog` | 打开图片对话框,带缩略图 |
 | `TTySavePictureDialog` | 保存图片对话框 |
 | `TTyOpenPreviewDialog` | 打开对话框 + 自定义预览 |

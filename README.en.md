@@ -401,8 +401,8 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 | `TTyReplaceDialog` | Find-and-replace dialog |
 | `TTyProgressDialog` | Progress dialog |
 | `TTyAboutDialog` | About box |
-| `TTyOpenDialog` | Open-file dialog |
-| `TTySaveDialog` | Save-file dialog |
+| `TTyOpenDialog` | Open-file dialog with opt-in `AutoRefresh` for the current folder. [Usage](docs/controls/filedialog.md#自动刷新) |
+| `TTySaveDialog` | Save-file dialog with opt-in `AutoRefresh` for the current folder. [Usage](docs/controls/filedialog.md#自动刷新) |
 | `TTyOpenPictureDialog` | Open-picture dialog with thumbnails |
 | `TTySavePictureDialog` | Save-picture dialog |
 | `TTyOpenPreviewDialog` | Open dialog with a custom preview pane |
