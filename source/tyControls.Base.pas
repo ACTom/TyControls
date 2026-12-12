@@ -1515,10 +1515,17 @@ begin
   target := ALocal;
   native := False;
   if target = nil then target := ResolveParentController(AControl, native);
-  { Propagate a change of path even when the same controller is at both ends. }
-  Result := ANativePath <> native;
+  if target = ASource then
+  begin
+    { A bridge can appear without changing the theme. Its descendants must
+      track the new path too, but invalidating here would size freshly
+      constructed labels before the designer has loaded their bounds. }
+    if ANativePath = native then Exit;
+    ANativePath := native;
+    if AControl is TWinControl then TyUpdateChildControllers(TWinControl(AControl));
+    Exit;
+  end;
   ANativePath := native;
-  if target = ASource then Exit;
   TyReleaseController(AControl, ASource);
   ASource := target;
   if target <> TyDefaultController then target.FreeNotification(AControl);

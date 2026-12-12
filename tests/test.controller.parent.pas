@@ -297,9 +297,12 @@ begin
   bridge := TPanel.Create(FForm);
   bridge.Parent := left;
   inner := TScopePanel.Create(FForm);
-  inner.Parent := bridge;
+  inner.Parent := a;
   lbl := TScopeLabel.Create(FForm);
   lbl.Parent := inner;
+  { Adding a native bridge keeps FA, but must arm the grandchild for a
+    subsequent move that neither Ty host can see. }
+  inner.Parent := bridge;
   frame := TScopeFrame(TTyFrame.Create(FForm));
   frame.Parent := bridge;
   AssertSame('initial branch', FA, lbl.ActiveController);
