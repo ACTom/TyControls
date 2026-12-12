@@ -499,7 +499,6 @@ object MainForm: TMainForm
             Align = alClient
             ShowMenuButton = True
             Images = NavIcons
-            ItemIndex = 0
             ItemsDraggable = True
             Items = <
               item
@@ -517,6 +516,7 @@ object MainForm: TMainForm
                 ImageName = 'file-text'
                 Control = NavNotes
               end>
+            ItemIndex = 0
           end
         end
       end
