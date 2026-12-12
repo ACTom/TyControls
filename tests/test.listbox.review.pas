@@ -65,6 +65,7 @@ type
     procedure TestDisabledOwnerDrawIsDimmedLikeTheDefault;
     { and beside them }
     procedure TestDisabledCanvasComesWithTheDimmedColours;
+    procedure TestDisabledDefaultGroundIsDimmed;
     procedure TestHeadersTravelWithTheirRows;
     procedure TestHeadersDoNotSurviveClearOrAssign;
     procedure TestAHeaderReadsUncheckedWhateverObjectsSays;
@@ -476,6 +477,35 @@ begin
   AssertTrue(Format('it is paler: %d > %d', [Red(FInk) + Green(FInk) + Blue(FInk),
     Red(en) + Green(en) + Blue(en)]),
     Red(FInk) + Green(FInk) + Blue(FInk) > Red(en) + Green(en) + Blue(en) + 60);
+end;
+
+procedure TListBoxReviewTest.TestDisabledDefaultGroundIsDimmed;
+var
+  l: TRvList;
+  Bmp: TBitmap;
+  en, dis: TColor;
+begin
+  { DefaultDrawItem asked for the selected row's ground on a disabled list paints it dimmed,
+    as the box's own selected row is -- not the enabled highlight. }
+  l := TRvList.Create(FForm);
+  l.Parent := FForm;
+  l.Font.PixelsPerInch := 96;
+  l.Items.Add('Alpha');
+  Bmp := TBitmap.Create;
+  try
+    Bmp.PixelFormat := pf32bit;
+    Bmp.SetSize(100, 24);
+    Bmp.Canvas.Brush.Color := clWhite;
+    Bmp.Canvas.FillRect(0, 0, 100, 24);
+    l.DefaultDrawItem(Bmp.Canvas, 0, Rect(0, 0, 100, 24), [odSelected]);
+    en := ColorToRGB(Bmp.Canvas.Pixels[96, 2]);
+    l.Enabled := False;
+    Bmp.Canvas.FillRect(0, 0, 100, 24);
+    l.DefaultDrawItem(Bmp.Canvas, 0, Rect(0, 0, 100, 24), [odSelected]);
+    dis := ColorToRGB(Bmp.Canvas.Pixels[96, 2]);
+  finally Bmp.Free; end;
+  AssertTrue(Format('the disabled ground (%.6x) is paler than the enabled one (%.6x)', [dis, en]),
+    Red(dis) + Green(dis) + Blue(dis) > Red(en) + Green(en) + Blue(en) + 60);
 end;
 
 procedure TListBoxReviewTest.TestHeadersTravelWithTheirRows;

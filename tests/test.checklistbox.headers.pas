@@ -42,6 +42,7 @@ type
     procedure TestAClickOnAHeaderNeitherSelectsNorToggles;
     procedure TestAHeaderIsABandWithoutACheckBox;
     procedure TestAHeaderTakesNoHover;
+    procedure TestSettingAHeaderRepaints;
     procedure TestCheckAllOverHeadersRepaintsOnlyForChanges;
     procedure TestHeaderColorsAreViewsOfTheTokens;
     procedure TestEverySkinDressesTheHeader;
@@ -185,6 +186,23 @@ begin
   try hovered := Img.GetPixel(hdr.Right - 3, hdr.Top + 3); finally Img.Free; end;
   AssertFalse('an item under the pointer does (the probe can see a hover)',
     SameInk(rest, hovered, 2));
+end;
+
+procedure TCheckListHeaderTest.TestSettingAHeaderRepaints;
+var c: THdrList;
+begin
+  { The flag lives beside the row, not in Items, so Items' own change notice does not repaint
+    for it: SetHeader has to, both ways. }
+  c := MakeList;
+  c.Invalidations := 0;
+  c.Header[2] := True;
+  AssertTrue('making a row a header repaints', c.Invalidations > 0);
+  c.Invalidations := 0;
+  c.Header[2] := False;
+  AssertTrue('so does making it an item again', c.Invalidations > 0);
+  c.Invalidations := 0;
+  c.Header[2] := False;
+  AssertEquals('setting what it already is does not', 0, c.Invalidations);
 end;
 
 procedure TCheckListHeaderTest.TestCheckAllOverHeadersRepaintsOnlyForChanges;

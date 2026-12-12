@@ -3012,6 +3012,18 @@ var
   st: TTyStateSet;
   s, bs: TTyStyleSet;
   r: TRect;
+  a: Integer;
+  base: TTyColor;
+
+  function Dim(C: TTyColor): TTyColor;
+  begin
+    Result := TyRGBA(
+      (TyRedOf(C) * a + TyRedOf(base) * (255 - a) + 127) div 255,
+      (TyGreenOf(C) * a + TyGreenOf(base) * (255 - a) + 127) div 255,
+      (TyBlueOf(C) * a + TyBlueOf(base) * (255 - a) + 127) div 255,
+      TyAlphaOf(C));
+  end;
+
 begin
   if (ACanvas = nil) or (Index < 0) or (Index >= FItems.Count)
      or (ARect.Right <= ARect.Left) or (ARect.Bottom <= ARect.Top) then Exit;
@@ -3023,13 +3035,24 @@ begin
   st := ItemStatesFor(Index, st);
   s := ItemContentStyle(Index,
     PartStyle(GetItemStyleTypeKey, '', st, not (tysActive in st)));
+  { Dimmed as the box dims itself (:disabled's opacity): EndPaint mixes the box towards its
+    parent's ground (TyApplyStyleOpacity), so the row's colours are mixed towards the same
+    one here -- the text then comes out the colour the box's own text does. Not through the
+    painter's Opacity: towards an opaque base it would cover the row ground already on the
+    canvas, and by alpha alone it would come out paler than the box. }
   bs := CurrentStyle;
+  if (tpOpacity in bs.Present) and (bs.Opacity < 1) then
+  begin
+    a := Round(bs.Opacity * 255);
+    if not TyResolveParentBg(Self, base) then
+      if tpBackground in bs.Present then base := bs.Background.Color
+      else base := TyRGBA(255, 255, 255, 255);
+    s.TextColor := Dim(s.TextColor);
+    s.Background.Color := Dim(s.Background.Color);
+  end;
   P := TTyPainter.Create;
   try
     P.BeginPaint(ACanvas, ARect, Font.PixelsPerInch);
-    { Dimmed as the box dims itself (:disabled's opacity) -- by lowering the alpha, not
-      towards an opaque base, which would cover the row ground already on the canvas. }
-    if (tpOpacity in bs.Present) and (bs.Opacity < 1) then P.Opacity := bs.Opacity;
     r := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
     if not (odBackgroundPainted in AState) and (tpBackground in s.Present) then
       P.FillBackground(r, s.Background, 0);
