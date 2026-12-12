@@ -422,3 +422,17 @@ msgstr "最大化(&X)"
 #: tycontrols.strconsts.rstywindowmenuclose
 msgid "&Close"
 msgstr "关闭(&C)"
+
+#: tycontrols.strconsts.rstyhotkeynone
+msgid "None"
+msgstr "无"
+
+#: tycontrols.strconsts.rstysearchboxclear
+msgctxt "tycontrols.strconsts.rstysearchboxclear"
+msgid "Clear"
+msgstr "清除"
+
+#: tycontrols.strconsts.rstysearchboxhint
+msgctxt "tycontrols.strconsts.rstysearchboxhint"
+msgid "Search"
+msgstr "搜索"
