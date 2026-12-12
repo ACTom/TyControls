@@ -1413,6 +1413,7 @@ type
     property ItemHeight;
     property ItemWidth;
     property TextHint;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -1692,6 +1693,7 @@ type
     property ItemHeight;
     property ItemWidth;
     property TextHint;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -1917,6 +1919,10 @@ type
     property Columns;
     property Items;
     property Selected;
+    property ForegroundIndex;
+    property BackgroundIndex;
+    property ForegroundEnabled;
+    property BackgroundEnabled;
     property OnChange;
     property Align;
     property Anchors;
@@ -2214,6 +2220,10 @@ type
     property ItemWidth;
     property TextHint;
     property ReadOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -2289,6 +2299,10 @@ type
     property ItemWidth;
     property TextHint;
     property ReadOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -5092,6 +5106,7 @@ type
     property ItemHeight;
     property ItemWidth;
     property TextHint;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -7146,6 +7161,10 @@ type
     property ItemWidth;
     property TextHint;
     property ReadOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;

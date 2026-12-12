@@ -69,7 +69,7 @@ uses tyControls.ComboBoxEx, tyControls.ImageCollection;
 | `DrawImageText(P; ARect; S; AImageIndex; AStyle)` | 共享绘制:左图右文。 |
 | `DrawExItem(P; ARect; AItem; ASelected; AStyle)` | 完整行绘制:应用 `Indent`、选中时换 `SelectedImageIndex`、再叠 `OverlayImageIndex`。 |
 
-另继承 `TTyCustomComboBox` 的 `Items` / `ItemIndex` / `Text` / `Sorted` / `DropDownCount` / `TextHint` / `OnChange` / `OnSelect` 等。
+另继承 `TTyCustomComboBox` 的 `Items` / `ItemIndex` / `Text` / `Sorted` / `DropDownCount` / `TextHint` / `OnChange` / `OnSelect` 等。`AutoFilter`(边输边过滤，默认开)、`AutoComplete` / `AutoCompleteText`(行内补全，默认关)和 `AutoDropDown`(一输入就展开列表，默认关)也已公开，行为与 [TTyComboBox](combobox.md) 相同;补全时字段左侧的图片随之换成补全那一行的。
 
 ---
 

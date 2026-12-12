@@ -1504,7 +1504,7 @@ in the application:
 | `TySizeBox` | The resize grip in the bottom-right corner | `TTySizeBox` |
 | `TyControlBar` | Dockable toolbar container and its decorative grippers | `TTyControlBar` |
 | `TyCoolBar` | Draggable banded toolbar (grippers are interactive) | `TTyCoolBar` |
-| `TyColorGrid` | Color swatch matrix and selection ring | `TTyColorGrid` |
+| `TyColorGrid` | Color swatch matrix and selection ring. The keyboard focus cell's outer ring is `--focus-ring` (`--accent` without one); the foreground / background marks (#439) and the focus cell's inner line take whichever of the text colour and `--surface` lies further from the swatch | `TTyColorGrid` |
 | `TyColorPalette` | The colour card's frame, background and text; registered in code under `TyPanel`, with no rule of its own in light.tycss (one applies when a theme writes it). The selection ring is `--accent`, a hovered text row `--surface-hover`, the keyboard focus `--focus-ring`; sizes are the `--colorpalette-*` tokens in §9 item 15 | `TTyColorPalette` |
 | `TyShape` | Vector primitives (ellipse/rectangle/triangle/line) | `TTyShape` |
 | `TyStarShape` | Star primitive | `TTyStarShape` |

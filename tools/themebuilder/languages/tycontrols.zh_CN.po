@@ -550,6 +550,18 @@ msgstr "较浅 %d%%"
 msgid "Darker %d%%"
 msgstr "较深 %d%%"
 
+#: tycontrols.strconsts.rscolorgridforegroundmark
+msgid "FG"
+msgstr "前"
+
+#: tycontrols.strconsts.rscolorgridbackgroundmark
+msgid "BG"
+msgstr "背"
+
+#: tycontrols.strconsts.rscolorgridbothmark
+msgid "FB"
+msgstr "前背"
+
 #: tycontrols.strconsts.rsdlgfonttitle
 msgid "Font"
 msgstr "字体"

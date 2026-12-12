@@ -141,6 +141,12 @@ resourcestring
   rsColorPaletteMore      = 'More Colors…';
   rsColorVariantLighter   = 'Lighter %d%%';
   rsColorVariantDarker    = 'Darker %d%%';
+  { #439: the colour grid's marks on its picked cells while the background can be picked --
+    the foreground's, the background's, and one cell that is both. A cell is small: keep
+    them to a character or two. }
+  rsColorGridForegroundMark = 'FG';
+  rsColorGridBackgroundMark = 'BG';
+  rsColorGridBothMark       = 'FB';
   rsDlgFontTitle       = 'Font';
   rsDlgFindTitle       = 'Find';
   rsDlgReplaceTitle    = 'Replace';

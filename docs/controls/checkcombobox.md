@@ -44,7 +44,7 @@ uses tyControls.CheckComboBox;
 | `OnChange` | 勾选发生变化时触发(继承自 `TTyCustomComboBox`,**不带索引**)。字段显示的是勾选,`ItemIndex` 指的那一行谁也看不到,所以改 `ItemIndex` / `Text` 不触发 `OnChange` 和 `OnSelect`。 |
 | `OnItemChange: TTyCheckItemChangeEvent` | **（API parity 新增）** `procedure(Sender: TObject; AIndex: Integer)`。告诉你**是哪一行**变了,用户切换和**程序化写入**都会触发。从前程序化 `Checked[i] := True` **什么都不发**,绑在组合框上的视图会静默变旧。 |
 
-另继承 `TTyCustomComboBox` 的 `Items` / `Sorted` / `DropDownCount` / `TextHint` 等。
+另继承 `TTyCustomComboBox` 的 `Items` / `Sorted` / `DropDownCount` / `TextHint` 等，以及 `AutoDropDown`(默认 `False`,和 LCL 的 `TCheckComboBox` 一样):在关闭的字段上一按字母、数字、空格、方向键或翻页键就展开列表，见 [TTyComboBox](combobox.md)(#491)。
 
 ---
 
