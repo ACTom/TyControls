@@ -671,6 +671,9 @@ initialization
     test: TestEveryRegistrationTargetsARealProperty fails (with the name) when it falls behind
     designtime/tyControls.Design.pas. }
   {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302), still registered
+  { Both ListView and ListGroupPanel declare TTyListGroup. The registration
+    spells out the unit so the designer always targets the list view's group. }
+  RegisterClassAlias(tyControls.ListView.TTyListGroup, 'tyControls.ListView.TTyListGroup');
   RegisterClasses([
     TTyGraphicControl, TTyCustomControl, TTyComponent, TTyStyleController, TTyForm,
     TTyFrame,

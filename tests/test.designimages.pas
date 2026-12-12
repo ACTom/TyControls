@@ -40,6 +40,7 @@ type
     procedure TheBeforeShapeGivesNoListAndNoError;
     procedure AnItemUsesItsOwnersList;
     procedure AListItemTakesLargeImagesFirstThenSmall;
+    procedure AListViewUsesTheListOfEachImageSlot;
     procedure AColumnUsesItsHeadersList;
     procedure APageUsesItsPagersList;
     procedure AToolWindowUsesTheManagersListThroughItsBar;
@@ -60,7 +61,7 @@ uses
   Types, Graphics, Controls, Forms, ImgList, TypInfo,
   tyControls.ImageCollection, tyControls.ImageDraw, tyControls.Icons.Lucide,
   tyControls.GlyphButtons, tyControls.ToolBar, tyControls.Image, tyControls.ComboBoxEx,
-  tyControls.TreeView, tyControls.ListView, tyControls.Columns, tyControls.TabSheet,
+  tyControls.TreeView, tyControls.ListView, tyControls.ListView.Layout, tyControls.Columns, tyControls.TabSheet,
   tyControls.PageControl, tyControls.ToolWindows, tyControls.ToolWindows.Manager,
   tyControls.ListGroupPanel,
   tyControls.Design.ImageEditKit;
@@ -269,6 +270,28 @@ begin
   AssertTrue('small images when there are no large', TyDesignImageListFor(it) = TCustomImageList(FOther));
   lv.LargeImages := TCustomImageList(FList);
   AssertTrue('large images first', TyDesignImageListFor(it) = TCustomImageList(FList));
+end;
+
+procedure TDesignImageKitTest.AListViewUsesTheListOfEachImageSlot;
+var
+  lv: TTyListView;
+  it, group: TCollectionItem;
+begin
+  lv := TTyListView.Create(TForm(FForm));
+  lv.Parent := TForm(FForm);
+  it := lv.Items.Add;
+  group := lv.Groups.Add;
+  lv.LargeImages := TCustomImageList(FList);
+  lv.SmallImages := TCustomImageList(FOther);
+  AssertNull('no state list', TyDesignImageListFor(it, 'StateIndex'));
+  AssertNull('no title list', TyDesignImageListFor(group, 'TitleImage'));
+  lv.StateImages := TCustomImageList(NewList('checked'));
+  lv.GroupHeaderImages := TCustomImageList(NewList('folder'));
+  AssertTrue('state', TyDesignImageListFor(it, 'StateIndex') = lv.StateImages);
+  AssertTrue('group title', TyDesignImageListFor(group, 'TitleImage') = lv.GroupHeaderImages);
+  AssertTrue('report overlay', TyDesignImageListFor(it, 'OverlayIndex') = lv.SmallImages);
+  lv.ViewStyle := lvsTile;
+  AssertTrue('tile overlay', TyDesignImageListFor(it, 'OverlayIndex') = lv.LargeImages);
 end;
 
 procedure TDesignImageKitTest.AColumnUsesItsHeadersList;

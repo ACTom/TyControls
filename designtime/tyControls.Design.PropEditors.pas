@@ -648,7 +648,7 @@ end;
 
 function TTyImageIndexPropertyEditor.GetImageList: TCustomImageList;
 begin
-  Result := TyDesignImageListFor(GetComponent(0));
+  Result := TyDesignImageListFor(GetComponent(0), GetName);
 end;
 
 function TTyImageIndexPropertyEditor.GetAttributes: TPropertyAttributes;
@@ -1073,6 +1073,9 @@ begin
   RegisterPropertyEditor(TypeInfo(Integer), TTyComboExItem, 'OverlayImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyComboExItem, 'SelectedImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyListItem, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyListItem, 'StateIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyListItem, 'OverlayIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), tyControls.ListView.TTyListGroup, 'TitleImage', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomTabSheet, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'SelectedIndex', TTyImageIndexPropertyEditor);
