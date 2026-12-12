@@ -5,10 +5,10 @@ unit tyControls.Css.Catalog;
   Change the theme and re-run the script. test.css.catalog guards the two against drift.
 
   The machine-readable tycss vocabulary for the design-time StyleOverride editor:
-    - TyCatalogTokens   : the --custom-property names a theme defines (437 of them).
+    - TyCatalogTokens   : the --custom-property names a theme defines (438 of them).
                           OPEN axis -- a theme may invent more, so the editor SUGGESTS these but
                           must not reject an unknown one.
-    - TyCatalogTypeKeys : the control selector heads (275 of them), for the
+    - TyCatalogTypeKeys : the control selector heads (279 of them), for the
                           controller-level (selector-carrying) override.
 
   Property names, colour functions and pseudo-states are closed sets and live in code beside their
@@ -18,7 +18,7 @@ unit tyControls.Css.Catalog;
 interface
 
 const
-  TyCatalogTokens: array[0..436] of string = (
+  TyCatalogTokens: array[0..437] of string = (
     '--about-icon-size',
     '--about-title-size',
     '--about-width',
@@ -98,6 +98,7 @@ const
     '--danger-active',
     '--danger-hover',
     '--danger-press-close',
+    '--dbctrlgrid-selected-bg',
     '--dialog-edit-width',
     '--dialog-padding',
     '--disabled-opacity',
@@ -457,7 +458,7 @@ const
     '--treeview-margin',
     '--warning');
 
-  TyCatalogTypeKeys: array[0..274] of string = (
+  TyCatalogTypeKeys: array[0..278] of string = (
     'TyAccordion',
     'TyAccordionSplitter',
     'TyActivityBar',
@@ -514,7 +515,11 @@ const
     'TyControlListButton',
     'TyControlListItem',
     'TyCoolBar',
+    'TyDBCtrlGrid',
+    'TyDBCtrlGridPanel',
+    'TyDBImage',
     'TyDBNavigator',
+    'TyDBRichEdit',
     'TyDateTimeButton',
     'TyDateTimePicker',
     'TyDial',

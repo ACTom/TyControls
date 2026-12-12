@@ -404,6 +404,7 @@ These hold for the grid, the list view and the tree alike.
 | `--grid-selected-bg`, `--grid-selected-color` | a colour | `--accent`, `--on-accent` | The selection. |
 | `--grid-selected-hover-bg` | a colour | `--grid-selected-bg` | The selection under the pointer. |
 | `--grid-selected-inactive-bg`, `--grid-selected-inactive-color` | a colour | a pale accent, `--on-surface` | The selection while the grid has no focus. |
+| `--dbctrlgrid-selected-bg` | a colour | a pale accent | The current record background for `TyDBCtrlGridPanel:selected`. Set `SelectedColor` to override it on one grid. |
 | `--grid-active-cell-bg`, `--grid-active-cell-color` | a colour | `--surface-active`, `--on-surface` | The cursor's cell. |
 | `--grid-focus-ring-width` | a length | `0` | A ring round the cursor's cell. |
 | `--grid-focus-ring-color`, `--grid-focus-ring-style` | a colour, as the lines' style | the grid's border colour, `solid` | Its colour and dash. |

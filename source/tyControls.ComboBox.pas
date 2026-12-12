@@ -332,7 +332,7 @@ type
       the autocomplete's filtered one differ in exactly one number -- how many rows there
       are -- and because with per-row heights the answer is a SUM, not a multiplication, so
       having two copies of it would mean two places to get the measure calls right. }
-    function PopupHeightFor(ACount, APPI: Integer): Integer;
+    function PopupHeightFor(ACount, APPI: Integer): Integer; virtual;
     { The dropdown's width: the field, widened to ItemWidth when that is larger. Same
       separation as ComputePopupHeight — one formula, exercised headless. }
     function ComputePopupWidth(APPI: Integer): Integer;

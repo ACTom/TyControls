@@ -1,6 +1,6 @@
 # TyControls
 
-Lazarus 自绘控件库。218 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
+Lazarus 自绘控件库。220 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
 
 > **English:** [README.en.md](README.en.md) · **更新日志:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -45,8 +45,8 @@ Lazarus 自绘控件库。218 个控件全部由 BGRABitmap 绘制,外观由 `.t
 
 ## 特性
 
-- **218 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、23 个自绘对话框、22 个数据感知控件,一套配齐
-- **数据感知控件**:单独的 `tycontrols_db` 包,218 个控件绑上 `TDataSource` 的字段就能用,其中数据表格 `TTyDBGrid` 的行为照 LCL `TDBGrid`
+- **220 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、23 个自绘对话框、22 个数据感知控件,一套配齐
+- **数据感知控件**:单独的 `tycontrols_db` 包,220 个控件绑上 `TDataSource` 的字段就能用,其中数据表格 `TTyDBGrid` 的行为照 LCL `TDBGrid`
 - **打印对话框**:单独的 `tycontrols_print` 包,打印、打印机设置、页面设置三个对话框跟着主题走,读写 Lazarus 的 `Printer`
 - **属性表格**:`TTyPropertyGrid` 在程序运行时列出任意对象的 published 属性,改了直接写回,可多选、按名字过滤、分类显示
 - **终端**:`TTyTerminalView` 照 xterm.js 解析输出、编码按键;示例里接上 ConPTY / PTY 就是一个能用的 shell 窗口
@@ -94,7 +94,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 
 ## 控件清单
 
-218 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
+220 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
 
 ### 核心 · `TyControls`(2)
 
@@ -294,7 +294,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyImageView` | 图片查看器:平移、缩放、滤镜 |
 | `TTyPreviewBox` | 文件预览框 |
 
-### 数据感知 · `TyControls Data Controls`(22)
+### 数据感知 · `TyControls Data Controls`(24)
 
 单独的包 `tycontrols_db`,绑 `TDataSource` 的字段即用,外观跟随主题。说明见 [docs/controls/dbcontrols.md](docs/controls/dbcontrols.md),数据表格见 [docs/controls/dbgrid.md](docs/controls/dbgrid.md)。
 
@@ -456,7 +456,7 @@ CharImage1.GlyphName := 'house';
 
 | 示例 | 内容 |
 |---|---|
-| [dbcontrols](examples/classic/dbcontrols/) | 数据感知控件:218 个控件绑一张内存表,导航、编辑、空值、查找、照片 |
+| [dbcontrols](examples/classic/dbcontrols/) | 数据感知控件:220 个控件绑一张内存表,导航、编辑、空值、查找、照片 |
 | [dbgrid](examples/classic/dbgrid/) | 数据表格:一千条订单,设计期列(勾选、查找、备注、金额格式),标题点击排序,多选删除,只读开关 |
 | [demo](examples/classic/demo/) | 综合演示:五十多种常用控件放在一个窗口里,工具栏切主题、亮暗、强调色、密度,可监视主题文件改动 |
 | [dialogs](examples/classic/dialogs/) | 全部自绘对话框:消息、输入、取色、字体、查找替换、进度、关于、图标浏览器等 |

@@ -81,6 +81,7 @@ uses
   { The data-aware controls (the tycontrols_db package). }
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.Image,
   tyControls.DB.DateTime, tyControls.DB.Navigator, tyControls.DB.Grid,
+  tyControls.DB.RichEdit, tyControls.DB.CtrlGrid,
   { The print dialogs (the tycontrols_print package). }
   tyControls.Print.Dialogs,
   { The manager's registration needs its own unit (spec §16 step 7). }
@@ -256,7 +257,7 @@ begin
      TTyDBSpinEdit, TTyDBFloatSpinEdit, TTyDBMemo, TTyDBCheckBox, TTyDBToggleSwitch,
      TTyDBRadioGroup, TTyDBSegmented, TTyDBRating, TTyDBComboBox, TTyDBLookupComboBox,
      TTyDBListBox, TTyDBLookupListBox, TTyDBImage, TTyDBDateTimePicker, TTyDBCalendar,
-     TTyDBGrid]);
+     TTyDBGrid, TTyDBRichEdit, TTyDBCtrlGrid]);
   // Menus.
   RegisterComponents('TyControls Menus',
     [TTyMenuBar, TTyPopupMenu, TTyImagesMenu, TTyMenuEx]);

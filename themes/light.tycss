@@ -98,6 +98,7 @@
   --grid-selected-color:          var(--on-accent);
   --grid-selected-hover-bg:       var(--grid-selected-bg);
   --grid-selected-inactive-bg:    alpha(var(--accent), 0.35);
+  --dbctrlgrid-selected-bg:       mix(var(--surface), var(--accent), 18%);
   --grid-selected-inactive-color: var(--on-surface);
   --grid-active-cell-bg:          var(--surface-active);
   --grid-active-cell-color:       var(--on-surface);
@@ -1256,6 +1257,23 @@ TyDBNavigator {
   background: transparent;
   border-width: 0;
 }
+
+/* The data-aware image takes the focus (#466), as VCL's TDBImage does, and the picture it shows
+   (TyImage's look otherwise) gets the ring every focusable control has. In the base layer, so
+   every theme that does not name the key gets it in its own --focus-ring colour. */
+TyDBImage:focus { outline: 2px var(--focus-ring); }
+
+/* The rich document and its editing affordances are inherited from TyRichEdit. */
+TyDBRichEdit {}
+
+TyDBCtrlGrid { background: var(--surface); border-width: 0; border-radius: 0; }
+TyDBCtrlGridPanel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0;
+}
+TyDBCtrlGridPanel:selected { background: var(--dbctrlgrid-selected-bg); }
+TyDBCtrlGridPanel:focus { outline: 2px var(--focus-ring); }
 
 /* ── Calendar + DateTimePicker ─────────────────────────────────────────── */
 

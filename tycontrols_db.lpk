@@ -24,6 +24,10 @@
         <UnitName Value="tyControls.DB.Common"/>
       </Item>
       <Item>
+        <Filename Value="source/db/tyControls.DB.CtrlGrid.pas"/>
+        <UnitName Value="tyControls.DB.CtrlGrid"/>
+      </Item>
+      <Item>
         <Filename Value="source/db/tyControls.DB.DateTime.pas"/>
         <UnitName Value="tyControls.DB.DateTime"/>
       </Item>
@@ -46,6 +50,10 @@
       <Item>
         <Filename Value="source/db/tyControls.DB.Navigator.pas"/>
         <UnitName Value="tyControls.DB.Navigator"/>
+      </Item>
+      <Item>
+        <Filename Value="source/db/tyControls.DB.RichEdit.pas"/>
+        <UnitName Value="tyControls.DB.RichEdit"/>
       </Item>
       <Item>
         <Filename Value="source/db/tyControls.DB.StrConsts.pas"/>

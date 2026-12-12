@@ -29,6 +29,14 @@ unit tyControls.DB.Navigator;
   dataset is told, OnClick after. Delete asks first when ConfirmDelete is set, through
   ConfirmDeleteRecord: a themed TyMessageDlg, which a subclass replaces (a test does).
 
+  HOLDING A BUTTON DOWN (#467) repeats it, as VCL's TDBNavigator repeats Prior and Next: a
+  button of RepeatButtons ([nbPrior, nbNext] by default) held for RepeatDelay ms (400, VCL's)
+  clicks, and then again every RepeatInterval ms (100, VCL's) -- BeforeAction and OnClick each
+  time -- while the pointer stays on it; moved off, the repeat waits, and moving back on goes
+  on. It stops when the button is let go or can no longer be clicked (the end of the dataset).
+  A hold that repeated ends on the release without one more step (VCL takes one more there):
+  the record the user lets go at is the one they stop on. RepeatButtons [] turns it off.
+
   HINTS. Each button has its own: Hints[i] when that line is not empty, the translated default
   (tyControls.DB.StrConsts) otherwise. ShowButtonHints False leaves the control's own Hint.
   LCL shows the button hints through the buttons' own ShowHint; here the buttons are the
@@ -46,7 +54,7 @@ unit tyControls.DB.Navigator;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Controls, Graphics, ImgList, LCLType, LMessages,
+  Classes, SysUtils, Types, Math, Controls, Graphics, ImgList, LCLType, LMessages, ExtCtrls,
   DB, DBCtrls,
   tyControls.Types, tyControls.Painter, tyControls.Base;
 
@@ -54,6 +62,11 @@ const
   { Fallbacks (logical px at 96 PPI) for a theme that sets neither metric. }
   TyDBNavGap = 2;          // between two buttons
   TyDBNavGlyphSize = 12;   // the square a button's mark is drawn in
+  { #467: the hold-to-repeat defaults, in ms -- VCL's TNavButton InitRepeatPause and
+    RepeatPause (the library's spin edit and up-down hold the same pair). }
+  TyDBNavRepeatDelay = 400;
+  TyDBNavRepeatInterval = 100;
+  TyDBNavDefaultRepeatButtons = [nbPrior, nbNext];
   TyDBNavGapVar = '--dbnav-gap';
   TyDBNavGlyphSizeVar = '--dbnav-glyph-size';
 
@@ -103,6 +116,15 @@ type
     FOnNavClick: TDBNavClickEvent;
     FHoverButton: Integer;     // Ord of the button under the pointer, -1 for none
     FPressedButton: Integer;   // Ord of the button the left press went down on, -1 for none
+    FRepeatButtons: TDBNavButtonSet;
+    FRepeatDelay: Integer;
+    FRepeatInterval: Integer;
+    FRepeatTimer: TTimer;      // nil until a button of RepeatButtons is first held
+    FRepeated: Boolean;        // the held button has repeated: its release is no click
+    FRepeatPaced: Boolean;     // the hold's first tick came: the timer runs at RepeatInterval
+    procedure SetRepeatDelay(AValue: Integer);
+    procedure SetRepeatInterval(AValue: Integer);
+    procedure StopRepeat;
     function GetDataSource: TDataSource;
     procedure SetDataSource(AValue: TDataSource);
     procedure SetVisibleButtons(AValue: TDBNavButtonSet);
@@ -128,11 +150,19 @@ type
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseLeave; override;
+    procedure CaptureChanged; override;
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure Paint; override;
     { Asked before the Delete button deletes, when ConfirmDelete is set: True deletes. A themed
       TyMessageDlg with OK and Cancel, as LCL asks with its MessageDlg. }
     function ConfirmDeleteRecord: Boolean; virtual;
+    { #467: one tick of the hold-to-repeat timer: the held button clicks when the pointer is
+      on it and it can be clicked; the first tick (after RepeatDelay) sets the pace to
+      RepeatInterval. Virtual for a descendant that repeats its own way. }
+    procedure RepeatTimerTick(Sender: TObject); virtual;
+    { The hold-to-repeat timer: nil until a button of RepeatButtons was first held; running
+      while one is held. }
+    property RepeatTimer: TTimer read FRepeatTimer;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -166,6 +196,15 @@ type
     property BeforeAction: TDBNavClickEvent read FBeforeAction write FBeforeAction;
     { LCL's: which button was clicked, after the dataset has done it. }
     property OnClick: TDBNavClickEvent read FOnNavClick write FOnNavClick;
+    { #467: the buttons that repeat while held (VCL repeats Prior and Next); [] = none. }
+    property RepeatButtons: TDBNavButtonSet read FRepeatButtons write FRepeatButtons
+      default TyDBNavDefaultRepeatButtons;
+    { How long a button is held before it repeats, and then the time between two repeats, in
+      ms; at least 1. }
+    property RepeatDelay: Integer read FRepeatDelay write SetRepeatDelay
+      default TyDBNavRepeatDelay;
+    property RepeatInterval: Integer read FRepeatInterval write SetRepeatInterval
+      default TyDBNavRepeatInterval;
   end;
 
   { TTyDBNavigator publishes TTyCustomDBNavigator's properties; everything lives in
@@ -221,6 +260,9 @@ type
     property ShowButtonHints;
     property VisibleButtons;
     property Images;
+    property RepeatButtons;
+    property RepeatDelay;
+    property RepeatInterval;
   end;
 
 implementation
@@ -487,6 +529,9 @@ begin
   FImageChangeLink.OnChange := @ImageListChange;
   FHoverButton := -1;
   FPressedButton := -1;
+  FRepeatButtons := TyDBNavDefaultRepeatButtons;
+  FRepeatDelay := TyDBNavRepeatDelay;
+  FRepeatInterval := TyDBNavRepeatInterval;
   ShowHint := True;   // the button hints; see the unit comment
   with GetControlClassDefaultSize do
     SetInitialBounds(0, 0, CX, CY);
@@ -494,6 +539,11 @@ end;
 
 destructor TTyCustomDBNavigator.Destroy;
 begin
+  if FRepeatTimer <> nil then
+  begin
+    FRepeatTimer.Enabled := False;
+    FRepeatTimer.OnTimer := nil;
+  end;
   if FImages <> nil then FImages.UnRegisterChanges(FImageChangeLink);
   FreeAndNil(FDataLink);
   FreeAndNil(FHints);
@@ -543,6 +593,51 @@ end;
 procedure TTyCustomDBNavigator.SetHints(AValue: TStrings);
 begin
   FHints.Assign(AValue);
+end;
+
+procedure TTyCustomDBNavigator.SetRepeatDelay(AValue: Integer);
+begin
+  if AValue < 1 then AValue := 1;   // a timer of 0 ms never runs: that would be no repeat
+  FRepeatDelay := AValue;
+end;
+
+procedure TTyCustomDBNavigator.SetRepeatInterval(AValue: Integer);
+begin
+  if AValue < 1 then AValue := 1;
+  FRepeatInterval := AValue;
+  if (FRepeatTimer <> nil) and FRepeatTimer.Enabled and FRepeatPaced then
+    FRepeatTimer.Interval := AValue;   // a hold under way takes the new pace
+end;
+
+procedure TTyCustomDBNavigator.StopRepeat;
+begin
+  if FRepeatTimer <> nil then FRepeatTimer.Enabled := False;
+end;
+
+procedure TTyCustomDBNavigator.RepeatTimerTick(Sender: TObject);
+var
+  b: TDBNavButtonType;
+begin
+  { Nothing held, or the held button is no longer one that repeats (RepeatButtons changed). }
+  if (FRepeatTimer = nil) or (FPressedButton < 0)
+    or not (TDBNavButtonType(FPressedButton) in FRepeatButtons) then
+  begin
+    StopRepeat;
+    Exit;
+  end;
+  FRepeatTimer.Interval := FRepeatInterval;
+  FRepeatPaced := True;
+  { Only while the pointer is on the button it went down on, as a held button shows pressed
+    only there; moving back on goes on. }
+  if FHoverButton <> FPressedButton then Exit;
+  b := TDBNavButtonType(FPressedButton);
+  if not ButtonEnabled(b) then
+  begin
+    StopRepeat;   // the end of the dataset, or it closed: nothing more to repeat
+    Exit;
+  end;
+  FRepeated := True;
+  BtnClick(b);
 end;
 
 procedure TTyCustomDBNavigator.SetImages(AValue: TCustomImageList);
@@ -710,6 +805,23 @@ begin
   FPressedButton := i;
   SetHoverButton(ButtonIndexAt(X, Y));
   Invalidate;
+  { #467: a button that repeats starts its timer; the first tick comes after RepeatDelay. }
+  FRepeated := False;
+  FRepeatPaced := False;
+  if (i >= 0) and (TDBNavButtonType(i) in FRepeatButtons) then
+  begin
+    if FRepeatTimer = nil then
+    begin
+      FRepeatTimer := TTimer.Create(Self);
+      FRepeatTimer.Enabled := False;
+      FRepeatTimer.OnTimer := @RepeatTimerTick;
+    end;
+    FRepeatTimer.Enabled := False;   // restarts the count
+    FRepeatTimer.Interval := FRepeatDelay;
+    FRepeatTimer.Enabled := True;
+  end
+  else
+    StopRepeat;
 end;
 
 procedure TTyCustomDBNavigator.MouseMove(Shift: TShiftState; X, Y: Integer);
@@ -726,10 +838,12 @@ begin
   if Button <> mbLeft then Exit;
   pressed := FPressedButton;
   FPressedButton := -1;
+  StopRepeat;
   Invalidate;
   { A click is a press and a release on the same button, still enabled when it is released
-    (the press may have been the last thing that happened to the dataset). }
-  if (pressed >= 0) and (ButtonIndexAt(X, Y) = pressed)
+    (the press may have been the last thing that happened to the dataset). A hold that
+    repeated has clicked already: the release adds none (see the unit comment). }
+  if (pressed >= 0) and not FRepeated and (ButtonIndexAt(X, Y) = pressed)
     and ButtonEnabled(TDBNavButtonType(pressed)) then
     BtnClick(TDBNavButtonType(pressed));
 end;
@@ -738,6 +852,15 @@ procedure TTyCustomDBNavigator.MouseLeave;
 begin
   inherited MouseLeave;
   SetHoverButton(-1);
+end;
+
+procedure TTyCustomDBNavigator.CaptureChanged;
+begin
+  inherited CaptureChanged;
+  { The mouse went elsewhere (a dialog a handler showed): no release will come to stop the
+    repeat. On a plain release LCL lets the capture go just before MouseUp, which stops it
+    again and still clicks. }
+  StopRepeat;
 end;
 
 function TTyCustomDBNavigator.ConfirmDeleteRecord: Boolean;

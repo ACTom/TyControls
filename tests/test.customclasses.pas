@@ -105,7 +105,7 @@ const
     intermediate classes. Columns: subject, expected parent, the class whose split activates
     the row. A final-class row checks Subject.ClassParent.ClassParent (the custom class's
     parent); an intermediate row (subject <> activator) checks Subject.ClassParent. }
-  CChain: array[0..72, 0..2] of string = (
+  CChain: array[0..73, 0..2] of string = (
     ('TTyDropDownButton', 'TTyCustomButton', 'TTyDropDownButton'),
     ('TTyMenuButton', 'TTyCustomButton', 'TTyMenuButton'),
     ('TTyColorButton', 'TTyCustomButton', 'TTyColorButton'),
@@ -172,6 +172,7 @@ const
     ('TTyMultiTrackBar', 'TTyMultiTrackBarBase', 'TTyMultiTrackBar'),
     ('TTyGradientTrackBar', 'TTyCustomMultiTrackBar', 'TTyGradientTrackBar'),
     ('TTyDBGrid', 'TTyCustomStringGrid', 'TTyDBGrid'),
+    ('TTyDBRichEdit', 'TTyCustomRichEdit', 'TTyDBRichEdit'),
     ('TTyPropertyGrid', 'TTyCustomValueListEditor', 'TTyPropertyGrid'),
     { intermediates: activated by their family root }
     ('TTyGlyphButtonBase', 'TTyCustomButton', 'TTyButton'),
@@ -1254,7 +1255,7 @@ initialization
     'TTyDBSpinEdit', 'TTyDBFloatSpinEdit', 'TTyDBCheckBox', 'TTyDBToggleSwitch', 'TTyDBRadioGroup',
     'TTyDBSegmented', 'TTyDBRating', 'TTyDBComboBox', 'TTyDBListBox', 'TTyDBLookupComboBox',
     'TTyDBLookupListBox', 'TTyDBImage', 'TTyDBDateTimePicker', 'TTyDBCalendar',
-    'TTyDBNavigator', 'TTyDBGrid',
+    'TTyDBNavigator', 'TTyDBGrid', 'TTyDBRichEdit', 'TTyDBCtrlGrid',
     // multi-thumb track bars (#36)
     'TTyRangeTrackBar', 'TTyMultiTrackBar', 'TTyGradientTrackBar',
     // the print dialogs (tycontrols_print, #444): LCL splits them too (TCustomPrintDialog)

@@ -399,6 +399,7 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--grid-selected-bg`、`--grid-selected-color` | 颜色 | `--accent`、`--on-accent` | 选区。 |
 | `--grid-selected-hover-bg` | 颜色 | `--grid-selected-bg` | 鼠标下的选区。 |
 | `--grid-selected-inactive-bg`、`--grid-selected-inactive-color` | 颜色 | 淡的强调色、`--on-surface` | 表格没有焦点时的选区。 |
+| `--dbctrlgrid-selected-bg` | 颜色 | 淡的强调色 | `TyDBCtrlGridPanel:selected` 的当前记录底色。可以通过控件的 `SelectedColor` 设置单个实例。 |
 | `--grid-active-cell-bg`、`--grid-active-cell-color` | 颜色 | `--surface-active`、`--on-surface` | 光标所在的格。 |
 | `--grid-focus-ring-width` | 长度 | `0` | 光标所在格的焦点框。 |
 | `--grid-focus-ring-color`、`--grid-focus-ring-style` | 颜色、同表格线线型 | 表格边框色、`solid` | 焦点框的颜色和线型。 |

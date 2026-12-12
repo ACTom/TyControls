@@ -29,19 +29,20 @@ uses
   tyControls.ColorComboBox, tyControls.ColorGrid, tyControls.ColorListBox, tyControls.ColorPalette,
   tyControls.ColorToolButton, tyControls.ComboBox, tyControls.ComboBoxEx, tyControls.ComboEdit,
   tyControls.ControlBar, tyControls.ControlList, tyControls.Controller, tyControls.CoolBar,
-  tyControls.CurrencyEdit, tyControls.DB.Choices, tyControls.DB.DateTime, tyControls.DB.Edits,
-  tyControls.DB.Grid, tyControls.DB.Image, tyControls.DB.Lists, tyControls.DB.Navigator,
-  tyControls.DateTimePicker, tyControls.Dial, tyControls.Dialogs, tyControls.Dialogs.About,
-  tyControls.Dialogs.IconBrowser, tyControls.Dialogs.Progress, tyControls.Dialogs.TaskDialog,
-  tyControls.DirectoryEdit, tyControls.Divider, tyControls.DropButtons, tyControls.Edit,
-  tyControls.EditButton, tyControls.Empty, tyControls.ExPanel, tyControls.FileNameEdit,
-  tyControls.FilterComboBox, tyControls.FloatSpinEdit, tyControls.FlowPanel,
-  tyControls.FontComboBox, tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.Form,
-  tyControls.FormSurface, tyControls.Gauge, tyControls.GearActivityIndicator, tyControls.GearDial,
-  tyControls.GlowLabel, tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid,
-  tyControls.GridPanel, tyControls.GroupBox, tyControls.HSColorPicker, tyControls.HeaderControl,
-  tyControls.Hint, tyControls.HtmlLabel, tyControls.IconFont, tyControls.Icons.Lucide,
-  tyControls.Image, tyControls.ImageCollection, tyControls.ImageView, tyControls.LColorPicker,
+  tyControls.CurrencyEdit, tyControls.DB.Choices, tyControls.DB.CtrlGrid, tyControls.DB.DateTime,
+  tyControls.DB.Edits, tyControls.DB.Grid, tyControls.DB.Image, tyControls.DB.Lists,
+  tyControls.DB.Navigator, tyControls.DB.RichEdit, tyControls.DateTimePicker, tyControls.Dial,
+  tyControls.Dialogs, tyControls.Dialogs.About, tyControls.Dialogs.IconBrowser,
+  tyControls.Dialogs.Progress, tyControls.Dialogs.TaskDialog, tyControls.DirectoryEdit,
+  tyControls.Divider, tyControls.DropButtons, tyControls.Edit, tyControls.EditButton,
+  tyControls.Empty, tyControls.ExPanel, tyControls.FileNameEdit, tyControls.FilterComboBox,
+  tyControls.FloatSpinEdit, tyControls.FlowPanel, tyControls.FontComboBox, tyControls.FontListBox,
+  tyControls.FontSizeComboBox, tyControls.Form, tyControls.FormSurface, tyControls.Gauge,
+  tyControls.GearActivityIndicator, tyControls.GearDial, tyControls.GlowLabel,
+  tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid, tyControls.GridPanel,
+  tyControls.GroupBox, tyControls.HSColorPicker, tyControls.HeaderControl, tyControls.Hint,
+  tyControls.HtmlLabel, tyControls.IconFont, tyControls.Icons.Lucide, tyControls.Image,
+  tyControls.ImageCollection, tyControls.ImageView, tyControls.LColorPicker,
   tyControls.LabeledEdit, tyControls.LevelMeter, tyControls.LinkLabel, tyControls.ListBox,
   tyControls.ListGroupPanel, tyControls.ListView, tyControls.MRUComboBox, tyControls.MaskEdit,
   tyControls.Memo, tyControls.Menu, tyControls.Meter, tyControls.MultiTrackBar,
@@ -3002,6 +3003,52 @@ type
     property AutoDropDown;
   end;
 
+  TGenDBCtrlGrid = class(TTyCustomDBCtrlGrid)
+  published
+    property Version;
+    property Align;
+    property Anchors;
+    property BorderSpacing;
+    property Constraints;
+    property DataSource;
+    property RowCount;
+    property ColCount;
+    property Orientation;
+    property PanelWidth;
+    property PanelHeight;
+    property PanelBorder;
+    property AllowInsert;
+    property AllowDelete;
+    property SelectedColor;
+    property Enabled;
+    property Font;
+    property ParentFont;
+    property ParentShowHint;
+    property ShowHint;
+    property PopupMenu;
+    property TabOrder;
+    property TabStop;
+    property Visible;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property OnClick;
+    property OnDblClick;
+    property OnEnter;
+    property OnExit;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnMouseDown;
+    property OnMouseMove;
+    property OnMouseUp;
+    property OnMouseWheel;
+    property OnMouseWheelDown;
+    property OnMouseWheelUp;
+    property OnPaintPanel;
+    property OnResize;
+  end;
+
   TGenDBCurrencyEdit = class(TTyCustomDBCurrencyEdit)
   published
     property Version;
@@ -3403,6 +3450,8 @@ type
     property Visible;
     property Font;
     property ShowHint;
+    property TabOrder;
+    property TabStop;
     property OnClick;
     property OnDblClick;
     property OnMouseDown;
@@ -3434,6 +3483,12 @@ type
     property ParentShowHint;
     property Action;
     property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
     property StyleClass;
     property StyleOverride;
     property Controller;
@@ -3623,6 +3678,8 @@ type
     property EmptyValue;
     property DisplayEmpty;
     property ScrollListDataset;
+    property DropDownAlign;
+    property ShowColumnHeaders;
   end;
 
   TGenDBLookupListBox = class(TTyCustomDBLookupListBox)
@@ -3700,6 +3757,7 @@ type
     property DisplayEmpty;
     property ReadOnly;
     property ScrollListDataset;
+    property ShowColumnHeaders;
   end;
 
   TGenDBMaskEdit = class(TTyCustomDBMaskEdit)
@@ -3899,6 +3957,9 @@ type
     property ShowButtonHints;
     property VisibleButtons;
     property Images;
+    property RepeatButtons;
+    property RepeatDelay;
+    property RepeatInterval;
   end;
 
   TGenDBNumericEdit = class(TTyCustomDBNumericEdit)
@@ -4113,6 +4174,98 @@ type
     property OnChange;
     property Align;
     property Anchors;
+    property DataField;
+    property DataSource;
+  end;
+
+  TGenDBRichEdit = class(TTyCustomDBRichEdit)
+  published
+    property Version;
+    property Align;
+    property Anchors;
+    property BorderSpacing;
+    property Constraints;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property ParentShowHint;
+    property PopupMenu;
+    property TabOrder;
+    property TabStop;
+    property Action;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property WrapMode;
+    property Zoom;
+    property ReadOnly;
+    property DragDropEditing;
+    property AcceptDrops;
+    property WantTabs;
+    property TextEncoding;
+    property TextCodePage;
+    property ScrollBarAutoHide;
+    property CaretWhenReadOnly;
+    property FocusOnClick;
+    property AllowSelection;
+    property ScrollBars;
+    property AutoHeight;
+    property PlainText;
+    property ColorMode;
+    property PaperColor;
+    property OnChange;
+    property OnSelectionChange;
+    property OnModifiedChange;
+    property OnZoomChange;
+    property OnEditRefused;
+    property OnLinkClick;
+    property FollowBookmarkLinks;
+    property OnFollowLink;
+    property OnObjectClick;
+    property OnObjectDblClick;
+    property OnObjectResize;
+    property OnDropFiles;
+    property OnLoadProgress;
+    property OnSaveProgress;
+    property OnFindProgress;
+    property OnFindDone;
+    property OnReplaceDone;
+    property OnFallbackFont;
+    property OnContentSizeChange;
+    property OnClick;
+    property OnDblClick;
+    property OnEnter;
+    property OnExit;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property OnShowHint;
+    property OnPaint;
+    property OnEditingDone;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property AutoDisplay;
     property DataField;
     property DataSource;
   end;
@@ -13014,7 +13167,7 @@ type
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..205, 0..1] of TClass = (
+  CGenMimics: array[0..207, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -13061,6 +13214,7 @@ const
     (TGenDBCalendar, TTyDBCalendar),
     (TGenDBCheckBox, TTyDBCheckBox),
     (TGenDBComboBox, TTyDBComboBox),
+    (TGenDBCtrlGrid, TTyDBCtrlGrid),
     (TGenDBCurrencyEdit, TTyDBCurrencyEdit),
     (TGenDBDateTimePicker, TTyDBDateTimePicker),
     (TGenDBEdit, TTyDBEdit),
@@ -13076,6 +13230,7 @@ const
     (TGenDBNumericEdit, TTyDBNumericEdit),
     (TGenDBRadioGroup, TTyDBRadioGroup),
     (TGenDBRating, TTyDBRating),
+    (TGenDBRichEdit, TTyDBRichEdit),
     (TGenDBSegmented, TTyDBSegmented),
     (TGenDBSpinEdit, TTyDBSpinEdit),
     (TGenDBText, TTyDBText),
