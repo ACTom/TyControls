@@ -2370,6 +2370,22 @@ msgstr "上移"
 msgid "Move Down"
 msgstr "下移"
 
+#: tycontrols.strconsts.rsdlglgeaddseparator
+msgid "Add Separator"
+msgstr "加分隔线"
+
+#: tycontrols.strconsts.rsdlglgeseparator
+msgid "(separator)"
+msgstr "（分隔线）"
+
+#: tycontrols.strconsts.rsdlglgehidden
+msgid "(hidden)"
+msgstr "（隐藏）"
+
+#: tycontrols.strconsts.rsdlglgedisabled
+msgid "(disabled)"
+msgstr "（禁用）"
+
 #: tycontrols.strconsts.rsdlgnodestitle
 msgid "Nodes"
 msgstr "节点"

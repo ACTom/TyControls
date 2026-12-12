@@ -190,6 +190,11 @@ resourcestring
   rsDlgLgeDelete          = 'Delete';
   rsDlgLgeUp              = 'Move Up';
   rsDlgLgeDown            = 'Move Down';
+  rsDlgLgeAddSeparator    = 'Add Separator';
+  { #482: how a row of the list group panel is named in its structure editor's tree. }
+  rsDlgLgeSeparator       = '(separator)';
+  rsDlgLgeHidden          = '(hidden)';
+  rsDlgLgeDisabled        = '(disabled)';
   { The node/option structure editors (TreeView, Cascader) share one button vocabulary. }
   rsDlgNodesTitle         = 'Nodes';
   rsDlgCascTitle          = 'Options';

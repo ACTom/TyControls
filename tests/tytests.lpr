@@ -417,7 +417,9 @@ uses
   test.choices.wordwrap,
   test.toggleswitch.state,
   test.trackbar.tip,
-  test.linklabel.keys;
+  test.linklabel.keys,
+  test.buttongroup.vcl,
+  test.listgrouppanel.vcl;
 
 type
   TTyTestRunner = class(TTestRunner)
