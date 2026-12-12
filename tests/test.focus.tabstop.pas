@@ -50,7 +50,8 @@ uses
   tyControls.HtmlLabel, tyControls.LinkLabel, tyControls.PreviewBox, tyControls.Form,
   { the data-aware controls (tycontrols_db), both sides }
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.DateTime,
-  tyControls.DB.Navigator, tyControls.DB.Grid;
+  tyControls.DB.Navigator, tyControls.DB.Grid, tyControls.DB.Image, tyControls.DB.RichEdit,
+  tyControls.DB.CtrlGrid;
 
 type
   { Any windowed TyControl, as a class reference — TabStop is published on
@@ -333,9 +334,9 @@ begin
     TTyDBEdit, TTyDBMaskEdit, TTyDBNumericEdit, TTyDBCurrencyEdit, TTyDBSpinEdit,
     TTyDBFloatSpinEdit, TTyDBMemo, TTyDBCheckBox, TTyDBToggleSwitch, TTyDBSegmented,
     TTyDBRating, TTyDBComboBox, TTyDBLookupComboBox, TTyDBListBox, TTyDBLookupListBox,
-    TTyDBDateTimePicker, TTyDBCalendar,
-    { The data-aware grid is a grid: it takes the keys, as the string grid does. }
-    TTyDBGrid);
+    TTyDBDateTimePicker, TTyDBCalendar, TTyDBImage, TTyDBRichEdit,
+    { Both data-aware grids handle record-navigation keys on the grid itself. }
+    TTyDBGrid, TTyDBCtrlGrid);
 end;
 
 { Containers and chrome. Every one of these either holds the real controls as children
@@ -931,9 +932,9 @@ begin
     TTyDBEdit, TTyDBMaskEdit, TTyDBNumericEdit, TTyDBCurrencyEdit, TTyDBSpinEdit,
     TTyDBFloatSpinEdit, TTyDBMemo, TTyDBCheckBox, TTyDBToggleSwitch, TTyDBSegmented,
     TTyDBRating, TTyDBComboBox, TTyDBLookupComboBox, TTyDBListBox, TTyDBLookupListBox,
-    TTyDBDateTimePicker, TTyDBCalendar,
-    { The data-aware grid is a grid: it takes the keys, as the string grid does. }
-    TTyDBGrid,
+    TTyDBDateTimePicker, TTyDBCalendar, TTyDBImage,
+    { Both data-aware grids handle record-navigation keys on the grid itself. }
+    TTyDBGrid, TTyDBCtrlGrid,
     { The property grid: a value list editor with an inline editor of its own (#65). }
     TTyPropertyGrid);
 end;

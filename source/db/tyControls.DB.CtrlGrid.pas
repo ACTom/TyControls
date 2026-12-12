@@ -356,29 +356,40 @@ begin
   FLinks.Add(Link);
 end;
 
-procedure PaintReplicaChildren(ADc: HDC; AParent: TWinControl);
+procedure PaintReplicaChildren(ACanvas: TCanvas; AParent: TWinControl;
+  const AScale: TTyCanvasScale);
 var
   I, Saved: Integer;
   Child: TControl;
+  ChildCanvas: TCanvas;
+  R: TRect;
+  DC: HDC;
 begin
+  DC := ACanvas.Handle;
   for I := 0 to AParent.ControlCount - 1 do
   begin
     Child := AParent.Controls[I];
     if not Child.Visible or (Child.Width <= 0) or (Child.Height <= 0) then Continue;
-    Saved := SaveDC(ADc);
+    if Child is TCustomControl then ChildCanvas := TCustomControlAccess(Child).Canvas
+    else if Child is TGraphicControl then ChildCanvas := TGraphicControl(Child).Canvas
+    else Continue;
+    R := TyCanvasRect(ACanvas, Child.BoundsRect);
+    Saved := SaveDC(DC);
     try
-      MoveWindowOrg(ADc, Child.Left, Child.Top);
-      IntersectClipRect(ADc, 0, 0, Child.Width, Child.Height);
+      TyRegisterRasterCanvas(ChildCanvas, AScale);
+      MoveWindowOrg(DC, R.Left, R.Top);
+      IntersectClipRect(DC, 0, 0, R.Right - R.Left, R.Bottom - R.Top);
       if Child is TCustomControl then
       begin
         if Child is TTyCustomRichEdit then TTyCustomRichEdit(Child).FinishLoading;
-        TCustomControlAccess(Child).PaintWindow(ADc);
-        PaintReplicaChildren(ADc, TWinControl(Child));
+        TCustomControlAccess(Child).PaintWindow(DC);
+        PaintReplicaChildren(ACanvas, TWinControl(Child), AScale);
       end
-      else if Child is TGraphicControl then
-        Child.Perform(LM_PAINT, WParam(ADc), 0);
+      else
+        Child.Perform(LM_PAINT, WParam(DC), 0);
     finally
-      RestoreDC(ADc, Saved);
+      TyUnregisterRasterCanvas(ChildCanvas);
+      RestoreDC(DC, Saved);
     end;
   end;
 end;
@@ -387,15 +398,17 @@ procedure TPanelReplica.Paint(ACanvas: TCanvas; const ARect: TRect);
 var
   I, Saved: Integer;
   DC: HDC;
+  R: TRect;
 begin
   for I := 0 to FLinks.Count - 1 do
     TDataLinkAccess(FLinks[I]).RecordChanged(nil);
   DC := ACanvas.Handle;
+  R := TyCanvasRect(ACanvas, ARect);
   Saved := SaveDC(DC);
   try
-    MoveWindowOrg(DC, ARect.Left, ARect.Top);
-    IntersectClipRect(DC, 0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
-    PaintReplicaChildren(DC, FRoot);
+    MoveWindowOrg(DC, R.Left, R.Top);
+    IntersectClipRect(DC, 0, 0, R.Right - R.Left, R.Bottom - R.Top);
+    PaintReplicaChildren(ACanvas, FRoot, TyCanvasDeviceScale(ACanvas));
   finally
     RestoreDC(DC, Saved);
   end;
@@ -836,14 +849,14 @@ begin
     Painter.Free;
   end;
   if AHasRecord and Assigned(FOnPaintPanel) then
-    FOnPaintPanel(Self, ACanvas, AIndex, ARect, ASelected);
+    FOnPaintPanel(Self, ACanvas, AIndex, TyCanvasRect(ACanvas, ARect), ASelected);
 end;
 
 procedure TTyCustomDBCtrlGrid.Paint;
 var
   Painter: TTyPainter;
   I, Count, Current, Saved, PaintDC: Integer;
-  R: TRect;
+  R, ClipR: TRect;
   Replica: TPanelReplica;
 begin
   if FPaintingPanels or (FVisibleRows * FVisibleCols = 0) then Exit;
@@ -865,10 +878,11 @@ begin
     begin
       if (I = Current) or ((I = 0) and (csDesigning in ComponentState)) then Continue;
       R := PanelRect(I);
-      if not RectVisible(Canvas.Handle, R) then Continue;
+      ClipR := TyCanvasRect(Canvas, R);
+      if not RectVisible(Canvas.Handle, ClipR) then Continue;
       PaintDC := SaveDC(Canvas.Handle);
       try
-        IntersectClipRect(Canvas.Handle, R.Left, R.Top, R.Right, R.Bottom);
+        IntersectClipRect(Canvas.Handle, ClipR.Left, ClipR.Top, ClipR.Right, ClipR.Bottom);
         if I < Count then
         begin
           Saved := FDataLink.ActiveRecord;
@@ -896,7 +910,6 @@ procedure TTyCustomDBCtrlGrid.MouseDown(Button: TMouseButton; Shift: TShiftState
 begin
   inherited MouseDown(Button, Shift, X, Y);
   if Button <> mbLeft then Exit;
-  if CanSetFocus then SetFocus;
   PanelIndex := PanelAt(X, Y);
 end;
 
