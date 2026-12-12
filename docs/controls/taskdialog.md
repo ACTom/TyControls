@@ -42,7 +42,9 @@ if tfVerificationFlagChecked in TaskDialog1.Flags then
 
 `MainIcon` 用 LCL 的枚举（`tdiNone`、`tdiWarning`、`tdiError`、`tdiInformation`、`tdiShield`、`tdiQuestion`）。VCL 的 `MainIcon` 是整数常量，名字相同，写名字的代码照样能编。
 
-没有的：`CustomMainIcon` / `CustomFooterIcon`（自定义图标）、`ProgressBar.State` / `MarqueeSpeed`（进度条的颜色状态和速度）、`HelpContext`、`OnNavigated`、LCL 4 的 `QueryChoices` / `SimpleQuery`（输入框）。
+VCL 的 `CustomMainIcon` / `CustomFooterIcon` 是 `TIcon`；这里和库里其他显示图标的控件一样用图片列表：图标放进 `Images`，用 `CustomMainIconName`（或 `CustomMainIconIndex`）、`CustomFooterIconName`（或 `CustomFooterIconIndex`）选。设了就自动加上 `tfUseHiconMain` / `tfUseHiconFooter`，和 VCL 设 `CustomMainIcon` 时一样；清掉就去掉。
+
+没有的：`HelpContext`、`OnNavigated`、LCL 4 的 `QueryChoices` / `SimpleQuery`（输入框）。
 
 ## 属性
 
@@ -56,13 +58,17 @@ if tfVerificationFlagChecked in TaskDialog1.Flags then
 | `CollapseButtonCaption` | 空 | 展开时按钮上的字；空时用 `ExpandButtonCaption`，也空就是「隐藏详细信息」（同 LCL 4） |
 | `FooterText` | 空 | 页脚，画在一条分隔线下面 |
 | `VerificationText` | 空 | 复选框的文字（「不再提示」之类）。非空时才有复选框；勾没勾在 `Flags` 的 `tfVerificationFlagChecked` 里 |
-| `MainIcon` | `tdiInformation` | 主图标：圆底加符号，颜色取主题的状态色（`--info`、`--warning`、`--danger`，盾牌用 `--success`），符号用对应的 `--on-*` |
+| `MainIcon` | `tdiInformation` | 主图标：圆底加符号，颜色取主题的状态色（`--info`、`--warning`、`--danger`，盾牌用 `--success`），符号用对应的 `--on-*`。显示自定义图标时不用它 |
 | `FooterIcon` | `tdiNone` | 页脚前的小图标，同上 |
+| `Images` | 空 | 自定义图标所在的图片列表（`TCustomImageList`：`TImageList`、`TTyVirtualImageList` 都行），主图标和页脚图标共用 |
+| `CustomMainIconName` | 空 | 用 `Images` 里哪个图标代替 `MainIcon`，按名字找（列表要有名字，比如 `TTyVirtualImageList`）；列表重新排过序也还是那个图标。名字找不到时退回 `CustomMainIconIndex`。对象检查器里这几个属性都是带图的下拉列表 |
+| `CustomMainIconIndex` | `-1` | 同上，按序号；`-1` 是不用。设了名字时写进窗体文件的是名字 |
+| `CustomFooterIconName`、`CustomFooterIconIndex` | 空、`-1` | 同上，代替 `FooterIcon` |
 | `CommonButtons` | `[tcbOk, tcbCancel]` | 标准按钮。顺序和消息框一样，从右往左是 是、否、确定、重试、取消、关闭 |
 | `DefaultButton` | `tcbOk` | 默认按钮（按回车就是它，打开时焦点也在它上面），在 `CommonButtons` 里才算 |
 | `Buttons` | 空 | 自己的按钮：`Caption`、`ModalResult`（新加的一项是 100 加序号，避开 `mrNone`..`mrClose`）、`Default`、`Enabled`、`CommandLinkHint`。放在按钮栏最右边，排在标准按钮前面；有 `tfUseCommandLinks` 时变成正文下面的命令链接 |
 | `RadioButtons` | 空 | 单选项：`Caption`、`Default`（打开时选中它）、`Enabled`。`ModalResult` 用来区分是哪一项 |
-| `ProgressBar` | | `Min`（0）、`Max`（100）、`Position`（0）。`tfShowProgressBar` 时显示 |
+| `ProgressBar` | | `Min`（0）、`Max`（100）、`Position`（0）；`State`（`pbsNormal`）是进度条的状态，`pbsError` 出错（红）、`pbsPaused` 暂停（黄），同 [TTyProgressBar](progressbar.md) 的 `State`；`MarqueeSpeed`（0）是跑马灯每走一步隔多少毫秒，0 就用进度条自己的速度（`MarqueeInterval` 的默认值 10）。`tfShowProgressBar` 或 `tfShowMarqueeProgressBar` 时显示 |
 | `Flags` | `[tfAllowDialogCancellation]` | 见下 |
 
 自己的按钮里有一项 `Default` 为 `True` 时，它就是默认按钮，`DefaultButton` 不再管用。一个集合里只能有一项是默认，设了这一项，原来那一项就不是了。
@@ -79,14 +85,16 @@ if tfVerificationFlagChecked in TaskDialog1.Flags then
 | `tfExpandFooterArea` | 详细信息显示在页脚下面，而不是正文下面 |
 | `tfVerificationFlagChecked` | 复选框打开时勾上；关闭后表示用户有没有勾 |
 | `tfShowProgressBar` | 显示进度条 |
-| `tfShowMarqueeProgressBar` | 显示来回走的进度条（不知道还要多久时用）。和上一项同时有时，以这一项为准 |
+| `tfShowMarqueeProgressBar` | 显示跑马灯进度条（不知道还要多久时用），就是 `Style = pbstMarquee` 的 `TTyProgressBar`，速度看 `ProgressBar.MarqueeSpeed`。和上一项同时有时，以这一项为准 |
+| `tfUseHiconMain` | 主图标显示 `Images` 里选的那个（`CustomMainIconName` / `CustomMainIconIndex`）。设这两个属性时自动加上、清掉时自动去掉；自己从 `Flags` 里拿掉，就又显示 `MainIcon` |
+| `tfUseHiconFooter` | 同上，页脚图标 |
 | `tfCallbackTimer` | 大约每 200 毫秒触发一次 `OnTimer` |
 | `tfNoDefaultRadioButton` | 打开时一个单选项都不选 |
 | `tfPositionRelativeToWindow` | 在 `TTyTaskDialog` 所在的窗体上居中；没有这一项时在屏幕上居中 |
 | `tfCanBeMinimized` | 标题栏上多一个最小化按钮 |
 | `tfRtlLayout` | 从右到左排：图标在右，文字靠右 |
 
-LCL 的这几项在这里没有作用：`tfUseHiconMain`、`tfUseHiconFooter`（没有自定义图标）；`tfForceNonNative`、`tfEmulateClassicStyle`（它本来就不是系统对话框，也总是跟着主题）；LCL 4 才有的 `tfNoSetForeGround`、`tfSizeToContent`（窗口总是按内容定大小）、`tfQuery` 一类（没有输入框）。
+LCL 的这几项在这里没有作用：`tfForceNonNative`、`tfEmulateClassicStyle`（它本来就不是系统对话框，也总是跟着主题）；LCL 4 才有的 `tfNoSetForeGround`、`tfSizeToContent`（窗口总是按内容定大小）、`tfQuery` 一类（没有输入框）。
 
 ## 运行时
 
@@ -101,7 +109,7 @@ LCL 的这几项在这里没有作用：`tfUseHiconMain`、`tfUseHiconFooter`（
 | `Form`、`Handle` | 对话框打开期间的窗体和窗口句柄，其余时候是 `nil` 和 0 |
 | `BuildForm` | 只建窗体不显示，调用方负责释放；`OnDialogConstructed` 这时已经触发 |
 
-对话框开着的时候改 `Title`、`Text`、`ExpandedText`、`FooterText`、`ProgressBar.Position`（以及 `Min`、`Max`），或者某一项的 `Caption`、`Enabled`，窗口马上跟着变，高度不够会自己长高。
+对话框开着的时候改 `Title`、`Text`、`ExpandedText`、`FooterText`、`ProgressBar.Position`（以及 `Min`、`Max`、`State`、`MarqueeSpeed`），或者某一项的 `Caption`、`Enabled`，窗口马上跟着变，高度不够会自己长高。开着时换自定义图标（或清掉、或图片列表变了），已经显示的图标马上换。
 
 ## 事件
 
@@ -133,7 +141,10 @@ end;
 
 - 主说明用 `color: var(--accent); font-size: var(--font-size-title); font-weight: var(--font-weight-bold)`，皮肤改这几个令牌就能改它。
 - 图标的底色和符号色用状态色令牌（`--info`/`--on-info`、`--warning`/`--on-warning`、`--danger`/`--on-danger`、`--success`/`--on-success`），和 [TTyAlert](alert.md) 一样。
+- 自定义图标不加底色：图片保持原来的颜色；图标字体里的字形用正文的文字颜色画。
+- 「显示详细信息」按钮是平的按钮，文字前面一个箭头，收起时朝下，展开时朝上。
+- 进度条出错、暂停时的颜色是进度条的令牌 `--progress-error`、`--progress-paused`（主题没写就用 `--danger`、`--warning`），见 [TTyProgressBar](progressbar.md)。
 - 命令链接是平的按钮（`TyButton` 的 `ghost` 样式），鼠标移上去才有底色；说明文字用 `TyTextHint` 的颜色。
 - 按钮栏、单选项、复选框、进度条、分隔线都是库里现成的控件，跟着各自的主题规则。
 
-没有新增主题键和令牌。
+任务对话框自己没有新增主题键和令牌。

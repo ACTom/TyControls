@@ -2,9 +2,18 @@ unit tyControls.ProgressBar;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Graphics, ExtCtrls,
+  Classes, SysUtils, Types, Math, Controls, Graphics, ExtCtrls, ComCtrls,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller, tyControls.Animation;
 type
+  { #492. LCL's and VCL's TProgressBarState (pbsNormal, pbsError, pbsPaused): LCL has it from
+    4.0 in ComCtrls, and this IS that type there, so code written against TProgressBar compiles
+    unchanged; on 3.0, which lacks it, the same names are declared here. }
+{$IF DECLARED(TProgressBarState)}
+  TTyProgressBarState = TProgressBarState;
+{$ELSE}
+  TTyProgressBarState = (pbsNormal, pbsError, pbsPaused);
+{$ENDIF}
+
   { All four fill directions LCL has (TProgressBarOrientation, comctrls.pp:1801):
     left->right, bottom->up, right->left and top->down. The last two used to be
     unreachable, so an RTL layout and a "draining" meter could not be drawn at all. }
@@ -21,6 +30,16 @@ type
     FPosAnim: TTyAnimator;     // 0..1 traversal driving FAnimFrom -> FAnimTo
     FAnimFrom, FAnimTo: Single; // displayed-position endpoints (in Min..Max units)
     FTimer: TTimer;            // lazy; only created when actually animating
+    { #492. }
+    FStyle: TProgressBarStyle;
+    FMarqueeInterval: Integer;
+    FState: TTyProgressBarState;
+    FMarqueePhase: Double;     // where the marquee block is, 0..1 across the track
+    FMarqueeTimer: TTimer;     // lazy; only while the marquee can be seen moving
+    procedure SetStyle(AValue: TProgressBarStyle);
+    procedure SetMarqueeInterval(AValue: Integer);
+    procedure SetState(AValue: TTyProgressBarState);
+    procedure SetAnimationsEnabled(AValue: Boolean);
     procedure SetMin(const AValue: Integer);
     procedure SetMax(const AValue: Integer);
     procedure SetPosition(const AValue: Integer);
@@ -45,6 +64,24 @@ type
     // state. Runtime always routes through SetPosition (which snaps headless);
     // this is the test seam so the animation is reachable without a window.
     procedure SetPositionAnimating(AValue: Integer);
+    { #492. Starts the marquee's timer when it can be seen moving -- Style is pbstMarquee,
+      AnimationsEnabled, the bar enabled and visible on a parent with a window, not in the
+      designer -- and stops it otherwise. Paint and every tick ask again. }
+    procedure UpdateMarquee;
+    { #492. Step seam: moves the marquee on by ATicks steps of MarqueeInterval (no wall
+      clock); the timer calls it with 1. }
+    procedure AdvanceMarquee(ATicks: Integer);
+    { #492. The fill for State: the fill as it is for pbsNormal; for pbsError --progress-error,
+      for pbsPaused --progress-paused -- the bar's own StyleOverride first, then the theme. The
+      built-in base layer defines them as var(--danger) / var(--warning), so a theme that leaves
+      them out gets its own danger / warning colours. }
+    function StateFill(const AFill: TTyFill): TTyFill;
+    { #492. Whether the marquee timer is running, and its interval (-1 without one); tests. }
+    function MarqueeRunning: Boolean;
+    function MarqueeTimerInterval: Integer;
+    { #492. The marquee timer's tick: asks UpdateMarquee again (the bar may have been hidden,
+      disabled or taken off its parent since), then steps once if it still runs. }
+    procedure MarqueeTick(Sender: TObject);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -78,7 +115,22 @@ type
     // On by default. When enabled and the control has a window handle, changing
     // Position eases the fill from the old to the new value; with no handle
     // (every render test) it snaps, preserving the existing exact-pixel tests.
-    property AnimationsEnabled: Boolean read FAnimEnabled write FAnimEnabled default True;
+    { #492: and moves the marquee (Style = pbstMarquee); off, the marquee block stands still. }
+    property AnimationsEnabled: Boolean read FAnimEnabled write SetAnimationsEnabled default True;
+    { #492. LCL's and VCL's Style: pbstNormal fills up to Position; pbstMarquee shows a block
+      that runs along the track over and over -- busy, for how long nobody knows -- and ignores
+      Position and BarShowText. It moves only while it can be seen and AnimationsEnabled is on. }
+    property Style: TProgressBarStyle read FStyle write SetStyle default pbstNormal;
+    { #492. VCL's MarqueeInterval: the milliseconds between two steps of the marquee; smaller
+      is faster. One step moves the block 1/150 of a run, so 10 (the default) runs the track in
+      1.5 s. }
+    property MarqueeInterval: Integer read FMarqueeInterval write SetMarqueeInterval default 10;
+    { #492. VCL's State (LCL 4's TProgressBar has it too): pbsError draws the fill in
+      --progress-error (else the theme's --danger), pbsPaused in --progress-paused (else
+      --warning); pbsNormal is the theme's TyProgressFill. }
+    property State: TTyProgressBarState read FState write SetState default pbsNormal;
+    { #492. Where the marquee block is: 0 off the start of the track, 1 off its end. }
+    property MarqueePhase: Double read FMarqueePhase;
     // Fired whenever Position (or Min/Max) actually changes — i.e. after the
     // "if = then Exit" guard in the setters, so a same-value set never fires.
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
@@ -134,6 +186,9 @@ type
     property BarShowText;
     property BarTextFormat;
     property AnimationsEnabled;
+    property Style;
+    property MarqueeInterval;
+    property State;
     property OnChange;
     property Align;
     property Anchors;
@@ -143,6 +198,23 @@ function TyProgressFillRect(const ATrack: TRect; AMin, AMax, APosition: Integer;
   AOrientation: TTyProgressOrientation = tpoHorizontal): TRect;
 
 implementation
+
+const
+  cMarqueeSteps   = 150;    // steps of MarqueeInterval for the block to run the track once
+  cMarqueeSegment = 0.25;   // the block, as a part of the track
+
+{ Where a block ASeg long is at APhase (0..1) on a track from AFrom to ATo: wholly before it at
+  0, wholly past it at 1, clipped to the track. Empty (Y <= X) when it is off the track. }
+function MarqueeSpan(APhase: Double; AFrom, ATo, ASeg: Integer): TPoint;
+var
+  travel: Double;
+  a: Integer;
+begin
+  travel := (ATo - AFrom) + ASeg;
+  a := AFrom - ASeg + Round(APhase * travel);
+  Result.X := Math.Max(a, AFrom);
+  Result.Y := Math.Min(a + ASeg, ATo);
+end;
 
 function TyProgressFillRect(const ATrack: TRect; AMin, AMax, APosition: Integer;
   AOrientation: TTyProgressOrientation = tpoHorizontal): TRect;
@@ -223,6 +295,10 @@ begin
   FPosAnim.Easing := teEaseOutCubic;
   FAnimFrom := FPosition;
   FAnimTo := FPosition;
+  FStyle := pbstNormal;
+  FMarqueeInterval := 10;     // VCL's default
+  FState := pbsNormal;
+  FMarqueePhase := 0.5;       // standing still, the block is in the middle
   Width := 200;
   Height := TyDensityHeight(ActiveController, 20);
 end;
@@ -232,6 +308,7 @@ begin
   // FTimer is owned by Self (would be freed by DestroyComponents), but free it
   // explicitly first so the OnTimer callback can never fire mid-teardown.
   FreeAndNil(FTimer);
+  FreeAndNil(FMarqueeTimer);
   inherited Destroy;
 end;
 
@@ -341,6 +418,99 @@ begin
   if Assigned(FOnChange) then FOnChange(Self);
 end;
 
+procedure TTyCustomProgressBar.SetStyle(AValue: TProgressBarStyle);
+begin
+  if FStyle = AValue then Exit;
+  FStyle := AValue;
+  UpdateMarquee;
+  Invalidate;
+end;
+
+procedure TTyCustomProgressBar.SetMarqueeInterval(AValue: Integer);
+begin
+  if AValue < 1 then AValue := 1;
+  if FMarqueeInterval = AValue then Exit;
+  FMarqueeInterval := AValue;
+  if FMarqueeTimer <> nil then FMarqueeTimer.Interval := AValue;
+end;
+
+procedure TTyCustomProgressBar.SetState(AValue: TTyProgressBarState);
+begin
+  if FState = AValue then Exit;
+  FState := AValue;
+  Invalidate;
+end;
+
+procedure TTyCustomProgressBar.SetAnimationsEnabled(AValue: Boolean);
+begin
+  if FAnimEnabled = AValue then Exit;
+  FAnimEnabled := AValue;
+  UpdateMarquee;
+end;
+
+procedure TTyCustomProgressBar.UpdateMarquee;
+begin
+  { A graphic control paints onto its parent: "can be seen moving" needs the parent's window.
+    Headless tests have none, so the block stands still there and renders are exact. }
+  if (FStyle = pbstMarquee) and FAnimEnabled and Enabled and IsVisible and (Parent <> nil)
+     and Parent.HandleAllocated and not (csDesigning in ComponentState) then
+  begin
+    if FMarqueeTimer = nil then
+    begin
+      FMarqueeTimer := TTimer.Create(Self);
+      FMarqueeTimer.Enabled := False;
+      FMarqueeTimer.OnTimer := @MarqueeTick;
+    end;
+    FMarqueeTimer.Interval := FMarqueeInterval;
+    FMarqueeTimer.Enabled := True;
+  end
+  else if FMarqueeTimer <> nil then
+    FMarqueeTimer.Enabled := False;
+end;
+
+function TTyCustomProgressBar.MarqueeRunning: Boolean;
+begin
+  Result := (FMarqueeTimer <> nil) and FMarqueeTimer.Enabled;
+end;
+
+function TTyCustomProgressBar.MarqueeTimerInterval: Integer;
+begin
+  if FMarqueeTimer <> nil then Result := FMarqueeTimer.Interval else Result := -1;
+end;
+
+procedure TTyCustomProgressBar.AdvanceMarquee(ATicks: Integer);
+begin
+  FMarqueePhase := FMarqueePhase + ATicks / cMarqueeSteps;
+  FMarqueePhase := FMarqueePhase - Floor(FMarqueePhase);
+  Invalidate;
+end;
+
+procedure TTyCustomProgressBar.MarqueeTick(Sender: TObject);
+begin
+  { Hidden, disabled or taken off its parent since the last tick: stop. }
+  UpdateMarquee;
+  if MarqueeRunning then AdvanceMarquee(1);
+end;
+
+function TTyCustomProgressBar.StateFill(const AFill: TTyFill): TTyFill;
+begin
+  Result := AFill;
+  case FState of
+    pbsError:
+      begin
+        Result := Default(TTyFill);
+        Result.Kind := tfkSolid;
+        Result.Color := StyleColor('--progress-error', AFill.Color);
+      end;
+    pbsPaused:
+      begin
+        Result := Default(TTyFill);
+        Result.Kind := tfkSolid;
+        Result.Color := StyleColor('--progress-paused', AFill.Color);
+      end;
+  end;
+end;
+
 procedure TTyCustomProgressBar.SetOrientation(const AValue: TTyProgressOrientation);
 begin
   if FOrientation = AValue then Exit;
@@ -403,8 +573,10 @@ var
   P: TTyPainter;
   S, FillS: TTyStyleSet;
   R, TrackR, FillR: TRect;
-  BW, DispPos: Integer;
+  BW, DispPos, seg: Integer;
   Ink: TTyColor;
+  span: TPoint;
+  ph: Double;
 begin
   P := TTyPainter.Create;
   try
@@ -420,6 +592,30 @@ begin
     // so headless renders are pixel-identical to the pre-animation behavior.
     DispPos := Round(DisplayPos);
     FillS := ActiveController.Model.ResolveStyle('TyProgressFill', '', []);
+    FillS.Background := StateFill(FillS.Background);   // #492: pbsError / pbsPaused
+    if FStyle = pbstMarquee then
+    begin
+      { #492: a block running along the track the way the fill grows; Position and the text
+        do not apply. }
+      ph := FMarqueePhase;
+      if FOrientation in [tpoRightToLeft, tpoVertical] then ph := 1 - ph;
+      if FOrientation in [tpoVertical, tpoTopDown] then
+      begin
+        seg := Math.Max(1, Round((TrackR.Bottom - TrackR.Top) * cMarqueeSegment));
+        span := MarqueeSpan(ph, TrackR.Top, TrackR.Bottom, seg);
+        FillR := Rect(TrackR.Left, span.X, TrackR.Right, span.Y);
+      end
+      else
+      begin
+        seg := Math.Max(1, Round((TrackR.Right - TrackR.Left) * cMarqueeSegment));
+        span := MarqueeSpan(ph, TrackR.Left, TrackR.Right, seg);
+        FillR := Rect(span.X, TrackR.Top, span.Y, TrackR.Bottom);
+      end;
+      if (FillR.Right > FillR.Left) and (FillR.Bottom > FillR.Top) then
+        P.FillBackground(FillR, FillS.Background, TyUniformCorners(FillS.BorderRadius));
+      P.EndPaint;
+      Exit;
+    end;
     FillR := TyProgressFillRect(TrackR, FMin, FMax, DispPos, FOrientation);
     if (FillR.Right > FillR.Left) and (FillR.Bottom > FillR.Top) then
     begin
@@ -469,6 +665,7 @@ end;
 
 procedure TTyCustomProgressBar.Paint;
 begin
+  UpdateMarquee;   // #492: begin moving once there is a window to move in
   RenderTo(Canvas, ClientRect, Font.PixelsPerInch);
 end;
 

@@ -219,6 +219,7 @@ uses
   test.dialogs.filebrowse,
   test.dialogs.textfile,
   test.dialogs.taskdialog,
+  test.progressbar.marquee,
   test.previewbox,
   test.imageview,
   test.chart,

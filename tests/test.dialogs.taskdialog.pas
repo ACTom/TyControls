@@ -6,9 +6,12 @@ unit test.dialogs.taskdialog;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Forms, Dialogs, LCLType, fpcunit, testregistry,
+  Classes, SysUtils, Types, Controls, Forms, Dialogs, LCLType, ImgList, ComCtrls, Graphics,
+  fpcunit, testregistry,
   tyControls.Dialogs, tyControls.Dialogs.TaskDialog, tyControls.Button, tyControls.TyLabel,
-  tyControls.HtmlLabel, tyControls.CheckBox, tyControls.StrConsts;
+  tyControls.HtmlLabel, tyControls.CheckBox, tyControls.ProgressBar, tyControls.Painter,
+  tyControls.ImageCollection, tyControls.ImageDraw, tyControls.ShellIcons, tyControls.StrConsts,
+  tyControls.Icons.Lucide, BGRABitmap, BGRABitmapTypes, test.dpi.support;
 type
   TTaskDialogTest = class(TTestCase)
   private
@@ -61,6 +64,11 @@ type
     procedure TestAFormFileHoldsTheItems;
     procedure TestLongCaptionsWidenTheDialog;
     procedure TestCreatedAndDestroyedComeInAPair;
+    procedure TestCustomIconsReplaceTheStockOnes;
+    procedure TestACustomIconByNameSurvivesAReorder;
+    procedure TestTheCustomIconFlagsComeFromTheFormFile;
+    procedure TestACustomGlyphTakesTheInkAPictureKeepsItsColours;
+    procedure TestTheProgressBarAssignsStateAndSpeed;
   end;
 
 implementation
@@ -427,6 +435,7 @@ begin
   AssertFalse('collapsed to begin with', FDlg.Expanded);
   AssertFalse('the details hidden', FForm.ExpandedControl.Visible);
   AssertEquals('the button offers them', rsTdShowDetails, FForm.ExpandButton.Caption);
+  AssertEquals('its chevron points down', Ord(tgChevronDown), Ord(FForm.ExpandButton.GlyphKind));
   h := FForm.ClientHeight;
   w := FForm.ExpandButton.Width;
   FForm.ExpandButton.Click;
@@ -434,6 +443,7 @@ begin
   AssertEquals('reported', 'expanded yes', Trim(FLog.Text));
   AssertTrue('shown', FForm.ExpandedControl.Visible);
   AssertEquals('the button offers to hide them', rsTdHideDetails, FForm.ExpandButton.Caption);
+  AssertEquals('its chevron points up', Ord(tgChevronUp), Ord(FForm.ExpandButton.GlyphKind));
   AssertTrue('the window grew', FForm.ClientHeight > h);
   AssertEquals('the button keeps its width', w, FForm.ExpandButton.Width);
   FForm.ExpandButton.Click;
@@ -466,12 +476,16 @@ begin
   FDlg.ProgressBar.Position := 25;
   Build;
   AssertNotNull('a bar', FForm.ProgressBar);
-  AssertNull('not a moving one', FForm.MarqueeBar);
   AssertEquals('at Position', 25, FForm.ProgressBar.Position);
   FDlg.ProgressBar.Position := 60;
   AssertEquals('set while open: followed', 60, FForm.ProgressBar.Position);
   FDlg.ProgressBar.Max := 200;
   AssertEquals('the range too', 200, FForm.ProgressBar.Max);
+  AssertEquals('a plain bar', Ord(pbstNormal), Ord(FForm.ProgressBar.Style));
+  FDlg.ProgressBar.State := pbsError;
+  AssertEquals('#492: the state too', Ord(pbsError), Ord(FForm.ProgressBar.State));
+  FDlg.ProgressBar.State := pbsPaused;
+  AssertEquals('paused', Ord(pbsPaused), Ord(FForm.ProgressBar.State));
   FDlg.Flags := FDlg.Flags - [tfShowProgressBar];
   Build;
   AssertNull('no flag, no bar', FForm.ProgressBar);
@@ -481,8 +495,15 @@ procedure TTaskDialogTest.TestAMarqueeBarForAMarqueeFlag;
 begin
   FDlg.Flags := FDlg.Flags + [tfShowProgressBar, tfShowMarqueeProgressBar];
   Build;
-  AssertNotNull('a moving bar', FForm.MarqueeBar);
-  AssertNull('the marquee wins', FForm.ProgressBar);
+  AssertNotNull('a bar', FForm.ProgressBar);
+  AssertEquals('#492: the marquee style wins', Ord(pbstMarquee), Ord(FForm.ProgressBar.Style));
+  AssertEquals('MarqueeSpeed 0: the bar''s own interval', 10, FForm.ProgressBar.MarqueeInterval);
+  FDlg.ProgressBar.MarqueeSpeed := 30;
+  AssertEquals('MarqueeSpeed is the interval', 30, FForm.ProgressBar.MarqueeInterval);
+  FDlg.Flags := FDlg.Flags - [tfShowProgressBar];
+  Build;
+  AssertEquals('the marquee flag alone', Ord(pbstMarquee), Ord(FForm.ProgressBar.Style));
+  AssertEquals('built with the speed', 30, FForm.ProgressBar.MarqueeInterval);
 end;
 
 procedure TTaskDialogTest.TestTheTimerReportsAndResets;
@@ -675,6 +696,231 @@ begin
   FreeAndNil(FForm);
   AssertEquals('destroyed, the form still there to look at',
     'created' + LineEnding + 'destroyed form', Trim(FLog.Text));
+end;
+
+{ A plain LCL image list with two pictures: no names, so a custom icon is chosen by index. }
+function TwoPictureList(AOwner: TComponent): TImageList;
+var
+  bmp: TBitmap;
+  i: Integer;
+begin
+  Result := TImageList.Create(AOwner);
+  Result.Width := 16;
+  Result.Height := 16;
+  for i := 0 to 1 do
+  begin
+    bmp := TBitmap.Create;
+    try
+      bmp.SetSize(16, 16);
+      bmp.Canvas.Brush.Color := clRed;
+      bmp.Canvas.FillRect(0, 0, 16, 16);
+      Result.Add(bmp, nil);
+    finally bmp.Free; end;
+  end;
+end;
+
+procedure TTaskDialogTest.TestCustomIconsReplaceTheStockOnes;
+var
+  il: TImageList;
+begin
+  il := TwoPictureList(nil);
+  try
+    FDlg.Text := 'Hello.';
+    FDlg.FooterText := 'The footer.';
+    FDlg.FooterIcon := tdiWarning;
+    FDlg.Images := il;
+    AssertFalse('nothing set: no flag', tfUseHiconMain in FDlg.Flags);
+    FDlg.CustomMainIconIndex := 1;
+    AssertTrue('setting it sets tfUseHiconMain, as VCL', tfUseHiconMain in FDlg.Flags);
+    FDlg.CustomFooterIconIndex := 0;
+    AssertTrue('and tfUseHiconFooter', tfUseHiconFooter in FDlg.Flags);
+    Build;
+    AssertSame('the main icon is the picture', il, FForm.MainIconView.Images);
+    AssertEquals('item 1', 1, FForm.MainIconView.ImageIndex);
+    AssertEquals('no status colours on it', '', FForm.MainIconView.StyleOverride);
+    AssertSame('the footer icon too', il, FForm.FooterIconView.Images);
+    AssertEquals('item 0', 0, FForm.FooterIconView.ImageIndex);
+    FForm.MainIconView.Icon := tdiError;
+    AssertEquals('Icon set over a picture: the picture keeps the theme ink', '',
+      FForm.MainIconView.StyleOverride);
+    AssertSame('and stays', il, FForm.MainIconView.Images);
+    { While open: cleared, it is the stock icon again. }
+    FDlg.CustomMainIconIndex := -1;
+    AssertFalse('cleared: the flag goes', tfUseHiconMain in FDlg.Flags);
+    AssertNull('the stock icon again', FForm.MainIconView.Images);
+    AssertTrue('the Icon set meanwhile, in its status colour',
+      Pos('--danger', FForm.MainIconView.StyleOverride) > 0);
+    { The flag decides: off, the stock icon shows though an index is set. }
+    FDlg.CustomMainIconIndex := 0;
+    FDlg.Flags := FDlg.Flags - [tfUseHiconMain];
+    Build;
+    AssertNull('tfUseHiconMain off: MainIcon', FForm.MainIconView.Images);
+    AssertSame('the footer keeps its own flag', il, FForm.FooterIconView.Images);
+    FDlg.Flags := FDlg.Flags - [tfUseHiconFooter];
+    Build;
+    AssertNull('tfUseHiconFooter off: FooterIcon', FForm.FooterIconView.Images);
+    { No stock icon, a custom one: there is an icon. }
+    FDlg.MainIcon := tdiNone;
+    FDlg.FooterIcon := tdiNone;
+    FDlg.Flags := FDlg.Flags + [tfUseHiconMain, tfUseHiconFooter];
+    Build;
+    AssertNotNull('MainIcon tdiNone and a custom icon: shown', FForm.MainIconView);
+    AssertEquals('item 0', 0, FForm.MainIconView.ImageIndex);
+    AssertNotNull('FooterIcon tdiNone and a custom icon: shown', FForm.FooterIconView);
+    { The list going away takes the pictures with it. }
+    FreeAndNil(il);
+    AssertNull('the list freed: the component forgot it', FDlg.Images);
+    AssertNull('and the open dialog with it', FForm.MainIconView.Images);
+    AssertNull('the footer too', FForm.FooterIconView.Images);
+  finally il.Free; end;
+end;
+
+procedure TTaskDialogTest.TestACustomIconByNameSurvivesAReorder;
+var
+  coll: TTyImageCollection;
+  vil: TTyVirtualImageList;
+  first, second: string;
+begin
+  coll := TTyImageCollection.Create(nil);
+  vil := TTyVirtualImageList.Create(nil);
+  try
+    vil.Collection := coll;
+    TyAddPlaceIcons(coll, vil.Names);
+    AssertTrue('precondition: two named icons', vil.Names.Count >= 2);
+    first := vil.Names[0];
+    second := vil.Names[1];
+    FDlg.CustomFooterIconName := 'not-yet';
+    AssertTrue('a name before any list sets the flag too', tfUseHiconFooter in FDlg.Flags);
+    FDlg.CustomFooterIconName := '';
+    AssertFalse('and cleared, clears it', tfUseHiconFooter in FDlg.Flags);
+    FDlg.Images := vil;
+    FDlg.CustomMainIconName := second;
+    AssertTrue('a name sets the flag too', tfUseHiconMain in FDlg.Flags);
+    Build;
+    AssertEquals('the named one', 1, FForm.MainIconView.ImageIndex);
+    vil.Names.Exchange(0, 1);
+    AssertEquals('the list reordered: the name still finds it',
+      TyImageIndexOfName(vil, second), FForm.MainIconView.ImageIndex);
+    AssertEquals('which is now first', 0, FForm.MainIconView.ImageIndex);
+  finally
+    FreeAndNil(FForm);
+    FDlg.Images := nil;
+    vil.Free;
+    coll.Free;
+  end;
+end;
+
+{ A form file says what Flags are: reading CustomMainIconIndex does not put back a flag the
+  file has taken out. }
+procedure TTaskDialogTest.TestTheCustomIconFlagsComeFromTheFormFile;
+var
+  bin: TMemoryStream;
+  d2: TTyTaskDialog;
+  il: TImageList;
+begin
+  il := TwoPictureList(nil);
+  bin := TMemoryStream.Create;
+  d2 := TTyTaskDialog.Create(nil);
+  try
+    FDlg.Images := il;
+    FDlg.CustomMainIconIndex := 1;
+    FDlg.Flags := FDlg.Flags - [tfUseHiconMain];
+    AssertTrue('written: the index', Pos('CustomMainIconIndex = 1', StreamOf(FDlg)) > 0);
+    bin.WriteComponent(FDlg);
+    bin.Position := 0;
+    bin.ReadComponent(d2);
+    AssertEquals('read: the index', 1, d2.CustomMainIconIndex);
+    AssertFalse('and the flag stays out', tfUseHiconMain in d2.Flags);
+  finally
+    d2.Free;
+    bin.Free;
+    FDlg.Images := nil;
+    il.Free;
+  end;
+end;
+
+{ How many pixels of AView, painted on white, are within 40 of (AR, AG, AB) in every channel. }
+function InkCount(AView: TControl; AR, AG, AB: Byte): Integer;
+var
+  bmp: TBitmap;
+  shot: TBGRABitmap;
+  x, y: Integer;
+  px: TBGRAPixel;
+begin
+  Result := 0;
+  bmp := TBitmap.Create;
+  try
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(AView.Width, AView.Height);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(0, 0, bmp.Width, bmp.Height);
+    TyTestPaintTree(AView, bmp, nil);
+    shot := TBGRABitmap.Create(bmp);
+    try
+      for y := 0 to shot.Height - 1 do
+        for x := 0 to shot.Width - 1 do
+        begin
+          px := shot.GetPixel(x, y);
+          if (Abs(Integer(px.red) - AR) < 40) and (Abs(Integer(px.green) - AG) < 40)
+             and (Abs(Integer(px.blue) - AB) < 40) then
+            Inc(Result);
+        end;
+    finally shot.Free; end;
+  finally bmp.Free; end;
+end;
+
+{ #440: a glyph of an icon font is drawn in the ink of the text, so it follows the theme; a
+  picture keeps its own colours whatever the ink. }
+procedure TTaskDialogTest.TestACustomGlyphTakesTheInkAPictureKeepsItsColours;
+var
+  glyphs: TTyVirtualImageList;
+  pics: TImageList;
+begin
+  glyphs := TTyVirtualImageList.Create(nil);
+  pics := TwoPictureList(nil);
+  try
+    glyphs.IconFont := TyLucideFont;
+    glyphs.Names.Add(TyIconHouse);
+    FDlg.Text := 'Hello.';
+    FDlg.Images := glyphs;
+    FDlg.CustomMainIconName := TyIconHouse;
+    Build;
+    AssertEquals('precondition: the glyph', 0, FForm.MainIconView.ImageIndex);
+    FForm.MainIconView.StyleOverride := 'color: #00C000;';
+    AssertTrue('the glyph is drawn in the ink', InkCount(FForm.MainIconView, 0, $C0, 0) > 20);
+    FForm.MainIconView.StyleOverride := 'color: #0000C0;';
+    AssertEquals('another ink: none of the first', 0, InkCount(FForm.MainIconView, 0, $C0, 0));
+    AssertTrue('the glyph in the new ink', InkCount(FForm.MainIconView, 0, 0, $C0) > 20);
+    FreeAndNil(FForm);
+    FDlg.Images := pics;
+    FDlg.CustomMainIconName := '';
+    FDlg.CustomMainIconIndex := 0;
+    Build;
+    FForm.MainIconView.StyleOverride := 'color: #00C000;';
+    AssertTrue('the picture: red', InkCount(FForm.MainIconView, $FF, 0, 0) > 20);
+    AssertEquals('and not in the ink', 0, InkCount(FForm.MainIconView, 0, $C0, 0));
+  finally
+    FreeAndNil(FForm);
+    FDlg.Images := nil;
+    pics.Free;
+    glyphs.Free;
+  end;
+end;
+
+procedure TTaskDialogTest.TestTheProgressBarAssignsStateAndSpeed;
+var
+  d2: TTyTaskDialog;
+begin
+  d2 := TTyTaskDialog.Create(nil);
+  try
+    FDlg.ProgressBar.State := pbsPaused;
+    FDlg.ProgressBar.MarqueeSpeed := 40;
+    d2.ProgressBar.Assign(FDlg.ProgressBar);
+    AssertEquals('State', Ord(pbsPaused), Ord(d2.ProgressBar.State));
+    AssertEquals('MarqueeSpeed', 40, Integer(d2.ProgressBar.MarqueeSpeed));
+  finally
+    d2.Free;
+  end;
 end;
 
 initialization

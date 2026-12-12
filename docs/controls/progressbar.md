@@ -36,7 +36,11 @@ uses tyControls.ProgressBar;
 | `Step` | `Integer` | `10` | **（API parity 新增）** `StepIt` 一次前进多少（LCL `comctrls.pp:1853`，同默认）。不夹负值：倒数的进度条是合法用法。 |
 | `BarShowText` | `Boolean` | `False` | **（API parity 新增）** 在条内画出进度文字（那个“47%”）。早前只能另外放一个标签自己同步，尽管同库的 `TTyGauge` / `TTyCircularProgress` / `TTyTrackBar` 早就会画自己的值。LCL：`comctrls.pp:1855`。 |
 | `BarTextFormat` | `string` | `'%p%%'` | **（API parity 新增）** 读数模板：`%v` = `Position`、`%l` = `Min`、`%u` = `Max`、`%p` = 百分比、`%%` = 一个百分号。LCL 把 `'%v from [%l-%u] (=%p%%)'` 写死在 gtk 接口里（`include/progressbar.inc:48`）且不可改；这里默认就是人们真正想要的百分比，并且可改。 |
-| `AnimationsEnabled` | `Boolean` | `True` | **（API parity 新增 published）** 控制 Position 变化时填充段的缓动动画（约 120 ms，EaseOutCubic）；关闭或无头环境瞬时跳变。 |
+| `AnimationsEnabled` | `Boolean` | `True` | **（API parity 新增 published）** 控制 Position 变化时填充段的缓动动画（约 120 ms，EaseOutCubic）；关闭或无头环境瞬时跳变。也管跑马灯（4.0）：关掉后跑马灯那一段停在原处不动。 |
+| `Style` | `TProgressBarStyle` | `pbstNormal` | 4.0，LCL / VCL 的同名属性和类型（`uses ComCtrls`）。`pbstMarquee` 是跑马灯：不知道还要多久时用，一段色块一遍遍从轨道这头跑到那头，不看 `Position`，也不画 `BarShowText` 的文字。只在看得见的时候跑：控件可见、可用、父窗口已经建好、`AnimationsEnabled` 打开，设计器里不跑；不满足时色块停在原处。方向跟着 `Orientation` |
+| `MarqueeInterval` | `Integer` | `10` | 4.0，VCL 的同名属性：跑马灯每走一步隔多少毫秒，越小越快。一步是一趟的 1/150，默认 10 就是 1.5 秒跑完一趟。最小 1 |
+| `State` | `TTyProgressBarState` | `pbsNormal` | 4.0，VCL 的同名属性（LCL 4 的 `TProgressBar` 也有）：`pbsError` 出错、`pbsPaused` 暂停，填充段（跑马灯那一段也是）改用令牌 `--progress-error` / `--progress-paused` 的颜色；主题没写这两个令牌就用 `--danger` / `--warning`。控件自己的 `StyleOverride` 里写 `--progress-error: #…;` 可以单独改一个。类型在 LCL 4 及以上就是 `ComCtrls.TProgressBarState`，所以 `pbsError` 这些名字和 LCL / VCL 一样；LCL 3.0 没有这个类型，由本单元声明同名的 |
+| `MarqueePhase` | `Double` | `0.5` | 只读：跑马灯那一段在哪，0 是还没进轨道，1 是刚出轨道；停着时在中间（0.5） |
 | `OnChange` | `TNotifyEvent` | `nil` | **（API parity 新增）** `Position` / `Min` / `Max` 实际变化后触发；同值赋值不触发。 |
 | `Align` | `TAlign` | — | 父容器内的停靠方式。 |
 | `Anchors` | `TAnchors` | — | 锚点布局。 |

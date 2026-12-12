@@ -165,6 +165,10 @@ begin
     '  --on-warning:       on(var(--warning));     /* amber is light -> on() picks a DARK ink here */' + LineEnding +
     '  --info:             var(--accent);          /* "info" is the brand colour, not a seed of its own */' + LineEnding +
     '  --on-info:          var(--on-accent);' + LineEnding +
+    '  /* #492: the progress bar''s fill for State = pbsError / pbsPaused. This is the base layer every' + LineEnding +
+    '     theme sits on, so a skin that leaves them out gets its own --danger / --warning. */' + LineEnding +
+    '  --progress-error:   var(--danger);' + LineEnding +
+    '  --progress-paused:  var(--warning);' + LineEnding +
     '' + LineEnding +
     '  /* 工具窗口(IDE 侧栏/底栏)。底色只引用皮肤已经定义好的 surface / chrome 令牌,' + LineEnding +
     '     绝不在这里自己写 darken(--surface, ...) —— 那会绕过白底皮肤自定义的 chrome 值。 */' + LineEnding +

@@ -39,7 +39,7 @@ uses
   tyControls.CheckComboBox, tyControls.ColorBox, tyControls.OfficeComboBox, tyControls.Grid,
   tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
   tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
-  tyControls.EditButton,
+  tyControls.EditButton, tyControls.Dialogs.TaskDialog,
   test.customclasses;
 
 type
@@ -644,6 +644,11 @@ begin
       if cls = nil then Continue;
       Check('ImageName', 'TTyImageNamePropertyEditor');
       Check('ImageIndex', 'TTyImageIndexPropertyEditor');
+      { #440: the task dialog's custom icons are the same pair under other names. }
+      Check('CustomMainIconName', 'TTyImageNamePropertyEditor');
+      Check('CustomFooterIconName', 'TTyImageNamePropertyEditor');
+      Check('CustomMainIconIndex', 'TTyImageIndexPropertyEditor');
+      Check('CustomFooterIconIndex', 'TTyImageIndexPropertyEditor');
     end;
     j := gaps.Count;
     AssertEquals('palette classes whose ImageName / ImageIndex no editor covers:' + LineEnding +
@@ -686,7 +691,9 @@ initialization
     { #311: ImageName / ImageIndex, on the classes that declare the pair (collection items
       among them). }
     TTyCustomImage, TTyColumn, TTyComboExItem, TTyListItem, TTyCustomTabSheet,
-    TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem]);
+    TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem,
+    { #440: the task dialog's custom icon names and indices. }
+    TTyCustomTaskDialog]);
   {$POP}
   RegisterTest(TDesignEditorsTest);
 

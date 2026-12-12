@@ -30,11 +30,12 @@ unit tyControls.Dialogs.TaskDialog;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Controls, Forms, Graphics, Dialogs, ExtCtrls, LCLType,
+  Classes, SysUtils, Types, Math, Controls, Forms, Graphics, Dialogs, ExtCtrls, LCLType, ImgList,
+  ComCtrls,
   tyControls.Types, tyControls.Base, tyControls.Controller, tyControls.Painter,
-  tyControls.Component, tyControls.Dialogs, tyControls.Button, tyControls.TyLabel,
-  tyControls.HtmlLabel, tyControls.CheckBox, tyControls.ProgressBar, tyControls.ActivityBar,
-  tyControls.Divider, tyControls.StrConsts;
+  tyControls.Component, tyControls.Dialogs, tyControls.Button, tyControls.GlyphButtons,
+  tyControls.TyLabel, tyControls.HtmlLabel, tyControls.CheckBox, tyControls.ProgressBar,
+  tyControls.Divider, tyControls.ImageDraw, tyControls.StrConsts;
 
 type
   { The task dialog's timer event (VCL's and LCL 4's TTaskDlgTimerEvent; LCL 3.0 has none):
@@ -129,9 +130,13 @@ type
   private
     FClient: TTyCustomTaskDialog;
     FMin, FMax, FPosition: Integer;
+    FState: TTyProgressBarState;
+    FMarqueeSpeed: Cardinal;
     procedure SetMin(AValue: Integer);
     procedure SetMax(AValue: Integer);
     procedure SetPosition(AValue: Integer);
+    procedure SetState(AValue: TTyProgressBarState);
+    procedure SetMarqueeSpeed(AValue: Cardinal);
     procedure Changed;
   public
     constructor Create(AClient: TTyCustomTaskDialog);
@@ -141,6 +146,11 @@ type
     property Min: Integer read FMin write SetMin default 0;
     property Max: Integer read FMax write SetMax default 100;
     property Position: Integer read FPosition write SetPosition default 0;
+    { #492: the bar's colour, as VCL's: pbsError, pbsPaused (TTyProgressBar.State). }
+    property State: TTyProgressBarState read FState write SetState default pbsNormal;
+    { #492: the marquee's speed (tfShowMarqueeProgressBar), VCL's: the milliseconds between
+      two steps -- the bar's MarqueeInterval; 0 keeps the bar's own (10). }
+    property MarqueeSpeed: Cardinal read FMarqueeSpeed write SetMarqueeSpeed default 0;
   end;
 
   { A custom button shown as a command link (tfUseCommandLinks): an arrow (unless
@@ -173,6 +183,8 @@ type
   TTyTaskDialogIconView = class(TTyGraphicControl)
   private
     FIcon: TTaskDialogIcon;
+    FImages: TCustomImageList;
+    FImageIndex: Integer;
     procedure SetIcon(AValue: TTaskDialogIcon);
   protected
     function GetStyleTypeKey: string; override;
@@ -180,6 +192,11 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     property Icon: TTaskDialogIcon read FIcon write SetIcon;
+    { #440: a picture of the dialog's Images in place of Icon (CustomMainIconName / ...Index):
+      an icon-font glyph in the theme's ink, a picture in its own colours. nil / -1: Icon. }
+    procedure SetImage(AImages: TCustomImageList; AIndex: Integer);
+    property Images: TCustomImageList read FImages;
+    property ImageIndex: Integer read FImageIndex;
   end;
 
   { The form Execute shows. Public for tests and for a program that wants to look; built by
@@ -199,10 +216,9 @@ type
     FTextCtl: TControl;
     FExpandedCtl: TControl;
     FProgress: TTyProgressBar;
-    FMarquee: TTyActivityBar;
     FRadios: array of TTyRadioButton;
     FLinks: array of TTyTaskDialogCommandLink;
-    FExpandButton: TTyButton;
+    FExpandButton: TTyGlyphButton;
     FVerify: TTyCheckBox;
     FFooterRule: TTyDivider;
     FFooterIcon: TTyTaskDialogIconView;
@@ -226,6 +242,9 @@ type
     function CanCancel: Boolean;
     function ExpandCaption: string;
     procedure SyncProgress;
+    { #440: the custom icons of the component (Images, CustomMainIcon*, CustomFooterIcon*)
+      onto the icon views, or their MainIcon / FooterIcon when there is none. }
+    procedure SyncIcons;
   protected
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure DoShow; override;
@@ -249,8 +268,7 @@ type
     property ExpandedControl: TControl read FExpandedCtl;
     property FooterControl: TControl read FFooterCtl;
     property ProgressBar: TTyProgressBar read FProgress;
-    property MarqueeBar: TTyActivityBar read FMarquee;
-    property ExpandButton: TTyButton read FExpandButton;
+    property ExpandButton: TTyGlyphButton read FExpandButton;
     property VerificationBox: TTyCheckBox read FVerify;
     property MainIconView: TTyTaskDialogIconView read FMainIcon;
     property FooterIconView: TTyTaskDialogIconView read FFooterIcon;
@@ -294,7 +312,31 @@ type
     FOnRadioButtonClicked: TNotifyEvent;
     FOnTimer: TTyTaskDialogTimerEvent;
     FOnVerificationClicked: TNotifyEvent;
+    FMainIconRef: TTyImageRef;     { #440: CustomMainIconName / ...Index of Images }
+    FFooterIconRef: TTyImageRef;   { #440: CustomFooterIconName / ...Index of Images }
+    FIconSyncHeld: Integer;        { > 0: IconRefChanged waits (HoldIconSync) }
+    FIconSyncPending: Boolean;
     procedure SetButtons(AValue: TTyTaskDialogButtons);
+    function GetImages: TCustomImageList;
+    procedure SetImages(AValue: TCustomImageList);
+    function GetCustomMainIconName: string;
+    procedure SetCustomMainIconName(const AValue: string);
+    function GetCustomMainIconIndex: Integer;
+    procedure SetCustomMainIconIndex(AValue: Integer);
+    function CustomMainIconIndexIsStored: Boolean;
+    function GetCustomFooterIconName: string;
+    procedure SetCustomFooterIconName(const AValue: string);
+    function GetCustomFooterIconIndex: Integer;
+    procedure SetCustomFooterIconIndex(AValue: Integer);
+    function CustomFooterIconIndexIsStored: Boolean;
+    { A custom icon set or cleared: tfUseHiconMain / tfUseHiconFooter follow it, as VCL's
+      CustomMainIcon / CustomFooterIcon set them (not while the form is read: its Flags say). }
+    procedure CustomIconSet(AFlag: TTaskDialogFlag; ARef: TTyImageRef);
+    procedure IconRefChanged(Sender: TObject);
+    { An open dialog looks at the icons again only after ReleaseIconSync, once: for a change
+      that goes through both refs. }
+    procedure HoldIconSync;
+    procedure ReleaseIconSync;
     procedure SetRadioButtons(AValue: TTyTaskDialogButtons);
     procedure SetProgressBar(AValue: TTyTaskDialogProgressBar);
     procedure SetTitle(const AValue: TTranslateString);
@@ -303,6 +345,8 @@ type
     procedure SetFooterText(const AValue: TTranslateString);
     function GetHandle: THandle;
   protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    procedure Loaded; override;
     procedure DoOnButtonClicked(AModalResult: TModalResult; var ACanClose: Boolean); virtual;
     procedure DoOnRadioButtonClicked; virtual;
     procedure DoOnVerificationClicked; virtual;
@@ -332,6 +376,10 @@ type
     property ModalResult: TModalResult read FModalResult write FModalResult;
     { The radio button checked, nil for none. }
     property RadioButton: TTyTaskDialogRadioButtonItem read FRadioButton;
+    { #440. The item of Images the main / footer icon shows, or -1: shown when tfUseHiconMain /
+      tfUseHiconFooter is in Flags and the name or index finds one. }
+    function CustomMainIconShown: Integer;
+    function CustomFooterIconShown: Integer;
     { The href of the link last clicked (tfEnableHyperlinks). }
     property URL: string read FURL;
 
@@ -353,6 +401,18 @@ type
     property Text: TTranslateString read FText write SetText;
     property Title: TTranslateString read FTitle write SetTitle;
     property VerificationText: TTranslateString read FVerificationText write FVerificationText;
+    { #440. The 4.0 image system for VCL's CustomMainIcon / CustomFooterIcon: a picture of Images
+      in place of MainIcon / FooterIcon, by name (kept in the form file; survives a reorder of
+      the list) or by index. Setting one includes tfUseHiconMain / tfUseHiconFooter in Flags and
+      clearing it takes the flag out, as VCL; without the flag the icon is MainIcon / FooterIcon.
+      An icon-font glyph is drawn in the theme's ink, a picture in its own colours. }
+    property Images: TCustomImageList read GetImages write SetImages;
+    property CustomMainIconName: string read GetCustomMainIconName write SetCustomMainIconName;
+    property CustomMainIconIndex: Integer read GetCustomMainIconIndex write SetCustomMainIconIndex
+      stored CustomMainIconIndexIsStored default -1;
+    property CustomFooterIconName: string read GetCustomFooterIconName write SetCustomFooterIconName;
+    property CustomFooterIconIndex: Integer read GetCustomFooterIconIndex write SetCustomFooterIconIndex
+      stored CustomFooterIconIndexIsStored default -1;
     property OnButtonClicked: TTaskDlgClickEvent read FOnButtonClicked write FOnButtonClicked;
     property OnDialogConstructed: TNotifyEvent read FOnDialogConstructed write FOnDialogConstructed;
     property OnDialogCreated: TNotifyEvent read FOnDialogCreated write FOnDialogCreated;
@@ -384,6 +444,11 @@ type
     property Text;
     property Title;
     property VerificationText;
+    property Images;
+    property CustomMainIconName;
+    property CustomMainIconIndex;
+    property CustomFooterIconName;
+    property CustomFooterIconIndex;
     property OnButtonClicked;
     property OnDialogConstructed;
     property OnDialogCreated;
@@ -591,6 +656,8 @@ begin
     FMin := TTyTaskDialogProgressBar(Source).FMin;
     FMax := TTyTaskDialogProgressBar(Source).FMax;
     FPosition := TTyTaskDialogProgressBar(Source).FPosition;
+    FState := TTyTaskDialogProgressBar(Source).FState;
+    FMarqueeSpeed := TTyTaskDialogProgressBar(Source).FMarqueeSpeed;
     Changed;
   end
   else
@@ -620,6 +687,20 @@ procedure TTyTaskDialogProgressBar.SetPosition(AValue: Integer);
 begin
   if FPosition = AValue then Exit;
   FPosition := AValue;
+  Changed;
+end;
+
+procedure TTyTaskDialogProgressBar.SetState(AValue: TTyProgressBarState);
+begin
+  if FState = AValue then Exit;
+  FState := AValue;
+  Changed;
+end;
+
+procedure TTyTaskDialogProgressBar.SetMarqueeSpeed(AValue: Cardinal);
+begin
+  if FMarqueeSpeed = AValue then Exit;
+  FMarqueeSpeed := AValue;
   Changed;
 end;
 
@@ -747,6 +828,17 @@ constructor TTyTaskDialogIconView.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FIcon := tdiNone;
+  FImageIndex := -1;
+end;
+
+procedure TTyTaskDialogIconView.SetImage(AImages: TCustomImageList; AIndex: Integer);
+begin
+  if AIndex < 0 then AImages := nil;
+  FImages := AImages;
+  if AImages = nil then FImageIndex := -1 else FImageIndex := AIndex;
+  if FImages <> nil then StyleOverride := ''   { the theme's own ink for a glyph }
+  else SetIcon(FIcon);                          { the status colours of Icon again }
+  Invalidate;
 end;
 
 function TTyTaskDialogIconView.GetStyleTypeKey: string;
@@ -757,6 +849,7 @@ end;
 procedure TTyTaskDialogIconView.SetIcon(AValue: TTaskDialogIcon);
 begin
   FIcon := AValue;
+  if FImages <> nil then Exit;   { a custom image shows; Icon waits }
   case AValue of
     tdiWarning:  StyleOverride := 'background: var(--warning); color: var(--on-warning);';
     tdiError:    StyleOverride := 'background: var(--danger); color: var(--on-danger);';
@@ -779,6 +872,22 @@ var
   fill: TTyColor;
   ink: TTyColor;
 begin
+  if (FImages <> nil) and (FImageIndex >= 0) then
+  begin
+    { #440: the custom picture, centred; a glyph of an icon font in the label ink. }
+    S := CurrentStyle;
+    d := Math.Min(Width, Height);
+    P := TTyPainter.Create;
+    try
+      P.BeginPaint(Canvas, ClientRect, Font.PixelsPerInch);
+      TyBlitImageScaled(P, FImages, FImageIndex, (Width - d) div 2, (Height - d) div 2, d,
+        not Enabled, S.TextColor);
+      P.EndPaint;
+    finally
+      P.Free;
+    end;
+    Exit;
+  end;
   if FIcon = tdiNone then Exit;
   S := CurrentStyle;
   fill := S.Background.Color;
@@ -970,11 +1079,12 @@ begin
     if tfRtlLayout in d.FFlags then BiDiMode := bdRightToLeft;
 
     { The main icon, and the text column right of it. }
-    if d.FMainIcon <> tdiNone then
+    if (d.FMainIcon <> tdiNone) or (d.CustomMainIconShown >= 0) then
     begin
       FMainIcon := TTyTaskDialogIconView.Create(Self);
       FMainIcon.Parent := Self;
       FMainIcon.Icon := d.FMainIcon;
+      if d.CustomMainIconShown >= 0 then FMainIcon.SetImage(d.Images, d.CustomMainIconShown);
       mainIconW := Px(cIconSize) + Px(cIconGap);
     end
     else
@@ -993,20 +1103,18 @@ begin
     if d.FExpandedText <> '' then
     begin
       FExpandedCtl := MakeText(d.FExpandedText, links);
-      FExpandButton := TTyButton.Create(Self);
+      FExpandButton := TTyGlyphButton.Create(Self);
       FExpandButton.Parent := Self;
       FExpandButton.StyleClass := 'ghost';
+      FExpandButton.GlyphKind := tgChevronDown;   { up while expanded (Arrange) }
       FExpandButton.OnClick := @ExpandClick;
     end;
-    if tfShowMarqueeProgressBar in d.FFlags then
-    begin
-      FMarquee := TTyActivityBar.Create(Self);
-      FMarquee.Parent := Self;
-    end
-    else if tfShowProgressBar in d.FFlags then
+    if (tfShowMarqueeProgressBar in d.FFlags) or (tfShowProgressBar in d.FFlags) then
     begin
       FProgress := TTyProgressBar.Create(Self);
       FProgress.Parent := Self;
+      { #492: the marquee is the bar's own style now; it wins over a plain bar. }
+      if tfShowMarqueeProgressBar in d.FFlags then FProgress.Style := pbstMarquee;
       SyncProgress;
     end;
 
@@ -1050,11 +1158,13 @@ begin
     begin
       FFooterRule := TTyDivider.Create(Self);
       FFooterRule.Parent := Self;
-      if d.FFooterIcon <> tdiNone then
+      if (d.FFooterIcon <> tdiNone) or (d.CustomFooterIconShown >= 0) then
       begin
         FFooterIcon := TTyTaskDialogIconView.Create(Self);
         FFooterIcon.Parent := Self;
         FFooterIcon.Icon := d.FFooterIcon;
+        if d.CustomFooterIconShown >= 0 then
+          FFooterIcon.SetImage(d.Images, d.CustomFooterIconShown);
       end;
       FFooterCtl := MakeText(d.FFooterText, links);
     end;
@@ -1213,6 +1323,27 @@ begin
   FProgress.Min := pb.FMin;
   FProgress.Max := pb.FMax;
   FProgress.Position := EnsureRange(pb.FPosition, Math.Min(pb.FMin, pb.FMax), Math.Max(pb.FMin, pb.FMax));
+  FProgress.State := pb.FState;                                    { #492 }
+  if pb.FMarqueeSpeed > 0 then
+    FProgress.MarqueeInterval := Integer(Math.Min(pb.FMarqueeSpeed, Cardinal(MaxInt)))
+  else
+    FProgress.MarqueeInterval := 10;                               { the bar's default }
+end;
+
+procedure TTyTaskDialogForm.SyncIcons;
+var
+  n: Integer;
+begin
+  if FMainIcon <> nil then
+  begin
+    n := FDialog.CustomMainIconShown;
+    if n >= 0 then FMainIcon.SetImage(FDialog.Images, n) else FMainIcon.SetImage(nil, -1);
+  end;
+  if FFooterIcon <> nil then
+  begin
+    n := FDialog.CustomFooterIconShown;
+    if n >= 0 then FFooterIcon.SetImage(FDialog.Images, n) else FFooterIcon.SetImage(nil, -1);
+  end;
 end;
 
 procedure TTyTaskDialogForm.Arrange;
@@ -1255,7 +1386,7 @@ begin
     if y < iconY + Px(cIconSize) + Px(cGapBlock) then y := iconY + Px(cIconSize) + Px(cGapBlock);
   end;
   c := nil;
-  if FProgress <> nil then c := FProgress else if FMarquee <> nil then c := FMarquee;
+  if FProgress <> nil then c := FProgress;
   if c <> nil then
   begin
     c.SetBounds(FTextX, y, FColW, Px(cBarH));
@@ -1276,6 +1407,8 @@ begin
   if FExpandButton <> nil then
   begin
     FExpandButton.Caption := ExpandCaption;
+    if FDialog.FExpanded then FExpandButton.GlyphKind := tgChevronUp
+    else FExpandButton.GlyphKind := tgChevronDown;
     TyRunItem(FExpandButton, x0, y, FExpandW, Px(TyDensityHeight(Controller, TyDlgEditH)), 0);
     y := FExpandButton.Top + FExpandButton.Height + Px(cGapRow);
   end;
@@ -1466,15 +1599,155 @@ begin
   FFlags := [tfAllowDialogCancellation];
   FFooterIcon := tdiNone;
   FMainIcon := tdiInformation;
+  FMainIconRef := TTyImageRef.Create(Self, @IconRefChanged);
+  FFooterIconRef := TTyImageRef.Create(Self, @IconRefChanged);
 end;
 
 destructor TTyCustomTaskDialog.Destroy;
 begin
   FreeAndNil(FForm);
+  FMainIconRef.Unlink;
+  FFooterIconRef.Unlink;
+  FreeAndNil(FMainIconRef);
+  FreeAndNil(FFooterIconRef);
   FProgressBar.Free;
   FRadioButtons.Free;
   FButtons.Free;
   inherited Destroy;
+end;
+
+procedure TTyCustomTaskDialog.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  { Both refs let go of a list that is going before an open dialog looks again: the list is
+    half destroyed by now (LCL 4 has freed its resolutions, so not even its Count may be
+    asked), and the ref not yet told still holds it. }
+  HoldIconSync;
+  try
+    if FMainIconRef <> nil then FMainIconRef.Notification(AComponent, Operation);
+    if FFooterIconRef <> nil then FFooterIconRef.Notification(AComponent, Operation);
+  finally
+    ReleaseIconSync;
+  end;
+end;
+
+procedure TTyCustomTaskDialog.HoldIconSync;
+begin
+  Inc(FIconSyncHeld);
+end;
+
+procedure TTyCustomTaskDialog.ReleaseIconSync;
+begin
+  Dec(FIconSyncHeld);
+  if (FIconSyncHeld = 0) and FIconSyncPending then
+  begin
+    FIconSyncPending := False;
+    IconRefChanged(Self);
+  end;
+end;
+
+procedure TTyCustomTaskDialog.Loaded;
+begin
+  inherited Loaded;
+  TyImageListGuardLoaded(Self);
+end;
+
+function TTyCustomTaskDialog.GetImages: TCustomImageList;
+begin
+  Result := FMainIconRef.Images;
+end;
+
+procedure TTyCustomTaskDialog.SetImages(AValue: TCustomImageList);
+begin
+  HoldIconSync;   { an open dialog looks once both have the new list }
+  try
+    FMainIconRef.Images := AValue;
+    FFooterIconRef.Images := FMainIconRef.Images;   { what the first took: a wrong class is refused }
+  finally
+    ReleaseIconSync;
+  end;
+end;
+
+procedure TTyCustomTaskDialog.CustomIconSet(AFlag: TTaskDialogFlag; ARef: TTyImageRef);
+begin
+  if csLoading in ComponentState then Exit;
+  if (ARef.ImageName <> '') or (ARef.ImageIndex >= 0) then Include(FFlags, AFlag)
+  else Exclude(FFlags, AFlag);
+end;
+
+function TTyCustomTaskDialog.GetCustomMainIconName: string;
+begin
+  Result := FMainIconRef.ImageName;
+end;
+
+procedure TTyCustomTaskDialog.SetCustomMainIconName(const AValue: string);
+begin
+  FMainIconRef.ImageName := AValue;
+  CustomIconSet(tfUseHiconMain, FMainIconRef);
+end;
+
+function TTyCustomTaskDialog.GetCustomMainIconIndex: Integer;
+begin
+  Result := FMainIconRef.ImageIndex;
+end;
+
+procedure TTyCustomTaskDialog.SetCustomMainIconIndex(AValue: Integer);
+begin
+  FMainIconRef.ImageIndex := AValue;
+  CustomIconSet(tfUseHiconMain, FMainIconRef);
+end;
+
+function TTyCustomTaskDialog.CustomMainIconIndexIsStored: Boolean;
+begin
+  Result := FMainIconRef.IndexIsStored;
+end;
+
+function TTyCustomTaskDialog.GetCustomFooterIconName: string;
+begin
+  Result := FFooterIconRef.ImageName;
+end;
+
+procedure TTyCustomTaskDialog.SetCustomFooterIconName(const AValue: string);
+begin
+  FFooterIconRef.ImageName := AValue;
+  CustomIconSet(tfUseHiconFooter, FFooterIconRef);
+end;
+
+function TTyCustomTaskDialog.GetCustomFooterIconIndex: Integer;
+begin
+  Result := FFooterIconRef.ImageIndex;
+end;
+
+procedure TTyCustomTaskDialog.SetCustomFooterIconIndex(AValue: Integer);
+begin
+  FFooterIconRef.ImageIndex := AValue;
+  CustomIconSet(tfUseHiconFooter, FFooterIconRef);
+end;
+
+function TTyCustomTaskDialog.CustomFooterIconIndexIsStored: Boolean;
+begin
+  Result := FFooterIconRef.IndexIsStored;
+end;
+
+function TTyCustomTaskDialog.CustomMainIconShown: Integer;
+begin
+  if tfUseHiconMain in FFlags then Result := FMainIconRef.DrawnIndex else Result := -1;
+end;
+
+function TTyCustomTaskDialog.CustomFooterIconShown: Integer;
+begin
+  if tfUseHiconFooter in FFlags then Result := FFooterIconRef.DrawnIndex else Result := -1;
+end;
+
+procedure TTyCustomTaskDialog.IconRefChanged(Sender: TObject);
+begin
+  if FIconSyncHeld > 0 then
+  begin
+    FIconSyncPending := True;   { ReleaseIconSync comes back }
+    Exit;
+  end;
+  { The list changed, or the name / index: an open dialog shows it. }
+  if (FForm <> nil) and not (csDestroying in ComponentState) then FForm.SyncIcons;
 end;
 
 procedure TTyCustomTaskDialog.SetButtons(AValue: TTyTaskDialogButtons);

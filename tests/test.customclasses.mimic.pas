@@ -8148,6 +8148,9 @@ type
     property BarShowText;
     property BarTextFormat;
     property AnimationsEnabled;
+    property Style;
+    property MarqueeInterval;
+    property State;
     property OnChange;
     property Align;
     property Anchors;
@@ -10815,6 +10818,11 @@ type
     property Text;
     property Title;
     property VerificationText;
+    property Images;
+    property CustomMainIconName;
+    property CustomMainIconIndex;
+    property CustomFooterIconName;
+    property CustomFooterIconIndex;
     property OnButtonClicked;
     property OnDialogConstructed;
     property OnDialogCreated;

@@ -1404,7 +1404,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyTrackSelection` | 滑杆选区(`SelStart..SelEnd`)和 `TTyRangeTrackBar` 的区间,读 `background`、`border-radius` | `TTyTrackBar`、`TTyRangeTrackBar` | 无 |
 | `TyTrackSegment` | `TTyMultiTrackBar` 两个滑块之间的一段,按 `Segments` 项的 `StyleClass` 解析,读 `background`、`border-radius`。不带类时不画;默认主题有 `.success` `.warning` `.danger` 三个变体 | `TTyMultiTrackBar` | 无 |
 | `TyProgressBar` | 进度条轨道 | `TTyProgressBar` | `:disabled` |
-| `TyProgressFill` | 进度条填充段(tier-a);部分填充时只圆起始角 | `TTyProgressBar` | 无状态 |
+| `TyProgressFill` | 进度条填充段(tier-a);部分填充时只圆起始角。`Style = pbstMarquee` 时是一遍遍跑过轨道的那一段。`State = pbsError` / `pbsPaused` 时不用它的底色,改用令牌 `--progress-error` / `--progress-paused`(主题没写就用 `--danger` / `--warning`;控件自己的 `StyleOverride` 里写的优先),4.0 | `TTyProgressBar` | 无状态 |
 
 #### 8.2.6 容器与面板
 
