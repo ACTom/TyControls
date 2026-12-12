@@ -16,11 +16,11 @@ type
     strip already draws. }
   TTyTabItem = class(TCollectionItem)
   private
-    FCaption: string;
+    FCaption: TCaption;
     FImageIndex: Integer;          // last written BY index; a fallback view (see ImageIndex)
     FImageName: string;            // the durable icon key, resolved against the set's Images
     FImageIndexPending: Boolean;   // an ImageIndex write not yet turned into a name
-    FHint: string;
+    FHint: TCaption;
     FWidth: Integer;
     FVisible: Boolean;
     FClosable: Boolean;
@@ -31,12 +31,12 @@ type
     FData: Pointer;
     FControl: TControl;
     FSelected: Boolean;            // #432: in the multi-selection besides the current tab
-    procedure SetCaption(const AValue: string);
+    procedure SetCaption(const AValue: TCaption);
     function  GetImageIndex: Integer;
     procedure SetImageIndex(AValue: Integer);
     procedure SetImageName(const AValue: string);
     function  ImageIndexIsStored: Boolean;
-    procedure SetHint(const AValue: string);
+    procedure SetHint(const AValue: TCaption);
     procedure SetWidth(AValue: Integer);
     procedure SetVisible(AValue: Boolean);
     procedure SetClosable(AValue: Boolean);
@@ -65,7 +65,7 @@ type
     { In the tab set's selection -- TTyCustomTabSet.Selected[Index]. }
     property Selected: Boolean read GetSelected write SetSelected;
   published
-    property Caption: string read FCaption write SetCaption;
+    property Caption: TCaption read FCaption write SetCaption;
     { The tab's icon BY NAME, resolved against the set's Images -- the durable key (the
       library's image rule: Images + ImageIndex + ImageName). '' = none. }
     property ImageName: string read FImageName write SetImageName;
@@ -75,7 +75,7 @@ type
     property ImageIndex: Integer read GetImageIndex write SetImageIndex
       stored ImageIndexIsStored default -1;
     { The strip's hint while the pointer is over this tab ('' = the strip's own). }
-    property Hint: string read FHint write SetHint;
+    property Hint: TCaption read FHint write SetHint;
     { This tab's width in logical px, slot and icon included; 0 = the strip's rule. }
     property Width: Integer read FWidth write SetWidth default 0;
     { Whether the tab shows on the strip; the item and its data stay. Hiding the current tab
@@ -771,7 +771,7 @@ begin
   if Result = '' then Result := inherited GetDisplayName;
 end;
 
-procedure TTyTabItem.SetCaption(const AValue: string);
+procedure TTyTabItem.SetCaption(const AValue: TCaption);
 begin
   if FCaption = AValue then Exit;
   FCaption := AValue;
@@ -829,7 +829,7 @@ begin
   Result := (FImageName = '') and (FImageIndex >= 0);
 end;
 
-procedure TTyTabItem.SetHint(const AValue: string);
+procedure TTyTabItem.SetHint(const AValue: TCaption);
 begin
   if FHint = AValue then Exit;
   FHint := AValue;

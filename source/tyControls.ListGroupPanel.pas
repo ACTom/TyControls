@@ -120,7 +120,7 @@ type
     FTag: PtrInt;
     FKind: TTyListGroupItemKind;
     FVisible, FEnabled: Boolean;
-    FHint: string;
+    FHint: TCaption;
     procedure SetCaption(const AValue: TCaption);
     procedure SetImageIndex(AValue: Integer);
     procedure SetKind(AValue: TTyListGroupItemKind);
@@ -145,7 +145,7 @@ type
     property Visible: Boolean read FVisible write SetVisible default True;
     property Enabled: Boolean read FEnabled write SetEnabled default True;
     { Shown when the mouse rests on this row (the panel's ShowHint must be on). }
-    property Hint: string read FHint write FHint;
+    property Hint: TCaption read FHint write FHint;
   end;
 
   TTyListGroupItems = class(TOwnedCollection)
@@ -176,7 +176,7 @@ type
     FVisible, FEnabled: Boolean;
     FItems: TTyListGroupItems;
     FTag: PtrInt;
-    FHint: string;
+    FHint: TCaption;
     procedure SetCaption(const AValue: TCaption);
     procedure SetImageIndex(AValue: Integer);
     procedure SetExpanded(AValue: Boolean);
@@ -204,7 +204,7 @@ type
     property Visible: Boolean read FVisible write SetVisible default True;
     property Enabled: Boolean read FEnabled write SetEnabled default True;
     { Shown when the mouse rests on the group's header (the panel's ShowHint must be on). }
-    property Hint: string read FHint write FHint;
+    property Hint: TCaption read FHint write FHint;
   end;
 
   TTyListGroups = class(TOwnedCollection)

@@ -57,6 +57,7 @@ type
     procedure TestCaptionsOnlyStillWriteItems;
     procedure TestOldFormFileLoads;
     procedure TestClickIsDownAndUpOnOneButton;
+    procedure TestSpaceClicksTheCurrentChoice;
     procedure TestCommandButtonsKeepNoSelection;
     procedure TestDisabledButtonIsPassedOver;
     procedure TestActionRunsInsteadOfTheEvent;
@@ -408,6 +409,26 @@ begin
   G.Down(40, 15);
   G.Up(120, 15);
   AssertEquals('released on another: no click', '0;', FClicked);
+end;
+
+procedure TButtonGroupVclTest.TestSpaceClicksTheCurrentChoice;
+var
+  G: TVclGroup;
+  A: TAction;
+begin
+  G := NewGroup(240, 30, ['a', 'b']);
+  G.Key(VK_SPACE);
+  AssertEquals('no choice yet', '', FClicked);
+  G.ItemIndex := 1;
+  G.Key(VK_SPACE);
+  AssertEquals('clicks the selected button once', '1;', FClicked);
+  AssertEquals('selection stays put', 1, G.ItemIndex);
+  G.OnButtonClicked := nil;
+  A := TAction.Create(FForm);
+  A.OnExecute := @OnExec;
+  G.Buttons[1].Action := A;
+  G.Key(VK_SPACE);
+  AssertEquals('an action works even without the event', 1, FExecuted);
 end;
 
 procedure TButtonGroupVclTest.TestCommandButtonsKeepNoSelection;

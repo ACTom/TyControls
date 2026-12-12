@@ -374,7 +374,7 @@ type
     FExpanded:      Boolean;
     FCheckType:     TTyCheckType;
     FCheckState:    TTyCheckState;
-    FHint:          string;          // #416: the node's own hint
+    FHint:          TCaption;          // #416: the node's own hint
     { #416: SortType's two keys changed since the tree last heard of this item -- the only
       changes that sort its level again (ItemStateChanged), as in LCL's SetText / SetData. }
     FTextChanged:   Boolean;
@@ -458,7 +458,7 @@ type
     property CheckState:    TTyCheckState read FCheckState    write SetCheckState default csUnchecked;
     { #416: the hint shown over this node (the tree's ShowHint on); '' = the tree's own Hint.
       OnGetHint gets it first. }
-    property Hint:          string        read FHint          write FHint;
+    property Hint:          TCaption      read FHint          write FHint;
   end;
 
   { 条目集合。顺序 = 前序遍历序,所以 Count / Item[i] 与 LCL 的

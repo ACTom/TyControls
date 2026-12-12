@@ -78,7 +78,7 @@ type
     FImageIndex: Integer;          // last written BY index; a fallback view (see ImageIndex)
     FImageName: string;            // the durable icon key, resolved against the group's Images
     FImageIndexPending: Boolean;   // an ImageIndex write not yet turned into a name
-    FHint: string;
+    FHint: TCaption;
     FEnabled: Boolean;
     FTag: PtrInt;
     FData: Pointer;
@@ -88,7 +88,7 @@ type
     procedure DoActionChange(Sender: TObject);
     procedure SetCaption(const AValue: TCaption);
     procedure SetEnabled(AValue: Boolean);
-    procedure SetHint(const AValue: string);
+    procedure SetHint(const AValue: TCaption);
     function GetImageIndex: Integer;
     procedure SetImageIndex(AValue: Integer);
     procedure SetImageName(const AValue: string);
@@ -121,7 +121,7 @@ type
     property Caption: TCaption read FCaption write SetCaption stored IsCaptionStored;
     property Enabled: Boolean read FEnabled write SetEnabled stored IsEnabledStored default True;
     { Shown when the mouse rests on this button (the control's ShowHint must be on). }
-    property Hint: string read FHint write SetHint stored IsHintStored;
+    property Hint: TCaption read FHint write SetHint stored IsHintStored;
     { The icon BY NAME, resolved against the group's Images; '' = none (or ImageIndex). }
     property ImageName: string read FImageName write SetImageName;
     { The icon BY POSITION in the group's Images -- a view of ImageName; streamed only when a
@@ -814,7 +814,7 @@ begin
   Changed(False);
 end;
 
-procedure TTyButtonGroupButton.SetHint(const AValue: string);
+procedure TTyButtonGroupButton.SetHint(const AValue: TCaption);
 begin
   if FHint = AValue then Exit;
   FHint := AValue;
@@ -1743,7 +1743,11 @@ begin
         if (Key = VK_RETURN) and GroupStyle then Exit;
         if (Key = VK_SPACE) and GroupStyle and not FMultiSelect then
         begin
-          if ButtonUsable(FItemIndex) then DoButtonClicked(FItemIndex);
+          { A plain selection bar has no click to deliver. Leave Space alone as it
+            did before buttons could have actions and a click handler. }
+          if not ButtonUsable(cur) then Exit;
+          if (FButtons[cur].ActionLink = nil) and not Assigned(FOnButtonClicked) then Exit;
+          DoButtonClicked(cur);
           Key := 0;
           Exit;
         end;

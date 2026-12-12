@@ -40,10 +40,10 @@ type
     FOnBadgeDisplay: TTyBadgeDisplayEvent;
     FWordWrap: Boolean;              // #420
     FStyle: TTyButtonStyle;          // #420
-    FCommandLinkHint: string;        // #420
+    FCommandLinkHint: TCaption;        // #420
     procedure SetWordWrap(AValue: Boolean);
     procedure SetStyle(AValue: TTyButtonStyle);
-    procedure SetCommandLinkHint(const AValue: string);
+    procedure SetCommandLinkHint(const AValue: TCaption);
     procedure SetAlignment(AValue: TAlignment);
     procedure SetShowAccelChar(AValue: Boolean);
     procedure SetShowBadge(AValue: Boolean);
@@ -290,7 +290,7 @@ type
     property Style: TTyButtonStyle read FStyle write SetStyle default bsPushButton;
     { #420, VCL TButton.CommandLinkHint: the note under the caption of a command link (Style =
       bsCommandLink); a push button does not draw it. }
-    property CommandLinkHint: string read FCommandLinkHint write SetCommandLinkHint;
+    property CommandLinkHint: TCaption read FCommandLinkHint write SetCommandLinkHint;
   end;
 
   { TTyButton publishes TTyCustomButton's properties; everything lives in TTyCustomButton. }
@@ -532,7 +532,7 @@ begin
   Invalidate;
 end;
 
-procedure TTyCustomButton.SetCommandLinkHint(const AValue: string);
+procedure TTyCustomButton.SetCommandLinkHint(const AValue: TCaption);
 begin
   if FCommandLinkHint = AValue then Exit;
   FCommandLinkHint := AValue;
