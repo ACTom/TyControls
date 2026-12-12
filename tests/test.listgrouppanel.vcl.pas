@@ -7,7 +7,8 @@ uses
   Classes, SysUtils, fpcunit, testregistry, Types, Forms, Controls, Graphics, LCLType,
   LMessages, ImgList,
   tyControls.Base, tyControls.Types, tyControls.Controller, tyControls.ButtonGroup,
-  tyControls.ListGroupPanel, tyControls.ScrollBar;
+  tyControls.ListGroupPanel, tyControls.ScrollBar, tyControls.StrConsts,
+  tyControls.Dialogs.ListGroupsEditor;
 type
   TVclPanel = class(TTyListGroupPanel)
   public
@@ -69,6 +70,19 @@ type
     procedure TestIconAndTextEventsGetTheirSlots;
     procedure TestDrawDefaultItemPaintsTheDefault;
     procedure TestScrollBarIsOptIn;
+  end;
+
+  { The structure editor (Dialogs.ListGroupsEditor) and the rows it now names. }
+  TListGroupEditorVclTest = class(TTestCase)
+  private
+    FPanel: TTyListGroupPanel;
+    FForm: TTyListGroupsEditorForm;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestAddSeparatorPlacesASeparatorRow;
+    procedure TestTheTreeNamesHiddenAndDisabledRows;
   end;
 
 implementation
@@ -346,6 +360,14 @@ begin
   AssertEquals('a', P.ItemCaption(0, 2));
   AssertEquals('told', 'a:0.0>0.2;', FLog);
   AssertEquals('the selection went with it', 2, P.SelectedItem);
+  // b, c, a: b to the lower half of c lands between c and a
+  P.Down(100, 38);
+  P.MoveTo(100, 50);
+  P.MoveTo(100, 68);
+  P.Up(100, 68);
+  AssertEquals('c', P.ItemCaption(0, 0));
+  AssertEquals('b', P.ItemCaption(0, 1));
+  AssertEquals('a', P.ItemCaption(0, 2));
 end;
 
 procedure TListGroupVclTest.TestDragAnItemIntoAnotherGroup;
@@ -643,6 +665,51 @@ begin
   AssertEquals('full width again', 200, P.RowRect(0, 0).Right);
 end;
 
+{ TListGroupEditorVclTest }
+
+procedure TListGroupEditorVclTest.SetUp;
+var
+  g: TTyListGroup;
+begin
+  FPanel := TTyListGroupPanel.Create(nil);
+  g := FPanel.Groups.Add;
+  g.Caption := 'Alpha';
+  g.Items.Add.Caption := 'a1';
+  g.Items.Add.Caption := 'a2';
+  g := FPanel.Groups.Add;
+  g.Caption := 'Beta';
+  g.Items.Add.Caption := 'b1';
+  FForm := TyBuildListGroupsEditor(FPanel);
+end;
+
+procedure TListGroupEditorVclTest.TearDown;
+begin
+  FForm.Free;
+  FPanel.Free;
+end;
+
+procedure TListGroupEditorVclTest.TestAddSeparatorPlacesASeparatorRow;
+begin
+  FForm.SelectObject(FPanel.Groups[0].Items[0]);
+  FForm.AddSeparator;
+  AssertEquals('a row more', 3, FPanel.Groups[0].Items.Count);
+  AssertTrue('right below the selected row, a separator',
+    FPanel.Groups[0].Items[1].Kind = lgikSeparator);
+  AssertTrue('and selected', FForm.SelectedObject = FPanel.Groups[0].Items[1]);
+  AssertEquals('named as one in the tree', '1 - ' + rsDlgLgeSeparator, FForm.NodeCaption(2));
+end;
+
+procedure TListGroupEditorVclTest.TestTheTreeNamesHiddenAndDisabledRows;
+begin
+  FPanel.Groups[0].Items[1].Visible := False;
+  FPanel.Groups[1].Enabled := False;
+  FForm.RefreshFromModel;
+  AssertEquals('a hidden item', '1 - a2 ' + rsDlgLgeHidden, FForm.NodeCaption(2));
+  AssertEquals('a disabled group', '1 - Beta ' + rsDlgLgeDisabled, FForm.NodeCaption(3));
+  AssertEquals('the rest as before', '0 - a1', FForm.NodeCaption(1));
+end;
+
 initialization
   RegisterTest(TListGroupVclTest);
+  RegisterTest(TListGroupEditorVclTest);
 end.

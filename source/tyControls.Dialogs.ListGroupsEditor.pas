@@ -18,6 +18,8 @@ type
   private
     procedure AddGroupClick(Sender: TObject);
     procedure AddItemClick(Sender: TObject);
+    procedure AddSeparatorClick(Sender: TObject);
+    procedure AddRow(ASeparator: Boolean);
     procedure DeleteClick(Sender: TObject);
     procedure UpClick(Sender: TObject);
     procedure DownClick(Sender: TObject);
@@ -33,6 +35,8 @@ type
     procedure AddGroup;
     { Into the selected group; after the selected item, when an item is selected. }
     procedure AddItem;
+    { #482: a separator row (Kind = lgikSeparator), placed as AddItem places an item. }
+    procedure AddSeparator;
     procedure DeleteSelected;
     { Move the selected group / item within its own level; ends of the level are no-ops. }
     procedure MoveSelected(ADelta: Integer);
@@ -56,6 +60,7 @@ begin
   Caption := FBaseCaption;
   MakeActionButton(rsDlgLgeAddGroup, @AddGroupClick);
   MakeActionButton(rsDlgLgeAddItem, @AddItemClick);
+  MakeActionButton(rsDlgLgeAddSeparator, @AddSeparatorClick);
   MakeActionButton(rsDlgLgeDelete, @DeleteClick);
   MakeActionButton(rsDlgLgeUp, @UpClick);
   MakeActionButton(rsDlgLgeDown, @DownClick);
@@ -72,18 +77,33 @@ begin
   SetSubject(APanel);
 end;
 
+{ #482: a row's entry says what the panel shows of it -- a separator is named as one, and a
+  hidden or disabled row says so, since the Object Inspector is the only other place it shows. }
+function RowText(AIndex: Integer; const AName: string; AVisible, AEnabled: Boolean): string;
+begin
+  Result := Format('%d - %s', [AIndex, AName]);
+  if not AVisible then Result := Result + ' ' + rsDlgLgeHidden;
+  if not AEnabled then Result := Result + ' ' + rsDlgLgeDisabled;
+end;
+
 procedure TTyListGroupsEditorForm.BuildTree;
 var
   g, i: Integer;
   grp: TTyListGroup;
+  it: TTyListGroupItem;
   gNode: TTyTreeNodeItem;
+  rowName: string;
 begin
   for g := 0 to Panel.Groups.Count - 1 do
   begin
     grp := Panel.Groups[g];
-    gNode := AddNode(nil, Format('%d - %s', [g, grp.DisplayName]), grp);
+    gNode := AddNode(nil, RowText(g, grp.DisplayName, grp.Visible, grp.Enabled), grp);
     for i := 0 to grp.Items.Count - 1 do
-      AddNode(gNode, Format('%d - %s', [i, grp.Items[i].DisplayName]), grp.Items[i]);
+    begin
+      it := grp.Items[i];
+      if it.Kind = lgikSeparator then rowName := rsDlgLgeSeparator else rowName := it.DisplayName;
+      AddNode(gNode, RowText(i, rowName, it.Visible, it.Enabled), it);
+    end;
   end;
 end;
 
@@ -101,7 +121,7 @@ begin
   NotifyEdited;
 end;
 
-procedure TTyListGroupsEditorForm.AddItem;
+procedure TTyListGroupsEditorForm.AddRow(ASeparator: Boolean);
 var
   sel: TPersistent;
   grp: TTyListGroup;
@@ -121,12 +141,25 @@ begin
   else
     Exit;                             // nothing aimed at: adding nowhere beats guessing
   it := grp.Items.Add;
-  it.Caption := Format('Item%d', [grp.Items.Count]);
+  if ASeparator then
+    it.Kind := lgikSeparator
+  else
+    it.Caption := Format('Item%d', [grp.Items.Count]);
   if after >= 0 then
     it.Index := after + 1;            // right below the selected row, like every outliner
   RefreshFromModel;
   SelectObject(it);
   NotifyEdited;
+end;
+
+procedure TTyListGroupsEditorForm.AddItem;
+begin
+  AddRow(False);
+end;
+
+procedure TTyListGroupsEditorForm.AddSeparator;
+begin
+  AddRow(True);
 end;
 
 procedure TTyListGroupsEditorForm.DeleteSelected;
@@ -188,6 +221,11 @@ end;
 procedure TTyListGroupsEditorForm.AddItemClick(Sender: TObject);
 begin
   AddItem;
+end;
+
+procedure TTyListGroupsEditorForm.AddSeparatorClick(Sender: TObject);
+begin
+  AddSeparator;
 end;
 
 procedure TTyListGroupsEditorForm.DeleteClick(Sender: TObject);

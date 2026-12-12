@@ -1025,7 +1025,11 @@ end;
 destructor TTyCustomButtonGroup.Destroy;
 begin
   TyAccelUnregister(Self);
-  if FImages <> nil then FImages.UnRegisterChanges(FImageChangeLink);
+  if FImages <> nil then
+  begin
+    FImages.UnRegisterChanges(FImageChangeLink);
+    FImages := nil;
+  end;
   FreeAndNil(FItems);
   FreeAndNil(FButtons);
   FreeAndNil(FImageChangeLink);

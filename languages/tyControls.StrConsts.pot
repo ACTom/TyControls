@@ -375,14 +375,30 @@ msgctxt "tycontrols.strconsts.rsdlglgeadditem"
 msgid "Add Item"
 msgstr ""
 
+#: tycontrols.strconsts.rsdlglgeaddseparator
+msgid "Add Separator"
+msgstr ""
+
 #: tycontrols.strconsts.rsdlglgedelete
 msgctxt "tycontrols.strconsts.rsdlglgedelete"
 msgid "Delete"
 msgstr ""
 
+#: tycontrols.strconsts.rsdlglgedisabled
+msgid "(disabled)"
+msgstr ""
+
 #: tycontrols.strconsts.rsdlglgedown
 msgctxt "tycontrols.strconsts.rsdlglgedown"
 msgid "Move Down"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlglgehidden
+msgid "(hidden)"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlglgeseparator
+msgid "(separator)"
 msgstr ""
 
 #: tycontrols.strconsts.rsdlglgetitle
