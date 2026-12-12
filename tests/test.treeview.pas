@@ -2,7 +2,7 @@
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Graphics, Forms, Controls, ImgList, LCLType, LCLIntf,
+  Classes, SysUtils, Types, Graphics, Forms, Controls, StdCtrls, ImgList, LCLType, LCLIntf,
   fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.TreeView,
@@ -2980,7 +2980,7 @@ begin
     t.ScrollIntoView(n);
     AssertTrue('FOffsetY <= 0', t.OffsetY <= 0);
     contH := t.RangeY;
-    viewH := t.Height;
+    viewH := Int64(t.ContentRect.Height) * 96 div t.Font.PixelsPerInch;
     if contH > viewH then
       AssertTrue('FOffsetY >= -(ContentHeight - viewH)',
                  t.OffsetY >= -(contH - viewH));
@@ -3846,9 +3846,83 @@ type
     96 DPI: MulDiv(6,96,96)=6) and verify ContentRect.Left=6 and Top=6.
     With no controller the padding is 0, so existing headless tests are unaffected. }
   TTreeContentRectPaddingTest = class(TTestCase)
+  private
+    procedure CheckLastRow(APPI: Integer; AWithHeader, AWithHorizontalBar: Boolean);
   published
     procedure TestContentRectInsetsThemedPadding;
+    procedure TestLastRowFitsPaddedViewport;
+    procedure TestLastRowFitsPaddedViewportWithHeader;
+    procedure TestLastRowFitsAboveHorizontalBar;
   end;
+
+procedure TTreeContentRectPaddingTest.CheckLastRow(APPI: Integer;
+  AWithHeader, AWithHorizontalBar: Boolean);
+var
+  f: TForm;
+  ctl: TTyStyleController;
+  tree: TTyTreeView;
+  last: PTyTreeNode;
+  row, viewport: TRect;
+begin
+  f := TForm.CreateNew(nil);
+  ctl := TTyStyleController.Create(f);
+  try
+    ctl.LoadThemeCss('TyTreeView { padding: 5px 0px 7px; border-width: 0px; }');
+    tree := TTyTreeView.Create(f);
+    tree.Parent := f;
+    tree.Controller := ctl;
+    tree.Font.PixelsPerInch := APPI;
+    tree.DefaultNodeHeight := 20;
+    tree.ScrollBars := ssVertical;
+    tree.SetBounds(0, 0, 240, 301);
+    if AWithHeader then
+    begin
+      (tree.Header.Columns.Add as TTyColumn).Width := 100;
+      tree.Header.Height := 23;
+      tree.Header.Options := [hoVisible];
+    end;
+    if AWithHorizontalBar then
+    begin
+      tree.ScrollBars := ssBoth;
+      tree.Header.Columns[0].Width := 400;
+    end;
+    tree.RootNodeCount := 50;
+    last := tree.RootNode^.LastChild;
+    tree.ScrollIntoView(last);
+    viewport := tree.ContentRect;
+    if AWithHorizontalBar then
+      AssertTrue('horizontal bar also insets the viewport',
+        viewport.Bottom < tree.ClientHeight - MulDiv(7, APPI, 96));
+    AssertTrue('last node intersects the viewport', tree.DisplayRect(last, False, row));
+    AssertTrue(Format('%d PPI: last row %d..%d fits inside %d..%d',
+      [APPI, row.Top, row.Bottom, viewport.Top, viewport.Bottom]),
+      (row.Top >= viewport.Top) and (row.Bottom <= viewport.Bottom));
+    AssertTrue('bottom item is the last node', tree.BottomItem = last);
+    tree.ScrolledTop := MaxInt;
+    AssertTrue('restored offset also shows the last row', tree.DisplayRect(last, False, row));
+    AssertTrue('the last row is still fully visible',
+      (row.Top >= viewport.Top) and (row.Bottom <= viewport.Bottom));
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TTreeContentRectPaddingTest.TestLastRowFitsPaddedViewport;
+begin
+  CheckLastRow(96, False, False);
+  CheckLastRow(144, False, False);
+end;
+
+procedure TTreeContentRectPaddingTest.TestLastRowFitsPaddedViewportWithHeader;
+begin
+  CheckLastRow(96, True, False);
+  CheckLastRow(144, True, False);
+end;
+
+procedure TTreeContentRectPaddingTest.TestLastRowFitsAboveHorizontalBar;
+begin
+  CheckLastRow(144, True, True);
+end;
 
 procedure TTreeContentRectPaddingTest.TestContentRectInsetsThemedPadding;
 // Load a theme with TyTreeView padding:6px (and minimal TyTreeNode rules
@@ -10642,6 +10716,7 @@ begin
   Result.Controller := FCtl;
   Result.Font.PixelsPerInch := 96;
   Result.DefaultNodeHeight := HS_ROW;
+  Result.ScrollBars := ssVertical;
   Result.SetBounds(0, 0, 300, HS_HEIGHT);
   for i := 0 to 2 do
   begin

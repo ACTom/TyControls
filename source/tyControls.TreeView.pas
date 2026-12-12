@@ -724,8 +724,8 @@ type
     function  GetTopItem: PTyTreeNode;
     procedure SetTopItem(AValue: PTyTreeNode);
     function  GetBottomItem: PTyTreeNode;
-    { The rows' viewport height in LOGICAL px: the client height less the header band when one
-      is shown. Every vertical scroll computation measures against it (#19). }
+    function  NodeContentRect: TRect;
+    { Visible height of the node area in logical pixels. }
     function  NodeViewHeight: Integer;
     function  GetScrolledTop: Integer;
     procedure SetScrolledTop(AValue: Integer);
@@ -3048,7 +3048,7 @@ end;
     • If node is above the current viewport: FOffsetY := -nodeTop (scroll up).
     • If node is below: FOffsetY := -(nodeTop + NodeHeight - viewH) (scroll down).
     • FOffsetY is clamped to [-(FRangeY - viewH), 0].
-      viewH = MulDiv(ClientHeight, 96, PPI) — the logical viewport height.
+      viewH is the logical height of the node viewport.
       When viewH ≥ FRangeY the clamp collapses to 0 (no scroll needed). }
 procedure TTyTreeView.ScrollIntoView(Node: PTyTreeNode);
 var
@@ -3120,14 +3120,11 @@ begin
   Result := Integer(FRoot^.TotalHeight) - Integer(FRoot^.NodeHeight);
 end;
 
-{ ContentRect: the sub-rectangle of ClientRect available for tree content.
-  Insets for the themed padding (matching RenderTo's CR exactly) and shrinks
-  the right/bottom edges when the respective scrollbar is visible.
-  With no controller the padding is 0, so the result equals the old ClientRect
-  minus scrollbar thickness — headless tests that use Create(nil) are unaffected. }
-function TTyTreeView.ContentRect: TRect;
+{ The node area after insetting themed padding and the header, before
+  allowing for scrollbars. }
+function TTyTreeView.NodeContentRect: TRect;
 var
-  SBThick, PPI: Integer;
+  PPI: Integer;
   S: TTyStyleSet;
   CR: TRect;
 begin
@@ -3139,16 +3136,24 @@ begin
     CR.Top    + MulDiv(S.Padding.Top,    PPI, 96),
     CR.Right  - MulDiv(S.Padding.Right,  PPI, 96),
     CR.Bottom - MulDiv(S.Padding.Bottom, PPI, 96));
-  SBThick := MulDiv(ActiveController.Metric('--scrollbar-size', TyScrollbarSize), PPI, 96);
-  if (FVScroll <> nil) and FVScroll.Visible then
-    Dec(Result.Right,  SBThick);
-  if (FHScroll <> nil) and FHScroll.Visible then
-    Dec(Result.Bottom, SBThick);
   { B (columns): when hoVisible AND there are columns, inset Top by the header height.
     Guard: Columns.Count = 0 → ③a path unchanged (no inset). }
   if (FHeader <> nil) and (FHeader.Columns.Count > 0) and
      (hoVisible in FHeader.Options) then
     Inc(Result.Top, MulDiv(FHeader.Height, PPI, 96));
+end;
+
+function TTyTreeView.ContentRect: TRect;
+var
+  SBThick: Integer;
+begin
+  Result := NodeContentRect;
+  SBThick := MulDiv(ActiveController.Metric('--scrollbar-size', TyScrollbarSize),
+    Font.PixelsPerInch, 96);
+  if (FVScroll <> nil) and FVScroll.Visible then
+    Dec(Result.Right, SBThick);
+  if (FHScroll <> nil) and FHScroll.Visible then
+    Dec(Result.Bottom, SBThick);
 end;
 
 { UpdateScrollBars: show/hide and configure each scrollbar based on the
@@ -3170,7 +3175,7 @@ end;
   FOffsetY is clamped to [-(ContentHeight - viewportH), 0] each call. }
 procedure TTyTreeView.UpdateScrollBars;
 var
-  SBThick, viewW, viewH, contH, PPI: Integer;
+  SBThick, viewW, viewH, viewHPx, contH, PPI: Integer;
   wantVScroll, wantHScroll: Boolean;
 begin
   if FUpdateDepth > 0 then
@@ -3183,23 +3188,24 @@ begin
 
   { Vertical model: logical units, so they agree with the logical node heights
     stored in ContentHeight / FOffsetY / FRangeY.
-    ClientHeight is device pixels; convert to logical via MulDiv(…,96,PPI).
-    At 96 DPI MulDiv(n,96,96)=n, so headless tests (PPI=96) are unaffected.
+    Inset the viewport in device pixels before rounding down to logical units.
     Horizontal model: device pixels (FRangeX/FOffsetX are device-pixel
     quantities accumulated by RenderTo via P.Scale — the X axis is already
     correct and must remain device throughout). }
-  viewH := NodeViewHeight;                   // logical rows' viewport height (below the header)
+  viewHPx := NodeContentRect.Height;
+  viewH := Max(0, Int64(viewHPx) * 96 div PPI);
   viewW := ClientWidth;                      // device viewport width (X axis)
   contH := ContentHeight;
 
   { Decide which bars are needed.  The presence of a vertical bar steals width
     from the horizontal viewport (device), and the presence of a horizontal bar
-    steals height from the vertical viewport (logical).  SBThick is device;
-    convert it to logical when adjusting viewH. }
+    steals height from the vertical viewport. Use the prospective horizontal
+    bar, since its current visibility may come from the previous layout. }
   wantVScroll := contH > viewH;
   if wantVScroll then viewW := viewW - SBThick;
-  wantHScroll := FRangeX > viewW;
-  if wantHScroll then viewH := viewH - MulDiv(SBThick, 96, PPI);
+  wantHScroll := (FRangeX > viewW)
+    and (FScrollBars in [ssHorizontal, ssBoth, ssAutoHorizontal, ssAutoBoth]);
+  if wantHScroll then viewH := Max(0, Int64(viewHPx - SBThick) * 96 div PPI);
   if (not wantVScroll) and (contH > viewH) then
   begin
     wantVScroll := True;
@@ -3207,20 +3213,13 @@ begin
   end;
 
   { LCL parity: ScrollBars gates which axes may have a bar at all (comctrls.pp:3777).
-    Applied AFTER the content-extent decision so the "does it fit" maths above is
-    untouched -- this only removes a bar the property forbids, and the width/height
-    it was going to steal is given back so the content uses the full viewport.
+    When it forbids the vertical bar, give its reserved width back.
     ssAuto* behave like their plain counterparts here: our bars are already auto
     (they appear only when the content overflows), so ssAutoBoth == ssBoth. }
   if not (FScrollBars in [ssVertical, ssBoth, ssAutoVertical, ssAutoBoth]) then
   begin
     if wantVScroll then viewW := viewW + SBThick;
     wantVScroll := False;
-  end;
-  if not (FScrollBars in [ssHorizontal, ssBoth, ssAutoHorizontal, ssAutoBoth]) then
-  begin
-    if wantHScroll then viewH := viewH + MulDiv(SBThick, 96, PPI);
-    wantHScroll := False;
   end;
 
   { ── Vertical bar ────────────────────────────────────────────────────────── }
@@ -8993,14 +8992,9 @@ end;
 
 function TTyTreeView.NodeViewHeight: Integer;
 begin
-  { The header band sits ABOVE the rows (ContentRect insets them by it), so it is not part of
-    the height they scroll through. Measured against the full client height, the last header's
-    worth of rows could never be scrolled into view, and ScrollIntoView stopped with a node's
-    bottom hidden behind the bottom edge. Same condition as ContentRect's header inset. }
-  Result := MulDiv(ClientHeight, 96, Font.PixelsPerInch);
-  if (FHeader <> nil) and (FHeader.Columns.Count > 0) and (hoVisible in FHeader.Options) then
-    Dec(Result, FHeader.Height);
-  if Result < 0 then Result := 0;
+  { ContentRect already excludes the header, padding and visible scrollbars.
+    Round down so the logical viewport fits in the available device pixels. }
+  Result := Max(0, Int64(ContentRect.Height) * 96 div Font.PixelsPerInch);
 end;
 
 function TTyTreeView.GetBottomItem: PTyTreeNode;

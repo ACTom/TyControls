@@ -813,8 +813,8 @@ procedure TTreeParityBehaviourTest.TestScrolledTopClampsPastEnd;
 begin
   FT.SetBounds(0, 0, 200, 40);
   FT.ScrolledTop := 100000;
-  AssertTrue('a stale restore cannot park past the content',
-    FT.ScrolledTop <= 180 - 40);
+  AssertEquals('a stale restore stops at the end of the padded viewport',
+    FT.ContentHeight - FT.ContentRect.Height, FT.ScrolledTop);
   AssertTrue('and something is still on screen', FT.TopItem <> nil);
 end;
 
