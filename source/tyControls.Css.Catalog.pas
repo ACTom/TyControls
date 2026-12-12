@@ -5,10 +5,10 @@ unit tyControls.Css.Catalog;
   Change the theme and re-run the script. test.css.catalog guards the two against drift.
 
   The machine-readable tycss vocabulary for the design-time StyleOverride editor:
-    - TyCatalogTokens   : the --custom-property names a theme defines (388 of them).
+    - TyCatalogTokens   : the --custom-property names a theme defines (390 of them).
                           OPEN axis -- a theme may invent more, so the editor SUGGESTS these but
                           must not reject an unknown one.
-    - TyCatalogTypeKeys : the control selector heads (265 of them), for the
+    - TyCatalogTypeKeys : the control selector heads (266 of them), for the
                           controller-level (selector-carrying) override.
 
   Property names, colour functions and pseudo-states are closed sets and live in code beside their
@@ -18,7 +18,7 @@ unit tyControls.Css.Catalog;
 interface
 
 const
-  TyCatalogTokens: array[0..387] of string = (
+  TyCatalogTokens: array[0..389] of string = (
     '--about-icon-size',
     '--about-title-size',
     '--about-width',
@@ -46,6 +46,8 @@ const
     '--border-hover',
     '--breadcrumb-separator-gap',
     '--breadcrumb-separator-size',
+    '--calendar-mark-size',
+    '--calendar-month-gap',
     '--caption-button-width',
     '--card-actions-height',
     '--card-header-height',
@@ -408,7 +410,7 @@ const
     '--treeview-margin',
     '--warning');
 
-  TyCatalogTypeKeys: array[0..264] of string = (
+  TyCatalogTypeKeys: array[0..265] of string = (
     'TyAccordion',
     'TyAccordionSplitter',
     'TyActivityBar',
@@ -431,6 +433,7 @@ const
     'TyCalculator',
     'TyCalendar',
     'TyCalendarCell',
+    'TyCalendarMark',
     'TyCalendarTitle',
     'TyCalendarWeekday',
     'TyCaptionButton',

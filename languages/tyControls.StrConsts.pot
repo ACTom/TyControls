@@ -1991,6 +1991,11 @@ msgstr ""
 msgid "More commands"
 msgstr ""
 
+#: tycontrols.strconsts.rstycalendarmarkannual
+#, object-pascal-format
+msgid "%s (annual)"
+msgstr ""
+
 #: tycontrols.strconsts.rstydatetimenameslang
 msgid "__locale__"
 msgstr ""

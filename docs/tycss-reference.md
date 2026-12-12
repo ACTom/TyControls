@@ -1625,10 +1625,11 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 | typeKey | 画什么 | 谁解析 | 状态 |
 |---|---|---|---|
-| `TyCalendar` | 日历外框 | `TTyCalendar`、`TTyDateTimePicker` 的下拉日历 | — |
+| `TyCalendar` | 日历外框 | `TTyCalendar`、`TTyDateTimePicker` 的下拉日历和时间下拉 | — |
 | `TyCalendarTitle` | 顶部年月标题(粗体) | `TTyCalendar` | `:hover` |
 | `TyCalendarWeekday` | 星期行表头(弱化墨色) | `TTyCalendar` | — |
-| `TyCalendarCell` | 一个日期格 | `TTyCalendar` | `:hover` `:selected` `:disabled` |
+| `TyCalendarCell` | 一个日期格；时间下拉里的一行 | `TTyCalendar`、`TTyDateTimePicker` 的时间下拉 | `:hover` `:selected` `:disabled` |
+| `TyCalendarMark` | 标记日：`background` 是日子下方的圆点(`none` 则无点)，`font-weight` / `color` 用于数字 | `TTyCalendar`(`MarkedDates`、`OnGetMonthInfo`) | — |
 | `TyDateTimePicker` | 见 §8.2.4 | `TTyDateTimePicker` | `:hover` `:focus` `:disabled` |
 
 #### 8.2.14 Ribbon 族
@@ -1902,6 +1903,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
     - `--checkbox-size` / `--checkbox-gap` — 复选框指示框边长 / 与标题的间距(默认 16 / 6);
     - `--radio-size` / `--radio-gap` — 单选钮同上(圆点随框尺寸等比缩放);
     - `--groupbox-caption-height` — GroupBox 顶部标题带高度(默认 16)。
+    - `--calendar-month-gap` / `--calendar-mark-size` — 日历并排几个月时月与月的间距 / 标记日圆点的直径(默认 12 / 4)。
     - `--track-remove-distance` — 多滑块控件里,滑块垂直于轨道拖出控件边缘多远算「拖出去了」,松手即删(默认 24)。
     - `--listview-text-margin` / `--listview-icon-gap` — 列表视图报表行内容的起点 / 图标与文字的
       间距(默认 4 / 2);

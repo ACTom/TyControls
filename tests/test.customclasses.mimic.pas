@@ -1062,6 +1062,22 @@ type
     property OnViewChange;
     property Align;
     property Anchors;
+    property NumberOfWeeksInView;
+    property MonthColumns;
+    property MonthRows;
+    property OnDrawDayItem;
+    property OnDrawMonthItem;
+    property OnDrawYearItem;
+    property OnDrawDecadeItem;
+    property OnCustomDrawDayItem;
+    property OnCustomDrawMonthItem;
+    property OnCustomDrawYearItem;
+    property OnCustomDrawDecadeItem;
+    property SelectionMode;
+    property MaxSelectRange;
+    property OnSelectionChange;
+    property MarkedDates;
+    property OnGetMonthInfo;
   end;
 
   TGenCard = class(TTyCustomCard)
@@ -2680,6 +2696,19 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    property NumberOfWeeksInView;
+    property MonthColumns;
+    property MonthRows;
+    property OnDrawDayItem;
+    property OnDrawMonthItem;
+    property OnDrawYearItem;
+    property OnDrawDecadeItem;
+    property OnCustomDrawDayItem;
+    property OnCustomDrawMonthItem;
+    property OnCustomDrawYearItem;
+    property OnCustomDrawDecadeItem;
+    property MarkedDates;
+    property OnGetMonthInfo;
   end;
 
   TGenDBCheckBox = class(TTyCustomDBCheckBox)
@@ -2978,6 +3007,11 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    property TimeDropDown;
+    property MinuteIncrement;
+    property CalAlignment;
+    property ParseInput;
+    property OnUserInput;
   end;
 
   TGenDBEdit = class(TTyCustomDBEdit)
@@ -4265,6 +4299,11 @@ type
     property OnCheckBoxChange;
     property Align;
     property Anchors;
+    property TimeDropDown;
+    property MinuteIncrement;
+    property CalAlignment;
+    property ParseInput;
+    property OnUserInput;
   end;
 
   TGenDial = class(TTyCustomDial)

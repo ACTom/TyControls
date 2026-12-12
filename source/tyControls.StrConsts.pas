@@ -869,6 +869,10 @@ resourcestring
   rsTyTabNewTabHint = 'New tab';
   rsTyTabAllTabsHint = 'All tabs';
 
+  { How a calendar mark that falls every year (TTyCalendarMark.Annual) names itself in the
+    collection editor; %s is its date. }
+  rsTyCalendarMarkAnnual = '%s (annual)';
+
 { ==================== which language the names come from ==================== }
 
 { MOVED HERE FROM tyControls.Calendar, and the move is the point: a time AXIS

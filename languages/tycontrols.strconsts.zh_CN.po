@@ -2096,6 +2096,11 @@ msgstr "还原"
 msgid "\"%s\" is already associated with the up-down \"%s\"."
 msgstr "\"%s\" 已经绑定到上下按钮对 \"%s\" 上了。"
 
+#: tycontrols.strconsts.rstycalendarmarkannual
+#, object-pascal-format
+msgid "%s (annual)"
+msgstr "%s（每年）"
+
 # The entry below is a LOAD MARKER, not prose: its being translated at all is
 # how the library knows a catalogue was deliberately loaded, which switches
 # TTyCalendar / TTyDateTimePicker month & weekday names from the OS locale to

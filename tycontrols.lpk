@@ -570,6 +570,10 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <UnitName Value="tyControls.DateTimePicker"/>
       </Item>
       <Item>
+        <Filename Value="source/tyControls.TimeWheel.pas"/>
+        <UnitName Value="tyControls.TimeWheel"/>
+      </Item>
+      <Item>
         <Filename Value="source/tyControls.TreeView.pas"/>
         <UnitName Value="tyControls.TreeView"/>
       </Item>
