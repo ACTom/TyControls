@@ -95,6 +95,9 @@ type
     property Version;
     property GlyphColor;
     property License;
+    property DisabledGrayscale;
+    property DisabledOpacity;
+    property DisabledSuffix;
   end;
 
 const

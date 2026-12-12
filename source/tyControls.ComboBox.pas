@@ -90,8 +90,7 @@ type
     So the canvas is a parameter, which is what the two owner-draw controls already in this
     library do (TTyTreeView.OnDrawNode, and LCL's OWN menu owner-draw, TMenuDrawItemEvent).
     Sender is the combo either way, so Items[Index] reads the same as it would in LCL. }
-  TTyDrawItemEvent = procedure(Sender: TObject; ACanvas: TCanvas; Index: Integer;
-    ARect: TRect; AState: TOwnerDrawState) of object;
+  TTyDrawItemEvent = tyControls.ListBox.TTyDrawItemEvent;
 
   { How tall ONE drop-down row should be, in LOGICAL px. LCL's TMeasureItemEvent
     (stdctrls.pp:284) with the same shape: AHeight arrives SEEDED with what the row would
@@ -104,8 +103,7 @@ type
     data. A handler that must measure TEXT can reach the combo's Canvas through Sender.
     Index is an index into ITEMS, mapped back for you when the popup is showing the
     autocomplete's filtered subset -- the same guarantee OnDrawItem gives. }
-  TTyMeasureItemEvent = procedure(Sender: TObject; Index: Integer;
-    var AHeight: Integer) of object;
+  TTyMeasureItemEvent = tyControls.ListBox.TTyMeasureItemEvent;
 
   { One collected owner-draw row: the rect the list actually painted it in, the index into
     the COMBO's Items (not the popup list's -- they differ under the autocomplete filter),

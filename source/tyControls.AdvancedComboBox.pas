@@ -145,6 +145,10 @@ type
     property Align;
     property Anchors;
     property Images;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
 implementation

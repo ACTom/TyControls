@@ -293,6 +293,10 @@ type
     property Align;
     property Anchors;
     property Images;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
   TGenAdvancedListBox = class(TTyCustomAdvancedListBox)
@@ -2192,6 +2196,8 @@ type
     property Palette;
     property OnApplyColor;
     property OnChange;
+    property Marked;
+    property Indeterminate;
   end;
 
   TGenComboBox = class(TTyCustomComboBox)
@@ -2989,6 +2995,10 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
   TGenDBCurrencyEdit = class(TTyCustomDBCurrencyEdit)
@@ -5512,6 +5522,10 @@ type
     property Align;
     property Anchors;
     property FixedPitchOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
   TGenFontListBox = class(TTyCustomFontListBox)
@@ -5655,6 +5669,10 @@ type
     property OnGetItems;
     property Align;
     property Anchors;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
   TGenFormSurface = class(TTyCustomFormSurface)
@@ -7360,6 +7378,9 @@ type
     property Version;
     property GlyphColor;
     property License;
+    property DisabledGrayscale;
+    property DisabledOpacity;
+    property DisabledSuffix;
   end;
 
   TGenMRUComboBox = class(TTyCustomMRUComboBox)
@@ -8034,6 +8055,10 @@ type
     property OnGetItems;
     property Align;
     property Anchors;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
   TGenOfficeListBox = class(TTyCustomOfficeListBox)
@@ -10312,6 +10337,23 @@ type
     property UseSystemIcons;
     property AutoRefresh;
     property AutoContextMenus;
+    property OwnerDraw;
+    property OnDrawItem;
+    property OnCustomDraw;
+    property OnCustomDrawItem;
+    property OnCustomDrawSubItem;
+    property OnAdvancedCustomDraw;
+    property OnAdvancedCustomDrawItem;
+    property OnAdvancedCustomDrawSubItem;
+    property StateImages;
+    property OnGetItemStateIndex;
+    property OnGetItemOverlayIndex;
+    property OnGetItemIndent;
+    property HideSelection;
+    property TileSubLineCount;
+    property GroupHeaderImages;
+    property OnInfoTip;
+    property OnColumnRightClick;
   end;
 
   TGenShellTreeView = class(TTyCustomShellTreeView)

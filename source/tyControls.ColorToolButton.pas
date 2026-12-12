@@ -184,6 +184,8 @@ type
     property Palette;
     property OnApplyColor;
     property OnChange;
+    property Marked;
+    property Indeterminate;
   end;
 
 implementation

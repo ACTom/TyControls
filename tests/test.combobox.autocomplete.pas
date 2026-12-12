@@ -16,6 +16,8 @@ interface
 uses
   Classes, SysUtils, Types, TypInfo, Forms, Controls, StdCtrls, LCLType, fpcunit, testregistry,
   tyControls.Edit, tyControls.ListBox, tyControls.ComboBox, tyControls.MRUComboBox,
+  tyControls.FontComboBox, tyControls.FontSizeComboBox, tyControls.OfficeComboBox,
+  tyControls.AdvancedComboBox, tyControls.DB.Lists,
   tyControls.ColorBox, tyControls.CheckComboBox, tyControls.FilterComboBox;
 
 type
@@ -77,6 +79,7 @@ type
     procedure TestACommitOpensTheList;
     procedure TestATypedOpeningAsksForItemsFirst;
     procedure TestThePickOnlyFamilyPublishesIt;
+    procedure TestEditableDescendantsPublishTypingOptions;
   end;
 
 implementation
@@ -838,6 +841,26 @@ begin
     AssertTrue(Kinds[i].ClassName + ': a typing key opens the list', c.DroppedDown);
     c.CloseUp;
   end;
+end;
+
+procedure TComboAutoDropDownTest.TestEditableDescendantsPublishTypingOptions;
+const
+  Kinds: array[0..4] of TComponentClass = (TTyAdvancedComboBox, TTyOfficeComboBox,
+    TTyFontComboBox, TTyFontSizeComboBox, TTyDBComboBox);
+  Props: array[0..3] of string = ('AutoFilter', 'AutoComplete', 'AutoCompleteText', 'AutoDropDown');
+var
+  i, j: Integer;
+  info, base: PPropInfo;
+begin
+  for i := Low(Kinds) to High(Kinds) do
+    for j := Low(Props) to High(Props) do
+    begin
+      info := GetPropInfo(Kinds[i], Props[j]);
+      base := GetPropInfo(TTyComboBox, Props[j]);
+      AssertNotNull(Kinds[i].ClassName + '.' + Props[j], info);
+      AssertTrue('same type as the base combo', info^.PropType = base^.PropType);
+      AssertEquals('unchanged default', base^.Default, info^.Default);
+    end;
 end;
 
 initialization

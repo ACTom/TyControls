@@ -127,6 +127,10 @@ type
     property Align;
     property Anchors;
     property FixedPitchOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
 implementation

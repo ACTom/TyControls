@@ -33,11 +33,8 @@ type
   TTyListBoxStyle = (lbStandard, lbOwnerDrawFixed, lbOwnerDrawVariable, lbVirtual,
                      lbVirtualOwnerDraw);
 
-  { The application paints one row. The same shape as tyControls.ComboBox's TTyDrawItemEvent
-    -- declared again here, not moved, because the combo box unit uses this one and a unit
-    cannot use the unit that uses it. Procedure types with the same parameters are assignment
-    compatible, so one handler serves a combo box and a list box alike. See the combo's
-    declaration for why the canvas is a parameter.
+  { The application paints one row. The combo box re-exports this type so a single
+    handler serves the list and the drop-down. See the combo box for the canvas parameter.
 
     The handler runs after the box has drawn its frame and the row's background (hover,
     selection -- odBackgroundPainted says so), on the canvas the box was composited onto,

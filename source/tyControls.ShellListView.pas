@@ -490,6 +490,23 @@ type
     property UseSystemIcons;
     property AutoRefresh;
     property AutoContextMenus;
+    property OwnerDraw;
+    property OnDrawItem;
+    property OnCustomDraw;
+    property OnCustomDrawItem;
+    property OnCustomDrawSubItem;
+    property OnAdvancedCustomDraw;
+    property OnAdvancedCustomDrawItem;
+    property OnAdvancedCustomDrawSubItem;
+    property StateImages;
+    property OnGetItemStateIndex;
+    property OnGetItemOverlayIndex;
+    property OnGetItemIndent;
+    property HideSelection;
+    property TileSubLineCount;
+    property GroupHeaderImages;
+    property OnInfoTip;
+    property OnColumnRightClick;
   end;
 
 { bytes -> '512 B' / '1.2 KB' / '3.4 MB' / ... . Pure and exported: the unit words come

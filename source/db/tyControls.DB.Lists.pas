@@ -160,6 +160,10 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
   { A list box bound to a text field: the item whose text is Field.Text is selected; the

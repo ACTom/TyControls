@@ -118,6 +118,10 @@ type
     property OnGetItems;
     property Align;
     property Anchors;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
 implementation
