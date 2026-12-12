@@ -45,6 +45,7 @@ uses tyControls.UpDown;
 | `AlignButton` | `TTyUpDownAlignButton` | `udaRight` | **(API parity 新增)** 按钮对贴在 `Associate` 的哪一侧:`udaLeft` / `udaRight` / `udaTop` / `udaBottom`。没绑定时不起作用。 |
 | `Thousands` | `Boolean` | `True` | **(API parity 新增)** 写进 `Associate` 的数字是否按三位分组(`12,345`)。与 LCL 默认值一致。 |
 | `ArrowKeys` | `Boolean` | `True` | **(API parity 新增)** 在 `Associate` **内部**按方向键是否步进。与 LCL 默认值一致。 |
+| `Images` / `UpImageName` / `UpImageIndex` / `DownImageName` / `DownImageIndex` | | 空 / 空 / -1 / 空 / -1 | 用图片列表里的图标代替两半的箭头，对应 VCL `TSpinButton` 的 `UpGlyph` / `DownGlyph`。两半共用一个 `Images`;`Up` 是加的那一半(竖排在上，横排在右)。只给一半设了图标时，另一半照常画箭头。图标按半边的大小居中绘制，最大 16 个逻辑像素；图标字体的图标随悬停、按下、禁用变色，彩色图片保持原色，控件禁用时变淡。规则和其他图标控件一样：`ImageName` 是保存在窗体里的名字，换了列表里的顺序也不会错 |
 
 继承:`Align` / `Anchors` / `StyleClass` / `Controller`。
 

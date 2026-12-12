@@ -39,7 +39,7 @@ uses
   tyControls.CheckComboBox, tyControls.ColorBox, tyControls.OfficeComboBox, tyControls.Grid,
   tyControls.BalloonHint, tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
   tyControls.ControlList, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel, tyControls.NavigationView,
-  tyControls.EditButton, tyControls.ExPanel, tyControls.CoolBar, tyControls.Dialogs.TaskDialog, tyControls.HeaderControl,
+  tyControls.EditButton, tyControls.UpDown, tyControls.ExPanel, tyControls.CoolBar, tyControls.Dialogs.TaskDialog, tyControls.HeaderControl,
   test.customclasses;
 
 type
@@ -678,7 +678,7 @@ initialization
     TTyGraphicControl, TTyCustomControl, TTyComponent, TTyStyleController, TTyForm,
     TTyFrame,
     TTyFormSurface, TTyPopupMenu, TTyPopover, TTyIconFont, TTyCharImage, TTyGlyphButtonBase,
-    TTyCustomEditButton,
+    TTyCustomEditButton, TTyEditSecondButton, TTyCustomUpDown,
     TTyRibbonPage, TTyCustomFileDialog, TTyFilterComboBox, TTySelectPathDialog,
     TTyShellComboBox, TTyShellListView, TTyShellTreeView,
     { 4.0: property editors registered on the custom classes, LCL style. }

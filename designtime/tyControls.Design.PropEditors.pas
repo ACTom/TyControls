@@ -24,7 +24,7 @@ uses
   { The image-name / image-index editors: the classes they are registered for, LCL's
     ImageIndex editor they build on, and the IDE-free half that knows the lists. }
   ImgList, GraphPropEdits, tyControls.ImageDraw, tyControls.BalloonHint, tyControls.Image, tyControls.ComboBoxEx,
-  tyControls.EditButton, tyControls.ExPanel, tyControls.CoolBar,
+  tyControls.EditButton, tyControls.UpDown, tyControls.ExPanel, tyControls.CoolBar,
   tyControls.ListView, tyControls.ControlList, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel, tyControls.NavigationView,
   tyControls.HeaderControl,
   tyControls.Dialogs.TaskDialog, tyControls.Design.ImageEditKit,
@@ -1041,6 +1041,11 @@ begin
   { #334: the edit button and the file / folder edits built on it }
   RegisterPropertyEditor(TypeInfo(string), TTyCustomEditButton, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomBalloonHint, 'ImageName', TTyImageNamePropertyEditor);
+  { #434: its second button, from the edit's list (TyDesignImageListFor goes up GetOwner) }
+  RegisterPropertyEditor(TypeInfo(string), TTyEditSecondButton, 'ImageName', TTyImageNamePropertyEditor);
+  { #484: the up-down's two halves, from its Images }
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomUpDown, 'UpImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomUpDown, 'DownImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomImage, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyColumn, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyComboExItem, 'ImageName', TTyImageNamePropertyEditor);
@@ -1068,6 +1073,9 @@ begin
   RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'SelectedImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomEditButton, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomBalloonHint, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyEditSecondButton, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomUpDown, 'UpImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomUpDown, 'DownImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomImage, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyColumn, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyComboExItem, 'ImageIndex', TTyImageIndexPropertyEditor);

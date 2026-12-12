@@ -65,6 +65,7 @@ uses
 
 type
   TListViewAccess = class(TTyCustomListView);
+  TPersistentAccess = class(TPersistent);   // GetOwner, protected
 
 { The object a published class-typed property holds, or nil -- also for a property that does
   not exist or is not class-typed (GetObjectProp on such a property raises). }
@@ -149,6 +150,20 @@ begin
     end;
     Result := ListOfHost(APersistent);
     if Result <> nil then Exit;
+    if not (APersistent is TComponent) then
+    begin
+      { #434: a nested object of a component (an edit button's SecondButton) shows its icon
+        from the list of the component it belongs to (GetOwner), up to the first component. }
+      host := TPersistentAccess(APersistent).GetOwner;
+      hops := 0;
+      while (host <> nil) and not (host is TComponent) and (hops < 16) do
+      begin
+        host := TPersistentAccess(host).GetOwner;
+        Inc(hops);
+      end;
+      if host is TComponent then Result := ListOfHost(host);
+      Exit;
+    end;
     if not (APersistent is TControl) then Exit;
     { A control without a list of its own takes its parent's (a tab sheet, a tool window). A
       glyph button HAS one, but a tool bar lends its list to the buttons on it, so an empty

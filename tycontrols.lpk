@@ -134,6 +134,14 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <UnitName Value="tyControls.EditButton"/>
       </Item>
       <Item>
+        <Filename Value="source/tyControls.SearchBox.pas"/>
+        <UnitName Value="tyControls.SearchBox"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.HotKey.pas"/>
+        <UnitName Value="tyControls.HotKey"/>
+      </Item>
+      <Item>
         <Filename Value="source/tyControls.FileNameEdit.pas"/>
         <UnitName Value="tyControls.FileNameEdit"/>
       </Item>

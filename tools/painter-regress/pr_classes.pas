@@ -63,6 +63,8 @@ uses
   tyControls.FileNameEdit,
   tyControls.DirectoryEdit,
   tyControls.ComboEdit,
+  tyControls.SearchBox,
+  tyControls.HotKey,
   tyControls.Component,
   tyControls.ControlBar,
   tyControls.Controller,
@@ -370,6 +372,11 @@ begin
   Reg(TTyDirectoryEdit);
   Reg(TTyCustomComboEdit);
   Reg(TTyComboEdit);
+  Reg(TTyEditSecondButton);
+  Reg(TTyCustomSearchBox);
+  Reg(TTySearchBox);
+  Reg(TTyCustomHotKey);
+  Reg(TTyHotKey);
   Reg(TTyComponent);
   Reg(TTyCustomControlBar);
   Reg(TTyControlBar);

@@ -1,6 +1,6 @@
 # TyControls
 
-A custom-drawn component library for Lazarus. All 220 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
+A custom-drawn component library for Lazarus. All 222 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
 
 > **中文:** [README.md](README.md) · **Changelog:** [CHANGELOG.en.md](CHANGELOG.en.md)
 
@@ -45,8 +45,8 @@ Every example, every tab page, in light and dark: see the [gallery](docs/gallery
 
 ## Features
 
-- **220 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 23 custom-drawn dialogs and 22 data-aware controls
-- **Data-aware controls**: a separate package, `tycontrols_db`, with 220 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
+- **222 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 23 custom-drawn dialogs and 22 data-aware controls
+- **Data-aware controls**: a separate package, `tycontrols_db`, with 222 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
 - **Print dialogs**: a separate package, `tycontrols_print`, with themed print, printer setup and page setup dialogs that work on Lazarus's `Printer`
 - **Property grid**: `TTyPropertyGrid` lists any object's published properties at run time and writes edits straight back, with multiselect, a name filter and categories
 - **Terminal**: `TTyTerminalView` parses output and encodes keys after xterm.js; in the example, hooked up to ConPTY / a PTY, it is a working shell window
@@ -94,7 +94,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 
 ## Control list
 
-220 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
+222 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
 
 ### Core · `TyControls` (2)
 
@@ -128,7 +128,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyTag` | Closable tag pill |
 | `TTyBadge` | Numeric / dot badge that can attach to any control |
 
-### Text & numeric input · `TyControls Edits` (21)
+### Text & numeric input · `TyControls Edits` (23)
 
 | Control | Description |
 |---|---|
@@ -144,10 +144,12 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyCurrencyEdit` | Currency field |
 | `TTyMaskEdit` | Masked input (phone, ID, date) |
 | `TTyURLEdit` | URL field with a trailing open button |
-| `TTyEditButton` | Edit with a button inside it, the usual "…" picker; the button on the left or the right |
+| `TTyEditButton` | Edit with buttons inside it, the usual "…" picker; the button on the left or the right, and an optional second one |
 | `TTyFileNameEdit` | File name edit whose button opens the themed open / save dialog |
 | `TTyDirectoryEdit` | Folder edit whose button opens the themed folder picker |
 | `TTyComboEdit` | Edit plus a dropdown arrow; you decide what drops down |
+| [`TTySearchBox`](docs/controls/searchbox.md) | Search field: Enter or the magnifier searches, optionally after a typing pause; a clear button while there is text |
+| [`TTyHotKey`](docs/controls/hotkey.md) | Shortcut field: press a key combination to set it; shown in the UI language |
 | `TTyTrackEdit` | Numeric field with an inline slider |
 | `TTyCalcEdit` | Field with an inline calculator |
 | `TTyCalcCurrencyEdit` | Currency calculator field |

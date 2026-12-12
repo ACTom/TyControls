@@ -550,6 +550,8 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure EditingDone; override;
+    { #437: a step (arrows, Page Up / Down, the wheel) asks the dataset first, as typing does. }
+    procedure StepValue(ADelta: Double); override;
     function ExecuteAction(AAction: TBasicAction): Boolean; override;
     function UpdateAction(AAction: TBasicAction): Boolean; override;
     property Field: TField read GetField;
@@ -564,6 +566,9 @@ type
     { The same for a Decimals set after binding: the display is rounded again, the field is
       not edited. An untouched control shows the field again at the new precision. }
     property Decimals: Integer read GetDecimals write SetDecimals default 2;
+    { #437: an empty field is "no value", written to the field as NULL -- the constructor's
+      value, so a form writes only a change. }
+    property EmptyAllowed default True;
     property Text stored False;
   end;
 
@@ -636,6 +641,13 @@ type
     property UseThousands;
     property MinValue;
     property MaxValue;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property SmallStep;
+    property Wrap;
+    property OnInvalidExpression;
     property DataField;
     property DataSource;
   end;
@@ -682,6 +694,8 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure EditingDone; override;
+    { #437: a step (arrows, Page Up / Down, the wheel) asks the dataset first, as typing does. }
+    procedure StepValue(ADelta: Double); override;
     function ExecuteAction(AAction: TBasicAction): Boolean; override;
     function UpdateAction(AAction: TBasicAction): Boolean; override;
     property Field: TField read GetField;
@@ -696,6 +710,9 @@ type
     { The same for a Decimals set after binding: the display is rounded again, the field is
       not edited. An untouched control shows the field again at the new precision. }
     property Decimals: Integer read GetDecimals write SetDecimals default 2;
+    { #437: an empty field is "no value", written to the field as NULL -- the constructor's
+      value, so a form writes only a change. }
+    property EmptyAllowed default True;
     property Text stored False;
   end;
 
@@ -770,6 +787,13 @@ type
     property MaxValue;
     property CurrencySymbol;
     property SymbolBefore;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property SmallStep;
+    property Wrap;
+    property OnInvalidExpression;
     property DataField;
     property DataSource;
   end;
@@ -832,6 +856,9 @@ type
     { The same for a Decimals set after binding: the display is rounded again, the field is
       not edited. An untouched control shows the field again at the new precision. }
     property Decimals: Integer read GetDecimals write SetDecimals default 2;
+    { #437: an empty field is "no value", written to the field as NULL -- the constructor's
+      value, so a form writes only a change. }
+    property EmptyAllowed default True;
     property Text stored False;
   end;
 
@@ -906,6 +933,12 @@ type
     property MaxValue;
     property Increment;
     property EditorEnabled;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property Wrap;
+    property OnInvalidExpression;
     property DataField;
     property DataSource;
   end;
@@ -1031,6 +1064,8 @@ type
     property OnValueChange;
     property Align;
     property Anchors;
+    property LargeStep;
+    property Wrap;
     property DataField;
     property DataSource;
   end;
@@ -2069,7 +2104,8 @@ begin
   { Only for what this control would insert: any other character the base filter drops
     without the dataset being asked. Not the field's IsValidChar -- a float field's takes the
     locale's DecimalSeparator, this control always types a '.'. }
-  if (Length(UTF8Key) = 1) and (UTF8Key[1] in ['0'..'9', '-', '.'])
+  if (Length(UTF8Key) = 1) and ((UTF8Key[1] in ['0'..'9', '-', '.'])
+      or (AcceptExpressions and (UTF8Key[1] in ['+', '*', '/', '(', ')', ' '])))
     and not TyDBEditAllowed(FDataLink, FInUserEdit) then
   begin
     UTF8Key := '';
@@ -2098,6 +2134,12 @@ begin
   if (FDataLink <> nil) and FDataLink.Editing then
     FDataLink.UpdateRecord;
   inherited EditingDone;
+end;
+
+procedure TTyCustomDBNumericEdit.StepValue(ADelta: Double);
+begin
+  if not TyDBEditAllowed(FDataLink, FInUserEdit) then Exit;
+  inherited StepValue(ADelta);
 end;
 
 function TTyCustomDBNumericEdit.ExecuteAction(AAction: TBasicAction): Boolean;
@@ -2326,7 +2368,8 @@ begin
   { Only for what this control would insert: any other character the base filter drops
     without the dataset being asked. Not the field's IsValidChar -- a float field's takes the
     locale's DecimalSeparator, this control always types a '.'. }
-  if (Length(UTF8Key) = 1) and (UTF8Key[1] in ['0'..'9', '-', '.'])
+  if (Length(UTF8Key) = 1) and ((UTF8Key[1] in ['0'..'9', '-', '.'])
+      or (AcceptExpressions and (UTF8Key[1] in ['+', '*', '/', '(', ')', ' '])))
     and not TyDBEditAllowed(FDataLink, FInUserEdit) then
   begin
     UTF8Key := '';
@@ -2355,6 +2398,12 @@ begin
   if (FDataLink <> nil) and FDataLink.Editing then
     FDataLink.UpdateRecord;
   inherited EditingDone;
+end;
+
+procedure TTyCustomDBCurrencyEdit.StepValue(ADelta: Double);
+begin
+  if not TyDBEditAllowed(FDataLink, FInUserEdit) then Exit;
+  inherited StepValue(ADelta);
 end;
 
 function TTyCustomDBCurrencyEdit.ExecuteAction(AAction: TBasicAction): Boolean;
@@ -2586,7 +2635,8 @@ begin
     without the dataset being asked. Not the field's IsValidChar -- a float field's takes the
     locale's DecimalSeparator, this control always types a '.'. Nor while EditorEnabled is off:
     the base control drops every character then. }
-  if (Length(UTF8Key) = 1) and (UTF8Key[1] in ['0'..'9', '-', '.']) and EditorEnabled
+  if (Length(UTF8Key) = 1) and ((UTF8Key[1] in ['0'..'9', '-', '.'])
+      or (AcceptExpressions and (UTF8Key[1] in ['+', '*', '/', '(', ')', ' ']))) and EditorEnabled
     and not TyDBEditAllowed(FDataLink, FInUserEdit) then
   begin
     UTF8Key := '';
@@ -2817,7 +2867,7 @@ begin
         Key := 0;
         Exit;
       end;
-    VK_UP, VK_DOWN:
+    VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT:
       if not TyDBEditAllowed(FDataLink, FInUserEdit) then
       begin
         Key := 0;

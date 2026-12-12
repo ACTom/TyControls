@@ -22,7 +22,7 @@ uses
   tyControls.Base, tyControls.Controller, tyControls.StyleModel,
   tyControls.Button, tyControls.TyLabel, tyControls.Edit, tyControls.LabeledEdit, tyControls.NumericEdit,
   tyControls.CurrencyEdit, tyControls.MaskEdit, tyControls.URLEdit, tyControls.EditButton, tyControls.FileNameEdit, tyControls.DirectoryEdit,
-  tyControls.ComboEdit,
+  tyControls.ComboEdit, tyControls.SearchBox, tyControls.HotKey,
   tyControls.TrackEdit, tyControls.ColorBox, tyControls.ColorListBox, tyControls.FontComboBox,
   tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.CheckListBox,
   tyControls.ColorComboBox, tyControls.MRUComboBox, tyControls.ComboBoxEx,
@@ -200,7 +200,7 @@ begin
   // Text edits: single/multi-line, formatted, calculator, spin.
   RegisterComponents('TyControls Edits',
     [TTyEdit, TTyLabeledEdit, TTyNumericEdit, TTyCurrencyEdit, TTyMaskEdit, TTyURLEdit, TTyEditButton, TTyFileNameEdit, TTyDirectoryEdit,
-     TTyComboEdit,
+     TTyComboEdit, TTySearchBox, TTyHotKey,
      TTyTrackEdit, TTyCalcEdit, TTyCalcCurrencyEdit, TTyCalculator,
      TTyMemo, TTyRichEdit, TTyRichEditRuler, TTyTerminalView, TTySpinEdit, TTyFloatSpinEdit,
      TTyUpDown]);

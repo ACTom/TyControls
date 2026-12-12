@@ -10,7 +10,8 @@ type
     Everything else — input filtering, edit-raw/display-grouped, clamping, the 'TyEdit'
     theme — is inherited. The symbol is added only to the display form, so the focused
     raw-edit form stays a clean editable number, and StripDecoration takes it off again
-    before the display is parsed. }
+    before the display is parsed. A DisplayFormat (#437) is the whole display: the symbol goes
+    in its text then ('"$"#,##0.00'). }
   TTyCustomCurrencyEdit = class(TTyCustomNumericEdit)
   private
     FCurrencySymbol: string;
@@ -97,6 +98,13 @@ type
     property MaxValue;
     property CurrencySymbol;
     property SymbolBefore;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property SmallStep;
+    property Wrap;
+    property OnInvalidExpression;
   end;
 
 implementation

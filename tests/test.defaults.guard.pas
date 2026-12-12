@@ -67,11 +67,11 @@ uses
   tyControls.Terminal, tyControls.ToggleSwitch, tyControls.ToolBar, tyControls.ToolBarEx,
   tyControls.ToolGroupPanel, tyControls.ToolWindows, tyControls.ToolWindows.Manager, tyControls.TrackBar,
   tyControls.TrackEdit, tyControls.Transfer, tyControls.TreeSelect, tyControls.TreeView,
-  tyControls.TyLabel, tyControls.LabeledEdit, tyControls.UpDown, tyControls.URLEdit, tyControls.ValueListEditor,
+  tyControls.TyLabel, tyControls.LabeledEdit, tyControls.SearchBox, tyControls.HotKey, tyControls.UpDown, tyControls.URLEdit, tyControls.ValueListEditor,
   tyControls.Print.Dialogs;
 
 const
-  Palette: array[0..283] of TComponentClass = (
+  Palette: array[0..285] of TComponentClass = (
     TTyAboutDialog, TTyAccordion, TTyPageScroller, TTyActivityBar, TTyActivityIndicator,
     TTyAdvancedComboBox, TTyAdvancedListBox, TTyAlert, TTyAnalogClock,
     TTyArrow, TTyBadge, TTyBalloonHint, TTyBevel,
@@ -82,7 +82,7 @@ const
     TTyColorBox, TTyColorButton, TTyColorComboBox, TTyColorDialog,
     TTyColorGrid, TTyColorListBox, TTyColorPalette, TTyColorToolButton, TTyComboBox,
     TTyComboBoxEx,
-    TTyComboEdit, TTyEditButton, TTyFileNameEdit, TTyDirectoryEdit, TTyControlBar, TTyCoolBar, TTyCurrencyEdit,
+    TTyComboEdit, TTyEditButton, TTyFileNameEdit, TTyDirectoryEdit, TTySearchBox, TTyHotKey, TTyControlBar, TTyCoolBar, TTyCurrencyEdit,
     TTyDateTimePicker, TTyDBCalendar, TTyDBCheckBox, TTyDBComboBox,
     TTyDBCurrencyEdit, TTyDBDateTimePicker, TTyDBEdit, TTyDBFloatSpinEdit,
     TTyDBGrid, TTyDBImage, TTyDBListBox, TTyDBLookupComboBox,
