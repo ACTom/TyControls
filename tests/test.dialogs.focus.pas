@@ -331,7 +331,7 @@ var
 const
   { top row: the folder box, the view box; the middle: the places (#246), the list; below:
     name, then type }
-  cContent = 'TTyShellComboBox TTyComboBox TTyShellPlacesView TTyShellListView TTyEdit '
+  cContent = 'TTyShellComboBox TTyComboBox TTyShellPlacesView TTyFileDialogShellList TTyEdit '
     + 'TTyFilterComboBox ';
 begin
   d := TyBuildFileDialog(True, False, 'Save');
