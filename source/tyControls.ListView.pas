@@ -74,7 +74,7 @@ type
     FStateIndex:   Integer;   { #413 }
     FOverlayIndex: Integer;   { #413 }
     FIndent:       Integer;   { #414 }
-    FHint:         string;    { #414 }
+    FHint:         TCaption;    { #414 }
     function  OwnerImages: TCustomImageList;
     procedure SetStateIndex(AValue: Integer);
     procedure SetOverlayIndex(AValue: Integer);
@@ -129,7 +129,7 @@ type
     property Indent: Integer read FIndent write SetIndent default 0;
     { #414. Shown as the hint while the pointer is over this item (with ShowHint on);
       OnInfoTip can change it. '' = the control's own Hint. }
-    property Hint: string read FHint write FHint;
+    property Hint: TCaption read FHint write FHint;
   end;
 
   { ===================================================================
