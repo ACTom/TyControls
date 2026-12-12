@@ -515,6 +515,16 @@ begin
   Line(b,9.2,18.2,16.5,18.2,Faint,1.2);
 end;
 
+{ TTyPageScroller: a strip of three items cut at both ends by accent arrows -- a filled triangle
+  at each end, the strip running on under them }
+procedure GPageScroller(b: TBGRABitmap);
+begin
+  RRect(b,3,7,21,17,2,Ink);
+  Line(b,8,10,8,14,Faint,1.2); Line(b,12,10,12,14,Ink,1.2); Line(b,16,10,16,14,Faint,1.2);
+  FillPolyG(b,[PointF(6,9.5),PointF(6,14.5),PointF(3.6,12)],Acc);
+  FillPolyG(b,[PointF(18,9.5),PointF(18,14.5),PointF(20.4,12)],Acc);
+end;
+
 { TTyGridPanel: a rounded frame carved into a 3x2 cell grid, top-left cell accent-filled }
 procedure GGridPanel(b: TBGRABitmap);
 begin
@@ -1197,7 +1207,7 @@ begin
 end;
 
 const
-  Glyphs: array[0..212] of TGlyph = (
+  Glyphs: array[0..213] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1340,6 +1350,7 @@ const
     (Name:'TTyExPanel';           Draw:@GExPanel),
     (Name:'TTyExPanelActions';    Draw:@GExPanelActions),
     (Name:'TTyAccordion';         Draw:@GAccordion),
+    (Name:'TTyPageScroller';      Draw:@GPageScroller),
     (Name:'TTyGridPanel';         Draw:@GGridPanel),
     (Name:'TTyRelativePanel';     Draw:@GRelativePanel),
     (Name:'TTyFlowPanel';         Draw:@GFlowPanel),

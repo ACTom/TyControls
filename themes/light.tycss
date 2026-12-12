@@ -346,6 +346,9 @@
   --commandlink-glyph-gap: var(--glyph-button-gap);
   --commandlink-glyph-size: var(--icon-size);
   --commandlink-note-gap: var(--pad-tight);
+  --coolbar-chevron-size: 14px;
+  --coolbar-icon-gap: 4px;
+  --coolbar-icon-size: 16px;
   --dialog-edit-width: 320px;
   --dialog-padding: 16px;
   --drop-arrow-width: 18px;
@@ -355,6 +358,8 @@
   --expander-actions-gap: 2px;
   --expander-actions-pad: 4px;
   --expander-header-height: 26px;
+  --expander-icon-gap: 6px;
+  --expander-icon-size: 16px;
   --field-button-width: 18px;
   /* #470: the gap between neighbours on a TTyFlowPanel line, and between its lines. 0, as
      LCL's and VCL's flow panels have none -- the children's BorderSpacing spaces them. */
@@ -431,6 +436,8 @@
   --over-parent-chrome: 0;
   --pagination-gap: 4px;
   --pagination-glyph-size: 12px;
+  --pagescroller-button-size: 12px;
+  --pagescroller-step: 24px;
   --popover-arrow-size: 8px;
   /* 浮层动画的毫秒数，不带单位(同 --scrollbar-auto-hide)。和代码里的兜底值相同，
      写出来是为了让 StyleOverride 编辑器能补全。 */
@@ -1166,6 +1173,20 @@ TyAccordion {
 TyAccordionSplitter        { background: none; }
 TyAccordionSplitter:hover  { background: var(--border); }
 TyAccordionSplitter:active { background: var(--accent); }
+
+/* TTyPageScroller: scroll arrows round one child (VCL's TPageScroller). The surface the child
+   sits on -- its margins, and the room past a child shorter than the scroller -- with no frame
+   of its own, as the pager control has none. The arrows are glyph buttons with the 'ghost'
+   class (TyButton.ghost), drawn only at an end with more to show; --pagescroller-button-size
+   is their thickness and --pagescroller-step how far one step scrolls. */
+TyPageScroller {
+  background: var(--surface);
+  color: var(--on-surface);
+  border-color: var(--border);
+  border-width: 0;
+  border-radius: 0;
+  padding: 0;
+}
 
 TyStatusBar {
   background: var(--chrome-bar-bg);

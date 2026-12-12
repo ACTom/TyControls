@@ -40,7 +40,7 @@ uses
   tyControls.Dialogs.TextFile, tyControls.Dialogs.TaskDialog,
   tyControls.Dialogs.Font, tyControls.Dialogs.IconBrowser, tyControls.Dialogs.Progress, tyControls.Dialogs.SelectPath,
   tyControls.Divider, tyControls.DropButtons, tyControls.Edit, tyControls.Empty,
-  tyControls.ExPanel, tyControls.Accordion, tyControls.FilterComboBox, tyControls.FloatSpinEdit, tyControls.FlowPanel, tyControls.FontComboBox,
+  tyControls.ExPanel, tyControls.Accordion, tyControls.PageScroller, tyControls.FilterComboBox, tyControls.FloatSpinEdit, tyControls.FlowPanel, tyControls.FontComboBox,
   tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.Form, tyControls.FormSurface,
   tyControls.Gauge, tyControls.GearActivityIndicator, tyControls.GearDial, tyControls.GlowLabel,
   tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid, tyControls.GridPanel,
@@ -69,8 +69,8 @@ uses
   tyControls.Print.Dialogs;
 
 const
-  Palette: array[0..276] of TComponentClass = (
-    TTyAboutDialog, TTyAccordion, TTyActivityBar, TTyActivityIndicator,
+  Palette: array[0..277] of TComponentClass = (
+    TTyAboutDialog, TTyAccordion, TTyPageScroller, TTyActivityBar, TTyActivityIndicator,
     TTyAdvancedComboBox, TTyAdvancedListBox, TTyAlert, TTyAnalogClock,
     TTyArrow, TTyBadge, TTyBalloonHint, TTyBevel,
     TTyBreadcrumb, TTyButton, TTyButtonGroup, TTyCalcCurrencyEdit,

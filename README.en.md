@@ -1,6 +1,6 @@
 # TyControls
 
-A custom-drawn component library for Lazarus. All 213 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
+A custom-drawn component library for Lazarus. All 214 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
 
 > **中文:** [README.md](README.md) · **Changelog:** [CHANGELOG.en.md](CHANGELOG.en.md)
 
@@ -45,8 +45,8 @@ Every example, every tab page, in light and dark: see the [gallery](docs/gallery
 
 ## Features
 
-- **213 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 23 custom-drawn dialogs and 22 data-aware controls
-- **Data-aware controls**: a separate package, `tycontrols_db`, with 213 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
+- **214 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 23 custom-drawn dialogs and 22 data-aware controls
+- **Data-aware controls**: a separate package, `tycontrols_db`, with 214 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
 - **Print dialogs**: a separate package, `tycontrols_print`, with themed print, printer setup and page setup dialogs that work on Lazarus's `Printer`
 - **Property grid**: `TTyPropertyGrid` lists any object's published properties at run time and writes edits straight back, with multiselect, a name filter and categories
 - **Terminal**: `TTyTerminalView` parses output and encodes keys after xterm.js; in the example, hooked up to ConPTY / a PTY, it is a working shell window
@@ -94,7 +94,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 
 ## Control list
 
-213 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
+214 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
 
 ### Core · `TyControls` (2)
 
@@ -243,7 +243,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyBreadcrumb` | Breadcrumb trail |
 | `TTyHeaderControl` | Standalone column header strip |
 
-### Containers & layout · `TyControls Containers` (26)
+### Containers & layout · `TyControls Containers` (27)
 
 | Control | Description |
 |---|---|
@@ -252,6 +252,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyCard` | Card: title / content / actions |
 | `TTyExPanel` | Collapsible panel |
 | `TTyExPanelActions` | Action area in a collapsible panel's header, for that section's own buttons |
+| `TTyPageScroller` | Scroll arrows at the ends of one child, shown only while it does not fit |
 | `TTyAccordion` | Stacks collapsible panels as the sections of a side bar: height shared by weight, draggable boundaries, savable layout |
 | `TTyScrollBox` | Scrollable container |
 | `TTyScrollPanel` | Container that auto-scrolls near its edges |

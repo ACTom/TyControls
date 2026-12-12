@@ -10,7 +10,10 @@ unit tyControls.Accordion;
   weight; a child that is not a TTyExPanel keeps its own height. Between two neighbouring
   expanded sections there is a strip the user drags to move height from one to the other.
   No section is given less than its header and MinBodyHeight; when even that does not fit,
-  the stack runs past the bottom and is cut there (there is no scrolling).
+  the stack is taller than the container, and a vertical scroll bar at the trailing edge
+  scrolls it (#480) -- the wheel too, and a section focused from the keyboard is scrolled
+  into view. Images (#480) is the list the sections draw their header icons from when they
+  have none of their own, as VCL's TCategoryPanelGroup.Images.
 
   The container owns the heights: a panel in it does not size itself (ITyExPanelHost). When a
   section is toggled the stack moves to its new distribution over that section's
@@ -25,9 +28,9 @@ unit tyControls.Accordion;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType, ExtCtrls,
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, ExtCtrls, ImgList,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.StyleModel,
-  tyControls.Animation, tyControls.ExPanel;
+  tyControls.Animation, tyControls.ExPanel, tyControls.ScrollBar, tyControls.ImageDraw;
 
 const
   { Logical px. }
@@ -83,8 +86,17 @@ type
     Bounds: TRect;
   end;
 
-  TTyCustomAccordion = class(TTyCustomControl, ITyExPanelHost)
+  TTyCustomAccordion = class(TTyCustomControl, ITyExPanelHost, ITyExPanelImagesHost,
+    ITyScrollBarFrameHost)
   private
+    { #480: the scroll bar (made the first time the stack overflows), the offset, and how far
+      it can go. }
+    FVBar: TTyScrollBar;
+    FScrollY: Integer;
+    FScrollMax: Integer;
+    FSyncingBar: Boolean;
+    FImages: TCustomImageList;
+    FImagesLink: TChangeLink;
     FMinBodyHeight: Integer;
     FMinBodyExplicit: Boolean;      { False: follow --accordion-min-body-height }
     FInLayout: Boolean;
@@ -103,6 +115,11 @@ type
     FDragMoved: Boolean;
     FSplitCursor: TTyCursorLoan;
     FOnLayoutChanged: TNotifyEvent;
+    procedure SetImages(AValue: TCustomImageList);
+    procedure ImagesListChanged(Sender: TObject);
+    procedure ImagesChanged;
+    procedure BarChange(Sender: TObject);
+    function ScrollbarThick: Integer;
     function GetMinBodyHeight: Integer;
     procedure SetMinBodyHeight(AValue: Integer);
     function OwnPPI: Integer;
@@ -153,10 +170,33 @@ type
     procedure DoLayoutChanged; virtual;
     { Moves to the distribution the sections now ask for, over ADuration ms. }
     procedure StartRedistribution(ADuration: Integer);
+    { #480 }
+    function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
+      MousePos: TPoint): Boolean; override;
+    procedure Loaded; override;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    { ITyExPanelImagesHost }
+    function SectionImages: TCustomImageList;
+    { ITyScrollBarFrameHost: the bar sits flush with the edge and repaints the frame. }
+    function ScrollBarFrameStyle: TTyStyleSet;
+    function EmbedsScrollBar(ABar: TTyScrollBar): Boolean;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure RemoveControl(AControl: TControl); override;
+    { #480: the room the sections are laid out in -- StackRect less the scroll bar's gutter
+      while the stack overflows. }
+    function SectionArea: TRect;
+    { #480: how far the stack is scrolled down (0..ScrollMax), and how far it can be. }
+    property ScrollY: Integer read FScrollY;
+    function ScrollMax: Integer;
+    { #480: scrolls the stack to AY, clamped to 0..ScrollMax. }
+    procedure ScrollTo(AY: Integer);
+    { #480: scrolls the least that brings ASection's header (and as much of the section as fits)
+      into view. }
+    procedure ScrollSectionIntoView(ASection: TControl);
+    { #480: the scroll bar while the stack overflows, else nil or hidden. }
+    function ScrollBar: TTyScrollBar;
     { Gives every child its place now. LCL asks for it whenever the stack or a child
       changes; code that changed something LCL does not see (the order) calls it. }
     procedure LayoutSections;
@@ -197,6 +237,8 @@ type
     property MinBodyHeight: Integer read GetMinBodyHeight write SetMinBodyHeight
       stored FMinBodyExplicit;
     property OnLayoutChanged: TNotifyEvent read FOnLayoutChanged write FOnLayoutChanged;
+    { #480: the header icons of the sections that have no Images of their own. }
+    property Images: TCustomImageList read FImages write SetImages;
   end;
 
   { TTyAccordion publishes TTyCustomAccordion's properties; everything lives in
@@ -236,6 +278,7 @@ type
     property Controller;
     property MinBodyHeight;
     property OnLayoutChanged;
+    property Images;
   end;
 
 { PURE, headless-tested. Device px. }
@@ -484,6 +527,8 @@ begin
   FDragSplitter := -1;
   FAnimator := TyAnimatorInit(0, teEaseOutCubic);
   FAnimator.SetTargetImmediate(1);
+  FImagesLink := TChangeLink.Create;
+  FImagesLink.OnChange := @ImagesListChanged;
   Width := 200;
   Height := 300;
 end;
@@ -492,7 +537,154 @@ destructor TTyCustomAccordion.Destroy;
 begin
   // The timer first, so that it cannot fire into a stack that is being taken down.
   FreeAndNil(FTimer);
+  if FImages <> nil then FImages.UnRegisterChanges(FImagesLink);
+  FImages := nil;
   inherited Destroy;
+  FreeAndNil(FImagesLink);
+end;
+
+{ ---- #480: the sections' image list ---- }
+
+procedure TTyCustomAccordion.SetImages(AValue: TCustomImageList);
+begin
+  if not TyAcceptImageList(Self, AValue, 'Images') then Exit;
+  if FImages = AValue then Exit;
+  if FImages <> nil then
+  begin
+    FImages.UnRegisterChanges(FImagesLink);
+    FImages.RemoveFreeNotification(Self);
+  end;
+  FImages := AValue;
+  if FImages <> nil then
+  begin
+    FImages.RegisterChanges(FImagesLink);
+    FImages.FreeNotification(Self);
+  end;
+  ImagesChanged;
+end;
+
+procedure TTyCustomAccordion.ImagesListChanged(Sender: TObject);
+begin
+  ImagesChanged;
+end;
+
+procedure TTyCustomAccordion.ImagesChanged;
+var
+  i: Integer;
+begin
+  if csDestroying in ComponentState then Exit;
+  for i := 0 to ControlCount - 1 do
+    if Controls[i] is TTyCustomExPanel then
+      TTyCustomExPanel(Controls[i]).HostImagesChanged;
+end;
+
+function TTyCustomAccordion.SectionImages: TCustomImageList;
+begin
+  Result := FImages;
+end;
+
+procedure TTyCustomAccordion.Loaded;
+begin
+  inherited Loaded;
+  TyImageListGuardLoaded(Self);
+end;
+
+procedure TTyCustomAccordion.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FImages) and (AComponent <> nil) then
+  begin
+    FImages := nil;
+    ImagesChanged;
+  end;
+end;
+
+{ ---- #480: scrolling ---- }
+
+function TTyCustomAccordion.ScrollBarFrameStyle: TTyStyleSet;
+begin
+  Result := CurrentStyle;
+end;
+
+function TTyCustomAccordion.EmbedsScrollBar(ABar: TTyScrollBar): Boolean;
+begin
+  Result := (ABar <> nil) and (ABar = FVBar);
+end;
+
+function TTyCustomAccordion.ScrollbarThick: Integer;
+begin
+  Result := MulDiv(ActiveController.Metric('--scrollbar-size', TyScrollbarSize), OwnPPI, 96);
+  if Result < 1 then Result := 1;
+end;
+
+function TTyCustomAccordion.ScrollBar: TTyScrollBar;
+begin
+  Result := FVBar;
+end;
+
+function TTyCustomAccordion.ScrollMax: Integer;
+begin
+  Result := FScrollMax;
+end;
+
+function TTyCustomAccordion.SectionArea: TRect;
+begin
+  Result := StackRect;
+  if (FVBar <> nil) and FVBar.Visible then
+  begin
+    if IsRightToLeft then
+    begin
+      if Result.Left < FVBar.Width then Result.Left := FVBar.Width;
+    end
+    else if Result.Right > ClientWidth - FVBar.Width then
+      Result.Right := ClientWidth - FVBar.Width;
+    if Result.Right < Result.Left then Result.Right := Result.Left;
+  end;
+end;
+
+procedure TTyCustomAccordion.ScrollTo(AY: Integer);
+begin
+  if AY > FScrollMax then AY := FScrollMax;
+  if AY < 0 then AY := 0;
+  if AY = FScrollY then Exit;
+  FScrollY := AY;
+  LayoutSections;
+end;
+
+procedure TTyCustomAccordion.ScrollSectionIntoView(ASection: TControl);
+var
+  area: TRect;
+  secTop, secBottom: Integer;
+begin
+  if (ASection = nil) or (ASection.Parent <> Self) or (FScrollMax <= 0) then Exit;
+  area := SectionArea;
+  { In stack coordinates: where it is plus how far the stack is scrolled. }
+  secTop := ASection.Top + FScrollY;
+  secBottom := secTop + ASection.Height;
+  if secBottom - FScrollY > area.Bottom then
+    ScrollTo(secBottom - area.Bottom);
+  if secTop - FScrollY < area.Top then   // the header first, when the section is taller than the room
+    ScrollTo(secTop - area.Top);
+end;
+
+procedure TTyCustomAccordion.BarChange(Sender: TObject);
+begin
+  if FSyncingBar or (FVBar = nil) then Exit;
+  ScrollTo(FVBar.Position);
+end;
+
+function TTyCustomAccordion.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
+  MousePos: TPoint): Boolean;
+var
+  step: Integer;
+begin
+  Result := inherited DoMouseWheel(Shift, WheelDelta, MousePos);
+  if Result or not IsEnabled or (FScrollMax <= 0) then Exit;
+  { Three scroll-bar thicknesses a notch: a line of the stack, as near as it has one. }
+  step := 3 * ScrollbarThick;
+  if WheelDelta > 0 then step := -step;
+  ScrollTo(FScrollY + step);
+  Result := True;
 end;
 
 function TTyCustomAccordion.GetStyleTypeKey: string;
@@ -559,7 +751,7 @@ begin
   SetLength(Result, ControlCount);
   n := 0;
   for i := 0 to ControlCount - 1 do
-    if Controls[i].IsControlVisible then
+    if Controls[i].IsControlVisible and (Controls[i] <> FVBar) then   // #480: chrome, not a child
     begin
       Result[n] := Controls[i];
       Inc(n);
@@ -617,7 +809,7 @@ var
   items: TTyAccordionItems;
   slots: TTyAccordionSlots;
   cr, r, from, was: TRect;
-  i: Integer;
+  i, room, total, thick: Integer;
   t: Single;
   moved: Boolean;
 begin
@@ -630,13 +822,66 @@ begin
     items := nil;
     SetLength(items, Length(kids));
     for i := 0 to High(kids) do items[i] := ItemOf(kids[i]);
-    slots := TyAccordionDistribute(items, cr.Bottom - cr.Top,
+    room := cr.Bottom - cr.Top;
+    slots := TyAccordionDistribute(items, room,
       MulDiv(StyleMetric(TyAccordionSplitterVar, TyAccordionSplitterDef), OwnPPI, 96));
+    { #480: taller than the room -- every section at its least and still too many -- and the
+      stack scrolls. The bar goes flush to the trailing edge (it repaints the frame there,
+      ITyScrollBarFrameHost) and takes its width off the sections: the heights do not depend
+      on the width, so one pass settles it. }
+    total := 0;
+    if Length(slots) > 0 then total := slots[High(slots)].Top + slots[High(slots)].Height;
+    if total > room then
+    begin
+      thick := ScrollbarThick;
+      if FVBar = nil then
+      begin
+        FVBar := TTyScrollBar.Create(Self);
+        FVBar.Kind := sbVertical;
+        FVBar.TabStop := False;
+        FVBar.AnimationsEnabled := False;   // the stack follows the thumb, so it must not lag
+        FVBar.ControlStyle := FVBar.ControlStyle + [csNoDesignVisible];
+        FVBar.OnChange := @BarChange;
+        FVBar.Parent := Self;
+      end;
+      FVBar.Controller := Controller;
+      FScrollMax := total - room;
+      if FScrollY > FScrollMax then FScrollY := FScrollMax;
+      if IsRightToLeft then
+        FVBar.SetBounds(0, 0, thick, ClientHeight)
+      else
+        FVBar.SetBounds(ClientWidth - thick, 0, thick, ClientHeight);
+      FSyncingBar := True;
+      try
+        FVBar.Min := 0;
+        FVBar.Max := FScrollMax;
+        FVBar.PageSize := room;
+        FVBar.Position := FScrollY;
+      finally
+        FSyncingBar := False;
+      end;
+      FVBar.Visible := True;
+      FVBar.BringToFront;
+      if IsRightToLeft then
+      begin
+        if cr.Left < thick then cr.Left := thick;
+      end
+      else if cr.Right > ClientWidth - thick then
+        cr.Right := ClientWidth - thick;
+      if cr.Right < cr.Left then cr.Right := cr.Left;
+    end
+    else
+    begin
+      FScrollMax := 0;
+      FScrollY := 0;
+      if FVBar <> nil then FVBar.Visible := False;
+    end;
     SetLength(FPlaced, Length(kids));
     t := FAnimator.Eased;
     for i := 0 to High(kids) do
     begin
-      r := Bounds(cr.Left, cr.Top + slots[i].Top, cr.Right - cr.Left, slots[i].Height);
+      r := Bounds(cr.Left, cr.Top + slots[i].Top - FScrollY, cr.Right - cr.Left,
+        slots[i].Height);
       { On its way to a new distribution each child is between where it started and where
         it is going: its top and its bottom each, so the stack stays whole on the way. }
       if FAnimating and FromOf(kids[i], from) then
@@ -791,6 +1036,7 @@ begin
     end;
   SetLength(FAnimFrom, n);
   if FAdopted.Control = AControl then FAdopted.Control := nil;
+  if AControl = FVBar then FVBar := nil;   // #480: freed with the stack, or by hand
   if (AControl = FDragUpper) or (AControl = FDragLower) then
   begin
     FDragSplitter := -1;
@@ -903,6 +1149,7 @@ end;
 
 procedure TTyCustomAccordion.FocusSection(ASection: TTyCustomExPanel);
 begin
+  ScrollSectionIntoView(ASection);   // #480: the header the keys went to is in view
   if ASection.CanSetFocus then ASection.SetFocus;
 end;
 
@@ -985,7 +1232,7 @@ var
   i, n: Integer;
 begin
   Result := nil;
-  cr := StackRect;
+  cr := SectionArea;   // #480: not under the scroll bar
   kids := StackKids;
   SetLength(Result, Length(kids));
   n := 0;

@@ -28,7 +28,7 @@ $classes = @(
   # Phase 5 containers & layout
   'TTyBevel','TTyDivider','TTyPaintPanel','TTySizeBox',
   'TTyRadioGroup','TTyCheckGroup','TTyToolGroupPanel',
-  'TTyScrollBox','TTyScrollPanel','TTyExPanel','TTyExPanelActions','TTyAccordion',
+  'TTyScrollBox','TTyScrollPanel','TTyExPanel','TTyExPanelActions','TTyAccordion','TTyPageScroller',
   'TTyGridPanel','TTyRelativePanel','TTyFlowPanel','TTyStackPanel',
   'TTyToolBarEx','TTyControlBar','TTyCoolBar',
   'TTyHeaderControl','TTyListGroupPanel','TTyToolWindowBar','TTyToolWindowManager',

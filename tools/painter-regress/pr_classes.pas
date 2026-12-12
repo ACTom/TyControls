@@ -18,6 +18,7 @@ uses
   tyControls.Accel,
   tyControls.Accessible,
   tyControls.Accordion,
+  tyControls.PageScroller,
   tyControls.ActivityBar,
   tyControls.ActivityIndicator,
   tyControls.AdvancedComboBox,
@@ -263,6 +264,8 @@ procedure PrRegisterClasses;
 begin
   Reg(TTyCustomAccordion);
   Reg(TTyAccordion);
+  Reg(TTyCustomPageScroller);
+  Reg(TTyPageScroller);
   Reg(TTyCustomActivityBar);
   Reg(TTyActivityBar);
   Reg(TTyCustomActivityIndicator);

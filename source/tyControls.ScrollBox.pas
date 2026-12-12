@@ -22,17 +22,43 @@ type
 
     As in the LCL, a bar that may show is still shown only while the content overflows.
 
-    The LCL's TControlScrollBar publishes six more properties, and a form saved from a
-    TScrollBox may carry any of them: Increment, Page, Position, Range, Smooth, Tracking.
-    They are READ AND LET GO (DefineProperties), so such a form loads as it is; they are
-    not properties here, because nothing in this box would follow them -- the range and the
-    page come from the content and the viewport, and a drag of the thumb always tracks. }
+    #476. Range, Increment, Position and Tracking are the LCL's TControlScrollBar
+    properties, with the LCL's meaning:
+
+      * Range is how far the content reaches on this axis, device px. It counts while the
+        box's AutoScroll is off; with AutoScroll on (the default) the range is measured from
+        the children, as it always was. Setting Range turns AutoScroll off, as in the LCL
+        (TControlScrollBar.SetRange). A box with no children and a Range is a canvas the
+        application paints in OnPaint, moved by the box's ScrollX / ScrollY.
+      * Position is the scroll offset on this axis: ScrollX or ScrollY, written through the
+        clamp. A value read from a form is applied once the form is in.
+      * Increment is one step of the wheel and of the bar's arrows, device px. 0 (the
+        default, not the LCL's 8) keeps the steps this box has always taken.
+      * Tracking: True (the default, not the LCL's False -- this box has always tracked)
+        moves the content while the thumb is dragged; False moves it when the thumb is let
+        go.
+
+    Page (the viewport's length) is public and read-only: it follows from the box's size.
+    A form saved from a TScrollBox may still carry Page or Smooth; they are READ AND LET GO
+    (DefineProperties), so such a form loads as it is. }
   TTyScrollBoxBar = class(TPersistent)
   private
     FBox: TTyCustomScrollBox;
     FVertical: Boolean;
+    FRange: Integer;
+    FIncrement: Integer;
+    FTracking: Boolean;
+    FPendingPosition: Integer;    // a Position read from a form, applied in the box's Loaded
+    FHasPendingPosition: Boolean;
     function GetVisible: Boolean;
     procedure SetVisible(AValue: Boolean);
+    function GetPosition: Integer;
+    procedure SetPosition(AValue: Integer);
+    procedure SetRange(AValue: Integer);
+    procedure SetIncrement(AValue: Integer);
+    procedure SetTracking(AValue: Boolean);
+    function GetPage: Integer;
+    function IsRangeStored: Boolean;
     procedure DropInteger(Reader: TReader);
     procedure DropBoolean(Reader: TReader);
   protected
@@ -41,7 +67,13 @@ type
   public
     constructor Create(ABox: TTyCustomScrollBox; AVertical: Boolean);
     procedure Assign(Source: TPersistent); override;
+    { The viewport's length on this axis, device px: what one screenful of the content is. }
+    property Page: Integer read GetPage;
   published
+    property Increment: Integer read FIncrement write SetIncrement default 0;
+    property Range: Integer read FRange write SetRange stored IsRangeStored default 0;
+    property Position: Integer read GetPosition write SetPosition default 0;
+    property Tracking: Boolean read FTracking write SetTracking default True;
     property Visible: Boolean read GetVisible write SetVisible stored False default True;
   end;
 
@@ -90,6 +122,9 @@ type
       and FAxisH = FHScrollBar.Visible at every moment -- they are written side by side. }
     FAxisV, FAxisH: Boolean;
     FHorzBarProps, FVertBarProps: TTyScrollBoxBar;   // #240: HorzScrollBar / VertScrollBar
+    { #476: True = the range is measured from the children; False = it is the bars' Range. }
+    FAutoScroll: Boolean;
+    FPortW, FPortH: Integer;     // #476: the viewport the last measure scrolled in (Page)
     FMaxX, FMaxY: Integer;
     FSyncing: Boolean;           // reentrancy guard while we drive the bars
     FInScrollBy: Boolean;        // guard so re-docking the bars is ignored by range calc
@@ -119,6 +154,9 @@ type
     procedure SetScrollBarAutoHide(const AValue: TTyScrollBarAutoHide);
     procedure SetHorzBarProps(AValue: TTyScrollBoxBar);
     procedure SetVertBarProps(AValue: TTyScrollBoxBar);
+    procedure SetAutoScroll(AValue: Boolean);
+    { #476: hands Increment and Tracking to the two embedded bars. }
+    procedure ApplyBarProps;
     { 把「指针在本控件（或它里面的任何一个子控件）身上」转发给两条条。
       见 CMMouseEnter。 }
     procedure NoteHostHover(AHovered: Boolean);
@@ -241,6 +279,9 @@ type
     function CountsInHeight(AControl: TControl): Boolean;
     function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
       MousePos: TPoint): Boolean; override;
+    { #476: Range and Increment are device px, as Width is, and scale with it. }
+    procedure DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
+      const AXProportion, AYProportion: Double); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -308,11 +349,17 @@ type
     { #240: whether each bar may show, under the LCL's names -- see TTyScrollBoxBar. }
     property HorzScrollBar: TTyScrollBoxBar read FHorzBarProps write SetHorzBarProps;
     property VertScrollBar: TTyScrollBoxBar read FVertBarProps write SetVertBarProps;
+    { #476, the LCL's TScrollingWinControl.AutoScroll. True: the scroll range is measured from
+      the children (what this box has always done). False: it is HorzScrollBar.Range and
+      VertScrollBar.Range, whatever the children are -- an axis whose Range is 0 does not
+      scroll. Setting a bar's Range turns it off. }
+    property AutoScroll: Boolean read FAutoScroll write SetAutoScroll default True;
   end;
 
   { TTyScrollBox publishes TTyCustomScrollBox's properties; everything lives in TTyCustomScrollBox. }
   TTyScrollBox = class(TTyCustomScrollBox)
   published
+    property AutoScroll;
     property HorzScrollBar;
     property VertScrollBar;
     property Version;
@@ -468,6 +515,69 @@ begin
   inherited Create;
   FBox := ABox;
   FVertical := AVertical;
+  FTracking := True;
+end;
+
+function TTyScrollBoxBar.GetPosition: Integer;
+begin
+  if FHasPendingPosition then Exit(FPendingPosition);
+  if FVertical then Result := FBox.FScrollY else Result := FBox.FScrollX;
+end;
+
+procedure TTyScrollBoxBar.SetPosition(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  { Read from a form: the content and the range are not in yet, so the clamp would pin it at
+    0. The box applies it in Loaded. }
+  if csLoading in FBox.ComponentState then
+  begin
+    FPendingPosition := AValue;
+    FHasPendingPosition := True;
+    Exit;
+  end;
+  FHasPendingPosition := False;
+  if FVertical then FBox.ScrollTo(FBox.FScrollX, AValue)
+  else FBox.ScrollTo(AValue, FBox.FScrollY);
+end;
+
+procedure TTyScrollBoxBar.SetRange(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  { The LCL's rule (TControlScrollBar.SetRange): a range set by hand is the range, so the box
+    stops measuring its own. Read from a form too, unlike the LCL: a form stores Range only
+    while AutoScroll is off (IsRangeStored), so the two agree in every form this library or
+    the LCL writes -- and TTyScrollPanel, which keeps the name AutoScroll out of its Object
+    Inspector (it was its edge-pan switch once, now AutoPan), has no other way to bring a
+    manual range back from its form. }
+  FBox.FAutoScroll := False;
+  FRange := AValue;
+  FBox.UpdateScrollRange;
+end;
+
+procedure TTyScrollBoxBar.SetIncrement(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  if FIncrement = AValue then Exit;
+  FIncrement := AValue;
+  FBox.ApplyBarProps;
+end;
+
+procedure TTyScrollBoxBar.SetTracking(AValue: Boolean);
+begin
+  if FTracking = AValue then Exit;
+  FTracking := AValue;
+  FBox.ApplyBarProps;
+end;
+
+function TTyScrollBoxBar.GetPage: Integer;
+begin
+  if FVertical then Result := FBox.FPortH else Result := FBox.FPortW;
+end;
+
+function TTyScrollBoxBar.IsRangeStored: Boolean;
+begin
+  { As the LCL: the range is the form's only while it is in force. }
+  Result := not FBox.FAutoScroll;
 end;
 
 function TTyScrollBoxBar.GetOwner: TPersistent;
@@ -504,9 +614,19 @@ begin
 end;
 
 procedure TTyScrollBoxBar.Assign(Source: TPersistent);
+var
+  src: TTyScrollBoxBar;
 begin
   if Source is TTyScrollBoxBar then
-    Visible := TTyScrollBoxBar(Source).Visible
+  begin
+    src := TTyScrollBoxBar(Source);
+    Increment := src.Increment;
+    Tracking := src.Tracking;
+    { The range only where it is in force there -- copied, it makes this box's range manual
+      too (SetRange), which is what that box is. }
+    if not src.FBox.FAutoScroll then Range := src.Range;
+    Visible := src.Visible;
+  end
   else
     inherited Assign(Source);
 end;
@@ -526,12 +646,8 @@ begin
   inherited DefineProperties(Filer);
   { The rest of LCL's TControlScrollBar, for a form saved from a TScrollBox: read, never
     written (no writer, no data). See the class comment for why they are not properties. }
-  Filer.DefineProperty('Increment', @DropInteger, nil, False);
   Filer.DefineProperty('Page', @DropInteger, nil, False);
-  Filer.DefineProperty('Position', @DropInteger, nil, False);
-  Filer.DefineProperty('Range', @DropInteger, nil, False);
   Filer.DefineProperty('Smooth', @DropBoolean, nil, False);
-  Filer.DefineProperty('Tracking', @DropBoolean, nil, False);
 end;
 
 { TTyCustomScrollBox }
@@ -539,6 +655,43 @@ end;
 procedure TTyCustomScrollBox.SetHorzBarProps(AValue: TTyScrollBoxBar);
 begin
   FHorzBarProps.Assign(AValue);
+end;
+
+procedure TTyCustomScrollBox.SetAutoScroll(AValue: Boolean);
+begin
+  if FAutoScroll = AValue then Exit;
+  FAutoScroll := AValue;
+  UpdateScrollRange;
+end;
+
+procedure TTyCustomScrollBox.ApplyBarProps;
+begin
+  { Increment 0 leaves a bar's arrow step as it always was. }
+  if FVScrollBar <> nil then
+  begin
+    if FVertBarProps.FIncrement > 0 then FVScrollBar.SmallChange := FVertBarProps.FIncrement;
+    FVScrollBar.LiveTracking := FVertBarProps.FTracking;
+  end;
+  if FHScrollBar <> nil then
+  begin
+    if FHorzBarProps.FIncrement > 0 then FHScrollBar.SmallChange := FHorzBarProps.FIncrement;
+    FHScrollBar.LiveTracking := FHorzBarProps.FTracking;
+  end;
+end;
+
+procedure TTyCustomScrollBox.DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
+  const AXProportion, AYProportion: Double);
+begin
+  inherited DoAutoAdjustLayout(AMode, AXProportion, AYProportion);
+  if AMode in [lapAutoAdjustWithoutHorizontalScrolling, lapAutoAdjustForDPI] then
+  begin
+    FHorzBarProps.FRange := Round(FHorzBarProps.FRange * AXProportion);
+    FHorzBarProps.FIncrement := Round(FHorzBarProps.FIncrement * AXProportion);
+    FVertBarProps.FRange := Round(FVertBarProps.FRange * AYProportion);
+    FVertBarProps.FIncrement := Round(FVertBarProps.FIncrement * AYProportion);
+    ApplyBarProps;
+    UpdateScrollRange;
+  end;
 end;
 
 procedure TTyCustomScrollBox.SetVertBarProps(AValue: TTyScrollBoxBar);
@@ -552,6 +705,7 @@ begin
     these nil. They only hold a pointer back to the box. }
   FHorzBarProps := TTyScrollBoxBar.Create(Self, False);
   FVertBarProps := TTyScrollBoxBar.Create(Self, True);
+  FAutoScroll := True;   // #476: before inherited too -- its first measure reads it
   // NB: inherited Create (TTyPanel) sets Width/Height, which fires Resize ->
   // UpdateScrollRange -> EnsureBars. Fields are zero-initialized by the RTL before
   // that runs, so EnsureBars lazily creates the ONE bar pair and stores it; do NOT
@@ -684,6 +838,7 @@ begin
     FHScrollBar.AutoHide := FScrollBarAutoHide;   // same as the vertical bar above
     FHScrollBar.ControlStyle := FHScrollBar.ControlStyle + [csNoDesignVisible];
     FHScrollBar.Visible := False;
+    ApplyBarProps;
   end;
 end;
 
@@ -835,15 +990,25 @@ begin
   //    Left/Top plus the current offset gives its logical position. Each axis only counts
   //    the children whose size on that axis is their own — see CountsInWidth/Height.
   maxR := 0; maxB := 0;
-  host := ContentHost;
-  for i := 0 to host.ControlCount - 1 do
+  if FAutoScroll then
   begin
-    child := host.Controls[i];
-    if not IsContentChild(child) then Continue;
-    if CountsInWidth(child) and (child.Left + FScrollX + child.Width > maxR) then
-      maxR := child.Left + FScrollX + child.Width;
-    if CountsInHeight(child) and (child.Top + FScrollY + child.Height > maxB) then
-      maxB := child.Top + FScrollY + child.Height;
+    host := ContentHost;
+    for i := 0 to host.ControlCount - 1 do
+    begin
+      child := host.Controls[i];
+      if not IsContentChild(child) then Continue;
+      if CountsInWidth(child) and (child.Left + FScrollX + child.Width > maxR) then
+        maxR := child.Left + FScrollX + child.Width;
+      if CountsInHeight(child) and (child.Top + FScrollY + child.Height > maxB) then
+        maxB := child.Top + FScrollY + child.Height;
+    end;
+  end
+  else
+  begin
+    { #476: the range is the application's, whatever the children are -- the LCL's
+      AutoScroll = False. }
+    maxR := FHorzBarProps.FRange;
+    maxB := FVertBarProps.FRange;
   end;
   FContentW := maxR;   // never negative: maxR/maxB start at 0
   FContentH := maxB;
@@ -880,6 +1045,8 @@ begin
   portH := viewH - 2 * pad;
   if portW < 0 then portW := 0;
   if portH < 0 then portH := 0;
+  FPortW := portW;
+  FPortH := portH;
   { How far the view can go on each axis. Kept here and not read back from the bars: a bar
     that is out of view is not configured, and its axis scrolls all the same (#239). }
   FMaxX := TyScrollMax(FContentW, portW);
@@ -1124,12 +1291,25 @@ begin
 end;
 
 procedure TTyCustomScrollBox.Loaded;
+var
+  nx, ny: Integer;
 begin
   inherited Loaded;
   // The .lfm streams the content children in AFTER the Width/Height writes that fired the
   // last Resize, so this is the first moment the real child set is measurable. Without it
   // the box relies on some later, incidental resize to ever notice its own content.
   UpdateScrollRange;
+  { #476: a Position the form carried, now that there is a range to keep it in. }
+  if FHorzBarProps.FHasPendingPosition or FVertBarProps.FHasPendingPosition then
+  begin
+    nx := FScrollX;
+    ny := FScrollY;
+    if FHorzBarProps.FHasPendingPosition then nx := FHorzBarProps.FPendingPosition;
+    if FVertBarProps.FHasPendingPosition then ny := FVertBarProps.FPendingPosition;
+    FHorzBarProps.FHasPendingPosition := False;
+    FVertBarProps.FHasPendingPosition := False;
+    ScrollTo(nx, ny);
+  end;
 end;
 
 procedure TTyCustomScrollBox.ControlsAligned;
@@ -1302,18 +1482,23 @@ begin
   if not IsEnabled then Exit(False);
   if inherited DoMouseWheel(Shift, WheelDelta, MousePos) then Exit(True);
   // Wheel scrolls the vertical axis when it overflows, else the horizontal one.
-  step := ScrollbarThick;   // one "line" ~ a scrollbar thickness of content
-  if WheelDelta > 0 then step := -step;
   // ScrollByDelta re-measures, clamps to the live range and syncs the thumbs, so the wheel
   // can never park the content past its own end.
-  { By which axis scrolls, not by which bar is in view (#239). }
+  { By which axis scrolls, not by which bar is in view (#239). One notch is that axis's
+    Increment (#476), or -- left at 0 -- a scrollbar's thickness of content. }
   if FAxisV then
   begin
+    step := FVertBarProps.FIncrement;
+    if step <= 0 then step := ScrollbarThick;
+    if WheelDelta > 0 then step := -step;
     ScrollByDelta(0, step);
     Result := True;
   end
   else if FAxisH then
   begin
+    step := FHorzBarProps.FIncrement;
+    if step <= 0 then step := ScrollbarThick;
+    if WheelDelta > 0 then step := -step;
     ScrollByDelta(step, 0);
     Result := True;
   end

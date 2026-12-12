@@ -214,8 +214,9 @@ begin
     down. Written against ContentBox.Left, the arithmetic stays true under a padding-heavier
     skin that strokes a wider border. }
   AssertEquals('A.Left = content left + gripperWidth', CB.ContentBox.Left + 12, A.Left);
-  AssertEquals('B.Left = content left + gripper + A.width + spacing',
-    CB.ContentBox.Left + 75, B.Left);
+  { 4.0: a gripper before every band (BandGrippers, VCL's look), so B is a gripper further on. }
+  AssertEquals('B.Left = content left + gripper + A.width + spacing + its own gripper',
+    CB.ContentBox.Left + 87, B.Left);
   AssertEquals('A on band 0', 0, CB.BandIndexOf(A));
   AssertEquals('B on band 0', 0, CB.BandIndexOf(B));
   AssertEquals('band height applied to child', 26, A.Height);
@@ -230,14 +231,16 @@ begin
   CB.Parent := FForm;
   CB.Font.PixelsPerInch := 96;
   CB.Align := alNone;
-  CB.SetBounds(0, 0, 100, 200);   // tall enough that auto-grow does not confound the test
+  { Tall enough that auto-grow does not confound the test; wide enough for two 40 px bands with
+    a gripper each (12 + 40 + 3 + 12 + 40 = 107), not for three. }
+  CB.SetBounds(0, 0, 150, 200);
   CB.GripperWidth := 12;
   CB.BandSpacing := 3;
   CB.BandHeight := 26;
 
   A := MakeChild(CB, 40, 20);
   B := MakeChild(CB, 40, 20);
-  C := MakeChild(CB, 40, 20);   // overflows the 100px row -> wraps to band 1
+  C := MakeChild(CB, 40, 20);   // overflows the row -> wraps to band 1
   CB.ForceLayout;
 
   AssertEquals('A on band 0', 0, CB.BandIndexOf(A));

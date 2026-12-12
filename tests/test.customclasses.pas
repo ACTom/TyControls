@@ -1201,7 +1201,7 @@ initialization
     // T10 dials and sliders
     'TTyRating', 'TTyDial', 'TTyGearDial', 'TTyAnalogClock', 'TTyTrackBar',
     // T12 panels
-    'TTyPanel', 'TTyPaintPanel', 'TTyExPanel', 'TTyExPanelActions', 'TTyAccordion', 'TTyGridPanel',
+    'TTyPanel', 'TTyPaintPanel', 'TTyExPanel', 'TTyExPanelActions', 'TTyAccordion', 'TTyPageScroller', 'TTyGridPanel',
     'TTyRelativePanel', 'TTyFlowPanel', 'TTyStackPanel', 'TTyScrollBox',
     'TTyScrollPanel', 'TTyControlBar', 'TTyCoolBar', 'TTyGridCell', 'TTyScrollContent',
     // T13 groups and decoration

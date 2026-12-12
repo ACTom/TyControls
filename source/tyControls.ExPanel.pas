@@ -3,15 +3,20 @@ unit tyControls.ExPanel;
 {$modeswitch advancedrecords}
 interface
 uses
-  Classes, SysUtils, Types, Controls, Graphics, LCLType, LMessages, ExtCtrls,
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, LMessages, ExtCtrls, ImgList,
   BGRACanvas2D,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Panel,
-  tyControls.Controller, tyControls.StyleModel, tyControls.Animation;
+  tyControls.Controller, tyControls.StyleModel, tyControls.Animation, tyControls.ImageDraw;
 
 const
   // Logical (96ppi) default header-band height. Chosen to match the compact
   // caption bands used elsewhere (GroupBox 16 + a little breathing room).
   TyExPanelDefaultHeaderHeight = 26;
+  { #480: the header's icon, logical px -- its size and the gap after it. }
+  TyExPanelIconSizeVar = '--expander-icon-size';
+  TyExPanelIconSizeDef = 16;
+  TyExPanelIconGapVar  = '--expander-icon-gap';
+  TyExPanelIconGapDef  = 6;
   { The header's action area, logical px: the inset at each end of its row of children, and
     the gap between two of them. }
   TyExPanelActionsPadVar = '--expander-actions-pad';
@@ -35,9 +40,10 @@ type
   TTyExPanelHit = (ephNone, ephHeader, ephActions, ephBody);
 
   { The header's parts, device px, in the panel's client coordinates. Actions is empty (no
-    width, at the trailing end) while there is no action area or it does not show. }
+    width, at the trailing end) while there is no action area or it does not show. Icon
+    (#480) is the image's box before the caption; empty while the header has no image. }
   TTyExPanelHeaderGeom = record
-    Chevron, Caption, Actions: TRect;
+    Chevron, Caption, Actions, Icon: TRect;
   end;
 
   { The action area's row of children: each one's box in the area (in the order given) and
@@ -64,6 +70,15 @@ type
     { A key pressed on ASection's focused header that the header has no use for itself. The
       host takes it by setting Key to 0. }
     procedure SectionKeyDown(ASection: TTyCustomExPanel; var Key: Word; Shift: TShiftState);
+  end;
+
+  { #480. A container whose image list its panels draw their header icons from when they have
+    none of their own -- TTyAccordion's Images, as VCL's TCategoryPanelGroup.Images. A second
+    interface rather than a fourth method of ITyExPanelHost, so a host written against that
+    one keeps compiling. }
+  ITyExPanelImagesHost = interface
+    ['{8D2B6F41-0C7A-4E93-B5D8-2A61E3C9F07B}']
+    function SectionImages: TCustomImageList;
   end;
 
   { The action area of a panel's header: a container the panel keeps at the trailing end of
@@ -186,6 +201,17 @@ type
     FActionsVisibility: TTyExPanelActionsVisibility;
     FFocusInside: Boolean;         // the focus is on the panel or on a control in it
     FPlacingActions: Boolean;
+    FImageRef: TTyImageRef;        // #480: the header's icon (Images, ImageName, ImageIndex)
+    FChevronAlignment: TLeftRight; // #480: which end of the header the chevron is at
+    function GetImages: TCustomImageList;
+    procedure SetImages(AValue: TCustomImageList);
+    function GetImageName: string;
+    procedure SetImageName(const AValue: string);
+    function GetImageIndex: Integer;
+    procedure SetImageIndex(AValue: Integer);
+    function ImageIndexIsStored: Boolean;
+    procedure ImageRefChanged(Sender: TObject);
+    procedure SetChevronAlignment(AValue: TLeftRight);
     procedure SetCollapsed(AValue: Boolean);
     procedure SetExpandedHeight(AValue: Integer);
     procedure SetActionsVisibility(AValue: TTyExPanelActionsVisibility);
@@ -252,9 +278,22 @@ type
     procedure SetController(AValue: TTyCustomStyleController); override;
     procedure DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
       const AXProportion, AYProportion: Double); override;
+    procedure Loaded; override;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    { #480: the header icon's side at APPI, device px: --expander-icon-size, or less when the
+      list has only smaller images; 0 while the header has no image to draw. }
+    function HeaderIconSize(APPI: Integer): Integer;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    { #480: the list the header icon is drawn from -- Images, or while that is nil the list of
+      the container that stacks this panel (TTyAccordion.Images); nil when neither has one. }
+    function EffectiveImages: TCustomImageList;
+    { #480: the item of EffectiveImages the header draws, or -1. The name is looked up in that
+      list first; a list without the name (or without names) draws by ImageIndex. }
+    function HeaderImageIndex: Integer;
+    { #480: the container's Images changed: the icon may have. }
+    procedure HostImagesChanged;
     procedure InsertControl(AControl: TControl; Index: Integer); override;
     procedure Invalidate; override;
     { #174: collapsed, the body's children are out of the tab order. The header's actions
@@ -304,6 +343,18 @@ type
       default 160;
     property OnExpand: TNotifyEvent read FOnExpand write FOnExpand;
     property OnCollapse: TNotifyEvent read FOnCollapse write FOnCollapse;
+    { #480: an icon in the header, between the chevron and the caption -- the 4.0 image model:
+      the name is the durable state, the index a view of it. With Images left nil a panel in a
+      TTyAccordion takes the accordion's Images. --expander-icon-size / --expander-icon-gap. }
+    property Images: TCustomImageList read GetImages write SetImages;
+    property ImageName: string read GetImageName write SetImageName;
+    property ImageIndex: Integer read GetImageIndex write SetImageIndex
+      stored ImageIndexIsStored default -1;
+    { #480: the chevron at the leading end of the header (taLeftJustify, the default) or at the
+      trailing end, after the action area (taRightJustify) -- VCL's TCategoryPanelGroup
+      .ChevronAlignment. Right to left, the two ends swap with everything else. }
+    property ChevronAlignment: TLeftRight read FChevronAlignment write SetChevronAlignment
+      default taLeftJustify;
   end;
 
   { TTyExPanel publishes TTyCustomExPanel's properties; everything lives in TTyCustomExPanel. }
@@ -382,6 +433,10 @@ type
     property OnExpand;
     property OnCollapse;
     property ActionsVisibility;
+    property Images;
+    property ImageName;
+    property ImageIndex;
+    property ChevronAlignment;
   end;
 
 { PURE, headless-tested geometry. All in DEVICE pixels (caller scales HeaderHeight). }
@@ -395,6 +450,16 @@ type
   three in the band. }
 function TyExPanelHeaderLayout(const AHeader, AInner: TRect; AInset, ATrailingPad,
   AActionsWidth: Integer; ARightToLeft: Boolean): TTyExPanelHeaderGeom;
+
+{ #480. The same, with the header's icon and the chevron's end. AIconSize > 0 puts an icon box
+  that wide (and the band's height) at the caption's leading end, AIconGap before the caption.
+  AChevronTrailing moves the chevron's band-high square to the trailing end, past the action
+  area, AInset in from it; the caption (or the icon) then starts ALeadPad in from the leading
+  end, where the chevron's square was. With AIconSize = 0 and the chevron leading this is
+  TyExPanelHeaderLayout to the pixel. ARightToLeft mirrors every part. }
+function TyExPanelHeaderLayoutEx(const AHeader, AInner: TRect; AInset, ALeadPad, ATrailingPad,
+  AActionsWidth, AIconSize, AIconGap: Integer;
+  AChevronTrailing, ARightToLeft: Boolean): TTyExPanelHeaderGeom;
 
 { The action area's row: the children in order from the leading end, APad before the first
   and after the last, AGap between two, each centred on AAvailH at its own height (a taller
@@ -484,8 +549,16 @@ end;
 
 function TyExPanelHeaderLayout(const AHeader, AInner: TRect; AInset, ATrailingPad,
   AActionsWidth: Integer; ARightToLeft: Boolean): TTyExPanelHeaderGeom;
+begin
+  Result := TyExPanelHeaderLayoutEx(AHeader, AInner, AInset, 0, ATrailingPad, AActionsWidth,
+    0, 0, False, ARightToLeft);
+end;
+
+function TyExPanelHeaderLayoutEx(const AHeader, AInner: TRect; AInset, ALeadPad, ATrailingPad,
+  AActionsWidth, AIconSize, AIconGap: Integer;
+  AChevronTrailing, ARightToLeft: Boolean): TTyExPanelHeaderGeom;
 var
-  bandH, trail, w: Integer;
+  bandH, trail, w, lead, capRight: Integer;
 
   function Mirrored(const R: TRect): TRect;
   begin
@@ -497,31 +570,56 @@ begin
   bandH := AHeader.Bottom - AHeader.Top;
   if bandH < 0 then bandH := 0;
   if AInset < 0 then AInset := 0;
+  if ALeadPad < 0 then ALeadPad := 0;
+  if AIconGap < 0 then AIconGap := 0;
   // The chevron's gutter is as wide as the band is high, so the mark sits in a square.
-  Result.Chevron := Rect(AHeader.Left + AInset, AHeader.Top,
-    AHeader.Left + AInset + bandH, AHeader.Bottom);
-  // The actions end where the frame and the inset let them, and reach back from there --
-  // over the caption's room first, never over the chevron.
-  trail := AInner.Right - AInset;
+  if AChevronTrailing then
+  begin
+    { #480: at the far end, past the actions; the caption starts where the square was, a pad
+      in, as it ends a pad in on the other side. }
+    Result.Chevron := Rect(AHeader.Right - AInset - bandH, AHeader.Top,
+      AHeader.Right - AInset, AHeader.Bottom);
+    lead := AHeader.Left + ALeadPad;
+    trail := Result.Chevron.Left;
+  end
+  else
+  begin
+    Result.Chevron := Rect(AHeader.Left + AInset, AHeader.Top,
+      AHeader.Left + AInset + bandH, AHeader.Bottom);
+    lead := Result.Chevron.Right;
+    // The actions end where the frame and the inset let them.
+    trail := AInner.Right - AInset;
+  end;
+  // ... and reach back from there -- over the caption's room first, never over the chevron.
   w := AActionsWidth;
-  if w > trail - Result.Chevron.Right then w := trail - Result.Chevron.Right;
+  if w > trail - lead then w := trail - lead;
   if w < 0 then w := 0;
   Result.Actions := Rect(trail - w, AInner.Top, trail, AInner.Bottom);
   if Result.Actions.Bottom < Result.Actions.Top then
     Result.Actions.Bottom := Result.Actions.Top;
   if AActionsWidth > 0 then
-    Result.Caption := Rect(Result.Chevron.Right, AHeader.Top, Result.Actions.Left,
-      AHeader.Bottom)
+    capRight := Result.Actions.Left
+  else if AChevronTrailing then
+    capRight := Result.Chevron.Left
   else
-    Result.Caption := Rect(Result.Chevron.Right, AHeader.Top,
-      AHeader.Right - ATrailingPad, AHeader.Bottom);
-  if Result.Caption.Right < Result.Caption.Left then
-    Result.Caption.Right := Result.Caption.Left;
+    capRight := AHeader.Right - ATrailingPad;
+  if capRight < lead then capRight := lead;
+  Result.Caption := Rect(lead, AHeader.Top, capRight, AHeader.Bottom);
+  { #480: the icon opens the caption's room; what it and its gap take, the caption gives. }
+  Result.Icon := Rect(lead, AHeader.Top, lead, AHeader.Bottom);
+  if AIconSize > 0 then
+  begin
+    Result.Icon.Right := lead + AIconSize;
+    if Result.Icon.Right > capRight then Result.Icon.Right := capRight;
+    Result.Caption.Left := Result.Icon.Right + AIconGap;
+    if Result.Caption.Left > capRight then Result.Caption.Left := capRight;
+  end;
   if ARightToLeft then   // #153: the whole header the other way round
   begin
     Result.Chevron := Mirrored(Result.Chevron);
     Result.Caption := Mirrored(Result.Caption);
     Result.Actions := Mirrored(Result.Actions);
+    Result.Icon := Mirrored(Result.Icon);
   end;
 end;
 
@@ -770,6 +868,9 @@ end;
 
 constructor TTyCustomExPanel.Create(AOwner: TComponent);
 begin
+  { #480: before inherited -- the header is measured while the panel is built. }
+  FImageRef := TTyImageRef.Create(Self, @ImageRefChanged);
+  FChevronAlignment := taLeftJustify;
   inherited Create(AOwner);
   // TTyPanel already adds csAcceptsControls (real container) and sets a default size.
   { The header caption has always sat at the left; now that it honours Alignment (#116),
@@ -795,7 +896,115 @@ destructor TTyCustomExPanel.Destroy;
 begin
   // Free the timer first so its callback can never fire mid-teardown.
   FreeAndNil(FTimer);
+  FImageRef.Unlink;
   inherited Destroy;
+  FreeAndNil(FImageRef);
+end;
+
+procedure TTyCustomExPanel.Loaded;
+begin
+  inherited Loaded;
+  TyImageListGuardLoaded(Self);
+end;
+
+procedure TTyCustomExPanel.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if FImageRef <> nil then FImageRef.Notification(AComponent, Operation);
+end;
+
+function TTyCustomExPanel.GetImages: TCustomImageList;
+begin
+  Result := FImageRef.Images;
+end;
+
+procedure TTyCustomExPanel.SetImages(AValue: TCustomImageList);
+begin
+  FImageRef.Images := AValue;
+end;
+
+function TTyCustomExPanel.GetImageName: string;
+begin
+  Result := FImageRef.ImageName;
+end;
+
+procedure TTyCustomExPanel.SetImageName(const AValue: string);
+begin
+  FImageRef.ImageName := AValue;
+end;
+
+function TTyCustomExPanel.GetImageIndex: Integer;
+begin
+  Result := FImageRef.ImageIndex;
+end;
+
+procedure TTyCustomExPanel.SetImageIndex(AValue: Integer);
+begin
+  FImageRef.ImageIndex := AValue;
+end;
+
+function TTyCustomExPanel.ImageIndexIsStored: Boolean;
+begin
+  Result := FImageRef.IndexIsStored;
+end;
+
+procedure TTyCustomExPanel.ImageRefChanged(Sender: TObject);
+begin
+  { The icon coming or going moves the caption: the header lays out again. }
+  HeaderActionsChanged;
+end;
+
+procedure TTyCustomExPanel.HostImagesChanged;
+begin
+  if FImageRef.Images = nil then HeaderActionsChanged;   // own list: the host's is not drawn
+end;
+
+procedure TTyCustomExPanel.SetChevronAlignment(AValue: TLeftRight);
+begin
+  if FChevronAlignment = AValue then Exit;
+  FChevronAlignment := AValue;
+  HeaderActionsChanged;   // the actions move to make room for it at their end
+end;
+
+function TTyCustomExPanel.EffectiveImages: TCustomImageList;
+var
+  host: ITyExPanelImagesHost;
+begin
+  Result := FImageRef.Images;
+  if Result <> nil then Exit;
+  if (Parent <> nil) and Supports(Parent, ITyExPanelImagesHost, host) then
+    Result := host.SectionImages;
+end;
+
+function TTyCustomExPanel.HeaderImageIndex: Integer;
+var
+  list: TCustomImageList;
+begin
+  Result := -1;
+  list := EffectiveImages;
+  if list = nil then Exit;
+  if list = FImageRef.Images then Exit(FImageRef.DrawnIndex);
+  { The container's list: the name if that list knows it, else the index last written. }
+  if FImageRef.ImageName <> '' then Result := TyImageIndexOfName(list, FImageRef.ImageName);
+  if Result < 0 then Result := FImageRef.ImageIndex;
+  if (Result < 0) or (Result >= TyImageCount(list)) then Result := -1;
+end;
+
+function TTyCustomExPanel.HeaderIconSize(APPI: Integer): Integer;
+var
+  list: TCustomImageList;
+  want: Integer;
+begin
+  Result := 0;
+  if HeaderImageIndex < 0 then Exit;
+  list := EffectiveImages;
+  if APPI <= 0 then APPI := 96;
+  want := MulDiv(StyleMetric(TyExPanelIconSizeVar, TyExPanelIconSizeDef), APPI, 96);
+  if want < 1 then want := 1;
+  { What the list will actually give at that size -- a baked LCL list serves what it has.
+    Never more than asked for: the box is the theme's. }
+  Result := TyImageSizePx(list, want, APPI).cx;
+  if (Result <= 0) or (Result > want) then Result := want;
 end;
 
 function TTyCustomExPanel.GetStyleTypeKey: string;
@@ -1337,8 +1546,14 @@ begin
     aw := 0;
   // BorderWidth moves the header's chevron, caption and actions in from the sides (#115);
   // the caption's far inset stays the PANEL's padding: the band's box is the panel's box.
-  Result := TyExPanelHeaderLayout(hdr, inner, MulDiv(BorderWidth, APPI, 96),
-    MulDiv(S.Padding.Right + BorderWidth, APPI, 96), aw, IsRightToLeft);
+  { #480: the icon, and the chevron at either end. A trailing chevron leaves the caption a
+    padding in from the leading side, the mirror image of how it ends. }
+  Result := TyExPanelHeaderLayoutEx(hdr, inner, MulDiv(BorderWidth, APPI, 96),
+    MulDiv(S.Padding.Left + BorderWidth, APPI, 96),
+    MulDiv(S.Padding.Right + BorderWidth, APPI, 96), aw,
+    HeaderIconSize(APPI),
+    MulDiv(StyleMetric(TyExPanelIconGapVar, TyExPanelIconGapDef), APPI, 96),
+    FChevronAlignment = taRightJustify, IsRightToLeft);
 end;
 
 function TTyCustomExPanel.HeaderGeom: TTyExPanelHeaderGeom;
@@ -1464,6 +1679,7 @@ var
   R: TRect;
   geom: TTyExPanelHeaderGeom;
   kind: TTyGlyphKind;
+  sz: Integer;
 begin
   P := TTyPainter.Create;
   try
@@ -1498,6 +1714,16 @@ begin
     if IsRightToLeft and (kind = tgChevronRight) then   // a closed one points the reading way
       kind := tgChevronLeft;
     TyDrawChevron(P, ActiveController, geom.Chevron, kind, HS.TextColor);
+
+    { #480: the icon, in its box before the caption, centred on the band. An icon-font glyph
+      takes the caption's ink; a disabled panel's is faded as its caption is. }
+    if geom.Icon.Right > geom.Icon.Left then
+    begin
+      sz := geom.Icon.Right - geom.Icon.Left;
+      TyBlitImageScaled(P, EffectiveImages, HeaderImageIndex, geom.Icon.Left,
+        geom.Icon.Top + (geom.Icon.Bottom - geom.Icon.Top - sz) div 2, sz,
+        not IsEnabled, HS.TextColor);
+    end;
 
     // Caption text after the chevron gutter, vertically centered in the band; it stops
     // where the action area starts, and DrawCaption's ellipsis does the rest.

@@ -140,6 +140,7 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | [TTyScrollBox](scrollbox.md) | 滚动视口容器（内容溢出自动显示内嵌滚动条） |
 | [TTyScrollPanel](scrollpanel.md) | 自动平移滚动容器（拖到视口边缘朝该边自动滚） |
 | [TTyExPanel](expanel.md) | 可折叠/展开面板（点标题栏折叠,高度缓动动画；标题栏可带操作区、可用键盘操作） |
+| [TTyPageScroller](pagescroller.md) | 翻页滚动器（给一个子控件加两端滚动箭头，内容超出时才出现） |
 | [TTyAccordion](accordion.md) | 堆叠容器（把 `TTyExPanel` 当作一节节上下堆叠,按权重分高度,拖动边界,保存 / 恢复布局） |
 | [TTyGridPanel](gridpanel.md) | 网格布局（格子容器；列×行轨道：绝对 / 百分比 / star / auto；跨列跨行；新格子自动落位） |
 | [TTyRelativePanel](relativepanel.md) | 相对布局（规则存进窗体文件，可参照多个兄弟，两边都有规则时拉伸；对应 VCL 的 TRelativePanel） |

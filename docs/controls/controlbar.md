@@ -2,9 +2,11 @@
 
 ## 1. 概述
 
-`TTyControlBar` 是 TyControls 库中的**可停靠工具带宿主**（band host），继承自 [`TTyCustomPanel`](panel.md)。它把作为其子控件（`Parent := ControlBar`）的控件——典型是工具条 / 小面板——排布成若干**水平工具带（band，即“行”）**：每个子控件停靠在某条 band 上；一条 band 可并排容纳多个子控件；当当前行放不下时，下一个子控件自动**换行**到下方的新 band。每条 band 在左侧绘制一个**抓手（gripper）**——由主题色画出的两条竖直点状导轨——band 上的所有子控件都从抓手右侧开始，因而可通过抓手“抓住”整条 band（对应经典 VCL `TControlBar` / Office rebar）。
+`TTyControlBar` 是 TyControls 库中的**可停靠工具带宿主**（band host），继承自 [`TTyCustomPanel`](panel.md)。它把作为其子控件（`Parent := ControlBar`）的控件——典型是工具条 / 小面板——排布成若干**水平工具带（band，即“行”）**：每个子控件停靠在某条 band 上；一条 band 可并排容纳多个子控件；当当前行放不下时，下一个子控件自动**换行**到下方的新 band。每个子控件前面绘制一个**抓手（gripper）**——由主题色画出的两条竖直点状导轨——按住它就能拖动这个子控件（对应经典 VCL `TControlBar` / Office rebar）；`BandGrippers := False` 时改成每行一个抓手，在这一行第一个子控件前面（3.x 的样子）。
 
-核心排布逻辑抽成一个**纯函数** `TyControlBarPack`（无窗口句柄，直接被单元测试驱动）；控件本身是一层薄壳，在 `AlignControls` 里跑解算器并对每个子控件 `SetBounds`。实时拖拽换带是真机后续工作（拖拽交互），但**每个子控件所属的 band（band 索引）以子控件为键存储**，跨重排保留，子控件被释放时通过 `Notification` 自动清除。
+核心排布逻辑抽成一个**纯函数** `TyControlBarPack` / `TyControlBarPackEx`（无窗口句柄，直接被单元测试驱动）；控件本身是一层薄壳，在 `AlignControls` 里跑解算器并对每个子控件 `SetBounds`。**每个子控件所属的 band（band 索引）以子控件为键存储**，跨重排保留，子控件被释放时通过 `Notification` 自动清除。
+
+4.0 起（#477）抓手可以拖动，见 [第 3.4 节](#34-拖动-band477)。
 
 典型用途：文档编辑器 / 主窗口顶部承载多条可换行的工具条带。
 
@@ -39,10 +41,17 @@ uses tyControls.ControlBar;
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `BandHeight` | `Integer` | `26` | 每条 band（行）的统一逻辑高度；排布时每个子控件的高度被强制设为此值。改值触发重排。 |
+| `BandHeight` | `Integer` | `26` | 每条 band（行）的逻辑高度；排布时子控件被拉到所在行的高度。行里有自己决定高度的子控件（`Align` 为 `alTop`/`alBottom`，见第 8 节）而且它更高时，这一行跟着它变高。改值触发重排。 |
 | `RowSize` | `Integer` | `26` | `BandHeight` 的 VCL 习惯别名（读写同一字段），二者等价。 |
-| `GripperWidth` | `Integer` | `12` | 每条 band 左侧为抓手预留的逻辑宽度；子控件从此宽度右侧开始排布。改值触发重排。 |
+| `GripperWidth` | `Integer` | `12` | 每个抓手占的逻辑宽度；子控件从它右侧开始排布。改值触发重排。 |
 | `BandSpacing` | `Integer` | `3` | 相邻 band 之间（以及一行内相邻子控件之间）的逻辑间距。改值触发重排。 |
+| `AutoDrag` | `Boolean` | `True` | 拖着一个 band 离开工具带超过它自己的高度时，结束拖动，改为对这个子控件开始一次普通的拖放（`BeginDrag`），`OnBandDrag` 可以拒绝。不做停靠。VCL 同名同默认值。 |
+| `RowSnap` | `Boolean` | `True` | `True`：每个子控件的高度都被设成所在行的高度（`RowSize`，或行里自己决定高度的子控件更高时的那个高度）。`False`：子控件保持自己的高度，一行和它最高的子控件一样高。VCL 同名同默认值。 |
+| `BandGrippers` | `Boolean` | `True` | `True`：每个子控件前面都有自己的抓手（VCL 的样子），每个都能单独拖。`False`：每行一个抓手，在这一行第一个子控件前面（3.x 的样子），拖它移动这个子控件。**4.0 不兼容变更：默认值从「每行一个抓手」改成「每个子控件一个抓手」，原有窗体里同一行后面的子控件会各往右挪一个抓手的宽度；要原来的样子，把它设为 `False`。** |
+| `OnBeginBandMove` | `TTyBeginBandMoveEvent` | `nil` | 开始拖动前触发，`AllowMove := False` 不让拖。 |
+| `OnBandMove` | `TTyBandEvent` | `nil` | 拖动中某个 band 换了位置（换了顺序或换了行）之后触发。 |
+| `OnEndBandMove` | `TTyBandEvent` | `nil` | 拖动结束（松开鼠标、失去鼠标捕获、或被 `AutoDrag` 交给拖放）时触发。 |
+| `OnBandDrag` | `TTyBandDragEvent` | `nil` | `AutoDrag` 要把 band 交给拖放之前触发，`Drag := False` 取消。 |
 
 ### 3.2 声明在父类、由 TTyControlBar 发布的成员
 
@@ -56,6 +65,23 @@ uses tyControls.ControlBar;
 | `Anchors` | `TAnchors` | — | 锚点布局（继承）。 |
 | `StyleClass` | `string` | `''` | CSS 类名，对应 `.tycss` 选择器的 `.classname` 部分。 |
 | `Controller` | `TTyCustomStyleController` | `nil`（用全局 `TyDefaultController`） | 指定样式控制器。 |
+
+### 3.4 拖动 band（#477）
+
+按住抓手拖动：
+
+- **沿一行**：指针越过相邻子控件的中线，就排到它后面（从右往左时方向相反）。顺序就是子控件在 `Controls[]` 里的顺序，拖动用 `SetControlIndex` 改它。
+- **到另一行**：指针移到哪一行就进哪一行，同样按中线决定位置；排到一行最前面时，它就从这里开始这一行。
+- **到最后一行下面**：放到最后，单独占一行。
+- 单独占一行、或从一行开头开始的 band 带有一个**换行标记**（`BandBreak` / `SetBandBreak`），所以即使上一行放得下它也留在这一行；其他行仍按宽度自动换行，窗口变宽时照常合并。
+- 窗体文件记的是子控件的位置，和 VCL 一样。加载时，一个放得下却在下一行开头的子控件会拿回它的换行标记；只是因为放不下才换行的不会。4.0 以前保存的窗体因此和原来一样排。
+- 指针移动不到 4 逻辑像素不算拖动。
+- `TTyCoolBar` 有自己的拖动（带的夹具），不用这一套。
+
+```pascal
+ControlBar1.BandGrippers := False;  // 3.x 的样子：每行一个抓手
+ControlBar1.OnBandMove := @BandMoved;
+```
 
 ### 3.3 公有查询方法
 
@@ -84,6 +110,8 @@ function TyControlBarPack(const AChildSizes: array of TSize;
 - **退化 avail** → `AAvail <= AGripperW` 时可用宽度钳为 0，子控件被钉在抓手边缘、宽度为 0。
 
 该函数是控件排布的唯一真值来源；控件只是把子控件列表喂给它、再套用返回的矩形。
+
+`TyControlBarPackEx` 多一个重载，带 `AOwnHeights`（和 `AChildSizes` 一一对应）：正数表示这个子控件自己决定了高度，`ARowSnap` 时它保留这个高度，所在行取 `ABandHeight` 和这些高度里最大的，行里其他子控件拉到行高；行与行照样隔 `ASpacing`。全为 0 或空数组时与不带它的重载逐像素相同。`TyBandRowsOf` 从排好的矩形读回每行的上沿和高度，`TyBandRowAt` 按这些行算某个 y 落在第几行（行高都等于 `RowSize` 时就是除法）。
 
 ---
 
@@ -119,7 +147,7 @@ TyPanel, TyControlBar, /* ... */ {
 ### 渲染细节
 
 - **面板框架：** `Paint` 先调用 `inherited Paint`（`TTyCustomPanel` 的框架绘制，走 `CurrentStyle`，解析的是本控件自己的 `TyControlBar` 键），画出主题化背景 / 边框。
-- **band 抓手：** 随后为每条**已占用**的 band 在其左侧抓手列内绘制两条竖直导轨；颜色取当前样式的 `border-color`（缺省时回落 `text-color`），上下各内缩若干像素。band 行数由存储的子控件分配推导。
+- **band 抓手：** 随后在每个子控件前面的抓手列内绘制两条竖直导轨（`BandGrippers = False` 时只画每条**已占用** band 的第一个）；颜色取当前样式的 `border-color`（缺省时回落 `text-color`），上下各内缩若干像素。band 行数由存储的子控件分配推导。
 - 抓手颜色**由盒子样式令牌派生**，控件代码不硬编码颜色（遵循库的主题可定制原则）；但导轨的粗细、间距与内缩是代码里的 `Scale(1)`/`Scale(3)`/`Scale(3)`，且抓手没有自己的键，因此"只改抓手不改工具带底色"目前做不到（见 2 节）。
 
 ---
@@ -154,13 +182,14 @@ TB3 := TTyToolBar.Create(Self); TB3.Parent := Bar; TB3.Align := alNone; TB3.Widt
 ShowMessage(Format('TB3 在第 %d 条 band', [Bar.BandIndexOf(TB3)]));
 ```
 
-> 子控件请设 `Align := alNone`，交由 band 宿主排布（若保留 `alTop`/`alClient`，LCL 对齐引擎会与 band 排布冲突）。
+> 示例里把工具条设成 `alNone`，它就由宿主拉到行高；保留默认的 `alTop`，工具条自己定高度（比如 `ShowCaptions` 时更高），这一行跟着变高，见第 8 节。
 
 ---
 
 ## 8. 注意事项
 
-- **子控件即 band 项：** 把控件的 `Parent` 设为 band 宿主即完成停靠；宿主是 `csAcceptsControls` 容器（继承自 `TTyCustomPanel`），在 `AlignControls` 里按子控件顺序（仅可见者）逐个装带。band 高度由 `BandHeight` 统一覆盖子控件高度，子控件只需设 `Width`。
+- **子控件即 band 项：** 把控件的 `Parent` 设为 band 宿主即完成停靠；宿主是 `csAcceptsControls` 容器（继承自 `TTyCustomPanel`），在 `AlignControls` 里按子控件顺序（仅可见者）逐个装带。子控件被拉到所在行的高度，只需设 `Width`。
+- **自己决定高度的子控件：** `Align` 为 `alTop` / `alBottom` 的子控件（`TTyToolBar` 默认就是 `alTop`）自己定高度——工具条长到按钮行那么高。宿主保留这个高度，所在行跟着变高，同一行别的子控件拉到行高，下一行从它下面开始。4.0 之前宿主硬把它压回 `BandHeight`，工具条又改回去，窗体显示时 LCL 报 “ChangeBounds loop detected”（3.0 也是这样）。
 - **Align 自动增高：** 当 `Align in [alTop, alBottom]` 时，宿主高度按 band 行数自动调整（`bands*BandHeight + (bands-1)*BandSpacing + 2*BandSpacing + 两条边框描边`）——不要在代码里硬设与之冲突的 `Height`。
 - **band 排在 `BandContentRect` 里，不是 `ClientRect` 里：** `TTyPanel` 的 `DrawFrame` 把 `border-width` 描在客户区**内侧**，而 band 是窗口化子控件——它在父控件之后绘制，并且会把自己的矩形整个擦成表面色。所以一条排在 `(0,0)` 的 band 不是"盖住"边框，是**抹掉**它（表现为 rebar 顶边只剩圆角那一小段）。排布、夹具绘制、自动增高三处都读同一个 `BandContentRect`，内缩宽度取自同一个 `border-width` 主题令牌，边框更粗的皮肤会自动一起让位。**注意 LCL 的 `ClientRect` 不含 `AdjustClientRect` 的内缩**，自己 `SetBounds` 子控件的容器必须自己算这一圈。
 - **重入守卫：** `AlignControls` 末尾对 `Height` 的赋值会再次触发 `AlignControls`，`FInLayout` 守卫防止无限递归。

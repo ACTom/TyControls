@@ -39,7 +39,7 @@ uses
   tyControls.CheckComboBox, tyControls.ColorBox, tyControls.OfficeComboBox, tyControls.Grid,
   tyControls.BalloonHint, tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
   tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
-  tyControls.EditButton, tyControls.Dialogs.TaskDialog, tyControls.HeaderControl,
+  tyControls.EditButton, tyControls.ExPanel, tyControls.CoolBar, tyControls.Dialogs.TaskDialog, tyControls.HeaderControl,
   test.customclasses;
 
 type
@@ -701,7 +701,9 @@ initialization
     { the header control's section, a collection item since 4.0 }
     TTyHeaderSection,
     { #440: the task dialog's custom icon names and indices. }
-    TTyCustomTaskDialog]);
+    TTyCustomTaskDialog,
+    { #480 / #478: a collapsible panel's header icon, a cool bar band's icon. }
+    TTyCustomExPanel, TTyCoolBand]);
   {$POP}
   RegisterTest(TDesignEditorsTest);
 

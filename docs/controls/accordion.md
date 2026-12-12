@@ -7,7 +7,8 @@
 - **折叠的节**只占标题栏的高度。
 - **展开的节**按权重分剩下的高度。权重就是这一节的 `ExpandedHeight`，不需要另外的属性。
 - **相邻两个展开的节**之间有一条拖动条，拖它把高度从一节挪给另一节。
-- 每个展开的节至少留出 `MinBodyHeight` 的主体高度。连最小高度都放不下时，各节按最小高度排，超出容器底部的部分被裁掉——**这一版不滚动**。
+- 每个展开的节至少留出 `MinBodyHeight` 的主体高度。连最小高度都放不下时，各节按最小高度排，容器末端出现一条竖向滚动条，可以拖它、用滚轮，或用键盘把焦点移到某一节时自动滚到那一节（4.0 起，#480）。
+- `Images` 是各节标题图标的公共图像列表：自己没设 `Images` 的节从这里取图（4.0 起，#480）。
 - 不是 `TTyExPanel` 的子控件（比如一条工具栏、一条分隔线）保持自己的高度，宽度同样拉满。
 - 展开状态和权重可以存成一行字符串、再恢复（第 7 节）。
 
@@ -65,8 +66,24 @@ uses tyControls.Accordion, tyControls.ExPanel;
 | 成员 | 类型 | 默认 | 说明 |
 |------|------|------|------|
 | `MinBodyHeight` | `Integer` | 跟随主题（48） | 展开的节至少留出的主体高度，逻辑像素。设了就存进 `.lfm`；设成负数表示交还给主题令牌。 |
+| `Images` | `TCustomImageList` | `nil` | 各节标题图标的公共列表（4.0 起，#480，VCL `TCategoryPanelGroup.Images`）。一节自己的 `Images` 优先；没设的节用这个列表解析自己的 `ImageName` / `ImageIndex`。 |
 | `OnLayoutChanged` | `TNotifyEvent` | `nil` | 布局变了：某一节折叠或展开、用户拖完一条边界、`LoadLayoutFromString` 应用了一份布局。拖动过程中不触发，松开时触发一次。适合在这里保存布局。 |
 | `Align` / `Anchors` / `BorderSpacing` / `BorderWidth` / `Constraints` / `Enabled` / `Visible` / `StyleClass` / `StyleOverride` / `Controller` … | | | 通用成员。`TabStop` 默认 `False`：容器自己不拿焦点。 |
+
+### 滚动（4.0 起，#480）
+
+各节按最小高度排仍比容器高时，容器在末端（从右往左时在左端）贴边放一条 `TTyScrollBar`，各节让出它的宽度；放得下以后滚动条消失，偏移回到 0。
+
+| 成员 | 说明 |
+|------|------|
+| `ScrollY` | 当前向下滚了多少像素，`0` 到 `ScrollMax`。 |
+| `ScrollMax` | 还能滚多远：各节总高度减去容器的高度，放得下时为 0。 |
+| `ScrollTo(AY)` | 滚到指定位置，夹在 `0` 到 `ScrollMax` 之间。 |
+| `ScrollSectionIntoView(ASection)` | 滚动最少的距离，让这一节完整可见；这一节比容器还高时让它的标题栏在最上面。用 ↑ / ↓ 在各节标题之间移动焦点时会自动调用。 |
+| `ScrollBar` | 滚动条控件（还没出现过时为 `nil`）。 |
+| `SectionArea` | 各节排布的区域：`StackRect` 减去滚动条占的宽度。 |
+
+滚轮一格滚动三条滚动条宽度的距离（`--scrollbar-size`）。滚动条按 `TyScrollBar` 绘制，贴边时由它把容器的边框补画回去。
 
 ### public
 

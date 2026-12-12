@@ -62,6 +62,10 @@ uses tyControls.ExPanel;
 | `OnExpand` | `TNotifyEvent` | `nil` | 从折叠切换到展开时触发。 |
 | `OnCollapse` | `TNotifyEvent` | `nil` | 从展开切换到折叠时触发。 |
 | `ActionsVisibility` | `TTyExPanelActionsVisibility` | `eavAlways` | 标题栏操作区什么时候显示。`eavAlways`：一直显示；`eavHoverOrFocus`：只在鼠标停在标题栏上（包括停在操作区上）或焦点在这个面板里时显示。不显示时操作区宽度为 0，标题文字占满标题栏。 |
+| `Images` | `TCustomImageList` | `nil` | 标题栏图标所在的图像列表（4.0 起，#480）。不设时，放在 `TTyAccordion` 里的面板用容器的 `Images`。 |
+| `ImageName` | `string` | `''` | 标题栏图标在列表里的名字，是图标真正保存的状态（4.0 图像体系）。列表重新排序后图标不变。 |
+| `ImageIndex` | `Integer` | `-1` | 图标在列表里的序号，是 `ImageName` 的另一种读法；只有在名字记不住它时（列表没有名字）才写进窗体文件。 |
+| `ChevronAlignment` | `TLeftRight` | `taLeftJustify` | 箭头在标题栏的哪一端（4.0 起，#480，VCL `TCategoryPanelGroup.ChevronAlignment`）。`taRightJustify` 把箭头放到末端、操作区之后，标题从开头留出一个内边距开始。从右往左的界面里两端对调。 |
 | `TabStop` | `Boolean` | `False` | 设为 `True` 后标题栏能用 Tab 走到、点击标题栏也会拿到焦点，键盘操作见第 7 节。默认值没有变，老窗体的 Tab 顺序不受影响。 |
 | `Caption` | `string` | `''` | **继承自 `TTyCustomPanel`**。绘制在标题栏内、箭头右侧，垂直居中。 |
 | `Align` / `Anchors` / `StyleClass` / `Controller` | — | — | 继承自基类的通用容器成员。 |
@@ -186,6 +190,16 @@ Btn.SetBounds(0, 0, 20, 20);
 Btn.StyleClass := 'ghost';
 Btn.OnClick := @RefreshClick;
 Panel.ActionsVisibility := eavHoverOrFocus;
+```
+
+### 标题栏图标
+
+4.0 起（#480）。设了 `Images` 和 `ImageName`（或 `ImageIndex`）后，图标画在箭头和标题之间，标题向后让出图标和间距的位置；箭头在末端时，图标就在标题栏最前面。图标的边长读令牌 `--expander-icon-size`（默认 16 逻辑像素；列表只有更小的图时按列表的大小），和标题之间的间距读 `--expander-icon-gap`（默认 6）。图标字体里的图形用标题的颜色画，面板禁用时和标题一起变淡。
+
+```pascal
+Sec.Images := Icons;           // TTyVirtualImageList
+Sec.ImageName := 'folder';
+Sec.ChevronAlignment := taRightJustify;   // 箭头放到右端
 ```
 
 ### 键盘

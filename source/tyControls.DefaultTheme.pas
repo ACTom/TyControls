@@ -379,6 +379,9 @@ begin
     '  --commandlink-glyph-gap: var(--glyph-button-gap);' + LineEnding +
     '  --commandlink-glyph-size: var(--icon-size);' + LineEnding +
     '  --commandlink-note-gap: var(--pad-tight);' + LineEnding +
+    '  --coolbar-chevron-size: 14px;' + LineEnding +
+    '  --coolbar-icon-gap: 4px;' + LineEnding +
+    '  --coolbar-icon-size: 16px;' + LineEnding +
     '  --dialog-edit-width: 320px;' + LineEnding +
     '  --dialog-padding: 16px;' + LineEnding +
     '  --drop-arrow-width: 18px;' + LineEnding +
@@ -388,6 +391,8 @@ begin
     '  --expander-actions-gap: 2px;' + LineEnding +
     '  --expander-actions-pad: 4px;' + LineEnding +
     '  --expander-header-height: 26px;' + LineEnding +
+    '  --expander-icon-gap: 6px;' + LineEnding +
+    '  --expander-icon-size: 16px;' + LineEnding +
     '  --field-button-width: 18px;' + LineEnding +
     '  /* #470: the gap between neighbours on a TTyFlowPanel line, and between its lines. 0, as' + LineEnding +
     '     LCL''s and VCL''s flow panels have none -- the children''s BorderSpacing spaces them. */' + LineEnding +
@@ -464,6 +469,8 @@ begin
     '  --over-parent-chrome: 0;' + LineEnding +
     '  --pagination-gap: 4px;' + LineEnding +
     '  --pagination-glyph-size: 12px;' + LineEnding +
+    '  --pagescroller-button-size: 12px;' + LineEnding +
+    '  --pagescroller-step: 24px;' + LineEnding +
     '  --popover-arrow-size: 8px;' + LineEnding +
     '  /* 浮层动画的毫秒数，不带单位(同 --scrollbar-auto-hide)。和代码里的兜底值相同，' + LineEnding +
     '     写出来是为了让 StyleOverride 编辑器能补全。 */' + LineEnding +
@@ -1199,6 +1206,20 @@ begin
     'TyAccordionSplitter        { background: none; }' + LineEnding +
     'TyAccordionSplitter:hover  { background: var(--border); }' + LineEnding +
     'TyAccordionSplitter:active { background: var(--accent); }' + LineEnding +
+    '' + LineEnding +
+    '/* TTyPageScroller: scroll arrows round one child (VCL''s TPageScroller). The surface the child' + LineEnding +
+    '   sits on -- its margins, and the room past a child shorter than the scroller -- with no frame' + LineEnding +
+    '   of its own, as the pager control has none. The arrows are glyph buttons with the ''ghost''' + LineEnding +
+    '   class (TyButton.ghost), drawn only at an end with more to show; --pagescroller-button-size' + LineEnding +
+    '   is their thickness and --pagescroller-step how far one step scrolls. */' + LineEnding +
+    'TyPageScroller {' + LineEnding +
+    '  background: var(--surface);' + LineEnding +
+    '  color: var(--on-surface);' + LineEnding +
+    '  border-color: var(--border);' + LineEnding +
+    '  border-width: 0;' + LineEnding +
+    '  border-radius: 0;' + LineEnding +
+    '  padding: 0;' + LineEnding +
+    '}' + LineEnding +
     '' + LineEnding +
     'TyStatusBar {' + LineEnding +
     '  background: var(--chrome-bar-bg);' + LineEnding +

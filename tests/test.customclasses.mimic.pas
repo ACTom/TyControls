@@ -47,21 +47,21 @@ uses
   tyControls.Memo, tyControls.Menu, tyControls.Meter, tyControls.MultiTrackBar,
   tyControls.NativeStyler, tyControls.Notification, tyControls.NumericEdit,
   tyControls.OfficeComboBox, tyControls.OfficeListBox, tyControls.PageControl,
-  tyControls.Pagination, tyControls.PaintPanel, tyControls.Panel, tyControls.Popover,
-  tyControls.PreviewBox, tyControls.Print.Dialogs, tyControls.ProgressBar, tyControls.PropertyGrid,
-  tyControls.RadioGroup, tyControls.Rating, tyControls.RelativePanel, tyControls.Ribbon,
-  tyControls.RibbonAppMenu, tyControls.RibbonBackstage, tyControls.RibbonGallery,
-  tyControls.RibbonQuickAccess, tyControls.RichEdit, tyControls.RichEdit.Ruler,
-  tyControls.ScrollBar, tyControls.ScrollBox, tyControls.ScrollContent, tyControls.ScrollPanel,
-  tyControls.Segmented, tyControls.ShadowLabel, tyControls.Shape, tyControls.ShellChangeNotifier,
-  tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView, tyControls.SizeBox,
-  tyControls.Sparkline, tyControls.SpinEdit, tyControls.Splitter, tyControls.StackPanel,
-  tyControls.StarShape, tyControls.StatusBar, tyControls.Steps, tyControls.TabSet,
-  tyControls.TabSheet, tyControls.Tag, tyControls.Terminal, tyControls.ToggleSwitch,
-  tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel, tyControls.ToolWindows,
-  tyControls.TrackBar, tyControls.TrackEdit, tyControls.Transfer, tyControls.TreeSelect,
-  tyControls.TreeView, tyControls.TyLabel, tyControls.URLEdit, tyControls.UpDown,
-  tyControls.ValueListEditor;
+  tyControls.PageScroller, tyControls.Pagination, tyControls.PaintPanel, tyControls.Panel,
+  tyControls.Popover, tyControls.PreviewBox, tyControls.Print.Dialogs, tyControls.ProgressBar,
+  tyControls.PropertyGrid, tyControls.RadioGroup, tyControls.Rating, tyControls.RelativePanel,
+  tyControls.Ribbon, tyControls.RibbonAppMenu, tyControls.RibbonBackstage,
+  tyControls.RibbonGallery, tyControls.RibbonQuickAccess, tyControls.RichEdit,
+  tyControls.RichEdit.Ruler, tyControls.ScrollBar, tyControls.ScrollBox, tyControls.ScrollContent,
+  tyControls.ScrollPanel, tyControls.Segmented, tyControls.ShadowLabel, tyControls.Shape,
+  tyControls.ShellChangeNotifier, tyControls.ShellComboBox, tyControls.ShellListView,
+  tyControls.ShellTreeView, tyControls.SizeBox, tyControls.Sparkline, tyControls.SpinEdit,
+  tyControls.Splitter, tyControls.StackPanel, tyControls.StarShape, tyControls.StatusBar,
+  tyControls.Steps, tyControls.TabSet, tyControls.TabSheet, tyControls.Tag, tyControls.Terminal,
+  tyControls.ToggleSwitch, tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel,
+  tyControls.ToolWindows, tyControls.TrackBar, tyControls.TrackEdit, tyControls.Transfer,
+  tyControls.TreeSelect, tyControls.TreeView, tyControls.TyLabel, tyControls.URLEdit,
+  tyControls.UpDown, tyControls.ValueListEditor;
 
 type
   TGenAboutDialog = class(TTyCustomAboutDialog)
@@ -121,6 +121,7 @@ type
     property Controller;
     property MinBodyHeight;
     property OnLayoutChanged;
+    property Images;
   end;
 
   TGenActivityBar = class(TTyCustomActivityBar)
@@ -2493,6 +2494,13 @@ type
     property RowSize;
     property GripperWidth;
     property BandSpacing;
+    property AutoDrag;
+    property RowSnap;
+    property BandGrippers;
+    property OnBeginBandMove;
+    property OnBandMove;
+    property OnEndBandMove;
+    property OnBandDrag;
   end;
 
   TGenCoolBar = class(TTyCustomCoolBar)
@@ -2572,6 +2580,9 @@ type
     property Vertical;
     property OnChange;
     property Bands;
+    property Images;
+    property FixedOrder;
+    property OnChevronClick;
   end;
 
   TGenCurrencyEdit = class(TTyCustomCurrencyEdit)
@@ -4990,6 +5001,10 @@ type
     property OnExpand;
     property OnCollapse;
     property ActionsVisibility;
+    property Images;
+    property ImageName;
+    property ImageIndex;
+    property ChevronAlignment;
   end;
 
   TGenExPanelActions = class(TTyCustomExPanelActions)
@@ -8076,6 +8091,54 @@ type
     property OnEndDock;
   end;
 
+  TGenPageScroller = class(TTyCustomPageScroller)
+  published
+    property Version;
+    property Align;
+    property Anchors;
+    property BorderSpacing;
+    property Constraints;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property ParentShowHint;
+    property PopupMenu;
+    property TabOrder;
+    property TabStop;
+    property DragCursor;
+    property DragKind;
+    property DragMode;
+    property OnClick;
+    property OnDblClick;
+    property OnContextPopup;
+    property OnDragDrop;
+    property OnDragOver;
+    property OnEndDrag;
+    property OnStartDrag;
+    property OnEnter;
+    property OnExit;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnResize;
+    property OnPaint;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Control;
+    property Orientation;
+    property AutoScroll;
+    property DragScroll;
+    property ButtonSize;
+    property Margin;
+    property Position;
+    property OnScroll;
+  end;
+
   TGenPageSetupDialog = class(TTyCustomPageSetupDialog)
   published
     property Version;
@@ -9578,6 +9641,7 @@ type
 
   TGenScrollBox = class(TTyCustomScrollBox)
   published
+    property AutoScroll;
     property HorzScrollBar;
     property VertScrollBar;
     property Version;
@@ -12661,7 +12725,7 @@ type
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..200, 0..1] of TClass = (
+  CGenMimics: array[0..201, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -12789,6 +12853,7 @@ const
     (TGenOfficeComboBox, TTyOfficeComboBox),
     (TGenOfficeListBox, TTyOfficeListBox),
     (TGenPageControl, TTyPageControl),
+    (TGenPageScroller, TTyPageScroller),
     (TGenPageSetupDialog, TTyPageSetupDialog),
     (TGenPagination, TTyPagination),
     (TGenPaintPanel, TTyPaintPanel),
