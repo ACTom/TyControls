@@ -12170,6 +12170,8 @@ type
     property OnGetRowColors;
     property OnGetPickList;
     property ItemProps;
+    property TitleCaptions;
+    property DisplayOptions;
   end;
 
   TGenVirtualImageList = class(TTyCustomVirtualImageList)

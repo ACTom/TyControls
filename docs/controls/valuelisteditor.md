@@ -85,6 +85,8 @@ uses tyControls.ValueListEditor;
 | `SetRowValue(ARow, AText)` | 按行对象改值(触发 `OnValueChanged`,并**向上更新复合父行**——见 §6)。 |
 | `InvokeRowDialog(flat)` | 编程触发 `vekFont`/`vekDialog` 行的对话框(等同点"…")。 |
 | `KeyColumnWidth` | 键列宽 / 分隔线位置(逻辑 px,默认 110,可拖)。 |
+| `DisplayOptions` | 默认空集合。加入 `doColumnTitles` 后，顶部显示固定的两列标题。标题随列宽和横向滚动对齐，纵向滚动时保持在顶部。标题不属于数据行。 |
+| `TitleCaptions` | 标题文本，前两项依次对应键列和值列。缺少的项使用当前语言的「键」和「值」。可在对象检查器中编辑，现有窗体仍默认隐藏标题。标题样式使用 `TyGridHeader`。 |
 | `KeyOptions: TTyKeyOptions` | **(API parity 新增)运行时用户能对"行集合"做什么**:`keyEdit` 改键名、`keyAdd` 插行、`keyDelete` 删行、`keyUnique` 键名查重。默认 `[]`(= 从前的行为:值能改,行集合是死的)。详见 §7。 |
 | `BeginKeyEdit(flat)` | **(新增)** 编程打开某行的**键**编辑器(等同点键列 / Shift+F2);没开 `keyEdit` 或 `ReadOnly` 时是空操作。与 `BeginEdit`(值列)配对。 |
 | `IsEditingKey: Boolean` | **(新增)** 当前打开的编辑器是否盖在**键**列上。`EditingRow` 只说是哪一行,说不出是哪一列,而"哪个单元格开着"决定提交写到哪儿。 |

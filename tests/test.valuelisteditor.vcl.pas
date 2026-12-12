@@ -16,14 +16,17 @@ unit test.valuelisteditor.vcl;
 interface
 
 uses
-  Classes, SysUtils, Types, TypInfo, Controls, Forms, LCLType,
+  Classes, SysUtils, Types, TypInfo, Controls, Forms, Graphics, LCLType,
   fpcunit, testregistry,
-  tyControls.ListBox, tyControls.Edit, tyControls.MaskEdit, tyControls.ValueListEditor;
+  tyControls.ListBox, tyControls.Edit, tyControls.MaskEdit,
+  tyControls.Controller, tyControls.ValueListEditor;
 
 type
   TVclVle = class(TTyValueListEditor)
   public
     procedure ClickValue(AFlat: Integer);
+    procedure ClickAt(AX, AY: Integer);
+    procedure DrawTo(ACanvas: TCanvas);
     procedure Press(AKey: Word; AShift: TShiftState = []);
     procedure KeyInEditor(AEditor: TTyCustomEdit; AKey: Word; AShift: TShiftState = []);
     function Dropped: TTyListBox;
@@ -36,8 +39,8 @@ type
     FVle: TVclVle;
     FAsked: Integer;
     procedure PickList(Sender: TObject; ARow: TTyValueRow; AValues: TStrings);
-    function StreamText(AVle: TTyValueListEditor): string;
-    procedure ReadText(AVle: TTyValueListEditor; const AText: string);
+    function StreamText(AComponent: TComponent): string;
+    procedure ReadText(AComponent: TComponent; const AText: string);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -57,6 +60,9 @@ type
     procedure TestItemPropsApplyByKey;
     procedure TestItemPropsAreStreamed;
     procedure TestNoItemPropsWrittenWhenEmpty;
+    procedure TestColumnTitlesStreamWithAnOptIn;
+    procedure TestColumnTitlesStayAboveTheScrollingRows;
+    procedure TestColumnTitleBandUsesTheGridHeaderStyle;
   end;
 
 implementation
@@ -69,8 +75,18 @@ begin
   r := ItemRect(AFlat);
   x := ClientWidth - 60;          // the value column, clear of a trailing button
   y := (r.Top + r.Bottom) div 2;
-  MouseDown(mbLeft, [], x, y);
-  MouseUp(mbLeft, [], x, y);
+  ClickAt(x, y);
+end;
+
+procedure TVclVle.ClickAt(AX, AY: Integer);
+begin
+  MouseDown(mbLeft, [], AX, AY);
+  MouseUp(mbLeft, [], AX, AY);
+end;
+
+procedure TVclVle.DrawTo(ACanvas: TCanvas);
+begin
+  RenderTo(ACanvas, ClientRect, Font.PixelsPerInch);
 end;
 
 procedure TVclVle.Press(AKey: Word; AShift: TShiftState);
@@ -136,7 +152,7 @@ begin
   AValues.Add('Dyn-' + ARow.Key);
 end;
 
-function TValueListVclTest.StreamText(AVle: TTyValueListEditor): string;
+function TValueListVclTest.StreamText(AComponent: TComponent): string;
 var
   ms: TMemoryStream;
   txt: TStringStream;
@@ -144,7 +160,7 @@ begin
   ms := TMemoryStream.Create;
   txt := TStringStream.Create('');
   try
-    ms.WriteComponent(AVle);
+    ms.WriteComponent(AComponent);
     ms.Position := 0;
     ObjectBinaryToText(ms, txt);
     Result := txt.DataString;
@@ -154,7 +170,7 @@ begin
   end;
 end;
 
-procedure TValueListVclTest.ReadText(AVle: TTyValueListEditor; const AText: string);
+procedure TValueListVclTest.ReadText(AComponent: TComponent; const AText: string);
 var
   ms: TMemoryStream;
   txt: TStringStream;
@@ -164,7 +180,7 @@ begin
   try
     ObjectTextToBinary(txt, ms);
     ms.Position := 0;
-    ms.ReadComponent(AVle);
+    ms.ReadComponent(AComponent);
   finally
     txt.Free;
     ms.Free;
@@ -483,6 +499,111 @@ begin
   FVle.Name := 'V';
   FVle.AddRow('a', '1');
   AssertFalse('nothing written', Pos('ItemProps', StreamText(FVle)) > 0);
+end;
+
+procedure TValueListVclTest.TestColumnTitlesStreamWithAnOptIn;
+var
+  saved: string;
+  form, back: TForm;
+  source, loaded: TTyValueListEditor;
+begin
+  form := TForm.CreateNew(nil);
+  back := TForm.CreateNew(nil);
+  try
+    source := TTyValueListEditor.Create(form);
+    source.Name := 'ValueList';
+    source.Parent := form;
+    saved := StreamText(form);
+    AssertEquals('existing forms need no title settings', 0, Pos('TitleCaptions', saved));
+    AssertEquals('titles are off by default', 0, Pos('DisplayOptions', saved));
+    source.TitleCaptions.Add('Setting');
+    source.TitleCaptions.Add('Current value');
+    source.DisplayOptions := [doColumnTitles];
+    saved := StreamText(form);
+    AssertTrue('title display stores its option name', Pos('[doColumnTitles]', saved) > 0);
+    AssertTrue('custom captions stream as strings', Pos('TitleCaptions.Strings', saved) > 0);
+    RegisterClass(TTyValueListEditor);
+    ReadText(back, saved);
+    loaded := back.FindComponent('ValueList') as TTyValueListEditor;
+    AssertNotNull('the value editor loaded', loaded);
+    AssertEquals('both captions round-trip', source.TitleCaptions.Text, loaded.TitleCaptions.Text);
+    AssertTrue('option round-trips', doColumnTitles in loaded.DisplayOptions);
+  finally
+    back.Free;
+    form.Free;
+  end;
+end;
+
+procedure TValueListVclTest.TestColumnTitlesStayAboveTheScrollingRows;
+var
+  i, originalTop, originalRows, titledTop: Integer;
+begin
+  FVle.Font.PixelsPerInch := 144;
+  FVle.ItemHeight := 24;
+  for i := 0 to 19 do FVle.Strings.Add('Option ' + IntToStr(i) + '=X');
+  originalTop := FVle.ItemRect(0).Top;
+  originalRows := FVle.VisibleRows;
+  AssertTrue('setup: several visible rows', originalRows > 2);
+  FVle.DisplayOptions := [doColumnTitles];
+  titledTop := FVle.ItemRect(0).Top;
+  AssertTrue('a header reserves at least one DPI-scaled row', titledTop - originalTop >= 36);
+  AssertTrue('the header reduces visible row count', FVle.VisibleRows < originalRows);
+  FVle.TopIndex := 3;
+  AssertEquals('header is above the scrolled rows', titledTop, FVle.ItemRect(3).Top);
+  AssertEquals('the header is outside the row hit-test', -1, FVle.GetIndexAtY(titledTop - 2));
+  FVle.ItemIndex := 3;
+  FVle.ClickAt(220, titledTop - 2);
+  AssertEquals('a title click keeps the current row', 3, FVle.ItemIndex);
+  AssertFalse('a title click does not open an editor', FVle.InlineEditor.Visible);
+  FVle.ClickValue(3);
+  AssertTrue('data below the header can still be edited', FVle.InlineEditor.Visible);
+  AssertEquals('inline editor follows the inset row', titledTop, FVle.InlineEditor.Top);
+  FVle.DisplayOptions := [];
+  AssertEquals('removing the header restores the row geometry', originalTop,
+    FVle.ItemRect(FVle.TopIndex).Top);
+end;
+
+procedure TValueListVclTest.TestColumnTitleBandUsesTheGridHeaderStyle;
+var
+  controller: TTyStyleController;
+  bmp: TBitmap;
+  headerY, x, y, keyInk, valueInk: Integer;
+  headerColor: TColor;
+begin
+  controller := TTyStyleController.Create(FForm);
+  controller.LoadThemeCss(
+    'TyValueListEditor { background: #FFFFFF; padding: 2px; }' +
+    'TyValueListEditorRow { background: #FFFFFF; }' +
+    'TyGridHeader { background: #26A54C; color: #000000; border-width: 0; }');
+  FVle.Controller := controller;
+  FVle.TitleCaptions.Add('Parameter');
+  FVle.TitleCaptions.Add('Setting');
+  FVle.Strings.Add('First=Value');
+  headerY := FVle.ItemRect(0).Top + 4;
+  FVle.DisplayOptions := [doColumnTitles];
+  headerColor := RGBToColor($26, $A5, $4C);
+  bmp := TBitmap.Create;
+  try
+    bmp.SetSize(FVle.ClientWidth, FVle.ClientHeight);
+    FVle.DrawTo(bmp.Canvas);
+    AssertEquals('grid header color fills the top band', headerColor,
+      ColorToRGB(bmp.Canvas.Pixels[100, headerY]));
+    keyInk := 0;
+    valueInk := 0;
+    for y := headerY + 2 to FVle.ItemRect(0).Top - 3 do
+      for x := 8 to 202 do
+        if ColorToRGB(bmp.Canvas.Pixels[x, y]) <> headerColor then
+        begin
+          if x < FVle.KeyColumnWidth then Inc(keyInk);
+          if x > FVle.KeyColumnWidth + 5 then Inc(valueInk);
+        end;
+    AssertTrue('the key caption is drawn in the first column', keyInk > 20);
+    AssertTrue('the value caption is drawn in the second column', valueInk > 20);
+    AssertEquals('the row background begins below the title band', clWhite,
+      ColorToRGB(bmp.Canvas.Pixels[100, FVle.ItemRect(0).Top + 3]));
+  finally
+    bmp.Free;
+  end;
 end;
 
 initialization

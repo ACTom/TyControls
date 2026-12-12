@@ -154,6 +154,9 @@ type
   TTyKeyOption = (keyEdit, keyAdd, keyDelete, keyUnique);
   TTyKeyOptions = set of TTyKeyOption;
 
+  TTyValueListDisplayOption = (doColumnTitles);
+  TTyValueListDisplayOptions = set of TTyValueListDisplayOption;
+
   TTyCustomValueListEditor = class;
 
   { #464: how the root rows with one key are edited, set at design time (VCL's ItemProps, which
@@ -305,6 +308,8 @@ type
     { #464 }
     FOnGetPickList: TTyValueGetPickListEvent;
     FItemProps: TTyValueItemProps;
+    FTitleCaptions: TStrings;
+    FDisplayOptions: TTyValueListDisplayOptions;
     FStrings: TTyValueListStrings;
     { The editor a row with an EditMask is typed in (a TTyMaskEdit that does not raise on its
       own exit: the commit decides). }
@@ -326,6 +331,7 @@ type
     function ContentLeftDp: Integer;
     function ContentRightDp: Integer;
     function ContentTopDp: Integer;
+    function ColumnSplit(ALeft, ARight, APPI: Integer): Integer;
     function SplitXDp: Integer;
     function CellRect(AFlat, ACol: Integer): TRect;   // client px; col 0=key,1=value
     function FlatAtY(AY: Integer): Integer;           // flat index at client Y (or -1)
@@ -410,6 +416,9 @@ type
     procedure SetStrings(AValue: TStrings);
     procedure SetItemProps(AValue: TTyValueItemProps);
     function IsItemPropsStored: Boolean;
+    procedure SetTitleCaptions(AValue: TStrings);
+    procedure TitleCaptionsChanged(Sender: TObject);
+    procedure SetDisplayOptions(AValue: TTyValueListDisplayOptions);
   protected
     { Close whatever cell editor is open: ACommit applies the typed text (to the row's VALUE, or
       to its KEY when the key column is the one being edited), otherwise it is discarded.
@@ -485,6 +494,8 @@ type
     function AllowsVirtualStyle: Boolean; override;
     function GetStyleTypeKey: string; override;
     function GetItemStyleTypeKey: string; override;
+    function HeaderHeightAt(APPI: Integer): Integer; override;
+    procedure PaintHeader(P: TTyPainter; const ARect: TRect); override;
     { Unchanged states; it only notes them for PaintItemContent (see FPaintRowStates). }
     function ItemStatesFor(AIndex: Integer; ABaseStates: TTyStateSet): TTyStateSet; override;
     { A heading row (TTyValueRow.Heading) is drawn from 'TyValueListEditorGroup' (hung on
@@ -668,6 +679,10 @@ type
     property ItemProps: TTyValueItemProps read FItemProps write SetItemProps
       stored IsItemPropsStored;
     property KeyColumnWidth: Integer read FKeyColumnWidth write SetKeyColumnWidth default 110;
+    { The first two strings override the localized key and value captions. }
+    property TitleCaptions: TStrings read FTitleCaptions write SetTitleCaptions;
+    property DisplayOptions: TTyValueListDisplayOptions read FDisplayOptions
+      write SetDisplayOptions default [];
     { Set while a cell editor is open, it closes that editor without committing it (#124). }
     property ReadOnly: Boolean read FReadOnly write SetReadOnly default False;
     { #124: the ROOT rows in key order -- the rows the editor shows -- keeping rows that share
@@ -794,6 +809,8 @@ type
     property OnGetRowColors;
     property OnGetPickList;
     property ItemProps;
+    property TitleCaptions;
+    property DisplayOptions;
   end;
 
 { Parse a 'Name, Size' font descriptor defensively. The LAST comma-separated token that is a
@@ -805,7 +822,7 @@ function TyParseFontDescriptor(const ADesc: string; out AName: string; out ASize
 implementation
 
 uses
-  TypInfo, RTLConsts, Forms, LazUTF8, BGRABitmap, BGRABitmapTypes, BGRACanvas2D, tyControls.ColorMath,
+  TypInfo, RTLConsts, Forms, Math, LazUTF8, BGRABitmap, BGRABitmapTypes, BGRACanvas2D, tyControls.ColorMath,
   tyControls.ColorBox, tyControls.ColorComboBox,
   tyControls.Dialogs.Color, tyControls.Dialogs.Font, tyControls.StrConsts;
 
@@ -1246,6 +1263,8 @@ begin
   FMaskEditor.OnExit := @EditorExit;
   FItemProps := TTyValueItemProps.Create(Self, TTyValueItemProp);
   FStrings := TTyValueListStrings.Create(Self);
+  FTitleCaptions := TStringList.Create;
+  TStringList(FTitleCaptions).OnChange := @TitleCaptionsChanged;
 end;
 
 destructor TTyCustomValueListEditor.Destroy;
@@ -1257,6 +1276,7 @@ begin
   FreeRows;
   FreeAndNil(FStrings);
   FreeAndNil(FItemProps);
+  FreeAndNil(FTitleCaptions);
   inherited Destroy;
 end;
 
@@ -1362,7 +1382,7 @@ end;
 
 function TTyCustomValueListEditor.ContentTopDp: Integer;
 begin
-  Result := Dp(CurrentStyle.Padding.Top);
+  Result := ContentTopOffset;
 end;
 
 function TTyCustomValueListEditor.ContentRightDp: Integer;
@@ -1371,15 +1391,17 @@ begin
   RowContentBounds(ClientWidth, Font.PixelsPerInch, l, Result);   // see ContentLeftDp
 end;
 
-function TTyCustomValueListEditor.SplitXDp: Integer;
+function TTyCustomValueListEditor.ColumnSplit(ALeft, ARight, APPI: Integer): Integer;
 var lo, hi: Integer;
 begin
-  Result := ContentLeftDp + Dp(FKeyColumnWidth);
-  lo := ContentLeftDp + Dp(24);
-  hi := ContentRightDp - Dp(40);
-  if hi < lo then hi := lo;
-  if Result < lo then Result := lo;
-  if Result > hi then Result := hi;
+  lo := ALeft + MulDiv(24, APPI, 96);
+  hi := Max(lo, ARight - MulDiv(40, APPI, 96));
+  Result := EnsureRange(ALeft + MulDiv(FKeyColumnWidth, APPI, 96), lo, hi);
+end;
+
+function TTyCustomValueListEditor.SplitXDp: Integer;
+begin
+  Result := ColumnSplit(ContentLeftDp, ContentRightDp, Font.PixelsPerInch);
 end;
 
 function TTyCustomValueListEditor.CellRect(AFlat, ACol: Integer): TRect;
@@ -1400,6 +1422,7 @@ var sh: Integer;
 begin
   sh := Dp(ItemHeight);
   if sh < 1 then Exit(-1);
+  if (doColumnTitles in FDisplayOptions) and (AY < ContentTopDp) then Exit(-1);
   Result := TopIndex + (AY - ContentTopDp) div sh;
   if (Result < 0) or (Result > High(FFlatRow)) then Result := -1;
 end;
@@ -1733,6 +1756,26 @@ begin
   if ARow.Expanded = AExpanded then Exit;
   ARow.Expanded := AExpanded;
   RebuildFlat;
+end;
+
+procedure TTyCustomValueListEditor.SetTitleCaptions(AValue: TStrings);
+begin
+  if AValue = FTitleCaptions then Exit;
+  if AValue = nil then FTitleCaptions.Clear else FTitleCaptions.Assign(AValue);
+end;
+
+procedure TTyCustomValueListEditor.TitleCaptionsChanged(Sender: TObject);
+begin
+  if doColumnTitles in FDisplayOptions then Invalidate;
+end;
+
+procedure TTyCustomValueListEditor.SetDisplayOptions(AValue: TTyValueListDisplayOptions);
+begin
+  if AValue = FDisplayOptions then Exit;
+  FDisplayOptions := AValue;
+  UpdateScrollBar;
+  RepositionEditor;
+  Invalidate;
 end;
 
 procedure TTyCustomValueListEditor.SetKeyColumnWidth(AValue: Integer);
@@ -3119,11 +3162,54 @@ begin
   FPaintRowStates := Result;
 end;
 
+function TTyCustomValueListEditor.HeaderHeightAt(APPI: Integer): Integer;
+var headerStyle: TTyStyleSet;
+begin
+  if not (doColumnTitles in FDisplayOptions) then Exit(0);
+  headerStyle := PartStyle('TyGridHeader', '', [tysNormal]);
+  Result := Max(ScaledRowHeightAt(0, APPI),
+    TyFieldPreferredHeight(headerStyle, ResolveFontSize(headerStyle), APPI));
+end;
+
+procedure TTyCustomValueListEditor.PaintHeader(P: TTyPainter; const ARect: TRect);
+var
+  headerStyle: TTyStyleSet;
+  keyTitle, valueTitle: string;
+  splitX, padStart, padEnd, fontSize, lineWidth: Integer;
+  divider: TRect;
+begin
+  headerStyle := PartStyle('TyGridHeader', '', [tysNormal]);
+  if tpBackground in headerStyle.Present then
+    P.FillBackground(ARect, headerStyle.Background, 0);
+  if (headerStyle.BorderWidth > 0) and (tpBorderColor in headerStyle.Present) then
+    P.StrokeBorder(ARect, 0, headerStyle.BorderWidth, headerStyle.BorderColor);
+  keyTitle := rsTyValueListKeyTitle;
+  valueTitle := rsTyValueListValueTitle;
+  if FTitleCaptions.Count > 0 then keyTitle := FTitleCaptions[0];
+  if FTitleCaptions.Count > 1 then valueTitle := FTitleCaptions[1];
+  splitX := ColumnSplit(ARect.Left, ARect.Right, P.PPI);
+  lineWidth := P.Scale(headerStyle.BorderWidth);
+  if (lineWidth > 0) and (tpBorderColor in headerStyle.Present) then
+  begin
+    divider := P.Dev(Rect(splitX, ARect.Top, splitX + lineWidth, ARect.Bottom));
+    P.Bitmap.FillRect(divider, TyColorToBGRA(headerStyle.BorderColor), dmDrawWithTransparency);
+  end;
+  padStart := P.Scale(StyleMetric('--grid-header-padding-start', 6));
+  padEnd := P.Scale(StyleMetric('--grid-header-padding-end', 4));
+  fontSize := ResolveFontSize(headerStyle);
+  P.DrawText(Rect(ARect.Left + padStart, ARect.Top, splitX - padEnd, ARect.Bottom),
+    keyTitle, headerStyle.FontName, fontSize, headerStyle.FontWeight, headerStyle.TextColor,
+    taLeftJustify, tlCenter, True);
+  P.DrawText(Rect(splitX + padStart, ARect.Top, ARect.Right - padEnd, ARect.Bottom),
+    valueTitle, headerStyle.FontName, fontSize, headerStyle.FontWeight, headerStyle.TextColor,
+    taLeftJustify, tlCenter, True);
+end;
+
 procedure TTyCustomValueListEditor.PaintItemContent(P: TTyPainter; const ARowRect: TRect;
   AIndex: Integer; const AStyle: TTyStyleSet);
 var
   r: TTyValueRow;
-  level, splitX, lo, hi, pad, indentX, indent, sz, weight, imgSz, sw: Integer;
+  level, splitX, pad, indentX, indent, sz, weight, imgSz, sw: Integer;
   keyR, valR, tri, swR: TRect;
   { Named *Sty, not *S: 'keyS' collides with the published Keys[] property (identifiers are
     case-insensitive), and the compiler reports it as a duplicate identifier. }
@@ -3168,12 +3254,7 @@ begin
     end;
   end;
 
-  splitX := ARowRect.Left + P.Scale(FKeyColumnWidth);
-  lo := ARowRect.Left + P.Scale(24);
-  hi := ARowRect.Right - P.Scale(40);
-  if hi < lo then hi := lo;
-  if splitX < lo then splitX := lo;
-  if splitX > hi then splitX := hi;
+  splitX := ColumnSplit(ARowRect.Left, ARowRect.Right, P.PPI);
 
   indent := TyDensityIconSlot(ActiveController, FIndent);
   indentX := ARowRect.Left + level * P.Scale(indent);
