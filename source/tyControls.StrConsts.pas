@@ -833,6 +833,12 @@ resourcestring
   // A drive with its volume label: %0:s is the label, %1:s the drive's name -- 'Data (D:)'.
   rsTyVolumeCaption = '%0:s (%1:s)';
 
+  { --- Tree view: a tree file that does not describe a tree (#416) ---
+    TTyTreeView.LoadFromFile / LoadFromStream: one node per line, indented by tabs, each
+    line at most one tab deeper than the one before it and the first not at all.
+    %d = the line (from 1), %d = its tabs, %d = the most it could have had. }
+  rsTyTreeLoadBadLevel = 'Line %d of the tree file is indented by %d tabs, but at most %d are allowed there.';
+
 { ==================== which language the names come from ==================== }
 
 { MOVED HERE FROM tyControls.Calendar, and the move is the point: a time AXIS

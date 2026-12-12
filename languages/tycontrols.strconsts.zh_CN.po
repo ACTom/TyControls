@@ -2326,6 +2326,11 @@ msgstr "MB"
 msgid "TB"
 msgstr "TB"
 
+#: tycontrols.strconsts.rstytreeloadbadlevel
+#, object-pascal-format
+msgid "Line %d of the tree file is indented by %d tabs, but at most %d are allowed there."
+msgstr "树文件第 %d 行缩进了 %d 个制表符，那里最多只能缩进 %d 个。"
+
 #: tycontrols.strconsts.rstyvirtualimagelistautofillnames
 msgid "Names follows the Collection while AutoFill is True. Set AutoFill to False to edit Names."
 msgstr "AutoFill 为 True 时，Names 跟随 Collection。要编辑 Names，请先把 AutoFill 设为 False。"
