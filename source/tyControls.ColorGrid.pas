@@ -838,15 +838,18 @@ var
   procedure DrawMark(AIndex: Integer; const AText: string);
   var
     mr: TRect;
-    fs: Integer;
+    fs, textWidth: Integer;
   begin
     mr := CellRect(AIndex);
     InflateRect(mr, -P.Scale(ringW), -P.Scale(ringW));
     if IsRectEmpty(mr) then Exit;
     fs := ResolveFontSize(st);
-    while (fs > 6) and (P.MeasureText(AText, st.FontName, fs, st.FontWeight).cx
-                        > mr.Right - mr.Left) do
+    while fs > 6 do
+    begin
+      textWidth := P.MeasureText(AText, st.FontName, fs, st.FontWeight).cx;
+      if textWidth <= mr.Right - mr.Left then Break;
       Dec(fs);
+    end;
     P.DrawText(mr, AText, st.FontName, fs, st.FontWeight,
       MarkInk(FItems[AIndex].Color, st), taCenter, tlCenter, False);
   end;
