@@ -57,8 +57,8 @@ uses tyControls.TabSet;
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `TabItems` | `TTyTabItems` | 空 | 页签集合（4.0 起），在对象检查器里逐个编辑。每项有 `Caption`、`ImageName` / `ImageIndex`、`Hint`、`Width`、`Visible`、`Closable`、`Modified`、`Preview`、`Pinned`、`Tag`、`Control`，代码里还有 `Data`、`Selected`。窗体文件存的就是它。见 §6「页签集合」。 |
-| `Tabs` | `TStrings` | `[]`（空列表） | 页签标题的视图：增删改、移动一个字符串，就是增删改、移动对应的那一项，`Objects[I]` 就是 `TabItems[I].Data`。在 `BeginUpdate` / `EndUpdate` 之间改（`Assign`、`Text`、对象检查器的字符串编辑器），标题还在的项原样保留，设在上面的宽度、图标、提示不丢。**不写进窗体文件**（`stored False`），以前存了 `Tabs.Strings` 的窗体照样能读，读进来就是项。选中留在**原来那个页签**上：插入、删除、移动都按项认；在一次 `Assign` 里按标题认，标题对不上的新项若所在位置上的旧项也已不在了，就当作改了名。选中的页签被删掉（或被关闭按钮关掉），就选它位置上的那一个（没有就选最后一个），并触发 `OnChange`。 |
+| `TabItems` | `TTyTabItems` | 空 | 页签集合（4.0 起），在对象检查器里逐个编辑。每项有 `Caption`、`ImageName` / `ImageIndex`、`Hint`、`Width`、`Visible`、`Closable`、`Modified`、`Preview`、`Pinned`、`Tag`、`Control`，代码里还有 `Data`、`Selected`。使用逐项设置时，窗体文件会保存此集合。见 §6「页签集合」。 |
+| `Tabs` | `TStrings` | `[]`（空列表） | 页签标题的视图：增删改、移动一个字符串，就是增删改、移动对应的那一项，`Objects[I]` 就是 `TabItems[I].Data`。在 `BeginUpdate` / `EndUpdate` 之间，页签立即可用，列表编辑引发的布局刷新和切换通知在结束时合并。`Assign` 和 `Text` 会保留匹配的项及其设置。只有标题的页签仍以 `Tabs.Strings` 存入窗体。选中留在**原来那个页签**上：插入、删除、移动都按项认；在一次 `Assign` 里按标题认，标题对不上的新项若所在位置上的旧项也已不在了，就当作改了名。选中的页签被删掉（或被关闭按钮关掉），就选它位置上的那一个（没有就选最后一个），并触发 `OnChange`。 |
 | `TabIndex` | `Integer` | `-1` | 当前选中页签索引；`-1` 表示无选中。写入等价于调用 `SetTabIndex`（夹紧、触发 `OnChanging` 否决钩子、`DoSelectTab`、`OnChange`）。声明了 `default -1`。 |
 | `TabPosition` | `TTabPosition` | `tpTop` | 标签条贴哪条边。在标签头引擎上是 `public`，在 `TTyTabSet` 与 `TTyPageControl` 上才 published（`TTyRibbon` 是同一引擎的第三个子类，它的 File 页签与 KeyTip 角标钉死在顶边）。`tpLeft` 的纯页签条正是"侧边栏"那个形态，也是本属性在这个控件上最主要的用途。**侧边标签不旋转文字**，条带宽度取最宽的标题——完整规则与和 LCL 的分歧见 [`pagecontrol.md` §6](pagecontrol.md)。 |
 | `MultiLine` | `Boolean` | `False` | 页签放不下时**折行**填满整条带，而不是留溢出箭头横向滚动。打开后**溢出箭头一定消失**、滚动偏移归零——两者互斥。条带厚度变成 `RowCount ×` 一行（`AutoSize` 时控件要的就是这么高；`tpLeft` / `tpRight` 时要的是条带的宽度）。纯页签条是最适合折行的形态：它没有页面体来跟它抢空间，多出来的行只花掉控件自己的高度。published 的位置与 `TabPosition` 同理。完整规则见 [`pagecontrol.md` §6](pagecontrol.md)。 |
@@ -337,7 +337,9 @@ end;
 | `Data`（代码） | 随你用的指针，就是 `Tabs.Objects[I]` |
 | `Selected`（代码） | 是否在多选的选中集合里 |
 
-`Tabs` 还在，是这些项标题的视图，原来的代码照常工作：`Tabs.Add`、`Tabs[I] := …`、`Tabs.Objects[I]`、`Tabs.Delete`、`Tabs.Move` 都直接作用在项上。`TStringList(Bar.Tabs).OwnsObjects := True` 这种写法也照旧：页签没了，它的对象跟着释放。`TStringList(Bar.Tabs).Sort` 按标题给项排序；`Sorted` 不支持。
+`Tabs` 还在，是这些项标题的视图，原来的代码照常工作：`Tabs.Add`、`Tabs[I] := …`、`Tabs.Objects[I]`、`Tabs.Delete`、`Tabs.Move` 都直接作用在项上。`TStringList(Bar.Tabs).OwnsObjects := True` 这种写法也照旧：删掉页签或替换列表时，已经离开列表的对象会被释放。`TStringList(Bar.Tabs).Sort` 按标题给项排序。`Sorted = True` 也会排序，通过 `Tabs.Add` 新增时会按顺序插入。如果从 `TabItems` 直接改标题或调整顺序，可调用 `Sort` 恢复排序；`IndexOf` 仍能找到当前标题。
+
+只设置标题的窗体继续读写 `Tabs.Strings`，3.0 可以打开。任一页签使用非默认的图标、提示、宽度、可见性等设置时，窗体会改写为 `TabItems`，需用 4.0 或更高版本打开。
 
 `OnGetTabState` 仍然最后说了算：处理器给的值盖过项上设的。
 
@@ -484,7 +486,7 @@ end;
 
 - **Ctrl+单击**把页签加进选中集合，再点一次拿出来；当前页签不动。
 - 普通单击：点的那个成为当前页签，选中集合只剩它。
-- 当前页签总在选中集合里，Ctrl+单击它没有效果。
+- 当前可见页签总在选中集合里，Ctrl+单击它没有效果。隐藏的页签不计入 `SelCount`，也不参与 `SelectAll`。
 - 选中的页签（当前页签除外）上叠一层 `TyTabSelection`（默认 `--selection`，强调色 30%）。自绘时看 `tdsSelected`。
 - 选中跟着页签走：`Tabs` 增删改、拖拽重排、关闭页签都不会让选中跑到别的页签上。
 - 代码里用 `Selected[I]`（读写；没开多选时，写 `True` 等于把它设成当前页签）、`SelCount`、`ClearSelection`、`SelectAll`。
@@ -498,6 +500,7 @@ end;
 页签条放在 `TTyTitleBar` 里（浏览器那种标签行）时，`BackgroundHitTestTransparent`（默认 `True`）让页签条的空白处——不在页签、溢出箭头和末端按钮上的地方——按下就等于按在标题栏上：能拖动窗口，双击最大化（或者执行窗体的 `CaptionAction`），标题栏的 `OnMouseDown`、`OnDblClick` 照常收到。页签条自己收不到这一下：不触发它的 `OnMouseDown`、`OnClick`、`OnDblClick`，也不抢焦点。按在页签、关闭按钮、「+」上的一切照旧。
 
 - 不在标题栏里时这个属性没有作用，所以默认开着对别处的窗体没有影响。中间隔着面板之类的容器也算在标题栏里。
+- Windows 上，空白处落在可缩放窗口的顶边时，会显示上下调整光标并调整窗口高度，和直接操作标题栏顶边相同。
 - 设成 `False` 就回到以前：空白处是页签条自己的。
 - 设计期不起作用。
 - Delphi 13.2 `TTabView` 的同名属性。VCL 靠 Windows 的 `HTTRANSPARENT` 实现，这里在代码里把鼠标交给标题栏，所以各个平台都一样。

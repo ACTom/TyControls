@@ -293,12 +293,16 @@ type
     FTrailReservePx: Integer;
     FHoverButton, FPressedButton: TTyTabButtonKind;
     FTabsMenu: TPopupMenu;
+    FTabsMenuClosedAt: QWord;
     FOnInitTab: TTyTabInitEvent;
     { #433. Whether a press on the strip's empty part goes to the title bar the strip sits in,
       and whether the left button is down in such a press (its moves, release and double click
       go there too). }
     FBackgroundHitTestTransparent: Boolean;
     FBarGesture: Boolean;
+    {$IFDEF LCLWin32}
+    FBarResizeCursor: TTyCursorLoan;
+    {$ENDIF}
     { The title bar this strip sits in (any depth), when a press on its empty part is handed
       there: BackgroundHitTestTransparent on, not at design time. nil otherwise. }
     function TitleBarHost: TControl;
@@ -394,6 +398,8 @@ type
     function  CutTrail(const ABand: TRect; AReserve: Integer): TRect;
     procedure PaintTabButtons(P: TTyPainter);
     procedure TabsMenuItemClick(Sender: TObject);
+    procedure TabsMenuClosed(Sender: TObject);
+    function TabsMenuJustShown: Boolean;
     { Does the band's thickness depend on the tabs -- the shapes whose thickness only a layout
       pass can answer: a side band, folded rows, and captions that may wrap. }
     function  BandNeedsLayout: Boolean;
@@ -1102,6 +1108,9 @@ uses
   LCLIntf, // IntersectClipRect -- the owner-draw clip (#429)
   tyControls.Menu,  // TTyImagesMenu -- the themed tabs menu (#431)
   tyControls.StrConsts   // the strip-end buttons' tooltips (#431)
+  {$IFDEF LCLWin32}
+  , tyControls.Form
+  {$ENDIF}
   {$IF LCL_FULLVERSION < 4000000}
   , Forms   // Application.ActivateHint -- see MouseMove
   {$ENDIF};
@@ -1110,6 +1119,9 @@ type
   TTyDialogCharAccess = class(TControl);   // DialogChar is protected
   { #433: a title bar's mouse methods are protected; the strip hands a press to them. }
   TTyHandOffAccess = class(TControl);
+  {$IFDEF LCLWin32}
+  TTyTitleBarAccess = class(TTyCustomTitleBar);
+  {$ENDIF}
 
 { #223. The word of --tab-close-show. Anything else, and nothing, is 'always'. }
 function TyTabCloseShowOf(const AText: string): TTyTabCloseShow;
@@ -1925,7 +1937,10 @@ end;
 function TTyCustomTabStrip.TabsMenu: TPopupMenu;
 begin
   if FTabsMenu = nil then
-    FTabsMenu := TTyImagesMenu.Create(nil);   // nobody's: it must not stream with the form
+  begin
+    FTabsMenu := TTyImagesMenu.Create(nil);
+    FTabsMenu.OnClose := @TabsMenuClosed;
+  end;
   { Themed like the strip it drops from, with the strip's icons. }
   TTyImagesMenu(FTabsMenu).Controller := ActiveController;
   TTyImagesMenu(FTabsMenu).Images := FImages;
@@ -1941,6 +1956,20 @@ begin
   AMenu.PopUp(AScreenPt.X, AScreenPt.Y);
 end;
 
+procedure TTyCustomTabStrip.TabsMenuClosed(Sender: TObject);
+begin
+  FTabsMenuClosedAt := GetTickCount64;
+end;
+
+function TTyCustomTabStrip.TabsMenuJustShown: Boolean;
+const
+  ReopenGuardMs = 200;  // same guard as the title bar's window menu
+begin
+  Result := (FTabsMenu <> nil) and ((ActivePopupMenu = FTabsMenu)
+    or ((FTabsMenuClosedAt <> 0) and
+        (GetTickCount64 - FTabsMenuClosedAt < ReopenGuardMs)));
+end;
+
 function TTyCustomTabStrip.ShowTabsMenu: Boolean;
 var
   m: TPopupMenu;
@@ -1948,7 +1977,8 @@ var
   pt: TPoint;
 begin
   Result := False;
-  if csDesigning in ComponentState then Exit;
+  if (csDesigning in ComponentState) or
+    ((FTabsMenu <> nil) and (ActivePopupMenu = FTabsMenu)) then Exit;
   m := TabsMenu;
   if m.Items.Count = 0 then Exit;
   RebuildLayout(Font.PixelsPerInch);
@@ -4422,7 +4452,7 @@ begin
           end;
         tbkMenu:
           begin
-            if not (csDesigning in ComponentState) then ShowTabsMenu;
+            if not TabsMenuJustShown then ShowTabsMenu;
             Exit;
           end;
       end;
@@ -4489,6 +4519,9 @@ var
   OverArrow: Boolean;
   bar: TControl;
   bp: TPoint;
+  {$IFDEF LCLWin32}
+  topEdge: Boolean;
+  {$ENDIF}
 begin
   { #433: the moves of a press handed to the title bar are the bar's -- they drag the window.
     A move with the button up ends it: the release went to a system move loop (Win32, macOS)
@@ -4505,6 +4538,16 @@ begin
     Exit;
   end;
   inherited MouseMove(Shift, X, Y);
+  {$IFDEF LCLWin32}
+  bar := TitleBarHost;
+  topEdge := False;
+  if (bar is TTyCustomTitleBar) and IsEnabled then
+  begin
+    bp := PointIn(bar, X, Y);
+    topEdge := TTyTitleBarAccess(bar).OnTopEdge(bp.Y) and IsBackgroundAt(X, Y);
+  end;
+  TyLendCursor(Self, FBarResizeCursor, topEdge, crSizeNS);
+  {$ENDIF}
   PPI  := Font.PixelsPerInch;
 
   { Drag-reorder gesture. While a candidate is armed and the left button is held,
@@ -4685,6 +4728,9 @@ end;
 procedure TTyCustomTabStrip.MouseLeave;
 begin
   inherited MouseLeave;
+  {$IFDEF LCLWin32}
+  TyLendCursor(Self, FBarResizeCursor, False, crDefault);
+  {$ENDIF}
   { Disarm any in-flight drag so a re-entry move without a fresh press is inert.
     No OnReorder here: a reorder is only committed/announced on a clean MouseUp. }
   FDragTab    := -1;

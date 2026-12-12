@@ -105,6 +105,7 @@ type
     constructor Create(AOwner: TTyCustomTabSet);
     function Add: TTyTabItem;
     function Insert(AIndex: Integer): TTyTabItem;
+    procedure Exchange(const Index1, Index2: Integer); reintroduce;
     property Items[AIndex: Integer]: TTyTabItem read GetItem write SetItem; default;
   end;
 
@@ -117,10 +118,9 @@ type
     { The TStrings view of FItems -- see TTyTabSetStrings in the implementation. Typed
       TStrings so the published Tabs field-read property matches its declared type. }
     FTabs: TStrings;
-    { The items as the last sync saw them, by ID (never reused, unlike a pointer): what lets
-      the selection stay on its tab across an edit, a move or a delete. }
-    FSnapIDs: array of Integer;
+    FSelectedID: Integer;
     FSyncMuted: Integer;
+    FUpdatingStrings, FPendingLayout, FPendingChange: Boolean;
     { #432. The multi-selection lives on the items (TTyTabItem.FSelected), so it follows its
       tab through an insert, a delete, a move and a drag, as the current tab does. }
     FMultiSelect: Boolean;
@@ -128,7 +128,9 @@ type
     procedure SetTabs(AValue: TStrings);
     procedure SetTabItems(AValue: TTyTabItems);
     function  TabItemsStored: Boolean;
-    procedure SnapTabs;
+    function  TabsStored: Boolean;
+    procedure RememberSelection;
+    procedure FinishStringsUpdate;
     procedure SetMultiSelect(AValue: Boolean);
     function  GetSelected(AIndex: Integer): Boolean;
     procedure SetSelected(AIndex: Integer; AValue: Boolean);
@@ -183,14 +185,13 @@ type
   protected
     { The captions, as a TStrings: LCL's TTabControl.Tabs and VCL's TTabSet.Tabs. A VIEW of
       TabItems -- adding, inserting, deleting or moving a string adds, inserts, deletes or
-      moves an item, and Objects[I] is TabItems[I].Data. An edit in a BeginUpdate/EndUpdate
-      bracket (Assign, Text, the Object Inspector's string editor) keeps the items whose
-      captions are still there, with everything set on them, and the selection on its tab.
+      moves an item, and Objects[I] is TabItems[I].Data. BeginUpdate delays layout and
+      change notifications from list edits while the two views remain in sync. Assign
+      and Text retain matching items and their per-tab settings.
 
-      STREAMING. `stored False`: a form stores TabItems, not both. A form written before
-      TabItems existed carries `Tabs.Strings`, which still reads -- into items. }
-    property Tabs: TStrings read FTabs write SetTabs stored False;
-    { The tabs, as a design-time collection -- see TTyTabItem. Stored when there are any. }
+      Caption-only tabs stream as Tabs.Strings. Per-tab settings require TabItems. }
+    property Tabs: TStrings read FTabs write SetTabs stored TabsStored;
+    { The tabs, as a design-time collection -- see TTyTabItem. }
     property TabItems: TTyTabItems read FItems write SetTabItems stored TabItemsStored;
   public
     { Public, although LCL's TCustomTabControl keeps TabIndex protected (comctrls.pp:471):
@@ -222,9 +223,9 @@ type
         Selected[I]       in the selection. Writing True adds the tab (without MultiSelect:
                           makes it the current tab); False takes it out -- except the
                           current tab, which stays selected. TTyTabItem.Selected is the same.
-        SelCount          how many tabs are selected, the current one included.
+        SelCount          how many visible tabs are selected, the current one included.
         ClearSelection    the selection back to the current tab alone.
-        SelectAll         every tab (MultiSelect only).
+        SelectAll         every visible tab (MultiSelect only).
         OnSelectionChange the tabs selected besides the current one changed: AUser True for a
                           click, False for code. A change of the current tab alone is OnChange.
                           LCL's TCustomListBox event, which a ported handler already fits.
@@ -309,8 +310,7 @@ type
     property OnReorder;
     property Align;
     property Anchors;
-    { The tabs: the collection, and the TStrings view of their captions (not streamed). The
-      collection comes first, so the Object Inspector lists what is stored first. }
+    { The tabs: the collection and the TStrings view of their captions. }
     property TabItems;
     property Tabs;
     property TabIndex;
@@ -346,31 +346,22 @@ type
 implementation
 
 uses
-  tyControls.ImageDraw;   // TyImageIndexOfName / TyImageNameOfIndex -- the items' icons
+  Math, RTLConsts, tyControls.ImageDraw;   // TyImageIndexOfName / TyImageNameOfIndex -- the items' icons
 
 type
-  { The Tabs view: a TStrings over the items' captions. Outside a BeginUpdate/EndUpdate
-    bracket each call acts on the items at once. Inside one it works on a staged copy of the
-    captions (and Objects), and EndUpdate reconciles the items with it: an item whose caption
-    the edit kept -- found as TyCarryItems finds it, by caption, a renamed one by its place --
-    stays, with everything set on it; the rest are added or freed. That is what keeps a tab's
-    width, icon or hint through an Assign or the Object Inspector's string editor, which
-    clear the list and add it again.
-
-    A TStringList, though it keeps no strings of its own: code written for the old Tabs casts
-    it to one -- `TStringList(Bar.Tabs).OwnsObjects := True` is the documented way to have a
-    tab set own the objects it carries -- and that cast has to stay sound. OwnsObjects is
-    honoured: an item frees its Data when it goes (TTyTabItem.Destroy). Sort and CustomSort
-    reorder the items. Sorted is not supported: TStringList keeps a sorted list in a field of
-    its own that this view does not use. }
+  { A TStringList-compatible view of the items, including OwnsObjects. Assign and Text
+    collect their replacement strings before applying them so matching items keep their
+    settings. Ordinary edits always act on the collection immediately. }
   TTyTabSetStrings = class(TStringList)
   private
     FSet: TTyCustomTabSet;
     FStage: TStringList;
-    procedure Reconcile;
+    procedure Reconcile(AReplacement: TStrings);
+    procedure EndReplacement;
     { Puts the items in the order of AIdx -- the indexes a sort produced, read off the list
       before anything moved. }
     procedure ApplyOrder(const AIdx: array of Integer);
+    procedure InsertTab(Index: Integer; const S: string; AObject: TObject);
   protected
     function Get(Index: Integer): string; override;
     function GetCount: Integer; override;
@@ -378,10 +369,14 @@ type
     procedure Put(Index: Integer; const S: string); override;
     procedure PutObject(Index: Integer; AObject: TObject); override;
     procedure SetUpdateState(Updating: Boolean); override;
+    procedure SetTextStr(const Value: string); override;
+    procedure DefineProperties(Filer: TFiler); override;
   public
     constructor Create(ASet: TTyCustomTabSet);
-    destructor Destroy; override;
+    procedure Assign(Source: TPersistent); override;
     function Add(const S: string): Integer; override;
+    function AddObject(const S: string; AObject: TObject): Integer; override;
+    function Find(const S: string; out Index: Integer): Boolean; override;
     procedure Clear; override;
     procedure Delete(Index: Integer); override;
     procedure Insert(Index: Integer; const S: string); override;
@@ -401,15 +396,8 @@ begin
   FSet := ASet;
 end;
 
-destructor TTyTabSetStrings.Destroy;
-begin
-  FreeAndNil(FStage);
-  inherited Destroy;
-end;
-
 function TTyTabSetStrings.Get(Index: Integer): string;
 begin
-  if FStage <> nil then Exit(FStage[Index]);
   Result := FSet.FItems[Index].Caption;
 end;
 
@@ -421,30 +409,57 @@ end;
 
 function TTyTabSetStrings.GetObject(Index: Integer): TObject;
 begin
-  if FStage <> nil then Exit(FStage.Objects[Index]);
   Result := TObject(FSet.FItems[Index].Data);
 end;
 
 procedure TTyTabSetStrings.Put(Index: Integer; const S: string);
 begin
-  if FStage <> nil then
-    FStage[Index] := S
-  else
-    FSet.FItems[Index].Caption := S;
+  if Sorted then
+    Error(SSortedListError, 0);
+  FSet.FItems[Index].Caption := S;
 end;
 
 procedure TTyTabSetStrings.PutObject(Index: Integer; AObject: TObject);
 begin
-  if FStage <> nil then
-    FStage.Objects[Index] := AObject
-  else
-    FSet.FItems[Index].Data := Pointer(AObject);
+  FSet.FItems[Index].Data := Pointer(AObject);
 end;
 
 function TTyTabSetStrings.Add(const S: string): Integer;
 begin
-  Result := GetCount;
-  Insert(Result, S);
+  Result := AddObject(S, nil);
+end;
+
+function TTyTabSetStrings.AddObject(const S: string; AObject: TObject): Integer;
+begin
+  if FStage <> nil then Exit(FStage.AddObject(S, AObject));
+  Result := Count;
+  if Sorted and Find(S, Result) then
+    case Duplicates of
+      dupIgnore: Exit;
+      dupError: Error(SDuplicateString, 0);
+    end;
+  InsertTab(Result, S, AObject);
+end;
+
+function TTyTabSetStrings.Find(const S: string; out Index: Integer): Boolean;
+var
+  i, comparison: Integer;
+begin
+  if not Sorted then
+    raise EListError.Create(SErrFindNeedsSortedList);
+  { TabItems can be edited directly, so the view must search the entire live collection. }
+  Index := Count;
+  for i := 0 to Count - 1 do
+  begin
+    comparison := DoCompareText(S, Get(i));
+    if comparison = 0 then
+    begin
+      Index := i;
+      Exit(True);
+    end;
+    if (comparison < 0) and (Index = Count) then Index := i;
+  end;
+  Result := False;
 end;
 
 procedure TTyTabSetStrings.ApplyOrder(const AIdx: array of Integer);
@@ -467,11 +482,6 @@ var
   idx: array of Integer;
   i, j, k, n: Integer;
 begin
-  if FStage <> nil then
-  begin
-    FStage.CustomSort(CompareFn);
-    Exit;
-  end;
   n := FSet.FItems.Count;
   if n < 2 then Exit;
   { order the indexes first -- the comparison reads the list, which must not move under it --
@@ -492,32 +502,14 @@ begin
   ApplyOrder(idx);
 end;
 
-procedure TTyTabSetStrings.Sort;
-var
-  idx: array of Integer;
-  i, j, k, n: Integer;
+function CompareTabCaptions(AList: TStringList; Index1, Index2: Integer): Integer;
 begin
-  if FStage <> nil then
-  begin
-    FStage.Sort;
-    Exit;
-  end;
-  n := FSet.FItems.Count;
-  if n < 2 then Exit;
-  SetLength(idx, n);
-  for i := 0 to n - 1 do idx[i] := i;
-  for i := 1 to n - 1 do
-  begin
-    k := idx[i];
-    j := i - 1;
-    while (j >= 0) and (DoCompareText(Get(idx[j]), Get(k)) > 0) do
-    begin
-      idx[j + 1] := idx[j];
-      Dec(j);
-    end;
-    idx[j + 1] := k;
-  end;
-  ApplyOrder(idx);
+  Result := TTyTabSetStrings(AList).DoCompareText(AList[Index1], AList[Index2]);
+end;
+
+procedure TTyTabSetStrings.Sort;
+begin
+  CustomSort(@CompareTabCaptions);
 end;
 
 procedure TTyTabSetStrings.Clear;
@@ -530,21 +522,20 @@ end;
 
 procedure TTyTabSetStrings.Delete(Index: Integer);
 begin
-  if FStage <> nil then
-    FStage.Delete(Index)
-  else
-    FSet.FItems.Delete(Index);
+  FSet.FItems.Delete(Index);
 end;
 
 procedure TTyTabSetStrings.Insert(Index: Integer; const S: string);
+begin
+  if Sorted then
+    Error(SSortedListError, 0);
+  InsertTab(Index, S, nil);
+end;
+
+procedure TTyTabSetStrings.InsertTab(Index: Integer; const S: string; AObject: TObject);
 var
   it: TTyTabItem;
 begin
-  if FStage <> nil then
-  begin
-    FStage.Insert(Index, S);
-    Exit;
-  end;
   if (Index < 0) or (Index > FSet.FItems.Count) then
     Error('List index (%d) out of bounds', Index);
   { One change for the list: the item arrives with its caption, at its place. }
@@ -552,6 +543,7 @@ begin
   try
     it := FSet.FItems.Insert(Index);
     it.Caption := S;
+    it.Data := Pointer(AObject);
   finally
     FSet.FItems.EndUpdate;
   end;
@@ -559,67 +551,107 @@ end;
 
 procedure TTyTabSetStrings.Move(CurIndex, NewIndex: Integer);
 begin
-  if FStage <> nil then
-  begin
-    FStage.Move(CurIndex, NewIndex);
-    Exit;
-  end;
   { The item moves -- TStrings.Move would delete one and insert another. }
   if CurIndex <> NewIndex then
     FSet.FItems[CurIndex].Index := NewIndex;
 end;
 
 procedure TTyTabSetStrings.Exchange(Index1, Index2: Integer);
-var
-  a, b: TTyTabItem;
 begin
-  if FStage <> nil then
-  begin
-    FStage.Exchange(Index1, Index2);
-    Exit;
-  end;
-  if Index1 = Index2 then Exit;
-  a := FSet.FItems[Index1];
-  b := FSet.FItems[Index2];
-  FSet.FItems.BeginUpdate;
-  try
-    a.Index := Index2;
-    b.Index := Index1;
-  finally
-    FSet.FItems.EndUpdate;
-  end;
+  FSet.FItems.Exchange(Index1, Index2);
 end;
 
 procedure TTyTabSetStrings.SetUpdateState(Updating: Boolean);
-var
-  i: Integer;
 begin
   if Updating then
-  begin
-    FreeAndNil(FStage);
-    FStage := TStringList.Create;
-    for i := 0 to FSet.FItems.Count - 1 do
-      FStage.AddObject(FSet.FItems[i].Caption, TObject(FSet.FItems[i].Data));
-  end
-  else if FStage <> nil then
-  begin
-    try
-      Reconcile;
-    finally
-      FreeAndNil(FStage);
-    end;
+    FSet.FUpdatingStrings := True
+  else
+    FSet.FinishStringsUpdate;
+end;
+
+procedure TTyTabSetStrings.DefineProperties(Filer: TFiler);
+var
+  ancestor: TPersistent;
+begin
+  ancestor := Filer.Ancestor;
+  { A descendant can reset its ancestor's tab metadata with the same captions. }
+  if (Filer is TWriter) and (Count > 0) and (ancestor is TTyTabSetStrings)
+    and TTyTabSetStrings(ancestor).FSet.TabItemsStored then
+    Filer.Ancestor := nil;
+  try
+    inherited DefineProperties(Filer);
+  finally
+    Filer.Ancestor := ancestor;
   end;
 end;
 
-procedure TTyTabSetStrings.Reconcile;
+procedure TTyTabSetStrings.Assign(Source: TPersistent);
+begin
+  if Source = Self then Exit;
+  if not (Source is TStrings) then
+  begin
+    inherited Assign(Source);
+    Exit;
+  end;
+  BeginUpdate;
+  try
+    FStage := TStringList.Create;
+    try
+      inherited Assign(Source);  // also copies the TStrings formatting and encoding options
+      EndReplacement;
+    finally
+      FreeAndNil(FStage);
+    end;
+  finally
+    EndUpdate;
+  end;
+end;
+
+procedure TTyTabSetStrings.SetTextStr(const Value: string);
+begin
+  BeginUpdate;
+  try
+    FStage := TStringList.Create;
+    try
+      inherited SetTextStr(Value);
+      EndReplacement;
+    finally
+      FreeAndNil(FStage);
+    end;
+  finally
+    EndUpdate;
+  end;
+end;
+
+procedure TTyTabSetStrings.EndReplacement;
+var
+  replacement: TStringList;
+begin
+  replacement := FStage;
+  FStage := nil;
+  try
+    if Sorted then
+    begin
+      replacement.CaseSensitive := CaseSensitive;
+      replacement.UseLocale := UseLocale;
+      replacement.Sort;
+    end;
+    Reconcile(replacement);
+  finally
+    replacement.Free;
+  end;
+end;
+
+procedure TTyTabSetStrings.Reconcile(AReplacement: TStrings);
 var
   old: array of string;
   olds: array of TTyTabItem;
   carry: TTyItemCarry;
   used: array of Boolean;
   order: array of TTyTabItem;
-  i, k: Integer;
+  i, objectIndex: Integer;
   it: TTyTabItem;
+  displaced: TFPList;
 begin
   SetLength(old, FSet.FItems.Count);
   SetLength(olds, FSet.FItems.Count);
@@ -630,11 +662,17 @@ begin
     old[i] := olds[i].Caption;
     used[i] := False;
   end;
-  carry := TyCarryItems(old, FStage);
-  SetLength(order, FStage.Count);
+  carry := TyCarryItems(old, AReplacement);
+  SetLength(order, AReplacement.Count);
+  displaced := nil;
+  if OwnsObjects then displaced := TFPList.Create;
   FSet.FItems.BeginUpdate;
   try
-    for i := 0 to FStage.Count - 1 do
+    if displaced <> nil then
+      for i := 0 to High(olds) do
+        if (olds[i].Data <> nil) and (displaced.IndexOf(olds[i].Data) < 0) then
+          displaced.Add(olds[i].Data);
+    for i := 0 to AReplacement.Count - 1 do
     begin
       if (i <= High(carry)) and (carry[i] >= 0) and (carry[i] <= High(olds))
          and not used[carry[i]] then
@@ -644,22 +682,29 @@ begin
       end
       else
         it := FSet.FItems.Add;
-      it.Caption := FStage[i];
-      it.Data := Pointer(FStage.Objects[i]);
+      it.Caption := AReplacement[i];
+      it.Data := Pointer(AReplacement.Objects[i]);
       order[i] := it;
+      if displaced <> nil then
+      begin
+        objectIndex := displaced.IndexOf(it.Data);
+        if objectIndex >= 0 then displaced.Delete(objectIndex);
+      end;
     end;
     for i := 0 to High(olds) do
       if not used[i] then
       begin
-        { an object the edit handed to another tab is that tab's now, not this one's to free }
-        for k := 0 to High(order) do
-          if order[k].Data = olds[i].Data then olds[i].Data := nil;
+        { Reconciliation handles ownership after all data has reached its new tab. }
+        olds[i].Data := nil;
         olds[i].Free;
       end;
     for i := 0 to High(order) do
       order[i].Index := i;
+    if displaced <> nil then
+      for i := 0 to displaced.Count - 1 do TObject(displaced[i]).Free;
   finally
-    FSet.FItems.EndUpdate;   // the one change the whole edit is
+    displaced.Free;
+    FSet.FItems.EndUpdate;
   end;
 end;
 
@@ -890,6 +935,17 @@ begin
   Result := TTyTabItem(inherited Insert(AIndex));
 end;
 
+procedure TTyTabItems.Exchange(const Index1, Index2: Integer);
+begin
+  if Index1 = Index2 then Exit;
+  BeginUpdate;
+  try
+    inherited Exchange(Index1, Index2);
+  finally
+    EndUpdate;
+  end;
+end;
+
 procedure TTyTabItems.Update(Item: TCollectionItem);
 begin
   inherited Update(Item);
@@ -904,6 +960,7 @@ begin
   inherited Create(AOwner);
   FFitsToStyle := True;   // AutoSize follows the theme (#114)
   BackgroundHitTestTransparent := True;   // #433: see the declaration
+  FSelectedID := -1;
   FItems := TTyTabItems.Create(Self);
   FTabs := TTyTabSetStrings.Create(Self);
   Width := 240; Height := 32;
@@ -1047,9 +1104,19 @@ begin
 end;
 
 procedure TTyCustomTabSet.ItemVisibilityChanged(AItem: TTyTabItem);
+var
+  selectionRemoved: Boolean;
 begin
   if [csLoading, csDestroying] * ComponentState <> [] then Exit;
+  selectionRemoved := False;
+  if AItem.FSelected and not GetTabVisibleAt(AItem.Index) then
+  begin
+    AItem.FSelected := False;
+    selectionRemoved := FMultiSelect and (AItem.Index <> FTabIndex);
+  end;
   TabVisibilityChanged(AItem.Index);
+  if selectionRemoved and Assigned(FOnSelectionChange) then
+    FOnSelectionChange(Self, False);
 end;
 
 procedure TTyCustomTabSet.TabVisibilityChanged(AIndex: Integer);
@@ -1070,7 +1137,8 @@ end;
 
 procedure TTyCustomTabSet.DoSelectTab(AIndex: Integer);
 begin
-  Invalidate;
+  RememberSelection;
+  if not FUpdatingStrings then Invalidate;
 end;
 
 procedure TTyCustomTabSet.DoReorderTabs(AFrom, ATo: Integer);
@@ -1086,7 +1154,6 @@ begin
     finally
       Dec(FSyncMuted);
     end;
-    SnapTabs;
     if FTabIndex = AFrom then
       FTabIndex := ATo
     else if (AFrom < FTabIndex) and (FTabIndex <= ATo) then
@@ -1111,7 +1178,6 @@ begin
   finally
     Dec(FSyncMuted);
   end;
-  SnapTabs;
   if FItems.Count = 0 then want := -1
   else if want > FItems.Count - 1 then want := FItems.Count - 1;
   if want <> FTabIndex then
@@ -1132,6 +1198,7 @@ begin
     (When FItems.Count = 0 this yields -1, which is correct.) }
   if FTabIndex > FItems.Count - 1 then
     FTabIndex := FItems.Count - 1;
+  RememberSelection;
 end;
 
 function TTyCustomTabSet.AddTabData: Integer;
@@ -1150,76 +1217,81 @@ begin
 end;
 
 function TTyCustomTabSet.TabItemsStored: Boolean;
-begin
-  Result := FItems.Count > 0;
-end;
-
-procedure TTyCustomTabSet.SnapTabs;
 var
   i: Integer;
+  tab: TTyTabItem;
 begin
-  SetLength(FSnapIDs, FItems.Count);
-  for i := 0 to FItems.Count - 1 do FSnapIDs[i] := FItems[i].ID;
+  for i := 0 to FItems.Count - 1 do
+  begin
+    tab := FItems[i];
+    if (tab.ImageName <> '') or (tab.ImageIndex <> -1) or (tab.Hint <> '')
+      or (tab.Width <> 0) or not tab.Visible or not tab.Closable
+      or tab.Modified or tab.Preview or tab.Pinned or (tab.Tag <> 0)
+      or (tab.Control <> nil) then Exit(True);
+  end;
+  Result := False;
+end;
+
+function TTyCustomTabSet.TabsStored: Boolean;
+begin
+  Result := not TabItemsStored;
+end;
+
+procedure TTyCustomTabSet.RememberSelection;
+var
+  tab: TTyTabItem;
+begin
+  tab := ItemAt(FTabIndex);
+  if tab <> nil then FSelectedID := tab.ID else FSelectedID := -1;
+end;
+
+procedure TTyCustomTabSet.FinishStringsUpdate;
+var
+  layoutPending, changePending: Boolean;
+begin
+  FUpdatingStrings := False;
+  layoutPending := FPendingLayout;
+  changePending := FPendingChange;
+  FPendingLayout := False;
+  FPendingChange := False;
+  if layoutPending then TabsChanged;
+  if changePending then NotifyTabChange;
 end;
 
 procedure TTyCustomTabSet.ItemsChanged(AItem: TTyTabItem);
 var
-  carry: array of Integer;
-  i, j, want: Integer;
-  gone: Boolean;
+  selectedTab: TCollectionItem;
+  want: Integer;
+  selectionMoved: Boolean;
 begin
-  if (FItems = nil) or (FSyncMuted > 0) or (csDestroying in ComponentState) then Exit;
-  if AItem <> nil then
+  if (FItems = nil) or (FSyncMuted > 0) or
+    ([csLoading, csDestroying] * ComponentState <> []) then Exit;
+  selectionMoved := False;
+  if (AItem = nil) and (FTabIndex >= 0) then
   begin
-    { one tab's caption, icon, hint, width... -- measured and painted again }
-    TabsChanged;
-    Exit;
-  end;
-  { #173: the selection stays on its tab across an edit of the list -- found by the item, which
-    a delete, an insert or a move before it does not change (an edit through Tabs in a
-    BeginUpdate bracket keeps the items it can; see TTyTabSetStrings). The selected tab gone,
-    the one now at its place (or the last) is selected. Either way the selection changed, and
-    OnChange says so. }
-  SetLength(carry, FItems.Count);
-  for i := 0 to FItems.Count - 1 do
-  begin
-    carry[i] := -1;
-    for j := 0 to High(FSnapIDs) do
-      if FSnapIDs[j] = FItems[i].ID then
-      begin
-        carry[i] := j;
-        Break;
-      end;
-  end;
-  SnapTabs;
-  if csLoading in ComponentState then
-  begin
-    TabsChanged;
-    Exit;
-  end;
-  want := FTabIndex;
-  gone := False;
-  if FTabIndex >= 0 then
-  begin
-    want := -1;
-    for i := 0 to High(carry) do
-      if carry[i] = FTabIndex then want := i;
-    if want < 0 then
+    selectedTab := FItems.FindItemID(FSelectedID);
+    if selectedTab <> nil then
+      want := selectedTab.Index
+    else
+      want := Min(FTabIndex, FItems.Count - 1);
+    selectionMoved := (selectedTab = nil) or (want <> FTabIndex);
+    if selectionMoved then
     begin
-      gone := True;
-      want := FTabIndex;
-      if want > FItems.Count - 1 then want := FItems.Count - 1;
+      FTabIndex := want;
+      RememberSelection;  // subclasses may supply their own DoSelectTab
+      DoSelectTab(FTabIndex);
     end;
   end;
-  if (want = FTabIndex) and not gone then
+  if FUpdatingStrings then
+  begin
+    FPendingLayout := True;
+    FPendingChange := FPendingChange or selectionMoved;
+  end
+  else
   begin
     TabsChanged;
-    Exit;
+    if selectionMoved then NotifyTabChange;
   end;
-  FTabIndex := want;   { no OnChanging: a tab that is gone cannot be kept }
-  DoSelectTab(FTabIndex);
-  TabsChanged;
-  NotifyTabChange;
 end;
 
 { --- Multi-selection (#432) ----------------------------------------------------------- }
@@ -1230,7 +1302,7 @@ var
 begin
   SetLength(Result, FItems.Count);
   for i := 0 to FItems.Count - 1 do
-    if FMultiSelect and FItems[i].FSelected and (i <> FTabIndex) then
+    if FMultiSelect and FItems[i].FSelected and (i <> FTabIndex) and GetTabVisibleAt(i) then
       Result[i + 1] := '1'
     else
       Result[i + 1] := '0';
@@ -1248,12 +1320,12 @@ var
   it: TTyTabItem;
 begin
   it := ItemAt(AIndex);
-  Result := FMultiSelect and (it <> nil) and it.FSelected;
+  Result := FMultiSelect and (it <> nil) and it.FSelected and GetTabVisibleAt(AIndex);
 end;
 
 function TTyCustomTabSet.GetSelected(AIndex: Integer): Boolean;
 begin
-  if ItemAt(AIndex) = nil then Exit(False);
+  if (ItemAt(AIndex) = nil) or not GetTabVisibleAt(AIndex) then Exit(False);
   Result := (AIndex = FTabIndex) or GetTabSelectedAt(AIndex);
 end;
 
@@ -1261,7 +1333,7 @@ procedure TTyCustomTabSet.SetSelected(AIndex: Integer; AValue: Boolean);
 var
   before: string;
 begin
-  if ItemAt(AIndex) = nil then Exit;
+  if (ItemAt(AIndex) = nil) or not GetTabVisibleAt(AIndex) then Exit;
   if not FMultiSelect then
   begin
     { one tab selected at a time: selecting one is making it current }
@@ -1291,7 +1363,7 @@ var
 begin
   if not FMultiSelect then Exit;
   before := SelectionKey;
-  for i := 0 to FItems.Count - 1 do FItems[i].FSelected := True;
+  for i := 0 to FItems.Count - 1 do FItems[i].FSelected := GetTabVisibleAt(i);
   SelectionChanged(before, False);
 end;
 

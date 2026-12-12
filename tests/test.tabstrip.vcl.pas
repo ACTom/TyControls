@@ -9,7 +9,7 @@ unit test.tabstrip.vcl;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Math, TypInfo, Controls, Forms, Graphics, LCLType, Menus, StdCtrls,
+  Classes, SysUtils, Types, Math, TypInfo, Controls, Forms, Graphics, LCLType, LMessages, Menus, StdCtrls,
   BGRABitmap, BGRABitmapTypes, ComCtrls,
   fpcunit, testregistry,
   ExtCtrls,
@@ -65,6 +65,7 @@ type
   public
     Downs, Moves, Ups, Clicks, DblClicks: Integer;
     LastX, LastY: Integer;
+    CaptureOnDoubleClick: TControl;
     procedure Down(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure Move(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure Up(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -192,6 +193,7 @@ type
     procedure AReleaseOffTheAddButtonAddsNothing;
     procedure NewTabOnAPageControlAddsAPage;
     procedure TheMenuButtonListsTheVisibleTabsAndPicksOne;
+    procedure AClickThatClosesTheMenuDoesNotReopenIt;
     procedure TheKeysReachTheButtons;
     procedure TheButtonsAreDrawnAndLightUnderThePointer;
     procedure NoBandNoButtons;
@@ -255,8 +257,16 @@ type
     procedure OnGetTabStateStillHasTheLastWord;
     procedure OwnsObjectsFreesATabsObjectWhenItGoes;
     procedure SortReordersTheItems;
+    procedure ReplacingTabsFreesOwnedObjectsThatLeave;
+    procedure AStreamAndCommaTextReleaseOwnedObjects;
+    procedure AStringsUpdateExposesLiveItems;
+    procedure BatchedEditsCoalesceSelectionChanges;
+    procedure SortedFindUsesTheLiveItems;
+    procedure CollectionExchangeCarriesTheSelection;
+    procedure SelectAllAndSelCountSkipHiddenTabs;
     procedure AFormStoresTheItemsAndNotTheStrings;
     procedure AFormWrittenWithTabsStringsStillLoads;
+    procedure InheritedCaptionTabsCanResetPerTabSettings;
     procedure ALinkedControlIsForgottenWhenItGoes;
     procedure TheStripEndButtonsHaveTooltips;
   end;
@@ -278,6 +288,10 @@ type
     procedure AnEmptyPressIsTheTitleBarsAndDragsTheWindow;
     procedure TheMovesAndTheReleaseFollowThePress;
     procedure ADoubleClickOnTheEmptyPartMaximizes;
+    {$IFDEF LCLWin32}
+    procedure TheResizeCursorFollowsTheEmptyTopEdge;
+    procedure HandOffThroughLCLMouseMessages;
+    {$ENDIF}
     procedure APressOnATabStaysWithTheStrip;
     procedure TheButtonsAndTheBandBelowTheTabs;
     procedure ThroughAPanelToo;
@@ -450,6 +464,7 @@ end;
 procedure TMouseLog.DblClicked(Sender: TObject);
 begin
   Inc(DblClicks);
+  CaptureOnDoubleClick := GetCaptureControl;
 end;
 
 procedure TTabEventLog.InitTab(Sender: TObject; AIndex: Integer);
@@ -1470,6 +1485,30 @@ begin
   CheckTrue(pager.TabsMenu is TTyPopupMenu, 'the library''s themed popup menu');
 end;
 
+procedure TTabButtonsTest.AClickThatClosesTheMenuDoesNotReopenIt;
+var
+  p: TPoint;
+begin
+  Build;
+  FSet.ShowTabsMenuButton := True;
+  p := Point(FSet.Width - 10, 14);
+  FSet.Press(p);
+  CheckEquals(1, FSet.MenuShown, 'the button opens the menu');
+  FSet.Release(p);
+  ActivePopupMenu := FSet.LastMenu;
+  try
+    FSet.Press(p);
+    CheckEquals(1, FSet.MenuShown, 'an open menu is not shown twice');
+    FSet.Release(p);
+    FSet.LastMenu.Close;
+    FSet.Press(p);
+    CheckEquals(1, FSet.MenuShown, 'the dismissing press does not reopen the menu');
+    FSet.Release(p);
+  finally
+    ActivePopupMenu := nil;
+  end;
+end;
+
 procedure TTabButtonsTest.TheKeysReachTheButtons;
 begin
   Build(0);
@@ -2047,9 +2086,9 @@ begin
     sl.Free;
   end;
   CheckEquals('B,', Caps, 'one tab left');
-  CheckEquals(0, FFreed, 'A went, and its object -- now B''s -- with nothing');
+  Check(FSet.Tabs.Objects[0] <> other, 'the displaced data is no longer attached');
   Check(FSet.Tabs.Objects[0] = keep, 'B has it');
-  other.Free;                        // replaced, as TStringList.Objects[] leaves it: the caller's
+  CheckEquals(1, FFreed, 'the displaced object was freed by Assign');
 end;
 
 procedure TTabItemsTest.SortReordersTheItems;
@@ -2064,6 +2103,148 @@ begin
   CheckEquals('Apple,Fig,Pear,', Caps, 'sorted');
   CheckEquals(2, FSet.TabIndex, 'the selection stays on its tab');
   CheckTrue(FSet.TabItems[2] = b, 'the items moved, they were not made again');
+end;
+
+procedure TTabItemsTest.ReplacingTabsFreesOwnedObjectsThatLeave;
+var
+  previous: TTyTabItem;
+  sl: TStringList;
+begin
+  Build;
+  previous := FSet.TabItems[1];
+  previous.Width := 123;
+  TStringList(FSet.Tabs).OwnsObjects := True;
+  FSet.Tabs.Objects[0] := Counted;
+  FSet.Tabs.Objects[1] := Counted;
+  FSet.Tabs.Objects[2] := Counted;
+  FSet.Tabs.Text := FSet.Tabs.Text;
+  CheckEquals(3, FFreed, 'Text frees the old owned objects, even on matching captions');
+  CheckTrue(FSet.TabItems[1] = previous, 'Text keeps the matching item');
+  CheckEquals(123, FSet.TabItems[1].Width, 'Text keeps per-tab settings');
+  FSet.Tabs.Objects[0] := Counted;
+  sl := TStringList.Create;
+  try
+    sl.Add('A');
+    sl.Add('B');
+    FSet.Tabs.Assign(sl);
+    CheckEquals(4, FFreed, 'Assign frees the remaining displaced object');
+  finally
+    sl.Free;
+  end;
+end;
+
+procedure TTabItemsTest.AStreamAndCommaTextReleaseOwnedObjects;
+var
+  data: TStringStream;
+begin
+  Build;
+  TStringList(FSet.Tabs).OwnsObjects := True;
+  FSet.Tabs.Objects[0] := Counted;
+  FSet.Tabs.CommaText := 'A,B,C';
+  CheckEquals(1, FFreed, 'CommaText frees an owned object on a retained caption');
+  FSet.Tabs.Objects[0] := Counted;
+  data := TStringStream.Create('A' + LineEnding + 'B' + LineEnding + 'C');
+  try
+    FSet.Tabs.LoadFromStream(data);
+    CheckEquals(2, FFreed, 'LoadFromStream frees an owned object on a retained caption');
+  finally
+    data.Free;
+  end;
+end;
+
+procedure TTabItemsTest.AStringsUpdateExposesLiveItems;
+begin
+  Build;
+  TStringList(FSet.Tabs).OwnsObjects := True;
+  FSet.Tabs.Objects[0] := Counted;
+  FSet.Tabs.BeginUpdate;
+  try
+    FSet.Tabs.Clear;
+    FSet.Tabs.Add('A');
+    FSet.Tabs.BeginUpdate;
+    try
+      FSet.TabItems.Add.Caption := 'New';
+      FSet.Tabs.Add('X');
+      CheckEquals(3, FSet.TabCountForTest, 'the strip sees every edit immediately');
+      CheckEquals('X', FSet.TabItems[2].Caption, 'the collection sees a string added in the batch');
+      FSet.TabIndex := 2;
+      CheckEquals(2, FSet.TabIndex, 'the new tab can be selected inside the batch');
+    finally
+      FSet.Tabs.EndUpdate;
+    end;
+    CheckEquals(1, FFreed, 'Clear frees its owned object inside the batch');
+  finally
+    FSet.Tabs.EndUpdate;
+  end;
+  CheckEquals('A,New,X,', Caps, 'edits from both APIs stay in order');
+  CheckEquals(2, FSet.TabIndex, 'the explicit selection survives the batch');
+end;
+
+procedure TTabItemsTest.BatchedEditsCoalesceSelectionChanges;
+begin
+  Build;
+  FSet.TabIndex := 1;
+  FChanges := 0;
+  FSet.Tabs.BeginUpdate;
+  try
+    FSet.Tabs.Insert(0, 'X');
+    FSet.Tabs.Insert(0, 'Y');
+    CheckEquals(3, FSet.TabIndex, 'the selection follows its item throughout the batch');
+    CheckEquals(0, FChanges, 'insertion does not emit the selection change yet');
+  finally
+    FSet.Tabs.EndUpdate;
+  end;
+  CheckEquals(1, FChanges, 'one change at the end of the batch');
+  CheckEquals('B', FSet.Tabs[FSet.TabIndex], 'the original tab is still selected');
+end;
+
+procedure TTabItemsTest.SortedFindUsesTheLiveItems;
+var
+  strings: TStringList;
+  idx: Integer;
+begin
+  Build;
+  strings := TStringList(FSet.Tabs);
+  strings.Text := 'Pear' + LineEnding + 'Apple' + LineEnding + 'Fig';
+  strings.Sorted := True;
+  CheckEquals('Apple,Fig,Pear,', Caps, 'Sorted sorts the captions');
+  CheckEquals(1, strings.IndexOf('Fig'), 'IndexOf reads the live collection');
+  CheckTrue(strings.Find('Fig', idx), 'Find reads the same collection');
+  CheckEquals(1, idx, 'Find returns the matching index');
+  strings.Add('Cherry');
+  CheckEquals('Apple,Cherry,Fig,Pear,', Caps, 'adding through a sorted view keeps the order');
+  FSet.TabItems.Add.Caption := 'Berry';
+  CheckEquals(4, strings.IndexOf('Berry'), 'Find still works after direct collection edits');
+end;
+
+procedure TTabItemsTest.CollectionExchangeCarriesTheSelection;
+var
+  item: TTyTabItem;
+begin
+  Build;
+  FSet.TabIndex := 0;
+  item := FSet.TabItems[0];
+  FSet.OnChange := @Changed;
+  FSet.TabItems.Exchange(0, 2);
+  CheckEquals('C,B,A,', Caps, 'the items exchanged');
+  CheckEquals(2, FSet.TabIndex, 'the index follows its item');
+  CheckTrue(FSet.TabItems[FSet.TabIndex] = item, 'the selected item stays selected');
+  CheckEquals(1, FChanges, 'the selection change is reported once');
+end;
+
+procedure TTabItemsTest.SelectAllAndSelCountSkipHiddenTabs;
+begin
+  Build;
+  FSet.MultiSelect := True;
+  FSet.TabIndex := 0;
+  FSet.TabItems[2].Visible := False;
+  FSet.SelectAll;
+  CheckEquals(2, FSet.SelCount, 'SelectAll counts only visible tabs');
+  CheckFalse(FSet.Selected[2], 'the hidden tab was not selected');
+  FSet.TabItems[2].Visible := True;
+  CheckFalse(FSet.Selected[2], 'showing the tab does not extend the old selection');
+  FSet.TabItems[1].Visible := False;
+  CheckEquals(1, FSet.SelCount, 'a subsequently hidden tab does not count');
 end;
 
 procedure TTabItemsTest.AFormStoresTheItemsAndNotTheStrings;
@@ -2135,12 +2316,50 @@ begin
     txt.Clear;
     ObjectBinaryToText(bin, txt);
     SetString(Old2, PChar(txt.Memory), txt.Size);
-    Check(Pos('TabItems = <', Old2) > 0, 'saved again, it stores the collection');
-    CheckEquals(0, Pos('Tabs.Strings', Old2), 'and only the collection');
+    Check(Pos('Tabs.Strings', Old2) > 0, 'caption-only tabs still use the legacy stream');
+    CheckEquals(0, Pos('TabItems', Old2), 'only the legacy stream');
+    Check(Pos('TabIndex = 1', Old2) > 0, 'the selected tab still streams');
   finally
     s.Free;
     bin.Free;
     txt.Free;
+  end;
+end;
+
+procedure TTabItemsTest.InheritedCaptionTabsCanResetPerTabSettings;
+var
+  parentTabs, childTabs, loadedTabs: TTyTabSet;
+  parentStream, childStream: TMemoryStream;
+begin
+  parentTabs := TTyTabSet.Create(nil);
+  childTabs := TTyTabSet.Create(nil);
+  loadedTabs := TTyTabSet.Create(nil);
+  parentStream := TMemoryStream.Create;
+  childStream := TMemoryStream.Create;
+  try
+    parentTabs.Name := 'TabSet1';
+    parentTabs.Tabs.Add('First');
+    parentTabs.TabItems[0].Width := 130;
+    parentTabs.TabIndex := 0;
+    parentStream.WriteComponent(parentTabs);
+    parentStream.Position := 0;
+    parentStream.ReadComponent(childTabs);
+    childTabs.TabItems[0].Width := 0;
+    childStream.WriteDescendent(childTabs, parentTabs);
+
+    parentStream.Position := 0;
+    parentStream.ReadComponent(loadedTabs);
+    childStream.Position := 0;
+    childStream.ReadComponent(loadedTabs);
+    CheckEquals('First', loadedTabs.Tabs[0], 'the inherited caption stays');
+    CheckEquals(0, loadedTabs.TabItems[0].Width, 'the descendant resets the width');
+    CheckEquals(0, loadedTabs.TabIndex, 'the inherited selection stays');
+  finally
+    childStream.Free;
+    parentStream.Free;
+    loadedTabs.Free;
+    childTabs.Free;
+    parentTabs.Free;
   end;
 end;
 
@@ -2312,6 +2531,45 @@ begin
   CheckEquals(1, FBarLog.DblClicks, 'the bar''s OnDblClick');
   CheckEquals(0, FSetLog.DblClicks, 'not the strip''s');
 end;
+
+{$IFDEF LCLWin32}
+procedure TTabTitleBarHandOffTest.TheResizeCursorFollowsTheEmptyTopEdge;
+var
+  p: TPoint;
+begin
+  Build;
+  FForm.BorderStyle := bsSizeable;
+  FSet.Cursor := crCross;
+  p := Empty;
+  FSet.MoveTo(Point(p.X, 0));
+  CheckEquals(Ord(crSizeNS), Ord(FSet.Cursor), 'the top resize zone supplies the cursor');
+  FSet.MoveTo(p);
+  CheckEquals(Ord(crCross), Ord(FSet.Cursor), 'off the resize zone the original cursor returns');
+  FSet.MoveTo(Point(p.X, 0));
+  FSet.Leave;
+  CheckEquals(Ord(crCross), Ord(FSet.Cursor), 'leaving the strip releases the cursor');
+end;
+
+procedure TTabTitleBarHandOffTest.HandOffThroughLCLMouseMessages;
+var
+  p: TPoint;
+  coords: LPARAM;
+begin
+  Build;
+  FSet.HandleNeeded;
+  p := Empty;
+  coords := LPARAM(p.X or (p.Y shl 16));
+  FSet.Perform(LM_LBUTTONDOWN, MK_LBUTTON, coords);
+  CheckEquals(1, FBarLog.Downs, 'LCL delivers the press through to the bar');
+  FSet.Perform(LM_LBUTTONUP, 0, coords);
+  CheckEquals(1, FBarLog.Ups, 'LCL delivers the release through to the bar');
+  CheckEquals(0, FSetLog.Clicks, 'LCL Click before MouseUp is suppressed');
+  FSet.Perform(LM_LBUTTONDBLCLK, MK_LBUTTON, coords);
+  CheckEquals(1, FBarLog.DblClicks, 'LCL delivers the double click through to the bar');
+  CheckTrue(FBarLog.CaptureOnDoubleClick <> FSet, 'capture released before the bar maximizes');
+  CheckEquals(0, FSetLog.DblClicks, 'the strip does not receive the double click');
+end;
+{$ENDIF}
 
 procedure TTabTitleBarHandOffTest.APressOnATabStaysWithTheStrip;
 var

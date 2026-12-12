@@ -160,7 +160,6 @@ type
     function ActionEngine: TTyChromeEngine;
     function InDesigner: Boolean;
     function FormOrigin: TPoint;
-    function OnTopEdge(Y: Integer): Boolean;
   private
     { #9. The optional icon at the reading start. FIcon always exists (like TCustomForm.Icon),
       so the Object Inspector's graphic editor -- which assigns INTO the object rather than
@@ -287,6 +286,9 @@ type
       may get (MinFormWidth), and the form's frame carries that to the platform. }
     procedure AlignControls(AControl: TControl; var RemainingClientRect: TRect); override;
     procedure Paint; override;
+    { Whether a press in this top strip starts native resizing. A hosted tab strip
+      uses the same hit test when it displays the resize cursor. }
+    function OnTopEdge(Y: Integer): Boolean;
     { Window-drag / double-click-maximize are wired via these METHOD OVERRIDES
       (each calls inherited first, so a user-assigned published OnMouseDown/Move/
       Up/DblClick still fires) then delegates to the chrome engine. This frees the
