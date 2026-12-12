@@ -3,7 +3,7 @@
 """Lint every example .po:
  1. an entry with msgid AND msgstr both empty (other than the header) raises a
     modal error inside CreateForm -> startup blocker (test.i18n pins it)
- 2. object-pascal-format entries whose msgstr placeholder sequence differs from
+ 2. object-pascal-format entries whose msgstr placeholders differ from
     the msgid's (a broken Format at runtime raises EConvertError)
  3. flags claiming object-pascal-format on a placeholder-less msgid are noise
  4. duplicate identifiers in one file
@@ -13,10 +13,15 @@ such as the theme builder, keep the same catalogues as the examples).
 """
 import io, os, re, sys, glob
 
-FMT = re.compile(r'%(?:\*?[0-9.\-]*[sdufgxenpc]|%)')
+FMT = re.compile(r'%(?:(?:[0-9]+:)?\*?[0-9.\-]*[sdufgxenpc]|%)')
 
 def specs(s):
-    return [m for m in FMT.findall(s) if m != '%%']
+    fields = [m for m in FMT.findall(s) if m != '%%']
+    # With explicit argument numbers a translation may change the order.
+    # Keep the index, format and multiplicity of every argument.
+    if all(':' in field for field in fields):
+        return sorted(fields)
+    return fields
 
 def joined(m):
     """The value of a msgid / msgstr match: its first quoted piece plus every continuation line."""

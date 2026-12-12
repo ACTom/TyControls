@@ -22,7 +22,7 @@ def po_escape(s):
     return (s.replace('\\', '\\\\').replace('"', '\\"')
              .replace('\r', '\\r').replace('\n', '\\n'))
 
-FMT = re.compile(r'%(\*?[0-9.\-]*[sdufgxenpc]|%)')  # object-pascal Format specs
+FMT = re.compile(r'%((?:[0-9]+:)?\*?[0-9.\-]*[sdufgxenpc]|%)')  # object-pascal Format specs
 def has_format(s):
     m = [g for g in FMT.findall(s) if g != '%']
     return len(m) > 0

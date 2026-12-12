@@ -25,9 +25,9 @@ A name is also accepted when an LCL root class publishes it itself: TComponent
 Help*). Since 4.0 the Ty base classes publish nothing, the LCL way, so the
 `property Hint;` line that used to sit in the base class is gone and Hint is
 published by TControl alone -- it must not read as "declared nowhere". The list
-is read from the Lazarus sources (lcl/controls.pp, and the FPC rtl's
-classesh.inc for TComponent) rather than written here, so it follows the
-installed LCL. The Lazarus directory comes from LAZARUS_DIR, then from lazbuild
+comes from the installed LCL and the FPC rtl's classesh.inc. Actions and
+popup menus also inherit published properties such as Category and OnPopup.
+The Lazarus directory comes from LAZARUS_DIR, then from lazbuild
 on PATH, then the usual install locations; when none has lcl/controls.pp the
 script stops with exit code 2 instead of guessing.
 
@@ -57,15 +57,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The LCL classes every Ty control sits on. TWinControl, TCustomControl and
 # TGraphicControl publish nothing in Lazarus 3.0-4.4; they are read anyway, so an
 # LCL that gives one of them a published section is picked up.
-LCL_ROOTS = ('TControl', 'TWinControl', 'TCustomControl', 'TGraphicControl')
+LCL_ROOTS = {
+    'controls.pp': ('TControl', 'TWinControl', 'TCustomControl', 'TGraphicControl'),
+    'actnlist.pas': ('TContainedAction', 'TCustomAction', 'TAction'),
+    'menus.pp': ('TPopupMenu',),
+}
 
 
 def declared_properties():
-    """Every identifier declared as a `property` anywhere in source/ or source/db/ (the
-    tycontrols_db package)."""
+    """Property names from the main package and the optional DB and print packages."""
     names = set()
     for path in (glob.glob(os.path.join(ROOT, 'source', '*.pas'))
-                 + glob.glob(os.path.join(ROOT, 'source', 'db', '*.pas'))):
+                 + glob.glob(os.path.join(ROOT, 'source', '*', '*.pas'))):
         text = io.open(path, encoding='utf-8', errors='replace').read()
         for m in re.finditer(r'\bproperty\s+([A-Za-z_]\w*)', text):
             names.add(m.group(1).lower())
@@ -114,14 +117,19 @@ def published_in_class(text, cls):
 
 def lcl_root_published(lazdir):
     """Names the LCL roots publish themselves (TComponent, TControl, ...)."""
-    path = os.path.join(lazdir, 'lcl', 'controls.pp')
-    text = io.open(path, encoding='utf-8', errors='replace').read().replace('\r\n', '\n')
     names = set()
-    for cls in LCL_ROOTS:
-        found = published_in_class(text, cls)
-        if found is None:
-            sys.exit('check-lfm-props: %s is not declared in %s' % (cls, path))
-        names |= found
+    for unit, classes in LCL_ROOTS.items():
+        path = os.path.join(lazdir, 'lcl', unit)
+        if not os.path.isfile(path):
+            print('check-lfm-props: missing LCL source ' + path, file=sys.stderr)
+            sys.exit(2)
+        with io.open(path, encoding='utf-8', errors='replace') as src:
+            text = src.read()
+        for cls in classes:
+            found = published_in_class(text, cls)
+            if found is None:
+                sys.exit('check-lfm-props: %s is not declared in %s' % (cls, path))
+            names |= found
     # TComponent lives in the FPC rtl. The Windows installer ships its source under
     # fpc/<version>/source; where it is absent, use the two names TComponent has
     # published in every FPC since 2.x.
