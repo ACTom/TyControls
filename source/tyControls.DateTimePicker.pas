@@ -292,8 +292,10 @@ function TyExpandShortYear(ATyped: Integer; ADigits: Integer;
 function TyDTDropRightAligned(AAlign: TTyDTCalAlignment; ARightToLeft: Boolean): Boolean;
 
 { #461: what the picker makes of typed text by itself: the field's own format first (AFormat,
-  the one it shows), then the locale's date and time formats. False when neither reads it. }
-function TyParseDateTimeText(const AText, AFormat: string; out AValue: TDateTime): Boolean;
+  the one it shows) with the names it shows (AFmt -- TyDateTimeNames), then with the OS
+  locale's names, then the date and time formats of each. False when none of them reads it. }
+function TyParseDateTimeText(const AText, AFormat: string; const AFmt: TFormatSettings;
+  out AValue: TDateTime): Boolean;
 
 { Every horizontal landmark the field has, in DEVICE pixels relative to its client
   rect's origin -- what TyDateTimeRects (below the class) answers.
@@ -1405,23 +1407,34 @@ begin
   end;
 end;
 
-function TyParseDateTimeText(const AText, AFormat: string; out AValue: TDateTime): Boolean;
+function TyParseDateTimeText(const AText, AFormat: string; const AFmt: TFormatSettings;
+  out AValue: TDateTime): Boolean;
 var
   s: string;
+
+  function Scan(const AWith: TFormatSettings): Boolean;
+  begin
+    Result := False;
+    if AFormat = '' then Exit;
+    try
+      AValue := ScanDateTime(AFormat, s, AWith);
+      Result := True;
+    except
+      on Exception do ;   // EConvertError for a mismatch, and whatever a bad field encodes to
+    end;
+  end;
+
 begin
   AValue := 0;
   s := Trim(AText);
   if s = '' then Exit(False);
-  { The format on screen first: what the user sees is the shape they type. ScanDateTime
-    raises on a mismatch, which is an answer here, not an error. }
-  if AFormat <> '' then
-  try
-    AValue := ScanDateTime(AFormat, s);
-    Exit(True);
-  except
-    on Exception do ;   // EConvertError for a mismatch, and whatever a bad field encodes to
-  end;
-  Result := TryStrToDateTime(s, AValue);
+  { The format on screen first, with the names on screen: what the user sees is what they
+    type back. A field showing the app's English on a German machine must take "December".
+    ScanDateTime raises on a mismatch, which is an answer here, not an error. }
+  if Scan(AFmt) then Exit(True);
+  { then the OS locale's names -- the user's own language may be what they type }
+  if Scan(DefaultFormatSettings) then Exit(True);
+  Result := TryStrToDateTime(s, AValue, AFmt) or TryStrToDateTime(s, AValue);
 end;
 
 { ── Button geometry helpers ──────────────────────────────────────────────── }
@@ -2295,6 +2308,9 @@ begin
     end;
   end;
   FTimeWheel.SetColumns(cols);
+  { The wheel lives on the popup's own form, which has no direction of its own: it reads the
+    picker's, so a mirrored picker drops a mirrored wheel (columns from the right). }
+  FTimeWheel.BiDiMode := BiDiMode;
   FTimeWheel.LeadingZeros := FLeadingZeros;
   FTimeWheel.MinuteIncrement := FMinuteIncrement;   // before the value: it snaps to this grid
   if DateIsNull then
@@ -2414,7 +2430,7 @@ begin
     Exit;
   end;
   if DateIsNull then base := NullSeedDate else base := FDateTime;
-  ok := TyParseDateTimeText(s, ActiveFormat, dt);
+  ok := TyParseDateTimeText(s, ActiveFormat, TyDateTimeNames, dt);
   if not ok then dt := base;
   if Assigned(FOnUserInput) then FOnUserInput(Self, s, dt, ok);
   if ok and TyDateIsNull(dt) then ok := False;   // "no date" is Delete's to say, not the text's

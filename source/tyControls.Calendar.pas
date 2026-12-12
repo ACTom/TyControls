@@ -337,6 +337,9 @@ type
     FRangeAnchor: TDateTime;
     FSelected: array of TDateTime;
     FDragSelecting: Boolean;
+    { A drag extends the run onto a spill-over day without paging the view: the grid must not
+      move under the pointer. ShowDateInView leaves the view alone while this is set. }
+    FNoViewMove: Boolean;
     FOnSelectionChange: TNotifyEvent;
     { #459: marked days -- the collection, the event, and what the event said per month for
       the months on screen (asked again when the months on screen change). }
@@ -489,6 +492,7 @@ type
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     { #458: ends a range drag. }
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure CaptureChanged; override;
     procedure MouseLeave; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure DoEnter; override;
@@ -791,7 +795,7 @@ end;
 function TTyCalendarMark.GetDisplayName: string;
 begin
   Result := DateToStr(FDate);
-  if FAnnual then Result := Result + ' (annual)';
+  if FAnnual then Result := Format(rsTyCalendarMarkAnnual, [Result]);
 end;
 
 procedure TTyCalendarMark.Assign(Source: TPersistent);
@@ -1176,6 +1180,8 @@ procedure TTyCustomCalendar.StoreDate(AValue: TDateTime);
 var
   d: TDateTime;
 begin
+  { A date written from code ends a drag in progress: the run it was extending is gone. }
+  FDragSelecting := False;
   d := DateOf(AValue);
   if DateOf(FDate) = d then Exit;
   FDate := d;
@@ -1191,6 +1197,7 @@ var
   dy, dm, dd: Word;
   idx, first, n: Integer;
 begin
+  if FNoViewMove then Exit;
   DecodeDate(ADate, dy, dm, dd);
   idx   := Integer(dy) * 12 + Integer(dm) - 1;
   first := Integer(FViewYear) * 12 + Integer(FViewMonth) - 1;
@@ -1754,6 +1761,8 @@ end;
 procedure TTyCustomCalendar.LayoutChanged;
 begin
   SetHot(-1, -1);
+  { fewer panels can leave the day off screen: bring it back }
+  ShowDateInView(FDate);
   InvalidatePreferredSize;
   AdjustSize;
   Invalidate;
@@ -2394,7 +2403,9 @@ begin
   finally
     bmp.Free;
   end;
-  Inc(Result, 2 * MulDiv(ActiveController.Metric('--pad-control', 4), APPI, 96));
+  { just enough air that two names do not touch -- not a padding: a box whose names already
+    fit keeps its size (classic does, in the shipped languages) }
+  Inc(Result, 2 * MulDiv(ActiveController.Metric('--pad-tight', 2), APPI, 96));
 end;
 
 function TTyCustomCalendar.PreferredSize(APPI: Integer): TSize;
@@ -2838,6 +2849,9 @@ var
   DS, CentStart, cellYear, cellMonth, cellDecade: Integer;
 begin
   inherited MouseDown(Button, Shift, X, Y);
+  { every press starts afresh: a drag a lost capture or a lost button-up left behind does not
+    carry over to a press that is not on a day }
+  FDragSelecting := False;
   if Button <> mbLeft then Exit;
 
   W := ClientWidth;
@@ -2973,6 +2987,7 @@ end;
 procedure TTyCustomCalendar.MouseMove(Shift: TShiftState; X, Y: Integer);
 var
   h: TTyCalendarHitInfo;
+  py, pm, dy, dm, dd: Word;
 begin
   inherited MouseMove(Shift, X, Y);
   h := DoHitInfo(Point(X, Y), False);
@@ -2980,17 +2995,42 @@ begin
     SetHot(h.Panel, h.Cell)
   else
     SetHot(-1, -1);
+  { No button held: the button-up went elsewhere, and the drag is over (TrackBar, #147). }
+  if FDragSelecting and not (ssLeft in Shift) then FDragSelecting := False;
   { #458: dragging across the days moves the far end of the run }
-  if FDragSelecting and (ssLeft in Shift) and (FViewMode = cvmDays) and (h.Part = cpDate)
+  if FDragSelecting and (FViewMode = cvmDays) and (h.Part = cpDate)
      and not FReadOnly and TyCalendarInRange(h.Date, FMinDate, FMaxDate)
      and (DateOf(h.Date) <> DateOf(FDate)) then
-    DayPicked(h.Date, [ssShift]);
+  begin
+    { A spill-over day: dsNoMonthChange refuses it to a drag as it does to a click. }
+    PanelMonth(h.Panel, py, pm);
+    DecodeDate(h.Date, dy, dm, dd);
+    if ((dy <> py) or (dm <> pm)) and (dsNoMonthChange in FDisplaySettings) then Exit;
+    { The run reaches the spill-over day where it is; the view stays where it is. Paging it
+      would move the grid under the pointer, and every further move would land on a day
+      weeks on. }
+    FNoViewMove := True;
+    try
+      DayPicked(h.Date, [ssShift]);
+    finally
+      FNoViewMove := False;
+    end;
+  end;
 end;
 
 procedure TTyCustomCalendar.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
   FDragSelecting := False;
   inherited MouseUp(Button, Shift, X, Y);
+end;
+
+{ The capture taken away mid-drag -- a dialog opened from a handler, a switch to another
+  window -- means the button-up goes elsewhere, so the drag ends here (TrackBar, #147). LCL
+  lets go of the capture just before MouseUp as well, which ends a drag the same way. }
+procedure TTyCustomCalendar.CaptureChanged;
+begin
+  inherited CaptureChanged;
+  FDragSelecting := False;
 end;
 
 procedure TTyCustomCalendar.MouseLeave;

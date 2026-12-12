@@ -13,7 +13,7 @@ interface
 
 uses
   Classes, SysUtils, Types, DateUtils, TypInfo, Graphics, Forms, Controls, LCLType,
-  fpcunit, testregistry, BGRABitmap,
+  fpcunit, testregistry, BGRABitmap, Translations,
   tyControls.Types, tyControls.Controller, tyControls.Painter, tyControls.Base,
   tyControls.StrConsts, tyControls.Calendar;
 
@@ -26,6 +26,7 @@ type
     procedure Up(X, Y: Integer);
     procedure Leave;
     procedure Key(AKey: Word; AShift: TShiftState = []);
+    procedure LoseCapture;
   end;
 
   { Records every owner-draw call. }
@@ -65,6 +66,7 @@ type
     procedure ASpillDayIsOnScreenOnce;
     procedure TheArrowsSitOnTheOuterPanels;
     procedure PagingMovesTheWholeBlock;
+    procedure FewerPanelsBringTheDayBack;
     procedure WalkingIntoTheSecondPanelKeepsTheView;
     procedure WalkingPastTheLastPanelMovesTheViewOnlyThatFar;
     procedure PreferredSizeCountsWeeksAndPanels;
@@ -134,6 +136,11 @@ type
     procedure SelectRangeFromCode;
     procedure AddAndRemove;
     procedure TheRangeStatesAreTold;
+    procedure ADragOntoASpillDayKeepsTheView;
+    procedure NoMonthChangeStopsADragAtTheMonth;
+    procedure ALostCaptureEndsTheDrag;
+    procedure APressOffTheDaysEndsAnOldDrag;
+    procedure ADateFromCodeEndsTheDrag;
   end;
 
   { The weekday names must fit their columns, at both densities and at every scaling -- the
@@ -175,6 +182,7 @@ type
     procedure TheNumberTakesTheThemesWeight;
     procedure AnEmptyCollectionIsNotStored;
     procedure TheMarksStreamThroughAForm;
+    procedure TheAnnualNameIsTranslatable;
   end;
 
 implementation
@@ -213,6 +221,11 @@ end;
 procedure TCalVclProbe.Key(AKey: Word; AShift: TShiftState);
 begin
   KeyDown(AKey, AShift);
+end;
+
+procedure TCalVclProbe.LoseCapture;
+begin
+  CaptureChanged;
 end;
 
 { TCalDrawLog }
@@ -1095,6 +1108,142 @@ begin
   AssertTrue('and inside', cisInRange in FLog.States[i]);
   i := FLog.IndexOf(EncodeDate(2026, 12, 15));
   AssertFalse('past the run', cisSelected in FLog.States[i]);
+end;
+
+function Center(const R: TRect): TPoint;
+begin
+  Result := Point((R.Left + R.Right) div 2, (R.Top + R.Bottom) div 2);
+end;
+
+procedure TCalendarSelectionTest.ADragOntoASpillDayKeepsTheView;
+{ December 2026, Monday-first: row 4 runs Mon 28 Dec .. Sun 3 Jan, row 5 is 4..10 Jan, all
+  shown greyed in the December view. }
+var
+  p, q: TPoint;
+  r: TRect;
+begin
+  FCal.SelectionMode := smRange;
+  p := Center(FCal.DayItemRect(EncodeDate(2026, 12, 28)));
+  FCal.Down(p.X, p.Y);
+  r := FCal.DayItemRect(EncodeDate(2027, 1, 2));
+  q := Center(r);
+  FCal.Move(q.X, q.Y, [ssLeft]);
+  AssertEquals('the view stays on December', 12, FCal.ViewMonth);
+  AssertEquals('of 2026', 2026, FCal.ViewYear);
+  AssertEquals('the run reaches the spill-over day', EncodeDate(2027, 1, 2), FCal.DateTo, 0);
+  AssertEquals('from where it started', EncodeDate(2026, 12, 28), FCal.DateFrom, 0);
+  FCal.Move(q.X + 1, q.Y, [ssLeft]);
+  AssertEquals('a pixel on: the same day', EncodeDate(2027, 1, 2), FCal.DateTo, 0);
+  FCal.Move(q.X, q.Y + (r.Bottom - r.Top), [ssLeft]);
+  AssertEquals('a row lower: 9 January, under the pointer', EncodeDate(2027, 1, 9), FCal.DateTo, 0);
+  AssertEquals('and still the December view', 12, FCal.ViewMonth);
+end;
+
+procedure TCalendarSelectionTest.NoMonthChangeStopsADragAtTheMonth;
+var
+  p: TPoint;
+begin
+  FCal.DisplaySettings := FCal.DisplaySettings + [dsNoMonthChange];
+  FCal.SelectionMode := smRange;
+  p := Center(FCal.DayItemRect(EncodeDate(2026, 12, 28)));
+  FCal.Down(p.X, p.Y);
+  p := Center(FCal.DayItemRect(EncodeDate(2027, 1, 2)));
+  FCal.Move(p.X, p.Y, [ssLeft]);
+  AssertEquals('a click there is refused, so is the drag', '28', Selected);
+  p := Center(FCal.DayItemRect(EncodeDate(2026, 12, 30)));
+  FCal.Move(p.X, p.Y, [ssLeft]);
+  AssertEquals('back inside the month it goes on', '28,29,30', Selected);
+end;
+
+procedure TCalendarSelectionTest.ALostCaptureEndsTheDrag;
+var
+  p: TPoint;
+begin
+  FCal.SelectionMode := smRange;
+  p := Center(FCal.DayItemRect(EncodeDate(2026, 12, 10)));
+  FCal.Down(p.X, p.Y);
+  FCal.LoseCapture;
+  p := Center(FCal.DayItemRect(EncodeDate(2026, 12, 13)));
+  FCal.Move(p.X, p.Y, [ssLeft]);
+  AssertEquals('the capture went elsewhere: no run', '10', Selected);
+end;
+
+procedure TCalendarSelectionTest.APressOffTheDaysEndsAnOldDrag;
+var
+  p: TPoint;
+begin
+  FCal.SelectionMode := smRange;
+  FCal.DisplaySettings := FCal.DisplaySettings + [dsShowWeekNumbers];
+  p := Center(FCal.DayItemRect(EncodeDate(2026, 12, 10)));
+  FCal.Down(p.X, p.Y);   // a drag starts; its button-up never comes
+  FCal.Down(5, 48 + 2 * 28 + 10);   // a press on the week-number column
+  p := Center(FCal.DayItemRect(EncodeDate(2026, 12, 17)));
+  FCal.Move(p.X, p.Y, [ssLeft]);
+  AssertEquals('the old drag does not come back', '10', Selected);
+end;
+
+procedure TCalendarSelectionTest.ADateFromCodeEndsTheDrag;
+var
+  p: TPoint;
+begin
+  FCal.SelectionMode := smRange;
+  p := Center(FCal.DayItemRect(EncodeDate(2026, 12, 10)));
+  FCal.Down(p.X, p.Y);
+  p := Center(FCal.DayItemRect(EncodeDate(2026, 12, 13)));
+  FCal.Move(p.X, p.Y, [ssLeft]);
+  FCal.Date := EncodeDate(2026, 12, 20);
+  p := Center(FCal.DayItemRect(EncodeDate(2026, 12, 14)));
+  FCal.Move(p.X, p.Y, [ssLeft]);
+  AssertEquals('the date from code stands; the drag is over', '20', Selected);
+end;
+
+procedure TCalendarWeeksPanelsTest.FewerPanelsBringTheDayBack;
+begin
+  FCal.MonthColumns := 3;
+  FCal.SetBounds(0, 0, 760, 220);
+  FCal.Date := EncodeDate(2027, 2, 10);
+  AssertEquals('three panels: December leads', 12, FCal.ViewMonth);
+  FCal.MonthColumns := 1;
+  FCal.SetBounds(0, 0, 240, 220);
+  AssertEquals('one panel: the day''s month', 2, FCal.ViewMonth);
+  AssertEquals('of 2027', 2027, FCal.ViewYear);
+  AssertFalse('on screen', IsRectEmpty(FCal.DayItemRect(FCal.Date)));
+end;
+
+procedure TranslateAnnual(const AValue: string);
+var
+  po: TPOFile;
+begin
+  po := TPOFile.Create(True);
+  try
+    po.ReadPOText(
+      'msgid ""'                                            + LineEnding +
+      'msgstr ""'                                           + LineEnding +
+      '"Content-Type: text/plain; charset=UTF-8\n"'        + LineEnding +
+      ''                                                    + LineEnding +
+      '#: tycontrols.strconsts.rstycalendarmarkannual'      + LineEnding +
+      'msgid "%s (annual)"'                                 + LineEnding +
+      'msgstr "' + AValue + '"'                             + LineEnding);
+    TranslateUnitResourceStrings('tyControls.StrConsts', po);
+  finally
+    po.Free;
+  end;
+end;
+
+procedure TCalendarMarksTest.TheAnnualNameIsTranslatable;
+var
+  m: TTyCalendarMark;
+begin
+  m := FCal.MarkedDates.AddDate(EncodeDate(2000, 1, 1), True);
+  TranslateAnnual('%s [yearly]');
+  try
+    AssertEquals('the catalogue''s words', DateToStr(EncodeDate(2000, 1, 1)) + ' [yearly]',
+      m.DisplayName);
+  finally
+    TranslateAnnual('%s (annual)');
+  end;
+  m.Annual := False;
+  AssertEquals('a one-off mark is its date', DateToStr(EncodeDate(2000, 1, 1)), m.DisplayName);
 end;
 
 { TCalendarMarksTest }

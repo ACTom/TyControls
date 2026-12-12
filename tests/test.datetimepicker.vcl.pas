@@ -12,6 +12,7 @@ uses
   Classes, SysUtils, Types, DateUtils, Graphics, Forms, Controls, LCLType, LazUTF8,
   fpcunit, testregistry, BGRABitmap,
   tyControls.Types, tyControls.Controller, tyControls.Painter, tyControls.Base,
+  tyControls.StrConsts,
   tyControls.DateTimePicker, tyControls.TimeWheel;
 
 type
@@ -83,6 +84,7 @@ type
     procedure AButtonActsWhenReleasedOverIt;
     procedure TheMouseWheelTurnsTheColumnUnderIt;
     procedure ItFitsItsTextAtEveryScale;
+    procedure AMirroredPickerDropsAMirroredWheel;
   end;
 
   { #461: typing a whole date. }
@@ -113,6 +115,7 @@ type
     procedure BackspaceEditsTheText;
     procedure ALetterStartsTypingAndNNoLongerEmpties;
     procedure ReadOnlyTypesNothing;
+    procedure TheNamesTheFieldShowsParse;
   end;
 
 implementation
@@ -639,6 +642,33 @@ begin
   end;
 end;
 
+procedure TTimeDropDownTest.AMirroredPickerDropsAMirroredWheel;
+var
+  f: TForm;
+  p: TDtpVclProbe;
+  L: TTyTimeWheelLayout;
+  sz: TSize;
+begin
+  f := TForm.CreateNew(nil);
+  try
+    f.BiDiMode := bdRightToLeft;
+    p := TDtpVclProbe.Create(f);
+    p.Parent := f;
+    p.Kind := dtkTime;
+    p.TimeFormat := 'hh:nn';
+    p.TimeDropDown := True;
+    AssertTrue('setup: the picker reads right to left', p.IsRightToLeft);
+    p.MakeWheel;
+    AssertTrue('so does its wheel', p.TimeWheel.IsRightToLeft);
+    sz := p.TimeWheel.PreferredSize(96);
+    L := p.TimeWheel.LayoutFor(Rect(0, 0, sz.cx, sz.cy), 96);
+    AssertTrue('the hours on the right, the minutes to their left',
+      L.Cols[0].Left > L.Cols[1].Left);
+  finally
+    f.Free;
+  end;
+end;
+
 { TDateTimeParseInputTest }
 
 procedure TDateTimeParseInputTest.SetUp;
@@ -791,6 +821,44 @@ begin
   FPicker.Key(VK_ESCAPE);
   FPicker.Key(VK_DELETE);
   AssertTrue('Delete still empties it', FPicker.DateIsNull);
+end;
+
+procedure TDateTimeParseInputTest.TheNamesTheFieldShowsParse;
+{ The field shows the library's English names (dnTranslation); the machine is German. What
+  is on screen must go back in -- and the machine's own words still do. }
+const
+  DE: array[1..12] of string = ('Januar', 'Februar', 'Maerz', 'April', 'Mai', 'Juni', 'Juli',
+    'August', 'September', 'Oktober', 'November', 'Dezember');
+var
+  savedFmt: TFormatSettings;
+  savedSrc: TTyDateTimeNameSource;
+  i: Integer;
+begin
+  savedFmt := DefaultFormatSettings;
+  savedSrc := TyDateTimeNameSource;
+  try
+    TyDateTimeNameSource := dnTranslation;
+    for i := 1 to 12 do
+    begin
+      DefaultFormatSettings.LongMonthNames[i] := DE[i];
+      DefaultFormatSettings.ShortMonthNames[i] := Copy(DE[i], 1, 3);
+    end;
+    FPicker.DateFormat := 'dd mmmm yyyy';
+    AssertEquals('setup: the field shows English', '09 December 2026', FPicker.Shown);
+    FPicker.Key(VK_F2);
+    FPicker.Type_('15 December 2027');
+    FPicker.Key(VK_RETURN);
+    AssertEquals('what the field shows parses', EncodeDate(2027, 12, 15),
+      DateOf(FPicker.DateTime), 0);
+    FPicker.Key(VK_F2);
+    FPicker.Type_('16 Dezember 2027');
+    FPicker.Key(VK_RETURN);
+    AssertEquals('the machine''s own words too', EncodeDate(2027, 12, 16),
+      DateOf(FPicker.DateTime), 0);
+  finally
+    DefaultFormatSettings := savedFmt;
+    TyDateTimeNameSource := savedSrc;
+  end;
 end;
 
 procedure TDateTimeParseInputTest.ReadOnlyTypesNothing;

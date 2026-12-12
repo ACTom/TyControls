@@ -150,7 +150,8 @@ TyCalendarMark    { background: var(--accent); font-weight: var(--font-weight-bo
 - 表头为 `[←] [标题] [→]`：左右箭头是全库统一的尖角（`--glyph-chevron-size` 管大小，`--glyph-chevron-alpha` 管深浅，`--glyph-chevron-left`/`--glyph-chevron-right` 可换成图标字体），用主体 `TextColor`，标题居中。下拉日历（`TTyDateTimePicker`）是同一个控件，箭头也一样。
 - 相邻月 / 越界格子若主题未显式给 `color`，则回退为**主体文本色的低透明度版本**（alpha≈100）做灰显。
 - 今日环颜色复用 `TyCalendarCell:selected` 的 `background`（即 `var(--accent)`），线宽为缩放后的 1px 发丝线。
-- 鼠标停在哪一格，哪一格就用 `TyCalendarCell:hover`（4.0 起；以前主题里写了这条规则却从来没画出来）。越界的日子不可点，也不显示悬停。
+- 鼠标停在哪一格，哪一格就用 `TyCalendarCell:hover`。越界的日子不可点，也不显示悬停。
+- **4.0 破坏性变更（外观）：** 以前每个主题都写了 `TyCalendarCell:hover`，但日历从来没画出来；4.0 起它生效了，所以现有窗体上的日历和 `TTyDateTimePicker` 的下拉日历，鼠标移过日期时会出现悬停底色。不想要的话，在主题或 `StyleOverride` 里把 `TyCalendarCell:hover` 的 `background` 设成 `none`。
 
 ---
 
@@ -287,6 +288,7 @@ end;
 - 代码设置：`SelectRange(AFrom, ATo)`、`AddToSelectedDates`、`RemoveFromSelectedDates`、`ClearSelection`（名字同 VCL `TCalendarView`）。代码改动不触发 `OnSelectionChange`。
 - 改 `MinDate` / `MaxDate` 时，范围外的已选日子会去掉，一段的两端会收进范围。
 - `smMultiple` / `smRange` 时，有焦点的控件会给键盘所在的那天描一圈细框，因为光看选中的颜色分不出键盘在哪。
+- 拖到相邻月的灰色日子上时，这段延伸到那一天，但视图不翻页（网格不会在鼠标下面挪动）；有 `dsNoMonthChange` 时拖不过去，和点击一样。鼠标被别的窗口抢走、或者代码改了 `Date`，拖动就结束。
 - 数据感知的 `TTyDBCalendar` 不发布选择模式：一个字段只存一个日期。
 
 ### 标记日期
@@ -308,6 +310,6 @@ end;
 
 `MonthColumns := 2` 并排两个月。有多个月时，相邻月的日子只在第一个月前面和最后一个月后面显示，中间的空着，这样同一天不会出现两次。键盘走进另一个已经显示的月份时视图不动，走出最后一个月时只往后挪够用的距离。`PreferredSize` 和 `AutoSize` 都算上了月数、行数和间距。
 
-日期列不会比上面的星期名窄：`PreferredSize`（也就是默认尺寸、下拉日历的尺寸和 `AutoSize`）按星期行实际要画的名字和字体量出最宽的一个，两边各留 `--pad-control`。现代密度下"周一"之类的中文短名原本把列占满、连成一片，现在列会加宽。
+日期列不会比上面的星期名窄：`PreferredSize`（也就是默认尺寸、下拉日历的尺寸和 `AutoSize`）按星期行实际要画的名字和字体量出最宽的一个，两边各留 `--pad-tight`（刚好不挨上）；名字本来就放得下时尺寸不变，所以经典密度下英文和中文的尺寸跟以前一样。现代密度下"周一"之类的中文短名原本把列占满、连成一片，现在列会加宽。
 
 `DateAt(APoint, out ADate)` 返回某点下的日子，`DayItemRect(ADate)` 返回某天格子的位置（不在屏幕上时为空矩形），`HitInfo(APoint)` 给出 `HitTest` 的结果连同所在的月、格子和日期。

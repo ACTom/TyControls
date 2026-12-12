@@ -829,6 +829,9 @@ resourcestring
   rsTyShortDay5 = 'Thu';
   rsTyShortDay6 = 'Fri';
   rsTyShortDay7 = 'Sat';
+  { How a calendar mark that falls every year (TTyCalendarMark.Annual) names itself in the
+    collection editor; %s is its date. }
+  rsTyCalendarMarkAnnual = '%s (annual)';
 
 { ==================== which language the names come from ==================== }
 
